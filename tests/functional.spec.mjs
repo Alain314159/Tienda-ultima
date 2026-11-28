@@ -131,7 +131,7 @@ const leerDB = (page, store, fn) => page.evaluate(async ({ store, fnStr }) => {
     await esperar(1200);
 
     await page.fill('input[placeholder="Nombre del producto"]', 'Papa Test');
-    await page.fill('input[placeholder="Precio base venta"]', '8');
+    await page.fill('input[placeholder="Precio de venta"]', '8');
     await page.fill('input[placeholder="Stock mín."]', '3');
     await clickVisible(page, 'section:visible button:has-text("Guardar")');
     await esperar(1500);
@@ -185,11 +185,11 @@ const leerDB = (page, store, fn) => page.evaluate(async ({ store, fnStr }) => {
     await clickVisible(page, 'section:visible button:has-text("Cobrar Venta")');
     await esperar(1200);
 
-    const montoRecibido = await page.$('input[placeholder="Monto recibido"]');
-    if (montoRecibido) {
-      await montoRecibido.fill('100');
-      await esperar(500);
-    }
+    // El campo "Dinero recibido" ahora es #cobro-recibido con placeholder
+    // "0.00" (antes "Monto recibido"): sin llenarlo, la validación 2.2
+    // rechaza el pago, no se registra la venta y el modal queda abierto.
+    await page.fill('#cobro-recibido', '100');
+    await esperar(500);
     await clickVisible(page, '.modal-box button:has-text("Confirmar Pago")');
     await esperar(2500);
     await autoConfirmarModal(page, 'Confirmar');

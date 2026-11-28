@@ -242,7 +242,8 @@ describe('flujo de importación desde Ajustes (onImportFile → ejecutarImport)'
 
     b.onImportFile(eventoInput(comoFile(gz, 'respaldo-cifrado.json')));
 
-    await vi.waitFor(() => expect(confirmarSpy).toHaveBeenCalled());
+    // Descifrado con PBKDF2: en CI cargado supera 1 s (timeout por defecto).
+    await vi.waitFor(() => expect(confirmarSpy).toHaveBeenCalled(), { timeout: 10000 });
     expect(preguntarSpy).toHaveBeenCalled();
     expect(b.importPreview.nuevos.productos).toBe(15); // descifró para el preview
 
@@ -270,7 +271,7 @@ describe('flujo de importación desde Ajustes (onImportFile → ejecutarImport)'
     preguntarSpy.mockResolvedValue('incorrecta');
 
     b.onImportFile(eventoInput(comoFile(new TextEncoder().encode(JSON.stringify(sobre)), 'r.json')));
-    await vi.waitFor(() => expect(preguntarSpy).toHaveBeenCalled());
+    await vi.waitFor(() => expect(preguntarSpy).toHaveBeenCalled(), { timeout: 10000 });
     await new Promise((r) => setTimeout(r, 50));
     expect(confirmarSpy).not.toHaveBeenCalled();
   });
@@ -332,7 +333,9 @@ describe('round-trip exportarCifrado → onImportFile', () => {
     vi.spyOn(ui, 'preguntar').mockResolvedValue('secreto123');
 
     await b.exportarCifrado();
-    await vi.waitFor(() => expect(blobCapturado).not.toBeNull());
+    // exportarCifrado deriva la clave con PBKDF2 (600.000 iter.): en CI
+    // cargado supera 1 s (timeout por defecto de waitFor).
+    await vi.waitFor(() => expect(blobCapturado).not.toBeNull(), { timeout: 10000 });
 
     URL.createObjectURL = crearURL;
     HTMLAnchorElement.prototype.click = clickAnchor;
@@ -355,7 +358,10 @@ describe('round-trip exportarCifrado → onImportFile', () => {
 
     b.onImportFile(eventoInput(comoFile(new Encoder().encode(JSON.stringify(sobre)), 'respaldo-cifrado.json')));
 
-    await vi.waitFor(() => expect(confirmarSpy).toHaveBeenCalled()); // descifró bien
+    // El descifrado usa PBKDF2 con 600.000 iteraciones: en CI con 95 workers
+    // en paralelo tarda más de 1 s (timeout por defecto de waitFor) y el test
+    // falla de forma intermitente aunque el código esté bien.
+    await vi.waitFor(() => expect(confirmarSpy).toHaveBeenCalled(), { timeout: 10000 }); // descifró bien
     await onOkCapturado();
     await vi.waitFor(async () => expect(await db.productos.count()).toBe(1));
     expect((await db.ventas.get('v1')).total).toBe(350);
