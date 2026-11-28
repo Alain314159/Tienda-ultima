@@ -26,7 +26,7 @@ vi.mock('../src/utils/toast', () => ({ toastMsg: vi.fn() }));
 
 import { leerArchivoRespaldo, derivarClave, aBase64 } from '../src/services/backup';
 import { balanzaDeComprobacion } from '../src/services/libroDiario';
-import { useBackupStore } from '../src/stores/useBackupStore';
+import { useBackupStore, reiniciarIntentosClave } from '../src/stores/useBackupStore';
 import { useConfigStore } from '../src/stores/useConfigStore';
 import { useCajaStore } from '../src/stores/useCajaStore';
 import { useProductosStore } from '../src/stores/useProductosStore';
@@ -57,6 +57,13 @@ function eventoInput(file) {
 
 beforeEach(() => {
   setActivePinia(createPinia());
+  // El bloqueo por intentos de contraseña vive a nivel de módulo y
+  // sobrevive entre tests: el test de "contraseña incorrecta" registra
+  // 5 fallos (onImportFile reintenta en bucle) y activa 60 s de espera,
+  // y el round-trip posterior salía antes de llamar a confirmar porque
+  // puedeIntentarClave() devolvía { ok: false }. Resetearlo aquí evita
+  // que el estado de un test contamine al siguiente.
+  reiniciarIntentosClave();
 });
 
 afterEach(() => {
