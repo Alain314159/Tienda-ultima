@@ -363,7 +363,9 @@ describe('round-trip exportarCifrado → onImportFile', () => {
     // falla de forma intermitente aunque el código esté bien.
     await vi.waitFor(() => expect(confirmarSpy).toHaveBeenCalled(), { timeout: 10000 }); // descifró bien
     await onOkCapturado();
-    await vi.waitFor(async () => expect(await db.productos.count()).toBe(1));
+    // La importación escribe en IndexedDB tras el PBKDF2: en CI cargado
+    // puede superar 1 s (timeout por defecto de waitFor).
+    await vi.waitFor(async () => expect(await db.productos.count()).toBe(1), { timeout: 10000 });
     expect((await db.ventas.get('v1')).total).toBe(350);
     expect(b.importPreview).toBe(null);
   });

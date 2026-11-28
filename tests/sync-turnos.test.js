@@ -145,6 +145,12 @@ describe('turnos entre dos dispositivos', () => {
     await aplicarRemotas(ctxB, await obtenerEstadoCompleto(ctxA), 'prueba');
     // B cierra con 5950; A cierra después con 6000 (marca mayor).
     await B.turnos.put(turnoCerrado('t1', { efectivoContado: 5950, diferencia: -50 }));
+    // Sin esta pausa, los dos cierres pueden caer en el mismo milisegundo:
+    // empatan en ts y el desempate («gana el dispositivo mayor») deja el
+    // cierre de B (dev_zzz) por encima del de A. La pausa garantiza que el
+    // cierre de A tenga una marca estrictamente mayor, que es lo que el
+    // test quiere comprobar (el último cierre es el que queda).
+    await new Promise((r) => setTimeout(r, 25));
     await A.turnos.put(turnoCerrado('t1', { efectivoContado: 6000, diferencia: 0 }));
     const { filas } = await obtenerCambiosDesde(ctxA, 0);
     await aplicarRemotas(ctxB, filas, 'prueba');
