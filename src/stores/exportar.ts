@@ -12,6 +12,7 @@ import { useCajaStore } from './useCajaStore';
 import { useCapitalStore } from './useCapitalStore';
 import { useGastosStore } from './useGastosStore';
 import { useCierresStore } from './useCierresStore';
+import { useTurnosStore } from './useTurnosStore';
 import { db } from '../db';
 import { clean } from '../utils/id';
 
@@ -50,17 +51,20 @@ export async function datosDeStores() {
   const capitalStore = useCapitalStore();
   const gastosStore = useGastosStore();
   const cierresStore = useCierresStore();
+  const turnosStore = useTurnosStore();
 
   // Carga perezosa (4.8): `arqueos` y `distribuciones` NO se cargan al
   // arrancar, pero un respaldo/autosave SÍ debe llevarlas: restaurar hace
   // `clear()` + `bulkPut()` por tabla, así que fotografiarlas vacías las
   // borraría. Se aseguran aquí, en paralelo con las lecturas directas
   // (una sola ronda de espera), antes de leer los stores.
+  // `turnos` igual: tampoco se carga al arrancar.
   const [pasivos, auditorias] = await Promise.all([
     db.pasivos.toArray(),
     db.auditorias.toArray(),
     cajaStore.asegurarArqueos(),
     capitalStore.asegurarDistribuciones(),
+    turnosStore.asegurarTurnos(),
   ]);
 
   // El PIN NUNCA viaja en un respaldo: ni el hash ni el flag. Un respaldo
@@ -71,7 +75,7 @@ export async function datosDeStores() {
   const { pin: _pin, pinActivo: _pinActivo, ...cfgSinPin } = configStore.cfg;
 
   return clean({
-    version: 11,
+    version: 12,
     fecha: new Date().toISOString(),
     cfg: cfgSinPin,
     productos: productosStore.productos,
@@ -90,5 +94,6 @@ export async function datosDeStores() {
     asientos: [],
     pasivos,
     auditorias,
+    turnos: turnosStore.turnos,
   });
 }

@@ -1,6 +1,13 @@
 <template>
   <nav class="nav no-print">
-    <button :class="{ activo: sec === 'dashboard' }" @click="$emit('ir', 'dashboard')" style="position: relative">
+    <!-- Modo empleado: solo se puede vender; el resto de secciones queda
+         oculto. El guard del router es el respaldo si se llega por otra vía. -->
+    <button
+      v-if="!modoEmpleado"
+      :class="{ activo: sec === 'dashboard' }"
+      @click="$emit('ir', 'dashboard')"
+      style="position: relative"
+    >
       <icon name="home" :size="22" :color="sec === 'dashboard' ? '#2196F3' : '#6b7280'"></icon>
       <span>Inicio</span>
       <span v-if="anomaliasCriticas > 0" class="nav-dot"></span>
@@ -9,15 +16,15 @@
       <icon name="cart" :size="22" :color="sec === 'ventas' ? '#2196F3' : '#6b7280'"></icon>
       <span>Ventas</span>
     </button>
-    <button :class="{ activo: sec === 'compras' }" @click="$emit('ir', 'compras')">
+    <button v-if="!modoEmpleado" :class="{ activo: sec === 'compras' }" @click="$emit('ir', 'compras')">
       <icon name="bag" :size="22" :color="sec === 'compras' ? '#2196F3' : '#6b7280'"></icon>
       <span>Compras</span>
     </button>
-    <button :class="{ activo: sec === 'inventario' }" @click="$emit('ir', 'inventario')">
+    <button v-if="!modoEmpleado" :class="{ activo: sec === 'inventario' }" @click="$emit('ir', 'inventario')">
       <icon name="package" :size="22" :color="sec === 'inventario' ? '#2196F3' : '#6b7280'"></icon>
       <span>Inventario</span>
     </button>
-    <button :class="{ activo: masActivo }" @click="$emit('toggle-mas')">
+    <button v-if="!modoEmpleado" :class="{ activo: masActivo }" @click="$emit('toggle-mas')">
       <icon name="menu" :size="22" :color="masActivo ? '#2196F3' : '#6b7280'"></icon>
       <span>Más</span>
     </button>
@@ -31,6 +38,8 @@ defineProps({
   sec: { type: String, required: true },
   masActivo: { type: Boolean, default: false },
   anomaliasCriticas: { type: Number, default: 0 },
+  /** Modo empleado: solo Ventas. */
+  modoEmpleado: { type: Boolean, default: false },
 });
 
 defineEmits(['ir', 'toggle-mas']);

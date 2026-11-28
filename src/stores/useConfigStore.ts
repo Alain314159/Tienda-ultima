@@ -33,6 +33,11 @@ export const useConfigStore = defineStore('config', () => {
     // Comportamiento
     busquedaGlobalActiva: true,
     calcBilletesActiva: false,
+    // Cuadre por turno y modo empleado: apagados por defecto; se encienden
+    // con su interruptor en Ajustes (mismo patrón que la calculadora de
+    // billetes). Con el interruptor apagado la función no aparece.
+    turnosActivos: false,
+    modoEmpleado: false,
 
     // Notificaciones
     notifActivo: false,

@@ -35,6 +35,7 @@ const TABLAS_DATOS = [
   'gastos',
   'pasivos',
   'auditorias',
+  'turnos',
 ] as const;
 
 export function tablasAusentes(d: Record<string, unknown> | undefined | null): string[] {

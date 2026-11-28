@@ -1,7 +1,7 @@
 <template>
   <section v-if="sec === 'reportes'" class="fade-up">
     <!-- CUADRE POR PERÍODO (NUEVO - reemplaza Reporte viejo) -->
-    <div class="card">
+    <div class="card" id="ref-cuadre">
       <h2 class="card-title">
         <icon name="file" :size="18" :color="sec === 'reportes' ? '#2196F3' : mutColor"></icon> Cuadre por Período
       </h2>
@@ -296,11 +296,23 @@
       </div>
     </div>
 
+    <!-- CUADRE POR TURNO: solo si el interruptor está encendido en Ajustes >
+         Ventas (cfg.turnosActivos, apagado por defecto). -->
+    <PanelTurno v-if="cfg.turnosActivos" @ver-cuadre="verCuadreTurno" />
+
     <!-- Cerrar Período -->
     <div class="card">
       <h2 class="card-title">
         <icon name="calendar" :size="18" :color="sec === 'reportes' ? '#2196F3' : mutColor"></icon> Cerrar Período
       </h2>
+      <div
+        v-if="cfg.turnosActivos && turnosStore.turnoAbierto"
+        class="info-box"
+        style="margin-bottom: 0.6rem; background: rgb(245 158 11 / 12%); border-color: var(--warn)"
+      >
+        Hay un turno abierto ({{ turnosStore.turnoAbierto.vendedor || 'sin nombre' }}): ciérralo antes para que su
+        cuadre quede en el historial del período.
+      </div>
       <div class="info-box" style="margin-bottom: 0.6rem">
         Al cerrar, los contadores del inicio se reinician. El historial se conserva y la ganancia se acumula.
       </div>
@@ -521,6 +533,9 @@ import { toastMsg } from '../utils/toast';
 import { useConfigStore } from '../stores/useConfigStore';
 import { useVentasStore } from '../stores/useVentasStore';
 import { useCierresStore } from '../stores/useCierresStore';
+import { useTurnosStore } from '../stores/useTurnosStore';
+import type { Turno } from '../types';
+import PanelTurno from '../components/PanelTurno.vue';
 import { useCapitalStore } from '../stores/useCapitalStore';
 import { useCajaStore } from '../stores/useCajaStore';
 import { useUIStore } from '../stores/useUIStore';
@@ -539,6 +554,7 @@ const configStore = useConfigStore();
 const ui = useUIStore();
 const ventasStore = useVentasStore();
 const cierresStore = useCierresStore();
+const turnosStore = useTurnosStore();
 const capitalStore = useCapitalStore();
 const cajaStore = useCajaStore();
 const lotesStore = useLotesStore();
@@ -708,12 +724,27 @@ const {
   setAnio,
   setHoy,
   setPeriodoCierre,
+  setPeriodoTurno,
   setMesActual,
   setPeriodoActual,
   toggleCuadreProducto,
   generarReporte,
   generarPDFCuadre: generarPDFCuadreBase,
 } = useCuadre();
+
+/**
+ * Cuadre de un turno cerrado: pone el cuadre por período en el rango del
+ * turno y lo genera con las mismas reglas. Después sube a la tarjeta del
+ * cuadre para verlo.
+ */
+function verCuadreTurno(t: Turno) {
+  setPeriodoTurno(t);
+  generarReporte();
+  toastMsg('Cuadre del turno generado');
+  setTimeout(() => {
+    document.getElementById('ref-cuadre')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, 100);
+}
 
 /** Estado de carga del PDF (MEJORAS 2.6/9): el botón muestra
  * «Generando PDF…» y se deshabilita mientras jsPDF trabaja. */

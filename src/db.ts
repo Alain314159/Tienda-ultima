@@ -18,6 +18,7 @@ import type {
   Socio,
   Distribucion,
   Gasto,
+  Turno,
 } from './types';
 import type { Cambio, Descarte, RegistroSync } from './sync/tipos';
 import { instalarSeguimiento } from './sync/seguimiento';
@@ -41,10 +42,10 @@ export interface RegistroConfig {
  *
  * CONTRATO: el esquema EFECTIVO de cada versión es idéntico al anterior
  * (mismo conjunto de tablas e índices por versión); las migraciones
- * v1→v10 deben seguir siendo las mismas y la v11 solo añade
- * `tgQueue: null` (borra el store). Lo verifica
- * tests/db-esquema.test.js, que compara cada versión contra el esquema
- * literal que había antes de la composición.
+ * v1→v10 deben seguir siendo las mismas, la v11 solo añade
+ * `tgQueue: null` (borra el store) y la v12 solo añade la tabla
+ * `turnos`. Lo verifica tests/db-esquema.test.js, que compara cada
+ * versión contra el esquema literal que había antes de la composición.
  */
 // `null` borra el object store (Dexie): omitir una tabla del esquema NO
 // la borra, el store vacío sigue existiendo.
@@ -153,6 +154,18 @@ const ESQUEMA_V10: EsquemaDexie = sinTabla(ESQUEMA_V9, 'tgQueue');
  */
 const ESQUEMA_V11: EsquemaDexie = { ...ESQUEMA_V10, tgQueue: null };
 
+/**
+ * Versión 12: agrega la tabla de turnos de venta (cuadre por turno).
+ * Nada más cambia: el resto del esquema es idéntico al de la v11.
+ * Los turnos son datos locales del cuadre: NO se sincronizan (no están
+ * en TABLAS_SINCRONIZABLES) y NO generan movimientos de caja ni asientos
+ * al cerrarse, así el cierre de período no los vuelve a contar.
+ */
+const ESQUEMA_V12: EsquemaDexie = {
+  ...ESQUEMA_V11,
+  turnos: 'id, fechaApertura, estado, [estado+fechaApertura]',
+};
+
 /** Esquema efectivo por versión (exportado para tests/db-esquema.test.js). */
 export const ESQUEMAS_POR_VERSION: Record<number, EsquemaDexie> = {
   1: ESQUEMA_V1,
@@ -166,6 +179,7 @@ export const ESQUEMAS_POR_VERSION: Record<number, EsquemaDexie> = {
   9: ESQUEMA_V9,
   10: ESQUEMA_V10,
   11: ESQUEMA_V11,
+  12: ESQUEMA_V12,
 };
 
 export class TiendaProDB extends Dexie {
@@ -185,6 +199,7 @@ export class TiendaProDB extends Dexie {
   asientos!: Table<Asiento, string>;
   pasivos!: Table<Record<string, unknown>, string>;
   auditorias!: Table<Record<string, unknown>, string>;
+  turnos!: Table<Turno, string>;
   config!: Table<RegistroConfig, string>;
   cambios!: Table<Cambio, number>;
   descartes!: Table<Descarte, number>;

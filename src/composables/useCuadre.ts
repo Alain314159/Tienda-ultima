@@ -6,7 +6,7 @@
 import { ref, reactive } from 'vue';
 import { n, m, q } from '../utils/numero';
 import { hoyLocal, diaLocal, fechaLocal, crearEnPeriodo } from '../utils/fecha';
-import type { Cierre, ResultadoCuadre, SubfilaCuadre } from '../types';
+import type { Cierre, ResultadoCuadre, SubfilaCuadre, Turno } from '../types';
 import { useConfigStore } from '../stores/useConfigStore';
 import { useVentasStore } from '../stores/useVentasStore';
 import { useComprasStore } from '../stores/useComprasStore';
@@ -98,6 +98,23 @@ export function useCuadre() {
     rep.isoInicio = ini.toISOString();
     rep.isoFin = fin.toISOString();
     rep.periodoActivo = c.id;
+  }
+
+  /**
+   * Pone el cuadre en el rango de un turno (apertura → cierre; si el turno
+   * sigue abierto, hasta ahora). Es la integración del cuadre por turno con
+   * el cuadre por período: desde el historial de turnos, "Ver cuadre"
+   * genera el reporte de ese turno con las mismas reglas (ventas no
+   * anuladas, COGS FIFO, gastos y mermas del rango).
+   */
+  function setPeriodoTurno(t: Turno) {
+    const ini = new Date(t.fechaApertura);
+    const fin = t.fechaCierre ? new Date(t.fechaCierre) : new Date();
+    rep.fechaInicio = fechaLocal(ini);
+    rep.fechaFin = fechaLocal(fin);
+    rep.isoInicio = ini.toISOString();
+    rep.isoFin = fin.toISOString();
+    rep.periodoActivo = 'turno-' + t.id;
   }
 
   function setMesActual() {
@@ -350,6 +367,7 @@ export function useCuadre() {
     setAnio,
     setHoy,
     setPeriodoCierre,
+    setPeriodoTurno,
     setMesActual,
     setPeriodoActual,
     toggleCuadreProducto,

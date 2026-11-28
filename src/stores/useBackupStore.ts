@@ -112,11 +112,16 @@ const CFG_NUMERO_MIN0: Record<string, number | null> = {
 const CFG_BOOLEANO = [
   'busquedaGlobalActiva',
   'calcBilletesActiva',
+  'turnosActivos',
   'notifActivo',
   'tutorialVisto',
   'mostrarSplash',
   'safeMode',
 ];
+// `modoEmpleado` NO está aquí a propósito: es estado del dispositivo, no
+// un ajuste que viaje en un respaldo. Si un respaldo lo trajera en true y
+// el teléfono que importa no tiene PIN, cualquiera podría salir del modo
+// sin ser el dueño. Al importar se ignora y el modo local no cambia.
 const CFG_FECHA_ISO = [
   'periodoInicio',
   'ultimoExport',
@@ -215,7 +220,8 @@ type TablaDatos =
   | 'distribuciones'
   | 'gastos'
   | 'pasivos'
-  | 'auditorias';
+  | 'auditorias'
+  | 'turnos';
 
 export const useBackupStore = defineStore('backup', () => {
   const configStore = useConfigStore();
@@ -544,6 +550,7 @@ export const useBackupStore = defineStore('backup', () => {
       'gastos',
       'pasivos',
       'auditorias',
+      'turnos',
     ];
     tablas.forEach((t) => {
       if (d[t] !== undefined && !Array.isArray(d[t])) errores.push('"' + t + '" no es un array');
@@ -809,6 +816,7 @@ export const useBackupStore = defineStore('backup', () => {
         'gastos',
         'pasivos',
         'auditorias',
+        'turnos',
       ];
       // Snapshot antes por si falla
       const respaldo: Record<string, unknown[]> = {};
@@ -971,6 +979,7 @@ export const useBackupStore = defineStore('backup', () => {
                 'gastos',
                 'asientos',
                 'pasivos',
+                'turnos',
               ];
               await db.transaction('rw', tables.concat(['config']), async () => {
                 for (const t of tables) await db.table(t).clear();

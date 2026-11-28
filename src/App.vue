@@ -63,6 +63,23 @@
       </button>
     </div>
 
+    <!-- MODO EMPLEADO: solo se puede vender. Solo el dueño sale, con su PIN.
+         El guard del router bloquea las demás rutas; aquí solo se avisa y
+         se ofrece la salida. -->
+    <div v-if="cfg.modoEmpleado" class="safe-mode-banner no-print">
+      <div style="flex: 1">
+        <b>Modo empleado — Solo ventas</b><br />
+        <span style="font-size: 0.72rem">El resto de la app está bloqueado. Solo el dueño puede salir con su PIN.</span>
+      </div>
+      <button
+        class="btn ghost"
+        style="width: auto; margin: 0; padding: 0.4rem 0.7rem; font-size: 0.72rem"
+        @click="salirModoEmpleado"
+      >
+        Salir
+      </button>
+    </div>
+
     <!-- SPLASH -->
     <div v-if="splashVisible" class="splash-screen">
       <div class="splash-logo">
@@ -97,7 +114,7 @@
       </div>
       <div class="hacts">
         <button
-          v-if="configStore.busquedaGlobalActiva !== false"
+          v-if="configStore.busquedaGlobalActiva !== false && !cfg.modoEmpleado"
           class="h-btn"
           @click="ui.busquedaGlobalAbierta = true"
           aria-label="Buscar"
@@ -109,7 +126,7 @@
           <icon :name="configStore.tema === 'dark' ? 'sun' : 'moon'" :size="18" color="#fff"></icon>
           <span>{{ configStore.tema === 'dark' ? 'Claro' : 'Oscuro' }}</span>
         </button>
-        <button class="h-btn" @click="ui.ajustesAbierto = true" aria-label="Ajustes">
+        <button v-if="!cfg.modoEmpleado" class="h-btn" @click="ui.ajustesAbierto = true" aria-label="Ajustes">
           <icon name="settings" :size="18" color="#fff"></icon>
           <span>Ajustes</span>
         </button>
@@ -125,6 +142,7 @@
       :sec="sec"
       :mas-activo="ui.masAbierto"
       :anomalias-criticas="anomaliasCriticas"
+      :modo-empleado="cfg.modoEmpleado"
       @ir="ir"
       @toggle-mas="ui.masAbierto = !ui.masAbierto"
     />
@@ -304,6 +322,33 @@ function toggleTema() {
   } catch {}
   configStore.guardarCfg();
 }
+
+// ===== MODO EMPLEADO =====
+/** Salir del modo empleado: solo el dueño, con su PIN. */
+function salirModoEmpleado() {
+  ui.pedirPin(() => {
+    configStore.actualizarCfg({ modoEmpleado: false });
+    toastMsg('Modo empleado desactivado', TOAST.OK);
+  });
+}
+
+// Al activar el modo empleado: cerrar todos los paneles (Ajustes, Más,
+// cuenta, sync, respaldos, estado, búsqueda) y llevar a Ventas. El guard
+// del router bloquea el resto de rutas; esto deja la pantalla limpia.
+watch(
+  () => cfg.modoEmpleado,
+  (v) => {
+    if (!v) return;
+    ui.ajustesAbierto = false;
+    ui.masAbierto = false;
+    ui.cuentaAbierta = false;
+    ui.syncAbierto = false;
+    ui.backupPanelAbierto = false;
+    ui.statusPanelAbierto = false;
+    ui.busquedaGlobalAbierta = false;
+    if (router.currentRoute.value.name !== 'ventas') router.push({ name: 'ventas' });
+  }
+);
 
 // ===== SAFE MODE =====
 async function salirSafeMode() {

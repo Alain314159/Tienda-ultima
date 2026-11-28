@@ -100,6 +100,17 @@
         <div v-if="pinGuardado" style="font-size: 0.68rem; opacity: 0.65; margin-top: 0.15rem">PIN configurado ✓</div>
       </div>
 
+      <div class="set-row">
+        <span class="lbl"><icon name="users" :size="18"></icon> Modo empleado</span>
+        <label class="switch">
+          <input type="checkbox" :checked="cfg.modoEmpleado" @change="cambiarModoEmpleado" />
+          <span class="slider"></span>
+        </label>
+      </div>
+      <div style="font-size: 0.72rem; color: var(--mut); margin-top: 0.2rem; margin-bottom: 0.5rem">
+        Solo permite vender. Para salir hace falta el PIN del dueño. Necesitas tener el PIN activado para encenderlo.
+      </div>
+
       <div class="set-group">Ventas</div>
       <div class="set-row">
         <span class="lbl"><icon name="dollar" :size="18"></icon> Calculadora de billetes al cobrar</span>
@@ -110,6 +121,17 @@
       </div>
       <div style="font-size: 0.72rem; color: var(--mut); margin-top: 0.2rem; margin-bottom: 0.5rem">
         Muestra un panel de denominaciones (10, 20, 50...) para contar el efectivo al cobrar.
+      </div>
+
+      <div class="set-row">
+        <span class="lbl"><icon name="calendar" :size="18"></icon> Cuadre por turno</span>
+        <label class="switch">
+          <input type="checkbox" v-model="cfg.turnosActivos" @change="guardarCfg" />
+          <span class="slider"></span>
+        </label>
+      </div>
+      <div style="font-size: 0.72rem; color: var(--mut); margin-top: 0.2rem; margin-bottom: 0.5rem">
+        Permite abrir y cerrar turnos de venta con su cuadre de caja (ventas, efectivo esperado y diferencia).
       </div>
 
       <div class="set-group">Notificaciones y alertas</div>
@@ -418,6 +440,7 @@ import { useBackupStore } from '../stores/useBackupStore';
 import { useNotificacionesStore } from '../stores/useNotificacionesStore';
 import { useStorageInfo } from '../composables/useStorageInfo';
 import { validarPinNuevo } from '../services/pin';
+import { puedeActivarModoEmpleado } from '../services/modoEmpleado';
 import { comprobarActualizacion, reiniciarParaAplicar } from '../sync/ota';
 import { toastMsg } from '../utils/toast';
 import { TOAST } from '../constants';
@@ -455,6 +478,44 @@ async function guardarPinNuevo() {
   cfg.pin = v;
   pinNuevo.value = '';
   await configStore.guardarCfg(); // hashea antes de persistir
+}
+
+// ===== MODO EMPLEADO: el interruptor no es un v-model directo porque
+// encenderlo exige tener PIN configurado, y apagarlo exige el PIN.
+// El checkbox va con :checked: si se rechaza el cambio, queda como estaba.
+// Ojo: el navegador ya marcó el interruptor al hacer clic; si el cambio se
+// rechaza (o el PIN se cancela) hay que devolverlo a mano a su estado real,
+// porque al no cambiar nada reactivo Vue no lo re-renderiza y se quedaría
+// encendido en pantalla aunque el modo siga apagado (o al revés).
+function cambiarModoEmpleado(e: Event) {
+  const input = e.target as HTMLInputElement;
+  const encender = input.checked;
+  if (encender) {
+    if (!puedeActivarModoEmpleado(cfg)) {
+      input.checked = false;
+      return toastMsg(
+        'Activa primero el PIN en Seguridad: sin PIN cualquiera podría salir del modo empleado.',
+        TOAST.BAD
+      );
+    }
+    cfg.modoEmpleado = true;
+    guardarCfg();
+    // La App cierra los paneles y lleva a Ventas al activarse (watch en App.vue).
+    ui.ajustesAbierto = false;
+    toastMsg('Modo empleado activado: solo se puede vender', TOAST.OK);
+    return;
+  }
+  // Apagar desde Ajustes solo lo puede hacer el dueño con su PIN. En la
+  // práctica Ajustes no se abre en modo empleado; la salida normal es el
+  // botón "Salir" del aviso de App.vue, que también pide el PIN.
+  // Mientras se pide el PIN el modo sigue encendido: el interruptor vuelve
+  // a su estado real (si el PIN se cancela o falla, no se apaga nada).
+  input.checked = true;
+  ui.pedirPin(() => {
+    cfg.modoEmpleado = false;
+    guardarCfg();
+    toastMsg('Modo empleado desactivado', TOAST.OK);
+  });
 }
 const mutColor = computed(() => (configStore.tema === 'dark' ? '#94a3b8' : '#6b7280'));
 const esNativoApp = computed(() => Capacitor.isNativePlatform());

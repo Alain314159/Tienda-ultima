@@ -1,4 +1,6 @@
 import { createRouter, createWebHashHistory } from 'vue-router';
+import { useConfigStore } from '../stores/useConfigStore';
+import { rutaPermitidaEnModoEmpleado } from '../services/modoEmpleado';
 
 /**
  * Rutas de la app.
@@ -24,6 +26,24 @@ const router = createRouter({
   scrollBehavior() {
     return { top: 0 };
   },
+});
+
+/**
+ * Modo empleado: solo se puede vender. Cualquier navegación a otra
+ * sección (Dashboard, Compras, Inventario, Reportes, Socios, Gastos,
+ * Productos) se desvía a Ventas. Es el respaldo del bloqueo visual
+ * (BottomNav y header ocultan el resto): aunque se llegue por un enlace
+ * profundo, un gesto o la búsqueda global, la ruta no se abre.
+ * El try/catch cubre el arranque sin Pinia activa: sin config, no bloquea.
+ */
+router.beforeEach((to) => {
+  try {
+    if (useConfigStore().cfg.modoEmpleado && !rutaPermitidaEnModoEmpleado(String(to.name))) {
+      return { name: 'ventas' };
+    }
+  } catch {
+    // Pinia aún no lista: no bloquear la navegación inicial.
+  }
 });
 
 export default router;

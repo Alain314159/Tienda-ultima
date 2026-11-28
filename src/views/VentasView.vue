@@ -1,5 +1,8 @@
 <template>
   <section v-if="sec === 'ventas'" class="fade-up">
+    <!-- TURNO (modo empleado + cuadre por turno activo): el empleado abre y
+         cierra su turno desde aquí; en modo dueño el turno vive en Reportes. -->
+    <PanelTurno v-if="cfg.modoEmpleado && cfg.turnosActivos" compact />
     <div class="card">
       <h2 class="card-title">
         <icon name="cart" :size="18" :color="sec === 'ventas' ? '#2196F3' : mutColor"></icon> Nueva Venta
@@ -111,7 +114,8 @@
       </div>
     </div>
 
-    <div class="card">
+    <!-- Historial: en modo empleado el empleado solo vende, no consulta el historial. -->
+    <div v-if="!cfg.modoEmpleado" class="card">
       <h2 class="card-title">
         <icon name="list" :size="18" :color="sec === 'ventas' ? '#2196F3' : mutColor"></icon> Historial de Ventas
       </h2>
@@ -381,6 +385,7 @@ import { useConfigStore } from '../stores/useConfigStore';
 import { useUIStore } from '../stores/useUIStore';
 import { useCobro } from '../composables/useCobro';
 import { useHistorial } from '../composables/useHistorial';
+import PanelTurno from '../components/PanelTurno.vue';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
 

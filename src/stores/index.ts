@@ -10,6 +10,7 @@ export { useCajaStore } from './useCajaStore';
 export { useCapitalStore } from './useCapitalStore';
 export { useGastosStore } from './useGastosStore';
 export { useCierresStore } from './useCierresStore';
+export { useTurnosStore } from './useTurnosStore';
 // Stores de servicios transversales
 export { useUIStore } from './useUIStore';
 export { useBackupStore } from './useBackupStore';

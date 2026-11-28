@@ -59,6 +59,14 @@ La ganancia de cada venta se ve en el historial de ventas.
 - También se puede anular **un solo producto** de una venta (botón junto al ítem): se devuelve solo esa cantidad al stock y se recalcula el total.
 - Las ventas anuladas no cuentan en ventas ni en ganancia, pero quedan en el historial para consulta.
 
+### Modo empleado
+
+Para dejar el teléfono en manos de un empleado: activa el **Modo empleado** en **Ajustes → Seguridad**. La app queda en **solo ventas**: la barra inferior muestra solo **Ventas**, el historial de ventas se oculta y no se puede ir a Inicio, Compras, Inventario, Reportes ni Socios. Arriba aparece el aviso **«Modo empleado — Solo ventas»** con el botón **Salir**.
+
+- Para encenderlo hace falta tener el **PIN activado** (si no, la app no lo enciende y te lo dice).
+- Para salir solo vale el **PIN del dueño**: toca **Salir** y escribe el PIN.
+- Si el **cuadre por turno** también está activado, el empleado puede **abrir y cerrar su turno** desde la propia pantalla de Ventas, y al cerrar verá la diferencia de su caja. El dueño revisa los turnos cerrados en **Reportes → Cuadre por Turno**.
+
 ## Compras
 
 **Ruta:** barra inferior → **Compras**.
@@ -169,7 +177,7 @@ Los gastos afectan a la **ganancia neta** del período. La pantalla muestra el t
 
 **Ruta:** **Más → Reportes**.
 
-La pantalla tiene cinco tarjetas, en este orden: **Cuadre por Período**, **Arqueo de Caja**, **Cerrar Período**, **Historial de Cierres** y **Libro Diario**.
+La pantalla tiene seis tarjetas, en este orden: **Cuadre por Período**, **Arqueo de Caja**, **Cuadre por Turno** (solo si está activado en Ajustes → Ventas), **Cerrar Período**, **Historial de Cierres** y **Libro Diario**.
 
 ### Período
 
@@ -186,20 +194,31 @@ Arriba, en la tarjeta de Cuadre por Período, se elige el período del reporte: 
 
 Escribe el dinero real contado en caja y toca **Registrar arqueo**: la app calcula la diferencia contra el saldo del sistema (faltante o sobrante) y la guarda con fecha y nota opcional. Debajo quedan los **Últimos arqueos**. El detalle del arqueo está en [Caja y arqueos](#caja-y-arqueos).
 
-### 3. Cerrar Período
+### 3. Cuadre por Turno
+
+Un **turno** es un periodo de trabajo con apertura y cierre, pensado para cuando un empleado vende. La tarjeta solo aparece si está activado en **Ajustes → Ventas → Cuadre por turno** (apagado por defecto).
+
+1. **Abrir turno:** escribe el efectivo que hay en caja y, si quieres, quién vende. Solo puede haber un turno abierto a la vez.
+2. Mientras el turno está abierto, la tarjeta muestra en vivo las **ventas del turno** y el **efectivo esperado** (inicial + ventas).
+3. **Cerrar turno:** escribe el efectivo contado al cerrar. La app muestra la **diferencia** (contado − esperado): si falta es un faltante, si sobra es un sobrante. La diferencia queda guardada en el turno, con fecha y nota opcional.
+4. Debajo quedan los **Turnos cerrados**, con sus ventas, lo esperado, lo contado y la diferencia. Cada turno tiene el botón **Ver cuadre del turno**, que genera el Cuadre por Período de ese turno (apertura → cierre) con las mismas reglas.
+
+> El cierre de turno **no mueve la caja ni genera asientos**: es solo un registro. Las ventas del turno ya se cuentan una vez por fecha en el cuadre y en el cierre de período, así que no se duplican. Si la diferencia hay que ajustarla en la caja, se hace con un **arqueo** (que sí registra el ajuste). Los turnos **no se sincronizan** entre dispositivos: viven solo en el teléfono donde se abrieron.
+
+### 4. Cerrar Período
 
 1. En Reportes, tarjeta **Cerrar Período**, toca **Cerrar Período y Empezar Nuevo**.
 2. La app calcula el resumen completo del período (ventas, compras, gastos, mermas, ganancia) y lo guarda como **cierre**.
 3. El período actual se reinicia: la fecha de inicio pasa a ser hoy y las cifras del dashboard empiezan desde cero.
 4. Los cierres quedan guardados y se pueden consultar en la tarjeta **Historial de Cierres** y eligiendo ese período en el Cuadre por Período.
 
-> Cerrar el período no borra nada: ventas, compras y demás siguen en el historial. Solo marca el punto desde el que se cuentan las cifras del período actual.
+> Cerrar el período no borra nada: ventas, compras y demás siguen en el historial. Solo marca el punto desde el que se cuentan las cifras del período actual. Si hay un turno abierto, la app avisa para que lo cierres antes y su cuadre quede en el historial del período.
 
-### 4. Historial de Cierres
+### 5. Historial de Cierres
 
 Lista los cierres anteriores con su período, ganancia, fecha de cierre y desglose (ventas, COGS, gastos y mermas).
 
-### 5. Libro Diario
+### 6. Libro Diario
 
 El Libro Diario **no depende del período elegido arriba**: carga todos los asientos desde el inicio y sus cifras son históricas, no del período. Lo que tiene es:
 
@@ -235,10 +254,12 @@ Los ajustes están agrupados así, en este orden:
 ### Seguridad
 
 - **PIN operaciones sensibles:** actívalo y pon un PIN de **4 a 6 dígitos** para proteger las operaciones sensibles (ver [SEGURIDAD.md](SEGURIDAD.md)). Si ya hay un PIN, la app muestra «PIN configurado ✓»; escribir uno nuevo lo cambia y dejar el campo vacío lo conserva.
+- **Modo empleado:** solo permite vender. Para encenderlo hay que tener el PIN activado; para salir hace falta el PIN del dueño (ver [Modo empleado](#modo-empleado)). Apagado por defecto.
 
 ### Ventas
 
 - **Calculadora de billetes al cobrar:** muestra el panel de denominaciones (10, 20, 50…) para contar el efectivo al cobrar.
+- **Cuadre por turno:** muestra la tarjeta de turnos en Reportes (y en Ventas cuando está el modo empleado) para abrir y cerrar turnos de venta con su cuadre de caja. Apagado por defecto.
 
 ### Notificaciones y alertas
 

@@ -15,8 +15,9 @@
  *   mostraría ceros. Hacer perezosas ESTAS tablas exigiría reescribir los
  *   getters como agregados Dexie en vez de `toArray()` + reduce, y queda
  *   fuera de esta oleada (ver docs/MEJORAS-PENDIENTES.md 4.8).
- * - DIFERIDO: `arqueos` (solo Reportes y el aviso de arqueo) y
- *   `distribuciones` (solo SociosView) NO se cargan al arrancar: cada vista
+ * - DIFERIDO: `arqueos` (solo Reportes y el aviso de arqueo),
+ *   `distribuciones` (solo SociosView) y `turnos` (solo Reportes y la
+ *   barra de turno de Ventas) NO se cargan al arrancar: cada vista
  *   las asegura con `asegurarStores()` al entrar, y `datosDeStores()` las
  *   asegura antes de fotografiar (un respaldo con `[]` las borraría al
  *   restaurar: la importación hace `clear()` + `bulkPut()` por tabla).
@@ -32,13 +33,14 @@ import { useCajaStore } from './useCajaStore';
 import { useCapitalStore } from './useCapitalStore';
 import { useGastosStore } from './useGastosStore';
 import { useCierresStore } from './useCierresStore';
+import { useTurnosStore } from './useTurnosStore';
 import { useConfigStore } from './useConfigStore';
 import { regenerarAsientos } from '../services/libroDiario';
 
 /**
  * Recarga solo los stores cuyas tablas cambiaron.
  * @param {...string} tables nombres de tabla: ventas, lotes, compras, productos,
- *   ajustes, cierres, capital, socios, distribuciones, retiros, gastos, movCaja, arqueos
+ *   ajustes, cierres, capital, socios, distribuciones, retiros, gastos, movCaja, arqueos, turnos
  */
 export async function recargarStores(...tables: string[]) {
   const map: Record<string, () => Promise<void>> = {
@@ -55,6 +57,7 @@ export async function recargarStores(...tables: string[]) {
     gastos: () => useGastosStore().cargarGastos(),
     movCaja: () => useCajaStore().cargarMovCaja(),
     arqueos: () => useCajaStore().cargarArqueos(),
+    turnos: () => useTurnosStore().cargarTurnos(),
     // El libro diario se reconstruye completo desde las tablas fuente
     asientos: () => regenerarAsientos().then(() => undefined),
   };
@@ -105,6 +108,7 @@ export async function asegurarStores(...tables: string[]) {
     gastos: () => useGastosStore().asegurarGastos(),
     movCaja: () => useCajaStore().asegurarMovCaja(),
     arqueos: () => useCajaStore().asegurarArqueos(),
+    turnos: () => useTurnosStore().asegurarTurnos(),
     // El libro diario se reconstruye completo desde las tablas fuente
     asientos: () => regenerarAsientos().then(() => undefined),
   };
@@ -150,6 +154,7 @@ export async function cargarTodoStores() {
     useCapitalStore().cargarTodo(),
     useGastosStore().cargarGastos(),
     useCierresStore().cargarTodo(),
+    useTurnosStore().cargarTodo(),
     useProductosStore().cargarProductos(),
   ]);
 }

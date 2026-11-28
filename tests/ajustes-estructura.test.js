@@ -117,19 +117,64 @@ describe('AjustesModal: estructura reorganizada', () => {
     w.unmount();
   });
 
-  it('Seguridad contiene el PIN de operaciones sensibles', () => {
+  it('Seguridad contiene el PIN de operaciones sensibles y el modo empleado', () => {
     const w = montarAjustes();
     const t = textoSeccion(w, 'Seguridad');
     expect(t).toContain('PIN operaciones sensibles');
+    expect(t).toContain('Modo empleado');
+    expect(t).toContain('Solo permite vender');
     w.unmount();
   });
 
-  it('Ventas contiene solo la calculadora de billetes; los umbrales no están aquí', () => {
+  it('Ventas contiene la calculadora de billetes y el cuadre por turno; los umbrales no están aquí', () => {
     const w = montarAjustes({ umbralesAbierto: true });
     const t = textoSeccion(w, 'Ventas');
     expect(t).toContain('Calculadora de billetes al cobrar');
     expect(t).toContain('Muestra un panel de denominaciones');
+    expect(t).toContain('Cuadre por turno');
+    expect(t).toContain('abrir y cerrar turnos de venta');
     expect(t).not.toContain('Alertas y umbrales avanzados');
+    w.unmount();
+  });
+
+  it('el interruptor de turnos enciende y apaga cfg.turnosActivos', async () => {
+    const w = montarAjustes();
+    const config = useConfigStore();
+    expect(config.cfg.turnosActivos).toBe(false);
+    const fila = w.findAll('.set-row').find((r) => r.text().includes('Cuadre por turno'));
+    expect(fila, 'no existe la fila de Cuadre por turno').toBeDefined();
+    const input = fila.find('input[type="checkbox"]');
+    await input.setChecked(true);
+    expect(config.cfg.turnosActivos).toBe(true);
+    await input.setChecked(false);
+    expect(config.cfg.turnosActivos).toBe(false);
+    w.unmount();
+  });
+
+  it('el modo empleado NO se enciende sin PIN configurado', async () => {
+    const w = montarAjustes();
+    const config = useConfigStore();
+    expect(config.cfg.pinActivo).toBe(false);
+    const fila = w.findAll('.set-row').find((r) => r.text().includes('Modo empleado'));
+    expect(fila, 'no existe la fila de Modo empleado').toBeDefined();
+    const input = fila.find('input[type="checkbox"]');
+    await input.setChecked(true);
+    expect(config.cfg.modoEmpleado).toBe(false);
+    // Y el interruptor vuelve a apagado en pantalla: el navegador lo había
+    // marcado al hacer clic y el handler lo devuelve a su estado real.
+    expect(input.element.checked).toBe(false);
+    w.unmount();
+  });
+
+  it('el modo empleado se enciende con PIN configurado', async () => {
+    const w = montarAjustes();
+    const config = useConfigStore();
+    config.cfg.pinActivo = true;
+    config.cfg.pin = '1234';
+    const fila = w.findAll('.set-row').find((r) => r.text().includes('Modo empleado'));
+    const input = fila.find('input[type="checkbox"]');
+    await input.setChecked(true);
+    expect(config.cfg.modoEmpleado).toBe(true);
     w.unmount();
   });
 
