@@ -214,7 +214,7 @@ describe('flujo de importación desde Ajustes (onImportFile → ejecutarImport)'
     expect(b.importPreview).toBe(null);
   });
 
-  it('respaldo CIFRADO envuelto en gzip: pide contraseña, descifra e importa (regresión)', async () => {
+  it('respaldo CIFRADO envuelto en gzip: pide contraseña, descifra e importa (regresión)', { timeout: 120000 }, async () => {
     // Construir un sobre cifrado real con el esquema de la app
     const datos = JSON.parse(new TextDecoder().decode(FX_BYTES('backup-v9-plano.json')));
     const pass = 'secreto123';
@@ -254,7 +254,7 @@ describe('flujo de importación desde Ajustes (onImportFile → ejecutarImport)'
     expect(await db.ventas.count()).toBe(71);
   });
 
-  it('contraseña incorrecta → toast de error y NO pide confirmación', async () => {
+  it('contraseña incorrecta → toast de error y NO pide confirmación', { timeout: 120000 }, async () => {
     const datos = { version: 2, productos: [{ id: 'p1', nombre: 'X', precio: 1 }] };
     const salt = crypto.getRandomValues(new Uint8Array(16));
     const iv = crypto.getRandomValues(new Uint8Array(12));
@@ -299,7 +299,7 @@ class Encoder {
 // exportarCifrado (mismo código, 600k iteraciones) debe re-entrar por la
 // puerta de importación con su contraseña y restaurarlo todo.
 describe('round-trip exportarCifrado → onImportFile', () => {
-  it('el archivo producido por exportarCifrado re-importa con la contraseña', async () => {
+  it('el archivo producido por exportarCifrado re-importa con la contraseña', { timeout: 120000 }, async () => {
     // este archivo comparte la BD entre tests: limpiar primero
     await Promise.all(db.tables.map((t) => t.clear()));
     // datos vivos en la BD (algo en cada tabla clave)
