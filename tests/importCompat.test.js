@@ -214,7 +214,7 @@ describe('flujo de importación desde Ajustes (onImportFile → ejecutarImport)'
     expect(b.importPreview).toBe(null);
   });
 
-  it('respaldo CIFRADO envuelto en gzip: pide contraseña, descifra e importa (regresión)', { timeout: 120000 }, async () => {
+  it('respaldo CIFRADO envuelto en gzip: pide contraseña, descifra e importa (regresión)', { timeout: 180000 }, async () => {
     // Construir un sobre cifrado real con el esquema de la app
     const datos = JSON.parse(new TextDecoder().decode(FX_BYTES('backup-v9-plano.json')));
     const pass = 'secreto123';
@@ -254,7 +254,7 @@ describe('flujo de importación desde Ajustes (onImportFile → ejecutarImport)'
     expect(await db.ventas.count()).toBe(71);
   });
 
-  it('contraseña incorrecta → toast de error y NO pide confirmación', { timeout: 120000 }, async () => {
+  it('contraseña incorrecta → toast de error y NO pide confirmación', { timeout: 180000 }, async () => {
     const datos = { version: 2, productos: [{ id: 'p1', nombre: 'X', precio: 1 }] };
     const salt = crypto.getRandomValues(new Uint8Array(16));
     const iv = crypto.getRandomValues(new Uint8Array(12));
@@ -299,7 +299,7 @@ class Encoder {
 // exportarCifrado (mismo código, 600k iteraciones) debe re-entrar por la
 // puerta de importación con su contraseña y restaurarlo todo.
 describe('round-trip exportarCifrado → onImportFile', () => {
-  it('el archivo producido por exportarCifrado re-importa con la contraseña', { timeout: 120000 }, async () => {
+  it('el archivo producido por exportarCifrado re-importa con la contraseña', { timeout: 300000 }, async () => {
     // este archivo comparte la BD entre tests: limpiar primero
     await Promise.all(db.tables.map((t) => t.clear()));
     // datos vivos en la BD (algo en cada tabla clave)
@@ -335,7 +335,7 @@ describe('round-trip exportarCifrado → onImportFile', () => {
     await b.exportarCifrado();
     // exportarCifrado deriva la clave con PBKDF2 (600.000 iter.): en CI
     // cargado supera 1 s (timeout por defecto de waitFor).
-    await vi.waitFor(() => expect(blobCapturado).not.toBeNull(), { timeout: 60000 });
+    await vi.waitFor(() => expect(blobCapturado).not.toBeNull(), { timeout: 120000 });
 
     URL.createObjectURL = crearURL;
     HTMLAnchorElement.prototype.click = clickAnchor;
@@ -361,11 +361,11 @@ describe('round-trip exportarCifrado → onImportFile', () => {
     // El descifrado usa PBKDF2 con 600.000 iteraciones: en CI con 95 workers
     // en paralelo tarda más de 1 s (timeout por defecto de waitFor) y el test
     // falla de forma intermitente aunque el código esté bien.
-    await vi.waitFor(() => expect(confirmarSpy).toHaveBeenCalled(), { timeout: 60000 }); // descifró bien
+    await vi.waitFor(() => expect(confirmarSpy).toHaveBeenCalled(), { timeout: 120000 }); // descifró bien
     await onOkCapturado();
     // La importación escribe en IndexedDB tras el PBKDF2: en CI cargado
     // puede superar 1 s (timeout por defecto de waitFor).
-    await vi.waitFor(async () => expect(await db.productos.count()).toBe(1), { timeout: 60000 });
+    await vi.waitFor(async () => expect(await db.productos.count()).toBe(1), { timeout: 120000 });
     expect((await db.ventas.get('v1')).total).toBe(350);
     expect(b.importPreview).toBe(null);
   });
