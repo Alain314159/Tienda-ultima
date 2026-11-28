@@ -82,7 +82,7 @@ por pasos, cada uno con tests y commit propio.
 1. **La base local sigue siendo la fuente de verdad.** Lecturas y escrituras no
    cambian.
 2. **Seguimiento de cambios.** Una tabla nueva `cambios` (esquema 9) registra
-   cada alta, modificación y borrado de las 15 tablas de datos, con marca de
+   cada alta, modificación y borrado de las 16 tablas de datos, con marca de
    tiempo, dispositivo y número de secuencia. Los borrados dejan lápida.
 3. **Motor de sincronización** (puro, sin transporte): exportar cambios desde un
    cursor y aplicar cambios remotos con la regla «gana (tiempo, dispositivo)
@@ -165,7 +165,7 @@ de Telegram).
 
 Hecho, con pruebas automáticas:
 
-- **Registro de cambios** (`src/sync/seguimiento.ts`, esquema versión 9): toda escritura en las 15 tablas sincronizables deja su entrada en `cambios`, también dentro de transacciones y en operaciones masivas; los borrados dejan lápida. La marca lógica salta por encima de cualquier marca remota vista.
+- **Registro de cambios** (`src/sync/seguimiento.ts`, esquema versión 9): toda escritura en las 16 tablas sincronizables deja su entrada en `cambios`, también dentro de transacciones y en operaciones masivas; los borrados dejan lápida. La marca lógica salta por encima de cualquier marca remota vista.
 - **Motor de sincronización** (`src/sync/motor.ts`): exportar estado completo o cambios desde un cursor, y aplicar filas remotas con la regla «gana la más nueva»; la versión que pierde queda en `descartes`; lo anterior al seguimiento viaja con marca 0 y nunca pisa un cambio real.
 - **Enlace por WiFi directo** (`src/sync/webrtc.ts`, `enlace.ts`, `codigo.ts`, `qr.ts`): canal de datos WebRTC sin servidores (solo red local), señalización por QR o copiar y pegar, SDP comprimido en base45, lotes confirmados, la segunda vez solo viaja lo nuevo. El 25 de noviembre la prueba en Chromium real (`npm run test:enlace`, hoy también en CI) destapó cuatro fallos que las pruebas de unidad no veían, ya corregidos: el que se unía esperaba un canal que solo aparece cuando ya está conectado; los códigos salían antes de reunir las direcciones de red del teléfono; la pantalla del que se unía no arrancaba la sincronización; y el punto guardado se leía bajo el identificador propio en vez del del otro, así que cada enlace pedía todo (el saludo va ahora en dos pasos: `hola` y `pide`).
 - **Panel «Compartir por WiFi»** (`src/components/SyncWifi.vue`, entrada en el menú «Más»): guía los dos pasos, muestra el progreso y permite restaurar versiones que perdieron. Permiso de cámara declarado en el manifiesto de Android para leer el QR.

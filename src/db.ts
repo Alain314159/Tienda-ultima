@@ -157,9 +157,9 @@ const ESQUEMA_V11: EsquemaDexie = { ...ESQUEMA_V10, tgQueue: null };
 /**
  * Versión 12: agrega la tabla de turnos de venta (cuadre por turno).
  * Nada más cambia: el resto del esquema es idéntico al de la v11.
- * Los turnos son datos locales del cuadre: NO se sincronizan (no están
- * en TABLAS_SINCRONIZABLES) y NO generan movimientos de caja ni asientos
- * al cerrarse, así el cierre de período no los vuelve a contar.
+ * Los turnos SÍ se sincronizan (están en TABLAS_SINCRONIZABLES desde que
+ * el usuario pidió que todo viajara) y NO generan movimientos de caja ni
+ * asientos al cerrarse, así el cierre de período no los vuelve a contar.
  */
 const ESQUEMA_V12: EsquemaDexie = {
   ...ESQUEMA_V11,

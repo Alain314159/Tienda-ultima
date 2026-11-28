@@ -11,7 +11,7 @@ Las dos vías usan el mismo motor: cada cambio se registra con su fecha (`ts`) y
 
 ## Qué se sincroniza
 
-Viajan **15 tablas**: productos, lotes, ventas, compras, ajustes, arqueos, movCaja, cierres, capital, retiros, socios, distribuciones, gastos, pasivos y auditorías.
+Viajan **16 tablas**: productos, lotes, ventas, compras, ajustes, arqueos, movCaja, cierres, capital, retiros, socios, distribuciones, gastos, pasivos, auditorías y turnos.
 
 ## Qué NO viaja
 

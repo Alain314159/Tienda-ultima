@@ -93,7 +93,7 @@ La barra inferior muestra Inicio, Ventas, Compras e Inventario; el resto vive en
 
 | Archivo | Papel |
 | --- | --- |
-| `tipos.ts` | `TABLAS_SINCRONIZABLES` (15), `Cambio`, `Descarte`, `RegistroSync` |
+| `tipos.ts` | `TABLAS_SINCRONIZABLES` (16), `Cambio`, `Descarte`, `RegistroSync` |
 | `seguimiento.ts` | Registra cada alta/modificación/borrado en la tabla `cambios` |
 | `motor.ts` | Aplica filas remotas; regla de conflicto `ganaRemoto(ts, dispositivo)`; guarda los perdedores en `descartes` |
 | `nube.ts` | Cliente Supabase: `sync_empujar` / `sync_tirar`, sesión de Google, deep link `tiendapro://auth` |

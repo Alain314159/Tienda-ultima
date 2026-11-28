@@ -20,7 +20,7 @@ create table if not exists public.sync_registros (
     tabla = any (array[
       'productos', 'lotes', 'ventas', 'compras', 'ajustes', 'arqueos', 'movCaja',
       'cierres', 'capital', 'retiros', 'socios', 'distribuciones', 'gastos',
-      'pasivos', 'auditorias'
+      'pasivos', 'auditorias', 'turnos'
     ])
   )
 );

@@ -146,6 +146,13 @@ const ESPEC_TABLAS: Record<string, EspecTabla> = {
   gastos: { fechas: ['fecha'], noNeg: ['monto'] },
   pasivos: { fechas: ['fecha', 'vencimiento'], noNeg: ['monto'] },
   auditorias: { fechas: ['fechaInicio', 'fecha'] },
+  // `diferencia` es finito, no no-negativo: puede ser negativa (faltante).
+  // `efectivoContado` es null mientras el turno está abierto.
+  turnos: {
+    fechas: ['fechaApertura', 'fechaCierre'],
+    noNeg: ['efectivoInicial', 'ventas', 'numVentas', 'efectivoEsperado', 'efectivoContado'],
+    finitos: ['diferencia'],
+  },
 };
 
 /** Valida el contenido de una fila remota. Devuelve el motivo o null si es válida. */

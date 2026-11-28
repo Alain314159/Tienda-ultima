@@ -80,6 +80,7 @@ export function recargarTodoStores() {
     'gastos',
     'movCaja',
     'arqueos',
+    'turnos',
     'asientos'
   );
 }
