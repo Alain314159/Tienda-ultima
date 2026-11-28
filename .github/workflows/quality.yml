@@ -26,8 +26,31 @@ jobs:
       - name: Typecheck (vue-tsc)
         run: npm run typecheck
 
+      # Tests unitarios (Vitest + cobertura con umbrales). La suite corre
+      # con --maxWorkers=2, NO con los workers por defecto.
+      #
+      # Motivo (6ª ronda, commit 5600aad): tests/importCompat.test.js
+      # hace PBKDF2 de 600.000 iteraciones varias veces por test. Con
+      # todos los workers de Vitest en paralelo, en CI el descifrado
+      # quedaba sin CPU y el waitFor de 120 s se agotaba (run
+      # 46192980038, 1049/1050). Subir el timeout no sirvió en 5 rondas
+      # (10 s → 60 s → 120 s): el descifrado tardaba más que el tope en
+      # cada ronda, porque la contienda escala con el timeout. La
+      # solución es quitar la contienda: con 2 workers en un runner de
+      # 4 vCPU cada worker tiene CPU de sobra y el PBKDF2 tarda ~2 s.
+      #
+      # Por qué NO se aisló importCompat en un paso aparte con
+      # --exclude: se midió localmente y ese archivo cubre en solitario
+      # ~149 líneas de src (2,35 puntos de líneas, 2,39 de statements,
+      # 1,87 de branches, 2,48 de funciones: src/services/importacion.ts
+      # al 100% y buena parte de useBackupStore y libroDiario). Sacarlo
+      # de la pasada con cobertura empujaría los 4 umbrales por debajo
+      # de su mínimo (82/75/80/64, con ~1 punto de margen). La suite
+      # completa con pocos workers conserva la cobertura y quita la
+      # contienda a la vez. No tocar: no bajar los umbrales ni las
+      # 600.000 iteraciones de PBKDF2.
       - name: Tests unitarios (Vitest + cobertura con umbrales)
-        run: npm run test:coverage
+        run: npx vitest run --coverage --maxWorkers=2
 
       - name: Build de produccion
         run: npm run build
