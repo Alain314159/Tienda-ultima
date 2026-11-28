@@ -243,7 +243,7 @@ describe('flujo de importación desde Ajustes (onImportFile → ejecutarImport)'
     b.onImportFile(eventoInput(comoFile(gz, 'respaldo-cifrado.json')));
 
     // Descifrado con PBKDF2: en CI cargado supera 1 s (timeout por defecto).
-    await vi.waitFor(() => expect(confirmarSpy).toHaveBeenCalled(), { timeout: 10000 });
+    await vi.waitFor(() => expect(confirmarSpy).toHaveBeenCalled(), { timeout: 60000 });
     expect(preguntarSpy).toHaveBeenCalled();
     expect(b.importPreview.nuevos.productos).toBe(15); // descifró para el preview
 
@@ -271,7 +271,7 @@ describe('flujo de importación desde Ajustes (onImportFile → ejecutarImport)'
     preguntarSpy.mockResolvedValue('incorrecta');
 
     b.onImportFile(eventoInput(comoFile(new TextEncoder().encode(JSON.stringify(sobre)), 'r.json')));
-    await vi.waitFor(() => expect(preguntarSpy).toHaveBeenCalled(), { timeout: 10000 });
+    await vi.waitFor(() => expect(preguntarSpy).toHaveBeenCalled(), { timeout: 60000 });
     await new Promise((r) => setTimeout(r, 50));
     expect(confirmarSpy).not.toHaveBeenCalled();
   });
@@ -335,7 +335,7 @@ describe('round-trip exportarCifrado → onImportFile', () => {
     await b.exportarCifrado();
     // exportarCifrado deriva la clave con PBKDF2 (600.000 iter.): en CI
     // cargado supera 1 s (timeout por defecto de waitFor).
-    await vi.waitFor(() => expect(blobCapturado).not.toBeNull(), { timeout: 10000 });
+    await vi.waitFor(() => expect(blobCapturado).not.toBeNull(), { timeout: 60000 });
 
     URL.createObjectURL = crearURL;
     HTMLAnchorElement.prototype.click = clickAnchor;
@@ -361,11 +361,11 @@ describe('round-trip exportarCifrado → onImportFile', () => {
     // El descifrado usa PBKDF2 con 600.000 iteraciones: en CI con 95 workers
     // en paralelo tarda más de 1 s (timeout por defecto de waitFor) y el test
     // falla de forma intermitente aunque el código esté bien.
-    await vi.waitFor(() => expect(confirmarSpy).toHaveBeenCalled(), { timeout: 10000 }); // descifró bien
+    await vi.waitFor(() => expect(confirmarSpy).toHaveBeenCalled(), { timeout: 60000 }); // descifró bien
     await onOkCapturado();
     // La importación escribe en IndexedDB tras el PBKDF2: en CI cargado
     // puede superar 1 s (timeout por defecto de waitFor).
-    await vi.waitFor(async () => expect(await db.productos.count()).toBe(1), { timeout: 10000 });
+    await vi.waitFor(async () => expect(await db.productos.count()).toBe(1), { timeout: 60000 });
     expect((await db.ventas.get('v1')).total).toBe(350);
     expect(b.importPreview).toBe(null);
   });
