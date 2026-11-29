@@ -1,5 +1,9 @@
 # Conectar Google al acceso de la app: lo que te toca a ti
 
+> **Lector:** el dueño de la cuenta de Google (Alain) ·
+> **Tipo:** guía · **Versión de la app:** la vigente en `package.json` ·
+> **Última revisión:** 2026-11-28 · **Estado:** vigente
+
 Es el único paso que no puedo hacer por ti, porque se hace dentro de tu cuenta de Google. Son unos 10 minutos. El resto (base de datos en la nube, pantallas de la app, sincronización automática) ya está hecho.
 
 ## Lo que necesito de ti al final

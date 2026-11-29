@@ -1,5 +1,8 @@
 # Plan de Migración — Tienda Pro
 
+> **Lector:** quien mantiene la app o su asistente de IA ·
+> **Tipo:** referencia · **Versión de la app:** la vigente en `package.json` ·
+> **Última revisión:** 2026-10 · **Estado:** histórico (octubre 2026, plan ya ejecutado)
 > **Documento histórico (octubre 2026):** plan ya ejecutado. Menciona Telegram y mathjs como si existieran; ambos se retiraron el 2026-11-27. Se conserva como referencia, no como guía vigente.
 
 Documento vivo. Marcar `[x]` al completar. Actualizar al añadir tareas.
@@ -277,7 +280,7 @@ inset: 0; margin: auto }`.
 Continuación de la ronda 190%. Cinco commits: `49545eb`, `2185bb7`, `cc868a6`,
 `9467329`, `adf1788`.
 
-### Contabilidad
+### Contabilidad (II)
 
 - **Bug COGS con ítems anulados**: el P&L de useCuadre, la tabla por
   (producto, costo, precio) y `cerrarPeriodo` sumaban el costo de ítems
@@ -339,7 +342,7 @@ Continuación de la ronda 190%. Cinco commits: `49545eb`, `2185bb7`, `cc868a6`,
   doble balanceada (3288 asientos en la verificación local: 4.4s/0.09s/0.67s).
 - smoke/funcional refactorizados a multi-navegador (`BROWSER` env).
 
-### Trinquetes
+### Trinquetes (II)
 
 - Cobertura: statements 45→46, branches 25→26 (actual: 49.2 líneas /
   36.8 funciones / 46.5 statements / 26.8 branches).

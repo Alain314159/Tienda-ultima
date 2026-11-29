@@ -1,5 +1,9 @@
 # Auditoría — Tienda Pro (noviembre 2026)
 
+> **Lector:** quien revisa la calidad de la app ·
+> **Tipo:** referencia · **Versión de la app:** la vigente en `package.json` ·
+> **Última revisión:** 2026-11 · **Estado:** histórico (noviembre 2026)
+
 Rama: `migracion-pinia-nueva` · Metodología: `npm outdated` y `npm audit`, avisos
 GHSA y versiones vigentes consultados en el registro de npm y en nodejs.org,
 comparación glifo a glifo de los iconos entre los dos paquetes de Lucide,

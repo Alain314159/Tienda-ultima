@@ -1,5 +1,9 @@
 # Instalación — Tienda Pro
 
+> **Lector:** quien usa la app ·
+> **Tipo:** guía · **Versión de la app:** la vigente en `package.json` ·
+> **Última revisión:** 2026-11-28 · **Estado:** vigente
+
 Hay dos formas de instalar la app en Android: como **PWA** desde el navegador (la más rápida) o como **APK** (la recomendada, porque se actualiza sola y funciona como app nativa). En iPhone solo está disponible la PWA.
 
 - **Versión:** 6.0.0

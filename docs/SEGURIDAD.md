@@ -1,5 +1,9 @@
 # Seguridad — Tienda Pro
 
+> **Lector:** quien mantiene la app o su asistente de IA ·
+> **Tipo:** referencia · **Versión de la app:** la vigente en `package.json` ·
+> **Última revisión:** 2026-11-28 · **Estado:** vigente
+
 ## Resumen
 
 - **Los datos viven en tu teléfono** (IndexedDB). Sin tu acción, no salen de él.
@@ -9,6 +13,16 @@
 - **Sincronización cifrada:** la nube usa HTTPS y la sesión de Google; el WiFi directo usa un canal WebRTC cifrado entre los dos teléfonos.
 
 Los informes completos de auditoría están en [AUDITORIA-2026-10.md](AUDITORIA-2026-10.md) y [AUDITORIA-2026-11.md](AUDITORIA-2026-11.md).
+
+## Modelo de amenazas (mínimo)
+
+Contra qué protege la app, y contra qué no:
+
+- **Pérdida o robo del teléfono:** los datos quedan en el dispositivo; el PIN protege las operaciones sensibles dentro de la app, pero no cifra la base de datos local. Quien tenga el teléfono desbloqueado puede abrir la app. El respaldo cifrado es la única copia que viaja protegida por contraseña.
+- **Borrado del navegador / desinstalación:** se pierde todo lo local si no hay respaldo (ver [MODELO-DATOS.md](MODELO-DATOS.md)). La app avisa si pasan más de 7 días sin respaldo, exportación o sincronización.
+- **Respaldo malicioso importado:** al importar, la app valida que el archivo sea un respaldo de esta app (estructura y, si es cifrado, integridad AES-GCM) antes de reemplazar los datos; un archivo alterado no se abre. Aun así, un respaldo solo debe importarse si viene de un teléfono propio.
+- **Datos con código (XSS):** los nombres y notas que escribe el usuario se muestran como texto, nunca como HTML ejecutable (la app no usa `v-html` con datos del usuario). Un nombre de producto malicioso no puede ejecutar código.
+- **Qué NO protege:** la app no protege contra alguien con acceso físico al teléfono desbloqueado, ni contra la pérdida de la contraseña del respaldo cifrado (no hay recuperación).
 
 ## PIN de seguridad
 
@@ -32,8 +46,8 @@ El respaldo cifrado usa **AES-256-GCM** (cifrado autenticado: si el archivo se a
 
 | Destino | Qué sale | Cuándo |
 | --- | --- | --- |
-| **Nube (Supabase)** | Las 15 tablas sincronizables (ver [SINCRONIZACION.md](SINCRONIZACION.md)) | Solo si entras con Google y sincronizas |
-| **Otro teléfono (WiFi)** | Las mismas 15 tablas | Solo cuando tú inicias «Compartir por WiFi» |
+| **Nube (Supabase)** | Las 16 tablas sincronizables (ver [SINCRONIZACION.md](SINCRONIZACION.md)) | Solo si entras con Google y sincronizas |
+| **Otro teléfono (WiFi)** | Las mismas 16 tablas | Solo cuando tú inicias «Compartir por WiFi» |
 | **Archivo de respaldo** | Todos los datos (formato v11) | Solo cuando tú exportas |
 | **Google** | Tu correo electrónico, solo para confirmar quién eres | Solo al entrar con Google |
 
@@ -63,6 +77,8 @@ La app pide solo los permisos que necesita para lo que tú le pidas:
 | **Internet** | Solo para la sincronización en la nube. Sin internet, la app funciona igual con los datos locales. |
 
 En Android, los permisos se piden en el momento en que se necesitan, no todos al instalar.
+
+**Almacenamiento persistente:** además de los permisos de la tabla, la app pide al navegador que no borre su base de datos por falta de espacio (`navigator.storage.persist`, ver `src/composables/useStorageInfo.ts`). No es un permiso que el usuario conceda a mano: el navegador lo decide, y la app muestra si quedó concedido o no. En iOS/Safari, sin persistencia los datos pueden purgarse tras 7 días sin usar la app (ver [SINCRONIZACION.md](SINCRONIZACION.md)).
 
 ## El repositorio es público
 

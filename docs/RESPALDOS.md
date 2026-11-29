@@ -1,5 +1,9 @@
 # Respaldos — Tienda Pro
 
+> **Lector:** quien usa la app ·
+> **Tipo:** guía · **Versión de la app:** la vigente en `package.json` ·
+> **Última revisión:** 2026-11-28 · **Estado:** vigente
+
 Un respaldo es una copia de todos los datos de la tienda que puedes guardar fuera de la app y restaurar después. Hay tres mecanismos, de más automático a más manual:
 
 | Mecanismo | Cuándo se hace | Dónde queda |

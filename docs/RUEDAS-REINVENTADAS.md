@@ -1,5 +1,9 @@
 # Auditoría de ruedas reinventadas — Tienda Pro
 
+> **Lector:** quien mantiene la app o su asistente de IA ·
+> **Tipo:** explicación · **Versión de la app:** la vigente en `package.json` ·
+> **Última revisión:** 2026-10-14 · **Estado:** histórico (octubre 2026, con actualización del 2026-11-24)
+
 **Rama:** `migracion-pinia-nueva` · **Fecha:** 2026-10-14 · **Base:** commit `05bffd9`
 
 Regla aplicada (acordada con el propietario): una pieza de código propio se

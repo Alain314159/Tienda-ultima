@@ -1,7 +1,7 @@
 # Desarrollo — Tienda Pro v6.0.0
 
 > **Lector:** quien mantiene la app o su asistente de IA.
-> **Tipo:** guía + referencia · **Versión de la app:** la vigente en
+> **Tipo:** guía · **Versión de la app:** la vigente en
 > `package.json` · **Última revisión:** 2026-11-28 · **Estado:** vigente
 
 El esquema canónico de la base de datos vive en
@@ -32,7 +32,7 @@ La app es **offline-first y sin backend propio**: todo vive en el navegador/tel�
 
 ## Estructura de carpetas
 
-```
+```text
 Tienda-ultima/
 ├── .github/workflows/   # CI y despliegue (ver más abajo)
 ├── android/             # Proyecto nativo Capacitor
@@ -41,7 +41,7 @@ Tienda-ultima/
 ├── src/
 │   ├── App.vue          # Shell: encabezado, SyncIndicador, BottomNav, modales
 │   ├── main.ts          # Entry point + Service Worker + botón atrás nativo
-│   ├── db.ts            # Dexie tipado (TiendaProDB, versiones 1-10)
+│   ├── db.ts            # Dexie tipado (TiendaProDB, versiones 1–12)
 │   ├── types/           # Interfaces de dominio (Producto, Venta, ...)
 │   ├── constants.ts     # Constantes (categorías de gasto, métodos de pago, ...)
 │   ├── insights.ts      # Motor de recomendaciones y anomalías
@@ -61,82 +61,9 @@ Tienda-ultima/
 └── package.json
 ```
 
-### Rutas
-
-| Ruta | Vista | Sección |
-| --- | --- | --- |
-| `/dashboard` | `DashboardView.vue` | Inicio |
-| `/ventas` | `VentasView.vue` | Ventas |
-| `/compras` | `ComprasView.vue` | Compras |
-| `/productos` | `ProductosView.vue` | Productos |
-| `/inventario` | `InventarioView.vue` | Inventario y ajustes |
-| `/socios` | `SociosView.vue` | Socios, capital y repartos |
-| `/gastos` | `GastosView.vue` | Gastos operativos |
-| `/reportes` | `ReportesView.vue` | Reportes, contabilidad, cierres y arqueos |
-
-La barra inferior muestra Inicio, Ventas, Compras e Inventario; el resto vive en `SheetMas.vue` (botón **Más**): Productos, Gastos, Socios, Reportes, Compartir por WiFi, Nube y cuenta, Ajustes.
-
-### Stores principales
-
-| Store | Responsabilidad |
-| --- | --- |
-| `useConfigStore` | Configuración (`cfg`): tema, PIN, nombre, umbrales, período |
-| `useProductosStore` / `useLotesStore` | Catálogo y lotes |
-| `useVentasStore` | Ventas, anulaciones, FIFO (vía `services/fifo.ts`) |
-| `useComprasStore` | Compras y creación de lotes |
-| `useAjustesStore` | Mermas y sobrantes |
-| `useCajaStore` | Movimientos de caja y arqueos |
-| `useCapitalStore` | Capital, retiros, socios y repartos |
-| `useGastosStore` | Gastos operativos |
-| `useCierresStore` | Cierres de período y cifras del período |
-| `useBackupStore` | Exportar/importar, autosave, restaurar |
-| `useNubeStore` | Estado de sync en la nube (`al-dia`, `sincronizando`, `error`, `sin-sesion`, `sin-sincronizar`) |
-| `useNotificacionesStore` | Avisos: stock bajo, arqueo, anomalías, cierre, respaldo |
-| `useInsightsStore` | Recomendaciones y anomalías del dashboard |
-| `useUIStore` | Modales, confirm/prompt, PIN |
-
-### Módulo de sincronización (`src/sync/`)
-
-| Archivo | Papel |
-| --- | --- |
-| `tipos.ts` | `TABLAS_SINCRONIZABLES` (16), `Cambio`, `Descarte`, `RegistroSync` |
-| `seguimiento.ts` | Registra cada alta/modificación/borrado en la tabla `cambios` |
-| `motor.ts` | Aplica filas remotas; regla de conflicto `ganaRemoto(ts, dispositivo)`; guarda los perdedores en `descartes` |
-| `nube.ts` | Cliente Supabase: `sync_empujar` / `sync_tirar`, sesión de Google, deep link `tiendapro://auth` |
-| `config.ts` | URL del proyecto Supabase y clave pública |
-| `webrtc.ts` | Canal WebRTC sin STUN/TURN (solo red local) |
-| `enlace.ts` | Sesión WiFi: intercambio de códigos y progreso |
-| `qr.ts` / `codigo.ts` | QR y códigos en Base45 (oferta/respuesta) |
-
 ## Base de datos local
 
-Base **TiendaProDB** (IndexedDB vía Dexie), actualmente en la **versión 12**. Hay 21 tablas (detalle canónico en [MODELO-DATOS.md](MODELO-DATOS.md)):
-
-| Tabla | Contenido |
-| --- | --- |
-| `productos` | Catálogo (nombre, unidad, precio, archivado) |
-| `lotes` | Lotes de inventario con costo y cantidad |
-| `ventas` | Ventas con ítems y lotes usados (FIFO) |
-| `compras` | Compras registradas |
-| `ajustes` | Mermas y sobrantes |
-| `arqueos` | Arqueos de caja |
-| `movCaja` | Movimientos de caja |
-| `cierres` | Cierres de período |
-| `capital` | Aportes de capital |
-| `retiros` | Retiros (de ganancia o de capital) |
-| `socios` | Socios con porcentaje |
-| `distribuciones` | Repartos de ganancia |
-| `gastos` | Gastos operativos |
-| `asientos` | Libro diario (partida doble, se reconstruye) |
-| `pasivos` | Cuentas por pagar |
-| `auditorias` | Auditorías físicas de inventario |
-| `turnos` | Turnos de venta (cuadre por turno; sí se sincronizan) |
-| `config` | Configuración (clave/valor) |
-| `cambios` | Registro de cambios para sync (cursor `++id`) |
-| `descartes` | Versiones locales que perdieron un conflicto |
-| `syncMeta` | Cursores y estado de los transportes |
-
-Historial de versiones: v1 esquema base; v2 gastos; v3 libro diario; v4 pasivos; v5 auditorías; v6 índices compuestos; v7–v8 cola de Telegram (omitida del esquema en v10; el store vacío se borra de verdad en v11); v9 sincronización (`cambios`, `descartes`, `syncMeta`); **v10 omite la cola de Telegram del esquema** y **v11 la borra (`tgQueue: null`)**; **v12 agrega la tabla `turnos`** (cuadre por turno) y deja el esquema actual. Detalle en [MODELO-DATOS.md](MODELO-DATOS.md).
+Base **TiendaProDB** (IndexedDB vía Dexie), actualmente en la **versión 12** con 21 tablas (incluida `turnos`, del cuadre por turno). El esquema canónico por tabla, con clave e índices, y el historial de migraciones v1–v12 viven en [MODELO-DATOS.md](MODELO-DATOS.md): no se repiten aquí para que no haya dos versiones del mismo dato.
 
 ### Lógica de costos (FIFO)
 
@@ -144,32 +71,11 @@ Historial de versiones: v1 esquema base; v2 gastos; v3 libro diario; v4 pasivos;
 
 ## Scripts de npm
 
-```bash
-npm run dev          # Servidor de desarrollo (Vite)
-npm run build        # Build de producción
-npm run preview      # Preview del build
-npm test             # Vitest (unitarios + montaje de la app)
-npm run test:watch   # Vitest en modo watch
-npm run test:coverage# Vitest con cobertura
-npm run smoke        # Playwright: smoke contra la demo desplegada
-npm run smoke:local  # Smoke contra preview local (BASE_URL=http://localhost:4173/Tienda-ultima/)
-npm run functional   # Playwright: pruebas funcionales
-npm run test:all     # Vitest + smoke + funcional
-npm run test:enlace  # Prueba real de sync WiFi (necesita dos dispositivos; en VM el canal WebRTC no abre)
-npm run lint         # ESLint (src/)
-npm run lint:css     # Stylelint
-npm run typecheck    # vue-tsc --noEmit
-npm run format       # Prettier
-npm run build:cap    # Build web + cap sync android
-npm run apk:debug    # APK debug
-npm run apk:release  # APK release firmado (necesita TIENDA_KEYSTORE y claves)
-```
+Los scripts viven en `package.json` y se explican uno por uno en [CONFIGURACION.md](CONFIGURACION.md) (qué hace cada uno, variables de entorno y manifiesto). Los de uso diario: `npm run dev`, `npm run build`, `npm test`, `npm run typecheck`, `npm run lint`.
 
 ## Tests
 
-- **Vitest** (`tests/*.test.js`, ~60 archivos): base de datos, FIFO, cuadre, cobro, cierres, gastos, backup, importación, sync (motor, enlace, nube), insights y montaje de vistas. Se ejecutan con `npm test`.
-- **Playwright** (`tests/smoke.spec.mjs`, `tests/functional.spec.mjs`, `tests/stress.spec.mjs`): smoke y funcional en Chromium real contra el preview local o la demo. Los scripts `smoke`/`functional` usan `BASE_URL`; en local, `BASE_URL=http://localhost:4173/Tienda-ultima/`.
-- **Sync WiFi real** (`tests/sync-enlace.spec.mjs`, `npm run test:enlace`): abre el canal WebRTC entre dos páginas. En una VM el canal no abre (ICE queda en `checking`); solo se valida con dos teléfonos reales en la misma red.
+Cómo se ejecutan y qué cubre cada suite (Vitest, Playwright, checklist manual de PWA) vive en [PRUEBAS.md](PRUEBAS.md).
 
 ## CI/CD
 

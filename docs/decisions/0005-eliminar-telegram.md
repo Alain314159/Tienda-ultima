@@ -1,5 +1,9 @@
 # ADR-0005: Eliminar Telegram por completo
 
+> **Lector:** quien mantiene la app o su asistente de IA. ·
+> **Tipo:** explicación · **Versión de la app:** la vigente en `package.json` ·
+> **Última revisión:** 2026-11-28 · **Estado:** aceptada
+
 Fecha: 2026-11-27
 
 ## Estado

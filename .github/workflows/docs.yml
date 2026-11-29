@@ -1,0 +1,41 @@
+name: Docs
+
+# Comprobación de la documentación (ítems I3/I5 de la checklist).
+# Ligero: no instala dependencias de la app, solo Node + markdownlint
+# vía npx. Corre en cada push a main y en cada PR.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '**.md'
+      - 'scripts/check-docs.mjs'
+      - '.markdownlint.json'
+      - '.markdownlintignore'
+      - '.github/workflows/docs.yml'
+  pull_request:
+    paths:
+      - '**.md'
+      - 'scripts/check-docs.mjs'
+      - '.markdownlint.json'
+      - '.markdownlintignore'
+      - '.github/workflows/docs.yml'
+
+jobs:
+  docs:
+    name: Enlaces, cabeceras y Markdown
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Enlaces internos, cabeceras y huérfanos
+        run: node scripts/check-docs.mjs
+
+      - name: Markdownlint
+        run: npx --yes markdownlint-cli2 "README.md" "CHANGELOG.md" "SECURITY.md" "CONTRIBUTING.md" "docs/**/*.md"

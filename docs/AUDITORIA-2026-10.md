@@ -1,5 +1,9 @@
 # Auditoría completa — Tienda Pro (octubre 2026)
 
+> **Lector:** quien revisa la calidad de la app ·
+> **Tipo:** referencia · **Versión de la app:** la vigente en `package.json` ·
+> **Última revisión:** 2026-10 · **Estado:** histórico (octubre 2026)
+
 Rama: `migracion-pinia-nueva` · Metodología: checklist de skills (capacitor
 security, vue-composition-api-best-practices, smart-code-review, vite,
 vitest-testing) + `npm outdated` / `npm audit` + OSV/GHSA vía web-search.
@@ -84,8 +88,7 @@ Ningún endpoint http en uso (proxy TG y capgo son https). **Corregido**:
 
 ### 🟡 Listeners de window/document sin limpiar + listener muerto
 
-`App.vue` registraba 6 listeners en `onMounted` sin removerlos (anti-patrón
-#5 de la skill Vue). El de `resize` era un cuerpo vacío (código muerto).
+`App.vue` registraba 6 listeners en `onMounted` sin removerlos (anti-patrón # 5 de la skill Vue). El de `resize` era un cuerpo vacío (código muerto).
 
 **Corrección**: handlers nombrados + `removeEventListener` en
 `onBeforeUnmount`; resize eliminado.

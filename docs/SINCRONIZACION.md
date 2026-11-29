@@ -1,6 +1,10 @@
 # Sincronización — Tienda Pro
 
-Tienda Pro guarda todo en el teléfono y funciona sin internet. La sincronización es **opcional** y sirve para tener los mismos datos en varios teléfonos. Hay dos formas, que se pueden usar juntas o por separado:
+> **Lector:** quien mantiene la app o su asistente de IA ·
+> **Tipo:** guía · **Versión de la app:** la vigente en `package.json` ·
+> **Última revisión:** 2026-11-28 · **Estado:** vigente
+
+Tienda Pro guarda todo en el teléfono y funciona sin internet. La sincronización es **opcional** y sirve para tener los mismos datos en varios teléfonos. Sin sincronización la app sigue funcionando al 100% con los datos locales: nada deja de funcionar, solo que cada teléfono tiene sus propios datos. Hay dos formas, que se pueden usar juntas o por separado:
 
 | Vía                 | Para qué sirve                                          | Necesita                                                                                       |
 | ------------------- | ------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
@@ -110,3 +114,23 @@ El código de la sala es el mismo código de emparejamiento de siempre: sin él 
 - Para conectar con el código hace falta internet en los dos teléfonos (solo para el intercambio inicial). Sin internet, usa el QR.
 - El código QR puede no caber si hay muchos datos pendientes: en ese caso usa **Copiar código** y pégalo en el otro teléfono.
 - La sincronización por WiFi es puntual: se hace cuando tú la inicias, no es automática en segundo plano.
+
+## Módulo en código (`src/sync/`)
+
+| Archivo | Papel |
+| --- | --- |
+| `tipos.ts` | `TABLAS_SINCRONIZABLES` (16), `Cambio`, `Descarte`, `RegistroSync` |
+| `seguimiento.ts` | Registra cada alta/modificación/borrado en la tabla `cambios` |
+| `motor.ts` | Aplica filas remotas; regla de conflicto `ganaRemoto(ts, dispositivo)`; guarda los perdedores en `descartes` |
+| `nube.ts` | Cliente Supabase: `sync_empujar` / `sync_tirar`, sesión de Google, deep link `tiendapro://auth` |
+| `config.ts` | URL del proyecto Supabase y clave pública |
+| `webrtc.ts` | Canal WebRTC sin STUN/TURN (solo red local) |
+| `enlace.ts` | Sesión WiFi: intercambio de códigos y progreso |
+| `qr.ts` / `codigo.ts` | QR y códigos en Base45 (oferta/respuesta) |
+
+## Límites de persistencia y de segundo plano
+
+- **Sin Background Sync ni Periodic Sync:** la app no sincroniza en segundo plano. La sincronización en la nube solo ocurre con la app abierta y con internet; la de WiFi, solo cuando tú la inicias. Si cierras la app a mitad de una sincronización, se reanuda la próxima vez que se abre.
+- **Persistencia:** la app pide al navegador **almacenamiento persistente** (`navigator.storage.persist`, ver `src/composables/useStorageInfo.ts`) para que el sistema no borre la base de datos por falta de espacio. Si el navegador no lo concede, la app avisa.
+- **Safari / iOS:** los datos que el navegador no marca como persistentes pueden purgarse tras **7 días sin usar la app**. Por eso importa conceder el almacenamiento persistente y, sobre todo, exportar un respaldo de vez en cuando (la app avisa si pasan más de 7 días sin respaldo, exportación o sincronización).
+- **Caché:** el Service Worker guarda la app (JS, CSS, HTML, iconos) y las fuentes de Google (`CacheFirst`, ver `vite.config.ts`). Los datos de la tienda nunca van en la caché: viven en IndexedDB.

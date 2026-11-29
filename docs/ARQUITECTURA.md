@@ -53,6 +53,42 @@ flowchart TB
 | `views/`, `components/` | Pantallas y componentes Vue. |
 | `types/`, `constants.ts` | Interfaces de dominio y constantes globales. |
 
+## Rutas y vistas
+
+8 rutas (hash history, lazy loading), una vista por ruta:
+
+| Ruta | Vista | Sección |
+| --- | --- | --- |
+| `/dashboard` | `DashboardView.vue` | Inicio |
+| `/ventas` | `VentasView.vue` | Ventas |
+| `/compras` | `ComprasView.vue` | Compras |
+| `/productos` | `ProductosView.vue` | Productos |
+| `/inventario` | `InventarioView.vue` | Inventario y ajustes |
+| `/socios` | `SociosView.vue` | Socios, capital y repartos |
+| `/gastos` | `GastosView.vue` | Gastos operativos |
+| `/reportes` | `ReportesView.vue` | Reportes, contabilidad, cierres y arqueos |
+
+La barra inferior muestra Inicio, Ventas, Compras e Inventario; el resto vive en `SheetMas.vue` (botón **Más**): Productos, Gastos, Socios, Reportes, Compartir por WiFi, Nube y cuenta, Ajustes.
+
+## Stores principales
+
+| Store | Responsabilidad |
+| --- | --- |
+| `useConfigStore` | Configuración (`cfg`): tema, PIN, nombre, umbrales, período |
+| `useProductosStore` / `useLotesStore` | Catálogo y lotes |
+| `useVentasStore` | Ventas, anulaciones, FIFO (vía `services/fifo.ts`) |
+| `useComprasStore` | Compras y creación de lotes |
+| `useAjustesStore` | Mermas y sobrantes |
+| `useCajaStore` | Movimientos de caja y arqueos |
+| `useCapitalStore` | Capital, retiros, socios y repartos |
+| `useGastosStore` | Gastos operativos |
+| `useCierresStore` | Cierres de período y cifras del período |
+| `useBackupStore` | Exportar/importar, autosave, restaurar |
+| `useNubeStore` | Estado de sync en la nube (`al-dia`, `sincronizando`, `error`, `sin-sesion`, `sin-sincronizar`) |
+| `useNotificacionesStore` | Avisos: stock bajo, arqueo, anomalías, cierre, respaldo |
+| `useInsightsStore` | Recomendaciones y anomalías del dashboard |
+| `useUIStore` | Modales, confirm/prompt, PIN |
+
 ## Flujo de un dato, de punta a punta
 
 1. **Entrada:** el usuario registra una venta en la vista de Ventas.

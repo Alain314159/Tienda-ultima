@@ -1,5 +1,9 @@
 # Actualizaciones (OTA manual) — Tienda Pro
 
+> **Lector:** quien mantiene la app o su asistente de IA ·
+> **Tipo:** guía · **Versión de la app:** la vigente en `package.json` ·
+> **Última revisión:** 2026-11-28 · **Estado:** vigente
+
 Cómo se actualiza la app instalada (APK) sin reinstalarla y sin Capgo Cloud.
 La nube de Capgo no interviene: el manifiesto y los paquetes viven en
 GitHub Pages y los genera el workflow de despliegue.

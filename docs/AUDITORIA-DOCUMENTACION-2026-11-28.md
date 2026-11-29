@@ -1,5 +1,9 @@
 # Auditoría de documentación — Tienda Pro
 
+> **Lector:** el propietario y quien mantiene la documentación ·
+> **Tipo:** referencia · **Versión de la app:** la vigente en `package.json` ·
+> **Última revisión:** 2026-11-28 · **Estado:** vigente
+
 Fecha: 2026-11-28 · Versión auditada: v6.0.0 (`package.json`) · Commit: `db56e4d`
 Auditor: IA + revisión del propietario
 Checklist: `research_notes/documentacion-proyectos-correcta-20261129-0112/report.md`, §4 (68 ítems, 0/1/2 con evidencia)
@@ -49,7 +53,7 @@ Checklist: `research_notes/documentacion-proyectos-correcta-20261129-0112/report
 | B3 | 1 | No se pudo probar el inicio rápido desde cero en limpio en esta auditoría (los pasos existen y los comandos coinciden con `package.json`). |
 | B4 | 2 | `INSTALACION.md`: PWA (Android/iPhone) y APK documentados. |
 | B5 | 2 | Los scripts citados en `DESARROLLO.md` existen en `package.json` (verificado: dev, build, preview, test, lint, typecheck, smoke, functional, build:cap, apk:release). |
-| B6 | 1 | `engines.node` en `package.json` (`^22.22.2 || ^24.15.0 || >=26.0.0`); `DESARROLLO.md` no repite el requisito de Node. |
+| B6 | 1 | `engines.node` en `package.json` (Node 22, 24 o 26); `DESARROLLO.md` no repite el requisito de Node. |
 
 ### C. Manual de usuario
 

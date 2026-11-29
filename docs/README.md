@@ -1,7 +1,8 @@
 # Documentación de Tienda Pro
 
-> **Versión de la app:** la vigente en `package.json` (6.0.0) ·
-> **Última revisión global:** 2026-11-28 ·
+> **Lector:** quien mantiene la app o su asistente de IA.
+> **Tipo:** referencia · **Versión de la app:** la vigente en `package.json` (6.0.0) ·
+> **Última revisión:** 2026-11-28 ·
 > **Última auditoría completa:** 2026-11-28 (ver
 > [AUDITORIA-DOCUMENTACION-2026-11-28.md](AUDITORIA-DOCUMENTACION-2026-11-28.md))
 
@@ -20,13 +21,16 @@ repartida en varios archivos; nunca en un solo documento.
 | [SEGURIDAD.md](SEGURIDAD.md) | Referencia | PIN, cifrado de respaldos, qué datos salen del teléfono y cuáles no, permisos. |
 | [INSTALACION.md](INSTALACION.md) | Guía | Instalar la app como PWA desde el navegador o como APK en Android. |
 | [PREGUNTAS-FRECUENTES.md](PREGUNTAS-FRECUENTES.md) | Guía | Problemas comunes y sus soluciones. |
+| [SOLUCION-PROBLEMAS.md](SOLUCION-PROBLEMAS.md) | Guía | Síntoma → causa → arreglo, por área (ventas, sync, respaldos, reportes, instalación). |
 | [ACTUALIZACIONES.md](ACTUALIZACIONES.md) | Guía | Actualizaciones OTA manuales (sin Capgo Cloud): manifiesto y paquetes en GitHub Pages. |
 
 ## Para quien desarrolla la app
 
 | Documento | Tipo | Qué cubre |
 | --- | --- | --- |
-| [DESARROLLO.md](DESARROLLO.md) | Guía + referencia | Arquitectura, estructura de carpetas, base de datos y tablas, scripts de npm, tests y CI/CD. |
+| [DESARROLLO.md](DESARROLLO.md) | Guía | Flujo de trabajo, estructura de carpetas, FIFO, CI/CD, OTA y nube. Las tablas viven en `MODELO-DATOS.md`, los scripts en `CONFIGURACION.md` y los tests en `PRUEBAS.md`. |
+| [CONFIGURACION.md](CONFIGURACION.md) | Referencia | Scripts de npm, variables de entorno, manifiesto PWA y Capacitor. |
+| [PRUEBAS.md](PRUEBAS.md) | Guía | Suites de tests, calidad y checklist manual de PWA. |
 | [ARQUITECTURA.md](ARQUITECTURA.md) | Explicación | Mapa general C4 (contexto y contenedores, diagramas Mermaid) y flujo de un dato de punta a punta. |
 | [MODELO-DATOS.md](MODELO-DATOS.md) | Referencia | **Canónico:** esquema IndexedDB por tabla (clave e índices), historial de migraciones v1–v12 y qué pasa si se borra la BD. |
 | [PLAN-CUENTAS-Y-SINCRONIZACION.md](PLAN-CUENTAS-Y-SINCRONIZACION.md) | Explicación | Plan de cuentas, sincronización y compartición por WiFi (noviembre 2026): decisiones, riesgos y estado de la implementación. |

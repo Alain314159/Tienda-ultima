@@ -1,5 +1,9 @@
 # Manual de usuario — Tienda Pro v6.0.0
 
+> **Lector:** quien usa la app ·
+> **Tipo:** guía · **Versión de la app:** la vigente en `package.json` ·
+> **Última revisión:** 2026-11-28 · **Estado:** vigente
+
 Guía de uso de la app, sección por sección. Todo funciona sin internet: los datos se guardan en el teléfono y la sincronización (nube o WiFi) es opcional. Los importes se muestran en la moneda configurada y las fechas se interpretan en la hora local del teléfono.
 
 La barra inferior tiene cuatro secciones fijas — **Inicio, Ventas, Compras, Inventario** — y el botón **Más**, que abre el resto, agrupado en tres grupos: **Tienda** (Productos, Gastos), **Finanzas y reportes** (Socios, Reportes) y **Sincronización y ajustes** (Compartir por WiFi, Nube y cuenta, Ajustes).
@@ -42,7 +46,7 @@ El período actual se reinicia al hacer un **cierre de período** (ver [Reportes
 
 Cada venta descuenta del **lote más antiguo con stock disponible** (First In, First Out). Si compraste el mismo producto a dos precios distintos, la venta usa primero el lote barato y la ganancia se calcula con el costo real de cada lote. Ejemplo:
 
-```
+```text
 Compra 1: 10 kg a $5  (lote A)
 Compra 2: 10 kg a $8  (lote B)
 
@@ -256,7 +260,7 @@ Los ajustes están agrupados así, en este orden:
 - **PIN operaciones sensibles:** actívalo y pon un PIN de **4 a 6 dígitos** para proteger las operaciones sensibles (ver [SEGURIDAD.md](SEGURIDAD.md)). Si ya hay un PIN, la app muestra «PIN configurado ✓»; escribir uno nuevo lo cambia y dejar el campo vacío lo conserva.
 - **Modo empleado:** solo permite vender. Para encenderlo hay que tener el PIN activado; para salir hace falta el PIN del dueño (ver [Modo empleado](#modo-empleado)). Apagado por defecto.
 
-### Ventas
+### Ventas (en Ajustes)
 
 - **Calculadora de billetes al cobrar:** muestra el panel de denominaciones (10, 20, 50…) para contar el efectivo al cobrar.
 - **Cuadre por turno:** muestra la tarjeta de turnos en Reportes (y en Ventas cuando está el modo empleado) para abrir y cerrar turnos de venta con su cuadre de caja. Apagado por defecto.
@@ -294,7 +298,7 @@ Los ajustes están agrupados así, en este orden:
 
 - **Versión 6.0 · Datos locales**, con los conteos de productos, ventas y compras.
 
-### Actualizaciones
+### Actualizaciones de la app
 
 La app instalada (APK) se actualiza sola al abrirla con internet, sin reinstalarla. Si quieres comprobarlo a mano, usa **Ajustes → Actualizaciones → Buscar actualizaciones** o el botón **Buscar actualización ahora** de **Estado del sistema**. Lo que puede decirte:
 
