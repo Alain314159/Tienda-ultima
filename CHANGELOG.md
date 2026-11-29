@@ -8,7 +8,10 @@ La versión más reciente va primero. Fechas en ISO 8601 (`AAAA-MM-DD`).
 
 ## [Unreleased]
 
-_Nada pendiente de publicar._
+### Changed
+
+- Licencia: de MIT a propietaria (todos los derechos reservados; usar el
+  código requiere la aprobación previa por escrito del autor) — 2026-11-28.
 
 ## [6.0.0] - 2026-11-25
 

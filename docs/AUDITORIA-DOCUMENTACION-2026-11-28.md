@@ -140,7 +140,7 @@ Checklist: `research_notes/documentacion-proyectos-correcta-20261129-0112/report
 | --- | --- | --- | --- | --- |
 | 1 | P0 | E2 | `DESARROLLO.md` dice BD v11/20 tablas; el código es v12/21 tablas (`turnos`) | Corregido: `DESARROLLO.md` a v12/21 tablas + `docs/MODELO-DATOS.md` canónico |
 | 2 | P0 | A3/H1 | Sin `CHANGELOG.md` | Creado `CHANGELOG.md` (Keep a Changelog, `[Unreleased]`, entrada 6.0.0) |
-| 3 | P0 | A2 | Sin `LICENSE` | Creado `LICENSE` (MIT — **confirmar con el propietario**) |
+| 3 | P0 | A2 | Sin `LICENSE` | Creado `LICENSE` (MIT — **confirmar con el propietario**). El 2026-11-28 el propietario decidió licencia propietaria: `LICENSE` cambiado a todos los derechos reservados (uso solo con su aprobación por escrito). |
 | 4 | P0 | A4/F3 | Sin `SECURITY.md` en raíz | Creado `SECURITY.md` |
 | 5 | P0 | A5/G1 | Sin `CONTRIBUTING.md` (regla «mismo cambio», plantilla de encargo a la IA) | Creado `CONTRIBUTING.md` |
 | 6 | P0 | G5/G6 | Sin `docs/decisions/` ni ADR | Creados `docs/decisions/` + 6 ADR (Nygard) |

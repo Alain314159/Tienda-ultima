@@ -300,7 +300,7 @@ Venta: 15 kg a $12
 
 ## 📄 Licencia
 
-Uso personal. Consulta al autor para uso comercial.
+Licencia propietaria. Copyright (c) 2026 Alain (Alain314159). Todos los derechos reservados: nadie puede usar, copiar, modificar ni distribuir este código sin la aprobación previa por escrito del autor. Ver [LICENSE](LICENSE).
 
 ---
 
