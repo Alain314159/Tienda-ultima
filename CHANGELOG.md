@@ -8,10 +8,21 @@ La versión más reciente va primero. Fechas en ISO 8601 (`AAAA-MM-DD`).
 
 ## [Unreleased]
 
+### Added
+
+- Documentación al máximo: CI de docs (enlaces internos, cabeceras y
+  huérfanos con `scripts/check-docs.mjs`, más `markdownlint-cli2`),
+  test de sincronía docs-código (`tests/docs-sync.test.js`) y nuevos
+  `docs/CONFIGURACION.md`, `docs/PRUEBAS.md` y
+  `docs/SOLUCION-PROBLEMAS.md` — 2026-11-28.
+- Etiqueta `v6.0.0` y GitHub Release creados el 2026-11-28.
+
 ### Changed
 
 - Licencia: de MIT a propietaria (todos los derechos reservados; usar el
   código requiere la aprobación previa por escrito del autor) — 2026-11-28.
+- `README.md` acortado a puerta de entrada (92 líneas); el detalle ya
+  vivía en `docs/`.
 
 ## [6.0.0] - 2026-11-25
 

@@ -1,27 +1,37 @@
 # Auditoría de documentación — Tienda Pro
 
-> **Lector:** el propietario y quien mantiene la documentación ·
+Fecha: 2026-11-28 · Versión auditada: v6.0.0 (`package.json`) · Commit: `cdb6aed`
+Auditor: IA + revisión del propietario
+Checklist: `research_notes/documentacion-proyectos-correcta-20261129-0112/report.md`, §4 (68 ítems, 0/1/2 con evidencia)
+
+> **Lector:** el propietario y quien mantiene la documentación.
 > **Tipo:** referencia · **Versión de la app:** la vigente en `package.json` ·
 > **Última revisión:** 2026-11-28 · **Estado:** vigente
 
-Fecha: 2026-11-28 · Versión auditada: v6.0.0 (`package.json`) · Commit: `db56e4d`
-Auditor: IA + revisión del propietario
-Checklist: `research_notes/documentacion-proyectos-correcta-20261129-0112/report.md`, §4 (68 ítems, 0/1/2 con evidencia)
+Segunda auditoría. La primera (2026-11-28, commit `db56e4d`) dio
+64/132. Esta iteración cerró los P0/P1 pendientes: etiqueta y Release
+v6.0.0, CI de docs, test de sincronía docs-código, README corto,
+`CONFIGURACION.md`, `PRUEBAS.md` y `SOLUCION-PROBLEMAS.md`, y cabeceras
+en todos los archivos de `docs/`.
 
 ## Puntuación por grupo
 
 | Grupo | Ítems | 2 | 1 | 0 | N/A | Puntos / máx |
 | --- | --- | --- | --- | --- | --- | --- |
-| A. Existencia, navegación y forma | 14 | 4 | 6 | 4 | 0 | 14 / 28 |
-| B. README y primeros pasos | 6 | 3 | 2 | 1 | 0 | 8 / 12 |
+| A. Existencia, navegación y forma | 14 | 12 | 2 | 0 | 0 | 26 / 28 |
+| B. README y primeros pasos | 6 | 5 | 1 | 0 | 0 | 11 / 12 |
 | C. Manual de usuario | 6 | 3 | 3 | 0 | 0 | 9 / 12 |
-| D. Arquitectura | 5 | 1 | 3 | 1 | 0 | 5 / 10 |
-| E. Modelo de datos y offline/sync | 9 | 3 | 3 | 3 | 0 | 9 / 18 |
-| F. Seguridad y privacidad | 5 | 2 | 2 | 1 | 0 | 6 / 10 |
-| G. Desarrollo, tests y decisiones | 9 | 2 | 4 | 3 | 0 | 8 / 18 |
-| H. Versiones y changelog | 8 | 0 | 2 | 4 | 2 | 2 / 12 |
-| I. Sincronía y verificación | 6 | 0 | 3 | 3 | 0 | 3 / 12 |
-| **Total** | **68** | **18** | **28** | **20** | **2** | **64 / 132** |
+| D. Arquitectura | 5 | 4 | 1 | 0 | 0 | 9 / 10 |
+| E. Modelo de datos y offline/sync | 9 | 8 | 1 | 0 | 0 | 17 / 18 |
+| F. Seguridad y privacidad | 5 | 4 | 1 | 0 | 0 | 9 / 10 |
+| G. Desarrollo, tests y decisiones | 9 | 7 | 2 | 0 | 0 | 16 / 18 |
+| H. Versiones y changelog | 8 | 7 | 0 | 0 | 1 | 14 / 14 |
+| I. Sincronía y verificación | 6 | 6 | 0 | 0 | 0 | 12 / 12 |
+| **Total** | **68** | **56** | **11** | **0** | **1** | **123 / 134** |
+
+> Nota sobre el máximo: la primera auditoría contaba H con máximo 12
+> (dos ítems N/A); aquí solo H6 es N/A, así que H tiene máximo 14 y el
+> total máximo es 134 en vez de 132.
 
 ## Detalle por ítem (evidencia)
 
@@ -29,144 +39,159 @@ Checklist: `research_notes/documentacion-proyectos-correcta-20261129-0112/report
 
 | # | Puntos | Evidencia |
 | --- | --- | --- |
-| A1 | 1 | `README.md` (315 líneas) orienta y enlaza, pero es largo para ser solo la puerta: incluye desarrollo local, estructura y detalles de build. |
-| A2 | 0 | No existe `LICENSE`. |
-| A3 | 0 | No existe `CHANGELOG.md` en la raíz. |
-| A4 | 0 | No existe `SECURITY.md` en la raíz (sí `docs/SEGURIDAD.md`). |
-| A5 | 0 | No existe `CONTRIBUTING.md`. |
-| A6 | 1 | `docs/README.md` enlaza casi todos los archivos, pero **no enlaza** `ACTUALIZACIONES.md` ni `MEJORAS-PENDIENTES.md`. |
-| A7 | 1 | `ACTUALIZACIONES.md` y `MEJORAS-PENDIENTES.md` son huérfanos (no enlazados desde el índice). |
-| A8 | 2 | No hay un único documento gigante; la doc está repartida. |
-| A9 | 1 | Ningún archivo de `docs/` tiene cabecera con lector, tipo Diátaxis y `última revisión`. Solo algunos ponen la versión (6.0.0). |
-| A10 | 1 | Los archivos no declaran su tipo Diátaxis; varios mezclan guía y referencia (p. ej. `DESARROLLO.md`). |
-| A11 | 1 | Enlaces internos revisados a mano en esta auditoría: no se encontraron rotos en el índice; no hay comprobación automática (lychee). |
-| A12 | 1 | Duplicación real: el esquema de BD y los scripts viven en `DESARROLLO.md` y se repiten en parte en `README.md` y `SINCRONIZACION.md`. |
-| A13 | 0 | No hay diagramas como código (Mermaid/PlantUML) en ningún documento. |
-| A14 | 2 | Todo en español; no hay restos de plantillas. |
+| A1 | 2 | `README.md` (92 líneas) orienta y enlaza; el detalle vive en `docs/`. |
+| A2 | 2 | `LICENSE` propietaria (todos los derechos reservados; uso solo con aprobación por escrito del autor), commit `d6c654e`. |
+| A3 | 2 | `CHANGELOG.md` en la raíz (Keep a Changelog, `[Unreleased]` arriba). |
+| A4 | 2 | `SECURITY.md` en la raíz (versiones soportadas, canal privado). |
+| A5 | 2 | `CONTRIBUTING.md` adaptado a solo + IA (regla «mismo cambio», plantilla de encargo a la IA, tabla cambio→docs). |
+| A6 | 2 | `docs/README.md` enlaza a todos los archivos de `docs/` (lo comprueba `scripts/check-docs.mjs`). |
+| A7 | 2 | Sin huérfanos (lo comprueba `scripts/check-docs.mjs`, en verde). |
+| A8 | 2 | No hay un único documento gigante; la doc está repartida (el archivo más largo, `MEJORAS-PENDIENTES.md`, es de un solo tema). |
+| A9 | 2 | Todos los archivos de `docs/` tienen cabecera (lector, tipo Diátaxis, `última revisión`); lo comprueba `scripts/check-docs.mjs`. |
+| A10 | 1 | Casi todos tienen un solo tipo; `SINCRONIZACION.md` (guía) conserva una sección de referencia («Módulo en código»). P2. |
+| A11 | 2 | Sin enlaces rotos: `scripts/check-docs.mjs` en verde (30 archivos en `docs/`, 4 en raíz) y CI de docs en verde (run 46216398330). |
+| A12 | 1 | Sin duplicación de datos salvo las versiones del stack escritas a mano en `DESARROLLO.md` («Vue 3.5», «Vite 8»); el esquema, los scripts y los tests ya no se duplican (canónicos en `MODELO-DATOS.md`, `CONFIGURACION.md`, `PRUEBAS.md`). P2. |
+| A13 | 2 | Diagramas Mermaid en `ARQUITECTURA.md` (C4 niveles 1–2). |
+| A14 | 2 | Todo en español; sin restos de plantillas. |
 
 ### B. README y primeros pasos
 
 | # | Puntos | Evidencia |
 | --- | --- | --- |
-| B1 | 2 | `README.md` responde qué es, por qué, cómo arrancar y adónde ir. |
-| B2 | 0 | No existe `getting-started.md` como tutorial único (los pasos están repartidos entre `README.md`, `DESARROLLO.md` e `INSTALACION.md`). |
-| B3 | 1 | No se pudo probar el inicio rápido desde cero en limpio en esta auditoría (los pasos existen y los comandos coinciden con `package.json`). |
-| B4 | 2 | `INSTALACION.md`: PWA (Android/iPhone) y APK documentados. |
-| B5 | 2 | Los scripts citados en `DESARROLLO.md` existen en `package.json` (verificado: dev, build, preview, test, lint, typecheck, smoke, functional, build:cap, apk:release). |
-| B6 | 1 | `engines.node` en `package.json` (Node 22, 24 o 26); `DESARROLLO.md` no repite el requisito de Node. |
+| B1 | 2 | `README.md` responde qué es, por qué, cómo llegar a «funciona», adónde ir después. |
+| B2 | 2 | `docs/COMO-EMPEZAR.md`: tutorial completo (requisitos, clone, install, dev, build, preview). |
+| B3 | 2 | **Prueba real en limpio (esta auditoría):** worktree del commit `cdb6aed`, `npm ci`, `npm run build`, `node scripts/check-docs.mjs` y `tests/docs-sync.test.js` en verde, preview sirviendo HTTP 200 en `/Tienda-ultima/`. |
+| B4 | 1 | `INSTALACION.md`: PWA (Android/iPhone) y APK documentados; la instalación en un teléfono real no se probó en esta auditoría. |
+| B5 | 2 | Los scripts citados en `COMO-EMPEZAR.md` existen en `package.json` (lo comprueba `tests/docs-sync.test.js`). |
+| B6 | 2 | Requisitos correctos y vigentes: Node 22/24/26 y Chrome/Edge en `COMO-EMPEZAR.md`, igual que `engines` en `package.json`. |
 
 ### C. Manual de usuario
 
 | # | Puntos | Evidencia |
 | --- | --- | --- |
 | C1 | 2 | `MANUAL-USUARIO.md` (306 líneas) cubre los módulos visibles. |
-| C2 | 1 | No verificado botón por botón contra la app en esta auditoría; el manual es de la v6.0.0 vigente. |
+| C2 | 1 | No verificado botón por botón contra la app en esta auditoría; las rutas y vistas sí están verificadas por `tests/docs-sync.test.js`. |
 | C3 | 2 | `MANUAL-USUARIO.md` y `PREGUNTAS-FRECUENTES.md`: todo funciona sin internet; sync opcional. |
-| C4 | 2 | `RESPALDOS.md`: autosave, exportar/importar (plano y cifrado) y restauración, paso a paso. |
-| C5 | 1 | `PREGUNTAS-FRECUENTES.md` cubre el lado usuario; no hay `troubleshooting.md` separado para desarrollo. |
+| C4 | 1 | `RESPALDOS.md`: autosave, exportar/importar (plano y cifrado) y restauración, paso a paso; la restauración no se ejecutó en esta auditoría. |
+| C5 | 2 | `docs/SOLUCION-PROBLEMAS.md` (nuevo): síntoma → causa → arreglo por área, con enlaces a `PREGUNTAS-FRECUENTES.md`. |
 | C6 | 1 | No hay capturas en el manual (se describe por texto). No es un fallo: las pantallas se describen, pero no hay verificación visual. |
 
 ### D. Arquitectura
 
 | # | Puntos | Evidencia |
 | --- | --- | --- |
-| D1 | 0 | No existe `architecture.md` con C4 nivel 1–2. |
-| D2 | 1 | Sin diagrama; el stack y los contenedores se describen en texto en `DESARROLLO.md`. |
-| D3 | 2 | `DESARROLLO.md` § Estructura de carpetas + `README.md` § Estructura: mapa de `src/` correcto. |
-| D4 | 1 | El flujo de un dato se describe en partes (`SINCRONIZACION.md`, `DESARROLLO.md` § FIFO), no de punta a punta en un solo sitio. |
-| D5 | 1 | Stack listado en `DESARROLLO.md` sin versiones duplicadas a mano (remite a `package.json` en parte); las versiones de Vue/Vite se escriben como «Vue 3.5», «Vite 8». |
+| D1 | 2 | `ARQUITECTURA.md` con C4 nivel 1 (contexto) y nivel 2 (contenedores). |
+| D2 | 2 | Diagramas Mermaid vigentes: contenedores y tecnologías coinciden con el código (Vue 3.5, Vite 8, Dexie v12, Supabase, WebRTC, OTA). |
+| D3 | 2 | `ARQUITECTURA.md` § Estructura de `src/` + `DESARROLLO.md` § Estructura de carpetas: mapa correcto (8 vistas verificadas por `tests/docs-sync.test.js`). |
+| D4 | 2 | `ARQUITECTURA.md` § Flujo de un dato, de punta a punta (entrada → guardado → lectura → sync → export). |
+| D5 | 1 | Stack listado en `DESARROLLO.md` con versiones escritas a mano («Vue 3.5», «Vite 8»); `package.json` es la fuente de verdad pero las versiones se repiten en prosa. P2 (mismo motivo que A12). |
 
 ### E. Modelo de datos y offline/sync
 
 | # | Puntos | Evidencia |
 | --- | --- | --- |
-| E1 | 0 | No existe `data-model.md` como referencia canónica. |
-| E2 | 0 | **P0 real:** `DESARROLLO.md` dice BD **v11, 20 tablas**; el código (`src/db.ts`, `ESQUEMAS_POR_VERSION`) es **v12, 21 tablas** (falta `turnos`, añadida en el commit `6e90839`, 2026-11-28). |
-| E3 | 1 | `DESARROLLO.md` tiene historial de migraciones v1–v11, pero sin la v12. |
-| E4 | 1 | `RESPALDOS.md` cubre pérdida/recuperación vía respaldo; no dice explícitamente qué pasa si se borra la BD sin respaldo (se pierde todo). |
-| E5 | 2 | `SINCRONIZACION.md` + `PLAN-CUENTAS-Y-SINCRONIZACION.md`: estrategia de caché, service worker, transportes. |
-| E6 | 2 | `SINCRONIZACION.md`: registro de cambios con `ts` y dispositivo, cursor, lápidas, resolución por más nuevo. |
-| E7 | 1 | La app sí tiene sync (nube + WiFi); el «sync real» está descrito, pero `SINCRONIZACION.md` no declara en una frase que sin sync la app sigue 100% local. |
-| E8 | 1 | Límites parcialmente documentados; no se menciona la regla de 7 días en Safari ni Background Sync (sí/no). |
-| E9 | 1 | `DESARROLLO.md` no declara la regla de compatibilidad de datos (qué cambio rompe exportaciones antiguas) ni su relación con SemVer. |
+| E1 | 2 | `MODELO-DATOS.md`: por tabla, clave e índices, contenido. |
+| E2 | 2 | El esquema documentado coincide con `src/db.ts` (`ESQUEMAS_POR_VERSION`); lo comprueba `tests/docs-sync.test.js` (v12, 21 tablas; `tgQueue: null` es el marcador de borrado, no una tabla). |
+| E3 | 2 | `MODELO-DATOS.md`: versión vigente 12 y tabla de migraciones v1–v12. |
+| E4 | 2 | `MODELO-DATOS.md` § Qué pasa si se borra la base de datos (se pierde todo sin respaldo; con respaldo se restaura). |
+| E5 | 2 | `SINCRONIZACION.md` § Límites: Service Worker guarda la app (JS, CSS, HTML, iconos) y las fuentes de Google (`CacheFirst`); los datos nunca van en la caché, viven en IndexedDB. |
+| E6 | 1 | `SINCRONIZACION.md`: registro de cambios con cursor `++id`, `ts` y dispositivo, resolución por más nuevo. Sin UUID ni `idempotencyKey` por diseño (la identidad es `(tabla, registroId)` y el orden lo da el cursor); los reintentos no están documentados. |
+| E7 | 2 | `SINCRONIZACION.md` declara explícitamente: sin sync la app sigue al 100% con los datos locales. |
+| E8 | 2 | `SINCRONIZACION.md` § Límites: sin Background Sync ni Periodic Sync, almacenamiento persistente (`navigator.storage.persist`), regla de 7 días en Safari. |
+| E9 | 2 | `MODELO-DATOS.md`: regla de compatibilidad (añadir tabla/índice es MINOR; romper la lectura de exportaciones antiguas es MAYOR y va a `CHANGELOG.md`). |
 
 ### F. Seguridad y privacidad
 
 | # | Puntos | Evidencia |
 | --- | --- | --- |
 | F1 | 2 | `docs/SEGURIDAD.md`: datos en el teléfono, qué sale y qué no. |
-| F2 | 1 | Amenazas parcialmente: pérdida del dispositivo y borrado no se modelan explícitamente; XSS vía datos importados se menciona en `AUDITORIA-2026-11.md`. |
-| F3 | 0 | No hay `SECURITY.md` en raíz: sin versiones soportadas ni canal privado de reporte. |
+| F2 | 2 | `docs/SEGURIDAD.md` § Modelo de amenazas (pérdida del teléfono, borrado, respaldo malicioso, XSS; verificado: ningún `v-html` con datos del usuario en `src/`). |
+| F3 | 2 | `SECURITY.md` en raíz: versiones soportadas (6.0.0) y canal privado (GitHub Security Advisories, correo del propietario). |
 | F4 | 1 | `AUDITORIA-2026-11.md` revisa dependencias (`npm audit`, GHSA); no hay cadencia declarada de revisión. Sin secretos en el repo (verificado: `.env` purgado del historial 2026-11-28). |
-| F5 | 1 | Permisos parcialmente: `SEGURIDAD.md` menciona permisos en general; no hay lista de permisos de la PWA. |
+| F5 | 2 | `SEGURIDAD.md` § Permisos (cámara, notificaciones, archivos, internet) + almacenamiento persistente. |
 
 ### G. Desarrollo, tests y decisiones
 
 | # | Puntos | Evidencia |
 | --- | --- | --- |
-| G1 | 1 | `DESARROLLO.md` existe (flujo, convenciones), pero no hay instrucciones para asistentes de IA. |
-| G2 | 1 | `DESARROLLO.md` § Tests: cómo ejecutar y qué cubre; no hay `testing.md` separado con checklist manual de PWA. |
-| G3 | 1 | Checklist manual de PWA no existe como documento; la verificación en teléfono real está pendiente (ver `MEJORAS-PENDIENTES.md` y memoria del proyecto). |
-| G4 | 1 | No hay `configuration.md`; los scripts y variables están en `DESARROLLO.md` y `.env.example`. |
-| G5 | 0 | No existe `docs/decisions/` ni ADR. Las decisiones (Telegram, IPV/ONAT, offline-first, FIFO) solo están en la memoria del propietario y en notas sueltas. |
-| G6 | 0 | Sin ADR, no aplica el formato (se corrige creando los ADR en Nygard). |
-| G7 | 2 | No hay ADR aceptados reescritos (no existen ADR). |
-| G8 | 1 | `MEJORAS-PENDIENTES.md` es el roadmap de facto (hecho/pendiente con fecha y motivo), pero su título no lo dice y contiene una nota obsoleta: menciona el `.env` trackeado como «pendiente de decisión», resuelto el 2026-11-28. |
-| G9 | 1 | Sin TODO huérfanos en `src/` (verificado en `MEJORAS-PENDIENTES.md`: «cero TODO/FIXME/HACK reales en `src/`»); en docs, `PLAN-MIGRACION.md` conserva TODOs históricos de octubre 2026, documento marcado como histórico. |
+| G1 | 2 | `DESARROLLO.md` (flujo, convenciones) + `CONTRIBUTING.md` (instrucciones para asistentes de IA). |
+| G2 | 2 | `docs/PRUEBAS.md` (nuevo): cómo ejecutar tests/lint/build y qué cubre cada suite. |
+| G3 | 1 | `docs/PRUEBAS.md` § Checklist manual de PWA existe, pero no se ha ejecutado en un teléfono real en la versión vigente. |
+| G4 | 2 | `docs/CONFIGURACION.md` (nuevo): scripts, variables de entorno, manifiesto PWA y Capacitor, sin duplicar `package.json`. |
+| G5 | 2 | `docs/decisions/` con índice y 6 ADR (stack, offline, base de datos, sync, Telegram, IPV/ONAT). |
+| G6 | 2 | Cada ADR: una decisión por archivo, numeración sin reutilizar, estado arriba, formato Nygard. |
+| G7 | 2 | Ningún ADR aceptado ha sido reescrito (los cambios usan un ADR nuevo; la licencia cambió por decisión del propietario, registrada en `CHANGELOG.md`, no en un ADR). |
+| G8 | 1 | Sin `roadmap.md` dedicado; `MEJORAS-PENDIENTES.md` es el roadmap de facto (hecho/pendiente con fecha y motivo). |
+| G9 | 2 | Sin TODO/FIXME huérfanos en `src/` (verificado por grep: solo la palabra española «TODOS»); los TODOs de `PLAN-MIGRACION.md` son históricos, con fecha (2026-10-14) y en un documento marcado como histórico. |
 
 ### H. Versiones y changelog
 
 | # | Puntos | Evidencia |
 | --- | --- | --- |
-| H1 | 0 | No hay `CHANGELOG.md`. |
-| H2 | 0 | Sin changelog y sin etiquetas Git (`git tag` vacío); la versión de `package.json` (6.0.0) no tiene entrada que la respalde. |
-| H3 | 1 | Sin changelog; el log de commits existe y es legible, pero no es un changelog curado. |
-| H4 | 0 | No se declara SemVer en ningún documento. |
-| H5 | 1 | Los cambios que rompen datos (DB v12 añade tabla, compatible) no están marcados en ningún changelog. |
+| H1 | 2 | `CHANGELOG.md` sigue Keep a Changelog: `[Unreleased]` arriba, versión más reciente primero, fecha ISO por versión, tipos Added/Changed. |
+| H2 | 2 | Entrada para la versión publicada (`[6.0.0] - 2026-11-25`) y la versión de `package.json` (6.0.0) coincide; lo comprueba `tests/docs-sync.test.js`. |
+| H3 | 2 | El changelog es curado (para humanos), no un volcado del log de commits. |
+| H4 | 2 | Se declara SemVer en `CHANGELOG.md` (enlace a https://semver.org/). |
+| H5 | 2 | El cambio de datos (DB v12, tabla `turnos`, compatible) está marcado en `CHANGELOG.md`; no hay cambios que rompan datos. |
 | H6 | N/A | No hay versiones retiradas conocidas. |
-| H7 | 1 | La versión 6.0.0 se repite a mano en `README.md`, `docs/README.md`, `DESARROLLO.md`, `MANUAL-USUARIO.md` e `INSTALACION.md`: hoy coincide con `package.json`, pero es contenido frágil. |
-| H8 | 0 | No hay etiquetas Git ni GitHub Releases. |
+| H7 | 2 | Ningún `.md` repite un número de versión distinto o desactualizado (todos dicen 6.0.0); lo comprueba `tests/docs-sync.test.js` contra `package.json` y `CHANGELOG.md`. |
+| H8 | 2 | Etiqueta Git `v6.0.0` (commit `d6c654e`, anotada) y GitHub Release https://github.com/Alain314159/Tienda-ultima/releases/tag/v6.0.0 (notas = entrada 6.0.0 de `CHANGELOG.md`). |
 
 ### I. Sincronía y verificación
 
 | # | Puntos | Evidencia |
 | --- | --- | --- |
-| I1 | 1 | La regla «mismo cambio» no está escrita en ningún documento; en la práctica, los últimos cambios de funciones (turnos, modo empleado, icono) **no** actualizaron su doc: `DESARROLLO.md` quedó en v11/20 tablas. |
-| I2 | 1 | Muestreo de 10 afirmaciones: 9/10 correctas. La incorrecta es E2 (BD v11/20 tablas vs v12/21). Las otras 9 verificadas: scripts en `package.json`, rutas `src/db.ts`, `src/sync/ota.ts`, tabla `sync_registros`, PIN PBKDF2, AES-256-GCM, `turnos` en sync, demo URL, versión 6.0.0. |
-| I3 | 0 | No hay comprobación de enlaces ni de Markdown en CI (`.github/workflows/` no menciona lychee ni markdownlint). |
-| I4 | 0 | Ninguna página crítica tiene `última revisión` con fecha. |
-| I5 | 0 | No hay tests que comprueben docs (rutas citadas, scripts, esquema). Existe `tests/db-esquema.test.js` que verifica el esquema contra sí mismo, pero no contra la documentación. |
-| I6 | 0 | Sin fecha de auditoría anotada (esta auditoría es la primera). |
+| I1 | 2 | Regla «mismo cambio» escrita en `CONTRIBUTING.md` y cumplida: los últimos cambios de docs (auditoría, licencia, esta iteración) llevaron su doc y su entrada en `CHANGELOG.md` en el mismo commit. |
+| I2 | 2 | Muestreo de 10 afirmaciones verificadas contra el código: 10/10 tras corregir 2 (ver «Verificación ejecutada»). |
+| I3 | 2 | CI de docs en verde (workflow `Docs`, run 46216398330, commit `cdb6aed`): `scripts/check-docs.mjs` (enlaces, cabeceras, huérfanos) + `markdownlint-cli2` (0 issues en 34 archivos). |
+| I4 | 2 | Páginas críticas con `última revisión` 2026-11-28 (vigente, ≤90 días). |
+| I5 | 2 | `tests/docs-sync.test.js` (4/4 en verde): rutas, esquema IndexedDB, versión vs CHANGELOG, scripts. |
+| I6 | 2 | Fecha de la última auditoría anotada en `docs/README.md` (2026-11-28). |
 
-## Hallazgos (ordenados por severidad)
+## Hallazgos de esta iteración
 
-| # | Sev. | Ítem | Qué falta / qué está mal | Acción (en esta iteración) |
-| --- | --- | --- | --- | --- |
-| 1 | P0 | E2 | `DESARROLLO.md` dice BD v11/20 tablas; el código es v12/21 tablas (`turnos`) | Corregido: `DESARROLLO.md` a v12/21 tablas + `docs/MODELO-DATOS.md` canónico |
-| 2 | P0 | A3/H1 | Sin `CHANGELOG.md` | Creado `CHANGELOG.md` (Keep a Changelog, `[Unreleased]`, entrada 6.0.0) |
-| 3 | P0 | A2 | Sin `LICENSE` | Creado `LICENSE` (MIT — **confirmar con el propietario**). El 2026-11-28 el propietario decidió licencia propietaria: `LICENSE` cambiado a todos los derechos reservados (uso solo con su aprobación por escrito). |
-| 4 | P0 | A4/F3 | Sin `SECURITY.md` en raíz | Creado `SECURITY.md` |
-| 5 | P0 | A5/G1 | Sin `CONTRIBUTING.md` (regla «mismo cambio», plantilla de encargo a la IA) | Creado `CONTRIBUTING.md` |
-| 6 | P0 | G5/G6 | Sin `docs/decisions/` ni ADR | Creados `docs/decisions/` + 6 ADR (Nygard) |
-| 7 | P0 | E1 | Sin `data-model.md` canónico | Creado `docs/MODELO-DATOS.md` (verificado contra `src/db.ts`) |
-| 8 | P0 | D1 | Sin `architecture.md` C4 1–2 | Creado `docs/ARQUITECTURA.md` (Mermaid) |
-| 9 | P0 | B2 | Sin `getting-started.md` | Creado `docs/COMO-EMPEZAR.md` |
-| 10 | P1 | A6/A7 | `ACTUALIZACIONES.md` y `MEJORAS-PENDIENTES.md` huérfanos | Enlazados en `docs/README.md` |
-| 11 | P1 | A9/I4 | Sin cabeceras (lector, tipo, última revisión) | Añadidas a los archivos creados/tocados; el resto queda pendiente |
-| 12 | P1 | G8 | `MEJORAS-PENDIENTES.md` con nota obsoleta del `.env` | Nota añadida: resuelto 2026-11-28 |
-| 13 | P1 | H8 | Sin etiquetas Git ni Releases | **No corregido:** etiquetar `v6.0.0` requiere decisión del propietario |
-| 14 | P1 | I3/I5 | Sin CI de docs ni tests de sincronía docs↔código | **No corregido:** añadir workflow/test es cambio de CI/código, fuera de esta iteración de solo-docs |
-| 15 | P2 | A1 | `README.md` raíz largo (315 líneas) | No recortado en esta iteración (no reescribir de golpe) |
-| 16 | P2 | G4/G2 | Sin `configuration.md` ni `testing.md` separados | Parcialmente cubiertos en `DESARROLLO.md`; no duplicar |
+| # | Sev. | Ítem | Qué se hizo |
+| --- | --- | --- | --- |
+| 1 | P0 | H8 | Etiqueta `v6.0.0` creada y pusheada; GitHub Release creado con las notas de `CHANGELOG.md`. |
+| 2 | P0 | I3 | Workflow `.github/workflows/docs.yml` (check-docs + markdownlint), en verde en CI. |
+| 3 | P0 | I5 | `tests/docs-sync.test.js` (4/4); la suite completa pasa en CI (run 46216398413, `Tests, Build & Deploy` en verde). |
+| 4 | P0 | E2 (nuevo) | `SEGURIDAD.md` decía 15 tablas sincronizables; son 16 (faltaba `turnos`). Corregido. |
+| 5 | P0 | A12 (nuevo) | `DESARROLLO.md` decía BD «versiones 1-10» en el árbol; es 1–12. Corregido. |
+| 6 | P1 | A1 | `README.md` de 315 a 92 líneas (puerta de entrada; el detalle ya vivía en `docs/`). |
+| 7 | P1 | G4/G2 | Creados `docs/CONFIGURACION.md` y `docs/PRUEBAS.md` (con checklist manual de PWA). |
+| 8 | P1 | C5 | Creado `docs/SOLUCION-PROBLEMAS.md` (síntoma → causa → arreglo). |
+| 9 | P1 | A9/I4 | Cabeceras (lector, tipo, última revisión) en todos los archivos de `docs/`, incluidos los históricos (con su fecha real) y los ADR. |
+| 10 | P1 | A12 | `DESARROLLO.md` ya no duplica el esquema (canónico en `MODELO-DATOS.md`), los scripts (en `CONFIGURACION.md`) ni los tests (en `PRUEBAS.md`); rutas y stores movidos a `ARQUITECTURA.md`, módulo de sync a `SINCRONIZACION.md`. |
+| 11 | P1 | F2/F5/E8 | `SEGURIDAD.md`: modelo de amenazas y almacenamiento persistente. `SINCRONIZACION.md`: límites (sin Background Sync, regla 7 días en Safari) y módulo en código. |
+
+## Lo que queda sin llegar al máximo (11 ítems en 1)
+
+| Ítem | Por qué no llega a 2 | Qué falta para llegar |
+| --- | --- | --- |
+| A10 | `SINCRONIZACION.md` mezcla guía y referencia («Módulo en código») | Sacar esa tabla a un documento de referencia o a `ARQUITECTURA.md`. P2. |
+| A12/D5 | Versiones del stack escritas a mano en `DESARROLLO.md` | Quitar los números de la prosa y remitir solo a `package.json` (empeora la lectura; P2). |
+| B4 | Instalación en teléfono real no probada en esta auditoría | Instalar la PWA/APK en un teléfono y anotar el resultado. |
+| C2 | Manual no verificado botón por botón | Recorrido de cada pantalla contra el manual en la app real. |
+| C4 | Restauración de respaldo no ejecutada en esta auditoría | Exportar y restaurar un respaldo en un teléfono real. |
+| C6 | Sin capturas en el manual | Capturas vigentes de cada pantalla (la app cambia a menudo; es P2). |
+| E6 | Sin UUID/`idempotencyKey` por diseño; reintentos no documentados | Documentar la política de reintentos del motor de sync (o declarar que no reintenta). |
+| F4 | Sin cadencia declarada de revisión de dependencias | Fijar cada cuánto se revisan (`npm audit` / `npm outdated`). |
+| G3 | Checklist manual de PWA no ejecutada en teléfono real | Ejecutar los 6 pasos de `PRUEBAS.md` en un teléfono con la v6.0.0. |
+| G8 | Sin `roadmap.md` dedicado | Renombrar o extraer el roadmap de `MEJORAS-PENDIENTES.md`. |
+
+La mayoría de lo que queda (B4, C2, C4, G3) necesita un **teléfono real**; no se puede cerrar desde este entorno. Nada de lo que queda induce a error: son verificaciones pendientes, no datos incorrectos.
 
 ## Verificación ejecutada
 
-- [x] 10 afirmaciones muestreadas contra el código: 9/10 (falla E2, corregida)
-- [ ] Inicio rápido desde cero en limpio: no ejecutado (pendiente, ver `docs/COMO-EMPEZAR.md`)
-- [ ] lychee / markdownlint: no instalados (pendiente, ítem 14)
-- [x] Páginas críticas revisadas en esta auditoría: `DESARROLLO.md`, `MANUAL-USUARIO.md`, `SINCRONIZACION.md`, `SEGURIDAD.md`
+- [x] 10 afirmaciones muestreadas contra el código: **10/10** tras corregir 2. Verificadas: 8 rutas y sus vistas (`src/router/index.ts`, `src/views/`); BD v12 con 21 tablas (`ESQUEMAS_POR_VERSION`; `tgQueue: null` es el marcador de borrado, no una tabla); 16 tablas sincronizables (`TABLAS_SINCRONIZABLES`, incluye `turnos`); PIN PBKDF2-SHA256 600k iteraciones; respaldos AES-256-GCM; demo `https://alain314159.github.io/Tienda-ultima/`; versión 6.0.0; sin Background Sync en el código; almacenamiento persistente pedido en `src/composables/useStorageInfo.ts`; OTA con `updates.json` y `VITE_APP_BUILD`. Corregidas en el muestreo: `SEGURIDAD.md` (15 → 16 tablas) y `DESARROLLO.md` (versiones 1-10 → 1–12).
+- [x] Inicio rápido desde cero en limpio (B3): worktree del commit `cdb6aed`, `npm ci`, `npm run build`, `node scripts/check-docs.mjs`, `tests/docs-sync.test.js` y preview con HTTP 200 en `/Tienda-ultima/`. (Nota: `npm ci` falla en `/tmp` por EPERM del entorno; se hizo en un worktree dentro del workspace y se borró después.)
+- [x] markdownlint: 0 issues en 34 archivos (`README.md`, `CHANGELOG.md`, `SECURITY.md`, `CONTRIBUTING.md`, `docs/**/*.md`).
+- [x] `scripts/check-docs.mjs`: OK (30 archivos en `docs/`, 4 en raíz).
+- [x] `tests/docs-sync.test.js`: 4/4 en verde.
+- [x] Suite Vitest completa: en verde en CI (run 46216398413). En local, la pasada con cobertura da 1052/1054: los 2 fallos son EPERM al escribir los archivos de cobertura (`coverage/.tmp/`, restricción del entorno, no fallos de tests).
+- [x] CI: workflow `Docs` en verde (run 46216398330) y `Tests, Build & Deploy` en verde (run 46216398413), ambos en el commit `cdb6aed`.
+- [x] Páginas críticas revisadas en esta auditoría: `DESARROLLO.md`, `MANUAL-USUARIO.md`, `SINCRONIZACION.md`, `SEGURIDAD.md`, `ARQUITECTURA.md`, `MODELO-DATOS.md`.
 
 ## Decisión
 
-- [ ] Apto — quedan P1 abiertos (ítems 13 y 14, con responsable y fecha por decidir)
-- [x] No apto antes de esta iteración — iteración de documentación ejecutada en este mismo commit; próxima auditoría: en la próxima release MINOR/MAJOR o como máximo en 3 meses
+- [x] Apto — ningún P0 abierto; ningún ítem `*` en 0. Quedan 11 ítems en 1 (ver tabla), casi todos pendientes de un teléfono real; próxima auditoría: en la próxima release MINOR/MAJOR o como máximo en 3 meses.

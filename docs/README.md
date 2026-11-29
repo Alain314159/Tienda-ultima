@@ -16,7 +16,7 @@ repartida en varios archivos; nunca en un solo documento.
 | --- | --- | --- |
 | [COMO-EMPEZAR.md](COMO-EMPEZAR.md) | Tutorial | De cero a la app corriendo (clonar, instalar, dev, build, preview). |
 | [MANUAL-USUARIO.md](MANUAL-USUARIO.md) | Guía | Guía de uso por módulo: ventas con FIFO, compras, productos e inventario, caja y arqueos, socios y repartos, gastos, contabilidad, reportes, dashboard, ajustes y búsqueda global. |
-| [SINCRONIZACION.md](SINCRONIZACION.md) | Guía + referencia | Sincronización en la nube con Supabase (entrar con Google) y por WiFi directo entre dos teléfonos: qué viaja, cómo se resuelven los conflictos y las limitaciones. |
+| [SINCRONIZACION.md](SINCRONIZACION.md) | Guía | Sincronización en la nube con Supabase (entrar con Google) y por WiFi directo entre dos teléfonos: qué viaja, cómo se resuelven los conflictos y las limitaciones. |
 | [RESPALDOS.md](RESPALDOS.md) | Guía | Autosave, exportar e importar respaldos (planos y cifrados), qué incluye cada formato y cómo restaurar. |
 | [SEGURIDAD.md](SEGURIDAD.md) | Referencia | PIN, cifrado de respaldos, qué datos salen del teléfono y cuáles no, permisos. |
 | [INSTALACION.md](INSTALACION.md) | Guía | Instalar la app como PWA desde el navegador o como APK en Android. |
