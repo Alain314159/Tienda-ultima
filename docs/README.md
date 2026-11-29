@@ -1,33 +1,42 @@
 # Documentación de Tienda Pro
 
-Tienda Pro es una aplicación web progresiva (PWA) para gestionar una tienda completa: ventas, compras, inventario por lotes, caja, socios, gastos, contabilidad y reportes. Funciona **100% sin internet** con los datos en el propio teléfono (IndexedDB) y se sincroniza de forma opcional por la nube o por WiFi directo entre dos teléfonos.
+> **Versión de la app:** la vigente en `package.json` (6.0.0) ·
+> **Última revisión global:** 2026-11-28 ·
+> **Última auditoría completa:** 2026-11-28 (ver
+> [AUDITORIA-DOCUMENTACION-2026-11-28.md](AUDITORIA-DOCUMENTACION-2026-11-28.md))
 
-- **Versión:** 6.0.0
-- **Demo:** https://alain314159.github.io/Tienda-ultima/
-- **Repositorio:** https://github.com/Alain314159/Tienda-ultima
-- **Política de privacidad:** https://alain314159.github.io/Tienda-ultima/privacidad.html
+Cada archivo tiene un lector y un tipo (Diátaxis: tutorial / guía /
+referencia / explicación). La documentación vive en esta carpeta,
+repartida en varios archivos; nunca en un solo documento.
 
 ## Para quien usa la app
 
-| Documento | Qué cubre |
-| --- | --- |
-| [MANUAL-USUARIO.md](MANUAL-USUARIO.md) | Guía de uso por módulo: ventas con FIFO, compras, productos e inventario, caja y arqueos, socios y repartos, gastos, contabilidad, reportes, dashboard, ajustes y búsqueda global. |
-| [SINCRONIZACION.md](SINCRONIZACION.md) | Sincronización en la nube con Supabase (entrar con Google) y por WiFi directo entre dos teléfonos: qué viaja, cómo se resuelven los conflictos y las limitaciones. |
-| [RESPALDOS.md](RESPALDOS.md) | Autosave, exportar e importar respaldos (planos y cifrados), qué incluye cada formato y cómo restaurar. |
-| [SEGURIDAD.md](SEGURIDAD.md) | PIN, cifrado de respaldos, qué datos salen del teléfono y cuáles no, permisos. |
-| [INSTALACION.md](INSTALACION.md) | Instalar la app como PWA desde el navegador o como APK en Android. |
-| [PREGUNTAS-FRECUENTES.md](PREGUNTAS-FRECUENTES.md) | Problemas comunes y sus soluciones. |
+| Documento | Tipo | Qué cubre |
+| --- | --- | --- |
+| [COMO-EMPEZAR.md](COMO-EMPEZAR.md) | Tutorial | De cero a la app corriendo (clonar, instalar, dev, build, preview). |
+| [MANUAL-USUARIO.md](MANUAL-USUARIO.md) | Guía | Guía de uso por módulo: ventas con FIFO, compras, productos e inventario, caja y arqueos, socios y repartos, gastos, contabilidad, reportes, dashboard, ajustes y búsqueda global. |
+| [SINCRONIZACION.md](SINCRONIZACION.md) | Guía + referencia | Sincronización en la nube con Supabase (entrar con Google) y por WiFi directo entre dos teléfonos: qué viaja, cómo se resuelven los conflictos y las limitaciones. |
+| [RESPALDOS.md](RESPALDOS.md) | Guía | Autosave, exportar e importar respaldos (planos y cifrados), qué incluye cada formato y cómo restaurar. |
+| [SEGURIDAD.md](SEGURIDAD.md) | Referencia | PIN, cifrado de respaldos, qué datos salen del teléfono y cuáles no, permisos. |
+| [INSTALACION.md](INSTALACION.md) | Guía | Instalar la app como PWA desde el navegador o como APK en Android. |
+| [PREGUNTAS-FRECUENTES.md](PREGUNTAS-FRECUENTES.md) | Guía | Problemas comunes y sus soluciones. |
+| [ACTUALIZACIONES.md](ACTUALIZACIONES.md) | Guía | Actualizaciones OTA manuales (sin Capgo Cloud): manifiesto y paquetes en GitHub Pages. |
 
 ## Para quien desarrolla la app
 
-| Documento | Qué cubre |
-| --- | --- |
-| [DESARROLLO.md](DESARROLLO.md) | Arquitectura, estructura de carpetas, base de datos y tablas, scripts de npm, tests y CI/CD. |
-| [PLAN-CUENTAS-Y-SINCRONIZACION.md](PLAN-CUENTAS-Y-SINCRONIZACION.md) | Plan de cuentas, sincronización y compartición por WiFi (noviembre 2026): decisiones, riesgos y estado de la implementación. |
-| [GUIA-CONECTAR-GOOGLE.md](GUIA-CONECTAR-GOOGLE.md) | Pasos para conectar el inicio de sesión con Google al proyecto de Supabase (único paso manual del dueño de la cuenta). |
-| [RUEDAS-REINVENTADAS.md](RUEDAS-REINVENTADAS.md) | Inventario de decisiones de diseño: qué se implementó a mano y por qué, y qué librerías se usan para el resto. |
-| [AUDITORIA-2026-10.md](AUDITORIA-2026-10.md) y [AUDITORIA-2026-11.md](AUDITORIA-2026-11.md) | Informes de auditoría de seguridad y calidad de octubre y noviembre de 2026. |
-| [PLAN-MIGRACION.md](PLAN-MIGRACION.md) | Plan de migración histórico (octubre 2026). Documento de referencia: la migración ya se ejecutó. |
+| Documento | Tipo | Qué cubre |
+| --- | --- | --- |
+| [DESARROLLO.md](DESARROLLO.md) | Guía + referencia | Arquitectura, estructura de carpetas, base de datos y tablas, scripts de npm, tests y CI/CD. |
+| [ARQUITECTURA.md](ARQUITECTURA.md) | Explicación | Mapa general C4 (contexto y contenedores, diagramas Mermaid) y flujo de un dato de punta a punta. |
+| [MODELO-DATOS.md](MODELO-DATOS.md) | Referencia | **Canónico:** esquema IndexedDB por tabla (clave e índices), historial de migraciones v1–v12 y qué pasa si se borra la BD. |
+| [PLAN-CUENTAS-Y-SINCRONIZACION.md](PLAN-CUENTAS-Y-SINCRONIZACION.md) | Explicación | Plan de cuentas, sincronización y compartición por WiFi (noviembre 2026): decisiones, riesgos y estado de la implementación. |
+| [GUIA-CONECTAR-GOOGLE.md](GUIA-CONECTAR-GOOGLE.md) | Guía | Pasos para conectar el inicio de sesión con Google al proyecto de Supabase (único paso manual del dueño de la cuenta). |
+| [RUEDAS-REINVENTADAS.md](RUEDAS-REINVENTADAS.md) | Explicación | Inventario de decisiones de diseño: qué se implementó a mano y por qué, y qué librerías se usan para el resto. |
+| [MEJORAS-PENDIENTES.md](MEJORAS-PENDIENTES.md) | Explicación | Trabajo pendiente (roadmap de facto): hecho, en curso y pendiente, con fecha y motivo. |
+| [decisions/README.md](decisions/README.md) | Explicación | Índice de ADR (decisiones de arquitectura, formato Nygard). |
+| [AUDITORIA-2026-10.md](AUDITORIA-2026-10.md) y [AUDITORIA-2026-11.md](AUDITORIA-2026-11.md) | Referencia | Informes de auditoría de seguridad y calidad de octubre y noviembre de 2026. |
+| [AUDITORIA-DOCUMENTACION-2026-11-28.md](AUDITORIA-DOCUMENTACION-2026-11-28.md) | Referencia | Auditoría de la documentación contra la checklist de buenas prácticas (68 ítems). |
+| [PLAN-MIGRACION.md](PLAN-MIGRACION.md) | Referencia | Plan de migración histórico (octubre 2026). Documento de referencia: la migración ya se ejecutó. |
 
 ## Navegación rápida de la app
 

@@ -194,7 +194,7 @@ Tienda-ultima/
 ├── src/
 │   ├── App.vue               # Shell de la app (script setup)
 │   ├── main.ts               # Entry point + SW + botón back nativo
-│   ├── db.ts                 # Dexie tipado (TiendaProDB, versiones 1-10)
+│   ├── db.ts                 # Dexie tipado (TiendaProDB, versiones 1-12)
 │   ├── types/                # Interfaces de dominio (Producto, Venta, ...)
 │   ├── constants.ts          # Constantes globales
 │   ├── insights.ts           # Motor de recomendaciones

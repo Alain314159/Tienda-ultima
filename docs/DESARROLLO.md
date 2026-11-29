@@ -1,6 +1,12 @@
 # Desarrollo — Tienda Pro v6.0.0
 
-Documentación técnica para quien mantiene o modifica la app. La documentación de uso está en [MANUAL-USUARIO.md](MANUAL-USUARIO.md); la de sincronización, en [SINCRONIZACION.md](SINCRONIZACION.md) y [PLAN-CUENTAS-Y-SINCRONIZACION.md](PLAN-CUENTAS-Y-SINCRONIZACION.md).
+> **Lector:** quien mantiene la app o su asistente de IA.
+> **Tipo:** guía + referencia · **Versión de la app:** la vigente en
+> `package.json` · **Última revisión:** 2026-11-28 · **Estado:** vigente
+
+El esquema canónico de la base de datos vive en
+[MODELO-DATOS.md](MODELO-DATOS.md); aquí solo se resume. El mapa
+general de arquitectura está en [ARQUITECTURA.md](ARQUITECTURA.md).
 
 ## Stack
 
@@ -104,7 +110,7 @@ La barra inferior muestra Inicio, Ventas, Compras e Inventario; el resto vive en
 
 ## Base de datos local
 
-Base **TiendaProDB** (IndexedDB vía Dexie), actualmente en la **versión 11**. Hay 20 tablas:
+Base **TiendaProDB** (IndexedDB vía Dexie), actualmente en la **versión 12**. Hay 21 tablas (detalle canónico en [MODELO-DATOS.md](MODELO-DATOS.md)):
 
 | Tabla | Contenido |
 | --- | --- |
@@ -124,12 +130,13 @@ Base **TiendaProDB** (IndexedDB vía Dexie), actualmente en la **versión 11**. 
 | `asientos` | Libro diario (partida doble, se reconstruye) |
 | `pasivos` | Cuentas por pagar |
 | `auditorias` | Auditorías físicas de inventario |
+| `turnos` | Turnos de venta (cuadre por turno; sí se sincronizan) |
 | `config` | Configuración (clave/valor) |
 | `cambios` | Registro de cambios para sync (cursor `++id`) |
 | `descartes` | Versiones locales que perdieron un conflicto |
 | `syncMeta` | Cursores y estado de los transportes |
 
-Historial de versiones: v1 esquema base; v2 gastos; v3 libro diario; v4 pasivos; v5 auditorías; v6 índices compuestos; v7–v8 cola de Telegram (omitida del esquema en v10; el store vacío se borra de verdad en v11); v9 sincronización (`cambios`, `descartes`, `syncMeta`); **v10 omite la cola de Telegram del esquema** y **v11 la borra (`tgQueue: null`)** y deja el esquema actual.
+Historial de versiones: v1 esquema base; v2 gastos; v3 libro diario; v4 pasivos; v5 auditorías; v6 índices compuestos; v7–v8 cola de Telegram (omitida del esquema en v10; el store vacío se borra de verdad en v11); v9 sincronización (`cambios`, `descartes`, `syncMeta`); **v10 omite la cola de Telegram del esquema** y **v11 la borra (`tgQueue: null`)**; **v12 agrega la tabla `turnos`** (cuadre por turno) y deja el esquema actual. Detalle en [MODELO-DATOS.md](MODELO-DATOS.md).
 
 ### Lógica de costos (FIFO)
 

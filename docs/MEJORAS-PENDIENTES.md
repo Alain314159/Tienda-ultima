@@ -9,6 +9,10 @@ después lo que ahorra toques cada día, y al final lo interno.
 
 > No incluye el `.env` trackeado en el repo público (alerta aparte, pendiente
 > de decisión) ni el bug del menú «Más» (ya arreglado el 2026-11-27).
+>
+> **Nota 2026-11-28:** lo del `.env` ya está resuelto (purgado del repo y de
+> todo su historial; no tenía credenciales). Queda pendiente del propietario
+> borrar el Worker tienda-proxy en Cloudflare y revocar el token del bot.
 
 ## Estado de implementación
 

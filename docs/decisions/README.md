@@ -1,0 +1,19 @@
+# Decisiones de arquitectura (ADR) — Tienda Pro
+
+> **Lector:** quien mantiene la app o su asistente de IA.
+> **Tipo:** explicación · **Última revisión:** 2026-11-28
+
+Cada ADR registra **una** decisión, en formato Nygard (5 secciones):
+Contexto, Decisión, Estado y Consecuencias. Un ADR aceptado es
+**inmutable**: solo se corrigen erratas y se añaden enlaces. Si la
+decisión cambia, se escribe un ADR nuevo que sustituye al anterior y el
+anterior pasa a `Sustituido por ADR-NNNN`, con su cuerpo intacto.
+
+| Nº | Título | Estado | Fecha |
+| --- | --- | --- | --- |
+| [0001](0001-pwa-offline-sin-backend.md) | PWA 100% offline, local-first, sin backend propio | Aceptado | 2026-11-27 |
+| [0002](0002-indexeddb-dexie.md) | IndexedDB con Dexie como única base de datos local | Aceptado | 2026-11-27 |
+| [0003](0003-costo-fifo-por-lotes.md) | Costo real FIFO por lotes | Aceptado | 2026-11-27 |
+| [0004](0004-sync-supabase-wifi.md) | Sincronización propia: Supabase + WiFi, gana el más nuevo | Aceptado | 2026-11-27 |
+| [0005](0005-eliminar-telegram.md) | Eliminar Telegram por completo | Aceptado | 2026-11-27 |
+| [0006](0006-no-ipv-onat.md) | No añadir IPV/ONAT a la app | Aceptado | 2026-11-28 |

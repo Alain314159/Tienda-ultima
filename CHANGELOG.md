@@ -1,0 +1,59 @@
+# Changelog — Tienda Pro
+
+Todos los cambios notables de este proyecto se documentan en este archivo.
+
+El formato sigue [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
+y el versionado sigue [Semantic Versioning](https://semver.org/).
+La versión más reciente va primero. Fechas en ISO 8601 (`AAAA-MM-DD`).
+
+## [Unreleased]
+
+_Nada pendiente de publicar._
+
+## [6.0.0] - 2026-11-25
+
+Primera versión registrada en el historial disponible de este repositorio
+(el historial anterior no está en este clon). Los cambios del 2026-11-27
+y 2026-11-28 se publicaron sin subir el número de versión.
+
+### Added
+
+- Cuadre por turno: abrir con efectivo inicial, cerrar con contado y
+  diferencia, historial (base de datos v12, tabla `turnos`) — 2026-11-28.
+- Modo empleado: solo Ventas, salida solo con PIN del dueño — 2026-11-28.
+- Sincronización de turnos en la nube (Supabase) y por WiFi (16 tablas
+  sincronizables) — 2026-11-28.
+- Nuevo icono de la app: tiendita con toldo y bolsa, fondo azul, sin texto
+  y sin el punto verde (PWA y APK) — 2026-11-28.
+- Actualizaciones OTA manuales (DIY): manifiesto y paquetes en GitHub
+  Pages, botón «Buscar actualizaciones».
+- Sincronización por WiFi directo con código de 6 dígitos y QR.
+- Contabilidad completa (partida doble, balance, flujo de caja), socios con
+  reparto proporcional, reportes PDF y dashboard con anomalías.
+
+### Changed
+
+- La base de datos local pasa a la versión 12 (tabla `turnos`).
+- La sincronización pasa de 15 a 16 tablas sincronizables.
+
+### Removed
+
+- Telegram eliminado por completo (código, worker, tests y secreto de CI)
+  el 2026-11-27, por decisión del propietario. La sincronización de
+  Supabase y WiFi lo sustituye. Ver `docs/decisions/0005-eliminar-telegram.md`.
+- La cola de Telegram (`tgQueue`) se borra de verdad de la base de datos
+  en la versión 11.
+
+### Fixed
+
+- Siete rondas de arreglos de tests que bloqueaban el despliegue
+  (2026-11-28); la causa real era el bloqueo de intentos de clave que se
+  fugaba entre tests. Despliegue real en verde con el commit `bc0ed5c`.
+
+### Security
+
+- PIN con hash PBKDF2-SHA256 y bloqueo por intentos.
+- Respaldos cifrados AES-256-GCM con PBKDF2 de 600.000 iteraciones.
+- Archivo `.env` purgado del repositorio público y de todo su historial
+  el 2026-11-28 (solo tenía 3 variables sin credenciales; no hubo nada
+  que rotar).
