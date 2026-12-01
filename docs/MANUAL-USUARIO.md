@@ -35,11 +35,11 @@ El período actual se reinicia al hacer un **cierre de período** (ver [Reportes
 ### Hacer una venta
 
 1. Busca el producto por nombre o código en el buscador de arriba.
-2. Toca el producto para añadirlo al carrito; ajusta la cantidad con los botones **+** / **−** o tocando la cantidad.
+2. Toca el producto para añadirlo al carrito; al seleccionarlo la búsqueda se cierra sola. Para añadir otro producto, toca el buscador de nuevo. Ajusta la cantidad con los botones **+** / **−** o tocando la cantidad.
 3. El precio de venta de cada ítem se puede editar tocándolo (por ejemplo, para aplicar un descuento puntual).
 4. Revisa el total y toca **Cobrar**.
 5. En el cobro, elige el método de pago (**efectivo, transferencia, tarjeta u otro**).
-6. Si el cliente paga en efectivo, usa la **calculadora de billetes**: escribe cuántos billetes de cada denominación te entrega y la app calcula el total recibido y el **vuelto**. La calculadora se puede activar o desactivar en **Ajustes → Ventas** (Calculadora de billetes al cobrar).
+6. El **dinero recibido es opcional**: si lo dejas vacío, la venta se registra como pago exacto, sin vuelto. Si escribes cuánto te entregó el cliente, la app calcula el vuelto y te avisa si falta dinero. Si el cliente paga en efectivo, usa la **calculadora de billetes**: escribe cuántos billetes de cada denominación te entrega y la app calcula el total recibido y el **vuelto**. La calculadora se puede activar o desactivar en **Ajustes → Ventas** (Calculadora de billetes al cobrar).
 7. Confirma el pago. La venta queda registrada y el stock se descuenta de inmediato.
 
 ### Costo real por FIFO

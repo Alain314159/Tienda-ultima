@@ -9,6 +9,8 @@
         <input
           v-model="cfg.nombre"
           type="text"
+          autocorrect="on"
+          autocapitalize="sentences"
           style="width: auto; flex: 1; margin: 0; padding: 0.4rem 0.6rem"
           @change="guardarCfg"
         />
@@ -19,6 +21,8 @@
           v-model="cfg.contactoDireccion"
           type="text"
           placeholder="Calle y número"
+          autocorrect="on"
+          autocapitalize="sentences"
           style="width: auto; flex: 1; margin: 0; padding: 0.4rem 0.6rem"
           @change="guardarCfg"
         />
@@ -186,6 +190,7 @@
           <input
             v-model.number="cfg.umbralDiasCierre"
             type="number"
+            inputmode="numeric"
             min="1"
             style="width: 5rem; margin: 0; padding: 0.3rem 0.5rem"
             @change="guardarCfg"
@@ -196,6 +201,7 @@
           <input
             v-model.number="cfg.umbralMermasSemana"
             type="number"
+            inputmode="numeric"
             min="1"
             style="width: 5rem; margin: 0; padding: 0.3rem 0.5rem"
             @change="guardarCfg"
@@ -206,6 +212,7 @@
           <input
             v-model.number="cfg.umbralFaltantesMes"
             type="number"
+            inputmode="numeric"
             min="1"
             style="width: 5rem; margin: 0; padding: 0.3rem 0.5rem"
             @change="guardarCfg"
@@ -216,6 +223,7 @@
           <input
             v-model.number="cfg.umbralSobrantesMes"
             type="number"
+            inputmode="numeric"
             min="1"
             style="width: 5rem; margin: 0; padding: 0.3rem 0.5rem"
             @change="guardarCfg"
@@ -226,6 +234,7 @@
           <input
             v-model.number="cfg.umbralBackupDias"
             type="number"
+            inputmode="numeric"
             min="1"
             style="width: 5rem; margin: 0; padding: 0.3rem 0.5rem"
             @change="guardarCfg"
@@ -236,6 +245,7 @@
           <input
             v-model.number="cfg.umbralSinMovimientoDias"
             type="number"
+            inputmode="numeric"
             min="7"
             style="width: 5rem; margin: 0; padding: 0.3rem 0.5rem"
             @change="guardarCfg"
@@ -246,6 +256,7 @@
           <input
             v-model.number="cfg.umbralDescuentoPct"
             type="number"
+            inputmode="decimal"
             min="0"
             max="100"
             style="width: 5rem; margin: 0; padding: 0.3rem 0.5rem"
@@ -257,6 +268,7 @@
           <input
             v-model.number="cfg.stockMinDefault"
             type="number"
+            inputmode="numeric"
             min="0"
             style="width: 5rem; margin: 0; padding: 0.3rem 0.5rem"
             @change="guardarCfg"

@@ -18,7 +18,9 @@
           :type="type || 'text'"
           :placeholder="placeholder"
           :inputmode="esPin ? 'numeric' : undefined"
-          :autocomplete="type === 'password' ? 'current-password' : 'off'"
+          :autocomplete="type === 'password' ? 'current-password' : undefined"
+          :autocorrect="esPin || type === 'password' ? 'off' : 'on'"
+          :autocapitalize="esPin || type === 'password' ? 'off' : 'sentences'"
           @keyup.enter="$emit('ok', value)"
           autofocus
         />

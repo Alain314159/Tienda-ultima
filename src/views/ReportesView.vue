@@ -261,7 +261,7 @@
         </div>
         <div>
           <label class="fld-label" for="arqueo-nota">Nota (opcional)</label>
-          <input id="arqueo-nota" v-model="arqueoForm.nota" type="text" placeholder="Nota (opcional)" maxlength="80" />
+          <input id="arqueo-nota" v-model="arqueoForm.nota" type="text" placeholder="Nota (opcional)" maxlength="80" autocorrect="on" autocapitalize="sentences" />
         </div>
       </div>
       <div v-if="arqueoDiff !== null" class="row" style="margin-top: 0.4rem">

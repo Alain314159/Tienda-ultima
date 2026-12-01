@@ -12,7 +12,8 @@
             v-model="busqCompra"
             type="text"
             placeholder="Buscar producto..."
-            autocomplete="off"
+            autocorrect="on"
+            autocapitalize="sentences"
             @focus="focusCompra = true"
             @click="focusCompra = true"
           />
@@ -91,7 +92,7 @@
       </h2>
       <div class="search">
         <label class="sr-only" for="busq-hist-compras">Buscar en el historial de compras</label>
-        <input id="busq-hist-compras" v-model="busqHist" type="text" placeholder="Buscar en historial..." />
+        <input id="busq-hist-compras" v-model="busqHist" type="text" placeholder="Buscar en historial..." autocorrect="on" autocapitalize="sentences" />
       </div>
       <div v-if="comprasFiltradas.length === 0" class="empty">Sin compras</div>
 

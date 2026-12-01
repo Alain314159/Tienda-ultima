@@ -6,7 +6,7 @@
         {{ prodForm.editId ? 'Editar' : 'Agregar' }} Producto
       </h2>
       <label class="fld-label" for="prod-nombre">Nombre del producto</label>
-      <input id="prod-nombre" v-model="prodForm.nombre" type="text" placeholder="Nombre del producto" maxlength="120" />
+      <input id="prod-nombre" v-model="prodForm.nombre" type="text" placeholder="Nombre del producto" maxlength="120" autocorrect="on" autocapitalize="sentences" />
       <div class="grid2">
         <div>
           <label class="fld-label" for="prod-precio">Precio de venta</label>
@@ -38,6 +38,8 @@
         type="text"
         placeholder="Unidad (opcional: und, kg, lt...)"
         maxlength="20"
+        autocorrect="on"
+        autocapitalize="sentences"
         style="margin-bottom: 0.5rem"
       />
 
@@ -48,6 +50,8 @@
         placeholder="Nota interna (opcional)"
         rows="2"
         maxlength="500"
+        autocorrect="on"
+        autocapitalize="sentences"
         style="resize: none; font-family: inherit; font-size: 0.85rem"
       ></textarea>
 
@@ -63,7 +67,7 @@
       </h2>
       <div class="search">
         <label class="sr-only" for="busq-prod">Buscar producto</label>
-        <input id="busq-prod" v-model="busqProd" type="text" placeholder="Buscar..." />
+        <input id="busq-prod" v-model="busqProd" type="text" placeholder="Buscar..." autocorrect="on" autocapitalize="sentences" />
       </div>
       <div style="text-align: right; margin-bottom: 0.4rem">
         <button

@@ -1,6 +1,7 @@
 /**
- * Tests de la validación del dinero recibido en el cobro (MEJORAS 2.2 y 2.5):
- * - Confirmar Pago exige siempre un dinero recibido válido (> 0).
+ * Tests del dinero recibido en el cobro (MEJORAS 2.2 y 2.5, con el cambio
+ * del 2026-12-01): el recibido es OPCIONAL; vacío, 0 o no numérico = pago
+ * exacto, sin vuelto. Si se escribe un monto, sigue validándose:
  * - Si falta dinero, pide confirmación explícita antes de procesar.
  * - Atajos: «Monto exacto» y «+1» por denominación alimentan el recibido.
  */
@@ -54,8 +55,8 @@ beforeEach(async () => {
   setActivePinia(createPinia());
 });
 
-describe('confirmarPago valida el dinero recibido SIEMPRE', () => {
-  it('sin recibido no procesa la venta y avisa qué falta', async () => {
+describe('confirmarPago con recibido OPCIONAL: vacío = pago exacto', () => {
+  it('sin recibido vende como pago exacto, sin pedir el monto', async () => {
     await semillar();
     const { iniciarCobro, confirmarPago, cobroModal } = useCobro();
     iniciarCobro();
@@ -64,24 +65,30 @@ describe('confirmarPago valida el dinero recibido SIEMPRE', () => {
 
     confirmarPago();
 
-    expect(toastMsg).toHaveBeenCalledWith(expect.stringContaining('cuánto dinero recibiste'), TOAST.BAD);
-    expect(await db.ventas.count()).toBe(0);
-    expect(useUIStore().cobroAbierto).toBe(true);
-    expect(useVentasStore().carrito).toHaveLength(1);
+    await esperar(() => useVentasStore().ventas.length === 1);
+    expect((await db.ventas.toArray())[0].total).toBe(30);
+    expect(useUIStore().cobroAbierto).toBe(false);
+    expect(useVentasStore().carrito).toHaveLength(0);
+    expect(toastMsg).not.toHaveBeenCalledWith(expect.stringContaining('cuánto dinero recibiste'), TOAST.BAD);
   });
 
-  it('recibido 0 o no numérico tampoco confirma', async () => {
+  it('recibido 0 o no numérico también vende como pago exacto', async () => {
     await semillar();
     const { iniciarCobro, confirmarPago, cobroModal } = useCobro();
     iniciarCobro();
     cobroModal.recibido = '0';
     confirmarPago();
-    expect(await db.ventas.count()).toBe(0);
+    await esperar(() => useVentasStore().ventas.length === 1);
+    expect((await db.ventas.toArray())[0].total).toBe(30);
 
+    // Segunda venta con recibido no numérico
+    const ventas = useVentasStore();
+    ventas.carrito = [{ productoId: 'p_1', nombre: 'Refresco', cant: 2, precio: 15, unidad: 'u' }];
+    iniciarCobro();
     cobroModal.recibido = 'abc';
     confirmarPago();
-    expect(await db.ventas.count()).toBe(0);
-    expect(toastMsg).toHaveBeenCalledWith(expect.stringContaining('cuánto dinero recibiste'), TOAST.BAD);
+    await esperar(() => useVentasStore().ventas.length === 2);
+    expect((await db.ventas.toArray())[1].total).toBe(30);
   });
 
   it('recibido menor que el total pide confirmación de falta y no vende hasta aceptar', async () => {

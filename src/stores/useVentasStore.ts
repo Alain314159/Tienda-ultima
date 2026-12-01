@@ -157,10 +157,13 @@ export const useVentasStore = defineStore('ventas', () => {
       });
     }
 
-    // El buscador se queda ABIERTO y conserva el texto (MEJORAS 2.1):
-    // vender varios productos no exige reabrirlo y escribir de nuevo por
-    // cada uno. La vista vuelve a poner el foco en el input tras añadir.
-    focusVenta.value = true;
+    // Al añadir, el buscador se CIERRA y se limpia el texto (petición del
+    // usuario 2026-12-01): antes se quedaba abierto (MEJORAS 2.1) para
+    // vender varios productos seguidos, pero él quiere que al seleccionar
+    // un producto la búsqueda desaparezca y la venta quede lista.
+    // Para añadir otro producto, toca el buscador de nuevo.
+    busqVenta.value = '';
+    focusVenta.value = false;
   }
 
   /**

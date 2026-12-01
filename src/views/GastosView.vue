@@ -31,6 +31,8 @@
         type="text"
         maxlength="120"
         placeholder="Concepto (ej: Recibo de luz agosto)"
+        autocorrect="on"
+        autocapitalize="sentences"
       />
       <div class="grid2">
         <div>
@@ -45,7 +47,7 @@
         </div>
       </div>
       <label class="fld-label" for="gasto-nota">Nota (opcional)</label>
-      <input id="gasto-nota" v-model="gastoForm.nota" type="text" maxlength="300" placeholder="Nota (opcional)" />
+      <input id="gasto-nota" v-model="gastoForm.nota" type="text" maxlength="300" placeholder="Nota (opcional)" autocorrect="on" autocapitalize="sentences" />
       <div class="set-row">
         <span class="lbl"><icon name="wallet" :size="18"></icon> Sale de caja</span>
         <label class="switch">

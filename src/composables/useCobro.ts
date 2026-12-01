@@ -227,16 +227,17 @@ export function useCobro() {
   }
 
   /**
-   * Confirmar Pago: el dinero recibido se valida SIEMPRE (MEJORAS 2.2),
-   * no solo con la calculadora abierta. Sin recibido no se puede
-   * confirmar la venta; si falta dinero, se pide confirmación explícita
-   * antes de procesar (antes el botón procesaba la venta completa aunque
-   * el contador gritara "Falta $X" en rojo).
+   * Confirmar Pago: el dinero recibido es OPCIONAL (2026-12-01). Vacío, 0
+   * o no numérico = pago exacto: la venta se completa sin vuelto y sin
+   * pedir el monto. Si se escribió un monto menor que el total, se pide
+   * confirmación explícita antes de procesar (antes el botón procesaba
+   * la venta completa aunque el contador gritara "Falta $X" en rojo).
    */
   function confirmarPago() {
     const recibido = n(cobroModal.recibido);
     if (!isFinite(recibido) || recibido <= 0) {
-      toastMsg('Ingresa cuánto dinero recibiste antes de confirmar el pago', TOAST.BAD);
+      // Sin monto recibido: pago exacto, sin vuelto.
+      void procesarVenta();
       return;
     }
     const falta = m(cobroModal.total - recibido);

@@ -12,7 +12,7 @@
         {{ socioForm.editId ? 'Editar' : 'Agregar' }} Socio
       </h2>
       <label class="fld-label" for="socio-nombre">Nombre del socio</label>
-      <input id="socio-nombre" v-model="socioForm.nombre" type="text" maxlength="80" placeholder="Nombre del socio" />
+      <input id="socio-nombre" v-model="socioForm.nombre" type="text" maxlength="80" placeholder="Nombre del socio" autocorrect="on" autocapitalize="sentences" />
       <div class="grid2">
         <div>
           <label class="fld-label" for="socio-porcentaje">% de participación</label>
@@ -95,6 +95,8 @@
         type="text"
         maxlength="120"
         placeholder="Concepto (ej: Reparto mensual)"
+        autocorrect="on"
+        autocapitalize="sentences"
       />
       <div v-if="n(repartoForm.monto) > 0 && sociosActivos.length" class="info-box" style="margin-bottom: 0.5rem">
         <div
@@ -213,6 +215,8 @@
           v-model="capitalStore.retiroForm.concepto"
           type="text"
           placeholder="Concepto (obligatorio)"
+          autocorrect="on"
+          autocapitalize="sentences"
         />
         <div class="grid2">
           <button class="btn bad" @click="registrarRetiro">Retirar</button>
@@ -235,7 +239,7 @@
           placeholder="Monto del aporte"
         />
         <label class="fld-label" for="aporte-nota">Nota (opcional)</label>
-        <input id="aporte-nota" v-model="capitalStore.aporteForm.nota" type="text" placeholder="Nota (opcional)" />
+        <input id="aporte-nota" v-model="capitalStore.aporteForm.nota" type="text" placeholder="Nota (opcional)" autocorrect="on" autocapitalize="sentences" />
         <label class="fld-label" for="aporte-socio">Socio</label>
         <select id="aporte-socio" v-model="capitalStore.aporteForm.socioId">
           <option value="">Sin asignar (capital general)</option>

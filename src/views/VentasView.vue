@@ -17,7 +17,8 @@
           @focus="focusVenta = true"
           type="text"
           placeholder="Buscar producto por nombre o código..."
-          autocomplete="off"
+          autocorrect="on"
+          autocapitalize="sentences"
           @click="focusVenta = true"
           @keyup.enter="agregarPrimero"
         />
@@ -121,7 +122,7 @@
       </h2>
       <div class="search">
         <label class="sr-only" for="busq-hist-ventas">Buscar en el historial de ventas</label>
-        <input id="busq-hist-ventas" v-model="busqHist" type="text" placeholder="Buscar en historial..." />
+        <input id="busq-hist-ventas" v-model="busqHist" type="text" placeholder="Buscar en historial..." autocorrect="on" autocapitalize="sentences" />
       </div>
       <div v-if="ventasFiltradas.length === 0" class="empty">Sin ventas</div>
 
@@ -273,14 +274,14 @@
         <div class="modal-title"><icon name="check" :size="20"></icon> Cobrar Venta</div>
         <div class="cobro-modal">Total a Pagar: {{ fmt(cobroModal.total) }}</div>
 
-        <!-- Dinero recibido: siempre visible (MEJORAS 2.2). Sin él no se
-             puede confirmar el pago: antes, con la calculadora cerrada, la
-             venta se procesaba sin preguntar cuánto se recibió. -->
+        <!-- Dinero recibido: siempre visible (MEJORAS 2.2) y OPCIONAL
+             (2026-12-01): vacío = pago exacto, sin vuelto. Si se escribe
+             un monto, se valida contra el total como antes. -->
         <div style="margin-bottom: 0.5rem">
           <label
             for="cobro-recibido"
             style="font-size: 0.75rem; color: var(--mut); font-weight: 700; display: block; margin-bottom: 0.25rem"
-            >Dinero recibido</label
+            >Dinero recibido (opcional)</label
           >
           <div style="display: flex; gap: 0.4rem">
             <input
@@ -288,7 +289,7 @@
               v-model="cobroModal.recibido"
               type="text"
               inputmode="decimal"
-              placeholder="0.00"
+              placeholder="Vacío = monto exacto"
               autocomplete="off"
               style="flex: 1; min-width: 0"
               @input="actualizarRecibido"
@@ -314,7 +315,7 @@
             <span>Estado</span><b class="pos">Exacto ✓</b>
           </div>
           <div v-else class="row">
-            <span>Recibido</span><b>{{ fmt(0) }}</b>
+            <span>Pago</span><b class="pos">Exacto ✓</b>
           </div>
         </div>
 
@@ -431,9 +432,10 @@ const histAbierto = (id: string) => hist.abierto(id);
 const buscadorVentaRef = ref<HTMLInputElement | null>(null);
 
 /**
- * Añade un producto y DEJA EL BUSCADOR ABIERTO con el texto y el foco
- * (MEJORAS 2.1): vender varios productos ya no exige reabrir el buscador
- * por cada uno. Los errores de stock se muestran en lenguaje claro.
+ * Añade un producto y CIERRA el buscador (petición del usuario 2026-12-01):
+ * al seleccionar, el store limpia el texto y colapsa el desplegable; aquí
+ * se quita el foco del input para que también se cierre el teclado.
+ * Los errores de stock se muestran en lenguaje claro.
  */
 async function agregarAlCarrito(p: Producto) {
   try {
@@ -450,10 +452,10 @@ async function agregarAlCarrito(p: Producto) {
     );
     return;
   }
-  // El store conserva busqVenta y focusVenta; aquí solo se devuelve el
-  // foco al input para seguir escribiendo sin tocar la pantalla.
+  // El store ya limpió busqVenta y puso focusVenta en false; aquí solo se
+  // quita el foco del input para que el teclado se cierre también.
   await nextTick();
-  buscadorVentaRef.value?.focus();
+  buscadorVentaRef.value?.blur();
 }
 
 function agregarPrimero() {

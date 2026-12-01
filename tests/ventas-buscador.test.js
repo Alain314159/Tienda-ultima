@@ -1,7 +1,7 @@
 /**
- * Tests del buscador de Ventas que no se cierra al añadir (MEJORAS 2.1):
- * agregarCarrito conserva el texto de búsqueda y deja el desplegable
- * abierto para añadir el siguiente producto sin reabrirlo.
+ * Tests del buscador de Ventas que SE CIERRA al añadir (petición del
+ * usuario 2026-12-01, revierte MEJORAS 2.1): agregarCarrito limpia el
+ * texto de búsqueda y colapsa el desplegable, dejando la venta lista.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import 'fake-indexeddb/auto';
@@ -39,8 +39,8 @@ beforeEach(async () => {
   setActivePinia(createPinia());
 });
 
-describe('agregarCarrito mantiene el buscador abierto', () => {
-  it('conserva el texto de búsqueda y deja focusVenta en true', async () => {
+describe('agregarCarrito cierra el buscador al seleccionar', () => {
+  it('limpia el texto de búsqueda y pone focusVenta en false', async () => {
     await semillar();
     const ventas = useVentasStore();
     const productos = useProductosStore();
@@ -50,26 +50,27 @@ describe('agregarCarrito mantiene el buscador abierto', () => {
     ventas.agregarCarrito(productos.productos[0]);
 
     expect(ventas.carrito).toHaveLength(1);
-    expect(ventas.busqVenta).toBe('refr');
-    expect(ventas.focusVenta).toBe(true);
+    expect(ventas.busqVenta).toBe('');
+    expect(ventas.focusVenta).toBe(false);
   });
 
-  it('añadir el mismo producto otra vez suma cantidad sin cerrar el buscador', async () => {
+  it('añadir el mismo producto otra vez suma cantidad (la búsqueda ya estaba cerrada)', async () => {
     await semillar();
     const ventas = useVentasStore();
     const p = useProductosStore().productos[0];
     ventas.busqVenta = 'refr';
 
     ventas.agregarCarrito(p);
+    expect(ventas.busqVenta).toBe('');
+    expect(ventas.focusVenta).toBe(false);
+
     ventas.agregarCarrito(p);
 
     expect(ventas.carrito).toHaveLength(1);
     expect(ventas.carrito[0].cant).toBe('2');
-    expect(ventas.busqVenta).toBe('refr');
-    expect(ventas.focusVenta).toBe(true);
   });
 
-  it('el producto añadido sigue visible en la lista filtrada por el texto', async () => {
+  it('el producto añadido sigue visible en la lista (sin texto, lista completa)', async () => {
     await semillar();
     const ventas = useVentasStore();
     const p = useProductosStore().productos[0];

@@ -29,6 +29,8 @@
             type="text"
             placeholder="Nombre del empleado"
             maxlength="40"
+            autocorrect="on"
+            autocapitalize="sentences"
           />
         </div>
       </div>
@@ -72,7 +74,7 @@
         </div>
         <div>
           <label class="fld-label" for="turno-nota">Nota (opcional)</label>
-          <input id="turno-nota" v-model="cierreForm.nota" type="text" placeholder="Nota (opcional)" maxlength="80" />
+          <input id="turno-nota" v-model="cierreForm.nota" type="text" placeholder="Nota (opcional)" maxlength="80" autocorrect="on" autocapitalize="sentences" />
         </div>
       </div>
       <div v-if="diferenciaCierre !== null" class="row" style="margin-top: 0.4rem">

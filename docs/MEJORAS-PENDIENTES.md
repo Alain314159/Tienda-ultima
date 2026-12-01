@@ -34,8 +34,8 @@ hace commit y push al final tras verificar).
 - 1.10 Cerrar sesión borra datos locales: HECHO la función (`salirDeNube` con `borrarDatosLocales`) y HECHO el diálogo de confirmación + PIN en CuentaNube.vue (oleada 2): el PIN protege el botón de borrar en sí, no solo la entrada al diálogo; cancelar o PIN incorrecto no borra nada. Tests en `tests/cuenta-nube-salir.test.js` (8 tests).
 - 1.11 Export plano sin hash del PIN; `window.__app`/`Log` solo en DEV (falta `window.db`, que se pone en db.ts — oleada 2); Eruda eliminada; CSP sin jsdelivr y con supabase.co + Google; logs redactados: HECHO (salvo cifrado en reposo, pendiente con plan).
 - Capgo `appId`: VERIFICADO que no coincide (`com.tiendapro.tiendapro` en el plugin frente a `com.tiendapro.app` de la app); NO cambiado por no poder verificar cuál es el correcto en el panel de Capgo.
-- 2.1 Buscador que no se cierra al añadir: HECHO.
-- 2.2 Confirmar pago valida lo recibido siempre (campo «Dinero recibido» visible): HECHO.
+- 2.1 Buscador que no se cierra al añadir: HECHO, y REVERTIDO 2026-12-01 por petición del usuario: al seleccionar un producto la búsqueda se cierra y se limpia el texto.
+- 2.2 Confirmar pago valida lo recibido siempre (campo «Dinero recibido» visible): HECHO, y CAMBIADO 2026-12-01 por petición del usuario: el recibido es opcional; vacío = pago exacto, sin vuelto. Si se escribe un monto menor que el total, sigue pidiendo confirmación de falta.
 - 2.3 «Limpiar carrito» y × de línea con confirmación: HECHO.
 - 2.4 Ajuste de inventario con confirmación (lotes FIFO detallados): HECHO.
 - 2.5 Atajos de billetes (+1 por denominación, «Monto exacto»): HECHO.
