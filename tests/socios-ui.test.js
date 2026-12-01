@@ -307,9 +307,11 @@ describe('SociosView: reparto de ganancia', () => {
     expect(retiros[0].concepto).toContain('Reparto a socios');
     await esperar(() => useCapitalStore().gananciaDisponible === 800);
 
-    // Historial visible + form reseteado (el reseteo corre tras el
-    // reparto: dar a Vue un tick para que pinte el input vacío).
-    await flushPromises();
+    // Historial visible + form reseteado: el reseteo corre tras el
+    // reparto (awaits de BD + re-render de Vue), así que se espera
+    // a ver el input vacío en el DOM en vez de un solo
+    // flushPromises, que bajo contienda llega antes (flake 2026-12-01).
+    await esperar(() => w.find('input[placeholder="Monto a repartir"]').element.value === '');
     expect(w.text()).toContain('+$150.00');
     expect(w.text()).toContain('+$50.00');
     expect(w.find('input[placeholder="Monto a repartir"]').element.value).toBe('');

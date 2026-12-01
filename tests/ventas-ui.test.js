@@ -311,7 +311,15 @@ describe('VentasView: cobro', () => {
     // confirmar el pago: «Monto exacto» lo pone igual al total.
     await clickBoton(w, 'Monto exacto');
     await clickBoton(w, 'Confirmar Pago');
-    await esperar(() => useVentasStore().ventas.length === 1);
+    // Esperar al estado FINAL del flujo, no solo a que la venta
+    // exista: el carrito se limpia y el modal se cierra DESPUÉS de
+    // que la venta entra al store (flake del 2026-12-01).
+    await esperar(
+      () =>
+        useVentasStore().ventas.length === 1 &&
+        useVentasStore().carrito.length === 0 &&
+        useUIStore().cobroAbierto === false
+    );
 
     const v = (await db.ventas.toArray())[0];
     expect(v.total).toBe(1400);

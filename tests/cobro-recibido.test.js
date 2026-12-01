@@ -65,7 +65,18 @@ describe('confirmarPago con recibido OPCIONAL: vacío = pago exacto', () => {
 
     confirmarPago();
 
-    await esperar(() => useVentasStore().ventas.length === 1);
+    // Esperar al estado FINAL del flujo, no solo a que la venta
+    // exista: la venta entra al store con la recarga, y el carrito
+    // se limpia y el modal se cierra DESPUÉS (procesarVenta). Bajo
+    // contienda, ver solo `ventas.length === 1` y afirmar el resto
+    // corre antes de que esos pasos lleguen (flake del 2026-12-01).
+    await esperar(
+      () =>
+        useVentasStore().ventas.length === 1 &&
+        useUIStore().cobroAbierto === false &&
+        useVentasStore().carrito.length === 0,
+      10000
+    );
     expect((await db.ventas.toArray())[0].total).toBe(30);
     expect(useUIStore().cobroAbierto).toBe(false);
     expect(useVentasStore().carrito).toHaveLength(0);
@@ -120,7 +131,12 @@ describe('confirmarPago con recibido OPCIONAL: vacío = pago exacto', () => {
     confirmarPago();
 
     expect(useUIStore().confirm.activo).toBe(false);
-    await esperar(() => useVentasStore().ventas.length === 1);
+    // Igual que arriba: el modal se cierra después de que la venta
+    // entra al store; esperar a los dos estados, no solo a la venta.
+    await esperar(
+      () => useVentasStore().ventas.length === 1 && useUIStore().cobroAbierto === false,
+      10000
+    );
     expect((await db.ventas.toArray())[0].total).toBe(30);
     expect(useUIStore().cobroAbierto).toBe(false);
   });
