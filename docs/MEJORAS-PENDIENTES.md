@@ -2,7 +2,7 @@
 
 > **Lector:** quien mantiene la app o su asistente de IA ·
 > **Tipo:** explicación · **Versión de la app:** la vigente en `package.json` ·
-> **Última revisión:** 2026-11-28 · **Estado:** vigente (roadmap de facto)
+> **Última revisión:** 2026-12-01 · **Estado:** vigente (roadmap de facto)
 
 Análisis del código en el commit `763d65e` (2026-11-27), revisando arquitectura,
 rendimiento, UX, seguridad y tests contra el código real. No es una lista de
@@ -17,6 +17,22 @@ después lo que ahorra toques cada día, y al final lo interno.
 > **Nota 2026-11-28:** lo del `.env` ya está resuelto (purgado del repo y de
 > todo su historial; no tenía credenciales). Queda pendiente del propietario
 > borrar el Worker tienda-proxy en Cloudflare y revocar el token del bot.
+>
+> **Decisión 2026-12-01: eliminar Capgo por completo de la app.** Capgo no
+> pudo verificar el pago (aviso del 2026-12-01) y la facturación no se puede
+> actualizar desde Cuba, así que no se paga Capgo: se elimina. Alcance:
+> dependencia `@capgo/capacitor-updater` 8.54.2 (`package.json`),
+> `src/sync/ota.ts` (usa `CapacitorUpdater`), config `CapacitorUpdater` en
+> `capacitor.config.json`, tests `tests/ota.test.js` y la sección OTA de
+> `tests/ui-transversal.test.js`, y la doc (`ACTUALIZACIONES.md`,
+> `CONFIGURACION.md`). **Consecuencia a decidir antes de hacerlo:** hoy el
+> plugin es el único mecanismo que descarga, verifica (SHA-256) y aplica el
+> bundle nuevo en el APK (la nube de Capgo no interviene: manifiesto y zips
+> viven en GitHub Pages). Sin él no hay OTA en Android salvo que se
+> construya un reemplazo; la PWA web seguiría actualizándose con el service
+> worker al recargar. La nota del `appId` que no coincide
+> (`com.tiendapro.tiendapro` frente a `com.tiendapro.app`) queda sin efecto
+> al eliminar el plugin.
 
 ## Estado de implementación
 
