@@ -50,6 +50,35 @@ describe('hashPin / verificarPin', () => {
     expect(await verificarPin('1234', 'pbkdf2$xxx$@@@$yyy')).toBe(false);
     expect(await verificarPin('1234', 'pbkdf2$abc$salt$hash')).toBe(false);
   });
+
+  it('rechaza iteraciones PBKDF2 por debajo de 100000 aunque el hash coincida (P1-D)', async () => {
+    // Construye un hash válido con N iteraciones (sin pasar por hashPin,
+    // que siempre usa 600k): así el rechazo solo puede venir del mínimo.
+    async function hashCon(pin, iteraciones) {
+      const salt = crypto.getRandomValues(new Uint8Array(16));
+      const keyMaterial = await crypto.subtle.importKey(
+        'raw',
+        new TextEncoder().encode(pin),
+        { name: 'PBKDF2' },
+        false,
+        ['deriveBits']
+      );
+      const bits = await crypto.subtle.deriveBits(
+        { name: 'PBKDF2', salt, iterations: iteraciones, hash: 'SHA-256' },
+        keyMaterial,
+        256
+      );
+      const b64 = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes)));
+      return `pbkdf2$${iteraciones}$${b64(salt)}$${b64(bits)}`;
+    }
+    // Con 1 o 1000 iteraciones la fuerza bruta offline sería trivial.
+    expect(await verificarPin('1234', await hashCon('1234', 1))).toBe(false);
+    expect(await verificarPin('1234', await hashCon('1234', 1000))).toBe(false);
+    expect(await verificarPin('1234', await hashCon('1234', 99999))).toBe(false);
+    // El mínimo (100k, el que usaban los sobres v1) sí verifica.
+    expect(await verificarPin('1234', await hashCon('1234', 100000))).toBe(true);
+    expect(await verificarPin('9999', await hashCon('1234', 100000))).toBe(false);
+  });
 });
 
 describe('useConfigStore: PIN nunca en claro en IndexedDB', () => {

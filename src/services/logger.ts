@@ -46,6 +46,36 @@ function esClaveSensible(clave: string): boolean {
   return CLAVES_SENSIBLES.some((s) => k === s || k.startsWith(s) || k.endsWith(s));
 }
 
+// ============================================================
+// Redacción de texto libre (P1-D, 1.11)
+// ============================================================
+// Las claves se redactan por nombre, pero los mensajes de error llegan
+// como texto libre (`mensaje`/`message`) y varios interpolan datos del
+// negocio: los errores de validación del cobro ponen el nombre del
+// producto entre comillas (`La cantidad de "Café" no es válida...`) y los
+// de caja ponen el monto (`Máximo $1,250.00`, `Máximo 1250.5`). Antes de
+// persistir se redactan los segmentos entrecomillados y los importes con
+// formato de dinero; el resto del mensaje (qué falló, qué excepción) se
+// conserva para depurar. Límite conocido: un entero sin decimales ni `$`
+// (`Máximo 1250`) no se distingue de un conteo o un código, así que no se
+// redacta; ningún sitio de log actual escribe un monto así en texto libre.
+const TEXTO_ENTRECOMILLADO = /"[^"\n]{1,120}"/g;
+const IMPORTE = /\$ ?\d[\d,]*(?:\.\d+)?|\b\d{1,3}(?:,\d{3})+(?:\.\d+)?\b|\b\d+\.\d+\b/g;
+
+/**
+ * Quita nombres entrecomillados e importes de un mensaje de error antes
+ * de que llegue al log persistido. No toca el resto del texto.
+ */
+export function sanitizarTextoLibre(texto: string): string {
+  return texto.replace(TEXTO_ENTRECOMILLADO, '"[redactado]"').replace(IMPORTE, '[redactado]');
+}
+
+/** ¿Es una clave de mensaje de error en texto libre (`mensaje`, `message`)? */
+function esClaveMensaje(clave: string): boolean {
+  const k = clave.toLowerCase();
+  return k === 'mensaje' || k === 'message';
+}
+
 function serializar(valor: unknown, depth = 0): string {
   if (depth > 3) return '[max depth]';
   if (valor === null) return 'null';
@@ -55,8 +85,13 @@ function serializar(valor: unknown, depth = 0): string {
   if (t === 'number' || t === 'boolean') return String(valor);
   if (t === 'function') return '[Function ' + ((valor as { name?: string }).name || 'anon') + ']';
   if (valor instanceof Error) {
+    // El stack también se sanea: su primera línea repite `Error: <mensaje>`
+    // con el mensaje crudo, y por ahí se colaba el nombre entrecomillado.
     return (
-      valor.name + ': ' + valor.message + (valor.stack ? '\n' + valor.stack.split('\n').slice(0, 5).join('\n') : '')
+      valor.name +
+      ': ' +
+      sanitizarTextoLibre(valor.message) +
+      (valor.stack ? '\n' + sanitizarTextoLibre(valor.stack.split('\n').slice(0, 5).join('\n')) : '')
     );
   }
   if (Array.isArray(valor)) {
@@ -80,6 +115,10 @@ function serializar(valor: unknown, depth = 0): string {
         // Datos del negocio: se redacta el valor, no la clave (así el log
         // sigue mostrando qué campo había, sin su contenido).
         if (esClaveSensible(k)) return k + ': [redactado]';
+        // Mensaje de error en texto libre: se sanea (nombres entre comillas
+        // e importes) pero se conserva el resto para depurar.
+        if (esClaveMensaje(k) && typeof (valor as Record<string, unknown>)[k] === 'string')
+          return k + ': ' + sanitizarTextoLibre((valor as Record<string, unknown>)[k] as string);
         return k + ': ' + serializar((valor as Record<string, unknown>)[k], depth + 1);
       } catch {
         return k + ': [error]';

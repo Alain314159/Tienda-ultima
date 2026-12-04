@@ -14,6 +14,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import 'fake-indexeddb/auto';
 
 import { Log } from '../src/services/logger';
+import { sanitizarTextoLibre } from '../src/services/logger';
 
 const HOY = new Date().toISOString().slice(0, 10);
 
@@ -61,5 +62,44 @@ describe('Log no persiste datos del negocio', () => {
     expect(out).toContain('motivo: inicio');
     // 'tabla' no es sensible; 'productos' como VALOR no se redacta (solo claves)
     expect(out).toContain('tabla: productos');
+  });
+
+  it('sanea el texto libre de mensaje/message: nombre entre comillas e importes (P1-D)', async () => {
+    await Log.init();
+    // Los errores de validación del cobro interpolan el nombre del producto
+    // entre comillas y los de caja el monto: ambos llegaban tal cual al log.
+    Log.evento('venta-error', { mensaje: 'La cantidad de "Café" no es válida: debe ser mayor que 0' });
+    Log.evento('vue-error', { message: 'Máximo $1,250.00', info: 'click handler' });
+    Log.evento('compra-error', { mensaje: '"Arroz": No hay stock suficiente de este producto' });
+    await Log.flush();
+    const out = leido();
+    expect(out).not.toContain('Café');
+    expect(out).not.toContain('Arroz');
+    expect(out).not.toContain('1,250.00');
+    expect(out).toContain('mensaje: La cantidad de "[redactado]" no es válida: debe ser mayor que 0');
+    expect(out).toContain('message: Máximo [redactado]');
+    expect(out).toContain('info: click handler');
+  });
+
+  it('sanea el mensaje de los Error pasados como dato', async () => {
+    await Log.init();
+    Log.error('cobro falló', new Error('El precio de "Azúcar" no es válido: debe ser mayor que 0'));
+    await Log.flush();
+    const out = leido();
+    expect(out).not.toContain('Azúcar');
+    expect(out).toContain('Error: El precio de "[redactado]" no es válido');
+  });
+
+  it('sanitizarTextoLibre redacta comillas e importes y conserva el resto', () => {
+    expect(sanitizarTextoLibre('La cantidad de "Café" no es válida')).toBe(
+      'La cantidad de "[redactado]" no es válida'
+    );
+    expect(sanitizarTextoLibre('Máximo $1,250.00')).toBe('Máximo [redactado]');
+    expect(sanitizarTextoLibre('Máximo 1250.5')).toBe('Máximo [redactado]');
+    expect(sanitizarTextoLibre('Operacion "venta" tardo mas de 15s')).toBe(
+      'Operacion "[redactado]" tardo mas de 15s'
+    );
+    // Números sin formato de dinero (conteos, códigos) se conservan.
+    expect(sanitizarTextoLibre('HTTP 404 en 3 reintentos')).toBe('HTTP 404 en 3 reintentos');
   });
 });

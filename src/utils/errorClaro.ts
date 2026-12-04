@@ -5,7 +5,8 @@
  * varios errores llegan en inglés o con nombres de excepción del
  * navegador («Unexpected token», «QuotaExceededError», «Operacion
  * "venta" tardo mas de 15s...»). El usuario ve el mensaje traducido;
- * el original se conserva en la consola para depurar.
+ * el original no se conserva en el log: la consola se captura en el log
+ * persistido y el mensaje puede interpolar datos del negocio.
  *
  * Reglas:
  * - Mensajes conocidos (tabla de abajo) → su traducción fija.
@@ -74,7 +75,10 @@ export function mensajeErrorClaro(e: unknown): string {
     if (patron.test(msg)) return claro;
   }
   if (esTecnico(msg)) {
-    console.warn('errorClaro: mensaje técnico traducido a genérico:', raw);
+    // P1-D: el mensaje original NO se vuelca a la consola: la consola se
+    // captura en el log persistido y el mensaje puede interpolar datos del
+    // negocio (nombres, montos). Para depurar basta saber que se tradujo.
+    console.warn('errorClaro: mensaje técnico traducido a genérico');
     return GENERICO;
   }
   return msg;

@@ -44,13 +44,16 @@ después lo que ahorra toques cada día, y al final lo interno.
 > (`com.tiendapro.tiendapro` frente a `com.tiendapro.app`) queda sin
 > efecto al eliminar el plugin.
 >
-> **Pendiente (no hecho en P0-5):** quitar `'unsafe-inline'` de
-> `style-src` en el CSP de `index.html`. Motivo exacto: no es trivial —
-> decenas de plantillas Vue usan atributos `style="..."` en línea
-> (`StatusPanel.vue`, `AjustesModal.vue`, `App.vue` y casi todas las
-> vistas); quitarlo rompería todos esos estilos y exigiría moverlos a
-> clases CSS, trabajo de otra oleada. `https://api.capgo.app` sí se quitó
-> de `connect-src` en P0-5.
+> **Pendiente (no hecho en P0-5 ni en P1-D):** quitar `'unsafe-inline'` de
+> `style-src` en el CSP de `index.html`. Conteo exacto medido en P1-D:
+> **283 ocurrencias de `style="..."` en línea en 21 archivos de `src/`**
+> (271 estáticas + 12 `:style=` dinámicas: `App.vue`, `AjustesModal.vue`,
+> `StatusPanel.vue`, `BackupPanel.vue`, `BottomNav.vue`, `GlobalSearch.vue`,
+> `ModalConfirm.vue`, `ModalPrompt.vue`, `PanelTurno.vue`, `SheetMas.vue`,
+> `SkeletonLoader.vue`, `SyncWifi.vue`, `AppIcon.vue`, `charts/ChartProductos.vue`
+> y casi todas las vistas). Quitarlo rompería todos esos estilos y exigiría
+> moverlos a clases CSS: queda pendiente por esfuerzo, no por olvido.
+> `https://api.capgo.app` sí se quitó de `connect-src` en P0-5.
 
 ## Estado de implementación
 
@@ -112,7 +115,7 @@ hace commit y push al final tras verificar).
 - 5.6 `:focus-visible` con anillo de 3 px, `prefers-reduced-motion`, h2 en las 8 vistas: HECHO. Toasts de error 6 s (avisos 5 s) con aria-live: HECHO.
 - 3.5 `compactar()` tras sync WiFi: HECHO.
 - 6.1 Tests inestables: HECHO (limpieza de las 20 tablas antes de cada test; `vi.useFakeTimers` no es viable: congela fake-indexeddb).
-- 6.2 Huecos de cobertura: PARCIAL (accesibilidad + anular/arqueo/cierre/restaurar/notificaciones/autosave, 28 tests Vitest nuevos + spec funcional de 22 checks). Sigue pendiente: cambio de teléfono E2E, sync contra Supabase real y notificaciones nativas en Android. Los fallos a mitad de arqueo/cierre están cubiertos desde la oleada P1-A (ver abajo).
+- 6.2 Huecos de cobertura: PARCIAL (accesibilidad: `tests/accesibilidad.test.js`, 15 tests, + axe-core básico en `tests/axe-basico.test.js`, 2 tests, desde P1-D; anular/arqueo/cierre/restaurar/notificaciones/autosave, 28 tests Vitest nuevos + spec funcional de 22 checks). Sigue pendiente: cambio de teléfono E2E, sync contra Supabase real y notificaciones nativas en Android. Los fallos a mitad de arqueo/cierre están cubiertos desde la oleada P1-A (ver abajo).
 - 15 tests de comportamientos viejos actualizados: HECHO.
 
 **Verificación final del coordinador (2026-11-28):** typecheck OK, lint OK, build OK, suite Vitest completa **80 archivos, 912 tests, todos pasan** (socios-ui 16/16 en aislamiento), smoke en Chromium real **16/16 TODO OK**. Sin commit ni push (lo hace el padre).
@@ -176,6 +179,15 @@ hace commit y push al final tras verificar).
 - **10. Toast con «Deshacer» tras limpiar el carrito:** `limpiarCarritoConfirmado` (`VentasView.vue`) guarda una copia del carrito antes de limpiar y el toast posterior ofrece «Deshacer», que lo restaura tal cual (el watcher de `App.vue` vuelve a persistirlo en `carritoPro`). Anular venta no se tocó: sigue exigiendo PIN + confirmación cada vez. Test en `tests/p1c-oleada.test.js` (el toast lleva la acción «Deshacer» y ejecutarla restaura el carrito).
 - **Decisiones explícitas de Alain respetadas:** el buscador se sigue cerrando al seleccionar (el drop-item con Enter usa el mismo `agregarAlCarrito`); recibido opcional vacío = pago exacto (no se tocó `confirmarPago`); no se cambiaron precios ni el flujo de venta feliz.
 - Verificación: typecheck OK, lint OK, suite Vitest completa **100 archivos, 1119 tests, todos pasan** (1098 + 21 nuevos de `tests/p1c-oleada.test.js`) en la primera pasada completa. Flaky preexistente de timing, ajeno a esta oleada: la primera pasada del subconjunto afectado dio 201/202 y una repetición posterior de `tests/inventario-ui.test.js` dio 1 fallo («merma simple consume el lote más viejo…», el formulario aún no se había reseteado cuando corrió la aserción) que pasa 3/3 al repetir y también se reproduce sin estos cambios (carrera entre el `esperar` del test y el reseteo del formulario en `ejecutarAjuste`, código no tocado aquí); las dos repeticiones siguientes del subconjunto dan 202/202. Los archivos tocados por esta oleada pasan al 100% en aislamiento. Commit «feat(ventas): oleada P1-C, ventas, UX y accesibilidad», HEAD de `main`.
+
+**Oleada P1-D — Endurecimientos de seguridad pequeños + higiene de tests (2026-12-04): HECHO.**
+
+- **1. Mínimo de iteraciones PBKDF2 al verificar el PIN:** `verificarPin` (`src/services/pin.ts`) rechazaba solo `iteraciones < 1`: un `cfg.pin` manipulado con `iter: 1` haría trivial la fuerza bruta offline del hash. Ahora exige `PIN_MIN_ITERACIONES = 100000` (misma cota que la importación, `validarIteracionesKdf` en `useBackupStore.ts`, que ya pedía ≥100k; no hay ningún otro sitio que valide iteraciones de PIN). Ningún PIN legítimo queda fuera: todos se crean con 600k y la importación nunca trae el PIN. Test en `tests/pin.test.js` (hash válido construido con N iteraciones: 1, 1000 y 99999 rechazan aunque el hash coincida; 100000 acepta).
+- **2. CSP `style-src 'unsafe-inline'`: NO se quita (pendiente por esfuerzo, con conteo exacto).** Medido en P1-D: **283 ocurrencias de `style="..."` en línea en 21 archivos de `src/`** (271 estáticas + 12 `:style=` dinámicas: `App.vue`, `AjustesModal.vue`, `StatusPanel.vue`, `BackupPanel.vue` y casi todas las vistas). Moverlas a clases CSS es trabajo de otra oleada; `index.html:12-13` queda como está y el conteo queda en la nota de P0-5 de arriba.
+- **3. Logs sin datos de negocio en texto libre (1.11):** `serializar` redactaba por nombre de clave, pero los mensajes de error llegaban como texto libre (`mensaje`/`message`) y varios interpolan datos del negocio: los errores de validación del cobro ponen el nombre del producto entre comillas (`La cantidad de "Café" no es válida…`, `useCobro.ts:195-207`) y los de caja el monto (`Máximo $1,250.00`, `useCapitalStore.ts`). Nuevo `sanitizarTextoLibre` (`src/services/logger.ts`, exportado): redacta los segmentos entrecomillados y los importes con formato de dinero, y se aplica a los valores de las claves `mensaje`/`message` y al mensaje y al stack de los `Error` (el stack repetía el mensaje crudo en su primera línea y por ahí se colaba el nombre). Los eventos `venta-guardada`/`compra-guardada` ya estaban cubiertos por la redacción por clave (`total`, `ganancia`, `producto`, `costo`); `vue-error` (`main.ts:32`) y `venta-error`/`compra-error` quedan cubiertos por el saneador sin tocar los call sites. Cambios de apoyo: `useCobro.ts:207` entrecomilla el nombre (`'"' + it.nombre + '": ' + f.error`, como los otros dos) para que el saneador lo cace, y `errorClaro.ts` ya no vuelca el mensaje crudo en `console.warn` (la consola se captura en el log persistido). Los toasts al usuario no cambian: siguen mostrando el nombre y el monto. Límite documentado en el logger: un entero sin decimales ni `$` (`Máximo 1250`) no se distingue de un conteo y no se redacta; ningún sitio de log actual escribe un monto así en texto libre. Tests en `tests/logger-redaccion.test.js` (3 nuevos: `mensaje`/`message` con nombre e importe, `Error` como dato, `sanitizarTextoLibre` unitario); `tests/logger.test.js` sin cambios.
+- **4. Limpieza global en `tests/setup.js` (6.1):** ver §6.1 (todas las tablas antes de cada test, sync al final, `sinRegistrar`, import dinámico de `db` y los dos tests corregidos que dependían del estado sucio).
+- **5. Accesibilidad (6.2):** ver §6.2 (corrección del doc: `tests/accesibilidad.test.js` sí existe, 15 tests; axe-core 4.14.1 como devDependency + `tests/axe-basico.test.js`, 2 tests sobre `ModalPrompt`; `color-contrast` y `region` desactivados en happy-dom, sin navegador real).
+- Verificación: typecheck OK, lint OK, suite Vitest completa **101 archivos, 1125 tests** (1119 + 6 nuevos: 1 de PIN, 3 de redacción de logs, 2 de axe). Pasadas completas tras las correcciones: **1125/1125** (pasada limpia), 1124/1125 con 1 flaky de timing en `tests/notificaciones-respaldo.test.js` («respeta umbralBackupDias configurado», pasa 5/5 en aislamiento) y 1124/1125 con 1 flaky en `tests/inventario-ui.test.js` («merma simple consume el lote más viejo…», el mismo flaky preexistente documentado en P1-C, código no tocado aquí). Los 3 fallos deterministas que cazó la limpieza global en la primera pasada (`componentes`, `pdf`, `sync-fondo`) se corrigieron como se describe en §6.1, no aflojando la limpieza. Commit «feat(seguridad): oleada P1-D, endurecimientos y higiene de tests», HEAD de `main`.
 
 ---
 
@@ -585,6 +597,24 @@ hace commit y push al final tras verificar).
   timeout real en vez de relojes falsos. Causa conocida de los fallos
   intermitentes.
 - **Esfuerzo:** pequeño-mediano. **Impacto:** medio.
+- **HECHO (oleada P1-D, commit «feat(seguridad): oleada P1-D, endurecimientos y higiene de tests»):**
+  `tests/setup.js` limpia TODAS las tablas del esquema antes de cada test
+  (derivadas de `db.tables`, así un cambio de esquema no deja tablas fuera),
+  con `cambios`, `descartes` y `syncMeta` al final y dentro de
+  `seguimiento.sinRegistrar` para que la limpieza no deje entradas en
+  `cambios`. Dos trampas que cazó la propia limpieza: (1) `db` se importa
+  DENTRO del `beforeEach` (import dinámico), no arriba: un import estático
+  cargaba los módulos reales antes de que los `vi.mock` de cada archivo se
+  registraran y `pdf.test.js` (mock de Capacitor) y `sync-fondo.test.js`
+  (mock de toast) recibían la implementación real; (2) dos tests dependían
+  del estado sucio y se corrigieron en vez de aflojar la limpieza:
+  `componentes.test.js` (VentasView recarga las ventas desde BD al montar y
+  pisaba la siembra en memoria; ahora siembra la venta, el producto y la
+  config en BD) y `sync-fondo.test.js` («vueltaFondo no duplica…» solo
+  llamaba a `empujar` porque quedaban filas del test anterior; ahora siembra
+  su propio producto). Sigue pendiente el polling con timeout real en vez
+  de relojes falsos (`vi.useFakeTimers` no es viable: congela
+  fake-indexeddb).
 
 ### 6.2 Huecos de cobertura
 
@@ -610,7 +640,15 @@ hace commit y push al final tras verificar).
   arqueo y cierre son ahora una sola transacción Dexie cada uno, con test
   de fallo inyectado a mitad (ver oleada P1-A abajo). Sigue PENDIENTE
   inyectar un fallo a mitad del autosave/`backupAuto`.
-- Accesibilidad: ningún test (ni axe ni contraste). Esfuerzo pequeño,
+- Accesibilidad: HECHO en Vitest sin navegador real: `tests/accesibilidad.test.js`
+  (15 tests: etiquetas asociadas, PIN con teclado numérico, botones de solo
+  icono con nombre accesible, encabezados, objetivos táctiles, `:focus-visible`,
+  `prefers-reduced-motion` y contraste con cálculo WCAG). Desde la oleada P1-D
+  además hay axe-core (`axe-core` 4.14.1 como devDependency) con un test básico
+  en `tests/axe-basico.test.js` (2 tests: `ModalPrompt` del PIN y genérico, sin
+  violaciones). PENDIENTE: axe completo en navegador real (en happy-dom no hay
+  layout: `color-contrast` y `region` van desactivados en el test básico, y el
+  contraste se sigue verificando con el cálculo WCAG). Esfuerzo pequeño,
   impacto bajo-medio.
 - Anular venta, arqueo, cierre y restaurar respaldo: HECHO. A nivel de
   store (`tests/anular-venta-flujo.test.js`, 7 tests;

@@ -13,6 +13,15 @@ const PREFIJO = 'pbkdf2$';
 const ITERACIONES = 600000;
 
 /**
+ * Iteraciones PBKDF2 mínimas que se aceptan al verificar un PIN (P1-D).
+ * Un `cfg.pin` manipulado con `iter: 1` haría trivial la fuerza bruta
+ * offline del hash; por debajo de 100k el PIN se rechaza aunque el hash
+ * coincida. Los PIN legítimos usan 600k (y la importación ya exigía
+ * mínimo 100k), así que ningún PIN real queda fuera por esto.
+ */
+export const PIN_MIN_ITERACIONES = 100000;
+
+/**
  * Reglas del PIN nuevo: 4–6 dígitos, solo números. El mínimo de 4 se valida
  * al crear/cambiar el PIN (antes el placeholder decía «4 dígitos» pero se
  * aceptaba cualquier cadena de hasta 6 caracteres).
@@ -169,7 +178,7 @@ export async function verificarPin(input: string, almacenado: string | undefined
   try {
     const [, iterStr, saltB64, hashB64] = almacenado.split('$');
     const iteraciones = Number(iterStr);
-    if (!Number.isFinite(iteraciones) || iteraciones < 1) return false;
+    if (!Number.isFinite(iteraciones) || iteraciones < PIN_MIN_ITERACIONES) return false;
     const hash = await derivar(input, desdeB64(saltB64), iteraciones);
     // Comparación en tiempo ~constante
     const esperado = desdeB64(hashB64);

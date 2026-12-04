@@ -204,7 +204,7 @@ export function useCobro() {
         const c = n(it.cant);
         const pr = n(it.precio);
         const f = lotesStore.calcFIFO(it.productoId, c);
-        if (f.error) throw new Error(it.nombre + ': ' + f.error);
+        if (f.error) throw new Error('"' + it.nombre + '": ' + f.error);
         const sub = pr * c;
         items.push({
           productoId: it.productoId,

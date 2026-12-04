@@ -237,6 +237,11 @@ describe('sync de fondo', () => {
   it('vueltaFondo no duplica la vuelta si acaba de correr (P1-B)', async () => {
     const nube = useNubeStore();
     nube.setSesion('dueño@example.com');
+    // La vuelta solo llama a empujar si hay filas que subir: antes este test
+    // vivía de los productos que dejaba el test anterior en la BD; con la
+    // limpieza global de tests/setup.js (P1-D) cada test arranca con la base
+    // vacía, así que siembra su propia fila.
+    await db.productos.put({ id: 'p1', nombre: 'Uno' });
     const cliente = clienteFalsoNube();
     nube.iniciarSyncFondo({ cliente, intervaloMs: 10000 });
     await vi.waitFor(() => expect(cliente.empujar).toHaveBeenCalled(), { timeout: 5000 });

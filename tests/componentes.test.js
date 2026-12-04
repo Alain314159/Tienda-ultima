@@ -6,6 +6,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
 
 import { createPinia, setActivePinia } from 'pinia';
+import { db } from '../src/db';
 import VentasView from '../src/views/VentasView.vue';
 import { useVentasStore } from '../src/stores/useVentasStore';
 import { useConfigStore } from '../src/stores/useConfigStore';
@@ -140,19 +141,27 @@ describe('VentasView.vue (regresión v-memo expansión)', () => {
 
     configStore.cfg.periodoInicio = new Date(Date.now() - 30 * 86400000).toISOString();
     productosStore.productos = [{ id: 'p_1', nombre: 'A', precio: 25, archivado: false }];
-    ventasStore.ventas = [
-      {
-        id: 'v_multi',
-        fecha: new Date().toISOString(),
-        items: [
-          { productoId: 'p_1', nombre: 'A', cantidad: 3, precio: 25, costo: 45, ganancia: 30, lotesUsados: [] },
-          { productoId: 'p_1', nombre: 'A', cantidad: 2, precio: 10, costo: 8, ganancia: 12, lotesUsados: [] },
-        ],
-        total: 95,
-        ganancia: 42,
-        anulada: false,
-      },
-    ];
+    const venta = {
+      id: 'v_multi',
+      fecha: new Date().toISOString(),
+      items: [
+        { productoId: 'p_1', nombre: 'A', cantidad: 3, precio: 25, costo: 45, ganancia: 30, lotesUsados: [] },
+        { productoId: 'p_1', nombre: 'A', cantidad: 2, precio: 10, costo: 8, ganancia: 12, lotesUsados: [] },
+      ],
+      total: 95,
+      ganancia: 42,
+      anulada: false,
+    };
+    ventasStore.ventas = [venta];
+    // La venta vive también en la BD, no solo en memoria: VentasView recarga
+    // las ventas y los productos desde IndexedDB al montar (asegurarVentas /
+    // asegurarProductos) y esa recarga pisa la siembra en memoria. Antes el
+    // test ganaba la carrera porque la BD estaba fría; con la limpieza global
+    // de tests/setup.js (P1-D) la BD ya está abierta y la recarga llega antes
+    // de la aserción. Sembrar en BD deja el test autocontenido.
+    await db.ventas.put(venta);
+    await db.productos.put({ id: 'p_1', nombre: 'A', precio: 25, archivado: false });
+    await db.config.put({ key: 'cfg', value: { periodoInicio: configStore.cfg.periodoInicio } });
 
     const wrapper = mount(VentasView, { global: { stubs: { teleport: true } } });
     await flushPromises();
