@@ -23,6 +23,13 @@ import { datosDeStores } from './exportar';
 import { recargarTodoStores } from './recarga';
 import { useNubeStore, CLAVE_SYNC_PAUSADA } from './useNubeStore';
 import { derivarClave, aBase64, desdeBase64, leerArchivoRespaldo } from '../services/backup';
+import {
+  cifrarRespaldo,
+  descifrarSobre,
+  esSobreCifrado,
+  ErrorClaveRespaldo,
+  type SobreCifradoAutosave,
+} from '../services/claveRespaldo';
 import type { Config, Respaldo } from '../types';
 
 // ============================================================
@@ -302,10 +309,7 @@ export const useBackupStore = defineStore('backup', () => {
     exportando.value = true;
     try {
       const d = await datosDeStores();
-      const destino = await entregarArchivoTexto(
-        JSON.stringify(d, null, 2),
-        'respaldo-tienda-' + hoyLocal() + '.json'
-      );
+      const destino = await entregarArchivoTexto(JSON.stringify(d, null, 2), 'respaldo-tienda-' + hoyLocal() + '.json');
       toastMsg(destino ? 'Respaldo guardado en ' + destino : 'Respaldo descargado');
       // Solo cuenta si el export terminó bien (antes se marcaba al lanzar).
       configStore.cfg.ultimoExport = new Date().toISOString();
@@ -381,58 +385,75 @@ export const useBackupStore = defineStore('backup', () => {
         // Acepta JSON plano, .json.gz y los .json que son gzip por dentro
         // (export de versiones pre-migración) — detección por magic bytes
         let d = (await leerArchivoRespaldo(file)) as Record<string, unknown>;
-        // Si esta cifrado, pedir contrasena (con límite de intentos)
+        // Si esta cifrado, pedir contrasena (con límite de intentos).
+        // Sobre de clave de dispositivo (autosave de este teléfono): se
+        // descifra solo, sin pedir nada; en otro teléfono no se abre.
         if (d.cifrado === true) {
-          // Las iteraciones las declara el archivo: sin mínimo, `iter: 1`
-          // haría trivial la fuerza bruta (1.9). v1 usaba 100k y no lo
-          // declaraba; v2+ lo declara.
-          const iter = (d.kdf as { iter?: number } | undefined)?.iter ?? 100000;
-          const iterOk = validarIteracionesKdf(iter);
-          if (!iterOk.ok) return toastMsg(iterOk.error, TOAST.BAD);
-          const puede = puedeIntentarClave();
-          if (!puede.ok) {
-            return toastMsg(
-              'Demasiados intentos con la contraseña. Espera ' +
-                Math.ceil(puede.esperaMs / 1000) +
-                ' s antes de probar otra vez.',
-              TOAST.BAD
-            );
-          }
-          let descifrado: Record<string, unknown> | null = null;
-          // Hasta 5 intentos por archivo: cada fallo avisa cuántos quedan y
-          // al 5.º se bloquea 1 minuto (el contador sobrevive a elegir el
-          // archivo de nuevo). Cancelar no cuenta como intento.
-          for (;;) {
-            const pass = await ui.preguntar({
-              titulo: 'Respaldo cifrado',
-              msg: 'Este respaldo esta protegido. Ingresa la contrasena.',
-              placeholder: 'Contrasena',
-              type: 'password',
-            });
-            if (!pass) return toastMsg('Cancelado', TOAST.WARN);
+          const tipoSobre = (d.kdf as { tipo?: string } | undefined)?.tipo;
+          if (tipoSobre === 'dispositivo') {
             try {
-              const salt = desdeBase64(String(d.salt));
-              const iv = desdeBase64(String(d.iv));
-              const cipher = desdeBase64(String(d.data));
-              const key = await derivarClave(pass, salt, iter);
-              const json = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, cipher);
-              descifrado = JSON.parse(new TextDecoder().decode(json));
-              reiniciarIntentosClave();
-              break;
-            } catch {
-              registrarClaveFallida();
-              const restantes = intentosClaveRestantes();
-              if (restantes <= 0) {
-                return toastMsg(
-                  'Contrasena incorrecta. Demasiados intentos: espera 1 minuto antes de probar otra vez.',
-                  TOAST.BAD
-                );
-              }
-              toastMsg(`Contrasena incorrecta (quedan ${restantes} intentos)`, TOAST.BAD);
+              d = JSON.parse(await descifrarSobre(d as unknown as SobreCifradoAutosave));
+            } catch (e) {
+              return toastMsg(e instanceof Error ? e.message : 'No se pudo descifrar el respaldo', TOAST.BAD);
             }
+          } else {
+            // Las iteraciones las declara el archivo: sin mínimo, `iter: 1`
+            // haría trivial la fuerza bruta (1.9). v1 usaba 100k y no lo
+            // declaraba; v2+ lo declara.
+            const iter = (d.kdf as { iter?: number } | undefined)?.iter ?? 100000;
+            const iterOk = validarIteracionesKdf(iter);
+            if (!iterOk.ok) return toastMsg(iterOk.error, TOAST.BAD);
+            const puede = puedeIntentarClave();
+            if (!puede.ok) {
+              return toastMsg(
+                'Demasiados intentos con la contraseña. Espera ' +
+                  Math.ceil(puede.esperaMs / 1000) +
+                  ' s antes de probar otra vez.',
+                TOAST.BAD
+              );
+            }
+            let descifrado: Record<string, unknown> | null = null;
+            // Hasta 5 intentos por archivo: cada fallo avisa cuántos quedan y
+            // al 5.º se bloquea 1 minuto (el contador sobrevive a elegir el
+            // archivo de nuevo). Cancelar no cuenta como intento.
+            for (;;) {
+              const pass = await ui.preguntar({
+                titulo: 'Respaldo cifrado',
+                // Un autosave cifrado con el PIN se abre con el PIN (no con
+                // una contraseña de export): decirlo evita que el usuario
+                // pruebe contraseñas que nunca existieron.
+                msg:
+                  tipoSobre === 'pin'
+                    ? 'Este respaldo se cifró con el PIN. Ingrésalo.'
+                    : 'Este respaldo esta protegido. Ingresa la contrasena.',
+                placeholder: tipoSobre === 'pin' ? 'PIN' : 'Contrasena',
+                type: 'password',
+              });
+              if (!pass) return toastMsg('Cancelado', TOAST.WARN);
+              try {
+                const salt = desdeBase64(String(d.salt));
+                const iv = desdeBase64(String(d.iv));
+                const cipher = desdeBase64(String(d.data));
+                const key = await derivarClave(pass, salt, iter);
+                const json = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, cipher);
+                descifrado = JSON.parse(new TextDecoder().decode(json));
+                reiniciarIntentosClave();
+                break;
+              } catch {
+                registrarClaveFallida();
+                const restantes = intentosClaveRestantes();
+                if (restantes <= 0) {
+                  return toastMsg(
+                    'Contrasena incorrecta. Demasiados intentos: espera 1 minuto antes de probar otra vez.',
+                    TOAST.BAD
+                  );
+                }
+                toastMsg(`Contrasena incorrecta (quedan ${restantes} intentos)`, TOAST.BAD);
+              }
+            }
+            if (!descifrado) return toastMsg('No se pudo descifrar el respaldo', TOAST.BAD);
+            d = descifrado;
           }
-          if (!descifrado) return toastMsg('No se pudo descifrar el respaldo', TOAST.BAD);
-          d = descifrado;
         }
         if (!d.productos && !d.ventas) throw new Error('Archivo invalido');
         // Validación profunda ANTES de la preview: un archivo editado a mano
@@ -514,9 +535,14 @@ export const useBackupStore = defineStore('backup', () => {
       _datosImport = null;
       importPreview.value = null;
       ui.ajustesAbierto = false;
-      toastMsg('Datos importados. La sincronización quedó en pausa: revísalos y reanúdala desde «Nube y cuenta».', TOAST.OK, 'Deshacer', () => {
-        ui.ajustesAbierto = true;
-      });
+      toastMsg(
+        'Datos importados. La sincronización quedó en pausa: revísalos y reanúdala desde «Nube y cuenta».',
+        TOAST.OK,
+        'Deshacer',
+        () => {
+          ui.ajustesAbierto = true;
+        }
+      );
     } catch (e) {
       toastMsg(mensajeErrorClaro(e), TOAST.BAD);
     }
@@ -603,7 +629,9 @@ export const useBackupStore = defineStore('backup', () => {
           )
       );
       if (metodosMalos.length > 0)
-        errores.push(metodosMalos.length + ' venta(s) con metodoPago invalido (solo efectivo/transferencia/tarjeta/fiado)');
+        errores.push(
+          metodosMalos.length + ' venta(s) con metodoPago invalido (solo efectivo/transferencia/tarjeta/fiado)'
+        );
       // Números no finitos: se serializan como null en JSON y al restaurar
       // valen 0 → descuadre asimétrico silencioso entre respaldo y restauración
       const noFinitas = d.ventas.filter(
@@ -929,20 +957,70 @@ export const useBackupStore = defineStore('backup', () => {
     if (!ultimoBackup.value) return;
     ui.confirmar({
       titulo: 'Restaurar backup',
-      msg: '¿Reemplazar los datos con el backup automático del ' + fmtFH(ultimoBackup.value?.fecha || '') + '? Lo restaurado gana todos los conflictos y lo que el backup no trae se borraría también en la nube y en el otro teléfono. Después de restaurar, la sincronización queda en pausa hasta que la reanudes desde «Nube y cuenta».',
+      msg:
+        '¿Reemplazar los datos con el backup automático del ' +
+        fmtFH(ultimoBackup.value?.fecha || '') +
+        '? Lo restaurado gana todos los conflictos y lo que el backup no trae se borraría también en la nube y en el otro teléfono. Después de restaurar, la sincronización queda en pausa hasta que la reanudes desde «Nube y cuenta».',
       onOk: async () => {
-        if (ultimoBackup.value) await importarData(ultimoBackup.value.value as Respaldo);
+        if (!ultimoBackup.value) return;
+        const datos = await resolverDatosBackupAuto(ultimoBackup.value.value);
+        if (!datos) return;
+        await importarData(datos);
         ui.ajustesAbierto = false;
         toastMsg('Backup restaurado. La sincronización quedó en pausa hasta que la reanudes desde «Nube y cuenta».');
       },
     });
   }
 
+  /**
+   * Descifra el valor guardado de `backupAuto` (o de un `ultimoBackup`):
+   * - Sobre cifrado v2 → lo descifra (clave del dispositivo en silencio;
+   *   sobre `pin` sin clave de sesión → pide el PIN con un prompt).
+   * - Valor viejo en claro (de antes de P2-C) → se usa tal cual.
+   * Devuelve null si el usuario cancela o el descifrado falla: el
+   * respaldo NO se borra ni se modifica nunca por fallar al abrirlo.
+   */
+  async function resolverDatosBackupAuto(valor: unknown): Promise<Respaldo | null> {
+    if (!esSobreCifrado(valor)) return valor as Respaldo;
+    try {
+      return JSON.parse(await descifrarSobre(valor)) as Respaldo;
+    } catch (e) {
+      if (e instanceof ErrorClaveRespaldo && e.codigo === 'PIN_REQUERIDO') {
+        const pin = await ui.preguntar({
+          titulo: 'Respaldo cifrado con PIN',
+          msg: 'Este backup automático se cifró con tu PIN. Ingrésalo para restaurarlo.',
+          placeholder: 'PIN',
+          type: 'password',
+        });
+        if (!pin) {
+          toastMsg('Cancelado', TOAST.WARN);
+          return null;
+        }
+        try {
+          return JSON.parse(await descifrarSobre(valor, pin)) as Respaldo;
+        } catch (e2) {
+          toastMsg(e2 instanceof Error ? e2.message : 'No se pudo descifrar el respaldo', TOAST.BAD);
+          return null;
+        }
+      }
+      toastMsg(e instanceof Error ? e.message : 'No se pudo descifrar el respaldo', TOAST.BAD);
+      return null;
+    }
+  }
+
   // ===== BACKUP AUTOMÁTICO LOCAL =====
+  /**
+   * Guarda el respaldo automático en IndexedDB, CIFRADO (sobre v2, ver
+   * `src/services/claveRespaldo.ts`). Si el cifrado falla, NO se guarda
+   * en claro: se registra el fallo como antes y el próximo disparo lo
+   * reintenta. Los registros viejos en claro se siguen leyendo al
+   * restaurar (`resolverDatosBackupAuto`).
+   */
   async function backupAuto() {
     try {
       const data = await datosDeStores();
-      await P(db.config, { key: 'backupAuto', value: data, fecha: new Date().toISOString() });
+      const sobre = await cifrarRespaldo(JSON.stringify(data));
+      await P(db.config, { key: 'backupAuto', value: sobre, fecha: new Date().toISOString() });
     } catch (e) {
       _backupFallos++;
       console.error('backupAuto fallo (intento ' + _backupFallos + ')', e);
@@ -987,7 +1065,10 @@ export const useBackupStore = defineStore('backup', () => {
       if (!rec || !rec.value) return toastMsg('No hay respaldo previo', TOAST.WARN);
       ui.confirmar({
         titulo: 'Deshacer importación',
-        msg: '¿Restaurar los datos de antes de la última importación (' + fmtFH(rec.fecha || '') + ')? Lo restaurado gana todos los conflictos y lo que ese respaldo no trae se borraría también en la nube y en el otro teléfono. Después de restaurar, la sincronización queda en pausa hasta que la reanudes desde «Nube y cuenta».',
+        msg:
+          '¿Restaurar los datos de antes de la última importación (' +
+          fmtFH(rec.fecha || '') +
+          ')? Lo restaurado gana todos los conflictos y lo que ese respaldo no trae se borraría también en la nube y en el otro teléfono. Después de restaurar, la sincronización queda en pausa hasta que la reanudes desde «Nube y cuenta».',
         onOk: async () => {
           await importarData(rec.value as Respaldo);
           toastMsg('Datos restaurados');
@@ -1062,6 +1143,7 @@ export const useBackupStore = defineStore('backup', () => {
     ejecutarImport,
     importarData,
     validarEsquema,
+    resolverDatosBackupAuto,
     onRestoreBackup,
     restaurarBackupAuto,
     restaurarPreImport,

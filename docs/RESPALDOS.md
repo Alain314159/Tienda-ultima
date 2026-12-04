@@ -2,13 +2,13 @@
 
 > **Lector:** quien usa la app ·
 > **Tipo:** guía · **Versión de la app:** la vigente en `package.json` ·
-> **Última revisión:** 2026-11-28 · **Estado:** vigente
+> **Última revisión:** 2026-12-04 · **Estado:** vigente
 
 Un respaldo es una copia de todos los datos de la tienda que puedes guardar fuera de la app y restaurar después. Hay tres mecanismos, de más automático a más manual:
 
 | Mecanismo | Cuándo se hace | Dónde queda |
 | --- | --- | --- |
-| **Autosave** | Solo, cada 10 operaciones, al salir de la app y al arrancar | Carpeta local de respaldos del teléfono |
+| **Autosave** | Solo, cada 10 operaciones, al salir de la app y al arrancar | Carpeta local de respaldos del teléfono, **cifrada** |
 | **Exportar respaldo** | Cuando tú lo pides, en Ajustes | Archivo `.json` que tú guardas donde quieras |
 | **Exportar respaldo cifrado** | Cuando tú lo pides, en Ajustes | Archivo `.json` cifrado, protegido con contraseña |
 
@@ -21,7 +21,9 @@ El autosave guarda una copia local sin que tengas que hacer nada:
 - Se dispara **cada 10 operaciones** (ventas, compras, gastos…), **al salir de la app** o pasar a segundo plano, y **al arrancar** si hubo cambios desde el último respaldo.
 - Solo guarda si los datos **cambiaron** desde el último autosave (compara un hash del contenido), para no gastar batería ni almacenamiento.
 - Guarda las copias en una carpeta local y **rota hasta 30**: cuando hay más de 30, borra las más antiguas.
-- En Android, el autosave usa la carpeta de archivos de la app (Capacitor Filesystem); en web, el almacenamiento local del navegador.
+- En Android, el autosave usa la carpeta `Documents/backups/` (visible desde el explorador de archivos); en web, descarga el archivo.
+- **Las copias van cifradas (AES-256-GCM):** quien copie la carpeta no puede leerlas. La clave sale de tu PIN cuando lo has introducido en esta sesión, y si no, de una clave guardada solo en este teléfono (ver [SEGURIDAD.md](SEGURIDAD.md), «Respaldo automático cifrado»). Los respaldos viejos sin cifrar se siguen pudiendo restaurar.
+- Un autosave cifrado con el PIN solo se abre con ese PIN: si cambiaste el PIN, el autosave viejo pide el PIN anterior. Un autosave cifrado con la clave del teléfono solo se abre en ese teléfono: para cambiar de teléfono, usa el export (plano o cifrado con contraseña), no el autosave.
 
 ### Restaurar el último backup automático
 
@@ -61,6 +63,7 @@ La importación acepta estos formatos:
 - `.json` plano (exportación actual).
 - `.json` con gzip por dentro (exportaciones de versiones anteriores a la migración; el nombre decía `.json` pero el contenido era gzip).
 - `.json` cifrado (exportación cifrada actual).
+- Autosave cifrado (sobre v2 del respaldo automático): el de clave del teléfono se abre solo en ese teléfono; el cifrado con el PIN pide el PIN.
 
 El importador valida el esquema del archivo antes de tocar tus datos y rechaza archivos que no sean un respaldo válido o que superen el límite de 256 MB de JSON expandido.
 
@@ -69,6 +72,8 @@ El importador valida el esquema del archivo antes de tocar tus datos y rechaza a
 1. En el teléfono viejo, **exporta un respaldo** (cifrado, recomendado) y pásalo al teléfono nuevo.
 2. En el teléfono nuevo, instala la app e **importa el respaldo** como se explica arriba.
 3. Si usas la nube, también puedes entrar con Google en el teléfono nuevo y dejar que la sincronización baje los datos; el respaldo importado es la vía más rápida y no necesita internet.
+
+> Los archivos del autosave (`Documents/backups/`) del teléfono viejo **no** sirven para el cambio: van cifrados con la clave de ese teléfono y en el nuevo no se abren. Usa siempre el export.
 
 ## Borrar todos los datos
 

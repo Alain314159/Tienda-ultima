@@ -9,7 +9,14 @@ import { ref, reactive, computed, watch } from 'vue';
 import { useConfigStore } from './useConfigStore';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
-import { verificarPin, estadoBloqueoPin, registrarFalloPin, registrarAciertoPin, PIN_MAX_INTENTOS } from '../services/pin';
+import {
+  verificarPin,
+  estadoBloqueoPin,
+  registrarFalloPin,
+  registrarAciertoPin,
+  PIN_MAX_INTENTOS,
+} from '../services/pin';
+import { establecerClaveSesionPin } from '../services/claveRespaldo';
 
 /** Texto legible de una espera en ms («45 s» / «2 min»). */
 function textoEspera(ms: number): string {
@@ -201,6 +208,11 @@ export const useUIStore = defineStore('ui', () => {
         const ok = await verificarPin(v, configStore.cfg.pin);
         if (ok) {
           registrarAciertoPin();
+          // P2-C (1.11): el PIN acaba de escribirse y es la única vez que
+          // está disponible en claro: derivar la clave de sesión del
+          // autosave ahora (solo en memoria, nunca se persiste). Sin esto,
+          // el autosave cifraría siempre con la clave del dispositivo.
+          void establecerClaveSesionPin(v);
           cb();
           return;
         }
@@ -212,10 +224,7 @@ export const useUIStore = defineStore('ui', () => {
           );
         } else {
           const restantes = PIN_MAX_INTENTOS - estado.fallos;
-          toastMsg(
-            'PIN incorrecto' + (restantes > 0 ? ' (quedan ' + restantes + ' intentos)' : ''),
-            TOAST.BAD
-          );
+          toastMsg('PIN incorrecto' + (restantes > 0 ? ' (quedan ' + restantes + ' intentos)' : ''), TOAST.BAD);
         }
       },
     });

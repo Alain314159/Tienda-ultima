@@ -20,8 +20,17 @@ import { db } from '../src/db';
 import { useBackupStore } from '../src/stores/useBackupStore';
 import { useProductosStore } from '../src/stores/useProductosStore';
 import { useVentasStore } from '../src/stores/useVentasStore';
+import { descifrarSobre } from '../src/services/claveRespaldo';
 
 const DOS_HORAS_MS = 2 * 60 * 60 * 1000;
+
+/** P2-C (1.11): backupAuto ya no guarda los datos en claro en IndexedDB,
+ * sino un sobre cifrado v2: para afirmar sobre el contenido hay que
+ * descifrarlo primero (con la clave del dispositivo de este entorno). */
+async function datosDeBackupAuto(rec) {
+  expect(rec.value.cifrado).toBe(true);
+  return JSON.parse(await descifrarSobre(rec.value));
+}
 
 beforeEach(async () => {
   await Promise.all([db.config.clear(), db.productos.clear(), db.lotes.clear(), db.ventas.clear()]);
@@ -45,8 +54,9 @@ describe('backupAuto guarda los datos actuales', () => {
 
     await s.backupAuto();
     let rec = await db.config.get('backupAuto');
-    expect(rec.value.productos).toHaveLength(1);
-    expect(rec.value.productos[0].nombre).toBe('Aceite');
+    let datos = await datosDeBackupAuto(rec);
+    expect(datos.productos).toHaveLength(1);
+    expect(datos.productos[0].nombre).toBe('Aceite');
     const primeraFecha = rec.fecha;
 
     // Cambian los datos: se da de baja Aceite y entra Café
@@ -56,8 +66,9 @@ describe('backupAuto guarda los datos actuales', () => {
 
     await s.backupAuto();
     rec = await db.config.get('backupAuto');
-    expect(rec.value.productos).toHaveLength(1);
-    expect(rec.value.productos[0].nombre).toBe('Café');
+    datos = await datosDeBackupAuto(rec);
+    expect(datos.productos).toHaveLength(1);
+    expect(datos.productos[0].nombre).toBe('Café');
     expect(new Date(rec.fecha).getTime()).toBeGreaterThanOrEqual(new Date(primeraFecha).getTime());
   });
 
@@ -101,8 +112,9 @@ describe('iniciarBackupInterval / detenerBackupInterval', () => {
       expect(await db.config.get('backupAuto')).toBeTruthy();
     });
     let rec = await db.config.get('backupAuto');
-    expect(rec.value.productos).toHaveLength(1);
-    expect(rec.value.productos[0].nombre).toBe('Aceite');
+    let datos = await datosDeBackupAuto(rec);
+    expect(datos.productos).toHaveLength(1);
+    expect(datos.productos[0].nombre).toBe('Aceite');
 
     // Cambian los datos y vuelve a disparar: el snapshot se actualiza
     await db.productos.put({ id: 'p2', nombre: 'Café', precio: 50 });
@@ -110,7 +122,7 @@ describe('iniciarBackupInterval / detenerBackupInterval', () => {
     callback();
     await vi.waitFor(async () => {
       const r = await db.config.get('backupAuto');
-      expect(r.value.productos).toHaveLength(2);
+      expect((await datosDeBackupAuto(r)).productos).toHaveLength(2);
     });
 
     // Detener: se limpia el intervalo y ya no se programa otro
@@ -118,7 +130,8 @@ describe('iniciarBackupInterval / detenerBackupInterval', () => {
     s.detenerBackupInterval();
     expect(clearIntervalSpy).toHaveBeenCalledWith(timerId);
     rec = await db.config.get('backupAuto');
-    expect(rec.value.productos).toHaveLength(2);
+    datos = await datosDeBackupAuto(rec);
+    expect(datos.productos).toHaveLength(2);
   });
 
   it('detener sin haber iniciado no rompe', () => {

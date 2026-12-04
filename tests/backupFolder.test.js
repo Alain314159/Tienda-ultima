@@ -1,8 +1,9 @@
 /**
  * Tests de services/backupFolder.ts — antes 4.8% cubierto.
- * Cubre: descarga web como JSON plano (regresión: se descargaba gzip con
- * nombre .json, irreimportable), escritura nativa gzip + round-trip de
- * lectura, listado filtrado/ordenado, rotación y borrado.
+ * Cubre: descarga web como JSON texto con el sobre cifrado (regresión:
+ * se descargaba gzip con nombre .json, irreimportable), escritura nativa
+ * gzip + round-trip de lectura, listado filtrado/ordenado, rotación y
+ * borrado.
  *
  * @capacitor/filesystem se mockea con un Map en memoria; platform.esNativo
  * se alterna por test.
@@ -44,6 +45,7 @@ vi.mock('@capacitor/filesystem', () => ({
 
 import { esNativo } from '../src/services/platform';
 import { BackupFolder } from '../src/services/backupFolder';
+import { descifrarSobre } from '../src/services/claveRespaldo';
 
 vi.mock('../src/services/platform', () => ({ esNativo: vi.fn(() => false) }));
 
@@ -60,7 +62,7 @@ function b64ABin(b64) {
 }
 
 describe('BackupFolder (web)', () => {
-  it('guardar descarga JSON PLANO reimportable (regresión gzip)', async () => {
+  it('guardar descarga JSON cifrado reimportable (regresión gzip)', async () => {
     const urlSpy = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:x');
     const clicks = [];
     const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function () {
@@ -82,7 +84,14 @@ describe('BackupFolder (web)', () => {
       r.onerror = rej;
       r.readAsText(blob);
     });
-    expect(JSON.parse(texto)).toEqual(datos);
+    // P2-C (1.11): la descarga ya no es el JSON en claro, es el sobre
+    // cifrado v2 — pero sigue siendo JSON texto, así que la app lo puede
+    // re-importar en este navegador (la regresión que guarda este test es
+    // que el blob sea texto legible, no gzip binario con nombre .json).
+    const sobre = JSON.parse(texto);
+    expect(sobre.cifrado).toBe(true);
+    expect(sobre).not.toHaveProperty('productos');
+    expect(JSON.parse(await descifrarSobre(sobre))).toEqual(datos);
     clickSpy.mockRestore();
   });
 

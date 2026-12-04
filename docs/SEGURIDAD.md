@@ -2,7 +2,7 @@
 
 > **Lector:** quien mantiene la app o su asistente de IA ·
 > **Tipo:** referencia · **Versión de la app:** la vigente en `package.json` ·
-> **Última revisión:** 2026-11-28 · **Estado:** vigente
+> **Última revisión:** 2026-12-04 · **Estado:** vigente
 
 ## Resumen
 
@@ -10,6 +10,7 @@
 - **No hay anuncios, rastreadores ni analítica.**
 - **PIN** de 4 a 6 dígitos para proteger operaciones sensibles, guardado como hash (nunca en claro).
 - **Respaldos cifrados** con AES-256-GCM y contraseña elegida por ti.
+- **Respaldo automático cifrado:** el autosave y el `backupAuto` se guardan cifrados (AES-256-GCM) con tu PIN o con una clave del teléfono.
 - **Sincronización cifrada:** la nube usa HTTPS y la sesión de Google; el WiFi directo usa un canal WebRTC cifrado entre los dos teléfonos.
 
 Los informes completos de auditoría están en [AUDITORIA-2026-10.md](AUDITORIA-2026-10.md) y [AUDITORIA-2026-11.md](AUDITORIA-2026-11.md).
@@ -18,7 +19,7 @@ Los informes completos de auditoría están en [AUDITORIA-2026-10.md](AUDITORIA-
 
 Contra qué protege la app, y contra qué no:
 
-- **Pérdida o robo del teléfono:** los datos quedan en el dispositivo; el PIN protege las operaciones sensibles dentro de la app, pero no cifra la base de datos local. Quien tenga el teléfono desbloqueado puede abrir la app. El respaldo cifrado es la única copia que viaja protegida por contraseña.
+- **Pérdida o robo del teléfono:** los datos quedan en el dispositivo; el PIN protege las operaciones sensibles dentro de la app, pero no cifra la base de datos local. Quien tenga el teléfono desbloqueado puede abrir la app. El respaldo cifrado es la única copia que viaja protegida por contraseña. Los archivos del autosave (`Documents/backups/`) sí van cifrados: quien copie solo esa carpeta no puede leerlos.
 - **Borrado del navegador / desinstalación:** se pierde todo lo local si no hay respaldo (ver [MODELO-DATOS.md](MODELO-DATOS.md)). La app avisa si pasan más de 7 días sin respaldo, exportación o sincronización.
 - **Respaldo malicioso importado:** al importar, la app valida que el archivo sea un respaldo de esta app (estructura y, si es cifrado, integridad AES-GCM) antes de reemplazar los datos; un archivo alterado no se abre. Aun así, un respaldo solo debe importarse si viene de un teléfono propio.
 - **Datos con código (XSS):** los nombres y notas que escribe el usuario se muestran como texto, nunca como HTML ejecutable (la app no usa `v-html` con datos del usuario). Un nombre de producto malicioso no puede ejecutar código.
@@ -42,6 +43,24 @@ El respaldo cifrado usa **AES-256-GCM** (cifrado autenticado: si el archivo se a
 - Si olvidas la contraseña del respaldo cifrado, **el respaldo no se puede recuperar**. Anótala aparte del archivo.
 - El respaldo plano (sin cifrar) se puede leer con cualquier editor de texto: no lo compartas ni lo subas a sitios públicos.
 
+## Respaldo automático cifrado
+
+El autosave (carpeta `Documents/backups/`, hasta 30 copias) y el `backupAuto` de la app se guardan cifrados con **AES-256-GCM** en un sobre v2, el mismo formato del export cifrado. Los respaldos viejos sin cifrar se siguen pudiendo restaurar.
+
+De dónde sale la clave (`src/services/claveRespaldo.ts`):
+
+- **Con tu PIN (cuando lo has introducido en esta sesión):** la clave se deriva del PIN con **PBKDF2-SHA256, 600.000 iteraciones** y una sal propia guardada en el teléfono. La clave derivada vive **solo en memoria**: nunca se guarda y se pierde al cerrar la app. La app no tiene pantalla de bloqueo al arrancar, así que el PIN solo está disponible cuando lo escribes para una operación sensible o al crearlo/cambiarlo en Ajustes.
+- **Si no (también sin PIN):** una clave AES-256 aleatoria generada una vez y guardada en Preferences, el almacenamiento **privado** de la app (no en la carpeta compartida donde caen los respaldos). Por eso quien copie solo la carpeta no puede leerlos.
+
+Por qué no se deriva la clave del hash del PIN guardado: el hash es de un solo sentido (no se puede «deshashear»), y usar el hash mismo como clave no cifraría nada — cualquiera con la base de datos tendría también la clave.
+
+Límites que hay que conocer:
+
+- Un autosave cifrado con un **PIN anterior** (cambiaste el PIN) solo se abre con ese PIN anterior: al restaurar, la app lo pide. Un PIN incorrecto no borra el archivo: sigue en la carpeta y se puede reintentar.
+- Un autosave cifrado con la **clave del teléfono** solo se abre en ese teléfono o navegador. Para cambiar de teléfono hay que usar el export plano o el export cifrado con contraseña.
+- La clave del teléfono está en Preferences en claro: protege la carpeta compartida, **no** un teléfono rooteado ni un volcado completo del almacenamiento privado. Migrarla al Keystore de Android queda pendiente (ver `MEJORAS-PENDIENTES.md` 1.11).
+- La **base de datos local (IndexedDB) sigue sin cifrar**: el autosave cifrado cubre la copia que sale a la carpeta compartida, que era la exposición mayor. El cifrado completo de la base de datos queda pendiente por el mismo motivo.
+
 ## Qué datos salen del teléfono
 
 | Destino | Qué sale | Cuándo |
@@ -54,6 +73,7 @@ El respaldo cifrado usa **AES-256-GCM** (cifrado autenticado: si el archivo se a
 Lo que **nunca** sale del teléfono:
 
 - El **PIN** y su hash.
+- La **clave del teléfono** del respaldo automático y la sal del PIN para el autosave (viven en Preferences, no se exportan ni se sincronizan).
 - La **configuración** (nombre de la tienda, tema, umbrales).
 - Los **asientos** del libro diario (se reconstruyen en cada teléfono).
 - El **registro de sincronización** interno (cambios, descartes, cursores).

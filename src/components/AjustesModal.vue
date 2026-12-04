@@ -84,7 +84,7 @@
       <div class="set-row">
         <span class="lbl"><icon name="lock" :size="18"></icon> PIN operaciones sensibles</span>
         <label class="switch">
-          <input type="checkbox" v-model="cfg.pinActivo" @change="guardarCfg" />
+          <input type="checkbox" v-model="cfg.pinActivo" @change="cambiarPinActivo" />
           <span class="slider"></span>
         </label>
       </div>
@@ -281,6 +281,10 @@
         <icon name="download" :size="16" color="#fff"></icon>
         {{ backup.exportando ? 'Exportando…' : 'Exportar respaldo (JSON)' }}
       </button>
+      <div style="font-size: 0.72rem; color: var(--mut); margin-top: 0.2rem">
+        El respaldo (JSON) sale <b>sin cifrar</b>: cualquiera con el archivo puede leer tus datos. Si va a salir del
+        teléfono (correo, nube, memoria USB), usa el cifrado de abajo.
+      </div>
       <button
         class="btn pri"
         @click="backup.exportarCifrado"
@@ -319,6 +323,10 @@
         >
           Abrir
         </button>
+      </div>
+      <div style="font-size: 0.72rem; color: var(--mut); margin-top: 0.2rem">
+        El respaldo automático se guarda <b>cifrado</b>: con tu PIN cuando lo has introducido en esta sesión, y si no,
+        con una clave guardada solo en este teléfono. Los respaldos viejos sin cifrar se siguen pudiendo restaurar.
       </div>
 
       <div class="set-row" style="padding-top: 0.6rem; border-top: 1px solid var(--brd); margin-top: 0.6rem">
@@ -436,6 +444,7 @@ import { useBackupStore } from '../stores/useBackupStore';
 import { useNotificacionesStore } from '../stores/useNotificacionesStore';
 import { useStorageInfo } from '../composables/useStorageInfo';
 import { validarPinNuevo } from '../services/pin';
+import { establecerClaveSesionPin, olvidarClaveSesionPin } from '../services/claveRespaldo';
 import { puedeActivarModoEmpleado } from '../services/modoEmpleado';
 import { toastMsg } from '../utils/toast';
 import { TOAST } from '../constants';
@@ -472,7 +481,20 @@ async function guardarPinNuevo() {
   }
   cfg.pin = v;
   pinNuevo.value = '';
+  // P2-C (1.11): el PIN está en claro solo en este momento: derivar la
+  // clave de sesión del autosave ahora (solo en memoria). Los autosaves
+  // que se escriban a partir de aquí salen cifrados con el PIN; los
+  // anteriores siguen abriéndose con el PIN que tenían.
+  void establecerClaveSesionPin(v);
   await configStore.guardarCfg(); // hashea antes de persistir
+}
+
+// Al desactivar el PIN, la clave de sesión derivada de él deja de usarse
+// para los autosaves nuevos (pasan a la clave del dispositivo). Los
+// autosaves viejos cifrados con el PIN se siguen abriendo con ese PIN.
+function cambiarPinActivo() {
+  guardarCfg();
+  if (!cfg.pinActivo) olvidarClaveSesionPin();
 }
 
 // ===== MODO EMPLEADO: el interruptor no es un v-model directo porque
@@ -563,5 +585,4 @@ function aplicarEscalaFont() {
 
 // ===== NOTIFICACIONES =====
 const { pedirPermisoNotif, desactivarNotif, probarNotif } = notificaciones;
-
 </script>

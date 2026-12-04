@@ -17,6 +17,7 @@ import { db } from '../src/db';
 import { useBackupStore } from '../src/stores/useBackupStore';
 import { useUIStore } from '../src/stores/useUIStore';
 import { useConfigStore } from '../src/stores/useConfigStore';
+import { descifrarSobre } from '../src/services/claveRespaldo';
 
 const mockInfo = vi.fn();
 const mockListar = vi.fn();
@@ -102,10 +103,10 @@ describe('BackupPanel', () => {
     w.unmount();
   });
 
-  it('en nativo muestra el aviso de almacenamiento privado', async () => {
+  it('en nativo avisa que los archivos van cifrados', async () => {
     mockEsNativo = true;
     const w = await montar();
-    expect(w.text()).toContain('almacenamiento privado');
+    expect(w.text()).toContain('Los archivos van cifrados');
     expect(w.text()).not.toContain('los backups se descargan');
     w.unmount();
   });
@@ -203,7 +204,11 @@ describe('useBackupStore: backupAuto', () => {
 
     const rec = await db.config.get('backupAuto');
     expect(rec).toBeTruthy();
-    expect(rec.value).toHaveProperty('productos');
+    // P2-C (1.11): backupAuto ya no guarda los datos en claro, sino un
+    // sobre cifrado v2: para afirmar sobre el contenido hay que descifrar.
+    expect(rec.value.cifrado).toBe(true);
+    const datos = JSON.parse(await descifrarSobre(rec.value));
+    expect(datos).toHaveProperty('productos');
     expect(rec.fecha).toBeTruthy();
   });
 
@@ -217,8 +222,10 @@ describe('useBackupStore: backupAuto', () => {
 
     const rec = await db.config.get('backupAuto');
     expect(rec).toBeTruthy();
-    expect(rec.value.productos).toHaveLength(1);
-    expect(rec.value.productos[0].nombre).toBe('Aceite');
+    expect(JSON.stringify(rec.value)).not.toContain('Aceite');
+    const datos = JSON.parse(await descifrarSobre(rec.value));
+    expect(datos.productos).toHaveLength(1);
+    expect(datos.productos[0].nombre).toBe('Aceite');
   });
 });
 

@@ -32,7 +32,7 @@
             padding-top: 0.4rem;
           "
         >
-          <span>Se guarda en el almacenamiento privado de la app</span>
+          <span>Los archivos van cifrados: sin la clave de este teléfono (o tu PIN) no se pueden leer</span>
         </div>
         <div
           v-else
@@ -114,6 +114,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue';
 import { BackupFolder } from '../services/backupFolder';
+import { ErrorClaveRespaldo } from '../services/claveRespaldo';
 import { esNativo as esNativoFn } from '../services/platform';
 import { datosDeStores } from '../stores/exportar';
 import { useUIStore } from '../stores/useUIStore';
@@ -184,7 +185,27 @@ async function restaurar(nombre: string) {
       restaurando.value = true;
       msg.value = '';
       try {
-        const data = await BackupFolder.leer(nombre);
+        let data: unknown;
+        try {
+          data = await BackupFolder.leer(nombre);
+        } catch (e) {
+          // Sobre cifrado con el PIN y sin clave de sesión en memoria
+          // (p. ej. tras recargar, o PIN anterior): pedir el PIN y
+          // reintentar. Un PIN incorrecto NO borra el archivo: leer
+          // lanza y el archivo sigue en la lista.
+          if (e instanceof ErrorClaveRespaldo && e.codigo === 'PIN_REQUERIDO') {
+            const pin = await ui.preguntar({
+              titulo: 'Respaldo cifrado con PIN',
+              msg: 'Este backup se cifró con tu PIN. Ingrésalo para restaurarlo.',
+              placeholder: 'PIN',
+              type: 'password',
+            });
+            if (!pin) throw new Error('Cancelado');
+            data = await BackupFolder.leer(nombre, { pin });
+          } else {
+            throw e;
+          }
+        }
         if (!data) throw new Error('No se pudo leer el archivo');
         emit('restore', data);
         msg.value = 'Backup restaurado correctamente';

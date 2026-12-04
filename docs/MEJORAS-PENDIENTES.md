@@ -69,7 +69,7 @@ hace commit y push al final tras verificar).
 - 1.8 Sync valida contenido remoto con `validarFilaRemota()`; lo inválido va a `descartes` (motivo `remoto-invalido`, no restaurable): HECHO.
 - 1.9 Mínimo 100 000 iteraciones PBKDF2 al importar; 5 intentos de contraseña y espera de 1 min: HECHO.
 - 1.10 Cerrar sesión borra datos locales: HECHO la función (`salirDeNube` con `borrarDatosLocales`) y HECHO el diálogo de confirmación + PIN en CuentaNube.vue (oleada 2): el PIN protege el botón de borrar en sí, no solo la entrada al diálogo; cancelar o PIN incorrecto no borra nada. Tests en `tests/cuenta-nube-salir.test.js` (8 tests).
-- 1.11 Export plano sin hash del PIN; `window.__app`/`Log` solo en DEV (falta `window.db`, que se pone en db.ts — oleada 2); Eruda eliminada; CSP sin jsdelivr y con supabase.co + Google; logs redactados: HECHO (salvo cifrado en reposo, pendiente con plan).
+- 1.11 Export plano sin hash del PIN; `window.__app`/`Log` solo en DEV (falta `window.db`, que se pone en db.ts — oleada 2); Eruda eliminada; CSP sin jsdelivr y con supabase.co + Google; logs redactados: HECHO. Cifrado en reposo del autosave/`backupAuto`: HECHO en la oleada P2-C (commit `feat(seguridad): oleada P2-C, autosave y backupAuto cifrados en reposo (1.11)`); el cifrado completo de IndexedDB queda pendiente (ver 1.11).
 - Capgo `appId`: SIN EFECTO desde el 2026-12-03 (oleada P0-5): el plugin se eliminó por completo, así que la discrepancia (`com.tiendapro.tiendapro` en el plugin frente a `com.tiendapro.app` de la app) ya no existe.
 - 2.1 Buscador que no se cierra al añadir: HECHO, y REVERTIDO 2026-12-01 por petición del usuario: al seleccionar un producto la búsqueda se cierra y se limpia el texto.
 - 2.2 Confirmar pago valida lo recibido siempre (campo «Dinero recibido» visible): HECHO, y CAMBIADO 2026-12-01 por petición del usuario: el recibido es opcional; vacío = pago exacto, sin vuelto. Si se escribe un monto menor que el total, sigue pidiendo confirmación de falta.
@@ -315,6 +315,43 @@ hace commit y push al final tras verificar).
   plano incluye `cfg` con el hash del PIN. El export cifrado existe pero es
   opt-in y no cubre autosave/`backupAuto`.
 - **Esfuerzo:** grande. **Impacto:** alto.
+- **Resolución parcial (oleada P2-C, 2026-12-04, commit `feat(seguridad):
+  oleada P2-C, autosave y backupAuto cifrados en reposo (1.11)`):** el
+  autosave y el `backupAuto` ya se guardan CIFRADOS (sobre v2 AES-256-GCM,
+  el mismo formato del export cifrado) y los viejos en claro se siguen
+  leyendo. De dónde sale la clave (`src/services/claveRespaldo.ts`):
+  con el PIN introducido en esta sesión, PBKDF2-SHA256 600k derivada del
+  PIN (la app no tiene bloqueo al arrancar, así que el PIN solo está
+  disponible cuando el usuario lo escribe para una operación sensible o
+  al crearlo/cambiarlo; la clave vive solo en memoria); si no, una clave
+  AES-256 aleatoria del dispositivo guardada en Preferences
+  (almacenamiento privado de la app, no en la carpeta compartida
+  `Documents/backups/`). El export plano se mantiene como vía de escape,
+  pero Ajustes avisa que sale sin cifrar. Tests en
+  `tests/autosave-cifrado.test.js` (21 tests: round-trip con clave del
+  dispositivo y con PIN, viejos en claro, PIN cambiado/incorrecto sin
+  borrar el respaldo, export v2, `backupAuto` cifrado y restauración,
+  importación de ambos sobres). Ver `docs/RESPALDOS.md` y
+  `docs/SEGURIDAD.md` (sección «Respaldo automático cifrado»).
+- **Pendiente (no hecho en P2-C, con motivo):**
+  - **Cifrado completo de IndexedDB (`src/db.ts`):** la base de datos
+    local (productos, ventas, caja…) sigue en claro. Cifrarla exige una
+    capa de cifrado a nivel de base de datos (tipo SQLCipher) o cifrar
+    cada registro antes de escribirlo, con migración de todos los datos
+    vivos y una clave que sobreviva a reinicios sin pedir el PIN en cada
+    arranque (hoy no hay pantalla de bloqueo). Esfuerzo grande y riesgo
+    de dejar al usuario fuera de sus datos si la migración falla; el
+    autosave cifrado ya cubre la copia que sale a la carpeta compartida,
+    que era la exposición mayor.
+  - **Clave del dispositivo en el Keystore de Android:** hoy vive en
+    Preferences en claro (privado de la app, pero no hardware). Migrarla
+    al Keystore exige un plugin de almacenamiento seguro y cambios en el
+    build nativo; protege la carpeta compartida, no un teléfono rooteado.
+  - **Respaldo pre-importación (`preImportBackup`) en claro:** la copia
+    de seguridad que se guarda antes de importar sigue en claro en
+    IndexedDB (almacenamiento privado, no carpeta compartida). Aplicar el
+    mismo sobre es mecánico, pero se dejó fuera de P2-C para no tocar el
+    flujo de importación en esta oleada.
 
 ---
 

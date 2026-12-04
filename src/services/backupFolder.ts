@@ -1,6 +1,7 @@
 import { Filesystem, Directory } from '@capacitor/filesystem';
 import { esNativo } from './platform';
 import { textoDesdeBytes } from './backup';
+import { cifrarRespaldo, descifrarSobre, esSobreCifrado, ErrorClaveRespaldo } from './claveRespaldo';
 import { Log } from './logger';
 
 const CARPETA = 'backups';
@@ -47,7 +48,12 @@ async function blobABase64(blob: Blob): Promise<string> {
 }
 
 export const BackupFolder = {
-  // En web no hay carpeta persistente: usar descarga
+  // En web no hay carpeta persistente: usar descarga.
+  // El archivo se descarga CIFRADO (sobre v2, ver claveRespaldo.ts): el
+  // sobre es JSON texto, así que sigue siendo reimportable por la app en
+  // este mismo navegador (la clave del dispositivo vive en su
+  // almacenamiento local). Para llevarlo a otro teléfono hay que usar el
+  // export plano o el export cifrado con contraseña de Ajustes.
   async guardar(datos: unknown, nombrePersonalizado: string | null = null) {
     const fecha = new Date();
     const iso = fecha.toISOString().slice(0, 10);
@@ -55,12 +61,18 @@ export const BackupFolder = {
     const nombre = nombrePersonalizado || `backup-${iso}-${hora}.json.gz`;
 
     const json = JSON.stringify(datos);
+    // P2-C (1.11): el autosave ya no sale en claro. Si el cifrado falla,
+    // guardar LANZA y no escribe nada en claro: un fallo silencioso que
+    // dejara copias legibles en la carpeta compartida sería peor que no
+    // guardar (el autosave lo reintenta y avisa).
+    const sobre = await cifrarRespaldo(json);
 
     if (!esNativo()) {
-      // Web: descargar como JSON PLANO. Antes se descargaba el blob gzip con
-      // el nombre sin ".gz": un .json binario que la propia app no podía
-      // re-importar (readAsText → basura → "Datos invalidos").
-      const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+      // Web: descargar el SOBRE como JSON PLANO (texto, no gzip binario).
+      // Antes se descargaba el blob gzip con el nombre sin ".gz": un .json
+      // binario que la propia app no podía re-importar (readAsText →
+      // basura → "Datos invalidos").
+      const url = URL.createObjectURL(new Blob([JSON.stringify(sobre)], { type: 'application/json' }));
       const a = document.createElement('a');
       a.href = url;
       a.download = nombre.replace('.gz', '');
@@ -69,13 +81,13 @@ export const BackupFolder = {
       return nombre;
     }
 
-    // Nativo: comprimir y escribir en Directory.Documents.
+    // Nativo: comprimir el SOBRE y escribir en Directory.Documents.
     // Escritura atómica (1.4): primero a un archivo temporal y luego
     // renombrado al nombre final. Un corte (apagón, app cerrada) a mitad
     // ya no deja un respaldo a medias con nombre de respaldo válido: o
     // está el viejo completo, o el nuevo completo; el .tmp huérfano se
     // ignora al listar y se limpia en la siguiente rotación.
-    const blob = await comprimirGzip(json);
+    const blob = await comprimirGzip(JSON.stringify(sobre));
     const b64 = await blobABase64(blob);
     const temporal = `${CARPETA}/${nombre}.tmp`;
     try {
@@ -113,8 +125,21 @@ export const BackupFolder = {
     }
   },
 
-  async leer(nombre: string) {
+  /**
+   * Lee un respaldo de la carpeta y devuelve los datos.
+   * Compatibilidad hacia atrás (P2-C): los autosaves viejos en claro
+   * (gzip con el JSON de los datos dentro) se leen igual que siempre; los
+   * nuevos vienen en un sobre cifrado v2 (`cifrado: true`) y se descifran
+   * aquí. `opts.pin` es el PIN con el que se cifró el sobre, necesario
+   * cuando no hay clave de sesión en memoria (p. ej. tras recargar).
+   * Un fallo de descifrado LANZA `ErrorClaveRespaldo` (PIN_REQUERIDO o
+   * CLAVE_INCORRECTA): el archivo NO se borra ni se modifica y la UI
+   * puede pedir el PIN o mostrar el motivo. Solo el archivo ilegible o
+   * con JSON roto devuelve null, como antes.
+   */
+  async leer(nombre: string, opts?: { pin?: string }) {
     if (!esNativo()) return null;
+    let texto: string;
     try {
       const r = await Filesystem.readFile({
         path: `${CARPETA}/${nombre}`,
@@ -126,12 +151,21 @@ export const BackupFolder = {
       const bin = atob(String(r.data));
       const bytes = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      const texto = await textoDesdeBytes(bytes);
-      return JSON.parse(texto);
+      texto = await textoDesdeBytes(bytes);
     } catch (e) {
       console.error('BackupFolder.leer', e);
       return null;
     }
+    let obj: unknown;
+    try {
+      obj = JSON.parse(texto);
+    } catch (e) {
+      console.error('BackupFolder.leer: JSON roto en ' + nombre, e);
+      return null;
+    }
+    if (!esSobreCifrado(obj)) return obj;
+    const plano = await descifrarSobre(obj, opts?.pin);
+    return JSON.parse(plano);
   },
 
   async eliminar(nombre: string) {
