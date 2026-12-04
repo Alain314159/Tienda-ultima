@@ -1,0 +1,221 @@
+/**
+ * Store de Fiados (ventas a crédito / por cobrar).
+ *
+ * Un fiado nace con una venta a crédito: el cliente (solo un nombre
+ * escrito al vender, sin catálogo) debe el total y lo paga en abonos.
+ * La venta fiada NO entra a caja; cada abono SÍ entra como ingreso en
+ * caja (movCaja espejo, enlazado por `movId` en el abono) y genera su
+ * asiento en el libro diario (debe Caja, haber Cuentas por cobrar).
+ *
+ * El fiado y su abono se escriben en UNA transacción (fiados + movCaja
+ * + cambios): si el abono falla, no queda ni abono ni ingreso en caja
+ * ni entrada en `cambios` (mismo criterio que el arqueo atómico).
+ */
+import { defineStore } from 'pinia';
+import { ref, computed } from 'vue';
+import type { Fiado, AbonoFiado, Venta } from '../types';
+import { n, m } from '../utils/numero';
+import { P, genId } from '../utils/id';
+import { db } from '../db';
+import { hoyLocal } from '../utils/fecha';
+import { regenerarAsientosPorRefs } from '../services/libroDiario';
+import { useCajaStore } from './useCajaStore';
+import { crearCargaPerezosa } from './cargaPerezosa';
+
+/** Saldo pendiente derivado: total − abonado. */
+export function saldoPendienteDe(f: Fiado): number {
+  return m(n(f.total) - n(f.abonado));
+}
+
+/**
+ * ¿Está vencido? Pendiente de pago, con saldo y con fecha de vencimiento
+ * ya pasada (por fecha local, no por instante: vence al empezar el día
+ * siguiente). 'vencido' no se guarda en la BD: se deriva aquí y en el
+ * recordatorio de notificaciones, así nunca queda desactualizado.
+ */
+export function esFiadoVencido(f: Fiado, hoy = hoyLocal()): boolean {
+  if (f.estado !== 'pendiente' || saldoPendienteDe(f) <= 0) return false;
+  const v = typeof f.fechaVencimiento === 'string' ? f.fechaVencimiento.slice(0, 10) : '';
+  return v !== '' && v < hoy;
+}
+
+/**
+ * Construye el fiado de una venta a crédito (función pura: la usa
+ * useCobro dentro de la transacción de la venta, así venta y fiado
+ * nacen o mueren juntas).
+ */
+export function nuevoFiado(venta: Venta, cliente: string, fechaVencimiento?: string | null): Fiado {
+  return {
+    id: genId('f'),
+    ventaId: venta.id,
+    cliente: cliente.trim(),
+    total: m(n(venta.total)),
+    abonado: 0,
+    saldoPendiente: m(n(venta.total)),
+    fechaVenta: venta.fecha,
+    fechaVencimiento: fechaVencimiento ? fechaVencimiento.slice(0, 10) : null,
+    estado: 'pendiente',
+    abonos: [],
+    actualizadoEn: Date.now(),
+  };
+}
+
+export const useFiadosStore = defineStore('fiados', () => {
+  // ===== ESTADO =====
+  const fiados = ref<Fiado[]>([]);
+
+  // ===== GETTERS =====
+
+  /** Fiados ordenados por fecha de venta (el más reciente primero). */
+  const fiadosOrdenados = computed(() => {
+    return fiados.value.slice().sort((a, b) => new Date(b.fechaVenta).getTime() - new Date(a.fechaVenta).getTime());
+  });
+
+  /** Pendientes de pago (con saldo), el más reciente primero. */
+  const fiadosPendientes = computed(() => fiadosOrdenados.value.filter((f) => f.estado === 'pendiente'));
+
+  /** Vencidos: pendientes con fecha de vencimiento pasada y saldo > 0. */
+  const fiadosVencidos = computed(() => fiadosPendientes.value.filter((f) => esFiadoVencido(f)));
+
+  /** Pagados (historial), el más reciente primero. */
+  const fiadosPagados = computed(() => fiadosOrdenados.value.filter((f) => f.estado === 'pagado'));
+
+  /** Total por cobrar: suma de saldos pendientes. */
+  const totalPorCobrar = computed(() => m(fiadosPendientes.value.reduce((s, f) => s + saldoPendienteDe(f), 0)));
+
+  /** Total vencido: suma de saldos de los fiados vencidos. */
+  const totalVencido = computed(() => m(fiadosVencidos.value.reduce((s, f) => s + saldoPendienteDe(f), 0)));
+
+  /** Fiado de una venta, si lo tiene (una venta fiada tiene un solo fiado). */
+  function fiadoDeVenta(ventaId: string): Fiado | undefined {
+    return fiados.value.find((f) => f.ventaId === ventaId);
+  }
+
+  // ===== ACCIONES =====
+
+  // Carga perezosa (4.8): `fiados` no se carga al arrancar (solo la usan
+  // FiadosView y el aviso de vencido); cada vista la asegura al entrar y
+  // `datosDeStores()` la asegura antes de fotografiar.
+  const cargaFiados = crearCargaPerezosa(cargarFiados);
+
+  /**
+   * Carga los fiados desde IndexedDB
+   */
+  async function cargarFiados() {
+    try {
+      fiados.value = await db.fiados.toArray();
+      cargaFiados.marcarCargado();
+    } catch (e) {
+      console.error('Error cargando fiados:', e);
+    }
+  }
+
+  /**
+   * Registra un abono parcial (o total) de un fiado.
+   *
+   * El abono entra a caja como ingreso (movCaja espejo) y reduce el saldo
+   * pendiente; al llegar a 0 el fiado queda pagado. Monto > 0 y ≤ saldo
+   * pendiente: un abono mayor se rechaza en voz alta, no se recorta en
+   * silencio (recortar dejaría dinero sin registrar).
+   *
+   * ATÓMICO: fiado + movCaja + cambios en una sola transacción Dexie.
+   */
+  async function registrarAbono(fiadosId: string, monto: number, nota = ''): Promise<Fiado> {
+    const montoNum = n(monto);
+    if (!isFinite(montoNum) || montoNum <= 0) {
+      throw new Error('El abono debe ser mayor que 0');
+    }
+    const ahora = new Date().toISOString();
+    const movId = genId('mc');
+    let actualizado: Fiado | null = null;
+
+    await db.transaction('rw', [db.fiados, db.movCaja, db.cambios], async () => {
+      // Lectura FRESCA: el saldo pudo cambiar en otra pestaña (abono
+      // simultáneo) y validar contra el objeto reactivo permitiría
+      // cobrar dos veces el mismo saldo.
+      const f = await db.fiados.get(fiadosId);
+      if (!f) throw new Error('El fiado no existe');
+      const saldo = saldoPendienteDe(f);
+      if (f.estado === 'pagado' || saldo <= 0) throw new Error('El fiado ya está pagado');
+      if (montoNum > saldo + 0.01) {
+        throw new Error('El abono no puede ser mayor que el saldo pendiente');
+      }
+
+      const mov = {
+        id: movId,
+        fecha: ahora,
+        tipo: 'ingreso' as const,
+        monto: m(montoNum),
+        concepto: 'Abono de fiado: ' + f.cliente,
+        metodoPago: 'efectivo',
+      };
+      const abono: AbonoFiado = {
+        id: genId('ab'),
+        fecha: ahora,
+        monto: m(montoNum),
+        movId,
+        nota: nota.trim() || undefined,
+      };
+
+      // Resto ≤ 0,01 se salda: evita saldos fantasma de $0,001 por redondeo.
+      const resto = m(n(f.total) - (n(f.abonado) + montoNum));
+      const saldado = resto <= 0.01;
+      actualizado = {
+        ...f,
+        abonado: saldado ? m(n(f.total)) : m(n(f.abonado) + montoNum),
+        saldoPendiente: saldado ? 0 : resto,
+        estado: saldado ? 'pagado' : 'pendiente',
+        abonos: [...(f.abonos || []), abono],
+        actualizadoEn: Date.now(),
+      };
+      await db.fiados.put(actualizado);
+      await db.movCaja.put(mov);
+    });
+
+    if (!actualizado) throw new Error('No se pudo registrar el abono');
+    await cargarFiados();
+    await useCajaStore().cargarMovCaja();
+    // Solo los asientos del abono (fiado + su espejo de caja).
+    regenerarAsientosPorRefs([
+      { tabla: 'fiados', id: fiadosId },
+      { tabla: 'movCaja', id: movId },
+    ]).catch((e) => console.warn('regenerar asientos', e));
+    return actualizado;
+  }
+
+  /**
+   * Salda un fiado: abona el saldo restante completo.
+   */
+  async function saldarFiado(fiadosId: string, nota = ''): Promise<Fiado> {
+    const f = fiados.value.find((x) => x.id === fiadosId) || (await db.fiados.get(fiadosId));
+    if (!f) throw new Error('El fiado no existe');
+    return registrarAbono(fiadosId, saldoPendienteDe(f), nota);
+  }
+
+  /**
+   * Carga todos los datos de fiados
+   */
+  async function cargarTodo() {
+    await cargarFiados();
+  }
+
+  // ===== EXPORTS =====
+  return {
+    fiados,
+    fiadosOrdenados,
+    fiadosPendientes,
+    fiadosVencidos,
+    fiadosPagados,
+    totalPorCobrar,
+    totalVencido,
+    fiadoDeVenta,
+    cargarFiados,
+    fiadosCargado: cargaFiados.cargado,
+    asegurarFiados: cargaFiados.asegurar,
+    registrarAbono,
+    saldarFiado,
+    cargarTodo,
+  };
+});
+
+export default useFiadosStore;

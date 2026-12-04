@@ -47,11 +47,8 @@ export interface ItemVenta {
  * - efectivo: entra a caja (saldoCaja y Libro Diario debitan Caja).
  * - transferencia / tarjeta: NO entran a caja; el Libro Diario debita la
  *   cuenta correspondiente (Banco / Tarjeta).
- * - fiado: NO entra a caja; el Libro Diario debita Cuentas por cobrar.
- *   El valor existe en el tipo y en el schema para la oleada posterior
- *   (fiados con cliente, por cobrar y abonos), pero la UI de cobro NO lo
- *   ofrece aún: un fiado sin cliente no tiene sentido y no se va a
- *   implementar a medias.
+ * - fiado: NO entra a caja; el Libro Diario debita Cuentas por cobrar y
+ *   el cobro crea el fiado con el cliente (ver useFiadosStore).
  */
 export type MetodoPagoVenta = 'efectivo' | 'transferencia' | 'tarjeta' | 'fiado';
 
@@ -93,6 +90,54 @@ export interface Compra {
   unidad?: string;
   anulada?: boolean;
   fechaAnulacion?: string;
+}
+
+/** Abono parcial (o total) de un fiado. `movId` enlaza su ingreso en caja. */
+export interface AbonoFiado {
+  id: string;
+  fecha: string;
+  monto: number;
+  /** Id del movCaja espejo (ingreso en caja). Sin él el abono no entró a caja. */
+  movId?: string | null;
+  nota?: string;
+}
+
+/** Estado guardado de un fiado. 'vencido' NO se guarda: se deriva de
+ * fechaVencimiento + saldoPendiente > 0 (ver useFiadosStore). */
+export type EstadoFiado = 'pendiente' | 'pagado';
+
+/**
+ * Fiado (venta a crédito / por cobrar): un cliente debe el total de una
+ * venta y lo paga en abonos. El cliente es solo un nombre escrito en cada
+ * venta: no hay catálogo de clientes.
+ *
+ * - `total` es el total de la venta; `abonado` es lo ya cobrado;
+ *   `saldoPendiente` = total − abonado (se guarda para poder filtrar y
+ *   sumar sin recalcular, y se valida en sync e importación).
+ * - La venta fiada NO entra a caja (solo el efectivo); cada abono SÍ
+ *   entra como movCaja de ingreso, con su asiento en el libro diario
+ *   (debe Caja, haber Cuentas por cobrar).
+ * - `abonos` guarda el historial dentro del propio registro: así el
+ *   fiado viaja completo por sync como una sola fila (como los ítems de
+ *   una venta) y su espejo de caja se identifica por movId.
+ */
+export interface Fiado {
+  id: string;
+  /** Venta que originó el fiado. */
+  ventaId: string;
+  /** Nombre del cliente, escrito al vender (obligatorio). */
+  cliente: string;
+  total: number;
+  abonado: number;
+  saldoPendiente: number;
+  /** Fecha de la venta (ISO). */
+  fechaVenta: string;
+  /** Fecha límite de pago (YYYY-MM-DD), opcional. */
+  fechaVencimiento?: string | null;
+  estado: EstadoFiado;
+  abonos: AbonoFiado[];
+  /** Última actualización (ms): solo informativa, el orden de sync lo da `cambios`. */
+  actualizadoEn?: number;
 }
 
 export interface Lote {
@@ -154,7 +199,8 @@ export type RefTipoAsiento =
   | 'retiro'
   | 'ajusteCaja'
   | 'merma'
-  | 'sobrante';
+  | 'sobrante'
+  | 'abonoFiado';
 
 /** Partida del libro diario: cargo a cuentaDebe y abono a cuentaHaber. */
 export interface Asiento {
@@ -333,6 +379,7 @@ export interface Respaldo {
   pasivos: unknown[];
   auditorias: unknown[];
   turnos?: Turno[];
+  fiados?: Fiado[];
   cifrado?: boolean;
   salt?: string;
   iv?: string;

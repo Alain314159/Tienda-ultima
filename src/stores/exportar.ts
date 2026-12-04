@@ -13,6 +13,7 @@ import { useCapitalStore } from './useCapitalStore';
 import { useGastosStore } from './useGastosStore';
 import { useCierresStore } from './useCierresStore';
 import { useTurnosStore } from './useTurnosStore';
+import { useFiadosStore } from './useFiadosStore';
 import { db } from '../db';
 import { clean } from '../utils/id';
 
@@ -52,6 +53,7 @@ export async function datosDeStores() {
   const gastosStore = useGastosStore();
   const cierresStore = useCierresStore();
   const turnosStore = useTurnosStore();
+  const fiadosStore = useFiadosStore();
 
   // Carga perezosa (4.8): `arqueos` y `distribuciones` NO se cargan al
   // arrancar, pero un respaldo/autosave SÍ debe llevarlas: restaurar hace
@@ -65,6 +67,7 @@ export async function datosDeStores() {
     cajaStore.asegurarArqueos(),
     capitalStore.asegurarDistribuciones(),
     turnosStore.asegurarTurnos(),
+    fiadosStore.asegurarFiados(),
   ]);
 
   // El PIN NUNCA viaja en un respaldo: ni el hash ni el flag. Un respaldo
@@ -75,7 +78,7 @@ export async function datosDeStores() {
   const { pin: _pin, pinActivo: _pinActivo, ...cfgSinPin } = configStore.cfg;
 
   return clean({
-    version: 12,
+    version: 13,
     fecha: new Date().toISOString(),
     cfg: cfgSinPin,
     productos: productosStore.productos,
@@ -95,5 +98,6 @@ export async function datosDeStores() {
     pasivos,
     auditorias,
     turnos: turnosStore.turnos,
+    fiados: fiadosStore.fiados,
   });
 }

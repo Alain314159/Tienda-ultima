@@ -23,11 +23,7 @@ import { useConfigStore } from './useConfigStore';
 import { useUIStore } from './useUIStore';
 import { datosDeStores } from './exportar';
 import { derivarClave, aBase64, desdeBase64, leerArchivoRespaldo } from '../services/backup';
-import {
-  descifrarSobre,
-  esSobreCifrado,
-  type SobreCifradoAutosave,
-} from '../services/claveRespaldo';
+import { descifrarSobre, esSobreCifrado, type SobreCifradoAutosave } from '../services/claveRespaldo';
 import type { Respaldo } from '../types';
 import {
   validarIteracionesKdf,
@@ -42,12 +38,7 @@ import {
 import { entregarArchivoTexto, descargar } from './backup/entregarArchivo';
 import { validarEsquema } from './backup/validarEsquema';
 import { importarData } from './backup/importar';
-import {
-  backupAuto,
-  iniciarBackupInterval,
-  detenerBackupInterval,
-  resolverDatosBackupAuto,
-} from './backup/backupAuto';
+import { backupAuto, iniciarBackupInterval, detenerBackupInterval, resolverDatosBackupAuto } from './backup/backupAuto';
 
 // Re-export para que los tests y el resto del código sigan importando
 // estos símbolos desde el store (la lógica vive en ./backup/).
@@ -439,6 +430,7 @@ export const useBackupStore = defineStore('backup', () => {
                 'asientos',
                 'pasivos',
                 'turnos',
+                'fiados',
               ];
               await db.transaction('rw', tables.concat(['config', 'cambios']), async () => {
                 for (const t of tables) await db.table(t).clear();

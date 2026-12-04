@@ -25,6 +25,7 @@ export const TABLAS_SINCRONIZABLES = [
   'pasivos',
   'auditorias',
   'turnos',
+  'fiados',
 ] as const;
 
 export type TablaSincronizable = (typeof TABLAS_SINCRONIZABLES)[number];

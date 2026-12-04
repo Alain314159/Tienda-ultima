@@ -21,6 +21,7 @@
  *   las asegura con `asegurarStores()` al entrar, y `datosDeStores()` las
  *   asegura antes de fotografiar (un respaldo con `[]` las borraría al
  *   restaurar: la importación hace `clear()` + `bulkPut()` por tabla).
+ *   `fiados` igual (solo FiadosView y el aviso de vencido).
  *   `asientos` tampoco se carga al arrancar: ReportesView ya lo leía en su
  *   `onMounted`, y sigue igual.
  */
@@ -34,6 +35,7 @@ import { useCapitalStore } from './useCapitalStore';
 import { useGastosStore } from './useGastosStore';
 import { useCierresStore } from './useCierresStore';
 import { useTurnosStore } from './useTurnosStore';
+import { useFiadosStore } from './useFiadosStore';
 import { useConfigStore } from './useConfigStore';
 import { regenerarAsientos, regenerarAsientosPorRefs } from '../services/libroDiario';
 import type { RefAfectado } from '../services/libroDiario';
@@ -41,7 +43,7 @@ import type { RefAfectado } from '../services/libroDiario';
 /**
  * Recarga solo los stores cuyas tablas cambiaron.
  * @param {...string} tables nombres de tabla: ventas, lotes, compras, productos,
- *   ajustes, cierres, capital, socios, distribuciones, retiros, gastos, movCaja, arqueos, turnos
+ *   ajustes, cierres, capital, socios, distribuciones, retiros, gastos, movCaja, arqueos, turnos, fiados
  */
 export async function recargarStores(...tables: string[]) {
   const map: Record<string, () => Promise<void>> = {
@@ -59,6 +61,7 @@ export async function recargarStores(...tables: string[]) {
     movCaja: () => useCajaStore().cargarMovCaja(),
     arqueos: () => useCajaStore().cargarArqueos(),
     turnos: () => useTurnosStore().cargarTurnos(),
+    fiados: () => useFiadosStore().cargarFiados(),
     // El libro diario se reconstruye completo desde las tablas fuente
     // (red de seguridad). Quien conoce el ref que cambió usa
     // recargarStoresRefs() y regenera solo sus asientos (P2-B, 4.4).
@@ -95,6 +98,7 @@ export function recargarTodoStores() {
     'movCaja',
     'arqueos',
     'turnos',
+    'fiados',
     'asientos'
   );
 }
@@ -124,6 +128,7 @@ export async function asegurarStores(...tables: string[]) {
     movCaja: () => useCajaStore().asegurarMovCaja(),
     arqueos: () => useCajaStore().asegurarArqueos(),
     turnos: () => useTurnosStore().asegurarTurnos(),
+    fiados: () => useFiadosStore().asegurarFiados(),
     // El libro diario se reconstruye completo desde las tablas fuente
     // (red de seguridad al entrar a la vista; la vía con refs es
     // recargarStoresRefs(), P2-B 4.4).
@@ -172,6 +177,7 @@ export async function cargarTodoStores() {
     useGastosStore().cargarGastos(),
     useCierresStore().cargarTodo(),
     useTurnosStore().cargarTodo(),
+    useFiadosStore().cargarTodo(),
     useProductosStore().cargarProductos(),
   ]);
 }

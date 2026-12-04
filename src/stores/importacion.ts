@@ -36,6 +36,7 @@ const TABLAS_DATOS = [
   'pasivos',
   'auditorias',
   'turnos',
+  'fiados',
 ] as const;
 
 export function tablasAusentes(d: Record<string, unknown> | undefined | null): string[] {
@@ -67,7 +68,8 @@ export function crearPreview(d: Respaldo, actuales: ReturnType<typeof usarStores
       | 'socios'
       | 'asientos'
       | 'pasivos'
-      | 'auditorias';
+      | 'auditorias'
+      | 'fiados';
     label: string;
   }[] = [
     { key: 'productos', label: 'Productos' },
@@ -79,6 +81,7 @@ export function crearPreview(d: Respaldo, actuales: ReturnType<typeof usarStores
     { key: 'asientos', label: 'Asientos' },
     { key: 'pasivos', label: 'Pasivos' },
     { key: 'auditorias', label: 'Auditorías' },
+    { key: 'fiados', label: 'Fiados' },
   ];
   const nuevos: Record<string, number> = {};
   campos.forEach((c) => {

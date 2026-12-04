@@ -164,7 +164,18 @@ const ESPEC_TABLAS: Record<string, EspecTabla> = {
   movCaja: { fechas: ['fecha'], noNeg: ['monto'] },
   cierres: {
     fechas: ['fechaCierre', 'periodoInicio', 'periodoFin', 'fecha'],
-    noNeg: ['totalVentas', 'cogs', 'gastos', 'mermas', 'numVentas', 'ventas', 'compras', 'gananciaBruta', 'valorInventario', 'cajaFinal'],
+    noNeg: [
+      'totalVentas',
+      'cogs',
+      'gastos',
+      'mermas',
+      'numVentas',
+      'ventas',
+      'compras',
+      'gananciaBruta',
+      'valorInventario',
+      'cajaFinal',
+    ],
     finitos: ['ganancia'],
   },
   capital: { fechas: ['fecha'], noNeg: ['monto'] },
@@ -174,6 +185,10 @@ const ESPEC_TABLAS: Record<string, EspecTabla> = {
   gastos: { fechas: ['fecha'], noNeg: ['monto'] },
   pasivos: { fechas: ['fecha', 'vencimiento'], noNeg: ['monto'] },
   auditorias: { fechas: ['fechaInicio', 'fecha'] },
+  fiados: {
+    fechas: ['fechaVenta', 'fechaVencimiento'],
+    noNeg: ['total', 'abonado', 'saldoPendiente'],
+  },
   // `diferencia` es finito, no no-negativo: puede ser negativa (faltante).
   // `efectivoContado` es null mientras el turno está abierto.
   turnos: {
@@ -204,6 +219,11 @@ const ESPEC_TABLAS: Record<string, EspecTabla> = {
  *   comprueba) y `fechaCierre` no anterior a `fechaApertura`.
  * - Distribuciones: `monto` = `montoTotal * porcentaje / 100`
  *   (registrarReparto).
+ * - Fiados: `saldoPendiente` = `total` − `abonado` (registrarAbono;
+ *   al saldar, resto ≤ 0,01 se pone a 0 con abonado = total), `abonado`
+ *   ≤ `total`, y la suma de los abonos = `abonado`. Cada abono trae
+ *   monto ≥ 0 y fecha válida. El cliente vacío se rechaza (el fiado
+ *   nace con cliente obligatorio en el cobro).
  * Cada check solo se aplica cuando TODOS los campos que necesita están
  * presentes y son numéricos: una fila vieja sin un campo opcional no se
  * rechaza por no poder comprobarse. La tolerancia (0,01, más 0,001 por
@@ -361,6 +381,32 @@ export function validarFilaRemota(f: FilaRemota): string | null {
       }
     }
   }
+  if (f.tabla === 'fiados') {
+    if (typeof datos.cliente !== 'string' || !datos.cliente.trim()) return 'cliente vacío';
+    const total = num(datos.total);
+    const abonado = num(datos.abonado);
+    const saldo = num(datos.saldoPendiente);
+    if (total !== null && abonado !== null && abonado > total + 0.01) {
+      return 'abonado mayor que el total';
+    }
+    if (total !== null && abonado !== null && saldo !== null && Math.abs(saldo - (total - abonado)) > 0.01) {
+      return 'saldo pendiente incoherente con total y abonado';
+    }
+    if (Array.isArray(datos.abonos)) {
+      let suma = 0;
+      for (const a of datos.abonos as unknown[]) {
+        if (!a || typeof a !== 'object') return 'abono de fiado inválido';
+        const ab = a as Record<string, unknown>;
+        if (!esNoNegativo(ab.monto)) return 'abono de fiado con monto inválido';
+        if (!fechaEnRango(ab.fecha)) return 'abono de fiado con fecha inválida';
+        const mAb = num(ab.monto);
+        if (mAb !== null) suma += mAb;
+      }
+      if (abonado !== null && Math.abs(suma - abonado) > 0.01) {
+        return 'suma de abonos incoherente con abonado';
+      }
+    }
+  }
   return null;
 }
 
@@ -437,16 +483,19 @@ export async function obtenerPaginaEstadoCompleto(
   const { db, seg } = ctx;
   const lote = Math.max(1, Math.floor(tamLote) || 500);
   let cur: CursorEstadoCompleto =
-    cursor && cursorValido(cursor)
-      ? { ...cursor }
-      : { tabla: 0, ultimoId: null, lapidas: false, ultimoCambioId: 0 };
+    cursor && cursorValido(cursor) ? { ...cursor } : { tabla: 0, ultimoId: null, lapidas: false, ultimoCambioId: 0 };
   const filas: FilaRemota[] = [];
 
   while (filas.length < lote) {
     if (!cur.lapidas) {
       const tabla = TABLAS_SINCRONIZABLES[cur.tabla];
       const restantes = lote - filas.length;
-      const leidas = await db.table(tabla).where(':id').above(cur.ultimoId ?? '').limit(restantes).toArray();
+      const leidas = await db
+        .table(tabla)
+        .where(':id')
+        .above(cur.ultimoId ?? '')
+        .limit(restantes)
+        .toArray();
       if (leidas.length > 0) {
         const ids = leidas.map((f) => String(f.id));
         const marcas = await seg.ultimas(tabla, ids);

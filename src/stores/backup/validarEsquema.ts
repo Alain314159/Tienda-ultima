@@ -31,7 +31,8 @@ export type TablaDatos =
   | 'gastos'
   | 'pasivos'
   | 'auditorias'
-  | 'turnos';
+  | 'turnos'
+  | 'fiados';
 
 /** Valida el esquema de un archivo de respaldo. */
 export function validarEsquema(d: Respaldo) {
@@ -71,6 +72,7 @@ export function validarEsquema(d: Respaldo) {
     'pasivos',
     'auditorias',
     'turnos',
+    'fiados',
   ];
   tablas.forEach((t) => {
     if (d[t] !== undefined && !Array.isArray(d[t])) errores.push('"' + t + '" no es un array');
@@ -177,8 +179,7 @@ export function validarEsquema(d: Respaldo) {
   const conFechaExtrema = (tabla: TablaDatos, campo = 'fecha') => {
     const arr = d[tabla];
     if (!Array.isArray(arr)) return 0;
-    return arr.filter((x) => x && typeof x === 'object' && fechaExtrema((x as Record<string, unknown>)[campo]))
-      .length;
+    return arr.filter((x) => x && typeof x === 'object' && fechaExtrema((x as Record<string, unknown>)[campo])).length;
   };
   const pushFechaExtrema = (tabla: TablaDatos, total: number, campo = 'fecha') => {
     if (total > 0)
@@ -204,9 +205,7 @@ export function validarEsquema(d: Respaldo) {
     if (lotesNeg.length > 0) errores.push(lotesNeg.length + ' lote(s) con costo/cantidades negativos');
   }
   if (Array.isArray(d.compras)) {
-    const malas = d.compras.filter(
-      (c) => c && (esNegativo(c.cantidad) || esNegativo(c.costo) || esNegativo(c.total))
-    );
+    const malas = d.compras.filter((c) => c && (esNegativo(c.cantidad) || esNegativo(c.costo) || esNegativo(c.total)));
     if (malas.length > 0) errores.push(malas.length + ' compra(s) con cantidad/costo/total negativos');
   }
   if (Array.isArray(d.gastos)) {
@@ -226,6 +225,48 @@ export function validarEsquema(d: Respaldo) {
     if (malos.length > 0) errores.push(malos.length + ' registro(s) de "' + t + '" con monto negativo');
   });
   // NOTA: ajuste.cantidad negativo es LEGÍTIMO (merma −/sobrante +).
+
+  // --- FIADOS (por cobrar): montos ≥ 0, cliente obligatorio, saldo =
+  // total − abonado, abonado ≤ total y suma de abonos = abonado. Un
+  // fiado incoherente aquí descuadraría el libro (Por cobrar) y la caja
+  // (sus abonos son ingresos) al restaurar.
+  if (Array.isArray(d.fiados)) {
+    const malos = d.fiados.filter(
+      (f) => f && (esNegativo(f.total) || esNegativo(f.abonado) || esNegativo(f.saldoPendiente))
+    );
+    if (malos.length > 0) errores.push(malos.length + ' fiado(s) con total/abonado/saldo negativos');
+    const sinCliente = d.fiados.filter((f) => f && !String(f.cliente || '').trim());
+    if (sinCliente.length > 0) errores.push(sinCliente.length + ' fiado(s) sin cliente');
+    const incoherentes = d.fiados.filter(
+      (f) =>
+        f &&
+        isFinite(n(f.total)) &&
+        isFinite(n(f.abonado)) &&
+        isFinite(n(f.saldoPendiente)) &&
+        Math.abs(n(f.saldoPendiente) - (n(f.total) - n(f.abonado))) > 0.01
+    );
+    if (incoherentes.length > 0)
+      errores.push(incoherentes.length + ' fiado(s) con saldo incoherente (saldo ≠ total − abonado)');
+    const sobreAbonados = d.fiados.filter(
+      (f) => f && isFinite(n(f.total)) && isFinite(n(f.abonado)) && n(f.abonado) > n(f.total) + 0.01
+    );
+    if (sobreAbonados.length > 0) errores.push(sobreAbonados.length + ' fiado(s) con abonado mayor que el total');
+    const abonosMalos = d.fiados.filter(
+      (f) =>
+        f &&
+        Array.isArray(f.abonos) &&
+        f.abonos.some((a) => a && (esNegativo(a.monto) || !isFinite(n(a.monto)) || fechaMala(a.fecha)))
+    );
+    if (abonosMalos.length > 0) errores.push(abonosMalos.length + ' fiado(s) con abonos inválidos (monto/fecha)');
+    const sumaMal = d.fiados.filter(
+      (f) =>
+        f &&
+        Array.isArray(f.abonos) &&
+        isFinite(n(f.abonado)) &&
+        Math.abs(f.abonos.reduce((s, a) => s + n(a ? a.monto : 0), 0) - n(f.abonado)) > 0.01
+    );
+    if (sumaMal.length > 0) errores.push(sumaMal.length + ' fiado(s) con suma de abonos distinta de abonado');
+  }
 
   // --- Strings OBLIGATORIAS (sin ellas revientan sorts/búsquedas/render) ---
   const sinNombreProductos = Array.isArray(d.productos)
@@ -247,9 +288,7 @@ export function validarEsquema(d: Respaldo) {
 
   // --- FECHAS inválidas (agrupación/períodos dependen de ellas) ---
   if (Array.isArray(d.ventas)) {
-    const sinFecha = d.ventas.filter(
-      (v) => v && (v.fecha === undefined || v.fecha === null || String(v.fecha) === '')
-    );
+    const sinFecha = d.ventas.filter((v) => v && (v.fecha === undefined || v.fecha === null || String(v.fecha) === ''));
     if (sinFecha.length > 0) errores.push(sinFecha.length + ' venta(s) sin fecha');
     pushFecha('ventas', conFechaMala('ventas'));
   }
@@ -266,8 +305,16 @@ export function validarEsquema(d: Respaldo) {
       'distribuciones',
       'arqueos',
       'pasivos',
+      'fiados',
     ] as TablaDatos[]
   ).forEach((t) => pushFecha(t, conFechaMala(t)));
+  // Fiados: su fecha de vencimiento también es fecha (opcional).
+  if (Array.isArray(d.fiados)) {
+    const vencMalos = d.fiados.filter(
+      (f) => f && fechaMala((f as unknown as Record<string, unknown>).fechaVencimiento)
+    );
+    if (vencMalos.length > 0) errores.push(vencMalos.length + ' fiado(s) con fechaVencimiento inválida');
+  }
   // Auditorías: su fecha es fechaInicio, no fecha.
   if (Array.isArray(d.auditorias)) {
     const malas = d.auditorias.filter(
@@ -290,6 +337,7 @@ export function validarEsquema(d: Respaldo) {
       'distribuciones',
       'arqueos',
       'pasivos',
+      'fiados',
     ] as TablaDatos[]
   ).forEach((t) => pushFechaExtrema(t, conFechaExtrema(t)));
   if (Array.isArray(d.auditorias)) {
@@ -297,9 +345,7 @@ export function validarEsquema(d: Respaldo) {
       (a) => a && typeof a === 'object' && fechaExtrema((a as Record<string, unknown>).fechaInicio)
     );
     if (extremos.length > 0)
-      errores.push(
-        extremos.length + ' registro(s) de "auditorias" con fechaInicio fuera de rango (año <2000 o >2100)'
-      );
+      errores.push(extremos.length + ' registro(s) de "auditorias" con fechaInicio fuera de rango (año <2000 o >2100)');
   }
   if (Array.isArray(d.cierres)) {
     const malos = d.cierres.filter(
@@ -315,8 +361,7 @@ export function validarEsquema(d: Respaldo) {
           fechaExtrema(c.periodoFin) ||
           fechaExtrema(c.fecha))
     );
-    if (extremos.length > 0)
-      errores.push(extremos.length + ' cierre(s) con fechas fuera de rango (año <2000 o >2100)');
+    if (extremos.length > 0) errores.push(extremos.length + ' cierre(s) con fechas fuera de rango (año <2000 o >2100)');
   }
 
   const json = JSON.stringify(d);

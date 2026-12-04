@@ -19,6 +19,7 @@ import type {
   Distribucion,
   Gasto,
   Turno,
+  Fiado,
 } from './types';
 import type { Cambio, Descarte, RegistroSync } from './sync/tipos';
 import { instalarSeguimiento } from './sync/seguimiento';
@@ -43,9 +44,10 @@ export interface RegistroConfig {
  * CONTRATO: el esquema EFECTIVO de cada versión es idéntico al anterior
  * (mismo conjunto de tablas e índices por versión); las migraciones
  * v1→v10 deben seguir siendo las mismas, la v11 solo añade
- * `tgQueue: null` (borra el store) y la v12 solo añade la tabla
- * `turnos`. Lo verifica tests/db-esquema.test.js, que compara cada
- * versión contra el esquema literal que había antes de la composición.
+ * `tgQueue: null` (borra el store), la v12 solo añade la tabla
+ * `turnos` y la v13 solo añade la tabla `fiados`. Lo verifica
+ * tests/db-esquema.test.js, que compara cada versión contra el esquema
+ * literal que había antes de la composición.
  */
 // `null` borra el object store (Dexie): omitir una tabla del esquema NO
 // la borra, el store vacío sigue existiendo.
@@ -166,6 +168,20 @@ const ESQUEMA_V12: EsquemaDexie = {
   turnos: 'id, fechaApertura, estado, [estado+fechaApertura]',
 };
 
+/**
+ * Versión 13: agrega la tabla de fiados (ventas a crédito / por cobrar).
+ * Nada más cambia: el resto del esquema es idéntico al de la v12.
+ * Los fiados SÍ se sincronizan y SÍ generan asientos sus abonos (debe
+ * Caja, haber Cuentas por cobrar); la venta fiada ya debitaba Cuentas
+ * por cobrar desde la oleada P0-2. El índice compuesto [estado+fechaVenta]
+ * alimenta la lista de pendientes; `ventaId` localiza el fiado de una
+ * venta (anulación) y `cliente` la búsqueda por nombre.
+ */
+const ESQUEMA_V13: EsquemaDexie = {
+  ...ESQUEMA_V12,
+  fiados: 'id, ventaId, cliente, estado, fechaVenta, fechaVencimiento, [estado+fechaVenta]',
+};
+
 /** Esquema efectivo por versión (exportado para tests/db-esquema.test.js). */
 export const ESQUEMAS_POR_VERSION: Record<number, EsquemaDexie> = {
   1: ESQUEMA_V1,
@@ -180,6 +196,7 @@ export const ESQUEMAS_POR_VERSION: Record<number, EsquemaDexie> = {
   10: ESQUEMA_V10,
   11: ESQUEMA_V11,
   12: ESQUEMA_V12,
+  13: ESQUEMA_V13,
 };
 
 export class TiendaProDB extends Dexie {
@@ -200,6 +217,7 @@ export class TiendaProDB extends Dexie {
   pasivos!: Table<Record<string, unknown>, string>;
   auditorias!: Table<Record<string, unknown>, string>;
   turnos!: Table<Turno, string>;
+  fiados!: Table<Fiado, string>;
   config!: Table<RegistroConfig, string>;
   cambios!: Table<Cambio, number>;
   descartes!: Table<Descarte, number>;

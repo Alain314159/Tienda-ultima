@@ -33,6 +33,7 @@ import type {
   Socio,
   Asiento,
   RefTipoAsiento,
+  Fiado,
 } from '../types';
 import { metodoPagoDeVenta } from '../types';
 import { n, m } from '../utils/numero';
@@ -61,7 +62,7 @@ export const CUENTAS = {
   BANCO: 'Banco (transferencias)',
   /** Dinero cobrado con tarjeta (no entra a caja). */
   TARJETA: 'Tarjeta',
-  /** Ventas a crédito: se cobra después (fiado, oleada posterior). */
+  /** Ventas a crédito: se cobra después, en abonos (ver useFiadosStore). */
   POR_COBRAR: 'Cuentas por cobrar',
 } as const;
 
@@ -96,6 +97,9 @@ export interface DatosLibro {
   ajustes: Ajuste[];
   lotes: Lote[];
   socios?: Socio[];
+  /** Fiados: sus abonos generan asientos (debe Caja, haber Por cobrar);
+   * la venta fiada ya se contabiliza en (4) vía cuentaDebeVenta. */
+  fiados?: Fiado[];
 }
 
 /** Genera todos los asientos a partir del snapshot. Función pura.
@@ -244,6 +248,10 @@ export function generarAsientos(d: DatosLibro, opts?: { fechaRef?: string }): As
   // 7) Movimientos de caja que NO son espejo de un gasto (ajustes de arqueo
   //    y movimientos manuales). Los gastos con saleDeCaja ya se contabilizaron
   //    en (5) y su movCaja es su espejo: identificarlos por movId.
+  //    Los abonos de fiado TAMBIÉN tienen su espejo en movCaja (el ingreso
+  //    en caja): su asiento propio es (9) y el espejo aquí se salta, igual
+  //    que el del gasto — sin esto cada abono se contaba DOS veces en caja
+  //    (una como abono y otra como "ajuste de caja").
   //    Fallback por concepto: los respaldos de versiones anteriores a la
   //    migración traían gastos CON su movCaja espejo PERO sin el enlace movId
   //    — sin este fallback cada gasto viejo restaba DOS veces de la caja del
@@ -251,8 +259,11 @@ export function generarAsientos(d: DatosLibro, opts?: { fechaRef?: string }): As
   //    actual crea movCaja con concepto libre (solo gastos y arqueos), así
   //    que el prefijo 'Gasto: ' es un identificador seguro del espejo.
   const movIdsDeGastos = new Set(d.gastos.map((g) => g.movId).filter(Boolean) as string[]);
+  const movIdsDeAbonos = new Set(
+    (d.fiados || []).flatMap((f) => (f.abonos || []).map((a) => a.movId).filter(Boolean) as string[])
+  );
   for (const mov of d.movCaja) {
-    if (movIdsDeGastos.has(mov.id) || n(mov.monto) <= 0) continue;
+    if (movIdsDeGastos.has(mov.id) || movIdsDeAbonos.has(mov.id) || n(mov.monto) <= 0) continue;
     if ((mov.concepto || '').startsWith('Gasto: ')) continue; // espejo viejo sin enlace movId
     const ingreso = mov.tipo === 'ingreso';
     out.push({
@@ -301,6 +312,27 @@ export function generarAsientos(d: DatosLibro, opts?: { fechaRef?: string }): As
     }
   }
 
+  // 9) Abonos de fiados: el cliente paga (parte de) lo que debía. El
+  //    dinero SÍ entra a caja (su movCaja espejo se salta en (7)) y la
+  //    deuda baja: debe Caja, haber Cuentas por cobrar. La venta fiada
+  //    ya debitó Por cobrar en (4); sin este asiento el cobro nunca se
+  //    reflejaría en el libro y Por cobrar crecería para siempre.
+  for (const f of d.fiados || []) {
+    for (const ab of f.abonos || []) {
+      if (n(ab.monto) <= 0) continue;
+      out.push({
+        id: 'abonoFiado:' + f.id + ':' + ab.id,
+        fecha: ab.fecha,
+        refTipo: 'abonoFiado',
+        refId: f.id,
+        concepto: 'Abono de fiado: ' + (f.cliente || 'sin nombre'),
+        cuentaDebe: CUENTAS.CAJA,
+        cuentaHaber: CUENTAS.POR_COBRAR,
+        monto: m(n(ab.monto)),
+      });
+    }
+  }
+
   return out.sort((x, y) => (x.fecha < y.fecha ? -1 : x.fecha > y.fecha ? 1 : 0));
 }
 
@@ -343,13 +375,17 @@ export function sumaDebe(asientos: Asiento[]): number {
 
 /** Balance general (estado de situación) derivado de la balanza.
  *  Identidad contable: Σ saldos deudores = Σ saldos acreedores, luego
- *  Activo (Caja + Inventario) = Capital + Resultado integral − Retiros de
- *  ganancia + Pagos fuera de caja. El resultado integral añade al P&L clásico
- *  los sobrantes de inventario y los ajustes de arqueo (sus cuentas de
- *  contrapartida). */
+ *  Activo (Caja + Inventario + Cuentas por cobrar) = Capital + Resultado
+ *  integral − Retiros de ganancia + Pagos fuera de caja. El resultado
+ *  integral añade al P&L clásico los sobrantes de inventario y los
+ *  ajustes de arqueo (sus cuentas de contrapartida). Sin Por cobrar en
+ *  el activo, una venta fiada rompía la identidad: el ingreso subía el
+ *  patrimonio sin subir el activo. */
 export interface BalanceGeneral {
   caja: number;
   inventario: number;
+  /** Lo que deben los clientes por ventas fiadas (saldo deudor de Por cobrar). */
+  porCobrar: number;
   totalActivo: number;
   capital: number;
   resultado: number;
@@ -369,6 +405,7 @@ export function balanceGeneral(asientos: Asiento[]): BalanceGeneral {
 
   const caja = s(CUENTAS.CAJA);
   const inventario = s(CUENTAS.INVENTARIO);
+  const porCobrar = s(CUENTAS.POR_COBRAR);
   const capital = -s(CUENTAS.CAPITAL);
   const resultado = m(
     -s(CUENTAS.INGRESOS) -
@@ -381,11 +418,12 @@ export function balanceGeneral(asientos: Asiento[]): BalanceGeneral {
   const retirosGanancia = s(CUENTAS.RETIROS_GANANCIA);
   const fueraCaja = -s(CUENTAS.FUERA_CAJA);
 
-  const totalActivo = m(caja + inventario);
+  const totalActivo = m(caja + inventario + porCobrar);
   const totalPatrimonio = m(capital + resultado - retirosGanancia + fueraCaja);
   return {
     caja,
     inventario,
+    porCobrar,
     totalActivo,
     capital,
     resultado,
@@ -402,18 +440,20 @@ export const statsRegeneracion = { incremental: 0, completa: 0, fallback: 0 };
 /** Regenera la tabla asientos en IndexedDB a partir del estado actual.
  * @returns número de asientos escritos */
 export async function regenerarAsientos(): Promise<number> {
-  const [ventas, compras, gastos, capital, retiros, movCaja, ajustes, lotes, socios, cfgRow] = await Promise.all([
-    db.ventas.toArray(),
-    db.compras.toArray(),
-    db.gastos.toArray(),
-    db.capital.toArray(),
-    db.retiros.toArray(),
-    db.movCaja.toArray(),
-    db.ajustes.toArray(),
-    db.lotes.toArray(),
-    db.socios.toArray(),
-    db.config.get('cfg'),
-  ]);
+  const [ventas, compras, gastos, capital, retiros, movCaja, ajustes, lotes, socios, fiados, cfgRow] =
+    await Promise.all([
+      db.ventas.toArray(),
+      db.compras.toArray(),
+      db.gastos.toArray(),
+      db.capital.toArray(),
+      db.retiros.toArray(),
+      db.movCaja.toArray(),
+      db.ajustes.toArray(),
+      db.lotes.toArray(),
+      db.socios.toArray(),
+      db.fiados.toArray(),
+      db.config.get('cfg'),
+    ]);
 
   const asientos = generarAsientos({
     capitalInicial: (cfgRow?.value as { capitalInicial?: number | string } | undefined)?.capitalInicial || 0,
@@ -426,6 +466,7 @@ export async function regenerarAsientos(): Promise<number> {
     ajustes,
     lotes,
     socios,
+    fiados,
   });
 
   await db.transaction('rw', db.asientos, async () => {
@@ -469,6 +510,7 @@ export type TablaFuenteLibro =
   | 'ajustes'
   | 'lotes'
   | 'socios'
+  | 'fiados'
   | 'cfg';
 
 const TABLAS_FUENTE_LIBRO: ReadonlySet<string> = new Set([
@@ -481,6 +523,7 @@ const TABLAS_FUENTE_LIBRO: ReadonlySet<string> = new Set([
   'ajustes',
   'lotes',
   'socios',
+  'fiados',
   'cfg',
 ]);
 
@@ -510,6 +553,7 @@ function snapshotVacio(capitalInicial: number | string): DatosLibro {
     ajustes: [],
     lotes: [],
     socios: [],
+    fiados: [],
   };
 }
 
@@ -553,7 +597,20 @@ async function regenerarPorRefsTx(refs: RefAfectado[]): Promise<number | null> {
 
   return db.transaction(
     'rw',
-    [db.asientos, db.ventas, db.compras, db.gastos, db.capital, db.retiros, db.movCaja, db.ajustes, db.lotes, db.socios, db.config],
+    [
+      db.asientos,
+      db.ventas,
+      db.compras,
+      db.gastos,
+      db.capital,
+      db.retiros,
+      db.movCaja,
+      db.ajustes,
+      db.lotes,
+      db.socios,
+      db.fiados,
+      db.config,
+    ],
     async () => {
       // --- 1. Lectura de las filas afectadas (por tabla, en bloque) ---
       const porTabla = new Map<string, string[]>();
@@ -582,6 +639,13 @@ async function regenerarPorRefsTx(refs: RefAfectado[]): Promise<number | null> {
         if (r.tabla !== 'gastos') continue;
         const movId = fila<Gasto>('gastos', r.id)?.movId;
         if (movId) espejosDelLote.add(movId);
+      }
+      // movIds de abonos de fiado presentes en este lote (mismo espejo).
+      const espejosAbonoDelLote = new Set<string>();
+      for (const r of lista) {
+        if (r.tabla !== 'fiados') continue;
+        const f = fila<Fiado>('fiados', r.id);
+        for (const ab of f?.abonos || []) if (ab.movId) espejosAbonoDelLote.add(ab.movId);
       }
 
       // --- 2. Fecha de referencia global + capital inicial (siempre: un
@@ -660,11 +724,25 @@ async function regenerarPorRefsTx(refs: RefAfectado[]): Promise<number | null> {
               // Espejo si algún gasto del lote lo referencia o si queda un
               // gasto en la BD con ese movId (scan de gastos: sin índice
               // movId; la tabla es pequeña y solo se escanea para este ref).
+              // Igual para el abono de un fiado: su espejo nunca tiene
+              // asiento de ajuste de caja (su asiento propio es (9)).
               const espejo =
                 espejosDelLote.has(r.id) ||
-                (await db.gastos.filter((x) => x.movId === r.id).first()) !== undefined;
+                espejosAbonoDelLote.has(r.id) ||
+                (await db.gastos.filter((x) => x.movId === r.id).first()) !== undefined ||
+                (await db.fiados.filter((x) => (x.abonos || []).some((a) => a.movId === r.id)).first()) !== undefined;
               if (!espejo) poner(generar({ ...snapshotVacio(0), movCaja: [mov] }));
             }
+            break;
+          }
+          case 'fiados': {
+            const f = fila<Fiado>('fiados', r.id);
+            // Fiado borrado: sus abonos (y con ellos los ids de sus
+            // asientos) se perdieron con él: solo la completa sabe
+            // cuáles borrar (mismo criterio que el gasto sin movId).
+            if (!f) return null;
+            for (const ab of f.abonos || []) idsBorrar.add('abonoFiado:' + r.id + ':' + ab.id);
+            poner(generar({ ...snapshotVacio(0), fiados: [f] }));
             break;
           }
           case 'ajustes': {
@@ -673,7 +751,10 @@ async function regenerarPorRefsTx(refs: RefAfectado[]): Promise<number | null> {
             idsBorrar.add('sobrante:' + r.id);
             if (a) {
               // El sobrante se valora desde su lote origen (compraId 'aj-<id>').
-              const lote = await db.lotes.where('compraId').equals('aj-' + r.id).first();
+              const lote = await db.lotes
+                .where('compraId')
+                .equals('aj-' + r.id)
+                .first();
               poner(generar({ ...snapshotVacio(0), ajustes: [a], lotes: lote ? [lote] : [] }));
             }
             break;
