@@ -9,14 +9,13 @@
  * el código QR, como antes. El código de texto (SDP) solo queda como último
  * recurso para copiar y pegar, nunca para dictar.
  */
-import { ref, computed, onBeforeUnmount, nextTick } from 'vue';
+import { ref, onBeforeUnmount } from 'vue';
 import { db, seguimiento } from '../db';
 import { recargarTodoStores } from '../stores/recarga';
 import { toastMsg } from '../utils/toast';
 import { esCodigoEnlace, limpiarCodigo } from '../sync/codigo';
 import { sincronizarPorCanal } from '../sync/enlace';
 import { canalSenalWifi } from '../sync/nube';
-import { leerQr, qrACanvas } from '../sync/qr';
 import {
   aceptarOferta,
   aceptarRespuesta,
@@ -28,6 +27,10 @@ import {
 import type { Enlace, SenalWifi } from '../sync/webrtc';
 import type { ProgresoSync } from '../sync/enlace';
 import type { Descarte } from '../sync/tipos';
+import SyncQrCodigo from './syncWifi/SyncQrCodigo.vue';
+import SyncProgreso from './syncWifi/SyncProgreso.vue';
+import SyncDescartes from './syncWifi/SyncDescartes.vue';
+import { useEscanerQr } from './syncWifi/useEscanerQr';
 
 defineOptions({ name: 'SyncWifi' });
 
@@ -47,28 +50,9 @@ type Fase =
   | 'listo'
   | 'error';
 
-const NOMBRES_TABLAS: Record<string, string> = {
-  productos: 'Productos',
-  lotes: 'Lotes',
-  ventas: 'Ventas',
-  compras: 'Compras',
-  ajustes: 'Ajustes de stock',
-  arqueos: 'Arqueos',
-  movCaja: 'Movimientos de caja',
-  cierres: 'Cierres de caja',
-  capital: 'Aportes de capital',
-  retiros: 'Retiros',
-  socios: 'Socios',
-  distribuciones: 'Distribuciones',
-  gastos: 'Gastos',
-  pasivos: 'Deudas',
-  auditorias: 'Auditorías',
-};
-
 const fase = ref<Fase>('inicio');
 const rol = ref<'creador' | 'union'>('creador');
 const codigoPropio = ref('');
-const codigoDibujado = ref(false);
 const textoVisible = ref(false);
 const pegado = ref('');
 const error = ref('');
@@ -88,45 +72,28 @@ const accionError = ref<'' | 'escanear'>('');
 const codigoOfertaEscaneado = ref('');
 /** La cámara no se pudo abrir: se ofrece pegar el código en su lugar. */
 const camaraFallida = ref(false);
-/** La cámara trasera tiene linterna y se puede encender. */
-const linternaDisponible = ref(false);
-const linterna = ref(false);
 const progreso = ref<ProgresoSync>({ fase: 'conectando', enviadas: 0, porEnviar: 0, recibidas: 0, porRecibir: 0 });
 const resultado = ref({ enviado: 0, aplicados: 0, descartes: 0 });
 const descartes = ref<Descarte[]>([]);
 const video = ref<HTMLVideoElement | null>(null);
 const lienzo = ref<HTMLCanvasElement | null>(null);
-const lienzoQr = ref<HTMLCanvasElement | null>(null);
+/** Instancia del QR visible (fases 'sala'/'codigo'): expone si se dibujó. */
+const qrCodigo = ref<{ codigoDibujado: boolean } | null>(null);
 
 let enlace: Enlace | null = null;
-let flujo: MediaStream | null = null;
-let temporizador: ReturnType<typeof setTimeout> | undefined;
 /** Número de intento: lo que llegue de una sincronización ya abandonada se ignora. */
 let intento = 0;
 /** Cancela la espera de la sala (creador) o la unión por código. */
 let abortSala: AbortController | null = null;
 
-const porcentaje = computed(() => {
-  const p = progreso.value;
-  const total = p.porEnviar + p.porRecibir || 1;
-  return Math.round(((p.enviadas + p.recibidas) / total) * 100);
+const { linterna, linternaDisponible, abrirCamara, detenerCamara, alternarLinterna } = useEscanerQr({
+  video,
+  lienzo,
+  estaEscaneando: () => fase.value === 'escaneando',
+  tipoEsperado: () => (rol.value === 'creador' ? 'respuesta' : 'oferta'),
+  alDetectar: (codigo) => void alDetectar(codigo),
+  alFalloCamara: (mensaje, e) => fallo(mensaje, e, true),
 });
-
-const textoProgreso = computed(() => {
-  const p = progreso.value;
-  if (p.fase === 'conectando') return 'Conectando con el otro teléfono…';
-  if (p.fase === 'preparando') return 'Preparando los datos…';
-  return `Enviados ${p.enviadas} de ${p.porEnviar} · Recibidos ${p.recibidas} de ${p.porRecibir}`;
-});
-
-function detenerCamara(): void {
-  clearTimeout(temporizador);
-  temporizador = undefined;
-  for (const pista of flujo?.getTracks() ?? []) pista.stop();
-  flujo = null;
-  linterna.value = false;
-  linternaDisponible.value = false;
-}
 
 function reiniciar(): void {
   intento++;
@@ -136,7 +103,6 @@ function reiniciar(): void {
   cerrarEnlace(enlace);
   enlace = null;
   codigoPropio.value = '';
-  codigoDibujado.value = false;
   textoVisible.value = false;
   pegado.value = '';
   codigoCreador.value = '';
@@ -277,99 +243,13 @@ async function conectarPorCodigo(): Promise<void> {
 
 async function mostrarCodigo(codigo: string, destino: 'codigo' | 'sala' = 'codigo'): Promise<void> {
   codigoPropio.value = codigo;
-  codigoDibujado.value = false;
   fase.value = destino;
-  await nextTick();
-  const lienzoQrActual = lienzoQr.value;
-  if (lienzoQrActual)
-    codigoDibujado.value = await qrACanvas(lienzoQrActual, codigo).then(
-      () => true,
-      () => false
-    );
+  // El QR lo dibuja SyncQrCodigo al montar / al cambiar el código.
 }
 
 function iniciarCamara(): void {
   fase.value = 'escaneando';
   void abrirCamara();
-}
-
-/** Por qué no se pudo abrir la cámara, y qué hacer en cada caso. */
-function mensajeCamara(e: unknown): string {
-  if (e instanceof DOMException) {
-    if (e.name === 'NotAllowedError' || e.name === 'SecurityError')
-      return 'La cámara está bloqueada para la app. Actívala en Ajustes → Aplicaciones → Tienda Pro → Permisos → Cámara y vuelve a intentarlo. Mientras tanto puedes pegar el código.';
-    if (e.name === 'NotFoundError' || e.name === 'OverconstrainedError')
-      return 'No se encontró una cámara trasera en este teléfono. Pega el código en su lugar.';
-    if (e.name === 'NotReadableError' || e.name === 'AbortError')
-      return 'Otra aplicación está usando la cámara. Ciérrala y vuelve a intentarlo, o pega el código.';
-  }
-  if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia)
-    return 'Este teléfono no permite abrir la cámara desde la app. Pega el código en su lugar.';
-  return 'No se pudo abrir la cámara. Pega el código en su lugar.';
-}
-
-async function abrirCamara(): Promise<void> {
-  try {
-    flujo = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } },
-      audio: false,
-    });
-    // El vídeo a pantalla completa se monta al cambiar de fase.
-    await nextTick();
-    const v = video.value;
-    if (!v) throw new Error('sin-video');
-    v.srcObject = flujo;
-    await v.play().catch(() => undefined);
-    // Linterna: solo si la cámara trasera dice tenerla (WebView/Capacitor).
-    const pista = flujo.getVideoTracks()[0];
-    const capacidades = (pista?.getCapabilities?.() ?? {}) as { torch?: boolean };
-    linternaDisponible.value = capacidades.torch === true;
-    linterna.value = false;
-    bucle();
-  } catch (e) {
-    fallo(mensajeCamara(e), e, true);
-  }
-}
-
-async function alternarLinterna(): Promise<void> {
-  const pista = flujo?.getVideoTracks()[0];
-  if (!pista) return;
-  try {
-    await pista.applyConstraints({ advanced: [{ torch: !linterna.value }] } as unknown as MediaTrackConstraints);
-    linterna.value = !linterna.value;
-  } catch {
-    toastMsg('Este teléfono no permite encender la linterna desde aquí');
-  }
-}
-
-/** Lee la cámara varias veces por segundo hasta encontrar un código válido. */
-function bucle(): void {
-  temporizador = undefined;
-  const v = video.value;
-  const c = lienzo.value;
-  if (fase.value !== 'escaneando' || !v || !c) return;
-  if (v.readyState < 2 || v.videoWidth === 0) {
-    temporizador = setTimeout(bucle, 200);
-    return;
-  }
-  const ancho = Math.min(800, v.videoWidth);
-  const alto = Math.round((ancho * v.videoHeight) / v.videoWidth);
-  c.width = ancho;
-  c.height = alto;
-  const ctx = c.getContext('2d', { willReadFrequently: true });
-  if (!ctx) return;
-  ctx.drawImage(v, 0, 0, ancho, alto);
-  leerQr(ctx.getImageData(0, 0, ancho, alto))
-    .then((texto) => {
-      const codigo = texto ? limpiarCodigo(texto) : '';
-      if (esCodigoEnlace(codigo, rol.value === 'creador' ? 'respuesta' : 'oferta')) {
-        detenerCamara();
-        void alDetectar(codigo);
-      } else if (fase.value === 'escaneando') temporizador = setTimeout(bucle, 250);
-    })
-    .catch(() => {
-      if (fase.value === 'escaneando') temporizador = setTimeout(bucle, 300);
-    });
 }
 
 async function alDetectar(codigo: string): Promise<void> {
@@ -429,6 +309,16 @@ async function conectarPegado(): Promise<void> {
   await alDetectar(codigo);
 }
 
+/** Lee los descartes que se pueden restaurar (los remotos inválidos no). */
+async function cargarDescartes(): Promise<void> {
+  // Las filas remotas inválidas van a `descartes` con motivo
+  // 'remoto-invalido', pero no se ofrecen para restaurar: son datos
+  // que nunca debieron aplicarse.
+  descartes.value = (await db.descartes.orderBy('id').reverse().limit(30).toArray()).filter(
+    (d) => d.motivo !== 'remoto-invalido'
+  );
+}
+
 async function conectar(): Promise<void> {
   if (!enlace) return;
   const actual = ++intento;
@@ -451,12 +341,7 @@ async function conectar(): Promise<void> {
     });
     if (actual !== intento) return;
     resultado.value = { enviado: r.enviado, aplicados: r.aplicados, descartes: r.descartes };
-    // Las filas remotas inválidas van a `descartes` con motivo
-    // 'remoto-invalido', pero no se ofrecen para restaurar: son datos
-    // que nunca debieron aplicarse.
-    descartes.value = (await db.descartes.orderBy('id').reverse().limit(30).toArray()).filter(
-      (d) => d.motivo !== 'remoto-invalido'
-    );
+    await cargarDescartes();
     await recargarTodoStores();
     toastMsg(`Teléfonos sincronizados: ${r.aplicados} cambios recibidos`);
     fase.value = 'listo';
@@ -506,19 +391,6 @@ function seleccionar(e: Event): void {
   (e.target as HTMLTextAreaElement | null)?.select();
 }
 
-async function restaurar(d: Descarte): Promise<void> {
-  const datos = d.datos as Record<string, unknown>;
-  // Restaurar una versión es una escritura local: su entrada en `cambios`
-  // nace en la misma transacción que la fila (P1-1), para que viaje.
-  await db.transaction('rw', db.table(d.tabla), db.cambios, () =>
-    db.table(d.tabla).put({ ...datos, id: d.registroId })
-  );
-  await db.descartes.delete(d.id as number);
-  await recargarTodoStores();
-  descartes.value = await db.descartes.orderBy('id').reverse().limit(30).toArray();
-  toastMsg('Versión restaurada');
-}
-
 onBeforeUnmount(() => {
   abortSala?.abort();
   detenerCamara();
@@ -562,10 +434,7 @@ onBeforeUnmount(() => {
         <p class="sync-estado">Esperando a que el otro teléfono se una…</p>
         <p v-if="avisoSala" class="sync-aviso">{{ avisoSala }}</p>
         <p class="sync-paso">Sin internet, el otro teléfono puede escanear este código en su lugar:</p>
-        <canvas v-show="codigoDibujado" ref="lienzoQr" class="sync-qr" />
-        <p v-if="!codigoDibujado" class="sync-aviso">
-          El código no cabe en un QR: usa «Copiar código» y pégalo en el otro teléfono.
-        </p>
+        <SyncQrCodigo :codigo="codigoPropio" />
         <button class="sync-boton" type="button" @click="iniciarCamara">Escanear la respuesta</button>
         <button class="sync-boton sync-secundario" type="button" @click="copiar">Copiar código</button>
         <button class="sync-boton sync-secundario" type="button" @click="textoVisible = !textoVisible">
@@ -577,11 +446,10 @@ onBeforeUnmount(() => {
 
       <template v-else-if="fase === 'codigo'">
         <p class="sync-paso">En el teléfono que creó el enlace elige «Escanear la respuesta» y escanea este código.</p>
-        <canvas v-show="codigoDibujado" ref="lienzoQr" class="sync-qr" />
-        <p v-if="!codigoDibujado" class="sync-aviso">
-          El código no cabe en un QR: usa «Copiar código» y pégalo en el otro teléfono.
+        <SyncQrCodigo ref="qrCodigo" :codigo="codigoPropio" />
+        <p v-if="qrCodigo?.codigoDibujado" class="sync-estado">
+          Esperando a que el otro teléfono escanee este código…
         </p>
-        <p v-else class="sync-estado">Esperando a que el otro teléfono escanee este código…</p>
         <button class="sync-boton sync-secundario" type="button" @click="copiar">Copiar código</button>
         <button class="sync-boton sync-secundario" type="button" @click="textoVisible = !textoVisible">
           {{ textoVisible ? 'Ocultar texto' : 'Ver código como texto (último recurso)' }}
@@ -662,8 +530,7 @@ onBeforeUnmount(() => {
       </template>
 
       <template v-else-if="fase === 'sincronizando'">
-        <p class="sync-estado">{{ textoProgreso }}</p>
-        <div class="sync-barra"><div class="sync-barra-lleno" :style="{ width: porcentaje + '%' }" /></div>
+        <SyncProgreso :progreso="progreso" />
       </template>
 
       <template v-else-if="fase === 'listo'">
@@ -672,16 +539,7 @@ onBeforeUnmount(() => {
           <li>{{ resultado.aplicados }} cambios recibidos del otro teléfono.</li>
           <li>{{ resultado.enviado }} cambios enviados.</li>
         </ul>
-        <template v-if="descartes.length">
-          <p class="sync-paso">Versiones más antiguas que perdieron. Puedes volver a ponerlas:</p>
-          <div v-for="d in descartes" :key="d.id" class="sync-descarte">
-            <span>
-              {{ NOMBRES_TABLAS[d.tabla] ?? d.tabla }} · {{ new Date(d.ts).toLocaleString() }} ·
-              {{ d.motivo === 'borrado-remoto' ? 'se borró en el otro teléfono' : 'fue reemplazada por una más nueva' }}
-            </span>
-            <button type="button" @click="restaurar(d)">Restaurar</button>
-          </div>
-        </template>
+        <SyncDescartes :descartes="descartes" @restaurado="cargarDescartes" />
         <button class="sync-boton" type="button" @click="cerrar">Listo</button>
       </template>
 
@@ -789,14 +647,6 @@ onBeforeUnmount(() => {
   border-color: var(--brd);
 }
 
-.sync-qr {
-  align-self: center;
-  width: min(78vw, 320px);
-  height: min(78vw, 320px);
-  background: #fff;
-  border-radius: var(--r-sm);
-}
-
 .sync-oculto {
   display: none;
 }
@@ -853,39 +703,6 @@ onBeforeUnmount(() => {
   text-align: center;
   color: var(--txt);
   background: var(--bg);
-  border: 1px solid var(--brd);
-  border-radius: var(--r-sm);
-}
-
-.sync-barra {
-  height: 8px;
-  overflow: hidden;
-  background: var(--bg-2);
-  border-radius: 999px;
-}
-
-.sync-barra-lleno {
-  height: 100%;
-  background: var(--ok);
-  transition: width var(--tr);
-}
-
-.sync-descarte {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  justify-content: space-between;
-  padding: 8px 0;
-  font-size: 0.9rem;
-  border-top: 1px solid var(--brd);
-}
-
-.sync-descarte button {
-  padding: 6px 10px;
-  color: var(--txt);
-  white-space: nowrap;
-  cursor: pointer;
-  background: transparent;
   border: 1px solid var(--brd);
   border-radius: var(--r-sm);
 }

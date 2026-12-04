@@ -99,8 +99,8 @@ hace commit y push al final tras verificar).
 - 4.4 Libro diario con debounce/coalescing (250 ms, promesa compartida): HECHO.
 - 4.5 Esquema Dexie por composición (base + overrides), esquema efectivo idéntico por versión: HECHO. Hallazgo: la v10 nunca borró realmente `tgQueue` (en Dexie, omitir una tabla no la borra; haría falta `tgQueue: null`); el store vacío es inocuo pero la doc que dice que la v10 lo elimina no es exacta — resuelto 2026-11-28 con la v11 (`tgQueue: null`, borra el store de verdad).
 - 4.6 Catch vacíos con log de contexto (formato.ts y archivos del grupo): HECHO.
-- 4.7 `useBackupStore` god store: PENDIENTE (refactor grande, no asignado).
-- 4.8 Carga inicial full-table: HECHO (2026-11-28, carga perezosa: el arranque solo lee las 12 tablas del Dashboard; `arqueos` y `distribuciones` se cargan al entrar a su vista; ver §4.8).
+- 4.7 `useBackupStore` god store: HECHO (oleada P2-D, 2026-12-04, commit «feat(refactor): oleada P2-D, partir backup store y SyncWifi; agregados pendientes»): partido en `src/stores/backup/` (6 módulos) con el store como fachada de 484 líneas y la misma API pública.
+- 4.8 Carga inicial full-table: HECHO (2026-11-28, carga perezosa: el arranque solo lee las 12 tablas del Dashboard; `arqueos` y `distribuciones` se cargan al entrar a su vista; ver §4.8). Agregados Dexie evaluados y NO hechos en la oleada P2-D (2026-12-04, decisión documentada en §4.8; contrato en `tests/totales-arranque.test.js`).
 - 4.9 Dynamic imports inefectivos eliminados (un solo mecanismo estático): HECHO.
 - `window.db` solo en DEV (db.ts): HECHO.
 - Limpieza sociosActivos/gastosOrdenadas: HECHO (salvo el re-filtro en ReportesView.vue:561, vista fuera del grupo — oleada 3).
@@ -206,6 +206,13 @@ hace commit y push al final tras verificar).
 - **3. Fechas (4.2, parcial).** Nuevos helpers centralizados en `src/utils/fecha.ts` (`ahoraISO`, `fechaLocalHaceDias`, `inicioMesActual`, `inicioAnioActual`, `mesAnteriorRango`) y limpieza de los `new Date()` crudos de la lista: `insights.ts` (3 `fechaMs()` dentro de `filter`, ahora con `ajustesConTs`/`gastosConTs` pre-parseados y `tsAnulacion` en `ventasConTs`), `useCierresStore.ts` (comparador del sort pre-parseado; `cerrarPeriodo` usa los ISO como cadenas y `ahoraISO()`, con `periodoInicio` preservado exacto; `diasEntre` y la normalización también usan `fechaMs`/`ahoraISO`), `useCuadre.ts` (los 7 selectores: semana, mes anterior, año, cierre, turno, mes actual, período actual). Totales sin cambios (los tests de período, cierres y cuadre pasan sin tocarlos). Queda (resto de 4.2, ver §4.2): los parses de ISO exacto en `generarReporte` (`useCuadre.ts:190-191`), los límites "ahora"/calendario de `insights.ts`, `formato.ts` (`formatoDisplay`/`diasEntre`) y la migración de un solo uso en `cargarCierres`. Tests nuevos: 4 en `tests/fechas.test.js` (los 4 helpers de calendario + `ahoraISO`) y 1 en `tests/cuadre.test.js` (`setPeriodoTurno`, cerrado y abierto, sin cobertura previa).
 - **4. Catch vacíos (4.6).** Los ~19 `catch {}` de la lista quedan todos tratados: los de ruta de arranque/datos ahora loguean con contexto (`console.warn` con sitio y error — la consola la captura `Log.init` en el log persistido): `main.ts` (vue-error y app-boot), `useGestos.ts` (pull-to-refresh), `useCobro.ts` (la marca de venta en curso en `localStorage`, cuya pérdida rompe la idempotencia), `navegacion.ts` (`router.push`). Los best-effort legítimos quedan con comentario que lo dice (StatusBar/splash, los 3 `Log.evento` de `useCobro`, los 2 de `ComprasView`, la purga del propio `logger.ts`, vibración, scroll-lock, `console.warn` de enlace, escala de fuente, tema/fuente en `App.vue`, cierre de `BroadcastChannel`). **Cero `catch {}` vacíos quedan en `src/`** (`grep` lo confirma); ningún best-effort se convirtió en error visible al usuario.
 - Verificación: typecheck OK, lint OK, suite Vitest completa **103 archivos, 1160 tests, todos pasan** (1125 + 35 nuevos: 18 de libro incremental, 12 de sync paginada, 4 de fechas, 1 de cuadre turno; 1160/1160 en la primera pasada, sin flaky). Commit «feat(rendimiento): oleada P2-B, libro incremental, sync paginada, fechas y catches», HEAD de `main`.
+
+**Oleada P2-D — Partir los god store/componente; arranque con agregados solo si es seguro (2026-12-04): HECHO (parcial: lo partido, hecho; los agregados, NO hechos a propósito, ver abajo).**
+
+- **1. `useBackupStore` partido (4.7).** De 1157 a 484 líneas: la lógica vive ahora en `src/stores/backup/` por responsabilidad y el store queda como fachada con la misma API pública (mismos métodos, mismos refs, mismos símbolos re-exportados para los tests): `validacionKdf.ts` (iteraciones PBKDF2 mín/máx + límite de intentos de contraseña), `sanearCfg.ts` (`sanearCfgImportada`, el PIN nunca se importa), `validarEsquema.ts` (`validarEsquema`, 273 líneas, + tipo `TablaDatos`), `entregarArchivo.ts` (descarga web / escritura en Documents en nativo), `importar.ts` (`importarData` con rollback + `pausarSyncTrasRestaurar`) y `backupAuto.ts` (`backupAuto`, intervalo de 2 h, `resolverDatosBackupAuto`). Sin cambio de semántica: mismo formato de respaldo, mismos umbrales PBKDF2 (100k–2M, sin bajarlos), mismo límite de 5 intentos, mismo rollback, misma pausa de sync tras restaurar. `src/stores/importacion.ts` sigue como estaba (preview + tablas ausentes).
+- **2. `SyncWifi.vue` partido.** De 1001 a 818 líneas: `src/components/syncWifi/useEscanerQr.ts` (cámara trasera, bucle jsQR, linterna, mensajes de error de cámara), `SyncQrCodigo.vue` (dibuja el QR al montar/cambiar el código; avisa si no cabe), `SyncProgreso.vue` (texto + barra de progreso) y `SyncDescartes.vue` (lista de descartes + restaurar con su transacción con `cambios`). El flujo de emparejamiento no cambia (mismas fases, mismos códigos, mismo `conectar()`); la única diferencia visible es ninguna: el «Esperando a que el otro teléfono escanee…» de la fase `codigo` sigue saliendo solo si el QR se dibujó (el hijo expone `codigoDibujado`).
+- **3. Arranque con agregados Dexie: NO HECHO (decisión, no olvido).** Antes de tocar nada se escribieron los tests de totales (`tests/totales-arranque.test.js`, 4 tests: saldo de caja 1670, ganancia disponible 115, stock p1 11 / p2 0, valor de inventario 600, totales del período con venta anulada, venta anterior al período y venta por transferencia excluidas donde toca) y dan lo mismo que antes — porque el arranque NO se cambió. Motivo exacto: las 12 tablas del arranque no solo alimentan los totales del Dashboard, alimentan ~70 `computed` encadenados en 9 stores (`saldoCaja` ← `ventasEfectivoTotal` + `comprasTotal` + `aportesTotal` + `retirosTotal` + `movCaja`; `gananciaDisponible` ← cierres + `gananciaNetaPeriodo` ← bruta + gastos del período + mermas; `stockMap`/`valorInventario` ← lotes con orden FIFO) y el listado/ordenado/filtrado de las 8 vistas, la regeneración del libro diario, los insights y la foto de `datosDeStores()`. Un arranque solo-agregados exigiría reescribir todos esos getters como agregados Dexie Y cargar perezosamente el array completo en cada vista al entrar (Ventas, Inventario, Compras, Gastos, Socios, Reportes, Dashboard), con riesgo real de descuadrar ventas/FIFO/contabilidad; es una oleada propia, no un paso dentro de esta. Lo que haría falta: (a) agregados Dexie por total con los mismos casos borde que cubren los 4 tests nuevos, (b) `asegurarX()` en cada vista antes de listar, (c) FIFO y libro diario leyendo por lotes o por índice en vez de `toArray()`, (d) los 4 tests nuevos verdes sin tocarlos como contrato. Ver §4.8.
+- Verificación: typecheck OK, lint OK, suite Vitest completa **105 archivos, 1185 tests, todos pasan** (1181 + 4 nuevos de totales-arranque; 1185/1185 en la primera pasada, sin flaky). Build OK y smoke local contra el build (`vite preview` + Chromium de la caché de Playwright): TODO OK, 16 acciones, 0 errores. Commit «feat(refactor): oleada P2-D, partir backup store y SyncWifi; agregados pendientes», HEAD de `main`.
 
 ---
 
@@ -571,12 +578,13 @@ hace commit y push al final tras verificar).
   `catch {}` vacíos en `src/`; ningún best-effort se convirtió en error
   visible.
 
-### 4.7 `useBackupStore.ts` (758 líneas) mezcla UI, validación, importación y autosave
+### 4.7 `useBackupStore.ts` (1157 líneas) mezcla UI, validación, importación y autosave
 
 - **Dónde:** `src/stores/useBackupStore.ts`, `validarEsquema()` líneas 277-546.
 - **Qué:** el archivo más grande de `src/`; ya existe `src/stores/importacion.ts`
   para parte de esto, pero la validación no se mudó allí.
 - **Esfuerzo:** grande. **Impacto:** medio-bajo.
+- **HECHO (oleada P2-D, 2026-12-04, commit «feat(refactor): oleada P2-D, partir backup store y SyncWifi; agregados pendientes»):** `useBackupStore.ts` 1157 → 484 líneas, fachada con la misma API pública; la lógica vive en `src/stores/backup/`: `validacionKdf.ts`, `sanearCfg.ts`, `validarEsquema.ts`, `entregarArchivo.ts`, `importar.ts` y `backupAuto.ts`. Sin cambio de semántica (mismo formato de respaldo, mismos umbrales PBKDF2, mismo rollback, misma pausa de sync). `SyncWifi.vue` también se partió en la misma oleada (1001 → 818 líneas; `src/components/syncWifi/`: `useEscanerQr.ts`, `SyncQrCodigo.vue`, `SyncProgreso.vue`, `SyncDescartes.vue`), sin cambiar el flujo de emparejamiento ni la UI visible.
 
 ### 4.8 Carga inicial: todas las tablas completas en memoria al arrancar
 
@@ -607,6 +615,25 @@ hace commit y push al final tras verificar).
   agregados Dexie en vez de `toArray()` + `reduce`, un cambio mayor con
   riesgo de descuadrar ventas, FIFO, contabilidad y reportes. Tests nuevos:
   `tests/carga-perezosa.test.js` (8 tests).
+- **NO HECHO — agregados Dexie (oleada P2-D, 2026-12-04, decisión):** se
+  evaluó hacer el arranque con agregados y se decidió NO hacerlo en esta
+  oleada. Motivo exacto: las 12 tablas no solo alimentan los totales del
+  Dashboard, alimentan ~70 `computed` encadenados en 9 stores y el
+  listado/ordenado/filtrado de las 8 vistas, la regeneración del libro
+  diario, los insights y la foto de `datosDeStores()`; un arranque
+  solo-agregados exigiría reescribir todos esos getters como agregados
+  Dexie Y cargar perezosamente el array completo en cada vista al entrar,
+  con riesgo real de descuadrar ventas/FIFO/contabilidad. Quedó como
+  contrato para la oleada que lo intente: `tests/totales-arranque.test.js`
+  (4 tests: saldo de caja 1670, ganancia disponible 115, stock p1 11 / p2
+  0, valor de inventario 600, totales del período con venta anulada,
+  venta anterior al período y venta por transferencia excluidas donde
+  toca), que deben seguir verdes sin tocarlos. Haría falta además: (a)
+  agregados Dexie por total con los mismos casos borde, (b) `asegurarX()`
+  en cada vista antes de listar, (c) FIFO y libro diario leyendo por
+  lotes o por índice en vez de `toArray()`, (d) verificar que los 4 tests
+  nuevos no se tocan. El arranque sigue como estaba (`cargarInicioStores`
+  con las 12 tablas).
 
 ### 4.9 Bundle: precache PWA de 2,1 MB; dos dynamic imports inefectivos
 

@@ -1,237 +1,68 @@
 /**
- * Store de Backup (Pinia).
+ * Store de Backup (Pinia) — FACHADA.
  * Responsable único de exportar/importar/restaurar datos: JSON plano,
  * JSON cifrado (AES-256-GCM), respaldo automático local y red de
  * seguridad pre-import.
+ *
+ * Oleada P2-D: la lógica vive en `src/stores/backup/` por responsabilidad
+ * (validación KDF, saneado de cfg, validación de esquema, entrega de
+ * archivos, importación y backup automático). Este archivo solo orquesta
+ * el estado del store y la interacción con la UI; la API pública que usan
+ * las vistas y los tests NO cambia.
  */
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
-import { Filesystem, Directory } from '@capacitor/filesystem';
 import { fmtFH } from '../utils/formato';
 import { hoyLocal } from '../utils/fecha';
-import { n } from '../utils/numero';
-import { P, clean } from '../utils/id';
+import { P } from '../utils/id';
 import { db } from '../db';
-import { METODOS_PAGO_VENTA } from '../types';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
 import { mensajeErrorClaro } from '../utils/errorClaro';
-import { esNativo } from '../services/platform';
 import { useConfigStore } from './useConfigStore';
 import { useUIStore } from './useUIStore';
 import { datosDeStores } from './exportar';
-import { recargarTodoStores } from './recarga';
-import { useNubeStore, CLAVE_SYNC_PAUSADA } from './useNubeStore';
 import { derivarClave, aBase64, desdeBase64, leerArchivoRespaldo } from '../services/backup';
 import {
-  cifrarRespaldo,
   descifrarSobre,
   esSobreCifrado,
-  ErrorClaveRespaldo,
   type SobreCifradoAutosave,
 } from '../services/claveRespaldo';
-import type { Config, Respaldo } from '../types';
+import type { Respaldo } from '../types';
+import {
+  validarIteracionesKdf,
+  puedeIntentarClave,
+  registrarClaveFallida,
+  reiniciarIntentosClave,
+  intentosClaveRestantes,
+  MAX_INTENTOS_CLAVE_RESPALDO,
+  MIN_ITERACIONES_RESPALDO,
+  MAX_ITERACIONES_RESPALDO,
+} from './backup/validacionKdf';
+import { entregarArchivoTexto, descargar } from './backup/entregarArchivo';
+import { validarEsquema } from './backup/validarEsquema';
+import { importarData } from './backup/importar';
+import {
+  backupAuto,
+  iniciarBackupInterval,
+  detenerBackupInterval,
+  resolverDatosBackupAuto,
+} from './backup/backupAuto';
 
-// ============================================================
-// Seguridad de importación (1.2 / 1.9)
-// ============================================================
-
-/**
- * Iteraciones PBKDF2 mínimas y máximas aceptadas al importar un respaldo
- * cifrado. Las controla el archivo: con `iter: 1` la fuerza bruta sería
- * trivial, y con un valor absurdo el teléfono se quedaría colgado
- * derivando la clave. Los respaldos propios usan 600k (v2) o 100k (v1).
- */
-export const MIN_ITERACIONES_RESPALDO = 100000;
-export const MAX_ITERACIONES_RESPALDO = 2_000_000;
-
-/** ¿Son aceptables las iteraciones PBKDF2 que declara el archivo? */
-export function validarIteracionesKdf(iter: unknown): { ok: true } | { ok: false; error: string } {
-  if (typeof iter !== 'number' || !Number.isFinite(iter) || !Number.isInteger(iter)) {
-    return { ok: false, error: 'El respaldo no declara iteraciones PBKDF2 válidas' };
-  }
-  if (iter < MIN_ITERACIONES_RESPALDO) {
-    return {
-      ok: false,
-      error: `Respaldo con parámetros de cifrado débiles (${iter} iteraciones; mínimo ${MIN_ITERACIONES_RESPALDO})`,
-    };
-  }
-  if (iter > MAX_ITERACIONES_RESPALDO) {
-    return { ok: false, error: `Respaldo con iteraciones PBKDF2 excesivas (${iter})` };
-  }
-  return { ok: true };
-}
-
-// --- Límite de intentos de contraseña del respaldo cifrado ---
-// Vive en el módulo (no en el store): el archivo se vuelve a elegir con
-// cada reintento y el contador debe sobrevivir entre elecciones. Tras 5
-// contraseñas fallidas hay que esperar 1 minuto antes de probar otra vez.
-export const MAX_INTENTOS_CLAVE_RESPALDO = 5;
-const ESPERA_CLAVE_RESPALDO_MS = 60_000;
-let _intentosClave = 0;
-let _bloqueoClaveHasta = 0;
-
-/** ¿Se puede probar otra contraseña ahora mismo? */
-export function puedeIntentarClave(): { ok: boolean; esperaMs: number } {
-  const esperaMs = Math.max(0, _bloqueoClaveHasta - Date.now());
-  return { ok: esperaMs === 0, esperaMs };
-}
-
-/** Registra una contraseña fallida; al 5.º fallo activa la espera. */
-export function registrarClaveFallida(): void {
-  _intentosClave += 1;
-  if (_intentosClave >= MAX_INTENTOS_CLAVE_RESPALDO) {
-    _bloqueoClaveHasta = Date.now() + ESPERA_CLAVE_RESPALDO_MS;
-  }
-}
-
-/** Un descifrado correcto (o un archivo nuevo) resetea el contador. */
-export function reiniciarIntentosClave(): void {
-  _intentosClave = 0;
-  _bloqueoClaveHasta = 0;
-}
-
-/** Intentos de contraseña que quedan antes de la espera. */
-export function intentosClaveRestantes(): number {
-  return Math.max(0, MAX_INTENTOS_CLAVE_RESPALDO - _intentosClave);
-}
-
-// --- Saneado de cfg al importar ---
-// La importación NUNCA toca `pin` ni `pinActivo`: un archivo manipulado no
-// puede fijar un PIN conocido ni desactivar el PIN. El resto de campos se
-// valida uno a uno (tipo y rango); lo inválido se ignora con aviso y nunca
-// rompe la importación de los datos.
-const CFG_TEXTO: Record<string, number> = {
-  nombre: 120,
-  nombreTienda: 120,
-  contactoDireccion: 500,
-  contactoTelefonos: 200,
-  contactoGrupoWa: 500,
+// Re-export para que los tests y el resto del código sigan importando
+// estos símbolos desde el store (la lógica vive en ./backup/).
+export {
+  validarIteracionesKdf,
+  puedeIntentarClave,
+  registrarClaveFallida,
+  reiniciarIntentosClave,
+  intentosClaveRestantes,
+  MAX_INTENTOS_CLAVE_RESPALDO,
+  MIN_ITERACIONES_RESPALDO,
+  MAX_ITERACIONES_RESPALDO,
 };
-const CFG_NUMERO_MIN0: Record<string, number | null> = {
-  capitalInicial: null,
-  umbralDiasCierre: 3650,
-  umbralMermasSemana: 365,
-  umbralFaltantesMes: 365,
-  umbralSobrantesMes: 365,
-  umbralBackupDias: 3650,
-  umbralSinMovimientoDias: 3650,
-  stockMinDefault: 100000,
-  ultimoBackupAuto: null,
-};
-const CFG_BOOLEANO = [
-  'busquedaGlobalActiva',
-  'calcBilletesActiva',
-  'turnosActivos',
-  'notifActivo',
-  'tutorialVisto',
-  'mostrarSplash',
-  'safeMode',
-];
-// `modoEmpleado` NO está aquí a propósito: es estado del dispositivo, no
-// un ajuste que viaje en un respaldo. Si un respaldo lo trajera en true y
-// el teléfono que importa no tiene PIN, cualquiera podría salir del modo
-// sin ser el dueño. Al importar se ignora y el modo local no cambia.
-const CFG_FECHA_ISO = [
-  'periodoInicio',
-  'ultimoExport',
-  'ultimaNotifStock',
-  'ultimaNotifArqueo',
-  'ultimaNotifCriticas',
-  'ultimaNotifCierre',
-  'ultimaNotifRespaldo',
-  'ultimaNotifBackupFail',
-];
-const CFG_ARREGLO_TEXTO = ['anomaliasDescartadas', 'productosAvisados'];
-const CFG_ENUM: Record<string, string[]> = {
-  tema: ['light', 'dark'],
-  graficoVista: ['dia', 'semana', 'mes'],
-  graficoProdPeriodo: ['dia', 'semana', 'mes'],
-  graficoProdTipo: ['vendidos', 'margen'],
-};
-
-/**
- * Sanea la `cfg` de un respaldo: devuelve solo los campos válidos (sin
- * `pin` ni `pinActivo`, que nunca se importan) y los avisos de lo ignorado.
- */
-export function sanearCfgImportada(cfg: unknown): { cfg: Partial<Config>; avisos: string[] } {
-  const limpia: Partial<Config> = {};
-  const avisos: string[] = [];
-  if (!cfg || typeof cfg !== 'object' || Array.isArray(cfg)) {
-    return { cfg: limpia, avisos };
-  }
-  const entrada = cfg as Record<string, unknown>;
-  // El PIN no se importa jamás, ni siquiera para avisar: no hay nada que
-  // decidir, el PIN local se conserva siempre.
-  if ('pin' in entrada || 'pinActivo' in entrada) {
-    avisos.push('El PIN del respaldo se ignoró (se conserva el PIN de este teléfono)');
-  }
-  const fechaValida = (v: unknown): v is string => typeof v === 'string' && !isNaN(new Date(v).getTime());
-  for (const [clave, valor] of Object.entries(entrada)) {
-    if (clave === 'pin' || clave === 'pinActivo') continue;
-    if (clave in CFG_TEXTO) {
-      if (typeof valor === 'string' && valor.length <= CFG_TEXTO[clave]) {
-        (limpia as Record<string, unknown>)[clave] = valor;
-      } else avisos.push(`Ajuste "${clave}" ignorado (texto no válido)`);
-    } else if (clave === 'fontScale') {
-      if (typeof valor === 'number' && isFinite(valor) && valor >= 1 && valor <= 2) {
-        limpia.fontScale = valor;
-      } else avisos.push('Ajuste "fontScale" ignorado (debe ser entre 1 y 2)');
-    } else if (clave === 'umbralDescuentoPct') {
-      if (typeof valor === 'number' && isFinite(valor) && valor >= 0 && valor <= 100) {
-        limpia.umbralDescuentoPct = valor;
-      } else avisos.push('Ajuste "umbralDescuentoPct" ignorado (debe ser entre 0 y 100)');
-    } else if (clave in CFG_NUMERO_MIN0) {
-      const tope = CFG_NUMERO_MIN0[clave];
-      if (typeof valor === 'number' && isFinite(valor) && valor >= 0 && (tope === null || valor <= tope)) {
-        (limpia as Record<string, unknown>)[clave] = valor;
-      } else avisos.push(`Ajuste "${clave}" ignorado (número no válido)`);
-    } else if (CFG_BOOLEANO.includes(clave)) {
-      if (typeof valor === 'boolean') {
-        (limpia as Record<string, unknown>)[clave] = valor;
-      } else avisos.push(`Ajuste "${clave}" ignorado (debe ser sí/no)`);
-    } else if (CFG_FECHA_ISO.includes(clave)) {
-      if (fechaValida(valor)) {
-        (limpia as Record<string, unknown>)[clave] = valor;
-      } else avisos.push(`Ajuste "${clave}" ignorado (fecha no válida)`);
-    } else if (clave === 'horaArqueo') {
-      if (typeof valor === 'string' && (valor === '' || /^([01]\d|2[0-3]):[0-5]\d$/.test(valor))) {
-        limpia.horaArqueo = valor;
-      } else avisos.push('Ajuste "horaArqueo" ignorado (debe ser HH:MM)');
-    } else if (CFG_ARREGLO_TEXTO.includes(clave)) {
-      if (Array.isArray(valor) && valor.every((x) => typeof x === 'string')) {
-        (limpia as Record<string, unknown>)[clave] = valor;
-      } else avisos.push(`Ajuste "${clave}" ignorado (debe ser una lista de textos)`);
-    } else if (clave in CFG_ENUM) {
-      if (typeof valor === 'string' && CFG_ENUM[clave].includes(valor)) {
-        (limpia as Record<string, unknown>)[clave] = valor;
-      } else avisos.push(`Ajuste "${clave}" ignorado (valor no válido)`);
-    } else {
-      avisos.push(`Ajuste "${clave}" ignorado (desconocido)`);
-    }
-  }
-  return { cfg: limpia, avisos };
-}
-
-/** Tablas de datos incluidas en un respaldo. Asientos NO viaja: se reconstruye
- * localmente desde las tablas de origen (ver exportar.ts). */
-type TablaDatos =
-  | 'productos'
-  | 'lotes'
-  | 'ventas'
-  | 'compras'
-  | 'ajustes'
-  | 'arqueos'
-  | 'movCaja'
-  | 'cierres'
-  | 'capital'
-  | 'retiros'
-  | 'socios'
-  | 'distribuciones'
-  | 'gastos'
-  | 'pasivos'
-  | 'auditorias'
-  | 'turnos';
+export { sanearCfgImportada } from './backup/sanearCfg';
+export { validarEsquema } from './backup/validarEsquema';
 
 export const useBackupStore = defineStore('backup', () => {
   const configStore = useConfigStore();
@@ -264,45 +95,8 @@ export const useBackupStore = defineStore('backup', () => {
   // productos/ventas y saltaba "Archivo invalido" aunque la contraseña
   // fuera correcta) y duplicaba la lógica de gzip/cifrado.
   let _datosImport: Respaldo | null = null;
-  let _backupFallos = 0;
-  let _backupIntervalTimer: ReturnType<typeof setInterval> | null = null;
 
   // ===== EXPORTAR =====
-  function descargar(blob: Blob, name: string) {
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = name;
-    a.click();
-    URL.revokeObjectURL(a.href);
-  }
-
-  /**
-   * Entrega un archivo de texto al usuario según la plataforma:
-   * - Web: descarga del navegador (blob + <a download>). Devuelve null.
-   * - Nativo (Android WebView): la descarga de blob: NO funciona — el
-   *   WebView no tiene gestor de descargas para ese esquema. Se escribe
-   *   directamente en Documents/ con el plugin Filesystem y devuelve la
-   *   ruta usada (para que el toast le diga al usuario dónde quedó).
-   */
-  async function entregarArchivoTexto(
-    contenido: string,
-    nombre: string,
-    tipo = 'application/json'
-  ): Promise<string | null> {
-    if (!esNativo()) {
-      descargar(new Blob([contenido], { type: tipo }), nombre);
-      return null;
-    }
-    const b64 = aBase64(new TextEncoder().encode(contenido));
-    await Filesystem.writeFile({
-      path: nombre,
-      data: b64,
-      directory: Directory.Documents,
-      recursive: true,
-    });
-    return 'Documentos/' + nombre;
-  }
-
   /** Exporta un respaldo JSON plano. Devuelve una promesa para que la UI pueda mostrar el estado de carga. */
   async function exportar() {
     if (exportando.value) return;
@@ -531,7 +325,7 @@ export const useBackupStore = defineStore('backup', () => {
         console.error('pre-import backup', e);
       }
 
-      await importarData(d);
+      await importarData(d, importando);
       _datosImport = null;
       importPreview.value = null;
       ui.ajustesAbierto = false;
@@ -548,405 +342,9 @@ export const useBackupStore = defineStore('backup', () => {
     }
   }
 
-  /** Valida el esquema de un archivo de respaldo. */
-  function validarEsquema(d: Respaldo) {
-    const errores: string[] = [];
-    const avisos: string[] = [];
-    if (!d || typeof d !== 'object' || Array.isArray(d)) {
-      // Array.isArray: un array también es typeof 'object' y escapaba del
-      // check, produciendo errores confusos aguas abajo
-      return { ok: false, errores: ['El archivo no es un objeto valido'] };
-    }
-    if (!d.productos && !d.ventas) {
-      errores.push('Falta productos y ventas (no parece un respaldo)');
-    }
-    if (d.cfg !== undefined && (typeof d.cfg !== 'object' || d.cfg === null || Array.isArray(d.cfg))) {
-      errores.push('"cfg" no es un objeto');
-    }
-    // La cfg se sanea campo a campo al importar (1.2): aquí solo se avisa
-    // de lo que se ignorará, sin romper la importación de los datos.
-    if (d.cfg !== undefined && typeof d.cfg === 'object' && d.cfg !== null && !Array.isArray(d.cfg)) {
-      const { avisos: avisosCfg } = sanearCfgImportada(d.cfg);
-      avisos.push(...avisosCfg);
-    }
-    const tablas: TablaDatos[] = [
-      'productos',
-      'lotes',
-      'ventas',
-      'compras',
-      'ajustes',
-      'arqueos',
-      'movCaja',
-      'cierres',
-      'capital',
-      'retiros',
-      'socios',
-      'distribuciones',
-      'gastos',
-      'pasivos',
-      'auditorias',
-      'turnos',
-    ];
-    tablas.forEach((t) => {
-      if (d[t] !== undefined && !Array.isArray(d[t])) errores.push('"' + t + '" no es un array');
-    });
-    tablas.forEach((t) => {
-      if (!Array.isArray(d[t])) return;
-      // unknown[] (pasivos/auditorias) no tiene .id en el tipo: leer como registro
-      const arr = d[t] as unknown as Record<string, unknown>[];
-      const sinId = arr.filter((x) => !x || typeof x !== 'object' || !x.id);
-      if (sinId.length > 0) errores.push('"' + t + '": ' + sinId.length + ' item(s) sin id');
-    });
-    // --- IDs duplicados (#4 red-team): bulkPut es last-wins — un respaldo
-    // editado a mano (o un copy-paste) con la misma clave dos veces perdía
-    // registros EN SILENCIO al importar, sin error ni aviso
-    tablas.forEach((t) => {
-      if (!Array.isArray(d[t])) return;
-      const vistos = new Set();
-      let dups = 0;
-      for (const x of d[t] as unknown as Record<string, unknown>[]) {
-        if (!x || typeof x !== 'object' || !x.id) continue;
-        if (vistos.has(x.id)) dups++;
-        else vistos.add(x.id);
-      }
-      if (dups > 0) errores.push(dups + ' registro(s) con id duplicado en "' + t + '"');
-    });
-    if (Array.isArray(d.ventas)) {
-      // items es OBLIGATORIO y array: antes solo se validaba si existía, y una
-      // venta SIN items colaba la validación → v.items.length reventaba el
-      // render de VentasView en CADA arranque (pantalla en blanco permanente)
-      const ventasMalas = d.ventas.filter((v) => !v || !Array.isArray(v.items));
-      if (ventasMalas.length > 0) errores.push(ventasMalas.length + ' venta(s) con items invalidos');
-      // metodoPago inválido: solo efectivo/transferencia/tarjeta/fiado.
-      // Ausente = venta vieja (se trata como efectivo al leer); un valor
-      // distinto es un respaldo editado a mano y se rechaza en voz alta.
-      const metodosMalos = d.ventas.filter(
-        (v) =>
-          v &&
-          (v as unknown as Record<string, unknown>).metodoPago !== undefined &&
-          !METODOS_PAGO_VENTA.includes(
-            (v as unknown as Record<string, unknown>).metodoPago as (typeof METODOS_PAGO_VENTA)[number]
-          )
-      );
-      if (metodosMalos.length > 0)
-        errores.push(
-          metodosMalos.length + ' venta(s) con metodoPago invalido (solo efectivo/transferencia/tarjeta/fiado)'
-        );
-      // Números no finitos: se serializan como null en JSON y al restaurar
-      // valen 0 → descuadre asimétrico silencioso entre respaldo y restauración
-      const noFinitas = d.ventas.filter(
-        (v) =>
-          v &&
-          Array.isArray(v.items) &&
-          v.items.some(
-            (i) => (i && !isFinite(n(i.precio))) || (i && !isFinite(n(i.cantidad))) || (i && !isFinite(n(i.costo)))
-          )
-      );
-      if (noFinitas.length > 0) errores.push(noFinitas.length + ' venta(s) con montos no finitos');
-    }
-    if (Array.isArray(d.lotes)) {
-      const lotesMalos = d.lotes.filter((l) => l && (l.cantidadInicial === undefined || l.costo === undefined));
-      if (lotesMalos.length > 0) avisos.push(lotesMalos.length + ' lote(s) sin cantidadInicial/costo');
-      const lotesInfinitos = d.lotes.filter(
-        (l) => l && (!isFinite(n(l.cantidadInicial)) || !isFinite(n(l.costo)) || !isFinite(n(l.cantidadVendida)))
-      );
-      if (lotesInfinitos.length > 0) errores.push(lotesInfinitos.length + ' lote(s) con cantidades/costos no finitos');
-    }
-
-    // ===== Ronda 3 red-team: respaldo editado a mano / datos hostiles =====
-    // La vía UI bloquea todo esto (schemas + isFinite + formularios), pero un
-    // archivo editado a mano lo colaba por el import y corrompía la
-    // contabilidad EN SILENCIO (ganancias infladas, caja negativa, vistas
-    // muertas). La integridad se protege RUIDOSO: se rechaza el archivo y se
-    // dice exactamente qué trae.
-
-    /** true si el valor es un número finito NEGATIVO (undefined/null → false). */
-    const esNegativo = (x: unknown) => isFinite(n(x)) && n(x) < 0;
-    /** true si hay fecha presente pero no parsea ('' o 'garbage' → true). */
-    const fechaMala = (x: unknown) =>
-      x !== undefined && x !== null && isNaN(new Date(x as string | number | Date).getTime());
-    /**
-     * true si la fecha parsea pero está fuera del rango plausible de la app
-     * (#7/#28 red-team): una venta del año 9999 o un lote de 1969 pasaban la
-     * validación (solo se miraba NaN) y quedaban mal agrupadas PARA SIEMPRE:
-     * inflan el período actual, que ya nunca cierra. 2000–2100 cubre con
-     * holgura la vida real del negocio (app creada en 2025).
-     */
-    const fechaExtrema = (x: unknown) => {
-      if (x === undefined || x === null || x === '') return false;
-      const t = new Date(x as string | number | Date).getTime();
-      if (isNaN(t)) return false; // ya lo reporta fechaMala
-      const anio = new Date(t).getUTCFullYear();
-      return anio < 2000 || anio > 2100;
-    };
-    /** Registros con campo fecha inválido en una tabla (0 si la tabla no viene). */
-    const conFechaMala = (tabla: TablaDatos, campo = 'fecha') => {
-      const arr = d[tabla];
-      if (!Array.isArray(arr)) return 0;
-      return arr.filter((x) => x && typeof x === 'object' && fechaMala((x as Record<string, unknown>)[campo])).length;
-    };
-    const pushFecha = (tabla: TablaDatos, total: number, campo = 'fecha') => {
-      if (total > 0) errores.push(total + ' registro(s) de "' + tabla + '" con ' + campo + ' inválida');
-    };
-    /** Registros con campo fecha fuera del rango 2000–2100 en una tabla. */
-    const conFechaExtrema = (tabla: TablaDatos, campo = 'fecha') => {
-      const arr = d[tabla];
-      if (!Array.isArray(arr)) return 0;
-      return arr.filter((x) => x && typeof x === 'object' && fechaExtrema((x as Record<string, unknown>)[campo]))
-        .length;
-    };
-    const pushFechaExtrema = (tabla: TablaDatos, total: number, campo = 'fecha') => {
-      if (total > 0)
-        errores.push(total + ' registro(s) de "' + tabla + '" con ' + campo + ' fuera de rango (año <2000 o >2100)');
-    };
-
-    // --- Montos NEGATIVOS (contable) ---
-    if (Array.isArray(d.ventas)) {
-      const itemsNeg = d.ventas.filter(
-        (v) =>
-          v &&
-          Array.isArray(v.items) &&
-          v.items.some((i) => i && (esNegativo(i.precio) || esNegativo(i.cantidad) || esNegativo(i.costo)))
-      );
-      if (itemsNeg.length > 0) errores.push(itemsNeg.length + ' venta(s) con precio/cantidad/costo negativos');
-      const totalNeg = d.ventas.filter((v) => v && esNegativo(v.total));
-      if (totalNeg.length > 0) errores.push(totalNeg.length + ' venta(s) con total negativo');
-    }
-    if (Array.isArray(d.lotes)) {
-      const lotesNeg = d.lotes.filter(
-        (l) => l && (esNegativo(l.costo) || esNegativo(l.cantidadInicial) || esNegativo(l.cantidadVendida))
-      );
-      if (lotesNeg.length > 0) errores.push(lotesNeg.length + ' lote(s) con costo/cantidades negativos');
-    }
-    if (Array.isArray(d.compras)) {
-      const malas = d.compras.filter(
-        (c) => c && (esNegativo(c.cantidad) || esNegativo(c.costo) || esNegativo(c.total))
-      );
-      if (malas.length > 0) errores.push(malas.length + ' compra(s) con cantidad/costo/total negativos');
-    }
-    if (Array.isArray(d.gastos)) {
-      const malos = d.gastos.filter((g) => g && esNegativo(g.monto));
-      if (malos.length > 0) errores.push(malos.length + ' gasto(s) con monto negativo');
-    }
-    if (Array.isArray(d.socios)) {
-      const malos = d.socios.filter(
-        (s) => s && (esNegativo(s.aporte) || esNegativo(s.porcentaje) || n(s.porcentaje) > 100)
-      );
-      if (malos.length > 0) errores.push(malos.length + ' socio(s) con aporte/porcentaje inválidos');
-    }
-    const montosCapital = ['capital', 'retiros', 'distribuciones'] as TablaDatos[];
-    montosCapital.forEach((t) => {
-      if (!Array.isArray(d[t])) return;
-      const malos = (d[t] as Record<string, unknown>[]).filter((x) => x && esNegativo(x.monto));
-      if (malos.length > 0) errores.push(malos.length + ' registro(s) de "' + t + '" con monto negativo');
-    });
-    // NOTA: ajuste.cantidad negativo es LEGÍTIMO (merma −/sobrante +).
-
-    // --- Strings OBLIGATORIAS (sin ellas revientan sorts/búsquedas/render) ---
-    const sinNombreProductos = Array.isArray(d.productos)
-      ? d.productos.filter((p) => !p || !String(p.nombre || '').trim())
-      : [];
-    if (sinNombreProductos.length > 0) errores.push(sinNombreProductos.length + ' producto(s) sin nombre');
-    const sinNombreSocios = Array.isArray(d.socios) ? d.socios.filter((s) => !s || !String(s.nombre || '').trim()) : [];
-    if (sinNombreSocios.length > 0) errores.push(sinNombreSocios.length + ' socio(s) sin nombre');
-    if (Array.isArray(d.ventas)) {
-      const sinNombreItems = d.ventas.filter(
-        (v) => v && Array.isArray(v.items) && v.items.some((i) => i && !String(i.nombre || '').trim())
-      );
-      if (sinNombreItems.length > 0) errores.push(sinNombreItems.length + ' venta(s) con ítems sin nombre');
-    }
-    if (Array.isArray(d.productos)) {
-      const codigosMalos = d.productos.filter((p) => p && p.codigo !== undefined && typeof p.codigo !== 'string');
-      if (codigosMalos.length > 0) errores.push(codigosMalos.length + ' producto(s) con código no-string');
-    }
-
-    // --- FECHAS inválidas (agrupación/períodos dependen de ellas) ---
-    if (Array.isArray(d.ventas)) {
-      const sinFecha = d.ventas.filter(
-        (v) => v && (v.fecha === undefined || v.fecha === null || String(v.fecha) === '')
-      );
-      if (sinFecha.length > 0) errores.push(sinFecha.length + ' venta(s) sin fecha');
-      pushFecha('ventas', conFechaMala('ventas'));
-    }
-    (
-      [
-        'compras',
-        'gastos',
-        'lotes',
-        'ajustes',
-        'movCaja',
-        'capital',
-        'retiros',
-        'socios',
-        'distribuciones',
-        'arqueos',
-        'pasivos',
-      ] as TablaDatos[]
-    ).forEach((t) => pushFecha(t, conFechaMala(t)));
-    // Auditorías: su fecha es fechaInicio, no fecha.
-    if (Array.isArray(d.auditorias)) {
-      const malas = d.auditorias.filter(
-        (a) => a && typeof a === 'object' && fechaMala((a as Record<string, unknown>).fechaInicio)
-      );
-      if (malas.length > 0) errores.push(malas.length + ' registro(s) de "auditorias" con fechaInicio inválida');
-    }
-    // Fechas extremas: mismo recorrido que las inválidas
-    if (Array.isArray(d.ventas)) pushFechaExtrema('ventas', conFechaExtrema('ventas'));
-    (
-      [
-        'compras',
-        'gastos',
-        'lotes',
-        'ajustes',
-        'movCaja',
-        'capital',
-        'retiros',
-        'socios',
-        'distribuciones',
-        'arqueos',
-        'pasivos',
-      ] as TablaDatos[]
-    ).forEach((t) => pushFechaExtrema(t, conFechaExtrema(t)));
-    if (Array.isArray(d.auditorias)) {
-      const extremos = d.auditorias.filter(
-        (a) => a && typeof a === 'object' && fechaExtrema((a as Record<string, unknown>).fechaInicio)
-      );
-      if (extremos.length > 0)
-        errores.push(
-          extremos.length + ' registro(s) de "auditorias" con fechaInicio fuera de rango (año <2000 o >2100)'
-        );
-    }
-    if (Array.isArray(d.cierres)) {
-      const malos = d.cierres.filter(
-        (c) =>
-          c && (fechaMala(c.fechaCierre) || fechaMala(c.periodoInicio) || fechaMala(c.periodoFin) || fechaMala(c.fecha))
-      );
-      if (malos.length > 0) errores.push(malos.length + ' cierre(s) con fechas inválidas');
-      const extremos = d.cierres.filter(
-        (c) =>
-          c &&
-          (fechaExtrema(c.fechaCierre) ||
-            fechaExtrema(c.periodoInicio) ||
-            fechaExtrema(c.periodoFin) ||
-            fechaExtrema(c.fecha))
-      );
-      if (extremos.length > 0)
-        errores.push(extremos.length + ' cierre(s) con fechas fuera de rango (año <2000 o >2100)');
-    }
-
-    const json = JSON.stringify(d);
-    if (json.length > 50 * 1024 * 1024) errores.push('Archivo demasiado grande (>50MB)');
-    if (d.version && d.version < 6) avisos.push('Respaldo de version antigua (v' + d.version + ')');
-    return { ok: errores.length === 0, errores, avisos };
-  }
-
-  /**
-   * Pausa la sync de fondo tras restaurar un respaldo (P1-B): lo restaurado
-   * gana todos los conflictos y lo que el respaldo no trae se borraría
-   * también en la nube y en el otro teléfono en la próxima sync. La pausa
-   * es la opción más simple y segura: nada se sube ni se baja hasta que el
-   * usuario revise los datos restaurados y reanude desde «Nube y cuenta».
-   * (La alternativa — restaurar sin registrar cambios — dejaría los datos
-   * restaurados sin subir nunca, y el otro teléfono los pisaría al
-   * sincronizar; peor.) El deshacer local (preImportBackup) sigue
-   * existiendo y restaurarlo también pausa la sync. Best-effort: sin store
-   * de nube activa (tests) la pausa queda en config y la lee la nube al
-   * arrancar (cargarUltimaSync).
-   */
-  async function pausarSyncTrasRestaurar(): Promise<void> {
-    try {
-      await useNubeStore().pausarSyncFondo();
-    } catch {
-      try {
-        await P(db.config, { key: CLAVE_SYNC_PAUSADA, value: true });
-      } catch {
-        // Sin BD: no hay nada que pausar.
-      }
-    }
-  }
-
-  /** Reemplaza todos los datos con los del archivo (con rollback automático). */
-  async function importarData(d: Respaldo) {
-    const v = validarEsquema(d);
-    if (!v.ok) throw new Error('Datos invalidos:\n· ' + v.errores.join('\n· '));
-    if (v.avisos && v.avisos.length) console.warn('Import con avisos:', v.avisos);
-
-    // Estado de carga (2.9): cubre la escritura de la importación, venga
-    // de un archivo, del backup automático o de deshacer la importación.
-    importando.value = true;
-    try {
-      const tables: TablaDatos[] = [
-        'productos',
-        'lotes',
-        'ventas',
-        'compras',
-        'ajustes',
-        'arqueos',
-        'movCaja',
-        'cierres',
-        'capital',
-        'retiros',
-        'socios',
-        'distribuciones',
-        'gastos',
-        'pasivos',
-        'auditorias',
-        'turnos',
-      ];
-      // Snapshot antes por si falla
-      const respaldo: Record<string, unknown[]> = {};
-      try {
-        for (const t of tables) respaldo[t] = await db.table(t).toArray();
-      } catch (e) {
-        console.warn('No pude tomar snapshot', e);
-      }
-
-      try {
-        // La cfg del archivo se sanea campo a campo y NUNCA trae pin ni
-        // pinActivo: el PIN de este teléfono se conserva siempre (1.2).
-        const { cfg: cfgSaneada, avisos: avisosCfg } = d.cfg
-          ? sanearCfgImportada(d.cfg)
-          : { cfg: {}, avisos: [] as string[] };
-        if (avisosCfg.length) console.warn('Import: ajustes ignorados:', avisosCfg);
-        const cfgFinal = { ...configStore.cfg, ...cfgSaneada };
-        await db.transaction('rw', [...tables, 'config', 'cambios'], async () => {
-          for (const t of tables) {
-            await db.table(t).clear();
-            if (Array.isArray(d[t])) await db.table(t).bulkPut(clean(d[t]));
-          }
-          if (d.cfg) await P(db.config, { key: 'cfg', value: cfgFinal });
-        });
-        // Object.assign IN-PLACE (no spread): mantener vivas las referencias capturadas
-        if (d.cfg) Object.assign(configStore.cfg, cfgSaneada);
-      } catch (err) {
-        try {
-          await db.transaction('rw', [...tables, 'cambios'], async () => {
-            for (const t of tables) {
-              await db.table(t).clear();
-              if (respaldo[t] && respaldo[t].length) await db.table(t).bulkPut(respaldo[t]);
-            }
-          });
-          throw new Error(
-            'Fallo la importacion (rollback aplicado): ' + (err instanceof Error ? err.message : String(err))
-          );
-        } catch {
-          throw new Error('Fallo la importacion Y el rollback: ' + (err instanceof Error ? err.message : String(err)));
-        }
-      }
-      // La cfg ya se fusionó (saneada, sin PIN) dentro de la transacción.
-      await recargarTodoStores();
-      // P1-B: pausar la sync tras restaurar (ver pausarSyncTrasRestaurar).
-      // Solo en éxito: si la importación falló y se hizo rollback, los
-      // datos son los de antes y no hay nada que proteger.
-      await pausarSyncTrasRestaurar();
-    } finally {
-      importando.value = false;
-    }
-  }
-
   async function onRestoreBackup(data: Respaldo) {
     try {
-      await importarData(data);
+      await importarData(data, importando);
       toastMsg('Backup restaurado. La sincronización quedó en pausa hasta que la reanudes desde «Nube y cuenta».');
     } catch (e) {
       toastMsg('Error restaurando: ' + (e instanceof Error ? e.message : String(e)), TOAST.BAD);
@@ -965,82 +363,11 @@ export const useBackupStore = defineStore('backup', () => {
         if (!ultimoBackup.value) return;
         const datos = await resolverDatosBackupAuto(ultimoBackup.value.value);
         if (!datos) return;
-        await importarData(datos);
+        await importarData(datos, importando);
         ui.ajustesAbierto = false;
         toastMsg('Backup restaurado. La sincronización quedó en pausa hasta que la reanudes desde «Nube y cuenta».');
       },
     });
-  }
-
-  /**
-   * Descifra el valor guardado de `backupAuto` (o de un `ultimoBackup`):
-   * - Sobre cifrado v2 → lo descifra (clave del dispositivo en silencio;
-   *   sobre `pin` sin clave de sesión → pide el PIN con un prompt).
-   * - Valor viejo en claro (de antes de P2-C) → se usa tal cual.
-   * Devuelve null si el usuario cancela o el descifrado falla: el
-   * respaldo NO se borra ni se modifica nunca por fallar al abrirlo.
-   */
-  async function resolverDatosBackupAuto(valor: unknown): Promise<Respaldo | null> {
-    if (!esSobreCifrado(valor)) return valor as Respaldo;
-    try {
-      return JSON.parse(await descifrarSobre(valor)) as Respaldo;
-    } catch (e) {
-      if (e instanceof ErrorClaveRespaldo && e.codigo === 'PIN_REQUERIDO') {
-        const pin = await ui.preguntar({
-          titulo: 'Respaldo cifrado con PIN',
-          msg: 'Este backup automático se cifró con tu PIN. Ingrésalo para restaurarlo.',
-          placeholder: 'PIN',
-          type: 'password',
-        });
-        if (!pin) {
-          toastMsg('Cancelado', TOAST.WARN);
-          return null;
-        }
-        try {
-          return JSON.parse(await descifrarSobre(valor, pin)) as Respaldo;
-        } catch (e2) {
-          toastMsg(e2 instanceof Error ? e2.message : 'No se pudo descifrar el respaldo', TOAST.BAD);
-          return null;
-        }
-      }
-      toastMsg(e instanceof Error ? e.message : 'No se pudo descifrar el respaldo', TOAST.BAD);
-      return null;
-    }
-  }
-
-  // ===== BACKUP AUTOMÁTICO LOCAL =====
-  /**
-   * Guarda el respaldo automático en IndexedDB, CIFRADO (sobre v2, ver
-   * `src/services/claveRespaldo.ts`). Si el cifrado falla, NO se guarda
-   * en claro: se registra el fallo como antes y el próximo disparo lo
-   * reintenta. Los registros viejos en claro se siguen leyendo al
-   * restaurar (`resolverDatosBackupAuto`).
-   */
-  async function backupAuto() {
-    try {
-      const data = await datosDeStores();
-      const sobre = await cifrarRespaldo(JSON.stringify(data));
-      await P(db.config, { key: 'backupAuto', value: sobre, fecha: new Date().toISOString() });
-    } catch (e) {
-      _backupFallos++;
-      console.error('backupAuto fallo (intento ' + _backupFallos + ')', e);
-    }
-  }
-
-  /** Programa el backup automático cada 2h mientras la app esté abierta. */
-  function iniciarBackupInterval() {
-    if (_backupIntervalTimer) clearInterval(_backupIntervalTimer);
-    _backupIntervalTimer = setInterval(
-      () => {
-        backupAuto().catch((e) => console.warn('backup interval', e));
-      },
-      2 * 60 * 60 * 1000
-    );
-  }
-
-  function detenerBackupInterval() {
-    if (_backupIntervalTimer) clearInterval(_backupIntervalTimer);
-    _backupIntervalTimer = null;
   }
 
   // ===== PRE-IMPORT SAFETY NET =====
@@ -1070,7 +397,7 @@ export const useBackupStore = defineStore('backup', () => {
           fmtFH(rec.fecha || '') +
           ')? Lo restaurado gana todos los conflictos y lo que ese respaldo no trae se borraría también en la nube y en el otro teléfono. Después de restaurar, la sincronización queda en pausa hasta que la reanudes desde «Nube y cuenta».',
         onOk: async () => {
-          await importarData(rec.value as Respaldo);
+          await importarData(rec.value as Respaldo, importando);
           toastMsg('Datos restaurados');
         },
       });
@@ -1141,7 +468,7 @@ export const useBackupStore = defineStore('backup', () => {
     triggerImport,
     onImportFile,
     ejecutarImport,
-    importarData,
+    importarData: (d: Respaldo) => importarData(d, importando),
     validarEsquema,
     resolverDatosBackupAuto,
     onRestoreBackup,
