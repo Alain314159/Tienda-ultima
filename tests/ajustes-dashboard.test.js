@@ -89,7 +89,6 @@ describe('AjustesModal: secciones', () => {
       'Ventas',
       'Notificaciones y alertas',
       'Datos y respaldos',
-      'Actualizaciones',
       'Sistema',
       'Zona peligrosa',
       'Información',

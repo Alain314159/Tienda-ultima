@@ -22,13 +22,13 @@ repartida en varios archivos; nunca en un solo documento.
 | [INSTALACION.md](INSTALACION.md) | Guía | Instalar la app como PWA desde el navegador o como APK en Android. |
 | [PREGUNTAS-FRECUENTES.md](PREGUNTAS-FRECUENTES.md) | Guía | Problemas comunes y sus soluciones. |
 | [SOLUCION-PROBLEMAS.md](SOLUCION-PROBLEMAS.md) | Guía | Síntoma → causa → arreglo, por área (ventas, sync, respaldos, reportes, instalación). |
-| [ACTUALIZACIONES.md](ACTUALIZACIONES.md) | Guía | Actualizaciones OTA manuales (sin Capgo Cloud): manifiesto y paquetes en GitHub Pages. |
+| [ACTUALIZACIONES.md](ACTUALIZACIONES.md) | Guía | Cómo se actualiza la app: PWA sola al recargar, APK por reinstalación manual desde GitHub Releases (Capgo eliminado el 2026-12-03). |
 
 ## Para quien desarrolla la app
 
 | Documento | Tipo | Qué cubre |
 | --- | --- | --- |
-| [DESARROLLO.md](DESARROLLO.md) | Guía | Flujo de trabajo, estructura de carpetas, FIFO, CI/CD, OTA y nube. Las tablas viven en `MODELO-DATOS.md`, los scripts en `CONFIGURACION.md` y los tests en `PRUEBAS.md`. |
+| [DESARROLLO.md](DESARROLLO.md) | Guía | Flujo de trabajo, estructura de carpetas, FIFO, CI/CD y nube. Las tablas viven en `MODELO-DATOS.md`, los scripts en `CONFIGURACION.md` y los tests en `PRUEBAS.md`. |
 | [CONFIGURACION.md](CONFIGURACION.md) | Referencia | Scripts de npm, variables de entorno, manifiesto PWA y Capacitor. |
 | [PRUEBAS.md](PRUEBAS.md) | Guía | Suites de tests, calidad y checklist manual de PWA. |
 | [ARQUITECTURA.md](ARQUITECTURA.md) | Explicación | Mapa general C4 (contexto y contenedores, diagramas Mermaid) y flujo de un dato de punta a punta. |

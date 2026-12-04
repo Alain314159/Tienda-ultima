@@ -1,7 +1,11 @@
 /**
  * Regresión de la estructura de AjustesModal tras la reorganización
  * (Tienda / Apariencia / Seguridad / Ventas / Notificaciones y alertas /
- * Datos y respaldos / Actualizaciones / Sistema / Zona peligrosa / Información).
+ * Datos y respaldos / Sistema / Zona peligrosa / Información).
+ *
+ * El grupo «Actualizaciones» se eliminó el 2026-12-03 con Capgo (oleada
+ * P0-5): la PWA se actualiza sola al recargar y el APK, reinstalando
+ * desde GitHub Releases.
  *
  * Cada test localiza una sección por su encabezado `.set-group` y recorre
  * sus hermanos siguientes hasta el próximo grupo: así se comprueba que cada
@@ -77,7 +81,7 @@ const UMBRALES = [
 ];
 
 describe('AjustesModal: estructura reorganizada', () => {
-  it('los diez grupos aparecen en el orden nuevo y no quedan los viejos', () => {
+  it('los nueve grupos aparecen en el orden nuevo y no quedan los viejos', () => {
     const w = montarAjustes();
     const grupos = w.findAll('.set-group').map((g) => g.text().trim());
     expect(grupos).toEqual([
@@ -87,7 +91,6 @@ describe('AjustesModal: estructura reorganizada', () => {
       'Ventas',
       'Notificaciones y alertas',
       'Datos y respaldos',
-      'Actualizaciones',
       'Sistema',
       'Zona peligrosa',
       'Información',
@@ -210,23 +213,21 @@ describe('AjustesModal: estructura reorganizada', () => {
     w.unmount();
   });
 
-  it('"Respaldo automático" está en Datos y respaldos y NO en Sistema ni Actualizaciones', () => {
+  it('"Respaldo automático" está en Datos y respaldos y NO en Sistema', () => {
     const w = montarAjustes();
     expect(textoSeccion(w, 'Datos y respaldos')).toContain('Respaldo automático');
     expect(textoSeccion(w, 'Sistema')).not.toContain('Respaldo automático');
-    expect(textoSeccion(w, 'Actualizaciones')).not.toContain('Respaldo automático');
     // Solo aparece una vez en todo el modal
     expect(w.text().match(/Respaldo automático/g)).toHaveLength(1);
     w.unmount();
   });
 
-  it('Actualizaciones contiene Buscar actualizaciones y Sistema el Estado del sistema', () => {
+  it('ya no existe el grupo Actualizaciones (Capgo eliminado) y Sistema sigue con Estado del sistema', () => {
     const w = montarAjustes();
-    expect(textoSeccion(w, 'Actualizaciones')).toContain('Buscar actualizaciones');
-    expect(textoSeccion(w, 'Actualizaciones')).toContain('Comprueba si hay una versión nueva');
-    expect(textoSeccion(w, 'Actualizaciones')).not.toContain('Estado del sistema');
+    const grupos = w.findAll('.set-group').map((g) => g.text().trim());
+    expect(grupos).not.toContain('Actualizaciones');
+    expect(w.text()).not.toContain('Buscar actualizaciones');
     expect(textoSeccion(w, 'Sistema')).toContain('Estado del sistema');
-    expect(textoSeccion(w, 'Sistema')).not.toContain('Buscar actualizaciones');
     w.unmount();
   });
 

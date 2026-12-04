@@ -20,19 +20,37 @@ después lo que ahorra toques cada día, y al final lo interno.
 >
 > **Decisión 2026-12-01: eliminar Capgo por completo de la app.** Capgo no
 > pudo verificar el pago (aviso del 2026-12-01) y la facturación no se puede
-> actualizar desde Cuba, así que no se paga Capgo: se elimina. Alcance:
-> dependencia `@capgo/capacitor-updater` 8.54.2 (`package.json`),
-> `src/sync/ota.ts` (usa `CapacitorUpdater`), config `CapacitorUpdater` en
-> `capacitor.config.json`, tests `tests/ota.test.js` y la sección OTA de
-> `tests/ui-transversal.test.js`, y la doc (`ACTUALIZACIONES.md`,
-> `CONFIGURACION.md`). **Consecuencia a decidir antes de hacerlo:** hoy el
-> plugin es el único mecanismo que descarga, verifica (SHA-256) y aplica el
-> bundle nuevo en el APK (la nube de Capgo no interviene: manifiesto y zips
-> viven en GitHub Pages). Sin él no hay OTA en Android salvo que se
-> construya un reemplazo; la PWA web seguiría actualizándose con el service
-> worker al recargar. La nota del `appId` que no coincide
-> (`com.tiendapro.tiendapro` frente a `com.tiendapro.app`) queda sin efecto
-> al eliminar el plugin.
+> actualizar desde Cuba, así que no se paga Capgo: se elimina. **HECHO el
+> 2026-12-03 (oleada P0-5, commit `chore(ota): eliminar Capgo por completo
+> (P0-5)`):** dependencia `@capgo/capacitor-updater` 8.54.2 eliminada de
+> `package.json` y `package-lock.json` (sin subir otras dependencias),
+> `src/sync/ota.ts` y `tests/ota.test.js` borrados, config
+> `CapacitorUpdater` quitada de `capacitor.config.json`, llamadas
+> eliminadas de `src/main.ts` (`inicializarOTA()`), `StatusPanel.vue`
+> (sección 1 entera) y `AjustesModal.vue` (grupo «Actualizaciones»),
+> sección OTA de `tests/ui-transversal.test.js` eliminada (se conserva el
+> test de GitHub/cierre de StatusPanel), `https://api.capgo.app` quitado
+> del CSP de `index.html`, paso OTA (`updates.json` + zip) y variables
+> `BUILD_VERSION`/`VITE_APP_BUILD` quitados de `deploy.yml` (el workflow
+> sigue: quality + e2e → build web/PWA + Pages → APK release firmado),
+> referencias en `android/` (`capacitor.build.gradle`,
+> `capacitor.settings.gradle`), campos `versionApp`/`versionPendiente` de
+> la config y declaración `VITE_APP_BUILD` de `src/env.d.ts` eliminados,
+> y doc actualizada (`ACTUALIZACIONES.md` reescrita: PWA se actualiza
+> sola con el service worker al recargar, APK por reinstalación manual
+> desde GitHub Releases; `CONFIGURACION.md`, `DESARROLLO.md`,
+> `docs/README.md`, `INSTALACION.md`, `RUEDAS-REINVENTADAS.md`). Sin
+> reemplazo OTA propio. La nota del `appId` que no coincide
+> (`com.tiendapro.tiendapro` frente a `com.tiendapro.app`) queda sin
+> efecto al eliminar el plugin.
+>
+> **Pendiente (no hecho en P0-5):** quitar `'unsafe-inline'` de
+> `style-src` en el CSP de `index.html`. Motivo exacto: no es trivial —
+> decenas de plantillas Vue usan atributos `style="..."` en línea
+> (`StatusPanel.vue`, `AjustesModal.vue`, `App.vue` y casi todas las
+> vistas); quitarlo rompería todos esos estilos y exigiría moverlos a
+> clases CSS, trabajo de otra oleada. `https://api.capgo.app` sí se quitó
+> de `connect-src` en P0-5.
 
 ## Estado de implementación
 
@@ -49,7 +67,7 @@ hace commit y push al final tras verificar).
 - 1.9 Mínimo 100 000 iteraciones PBKDF2 al importar; 5 intentos de contraseña y espera de 1 min: HECHO.
 - 1.10 Cerrar sesión borra datos locales: HECHO la función (`salirDeNube` con `borrarDatosLocales`) y HECHO el diálogo de confirmación + PIN en CuentaNube.vue (oleada 2): el PIN protege el botón de borrar en sí, no solo la entrada al diálogo; cancelar o PIN incorrecto no borra nada. Tests en `tests/cuenta-nube-salir.test.js` (8 tests).
 - 1.11 Export plano sin hash del PIN; `window.__app`/`Log` solo en DEV (falta `window.db`, que se pone en db.ts — oleada 2); Eruda eliminada; CSP sin jsdelivr y con supabase.co + Google; logs redactados: HECHO (salvo cifrado en reposo, pendiente con plan).
-- Capgo `appId`: VERIFICADO que no coincide (`com.tiendapro.tiendapro` en el plugin frente a `com.tiendapro.app` de la app); NO cambiado por no poder verificar cuál es el correcto en el panel de Capgo.
+- Capgo `appId`: SIN EFECTO desde el 2026-12-03 (oleada P0-5): el plugin se eliminó por completo, así que la discrepancia (`com.tiendapro.tiendapro` en el plugin frente a `com.tiendapro.app` de la app) ya no existe.
 - 2.1 Buscador que no se cierra al añadir: HECHO, y REVERTIDO 2026-12-01 por petición del usuario: al seleccionar un producto la búsqueda se cierra y se limpia el texto.
 - 2.2 Confirmar pago valida lo recibido siempre (campo «Dinero recibido» visible): HECHO, y CAMBIADO 2026-12-01 por petición del usuario: el recibido es opcional; vacío = pago exacto, sin vuelto. Si se escribe un monto menor que el total, sigue pidiendo confirmación de falta.
 - 2.3 «Limpiar carrito» y × de línea con confirmación: HECHO.

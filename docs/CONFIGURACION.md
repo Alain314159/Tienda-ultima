@@ -38,7 +38,6 @@ La fuente de verdad de la versión es también `package.json`.
 | Variable | Dónde se define | Para qué |
 | --- | --- | --- |
 | `VITE_GITHUB_TOKEN` | `.env.local` (nunca commitear; ver `.env.example`) | Token de solo lectura de GitHub, opcional, para el panel de estado (commits y runs de CI). Sin token, esa sección queda deshabilitada. |
-| `VITE_APP_BUILD` | La inyecta la CI (`deploy.yml`, `BUILD_VERSION` = versión de `package.json` + sha corto) | Identifica el build activo (la OTA la usa como versión activa inicial). En local no existe. |
 | `TIENDA_KEYSTORE`, `TIENDA_STORE_PASS`, `TIENDA_KEY_ALIAS`, `TIENDA_KEY_PASS` | Entorno local | Keystore del APK firmado (`npm run apk:release`). En CI viven como secrets de GitHub Actions. Sin ellas, `assembleRelease` cae a firma debug. |
 
 El archivo `.env` **no debe** estar en el repositorio (fue purgado del historial el 2026-11-28). Solo `.env.example` vive en el repo.
@@ -46,4 +45,4 @@ El archivo `.env` **no debe** estar en el repositorio (fue purgado del historial
 ## Manifiesto PWA y Capacitor
 
 - **Manifiesto PWA:** se genera en `vite.config.ts` (`VitePWA`): nombre «Tienda Pro», `theme_color #2196F3`, `display: standalone`, orientación portrait, `scope` y `start_url` `/Tienda-ultima/`, iconos 192/512 (el de 512 también como `maskable`). Base: `/Tienda-ultima/` en web, `./` en Capacitor.
-- **Capacitor** (`capacitor.config.json`): `appId com.tiendapro.app`, `webDir dist`, esquema Android `https`, SplashScreen y StatusBar en azul `#2196F3`, plugin `@capgo/capacitor-updater` en modo manual (`autoUpdate: false`, sin Capgo Cloud; detalle en [ACTUALIZACIONES.md](ACTUALIZACIONES.md)).
+- **Capacitor** (`capacitor.config.json`): `appId com.tiendapro.app`, `webDir dist`, esquema Android `https`, SplashScreen y StatusBar en azul `#2196F3`. Sin plugin de actualizaciones: Capgo se eliminó por completo el 2026-12-03 (detalle en [ACTUALIZACIONES.md](ACTUALIZACIONES.md)).

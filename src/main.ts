@@ -8,7 +8,6 @@ import { Capacitor } from '@capacitor/core';
 import { App as CapApp } from '@capacitor/app';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import { SplashScreen } from '@capacitor/splash-screen';
-import { inicializarOTA } from './sync/ota';
 import { Autosave } from './services/autosave';
 import { Log } from './services/logger';
 import { db } from './db';
@@ -63,8 +62,6 @@ setTimeout(() => {
 // Botón back usando el store de UI (sin acoplarse a App.vue)
 // ============================================================
 if (Capacitor.isNativePlatform()) {
-  void inicializarOTA();
-
   StatusBar.setStyle({ style: Style.Dark }).catch(() => {});
   StatusBar.setBackgroundColor({ color: '#2196F3' }).catch(() => {});
   StatusBar.setOverlaysWebView({ overlay: false }).catch(() => {});

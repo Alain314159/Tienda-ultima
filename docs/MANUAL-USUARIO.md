@@ -281,13 +281,9 @@ Los ajustes están agrupados así, en este orden:
 - **Respaldo automático:** botón **Abrir** para ver y configurar el autosave.
 - **Almacenamiento local:** uso de disco (cuánto llevas usado de la cuota), porcentaje y si el almacenamiento es persistente; en web, si no es persistente, hay un botón para solicitarlo.
 
-### Actualizaciones
-
-- **Buscar actualizaciones:** botón **Buscar**. Comprueba si hay una versión nueva y, si la hay, la descarga para aplicarla al reiniciar (ver abajo).
-
 ### Sistema
 
-- **Estado del sistema:** botón **Abrir**. Muestra la versión instalada, la actualización pendiente si la hay, y los datos del paquete (ver [ACTUALIZACIONES.md](ACTUALIZACIONES.md)).
+- **Estado del sistema:** botón **Abrir**. Muestra la actividad en GitHub y las notificaciones (ver [ACTUALIZACIONES.md](ACTUALIZACIONES.md)).
 - Si otra pestaña de Tienda Pro está abierta, aparece un aviso para cerrarla y evitar conflictos de datos.
 
 ### Zona peligrosa
@@ -300,11 +296,8 @@ Los ajustes están agrupados así, en este orden:
 
 ### Actualizaciones de la app
 
-La app instalada (APK) se actualiza sola al abrirla con internet, sin reinstalarla. Si quieres comprobarlo a mano, usa **Ajustes → Actualizaciones → Buscar actualizaciones** o el botón **Buscar actualización ahora** de **Estado del sistema**. Lo que puede decirte:
-
-- **«Ya tienes la última versión»:** no hay nada nuevo.
-- **«Actualización lista: se aplicará al reiniciar»:** se descargó una versión nueva. Toca **Reiniciar ahora** (o cierra y abre la app) para aplicarla.
-- **«Sin conexión: no se pudo comprobar»:** sin internet no se comprueba nada y la app sigue con su versión.
-- **«En web, las actualizaciones llegan al recargar»:** estás en la versión del navegador; recarga la página.
-
-En **Estado del sistema** se ve la **Versión instalada** y, si la hay, la **Actualización pendiente**. Los cambios que tocan lo nativo (permisos, icono, nombre) siguen exigiendo instalar un APK nuevo. Detalle completo en [ACTUALIZACIONES.md](ACTUALIZACIONES.md).
+La PWA (web) se actualiza sola al recargar: el service worker trae la
+última versión publicada. El APK instalado **no** se actualiza solo: hay
+que descargar el APK nuevo desde GitHub Releases e instalarlo encima
+del anterior (los datos locales no se pierden). Detalle completo en
+[ACTUALIZACIONES.md](ACTUALIZACIONES.md).

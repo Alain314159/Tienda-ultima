@@ -350,7 +350,7 @@ negocio_. Las opciones cubren partes:
 | ---------------------------------- | ---------------------------------------------- | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | **loglevel + plugin-prefix**       | Niveles y consola                              | 1 KB; estándar de facto                                       | No persiste nada; habría que escribir igualmente el transporte a archivo                              |
 | **consola** (equipo Nuxt)          | Formato bonito, tags                           | DX agradable                                                  | Pensada para dev-time, no para persistir en dispositivo                                               |
-| **@capgo/capacitor-logger**        | Escritura nativa                               | Integración Capgo (ya usan `@capgo/capacitor-updater`)        | Joven; no captura console por sí sola                                                                 |
+| **@capgo/capacitor-logger**        | Escritura nativa                               | Integración Capgo (ya no se usa: el updater se eliminó el 2026-12-03) | Joven; no captura console por sí sola                                                                 |
 | **Sentry / Capgo crash reporting** | Errores en producción, stacktraces, sourcemaps | Estándar de industria; liberaría ~80 líneas de captura global | Servicio externo (coste/privacidad); offline-first requiere SDK con cola (lo tienen, pero añade peso) |
 
 **Recomendación:** mantener el logger propio (está bien aislado y es offline).

@@ -27,7 +27,7 @@ Ejecutar en cada versión, con la app instalada desde el APK o la demo:
 1. **Instalar:** la app se instala y abre en modo standalone (sin barra del navegador).
 2. **Modo avión:** con el avión activado, la app abre y se puede vender, comprar y hacer el cuadre; los datos se guardan en local.
 3. **Recargar:** tras recargar en modo avión, los datos siguen ahí (IndexedDB).
-4. **Actualizar:** con internet, «Buscar actualizaciones» (Ajustes) descarga la nueva versión y, tras reiniciar, la versión cambia.
+4. **Actualizar (PWA):** con internet, al recargar llega la última versión publicada (service worker). El APK no se actualiza solo: se reinstala desde GitHub Releases.
 5. **Exportar/importar:** exportar un respaldo (plano y cifrado) y restaurarlo en el mismo teléfono; los totales coinciden.
 6. **Sync:** abrir un turno en un teléfono y verlo en el otro (nube y WiFi).
 
