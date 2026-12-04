@@ -402,20 +402,6 @@
           Abrir
         </button>
       </div>
-      <div class="set-row">
-        <span class="lbl"><icon name="key" :size="18"></icon> Generador de claves Premium</span>
-        <button
-          class="btn ghost"
-          style="width: auto; margin: 0; padding: 0.4rem 0.7rem; font-size: 0.72rem"
-          @click="abrirGeneradorClaves"
-        >
-          Abrir
-        </button>
-      </div>
-      <div style="font-size: 0.72rem; color: var(--mut); margin-top: 0.2rem; margin-bottom: 0.5rem">
-        Crea claves de licencia Premium (50 USD, de por vida) con tu secreto, sin internet y sin Muse. Si pierdes
-        el archivo, siempre está aquí.
-      </div>
       <div
         v-if="otraPestana"
         class="set-row"
@@ -562,11 +548,6 @@ watch(
 // ===== CONFIG =====
 function guardarCfg() {
   return configStore.guardarCfg();
-}
-
-/** Abre el generador de claves Premium (página estática en public/). */
-function abrirGeneradorClaves() {
-  window.open(`${import.meta.env.BASE_URL}generador-clave.html`, '_blank');
 }
 
 function cambiarEscalaFont(delta: number) {

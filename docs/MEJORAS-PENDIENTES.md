@@ -99,6 +99,12 @@ hace commit y push al final tras verificar).
 
 **Verificación final del coordinador (2026-11-28):** typecheck OK, lint OK, build OK, suite Vitest completa **80 archivos, 912 tests, todos pasan** (socios-ui 16/16 en aislamiento), smoke en Chromium real **16/16 TODO OK**. Sin commit ni push (lo hace el padre).
 
+**Oleada P0-1 — Generador de claves Premium fuera del repo personal (2026-12-03): HECHO.**
+
+- El generador de claves Premium NO pertenece al repo personal: es la llave maestra de licencias Premium, se servía con la PWA en el mismo origen y con «Recordar» guardaba el secreto en claro en `localStorage`. Eliminado: `public/generador-clave.html` borrado, y su botón/enlace (`AjustesModal.vue`, sección Sistema) y la función `abrirGeneradorClaves` eliminados. El generador vive solo en el repo comercial (`tienda-pro-premium`, `scripts/generador-clave.html`).
+- Suite roja del commit `a398b51` (1059/1061) reparada: `tests/guarda-secretos.test.js:72` fallaba por el literal en `public/generador-clave.html:85` (nombre de clave de `localStorage`, no el secreto en sí, pero el test lo prohíbe); `tests/appicon.test.js` fallaba porque `AjustesModal.vue:406` usaba `<icon name="key">` sin registrar `Key` de `@lucide/vue` en `AppIcon.vue`. El icono `key` queda registrado en `AppIcon.vue` aunque el botón desaparezca, por si se usa en el futuro.
+- Verificación: typecheck OK, lint OK, suite Vitest completa **97 archivos, 1060 tests, todos pasan** (commit «fix: eliminar generador de claves Premium del repo personal y registrar icono key», HEAD de `main`).
+
 ---
 
 ## 1. Seguridad y no perder dinero
