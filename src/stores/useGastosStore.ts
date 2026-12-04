@@ -87,7 +87,7 @@ export const useGastosStore = defineStore('gastos', () => {
       // El espejo en movCaja debe morir con el gasto: si sobrevive, saldoCaja
       // lo sigue restando mientras el libro diario lo excluye (movIdsDeGastos
       // solo contiene gastos vivos) → descuadre permanente libro vs sistema.
-      await db.transaction('rw', db.gastos, db.movCaja, async () => {
+      await db.transaction('rw', db.gastos, db.movCaja, db.cambios, async () => {
         await db.gastos.delete(gastoId);
         if (gasto?.movId) await db.movCaja.delete(gasto.movId);
       });

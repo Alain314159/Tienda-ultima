@@ -2,7 +2,7 @@
 
 > **Lector:** quien mantiene la app o su asistente de IA ·
 > **Tipo:** guía · **Versión de la app:** la vigente en `package.json` ·
-> **Última revisión:** 2026-11-28 · **Estado:** vigente
+> **Última revisión:** 2026-12-03 · **Estado:** vigente
 
 Tienda Pro guarda todo en el teléfono y funciona sin internet. La sincronización es **opcional** y sirve para tener los mismos datos en varios teléfonos. Sin sincronización la app sigue funcionando al 100% con los datos locales: nada deja de funcionar, solo que cada teléfono tiene sus propios datos. Hay dos formas, que se pueden usar juntas o por separado:
 
@@ -44,6 +44,12 @@ La nube es un proyecto de Supabase del dueño de la app (`chstqhjoizljlpgehdkn`)
 3. La pantalla muestra «Sesión iniciada como tu-correo@…» y el estado de la sincronización.
 
 La primera sincronización envía el **estado completo** del teléfono a la nube. Después, solo viajan los cambios nuevos, en lotes de hasta 500 filas.
+
+### Registro de cambios: atómico con la escritura
+
+Cada alta, modificación o borrado deja su entrada en la tabla interna `cambios` **en la misma transacción** que la fila: la venta, la compra, el ajuste, el gasto y demás escrituras incluyen `cambios` en el alcance de su transacción, así que la entrada nace o se deshace con la fila. Si la entrada no se puede escribir (por ejemplo, sin espacio), la operación entera se deshace y la app avisa: una venta guardada sin entrada no volvería a subirse nunca, porque el envío incremental solo lee `cambios`.
+
+Al arrancar, la app pasa un **reconciliador** que busca filas guardadas sin entrada en `cambios` (de antes de este mecanismo, o de un fallo al registrar) y les crea la suya, con la fecha propia de la fila. Es idempotente: una fila que ya tiene entrada no se toca, y correrlo dos veces no duplica nada. Así ninguna venta queda fuera de la sincronización por haberse guardado sin registrar.
 
 ### Estado de sincronización
 
@@ -120,7 +126,8 @@ El código de la sala es el mismo código de emparejamiento de siempre: sin él 
 | Archivo | Papel |
 | --- | --- |
 | `tipos.ts` | `TABLAS_SINCRONIZABLES` (16), `Cambio`, `Descarte`, `RegistroSync` |
-| `seguimiento.ts` | Registra cada alta/modificación/borrado en la tabla `cambios` |
+| `seguimiento.ts` | Registra cada alta/modificación/borrado en la tabla `cambios`, en la misma transacción que la escritura |
+| `reconciliador.ts` | Al arrancar, registra las entradas que faltan para filas guardadas sin entrada en `cambios` (idempotente) |
 | `motor.ts` | Aplica filas remotas; regla de conflicto `ganaRemoto(ts, dispositivo)`; guarda los perdedores en `descartes` |
 | `nube.ts` | Cliente Supabase: `sync_empujar` / `sync_tirar`, sesión de Google, deep link `tiendapro://auth` |
 | `config.ts` | URL del proyecto Supabase y clave pública |

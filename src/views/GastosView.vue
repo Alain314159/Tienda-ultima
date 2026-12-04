@@ -212,7 +212,7 @@ async function guardarGasto() {
   if (f.editId) {
     const o = gastosStore.gastos.find((x) => x.id === f.editId);
     if (!o) return;
-    await db.transaction('rw', db.gastos, db.movCaja, async () => {
+    await db.transaction('rw', db.gastos, db.movCaja, db.cambios, async () => {
       let movId: string | null = o.movId || null;
       if (f.saleDeCaja && movId) {
         await P(db.movCaja, {
@@ -253,7 +253,7 @@ async function guardarGasto() {
   } else {
     const id = genId('g');
     let movId: string | null = null;
-    await db.transaction('rw', db.gastos, db.movCaja, async () => {
+    await db.transaction('rw', db.gastos, db.movCaja, db.cambios, async () => {
       if (f.saleDeCaja) {
         movId = genId('mc');
         await P(db.movCaja, {
@@ -311,7 +311,7 @@ function eliminarGasto(id: string) {
       titulo: 'Eliminar gasto',
       msg: 'Eliminar "' + g.concepto + '" por ' + fmt(g.monto) + '?',
       onOk: async () => {
-        await db.transaction('rw', db.gastos, db.movCaja, async () => {
+        await db.transaction('rw', db.gastos, db.movCaja, db.cambios, async () => {
           await db.gastos.delete(id);
           if (g.movId) await db.movCaja.delete(g.movId);
         });

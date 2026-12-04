@@ -848,7 +848,7 @@ export const useBackupStore = defineStore('backup', () => {
           : { cfg: {}, avisos: [] as string[] };
         if (avisosCfg.length) console.warn('Import: ajustes ignorados:', avisosCfg);
         const cfgFinal = { ...configStore.cfg, ...cfgSaneada };
-        await db.transaction('rw', [...tables, 'config'], async () => {
+        await db.transaction('rw', [...tables, 'config', 'cambios'], async () => {
           for (const t of tables) {
             await db.table(t).clear();
             if (Array.isArray(d[t])) await db.table(t).bulkPut(clean(d[t]));
@@ -859,7 +859,7 @@ export const useBackupStore = defineStore('backup', () => {
         if (d.cfg) Object.assign(configStore.cfg, cfgSaneada);
       } catch (err) {
         try {
-          await db.transaction('rw', tables, async () => {
+          await db.transaction('rw', [...tables, 'cambios'], async () => {
             for (const t of tables) {
               await db.table(t).clear();
               if (respaldo[t] && respaldo[t].length) await db.table(t).bulkPut(respaldo[t]);
@@ -995,7 +995,7 @@ export const useBackupStore = defineStore('backup', () => {
                 'pasivos',
                 'turnos',
               ];
-              await db.transaction('rw', tables.concat(['config']), async () => {
+              await db.transaction('rw', tables.concat(['config', 'cambios']), async () => {
                 for (const t of tables) await db.table(t).clear();
                 await db.config.clear();
               });

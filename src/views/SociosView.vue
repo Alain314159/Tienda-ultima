@@ -330,7 +330,11 @@ function asignarAportesViejos() {
     onOk: async () => {
       try {
         const actualizados = sinAsignar.map((x) => ({ ...x, socioId: sid }));
-        await db.capital.bulkPut(actualizados.map((x) => clean(x)));
+        // Las entradas en `cambios` nacen en la misma transacción que las
+        // filas (P1-1): sin `cambios` en el alcance, la asignación no viajaría.
+        await db.transaction('rw', db.capital, db.cambios, () =>
+          db.capital.bulkPut(actualizados.map((x) => clean(x)))
+        );
         await recargarStores('capital');
         migrarSocioId.value = '';
         toastMsg(`Asignados ${actualizados.length} aportes`);

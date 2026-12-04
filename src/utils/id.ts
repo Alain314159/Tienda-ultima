@@ -2,6 +2,7 @@
  * Generación de IDs únicos y helpers de persistencia.
  */
 import type { Table } from 'dexie';
+import { ES_SYNC } from '../sync/tipos';
 
 const ABC36 = '0123456789abcdefghijklmnopqrstuvwxyz';
 
@@ -60,5 +61,31 @@ export const clean = <T>(obj: T): T => {
   }
 };
 
-/** Put helper: guarda un objeto limpio en la tabla. */
-export const P = <T>(table: Table<T, string>, obj: T): Promise<unknown> => table.put(clean(obj));
+/**
+ * Put helper: guarda un objeto limpio en la tabla.
+ *
+ * En una tabla sincronizable la escritura va en una transacción que incluye
+ * `cambios`: el gancho de seguimiento (ver `sync/seguimiento.ts`) solo puede
+ * escribir la entrada en la MISMA transacción de IndexedDB si `cambios`
+ * está en su alcance; si no, la entrada cae al rescate aparte (otra
+ * transacción, sin await) y una venta guardada puede no volver a subirse
+ * nunca. Dentro de una transacción exterior que ya incluya `cambios`,
+ * Dexie reutiliza la exterior (el alcance pedido es subconjunto); si la
+ * exterior NO incluye `cambios`, Dexie rechaza con SubTransaction a
+ * propósito: eso es un alcance sin actualizar, no algo que tragar en
+ * silencio. Las tablas que no viajan (`config`, `asientos`) hacen el put
+ * directo de siempre.
+ */
+export const P = <T>(table: Table<T, string>, obj: T): Promise<unknown> => {
+  const limpio = clean(obj);
+  if (!ES_SYNC.has(table.name)) return table.put(limpio);
+  let cambios: Table<unknown, number>;
+  try {
+    cambios = table.db.table('cambios');
+  } catch {
+    // Base sin tabla `cambios`: la escritura sigue; el reconciliador de
+    // arranque (`sync/reconciliador.ts`) recupera la entrada que falta.
+    return table.put(limpio);
+  }
+  return table.db.transaction('rw', [table, cambios], () => table.put(limpio));
+};

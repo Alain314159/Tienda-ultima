@@ -359,7 +359,7 @@ async function registrarAjusteEnBD() {
       lotesUsados: res.lotesUsados,
     };
     await db
-      .transaction('rw', db.ajustes, db.lotes, async () => {
+      .transaction('rw', db.ajustes, db.lotes, db.cambios, async () => {
         await P(db.ajustes, aj);
         // Consumo con lectura FRESCA de la BD + validación de sobreventa
         // (antes: lote reactivo obsoleto → bulkPut pisaba ventas de otra
@@ -396,7 +396,7 @@ async function registrarAjusteEnBD() {
       costo: cs,
       fecha: aj.fecha,
     };
-    await db.transaction('rw', db.ajustes, db.lotes, async () => {
+    await db.transaction('rw', db.ajustes, db.lotes, db.cambios, async () => {
       await P(db.ajustes, aj);
       await P(db.lotes, lote);
     });

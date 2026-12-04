@@ -3,9 +3,25 @@
  *
  * Registra en la tabla `cambios` cada alta, modificación y borrado de las
  * tablas sincronizables, sin tocar los stores. Los ganchos de Dexie corren
- * dentro de la misma transacción que la escritura, así que no puede haber un
- * cambio sin su entrada. Un borrado deja una lápida (`tipo: 'delete'`): sin
- * ella el otro dispositivo nunca se enteraría y la fila resucitaría al sincronizar.
+ * dentro de la misma transacción que la escritura, pero la entrada solo
+ * puede escribirse en esa misma transacción si `cambios` está en su
+ * alcance: IndexedDB no deja abrir un almacén fuera del alcance con el
+ * que se creó la transacción. Por eso TODA escritura de negocio va en una
+ * transacción que incluye `cambios` (el helper `P()` lo hace solo para las
+ * tablas que viajan; las transacciones explícitas lo llevan en su alcance):
+ * la entrada nace atómica con la fila — si la escritura se deshace, se
+ * deshace también su entrada, y si la entrada falla (p. ej. cuota), la
+ * escritura se deshace con ella en vez de quedar guardada sin registrar.
+ *
+ * Un borrado deja una lápida (`tipo: 'delete'`): sin ella el otro
+ * dispositivo nunca se enteraría y la fila resucitaría al sincronizar.
+ *
+ * Último recurso: una escritura que llegue con `cambios` fuera de alcance
+ * (código futuro, consola) registra su entrada en una transacción aparte
+ * (`rescates`, contado en `Seguimiento.rescates`); si también esa falla,
+ * solo queda el error en el log y la fila huérfana la recupera el
+ * reconciliador de arranque (`sync/reconciliador.ts`). El camino feliz de
+ * la app nunca depende de ese rescate.
  *
  * Marca lógica: `ahora()` devuelve siempre «hora del reloj» o «última marca
  * vista + 1», el mayor de los dos. Así un teléfono con el reloj atrasado no
@@ -39,6 +55,13 @@ function leerDispositivo(): string {
 export interface Seguimiento {
   /** Identificador estable de este dispositivo (decide los empates). */
   readonly idDispositivo: string;
+  /**
+   * Veces que el registro de un cambio cayó al rescate aparte (transacción
+   * separada) porque `cambios` no estaba en el alcance de la escritura.
+   * En el camino feliz de la app es 0: toda escritura de negocio incluye
+   * `cambios` en su transacción. Si crece, hay un alcance sin actualizar.
+   */
+  readonly rescates: number;
   /** Marca lógica para un cambio nuevo: estrictamente creciente. */
   ahora(): number;
   /** Da a conocer una marca remota para que la siguiente marca local la supere. */
@@ -65,6 +88,8 @@ export function instalarSeguimiento(db: Dexie, opciones: { dispositivo?: string 
   let reloj = 0;
   // > 0 mientras se aplican filas remotas: esos escritos no deben volver a propagarse.
   let saltando = 0;
+  // Rescates aparte usados desde que se instaló el seguimiento (ver registrar).
+  let rescates = 0;
 
   function ahora(): number {
     reloj = Math.max(Date.now(), reloj + 1);
@@ -84,8 +109,11 @@ export function instalarSeguimiento(db: Dexie, opciones: { dispositivo?: string 
     // el almacén (sin pasar por Table) porque el gancho no admite abrir tablas
     // fuera del alcance de la transacción.
     const aparte = (): void => {
-      // Fuera de la transacción en curso y sin esperarla: la nueva espera a que
-      // termine la otra, así que ninguna bloquea a la otra.
+      // Último recurso, fuera de la transacción en curso y sin esperarla: la
+      // nueva espera a que termine la otra, así que ninguna bloquea a la otra.
+      // Solo llega aquí una escritura con `cambios` fuera de alcance; el
+      // camino feliz de la app no pasa por aquí (ver cabecera del archivo).
+      rescates++;
       try {
         Dexie.ignoreTransaction(() => db.transaction('rw', ['cambios'], () => cambios().add(entrada))).catch(
           (e: unknown) => {
@@ -97,15 +125,23 @@ export function instalarSeguimiento(db: Dexie, opciones: { dispositivo?: string 
       }
     };
 
-    try {
-      const peticion = trans.idbtrans.objectStore('cambios').add(entrada);
-      // Un fallo de la entrada no debe deshacer la escritura del usuario.
-      peticion.onerror = (evento) => {
-        evento.preventDefault();
-        aparte();
-      };
-    } catch {
+    if (!trans.idbtrans) {
       aparte();
+      return;
+    }
+    try {
+      // Sin preventDefault ni rescate: si la entrada falla (p. ej. cuota),
+      // el error aborta la transacción y la escritura se deshace con ella.
+      // Una venta guardada sin entrada no vuelve a subirse nunca; una venta
+      // deshecha se puede reintentar. El fallo se propaga a quien llamó.
+      trans.idbtrans.objectStore('cambios').add(entrada);
+    } catch (e) {
+      // NotFoundError = `cambios` fuera del alcance de esta transacción:
+      // último recurso aparte. Cualquier otro fallo (cuota, transacción
+      // inactiva) se propaga y deshace la escritura: tragarlo dejaría la
+      // fila guardada como «sincronizada» sin entrada que la suba.
+      if (e instanceof DOMException && e.name === 'NotFoundError') aparte();
+      else throw e;
     }
   }
 
@@ -125,6 +161,9 @@ export function instalarSeguimiento(db: Dexie, opciones: { dispositivo?: string 
 
   const seg: Seguimiento = {
     idDispositivo,
+    get rescates() {
+      return rescates;
+    },
     ahora,
     ver,
     async sinRegistrar<T>(fn: () => Promise<T>): Promise<T> {

@@ -217,7 +217,7 @@ export const useCapitalStore = defineStore('capital', () => {
     const max = tipo === 'capital' ? capitalDisponible.value : gananciaDisponible.value;
     if (monto > max + 0.01) throw new Error(`Máximo ${m(max)}`);
 
-    await db.transaction('rw', db.retiros, async () => {
+    await db.transaction('rw', db.retiros, db.cambios, async () => {
       // Retiros FRESCOS: lo que la otra pestaña retiró después del snapshot
       const frescos = await db.retiros.toArray();
       const yaRetirado = m(
@@ -291,7 +291,7 @@ export const useCapitalStore = defineStore('capital', () => {
     if (!isFinite(monto) || monto <= 0) throw new Error('Monto inválido');
 
     let repartido = 0;
-    await db.transaction('rw', db.distribuciones, db.retiros, db.socios, async () => {
+    await db.transaction('rw', db.distribuciones, db.retiros, db.socios, db.cambios, async () => {
       // Socios FRESCOS: otra pestaña pudo editar porcentajes/activo
       const sociosFrescos = (await db.socios.toArray()).filter((s) => s && s.activo !== false);
       if (!sociosFrescos.length) throw new Error('Sin socios activos');
@@ -346,7 +346,7 @@ export const useCapitalStore = defineStore('capital', () => {
     const s = socios.value.find((x) => x.id === id);
     if (!s) throw new Error('Socio no encontrado');
     const aporte = n(s.aporte);
-    await db.transaction('rw', db.socios, db.capital, async () => {
+    await db.transaction('rw', db.socios, db.capital, db.cambios, async () => {
       if (aporte > 0)
         await P(db.capital, {
           id: genId('k'),

@@ -270,7 +270,7 @@ export const useVentasStore = defineStore('ventas', () => {
     v.anulada = true;
 
     try {
-      await db.transaction('rw', db.ventas, db.lotes, async () => {
+      await db.transaction('rw', db.ventas, db.lotes, db.cambios, async () => {
         // Lectura FRESCA de la BD: la venta pudo cambiar en otra pestaña
         // (ítem anulado, anulación total) y escribir el objeto obsoleto
         // pisaba esos cambios (last-writer-wins)
@@ -311,7 +311,7 @@ export const useVentasStore = defineStore('ventas', () => {
     item.anulado = true;
 
     try {
-      await db.transaction('rw', db.ventas, db.lotes, async () => {
+      await db.transaction('rw', db.ventas, db.lotes, db.cambios, async () => {
         // Lectura FRESCA: el objeto reactivo pudo quedar obsoleto (otra
         // pestaña anuló el ítem o la venta completa) y escribirlo tal cual
         // reviviría ítems ya anulados → stock restaurado dos veces

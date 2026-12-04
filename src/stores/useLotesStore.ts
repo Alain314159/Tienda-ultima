@@ -140,7 +140,10 @@ export const useLotesStore = defineStore('lotes', () => {
         throw new Error('No se puede eliminar: el lote tiene ventas registradas');
       }
 
-      await db.lotes.delete(loteId);
+      // La lápida del borrado nace en la misma transacción que el borrado
+      // (P1-1): sin `cambios` en el alcance, el otro teléfono nunca se
+      // enteraría y el lote resucitaría al sincronizar.
+      await db.transaction('rw', db.lotes, db.cambios, () => db.lotes.delete(loteId));
       await cargarLotes();
     } catch (e) {
       console.error('Error eliminando lote:', e);
@@ -153,7 +156,9 @@ export const useLotesStore = defineStore('lotes', () => {
    */
   async function actualizarLotesBatch(lotesActualizados: Lote[]) {
     try {
-      await db.lotes.bulkPut(lotesActualizados);
+      // Igual que eliminarLote: las entradas en `cambios` nacen en la misma
+      // transacción que las filas (P1-1).
+      await db.transaction('rw', db.lotes, db.cambios, () => db.lotes.bulkPut(lotesActualizados));
       await cargarLotes();
     } catch (e) {
       console.error('Error actualizando lotes:', e);

@@ -313,7 +313,7 @@ function eliminarCompra(id: string) {
       msg: '¿Eliminar compra de ' + (c?.productoNombre || '') + '?',
       onOk: async () => {
         try {
-          await db.transaction('rw', db.compras, db.lotes, async () => {
+          await db.transaction('rw', db.compras, db.lotes, db.cambios, async () => {
             // Revalidación CONTRA LA BD dentro de la transacción: el check
             // reactivo (loteSinVentas) corrió antes del modal y una venta en
             // otra pestaña pudo consumir el lote mientras tanto → lotes
@@ -358,7 +358,7 @@ async function guardarCompra() {
     guardandoCompra.value = true;
     try {
       if (f.editId) {
-        await db.transaction('rw', db.compras, db.lotes, async () => {
+        await db.transaction('rw', db.compras, db.lotes, db.cambios, async () => {
           // Lectura FRESCA de compra y lote: validar contra el store reactivo
           // FUERA de la transacción permitía editar un lote ya vendido en
           // otra pestaña, y el spread del lote obsoleto PISABA su
@@ -409,7 +409,7 @@ async function guardarCompra() {
           costo,
           fecha: compra.fecha,
         };
-        await db.transaction('rw', db.compras, db.lotes, async () => {
+        await db.transaction('rw', db.compras, db.lotes, db.cambios, async () => {
           await P(db.compras, compra as import('../types').Compra);
           await P(db.lotes, lote);
         });

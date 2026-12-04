@@ -495,7 +495,11 @@ function seleccionar(e: Event): void {
 
 async function restaurar(d: Descarte): Promise<void> {
   const datos = d.datos as Record<string, unknown>;
-  await db.table(d.tabla).put({ ...datos, id: d.registroId });
+  // Restaurar una versión es una escritura local: su entrada en `cambios`
+  // nace en la misma transacción que la fila (P1-1), para que viaje.
+  await db.transaction('rw', db.table(d.tabla), db.cambios, () =>
+    db.table(d.tabla).put({ ...datos, id: d.registroId })
+  );
   await db.descartes.delete(d.id as number);
   await recargarTodoStores();
   descartes.value = await db.descartes.orderBy('id').reverse().limit(30).toArray();

@@ -236,7 +236,8 @@ import 'vue-sonner/style.css';
 import { n } from './utils/numero';
 import { fmt } from './utils/formato';
 import { P, genId, clean } from './utils/id';
-import { db } from './db';
+import { db, seguimiento } from './db';
+import { reconciliarCambiosHuerfanos } from './sync/reconciliador';
 import BottomNav from './components/BottomNav.vue';
 import SheetMas from './components/SheetMas.vue';
 import SyncWifi from './components/SyncWifi.vue';
@@ -475,7 +476,11 @@ async function migrarGastosViejos() {
           migrado: true,
         };
       });
-      await db.gastos.bulkPut(nuevosGastos.map((x) => clean(x)));
+      // Las entradas en `cambios` nacen en la misma transacción que las
+      // filas (P1-1): estos gastos nuevos también tienen que viajar.
+      await db.transaction('rw', db.gastos, db.cambios, () =>
+        db.gastos.bulkPut(nuevosGastos.map((x) => clean(x)))
+      );
       gastosStore.gastos = await db.gastos.toArray();
       toastMsg('Migrados ' + aMigrar.length + ' gasto(s) antiguos');
     }
@@ -541,6 +546,19 @@ async function inicializar() {
     // para sus totales. `arqueos` y `distribuciones` NO se cargan aquí:
     // Reportes y Socios las aseguran al entrar a la vista.
     await cargarInicioStores();
+
+    // Reconciliador (P1-1): filas guardadas sin entrada en `cambios` (de
+    // antes del registro atómico, o de un fallo del rescate aparte) que el
+    // push incremental no volvería a subir nunca. Idempotente y en su
+    // propia transacción por tabla; si falla, el arranque sigue: lo único
+    // que se pierde es recuperar esas filas hasta el próximo arranque.
+    try {
+      const rec = await reconciliarCambiosHuerfanos(db, seguimiento);
+      if (rec.recuperadas > 0)
+        Log.warn('App: reconciliador recuperó filas huérfanas', rec.porTabla);
+    } catch (e) {
+      Log.warn('App: reconciliador de cambios falló', e);
+    }
 
     // DETECCION DE PERDIDA DE DATOS
     try {

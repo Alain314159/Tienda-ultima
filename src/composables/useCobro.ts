@@ -242,7 +242,7 @@ export function useCobro() {
       let guardadaTrasTimeout = false;
       await conWatchdogVerificado(
         'venta',
-        db.transaction('rw', db.ventas, db.lotes, async () => {
+        db.transaction('rw', db.ventas, db.lotes, db.cambios, async () => {
           await P(db.ventas, venta);
           // Consumo de lotes leyendo estado FRESCO de la BD + validación de
           // sobreventa (aborta la transacción): antes se leía del store
