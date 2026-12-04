@@ -5,7 +5,7 @@
  */
 import { ref, reactive } from 'vue';
 import { n, m, q } from '../utils/numero';
-import { hoyLocal, diaLocal, fechaLocal, crearEnPeriodo } from '../utils/fecha';
+import { hoyLocal, diaLocal, fechaLocal, crearEnPeriodo, fechaLocalHaceDias, inicioMesActual, inicioAnioActual, mesAnteriorRango, ahoraISO } from '../utils/fecha';
 import type { Cierre, ResultadoCuadre, SubfilaCuadre, Turno } from '../types';
 import { useConfigStore } from '../stores/useConfigStore';
 import { useVentasStore } from '../stores/useVentasStore';
@@ -50,12 +50,12 @@ export function useCuadre() {
   const cuadreExpandido = ref<Record<string, boolean>>({});
 
   // ===== SELECTORE DE PERIODO =====
+  // Las fechas de los selectores se calculan con los helpers de
+  // utils/fecha (calendario local, P2-B 4.2): sin `new Date()` crudos
+  // en cada selector. Solo fecha: el parse local de generarReporte hace
+  // el resto (día completo).
   function setSemana() {
-    const ini = new Date();
-    ini.setDate(ini.getDate() - 7);
-    ini.setHours(0, 0, 0, 0); // medianoche LOCAL: la mañana del primer día cuenta
-    // Solo fecha: el parse local de generarReporte hace el resto (día completo)
-    rep.fechaInicio = fechaLocal(ini);
+    rep.fechaInicio = fechaLocalHaceDias(7);
     rep.fechaFin = hoyLocal();
     rep.isoInicio = null;
     rep.isoFin = null;
@@ -67,11 +67,9 @@ export function useCuadre() {
   }
 
   function setMesAnterior() {
-    const now = new Date();
-    const ini = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-    const fin = new Date(now.getFullYear(), now.getMonth(), 0);
-    rep.fechaInicio = fechaLocal(ini);
-    rep.fechaFin = fechaLocal(fin);
+    const rango = mesAnteriorRango();
+    rep.fechaInicio = rango.inicio;
+    rep.fechaFin = rango.fin;
     rep.isoInicio = null;
     rep.isoFin = null;
     rep.periodoActivo = 'mes-ant';
@@ -82,9 +80,7 @@ export function useCuadre() {
   }
 
   function setAnio() {
-    const now = new Date();
-    const ini = new Date(now.getFullYear(), 0, 1);
-    rep.fechaInicio = fechaLocal(ini);
+    rep.fechaInicio = inicioAnioActual();
     rep.fechaFin = hoyLocal();
     rep.isoInicio = null;
     rep.isoFin = null;
@@ -107,12 +103,14 @@ export function useCuadre() {
   }
 
   function setPeriodoCierre(c: Cierre) {
-    const ini = new Date(c.periodoInicio || c.fechaCierre || '');
-    const fin = new Date(c.periodoFin || c.fechaCierre || '');
-    rep.fechaInicio = fechaLocal(ini);
-    rep.fechaFin = fechaLocal(fin);
-    rep.isoInicio = ini.toISOString();
-    rep.isoFin = fin.toISOString();
+    // Los ISO se preservan tal cual (son instantes exactos); fechaLocal
+    // los muestra en calendario local. Sin `new Date()` crudos (P2-B, 4.2).
+    const iniIso = c.periodoInicio || c.fechaCierre || '';
+    const finIso = c.periodoFin || c.fechaCierre || '';
+    rep.fechaInicio = fechaLocal(iniIso);
+    rep.fechaFin = fechaLocal(finIso);
+    rep.isoInicio = iniIso;
+    rep.isoFin = finIso;
     rep.periodoActivo = c.id;
     // P1-C: cambiar de período regenera el cuadre (antes había que
     // pulsar «Generar Cuadre» a mano). generarReporte() es local y
@@ -128,12 +126,12 @@ export function useCuadre() {
    * anuladas, COGS FIFO, gastos y mermas del rango).
    */
   function setPeriodoTurno(t: Turno) {
-    const ini = new Date(t.fechaApertura);
-    const fin = t.fechaCierre ? new Date(t.fechaCierre) : new Date();
-    rep.fechaInicio = fechaLocal(ini);
-    rep.fechaFin = fechaLocal(fin);
-    rep.isoInicio = ini.toISOString();
-    rep.isoFin = fin.toISOString();
+    const iniIso = t.fechaApertura;
+    const finIso = t.fechaCierre || ahoraISO();
+    rep.fechaInicio = fechaLocal(iniIso);
+    rep.fechaFin = fechaLocal(finIso);
+    rep.isoInicio = iniIso;
+    rep.isoFin = finIso;
     rep.periodoActivo = 'turno-' + t.id;
     // P1-C: cambiar de período regenera el cuadre (antes había que
     // pulsar «Generar Cuadre» a mano). generarReporte() es local y
@@ -142,9 +140,7 @@ export function useCuadre() {
   }
 
   function setMesActual() {
-    const now = new Date();
-    const inicio = new Date(now.getFullYear(), now.getMonth(), 1);
-    rep.fechaInicio = fechaLocal(inicio);
+    rep.fechaInicio = inicioMesActual();
     rep.fechaFin = hoyLocal();
     rep.isoInicio = null;
     rep.isoFin = null;
@@ -158,11 +154,11 @@ export function useCuadre() {
   function setPeriodoActual() {
     // Momento EXACTO del período (contrato del ciclo 9); el display en fecha
     // local del mismo momento (split('T') daría la fecha UTC)
-    const ini = new Date(configStore.cfg.periodoInicio);
-    rep.fechaInicio = fechaLocal(ini);
+    const iniIso = configStore.cfg.periodoInicio;
+    rep.fechaInicio = fechaLocal(iniIso);
     rep.fechaFin = hoyLocal();
-    rep.isoInicio = configStore.cfg.periodoInicio;
-    rep.isoFin = new Date().toISOString();
+    rep.isoInicio = iniIso;
+    rep.isoFin = ahoraISO();
     rep.periodoActivo = 'actual';
     // P1-C: cambiar de período regenera el cuadre (antes había que
     // pulsar «Generar Cuadre» a mano). generarReporte() es local y

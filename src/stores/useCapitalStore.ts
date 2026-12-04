@@ -11,7 +11,7 @@ import { db } from '../db';
 import { programarRegeneracionAsientos } from '../services/libroDiario';
 import { useConfigStore } from './useConfigStore';
 import { useCierresStore } from './useCierresStore';
-import { recargarStores } from './recarga';
+import { recargarStores, recargarStoresRefs } from './recarga';
 import { crearCargaPerezosa } from './cargaPerezosa';
 
 export const useCapitalStore = defineStore('capital', () => {
@@ -217,6 +217,9 @@ export const useCapitalStore = defineStore('capital', () => {
     const max = tipo === 'capital' ? capitalDisponible.value : gananciaDisponible.value;
     if (monto > max + 0.01) throw new Error(`Máximo ${m(max)}`);
 
+    // El id se decide antes de la transacción: lo necesita la
+    // regeneración incremental del libro (P2-B, 4.4).
+    const retiroId = genId('r');
     await db.transaction('rw', db.retiros, db.cambios, async () => {
       // Retiros FRESCOS: lo que la otra pestaña retiró después del snapshot
       const frescos = await db.retiros.toArray();
@@ -232,7 +235,7 @@ export const useCapitalStore = defineStore('capital', () => {
       if (monto > disponibleReal + 0.01) throw new Error(`Máximo ${m(disponibleReal)}`);
 
       await P(db.retiros, {
-        id: genId('r'),
+        id: retiroId,
         fecha: new Date().toISOString(),
         monto,
         concepto,
@@ -241,8 +244,10 @@ export const useCapitalStore = defineStore('capital', () => {
     });
 
     await cargarRetiros();
-    // Los retiros entran al libro diario
-    programarRegeneracionAsientos().catch((e) => console.warn('regenerar asientos', e));
+    // Los retiros entran al libro diario: solo su asiento (P2-B, 4.4)
+    programarRegeneracionAsientos(250, [{ tabla: 'retiros', id: retiroId }]).catch((e) =>
+      console.warn('regenerar asientos', e)
+    );
 
     retiroForm.value = { monto: '', concepto: '', tipo: 'ganancia' };
 
@@ -259,8 +264,11 @@ export const useCapitalStore = defineStore('capital', () => {
     // como null (al restaurar valía 0: descuadre asimétrico)
     if (!isFinite(monto) || monto <= 0) throw new Error('Monto inválido');
 
+    // El id se decide antes de escribir: lo necesita la regeneración
+    // incremental del libro (P2-B, 4.4).
+    const aporteId = genId('k');
     await P(db.capital, {
-      id: genId('k'),
+      id: aporteId,
       fecha: new Date().toISOString(),
       monto,
       nota: aporteForm.value.nota || '',
@@ -268,8 +276,10 @@ export const useCapitalStore = defineStore('capital', () => {
     });
 
     await cargarCapital();
-    // Los aportes entran al libro diario
-    programarRegeneracionAsientos().catch((e) => console.warn('regenerar asientos', e));
+    // Los aportes entran al libro diario: solo su asiento (P2-B, 4.4)
+    programarRegeneracionAsientos(250, [{ tabla: 'capital', id: aporteId }]).catch((e) =>
+      console.warn('regenerar asientos', e)
+    );
 
     aporteForm.value = { monto: '', nota: '', socioId: '' };
 
@@ -291,6 +301,9 @@ export const useCapitalStore = defineStore('capital', () => {
     if (!isFinite(monto) || monto <= 0) throw new Error('Monto inválido');
 
     let repartido = 0;
+    // El id del retiro se decide antes de la transacción: lo necesita la
+    // regeneración incremental del libro (P2-B, 4.4).
+    const retiroRepartoId = genId('r');
     await db.transaction('rw', db.distribuciones, db.retiros, db.socios, db.cambios, async () => {
       // Socios FRESCOS: otra pestaña pudo editar porcentajes/activo
       const sociosFrescos = (await db.socios.toArray()).filter((s) => s && s.activo !== false);
@@ -318,7 +331,7 @@ export const useCapitalStore = defineStore('capital', () => {
       }));
       await db.distribuciones.bulkPut(dists.map((x) => clean(x)));
       await P(db.retiros, {
-        id: genId('r'),
+        id: retiroRepartoId,
         fecha: new Date().toISOString(),
         monto,
         concepto: 'Reparto a socios: ' + concepto,
@@ -330,7 +343,13 @@ export const useCapitalStore = defineStore('capital', () => {
     // recarga.ts se importa estáticamente (un solo mecanismo): el ciclo
     // capital → recarga → capital es seguro porque recarga solo LLAMA a
     // los stores dentro de sus funciones, nunca al importar el módulo.
-    await recargarStores('distribuciones', 'retiros', 'asientos');
+    // Solo el asiento del retiro del reparto (P2-B, 4.4).
+    await recargarStoresRefs(
+      [{ tabla: 'retiros', id: retiroRepartoId }],
+      'distribuciones',
+      'retiros',
+      'asientos'
+    );
     return repartido;
   }
 
@@ -346,10 +365,13 @@ export const useCapitalStore = defineStore('capital', () => {
     const s = socios.value.find((x) => x.id === id);
     if (!s) throw new Error('Socio no encontrado');
     const aporte = n(s.aporte);
+    // El id del aporte conservado se decide antes de la transacción: lo
+    // necesita la regeneración incremental del libro (P2-B, 4.4).
+    const aporteConservadoId = genId('k');
     await db.transaction('rw', db.socios, db.capital, db.cambios, async () => {
       if (aporte > 0)
         await P(db.capital, {
-          id: genId('k'),
+          id: aporteConservadoId,
           fecha: new Date().toISOString(),
           monto: aporte,
           nota: 'Aporte conservado (socio eliminado): ' + s.nombre,
@@ -357,7 +379,17 @@ export const useCapitalStore = defineStore('capital', () => {
       await db.socios.delete(id);
     });
     // Import estático (ver registrarReparto): un solo mecanismo.
-    await recargarStores('socios', 'capital', 'asientos');
+    // Solo los asientos afectados: el aporte conservado y el aporte inicial
+    // del socio eliminado (P2-B, 4.4).
+    await recargarStoresRefs(
+      [
+        ...(aporte > 0 ? [{ tabla: 'capital' as const, id: aporteConservadoId }] : []),
+        { tabla: 'socios' as const, id },
+      ],
+      'socios',
+      'capital',
+      'asientos'
+    );
     return aporte;
   }
 

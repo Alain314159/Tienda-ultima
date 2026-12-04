@@ -320,7 +320,10 @@ function toggleTema() {
   cfg.tema = configStore.tema === 'dark' ? 'light' : 'dark';
   try {
     document.documentElement.setAttribute('data-theme', cfg.tema);
-  } catch {}
+  } catch {
+    // Best-effort (P2-B, 4.6): el tema ya quedó en la config y se
+    // reaplica al arrancar; el atributo es cosmético.
+  }
   configStore.guardarCfg();
 }
 
@@ -388,7 +391,10 @@ watch(
   (t) => {
     try {
       document.documentElement.setAttribute('data-theme', t);
-    } catch {}
+    } catch {
+      // Best-effort (P2-B, 4.6): el tema ya quedó en la config; el
+      // atributo es cosmético y se reaplica al arrancar.
+    }
   }
 );
 
@@ -397,7 +403,9 @@ watch(
   (v) => {
     try {
       document.documentElement.style.setProperty('--font-scale', String(Number(v) || 1));
-    } catch {}
+    } catch {
+      // Best-effort (P2-B, 4.6): la escala de fuente es cosmética.
+    }
   }
 );
 
@@ -537,10 +545,15 @@ async function inicializar() {
     else if (!c) await configStore.guardarCfg();
     try {
       document.documentElement.setAttribute('data-theme', cfg.tema);
-    } catch {}
+    } catch {
+      // Best-effort (P2-B, 4.6): el tema ya quedó en la config; el
+      // atributo es cosmético y se reaplica al arrancar.
+    }
     try {
       document.documentElement.style.setProperty('--font-scale', String(Number(cfg.fontScale) || 1));
-    } catch {}
+    } catch {
+      // Best-effort (P2-B, 4.6): la escala de fuente es cosmética.
+    }
 
     // Arranque perezoso (4.8): solo el conjunto que el Dashboard necesita
     // para sus totales. `arqueos` y `distribuciones` NO se cargan aquí:
@@ -694,7 +707,10 @@ onBeforeUnmount(() => {
   if (_bc) {
     try {
       _bc.close();
-    } catch {}
+    } catch {
+      // Best-effort (P2-B, 4.6): cerrar el canal al desmontar; si ya está
+      // cerrado, no hay nada que hacer.
+    }
   }
   backup.detenerBackupInterval();
   notificaciones.detenerChequeos();

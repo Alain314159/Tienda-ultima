@@ -188,6 +188,36 @@ describe('selectores de período', () => {
     expect(rep.fechaInicio).toBe('2026-07-10');
     expect(rep.fechaFin).toBe('2026-07-10');
   });
+
+  it('setPeriodoTurno: usa el rango del turno (cerrado y abierto)', () => {
+    const { rep, setPeriodoTurno } = useCuadre();
+    // Turno cerrado: apertura y cierre el mismo día.
+    setPeriodoTurno({
+      id: 't_1',
+      fechaApertura: inicioDiaLocal('2026-09-10').toISOString(),
+      fechaCierre: '2026-09-10T23:59:59.000Z',
+      estado: 'cerrado',
+      efectivoInicial: 0,
+    });
+    expect(rep.periodoActivo).toBe('turno-t_1');
+    expect(rep.fechaInicio).toBe('2026-09-10');
+    expect(rep.fechaFin).toBe('2026-09-10');
+    expect(rep.isoInicio).toBe(inicioDiaLocal('2026-09-10').toISOString());
+    expect(rep.isoFin).toBe('2026-09-10T23:59:59.000Z');
+
+    // Turno abierto: el fin es ahora (ISO válido, fecha de hoy).
+    setPeriodoTurno({
+      id: 't_2',
+      fechaApertura: inicioDiaLocal('2026-09-11').toISOString(),
+      fechaCierre: null,
+      estado: 'abierto',
+      efectivoInicial: 0,
+    });
+    expect(rep.periodoActivo).toBe('turno-t_2');
+    expect(rep.fechaInicio).toBe('2026-09-11');
+    expect(rep.fechaFin).toBe(hoyLocal());
+    expect(rep.isoFin).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
+  });
 });
 
 describe('generarReporte', () => {

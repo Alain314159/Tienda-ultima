@@ -368,37 +368,135 @@ export function validarFilaRemota(f: FilaRemota): string | null {
  * Estado completo: todas las filas vivas con su marca (0 si no hay seguimiento
  * de ellas) y todas las lápidas. Es lo que se envía la primera vez que se une
  * a un dispositivo o a una cuenta.
+ *
+ * Se construye sobre el paginador (P2-B): mismo contenido y mismo orden, sin
+ * cargar todo el negocio en memoria a la vez. Los transportes usan el
+ * paginador directamente; esta función queda para tests y llamadas puntuales.
  */
 export async function obtenerEstadoCompleto(ctx: ContextoSync): Promise<FilaRemota[]> {
-  const { db } = ctx;
-  const ultima = new Map<string, Cambio>();
-  for (const e of await db.table<Cambio, number>('cambios').toArray()) {
-    const k = clave(e.tabla, e.registroId);
-    const anterior = ultima.get(k);
-    if (!anterior || (e.id ?? 0) > (anterior.id ?? 0)) ultima.set(k, e);
-  }
-
   const filas: FilaRemota[] = [];
-  const vivas = new Set<string>();
-  for (const tabla of TABLAS_SINCRONIZABLES) {
-    for (const fila of await db.table(tabla).toArray()) {
-      const id = String(fila.id);
-      const k = clave(tabla, id);
-      vivas.add(k);
-      const e = ultima.get(k);
-      const seguida = e !== undefined && e.tipo === 'put';
-      filas.push({
-        tabla,
-        id,
-        datos: fila,
-        borrado: false,
-        ts: seguida ? e.ts : 0,
-        dispositivo: seguida ? e.dispositivo : '',
-      });
-    }
+  for await (const pagina of iterarEstadoCompleto(ctx)) {
+    filas.push(...pagina);
   }
-  for (const [k, e] of ultima) {
-    if (e.tipo === 'delete' && !vivas.has(k)) {
+  return filas;
+}
+
+/**
+ * Punto de reanudación del estado completo paginado (P2-B). Es
+ * serializable (JSON): la nube lo guarda en `syncMeta` tras cada página
+ * confirmada y retoma ahí si la vuelta se interrumpe.
+ */
+export interface CursorEstadoCompleto {
+  /** Índice en TABLAS_SINCRONIZABLES de la tabla en curso. */
+  tabla: number;
+  /** Último id enviado de esa tabla (exclusivo); null al empezar la tabla. */
+  ultimoId: string | null;
+  /** true cuando ya se enviaron todas las tablas y quedan las lápidas. */
+  lapidas: boolean;
+  /** Último id de `cambios` revisado en la fase de lápidas (exclusivo). */
+  ultimoCambioId: number;
+}
+
+export interface PaginaEstadoCompleto {
+  filas: FilaRemota[];
+  /** null cuando no queda nada: la página actual es la última. */
+  siguiente: CursorEstadoCompleto | null;
+}
+
+/** ¿Es un cursor de estado completo con forma válida? Si no, empezar de cero antes que saltarse filas en silencio. */
+function cursorValido(c: CursorEstadoCompleto): boolean {
+  return (
+    Number.isInteger(c.tabla) &&
+    c.tabla >= 0 &&
+    c.tabla <= TABLAS_SINCRONIZABLES.length &&
+    (c.ultimoId === null || typeof c.ultimoId === 'string') &&
+    typeof c.lapidas === 'boolean' &&
+    typeof c.ultimoCambioId === 'number' &&
+    c.ultimoCambioId >= 0
+  );
+}
+
+/**
+ * Una página del estado completo, en el mismo orden que
+ * obtenerEstadoCompleto: tablas en el orden de TABLAS_SINCRONIZABLES,
+ * filas por id ascendente dentro de cada tabla y lápidas al final (en
+ * orden de `cambios.id`). Nunca carga más de `tamLote` filas: el
+ * transporte envía por páginas sin tener todo el negocio en memoria.
+ *
+ * La reanudación es segura aunque el negocio cambie entre páginas: una
+ * fila nueva (o modificada) que la paginación no alcance tiene su entrada
+ * en `cambios` posterior al `hasta` del envío completo, así que la vuelta
+ * incremental siguiente la recoge; una fila ya enviada que cambie después
+ * de su página viaja también por esa vía.
+ */
+export async function obtenerPaginaEstadoCompleto(
+  ctx: ContextoSync,
+  cursor: CursorEstadoCompleto | null,
+  tamLote = 500
+): Promise<PaginaEstadoCompleto> {
+  const { db, seg } = ctx;
+  const lote = Math.max(1, Math.floor(tamLote) || 500);
+  let cur: CursorEstadoCompleto =
+    cursor && cursorValido(cursor)
+      ? { ...cursor }
+      : { tabla: 0, ultimoId: null, lapidas: false, ultimoCambioId: 0 };
+  const filas: FilaRemota[] = [];
+
+  while (filas.length < lote) {
+    if (!cur.lapidas) {
+      const tabla = TABLAS_SINCRONIZABLES[cur.tabla];
+      const restantes = lote - filas.length;
+      const leidas = await db.table(tabla).where(':id').above(cur.ultimoId ?? '').limit(restantes).toArray();
+      if (leidas.length > 0) {
+        const ids = leidas.map((f) => String(f.id));
+        const marcas = await seg.ultimas(tabla, ids);
+        for (const f of leidas) {
+          const e = marcas.get(String(f.id));
+          const seguida = e !== undefined && e.tipo === 'put';
+          filas.push({
+            tabla,
+            id: String(f.id),
+            datos: f,
+            borrado: false,
+            ts: seguida ? e.ts : 0,
+            dispositivo: seguida ? e.dispositivo : '',
+          });
+        }
+        cur = { ...cur, ultimoId: String(leidas[leidas.length - 1].id) };
+      }
+      if (leidas.length < restantes) {
+        // Tabla agotada: a la siguiente (o a las lápidas).
+        cur =
+          cur.tabla + 1 >= TABLAS_SINCRONIZABLES.length
+            ? { tabla: cur.tabla, ultimoId: null, lapidas: true, ultimoCambioId: 0 }
+            : { tabla: cur.tabla + 1, ultimoId: null, lapidas: false, ultimoCambioId: 0 };
+      }
+      continue;
+    }
+
+    // Fase de lápidas: entradas de borrado de `cambios` en orden de id.
+    // Una entrada solo es lápida si sigue siendo la última de su fila y la
+    // fila ya no está viva (igual que obtenerEstadoCompleto).
+    const entradas = await db
+      .table<Cambio, number>('cambios')
+      .where(':id')
+      .above(cur.ultimoCambioId)
+      .limit(100)
+      .toArray();
+    if (entradas.length === 0) return { filas, siguiente: null };
+    let ultimoProcesado = cur.ultimoCambioId;
+    for (const e of entradas) {
+      if (filas.length >= lote) {
+        // Página llena a mitad del lote de cambios: la próxima retoma
+        // desde la entrada anterior (esta aún no se procesó).
+        return { filas, siguiente: { ...cur, ultimoCambioId: ultimoProcesado } };
+      }
+      ultimoProcesado = e.id ?? ultimoProcesado;
+      if (e.tipo !== 'delete') continue;
+      const ult = await seg.ultima(e.tabla, e.registroId);
+      if (!ult || ult.id !== e.id || ult.tipo !== 'delete') continue;
+      const viva = await db.table(e.tabla).get(e.registroId);
+      if (viva !== undefined) continue;
       filas.push({
         tabla: e.tabla,
         id: e.registroId,
@@ -408,8 +506,57 @@ export async function obtenerEstadoCompleto(ctx: ContextoSync): Promise<FilaRemo
         dispositivo: e.dispositivo,
       });
     }
+    if (entradas.length < 100) return { filas, siguiente: null };
+    cur = { ...cur, ultimoCambioId: ultimoProcesado };
   }
-  return filas;
+  return { filas, siguiente: cur };
+}
+
+/** El estado completo por páginas, en orden. */
+export async function* iterarEstadoCompleto(
+  ctx: ContextoSync,
+  tamLote = 500
+): AsyncGenerator<FilaRemota[], void, unknown> {
+  let cursor: CursorEstadoCompleto | null = null;
+  for (;;) {
+    const pagina = await obtenerPaginaEstadoCompleto(ctx, cursor, tamLote);
+    if (pagina.filas.length > 0) yield pagina.filas;
+    cursor = pagina.siguiente;
+    if (!cursor) break;
+  }
+}
+
+/**
+ * Número total de filas del estado completo (vivas + lápidas): para la
+ * cabecera `cab` del WiFi sin cargar las filas. Las filas de `cambios`
+ * son solo metadatos (sin el contenido de la fila), así que el conteo no
+ * tiene el problema de memoria que se evita al paginar.
+ */
+export async function contarEstadoCompleto(ctx: ContextoSync): Promise<number> {
+  const { db } = ctx;
+  let total = 0;
+  for (const tabla of TABLAS_SINCRONIZABLES) total += await db.table(tabla).count();
+  const entradas = await db.table<Cambio, number>('cambios').toArray();
+  const ultimaPorFila = new Map<string, Cambio>();
+  for (const e of entradas) {
+    const k = clave(e.tabla, e.registroId);
+    const ant = ultimaPorFila.get(k);
+    if (!ant || (e.id ?? 0) > (ant.id ?? 0)) ultimaPorFila.set(k, e);
+  }
+  const porTabla = new Map<string, string[]>();
+  for (const e of ultimaPorFila.values()) {
+    if (e.tipo !== 'delete') continue;
+    const ids = porTabla.get(e.tabla);
+    if (ids) ids.push(e.registroId);
+    else porTabla.set(e.tabla, [e.registroId]);
+  }
+  for (const [tabla, ids] of porTabla) {
+    const leidas = await db.table(tabla).bulkGet(ids);
+    leidas.forEach((f) => {
+      if (f === undefined) total++;
+    });
+  }
+  return total;
 }
 
 /**

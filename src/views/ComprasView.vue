@@ -177,7 +177,7 @@ import { useConfigStore } from '../stores/useConfigStore';
 import { useCajaStore } from '../stores/useCajaStore';
 import { useUIStore } from '../stores/useUIStore';
 import { useHistorial } from '../composables/useHistorial';
-import { recargarStores } from '../stores/recarga';
+import { recargarStores, recargarStoresRefs } from '../stores/recarga';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
 import { teclaActiva } from '../utils/teclado';
@@ -333,7 +333,7 @@ function eliminarCompra(id: string) {
             await db.compras.delete(id);
             if (l) await db.lotes.delete(l.id);
           });
-          await recargarStores('compras', 'lotes', 'asientos');
+          await recargarStoresRefs([{ tabla: 'compras', id }], 'compras', 'lotes', 'asientos');
           toastMsg('Compra eliminada');
         } catch (e) {
           toastMsg(e instanceof Error ? e.message : String(e), TOAST.BAD);
@@ -365,6 +365,9 @@ async function guardarCompra() {
   const ejecutar = async () => {
     if (guardandoCompra.value) return;
     guardandoCompra.value = true;
+    // El id de la compra (nuevo o editado): lo necesita la regeneración
+    // incremental del libro (P2-B, 4.4).
+    const compraId = f.editId || genId('c');
     try {
       if (f.editId) {
         await db.transaction('rw', db.compras, db.lotes, db.cambios, async () => {
@@ -399,7 +402,7 @@ async function guardarCompra() {
         });
       } else {
         const compra = {
-          id: genId('c'),
+          id: compraId,
           fecha: new Date().toISOString(),
           productoId: f.productoId,
           productoNombre: f.nombre,
@@ -423,17 +426,22 @@ async function guardarCompra() {
           await P(db.lotes, lote);
         });
       }
-      await recargarStores('compras', 'lotes', 'asientos');
+      // Solo el asiento de esta compra (P2-B, 4.4).
+      await recargarStoresRefs([{ tabla: 'compras', id: compraId }], 'compras', 'lotes', 'asientos');
       resetCompra();
       toastMsg(`Compra ${fmt(total)}`);
       try {
         if (window.Log) window.Log.evento('compra-guardada', { producto: f.nombre, cantidad: cant, costo, total });
-      } catch {}
+      } catch {
+        // Best-effort (P2-B, 4.6): el evento de log no puede romper el guardado.
+      }
     } catch (e) {
       toastMsg(e instanceof Error ? e.message : String(e), TOAST.BAD);
       try {
         if (window.Log) window.Log.evento('compra-error', { mensaje: e instanceof Error ? e.message : String(e) });
-      } catch {}
+      } catch {
+        // Best-effort (P2-B, 4.6): el evento de log no puede romper el manejo del error.
+      }
     } finally {
       guardandoCompra.value = false;
     }

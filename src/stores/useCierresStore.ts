@@ -16,7 +16,7 @@ import { useComprasStore } from './useComprasStore';
 import { useAjustesStore } from './useAjustesStore';
 import { useCajaStore } from './useCajaStore';
 import { diasEntre, formatoDisplay } from '../utils/formato';
-import { inicioDiaLocal, crearEnPeriodo } from '../utils/fecha';
+import { inicioDiaLocal, crearEnPeriodo, fechaMs, ahoraISO } from '../utils/fecha';
 import { crearCargaPerezosa } from './cargaPerezosa';
 
 export const useCierresStore = defineStore('cierres', () => {
@@ -82,12 +82,12 @@ export const useCierresStore = defineStore('cierres', () => {
    * Cierres ordenados por fecha
    */
   const cierresOrdenados = computed(() => {
+    // Pre-parseo a timestamp (P2-B, 4.2): el comparador hacía
+    // `new Date()` por comparación (O(n log n) parseos).
     return cierres.value
-      .slice()
-      .sort(
-        (a, b) =>
-          new Date(b.fecha || b.fechaCierre || '').getTime() - new Date(a.fecha || a.fechaCierre || '').getTime()
-      );
+      .map((c) => ({ c, ts: fechaMs(c.fecha || c.fechaCierre || '') }))
+      .sort((a, b) => b.ts - a.ts)
+      .map((x) => x.c);
   });
 
   /**
@@ -102,7 +102,7 @@ export const useCierresStore = defineStore('cierres', () => {
    */
   const diasDesdeUltimoCierre = computed(() => {
     if (!ultimoCierre.value) return 0;
-    return diasEntre(ultimoCierre.value.fecha, new Date().toISOString());
+    return diasEntre(ultimoCierre.value.fecha, ahoraISO());
   });
 
   // ===== ACCIONES =====
@@ -128,7 +128,7 @@ export const useCierresStore = defineStore('cierres', () => {
     // periodoInicio es el momento exacto del último cierre y NO se toca.
     if (cierres.value.length === 0 && configStore.cfg.periodoInicio) {
       const norm = inicioDiaLocal(configStore.cfg.periodoInicio);
-      if (new Date(configStore.cfg.periodoInicio).getTime() !== norm.getTime()) {
+      if (fechaMs(configStore.cfg.periodoInicio) !== norm.getTime()) {
         configStore.actualizarCfg({ periodoInicio: norm.toISOString() });
         void configStore.guardarCfg();
       }
@@ -148,11 +148,14 @@ export const useCierresStore = defineStore('cierres', () => {
       // (tras un cierre, un registro de ese día pero anterior al cierre
       // pertenece al período cerrado; el primer período ya viene
       // normalizado a medianoche local, así que ahí coincide).
-      const ini = new Date(configStore.periodoInicio);
-      // El cierre preserva el ISO EXACTO del arranque del período (contrato
-      // testeado); la normalización a día aplica solo al filtrar
-      const iniExacta = new Date(configStore.periodoInicio);
-      const f = new Date();
+      // periodoInicio es un ISO EXACTO y se preserva tal cual (contrato
+      // testeado: el cierre guarda el ISO que había); la normalización a
+      // día aplica solo al filtrar. `f` es el instante de cierre. Sin
+      // `new Date()` crudos (P2-B, 4.2): los límites van pre-parseados
+      // por crearEnPeriodo y los ISO se guardan como cadenas.
+      const ini = configStore.periodoInicio;
+      if (!fechaMs(ini)) throw new Error('periodoInicio inválido');
+      const f = ahoraISO();
 
       // Filtrar datos del período (límites pre-parseados una sola vez)
       const enRango = crearEnPeriodo(ini, f);
@@ -181,9 +184,9 @@ export const useCierresStore = defineStore('cierres', () => {
       const cierre = {
         id: genId('c'),
         periodo: `Período ${formatoDisplay(ini)} al ${formatoDisplay(f)}`,
-        periodoInicio: (isNaN(iniExacta.getTime()) ? ini : iniExacta).toISOString(),
-        periodoFin: f.toISOString(),
-        fecha: f.toISOString(),
+        periodoInicio: ini,
+        periodoFin: f,
+        fecha: f,
         ventas: totVentas,
         numVentas: ventasRango.length,
         compras: totCompras,
@@ -215,7 +218,7 @@ export const useCierresStore = defineStore('cierres', () => {
       //   DESPUÉS de confirmar, y dentro de la transacción se escribe
       //   una copia de cfg con el nuevo período, sin tocar el store.
       // El hash del PIN (asíncrono) se hace ANTES de abrir la transacción.
-      const nuevoInicio = f.toISOString();
+      const nuevoInicio = f;
       await configStore.asegurarPinHasheado();
       await db.transaction('rw', [db.cierres, db.config, db.cambios], async () => {
         await P(db.cierres, cierre);

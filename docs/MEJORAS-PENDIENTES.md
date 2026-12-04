@@ -199,6 +199,14 @@ hace commit y push al final tras verificar).
 - **6. Robustez ante el chunk no cacheado:** `ReportesView.generarPDFCuadre` ahora captura el fallo de carga del chunk (sin conexión y sin haber generado un PDF antes) y avisa en claro («No se pudo cargar el generador de PDF: revisa la conexión y reintenta (la primera vez necesita internet)») en vez de fallar en silencio. Los gráficos (`defineAsyncComponent` sin `errorComponent`) y el QR (`SyncWifi` ya tiene catch) quedan como estaban: sin conexión y sin uso previo, el área del gráfico queda vacía hasta el primer uso online.
 - Verificación: typecheck OK, lint OK, suite Vitest completa **101 archivos, 1125 tests, todos pasan** (1125/1125 en la primera pasada; el flaky preexistente de timing no apareció en esta pasada). Build OK (`build:analisis`, precache 50 entradas / 988,79 KiB) y smoke local contra el build (`vite preview` + Chromium en caché): TODO OK, 16 acciones, 0 errores — incluido «Verificar grafico» (`chart-vendor` descargado bajo demanda). Commit «feat(pwa): oleada P2-A, bundle PWA y vendors bajo demanda», HEAD de `main`.
 
+**Oleada P2-B — Rendimiento: libro diario incremental, sync paginada, fechas y catches (2026-12-04): HECHO.**
+
+- **1. Libro diario incremental (4.4).** `regenerarAsientosPorRefs(refs)` (`src/services/libroDiario.ts`): cada operación regenera solo los asientos de la ref que la dispara (venta → `venta:id` + `costo:id`; compra, capital, retiro, socio, ajuste, lote `aj-`, movCaja, gasto con su espejo) reutilizando la misma función pura `generarAsientos` que la reconstrucción completa, sobre instantáneas parciales; `bulkDelete` + `bulkPut` de los afectados y nada más. La completa queda como red de seguridad: sin refs, caso no resoluble o error, `regenerarAsientos()` entera (con `console.warn` y `statsRegeneracion.fallback++`; `statsRegeneracion` expone `incremental`/`completa`/`fallback`). Cableado en los 6 disparadores (`useCobro`, `useVentasStore`, `useCajaStore`, `useCapitalStore`, `ComprasView`, `GastosView`, `InventarioView`) y `recargarStoresRefs`/`programarRegeneracionAsientos` con coalescing por debounce (las refs se acumulan en la ventana de 250 ms y las que llegan en pleno vuelo van a la siguiente ronda). Límites documentados: gasto borrado sin `movId` y lote borrado caen a completa (su `compraId`/`movId` se pierde con la fila); el espejo de gasto en `movCaja` se busca por escaneo de `gastos` (sin índice `movId`); el capital inicial se recomputa siempre con 7 búsquedas por índice (una por tabla) para no perder la fecha mínima. Tests en `tests/libro-diario-incremental.test.js` (18 nuevos): cada caso compara el libro incremental contra la reconstrucción completa con los mismos datos (ventas, compras, ajustes, gastos, cierres) y una secuencia de operaciones seguidas verifica la coincidencia tras cada paso.
+- **2. Primera sync paginada.** `obtenerPaginaEstadoCompleto` / `iterarEstadoCompleto` / `contarEstadoCompleto` (`src/sync/motor.ts`): el estado completo se pagina por tabla en orden de clave (lotes de 500 por defecto) con cursor JSON-serializable (`CursorEstadoCompleto`); las lápidas van al final, solo las vivas, en orden de `cambios.id`. Nube (`src/sync/nube.ts`): la subida del estado completo envía página a página con `empujar` por página y guarda el punto de reanudación (`hasta` + cursor) en `syncMeta` tras cada página confirmada; un corte a mitad se reanuda desde la última página confirmada (el cursor inválido reinicia desde cero, nunca salta filas) y al terminar se borra el punto y se fija `CLAVE_ENVIADO`. WiFi (`src/sync/enlace.ts`): el estado completo se emite en lotes con ack por lote, contando primero el total para la cabecera; si la sesión cae a mitad, la siguiente reinicia el flujo desde cero (la aplicación es idempotente). La semántica no cambia: mismo contenido final, mismo orden, y una fila creada/modificada tras el `hasta` la recoge la siguiente sync incremental. Tests en `tests/sync-paginado.test.js` (12 nuevos): paginador == completo en orden y sin duplicados (lotes de 7 y de 1, múltiplo exacto del lote), reanudación a mitad de camino, cursor corrupto, lápidas solo las vivas, contador == completo, nube con 550 productos y corte simulado en el 2.º `empujar` (reanuda solo la página 2), y WiFi con `filasPorLote: 7` (51 filas, 48 aplicadas).
+- **3. Fechas (4.2, parcial).** Nuevos helpers centralizados en `src/utils/fecha.ts` (`ahoraISO`, `fechaLocalHaceDias`, `inicioMesActual`, `inicioAnioActual`, `mesAnteriorRango`) y limpieza de los `new Date()` crudos de la lista: `insights.ts` (3 `fechaMs()` dentro de `filter`, ahora con `ajustesConTs`/`gastosConTs` pre-parseados y `tsAnulacion` en `ventasConTs`), `useCierresStore.ts` (comparador del sort pre-parseado; `cerrarPeriodo` usa los ISO como cadenas y `ahoraISO()`, con `periodoInicio` preservado exacto; `diasEntre` y la normalización también usan `fechaMs`/`ahoraISO`), `useCuadre.ts` (los 7 selectores: semana, mes anterior, año, cierre, turno, mes actual, período actual). Totales sin cambios (los tests de período, cierres y cuadre pasan sin tocarlos). Queda (resto de 4.2, ver §4.2): los parses de ISO exacto en `generarReporte` (`useCuadre.ts:190-191`), los límites "ahora"/calendario de `insights.ts`, `formato.ts` (`formatoDisplay`/`diasEntre`) y la migración de un solo uso en `cargarCierres`. Tests nuevos: 4 en `tests/fechas.test.js` (los 4 helpers de calendario + `ahoraISO`) y 1 en `tests/cuadre.test.js` (`setPeriodoTurno`, cerrado y abierto, sin cobertura previa).
+- **4. Catch vacíos (4.6).** Los ~19 `catch {}` de la lista quedan todos tratados: los de ruta de arranque/datos ahora loguean con contexto (`console.warn` con sitio y error — la consola la captura `Log.init` en el log persistido): `main.ts` (vue-error y app-boot), `useGestos.ts` (pull-to-refresh), `useCobro.ts` (la marca de venta en curso en `localStorage`, cuya pérdida rompe la idempotencia), `navegacion.ts` (`router.push`). Los best-effort legítimos quedan con comentario que lo dice (StatusBar/splash, los 3 `Log.evento` de `useCobro`, los 2 de `ComprasView`, la purga del propio `logger.ts`, vibración, scroll-lock, `console.warn` de enlace, escala de fuente, tema/fuente en `App.vue`, cierre de `BroadcastChannel`). **Cero `catch {}` vacíos quedan en `src/`** (`grep` lo confirma); ningún best-effort se convirtió en error visible al usuario.
+- Verificación: typecheck OK, lint OK, suite Vitest completa **103 archivos, 1160 tests, todos pasan** (1125 + 35 nuevos: 18 de libro incremental, 12 de sync paginada, 4 de fechas, 1 de cuadre turno; 1160/1160 en la primera pasada, sin flaky). Commit «feat(rendimiento): oleada P2-B, libro incremental, sync paginada, fechas y catches», HEAD de `main`.
+
 ---
 
 ## 1. Seguridad y no perder dinero
@@ -452,6 +460,18 @@ hace commit y push al final tras verificar).
   ejecución. Solución: un helper `enPeriodo(fecha)` (junto con 4.1) y/o
   pre-parsear a timestamp una sola vez.
 - **Esfuerzo:** pequeño-mediano. **Impacto:** medio.
+- **Resolución parcial (2026-12-04, oleada P2-B):** HECHO lo de la lista de la
+  oleada — `insights.ts` (3 `fechaMs()` dentro de `filter`, con
+  `ajustesConTs`/`gastosConTs` pre-parseados), `useCierresStore.ts`
+  (comparador del sort y `cerrarPeriodo` con ISO como cadenas + `ahoraISO()`),
+  `useCuadre.ts` (los 7 selectores con los helpers de `utils/fecha.ts`:
+  `ahoraISO`, `fechaLocalHaceDias`, `inicioMesActual`, `inicioAnioActual`,
+  `mesAnteriorRango`). Queda: los parses de ISO exacto en `generarReporte`
+  (`useCuadre.ts:190-191`), los límites "ahora"/calendario de `insights.ts`
+  (legítimos, una sola vez por ejecución), `formato.ts`
+  (`formatoDisplay`/`diasEntre`) y la migración de un solo uso en
+  `cargarCierres`. Tests: 4 nuevos en `tests/fechas.test.js`, 1 en
+  `tests/cuadre.test.js` (`setPeriodoTurno`).
 
 ### 4.3 El motor de insights (648 líneas) se recalcula entero en cada cambio
 
@@ -476,6 +496,17 @@ hace commit y push al final tras verificar).
 - **Qué:** 9 `toArray()` + `clear()` + `bulkPut()` de todos los asientos, sin
   coalescing ni debounce: 3 ventas seguidas son 3 reconstrucciones completas.
 - **Esfuerzo:** mediano. **Impacto:** medio.
+- **Resolución (2026-12-04, oleada P2-B): HECHO.** `regenerarAsientosPorRefs`
+  (`src/services/libroDiario.ts`): solo los asientos de la ref que dispara la
+  operación se recalculan y reponen, con la misma función pura que la
+  reconstrucción completa; la completa queda como red de seguridad (sin refs,
+  caso no resoluble o error). Cableado en los 6 disparadores y coalescing por
+  debounce de 250 ms. Límites documentados: gasto borrado sin `movId` y lote
+  borrado caen a completa; el espejo de gasto en `movCaja` se busca por
+  escaneo de `gastos` (sin índice `movId`); el capital inicial se recomputa
+  siempre con 7 búsquedas por índice. Tests en
+  `tests/libro-diario-incremental.test.js` (18 nuevos): incremental ==
+  completa en cada caso y tras varias operaciones seguidas.
 
 ### 4.5 El esquema Dexie se repite 10 veces en `db.ts`
 
@@ -494,6 +525,14 @@ hace commit y push al final tras verificar).
   fallos reales de IndexedDB sin dejar rastro (el mismo patrón del bug v8).
   Al menos los de la ruta de datos deberían loguear con contexto.
 - **Esfuerzo:** pequeño. **Impacto:** medio.
+- **Resolución (2026-12-04, oleada P2-B): HECHO.** Los ~19 `catch {}` de la
+  lista: los de arranque/datos loguean con contexto (`console.warn` con sitio
+  y error: `main.ts`, `useGestos.ts`, `useCobro.ts` —marca de venta en curso—,
+  `navegacion.ts`); los best-effort legítimos quedan con comentario que lo
+  dice (StatusBar/splash, `Log.evento` de cobro y compra, purga del propio
+  logger, vibración, scroll-lock, tema/fuente, `BroadcastChannel`). Cero
+  `catch {}` vacíos en `src/`; ningún best-effort se convirtió en error
+  visible.
 
 ### 4.7 `useBackupStore.ts` (758 líneas) mezcla UI, validación, importación y autosave
 

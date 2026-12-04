@@ -94,7 +94,10 @@ export const useUIStore = defineStore('ui', () => {
         document.body.style.position = '';
         document.body.style.width = '';
       }
-    } catch {}
+    } catch {
+      // Best-effort (P2-B, 4.6): el bloqueo de scroll es cosmético; si el
+      // DOM no deja tocarlo, la app sigue funcionando.
+    }
   }
 
   // ===== API DE CONFIRMACIÓN =====

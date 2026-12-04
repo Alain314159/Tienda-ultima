@@ -211,7 +211,7 @@ import { useAjustesStore } from '../stores/useAjustesStore';
 import { useConfigStore } from '../stores/useConfigStore';
 import { useUIStore } from '../stores/useUIStore';
 import { useCompartir } from '../composables/useCompartir';
-import { recargarStores } from '../stores/recarga';
+import { recargarStores, recargarStoresRefs } from '../stores/recarga';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
 import { teclaActiva } from '../utils/teclado';
@@ -401,7 +401,7 @@ async function registrarAjusteEnBD() {
         await recargarStores('lotes').catch(() => {});
         throw e;
       });
-    await recargarStores('ajustes', 'lotes', 'asientos');
+    await recargarStoresRefs([{ tabla: 'ajustes', id: aj.id }], 'ajustes', 'lotes', 'asientos');
     toastMsg('Merma registrada · pérdida ' + fmt(res.costoTotal));
   } else {
     const cs = n(f.costoSobrante);
@@ -430,7 +430,15 @@ async function registrarAjusteEnBD() {
       await P(db.ajustes, aj);
       await P(db.lotes, lote);
     });
-    await recargarStores('ajustes', 'lotes', 'asientos');
+    await recargarStoresRefs(
+      [
+        { tabla: 'ajustes', id: aj.id },
+        { tabla: 'lotes', id: lote.id },
+      ],
+      'ajustes',
+      'lotes',
+      'asientos'
+    );
     toastMsg('Sobrante registrado');
   }
 }

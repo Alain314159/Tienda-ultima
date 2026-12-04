@@ -377,10 +377,17 @@ export const Log = {
         if (m && m[1] < limite) {
           try {
             await Filesystem.deleteFile({ path: `${CARPETA}/${f.name}`, directory: Directory.Documents });
-          } catch {}
+          } catch {
+            // Best-effort (P2-B, 4.6): es la purga del propio logger; un
+            // archivo viejo que no se borra se reintenta en la próxima
+            // rotación. Loguearlo aquí reentraría al logger.
+          }
         }
       }
-    } catch {}
+    } catch {
+      // Best-effort (P2-B, 4.6): la rotación de logs viejos no puede romper
+      // el arranque ni reentrar al logger.
+    }
   },
 
   // Para probar desde la UI

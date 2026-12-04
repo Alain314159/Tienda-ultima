@@ -391,7 +391,10 @@ export const useNotificacionesStore = defineStore('notificaciones', () => {
     // 2. Vibracion
     try {
       vib([200, 100, 200]);
-    } catch {}
+    } catch {
+      // Best-effort (P2-B, 4.6): sin vibración la notificación sigue
+      // llegando (toast + sonido); no hay nada que recuperar.
+    }
 
     // 3. Toast con accion
     try {

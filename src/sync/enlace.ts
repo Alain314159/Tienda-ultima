@@ -15,7 +15,7 @@
  * no corre dentro de la cola de recepción (si no, un `ack` nunca se procesaría).
  */
 import type { Cambio, FilaRemota, RegistroSync } from './tipos';
-import { aplicarRemotas, obtenerCambiosDesde, obtenerEstadoCompleto } from './motor';
+import { aplicarRemotas, contarEstadoCompleto, iterarEstadoCompleto, obtenerCambiosDesde } from './motor';
 import type { ContextoSync } from './motor';
 
 export interface Canal {
@@ -214,7 +214,10 @@ export async function sincronizarPorCanal(
       } catch (e) {
         try {
           console.warn('wifi: compactar tras sync falló', e);
-        } catch {}
+        } catch {
+          // Best-effort (P2-B, 4.6): si hasta la consola falla, no hay
+          // dónde dejar constancia; la sesión ya terminó bien.
+        }
       }
       resolver({
         dispositivoRemoto: remoto.dispositivo,
@@ -248,34 +251,50 @@ export async function sincronizarPorCanal(
       enviar({ t: 'pide', desde: typeof guardado?.value === 'number' ? guardado.value : -1 });
     }
 
+    /** Envía un lote y espera su ack (o falla si la confirmación no coincide). */
+    async function enviarLote(n: number, lote: FilaRemota[]): Promise<void> {
+      const confirmado = new Promise<number>((resolverAck) => {
+        confirmacion = resolverAck;
+      });
+      enviar({ t: 'lote', n, filas: lote });
+      if ((await confirmado) !== n) throw new Error('confirmacion-invalida');
+      propio.filas += lote.length;
+      publicar({ enviadas: propio.filas });
+    }
+
     async function emitir(pide: Pide): Promise<void> {
       publicar({ fase: 'preparando' });
       const maximo = (await cambios.orderBy('id').last())?.id ?? 0;
-      let filas: FilaRemota[];
       let hasta: number;
       if (pide.desde >= 0 && pide.desde <= maximo) {
         // Lo que este teléfono recibió del otro no se le devuelve: ya lo tiene.
         const incremental = await obtenerCambiosDesde(ctx, pide.desde, {
           sinOrigen: `wifi:${remoto?.dispositivo ?? '?'}`,
         });
-        filas = incremental.filas;
         hasta = incremental.hasta;
+        enviadoHasta = hasta;
+        publicar({ fase: 'enviando', porEnviar: incremental.filas.length });
+        enviar({ t: 'cab', filas: incremental.filas.length, hasta });
+        for (let n = 0, i = 0; i < incremental.filas.length; n++, i += filasPorLote) {
+          await enviarLote(n, incremental.filas.slice(i, i + filasPorLote));
+        }
       } else {
-        filas = await obtenerEstadoCompleto(ctx);
+        // Primera unión: estado completo paginado (P2-B). Se cuenta primero
+        // para la cabecera y se envía por páginas sin cargar todo el
+        // negocio en memoria; el receptor aplica cada lote al llegar
+        // (mismo contenido y orden que antes). Si la sesión se corta a
+        // mitad, la próxima vuelve a pedir el estado completo desde cero
+        // (la aplicación es idempotente: lo ya aplicado no cambia).
         hasta = maximo;
-      }
-      enviadoHasta = hasta;
-      publicar({ fase: 'enviando', porEnviar: filas.length });
-      enviar({ t: 'cab', filas: filas.length, hasta });
-      for (let n = 0, i = 0; i < filas.length; n++, i += filasPorLote) {
-        const lote = filas.slice(i, i + filasPorLote);
-        const confirmado = new Promise<number>((resolverAck) => {
-          confirmacion = resolverAck;
-        });
-        enviar({ t: 'lote', n, filas: lote });
-        if ((await confirmado) !== n) throw new Error('confirmacion-invalida');
-        propio.filas += lote.length;
-        publicar({ enviadas: propio.filas });
+        const total = await contarEstadoCompleto(ctx);
+        enviadoHasta = hasta;
+        publicar({ fase: 'enviando', porEnviar: total });
+        enviar({ t: 'cab', filas: total, hasta });
+        let n = 0;
+        for await (const pagina of iterarEstadoCompleto(ctx, filasPorLote)) {
+          await enviarLote(n, pagina);
+          n++;
+        }
       }
       enviar({ t: 'fin' });
       void comprobar();

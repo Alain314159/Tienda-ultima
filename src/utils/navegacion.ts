@@ -14,7 +14,11 @@ export function ir(router: import('vue-router').Router, s: string, refId?: strin
   if (router.currentRoute.value.name !== s) {
     try {
       router.push({ name: s });
-    } catch {}
+    } catch (e) {
+      // Navegación fallida: el usuario tocó y no llegó a la sección.
+      // No es un error visible (no hay toast aquí), pero queda rastro.
+      console.warn('navegacion: router.push falló', s, e);
+    }
   }
   if (refId) {
     setTimeout(() => {

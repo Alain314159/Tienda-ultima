@@ -30,7 +30,11 @@ app.config.errorHandler = (err, instance, info) => {
   console.error('Vue Error:', err, info);
   try {
     if (window.Log) window.Log.evento('vue-error', { message: err instanceof Error ? err.message : String(err), info });
-  } catch {}
+  } catch (e) {
+    // El registro en Log falló (el logger es el que está roto): dejar
+    // constancia por consola sin reintentar Log (bucle).
+    console.warn('vue-error: Log.evento falló', e);
+  }
 };
 
 const vm = app.mount('#app');
@@ -54,7 +58,10 @@ setTimeout(() => {
       nativo: Capacitor.isNativePlatform(),
       userAgent: navigator.userAgent.slice(0, 80),
     });
-  } catch {}
+  } catch (e) {
+    // Arranque: si el evento de boot no se pudo registrar, que quede rastro.
+    console.warn('app-boot: Log.evento falló', e);
+  }
 }, 500);
 
 // ============================================================
@@ -62,6 +69,8 @@ setTimeout(() => {
 // Botón back usando el store de UI (sin acoplarse a App.vue)
 // ============================================================
 if (Capacitor.isNativePlatform()) {
+  // Best-effort (P2-B, 4.6): si el estilo de la barra o el splash fallan,
+  // la app sigue funcionando; no hay nada que recuperar ni que avisar.
   StatusBar.setStyle({ style: Style.Dark }).catch(() => {});
   StatusBar.setBackgroundColor({ color: '#2196F3' }).catch(() => {});
   StatusBar.setOverlaysWebView({ overlay: false }).catch(() => {});

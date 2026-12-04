@@ -17,7 +17,7 @@ import type { MetodoPagoVenta } from '../types';
 import { useUIStore } from '../stores/useUIStore';
 import { useVentasStore } from '../stores/useVentasStore';
 import { useLotesStore } from '../stores/useLotesStore';
-import { recargarStores } from '../stores/recarga';
+import { recargarStores, recargarStoresRefs } from '../stores/recarga';
 import { useNotificacionesStore } from '../stores/useNotificacionesStore';
 
 // P1-C: monedas de 1 y 5 (antes empezaba en 10). El campo «Dinero
@@ -230,7 +230,11 @@ export function useCobro() {
       const ventaId = enCurso && enCurso.huella === huella ? enCurso.id : genId('v');
       try {
         localStorage.setItem(CLAVE_VENTA_EN_CURSO, JSON.stringify({ id: ventaId, huella }));
-      } catch {}
+      } catch (e) {
+        // Sin la marca de venta en curso se pierde la idempotencia ante un
+        // reintento (1.3): que quede rastro, aunque el cobro sigue.
+        console.warn('cobro: no se pudo guardar la venta en curso', e);
+      }
       let yaGuardada = false;
       try {
         yaGuardada = (await db.ventas.get(ventaId)) != null;
@@ -246,7 +250,9 @@ export function useCobro() {
         toastMsg(`Venta ya estaba guardada: ${fmt(tot)} — no se cobró de nuevo`);
         try {
           if (window.Log) window.Log.evento('venta-ya-guardada', { id: ventaId, total: tot });
-        } catch {}
+        } catch {
+          // Best-effort (P2-B, 4.6): el evento de log no puede romper el cobro.
+        }
         return;
       }
 
@@ -286,7 +292,8 @@ export function useCobro() {
 
       // Venta confirmada: ya no hay venta en curso que reintentar.
       localStorage.removeItem(CLAVE_VENTA_EN_CURSO);
-      await recargarStores('ventas', 'lotes', 'asientos');
+      // Solo sus asientos (venta + costo) se regeneran (P2-B, 4.4).
+      await recargarStoresRefs([{ tabla: 'ventas', id: ventaId }], 'ventas', 'lotes', 'asientos');
 
       // Liberar la UI de inmediato (evita "Procesando..." si una
       // notificacion se queda colgada por red lenta o SW no listo)
@@ -302,7 +309,9 @@ export function useCobro() {
       try {
         if (window.Log)
           window.Log.evento('venta-guardada', { id: venta.id, items: items.length, total: tot, ganancia: gan });
-      } catch {}
+      } catch {
+        // Best-effort (P2-B, 4.6): el evento de log no puede romper el cobro.
+      }
 
       // Notificaciones en background: sin await
       notificaciones.chequearAgotados().catch((e) => console.warn('chequearAgotados', e));
@@ -323,7 +332,9 @@ export function useCobro() {
             mensaje: e instanceof Error ? e.message : String(e),
             stack: e instanceof Error ? e.stack && e.stack.split('\n').slice(0, 3).join(' | ') : undefined,
           });
-      } catch {}
+      } catch {
+        // Best-effort (P2-B, 4.6): el evento de log no puede romper el cobro.
+      }
     } finally {
       procesandoVenta.value = false;
     }

@@ -2,8 +2,17 @@
  * Libro diario de partida doble (asientos automáticos).
  *
  * Diseño: los asientos NO se escriben en cada operación, sino que se
- * REGENERAN completos a partir del estado actual de las tablas fuente
- * (ventas, compras, gastos, capital, retiros, movCaja, ajustes, cfg).
+ * REGENERAN a partir del estado actual de las tablas fuente (ventas,
+ * compras, gastos, capital, retiros, movCaja, ajustes, cfg). Hay dos vías:
+ *   - COMPLETA (`regenerarAsientos`): 9 toArray() + clear() + bulkPut().
+ *     Es la red de seguridad (recarga explícita, arranque de ReportesView,
+ *     fallback de la incremental): auto-reparable e idempotente.
+ *   - INCREMENTAL POR REF (`regenerarAsientosPorRefs`, P2-B 4.4): solo los
+ *     asientos afectados por los refs que la disparan se borran y se
+ *     regeneran, leyendo solo sus filas fuente (+ la fecha mínima global
+ *     para el asiento de capital inicial). Si detecta un caso que no puede
+ *     resolver sin el historial (p. ej. un gasto borrado sin rastro de su
+ *     movCaja espejo), cae a la completa y lo deja en el log.
  * Esto lo hace:
  *   - auto-reparable: cualquier drift se corrige en la próxima regeneración
  *   - idempotente: mismo estado de origen => mismos asientos (IDs estables)
@@ -89,8 +98,12 @@ export interface DatosLibro {
   socios?: Socio[];
 }
 
-/** Genera todos los asientos a partir del snapshot. Función pura. */
-export function generarAsientos(d: DatosLibro): Asiento[] {
+/** Genera todos los asientos a partir del snapshot. Función pura.
+ * `opts.fechaRef` fija la fecha del asiento de capital inicial (y el
+ * fallback de fecha de los aportes de socio sin fecha): la regeneración
+ * incremental la pasa ya calculada (mínima global) para que el parcial
+ * coincida exactamente con la completa. */
+export function generarAsientos(d: DatosLibro, opts?: { fechaRef?: string }): Asiento[] {
   const out: Asiento[] = [];
 
   // Fecha de referencia para el capital inicial: el evento más antiguo
@@ -104,7 +117,7 @@ export function generarAsientos(d: DatosLibro): Asiento[] {
     ...d.movCaja.map((x) => x.fecha),
     ...d.ajustes.map((a) => a.fecha),
   ].filter(Boolean);
-  const fechaRef = fechas.sort()[0] || new Date().toISOString();
+  const fechaRef = opts?.fechaRef || fechas.sort()[0] || new Date().toISOString();
 
   // 1) Capital inicial sembrado en caja
   const ini = n(d.capitalInicial);
@@ -383,6 +396,9 @@ export function balanceGeneral(asientos: Asiento[]): BalanceGeneral {
   };
 }
 
+/** Estadística de regeneraciones (diagnóstico y tests): cuántas fueron incrementales, cuántas completas y cuántas incrementales acabaron en fallback a completa. */
+export const statsRegeneracion = { incremental: 0, completa: 0, fallback: 0 };
+
 /** Regenera la tabla asientos en IndexedDB a partir del estado actual.
  * @returns número de asientos escritos */
 export async function regenerarAsientos(): Promise<number> {
@@ -417,26 +433,344 @@ export async function regenerarAsientos(): Promise<number> {
     if (asientos.length > 0) await db.asientos.bulkPut(asientos);
   });
 
+  statsRegeneracion.completa++;
   return asientos.length;
+}
+
+// ============================================================
+// Regeneración incremental por ref (P2-B, 4.4)
+// ============================================================
+// La completa cuesta 9 toArray() + clear() + bulkPut() de TODOS los
+// asientos en cada venta/compra/ajuste. La incremental solo toca los
+// asientos de los refs que la disparan: los borra por id y los regenera
+// con generarAsientos() sobre un snapshot parcial (la misma función pura
+// que la completa, con la fechaRef global ya calculada), dentro de UNA
+// transacción. Si un ref no se puede resolver sin el historial, devuelve
+// null y el llamador cae a la completa (nunca deja el libro a medias).
+//
+// Límites conocidos (documentados en MEJORAS-PENDIENTES.md 4.4):
+// - La fecha mínima global se lee con 7 seeks por índice `fecha` (no es
+//   un escaneo), y el asiento de capital inicial se repone siempre: un
+//   registro más viejo que todo lo anterior mueve su fecha.
+// - El espejo gasto↔movCaja se resuelve por el movId del lote o con un
+//   scan de `gastos` (sin índice `movId`): la tabla es pequeña y solo se
+//   escanea para refs movCaja/gasto, no en cada regeneración.
+// - Un gasto borrado sin su movId conocido, o un lote borrado (su compraId
+//   se perdió con él), obligan al fallback a completa.
+
+/** Tablas fuente del libro diario (las que generan asientos). */
+export type TablaFuenteLibro =
+  | 'ventas'
+  | 'compras'
+  | 'gastos'
+  | 'capital'
+  | 'retiros'
+  | 'movCaja'
+  | 'ajustes'
+  | 'lotes'
+  | 'socios'
+  | 'cfg';
+
+const TABLAS_FUENTE_LIBRO: ReadonlySet<string> = new Set([
+  'ventas',
+  'compras',
+  'gastos',
+  'capital',
+  'retiros',
+  'movCaja',
+  'ajustes',
+  'lotes',
+  'socios',
+  'cfg',
+]);
+
+/**
+ * Una fila fuente cuyos asientos hay que recalcular.
+ * `movId` solo vale para gastos: id del movCaja espejo si se conoce. Sin
+ * él, un gasto borrado obliga al fallback a completa (su espejo podría
+ * necesitar volver a ser ajuste de caja y no se sabría cuál es).
+ */
+export interface RefAfectado {
+  tabla: TablaFuenteLibro;
+  /** Id de la fila (para 'cfg' se ignora: es el capital inicial). */
+  id: string;
+  movId?: string;
+}
+
+/** Snapshot vacío (capitalInicial aparte): base de la generación parcial por ref. */
+function snapshotVacio(capitalInicial: number | string): DatosLibro {
+  return {
+    capitalInicial,
+    ventas: [],
+    compras: [],
+    gastos: [],
+    capital: [],
+    retiros: [],
+    movCaja: [],
+    ajustes: [],
+    lotes: [],
+    socios: [],
+  };
+}
+
+/**
+ * Fecha mínima (lexicográfica = cronológica en ISO) entre las 7 tablas que
+ * la aportan a fechaRef, con 7 seeks por índice `fecha` (sin escaneos).
+ * Devuelve null si hay una fecha no textual: la mínima del sort() completo
+ * no se puede asegurar sin leerlo todo.
+ */
+async function fechaRefMinima(): Promise<string | null> {
+  const tablas = ['ventas', 'compras', 'gastos', 'capital', 'retiros', 'movCaja', 'ajustes'];
+  let min: string | null = null;
+  for (const nombre of tablas) {
+    const primera = await db.table(nombre).where('fecha').above('').first();
+    const f = (primera as { fecha?: unknown } | undefined)?.fecha;
+    if (f === undefined || f === null || f === '') continue;
+    if (typeof f !== 'string') return null;
+    if (min === null || f < min) min = f;
+  }
+  return min ?? new Date().toISOString();
+}
+
+/**
+ * Regeneración incremental SIN fallback: devuelve el total de asientos o
+ * null si detecta un caso que solo la completa resuelve. Todo (lecturas,
+ * decisiones y escrituras) va en UNA transacción y las escrituras solo
+ * ocurren al final: un null o un error no deja medio libro escrito.
+ */
+async function regenerarPorRefsTx(refs: RefAfectado[]): Promise<number | null> {
+  // Normalizar refs (un ref por tabla+id; el movId sobrevive si alguno lo trae).
+  const porClave = new Map<string, RefAfectado>();
+  for (const r of refs) {
+    const k = r.tabla + '\u0000' + r.id;
+    const prev = porClave.get(k);
+    if (prev) {
+      if (!prev.movId && r.movId) prev.movId = r.movId;
+    } else porClave.set(k, { ...r });
+  }
+  const lista = [...porClave.values()];
+  if (lista.some((r) => !TABLAS_FUENTE_LIBRO.has(r.tabla))) return null;
+
+  return db.transaction(
+    'rw',
+    [db.asientos, db.ventas, db.compras, db.gastos, db.capital, db.retiros, db.movCaja, db.ajustes, db.lotes, db.socios, db.config],
+    async () => {
+      // --- 1. Lectura de las filas afectadas (por tabla, en bloque) ---
+      const porTabla = new Map<string, string[]>();
+      for (const r of lista) {
+        if (r.tabla === 'cfg') continue;
+        const ids = porTabla.get(r.tabla);
+        if (ids) ids.push(r.id);
+        else porTabla.set(r.tabla, [r.id]);
+      }
+      const filas = new Map<string, Record<string, unknown> | undefined>();
+      for (const [tabla, ids] of porTabla) {
+        const leidas = await db.table(tabla).bulkGet(ids);
+        ids.forEach((id, i) => filas.set(tabla + '\u0000' + id, leidas[i] as Record<string, unknown> | undefined));
+      }
+      const fila = <T>(tabla: string, id: string): T | undefined =>
+        filas.get(tabla + '\u0000' + id) as T | undefined;
+
+      const idsBorrar = new Set<string>();
+      const nuevosPorId = new Map<string, Asiento>();
+      const poner = (asientos: Asiento[]) => {
+        for (const a of asientos) nuevosPorId.set(a.id, a);
+      };
+      // movIds de gastos presentes en este lote (para el espejo sin escanear gastos).
+      const espejosDelLote = new Set<string>();
+      for (const r of lista) {
+        if (r.tabla !== 'gastos') continue;
+        const movId = fila<Gasto>('gastos', r.id)?.movId;
+        if (movId) espejosDelLote.add(movId);
+      }
+
+      // --- 2. Fecha de referencia global + capital inicial (siempre: un
+      // ref más viejo que todo lo anterior mueve fechaRef y con ella el
+      // asiento de capital inicial).
+      const fechaRef = await fechaRefMinima();
+      if (fechaRef === null) return null;
+      const cfgRow = await db.config.get('cfg');
+      const capitalInicial =
+        (cfgRow?.value as { capitalInicial?: number | string } | undefined)?.capitalInicial || 0;
+      idsBorrar.add('capitalInicial:cfg');
+      poner(generarAsientos(snapshotVacio(capitalInicial), { fechaRef }));
+
+      const generar = (parcial: DatosLibro): Asiento[] => generarAsientos(parcial, { fechaRef });
+
+      // --- 3. Un trabajo por ref (borrar sus asientos y regenerarlos de su fila actual) ---
+      for (const r of lista) {
+        switch (r.tabla) {
+          case 'ventas': {
+            const v = fila<Venta>('ventas', r.id);
+            idsBorrar.add('venta:' + r.id);
+            idsBorrar.add('costo:' + r.id);
+            if (v) poner(generar({ ...snapshotVacio(0), ventas: [v] }));
+            break;
+          }
+          case 'compras': {
+            const c = fila<Compra>('compras', r.id);
+            idsBorrar.add('compra:' + r.id);
+            if (c) poner(generar({ ...snapshotVacio(0), compras: [c] }));
+            break;
+          }
+          case 'capital': {
+            const x = fila<MovCapital>('capital', r.id);
+            idsBorrar.add('aporte:' + r.id);
+            if (x) poner(generar({ ...snapshotVacio(0), capital: [x] }));
+            break;
+          }
+          case 'retiros': {
+            const x = fila<Retiro>('retiros', r.id);
+            idsBorrar.add('retiro:' + r.id);
+            if (x) poner(generar({ ...snapshotVacio(0), retiros: [x] }));
+            break;
+          }
+          case 'socios': {
+            const s = fila<Socio>('socios', r.id);
+            idsBorrar.add('aporteInicial:' + r.id);
+            if (s) poner(generar({ ...snapshotVacio(0), socios: [s] }));
+            break;
+          }
+          case 'gastos': {
+            const g = fila<Gasto>('gastos', r.id);
+            idsBorrar.add('gasto:' + r.id);
+            if (g) {
+              poner(generar({ ...snapshotVacio(0), gastos: [g] }));
+              // Su espejo nunca tiene asiento: si por drift lo tenía, se repara.
+              if (g.movId) idsBorrar.add('ajusteCaja:' + g.movId);
+            } else if (r.movId) {
+              // Gasto borrado con espejo conocido: el espejo deja de serlo.
+              const mov = (await db.table('movCaja').get(r.movId)) as MovCaja | undefined;
+              idsBorrar.add('ajusteCaja:' + r.movId);
+              if (mov && !espejosDelLote.has(r.movId)) {
+                const espejo = await db.gastos.filter((x) => x.movId === r.movId).first();
+                if (!espejo) poner(generar({ ...snapshotVacio(0), movCaja: [mov] }));
+              }
+            } else {
+              // Gasto borrado sin rastro de su espejo: solo la completa
+              // sabe si algún movCaja debe reaparecer como ajuste.
+              return null;
+            }
+            break;
+          }
+          case 'movCaja': {
+            const mov = fila<MovCaja>('movCaja', r.id);
+            idsBorrar.add('ajusteCaja:' + r.id);
+            if (mov) {
+              // Espejo si algún gasto del lote lo referencia o si queda un
+              // gasto en la BD con ese movId (scan de gastos: sin índice
+              // movId; la tabla es pequeña y solo se escanea para este ref).
+              const espejo =
+                espejosDelLote.has(r.id) ||
+                (await db.gastos.filter((x) => x.movId === r.id).first()) !== undefined;
+              if (!espejo) poner(generar({ ...snapshotVacio(0), movCaja: [mov] }));
+            }
+            break;
+          }
+          case 'ajustes': {
+            const a = fila<Ajuste>('ajustes', r.id);
+            idsBorrar.add('merma:' + r.id);
+            idsBorrar.add('sobrante:' + r.id);
+            if (a) {
+              // El sobrante se valora desde su lote origen (compraId 'aj-<id>').
+              const lote = await db.lotes.where('compraId').equals('aj-' + r.id).first();
+              poner(generar({ ...snapshotVacio(0), ajustes: [a], lotes: lote ? [lote] : [] }));
+            }
+            break;
+          }
+          case 'lotes': {
+            const l = fila<Lote>('lotes', r.id);
+            // Lote borrado: su compraId (¿'aj-'?) se perdió con él.
+            if (!l) return null;
+            if (typeof l.compraId === 'string' && l.compraId.startsWith('aj-')) {
+              const ajusteId = l.compraId.slice(3);
+              idsBorrar.add('merma:' + ajusteId);
+              idsBorrar.add('sobrante:' + ajusteId);
+              const a = (await db.table('ajustes').get(ajusteId)) as Ajuste | undefined;
+              if (a) poner(generar({ ...snapshotVacio(0), ajustes: [a], lotes: [l] }));
+            }
+            break;
+          }
+          case 'cfg': {
+            // Solo dispara el recálculo global del punto 2 (capital inicial).
+            break;
+          }
+        }
+      }
+
+      // --- 4. Escritura: borrar lo afectado y reponer solo lo regenerado ---
+      if (idsBorrar.size > 0) await db.asientos.bulkDelete([...idsBorrar]);
+      const nuevos = [...nuevosPorId.values()];
+      if (nuevos.length > 0) await db.asientos.bulkPut(nuevos);
+      return db.asientos.count();
+    }
+  );
+}
+
+/**
+ * Regenera el libro solo para los refs indicados, con fallback a la
+ * completa si la incremental no puede resolver el caso. Devuelve el total
+ * de asientos, igual que regenerarAsientos().
+ */
+export async function regenerarAsientosPorRefs(refs: RefAfectado[]): Promise<number> {
+  if (refs.length === 0) return regenerarAsientos();
+  try {
+    const total = await regenerarPorRefsTx(refs);
+    if (total === null) {
+      statsRegeneracion.fallback++;
+      console.warn(
+        'libro diario: regeneración incremental inviable, fallback a completa',
+        refs.map((r) => r.tabla + ':' + r.id)
+      );
+      return regenerarAsientos();
+    }
+    statsRegeneracion.incremental++;
+    return total;
+  } catch (e) {
+    statsRegeneracion.fallback++;
+    console.warn('libro diario: regeneración incremental falló, fallback a completa', e);
+    return regenerarAsientos();
+  }
 }
 
 // ============================================================
 // Coalescing / debounce de la regeneración (4.4)
 // ============================================================
-// La regeneración es completa e idempotente (mismo estado => mismos
-// asientos), pero cuesta 9 toArray() + clear() + bulkPut(). Antes cada
+// La regeneración es idempotente (mismo estado => mismos asientos), pero
+// la completa cuesta 9 toArray() + clear() + bulkPut(). Antes cada
 // venta/compra/retiro disparaba una: 3 ventas seguidas eran 3
 // reconstrucciones completas. Las peticiones que llegan en la misma
 // ventana comparten UNA regeneración; si llega una mientras otra corre,
 // se programa otra al terminar (los cambios de en medio no se pierden).
 // La ruta de recarga explícita (recarga.ts) sigue usando
 // regenerarAsientos() directo: ahí quien llama espera el libro al día.
+// P2-B: la ventana acumula además los refs de cada petición; la vuelta
+// que dispara el temporizador regenera solo esos refs (incremental) y
+// solo cae a la completa si no llega ningún ref o la incremental no puede.
 const REGENERACION_DEBOUNCE_MS = 250;
 
 let _temporizadorRegeneracion: ReturnType<typeof setTimeout> | null = null;
 let _promesaProgramada: Promise<number> | null = null;
 let _enCurso: Promise<number> | null = null;
 let _pedidaDuranteCurso = false;
+/** Refs acumulados en la ventana de debounce (un ref por tabla+id). */
+const _refsPendientes = new Map<string, RefAfectado>();
+
+function tomarRefsPendientes(): RefAfectado[] {
+  const refs = [..._refsPendientes.values()];
+  _refsPendientes.clear();
+  return refs;
+}
+
+function acumularRefs(refs: RefAfectado[]): void {
+  for (const r of refs) {
+    const k = r.tabla + '\u0000' + r.id;
+    const prev = _refsPendientes.get(k);
+    if (prev) {
+      if (!prev.movId && r.movId) prev.movId = r.movId;
+    } else _refsPendientes.set(k, { ...r });
+  }
+}
 
 /** ¿Hay una regeneración programada (en espera) o en curso? */
 export function hayRegeneracionAsientosPendiente(): boolean {
@@ -447,10 +781,16 @@ export function hayRegeneracionAsientosPendiente(): boolean {
  * Programa una regeneración del libro diario, coalescando las peticiones
  * que lleguen dentro de `retrasoMs` en una sola ejecución. Devuelve la
  * promesa compartida de esa ejecución (mismo objeto para todas las
- * peticiones de la ventana). No cambia el diseño regenerativo: la
- * ejecución sigue siendo regenerarAsientos() completa e idempotente.
+ * peticiones de la ventana). Con `refs`, la ejecución es incremental por
+ * esos refs; sin refs, completa e idempotente como antes. Los refs que
+ * llegan mientras una regeneración corre se acumulan para la vuelta
+ * siguiente (sus peticionarios quedan encadenados a ella).
  */
-export function programarRegeneracionAsientos(retrasoMs = REGENERACION_DEBOUNCE_MS): Promise<number> {
+export function programarRegeneracionAsientos(
+  retrasoMs = REGENERACION_DEBOUNCE_MS,
+  refs: RefAfectado[] = []
+): Promise<number> {
+  acumularRefs(refs);
   // Una regeneración en curso ya leerá el estado que haya cuando corra...
   // salvo los cambios que lleguen DESPUÉS de sus lecturas: esos piden
   // otra vuelta al terminar, y sus peticionarios esperan a esa vuelta.
@@ -467,7 +807,10 @@ export function programarRegeneracionAsientos(retrasoMs = REGENERACION_DEBOUNCE_
     _temporizadorRegeneracion = setTimeout(() => {
       _temporizadorRegeneracion = null;
       _promesaProgramada = null;
-      _enCurso = regenerarAsientos();
+      // Los refs se toman al disparar: lo que llegó en la ventana va en esta vuelta.
+      const refsPendientes = tomarRefsPendientes();
+      _enCurso =
+        refsPendientes.length > 0 ? regenerarAsientosPorRefs(refsPendientes) : regenerarAsientos();
       _enCurso.then(
         (n) => {
           _enCurso = null;

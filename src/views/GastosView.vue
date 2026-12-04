@@ -150,7 +150,7 @@ import { useGastosStore } from '../stores/useGastosStore';
 import { useConfigStore } from '../stores/useConfigStore';
 import { useUIStore } from '../stores/useUIStore';
 import { useHistorial } from '../composables/useHistorial';
-import { recargarStores } from '../stores/recarga';
+import { recargarStores, recargarStoresRefs } from '../stores/recarga';
 import { TOAST, CATEGORIAS_GASTO, METODOS_PAGO } from '../constants';
 import { toastMsg } from '../utils/toast';
 import { teclaActiva } from '../utils/teclado';
@@ -217,10 +217,19 @@ async function guardarGasto() {
   if (!isFinite(monto) || monto <= 0) return toastMsg('Monto debe ser > 0', TOAST.BAD);
   if (guardandoGasto.value) return;
   guardandoGasto.value = true;
+  // Ids del gasto y de su movCaja espejo (si lo tiene): los necesita la
+  // regeneración incremental del libro (P2-B, 4.4). Se rellenan en ambas
+  // ramas (editar/crear) antes de recargar.
+  let gastoId: string | null = null;
+  let movIdAntes: string | null = null;
+  let movIdDespues: string | null = null;
   try {
   if (f.editId) {
     const o = gastosStore.gastos.find((x) => x.id === f.editId);
     if (!o) return;
+    gastoId = o.id;
+    movIdAntes = o.movId || null;
+    movIdDespues = o.movId || null;
     await db.transaction('rw', db.gastos, db.movCaja, db.cambios, async () => {
       let movId: string | null = o.movId || null;
       if (f.saleDeCaja && movId) {
@@ -246,6 +255,7 @@ async function guardarGasto() {
         await db.movCaja.delete(movId);
         movId = null;
       }
+      movIdDespues = movId;
       await P(db.gastos, {
         id: o.id,
         fecha: fechaISO,
@@ -261,6 +271,7 @@ async function guardarGasto() {
     toastMsg('Gasto actualizado');
   } else {
     const id = genId('g');
+    gastoId = id;
     let movId: string | null = null;
     await db.transaction('rw', db.gastos, db.movCaja, db.cambios, async () => {
       if (f.saleDeCaja) {
@@ -286,10 +297,24 @@ async function guardarGasto() {
         movId,
       });
     });
+    movIdDespues = movId;
     toastMsg(`Gasto registrado: ${fmt(monto)}`);
   }
   resetGasto();
-  await recargarStores('gastos', 'movCaja', 'asientos');
+  // Solo los asientos del gasto y de su espejo (P2-B, 4.4): si el espejo
+  // cambió (se creó o se borró al editar), van los dos movIds.
+  await recargarStoresRefs(
+    [
+      ...(gastoId ? [{ tabla: 'gastos' as const, id: gastoId, movId: movIdAntes ?? undefined }] : []),
+      ...(movIdAntes ? [{ tabla: 'movCaja' as const, id: movIdAntes }] : []),
+      ...(movIdDespues && movIdDespues !== movIdAntes
+        ? [{ tabla: 'movCaja' as const, id: movIdDespues }]
+        : []),
+    ],
+    'gastos',
+    'movCaja',
+    'asientos'
+  );
   } finally {
     guardandoGasto.value = false;
   }
@@ -324,7 +349,18 @@ function eliminarGasto(id: string) {
           await db.gastos.delete(id);
           if (g.movId) await db.movCaja.delete(g.movId);
         });
-        await recargarStores('gastos', 'movCaja', 'asientos');
+        // Solo los asientos del gasto y de su espejo (P2-B, 4.4). El movId
+        // va como pista: el gasto ya no existe y sin él la incremental no
+        // sabría qué espejo deja de serlo.
+        await recargarStoresRefs(
+          [
+            { tabla: 'gastos' as const, id, movId: g.movId ?? undefined },
+            ...(g.movId ? [{ tabla: 'movCaja' as const, id: g.movId }] : []),
+          ],
+          'gastos',
+          'movCaja',
+          'asientos'
+        );
         toastMsg('Gasto eliminado');
       },
     });

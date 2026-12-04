@@ -11,8 +11,8 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { App as CapApp } from '@capacitor/app';
-import { aplicarRemotas, obtenerCambiosDesde, obtenerEstadoCompleto } from './motor';
-import type { ContextoSync, ResultadoAplicar } from './motor';
+import { aplicarRemotas, obtenerCambiosDesde, obtenerPaginaEstadoCompleto } from './motor';
+import type { ContextoSync, CursorEstadoCompleto, ResultadoAplicar } from './motor';
 import { CLAVE_PUBLICA_NUBE, ENLACE_DE_REGRESO, URL_NUBE } from './config';
 import { TABLAS_SINCRONIZABLES } from './tipos';
 import type { Cambio, FilaRemota, RegistroSync } from './tipos';
@@ -22,6 +22,8 @@ import { Log } from '../services/logger';
 /** Punto local hasta el que ya se subió (`cambios.id`) y punto de la nube hasta el que se leyó. */
 export const CLAVE_ENVIADO = 'nube_enviado_hasta';
 export const CLAVE_TIRADO = 'nube_tirado_desde';
+/** Punto de reanudación de la primera subida (estado completo paginado, P2-B): `{ hasta, cursor }`. */
+export const CLAVE_ESTADO_COMPLETO = 'nube_estado_completo';
 export const LOTE_NUBE = 500;
 
 export interface FilaNube extends FilaRemota {
@@ -68,6 +70,46 @@ async function unaVuelta(ctx: ContextoSync, cliente: ClienteNube): Promise<Resul
   });
 }
 
+/** Punto de reanudación del estado completo guardado en syncMeta. */
+interface ReanudacionEstadoCompleto {
+  hasta: number;
+  cursor: CursorEstadoCompleto | null;
+}
+
+/**
+ * Lee el punto de reanudación de la primera subida, si sigue siendo
+ * válido: `hasta` no puede superar el máximo actual (una BD restaurada
+ * tiene menos cambios) y el cursor debe tener forma válida. Si no, se
+ * descarta y la subida completa empieza de cero.
+ */
+async function leerReanudacionEstadoCompleto(
+  meta: { get(clave: string): Promise<RegistroSync | undefined> },
+  maximo: number
+): Promise<ReanudacionEstadoCompleto> {
+  const guardado = (await meta.get(CLAVE_ESTADO_COMPLETO))?.value as
+    | { hasta?: unknown; cursor?: unknown }
+    | undefined;
+  const hasta = guardado?.hasta;
+  const cursor = guardado?.cursor as CursorEstadoCompleto | undefined;
+  if (
+    typeof hasta !== 'number' ||
+    hasta < 0 ||
+    hasta > maximo ||
+    !cursor ||
+    typeof cursor !== 'object' ||
+    !Number.isInteger(cursor.tabla) ||
+    cursor.tabla < 0 ||
+    cursor.tabla > TABLAS_SINCRONIZABLES.length ||
+    (cursor.ultimoId !== null && typeof cursor.ultimoId !== 'string') ||
+    typeof cursor.lapidas !== 'boolean' ||
+    typeof cursor.ultimoCambioId !== 'number' ||
+    cursor.ultimoCambioId < 0
+  ) {
+    return { hasta: maximo, cursor: null };
+  }
+  return { hasta, cursor };
+}
+
 async function unaVueltaSinReintento(ctx: ContextoSync, cliente: ClienteNube): Promise<ResultadoNube> {
   const cambios = ctx.db.table<Cambio, number>('cambios');
   const meta = ctx.db.table<RegistroSync, string>('syncMeta');
@@ -80,15 +122,38 @@ async function unaVueltaSinReintento(ctx: ContextoSync, cliente: ClienteNube): P
   const enviado = typeof guardado === 'number' ? guardado : -1;
   const maximo = (await cambios.orderBy('id').last())?.id ?? 0;
   if (enviado < 0 || maximo > enviado) {
-    const { filas, hasta } =
-      enviado < 0
-        ? { filas: await obtenerEstadoCompleto(ctx), hasta: maximo }
-        : await obtenerCambiosDesde(ctx, enviado, { sinOrigen: 'nube' });
-    for (let i = 0; i < filas.length; i += LOTE_NUBE) {
-      await cliente.empujar(filas.slice(i, i + LOTE_NUBE));
-      res.enviado += Math.min(LOTE_NUBE, filas.length - i);
+    if (enviado < 0) {
+      // Primera subida: estado completo paginado y reanudable (P2-B).
+      // Antes se cargaba entero en un array (obtenerEstadoCompleto) y se
+      // troceaba al enviar; ahora cada página se lee y se sube sin tener
+      // el negocio entero en memoria. Tras cada página confirmada se
+      // guarda el punto en syncMeta: si la vuelta se interrumpe (apagón,
+      // red), la siguiente retoma ahí sin reenviar lo ya subido. El
+      // `hasta` es el del primer intento: lo que nazca después viaja por
+      // la vía incremental de la próxima vuelta, no se pierde.
+      const reanudar = await leerReanudacionEstadoCompleto(meta, maximo);
+      let cursor: CursorEstadoCompleto | null = reanudar.cursor;
+      const hasta = reanudar.hasta;
+      for (;;) {
+        const pagina = await obtenerPaginaEstadoCompleto(ctx, cursor, LOTE_NUBE);
+        if (pagina.filas.length > 0) {
+          await cliente.empujar(pagina.filas);
+          res.enviado += pagina.filas.length;
+        }
+        cursor = pagina.siguiente;
+        if (!cursor) break;
+        await meta.put({ clave: CLAVE_ESTADO_COMPLETO, value: { hasta, cursor } });
+      }
+      await meta.delete(CLAVE_ESTADO_COMPLETO);
+      await meta.put({ clave: CLAVE_ENVIADO, value: hasta });
+    } else {
+      const { filas, hasta } = await obtenerCambiosDesde(ctx, enviado, { sinOrigen: 'nube' });
+      for (let i = 0; i < filas.length; i += LOTE_NUBE) {
+        await cliente.empujar(filas.slice(i, i + LOTE_NUBE));
+        res.enviado += Math.min(LOTE_NUBE, filas.length - i);
+      }
+      await meta.put({ clave: CLAVE_ENVIADO, value: hasta });
     }
-    await meta.put({ clave: CLAVE_ENVIADO, value: hasta });
   }
 
   // 2. Bajar por ventanas hasta que no quede nada posterior al punto de lectura.

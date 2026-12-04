@@ -555,7 +555,10 @@ function aplicarEscalaFont() {
   const val = Number(cfg.fontScale) || 1;
   try {
     document.documentElement.style.setProperty('--font-scale', String(val));
-  } catch {}
+  } catch {
+    // Best-effort (P2-B, 4.6): la escala de fuente es cosmética; si el DOM
+    // no deja aplicarla, la app sigue con la escala anterior.
+  }
 }
 
 // ===== NOTIFICACIONES =====

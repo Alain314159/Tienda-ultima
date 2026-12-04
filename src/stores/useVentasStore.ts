@@ -286,8 +286,10 @@ export const useVentasStore = defineStore('ventas', () => {
 
       await cargarVentas();
       await lotesStore.cargarLotes();
-      // El libro diario excluye ventas anuladas: regenerarlo en background
-      programarRegeneracionAsientos().catch((e) => console.warn('regenerar asientos', e));
+      // El libro diario excluye ventas anuladas: regenerar solo sus asientos (P2-B, 4.4)
+      programarRegeneracionAsientos(250, [{ tabla: 'ventas', id }]).catch((e) =>
+        console.warn('regenerar asientos', e)
+      );
     } catch (e) {
       // La transacción revirtió la BD, pero el flag optimista del guard
       // anti doble-tap quedó puesto: resincronizar desde la BD
@@ -340,8 +342,10 @@ export const useVentasStore = defineStore('ventas', () => {
 
       await cargarVentas();
       await lotesStore.cargarLotes();
-      // La anulación parcial cambia totales y COGS: regenerar libro
-      programarRegeneracionAsientos().catch((e) => console.warn('regenerar asientos', e));
+      // La anulación parcial cambia totales y COGS: regenerar solo sus asientos (P2-B, 4.4)
+      programarRegeneracionAsientos(250, [{ tabla: 'ventas', id: ventaId }]).catch((e) =>
+        console.warn('regenerar asientos', e)
+      );
     } catch (e) {
       // Ídem anularVenta: resync si la transacción revirtió
       await Promise.allSettled([cargarVentas(), lotesStore.cargarLotes()]);

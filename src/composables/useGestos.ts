@@ -75,7 +75,11 @@ export function useGestos(router: Router, secActual: () => string, target: Ref<H
     refrescando.value = true;
     try {
       await recargarTodoStores();
-    } catch {}
+    } catch (e) {
+      // El gesto ya se hizo: la recarga falló pero el usuario sigue en la
+      // vista con los datos anteriores (no es un error visible).
+      console.warn('gestos: recarga tras pull-to-refresh falló', e);
+    }
     setTimeout(() => {
       refrescando.value = false;
       pullDist.value = 0;

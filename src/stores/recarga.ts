@@ -35,7 +35,8 @@ import { useGastosStore } from './useGastosStore';
 import { useCierresStore } from './useCierresStore';
 import { useTurnosStore } from './useTurnosStore';
 import { useConfigStore } from './useConfigStore';
-import { regenerarAsientos } from '../services/libroDiario';
+import { regenerarAsientos, regenerarAsientosPorRefs } from '../services/libroDiario';
+import type { RefAfectado } from '../services/libroDiario';
 
 /**
  * Recarga solo los stores cuyas tablas cambiaron.
@@ -59,9 +60,22 @@ export async function recargarStores(...tables: string[]) {
     arqueos: () => useCajaStore().cargarArqueos(),
     turnos: () => useTurnosStore().cargarTurnos(),
     // El libro diario se reconstruye completo desde las tablas fuente
+    // (red de seguridad). Quien conoce el ref que cambió usa
+    // recargarStoresRefs() y regenera solo sus asientos (P2-B, 4.4).
     asientos: () => regenerarAsientos().then(() => undefined),
   };
   await Promise.all(tables.filter((t) => map[t]).map((t) => map[t]()));
+}
+
+/**
+ * Como recargarStores, pero el libro diario se regenera solo para los refs
+ * indicados (incremental por ref, P2-B 4.4): las tiendas se recargan igual
+ * y los asientos solo se tocan en lo afectado. Si la incremental no puede
+ * con algún ref, cae a la completa dentro de regenerarAsientosPorRefs.
+ */
+export async function recargarStoresRefs(refs: RefAfectado[], ...tables: string[]) {
+  await recargarStores(...tables.filter((t) => t !== 'asientos'));
+  if (tables.includes('asientos')) await regenerarAsientosPorRefs(refs);
 }
 
 /** Recarga todos los stores de datos. */
@@ -111,6 +125,8 @@ export async function asegurarStores(...tables: string[]) {
     arqueos: () => useCajaStore().asegurarArqueos(),
     turnos: () => useTurnosStore().asegurarTurnos(),
     // El libro diario se reconstruye completo desde las tablas fuente
+    // (red de seguridad al entrar a la vista; la vía con refs es
+    // recargarStoresRefs(), P2-B 4.4).
     asientos: () => regenerarAsientos().then(() => undefined),
   };
   await Promise.all(tables.filter((t) => map[t]).map((t) => map[t]()));

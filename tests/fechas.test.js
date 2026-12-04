@@ -19,7 +19,7 @@ import { createPinia, setActivePinia } from 'pinia';
 
 vi.mock('../src/utils/toast', () => ({ toastMsg: vi.fn() }));
 
-import { fechaLocal, hoyLocal, diaLocal } from '../src/utils/fecha';
+import { fechaLocal, hoyLocal, diaLocal, fechaLocalHaceDias, inicioMesActual, inicioAnioActual, mesAnteriorRango, ahoraISO } from '../src/utils/fecha';
 import { generarAsientos } from '../src/services/libroDiario';
 import { db } from '../src/db';
 import { useConfigStore } from '../src/stores/useConfigStore';
@@ -88,6 +88,44 @@ describe('utils/fecha', () => {
   it('hoyLocal: formato YYYY-MM-DD del día en curso', () => {
     expect(hoyLocal()).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(hoyLocal()).toBe(fechaLocal(new Date()));
+  });
+
+  it('fechaLocalHaceDias: N días atrás en calendario local', () => {
+    expect(fechaLocalHaceDias(0)).toBe(hoyLocal());
+    expect(fechaLocalHaceDias(7)).toBe(fechaLocal(Date.now() - 7 * 86400000));
+    // 7 días de diferencia exacta, sin depender de la hora actual.
+    const dias = Math.round((diaLocal(hoyLocal()) - diaLocal(fechaLocalHaceDias(7))) / 86400000);
+    expect(dias).toBe(7);
+  });
+
+  it('inicioMesActual / inicioAnioActual: primer día del mes y del año', () => {
+    const ahora = new Date();
+    expect(inicioMesActual()).toBe(
+      ahora.getFullYear() + '-' + String(ahora.getMonth() + 1).padStart(2, '0') + '-01'
+    );
+    expect(inicioAnioActual()).toBe(ahora.getFullYear() + '-01-01');
+    expect(diaLocal(inicioMesActual()).getDate()).toBe(1);
+    expect(diaLocal(inicioAnioActual()).getMonth()).toBe(0);
+    expect(diaLocal(inicioAnioActual()).getDate()).toBe(1);
+  });
+
+  it('mesAnteriorRango: primer a último día del mes previo', () => {
+    const { inicio, fin } = mesAnteriorRango();
+    const ahora = new Date();
+    const ini = diaLocal(inicio);
+    const finD = diaLocal(fin, true);
+    expect(ini.getDate()).toBe(1);
+    expect(ini.getMonth()).toBe(ahora.getMonth() === 0 ? 11 : ahora.getMonth() - 1);
+    expect(finD.getDate()).toBe(new Date(ahora.getFullYear(), ahora.getMonth(), 0).getDate());
+    expect(finD.getHours()).toBe(23);
+  });
+
+  it('ahoraISO: instante actual en ISO', () => {
+    const antes = Date.now();
+    const iso = ahoraISO();
+    expect(iso).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
+    expect(new Date(iso).getTime()).toBeGreaterThanOrEqual(antes);
+    expect(new Date(iso).getTime()).toBeLessThanOrEqual(Date.now());
   });
 });
 

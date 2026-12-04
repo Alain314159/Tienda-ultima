@@ -46,6 +46,42 @@ export function hoyLocal(): string {
   return fechaLocal(new Date());
 }
 
+/** Instante actual en ISO (para isoFin, periodoFin o fecha de cierre). */
+export function ahoraISO(): string {
+  return new Date().toISOString();
+}
+
+/**
+ * Fecha local (YYYY-MM-DD) de hoy menos `dias` días. Aritmética de
+ * calendario (`setDate`), no `7 * 86400000`: el cambio de horario no
+ * mueve el día.
+ */
+export function fechaLocalHaceDias(dias: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() - dias);
+  return fechaLocal(d);
+}
+
+/** Primer día del mes actual (YYYY-MM-DD, calendario local). */
+export function inicioMesActual(): string {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-01';
+}
+
+/** Primer día del año actual (YYYY-MM-DD, calendario local). */
+export function inicioAnioActual(): string {
+  return new Date().getFullYear() + '-01-01';
+}
+
+/** Primer y último día del mes anterior (YYYY-MM-DD, calendario local). */
+export function mesAnteriorRango(): { inicio: string; fin: string } {
+  const ahora = new Date();
+  return {
+    inicio: fechaLocal(new Date(ahora.getFullYear(), ahora.getMonth() - 1, 1)),
+    fin: fechaLocal(new Date(ahora.getFullYear(), ahora.getMonth(), 0)),
+  };
+}
+
 /**
  * Timestamp (ms) de una fecha, con el mismo contrato que inicioDiaLocal:
  * un 'YYYY-MM-DD' sin hora es un día del calendario LOCAL (medianoche

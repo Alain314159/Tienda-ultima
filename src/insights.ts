@@ -65,13 +65,20 @@ export function generarRecomendaciones(state: InsightsState): Recomendacion[] {
   // `new Date(v.fecha)` por registro — una venta se parseaba ~15 veces
   // por ejecución — y `productos.find()` corría dentro de bucles.
   // Ahora cada fecha se parsea UNA vez y los productos van por Map.
+  // También van pre-parseados ajustes, gastos y la fecha de anulación
+  // (P2-B): los últimos `fechaMs()` dentro de filtros eran esos tres.
   const hace30dMs = hace30d.getTime();
   const hace90dMs = hace90d.getTime();
   const umbralSinMovMs = umbralSinMov.getTime();
   const mesActualIMs = mesActual.i.getTime();
   const mesAnteriorIMs = mesAnterior.i.getTime();
   const mesAnteriorFMs = mesAnterior.f.getTime();
-  const ventasConTs = ventas.map((v) => ({ v, ts: fechaMs(v.fecha) }));
+  const ventasConTs = ventas.map((v) => ({
+    v,
+    ts: fechaMs(v.fecha),
+    // La anulación se filtra por su propia fecha (no por la de la venta).
+    tsAnulacion: fechaMs(v.fechaAnulacion || ''),
+  }));
   const ventasActivas = ventasConTs.filter((x) => !x.v.anulada);
   const productosPorId = new Map(productos.map((p) => [p.id, p]));
   const comprasPorProducto = new Map<string, { c: Compra; ts: number }[]>();
@@ -84,6 +91,8 @@ export function generarRecomendaciones(state: InsightsState): Recomendacion[] {
   // Ordenadas por fecha descendente (el mismo criterio del sort anterior).
   for (const arr of comprasPorProducto.values()) arr.sort((a, b) => b.ts - a.ts);
   const movCajaConTs = movCaja.map((mv) => ({ mv, ts: fechaMs(mv.fecha) }));
+  const ajustesConTs = ajustes.map((a) => ({ a, ts: fechaMs(a.fecha) }));
+  const gastosConTs = gastos.map((g) => ({ g, ts: fechaMs(g.fecha) }));
   const lotesPorProducto = new Map<string, { l: Lote; ts: number }[]>();
   for (const l of lotes || []) {
     const arr = lotesPorProducto.get(l.productoId) || [];
@@ -203,9 +212,9 @@ export function generarRecomendaciones(state: InsightsState): Recomendacion[] {
     });
   }
 
-  const mermasMes = ajustes
-    .filter((a) => a.cantidad < 0 && fechaMs(a.fecha) >= mesActualIMs)
-    .reduce((s, a) => s + Number(a.costoPerdida || 0), 0);
+  const mermasMes = ajustesConTs
+    .filter((x) => x.a.cantidad < 0 && x.ts >= mesActualIMs)
+    .reduce((s, x) => s + Number(x.a.costoPerdida || 0), 0);
   if (mermasMes > 0 && totalMes > 0) {
     const pct = (mermasMes / totalMes) * 100;
     if (pct > 5) {
@@ -280,9 +289,9 @@ export function generarRecomendaciones(state: InsightsState): Recomendacion[] {
     }
   }
 
-  const gastosMes = gastos
-    .filter((g) => fechaMs(g.fecha) >= mesActualIMs)
-    .reduce((s, g) => s + Number(g.monto || 0), 0);
+  const gastosMes = gastosConTs
+    .filter((x) => x.ts >= mesActualIMs)
+    .reduce((s, x) => s + Number(x.g.monto || 0), 0);
   if (totalMes > 100 && gastosMes / totalMes > 0.3) {
     push({
       nivel: 'atencion',
@@ -321,7 +330,7 @@ export function generarRecomendaciones(state: InsightsState): Recomendacion[] {
     });
 
   const anuladas30 = ventasConTs
-    .filter((x) => x.v.anulada && x.v.fechaAnulacion && fechaMs(x.v.fechaAnulacion) >= hace30dMs)
+    .filter((x) => x.v.anulada && x.v.fechaAnulacion && x.tsAnulacion >= hace30dMs)
     .map((x) => x.v);
   if (anuladas30.length >= 5) {
     push({
