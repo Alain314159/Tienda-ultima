@@ -196,12 +196,36 @@ export const useCierresStore = defineStore('cierres', () => {
         cajaFinal,
       };
 
-      await P(db.cierres, cierre);
-      await cargarCierres();
+      // ATÓMICO (P1-A): el cierre y el avance del período van en UNA sola
+      // transacción Dexie (cierres + config + cambios). Antes eran dos
+      // escrituras seguidas (P(cierres) y luego guardarCfg): un apagón
+      // entre ambas dejaba el cierre guardado con el período sin avanzar
+      // y el siguiente cierre volvía a contar las mismas ventas (doble
+      // conteo). Ahora, si la escritura de config falla, la transacción
+      // revierte y no queda ni cierre ni entrada en `cambios`: el cierre
+      // se puede reintentar tal cual.
+      //
+      // Dos detalles que lo harían fallar si se hicieran como antes:
+      // - guardarCfg() TRAGA sus errores (console.error sin relanzar):
+      //   un fallo ahí confirmaría la transacción con el cierre pero sin
+      //   el avance. Por eso aquí va guardarCfgEnTx(), que lanza.
+      // - actualizarCfg() dispara además un guardarCfg() aparte
+      //   (fire-and-forget) que escribiría el nuevo período fuera de la
+      //   transacción. Por eso el período en memoria solo se avanza
+      //   DESPUÉS de confirmar, y dentro de la transacción se escribe
+      //   una copia de cfg con el nuevo período, sin tocar el store.
+      // El hash del PIN (asíncrono) se hace ANTES de abrir la transacción.
+      const nuevoInicio = f.toISOString();
+      await configStore.asegurarPinHasheado();
+      await db.transaction('rw', [db.cierres, db.config, db.cambios], async () => {
+        await P(db.cierres, cierre);
+        await configStore.guardarCfgEnTx({ ...configStore.cfg, periodoInicio: nuevoInicio });
+      });
 
-      // Actualizar período inicio
-      configStore.actualizarCfg({ periodoInicio: f.toISOString() });
-      await configStore.guardarCfg();
+      // Solo con la transacción confirmada: avanzar el período en memoria
+      // y recargar la lista de cierres.
+      configStore.cfg.periodoInicio = nuevoInicio;
+      await cargarCierres();
 
       _cerrando.value = false;
 

@@ -112,7 +112,7 @@ hace commit y push al final tras verificar).
 - 5.6 `:focus-visible` con anillo de 3 px, `prefers-reduced-motion`, h2 en las 8 vistas: HECHO. Toasts de error 6 s (avisos 5 s) con aria-live: HECHO.
 - 3.5 `compactar()` tras sync WiFi: HECHO.
 - 6.1 Tests inestables: HECHO (limpieza de las 20 tablas antes de cada test; `vi.useFakeTimers` no es viable: congela fake-indexeddb).
-- 6.2 Huecos de cobertura: PARCIAL (accesibilidad + anular/arqueo/cierre/restaurar/notificaciones/autosave, 28 tests Vitest nuevos + spec funcional de 22 checks). Sigue pendiente: cambio de teléfono E2E, sync contra Supabase real, notificaciones nativas en Android y fallos a mitad de arqueo/cierre.
+- 6.2 Huecos de cobertura: PARCIAL (accesibilidad + anular/arqueo/cierre/restaurar/notificaciones/autosave, 28 tests Vitest nuevos + spec funcional de 22 checks). Sigue pendiente: cambio de teléfono E2E, sync contra Supabase real y notificaciones nativas en Android. Los fallos a mitad de arqueo/cierre están cubiertos desde la oleada P1-A (ver abajo).
 - 15 tests de comportamientos viejos actualizados: HECHO.
 
 **Verificación final del coordinador (2026-11-28):** typecheck OK, lint OK, build OK, suite Vitest completa **80 archivos, 912 tests, todos pasan** (socios-ui 16/16 en aislamiento), smoke en Chromium real **16/16 TODO OK**. Sin commit ni push (lo hace el padre).
@@ -138,6 +138,15 @@ hace commit y push al final tras verificar).
 - **Reconciliador:** `src/sync/reconciliador.ts` (`reconciliarCambiosHuerfanos`), llamado al arrancar en `App.vue` (`inicializar()`): detecta filas de negocio sin entrada en `cambios` (comparando por tabla/id contra `cambios`, e informando el cursor `nube_enviado_hasta`) y les crea su entrada. Idempotente y sin duplicar (una fila con al menos una entrada, propia o remota, no se toca); cada tabla se reconcilia en una sola transacción. La marca recuperada es la fecha propia de la fila (`fecha`/`fechaApertura`/`fechaCierre`/`fechaInicio`) o 0 si no tiene fecha legible: nunca `ahora()`, para que una fila vieja que el otro teléfono ya borró no resucite al sincronizar.
 - Tests nuevos en `tests/sync-registro-atomico.test.js` (6 tests): venta registrada en la misma operación sin rescate; fallo simulado en el registro (parche de `IDBObjectStore.prototype.add` con `QuotaExceededError`) deshace la venta y propaga el error; `P()` suelto registra atómico; reconciliador recupera huérfanas con su fecha y es idempotente; reconciliador con cursor ya avanzado; importar registra cambios.
 - Verificación: typecheck OK, lint OK, suite Vitest completa **99 archivos, 1086 tests, todos pasan** (el flaky preexistente de timing en `tests/inventario-ui.test.js` / `sync-fondo` / `notificaciones-respaldo`, ajeno a esta oleada, no apareció en esta pasada). Los archivos tocados por esta oleada pasan al 100% en aislamiento. Commit «fix(sync): registro de cambios atómico y reconciliador de huérfanas», HEAD de `main`.
+
+**Oleada P1-A — Arqueo y cierre transaccionales (2026-12-04): HECHO.**
+
+- **Arqueo atómico:** `hacerArqueo` (`src/stores/useCajaStore.ts:152`) ya no hace `P(db.arqueos)` y después `registrarMovimiento` en otra escritura: el arqueo y su movimiento de ajuste van en UNA sola transacción Dexie (`db.transaction('rw', [db.arqueos, db.movCaja, db.cambios])`). Un apagón entre ambas dejaba el arqueo guardado sin su movimiento y el saldo descuadrado hasta el próximo arqueo; ahora la transacción revierte y no queda ni arqueo ni movimiento ni entrada huérfana en `cambios`. El movimiento se construye dentro con el mismo contenido que `registrarMovimiento` (tipo por el signo, `metodoPago: 'efectivo'`, su valor por defecto); las recargas en memoria van después de confirmar.
+- **Cierre atómico:** `cerrarPeriodo` (`src/stores/useCierresStore.ts:141`) ya no hace `P(db.cierres)` y después `guardarCfg()`: el cierre y el avance de `periodoInicio` van en UNA sola transacción Dexie (`db.transaction('rw', [db.cierres, db.config, db.cambios])`). Un apagón entre ambas dejaba el cierre guardado con el período sin avanzar y el siguiente cierre volvía a contar las mismas ventas (doble conteo); ahora la transacción revierte y el cierre se puede reintentar tal cual. Dos trampas evitadas: `guardarCfg()` TRAGA sus errores (un fallo ahí habría confirmado la transacción con el cierre pero sin el avance) y `actualizarCfg()` dispara un `guardarCfg()` aparte fuera de la transacción; por eso el cierre usa `guardarCfgEnTx()` (lanza si falla) y escribe una copia de `cfg` con el nuevo período dentro de la transacción, avanzando el período en memoria solo después de confirmar. El hash del PIN (asíncrono) se hace ANTES de abrir la transacción (`asegurarPinHasheado`, `src/stores/useConfigStore.ts:96`).
+- **Invariante P0-4 intacto:** ambas transacciones llevan `cambios` en el alcance y `P()` reutiliza la exterior, así que cada fila deja su entrada en `cambios` en la misma operación, sin rescate aparte (`seguimiento.rescates` sin cambios en el camino feliz).
+- **Tests de fallo inyectado** (`tests/arqueo-cierre-atomico.test.js`, 7 tests): parcheando `IDBObjectStore.prototype.put` para que la segunda escritura lance `QuotaExceededError` (movCaja / config), la operación rechaza y deja CERO efectos parciales — ni arqueo sin movimiento, ni cierre sin avance de período (ni en memoria ni en BD), ni entradas huérfanas en `cambios` — y el reintento guarda la operación completa una sola vez (el segundo cierre tras el reintento ya sale vacío, sin doble conteo). El camino feliz verifica además las entradas en `cambios` de ambas filas.
+- **Regresión de timing cazada en la verificación:** la primera versión de `guardarCfg()` esperaba siempre a `asegurarPinHasheado()` aunque no hubiera PIN que hashear, retrasando el put un microtask y haciendo fallar `tests/backup.test.js` («mantiene viva la referencia capturada»: `toggleTema` fire-and-forget y la lectura inmediata de `db.config` ganaba al put). Ahora `guardarCfg()` solo espera al hash cuando hay un PIN en claro; con el PIN ya hasheado o vacío el put sale en el mismo microtask que antes. Sin cambios de saldos, totales ni semántica: solo atomicidad.
+- Verificación: typecheck OK, lint OK, suite Vitest completa **99 archivos, 1067 tests, todos pasan** (pasadas previas de la misma suite con el fix de timing aún sin aplicar: 1065/1067 con un flaky de timing en `tests/cobro-recibido.test.js` que pasa en aislamiento, y 1066/1067 con el fallo de `backup.test.js` ya descrito, ambos ajenos al arqueo/cierre; tras el fix, la pasada final da 1067/1067). Los archivos tocados por esta oleada pasan al 100% en aislamiento (5/5 pasadas de los 6 archivos afectados). Commit «fix: arqueo y cierre transaccionales con test de fallo inyectado», HEAD de `main`.
 
 ---
 
@@ -563,8 +572,11 @@ hace commit y push al final tras verificar).
   PARCIAL: `backupAuto` guarda los datos actuales y el intervalo de 2 h
   está probado (`tests/autosave-flujo.test.js`, 4 tests); el camino feliz
   de arqueo con sobrante/faltante y de cierres encadenados está probado
-  (`tests/arqueo-cierre-flujo.test.js`, 6 tests). PENDIENTE inyectar un
-  fallo a mitad de la operación, que exigiría reescribir los stores.
+  (`tests/arqueo-cierre-flujo.test.js`, 6 tests). HECHO (oleada P1-A,
+  commit «fix: arqueo y cierre transaccionales con test de fallo inyectado»):
+  arqueo y cierre son ahora una sola transacción Dexie cada uno, con test
+  de fallo inyectado a mitad (ver oleada P1-A abajo). Sigue PENDIENTE
+  inyectar un fallo a mitad del autosave/`backupAuto`.
 - Accesibilidad: ningún test (ni axe ni contraste). Esfuerzo pequeño,
   impacto bajo-medio.
 - Anular venta, arqueo, cierre y restaurar respaldo: HECHO. A nivel de

@@ -137,7 +137,17 @@ export const useCajaStore = defineStore('caja', () => {
   }
 
   /**
-   * Realiza un arqueo de caja
+   * Realiza un arqueo de caja.
+   *
+   * ATÓMICO (P1-A): el arqueo y su movimiento de ajuste van en UNA sola
+   * transacción Dexie (arqueos + movCaja + cambios). Antes eran dos
+   * escrituras seguidas (P(arqueos) y luego registrarMovimiento): un
+   * apagón entre ambas dejaba el arqueo guardado sin su movimiento y
+   * el saldo descuadrado hasta el próximo arqueo. Ahora, si la segunda
+   * escritura falla, la transacción revierte y no queda ni arqueo ni
+   * movimiento ni entrada en `cambios`: la operación se puede reintentar
+   * tal cual. Las recargas del estado en memoria van DESPUÉS de confirmar,
+   * así que un fallo no deja el store a medias.
    */
   async function hacerArqueo(cajaFisica: number, faltanteSobrante: number, nota = '') {
     try {
@@ -154,17 +164,25 @@ export const useCajaStore = defineStore('caja', () => {
         nota,
       };
 
-      await P(db.arqueos, arqueo);
+      // Movimiento de ajuste por la diferencia (mismo contenido que
+      // registrarMovimiento con metodoPago 'efectivo', su valor por defecto)
+      const diferencia = n(faltanteSobrante);
+      const ajuste: MovCaja | null =
+        Math.abs(diferencia) > 0.01
+          ? {
+              id: genId('mc'),
+              fecha: new Date().toISOString(),
+              tipo: diferencia > 0 ? 'ingreso' : 'egreso',
+              monto: Math.abs(diferencia),
+              concepto: `Ajuste por arqueo: ${nota || 'Diferencia de caja'}`,
+              metodoPago: 'efectivo',
+            }
+          : null;
 
-      // Registrar movimiento de caja si hay diferencia
-      if (Math.abs(n(faltanteSobrante)) > 0.01) {
-        const tipo = faltanteSobrante > 0 ? 'ingreso' : 'egreso';
-        await registrarMovimiento(
-          tipo,
-          Math.abs(n(faltanteSobrante)),
-          `Ajuste por arqueo: ${nota || 'Diferencia de caja'}`
-        );
-      }
+      await db.transaction('rw', [db.arqueos, db.movCaja, db.cambios], async () => {
+        await P(db.arqueos, arqueo);
+        if (ajuste) await P(db.movCaja, ajuste);
+      });
 
       await cargarArqueos();
       await cargarMovCaja();

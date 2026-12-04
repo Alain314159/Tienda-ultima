@@ -88,16 +88,48 @@ export const useConfigStore = defineStore('config', () => {
   // ===== ACCIONES =====
 
   /**
+   * Hashea el PIN en claro si lo hay (PBKDF2, asíncrono). Se hace ANTES
+   * de abrir cualquier transacción que escriba la config: dentro de la
+   * transacción solo queda el put, que no puede esperar nada fuera de
+   * su alcance sin arriesgar su cierre (ver guardarCfgEnTx).
+   */
+  async function asegurarPinHasheado() {
+    if (cfg.value.pin && !esPinHasheado(cfg.value.pin)) {
+      cfg.value.pin = await hashPin(cfg.value.pin);
+    }
+  }
+
+  /**
+   * Escribe la configuración dada (por defecto la actual) en IndexedDB
+   * DENTRO de una transacción Dexie ya abierta por quien llama (p. ej.
+   * la del cierre de período: cierre + config en una sola transacción).
+   * Lanza si falla: el llamador decide y la transacción revierte. No
+   * traga el error como guardarCfg(): un fallo tragado aquí dejaría el
+   * cierre guardado con el período sin avanzar (doble conteo).
+   * `config` no viaja (no está en ES_SYNC), así que P() hace el put
+   * directo dentro de la transacción en curso.
+   */
+  async function guardarCfgEnTx(valor: Config = cfg.value) {
+    await P(db.config, { key: 'cfg', value: valor });
+  }
+
+  /**
    * Guarda la configuración en IndexedDB.
    * El PIN (si existe y no está hasheado) se guarda como hash PBKDF2:
    * nunca persiste en claro.
    */
   async function guardarCfg() {
     try {
+      // Solo se espera al hash cuando hay un PIN en claro que hashear:
+      // con el PIN ya hasheado (o vacío) el put sale en el mismo
+      // microtask que la llamada, como antes. Esperar siempre un
+      // asegurarPinHasheado() aunque no haya nada que hashear retrasa
+      // el put un microtask y rompe a quien lee la config justo después
+      // de un cambio fire-and-forget (p. ej. toggleTema en Ajustes).
       if (cfg.value.pin && !esPinHasheado(cfg.value.pin)) {
-        cfg.value.pin = await hashPin(cfg.value.pin);
+        await asegurarPinHasheado();
       }
-      await P(db.config, { key: 'cfg', value: cfg.value });
+      await guardarCfgEnTx();
     } catch (e) {
       console.error('Error guardando configuración:', e);
     }
@@ -170,6 +202,8 @@ export const useConfigStore = defineStore('config', () => {
     busquedaGlobalActiva,
     periodoInicio,
     guardarCfg,
+    asegurarPinHasheado,
+    guardarCfgEnTx,
     toggleTema,
     cambiarEscalaFont,
     actualizarCfg,
