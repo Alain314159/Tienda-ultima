@@ -71,9 +71,11 @@ if (Capacitor.isNativePlatform()) {
   CapApp.addListener('backButton', () => {
     const ui = useUIStore();
     // Prioridad: cobro > ajustes > mas > retiro > aporte > confirm > prompt >
-    // share > busqueda > backup > status > cuenta > sync > navegar a inicio
+    // share > busqueda > backup > status > umbrales > cuenta > sync > navegar a inicio
     if (ui.cobroAbierto) {
-      ui.cobroAbierto = false;
+      // P1-C: con algo tecleado (recibido/billetes) pide confirmación
+      // antes de descartar; sin nada, cierra directo como antes.
+      ui.cerrarCobro();
       return;
     }
     if (ui.ajustesAbierto) {
@@ -114,6 +116,13 @@ if (Capacitor.isNativePlatform()) {
     }
     if (ui.statusPanelAbierto) {
       ui.statusPanelAbierto = false;
+      return;
+    }
+    // P1-C: «Alertas y umbrales» estaba en hayModalAbierto (bloquea el
+    // scroll) pero no en esta cadena: atrás saltaba al dashboard o
+    // minimizaba con el panel abierto.
+    if (ui.umbralesAbierto) {
+      ui.umbralesAbierto = false;
       return;
     }
     // 5.4: «Nube y cuenta» y «Compartir por WiFi» también se cierran con

@@ -41,7 +41,11 @@
           v-for="p in ventasStore.listaVenta"
           :key="p.id"
           class="drop-item"
+          role="button"
+          tabindex="0"
+          :aria-label="'Agregar ' + p.nombre + ' al carrito'"
           @click.stop="agregarAlCarrito(p)"
+          @keydown="teclaActiva($event, () => agregarAlCarrito(p))"
         >
           <span>{{ p.nombre }}</span>
           <span style="color: var(--mut); white-space: nowrap"
@@ -149,7 +153,16 @@
           :class="{ anulada: v.anulada }"
           :id="'ref-' + v.id"
         >
-          <div class="info" @click="toggleExpandirVenta(v.id)" style="cursor: pointer; flex: 1">
+          <div
+            class="info"
+            role="button"
+            tabindex="0"
+            :aria-expanded="ventaExpandida === v.id"
+            :aria-label="'Ver detalle de la venta del ' + fmtFH(v.fecha)"
+            @click="toggleExpandirVenta(v.id)"
+            @keydown="teclaActiva($event, () => toggleExpandirVenta(v.id))"
+            style="cursor: pointer; flex: 1"
+          >
             <div class="nm">
               {{
                 v.items.length > 1
@@ -183,12 +196,12 @@
                   <button
                     v-if="!v.anulada && !it.anulado"
                     class="link-btn"
-                    style="font-size: 0.7rem; padding: 0.2rem 0.3rem"
+                    style="font-size: 0.75rem; padding: 0.2rem 0.3rem"
                     @click.stop="anularProductoEnVenta(v.id, idx)"
                   >
                     Anular
                   </button>
-                  <span v-if="it.anulado" class="badge arch" style="font-size: 0.7rem">ANULADO</span>
+                  <span v-if="it.anulado" class="badge arch" style="font-size: 0.75rem">ANULADO</span>
                 </div>
               </div>
             </div>
@@ -206,7 +219,15 @@
       </div>
 
       <div v-for="g in ventasPorPeriodo.cerrados" :key="g.cierre.id" class="hist-grupo hist-cerrado">
-        <div class="hist-head hist-head-click" @click="histToggle(g.cierre.id)">
+        <div
+          class="hist-head hist-head-click"
+          role="button"
+          tabindex="0"
+          :aria-expanded="histAbierto(g.cierre.id)"
+          :aria-label="'Ver ventas del período ' + g.cierre.periodo"
+          @click="histToggle(g.cierre.id)"
+          @keydown="teclaActiva($event, () => histToggle(g.cierre.id))"
+        >
           <span class="badge arch">CERRADO</span>
           <span class="hist-titulo">{{ g.cierre.periodo }}</span>
           <span class="hist-count">{{ g.items.length }}</span>
@@ -216,7 +237,16 @@
         </div>
         <div v-if="histAbierto(g.cierre.id)">
           <div v-for="v in histItemsMostrados(g.items)" :key="v.id" class="item" :class="{ anulada: v.anulada }">
-            <div class="info" @click="toggleExpandirVenta(v.id)" style="cursor: pointer; flex: 1">
+            <div
+              class="info"
+              role="button"
+              tabindex="0"
+              :aria-expanded="ventaExpandida === v.id"
+              :aria-label="'Ver detalle de la venta del ' + fmtFH(v.fecha)"
+              @click="toggleExpandirVenta(v.id)"
+              @keydown="teclaActiva($event, () => toggleExpandirVenta(v.id))"
+              style="cursor: pointer; flex: 1"
+            >
               <div class="nm">
                 {{
                   v.items.length > 1
@@ -250,12 +280,12 @@
                     <button
                       v-if="!v.anulada && !it.anulado"
                       class="link-btn"
-                      style="font-size: 0.7rem; padding: 0.2rem 0.3rem"
+                      style="font-size: 0.75rem; padding: 0.2rem 0.3rem"
                       @click.stop="anularProductoEnVenta(v.id, idx)"
                     >
                       Anular
                     </button>
-                    <span v-if="it.anulado" class="badge arch" style="font-size: 0.7rem">ANULADO</span>
+                    <span v-if="it.anulado" class="badge arch" style="font-size: 0.75rem">ANULADO</span>
                   </div>
                 </div>
               </div>
@@ -271,8 +301,19 @@
     </div>
 
     <!-- ==================== COBRO MODAL ==================== -->
+    <!-- P1-C: diálogo accesible (role="dialog", aria-modal) con pie fijo:
+         el contenido hace scroll dentro (.cobro-scroll) y Confirmar Pago
+         queda siempre visible, aunque la calculadora esté abierta. -->
     <div v-if="ui.cobroAbierto" class="modal no-print">
-      <div class="modal-box">
+      <div
+        ref="cobroModalRef"
+        class="modal-box cobro-box"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Cobrar venta"
+        @keydown="atraparTabCobro"
+      >
+        <div class="cobro-scroll">
         <div class="modal-title"><icon name="check" :size="20"></icon> Cobrar Venta</div>
         <div class="cobro-modal">Total a Pagar: {{ fmt(cobroModal.total) }}</div>
 
@@ -395,18 +436,21 @@
           </div>
         </div>
         </template>
+        </div>
 
-        <button class="btn ok" @click="confirmarPago" :disabled="procesandoVenta">
-          {{ procesandoVenta ? 'Procesando...' : 'Confirmar Pago' }}
-        </button>
-        <button class="btn ghost" @click="ui.cobroAbierto = false">Cancelar</button>
+        <div class="cobro-pie">
+          <button class="btn ok" @click="confirmarPago" :disabled="procesandoVenta">
+            {{ procesandoVenta ? 'Procesando...' : 'Confirmar Pago' }}
+          </button>
+          <button class="btn ghost" style="margin-bottom: 0" @click="cerrarCobro">Cancelar</button>
+        </div>
       </div>
     </div>
   </section>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, nextTick, onMounted } from 'vue';
+import { ref, computed, nextTick, onMounted, watch } from 'vue';
 import { storeToRefs } from 'pinia';
 import { n } from '../utils/numero';
 import { fmt, fmtCant, fmtFH } from '../utils/formato';
@@ -421,6 +465,8 @@ import { useHistorial } from '../composables/useHistorial';
 import PanelTurno from '../components/PanelTurno.vue';
 import { TOAST, METODOS_PAGO_VENTA_UI } from '../constants';
 import { toastMsg } from '../utils/toast';
+import { mensajeErrorClaro } from '../utils/errorClaro';
+import { teclaActiva } from '../utils/teclado';
 
 const configStore = useConfigStore();
 const ui = useUIStore();
@@ -445,7 +491,17 @@ const busqHist = ref('');
 const ventasFiltradas = computed(() => {
   const query = (busqHist.value || '').toLowerCase().trim();
   let list = ventasStore.ventas.slice().sort((a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime());
-  if (query) list = list.filter((v) => v.items.some((i) => (i.nombre || '').toLowerCase().includes(query)));
+  // P1-C: como el historial de compras (ComprasView): además del nombre
+  // del producto, buscar por fecha (dd/mm/aaaa hh:mm) y por total
+  // (monto con formato «$1,200.00» o número crudo «1200»).
+  if (query)
+    list = list.filter(
+      (v) =>
+        v.items.some((i) => (i.nombre || '').toLowerCase().includes(query)) ||
+        fmtFH(v.fecha).toLowerCase().includes(query) ||
+        fmt(v.total).toLowerCase().includes(query) ||
+        String(v.total).includes(query)
+    );
   return list;
 });
 
@@ -505,7 +561,13 @@ function quitarDelCarrito(i: number, it: ItemCarrito) {
   });
 }
 
-/** Vaciar el carrito pide confirmación (MEJORAS 2.3). Sin PIN: no es BD. */
+/**
+ * Vaciar el carrito pide confirmación (MEJORAS 2.3). Sin PIN: no es BD.
+ * P1-C: el toast posterior ofrece «Deshacer» (un toque erróneo en OK no
+ * se podía revertir). Se guarda una copia del carrito ANTES de limpiar
+ * y se restaura tal cual; el watcher de App.vue la vuelve a persistir
+ * en localStorage (carritoPro) como cualquier cambio del carrito.
+ */
 function limpiarCarritoConfirmado() {
   const nItems = ventasStore.carrito.length;
   if (nItems === 0) return;
@@ -513,7 +575,11 @@ function limpiarCarritoConfirmado() {
     titulo: 'Limpiar carrito',
     msg: `¿Vaciar el carrito? Se quitarán ${nItems} producto(s) por un total de ${fmt(ventasStore.totalCarrito)}.`,
     onOk: () => {
+      const copia = ventasStore.carrito.map((it) => ({ ...it }));
       ventasStore.limpiarCarrito();
+      toastMsg('Carrito vaciado', TOAST.OK, 'Deshacer', () => {
+        ventasStore.carrito = copia;
+      });
     },
   });
 }
@@ -533,7 +599,7 @@ function anularProductoEnVenta(ventaId: string, itemIndex: number) {
           await ventasStore.anularProductoEnVenta(ventaId, itemIndex);
           toastMsg('Producto anulado');
         } catch (e) {
-          toastMsg(e instanceof Error ? e.message : String(e), TOAST.BAD);
+          toastMsg(mensajeErrorClaro(e), TOAST.BAD);
         }
       },
     });
@@ -553,7 +619,7 @@ function anularVenta(id: string) {
           await ventasStore.anularVenta(id);
           toastMsg('Venta anulada');
         } catch (e) {
-          toastMsg(e instanceof Error ? e.message : String(e), TOAST.BAD);
+          toastMsg(mensajeErrorClaro(e), TOAST.BAD);
         }
       },
     });
@@ -571,7 +637,54 @@ const {
   sumarBillete,
   montoExacto,
   confirmarPago,
+  cerrarCobro,
 } = useCobro();
+
+/**
+ * P1-C: modal de cobro como diálogo accesible.
+ * - Autofocus en «Dinero recibido» al abrir el cobro y al volver a
+ *   efectivo (solo cuando el método es efectivo: en transferencia o
+ *   tarjeta ese campo no existe).
+ * - Focus trap: el Tab no se escapa del diálogo mientras está abierto.
+ */
+const cobroModalRef = ref<HTMLElement | null>(null);
+function enfocarRecibido() {
+  if (cobroModal.metodoPago !== 'efectivo') return;
+  void nextTick(() => {
+    (document.getElementById('cobro-recibido') as HTMLInputElement | null)?.focus();
+  });
+}
+watch(
+  () => ui.cobroAbierto,
+  (abierto) => {
+    if (abierto) enfocarRecibido();
+  }
+);
+watch(
+  () => cobroModal.metodoPago,
+  (metodo) => {
+    if (metodo === 'efectivo' && ui.cobroAbierto) enfocarRecibido();
+  }
+);
+function atraparTabCobro(e: KeyboardEvent) {
+  if (e.key !== 'Tab') return;
+  const box = cobroModalRef.value;
+  if (!box) return;
+  const focos = Array.from(
+    box.querySelectorAll<HTMLElement>('button, input, select, [tabindex]:not([tabindex="-1"])')
+  ).filter((el) => !el.hasAttribute('disabled') && el.offsetParent !== null);
+  if (focos.length === 0) return;
+  const primero = focos[0];
+  const ultimo = focos[focos.length - 1];
+  const activo = document.activeElement as HTMLElement | null;
+  if (e.shiftKey && activo === primero) {
+    e.preventDefault();
+    ultimo.focus();
+  } else if (!e.shiftKey && activo === ultimo) {
+    e.preventDefault();
+    primero.focus();
+  }
+}
 
 /** Etiqueta legible del método de pago de una venta (historial y modal). */
 const ETIQUETAS_METODO_PAGO: Record<string, string> = {

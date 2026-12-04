@@ -35,11 +35,11 @@ El período actual se reinicia al hacer un **cierre de período** (ver [Reportes
 ### Hacer una venta
 
 1. Busca el producto por nombre o código en el buscador de arriba.
-2. Toca el producto para añadirlo al carrito; al seleccionarlo la búsqueda se cierra sola. Para añadir otro producto, toca el buscador de nuevo. Ajusta la cantidad con los botones **+** / **−** o tocando la cantidad.
+2. Toca el producto para añadirlo al carrito; al seleccionarlo la búsqueda se cierra sola. Para añadir otro producto, toca el buscador de nuevo. Ajusta la cantidad con los botones **+** / **−** o tocando la cantidad. **Limpiar carrito** pide confirmación y después ofrece **Deshacer** por si lo tocaste por error.
 3. El precio de venta de cada ítem se puede editar tocándolo (por ejemplo, para aplicar un descuento puntual).
 4. Revisa el total y toca **Cobrar**.
 5. En el cobro, elige el método de pago (**efectivo, transferencia o tarjeta**). Solo el **efectivo** entra a la caja: una venta por transferencia o tarjeta se registra igual (total, ganancia y stock), pero **no suma al saldo de caja** y en el Libro Diario debita su cuenta (**Banco (transferencias)** o **Tarjeta**) en vez de Caja. El fiado aún no se ofrece en el cobro: necesita cliente y cuentas por cobrar, y eso es una oleada posterior.
-6. El **dinero recibido es opcional**: si lo dejas vacío, la venta se registra como pago exacto, sin vuelto. Si escribes cuánto te entregó el cliente, la app calcula el vuelto y te avisa si falta dinero. Si el cliente paga en efectivo, usa la **calculadora de billetes**: escribe cuántos billetes de cada denominación te entrega y la app calcula el total recibido y el **vuelto**. La calculadora se puede activar o desactivar en **Ajustes → Ventas** (Calculadora de billetes al cobrar).
+6. El **dinero recibido es opcional**: si lo dejas vacío, la venta se registra como pago exacto, sin vuelto. Si escribes cuánto te entregó el cliente, la app calcula el vuelto y te avisa si falta dinero. Si el cliente paga en efectivo, usa la **calculadora de billetes**: escribe cuántos billetes o monedas de cada denominación te entrega (1, 5, 10, 20, 50, 100, 200, 500, 1000, 2000 y 5000) y la app calcula el total recibido y el **vuelto**. La calculadora se puede activar o desactivar en **Ajustes → Ventas** (Calculadora de billetes al cobrar); viene apagada por defecto.
 7. Confirma el pago. La venta queda registrada y el stock se descuenta de inmediato.
 
 ### Costo real por FIFO
@@ -185,7 +185,7 @@ La pantalla tiene seis tarjetas, en este orden: **Cuadre por Período**, **Arque
 
 ### Período
 
-Arriba, en la tarjeta de Cuadre por Período, se elige el período del reporte: **Hoy, 7d, Mes, Mes ant, Año, Periodo actual** (desde la fecha de inicio del período hasta hoy) o cualquiera de los **períodos cerrados** anteriores. Ese período solo afecta al **Cuadre por Período** (resumen, cuadre por producto y reparto entre socios). El **Libro Diario no se filtra por período**: siempre muestra todos los asientos desde el inicio, con sus balances históricos.
+Arriba, en la tarjeta de Cuadre por Período, se elige el período del reporte: **Hoy, 7d, Mes, Mes ant, Año, Periodo actual** (desde la fecha de inicio del período hasta hoy) o cualquiera de los **períodos cerrados** anteriores. Ese período solo afecta al **Cuadre por Período** (resumen, cuadre por producto y reparto entre socios). **Al cambiar de período el cuadre se regenera solo** (también al cambiar las fechas a mano); el botón **Generar Cuadre** sigue ahí para regenerarlo cuando quieras. El **Libro Diario tiene su propio filtro por período** (ver abajo): no depende del período elegido aquí.
 
 ### 1. Cuadre por Período
 
@@ -224,11 +224,11 @@ Lista los cierres anteriores con su período, ganancia, fecha de cierre y desglo
 
 ### 6. Libro Diario
 
-El Libro Diario **no depende del período elegido arriba**: carga todos los asientos desde el inicio y sus cifras son históricas, no del período. Lo que tiene es:
+El Libro Diario **no depende del período elegido arriba**: tiene su propio filtro **Desde / Hasta**. Con el filtro puesto, la **balanza de comprobación** y los **últimos asientos** muestran solo ese período; el **balance general** y el **diagnóstico** son siempre de todo el historial (son una foto del momento, no un flujo). Sin filtro, carga todos los asientos desde el inicio y sus cifras son históricas. Lo que tiene es:
 
-- **Balanza de comprobación:** muestra si el libro diario está balanceado (debe = haber). Si aparece «Descuadre», algo no cuadra y hay que revisarlo.
+- **Balanza de comprobación:** muestra si el libro diario está balanceado (debe = haber). Si aparece «Descuadre», algo no cuadra y hay que revisarlo. Con el filtro por período puesto, la balanza es solo de ese período.
 - **Balance general (estado de situación):** activos (caja e inventario) y patrimonio (capital aportado, resultado histórico, retiros de ganancia y partidas fuera de caja), con la identidad activo = patrimonio. No muestra pasivos como apartado: las deudas no tienen pantalla propia en la app (ver la nota al final).
-- **Libro diario:** asientos automáticos de partida doble por cada movimiento (cada venta, compra, gasto, aporte o retiro genera su asiento). Los asientos **no se editan a mano**: se reconstruyen desde los datos. **Últimos asientos** muestra los 30 más recientes.
+- **Libro diario:** asientos automáticos de partida doble por cada movimiento (cada venta, compra, gasto, aporte o retiro genera su asiento). Los asientos **no se editan a mano**: se reconstruyen desde los datos. **Últimos asientos** muestra los 30 más recientes (del período filtrado, si hay filtro).
 - **Diagnóstico:** compara la caja, el inventario y el resultado neto según el libro con los saldos del sistema.
 
 > **Lo que el Libro Diario no tiene:** no hay apartados de «Estado de resultados» (sus cifras están en el Resumen del Cuadre por Período, arriba), ni de «Flujo de caja» (no existe ese reporte: las entradas y salidas de efectivo solo se ven reflejadas en el saldo de caja, el arqueo y los asientos), ni de «Cuentas por pagar» (la base guarda una tabla de pasivos con acreedor, monto y vencimiento, y la app avisa si una deuda vence, pero no hay ninguna pantalla para ver, crear o pagar deudas).
@@ -262,7 +262,7 @@ Los ajustes están agrupados así, en este orden:
 
 ### Ventas (en Ajustes)
 
-- **Calculadora de billetes al cobrar:** muestra el panel de denominaciones (10, 20, 50…) para contar el efectivo al cobrar.
+- **Calculadora de billetes al cobrar:** muestra el panel de denominaciones (1, 5, 10, 20, 50…) para contar el efectivo al cobrar.
 - **Cuadre por turno:** muestra la tarjeta de turnos en Reportes (y en Ventas cuando está el modo empleado) para abrir y cerrar turnos de venta con su cuadre de caja. Apagado por defecto.
 
 ### Notificaciones y alertas

@@ -3,9 +3,10 @@
  * y proceso transaccional de la venta (FIFO + lotes).
  * Instanciado por VentasView.
  */
-import { ref, reactive } from 'vue';
+import { ref, reactive, watch } from 'vue';
 import { n, m } from '../utils/numero';
 import { fmt } from '../utils/formato';
+import { mensajeErrorClaro } from '../utils/errorClaro';
 import { P, genId } from '../utils/id';
 import { db } from '../db';
 import { aplicarLotesEnBD } from '../services/fifo';
@@ -19,7 +20,14 @@ import { useLotesStore } from '../stores/useLotesStore';
 import { recargarStores } from '../stores/recarga';
 import { useNotificacionesStore } from '../stores/useNotificacionesStore';
 
-const DENOMINACIONES = [10, 20, 50, 100, 200, 500, 1000, 2000, 5000];
+// P1-C: monedas de 1 y 5 (antes empezaba en 10). El campo «Dinero
+// recibido» sigue siendo el campo libre: cualquier monto no tiene que
+// venir de la calculadora.
+// La calculadora NO se activa por defecto (cfg.calcBilletesActiva
+// sigue en false): al activarla aparece el botón «Mostrar calculadora
+// de billetes» en un modal que ya va justo de alto y empuja «Confirmar
+// Pago» más abajo; sigue siendo opt-in en Ajustes → Ventas.
+const DENOMINACIONES = [1, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000];
 
 /**
  * Venta en curso (idempotencia del cobro, P0-2+3): el id de la venta que
@@ -77,6 +85,23 @@ export function useCobro() {
   });
   const denominaciones = DENOMINACIONES;
   const procesandoVenta = ref(false);
+
+  // P1-C: avisar a useUIStore si el cobro tiene algo tecleado (recibido
+  // escrito a mano o conteo de billetes), para que el botón atrás de
+  // Android y Cancelar pidan confirmación antes de descartarlo. Al
+  // cerrar el cobro se resetea (el próximo cobro empieza vacío).
+  watch(
+    () => [cobroModal.recibido, cobroModal.totalContado],
+    () => {
+      ui.cobroConDatos = cobroModal.recibido.trim() !== '' || cobroModal.totalContado > 0;
+    }
+  );
+  watch(
+    () => ui.cobroAbierto,
+    (abierto) => {
+      if (!abierto) ui.cobroConDatos = false;
+    }
+  );
 
   function iniciarCobro() {
     const inv = ventasStore.carrito.filter((it) => n(it.cant) <= 0);
@@ -289,7 +314,9 @@ export function useCobro() {
       // La transacción revirtió la BD pero los lotes reactivos ya fueron
       // mutados dentro del callback: resincronizar (stock mostrado = stock real)
       await recargarStores('lotes').catch(() => {});
-      toastMsg(e instanceof Error ? e.message : String(e), TOAST.BAD);
+      // P1-C: el mensaje técnico tal cual («Operacion "venta" tardo mas
+      // de 15s...», «QuotaExceededError») no dice nada al usuario.
+      toastMsg(mensajeErrorClaro(e), TOAST.BAD);
       try {
         if (window.Log)
           window.Log.evento('venta-error', {
@@ -303,7 +330,8 @@ export function useCobro() {
   }
 
   function cerrarCobro() {
-    ui.cobroAbierto = false;
+    // P1-C: con algo tecleado pide confirmación antes de descartar.
+    ui.cerrarCobro();
   }
 
   /**

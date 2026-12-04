@@ -100,7 +100,12 @@
           class="item"
           :style="p.archivado ? 'opacity:.5' : ''"
           style="cursor: pointer"
+          role="button"
+          tabindex="0"
+          :aria-expanded="!!prodExpandido[p.id]"
+          :aria-label="'Ver lotes de ' + p.nombre"
           @click="prodExpandido[p.id] = !prodExpandido[p.id]"
+          @keydown="teclaActiva($event, () => (prodExpandido[p.id] = !prodExpandido[p.id]))"
         >
           <div class="info">
             <div class="nm">
@@ -176,6 +181,7 @@ import { useUIStore } from '../stores/useUIStore';
 import { recargarStores } from '../stores/recarga';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
+import { teclaActiva } from '../utils/teclado';
 
 const configStore = useConfigStore();
 const ui = useUIStore();

@@ -148,7 +148,8 @@ describe('idempotencia por id de venta persistido (P0-2+3)', () => {
     expect(await db.ventas.count()).toBe(1); // la venta SÍ quedó guardada
     expect(ventas.carrito).toHaveLength(1); // el error conserva el carrito
     expect(procesandoVenta.value).toBe(false);
-    expect(toastMsg).toHaveBeenCalledWith(expect.stringContaining('tardo mas de'), expect.anything());
+    expect(toastMsg).toHaveBeenCalledWith(expect.stringContaining('tardó demasiado'), expect.anything());
+    expect(toastMsg).not.toHaveBeenCalledWith(expect.stringContaining('tardo mas de'), expect.anything());
     const guardado = JSON.parse(localStorage.getItem(CLAVE_VENTA_EN_CURSO));
     expect(guardado.id).toMatch(/^v_/);
     const idPrimera = guardado.id;
@@ -268,6 +269,7 @@ describe('procesarVenta con timeout pero venta guardada', () => {
     expect(ventas.carrito).toHaveLength(1);
     expect(useUIStore().cobroAbierto).toBe(true);
     expect(procesandoVenta.value).toBe(false);
-    expect(toastMsg).toHaveBeenCalledWith(expect.stringContaining('tardo mas de'), expect.anything());
+    expect(toastMsg).toHaveBeenCalledWith(expect.stringContaining('tardó demasiado'), expect.anything());
+    expect(toastMsg).not.toHaveBeenCalledWith(expect.stringContaining('tardo mas de'), expect.anything());
   });
 });

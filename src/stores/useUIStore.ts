@@ -31,6 +31,10 @@ export const useUIStore = defineStore('ui', () => {
   const statusPanelAbierto = ref(false);
   const umbralesAbierto = ref(false);
   const cobroAbierto = ref(false);
+  // P1-C: el cobro tiene algo tecleado (recibido o conteo de billetes).
+  // Lo pone useCobro; el botón atrás de Android (main.ts) y el botón
+  // Cancelar del modal piden confirmación antes de descartarlo.
+  const cobroConDatos = ref(false);
   // Paneles que vivían como refs locales de App.vue (5.4): el botón atrás
   // de Android vive en main.ts y solo ve este store, así que sin ellos
   // atrás saltaba al dashboard con «Nube y cuenta» o «Compartir por WiFi»
@@ -94,6 +98,25 @@ export const useUIStore = defineStore('ui', () => {
   }
 
   // ===== API DE CONFIRMACIÓN =====
+  /**
+   * Cierra el modal de cobro (P1-C): si hay algo tecleado (dinero
+   * recibido o conteo de billetes) pide confirmación antes de
+   * descartarlo; si no, cierra directo como antes.
+   */
+  function cerrarCobro() {
+    if (cobroConDatos.value) {
+      confirmar({
+        titulo: 'Descartar cobro',
+        msg: 'Ya escribiste un monto en el cobro. Si sales ahora, se pierde lo tecleado. ¿Descartar el cobro?',
+        onOk: () => {
+          cobroAbierto.value = false;
+        },
+      });
+      return;
+    }
+    cobroAbierto.value = false;
+  }
+
   /**
    * Abre el diálogo de confirmación.
    * @param {{ titulo: string, msg: string, onOk: Function }} opts
@@ -207,12 +230,14 @@ export const useUIStore = defineStore('ui', () => {
     statusPanelAbierto,
     umbralesAbierto,
     cobroAbierto,
+    cobroConDatos,
     cuentaAbierta,
     syncAbierto,
     confirm,
     prompt,
     hayModalAbierto,
     // acciones
+    cerrarCobro,
     confirmar,
     okConfirm,
     preguntar,

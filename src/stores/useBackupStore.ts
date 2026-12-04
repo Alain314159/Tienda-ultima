@@ -15,6 +15,7 @@ import { db } from '../db';
 import { METODOS_PAGO_VENTA } from '../types';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
+import { mensajeErrorClaro } from '../utils/errorClaro';
 import { esNativo } from '../services/platform';
 import { useConfigStore } from './useConfigStore';
 import { useUIStore } from './useUIStore';
@@ -484,7 +485,7 @@ export const useBackupStore = defineStore('backup', () => {
 
         ui.confirmar({ titulo: 'Importar datos', msg: adv, onOk: () => ejecutarImport() });
       } catch (err) {
-        toastMsg('Error: ' + (err instanceof Error ? err.message : String(err)), TOAST.BAD);
+        toastMsg(mensajeErrorClaro(err), TOAST.BAD);
       } finally {
         importando.value = false;
       }
@@ -517,7 +518,7 @@ export const useBackupStore = defineStore('backup', () => {
         ui.ajustesAbierto = true;
       });
     } catch (e) {
-      toastMsg('Error: ' + (e instanceof Error ? e.message : String(e)), TOAST.BAD);
+      toastMsg(mensajeErrorClaro(e), TOAST.BAD);
     }
   }
 
@@ -993,7 +994,7 @@ export const useBackupStore = defineStore('backup', () => {
         },
       });
     } catch (e) {
-      toastMsg('Error: ' + (e instanceof Error ? e.message : String(e)), TOAST.BAD);
+      toastMsg(mensajeErrorClaro(e), TOAST.BAD);
     }
   }
 
@@ -1038,7 +1039,7 @@ export const useBackupStore = defineStore('backup', () => {
               toastMsg('Todos los datos eliminados');
               setTimeout(() => location.reload(), 1200);
             } catch (e) {
-              toastMsg('Error: ' + (e instanceof Error ? e.message : String(e)), TOAST.BAD);
+              toastMsg(mensajeErrorClaro(e), TOAST.BAD);
             }
           });
         },

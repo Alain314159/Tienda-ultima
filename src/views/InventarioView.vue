@@ -86,7 +86,15 @@
       </h2>
       <div v-if="invAgrupado.length === 0" class="empty">Sin inventario</div>
       <div v-for="g in invAgrupado" :key="g.id" class="inv-group" :id="'ref-' + g.id">
-        <div class="inv-head" @click="invExpandido[g.id] = !invExpandido[g.id]">
+        <div
+            class="inv-head"
+            role="button"
+            tabindex="0"
+            :aria-expanded="!!invExpandido[g.id]"
+            :aria-label="'Ver lotes de ' + g.nombre"
+            @click="invExpandido[g.id] = !invExpandido[g.id]"
+            @keydown="teclaActiva($event, () => (invExpandido[g.id] = !invExpandido[g.id]))"
+          >
           <div>
             <div class="nm">{{ g.nombre }}</div>
             <div class="det">Stock {{ formatStock(g.id, g.stockTotal) }} · {{ fmt(g.valorTotal) }}</div>
@@ -206,6 +214,7 @@ import { useCompartir } from '../composables/useCompartir';
 import { recargarStores } from '../stores/recarga';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
+import { teclaActiva } from '../utils/teclado';
 
 const configStore = useConfigStore();
 const ui = useUIStore();
@@ -275,6 +284,10 @@ async function registrarAjuste() {
 
   const motivoTxt = MOTIVOS_AJUSTE[f.motivo] || f.motivo;
   let detalle = '';
+  // P1-C: costo 0 (sobrante con costo 0, o merma cuya pérdida FIFO es 0
+  // porque los lotes consumidos no tenían costo): exige confirmación
+  // explícita con título propio (ver abajo).
+  let costoCero = false;
   if (cant < 0) {
     // Vista previa FIFO: qué lotes se consumen (se recalcula dentro de la
     // transacción; aquí solo es para mostrarlo antes de confirmar).
@@ -304,9 +317,18 @@ async function registrarAjuste() {
       fmt(res.costoTotal) +
       '.\n\nLotes que se consumen (FIFO):\n' +
       lineas.join('\n');
+    // Merma con pérdida 0: los lotes consumidos entraron con costo 0
+    // (sobrantes sin costo); que el usuario lo vea antes de confirmar.
+    if (res.costoTotal === 0) {
+      costoCero = true;
+      detalle += '\n\n⚠ Pérdida $0: los lotes consumidos no tenían costo.';
+    }
   } else {
     const cs = n(f.costoSobrante);
     if (!isFinite(cs) || cs < 0) return toastMsg('Costo inválido', TOAST.BAD);
+    // P1-C: costo 0 NO se rechaza (n('') = 0 y hay sobrantes reales sin
+    // costo), pero exige confirmación explícita: el lote entra gratis y
+    // al venderlo toda la venta contará como ganancia.
     detalle =
       'Se agregarán ' +
       fmtCant(cant) +
@@ -316,11 +338,19 @@ async function registrarAjuste() {
       motivoTxt +
       ') como sobrante, con costo unitario ' +
       fmt(cs) +
-      ' (se crea un lote nuevo).';
+      ' (se crea un lote nuevo).' +
+      (cs === 0
+        ? '\n\n⚠ Costo 0: el sobrante entra al inventario SIN costo. Cuando se venda, el total contará como ganancia.'
+        : '');
   }
 
+  // Título propio cuando hay costo 0: que el «sí» sea consciente, no
+  // un OK rutinario. El sobrante con costo 0 NO se rechaza (n('') = 0 y
+  // hay sobrantes reales sin costo): entra gratis y al venderlo toda la
+  // venta contará como ganancia.
+  if (cant > 0 && n(f.costoSobrante) === 0) costoCero = true;
   ui.confirmar({
-    titulo: 'Confirmar ajuste de inventario',
+    titulo: costoCero ? 'Confirmar ajuste con costo 0' : 'Confirmar ajuste de inventario',
     msg: detalle + '\n\n¿Registrar este ajuste?',
     onOk: () => void ejecutarAjuste(),
   });

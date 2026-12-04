@@ -128,7 +128,15 @@
       </div>
 
       <div v-for="g in comprasPorPeriodo.cerrados" :key="g.cierre.id" class="hist-grupo hist-cerrado">
-        <div class="hist-head hist-head-click" @click="hist.toggle(g.cierre.id)">
+        <div
+          class="hist-head hist-head-click"
+          role="button"
+          tabindex="0"
+          :aria-expanded="hist.abierto(g.cierre.id)"
+          :aria-label="'Ver registros del período ' + g.cierre.periodo"
+          @click="hist.toggle(g.cierre.id)"
+          @keydown="teclaActiva($event, () => hist.toggle(g.cierre.id))"
+        >
           <span class="badge arch">CERRADO</span>
           <span class="hist-titulo">{{ g.cierre.periodo }}</span>
           <span class="hist-count">{{ g.items.length }}</span>
@@ -172,6 +180,7 @@ import { useHistorial } from '../composables/useHistorial';
 import { recargarStores } from '../stores/recarga';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
+import { teclaActiva } from '../utils/teclado';
 
 const configStore = useConfigStore();
 const ui = useUIStore();

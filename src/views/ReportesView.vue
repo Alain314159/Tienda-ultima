@@ -17,6 +17,7 @@
               rep.isoFin = null;
               rep.periodoActivo = null;
             "
+            @change="regenerarCuadre()"
           />
         </div>
         <div>
@@ -30,6 +31,7 @@
               rep.isoFin = null;
               rep.periodoActivo = null;
             "
+            @change="regenerarCuadre()"
           />
         </div>
       </div>
@@ -157,7 +159,12 @@
                 <tr
                   class="product-row"
                   style="cursor: pointer"
+                  :role="r.subfilas.length > 1 ? 'button' : undefined"
+                  :tabindex="r.subfilas.length > 1 ? 0 : undefined"
+                  :aria-expanded="r.subfilas.length > 1 ? !!cuadreExpandido[r.id] : undefined"
+                  :aria-label="r.subfilas.length > 1 ? 'Ver lotes de ' + r.nombre : undefined"
                   @click="r.subfilas.length > 1 ? toggleCuadreProducto(r.id) : null"
+                  @keydown="teclaActiva($event, () => r.subfilas.length > 1 && toggleCuadreProducto(r.id))"
                 >
                   <td>
                     <span
@@ -388,11 +395,31 @@
         Contabilidad de partida doble generada automáticamente: cada operación produce un cargo y un abono por el mismo
         monto.
       </div>
+      <!-- P1-C: filtro por período. La balanza y los últimos asientos
+           siguen el filtro; el balance general y el diagnóstico son
+           siempre de todo el historial (son una foto, no un flujo). -->
+      <div class="grid2" style="margin-bottom: 0.5rem">
+        <div>
+          <label class="fld-label" for="libro-desde">Desde</label>
+          <input id="libro-desde" v-model="libro.filtroDesde" type="date" @change="refrescarLibro" />
+        </div>
+        <div>
+          <label class="fld-label" for="libro-hasta">Hasta</label>
+          <input id="libro-hasta" v-model="libro.filtroHasta" type="date" @change="refrescarLibro" />
+        </div>
+      </div>
+      <div v-if="libro.filtroDesde || libro.filtroHasta" class="det" style="margin-bottom: 0.5rem">
+        Mostrando del {{ libro.filtroDesde || 'inicio' }} al {{ libro.filtroHasta || 'hoy' }} en la balanza y los
+        últimos asientos.
+        <button class="link-btn" @click="limpiarFiltroLibro">Ver todo el historial</button>
+      </div>
 
       <div v-if="libro.asientos.length === 0" class="empty">Sin movimientos aún</div>
 
       <template v-else>
+        <div v-if="libro.asientosFiltrados.length === 0" class="empty">Sin movimientos en ese período</div>
         <!-- Balanza de comprobación -->
+        <div v-if="libro.asientosFiltrados.length > 0">
         <h3 class="card-title" style="margin-top: 0">
           <icon name="chart" :size="16"></icon> Balanza de comprobación
         </h3>
@@ -427,6 +454,7 @@
               </tr>
             </tbody>
           </table>
+        </div>
         </div>
 
         <!-- Balance general (estado de situación) -->
@@ -506,6 +534,7 @@
         </div>
 
         <!-- Últimos asientos -->
+        <div v-if="libro.ultimos.length > 0">
         <h3 class="card-title" style="margin-top: 0.8rem"><icon name="list" :size="16"></icon> Últimos asientos</h3>
         <div v-for="a in libro.ultimos" :key="a.id" class="item">
           <div style="display: flex; justify-content: space-between; gap: 0.5rem; align-items: center">
@@ -518,6 +547,7 @@
             <b>{{ fmt(a.monto) }}</b>
           </div>
         </div>
+        </div>
       </template>
     </div>
 
@@ -528,6 +558,8 @@
 import { computed, reactive, onMounted, ref } from 'vue';
 import { n, m } from '../utils/numero';
 import { fmt, fmtCant, fmtFecha, fmtFH } from '../utils/formato';
+import { fechaLocal } from '../utils/fecha';
+import { teclaActiva } from '../utils/teclado';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
 import { useConfigStore } from '../stores/useConfigStore';
@@ -636,7 +668,15 @@ function hacerArqueoUI() {
 // ===== LIBRO DIARIO =====
 const libro = reactive({
   asientos: [] as Asiento[],
+  // P1-C: filtro por período del Libro Diario (vacío = todo el historial).
+  filtroDesde: '',
+  filtroHasta: '',
+  asientosFiltrados: [] as Asiento[],
   balanza: [] as ReturnType<typeof balanzaDeComprobacion>,
+  // Balanza de TODO el historial: el diagnóstico compara los saldos
+  // completos del libro con los del sistema (la balanza visible sigue
+  // el filtro y no sirve para eso).
+  balanzaTotal: [] as ReturnType<typeof balanzaDeComprobacion>,
   bg: {
     caja: 0,
     inventario: 0,
@@ -664,11 +704,34 @@ const libro = reactive({
 });
 
 function saldoDe(cuenta: string): number {
-  const f = libro.balanza.find((x) => x.cuenta === cuenta);
+  const f = libro.balanzaTotal.find((x) => x.cuenta === cuenta);
   return f ? f.saldo : 0;
 }
 
+/** Asientos dentro del filtro por período (o todos si no hay filtro). */
+function asientosEnFiltro(): Asiento[] {
+  const desde = libro.filtroDesde || '';
+  const hasta = libro.filtroHasta || '';
+  if (!desde && !hasta) return libro.asientos;
+  return libro.asientos.filter((a) => {
+    const f = fechaLocal(a.fecha);
+    return (!desde || f >= desde) && (!hasta || f <= hasta);
+  });
+}
+
+function limpiarFiltroLibro() {
+  libro.filtroDesde = '';
+  libro.filtroHasta = '';
+  refrescarLibro();
+}
+
 function refrescarLibro() {
+  // P1-C: la balanza y los últimos asientos siguen el filtro por
+  // período; el balance general y el diagnóstico son de todo el
+  // historial (foto del momento, no flujo del período).
+  libro.asientosFiltrados = asientosEnFiltro();
+  libro.balanza = balanzaDeComprobacion(libro.asientosFiltrados);
+  libro.balanzaTotal = balanzaDeComprobacion(libro.asientos);
   const bal = libro.balanza;
   libro.totalDebe = m(bal.reduce((s, f) => s + f.debe, 0));
   libro.totalHaber = m(bal.reduce((s, f) => s + f.haber, 0));
@@ -694,7 +757,7 @@ function refrescarLibro() {
   libro.acumuladas = capitalStore.gananciasAcumuladas;
   libro.resOk = Math.abs(libro.resultado - libro.acumuladas) < 0.01;
 
-  libro.ultimos = libro.asientos.slice(-30).reverse();
+  libro.ultimos = libro.asientosFiltrados.slice(-30).reverse();
 }
 
 onMounted(async () => {
@@ -729,6 +792,7 @@ const {
   setPeriodoActual,
   toggleCuadreProducto,
   generarReporte,
+  regenerarCuadre,
   generarPDFCuadre: generarPDFCuadreBase,
 } = useCuadre();
 

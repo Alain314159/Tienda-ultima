@@ -407,16 +407,16 @@ describe('VentasView: cobro', () => {
     // Mostrar calculadora y contar: 2 × $100 + 1 × $500 = 700 para 500
     await clickBoton(w, 'Mostrar calculadora');
     const inputs = w.findAll('.denom-row input');
-    // denominaciones [10,20,50,100,200,500,1000,2000,5000]
-    await inputs[3].setValue(2); // 2 × 100
-    await inputs[5].setValue(1); // 1 × 500
+    // denominaciones P1-C [1,5,10,20,50,100,200,500,1000,2000,5000]
+    await inputs[5].setValue(2); // 2 × 100
+    await inputs[7].setValue(1); // 1 × 500
     await flushPromises();
     expect(w.text()).toContain('700.00'); // total contado
     expect(w.text()).toContain('Vuelto');
     expect(w.text()).toContain('200.00');
 
     // Ahora contar de menos: quitar el de 500 → falta
-    await inputs[5].setValue(0);
+    await inputs[7].setValue(0);
     await flushPromises();
     expect(w.text()).toContain('Falta');
     expect(w.text()).toContain('100.00');

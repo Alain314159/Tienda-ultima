@@ -60,6 +60,10 @@ export function useCuadre() {
     rep.isoInicio = null;
     rep.isoFin = null;
     rep.periodoActivo = 'semana';
+    // P1-C: cambiar de período regenera el cuadre (antes había que
+    // pulsar «Generar Cuadre» a mano). generarReporte() es local y
+    // barato; el botón sigue como regeneración manual.
+    generarReporte();
   }
 
   function setMesAnterior() {
@@ -71,6 +75,10 @@ export function useCuadre() {
     rep.isoInicio = null;
     rep.isoFin = null;
     rep.periodoActivo = 'mes-ant';
+    // P1-C: cambiar de período regenera el cuadre (antes había que
+    // pulsar «Generar Cuadre» a mano). generarReporte() es local y
+    // barato; el botón sigue como regeneración manual.
+    generarReporte();
   }
 
   function setAnio() {
@@ -81,6 +89,10 @@ export function useCuadre() {
     rep.isoInicio = null;
     rep.isoFin = null;
     rep.periodoActivo = 'anio';
+    // P1-C: cambiar de período regenera el cuadre (antes había que
+    // pulsar «Generar Cuadre» a mano). generarReporte() es local y
+    // barato; el botón sigue como regeneración manual.
+    generarReporte();
   }
 
   function setHoy() {
@@ -88,6 +100,10 @@ export function useCuadre() {
     rep.isoInicio = null;
     rep.isoFin = null;
     rep.periodoActivo = 'hoy';
+    // P1-C: cambiar de período regenera el cuadre (antes había que
+    // pulsar «Generar Cuadre» a mano). generarReporte() es local y
+    // barato; el botón sigue como regeneración manual.
+    generarReporte();
   }
 
   function setPeriodoCierre(c: Cierre) {
@@ -98,6 +114,10 @@ export function useCuadre() {
     rep.isoInicio = ini.toISOString();
     rep.isoFin = fin.toISOString();
     rep.periodoActivo = c.id;
+    // P1-C: cambiar de período regenera el cuadre (antes había que
+    // pulsar «Generar Cuadre» a mano). generarReporte() es local y
+    // barato; el botón sigue como regeneración manual.
+    generarReporte();
   }
 
   /**
@@ -115,6 +135,10 @@ export function useCuadre() {
     rep.isoInicio = ini.toISOString();
     rep.isoFin = fin.toISOString();
     rep.periodoActivo = 'turno-' + t.id;
+    // P1-C: cambiar de período regenera el cuadre (antes había que
+    // pulsar «Generar Cuadre» a mano). generarReporte() es local y
+    // barato; el botón sigue como regeneración manual.
+    generarReporte();
   }
 
   function setMesActual() {
@@ -125,6 +149,10 @@ export function useCuadre() {
     rep.isoInicio = null;
     rep.isoFin = null;
     rep.periodoActivo = 'mes';
+    // P1-C: cambiar de período regenera el cuadre (antes había que
+    // pulsar «Generar Cuadre» a mano). generarReporte() es local y
+    // barato; el botón sigue como regeneración manual.
+    generarReporte();
   }
 
   function setPeriodoActual() {
@@ -136,6 +164,20 @@ export function useCuadre() {
     rep.isoInicio = configStore.cfg.periodoInicio;
     rep.isoFin = new Date().toISOString();
     rep.periodoActivo = 'actual';
+    // P1-C: cambiar de período regenera el cuadre (antes había que
+    // pulsar «Generar Cuadre» a mano). generarReporte() es local y
+    // barato; el botón sigue como regeneración manual.
+    generarReporte();
+  }
+
+  /**
+   * P1-C: regenera el cuadre si ya hay uno en pantalla (lo usan los
+   * inputs de fecha de ReportesView al confirmarse el cambio). Sin
+   * cuadre previo no hace nada: el usuario genera el primero con el
+   * botón «Generar Cuadre».
+   */
+  function regenerarCuadre() {
+    if (rep.resultado) generarReporte();
   }
 
   function toggleCuadreProducto(id: string) {
@@ -372,6 +414,7 @@ export function useCuadre() {
     setPeriodoActual,
     toggleCuadreProducto,
     generarReporte,
+    regenerarCuadre,
     generarPDFCuadre,
   };
 }
