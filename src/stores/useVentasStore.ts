@@ -12,6 +12,7 @@ import { db } from '../db';
 import { crearEnPeriodo } from '../utils/fecha';
 import { programarRegeneracionAsientos } from '../services/libroDiario';
 import { aplicarLotesEnBD } from '../services/fifo';
+import { recargarStores } from './recarga';
 import { useLotesStore } from './useLotesStore';
 import { useProductosStore } from './useProductosStore';
 import { useConfigStore } from './useConfigStore';
@@ -270,12 +271,23 @@ export const useVentasStore = defineStore('ventas', () => {
     v.anulada = true;
 
     try {
-      await db.transaction('rw', db.ventas, db.lotes, db.cambios, async () => {
+      await db.transaction('rw', db.ventas, db.lotes, db.fiados, db.cambios, async () => {
         // Lectura FRESCA de la BD: la venta pudo cambiar en otra pestaña
         // (ítem anulado, anulación total) y escribir el objeto obsoleto
         // pisaba esos cambios (last-writer-wins)
         const vDB = await db.ventas.get(id);
         if (!vDB || vDB.anulada) throw new Error('La venta ya está anulada');
+        // Venta fiada: su fiado muere con ella — si no, el cliente
+        // seguiría debiendo una venta que ya no existe. Con abonos ya
+        // cobrados (dinero en caja) no se puede anular: habría que
+        // devolver el dinero primero, y eso no es una anulación.
+        const fiado = await db.fiados.where('ventaId').equals(id).first();
+        if (fiado) {
+          if (n(fiado.abonado) > 0) {
+            throw new Error('No se puede anular una venta fiada con abonos: ya se cobró parte');
+          }
+          await db.fiados.delete(fiado.id);
+        }
         // Solo restauran los ítems ACTIVOS: los anulados por ítem ya tienen
         // su stock restituido en su momento — restaurarlos otra vez inflaba
         // el inventario en silencio (doble restauración)
@@ -286,10 +298,11 @@ export const useVentasStore = defineStore('ventas', () => {
 
       await cargarVentas();
       await lotesStore.cargarLotes();
+      // Si la venta era fiada sin abonos, su fiado se borró en la
+      // transacción: dejar el store de fiados al día.
+      await recargarStores('fiados').catch((e) => console.warn('recargar fiados', e));
       // El libro diario excluye ventas anuladas: regenerar solo sus asientos (P2-B, 4.4)
-      programarRegeneracionAsientos(250, [{ tabla: 'ventas', id }]).catch((e) =>
-        console.warn('regenerar asientos', e)
-      );
+      programarRegeneracionAsientos(250, [{ tabla: 'ventas', id }]).catch((e) => console.warn('regenerar asientos', e));
     } catch (e) {
       // La transacción revirtió la BD, pero el flag optimista del guard
       // anti doble-tap quedó puesto: resincronizar desde la BD
@@ -313,7 +326,7 @@ export const useVentasStore = defineStore('ventas', () => {
     item.anulado = true;
 
     try {
-      await db.transaction('rw', db.ventas, db.lotes, db.cambios, async () => {
+      await db.transaction('rw', db.ventas, db.lotes, db.fiados, db.cambios, async () => {
         // Lectura FRESCA: el objeto reactivo pudo quedar obsoleto (otra
         // pestaña anuló el ítem o la venta completa) y escribirlo tal cual
         // reviviría ítems ya anulados → stock restaurado dos veces
@@ -335,6 +348,23 @@ export const useVentasStore = defineStore('ventas', () => {
           ganancia: m(nuevaGanancia),
         });
 
+        // Venta fiada: el fiado debe seguir al total nuevo — si no, el
+        // cliente debería más de lo que la venta ya vale. Con abonos que
+        // superan el total nuevo no se puede anular el ítem: habría que
+        // devolver dinero, y eso no es una anulación.
+        const fiado = await db.fiados.where('ventaId').equals(ventaId).first();
+        if (fiado) {
+          if (n(fiado.abonado) > m(nuevoTotal) + 0.01) {
+            throw new Error('No se puede anular el producto: lo abonado supera el total que quedaría');
+          }
+          await db.fiados.put({
+            ...fiado,
+            total: m(nuevoTotal),
+            saldoPendiente: m(m(nuevoTotal) - n(fiado.abonado)),
+            actualizadoEn: Date.now(),
+          });
+        }
+
         if (itemDB.lotesUsados) {
           await aplicarLotesEnBD(itemDB.lotesUsados, -1);
         }
@@ -342,6 +372,7 @@ export const useVentasStore = defineStore('ventas', () => {
 
       await cargarVentas();
       await lotesStore.cargarLotes();
+      await recargarStores('fiados').catch((e) => console.warn('recargar fiados', e));
       // La anulación parcial cambia totales y COGS: regenerar solo sus asientos (P2-B, 4.4)
       programarRegeneracionAsientos(250, [{ tabla: 'ventas', id: ventaId }]).catch((e) =>
         console.warn('regenerar asientos', e)

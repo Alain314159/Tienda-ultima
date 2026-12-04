@@ -332,6 +332,38 @@ export const useNotificacionesStore = defineStore('notificaciones', () => {
       Log.warn('chequearNotificaciones: no se pudieron comprobar las deudas vencidas', e);
     }
 
+    // 8. Fiado vencido: clientes con fecha de vencimiento pasada y saldo
+    // pendiente. Mismo criterio que la deuda vencida (7): como mucho una
+    // vez al día (marca en db.config 'ultimaNotifFiadoVencido'), solo con
+    // la app abierta — sin notificar con la app cerrada, como los demás.
+    try {
+      const fiados = await db.table('fiados').toArray();
+      const vencidos = fiados.filter((f) => {
+        const fi = f as Record<string, unknown>;
+        if (fi.estado !== 'pendiente') return false;
+        // Sin saldo guardado (fila vieja) se cuenta como pendiente.
+        const saldo = typeof fi.saldoPendiente === 'number' ? fi.saldoPendiente : 1;
+        if (saldo <= 0) return false;
+        const v = fi.fechaVencimiento;
+        if (typeof v !== 'string' || !v) return false;
+        return v.slice(0, 10) < hoy;
+      });
+      if (vencidos.length > 0) {
+        const avisado = (await db.config.get('ultimaNotifFiadoVencido'))?.value;
+        if (avisado !== hoy) {
+          enviarNotif(
+            'Fiado vencido',
+            vencidos.length === 1
+              ? 'Tienes 1 fiado con el vencimiento pasado'
+              : 'Tienes ' + vencidos.length + ' fiados con el vencimiento pasado'
+          );
+          await P(db.config, { key: 'ultimaNotifFiadoVencido', value: hoy });
+        }
+      }
+    } catch (e) {
+      Log.warn('chequearNotificaciones: no se pudieron comprobar los fiados vencidos', e);
+    }
+
     if (cambio) await configStore.guardarCfg();
   }
 

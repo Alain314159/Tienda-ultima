@@ -169,3 +169,70 @@ describe('recordatorio de deuda vencida', () => {
     expect(llamada[1].body).toMatch(/2 deudas/);
   });
 });
+
+describe('recordatorio de fiado vencido', () => {
+  it('fiado vencido con saldo: avisa una sola vez al día', async () => {
+    await db.fiados.put({
+      id: 'f1',
+      ventaId: 'v1',
+      cliente: 'Juan',
+      total: 100,
+      abonado: 0,
+      saldoPendiente: 100,
+      fechaVenta: haceDias(10),
+      fechaVencimiento: haceDias(5).slice(0, 10),
+      estado: 'pendiente',
+      abonos: [],
+    });
+    const s = useNotificacionesStore();
+    await s.chequearNotificaciones();
+    expect(titulos()).toContain('Fiado vencido');
+    expect((await db.config.get('ultimaNotifFiadoVencido'))?.value).toBe(hoyLocal());
+
+    notifMock.mockClear();
+    await s.chequearNotificaciones();
+    expect(titulos()).not.toContain('Fiado vencido');
+  });
+
+  it('fiado pagado, sin vencimiento o con vencimiento futuro: no avisa', async () => {
+    await db.fiados.put({
+      id: 'f1',
+      ventaId: 'v1',
+      cliente: 'Juan',
+      total: 100,
+      abonado: 100,
+      saldoPendiente: 0,
+      fechaVenta: haceDias(10),
+      fechaVencimiento: haceDias(5).slice(0, 10),
+      estado: 'pagado',
+      abonos: [],
+    });
+    await db.fiados.put({
+      id: 'f2',
+      ventaId: 'v2',
+      cliente: 'Ana',
+      total: 50,
+      abonado: 0,
+      saldoPendiente: 50,
+      fechaVenta: new Date().toISOString(),
+      fechaVencimiento: new Date(Date.now() + 86400000).toISOString().slice(0, 10),
+      estado: 'pendiente',
+      abonos: [],
+    });
+    await db.fiados.put({
+      id: 'f3',
+      ventaId: 'v3',
+      cliente: 'Luis',
+      total: 50,
+      abonado: 0,
+      saldoPendiente: 50,
+      fechaVenta: new Date().toISOString(),
+      fechaVencimiento: null,
+      estado: 'pendiente',
+      abonos: [],
+    });
+    const s = useNotificacionesStore();
+    await s.chequearNotificaciones();
+    expect(titulos()).not.toContain('Fiado vencido');
+  });
+});

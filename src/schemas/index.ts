@@ -37,13 +37,12 @@ export const compraSchema = z.object({
 // ===== VENTA =====
 /**
  * Método de pago de una venta. 'fiado' es válido en el tipo y en el
- * schema para la oleada posterior (fiados con cliente), pero la UI de
- * cobro no lo ofrece aún. Las ventas viejas sin el campo se tratan
- * como efectivo (ver metodoPagoDeVenta en types).
+ * schema: el cobro lo ofrece en el selector, exige el cliente en el
+ * modal y crea el fiado con su por cobrar (ver useFiadosStore).
+ * Las ventas viejas sin el campo se tratan como efectivo
+ * (ver metodoPagoDeVenta en types).
  */
-export const metodoPagoVentaSchema = z
-  .enum(['efectivo', 'transferencia', 'tarjeta', 'fiado'])
-  .default('efectivo');
+export const metodoPagoVentaSchema = z.enum(['efectivo', 'transferencia', 'tarjeta', 'fiado']).default('efectivo');
 
 // ===== GASTO =====
 export const gastoSchema = z.object({

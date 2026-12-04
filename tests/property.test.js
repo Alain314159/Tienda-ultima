@@ -271,7 +271,8 @@ describe('property: FIFO (services/fifo)', () => {
         const stock = stockTotal(lotes);
         if (cantPedida > stock) {
           return (
-            r.error === 'No hay stock suficiente para esa cantidad: revisa la existencia e inténtalo con menos unidades' &&
+            r.error ===
+              'No hay stock suficiente para esa cantidad: revisa la existencia e inténtalo con menos unidades' &&
             r.lotesUsados.length === 0 &&
             r.costoTotal === 0
           );
@@ -416,7 +417,7 @@ describe('property: libro diario de partida doble (services/libroDiario)', () =>
         const bg = balanceGeneral(generarAsientos(d));
         return (
           bg.cuadra &&
-          Math.abs(bg.totalActivo - (bg.caja + bg.inventario)) < 1e-6 &&
+          Math.abs(bg.totalActivo - (bg.caja + bg.inventario + bg.porCobrar)) < 1e-6 &&
           Math.abs(bg.totalPatrimonio - (bg.capital + bg.resultado - bg.retirosGanancia + bg.fueraCaja)) < 1e-6
         );
       }),

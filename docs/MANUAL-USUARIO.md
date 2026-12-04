@@ -38,7 +38,7 @@ El período actual se reinicia al hacer un **cierre de período** (ver [Reportes
 2. Toca el producto para añadirlo al carrito; al seleccionarlo la búsqueda se cierra sola. Para añadir otro producto, toca el buscador de nuevo. Ajusta la cantidad con los botones **+** / **−** o tocando la cantidad. **Limpiar carrito** pide confirmación y después ofrece **Deshacer** por si lo tocaste por error.
 3. El precio de venta de cada ítem se puede editar tocándolo (por ejemplo, para aplicar un descuento puntual).
 4. Revisa el total y toca **Cobrar**.
-5. En el cobro, elige el método de pago (**efectivo, transferencia o tarjeta**). Solo el **efectivo** entra a la caja: una venta por transferencia o tarjeta se registra igual (total, ganancia y stock), pero **no suma al saldo de caja** y en el Libro Diario debita su cuenta (**Banco (transferencias)** o **Tarjeta**) en vez de Caja. El fiado aún no se ofrece en el cobro: necesita cliente y cuentas por cobrar, y eso es una oleada posterior.
+5. En el cobro, elige el método de pago (**efectivo, transferencia, tarjeta o fiado**). Solo el **efectivo** entra a la caja: una venta por transferencia o tarjeta se registra igual (total, ganancia y stock), pero **no suma al saldo de caja** y en el Libro Diario debita su cuenta (**Banco (transferencias)** o **Tarjeta**) en vez de Caja. El **fiado** tampoco entra a caja: es una venta a crédito (ver **Fiados**, abajo) y en el Libro Diario debita **Cuentas por cobrar**.
 6. El **dinero recibido es opcional**: si lo dejas vacío, la venta se registra como pago exacto, sin vuelto. Si escribes cuánto te entregó el cliente, la app calcula el vuelto y te avisa si falta dinero. Si el cliente paga en efectivo, usa la **calculadora de billetes**: escribe cuántos billetes o monedas de cada denominación te entrega (1, 5, 10, 20, 50, 100, 200, 500, 1000, 2000 y 5000) y la app calcula el total recibido y el **vuelto**. La calculadora se puede activar o desactivar en **Ajustes → Ventas** (Calculadora de billetes al cobrar); viene apagada por defecto.
 7. Confirma el pago. La venta queda registrada y el stock se descuenta de inmediato.
 
@@ -62,6 +62,35 @@ La ganancia de cada venta se ve en el historial de ventas.
 - En el historial, cada venta tiene el botón **Anular**: la venta queda marcada como anulada y **el stock vuelve** a los lotes de los que salió.
 - También se puede anular **un solo producto** de una venta (botón junto al ítem): se devuelve solo esa cantidad al stock y se recalcula el total.
 - Las ventas anuladas no cuentan en ventas ni en ganancia, pero quedan en el historial para consulta.
+- **Venta fiada:** si la venta era fiada y aún no tiene abonos, anularla **borra también su fiado** (el cliente ya no debe nada). Si ya tiene abonos cobrados, **no se puede anular**: el dinero ya entró a caja y habría que devolverlo primero. Anular un solo producto de una venta fiada **ajusta el total del fiado** (y su saldo) al total que queda, salvo que lo abonado supere ese total.
+
+## Fiados (ventas a crédito)
+
+**Ruta:** **Más → Fiados**.
+
+Un fiado es una venta que el cliente **debe**: se lleva la mercancía y paga después, en uno o varios abonos. No hay catálogo de clientes: el cliente es solo el nombre que se escribe en cada venta.
+
+### Vender fiado
+
+1. Haz la venta normal (carrito, **Cobrar**).
+2. En el cobro, elige el método **Fiado**.
+3. Escribe el **nombre del cliente (obligatorio)** y, si quieres, una **fecha de vencimiento** (opcional). Sin cliente la venta no se confirma.
+4. Confirma. La venta queda registrada (total, ganancia y stock, igual que las demás), pero **no suma al saldo de caja** hasta que el cliente pague. En el Libro Diario debita **Cuentas por cobrar** y acredita **Ingresos por ventas**.
+
+### Ver fiados y abonar
+
+La pantalla **Fiados** muestra arriba el **total por cobrar** (suma de saldos pendientes) y cuántos hay vencidos y pagados. Abajo, tres listas:
+
+- **Vencidos:** pendientes cuya fecha de vencimiento ya pasó y con saldo mayor que 0. La app además avisa **una vez al día** si hay fiados vencidos (igual que avisa de las deudas vencidas).
+- **Pendientes:** los que aún deben (sin vencer).
+- **Pagados:** historial de fiados ya saldados.
+
+Cada fiado muestra cliente, fecha de la venta, total, lo abonado, el **saldo pendiente** y el vencimiento, si lo tiene. Para cobrar:
+
+- **Abonar:** escribe el monto (mayor que 0 y **no mayor que el saldo pendiente**) y confirma. El abono **entra a caja como ingreso** y baja el saldo pendiente. En el Libro Diario debita **Caja** y acredita **Cuentas por cobrar**.
+- **Saldar:** cobra el saldo restante completo de una vez; el fiado queda **pagado**.
+
+Un abono mayor que el saldo se rechaza (no se recorta en silencio). El cliente no se puede cambiar después de vender: el nombre queda como se escribió en la venta.
 
 ### Modo empleado
 
@@ -227,7 +256,7 @@ Lista los cierres anteriores con su período, ganancia, fecha de cierre y desglo
 El Libro Diario **no depende del período elegido arriba**: tiene su propio filtro **Desde / Hasta**. Con el filtro puesto, la **balanza de comprobación** y los **últimos asientos** muestran solo ese período; el **balance general** y el **diagnóstico** son siempre de todo el historial (son una foto del momento, no un flujo). Sin filtro, carga todos los asientos desde el inicio y sus cifras son históricas. Lo que tiene es:
 
 - **Balanza de comprobación:** muestra si el libro diario está balanceado (debe = haber). Si aparece «Descuadre», algo no cuadra y hay que revisarlo. Con el filtro por período puesto, la balanza es solo de ese período.
-- **Balance general (estado de situación):** activos (caja e inventario) y patrimonio (capital aportado, resultado histórico, retiros de ganancia y partidas fuera de caja), con la identidad activo = patrimonio. No muestra pasivos como apartado: las deudas no tienen pantalla propia en la app (ver la nota al final).
+- **Balance general (estado de situación):** activos (caja, inventario y cuentas por cobrar) y patrimonio (capital aportado, resultado histórico, retiros de ganancia y partidas fuera de caja), con la identidad activo = patrimonio. No muestra pasivos como apartado: las deudas no tienen pantalla propia en la app (ver la nota al final).
 - **Libro diario:** asientos automáticos de partida doble por cada movimiento (cada venta, compra, gasto, aporte o retiro genera su asiento). Los asientos **no se editan a mano**: se reconstruyen desde los datos. **Últimos asientos** muestra los 30 más recientes (del período filtrado, si hay filtro).
 - **Diagnóstico:** compara la caja, el inventario y el resultado neto según el libro con los saldos del sistema.
 

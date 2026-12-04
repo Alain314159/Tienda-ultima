@@ -46,10 +46,11 @@ describe('crearPreview', () => {
       asientos: 1,
       pasivos: 0,
       auditorias: 1,
+      fiados: 0,
     });
   });
 
-  it('expone las 9 tablas con sus etiquetas y el archivo completo', () => {
+  it('expone las 10 tablas con sus etiquetas y el archivo completo', () => {
     const prev = crearPreview(respaldoLleno, {});
     expect(prev.campos.map((c) => c.key)).toEqual([
       'productos',
@@ -61,6 +62,7 @@ describe('crearPreview', () => {
       'asientos',
       'pasivos',
       'auditorias',
+      'fiados',
     ]);
     expect(prev.archivo).toBe(respaldoLleno);
     expect(prev.actuales).toEqual({});

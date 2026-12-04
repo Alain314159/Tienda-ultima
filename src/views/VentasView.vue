@@ -318,9 +318,9 @@
         <div class="cobro-modal">Total a Pagar: {{ fmt(cobroModal.total) }}</div>
 
         <!-- Método de pago (P0-2+3): solo el efectivo entra a caja.
-             Transferencia/tarjeta se registran sin mover la caja.
-             Sin 'fiado' en el selector: el fiado necesita cliente y
-             por cobrar, eso es una oleada posterior. -->
+             Transferencia/tarjeta se registran sin mover la caja. El
+             fiado tampoco entra a caja: crea el por cobrar con el
+             cliente y el vencimiento de abajo. -->
         <div style="margin-bottom: 0.5rem">
           <label
             for="cobro-metodo"
@@ -341,6 +341,37 @@
             ><b>No entra a caja</b>
           </div>
         </div>
+
+        <!-- Fiado: el cliente es obligatorio (un fiado sin cliente no
+             tiene sentido) y el vencimiento es opcional. Sin cliente el
+             botón Confirmar no procesa (lo valida confirmarPago). -->
+        <template v-if="cobroModal.metodoPago === 'fiado'">
+          <div style="margin-bottom: 0.5rem">
+            <label
+              for="cobro-cliente"
+              style="font-size: 0.75rem; color: var(--mut); font-weight: 700; display: block; margin-bottom: 0.25rem"
+              >Cliente (obligatorio)</label
+            >
+            <input
+              id="cobro-cliente"
+              v-model="cobroModal.cliente"
+              type="text"
+              maxlength="80"
+              placeholder="Nombre del cliente"
+              autocorrect="on"
+              autocapitalize="words"
+              style="width: 100%"
+            />
+          </div>
+          <div style="margin-bottom: 0.5rem">
+            <label
+              for="cobro-vencimiento"
+              style="font-size: 0.75rem; color: var(--mut); font-weight: 700; display: block; margin-bottom: 0.25rem"
+              >Fecha de vencimiento (opcional)</label
+            >
+            <input id="cobro-vencimiento" v-model="cobroModal.fechaVencimiento" type="date" style="width: 100%" />
+          </div>
+        </template>
 
         <!-- Dinero recibido y calculadora: solo tienen sentido en efectivo.
              En transferencia/tarjeta no hay billetes que contar ni vuelto.
@@ -664,6 +695,13 @@ watch(
   () => cobroModal.metodoPago,
   (metodo) => {
     if (metodo === 'efectivo' && ui.cobroAbierto) enfocarRecibido();
+    // Al elegir fiado, el foco va al cliente (obligatorio): es el primer
+    // campo que hay que llenar antes de confirmar.
+    if (metodo === 'fiado' && ui.cobroAbierto) {
+      void nextTick(() => {
+        (document.getElementById('cobro-cliente') as HTMLInputElement | null)?.focus();
+      });
+    }
   }
 );
 function atraparTabCobro(e: KeyboardEvent) {

@@ -484,6 +484,12 @@
                 <td>Resultado histórico integral</td>
                 <td>{{ fmt(libro.bg.resultado) }}</td>
               </tr>
+              <tr v-if="libro.bg.porCobrar !== 0">
+                <td>Cuentas por cobrar</td>
+                <td>{{ fmt(libro.bg.porCobrar) }}</td>
+                <td></td>
+                <td></td>
+              </tr>
               <tr>
                 <td></td>
                 <td></td>

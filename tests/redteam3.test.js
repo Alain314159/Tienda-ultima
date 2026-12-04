@@ -93,6 +93,7 @@ function respaldoSano() {
     pasivos: [],
     auditorias: [],
     turnos: [],
+    fiados: [],
   };
 }
 

@@ -325,9 +325,10 @@ describe('regenerarAsientos + diagnóstico contra el sistema', () => {
     });
     const bg = balanceGeneral(asientos);
 
-    // Activo: caja (100+50+90-100-8-1-3=128) + inventario (100-60-20=20) = 148
+    // Activo: caja (100+50+90-100-8-1-3=128) + inventario (100-60-20=20) + por cobrar (0) = 148
     expect(bg.caja).toBeCloseTo(128, 2);
     expect(bg.inventario).toBe(20);
+    expect(bg.porCobrar).toBe(0);
     expect(bg.totalActivo).toBeCloseTo(148, 2);
 
     // Patrimonio: capital 150 + resultado integral -6 - retiros ganancia 1 + fuera de caja 5 = 148

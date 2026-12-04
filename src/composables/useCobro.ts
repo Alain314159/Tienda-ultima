@@ -19,6 +19,7 @@ import { useVentasStore } from '../stores/useVentasStore';
 import { useLotesStore } from '../stores/useLotesStore';
 import { recargarStores, recargarStoresRefs } from '../stores/recarga';
 import { useNotificacionesStore } from '../stores/useNotificacionesStore';
+import { nuevoFiado } from '../stores/useFiadosStore';
 
 // P1-C: monedas de 1 y 5 (antes empezaba en 10). El campo «Dinero
 // recibido» sigue siendo el campo libre: cualquier monto no tiene que
@@ -41,7 +42,9 @@ const DENOMINACIONES = [1, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000];
 export const CLAVE_VENTA_EN_CURSO = 'ventaEnCursoPro';
 
 /** Huella del contenido del carrito: dos cobros con la misma huella son la misma venta. */
-export function huellaCarrito(items: { productoId: string; cant: number | string; precio: number | string; unidad?: string }[]): string {
+export function huellaCarrito(
+  items: { productoId: string; cant: number | string; precio: number | string; unidad?: string }[]
+): string {
   return JSON.stringify(items.map((it) => [it.productoId, n(it.cant), n(it.precio), it.unidad || '']));
 }
 
@@ -82,6 +85,10 @@ export function useCobro() {
     sobra: 0,
     /** Método de pago elegido en el modal (efectivo por defecto). */
     metodoPago: 'efectivo' as MetodoPagoVenta,
+    /** Cliente del fiado (obligatorio si el método es fiado) y fecha
+     * límite de pago opcional (YYYY-MM-DD). */
+    cliente: '',
+    fechaVencimiento: '',
   });
   const denominaciones = DENOMINACIONES;
   const procesandoVenta = ref(false);
@@ -127,6 +134,8 @@ export function useCobro() {
       cobroModal.falta = 0;
       cobroModal.sobra = 0;
       cobroModal.metodoPago = 'efectivo';
+      cobroModal.cliente = '';
+      cobroModal.fechaVencimiento = '';
       ui.cobroAbierto = true;
     };
 
@@ -266,6 +275,14 @@ export function useCobro() {
         metodoPago: cobroModal.metodoPago,
       };
 
+      // Venta fiada: el fiado nace en la MISMA transacción que la venta
+      // (venta + lotes + fiado + cambios). Si la venta se deshace, se
+      // deshace también el por cobrar; si el fiado falla, la venta no
+      // queda cobrada sin su registro. La venta NO entra a caja (solo el
+      // efectivo: ver ventasEfectivoTotal) y el libro debita Por cobrar.
+      const esFiado = cobroModal.metodoPago === 'fiado';
+      const fiado = esFiado ? nuevoFiado(venta, cobroModal.cliente, cobroModal.fechaVencimiento || null) : null;
+
       // Watchdog verificado (MEJORAS 1.3): si la operación supera el
       // timeout, antes de darla por perdida se comprueba si la venta
       // quedó guardada en la BD por su id; si se guardó, el flujo sigue
@@ -273,13 +290,18 @@ export function useCobro() {
       let guardadaTrasTimeout = false;
       await conWatchdogVerificado(
         'venta',
-        db.transaction('rw', db.ventas, db.lotes, db.cambios, async () => {
+        db.transaction('rw', db.ventas, db.lotes, db.fiados, db.cambios, async () => {
           await P(db.ventas, venta);
           // Consumo de lotes leyendo estado FRESCO de la BD + validación de
           // sobreventa (aborta la transacción): antes se leía del store
           // reactivo y el bulkPut del objeto entero pisaba ventas de otra
           // pestaña (last-writer-wins → stock corrupto en silencio)
           await aplicarLotesEnBD(todos, 1);
+          // Put directo (no P()): dentro de esta transacción el gancho de
+          // seguimiento registra el cambio porque `cambios` está en el
+          // alcance; P() abriría su propia transacción y Dexie la
+          // rechazaría como sub-transacción fuera de alcance.
+          if (fiado) await db.fiados.put(fiado);
         }),
         async () => {
           const guardada = (await db.ventas.get(venta.id)) != null;
@@ -292,8 +314,17 @@ export function useCobro() {
 
       // Venta confirmada: ya no hay venta en curso que reintentar.
       localStorage.removeItem(CLAVE_VENTA_EN_CURSO);
-      // Solo sus asientos (venta + costo) se regeneran (P2-B, 4.4).
-      await recargarStoresRefs([{ tabla: 'ventas', id: ventaId }], 'ventas', 'lotes', 'asientos');
+      // Solo sus asientos (venta + costo) se regeneran (P2-B, 4.4). La
+      // venta fiada además deja su fiado en memoria al día (si la vista
+      // de Fiados ya se había cargado antes, que no muestre el fiado
+      // viejo como pendiente con el saldo anterior).
+      await recargarStoresRefs(
+        [{ tabla: 'ventas', id: ventaId }],
+        'ventas',
+        'lotes',
+        ...(esFiado ? ['fiados'] : []),
+        'asientos'
+      );
 
       // Liberar la UI de inmediato (evita "Procesando..." si una
       // notificacion se queda colgada por red lenta o SW no listo)
@@ -304,7 +335,9 @@ export function useCobro() {
       toastMsg(
         guardadaTrasTimeout
           ? `Venta guardada (tardó más de lo normal): ${fmt(tot)} — revisa el historial, no la cobres de nuevo`
-          : `Venta exitosa: ${fmt(tot)}`
+          : esFiado
+            ? `Venta fiada: ${fmt(tot)} — ${cobroModal.cliente.trim()} debe ${fmt(tot)}`
+            : `Venta exitosa: ${fmt(tot)}`
       );
       try {
         if (window.Log)
@@ -351,8 +384,25 @@ export function useCobro() {
    * pedir el monto. Si se escribió un monto menor que el total, se pide
    * confirmación explícita antes de procesar (antes el botón procesaba
    * la venta completa aunque el contador gritara "Falta $X" en rojo).
+   *
+   * Fiado: el cliente es OBLIGATORIO (un fiado sin cliente no tiene
+   * sentido) y la fecha de vencimiento, si se escribe, debe ser una
+   * fecha válida. Sin cliente el cobro no se procesa: se avisa y se
+   * queda en el modal.
    */
   function confirmarPago() {
+    if (cobroModal.metodoPago === 'fiado') {
+      if (!cobroModal.cliente.trim()) {
+        toastMsg('Escribe el nombre del cliente para vender fiado', TOAST.BAD);
+        return;
+      }
+      if (cobroModal.fechaVencimiento && isNaN(new Date(cobroModal.fechaVencimiento).getTime())) {
+        toastMsg('La fecha de vencimiento no es válida', TOAST.BAD);
+        return;
+      }
+      void procesarVenta();
+      return;
+    }
     const recibido = n(cobroModal.recibido);
     if (!isFinite(recibido) || recibido <= 0) {
       // Sin monto recibido: pago exacto, sin vuelto.

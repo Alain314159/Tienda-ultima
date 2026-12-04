@@ -57,9 +57,14 @@ describe('teclado: campos de texto con sugerencias y autocorrector', () => {
     for (const f of archivos) {
       const contenido = readFileSync(f, 'utf8');
       for (const t of tagsInput(contenido)) {
-        // El único autocomplete="off" permitido es el del dinero recibido:
-        // es un campo numérico (inputmode decimal), no de texto.
-        if (/autocomplete="off"/.test(t) && !/id="cobro-recibido"/.test(t)) {
+        // Los únicos autocomplete="off" permitidos son los de montos
+        // numéricos (inputmode decimal), no de texto: el dinero recibido
+        // del cobro y el monto del abono de un fiado.
+        if (
+          /autocomplete="off"/.test(t) &&
+          !/id="cobro-recibido"/.test(t) &&
+          !/id="abono-monto"/.test(t)
+        ) {
           ofensores.push(f.split('/').slice(-2).join('/') + ': ' + t.replace(/\s+/g, ' ').slice(0, 100));
         }
       }

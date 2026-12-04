@@ -65,8 +65,8 @@ Límites que hay que conocer:
 
 | Destino | Qué sale | Cuándo |
 | --- | --- | --- |
-| **Nube (Supabase)** | Las 16 tablas sincronizables (ver [SINCRONIZACION.md](SINCRONIZACION.md)) | Solo si entras con Google y sincronizas |
-| **Otro teléfono (WiFi)** | Las mismas 16 tablas | Solo cuando tú inicias «Compartir por WiFi» |
+| **Nube (Supabase)** | Las 17 tablas sincronizables (ver [SINCRONIZACION.md](SINCRONIZACION.md)) | Solo si entras con Google y sincronizas |
+| **Otro teléfono (WiFi)** | Las mismas 17 tablas | Solo cuando tú inicias «Compartir por WiFi» |
 | **Archivo de respaldo** | Todos los datos (formato v11) | Solo cuando tú exportas |
 | **Google** | Tu correo electrónico, solo para confirmar quién eres | Solo al entrar con Google |
 

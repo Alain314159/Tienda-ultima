@@ -2,7 +2,7 @@
 
 > **Lector:** quien mantiene la app o su asistente de IA.
 > **Tipo:** referencia · **Versión de la app:** la vigente en `package.json` ·
-> **Última revisión:** 2026-11-28 · **Estado:** vigente
+> **Última revisión:** 2026-12-04 · **Estado:** vigente
 
 Este es el **único** documento canónico del esquema de la base de datos.
 `DESARROLLO.md` y `SINCRONIZACION.md` enlazan aquí; no re-describen las
@@ -12,15 +12,15 @@ tablas. La fuente de verdad en código es `src/db.ts`
 ## Base de datos
 
 - **Nombre:** `TiendaProDB` (IndexedDB vía Dexie 4).
-- **Versión vigente:** **12**.
-- **Tablas:** **21** (20 de datos + `cambios`, `descartes` y `syncMeta`
-  de sincronización, contadas dentro de las 21).
+- **Versión vigente:** **13**.
+- **Tablas:** **22** (21 de datos + `cambios`, `descartes` y `syncMeta`
+  de sincronización, contadas dentro de las 22).
 
 La primera columna de cada esquema Dexie es la clave primaria (`keyPath`).
 `++id` es clave autoincremental. Los corchetes (`[a+b]`) son índices
 compuestos.
 
-## Tablas (versión 12)
+## Tablas (versión 13)
 
 | Tabla | Clave e índices (v12) | Contenido |
 | --- | --- | --- |
@@ -41,6 +41,7 @@ compuestos.
 | `pasivos` | `id, fecha, acreedor, pagado, vencimiento` | Cuentas por pagar |
 | `auditorias` | `id, fechaInicio, estado` | Auditorías físicas de inventario |
 | `turnos` | `id, fechaApertura, estado, [estado+fechaApertura]` | Turnos de venta (cuadre por turno) |
+| `fiados` | `id, ventaId, cliente, estado, fechaVenta, fechaVencimiento, [estado+fechaVenta]` | Ventas a crédito: cliente, total, abonado, saldo pendiente y abonos (cada abono enlaza su ingreso en caja por `movId`) |
 | `config` | `key` | Configuración (clave/valor) |
 | `cambios` | `++id, tabla, registroId, [tabla+registroId], ts, propagar` | Registro de cambios para sync (cursor `++id`) |
 | `descartes` | `++id, tabla, registroId, ts` | Versiones locales que perdieron un conflicto |
@@ -62,6 +63,7 @@ compuestos.
 | v10 | Omite `tgQueue` del esquema (Telegram retirado el 2026-11-27; en Dexie, omitir una tabla no la borra). |
 | v11 | Borra de verdad `tgQueue` (`tgQueue: null`). |
 | v12 | Agrega `turnos` (cuadre por turno). Nada más cambia. |
+| v13 | Agrega `fiados` (ventas a crédito / por cobrar). Nada más cambia. |
 
 Regla de compatibilidad: añadir una tabla o un índice es compatible hacia
 atrás (MINOR). Quitar o cambiar el significado de un campo, o romper la

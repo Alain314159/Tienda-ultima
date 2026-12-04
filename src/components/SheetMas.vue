@@ -12,6 +12,9 @@
         <button class="sheet-btn" :class="{ activo: sec === 'gastos' }" @click="$emit('ir', 'gastos')">
           <icon name="dollar" :size="22"></icon>Gastos
         </button>
+        <button class="sheet-btn" :class="{ activo: sec === 'fiados' }" @click="$emit('ir', 'fiados')">
+          <icon name="credit-card" :size="22"></icon>Fiados
+        </button>
       </div>
 
       <div class="sheet-group">Finanzas y reportes</div>

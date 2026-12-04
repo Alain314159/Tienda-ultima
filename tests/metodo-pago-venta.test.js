@@ -1,8 +1,8 @@
 /**
  * Tests del método de pago en el cobro (oleada P0-2+3, Tarea A):
- * - selector efectivo/transferencia/tarjeta en el cobro; 'fiado' existe
- *   en el tipo y en el schema para la oleada posterior, pero NO se
- *   ofrece aún en la UI (un fiado sin cliente no tiene sentido).
+ * - selector efectivo/transferencia/tarjeta/fiado en el cobro; el fiado
+ *   exige cliente en el modal y crea su por cobrar (ver
+ *   tests/fiados-flujo.test.js para el flujo completo).
  * - solo el efectivo suma a saldoCaja y debita Caja en el Libro Diario;
  *   transferencia/tarjeta debitan su cuenta propia y no entran a caja.
  * - compatibilidad con ventas viejas sin metodoPago (= efectivo).
@@ -127,11 +127,7 @@ describe('Libro Diario por método de pago', () => {
 
   it('efectivo debita Caja; transferencia debita Banco; tarjeta debita Tarjeta', () => {
     const asientos = generarAsientos(
-      datosLibro([
-        venta('v_ef', 100, 'efectivo'),
-        venta('v_tr', 50, 'transferencia'),
-        venta('v_tj', 30, 'tarjeta'),
-      ])
+      datosLibro([venta('v_ef', 100, 'efectivo'), venta('v_tr', 50, 'transferencia'), venta('v_tj', 30, 'tarjeta')])
     );
     const porRef = Object.fromEntries(asientos.map((a) => [a.refId, a]));
     expect(porRef.v_ef.cuentaDebe).toBe(CUENTAS.CAJA);

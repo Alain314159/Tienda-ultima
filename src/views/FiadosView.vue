@@ -1,0 +1,270 @@
+<template>
+  <section v-if="sec === 'fiados'" class="fade-up">
+    <div class="balance">
+      <div class="lbl"><icon name="credit-card" :size="14" color="#fff"></icon> Total por cobrar</div>
+      <div class="val">{{ fmt(fiadosStore.totalPorCobrar) }}</div>
+      <div class="sub">
+        {{ fiadosStore.fiadosPendientes.length }} pendiente(s)
+        <span v-if="fiadosStore.fiadosVencidos.length">
+          · {{ fiadosStore.fiadosVencidos.length }} vencido(s) por {{ fmt(fiadosStore.totalVencido) }}</span
+        >
+        · {{ fiadosStore.fiadosPagados.length }} pagado(s)
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 class="card-title">
+        <icon name="search" :size="18" :color="sec === 'fiados' ? '#2196F3' : mutColor"></icon> Buscar fiado
+      </h2>
+      <div class="search">
+        <label class="sr-only" for="busq-fiado">Buscar fiado por cliente</label>
+        <input
+          id="busq-fiado"
+          v-model="busq"
+          type="text"
+          placeholder="Buscar por cliente..."
+          autocorrect="on"
+          autocapitalize="words"
+        />
+      </div>
+    </div>
+
+    <!-- VENCIDOS -->
+    <div v-if="vencidosFiltrados.length" class="card">
+      <h2 class="card-title">
+        <icon name="alert" :size="18" color="#dc2626"></icon> Vencidos ({{ vencidosFiltrados.length }})
+      </h2>
+      <div v-for="f in vencidosFiltrados" :key="f.id" class="item">
+        <div class="info" style="flex: 1">
+          <div class="nm">{{ f.cliente }}</div>
+          <div class="det">
+            Venta {{ fmtFH(f.fechaVenta) }} · Total {{ fmt(f.total) }} · Abonado {{ fmt(f.abonado) }} ·
+            <b class="neg">Debe {{ fmt(saldoPendienteDe(f)) }}</b>
+          </div>
+          <div class="det">
+            Venció el {{ fmtFechaCorta(f.fechaVencimiento) }}
+            <span v-if="f.ventaId"> · Venta fiada</span>
+          </div>
+          <div v-if="f.abonos.length" class="det">
+            Último abono: {{ fmtFH(f.abonos[f.abonos.length - 1].fecha) }} ·
+            {{ fmt(f.abonos[f.abonos.length - 1].monto) }}
+          </div>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 0.4rem">
+          <button class="link-btn" @click="abrirAbono(f)">Abonar</button>
+          <button class="link-btn" @click="saldar(f)">Saldar</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- PENDIENTES -->
+    <div class="card">
+      <h2 class="card-title">
+        <icon name="list" :size="18" :color="sec === 'fiados' ? '#2196F3' : mutColor"></icon> Pendientes ({{
+          pendientesFiltrados.length
+        }})
+      </h2>
+      <div v-if="pendientesFiltrados.length === 0" class="empty">Sin fiados pendientes</div>
+      <div v-for="f in pendientesFiltrados" :key="f.id" class="item">
+        <div class="info" style="flex: 1">
+          <div class="nm">{{ f.cliente }}</div>
+          <div class="det">
+            Venta {{ fmtFH(f.fechaVenta) }} · Total {{ fmt(f.total) }} · Abonado {{ fmt(f.abonado) }} ·
+            <b style="color: var(--pri-txt)">Debe {{ fmt(saldoPendienteDe(f)) }}</b>
+          </div>
+          <div v-if="f.fechaVencimiento" class="det">
+            Vence el {{ fmtFechaCorta(f.fechaVencimiento) }}
+            <b v-if="esFiadoVencido(f)" class="neg"> · VENCIDO</b>
+          </div>
+          <div v-if="f.abonos.length" class="det">
+            Último abono: {{ fmtFH(f.abonos[f.abonos.length - 1].fecha) }} ·
+            {{ fmt(f.abonos[f.abonos.length - 1].monto) }}
+          </div>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 0.4rem">
+          <button class="link-btn" @click="abrirAbono(f)">Abonar</button>
+          <button class="link-btn" @click="saldar(f)">Saldar</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- PAGADOS (historial) -->
+    <div v-if="pagadosFiltrados.length" class="card">
+      <h2 class="card-title">
+        <icon name="check" :size="18" :color="sec === 'fiados' ? '#2196F3' : mutColor"></icon> Pagados ({{
+          pagadosFiltrados.length
+        }})
+      </h2>
+      <div v-for="f in pagadosFiltrados" :key="f.id" class="item">
+        <div class="info" style="flex: 1">
+          <div class="nm">{{ f.cliente }}</div>
+          <div class="det">
+            Venta {{ fmtFH(f.fechaVenta) }} · Total {{ fmt(f.total) }} ·
+            <span class="pos">Pagado</span>
+          </div>
+          <div v-if="f.abonos.length" class="det">
+            {{ f.abonos.length }} abono(s) · Último {{ fmtFH(f.abonos[f.abonos.length - 1].fecha) }}
+          </div>
+        </div>
+        <span class="badge ok">PAGADO</span>
+      </div>
+    </div>
+
+    <!-- ==================== ABONO MODAL ==================== -->
+    <div v-if="abonoModal.abierto" class="modal no-print">
+      <div class="modal-box" role="dialog" aria-modal="true" aria-label="Registrar abono">
+        <div class="modal-title"><icon name="dollar" :size="20"></icon> Abonar fiado</div>
+        <p style="font-size: 0.85rem; color: var(--mut)">
+          {{ abonoModal.fiados?.cliente }} — debe
+          <b style="color: var(--pri-txt)">{{ abonoModal.fiados ? fmt(saldoPendienteDe(abonoModal.fiados)) : '' }}</b>
+          de {{ abonoModal.fiados ? fmt(abonoModal.fiados.total) : '' }}
+        </p>
+        <div style="margin-bottom: 0.5rem">
+          <label
+            for="abono-monto"
+            style="font-size: 0.75rem; color: var(--mut); font-weight: 700; display: block; margin-bottom: 0.25rem"
+            >Monto del abono</label
+          >
+          <input
+            id="abono-monto"
+            v-model="abonoModal.monto"
+            type="text"
+            inputmode="decimal"
+            placeholder="Monto (≤ saldo pendiente)"
+            autocomplete="off"
+            style="width: 100%"
+          />
+        </div>
+        <div style="margin-bottom: 0.5rem">
+          <label
+            for="abono-nota"
+            style="font-size: 0.75rem; color: var(--mut); font-weight: 700; display: block; margin-bottom: 0.25rem"
+            >Nota (opcional)</label
+          >
+          <input
+            id="abono-nota"
+            v-model="abonoModal.nota"
+            type="text"
+            maxlength="120"
+            placeholder="Nota (opcional)"
+            autocorrect="on"
+            autocapitalize="sentences"
+            style="width: 100%"
+          />
+        </div>
+        <p style="font-size: 0.8rem; color: var(--mut)">
+          El abono entra a caja como ingreso. Si abonas el saldo completo, el fiado queda pagado.
+        </p>
+        <button class="btn ok" @click="confirmarAbono" :disabled="guardandoAbono">
+          {{ guardandoAbono ? 'Guardando…' : 'Registrar abono' }}
+        </button>
+        <button class="btn ghost" style="margin-bottom: 0" @click="cerrarAbono">Cancelar</button>
+      </div>
+    </div>
+  </section>
+</template>
+
+<script setup lang="ts">
+import { ref, computed, onMounted } from 'vue';
+import { n } from '../utils/numero';
+import { fmt, fmtFH } from '../utils/formato';
+import type { Fiado } from '../types';
+import { useFiadosStore, saldoPendienteDe, esFiadoVencido } from '../stores/useFiadosStore';
+import { useConfigStore } from '../stores/useConfigStore';
+import { useUIStore } from '../stores/useUIStore';
+import { TOAST } from '../constants';
+import { toastMsg } from '../utils/toast';
+import { mensajeErrorClaro } from '../utils/errorClaro';
+
+const configStore = useConfigStore();
+const ui = useUIStore();
+const fiadosStore = useFiadosStore();
+
+const sec = 'fiados';
+// Carga perezosa (4.8): `fiados` no se carga al arrancar; la vista la
+// asegura al entrar.
+onMounted(() => {
+  void fiadosStore.asegurarFiados();
+});
+const mutColor = computed(() => (configStore.tema === 'dark' ? '#94a3b8' : '#6b7280'));
+
+// ===== BÚSQUEDA POR CLIENTE (local a la vista) =====
+const busq = ref('');
+const filtrar = (lista: Fiado[]) => {
+  const q = busq.value.toLowerCase().trim();
+  if (!q) return lista;
+  return lista.filter((f) => (f.cliente || '').toLowerCase().includes(q));
+};
+const pendientesFiltrados = computed(() =>
+  // Los vencidos tienen su propia sección arriba: aquí solo los
+  // pendientes que aún no vencen, para no mostrar el mismo fiado dos veces.
+  filtrar(fiadosStore.fiadosPendientes.filter((f) => !esFiadoVencido(f)))
+);
+const vencidosFiltrados = computed(() => filtrar(fiadosStore.fiadosVencidos));
+const pagadosFiltrados = computed(() => filtrar(fiadosStore.fiadosPagados));
+
+/** Fecha corta dd/mm/aaaa a partir de ISO o YYYY-MM-DD. */
+function fmtFechaCorta(fecha?: string | null): string {
+  if (!fecha) return '';
+  const d = new Date(fecha.length === 10 ? fecha + 'T00:00:00' : fecha);
+  if (isNaN(d.getTime())) return fecha;
+  return d.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' });
+}
+
+// ===== ABONO =====
+const abonoModal = ref<{ abierto: boolean; fiados: Fiado | null; monto: string; nota: string }>({
+  abierto: false,
+  fiados: null,
+  monto: '',
+  nota: '',
+});
+const guardandoAbono = ref(false);
+
+function abrirAbono(f: Fiado) {
+  abonoModal.value = { abierto: true, fiados: f, monto: '', nota: '' };
+}
+
+function cerrarAbono() {
+  abonoModal.value = { abierto: false, fiados: null, monto: '', nota: '' };
+}
+
+async function confirmarAbono() {
+  const f = abonoModal.value.fiados;
+  if (!f) return;
+  const monto = n(abonoModal.value.monto);
+  if (!isFinite(monto) || monto <= 0) {
+    toastMsg('Escribe un monto mayor que 0', TOAST.BAD);
+    return;
+  }
+  guardandoAbono.value = true;
+  try {
+    const actualizado = await fiadosStore.registrarAbono(f.id, monto, abonoModal.value.nota);
+    cerrarAbono();
+    toastMsg(
+      actualizado.estado === 'pagado'
+        ? 'Fiado pagado: ' + f.cliente + ' ya no debe nada'
+        : 'Abono registrado: ' + fmt(monto) + ' — quedan ' + fmt(saldoPendienteDe(actualizado))
+    );
+  } catch (e) {
+    toastMsg(mensajeErrorClaro(e), TOAST.BAD);
+  } finally {
+    guardandoAbono.value = false;
+  }
+}
+
+/** Saldar pide confirmación (es un cobro por el saldo completo). */
+function saldar(f: Fiado) {
+  ui.confirmar({
+    titulo: 'Saldar fiado',
+    msg: `¿Registrar el pago completo de ${f.cliente} (${fmt(saldoPendienteDe(f))})? El fiado quedará pagado y el dinero entrará a caja.`,
+    onOk: async () => {
+      try {
+        await fiadosStore.saldarFiado(f.id);
+        toastMsg('Fiado pagado: ' + f.cliente + ' ya no debe nada');
+      } catch (e) {
+        toastMsg(mensajeErrorClaro(e), TOAST.BAD);
+      }
+    },
+  });
+}
+</script>
