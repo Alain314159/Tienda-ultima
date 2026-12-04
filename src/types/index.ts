@@ -42,6 +42,34 @@ export interface ItemVenta {
   anulado?: boolean;
 }
 
+/**
+ * Método de pago de una venta.
+ * - efectivo: entra a caja (saldoCaja y Libro Diario debitan Caja).
+ * - transferencia / tarjeta: NO entran a caja; el Libro Diario debita la
+ *   cuenta correspondiente (Banco / Tarjeta).
+ * - fiado: NO entra a caja; el Libro Diario debita Cuentas por cobrar.
+ *   El valor existe en el tipo y en el schema para la oleada posterior
+ *   (fiados con cliente, por cobrar y abonos), pero la UI de cobro NO lo
+ *   ofrece aún: un fiado sin cliente no tiene sentido y no se va a
+ *   implementar a medias.
+ */
+export type MetodoPagoVenta = 'efectivo' | 'transferencia' | 'tarjeta' | 'fiado';
+
+/** Valores válidos de MetodoPagoVenta (para validar respaldos viejos). */
+export const METODOS_PAGO_VENTA: MetodoPagoVenta[] = ['efectivo', 'transferencia', 'tarjeta', 'fiado'];
+
+/**
+ * Método de pago efectivo de una venta, con compatibilidad hacia atrás:
+ * las ventas viejas (respaldos anteriores a esta oleada) no traen
+ * `metodoPago` y se tratan como efectivo, que era el único método que
+ * existía. Un valor desconocido (respaldo editado a mano) también cae
+ * a efectivo en lectura; la validación de importación lo rechaza.
+ */
+export function metodoPagoDeVenta(v: Venta): MetodoPagoVenta {
+  const m = (v as Venta).metodoPago;
+  return m === 'transferencia' || m === 'tarjeta' || m === 'fiado' ? m : 'efectivo';
+}
+
 export interface Venta {
   id: string;
   fecha: string;
@@ -50,6 +78,7 @@ export interface Venta {
   ganancia: number;
   anulada?: boolean;
   fechaAnulacion?: string;
+  metodoPago?: MetodoPagoVenta;
 }
 
 export interface Compra {

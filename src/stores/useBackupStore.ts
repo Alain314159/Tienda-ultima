@@ -12,6 +12,7 @@ import { hoyLocal } from '../utils/fecha';
 import { n } from '../utils/numero';
 import { P, clean } from '../utils/id';
 import { db } from '../db';
+import { METODOS_PAGO_VENTA } from '../types';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
 import { esNativo } from '../services/platform';
@@ -582,6 +583,19 @@ export const useBackupStore = defineStore('backup', () => {
       // render de VentasView en CADA arranque (pantalla en blanco permanente)
       const ventasMalas = d.ventas.filter((v) => !v || !Array.isArray(v.items));
       if (ventasMalas.length > 0) errores.push(ventasMalas.length + ' venta(s) con items invalidos');
+      // metodoPago inválido: solo efectivo/transferencia/tarjeta/fiado.
+      // Ausente = venta vieja (se trata como efectivo al leer); un valor
+      // distinto es un respaldo editado a mano y se rechaza en voz alta.
+      const metodosMalos = d.ventas.filter(
+        (v) =>
+          v &&
+          (v as unknown as Record<string, unknown>).metodoPago !== undefined &&
+          !METODOS_PAGO_VENTA.includes(
+            (v as unknown as Record<string, unknown>).metodoPago as (typeof METODOS_PAGO_VENTA)[number]
+          )
+      );
+      if (metodosMalos.length > 0)
+        errores.push(metodosMalos.length + ' venta(s) con metodoPago invalido (solo efectivo/transferencia/tarjeta/fiado)');
       // Números no finitos: se serializan como null en JSON y al restaurar
       // valen 0 → descuadre asimétrico silencioso entre respaldo y restauración
       const noFinitas = d.ventas.filter(

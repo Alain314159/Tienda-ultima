@@ -47,7 +47,9 @@ export const useCajaStore = defineStore('caja', () => {
     const compras = comprasStore.comprasTotal;
     const arq = calcularSaldoArqueos();
 
-    return m(ini + aportes + ventasStore.ventasTotal - compras - retiros + arq);
+    // Solo las ventas EN EFECTIVO entran a caja: transferencia/tarjeta/
+    // fiado no son dinero en el cajón (ver ventasEfectivoTotal).
+    return m(ini + aportes + ventasStore.ventasEfectivoTotal - compras - retiros + arq);
   });
 
   /**

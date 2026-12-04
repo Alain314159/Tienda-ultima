@@ -260,3 +260,28 @@ describe('estados de carga exportar/importar (2.9)', () => {
     expect(b.exportando).toBe(false);
   });
 });
+
+describe('validarEsquema: metodoPago de ventas (P0-2+3)', () => {
+  it('rechaza una venta con metodoPago fuera del enum', () => {
+    const b = useBackupStore();
+    const d = respaldoMinimo({ nombreTienda: 'X' });
+    d.ventas[0].metodoPago = 'bitcoin';
+    const r = b.validarEsquema(d);
+    expect(r.ok).toBe(false);
+    expect(r.errores.join(' ')).toMatch(/metodoPago invalido/);
+  });
+
+  it('acepta ventas con los cuatro métodos y ventas viejas sin el campo', () => {
+    const b = useBackupStore();
+    const d = respaldoMinimo({ nombreTienda: 'X' });
+    d.ventas = [
+      { ...d.ventas[0], id: 'v1', metodoPago: 'efectivo' },
+      { ...d.ventas[0], id: 'v2', metodoPago: 'transferencia' },
+      { ...d.ventas[0], id: 'v3', metodoPago: 'tarjeta' },
+      { ...d.ventas[0], id: 'v4', metodoPago: 'fiado' },
+      { ...d.ventas[0], id: 'v5' },
+    ];
+    const r = b.validarEsquema(d);
+    expect(r.ok).toBe(true);
+  });
+});

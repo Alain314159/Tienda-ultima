@@ -160,6 +160,7 @@
             <div class="det">
               {{ fmtFH(v.fecha) }} · <b style="color: var(--pri-txt)">{{ fmt(v.total) }}</b> ·
               <span class="pos">+{{ fmt(v.ganancia) }}</span>
+              <span v-if="metodoPagoDeVenta(v) !== 'efectivo'"> · {{ etiquetaMetodoPago(v.metodoPago) }}</span>
             </div>
             <div
               v-if="ventaExpandida === v.id"
@@ -226,6 +227,7 @@
               <div class="det">
                 {{ fmtFH(v.fecha) }} · <b style="color: var(--pri-txt)">{{ fmt(v.total) }}</b> ·
                 <span class="pos">+{{ fmt(v.ganancia) }}</span>
+                <span v-if="metodoPagoDeVenta(v) !== 'efectivo'"> · {{ etiquetaMetodoPago(v.metodoPago) }}</span>
               </div>
               <div
                 v-if="ventaExpandida === v.id"
@@ -274,9 +276,37 @@
         <div class="modal-title"><icon name="check" :size="20"></icon> Cobrar Venta</div>
         <div class="cobro-modal">Total a Pagar: {{ fmt(cobroModal.total) }}</div>
 
-        <!-- Dinero recibido: siempre visible (MEJORAS 2.2) y OPCIONAL
-             (2026-12-01): vacío = pago exacto, sin vuelto. Si se escribe
-             un monto, se valida contra el total como antes. -->
+        <!-- Método de pago (P0-2+3): solo el efectivo entra a caja.
+             Transferencia/tarjeta se registran sin mover la caja.
+             Sin 'fiado' en el selector: el fiado necesita cliente y
+             por cobrar, eso es una oleada posterior. -->
+        <div style="margin-bottom: 0.5rem">
+          <label
+            for="cobro-metodo"
+            style="font-size: 0.75rem; color: var(--mut); font-weight: 700; display: block; margin-bottom: 0.25rem"
+            >Método de pago</label
+          >
+          <select id="cobro-metodo" v-model="cobroModal.metodoPago" style="width: 100%">
+            <option v-for="mp in METODOS_PAGO_VENTA_UI" :key="mp.value" :value="mp.value">{{ mp.label }}</option>
+          </select>
+        </div>
+        <div
+          v-if="cobroModal.metodoPago !== 'efectivo'"
+          class="calc-total"
+          style="margin-bottom: 0.5rem"
+        >
+          <div class="row">
+            <span>Pago por {{ etiquetaMetodoPago(cobroModal.metodoPago) }}</span
+            ><b>No entra a caja</b>
+          </div>
+        </div>
+
+        <!-- Dinero recibido y calculadora: solo tienen sentido en efectivo.
+             En transferencia/tarjeta no hay billetes que contar ni vuelto.
+             El recibido sigue siendo OPCIONAL (2026-12-01): vacío = pago
+             exacto, sin vuelto. Si se escribe un monto, se valida contra
+             el total como antes. -->
+        <template v-if="cobroModal.metodoPago === 'efectivo'">
         <div style="margin-bottom: 0.5rem">
           <label
             for="cobro-recibido"
@@ -364,6 +394,7 @@
             </div>
           </div>
         </div>
+        </template>
 
         <button class="btn ok" @click="confirmarPago" :disabled="procesandoVenta">
           {{ procesandoVenta ? 'Procesando...' : 'Confirmar Pago' }}
@@ -379,7 +410,8 @@ import { ref, computed, nextTick, onMounted } from 'vue';
 import { storeToRefs } from 'pinia';
 import { n } from '../utils/numero';
 import { fmt, fmtCant, fmtFH } from '../utils/formato';
-import type { Producto, ItemCarrito } from '../types';
+import type { Producto, ItemCarrito, MetodoPagoVenta } from '../types';
+import { metodoPagoDeVenta } from '../types';
 import { useVentasStore } from '../stores/useVentasStore';
 import { useProductosStore } from '../stores/useProductosStore';
 import { useConfigStore } from '../stores/useConfigStore';
@@ -387,7 +419,7 @@ import { useUIStore } from '../stores/useUIStore';
 import { useCobro } from '../composables/useCobro';
 import { useHistorial } from '../composables/useHistorial';
 import PanelTurno from '../components/PanelTurno.vue';
-import { TOAST } from '../constants';
+import { TOAST, METODOS_PAGO_VENTA_UI } from '../constants';
 import { toastMsg } from '../utils/toast';
 
 const configStore = useConfigStore();
@@ -540,4 +572,15 @@ const {
   montoExacto,
   confirmarPago,
 } = useCobro();
+
+/** Etiqueta legible del método de pago de una venta (historial y modal). */
+const ETIQUETAS_METODO_PAGO: Record<string, string> = {
+  efectivo: 'Efectivo',
+  transferencia: 'Transferencia',
+  tarjeta: 'Tarjeta',
+  fiado: 'Fiado',
+};
+function etiquetaMetodoPago(metodo?: MetodoPagoVenta | string): string {
+  return ETIQUETAS_METODO_PAGO[metodo || 'efectivo'] || 'Efectivo';
+}
 </script>

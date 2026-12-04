@@ -11,7 +11,8 @@ import { db } from '../db';
 import { aplicarLotesEnBD } from '../services/fifo';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
-import { conWatchdogVerificado } from '../utils/watchdog';
+import { conWatchdogVerificado, type OpcionesWatchdogVerificado } from '../utils/watchdog';
+import type { MetodoPagoVenta } from '../types';
 import { useUIStore } from '../stores/useUIStore';
 import { useVentasStore } from '../stores/useVentasStore';
 import { useLotesStore } from '../stores/useLotesStore';
@@ -19,6 +20,39 @@ import { recargarStores } from '../stores/recarga';
 import { useNotificacionesStore } from '../stores/useNotificacionesStore';
 
 const DENOMINACIONES = [10, 20, 50, 100, 200, 500, 1000, 2000, 5000];
+
+/**
+ * Venta en curso (idempotencia del cobro, P0-2+3): el id de la venta que
+ * se está procesando se persiste en localStorage ANTES de tocar la BD.
+ * Si el cobro falla tras el timeout y el usuario reintenta, se reutiliza
+ * el MISMO id (mismo carrito) y antes de procesar se comprueba si esa
+ * venta ya quedó guardada: así un reintento nunca crea una segunda venta.
+ * Se limpia al confirmar éxito o al confirmar que ya estaba guardada;
+ * en fracaso definitivo se CONSERVA para que el reintento reutilice el id.
+ */
+export const CLAVE_VENTA_EN_CURSO = 'ventaEnCursoPro';
+
+/** Huella del contenido del carrito: dos cobros con la misma huella son la misma venta. */
+export function huellaCarrito(items: { productoId: string; cant: number | string; precio: number | string; unidad?: string }[]): string {
+  return JSON.stringify(items.map((it) => [it.productoId, n(it.cant), n(it.precio), it.unidad || '']));
+}
+
+interface VentaEnCurso {
+  id: string;
+  huella: string;
+}
+
+function leerVentaEnCurso(): VentaEnCurso | null {
+  try {
+    const raw = localStorage.getItem(CLAVE_VENTA_EN_CURSO);
+    if (!raw) return null;
+    const v = JSON.parse(raw) as VentaEnCurso;
+    if (!v || typeof v.id !== 'string' || typeof v.huella !== 'string') return null;
+    return v;
+  } catch {
+    return null;
+  }
+}
 
 export function useCobro() {
   const ui = useUIStore();
@@ -38,6 +72,8 @@ export function useCobro() {
     totalContado: 0,
     falta: 0,
     sobra: 0,
+    /** Método de pago elegido en el modal (efectivo por defecto). */
+    metodoPago: 'efectivo' as MetodoPagoVenta,
   });
   const denominaciones = DENOMINACIONES;
   const procesandoVenta = ref(false);
@@ -65,6 +101,7 @@ export function useCobro() {
       cobroModal.totalContado = 0;
       cobroModal.falta = 0;
       cobroModal.sobra = 0;
+      cobroModal.metodoPago = 'efectivo';
       ui.cobroAbierto = true;
     };
 
@@ -115,7 +152,12 @@ export function useCobro() {
     actualizarRecibido();
   }
 
-  async function procesarVenta(timeoutMs = 15000) {
+  async function procesarVenta(timeoutMs = 15000, opcionesVerificacion: OpcionesWatchdogVerificado = {}) {
+    // Bloqueo de doble cobro: mientras un cobro está en curso (incluida
+    // la verificación del watchdog tras el timeout) el botón está
+    // deshabilitado y un segundo intento se ignora en vez de procesar
+    // la misma venta dos veces.
+    if (procesandoVenta.value) return;
     procesandoVenta.value = true;
     try {
       // Revalidación en el momento de cobrar (defensa en profundidad):
@@ -153,13 +195,44 @@ export function useCobro() {
         gan = m(gan + (sub - f.costoTotal));
         todos.push(...f.lotesUsados);
       }
+      // Idempotencia (P0-2+3): el id se decide ANTES de tocar la BD y se
+      // persiste en localStorage. Un reintento con el mismo carrito
+      // reutiliza el mismo id; si la venta ya quedó guardada (el intento
+      // anterior sí terminó aunque el watchdog no lo confirmara), NO se
+      // vuelve a procesar: se cierra el flujo como éxito.
+      const huella = huellaCarrito(ventasStore.carrito);
+      const enCurso = leerVentaEnCurso();
+      const ventaId = enCurso && enCurso.huella === huella ? enCurso.id : genId('v');
+      try {
+        localStorage.setItem(CLAVE_VENTA_EN_CURSO, JSON.stringify({ id: ventaId, huella }));
+      } catch {}
+      let yaGuardada = false;
+      try {
+        yaGuardada = (await db.ventas.get(ventaId)) != null;
+      } catch (e) {
+        console.warn('No se pudo comprobar si la venta ya estaba guardada; se sigue con el cobro.', e);
+      }
+      if (yaGuardada) {
+        localStorage.removeItem(CLAVE_VENTA_EN_CURSO);
+        ventasStore.carrito = [];
+        localStorage.removeItem('carritoPro');
+        ui.cobroAbierto = false;
+        procesandoVenta.value = false;
+        toastMsg(`Venta ya estaba guardada: ${fmt(tot)} — no se cobró de nuevo`);
+        try {
+          if (window.Log) window.Log.evento('venta-ya-guardada', { id: ventaId, total: tot });
+        } catch {}
+        return;
+      }
+
       const venta = {
-        id: genId('v'),
+        id: ventaId,
         fecha: new Date().toISOString(),
         items,
         total: tot,
         ganancia: gan,
         anulada: false,
+        metodoPago: cobroModal.metodoPago,
       };
 
       // Watchdog verificado (MEJORAS 1.3): si la operación supera el
@@ -182,9 +255,12 @@ export function useCobro() {
           if (guardada) guardadaTrasTimeout = true;
           return guardada;
         },
-        timeoutMs
+        timeoutMs,
+        opcionesVerificacion
       );
 
+      // Venta confirmada: ya no hay venta en curso que reintentar.
+      localStorage.removeItem(CLAVE_VENTA_EN_CURSO);
       await recargarStores('ventas', 'lotes', 'asientos');
 
       // Liberar la UI de inmediato (evita "Procesando..." si una
@@ -206,6 +282,10 @@ export function useCobro() {
       // Notificaciones en background: sin await
       notificaciones.chequearAgotados().catch((e) => console.warn('chequearAgotados', e));
     } catch (e) {
+      // Fracaso definitivo (timeout sin confirmar o error de negocio):
+      // la clave de venta en curso se CONSERVA a propósito para que el
+      // reintento reutilice el mismo id y no duplique la venta. Solo se
+      // limpia al confirmar éxito o venta ya guardada.
       // La transacción revirtió la BD pero los lotes reactivos ya fueron
       // mutados dentro del callback: resincronizar (stock mostrado = stock real)
       await recargarStores('lotes').catch(() => {});

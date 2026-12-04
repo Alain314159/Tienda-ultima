@@ -40,3 +40,15 @@ export const METODOS_PAGO = [
   { value: 'tarjeta', label: 'Tarjeta' },
   { value: 'otro', label: 'Otro' },
 ];
+
+/**
+ * Métodos de pago que ofrece el modal de cobro de ventas.
+ * Sin 'fiado': el fiado necesita cliente y por cobrar (oleada posterior);
+ * sin 'otro': en ventas el destino contable debe ser inequívoco
+ * (Caja / Banco / Tarjeta). Los gastos sí conservan 'otro'.
+ */
+export const METODOS_PAGO_VENTA_UI = [
+  { value: 'efectivo', label: 'Efectivo' },
+  { value: 'transferencia', label: 'Transferencia' },
+  { value: 'tarjeta', label: 'Tarjeta' },
+];

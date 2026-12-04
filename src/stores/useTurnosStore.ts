@@ -18,6 +18,7 @@
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import type { Turno } from '../types';
+import { metodoPagoDeVenta } from '../types';
 import { n, m } from '../utils/numero';
 import { P, genId } from '../utils/id';
 import { db } from '../db';
@@ -69,7 +70,9 @@ export const useTurnosStore = defineStore('turnos', () => {
       turno: t,
       ventas: r.ventas,
       numVentas: r.numVentas,
-      efectivoEsperado: m(n(t.efectivoInicial) + r.ventas),
+      // Efectivo esperado: inicial + ventas EN EFECTIVO del turno.
+      // Transferencia/tarjeta/fiado no son dinero en el cajón.
+      efectivoEsperado: m(n(t.efectivoInicial) + r.ventasEfectivo),
     };
   });
 
@@ -95,13 +98,22 @@ export const useTurnosStore = defineStore('turnos', () => {
    * Ventas no anuladas dentro del turno [fechaApertura, hasta].
    * Las ventas anuladas no cuentan (mismo criterio que el cuadre y el
    * cierre de período); las ventas de antes de la apertura tampoco.
+   * `ventas` es el total de ingresos del turno (todos los métodos);
+   * `ventasEfectivo` solo las cobradas en efectivo, que es lo que
+   * alimenta el efectivo esperado (el resto no está en el cajón).
    */
-  function calcularVentasTurno(turno: Turno, hasta: Date): { ventas: number; numVentas: number } {
+  function calcularVentasTurno(
+    turno: Turno,
+    hasta: Date
+  ): { ventas: number; numVentas: number; ventasEfectivo: number } {
     const enTurno = crearEnPeriodo(new Date(turno.fechaApertura), hasta);
     const vs = ventasStore.ventas.filter((v) => !v.anulada && enTurno(v.fecha));
     return {
       ventas: m(vs.reduce((s, v) => s + n(v.total), 0)),
       numVentas: vs.length,
+      ventasEfectivo: m(
+        vs.filter((v) => metodoPagoDeVenta(v) === 'efectivo').reduce((s, v) => s + n(v.total), 0)
+      ),
     };
   }
 
@@ -148,7 +160,7 @@ export const useTurnosStore = defineStore('turnos', () => {
     }
     const ahora = new Date();
     const r = calcularVentasTurno(t, ahora);
-    const esperado = m(n(t.efectivoInicial) + r.ventas);
+    const esperado = m(n(t.efectivoInicial) + r.ventasEfectivo);
     const cerrado: Turno = {
       ...t,
       estado: 'cerrado',

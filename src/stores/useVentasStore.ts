@@ -5,6 +5,7 @@
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import type { Venta, ItemCarrito, Producto } from '../types';
+import { metodoPagoDeVenta } from '../types';
 import { n, m } from '../utils/numero';
 import { P } from '../utils/id';
 import { db } from '../db';
@@ -105,11 +106,24 @@ export const useVentasStore = defineStore('ventas', () => {
 
   /**
    * Ventas históricas totales (no anuladas).
-   * Base del saldo de caja: la caja es un saldo ACUMULATIVO que no se
-   * reinicia con los cierres de período (el efectivo físico sigue ahí).
+   * Es el total de INGRESOS por ventas (todos los métodos de pago):
+   * la ganancia y los reportes de ventas lo usan tal cual.
+   * NO es la base del saldo de caja: para eso está ventasEfectivoTotal.
    */
   const ventasTotal = computed(() => {
     return m(ventas.value.filter((v) => !v.anulada).reduce((s, v) => s + n(v.total), 0));
+  });
+
+  /**
+   * Ventas históricas en EFECTIVO (no anuladas). Base del saldo de caja:
+   * solo el efectivo entra al cajón; transferencia/tarjeta/fiado no
+   * suman a caja. Las ventas viejas sin `metodoPago` cuentan como
+   * efectivo (ver metodoPagoDeVenta).
+   */
+  const ventasEfectivoTotal = computed(() => {
+    return m(
+      ventas.value.filter((v) => !v.anulada && metodoPagoDeVenta(v) === 'efectivo').reduce((s, v) => s + n(v.total), 0)
+    );
   });
 
   /**
@@ -366,6 +380,7 @@ export const useVentasStore = defineStore('ventas', () => {
     ventasPeriodo,
     ventasPeriodoLista,
     ventasTotal,
+    ventasEfectivoTotal,
     gananciaBrutaPeriodo,
     agregarCarrito,
     cambiarCant,

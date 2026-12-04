@@ -38,7 +38,7 @@ El período actual se reinicia al hacer un **cierre de período** (ver [Reportes
 2. Toca el producto para añadirlo al carrito; al seleccionarlo la búsqueda se cierra sola. Para añadir otro producto, toca el buscador de nuevo. Ajusta la cantidad con los botones **+** / **−** o tocando la cantidad.
 3. El precio de venta de cada ítem se puede editar tocándolo (por ejemplo, para aplicar un descuento puntual).
 4. Revisa el total y toca **Cobrar**.
-5. En el cobro, elige el método de pago (**efectivo, transferencia, tarjeta u otro**).
+5. En el cobro, elige el método de pago (**efectivo, transferencia o tarjeta**). Solo el **efectivo** entra a la caja: una venta por transferencia o tarjeta se registra igual (total, ganancia y stock), pero **no suma al saldo de caja** y en el Libro Diario debita su cuenta (**Banco (transferencias)** o **Tarjeta**) en vez de Caja. El fiado aún no se ofrece en el cobro: necesita cliente y cuentas por cobrar, y eso es una oleada posterior.
 6. El **dinero recibido es opcional**: si lo dejas vacío, la venta se registra como pago exacto, sin vuelto. Si escribes cuánto te entregó el cliente, la app calcula el vuelto y te avisa si falta dinero. Si el cliente paga en efectivo, usa la **calculadora de billetes**: escribe cuántos billetes de cada denominación te entrega y la app calcula el total recibido y el **vuelto**. La calculadora se puede activar o desactivar en **Ajustes → Ventas** (Calculadora de billetes al cobrar).
 7. Confirma el pago. La venta queda registrada y el stock se descuenta de inmediato.
 

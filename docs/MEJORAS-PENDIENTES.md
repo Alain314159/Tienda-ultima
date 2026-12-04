@@ -105,6 +105,13 @@ hace commit y push al final tras verificar).
 - Suite roja del commit `a398b51` (1059/1061) reparada: `tests/guarda-secretos.test.js:72` fallaba por el literal en `public/generador-clave.html:85` (nombre de clave de `localStorage`, no el secreto en sí, pero el test lo prohíbe); `tests/appicon.test.js` fallaba porque `AjustesModal.vue:406` usaba `<icon name="key">` sin registrar `Key` de `@lucide/vue` en `AppIcon.vue`. El icono `key` queda registrado en `AppIcon.vue` aunque el botón desaparezca, por si se usa en el futuro.
 - Verificación: typecheck OK, lint OK, suite Vitest completa **97 archivos, 1060 tests, todos pasan** (commit «fix: eliminar generador de claves Premium del repo personal y registrar icono key», HEAD de `main`).
 
+**Oleada P0-2+3 — Método de pago en el cobro y watchdog de cobro (2026-12-03): HECHO.**
+
+- **Método de pago (P0-2):** el cobro ya no asume efectivo. Selector efectivo/transferencia/tarjeta en el modal de cobro (`VentasView.vue`, `useCobro.ts`); `Venta.metodoPago` en `src/types/index.ts` (las ventas viejas sin el campo se tratan como efectivo, también en respaldos viejos); solo el efectivo suma a `saldoCaja` (`useVentasStore.ventasEfectivoTotal`) y debita Caja en el Libro Diario; transferencia debita `Banco (transferencias)` y tarjeta, `Tarjeta` (`libroDiario.ts:cuentaDebeVenta`); el efectivo esperado del turno (`useTurnosStore`) también excluye las ventas no en efectivo. El dinero recibido y la calculadora de billetes solo se muestran en efectivo. En el historial, las ventas no en efectivo llevan su etiqueta (Transferencia/Tarjeta). `metodoPagoVentaSchema` en Zod y la importación de respaldos rechaza un `metodoPago` fuera del enum.
+- **Decisión sobre 'fiado':** `fiado` es valor válido en el tipo, en el schema Zod, en la validación de importación y en el Libro Diario (debita `Cuentas por cobrar`), pero NO se ofrece aún en la UI de cobro: un fiado sin cliente no tiene sentido, y la función completa de fiados (cliente, por cobrar, abonos) es una oleada posterior. No se implementó nada a medias.
+- **Watchdog (1.3, P0-3):** `conWatchdogVerificado` ya no hace una sola lectura al expirar el timeout: verifica con reintentos (6 intentos extra cada 400 ms, configurables) y un fallo transitorio de la verificación se reintenta en vez de rechazarse como timeout; si la promesa original resuelve durante la verificación, se devuelve su valor. Idempotencia en `useCobro.procesarVenta`: el id de la venta se persiste en `localStorage` (`ventaEnCursoPro`, con huella del carrito) ANTES de tocar la BD; un reintento con el mismo carrito reutiliza el mismo id y antes de procesar comprueba si esa venta ya quedó guardada (entonces cierra como éxito sin duplicar); la clave se limpia al confirmar éxito o venta ya guardada y se conserva en fracaso definitivo para el reintento. Doble toque/concurrente bloqueado con el guarda `procesandoVenta` (además del botón ya deshabilitado).
+- Verificación: typecheck OK, lint OK, suite Vitest completa **98 archivos, 1080 tests: 1079/1080** en la última pasada (el único fallo es un flaky preexistente de timing en `tests/inventario-ui.test.js`, ajeno a esta oleada: en el HEAD limpio `08dff89` la misma suite da **1058/1060** con 2 fallos de timing en otros archivos, `notificaciones-respaldo` y `sync-fondo`). Los archivos tocados por esta oleada pasan al 100% en aislamiento. Commit «feat: método de pago en el cobro e idempotencia del watchdog», HEAD de `main`.
+
 ---
 
 ## 1. Seguridad y no perder dinero
@@ -129,6 +136,7 @@ hace commit y push al final tras verificar).
 
 ### 1.3 El aviso de error del cobro puede mentir: la venta sí se guardó
 
+- **HECHO (oleada P0-2+3, commit «feat: método de pago en el cobro e idempotencia del watchdog»).**
 - **Dónde:** `src/utils/watchdog.ts:5-21`, `src/composables/useCobro.ts:137,165-180`.
 - **Qué:** el watchdog es solo un `Promise.race` con timeout de 15 s: al
   expirar muestra «Puede haber quedado a medias», pero la transacción Dexie

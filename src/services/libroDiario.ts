@@ -25,6 +25,7 @@ import type {
   Asiento,
   RefTipoAsiento,
 } from '../types';
+import { metodoPagoDeVenta } from '../types';
 import { n, m } from '../utils/numero';
 import { db } from '../db';
 
@@ -47,7 +48,32 @@ export const CUENTAS = {
   AJUSTES_CAJA: 'Ajustes de caja',
   FUERA_CAJA: 'Pagos fuera de caja',
   SOBRANTES: 'Sobrantes de inventario',
+  /** Dinero cobrado por transferencia (no entra a caja). */
+  BANCO: 'Banco (transferencias)',
+  /** Dinero cobrado con tarjeta (no entra a caja). */
+  TARJETA: 'Tarjeta',
+  /** Ventas a crédito: se cobra después (fiado, oleada posterior). */
+  POR_COBRAR: 'Cuentas por cobrar',
 } as const;
+
+/**
+ * Cuenta que se debita al cobrar una venta según su método de pago.
+ * Solo el efectivo debita Caja; transferencia/tarjeta debitan su
+ * cuenta propia y el fiado, Cuentas por cobrar. Las ventas viejas sin
+ * `metodoPago` debitan Caja (eran todas en efectivo).
+ */
+export function cuentaDebeVenta(v: Venta): string {
+  switch (metodoPagoDeVenta(v)) {
+    case 'transferencia':
+      return CUENTAS.BANCO;
+    case 'tarjeta':
+      return CUENTAS.TARJETA;
+    case 'fiado':
+      return CUENTAS.POR_COBRAR;
+    default:
+      return CUENTAS.CAJA;
+  }
+}
 
 /** Snapshot de las tablas fuente del libro (para regenerar y para tests). */
 export interface DatosLibro {
@@ -142,7 +168,9 @@ export function generarAsientos(d: DatosLibro): Asiento[] {
     });
   }
 
-  // 4) Ventas: dos partidas por venta (ingreso y costo)
+  // 4) Ventas: dos partidas por venta (ingreso y costo). El débito del
+  //    ingreso depende del método de pago: solo el efectivo entra a Caja;
+  //    transferencia/tarjeta debitan su cuenta y el fiado, Por cobrar.
   for (const v of d.ventas) {
     if (v.anulada || n(v.total) <= 0) continue;
     out.push({
@@ -151,7 +179,7 @@ export function generarAsientos(d: DatosLibro): Asiento[] {
       refTipo: 'venta',
       refId: v.id,
       concepto: 'Venta de ' + v.items.filter((i) => !i.anulado).length + ' artículo(s)',
-      cuentaDebe: CUENTAS.CAJA,
+      cuentaDebe: cuentaDebeVenta(v),
       cuentaHaber: CUENTAS.INGRESOS,
       monto: m(n(v.total)),
     });
