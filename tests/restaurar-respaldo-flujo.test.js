@@ -18,6 +18,7 @@ import { toast } from 'vue-sonner';
 
 import { db } from '../src/db';
 import { useBackupStore } from '../src/stores/useBackupStore';
+import { useNubeStore } from '../src/stores/useNubeStore';
 import { useProductosStore } from '../src/stores/useProductosStore';
 import { useVentasStore } from '../src/stores/useVentasStore';
 import { useLotesStore } from '../src/stores/useLotesStore';
@@ -145,7 +146,10 @@ describe('onRestoreBackup: de punta a punta', () => {
 
     expect(useVentasStore().ventas).toHaveLength(1);
     expect(useVentasStore().ventas[0].id).toBe('v1');
-    expect(toast.success).toHaveBeenCalledWith('Backup restaurado', expect.anything());
+    expect(toast.success).toHaveBeenCalledWith(
+      expect.stringContaining('Backup restaurado'),
+      expect.anything()
+    );
   });
 
   it('con un archivo inválido no borra nada y avisa del error', async () => {
@@ -157,6 +161,51 @@ describe('onRestoreBackup: de punta a punta', () => {
     expect(useVentasStore().ventas).toHaveLength(1);
     expect((await db.productos.toArray())).toHaveLength(1);
     expect(toast.error).toHaveBeenCalled();
-    expect(toast.success).not.toHaveBeenCalledWith('Backup restaurado', expect.anything());
+    expect(toast.success).not.toHaveBeenCalledWith(
+      expect.stringContaining('Backup restaurado'),
+      expect.anything()
+    );
+  });
+});
+
+describe('restaurar pausa la sync de fondo (P1-B)', () => {
+  it('tras restaurar, la sync queda en pausa (store y config) hasta reanudar', async () => {
+    await sembrarDatos();
+    const respaldo = await datosDeStores();
+    const nube = useNubeStore();
+    expect(nube.syncPausada).toBe(false);
+
+    await useBackupStore().onRestoreBackup(respaldo);
+
+    expect(nube.syncPausada).toBe(true);
+    expect((await db.config.get('syncPausada'))?.value).toBe(true);
+
+    await nube.reanudarSyncFondo();
+    expect(nube.syncPausada).toBe(false);
+    expect((await db.config.get('syncPausada'))?.value).toBe(false);
+  });
+
+  it('si la restauración falla no se pausa la sync', async () => {
+    await sembrarDatos();
+    const nube = useNubeStore();
+
+    await useBackupStore().onRestoreBackup({});
+
+    expect(nube.syncPausada).toBe(false);
+    expect(await db.config.get('syncPausada')).toBeUndefined();
+  });
+
+  it('la pausa sobrevive a recargar el store (cargarUltimaSync la lee de config)', async () => {
+    await sembrarDatos();
+    const respaldo = await datosDeStores();
+    await useBackupStore().onRestoreBackup(respaldo);
+    expect(useNubeStore().syncPausada).toBe(true);
+
+    // Nueva instancia del store (como al reiniciar la app).
+    setActivePinia(createPinia());
+    const nube2 = useNubeStore();
+    expect(nube2.syncPausada).toBe(false);
+    await nube2.cargarUltimaSync();
+    expect(nube2.syncPausada).toBe(true);
   });
 });

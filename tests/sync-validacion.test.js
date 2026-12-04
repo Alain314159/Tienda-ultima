@@ -106,6 +106,134 @@ describe('validarFilaRemota', () => {
   });
 });
 
+describe('validarFilaRemota: coherencia entre campos (P1-B)', () => {
+  const ventaValida = (extra = {}) => ({
+    fecha: '2026-11-27T12:00:00.000Z',
+    total: 300,
+    ganancia: 60,
+    items: [
+      { nombre: 'Arroz', precio: 100, cantidad: 2, costo: 140, ganancia: 60 },
+      { nombre: 'Café', precio: 100, cantidad: 1, costo: 100, ganancia: 0 },
+    ],
+    ...extra,
+  });
+
+  it('rechaza datos.id distinto del id de la fila', () => {
+    expect(validarFilaRemota(fila('productos', 'p1', { id: 'p2', nombre: 'X' }))).toMatch(/id incoherente/);
+    // Sin id dentro de datos no se puede comprobar: no se rechaza.
+    expect(validarFilaRemota(fila('productos', 'p1', { nombre: 'X' }))).toBe(null);
+    expect(validarFilaRemota(fila('productos', 'p1', { id: 'p1', nombre: 'X' }))).toBe(null);
+  });
+
+  it('rechaza lotes con cantidadVendida mayor que cantidadInicial', () => {
+    expect(
+      validarFilaRemota(fila('lotes', 'l1', { fecha: '2026-11-27', cantidadInicial: 10, cantidadVendida: 11, costo: 5 }))
+    ).toMatch(/vendida mayor/);
+    expect(
+      validarFilaRemota(fila('lotes', 'l1', { fecha: '2026-11-27', cantidadInicial: 10, cantidadVendida: 10, costo: 5 }))
+    ).toBe(null);
+  });
+
+  it('rechaza ventas con total o ganancia incoherentes con los ítems', () => {
+    expect(validarFilaRemota(fila('ventas', 'v1', ventaValida({ total: 299 })))).toMatch(
+      /total incoherente/
+    );
+    expect(validarFilaRemota(fila('ventas', 'v1', ventaValida({ ganancia: 61 })))).toMatch(
+      /ganancia incoherente/
+    );
+    expect(validarFilaRemota(fila('ventas', 'v1', ventaValida()))).toBe(null);
+  });
+
+  it('los ítems anulados no cuentan en el total de la venta', () => {
+    const v = ventaValida();
+    v.items[1].anulado = true;
+    // Solo queda el Arroz: total 200, ganancia 60.
+    v.total = 200;
+    v.ganancia = 60;
+    expect(validarFilaRemota(fila('ventas', 'v1', v))).toBe(null);
+    v.total = 300;
+    expect(validarFilaRemota(fila('ventas', 'v1', v))).toMatch(/total incoherente/);
+  });
+
+  it('rechaza compras con total distinto de cantidad por costo', () => {
+    expect(
+      validarFilaRemota(fila('compras', 'c1', { fecha: '2026-11-27', cantidad: 4, costo: 25, total: 99 }))
+    ).toMatch(/total incoherente/);
+    expect(
+      validarFilaRemota(fila('compras', 'c1', { fecha: '2026-11-27', cantidad: 4, costo: 25, total: 100 }))
+    ).toBe(null);
+  });
+
+  it('rechaza cierres con bruta o ganancia incoherentes y período invertido', () => {
+    const cierre = {
+      fechaCierre: '2026-11-27T12:00:00.000Z',
+      periodoInicio: '2026-11-01T00:00:00.000Z',
+      periodoFin: '2026-11-27T12:00:00.000Z',
+      ventas: 1000,
+      cogs: 600,
+      gananciaBruta: 400,
+      gastos: 100,
+      mermas: 50,
+      ganancia: 250,
+    };
+    expect(validarFilaRemota(fila('cierres', 'ci1', cierre))).toBe(null);
+    expect(validarFilaRemota(fila('cierres', 'ci1', { ...cierre, gananciaBruta: 399 }))).toMatch(
+      /ganancia bruta incoherente/
+    );
+    expect(validarFilaRemota(fila('cierres', 'ci1', { ...cierre, ganancia: 249 }))).toMatch(
+      /ganancia incoherente/
+    );
+    expect(
+      validarFilaRemota(
+        fila('cierres', 'ci1', { ...cierre, periodoInicio: '2026-11-28T00:00:00.000Z' })
+      )
+    ).toMatch(/periodoFin anterior/);
+  });
+
+  it('rechaza turnos con diferencia incoherente y acepta el turno abierto', () => {
+    const turno = {
+      fechaApertura: '2026-11-27T08:00:00.000Z',
+      fechaCierre: '2026-11-27T18:00:00.000Z',
+      efectivoInicial: 100,
+      ventas: 500,
+      efectivoEsperado: 600,
+      efectivoContado: 590,
+      diferencia: -10,
+    };
+    expect(validarFilaRemota(fila('turnos', 't1', turno))).toBe(null);
+    expect(validarFilaRemota(fila('turnos', 't1', { ...turno, diferencia: -9 }))).toMatch(
+      /diferencia incoherente/
+    );
+    // Turno abierto: efectivoContado null, sin fechaCierre: no se puede comprobar, no se rechaza.
+    expect(
+      validarFilaRemota(
+        fila('turnos', 't1', { fechaApertura: '2026-11-27T08:00:00.000Z', efectivoInicial: 100, efectivoContado: null })
+      )
+    ).toBe(null);
+  });
+
+  it('rechaza distribuciones con monto distinto de montoTotal por porcentaje', () => {
+    expect(
+      validarFilaRemota(
+        fila('distribuciones', 'd1', { fecha: '2026-11-27', montoTotal: 1000, porcentaje: 60, monto: 599 })
+      )
+    ).toMatch(/monto incoherente/);
+    expect(
+      validarFilaRemota(
+        fila('distribuciones', 'd1', { fecha: '2026-11-27', montoTotal: 1000, porcentaje: 60, monto: 600 })
+      )
+    ).toBe(null);
+  });
+
+  it('una fila vieja sin los campos del check no se rechaza por no poder comprobarse', () => {
+    // Venta sin ganancia ni total: pasa (los rangos por campo ya la cubren).
+    expect(
+      validarFilaRemota(fila('ventas', 'v1', { fecha: '2026-11-27', items: [{ nombre: 'X', precio: 1, cantidad: 1, costo: 1 }] }))
+    ).toBe(null);
+    expect(validarFilaRemota(fila('cierres', 'ci1', { fechaCierre: '2026-11-27' }))).toBe(null);
+  });
+});
+
 describe('aplicarRemotas descarta lo inválido', () => {
   it('una venta con total negativo no se aplica y queda en descartes', async () => {
     const r = await aplicarRemotas(ctxA, [fila('ventas', 'v1', { fecha: '2026-11-27', total: -50, items: [] })], 'nube');
@@ -145,5 +273,26 @@ describe('aplicarRemotas descarta lo inválido', () => {
     expect(r.aplicados).toBe(0);
     expect(r.descartes).toBe(1);
     expect(await A.productos.get('p1')).toBeTruthy();
+  });
+
+  it('una venta con total incoherente con sus ítems va a descartes como remoto-invalido', async () => {
+    const r = await aplicarRemotas(
+      ctxA,
+      [
+        fila('ventas', 'v1', {
+          fecha: '2026-11-27',
+          total: 999,
+          ganancia: 0,
+          items: [{ nombre: 'Arroz', precio: 100, cantidad: 1, costo: 80, ganancia: 20 }],
+        }),
+      ],
+      'nube'
+    );
+    expect(r.aplicados).toBe(0);
+    expect(r.descartes).toBe(1);
+    expect(await A.ventas.count()).toBe(0);
+    const d = await A.descartes.toArray();
+    expect(d[0].motivo).toBe('remoto-invalido');
+    expect(d[0].datos.motivo).toMatch(/total incoherente/);
   });
 });

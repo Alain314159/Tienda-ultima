@@ -90,6 +90,10 @@ describe('BackupFolder (web)', () => {
     expect(await BackupFolder.listar()).toEqual([]);
     expect(await BackupFolder.leer('x.json.gz')).toBeNull();
   });
+
+  it('borrarTodo en web no hace nada (P1-B)', async () => {
+    expect(await BackupFolder.borrarTodo()).toBe(0);
+  });
 });
 
 describe('BackupFolder (nativo)', () => {
@@ -154,5 +158,18 @@ describe('BackupFolder (nativo)', () => {
     const info = await BackupFolder.info();
     expect(info.cantidad).toBe(2);
     expect(info.ultimo).toBe('backup-2026-10-02-0900.json.gz');
+  });
+
+  it('borrarTodo borra todos los respaldos y devuelve cuántos (P1-B)', async () => {
+    await BackupFolder.guardar({ n: 1 }, 'backup-2026-10-01-0900.json.gz');
+    await BackupFolder.guardar({ n: 2 }, 'backup-2026-10-02-0900.json.gz');
+    expect((await BackupFolder.listar()).length).toBe(2);
+    expect(await BackupFolder.borrarTodo()).toBe(2);
+    expect(await BackupFolder.listar()).toEqual([]);
+    expect(archivos.size).toBe(0);
+  });
+
+  it('borrarTodo sin respaldos devuelve 0', async () => {
+    expect(await BackupFolder.borrarTodo()).toBe(0);
   });
 });

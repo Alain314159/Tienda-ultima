@@ -668,6 +668,12 @@ const _onPwaUpdate = () => {
 };
 const _onVisibility = () => {
   if (document.visibilityState === 'hidden') _flushPendientes();
+  else if (document.visibilityState === 'visible') {
+    // Al volver a primer plano, sync inmediata (P1-B): la vuelta de fondo
+    // comprueba sesión y conexión, y no duplica la vuelta si acaba de
+    // correr (ventana anti-duplicado del store).
+    void nube.vueltaFondo();
+  }
 };
 
 onMounted(() => {

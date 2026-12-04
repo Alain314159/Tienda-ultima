@@ -146,6 +146,60 @@ export const BackupFolder = {
     }
   },
 
+  /**
+   * Borra TODA la carpeta de respaldos (P1-B, al cerrar sesión y borrar
+   * datos). Solo en nativo; en web no hay carpeta y no hace nada.
+   * Devuelve cuántos respaldos borró. Best-effort por archivo: un archivo
+   * que no se pueda borrar no impide borrar los demás. La carpeta en sí
+   * se intenta quitar al final (rmdir si el plugin lo ofrece); si queda
+   * vacía no pasa nada: el próximo respaldo la vuelve a crear.
+   * No toca las exportaciones sueltas en Documents/ (respaldo-tienda-*.json,
+   * cuadre-*.pdf) ni los logs: solo la carpeta `backups/`.
+   */
+  async borrarTodo() {
+    if (!esNativo()) return 0;
+    const archivos = await this.listar();
+    let borrados = 0;
+    for (const a of archivos) {
+      try {
+        await Filesystem.deleteFile({
+          path: `${CARPETA}/${a.name}`,
+          directory: Directory.Documents,
+        });
+        borrados++;
+      } catch (e) {
+        Log.warn('BackupFolder: no se pudo borrar ' + a.name, e);
+      }
+    }
+    // Temporales huérfanos (.tmp) que listar() no muestra.
+    try {
+      const r = await Filesystem.readdir({ path: CARPETA, directory: Directory.Documents });
+      for (const f of r.files || []) {
+        if (f.name.endsWith('.tmp')) {
+          try {
+            await Filesystem.deleteFile({
+              path: `${CARPETA}/${f.name}`,
+              directory: Directory.Documents,
+            });
+          } catch {
+            // Un temporal que no se deja borrar no es un respaldo.
+          }
+        }
+      }
+    } catch {
+      // Sin carpeta no hay nada que limpiar.
+    }
+    try {
+      const fs = Filesystem as unknown as { rmdir?: (o: unknown) => Promise<void> };
+      if (typeof fs.rmdir === 'function') {
+        await fs.rmdir({ path: CARPETA, directory: Directory.Documents, recursive: true });
+      }
+    } catch {
+      // La carpeta vacía no molesta: se vuelve a crear al guardar.
+    }
+    return borrados;
+  },
+
   async rotar(max = MAX_BACKUPS) {
     const archivos = await this.listar();
     const sobrantes = archivos.slice(max);

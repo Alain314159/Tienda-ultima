@@ -154,7 +154,7 @@ describe('CuentaNube: borrar datos locales con PIN', () => {
     aceptarPin(PIN);
     await esperar(() => salirDeNube.mock.calls.length > 0);
 
-    expect(salirDeNube).toHaveBeenCalledWith(expect.anything(), { borrarDatosLocales: true });
+    expect(salirDeNube).toHaveBeenCalledWith(expect.anything(), { borrarDatosLocales: true, borrarRespaldos: false });
     expect(useNubeStore().sesionCorreo).toBeNull();
   });
 
@@ -175,7 +175,7 @@ describe('CuentaNube: borrar datos locales con PIN', () => {
     await clickBoton('borrar los datos locales');
     aceptarPin(PIN);
     await esperar(() => salirDeNube.mock.calls.length > 0);
-    expect(salirDeNube).toHaveBeenCalledWith(expect.anything(), { borrarDatosLocales: true });
+    expect(salirDeNube).toHaveBeenCalledWith(expect.anything(), { borrarDatosLocales: true, borrarRespaldos: false });
   });
 
   it('cancelar el PIN no borra nada y el diálogo sigue abierto', async () => {
@@ -204,7 +204,7 @@ describe('CuentaNube: borrar datos locales con PIN', () => {
     await esperar(() => salirDeNube.mock.calls.length > 0);
 
     expect(useUIStore().prompt.activo).toBe(false);
-    expect(salirDeNube).toHaveBeenCalledWith(expect.anything(), { borrarDatosLocales: true });
+    expect(salirDeNube).toHaveBeenCalledWith(expect.anything(), { borrarDatosLocales: true, borrarRespaldos: false });
     expect(useNubeStore().sesionCorreo).toBeNull();
   });
 
@@ -217,9 +217,79 @@ describe('CuentaNube: borrar datos locales con PIN', () => {
     await esperar(() => salirDeNube.mock.calls.length > 0);
 
     expect(useUIStore().prompt.activo).toBe(false);
-    expect(salirDeNube).toHaveBeenCalledWith(expect.anything(), { borrarDatosLocales: false });
+    expect(salirDeNube).toHaveBeenCalledWith(expect.anything(), { borrarDatosLocales: false, borrarRespaldos: false });
     expect(useNubeStore().sesionCorreo).toBeNull();
     expect(await db.productos.count()).toBe(1);
+  });
+});
+
+// ============================================================
+// BORRAR TAMBIÉN LA CARPETA DE RESPALDOS (P1-B)
+// ============================================================
+describe('CuentaNube: borrar también la carpeta de respaldos (P1-B)', () => {
+  it('la casilla viene desmarcada: borrar no toca los respaldos por defecto', async () => {
+    activarPin();
+    await montarConSesion();
+    await clickBoton('Cerrar sesión');
+    const casilla = w.find('input[type="checkbox"]');
+    expect(casilla.exists()).toBe(true);
+    expect(casilla.element.checked).toBe(false);
+    expect(w.text()).toContain('Documents/backups/');
+  });
+
+  it('con la casilla marcada, borrar pasa borrarRespaldos: true (tras el PIN)', async () => {
+    activarPin();
+    await montarConSesion();
+    await clickBoton('Cerrar sesión');
+    await w.find('input[type="checkbox"]').setValue(true);
+    await clickBoton('borrar los datos locales');
+    aceptarPin(PIN);
+    await esperar(() => salirDeNube.mock.calls.length > 0);
+    expect(salirDeNube).toHaveBeenCalledWith(expect.anything(), {
+      borrarDatosLocales: true,
+      borrarRespaldos: true,
+    });
+  });
+
+  it('conservar los datos nunca borra los respaldos aunque la casilla esté marcada', async () => {
+    activarPin();
+    await montarConSesion();
+    await clickBoton('Cerrar sesión');
+    await w.find('input[type="checkbox"]').setValue(true);
+    await clickBoton('conservar los datos');
+    await esperar(() => salirDeNube.mock.calls.length > 0);
+    expect(salirDeNube).toHaveBeenCalledWith(expect.anything(), {
+      borrarDatosLocales: false,
+      borrarRespaldos: false,
+    });
+  });
+});
+
+// ============================================================
+// REANUDAR LA SYNC EN PAUSA (P1-B)
+// ============================================================
+describe('CuentaNube: reanudar la sync en pausa (P1-B)', () => {
+  it('con la sync en pausa muestra el aviso y el botón de reanudar', async () => {
+    await montarConSesion();
+    const nube = useNubeStore();
+    nube.syncPausada = true;
+    const reanudar = vi.fn(async () => {
+      nube.syncPausada = false;
+    });
+    nube.reanudarSyncFondo = reanudar;
+    await flushPromises();
+
+    expect(w.text()).toContain('en pausa');
+    await clickBoton('Reanudar sincronización');
+    expect(reanudar).toHaveBeenCalled();
+    await flushPromises();
+    expect(nube.syncPausada).toBe(false);
+  });
+
+  it('sin pausa no se muestra el botón de reanudar', async () => {
+    await montarConSesion();
+    expect(useNubeStore().syncPausada).toBe(false);
+    expect(w.findAll('button').filter((b) => b.text().includes('Reanudar sincronización')).length).toBe(0);
   });
 });
 

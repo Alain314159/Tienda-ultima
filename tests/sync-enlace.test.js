@@ -62,7 +62,7 @@ describe('sincronización por canal', () => {
   it('primer enlace: el vacío recibe todo y guarda hasta dónde le enviaron', async () => {
     await A.productos.put({ id: 'p1', nombre: 'Uno' });
     await A.productos.put({ id: 'p2', nombre: 'Dos' });
-    await A.ventas.put({ id: 'v1', fecha: '2026-11-24', items: [], total: 10, ganancia: 2 });
+    await A.ventas.put({ id: 'v1', fecha: '2026-11-24', items: [], total: 0, ganancia: 0 });
     const { ra, rb } = await enlazar();
     expect(rb.aplicados).toBe(3);
     expect(rb.enviado).toBe(0);

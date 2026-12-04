@@ -69,7 +69,7 @@ describe('motor de sincronización', () => {
 
   it('primera unión: el dispositivo vacío recibe todo y no lo devuelve', async () => {
     await A.productos.put({ id: 'p1', nombre: 'Uno' });
-    await A.ventas.put({ id: 'v1', fecha: '2026-11-24', items: [], total: 10, ganancia: 2 });
+    await A.ventas.put({ id: 'v1', fecha: '2026-11-24', items: [], total: 0, ganancia: 0 });
     const res = await aplicarRemotas(ctxB, await obtenerEstadoCompleto(ctxA), 'prueba');
     expect(res).toMatchObject({ aplicados: 2, descartes: 0 });
     expect((await B.productos.get('p1')).nombre).toBe('Uno');

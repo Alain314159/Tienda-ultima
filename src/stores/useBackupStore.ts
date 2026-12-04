@@ -20,6 +20,7 @@ import { useConfigStore } from './useConfigStore';
 import { useUIStore } from './useUIStore';
 import { datosDeStores } from './exportar';
 import { recargarTodoStores } from './recarga';
+import { useNubeStore, CLAVE_SYNC_PAUSADA } from './useNubeStore';
 import { derivarClave, aBase64, desdeBase64, leerArchivoRespaldo } from '../services/backup';
 import type { Config, Respaldo } from '../types';
 
@@ -474,6 +475,12 @@ export const useBackupStore = defineStore('backup', () => {
         if (val.avisos && val.avisos.length) {
           adv += (adv ? '\n\n' : '') + 'Ajustes ignorados:\n· ' + val.avisos.join('\n· ');
         }
+        // P1-B: restaurar reemplaza TODO y lo restaurado gana todos los
+        // conflictos, también en la nube y en el otro teléfono. Se avisa
+        // antes de confirmar y la sync queda en pausa tras restaurar.
+        adv +=
+          (adv ? '\n\n' : '') +
+          'Después de restaurar, la sincronización con la nube queda en pausa hasta que la reanudes desde «Nube y cuenta»: lo restaurado gana todos los conflictos y lo que este respaldo no trae se borraría también en la nube y en el otro teléfono.';
 
         ui.confirmar({ titulo: 'Importar datos', msg: adv, onOk: () => ejecutarImport() });
       } catch (err) {
@@ -506,7 +513,7 @@ export const useBackupStore = defineStore('backup', () => {
       _datosImport = null;
       importPreview.value = null;
       ui.ajustesAbierto = false;
-      toastMsg('Datos importados (puedes deshacer desde Ajustes)', TOAST.OK, 'Deshacer', () => {
+      toastMsg('Datos importados. La sincronización quedó en pausa: revísalos y reanúdala desde «Nube y cuenta».', TOAST.OK, 'Deshacer', () => {
         ui.ajustesAbierto = true;
       });
     } catch (e) {
@@ -804,6 +811,31 @@ export const useBackupStore = defineStore('backup', () => {
     return { ok: errores.length === 0, errores, avisos };
   }
 
+  /**
+   * Pausa la sync de fondo tras restaurar un respaldo (P1-B): lo restaurado
+   * gana todos los conflictos y lo que el respaldo no trae se borraría
+   * también en la nube y en el otro teléfono en la próxima sync. La pausa
+   * es la opción más simple y segura: nada se sube ni se baja hasta que el
+   * usuario revise los datos restaurados y reanude desde «Nube y cuenta».
+   * (La alternativa — restaurar sin registrar cambios — dejaría los datos
+   * restaurados sin subir nunca, y el otro teléfono los pisaría al
+   * sincronizar; peor.) El deshacer local (preImportBackup) sigue
+   * existiendo y restaurarlo también pausa la sync. Best-effort: sin store
+   * de nube activa (tests) la pausa queda en config y la lee la nube al
+   * arrancar (cargarUltimaSync).
+   */
+  async function pausarSyncTrasRestaurar(): Promise<void> {
+    try {
+      await useNubeStore().pausarSyncFondo();
+    } catch {
+      try {
+        await P(db.config, { key: CLAVE_SYNC_PAUSADA, value: true });
+      } catch {
+        // Sin BD: no hay nada que pausar.
+      }
+    }
+  }
+
   /** Reemplaza todos los datos con los del archivo (con rollback automático). */
   async function importarData(d: Respaldo) {
     const v = validarEsquema(d);
@@ -874,6 +906,10 @@ export const useBackupStore = defineStore('backup', () => {
       }
       // La cfg ya se fusionó (saneada, sin PIN) dentro de la transacción.
       await recargarTodoStores();
+      // P1-B: pausar la sync tras restaurar (ver pausarSyncTrasRestaurar).
+      // Solo en éxito: si la importación falló y se hizo rollback, los
+      // datos son los de antes y no hay nada que proteger.
+      await pausarSyncTrasRestaurar();
     } finally {
       importando.value = false;
     }
@@ -882,7 +918,7 @@ export const useBackupStore = defineStore('backup', () => {
   async function onRestoreBackup(data: Respaldo) {
     try {
       await importarData(data);
-      toastMsg('Backup restaurado');
+      toastMsg('Backup restaurado. La sincronización quedó en pausa hasta que la reanudes desde «Nube y cuenta».');
     } catch (e) {
       toastMsg('Error restaurando: ' + (e instanceof Error ? e.message : String(e)), TOAST.BAD);
     }
@@ -892,11 +928,11 @@ export const useBackupStore = defineStore('backup', () => {
     if (!ultimoBackup.value) return;
     ui.confirmar({
       titulo: 'Restaurar backup',
-      msg: '¿Reemplazar los datos con el backup automático del ' + fmtFH(ultimoBackup.value?.fecha || '') + '?',
+      msg: '¿Reemplazar los datos con el backup automático del ' + fmtFH(ultimoBackup.value?.fecha || '') + '? Lo restaurado gana todos los conflictos y lo que el backup no trae se borraría también en la nube y en el otro teléfono. Después de restaurar, la sincronización queda en pausa hasta que la reanudes desde «Nube y cuenta».',
       onOk: async () => {
         if (ultimoBackup.value) await importarData(ultimoBackup.value.value as Respaldo);
         ui.ajustesAbierto = false;
-        toastMsg('Backup restaurado');
+        toastMsg('Backup restaurado. La sincronización quedó en pausa hasta que la reanudes desde «Nube y cuenta».');
       },
     });
   }
@@ -950,7 +986,7 @@ export const useBackupStore = defineStore('backup', () => {
       if (!rec || !rec.value) return toastMsg('No hay respaldo previo', TOAST.WARN);
       ui.confirmar({
         titulo: 'Deshacer importación',
-        msg: '¿Restaurar los datos de antes de la última importación (' + fmtFH(rec.fecha || '') + ')?',
+        msg: '¿Restaurar los datos de antes de la última importación (' + fmtFH(rec.fecha || '') + ')? Lo restaurado gana todos los conflictos y lo que ese respaldo no trae se borraría también en la nube y en el otro teléfono. Después de restaurar, la sincronización queda en pausa hasta que la reanudes desde «Nube y cuenta».',
         onOk: async () => {
           await importarData(rec.value as Respaldo);
           toastMsg('Datos restaurados');

@@ -13,6 +13,7 @@ import {
   estadoAuthPendiente,
   limpiarEstadoAuth,
   leerTokens,
+  verificarRegresoGoogle,
 } from '../src/sync/nube';
 
 beforeEach(() => {
@@ -50,6 +51,44 @@ describe('state/nonce del flujo de Google', () => {
     vi.setSystemTime(new Date('2026-11-27T12:10:01'));
     expect(estadoAuthPendiente()).toBe(null);
     vi.useRealTimers();
+  });
+});
+
+describe('verificarRegresoGoogle (fail-closed, P1-B)', () => {
+  const urlCon = (state) =>
+    'tiendapro://auth#access_token=AAA&refresh_token=BBB' + (state === undefined ? '' : '&state=' + state);
+
+  it('sin flujo iniciado rechaza aunque la URL traiga tokens', () => {
+    expect(verificarRegresoGoogle(urlCon('cualquiera'))).toEqual({ ok: false, motivo: 'sin-flujo' });
+  });
+
+  it('con flujo iniciado pero sin state en la URL rechaza (fail-closed)', () => {
+    iniciarFlujoAuth();
+    expect(verificarRegresoGoogle(urlCon(undefined))).toEqual({ ok: false, motivo: 'state-ausente' });
+    // El state se consume al rechazar: un reintento ya no tiene flujo.
+    expect(estadoAuthPendiente()).toBe(null);
+  });
+
+  it('con state distinto rechaza y consume el flujo', () => {
+    iniciarFlujoAuth();
+    expect(verificarRegresoGoogle(urlCon('otro-state'))).toEqual({ ok: false, motivo: 'state-distinto' });
+    expect(estadoAuthPendiente()).toBe(null);
+  });
+
+  it('con el state guardado acepta los tokens y consume el flujo (un solo uso)', () => {
+    const state = iniciarFlujoAuth();
+    const r = verificarRegresoGoogle(urlCon(state));
+    expect(r.ok).toBe(true);
+    expect(r.tokens).toEqual({ access_token: 'AAA', refresh_token: 'BBB' });
+    expect(estadoAuthPendiente()).toBe(null);
+    // Segundo uso del mismo regreso: ya no hay flujo.
+    expect(verificarRegresoGoogle(urlCon(state))).toEqual({ ok: false, motivo: 'sin-flujo' });
+  });
+
+  it('sin tokens no consume el flujo (apertura espuria)', () => {
+    iniciarFlujoAuth();
+    expect(verificarRegresoGoogle('tiendapro://auth')).toEqual({ ok: false, motivo: 'sin-tokens' });
+    expect(estadoAuthPendiente()).not.toBe(null);
   });
 });
 

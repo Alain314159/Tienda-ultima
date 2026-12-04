@@ -2,7 +2,7 @@
 
 > **Lector:** quien mantiene la app o su asistente de IA ·
 > **Tipo:** guía · **Versión de la app:** la vigente en `package.json` ·
-> **Última revisión:** 2026-12-03 · **Estado:** vigente
+> **Última revisión:** 2026-12-04 · **Estado:** vigente
 
 Tienda Pro guarda todo en el teléfono y funciona sin internet. La sincronización es **opcional** y sirve para tener los mismos datos en varios teléfonos. Sin sincronización la app sigue funcionando al 100% con los datos locales: nada deja de funcionar, solo que cada teléfono tiene sus propios datos. Hay dos formas, que se pueden usar juntas o por separado:
 
@@ -67,11 +67,27 @@ Tocar el indicador abre **Nube y cuenta**.
 
 ### Sincronizar ahora
 
-En **Nube y cuenta**, el botón **Sincronizar ahora** fuerza una vuelta completa (subir + bajar). La app también sincroniza sola cada cierto tiempo mientras esté abierta y haya internet.
+En **Nube y cuenta**, el botón **Sincronizar ahora** fuerza una vuelta completa (subir + bajar). La app también sincroniza sola mientras esté abierta y haya internet: cada 45 s, y al volver a primer plano (al cambiar a otra app y volver, sincroniza en ese momento sin esperar al siguiente tick, salvo que una vuelta acabe de correr hace menos de 10 s).
+
+Si una vuelta de fondo falla, la app avisa **una sola vez** con un toast («No se pudo sincronizar…», con botón «Sincronizar ahora»); no repite el aviso en cada vuelta hasta que una vuelta vuelva a salir bien. Además, tras un fallo las vueltas se espacian: de 45 s a **5 minutos**, y al recuperar se vuelve a 45 s. El indicador del encabezado sigue igual: rojo solo ante un error real de sync.
+
+### Filas remotas inválidas
+
+Antes de aplicar lo que baja de la nube o del otro teléfono, cada fila pasa una validación de contenido (`validarFilaRemota` en `src/sync/motor.ts`): montos finitos y ≥ 0 donde aplica, fechas en rango 2000–2100, marca temporal no futura (más de 24 h), y **coherencia entre campos** — el id dentro de los datos debe ser el de la fila; un lote no puede tener más cantidad vendida que inicial; el total (y la ganancia) de una venta debe ser la suma de sus ítems no anulados; el total de una compra, cantidad por costo; la ganancia bruta y la ganancia de un cierre deben cuadrar con sus sumandos y el período no puede terminar antes de empezar; la diferencia de un turno debe ser contado menos esperado; el monto de una distribución, su parte del total según el porcentaje. Cada check solo se aplica cuando la fila trae todos los campos que necesita: una fila vieja sin un campo opcional no se rechaza por no poder comprobarse.
+
+Lo inválido no se aplica: se guarda en una tabla interna (`descartes`) con motivo `remoto-invalido` para que quede rastro, y no se ofrece para restaurar.
+
+Dos límites a saberse: los ítems de una venta que referencian un producto que (todavía) no está en este teléfono **no** se rechazan — una venta puede llegar antes que la fila de su producto, así que «producto ausente» no distingue una fila hostil de una legítima que aún no llegó — y el **servidor no valida el contenido**: `sync_empujar` solo comprueba que vengan tabla, id, dispositivo y marca, y que el lote no pase de 5000 filas; toda la validación vive en el cliente.
+
+### Restaurar un respaldo: la sync queda en pausa
+
+Restaurar un respaldo reemplaza **todos** los datos con los del archivo, y lo restaurado gana todos los conflictos: lo que el respaldo no trae se borraría también en la nube y en el otro teléfono en la próxima sincronización. Por eso, antes de restaurar, el diálogo lo explica, y **después de restaurar la sincronización queda en pausa** hasta que la reanudes desde «Nube y cuenta» (ahí aparece el aviso con el botón «Reanudar sincronización»). Nada se sube ni se baja mientras tanto: revisa los datos restaurados y reanuda cuando estés seguro. El deshacer local sigue existiendo: antes de importar se guarda el estado actual, y restaurarlo (desde Ajustes) también pausa la sync.
 
 ### Cerrar sesión
 
 El botón **Cerrar sesión** cierra la sesión de Google en ese teléfono. Los datos locales **no se borran**: la app sigue funcionando con lo que tiene y puedes volver a entrar cuando quieras.
+
+Si eliges borrar los datos locales (pide el PIN), también puedes marcar **«Borrar también la carpeta de respaldos (Documents/backups/)»**: borra los respaldos guardados en esa carpeta. Por defecto **no** se borra ningún archivo: sin la casilla, los respaldos quedan en el teléfono aunque la base de datos se vacíe. Las exportaciones sueltas en Documents/ (respaldo-tienda-*.json, cuadre-*.pdf) y los logs no se borran nunca desde aquí.
 
 ### Si Google no está conectado
 
@@ -105,6 +121,8 @@ El código de texto largo (el que se copia y pega) solo queda como último recur
 
 El código de la sala es el mismo código de emparejamiento de siempre: sin él no se acepta el enlace, y por el canal solo viaja su huella, no el código. La sala caduca a los 5 minutos sin que nadie se una; si caduca, crea el enlace de nuevo para obtener otro código. Si alguien adivina el código mientras la sala está abierta podría unirse, igual que si fotografía el QR: por eso el código solo se muestra en persona y la sala dura poco.
 
+El código tiene 1 millón de valores posibles, así que no se puede probar sin freno: el creador tolera **3 códigos incorrectos por sesión**, con una espera creciente antes de responder (1 s, 2 s, 4 s). Al tercer fallo la sesión se corta y **se genera un código nuevo**: el viejo queda muerto y el otro teléfono debe empezar de nuevo con el código nuevo. Un código correcto al segundo intento funciona igual que antes: el límite no rompe el flujo feliz.
+
 ### Si no conecta
 
 - Los dos teléfonos deben estar en la **misma red WiFi** (misma casa, mismo router). Con datos móviles o redes distintas no funciona.
@@ -128,8 +146,8 @@ El código de la sala es el mismo código de emparejamiento de siempre: sin él 
 | `tipos.ts` | `TABLAS_SINCRONIZABLES` (16), `Cambio`, `Descarte`, `RegistroSync` |
 | `seguimiento.ts` | Registra cada alta/modificación/borrado en la tabla `cambios`, en la misma transacción que la escritura |
 | `reconciliador.ts` | Al arrancar, registra las entradas que faltan para filas guardadas sin entrada en `cambios` (idempotente) |
-| `motor.ts` | Aplica filas remotas; regla de conflicto `ganaRemoto(ts, dispositivo)`; guarda los perdedores en `descartes` |
-| `nube.ts` | Cliente Supabase: `sync_empujar` / `sync_tirar`, sesión de Google, deep link `tiendapro://auth` |
+| `motor.ts` | Aplica filas remotas; regla de conflicto `ganaRemoto(ts, dispositivo)`; guarda los perdedores en `descartes`; `validarFilaRemota` rechaza contenido inválido o incoherente (motivo `remoto-invalido`) |
+| `nube.ts` | Cliente Supabase: `sync_empujar` / `sync_tirar`, sesión de Google, deep link `tiendapro://auth` (con `state` obligatorio, fail-closed) |
 | `config.ts` | URL del proyecto Supabase y clave pública |
 | `webrtc.ts` | Canal WebRTC sin STUN/TURN (solo red local) |
 | `enlace.ts` | Sesión WiFi: intercambio de códigos y progreso |

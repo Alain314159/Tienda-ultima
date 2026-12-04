@@ -464,16 +464,29 @@ async function conectar(): Promise<void> {
     if (actual !== intento) return;
     const mensaje = e instanceof Error ? e.message : '';
     const codigoMal = mensaje === 'codigo-emparejamiento-incorrecto';
+    const bloqueado = mensaje === 'codigo-emparejamiento-bloqueado';
     const webrtcFallo = mensaje === 'conexion-webrtc-fallida';
     const sinRespuesta = mensaje === 'tiempo-agotado';
+    if (bloqueado && rol.value === 'creador') {
+      // Tras 3 códigos incorrectos la sesión se cortó y el código viejo
+      // queda muerto (P1-B): se crea un enlace nuevo, que trae un código
+      // nuevo, y se avisa. El otro teléfono debe empezar de nuevo con
+      // el código de arriba; el viejo ya no abre nada.
+      await iniciarCreador();
+      avisoSala.value =
+        'Demasiados intentos con un código incorrecto: se generó un código nuevo. El otro teléfono debe empezar de nuevo con el código de arriba.';
+      return;
+    }
     fallo(
       codigoMal
         ? 'El código de emparejamiento no coincide. Revisa el código que muestra el teléfono que creó el enlace y vuelve a intentarlo.'
-        : webrtcFallo
-          ? 'Los teléfonos no lograron verse en la red WiFi. Revisa que los dos estén en la misma red WiFi (mismo router) y que el router no tenga activado el «aislamiento de clientes» o «AP isolation». Acércalos al router y vuelve a intentarlo.'
-          : sinRespuesta
-            ? 'El otro teléfono tardó demasiado en conectarse. Revisa que los dos estén en la misma red WiFi y vuelve a intentarlo.'
-            : 'El enlace se perdió. Acerca los teléfonos, revisa que estén en la misma WiFi y vuelve a intentarlo.',
+        : bloqueado
+          ? 'El otro teléfono bloqueó los intentos tras varios códigos incorrectos. Pídele el código nuevo y empieza de nuevo.'
+          : webrtcFallo
+            ? 'Los teléfonos no lograron verse en la red WiFi. Revisa que los dos estén en la misma red WiFi (mismo router) y que el router no tenga activado el «aislamiento de clientes» o «AP isolation». Acércalos al router y vuelve a intentarlo.'
+            : sinRespuesta
+              ? 'El otro teléfono tardó demasiado en conectarse. Revisa que los dos estén en la misma red WiFi y vuelve a intentarlo.'
+              : 'El enlace se perdió. Acerca los teléfonos, revisa que estén en la misma WiFi y vuelve a intentarlo.',
       e
     );
   }

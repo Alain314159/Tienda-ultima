@@ -57,6 +57,83 @@ describe('generarCodigoEmparejamiento', () => {
   });
 });
 
+describe('límite de intentos de emparejamiento (P1-B)', () => {
+  async function huella(texto) {
+    const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(texto));
+    return [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  }
+
+  /** Cola de mensajes recibidos en un lado del par, con espera por tipo. */
+  function buzon(lado) {
+    const mensajes = [];
+    const esperas = [];
+    lado.alRecibir((texto) => {
+      const m = JSON.parse(texto);
+      mensajes.push(m);
+      for (let i = esperas.length - 1; i >= 0; i--) {
+        if (esperas[i].tipo === m.t) {
+          esperas.splice(i, 1)[0].resolver(m);
+        }
+      }
+    });
+    return {
+      esperar(tipo, ms = 5000) {
+        const ya = mensajes.find((m) => m.t === tipo);
+        if (ya) return Promise.resolve(ya);
+        return new Promise((resolver, rechazar) => {
+          const tope = setTimeout(() => rechazar(new Error('sin mensaje ' + tipo)), ms);
+          esperas.push({ tipo, resolver: (m) => { clearTimeout(tope); resolver(m); } });
+        });
+      },
+    };
+  }
+
+  it('tras 3 códigos incorrectos el creador corta con codigo-emparejamiento-bloqueado', async () => {
+    const { a, b } = parDeCanales();
+    const demoras = [];
+    const sesion = sincronizarPorCanal(ctxA, a, {
+      auth: { esperado: '123456' },
+      esperarAuth: async (ms) => {
+        demoras.push(ms);
+      },
+      sinActividadMs: 10000,
+    });
+    const buz = buzon(b);
+    for (const codigo of ['111111', '222222', '333333']) {
+      b.enviar(JSON.stringify({ t: 'auth', prueba: await huella(codigo) }));
+      await buz.esperar('auth-no');
+    }
+    await expect(sesion).rejects.toThrow('codigo-emparejamiento-bloqueado');
+    // Espera creciente antes de cada respuesta: 1 s, 2 s, 4 s.
+    expect(demoras).toEqual([1000, 2000, 4000]);
+  });
+
+  it('el código correcto al segundo intento funciona (flujo feliz intacto)', async () => {
+    await A.productos.put({ id: 'p1', nombre: 'Uno' });
+    const { a, b } = parDeCanales();
+    const demoras = [];
+    const sesionCreador = sincronizarPorCanal(ctxA, a, {
+      auth: { esperado: '123456' },
+      esperarAuth: async (ms) => {
+        demoras.push(ms);
+      },
+      sinActividadMs: 10000,
+    });
+    const buz = buzon(b);
+    b.enviar(JSON.stringify({ t: 'auth', prueba: await huella('999999') }));
+    await buz.esperar('auth-no');
+    const sesionUnion = sincronizarPorCanal(ctxB, b, {
+      auth: { enviar: '123456' },
+      sinActividadMs: 10000,
+    });
+    const [ra, rb] = await Promise.all([sesionCreador, sesionUnion]);
+    expect(rb.aplicados).toBe(1);
+    expect(ra.enviado).toBe(1);
+    expect(await B.productos.count()).toBe(1);
+    expect(demoras).toEqual([1000]);
+  });
+});
+
 describe('sincronizarPorCanal con autenticación', () => {
   it('con el código correcto la sync funciona igual que antes', async () => {
     await A.productos.put({ id: 'p1', nombre: 'Uno' });
@@ -76,8 +153,11 @@ describe('sincronizarPorCanal con autenticación', () => {
     const { a, b } = parDeCanales();
     await expect(
       Promise.all([
-        sincronizarPorCanal(ctxA, a, { auth: { esperado: '123456' }, sinActividadMs: 500 }),
-        sincronizarPorCanal(ctxB, b, { auth: { enviar: '999999' }, sinActividadMs: 500 }),
+        // El tiempo de inactividad debe superar la espera mínima entre
+        // intentos (1 s, P1-B): si no, el que se une da el tiempo por
+        // agotado antes de que llegue el `auth-no`.
+        sincronizarPorCanal(ctxA, a, { auth: { esperado: '123456' }, sinActividadMs: 5000 }),
+        sincronizarPorCanal(ctxB, b, { auth: { enviar: '999999' }, sinActividadMs: 5000 }),
       ])
     ).rejects.toThrow('codigo-emparejamiento-incorrecto');
     expect(await B.productos.count()).toBe(0);

@@ -52,6 +52,24 @@ export const UMBRAL_SIN_SYNC_MS = 24 * 60 * 60 * 1000;
 /** Ritmo de la sync de fondo: entre 30 y 60 s (3.1). */
 export const INTERVALO_FONDO_MS = 45 * 1000;
 
+/**
+ * Ritmo de la sync de fondo tras una vuelta fallida (P1-B): 5 minutos en
+ * vez de 45 s. Con internet intermitente, reintentar cada 45 s solo gasta
+ * datos y batería; al recuperar, la primera vuelta correcta vuelve al
+ * ritmo de 45 s.
+ */
+export const INTERVALO_FONDO_FALLO_MS = 5 * 60 * 1000;
+
+/** Clave en db.config de la pausa de sync tras restaurar un respaldo (P1-B). */
+export const CLAVE_SYNC_PAUSADA = 'syncPausada';
+
+/**
+ * Ventana anti-duplicado de vueltas de fondo (P1-B): una vuelta que acaba
+ * de correr (por temporizador, por regreso a primer plano o por reanudar)
+ * no se repite hasta pasados estos 10 s.
+ */
+export const VENTANA_SIN_DUPLICAR_VUELTA_MS = 10_000;
+
 export const useNubeStore = defineStore('nube', () => {
   const sesionCorreo = ref<string | null>(null);
   /** La sesión no se pudo comprobar (sin red): no es «sin sesión», se reintenta. */
@@ -60,6 +78,15 @@ export const useNubeStore = defineStore('nube', () => {
   const ultimaSync = ref<string | null>(null);
   const ultimoError = ref<string | null>(null);
   const ultimoResumen = ref('');
+  /** ¿Ya se avisó del fallo de fondo actual? Se rearma con el próximo éxito. */
+  let avisoFondoMostrado = false;
+  /**
+   * Sync de fondo en pausa tras restaurar un respaldo (P1-B): lo
+   * restaurado gana todos los conflictos y lo que el respaldo no trae se
+   * borraría también en la nube y en el otro teléfono, así que nada se
+   * sube ni se baja hasta que el usuario la reanude desde «Nube y cuenta».
+   */
+  const syncPausada = ref(false);
 
   const estado = computed<EstadoSync>(() => {
     if (sincronizando.value) return 'sincronizando';
@@ -75,9 +102,32 @@ export const useNubeStore = defineStore('nube', () => {
     try {
       const rec = await db.config.get('ultimaSyncNube');
       if (rec && typeof rec.value === 'string') ultimaSync.value = rec.value;
+      const pausa = await db.config.get(CLAVE_SYNC_PAUSADA);
+      syncPausada.value = pausa?.value === true;
     } catch (e) {
       Log.warn('nube: no se pudo leer la última sync guardada', e);
     }
+  }
+
+  /** Pausa la sync de fondo hasta que el usuario la reanude (P1-B). */
+  async function pausarSyncFondo(): Promise<void> {
+    syncPausada.value = true;
+    try {
+      await P(db.config, { key: CLAVE_SYNC_PAUSADA, value: true });
+    } catch (e) {
+      Log.warn('nube: no se pudo persistir la pausa de sync', e);
+    }
+  }
+
+  /** Reanuda la sync de fondo tras una pausa y sincroniza ahora. */
+  async function reanudarSyncFondo(): Promise<void> {
+    syncPausada.value = false;
+    try {
+      await P(db.config, { key: CLAVE_SYNC_PAUSADA, value: false });
+    } catch (e) {
+      Log.warn('nube: no se pudo persistir la reanudación de sync', e);
+    }
+    void vueltaFondo({ forzar: true });
   }
 
   function setSesion(correo: string | null) {
@@ -94,6 +144,9 @@ export const useNubeStore = defineStore('nube', () => {
     ultimaSync.value = ahora;
     ultimoError.value = null;
     sincronizando.value = false;
+    // Una vuelta correcta rearma el aviso de fondo (P1-B): el próximo
+    // fallo vuelve a avisar una vez.
+    avisoFondoMostrado = false;
     try {
       await P(db.config, { key: 'ultimaSyncNube', value: ahora });
     } catch (e) {
@@ -164,7 +217,11 @@ export const useNubeStore = defineStore('nube', () => {
       Log.error('nube: vuelta de sync fallida', e);
       // 3.2: si la vuelta de fondo falla, el aviso no puede quedarse solo
       // dentro del panel (que está cerrado): toast visible con reintento.
-      if (origen === 'fondo') {
+      // P1-B: UNA sola vez hasta que vuelva a haber éxito. Antes avisaba
+      // en cada vuelta fallida (cada 45 s) y el usuario recibía el mismo
+      // toast una y otra vez; el indicador rojo ya dice que hay un error.
+      if (origen === 'fondo' && !avisoFondoMostrado) {
+        avisoFondoMostrado = true;
         toastMsg('No se pudo sincronizar con la nube. Se reintentará automáticamente.', TOAST.WARN, 'Sincronizar ahora', () => {
           void sincronizarAhora({ origen: 'manual' });
         });
@@ -174,24 +231,61 @@ export const useNubeStore = defineStore('nube', () => {
   }
 
   // ===== SYNC DE FONDO (3.1) =====
-  let temporizador: ReturnType<typeof setInterval> | undefined;
+  let temporizador: ReturnType<typeof setTimeout> | undefined;
+  let fondoActivo = false;
+  /** Generación del temporizador: detenerlo invalida las vueltas programadas. */
+  let generacion = 0;
+  let intervaloBaseMs = INTERVALO_FONDO_MS;
+  let intervaloFalloMs = INTERVALO_FONDO_FALLO_MS;
   let clienteFondo: ClienteNube | undefined;
   let clienteSupabaseFondo: SupabaseClient | undefined;
+  /** Cuándo empezó la última vuelta de fondo (anti-duplicado, P1-B). */
+  let ultimaVueltaFondoMs = 0;
 
-  /** Una pasada de fondo: restaura la sesión si hace falta y sincroniza. */
-  async function vueltaFondo(): Promise<void> {
+  /**
+   * Una pasada de fondo: restaura la sesión si hace falta y sincroniza.
+   * Devuelve qué pasó: 'ok' (vuelta correcta), 'fallo' (la vuelta falló:
+   * la siguiente se espacia a INTERVALO_FONDO_FALLO_MS) o 'sin-nada' (no
+   * había nada que hacer: sin conexión, sin sesión, en pausa o vuelta
+   * reciente: la siguiente sigue al ritmo normal).
+   * Con `forzar` la vuelta corre aunque otra acabe de correr: solo lo usa
+   * la propia cadena del temporizador (y la reanudación); el regreso a
+   * primer plano no fuerza, para no duplicar la vuelta.
+   */
+  async function vueltaFondo(opciones: { forzar?: boolean } = {}): Promise<'ok' | 'fallo' | 'sin-nada'> {
+    // Pausa tras restaurar un respaldo (P1-B): nada se sube ni se baja
+    // hasta que el usuario reanude.
+    if (syncPausada.value) return 'sin-nada';
+    // Anti-duplicado (P1-B): el temporizador, el regreso a primer plano y
+    // la reanudación llaman a la misma vuelta; si acaba de correr, no se
+    // repite.
+    if (!opciones.forzar && Date.now() - ultimaVueltaFondoMs < VENTANA_SIN_DUPLICAR_VUELTA_MS) return 'sin-nada';
+    ultimaVueltaFondoMs = Date.now();
     try {
-      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return 'sin-nada';
       if (!sesionCorreo.value) {
         const estadoSesion = await restaurarSesion(clienteSupabaseFondo);
-        if (estadoSesion !== 'ok') return;
+        if (estadoSesion !== 'ok') return 'sin-nada';
       }
-      await sincronizarAhora({ origen: 'fondo', cliente: clienteFondo });
+      return (await sincronizarAhora({ origen: 'fondo', cliente: clienteFondo })) ? 'ok' : 'fallo';
     } catch (e) {
       // La vuelta de fondo nunca debe tumbar la app: se deja constancia y
       // el próximo tick lo reintenta.
       Log.warn('nube: vuelta de fondo falló', e);
+      return 'fallo';
     }
+  }
+
+  /** Programa la siguiente vuelta tras `ms` (cadena de timeouts, no intervalo fijo). */
+  function programarSiguiente(ms: number, gen: number): void {
+    temporizador = setTimeout(() => {
+      temporizador = undefined;
+      if (gen !== generacion) return;
+      void vueltaFondo({ forzar: true }).then((r) => {
+        if (gen !== generacion) return;
+        programarSiguiente(r === 'fallo' ? intervaloFalloMs : intervaloBaseMs, gen);
+      });
+    }, ms);
   }
 
   /**
@@ -199,20 +293,36 @@ export const useNubeStore = defineStore('nube', () => {
    * online; cada pasada lo comprueba). Lo llama App.vue al arrancar.
    * `cliente` / `clienteSupabase` solo se usan en tests para no tocar
    * Supabase real; `intervaloMs` también (los relojes falsos congelan
-   * IndexedDB, así que los tests usan relojes reales con intervalo corto).
+   * IndexedDB, así que los tests usan relojes reales con intervalo corto)
+   * e `intervaloFalloMs` es el ritmo tras un fallo (5 min por defecto).
+   * La cadena se reprograma tras cada vuelta: tras un fallo espera
+   * `intervaloFalloMs` y al recuperar vuelve a `intervaloMs` (P1-B).
    */
   function iniciarSyncFondo(
-    opciones: { cliente?: ClienteNube; clienteSupabase?: SupabaseClient; intervaloMs?: number } = {}
+    opciones: {
+      cliente?: ClienteNube;
+      clienteSupabase?: SupabaseClient;
+      intervaloMs?: number;
+      intervaloFalloMs?: number;
+    } = {}
   ): void {
-    if (temporizador) return;
+    if (fondoActivo) return;
+    fondoActivo = true;
     clienteFondo = opciones.cliente;
     clienteSupabaseFondo = opciones.clienteSupabase;
-    temporizador = setInterval(() => void vueltaFondo(), opciones.intervaloMs ?? INTERVALO_FONDO_MS);
-    void vueltaFondo();
+    intervaloBaseMs = opciones.intervaloMs ?? INTERVALO_FONDO_MS;
+    intervaloFalloMs = opciones.intervaloFalloMs ?? INTERVALO_FONDO_FALLO_MS;
+    const gen = ++generacion;
+    void vueltaFondo({ forzar: true }).then((r) => {
+      if (gen !== generacion) return;
+      programarSiguiente(r === 'fallo' ? intervaloFalloMs : intervaloBaseMs, gen);
+    });
   }
 
   function detenerSyncFondo(): void {
-    if (temporizador) clearInterval(temporizador);
+    fondoActivo = false;
+    generacion++;
+    if (temporizador) clearTimeout(temporizador);
     temporizador = undefined;
     clienteFondo = undefined;
     clienteSupabaseFondo = undefined;
@@ -225,6 +335,7 @@ export const useNubeStore = defineStore('nube', () => {
     ultimaSync,
     ultimoError,
     ultimoResumen,
+    syncPausada,
     estado,
     cargarUltimaSync,
     setSesion,
@@ -233,6 +344,8 @@ export const useNubeStore = defineStore('nube', () => {
     marcarError,
     restaurarSesion,
     sincronizarAhora,
+    pausarSyncFondo,
+    reanudarSyncFondo,
     iniciarSyncFondo,
     detenerSyncFondo,
     vueltaFondo,

@@ -403,15 +403,24 @@ export async function entrarConGoogle(): Promise<void> {
 }
 
 // ============================================================
-// state/nonce del flujo de Google (1.6)
+// state/nonce del flujo de Google (1.6, endurecido P1-B)
 // ============================================================
 // El regreso `tiendapro://auth` aceptaba cualquier access_token/
 // refresh_token sin comprobar nada: una app o enlace malicioso podía
-// vincular la cuenta del atacante. Ahora el flujo deja un `state`
-// aleatorio guardado (localStorage: la app pasa a segundo plano mientras
-// el navegador está abierto) y al volver solo se aceptan tokens si hay un
-// flujo iniciado y, cuando la URL trae `state`, coincide con el guardado.
-// El state es de un solo uso y caduca a los 10 minutos.
+// vincular la cuenta del atacante. El flujo deja un `state` aleatorio
+// guardado (localStorage: la app pasa a segundo plano mientras el
+// navegador está abierto) y al volver solo se aceptan tokens si hay un
+// flujo iniciado y vigente Y la URL trae el mismo `state` guardado.
+// El state es de un solo uso y caduca a los 10 minutos. Fail-closed:
+// sin state en la URL, o con uno distinto, los tokens se rechazan.
+//
+// PENDIENTE de verificar en teléfono real: que Supabase preserve el
+// `state` que se le pasa en `queryParams` hasta `tiendapro://auth`.
+// El código lo pasa como parámetro de la URL de autorización
+// (signInWithOAuth con queryParams.state) y lo exige al volver; si en el
+// teléfono real el callback NO trae el state, el login con Google se
+// rompería y habría que revisar el flujo (ver MEJORAS-PENDIENTES.md,
+// oleada P1-B). No se afloja el check sin esa verificación.
 const CLAVE_ESTADO_AUTH = 'tp_nube_estado_auth';
 const ESTADO_AUTH_TTL_MS = 10 * 60_000;
 
@@ -482,25 +491,12 @@ export function alVolverDeGoogle(alEntrar: (sesion: SesionNube | null) => void):
     const s = await supabase();
     const escucha = await App.addListener('appUrlOpen', async ({ url }) => {
       if (!url.startsWith(ENLACE_DE_REGRESO)) return;
-      // Sin flujo iniciado, el regreso se rechaza: nadie puede vincular una
-      // cuenta con un enlace fabricado (1.6).
-      const pendiente = estadoAuthPendiente();
-      if (!pendiente) {
-        console.warn('[nube] regreso sin flujo de acceso iniciado: tokens rechazados');
+      const verificado = verificarRegresoGoogle(url);
+      if (!verificado.ok) {
+        console.warn('[nube] regreso rechazado (' + verificado.motivo + '): tokens rechazados');
         return;
       }
-      const tokens = leerTokens(url);
-      if (!tokens) return;
-      // Si la URL trae state, debe coincidir con el guardado. (El callback
-      // de Supabase puede no preservar el state: en ese caso la garantía es
-      // el flujo iniciado y vigente, de un solo uso.)
-      if (tokens.state && tokens.state !== pendiente.state) {
-        console.warn('[nube] state no coincide: tokens rechazados');
-        limpiarEstadoAuth();
-        return;
-      }
-      limpiarEstadoAuth();
-      const { error } = await s.auth.setSession(tokens);
+      const { error } = await s.auth.setSession(verificado.tokens);
       if (error) {
         console.error('[nube] sesion no aceptada', error.message);
         return;
@@ -519,6 +515,35 @@ export function alVolverDeGoogle(alEntrar: (sesion: SesionNube | null) => void):
 }
 
 /**
+ * Verifica un regreso `tiendapro://auth` antes de aceptar sus tokens
+ * (fail-closed, P1-B). Devuelve los tokens si hay un flujo iniciado y
+ * vigente y la URL trae el mismo `state` guardado; si no, el motivo del
+ * rechazo. El state se borra al aceptar (un solo uso) y al rechazar por
+ * state distinto (un state robado no se puede reintentar); si la URL ni
+ * trae tokens, el flujo sigue vivo (puede ser una apertura espuria).
+ */
+export function verificarRegresoGoogle(
+  url: string
+):
+  | { ok: true; tokens: { access_token: string; refresh_token: string } }
+  | { ok: false; motivo: 'sin-flujo' | 'sin-tokens' | 'state-ausente' | 'state-distinto' } {
+  const pendiente = estadoAuthPendiente();
+  if (!pendiente) return { ok: false, motivo: 'sin-flujo' };
+  const tokens = leerTokens(url);
+  if (!tokens) return { ok: false, motivo: 'sin-tokens' };
+  if (!tokens.state) {
+    limpiarEstadoAuth();
+    return { ok: false, motivo: 'state-ausente' };
+  }
+  if (tokens.state !== pendiente.state) {
+    limpiarEstadoAuth();
+    return { ok: false, motivo: 'state-distinto' };
+  }
+  limpiarEstadoAuth();
+  return { ok: true, tokens: { access_token: tokens.access_token, refresh_token: tokens.refresh_token } };
+}
+
+/**
  * Borra los datos locales de la tienda (tablas de datos, registro de
  * cambios, descartes y cursores de sync, más los respaldos guardados en
  * config). La configuración (nombre, tema, PIN…) se conserva: el teléfono
@@ -533,6 +558,18 @@ export async function borrarDatosLocales(ctx: ContextoSync): Promise<void> {
 }
 
 /**
+ * Borra la carpeta de respaldos (Documents/backups/) del teléfono (P1-B).
+ * Devuelve cuántos respaldos borró. Solo se llama cuando el usuario lo
+ * pide explícitamente al cerrar sesión (con PIN, opción aparte); por
+ * defecto no se borra ningún archivo. Import dinámico: la nube no arrastra
+ * Filesystem en todos los tests que importan este módulo.
+ */
+export async function borrarCarpetaRespaldos(): Promise<number> {
+  const { BackupFolder } = await import('../services/backupFolder');
+  return BackupFolder.borrarTodo();
+}
+
+/**
  * Cierra la sesión de la nube. Siempre borra los cursores de sync (subida y
  * bajada) para que la próxima cuenta empiece desde cero y no se mezcle con
  * los datos locales de la anterior.
@@ -541,8 +578,16 @@ export async function borrarDatosLocales(ctx: ContextoSync): Promise<void> {
  * tienda: es lo que debe ofrecer la pantalla «Nube y cuenta» al salir
  * (con confirmación + PIN), porque si no la IndexedDB completa queda en el
  * teléfono y se mezcla con la siguiente cuenta (1.10).
+ *
+ * Con `borrarRespaldos: true` además borra la carpeta de respaldos
+ * (Documents/backups/). Es una opción aparte y explícita (P1-B): por
+ * defecto los archivos NO se borran, solo la base de datos. Los
+ * respaldos sueltos en Documents/ y los logs no se tocan nunca.
  */
-export async function salirDeNube(ctx: ContextoSync, opciones: { borrarDatosLocales?: boolean } = {}): Promise<void> {
+export async function salirDeNube(
+  ctx: ContextoSync,
+  opciones: { borrarDatosLocales?: boolean; borrarRespaldos?: boolean } = {}
+): Promise<void> {
   const s = await supabase();
   const { error } = await s.auth.signOut();
   if (error) throw error;
@@ -551,4 +596,5 @@ export async function salirDeNube(ctx: ContextoSync, opciones: { borrarDatosLoca
   await meta.delete(CLAVE_TIRADO);
   await meta.delete(CLAVE_ENVIADO);
   if (opciones.borrarDatosLocales) await borrarDatosLocales(ctx);
+  if (opciones.borrarRespaldos) await borrarCarpetaRespaldos();
 }

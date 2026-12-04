@@ -43,6 +43,24 @@ const aviso = ref('');
 const resumen = computed(() => nube.ultimoResumen);
 const confirmandoSalida = ref(false);
 const ultima = computed(() => (nube.ultimaSync ? new Date(nube.ultimaSync) : null));
+/** Borrar también la carpeta de respaldos al salir (P1-B): opción explícita, por defecto no. */
+const borrarRespaldos = ref(false);
+
+/** Reanuda la sync de fondo tras la pausa por restaurar un respaldo (P1-B). */
+async function reanudar(): Promise<void> {
+  if (ocupado.value) return;
+  ocupado.value = true;
+  aviso.value = '';
+  try {
+    await nube.reanudarSyncFondo();
+    toastMsg('Sincronización reanudada');
+  } catch (e) {
+    aviso.value = 'No se pudo reanudar la sincronización.';
+    Log.error('CuentaNube: reanudar sync falló', e);
+  } finally {
+    ocupado.value = false;
+  }
+}
 
 const textoUltima = computed(() => (ultima.value ? ultima.value.toLocaleTimeString() : 'aún no'));
 
@@ -84,6 +102,7 @@ async function entrar(): Promise<void> {
 
 /** Primer toque a «Cerrar sesión»: abre la confirmación. El PIN se pide al elegir borrar los datos, que es lo destructivo (1.10). */
 function pedirSalir(): void {
+  borrarRespaldos.value = false;
   confirmandoSalida.value = true;
 }
 
@@ -102,15 +121,22 @@ function pedirBorrarDatos(): void {
 async function salir(borrarDatos: boolean): Promise<void> {
   ocupado.value = true;
   confirmandoSalida.value = false;
+  const borrarCarpeta = borrarDatos && borrarRespaldos.value;
   try {
-    await salirDeNube({ db, seg: seguimiento }, { borrarDatosLocales: borrarDatos });
+    await salirDeNube(
+      { db, seg: seguimiento },
+      { borrarDatosLocales: borrarDatos, borrarRespaldos: borrarCarpeta }
+    );
     nube.setSesion(null);
     nube.ultimoResumen = '';
     if (borrarDatos) {
       // La BD quedó vacía: recargar los stores para que la UI no siga
       // mostrando los datos borrados.
       await recargarTodoStores();
-      toastMsg('Sesión cerrada y datos locales borrados', TOAST.WARN);
+      toastMsg(
+        borrarCarpeta ? 'Sesión cerrada, datos locales y respaldos borrados' : 'Sesión cerrada y datos locales borrados',
+        TOAST.WARN
+      );
     } else {
       toastMsg('Sesión cerrada. Los datos quedan en este teléfono.');
     }
@@ -178,6 +204,15 @@ onBeforeUnmount(() => {
         </p>
         <p class="nube-texto">La sincronización es automática. Última: {{ textoUltima }}.</p>
         <p v-if="resumen" class="nube-texto">{{ resumen }}</p>
+        <template v-if="nube.syncPausada">
+          <p class="nube-aviso">
+            La sincronización está en pausa desde que restauraste un respaldo: nada se sube ni se baja. Revisa los
+            datos y reanúdala cuando estés seguro.
+          </p>
+          <button class="nube-boton" type="button" :disabled="ocupado" @click="reanudar">
+            Reanudar sincronización
+          </button>
+        </template>
         <button class="nube-boton" type="button" :disabled="ocupado" @click="sincronizar">
           {{ ocupado ? 'Sincronizando…' : 'Sincronizar ahora' }}
         </button>
@@ -192,6 +227,14 @@ onBeforeUnmount(() => {
           Si borras los datos locales, este teléfono quedará vacío y la próxima cuenta descargará solo lo suyo desde la
           nube. Si los conservas, seguirán en este teléfono y se mezclarán con la siguiente cuenta.
         </p>
+        <p class="nube-texto">
+          Los respaldos exportados en Documents/backups/ NO se borran con los datos locales. Si quieres borrarlos
+          también, marca la casilla: pide el PIN igual que borrar los datos.
+        </p>
+        <label class="nube-opcion">
+          <input v-model="borrarRespaldos" type="checkbox" />
+          Borrar también la carpeta de respaldos (Documents/backups/)
+        </label>
         <button class="nube-boton" type="button" :disabled="ocupado" @click="salir(false)">
           Cerrar sesión y conservar los datos
         </button>
@@ -256,6 +299,23 @@ onBeforeUnmount(() => {
   margin: 0;
   font-size: 0.95rem;
   line-height: 1.5;
+}
+
+.nube-opcion {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  font-size: 0.95rem;
+  line-height: 1.5;
+  cursor: pointer;
+}
+
+.nube-opcion input {
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  flex-shrink: 0;
+  accent-color: var(--pri);
 }
 
 .nube-aviso {

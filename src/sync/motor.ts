@@ -114,6 +114,34 @@ const esPorcentaje = (v: unknown): boolean => {
   return typeof x === 'number' && isFinite(x) && x >= 0 && x <= 100;
 };
 
+/** Número finito (o texto numérico) si el campo viene y es legible; null si no se puede comprobar. */
+const num = (v: unknown): number | null => {
+  if (v === undefined || v === null || v === '') return null;
+  const x = typeof v === 'number' ? v : Number(v);
+  return typeof x === 'number' && isFinite(x) ? x : null;
+};
+
+/** Milisegundos de una fecha si viene y es legible; null si no se puede comprobar. */
+const fechaMs = (v: unknown): number | null => {
+  if (v === undefined || v === null || v === '') return null;
+  const t = new Date(v as string | number | Date).getTime();
+  return isNaN(t) ? null : t;
+};
+
+/** Suma de `fn` sobre los ítems; null si algún ítem no se puede valorar (no se puede comprobar). */
+const sumaItems = (
+  items: Record<string, unknown>[],
+  fn: (it: Record<string, unknown>) => number | null
+): number | null => {
+  let s = 0;
+  for (const it of items) {
+    const v = fn(it);
+    if (v === null) return null;
+    s += v;
+  }
+  return s;
+};
+
 interface EspecTabla {
   fechas?: string[];
   /** Campos numéricos que deben ser finitos y >= 0 si vienen. */
@@ -155,7 +183,40 @@ const ESPEC_TABLAS: Record<string, EspecTabla> = {
   },
 };
 
-/** Valida el contenido de una fila remota. Devuelve el motivo o null si es válida. */
+/** Valida el contenido de una fila remota. Devuelve el motivo o null si es válida.
+ *
+ * Coherencia entre campos (P1-B): además de los rangos por campo, se
+ * comprueban relaciones que se pueden verificar desde la propia fila, sin
+ * leer el resto de la BD:
+ * - `datos.id` distinto de `f.id` (la fila dice ser otra de la que es).
+ * - Lotes con `cantidadVendida > cantidadInicial` (el FIFO nunca vende
+ *   más de lo que entró; el escritor lo impide).
+ * - Ventas: `total` = suma de `precio*cantidad` de los ítems no anulados
+ *   y `ganancia` = suma de `ganancia` de esos ítems (así los escribe
+ *   useCobro y así los recalcula la anulación parcial; la anulación total
+ *   conserva el total, así que el check vale también para anuladas).
+ * - Compras: `total` = `cantidad * costo` (ComprasView).
+ * - Cierres: `gananciaBruta` = `ventas` − `cogs` y `ganancia` =
+ *   `gananciaBruta` − `gastos` − `mermas` (cerrarPeriodo); `periodoFin`
+ *   no puede ser anterior a `periodoInicio`.
+ * - Turnos: `diferencia` = `efectivoContado` − `efectivoEsperado`
+ *   (cerrarTurno; con el turno abierto `efectivoContado` es null y no se
+ *   comprueba) y `fechaCierre` no anterior a `fechaApertura`.
+ * - Distribuciones: `monto` = `montoTotal * porcentaje / 100`
+ *   (registrarReparto).
+ * Cada check solo se aplica cuando TODOS los campos que necesita están
+ * presentes y son numéricos: una fila vieja sin un campo opcional no se
+ * rechaza por no poder comprobarse. La tolerancia (0,01, más 0,001 por
+ * ítem en ventas) cubre el redondeo a 4 decimales de `m()`.
+ *
+ * Lo que NO se comprueba, a propósito: que los ítems de una venta
+ * referencien un producto que exista. Una venta puede llegar ANTES que la
+ * fila de su producto (las ventanas bajan en orden de versión, no por
+ * dependencias), así que «producto ausente al aplicar» no distingue una
+ * fila hostil de una legítima que aún no llegó; rechazarla perdería ventas
+ * válidas. Los productos además nunca se borran (solo se archivan), así
+ * que un producto ausente casi siempre es «todavía no llegó».
+ */
 export function validarFilaRemota(f: FilaRemota): string | null {
   if (!ES_SYNC.has(f.tabla)) return 'tabla no sincronizable';
   if (typeof f.id !== 'string' || !f.id) return 'id inválido';
@@ -166,8 +227,23 @@ export function validarFilaRemota(f: FilaRemota): string | null {
   if (f.borrado) return null; // la lápida solo necesita tabla, id y marca válidos
   if (!f.datos || typeof f.datos !== 'object' || Array.isArray(f.datos)) return 'datos inválidos';
   const datos = f.datos as Record<string, unknown>;
+  // La fila trae su propio id dentro de `datos` (así la escriben
+  // obtenerEstadoCompleto/obtenerCambiosDesde): si dice ser otra fila,
+  // es incoherente. Sin `id` en datos no se puede comprobar y no se rechaza.
+  if ('id' in datos && datos.id !== f.id) return 'id incoherente con la fila';
   const espec = ESPEC_TABLAS[f.tabla];
   if (!espec) return 'tabla sin especificación de validación';
+  if (f.tabla === 'ventas') {
+    if (!Array.isArray(datos.items)) return 'items no es un array';
+    for (const item of datos.items as unknown[]) {
+      if (!item || typeof item !== 'object') return 'ítem de venta inválido';
+      const it = item as Record<string, unknown>;
+      if (!esNoNegativo(it.precio) || !esNoNegativo(it.cantidad) || !esNoNegativo(it.costo)) {
+        return 'ítem de venta con precio/cantidad/costo inválidos';
+      }
+      if (typeof it.nombre !== 'string' || !it.nombre.trim()) return 'ítem de venta sin nombre';
+    }
+  }
   if (espec.nombreObligatorio && 'nombre' in datos) {
     if (typeof datos.nombre !== 'string' || !datos.nombre.trim()) return 'nombre vacío';
   }
@@ -183,15 +259,97 @@ export function validarFilaRemota(f: FilaRemota): string | null {
   for (const campo of espec.porcentajes ?? []) {
     if (!esPorcentaje(datos[campo])) return `porcentaje inválido en "${campo}"`;
   }
+  // Coherencia entre campos (P1-B): va DESPUÉS de los checks por campo,
+  // para que una fila con la fecha rota diga «fecha inválida» y no
+  // «total incoherente». Ver la cabecera de esta función.
+  if (f.tabla === 'lotes') {
+    const inicial = num(datos.cantidadInicial);
+    const vendida = num(datos.cantidadVendida);
+    if (inicial !== null && vendida !== null && vendida > inicial + 1e-6) {
+      return 'cantidad vendida mayor que la inicial';
+    }
+  }
   if (f.tabla === 'ventas') {
-    if (!Array.isArray(datos.items)) return 'items no es un array';
-    for (const item of datos.items as unknown[]) {
-      if (!item || typeof item !== 'object') return 'ítem de venta inválido';
-      const it = item as Record<string, unknown>;
-      if (!esNoNegativo(it.precio) || !esNoNegativo(it.cantidad) || !esNoNegativo(it.costo)) {
-        return 'ítem de venta con precio/cantidad/costo inválidos';
+    const activos = (datos.items as Record<string, unknown>[]).filter((it) => !it.anulado);
+    const total = num(datos.total);
+    if (total !== null) {
+      const suma = sumaItems(activos, (it) => {
+        const precio = num(it.precio);
+        const cantidad = num(it.cantidad);
+        return precio === null || cantidad === null ? null : precio * cantidad;
+      });
+      if (suma !== null && Math.abs(total - suma) > 0.01 + 0.001 * activos.length) {
+        return 'total incoherente con los ítems';
       }
-      if (typeof it.nombre !== 'string' || !it.nombre.trim()) return 'ítem de venta sin nombre';
+    }
+    const ganancia = num(datos.ganancia);
+    if (ganancia !== null) {
+      const suma = sumaItems(activos, (it) => num(it.ganancia));
+      if (suma !== null && Math.abs(ganancia - suma) > 0.01 + 0.001 * activos.length) {
+        return 'ganancia incoherente con los ítems';
+      }
+    }
+  }
+  if (f.tabla === 'compras') {
+    const total = num(datos.total);
+    const cantidad = num(datos.cantidad);
+    const costo = num(datos.costo);
+    if (total !== null && cantidad !== null && costo !== null && Math.abs(total - cantidad * costo) > 0.01) {
+      return 'total incoherente con cantidad y costo';
+    }
+  }
+  if (f.tabla === 'cierres') {
+    const ventas = num(datos.ventas) ?? num(datos.totalVentas);
+    const cogs = num(datos.cogs);
+    const bruta = num(datos.gananciaBruta);
+    if (ventas !== null && cogs !== null && bruta !== null && Math.abs(bruta - (ventas - cogs)) > 0.01) {
+      return 'ganancia bruta incoherente con ventas y cogs';
+    }
+    const gastos = num(datos.gastos);
+    const mermas = num(datos.mermas);
+    const ganancia = num(datos.ganancia);
+    if (
+      bruta !== null &&
+      gastos !== null &&
+      mermas !== null &&
+      ganancia !== null &&
+      Math.abs(ganancia - (bruta - gastos - mermas)) > 0.01
+    ) {
+      return 'ganancia incoherente con bruta, gastos y mermas';
+    }
+    const inicio = fechaMs(datos.periodoInicio);
+    const fin = fechaMs(datos.periodoFin);
+    if (inicio !== null && fin !== null && fin < inicio) return 'periodoFin anterior a periodoInicio';
+  }
+  if (f.tabla === 'turnos') {
+    const contado = num(datos.efectivoContado);
+    const esperado = num(datos.efectivoEsperado);
+    const diferencia = num(datos.diferencia);
+    if (
+      contado !== null &&
+      esperado !== null &&
+      diferencia !== null &&
+      Math.abs(diferencia - (contado - esperado)) > 0.01
+    ) {
+      return 'diferencia incoherente con contado y esperado';
+    }
+    const apertura = fechaMs(datos.fechaApertura);
+    const cierre = fechaMs(datos.fechaCierre);
+    if (apertura !== null && cierre !== null && cierre < apertura) {
+      return 'fechaCierre anterior a fechaApertura';
+    }
+  }
+  if (f.tabla === 'distribuciones') {
+    const monto = num(datos.monto);
+    const total = num(datos.montoTotal);
+    const porcentaje = num(datos.porcentaje);
+    if (
+      monto !== null &&
+      total !== null &&
+      porcentaje !== null &&
+      Math.abs(monto - (total * porcentaje) / 100) > 0.01
+    ) {
+      return 'monto incoherente con montoTotal y porcentaje';
     }
   }
   if (f.tabla === 'distribuciones' && Array.isArray(datos.detalles)) {

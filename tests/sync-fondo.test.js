@@ -198,6 +198,54 @@ describe('sync de fondo', () => {
     expect(await nube.sincronizarAhora({ origen: 'manual', cliente })).toBe(true);
     expect(nube.estado).toBe('al-dia');
   });
+
+  it('la vuelta de fondo fallida avisa una sola vez hasta que vuelva a haber éxito (P1-B)', async () => {
+    const nube = useNubeStore();
+    nube.setSesion('dueño@example.com');
+    await db.productos.put({ id: 'p1', nombre: 'Uno' });
+    const cliente = clienteFalsoNube();
+    cliente.empujar.mockRejectedValue({ status: 401, message: 'JWT invalid' });
+    expect(await nube.sincronizarAhora({ origen: 'fondo', cliente })).toBe(false);
+    expect(await nube.sincronizarAhora({ origen: 'fondo', cliente })).toBe(false);
+    expect(toastMsg).toHaveBeenCalledTimes(1);
+    // Tras un éxito, el próximo fallo vuelve a avisar una vez.
+    cliente.empujar.mockResolvedValue(1);
+    expect(await nube.sincronizarAhora({ origen: 'fondo', cliente })).toBe(true);
+    cliente.empujar.mockRejectedValue({ status: 401, message: 'JWT invalid' });
+    // Un cambio nuevo para que la vuelta tenga algo que subir (y fallar).
+    await db.productos.put({ id: 'p2', nombre: 'Dos' });
+    expect(await nube.sincronizarAhora({ origen: 'fondo', cliente })).toBe(false);
+    expect(toastMsg).toHaveBeenCalledTimes(2);
+  });
+
+  it('tras un fallo la siguiente vuelta se espacia (P1-B): 45 s → 5 min', async () => {
+    const nube = useNubeStore();
+    nube.setSesion('dueño@example.com');
+    await db.productos.put({ id: 'p1', nombre: 'Uno' });
+    const cliente = clienteFalsoNube();
+    cliente.empujar.mockRejectedValue({ status: 401, message: 'JWT invalid' });
+    nube.iniciarSyncFondo({ cliente, intervaloMs: 50, intervaloFalloMs: 400 });
+    await vi.waitFor(() => expect(cliente.empujar).toHaveBeenCalled(), { timeout: 5000 });
+    expect(cliente.empujar).toHaveBeenCalledTimes(1);
+    // Al ritmo normal (50 ms) ya habría reintentado; con el fallo, no.
+    await dormir(200);
+    expect(cliente.empujar).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(cliente.empujar).toHaveBeenCalledTimes(2), { timeout: 5000 });
+    nube.detenerSyncFondo();
+  });
+
+  it('vueltaFondo no duplica la vuelta si acaba de correr (P1-B)', async () => {
+    const nube = useNubeStore();
+    nube.setSesion('dueño@example.com');
+    const cliente = clienteFalsoNube();
+    nube.iniciarSyncFondo({ cliente, intervaloMs: 10000 });
+    await vi.waitFor(() => expect(cliente.empujar).toHaveBeenCalled(), { timeout: 5000 });
+    const llamadas = cliente.empujar.mock.calls.length;
+    expect(await nube.vueltaFondo()).toBe('sin-nada');
+    await dormir(100);
+    expect(cliente.empujar.mock.calls.length).toBe(llamadas);
+    nube.detenerSyncFondo();
+  });
 });
 
 describe('vuelta de nube: backoff y compactar', () => {

@@ -64,9 +64,27 @@ export interface OpcionesSesion {
    * - El creador pasa `{ esperado: codigo }`: verifica lo que envía el otro.
    * - El que se une pasa `{ enviar: codigo }`: lo escribe el usuario.
    * Sin `auth` no hay verificación (solo para pruebas locales).
+   *
+   * Límite de intentos (P1-B): el código tiene 1M de valores y sin contador
+   * se podía probar sin freno. El creador tolera MAX_INTENTOS_AUTH códigos
+   * incorrectos por sesión, con espera creciente antes de responder
+   * (ESPERA_BASE_AUTH_MS, duplicando: 1 s, 2 s, 4 s); al llegar al máximo
+   * corta la sesión con `codigo-emparejamiento-bloqueado` y la UI genera
+   * un código nuevo (el viejo queda muerto). Entre intentos la sesión
+   * sigue abierta solo VENTANA_REINTENTO_AUTH_MS por si el otro reintenta
+   * con el código correcto en el mismo canal; si no llega nada, se corta.
    */
   auth?: { esperado?: string; enviar?: string };
+  /** Espera inyectable para la pausa entre intentos (tests). Por defecto setTimeout. */
+  esperarAuth?: (ms: number) => Promise<void>;
 }
+
+/** Códigos incorrectos tolerados por sesión antes de cortar (P1-B). */
+export const MAX_INTENTOS_AUTH = 3;
+/** Espera base antes de responder a un código incorrecto; se duplica en cada intento. */
+export const ESPERA_BASE_AUTH_MS = 1000;
+/** Tras un código incorrecto, la sesión espera un reintento solo este tiempo. */
+export const VENTANA_REINTENTO_AUTH_MS = 15_000;
 
 /** Clave en `syncMeta` donde se guarda hasta qué punto envió `dispositivo`. */
 export const cursorDe = (dispositivo: string): string => `wifi_desde:${dispositivo}`;
@@ -155,6 +173,8 @@ export async function sincronizarPorCanal(
     let terminado = false;
     let confirmacion: ((n: number) => void) | undefined;
     let temporizador: ReturnType<typeof setTimeout> | undefined;
+    /** Ventana para un reintento tras un código incorrecto; si expira, se corta. */
+    let temporizadorAuth: ReturnType<typeof setTimeout> | undefined;
     let cola: Promise<unknown> = Promise.resolve();
     let recepcionCerrada = false;
     let envioConfirmado = false;
@@ -168,6 +188,7 @@ export async function sincronizarPorCanal(
       if (terminado) return;
       terminado = true;
       clearTimeout(temporizador);
+      clearTimeout(temporizadorAuth);
       canal.cerrar();
       rechazar(e instanceof Error ? e : new Error(String(e)));
     };
@@ -181,6 +202,7 @@ export async function sincronizarPorCanal(
       if (!recepcionCerrada || !envioConfirmado || !remoto) return;
       terminado = true;
       clearTimeout(temporizador);
+      clearTimeout(temporizadorAuth);
       canal.cerrar();
       // 3.5: compactar `cambios` hasta lo ya enviado (igual que la vuelta
       // de nube en nube.ts): la tabla crecía sin límite porque nadie la
@@ -206,11 +228,15 @@ export async function sincronizarPorCanal(
       canal.enviar(JSON.stringify(m));
     };
 
-    // --- Autenticación de emparejamiento (1.7) ---
+    // --- Autenticación de emparejamiento (1.7, límite P1-B) ---
     // Sin autenticar no se envía ni se acepta ningún `hola`: el intercambio
     // de datos no empieza hasta que el otro demuestra conocer el código.
     const auth = opciones.auth;
+    const esperarAuth =
+      opciones.esperarAuth ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
     let autenticado = !auth;
+    /** Códigos incorrectos en esta sesión (lado creador). */
+    let fallosAuth = 0;
     const enviarHola = (): void => {
       enviar({ t: 'hola', dispositivo: ctx.seg.idDispositivo });
     };
@@ -266,13 +292,35 @@ export async function sincronizarPorCanal(
         case 'auth':
           // Lado creador: verifica la huella que envía el otro.
           if (!auth?.esperado || autenticado) return;
+          // Desde aquí el temporizador lo lleva el handshake (no el de
+          // inactividad): la espera entre intentos es parte del intento.
+          clearTimeout(temporizador);
+          clearTimeout(temporizadorAuth);
           if (huellasIguales(m.prueba, await huellaSecreto(auth.esperado))) {
             autenticado = true;
+            fallosAuth = 0;
             enviar({ t: 'auth-ok' });
             enviarHola();
+            armar();
           } else {
+            fallosAuth++;
+            // Espera creciente antes de responder: probar códigos no puede
+            // ser gratis ni instantáneo. Al llegar al máximo se corta la
+            // sesión y el código viejo queda muerto (la UI genera uno nuevo).
+            await esperarAuth(ESPERA_BASE_AUTH_MS * 2 ** (fallosAuth - 1));
+            if (terminado) return;
             enviar({ t: 'auth-no' });
-            fallar(new Error('codigo-emparejamiento-incorrecto'));
+            if (fallosAuth >= MAX_INTENTOS_AUTH) {
+              fallar(new Error('codigo-emparejamiento-bloqueado'));
+            } else {
+              // La ventana de reintento no supera el tiempo de inactividad
+              // de la sesión: la sesión no puede vivir más que su propio
+              // temporizador.
+              temporizadorAuth = setTimeout(
+                () => fallar(new Error('codigo-emparejamiento-incorrecto')),
+                Math.min(VENTANA_REINTENTO_AUTH_MS, sinActividad)
+              );
+            }
           }
           break;
         case 'auth-ok':
