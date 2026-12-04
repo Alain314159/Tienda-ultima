@@ -1,3 +1,4 @@
+import { App as CapApp } from '@capacitor/app';
 import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
 import { esNativo } from './platform';
 
@@ -278,7 +279,10 @@ export const Log = {
 
     // 4. Flush al salir
     if (esNativo()) {
-      const { App: CapApp } = await import('@capacitor/app');
+      // P2-A: import estático (antes dinámico aquí y en nube.ts, pero
+      // main.ts y autosave.ts ya lo importan estático: el módulo estaba
+      // en el grafo inicial de todos modos y el dynamic import no
+      // separaba nada — warning INEFFECTIVE_DYNAMIC_IMPORT).
       CapApp.addListener('appStateChange', ({ isActive }) => {
         if (!isActive) flush();
       });

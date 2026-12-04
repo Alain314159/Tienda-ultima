@@ -77,6 +77,24 @@ export default defineConfig(({ mode }) => {
           },
           workbox: {
             globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
+            // P2-A: vendors bajo demanda FUERA del precache. Se descargan
+            // la primera vez que se usan (PDF, gráficos, QR, nube,
+            // buscador) y quedan en la caché 'vendor-bajo-demanda' de
+            // abajo, así que después funcionan offline. Antes el precache
+            // era de 2335,59 KiB (56 entradas); sin estos 9 chunks baja
+            // a ~989 KiB: la primera carga offline solo necesita lo
+            // diario (ventas, cobro, inventario).
+            globIgnores: [
+              'assets/jspdf.es.min-*.js',
+              'assets/jspdf.plugin.autotable-*.js',
+              'assets/html2canvas-*.js',
+              'assets/chart-vendor-*.js',
+              'assets/canvg-vendor-*.js',
+              'assets/supabase-vendor-*.js',
+              'assets/jsqr-vendor-*.js',
+              'assets/qr-vendor-*.js',
+              'assets/search-vendor-*.js',
+            ],
             runtimeCaching: [
               {
                 urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
@@ -86,6 +104,22 @@ export default defineConfig(({ mode }) => {
                   expiration: {
                     maxEntries: 10,
                     maxAgeSeconds: 60 * 60 * 24 * 365,
+                  },
+                  cacheableResponse: { statuses: [0, 200] },
+                },
+              },
+              {
+                // Vendors bajo demanda (P2-A): CacheFirst es seguro
+                // porque los nombres llevan hash de contenido; al
+                // cambiar el código cambia el nombre y la entrada vieja
+                // caduca sola (maxEntries/maxAgeSeconds).
+                urlPattern: /\/assets\/(jspdf\.es\.min|jspdf\.plugin\.autotable|html2canvas|chart-vendor|canvg-vendor|supabase-vendor|jsqr-vendor|qr-vendor|search-vendor)-[^/]+\.js$/,
+                handler: 'CacheFirst',
+                options: {
+                  cacheName: 'vendor-bajo-demanda',
+                  expiration: {
+                    maxEntries: 16,
+                    maxAgeSeconds: 60 * 60 * 24 * 30,
                   },
                   cacheableResponse: { statuses: [0, 200] },
                 },
@@ -111,12 +145,16 @@ export default defineConfig(({ mode }) => {
           drop_debugger: true,
         },
       },
-      // El bundler emite <link rel=modulepreload> para dependencias del entry:
-      // sin esto, pdf-vendor (428 KiB de jsPDF) se descarga en cada arranque
-      // aunque el PDF solo se exporte desde Reportes y bajo demanda.
+      // El bundler emite <link rel=modulepreload> para dependencias del entry.
+      // P2-A: el filtro evita que un vendor bajo demanda se cuele en esos
+      // enlaces (antes, con la regla jspdf en manualChunks, el helper
+      // __vite__preload vivía en pdf-vendor y el entry lo importaba
+      // estático: 435 KB en cada arranque; ver manualChunks).
       modulePreload: {
         resolveDependencies(_filename, deps) {
-          return deps.filter((d) => !/(pdf-vendor|html2canvas)/.test(d));
+          return deps.filter(
+            (d) => !/(jspdf|html2canvas|canvg-vendor|chart-vendor|supabase-vendor|jsqr-vendor|qr-vendor|search-vendor)/.test(d),
+          );
         },
       },
       rollupOptions: {
@@ -125,8 +163,30 @@ export default defineConfig(({ mode }) => {
             if (id.includes('node_modules')) {
               if (id.includes('/vue/') || id.includes('/@vue/') || id.includes('/pinia/')) return 'vue-vendor';
               if (id.includes('chart.js')) return 'chart-vendor';
-              if (id.includes('jspdf')) return 'pdf-vendor';
+              // P2-A: SIN regla para jspdf a propósito. Con
+              // `id.includes('jspdf') → 'pdf-vendor'`, Rolldown metía
+              // el helper virtual \0vite/preload-helper.js dentro de
+              // pdf-vendor y el entry lo importaba estáticamente:
+              // jsPDF entero (435 KB) se descargaba en cada arranque
+              // solo por ese helper de ~3 KB (manualChunks no lo mueve;
+              // comprobado en P2-A). Sin la regla, jspdf queda en sus
+              // chunks propios (jspdf.es.min-*.js +
+              // jspdf.plugin.autotable-*.js) y el helper en su chunk
+              // diminuto preload-helper-*.js. Ambos chunks de jspdf
+              // siguen fuera del precache (ver globIgnores).
               if (id.includes('dexie')) return 'db-vendor';
+              // P2-A: vendors bajo demanda, con nombre estable para
+              // poder excluirlos del precache (globIgnores) y
+              // cachearlos en runtime. Solo se descargan al usarlos:
+              // Supabase al sincronizar, canvg/html2canvas solo si
+              // jsPDF renderiza SVG/HTML (hoy nunca: ver pdf.ts),
+              // jsQR/qrcode al escanear o dibujar un QR, MiniSearch
+              // al abrir la búsqueda global.
+              if (id.includes('@supabase/')) return 'supabase-vendor';
+              if (id.includes('canvg')) return 'canvg-vendor';
+              if (id.includes('jsqr')) return 'jsqr-vendor';
+              if (id.includes('/qrcode/')) return 'qr-vendor';
+              if (id.includes('minisearch')) return 'search-vendor';
             }
           },
         },

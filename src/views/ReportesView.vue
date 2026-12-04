@@ -818,6 +818,18 @@ async function generarPDFCuadre() {
   generandoPDF.value = true;
   try {
     await generarPDFCuadreBase();
+  } catch (e) {
+    // P2-A: jsPDF ya no va en el precache (se descarga la primera vez
+    // que se genera un PDF y luego queda en caché del SW). Si falla la
+    // descarga — sin conexión y sin haberlo usado antes — no dejar el
+    // botón mudo: decirlo en claro en vez de un error técnico.
+    const msg = e instanceof Error ? e.message : String(e);
+    toastMsg(
+      /failed to fetch|dynamically imported|loading chunk|networkerror|failed to load/i.test(msg)
+        ? 'No se pudo cargar el generador de PDF: revisa la conexión y reintenta (la primera vez necesita internet)'
+        : msg,
+      TOAST.BAD,
+    );
   } finally {
     generandoPDF.value = false;
   }

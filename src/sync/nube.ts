@@ -10,6 +10,7 @@
  * teléfono y vuelve por un enlace profundo (`tiendapro://auth`).
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { App as CapApp } from '@capacitor/app';
 import { aplicarRemotas, obtenerCambiosDesde, obtenerEstadoCompleto } from './motor';
 import type { ContextoSync, ResultadoAplicar } from './motor';
 import { CLAVE_PUBLICA_NUBE, ENLACE_DE_REGRESO, URL_NUBE } from './config';
@@ -487,9 +488,10 @@ export function alVolverDeGoogle(alEntrar: (sesion: SesionNube | null) => void):
   let quitar: (() => void) | undefined;
   let terminado = false;
   void (async () => {
-    const { App } = await import('@capacitor/app');
+    // P2-A: import estático (antes dinámico: inefectivo porque main.ts
+    // y autosave.ts ya importan @capacitor/app estático; ver logger.ts).
     const s = await supabase();
-    const escucha = await App.addListener('appUrlOpen', async ({ url }) => {
+    const escucha = await CapApp.addListener('appUrlOpen', async ({ url }) => {
       if (!url.startsWith(ENLACE_DE_REGRESO)) return;
       const verificado = verificarRegresoGoogle(url);
       if (!verificado.ok) {

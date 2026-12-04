@@ -11,7 +11,14 @@ import { P, genId } from '../utils/id';
 import { db } from '../db';
 import { useLotesStore } from './useLotesStore';
 import { crearCargaPerezosa } from './cargaPerezosa';
-import { productoSchema, validar } from '../schemas/index';
+// P2-A: SIN import estático de '../schemas/index' (Zod): el chunk
+// useVentasStore pesaba 112,90 KB porque Zod v4 clásico (~156 KB
+// renderizado, 77 % del chunk: core/schemas, classic/schemas,
+// to-json-schema, util…) venía por useProductosStore ← useVentasStore,
+// y ese chunk está en el grafo inicial. Los schemas solo se usan al
+// guardar un producto, así que se importan dinámicamente ahí dentro;
+// la primera vez se descargan (precacheados por el SW, así que también
+// funcionan offline) y después quedan en caché del navegador.
 
 export const useProductosStore = defineStore('productos', () => {
   // ===== ESTADO =====
@@ -151,6 +158,8 @@ export const useProductosStore = defineStore('productos', () => {
     // El precio es único por producto: los campos heredados
     // preciosEscalonados/empaques que traiga un respaldo viejo se ignoran
     // (el schema los descarta) y nunca se vuelven a escribir en un alta.
+    // P2-A: import dinámico (ver cabecera): Zod no pesa en el arranque.
+    const { productoSchema, validar } = await import('../schemas/index');
     const v = validar(productoSchema, producto);
     if (!v.ok) throw new Error(v.error);
     try {
