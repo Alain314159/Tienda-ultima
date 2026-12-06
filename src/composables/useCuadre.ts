@@ -3,7 +3,7 @@
  * fechas, generación del cuadre (ventas/compras/stock por producto
  * y lote) y exportación a PDF.
  */
-import { ref, reactive } from 'vue';
+import { ref, reactive, computed } from 'vue';
 import { n, m, q } from '../utils/numero';
 import {
   hoyLocal,
@@ -73,7 +73,7 @@ export function useCuadre() {
     rep.isoFin = null;
     rep.periodoActivo = 'semana';
     // P1-C: cambiar de período regenera el cuadre (antes había que
-    // pulsar «Generar Cuadre» a mano). generarReporte() es local y
+    // pulsar «Actualizar cuadre» a mano). generarReporte() es local y
     // barato; el botón sigue como regeneración manual.
     generarReporte();
   }
@@ -86,7 +86,7 @@ export function useCuadre() {
     rep.isoFin = null;
     rep.periodoActivo = 'mes-ant';
     // P1-C: cambiar de período regenera el cuadre (antes había que
-    // pulsar «Generar Cuadre» a mano). generarReporte() es local y
+    // pulsar «Actualizar cuadre» a mano). generarReporte() es local y
     // barato; el botón sigue como regeneración manual.
     generarReporte();
   }
@@ -98,7 +98,7 @@ export function useCuadre() {
     rep.isoFin = null;
     rep.periodoActivo = 'anio';
     // P1-C: cambiar de período regenera el cuadre (antes había que
-    // pulsar «Generar Cuadre» a mano). generarReporte() es local y
+    // pulsar «Actualizar cuadre» a mano). generarReporte() es local y
     // barato; el botón sigue como regeneración manual.
     generarReporte();
   }
@@ -109,7 +109,7 @@ export function useCuadre() {
     rep.isoFin = null;
     rep.periodoActivo = 'hoy';
     // P1-C: cambiar de período regenera el cuadre (antes había que
-    // pulsar «Generar Cuadre» a mano). generarReporte() es local y
+    // pulsar «Actualizar cuadre» a mano). generarReporte() es local y
     // barato; el botón sigue como regeneración manual.
     generarReporte();
   }
@@ -125,7 +125,7 @@ export function useCuadre() {
     rep.isoFin = finIso;
     rep.periodoActivo = c.id;
     // P1-C: cambiar de período regenera el cuadre (antes había que
-    // pulsar «Generar Cuadre» a mano). generarReporte() es local y
+    // pulsar «Actualizar cuadre» a mano). generarReporte() es local y
     // barato; el botón sigue como regeneración manual.
     generarReporte();
   }
@@ -146,7 +146,7 @@ export function useCuadre() {
     rep.isoFin = finIso;
     rep.periodoActivo = 'turno-' + t.id;
     // P1-C: cambiar de período regenera el cuadre (antes había que
-    // pulsar «Generar Cuadre» a mano). generarReporte() es local y
+    // pulsar «Actualizar cuadre» a mano). generarReporte() es local y
     // barato; el botón sigue como regeneración manual.
     generarReporte();
   }
@@ -158,7 +158,7 @@ export function useCuadre() {
     rep.isoFin = null;
     rep.periodoActivo = 'mes';
     // P1-C: cambiar de período regenera el cuadre (antes había que
-    // pulsar «Generar Cuadre» a mano). generarReporte() es local y
+    // pulsar «Actualizar cuadre» a mano). generarReporte() es local y
     // barato; el botón sigue como regeneración manual.
     generarReporte();
   }
@@ -173,16 +173,40 @@ export function useCuadre() {
     rep.isoFin = ahoraISO();
     rep.periodoActivo = 'actual';
     // P1-C: cambiar de período regenera el cuadre (antes había que
-    // pulsar «Generar Cuadre» a mano). generarReporte() es local y
+    // pulsar «Actualizar cuadre» a mano). generarReporte() es local y
     // barato; el botón sigue como regeneración manual.
     generarReporte();
   }
 
   /**
+   * Límites del rango elegido (instantes exactos): los selectores de
+   * período y los inputs de fecha comparten este parseo con
+   * generarReporte() (días locales; los ISO de período actual/cierre
+   * son momentos exactos). null si faltan fechas.
+   */
+  function limitesRango(): { i: Date; f: Date } | null {
+    if (!rep.fechaInicio || !rep.fechaFin) return null;
+    const i = rep.isoInicio ? new Date(rep.isoInicio) : diaLocal(rep.fechaInicio);
+    const f = rep.isoFin ? new Date(rep.isoFin) : diaLocal(rep.fechaFin, true);
+    return { i, f };
+  }
+
+  /**
+   * Ventas no anuladas dentro del rango elegido (HITO 2, Resúmenes):
+   * el desglose «Por ventas» de costo y ganancia. Mismo rango que
+   * generarReporte(), así ambas vistas del mismo período coinciden.
+   */
+  const ventasEnRango = computed(() => {
+    const lim = limitesRango();
+    if (!lim || lim.i > lim.f) return [];
+    const enRango = crearEnPeriodo(lim.i, lim.f);
+    return ventasStore.ventas.filter((v) => !v.anulada && enRango(v.fecha));
+  });
+  /**
    * P1-C: regenera el cuadre si ya hay uno en pantalla (lo usan los
-   * inputs de fecha de ReportesView al confirmarse el cambio). Sin
+   * inputs de fecha de ResumenesView al confirmarse el cambio). Sin
    * cuadre previo no hace nada: el usuario genera el primero con el
-   * botón «Generar Cuadre».
+   * botón «Actualizar cuadre».
    */
   function regenerarCuadre() {
     if (rep.resultado) generarReporte();
@@ -503,6 +527,7 @@ export function useCuadre() {
   return {
     rep,
     cuadreExpandido,
+    ventasEnRango,
     setSemana,
     setMesAnterior,
     setAnio,

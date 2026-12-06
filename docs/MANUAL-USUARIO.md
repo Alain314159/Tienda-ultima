@@ -6,7 +6,7 @@
 
 Guía de uso de la app, sección por sección. Todo funciona sin internet: los datos se guardan en el teléfono y la sincronización (nube o WiFi) es opcional. Los importes se muestran en la moneda configurada y las fechas se interpretan en la hora local del teléfono.
 
-La barra inferior tiene cuatro secciones fijas — **Inicio, Ventas, Compras, Inventario** — y el botón **Más**, que abre el resto, agrupado en tres grupos: **Tienda** (Gastos), **Finanzas y reportes** (Socios, Reportes) y **Sincronización y ajustes** (Compartir por WiFi, Nube y cuenta, Ajustes).
+La barra inferior tiene cuatro secciones fijas — **Inicio, Ventas, Compras, Inventario** — y el botón **Más**, que abre el resto, agrupado en tres grupos: **Tienda** (Gastos), **Finanzas y reportes** (Socios, Resúmenes, Reportes) y **Sincronización y ajustes** (Compartir por WiFi, Nube y cuenta, Ajustes).
 
 > **Consejo:** arriba de cada pantalla hay un icono de lupa para la búsqueda global (ver [Búsqueda global](#búsqueda-global)). El nombre de la tienda se cambia en **Ajustes**.
 
@@ -196,61 +196,71 @@ El **historial de distribuciones** muestra todos los repartos con fecha, monto t
 
 Los gastos afectan a la **ganancia neta** del período. La pantalla muestra el total por categoría y el historial de gastos; cada gasto se puede editar o eliminar (al eliminarlo, la caja se ajusta).
 
+## Resúmenes
+
+**Ruta:** **Más → Resúmenes**.
+
+La pantalla tiene dos tarjetas: **Cuadre por Período** y **Libro Diario** (expandible).
+
+### Período
+
+Arriba, en la tarjeta de Cuadre por Período, se elige el período del reporte: **Hoy, 7d, Mes, Mes ant, Año, Periodo actual** (desde la fecha de inicio del período hasta hoy) o cualquiera de los **períodos cerrados** anteriores. Ese período solo afecta al **Cuadre por Período** (resumen, costo y ganancia, cuadre por producto y reparto entre socios). **Al cambiar de período el cuadre se regenera solo** (también al cambiar las fechas a mano); el botón **Actualizar cuadre** sigue ahí para regenerarlo cuando quieras. El **Libro Diario tiene su propio filtro por período** (ver abajo): no depende del período elegido aquí.
+
+### 1. Costo de lo vendido y Ganancia
+
+Dos botones muestran los totales del período: **Costo de lo vendido** (COGS por FIFO) y **Ganancia** (neta). Al tocar cada uno se ve su desglose, y el selector **Por ventas / Por productos** cambia el desglose de ambos a la vez. Junto a la ganancia se muestra lo que aún deben los clientes: «De esta ganancia, $X aún por cobrar».
+
+### 2. Cuadre por Período
+
+- **Resumen:** el estado de resultados del período: ingresos, costos (COGS), ganancia bruta (con su margen), mermas, gastos operativos y ganancia neta (con su margen), además del número de ventas realizadas. (No hay un apartado aparte llamado «Estado de resultados»: estas son sus cifras, aquí en el Cuadre.)
+- **Cuadre por producto:** vista apilada con lo vendido de cada producto, **con desglose por costo y precio** (subfilas por lote, también cuando hay un solo lote), para ver de dónde sale cada cifra.
+- **Reparto entre socios:** cuánto le toca a cada socio de la ganancia neta del período elegido, según su porcentaje. La vista previa se etiqueta «Si se repartiera toda la ganancia neta…».
+- **Exportar PDF:** genera un PDF profesional con jsPDF: página 1 con el resumen financiero, la situación y el reparto de socios, y páginas siguientes con la tabla consolidada. Todas las páginas llevan pie.
+
+### 3. Libro Diario
+
+El Libro Diario es expandible (botón **Ver Libro Diario**). Al entrar, la app regenera los asientos antes de leerlos, así que un libro desactualizado se repara solo. **No depende del período elegido arriba**: tiene su propio filtro **Desde / Hasta**. Con el filtro puesto, la **balanza de comprobación** y los **últimos asientos** muestran solo ese período, y el **balance general** que se muestra es el acotado a ese período; sin filtro, el balance y el diagnóstico son de todo el historial (son una foto del momento, no un flujo). Sin filtro, carga todos los asientos desde el inicio y sus cifras son históricas. Lo que tiene es:
+
+- **Balanza de comprobación:** muestra si el libro diario está balanceado (debe = haber). Si aparece «Descuadre», algo no cuadra y hay que revisarlo. Con el filtro por período puesto, la balanza es solo de ese período.
+- **Balance general (estado de situación):** activos (caja, inventario y cuentas por cobrar), pasivo (pagos por fuera de caja: gastos que alguien pagó por fuera de la caja y la tienda se los debe) y patrimonio (capital aportado, resultado histórico y retiros de ganancia), con la identidad activo = pasivo + patrimonio.
+- **Libro diario:** asientos automáticos de partida doble por cada movimiento (cada venta, compra, gasto, aporte o retiro genera su asiento). Los asientos **no se editan a mano**: se reconstruyen desde los datos. **Últimos asientos** muestra los 30 más recientes (del período filtrado, si hay filtro).
+- **Diagnóstico:** compara la caja, el inventario, el resultado neto y lo por cobrar según el libro con los saldos del sistema (incluye «Por cobrar (libro) vs suma de saldoPendiente de fiados»).
+
+> **Lo que el Libro Diario no tiene:** no hay apartados de «Estado de resultados» (sus cifras están en el Resumen del Cuadre por Período, arriba), ni de «Flujo de caja» (no existe ese reporte: las entradas y salidas de efectivo solo se ven reflejadas en el saldo de caja, el arqueo y los asientos), ni de «Cuentas por pagar» (la base guarda una tabla de pasivos con acreedor, monto y vencimiento, y la app avisa si una deuda vence, pero no hay ninguna pantalla para ver, crear o pagar deudas; el único pasivo del balance general son los pagos por fuera de caja).
+
 ## Reportes y contabilidad
 
 **Ruta:** **Más → Reportes**.
 
-La pantalla tiene seis tarjetas, en este orden: **Cuadre por Período**, **Arqueo de Caja**, **Cuadre por Turno** (solo si está activado en Ajustes → Ventas), **Cerrar Período**, **Historial de Cierres** y **Libro Diario**.
+La pantalla tiene cuatro tarjetas, en este orden: **Arqueo de Caja**, **Cuadre por Turno** (solo si está activado en Ajustes → Ventas), **Cerrar Período** e **Historial de Cierres**. El Cuadre por Período y el Libro Diario viven ahora en [Resúmenes](#resúmenes).
 
-### Período
-
-Arriba, en la tarjeta de Cuadre por Período, se elige el período del reporte: **Hoy, 7d, Mes, Mes ant, Año, Periodo actual** (desde la fecha de inicio del período hasta hoy) o cualquiera de los **períodos cerrados** anteriores. Ese período solo afecta al **Cuadre por Período** (resumen, cuadre por producto y reparto entre socios). **Al cambiar de período el cuadre se regenera solo** (también al cambiar las fechas a mano); el botón **Generar Cuadre** sigue ahí para regenerarlo cuando quieras. El **Libro Diario tiene su propio filtro por período** (ver abajo): no depende del período elegido aquí.
-
-### 1. Cuadre por Período
-
-- **Resumen:** el estado de resultados del período: ingresos, costos (COGS), ganancia bruta (con su margen), mermas, gastos operativos y ganancia neta (con su margen), además del número de ventas realizadas. (No hay un apartado aparte llamado «Estado de resultados»: estas son sus cifras, aquí en el Cuadre.)
-- **Cuadre por producto:** tabla consolidada con lo vendido de cada producto, **con desglose por costo y precio** (subfilas por lote), para ver de dónde sale cada cifra.
-- **Reparto entre socios:** cuánto le toca a cada socio de la ganancia neta del período, según su porcentaje.
-- **Exportar PDF:** genera un PDF profesional con jsPDF: página 1 con el resumen financiero, la situación y el reparto de socios, y páginas siguientes con la tabla consolidada. Todas las páginas llevan pie.
-
-### 2. Arqueo de Caja
+### 1. Arqueo de Caja
 
 Escribe el dinero real contado en caja y toca **Registrar arqueo**: la app calcula la diferencia contra el saldo del sistema (faltante o sobrante) y la guarda con fecha y nota opcional. Debajo quedan los **Últimos arqueos**. El detalle del arqueo está en [Caja y arqueos](#caja-y-arqueos).
 
-### 3. Cuadre por Turno
+### 2. Cuadre por Turno
 
 Un **turno** es un periodo de trabajo con apertura y cierre, pensado para cuando un empleado vende. La tarjeta solo aparece si está activado en **Ajustes → Ventas → Cuadre por turno** (apagado por defecto).
 
 1. **Abrir turno:** escribe el efectivo que hay en caja y, si quieres, quién vende. Solo puede haber un turno abierto a la vez.
 2. Mientras el turno está abierto, la tarjeta muestra en vivo las **ventas del turno** y el **efectivo esperado** (inicial + ventas).
 3. **Cerrar turno:** escribe el efectivo contado al cerrar. La app muestra la **diferencia** (contado − esperado): si falta es un faltante, si sobra es un sobrante. La diferencia queda guardada en el turno, con fecha y nota opcional.
-4. Debajo quedan los **Turnos cerrados**, con sus ventas, lo esperado, lo contado y la diferencia. Cada turno tiene el botón **Ver cuadre del turno**, que genera el Cuadre por Período de ese turno (apertura → cierre) con las mismas reglas.
+4. Debajo quedan los **Turnos cerrados**, con sus ventas, lo esperado, lo contado y la diferencia. Cada turno tiene el botón **Ver cuadre del turno**, que abre Resúmenes con el Cuadre por Período de ese turno (apertura → cierre) con las mismas reglas.
 
 > El cierre de turno **no mueve la caja ni genera asientos**: es solo un registro. Las ventas del turno ya se cuentan una vez por fecha en el cuadre y en el cierre de período, así que no se duplican. Si la diferencia hay que ajustarla en la caja, se hace con un **arqueo** (que sí registra el ajuste). Los turnos **no se sincronizan** entre dispositivos: viven solo en el teléfono donde se abrieron.
 
-### 4. Cerrar Período
+### 3. Cerrar Período
 
 1. En Reportes, tarjeta **Cerrar Período**, toca **Cerrar Período y Empezar Nuevo**.
 2. La app calcula el resumen completo del período (ventas, compras, gastos, mermas, ganancia) y lo guarda como **cierre**.
 3. El período actual se reinicia: la fecha de inicio pasa a ser hoy y las cifras del dashboard empiezan desde cero.
-4. Los cierres quedan guardados y se pueden consultar en la tarjeta **Historial de Cierres** y eligiendo ese período en el Cuadre por Período.
+4. Los cierres quedan guardados y se pueden consultar en la tarjeta **Historial de Cierres** y eligiendo ese período en el Cuadre por Período (en Resúmenes).
 
 > Cerrar el período no borra nada: ventas, compras y demás siguen en el historial. Solo marca el punto desde el que se cuentan las cifras del período actual. Si hay un turno abierto, la app avisa para que lo cierres antes y su cuadre quede en el historial del período.
 
-### 5. Historial de Cierres
+### 4. Historial de Cierres
 
 Lista los cierres anteriores con su período, ganancia, fecha de cierre y desglose (ventas, COGS, gastos y mermas).
-
-### 6. Libro Diario
-
-El Libro Diario **no depende del período elegido arriba**: tiene su propio filtro **Desde / Hasta**. Con el filtro puesto, la **balanza de comprobación** y los **últimos asientos** muestran solo ese período; el **balance general** y el **diagnóstico** son siempre de todo el historial (son una foto del momento, no un flujo). Sin filtro, carga todos los asientos desde el inicio y sus cifras son históricas. Lo que tiene es:
-
-- **Balanza de comprobación:** muestra si el libro diario está balanceado (debe = haber). Si aparece «Descuadre», algo no cuadra y hay que revisarlo. Con el filtro por período puesto, la balanza es solo de ese período.
-- **Balance general (estado de situación):** activos (caja, inventario y cuentas por cobrar), pasivo (pagos por fuera de caja: gastos que alguien pagó por fuera de la caja y la tienda se los debe) y patrimonio (capital aportado, resultado histórico y retiros de ganancia), con la identidad activo = pasivo + patrimonio.
-- **Libro diario:** asientos automáticos de partida doble por cada movimiento (cada venta, compra, gasto, aporte o retiro genera su asiento). Los asientos **no se editan a mano**: se reconstruyen desde los datos. **Últimos asientos** muestra los 30 más recientes (del período filtrado, si hay filtro).
-- **Diagnóstico:** compara la caja, el inventario y el resultado neto según el libro con los saldos del sistema.
-
-> **Lo que el Libro Diario no tiene:** no hay apartados de «Estado de resultados» (sus cifras están en el Resumen del Cuadre por Período, arriba), ni de «Flujo de caja» (no existe ese reporte: las entradas y salidas de efectivo solo se ven reflejadas en el saldo de caja, el arqueo y los asientos), ni de «Cuentas por pagar» (la base guarda una tabla de pasivos con acreedor, monto y vencimiento, y la app avisa si una deuda vence, pero no hay ninguna pantalla para ver, crear o pagar deudas; el único pasivo del balance general son los pagos por fuera de caja).
 
 ## Búsqueda global
 

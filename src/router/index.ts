@@ -18,6 +18,7 @@ const routes = [
   { path: '/gastos', name: 'gastos', component: () => import('../views/GastosView.vue') },
   { path: '/fiados', name: 'fiados', component: () => import('../views/FiadosView.vue') },
   { path: '/reportes', name: 'reportes', component: () => import('../views/ReportesView.vue') },
+  { path: '/resumenes', name: 'resumenes', component: () => import('../views/ResumenesView.vue') },
   { path: '/:pathMatch(.*)*', redirect: '/dashboard' },
 ];
 
@@ -31,7 +32,7 @@ const router = createRouter({
 
 /**
  * Modo empleado: solo se puede vender. Cualquier navegación a otra
- * sección (Dashboard, Compras, Inventario, Reportes, Socios, Gastos,
+ * sección (Dashboard, Compras, Inventario, Reportes, Resúmenes, Socios, Gastos,
  * Fiados) se desvía a Ventas. Es el respaldo del bloqueo visual
  * (BottomNav y header ocultan el resto): aunque se llegue por un enlace
  * profundo, un gesto o la búsqueda global, la ruta no se abre.

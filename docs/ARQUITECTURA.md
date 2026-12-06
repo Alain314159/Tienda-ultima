@@ -43,50 +43,51 @@ flowchart TB
 
 ## Estructura de `src/`
 
-| Carpeta / archivo | Qué hay |
-| --- | --- |
-| `App.vue`, `main.ts` | Shell de la app, service worker, botón back nativo. |
-| `db.ts` | Dexie tipado (`TiendaProDB`, versiones 1–12). Ver `MODELO-DATOS.md`. |
-| `stores/` | Un store Pinia por responsabilidad (ventas, compras, caja, socios…). |
-| `services/` | Lógica de dominio: FIFO (`fifo.ts`), libro diario (`libroDiario.ts`). |
-| `sync/` | Motor de sincronización, transportes (nube, WiFi), seguimiento de cambios, OTA. |
-| `views/`, `components/` | Pantallas y componentes Vue. |
-| `types/`, `constants.ts` | Interfaces de dominio y constantes globales. |
+| Carpeta / archivo        | Qué hay                                                                         |
+| ------------------------ | ------------------------------------------------------------------------------- |
+| `App.vue`, `main.ts`     | Shell de la app, service worker, botón back nativo.                             |
+| `db.ts`                  | Dexie tipado (`TiendaProDB`, versiones 1–12). Ver `MODELO-DATOS.md`.            |
+| `stores/`                | Un store Pinia por responsabilidad (ventas, compras, caja, socios…).            |
+| `services/`              | Lógica de dominio: FIFO (`fifo.ts`), libro diario (`libroDiario.ts`).           |
+| `sync/`                  | Motor de sincronización, transportes (nube, WiFi), seguimiento de cambios, OTA. |
+| `views/`, `components/`  | Pantallas y componentes Vue.                                                    |
+| `types/`, `constants.ts` | Interfaces de dominio y constantes globales.                                    |
 
 ## Rutas y vistas
 
-7 rutas (hash history, lazy loading), una vista por ruta:
+8 rutas (hash history, lazy loading), una vista por ruta:
 
-| Ruta | Vista | Sección |
-| --- | --- | --- |
-| `/dashboard` | `DashboardView.vue` | Inicio |
-| `/ventas` | `VentasView.vue` | Ventas |
-| `/compras` | `ComprasView.vue` | Compras |
-| `/inventario` | `InventarioView.vue` | Inventario, productos y lotes |
-| `/socios` | `SociosView.vue` | Socios, capital y repartos |
-| `/gastos` | `GastosView.vue` | Gastos operativos |
-| `/reportes` | `ReportesView.vue` | Reportes, contabilidad, cierres y arqueos |
+| Ruta          | Vista                | Sección                                      |
+| ------------- | -------------------- | -------------------------------------------- |
+| `/dashboard`  | `DashboardView.vue`  | Inicio                                       |
+| `/ventas`     | `VentasView.vue`     | Ventas                                       |
+| `/compras`    | `ComprasView.vue`    | Compras                                      |
+| `/inventario` | `InventarioView.vue` | Inventario, productos y lotes                |
+| `/socios`     | `SociosView.vue`     | Socios, capital y repartos                   |
+| `/gastos`     | `GastosView.vue`     | Gastos operativos                            |
+| `/reportes`   | `ReportesView.vue`   | Reportes, cierres y arqueos                  |
+| `/resumenes`  | `ResumenesView.vue`  | Resúmenes, cuadre por período y contabilidad |
 
-La barra inferior muestra Inicio, Ventas, Compras e Inventario; el resto vive en `SheetMas.vue` (botón **Más**): Gastos, Socios, Reportes, Compartir por WiFi, Nube y cuenta, Ajustes. La sección Productos ya no existe como ruta: su formulario, lista, búsqueda y filtros viven en Inventario (`InventarioView.vue`); la Merma / Ajuste salió de la vista y su código intacto espera destino en `MermaAjuste.vue` (decidido: Caja, hito Caja).
+La barra inferior muestra Inicio, Ventas, Compras e Inventario; el resto vive en `SheetMas.vue` (botón **Más**): Gastos, Socios, Resúmenes, Reportes, Compartir por WiFi, Nube y cuenta, Ajustes. La sección Productos ya no existe como ruta: su formulario, lista, búsqueda y filtros viven en Inventario (`InventarioView.vue`); la Merma / Ajuste salió de la vista y su código intacto espera destino en `MermaAjuste.vue` (decidido: Caja, hito Caja).
 
 ## Stores principales
 
-| Store | Responsabilidad |
-| --- | --- |
-| `useConfigStore` | Configuración (`cfg`): tema, PIN, nombre, umbrales, período |
-| `useProductosStore` / `useLotesStore` | Catálogo y lotes |
-| `useVentasStore` | Ventas, anulaciones, FIFO (vía `services/fifo.ts`) |
-| `useComprasStore` | Compras y creación de lotes |
-| `useAjustesStore` | Mermas y sobrantes |
-| `useCajaStore` | Movimientos de caja y arqueos |
-| `useCapitalStore` | Capital, retiros, socios y repartos |
-| `useGastosStore` | Gastos operativos |
-| `useCierresStore` | Cierres de período y cifras del período |
-| `useBackupStore` | Exportar/importar, autosave, restaurar |
-| `useNubeStore` | Estado de sync en la nube (`al-dia`, `sincronizando`, `error`, `sin-sesion`, `sin-sincronizar`) |
-| `useNotificacionesStore` | Avisos: stock bajo, arqueo, anomalías, cierre, respaldo |
-| `useInsightsStore` | Recomendaciones y anomalías del dashboard |
-| `useUIStore` | Modales, confirm/prompt, PIN |
+| Store                                 | Responsabilidad                                                                                 |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `useConfigStore`                      | Configuración (`cfg`): tema, PIN, nombre, umbrales, período                                     |
+| `useProductosStore` / `useLotesStore` | Catálogo y lotes                                                                                |
+| `useVentasStore`                      | Ventas, anulaciones, FIFO (vía `services/fifo.ts`)                                              |
+| `useComprasStore`                     | Compras y creación de lotes                                                                     |
+| `useAjustesStore`                     | Mermas y sobrantes                                                                              |
+| `useCajaStore`                        | Movimientos de caja y arqueos                                                                   |
+| `useCapitalStore`                     | Capital, retiros, socios y repartos                                                             |
+| `useGastosStore`                      | Gastos operativos                                                                               |
+| `useCierresStore`                     | Cierres de período y cifras del período                                                         |
+| `useBackupStore`                      | Exportar/importar, autosave, restaurar                                                          |
+| `useNubeStore`                        | Estado de sync en la nube (`al-dia`, `sincronizando`, `error`, `sin-sesion`, `sin-sincronizar`) |
+| `useNotificacionesStore`              | Avisos: stock bajo, arqueo, anomalías, cierre, respaldo                                         |
+| `useInsightsStore`                    | Recomendaciones y anomalías del dashboard                                                       |
+| `useUIStore`                          | Modales, confirm/prompt, PIN                                                                    |
 
 ## Flujo de un dato, de punta a punta
 

@@ -19,6 +19,9 @@
         <button class="sheet-btn" :class="{ activo: sec === 'socios' }" @click="$emit('ir', 'socios')">
           <icon name="users" :size="22"></icon>Socios
         </button>
+        <button class="sheet-btn" :class="{ activo: sec === 'resumenes' }" @click="$emit('ir', 'resumenes')">
+          <icon name="chart" :size="22"></icon>Resúmenes
+        </button>
         <button class="sheet-btn" :class="{ activo: sec === 'reportes' }" @click="$emit('ir', 'reportes')">
           <icon name="file" :size="22"></icon>Reportes
         </button>
