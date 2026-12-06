@@ -5,7 +5,17 @@
  */
 import { ref, reactive } from 'vue';
 import { n, m, q } from '../utils/numero';
-import { hoyLocal, diaLocal, fechaLocal, crearEnPeriodo, fechaLocalHaceDias, inicioMesActual, inicioAnioActual, mesAnteriorRango, ahoraISO } from '../utils/fecha';
+import {
+  hoyLocal,
+  diaLocal,
+  fechaLocal,
+  crearEnPeriodo,
+  fechaLocalHaceDias,
+  inicioMesActual,
+  inicioAnioActual,
+  mesAnteriorRango,
+  ahoraISO,
+} from '../utils/fecha';
 import type { Cierre, ResultadoCuadre, SubfilaCuadre, Turno } from '../types';
 import { useConfigStore } from '../stores/useConfigStore';
 import { useVentasStore } from '../stores/useVentasStore';
@@ -16,6 +26,7 @@ import { useLotesStore } from '../stores/useLotesStore';
 import { useProductosStore } from '../stores/useProductosStore';
 import { useCajaStore } from '../stores/useCajaStore';
 import { useCapitalStore } from '../stores/useCapitalStore';
+import { useCierresStore } from '../stores/useCierresStore';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
 import { generarPDFCuadre as exportarPDF } from '../services/pdf';
@@ -30,6 +41,7 @@ export function useCuadre() {
   const productosStore = useProductosStore();
   const cajaStore = useCajaStore();
   const capitalStore = useCapitalStore();
+  const cierresStore = useCierresStore();
 
   const rep = reactive<{
     fechaInicio: string;
@@ -202,9 +214,7 @@ export function useCuadre() {
     const cp = comprasStore.compras.filter((c) => !c.anulada && enRango(c.fecha));
     const gp = ajustesStore.ajustes.filter((a) => a.cantidad < 0 && enRango(a.fecha));
 
-    const gastosTotal = m(
-      gastosStore.gastos.filter((g) => enRango(g.fecha)).reduce((s, g) => s + n(g.monto), 0)
-    );
+    const gastosTotal = m(gastosStore.gastos.filter((g) => enRango(g.fecha)).reduce((s, g) => s + n(g.monto), 0));
 
     const ing = m(vp.reduce((s, v) => s + n(v.total), 0));
     // Los ítems anulados se revierten en los lotes: el COGS real excluye su costo
@@ -217,16 +227,55 @@ export function useCuadre() {
     // Agrupar ventas por (producto, costo, precio)
     const ventasPorClave: Record<
       string,
-      { productoId: string; costo: number; precio: number; cantVend: number; ingresos: number; costoTotal: number }
+      {
+        productoId: string;
+        costo: number;
+        precio: number;
+        cantVend: number;
+        ingresos: number;
+        costoTotal: number;
+        sinDesglose: boolean;
+      }
     > = {};
     vp.forEach((v) => {
       v.items.forEach((it) => {
         if (it.anulado) return; // ítem anulado: ni cantidad ni ingreso ni costo
-        if (!it.lotesUsados) return;
+        const usos = it.lotesUsados || [];
+        // Comparar con m() en ambos lados: la suma de cantidades FIFO
+        // acumula polvo flotante (0.1 + 0.2) y un !== crudo marcaría
+        // "sin desglose" ventas con el desglose correcto.
+        const sumaUsos = m(usos.reduce((s, u) => s + n(u.cantidad), 0));
+        if (usos.length === 0 || sumaUsos !== m(n(it.cantidad))) {
+          // E5 (lote C2): el ítem no trae lotesUsados (venta vieja, o
+          // ítem sin FIFO) o sus cantidades no suman it.cantidad: antes
+          // la venta DESAPARECÍA de las filas por producto (pero seguía
+          // en la cabecera del P&G). Se usa el ítem mismo — it.costo es
+          // el costo TOTAL de la línea e it.precio el unitario — y la
+          // subfila queda marcada "sin desglose FIFO".
+          const costoUnit = n(it.cantidad) > 0 ? m(n(it.costo) / n(it.cantidad)) : 0;
+          // La clave distingue la fuente (E5): un ítem sin desglose y uno
+          // con FIFO del mismo (costo, precio) son DOS subfilas — si se
+          // fusionaran, la marca "sin desglose" mentiría sobre la parte FIFO.
+          const key = it.productoId + '|' + costoUnit + '|' + n(it.precio) + '|sin';
+          if (!ventasPorClave[key])
+            ventasPorClave[key] = {
+              productoId: it.productoId,
+              costo: costoUnit,
+              precio: n(it.precio),
+              cantVend: 0,
+              ingresos: 0,
+              costoTotal: 0,
+              sinDesglose: true,
+            };
+          ventasPorClave[key].cantVend += n(it.cantidad);
+          ventasPorClave[key].ingresos += n(it.precio) * n(it.cantidad);
+          ventasPorClave[key].costoTotal += n(it.costo);
+          return;
+        }
         it.lotesUsados.forEach((u) => {
           const costo = n(u.costo);
           const precio = n(it.precio);
-          const key = it.productoId + '|' + costo + '|' + precio;
+          const key = it.productoId + '|' + costo + '|' + precio + '|fifo';
           if (!ventasPorClave[key])
             ventasPorClave[key] = {
               productoId: it.productoId,
@@ -235,6 +284,7 @@ export function useCuadre() {
               cantVend: 0,
               ingresos: 0,
               costoTotal: 0,
+              sinDesglose: false,
             };
           ventasPorClave[key].cantVend += n(u.cantidad);
           ventasPorClave[key].ingresos += n(it.precio) * n(u.cantidad);
@@ -268,7 +318,13 @@ export function useCuadre() {
         const claves = new Set<string>();
         Object.keys(ventasPorClave).forEach((k) => {
           if (ventasPorClave[k].productoId === prodId)
-            claves.add(ventasPorClave[k].costo + '|' + ventasPorClave[k].precio);
+            claves.add(
+              ventasPorClave[k].costo +
+                '|' +
+                ventasPorClave[k].precio +
+                '|' +
+                (ventasPorClave[k].sinDesglose ? 'sin' : 'fifo')
+            );
         });
         Object.keys(stockPorProdCosto).forEach((k) => {
           if (!k.startsWith(prodId + '|')) return;
@@ -285,8 +341,17 @@ export function useCuadre() {
         claves.forEach((ck) => {
           const partes = ck.split('|');
           const costo = n(partes[0]);
-          const precio = partes[1] === 'stock' ? null : n(partes[1]);
-          const v = ventasPorClave[prodId + '|' + costo + '|' + precio] || { cantVend: 0, ingresos: 0, costoTotal: 0 };
+          const esStock = partes[1] === 'stock';
+          const precio = esStock ? null : n(partes[1]);
+          const sinDesglose = !esStock && partes[2] === 'sin';
+          const v = esStock
+            ? { cantVend: 0, ingresos: 0, costoTotal: 0, sinDesglose: false }
+            : ventasPorClave[prodId + '|' + costo + '|' + precio + '|' + (sinDesglose ? 'sin' : 'fifo')] || {
+                cantVend: 0,
+                ingresos: 0,
+                costoTotal: 0,
+                sinDesglose: false,
+              };
           const c = comprasPorProdCosto[prodId + '|' + costo] || { cant: 0, total: 0 };
           const stock = stockPorProdCosto[prodId + '|' + costo] || 0;
           subfilas.push({
@@ -299,14 +364,33 @@ export function useCuadre() {
             ganancia: m(v.ingresos - v.costoTotal),
             stockActual: q(stock),
             valorActual: m(stock * costo),
+            sinDesglose: v.sinDesglose,
           });
         });
         subfilas.sort((a, b) => {
           if (a.costo !== b.costo) return a.costo - b.costo;
           if (a.precio === null && b.precio !== null) return 1;
           if (a.precio !== null && b.precio === null) return -1;
-          return (a.precio || 0) - (b.precio || 0);
+          if ((a.precio || 0) !== (b.precio || 0)) return (a.precio || 0) - (b.precio || 0);
+          // Mismo (costo, precio): la subfila con desglose FIFO primero.
+          return (a.sinDesglose ? 1 : 0) - (b.sinDesglose ? 1 : 0);
         });
+        // El stock pertenece al (producto, costo), no a cada subfila: un
+        // mismo costo vendido a dos precios —o con y sin desglose FIFO
+        // (E5)— generaba dos subfilas con el mismo stock y el total del
+        // producto lo contaba dos veces. Solo la primera subfila de cada
+        // costo lleva el stock; las demás, 0.
+        {
+          const visto = new Set<number>();
+          subfilas.forEach((sf) => {
+            if (visto.has(sf.costo)) {
+              sf.stockActual = 0;
+              sf.valorActual = 0;
+            } else {
+              visto.add(sf.costo);
+            }
+          });
+        }
 
         const comprasProdCant = m(
           Object.keys(comprasPorProdCosto)
@@ -358,6 +442,21 @@ export function useCuadre() {
       totales[key] = m(totales[key]);
     });
 
+    // E6 (lote C2): el stock por producto es el ACTUAL (se calcula de los
+    // lotes de hoy), no el del período. En un cuadre histórico (el rango
+    // ya terminó) ese stock no pertenece al período: se excluye de los
+    // totales. Si el rango es un período cerrado, el cierre guardó su
+    // valorInventario y ese es el que vale (los inputs manuales ponen
+    // periodoActivo a null, así que un rango editado a mano no hereda el
+    // valor de ningún cierre).
+    const esHistorico = rep.fechaFin < hoyLocal();
+    const cierre = rep.periodoActivo ? cierresStore.cierres.find((c) => c.id === rep.periodoActivo) : undefined;
+    const valorInventarioCierre = cierre?.valorInventario ?? null;
+    if (esHistorico) {
+      totales.stockFinal = 0;
+      totales.valorInv = valorInventarioCierre != null ? m(valorInventarioCierre) : 0;
+    }
+
     rep.resultado = {
       ingresos: ing,
       cogs,
@@ -370,6 +469,8 @@ export function useCuadre() {
       margenN: ing > 0 ? ((neta / ing) * 100).toFixed(2) : '0.00',
       cuadre,
       totales,
+      esHistorico,
+      valorInventarioCierre,
       _fechaI: rep.fechaInicio,
       _fechaF: rep.fechaFin,
     };

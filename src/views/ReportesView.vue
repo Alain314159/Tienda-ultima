@@ -150,8 +150,8 @@
                 <th>Ingresos</th>
                 <th>Costo</th>
                 <th>Ganancia</th>
-                <th>Stock</th>
-                <th>Valor</th>
+                <th>Stock actual</th>
+                <th>Valor actual</th>
               </tr>
             </thead>
             <tbody>
@@ -177,6 +177,7 @@
                     </span>
                     <b>{{ r.nombre }}</b>
                     <span v-if="r.subfilas.length > 1" class="badge-lotes">{{ r.subfilas.length }} lotes</span>
+                    <span v-if="r.subfilas.some((x) => x.sinDesglose)" class="badge-lotes">sin desglose FIFO</span>
                   </td>
                   <td>{{ fmtCant(r.compras) }}</td>
                   <td>{{ fmt(r.costoCompra) }}</td>
@@ -194,7 +195,7 @@
                   <tr v-for="(sf, i) in r.subfilas" :key="r.id + '_' + i" class="sub-row">
                     <td class="sub-lote-cell">
                       <span class="sub-arrow">└</span>
-                      <span class="sub-num">Lote {{ i + 1 }}</span>
+                      <span class="sub-num">{{ sf.sinDesglose ? 'Sin desglose FIFO' : 'Lote ' + (i + 1) }}</span>
                       <span class="sub-fechas"
                         >{{ fmt(sf.costo) }}<span v-if="sf.precio !== null"> → {{ fmt(sf.precio) }}</span
                         ><span v-else class="sub-sin-venta"> · sin ventas</span></span
@@ -223,11 +224,29 @@
                 <td :class="rep.resultado.totales.ganancia >= 0 ? 'pos' : 'neg'">
                   {{ fmt(rep.resultado.totales.ganancia) }}
                 </td>
-                <td>{{ fmtCant(rep.resultado.totales.stockFinal) }}</td>
-                <td>{{ fmt(rep.resultado.totales.valorInv) }}</td>
+                <!-- E6: en un cuadre histórico el stock actual no pertenece al
+                     período y no se suma en los totales (—); el valor del
+                     inventario solo entra si es el guardado en el cierre. -->
+                <td>{{ rep.resultado.esHistorico ? '—' : fmtCant(rep.resultado.totales.stockFinal) }}</td>
+                <td>
+                  {{
+                    rep.resultado.esHistorico && rep.resultado.valorInventarioCierre === null
+                      ? '—'
+                      : fmt(rep.resultado.totales.valorInv)
+                  }}
+                </td>
               </tr>
             </tbody>
           </table>
+        </div>
+        <div v-if="rep.resultado.esHistorico" class="det" style="font-size: 0.75rem; margin-top: 0.4rem">
+          Stock actual (no del período): el stock y el valor por producto son los de hoy, no los del período.
+          <span v-if="rep.resultado.valorInventarioCierre !== null">
+            El valor del inventario del total es el guardado en el cierre ({{
+              fmt(rep.resultado.valorInventarioCierre)
+            }}).
+          </span>
+          <span v-else>En los totales no se incluyen.</span>
         </div>
 
         <!-- Botón PDF (reemplaza CSV y Compartir) -->
@@ -264,11 +283,25 @@
       <div class="grid2" style="margin-top: 0.4rem">
         <div>
           <label class="fld-label" for="arqueo-fisico">Contado físico en caja</label>
-          <input id="arqueo-fisico" v-model="arqueoForm.fisico" type="text" inputmode="decimal" placeholder="Contado físico en caja" />
+          <input
+            id="arqueo-fisico"
+            v-model="arqueoForm.fisico"
+            type="text"
+            inputmode="decimal"
+            placeholder="Contado físico en caja"
+          />
         </div>
         <div>
           <label class="fld-label" for="arqueo-nota">Nota (opcional)</label>
-          <input id="arqueo-nota" v-model="arqueoForm.nota" type="text" placeholder="Nota (opcional)" maxlength="80" autocorrect="on" autocapitalize="sentences" />
+          <input
+            id="arqueo-nota"
+            v-model="arqueoForm.nota"
+            type="text"
+            placeholder="Nota (opcional)"
+            maxlength="80"
+            autocorrect="on"
+            autocapitalize="sentences"
+          />
         </div>
       </div>
       <div v-if="arqueoDiff !== null" class="row" style="margin-top: 0.4rem">
@@ -420,41 +453,41 @@
         <div v-if="libro.asientosFiltrados.length === 0" class="empty">Sin movimientos en ese período</div>
         <!-- Balanza de comprobación -->
         <div v-if="libro.asientosFiltrados.length > 0">
-        <h3 class="card-title" style="margin-top: 0">
-          <icon name="chart" :size="16"></icon> Balanza de comprobación
-        </h3>
-        <div style="overflow-x: auto">
-          <table class="cuadre-table">
-            <thead>
-              <tr>
-                <th>Cuenta</th>
-                <th>Debe</th>
-                <th>Haber</th>
-                <th>Saldo</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="f in libro.balanza" :key="f.cuenta">
-                <td>
-                  <b>{{ f.cuenta }}</b>
-                </td>
-                <td>{{ fmt(f.debe) }}</td>
-                <td>{{ fmt(f.haber) }}</td>
-                <td :class="f.saldo >= 0 ? 'pos' : 'neg'">
-                  <b>{{ fmt(f.saldo) }}</b>
-                </td>
-              </tr>
-              <tr class="total-row">
-                <td>TOTAL</td>
-                <td>{{ fmt(libro.totalDebe) }}</td>
-                <td>{{ fmt(libro.totalHaber) }}</td>
-                <td :class="libro.balanceado ? 'pos' : 'neg'">
-                  {{ libro.balanceado ? '✓ Balanceado' : '✗ Descuadre' }}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+          <h3 class="card-title" style="margin-top: 0">
+            <icon name="chart" :size="16"></icon> Balanza de comprobación
+          </h3>
+          <div style="overflow-x: auto">
+            <table class="cuadre-table">
+              <thead>
+                <tr>
+                  <th>Cuenta</th>
+                  <th>Debe</th>
+                  <th>Haber</th>
+                  <th>Saldo</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="f in libro.balanza" :key="f.cuenta">
+                  <td>
+                    <b>{{ f.cuenta }}</b>
+                  </td>
+                  <td>{{ fmt(f.debe) }}</td>
+                  <td>{{ fmt(f.haber) }}</td>
+                  <td :class="f.saldo >= 0 ? 'pos' : 'neg'">
+                    <b>{{ fmt(f.saldo) }}</b>
+                  </td>
+                </tr>
+                <tr class="total-row">
+                  <td>TOTAL</td>
+                  <td>{{ fmt(libro.totalDebe) }}</td>
+                  <td>{{ fmt(libro.totalHaber) }}</td>
+                  <td :class="libro.balanceado ? 'pos' : 'neg'">
+                    {{ libro.balanceado ? '✓ Balanceado' : '✗ Descuadre' }}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </div>
 
         <!-- Balance general (estado de situación) -->
@@ -541,23 +574,22 @@
 
         <!-- Últimos asientos -->
         <div v-if="libro.ultimos.length > 0">
-        <h3 class="card-title" style="margin-top: 0.8rem"><icon name="list" :size="16"></icon> Últimos asientos</h3>
-        <div v-for="a in libro.ultimos" :key="a.id" class="item">
-          <div style="display: flex; justify-content: space-between; gap: 0.5rem; align-items: center">
-            <div>
-              <div class="nm">{{ a.concepto }}</div>
-              <div class="det" style="font-size: 0.7rem">
-                {{ fmtFecha(a.fecha) }} · {{ a.cuentaDebe }} ← {{ a.cuentaHaber }}
+          <h3 class="card-title" style="margin-top: 0.8rem"><icon name="list" :size="16"></icon> Últimos asientos</h3>
+          <div v-for="a in libro.ultimos" :key="a.id" class="item">
+            <div style="display: flex; justify-content: space-between; gap: 0.5rem; align-items: center">
+              <div>
+                <div class="nm">{{ a.concepto }}</div>
+                <div class="det" style="font-size: 0.7rem">
+                  {{ fmtFecha(a.fecha) }} · {{ a.cuentaDebe }} ← {{ a.cuentaHaber }}
+                </div>
               </div>
+              <b>{{ fmt(a.monto) }}</b>
             </div>
-            <b>{{ fmt(a.monto) }}</b>
           </div>
-        </div>
         </div>
       </template>
     </div>
-
-      </section>
+  </section>
 </template>
 
 <script setup lang="ts">
@@ -834,7 +866,7 @@ async function generarPDFCuadre() {
       /failed to fetch|dynamically imported|loading chunk|networkerror|failed to load/i.test(msg)
         ? 'No se pudo cargar el generador de PDF: revisa la conexión y reintenta (la primera vez necesita internet)'
         : msg,
-      TOAST.BAD,
+      TOAST.BAD
     );
   } finally {
     generandoPDF.value = false;

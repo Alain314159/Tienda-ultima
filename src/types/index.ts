@@ -440,6 +440,12 @@ export interface SubfilaCuadre {
   ganancia: number;
   stockActual: number;
   valorActual: number;
+  /**
+   * Sin desglose FIFO (E5, lote C2): el ítem no traía lotesUsados (o sus
+   * cantidades no sumaban it.cantidad) y la subfila se armó con el ítem
+   * mismo; no es el desglose por lotes de una venta.
+   */
+  sinDesglose?: boolean;
 }
 
 export interface FilaCuadre {
@@ -477,6 +483,16 @@ export interface ResultadoCuadre {
     stockFinal: number;
     valorInv: number;
   };
+  /**
+   * E6 (lote C2): el cuadre es de un rango que ya terminó (fechaFin
+   * anterior a hoy). El stock por producto es el ACTUAL, no el del
+   * período: en los totales se excluye (stockFinal y valorInv en 0),
+   * salvo que el rango sea un período cerrado, en cuyo caso valorInv es
+   * el valorInventario guardado en el cierre.
+   */
+  esHistorico: boolean;
+  /** Valor del inventario guardado en el cierre (null si no es un cierre). */
+  valorInventarioCierre: number | null;
   _fechaI: string;
   _fechaF: string;
 }
