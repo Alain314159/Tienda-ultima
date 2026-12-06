@@ -6,6 +6,7 @@ import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import type { Producto } from '../types';
 import { n, stockMinEfectivo } from '../utils/numero';
+import { normalizarNombreProducto } from '../utils/nombre';
 import { fmtCant } from '../utils/formato';
 import { P, genId } from '../utils/id';
 import { db } from '../db';
@@ -25,8 +26,11 @@ export const useProductosStore = defineStore('productos', () => {
   const productos = ref<Producto[]>([]);
   const busqProd = ref('');
   const mostrarArchivados = ref(false);
-  // Filtro de stock compartido entre vistas (dashboard lo activa)
-  const filtroStock = ref<'agotados' | 'bajos' | null>(null);
+  // Filtro de stock compartido entre vistas (dashboard lo activa):
+  // 'todos' (por defecto: NO oculta los de stock 0, un producto recién
+  // creado parecía "alta fallida" y llevaba a re-agregarlo y duplicarlo),
+  // 'con-existencia', 'agotados' o 'bajos'. null = sin filtro (como 'todos').
+  const filtroStock = ref<'todos' | 'con-existencia' | 'agotados' | 'bajos' | null>(null);
 
   // ===== STORES DEPENDIENTES =====
   const lotesStore = useLotesStore();
@@ -62,6 +66,7 @@ export const useProductosStore = defineStore('productos', () => {
         )
       )
         return false;
+      if (filtroStock.value === 'con-existencia' && (stockMap[p.id] || 0) <= 0.001) return false;
       if (filtroStock.value === 'agotados' && (stockMap[p.id] || 0) > 0.001) return false;
       if (filtroStock.value === 'bajos') {
         const s = stockMap[p.id] || 0;
@@ -162,9 +167,13 @@ export const useProductosStore = defineStore('productos', () => {
     const { productoSchema, validar } = await import('../schemas/index');
     const v = validar(productoSchema, producto);
     if (!v.ok) throw new Error(v.error);
+    // Normalización del nombre al guardar: primera letra en mayúscula,
+    // resto en minúscula («aCEITE» → «Aceite»). Se normaliza ANTES del
+    // anti-duplicados, así «YOGUR» y «yogur» comparan igual que antes.
+    const nombreNormalizado = normalizarNombreProducto(v.data.nombre);
     try {
       // Anti-duplicados (comportamiento del monolito original)
-      const nombre = v.data.nombre.trim().toLowerCase();
+      const nombre = nombreNormalizado.toLowerCase();
       const dup = productos.value.find(
         (x) => x.nombre.toLowerCase() === nombre && x.id !== producto.editId && !x.archivado
       );
@@ -176,7 +185,7 @@ export const useProductosStore = defineStore('productos', () => {
         if (!original) throw new Error('Producto no encontrado');
         await P(db.productos, {
           ...original,
-          nombre: v.data.nombre,
+          nombre: nombreNormalizado,
           precio: v.data.precio,
           stockMinimo: v.data.stockMin,
           // unidad SE SOBRESCRIBE (vaciarla debe borrarla: el "|| original.unidad"
@@ -188,7 +197,7 @@ export const useProductosStore = defineStore('productos', () => {
         // Alta: genera id (la tabla no usa autoincrement)
         await P(db.productos, {
           id: genId('p'),
-          nombre: v.data.nombre,
+          nombre: nombreNormalizado,
           precio: v.data.precio,
           stockMinimo: v.data.stockMin,
           unidad: v.data.unidad,
@@ -210,9 +219,9 @@ export const useProductosStore = defineStore('productos', () => {
     busqProd.value = termino;
   }
 
-  /** Activa el filtro de stock ('agotados' | 'bajos' | null). */
+  /** Activa el filtro de stock ('todos' | 'con-existencia' | 'agotados' | 'bajos' | null). */
   function setFiltroStock(filtro: string) {
-    filtroStock.value = (filtro || null) as 'agotados' | 'bajos' | null;
+    filtroStock.value = (filtro || null) as 'todos' | 'con-existencia' | 'agotados' | 'bajos' | null;
   }
 
   /** Limpia el filtro de stock. */
