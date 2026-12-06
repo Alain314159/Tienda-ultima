@@ -8,6 +8,7 @@ import type { Gasto } from '../types';
 import { n, m } from '../utils/numero';
 import { db } from '../db';
 import { crearEnPeriodo } from '../utils/fecha';
+import { assertFechaEnPeriodoActual } from '../utils/periodo';
 import { useConfigStore } from './useConfigStore';
 import { crearCargaPerezosa } from './cargaPerezosa';
 
@@ -79,11 +80,24 @@ export const useGastosStore = defineStore('gastos', () => {
   }
 
   /**
+   * E3 (lote C2): lanza si la fecha pertenece a un período cerrado. La
+   * escritura de gastos vive en GastosView (sin acción en este store), así
+   * que la vista llama a este guard antes de guardar; el store es la
+   * barrera, no solo el formulario.
+   */
+  function assertFechaEnPeriodo(fecha: string) {
+    assertFechaEnPeriodoActual(fecha, configStore.periodoInicio);
+  }
+
+  /**
    * Elimina un gasto
    */
   async function eliminarGasto(gastoId: string) {
     try {
       const gasto = gastos.value.find((x) => x.id === gastoId);
+      // E3 (lote C2): borrar un gasto de un período cerrado también es
+      // reescribir historia cerrada.
+      if (gasto) assertFechaEnPeriodo(gasto.fecha);
       // El espejo en movCaja debe morir con el gasto: si sobrevive, saldoCaja
       // lo sigue restando mientras el libro diario lo excluye (movIdsDeGastos
       // solo contiene gastos vivos) → descuadre permanente libro vs sistema.
@@ -109,6 +123,7 @@ export const useGastosStore = defineStore('gastos', () => {
     gastosTotalAcumulado,
     gastosOpPeriodo,
     gastosPorCategoria,
+    assertFechaEnPeriodo,
     cargarGastos,
     cargado: cargaGastos.cargado,
     asegurarGastos: cargaGastos.asegurar,

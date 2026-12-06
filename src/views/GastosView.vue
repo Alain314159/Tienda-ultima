@@ -14,7 +14,7 @@
       <div class="grid2">
         <div>
           <label class="fld-label" for="gasto-fecha">Fecha</label>
-          <input id="gasto-fecha" v-model="gastoForm.fecha" type="date" />
+          <input id="gasto-fecha" v-model="gastoForm.fecha" type="date" :min="fechaMinGasto" />
         </div>
         <div>
           <label class="fld-label" for="gasto-categoria">Categoría</label>
@@ -37,7 +37,14 @@
       <div class="grid2">
         <div>
           <label class="fld-label" for="gasto-monto">Monto</label>
-          <input id="gasto-monto" v-model="gastoForm.monto" type="number" inputmode="decimal" step="0.01" placeholder="Monto" />
+          <input
+            id="gasto-monto"
+            v-model="gastoForm.monto"
+            type="number"
+            inputmode="decimal"
+            step="0.01"
+            placeholder="Monto"
+          />
         </div>
         <div>
           <label class="fld-label" for="gasto-metodo">Método de pago</label>
@@ -47,7 +54,15 @@
         </div>
       </div>
       <label class="fld-label" for="gasto-nota">Nota (opcional)</label>
-      <input id="gasto-nota" v-model="gastoForm.nota" type="text" maxlength="300" placeholder="Nota (opcional)" autocorrect="on" autocapitalize="sentences" />
+      <input
+        id="gasto-nota"
+        v-model="gastoForm.nota"
+        type="text"
+        maxlength="300"
+        placeholder="Nota (opcional)"
+        autocorrect="on"
+        autocapitalize="sentences"
+      />
       <div class="set-row">
         <span class="lbl"><icon name="wallet" :size="18"></icon> Sale de caja</span>
         <label class="switch">
@@ -168,6 +183,10 @@ onMounted(() => {
 const mutColor = computed(() => (configStore.tema === 'dark' ? '#94a3b8' : '#6b7280'));
 const txtColor = computed(() => (configStore.tema === 'dark' ? '#f1f5f9' : '#111827'));
 
+/** E3 (lote C2): el selector de fecha no ofrece días de períodos cerrados
+ *  (el guard del store es la barrera; esto es solo no ofrecerlo). */
+const fechaMinGasto = computed(() => fechaLocal(configStore.cfg.periodoInicio));
+
 // ===== FORMULARIO DE GASTO (local a la vista) =====
 const gastoForm = ref<{
   editId: string;
@@ -224,97 +243,104 @@ async function guardarGasto() {
   let movIdAntes: string | null = null;
   let movIdDespues: string | null = null;
   try {
-  if (f.editId) {
-    const o = gastosStore.gastos.find((x) => x.id === f.editId);
-    if (!o) return;
-    gastoId = o.id;
-    movIdAntes = o.movId || null;
-    movIdDespues = o.movId || null;
-    await db.transaction('rw', db.gastos, db.movCaja, db.cambios, async () => {
-      let movId: string | null = o.movId || null;
-      if (f.saleDeCaja && movId) {
-        await P(db.movCaja, {
-          id: movId,
+    if (f.editId) {
+      const o = gastosStore.gastos.find((x) => x.id === f.editId);
+      if (!o) return;
+      // E3 (lote C2): ni editar un gasto cerrado ni moverlo a una fecha cerrada.
+      gastosStore.assertFechaEnPeriodo(o.fecha);
+      gastosStore.assertFechaEnPeriodo(fechaISO);
+      gastoId = o.id;
+      movIdAntes = o.movId || null;
+      movIdDespues = o.movId || null;
+      await db.transaction('rw', db.gastos, db.movCaja, db.cambios, async () => {
+        let movId: string | null = o.movId || null;
+        if (f.saleDeCaja && movId) {
+          await P(db.movCaja, {
+            id: movId,
+            fecha: fechaISO,
+            tipo: 'egreso',
+            monto,
+            concepto: 'Gasto: ' + categoria + ' - ' + concepto,
+            nota: f.nota || '',
+          });
+        } else if (f.saleDeCaja && !movId) {
+          movId = genId('mc');
+          await P(db.movCaja, {
+            id: movId,
+            fecha: fechaISO,
+            tipo: 'egreso',
+            monto,
+            concepto: 'Gasto: ' + categoria + ' - ' + concepto,
+            nota: f.nota || '',
+          });
+        } else if (!f.saleDeCaja && movId) {
+          await db.movCaja.delete(movId);
+          movId = null;
+        }
+        movIdDespues = movId;
+        await P(db.gastos, {
+          id: o.id,
           fecha: fechaISO,
-          tipo: 'egreso',
+          categoria,
+          concepto,
           monto,
-          concepto: 'Gasto: ' + categoria + ' - ' + concepto,
           nota: f.nota || '',
+          metodoPago: f.metodoPago,
+          saleDeCaja: !!f.saleDeCaja,
+          movId,
         });
-      } else if (f.saleDeCaja && !movId) {
-        movId = genId('mc');
-        await P(db.movCaja, {
-          id: movId,
+      });
+      toastMsg('Gasto actualizado');
+    } else {
+      // E3 (lote C2): un gasto con fecha en período cerrado se rechaza.
+      gastosStore.assertFechaEnPeriodo(fechaISO);
+      const id = genId('g');
+      gastoId = id;
+      let movId: string | null = null;
+      await db.transaction('rw', db.gastos, db.movCaja, db.cambios, async () => {
+        if (f.saleDeCaja) {
+          movId = genId('mc');
+          await P(db.movCaja, {
+            id: movId,
+            fecha: fechaISO,
+            tipo: 'egreso',
+            monto,
+            concepto: 'Gasto: ' + categoria + ' - ' + concepto,
+            nota: f.nota || '',
+          });
+        }
+        await P(db.gastos, {
+          id,
           fecha: fechaISO,
-          tipo: 'egreso',
+          categoria,
+          concepto,
           monto,
-          concepto: 'Gasto: ' + categoria + ' - ' + concepto,
           nota: f.nota || '',
+          metodoPago: f.metodoPago,
+          saleDeCaja: !!f.saleDeCaja,
+          movId,
         });
-      } else if (!f.saleDeCaja && movId) {
-        await db.movCaja.delete(movId);
-        movId = null;
-      }
+      });
       movIdDespues = movId;
-      await P(db.gastos, {
-        id: o.id,
-        fecha: fechaISO,
-        categoria,
-        concepto,
-        monto,
-        nota: f.nota || '',
-        metodoPago: f.metodoPago,
-        saleDeCaja: !!f.saleDeCaja,
-        movId,
-      });
-    });
-    toastMsg('Gasto actualizado');
-  } else {
-    const id = genId('g');
-    gastoId = id;
-    let movId: string | null = null;
-    await db.transaction('rw', db.gastos, db.movCaja, db.cambios, async () => {
-      if (f.saleDeCaja) {
-        movId = genId('mc');
-        await P(db.movCaja, {
-          id: movId,
-          fecha: fechaISO,
-          tipo: 'egreso',
-          monto,
-          concepto: 'Gasto: ' + categoria + ' - ' + concepto,
-          nota: f.nota || '',
-        });
-      }
-      await P(db.gastos, {
-        id,
-        fecha: fechaISO,
-        categoria,
-        concepto,
-        monto,
-        nota: f.nota || '',
-        metodoPago: f.metodoPago,
-        saleDeCaja: !!f.saleDeCaja,
-        movId,
-      });
-    });
-    movIdDespues = movId;
-    toastMsg(`Gasto registrado: ${fmt(monto)}`);
-  }
-  resetGasto();
-  // Solo los asientos del gasto y de su espejo (P2-B, 4.4): si el espejo
-  // cambió (se creó o se borró al editar), van los dos movIds.
-  await recargarStoresRefs(
-    [
-      ...(gastoId ? [{ tabla: 'gastos' as const, id: gastoId, movId: movIdAntes ?? undefined }] : []),
-      ...(movIdAntes ? [{ tabla: 'movCaja' as const, id: movIdAntes }] : []),
-      ...(movIdDespues && movIdDespues !== movIdAntes
-        ? [{ tabla: 'movCaja' as const, id: movIdDespues }]
-        : []),
-    ],
-    'gastos',
-    'movCaja',
-    'asientos'
-  );
+      toastMsg(`Gasto registrado: ${fmt(monto)}`);
+    }
+    resetGasto();
+    // Solo los asientos del gasto y de su espejo (P2-B, 4.4): si el espejo
+    // cambió (se creó o se borró al editar), van los dos movIds.
+    await recargarStoresRefs(
+      [
+        ...(gastoId ? [{ tabla: 'gastos' as const, id: gastoId, movId: movIdAntes ?? undefined }] : []),
+        ...(movIdAntes ? [{ tabla: 'movCaja' as const, id: movIdAntes }] : []),
+        ...(movIdDespues && movIdDespues !== movIdAntes ? [{ tabla: 'movCaja' as const, id: movIdDespues }] : []),
+      ],
+      'gastos',
+      'movCaja',
+      'asientos'
+    );
+  } catch (e) {
+    // E3 (lote C2): el guard del store rechaza fechas de períodos
+    // cerrados; antes no había catch y el error se perdía sin avisar.
+    toastMsg(e instanceof Error ? e.message : String(e), TOAST.BAD);
   } finally {
     guardandoGasto.value = false;
   }
@@ -339,6 +365,13 @@ function editarGasto(id: string) {
 function eliminarGasto(id: string) {
   const g = gastosStore.gastos.find((x) => x.id === id);
   if (!g) return;
+  // E3 (lote C2): borrar un gasto de un período cerrado también es
+  // reescribir historia cerrada (los grupos cerrados ni ofrecen el botón).
+  try {
+    gastosStore.assertFechaEnPeriodo(g.fecha);
+  } catch (e) {
+    return toastMsg(e instanceof Error ? e.message : String(e), TOAST.BAD);
+  }
   // Destructiva (borra el gasto y su movimiento de caja): requiere PIN
   ui.pedirPin(() => {
     ui.confirmar({

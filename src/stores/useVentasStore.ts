@@ -10,6 +10,7 @@ import { n, m } from '../utils/numero';
 import { P } from '../utils/id';
 import { db } from '../db';
 import { crearEnPeriodo } from '../utils/fecha';
+import { assertFechaEnPeriodoActual } from '../utils/periodo';
 import { programarRegeneracionAsientos } from '../services/libroDiario';
 import { aplicarLotesEnBD } from '../services/fifo';
 import { recargarStores } from './recarga';
@@ -263,6 +264,9 @@ export const useVentasStore = defineStore('ventas', () => {
   async function anularVenta(id: string) {
     const v = ventas.value.find((x) => x.id === id);
     if (!v || v.anulada) return;
+    // E3 (lote C2): una venta de un período cerrado no se puede anular:
+    // el guard va ANTES del flag optimista para no dejar la UI marcada.
+    assertFechaEnPeriodoActual(v.fecha, configStore.periodoInicio);
 
     // Guard anti doble-tap: se marca ANTES de la transacción para que una
     // segunda llamada (dedo rápido en Android lento, antes de que cargueVentas
@@ -277,6 +281,10 @@ export const useVentasStore = defineStore('ventas', () => {
         // pisaba esos cambios (last-writer-wins)
         const vDB = await db.ventas.get(id);
         if (!vDB || vDB.anulada) throw new Error('La venta ya está anulada');
+        // E3 (lote C2): re-chequeo con el registro FRESCO — el período
+        // pudo avanzar (otro cierre) entre el guard de arriba y la
+        // transacción; el check reactivo no basta.
+        assertFechaEnPeriodoActual(vDB.fecha, configStore.periodoInicio);
         // Venta fiada: su fiado muere con ella — si no, el cliente
         // seguiría debiendo una venta que ya no existe. Con abonos ya
         // cobrados (dinero en caja) no se puede anular: habría que
@@ -320,6 +328,8 @@ export const useVentasStore = defineStore('ventas', () => {
     if (!v || v.anulada) return;
     const item = v.items[itemIndex];
     if (!item) return;
+    // E3 (lote C2): ídem anularVenta — el guard va antes del flag optimista.
+    assertFechaEnPeriodoActual(v.fecha, configStore.periodoInicio);
     // Guard anti doble-tap (ídem anularVenta): sin esto, dos toques seguidos
     // restaban cantidadVendida DOS veces → stock fantasma
     if (item.anulado) return;
@@ -332,6 +342,8 @@ export const useVentasStore = defineStore('ventas', () => {
         // reviviría ítems ya anulados → stock restaurado dos veces
         const vDB = await db.ventas.get(ventaId);
         if (!vDB || vDB.anulada) throw new Error('La venta está anulada');
+        // E3 (lote C2): ídem anularVenta, con el registro fresco.
+        assertFechaEnPeriodoActual(vDB.fecha, configStore.periodoInicio);
         const itemDB = vDB.items[itemIndex];
         if (!itemDB) throw new Error('El ítem ya no existe en la venta');
         if (itemDB.anulado) throw new Error('El ítem ya está anulado');

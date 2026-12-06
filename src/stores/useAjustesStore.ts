@@ -8,6 +8,7 @@ import type { Ajuste } from '../types';
 import { n, m } from '../utils/numero';
 import { db } from '../db';
 import { crearEnPeriodo } from '../utils/fecha';
+import { assertFechaEnPeriodoActual } from '../utils/periodo';
 import { useConfigStore } from './useConfigStore';
 import { crearCargaPerezosa } from './cargaPerezosa';
 
@@ -65,12 +66,23 @@ export const useAjustesStore = defineStore('ajustes', () => {
     }
   }
 
+  /**
+   * E3 (lote C2): lanza si la fecha pertenece a un período cerrado. La
+   * escritura de ajustes vive en MermaAjuste.vue (sin acción en este
+   * store), así que el componente llama a este guard antes de registrar;
+   * el store es la barrera, no solo el formulario.
+   */
+  function assertFechaEnPeriodo(fecha: string) {
+    assertFechaEnPeriodoActual(fecha, configStore.periodoInicio);
+  }
+
   // ===== EXPORTS =====
   return {
     ajustes,
     ajustesOrdenados,
     ajustesRecientes,
     mermasPeriodo,
+    assertFechaEnPeriodo,
     cargarAjustes,
     cargado: cargaAjustes.cargado,
     asegurarAjustes: cargaAjustes.asegurar,

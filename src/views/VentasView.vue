@@ -66,7 +66,14 @@
             <div class="cart-field">
               <label :for="'cant-' + i">Cantidad</label>
               <div class="qty-input">
-                <button type="button" @click="ventasStore.cambiarCant(it, -1)" @click.stop aria-label="Quitar una unidad">−</button>
+                <button
+                  type="button"
+                  @click="ventasStore.cambiarCant(it, -1)"
+                  @click.stop
+                  aria-label="Quitar una unidad"
+                >
+                  −
+                </button>
                 <input
                   :id="'cant-' + i"
                   :value="it.cant"
@@ -75,7 +82,14 @@
                   @input="ventasStore.actualizarCantidadInput(it, ($event.target as HTMLInputElement).value)"
                   @blur="ventasStore.validarCant(it)"
                 />
-                <button type="button" @click="ventasStore.cambiarCant(it, 1)" @click.stop aria-label="Agregar una unidad">+</button>
+                <button
+                  type="button"
+                  @click="ventasStore.cambiarCant(it, 1)"
+                  @click.stop
+                  aria-label="Agregar una unidad"
+                >
+                  +
+                </button>
               </div>
             </div>
             <div class="cart-field">
@@ -126,7 +140,14 @@
       </h2>
       <div class="search">
         <label class="sr-only" for="busq-hist-ventas">Buscar en el historial de ventas</label>
-        <input id="busq-hist-ventas" v-model="busqHist" type="text" placeholder="Buscar en historial..." autocorrect="on" autocapitalize="sentences" />
+        <input
+          id="busq-hist-ventas"
+          v-model="busqHist"
+          type="text"
+          placeholder="Buscar en historial..."
+          autocorrect="on"
+          autocapitalize="sentences"
+        />
       </div>
       <div v-if="ventasFiltradas.length === 0" class="empty">Sin ventas</div>
 
@@ -194,7 +215,7 @@
                 <div style="display: flex; gap: 0.4rem; align-items: center">
                   <span>{{ fmt(it.precio * it.cantidad) }}</span>
                   <button
-                    v-if="!v.anulada && !it.anulado"
+                    v-if="ventaEditable(v) && !v.anulada && !it.anulado"
                     class="link-btn"
                     style="font-size: 0.75rem; padding: 0.2rem 0.3rem"
                     @click.stop="anularProductoEnVenta(v.id, idx)"
@@ -207,7 +228,7 @@
             </div>
           </div>
           <div style="display: flex; flex-direction: column; gap: 0.4rem">
-            <button v-if="!v.anulada" class="link-btn" @click="anularVenta(v.id)">Anular</button>
+            <button v-if="ventaEditable(v) && !v.anulada" class="link-btn" @click="anularVenta(v.id)">Anular</button>
             <span v-else class="badge arch">ANULADA</span>
           </div>
         </div>
@@ -278,7 +299,7 @@
                   <div style="display: flex; gap: 0.4rem; align-items: center">
                     <span>{{ fmt(it.precio * it.cantidad) }}</span>
                     <button
-                      v-if="!v.anulada && !it.anulado"
+                      v-if="ventaEditable(v) && !v.anulada && !it.anulado"
                       class="link-btn"
                       style="font-size: 0.75rem; padding: 0.2rem 0.3rem"
                       @click.stop="anularProductoEnVenta(v.id, idx)"
@@ -314,159 +335,160 @@
         @keydown="atraparTabCobro"
       >
         <div class="cobro-scroll">
-        <div class="modal-title"><icon name="check" :size="20"></icon> Cobrar Venta</div>
-        <div class="cobro-modal">Total a Pagar: {{ fmt(cobroModal.total) }}</div>
+          <div class="modal-title"><icon name="check" :size="20"></icon> Cobrar Venta</div>
+          <div class="cobro-modal">Total a Pagar: {{ fmt(cobroModal.total) }}</div>
 
-        <!-- Método de pago (P0-2+3): solo el efectivo entra a caja.
+          <!-- Método de pago (P0-2+3): solo el efectivo entra a caja.
              Transferencia/tarjeta se registran sin mover la caja. El
              fiado tampoco entra a caja: crea el por cobrar con el
              cliente y el vencimiento de abajo. -->
-        <div style="margin-bottom: 0.5rem">
-          <label
-            for="cobro-metodo"
-            style="font-size: 0.75rem; color: var(--mut); font-weight: 700; display: block; margin-bottom: 0.25rem"
-            >Método de pago</label
-          >
-          <select id="cobro-metodo" v-model="cobroModal.metodoPago" style="width: 100%">
-            <option v-for="mp in METODOS_PAGO_VENTA_UI" :key="mp.value" :value="mp.value">{{ mp.label }}</option>
-          </select>
-        </div>
-        <div
-          v-if="cobroModal.metodoPago !== 'efectivo'"
-          class="calc-total"
-          style="margin-bottom: 0.5rem"
-        >
-          <div class="row">
-            <span>Pago por {{ etiquetaMetodoPago(cobroModal.metodoPago) }}</span
-            ><b>No entra a caja</b>
+          <div style="margin-bottom: 0.5rem">
+            <label
+              for="cobro-metodo"
+              style="font-size: 0.75rem; color: var(--mut); font-weight: 700; display: block; margin-bottom: 0.25rem"
+              >Método de pago</label
+            >
+            <select id="cobro-metodo" v-model="cobroModal.metodoPago" style="width: 100%">
+              <option v-for="mp in METODOS_PAGO_VENTA_UI" :key="mp.value" :value="mp.value">{{ mp.label }}</option>
+            </select>
           </div>
-        </div>
+          <div v-if="cobroModal.metodoPago !== 'efectivo'" class="calc-total" style="margin-bottom: 0.5rem">
+            <div class="row">
+              <span>Pago por {{ etiquetaMetodoPago(cobroModal.metodoPago) }}</span
+              ><b>No entra a caja</b>
+            </div>
+          </div>
 
-        <!-- Fiado: el cliente es obligatorio (un fiado sin cliente no
+          <!-- Fiado: el cliente es obligatorio (un fiado sin cliente no
              tiene sentido) y el vencimiento es opcional. Sin cliente el
              botón Confirmar no procesa (lo valida confirmarPago). -->
-        <template v-if="cobroModal.metodoPago === 'fiado'">
-          <div style="margin-bottom: 0.5rem">
-            <label
-              for="cobro-cliente"
-              style="font-size: 0.75rem; color: var(--mut); font-weight: 700; display: block; margin-bottom: 0.25rem"
-              >Cliente (obligatorio)</label
-            >
-            <input
-              id="cobro-cliente"
-              v-model="cobroModal.cliente"
-              type="text"
-              maxlength="80"
-              placeholder="Nombre del cliente"
-              autocorrect="on"
-              autocapitalize="words"
-              style="width: 100%"
-            />
-          </div>
-          <div style="margin-bottom: 0.5rem">
-            <label
-              for="cobro-vencimiento"
-              style="font-size: 0.75rem; color: var(--mut); font-weight: 700; display: block; margin-bottom: 0.25rem"
-              >Fecha de vencimiento (opcional)</label
-            >
-            <input id="cobro-vencimiento" v-model="cobroModal.fechaVencimiento" type="date" style="width: 100%" />
-          </div>
-        </template>
+          <template v-if="cobroModal.metodoPago === 'fiado'">
+            <div style="margin-bottom: 0.5rem">
+              <label
+                for="cobro-cliente"
+                style="font-size: 0.75rem; color: var(--mut); font-weight: 700; display: block; margin-bottom: 0.25rem"
+                >Cliente (obligatorio)</label
+              >
+              <input
+                id="cobro-cliente"
+                v-model="cobroModal.cliente"
+                type="text"
+                maxlength="80"
+                placeholder="Nombre del cliente"
+                autocorrect="on"
+                autocapitalize="words"
+                style="width: 100%"
+              />
+            </div>
+            <div style="margin-bottom: 0.5rem">
+              <label
+                for="cobro-vencimiento"
+                style="font-size: 0.75rem; color: var(--mut); font-weight: 700; display: block; margin-bottom: 0.25rem"
+                >Fecha de vencimiento (opcional)</label
+              >
+              <input id="cobro-vencimiento" v-model="cobroModal.fechaVencimiento" type="date" style="width: 100%" />
+            </div>
+          </template>
 
-        <!-- Dinero recibido y calculadora: solo tienen sentido en efectivo.
+          <!-- Dinero recibido y calculadora: solo tienen sentido en efectivo.
              En transferencia/tarjeta no hay billetes que contar ni vuelto.
              El recibido sigue siendo OPCIONAL (2026-12-01): vacío = pago
              exacto, sin vuelto. Si se escribe un monto, se valida contra
              el total como antes. -->
-        <template v-if="cobroModal.metodoPago === 'efectivo'">
-        <div style="margin-bottom: 0.5rem">
-          <label
-            for="cobro-recibido"
-            style="font-size: 0.75rem; color: var(--mut); font-weight: 700; display: block; margin-bottom: 0.25rem"
-            >Dinero recibido (opcional)</label
-          >
-          <div style="display: flex; gap: 0.4rem">
-            <input
-              id="cobro-recibido"
-              v-model="cobroModal.recibido"
-              type="text"
-              inputmode="decimal"
-              placeholder="Vacío = monto exacto"
-              autocomplete="off"
-              style="flex: 1; min-width: 0"
-              @input="actualizarRecibido"
-            />
-            <button
-              class="btn ghost"
-              type="button"
-              style="width: auto; margin: 0; min-height: 2.75rem; padding: 0.65rem 0.9rem; font-size: 0.75rem; white-space: nowrap"
-              @click="montoExacto"
-            >
-              Monto exacto
-            </button>
-          </div>
-        </div>
-        <div class="calc-total" style="margin-bottom: 0.5rem">
-          <div v-if="cobroModal.falta > 0.01" class="row">
-            <span>Falta</span><b class="neg">{{ fmt(cobroModal.falta) }}</b>
-          </div>
-          <div v-else-if="cobroModal.sobra > 0.01" class="row">
-            <span>Vuelto</span><b class="pos">{{ fmt(cobroModal.sobra) }}</b>
-          </div>
-          <div v-else-if="n(cobroModal.recibido) > 0" class="row">
-            <span>Estado</span><b class="pos">Exacto ✓</b>
-          </div>
-          <div v-else class="row">
-            <span>Pago</span><b class="pos">Exacto ✓</b>
-          </div>
-        </div>
-
-        <button
-          v-if="cfg.calcBilletesActiva"
-          class="btn ghost"
-          style="margin-bottom: 0.5rem; font-size: 0.8rem"
-          @click="cobroModal.calcAbierta = !cobroModal.calcAbierta"
-        >
-          <icon name="dollar" :size="14" :color="mutColor"></icon>
-          {{ cobroModal.calcAbierta ? 'Ocultar' : 'Mostrar' }} calculadora de billetes
-        </button>
-
-        <div v-if="cfg.calcBilletesActiva && cobroModal.calcAbierta" class="calc-billetes">
-          <div
-            v-for="d in denominaciones"
-            :key="d"
-            class="denom-row"
-            style="grid-template-columns: 72px 70px auto 1fr"
-          >
-            <span class="denom-label">{{ fmt(d) }}</span>
-            <input
-              type="number"
-              inputmode="numeric"
-              min="0"
-              step="1"
-              :aria-label="'Cantidad de billetes de ' + fmt(d)"
-              v-model.number="cobroModal.billetes[d]"
-              @input="calcBilletes"
-              placeholder="0"
-            />
-            <button
-              type="button"
-              class="link-btn"
-              style="font-size: 0.8rem; padding: 0.2rem 0.4rem"
-              @click="sumarBillete(d)"
-              :aria-label="'Sumar un billete de ' + fmt(d)"
-            >
-              +1
-            </button>
-            <span class="denom-sub">{{ fmt(d * (n(cobroModal.billetes[d]) || 0)) }}</span>
-          </div>
-          <div class="calc-total">
-            <div class="row">
-              <span>Total contado</span><b>{{ fmt(cobroModal.totalContado) }}</b>
+          <template v-if="cobroModal.metodoPago === 'efectivo'">
+            <div style="margin-bottom: 0.5rem">
+              <label
+                for="cobro-recibido"
+                style="font-size: 0.75rem; color: var(--mut); font-weight: 700; display: block; margin-bottom: 0.25rem"
+                >Dinero recibido (opcional)</label
+              >
+              <div style="display: flex; gap: 0.4rem">
+                <input
+                  id="cobro-recibido"
+                  v-model="cobroModal.recibido"
+                  type="text"
+                  inputmode="decimal"
+                  placeholder="Vacío = monto exacto"
+                  autocomplete="off"
+                  style="flex: 1; min-width: 0"
+                  @input="actualizarRecibido"
+                />
+                <button
+                  class="btn ghost"
+                  type="button"
+                  style="
+                    width: auto;
+                    margin: 0;
+                    min-height: 2.75rem;
+                    padding: 0.65rem 0.9rem;
+                    font-size: 0.75rem;
+                    white-space: nowrap;
+                  "
+                  @click="montoExacto"
+                >
+                  Monto exacto
+                </button>
+              </div>
             </div>
-          </div>
-        </div>
-        </template>
+            <div class="calc-total" style="margin-bottom: 0.5rem">
+              <div v-if="cobroModal.falta > 0.01" class="row">
+                <span>Falta</span><b class="neg">{{ fmt(cobroModal.falta) }}</b>
+              </div>
+              <div v-else-if="cobroModal.sobra > 0.01" class="row">
+                <span>Vuelto</span><b class="pos">{{ fmt(cobroModal.sobra) }}</b>
+              </div>
+              <div v-else-if="n(cobroModal.recibido) > 0" class="row">
+                <span>Estado</span><b class="pos">Exacto ✓</b>
+              </div>
+              <div v-else class="row"><span>Pago</span><b class="pos">Exacto ✓</b></div>
+            </div>
+
+            <button
+              v-if="cfg.calcBilletesActiva"
+              class="btn ghost"
+              style="margin-bottom: 0.5rem; font-size: 0.8rem"
+              @click="cobroModal.calcAbierta = !cobroModal.calcAbierta"
+            >
+              <icon name="dollar" :size="14" :color="mutColor"></icon>
+              {{ cobroModal.calcAbierta ? 'Ocultar' : 'Mostrar' }} calculadora de billetes
+            </button>
+
+            <div v-if="cfg.calcBilletesActiva && cobroModal.calcAbierta" class="calc-billetes">
+              <div
+                v-for="d in denominaciones"
+                :key="d"
+                class="denom-row"
+                style="grid-template-columns: 72px 70px auto 1fr"
+              >
+                <span class="denom-label">{{ fmt(d) }}</span>
+                <input
+                  type="number"
+                  inputmode="numeric"
+                  min="0"
+                  step="1"
+                  :aria-label="'Cantidad de billetes de ' + fmt(d)"
+                  v-model.number="cobroModal.billetes[d]"
+                  @input="calcBilletes"
+                  placeholder="0"
+                />
+                <button
+                  type="button"
+                  class="link-btn"
+                  style="font-size: 0.8rem; padding: 0.2rem 0.4rem"
+                  @click="sumarBillete(d)"
+                  :aria-label="'Sumar un billete de ' + fmt(d)"
+                >
+                  +1
+                </button>
+                <span class="denom-sub">{{ fmt(d * (n(cobroModal.billetes[d]) || 0)) }}</span>
+              </div>
+              <div class="calc-total">
+                <div class="row">
+                  <span>Total contado</span><b>{{ fmt(cobroModal.totalContado) }}</b>
+                </div>
+              </div>
+            </div>
+          </template>
         </div>
 
         <div class="cobro-pie">
@@ -497,6 +519,8 @@ import PanelTurno from '../components/PanelTurno.vue';
 import { TOAST, METODOS_PAGO_VENTA_UI } from '../constants';
 import { toastMsg } from '../utils/toast';
 import { mensajeErrorClaro } from '../utils/errorClaro';
+import { fechaEnPeriodoCerrado } from '../utils/periodo';
+import type { Venta } from '../types';
 import { teclaActiva } from '../utils/teclado';
 
 const configStore = useConfigStore();
@@ -538,6 +562,12 @@ const ventasFiltradas = computed(() => {
 
 // ===== HISTORIAL AGRUPADO POR PERIODOS =====
 const hist = useHistorial(() => ventasFiltradas.value);
+
+/** E3 (lote C2): solo se puede anular lo del período actual; lo cerrado no
+ *  ofrece el botón (el store además lo rechaza). */
+function ventaEditable(v: Venta) {
+  return !fechaEnPeriodoCerrado(v.fecha, configStore.cfg.periodoInicio);
+}
 const ventasPorPeriodo = computed(() => hist.agruparActual());
 const histVentasMostrados = computed(() => hist.itemsMostrados(ventasPorPeriodo.value.actual));
 const histVentasHayMas = computed(() => hist.hayMas(ventasPorPeriodo.value.actual));

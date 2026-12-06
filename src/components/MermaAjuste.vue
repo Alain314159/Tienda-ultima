@@ -127,6 +127,13 @@ const MOTIVOS_AJUSTE: Record<string, string> = {
 async function registrarAjuste() {
   const f = ajusteForm.value;
   const cant = n(f.cantidad);
+  // E3 (lote C2): el ajuste se fecha "ahora"; si "ahora" cae en un período
+  // cerrado (período avanzado o reloj), no se ofrece ni la confirmación.
+  try {
+    ajustesStore.assertFechaEnPeriodo(new Date().toISOString());
+  } catch (e) {
+    return toastMsg(e instanceof Error ? e.message : String(e), TOAST.BAD);
+  }
   if (!f.productoId) return toastMsg('Selecciona producto', TOAST.BAD);
   // isFinite: "1e999" creaba un lote con cantidadInicial = ∞ crudo → stock
   // infinito vendible (merma negativa ya estaba protegida por el clamp)
@@ -227,6 +234,9 @@ async function ejecutarAjuste() {
 }
 
 async function registrarAjusteEnBD() {
+  // E3 (lote C2): barrera en la escritura — el período pudo avanzar entre
+  // la confirmación y la transacción; ejecutarAjuste muestra el error.
+  ajustesStore.assertFechaEnPeriodo(new Date().toISOString());
   const f = ajusteForm.value;
   const cant = n(f.cantidad);
   const prod = productosStore.productos.find((p) => p.id === f.productoId);
