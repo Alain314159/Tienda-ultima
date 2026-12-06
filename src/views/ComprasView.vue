@@ -43,6 +43,14 @@
           <span>Producto</span><b>{{ compraForm.nombre }}</b>
         </div>
 
+        <div class="set-row">
+          <span class="lbl">Costo total (no por unidad)</span>
+          <label class="switch">
+            <input type="checkbox" v-model="compraForm.costoTotal" aria-label="Costo total" />
+            <span class="slider"></span>
+          </label>
+        </div>
+
         <div class="grid2">
           <div>
             <label class="fld-label" for="compra-cantidad">Cantidad</label>
@@ -56,14 +64,14 @@
             />
           </div>
           <div>
-            <label class="fld-label" for="compra-costo">Costo</label>
+            <label class="fld-label" for="compra-costo">{{ compraForm.costoTotal ? 'Costo total' : 'Costo' }}</label>
             <input
               id="compra-costo"
               v-model="compraForm.costo"
               type="number"
               inputmode="decimal"
               step="0.01"
-              placeholder="Costo por unidad"
+              :placeholder="compraForm.costoTotal ? 'Costo total' : 'Costo por unidad'"
             />
           </div>
         </div>
@@ -75,7 +83,7 @@
           </div>
           <div class="row total" style="border: none; padding: 0.3rem 0">
             <span>TOTAL</span>
-            <b>{{ fmt(m(compraCantidadFinal() * compraCostoUnitarioFinal())) }}</b>
+            <b>{{ fmt(compraTotalFinal()) }}</b>
           </div>
         </div>
         <button class="btn pri" @click="guardarCompra()" :disabled="guardandoCompra">
@@ -92,7 +100,14 @@
       </h2>
       <div class="search">
         <label class="sr-only" for="busq-hist-compras">Buscar en el historial de compras</label>
-        <input id="busq-hist-compras" v-model="busqHist" type="text" placeholder="Buscar en historial..." autocorrect="on" autocapitalize="sentences" />
+        <input
+          id="busq-hist-compras"
+          v-model="busqHist"
+          type="text"
+          placeholder="Buscar en historial..."
+          autocorrect="on"
+          autocapitalize="sentences"
+        />
       </div>
       <div v-if="comprasFiltradas.length === 0" class="empty">Sin compras</div>
 
@@ -212,6 +227,7 @@ const compraForm = ref<{
   nombre: string;
   cantidad: string;
   costo: string;
+  costoTotal: boolean;
   unidad?: string;
 }>({
   editId: '',
@@ -219,6 +235,7 @@ const compraForm = ref<{
   nombre: '',
   cantidad: '',
   costo: '',
+  costoTotal: false,
 });
 
 const listaCompra = computed(() => {
@@ -248,6 +265,7 @@ function selCompra(p: Producto) {
     nombre: p.nombre,
     cantidad: '',
     costo: '',
+    costoTotal: false,
   };
   busqCompra.value = '';
   focusCompra.value = false;
@@ -260,6 +278,7 @@ function resetCompra() {
     nombre: '',
     cantidad: '',
     costo: '',
+    costoTotal: false,
   };
 }
 
@@ -268,8 +287,25 @@ function compraCantidadFinal() {
   return n(compraForm.value.cantidad);
 }
 
+// Costo por unidad efectivo: en modo costo total se deriva del total
+// (total ÷ cantidad, redondeado con m()); en modo normal es el costo
+// que se escribió. Es lo que se guarda en la compra y en el lote, así
+// el COGS y la ganancia siguen funcionando igual.
 function compraCostoUnitarioFinal() {
+  if (compraForm.value.costoTotal) {
+    const cant = n(compraForm.value.cantidad);
+    if (cant <= 0) return 0;
+    return m(n(compraForm.value.costo) / cant);
+  }
   return n(compraForm.value.costo);
+}
+
+// Total efectivo: en modo costo total es el total que se escribió,
+// exacto (nunca cantidad × costo unitario redondeado); en modo normal
+// es cantidad × costo por unidad.
+function compraTotalFinal() {
+  if (compraForm.value.costoTotal) return m(n(compraForm.value.costo));
+  return m(compraCantidadFinal() * compraCostoUnitarioFinal());
 }
 
 // ===== BÚSQUEDA DEL HISTORIAL (local a la vista) =====
@@ -279,9 +315,7 @@ const comprasFiltradas = computed(() => {
   const list = comprasStore.comprasOrdenadas;
   if (!query) return list;
   return list.filter(
-    (c) =>
-      (c.productoNombre || '').toLowerCase().includes(query) ||
-      fmtFH(c.fecha).toLowerCase().includes(query),
+    (c) => (c.productoNombre || '').toLowerCase().includes(query) || fmtFH(c.fecha).toLowerCase().includes(query)
   );
 });
 
@@ -306,6 +340,9 @@ function editarCompra(id: string) {
     nombre: c?.productoNombre || '',
     cantidad: String(c?.cantidad || ''),
     costo: String(c?.costo || ''),
+    // Las compras viejas se guardaron en modo por unidad: al editar se
+    // abre en ese modo (el interruptor queda apagado).
+    costoTotal: false,
     unidad: c?.unidad || '',
   };
   window.scrollTo(0, 0);
@@ -353,12 +390,31 @@ async function guardarCompra() {
   // isFinite: "1e999"/"Infinity" no son ≤ 0 y colaban (lote con costo ∞ crudo
   // → valoración ∞ y ganancia 0 en todas las ventas del lote)
   if (!isFinite(cantIngresada) || cantIngresada <= 0) return toastMsg('Cantidad debe ser > 0', TOAST.BAD);
-  if (!isFinite(costoIngresado) || costoIngresado < 0) return toastMsg('Costo inválido', TOAST.BAD);
+  // E11: el costo es obligatorio y mayor que 0 (el campo vacío es 0 y
+  // antes colaba). Aplica al costo que se escribe en cada modo: por
+  // unidad en modo normal, total en modo costo total.
+  if (!isFinite(costoIngresado) || costoIngresado <= 0)
+    return toastMsg(
+      f.costoTotal ? 'El costo total debe ser mayor que 0' : 'El costo por unidad debe ser mayor que 0',
+      TOAST.BAD
+    );
 
   // Cantidad y costo ya vienen en unidades base (sin conversión por empaque)
   const cant = m(cantIngresada);
-  const costo = costoIngresado;
-  const total = m(cant * costo);
+  let costo: number;
+  let total: number;
+  if (f.costoTotal) {
+    // Modo costo total: el total guardado es el que se escribió, exacto;
+    // el costo por unidad se deriva (total ÷ cantidad, con m()) y es lo
+    // que va a la compra y al lote. La diferencia de céntimos queda en el
+    // costo unitario, nunca en el total (p. ej. 1000 ÷ 3 → unidad 333.3333
+    // y total 1000).
+    total = m(costoIngresado);
+    costo = m(total / cant);
+  } else {
+    costo = costoIngresado;
+    total = m(cant * costo);
+  }
   const prodSel = productosStore.productos.find((p) => p.id === f.productoId);
   const unidadProd = prodSel ? prodSel.unidad || '' : '';
 
@@ -376,7 +432,8 @@ async function guardarCompra() {
           // otra pestaña, y el spread del lote obsoleto PISABA su
           // cantidadVendida (stock inflado en silencio)
           const c = await db.compras.get(f.editId);
-          if (!c) throw new Error('Esta compra ya no existe: pudo eliminarse en otro dispositivo. Vuelve a cargar la lista.');
+          if (!c)
+            throw new Error('Esta compra ya no existe: pudo eliminarse en otro dispositivo. Vuelve a cargar la lista.');
           const l = await db.lotes.where('compraId').equals(f.editId).first();
           if (l && n(l.cantidadVendida) > 0)
             throw new Error('Este lote ya tiene ventas registradas, por eso no se puede editar la compra');

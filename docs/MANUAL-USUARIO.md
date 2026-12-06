@@ -108,7 +108,7 @@ Para dejar el teléfono en manos de un empleado: activa el **Modo empleado** en 
 
 1. Toca **Nueva compra** (o el botón **+**).
 2. Elige el producto (debe existir en el catálogo; si no, créalo primero en **Inventario → Crear producto**).
-3. Escribe la **cantidad** y el **costo unitario** de esta compra.
+3. Escribe la **cantidad** y el **costo unitario** de esta compra (mayor que 0, obligatorio). Si prefieres poner el costo total de todo, activa el interruptor **Costo total (no por unidad)**: la app calcula el costo por unidad (total ÷ cantidad) y lo muestra en el resumen; el total guardado es el que escribiste, exacto.
 4. Guarda. La app crea automáticamente un **lote** con ese costo y esa cantidad, que queda disponible para vender.
 
 Cada compra genera un lote nuevo, aunque sea del mismo producto: así cada lote conserva su costo real y el FIFO funciona.
