@@ -643,15 +643,28 @@ const cargandoArqueos = ref(false);
 
 function cerrarPeriodo() {
   // Acción irreversible (reinicia contadores del período): confirmar como
-  // el resto de operaciones destructivas de la app
+  // el resto de operaciones destructivas de la app. M7 (lote C2): con un
+  // turno abierto el diálogo lo dice explícito —ese «sí» ES la
+  // confirmación que el store exige (turnoAbiertoConfirmado)— y sin
+  // turno no se pasa el flag.
+  const turnoAbierto = turnosStore.turnoAbierto;
+  const msgTurno = turnoAbierto
+    ? '\n\n⚠ Hay un turno abierto (' +
+      (turnoAbierto.vendedor || 'sin nombre') +
+      '): su cuadre quedará fuera del historial de este período. Ciérralo primero si quieres que entre.'
+    : '';
   ui.confirmar({
     titulo: 'Cerrar período',
-    msg: 'Se acumulará la ganancia del período y los contadores empezarán de cero. El historial se conserva. ¿Continuar?',
+    msg:
+      'Se acumulará la ganancia del período y los contadores empezarán de cero. El historial se conserva. ¿Continuar?' +
+      msgTurno,
     onOk: async () => {
       if (cerrandoPeriodo.value) return;
       cerrandoPeriodo.value = true;
       try {
-        await cierresStore.cerrarPeriodo();
+        await cierresStore.cerrarPeriodo({ turnoAbiertoConfirmado: !!turnoAbierto });
+      } catch (e) {
+        toastMsg(e instanceof Error ? e.message : String(e), TOAST.BAD);
       } finally {
         cerrandoPeriodo.value = false;
       }

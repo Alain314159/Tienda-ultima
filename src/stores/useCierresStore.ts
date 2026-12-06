@@ -15,6 +15,7 @@ import { useConfigStore } from './useConfigStore';
 import { useComprasStore } from './useComprasStore';
 import { useAjustesStore } from './useAjustesStore';
 import { useCajaStore } from './useCajaStore';
+import { useTurnosStore } from './useTurnosStore';
 import { diasEntre, formatoDisplay } from '../utils/formato';
 import { inicioDiaLocal, crearEnPeriodo, fechaMs, ahoraISO } from '../utils/fecha';
 import { crearCargaPerezosa } from './cargaPerezosa';
@@ -177,13 +178,28 @@ export const useCierresStore = defineStore('cierres', () => {
 
   /**
    * Cierra el período actual
+   *
+   * M7 (lote C2): con un turno abierto, cerrar el período lo deja fuera
+   * del historial del período (su cuadre queda a medias): se BLOQUEA
+   * salvo confirmación explícita (`turnoAbiertoConfirmado`). La vista ya
+   * avisaba con un cartel, pero el store no frenaba nada.
    */
-  async function cerrarPeriodo() {
+  async function cerrarPeriodo(opciones?: { turnoAbiertoConfirmado?: boolean }) {
     if (_cerrando.value) return;
 
     _cerrando.value = true;
 
     try {
+      // M7: lazy como useCajaStore arriba (mismo ciclo de stores).
+      const turnoAbierto = useTurnosStore().turnoAbierto;
+      if (turnoAbierto && !opciones?.turnoAbiertoConfirmado) {
+        throw new Error(
+          'Hay un turno abierto (' +
+            (turnoAbierto.vendedor || 'sin nombre') +
+            '). Ciérralo antes de cerrar el período, o confirma que quieres cerrar el período con el turno abierto.'
+        );
+      }
+
       // Filtros del período: desde el MOMENTO EXACTO de periodoInicio
       // (tras un cierre, un registro de ese día pero anterior al cierre
       // pertenece al período cerrado; el primer período ya viene
