@@ -11,8 +11,9 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import 'fake-indexeddb/auto';
 import { createPinia, setActivePinia } from 'pinia';
 
-import { db } from '../src/db';
+import { db, ESQUEMAS_POR_VERSION } from '../src/db';
 import { generarAsientos, balanceGeneral, regenerarAsientos } from '../src/services/libroDiario';
+import { TABLAS_SINCRONIZABLES } from '../src/sync/tipos';
 
 const HACE = (dias) => new Date(Date.now() - dias * 86400000).toISOString();
 
@@ -124,5 +125,54 @@ describe('P13: regeneración persistida', () => {
     expect(bg.totalPasivo).toBe(20);
     expect(bg.totalPatrimonio).toBe(80);
     expect(bg.cuadra).toBe(true);
+  });
+});
+
+describe('P15: la tabla `pasivos` se queda (no se elimina en este lote)', () => {
+  beforeEach(async () => {
+    await Promise.all([
+      db.ventas.clear(),
+      db.compras.clear(),
+      db.gastos.clear(),
+      db.capital.clear(),
+      db.retiros.clear(),
+      db.movCaja.clear(),
+      db.ajustes.clear(),
+      db.lotes.clear(),
+      db.socios.clear(),
+      db.fiados.clear(),
+      db.pasivos.clear(),
+      db.asientos.clear(),
+      db.config.clear(),
+    ]);
+    setActivePinia(createPinia());
+  });
+
+  it('pasivos existe en el esquema vigente y se sincroniza', () => {
+    const vigente = Math.max(...Object.keys(ESQUEMAS_POR_VERSION).map(Number));
+    expect(ESQUEMAS_POR_VERSION[vigente]).toHaveProperty('pasivos');
+    expect(TABLAS_SINCRONIZABLES).toContain('pasivos');
+  });
+
+  it('regenerar el libro ignora las filas de pasivos: no generan asientos', async () => {
+    await db.config.put({ key: 'cfg', value: { capitalInicial: 100 } });
+    await regenerarAsientos();
+    const sinPasivos = (await db.asientos.toArray()).map((a) => a.id).sort();
+
+    // Una deuda (solo puede llegar por restauración de un respaldo: ningún
+    // flujo de la app escribe en db.pasivos) no debe tocar el libro.
+    await db.pasivos.put({
+      id: 'pas_1',
+      fecha: HACE(1),
+      acreedor: 'Suplidor X',
+      monto: 50,
+      pagado: false,
+      vencimiento: HACE(-1),
+    });
+    await regenerarAsientos();
+    const conPasivos = (await db.asientos.toArray()).map((a) => a.id).sort();
+
+    expect(conPasivos).toEqual(sinPasivos);
+    expect(await db.pasivos.count()).toBe(1);
   });
 });
