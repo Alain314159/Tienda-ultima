@@ -134,7 +134,7 @@ Muestra el valor total del inventario, el stock real por producto y por lote, co
 - **Stock bajo y agotado:** la lista marca los productos con poco stock o sin stock, y la app puede avisar con notificaciones (ver [Ajustes](#ajustes)).
 
 > Un producto sin stock no se puede vender: en Ventas no aparece o aparece marcado como agotado.
-
+>
 > La Merma / Ajuste y su historial «Últimos ajustes» salieron del Inventario: su destino es Caja (se implementa en el hito Caja).
 
 ## Caja y arqueos
