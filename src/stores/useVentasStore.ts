@@ -12,7 +12,7 @@ import { db } from '../db';
 import { crearEnPeriodo } from '../utils/fecha';
 import { assertFechaEnPeriodoActual } from '../utils/periodo';
 import { programarRegeneracionAsientos } from '../services/libroDiario';
-import { aplicarLotesEnBD } from '../services/fifo';
+import { aplicarLotesEnBD, gananciaItem as gananciaItemFIFO } from '../services/fifo';
 import { recargarStores } from './recarga';
 import { useLotesStore } from './useLotesStore';
 import { useProductosStore } from './useProductosStore';
@@ -67,12 +67,13 @@ export const useVentasStore = defineStore('ventas', () => {
   });
 
   /**
-   * Ganancia por item del carrito
+   * Ganancia por item del carrito.
+   * M5 (lote C2): el store DELEGA en el servicio FIFO (una sola fuente de
+   * verdad). Antes había dos definiciones idénticas —esta y la de
+   * services/fifo.ts— que podían divergir en silencio.
    */
   function gananciaItem(it: ItemCarrito) {
-    const f = lotesStore.calcFIFO(it.productoId, n(it.cant));
-    if (f.error) return 0;
-    return m(n(it.precio) * n(it.cant) - f.costoTotal);
+    return gananciaItemFIFO(it, lotesStore.lotes);
   }
 
   /**
