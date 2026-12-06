@@ -129,24 +129,28 @@ describe('AjustesModal: estructura reorganizada', () => {
     w.unmount();
   });
 
-  it('Ventas contiene la calculadora de billetes; el cuadre por turno está aparcado (sin interruptor)', () => {
+  it('Ventas contiene la calculadora de billetes y el cuadre por turno; los umbrales no están aquí', () => {
     const w = montarAjustes({ umbralesAbierto: true });
     const t = textoSeccion(w, 'Ventas');
     expect(t).toContain('Calculadora de billetes al cobrar');
     expect(t).toContain('Muestra un panel de denominaciones');
-    // Turnos APARCADOS (decisión de Alain, 2026-12-06): sin interruptor
-    expect(t).not.toContain('Cuadre por turno');
+    expect(t).toContain('Cuadre por turno');
+    expect(t).toContain('abrir y cerrar turnos de venta');
     expect(t).not.toContain('Alertas y umbrales avanzados');
     w.unmount();
   });
 
-  it('no hay forma de activar los turnos desde Ajustes: no existe la fila de Cuadre por turno', async () => {
+  it('el interruptor de turnos enciende y apaga cfg.turnosActivos', async () => {
     const w = montarAjustes();
     const config = useConfigStore();
     expect(config.cfg.turnosActivos).toBe(false);
     const fila = w.findAll('.set-row').find((r) => r.text().includes('Cuadre por turno'));
-    expect(fila, 'la fila de Cuadre por turno debe haberse quitado (turnos aparcados)').toBeUndefined();
-    expect(w.text()).not.toContain('Cuadre por turno');
+    expect(fila, 'no existe la fila de Cuadre por turno').toBeDefined();
+    const input = fila.find('input[type="checkbox"]');
+    await input.setChecked(true);
+    expect(config.cfg.turnosActivos).toBe(true);
+    await input.setChecked(false);
+    expect(config.cfg.turnosActivos).toBe(false);
     w.unmount();
   });
 

@@ -353,11 +353,7 @@ export interface Config {
   periodoInicio: string;
   busquedaGlobalActiva: boolean;
   calcBilletesActiva: boolean;
-  /**
-   * Cuadre por turno (apertura/cierre de turnos de venta). APARCADO
-   * (decisión de Alain, 2026-12-06): sin interruptor en Ajustes y
-   * cargarCfg lo fuerza a false; el campo se queda para después.
-   */
+  /** Cuadre por turno (apertura/cierre de turnos de venta). Apagado por defecto. */
   turnosActivos: boolean;
   /** Modo empleado: solo permite vender; se sale con el PIN del dueño. Apagado por defecto. */
   modoEmpleado: boolean;
