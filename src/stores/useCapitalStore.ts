@@ -11,8 +11,21 @@ import { db } from '../db';
 import { programarRegeneracionAsientos } from '../services/libroDiario';
 import { useConfigStore } from './useConfigStore';
 import { useCierresStore } from './useCierresStore';
+import { saldoCajaFresco } from '../services/saldoCaja';
 import { recargarStores, recargarStoresRefs } from './recarga';
 import { crearCargaPerezosa } from './cargaPerezosa';
+
+/**
+ * ¿Es un aporte de capital "sin asignar" (pendiente de migrar a un
+ * socio)? No lo es si ya tiene socio, si es un aporte conservado de un
+ * socio eliminado (lote C1/P4: el dinero sigue en el negocio, pero el
+ * socio ya no existe) ni si es un conservado viejo, que solo se
+ * reconoce por su nota (antes de C1 no se guardaba `socioId`).
+ */
+export function esAporteSinAsignar(x: MovCapital): boolean {
+  if (x.socioId || x.socioEliminado) return false;
+  return !(x.nota || '').startsWith('Aporte conservado');
+}
 
 export const useCapitalStore = defineStore('capital', () => {
   // ===== STORES DEPENDIENTES =====
@@ -205,6 +218,13 @@ export const useCapitalStore = defineStore('capital', () => {
    * transacción con los retiros FRESCOS de la BD. Sin esto, dos pestañas
    * (o una restauración a mitad de camino) validaban contra el mismo
    * snapshot viejo y ambas pasaban → sobregiro (#16 red-team).
+   *
+   * E2 (lote C1): lo mismo vale para la CAJA. La ganancia disponible
+   * puede ser mayor que el efectivo del cajón (ventas a crédito o por
+   * transferencia cuentan como ganancia pero no entraron a caja), así
+   * que un retiro por la ganancia disponible podía dejar la caja en
+   * negativo. El monto se valida también contra `saldoCaja`, con datos
+   * frescos dentro de la transacción, y se rechaza si lo supera.
    */
   async function registrarRetiro() {
     const monto = n(retiroForm.value.monto);
@@ -216,32 +236,44 @@ export const useCapitalStore = defineStore('capital', () => {
 
     const max = tipo === 'capital' ? capitalDisponible.value : gananciaDisponible.value;
     if (monto > max + 0.01) throw new Error(`Máximo ${m(max)}`);
+    // E2 (pre-check UX con datos frescos de la BD; la autoritativa va en la tx)
+    const cajaFrescaAntes = await saldoCajaFresco();
+    if (monto > cajaFrescaAntes + 0.01) throw new Error(`Caja insuficiente: hay ${m(cajaFrescaAntes)}`);
 
     // El id se decide antes de la transacción: lo necesita la
     // regeneración incremental del libro (P2-B, 4.4).
     const retiroId = genId('r');
-    await db.transaction('rw', db.retiros, db.cambios, async () => {
-      // Retiros FRESCOS: lo que la otra pestaña retiró después del snapshot
-      const frescos = await db.retiros.toArray();
-      const yaRetirado = m(
-        frescos
-          .filter((r) =>
-            tipo === 'capital' ? r.tipoRetiro === 'capital' : (r.tipoRetiro || 'ganancia') === 'ganancia'
-          )
-          .reduce((s, r) => s + n(r.monto), 0)
-      );
-      const acumulado = tipo === 'capital' ? capitalTotal.value : gananciasAcumuladas.value;
-      const disponibleReal = m(acumulado - yaRetirado);
-      if (monto > disponibleReal + 0.01) throw new Error(`Máximo ${m(disponibleReal)}`);
+    await db.transaction(
+      'rw',
+      [db.retiros, db.cambios, db.ventas, db.compras, db.capital, db.socios, db.movCaja, db.config],
+      async () => {
+        // Retiros FRESCOS: lo que la otra pestaña retiró después del snapshot
+        const frescos = await db.retiros.toArray();
+        const yaRetirado = m(
+          frescos
+            .filter((r) =>
+              tipo === 'capital' ? r.tipoRetiro === 'capital' : (r.tipoRetiro || 'ganancia') === 'ganancia'
+            )
+            .reduce((s, r) => s + n(r.monto), 0)
+        );
+        const acumulado = tipo === 'capital' ? capitalTotal.value : gananciasAcumuladas.value;
+        const disponibleReal = m(acumulado - yaRetirado);
+        if (monto > disponibleReal + 0.01) throw new Error(`Máximo ${m(disponibleReal)}`);
 
-      await P(db.retiros, {
-        id: retiroId,
-        fecha: new Date().toISOString(),
-        monto,
-        concepto,
-        tipoRetiro: tipo,
-      });
-    });
+        // E2: la caja es el límite físico del retiro — con datos FRESCOS
+        // (otra pestaña pudo vender/comprar/retirar después del snapshot).
+        const cajaFresca = await saldoCajaFresco();
+        if (monto > cajaFresca + 0.01) throw new Error(`Caja insuficiente: hay ${m(cajaFresca)}`);
+
+        await P(db.retiros, {
+          id: retiroId,
+          fecha: new Date().toISOString(),
+          monto,
+          concepto,
+          tipoRetiro: tipo,
+        });
+      }
+    );
 
     await cargarRetiros();
     // Los retiros entran al libro diario: solo su asiento (P2-B, 4.4)
@@ -304,52 +336,69 @@ export const useCapitalStore = defineStore('capital', () => {
     // El id del retiro se decide antes de la transacción: lo necesita la
     // regeneración incremental del libro (P2-B, 4.4).
     const retiroRepartoId = genId('r');
-    await db.transaction('rw', db.distribuciones, db.retiros, db.socios, db.cambios, async () => {
-      // Socios FRESCOS: otra pestaña pudo editar porcentajes/activo
-      const sociosFrescos = (await db.socios.toArray()).filter((s) => s && s.activo !== false);
-      if (!sociosFrescos.length) throw new Error('Sin socios activos');
-      const suma = m(sociosFrescos.reduce((acc, s) => acc + n(s.porcentaje), 0));
-      if (Math.abs(suma - 100) > 0.01) throw new Error(`Los porcentajes deben sumar 100% (actual: ${suma}%)`);
+    await db.transaction(
+      'rw',
+      [db.distribuciones, db.retiros, db.socios, db.cambios, db.ventas, db.compras, db.capital, db.movCaja, db.config],
+      async () => {
+        // Socios FRESCOS: otra pestaña pudo editar porcentajes/activo
+        const sociosFrescos = (await db.socios.toArray()).filter((s) => s && s.activo !== false);
+        if (!sociosFrescos.length) throw new Error('Sin socios activos');
+        const suma = m(sociosFrescos.reduce((acc, s) => acc + n(s.porcentaje), 0));
+        if (Math.abs(suma - 100) > 0.01) throw new Error(`Los porcentajes deben sumar 100% (actual: ${suma}%)`);
 
-      // Retiros de ganancia FRESCOS: otra pestaña pudo retirar
-      const frescos = await db.retiros.toArray();
-      const yaRetirado = m(
-        frescos.filter((r) => (r.tipoRetiro || 'ganancia') === 'ganancia').reduce((s, r) => s + n(r.monto), 0)
-      );
-      const disponibleReal = m(gananciasAcumuladas.value - yaRetirado);
-      if (monto > disponibleReal + 0.01) throw new Error(`Máximo ${m(disponibleReal)}`);
+        // Retiros de ganancia FRESCOS: otra pestaña pudo retirar
+        const frescos = await db.retiros.toArray();
+        const yaRetirado = m(
+          frescos.filter((r) => (r.tipoRetiro || 'ganancia') === 'ganancia').reduce((s, r) => s + n(r.monto), 0)
+        );
+        const disponibleReal = m(gananciasAcumuladas.value - yaRetirado);
+        if (monto > disponibleReal + 0.01) throw new Error(`Máximo ${m(disponibleReal)}`);
 
-      const dists = sociosFrescos.map((s) => ({
-        id: genId('di'),
-        fecha: new Date().toISOString(),
-        socioId: s.id,
-        socioNombre: s.nombre,
-        montoTotal: monto,
-        monto: m((monto * n(s.porcentaje)) / 100),
-        porcentaje: n(s.porcentaje),
-        concepto,
-      }));
-      await db.distribuciones.bulkPut(dists.map((x) => clean(x)));
-      await P(db.retiros, {
-        id: retiroRepartoId,
-        fecha: new Date().toISOString(),
-        monto,
-        concepto: 'Reparto a socios: ' + concepto,
-        socios: dists.map((d) => ({ socioId: d.socioId, nombre: d.socioNombre, monto: d.monto })),
-      });
-      repartido = dists.length;
-    });
+        // E2: el reparto también saca efectivo del cajón: no puede
+        // superar la caja real (datos FRESCOS dentro de la transacción).
+        const cajaFresca = await saldoCajaFresco();
+        if (monto > cajaFresca + 0.01) throw new Error(`Caja insuficiente: hay ${m(cajaFresca)}`);
+
+        const dists = sociosFrescos.map((s) => ({
+          id: genId('di'),
+          fecha: new Date().toISOString(),
+          socioId: s.id,
+          socioNombre: s.nombre,
+          montoTotal: monto,
+          monto: m((monto * n(s.porcentaje)) / 100),
+          porcentaje: n(s.porcentaje),
+          concepto,
+        }));
+        // P3: el redondeo a 4 decimales puede dejar la suma repartida a
+        // unas diezmilésimas del monto (p. ej. 100/3). El residuo
+        // (monto − suma) se asigna al socio de mayor porcentaje (último
+        // en caso de empate): la suma repartida es exactamente el monto.
+        const sumaDists = m(dists.reduce((s, d) => s + n(d.monto), 0));
+        const residuo = m(monto - sumaDists);
+        if (Math.abs(residuo) > 0 && dists.length > 0) {
+          let idxMayor = 0;
+          dists.forEach((d, i) => {
+            if (n(d.porcentaje) >= n(dists[idxMayor].porcentaje)) idxMayor = i;
+          });
+          dists[idxMayor].monto = m(n(dists[idxMayor].monto) + residuo);
+        }
+        await db.distribuciones.bulkPut(dists.map((x) => clean(x)));
+        await P(db.retiros, {
+          id: retiroRepartoId,
+          fecha: new Date().toISOString(),
+          monto,
+          concepto: 'Reparto a socios: ' + concepto,
+          socios: dists.map((d) => ({ socioId: d.socioId, nombre: d.socioNombre, monto: d.monto })),
+        });
+        repartido = dists.length;
+      }
+    );
 
     // recarga.ts se importa estáticamente (un solo mecanismo): el ciclo
     // capital → recarga → capital es seguro porque recarga solo LLAMA a
     // los stores dentro de sus funciones, nunca al importar el módulo.
     // Solo el asiento del retiro del reparto (P2-B, 4.4).
-    await recargarStoresRefs(
-      [{ tabla: 'retiros', id: retiroRepartoId }],
-      'distribuciones',
-      'retiros',
-      'asientos'
-    );
+    await recargarStoresRefs([{ tabla: 'retiros', id: retiroRepartoId }], 'distribuciones', 'retiros', 'asientos');
     return repartido;
   }
 
@@ -375,6 +424,11 @@ export const useCapitalStore = defineStore('capital', () => {
           fecha: new Date().toISOString(),
           monto: aporte,
           nota: 'Aporte conservado (socio eliminado): ' + s.nombre,
+          // P4: el aporte conserva su socio original (y la marca): así
+          // no reaparece como "aporte sin asignar" (ver
+          // esAporteSinAsignar) ni se puede migrar a otro socio.
+          socioId: id,
+          socioEliminado: true,
         });
       await db.socios.delete(id);
     });

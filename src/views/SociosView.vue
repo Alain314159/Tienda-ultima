@@ -12,7 +12,15 @@
         {{ socioForm.editId ? 'Editar' : 'Agregar' }} Socio
       </h2>
       <label class="fld-label" for="socio-nombre">Nombre del socio</label>
-      <input id="socio-nombre" v-model="socioForm.nombre" type="text" maxlength="80" placeholder="Nombre del socio" autocorrect="on" autocapitalize="sentences" />
+      <input
+        id="socio-nombre"
+        v-model="socioForm.nombre"
+        type="text"
+        maxlength="80"
+        placeholder="Nombre del socio"
+        autocorrect="on"
+        autocapitalize="sentences"
+      />
       <div class="grid2">
         <div>
           <label class="fld-label" for="socio-porcentaje">% de participación</label>
@@ -239,7 +247,14 @@
           placeholder="Monto del aporte"
         />
         <label class="fld-label" for="aporte-nota">Nota (opcional)</label>
-        <input id="aporte-nota" v-model="capitalStore.aporteForm.nota" type="text" placeholder="Nota (opcional)" autocorrect="on" autocapitalize="sentences" />
+        <input
+          id="aporte-nota"
+          v-model="capitalStore.aporteForm.nota"
+          type="text"
+          placeholder="Nota (opcional)"
+          autocorrect="on"
+          autocapitalize="sentences"
+        />
         <label class="fld-label" for="aporte-socio">Socio</label>
         <select id="aporte-socio" v-model="capitalStore.aporteForm.socioId">
           <option value="">Sin asignar (capital general)</option>
@@ -260,10 +275,10 @@ import { n, m } from '../utils/numero';
 import { fmt, fmtFH } from '../utils/formato';
 import { P, genId, clean } from '../utils/id';
 import { db } from '../db';
-import { useCapitalStore } from '../stores/useCapitalStore';
+import { useCapitalStore, esAporteSinAsignar } from '../stores/useCapitalStore';
 import { useConfigStore } from '../stores/useConfigStore';
 import { useUIStore } from '../stores/useUIStore';
-import { recargarStores } from '../stores/recarga';
+import { recargarStores, recargarStoresRefs } from '../stores/recarga';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
 
@@ -311,8 +326,10 @@ function totalPorSocio(sid: string) {
   return m(capitalStore.distribuciones.filter((d) => d.socioId === sid).reduce((s, x) => s + n(x.monto), 0));
 }
 
-// Aportes sin socio (previos al modulo de socios)
-const aportesSinSocio = computed(() => capitalStore.capital.filter((x) => !x.socioId));
+// Aportes sin socio (previos al modulo de socios). Los aportes
+// conservados de socios eliminados NO entran aquí (lote C1/P4: ver
+// esAporteSinAsignar en useCapitalStore).
+const aportesSinSocio = computed(() => capitalStore.capital.filter((x) => esAporteSinAsignar(x)));
 const aportesSinSocioTotal = computed(() => m(aportesSinSocio.value.reduce((s, x) => s + n(x.monto), 0)));
 const migrarSocioId = ref('');
 
@@ -332,9 +349,7 @@ function asignarAportesViejos() {
         const actualizados = sinAsignar.map((x) => ({ ...x, socioId: sid }));
         // Las entradas en `cambios` nacen en la misma transacción que las
         // filas (P1-1): sin `cambios` en el alcance, la asignación no viajaría.
-        await db.transaction('rw', db.capital, db.cambios, () =>
-          db.capital.bulkPut(actualizados.map((x) => clean(x)))
-        );
+        await db.transaction('rw', db.capital, db.cambios, () => db.capital.bulkPut(actualizados.map((x) => clean(x))));
         await recargarStores('capital');
         migrarSocioId.value = '';
         toastMsg(`Asignados ${actualizados.length} aportes`);
@@ -378,20 +393,27 @@ async function guardarSocio() {
         TOAST.BAD
       );
     await P(db.socios, { ...o, nombre, porcentaje: pct, aporte });
+    // El asiento del aporte inicial lleva el nombre del socio: al
+    // renombrarlo hay que regenerarlo (mismo mecanismo que el alta).
+    await recargarStoresRefs([{ tabla: 'socios', id: f.editId }], 'socios', 'asientos');
     toastMsg('Socio actualizado');
   } else {
+    const nuevoId = genId('so');
     await P(db.socios, {
-      id: genId('so'),
+      id: nuevoId,
       nombre,
       porcentaje: pct,
       aporte,
       fecha: new Date().toISOString(),
       activo: true,
     });
+    // E9 (parte 1): el aporte inicial es un asiento del libro diario
+    // (Caja↔Capital); sin regenerar, el libro no lo veía hasta la
+    // próxima regeneración completa.
+    await recargarStoresRefs([{ tabla: 'socios', id: nuevoId }], 'socios', 'asientos');
     toastMsg('Socio agregado');
   }
   resetSocio();
-  await recargarStores('socios');
 }
 
 function editarSocio(id: string) {

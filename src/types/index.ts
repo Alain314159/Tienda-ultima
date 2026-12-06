@@ -267,6 +267,13 @@ export interface MovCapital {
   nota?: string;
   socioId?: string | null;
   tipo?: string;
+  /**
+   * Aporte conservado de un socio eliminado (ver eliminarSocio en
+   * useCapitalStore, lote C1/P4): el dinero sigue en el negocio, pero el
+   * socio ya no existe — no es un aporte "sin asignar" pendiente de
+   * migrar. `socioId` guarda el socio original.
+   */
+  socioEliminado?: boolean;
 }
 
 export interface Retiro {
@@ -308,6 +315,21 @@ export interface Cierre {
   gananciaBruta?: number;
   valorInventario?: number;
   cajaFinal?: number;
+  /**
+   * Sobrantes de inventario del período (valorados desde su lote origen,
+   * misma regla que el libro diario) y ajustes de arqueo (sobrantes de
+   * caja +, faltantes −). Ambos entran en `ganancia` (lote C1/E10: una
+   * sola regla, coherente con el balance general).
+   */
+  sobrantes?: number;
+  ajustesArqueo?: number;
+  /**
+   * Lo que deben los clientes por ventas fiadas al cerrar (lote C1/P1,
+   * solo dato: la vista del desglose vive en Resúmenes/Caja).
+   */
+  porCobrar?: number;
+  /** Nº de fiados pendientes al cerrar (el importe es `porCobrar`). */
+  fiadosPendientes?: number;
 }
 
 export interface Config {
