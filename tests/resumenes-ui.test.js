@@ -1,0 +1,331 @@
+/**
+ * Tests de ResumenesView (HITO 2): sección nueva que reúne el Cuadre por
+ * Período y el Libro Diario, movidos desde ReportesView.
+ * - Selector de período + botón «Actualizar cuadre» (P19, ya no «Generar Cuadre»)
+ * - Botones Costo de lo vendido / Ganancia con desglose Por ventas / Por productos
+ * - P1: porCobrar junto a la ganancia
+ * - E9: al entrar regenera los asientos antes de leerlos
+ * - M8: balance general acotado al filtro del Libro Diario
+ * - M9: diagnóstico Por cobrar (libro) vs suma de saldoPendiente de fiados
+ * - M10c: cuadre apilado por producto, con desglose por lote aunque haya un solo lote
+ * - P5/P17: reparto etiquetado «Si se repartiera toda la ganancia neta… (del período elegido)»
+ * - ?turno=<id>: cuadre del turno pedido desde Reportes (PanelTurno)
+ */
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import 'fake-indexeddb/auto';
+import { createPinia, setActivePinia } from 'pinia';
+import { mount, flushPromises } from '@vue/test-utils';
+import { toast } from 'vue-sonner';
+
+const mockPush = vi.hoisted(() => vi.fn());
+const routeQuery = vi.hoisted(() => ({}));
+vi.mock('vue-router', () => ({
+  useRouter: () => ({ push: mockPush, replace: vi.fn(), currentRoute: { value: { name: 'resumenes' } } }),
+  useRoute: () => ({ hash: '', query: routeQuery }),
+}));
+
+import { db } from '../src/db';
+import { useConfigStore } from '../src/stores/useConfigStore';
+import { useCajaStore } from '../src/stores/useCajaStore';
+import { useCierresStore } from '../src/stores/useCierresStore';
+import { useCapitalStore } from '../src/stores/useCapitalStore';
+import { inicioDiaLocal, hoyLocal } from '../src/utils/fecha';
+import AppIcon from '../src/components/AppIcon.vue';
+import ResumenesView from '../src/views/ResumenesView.vue';
+
+const AHORA = () => new Date().toISOString();
+
+async function montar() {
+  const w = mount(ResumenesView, {
+    global: { components: { Icon: AppIcon }, stubs: { teleport: true } },
+  });
+  await flushPromises();
+  await new Promise((r) => setTimeout(r, 200));
+  await flushPromises();
+  return w;
+}
+
+async function esperar(cond, ms = 3000) {
+  const fin = Date.now() + ms;
+  while (!cond() && Date.now() < fin) {
+    await new Promise((r) => setTimeout(r, 25));
+    await flushPromises();
+  }
+  return cond();
+}
+
+/** Venta de hoy: 6 x $15 = $90, COGS $60 (un solo lote, costo $10). */
+async function sembrarVentaHoy(opciones = {}) {
+  const { metodoPago, total = 90, costo = 60, cant = 6 } = opciones;
+  await db.productos.put({ id: 'p1', nombre: 'Pan', precio: 15, archivado: false, stockMinimo: 5 });
+  await db.lotes.put({
+    id: 'l1',
+    productoId: 'p1',
+    cantidadInicial: 10,
+    cantidadVendida: cant,
+    costo: 10,
+    fecha: AHORA(),
+  });
+  await db.ventas.put({
+    id: 'v1',
+    fecha: AHORA(),
+    items: [
+      {
+        productoId: 'p1',
+        nombre: 'Pan',
+        cantidad: cant,
+        unidad: '',
+        precio: 15,
+        costo,
+        ganancia: total - costo,
+        lotesUsados: [{ loteId: 'l1', cantidad: cant, costo: 10 }],
+      },
+    ],
+    total,
+    ganancia: total - costo,
+    anulada: false,
+    ...(metodoPago ? { metodoPago } : {}),
+  });
+  const { useVentasStore } = await import('../src/stores/useVentasStore');
+  const { useProductosStore } = await import('../src/stores/useProductosStore');
+  const { useLotesStore } = await import('../src/stores/useLotesStore');
+  await useVentasStore().cargarVentas();
+  await useProductosStore().cargarProductos();
+  await useLotesStore().cargarLotes();
+}
+
+function botonCon(w, texto) {
+  return w.findAll('button').filter((b) => b.text().includes(texto))[0];
+}
+
+beforeEach(async () => {
+  setActivePinia(createPinia());
+  vi.restoreAllMocks();
+  mockPush.mockClear();
+  for (const k of Object.keys(routeQuery)) delete routeQuery[k];
+  await Promise.all([
+    db.productos.clear(),
+    db.lotes.clear(),
+    db.ventas.clear(),
+    db.compras.clear(),
+    db.gastos.clear(),
+    db.ajustes.clear(),
+    db.movCaja.clear(),
+    db.arqueos.clear(),
+    db.cierres.clear(),
+    db.capital.clear(),
+    db.retiros.clear(),
+    db.socios.clear(),
+    db.distribuciones.clear(),
+    db.asientos.clear(),
+    db.fiados.clear(),
+    db.turnos.clear(),
+    db.config.clear(),
+  ]);
+  const config = useConfigStore();
+  config.cfg.capitalInicial = 100;
+  config.cfg.periodoInicio = inicioDiaLocal('2026-09-01').toISOString();
+  await db.config.put({
+    key: 'cfg',
+    value: { capitalInicial: 100, periodoInicio: inicioDiaLocal('2026-09-01').toISOString() },
+  });
+  await useCajaStore().cargarTodo();
+  await useCierresStore().cargarTodo();
+  vi.spyOn(toast, 'success').mockImplementation(() => {});
+  vi.spyOn(toast, 'error').mockImplementation(() => {});
+});
+
+describe('ResumenesView: selector de período y Actualizar cuadre (P19)', () => {
+  it('muestra Hoy, 7d, Mes, Mes ant, Año, Periodo actual y el botón Actualizar cuadre', async () => {
+    await sembrarVentaHoy();
+    const w = await montar();
+    const txt = w.text();
+    for (const etiqueta of ['Hoy', '7d', 'Mes', 'Mes ant', 'Año', 'Periodo actual']) {
+      expect(txt).toContain(etiqueta);
+    }
+    expect(txt).toContain('Actualizar cuadre');
+    expect(txt).not.toContain('Generar Cuadre');
+    // El cuadre de hoy se genera solo al entrar
+    expect(txt).toContain('Ventas realizadas: 1');
+    w.unmount();
+  });
+});
+
+describe('ResumenesView: Costo de lo vendido y Ganancia con desglose', () => {
+  it('los botones muestran los totales; el selector Por ventas / Por productos cambia AMBOS desgloses', async () => {
+    await sembrarVentaHoy();
+    const w = await montar();
+
+    // Totales: COGS $60, neta $30
+    expect(w.text()).toContain('Costo de lo vendido');
+    expect(w.text()).toContain('-$60.00');
+    expect(botonCon(w, 'Ganancia').text()).toContain('$30.00');
+
+    // Desglose del costo, por defecto Por productos
+    await botonCon(w, 'Costo de lo vendido').trigger('click');
+    await flushPromises();
+    expect(w.text()).toContain('Por ventas');
+    expect(w.text()).toContain('Por productos');
+    let desglose = w.text();
+    expect(desglose).toContain('Pan');
+    expect(desglose).toContain('-$60.00');
+
+    // El mismo selector cambia el desglose de la ganancia
+    await botonCon(w, 'Ganancia').trigger('click');
+    await flushPromises();
+    await botonCon(w, 'Por ventas').trigger('click');
+    await flushPromises();
+    desglose = w.text();
+    // Por ventas: la fila es la venta de hoy (fecha + nº de artículos en
+    // el costo; fecha + total en la ganancia). El nombre del producto ya
+    // no aparece en el desglose (sigue en el cuadre apilado de abajo).
+    expect(desglose).toContain('1 artículo(s)');
+    expect(desglose).toContain('-$60.00');
+    expect(desglose).toContain('$30.00');
+    w.unmount();
+  });
+
+  it('P1: junto a la ganancia, lo aún por cobrar', async () => {
+    await sembrarVentaHoy();
+    await db.fiados.put({
+      id: 'f1',
+      ventaId: 'v1',
+      cliente: 'Ana',
+      total: 90,
+      abonado: 30,
+      saldoPendiente: 60,
+      fechaVenta: AHORA(),
+      fechaVencimiento: null,
+      estado: 'pendiente',
+      abonos: [],
+      actualizadoEn: Date.now(),
+    });
+    const w = await montar();
+    expect(w.text()).toContain('De esta ganancia, $60.00 aún por cobrar');
+    w.unmount();
+  });
+});
+
+describe('ResumenesView: Libro Diario expandible (E9, M8, M9)', () => {
+  it('E9: al entrar regenera los asientos antes de leerlos (libro vacío en BD → se reconstruye)', async () => {
+    await sembrarVentaHoy();
+    expect(await db.asientos.count()).toBe(0);
+    const w = await montar();
+    await esperar(() => true);
+    expect(await db.asientos.count()).toBeGreaterThan(0);
+
+    await botonCon(w, 'Ver Libro Diario').trigger('click');
+    await flushPromises();
+    const txt = w.text();
+    expect(txt).toContain('Balanza de comprobación');
+    expect(txt).toContain('Balanceado');
+    expect(txt).not.toContain('Descuadre');
+    // Diagnóstico alineado con balanceGeneral().resultado (lote C1):
+    // resultado del libro $30 = ganancia acumulada $30 → ✓, no ≠
+    const filaRes = w.findAll('.row').filter((r) => r.text().includes('Resultado neto histórico'));
+    expect(filaRes.length).toBe(1);
+    expect(filaRes[0].text()).toContain('$30.00');
+    expect(filaRes[0].text()).toContain('✓');
+    expect(filaRes[0].text()).not.toContain('≠');
+    w.unmount();
+  });
+
+  it('M9: diagnóstico Por cobrar (libro) vs suma de saldoPendiente de fiados', async () => {
+    // Venta fiada $60 (4 x $15, COGS $40) + abono $25: por cobrar $35
+    await sembrarVentaHoy({ metodoPago: 'fiado', total: 60, costo: 40, cant: 4 });
+    await db.fiados.put({
+      id: 'f1',
+      ventaId: 'v1',
+      cliente: 'Ana',
+      total: 60,
+      abonado: 25,
+      saldoPendiente: 35,
+      fechaVenta: AHORA(),
+      fechaVencimiento: null,
+      estado: 'pendiente',
+      abonos: [{ id: 'ab1', monto: 25, fecha: AHORA(), movId: 'mc_ab1' }],
+      actualizadoEn: Date.now(),
+    });
+    await db.movCaja.put({
+      id: 'mc_ab1',
+      fecha: AHORA(),
+      tipo: 'ingreso',
+      monto: 25,
+      concepto: 'Abono de fiado: Ana',
+    });
+    const w = await montar();
+    await botonCon(w, 'Ver Libro Diario').trigger('click');
+    await flushPromises();
+    const fila = w.findAll('.row').filter((r) => r.text().includes('Por cobrar (libro)'));
+    expect(fila.length).toBe(1);
+    expect(fila[0].text()).toContain('Por cobrar (libro) vs suma de saldoPendiente de fiados');
+    expect(fila[0].text()).toContain('$35.00');
+    expect(fila[0].text()).toContain('✓');
+    w.unmount();
+  });
+
+  it('M8: con filtro, el balance general es el del período filtrado', async () => {
+    await sembrarVentaHoy();
+    const w = await montar();
+    await botonCon(w, 'Ver Libro Diario').trigger('click');
+    await flushPromises();
+    expect(w.text()).toContain('Balance general (estado de situación)');
+    expect(w.text()).not.toContain('período filtrado');
+    const hoy = hoyLocal();
+    await w.find('#libro-desde').setValue(hoy);
+    await w.find('#libro-hasta').setValue(hoy);
+    await w.find('#libro-desde').trigger('change');
+    await flushPromises();
+    expect(w.text()).toContain('Balance general (estado de situación) — período filtrado');
+    w.unmount();
+  });
+});
+
+describe('ResumenesView: cuadre apilado y reparto (M10c, P5, P17)', () => {
+  it('M10c: el cuadre por producto muestra el desglose por lote aunque haya un solo lote', async () => {
+    await sembrarVentaHoy();
+    const w = await montar();
+    const txt = w.text();
+    expect(txt).toContain('Cuadre por producto');
+    expect(txt).toContain('Pan');
+    // Un solo lote: antes solo se veía con >1 lote (expandible); ahora siempre
+    expect(txt).toContain('Lote 1');
+    expect(txt).toContain('$10.00 → $15.00');
+    w.unmount();
+  });
+
+  it('P5/P17: el reparto dice «Si se repartiera toda la ganancia neta… (del período elegido)»', async () => {
+    await sembrarVentaHoy();
+    useCapitalStore().socios = [{ id: 's1', nombre: 'Ana', porcentaje: 50, aporte: 0, activo: true }];
+    const w = await montar();
+    const txt = w.text();
+    expect(txt).toContain('Reparto entre socios (del período elegido)');
+    expect(txt).toContain('Si se repartiera toda la ganancia neta');
+    expect(txt).toContain('Ganancia neta del período elegido: $30.00');
+    expect(txt).toContain('Ana (50.00%)');
+    expect(txt).toContain('$15.00');
+    w.unmount();
+  });
+});
+
+describe('ResumenesView: cuadre del turno (?turno=)', () => {
+  it('con ?turno=<id> genera el cuadre del rango del turno', async () => {
+    await sembrarVentaHoy();
+    const apertura = new Date(Date.now() - 3600000).toISOString();
+    const cierre = new Date(Date.now() + 3600000).toISOString();
+    await db.turnos.put({
+      id: 't1',
+      fechaApertura: apertura,
+      fechaCierre: cierre,
+      estado: 'cerrado',
+      vendedor: 'Ana',
+      efectivoInicial: 0,
+    });
+    routeQuery.turno = 't1';
+    const w = await montar();
+    const txt = w.text();
+    expect(txt).toContain('Ventas realizadas: 1');
+    expect(txt).toContain('$90.00');
+    w.unmount();
+  });
+});

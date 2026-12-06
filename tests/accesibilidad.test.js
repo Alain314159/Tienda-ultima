@@ -46,6 +46,15 @@ import SociosView from '../src/views/SociosView.vue';
 import InventarioView from '../src/views/InventarioView.vue';
 import DashboardView from '../src/views/DashboardView.vue';
 import ReportesView from '../src/views/ReportesView.vue';
+import ResumenesView from '../src/views/ResumenesView.vue';
+
+// ResumenesView/ReportesView/DashboardView navegan con useRouter/useRoute:
+// mock con push espiable y sin query (sin ?turno=).
+const mockPush = vi.fn();
+vi.mock('vue-router', () => ({
+  useRouter: () => ({ push: mockPush, replace: vi.fn(), currentRoute: { value: { name: 'dashboard' } } }),
+  useRoute: () => ({ hash: '', query: {} }),
+}));
 
 const RAIZ = resolve(__dirname, '..');
 const styles = readFileSync(resolve(RAIZ, 'src', 'styles.css'), 'utf8');
@@ -164,7 +173,7 @@ describe('contraste >= 4,5:1 (5.1)', () => {
 // ENCABEZADOS (5.6)
 // ============================================================
 describe('encabezados para TalkBack (5.6)', () => {
-  it('las 7 vistas tienen al menos un h2', async () => {
+  it('las 8 vistas tienen al menos un h2', async () => {
     for (const Vista of [
       VentasView,
       ComprasView,
@@ -173,6 +182,7 @@ describe('encabezados para TalkBack (5.6)', () => {
       InventarioView,
       DashboardView,
       ReportesView,
+      ResumenesView,
     ]) {
       const w = await montar(Vista);
       expect(w.findAll('h2').length).toBeGreaterThanOrEqual(1);
@@ -180,28 +190,36 @@ describe('encabezados para TalkBack (5.6)', () => {
     }
   });
 
-  it('ReportesView jerarquiza: h2 de sección y h3 de subsección', async () => {
-    // Un asiento en el libro hace que se renderice la balanza, el balance,
-    // el diagnóstico y los últimos asientos (sus h3).
-    await db.asientos.put({
-      id: 'as1',
-      fecha: '2026-10-01T10:00:00.000Z',
-      concepto: 'Venta',
-      cuentaDebe: 'Caja',
-      cuentaHaber: 'Ingresos',
-      monto: 100,
-    });
+  it('ReportesView jerarquiza: h2 de sección (sin Cuadre ni Libro: viven en Resúmenes)', async () => {
     const w = await montar(ReportesView);
-    expect(w.findAll('h2').length).toBe(5);
-    expect(w.findAll('h3').length).toBe(4);
-    // Orden por frecuencia de uso: lo diario primero (cuadre, arqueo),
-    // lo ocasional después (cierre, historial) y la contabilidad al fondo.
-    expect(w.findAll('h2').map((h) => h.text())).toEqual([
-      'Cuadre por Período',
-      'Arqueo de Caja',
-      'Cerrar Período',
-      'Historial de Cierres',
-      'Libro Diario',
+    expect(w.findAll('h2').map((h) => h.text())).toEqual(['Arqueo de Caja', 'Cerrar Período', 'Historial de Cierres']);
+    w.unmount();
+  });
+
+  it('ResumenesView jerarquiza: h2 de sección y h3 de subsección', async () => {
+    // Capital inicial en la BD: al montar, ResumenesView regenera los
+    // asientos (E9) y el libro tiene contenido que mostrar.
+    await db.config.put({
+      key: 'cfg',
+      value: { capitalInicial: 100, periodoInicio: '2026-09-01T00:00:00.000Z' },
+    });
+    const w = await montar(ResumenesView);
+    await new Promise((r) => setTimeout(r, 150));
+    await flushPromises();
+    // El Libro Diario es expandible: sin abrirlo no hay h3 de contabilidad
+    expect(w.findAll('h2').map((h) => h.text())).toEqual(['Cuadre por Período', 'Libro Diario']);
+    await w
+      .findAll('button')
+      .filter((b) => b.text().includes('Ver Libro Diario'))[0]
+      .trigger('click');
+    await flushPromises();
+    expect(w.findAll('h3').map((h) => h.text())).toEqual([
+      'Resumen',
+      'Cuadre por producto',
+      'Balanza de comprobación',
+      'Balance general (estado de situación)',
+      'Diagnóstico',
+      'Últimos asientos',
     ]);
     w.unmount();
   });
@@ -233,8 +251,8 @@ describe('formularios con etiqueta asociada (5.3)', () => {
     w.unmount();
   });
 
-  it('Compras, Gastos, Socios, Inventario y Reportes (arqueo)', async () => {
-    for (const Vista of [ComprasView, GastosView, SociosView, InventarioView, ReportesView]) {
+  it('Compras, Gastos, Socios, Inventario, Reportes (arqueo) y Resúmenes', async () => {
+    for (const Vista of [ComprasView, GastosView, SociosView, InventarioView, ReportesView, ResumenesView]) {
       const w = await montar(Vista);
       expect(camposSinNombre(w)).toEqual([]);
       w.unmount();

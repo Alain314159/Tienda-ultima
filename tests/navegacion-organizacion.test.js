@@ -17,6 +17,7 @@ import AppIcon from '../src/components/AppIcon.vue';
 import SheetMas from '../src/components/SheetMas.vue';
 import DashboardView from '../src/views/DashboardView.vue';
 import ReportesView from '../src/views/ReportesView.vue';
+import ResumenesView from '../src/views/ResumenesView.vue';
 
 // DashboardView/ReportesView navegan con useRouter/ir: mock con push espiable
 const mockPush = vi.fn();
@@ -70,6 +71,8 @@ describe('SheetMas: grupos renombrados', () => {
 
     await porTexto('Gastos').trigger('click');
     expect(w.emitted('ir')).toEqual([['gastos']]);
+    await porTexto('Resúmenes').trigger('click');
+    expect(w.emitted('ir')).toContainEqual(['resumenes']);
     await porTexto('Compartir por WiFi').trigger('click');
     expect(w.emitted('abrir-sync')).toHaveLength(1);
     await porTexto('Nube y cuenta').trigger('click');
@@ -124,20 +127,16 @@ describe('DashboardView: accesos rápidos', () => {
 });
 
 describe('ReportesView: orden por frecuencia de uso + ancla de arqueo', () => {
-  it('las tarjetas van Cuadre, Arqueo, Cerrar, Historial, Libro Diario', async () => {
+  it('las tarjetas van Arqueo, Cerrar, Historial (HITO 2: Cuadre y Libro Diario viven en Resúmenes)', async () => {
     const w = montar(ReportesView);
     await flushPromises();
     await new Promise((r) => setTimeout(r, 100));
     await flushPromises();
 
     const titulos = w.findAll('.card > h2.card-title').map((h) => h.text().trim());
-    expect(titulos).toEqual([
-      'Cuadre por Período',
-      'Arqueo de Caja',
-      'Cerrar Período',
-      'Historial de Cierres',
-      'Libro Diario',
-    ]);
+    expect(titulos).toEqual(['Arqueo de Caja', 'Cerrar Período', 'Historial de Cierres']);
+    expect(w.text()).not.toContain('Cuadre por Período');
+    expect(w.text()).not.toContain('Libro Diario');
     w.unmount();
   });
 
@@ -151,6 +150,42 @@ describe('ReportesView: orden por frecuencia de uso + ancla de arqueo', () => {
     expect(ancla.exists()).toBe(true);
     expect(ancla.text()).toContain('Arqueo de Caja');
     expect(ancla.text()).toContain('Registrar arqueo');
+    w.unmount();
+  });
+});
+
+describe('HITO 2: ResumenesView (Cuadre + Libro Diario, movidos de Reportes)', () => {
+  it('las tarjetas van Cuadre por Período y Libro Diario, en ese orden', async () => {
+    const w = montar(ResumenesView);
+    await flushPromises();
+    await new Promise((r) => setTimeout(r, 150));
+    await flushPromises();
+
+    const titulos = w.findAll('.card > h2.card-title').map((h) => h.text().trim());
+    expect(titulos).toEqual(['Cuadre por Período', 'Libro Diario']);
+    // El cuadre se genera solo al entrar (hoy, sin datos: ceros, no vacío)
+    expect(w.text()).toContain('Actualizar cuadre');
+    expect(w.text()).not.toContain('Generar Cuadre');
+    w.unmount();
+  });
+
+  it('el router define /resumenes (nombre resumenes) y la vista existe', async () => {
+    const { readFileSync, existsSync } = await import('node:fs');
+    const { join, dirname } = await import('node:path');
+    const { fileURLToPath } = await import('node:url');
+    const raiz = join(dirname(fileURLToPath(import.meta.url)), '..');
+    const routerSrc = readFileSync(join(raiz, 'src/router/index.ts'), 'utf8');
+    expect(routerSrc).toContain("path: '/resumenes'");
+    expect(routerSrc).toContain("name: 'resumenes'");
+    expect(routerSrc).toContain('ResumenesView');
+    expect(existsSync(join(raiz, 'src/views/ResumenesView.vue'))).toBe(true);
+  });
+
+  it('SheetMas tiene Resúmenes en el grupo Finanzas y reportes', async () => {
+    const w = montar(SheetMas, { abierto: true, sec: 'resumenes' });
+    const btn = w.findAll('.sheet-btn').filter((b) => b.text().includes('Resúmenes'))[0];
+    expect(btn.exists()).toBe(true);
+    expect(btn.classes()).toContain('activo');
     w.unmount();
   });
 });

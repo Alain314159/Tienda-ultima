@@ -20,6 +20,7 @@ import {
   CUENTAS,
 } from '../src/services/libroDiario';
 import { useCajaStore } from '../src/stores/useCajaStore';
+import { saldoPendienteDe } from '../src/stores/useFiadosStore';
 import { useVentasStore } from '../src/stores/useVentasStore';
 import { useComprasStore } from '../src/stores/useComprasStore';
 import { useGastosStore } from '../src/stores/useGastosStore';
@@ -203,6 +204,110 @@ describe('generarAsientos (puro)', () => {
     const sobrante = asientos.find((a) => a.refTipo === 'sobrante');
     expect(sobrante.monto).toBe(12); // 3 x 4
     expect(sobrante.cuentaDebe).toBe(CUENTAS.INVENTARIO);
+  });
+});
+
+describe('M9 (HITO 2): fiados con abonos y sobrantes con lote aj-', () => {
+  /**
+   * Generador ampliado (M9): datosCoherentes() + una venta fiada con su
+   * fiado y un abono, y un sobrante valorado desde su lote origen
+   * (compraId 'aj-<idAjuste>'). SIN tarjeta ni banco: todo es efectivo
+   * o fiado (la venta fiada es crédito, no un cobro con tarjeta).
+   */
+  function datosConFiadosYSobrante() {
+    const d = datosCoherentes();
+    // Venta fiada: 4 x $15 = $60, COGS $40
+    d.ventas.push({
+      id: 'v_f',
+      fecha: HACE(1),
+      metodoPago: 'fiado',
+      items: [{ productoId: 'p_1', nombre: 'A', cantidad: 4, precio: 15, costo: 40, ganancia: 20, lotesUsados: [] }],
+      total: 60,
+      ganancia: 20,
+      anulada: false,
+    });
+    d.fiados = [
+      {
+        id: 'f_1',
+        ventaId: 'v_f',
+        cliente: 'Ana',
+        total: 60,
+        abonado: 25,
+        saldoPendiente: 35,
+        fechaVenta: HACE(1),
+        estado: 'pendiente',
+        abonos: [{ id: 'ab_1', monto: 25, fecha: HACE(1), movId: 'mc_ab1' }],
+      },
+    ];
+    d.movCaja.push({ id: 'mc_ab1', fecha: HACE(1), tipo: 'ingreso', monto: 25, concepto: 'Abono de fiado: Ana' });
+    // Sobrante: +3 unidades valoradas desde su lote origen aj-a_2 (3 x $4)
+    d.ajustes.push({
+      id: 'a_2',
+      fecha: HACE(1),
+      productoId: 'p_1',
+      productoNombre: 'A',
+      cantidad: 3,
+      motivo: 'hallado',
+      costoPerdida: 0,
+    });
+    d.lotes.push({
+      id: 'l_2',
+      compraId: 'aj-a_2',
+      productoId: 'p_1',
+      cantidadInicial: 3,
+      cantidadVendida: 0,
+      costo: 4,
+      fecha: HACE(1),
+    });
+    return d;
+  }
+
+  it('el abono del fiado entra a caja y baja Por cobrar; la venta fiada debita Por cobrar', () => {
+    const d = datosConFiadosYSobrante();
+    const asientos = generarAsientos(d);
+    const abono = asientos.find((a) => a.id === 'abonoFiado:f_1:ab_1');
+    expect(abono).toBeDefined();
+    expect(abono.monto).toBe(25);
+    expect(abono.cuentaDebe).toBe(CUENTAS.CAJA);
+    expect(abono.cuentaHaber).toBe(CUENTAS.POR_COBRAR);
+    // El espejo movCaja del abono NO genera un segundo asiento de ajuste
+    expect(asientos.find((a) => a.refId === 'mc_ab1')).toBeUndefined();
+    const ventaFiada = asientos.find((a) => a.id === 'venta:v_f');
+    expect(ventaFiada.cuentaDebe).toBe(CUENTAS.POR_COBRAR);
+    expect(ventaFiada.cuentaHaber).toBe(CUENTAS.INGRESOS);
+  });
+
+  it('sin tarjeta ni banco: ningún asiento usa esas cuentas (todo es efectivo o fiado)', () => {
+    const asientos = generarAsientos(datosConFiadosYSobrante());
+    for (const a of asientos) {
+      expect(a.cuentaDebe).not.toBe(CUENTAS.BANCO);
+      expect(a.cuentaDebe).not.toBe(CUENTAS.TARJETA);
+      expect(a.cuentaHaber).not.toBe(CUENTAS.BANCO);
+      expect(a.cuentaHaber).not.toBe(CUENTAS.TARJETA);
+    }
+  });
+
+  it('Por cobrar (libro) === suma de saldoPendiente de los fiados', () => {
+    const d = datosConFiadosYSobrante();
+    const asientos = generarAsientos(d);
+    const saldo = (cuenta) => balanzaDeComprobacion(asientos).find((f) => f.cuenta === cuenta)?.saldo || 0;
+    // Venta fiada $60 − abono $25 = $35 pendientes
+    expect(saldo(CUENTAS.POR_COBRAR)).toBe(35);
+    const sumaFiados = d.fiados.filter((f) => f.estado === 'pendiente').reduce((s, f) => s + saldoPendienteDe(f), 0);
+    expect(sumaFiados).toBe(35);
+    expect(saldo(CUENTAS.POR_COBRAR)).toBe(sumaFiados);
+  });
+
+  it('el sobrante se valora desde su lote aj- y el balance general cuadra', () => {
+    const d = datosConFiadosYSobrante();
+    const asientos = generarAsientos(d);
+    const sobrante = asientos.find((a) => a.refTipo === 'sobrante');
+    expect(sobrante.monto).toBe(12); // 3 x 4
+    expect(sobrante.cuentaDebe).toBe(CUENTAS.INVENTARIO);
+    expect(sobrante.cuentaHaber).toBe(CUENTAS.SOBRANTES);
+    const bg = balanceGeneral(asientos);
+    expect(bg.porCobrar).toBe(35);
+    expect(bg.cuadra).toBe(true);
   });
 });
 

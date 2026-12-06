@@ -9,6 +9,13 @@ import { createPinia, setActivePinia } from 'pinia';
 import { mount, flushPromises } from '@vue/test-utils';
 import { toast } from 'vue-sonner';
 
+// ReportesView navega con useRouter (ver cuadre del turno → Resúmenes)
+const mockPush = vi.fn();
+vi.mock('vue-router', () => ({
+  useRouter: () => ({ push: mockPush, replace: vi.fn(), currentRoute: { value: { name: 'reportes' } } }),
+  useRoute: () => ({ hash: '', query: {} }),
+}));
+
 import { db } from '../src/db';
 import { useCajaStore } from '../src/stores/useCajaStore';
 import { useCierresStore } from '../src/stores/useCierresStore';
@@ -213,40 +220,18 @@ describe('ReportesView: cierre de período', () => {
   });
 });
 
-describe('ReportesView: libro diario', () => {
-  it('muestra asientos, balanza balanceada y cuadre con el sistema', async () => {
-    // Capital inicial + una venta: el libro debe reflejar ambos
-    await db.ventas.put({
-      id: 'v1',
-      fecha: '2026-10-05T12:00:00.000Z',
-      items: [
-        {
-          productoId: 'px',
-          nombre: 'X',
-          cantidad: 2,
-          unidad: '',
-          precio: 100,
-          costo: 40,
-          ganancia: 120,
-          lotesUsados: [],
-        },
-      ],
-      total: 200,
-      ganancia: 120,
-      anulada: false,
-    });
-    const { useVentasStore } = await import('../src/stores/useVentasStore');
-    await useVentasStore().cargarVentas();
-    await import('../src/stores/recarga').then((m) => m.recargarStores('asientos'));
-
-    const w = await montar();
-    const txt = w.text();
-    expect(txt).toContain('Libro Diario');
-    expect(txt).toContain('Balanceado');
-    expect(txt).not.toContain('Descuadre');
-    // Asientos con sus cuentas
-    expect(txt).toContain('Caja');
-    expect(txt).toContain('Ventas');
-    w.unmount();
+describe('ReportesView: ver cuadre del turno navega a Resúmenes', () => {
+  it('el PanelTurno ya no genera el cuadre aquí: va a /resumenes?turno=<id>', async () => {
+    // Sin turnos activos no hay PanelTurno: se verifica por código.
+    const { readFileSync } = await import('node:fs');
+    const { join, dirname } = await import('node:path');
+    const { fileURLToPath } = await import('node:url');
+    const raiz = join(dirname(fileURLToPath(import.meta.url)), '..');
+    const src = readFileSync(join(raiz, 'src/views/ReportesView.vue'), 'utf8');
+    expect(src).toContain("router.push({ name: 'resumenes', query: { turno: t.id } })");
+    expect(src).not.toContain('useCuadre');
+    expect(src).not.toContain('Cuadre por Período');
+    expect(src).not.toContain('Balanza de comprobación');
+    expect(src).not.toContain('ref-cuadre');
   });
 });

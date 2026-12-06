@@ -42,7 +42,14 @@ import { inicioDiaLocal } from '../src/utils/fecha';
 import AppIcon from '../src/components/AppIcon.vue';
 import VentasView from '../src/views/VentasView.vue';
 import MermaAjuste from '../src/components/MermaAjuste.vue';
-import ReportesView from '../src/views/ReportesView.vue';
+import ResumenesView from '../src/views/ResumenesView.vue';
+
+// ResumenesView navega con useRoute (?turno=) — mock sin query.
+const mockPush = vi.fn();
+vi.mock('vue-router', () => ({
+  useRouter: () => ({ push: mockPush, replace: vi.fn(), currentRoute: { value: { name: 'resumenes' } } }),
+  useRoute: () => ({ hash: '', query: {} }),
+}));
 
 const AHORA = () => new Date().toISOString();
 const AYER = () => new Date(Date.now() - 86400000).toISOString();
@@ -541,11 +548,17 @@ describe('useCuadre: regeneración al cambiar de período', () => {
   });
 });
 
-describe('ReportesView: Libro Diario filtrable por período', () => {
+describe('ResumenesView: Libro Diario filtrable por período (HITO 2: movido de Reportes)', () => {
   async function montar() {
-    const w = mount(ReportesView, { global: { components: { Icon: AppIcon }, stubs: { teleport: true } } });
+    const w = mount(ResumenesView, { global: { components: { Icon: AppIcon }, stubs: { teleport: true } } });
     await flushPromises();
-    await new Promise((r) => setTimeout(r, 100));
+    await new Promise((r) => setTimeout(r, 200));
+    await flushPromises();
+    // El Libro Diario es expandible (HITO 2)
+    await w
+      .findAll('button')
+      .filter((b) => b.text().includes('Ver Libro Diario'))[0]
+      .trigger('click');
     await flushPromises();
     return w;
   }
@@ -554,37 +567,52 @@ describe('ReportesView: Libro Diario filtrable por período', () => {
     const config = useConfigStore();
     config.cfg.capitalInicial = 1000;
     config.cfg.periodoInicio = inicioDiaLocal('2026-09-01').toISOString();
-    await db.asientos.put({
-      id: 'as1',
-      fecha: '2026-10-01T10:00:00.000Z',
-      concepto: 'Venta octubre',
-      cuentaDebe: 'Caja',
-      cuentaHaber: 'Ingresos',
-      monto: 100,
+    await db.config.put({
+      key: 'cfg',
+      value: { capitalInicial: 1000, periodoInicio: inicioDiaLocal('2026-09-01').toISOString() },
     });
-    await db.asientos.put({
-      id: 'as2',
-      fecha: '2026-11-15T10:00:00.000Z',
-      concepto: 'Venta noviembre',
-      cuentaDebe: 'Caja',
-      cuentaHaber: 'Ingresos',
-      monto: 200,
-    });
+    // HITO 2: ResumenesView regenera los asientos al entrar (E9), así que
+    // las ventas se siembran como FUENTE (no como asientos sueltos: la
+    // regeneración los borraría). Octubre $100 y noviembre $200.
+    await db.ventas.bulkPut([
+      {
+        id: 'v_oct',
+        fecha: '2026-10-01T10:00:00.000Z',
+        items: [{ productoId: 'p_1', nombre: 'A', cantidad: 1, precio: 100, costo: 40, ganancia: 60, lotesUsados: [] }],
+        total: 100,
+        ganancia: 60,
+        anulada: false,
+      },
+      {
+        id: 'v_nov',
+        fecha: '2026-11-15T10:00:00.000Z',
+        items: [
+          { productoId: 'p_1', nombre: 'A', cantidad: 1, precio: 200, costo: 80, ganancia: 120, lotesUsados: [] },
+        ],
+        total: 200,
+        ganancia: 120,
+        anulada: false,
+      },
+    ]);
+    await useVentasStore().cargarVentas();
     await useCajaStore().cargarTodo();
     await useCierresStore().cargarTodo();
+  }
+
+  /** Nº de asientos de venta visibles en «Últimos asientos». */
+  function contarVentas(w) {
+    return w.text().split('Venta de 1 artículo(s)').length - 1;
   }
 
   it('el filtro deja solo los asientos del rango y se puede limpiar', async () => {
     await sembrar();
     const w = await montar();
-    expect(w.text()).toContain('Venta octubre');
-    expect(w.text()).toContain('Venta noviembre');
+    expect(contarVentas(w)).toBe(2);
 
     await w.find('#libro-desde').setValue('2026-11-01');
     await w.find('#libro-desde').trigger('change');
     await flushPromises();
-    expect(w.text()).toContain('Venta noviembre');
-    expect(w.text()).not.toContain('Venta octubre');
+    expect(contarVentas(w)).toBe(1);
     expect(w.text()).toContain('Ver todo el historial');
 
     await w.find('#libro-desde').setValue('2026-12-01');
@@ -596,8 +624,7 @@ describe('ReportesView: Libro Diario filtrable por período', () => {
     expect(limpiar.length).toBeGreaterThan(0);
     await limpiar[0].trigger('click');
     await flushPromises();
-    expect(w.text()).toContain('Venta octubre');
-    expect(w.text()).toContain('Venta noviembre');
+    expect(contarVentas(w)).toBe(2);
     w.unmount();
   });
 });
