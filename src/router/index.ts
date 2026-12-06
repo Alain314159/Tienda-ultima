@@ -1,5 +1,6 @@
 import { createRouter, createWebHashHistory } from 'vue-router';
 import { useConfigStore } from '../stores/useConfigStore';
+import { useUIStore } from '../stores/useUIStore';
 import { rutaPermitidaEnModoEmpleado } from '../services/modoEmpleado';
 
 /**
@@ -44,6 +45,21 @@ router.beforeEach((to) => {
     }
   } catch {
     // Pinia aún no lista: no bloquear la navegación inicial.
+  }
+});
+
+/**
+ * Red de seguridad del bloqueo de scroll (bug 2026-12-06): si al cambiar
+ * de sección el body quedó con un bloqueo residual (p. ej. el
+ * `overflow: hidden` que restaura reka-ui al cerrar un diálogo), limpiarlo.
+ * `actualizarScrollLock` solo limpia cuando no hay ningún modal abierto;
+ * si lo hay, el bloqueo se mantiene.
+ */
+router.afterEach(() => {
+  try {
+    useUIStore().actualizarScrollLock();
+  } catch {
+    // Best-effort: la navegación no depende del bloqueo de scroll.
   }
 });
 

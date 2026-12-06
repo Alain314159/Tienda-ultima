@@ -24,6 +24,10 @@ La versión más reciente va primero. Fechas en ISO 8601 (`AAAA-MM-DD`).
 - `README.md` acortado a puerta de entrada (92 líneas); el detalle ya
   vivía en `docs/`.
 
+### Fixed
+
+- Scroll pegado tras cerrar un modal de confirmación: el bloqueo de scroll del body no se liberaba (reka-ui restauraba `overflow: hidden` después de la limpieza del store). Ahora el bloqueo guarda y restaura la posición del scroll y hay una red de seguridad tras cada cambio de ruta — 2026-12-06.
+
 ## [6.0.0] - 2026-11-25
 
 Primera versión registrada en el historial disponible de este repositorio

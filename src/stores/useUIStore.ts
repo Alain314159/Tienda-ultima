@@ -88,18 +88,62 @@ export const useUIStore = defineStore('ui', () => {
       syncAbierto.value
   );
 
-  watch(hayModalAbierto, () => actualizarScrollLock());
+  // Posición de scroll y ruta guardadas al bloquear, para restaurar la
+  // posición al desbloquear. `bloqueoActivo` evita re-guardarlas si se
+  // abre un segundo modal encima del primero: con el body fijo,
+  // window.scrollY es 0 y re-guardarlo mandaría al usuario arriba al
+  // cerrar. La ruta evita restaurar el scroll si se navegó mientras el
+  // modal estaba abierto (ahí manda el scrollBehavior del router).
+  let scrollGuardado = 0;
+  let rutaAlBloquear = '';
+  let bloqueoActivo = false;
 
+  // El watcher corre en post-flush (bug 2026-12-06: el scroll quedaba
+  // pegado tras cerrar un modal de confirmación). Los diálogos reka-ui
+  // (ModalConfirm, ModalPrompt) tienen su propio bloqueo de body y al
+  // cerrarse restauran el `overflow` que capturaron al abrir — que ya
+  // era 'hidden' por este bloqueo. Con el watcher en pre-flush (por
+  // defecto), la limpieza corría ANTES de esa restauración y el body
+  // quedaba con `overflow: hidden`. En post-flush la limpieza corre
+  // después del desmontaje del diálogo y gana.
+  watch(hayModalAbierto, () => actualizarScrollLock(), { flush: 'post' });
+
+  /** Quita del body todos los estilos que pone el bloqueo de scroll. */
+  function limpiarEstilosBody() {
+    document.body.style.overflow = '';
+    document.body.style.position = '';
+    document.body.style.width = '';
+    document.body.style.top = '';
+  }
+
+  /**
+   * Aplica o quita el bloqueo de scroll según haya algún modal abierto.
+   * Idempotente y seguro de llamar en cualquier momento: es también la
+   * red de seguridad que corre tras cada cambio de ruta (router.afterEach)
+   * para limpiar un bloqueo residual. Al desbloquear restaura la posición
+   * del scroll guardada al bloquear, salvo que se haya navegado mientras
+   * el modal estaba abierto (entonces manda el scroll del router).
+   */
   function actualizarScrollLock() {
     try {
       if (hayModalAbierto.value) {
+        if (bloqueoActivo) return;
+        scrollGuardado = window.scrollY || 0;
+        rutaAlBloquear = window.location.hash;
+        document.body.style.top = -scrollGuardado + 'px';
         document.body.style.overflow = 'hidden';
         document.body.style.position = 'fixed';
         document.body.style.width = '100%';
+        bloqueoActivo = true;
+      } else if (bloqueoActivo) {
+        bloqueoActivo = false;
+        limpiarEstilosBody();
+        if (window.location.hash === rutaAlBloquear) window.scrollTo(0, scrollGuardado);
       } else {
-        document.body.style.overflow = '';
-        document.body.style.position = '';
-        document.body.style.width = '';
+        // Sin bloqueo activo pero con estilos residuales en el body (p. ej.
+        // el `overflow: hidden` que restaura reka-ui al cerrar un diálogo):
+        // limpiar sin mover el scroll.
+        limpiarEstilosBody();
       }
     } catch {
       // Best-effort (P2-B, 4.6): el bloqueo de scroll es cosmético; si el
