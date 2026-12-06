@@ -1,12 +1,13 @@
 /**
- * Tests PROFUNDOS de ProductosView + useProductosStore — Área 2 de la
- * campaña de cobertura profunda (80-90% de la app).
+ * Tests PROFUNDOS de InventarioView (catálogo) + useProductosStore —
+ * Área 2 de la campaña de cobertura profunda (80-90% de la app).
  *
- * El catálogo es la puerta de entrada de TODO: compras, ventas, inventario
- * y reportes derivan de estos productos. Aquí se ejercita el flujo REAL por
- * el DOM: crear/editar/duplicados, archivado, búsqueda,
- * filtros de stock y la vista de lotes expandida. El precio es único por
- * producto: ni empaques ni precios por cantidad.
+ * HITO 1 (2026-12-06): ProductosView desapareció; toda su funcionalidad
+ * (formulario, lista, búsqueda, filtros, archivado) vive en InventarioView.
+ * Aquí se ejercita el flujo REAL por el DOM: crear/editar/duplicados,
+ * archivado, búsqueda, filtros de stock (4 valores), sugerencias y
+ * normalización del nombre, y la pulsación larga (Editar/Archivar).
+ * El precio es único por producto: ni empaques ni precios por cantidad.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import 'fake-indexeddb/auto';
@@ -19,18 +20,49 @@ import { useProductosStore } from '../src/stores/useProductosStore';
 import { useLotesStore } from '../src/stores/useLotesStore';
 import { useUIStore } from '../src/stores/useUIStore';
 import AppIcon from '../src/components/AppIcon.vue';
-import ProductosView from '../src/views/ProductosView.vue';
+import InventarioView from '../src/views/InventarioView.vue';
 
 async function montar() {
-  const wrapper = mount(ProductosView, {
+  const wrapper = mount(InventarioView, {
     global: { components: { Icon: AppIcon }, stubs: { teleport: true } },
   });
   await flushPromises();
+  await abrirForm(wrapper);
   return wrapper;
 }
 
+/** El formulario está oculto hasta tocar "Crear producto". */
+async function abrirForm(w) {
+  const btn = w.findAll('button').filter((b) => b.text().includes('Crear producto'))[0];
+  await btn.trigger('click');
+  await flushPromises();
+}
+
+/** Pulsación larga (~500 ms) sobre la cabecera de un producto. */
+async function longPress(w, row) {
+  await row.trigger('pointerdown', { clientX: 0, clientY: 0 });
+  await new Promise((r) => setTimeout(r, 600));
+  await flushPromises();
+}
+
+function botonSheet(w, texto) {
+  return w.findAll('.sheet-btn').filter((b) => b.text().includes(texto))[0];
+}
+
+/** Espera hasta 3 s a que se cumpla una condición (store/BD). */
+async function esperarCond(cond) {
+  const fin = Date.now() + 3000;
+  while (!cond() && Date.now() < fin) {
+    await new Promise((r) => setTimeout(r, 25));
+    await flushPromises();
+  }
+}
+
 async function clickGuardar(w, cond) {
-  await w.find('button.btn.pri').trigger('click');
+  const btn = w
+    .findAll('button.btn.pri')
+    .filter((b) => /Guardar|Actualizar|Guardando/.test(b.text()))[0];
+  await btn.trigger('click');
   if (cond) {
     const fin = Date.now() + 3000;
     while (!cond() && Date.now() < fin) {
@@ -73,14 +105,15 @@ beforeEach(async () => {
 // ============================================================
 // SONDA — bugs confirmados por lectura de código, a cazar
 // ============================================================
-describe('SONDA ProductosView: bugs del flujo real de edición', () => {
+describe('SONDA InventarioView: bugs del flujo real de edición', () => {
   it('editar y VACIAR la unidad la borra de verdad', async () => {
     vi.spyOn(toast, 'success').mockImplementation(() => {});
     vi.spyOn(toast, 'error').mockImplementation(() => {});
     await sembrarProducto({ id: 'p1', nombre: 'Harina', precio: 30, unidad: 'kg' });
 
     const w = await montar();
-    await w.find('button[aria-label="Editar"]').trigger('click');
+    await longPress(w, w.find('.inv-head'));
+    await botonSheet(w, 'Editar').trigger('click');
     await flushPromises();
     await llenarForm(w, { unidad: '' });
     await clickGuardar(w, () => useProductosStore().productos.find((p) => p.id === 'p1')?.unidad === '');
@@ -115,7 +148,8 @@ describe('SONDA ProductosView: bugs del flujo real de edición', () => {
 
     const w = await montar();
     expect(w.text()).toContain('nota vieja');
-    await w.find('button[aria-label="Editar"]').trigger('click');
+    await longPress(w, w.find('.inv-head'));
+    await botonSheet(w, 'Editar').trigger('click');
     await flushPromises();
     await llenarForm(w, { nota: 'nota nueva' });
     await clickGuardar(w, () => useProductosStore().productos.find((p) => p.id === 'p1')?.nota === 'nota nueva');
@@ -148,8 +182,8 @@ describe('SONDA ProductosView: bugs del flujo real de edición', () => {
 // ============================================================
 // CREAR + VALIDACIÓN
 // ============================================================
-describe('ProductosView: crear producto', () => {
-  it('crea el producto mínimo y resetea el formulario', async () => {
+describe('InventarioView: crear producto', () => {
+  it('crea el producto mínimo y cierra el formulario', async () => {
     const okSpy = vi.spyOn(toast, 'success').mockImplementation(() => {});
     const w = await montar();
     await llenarForm(w, { nombre: 'Gaseosa Cola', precio: '2400' });
@@ -157,11 +191,13 @@ describe('ProductosView: crear producto', () => {
 
     const prods = await db.productos.toArray();
     expect(prods.length).toBe(1);
-    expect(prods[0].nombre).toBe('Gaseosa Cola');
+    // Normalización HITO 1: primera en mayúscula, resto en minúscula
+    expect(prods[0].nombre).toBe('Gaseosa cola');
     expect(prods[0].precio).toBe(2400);
     expect(prods[0].stockMinimo).toBe(5);
     expect(prods[0].archivado).toBe(false);
-    expect(w.find('input[placeholder="Nombre del producto"]').element.value).toBe('');
+    // Tras guardar, el formulario se cierra
+    expect(w.find('#prod-nombre').exists()).toBe(false);
     expect(okSpy).toHaveBeenCalled();
     w.unmount();
   });
@@ -204,13 +240,15 @@ describe('ProductosView: crear producto', () => {
     await llenarForm(w, { nombre: 'Yogur', precio: '20' });
     await clickGuardar(w, () => useProductosStore().productos.length === 1);
 
+    await abrirForm(w);
     await llenarForm(w, { nombre: 'YOGUR', precio: '25' });
     await clickGuardar(w);
     expect(errSpy).toHaveBeenCalledWith('Ya existe un producto con ese nombre', expect.anything());
     expect(await db.productos.count()).toBe(1);
 
     // Editarse a sí mismo manteniendo el nombre: permitido
-    await w.find('button[aria-label="Editar"]').trigger('click');
+    await longPress(w, w.find('.inv-head'));
+    await botonSheet(w, 'Editar').trigger('click');
     await flushPromises();
     await llenarForm(w, { precio: '22' });
     await clickGuardar(w, () => useProductosStore().productos[0]?.precio === 22);
@@ -223,7 +261,7 @@ describe('ProductosView: crear producto', () => {
 // ============================================================
 // EDITAR — preserva lo que el formulario no edita
 // ============================================================
-describe('ProductosView: editar producto', () => {
+describe('InventarioView: editar producto', () => {
   it('preserva id, codigo y fechaCreacion del original', async () => {
     vi.spyOn(toast, 'success').mockImplementation(() => {});
     vi.spyOn(toast, 'error').mockImplementation(() => {});
@@ -236,7 +274,8 @@ describe('ProductosView: editar producto', () => {
     });
 
     const w = await montar();
-    await w.find('button[aria-label="Editar"]').trigger('click');
+    await longPress(w, w.find('.inv-head'));
+    await botonSheet(w, 'Editar').trigger('click');
     await flushPromises();
     // Prefill completo
     expect(w.find('input[placeholder="Nombre del producto"]').element.value).toBe('Viejo nombre');
@@ -257,7 +296,7 @@ describe('ProductosView: editar producto', () => {
 // ============================================================
 // LISTA — búsqueda, filtros, badges, archivado, expansión de lotes
 // ============================================================
-describe('ProductosView: lista y filtros', () => {
+describe('InventarioView: lista y filtros', () => {
   it('búsqueda filtra por nombre (insensible) y por código', async () => {
     await sembrarProducto({ id: 'p1', nombre: 'Yogur natural', precio: 20, codigo: 'YB-1' });
     await sembrarProducto({ id: 'p2', nombre: 'Refresco', precio: 100, codigo: 'RB-2' });
@@ -265,12 +304,12 @@ describe('ProductosView: lista y filtros', () => {
     const w = await montar();
     await w.find('input[placeholder="Buscar..."]').setValue('yog');
     await flushPromises();
-    expect(w.findAll('.prod-wrap').length).toBe(1);
+    expect(w.findAll('.inv-group').length).toBe(1);
     expect(w.text()).toContain('Yogur natural');
 
     await w.find('input[placeholder="Buscar..."]').setValue('rb-2');
     await flushPromises();
-    expect(w.findAll('.prod-wrap').length).toBe(1);
+    expect(w.findAll('.inv-group').length).toBe(1);
     expect(w.text()).toContain('Refresco');
 
     await w.find('input[placeholder="Buscar..."]').setValue('zzz');
@@ -279,7 +318,37 @@ describe('ProductosView: lista y filtros', () => {
     w.unmount();
   });
 
-  it('filtroStock agotados (desde dashboard) muestra solo agotados y se quita', async () => {
+  it('filtro Todos es el por defecto y NO oculta los de stock 0', async () => {
+    await sembrarProducto({ id: 'p1', nombre: 'Con stock', precio: 20 });
+    await sembrarProducto({ id: 'p2', nombre: 'Agotado', precio: 20 });
+    await sembrarLote({ id: 'l1', productoId: 'p1', cantidadInicial: 10 });
+
+    const w = await montar();
+    expect(w.findAll('.inv-group').length).toBe(2);
+    const activo = w.findAll('.chart-toggle button').filter((b) => b.classes().includes('activo'))[0];
+    expect(activo.text()).toBe('Todos');
+    w.unmount();
+  });
+
+  it('filtro Con existencia oculta los agotados', async () => {
+    await sembrarProducto({ id: 'p1', nombre: 'Con stock', precio: 20 });
+    await sembrarProducto({ id: 'p2', nombre: 'Agotado', precio: 20 });
+    await sembrarLote({ id: 'l1', productoId: 'p1', cantidadInicial: 10 });
+
+    const w = await montar();
+    await w
+      .findAll('.chart-toggle button')
+      .filter((b) => b.text().includes('Con existencia'))[0]
+      .trigger('click');
+    await flushPromises();
+    expect(w.findAll('.inv-group').length).toBe(1);
+    expect(w.text()).toContain('Con stock');
+    // El botón del filtro se llama "Agotados": mirar solo los grupos
+    expect(w.findAll('.inv-group').map((g) => g.text()).join(' ')).not.toContain('Agotado');
+    w.unmount();
+  });
+
+  it('filtro Agotados (desde dashboard) muestra solo agotados y Todos lo quita', async () => {
     await sembrarProducto({ id: 'p1', nombre: 'Con stock', precio: 20 });
     await sembrarProducto({ id: 'p2', nombre: 'Agotado', precio: 20 });
     await sembrarLote({ id: 'l1', productoId: 'p1', cantidadInicial: 10 });
@@ -287,18 +356,20 @@ describe('ProductosView: lista y filtros', () => {
     const store = useProductosStore();
     store.setFiltroStock('agotados');
     const w = await montar();
-    expect(w.text()).toContain('Filtro:');
-    expect(w.findAll('.prod-wrap').length).toBe(1);
+    expect(w.findAll('.inv-group').length).toBe(1);
     expect(w.text()).toContain('Agotado');
     expect(w.text()).not.toContain('Con stock');
 
-    await w.find('.info-box button').trigger('click'); // Quitar filtro
+    await w
+      .findAll('.chart-toggle button')
+      .filter((b) => b.text() === 'Todos')[0]
+      .trigger('click');
     await flushPromises();
-    expect(w.findAll('.prod-wrap').length).toBe(2);
+    expect(w.findAll('.inv-group').length).toBe(2);
     w.unmount();
   });
 
-  it('filtroStock bajos muestra solo los que están al límite', async () => {
+  it('filtro Stock bajo muestra solo los que están al límite', async () => {
     await sembrarProducto({ id: 'p1', nombre: 'Al limite', precio: 20, stockMinimo: 5 });
     await sembrarProducto({ id: 'p2', nombre: 'Holgado', precio: 20, stockMinimo: 2 });
     await sembrarLote({ id: 'l1', productoId: 'p1', cantidadInicial: 4 });
@@ -306,7 +377,7 @@ describe('ProductosView: lista y filtros', () => {
 
     useProductosStore().setFiltroStock('bajos');
     const w = await montar();
-    expect(w.findAll('.prod-wrap').length).toBe(1);
+    expect(w.findAll('.inv-group').length).toBe(1);
     expect(w.text()).toContain('Al limite');
     w.unmount();
   });
@@ -341,10 +412,10 @@ describe('ProductosView: lista y filtros', () => {
     await sembrarLote({ id: 'l1', productoId: 'p1', cantidadInicial: 10, cantidadVendida: 4, costo: 2 });
 
     const w = await montar();
-    await w.find('.item').trigger('click'); // expandir
+    await w.find('.inv-head').trigger('click'); // expandir
     await flushPromises();
     const txt = w.text();
-    expect(txt).toContain('Quedan 6/10');
+    expect(txt).toContain('6/10');
     expect(txt).toContain('kg');
     expect(txt).toContain('12.00'); // 6 * $2
     w.unmount();
@@ -353,7 +424,7 @@ describe('ProductosView: lista y filtros', () => {
   it('expandir un producto sin lotes muestra el vacío explícito', async () => {
     await sembrarProducto({ id: 'p1', nombre: 'Recien creado', precio: 30 });
     const w = await montar();
-    await w.find('.item').trigger('click');
+    await w.find('.inv-head').trigger('click');
     await flushPromises();
     expect(w.text()).toContain('Sin lotes activos (stock 0)');
     w.unmount();
@@ -361,16 +432,129 @@ describe('ProductosView: lista y filtros', () => {
 });
 
 // ============================================================
+// SUGERENCIAS Y NORMALIZACIÓN DEL NOMBRE (HITO 1)
+// ============================================================
+describe('InventarioView: sugerencias y normalización', () => {
+  it('el input del nombre lleva spellcheck y autocorrector', async () => {
+    const w = await montar();
+    const input = w.find('#prod-nombre');
+    expect(input.attributes('spellcheck')).toBe('true');
+    expect(input.attributes('autocorrect')).toBe('on');
+    expect(input.attributes('autocapitalize')).toBe('sentences');
+    w.unmount();
+  });
+
+  it('al escribir aparecen sugerencias de productos existentes; tocar una la aplica', async () => {
+    await sembrarProducto({ id: 'p1', nombre: 'Aceite de oliva', precio: 100 });
+    await sembrarProducto({ id: 'p2', nombre: 'Aceite vegetal', precio: 80 });
+    await sembrarProducto({ id: 'p3', nombre: 'Harina', precio: 30 });
+
+    const w = await montar();
+    expect(w.find('.sugerencias').exists()).toBe(false);
+    await w.find('input[placeholder="Nombre del producto"]').setValue('acei');
+    await flushPromises();
+    expect(w.text()).toContain('¿Quisiste decir…?');
+    expect(w.text()).toContain('Aceite de oliva');
+    expect(w.text()).toContain('Aceite vegetal');
+    // La caja de sugerencias solo trae los parecidos (la lista de abajo
+    // sí muestra a Harina: por eso se mira solo .sugerencias)
+    expect(w.find('.sugerencias').text()).not.toContain('Harina');
+
+    await w
+      .findAll('.sugerencia')
+      .filter((b) => b.text() === 'Aceite vegetal')[0]
+      .trigger('click');
+    await flushPromises();
+    expect(w.find('input[placeholder="Nombre del producto"]').element.value).toBe('Aceite vegetal');
+    // El duplicado exacto ya no se sugiere (lo rechaza el guardado)
+    expect(w.find('.sugerencias').exists()).toBe(false);
+    w.unmount();
+  });
+
+  it('las sugerencias no bloquean: se puede guardar un nombre parecido', async () => {
+    vi.spyOn(toast, 'success').mockImplementation(() => {});
+    await sembrarProducto({ id: 'p1', nombre: 'Aceite de oliva', precio: 100 });
+
+    const w = await montar();
+    await llenarForm(w, { nombre: 'Aceite de coco', precio: '90' });
+    await clickGuardar(w, () => useProductosStore().productos.length === 2);
+    expect(await db.productos.count()).toBe(2);
+    w.unmount();
+  });
+
+  it('normaliza el nombre al guardar: primera en mayúscula, resto en minúscula', async () => {
+    vi.spyOn(toast, 'success').mockImplementation(() => {});
+    const w = await montar();
+    await llenarForm(w, { nombre: 'gASEOSA COLA', precio: '100' });
+    await clickGuardar(w, () => useProductosStore().productos.length === 1);
+    expect((await db.productos.toArray())[0].nombre).toBe('Gaseosa cola');
+    w.unmount();
+  });
+});
+
+// ============================================================
+// PULSACIÓN LARGA (HITO 1)
+// ============================================================
+describe('InventarioView: pulsación larga', () => {
+  it('abre el sheet con Editar y Archivar; Editar abre el formulario prellenado', async () => {
+    vi.spyOn(toast, 'success').mockImplementation(() => {});
+    await sembrarProducto({ id: 'p1', nombre: 'Harina', precio: 30 });
+
+    const w = await montar();
+    await longPress(w, w.find('.inv-head'));
+    expect(botonSheet(w, 'Editar').exists()).toBe(true);
+    expect(botonSheet(w, 'Archivar').exists()).toBe(true);
+
+    await botonSheet(w, 'Editar').trigger('click');
+    await flushPromises();
+    expect(w.find('#prod-nombre').exists()).toBe(true);
+    expect(w.find('input[placeholder="Nombre del producto"]').element.value).toBe('Harina');
+    expect(w.find('input[placeholder="Precio de venta"]').element.value).toBe('30');
+    w.unmount();
+  });
+
+  it('la pulsación larga NO expande el grupo', async () => {
+    await sembrarProducto({ id: 'p1', nombre: 'Harina', precio: 30 });
+    await sembrarLote({ id: 'l1', productoId: 'p1', cantidadInicial: 10 });
+
+    const w = await montar();
+    await longPress(w, w.find('.inv-head'));
+    expect(w.find('.inv-lotes').exists()).toBe(false);
+    // Cerrar el sheet y pulsar corto: ahí sí expande
+    await w.find('.overlay').trigger('click');
+    await flushPromises();
+    await w.find('.inv-head').trigger('click');
+    await flushPromises();
+    expect(w.find('.inv-lotes').exists()).toBe(true);
+    w.unmount();
+  });
+
+  it('una pulsación corta (soltar antes de 500 ms) no abre el sheet', async () => {
+    await sembrarProducto({ id: 'p1', nombre: 'Harina', precio: 30 });
+
+    const w = await montar();
+    const row = w.find('.inv-head');
+    await row.trigger('pointerdown', { clientX: 0, clientY: 0 });
+    await row.trigger('pointerup');
+    await new Promise((r) => setTimeout(r, 600));
+    await flushPromises();
+    expect(botonSheet(w, 'Editar')).toBeUndefined();
+    w.unmount();
+  });
+});
+
+// ============================================================
 // ARCHIVAR / RESTAURAR — con las reglas de negocio reales
 // ============================================================
-describe('ProductosView: archivar y restaurar', () => {
+describe('InventarioView: archivar y restaurar', () => {
   it('bloquea archivar con stock > 0 (toast, sin confirmación)', async () => {
     const errSpy = vi.spyOn(toast, 'error').mockImplementation(() => {});
     await sembrarProducto({ id: 'p1', nombre: 'Con stock', precio: 20 });
     await sembrarLote({ id: 'l1', productoId: 'p1', cantidadInicial: 5 });
 
     const w = await montar();
-    await w.find('button[aria-label="Archivar"]').trigger('click');
+    await longPress(w, w.find('.inv-head'));
+    await botonSheet(w, 'Archivar').trigger('click');
     await flushPromises();
     expect(errSpy).toHaveBeenCalledWith('No archivar con stock > 0', expect.anything());
     expect((await db.productos.get('p1')).archivado).toBe(false);
@@ -382,13 +566,15 @@ describe('ProductosView: archivar y restaurar', () => {
     await sembrarProducto({ id: 'p1', nombre: 'Vacío', precio: 20 });
 
     const w = await montar();
-    await w.find('button[aria-label="Archivar"]').trigger('click');
+    await longPress(w, w.find('.inv-head'));
+    await botonSheet(w, 'Archivar').trigger('click');
     await flushPromises();
     useUIStore().okConfirm();
-    await clickGuardar(w, () => useProductosStore().productos.find((p) => p.id === 'p1')?.archivado === true);
+    await esperarCond(() => useProductosStore().productos.find((p) => p.id === 'p1')?.archivado === true);
+    expect(useProductosStore().productos.find((p) => p.id === 'p1')?.archivado).toBe(true);
 
     // Fuera de la lista activa
-    expect(w.findAll('.prod-wrap').length).toBe(0);
+    expect(w.findAll('.inv-group').length).toBe(0);
 
     // Ver archivados
     await w
@@ -396,13 +582,14 @@ describe('ProductosView: archivar y restaurar', () => {
       .filter((b) => b.text().includes('Ver archivados'))[0]
       .trigger('click');
     await flushPromises();
-    expect(w.findAll('.prod-wrap').length).toBe(1);
+    expect(w.findAll('.inv-group').length).toBe(1);
 
-    // Restaurar
-    await w.find('button[aria-label="Restaurar"]').trigger('click');
-    await clickGuardar(w, () => useProductosStore().productos.find((p) => p.id === 'p1')?.archivado === false);
+    // Restaurar (pulsación larga → Restaurar)
+    await longPress(w, w.find('.inv-head'));
+    await botonSheet(w, 'Restaurar').trigger('click');
+    await esperarCond(() => useProductosStore().productos.find((p) => p.id === 'p1')?.archivado === false);
     expect((await db.productos.get('p1')).archivado).toBe(false);
-    expect(w.findAll('.prod-wrap').length).toBe(1);
+    expect(w.findAll('.inv-group').length).toBe(1);
     w.unmount();
   });
 });
@@ -450,5 +637,19 @@ describe('useProductosStore: precio único y formatStock', () => {
     const s = useProductosStore();
     expect(s.formatStock('p1', 2.5)).toBe('2.5');
     expect(s.formatStock('p1', 7)).toBe('7');
+  });
+
+  it("productosFiltrados: 'con-existencia' oculta los agotados y 'todos' no filtra", async () => {
+    await sembrarProducto({ id: 'p1', nombre: 'Con stock', precio: 20 });
+    await sembrarProducto({ id: 'p2', nombre: 'Agotado', precio: 20 });
+    await sembrarLote({ id: 'l1', productoId: 'p1', cantidadInicial: 10 });
+
+    const s = useProductosStore();
+    s.setFiltroStock('con-existencia');
+    expect(s.productosFiltrados.map((p) => p.id)).toEqual(['p1']);
+    s.setFiltroStock('todos');
+    expect(s.productosFiltrados.map((p) => p.id).sort()).toEqual(['p1', 'p2']);
+    s.limpiarFiltroStock();
+    expect(s.productosFiltrados.map((p) => p.id).sort()).toEqual(['p1', 'p2']);
   });
 });

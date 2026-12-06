@@ -363,10 +363,16 @@ describe('red-team: las vistas con UI restaurada montan sin reventar', () => {
     wrapper.unmount();
   });
 
-  it('ProductosView monta sin editores de empaques/escalones (solo unidad)', async () => {
+  it('InventarioView monta sin editores de empaques/escalones (solo unidad)', async () => {
     const { mount, flushPromises } = await import('@vue/test-utils');
-    const { default: ProductosView } = await import('../src/views/ProductosView.vue');
-    const wrapper = mount(ProductosView, { global: { stubs: { teleport: true } } });
+    const { default: InventarioView } = await import('../src/views/InventarioView.vue');
+    const wrapper = mount(InventarioView, { global: { stubs: { teleport: true } } });
+    await flushPromises();
+    // El formulario de producto vive tras el botón "Crear producto"
+    await wrapper
+      .findAll('button')
+      .filter((b) => b.text().includes('Crear producto'))[0]
+      .trigger('click');
     await flushPromises();
     expect(wrapper.text()).not.toContain('Empaques (para compras)');
     expect(wrapper.text()).not.toContain('Precio por cantidad');

@@ -28,7 +28,7 @@ beforeEach(() => {
 describe('reglas puras del modo empleado', () => {
   it('solo Ventas está permitida en modo empleado', () => {
     expect(rutaPermitidaEnModoEmpleado('ventas')).toBe(true);
-    for (const ruta of ['dashboard', 'compras', 'inventario', 'reportes', 'socios', 'gastos', 'productos']) {
+    for (const ruta of ['dashboard', 'compras', 'inventario', 'reportes', 'socios', 'gastos']) {
       expect(rutaPermitidaEnModoEmpleado(ruta)).toBe(false);
     }
     expect(rutaPermitidaEnModoEmpleado(undefined)).toBe(false);

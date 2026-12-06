@@ -223,7 +223,7 @@
     </div>
 
     <!-- SHEET DE PULSACIÓN LARGA: Editar / Archivar -->
-    <div v-if="lpProducto" class="overlay no-print" @click="lpProducto = null"></div>
+    <div v-if="lpProducto" class="overlay no-print" @click="cerrarSheet()"></div>
     <div v-if="lpProducto" class="sheet no-print">
       <div class="handle"></div>
       <div class="sheet-group">{{ lpProducto.nombre }}</div>
@@ -236,7 +236,7 @@
           <icon name="refresh" :size="22" color="#16a34a"></icon>Restaurar
         </button>
       </div>
-      <button class="btn ghost" style="margin-top: 0.85rem" @click="lpProducto = null">Cerrar</button>
+      <button class="btn ghost" style="margin-top: 0.85rem" @click="cerrarSheet()">Cerrar</button>
     </div>
 
     <!-- SHARE SHEET -->
@@ -521,21 +521,29 @@ function clickGrupo(g: (typeof invAgrupado.value)[number]) {
   invExpandido.value[g.id] = !invExpandido.value[g.id];
 }
 
+// Al cerrar el sheet se resetea lpDisparado: si no, el siguiente toque
+// en la fila (después de cerrar por el overlay) se tragaría como si
+// fuera el click que sigue a la pulsación larga.
+function cerrarSheet() {
+  lpProducto.value = null;
+  lpDisparado = false;
+}
+
 function editarDesdeSheet() {
   const p = lpProducto.value;
-  lpProducto.value = null;
+  cerrarSheet();
   if (p) editarProducto(p.id);
 }
 
 function archivarDesdeSheet() {
   const p = lpProducto.value;
-  lpProducto.value = null;
+  cerrarSheet();
   if (p) archivarProducto(p.id);
 }
 
 function restaurarDesdeSheet() {
   const p = lpProducto.value;
-  lpProducto.value = null;
+  cerrarSheet();
   if (p) void restaurarProducto(p.id);
 }
 </script>

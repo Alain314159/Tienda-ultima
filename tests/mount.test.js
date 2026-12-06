@@ -52,7 +52,7 @@ async function montarApp() {
   return { app, contenedor, errores };
 }
 
-const VISTAS = ['dashboard', 'ventas', 'compras', 'productos', 'inventario', 'socios', 'gastos', 'reportes'];
+const VISTAS = ['dashboard', 'ventas', 'compras', 'inventario', 'socios', 'gastos', 'reportes'];
 
 describe('Montaje de la app', () => {
   beforeAll(() => {

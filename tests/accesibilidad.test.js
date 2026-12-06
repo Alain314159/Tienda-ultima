@@ -42,7 +42,6 @@ import ModalPrompt from '../src/components/ModalPrompt.vue';
 import VentasView from '../src/views/VentasView.vue';
 import ComprasView from '../src/views/ComprasView.vue';
 import GastosView from '../src/views/GastosView.vue';
-import ProductosView from '../src/views/ProductosView.vue';
 import SociosView from '../src/views/SociosView.vue';
 import InventarioView from '../src/views/InventarioView.vue';
 import DashboardView from '../src/views/DashboardView.vue';
@@ -165,8 +164,8 @@ describe('contraste >= 4,5:1 (5.1)', () => {
 // ENCABEZADOS (5.6)
 // ============================================================
 describe('encabezados para TalkBack (5.6)', () => {
-  it('las 8 vistas tienen al menos un h2', async () => {
-    for (const Vista of [VentasView, ComprasView, GastosView, ProductosView, SociosView, InventarioView, DashboardView, ReportesView]) {
+  it('las 7 vistas tienen al menos un h2', async () => {
+    for (const Vista of [VentasView, ComprasView, GastosView, SociosView, InventarioView, DashboardView, ReportesView]) {
       const w = await montar(Vista);
       expect(w.findAll('h2').length).toBeGreaterThanOrEqual(1);
       w.unmount();
@@ -219,8 +218,8 @@ describe('formularios con etiqueta asociada (5.3)', () => {
     w.unmount();
   });
 
-  it('Compras, Gastos, Productos, Socios, Inventario y Reportes (arqueo)', async () => {
-    for (const Vista of [ComprasView, GastosView, ProductosView, SociosView, InventarioView, ReportesView]) {
+  it('Compras, Gastos, Socios, Inventario y Reportes (arqueo)', async () => {
+    for (const Vista of [ComprasView, GastosView, SociosView, InventarioView, ReportesView]) {
       const w = await montar(Vista);
       expect(camposSinNombre(w)).toEqual([]);
       w.unmount();
@@ -284,8 +283,13 @@ describe('botones críticos con nombre accesible (5.2)', () => {
     expect(del.attributes('aria-label')).toBeTruthy();
     wV.unmount();
 
-    const wP = await montar(ProductosView);
-    const editar = wP.findAll('.icon-btn[aria-label="Editar"]');
+    // Editar vive en el sheet de pulsación larga de Inventario (HITO 1):
+    // el botón tiene nombre visible, no es solo icono.
+    const wP = await montar(InventarioView);
+    await wP.find('.inv-head').trigger('pointerdown', { clientX: 0, clientY: 0 });
+    await new Promise((r) => setTimeout(r, 600));
+    await flushPromises();
+    const editar = wP.findAll('.sheet-btn').filter((b) => b.text().includes('Editar'));
     expect(editar.length).toBeGreaterThanOrEqual(1);
     wP.unmount();
   });

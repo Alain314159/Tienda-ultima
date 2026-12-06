@@ -64,7 +64,7 @@ describe('useConfigStore', () => {
 describe('useProductosStore', () => {
   it('guardarProducto crea con id generado y mapea stockMin a stockMinimo (forma real de la vista)', async () => {
     const s = useProductosStore();
-    // El form de ProductosView NO envia id (solo editId al editar): reproducimos esa forma.
+    // El form de InventarioView NO envia id (solo editId al editar): reproducimos esa forma.
     await s.guardarProducto({ nombre: 'Café 500g', precio: 150, stockMin: 3 });
     expect(s.productos.length).toBe(1);
 
@@ -108,7 +108,7 @@ describe('useProductosStore', () => {
 
   // (toggleArchivarProducto del store eliminado: era código muerto SIN el
   // check de stock — archivaba con stock encima. El flujo real vive en
-  // ProductosView y se prueba en tests/productos-ui.test.js)
+  // InventarioView y se prueba en tests/productos-ui.test.js)
 });
 
 describe('useLotesStore', () => {

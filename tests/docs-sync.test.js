@@ -28,7 +28,7 @@ describe('docs ↔ código', () => {
   it('las rutas citadas en ARQUITECTURA.md existen en el router y sus vistas', () => {
     const arquitectura = leer('docs/ARQUITECTURA.md');
     const router = leer('src/router/index.ts');
-    const rutas = ['/dashboard', '/ventas', '/compras', '/productos', '/inventario', '/socios', '/gastos', '/reportes'];
+    const rutas = ['/dashboard', '/ventas', '/compras', '/inventario', '/socios', '/gastos', '/reportes'];
     for (const ruta of rutas) {
       expect(arquitectura, `ARQUITECTURA.md no cita ${ruta}`).toContain(`\`${ruta}\``);
       expect(router, `el router no define ${ruta}`).toContain(`path: '${ruta}'`);
@@ -37,7 +37,6 @@ describe('docs ↔ código', () => {
       '/dashboard': 'DashboardView.vue',
       '/ventas': 'VentasView.vue',
       '/compras': 'ComprasView.vue',
-      '/productos': 'ProductosView.vue',
       '/inventario': 'InventarioView.vue',
       '/socios': 'SociosView.vue',
       '/gastos': 'GastosView.vue',

@@ -109,7 +109,7 @@ describe('GlobalSearch.vue', () => {
     const eventos = w.emitted('ir');
     expect(eventos).toBeTruthy();
     const [sec, refId] = eventos[0];
-    expect(sec).toBe('productos');
+    expect(sec).toBe('inventario');
     expect(refId).toBe('p1');
     // limpia el query tras navegar
     expect(w.find('input').element.value).toBe('');
