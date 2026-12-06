@@ -10,6 +10,7 @@ La versión más reciente va primero. Fechas en ISO 8601 (`AAAA-MM-DD`).
 
 ### Added
 
+- Inventario absorbe Productos (HITO 1, 2026-12-06): valor del inventario en grande arriba, botón **Crear producto**, búsqueda y filtro **Todos / Con existencia / Agotados / Stock bajo** (por defecto Todos, sin ocultar stock 0), sugerencias en vivo «¿quisiste decir…?» al escribir el nombre, normalización del nombre al guardar (primera en mayúscula, resto en minúscula) y pulsación larga sobre un producto con **Editar** y **Archivar**. La ruta `/productos` y su entrada en el menú Más desaparecen; el atajo del Inicio, el buscador global y las recomendaciones ahora abren Inventario. Merma / Ajuste y «Últimos ajustes» salen de la vista: código intacto en `src/components/MermaAjuste.vue`, destino decidido: Caja (hito Caja).
 - Documentación al máximo: CI de docs (enlaces internos, cabeceras y
   huérfanos con `scripts/check-docs.mjs`, más `markdownlint-cli2`),
   test de sincronía docs-código (`tests/docs-sync.test.js`) y nuevos

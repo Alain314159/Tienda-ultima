@@ -6,7 +6,7 @@
 
 Guía de uso de la app, sección por sección. Todo funciona sin internet: los datos se guardan en el teléfono y la sincronización (nube o WiFi) es opcional. Los importes se muestran en la moneda configurada y las fechas se interpretan en la hora local del teléfono.
 
-La barra inferior tiene cuatro secciones fijas — **Inicio, Ventas, Compras, Inventario** — y el botón **Más**, que abre el resto, agrupado en tres grupos: **Tienda** (Productos, Gastos), **Finanzas y reportes** (Socios, Reportes) y **Sincronización y ajustes** (Compartir por WiFi, Nube y cuenta, Ajustes).
+La barra inferior tiene cuatro secciones fijas — **Inicio, Ventas, Compras, Inventario** — y el botón **Más**, que abre el resto, agrupado en tres grupos: **Tienda** (Gastos), **Finanzas y reportes** (Socios, Reportes) y **Sincronización y ajustes** (Compartir por WiFi, Nube y cuenta, Ajustes).
 
 > **Consejo:** arriba de cada pantalla hay un icono de lupa para la búsqueda global (ver [Búsqueda global](#búsqueda-global)). El nombre de la tienda se cambia en **Ajustes**.
 
@@ -107,7 +107,7 @@ Para dejar el teléfono en manos de un empleado: activa el **Modo empleado** en 
 ### Registrar una compra
 
 1. Toca **Nueva compra** (o el botón **+**).
-2. Elige el producto (debe existir en el catálogo; si no, créalo primero en **Productos**).
+2. Elige el producto (debe existir en el catálogo; si no, créalo primero en **Inventario → Crear producto**).
 3. Escribe la **cantidad** y el **costo unitario** de esta compra.
 4. Guarda. La app crea automáticamente un **lote** con ese costo y esa cantidad, que queda disponible para vender.
 
@@ -120,32 +120,22 @@ Cada compra genera un lote nuevo, aunque sea del mismo producto: así cada lote 
 
 El historial de compras muestra todas las compras con su fecha, producto, cantidad y costo.
 
-## Productos
-
-**Ruta:** **Más → Productos**.
-
-- **Crear un producto:** toca **+**, escribe el nombre, elige la **unidad de medida** (kg, lb, u, etc.) y el precio de venta. Opcionalmente, un código para buscarlo rápido.
-- **Editar:** toca el lápiz del producto para cambiar nombre, unidad o precio. El precio nuevo aplica a las ventas futuras; las ya hechas no cambian.
-- **Archivar:** el botón de archivar quita el producto de la lista y del buscador de ventas, sin borrar su historial. Solo se puede archivar un producto **sin stock** (stock = 0). Los archivados se ven con **Ver archivados**.
-- **Stock bajo y agotado:** la lista marca los productos con poco stock o sin stock, y la app puede avisar con notificaciones (ver [Ajustes](#ajustes)).
-
-> Un producto sin stock no se puede vender: en Ventas no aparece o aparece marcado como agotado.
-
 ## Inventario
 
 **Ruta:** barra inferior → **Inventario**.
 
-Muestra el stock real por producto y por lote, con el costo de cada lote y el valor total del inventario. Desde aquí se registran los **ajustes**:
+Muestra el valor total del inventario, el stock real por producto y por lote, con el costo de cada lote. La lista incluye también los productos con stock 0 (un producto recién creado ya no parece una creación fallida).
 
-### Ajustes (mermas y sobrantes)
+### Productos
 
-1. Elige el producto.
-2. Escribe la cantidad con signo: **negativa para una merma** (daño, robo, vencimiento) o **positiva para un sobrante** (encontraste más de lo que decía el sistema).
-3. Elige el motivo: **Merma / Daño** u otro.
-4. Para un sobrante, la app pide el **costo** con el que entra ese stock (si no lo sabes, usa el costo del último lote).
-5. Guarda. El ajuste queda en el historial de «Últimos ajustes».
+- **Crear un producto:** toca **Crear producto**, escribe el nombre, elige la **unidad de medida** (kg, lb, u, etc.) y el precio de venta. Mientras escribes, la app sugiere productos existentes parecidos («¿quisiste decir…?») para no duplicar; el nombre se guarda con la primera letra en mayúscula y el resto en minúscula. Opcionalmente, un código para buscarlo rápido.
+- **Editar y archivar:** mantén pulsado un producto para abrir sus opciones: **Editar** (cambia nombre y precio de venta) o **Archivar**. Solo se puede archivar un producto **sin stock** (stock = 0). Los archivados se ven con **Ver archivados** y se restauran desde el mismo menú.
+- **Buscar y filtrar:** busca por nombre o código y filtra con los botones **Todos / Con existencia / Agotados / Stock bajo**. Los avisos de agotados y stock bajo del Inicio abren el Inventario con ese filtro ya aplicado.
+- **Stock bajo y agotado:** la lista marca los productos con poco stock o sin stock, y la app puede avisar con notificaciones (ver [Ajustes](#ajustes)).
 
-Las mermas restan valor al inventario y se descuentan de la ganancia en el período (aparecen como «mermas» en el Resumen del cuadre).
+> Un producto sin stock no se puede vender: en Ventas no aparece o aparece marcado como agotado.
+
+> La Merma / Ajuste y su historial «Últimos ajustes» salieron del Inventario: su destino es Caja (se implementa en el hito Caja).
 
 ## Caja y arqueos
 

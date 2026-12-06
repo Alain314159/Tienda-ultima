@@ -55,20 +55,19 @@ flowchart TB
 
 ## Rutas y vistas
 
-8 rutas (hash history, lazy loading), una vista por ruta:
+7 rutas (hash history, lazy loading), una vista por ruta:
 
 | Ruta | Vista | Sección |
 | --- | --- | --- |
 | `/dashboard` | `DashboardView.vue` | Inicio |
 | `/ventas` | `VentasView.vue` | Ventas |
 | `/compras` | `ComprasView.vue` | Compras |
-| `/productos` | `ProductosView.vue` | Productos |
-| `/inventario` | `InventarioView.vue` | Inventario y ajustes |
+| `/inventario` | `InventarioView.vue` | Inventario, productos y lotes |
 | `/socios` | `SociosView.vue` | Socios, capital y repartos |
 | `/gastos` | `GastosView.vue` | Gastos operativos |
 | `/reportes` | `ReportesView.vue` | Reportes, contabilidad, cierres y arqueos |
 
-La barra inferior muestra Inicio, Ventas, Compras e Inventario; el resto vive en `SheetMas.vue` (botón **Más**): Productos, Gastos, Socios, Reportes, Compartir por WiFi, Nube y cuenta, Ajustes.
+La barra inferior muestra Inicio, Ventas, Compras e Inventario; el resto vive en `SheetMas.vue` (botón **Más**): Gastos, Socios, Reportes, Compartir por WiFi, Nube y cuenta, Ajustes. La sección Productos ya no existe como ruta: su formulario, lista, búsqueda y filtros viven en Inventario (`InventarioView.vue`); la Merma / Ajuste salió de la vista y su código intacto espera destino en `MermaAjuste.vue` (decidido: Caja, hito Caja).
 
 ## Stores principales
 

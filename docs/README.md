@@ -44,6 +44,6 @@ repartida en varios archivos; nunca en un solo documento.
 
 ## Navegación rápida de la app
 
-La barra inferior tiene cuatro botones fijos — **Inicio, Ventas, Compras, Inventario** — y un quinto botón, **Más**, que abre el resto de secciones: Productos, Gastos, Socios, Reportes, Compartir por WiFi, Nube y cuenta, y Ajustes. El nombre de la tienda aparece en el encabezado junto al indicador de sincronización (verde: al día; amarillo: sincronizando; rojo: error; gris: sin sesión o sin sincronizar) y, cuando no hay internet, un chip rojo de «sin conexión».
+La barra inferior tiene cuatro botones fijos — **Inicio, Ventas, Compras, Inventario** — y un quinto botón, **Más**, que abre el resto de secciones: Gastos, Socios, Reportes, Compartir por WiFi, Nube y cuenta, y Ajustes. El nombre de la tienda aparece en el encabezado junto al indicador de sincronización (verde: al día; amarillo: sincronizando; rojo: error; gris: sin sesión o sin sincronizar) y, cuando no hay internet, un chip rojo de «sin conexión».
 
 > **Nota:** al abrir «Nube y cuenta» o «Compartir por WiFi» desde el botón **Más**, la hoja se cierra sola y el panel queda a la vista (arreglado el 2026-11-27; antes quedaba abierta tapando el panel).
