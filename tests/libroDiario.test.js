@@ -338,13 +338,17 @@ describe('regenerarAsientos + diagnóstico contra el sistema', () => {
     expect(bg.porCobrar).toBe(0);
     expect(bg.totalActivo).toBeCloseTo(148, 2);
 
-    // Patrimonio: capital 150 + resultado integral -6 - retiros ganancia 1 + fuera de caja 5 = 148
+    // Pasivo: fuera de caja 5 (gasto pagado por fuera: la tienda lo debe).
+    // Patrimonio: capital 150 + resultado integral -6 - retiros ganancia 1 = 143
+    // (el fuera de caja YA NO suma al patrimonio: P13, lote C3).
     // resultado integral = 90 - 60 - 13 - 20 (merma) - 3 (faltante de arqueo) = -6
     expect(bg.capital).toBe(150);
     expect(bg.resultado).toBeCloseTo(-6, 2);
     expect(bg.retirosGanancia).toBe(1);
     expect(bg.fueraCaja).toBe(5);
-    expect(bg.totalPatrimonio).toBeCloseTo(148, 2);
+    expect(bg.totalPasivo).toBe(5);
+    expect(bg.totalPatrimonio).toBeCloseTo(143, 2);
+    expect(bg.totalPasivo + bg.totalPatrimonio).toBeCloseTo(148, 2);
 
     expect(bg.cuadra).toBe(true);
   });

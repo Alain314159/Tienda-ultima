@@ -411,14 +411,17 @@ describe('property: libro diario de partida doble (services/libroDiario)', () =>
     );
   });
 
-  it('BALANCE GENERAL: Activo === Patrimonio para cualquier libro (ecuación contable)', () => {
+  it('BALANCE GENERAL: Activo === Pasivo + Patrimonio para cualquier libro (ecuación contable)', () => {
     fc.assert(
       fc.property(datosLibroArb, (d) => {
         const bg = balanceGeneral(generarAsientos(d));
         return (
           bg.cuadra &&
           Math.abs(bg.totalActivo - (bg.caja + bg.inventario + bg.porCobrar)) < 1e-6 &&
-          Math.abs(bg.totalPatrimonio - (bg.capital + bg.resultado - bg.retirosGanancia + bg.fueraCaja)) < 1e-6
+          // P13 (lote C3): el fuera de caja es pasivo, NO patrimonio.
+          Math.abs(bg.totalPasivo - bg.fueraCaja) < 1e-6 &&
+          Math.abs(bg.totalPatrimonio - (bg.capital + bg.resultado - bg.retirosGanancia)) < 1e-6 &&
+          Math.abs(bg.totalActivo - (bg.totalPasivo + bg.totalPatrimonio)) < 1e-6
         );
       }),
       { numRuns }

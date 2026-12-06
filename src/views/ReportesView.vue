@@ -500,7 +500,7 @@
               <tr>
                 <th>Activo</th>
                 <th>Monto</th>
-                <th>Patrimonio</th>
+                <th>Pasivo y patrimonio</th>
                 <th>Monto</th>
               </tr>
             </thead>
@@ -532,23 +532,36 @@
               <tr v-if="libro.bg.fueraCaja !== 0">
                 <td></td>
                 <td></td>
+                <td><b>Pasivo</b></td>
+                <td></td>
+              </tr>
+              <tr v-if="libro.bg.fueraCaja !== 0">
+                <td></td>
+                <td></td>
                 <td>Pagos por fuera de caja</td>
                 <td>{{ fmt(libro.bg.fueraCaja) }}</td>
+              </tr>
+              <tr>
+                <td></td>
+                <td></td>
+                <td>TOTAL PATRIMONIO</td>
+                <td>{{ fmt(libro.bg.totalPatrimonio) }}</td>
               </tr>
               <tr class="total-row">
                 <td>TOTAL ACTIVO</td>
                 <td>{{ fmt(libro.bg.totalActivo) }}</td>
-                <td>TOTAL PATRIMONIO</td>
+                <td>TOTAL PASIVO + PATRIMONIO</td>
                 <td :class="libro.bg.cuadra ? 'pos' : 'neg'">
-                  {{ fmt(libro.bg.totalPatrimonio) }} {{ libro.bg.cuadra ? '✓' : '✗' }}
+                  {{ fmt(libro.bg.totalPasivo + libro.bg.totalPatrimonio) }} {{ libro.bg.cuadra ? '✓' : '✗' }}
                 </td>
               </tr>
             </tbody>
           </table>
         </div>
         <div class="info-box" style="margin-top: 0.4rem">
-          Ecuación contable: Activo = Capital + Resultado − Retiros de ganancia + partidas fuera de caja. El resultado
-          integral incluye sobrantes de inventario y ajustes de arqueo.
+          Ecuación contable: Activo = Pasivo + Patrimonio. El pasivo son los pagos por fuera de caja (gastos que alguien
+          pagó por fuera de la caja: la tienda se lo debe a quien los pagó). El resultado integral incluye sobrantes de
+          inventario y ajustes de arqueo.
         </div>
 
         <!-- Diagnóstico contable: el libro contra los saldos del sistema -->
@@ -736,6 +749,7 @@ const libro = reactive({
     resultado: 0,
     retirosGanancia: 0,
     fueraCaja: 0,
+    totalPasivo: 0,
     totalPatrimonio: 0,
     cuadra: true,
   } as BalanceGeneral,

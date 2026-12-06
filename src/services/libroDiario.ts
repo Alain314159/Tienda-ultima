@@ -375,10 +375,11 @@ export function sumaDebe(asientos: Asiento[]): number {
 
 /** Balance general (estado de situación) derivado de la balanza.
  *  Identidad contable: Σ saldos deudores = Σ saldos acreedores, luego
- *  Activo (Caja + Inventario + Cuentas por cobrar) = Capital + Resultado
- *  integral − Retiros de ganancia + Pagos fuera de caja. El resultado
- *  integral añade al P&L clásico los sobrantes de inventario y los
- *  ajustes de arqueo (sus cuentas de contrapartida). Sin Por cobrar en
+ *  Activo (Caja + Inventario + Cuentas por cobrar) = Pasivo (Pagos fuera
+ *  de caja: lo que la tienda debe a quien pagó un gasto por fuera) +
+ *  Patrimonio (Capital + Resultado integral − Retiros de ganancia). El
+ *  resultado integral añade al P&L clásico los sobrantes de inventario y
+ *  los ajustes de arqueo (sus cuentas de contrapartida). Sin Por cobrar en
  *  el activo, una venta fiada rompía la identidad: el ingreso subía el
  *  patrimonio sin subir el activo. */
 export interface BalanceGeneral {
@@ -390,7 +391,14 @@ export interface BalanceGeneral {
   capital: number;
   resultado: number;
   retirosGanancia: number;
+  /** Pagos fuera de caja: PASIVO, no patrimonio. El gasto lo pagó alguien
+   * por fuera de la caja (bolsillo o transferencia del dueño), así que la
+   * tienda se lo debe: es una cuenta por pagar. Antes del lote C3
+   * (P13, 2026-12-06) se sumaba al patrimonio. */
   fueraCaja: number;
+  /** Total del pasivo: hoy solo los pagos fuera de caja. No hay más deudas
+   * con asiento: la tabla `pasivos` no genera asientos (ver P15). */
+  totalPasivo: number;
   totalPatrimonio: number;
   cuadra: boolean;
 }
@@ -416,10 +424,14 @@ export function balanceGeneral(asientos: Asiento[]): BalanceGeneral {
       s(CUENTAS.AJUSTES_CAJA)
   );
   const retirosGanancia = s(CUENTAS.RETIROS_GANANCIA);
-  const fueraCaja = -s(CUENTAS.FUERA_CAJA);
+  // «Pagos fuera de caja» es PASIVO (P13, lote C3): el gasto lo pagó
+  // alguien por fuera, así que la tienda se lo debe. NO va al patrimonio.
+  // El `|| 0` convierte el -0 (sin gastos fuera de caja) en 0.
+  const fueraCaja = -s(CUENTAS.FUERA_CAJA) || 0;
 
   const totalActivo = m(caja + inventario + porCobrar);
-  const totalPatrimonio = m(capital + resultado - retirosGanancia + fueraCaja);
+  const totalPasivo = fueraCaja;
+  const totalPatrimonio = m(capital + resultado - retirosGanancia);
   return {
     caja,
     inventario,
@@ -429,8 +441,9 @@ export function balanceGeneral(asientos: Asiento[]): BalanceGeneral {
     resultado,
     retirosGanancia,
     fueraCaja,
+    totalPasivo,
     totalPatrimonio,
-    cuadra: Math.abs(totalActivo - totalPatrimonio) < 0.01,
+    cuadra: Math.abs(totalActivo - (totalPasivo + totalPatrimonio)) < 0.01,
   };
 }
 
@@ -625,8 +638,7 @@ async function regenerarPorRefsTx(refs: RefAfectado[]): Promise<number | null> {
         const leidas = await db.table(tabla).bulkGet(ids);
         ids.forEach((id, i) => filas.set(tabla + '\u0000' + id, leidas[i] as Record<string, unknown> | undefined));
       }
-      const fila = <T>(tabla: string, id: string): T | undefined =>
-        filas.get(tabla + '\u0000' + id) as T | undefined;
+      const fila = <T>(tabla: string, id: string): T | undefined => filas.get(tabla + '\u0000' + id) as T | undefined;
 
       const idsBorrar = new Set<string>();
       const nuevosPorId = new Map<string, Asiento>();
@@ -654,8 +666,7 @@ async function regenerarPorRefsTx(refs: RefAfectado[]): Promise<number | null> {
       const fechaRef = await fechaRefMinima();
       if (fechaRef === null) return null;
       const cfgRow = await db.config.get('cfg');
-      const capitalInicial =
-        (cfgRow?.value as { capitalInicial?: number | string } | undefined)?.capitalInicial || 0;
+      const capitalInicial = (cfgRow?.value as { capitalInicial?: number | string } | undefined)?.capitalInicial || 0;
       idsBorrar.add('capitalInicial:cfg');
       poner(generarAsientos(snapshotVacio(capitalInicial), { fechaRef }));
 
@@ -890,8 +901,7 @@ export function programarRegeneracionAsientos(
       _promesaProgramada = null;
       // Los refs se toman al disparar: lo que llegó en la ventana va en esta vuelta.
       const refsPendientes = tomarRefsPendientes();
-      _enCurso =
-        refsPendientes.length > 0 ? regenerarAsientosPorRefs(refsPendientes) : regenerarAsientos();
+      _enCurso = refsPendientes.length > 0 ? regenerarAsientosPorRefs(refsPendientes) : regenerarAsientos();
       _enCurso.then(
         (n) => {
           _enCurso = null;
