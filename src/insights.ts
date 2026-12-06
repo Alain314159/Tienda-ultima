@@ -114,9 +114,7 @@ export function generarRecomendaciones(state: InsightsState): Recomendacion[] {
   }
 
   const ventasMes = ventasActivas.filter((x) => x.ts >= mesActualIMs).map((x) => x.v);
-  const ventasMesAnt = ventasActivas
-    .filter((x) => x.ts >= mesAnteriorIMs && x.ts <= mesAnteriorFMs)
-    .map((x) => x.v);
+  const ventasMesAnt = ventasActivas.filter((x) => x.ts >= mesAnteriorIMs && x.ts <= mesAnteriorFMs).map((x) => x.v);
   const totalMes = ventasMes.reduce((s, v) => s + (v.total || 0), 0);
   const totalMesAnt = ventasMesAnt.reduce((s, v) => s + (v.total || 0), 0);
 
@@ -166,7 +164,7 @@ export function generarRecomendaciones(state: InsightsState): Recomendacion[] {
         icono: 'package',
         titulo: p.nombre + ': stock negativo',
         detalle: 'Hay ' + formatNum(stockDe(p.id)) + ' unidades. Revisa ventas o ajusta',
-        sec: 'productos',
+        sec: 'inventario',
         refId: p.id,
         clave: 'stock-neg-' + p.id,
       });
@@ -196,9 +194,7 @@ export function generarRecomendaciones(state: InsightsState): Recomendacion[] {
 
   const fechasCierre = cierres.map((c) => c.fechaCierre || c.fecha || '').filter(Boolean);
   const ultimoCierre =
-    fechasCierre.length > 0
-      ? Math.max(...fechasCierre.map((f) => fechaMs(f)))
-      : fechaMs(cfg.periodoInicio);
+    fechasCierre.length > 0 ? Math.max(...fechasCierre.map((f) => fechaMs(f))) : fechaMs(cfg.periodoInicio);
   const diasSinCierre = Math.floor((ahora.getTime() - ultimoCierre) / 86400000);
   if (diasSinCierre >= Number(cfg.umbralDiasCierre || 30)) {
     push({
@@ -289,9 +285,7 @@ export function generarRecomendaciones(state: InsightsState): Recomendacion[] {
     }
   }
 
-  const gastosMes = gastosConTs
-    .filter((x) => x.ts >= mesActualIMs)
-    .reduce((s, x) => s + Number(x.g.monto || 0), 0);
+  const gastosMes = gastosConTs.filter((x) => x.ts >= mesActualIMs).reduce((s, x) => s + Number(x.g.monto || 0), 0);
   if (totalMes > 100 && gastosMes / totalMes > 0.3) {
     push({
       nivel: 'atencion',
@@ -357,7 +351,7 @@ export function generarRecomendaciones(state: InsightsState): Recomendacion[] {
       icono: 'bag',
       titulo: 'Revisa inventario: ' + agotados.length + ' agotados, ' + conStockBajo.length + ' bajos',
       detalle: 'Considera hacer una compra',
-      sec: 'productos',
+      sec: 'inventario',
       clave: 'revisa-inventario',
     });
   }
@@ -486,7 +480,7 @@ export function generarRecomendaciones(state: InsightsState): Recomendacion[] {
         icono: 'diamond',
         titulo: 'Top producto: ' + p.nombre,
         detalle: 'Genero ' + formatMoney(ganPorProd[topProd]) + ' este mes',
-        sec: 'productos',
+        sec: 'inventario',
         refId: topProd,
         clave: 'top-prod',
       });
@@ -501,7 +495,7 @@ export function generarRecomendaciones(state: InsightsState): Recomendacion[] {
       icono: 'diamond',
       titulo: 'Mucha dependencia de un producto',
       detalle: 'El top genera ' + ((topGan / totalGan) * 100).toFixed(0) + '% de la ganancia',
-      sec: 'productos',
+      sec: 'inventario',
       clave: 'concentracion',
     });
   }
@@ -575,7 +569,7 @@ export function generarRecomendaciones(state: InsightsState): Recomendacion[] {
           .slice(0, 3)
           .map((p) => p.nombre)
           .join(', ') + (dormidos.length > 3 ? '...' : ''),
-      sec: 'productos',
+      sec: 'inventario',
       clave: 'dormidos-' + dormidos.length,
     });
   }

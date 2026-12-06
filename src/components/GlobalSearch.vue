@@ -2,7 +2,15 @@
   <div v-if="abierto" class="modal no-print" @click.self="$emit('cerrar')">
     <div class="modal-box" @click.stop style="max-width: 520px">
       <div class="modal-title"><icon name="search" :size="20"></icon> Buscar</div>
-      <input ref="input" v-model="q" type="text" placeholder="Productos, ventas, socios..." autofocus autocorrect="on" autocapitalize="sentences" />
+      <input
+        ref="input"
+        v-model="q"
+        type="text"
+        placeholder="Productos, ventas, socios..."
+        autofocus
+        autocorrect="on"
+        autocapitalize="sentences"
+      />
       <div v-if="!q" class="det" style="text-align: center; color: var(--mut); font-size: 0.78rem; padding: 0.4rem">
         Escribe para buscar en toda la app
       </div>
@@ -170,7 +178,7 @@ const resultados = computed(() => {
         tipo: 'producto',
         titulo: p.nombre,
         detalle: 'Stock ' + (s.stockDe ? s.stockDe(p.id) : 0),
-        sec: 'productos',
+        sec: 'inventario',
         refId: p.id,
       });
     });

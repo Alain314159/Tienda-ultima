@@ -28,76 +28,166 @@
       </div>
     </div>
 
-    <div class="card">
+    <button class="btn pri" @click="abrirCrearProducto()" style="margin-bottom: 0.8rem">
+      <icon name="tag" :size="16" color="#fff"></icon> Crear producto
+    </button>
+
+    <!-- FORMULARIO DE PRODUCTO (antes en ProductosView) -->
+    <div v-if="formVisible" class="card">
       <h2 class="card-title">
-        <icon name="alert" :size="18" :color="sec === 'inventario' ? '#2196F3' : '#d97706'"></icon> Merma / Ajuste
+        <icon name="tag" :size="18" color="#2196F3"></icon>
+        {{ prodForm.editId ? 'Editar' : 'Agregar' }} Producto
       </h2>
-      <label class="fld-label" for="ajuste-producto">Producto</label>
-      <select id="ajuste-producto" v-model="ajusteForm.productoId">
-        <option value="">Seleccionar producto...</option>
-        <option v-for="p in prodsActivos" :key="p.id" :value="p.id">
-          {{ p.nombre }} (Stock: {{ fmtCant(productosStore.stock(p.id)) }} {{ p.unidad || '' }})
-        </option>
-      </select>
+      <label class="fld-label" for="prod-nombre">Nombre del producto</label>
+      <input
+        id="prod-nombre"
+        v-model="prodForm.nombre"
+        type="text"
+        placeholder="Nombre del producto"
+        maxlength="120"
+        autocorrect="on"
+        autocapitalize="sentences"
+        spellcheck="true"
+      />
+      <div v-if="sugerencias.length" class="sugerencias" role="listbox" aria-label="Productos existentes parecidos">
+        <div class="sugerencias-titulo">¿Quisiste decir…?</div>
+        <button
+          v-for="s in sugerencias"
+          :key="s"
+          type="button"
+          class="sugerencia"
+          role="option"
+          @click="prodForm.nombre = s"
+        >
+          {{ s }}
+        </button>
+      </div>
       <div class="grid2">
         <div>
-          <label class="fld-label" for="ajuste-cantidad">Cantidad (− merma / + sobrante)</label>
+          <label class="fld-label" for="prod-precio">Precio de venta</label>
           <input
-            id="ajuste-cantidad"
-            v-model="ajusteForm.cantidad"
+            id="prod-precio"
+            v-model="prodForm.precio"
             type="number"
             inputmode="decimal"
-            step="0.001"
-            placeholder="- merma / + sobrante"
+            step="0.01"
+            placeholder="Precio de venta"
           />
         </div>
         <div>
-          <label class="fld-label" for="ajuste-motivo">Motivo</label>
-          <select id="ajuste-motivo" v-model="ajusteForm.motivo">
-            <option value="">Motivo...</option>
-            <option value="merma">Merma / Daño</option>
-            <option value="vencimiento">Vencimiento</option>
-            <option value="robo">Robo / Pérdida</option>
-            <option value="error">Error de registro</option>
-            <option value="sobrante">Sobrante en conteo</option>
-          </select>
+          <label class="fld-label" for="prod-stockmin">Stock mínimo</label>
+          <input
+            id="prod-stockmin"
+            v-model="prodForm.stockMin"
+            type="number"
+            inputmode="decimal"
+            step="0.1"
+            placeholder="Stock mín."
+          />
         </div>
       </div>
-      <label v-if="n(ajusteForm.cantidad) > 0" class="fld-label" for="ajuste-costo">Costo unitario del sobrante</label>
+      <label class="fld-label" for="prod-unidad">Unidad (opcional)</label>
       <input
-        v-if="n(ajusteForm.cantidad) > 0"
-        id="ajuste-costo"
-        v-model="ajusteForm.costoSobrante"
-        type="number"
-        inputmode="decimal"
-        step="0.01"
-        placeholder="Costo unit. del sobrante"
+        id="prod-unidad"
+        v-model="prodForm.unidad"
+        type="text"
+        placeholder="Unidad (opcional: und, kg, lt...)"
+        maxlength="20"
+        autocorrect="on"
+        autocapitalize="sentences"
+        style="margin-bottom: 0.5rem"
       />
-      <button class="btn warn" @click="registrarAjuste()" :disabled="guardandoAjuste">
-        <icon name="package" :size="16" color="#fff"></icon>
-        {{ guardandoAjuste ? 'Registrando…' : 'Registrar Ajuste' }}
+
+      <label class="fld-label" for="prod-nota">Nota interna (opcional)</label>
+      <textarea
+        id="prod-nota"
+        v-model="prodForm.nota"
+        placeholder="Nota interna (opcional)"
+        rows="2"
+        maxlength="500"
+        autocorrect="on"
+        autocapitalize="sentences"
+        style="resize: none; font-family: inherit; font-size: 0.85rem"
+      ></textarea>
+
+      <button class="btn pri" @click="guardarProducto()" :disabled="guardandoProducto">
+        {{ guardandoProducto ? 'Guardando…' : prodForm.editId ? 'Actualizar' : 'Guardar' }}
       </button>
+      <button class="btn ghost" @click="cerrarFormProducto()">Cancelar</button>
     </div>
 
     <div class="card">
-      <h2 class="card-title">
-        <icon name="package" :size="18" :color="sec === 'inventario' ? '#2196F3' : mutColor"></icon> Inventario por
-        producto
-      </h2>
-      <div v-if="invAgrupado.length === 0" class="empty">Sin inventario</div>
+      <h2 class="card-title"><icon name="package" :size="18" color="#2196F3"></icon> Inventario por producto</h2>
+      <div class="search">
+        <label class="sr-only" for="busq-prod">Buscar producto</label>
+        <input
+          id="busq-prod"
+          v-model="busqProd"
+          type="text"
+          placeholder="Buscar..."
+          autocorrect="on"
+          autocapitalize="sentences"
+        />
+      </div>
+      <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin: 0.6rem 0">
+        <div class="chart-toggle" role="group" aria-label="Filtrar por stock" style="flex-wrap: wrap">
+          <button :class="{ activo: filtroEfectivo === 'todos' }" @click="setFiltroStock('todos')">Todos</button>
+          <button :class="{ activo: filtroEfectivo === 'con-existencia' }" @click="setFiltroStock('con-existencia')">
+            Con existencia
+          </button>
+          <button :class="{ activo: filtroEfectivo === 'agotados' }" @click="setFiltroStock('agotados')">
+            Agotados
+          </button>
+          <button :class="{ activo: filtroEfectivo === 'bajos' }" @click="setFiltroStock('bajos')">Stock bajo</button>
+        </div>
+        <button
+          class="btn ghost"
+          style="
+            width: auto;
+            display: inline-block;
+            min-height: 2.75rem;
+            padding: 0.6rem 0.9rem;
+            font-size: 0.78rem;
+            margin: 0;
+          "
+          @click="mostrarArchivados = !mostrarArchivados"
+        >
+          {{ mostrarArchivados ? 'Ocultar archivados' : 'Ver archivados' }}
+        </button>
+      </div>
+      <div v-if="invAgrupado.length === 0" class="empty">
+        {{ busqProd || filtroEfectivo !== 'todos' ? 'Sin productos' : 'Sin inventario' }}
+      </div>
       <div v-for="g in invAgrupado" :key="g.id" class="inv-group" :id="'ref-' + g.id">
         <div
-            class="inv-head"
-            role="button"
-            tabindex="0"
-            :aria-expanded="!!invExpandido[g.id]"
-            :aria-label="'Ver lotes de ' + g.nombre"
-            @click="invExpandido[g.id] = !invExpandido[g.id]"
-            @keydown="teclaActiva($event, () => (invExpandido[g.id] = !invExpandido[g.id]))"
-          >
-          <div>
+          class="inv-head"
+          role="button"
+          tabindex="0"
+          :aria-expanded="!!invExpandido[g.id]"
+          :aria-label="'Ver lotes de ' + g.nombre"
+          @click="clickGrupo(g)"
+          @keydown="teclaActiva($event, () => (invExpandido[g.id] = !invExpandido[g.id]))"
+          @pointerdown="lpInicio($event, g)"
+          @pointermove="lpMover"
+          @pointerup="lpCancelar"
+          @pointerleave="lpCancelar"
+          @pointercancel="lpCancelar"
+        >
+          <div :style="g.archivado ? 'opacity:.5' : ''">
             <div class="nm">{{ g.nombre }}</div>
-            <div class="det">Stock {{ formatStock(g.id, g.stockTotal) }} · {{ fmt(g.valorTotal) }}</div>
+            <div
+              v-if="g.nota"
+              class="det"
+              style="font-size: 0.72rem; font-style: italic; color: var(--mut); margin-top: 0.15rem"
+            >
+              📝 {{ g.nota }}
+            </div>
+            <div class="stock-line">
+              <span class="badge" :class="badgeStock(g)">{{ txtBadge(g) }}</span>
+              <span class="stock-num">Stock: {{ formatStock(g.id, g.stockTotal) }}</span>
+              <span style="color: var(--mut); font-size: 0.72rem">{{ fmt(g.precio) }}</span>
+            </div>
+            <div class="det">Valor: {{ fmt(g.valorTotal) }}</div>
           </div>
           <icon
             name="chevron"
@@ -107,6 +197,9 @@
           ></icon>
         </div>
         <div v-if="invExpandido[g.id]" class="inv-lotes">
+          <div v-if="g.lotes.length === 0" class="empty" style="padding: 0.6rem; font-size: 0.78rem">
+            Sin lotes activos (stock 0)
+          </div>
           <div v-for="l in g.lotes" :key="l.id" class="inv-lote">
             <span
               >{{ fmtFH(l.fecha) }} · {{ fmtCant(n(l.cantidadInicial) - n(l.cantidadVendida)) }}/{{
@@ -118,25 +211,32 @@
               >@{{ fmt(l.costo) }} = <b>{{ fmt((n(l.cantidadInicial) - n(l.cantidadVendida)) * l.costo) }}</b></span
             >
           </div>
+          <div
+            v-if="g.lotes.length"
+            class="det"
+            style="font-size: 0.7rem; color: var(--mut); margin-top: 0.3rem; text-align: right"
+          >
+            Valor total: <b class="pos">{{ fmt(g.valorTotal) }}</b>
+          </div>
         </div>
       </div>
     </div>
 
-    <div class="card">
-      <h2 class="card-title">
-        <icon name="alert" :size="18" :color="sec === 'inventario' ? '#2196F3' : mutColor"></icon> Últimos ajustes
-      </h2>
-      <div v-if="ajustesRecientes.length === 0" class="empty">Sin ajustes</div>
-      <div v-for="a in ajustesRecientes" :key="a.id" class="item">
-        <div class="info">
-          <div class="nm">{{ a.productoNombre }}</div>
-          <div class="det">{{ fmtFH(a.fecha) }} · {{ a.motivo }}</div>
-        </div>
-        <div class="act-btns">
-          <b :class="a.cantidad > 0 ? 'pos' : 'neg'">{{ a.cantidad > 0 ? '+' : '' }}{{ fmtCant(a.cantidad) }}</b>
-          <b class="neg">-{{ fmt(a.costoPerdida) }}</b>
-        </div>
+    <!-- SHEET DE PULSACIÓN LARGA: Editar / Archivar -->
+    <div v-if="lpProducto" class="overlay no-print" @click="lpProducto = null"></div>
+    <div v-if="lpProducto" class="sheet no-print">
+      <div class="handle"></div>
+      <div class="sheet-group">{{ lpProducto.nombre }}</div>
+      <div class="sheet-grid" style="grid-template-columns: 1fr 1fr">
+        <button class="sheet-btn" @click="editarDesdeSheet()"><icon name="edit" :size="22"></icon>Editar</button>
+        <button v-if="!lpProducto.archivado" class="sheet-btn" @click="archivarDesdeSheet()">
+          <icon name="trash" :size="22" color="#dc2626"></icon>Archivar
+        </button>
+        <button v-else class="sheet-btn" @click="restaurarDesdeSheet()">
+          <icon name="refresh" :size="22" color="#16a34a"></icon>Restaurar
+        </button>
       </div>
+      <button class="btn ghost" style="margin-top: 0.85rem" @click="lpProducto = null">Cerrar</button>
     </div>
 
     <!-- SHARE SHEET -->
@@ -200,18 +300,18 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue';
+import { storeToRefs } from 'pinia';
 import { n, m } from '../utils/numero';
 import { fmt, fmtCant, fmtFH } from '../utils/formato';
-import { P, genId } from '../utils/id';
+import { P } from '../utils/id';
 import { db } from '../db';
-import { aplicarLotesEnBD } from '../services/fifo';
 import { useProductosStore } from '../stores/useProductosStore';
 import { useLotesStore } from '../stores/useLotesStore';
-import { useAjustesStore } from '../stores/useAjustesStore';
 import { useConfigStore } from '../stores/useConfigStore';
 import { useUIStore } from '../stores/useUIStore';
 import { useCompartir } from '../composables/useCompartir';
-import { recargarStores, recargarStoresRefs } from '../stores/recarga';
+import { recargarStores } from '../stores/recarga';
+import { sugerirNombres } from '../utils/nombre';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
 import { teclaActiva } from '../utils/teclado';
@@ -220,23 +320,18 @@ const configStore = useConfigStore();
 const ui = useUIStore();
 const productosStore = useProductosStore();
 const lotesStore = useLotesStore();
-const ajustesStore = useAjustesStore();
+
+const { busqProd, mostrarArchivados, filtroStock } = storeToRefs(productosStore);
+const { stock, formatStock, badgeStock, txtBadge, setFiltroStock } = productosStore;
+const { lotesDeProducto, valorLotesProducto } = lotesStore;
 
 const sec = 'inventario';
 // Carga perezosa (4.8): estas tablas ya vienen del arranque, así que esto
 // es un no-op; existe para que la vista no dependa del orden de carga.
 onMounted(() => {
-  void Promise.all([
-    productosStore.asegurarProductos(),
-    lotesStore.asegurarLotes(),
-    ajustesStore.asegurarAjustes(),
-  ]);
+  void Promise.all([productosStore.asegurarProductos(), lotesStore.asegurarLotes()]);
 });
 const mutColor = computed(() => (configStore.tema === 'dark' ? '#94a3b8' : '#6b7280'));
-
-// ===== CATÁLOGO =====
-const prodsActivos = computed(() => productosStore.prodsActivos);
-const { formatStock } = productosStore;
 
 // ===== RESUMEN =====
 const valorInventario = computed(() => lotesStore.valorInventario);
@@ -250,221 +345,197 @@ const unidadesTotal = computed(() => {
 // ===== COMPARTIR =====
 const { compartirExistencia, compartirPrecios, copiarPrecios } = useCompartir();
 
-// ===== MERMA / AJUSTE =====
-const ajusteForm = ref({ productoId: '', cantidad: '', motivo: '', costoSobrante: '' });
-const guardandoAjuste = ref(false);
+// ===== FORMULARIO DE PRODUCTO (antes en ProductosView) =====
+const formVisible = ref(false);
+const prodForm = ref<{
+  editId: string;
+  nombre: string;
+  precio: string;
+  stockMin: string;
+  unidad: string;
+  nota: string;
+}>({
+  editId: '',
+  nombre: '',
+  precio: '',
+  stockMin: '5',
+  unidad: '',
+  nota: '',
+});
 
-const MOTIVOS_AJUSTE: Record<string, string> = {
-  merma: 'Merma / Daño',
-  vencimiento: 'Vencimiento',
-  robo: 'Robo / Pérdida',
-  error: 'Error de registro',
-  sobrante: 'Sobrante en conteo',
-};
-
-/**
- * Registra el ajuste PREVIA confirmación (MEJORAS 2.4): muestra cantidad,
- * motivo y qué lotes se consumen antes de escribir en BD, porque una
- * cantidad o motivo equivocado borra stock y valor real sin barrera.
- */
-async function registrarAjuste() {
-  const f = ajusteForm.value;
-  const cant = n(f.cantidad);
-  if (!f.productoId) return toastMsg('Selecciona producto', TOAST.BAD);
-  // isFinite: "1e999" creaba un lote con cantidadInicial = ∞ crudo → stock
-  // infinito vendible (merma negativa ya estaba protegida por el clamp)
-  if (!isFinite(cant) || cant === 0) return toastMsg('Cantidad no puede ser 0 (ni infinita)', TOAST.BAD);
-  if (!f.motivo) return toastMsg('Selecciona motivo', TOAST.BAD);
-  const prod = productosStore.productos.find((p) => p.id === f.productoId);
-  if (cant < 0 && Math.abs(cant) > productosStore.stock(f.productoId))
-    return toastMsg(
-      'Solo quedan ' + fmtCant(productosStore.stock(f.productoId)) + ' unidades en stock de este producto',
-      TOAST.BAD
-    );
-
-  const motivoTxt = MOTIVOS_AJUSTE[f.motivo] || f.motivo;
-  let detalle = '';
-  // P1-C: costo 0 (sobrante con costo 0, o merma cuya pérdida FIFO es 0
-  // porque los lotes consumidos no tenían costo): exige confirmación
-  // explícita con título propio (ver abajo).
-  let costoCero = false;
-  if (cant < 0) {
-    // Vista previa FIFO: qué lotes se consumen (se recalcula dentro de la
-    // transacción; aquí solo es para mostrarlo antes de confirmar).
-    const res = lotesStore.calcFIFO(f.productoId, Math.abs(cant));
-    if (res.error) return toastMsg(res.error, TOAST.BAD);
-    const lineas = res.lotesUsados.map((u) => {
-      const lote = lotesStore.lotes.find((l) => l.id === u.loteId);
-      return (
-        '• Lote del ' +
-        fmtFH(lote?.fecha || '') +
-        ': ' +
-        fmtCant(u.cantidad) +
-        ' und @ ' +
-        fmt(u.costo) +
-        ' = ' +
-        fmt(m(u.cantidad * u.costo))
-      );
-    });
-    detalle =
-      'Se descontarán ' +
-      fmtCant(Math.abs(cant)) +
-      ' und de "' +
-      (prod?.nombre || '') +
-      '" (' +
-      motivoTxt +
-      '), con una pérdida de ' +
-      fmt(res.costoTotal) +
-      '.\n\nLotes que se consumen (FIFO):\n' +
-      lineas.join('\n');
-    // Merma con pérdida 0: los lotes consumidos entraron con costo 0
-    // (sobrantes sin costo); que el usuario lo vea antes de confirmar.
-    if (res.costoTotal === 0) {
-      costoCero = true;
-      detalle += '\n\n⚠ Pérdida $0: los lotes consumidos no tenían costo.';
-    }
-  } else {
-    const cs = n(f.costoSobrante);
-    if (!isFinite(cs) || cs < 0) return toastMsg('Costo inválido', TOAST.BAD);
-    // P1-C: costo 0 NO se rechaza (n('') = 0 y hay sobrantes reales sin
-    // costo), pero exige confirmación explícita: el lote entra gratis y
-    // al venderlo toda la venta contará como ganancia.
-    detalle =
-      'Se agregarán ' +
-      fmtCant(cant) +
-      ' und de "' +
-      (prod?.nombre || '') +
-      '" (' +
-      motivoTxt +
-      ') como sobrante, con costo unitario ' +
-      fmt(cs) +
-      ' (se crea un lote nuevo).' +
-      (cs === 0
-        ? '\n\n⚠ Costo 0: el sobrante entra al inventario SIN costo. Cuando se venda, el total contará como ganancia.'
-        : '');
-  }
-
-  // Título propio cuando hay costo 0: que el «sí» sea consciente, no
-  // un OK rutinario. El sobrante con costo 0 NO se rechaza (n('') = 0 y
-  // hay sobrantes reales sin costo): entra gratis y al venderlo toda la
-  // venta contará como ganancia.
-  if (cant > 0 && n(f.costoSobrante) === 0) costoCero = true;
-  ui.confirmar({
-    titulo: costoCero ? 'Confirmar ajuste con costo 0' : 'Confirmar ajuste de inventario',
-    msg: detalle + '\n\n¿Registrar este ajuste?',
-    onOk: () => void ejecutarAjuste(),
-  });
+function resetProd() {
+  prodForm.value = {
+    editId: '',
+    nombre: '',
+    precio: '',
+    stockMin: String(configStore.cfg.stockMinDefault ?? 5),
+    unidad: '',
+    nota: '',
+  };
 }
 
-async function ejecutarAjuste() {
-  if (guardandoAjuste.value) return;
-  guardandoAjuste.value = true;
+function abrirCrearProducto() {
+  resetProd();
+  formVisible.value = true;
+  window.scrollTo(0, 0);
+}
+
+function cerrarFormProducto() {
+  formVisible.value = false;
+  resetProd();
+}
+
+// Sugerencias en vivo de productos existentes mientras se escribe el
+// nombre: no bloqueante, estilo «¿quisiste decir…?»; el rechazo de
+// duplicado exacto sigue en guardarProducto.
+const sugerencias = computed(() =>
+  sugerirNombres(
+    prodForm.value.nombre,
+    productosStore.prodsActivos.map((p) => p.nombre)
+  )
+);
+
+const guardandoProducto = ref(false);
+
+async function guardarProducto() {
+  if (guardandoProducto.value) return;
+  guardandoProducto.value = true;
   try {
-    await registrarAjusteEnBD();
-    ajusteForm.value = { productoId: '', cantidad: '', motivo: '', costoSobrante: '' };
+    await productosStore.guardarProducto(prodForm.value);
+    toastMsg(prodForm.value.editId ? 'Producto actualizado' : 'Producto guardado');
+    cerrarFormProducto();
   } catch (e) {
     toastMsg(e instanceof Error ? e.message : String(e), TOAST.BAD);
   } finally {
-    guardandoAjuste.value = false;
+    guardandoProducto.value = false;
   }
 }
 
-async function registrarAjusteEnBD() {
-  const f = ajusteForm.value;
-  const cant = n(f.cantidad);
-  const prod = productosStore.productos.find((p) => p.id === f.productoId);
-  if (cant < 0) {
-    // Recalcular FIFO aquí (el stock pudo cambiar mientras el usuario
-    // leía la confirmación); la transacción valida la sobreventa.
-    const res = lotesStore.calcFIFO(f.productoId, Math.abs(cant));
-    if (res.error) throw new Error(res.error);
-    const aj = {
-      id: genId('a'),
-      fecha: new Date().toISOString(),
-      productoId: f.productoId,
-      productoNombre: prod?.nombre || '',
-      cantidad: cant,
-      motivo: f.motivo,
-      costoPerdida: res.costoTotal,
-      lotesUsados: res.lotesUsados,
-    };
-    await db
-      .transaction('rw', db.ajustes, db.lotes, db.cambios, async () => {
-        await P(db.ajustes, aj);
-        // Consumo con lectura FRESCA de la BD + validación de sobreventa
-        // (antes: lote reactivo obsoleto → bulkPut pisaba ventas de otra
-        // pestaña; una venta entre el check y la transacción pasaba de largo)
-        await aplicarLotesEnBD(res.lotesUsados, 1);
-      })
-      .catch(async (e) => {
-        // La BD revirtió: resincronizar por si el store quedó desfasado
-        await recargarStores('lotes').catch(() => {});
-        throw e;
-      });
-    await recargarStoresRefs([{ tabla: 'ajustes', id: aj.id }], 'ajustes', 'lotes', 'asientos');
-    toastMsg('Merma registrada · pérdida ' + fmt(res.costoTotal));
-  } else {
-    const cs = n(f.costoSobrante);
-    if (!isFinite(cs) || cs < 0) throw new Error('Costo inválido: debe ser 0 o mayor');
-    const aj = {
-      id: genId('a'),
-      fecha: new Date().toISOString(),
-      productoId: f.productoId,
-      productoNombre: prod?.nombre || '',
-      cantidad: cant,
-      motivo: f.motivo,
-      costoPerdida: 0,
-    };
-    const lote = {
-      id: genId('l'),
-      compraId: 'aj-' + aj.id,
-      productoId: f.productoId,
-      productoNombre: prod?.nombre || '',
-      productoUnidad: prod?.unidad || '',
-      cantidadInicial: cant,
-      cantidadVendida: 0,
-      costo: cs,
-      fecha: aj.fecha,
-    };
-    await db.transaction('rw', db.ajustes, db.lotes, db.cambios, async () => {
-      await P(db.ajustes, aj);
-      await P(db.lotes, lote);
-    });
-    await recargarStoresRefs(
-      [
-        { tabla: 'ajustes', id: aj.id },
-        { tabla: 'lotes', id: lote.id },
-      ],
-      'ajustes',
-      'lotes',
-      'asientos'
-    );
-    toastMsg('Sobrante registrado');
-  }
+function editarProducto(id: string) {
+  const p = productosStore.productos.find((x) => x.id === id);
+  if (!p) return;
+  prodForm.value = {
+    editId: id,
+    nombre: p.nombre,
+    precio: String(p.precio),
+    stockMin: String(p.stockMinimo ?? 5),
+    unidad: p.unidad || '',
+    nota: p.nota || '',
+  };
+  formVisible.value = true;
+  window.scrollTo(0, 0);
+}
+
+function archivarProducto(id: string) {
+  const p = productosStore.productos.find((x) => x.id === id);
+  if (!p) return;
+  if (productosStore.stock(id) > 0) return toastMsg('No archivar con stock > 0', TOAST.BAD);
+  ui.confirmar({
+    titulo: 'Archivar producto',
+    msg: '¿Archivar "' + p.nombre + '"?',
+    onOk: async () => {
+      await P(db.productos, { ...p, archivado: true });
+      await recargarStores('productos');
+      toastMsg('Archivado');
+    },
+  });
+}
+
+async function restaurarProducto(id: string) {
+  const p = productosStore.productos.find((x) => x.id === id);
+  if (!p) return;
+  await P(db.productos, { ...p, archivado: false });
+  await recargarStores('productos');
+  toastMsg('Restaurado');
 }
 
 // ===== INVENTARIO AGRUPADO =====
+// La lista es el catálogo filtrado (búsqueda + filtro de stock): los
+// productos con stock 0 NO se ocultan por defecto (filtro 'todos'), así
+// un recién creado no parece una creación fallida.
 const invExpandido = ref<Record<string, boolean>>({});
+const filtroEfectivo = computed(() => filtroStock.value ?? 'todos');
 const invAgrupado = computed(() => {
   return (
-    productosStore.prodsActivos
+    productosStore.productosFiltrados
       .map((p) => {
         const lts = lotesStore.lotesDeProducto(p.id);
         return {
           id: p.id,
           nombre: p.nombre,
           unidad: p.unidad,
+          precio: p.precio,
+          nota: p.nota,
+          archivado: p.archivado,
+          stockMinimo: p.stockMinimo,
           stockTotal: productosStore.stock(p.id),
           valorTotal: lotesStore.valorLotesProducto ? lotesStore.valorLotesProducto(p.id) : 0,
           lotes: lts,
         };
       })
-      .filter((g) => g.stockTotal > 0 || g.lotes.length > 0)
       // (nombre || ''): producto inyectado sin nombre mataba el sort (y con el
       // errorHandler global de main.ts, pantalla en blanco SILENCIOSA)
       .sort((a, b) => (a.nombre || '').localeCompare(b.nombre || ''))
   );
 });
 
-const ajustesRecientes = computed(() => ajustesStore.ajustesRecientes);
+// ===== PULSACIÓN LARGA (long-press) =====
+// Sin patrón previo en la app: pointerdown con temporizador (~500 ms),
+// se cancela al mover el dedo (>10 px) o al soltar. El click que sigue
+// a la pulsación larga NO expande el grupo (lpDisparado lo suprime).
+const LONG_PRESS_MS = 500;
+let lpTimer: ReturnType<typeof setTimeout> | null = null;
+let lpX = 0;
+let lpY = 0;
+let lpDisparado = false;
+const lpProducto = ref<(typeof invAgrupado.value)[number] | null>(null);
+
+function lpInicio(e: PointerEvent, g: (typeof invAgrupado.value)[number]) {
+  lpDisparado = false;
+  lpX = e.clientX;
+  lpY = e.clientY;
+  lpCancelar();
+  lpTimer = setTimeout(() => {
+    lpDisparado = true;
+    lpProducto.value = g;
+  }, LONG_PRESS_MS);
+}
+
+function lpMover(e: PointerEvent) {
+  if (lpTimer && (Math.abs(e.clientX - lpX) > 10 || Math.abs(e.clientY - lpY) > 10)) lpCancelar();
+}
+
+function lpCancelar() {
+  if (lpTimer) {
+    clearTimeout(lpTimer);
+    lpTimer = null;
+  }
+}
+
+function clickGrupo(g: (typeof invAgrupado.value)[number]) {
+  // La pulsación larga ya abrió el sheet: que el click no expanda.
+  if (lpDisparado) {
+    lpDisparado = false;
+    return;
+  }
+  invExpandido.value[g.id] = !invExpandido.value[g.id];
+}
+
+function editarDesdeSheet() {
+  const p = lpProducto.value;
+  lpProducto.value = null;
+  if (p) editarProducto(p.id);
+}
+
+function archivarDesdeSheet() {
+  const p = lpProducto.value;
+  lpProducto.value = null;
+  if (p) archivarProducto(p.id);
+}
+
+function restaurarDesdeSheet() {
+  const p = lpProducto.value;
+  lpProducto.value = null;
+  if (p) void restaurarProducto(p.id);
+}
 </script>

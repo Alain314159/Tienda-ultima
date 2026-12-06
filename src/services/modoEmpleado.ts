@@ -12,7 +12,7 @@ export const SECCIONES_EMPLEADO = ['ventas'] as const;
 /**
  * ¿Puede la app ir a esta ruta estando en modo empleado?
  * Solo Ventas; el resto (Dashboard, Compras, Inventario, Reportes,
- * Socios, Gastos, Productos, Fiados) queda bloqueado.
+ * Socios, Gastos, Fiados) queda bloqueado.
  */
 export function rutaPermitidaEnModoEmpleado(nombreRuta: string | undefined | null): boolean {
   return nombreRuta === 'ventas';

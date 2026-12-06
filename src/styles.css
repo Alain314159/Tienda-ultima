@@ -893,6 +893,39 @@ body > .modal-box {
   opacity: 0.6;
 }
 
+/* Sugerencias «¿quisiste decir…?» del nombre de producto (Inventario) */
+.sugerencias {
+  background: var(--bg-2);
+  border: 1px solid var(--brd);
+  border-radius: var(--r-md);
+  padding: 0.5rem 0.6rem;
+  margin: -0.2rem 0 0.6rem;
+}
+.sugerencias-titulo {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--mut);
+  margin-bottom: 0.35rem;
+}
+.sugerencia {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: none;
+  color: var(--pri-txt);
+  font-size: 0.85rem;
+  font-weight: 700;
+  font-family: inherit;
+  min-height: 2.5rem;
+  padding: 0.5rem 0.4rem;
+  border-radius: var(--r-sm);
+  cursor: pointer;
+}
+.sugerencia:active {
+  background: var(--card);
+}
+
 .drop-static {
   border: 1px solid var(--brd);
   border-radius: var(--r-sm);
