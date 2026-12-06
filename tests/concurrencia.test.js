@@ -7,7 +7,7 @@
  *    la venta de la otra pestaña (last-writer-wins) → stock corrupto.
  *  - anularVenta restauraba el stock de TODOS los ítems, incluidos los ya
  *    anulados por ítem (su stock ya estaba restituido) → doble restauración.
- *  - eliminarCompra / editar compra validaban cantidadVendida FUERA de la
+ *  - anularCompra / editar compra validaban cantidadVendida FUERA de la
  *    transacción → lotes borrados/editados con ventas encima.
  *
  * La simulación de "otra pestaña" es una escritura directa a la BD dejando
@@ -383,7 +383,7 @@ describe('concurrencia: compras revalidan contra la BD en la transacción', () =
     const compras = useComprasStore();
     const config = useConfigStore();
     // La compra del 10-10 debe caer en el período ACTUAL para que el
-    // historial renderice sus botones Editar/Eliminar
+    // historial renderice sus botones Editar/Anular
     config.cfg.periodoInicio = '2026-10-01T00:00:00.000Z';
     await Promise.all([lotes.cargarLotes(), productos.cargarProductos(), compras.cargarCompras()]);
 
@@ -392,12 +392,12 @@ describe('concurrencia: compras revalidan contra la BD en la transacción', () =
     return { wrapper, flushPromises };
   }
 
-  it('eliminar compra cuando el lote se vendió mientras el modal estaba abierto → ABORTA', async () => {
+  it('anular compra cuando el lote se vendió mientras el modal estaba abierto → ABORTA', async () => {
     const { wrapper, flushPromises } = await sembrarYMontar();
     const ui = useUIStore();
 
-    // El botón Eliminar existe (check reactivo: sin ventas)
-    const btnDel = wrapper.findAll('button').find((b) => b.attributes('aria-label') === 'Eliminar');
+    // El botón Anular existe (check reactivo: sin ventas)
+    const btnDel = wrapper.findAll('button').find((b) => b.attributes('aria-label') === 'Anular');
     expect(btnDel).toBeTruthy();
     await btnDel.trigger('click');
     await flushPromises();
@@ -418,8 +418,9 @@ describe('concurrencia: compras revalidan contra la BD en la transacción', () =
     await flushPromises();
     await new Promise((r) => setTimeout(r, 30));
 
-    // La compra NO se eliminó y el lote conserva la venta de la otra pestaña
-    expect(await db.compras.get('c1')).toBeTruthy();
+    // La compra NO se anuló (sigue activa en el historial) y el lote
+    // conserva la venta de la otra pestaña
+    expect((await db.compras.get('c1')).anulada).not.toBe(true);
     const l = await db.lotes.get('l1');
     expect(n(l.cantidadVendida)).toBe(5);
     wrapper.unmount();

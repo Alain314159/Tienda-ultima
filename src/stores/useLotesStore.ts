@@ -5,11 +5,24 @@
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import type { Lote } from '../types';
-import { n, m, q } from '../utils/numero';
+import { n, m, q, EPSILON_STOCK } from '../utils/numero';
 import { P } from '../utils/id';
 import { db } from '../db';
 import { calcFIFO as _calcFIFOBase } from '../services/fifo';
 import { crearCargaPerezosa } from './cargaPerezosa';
+
+/** Stock restante de un lote (cantidadInicial − cantidadVendida), a 4 decimales. */
+export function stockLote(l: Lote): number {
+  return q(n(l.cantidadInicial) - n(l.cantidadVendida));
+}
+
+/**
+ * ¿El lote tiene stock aprovechable? Mismo épsilon que filtro/badge
+ * (M3): un resto ≤ 0.001 es polvo de redondeo, no existencia.
+ */
+export function loteConStock(l: Lote): boolean {
+  return stockLote(l) > EPSILON_STOCK;
+}
 
 export const useLotesStore = defineStore('lotes', () => {
   // ===== ESTADO =====
@@ -21,7 +34,7 @@ export const useLotesStore = defineStore('lotes', () => {
    * Lotes activos (con stock disponible)
    */
   const lotesActivos = computed(() => {
-    return lotes.value.filter((l) => n(l.cantidadInicial) - n(l.cantidadVendida) > 0);
+    return lotes.value.filter(loteConStock);
   });
 
   /**
@@ -62,13 +75,16 @@ export const useLotesStore = defineStore('lotes', () => {
   });
 
   /**
-   * Valor total del inventario
+   * Valor total del inventario.
+   * P10: los lotes sin stock (incluidos los de stock NEGATIVO, que antes
+   * restaban valor) no valen nada: se excluyen igual que en
+   * valorLotesProducto, que solo suma lotes con stock.
    */
   const valorInventario = computed(() => {
     return m(
       lotes.value.reduce((sum, l) => {
-        const stk = q(n(l.cantidadInicial) - n(l.cantidadVendida));
-        return sum + stk * n(l.costo);
+        if (!loteConStock(l)) return sum;
+        return sum + stockLote(l) * n(l.costo);
       }, 0)
     );
   });
@@ -167,11 +183,11 @@ export const useLotesStore = defineStore('lotes', () => {
   }
 
   /**
-   * Lotes de un producto específico
+   * Lotes de un producto específico (solo con stock aprovechable)
    */
   function lotesDeProducto(pid: string) {
     return lotes.value
-      .filter((l) => l.productoId === pid && n(l.cantidadInicial) - n(l.cantidadVendida) > 0)
+      .filter((l) => l.productoId === pid && loteConStock(l))
       .sort((a, b) => new Date(a.fecha).getTime() - new Date(b.fecha).getTime() || (a.id < b.id ? -1 : 1));
   }
 
@@ -179,7 +195,7 @@ export const useLotesStore = defineStore('lotes', () => {
    * Valor de lotes de un producto
    */
   function valorLotesProducto(pid: string) {
-    return m(lotesDeProducto(pid).reduce((s, l) => s + (n(l.cantidadInicial) - n(l.cantidadVendida)) * n(l.costo), 0));
+    return m(lotesDeProducto(pid).reduce((s, l) => s + stockLote(l) * n(l.costo), 0));
   }
 
   // ===== EXPORTS =====

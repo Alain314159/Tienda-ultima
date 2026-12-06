@@ -5,7 +5,7 @@
  * el PIN solo se pedia en 2 sitios (anular item de venta y reparto), pero
  * las operaciones MAS destructivas lo bypassaban:
  *   - anularVenta COMPLETA (mas facil anular todo que un item)
- *   - eliminarCompra (borra lote + ajusta caja)
+ *   - anularCompra (revierte lote + asiento; antes borraba en duro)
  *   - eliminarGasto (borra movimiento de caja)
  *   - registrarRetiro (saca dinero; el reparto si pedia, el retiro no)
  *   - borrarTodo (la mas destructiva de todas: solo pedia escribir BORRAR)
@@ -205,9 +205,10 @@ describe('PIN: anular venta completa', () => {
 });
 
 // ============================================================
-// ELIMINAR COMPRA (antes: SIN PIN — bug)
+// ANULAR COMPRA (antes: borrado en duro SIN PIN — bug; P6 lo convierte
+// en anulación con PIN, igual que anularVenta)
 // ============================================================
-describe('PIN: eliminar compra', () => {
+describe('PIN: anular compra', () => {
   async function sembrarCompra() {
     await db.productos.put({ id: 'p1', nombre: 'Malta', precio: 60, archivado: false, stockMinimo: 5 });
     await db.lotes.put({
@@ -231,12 +232,12 @@ describe('PIN: eliminar compra', () => {
     await cargarTodo();
   }
 
-  it('con PIN activo, eliminar compra pide el PIN y cancelar no borra nada', async () => {
+  it('con PIN activo, anular compra pide el PIN y cancelar no anula nada', async () => {
     await sembrarCompra();
     activarPin();
 
     const w = await montar(ComprasView);
-    const btn = w.findAll('button').filter((b) => b.attributes('aria-label') === 'Eliminar');
+    const btn = w.findAll('button').filter((b) => b.attributes('aria-label') === 'Anular');
     expect(btn.length).toBeGreaterThan(0);
     await btn[0].trigger('click');
     await flushPromises();
@@ -253,22 +254,24 @@ describe('PIN: eliminar compra', () => {
     w.unmount();
   });
 
-  it('PIN correcto desbloquea la eliminación de la compra', async () => {
+  it('PIN correcto desbloquea la anulación de la compra', async () => {
     await sembrarCompra();
     activarPin();
 
     const w = await montar(ComprasView);
-    const btn = w.findAll('button').filter((b) => b.attributes('aria-label') === 'Eliminar');
+    const btn = w.findAll('button').filter((b) => b.attributes('aria-label') === 'Anular');
     await btn[0].trigger('click');
     aceptarPin(PIN);
     await flushPromises();
 
     const ui = useUIStore();
     expect(ui.confirm.activo).toBe(true);
-    expect(ui.confirm.titulo).toBe('Eliminar compra');
+    expect(ui.confirm.titulo).toBe('Anular compra');
     ui.okConfirm();
-    await esperar(async () => (await db.compras.count()) === 0);
-    expect(await db.compras.count()).toBe(0);
+    await esperar(async () => (await db.compras.get('c1'))?.anulada === true);
+    // P6: la compra queda en el historial como anulada, el lote se revierte
+    expect(await db.compras.count()).toBe(1);
+    expect((await db.compras.get('c1')).anulada).toBe(true);
     expect(await db.lotes.count()).toBe(0);
     w.unmount();
   });

@@ -117,22 +117,29 @@
           <span class="hist-titulo">Periodo actual</span>
           <span class="hist-count">{{ comprasPorPeriodo.actual.length }}</span>
         </div>
-        <div v-for="c in histComprasMostrados" :key="c.id" class="item" :id="'ref-' + c.id">
+        <div
+          v-for="c in histComprasMostrados"
+          :key="c.id"
+          class="item"
+          :class="{ anulada: c.anulada }"
+          :id="'ref-' + c.id"
+        >
           <div class="info">
             <div class="nm"><icon name="bag" :size="14"></icon> {{ c.productoNombre }}</div>
             <div class="det">{{ fmtFH(c.fecha) }} · {{ fmtCant(c.cantidad) }} × {{ fmt(c.costo) }}</div>
           </div>
           <div class="act-btns">
             <b class="neg">{{ fmt(c.total) }}</b>
-            <template v-if="loteSinVentas(c.id)">
+            <template v-if="loteSinVentas(c.id) && !c.anulada">
               <button class="icon-btn" @click="editarCompra(c.id)" aria-label="Editar">
                 <icon name="edit" :size="15" :color="txtColor"></icon>
               </button>
-              <button class="icon-btn bad" @click="eliminarCompra(c.id)" aria-label="Eliminar">
-                <icon name="trash" :size="15" color="#dc2626"></icon>
+              <button class="icon-btn bad" @click="anularCompra(c.id)" aria-label="Anular">
+                <icon name="x" :size="15" color="#dc2626"></icon>
               </button>
             </template>
-            <span v-else class="lock"><icon name="lock" :size="15" :color="mutColor"></icon></span>
+            <span v-else-if="!c.anulada" class="lock"><icon name="lock" :size="15" :color="mutColor"></icon></span>
+            <span v-else class="lock">ANULADA</span>
           </div>
         </div>
         <div v-if="histComprasHayMas" class="hist-mas">
@@ -160,7 +167,7 @@
           </span>
         </div>
         <div v-if="hist.abierto(g.cierre.id)">
-          <div v-for="c in hist.itemsMostrados(g.items)" :key="c.id" class="item">
+          <div v-for="c in hist.itemsMostrados(g.items)" :key="c.id" class="item" :class="{ anulada: c.anulada }">
             <div class="info">
               <div class="nm"><icon name="bag" :size="14"></icon> {{ c.productoNombre }}</div>
               <div class="det">{{ fmtFH(c.fecha) }} · {{ fmtCant(c.cantidad) }} × {{ fmt(c.costo) }}</div>
@@ -297,7 +304,8 @@ function compraCostoUnitarioFinal() {
     if (cant <= 0) return 0;
     return m(n(compraForm.value.costo) / cant);
   }
-  return n(compraForm.value.costo);
+  // M2: el preview muestra el costo que se va a guardar (con m()).
+  return m(n(compraForm.value.costo));
 }
 
 // Total efectivo: en modo costo total es el total que se escribió,
@@ -348,30 +356,21 @@ function editarCompra(id: string) {
   window.scrollTo(0, 0);
 }
 
-function eliminarCompra(id: string) {
-  if (!loteSinVentas(id)) return;
+function anularCompra(id: string) {
   const c = comprasStore.compras.find((x) => x.id === id);
-  // Destructiva (borra compra+lote y ajusta caja): requiere PIN como el
-  // resto de eliminaciones
+  if (!c || c.anulada || !loteSinVentas(id)) return;
+  // Anulación (P6, lote C2b): la compra queda en el historial como
+  // anulada, su lote se revierte y su asiento se regenera — igual que
+  // anularVenta. Ya NO se borra en duro. Con PIN como el resto de
+  // anulaciones (antes el borrado en duro también lo pedía).
   ui.pedirPin(() => {
     ui.confirmar({
-      titulo: 'Eliminar compra',
-      msg: '¿Eliminar compra de ' + (c?.productoNombre || '') + '?',
+      titulo: 'Anular compra',
+      msg: '¿Anular la compra de ' + (c?.productoNombre || '') + '? Se revierte el lote y el asiento.',
       onOk: async () => {
         try {
-          await db.transaction('rw', db.compras, db.lotes, db.cambios, async () => {
-            // Revalidación CONTRA LA BD dentro de la transacción: el check
-            // reactivo (loteSinVentas) corrió antes del modal y una venta en
-            // otra pestaña pudo consumir el lote mientras tanto → lotes
-            // huérfanos referenciados por ventas con lotesUsados rotos
-            const l = await db.lotes.where('compraId').equals(id).first();
-            if (l && n(l.cantidadVendida) > 0)
-              throw new Error('Esta compra ya tiene ventas registradas y no se puede eliminar');
-            await db.compras.delete(id);
-            if (l) await db.lotes.delete(l.id);
-          });
-          await recargarStoresRefs([{ tabla: 'compras', id }], 'compras', 'lotes', 'asientos');
-          toastMsg('Compra eliminada');
+          await comprasStore.anularCompra(id);
+          toastMsg('Compra anulada');
         } catch (e) {
           toastMsg(e instanceof Error ? e.message : String(e), TOAST.BAD);
         }
@@ -412,7 +411,10 @@ async function guardarCompra() {
     total = m(costoIngresado);
     costo = m(total / cant);
   } else {
-    costo = costoIngresado;
+    // M2 (lote C2b): el costo se guarda con m() (4 decimales) igual que
+    // el resto de importes — antes iba crudo y un costo como 2.123456
+    // quedaba sin redondear en la compra y en el lote.
+    costo = m(costoIngresado);
     total = m(cant * costo);
   }
   const prodSel = productosStore.productos.find((p) => p.id === f.productoId);

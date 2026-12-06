@@ -2,10 +2,10 @@
  * Tests PROFUNDOS de ComprasView — Área 6 de la campaña de cobertura
  * profunda (80-90% de la app).
  *
- * Los casos TOCTOU (editar/eliminar con ventas de otra pestaña) ya viven en
+ * Los casos TOCTOU (anular/editar con ventas de otra pestaña) ya viven en
  * tests/concurrencia.test.js. Aquí el flujo REAL del mostrador: buscar,
  * comprar, resumen en vivo, caja insuficiente, editar y
- * eliminar felices, y el gate visual de lotes con ventas. Cantidad y costo
+ * anular felices, y el gate visual de lotes con ventas. Cantidad y costo
  * se registran directos en unidades base: sin empaques ni costo por empaque.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
@@ -324,32 +324,39 @@ describe('ComprasView: editar y eliminar', () => {
     w.unmount();
   });
 
-  it('con ventas encima: botones de editar y eliminar DESAPARECEN', async () => {
+  it('con ventas encima: botones de editar y anular DESAPARECEN', async () => {
     await sembrarCompra(3); // 3 unidades vendidas del lote
 
     const w = await montar();
     expect(w.find('button[aria-label="Editar"]').exists()).toBe(false);
-    expect(w.find('button[aria-label="Eliminar"]').exists()).toBe(false);
+    expect(w.find('button[aria-label="Anular"]').exists()).toBe(false);
     // El historial sigue mostrando la compra
     expect(w.text()).toContain('Aceite');
     w.unmount();
   });
 
-  it('eliminar compra sin ventas: confirmación → compra y lote fuera, stock a 0', async () => {
+  it('anular compra sin ventas: confirmación → compra anulada en el historial, lote fuera, stock a 0', async () => {
     vi.spyOn(toast, 'success').mockImplementation(() => {});
     await sembrarCompra();
 
     const w = await montar();
-    await w.find('button[aria-label="Eliminar"]').trigger('click');
+    await w.find('button[aria-label="Anular"]').trigger('click');
     await flushPromises();
-    expect(useUIStore().confirm.titulo).toBe('Eliminar compra');
+    expect(useUIStore().confirm.titulo).toBe('Anular compra');
     useUIStore().okConfirm();
-    await esperar(() => (useComprasStore().compras || []).length === 0);
+    await esperar(() => useComprasStore().compras[0]?.anulada === true);
 
-    expect(await db.compras.count()).toBe(0);
+    // P6: la compra NO se borra — queda en el historial como anulada
+    expect(await db.compras.count()).toBe(1);
+    expect((await db.compras.get('c1')).anulada).toBe(true);
+    expect((await db.compras.get('c1')).fechaAnulacion).toBeTruthy();
     expect(await db.lotes.count()).toBe(0);
     expect(useLotesStore().stock('p1')).toBe(0);
     expect(useCajaStore().saldoCaja).toBe(1000);
+    // La fila anulada se marca visualmente y ya no ofrece anular/editar
+    expect(w.find('.item.anulada').exists()).toBe(true);
+    expect(w.find('button[aria-label="Anular"]').exists()).toBe(false);
+    expect(w.find('button[aria-label="Editar"]').exists()).toBe(false);
     w.unmount();
   });
 });

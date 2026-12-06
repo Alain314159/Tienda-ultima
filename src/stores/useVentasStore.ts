@@ -370,10 +370,18 @@ export const useVentasStore = defineStore('ventas', () => {
           if (n(fiado.abonado) > m(nuevoTotal) + 0.01) {
             throw new Error('No se puede anular el producto: lo abonado supera el total que quedaría');
           }
+          // P8 (lote C2b): si el saldo llega a 0 el fiado queda PAGADO —
+          // antes seguía 'pendiente' y aparecía en "por cobrar" con saldo
+          // 0. Misma regla de saldado que registrarAbono (resto ≤ 0,01
+          // se salda: evita saldos fantasma de $0,001 por redondeo).
+          const resto = m(nuevoTotal - n(fiado.abonado));
+          const saldado = resto <= 0.01;
           await db.fiados.put({
             ...fiado,
             total: m(nuevoTotal),
-            saldoPendiente: m(m(nuevoTotal) - n(fiado.abonado)),
+            abonado: saldado ? m(nuevoTotal) : m(n(fiado.abonado)),
+            saldoPendiente: saldado ? 0 : resto,
+            estado: saldado ? 'pagado' : 'pendiente',
             actualizadoEn: Date.now(),
           });
         }

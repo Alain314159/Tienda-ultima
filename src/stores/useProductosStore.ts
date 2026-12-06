@@ -5,7 +5,7 @@
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import type { Producto } from '../types';
-import { n, stockMinEfectivo } from '../utils/numero';
+import { n, stockAgotado, stockBajo } from '../utils/numero';
 import { normalizarNombreProducto } from '../utils/nombre';
 import { fmtCant } from '../utils/formato';
 import { P, genId } from '../utils/id';
@@ -66,33 +66,27 @@ export const useProductosStore = defineStore('productos', () => {
         )
       )
         return false;
-      if (filtroStock.value === 'con-existencia' && (stockMap[p.id] || 0) <= 0.001) return false;
-      if (filtroStock.value === 'agotados' && (stockMap[p.id] || 0) > 0.001) return false;
-      if (filtroStock.value === 'bajos') {
-        const s = stockMap[p.id] || 0;
-        if (!(s > 0 && s <= stockMinEfectivo(p.stockMinimo))) return false;
-      }
+      if (filtroStock.value === 'con-existencia' && stockAgotado(stockMap[p.id] || 0)) return false;
+      if (filtroStock.value === 'agotados' && !stockAgotado(stockMap[p.id] || 0)) return false;
+      if (filtroStock.value === 'bajos' && !stockBajo(stockMap[p.id] || 0, p.stockMinimo)) return false;
       return true;
     });
   });
 
   /**
-   * Productos con stock bajo
+   * Productos con stock bajo (misma regla que el badge: stockBajo)
    */
   const productosBajoStock = computed(() => {
     const stockMap = lotesStore.stockMap;
-    return prodsActivos.value.filter((p) => {
-      const s = stockMap[p.id] || 0;
-      return s > 0 && s <= stockMinEfectivo(p.stockMinimo);
-    });
+    return prodsActivos.value.filter((p) => stockBajo(stockMap[p.id] || 0, p.stockMinimo));
   });
 
   /**
-   * Productos agotados
+   * Productos agotados (misma regla que el badge: stockAgotado)
    */
   const productosAgotados = computed(() => {
     const stockMap = lotesStore.stockMap;
-    return prodsActivos.value.filter((p) => (stockMap[p.id] || 0) <= 0.001);
+    return prodsActivos.value.filter((p) => stockAgotado(stockMap[p.id] || 0));
   });
 
   /**
@@ -112,22 +106,26 @@ export const useProductosStore = defineStore('productos', () => {
   }
 
   /**
-   * Badge de estado de stock para un producto: 'arch' | 'out' | 'low' | 'ok'
+   * Badge de estado de stock para un producto: 'arch' | 'out' | 'low' | 'ok'.
+   * E13: usa LA MISMA regla que el filtro "Stock bajo" (stockAgotado /
+   * stockBajo, con el mínimo efectivo y el épsilon único de M3): antes el
+   * badge usaba `n(stockMinimo)` —sin stockMinimo era 0 y un producto con
+   * stock 3 mostraba OK mientras el filtro lo marcaba bajo.
    */
   function badgeStock(p: Producto) {
     const s = stock(p.id);
     if (p.archivado) return 'arch';
-    if (s === 0) return 'out';
-    if (s <= n(p.stockMinimo)) return 'low';
+    if (stockAgotado(s)) return 'out';
+    if (stockBajo(s, p.stockMinimo)) return 'low';
     return 'ok';
   }
 
-  /** Texto del badge de estado de stock. */
+  /** Texto del badge de estado de stock (misma regla que badgeStock). */
   function txtBadge(p: Producto) {
     const s = stock(p.id);
     if (p.archivado) return 'ARCHIVADO';
-    if (s === 0) return 'AGOTADO';
-    if (s <= n(p.stockMinimo)) return 'BAJO';
+    if (stockAgotado(s)) return 'AGOTADO';
+    if (stockBajo(s, p.stockMinimo)) return 'BAJO';
     return 'OK';
   }
 

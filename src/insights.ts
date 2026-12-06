@@ -4,7 +4,7 @@
 
 import type { Ajuste, Compra, Config, Cierre, Gasto, Lote, MovCaja, Producto, Recomendacion, Venta } from './types';
 import { fechaMs } from './utils/fecha';
-import { stockMinEfectivo } from './utils/numero';
+import { EPSILON_STOCK, stockAgotado, stockBajo } from './utils/numero';
 
 /** Estado que inyecta useInsightsStore al motor de recomendaciones. */
 export interface InsightsState {
@@ -156,7 +156,7 @@ export function generarRecomendaciones(state: InsightsState): Recomendacion[] {
   }
 
   productos
-    .filter((p) => !p.archivado && stockDe(p.id) < -0.001)
+    .filter((p) => !p.archivado && stockDe(p.id) < -EPSILON_STOCK)
     .forEach((p) => {
       push({
         nivel: 'urgente',
@@ -338,11 +338,10 @@ export function generarRecomendaciones(state: InsightsState): Recomendacion[] {
     });
   }
 
-  const agotados = productos.filter((p) => !p.archivado && stockDe(p.id) <= 0.001);
+  const agotados = productos.filter((p) => !p.archivado && stockAgotado(stockDe(p.id)));
   const conStockBajo = productos.filter((p) => {
     if (p.archivado) return false;
-    const s = stockDe(p.id);
-    return s > 0 && s <= stockMinEfectivo(p.stockMinimo);
+    return stockBajo(stockDe(p.id), p.stockMinimo);
   });
   if (agotados.length >= 3 || conStockBajo.length >= 5) {
     push({

@@ -30,6 +30,34 @@ export const stockMinEfectivo = (v: unknown): number => {
   return isNaN(x) ? 5 : x;
 };
 
+/**
+ * Épsilon único de stock casi-cero (M3, lote C2b): un resto de stock
+ * ≤ 0.001 unidades es polvo de redondeo, no existencia. Antes cada
+ * sitio tenía su propio umbral (0.001 en el filtro y en agotados, 0
+ * exacto en el badge y en los lotes) y el badge contradecía al filtro.
+ * Todos los umbrales casi-cero de stock (filtro, badge, lotes,
+ * insights) usan ESTA constante y nada más.
+ */
+export const EPSILON_STOCK = 0.001;
+
+/**
+ * ¿Stock agotado? Resto ≤ épsilon (incluye el stock negativo: un
+ * producto con -2 tampoco tiene nada que vender).
+ */
+export const stockAgotado = (s: unknown): boolean => n(s) <= EPSILON_STOCK;
+
+/**
+ * ¿Stock bajo? Hay existencia (más que el épsilon) pero no llega al
+ * mínimo efectivo del producto. Sin `stockMinimo` el mínimo es 5
+ * (stockMinEfectivo); con 0 explícito nunca es bajo ("no avisar").
+ * Es LA regla de "bajo" — la usan el badge y el filtro, así que no
+ * pueden contradecirse (E13).
+ */
+export const stockBajo = (s: unknown, stockMinimo: unknown): boolean => {
+  const x = n(s);
+  return x > EPSILON_STOCK && x <= stockMinEfectivo(stockMinimo);
+};
+
 function redondear(v: unknown, decimales: number): number {
   const x = n(v);
   if (!isFinite(x)) return 0;
