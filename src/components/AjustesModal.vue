@@ -127,16 +127,12 @@
         Muestra un panel de denominaciones (10, 20, 50...) para contar el efectivo al cobrar.
       </div>
 
-      <div class="set-row">
-        <span class="lbl"><icon name="calendar" :size="18"></icon> Cuadre por turno</span>
-        <label class="switch">
-          <input type="checkbox" v-model="cfg.turnosActivos" @change="guardarCfg" />
-          <span class="slider"></span>
-        </label>
-      </div>
-      <div style="font-size: 0.72rem; color: var(--mut); margin-top: 0.2rem; margin-bottom: 0.5rem">
-        Permite abrir y cerrar turnos de venta con su cuadre de caja (ventas, efectivo esperado y diferencia).
-      </div>
+      <!-- Turnos APARCADOS (decisión de Alain, 2026-12-06): el interruptor
+           "Cuadre por turno" se quitó de Ajustes y cargarCfg fuerza
+           turnosActivos a false, así que no se pueden activar desde la
+           app. El código de turnos (store, PanelTurno, sync) se queda
+           para después: para reactivarlos hay que devolver este
+           interruptor y quitar el forzado de cargarCfg. -->
 
       <div class="set-group">Notificaciones y alertas</div>
       <div

@@ -33,9 +33,12 @@ export const useConfigStore = defineStore('config', () => {
     // Comportamiento
     busquedaGlobalActiva: true,
     calcBilletesActiva: false,
-    // Cuadre por turno y modo empleado: apagados por defecto; se encienden
-    // con su interruptor en Ajustes (mismo patrón que la calculadora de
-    // billetes). Con el interruptor apagado la función no aparece.
+    // Cuadre por turno y modo empleado: apagados por defecto; el modo
+    // empleado se enciende con su interruptor en Ajustes (mismo patrón
+    // que la calculadora de billetes). Los turnos están APARCADOS
+    // (decisión de Alain, 2026-12-06): sin interruptor en Ajustes y
+    // cargarCfg fuerza turnosActivos a false, así que no se pueden
+    // activar desde la app. El código de turnos se queda para después.
     turnosActivos: false,
     modoEmpleado: false,
 
@@ -181,6 +184,16 @@ export const useConfigStore = defineStore('config', () => {
       const v = configGuardada?.value;
       if (v && typeof v === 'object' && !Array.isArray(v)) {
         Object.assign(cfg.value, v);
+        // Turnos APARCADOS (decisión de Alain, 2026-12-06): aunque un
+        // respaldo o una config vieja traiga turnosActivos en true, la
+        // app arranca con los turnos apagados y sin forma de encenderlos
+        // desde la interfaz (no hay interruptor en Ajustes). El código
+        // de turnos sigue ahí para después; para reactivarlos hay que
+        // quitar este forzado y devolver el interruptor.
+        if (cfg.value.turnosActivos) {
+          cfg.value.turnosActivos = false;
+          void guardarCfg();
+        }
         // Migración one-shot: PIN en claro -> hash (no bloquea el arranque)
         if (cfg.value.pin && cfg.value.pinActivo && !esPinHasheado(cfg.value.pin)) {
           void guardarCfg();

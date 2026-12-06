@@ -11,9 +11,14 @@
  * cuadre por período y en el cierre de período; si el cierre de turno
  * creara un movimiento de caja, la diferencia se contaría dos veces.
  *
- * La función se activa con el interruptor "Cuadre por turno" en
- * Ajustes > Ventas (cfg.turnosActivos, apagado por defecto): con el
- * interruptor apagado no se muestra en ningún sitio.
+ * La función se activaba con el interruptor "Cuadre por turno" en
+ * Ajustes > Ventas (cfg.turnosActivos, apagado por defecto). APARCADA
+ * por decisión de Alain (2026-12-06): el interruptor se quitó de
+ * Ajustes y cargarCfg fuerza turnosActivos a false, así que no se
+ * puede activar desde la app. Este store y PanelTurno se quedan tal
+ * cual para después; E4 (compras en mitad de turno en el efectivo
+ * esperado) queda sin efecto mientras los turnos estén aparcados y
+ * calcularFlujoTurno no se toca por E4.
  */
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
