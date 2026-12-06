@@ -165,7 +165,15 @@ describe('contraste >= 4,5:1 (5.1)', () => {
 // ============================================================
 describe('encabezados para TalkBack (5.6)', () => {
   it('las 7 vistas tienen al menos un h2', async () => {
-    for (const Vista of [VentasView, ComprasView, GastosView, SociosView, InventarioView, DashboardView, ReportesView]) {
+    for (const Vista of [
+      VentasView,
+      ComprasView,
+      GastosView,
+      SociosView,
+      InventarioView,
+      DashboardView,
+      ReportesView,
+    ]) {
       const w = await montar(Vista);
       expect(w.findAll('h2').length).toBeGreaterThanOrEqual(1);
       w.unmount();
@@ -205,7 +213,14 @@ describe('encabezados para TalkBack (5.6)', () => {
 describe('formularios con etiqueta asociada (5.3)', () => {
   it('Ventas: buscador, carrito, historial y cobro', async () => {
     await db.productos.put({ id: 'p1', nombre: 'Pan', precio: 25, archivado: false, stockMinimo: 5 });
-    await db.lotes.put({ id: 'l1', productoId: 'p1', cantidadInicial: 10, cantidadVendida: 0, costo: 10, fecha: '2026-10-01T10:00:00.000Z' });
+    await db.lotes.put({
+      id: 'l1',
+      productoId: 'p1',
+      cantidadInicial: 10,
+      cantidadVendida: 0,
+      costo: 10,
+      fecha: '2026-10-01T10:00:00.000Z',
+    });
     await useProductosStore().cargarProductos();
     await useLotesStore().cargarLotes();
     useVentasStore().carrito = [{ productoId: 'p1', nombre: 'Pan', cant: 1, precio: '25', unidad: 'und' }];

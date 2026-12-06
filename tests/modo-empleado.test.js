@@ -13,10 +13,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import 'fake-indexeddb/auto';
 import { createPinia, setActivePinia } from 'pinia';
 
-import {
-  rutaPermitidaEnModoEmpleado,
-  puedeActivarModoEmpleado,
-} from '../src/services/modoEmpleado';
+import { rutaPermitidaEnModoEmpleado, puedeActivarModoEmpleado } from '../src/services/modoEmpleado';
 import { useConfigStore } from '../src/stores/useConfigStore';
 import { sanearCfgImportada } from '../src/stores/useBackupStore';
 import router from '../src/router/index';

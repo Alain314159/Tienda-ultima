@@ -63,8 +63,7 @@ describe('SheetMas: grupos renombrados', () => {
 
   it('los botones y sus destinos no cambiaron con el renombre', async () => {
     const w = montar(SheetMas, { abierto: true, sec: 'inventario' });
-    const porTexto = (t) =>
-      w.findAll('.sheet-btn').filter((b) => b.text().includes(t))[0];
+    const porTexto = (t) => w.findAll('.sheet-btn').filter((b) => b.text().includes(t))[0];
 
     // HITO 1: Productos ya no es sección aparte (vive en Inventario)
     expect(w.text()).not.toContain('Productos');

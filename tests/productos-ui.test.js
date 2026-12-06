@@ -59,9 +59,7 @@ async function esperarCond(cond) {
 }
 
 async function clickGuardar(w, cond) {
-  const btn = w
-    .findAll('button.btn.pri')
-    .filter((b) => /Guardar|Actualizar|Guardando/.test(b.text()))[0];
+  const btn = w.findAll('button.btn.pri').filter((b) => /Guardar|Actualizar|Guardando/.test(b.text()))[0];
   await btn.trigger('click');
   if (cond) {
     const fin = Date.now() + 3000;
@@ -344,7 +342,12 @@ describe('InventarioView: lista y filtros', () => {
     expect(w.findAll('.inv-group').length).toBe(1);
     expect(w.text()).toContain('Con stock');
     // El botón del filtro se llama "Agotados": mirar solo los grupos
-    expect(w.findAll('.inv-group').map((g) => g.text()).join(' ')).not.toContain('Agotado');
+    expect(
+      w
+        .findAll('.inv-group')
+        .map((g) => g.text())
+        .join(' ')
+    ).not.toContain('Agotado');
     w.unmount();
   });
 
