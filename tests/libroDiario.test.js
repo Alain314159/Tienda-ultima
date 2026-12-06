@@ -295,13 +295,20 @@ describe('regenerarAsientos + diagnóstico contra el sistema', () => {
     expect(saldo(CUENTAS.INVENTARIO)).toBe(20);
     expect(lotesStore.valorInventario).toBe(20);
 
-    // Resultado neto histórico del libro: 90 - 60 - 13 - 20 = -3
-    // (el gasto fuera de caja también es gasto contable)
+    // Resultado neto histórico del libro: 90 - 60 - 13 - 20 - 3 = -6
+    // (el gasto fuera de caja también es gasto contable; el ajuste de
+    // arqueo —egreso 3— también es gasto del período, lote C1/E10: una
+    // sola regla, igual que el balance general)
     const resultadoLibro =
-      -saldo(CUENTAS.INGRESOS) - saldo(CUENTAS.COSTO) - saldo(CUENTAS.GASTOS) - saldo(CUENTAS.MERMAS);
-    expect(resultadoLibro).toBe(-3);
-    // El sistema: ganancia bruta 30 - gastos 13 - mermas 20 = -3
-    expect(useCierresStore().gananciaNetaPeriodo).toBe(-3);
+      -saldo(CUENTAS.INGRESOS) -
+      saldo(CUENTAS.COSTO) -
+      saldo(CUENTAS.GASTOS) -
+      saldo(CUENTAS.MERMAS) -
+      saldo(CUENTAS.SOBRANTES) -
+      saldo(CUENTAS.AJUSTES_CAJA);
+    expect(resultadoLibro).toBe(-6);
+    // El sistema: ganancia bruta 30 - gastos 13 - mermas 20 - arqueo 3 = -6
+    expect(useCierresStore().gananciaNetaPeriodo).toBe(-6);
   });
 
   it('es idempotente: regenerar dos veces produce el mismo libro', async () => {

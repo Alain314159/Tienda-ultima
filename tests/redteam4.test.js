@@ -35,6 +35,7 @@ import { m } from '../src/utils/numero';
 import { useBackupStore } from '../src/stores/useBackupStore';
 import { useCapitalStore } from '../src/stores/useCapitalStore';
 import { useCierresStore } from '../src/stores/useCierresStore';
+import { useConfigStore } from '../src/stores/useConfigStore';
 import { useVentasStore } from '../src/stores/useVentasStore';
 import SociosView from '../src/views/SociosView.vue';
 
@@ -87,7 +88,12 @@ function respaldoSano() {
   };
 }
 
-/** Siembra un cierre con 1000 de ganancia y carga los stores (snapshot). */
+/** Siembra un cierre con 1000 de ganancia y carga los stores (snapshot).
+ * La caja también se siembra (capital inicial 5000 en BD y store):
+ * desde el lote C1/E2 el retiro/reparto no puede superar el efectivo
+ * del cajón, así que una ganancia sin caja haría rechazar hasta el
+ * retiro legítimo. 5000 ≫ 800 deja que el test #16 siga ejercitando
+ * la validación de disponible (1000 − 900 = 100) y no la de caja. */
 async function sembrarGanancia1000() {
   const hoy = new Date().toISOString();
   await db.cierres.put({
@@ -98,6 +104,8 @@ async function sembrarGanancia1000() {
     fecha: hoy,
     ganancia: 1000,
   });
+  await db.config.put({ key: 'cfg', value: { capitalInicial: 5000, periodoInicio: hoy } });
+  useConfigStore().cfg.capitalInicial = 5000;
   const cierres = useCierresStore();
   await cierres.cargarCierres();
   const capital = useCapitalStore();
