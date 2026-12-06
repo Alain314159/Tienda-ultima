@@ -361,7 +361,10 @@ describe('anularVenta: resync de lotes si la transacción falla', () => {
     ventasStore.ventas = [
       {
         id: 'v_1',
-        fecha: '2026-10-01T16:00:00.000Z',
+        // Fecha actual: el test es del resync ante fallo de transacción,
+        // no de fechas — con una fecha vieja el guard E3 (período
+        // cerrado) rechazaría antes de llegar a la transacción.
+        fecha: new Date().toISOString(),
         items: [
           {
             productoId: 'p_1',

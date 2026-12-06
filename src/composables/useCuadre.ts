@@ -272,7 +272,9 @@ export function useCuadre() {
           ventasPorClave[key].costoTotal += n(it.costo);
           return;
         }
-        it.lotesUsados.forEach((u) => {
+        // Aquí usos.length > 0 (el guard de arriba devolvió si estaba
+        // vacío): usar la copia local, que TypeScript sí estrecha.
+        usos.forEach((u) => {
           const costo = n(u.costo);
           const precio = n(it.precio);
           const key = it.productoId + '|' + costo + '|' + precio + '|fifo';

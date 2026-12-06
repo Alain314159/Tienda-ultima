@@ -216,12 +216,15 @@ describe('anularVenta + cerrarPeriodo', () => {
     expect(cierre.ventas).toBe(30);
     expect(cierre.numVentas).toBe(1);
 
-    // Anular después del cierre: el cierre ya guardado no cambia
-    await ventas.anularVenta('v1');
+    // Anular después del cierre: E3 (lote C2) lo rechaza — la venta
+    // pertenece al período cerrado. El cierre ya guardado no cambia y la
+    // venta sigue vigente (no se reabre nada).
+    await expect(ventas.anularVenta('v1')).rejects.toThrow(/período ya cerrado/i);
     const guardado = await db.cierres.get(cierre.id);
     expect(guardado.ventas).toBe(30);
     expect(guardado.ganancia).toBe(15);
-    // Pero los totales del período nuevo ya no la cuentan
-    expect(ventas.ventasTotal).toBe(0);
+    expect((await db.ventas.get('v1')).anulada).not.toBe(true);
+    // El período nuevo no la cuenta (su fecha es anterior al nuevo inicio)
+    expect(ventas.ventasPeriodo).toBe(0);
   });
 });
