@@ -107,7 +107,8 @@ const esperar = (ms) => new Promise(r => setTimeout(r, ms));
       const sheet = await page.$('.sheet');
       console.log(sheet ? '  ✅ Menu Mas abierto' : '  ⚠️  Menu no abrio');
 
-      for (const sec of ['productos', 'gastos', 'socios', 'reportes']) {
+      // HITO 1: Productos ya no está en el menú Más (vive en Inventario, ya visitado arriba).
+      for (const sec of ['gastos', 'socios', 'reportes']) {
         grabar('Navegar a ' + sec + ' desde sheet');
         if (!(await page.$('.sheet'))) { await masBtn.click(); await esperar(600); }
         const btn = await page.$('.sheet button:has-text("' + sec.charAt(0).toUpperCase() + sec.slice(1) + '")');

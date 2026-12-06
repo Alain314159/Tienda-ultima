@@ -129,10 +129,12 @@ const irAReportes = async (page) => {
 
     // ============ PRODUCTO + COMPRA + VENTA (preparación, igual que functional.spec.mjs) ============
     console.log('\n▶️  TEST: Crear producto Papa Test');
-    await page.click('nav button:has-text("Más")');
-    await esperar(700);
-    await page.click('.sheet button:has-text("Productos")');
+    // HITO 1: Productos ya no es sección aparte; el formulario vive en
+    // Inventario tras el botón "Crear producto".
+    await page.click('nav button:has-text("Inventario")');
     await esperar(1200);
+    await page.click('button:has-text("Crear producto")');
+    await esperar(700);
     await page.fill('input[placeholder="Nombre del producto"]', 'Papa Test');
     await page.fill('input[placeholder="Precio de venta"]', '8');
     await page.fill('input[placeholder="Stock mín."]', '3');
@@ -257,10 +259,12 @@ const irAReportes = async (page) => {
 
     // ============ RESTAURAR RESPALDO ============
     console.log('\n▶️  TEST: Crear producto basura y restaurar el respaldo exportado');
-    await page.click('nav button:has-text("Más")');
-    await esperar(700);
-    await page.click('.sheet button:has-text("Productos")');
+    // HITO 1: Productos ya no es sección aparte; el formulario vive en
+    // Inventario tras el botón "Crear producto".
+    await page.click('nav button:has-text("Inventario")');
     await esperar(1200);
+    await page.click('button:has-text("Crear producto")');
+    await esperar(700);
     await page.fill('input[placeholder="Nombre del producto"]', 'Basura Test');
     await page.fill('input[placeholder="Precio de venta"]', '1');
     await clickVisible(page, 'section:visible button:has-text("Guardar")');

@@ -125,10 +125,12 @@ const leerDB = (page, store, fn) => page.evaluate(async ({ store, fnStr }) => {
 
     // ============ PRODUCTO ============
     console.log('\n▶️  TEST: Crear producto');
-    await page.click('nav button:has-text("Más")');
-    await esperar(700);
-    await page.click('.sheet button:has-text("Productos")');
+    // HITO 1: Productos ya no es sección aparte; el formulario vive en
+    // Inventario tras el botón "Crear producto".
+    await page.click('nav button:has-text("Inventario")');
     await esperar(1200);
+    await page.click('button:has-text("Crear producto")');
+    await esperar(700);
 
     await page.fill('input[placeholder="Nombre del producto"]', 'Papa Test');
     await page.fill('input[placeholder="Precio de venta"]', '8');
