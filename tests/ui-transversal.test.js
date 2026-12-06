@@ -164,10 +164,10 @@ describe('SheetMas', () => {
     let w = await montar(SheetMas, { abierto: false, sec: 'dashboard' });
     expect(w.find('.sheet').exists()).toBe(false);
 
-    w = await montar(SheetMas, { abierto: true, sec: 'productos' });
+    w = await montar(SheetMas, { abierto: true, sec: 'gastos' });
     const activos = w.findAll('.sheet-btn.activo');
     expect(activos.length).toBe(1);
-    expect(activos[0].text()).toContain('Productos');
+    expect(activos[0].text()).toContain('Gastos');
 
     await w
       .findAll('.sheet-btn')

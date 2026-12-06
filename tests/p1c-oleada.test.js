@@ -41,7 +41,7 @@ import { fmtFH } from '../src/utils/formato';
 import { inicioDiaLocal } from '../src/utils/fecha';
 import AppIcon from '../src/components/AppIcon.vue';
 import VentasView from '../src/views/VentasView.vue';
-import InventarioView from '../src/views/InventarioView.vue';
+import MermaAjuste from '../src/components/MermaAjuste.vue';
 import ReportesView from '../src/views/ReportesView.vue';
 
 const AHORA = () => new Date().toISOString();
@@ -102,23 +102,23 @@ describe('mensajeErrorClaro', () => {
 
   it('traduce archivo inválido y JSON roto', () => {
     expect(mensajeErrorClaro(new Error('Archivo invalido'))).toContain('no es un respaldo válido');
-    expect(mensajeErrorClaro(new SyntaxError('Unexpected token < in JSON at position 0'))).toContain(
-      'no se pudo leer'
-    );
+    expect(mensajeErrorClaro(new SyntaxError('Unexpected token < in JSON at position 0'))).toContain('no se pudo leer');
   });
 
   it('traduce falta de espacio y base no disponible', () => {
     expect(mensajeErrorClaro(new Error('QuotaExceededError: The quota has been exceeded.'))).toContain(
       'No hay espacio suficiente'
     );
-    expect(mensajeErrorClaro(new Error('DatabaseClosedError: db closed'))).toContain('base de datos no está disponible');
+    expect(mensajeErrorClaro(new Error('DatabaseClosedError: db closed'))).toContain(
+      'base de datos no está disponible'
+    );
   });
 
   it('traduce errores de red y deja pasar el español claro', () => {
     expect(mensajeErrorClaro(new Error('Failed to fetch'))).toContain('No hay conexión');
-    expect(
-      mensajeErrorClaro(new Error('El stock de "Pan" cambió mientras se procesaba la operación.'))
-    ).toContain('El stock de "Pan" cambió');
+    expect(mensajeErrorClaro(new Error('El stock de "Pan" cambió mientras se procesaba la operación.'))).toContain(
+      'El stock de "Pan" cambió'
+    );
     expect(mensajeErrorClaro(new Error('La venta ya está anulada'))).toBe('La venta ya está anulada');
   });
 
@@ -217,8 +217,22 @@ describe('VentasView: historial busca por fecha y total', () => {
   async function sembrar() {
     await db.productos.put({ id: 'p1', nombre: 'Pan', precio: 1234, archivado: false, stockMinimo: 5 });
     await db.productos.put({ id: 'p2', nombre: 'Leche', precio: 50, archivado: false, stockMinimo: 5 });
-    await db.lotes.put({ id: 'l1', productoId: 'p1', cantidadInicial: 10, cantidadVendida: 0, costo: 10, fecha: AHORA() });
-    await db.lotes.put({ id: 'l2', productoId: 'p2', cantidadInicial: 10, cantidadVendida: 0, costo: 10, fecha: AHORA() });
+    await db.lotes.put({
+      id: 'l1',
+      productoId: 'p1',
+      cantidadInicial: 10,
+      cantidadVendida: 0,
+      costo: 10,
+      fecha: AHORA(),
+    });
+    await db.lotes.put({
+      id: 'l2',
+      productoId: 'p2',
+      cantidadInicial: 10,
+      cantidadVendida: 0,
+      costo: 10,
+      fecha: AHORA(),
+    });
     await db.ventas.put({
       id: 'v1',
       fecha: AHORA(),
@@ -308,7 +322,14 @@ describe('VentasView: historial busca por fecha y total', () => {
 describe('VentasView: deshacer limpiar carrito', () => {
   it('el toast ofrece Deshacer y restaura el carrito', async () => {
     await db.productos.put({ id: 'p1', nombre: 'Pan', precio: 25, archivado: false, stockMinimo: 5 });
-    await db.lotes.put({ id: 'l1', productoId: 'p1', cantidadInicial: 10, cantidadVendida: 0, costo: 10, fecha: AHORA() });
+    await db.lotes.put({
+      id: 'l1',
+      productoId: 'p1',
+      cantidadInicial: 10,
+      cantidadVendida: 0,
+      costo: 10,
+      fecha: AHORA(),
+    });
     await useProductosStore().cargarProductos();
     await useLotesStore().cargarLotes();
     const ventas = useVentasStore();
@@ -343,7 +364,14 @@ describe('VentasView: deshacer limpiar carrito', () => {
 describe('VentasView: modal de cobro accesible', () => {
   it('role=dialog, aria-modal, pie fijo y autofocus en Dinero recibido', async () => {
     await db.productos.put({ id: 'p1', nombre: 'Pan', precio: 25, archivado: false, stockMinimo: 5 });
-    await db.lotes.put({ id: 'l1', productoId: 'p1', cantidadInicial: 10, cantidadVendida: 0, costo: 10, fecha: AHORA() });
+    await db.lotes.put({
+      id: 'l1',
+      productoId: 'p1',
+      cantidadInicial: 10,
+      cantidadVendida: 0,
+      costo: 10,
+      fecha: AHORA(),
+    });
     await useProductosStore().cargarProductos();
     await useLotesStore().cargarLotes();
     useVentasStore().carrito = [{ productoId: 'p1', nombre: 'Pan', cant: 1, precio: '25', unidad: 'und' }];
@@ -374,9 +402,9 @@ describe('VentasView: modal de cobro accesible', () => {
 // ============================================================
 // 2. Sobrante/merma con costo 0: confirmación explícita
 // ============================================================
-describe('InventarioView: costo 0 exige confirmación explícita', () => {
+describe('MermaAjuste: costo 0 exige confirmación explícita', () => {
   async function montar() {
-    const w = mount(InventarioView, { global: { components: { Icon: AppIcon }, stubs: { teleport: true } } });
+    const w = mount(MermaAjuste, { global: { components: { Icon: AppIcon }, stubs: { teleport: true } } });
     await flushPromises();
     return w;
   }
@@ -409,7 +437,14 @@ describe('InventarioView: costo 0 exige confirmación explícita', () => {
 
   it('merma sobre lote de costo 0 avisa pérdida $0', async () => {
     await db.productos.put({ id: 'p1', nombre: 'Aceite', precio: 200, archivado: false, stockMinimo: 5 });
-    await db.lotes.put({ id: 'l0', productoId: 'p1', cantidadInicial: 5, cantidadVendida: 0, costo: 0, fecha: AHORA() });
+    await db.lotes.put({
+      id: 'l0',
+      productoId: 'p1',
+      cantidadInicial: 5,
+      cantidadVendida: 0,
+      costo: 0,
+      fecha: AHORA(),
+    });
     await useProductosStore().cargarProductos();
     await useLotesStore().cargarLotes();
     await useAjustesStore().cargarAjustes();
