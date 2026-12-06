@@ -1,14 +1,12 @@
 <template>
   <div class="card">
-    <h2 class="card-title">
-      <icon name="calendar" :size="18" :color="mutColor"></icon> Cuadre por Turno
-    </h2>
+    <h2 class="card-title"><icon name="calendar" :size="18" :color="mutColor"></icon> Cuadre por Turno</h2>
 
     <!-- SIN TURNO ABIERTO: formulario de apertura -->
     <div v-if="!turnosStore.turnoAbierto">
       <div class="info-box" style="margin-bottom: 0.6rem">
-        Abre el turno con el efectivo que hay en caja. Al cerrarlo verás las ventas del turno, lo que debería haber
-        y la diferencia con lo contado.
+        Abre el turno con el efectivo que hay en caja. Al cerrarlo verás las ventas del turno, lo que debería haber y la
+        diferencia con lo contado.
       </div>
       <div class="grid2" style="margin-top: 0.4rem">
         <div>
@@ -57,6 +55,32 @@
         <span>Ventas del turno ({{ turnosStore.resumenAbierto.numVentas }})</span>
         <b class="pos">{{ fmt(turnosStore.resumenAbierto.ventas) }}</b>
       </div>
+      <!-- Desglose del efectivo esperado (E4): que el cuadre se pueda
+           auditar — cada fila solo aparece si movió dinero en el turno. -->
+      <div v-if="turnosStore.resumenAbierto.abonos" class="row">
+        <span>Abonos de fiados</span>
+        <b class="pos">+{{ fmt(turnosStore.resumenAbierto.abonos) }}</b>
+      </div>
+      <div v-if="turnosStore.resumenAbierto.aportes" class="row">
+        <span>Aportes</span>
+        <b class="pos">+{{ fmt(turnosStore.resumenAbierto.aportes) }}</b>
+      </div>
+      <div v-if="turnosStore.resumenAbierto.movIngresos" class="row">
+        <span>Otros ingresos de caja</span>
+        <b class="pos">+{{ fmt(turnosStore.resumenAbierto.movIngresos) }}</b>
+      </div>
+      <div v-if="turnosStore.resumenAbierto.gastosCaja" class="row">
+        <span>Gastos de caja</span>
+        <b class="neg">-{{ fmt(turnosStore.resumenAbierto.gastosCaja) }}</b>
+      </div>
+      <div v-if="turnosStore.resumenAbierto.retiros" class="row">
+        <span>Retiros</span>
+        <b class="neg">-{{ fmt(turnosStore.resumenAbierto.retiros) }}</b>
+      </div>
+      <div v-if="turnosStore.resumenAbierto.movEgresos" class="row">
+        <span>Otros egresos de caja</span>
+        <b class="neg">-{{ fmt(turnosStore.resumenAbierto.movEgresos) }}</b>
+      </div>
       <div class="row">
         <span>Efectivo esperado</span>
         <b>{{ fmt(turnosStore.resumenAbierto.efectivoEsperado) }}</b>
@@ -74,7 +98,15 @@
         </div>
         <div>
           <label class="fld-label" for="turno-nota">Nota (opcional)</label>
-          <input id="turno-nota" v-model="cierreForm.nota" type="text" placeholder="Nota (opcional)" maxlength="80" autocorrect="on" autocapitalize="sentences" />
+          <input
+            id="turno-nota"
+            v-model="cierreForm.nota"
+            type="text"
+            placeholder="Nota (opcional)"
+            maxlength="80"
+            autocorrect="on"
+            autocapitalize="sentences"
+          />
         </div>
       </div>
       <div v-if="diferenciaCierre !== null" class="row" style="margin-top: 0.4rem">
@@ -91,8 +123,8 @@
         {{ procesando ? 'Cerrando…' : 'Cerrar turno' }}
       </button>
       <div class="det" style="margin-top: 0.4rem">
-        El cierre solo guarda el registro: no mueve la caja ni genera asientos. Si la diferencia hay que ajustarla,
-        se hace con un arqueo.
+        El cierre solo guarda el registro: no mueve la caja ni genera asientos. Si la diferencia hay que ajustarla, se
+        hace con un arqueo.
       </div>
     </div>
 
@@ -107,9 +139,7 @@
       >
         <div style="display: flex; justify-content: space-between; gap: 0.5rem; align-items: center">
           <div>
-            <div class="nm">
-              {{ t.vendedor ? t.vendedor + ' · ' : '' }}{{ fmtFH(t.fechaApertura) }}
-            </div>
+            <div class="nm">{{ t.vendedor ? t.vendedor + ' · ' : '' }}{{ fmtFH(t.fechaApertura) }}</div>
             <div class="det" style="font-size: 0.7rem">
               Ventas {{ fmt(t.ventas) }} ({{ t.numVentas }}) · esperado {{ fmt(t.efectivoEsperado) }} · contado
               {{ fmt(t.efectivoContado) }}<span v-if="t.nota"> · {{ t.nota }}</span>
@@ -118,6 +148,19 @@
           <b :class="Math.abs(n(t.diferencia)) < 0.01 ? 'pos' : 'neg'">{{
             Math.abs(n(t.diferencia)) < 0.01 ? '✓' : fmt(t.diferencia)
           }}</b>
+        </div>
+        <!-- Desglose del esperado (E4): solo las partidas que movieron dinero. -->
+        <div
+          v-if="t.abonos || t.aportes || t.gastosCaja || t.retiros || t.movIngresos || t.movEgresos"
+          class="det"
+          style="font-size: 0.7rem"
+        >
+          <span v-if="t.abonos">Abonos +{{ fmt(t.abonos) }}</span>
+          <span v-if="t.aportes"> · Aportes +{{ fmt(t.aportes) }}</span>
+          <span v-if="t.movIngresos"> · Otros ing. +{{ fmt(t.movIngresos) }}</span>
+          <span v-if="t.gastosCaja"> · Gastos −{{ fmt(t.gastosCaja) }}</span>
+          <span v-if="t.retiros"> · Retiros −{{ fmt(t.retiros) }}</span>
+          <span v-if="t.movEgresos"> · Otros egr. −{{ fmt(t.movEgresos) }}</span>
         </div>
         <div>
           <button class="link-btn" style="font-size: 0.75rem; padding: 0.2rem 0" @click="$emit('verCuadre', t)">

@@ -249,6 +249,17 @@ export interface Turno {
   /** Contado − esperado (al cerrar). */
   diferencia?: number;
   nota?: string;
+  /**
+   * Desglose del efectivo esperado al cerrar (E4, lote C2): abonos de
+   * fiado, aportes, gastos de caja, retiros y movCaja genérico del turno.
+   * Solo se guarda al cerrar; los turnos viejos no los traen.
+   */
+  abonos?: number;
+  aportes?: number;
+  gastosCaja?: number;
+  retiros?: number;
+  movIngresos?: number;
+  movEgresos?: number;
 }
 
 export interface Socio {

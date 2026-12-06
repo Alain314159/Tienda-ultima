@@ -26,12 +26,32 @@ import { crearEnPeriodo } from '../utils/fecha';
 import { useVentasStore } from './useVentasStore';
 import { crearCargaPerezosa } from './cargaPerezosa';
 
+// NOTA: gastos/fiados/capital/caja se instancian PEREZOSOS dentro de
+// calcularFlujoTurno, no en el setup: capital → cierres → caja → capital
+// ya es un ciclo que los stores resuelven con lazy, y turnos no debe
+// añadir otro en la inicialización. En el momento de calcular (resumen en
+// vivo o cierre) todos los stores ya existen.
+import { useGastosStore } from './useGastosStore';
+import { useFiadosStore } from './useFiadosStore';
+import { useCapitalStore } from './useCapitalStore';
+import { useCajaStore } from './useCajaStore';
+
 export interface ResumenTurno {
   turno: Turno;
   ventas: number;
   numVentas: number;
-  /** Efectivo esperado: inicial + ventas del turno. */
+  /** Efectivo esperado: inicial + ventas en efectivo + abonos + aportes +
+   *  movCaja de ingresos − gastos de caja − retiros − movCaja de egresos. */
   efectivoEsperado: number;
+  /** Desglose del efectivo esperado (E4): para que el cuadre se pueda
+   *  auditar, no solo el total. */
+  ventasEfectivo: number;
+  abonos: number;
+  aportes: number;
+  gastosCaja: number;
+  retiros: number;
+  movIngresos: number;
+  movEgresos: number;
 }
 
 export const useTurnosStore = defineStore('turnos', () => {
@@ -65,14 +85,23 @@ export const useTurnosStore = defineStore('turnos', () => {
   const resumenAbierto = computed((): ResumenTurno | null => {
     const t = turnoAbierto.value;
     if (!t) return null;
-    const r = calcularVentasTurno(t, new Date());
+    const r = calcularFlujoTurno(t, new Date());
     return {
       turno: t,
       ventas: r.ventas,
       numVentas: r.numVentas,
-      // Efectivo esperado: inicial + ventas EN EFECTIVO del turno.
-      // Transferencia/tarjeta/fiado no son dinero en el cajón.
-      efectivoEsperado: m(n(t.efectivoInicial) + r.ventasEfectivo),
+      // Efectivo esperado (E4): inicial + ventas EN EFECTIVO + abonos +
+      // aportes + movCaja de ingresos − gastos de caja − retiros −
+      // movCaja de egresos. Transferencia/tarjeta/fiado no son dinero en
+      // el cajón; las ventas fiadas solo entran por sus abonos.
+      efectivoEsperado: r.efectivoEsperado,
+      ventasEfectivo: r.ventasEfectivo,
+      abonos: r.abonos,
+      aportes: r.aportes,
+      gastosCaja: r.gastosCaja,
+      retiros: r.retiros,
+      movIngresos: r.movIngresos,
+      movEgresos: r.movEgresos,
     };
   });
 
@@ -95,26 +124,121 @@ export const useTurnosStore = defineStore('turnos', () => {
   }
 
   /**
+   * Flujo de caja de un turno [fechaApertura, hasta]: ventas no anuladas
+   * y todos los movimientos de efectivo del rango. Las ventas anuladas no
+   * cuentan (mismo criterio que el cuadre y el cierre de período); las
+   * ventas de antes de la apertura tampoco. `ventas` es el total de
+   * ingresos del turno (todos los métodos); `ventasEfectivo` solo las
+   * cobradas en efectivo, que es lo que alimenta el efectivo esperado
+   * (el resto no está en el cajón).
+   *
+   * E4 (lote C2): antes el efectivo esperado era solo inicial + ventas en
+   * efectivo e ignoraba abonos, aportes, gastos, retiros y movimientos de
+   * caja — un turno con un gasto o un abono descuadraba siempre.
+   *
+   * Sin doble conteo: los abonos y los gastos de caja YA tienen su espejo
+   * en movCaja (movId en el abono / en el gasto), así que se cuentan UNA
+   * vez por su fuente y sus espejos se excluyen del movCaja genérico. El
+   * movCaja genérico que queda son arqueos y movimientos manuales. Los
+   * aportes y retiros NO tienen espejo en movCaja (viven en capital /
+   * retiros), así que se suman/restan directos. Un gasto viejo sin espejo
+   * (saleDeCaja sin movId) también se resta por su fuente.
+   *
+   * Los aportes conservados de socios eliminados NO son dinero nuevo (el
+   * aporte ya entró al crear el socio): se excluyen, igual que en
+   * esAporteSinAsignar. Los aportes iniciales de socios creados en el
+   * rango sí entran (su fecha es la de alta; no crean MovCapital).
+   */
+  function calcularFlujoTurno(
+    turno: Turno,
+    hasta: Date
+  ): {
+    ventas: number;
+    numVentas: number;
+    ventasEfectivo: number;
+    abonos: number;
+    aportes: number;
+    gastosCaja: number;
+    retiros: number;
+    movIngresos: number;
+    movEgresos: number;
+    efectivoEsperado: number;
+  } {
+    const enTurno = crearEnPeriodo(new Date(turno.fechaApertura), hasta);
+    const vs = ventasStore.ventas.filter((v) => !v.anulada && enTurno(v.fecha));
+    const ventas = m(vs.reduce((s, v) => s + n(v.total), 0));
+    const ventasEfectivo = m(vs.filter((v) => metodoPagoDeVenta(v) === 'efectivo').reduce((s, v) => s + n(v.total), 0));
+
+    const fiadosStore = useFiadosStore();
+    const abonos = m(
+      fiadosStore.fiados
+        .flatMap((f) => f.abonos || [])
+        .filter((a) => enTurno(a.fecha))
+        .reduce((s, a) => s + n(a.monto), 0)
+    );
+
+    const capitalStore = useCapitalStore();
+    const aportes = m(
+      capitalStore.capital
+        .filter((x) => enTurno(x.fecha) && !x.socioEliminado && !(x.nota || '').startsWith('Aporte conservado'))
+        .reduce((s, x) => s + n(x.monto), 0) +
+        capitalStore.socios.filter((s) => s.fecha && enTurno(s.fecha)).reduce((s, x) => s + n(x.aporte), 0)
+    );
+    const retiros = m(capitalStore.retiros.filter((r) => enTurno(r.fecha)).reduce((s, r) => s + n(r.monto), 0));
+
+    const gastosStore = useGastosStore();
+    const gastosCaja = m(
+      gastosStore.gastos.filter((g) => g.saleDeCaja !== false && enTurno(g.fecha)).reduce((s, g) => s + n(g.monto), 0)
+    );
+
+    // Espejos de abonos y gastos: ya contados por su fuente, fuera del
+    // movCaja genérico (contarlos dos veces descuadraría al revés).
+    const espejos = new Set<string>();
+    gastosStore.gastos.forEach((g) => {
+      if (g.movId) espejos.add(g.movId);
+    });
+    fiadosStore.fiados.forEach((f) => {
+      (f.abonos || []).forEach((a) => {
+        if (a.movId) espejos.add(a.movId);
+      });
+    });
+    const cajaStore = useCajaStore();
+    const movRango = cajaStore.movCaja.filter((x) => enTurno(x.fecha) && !espejos.has(x.id));
+    const movIngresos = m(movRango.filter((x) => x.tipo === 'ingreso').reduce((s, x) => s + n(x.monto), 0));
+    const movEgresos = m(movRango.filter((x) => x.tipo === 'egreso').reduce((s, x) => s + n(x.monto), 0));
+
+    return {
+      ventas,
+      numVentas: vs.length,
+      ventasEfectivo,
+      abonos,
+      aportes,
+      gastosCaja,
+      retiros,
+      movIngresos,
+      movEgresos,
+      efectivoEsperado: m(
+        n(turno.efectivoInicial) + ventasEfectivo + abonos + aportes + movIngresos - gastosCaja - retiros - movEgresos
+      ),
+    };
+  }
+
+  /**
    * Ventas no anuladas dentro del turno [fechaApertura, hasta].
    * Las ventas anuladas no cuentan (mismo criterio que el cuadre y el
    * cierre de período); las ventas de antes de la apertura tampoco.
    * `ventas` es el total de ingresos del turno (todos los métodos);
    * `ventasEfectivo` solo las cobradas en efectivo, que es lo que
    * alimenta el efectivo esperado (el resto no está en el cajón).
+   * @deprecated Usar calcularFlujoTurno (E4: el turno mueve más caja que
+   * las ventas). Se mantiene para no romper consumidores externos.
    */
   function calcularVentasTurno(
     turno: Turno,
     hasta: Date
   ): { ventas: number; numVentas: number; ventasEfectivo: number } {
-    const enTurno = crearEnPeriodo(new Date(turno.fechaApertura), hasta);
-    const vs = ventasStore.ventas.filter((v) => !v.anulada && enTurno(v.fecha));
-    return {
-      ventas: m(vs.reduce((s, v) => s + n(v.total), 0)),
-      numVentas: vs.length,
-      ventasEfectivo: m(
-        vs.filter((v) => metodoPagoDeVenta(v) === 'efectivo').reduce((s, v) => s + n(v.total), 0)
-      ),
-    };
+    const r = calcularFlujoTurno(turno, hasta);
+    return { ventas: r.ventas, numVentas: r.numVentas, ventasEfectivo: r.ventasEfectivo };
   }
 
   /**
@@ -159,8 +283,8 @@ export const useTurnosStore = defineStore('turnos', () => {
       throw new Error('El efectivo contado no es válido');
     }
     const ahora = new Date();
-    const r = calcularVentasTurno(t, ahora);
-    const esperado = m(n(t.efectivoInicial) + r.ventasEfectivo);
+    const r = calcularFlujoTurno(t, ahora);
+    const esperado = r.efectivoEsperado;
     const cerrado: Turno = {
       ...t,
       estado: 'cerrado',
@@ -171,6 +295,13 @@ export const useTurnosStore = defineStore('turnos', () => {
       efectivoContado: m(n(efectivoContado)),
       diferencia: m(n(efectivoContado) - esperado),
       nota: nota.trim(),
+      // E4: desglose del cuadre, para auditar el esperado en el historial.
+      abonos: r.abonos,
+      aportes: r.aportes,
+      gastosCaja: r.gastosCaja,
+      retiros: r.retiros,
+      movIngresos: r.movIngresos,
+      movEgresos: r.movEgresos,
     };
     await P(db.turnos, cerrado);
     await cargarTurnos();
@@ -191,6 +322,7 @@ export const useTurnosStore = defineStore('turnos', () => {
     turnosOrdenados,
     turnosCerrados,
     resumenAbierto,
+    calcularFlujoTurno,
     cargarTurnos,
     turnosCargado: cargaTurnos.cargado,
     asegurarTurnos: cargaTurnos.asegurar,
