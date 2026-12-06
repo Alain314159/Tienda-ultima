@@ -8,6 +8,8 @@ import type { Arqueo, MovCaja } from '../types';
 import { n, m } from '../utils/numero';
 import { P, genId } from '../utils/id';
 import { db } from '../db';
+import { crearEnPeriodo } from '../utils/fecha';
+import { saldoCajaDe } from '../services/saldoCaja';
 import { regenerarAsientosPorRefs } from '../services/libroDiario';
 import { useVentasStore } from './useVentasStore';
 import { useCapitalStore } from './useCapitalStore';
@@ -29,39 +31,39 @@ export const useCajaStore = defineStore('caja', () => {
   // ===== GETTERS =====
 
   /**
-   * Saldo actual de caja
-   * Fórmula: ini + aportes + ventas - compras - retiros + ajustes de movCaja
-   *
-   * La caja es un saldo ACUMULATIVO (balance de efectivo físico), NO un total
-   * de período: usa ventas/compras de todo el histórico porque el efectivo de
-   * períodos ya cerrados sigue en el cajón. Mezclarlo con totales de período
-   * descuadraría sistemáticamente los arqueos tras cada cierre.
+   * Saldo actual de caja (ver `saldoCajaDe` para la fórmula: es un saldo
+   * ACUMULATIVO, no un total de período).
    */
-  const saldoCaja = computed(() => {
-    const ini = n(configStore.capitalInicial);
-    // Solo los aportes adicionales: capitalTotal ya incluye capitalInicial
-    // y sumarlo aquí duplicaría el efectivo inicial en caja.
-    const aportes = capitalStore.aportesTotal;
-    const retiros = capitalStore.retirosTotal;
-    // Compras históricas no anuladas (mismo criterio que ventasTotal)
-    const compras = comprasStore.comprasTotal;
-    const arq = calcularSaldoArqueos();
-
-    // Solo las ventas EN EFECTIVO entran a caja: transferencia/tarjeta/
-    // fiado no son dinero en el cajón (ver ventasEfectivoTotal).
-    return m(ini + aportes + ventasStore.ventasEfectivoTotal - compras - retiros + arq);
-  });
+  const saldoCaja = computed(() =>
+    saldoCajaDe({
+      capitalInicial: n(configStore.capitalInicial),
+      capital: capitalStore.capital,
+      socios: capitalStore.socios,
+      ventas: ventasStore.ventas,
+      compras: comprasStore.compras,
+      retiros: capitalStore.retiros,
+      movCaja: movCaja.value,
+    })
+  );
 
   /**
-   * Calcula el saldo de arqueos (ingresos - egresos)
+   * Ajustes de arqueo del período actual (lote C1/E10): sobrantes de
+   * caja (+) y faltantes (−) según los movimientos "Ajuste por arqueo"
+   * que crea hacerArqueo. Es la contrapartida en el período de la
+   * cuenta Ajustes de caja del libro diario: un sobrante es ingreso del
+   * período y un faltante es gasto del período, así que entra en
+   * gananciaNetaPeriodo (una sola regla, coherente con el balance
+   * general). Los espejos de gastos/abonos no llevan ese concepto y
+   * quedan fuera, igual que en el libro.
    */
-  function calcularSaldoArqueos() {
-    const ingresos = movCaja.value.filter((mov) => mov.tipo === 'ingreso').reduce((s, mov) => s + n(mov.monto), 0);
-
-    const egresos = movCaja.value.filter((mov) => mov.tipo === 'egreso').reduce((s, mov) => s + n(mov.monto), 0);
-
-    return m(ingresos - egresos);
-  }
+  const ajustesArqueoPeriodo = computed(() => {
+    const enPeriodoActual = crearEnPeriodo(configStore.periodoInicio);
+    return m(
+      movCaja.value
+        .filter((x) => enPeriodoActual(x.fecha) && (x.concepto || '').startsWith('Ajuste por arqueo'))
+        .reduce((s, x) => s + (x.tipo === 'ingreso' ? n(x.monto) : -n(x.monto)), 0)
+    );
+  });
 
   /**
    * Movimientos de caja ordenados por fecha
@@ -212,6 +214,7 @@ export const useCajaStore = defineStore('caja', () => {
     movCaja,
     arqueos,
     saldoCaja,
+    ajustesArqueoPeriodo,
     movimientosOrdenados,
     arqueosOrdenados,
     cajaNegativa,
