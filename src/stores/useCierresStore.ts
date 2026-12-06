@@ -19,6 +19,17 @@ import { diasEntre, formatoDisplay } from '../utils/formato';
 import { inicioDiaLocal, crearEnPeriodo, fechaMs, ahoraISO } from '../utils/fecha';
 import { crearCargaPerezosa } from './cargaPerezosa';
 
+/**
+ * Ajustes de arqueo del período según useCajaStore, con el tipo de
+ * retorno explícito. Sin él, el computed de cierres que lo lee cerraría
+ * un ciclo de inferencia de tipos (cierres → caja → capital → cierres)
+ * y vue-tsc colapsaba los tres stores a `any`: la anotación rompe el
+ * ciclo, igual que la llamada perezosa dentro de cerrarPeriodo().
+ */
+function ajustesArqueoDelPeriodo(): number {
+  return useCajaStore().ajustesArqueoPeriodo;
+}
+
 export const useCierresStore = defineStore('cierres', () => {
   // ===== STORES DEPENDIENTES =====
   const ventasStore = useVentasStore();
@@ -38,13 +49,42 @@ export const useCierresStore = defineStore('cierres', () => {
   // ===== GETTERS =====
 
   /**
-   * Ganancia neta del período actual
-   * Fórmula alineada con el cuadre: bruta - gastos - mermas.
-   * Los retiros de ganancia NO se restan aquí: son distribuciones del
-   * beneficio (no gastos) y ya los descuenta gananciaDisponible en
-   * useCapitalStore; restarlos aquí sería doble conteo.
+   * Sobrantes de inventario del período (lote C1/E10): ajustes de
+   * entrada valorados desde su lote origen (compraId 'aj-<idAjuste>'),
+   * la misma valoración que el libro diario (ver generarAsientos §8).
+   * Sin lote origen el valor es 0, igual que en el libro.
    */
-  const gananciaNetaPeriodo = computed(() => {
+  const sobrantesPeriodo = computed<number>(() => {
+    const enPeriodoActual = crearEnPeriodo(configStore.periodoInicio);
+    return m(
+      ajustesStore.ajustes
+        .filter((a) => n(a.cantidad) > 0 && enPeriodoActual(a.fecha))
+        .reduce((s, a) => {
+          const lote = lotesStore.lotes.find((l) => l.compraId === 'aj-' + a.id);
+          return s + (lote ? n(lote.cantidadInicial) * n(lote.costo) : 0);
+        }, 0)
+    );
+  });
+
+  /**
+   * Ajustes de arqueo del período (lote C1/E10): sobrantes de caja (+)
+   * y faltantes (−). Lazy: useCajaStore NO se instancia en el setup
+   * (capital → cierres → caja → capital crearía un ciclo de
+   * inicialización); la llamada ocurre al evaluar el computed, con
+   * todos los stores ya creados (mismo patrón que cerrarPeriodo).
+   */
+  const ajustesArqueoPeriodo = computed<number>(() => ajustesArqueoDelPeriodo());
+
+  /**
+   * Ganancia neta del período actual.
+   * UNA SOLA REGLA (lote C1/E10), coherente con el resultado del
+   * balance general del libro diario: bruta − gastos − mermas +
+   * sobrantes de inventario + ajustes de arqueo. Los retiros de
+   * ganancia NO se restan aquí: son distribuciones del beneficio (no
+   * gastos) y ya los descuenta gananciaDisponible en useCapitalStore;
+   * restarlos aquí sería doble conteo.
+   */
+  const gananciaNetaPeriodo = computed<number>(() => {
     // Ganancia bruta de ventas del período
     const bruta = ventasStore.gananciaBrutaPeriodo;
 
@@ -54,7 +94,7 @@ export const useCierresStore = defineStore('cierres', () => {
     // Mérmas del período (ajustes de salida valorados a costo)
     const mermas = ajustesStore.mermasPeriodo;
 
-    return m(bruta - gastos - mermas);
+    return m(bruta - gastos - mermas + sobrantesPeriodo.value + ajustesArqueoPeriodo.value);
   });
 
   /**
@@ -175,13 +215,38 @@ export const useCierresStore = defineStore('cierres', () => {
       const bruta = m(totVentas - cogs);
       const totGastos = m(gastosRango.reduce((s, g) => s + n(g.monto), 0));
       const totMermas = m(mermasRango.reduce((s, a) => s + n(a.costoPerdida), 0));
-      const gananciaNeta = m(bruta - totGastos - totMermas);
+      // E10: sobrantes de inventario (valorados desde su lote origen,
+      // igual que el libro diario) y ajustes de arqueo (sobrante de caja
+      // +, faltante −) entran en la ganancia del período.
+      const sobrantesRango = ajustesStore.ajustes.filter((a) => n(a.cantidad) > 0 && enRango(a.fecha));
+      const totSobrantes = m(
+        sobrantesRango.reduce((s, a) => {
+          const lote = lotesStore.lotes.find((l) => l.compraId === 'aj-' + a.id);
+          return s + (lote ? n(lote.cantidadInicial) * n(lote.costo) : 0);
+        }, 0)
+      );
+      const cajaStore = useCajaStore();
+      const totAjustesArqueo = m(
+        cajaStore.movCaja
+          .filter((x) => enRango(x.fecha) && (x.concepto || '').startsWith('Ajuste por arqueo'))
+          .reduce((s, x) => s + (x.tipo === 'ingreso' ? n(x.monto) : -n(x.monto)), 0)
+      );
+      const gananciaNeta = m(bruta - totGastos - totMermas + totSobrantes + totAjustesArqueo);
 
       const totCompras = m(comprasRango.reduce((s, c) => s + n(c.total), 0));
       // Lazy para evitar el ciclo de stores (ver nota arriba)
-      const cajaFinal = useCajaStore().saldoCaja;
+      const cajaFinal = cajaStore.saldoCaja;
 
-      const cierre = {
+      // P1 (parte de datos): lo que deben los clientes al cerrar. Se lee
+      // fresco de la BD (la vista de fiados es perezosa y el store puede
+      // no estar cargado): saldo = total − abonado de cada fiado
+      // pendiente (misma definición que totalPorCobrar). Solo se guarda
+      // el dato en el cierre; mostrarlo es de Resúmenes/Caja.
+      const fiadosDB = await db.fiados.toArray();
+      const fiadosPend = fiadosDB.filter((f) => f.estado === 'pendiente');
+      const porCobrar = m(fiadosPend.reduce((s, f) => s + (n(f.total) - n(f.abonado)), 0));
+
+      const cierre: Cierre = {
         id: genId('c'),
         periodo: `Período ${formatoDisplay(ini)} al ${formatoDisplay(f)}`,
         periodoInicio: ini,
@@ -194,7 +259,11 @@ export const useCierresStore = defineStore('cierres', () => {
         gananciaBruta: bruta,
         gastos: totGastos,
         mermas: totMermas,
+        sobrantes: totSobrantes,
+        ajustesArqueo: totAjustesArqueo,
         ganancia: gananciaNeta,
+        porCobrar,
+        fiadosPendientes: fiadosPend.length,
         valorInventario: lotesStore.valorInventario,
         cajaFinal,
       };
@@ -252,6 +321,8 @@ export const useCierresStore = defineStore('cierres', () => {
     cierres,
     _cerrando,
     gananciaNetaPeriodo,
+    sobrantesPeriodo,
+    ajustesArqueoPeriodo,
     ventasPeriodo,
     comprasPeriodo,
     margenPeriodo,
