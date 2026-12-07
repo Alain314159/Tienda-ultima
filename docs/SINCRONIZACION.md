@@ -2,7 +2,7 @@
 
 > **Lector:** quien mantiene la app o su asistente de IA ·
 > **Tipo:** guía · **Versión de la app:** la vigente en `package.json` ·
-> **Última revisión:** 2026-12-04 · **Estado:** vigente
+> **Última revisión:** 2026-12-06 (migración 0003, Lote A3) · **Estado:** vigente
 
 Tienda Pro guarda todo en el teléfono y funciona sin internet. La sincronización es **opcional** y sirve para tener los mismos datos en varios teléfonos. Sin sincronización la app sigue funcionando al 100% con los datos locales: nada deja de funcionar, solo que cada teléfono tiene sus propios datos. Hay dos formas, que se pueden usar juntas o por separado:
 
@@ -15,7 +15,7 @@ Las dos vías usan el mismo motor: cada cambio se registra con su fecha (`ts`) y
 
 ## Qué se sincroniza
 
-Viajan **17 tablas**: productos, lotes, ventas, compras, ajustes, arqueos, movCaja, cierres, capital, retiros, socios, distribuciones, gastos, pasivos, auditorías, turnos y fiados.
+Viajan **17 tablas**: productos, lotes, ventas, compras, ajustes, arqueos, movCaja, cierres, capital, retiros, socios, distribuciones, gastos, pasivos, auditorías, turnos y fiados. El servidor (migración 0003) acepta además **4 tablas nuevas** — empleados, dispositivos, miembros y avisos — que llegan con el Lote A1 (Equipo): en total, la lista del servidor tiene 21 valores, para no tener que hacer otra migración cuando A1 aterrice.
 
 ## Qué NO viaja
 
@@ -35,7 +35,57 @@ Consecuencias prácticas:
 
 ## Nube (Supabase)
 
-La nube es un proyecto de Supabase del dueño de la app (`chstqhjoizljlpgehdkn`). Los teléfonos no leen ni escriben la tabla directamente: usan tres funciones del servidor — `sync_empujar` (subir cambios), `sync_tirar` (bajar cambios) y `sync_latido` (comprobar que el servicio responde) — y solo se puede entrar con una sesión de Google válida.
+La nube es un proyecto de Supabase del dueño de la app (`chstqhjoizljlpgehdkn`). Los teléfonos no leen ni escriben la tabla directamente: usan funciones del servidor — `sync_empujar` (subir cambios), `sync_tirar` (bajar cambios), `sync_latido` (comprobar que el servicio responde), `agregar_miembro` y `revocar_miembro` (membresía, migración 0003) — y solo se puede entrar con una sesión válida (Google; correo y contraseña cuando se habilite, Lote A2).
+
+La nube es el **modo con internet** de la app, un camino de pleno derecho, no un respaldo del offline: con internet, los teléfonos de la tienda se mantienen sincronizados y (desde el Lote A9) se ven en vivo; sin internet, la app sigue vendiendo igual y lo pendiente viaja cuando vuelve la conexión.
+
+### Membresía de tienda (migración 0003)
+
+La tienda pertenece al jefe: los datos de la tienda viven en la nube bajo la cuenta del jefe (su `uid` de Auth es la tienda; no hay tabla de tiendas). El empleado no tiene «sus» datos en la nube: tiene **membresía** para leer y escribir los datos de la tienda del jefe. La membresía vive en la tabla `miembros_tienda` (`tienda_id` = uid del jefe, `miembro_id` = uid del empleado, `rol` = `empleado`, `activo`, `creado_en`).
+
+Reglas que cumple el servidor (`supabase/migrations/0003_miembros_tienda.sql`):
+
+- **Quién eres:** sin sesión, nada.
+- **De qué tienda:** si eres miembro activo de una tienda, esa es tu tienda; si no, tu propio uid (eres dueño de tu propia tienda, aunque esté vacía). Una cuenta sin membresía no ve nada de la tienda de otro.
+- **Empujar:** las filas que sube un empleado se guardan bajo el `user_id` del dueño, con su `dispositivo` como marca. Así el jefe las ve y el resto de miembros también.
+- **Tirar:** solo se bajan las filas del dueño de tu tienda, desde tu punto de lectura. Y con el segundo cerrojo por rol, el empleado solo baja las 8 tablas que necesita — productos, lotes, ventas, fiados, empleados, dispositivos, miembros, avisos —; el jefe baja todo. El rol lo resuelve el servidor, no lo declara el cliente.
+- **Revocar:** poner `activo = false` (`revocar_miembro`, solo sobre la propia tienda) corta el acceso al instante, aunque el teléfono siga teniendo sesión. La revocación local (fila en la tabla `empleados` que viaja por `cambios`) sigue existiendo para bloquear y vaciar el teléfono cuando la recibe; la membresía es el seguro del servidor.
+- **Un usuario, una tienda (por ahora):** un empleado pertenece a una sola tienda activa. La multi-tienda sigue documentada para el futuro, no se hace.
+
+El jefe añade miembros solo a su tienda (`agregar_miembro`: el `tienda_id` siempre es su propio uid, nunca viene de parámetro) y no puede añadir a alguien que ya sea miembro activo de otra tienda. Crear cuenta no crea tienda: la tienda se crea o se une de forma explícita («Crear mi tienda» / «Unirme a una tienda»).
+
+> **Pendiente:** el modelo RLS/membresía también tiene que quedar en `docs/SEGURIDAD.md`, pero ese archivo está sucio en el worktree r8 de los 111 hallazgos (lote B8) y este lote no lo toca. Actualizarlo cuando r8 se integre.
+
+### Tiempo real (Lote A9, migración 0004)
+
+«La tienda ahora mismo» se actualiza en vivo por Realtime (`postgres_changes` sobre `sync_registros`). Para que Realtime pueda entregar, la migración 0004 (propia del Lote A9, **no** en la 0003) añade una política SELECT estrecha por tienda y mete la tabla en la publicación `supabase_realtime`. Va separada a propósito: la 0003 no reabre la lectura directa (la garantía del 403 de noviembre sigue intacta tras la 0003) y la 0004 se verifica con su propio lote. Borrador exacto para A9:
+
+```sql
+-- BORRADOR 0004_tiempo_real.sql (Lote A9). No aplicar con la 0003.
+alter publication supabase_realtime add table public.sync_registros;
+
+create policy sync_registros_select_tienda on public.sync_registros
+  for select to authenticated
+  using (
+    user_id = public.tienda_de((select auth.uid()))
+    and (
+      public.rol_en_tienda((select auth.uid())) = 'jefe'
+      or tabla = any (array[
+        'productos', 'lotes', 'ventas', 'fiados',
+        'empleados', 'dispositivos', 'miembros', 'avisos'
+      ])
+    )
+  );
+
+-- Las políticas se evalúan como el usuario que llama, así que los
+-- resolutores necesitan EXECUTE para authenticated (solo devuelven la
+-- tienda del propio usuario; no revelan nada de otra tienda).
+grant execute on function public.tienda_de(uuid) to authenticated;
+grant execute on function public.rol_en_tienda(uuid) to authenticated;
+grant select on table public.sync_registros to authenticated;
+```
+
+Realtime es solo la campana: al llegar un cambio, la app vuelve a tirar con `sync_tirar` (que trae la fila completa). Por eso no hace falta `REPLICA IDENTITY FULL`. Tras aplicar la 0004 hay que re-verificar contra el proyecto real que otra tienda sigue sin ver nada, ni por Realtime ni por lectura directa.
 
 ### Entrar con Google
 
@@ -87,7 +137,7 @@ Restaurar un respaldo reemplaza **todos** los datos con los del archivo, y lo re
 
 El botón **Cerrar sesión** cierra la sesión de Google en ese teléfono. Los datos locales **no se borran**: la app sigue funcionando con lo que tiene y puedes volver a entrar cuando quieras.
 
-Si eliges borrar los datos locales (pide el PIN), también puedes marcar **«Borrar también la carpeta de respaldos (Documents/backups/)»**: borra los respaldos guardados en esa carpeta. Por defecto **no** se borra ningún archivo: sin la casilla, los respaldos quedan en el teléfono aunque la base de datos se vacíe. Las exportaciones sueltas en Documents/ (respaldo-tienda-*.json, cuadre-*.pdf) y los logs no se borran nunca desde aquí.
+Si eliges borrar los datos locales (pide el PIN), también puedes marcar **«Borrar también la carpeta de respaldos (Documents/backups/)»**: borra los respaldos guardados en esa carpeta. Por defecto **no** se borra ningún archivo: sin la casilla, los respaldos quedan en el teléfono aunque la base de datos se vacíe. Las exportaciones sueltas en Documents/ (respaldo-tienda-_.json, cuadre-_.pdf) y los logs no se borran nunca desde aquí.
 
 ### Si Google no está conectado
 
@@ -141,17 +191,17 @@ El código tiene 1 millón de valores posibles, así que no se puede probar sin 
 
 ## Módulo en código (`src/sync/`)
 
-| Archivo | Papel |
-| --- | --- |
-| `tipos.ts` | `TABLAS_SINCRONIZABLES` (16), `Cambio`, `Descarte`, `RegistroSync` |
-| `seguimiento.ts` | Registra cada alta/modificación/borrado en la tabla `cambios`, en la misma transacción que la escritura |
-| `reconciliador.ts` | Al arrancar, registra las entradas que faltan para filas guardadas sin entrada en `cambios` (idempotente) |
-| `motor.ts` | Aplica filas remotas; regla de conflicto `ganaRemoto(ts, dispositivo)`; guarda los perdedores en `descartes`; `validarFilaRemota` rechaza contenido inválido o incoherente (motivo `remoto-invalido`) |
-| `nube.ts` | Cliente Supabase: `sync_empujar` / `sync_tirar`, sesión de Google, deep link `tiendapro://auth` (con `state` obligatorio, fail-closed) |
-| `config.ts` | URL del proyecto Supabase y clave pública |
-| `webrtc.ts` | Canal WebRTC sin STUN/TURN (solo red local) |
-| `enlace.ts` | Sesión WiFi: intercambio de códigos y progreso |
-| `qr.ts` / `codigo.ts` | QR y códigos en Base45 (oferta/respuesta) |
+| Archivo               | Papel                                                                                                                                                                                                 |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tipos.ts`            | `TABLAS_SINCRONIZABLES` (17), `Cambio`, `Descarte`, `RegistroSync`                                                                                                                                    |
+| `seguimiento.ts`      | Registra cada alta/modificación/borrado en la tabla `cambios`, en la misma transacción que la escritura                                                                                               |
+| `reconciliador.ts`    | Al arrancar, registra las entradas que faltan para filas guardadas sin entrada en `cambios` (idempotente)                                                                                             |
+| `motor.ts`            | Aplica filas remotas; regla de conflicto `ganaRemoto(ts, dispositivo)`; guarda los perdedores en `descartes`; `validarFilaRemota` rechaza contenido inválido o incoherente (motivo `remoto-invalido`) |
+| `nube.ts`             | Cliente Supabase: `sync_empujar` / `sync_tirar`, sesión de Google, deep link `tiendapro://auth` (con `state` obligatorio, fail-closed)                                                                |
+| `config.ts`           | URL del proyecto Supabase y clave pública                                                                                                                                                             |
+| `webrtc.ts`           | Canal WebRTC sin STUN/TURN (solo red local)                                                                                                                                                           |
+| `enlace.ts`           | Sesión WiFi: intercambio de códigos y progreso                                                                                                                                                        |
+| `qr.ts` / `codigo.ts` | QR y códigos en Base45 (oferta/respuesta)                                                                                                                                                             |
 
 ## Límites de persistencia y de segundo plano
 
