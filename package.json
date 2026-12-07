@@ -30,7 +30,7 @@
     "lint:css:fix": "stylelint \"src/**/*.{css,vue}\" --fix",
     "commitlint": "commitlint --edit",
     "prepare": "husky",
-    "build:cap": "CAPACITOR=1 vite build && npx cap sync android",
+    "build:cap": "node scripts/sync-android-version.mjs && CAPACITOR=1 vite build && npx cap sync android",
     "apk:debug": "npm run build:cap && cd android && ./gradlew assembleDebug",
     "apk:release": "npm run build:cap && cd android && ./gradlew assembleRelease -PTIENDA_RELEASE_STORE_FILE=\"$TIENDA_KEYSTORE\" -PTIENDA_RELEASE_STORE_PASSWORD=\"$TIENDA_STORE_PASS\" -PTIENDA_RELEASE_KEY_ALIAS=\"$TIENDA_KEY_ALIAS\" -PTIENDA_RELEASE_KEY_PASSWORD=\"$TIENDA_KEY_PASS\"",
     "test:enlace": "node tests/sync-enlace.spec.mjs"
@@ -48,6 +48,7 @@
     "@capacitor/share": "^8.0.3",
     "@capacitor/splash-screen": "^8.0.2",
     "@capacitor/status-bar": "^8.0.4",
+    "@capawesome/capacitor-live-update": "^8.10.0",
     "@lucide/vue": "1.88.0",
     "@supabase/supabase-js": "2.120.0",
     "@vueuse/core": "15.1.0",
