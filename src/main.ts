@@ -84,7 +84,7 @@ if (Capacitor.isNativePlatform()) {
   // Best-effort (P2-B, 4.6): si el estilo de la barra o el splash fallan,
   // la app sigue funcionando; no hay nada que recuperar ni que avisar.
   StatusBar.setStyle({ style: Style.Dark }).catch(() => {});
-  StatusBar.setBackgroundColor({ color: '#2196F3' }).catch(() => {});
+  StatusBar.setBackgroundColor({ color: '#15803d' }).catch(() => {});
   StatusBar.setOverlaysWebView({ overlay: false }).catch(() => {});
 
   SplashScreen.hide().catch(() => {});
