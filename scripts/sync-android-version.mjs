@@ -18,7 +18,8 @@
  *
  * Se ejecuta antes de cada build Capacitor (`build:cap` lo corre primero)
  * y en CI (el job `apk` de deploy.yml). Es idempotente: si build.gradle
- * ya está en sync, no toca el archivo.
+ * ya está en sync, no toca el archivo. Falla si no encuentra las líneas
+ * en `build.gradle` (C2).
  *
  * Uso: node scripts/sync-android-version.mjs
  */
@@ -45,6 +46,11 @@ export function sincronizarVersionAndroid() {
   const versionCode = versionCodeDe(version);
   const rutaGradle = join(RAIZ, 'android', 'app', 'build.gradle');
   let gradle = readFileSync(rutaGradle, 'utf8');
+  // C2: fallar si no están las líneas (antes el script decía "ya en sync"
+  // aunque faltaran, y el APK seguiría con la versión vieja).
+  if (!/^(\s*)versionCode \d+$/m.test(gradle) || !/^(\s*)versionName "[^"]*"$/m.test(gradle)) {
+    throw new Error(`sync-android-version: no se encontraron versionCode/versionName en ${rutaGradle}`);
+  }
   const antes = gradle;
   gradle = gradle.replace(/^(\s*)versionCode \d+$/m, `$1versionCode ${versionCode}`);
   gradle = gradle.replace(/^(\s*)versionName "[^"]*"$/m, `$1versionName "${version}"`);

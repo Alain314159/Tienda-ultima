@@ -35,6 +35,19 @@ cualquier cambio en `android/` o en `capacitor.config.json`) siempre
 exigieron un APK nuevo; ahora también lo exigen los cambios web, porque
 ya no hay descarga de bundle dentro de la app.
 
+### Versión del APK (regla C2)
+
+La versión del APK va siempre en paso con `package.json`:
+`versionCode = mayor*10000 + menor*100 + parche` (6.0.0 → 60000;
+7.0.0 → 70000) y `versionName` = versión de `package.json`. El script
+`scripts/sync-android-version.mjs` la escribe en
+`android/app/build.gradle` (idempotente; falla si no encuentra las
+líneas) y `npm run build:cap` lo corre antes de construir. Android
+rechaza instalar una actualización con el mismo `versionCode` o uno
+menor, así que sin esta regla reinstalar encima fallaba y obligaba a
+desinstalar (perdiendo los datos). La versión NO sube a mano: sube sola
+cuando sube `package.json` (v7.0.0 al final, cuando todo esté listo).
+
 ## Cómo publicar una actualización
 
 Solo hay que hacer **push a `main`**. No se sube nada a mano ni se toca
@@ -44,12 +57,12 @@ publica nada y los teléfonos siguen con la versión anterior.
 
 ## Archivos implicados
 
-| Archivo | Papel |
-| --- | --- |
-| `src/main.ts` | Registro del service worker (PWA); el bloque nativo ya no inicializa ninguna OTA. |
-| `.github/workflows/deploy.yml` | Build web + Pages y APK release firmado; sin paso OTA. |
-| `capacitor.config.json` | Sin bloque `CapacitorUpdater`. |
-| `index.html` | CSP sin `https://api.capgo.app` en `connect-src`. |
+| Archivo                        | Papel                                                                             |
+| ------------------------------ | --------------------------------------------------------------------------------- |
+| `src/main.ts`                  | Registro del service worker (PWA); el bloque nativo ya no inicializa ninguna OTA. |
+| `.github/workflows/deploy.yml` | Build web + Pages y APK release firmado; sin paso OTA.                            |
+| `capacitor.config.json`        | Sin bloque `CapacitorUpdater`.                                                    |
+| `index.html`                   | CSP sin `https://api.capgo.app` en `connect-src`.                                 |
 
 ## Historial
 
