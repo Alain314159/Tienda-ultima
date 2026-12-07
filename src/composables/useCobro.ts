@@ -320,8 +320,13 @@ export function useCobro() {
         opcionesVerificacion
       );
 
-      // Venta confirmada: ya no hay venta en curso que reintentar.
-      localStorage.removeItem(CLAVE_VENTA_EN_CURSO);
+      // H-E3 (lote r2): la regeneración es best-effort y va ANTES de
+      // limpiar la clave de idempotencia. La venta YA está guardada; si
+      // la regeneración falla (cuota, fila vieja sin items), el cobro
+      // sigue siendo éxito y NO se reintenta: antes el fallo caía en el
+      // catch, el reintento ya no encontraba la clave y duplicaba la
+      // venta con un id nuevo. Mismo patrón que registrarAbono
+      // (.catch + log).
       // Solo sus asientos (venta + costo) se regeneran (P2-B, 4.4). La
       // venta fiada además deja su fiado en memoria al día (si la vista
       // de Fiados ya se había cargado antes, que no muestre el fiado
@@ -332,7 +337,10 @@ export function useCobro() {
         'lotes',
         ...(esFiado ? ['fiados'] : []),
         'asientos'
-      );
+      ).catch((e) => console.warn('cobro: no se pudieron regenerar los asientos (la venta ya está guardada)', e));
+
+      // Venta confirmada: ya no hay venta en curso que reintentar.
+      localStorage.removeItem(CLAVE_VENTA_EN_CURSO);
 
       // Liberar la UI de inmediato (evita "Procesando..." si una
       // notificacion se queda colgada por red lenta o SW no listo)

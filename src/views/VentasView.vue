@@ -153,6 +153,33 @@
       </div>
     </div>
 
+    <!-- H-E4 (lote r2): ventas sin `items` en cuarentena — filas viejas o
+         corruptas saneadas en memoria por cargarVentas. Aviso visible: la
+         venta cuenta en totales y ganancia, pero sin desglose por
+         producto. El aviso se oculta solo para esta sesión. -->
+    <div
+      v-if="ventasStore.ventasEnCuarentena.length && !avisoCuarentenaOculto"
+      class="card"
+      role="alert"
+      style="border-left: 4px solid var(--warn)"
+    >
+      <div style="display: flex; gap: 0.5rem; align-items: flex-start">
+        <div style="flex: 1">
+          <b style="color: var(--warn-txt)"
+            >⚠ {{ ventasStore.ventasEnCuarentena.length }} venta(s) sin detalle de productos</b
+          >
+          <div class="det">
+            Datos viejos o dañados: se muestran solo con su total y siguen contando en caja y ganancia, pero sin
+            desglose por producto.
+          </div>
+          <div v-for="v in ventasStore.ventasEnCuarentena" :key="v.id" class="det">
+            · {{ fmtFH(v.fecha) }} — {{ fmt(v.total) }}
+          </div>
+        </div>
+        <button class="link-btn" aria-label="Ocultar aviso" @click="avisoCuarentenaOculto = true">×</button>
+      </div>
+    </div>
+
     <!-- Historial: en modo empleado el empleado solo vende, no consulta el historial. -->
     <div v-if="!cfg.modoEmpleado" class="card">
       <h2 class="card-title">
@@ -194,7 +221,7 @@
             // sin esto v-memo congela la expansión: ventaExpandida cambia
             // pero el item no se re-renderiza y el detalle es inalcanzable
             ventaExpandida === v.id,
-            v.items.filter((i) => i.anulado).length,
+            itemsVenta(v).filter((i) => i.anulado).length,
           ]"
           class="item"
           :class="{ anulada: v.anulada }"
@@ -212,9 +239,11 @@
           >
             <div class="nm">
               {{
-                v.items.length > 1
-                  ? v.items[0].nombre + ' +' + (v.items.length - 1) + ' más'
-                  : v.items.map((x) => x.nombre + ' ×' + fmtCant(x.cantidad)).join(', ')
+                itemsVenta(v).length > 1
+                  ? itemsVenta(v)[0].nombre + ' +' + (itemsVenta(v).length - 1) + ' más'
+                  : itemsVenta(v)
+                      .map((x) => x.nombre + ' ×' + fmtCant(x.cantidad))
+                      .join(', ')
               }}
             </div>
             <div class="det">
@@ -228,8 +257,8 @@
               style="margin-top: 0.4rem; padding: 0.4rem; background: rgb(0 0 0 / 5%); border-radius: 0.4rem"
             >
               <div
-                v-for="(it, idx) in v.items"
-                :key="(it as Record<string, unknown>).id as PropertyKey"
+                v-for="(it, idx) in itemsVenta(v)"
+                :key="(it as unknown as Record<string, unknown>).id as PropertyKey"
                 style="
                   display: flex;
                   justify-content: space-between;
@@ -304,9 +333,11 @@
             >
               <div class="nm">
                 {{
-                  v.items.length > 1
-                    ? v.items[0].nombre + ' +' + (v.items.length - 1) + ' más'
-                    : v.items.map((x) => x.nombre + ' ×' + fmtCant(x.cantidad)).join(', ')
+                  itemsVenta(v).length > 1
+                    ? itemsVenta(v)[0].nombre + ' +' + (itemsVenta(v).length - 1) + ' más'
+                    : itemsVenta(v)
+                        .map((x) => x.nombre + ' ×' + fmtCant(x.cantidad))
+                        .join(', ')
                 }}
               </div>
               <div class="det">
@@ -320,8 +351,8 @@
                 style="margin-top: 0.4rem; padding: 0.4rem; background: rgb(0 0 0 / 5%); border-radius: 0.4rem"
               >
                 <div
-                  v-for="(it, idx) in v.items"
-                  :key="(it as Record<string, unknown>).id as PropertyKey"
+                  v-for="(it, idx) in itemsVenta(v)"
+                  :key="(it as unknown as Record<string, unknown>).id as PropertyKey"
                   style="
                     display: flex;
                     justify-content: space-between;
@@ -646,7 +677,7 @@ import { storeToRefs } from 'pinia';
 import { n } from '../utils/numero';
 import { fmt, fmtCant, fmtFH } from '../utils/formato';
 import type { Producto, MetodoPagoVenta } from '../types';
-import { metodoPagoDeVenta } from '../types';
+import { metodoPagoDeVenta, itemsVenta } from '../types';
 import { useVentasStore } from '../stores/useVentasStore';
 import { useProductosStore } from '../stores/useProductosStore';
 import { useConfigStore } from '../stores/useConfigStore';
@@ -688,6 +719,9 @@ const mutColor = computed(() => (configStore.tema === 'dark' ? '#94a3b8' : '#6b7
 
 // ===== BÚSQUEDA DEL HISTORIAL (local a la vista) =====
 const busqHist = ref('');
+// H-E4 (lote r2): ocultar el aviso de ventas en cuarentena solo para esta
+// sesión (la cuarentena sigue en el store; el aviso vuelve al recargar).
+const avisoCuarentenaOculto = ref(false);
 const ventasFiltradas = computed(() => {
   const query = (busqHist.value || '').toLowerCase().trim();
   let list = ventasStore.ventas.slice().sort((a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime());
@@ -697,7 +731,7 @@ const ventasFiltradas = computed(() => {
   if (query)
     list = list.filter(
       (v) =>
-        v.items.some((i) => (i.nombre || '').toLowerCase().includes(query)) ||
+        itemsVenta(v).some((i) => (i.nombre || '').toLowerCase().includes(query)) ||
         fmtFH(v.fecha).toLowerCase().includes(query) ||
         fmt(v.total).toLowerCase().includes(query) ||
         String(v.total).includes(query)
@@ -905,7 +939,7 @@ onUnmounted(() => escaner.detenerEscaner());
 function anularProductoEnVenta(ventaId: string, itemIndex: number) {
   const v = ventasStore.ventas.find((x) => x.id === ventaId);
   if (!v || v.anulada) return;
-  const item = v.items[itemIndex];
+  const item = itemsVenta(v)[itemIndex];
   if (!item) return;
   ui.pedirPin(() => {
     ui.confirmar({

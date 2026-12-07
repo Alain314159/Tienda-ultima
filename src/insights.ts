@@ -3,6 +3,7 @@
 // Sin detecciones de tendencia por producto ni predicciones.
 
 import type { Ajuste, Compra, Config, Cierre, Gasto, Lote, MovCaja, Producto, Recomendacion, Venta } from './types';
+import { itemsVenta } from './types';
 import { fechaMs } from './utils/fecha';
 import { EPSILON_STOCK, stockAgotado, stockBajo } from './utils/numero';
 
@@ -173,7 +174,9 @@ export function generarRecomendaciones(state: InsightsState): Recomendacion[] {
   const ventasBajoCosto = ventasActivas
     .filter((x) => x.ts >= hace30dMs)
     .flatMap(({ v }) =>
-      v.items.filter((it) => !it.anulado && Number(it.ganancia) < -0.01).map((it) => ({ venta: v, item: it }))
+      itemsVenta(v)
+        .filter((it) => !it.anulado && Number(it.ganancia) < -0.01)
+        .map((it) => ({ venta: v, item: it }))
     );
   if (ventasBajoCosto.length > 0) {
     const perdida = ventasBajoCosto.reduce((s, x) => s + Number(x.item.ganancia), 0);
@@ -264,7 +267,7 @@ export function generarRecomendaciones(state: InsightsState): Recomendacion[] {
     ventasActivas
       .filter((x) => x.ts >= hace30dMs)
       .forEach(({ v }) => {
-        v.items.forEach((it) => {
+        itemsVenta(v).forEach((it) => {
           const prod = productosPorId.get(it.productoId);
           if (!prod || !prod.precio || Number(prod.precio) <= 0) return;
           if (Number(it.precio) <= 0) return;
@@ -465,7 +468,7 @@ export function generarRecomendaciones(state: InsightsState): Recomendacion[] {
 
   const ganPorProd: Record<string, number> = {};
   ventasMes.forEach((v) =>
-    v.items.forEach((it) => {
+    itemsVenta(v).forEach((it) => {
       ganPorProd[it.productoId] = (ganPorProd[it.productoId] || 0) + Number(it.ganancia || 0);
     })
   );
@@ -541,7 +544,7 @@ export function generarRecomendaciones(state: InsightsState): Recomendacion[] {
   const vendidosDesdeUmbral = new Set<string>();
   for (const { v, ts } of ventasActivas) {
     if (ts < umbralSinMovMs) continue;
-    for (const it of v.items) vendidosDesdeUmbral.add(it.productoId);
+    for (const it of itemsVenta(v)) vendidosDesdeUmbral.add(it.productoId);
   }
   const dormidos = productos.filter((p) => {
     if (p.archivado) return false;

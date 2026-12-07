@@ -67,6 +67,18 @@ export function metodoPagoDeVenta(v: Venta): MetodoPagoVenta {
   return m === 'transferencia' || m === 'tarjeta' || m === 'fiado' ? m : 'efectivo';
 }
 
+/**
+ * Ítems de una venta, lectura defensiva (H-E4, lote r2): filas viejas o
+ * corruptas en IndexedDB pueden no traer `items` array (antes de que la
+ * validación de esquema lo exigiera) y `v.items.filter/map/length`
+ * reventaba el render de VentasView, el cuadre, los insights y el Libro
+ * en cada arranque. Sin `items` la venta vale por su total/ganancia, sin
+ * desglose por producto (ver `ventasEnCuarentena` en useVentasStore).
+ */
+export function itemsVenta(v: Venta | null | undefined): ItemVenta[] {
+  return v && Array.isArray(v.items) ? v.items : [];
+}
+
 export interface Venta {
   id: string;
   fecha: string;

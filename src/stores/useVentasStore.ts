@@ -5,7 +5,7 @@
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import type { Venta, ItemCarrito, Producto } from '../types';
-import { metodoPagoDeVenta } from '../types';
+import { metodoPagoDeVenta, itemsVenta } from '../types';
 import { n, m } from '../utils/numero';
 import { P } from '../utils/id';
 import { db } from '../db';
@@ -27,6 +27,15 @@ export const useVentasStore = defineStore('ventas', () => {
 
   // ===== ESTADO =====
   const ventas = ref<Venta[]>([]);
+  /**
+   * Ventas sin `items` en la BD (H-E4, lote r2): filas viejas o corruptas
+   * (importadas/sincronizadas antes de que la validación exigiera el
+   * array) que `cargarVentas` saneó en memoria con `items: []`. Siguen
+   * contando en totales y ganancia, pero sin desglose por producto; se
+   * muestran con aviso visible en VentasView. La fila en la BD NO se
+   * reescribe (cuarentena, no reparación silenciosa).
+   */
+  const ventasEnCuarentena = ref<Venta[]>([]);
   const carrito = ref<ItemCarrito[]>([]);
   const busqVenta = ref('');
   const focusVenta = ref(false);
@@ -142,7 +151,7 @@ export const useVentasStore = defineStore('ventas', () => {
   const ventasFiltradas = computed(() => {
     let list = ventas.value.slice().sort((a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime());
     const busq = busqVenta.value.toLowerCase().trim();
-    if (busq) list = list.filter((v) => v.items.some((i) => (i.nombre || '').toLowerCase().includes(busq)));
+    if (busq) list = list.filter((v) => itemsVenta(v).some((i) => (i.nombre || '').toLowerCase().includes(busq)));
     return list;
   });
 
@@ -248,11 +257,31 @@ export const useVentasStore = defineStore('ventas', () => {
   const cargaVentas = crearCargaPerezosa(cargarVentas);
 
   /**
-   * Carga las ventas desde IndexedDB
+   * Carga las ventas desde IndexedDB.
+   * H-E4 (lote r2): saneado one-shot en memoria — una venta sin `items`
+   * array (fila vieja/corrupta) tumbaba VentasView, el cuadre, los
+   * insights y el Libro en cada arranque. Se le pone `items: []` y se
+   * apunta en `ventasEnCuarentena` con aviso visible; su total y su
+   * ganancia siguen contando.
    */
   async function cargarVentas() {
     try {
-      ventas.value = await db.ventas.toArray();
+      const filas = await db.ventas.toArray();
+      const malas: Venta[] = [];
+      for (const v of filas) {
+        if (!Array.isArray(v.items)) {
+          v.items = [];
+          malas.push(v);
+        }
+      }
+      if (malas.length > 0) {
+        console.warn(
+          'ventas sin items en cuarentena (total y ganancia intactos, sin desglose):',
+          malas.map((v) => v.id)
+        );
+      }
+      ventasEnCuarentena.value = malas;
+      ventas.value = filas;
       cargaVentas.marcarCargado();
     } catch (e) {
       console.error('Error cargando ventas:', e);
@@ -300,7 +329,7 @@ export const useVentasStore = defineStore('ventas', () => {
         // Solo restauran los ítems ACTIVOS: los anulados por ítem ya tienen
         // su stock restituido en su momento — restaurarlos otra vez inflaba
         // el inventario en silencio (doble restauración)
-        const usos = vDB.items.flatMap((it) => (it.anulado || !it.lotesUsados ? [] : it.lotesUsados));
+        const usos = itemsVenta(vDB).flatMap((it) => (it.anulado || !it.lotesUsados ? [] : it.lotesUsados));
         await P(db.ventas, { ...vDB, anulada: true, fechaAnulacion: new Date().toISOString() });
         await aplicarLotesEnBD(usos, -1);
       });
@@ -327,7 +356,7 @@ export const useVentasStore = defineStore('ventas', () => {
   async function anularProductoEnVenta(ventaId: string, itemIndex: number) {
     const v = ventas.value.find((x) => x.id === ventaId);
     if (!v || v.anulada) return;
-    const item = v.items[itemIndex];
+    const item = itemsVenta(v)[itemIndex];
     if (!item) return;
     // E3 (lote C2): ídem anularVenta — el guard va antes del flag optimista.
     assertFechaEnPeriodoActual(v.fecha, configStore.periodoInicio);
@@ -345,11 +374,11 @@ export const useVentasStore = defineStore('ventas', () => {
         if (!vDB || vDB.anulada) throw new Error('La venta está anulada');
         // E3 (lote C2): ídem anularVenta, con el registro fresco.
         assertFechaEnPeriodoActual(vDB.fecha, configStore.periodoInicio);
-        const itemDB = vDB.items[itemIndex];
+        const itemDB = itemsVenta(vDB)[itemIndex];
         if (!itemDB) throw new Error('El ítem ya no existe en la venta');
         if (itemDB.anulado) throw new Error('El ítem ya está anulado');
 
-        const itemsActualizados = vDB.items.map((it, idx) => (idx === itemIndex ? { ...it, anulado: true } : it));
+        const itemsActualizados = itemsVenta(vDB).map((it, idx) => (idx === itemIndex ? { ...it, anulado: true } : it));
 
         const nuevoTotal = itemsActualizados.reduce((s, it) => s + (it.anulado ? 0 : n(it.precio) * n(it.cantidad)), 0);
         const nuevaGanancia = itemsActualizados.reduce((s, it) => s + (it.anulado ? 0 : n(it.ganancia)), 0);
@@ -423,6 +452,7 @@ export const useVentasStore = defineStore('ventas', () => {
   // ===== EXPORTS =====
   return {
     ventas,
+    ventasEnCuarentena,
     carrito,
     busqVenta,
     focusVenta,

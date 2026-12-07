@@ -35,7 +35,7 @@ import type {
   RefTipoAsiento,
   Fiado,
 } from '../types';
-import { metodoPagoDeVenta } from '../types';
+import { metodoPagoDeVenta, itemsVenta } from '../types';
 import { n, m } from '../utils/numero';
 import { db } from '../db';
 
@@ -188,6 +188,7 @@ export function generarAsientos(d: DatosLibro, opts?: { fechaRef?: string }): As
   // 4) Ventas: dos partidas por venta (ingreso y costo). El débito del
   //    ingreso depende del método de pago: solo el efectivo entra a Caja;
   //    transferencia/tarjeta debitan su cuenta y el fiado, Por cobrar.
+  //    H-E4 (lote r2): una venta sin `items` vale por su total, sin COGS.
   for (const v of d.ventas) {
     if (v.anulada || n(v.total) <= 0) continue;
     out.push({
@@ -195,12 +196,14 @@ export function generarAsientos(d: DatosLibro, opts?: { fechaRef?: string }): As
       fecha: v.fecha,
       refTipo: 'venta',
       refId: v.id,
-      concepto: 'Venta de ' + v.items.filter((i) => !i.anulado).length + ' artículo(s)',
+      concepto: 'Venta de ' + itemsVenta(v).filter((i) => !i.anulado).length + ' artículo(s)',
       cuentaDebe: cuentaDebeVenta(v),
       cuentaHaber: CUENTAS.INGRESOS,
       monto: m(n(v.total)),
     });
-    const cogs = v.items.filter((i) => !i.anulado).reduce((s, i) => s + n(i.costo), 0);
+    const cogs = itemsVenta(v)
+      .filter((i) => !i.anulado)
+      .reduce((s, i) => s + n(i.costo), 0);
     if (cogs > 0) {
       out.push({
         id: 'costo:' + v.id,

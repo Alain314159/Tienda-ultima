@@ -271,7 +271,12 @@ async function registrarAjusteEnBD() {
         await recargarStores('lotes').catch(() => {});
         throw e;
       });
-    await recargarStoresRefs([{ tabla: 'ajustes', id: aj.id }], 'ajustes', 'lotes', 'asientos');
+    // H-E3 (lote r2): best-effort — la merma YA está guardada y el stock
+    // YA se consumió; si la regeneración falla, el reintento no debe
+    // consumir el FIFO otra vez. Mismo patrón que registrarAbono.
+    await recargarStoresRefs([{ tabla: 'ajustes', id: aj.id }], 'ajustes', 'lotes', 'asientos').catch((e) =>
+      console.warn('merma: no se pudieron regenerar los asientos (la merma ya está guardada)', e)
+    );
     toastMsg('Merma registrada · pérdida ' + fmt(res.costoTotal));
   } else {
     const cs = n(f.costoSobrante);
@@ -300,6 +305,7 @@ async function registrarAjusteEnBD() {
       await P(db.ajustes, aj);
       await P(db.lotes, lote);
     });
+    // H-E3 (lote r2): best-effort, ídem la merma de arriba.
     await recargarStoresRefs(
       [
         { tabla: 'ajustes', id: aj.id },
@@ -308,7 +314,7 @@ async function registrarAjusteEnBD() {
       'ajustes',
       'lotes',
       'asientos'
-    );
+    ).catch((e) => console.warn('sobrante: no se pudieron regenerar los asientos (el sobrante ya está guardado)', e));
     toastMsg('Sobrante registrado');
   }
 }
