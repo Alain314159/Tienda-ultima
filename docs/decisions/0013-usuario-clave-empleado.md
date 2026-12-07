@@ -3,6 +3,52 @@
 > **Lector:** quien mantiene la app o su asistente de IA. ·
 > **Tipo:** explicación · **Versión de la app:** la vigente en `package.json` ·
 > **Última revisión:** 2026-12-07 · **Estado:** aceptado (en implementación)
+> **Nota 2026-12-07 — rediseño del login directo (orden de Alain):**
+> lo que sigue en «Decisión» describe el flujo A5 original (la cuenta se
+> crea sola al entrar el empleado, con `signUp` en su teléfono, y el
+> login de empleado solo aparece si el teléfono ya tiene empleados).
+> Ese flujo queda SUSTITUIDO por el siguiente; el resto del ADR sigue
+> vigente.
+>
+> - **El usuario es globalmente único y el correo es solo el usuario:**
+>   `<usuario>@empleados.tienda` (sin `cuentaId`). El correo se deriva
+>   solo del usuario, para que el empleado entre directo en un teléfono
+>   nuevo sin tener su registro. Si el usuario ya lo usa otra tienda,
+>   Auth rechaza el `signUp` y el jefe elige otro.
+> - **La cuenta la crea EL JEFE** (`crearCuentaNube` en `useEquipoStore`,
+>   `crearCuentaEmpleadoNube` en `src/services/sesionEmpleado.ts`): al
+>   crear al empleado (si el jefe tiene sesión de nube) o después, desde
+>   Equipo, con «Crear cuenta en la nube». El `signUp` corre en un
+>   cliente SECUNDARIO (`supabaseAltaEmpleado()`, otra `storageKey`)
+>   para no pisar la sesión del jefe; luego `agregar_miembro` crea la
+>   membresía ACTIVA (sin solicitud ni aprobación). El empleado NUNCA
+>   hace `signUp` desde su teléfono. Sin internet, el empleado queda
+>   creado solo en local y su cuenta se crea después.
+> - **Login directo:** «Nube y cuenta → Entrar como empleado» SIEMPRE se
+>   ve (el modo solo solo pierde ese formulario, que no pide nada). Con
+>   internet, la app entra primero en la cuenta de Auth
+>   (`entrarEmpleadoNube`) y comprueba `mi_tienda()`: sin tienda no se
+>   abre la sesión local. Si el teléfono no tiene el registro, lo baja
+>   con una vuelta de sync. Sin internet (o si la cuenta aún no existe),
+>   verifica contra el hash local. El WiFi queda SOLO para lo offline
+>   (unirse sin internet y mandar las ventas al teléfono del jefe).
+> - **Cambiar la contraseña:** si el empleado ya tiene cuenta en la nube,
+>   la de la nube se cambia PRIMERO (con la actual, `cambiarClaveEmpleadoNube`);
+>   si la nube falla, el hash local no se toca. Sin cuenta en la nube,
+>   solo cambia el hash local.
+> - **Migración:** los empleados creados antes (cuenta
+>   `<usuario>.<cuentaId>@empleados.tienda`) se migran con «Crear cuenta
+>   en la nube», que crea la cuenta nueva y revoca la membresía vieja en
+>   el servidor. La cuenta vieja de Auth queda sin membresía (no se
+>   puede borrar desde la app; solo desde el panel de Supabase).
+> - **Límites que quedan:** un usuario revocado no se puede reutilizar
+>   sin borrar su cuenta de Auth en el panel de Supabase; el jefe tiene
+>   que saber la contraseña actual para cambiar la de la nube (si no la
+>   sabe, la cambia el empleado desde su teléfono, con su sesión).
+> - **La vista sabe si la entrada fue por nube:** `useEmpleadoStore`
+>   guarda `entradaPorNube` (sí/no) en cada `iniciarSesion`, para que
+>   «Entrar en la nube» no diga «cuenta lista» cuando el login por
+>   nube falló y cayó al local.
 
 Fecha: 2026-12-07
 
@@ -180,3 +226,15 @@ entra con su usuario y contraseña (con internet), no al enlazar.
 - Pendiente: la experiencia limitada del empleado (Lote A6: vender,
   cobrar abonos y ver sus propias ventas con esta identidad), el
   tiempo real (A9) y la verificación en teléfono real (A13).
+- Rediseño login directo (2026-12-07, ver la nota al inicio): correo
+  global `<usuario>@empleados.tienda`, `crearCuentaEmpleadoNube` /
+  `entrarEmpleadoNube` / `cambiarClaveEmpleadoNube` en
+  `src/services/sesionEmpleado.ts`, cliente secundario
+  `supabaseAltaEmpleado()` en `src/sync/nube.ts`, `crearCuentaNube` y
+  cambio de clave con nube primero en `src/stores/useEquipoStore.ts`,
+  login directo en `src/stores/useEmpleadoStore.ts` y formulario
+  siempre visible en `src/components/CuentaNube.vue`, «Crear cuenta en
+  la nube» y cambio de clave con actual en `src/views/EquipoView.vue`.
+  Tests: `tests/sesion-empleado.test.js`, `tests/empleado-usuario-clave.test.js`,
+  `tests/equipo.test.js`, `tests/vinculacion-resube.test.js`,
+  `tests/e2e-a5-empleado.spec.mjs`.

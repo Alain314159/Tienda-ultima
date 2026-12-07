@@ -7,7 +7,9 @@
       <div class="info-box" style="margin-bottom: 0.6rem">
         Solo el jefe ve esta pantalla. Aquí se crean los empleados (nombre + PIN de 4 dígitos + usuario y contraseña),
         se les entrega su invitación (código de 6 dígitos o QR), se aprueban sus solicitudes de unirse y se les revoca
-        el acceso. El empleado vende con su usuario y su contraseña y nunca ve esta pantalla.
+        el acceso. El empleado vende con su usuario y su contraseña y nunca ve esta pantalla. Con internet, la cuenta
+        del empleado en la nube se crea al crearlo (o después, con «Crear cuenta en la nube» en su fila): entra directo
+        en su teléfono, sin WiFi previo.
       </div>
 
       <!-- Solicitudes pendientes de unirse -->
@@ -62,8 +64,9 @@
       <p v-if="errorForm" class="error-msg" role="alert">{{ errorForm }}</p>
       <p class="muted" style="font-size: 0.72rem">
         El PIN y la contraseña se guardan solo como hash y nunca se muestran. La contraseña dísela al empleado en
-        persona: no se puede recuperar después, solo cambiarla. Con su usuario y su contraseña entra en su teléfono; con
-        internet, su cuenta se crea sola al entrar.
+        persona: no se puede recuperar después, solo cambiarla. Con su usuario y su contraseña entra directo en su
+        teléfono (con internet); sin internet entra si ya entró antes en ese teléfono. El usuario es único en toda la
+        nube: si otra tienda ya lo usa, habrá que elegir otro.
       </p>
       <button class="btn pri" :disabled="creando" @click="crear">
         <icon name="plus" :size="18"></icon> {{ creando ? 'Creando…' : 'Crear empleado' }}
@@ -94,6 +97,13 @@
           <button class="btn ghost btn-inline" @click="empezarCambioPin(e.id)">Cambiar PIN</button>
           <button v-if="e.usuario" class="btn ghost btn-inline" @click="empezarCambioClave(e.id)">Cambiar clave</button>
           <button v-else class="btn ghost btn-inline" @click="empezarAsignarAcceso(e.id)">Dar acceso</button>
+          <button
+            v-if="e.usuario && equipo.caminoDe(e.id) !== 'nube'"
+            class="btn ghost btn-inline"
+            @click="empezarCrearCuentaNube(e.id)"
+          >
+            Crear cuenta en la nube
+          </button>
           <button class="btn bad btn-inline" @click="pedirRevocar(e)">Revocar</button>
         </div>
         <!-- Cambio de PIN: revocar y volver a crear (diseño §2.1) -->
@@ -123,8 +133,19 @@
           <p class="muted" style="font-size: 0.78rem">
             La contraseña nueva es la que usará {{ e.nombre }} para entrar. La vieja deja de funcionar en cuanto su
             teléfono sincronice. El usuario (@{{ e.usuario }}) no cambia.
+            <span v-if="equipo.caminoDe(e.id) === 'nube'">
+              Como ya tiene cuenta en la nube, escribe también la actual: sin ella no se puede cambiar la de la nube.
+            </span>
           </p>
-          <div style="display: flex; gap: 0.4rem; align-items: center">
+          <div style="display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap">
+            <input
+              v-if="equipo.caminoDe(e.id) === 'nube'"
+              v-model="claveActual"
+              type="text"
+              placeholder="Contraseña actual"
+              aria-label="Contraseña actual"
+              autocomplete="current-password"
+            />
             <input
               v-model="claveNueva"
               type="text"
@@ -138,6 +159,28 @@
             <button class="btn ghost btn-inline" @click="cancelarCambioClave">Cancelar</button>
           </div>
           <p v-if="errorClave" class="error-msg" role="alert">{{ errorClave }}</p>
+        </div>
+        <!-- Crear la cuenta en la nube (login directo, rediseño 2026-12-07): el empleado entra directo con su usuario y su contraseña. -->
+        <div v-if="cuentaNubePara === e.id" class="cambio-pin">
+          <p class="muted" style="font-size: 0.78rem">
+            Crea la cuenta de {{ e.nombre }} (@{{ e.usuario }}) en la nube y la une a tu tienda: entra directo en su
+            teléfono con su usuario y su contraseña, sin WiFi previo. Escribe su contraseña (la que le diste al
+            crearlo).
+          </p>
+          <div style="display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap">
+            <input
+              v-model="claveCuentaNube"
+              type="text"
+              placeholder="Contraseña del empleado"
+              aria-label="Contraseña del empleado"
+              autocomplete="new-password"
+            />
+            <button class="btn pri btn-inline" :disabled="creandoCuentaNube" @click="confirmarCrearCuentaNube(e.id)">
+              Crear cuenta
+            </button>
+            <button class="btn ghost btn-inline" @click="cancelarCrearCuentaNube">Cancelar</button>
+          </div>
+          <p v-if="errorCuentaNube" class="error-msg" role="alert">{{ errorCuentaNube }}</p>
         </div>
         <!-- Dar acceso a un empleado creado antes de A5 (solo con PIN local) -->
         <div v-if="accesoPara === e.id" class="cambio-pin">
@@ -174,13 +217,15 @@
     <div v-if="invitacionPara" class="card">
       <h2 class="card-title"><icon name="share" :size="18"></icon> Invitación de {{ nombreInvitacion }}</h2>
       <p class="muted" style="font-size: 0.8rem">
-        En el teléfono del empleado: «Compartir por WiFi» → «Me uno como empleado» con el código que muestra este
-        teléfono (el acceso llega por la red local, sin crear ninguna cuenta por QR). Después entra con su usuario
+        En el teléfono del empleado: «Nube y cuenta» → «Entrar como empleado» con su usuario
         <span v-if="usuarioInvitacion"
           >(<strong>@{{ usuarioInvitacion }}</strong
           >)</span
         >
-        y su contraseña en «Nube y cuenta» → «Entrar como empleado»; con internet, su cuenta se crea sola al entrar.
+        y su contraseña: con internet entra directo a tu tienda. Si aún no tiene cuenta en la nube (se crea al crearlo o
+        con «Crear cuenta en la nube» en su fila), primero tiene que entrar por WiFi: «Compartir por WiFi» → «Me uno
+        como empleado» con el código que muestra este teléfono (el acceso llega por la red local, sin crear ninguna
+        cuenta por QR).
       </p>
       <div class="codigo-invitacion" aria-label="Código de invitación">{{ codigoInvitacion }}</div>
       <div style="display: flex; gap: 0.4rem; flex-wrap: wrap; margin: 0.5rem 0">
@@ -225,17 +270,20 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { useEquipoStore } from '../stores/useEquipoStore';
+import { useNubeStore } from '../stores/useNubeStore';
 import { useUIStore } from '../stores/useUIStore';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
 import { fechaLocal } from '../utils/fecha';
 import { credencialCaducada } from '../types/empleado';
 import { credencialPorCaducar, formatearUltimoContacto, textoCamino } from '../services/empleados';
+import { esErrorSinConexion, esErrorUsuarioEnUso } from '../services/sesionEmpleado';
 import type { Empleado } from '../types/empleado';
 import { ERROR_QR_VENDOR, qrACanvas } from '../sync/qr';
 
 const sec = 'equipo';
 const equipo = useEquipoStore();
+const nube = useNubeStore();
 const ui = useUIStore();
 
 const form = ref({ nombre: '', pin: '', usuario: '', clave: '' });
@@ -249,8 +297,15 @@ const cambiandoPin = ref(false);
 
 const cambioClavePara = ref<string | null>(null);
 const claveNueva = ref('');
+/** Contraseña actual: obligatoria si el empleado ya tiene cuenta en la nube (para cambiar la de la nube hay que entrar en ella). */
+const claveActual = ref('');
 const errorClave = ref('');
 const cambiandoClave = ref(false);
+
+const cuentaNubePara = ref<string | null>(null);
+const claveCuentaNube = ref('');
+const errorCuentaNube = ref('');
+const creandoCuentaNube = ref(false);
 
 const accesoPara = ref<string | null>(null);
 const accesoUsuario = ref('');
@@ -280,14 +335,40 @@ async function crear() {
   errorForm.value = '';
   creando.value = true;
   try {
+    const clave = form.value.clave;
     const empleado = await equipo.crearEmpleado({
       nombre: form.value.nombre,
       pin: form.value.pin,
       usuario: form.value.usuario,
-      clave: form.value.clave,
+      clave,
     });
     form.value = { nombre: '', pin: '', usuario: '', clave: '' };
-    toastMsg(`Empleado ${empleado.nombre} creado`, TOAST.OK);
+    // Login directo (rediseño 2026-12-07): con sesión de nube, la
+    // cuenta del empleado se crea ya, para que entre directo en su
+    // teléfono. Sin sesión de nube (o sin internet) el empleado queda
+    // creado solo en local y su cuenta se crea después desde su fila.
+    if (empleado.usuario && nube.sesionCorreo) {
+      try {
+        await equipo.crearCuentaNube(empleado.id, clave);
+        toastMsg(`Empleado ${empleado.nombre} creado: ya puede entrar directo en su teléfono`, TOAST.OK);
+      } catch (e) {
+        if (esErrorUsuarioEnUso(e)) {
+          errorForm.value = `${empleado.nombre} se creó solo en este teléfono: el usuario @${empleado.usuario} ya está en uso en la nube. Revócalo y créalo con otro usuario.`;
+        } else if (esErrorSinConexion(e)) {
+          toastMsg(
+            `Empleado ${empleado.nombre} creado solo en este teléfono (sin conexión): crea su cuenta en la nube desde Equipo cuando tengas internet`,
+            TOAST.WARN
+          );
+        } else {
+          toastMsg(
+            `Empleado ${empleado.nombre} creado solo en este teléfono: no se pudo crear su cuenta en la nube (${e instanceof Error ? e.message : 'error'})`,
+            TOAST.WARN
+          );
+        }
+      }
+    } else {
+      toastMsg(`Empleado ${empleado.nombre} creado`, TOAST.OK);
+    }
     invitacionPara.value = empleado.id;
   } catch (e) {
     errorForm.value = e instanceof Error ? e.message : 'No se pudo crear el empleado';
@@ -337,12 +418,14 @@ async function confirmarCambioPin(id: string) {
 function empezarCambioClave(id: string) {
   cambioClavePara.value = id;
   claveNueva.value = '';
+  claveActual.value = '';
   errorClave.value = '';
 }
 
 function cancelarCambioClave() {
   cambioClavePara.value = null;
   claveNueva.value = '';
+  claveActual.value = '';
   errorClave.value = '';
 }
 
@@ -350,13 +433,40 @@ async function confirmarCambioClave(id: string) {
   errorClave.value = '';
   cambiandoClave.value = true;
   try {
-    await equipo.cambiarClave(id, claveNueva.value);
+    await equipo.cambiarClave(id, claveNueva.value, claveActual.value);
     toastMsg('Contraseña cambiada: dísela al empleado en persona', TOAST.OK);
     cancelarCambioClave();
   } catch (e) {
     errorClave.value = e instanceof Error ? e.message : 'No se pudo cambiar la contraseña';
   } finally {
     cambiandoClave.value = false;
+  }
+}
+
+/** Crear la cuenta en la nube de un empleado que aún no la tiene (creado sin internet, o migrado del esquema viejo). */
+function empezarCrearCuentaNube(id: string) {
+  cuentaNubePara.value = id;
+  claveCuentaNube.value = '';
+  errorCuentaNube.value = '';
+}
+
+function cancelarCrearCuentaNube() {
+  cuentaNubePara.value = null;
+  claveCuentaNube.value = '';
+  errorCuentaNube.value = '';
+}
+
+async function confirmarCrearCuentaNube(id: string) {
+  errorCuentaNube.value = '';
+  creandoCuentaNube.value = true;
+  try {
+    await equipo.crearCuentaNube(id, claveCuentaNube.value);
+    toastMsg('Cuenta en la nube creada: el empleado ya puede entrar directo en su teléfono', TOAST.OK);
+    cancelarCrearCuentaNube();
+  } catch (e) {
+    errorCuentaNube.value = e instanceof Error ? e.message : 'No se pudo crear la cuenta en la nube';
+  } finally {
+    creandoCuentaNube.value = false;
   }
 }
 
@@ -378,8 +488,33 @@ async function confirmarAsignarAcceso(id: string) {
   errorAcceso.value = '';
   asignandoAcceso.value = true;
   try {
-    await equipo.asignarAcceso(id, accesoUsuario.value, accesoClave.value);
-    toastMsg('Acceso creado: dile su usuario y su contraseña en persona', TOAST.OK);
+    const clave = accesoClave.value;
+    await equipo.asignarAcceso(id, accesoUsuario.value, clave);
+    // Login directo (rediseño 2026-12-07): con sesión de nube, la
+    // cuenta se crea ya para que entre directo; si no, queda pendiente
+    // y se crea después desde su fila.
+    if (nube.sesionCorreo) {
+      try {
+        await equipo.crearCuentaNube(id, clave);
+        toastMsg('Acceso creado: el empleado ya puede entrar directo en su teléfono', TOAST.OK);
+      } catch (e) {
+        if (esErrorUsuarioEnUso(e)) {
+          errorAcceso.value = `Acceso creado solo en este teléfono: el usuario @${accesoUsuario.value} ya está en uso en la nube. Revoca este empleado y créalo con otro usuario.`;
+        } else if (esErrorSinConexion(e)) {
+          toastMsg(
+            'Acceso creado solo en este teléfono (sin conexión): crea su cuenta en la nube desde Equipo cuando tengas internet',
+            TOAST.WARN
+          );
+        } else {
+          toastMsg(
+            `Acceso creado solo en este teléfono: no se pudo crear su cuenta en la nube (${e instanceof Error ? e.message : 'error'})`,
+            TOAST.WARN
+          );
+        }
+      }
+    } else {
+      toastMsg('Acceso creado: dile su usuario y su contraseña en persona', TOAST.OK);
+    }
     cancelarAsignarAcceso();
     invitacionPara.value = id;
   } catch (e) {

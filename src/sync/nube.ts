@@ -329,6 +329,40 @@ export function supabase(): Promise<SupabaseClient> {
   return cliente;
 }
 
+/**
+ * Clave de la sesión del cliente secundario de alta de empleados
+ * (rediseño login directo 2026-12-07): distinta de la del cliente
+ * principal para que las dos sesiones no se pisen.
+ */
+export const CLAVE_SESION_ALTA_EMPLEADO = 'tp-nube-alta-empleado';
+
+let clienteAlta: Promise<SupabaseClient> | null = null;
+
+/**
+ * Cliente SECUNDARIO de Supabase, solo para crear la cuenta de Auth de
+ * un empleado (rediseño login directo 2026-12-07, ver ADR-0013): el
+ * `signUp` inicia sesión en el cliente que lo hace, así que si el jefe
+ * creara la cuenta con el cliente principal, su propia sesión se
+ * pisaría con la del empleado. Este cliente tiene su propia
+ * `storageKey` (`tp-nube-alta-empleado`) y su sesión se cierra siempre
+ * tras crear la cuenta (o cambiar su clave). Nunca se usa para
+ * sincronizar ni para entrar: para eso está el principal.
+ */
+export function supabaseAltaEmpleado(): Promise<SupabaseClient> {
+  clienteAlta ??= import('@supabase/supabase-js').then(({ createClient }) =>
+    createClient(URL_NUBE, CLAVE_PUBLICA_NUBE, {
+      auth: {
+        detectSessionInUrl: false,
+        storageKey: CLAVE_SESION_ALTA_EMPLEADO,
+        persistSession: true,
+        autoRefreshToken: true,
+        flowType: 'pkce',
+      },
+    })
+  );
+  return clienteAlta;
+}
+
 /** El mismo contrato de `ClienteNube` sobre un cliente real de Supabase. */
 export function clienteNubeDe(s: SupabaseClient, timeoutMs: number = TIMEOUT_NUBE_MS): ClienteNube {
   return {
@@ -534,10 +568,15 @@ export async function googleListo(): Promise<boolean> {
  * es un fallo genérico sin detalles técnicos (el original queda en el log
  * de quien llama).
  */
-export function mensajeErrorEntrarCorreo(e: unknown): string {
+/** ¿Es este error «credenciales incorrectas» de Supabase Auth? */
+export function esCredencialesInvalidas(e: unknown): boolean {
   const o = (e ?? {}) as Record<string, unknown>;
   const codigo = typeof o.code === 'string' ? o.code : typeof o.error_code === 'string' ? o.error_code : '';
-  if (codigo === 'invalid_credentials' || /invalid login credentials/i.test(mensajeDe(e))) {
+  return codigo === 'invalid_credentials' || /invalid login credentials/i.test(mensajeDe(e));
+}
+
+export function mensajeErrorEntrarCorreo(e: unknown): string {
+  if (esCredencialesInvalidas(e)) {
     return 'Correo o clave incorrectos. Revisa el correo y la clave e inténtalo de nuevo.';
   }
   if (esErrorTransitorio(e)) {
@@ -548,10 +587,11 @@ export function mensajeErrorEntrarCorreo(e: unknown): string {
 
 /**
  * Entra con correo y contraseña (Lote A2, Hito 4). La cuenta la crea el
- * jefe (Corrección 1): NO hay auto-registro en la app; la llamada `signUp`
- * corre en el teléfono del empleado al entrar con su usuario y contraseña
- * (Lote A5, D9 nuevo, ver ADR-0013). Aquí solo se entra con una cuenta
- * que ya existe.
+ * jefe (Corrección 1): NO hay auto-registro en la app; aquí solo se
+ * entra con una cuenta que ya existe. (Rediseño login directo
+ * 2026-12-07, ver ADR-0013: la cuenta del empleado la crea el jefe
+ * con `crearCuentaEmpleadoNube`, y el empleado entra con ella por
+ * `entrarEmpleadoNube` en `src/services/sesionEmpleado.ts`.)
  *
  * Reutiliza el mismo cliente PKCE de `supabase()` y la misma sesión
  * persistida (`tp-nube-sesion`) que el acceso con Google: una sola sesión,

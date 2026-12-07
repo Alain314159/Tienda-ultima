@@ -16,22 +16,39 @@
  * propio contador en localStorage, para que los fallos de uno no
  * bloqueen a otro.
  *
- * El VÍNCULO con la cuenta del servidor es aparte: cuando hay internet,
- * la app crea la cuenta de Auth (`signUp` con el correo derivado del
- * usuario) o entra en ella (`signIn` si ya existe), reutilizando el
- * cliente PKCE de A2 (`entrarConCorreo` en `src/sync/nube.ts`). La
- * puerta real es la membresía (`miembros_tienda`): una cuenta sin
- * membresía activa no ve nada, aunque la sesión local funcione.
+ * LOGIN DIRECTO (rediseño 2026-12-07, ver ADR-0013): el empleado entra
+ * DIRECTO con usuario + contraseña en «Nube y cuenta → Entrar como
+ * empleado», sin WiFi previo. Con internet, la app entra en la cuenta
+ * de Auth con el correo derivado SOLO del usuario (`entrarEmpleadoNube`):
+ * el usuario es globalmente único, así que el correo se deriva sin
+ * tener el registro del empleado. La cuenta de Auth la crea EL JEFE
+ * al crear al empleado (o después, desde Equipo, «Crear cuenta en la
+ * nube», `crearCuentaEmpleadoNube`): el empleado NUNCA hace `signUp`
+ * desde su teléfono. Sin internet (o si la cuenta aún no existe en la
+ * nube), el login verifica contra el hash local (`iniciarSesionLocal`)
+ * y el vínculo queda pendiente.
+ *
+ * La puerta real es la membresía (`miembros_tienda`): una cuenta sin
+ * membresía activa no ve nada, aunque la sesión local funcione. Por
+ * eso el login directo comprueba `mi_tienda()` tras entrar: sin
+ * tienda, no se abre la sesión local.
  *
  * La contraseña NUNCA se guarda: vive solo en la llamada que verifica
- * o vincula, y se olvida al terminar.
+ * o entra, y se olvida al terminar.
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { PIN_MAX_INTENTOS, verificarPin } from './pin';
 import { correoDeUsuarioEmpleado, normalizarUsuarioEmpleado } from './empleados';
 import { credencialCaducada } from '../types/empleado';
 import type { Empleado, Miembro } from '../types/empleado';
-import { entrarConCorreo, mensajeErrorEntrarCorreo, supabase } from '../sync/nube';
+import {
+  conTimeout,
+  esCredencialesInvalidas,
+  esErrorTransitorio,
+  mensajeErrorEntrarCorreo,
+  supabase,
+  supabaseAltaEmpleado,
+} from '../sync/nube';
 
 // ============================================================
 // Sesión del día (localStorage, sobrevive a recargar la app)
@@ -259,15 +276,25 @@ export async function iniciarSesionLocal(
     };
   }
   registrarAciertoEmpleado(usuario);
+  return { ok: true, sesion: abrirSesionLocal(empleado, ahoraMs) };
+}
+
+/**
+ * Abre la sesión del día SIN verificar la contraseña: la verificación
+ * ya la hizo quien llama (login directo por nube, rediseño 2026-12-07:
+ * la nube verificó la contraseña y la membresía). Misma sesión que
+ * `iniciarSesionLocal` (mismo formato, misma caducidad a medianoche).
+ */
+export function abrirSesionLocal(empleado: Empleado, ahoraMs: number = Date.now()): SesionEmpleadoLocal {
   const sesion: SesionEmpleadoLocal = {
     empleadoId: empleado.id,
-    usuario,
+    usuario: normalizarUsuarioEmpleado(empleado.usuario ?? ''),
     nombre: empleado.nombre,
     inicioMs: ahoraMs,
     expiraMs: finDelDiaMs(ahoraMs),
   };
   guardarSesionLocal(sesion);
-  return { ok: true, sesion };
+  return sesion;
 }
 
 // ============================================================
@@ -298,67 +325,317 @@ export function textoVinculo(vinculo: VinculoCuenta): string {
       : 'Sin cuenta';
 }
 
-/** El `cliente` de `vincularCuentaEmpleado` es el cliente Supabase entero: en los tests se pasa uno falso (solo `auth`) y en la app el real. */
+/** El `cliente` de las funciones de nube de este archivo es el cliente Supabase entero: en los tests se pasa uno falso (solo `auth`/`rpc`) y en la app el real. */
+
+/**
+ * Tope de cada llamada a la nube al entrar o crear una cuenta (H-E5:
+ * sin tope, una conexión colgada dejaba el login muerto; el login local
+ * sigue después). Más corto que el de la sync (30 s): aquí el usuario
+ * está esperando delante del formulario y puede reintentar.
+ */
+export const TIMEOUT_ENTRAR_NUBE_MS = 15_000;
+
+/** Error con código estable, para que quien llama distinga el caso sin mirar el texto. */
+export type ErrorNubeEmpleado = Error & { codigo?: string };
+
+export function errorConCodigo(mensaje: string, codigo: string): ErrorNubeEmpleado {
+  const e = new Error(mensaje) as ErrorNubeEmpleado;
+  e.codigo = codigo;
+  return e;
+}
+
+/** ¿Es este error «sin membresía» (la cuenta existe pero no está en ninguna tienda)? */
+export function esErrorSinMembresia(e: unknown): boolean {
+  return (e as ErrorNubeEmpleado | null)?.codigo === 'sin-membresia';
+}
+
+/**
+ * ¿Es este error una decisión DEFINITIVA del login por nube? Son los
+ * casos en los que NO se cae al login local: sin membresía, sin registro
+ * bajado, o empleado revocado. Si cayeran al local, el error que vería
+ * el empleado sería otro («contraseña incorrecta») y escondería el real.
+ */
+export function esErrorDefinitivoNube(e: unknown): boolean {
+  const codigo = (e as ErrorNubeEmpleado | null)?.codigo;
+  return codigo === 'sin-membresia' || codigo === 'sin-registro' || codigo === 'revocado';
+}
+
+/** ¿Es este error «usuario ya en uso en la nube» (otra tienda lo tiene)? */
+export function esErrorUsuarioEnUso(e: unknown): boolean {
+  return (e as ErrorNubeEmpleado | null)?.codigo === 'usuario-en-uso';
+}
+
+/** ¿Es este error de red (sin conexión / timeout)? */
+export function esErrorSinConexion(e: unknown): boolean {
+  return (e as ErrorNubeEmpleado | null)?.codigo === 'sin-conexion';
+}
 
 function esUsuarioYaRegistrado(e: unknown): boolean {
-  const msg = e instanceof Error ? e.message : typeof e === 'string' ? e : '';
   const o = (e ?? {}) as Record<string, unknown>;
+  const msg =
+    typeof o.message === 'string' ? o.message : e instanceof Error ? e.message : typeof e === 'string' ? e : '';
   const codigo = typeof o.code === 'string' ? o.code : '';
   return /already registered/i.test(msg) || codigo === 'user_already_exists';
 }
 
 /**
- * Vincula (o crea) la cuenta del servidor del empleado, con internet.
- * Primera vez: `signUp` con el correo derivado del usuario; si la
- * cuenta ya existe, `signIn` con ese correo y la contraseña (reutiliza
- * `entrarConCorreo` de A2, mismo cliente PKCE y misma sesión persistida
- * que el jefe). Devuelve el correo derivado y el id de la cuenta
- * (`authUserId`, para la membresía local). La confirmación por correo
- * está desactivada en el proyecto (A0), así que el `signUp` deja la
- * sesión iniciada sin más pasos.
+ * Entra en la cuenta de Auth del empleado (LOGIN DIRECTO, rediseño
+ * 2026-12-07): `signIn` con el correo derivado SOLO del usuario
+ * (`<usuario>@empleados.tienda`) y comprueba que la cuenta esté en
+ * una tienda (`mi_tienda()`). Devuelve el correo y la tienda.
+ *
+ * Errores (todos en español, con código estable):
+ * - credenciales incorrectas o cuenta inexistente: «Usuario o
+ *   contraseña incorrectos…» (Supabase no distingue los dos casos).
+ * - sin red: código `sin-conexion` (quien llama cae al login local).
+ * - cuenta sin tienda (revocada, o creada sin membresía): código
+ *   `sin-membresia` (quien llama NO cae al login local: la nube ya
+ *   dijo que esta cuenta no está en ninguna tienda).
  *
  * El `cliente` opcional es solo para las pruebas: sin él se usa el
- * cliente real de `supabase()`. La contraseña solo vive en esta llamada.
+ * cliente real de `supabase()` (la sesión de nube del teléfono).
+ * La contraseña solo vive en esta llamada.
  */
-export async function vincularCuentaEmpleado(
-  empleado: Pick<Empleado, 'id' | 'usuario' | 'cuentaId'>,
+export async function entrarEmpleadoNube(
+  usuario: string,
   clave: string,
   cliente?: SupabaseClient
-): Promise<{ correo: string; authUserId: string }> {
-  const usuario = normalizarUsuarioEmpleado(empleado.usuario ?? '');
-  if (!usuario) throw new Error('Este empleado no tiene usuario: pídele al jefe que le añada el acceso.');
+): Promise<{ correo: string; tiendaId: string }> {
+  const u = normalizarUsuarioEmpleado(usuario);
+  if (!u) throw new Error('Escribe el usuario.');
   if (!clave) throw new Error('Escribe la contraseña.');
-  const correo = correoDeUsuarioEmpleado(usuario, empleado);
+  const correo = correoDeUsuarioEmpleado(u);
   const s = cliente ?? (await supabase());
-  let yaExiste = false;
+  let resultado: Awaited<ReturnType<SupabaseClient['auth']['signInWithPassword']>>;
   try {
-    const { data, error } = await s.auth.signUp({ email: correo, password: clave });
-    if (error) {
-      if (esUsuarioYaRegistrado(error)) {
-        yaExiste = true;
-      } else {
-        throw error;
-      }
-    } else if (!data?.user) {
-      // Sin usuario y sin error: la cuenta no se creó (p. ej. el
-      // proyecto exige confirmación y no la desactivaron). Se intenta
-      // entrar por si la cuenta existe de antes.
-      yaExiste = true;
-    }
+    resultado = await conTimeout(
+      s.auth.signInWithPassword({ email: correo, password: clave }),
+      TIMEOUT_ENTRAR_NUBE_MS,
+      'empleado: entrar en la nube'
+    );
   } catch (e) {
-    if (esUsuarioYaRegistrado(e)) {
-      yaExiste = true;
-    } else {
+    if (esErrorTransitorio(e))
+      throw errorConCodigo('Sin conexión con la nube. Revisa la conexión e inténtalo de nuevo.', 'sin-conexion');
+    throw new Error(mensajeErrorEntrarCorreo(e));
+  }
+  const { data, error } = resultado;
+  if (error || !data?.user) {
+    if (error && esCredencialesInvalidas(error)) {
+      throw new Error(
+        'Usuario o contraseña incorrectos. Revisa el usuario y la contraseña, o pídele al jefe que cree tu cuenta en la nube.'
+      );
+    }
+    throw new Error(mensajeErrorEntrarCorreo(error ?? new Error('sin-usuario')));
+  }
+  // La cuenta existe: ¿está en alguna tienda? Sin membresía activa no ve nada.
+  let tienda: Awaited<ReturnType<SupabaseClient['rpc']>>;
+  try {
+    tienda = await conTimeout(s.rpc('mi_tienda'), TIMEOUT_ENTRAR_NUBE_MS, 'empleado: comprobar tienda');
+  } catch (e) {
+    if (esErrorTransitorio(e))
+      throw errorConCodigo('Sin conexión con la nube. Revisa la conexión e inténtalo de nuevo.', 'sin-conexion');
+    throw new Error(mensajeErrorEntrarCorreo(e));
+  }
+  if (tienda.error) throw new Error(mensajeErrorEntrarCorreo(tienda.error));
+  const tiendaId = tienda.data as string | null;
+  if (!tiendaId) {
+    throw errorConCodigo(
+      'Tu cuenta no está unida a ninguna tienda: pídele al jefe que cree tu cuenta en Equipo.',
+      'sin-membresia'
+    );
+  }
+  return { correo, tiendaId };
+}
+
+/**
+ * Crea la cuenta de Auth de un empleado (LA CREA EL JEFE, rediseño
+ * 2026-12-07, ver ADR-0013). `signUp` con el correo derivado SOLO del
+ * usuario y, con la sesión del jefe, la membresía en SU tienda
+ * (`agregar_miembro`, que usa `auth.uid()` como tienda). Devuelve el
+ * correo y el id de la cuenta (`authUserId`, para la membresía local).
+ * La confirmación por correo está desactivada en el proyecto (A0), así
+ * que el `signUp` deja la sesión iniciada sin más pasos.
+ *
+ * Dos clientes a propósito:
+ * - `clienteAlta` (SECUNDARIO, otra `storageKey`): el `signUp` inicia
+ *   sesión en ESE cliente; si se usara el principal, la sesión del jefe
+ *   se pisaría con la del empleado. Al terminar se cierra su sesión
+ *   siempre (aunque falle algo).
+ * - `clientePrincipal` (el del jefe): con él se crea la membresía;
+ *   solo el jefe puede crearla (la función usa su `auth.uid()`).
+ *
+ * Reintento idempotente: si la cuenta ya existe (el jefe la creó antes
+ * y falló la membresía), se entra en ella con la misma contraseña y se
+ * sigue; si la contraseña no coincide, el usuario es de otra tienda
+ * (código `usuario-en-uso`). Si la membresía ya está activa
+ * (`miembro-ya-activo`), se toma como éxito. Sin red: código
+ * `sin-conexion` (quien llama crea el empleado solo en local y queda
+ * pendiente).
+ *
+ * Los `cliente*` opcionales son solo para las pruebas: sin ellos se usan
+ * los reales (`supabaseAltaEmpleado()` y `supabase()`). La contraseña
+ * solo vive en esta llamada.
+ */
+export async function crearCuentaEmpleadoNube(
+  usuario: string,
+  clave: string,
+  clienteAlta?: SupabaseClient,
+  clientePrincipal?: SupabaseClient
+): Promise<{ correo: string; authUserId: string }> {
+  const u = normalizarUsuarioEmpleado(usuario);
+  if (!u) throw new Error('Este empleado no tiene usuario: pídele al jefe que le añada el acceso.');
+  if (!clave) throw new Error('Escribe la contraseña.');
+  const correo = correoDeUsuarioEmpleado(u);
+  const alta = clienteAlta ?? (await supabaseAltaEmpleado());
+  const principal = clientePrincipal ?? (await supabase());
+  try {
+    let yaExiste = false;
+    try {
+      const { data, error } = await conTimeout(
+        alta.auth.signUp({ email: correo, password: clave }),
+        TIMEOUT_ENTRAR_NUBE_MS,
+        'empleado: crear cuenta en la nube'
+      );
+      if (error) {
+        if (esUsuarioYaRegistrado(error)) {
+          yaExiste = true;
+        } else {
+          throw new Error(mensajeErrorEntrarCorreo(error));
+        }
+      } else if (!data?.user) {
+        // Sin usuario y sin error: la cuenta no se creó (p. ej. el
+        // proyecto exige confirmación y no la desactivaron). Se intenta
+        // entrar por si la cuenta existe de antes.
+        yaExiste = true;
+      }
+    } catch (e) {
+      if (esUsuarioYaRegistrado(e)) {
+        yaExiste = true;
+      } else if (esErrorTransitorio(e)) {
+        throw errorConCodigo('Sin conexión con la nube. Revisa la conexión e inténtalo de nuevo.', 'sin-conexion');
+      } else {
+        throw new Error(mensajeErrorEntrarCorreo(e));
+      }
+    }
+    if (yaExiste) {
+      // La cuenta ya existe: entrar en ella (reintento idempotente).
+      let rSignIn: Awaited<ReturnType<SupabaseClient['auth']['signInWithPassword']>>;
+      try {
+        rSignIn = await conTimeout(
+          alta.auth.signInWithPassword({ email: correo, password: clave }),
+          TIMEOUT_ENTRAR_NUBE_MS,
+          'empleado: entrar en la cuenta existente'
+        );
+      } catch (e) {
+        if (esErrorTransitorio(e))
+          throw errorConCodigo('Sin conexión con la nube. Revisa la conexión e inténtalo de nuevo.', 'sin-conexion');
+        throw new Error(mensajeErrorEntrarCorreo(e));
+      }
+      if (rSignIn.error) {
+        if (esCredencialesInvalidas(rSignIn.error)) {
+          throw errorConCodigo(
+            'Ese usuario ya está en uso en la nube: elige otro usuario para este empleado.',
+            'usuario-en-uso'
+          );
+        }
+        throw new Error(mensajeErrorEntrarCorreo(rSignIn.error));
+      }
+    }
+    const { data: usuarioAuth, error: errorUsuario } = await alta.auth.getUser();
+    if (errorUsuario || !usuarioAuth?.user?.id) {
+      throw new Error('No se pudo leer la cuenta creada. Inténtalo de nuevo.');
+    }
+    const authUserId = usuarioAuth.user.id;
+    // La membresía: el jefe añade la cuenta a SU tienda.
+    let rMiembro: Awaited<ReturnType<SupabaseClient['rpc']>>;
+    try {
+      rMiembro = await conTimeout(
+        principal.rpc('agregar_miembro', { miembro: authUserId }),
+        TIMEOUT_ENTRAR_NUBE_MS,
+        'empleado: unir cuenta a la tienda'
+      );
+    } catch (e) {
+      if (esErrorTransitorio(e))
+        throw errorConCodigo('Sin conexión con la nube. Revisa la conexión e inténtalo de nuevo.', 'sin-conexion');
       throw new Error(mensajeErrorEntrarCorreo(e));
     }
+    if (rMiembro.error) {
+      const msg = rMiembro.error.message ?? '';
+      if (/miembro-ya-activo/.test(msg)) {
+        // Reintento: la membresía ya estaba activa, no hay nada que hacer.
+      } else if (/miembro-en-otra-tienda/.test(msg)) {
+        throw errorConCodigo(
+          'Esa cuenta ya pertenece a otra tienda: elige otro usuario para este empleado.',
+          'usuario-en-uso'
+        );
+      } else {
+        throw new Error(mensajeErrorEntrarCorreo(rMiembro.error));
+      }
+    }
+    return { correo, authUserId };
+  } finally {
+    // La sesión del cliente secundario es solo para crear la cuenta: se cierra siempre.
+    await alta.auth.signOut().catch(() => undefined);
   }
-  if (yaExiste) {
-    // La cuenta ya existe: entrar con ella (mismo camino que el jefe).
-    await entrarConCorreo(correo, clave, s);
+}
+
+/**
+ * Cambia la contraseña de la cuenta de Auth de un empleado (LA CAMBIA
+ * EL JEFE, rediseño 2026-12-07). Para cambiar la contraseña de OTRA
+ * cuenta hay que entrar en ella: se entra con la contraseña ACTUAL en
+ * el cliente secundario y se cambia con `updateUser`. Por eso el jefe
+ * tiene que saber la contraseña actual; si no la sabe, no se puede
+ * cambiar la de la nube (el empleado puede cambiarla él mismo desde su
+ * teléfono, con su sesión). Se llama ANTES de cambiar el hash local:
+ * si la nube falla, el hash local no se toca (las dos quedan como estaban).
+ * Al terminar se cierra la sesión del cliente secundario siempre.
+ */
+export async function cambiarClaveEmpleadoNube(
+  usuario: string,
+  claveActual: string,
+  claveNueva: string,
+  clienteAlta?: SupabaseClient
+): Promise<{ correo: string }> {
+  const u = normalizarUsuarioEmpleado(usuario);
+  if (!u) throw new Error('Este empleado no tiene usuario: pídele al jefe que le añada el acceso.');
+  if (!claveActual) throw new Error('Escribe la contraseña actual: sin ella no se puede cambiar la de la nube.');
+  if (!claveNueva) throw new Error('Escribe la contraseña nueva.');
+  const correo = correoDeUsuarioEmpleado(u);
+  const alta = clienteAlta ?? (await supabaseAltaEmpleado());
+  try {
+    let rSignIn: Awaited<ReturnType<SupabaseClient['auth']['signInWithPassword']>>;
+    try {
+      rSignIn = await conTimeout(
+        alta.auth.signInWithPassword({ email: correo, password: claveActual }),
+        TIMEOUT_ENTRAR_NUBE_MS,
+        'empleado: entrar para cambiar la clave'
+      );
+    } catch (e) {
+      if (esErrorTransitorio(e))
+        throw errorConCodigo('Sin conexión con la nube. Revisa la conexión e inténtalo de nuevo.', 'sin-conexion');
+      throw new Error(mensajeErrorEntrarCorreo(e));
+    }
+    if (rSignIn.error) {
+      if (esCredencialesInvalidas(rSignIn.error)) {
+        throw new Error('La contraseña actual no es correcta.');
+      }
+      throw new Error(mensajeErrorEntrarCorreo(rSignIn.error));
+    }
+    let rCambio: Awaited<ReturnType<SupabaseClient['auth']['updateUser']>>;
+    try {
+      rCambio = await conTimeout(
+        alta.auth.updateUser({ password: claveNueva }),
+        TIMEOUT_ENTRAR_NUBE_MS,
+        'empleado: cambiar la clave'
+      );
+    } catch (e) {
+      if (esErrorTransitorio(e))
+        throw errorConCodigo('Sin conexión con la nube. Revisa la conexión e inténtalo de nuevo.', 'sin-conexion');
+      throw new Error(mensajeErrorEntrarCorreo(e));
+    }
+    if (rCambio.error) throw new Error(mensajeErrorEntrarCorreo(rCambio.error));
+    return { correo };
+  } finally {
+    await alta.auth.signOut().catch(() => undefined);
   }
-  const { data: usuarioAuth, error: errorUsuario } = await s.auth.getUser();
-  if (errorUsuario || !usuarioAuth?.user?.id) {
-    throw new Error('No se pudo leer la cuenta vinculada. Inténtalo de nuevo.');
-  }
-  return { correo, authUserId: usuarioAuth.user.id };
 }

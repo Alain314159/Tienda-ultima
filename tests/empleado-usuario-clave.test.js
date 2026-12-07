@@ -4,8 +4,9 @@
  * - Entrar con usuario + contraseña (Dexie real, fake-indexeddb):
  *   verifica contra el hash, abre la sesión del día y la restaura al
  *   arrancar; revocado o caducado no entra.
- * - El vínculo con la cuenta: pendiente al entrar sin internet, vinculada
- *   tras vincular (cliente Supabase falso, sin red).
+ * - Login directo (rediseño 2026-12-07): con internet entra primero
+ *   en la nube (cliente Supabase falso, sin red) y baja el registro si
+ *   el teléfono no lo tiene; sin red o sin cuenta cae al login local.
  * - Cerrar sesión limpia la guardada.
  * - Identidad del empleado en `modoEmpleado.ts`: quién vende, si su
  *   sesión vale y si puede vender.
@@ -19,6 +20,8 @@ import { createPinia, setActivePinia } from 'pinia';
 import { db } from '../src/db';
 import { useEquipoStore } from '../src/stores/useEquipoStore';
 import { useEmpleadoStore } from '../src/stores/useEmpleadoStore';
+import { useNubeStore } from '../src/stores/useNubeStore';
+import { prepararEmpleadoNuevo } from '../src/services/empleados';
 import { empleadoPuedeVender, identidadEmpleado, sesionEmpleadoVigente } from '../src/services/modoEmpleado';
 
 async function limpiar() {
@@ -41,13 +44,13 @@ describe('useEmpleadoStore: entrar y sesión del día', () => {
   it('entra con usuario + contraseña y la sesión se restaura al arrancar', async () => {
     const ana = await crearAna();
     const empleado = useEmpleadoStore();
-    const sesion = await empleado.iniciarSesion('ANA', 'secreta1', { autoVincular: false });
+    const sesion = await empleado.iniciarSesion('ANA', 'secreta1', { soloLocal: true });
     expect(sesion.empleadoId).toBe(ana.id);
     expect(sesion.usuario).toBe('ana');
     expect(empleado.haySesionEmpleado).toBe(true);
     expect(empleado.empleadoActivo?.nombre).toBe('Ana');
     expect(empleado.vinculo).toBe('pendiente');
-    expect(empleado.correoVinculo).toBe(`ana.${ana.cuentaId}@empleados.tienda`);
+    expect(empleado.correoVinculo).toBe('ana@empleados.tienda');
     expect(empleado.error).toBe('');
 
     // Recargar la app: la sesión del día se restaura sola.
@@ -62,8 +65,8 @@ describe('useEmpleadoStore: entrar y sesión del día', () => {
   it('usuario o contraseña incorrectos no entran y el error es en español', async () => {
     await crearAna();
     const empleado = useEmpleadoStore();
-    await expect(empleado.iniciarSesion('luis', 'secreta1', { autoVincular: false })).rejects.toThrow(/incorrectos/);
-    await expect(empleado.iniciarSesion('ana', 'mala99', { autoVincular: false })).rejects.toThrow(/quedan 4/);
+    await expect(empleado.iniciarSesion('luis', 'secreta1', { soloLocal: true })).rejects.toThrow(/incorrectos/);
+    await expect(empleado.iniciarSesion('ana', 'mala99', { soloLocal: true })).rejects.toThrow(/quedan 4/);
     expect(empleado.haySesionEmpleado).toBe(false);
     expect(empleado.empleadoActivo).toBeNull();
   });
@@ -71,7 +74,7 @@ describe('useEmpleadoStore: entrar y sesión del día', () => {
   it('revocado no entra aunque la sesión guardada siga vigente', async () => {
     const ana = await crearAna();
     const empleado = useEmpleadoStore();
-    await empleado.iniciarSesion('ana', 'secreta1', { autoVincular: false });
+    await empleado.iniciarSesion('ana', 'secreta1', { soloLocal: true });
     expect(empleado.haySesionEmpleado).toBe(true);
     await useEquipoStore().revocarEmpleado(ana.id);
     setActivePinia(createPinia());
@@ -85,7 +88,7 @@ describe('useEmpleadoStore: entrar y sesión del día', () => {
   it('cerrar sesión limpia la guardada y el estado', async () => {
     await crearAna();
     const empleado = useEmpleadoStore();
-    await empleado.iniciarSesion('ana', 'secreta1', { autoVincular: false });
+    await empleado.iniciarSesion('ana', 'secreta1', { soloLocal: true });
     empleado.cerrarSesion();
     expect(empleado.haySesionEmpleado).toBe(false);
     expect(localStorage.getItem('tp-sesion-empleado')).toBeNull();
@@ -95,7 +98,7 @@ describe('useEmpleadoStore: entrar y sesión del día', () => {
     await crearAna();
     const empleado = useEmpleadoStore();
     const t0 = Date.now();
-    await empleado.iniciarSesion('ana', 'secreta1', { autoVincular: false });
+    await empleado.iniciarSesion('ana', 'secreta1', { soloLocal: true });
     const ms = Date.now() - t0;
     expect(ms).toBeLessThan(5000);
   });
@@ -110,45 +113,136 @@ describe('useEmpleadoStore: modo solo (sin empleados)', () => {
     expect(empleado.vinculo).toBe('sin-cuenta');
     expect(empleado.correoVinculo).toBeNull();
     // Entrar como empleado sin empleados no abre nada (y no rompe nada).
-    await expect(empleado.iniciarSesion('ana', 'secreta1', { autoVincular: false })).rejects.toThrow(/incorrectos/);
+    await expect(empleado.iniciarSesion('ana', 'secreta1', { soloLocal: true })).rejects.toThrow(/incorrectos/);
     expect(empleado.haySesionEmpleado).toBe(false);
   });
 });
 
-describe('useEmpleadoStore: vínculo con la cuenta', () => {
-  function clienteFalso() {
+describe('useEmpleadoStore: login directo por nube (rediseño 2026-12-07)', () => {
+  function clienteFalso({ signIn, rpc }) {
     return {
       auth: {
-        signUp: vi.fn(async ({ email }) => ({ data: { user: { id: 'uid_ana', email } }, error: null })),
-        signInWithPassword: vi.fn(async () => ({
-          data: { user: { email: 'ana@empleados.tienda' }, session: { user: {} } },
-          error: null,
-        })),
-        getUser: vi.fn(async () => ({ data: { user: { id: 'uid_ana' } }, error: null })),
+        signInWithPassword: vi.fn(signIn),
+        signOut: vi.fn(async () => ({})),
       },
+      rpc: vi.fn(rpc),
     };
   }
 
-  it('vincular crea la cuenta, registra la solicitud y deja el vínculo en vinculada', async () => {
+  const signInOk = async ({ email }) => ({
+    data: { user: { id: 'uid_ana', email }, session: { user: { email } } },
+    error: null,
+  });
+  const tiendaOk = async () => ({ data: 'tienda_1', error: null });
+
+  it('con internet entra en la nube, abre la sesión y deja la sesión de nube en su cuenta', async () => {
     const ana = await crearAna();
     const empleado = useEmpleadoStore();
-    await empleado.iniciarSesion('ana', 'secreta1', { autoVincular: false });
+    const cliente = clienteFalso({ signIn: signInOk, rpc: tiendaOk });
+    const sesion = await empleado.iniciarSesion('ANA', 'secreta1', { clienteSupabase: cliente });
+    expect(sesion.empleadoId).toBe(ana.id);
+    expect(sesion.usuario).toBe('ana');
+    expect(empleado.haySesionEmpleado).toBe(true);
+    expect(empleado.entradaPorNube).toBe(true);
     expect(empleado.vinculo).toBe('pendiente');
-    // Cliente falso: ninguna prueba toca la red ni el proyecto real.
-    const r = await empleado.vincularCuenta('secreta1', clienteFalso());
-    expect(r.authUserId).toBe('uid_ana');
-    expect(empleado.vinculo).toBe('vinculada');
-    const equipo = useEquipoStore();
-    await equipo.cargarTodo();
-    const miembro = equipo.miembroDeEmpleado(ana.id);
-    expect(miembro?.authUserId).toBe('uid_ana');
-    expect(miembro?.activo).toBe(false);
-    expect(equipo.solicitudesPendientes).toHaveLength(1);
+    expect(empleado.correoVinculo).toBe('ana@empleados.tienda');
+    expect(cliente.auth.signInWithPassword).toHaveBeenCalledWith({
+      email: 'ana@empleados.tienda',
+      password: 'secreta1',
+    });
+    // La sesión de nube pasa a ser la del empleado (método correo).
+    expect(useNubeStore().sesionCorreo).toBe('ana@empleados.tienda');
+    expect(useNubeStore().puedeCrearTienda).toBe(false);
   });
 
-  it('sin sesión no se puede vincular', async () => {
+  it('con membresía activa el vínculo queda vinculada', async () => {
+    const ana = await crearAna();
+    await db.miembros.put({
+      id: 'mie_1',
+      empleadoId: ana.id,
+      authUserId: 'uid_ana',
+      rol: 'empleado',
+      activo: true,
+      fechaAlta: new Date().toISOString(),
+    });
     const empleado = useEmpleadoStore();
-    await expect(empleado.vincularCuenta('secreta1')).rejects.toThrow(/entra primero/);
+    const cliente = clienteFalso({ signIn: signInOk, rpc: tiendaOk });
+    await empleado.iniciarSesion('ana', 'secreta1', { clienteSupabase: cliente });
+    expect(empleado.haySesionEmpleado).toBe(true);
+    expect(empleado.vinculo).toBe('vinculada');
+  });
+
+  it('cuenta sin tienda: no abre la sesión local aunque el registro exista', async () => {
+    await crearAna();
+    const empleado = useEmpleadoStore();
+    const cliente = clienteFalso({
+      signIn: signInOk,
+      rpc: async () => ({ data: null, error: null }),
+    });
+    await expect(empleado.iniciarSesion('ana', 'secreta1', { clienteSupabase: cliente })).rejects.toThrow(
+      /no está unida a ninguna tienda/
+    );
+    expect(empleado.haySesionEmpleado).toBe(false);
+  });
+
+  it('sin red (la nube falla) cae al login local y abre la sesión', async () => {
+    const ana = await crearAna();
+    const empleado = useEmpleadoStore();
+    const cliente = clienteFalso({
+      signIn: async () => {
+        throw new TypeError('Failed to fetch');
+      },
+      rpc: tiendaOk,
+    });
+    const sesion = await empleado.iniciarSesion('ana', 'secreta1', { clienteSupabase: cliente });
+    expect(sesion.empleadoId).toBe(ana.id);
+    expect(empleado.haySesionEmpleado).toBe(true);
+    expect(empleado.entradaPorNube).toBe(false);
+    expect(empleado.vinculo).toBe('pendiente');
+  });
+
+  it('teléfono nuevo (sin registro local): baja el registro con la vuelta de sync', async () => {
+    const ana = await prepararEmpleadoNuevo(
+      { nombre: 'Ana', pin: '1234', usuario: 'ana', clave: 'secreta1' },
+      new Date('2026-12-07T12:00:00.000Z')
+    );
+    const empleado = useEmpleadoStore();
+    const cliente = clienteFalso({ signIn: signInOk, rpc: tiendaOk });
+    // La vuelta de sync simulada: entrega el registro como lo haría la nube.
+    const sincronizar = vi.fn(async () => {
+      await db.empleados.put(ana);
+      return true;
+    });
+    const sesion = await empleado.iniciarSesion('ana', 'secreta1', { clienteSupabase: cliente, sincronizar });
+    expect(sincronizar).toHaveBeenCalledTimes(1);
+    expect(sesion.empleadoId).toBe(ana.id);
+    expect(empleado.haySesionEmpleado).toBe(true);
+    expect(empleado.empleadoActivo?.nombre).toBe('Ana');
+  });
+
+  it('si la vuelta no trae el registro, no abre la sesión', async () => {
+    const empleado = useEmpleadoStore();
+    const cliente = clienteFalso({ signIn: signInOk, rpc: tiendaOk });
+    const sincronizar = vi.fn(async () => true);
+    await expect(empleado.iniciarSesion('ana', 'secreta1', { clienteSupabase: cliente, sincronizar })).rejects.toThrow(
+      /No se pudo bajar tu registro/
+    );
+    expect(empleado.haySesionEmpleado).toBe(false);
+  });
+
+  it('sin cuenta en la nube y sin registro local: no entra', async () => {
+    const empleado = useEmpleadoStore();
+    const cliente = clienteFalso({
+      signIn: async () => ({
+        data: { user: null },
+        error: { message: 'Invalid login credentials', code: 'invalid_credentials' },
+      }),
+      rpc: tiendaOk,
+    });
+    await expect(empleado.iniciarSesion('luis', 'secreta1', { clienteSupabase: cliente })).rejects.toThrow(
+      /incorrectos/
+    );
+    expect(empleado.haySesionEmpleado).toBe(false);
   });
 });
 

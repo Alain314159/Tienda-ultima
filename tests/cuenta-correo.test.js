@@ -343,9 +343,10 @@ describe('CuentaNube: entrar con correo', () => {
     await esperar(() => useNubeStore().sesionCorreo === CORREO);
     expect(useNubeStore().sesionCorreo).toBe(CORREO);
     // Al entrar, el formulario de nube (y con él la clave) desaparece de
-    // la vista. Sin empleados, el de empleado tampoco aparece (modo solo).
+    // la vista. El de empleado sigue visible (rediseño 2026-12-07: siempre
+    // visible para que un empleado pueda entrar directo en este teléfono).
     expect(w.find('section[aria-label="Entrar con correo y clave"]').exists()).toBe(false);
-    expect(w.find('section[aria-label="Entrar como empleado"]').exists()).toBe(false);
+    expect(w.find('section[aria-label="Entrar como empleado"]').exists()).toBe(true);
     expect(w.text()).toContain('Sesión iniciada como');
   });
 
@@ -466,20 +467,21 @@ describe('CuentaNube: entrar como empleado', () => {
 
 // ===========================================================
 // Modo solo (requisito duro 2026-12-07): una sola persona, sin
-// empleados ni equipo, usa la app como siempre. El login de
-// empleado NO aparece cuando no hay empleados, y entrar con correo
-// no pide equipo ni invitaciones. Si un cambio futuro rompe el modo
-// solo, estos tests lo cazan.
+// empleados ni equipo, usa la app como siempre. Desde el rediseño
+// del login directo (2026-12-07) el formulario de empleado es siempre
+// visible —para que un empleado pueda entrar directo en este
+// teléfono— pero entrar con correo no pide equipo ni invitaciones.
+// Si un cambio futuro rompe el modo solo, estos tests lo cazan.
 // ===========================================================
 describe('CuentaNube: modo solo (sin empleados)', () => {
-  it('sin empleados no aparece el login de empleado ni se pide equipo', async () => {
+  it('sin empleados el login de empleado está visible pero no se pide equipo', async () => {
     await montarSinSesion();
-    // Dar tiempo a la lectura async de `empleados`: si hubiera empleados,
-    // el formulario aparecería aquí; sin ellos, no aparece nunca.
+    // Rediseño 2026-12-07: el login de empleado es siempre visible; el
+    // modo solo significa que nada obliga a tener equipo ni invitaciones.
     await new Promise((r) => setTimeout(r, 100));
     await flushPromises();
-    expect(w.find('section[aria-label="Entrar como empleado"]').exists()).toBe(false);
-    expect(w.findAll('button').filter((b) => b.text().includes('Entrar como empleado')).length).toBe(0);
+    expect(w.find('section[aria-label="Entrar como empleado"]').exists()).toBe(true);
+    expect(w.findAll('button').filter((b) => b.text().includes('Entrar como empleado')).length).toBe(1);
     expect(w.text()).not.toContain('Equipo');
     expect(w.text()).not.toContain('invitación');
     // La pantalla es la de antes: correo + Google, sin pasos extra.
@@ -496,7 +498,9 @@ describe('CuentaNube: modo solo (sin empleados)', () => {
     await clickBoton('Entrar con correo');
     await esperar(() => useNubeStore().sesionCorreo === CORREO);
     expect(useNubeStore().sesionCorreo).toBe(CORREO);
-    expect(w.find('section[aria-label="Entrar como empleado"]').exists()).toBe(false);
+    // Rediseño 2026-12-07: el login de empleado sigue visible tras entrar
+    // con correo; lo que no aparece es una sesión de empleado.
+    expect(w.find('section[aria-label="Entrar como empleado"]').exists()).toBe(true);
     expect(w.find('section[aria-label="Sesión de empleado"]').exists()).toBe(false);
     // Con correo no se puede crear tienda (primer jefe es Google): solo
     // se ofrece unirse. El camino solo no se rompe: la cuenta existe y
