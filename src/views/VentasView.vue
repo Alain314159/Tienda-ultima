@@ -244,7 +244,9 @@
           <span>TOTAL {{ fmt(ventasStore.totalCarrito) }}</span>
           <span>Gan. {{ fmt(ventasStore.gananciaCarrito) }}</span>
         </div>
-        <button class="btn ok" @click="iniciarCobro()" :disabled="procesandoVenta">
+        <!-- H-E2 (lote r3): con la carga de inicio fallida el cobro queda
+             bloqueado (el composable también lo rechaza). -->
+        <button class="btn ok" @click="iniciarCobro()" :disabled="procesandoVenta || errorCargaInicio.length > 0">
           {{ procesandoVenta ? 'Procesando...' : 'Cobrar venta' }}
         </button>
         <button class="btn ghost" @click="limpiarCarritoConfirmado()">
@@ -765,6 +767,7 @@ import { useProductosStore } from '../stores/useProductosStore';
 import { useConfigStore } from '../stores/useConfigStore';
 import { useUIStore } from '../stores/useUIStore';
 import { useCobro } from '../composables/useCobro';
+import { errorCargaInicio } from '../stores/cargaInicio';
 import { useClientesStore, normalizarNombreCliente } from '../stores/useClientesStore';
 import { useHistorial } from '../composables/useHistorial';
 import { useEscanerCodigo } from '../composables/useEscanerCodigo';

@@ -46,6 +46,7 @@ export const useDevolucionesStore = defineStore('devoluciones', () => {
       cargaDevoluciones.marcarCargado();
     } catch (e) {
       console.error('Error cargando devoluciones:', e);
+      throw e;
     }
   }
 

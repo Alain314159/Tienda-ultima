@@ -131,6 +131,7 @@ export const useLotesStore = defineStore('lotes', () => {
       cargaLotes.marcarCargado();
     } catch (e) {
       console.error('Error cargando lotes:', e);
+      throw e;
     }
   }
 

@@ -63,6 +63,7 @@ export const useAjustesStore = defineStore('ajustes', () => {
       cargaAjustes.marcarCargado();
     } catch (e) {
       console.error('Error cargando ajustes:', e);
+      throw e;
     }
   }
 

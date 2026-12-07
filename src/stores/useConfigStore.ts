@@ -199,6 +199,7 @@ export const useConfigStore = defineStore('config', () => {
       cargaCfg.marcarCargado();
     } catch (e) {
       console.error('Error cargando configuración:', e);
+      throw e;
     }
   }
 

@@ -135,6 +135,7 @@ export const useClientesStore = defineStore('clientes', () => {
       cargaClientes.marcarCargado();
     } catch (e) {
       console.error('Error cargando clientes:', e);
+      throw e;
     }
   }
 

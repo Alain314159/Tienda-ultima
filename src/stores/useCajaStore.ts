@@ -18,6 +18,7 @@ import { useCapitalStore } from './useCapitalStore';
 import { useConfigStore } from './useConfigStore';
 import { useComprasStore } from './useComprasStore';
 import { crearCargaPerezosa } from './cargaPerezosa';
+import { cargaInicioFallida } from './cargaInicio';
 
 export const useCajaStore = defineStore('caja', () => {
   // ===== STORES DEPENDIENTES =====
@@ -105,6 +106,7 @@ export const useCajaStore = defineStore('caja', () => {
       cargaMovCaja.marcarCargado();
     } catch (e) {
       console.error('Error cargando movimientos de caja:', e);
+      throw e;
     }
   }
 
@@ -117,6 +119,7 @@ export const useCajaStore = defineStore('caja', () => {
       cargaArqueos.marcarCargado();
     } catch (e) {
       console.error('Error cargando arqueos:', e);
+      throw e;
     }
   }
 
@@ -167,6 +170,12 @@ export const useCajaStore = defineStore('caja', () => {
     billetes?: Record<number, number>
   ) {
     try {
+      // H-E2 (lote r3): sin la carga de inicio, `saldoCaja` es 0 o
+      // parcial y el arqueo confirmaría una diferencia inventada. Se
+      // bloquea hasta que la carga tenga éxito (banner con Reintentar).
+      if (cargaInicioFallida()) {
+        throw new Error('No se pudo cargar la caja: reintenta la carga desde el aviso de arriba antes de arquear.');
+      }
       // isFinite: valores ∞ en el conteo físico corromperían caja/arqueos
       if (!isFinite(n(cajaFisica)) || !isFinite(n(faltanteSobrante))) {
         throw new Error('Valores de arqueo inválidos');
