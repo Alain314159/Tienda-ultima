@@ -51,21 +51,21 @@ describe('Dexie v15: solo añade las 4 tablas de equipo', () => {
     expect(TABLAS_SINCRONIZABLES).toHaveLength(21);
   });
 
-  it('la base abre en versión 15 con los 4 stores', async () => {
+  it('la base abre en versión 16 con los 4 stores', async () => {
     await db.open();
-    expect(db.verno).toBe(15);
+    expect(db.verno).toBe(16);
     const stores = Array.from(db.backendDB().objectStoreNames);
     for (const tabla of TABLAS_EQUIPO) expect(stores).toContain(tabla);
   });
 });
 
-describe('migración v14 → v15: se crean las 4 tablas de equipo y los datos sobreviven', () => {
-  const NOMBRE = 'TiendaProDB-migracion-v14-v15';
+describe('migración v14 → v16: se crean las 4 tablas de equipo y los datos sobreviven', () => {
+  const NOMBRE = 'TiendaProDB-migracion-v14-v16';
   let v14;
-  let v15;
+  let v16;
 
   async function borrarBase() {
-    for (const instancia of [v14, v15]) {
+    for (const instancia of [v14, v16]) {
       if (instancia) {
         try {
           await instancia.close();
@@ -75,7 +75,7 @@ describe('migración v14 → v15: se crean las 4 tablas de equipo y los datos so
       }
     }
     v14 = undefined;
-    v15 = undefined;
+    v16 = undefined;
     await new Promise((resolve, reject) => {
       const req = indexedDB.deleteDatabase(NOMBRE);
       req.onsuccess = () => resolve();
@@ -88,7 +88,7 @@ describe('migración v14 → v15: se crean las 4 tablas de equipo y los datos so
     await borrarBase();
   });
 
-  it('una base v14 con datos abre en v15 con los 4 stores vacíos y los datos intactos', async () => {
+  it('una base v14 con datos abre en v16 con los 4 stores vacíos y los datos intactos', async () => {
     // 1. Base como la deja una v14 real (esquema v14, sin tablas de equipo).
     v14 = new Dexie(NOMBRE);
     v14.version(14).stores(ESQUEMAS_POR_VERSION[14]);
@@ -106,31 +106,31 @@ describe('migración v14 → v15: se crean las 4 tablas de equipo y los datos so
     });
     await v14.close();
 
-    // 2. Abrir con el esquema actual (v15): Dexie migra 14→15 y crea las 4 tablas.
-    v15 = new TiendaProDB(NOMBRE);
-    await v15.open();
-    expect(v15.verno).toBe(15);
+    // 2. Abrir con el esquema actual (v16): Dexie migra 14→15→16 y crea las 4 tablas.
+    v16 = new TiendaProDB(NOMBRE);
+    await v16.open();
+    expect(v16.verno).toBe(16);
     for (const tabla of TABLAS_EQUIPO) {
-      expect(Array.from(v15.backendDB().objectStoreNames)).toContain(tabla);
-      expect(await v15.table(tabla).toArray()).toEqual([]);
+      expect(Array.from(v16.backendDB().objectStoreNames)).toContain(tabla);
+      expect(await v16.table(tabla).toArray()).toEqual([]);
     }
 
     // 3. Los datos de las demás tablas sobreviven intactos.
-    expect(await v15.productos.get('p1')).toMatchObject({ nombre: 'Leche', precio: 10 });
-    expect(await v15.ventas.get('v1')).toMatchObject({ total: 250 });
+    expect(await v16.productos.get('p1')).toMatchObject({ nombre: 'Leche', precio: 10 });
+    expect(await v16.ventas.get('v1')).toMatchObject({ total: 250 });
 
     // 4. Las tablas nuevas aceptan escrituras y sus índices responden.
-    await v15.empleados.add({
+    await v16.empleados.add({
       id: 'e1',
       nombre: 'Ana',
       pinHash: 'pbkdf2$600000$c2FsdA==$aGFzaA==',
       activo: true,
     });
-    expect(await v15.empleados.where('nombre').equals('Ana').count()).toBe(1);
+    expect(await v16.empleados.where('nombre').equals('Ana').count()).toBe(1);
     // `activo` es booleano: no se consulta por índice (DataError), se filtra en JS.
-    expect((await v15.empleados.toArray()).filter((e) => e.activo)).toHaveLength(1);
+    expect((await v16.empleados.toArray()).filter((e) => e.activo)).toHaveLength(1);
 
-    await v15.dispositivos.add({
+    await v16.dispositivos.add({
       id: 'dev_aaa',
       nombre: 'Teléfono de Ana',
       rol: 'empleado',
@@ -138,10 +138,10 @@ describe('migración v14 → v15: se crean las 4 tablas de equipo y los datos so
       ultimaVezVisto: '2026-12-06T10:00:00.000Z',
       versionApp: '6.0.0',
     });
-    expect(await v15.dispositivos.where('empleadoId').equals('e1').count()).toBe(1);
-    expect(await v15.dispositivos.where('rol').equals('empleado').count()).toBe(1);
+    expect(await v16.dispositivos.where('empleadoId').equals('e1').count()).toBe(1);
+    expect(await v16.dispositivos.where('rol').equals('empleado').count()).toBe(1);
 
-    await v15.miembros.add({
+    await v16.miembros.add({
       id: 'm1',
       empleadoId: 'e1',
       authUserId: null,
@@ -149,10 +149,10 @@ describe('migración v14 → v15: se crean las 4 tablas de equipo y los datos so
       activo: true,
       fechaAlta: '2026-12-06T10:00:00.000Z',
     });
-    expect(await v15.miembros.where('empleadoId').equals('e1').count()).toBe(1);
-    expect((await v15.miembros.toArray()).filter((m) => m.activo)).toHaveLength(1);
+    expect(await v16.miembros.where('empleadoId').equals('e1').count()).toBe(1);
+    expect((await v16.miembros.toArray()).filter((m) => m.activo)).toHaveLength(1);
 
-    await v15.avisos.add({
+    await v16.avisos.add({
       id: 'a1',
       texto: 'Cierra a las 6',
       destinatarioEmpleadoId: 'e1',
@@ -162,15 +162,15 @@ describe('migración v14 → v15: se crean las 4 tablas de equipo y los datos so
     // Avisos pendientes de un empleado: se acota por destinatario (índice)
     // y `leido` se filtra en JS (booleano, sin índice).
     const pendientes = () =>
-      v15.avisos
+      v16.avisos
         .where('destinatarioEmpleadoId')
         .equals('e1')
         .filter((a) => !a.leido)
         .count();
     expect(await pendientes()).toBe(1);
-    await v15.avisos.update('a1', { leido: true });
+    await v16.avisos.update('a1', { leido: true });
     expect(await pendientes()).toBe(0);
-    expect(await v15.avisos.where('destinatarioEmpleadoId').equals('e1').count()).toBe(1);
+    expect(await v16.avisos.where('destinatarioEmpleadoId').equals('e1').count()).toBe(1);
   });
 });
 

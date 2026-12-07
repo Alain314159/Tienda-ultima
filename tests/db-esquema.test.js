@@ -141,7 +141,7 @@ describe('ESQUEMAS_POR_VERSION: el esquema efectivo no cambió', () => {
   });
 
   it('cada versión solo añade/cambia respecto a la anterior (ninguna tabla se pierde)', () => {
-    for (let v = 2; v <= 15; v++) {
+    for (let v = 2; v <= 16; v++) {
       const anterior = ESQUEMAS_POR_VERSION[v - 1];
       const actual = ESQUEMAS_POR_VERSION[v];
       for (const tabla of Object.keys(anterior)) {
