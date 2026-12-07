@@ -8,7 +8,7 @@
  * `resolverDatosBackupAuto` como métodos.
  */
 import { db } from '../../db';
-import { P } from '../../utils/id';
+import { P } from '../../utils/persistencia';
 import { toastMsg } from '../../utils/toast';
 import { TOAST } from '../../constants';
 import { datosDeStores } from '../exportar';

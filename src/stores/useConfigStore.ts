@@ -5,7 +5,7 @@
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import type { Config } from '../types';
-import { P } from '../utils/id';
+import { P } from '../utils/persistencia';
 import { db } from '../db';
 import { esPinHasheado, hashPin } from '../services/pin';
 import { inicioDiaLocal } from '../utils/fecha';

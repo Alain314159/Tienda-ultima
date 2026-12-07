@@ -8,7 +8,8 @@ import type { Venta, ItemCarrito, Producto, MasVendido, ReporteAnulaciones } fro
 import { PREFIJO_VENTA_RAPIDA, itemsVenta, precioConDescuento } from '../types';
 import { ventasEfectivo } from '../services/saldoCaja';
 import { n, m, q } from '../utils/numero';
-import { P, genId } from '../utils/id';
+import { genId } from '../utils/id';
+import { P } from '../utils/persistencia';
 import { db } from '../db';
 import { crearEnPeriodo, fechaLocal, ordenarPorFecha } from '../utils/fecha';
 import { assertFechaEnPeriodoActual } from '../utils/periodo';

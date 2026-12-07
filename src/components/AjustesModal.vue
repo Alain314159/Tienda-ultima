@@ -656,7 +656,7 @@
 <script setup lang="ts">
 import { computed, ref, watch, onMounted } from 'vue';
 import { DialogRoot, DialogPortal, DialogOverlay, DialogContent, DialogTitle } from 'reka-ui';
-import { Capacitor } from '@capacitor/core';
+import { esNativo } from '../services/platform';
 import { fmtFH } from '../utils/formato';
 import { useConfigStore } from '../stores/useConfigStore';
 import { useProductosStore } from '../stores/useProductosStore';
@@ -763,7 +763,7 @@ function cambiarPinActivo() {
   if (!cfg.pinActivo) olvidarClaveSesionPin();
 }
 
-const esNativoApp = computed(() => Capacitor.isNativePlatform());
+const esNativoApp = computed(() => esNativo());
 const soportaNotif = computed(() => notificaciones.soportaNotif);
 
 // ===== ALMACENAMIENTO =====

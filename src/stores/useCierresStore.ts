@@ -6,7 +6,8 @@ import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import type { Cierre } from '../types';
 import { n, m } from '../utils/numero';
-import { P, genId } from '../utils/id';
+import { genId } from '../utils/id';
+import { P } from '../utils/persistencia';
 import { db } from '../db';
 import { useVentasStore } from './useVentasStore';
 import { useGastosStore } from './useGastosStore';
@@ -16,7 +17,7 @@ import { useComprasStore } from './useComprasStore';
 import { useAjustesStore } from './useAjustesStore';
 import { useCajaStore } from './useCajaStore';
 import { useTurnosStore } from './useTurnosStore';
-import { diasEntre, formatoDisplay } from '../utils/formato';
+import { diasEntre, fmtFecha } from '../utils/formato';
 import { inicioDiaLocal, crearEnPeriodo, fechaMs, ahoraISO } from '../utils/fecha';
 import { compararPeriodos, type ComparacionPeriodo } from '../services/comparacion';
 import { crearCargaPerezosa } from './cargaPerezosa';
@@ -328,7 +329,7 @@ export const useCierresStore = defineStore('cierres', () => {
 
       const cierre: Cierre = {
         id: genId('c'),
-        periodo: `Período ${formatoDisplay(ini)} al ${formatoDisplay(f)}`,
+        periodo: `Período ${fmtFecha(ini, 'largo')} al ${fmtFecha(f, 'largo')}`,
         periodoInicio: ini,
         periodoFin: f,
         fecha: f,

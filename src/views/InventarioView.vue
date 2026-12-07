@@ -388,7 +388,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';
 import { n, m } from '../utils/numero';
 import { fmt, fmtCant, fmtFH } from '../utils/formato';
-import { P } from '../utils/id';
+import { P } from '../utils/persistencia';
 import { db } from '../db';
 import { useProductosStore } from '../stores/useProductosStore';
 import { useLotesStore, loteConStock } from '../stores/useLotesStore';

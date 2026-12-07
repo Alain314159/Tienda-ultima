@@ -412,7 +412,8 @@ import 'vue-sonner/style.css';
 
 import { n } from './utils/numero';
 import { fmt } from './utils/formato';
-import { P, genId, clean } from './utils/id';
+import { genId } from './utils/id';
+import { P, clean } from './utils/persistencia';
 import { db, seguimiento } from './db';
 import { reconciliarCambiosHuerfanos } from './sync/reconciliador';
 import BottomNav from './components/BottomNav.vue';

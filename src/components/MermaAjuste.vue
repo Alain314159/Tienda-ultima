@@ -85,7 +85,8 @@
 import { ref, computed, onMounted } from 'vue';
 import { n, m } from '../utils/numero';
 import { fmt, fmtCant, fmtFH } from '../utils/formato';
-import { P, genId } from '../utils/id';
+import { genId } from '../utils/id';
+import { P } from '../utils/persistencia';
 import { db } from '../db';
 import { aplicarLotesEnBD } from '../services/fifo';
 import { useProductosStore } from '../stores/useProductosStore';

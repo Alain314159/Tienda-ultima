@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { n, m, q } from '../src/utils/numero';
 import { fmt, fmtCant, fmtFecha, fmtFH } from '../src/utils/formato';
-import { genId, clean } from '../src/utils/id';
+import { genId } from '../src/utils/id';
+import { clean } from '../src/utils/persistencia';
 
 describe('n() - parsing numerico', () => {
   it('parsea numeros', () => {

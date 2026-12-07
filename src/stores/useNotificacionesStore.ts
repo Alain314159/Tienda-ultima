@@ -6,11 +6,11 @@
  */
 import { defineStore } from 'pinia';
 import { computed } from 'vue';
-import { Capacitor } from '@capacitor/core';
+import { esNativo } from '../services/platform';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { n, EPSILON_STOCK } from '../utils/numero';
 import { hoyLocal, fechaLocal } from '../utils/fecha';
-import { vib } from '../utils/formato';
+import { vib } from '../utils/haptics';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
 import { useConfigStore } from './useConfigStore';
@@ -21,7 +21,7 @@ import { useCierresStore } from './useCierresStore';
 import { useInsightsStore } from './useInsightsStore';
 import { useNubeStore } from './useNubeStore';
 import { CLAVE_ENVIADO } from '../sync/nube';
-import { P } from '../utils/id';
+import { P } from '../utils/persistencia';
 import { Log } from '../services/logger';
 import { db } from '../db';
 import type { Producto } from '../types';
@@ -36,7 +36,7 @@ export const useNotificacionesStore = defineStore('notificaciones', () => {
   let _notifTimer: ReturnType<typeof setInterval> | null = null;
 
   const soportaNotif = computed(() => {
-    if (Capacitor.isNativePlatform()) return true;
+    if (esNativo()) return true;
     return typeof window !== 'undefined' && 'Notification' in window;
   });
 
@@ -44,7 +44,7 @@ export const useNotificacionesStore = defineStore('notificaciones', () => {
   async function enviarNotif(titulo: string, cuerpo: string) {
     try {
       // NATIVO: usar LocalNotifications
-      if (Capacitor.isNativePlatform()) {
+      if (esNativo()) {
         const perm = await LocalNotifications.checkPermissions();
         if (perm.display !== 'granted') return { ok: false, motivo: 'sin-permiso' };
         await LocalNotifications.schedule({
@@ -99,7 +99,7 @@ export const useNotificacionesStore = defineStore('notificaciones', () => {
   // ===== PERMISOS =====
   async function pedirPermisoNotif() {
     // NATIVO
-    if (Capacitor.isNativePlatform()) {
+    if (esNativo()) {
       try {
         const perm = await LocalNotifications.requestPermissions();
         if (perm.display === 'granted') {
@@ -149,7 +149,7 @@ export const useNotificacionesStore = defineStore('notificaciones', () => {
   }
 
   async function probarNotif() {
-    if (Capacitor.isNativePlatform()) {
+    if (esNativo()) {
       const perm = await LocalNotifications.checkPermissions();
       if (perm.display !== 'granted') {
         return toastMsg('Primero activa las notificaciones', TOAST.WARN);
@@ -178,7 +178,7 @@ export const useNotificacionesStore = defineStore('notificaciones', () => {
   // ===== CHEQUEOS PERIÓDICOS =====
   async function chequearNotificaciones() {
     if (!configStore.cfg.notifActivo) return;
-    if (!Capacitor.isNativePlatform()) {
+    if (!esNativo()) {
       if (!('Notification' in window) || Notification.permission !== 'granted') return;
     }
     const ahora = new Date();
@@ -417,7 +417,7 @@ export const useNotificacionesStore = defineStore('notificaciones', () => {
     //    window.Notification (la via nativa es LocalNotifications, que
     //    enviarNotif elige solo) — sin este check los agotados JAMAS
     //    notificaban en la app instalada.
-    if (Capacitor.isNativePlatform() || ('Notification' in window && Notification.permission === 'granted')) {
+    if (esNativo() || ('Notification' in window && Notification.permission === 'granted')) {
       await enviarNotif('⚠ Producto agotado', nombre + ' — quedó en 0');
     }
 

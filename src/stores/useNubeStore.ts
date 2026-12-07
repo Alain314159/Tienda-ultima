@@ -17,7 +17,7 @@
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import { db, seguimiento } from '../db';
-import { P } from '../utils/id';
+import { P } from '../utils/persistencia';
 import { Log } from '../services/logger';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';

@@ -22,7 +22,8 @@
  * (la devolución es tabla fuente del libro, como la venta).
  */
 import { db } from '../db';
-import { P, genId } from '../utils/id';
+import { genId } from '../utils/id';
+import { P } from '../utils/persistencia';
 import { n, m, q } from '../utils/numero';
 import { ordenarPorFecha } from '../utils/fecha';
 import { fmt } from '../utils/formato';

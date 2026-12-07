@@ -20,7 +20,7 @@ import { db, ESQUEMAS_POR_VERSION, TiendaProDB } from '../src/db';
 import { instalarSeguimiento } from '../src/sync/seguimiento';
 import { validarFilaRemota } from '../src/sync/motor';
 import { TABLAS_SINCRONIZABLES, ES_SYNC } from '../src/sync/tipos';
-import { P } from '../src/utils/id';
+import { P } from '../src/utils/persistencia';
 
 const TABLAS_EQUIPO = ['empleados', 'dispositivos', 'miembros', 'avisos'];
 

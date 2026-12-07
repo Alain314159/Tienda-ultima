@@ -9,7 +9,7 @@
  */
 import type { Ref } from 'vue';
 import { db } from '../../db';
-import { P, clean } from '../../utils/id';
+import { P, clean } from '../../utils/persistencia';
 import { recargarTodoStores } from '../recarga';
 import { useConfigStore } from '../useConfigStore';
 import { useNubeStore, CLAVE_SYNC_PAUSADA } from '../useNubeStore';

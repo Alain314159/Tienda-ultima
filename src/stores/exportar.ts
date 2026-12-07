@@ -3,7 +3,7 @@
  * Fuente única de verdad para buildData(): nadie debe depender de window.__app.
  */
 import { db, VERSION_RESPALDO } from '../db';
-import { clean } from '../utils/id';
+import { clean } from '../utils/persistencia';
 
 /**
  * Construye el objeto de datos completo leyendo directamente de Dexie

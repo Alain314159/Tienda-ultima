@@ -9,7 +9,8 @@ import 'fake-indexeddb/auto';
 
 import { n, m, q, stockMinEfectivo } from '../src/utils/numero';
 import { fmt, fmtCant } from '../src/utils/formato';
-import { genId, clean } from '../src/utils/id';
+import { genId } from '../src/utils/id';
+import { clean } from '../src/utils/persistencia';
 
 describe('numero: redondeo contable a 4 decimales', () => {
   it('n() parsea y devuelve 0 en entradas inválidas', () => {
