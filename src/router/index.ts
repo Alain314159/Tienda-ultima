@@ -22,6 +22,10 @@ const routes = [
   { path: '/compras', name: 'compras', sensitive: false, component: () => import('../views/ComprasView.vue') },
   { path: '/inventario', name: 'inventario', sensitive: false, component: () => import('../views/InventarioView.vue') },
   { path: '/caja', name: 'caja', sensitive: false, component: () => import('../views/CajaView.vue') },
+  // W-E4: el atajo de manifiesto «Arqueo de Caja» apunta a #auditoria y
+  // esa ruta no existía: el catch-all lo mandaba al Dashboard. Redirige
+  // a /caja, donde vive el arqueo (sección «Merma, gastos y arqueo»).
+  { path: '/auditoria', redirect: '/caja' },
   // HITO 3: /socios redirige a /caja (la sección se renombró).
   { path: '/socios', redirect: '/caja' },
   {

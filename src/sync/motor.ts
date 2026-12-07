@@ -31,6 +31,15 @@ export interface ResultadoAplicar {
   ignorados: number;
   /** Versiones locales reemplazadas o borradas, guardadas en `descartes`. */
   descartes: number;
+  /** Filas remotas rechazadas por contenido inválido (motivo 'remoto-invalido'). */
+  invalidos: number;
+  /**
+   * Avisos para el usuario (W-E2, W-E3): descartes por remoto inválido y
+   * ventas aplicadas cuyos lotes no cubren el consumo. Los transportes
+   * los muestran con un toast y en su resumen; sin ellos el problema era
+   * silencioso.
+   */
+  avisos: string[];
   /** Tablas tocadas: las que hay que recargar en los stores. */
   tablas: string[];
 }
@@ -699,6 +708,70 @@ export async function obtenerCambiosDesde(
   return { filas, hasta };
 }
 
+/**
+ * W-E2 (mínimo): tras aplicar ventas, comprobar que el contador
+ * `cantidadVendida` de cada lote referenciado cubre el consumo total de
+ * todas las ventas guardadas (no solo de la venta que acaba de llegar).
+ * El LWW por fila puede dejar el contador por debajo del consumo real
+ * cuando dos teléfonos venden offline del mismo lote: la fila del lote
+ * que pierde se descarta entera y el consumo de la venta ganadora queda
+ * sin reflejar. No se corrige el contador aquí (sin el historial de
+ * deltas no se sabe cuánto falta: fusionarlo con max/suma inventaría
+ * consumo), se avisa para que el usuario lo revise y lo corrija.
+ * Un lote que aún no llegó no se puede comprobar y no avisa.
+ */
+async function avisarConsumosSinCubrir(db: Dexie, ventasAplicadas: FilaRemota[], avisos: string[]): Promise<void> {
+  const referenciados = new Set<string>();
+  for (const v of ventasAplicadas) {
+    const datos = v.datos as Record<string, unknown> | null;
+    if (!datos || datos.anulada) continue;
+    const items = datos.items;
+    if (!Array.isArray(items)) continue;
+    for (const it of items as unknown[]) {
+      if (!it || typeof it !== 'object' || (it as Record<string, unknown>).anulado) continue;
+      const usos = (it as Record<string, unknown>).lotesUsados;
+      if (!Array.isArray(usos)) continue;
+      for (const u of usos as unknown[]) {
+        if (u && typeof u === 'object' && typeof (u as Record<string, unknown>).loteId === 'string') {
+          referenciados.add((u as Record<string, unknown>).loteId as string);
+        }
+      }
+    }
+  }
+  if (referenciados.size === 0) return;
+  const ids = [...referenciados];
+  const lotes = await db.table('lotes').bulkGet(ids);
+  const ventas = (await db.table('ventas').toArray()) as Record<string, unknown>[];
+  const usoTotal = new Map<string, number>();
+  for (const venta of ventas) {
+    if (!venta || venta.anulada) continue;
+    const items = venta.items;
+    if (!Array.isArray(items)) continue;
+    for (const it of items as Record<string, unknown>[]) {
+      if (!it || typeof it !== 'object' || it.anulado) continue;
+      const usos = it.lotesUsados;
+      if (!Array.isArray(usos)) continue;
+      for (const u of usos as Record<string, unknown>[]) {
+        if (!u || typeof u !== 'object' || typeof u.loteId !== 'string') continue;
+        const cant = typeof u.cantidad === 'number' ? u.cantidad : Number(u.cantidad);
+        if (!isFinite(cant)) continue;
+        usoTotal.set(u.loteId, (usoTotal.get(u.loteId) ?? 0) + cant);
+      }
+    }
+  }
+  ids.forEach((id, i) => {
+    const lote = lotes[i] as Record<string, unknown> | undefined;
+    if (!lote) return; // aún no llegó: no se puede comprobar
+    const vendida = typeof lote.cantidadVendida === 'number' ? lote.cantidadVendida : Number(lote.cantidadVendida);
+    const usado = usoTotal.get(id) ?? 0;
+    if (!isFinite(vendida) || usado <= vendida + 1e-6) return;
+    const nombre = typeof lote.productoNombre === 'string' && lote.productoNombre ? lote.productoNombre : id;
+    avisos.push(
+      `El lote de ${nombre} registra ${vendida} vendidos, pero las ventas suman ${usado}: el stock puede estar sobrevalorado por ventas hechas sin sincronizar en otro teléfono.`
+    );
+  });
+}
+
 /** Aplica filas remotas con la regla de conflicto. Ver cabecera del archivo. */
 export async function aplicarRemotas(
   ctx: ContextoSync,
@@ -706,10 +779,13 @@ export async function aplicarRemotas(
   origen: string
 ): Promise<ResultadoAplicar> {
   const { db, seg } = ctx;
-  const res: ResultadoAplicar = { aplicados: 0, ignorados: 0, descartes: 0, tablas: [] };
+  const res: ResultadoAplicar = { aplicados: 0, ignorados: 0, descartes: 0, invalidos: 0, avisos: [], tablas: [] };
   const tocadas = new Set<string>();
   const cambios = db.table<Cambio, number>('cambios');
   const descartes = db.table<Descarte, number>('descartes');
+  // Ventas aplicadas en este lote (W-E2): su consumo de lotes se verifica
+  // al final, con el estado ya aplicado.
+  const ventasAplicadas: FilaRemota[] = [];
 
   await db.transaction('rw', [...TABLAS_SINCRONIZABLES, 'cambios', 'descartes'], () =>
     seg.sinRegistrar(async () => {
@@ -744,7 +820,10 @@ export async function aplicarRemotas(
         }
         // Contenido hostil o corrupto: no se aplica; se guarda en
         // `descartes` con motivo 'remoto-invalido' para que quede rastro
-        // (1.8). No se ofrece para restaurar desde la UI.
+        // (1.8). No se ofrece para restaurar desde la UI. W-E3: el
+        // descarte dispara además un aviso visible (ver el final de esta
+        // función): antes era silencioso y la media operación pasaba
+        // desapercibida.
         const motivoInvalido = validarFilaRemota(f);
         if (motivoInvalido) {
           await descartes.add({
@@ -756,6 +835,7 @@ export async function aplicarRemotas(
             datos: { motivo: motivoInvalido, fila: f },
           });
           res.descartes++;
+          res.invalidos++;
           continue;
         }
         seg.ver(f.ts);
@@ -787,6 +867,7 @@ export async function aplicarRemotas(
           await cambios.add(entradaNueva);
           locales.set(clave(f.tabla, f.id), datosNuevos);
           ultimas.set(clave(f.tabla, f.id), entradaNueva);
+          if (f.tabla === 'ventas') ventasAplicadas.push(f);
           res.aplicados++;
           tocadas.add(f.tabla);
           continue;
@@ -823,9 +904,27 @@ export async function aplicarRemotas(
         await cambios.add(entradaFinal);
         locales.set(clave(f.tabla, f.id), datosFinales);
         ultimas.set(clave(f.tabla, f.id), entradaFinal);
+        if (f.tabla === 'ventas' && !f.borrado) ventasAplicadas.push(f);
         res.aplicados++;
         res.descartes++;
         tocadas.add(f.tabla);
+      }
+
+      // W-E3 (mínimo): que el descarte por remoto inválido dispare un
+      // aviso visible. Sin él, una fila inválida dejaba a sus hermanas
+      // de la misma operación aplicadas (media operación) sin que nadie
+      // se enterara salvo abriendo el panel WiFi.
+      if (res.invalidos > 0) {
+        res.avisos.push(
+          res.invalidos === 1
+            ? 'Se descartó 1 fila remota inválida sin aplicar: quedó guardada en descartes.'
+            : `Se descartaron ${res.invalidos} filas remotas inválidas sin aplicar: quedaron guardadas en descartes.`
+        );
+      }
+      // W-E2 (mínimo): avisar si una venta ganadora referencia lotes cuya
+      // cantidadVendida no cubre el consumo total.
+      if (ventasAplicadas.length > 0) {
+        await avisarConsumosSinCubrir(db, ventasAplicadas, res.avisos);
       }
     })
   );

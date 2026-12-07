@@ -188,6 +188,25 @@ export const useCierresStore = defineStore('cierres', () => {
         configStore.actualizarCfg({ periodoInicio: norm.toISOString() });
         void configStore.guardarCfg();
       }
+    } else if (cierres.value.length > 0) {
+      // W-E1: al recibir un cierre remoto, el período local debe avanzar
+      // con él. Antes solo se avanzaba al cerrar en este teléfono, así
+      // que el otro seguía contando el mismo período abierto y la
+      // ganancia se duplicaba (cierre recibido + período aún abierto).
+      // Se avanza a max(periodoInicio, periodoFin del último cierre):
+      // un cierre propio ya dejó periodoInicio en su periodoFin, así
+      // que en ese caso no cambia nada. Corre al cargar (tras cada
+      // sincronización los stores se recargan) y en el arranque.
+      const inicioMs = fechaMs(configStore.cfg.periodoInicio);
+      let maxFin: { ms: number; iso: string } | null = null;
+      for (const c of cierres.value) {
+        const finIso = c.periodoFin || c.fecha || '';
+        const finMs = fechaMs(finIso);
+        if (finMs && (!maxFin || finMs > maxFin.ms)) maxFin = { ms: finMs, iso: finIso };
+      }
+      if (maxFin && inicioMs && maxFin.ms > inicioMs) {
+        configStore.actualizarCfg({ periodoInicio: maxFin.iso });
+      }
     }
   }
 
@@ -227,6 +246,27 @@ export const useCierresStore = defineStore('cierres', () => {
       const ini = configStore.periodoInicio;
       if (!fechaMs(ini)) throw new Error('periodoInicio inválido');
       const f = ahoraISO();
+
+      // W-E1: rechazar si ya existe un cierre cuyo rango solape
+      // [periodoInicio, ahora]. Sin esto, el teléfono B cerraba el mismo
+      // período que A ya cerró (su periodoInicio no había avanzado) y el
+      // doble conteo quedaba permanente en ambos. Se lee fresco de la BD
+      // (como fiadosDB más abajo): el store puede no tener los cierres
+      // remotos cargados. Un cierre que termina justo en periodoInicio es
+      // el período anterior, no un solape.
+      const cierresDB = await db.cierres.toArray();
+      const iniMs = fechaMs(ini);
+      const fMs = fechaMs(f);
+      const solapa = cierresDB.some((c) => {
+        const cIni = fechaMs(c.periodoInicio || c.fecha || '');
+        const cFin = fechaMs(c.periodoFin || c.fecha || '');
+        return Boolean(cIni && cFin && cIni <= fMs && cFin > iniMs);
+      });
+      if (solapa) {
+        throw new Error(
+          'Ya existe un cierre que cubre parte de este período. Sincroniza para actualizar el período antes de cerrar de nuevo.'
+        );
+      }
 
       // Filtrar datos del período (límites pre-parseados una sola vez)
       const enRango = crearEnPeriodo(ini, f);

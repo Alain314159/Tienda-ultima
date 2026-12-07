@@ -46,6 +46,8 @@ export interface ResultadoSesion {
   aplicados: number;
   /** Versiones locales que perdieron y quedaron guardadas en `descartes`. */
   descartes: number;
+  /** Avisos de aplicarRemotas (W-E2, W-E3): la vista los muestra. */
+  avisos: string[];
   /** Tablas tocadas: las que hay que recargar en los stores. */
   tablas: string[];
 }
@@ -182,7 +184,7 @@ export async function sincronizarPorCanal(
     // al cerrar la sesión con éxito se compacta `cambios` hasta ahí.
     let enviadoHasta = 0;
     const propio = { filas: 0 };
-    const aplicado = { filas: 0, descartes: 0, tablas: new Set<string>() };
+    const aplicado = { filas: 0, descartes: 0, avisos: [] as string[], tablas: new Set<string>() };
 
     const fallar = (e: unknown): void => {
       if (terminado) return;
@@ -224,6 +226,7 @@ export async function sincronizarPorCanal(
         enviado: propio.filas,
         aplicados: aplicado.filas,
         descartes: aplicado.descartes,
+        avisos: aplicado.avisos,
         tablas: [...aplicado.tablas],
       });
     };
@@ -370,6 +373,7 @@ export async function sincronizarPorCanal(
           const r = await aplicarRemotas(ctx, m.filas, `wifi:${remoto?.dispositivo ?? '?'}`);
           aplicado.filas += r.aplicados;
           aplicado.descartes += r.descartes;
+          aplicado.avisos.push(...r.avisos);
           for (const tabla of r.tablas) aplicado.tablas.add(tabla);
           progreso.recibidas += m.filas.length;
           publicar({});
