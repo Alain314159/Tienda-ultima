@@ -772,7 +772,7 @@ import { n, m } from '../utils/numero';
 import { fmt, fmtCant, fmtFH } from '../utils/formato';
 import type { Producto, MetodoPagoVenta } from '../types';
 import { metodoPagoDeVenta, itemsVenta, METODOS_PAGO_VENTA_UI } from '../types';
-import { useVentasStore } from '../stores/useVentasStore';
+import { useVentasStore, MOTIVOS_ANULACION } from '../stores/useVentasStore';
 import { useProductosStore } from '../stores/useProductosStore';
 import { useConfigStore } from '../stores/useConfigStore';
 import { useEmpleadoStore } from '../stores/useEmpleadoStore';
@@ -1107,8 +1107,9 @@ function anularVenta(id: string) {
       while (motivo === null) {
         const r = await ui.preguntar({
           titulo: 'Motivo de la anulación',
-          msg: '¿Por qué se anula esta venta? El motivo queda guardado en el historial y en el reporte de anulaciones.',
+          msg: '¿Por qué se anula esta venta? El motivo queda guardado en el historial y en el reporte de anulaciones. Toca un motivo o escribe otro.',
           placeholder: 'Ej. cliente se arrepintió',
+          opciones: [...MOTIVOS_ANULACION],
         });
         if (r === null) return;
         if (r.trim()) {

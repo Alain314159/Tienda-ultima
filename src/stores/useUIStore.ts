@@ -126,8 +126,11 @@ export const useUIStore = defineStore('ui', () => {
     placeholder: string;
     type: string;
     value: string;
+    /** Opciones sugeridas (chips que rellenan el campo al tocarlas):
+     * vacías = prompt libre de siempre. Las pone preguntar(). */
+    opciones: string[];
     onOk: ((v: string) => void) | null;
-  }>({ activo: false, titulo: '', msg: '', placeholder: '', type: 'text', value: '', onOk: null });
+  }>({ activo: false, titulo: '', msg: '', placeholder: '', type: 'text', value: '', opciones: [], onOk: null });
 
   // ===== SCROLL LOCK =====
   // Todos los paneles/modales que tapan la pantalla (5.4): también
@@ -262,11 +265,21 @@ export const useUIStore = defineStore('ui', () => {
   /**
    * Abre un prompt y devuelve una Promise que resuelve con el valor
    * ingresado (o null si se cancela).
-   * @param {{ titulo: string, msg?: string, placeholder?: string, type?: string }} opts
+   * @param {{ titulo: string, msg?: string, placeholder?: string, type?: string, opciones?: string[] }} opts
+   *   `opciones`: sugerencias que se muestran como chips y rellenan el
+   *   campo al tocarlas (el campo libre sigue existiendo: el usuario
+   *   puede escribir otra cosa o editar la sugerida).
    * @returns {Promise<string|null>}
    */
   function preguntar(
-    opts: { titulo?: string; msg?: string; placeholder?: string; type?: string; value?: string } = {}
+    opts: {
+      titulo?: string;
+      msg?: string;
+      placeholder?: string;
+      type?: string;
+      value?: string;
+      opciones?: string[];
+    } = {}
   ): Promise<string | null> {
     return new Promise((resolve) => {
       resolverPregunta = resolve;
@@ -277,6 +290,7 @@ export const useUIStore = defineStore('ui', () => {
         placeholder: opts.placeholder || '',
         type: opts.type || 'text',
         value: opts.value || '',
+        opciones: opts.opciones ? [...opts.opciones] : [],
         onOk: (v: string) => {
           resolverPregunta = null;
           resolve(v ?? null);
@@ -329,6 +343,7 @@ export const useUIStore = defineStore('ui', () => {
       placeholder: '••••',
       type: 'password',
       value: '',
+      opciones: [],
       onOk: async (v: string) => {
         const ok = await verificarPin(v, configStore.cfg.pin);
         if (ok) {

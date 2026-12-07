@@ -36,7 +36,7 @@ flowchart TB
         SYNC[Motor de sync\n(src/sync/)]
         OTA[OTA autoalojada\n(src/sync/ota.ts)]
     end
-    UI --> DB[(TiendaProDB — Dexie/IndexedDB, v16)]
+    UI --> DB[(TiendaProDB — Dexie/IndexedDB, v17)]
     UI --> SW
     SYNC --> DB
     SYNC -->|HTTPS + Auth| SUP[(Supabase: backend)]
@@ -74,7 +74,6 @@ flowchart TB
 | `/fiados`           | `FiadosView.vue`          | Ventas a crédito y abonos                                  |
 | `/clientes`         | `ClientesView.vue`        | Directorio de deudores (solo quienes deben o han debido)   |
 | `/clientes/:id`     | `ClientesView.vue`        | Detalle de un cliente                                      |
-| `/devoluciones`     | `DevolucionesView.vue`    | Devoluciones de cliente (solo el jefe, ADR-0007)           |
 | `/reposicion`       | `ReposicionView.vue`      | Sugerencia de reposición con borrador de pedido            |
 
 La barra inferior muestra Inicio, Ventas, Compras e Inventario; el resto vive en `SheetMas.vue` (botón **Más**): Fiados, Caja, Resúmenes, Turnos y empleados, Compartir por WiFi, Nube y cuenta, Ajustes. La sección Productos ya no existe como ruta: su formulario, lista, búsqueda y filtros viven en Inventario (`InventarioView.vue`). La vieja ruta `/socios` redirige a `/caja`; las vistas de Gastos y Reportes desaparecieron en el Hito 3 (2026-12-06): los gastos, la merma y el arqueo viven en Caja (`CajaView.vue`, con `GastoForm.vue` y `MermaAjuste.vue`), el cuadre y el Libro Diario en Resúmenes, y los turnos en su propia sección (desactivados, ADR-0011). La sección «Equipo» (cuentas jefe/empleados, ADR-0009) está en implementación y aún no tiene ruta.

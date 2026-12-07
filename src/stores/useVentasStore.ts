@@ -14,7 +14,6 @@ import { crearEnPeriodo, fechaLocal, ordenarPorFecha } from '../utils/fecha';
 import { assertFechaEnPeriodoActual } from '../utils/periodo';
 import { programarRegeneracionAsientos } from '../services/libroDiario';
 import { aplicarLotesEnBD, gananciaItem as gananciaItemFIFO } from '../services/fifo';
-import { estadoDevolucionDe } from '../services/devoluciones';
 import {
   ventasDeEmpleado as filtrarVentasPorVendedor,
   ventasDelDiaDe as filtrarVentasDelDia,
@@ -25,6 +24,27 @@ import { useProductosStore } from './useProductosStore';
 import { useConfigStore } from './useConfigStore';
 import { useUIStore } from './useUIStore';
 import { crearCargaPerezosa } from './cargaPerezosa';
+
+/**
+ * Motivos sugeridos al anular una venta (chips del prompt, VentasView):
+ * tocar uno rellena el campo; el campo libre sigue existiendo y el
+ * motivo que se guarde es el que alimenta el reporte de anulaciones
+ * de Resúmenes. La lista sale de los motivos que ya se usaban
+ * («Cliente se arrepintió» es el del placeholder y el más usado en
+ * tests; «Error de precio» y «Producto dañado» también aparecen en
+ * tests; «Error de registro» es la opción de MermaAjuste y la
+ * decisión M4) más «Devolución del cliente»: desde que la sección
+ * Devoluciones se eliminó (2026-12-07, orden de Alain), devolver ES
+ * anular con ese motivo, y así el informe distingue las devoluciones
+ * de los errores.
+ */
+export const MOTIVOS_ANULACION = [
+  'Devolución del cliente',
+  'Cliente se arrepintió',
+  'Error de registro',
+  'Error de precio',
+  'Producto dañado',
+] as const;
 
 export const useVentasStore = defineStore('ventas', () => {
   // ===== ESTORES DEPENDIENTES =====
@@ -636,39 +656,6 @@ export const useVentasStore = defineStore('ventas', () => {
     }
   }
 
-  /**
-   * Marca una venta como devuelta total/parcial (#1, mercado 2, lote N3).
-   *
-   * Es la ÚNICA función de devoluciones que vive en este store (el resto
-   * está en services/devoluciones.ts): suma `cantidadDevuelta` en los
-   * ítems indicados y recalcula `estadoDevolucion` desde los ítems. Se
-   * puede llamar dentro de la transacción de registrarDevolucion (P()
-   * se une a la transacción exterior si su alcance la cubre, como en
-   * anularVenta) o sola. El total y la ganancia de la venta NO cambian:
-   * la devolución revierte el ingreso y el costo con sus propios
-   * asientos en el libro diario.
-   */
-  async function marcarVentaDevuelta(ventaId: string, incrementos: { indice: number; cantidad: number }[]) {
-    const vDB = await db.ventas.get(ventaId);
-    if (!vDB) throw new Error('La venta ya no existe');
-    const items = vDB.items.map((it, idx) => {
-      const inc = incrementos.find((x) => x.indice === idx);
-      if (!inc) return it;
-      return { ...it, cantidadDevuelta: n(it.cantidadDevuelta || 0) + n(inc.cantidad) };
-    });
-    const actualizada: Venta = { ...vDB, items };
-    const estado = estadoDevolucionDe(actualizada);
-    await P(db.ventas, estado ? { ...actualizada, estadoDevolucion: estado } : { ...actualizada });
-    // El estado en memoria se refresca con el cargarVentas que corre
-    // tras la transacción de la devolución; si se llama sola, recargar.
-    const enMemoria = ventas.value.find((x) => x.id === ventaId);
-    if (enMemoria) {
-      enMemoria.items = items;
-      if (estado) enMemoria.estadoDevolucion = estado;
-    }
-    return estado;
-  }
-
   // ===== EXPORTS =====
   return {
     ventas,
@@ -705,7 +692,6 @@ export const useVentasStore = defineStore('ventas', () => {
     asegurarVentas: cargaVentas.asegurar,
     anularVenta,
     anularProductoEnVenta,
-    marcarVentaDevuelta,
   };
 });
 

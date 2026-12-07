@@ -50,7 +50,6 @@ const TABLAS = [
   'config',
   'fiados',
   'clientes',
-  'devoluciones',
   'turnos',
 ];
 

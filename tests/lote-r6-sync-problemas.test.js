@@ -568,23 +568,23 @@ describe('W-P7: validarEsquema reutiliza validarFilaRemota', () => {
 });
 
 describe('W-P8: respaldo de versión futura', () => {
-  it('VERSION_RESPALDO es la versión actual del esquema (v16)', () => {
-    expect(VERSION_RESPALDO).toBe(16);
+  it('VERSION_RESPALDO es la versión actual del esquema (v17)', () => {
+    expect(VERSION_RESPALDO).toBe(17);
   });
 
   it('rechaza versión futura y acepta la actual', () => {
-    const futuro = validarEsquema({ productos: [{ id: 'p1', nombre: 'X' }], version: 17 });
+    const futuro = validarEsquema({ productos: [{ id: 'p1', nombre: 'X' }], version: 18 });
     expect(futuro.ok).toBe(false);
     expect(futuro.errores.join(' ')).toMatch(/versión futura/);
-    expect(futuro.errores.join(' ')).toMatch(/v17/);
+    expect(futuro.errores.join(' ')).toMatch(/v18/);
+    expect(validarEsquema({ productos: [{ id: 'p1', nombre: 'X' }], version: 17 }).ok).toBe(true);
     expect(validarEsquema({ productos: [{ id: 'p1', nombre: 'X' }], version: 16 }).ok).toBe(true);
-    expect(validarEsquema({ productos: [{ id: 'p1', nombre: 'X' }], version: 15 }).ok).toBe(true);
   });
 
-  it('RESPALDOS.md dice v16 (y SEGURIDAD.md también)', () => {
-    expect(readFileSync('docs/RESPALDOS.md', 'utf8')).toContain('versión 16');
+  it('RESPALDOS.md dice v17 (y SEGURIDAD.md también)', () => {
+    expect(readFileSync('docs/RESPALDOS.md', 'utf8')).toContain('versión 17');
     expect(readFileSync('docs/RESPALDOS.md', 'utf8')).not.toContain('versión 11');
-    expect(readFileSync('docs/SEGURIDAD.md', 'utf8')).toContain('formato v16');
+    expect(readFileSync('docs/SEGURIDAD.md', 'utf8')).toContain('formato v17');
   });
 });
 

@@ -48,13 +48,6 @@ const routes = [
     props: { varianteEmpleado: true },
   },
   { path: '/clientes', name: 'clientes', sensitive: false, component: () => import('../views/ClientesView.vue') },
-  // #1 (mercado 2, lote N3): devoluciones de cliente.
-  {
-    path: '/devoluciones',
-    name: 'devoluciones',
-    sensitive: false,
-    component: () => import('../views/DevolucionesView.vue'),
-  },
   {
     path: '/clientes/:id',
     name: 'clientes-detalle',
@@ -79,7 +72,7 @@ const router = createRouter({
 /**
  * Modo empleado: solo se puede vender. Cualquier navegación a otra
  * sección (Dashboard, Compras, Inventario, Caja, Turnos y empleados,
- * Resúmenes, Fiados, Clientes, Devoluciones, Equipo) se desvía a Ventas. Es el respaldo del bloqueo visual
+ * Resúmenes, Fiados, Clientes, Equipo) se desvía a Ventas. Es el respaldo del bloqueo visual
  * (BottomNav y header ocultan el resto): aunque se llegue por un enlace
  * profundo, un gesto o la búsqueda global, la ruta no se abre.
  *

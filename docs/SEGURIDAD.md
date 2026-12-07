@@ -69,7 +69,7 @@ Límites que hay que conocer:
 | ------------------------ | ------------------------------------------------------------------------- | ------------------------------------------- |
 | **Nube (Supabase)**      | Las 21 tablas sincronizables (ver [SINCRONIZACION.md](SINCRONIZACION.md)) | Solo si entras con tu cuenta y sincronizas  |
 | **Otro teléfono (WiFi)** | Las mismas 21 tablas                                                      | Solo cuando tú inicias «Compartir por WiFi» |
-| **Archivo de respaldo**  | Todos los datos (formato v16)                                             | Solo cuando tú exportas                     |
+| **Archivo de respaldo**  | Todos los datos (formato v17)                                             | Solo cuando tú exportas                     |
 | **Google**               | Tu correo electrónico, solo para confirmar quién eres                     | Solo al entrar con Google                   |
 
 Lo que **nunca** sale del teléfono:

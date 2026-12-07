@@ -25,7 +25,6 @@
  *   `fiados` igual (solo FiadosView y el aviso de vencido).
  *   `asientos` tampoco se carga al arrancar: ResumenesView ya lo leía en su
  *   `onMounted`, y sigue igual.
- *   `devoluciones` igual (solo DevolucionesView, #1 mercado 2).
  *
  * C-P1 (lote r14): este módulo NO importa ningún store estáticamente.
  * Antes importaba 12 stores y 3 stores lo importaban a él, cerrando 7
@@ -140,11 +139,6 @@ const REGISTRO: Record<string, () => Promise<EntradaRecarga>> = {
     const s = useClientesStore();
     return { cargar: () => s.cargarClientes(), asegurar: () => s.asegurarClientes() };
   },
-  devoluciones: async () => {
-    const { useDevolucionesStore } = await import('./useDevolucionesStore');
-    const s = useDevolucionesStore();
-    return { cargar: () => s.cargarDevoluciones(), asegurar: () => s.asegurarDevoluciones() };
-  },
   // El libro diario se reconstruye completo desde las tablas fuente
   // (red de seguridad). Quien conoce el ref que cambió usa
   // recargarStoresRefs() y regenera solo sus asientos (P2-B, 4.4).
@@ -157,7 +151,7 @@ const REGISTRO: Record<string, () => Promise<EntradaRecarga>> = {
 /**
  * Recarga solo los stores cuyas tablas cambiaron.
  * @param {...string} tables nombres de tabla: ventas, lotes, compras, productos,
- *   ajustes, cierres, capital, socios, distribuciones, retiros, gastos, movCaja, arqueos, turnos, fiados, clientes, devoluciones
+ *   ajustes, cierres, capital, socios, distribuciones, retiros, gastos, movCaja, arqueos, turnos, fiados, clientes
  */
 export async function recargarStores(...tables: string[]) {
   await Promise.all(
@@ -201,7 +195,6 @@ export function recargarTodoStores() {
     'turnos',
     'fiados',
     'clientes',
-    'devoluciones',
     'asientos'
   );
 }

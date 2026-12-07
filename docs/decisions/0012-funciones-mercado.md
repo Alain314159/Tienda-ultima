@@ -1,5 +1,11 @@
 # ADR-0012: Funciones de mercado (decisiones 2026-12-06/07)
 
+> **Nota 2026-12-07:** la parte de devoluciones de este ADR quedó
+> retirada con ADR-0007: Alain ordenó eliminar la sección Devoluciones
+> por innecesaria (anular en Ventas ya hace lo mismo) y devolver ahora
+> es anular con el motivo «Devolución del cliente». El resto de las
+> decisiones de este ADR sigue vigente.
+
 > **Lector:** quien mantiene la app o su asistente de IA. ·
 > **Tipo:** explicación · **Versión de la app:** la vigente en `package.json` ·
 > **Última revisión:** 2026-12-07 · **Estado:** aceptada (parcialmente implementada)
@@ -71,7 +77,7 @@ de negocio: **sin perecederos; sí mayorista; solo efectivo**.
   crear producto desde búsqueda (E19), cobranza por WhatsApp (#2),
   límite de crédito (#5), recibo de abono (#8), venta por peso,
   motivo de anulación, favoritos/más vendidos (N1), devoluciones
-  solo jefe y conteo de billetes (N3, ADR-0007), sugerencia de
+  solo jefe (eliminadas 2026-12-07, ver nota arriba) y conteo de billetes (N3, ADR-0007), sugerencia de
   reposición con borrador de pedido.
 - Pendiente de verificar: integración del recibo digital (#4,
   worktree m3) y sincronización del directorio de clientes.

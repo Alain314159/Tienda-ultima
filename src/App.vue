@@ -357,6 +357,7 @@
       :placeholder="ui.prompt.placeholder"
       :type="ui.prompt.type"
       :value="ui.prompt.value"
+      :opciones="ui.prompt.opciones"
       @update:value="ui.prompt.value = $event"
       @ok="ui.okPrompt"
       @cancelar="ui.cancelPrompt"

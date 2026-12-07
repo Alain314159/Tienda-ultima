@@ -12,37 +12,37 @@ repartida en varios archivos; nunca en un solo documento.
 
 ## Para quien usa la app
 
-| Documento | Tipo | Qué cubre |
-| --- | --- | --- |
-| [COMO-EMPEZAR.md](COMO-EMPEZAR.md) | Tutorial | De cero a la app corriendo (clonar, instalar, dev, build, preview). |
-| [MANUAL-USUARIO.md](MANUAL-USUARIO.md) | Guía | Guía de uso por módulo: ventas con FIFO, compras, productos e inventario, caja y arqueos, socios y repartos, gastos, contabilidad, reportes, dashboard, ajustes y búsqueda global. |
-| [SINCRONIZACION.md](SINCRONIZACION.md) | Guía | Sincronización en la nube con Supabase (entrar con Google) y por WiFi directo entre dos teléfonos: qué viaja, cómo se resuelven los conflictos y las limitaciones. |
-| [RESPALDOS.md](RESPALDOS.md) | Guía | Autosave, exportar e importar respaldos (planos y cifrados), qué incluye cada formato y cómo restaurar. |
-| [SEGURIDAD.md](SEGURIDAD.md) | Referencia | PIN, cifrado de respaldos, qué datos salen del teléfono y cuáles no, permisos. |
-| [INSTALACION.md](INSTALACION.md) | Guía | Instalar la app como PWA desde el navegador o como APK en Android. |
-| [PREGUNTAS-FRECUENTES.md](PREGUNTAS-FRECUENTES.md) | Guía | Problemas comunes y sus soluciones. |
-| [SOLUCION-PROBLEMAS.md](SOLUCION-PROBLEMAS.md) | Guía | Síntoma → causa → arreglo, por área (ventas, sync, respaldos, reportes, instalación). |
-| [ACTUALIZACIONES.md](ACTUALIZACIONES.md) | Guía | Cómo se actualiza la app: PWA sola al recargar, APK por reinstalación manual desde GitHub Releases (Capgo eliminado el 2026-12-03). |
+| Documento                                          | Tipo       | Qué cubre                                                                                                                                                                          |
+| -------------------------------------------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [COMO-EMPEZAR.md](COMO-EMPEZAR.md)                 | Tutorial   | De cero a la app corriendo (clonar, instalar, dev, build, preview).                                                                                                                |
+| [MANUAL-USUARIO.md](MANUAL-USUARIO.md)             | Guía       | Guía de uso por módulo: ventas con FIFO, compras, productos e inventario, caja y arqueos, socios y repartos, gastos, contabilidad, reportes, dashboard, ajustes y búsqueda global. |
+| [SINCRONIZACION.md](SINCRONIZACION.md)             | Guía       | Sincronización en la nube con Supabase (entrar con Google) y por WiFi directo entre dos teléfonos: qué viaja, cómo se resuelven los conflictos y las limitaciones.                 |
+| [RESPALDOS.md](RESPALDOS.md)                       | Guía       | Autosave, exportar e importar respaldos (planos y cifrados), qué incluye cada formato y cómo restaurar.                                                                            |
+| [SEGURIDAD.md](SEGURIDAD.md)                       | Referencia | PIN, cifrado de respaldos, qué datos salen del teléfono y cuáles no, permisos.                                                                                                     |
+| [INSTALACION.md](INSTALACION.md)                   | Guía       | Instalar la app como PWA desde el navegador o como APK en Android.                                                                                                                 |
+| [PREGUNTAS-FRECUENTES.md](PREGUNTAS-FRECUENTES.md) | Guía       | Problemas comunes y sus soluciones.                                                                                                                                                |
+| [SOLUCION-PROBLEMAS.md](SOLUCION-PROBLEMAS.md)     | Guía       | Síntoma → causa → arreglo, por área (ventas, sync, respaldos, reportes, instalación).                                                                                              |
+| [ACTUALIZACIONES.md](ACTUALIZACIONES.md)           | Guía       | Cómo se actualiza la app: PWA sola al recargar, APK por reinstalación manual desde GitHub Releases (Capgo eliminado el 2026-12-03).                                                |
 
 ## Para quien desarrolla la app
 
-| Documento | Tipo | Qué cubre |
-| --- | --- | --- |
-| [DESARROLLO.md](DESARROLLO.md) | Guía | Flujo de trabajo, estructura de carpetas, FIFO, CI/CD y nube. Las tablas viven en `MODELO-DATOS.md`, los scripts en `CONFIGURACION.md` y los tests en `PRUEBAS.md`. |
-| [CONFIGURACION.md](CONFIGURACION.md) | Referencia | Scripts de npm, variables de entorno, manifiesto PWA y Capacitor. |
-| [CAPACITOR.md](CAPACITOR.md) | Referencia | Todo lo nativo de Android: plugins, configuración, conectividad, arranque y suspensión, permisos, cómo construir el APK y cómo probarlo en un teléfono real. |
-| [DEPENDENCIAS.md](DEPENDENCIAS.md) | Referencia | Regla de versionado (exactas en runtime, `^` en tooling), parches y vigilancia de dependencias (npm audit). |
-| [PRUEBAS.md](PRUEBAS.md) | Guía | Suites de tests, calidad y checklist manual de PWA. |
-| [ARQUITECTURA.md](ARQUITECTURA.md) | Explicación | Mapa general C4 (contexto y contenedores, diagramas Mermaid) y flujo de un dato de punta a punta. |
-| [MODELO-DATOS.md](MODELO-DATOS.md) | Referencia | **Canónico:** esquema IndexedDB por tabla (clave e índices), historial de migraciones v1–v16 y qué pasa si se borra la BD. |
-| [PLAN-CUENTAS-Y-SINCRONIZACION.md](PLAN-CUENTAS-Y-SINCRONIZACION.md) | Explicación | Plan de cuentas, sincronización y compartición por WiFi (noviembre 2026): decisiones, riesgos y estado de la implementación. |
-| [GUIA-CONECTAR-GOOGLE.md](GUIA-CONECTAR-GOOGLE.md) | Guía | Pasos para conectar el inicio de sesión con Google al proyecto de Supabase (único paso manual del dueño de la cuenta). |
-| [RUEDAS-REINVENTADAS.md](RUEDAS-REINVENTADAS.md) | Explicación | Inventario de decisiones de diseño: qué se implementó a mano y por qué, y qué librerías se usan para el resto. |
-| [MEJORAS-PENDIENTES.md](MEJORAS-PENDIENTES.md) | Explicación | Trabajo pendiente (roadmap de facto): hecho, en curso y pendiente, con fecha y motivo. |
-| [decisions/README.md](decisions/README.md) | Explicación | Índice de ADR (decisiones de arquitectura, formato Nygard). |
-| [AUDITORIA-2026-10.md](AUDITORIA-2026-10.md) y [AUDITORIA-2026-11.md](AUDITORIA-2026-11.md) | Referencia | Informes de auditoría de seguridad y calidad de octubre y noviembre de 2026. |
-| [AUDITORIA-DOCUMENTACION-2026-11-28.md](AUDITORIA-DOCUMENTACION-2026-11-28.md) | Referencia | Auditoría de la documentación contra la checklist de buenas prácticas (68 ítems). |
-| [PLAN-MIGRACION.md](PLAN-MIGRACION.md) | Referencia | Plan de migración histórico (octubre 2026). Documento de referencia: la migración ya se ejecutó. |
+| Documento                                                                                   | Tipo        | Qué cubre                                                                                                                                                           |
+| ------------------------------------------------------------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [DESARROLLO.md](DESARROLLO.md)                                                              | Guía        | Flujo de trabajo, estructura de carpetas, FIFO, CI/CD y nube. Las tablas viven en `MODELO-DATOS.md`, los scripts en `CONFIGURACION.md` y los tests en `PRUEBAS.md`. |
+| [CONFIGURACION.md](CONFIGURACION.md)                                                        | Referencia  | Scripts de npm, variables de entorno, manifiesto PWA y Capacitor.                                                                                                   |
+| [CAPACITOR.md](CAPACITOR.md)                                                                | Referencia  | Todo lo nativo de Android: plugins, configuración, conectividad, arranque y suspensión, permisos, cómo construir el APK y cómo probarlo en un teléfono real.        |
+| [DEPENDENCIAS.md](DEPENDENCIAS.md)                                                          | Referencia  | Regla de versionado (exactas en runtime, `^` en tooling), parches y vigilancia de dependencias (npm audit).                                                         |
+| [PRUEBAS.md](PRUEBAS.md)                                                                    | Guía        | Suites de tests, calidad y checklist manual de PWA.                                                                                                                 |
+| [ARQUITECTURA.md](ARQUITECTURA.md)                                                          | Explicación | Mapa general C4 (contexto y contenedores, diagramas Mermaid) y flujo de un dato de punta a punta.                                                                   |
+| [MODELO-DATOS.md](MODELO-DATOS.md)                                                          | Referencia  | **Canónico:** esquema IndexedDB por tabla (clave e índices), historial de migraciones v1–v17 y qué pasa si se borra la BD.                                          |
+| [PLAN-CUENTAS-Y-SINCRONIZACION.md](PLAN-CUENTAS-Y-SINCRONIZACION.md)                        | Explicación | Plan de cuentas, sincronización y compartición por WiFi (noviembre 2026): decisiones, riesgos y estado de la implementación.                                        |
+| [GUIA-CONECTAR-GOOGLE.md](GUIA-CONECTAR-GOOGLE.md)                                          | Guía        | Pasos para conectar el inicio de sesión con Google al proyecto de Supabase (único paso manual del dueño de la cuenta).                                              |
+| [RUEDAS-REINVENTADAS.md](RUEDAS-REINVENTADAS.md)                                            | Explicación | Inventario de decisiones de diseño: qué se implementó a mano y por qué, y qué librerías se usan para el resto.                                                      |
+| [MEJORAS-PENDIENTES.md](MEJORAS-PENDIENTES.md)                                              | Explicación | Trabajo pendiente (roadmap de facto): hecho, en curso y pendiente, con fecha y motivo.                                                                              |
+| [decisions/README.md](decisions/README.md)                                                  | Explicación | Índice de ADR (decisiones de arquitectura, formato Nygard).                                                                                                         |
+| [AUDITORIA-2026-10.md](AUDITORIA-2026-10.md) y [AUDITORIA-2026-11.md](AUDITORIA-2026-11.md) | Referencia  | Informes de auditoría de seguridad y calidad de octubre y noviembre de 2026.                                                                                        |
+| [AUDITORIA-DOCUMENTACION-2026-11-28.md](AUDITORIA-DOCUMENTACION-2026-11-28.md)              | Referencia  | Auditoría de la documentación contra la checklist de buenas prácticas (68 ítems).                                                                                   |
+| [PLAN-MIGRACION.md](PLAN-MIGRACION.md)                                                      | Referencia  | Plan de migración histórico (octubre 2026). Documento de referencia: la migración ya se ejecutó.                                                                    |
 
 ## Navegación rápida de la app
 
