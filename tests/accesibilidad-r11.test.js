@@ -453,6 +453,13 @@ describe('A-E4: boton ⋯ por fila abre el sheet Editar/Archivar', () => {
     }
     // El boton es hermano del inv-head, no un interactivo anidado dentro.
     expect(w.find('.inv-head button').exists()).toBe(false);
+    // Hallazgo de la verificacion E2E (axe label-content-name-mismatch):
+    // el inv-head llevaba aria-label="Ver lotes de X" pero su texto
+    // visible (stock, precio, valor) no estaba en ese nombre (WCAG 2.5.3).
+    // Sin aria-label, el nombre accesible es el contenido visible y
+    // aria-expanded sigue indicando que se expande.
+    expect(w.find('.inv-head').attributes('aria-label')).toBeUndefined();
+    expect(w.find('.inv-head').attributes('aria-expanded')).toBeDefined();
     w.unmount();
   });
 

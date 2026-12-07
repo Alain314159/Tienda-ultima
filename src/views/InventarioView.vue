@@ -215,7 +215,6 @@
             role="button"
             tabindex="0"
             :aria-expanded="!!invExpandido[g.id]"
-            :aria-label="'Ver lotes de ' + g.nombre"
             @click="clickGrupo(g)"
             @keydown="teclaActiva($event, () => (invExpandido[g.id] = !invExpandido[g.id]))"
             @pointerdown="lpInicio($event, g)"
