@@ -40,3 +40,35 @@ export function crearCargaPerezosa(cargar: () => Promise<void>): CargaPerezosa {
 
   return { cargado, asegurar, marcarCargado };
 }
+
+/**
+ * Registro de cargas perezosas por tabla (C-M9, lote r16).
+ *
+ * Antes cada tabla declaraba 3 miembros en el return del store
+ * (`cargarX` / `Xcargado` / `asegurarX`): solo `useCapitalStore`
+ * retornaba 12 miembros solo para la carga de sus 4 tablas. Ahora un
+ * store declara sus tablas en un solo objeto y expone `cargas`:
+ *
+ *   const cargas = crearRegistroCargas({ capital: cargarCapital, retiros: cargarRetiros });
+ *   // uso: cargas.capital.asegurar() · cargas.capital.cargado · cargas.capital.cargar()
+ *   // (Pinia desenvuelve el ref anidado: el consumidor lee `cargado`
+ *   // como booleano, sin `.value`; dentro del store sigue siendo un Ref).
+ *
+ * El contrato es el mismo que `crearCargaPerezosa` (la carga que falla
+ * NO marca la tabla como cargada; las llamadas concurrentes a
+ * `asegurar` comparten la misma promesa). Los stores que aún no se
+ * tocan conservan sus 3 miembros por tabla; migran a `cargas` cuando
+ * se toquen (ver `docs/ARQUITECTURA.md`).
+ */
+export type RegistroCargas<T extends Record<string, () => Promise<void>>> = {
+  [K in keyof T]: CargaPerezosa & { cargar: T[K] };
+};
+
+export function crearRegistroCargas<T extends Record<string, () => Promise<void>>>(cargadores: T): RegistroCargas<T> {
+  const registro = {} as RegistroCargas<T>;
+  for (const nombre of Object.keys(cargadores) as (keyof T)[]) {
+    const cargar = cargadores[nombre];
+    registro[nombre] = { ...crearCargaPerezosa(cargar), cargar };
+  }
+  return registro;
+}

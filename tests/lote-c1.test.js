@@ -23,6 +23,7 @@ import { toast } from 'vue-sonner';
 
 import { db } from '../src/db';
 import { useCapitalStore, esAporteSinAsignar } from '../src/stores/useCapitalStore';
+import { useSociosStore } from '../src/stores/useSociosStore';
 import { useCajaStore } from '../src/stores/useCajaStore';
 import { useCierresStore } from '../src/stores/useCierresStore';
 import { useVentasStore } from '../src/stores/useVentasStore';
@@ -106,7 +107,8 @@ describe('E2: el retiro no puede dejar la caja en negativo', () => {
     config.cfg.periodoInicio = INI;
     useVentasStore().ventas = [ventaFiada];
     const capital = useCapitalStore();
-    await Promise.all([capital.cargarCapital(), capital.cargarRetiros(), capital.cargarSocios()]);
+    const socios = useSociosStore();
+    await Promise.all([capital.cargarCapital(), capital.cargarRetiros(), socios.cargarSocios()]);
     return capital;
   }
 
@@ -135,9 +137,9 @@ describe('E2: el retiro no puede dejar la caja en negativo', () => {
     // ...pero otra pestaña compró 450 en efectivo directo en la BD
     await db.compras.put({ id: 'c_ext', fecha: HACE(0), productoId: 'p_1', total: 450, anulada: false });
 
-    await expect(
-      capital.registrarRetiro({ monto: '200', concepto: 'ataque', tipo: 'ganancia' })
-    ).rejects.toThrow(/Caja insuficiente/);
+    await expect(capital.registrarRetiro({ monto: '200', concepto: 'ataque', tipo: 'ganancia' })).rejects.toThrow(
+      /Caja insuficiente/
+    );
     expect(await db.retiros.count()).toBe(0);
   });
 });
@@ -165,21 +167,22 @@ describe('E2: el reparto no puede dejar la caja en negativo', () => {
     config.cfg.periodoInicio = INI;
     useVentasStore().ventas = [ventaFiada];
     const capital = useCapitalStore();
-    await capital.cargarSocios();
-    return capital;
+    const socios = useSociosStore();
+    await socios.cargarSocios();
+    return { capital, socios };
   }
 
   it('reparto mayor que la caja se rechaza aunque haya ganancia disponible', async () => {
-    const capital = await sembrarSociosYGananciaFiada();
+    const { capital, socios } = await sembrarSociosYGananciaFiada();
     expect(capital.gananciaDisponible).toBe(500);
-    await expect(capital.registrarReparto(200, 'reparto mayor que caja')).rejects.toThrow(/Caja insuficiente/);
+    await expect(socios.registrarReparto(200, 'reparto mayor que caja')).rejects.toThrow(/Caja insuficiente/);
     expect(await db.distribuciones.count()).toBe(0);
     expect(await db.retiros.count()).toBe(0);
   });
 
   it('reparto dentro de la caja sigue funcionando', async () => {
-    const capital = await sembrarSociosYGananciaFiada();
-    expect(await capital.registrarReparto(80, 'reparto legítimo')).toBe(2);
+    const { socios } = await sembrarSociosYGananciaFiada();
+    expect(await socios.registrarReparto(80, 'reparto legítimo')).toBe(2);
     const dists = await db.distribuciones.toArray();
     expect(dists).toHaveLength(2);
     expect(dists.reduce((s, d) => s + d.monto, 0)).toBe(80);
@@ -197,10 +200,11 @@ describe('E9: crear socio con aporte inicial regenera el libro', () => {
     config.cfg.capitalInicial = 1000;
     await db.config.put({ key: 'cfg', value: { capitalInicial: 1000, periodoInicio: PERIODO_INI } });
     const capital = useCapitalStore();
+    const socios = useSociosStore();
     await Promise.all([
       capital.cargarCapital(),
-      capital.cargarSocios(),
-      capital.cargarDistribuciones(),
+      socios.cargarSocios(),
+      socios.cargarDistribuciones(),
       capital.cargarRetiros(),
     ]);
 
@@ -213,7 +217,7 @@ describe('E9: crear socio con aporte inicial regenera el libro', () => {
       .filter((b) => b.text().includes('Agregar socio'))[0]
       .trigger('click');
 
-    await esperar(() => useCapitalStore().socios.length === 1);
+    await esperar(() => useSociosStore().socios.length === 1);
     const socio = (await db.socios.toArray())[0];
     expect(socio.aporte).toBe(500);
 
@@ -491,11 +495,12 @@ describe('P3: el reparto suma exactamente el monto (100/3)', () => {
       { id: 'sC', nombre: 'Celia', porcentaje: 33.3333, aporte: 0, activo: true, fecha: hoy },
     ]);
     const capital = useCapitalStore();
+    const socios = useSociosStore();
     await useCierresStore().cargarCierres();
-    await capital.cargarSocios();
+    await socios.cargarSocios();
     await capital.cargarRetiros();
 
-    expect(await capital.registrarReparto(100, 'cien entre tres')).toBe(3);
+    expect(await socios.registrarReparto(100, 'cien entre tres')).toBe(3);
     const dists = await db.distribuciones.toArray();
     expect(dists).toHaveLength(3);
     expect(dists.every((d) => d.monto > 0)).toBe(true);
@@ -514,11 +519,11 @@ describe('P4: eliminar socio no resucita su aporte como sin asignar', () => {
     await db.config.put({ key: 'cfg', value: { capitalInicial: 1000 } });
     useConfigStore().cfg.capitalInicial = 1000;
     await db.socios.put({ id: 'so_1', nombre: 'Ana', porcentaje: 50, aporte: 5000, activo: true });
-    const capital = useCapitalStore();
-    await capital.cargarSocios();
+    const socios = useSociosStore();
+    await socios.cargarSocios();
     expect(useCajaStore().saldoCaja).toBe(6000);
 
-    expect(await capital.eliminarSocio('so_1')).toBe(5000);
+    expect(await socios.eliminarSocio('so_1')).toBe(5000);
     expect(useCajaStore().saldoCaja).toBe(6000); // la caja no cambia
 
     const movs = await db.capital.toArray();

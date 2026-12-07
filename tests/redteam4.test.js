@@ -34,6 +34,7 @@ import { db } from '../src/db';
 import { m } from '../src/utils/numero';
 import { useBackupStore } from '../src/stores/useBackupStore';
 import { useCapitalStore } from '../src/stores/useCapitalStore';
+import { useSociosStore } from '../src/stores/useSociosStore';
 import { useCierresStore } from '../src/stores/useCierresStore';
 import { useConfigStore } from '../src/stores/useConfigStore';
 import { useVentasStore } from '../src/stores/useVentasStore';
@@ -164,7 +165,7 @@ describe('red-team 4: reparto contra snapshot viejo (#16)', () => {
       { id: 'sB', nombre: 'Beto', porcentaje: 50, aporte: 100, activo: true, fecha: hoy },
     ]);
     const capital = await sembrarGanancia1000();
-    await capital.cargarSocios();
+    await useSociosStore().cargarSocios();
     return capital;
   }
 
@@ -201,9 +202,9 @@ describe('red-team 4: reparto contra snapshot viejo (#16)', () => {
   });
 
   it('el reparto usa porcentajes FRESCOS de los socios', async () => {
-    const capital = await sembrarSocios();
+    await sembrarSocios();
     // El snapshot del store dice 50/50...
-    expect(capital.sumaPorcentajes).toBe(100);
+    expect(useSociosStore().sumaPorcentajes).toBe(100);
     // ...pero "OTRA PESTAÑA" editó a 60/40 en la BD
     await db.socios.put({ id: 'sB', nombre: 'Beto', porcentaje: 40, aporte: 100, activo: true });
     await db.socios.put({ id: 'sA', nombre: 'Ana', porcentaje: 60, aporte: 100, activo: true });

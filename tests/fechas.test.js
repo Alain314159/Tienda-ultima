@@ -34,6 +34,7 @@ import { db } from '../src/db';
 import { useConfigStore } from '../src/stores/useConfigStore';
 import { useVentasStore } from '../src/stores/useVentasStore';
 import { useCapitalStore } from '../src/stores/useCapitalStore';
+import { useSociosStore } from '../src/stores/useSociosStore';
 import { useCajaStore } from '../src/stores/useCajaStore';
 import { useLotesStore } from '../src/stores/useLotesStore';
 
@@ -218,23 +219,24 @@ describe('eliminarSocio conserva el aporte (caja intacta)', () => {
   it('crea el movimiento de capital y saldoCaja no cambia', async () => {
     const configStore = useConfigStore();
     const capitalStore = useCapitalStore();
+    const sociosStore = useSociosStore();
     const cajaStore = useCajaStore();
 
     configStore.cfg.capitalInicial = 1000;
     // regenerarAsientos lee la cfg de la BD, no del store: persistirla
     await db.config.put({ key: 'cfg', value: { capitalInicial: 1000 } });
     await db.socios.put({ id: 'so_1', nombre: 'Ana', porcentaje: 50, aporte: 5000, activo: true });
-    await capitalStore.cargarSocios();
+    await sociosStore.cargarSocios();
 
     // Caja con el aporte de Ana dentro
     const cajaAntes = cajaStore.saldoCaja;
     expect(cajaAntes).toBe(6000);
 
-    const aporteDevuelto = await capitalStore.eliminarSocio('so_1');
+    const aporteDevuelto = await sociosStore.eliminarSocio('so_1');
     expect(aporteDevuelto).toBe(5000);
 
     // El socio se fue, su dinero NO: mismo balance, mismo saldo de caja
-    expect(capitalStore.socios.length).toBe(0);
+    expect(sociosStore.socios.length).toBe(0);
     expect(capitalStore.capitalTotal).toBe(6000);
     expect(cajaStore.saldoCaja).toBe(6000);
 
@@ -255,19 +257,19 @@ describe('eliminarSocio conserva el aporte (caja intacta)', () => {
   });
 
   it('socio sin aporte se elimina limpio (sin movimiento espurio)', async () => {
-    const capitalStore = useCapitalStore();
+    const sociosStore = useSociosStore();
     await db.socios.put({ id: 'so_2', nombre: 'Beto', porcentaje: 10, aporte: 0, activo: true });
-    await capitalStore.cargarSocios();
+    await sociosStore.cargarSocios();
 
-    const aporte = await capitalStore.eliminarSocio('so_2');
+    const aporte = await sociosStore.eliminarSocio('so_2');
     expect(aporte).toBe(0);
     expect(await db.capital.count()).toBe(0);
-    expect(capitalStore.socios.length).toBe(0);
+    expect(sociosStore.socios.length).toBe(0);
   });
 
   it('socio inexistente lanza error', async () => {
-    const capitalStore = useCapitalStore();
-    await expect(capitalStore.eliminarSocio('no-existe')).rejects.toThrow(/no encontrado/i);
+    const sociosStore = useSociosStore();
+    await expect(sociosStore.eliminarSocio('no-existe')).rejects.toThrow(/no encontrado/i);
   });
 });
 

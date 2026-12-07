@@ -27,6 +27,7 @@ import { useLotesStore } from '../stores/useLotesStore';
 import { useProductosStore } from '../stores/useProductosStore';
 import { useCajaStore } from '../stores/useCajaStore';
 import { useCapitalStore } from '../stores/useCapitalStore';
+import { useSociosStore } from '../stores/useSociosStore';
 import { useCierresStore } from '../stores/useCierresStore';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
@@ -606,7 +607,7 @@ export function useCuadre() {
       // Gastos pagados con dinero fuera del cajón (transferencia, bolsillo):
       // explica la diferencia entre activos (caja + inventario) y patrimonio neto
       gastosFueraCaja: m(gastosStore.gastos.filter((g) => g.saleDeCaja === false).reduce((s, g) => s + n(g.monto), 0)),
-      socios: capitalStore.sociosActivos,
+      socios: useSociosStore().sociosActivos,
     });
     // En nativo el PDF se escribe en Documentos/ (la descarga blob del
     // WebView no funciona); en web el navegador lo descarga.

@@ -8,14 +8,12 @@ import { defineStore } from 'pinia';
 import { computed } from 'vue';
 import { esNativo } from '../services/platform';
 import { LocalNotifications } from '@capacitor/local-notifications';
-import { n, EPSILON_STOCK } from '../utils/numero';
+import { n } from '../utils/numero';
 import { hoyLocal, fechaLocal } from '../utils/fecha';
-import { vib } from '../utils/haptics';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
 import { useConfigStore } from './useConfigStore';
 import { useProductosStore } from './useProductosStore';
-import { useLotesStore } from './useLotesStore';
 import { useCajaStore } from './useCajaStore';
 import { useCierresStore } from './useCierresStore';
 import { useInsightsStore } from './useInsightsStore';
@@ -25,6 +23,11 @@ import { P } from '../utils/persistencia';
 import { Log } from '../services/logger';
 import { db } from '../db';
 import type { Producto } from '../types';
+import {
+  avisarStockBajo,
+  chequearAgotados as chequearAgotadosServicio,
+  notificarAgotado as notificarAgotadoServicio,
+} from '../services/alertasStock';
 import { inicioDiaLocal } from '../utils/fecha';
 
 export const useNotificacionesStore = defineStore('notificaciones', () => {
@@ -185,13 +188,8 @@ export const useNotificacionesStore = defineStore('notificaciones', () => {
     const hoy = hoyLocal();
     let cambio = false;
 
-    // 1. Stock bajo
-    const bajo = productosStore.productosAgotados.length + productosStore.productosBajoStock.length;
-    if (bajo > 0 && configStore.cfg.ultimaNotifStock !== hoy) {
-      enviarNotif('Stock bajo', bajo + ' producto(s) en alerta');
-      configStore.cfg.ultimaNotifStock = hoy;
-      cambio = true;
-    }
+    // 1. Stock bajo (C-M4: la regla vive en services/alertasStock).
+    if (await avisarStockBajo(enviarNotif)) cambio = true;
 
     // 2. Hora de arqueo
     if (configStore.cfg.horaArqueo) {
@@ -361,84 +359,15 @@ export const useNotificacionesStore = defineStore('notificaciones', () => {
     if (cambio) await configStore.guardarCfg();
   }
 
-  // ===== ALERTAS DE AGOTADOS =====
+  // ===== ALERTAS DE AGOTADOS (C-M4, lote r16) =====
+  // La lógica vive en services/alertasStock; aquí solo se cablea con
+  // el envío de este store para que la API no cambie.
   async function chequearAgotados() {
-    try {
-      const avisados = new Set(configStore.cfg.productosAvisados || []);
-      const nuevosAgotados: import('../types').Producto[] = [];
-      const recuperados: import('../types').Producto[] = [];
-
-      // REN-P3: `stockMap[p.id]` en vez de `stock(p.id)`: el chequeo
-      // recorre TODOS los productos activos y `stock()` escanea todos
-      // los lotes por producto (cada 5 min, en fondo). El umbral es el
-      // épsilon único de M3 (≤ 0,001 no es existencia): el mapa crudo
-      // puede traer polvo flotante (~1e-16) y un `> 0` exacto marcaría
-      // «recuperado» un producto en cero real.
-      const stocks = useLotesStore().stockMap;
-      productosStore.prodsActivos.forEach((p) => {
-        const stockActual = stocks[p.id] ?? 0;
-        const yaAvisado = avisados.has(p.id);
-
-        if (stockActual <= EPSILON_STOCK && !yaAvisado) {
-          avisados.add(p.id);
-          nuevosAgotados.push(p);
-        } else if (stockActual > EPSILON_STOCK && yaAvisado) {
-          avisados.delete(p.id);
-          recuperados.push(p);
-        }
-      });
-
-      if (nuevosAgotados.length === 0 && recuperados.length === 0) return;
-
-      configStore.cfg.productosAvisados = Array.from(avisados);
-      await configStore.guardarCfg();
-
-      for (const p of nuevosAgotados) {
-        try {
-          await notificarAgotado(p);
-        } catch (e) {
-          console.warn('notificarAgotado fallo', e);
-        }
-      }
-
-      if (recuperados.length > 0) {
-        toastMsg('✅ ' + recuperados.length + ' producto(s) volvieron al stock', TOAST.OK);
-      }
-    } catch (e) {
-      console.error('chequearAgotados', e);
-    }
+    return chequearAgotadosServicio(enviarNotif);
   }
 
   async function notificarAgotado(prod: Producto) {
-    const nombre = prod.nombre;
-
-    // 1. Notificacion del sistema (con timeout interno, nunca bloquea).
-    //    Guard por plataforma: en el WebView de Android no existe
-    //    window.Notification (la via nativa es LocalNotifications, que
-    //    enviarNotif elige solo) — sin este check los agotados JAMAS
-    //    notificaban en la app instalada.
-    if (esNativo() || ('Notification' in window && Notification.permission === 'granted')) {
-      await enviarNotif('⚠ Producto agotado', nombre + ' — quedó en 0');
-    }
-
-    // 2. Vibracion
-    try {
-      vib([200, 100, 200]);
-    } catch {
-      // Best-effort (P2-B, 4.6): sin vibración la notificación sigue
-      // llegando (toast + sonido); no hay nada que recuperar.
-    }
-
-    // 3. Toast con accion
-    try {
-      const texto = '⚠️ *AGOTADO:* ' + nombre + '\n\nYa no tenemos disponible este producto. Vuelve pronto.';
-      const urlWA = 'https://wa.me/?text=' + encodeURIComponent(texto);
-      toastMsg('⚠ ' + nombre + ' se agotó', TOAST.WARN, 'Avisar al grupo', () => {
-        window.open(urlWA, '_blank');
-      });
-    } catch (e) {
-      console.warn('chequearAgotados', e);
-    }
+    return notificarAgotadoServicio(prod, enviarNotif);
   }
 
   // ===== TIMERS =====

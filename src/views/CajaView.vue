@@ -572,7 +572,8 @@ import { fechaMs, ordenarPorFecha } from '../utils/fecha';
 import { genId } from '../utils/id';
 import { P, clean } from '../utils/persistencia';
 import { db } from '../db';
-import { useCapitalStore, esAporteSinAsignar, calcularMontosReparto } from '../stores/useCapitalStore';
+import { useCapitalStore, esAporteSinAsignar } from '../stores/useCapitalStore';
+import { useSociosStore, calcularMontosReparto } from '../stores/useSociosStore';
 import { useConfigStore } from '../stores/useConfigStore';
 import { useUIStore } from '../stores/useUIStore';
 import { useCajaStore } from '../stores/useCajaStore';
@@ -598,6 +599,7 @@ import { conteoVacio, limpiarConteo, type ConteoBilletes } from '../utils/billet
 const configStore = useConfigStore();
 const ui = useUIStore();
 const capitalStore = useCapitalStore();
+const sociosStore = useSociosStore();
 const cajaStore = useCajaStore();
 const cierresStore = useCierresStore();
 const ventasStore = useVentasStore();
@@ -631,10 +633,10 @@ onMounted(async () => {
   cargandoDistribuciones.value = true;
   try {
     await Promise.all([
-      capitalStore.asegurarCapital(),
-      capitalStore.asegurarRetiros(),
-      capitalStore.asegurarSocios(),
-      capitalStore.asegurarDistribuciones(),
+      capitalStore.cargas.capital.asegurar(),
+      capitalStore.cargas.retiros.asegurar(),
+      sociosStore.cargas.socios.asegurar(),
+      sociosStore.cargas.distribuciones.asegurar(),
       gastosStore.asegurarGastos(),
       cierresStore.asegurarCierres(),
       fiadosStore.asegurarFiados(),
@@ -656,10 +658,10 @@ onMounted(async () => {
 });
 
 // ===== GETTERS =====
-const socios = computed(() => capitalStore.socios);
-const sociosActivos = computed(() => capitalStore.sociosActivos);
-const sumaPorcentajes = computed(() => capitalStore.sumaPorcentajes);
-const totalDistribuido = computed(() => capitalStore.totalDistribuido);
+const socios = computed(() => sociosStore.socios);
+const sociosActivos = computed(() => sociosStore.sociosActivos);
+const sumaPorcentajes = computed(() => sociosStore.sumaPorcentajes);
+const totalDistribuido = computed(() => sociosStore.totalDistribuido);
 
 // P18 (HITO 3): búsqueda de socios por nombre.
 const busqSocios = ref('');
@@ -702,7 +704,7 @@ function totalAportesSocio(sid: string) {
 }
 
 function totalPorSocio(sid: string) {
-  return m(capitalStore.distribuciones.filter((d) => d.socioId === sid).reduce((s, x) => s + n(x.monto), 0));
+  return m(sociosStore.distribuciones.filter((d) => d.socioId === sid).reduce((s, x) => s + n(x.monto), 0));
 }
 
 // Aportes sin socio (previos al modulo de socios). Los aportes
@@ -717,7 +719,7 @@ function asignarAportesViejos() {
   if (!sid) return toastMsg('Elige un socio primero', TOAST.BAD);
   const sinAsignar = aportesSinSocio.value;
   if (!sinAsignar.length) return toastMsg('No hay aportes sin asignar', TOAST.WARN);
-  const socio = capitalStore.socios.find((x) => x.id === sid);
+  const socio = sociosStore.socios.find((x) => x.id === sid);
   if (!socio) return;
   const total = aportesSinSocioTotal.value;
   ui.confirmar({
@@ -757,7 +759,7 @@ async function guardarSocio() {
   const nombre = v.data.nombre;
   const pct = v.data.porcentaje;
   const aporte = v.data.aporte;
-  const dup = capitalStore.socios.find(
+  const dup = sociosStore.socios.find(
     (x) => (x.nombre || '').toLowerCase() === nombre.toLowerCase() && x.id !== f.editId
   );
   if (dup) return toastMsg('Ya existe ese socio', TOAST.BAD);
@@ -765,12 +767,12 @@ async function guardarSocio() {
   // crear ni al editar (el reparto ya exige exactamente 100% para
   // ejecutar; aquí se frena antes, al guardar el socio).
   const sumaTras = m(
-    capitalStore.sociosActivos.filter((x) => x.id !== f.editId).reduce((s, x) => s + n(x.porcentaje), 0) + pct
+    sociosStore.sociosActivos.filter((x) => x.id !== f.editId).reduce((s, x) => s + n(x.porcentaje), 0) + pct
   );
   if (sumaTras > 100.01)
     return toastMsg('Los porcentajes no pueden superar 100% (quedaría ' + sumaTras + '%)', TOAST.BAD);
   if (f.editId) {
-    const o = capitalStore.socios.find((x) => x.id === f.editId);
+    const o = sociosStore.socios.find((x) => x.id === f.editId);
     // El aporte inicial es un hecho contable (Caja↔Capital): editarlo movería
     // el saldo de caja sin que entre o salga un peso. Para ajustar capital
     // existe "Aporte adicional" (o un retiro de capital). El input está
@@ -805,7 +807,7 @@ async function guardarSocio() {
 }
 
 function editarSocio(id: string) {
-  const s = capitalStore.socios.find((x) => x.id === id);
+  const s = sociosStore.socios.find((x) => x.id === id);
   if (!s) return;
   socioForm.value = {
     editId: id,
@@ -817,7 +819,7 @@ function editarSocio(id: string) {
 }
 
 function eliminarSocio(id: string) {
-  const s = capitalStore.socios.find((x) => x.id === id);
+  const s = sociosStore.socios.find((x) => x.id === id);
   if (!s) return;
   const aporte = n(s.aporte);
   ui.confirmar({
@@ -833,7 +835,7 @@ function eliminarSocio(id: string) {
     onOk: async () => {
       try {
         // El store conserva el aporte como movimiento de capital (caja intacta)
-        await capitalStore.eliminarSocio(id);
+        await sociosStore.eliminarSocio(id);
         toastMsg('Socio eliminado');
       } catch (e) {
         toastMsg('Error: ' + (e instanceof Error ? e.message : String(e)), TOAST.BAD);
@@ -862,7 +864,7 @@ function repartirGanancia() {
   const monto = n(repartoForm.value.monto);
   const concepto = (repartoForm.value.concepto || '').trim() || 'Reparto de ganancia';
   // Pre-checks de UX contra el snapshot (feedback inmediato); la validación
-  // autoritativa con datos FRESCOS vive en capitalStore.registrarReparto
+  // autoritativa con datos FRESCOS vive en sociosStore.registrarReparto
   // DENTRO de la transacción (#16 red-team: otra pestaña podía editar
   // socios/retirar entre este check y la escritura)
   if (monto <= 0) return toastMsg('Monto inválido', TOAST.BAD);
@@ -873,7 +875,7 @@ function repartirGanancia() {
     return toastMsg('Los porcentajes deben sumar 100% (actual: ' + sumaPorcentajes.value + '%)', TOAST.BAD);
   ui.pedirPin(async () => {
     try {
-      await capitalStore.registrarReparto(monto, concepto);
+      await sociosStore.registrarReparto(monto, concepto);
       repartoForm.value = { monto: '', concepto: '' };
       toastMsg(`Repartido ${fmt(monto)}`);
     } catch (e) {
@@ -1048,7 +1050,7 @@ const filtroTipo = ref('Todos');
 
 const historialUnico = computed<ItemHistorial[]>(() => {
   const items: ItemHistorial[] = [];
-  for (const s of capitalStore.socios) {
+  for (const s of sociosStore.socios) {
     items.push({
       id: 'socio-' + s.id,
       tipo: 'Socio',
@@ -1061,7 +1063,7 @@ const historialUnico = computed<ItemHistorial[]>(() => {
     });
   }
   for (const x of capitalStore.capital) {
-    const socio = x.socioId ? capitalStore.socios.find((s) => s.id === x.socioId) : undefined;
+    const socio = x.socioId ? sociosStore.socios.find((s) => s.id === x.socioId) : undefined;
     items.push({
       id: 'aporte-' + x.id,
       tipo: 'Aporte',
@@ -1086,7 +1088,7 @@ const historialUnico = computed<ItemHistorial[]>(() => {
       refId: r.id,
     });
   }
-  for (const d of capitalStore.distribuciones) {
+  for (const d of sociosStore.distribuciones) {
     items.push({
       id: 'reparto-' + d.id,
       tipo: 'Reparto',

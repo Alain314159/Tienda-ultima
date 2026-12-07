@@ -93,22 +93,22 @@ const REGISTRO: Record<string, () => Promise<EntradaRecarga>> = {
   capital: async () => {
     const { useCapitalStore } = await import('./useCapitalStore');
     const s = useCapitalStore();
-    return { cargar: () => s.cargarCapital(), asegurar: () => s.asegurarCapital() };
+    return { cargar: () => s.cargas.capital.cargar(), asegurar: () => s.cargas.capital.asegurar() };
   },
   socios: async () => {
-    const { useCapitalStore } = await import('./useCapitalStore');
-    const s = useCapitalStore();
-    return { cargar: () => s.cargarSocios(), asegurar: () => s.asegurarSocios() };
+    const { useSociosStore } = await import('./useSociosStore');
+    const s = useSociosStore();
+    return { cargar: () => s.cargas.socios.cargar(), asegurar: () => s.cargas.socios.asegurar() };
   },
   distribuciones: async () => {
-    const { useCapitalStore } = await import('./useCapitalStore');
-    const s = useCapitalStore();
-    return { cargar: () => s.cargarDistribuciones(), asegurar: () => s.asegurarDistribuciones() };
+    const { useSociosStore } = await import('./useSociosStore');
+    const s = useSociosStore();
+    return { cargar: () => s.cargas.distribuciones.cargar(), asegurar: () => s.cargas.distribuciones.asegurar() };
   },
   retiros: async () => {
     const { useCapitalStore } = await import('./useCapitalStore');
     const s = useCapitalStore();
-    return { cargar: () => s.cargarRetiros(), asegurar: () => s.asegurarRetiros() };
+    return { cargar: () => s.cargas.retiros.cargar(), asegurar: () => s.cargas.retiros.asegurar() };
   },
   gastos: async () => {
     const { useGastosStore } = await import('./useGastosStore');

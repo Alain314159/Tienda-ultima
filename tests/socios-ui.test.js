@@ -18,7 +18,8 @@ import { mount, flushPromises } from '@vue/test-utils';
 import { toast } from 'vue-sonner';
 
 import { db } from '../src/db';
-import { useCapitalStore, calcularMontosReparto } from '../src/stores/useCapitalStore';
+import { useCapitalStore } from '../src/stores/useCapitalStore';
+import { useSociosStore, calcularMontosReparto } from '../src/stores/useSociosStore';
 import { useConfigStore } from '../src/stores/useConfigStore';
 import { useUIStore } from '../src/stores/useUIStore';
 import { useVentasStore } from '../src/stores/useVentasStore';
@@ -46,7 +47,8 @@ async function esperar(cond, ms = 10000) {
 
 async function cargarCapital() {
   const c = useCapitalStore();
-  await Promise.all([c.cargarCapital(), c.cargarSocios(), c.cargarDistribuciones(), c.cargarRetiros()]);
+  const s = useSociosStore();
+  await Promise.all([c.cargarCapital(), s.cargarSocios(), s.cargarDistribuciones(), c.cargarRetiros()]);
 }
 
 async function clickBoton(w, texto) {
@@ -129,7 +131,7 @@ describe('CajaView: alta/edición de socios', () => {
     await w.find('input[placeholder="Aporte inicial"]').setValue('500');
     await clickBoton(w, 'Agregar socio');
 
-    await esperar(() => useCapitalStore().socios.length === 1);
+    await esperar(() => useSociosStore().socios.length === 1);
     const s = (await db.socios.toArray())[0];
     expect(s.nombre).toBe('Yuliet');
     expect(s.porcentaje).toBe(75);
@@ -171,7 +173,7 @@ describe('CajaView: alta/edición de socios', () => {
     // Duplicado (insensible a mayúsculas)
     await w.find('input[placeholder="Aporte inicial"]').setValue('100');
     await clickBoton(w, 'Agregar socio');
-    await esperar(() => useCapitalStore().socios.length === 1);
+    await esperar(() => useSociosStore().socios.length === 1);
     await w.find('input[placeholder="Nombre del socio"]').setValue('YULIET');
     await w.find('input[placeholder="% participación"]').setValue('100');
     await clickBoton(w, 'Agregar socio');
@@ -200,7 +202,7 @@ describe('CajaView: alta/edición de socios', () => {
     await w.find('input[placeholder="Nombre del socio"]').setValue('Yuliet Cruz');
     await w.find('input[placeholder="% participación"]').setValue('60');
     await clickBoton(w, 'Actualizar');
-    await esperar(() => useCapitalStore().socios[0]?.nombre === 'Yuliet Cruz');
+    await esperar(() => useSociosStore().socios[0]?.nombre === 'Yuliet Cruz');
     const s = await db.socios.get('so1');
     expect(s.nombre).toBe('Yuliet Cruz');
     expect(s.porcentaje).toBe(60);
@@ -230,7 +232,7 @@ describe('CajaView: alta/edición de socios', () => {
     expect(useUIStore().confirm.msg).toContain('500.00');
     expect(useUIStore().confirm.msg).toContain('la caja NO cambia');
     useUIStore().okConfirm();
-    await esperar(() => useCapitalStore().socios.length === 0);
+    await esperar(() => useSociosStore().socios.length === 0);
 
     expect(await db.socios.count()).toBe(0);
     // El aporte quedó materializado como movimiento de capital (caja intacta)
@@ -257,7 +259,7 @@ describe('CajaView: alta/edición de socios', () => {
 
     await db.socios.put({ id: 'so2', nombre: 'B', porcentaje: 25, aporte: 0, activo: true });
     await cargarCapital();
-    await esperar(() => useCapitalStore().sumaPorcentajes === 100);
+    await esperar(() => useSociosStore().sumaPorcentajes === 100);
     expect(w.text()).toContain('OK');
     w.unmount();
   });
@@ -295,7 +297,7 @@ describe('CajaView: reparto de ganancia', () => {
     await w.find('input[placeholder="Concepto (ej: Reparto mensual)"]').setValue('Octubre');
     await clickBoton(w, 'Repartir');
 
-    await esperar(() => useCapitalStore().distribuciones.length === 2);
+    await esperar(() => useSociosStore().distribuciones.length === 2);
 
     const dists = await db.distribuciones.toArray();
     const porYuliet = dists.find((d) => d.socioId === 'so1');
@@ -590,8 +592,8 @@ describe('CajaView (HITO 3, P19): aporte inicial y suma de porcentajes', () => {
     await w.find('input[placeholder="% participación"]').setValue('25');
     await w.find('input[placeholder="Aporte inicial"]').setValue('100');
     await clickBoton(w, 'Agregar socio');
-    await esperar(() => useCapitalStore().socios.length === 2);
-    expect(useCapitalStore().sumaPorcentajes).toBe(100);
+    await esperar(() => useSociosStore().socios.length === 2);
+    expect(useSociosStore().sumaPorcentajes).toBe(100);
     w.unmount();
   });
 });

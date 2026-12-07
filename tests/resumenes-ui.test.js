@@ -28,7 +28,7 @@ import { db } from '../src/db';
 import { useConfigStore } from '../src/stores/useConfigStore';
 import { useCajaStore } from '../src/stores/useCajaStore';
 import { useCierresStore } from '../src/stores/useCierresStore';
-import { useCapitalStore } from '../src/stores/useCapitalStore';
+import { useSociosStore } from '../src/stores/useSociosStore';
 import { inicioDiaLocal, hoyLocal } from '../src/utils/fecha';
 import AppIcon from '../src/components/AppIcon.vue';
 import ResumenesView from '../src/views/ResumenesView.vue';
@@ -296,7 +296,7 @@ describe('ResumenesView: cuadre apilado y reparto (M10c, P5, P17)', () => {
 
   it('P5/P17: el reparto dice «Si se repartiera toda la ganancia neta… (del período elegido)»', async () => {
     await sembrarVentaHoy();
-    useCapitalStore().socios = [{ id: 's1', nombre: 'Ana', porcentaje: 50, aporte: 0, activo: true }];
+    useSociosStore().socios = [{ id: 's1', nombre: 'Ana', porcentaje: 50, aporte: 0, activo: true }];
     const w = await montar();
     const txt = w.text();
     expect(txt).toContain('Reparto entre socios (del período elegido)');

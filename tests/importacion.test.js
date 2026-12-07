@@ -13,7 +13,7 @@ import { useLotesStore } from '../src/stores/useLotesStore';
 import { useVentasStore } from '../src/stores/useVentasStore';
 import { useComprasStore } from '../src/stores/useComprasStore';
 import { useGastosStore } from '../src/stores/useGastosStore';
-import { useCapitalStore } from '../src/stores/useCapitalStore';
+import { useSociosStore } from '../src/stores/useSociosStore';
 
 beforeEach(() => {
   setActivePinia(createPinia());
@@ -90,7 +90,7 @@ describe('usarStores', () => {
     useVentasStore().ventas = [];
     useComprasStore().compras = [{ id: 'c' }, { id: 'c2' }, { id: 'c3' }];
     useGastosStore().gastos = [{ id: 'g' }];
-    useCapitalStore().socios = [];
+    useSociosStore().socios = [];
 
     expect(usarStores()).toEqual({
       productos: 2,
