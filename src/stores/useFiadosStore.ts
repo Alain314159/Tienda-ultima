@@ -133,9 +133,12 @@ export const useFiadosStore = defineStore('fiados', () => {
    * Registra un abono parcial (o total) de un fiado.
    *
    * El abono entra a caja como ingreso (movCaja espejo) y reduce el saldo
-   * pendiente; al llegar a 0 el fiado queda pagado. Monto > 0 y ≤ saldo
-   * pendiente: un abono mayor se rechaza en voz alta, no se recorta en
-   * silencio (recortar dejaría dinero sin registrar).
+   * pendiente; al llegar a 0 el fiado queda pagado. Monto > 0.
+   *
+   * P11: el monto efectivo es min(monto, saldoPendiente) — si alguien abona
+   * más de lo que debe, solo se registra hasta el saldo y el fiado queda
+   * saldado. La caja NUNCA registra más de lo que se abona: el movCaja
+   * espejo y el abono llevan el monto limitado, no el original.
    *
    * ATÓMICO: fiado + movCaja + cambios en una sola transacción Dexie.
    */
@@ -156,32 +159,32 @@ export const useFiadosStore = defineStore('fiados', () => {
       if (!f) throw new Error('El fiado no existe');
       const saldo = saldoPendienteDe(f);
       if (f.estado === 'pagado' || saldo <= 0) throw new Error('El fiado ya está pagado');
-      if (montoNum > saldo + 0.01) {
-        throw new Error('El abono no puede ser mayor que el saldo pendiente');
-      }
+      // P11: limitar al saldo pendiente (antes se rechazaba > saldo + 0,01
+      // y dentro de la tolerancia la caja registraba el monto completo).
+      const montoEfectivo = m(Math.min(montoNum, saldo));
 
       const mov = {
         id: movId,
         fecha: ahora,
         tipo: 'ingreso' as const,
-        monto: m(montoNum),
+        monto: montoEfectivo,
         concepto: 'Abono de fiado: ' + f.cliente,
         metodoPago: 'efectivo',
       };
       const abono: AbonoFiado = {
         id: genId('ab'),
         fecha: ahora,
-        monto: m(montoNum),
+        monto: montoEfectivo,
         movId,
         nota: nota.trim() || undefined,
       };
 
       // Resto ≤ 0,01 se salda: evita saldos fantasma de $0,001 por redondeo.
-      const resto = m(n(f.total) - (n(f.abonado) + montoNum));
+      const resto = m(n(f.total) - (n(f.abonado) + montoEfectivo));
       const saldado = resto <= 0.01;
       actualizado = {
         ...f,
-        abonado: saldado ? m(n(f.total)) : m(n(f.abonado) + montoNum),
+        abonado: saldado ? m(n(f.total)) : m(n(f.abonado) + montoEfectivo),
         saldoPendiente: saldado ? 0 : resto,
         estado: saldado ? 'pagado' : 'pendiente',
         abonos: [...(f.abonos || []), abono],
