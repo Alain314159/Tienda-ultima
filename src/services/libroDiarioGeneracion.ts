@@ -7,19 +7,7 @@
  * `libroDiarioRegeneracion.ts`; `libroDiario.ts` re-exporta las tres
  * para que los consumidores no cambien.
  */
-import type {
-  Venta,
-  Compra,
-  Gasto,
-  MovCapital,
-  Retiro,
-  MovCaja,
-  Ajuste,
-  Lote,
-  Socio,
-  Asiento,
-  Fiado,
-} from '../types';
+import type { Venta, Compra, Gasto, MovCapital, Retiro, MovCaja, Ajuste, Lote, Socio, Asiento, Fiado } from '../types';
 import { metodoPagoDeVenta, itemsVenta, esCapitalInicial } from '../types';
 import { n, m } from '../utils/numero';
 

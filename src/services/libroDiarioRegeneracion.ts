@@ -22,19 +22,7 @@
  * Cada asiento es una partida equilibrada: un cargo (debe) y un abono
  * (haber) por el mismo monto, por lo que el libro SIEMPRE balancea.
  */
-import type {
-  Venta,
-  Compra,
-  Gasto,
-  MovCapital,
-  Retiro,
-  MovCaja,
-  Ajuste,
-  Lote,
-  Socio,
-  Asiento,
-  Fiado,
-} from '../types';
+import type { Venta, Compra, Gasto, MovCapital, Retiro, MovCaja, Ajuste, Lote, Socio, Asiento, Fiado } from '../types';
 import { DatosLibro, generarAsientos } from './libroDiarioGeneracion';
 import { db } from '../db';
 
