@@ -42,10 +42,22 @@
           autocomplete="new-password"
         />
         <label class="lbl" for="eq-correo">Correo (opcional, si se vincula cuenta)</label>
-        <input id="eq-correo" v-model="form.correo" type="email" placeholder="empleado@correo.com" autocomplete="email" />
+        <input
+          id="eq-correo"
+          v-model="form.correo"
+          type="email"
+          placeholder="empleado@correo.com"
+          autocomplete="email"
+        />
         <template v-if="form.correo.trim()">
           <label class="lbl" for="eq-clave">Clave temporal (mín. 6 caracteres)</label>
-          <input id="eq-clave" v-model="form.clave" type="text" placeholder="Clave temporal" autocomplete="new-password" />
+          <input
+            id="eq-clave"
+            v-model="form.clave"
+            type="text"
+            placeholder="Clave temporal"
+            autocomplete="new-password"
+          />
         </template>
       </div>
       <p v-if="errorForm" class="error-msg" role="alert">{{ errorForm }}</p>
