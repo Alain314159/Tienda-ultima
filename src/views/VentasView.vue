@@ -236,12 +236,37 @@
       </div>
     </div>
 
+    <!-- MIS VENTAS DEL DÍA (Lote A6, Corrección 3): solo el empleado
+         identificado ve esto: SUS ventas de hoy, sin ventas de otros,
+         sin totales de la tienda y sin anular. Desde aquí cobra abonos
+         (sub-ruta `ventas/abonos`, D6). En modo legado no hay identidad
+         y no se muestra nada (como antes, sin historial). -->
+    <div v-if="empleadoStore.haySesionEmpleado" class="card">
+      <h2 class="card-title">
+        <icon name="list" :size="18" :color="sec === 'ventas' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Mis ventas de
+        hoy ({{ misVentasHoy.length }})
+      </h2>
+      <div class="det" style="margin-bottom: 0.5rem">
+        Vendiste {{ misVentasHoy.length }} venta(s) hoy por {{ fmt(miTotalHoy) }}.
+      </div>
+      <div v-if="misVentasHoy.length === 0" class="empty">Aún no vendiste nada hoy.</div>
+      <div v-for="v in misVentasHoy" :key="v.id" class="item">
+        <div class="info" style="flex: 1">
+          <div class="nm">{{ fmtFH(v.fecha) }} · {{ fmt(v.total) }}</div>
+          <div class="det">{{ itemsVenta(v).length }} producto(s) · {{ etiquetaMetodoPago(v.metodoPago) }}</div>
+        </div>
+      </div>
+      <button class="btn ghost" style="margin-bottom: 0" @click="router.push({ name: 'ventas-abonos' })">
+        Cobrar abonos
+      </button>
+    </div>
+
     <!-- H-E4 (lote r2): ventas sin `items` en cuarentena — filas viejas o
          corruptas saneadas en memoria por cargarVentas. Aviso visible: la
          venta cuenta en totales y ganancia, pero sin desglose por
          producto. El aviso se oculta solo para esta sesión. -->
     <div
-      v-if="ventasStore.ventasEnCuarentena.length && !avisoCuarentenaOculto"
+      v-if="ventasStore.ventasEnCuarentena.length && !avisoCuarentenaOculto && !modoEmpleadoActivo"
       class="card"
       role="alert"
       style="border-left: 4px solid var(--warn)"
@@ -263,8 +288,9 @@
       </div>
     </div>
 
-    <!-- Historial: en modo empleado el empleado solo vende, no consulta el historial. -->
-    <div v-if="!cfg.modoEmpleado" class="card">
+    <!-- Historial: en modo empleado el empleado solo vende; sus ventas
+         del día viven en la tarjeta «Mis ventas de hoy» de arriba. -->
+    <div v-if="!modoEmpleadoActivo" class="card">
       <h2 class="card-title">
         <icon name="list" :size="18" :color="sec === 'ventas' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Historial de
         ventas
@@ -741,13 +767,15 @@
 import { ref, computed, nextTick, onMounted, onUnmounted, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';
-import { n } from '../utils/numero';
+import { n, m } from '../utils/numero';
 import { fmt, fmtCant, fmtFH } from '../utils/formato';
 import type { Producto, MetodoPagoVenta } from '../types';
 import { metodoPagoDeVenta, itemsVenta, METODOS_PAGO_VENTA_UI } from '../types';
 import { useVentasStore } from '../stores/useVentasStore';
 import { useProductosStore } from '../stores/useProductosStore';
 import { useConfigStore } from '../stores/useConfigStore';
+import { useEmpleadoStore } from '../stores/useEmpleadoStore';
+import { esModoEmpleadoActivo } from '../services/modoEmpleado';
 import { useUIStore } from '../stores/useUIStore';
 import { useCobro } from '../composables/useCobro';
 import { errorCargaInicio } from '../stores/cargaInicio';
@@ -789,6 +817,22 @@ onMounted(() => {
   ]);
 });
 const cfg = configStore.cfg;
+
+// ===== MODO EMPLEADO V2 (Lote A6, Corrección 3) =====
+// El modo efectivo es el legado (sin identidad) o la sesión de un
+// empleado identificado. El empleado solo ve SUS ventas de hoy (sin
+// ventas de otros ni totales de la tienda) y cobra abonos desde aquí
+// (sub-ruta `ventas/abonos`, D6). En modo legado no hay identidad: no
+// hay «mis ventas» que mostrar (como antes, sin historial).
+const empleadoStore = useEmpleadoStore();
+const modoEmpleadoActivo = computed(() => esModoEmpleadoActivo(cfg.modoEmpleado, empleadoStore.haySesionEmpleado));
+const misVentasHoy = computed(() => {
+  const e = empleadoStore.empleadoActivo;
+  if (!empleadoStore.haySesionEmpleado || !e) return [];
+  return ventasStore.ventasDelDiaDeEmpleado(e.id);
+});
+/** Total de MIS ventas de hoy (no de la tienda): lo único que el empleado ve sumado. */
+const miTotalHoy = computed(() => m(misVentasHoy.value.reduce((s, v) => s + n(v.total), 0)));
 
 // ===== BÚSQUEDA DEL HISTORIAL (local a la vista) =====
 const busqHist = ref('');

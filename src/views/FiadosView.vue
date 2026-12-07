@@ -1,7 +1,10 @@
 <template>
   <section v-if="sec === 'fiados'" class="fade-up">
-    <h1 class="view-title">Fiados</h1>
-    <div class="balance">
+    <h1 class="view-title">{{ esVarianteEmpleado ? 'Cobrar abonos' : 'Fiados' }}</h1>
+    <!-- Lote A6 (D6): en la variante empleado (sub-ruta `ventas/abonos`)
+         NO se muestran totales de la tienda ni el enlace al directorio:
+         solo cobrar abonos. -->
+    <div v-if="!esVarianteEmpleado" class="balance">
       <div class="lbl"><icon name="credit-card" :size="14" color="#fff"></icon> Total por cobrar</div>
       <div class="val">{{ fmt(fiadosStore.totalPorCobrar) }}</div>
       <div class="sub">
@@ -67,7 +70,10 @@
         <div style="display: flex; flex-direction: column; gap: 0.4rem">
           <button class="link-btn" @click="abrirAbono(f)">Abonar</button>
           <button class="link-btn" @click="saldar(f)">Saldar</button>
+          <!-- Lote A6: el recordatorio por WhatsApp es del jefe: en la
+               variante empleado no se ofrece. -->
           <button
+            v-if="!esVarianteEmpleado"
             class="link-btn"
             :disabled="!telefonoDe(f)"
             :title="telefonoDe(f) ? 'Recordar por WhatsApp' : 'Añade el teléfono en la ficha del cliente'"
@@ -117,7 +123,10 @@
         <div style="display: flex; flex-direction: column; gap: 0.4rem">
           <button class="link-btn" @click="abrirAbono(f)">Abonar</button>
           <button class="link-btn" @click="saldar(f)">Saldar</button>
+          <!-- Lote A6: el recordatorio por WhatsApp es del jefe: en la
+               variante empleado no se ofrece. -->
           <button
+            v-if="!esVarianteEmpleado"
             class="link-btn"
             :disabled="!telefonoDe(f)"
             :title="telefonoDe(f) ? 'Recordar por WhatsApp' : 'Añade el teléfono en la ficha del cliente'"
@@ -129,8 +138,9 @@
       </div>
     </div>
 
-    <!-- PAGADOS (historial) -->
-    <div v-if="pagadosFiltrados.length" class="card">
+    <!-- PAGADOS (historial): solo el jefe. En la variante empleado no
+         hay historial de pagados (ni totales). -->
+    <div v-if="pagadosFiltrados.length && !esVarianteEmpleado" class="card">
       <h2 class="card-title">
         <icon name="check" :size="18" :color="sec === 'fiados' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Pagados ({{
           pagadosFiltrados.length
@@ -244,6 +254,19 @@ const { compartirPorWhatsApp } = useCompartir();
 const recibo = useRecibo();
 
 const sec = 'fiados';
+/**
+ * Variante empleado (Lote A6, D6): la misma vista bajo la sub-ruta
+ * `ventas/abonos` — solo cobrar abonos (pendientes + vencidos), sin
+ * totales de la tienda, sin directorio, sin WhatsApp y sin historial
+ * de pagados. El guard ya garantiza que solo un empleado identificado
+ * llega aquí; la vista completa (`fiados`) sigue bloqueada para él.
+ * Es una prop (no `useRoute`): la vista se puede montar en tests sin
+ * router y la ruta decide la variante.
+ */
+const props = defineProps({
+  varianteEmpleado: { type: Boolean, default: false },
+});
+const esVarianteEmpleado = computed(() => props.varianteEmpleado);
 // Carga perezosa (4.8): `fiados` no se carga al arrancar; la vista la
 // asegura al entrar. Los clientes también (el teléfono del recordatorio
 // de WhatsApp sale de la ficha del cliente).

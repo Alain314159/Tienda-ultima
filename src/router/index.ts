@@ -1,7 +1,8 @@
 import { createRouter, createWebHashHistory } from 'vue-router';
 import { useConfigStore } from '../stores/useConfigStore';
+import { useEmpleadoStore } from '../stores/useEmpleadoStore';
 import { useUIStore } from '../stores/useUIStore';
-import { rutaPermitidaEnModoEmpleado } from '../services/modoEmpleado';
+import { esModoEmpleadoActivo, rutaPermitidaEnModoEmpleado } from '../services/modoEmpleado';
 
 /**
  * Rutas de la app.
@@ -35,6 +36,17 @@ const routes = [
     component: () => import('../views/TurnosEmpleadosView.vue'),
   },
   { path: '/fiados', name: 'fiados', sensitive: false, component: () => import('../views/FiadosView.vue') },
+  // Lote A6 (D6): sub-ruta de abonos del empleado. Es la misma vista
+  // FiadosView en variante empleado (sin totales ni resto de la vista),
+  // no la ruta `fiados` entera: el guard solo la abre con empleado
+  // identificado; el jefe que cae aquí va a su vista de Fiados.
+  {
+    path: '/ventas/abonos',
+    name: 'ventas-abonos',
+    sensitive: false,
+    component: () => import('../views/FiadosView.vue'),
+    props: { varianteEmpleado: true },
+  },
   { path: '/clientes', name: 'clientes', sensitive: false, component: () => import('../views/ClientesView.vue') },
   // #1 (mercado 2, lote N3): devoluciones de cliente.
   {
@@ -71,11 +83,32 @@ const router = createRouter({
  * Resúmenes, Fiados, Clientes, Devoluciones, Equipo) se desvía a Ventas. Es el respaldo del bloqueo visual
  * (BottomNav y header ocultan el resto): aunque se llegue por un enlace
  * profundo, un gesto o la búsqueda global, la ruta no se abre.
- * El try/catch cubre el arranque sin Pinia activa: sin config, no bloquea.
+ *
+ * Lote A6: el modo empleado es el legado (interruptor + PIN del jefe)
+ * O una sesión de empleado identificado (A5). La sub-ruta
+ * `ventas/abonos` (D6) solo la abre el empleado identificado: el modo
+ * legado sin identidad va a Ventas y el jefe que cae ahí va a su vista
+ * de Fiados. El try/catch cubre el arranque sin Pinia activa: sin
+ * config, no bloquea.
  */
 router.beforeEach((to) => {
   try {
-    if (useConfigStore().cfg.modoEmpleado && !rutaPermitidaEnModoEmpleado(String(to.name))) {
+    const nombre = String(to.name);
+    const config = useConfigStore();
+    let hayEmpleado = false;
+    try {
+      hayEmpleado = useEmpleadoStore().haySesionEmpleado;
+    } catch {
+      hayEmpleado = false;
+    }
+    if (nombre === 'ventas-abonos') {
+      if (hayEmpleado) return;
+      return { name: config.cfg.modoEmpleado ? 'ventas' : 'fiados' };
+    }
+    if (
+      esModoEmpleadoActivo(config.cfg.modoEmpleado, hayEmpleado) &&
+      !rutaPermitidaEnModoEmpleado(nombre, { hayEmpleado })
+    ) {
       return { name: 'ventas' };
     }
   } catch {

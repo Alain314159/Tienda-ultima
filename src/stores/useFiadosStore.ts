@@ -16,7 +16,9 @@ import { ref, computed } from 'vue';
 import type { Fiado, AbonoFiado, Venta } from '../types';
 import { n, m } from '../utils/numero';
 import { genId } from '../utils/id';
-import { db } from '../db';
+import { db, seguimiento } from '../db';
+import { firmaAbono } from '../services/modoEmpleado';
+import { useEmpleadoStore } from '../stores/useEmpleadoStore';
 import { hoyLocal, ordenarPorFecha } from '../utils/fecha';
 import { regenerarAsientosPorRefs } from '../services/libroDiario';
 import { useCajaStore } from './useCajaStore';
@@ -161,6 +163,17 @@ export const useFiadosStore = defineStore('fiados', () => {
     const ahora = new Date().toISOString();
     const movId = genId('mc');
     let actualizado: Fiado | null = null;
+    // Lote A6: cada abono lleva quién lo cobró y desde qué teléfono.
+    // El empleado identificado estampa su id (`cobradoPor`) y el
+    // dispositivo, en el abono y a nivel de fiado (último abono); el
+    // jefe no estampa cobradoPor (ausencia = jefe, D10) pero SÍ el
+    // dispositivo. Se decide ANTES de la transacción: dentro no se lee
+    // ningún store.
+    const empleadoStore = useEmpleadoStore();
+    const firma = firmaAbono(
+      empleadoStore.haySesionEmpleado ? empleadoStore.empleadoActivo : null,
+      seguimiento.idDispositivo
+    );
 
     await db.transaction('rw', [db.fiados, db.movCaja, db.cambios], async () => {
       // Lectura FRESCA: el saldo pudo cambiar en otra pestaña (abono
@@ -188,6 +201,8 @@ export const useFiadosStore = defineStore('fiados', () => {
         monto: montoEfectivo,
         movId,
         nota: nota.trim() || undefined,
+        ...(firma.cobradoPor ? { cobradoPor: firma.cobradoPor } : {}),
+        dispositivo: firma.dispositivo,
       };
 
       // Resto ≤ 0,01 se salda: evita saldos fantasma de $0,001 por redondeo.
@@ -201,6 +216,12 @@ export const useFiadosStore = defineStore('fiados', () => {
         abonos: [...(f.abonos || []), abono],
         actualizadoEn: Date.now(),
       };
+      // Nivel de fiado = quién cobró el ÚLTIMO abono: si lo cobró el
+      // jefe, el campo vuelve a ausente (no se queda el empleado del
+      // abono anterior).
+      if (firma.cobradoPor) actualizado.cobradoPor = firma.cobradoPor;
+      else delete actualizado.cobradoPor;
+      actualizado.dispositivo = firma.dispositivo;
       await db.fiados.put(actualizado);
       await db.movCaja.put(mov);
     });
