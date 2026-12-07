@@ -1015,6 +1015,38 @@ sección toca el código.
 - **Esfuerzo:** medio-difícil. **Impacto:** bajo hoy (sin uso de factura
   formal en el contexto).
 
+### 7.6 Modo horizontal del teléfono (landscape)
+
+- **Decisión:** PENDIENTE PARA EL FUTURO. Documentar, NO implementar.
+  Orden de Alain 2026-12-06: cancela el modo horizontal (el agente que
+  lo implementaba llevaba 7+ horas atascado, 1 hora sin actividad) y
+  solo documentarlo para el futuro.
+- **Qué sería:** que la app se adapte cuando el teléfono está en
+  horizontal (apaisado): aprovechar el ancho extra y la menor altura,
+  reorganizando las vistas — Ventas con los productos a un lado y el
+  carrito al otro, Inventario con la lista más ancha, Caja y Resúmenes
+  con los números repartidos — sin que nada se corte ni se tape.
+- **Qué tiene Tienda Pro hoy:** nada de horizontal. La app está
+  diseñada para vertical: el manifiesto PWA fija orientación portrait
+  (`vite.config.ts`, `CONFIGURACION.md`) y las vistas están pensadas
+  para una pantalla alta y estrecha. No hay adaptación a horizontal.
+- **Por qué no se hace ahora:** se intentó implementar y se canceló por
+  atasco; el uso diario es en vertical y cubre todo lo que hace falta
+  para vender. El horizontal es una mejora de comodidad, no una función
+  que falte para vender, cobrar o llevar la caja. PC y tablet siguen
+  también solo documentados para el futuro, no se implementan ahora.
+- **Qué habría que hacer al implementarlo:** adaptar las vistas
+  principales a la orientación (Ventas en dos columnas: productos +
+  carrito; Inventario, Caja y Resúmenes repartiendo el ancho); cuidar
+  el BottomNav y la poca altura en horizontal (el teclado tapa más
+  pantalla que en vertical); que los modales y el cobro no se corten ni
+  queden fuera de la vista; y cambiar el manifiesto para permitir
+  ambas orientaciones o gestionarla por vista. Probar en horizontal
+  real en el teléfono, porque el emulador y el navegador no muestran
+  cómo queda el teclado ni el alto real.
+- **Esfuerzo:** medio. **Impacto:** bajo-medio (comodidad; no añade
+  funciones, solo aprovecha mejor la pantalla).
+
 ---
 
 ## Lo que se verificó que está bien (para no «arreglar» lo que funciona)
