@@ -33,32 +33,6 @@
         </div>
       </div>
 
-      <!-- MÁS VENDIDOS (#7, lote N1): top calculado del historial de
-           ventas que ya hay (sin anuladas). Un toque los mete al carrito. -->
-      <div v-if="ventasStore.masVendidos.length" style="margin-bottom: 0.6rem">
-        <div class="det" style="font-size: 0.72rem; color: var(--mut); margin-bottom: 0.3rem">Más vendidos</div>
-        <div style="display: flex; gap: 0.4rem; overflow-x: auto; padding-bottom: 0.2rem">
-          <button
-            v-for="mv in ventasStore.masVendidos"
-            :key="'mv-' + mv.producto.id"
-            class="btn ghost"
-            style="
-              width: auto;
-              margin: 0;
-              min-height: 2.75rem;
-              padding: 0.6rem 0.8rem;
-              font-size: 0.78rem;
-              white-space: nowrap;
-            "
-            @click="agregarAlCarrito(mv.producto)"
-          >
-            {{ mv.producto.nombre }} · {{ fmt(mv.producto.precio)
-            }}<span v-if="mv.producto.unidad">/{{ mv.producto.unidad }}</span>
-            <span style="color: var(--mut)"> ({{ fmtCant(mv.cantidadVendida) }} vendidas)</span>
-          </button>
-        </div>
-      </div>
-
       <div class="search">
         <label class="sr-only" for="busq-venta">Buscar producto por nombre o código</label>
         <input
