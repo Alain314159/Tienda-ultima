@@ -366,7 +366,13 @@ describe('P17: Fiados "X pendientes (Y vencidos)" y badge "Sin cierre"', () => {
     const raiz = join(dirname(fileURLToPath(import.meta.url)), '..');
     for (const archivo of ['src/views/VentasView.vue', 'src/views/ComprasView.vue']) {
       const src = readFileSync(join(raiz, archivo), 'utf8');
-      expect(src).toContain("g.cierre.id === '__antiguos__' ? 'Sin cierre' : 'CERRADO'");
+      // H-M4: el ternario ganó una tercera rama (__fecha-invalida__ → '⚠ Revisar');
+      // el badge de __antiguos__ sigue siendo 'Sin cierre', no 'CERRADO'.
+      expect(src).toContain(`g.cierre.id === '__antiguos__'
+              ? 'Sin cierre'
+              : g.cierre.id === '__fecha-invalida__'
+                ? '⚠ Revisar'
+                : 'CERRADO'`);
     }
     // Y el grupo existe: registros sin cierre se agrupan bajo __antiguos__.
     const items = ref([{ id: 'v1', fecha: '2026-08-20T12:00:00.000Z' }]);

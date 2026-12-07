@@ -294,7 +294,7 @@ describe('red-team 3: fechas inválidas', () => {
     expect(fmtFH(iso)).toBe('16/10/26 14:05');
   });
 
-  it('agrupar con fecha corrupta no revienta y la manda a "anteriores" (comportamiento acotado)', async () => {
+  it('agrupar con fecha corrupta no revienta y la manda al grupo de fechas inválidas (H-M4)', async () => {
     const ventas = useVentasStore();
     await db.ventas.bulkPut([
       { id: 'v1', fecha: 'garbage', items: [], total: 10, ganancia: 2 },
@@ -304,9 +304,9 @@ describe('red-team 3: fechas inválidas', () => {
     const h = useHistorial(() => ventas.ventas);
     const grupos = h.agruparActual();
     expect(grupos.actual.length).toBe(1);
-    // la corrupta no se pierde: queda agrupada bajo el bloque de antiguos
-    const antiguos = grupos.cerrados.find((g) => g.cierre.id === '__antiguos__');
-    expect(antiguos.items.length).toBe(1);
+    // la corrupta no se pierde: queda agrupada bajo el grupo de fechas inválidas
+    const invalidos = grupos.cerrados.find((g) => g.cierre.id === '__fecha-invalida__');
+    expect(invalidos.items.length).toBe(1);
   });
 });
 
