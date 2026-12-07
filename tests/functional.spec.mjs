@@ -59,6 +59,29 @@ const clickVisible = async (page, selector) => {
   await btn.click({ timeout: 10000 });
 };
 
+/**
+ * Cierra el aviso «Tus datos parecen haberse perdido» (H-E1) si está
+ * visible. El aviso es un banner FIJO (bottom: 6rem) que tapa los botones
+ * que quedan cerca del final de la pantalla — en este test tapaba «Ver
+ * libro diario» en Resúmenes y el clic fallaba por timeout. En el test la
+ * BD se limpia a propósito, así que el aviso aparece (BD vacía + app
+ * configurada) y hay que descartarlo como haría un usuario, antes de
+ * seguir. No falla si el aviso no está.
+ */
+const cerrarAvisoDatos = async (page) => {
+  try {
+    const descartar = page
+      .locator('div[aria-label="Avisos de datos"] button:has-text("Descartar")')
+      .first();
+    if (await descartar.isVisible({ timeout: 3000 })) {
+      await descartar.click({ timeout: 5000 });
+      await esperar(400);
+    }
+  } catch (_) {
+    // Sin aviso: seguir.
+  }
+};
+
 const leerDB = (page, store, fn) => page.evaluate(async ({ store, fnStr }) => {
   const fn = eval('(' + fnStr + ')');
   const dbReq = indexedDB.open('TiendaProDB');
@@ -122,6 +145,11 @@ const leerDB = (page, store, fn) => page.evaluate(async ({ store, fnStr }) => {
 
     const appOk = (await page.content()).length > 500;
     check('App carga correctamente', appOk);
+
+    // La BD se limpió: el aviso de posible pérdida de datos (H-E1) aparece
+    // y su banner fijo tapa botones del final de la pantalla. Se descarta
+    // ya, como haría un usuario, para que no estorbe en todo el test.
+    await cerrarAvisoDatos(page);
 
     // ============ PRODUCTO ============
     console.log('\n▶️  TEST: Crear producto');
@@ -334,6 +362,9 @@ const leerDB = (page, store, fn) => page.evaluate(async ({ store, fnStr }) => {
 
     // ============ BALANCE GENERAL ============
     console.log('\n▶️  TEST: Balance general (estado de situacion)');
+    // Red de seguridad: si el aviso de datos volvió a aparecer, se
+    // descarta antes de clicar (su banner fijo tapa «Ver libro diario»).
+    await cerrarAvisoDatos(page);
     await clickVisible(page, 'section:visible button:has-text("Ver libro diario")');
     await esperar(1200);
     const bgActivo = await page.$('text=TOTAL ACTIVO');
