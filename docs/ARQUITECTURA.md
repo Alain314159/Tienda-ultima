@@ -47,15 +47,17 @@ flowchart TB
 
 ## Estructura de `src/`
 
-| Carpeta / archivo        | Qué hay                                                                         |
-| ------------------------ | ------------------------------------------------------------------------------- |
-| `App.vue`, `main.ts`     | Shell de la app, service worker, botón back nativo.                             |
-| `db.ts`                  | Dexie tipado (`TiendaProDB`, versiones 1–16). Ver `MODELO-DATOS.md`.            |
-| `stores/`                | Un store Pinia por responsabilidad (ventas, compras, caja, socios…).            |
-| `services/`              | Lógica de dominio: FIFO (`fifo.ts`), libro diario (`libroDiario.ts`).           |
-| `sync/`                  | Motor de sincronización, transportes (nube, WiFi), seguimiento de cambios, OTA. |
-| `views/`, `components/`  | Pantallas y componentes Vue.                                                    |
-| `types/`, `constants.ts` | Interfaces de dominio y constantes globales.                                    |
+| Carpeta / archivo        | Qué hay                                                                                                                                                                |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `App.vue`, `main.ts`     | Shell de la app, service worker, botón back nativo.                                                                                                                    |
+| `db.ts`                  | Dexie tipado (`TiendaProDB`, versiones 1–16). Ver `MODELO-DATOS.md`.                                                                                                   |
+| `stores/`                | Un store Pinia por responsabilidad (ventas, compras, caja, socios…).                                                                                                   |
+| `services/`              | Lógica de dominio: FIFO (`fifo.ts`), libro diario (`libroDiarioGeneracion/Consultas/Regeneracion.ts` + barril `libroDiario.ts`), alertas de stock (`alertasStock.ts`). |
+| `sync/`                  | Motor de sincronización, transportes (nube, WiFi), seguimiento de cambios, OTA.                                                                                        |
+| `views/`, `components/`  | Pantallas y componentes Vue.                                                                                                                                           |
+| `utils/`                 | Utilidades: formateo (`formato.ts`), vibración (`haptics.ts`, @capacitor/haptics), persistencia (`persistencia.ts`), números (`numero.ts`).                            |
+| `composables/`           | Arranque de la app (`useArranqueApp.ts`), gestos (`useGestos.ts`), descartes de sync (`syncWifi/useDescartesSync.ts`).                                                 |
+| `types/`, `constants.ts` | Interfaces de dominio y constantes globales.                                                                                                                           |
 
 ## Rutas y vistas
 
@@ -81,22 +83,23 @@ La barra inferior muestra Inicio, Ventas, Compras e Inventario; el resto vive en
 
 ## Stores principales
 
-| Store                                 | Responsabilidad                                                                                 |
-| ------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `useConfigStore`                      | Configuración (`cfg`): tema, PIN, nombre, umbrales, período                                     |
-| `useProductosStore` / `useLotesStore` | Catálogo y lotes                                                                                |
-| `useVentasStore`                      | Ventas, anulaciones, FIFO (vía `services/fifo.ts`)                                              |
-| `useComprasStore`                     | Compras y creación de lotes                                                                     |
-| `useAjustesStore`                     | Mermas y sobrantes                                                                              |
-| `useCajaStore`                        | Movimientos de caja y arqueos                                                                   |
-| `useCapitalStore`                     | Capital, retiros, socios y repartos                                                             |
-| `useGastosStore`                      | Gastos operativos                                                                               |
-| `useCierresStore`                     | Cierres de período y cifras del período                                                         |
-| `useBackupStore`                      | Exportar/importar, autosave, restaurar                                                          |
-| `useNubeStore`                        | Estado de sync en la nube (`al-dia`, `sincronizando`, `error`, `sin-sesion`, `sin-sincronizar`) |
-| `useNotificacionesStore`              | Avisos: stock bajo, arqueo, anomalías, cierre, respaldo                                         |
-| `useInsightsStore`                    | Recomendaciones y anomalías del dashboard                                                       |
-| `useUIStore`                          | Modales, confirm/prompt, PIN                                                                    |
+| Store                                 | Responsabilidad                                                                                    |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `useConfigStore`                      | Configuración (`cfg`): tema, PIN, nombre, umbrales, período                                        |
+| `useProductosStore` / `useLotesStore` | Catálogo y lotes                                                                                   |
+| `useVentasStore`                      | Ventas, anulaciones, FIFO (vía `services/fifo.ts`)                                                 |
+| `useComprasStore`                     | Compras y creación de lotes                                                                        |
+| `useAjustesStore`                     | Mermas y sobrantes                                                                                 |
+| `useCajaStore`                        | Movimientos de caja y arqueos                                                                      |
+| `useCapitalStore`                     | Capital y retiros (los socios y repartos viven en `useSociosStore` desde el lote r16)              |
+| `useSociosStore`                      | Socios y repartos (lote r16: partido de `useCapitalStore`)                                         |
+| `useGastosStore`                      | Gastos operativos                                                                                  |
+| `useCierresStore`                     | Cierres de período y cifras del período                                                            |
+| `useBackupStore`                      | Exportar/importar, autosave, restaurar                                                             |
+| `useNubeStore`                        | Estado de sync en la nube (`al-dia`, `sincronizando`, `error`, `sin-sesion`, `sin-sincronizar`)    |
+| `useNotificacionesStore`              | Envío push, permisos y timers; las alertas de stock viven en `services/alertasStock.ts` (lote r16) |
+| `useInsightsStore`                    | Recomendaciones y anomalías del dashboard                                                          |
+| `useUIStore`                          | Modales, confirm/prompt, PIN                                                                       |
 
 ## Flujo de un dato, de punta a punta
 
@@ -112,3 +115,33 @@ La barra inferior muestra Inicio, Ventas, Compras e Inventario; el resto vive en
    dispositivo). Detalle en `SINCRONIZACION.md`.
 5. **Export:** un respaldo JSON exporta todas las tablas; la
    importación valida que sea un respaldo de esta app. Ver `RESPALDOS.md`.
+
+## Módulos partidos (lote r16, 2026-12-07) y pendientes de partir
+
+El lote r16 (último de los 111 hallazgos) partió por responsabilidad
+solo los archivos que otros lotes tocaron (C-M3/C-M4: «no refactor en
+frío»); el resto se documenta aquí como «partir cuando se toque».
+
+**Partidos en r16:**
+
+| Antes                                                  | Ahora                                                                                                                                                                               |
+| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `services/libroDiario.ts` (1015 líneas)                | Generación (`libroDiarioGeneracion.ts`), consultas (`libroDiarioConsultas.ts`), regeneración (`libroDiarioRegeneracion.ts`); `libroDiario.ts` queda como barril que re-exporta todo |
+| `sync/motor.ts` (994)                                  | Validación remota en `sync/validacionRemota.ts`                                                                                                                                     |
+| `sync/nube.ts` (897)                                   | Reintentos con backoff en `sync/reintentos.ts`                                                                                                                                      |
+| `insights.ts` (690)                                    | Contexto temporal en `insightsContexto.ts`                                                                                                                                          |
+| `App.vue` (1026)                                       | Arranque en `composables/useArranqueApp.ts`                                                                                                                                         |
+| `components/SyncWifi.vue` (994)                        | Descartes paginados en `components/syncWifi/useDescartesSync.ts`                                                                                                                    |
+| `stores/useCapitalStore.ts` (645)                      | Socios y repartos en `stores/useSociosStore.ts`                                                                                                                                     |
+| `stores/useNotificacionesStore.ts` (476)               | Alertas de stock en `services/alertasStock.ts`                                                                                                                                      |
+| `utils/formato.ts` (`vib`, dos formateadores de fecha) | Vibración en `utils/haptics.ts` (@capacitor/haptics); fechas unificadas en `fmtFecha(iso, estilo)`                                                                                  |
+| `utils/id.ts` (`clean`, `P`)                           | Persistencia en `utils/persistencia.ts`; `id.ts` solo genera IDs (con re-export temporal)                                                                                           |
+| `stores/cargaPerezosa.ts`                              | Registro genérico `crearRegistroCargas` (`store.cargas.<tabla>`, con `asegurar`/`cargado`/`cargar` por tabla)                                                                       |
+
+**Pendientes — partir cuando se toquen (no en frío):**
+
+- `useVentasStore` (688 líneas), `useCierresStore` (422): dividir cuando se les añada responsabilidad.
+- `src/styles.css` (3369 líneas): partir por sección cuando se toque el tema.
+- `sync/motor.ts` (611), `sync/nube.ts` (823), `insights.ts` (588), `App.vue` (727), `components/SyncWifi.vue` (968): el resto de cada uno (máquina de fases y emparejamiento de SyncWifi, secciones de recomendaciones que comparten índices) se parte cuando se toque.
+- `ReportesView.vue` ya no existe (disuelta en el Hito 3): su parte de C-M3 ya está hecha por otros.
+- Los otros 13 stores con carga perezosa plana conservan sus 3 miembros por tabla y migran al registro `cargas` cuando se toquen (solo capital/socios migraron en r16).
