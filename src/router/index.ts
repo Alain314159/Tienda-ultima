@@ -7,19 +7,31 @@ import { rutaPermitidaEnModoEmpleado } from '../services/modoEmpleado';
  * Rutas de la app.
  * Hash history: compatible con PWA y Capacitor (APK) sin config de servidor.
  * Lazy loading: cada vista se carga solo cuando se visita.
+ *
+ * D-P2 (vue-router 5.6): desde 5.6 `sensitive` es `true` por defecto
+ * (antes las rutas eran insensibles a mayúsculas). Toda la navegación
+ * interna usa nombres de ruta en minúsculas y coincide con lo definido,
+ * pero se fija `sensitive: false` explícito para conservar el
+ * comportamiento anterior ante enlaces profundos o URLs tecleadas
+ * a mano (p. ej. `#/Ventas` seguiría resolviendo a Ventas).
  */
 const routes = [
   { path: '/', redirect: '/dashboard' },
-  { path: '/dashboard', name: 'dashboard', component: () => import('../views/DashboardView.vue') },
-  { path: '/ventas', name: 'ventas', component: () => import('../views/VentasView.vue') },
-  { path: '/compras', name: 'compras', component: () => import('../views/ComprasView.vue') },
-  { path: '/inventario', name: 'inventario', component: () => import('../views/InventarioView.vue') },
-  { path: '/caja', name: 'caja', component: () => import('../views/CajaView.vue') },
+  { path: '/dashboard', name: 'dashboard', sensitive: false, component: () => import('../views/DashboardView.vue') },
+  { path: '/ventas', name: 'ventas', sensitive: false, component: () => import('../views/VentasView.vue') },
+  { path: '/compras', name: 'compras', sensitive: false, component: () => import('../views/ComprasView.vue') },
+  { path: '/inventario', name: 'inventario', sensitive: false, component: () => import('../views/InventarioView.vue') },
+  { path: '/caja', name: 'caja', sensitive: false, component: () => import('../views/CajaView.vue') },
   // HITO 3: /socios redirige a /caja (la sección se renombró).
   { path: '/socios', redirect: '/caja' },
-  { path: '/turnos-empleados', name: 'turnos-empleados', component: () => import('../views/TurnosEmpleadosView.vue') },
-  { path: '/fiados', name: 'fiados', component: () => import('../views/FiadosView.vue') },
-  { path: '/resumenes', name: 'resumenes', component: () => import('../views/ResumenesView.vue') },
+  {
+    path: '/turnos-empleados',
+    name: 'turnos-empleados',
+    sensitive: false,
+    component: () => import('../views/TurnosEmpleadosView.vue'),
+  },
+  { path: '/fiados', name: 'fiados', sensitive: false, component: () => import('../views/FiadosView.vue') },
+  { path: '/resumenes', name: 'resumenes', sensitive: false, component: () => import('../views/ResumenesView.vue') },
   { path: '/:pathMatch(.*)*', redirect: '/dashboard' },
 ];
 
