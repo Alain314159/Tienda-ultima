@@ -1,11 +1,11 @@
 /**
  * Tests de ResumenesView (HITO 2): sección nueva que reúne el Cuadre por
- * Período y el Libro Diario, movidos desde ReportesView.
+ * Período y el Libro diario, movidos desde ReportesView.
  * - Selector de período + botón «Actualizar cuadre» (P19, ya no «Generar Cuadre»)
  * - Botones Costo de lo vendido / Ganancia con desglose Por ventas / Por productos
  * - P1: porCobrar junto a la ganancia
  * - E9: al entrar regenera los asientos antes de leerlos
- * - M8: balance general acotado al filtro del Libro Diario
+ * - M8: balance general acotado al filtro del Libro diario
  * - M9: diagnóstico Por cobrar (libro) vs suma de saldoPendiente de fiados
  * - M10c: cuadre apilado por producto, con desglose por lote aunque haya un solo lote
  * - P5/P17: reparto etiquetado «Si se repartiera toda la ganancia neta… (del período elegido)»
@@ -136,11 +136,11 @@ beforeEach(async () => {
 });
 
 describe('ResumenesView: selector de período y Actualizar cuadre (P19)', () => {
-  it('muestra Hoy, 7d, Mes, Mes ant, Año, Periodo actual y el botón Actualizar cuadre', async () => {
+  it('muestra Hoy, 7d, Mes, Mes ant, Año, Período actual y el botón Actualizar cuadre', async () => {
     await sembrarVentaHoy();
     const w = await montar();
     const txt = w.text();
-    for (const etiqueta of ['Hoy', '7d', 'Mes', 'Mes ant', 'Año', 'Periodo actual']) {
+    for (const etiqueta of ['Hoy', '7d', 'Mes', 'Mes ant', 'Año', 'Período actual']) {
       expect(txt).toContain(etiqueta);
     }
     expect(txt).toContain('Actualizar cuadre');
@@ -206,7 +206,7 @@ describe('ResumenesView: Costo de lo vendido y Ganancia con desglose', () => {
   });
 });
 
-describe('ResumenesView: Libro Diario expandible (E9, M8, M9)', () => {
+describe('ResumenesView: Libro diario expandible (E9, M8, M9)', () => {
   it('E9: al entrar regenera los asientos antes de leerlos (libro vacío en BD → se reconstruye)', async () => {
     await sembrarVentaHoy();
     expect(await db.asientos.count()).toBe(0);
@@ -214,7 +214,7 @@ describe('ResumenesView: Libro Diario expandible (E9, M8, M9)', () => {
     await esperar(() => true);
     expect(await db.asientos.count()).toBeGreaterThan(0);
 
-    await botonCon(w, 'Ver Libro Diario').trigger('click');
+    await botonCon(w, 'Ver libro diario').trigger('click');
     await flushPromises();
     const txt = w.text();
     expect(txt).toContain('Balanza de comprobación');
@@ -254,7 +254,7 @@ describe('ResumenesView: Libro Diario expandible (E9, M8, M9)', () => {
       concepto: 'Abono de fiado: Ana',
     });
     const w = await montar();
-    await botonCon(w, 'Ver Libro Diario').trigger('click');
+    await botonCon(w, 'Ver libro diario').trigger('click');
     await flushPromises();
     const fila = w.findAll('.row').filter((r) => r.text().includes('Por cobrar (libro)'));
     expect(fila.length).toBe(1);
@@ -267,7 +267,7 @@ describe('ResumenesView: Libro Diario expandible (E9, M8, M9)', () => {
   it('M8: con filtro, el balance general es el del período filtrado', async () => {
     await sembrarVentaHoy();
     const w = await montar();
-    await botonCon(w, 'Ver Libro Diario').trigger('click');
+    await botonCon(w, 'Ver libro diario').trigger('click');
     await flushPromises();
     expect(w.text()).toContain('Balance general (estado de situación)');
     expect(w.text()).not.toContain('período filtrado');

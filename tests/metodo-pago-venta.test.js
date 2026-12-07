@@ -3,7 +3,7 @@
  * - selector efectivo/transferencia/tarjeta/fiado en el cobro; el fiado
  *   exige cliente en el modal y crea su por cobrar (ver
  *   tests/fiados-flujo.test.js para el flujo completo).
- * - solo el efectivo suma a saldoCaja y debita Caja en el Libro Diario;
+ * - solo el efectivo suma a saldoCaja y debita Caja en el Libro diario;
  *   transferencia/tarjeta debitan su cuenta propia y no entran a caja.
  * - compatibilidad con ventas viejas sin metodoPago (= efectivo).
  * - el efectivo esperado del turno solo cuenta ventas en efectivo.
@@ -109,7 +109,7 @@ describe('saldoCaja solo cuenta el efectivo', () => {
   });
 });
 
-describe('Libro Diario por método de pago', () => {
+describe('Libro diario por método de pago', () => {
   function datosLibro(ventas) {
     return {
       capitalInicial: 0,

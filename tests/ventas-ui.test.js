@@ -143,7 +143,7 @@ describe('VentasView: carrito', () => {
     w.unmount();
   });
 
-  it('sin stock no aparece en el dropdown ("o sin stock")', async () => {
+  it('sin stock no aparece en el dropdown ("Sin stock")', async () => {
     await sembrarProducto({ id: 'p1', nombre: 'Fantasma', precio: 10 });
     await sembrarLote({ id: 'l1', productoId: 'p1', cantidadInicial: 5, cantidadVendida: 5 });
     await cargarTodo();
@@ -153,7 +153,7 @@ describe('VentasView: carrito', () => {
     await input.trigger('focus');
     await input.setValue('fantasma');
     await flushPromises();
-    expect(w.text()).toContain('Sin coincidencias (o sin stock)');
+    expect(w.text()).toContain('Sin stock');
     expect(w.findAll('.drop-item').length).toBe(0);
     w.unmount();
   });
@@ -255,15 +255,14 @@ describe('VentasView: carrito', () => {
     await agregarAlCarrito(w, 'pan');
     await w.find('.del-btn').trigger('click');
     await flushPromises();
-    // Desde MEJORAS 2.3 quitar una línea pide confirmación.
-    expect(useUIStore().confirm.activo).toBe(true);
-    useUIStore().okConfirm();
-    await flushPromises();
+    // P20 (LOTE UX-2): quitar UNA línea ya NO pide confirmación: la
+    // línea sale directa del carrito.
+    expect(useUIStore().confirm.activo).toBe(false);
     expect(useVentasStore().carrito.length).toBe(0);
 
     await agregarAlCarrito(w, 'pan');
     await clickBoton(w, 'Limpiar carrito');
-    // «Limpiar carrito» también pide confirmación (2.3).
+    // «Limpiar carrito» SÍ sigue pidiendo confirmación (2.3).
     expect(useUIStore().confirm.activo).toBe(true);
     useUIStore().okConfirm();
     await flushPromises();
@@ -303,7 +302,7 @@ describe('VentasView: cobro', () => {
     await qtyInput.trigger('blur');
     await flushPromises();
 
-    await clickBoton(w, 'Cobrar Venta');
+    await clickBoton(w, 'Cobrar venta');
     expect(w.text()).toContain('Total a Pagar');
     expect(w.text()).toContain('1,400.00');
 
@@ -352,7 +351,7 @@ describe('VentasView: cobro', () => {
     await agregarAlCarrito(w, 'pan');
     await w.find('.qty-input input').setValue('0');
     await flushPromises();
-    await clickBoton(w, 'Cobrar Venta');
+    await clickBoton(w, 'Cobrar venta');
     expect(errSpy).toHaveBeenCalledWith('Todas las cantidades deben ser > 0', expect.anything());
     expect(useUIStore().cobroAbierto).toBe(false);
     w.unmount();
@@ -369,7 +368,7 @@ describe('VentasView: cobro', () => {
     await agregarAlCarrito(w, 'mermelada');
     await w.find('.price-input').setValue('40'); // por debajo del costo 80
     await flushPromises();
-    await clickBoton(w, 'Cobrar Venta');
+    await clickBoton(w, 'Cobrar venta');
 
     // Aviso de pérdida, modal de cobro aún cerrado
     expect(useUIStore().confirm.titulo).toContain('perdida');
@@ -402,7 +401,7 @@ describe('VentasView: cobro', () => {
     await qtyInput.setValue('2');
     await qtyInput.trigger('blur');
     await flushPromises();
-    await clickBoton(w, 'Cobrar Venta');
+    await clickBoton(w, 'Cobrar venta');
 
     // Mostrar calculadora y contar: 2 × $100 + 1 × $500 = 700 para 500
     await clickBoton(w, 'Mostrar calculadora');
@@ -438,7 +437,7 @@ describe('VentasView: cobro', () => {
 
     const w = await montar();
     await agregarAlCarrito(w, 'pan');
-    await clickBoton(w, 'Cobrar Venta');
+    await clickBoton(w, 'Cobrar venta');
     await clickBoton(w, 'Cancelar');
     await flushPromises();
     expect(useUIStore().cobroAbierto).toBe(false);
@@ -673,7 +672,7 @@ describe('VentasView: historial y anulaciones', () => {
 
     await w.find('input[placeholder="Buscar en historial..."]').setValue('zzz');
     await flushPromises();
-    expect(w.text()).toContain('Sin ventas');
+    expect(w.text()).toContain('Sin coincidencias en el historial.');
     w.unmount();
   });
 

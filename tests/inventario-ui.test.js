@@ -122,7 +122,7 @@ describe('InventarioView: resumen y agrupación', () => {
 
   it('inventario vacío muestra el vacío explícito', async () => {
     const w = await montar();
-    expect(w.text()).toContain('Sin inventario');
+    expect(w.text()).toContain('Aún no hay productos');
     expect(w.text()).toContain('$0.00');
     w.unmount();
   });
@@ -139,11 +139,11 @@ describe('InventarioView: resumen y agrupación', () => {
   it('share sheet: se abre desde el botón y se cierra', async () => {
     await sembrarInventarioBase();
     const w = await montar();
-    await w.find('button').trigger('click'); // Compartir lista (primer botón)
+    await w.find('button').trigger('click'); // Compartir precios (primer botón)
     await flushPromises();
     expect(useUIStore().shareSheetAbierto).toBe(true);
-    expect(w.text()).toContain('Precios');
-    expect(w.text()).toContain('Existencia');
+    expect(w.text()).toContain('Compartir precios');
+    expect(w.text()).toContain('Compartir existencia');
 
     // Cerrar por el overlay
     await w.find('.overlay').trigger('click');

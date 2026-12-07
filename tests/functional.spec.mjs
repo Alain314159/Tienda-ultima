@@ -184,7 +184,7 @@ const leerDB = (page, store, fn) => page.evaluate(async ({ store, fnStr }) => {
       await esperar(600);
     }
 
-    await clickVisible(page, 'section:visible button:has-text("Cobrar Venta")');
+    await clickVisible(page, 'section:visible button:has-text("Cobrar venta")');
     await esperar(1200);
 
     // El campo "Dinero recibido" ahora es #cobro-recibido con placeholder
@@ -272,9 +272,9 @@ const leerDB = (page, store, fn) => page.evaluate(async ({ store, fnStr }) => {
     await esperar(1200);
 
     await page.fill('input[placeholder="Nombre del socio"]', 'Socio Test');
-    await page.fill('input[placeholder="% participacion"]', '100');
+    await page.fill('input[placeholder="% participación"]', '100');
     await page.fill('input[placeholder="Aporte inicial"]', '0');
-    await clickVisible(page, 'section:visible button:has-text("Agregar Socio")');
+    await clickVisible(page, 'section:visible button:has-text("Agregar socio")');
     await esperar(800);
     await autoConfirmarModal(page, 'Confirmar');
     await esperar(1200);
@@ -334,7 +334,7 @@ const leerDB = (page, store, fn) => page.evaluate(async ({ store, fnStr }) => {
 
     // ============ BALANCE GENERAL ============
     console.log('\n▶️  TEST: Balance general (estado de situacion)');
-    await clickVisible(page, 'section:visible button:has-text("Ver Libro Diario")');
+    await clickVisible(page, 'section:visible button:has-text("Ver libro diario")');
     await esperar(1200);
     const bgActivo = await page.$('text=TOTAL ACTIVO');
     check('Balance general renderizado', bgActivo);

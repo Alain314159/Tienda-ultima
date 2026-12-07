@@ -196,16 +196,16 @@ describe('encabezados para TalkBack (5.6)', () => {
     // para que el orden no dependa del estado de la BD.
     const h2s = w.findAll('h2').map((h) => h.text());
     expect(h2s.filter((t) => t !== 'Por categoria (acumulado)')).toEqual([
-      'Agregar Socio',
+      'Agregar socio',
       'Socios',
       'Movimientos de dinero',
       'Merma, gastos y arqueo',
       'Merma / Ajuste',
       'Últimos ajustes',
-      'Registrar Gasto',
-      'Arqueo de Caja',
-      'Cerrar Período',
-      'Historial de Cierres',
+      'Registrar gasto',
+      'Arqueo de caja',
+      'Cerrar período',
+      'Historial de cierres',
       'Historial',
     ]);
     w.unmount();
@@ -221,11 +221,11 @@ describe('encabezados para TalkBack (5.6)', () => {
     const w = await montar(ResumenesView);
     await new Promise((r) => setTimeout(r, 150));
     await flushPromises();
-    // El Libro Diario es expandible: sin abrirlo no hay h3 de contabilidad
-    expect(w.findAll('h2').map((h) => h.text())).toEqual(['Cuadre por Período', 'Libro Diario']);
+    // El Libro diario es expandible: sin abrirlo no hay h3 de contabilidad
+    expect(w.findAll('h2').map((h) => h.text())).toEqual(['Cuadre por período', 'Libro diario']);
     await w
       .findAll('button')
-      .filter((b) => b.text().includes('Ver Libro Diario'))[0]
+      .filter((b) => b.text().includes('Ver libro diario'))[0]
       .trigger('click');
     await flushPromises();
     expect(w.findAll('h3').map((h) => h.text())).toEqual([

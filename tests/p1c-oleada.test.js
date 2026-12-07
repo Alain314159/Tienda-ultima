@@ -7,7 +7,7 @@
  * - Botón atrás: umbrales + cobro con datos tecleados
  * - Calculadora de billetes: denominaciones 1 y 5
  * - Errores en lenguaje claro (mensajeErrorClaro)
- * - Cuadre que se regenera al cambiar de período + Libro Diario filtrable
+ * - Cuadre que se regenera al cambiar de período + Libro diario filtrable
  * - Toast con «Deshacer» tras limpiar el carrito
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
@@ -486,7 +486,7 @@ describe('MermaAjuste: costo 0 exige confirmación explícita', () => {
 });
 
 // ============================================================
-// 9. Cuadre que se regenera + Libro Diario filtrable
+// 9. Cuadre que se regenera + Libro diario filtrable
 // ============================================================
 describe('useCuadre: regeneración al cambiar de período', () => {
   function semillar() {
@@ -548,16 +548,16 @@ describe('useCuadre: regeneración al cambiar de período', () => {
   });
 });
 
-describe('ResumenesView: Libro Diario filtrable por período (HITO 2: movido de la vieja Reportes)', () => {
+describe('ResumenesView: Libro diario filtrable por período (HITO 2: movido de la vieja Reportes)', () => {
   async function montar() {
     const w = mount(ResumenesView, { global: { components: { Icon: AppIcon }, stubs: { teleport: true } } });
     await flushPromises();
     await new Promise((r) => setTimeout(r, 200));
     await flushPromises();
-    // El Libro Diario es expandible (HITO 2)
+    // El Libro diario es expandible (HITO 2)
     await w
       .findAll('button')
-      .filter((b) => b.text().includes('Ver Libro Diario'))[0]
+      .filter((b) => b.text().includes('Ver libro diario'))[0]
       .trigger('click');
     await flushPromises();
     return w;

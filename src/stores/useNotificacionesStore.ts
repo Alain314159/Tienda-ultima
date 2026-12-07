@@ -153,7 +153,7 @@ export const useNotificacionesStore = defineStore('notificaciones', () => {
       if (perm.display !== 'granted') {
         return toastMsg('Primero activa las notificaciones', TOAST.WARN);
       }
-      const r = await enviarNotif('Tienda Pro', 'Esta es una notificacion de prueba');
+      const r = await enviarNotif('Tienda Pro', 'Esta es una notificación de prueba');
       if (r && r.ok) toastMsg('Notificacion enviada (' + r.via + ')');
       else toastMsg('Fallo: ' + (r ? r.motivo : 'error'), TOAST.BAD);
       return;
@@ -165,7 +165,7 @@ export const useNotificacionesStore = defineStore('notificaciones', () => {
     if (Notification.permission !== 'granted') {
       return toastMsg('Primero activa las notificaciones', TOAST.WARN);
     }
-    const r = await enviarNotif('Tienda Pro', 'Esta es una notificacion de prueba');
+    const r = await enviarNotif('Tienda Pro', 'Esta es una notificación de prueba');
     if (r && r.ok) {
       toastMsg('Notificacion enviada (' + r.via + ')');
     } else {
@@ -217,7 +217,7 @@ export const useNotificacionesStore = defineStore('notificaciones', () => {
     const insights = useInsightsStore();
     const criticas = insights.recomendacionesUrgentes;
     if (criticas > 0 && configStore.cfg.ultimaNotifCriticas !== hoy) {
-      enviarNotif('Anomalias criticas', criticas + ' problema(s) urgente(s)');
+      enviarNotif('Anomalías críticas', criticas + ' problema(s) urgente(s)');
       configStore.cfg.ultimaNotifCriticas = hoy;
       cambio = true;
     }
@@ -229,7 +229,7 @@ export const useNotificacionesStore = defineStore('notificaciones', () => {
         : inicioDiaLocal(configStore.cfg.periodoInicio).getTime();
     const dias = Math.floor((ahora.getTime() - ultimoCierre) / 86400000);
     if (dias >= n(configStore.cfg.umbralDiasCierre || 30) && configStore.cfg.ultimaNotifCierre !== hoy) {
-      enviarNotif('Cierre pendiente', dias + ' dias sin cerrar periodo');
+      enviarNotif('Cierre pendiente', dias + ' días sin cerrar el período');
       configStore.cfg.ultimaNotifCierre = hoy;
       cambio = true;
     }

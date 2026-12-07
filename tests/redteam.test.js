@@ -357,7 +357,7 @@ describe('red-team: las vistas con UI restaurada montan sin reventar', () => {
     const { default: CajaView } = await import('../src/views/CajaView.vue');
     const wrapper = mount(CajaView, { global: { stubs: { teleport: true } } });
     await flushPromises();
-    expect(wrapper.text()).toContain('Arqueo de Caja');
+    expect(wrapper.text()).toContain('Arqueo de caja');
     expect(wrapper.text()).toContain('Caja según sistema');
     expect(wrapper.find('input[placeholder="Contado físico en caja"]').exists()).toBe(true);
     wrapper.unmount();

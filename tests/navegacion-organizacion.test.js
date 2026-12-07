@@ -142,7 +142,7 @@ describe('DashboardView: accesos rápidos', () => {
 });
 
 describe('CajaView (HITO 3): tarjetas heredadas de Reportes + historial único', () => {
-  it('las tarjetas van Socios, Movimientos, Merma/gastos/arqueo, Cerrar, Historial de Cierres e Historial (sin Cuadre ni Libro: viven en Resúmenes)', async () => {
+  it('las tarjetas van Socios, Movimientos, Merma/gastos/arqueo, Cerrar, Historial de cierres e Historial (sin Cuadre ni Libro: viven en Resúmenes)', async () => {
     const w = montar(CajaView);
     await flushPromises();
     await new Promise((r) => setTimeout(r, 100));
@@ -150,20 +150,20 @@ describe('CajaView (HITO 3): tarjetas heredadas de Reportes + historial único',
 
     const titulos = w.findAll('.card > h2.card-title').map((h) => h.text().trim());
     for (const esperado of [
-      'Arqueo de Caja',
-      'Cerrar Período',
-      'Historial de Cierres',
+      'Arqueo de caja',
+      'Cerrar período',
+      'Historial de cierres',
       'Historial',
       'Merma, gastos y arqueo',
     ]) {
       expect(titulos).toContain(esperado);
     }
-    expect(titulos.indexOf('Arqueo de Caja')).toBeGreaterThan(titulos.indexOf('Merma, gastos y arqueo'));
-    expect(titulos.indexOf('Cerrar Período')).toBeGreaterThan(titulos.indexOf('Arqueo de Caja'));
-    expect(titulos.indexOf('Historial de Cierres')).toBeGreaterThan(titulos.indexOf('Cerrar Período'));
-    expect(titulos.indexOf('Historial')).toBeGreaterThan(titulos.indexOf('Historial de Cierres'));
-    expect(w.text()).not.toContain('Cuadre por Período');
-    expect(w.text()).not.toContain('Libro Diario');
+    expect(titulos.indexOf('Arqueo de caja')).toBeGreaterThan(titulos.indexOf('Merma, gastos y arqueo'));
+    expect(titulos.indexOf('Cerrar período')).toBeGreaterThan(titulos.indexOf('Arqueo de caja'));
+    expect(titulos.indexOf('Historial de cierres')).toBeGreaterThan(titulos.indexOf('Cerrar período'));
+    expect(titulos.indexOf('Historial')).toBeGreaterThan(titulos.indexOf('Historial de cierres'));
+    expect(w.text()).not.toContain('Cuadre por período');
+    expect(w.text()).not.toContain('Libro diario');
     w.unmount();
   });
 
@@ -175,7 +175,7 @@ describe('CajaView (HITO 3): tarjetas heredadas de Reportes + historial único',
 
     const ancla = w.find('#ref-arqueo');
     expect(ancla.exists()).toBe(true);
-    expect(ancla.text()).toContain('Arqueo de Caja');
+    expect(ancla.text()).toContain('Arqueo de caja');
     expect(ancla.text()).toContain('Registrar arqueo');
     w.unmount();
   });
@@ -209,15 +209,15 @@ describe('HITO 3: rutas nuevas de Caja y Turnos y empleados', () => {
   });
 });
 
-describe('HITO 2: ResumenesView (Cuadre + Libro Diario, movidos de Reportes)', () => {
-  it('las tarjetas van Cuadre por Período y Libro Diario, en ese orden', async () => {
+describe('HITO 2: ResumenesView (Cuadre + Libro diario, movidos de Reportes)', () => {
+  it('las tarjetas van Cuadre por período y Libro diario, en ese orden', async () => {
     const w = montar(ResumenesView);
     await flushPromises();
     await new Promise((r) => setTimeout(r, 150));
     await flushPromises();
 
     const titulos = w.findAll('.card > h2.card-title').map((h) => h.text().trim());
-    expect(titulos).toEqual(['Cuadre por Período', 'Libro Diario']);
+    expect(titulos).toEqual(['Cuadre por período', 'Libro diario']);
     // El cuadre se genera solo al entrar (hoy, sin datos: ceros, no vacío)
     expect(w.text()).toContain('Actualizar cuadre');
     expect(w.text()).not.toContain('Generar Cuadre');

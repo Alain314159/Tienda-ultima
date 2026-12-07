@@ -125,9 +125,9 @@ describe('CajaView: alta/edición de socios', () => {
     vi.spyOn(toast, 'success').mockImplementation(() => {});
     const w = await montar();
     await w.find('input[placeholder="Nombre del socio"]').setValue('Yuliet');
-    await w.find('input[placeholder="% participacion"]').setValue('75');
+    await w.find('input[placeholder="% participación"]').setValue('75');
     await w.find('input[placeholder="Aporte inicial"]').setValue('500');
-    await clickBoton(w, 'Agregar Socio');
+    await clickBoton(w, 'Agregar socio');
 
     await esperar(() => useCapitalStore().socios.length === 1);
     const s = (await db.socios.toArray())[0];
@@ -148,33 +148,33 @@ describe('CajaView: alta/edición de socios', () => {
     const errSpy = vi.spyOn(toast, 'error').mockImplementation(() => {});
     const w = await montar();
 
-    await clickBoton(w, 'Agregar Socio'); // sin nombre
+    await clickBoton(w, 'Agregar socio'); // sin nombre
     await w.find('input[placeholder="Nombre del socio"]').setValue('Yuliet');
-    await w.find('input[placeholder="% participacion"]').setValue('150');
-    await clickBoton(w, 'Agregar Socio');
-    await w.find('input[placeholder="% participacion"]').setValue('-5');
-    await clickBoton(w, 'Agregar Socio');
-    await w.find('input[placeholder="% participacion"]').setValue('1e999');
-    await clickBoton(w, 'Agregar Socio');
-    await w.find('input[placeholder="% participacion"]').setValue('50');
+    await w.find('input[placeholder="% participación"]').setValue('150');
+    await clickBoton(w, 'Agregar socio');
+    await w.find('input[placeholder="% participación"]').setValue('-5');
+    await clickBoton(w, 'Agregar socio');
+    await w.find('input[placeholder="% participación"]').setValue('1e999');
+    await clickBoton(w, 'Agregar socio');
+    await w.find('input[placeholder="% participación"]').setValue('50');
     await w.find('input[placeholder="Aporte inicial"]').setValue('-10');
-    await clickBoton(w, 'Agregar Socio'); // aporte negativo
+    await clickBoton(w, 'Agregar socio'); // aporte negativo
     expect(errSpy).toHaveBeenCalledTimes(5);
     expect(await db.socios.count()).toBe(0);
 
     // Aporte Infinity también rechazado
     await w.find('input[placeholder="Aporte inicial"]').setValue('1e999');
-    await clickBoton(w, 'Agregar Socio');
+    await clickBoton(w, 'Agregar socio');
     expect(errSpy).toHaveBeenCalledTimes(6);
     expect(await db.socios.count()).toBe(0);
 
     // Duplicado (insensible a mayúsculas)
     await w.find('input[placeholder="Aporte inicial"]').setValue('100');
-    await clickBoton(w, 'Agregar Socio');
+    await clickBoton(w, 'Agregar socio');
     await esperar(() => useCapitalStore().socios.length === 1);
     await w.find('input[placeholder="Nombre del socio"]').setValue('YULIET');
-    await w.find('input[placeholder="% participacion"]').setValue('100');
-    await clickBoton(w, 'Agregar Socio');
+    await w.find('input[placeholder="% participación"]').setValue('100');
+    await clickBoton(w, 'Agregar socio');
     expect(errSpy).toHaveBeenCalledWith('Ya existe ese socio', expect.anything());
     expect(await db.socios.count()).toBe(1);
     w.unmount();
@@ -198,7 +198,7 @@ describe('CajaView: alta/edición de socios', () => {
 
     // Cambiar nombre y porcentaje: permitido
     await w.find('input[placeholder="Nombre del socio"]').setValue('Yuliet Cruz');
-    await w.find('input[placeholder="% participacion"]').setValue('60');
+    await w.find('input[placeholder="% participación"]').setValue('60');
     await clickBoton(w, 'Actualizar');
     await esperar(() => useCapitalStore().socios[0]?.nombre === 'Yuliet Cruz');
     const s = await db.socios.get('so1');
@@ -440,7 +440,7 @@ describe('CajaView: retiros y aportes', () => {
     // El select del socio vive en el modal de aporte (en Caja hay más
     // selects: el filtro del historial único, entre otros).
     await w.find('.modal select').setValue('so1');
-    await clickBoton(w, 'Registrar Aporte');
+    await clickBoton(w, 'Registrar aporte');
     await esperar(() => useCapitalStore().capital.length === 1);
 
     const cap = (await db.capital.toArray())[0];
@@ -458,7 +458,7 @@ describe('CajaView: retiros y aportes', () => {
     const w = await montar();
     await clickBoton(w, 'Aportar');
     await w.find('input[placeholder="Monto del aporte"]').setValue('1e999');
-    await clickBoton(w, 'Registrar Aporte');
+    await clickBoton(w, 'Registrar aporte');
     expect(errSpy).toHaveBeenCalled();
     expect(await db.capital.count()).toBe(0);
     expect(useUIStore().aporteAbierto).toBe(true); // modal sigue abierto
@@ -551,9 +551,9 @@ describe('CajaView (HITO 3, P19): aporte inicial y suma de porcentajes', () => {
 
     const w = await montar();
     await w.find('input[placeholder="Nombre del socio"]').setValue('Eliezer');
-    await w.find('input[placeholder="% participacion"]').setValue('50');
+    await w.find('input[placeholder="% participación"]').setValue('50');
     await w.find('input[placeholder="Aporte inicial"]').setValue('100');
-    await clickBoton(w, 'Agregar Socio');
+    await clickBoton(w, 'Agregar socio');
 
     expect(errSpy).toHaveBeenCalledWith(expect.stringContaining('no pueden superar 100%'), expect.anything());
     expect(await db.socios.count()).toBe(1);
@@ -572,7 +572,7 @@ describe('CajaView (HITO 3, P19): aporte inicial y suma de porcentajes', () => {
     const botonesEditar = w.findAll('button[aria-label="Editar"]');
     await botonesEditar[1].trigger('click');
     await flushPromises();
-    await w.find('input[placeholder="% participacion"]').setValue('30');
+    await w.find('input[placeholder="% participación"]').setValue('30');
     await clickBoton(w, 'Actualizar');
 
     expect(errSpy).toHaveBeenCalledWith(expect.stringContaining('no pueden superar 100%'), expect.anything());
@@ -587,9 +587,9 @@ describe('CajaView (HITO 3, P19): aporte inicial y suma de porcentajes', () => {
 
     const w = await montar();
     await w.find('input[placeholder="Nombre del socio"]').setValue('Eliezer');
-    await w.find('input[placeholder="% participacion"]').setValue('25');
+    await w.find('input[placeholder="% participación"]').setValue('25');
     await w.find('input[placeholder="Aporte inicial"]').setValue('100');
-    await clickBoton(w, 'Agregar Socio');
+    await clickBoton(w, 'Agregar socio');
     await esperar(() => useCapitalStore().socios.length === 2);
     expect(useCapitalStore().sumaPorcentajes).toBe(100);
     w.unmount();

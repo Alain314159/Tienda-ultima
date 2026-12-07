@@ -269,15 +269,15 @@ describe('DashboardView', () => {
     w.unmount();
   });
 
-  it('Sem/Mes cambia el período del gráfico de productos', async () => {
+  it('7d/Mes cambia el período del gráfico de productos', async () => {
     await sembrar();
     const w = montarVista(DashboardView, 'dashboard');
     await flushPromises();
     const config = useConfigStore();
 
-    const btnSem = w.findAll('button').filter((b) => b.text().trim() === 'Sem');
-    expect(btnSem.length).toBe(1);
-    await btnSem[0].trigger('click');
+    const btn7d = w.findAll('button').filter((b) => b.text().trim() === '7d');
+    expect(btn7d.length).toBe(1);
+    await btn7d[0].trigger('click');
     await flushPromises();
     expect(config.cfg.graficoProdPeriodo).toBe('semana');
     w.unmount();

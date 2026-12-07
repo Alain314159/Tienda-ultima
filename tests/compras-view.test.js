@@ -431,7 +431,7 @@ describe('ComprasView: búsqueda en el historial', () => {
 
     await inputHistorial(w).setValue('xyz');
     await flushPromises();
-    expect(w.text()).toContain('Sin compras');
+    expect(w.text()).toContain('Sin coincidencias en el historial.');
     expect(w.text()).not.toContain('Aceite');
     expect(w.text()).not.toContain('Arroz');
     w.unmount();

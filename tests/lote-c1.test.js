@@ -205,11 +205,11 @@ describe('E9: crear socio con aporte inicial regenera el libro', () => {
 
     const w = await montarSocios();
     await w.find('input[placeholder="Nombre del socio"]').setValue('Yuliet');
-    await w.find('input[placeholder="% participacion"]').setValue('50');
+    await w.find('input[placeholder="% participación"]').setValue('50');
     await w.find('input[placeholder="Aporte inicial"]').setValue('500');
     await w
       .findAll('button')
-      .filter((b) => b.text().includes('Agregar Socio'))[0]
+      .filter((b) => b.text().includes('Agregar socio'))[0]
       .trigger('click');
 
     await esperar(() => useCapitalStore().socios.length === 1);

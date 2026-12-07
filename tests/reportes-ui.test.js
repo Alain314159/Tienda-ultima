@@ -208,7 +208,7 @@ describe('CajaView: cierre de período', () => {
     await import('../src/stores/recarga').then((m) => m.recargarStores('asientos'));
 
     const w = await montar();
-    const btnCerrar = w.findAll('button').filter((b) => b.text().includes('Cerrar Per'));
+    const btnCerrar = w.findAll('button').filter((b) => b.text().includes('Cerrar período'));
     expect(btnCerrar.length).toBeGreaterThan(0);
     await btnCerrar[0].trigger('click');
     await flushPromises();
@@ -246,7 +246,7 @@ describe('CajaView: sin PanelTurno (HITO 3)', () => {
     expect(src).not.toContain('ref-cuadre');
   });
 
-  it('el Historial de Cierres muestra la caja al cerrar (HITO 3, M6)', async () => {
+  it('el Historial de cierres muestra la caja al cerrar (HITO 3, M6)', async () => {
     await db.cierres.put({
       id: 'c1',
       periodo: 'Período 01/09/26 al 01/10/26',
