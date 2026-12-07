@@ -1,0 +1,399 @@
+<template>
+  <section v-if="sec === 'equipo'" class="fade-up">
+    <h1 class="view-title">Equipo</h1>
+
+    <div class="card">
+      <h2 class="card-title"><icon name="users" :size="18"></icon> Equipo de la tienda</h2>
+      <div class="info-box" style="margin-bottom: 0.6rem">
+        Solo el jefe ve esta pantalla. Aquí se crean los empleados (nombre + PIN de 4 dígitos), se les entrega su
+        invitación (código de 6 dígitos o QR), se aprueban sus solicitudes de unirse y se les revoca el acceso. El
+        empleado vende con su PIN y nunca ve esta pantalla.
+      </div>
+
+      <!-- Solicitudes pendientes de unirse -->
+      <div v-if="equipo.solicitudesPendientes.length > 0">
+        <h3 class="card-title" style="font-size: 0.95rem">Solicitudes pendientes</h3>
+        <div v-for="m in equipo.solicitudesPendientes" :key="m.id" class="set-row">
+          <span class="lbl">
+            <icon name="users" :size="18"></icon>
+            {{ equipo.empleadoPorId(m.empleadoId)?.nombre ?? 'Empleado' }}
+            <span class="muted">· pide unirse a la tienda</span>
+          </span>
+          <span style="display: flex; gap: 0.4rem">
+            <button class="btn ok btn-inline" @click="aprobar(m.id)">Aprobar</button>
+            <button class="btn bad btn-inline" @click="rechazar(m.id)">Rechazar</button>
+          </span>
+        </div>
+      </div>
+
+      <!-- Añadir empleado -->
+      <h3 class="card-title" style="font-size: 0.95rem">Añadir empleado</h3>
+      <div class="form-grid">
+        <label class="lbl" for="eq-nombre">Nombre</label>
+        <input id="eq-nombre" v-model="form.nombre" type="text" placeholder="Nombre del empleado" autocomplete="off" />
+        <label class="lbl" for="eq-pin">PIN de 4 dígitos</label>
+        <input
+          id="eq-pin"
+          v-model="form.pin"
+          type="password"
+          inputmode="numeric"
+          maxlength="4"
+          placeholder="1234"
+          autocomplete="off"
+        />
+        <label class="lbl" for="eq-correo">Correo (opcional, si se vincula cuenta)</label>
+        <input id="eq-correo" v-model="form.correo" type="email" placeholder="empleado@correo.com" autocomplete="off" />
+        <template v-if="form.correo.trim()">
+          <label class="lbl" for="eq-clave">Clave temporal (mín. 6 caracteres)</label>
+          <input id="eq-clave" v-model="form.clave" type="text" placeholder="Clave temporal" autocomplete="off" />
+        </template>
+      </div>
+      <p v-if="errorForm" class="error-msg" role="alert">{{ errorForm }}</p>
+      <p class="muted" style="font-size: 0.72rem">
+        El PIN se guarda solo como hash y nunca se muestra ni viaja por la red. El correo y la clave temporal solo viven
+        en este teléfono (nunca se sincronizan ni van en el QR): el empleado los usa al enlazar, con internet.
+      </p>
+      <button class="btn pri" :disabled="creando" @click="crear">
+        <icon name="plus" :size="18"></icon> {{ creando ? 'Creando…' : 'Crear empleado' }}
+      </button>
+    </div>
+
+    <!-- Empleados activos -->
+    <div class="card">
+      <h2 class="card-title"><icon name="users" :size="18"></icon> Empleados ({{ equipo.empleadosActivos.length }})</h2>
+      <p v-if="equipo.empleadosActivos.length === 0" class="muted">Todavía no hay empleados. Crea el primero arriba.</p>
+      <div v-for="e in equipo.empleadosActivos" :key="e.id" class="empleado-row">
+        <div class="empleado-info">
+          <strong>{{ e.nombre }}</strong>
+          <span class="muted"> · {{ textoCamino(equipo.caminoDe(e.id)) }}</span>
+          <div class="muted" style="font-size: 0.78rem">
+            Último contacto: {{ formatearUltimoContacto(equipo.ultimoContactoDe(e.id)) }}
+            <span v-if="credencialCaducada(e)" class="badge badge-danger">Credencial caducada</span>
+            <span v-else-if="credencialPorCaducar(e)" class="badge badge-warn">Credencial por caducar</span>
+          </div>
+          <div v-if="e.caducidadCredencial" class="muted" style="font-size: 0.78rem">
+            Credencial válida hasta {{ fechaCorta(e.caducidadCredencial) }}
+          </div>
+        </div>
+        <div class="empleado-acciones">
+          <button class="btn ghost btn-inline" @click="mostrarInvitacion(e.id)">Invitación</button>
+          <button class="btn ghost btn-inline" @click="empezarCambioPin(e.id)">Cambiar PIN</button>
+          <button class="btn bad btn-inline" @click="pedirRevocar(e)">Revocar</button>
+        </div>
+        <!-- Cambio de PIN: revocar y volver a crear (diseño §2.1) -->
+        <div v-if="cambioPinPara === e.id" class="cambio-pin">
+          <p class="muted" style="font-size: 0.78rem">
+            Cambiar el PIN revoca a {{ e.nombre }} y lo crea de nuevo con el PIN nuevo (mismo nombre). El PIN viejo deja
+            de funcionar en la siguiente sincronización.
+          </p>
+          <div style="display: flex; gap: 0.4rem; align-items: center">
+            <input
+              v-model="pinNuevo"
+              type="password"
+              inputmode="numeric"
+              maxlength="4"
+              placeholder="PIN nuevo (4 dígitos)"
+              aria-label="PIN nuevo de 4 dígitos"
+            />
+            <button class="btn pri btn-inline" :disabled="cambiandoPin" @click="confirmarCambioPin(e.id)">
+              Guardar
+            </button>
+            <button class="btn ghost btn-inline" @click="cancelarCambioPin">Cancelar</button>
+          </div>
+          <p v-if="errorPin" class="error-msg" role="alert">{{ errorPin }}</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Invitación: código + QR -->
+    <div v-if="invitacionPara" class="card">
+      <h2 class="card-title"><icon name="share" :size="18"></icon> Invitación de {{ nombreInvitacion }}</h2>
+      <p class="muted" style="font-size: 0.8rem">
+        El empleado abre la app → «Unirse a una tienda» y escribe el código o escanea el QR (en persona; la entrega del
+        acceso es del Lote A5). El código solo vale para este empleado.
+      </p>
+      <div class="codigo-invitacion" aria-label="Código de invitación">{{ codigoInvitacion }}</div>
+      <div style="display: flex; gap: 0.4rem; flex-wrap: wrap; margin: 0.5rem 0">
+        <button class="btn ghost btn-inline" @click="copiarCodigo">Copiar código</button>
+        <button class="btn ghost btn-inline" @click="regenerarCodigo">Generar código nuevo</button>
+        <button class="btn ghost btn-inline" @click="invitacionPara = null">Cerrar</button>
+      </div>
+      <canvas ref="qrCanvas" width="320" height="320" aria-label="Código QR de invitación"></canvas>
+      <p v-if="errorQr" class="error-msg" role="alert">{{ errorQr }}</p>
+      <div v-if="invitacionLocal" class="muted" style="font-size: 0.78rem">
+        <span v-if="invitacionLocal.correo">Correo para vincular la cuenta: {{ invitacionLocal.correo }}</span>
+        <span v-if="invitacionLocal.claveTemporal"> · Clave temporal: {{ invitacionLocal.claveTemporal }}</span>
+        <span v-if="!invitacionLocal.correo">Sin cuenta vinculada (solo local por ahora).</span>
+        <br />Estos datos solo viven en este teléfono: díselos al empleado en persona, no los mandes por chat.
+      </div>
+    </div>
+
+    <!-- Empleados revocados -->
+    <div v-if="equipo.empleadosRevocados.length > 0" class="card">
+      <h2 class="card-title">
+        <icon name="trash" :size="18"></icon> Revocados ({{ equipo.empleadosRevocados.length }})
+      </h2>
+      <div v-for="e in equipo.empleadosRevocados" :key="e.id" class="empleado-row">
+        <div class="empleado-info">
+          <strong>{{ e.nombre }}</strong>
+          <div class="muted" style="font-size: 0.78rem">
+            Revocado el {{ e.fechaRevocacion ? fechaCorta(e.fechaRevocacion) : '—' }}
+            <span v-if="equipo.revocacionPendienteDe(e.id)" class="badge badge-warn">
+              Revocación pendiente de entrega
+            </span>
+            <span v-else class="badge badge-ok">Revocación entregada</span>
+          </div>
+        </div>
+      </div>
+      <p class="muted" style="font-size: 0.78rem">
+        «Pendiente de entrega» = su teléfono no se ha visto desde la revocación y aún no pudo recibirla. En cuanto
+        sincronice, se bloquea solo y borra los datos del negocio.
+      </p>
+    </div>
+  </section>
+</template>
+
+<script setup lang="ts">
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
+import { useEquipoStore } from '../stores/useEquipoStore';
+import { useUIStore } from '../stores/useUIStore';
+import { TOAST } from '../constants';
+import { toastMsg } from '../utils/toast';
+import { fechaLocal } from '../utils/fecha';
+import { credencialCaducada } from '../types/empleado';
+import { credencialPorCaducar, formatearUltimoContacto, textoCamino } from '../services/empleados';
+import type { Empleado } from '../types/empleado';
+import { ERROR_QR_VENDOR, qrACanvas } from '../sync/qr';
+
+const sec = 'equipo';
+const equipo = useEquipoStore();
+const ui = useUIStore();
+
+const form = ref({ nombre: '', pin: '', correo: '', clave: '' });
+const errorForm = ref('');
+const creando = ref(false);
+
+const cambioPinPara = ref<string | null>(null);
+const pinNuevo = ref('');
+const errorPin = ref('');
+const cambiandoPin = ref(false);
+
+const invitacionPara = ref<string | null>(null);
+const qrCanvas = ref<HTMLCanvasElement | null>(null);
+const errorQr = ref('');
+
+const nombreInvitacion = computed(() => equipo.empleadoPorId(invitacionPara.value ?? '')?.nombre ?? '');
+const codigoInvitacion = computed(() => equipo.invitacionDeEmpleado(invitacionPara.value ?? '')?.codigo ?? '');
+const invitacionLocal = computed(() => equipo.invitacionDeEmpleado(invitacionPara.value ?? ''));
+
+onMounted(() => {
+  void equipo.cargaEquipo.asegurar();
+});
+
+/** Fecha corta local (YYYY-MM-DD) para mostrar caducidades y revocaciones. */
+function fechaCorta(iso: string): string {
+  return fechaLocal(iso);
+}
+
+async function crear() {
+  errorForm.value = '';
+  creando.value = true;
+  try {
+    const empleado = await equipo.crearEmpleado({
+      nombre: form.value.nombre,
+      pin: form.value.pin,
+      correo: form.value.correo || undefined,
+      claveTemporal: form.value.clave || undefined,
+    });
+    form.value = { nombre: '', pin: '', correo: '', clave: '' };
+    toastMsg(`Empleado ${empleado.nombre} creado`, TOAST.OK);
+    invitacionPara.value = empleado.id;
+  } catch (e) {
+    errorForm.value = e instanceof Error ? e.message : 'No se pudo crear el empleado';
+  } finally {
+    creando.value = false;
+  }
+}
+
+function pedirRevocar(empleado: Empleado) {
+  ui.confirmar({
+    titulo: `Revocar a ${empleado.nombre}`,
+    msg: 'Su PIN dejará de funcionar y su teléfono se bloqueará solo en cuanto reciba la revocación (por la red local o por la nube). Sus ventas anteriores se conservan y se pueden anular una por una. ¿Revocar?',
+    onOk: async () => {
+      await equipo.revocarEmpleado(empleado.id);
+      toastMsg(`${empleado.nombre} revocado`, TOAST.OK);
+    },
+  });
+}
+
+function empezarCambioPin(id: string) {
+  cambioPinPara.value = id;
+  pinNuevo.value = '';
+  errorPin.value = '';
+}
+
+function cancelarCambioPin() {
+  cambioPinPara.value = null;
+  pinNuevo.value = '';
+  errorPin.value = '';
+}
+
+async function confirmarCambioPin(id: string) {
+  errorPin.value = '';
+  cambiandoPin.value = true;
+  try {
+    const nuevo = await equipo.cambiarPin(id, pinNuevo.value);
+    toastMsg(`PIN cambiado: ${nuevo.nombre} tiene acceso nuevo`, TOAST.OK);
+    cancelarCambioPin();
+    invitacionPara.value = nuevo.id;
+  } catch (e) {
+    errorPin.value = e instanceof Error ? e.message : 'No se pudo cambiar el PIN';
+  } finally {
+    cambiandoPin.value = false;
+  }
+}
+
+function mostrarInvitacion(id: string) {
+  invitacionPara.value = id;
+  errorQr.value = '';
+}
+
+async function dibujarQr() {
+  const texto = invitacionPara.value ? equipo.textoInvitacionDe(invitacionPara.value) : null;
+  if (!texto || !qrCanvas.value) return;
+  try {
+    await qrACanvas(qrCanvas.value, texto);
+  } catch (e) {
+    // La librería de QR se carga bajo demanda: la primera vez necesita
+    // internet. Sin ella el código de 6 dígitos sigue valiendo.
+    errorQr.value =
+      e instanceof Error && e.message === ERROR_QR_VENDOR
+        ? 'El QR no se pudo dibujar (la librería necesita internet la primera vez). El código de 6 dígitos sigue valiendo.'
+        : 'No se pudo dibujar el QR. El código de 6 dígitos sigue valiendo.';
+  }
+}
+
+watch(
+  [invitacionPara, codigoInvitacion],
+  () => {
+    void nextTick(() => void dibujarQr());
+  },
+  { immediate: true }
+);
+
+async function copiarCodigo() {
+  const codigo = codigoInvitacion.value;
+  if (!codigo) return;
+  try {
+    await navigator.clipboard.writeText(codigo);
+    toastMsg('Código copiado', TOAST.OK);
+  } catch {
+    toastMsg('No se pudo copiar: escribe el código a mano', TOAST.WARN);
+  }
+}
+
+function regenerarCodigo() {
+  if (!invitacionPara.value) return;
+  try {
+    equipo.regenerarCodigoInvitacion(invitacionPara.value);
+    toastMsg('Código nuevo generado (el viejo ya no vale)', TOAST.OK);
+  } catch (e) {
+    toastMsg(e instanceof Error ? e.message : 'No se pudo generar el código', TOAST.BAD);
+  }
+}
+
+async function aprobar(miembroId: string) {
+  try {
+    await equipo.aprobarSolicitud(miembroId);
+    toastMsg('Solicitud aprobada: el empleado ya es miembro de la tienda', TOAST.OK);
+  } catch (e) {
+    toastMsg(e instanceof Error ? e.message : 'No se pudo aprobar', TOAST.BAD);
+  }
+}
+
+async function rechazar(miembroId: string) {
+  try {
+    await equipo.rechazarSolicitud(miembroId);
+    toastMsg('Solicitud rechazada', TOAST.OK);
+  } catch (e) {
+    toastMsg(e instanceof Error ? e.message : 'No se pudo rechazar', TOAST.BAD);
+  }
+}
+</script>
+
+<style scoped>
+.form-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  margin-bottom: 0.5rem;
+}
+.form-grid input {
+  width: 100%;
+}
+.empleado-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 0.6rem 0;
+  border-top: 1px solid var(--brd);
+}
+.empleado-info {
+  flex: 1 1 12rem;
+}
+.empleado-acciones {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+.cambio-pin {
+  flex: 1 1 100%;
+  margin-top: 0.4rem;
+  padding: 0.5rem;
+  background: var(--card-2);
+  border-radius: 0.5rem;
+}
+.codigo-invitacion {
+  font-size: 2rem;
+  font-weight: 700;
+  letter-spacing: 0.35em;
+  text-align: center;
+  padding: 0.6rem;
+  border: 2px dashed var(--brd-2);
+  border-radius: 0.5rem;
+  user-select: all;
+}
+.btn-inline {
+  display: inline-block;
+  width: auto;
+  padding: 0.45rem 0.8rem;
+  margin-bottom: 0;
+  font-size: 0.85rem;
+}
+.error-msg {
+  color: var(--bad-txt);
+  font-size: 0.85rem;
+}
+.badge {
+  display: inline-block;
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 0.1rem 0.4rem;
+  border-radius: 0.5rem;
+  margin-left: 0.3rem;
+}
+.badge-danger {
+  background: color-mix(in srgb, var(--danger) 15%, transparent);
+  color: var(--bad-txt);
+}
+.badge-warn {
+  background: var(--bg-2);
+  color: var(--warn-txt);
+}
+.badge-ok {
+  background: var(--bg-2);
+  color: var(--ok-txt);
+}
+</style>

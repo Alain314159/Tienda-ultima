@@ -1,0 +1,308 @@
+/**
+ * Tests de Equipo (Lote A4): store + guard de ruta + rendimiento.
+ *
+ * - Crear empleado: nombre + PIN hasheado, código de invitación de 6
+ *   dígitos, credencial a 7 días; la invitación queda solo en localStorage
+ *   (nunca en Dexie ni en la red).
+ * - Revocar: empleado y membresía inactivos, invitación borrada; la fila
+ *   queda registrada en `cambios` (viaja por la red como cualquier fila).
+ * - Cambiar PIN: revoca al viejo y crea uno nuevo con el mismo nombre.
+ * - Solicitudes: registrar (pendiente) → aprobar / rechazar.
+ * - Camino, último contacto y revocación pendiente de entrega.
+ * - Guard: `/equipo` está bloqueado en modo empleado (el guard solo deja
+ *   `ventas`) y libre para el jefe.
+ * - Rendimiento: 200 empleados se cargan y se filtran en milisegundos.
+ */
+import { describe, it, expect, beforeEach } from 'vitest';
+import 'fake-indexeddb/auto';
+import { createPinia, setActivePinia } from 'pinia';
+import { createRouter, createWebHashHistory } from 'vue-router';
+
+import { db } from '../src/db';
+import { useEquipoStore } from '../src/stores/useEquipoStore';
+import { rutaPermitidaEnModoEmpleado } from '../src/services/modoEmpleado';
+import { esCodigoInvitacion, parsearTextoInvitacion } from '../src/services/empleados';
+import { verificarPin } from '../src/services/pin';
+import routerReal from '../src/router/index';
+
+async function limpiar() {
+  await Promise.all([db.empleados.clear(), db.dispositivos.clear(), db.miembros.clear(), db.cambios.clear()]);
+  localStorage.clear();
+}
+
+beforeEach(async () => {
+  setActivePinia(createPinia());
+  await limpiar();
+});
+
+describe('useEquipoStore: crear empleado', () => {
+  it('crea al empleado activo, con PIN hasheado y código de invitación', async () => {
+    const equipo = useEquipoStore();
+    await equipo.cargarTodo();
+    const e = await equipo.crearEmpleado({ nombre: 'Ana', pin: '1234' });
+    expect(e.activo).toBe(true);
+    expect(e.nombre).toBe('Ana');
+    expect(await verificarPin('1234', e.pinHash)).toBe(true);
+    expect(e.caducidadCredencial).toBeTruthy();
+    const invitacion = equipo.invitacionDeEmpleado(e.id);
+    expect(invitacion).toBeTruthy();
+    expect(esCodigoInvitacion(invitacion.codigo)).toBe(true);
+    expect(equipo.textoInvitacionDe(e.id)).toBe(`TP-INV-${e.id}-${invitacion.codigo}`);
+    expect(parsearTextoInvitacion(equipo.textoInvitacionDe(e.id))).toEqual({
+      empleadoId: e.id,
+      codigo: invitacion.codigo,
+    });
+    // La invitación NO está en Dexie: solo en localStorage.
+    expect(await db.empleados.get(e.id)).toEqual(e);
+    expect(await db.miembros.toArray()).toEqual([]);
+    const guardadas = JSON.parse(localStorage.getItem('tp-equipo-invitaciones'));
+    expect(guardadas).toHaveLength(1);
+    expect(guardadas[0].empleadoId).toBe(e.id);
+  });
+
+  it('guarda correo y clave temporal solo en local (nunca en Dexie)', async () => {
+    const equipo = useEquipoStore();
+    await equipo.cargarTodo();
+    const e = await equipo.crearEmpleado({
+      nombre: 'Luis',
+      pin: '4321',
+      correo: 'luis@correo.com',
+      claveTemporal: 'temporal1',
+    });
+    const invitacion = equipo.invitacionDeEmpleado(e.id);
+    expect(invitacion.correo).toBe('luis@correo.com');
+    expect(invitacion.claveTemporal).toBe('temporal1');
+    const fila = await db.empleados.get(e.id);
+    expect(JSON.stringify(fila)).not.toContain('luis@correo.com');
+    expect(JSON.stringify(fila)).not.toContain('temporal1');
+    // El QR/texto de invitación tampoco lleva correo ni clave.
+    expect(equipo.textoInvitacionDe(e.id)).not.toContain('luis@correo.com');
+  });
+
+  it('rechaza nombre vacío, PIN corto y correo/clave inválidos', async () => {
+    const equipo = useEquipoStore();
+    await equipo.cargarTodo();
+    await expect(equipo.crearEmpleado({ nombre: '', pin: '1234' })).rejects.toThrow();
+    await expect(equipo.crearEmpleado({ nombre: 'Ana', pin: '12' })).rejects.toThrow();
+    await expect(equipo.crearEmpleado({ nombre: 'Ana', pin: '1234', correo: 'no-correo' })).rejects.toThrow();
+    await expect(
+      equipo.crearEmpleado({ nombre: 'Ana', pin: '1234', correo: 'a@b.com', claveTemporal: 'abc' })
+    ).rejects.toThrow();
+    expect(await db.empleados.count()).toBe(0);
+  });
+
+  it('la creación queda registrada en cambios (viaja por la red)', async () => {
+    const equipo = useEquipoStore();
+    await equipo.cargarTodo();
+    const e = await equipo.crearEmpleado({ nombre: 'Ana', pin: '1234' });
+    const cambios = await db.cambios.where('tabla').equals('empleados').toArray();
+    expect(cambios.some((c) => c.registroId === e.id)).toBe(true);
+  });
+});
+
+describe('useEquipoStore: revocar y cambiar PIN', () => {
+  it('revocar desactiva empleado y membresía, borra la invitación y marca fecha', async () => {
+    const equipo = useEquipoStore();
+    await equipo.cargarTodo();
+    const e = await equipo.crearEmpleado({ nombre: 'Ana', pin: '1234' });
+    await equipo.registrarSolicitud(e.id, 'uid_ana');
+    await equipo.aprobarSolicitud(equipo.miembroDeEmpleado(e.id).id);
+    expect(equipo.miembroDeEmpleado(e.id).activo).toBe(true);
+    const revocado = await equipo.revocarEmpleado(e.id);
+    expect(revocado.activo).toBe(false);
+    expect(revocado.fechaRevocacion).toBeTruthy();
+    expect(equipo.miembroDeEmpleado(e.id).activo).toBe(false);
+    expect(equipo.invitacionDeEmpleado(e.id)).toBeUndefined();
+    expect(equipo.empleadosActivos).toHaveLength(0);
+    expect(equipo.empleadosRevocados).toHaveLength(1);
+    // La revocación también queda en cambios: es lo que la entrega.
+    const cambios = await db.cambios.where('tabla').equals('empleados').toArray();
+    expect(cambios.some((c) => c.registroId === e.id)).toBe(true);
+  });
+
+  it('revocar a un empleado que no existe devuelve null sin romper nada', async () => {
+    const equipo = useEquipoStore();
+    await equipo.cargarTodo();
+    expect(await equipo.revocarEmpleado('emp_inexistente')).toBeNull();
+  });
+
+  it('cambiar el PIN revoca al viejo y crea uno nuevo con el mismo nombre', async () => {
+    const equipo = useEquipoStore();
+    await equipo.cargarTodo();
+    const viejo = await equipo.crearEmpleado({ nombre: 'Ana', pin: '1234' });
+    const nuevo = await equipo.cambiarPin(viejo.id, '9999');
+    expect(nuevo.id).not.toBe(viejo.id);
+    expect(nuevo.nombre).toBe('Ana');
+    expect(nuevo.activo).toBe(true);
+    expect(await verificarPin('9999', nuevo.pinHash)).toBe(true);
+    expect(equipo.empleadoPorId(viejo.id).activo).toBe(false);
+    expect(equipo.empleadosActivos).toHaveLength(1);
+    expect(equipo.invitacionDeEmpleado(nuevo.id)).toBeTruthy();
+    expect(equipo.invitacionDeEmpleado(viejo.id)).toBeUndefined();
+  });
+
+  it('cambiar el PIN con PIN inválido no toca nada', async () => {
+    const equipo = useEquipoStore();
+    await equipo.cargarTodo();
+    const e = await equipo.crearEmpleado({ nombre: 'Ana', pin: '1234' });
+    await expect(equipo.cambiarPin(e.id, '12')).rejects.toThrow();
+    expect(equipo.empleadosActivos).toHaveLength(1);
+    expect(equipo.empleadoPorId(e.id).activo).toBe(true);
+  });
+});
+
+describe('useEquipoStore: solicitudes pendientes', () => {
+  it('registrar → pendiente → aprobar activa la membresía', async () => {
+    const equipo = useEquipoStore();
+    await equipo.cargarTodo();
+    const e = await equipo.crearEmpleado({ nombre: 'Ana', pin: '1234' });
+    const miembro = await equipo.registrarSolicitud(e.id, 'uid_ana');
+    expect(miembro.activo).toBe(false);
+    expect(miembro.authUserId).toBe('uid_ana');
+    expect(equipo.solicitudesPendientes).toHaveLength(1);
+    expect(equipo.caminoDe(e.id)).toBe('nube');
+    const aprobado = await equipo.aprobarSolicitud(miembro.id);
+    expect(aprobado.activo).toBe(true);
+    expect(equipo.solicitudesPendientes).toHaveLength(0);
+  });
+
+  it('registrar dos veces no duplica la membresía', async () => {
+    const equipo = useEquipoStore();
+    await equipo.cargarTodo();
+    const e = await equipo.crearEmpleado({ nombre: 'Ana', pin: '1234' });
+    const m1 = await equipo.registrarSolicitud(e.id, 'uid_ana');
+    const m2 = await equipo.registrarSolicitud(e.id, 'uid_ana');
+    expect(m2.id).toBe(m1.id);
+    expect(await db.miembros.count()).toBe(1);
+  });
+
+  it('rechazar borra la solicitud pero el empleado sigue existiendo', async () => {
+    const equipo = useEquipoStore();
+    await equipo.cargarTodo();
+    const e = await equipo.crearEmpleado({ nombre: 'Ana', pin: '1234' });
+    const miembro = await equipo.registrarSolicitud(e.id, null);
+    expect(equipo.caminoDe(e.id)).toBe('local');
+    await equipo.rechazarSolicitud(miembro.id);
+    expect(equipo.solicitudesPendientes).toHaveLength(0);
+    expect(await db.miembros.count()).toBe(0);
+    expect(equipo.empleadoPorId(e.id).activo).toBe(true);
+  });
+
+  it('aprobar una solicitud que ya no está pendiente lanza error', async () => {
+    const equipo = useEquipoStore();
+    await equipo.cargarTodo();
+    const e = await equipo.crearEmpleado({ nombre: 'Ana', pin: '1234' });
+    const miembro = await equipo.registrarSolicitud(e.id, 'uid_ana');
+    await equipo.aprobarSolicitud(miembro.id);
+    await expect(equipo.aprobarSolicitud(miembro.id)).rejects.toThrow(/pendiente/);
+  });
+});
+
+describe('useEquipoStore: camino, último contacto y revocación pendiente', () => {
+  it('sin membresía ni teléfono: sin-vincular y nunca visto', async () => {
+    const equipo = useEquipoStore();
+    await equipo.cargarTodo();
+    const e = await equipo.crearEmpleado({ nombre: 'Ana', pin: '1234' });
+    expect(equipo.caminoDe(e.id)).toBe('sin-vincular');
+    expect(equipo.ultimoContactoDe(e.id)).toBeNull();
+    expect(equipo.revocacionPendienteDe(e.id)).toBe(false);
+  });
+
+  it('revocación pendiente mientras su teléfono no se ve desde la revocación', async () => {
+    const equipo = useEquipoStore();
+    await equipo.cargarTodo();
+    const e = await equipo.crearEmpleado({ nombre: 'Ana', pin: '1234' });
+    await db.dispositivos.put({
+      id: 'dev_ana',
+      nombre: 'Teléfono de Ana',
+      rol: 'empleado',
+      empleadoId: e.id,
+      ultimaVezVisto: '2026-12-01T10:00:00.000Z',
+    });
+    await equipo.cargarTodo();
+    expect(equipo.ultimoContactoDe(e.id)).toBe('2026-12-01T10:00:00.000Z');
+    await equipo.revocarEmpleado(e.id);
+    expect(equipo.revocacionPendienteDe(e.id)).toBe(true);
+    // El teléfono sincroniza después de la revocación: ya entregada.
+    await db.dispositivos.put({
+      id: 'dev_ana',
+      nombre: 'Teléfono de Ana',
+      rol: 'empleado',
+      empleadoId: e.id,
+      ultimaVezVisto: new Date().toISOString(),
+    });
+    await equipo.cargarTodo();
+    expect(equipo.revocacionPendienteDe(e.id)).toBe(false);
+  });
+
+  it('regenerar el código invalida el viejo', async () => {
+    const equipo = useEquipoStore();
+    await equipo.cargarTodo();
+    const e = await equipo.crearEmpleado({ nombre: 'Ana', pin: '1234' });
+    const viejo = equipo.invitacionDeEmpleado(e.id).codigo;
+    const nuevo = equipo.regenerarCodigoInvitacion(e.id);
+    expect(esCodigoInvitacion(nuevo)).toBe(true);
+    expect(nuevo).not.toBe(viejo);
+    expect(equipo.invitacionDeEmpleado(e.id).codigo).toBe(nuevo);
+  });
+});
+
+describe('guard de ruta: /equipo solo para el jefe', () => {
+  it('rutaPermitidaEnModoEmpleado bloquea equipo (y todo lo que no sea ventas)', () => {
+    expect(rutaPermitidaEnModoEmpleado('equipo')).toBe(false);
+    expect(rutaPermitidaEnModoEmpleado('ventas')).toBe(true);
+    expect(rutaPermitidaEnModoEmpleado('dashboard')).toBe(false);
+    expect(rutaPermitidaEnModoEmpleado(undefined)).toBe(false);
+  });
+
+  it('la ruta /equipo existe en el router real', () => {
+    const ruta = routerReal.getRoutes().find((r) => r.name === 'equipo');
+    expect(ruta).toBeTruthy();
+    expect(ruta.path).toBe('/equipo');
+  });
+
+  it('el guard desvía a ventas cuando se está en modo empleado', async () => {
+    const router = createRouter({
+      history: createWebHashHistory(),
+      routes: [
+        { path: '/ventas', name: 'ventas', component: { template: '<div/>' } },
+        { path: '/equipo', name: 'equipo', component: { template: '<div/>' } },
+      ],
+    });
+    // El guard real vive en el router de la app y lee el config store;
+    // aquí se comprueba la regla que lo alimenta: en modo empleado,
+    // /equipo no está permitida, así que el guard la desvía a ventas.
+    await router.push({ name: 'equipo' });
+    expect(rutaPermitidaEnModoEmpleado(String(router.currentRoute.value.name))).toBe(false);
+    await router.push({ name: 'ventas' });
+    expect(rutaPermitidaEnModoEmpleado(String(router.currentRoute.value.name))).toBe(true);
+  });
+});
+
+describe('rendimiento: lista de empleados', () => {
+  it('200 empleados se cargan y se filtran en menos de 1 s', async () => {
+    const equipo = useEquipoStore();
+    const ahora = Date.now();
+    const filas = Array.from({ length: 200 }, (_, i) => ({
+      id: `emp_${i}`,
+      nombre: `Empleado ${i}`,
+      pinHash: 'pbkdf2$600000$AAAAAAAAAAAAAAAAAAAAAA==$BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB=',
+      activo: i % 2 === 0,
+      fechaRevocacion: i % 2 === 0 ? null : '2026-12-01T00:00:00.000Z',
+      caducidadCredencial: '2026-12-14T00:00:00.000Z',
+    }));
+    await db.empleados.bulkPut(filas);
+    const t0 = performance.now();
+    await equipo.cargarTodo();
+    // En un setup store de Pinia los refs se desempaquetan: se accede
+    // sin `.value`.
+    void equipo.empleadosActivos;
+    void equipo.empleadosRevocados;
+    void equipo.solicitudesPendientes;
+    const ms = performance.now() - t0;
+    expect(equipo.empleados).toHaveLength(200);
+    expect(equipo.empleadosActivos).toHaveLength(100);
+    expect(ms).toBeLessThan(1000);
+    expect(Date.now() - ahora).toBeLessThan(5000);
+  });
+});

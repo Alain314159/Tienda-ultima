@@ -257,6 +257,42 @@ Un **turno** es un periodo de trabajo con apertura y cierre, pensado para cuando
 
 El interruptor **Modo empleado** también vive aquí (ver [Modo empleado](#modo-empleado)). Para encenderlo hace falta tener el PIN activado.
 
+## Equipo
+
+**Ruta:** **Más → Equipo**. **Solo el jefe**: el empleado no ve esta pantalla ni llega a ella por ningún enlace (el guard del router la bloquea en modo empleado y lo devuelve a Ventas).
+
+Aquí se gestiona quién puede vender en la tienda:
+
+### Añadir empleado
+
+1. Escribe el **nombre** y un **PIN de 4 dígitos** para ese empleado.
+2. Si el empleado va a tener cuenta en la nube, escribe también su **correo** y una **clave temporal** (mín. 6 caracteres). Si no, déjalos vacíos: el empleado vende solo por la red local y se vincula la cuenta luego, cuando haya internet.
+3. Pulsa **Crear empleado**. La app genera su **código de invitación de 6 dígitos** (y su QR).
+
+El PIN se guarda solo como hash: nadie lo puede ver, ni siquiera el jefe. La credencial del empleado **caduca a los 7 días** y se renueva sola en cada sincronización; un teléfono que no vuelve a sincronizar deja de poder vender cuando caduca. La lista avisa con «Credencial por caducar» cuando queda 1 día o menos.
+
+El correo y la clave temporal **solo viven en el teléfono del jefe**: nunca se sincronizan ni van en el QR. Díselos al empleado en persona.
+
+### Invitación (código o QR)
+
+Pulsa **Invitación** en un empleado para ver su código de 6 dígitos y su QR. El empleado abre la app → «Unirse a una tienda» y escribe el código o escanea el QR (en persona; la entrega del acceso es por WiFi/QR). El código solo vale para ese empleado; **Generar código nuevo** invalida el viejo. Si el QR no se dibuja, es porque la librería necesita internet la primera vez: el código de 6 dígitos sigue valiendo.
+
+La lista muestra por cada empleado su **camino** (Por nube si tiene cuenta vinculada, Local si solo va por la red local, Sin vincular si aún no se ha unido) y su **último contacto** («hace 5 min», «Nunca» si su teléfono no se ha visto nunca).
+
+### Solicitudes pendientes
+
+Cuando un empleado pide unirse a la tienda, su solicitud aparece arriba del todo con **Aprobar** y **Rechazar**. Aprobar lo convierte en miembro de la tienda (sin membresía activa no hay acceso); rechazar descarta la solicitud pero el empleado sigue existiendo y se le puede volver a invitar.
+
+### Cambiar el PIN
+
+**Cambiar el PIN es revocar y volver a crear**: pulsa **Cambiar PIN**, escribe el PIN nuevo y guarda. El empleado viejo queda revocado y se crea uno nuevo con el mismo nombre y el PIN nuevo (con su propio código de invitación). El PIN viejo deja de funcionar en la siguiente sincronización.
+
+### Revocar
+
+Pulsa **Revocar** y confirma. La revocación viaja por la red como cualquier cambio (por la red local en cuanto el teléfono la toca, y por la nube en cuanto sincroniza) y el teléfono revocado se bloquea solo y borra los datos del negocio. Sus ventas anteriores se conservan y se pueden anular una por una si hace falta.
+
+Debajo, en **Revocados**, cada empleado muestra si su revocación ya llegó a su teléfono o sigue **pendiente de entrega** (su teléfono no se ha visto desde la revocación y aún no pudo recibirla).
+
 ## Búsqueda global
 
 El icono de lupa (arriba de cada pantalla) abre la búsqueda en **toda la app**: productos, ventas, compras, gastos y demás. Tolera errores de tipeo (por ejemplo, encuentra «arroz» aunque escribas «aros»). Toca un resultado para ir directamente a ese registro. Se puede desactivar en **Ajustes → Pantalla → Búsqueda global**.
