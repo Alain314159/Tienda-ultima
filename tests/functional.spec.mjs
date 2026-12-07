@@ -217,17 +217,20 @@ const leerDB = (page, store, fn) => page.evaluate(async ({ store, fnStr }) => {
     check('Stock final = 7', igual(stockData, 7), 'stock=' + stockData);
 
     // ============ GASTO ============
+    // HITO 3: los gastos viven solo en Caja (botón "Registrar gasto").
     console.log('\n▶️  TEST: Registrar gasto de $50');
     await page.click('nav button:has-text("Más")');
     await esperar(700);
-    await page.click('.sheet button:has-text("Gastos")');
+    await page.click('.sheet button:has-text("Caja")');
     await esperar(1200);
+    await clickVisible(page, '.card:has-text("Merma, gastos y arqueo") button:has-text("Registrar gasto")');
+    await esperar(600);
 
-    const selectCat = await page.$('select');
+    const selectCat = await page.$('#ref-gasto select');
     if (selectCat) await selectCat.selectOption('Luz');
-    await page.fill('input[placeholder*="Concepto"]', 'Recibo prueba');
-    await page.fill('input[placeholder="Monto"]', '50');
-    await clickVisible(page, 'section:visible button:has-text("Registrar Gasto")');
+    await page.fill('#ref-gasto input[placeholder*="Concepto"]', 'Recibo prueba');
+    await page.fill('#ref-gasto input[placeholder="Monto"]', '50');
+    await clickVisible(page, '#ref-gasto button:has-text("Registrar Gasto")');
     await esperar(800);
     await autoConfirmarModal(page, 'Confirmar');
     await esperar(1500);
@@ -261,10 +264,11 @@ const leerDB = (page, store, fn) => page.evaluate(async ({ store, fnStr }) => {
     check('Asiento de gasto', (libro.tipos.gasto || 0) >= 1);
 
     // ============ SOCIO ============
+    // HITO 3: los socios viven en Caja.
     console.log('\n▶️  TEST: Crear socio 100%');
     await page.click('nav button:has-text("Más")');
     await esperar(700);
-    await page.click('.sheet button:has-text("Socios")');
+    await page.click('.sheet button:has-text("Caja")');
     await esperar(1200);
 
     await page.fill('input[placeholder="Nombre del socio"]', 'Socio Test');
