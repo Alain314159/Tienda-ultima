@@ -10,6 +10,7 @@ import { StatusBar, Style } from '@capacitor/status-bar';
 import { SplashScreen } from '@capacitor/splash-screen';
 import { Autosave } from './services/autosave';
 import { Log } from './services/logger';
+import { marcarAppLista } from './sync/ota';
 import { db } from './db';
 import { datosDeStores } from './stores/exportar';
 import { useUIStore } from './stores/useUIStore';
@@ -69,6 +70,12 @@ setTimeout(() => {
 // Botón back usando el store de UI (sin acoplarse a App.vue)
 // ============================================================
 if (Capacitor.isNativePlatform()) {
+  // OTA (lote O1): marcar la app como lista LO ANTES POSIBLE. Si no se
+  // llama antes de `readyTimeout` (10 s), el plugin vuelve solo al bundle
+  // del APK (rollback automático). Nunca lanza ni bloquea el arranque:
+  // `marcarAppLista` traga sus propios errores.
+  marcarAppLista();
+
   // Best-effort (P2-B, 4.6): si el estilo de la barra o el splash fallan,
   // la app sigue funcionando; no hay nada que recuperar ni que avisar.
   StatusBar.setStyle({ style: Style.Dark }).catch(() => {});
