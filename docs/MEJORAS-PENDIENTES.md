@@ -2,7 +2,7 @@
 
 > **Lector:** quien mantiene la app o su asistente de IA ·
 > **Tipo:** explicación · **Versión de la app:** la vigente en `package.json` ·
-> **Última revisión:** 2026-12-01 · **Estado:** vigente (roadmap de facto)
+> **Última revisión:** 2026-12-06 · **Estado:** vigente (roadmap de facto)
 
 Análisis del código en el commit `763d65e` (2026-11-27), revisando arquitectura,
 rendimiento, UX, seguridad y tests contra el código real. No es una lista de
@@ -793,6 +793,130 @@ hace commit y push al final tras verificar).
   local no cambia) y en el navegador real
   (`tests/flujos-anular-arqueo-cierre.spec.mjs`, 22/22 checks contra build
   local: exportar → arqueo con sobrante → anular → cerrar → restaurar).
+
+---
+
+## 7. Para el futuro (documentado, NO implementar)
+
+Funciones del informe de mercado 2026-12-06
+(`faltantes-tienda-pro-mercado.md`, comparación con Loyverse, Square, Kyte,
+Odoo, Dolibarr y eHopper) que **no** se hacen ahora. Decisión de Alain
+2026-12-06: se documentan para el futuro, no se implementan. Nada de esta
+sección toca el código.
+
+### 7.1 Categorías de producto (falta #6 del informe de mercado)
+
+- **Decisión:** PENDIENTE PARA EL FUTURO. Documentar, NO implementar.
+- **Qué sería:** agrupar los productos (bebidas, aseo, alimentos, etc.) y
+  filtrar por categoría en Ventas y en Inventario.
+- **Qué tiene Tienda Pro hoy:** nada. El producto tiene nombre, precio,
+  unidad, nota, stock mínimo y código heredado (`src/types/index.ts`:
+  `Producto`); no hay categoría. La única forma de encontrar un producto
+  es escribir su nombre.
+- **Quién lo tiene:** todos los competidores (Loyverse, Square, Kyte,
+  Odoo, Dolibarr, eHopper).
+- **Por qué se deja para después:** con pocos productos no hace falta;
+  buscar por nombre alcanza, y revisar el inventario por grupos solo
+  compensa cuando el catálogo es grande. Es una victoria rápida para
+  hacer entre otras cosas, no una prioridad por sí sola.
+- **Qué habría que hacer al implementarla:** un campo más en el producto
+  (`categoria`) + chips de filtro en Ventas e Inventario. La categoría
+  viajaría con la fila del producto (`productos` ya está en
+  `TABLAS_SINCRONIZABLES`), sin cambio de transporte; solo haría falta
+  una versión nueva del esquema Dexie si se indexa por categoría, y
+  decidir si la categoría es texto libre o una lista cerrada que se
+  gestiona (crear/editar/borrar), y qué categoría llevan los productos
+  viejos sin categoría (vacía / «Sin categoría»).
+- **Esfuerzo:** fácil. **Impacto:** bajo-medio (crece con el tamaño del
+  catálogo). No toca la contabilidad ni el FIFO.
+
+### 7.2 Multi-tienda / multi-sucursal
+
+- **Decisión:** PENDIENTE PARA EL FUTURO. Analizar y documentar, NO
+  implementar. Alain tiene UNA sola tienda hoy; el informe de mercado la
+  pone en «Lo del mercado que NO le hace falta» («Multi-tienda /
+  multi-sucursal: Loyverse, Square, Odoo, Dolibarr. Alain tiene una sola
+  tienda»). Esto es solo análisis para el futuro: no se inventa ninguna
+  segunda tienda ni datos de ella.
+- **Qué implicaría tener varias tiendas en la app:** hoy la app supone
+  una sola tienda en todo: la configuración guarda un solo nombre de
+  tienda (`nombreTienda` en `useConfigStore.ts`), ningún tipo ni tabla
+  lleva `tiendaId` (verificado en `src/`), y todos los totales, el
+  cuadre, el arqueo y el Libro Diario son de «la tienda». Abrir una
+  segunda tienda toca casi todo lo de abajo; es el cambio más grande de
+  este documento.
+- **Separación de datos por tienda:** cada fila de negocio necesitaría
+  su `tiendaId`: las 18 tablas sincronizables (`productos`, `lotes`,
+  `ventas`, `compras`, `ajustes`, `arqueos`, `movCaja`, `cierres`,
+  `capital`, `retiros`, `socios`, `distribuciones`, `gastos`, `pasivos`,
+  `auditorias`, `turnos`, `fiados`) y, por derivación, los asientos del
+  Libro Diario. Hay que decidir el modelo antes que nada: ¿un campo
+  `tiendaId` en cada fila dentro de la misma base, o una base por
+  tienda? Con una base por tienda se rompen el respaldo JSON único, la
+  restauración y la sync tal como están; con `tiendaId` en cada fila hay
+  que auditar cada consulta para que filtre por la tienda activa (un
+  filtro olvidado mezcla los datos de dos tiendas).
+- **Qué cambia en el esquema Dexie:** una versión nueva del esquema
+  (hoy v13, `src/db.ts`) que añada `tiendaId` a cada tabla de negocio
+  con sus índices compuestos (`[tiendaId+...]`), y una migración que
+  asigne todas las filas existentes a la tienda actual. La tabla
+  `cambios` (registro de altas, modificaciones y borrados que alimenta
+  la sync) también necesitaría ámbito por tienda o el cursor dejaría de
+  ser un único número por dispositivo. La configuración pasaría de un
+  solo nombre de tienda a una lista de tiendas + la tienda activa.
+- **Qué cambia en la sincronización por Supabase:** hoy el push y el
+  pull no tienen ningún concepto de tienda: se empujan las filas de
+  `cambios` por `sync_empujar` y se baja por ventanas con el cursor
+  `nube_enviado_hasta`, sin filtro. Haría falta `tiendaId` en la tabla
+  del servidor y filtrar por tienda en el empuje y en la bajada (y
+  decidir si un teléfono sincroniza todas las tiendas o solo algunas),
+  con un cursor por tienda. La regla de restaurar respaldo («lo
+  restaurado gana todos los conflictos», oleada P1-B) pasaría a ser por
+  tienda: restaurar una tienda no puede borrar los datos de la otra.
+- **Qué cambia en la sincronización por WiFi/QR:** el emparejamiento es
+  de teléfono a teléfono, sin tienda. Habría que elegir qué tienda(s)
+  se sincronizan en cada enlace y que `validarFilaRemota()` rechace las
+  filas de una tienda no compartida o desconocida; el código de
+  emparejamiento de 6 dígitos seguiría siendo por sesión, con la
+  selección de tienda como paso extra del enlace.
+- **Selector de tienda en la interfaz:** haría falta elegir la tienda
+  activa (cabecera o Ajustes) y que TODAS las vistas sigan esa
+  selección: Ventas, Inventario, Caja, Resúmenes y Libro Diario. El
+  carrito en curso pertenece a una tienda; cambiar de tienda a mitad de
+  una venta habría que prohibirlo o guardar el carrito por tienda. El
+  arranque cargaría solo los datos de la tienda activa (o de todas, con
+  el coste de memoria que eso tiene en un teléfono).
+- **Qué pasa con la contabilidad y el Libro Diario por tienda:** los
+  asientos se derivan de las tablas de negocio y no se sincronizan, así
+  que con `tiendaId` en cada fila el Libro Diario, la balanza de
+  comprobación, el balance general y el cuadre se filtrarían por tienda
+  activa; el cierre de período (`periodoInicio` hoy es único, en
+  `config`) pasaría a ser por tienda, con un cierre por tienda. Cada
+  tienda tiene su propia caja: saldo, arqueos y movimientos de caja por
+  tienda. Queda por decidir si los socios, los aportes, los retiros y
+  las distribuciones son por tienda o compartidos entre tiendas, y si
+  el catálogo de productos se comparte (mismo producto en dos tiendas)
+  o cada tienda tiene el suyo; el FIFO y el costo por lote son por
+  tienda en cualquier caso, porque los lotes pertenecen a una tienda.
+- **Respaldo y restauración:** el respaldo JSON hoy es toda la base.
+  Habría que decidir si el respaldo sigue siendo de todo (todas las
+  tiendas a la vez) o por tienda, y que restaurar una tienda no borre
+  las demás.
+- **Dificultad estimada:** difícil. Es el proyecto más grande de este
+  documento: toca esquema, todas las consultas, los dos transportes de
+  sync, el respaldo y la contabilidad. Por encima de la falta 8 (compra
+  a crédito) y de la falta 12 (variantes) del informe de mercado.
+- **Riesgos:** mezclar datos entre tiendas (una venta cargada a la
+  tienda equivocada descuadra la caja y la contabilidad de las dos);
+  migración de los datos existentes a `tiendaId`; conflictos de sync
+  entre tiendas; restaurar un respaldo y borrar sin querer la otra
+  tienda; superficie de pruebas multiplicada (cada flujo × N tiendas).
+  Y la restricción de siempre: el cambio de tienda tiene que funcionar
+  sin internet (offline-first).
+- **Qué habría que decidir antes de hacerlo:** si el catálogo se
+  comparte o no; si los socios y el capital son por tienda o
+  compartidos; si un teléfono sincroniza todas las tiendas o solo
+  algunas; y si el respaldo es global o por tienda.
 
 ---
 
