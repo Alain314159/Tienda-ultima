@@ -54,6 +54,35 @@
       Período actual desde {{ fmtFecha(configStore.periodoInicio) }}
     </div>
 
+    <!-- COMPARACIÓN CON EL PERÍODO ANTERIOR (#16) -->
+    <div v-if="comparacion" class="card" style="margin-top: 0.8rem">
+      <h2 class="card-title">
+        <icon name="trend" :size="18" :color="sec === 'dashboard' ? '#2196F3' : mutColor"></icon>
+        Contra el período anterior
+      </h2>
+      <div class="det" style="margin-bottom: 0.4rem">{{ comparacion.periodoAnterior }}</div>
+      <div class="row" style="border: none; padding: 0.2rem 0">
+        <span>Ventas</span>
+        <span>
+          <b style="color: var(--pri-txt)">{{ fmt(comparacion.ventasActual) }}</b>
+          <span style="color: var(--mut)"> (antes {{ fmt(comparacion.ventasAnterior) }})</span>
+          <b :class="comparacion.ventasPct !== null && comparacion.ventasPct >= 0 ? 'pos' : 'neg'">{{
+            fmtVariacion(comparacion.ventasPct)
+          }}</b>
+        </span>
+      </div>
+      <div class="row" style="border: none; padding: 0.2rem 0">
+        <span>Ganancia</span>
+        <span>
+          <b style="color: var(--pri-txt)">{{ fmt(comparacion.gananciaActual) }}</b>
+          <span style="color: var(--mut)"> (antes {{ fmt(comparacion.gananciaAnterior) }})</span>
+          <b :class="comparacion.gananciaPct !== null && comparacion.gananciaPct >= 0 ? 'pos' : 'neg'">{{
+            fmtVariacion(comparacion.gananciaPct)
+          }}</b>
+        </span>
+      </div>
+    </div>
+
     <!-- ACCESOS RÁPIDOS -->
     <div class="det" style="margin-top: 0.8rem; margin-bottom: 0.35rem">Accesos rápidos</div>
     <div class="quick-row" style="display: flex; flex-wrap: wrap; gap: 0.5rem">
@@ -247,6 +276,7 @@
 import { computed, defineAsyncComponent } from 'vue';
 import { useRouter } from 'vue-router';
 import { fmt, fmtFecha } from '../utils/formato';
+import { fmtVariacion } from '../services/comparacion';
 import type { Recomendacion } from '../types';
 import { useConfigStore } from '../stores/useConfigStore';
 import { useProductosStore } from '../stores/useProductosStore';
@@ -279,6 +309,9 @@ const isDark = computed(() => configStore.tema === 'dark');
 const ChartVentas = defineAsyncComponent(() => import('../components/charts/ChartVentas.vue'));
 const ChartProductos = defineAsyncComponent(() => import('../components/charts/ChartProductos.vue'));
 const { setGraficoVista, setGraficoProdTipo, setGraficoProdPeriodo } = useGraficos();
+
+// ===== COMPARACIÓN CON EL PERÍODO ANTERIOR (#16) =====
+const comparacion = computed(() => cierresStore.comparacionPeriodoAnterior);
 
 // ===== RECOMENDACIONES =====
 const recomendaciones = computed(() => insights.recomendaciones);

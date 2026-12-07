@@ -18,6 +18,7 @@ import { useCajaStore } from './useCajaStore';
 import { useTurnosStore } from './useTurnosStore';
 import { diasEntre, formatoDisplay } from '../utils/formato';
 import { inicioDiaLocal, crearEnPeriodo, fechaMs, ahoraISO } from '../utils/fecha';
+import { compararPeriodos, type ComparacionPeriodo } from '../services/comparacion';
 import { crearCargaPerezosa } from './cargaPerezosa';
 
 /**
@@ -136,6 +137,20 @@ export const useCierresStore = defineStore('cierres', () => {
    */
   const ultimoCierre = computed(() => {
     return cierresOrdenados.value[0] || null;
+  });
+
+  /**
+   * Comparación del período actual con el anterior (#16): ventas y
+   * ganancia neta contra el último cierre. Sin cierres aún, null: no
+   * hay período anterior contra qué comparar.
+   */
+  const comparacionPeriodoAnterior = computed<ComparacionPeriodo | null>(() => {
+    const anterior = ultimoCierre.value;
+    if (!anterior) return null;
+    return compararPeriodos(
+      { ventas: ventasPeriodo.value, ganancia: gananciaNetaPeriodo.value },
+      { ventas: n(anterior.ventas ?? 0), ganancia: n(anterior.ganancia ?? 0), periodo: anterior.periodo }
+    );
   });
 
   /**
@@ -344,6 +359,7 @@ export const useCierresStore = defineStore('cierres', () => {
     margenPeriodo,
     cierresOrdenados,
     ultimoCierre,
+    comparacionPeriodoAnterior,
     diasDesdeUltimoCierre,
     cargarCierres,
     cargado: cargaCierres.cargado,
