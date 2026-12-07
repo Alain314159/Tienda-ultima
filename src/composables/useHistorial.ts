@@ -148,8 +148,8 @@ export function useHistorial<T extends { id: string; fecha: string }>(getItems: 
   /** LOTE UX-1 (E17): texto único del botón "Mostrar más" en todas las
    *  vistas (antes: "Mostrar 20 mas (X restantes)" en el grupo actual y
    *  "Mostrar Y mas" en los cerrados). */
-  function etiquetaMostrarMas(restantes: number): string {
-    return 'Mostrar más (' + Math.max(0, restantes) + ' restantes)';
+  function etiquetaMostrarMas(quedan: number): string {
+    return 'Mostrar más (' + Math.max(0, quedan) + ' restantes)';
   }
 
   function toggle(id: string) {
