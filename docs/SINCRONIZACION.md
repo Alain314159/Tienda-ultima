@@ -2,14 +2,14 @@
 
 > **Lector:** quien mantiene la app o su asistente de IA ·
 > **Tipo:** guía · **Versión de la app:** la vigente en `package.json` ·
-> **Última revisión:** 2026-12-06 (migración 0003, Lote A3; Dexie v15, Lote A1a) · **Estado:** vigente
+> **Última revisión:** 2026-12-07 (migración 0003 aplicada; Dexie v16; ADR-0008/0009) · **Estado:** vigente
 
 Tienda Pro guarda todo en el teléfono y funciona sin internet. La sincronización es **opcional** y sirve para tener los mismos datos en varios teléfonos. Sin sincronización la app sigue funcionando al 100% con los datos locales: nada deja de funcionar, solo que cada teléfono tiene sus propios datos. Hay dos formas, que se pueden usar juntas o por separado:
 
-| Vía                 | Para qué sirve                                          | Necesita                                                                                       |
-| ------------------- | ------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| **Nube (Supabase)** | Mantener los teléfonos sincronizados aunque estén lejos | Internet y una cuenta de Google                                                                |
-| **WiFi directo**    | Pasar los datos de un teléfono a otro sin internet      | Que los dos teléfonos estén en la misma red WiFi (y con internet si se conectan con el código) |
+| Vía                 | Para qué sirve                                          | Necesita                                                                                            |
+| ------------------- | ------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| **Nube (Supabase)** | Mantener los teléfonos sincronizados aunque estén lejos | Internet y una cuenta (Google o correo y contraseña; la pantalla de correo es el Lote A2, en curso) |
+| **WiFi directo**    | Pasar los datos de un teléfono a otro sin internet      | Que los dos teléfonos estén en la misma red WiFi (y con internet si se conectan con el código)      |
 
 Las dos vías usan el mismo motor: cada cambio se registra con su fecha (`ts`) y el dispositivo que lo hizo, y al aplicar cambios remotos gana el más nuevo. Los detalles técnicos están en [PLAN-CUENTAS-Y-SINCRONIZACION.md](PLAN-CUENTAS-Y-SINCRONIZACION.md).
 
@@ -39,7 +39,7 @@ Consecuencias prácticas:
 
 La nube es un proyecto de Supabase del dueño de la app (`chstqhjoizljlpgehdkn`). Los teléfonos no leen ni escriben la tabla directamente: usan funciones del servidor — `sync_empujar` (subir cambios), `sync_tirar` (bajar cambios), `sync_latido` (comprobar que el servicio responde), `agregar_miembro` y `revocar_miembro` (membresía, migración 0003) — y solo se puede entrar con una sesión válida (Google; correo y contraseña cuando se habilite, Lote A2).
 
-La nube es el **modo con internet** de la app, un camino de pleno derecho, no un respaldo del offline: con internet, los teléfonos de la tienda se mantienen sincronizados y (desde el Lote A9) se ven en vivo; sin internet, la app sigue vendiendo igual y lo pendiente viaja cuando vuelve la conexión.
+La nube es el **modo con internet** de la app, un camino de pleno derecho, no un respaldo del offline: con internet, los teléfonos de la tienda se mantienen sincronizados; sin internet, la app sigue vendiendo igual y lo pendiente viaja cuando vuelve la conexión. El tiempo real («La tienda ahora mismo» en vivo) es el Lote A9 (migración 0004), aún no aplicado: hasta entonces la sincronización es periódica (cada 45 s) y manual («Sincronizar ahora»).
 
 ### Membresía de tienda (migración 0003)
 
@@ -56,7 +56,7 @@ Reglas que cumple el servidor (`supabase/migrations/0003_miembros_tienda.sql`):
 
 El jefe añade miembros solo a su tienda (`agregar_miembro`: el `tienda_id` siempre es su propio uid, nunca viene de parámetro) y no puede añadir a alguien que ya sea miembro activo de otra tienda. Crear cuenta no crea tienda: la tienda se crea o se une de forma explícita («Crear mi tienda» / «Unirme a una tienda»).
 
-> **Pendiente:** el modelo RLS/membresía también tiene que quedar en `docs/SEGURIDAD.md`, pero ese archivo está sucio en el worktree r8 de los 111 hallazgos (lote B8) y este lote no lo toca. Actualizarlo cuando r8 se integre.
+El modelo de membresía también está en [SEGURIDAD.md](SEGURIDAD.md) («Membresía de tienda»), actualizado el 2026-12-07 tras integrarse el lote B8.
 
 ### Tiempo real (Lote A9, migración 0004)
 
@@ -137,7 +137,7 @@ Restaurar un respaldo reemplaza **todos** los datos con los del archivo, y lo re
 
 ### Cerrar sesión
 
-El botón **Cerrar sesión** cierra la sesión de Google en ese teléfono. Los datos locales **no se borran**: la app sigue funcionando con lo que tiene y puedes volver a entrar cuando quieras.
+El botón **Cerrar sesión** cierra la sesión de la nube en ese teléfono. Los datos locales **no se borran**: la app sigue funcionando con lo que tiene y puedes volver a entrar cuando quieras.
 
 Si eliges borrar los datos locales (pide el PIN), también puedes marcar **«Borrar también la carpeta de respaldos (Documents/backups/)»**: borra los respaldos guardados en esa carpeta. Por defecto **no** se borra ningún archivo: sin la casilla, los respaldos quedan en el teléfono aunque la base de datos se vacíe. Las exportaciones sueltas en Documents/ (respaldo-tienda-_.json, cuadre-_.pdf) y los logs no se borran nunca desde aquí.
 

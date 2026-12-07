@@ -6,6 +6,11 @@
 
 Fecha: 2026-11-27
 
+> **Nota 2026-12-07:** la frase «No hay backend propio (ADR-0001)»
+> del Contexto quedó sustituida por ADR-0008 (la app TIENE backend:
+> Supabase). El motor de sincronización propio y la regla «gana el
+> más nuevo» no cambian.
+
 ## Estado
 
 Aceptado

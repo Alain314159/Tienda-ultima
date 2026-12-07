@@ -1,0 +1,82 @@
+# ADR-0009: Sistema de cuentas jefe/empleados
+
+> **Lector:** quien mantiene la app o su asistente de IA. ·
+> **Tipo:** explicación · **Versión de la app:** la vigente en `package.json` ·
+> **Última revisión:** 2026-12-07 · **Estado:** aceptada (en implementación)
+
+Fecha: 2026-12-07
+
+## Estado
+
+Aceptado. En implementación (ver «Estado de implementación» al final).
+
+## Contexto
+
+Hasta 2026-12-06 la app tenía un solo usuario implícito (el dueño) y
+un modo empleado limitado por PIN local. El 2026-12-06 Alain ordenó:
+«Hagamos todo el sistema de cuentas», «lo de jefe con empleados
+hazlo», y crear una sección nueva para todo ello. La visión: él con su
+teléfono como JEFE (puede hacer todo) y en otro teléfono un EMPLEADO
+que vende, con o sin internet, en la misma tienda. Una sola tienda,
+varios teléfonos (la multi-tienda sigue siendo solo análisis, ver
+ADR-0012).
+
+El diseño está en `diseno-micro-internet-tienda.md` y el plan de
+backend en `plan-backend-supabase.md` (informes en
+`~/workspace/your_files/`). La base de datos local ya tiene el suelo:
+Dexie v15/v16 con las tablas `empleados`, `dispositivos`, `miembros` y
+`avisos` (Lote A1a, integrado 2026-12-07) y 21 tablas sincronizables.
+
+## Decisión
+
+- **Cuenta ≠ tienda.** Crear una cuenta NO crea una tienda. La
+  persona elige explícitamente «Crear mi tienda» o «Unirme a una
+  tienda». Un usuario solo-empleado nunca recibe tienda.
+- **EL JEFE crea las cuentas; no hay auto-registro de empleados.** El
+  jefe define el empleado y su acceso; nadie se registra solo.
+- **Empleado offline por PIN local.** El jefe crea al empleado con
+  nombre y PIN de 4 dígitos; el teléfono del empleado recibe el acceso
+  por WiFi/QR (emparejamiento local); el PIN es la sesión local y el
+  empleado vende sin internet. La cuenta del servidor (Auth) se crea
+  o se vincula cuando hay internet.
+- **El empleado solo vende, cobra abonos y ve sus ventas.** No ve
+  Caja, Resúmenes, Inventario, Ajustes ni los datos de otras personas.
+  La app decide qué ve cada rol; el servidor decide de qué tienda es
+  cada dato (ADR-0008).
+- **Tiempo real obligatorio.** «La tienda ahora mismo» se actualiza
+  en vivo cuando un empleado vende (Realtime `postgres_changes`,
+  Lote A9, migración 0004 — aún no aplicado). La sincronización
+  periódica y «Sincronizar ahora» quedan como respaldo.
+- **Sección nueva «Equipo»** para todo el sistema de cuentas: jefe,
+  empleados, dispositivos, membresía y avisos.
+- **Doble camino con el mismo motor:** cerca (WiFi/QR, WebRTC) y
+  lejos (nube Supabase). El mismo registro de cambios alimenta los
+  dos.
+
+## Consecuencias
+
+- Positivas: el jefe controla quién vende y puede revocar al instante
+  (la revocación en el servidor corta el acceso aunque el teléfono
+  siga con sesión); el empleado vende sin internet; la tienda se ve
+  en vivo.
+- Negativas: un empleado sin cuenta vende offline y sus ventas llegan
+  a la nube a través del teléfono del jefe; si ese teléfono se pierde
+  antes de sincronizar, esas ventas se pueden perder (limitación
+  honesta: para vender lejos se recomienda el modo con cuenta).
+- Neutras: solo efectivo (sin tarjeta/transferencia); los turnos
+  siguen desactivados (ADR-0011); la multi-tienda no se hace.
+
+## Estado de implementación
+
+- Lote A1a integrado 2026-12-07: Dexie v15 (luego v16 por las
+  devoluciones), tablas de equipo, 21 tablas sincronizables.
+- Paso A0 hecho por API el 2026-12-07 (autorizado por Alain): Email
+  habilitado con confirmación desactivada, Google verificado.
+- Migración 0003 aplicada y verificada el 2026-12-07 (autorizada por
+  Alain): `miembros_tienda`, RLS, CHECK con 21 valores.
+- En curso: A1b (campos vendedor/dispositivo/conflicto), A2 (login
+  con correo, sin auto-registro), A4 (sección Equipo).
+- Pendiente de confirmar (D9): el jefe define correo + clave temporal
+  y genera el QR; el `signUp` corre en el teléfono del empleado al
+  vincularse. Pendiente: tiempo real (A9), verificación en navegador
+  con varias pestañas (jefe + empleado) y en teléfono real.

@@ -2,7 +2,7 @@
 
 > **Lector:** quien mantiene la app o su asistente de IA ·
 > **Tipo:** explicación · **Versión de la app:** la vigente en `package.json` ·
-> **Última revisión:** 2026-12-06 · **Estado:** vigente (roadmap de facto)
+> **Última revisión:** 2026-12-07 · **Estado:** vigente (roadmap de facto)
 
 Análisis del código en el commit `763d65e` (2026-11-27), revisando arquitectura,
 rendimiento, UX, seguridad y tests contra el código real. No es una lista de
@@ -54,6 +54,12 @@ después lo que ahorra toques cada día, y al final lo interno.
 > y casi todas las vistas). Quitarlo rompería todos esos estilos y exigiría
 > moverlos a clases CSS: queda pendiente por esfuerzo, no por olvido.
 > `https://api.capgo.app` sí se quitó de `connect-src` en P0-5.
+>
+> **Nota 2026-12-07:** ya hay reemplazo OTA en implementación (OTA
+> autoalojada con Cloudflare Pages, ADR-0010): el plugin es
+> `@capawesome/capacitor-live-update`, con firma RSA desde el día
+> uno y descarga con pausa/reanudación. La v7.0.0 exige reinstalar el
+> APK una vez.
 
 ## Estado de implementación
 
@@ -236,6 +242,88 @@ hace commit y push al final tras verificar).
   - Confirmado: ningún flujo escribe en `db.pasivos` (cero escrituras fuera de tests y de la restauración de respaldos) y `generarAsientos` no la lee: no genera asientos. Tests en `tests/lote-c3.test.js` (2 nuevos) fijan ese estado: la tabla existe en el esquema vigente y se sincroniza, pero regenerar el libro con y sin filas de pasivos da los mismos asientos.
   - Lo que haría falta para eliminarla (lote futuro): migración Dexie v14 con `pasivos: null` + actualizar `docs/MODELO-DATOS.md` (versión y nº de tablas, lo verifica `tests/docs-sync.test.js`); sacarla de `TABLAS_SINCRONIZABLES`, `motor.ts` y `SyncDescartes.vue`; quitar el chequeo 7 de notificaciones; sacarla de exportar/importar/validarEsquema/importar con compat para respaldos viejos que la traigan (ignorarla con aviso, no romper la importación); quitarla del borrado total y del texto de `AjustesModal.vue`; actualizar `tests/backup.test.js`, `tests/recordatorios-sync.test.js`, `tests/sync-fondo.test.js` y `tests/restaurar-respaldo-flujo.test.js`.
 - Verificación: typecheck OK, lint OK, suite Vitest completa **118 archivos, 1296 tests, todos pasan** (1290 + 6 nuevos de `tests/lote-c3.test.js`: 4 de P13 y 2 de P15). Build OK. Commits «fix(contabilidad): P13, «Pagos fuera de caja» es pasivo, no patrimonio» y «docs(contabilidad): P15, la tabla `pasivos` se queda (referencias ocultas)».
+
+**Rediseño 2026-12-06 (Hitos 1–3, Ajustes, UX-1/UX-2): HECHO.**
+
+- Inventario absorbe Productos (la ruta Productos desaparece);
+  nueva sección Resúmenes (cuadre, Libro Diario, costo de lo vendido
+  y ganancia); Socios pasa a llamarse Caja (socios, aportes, retiros,
+  gastos, merma, arqueo, cierre, historial único); Reportes
+  desaparece; Ajustes en 7 secciones; Compras con interruptor de
+  costo total; turnos DESACTIVADOS sin poder activarse (código
+  aparcado). Decisión de arquitectura en
+  [ADR-0011](decisions/0011-rediseno-2026-12-06.md). El scroll pegado
+  quedó arreglado y publicado; falta verificarlo en el teléfono real
+  del dueño.
+
+**Corrección de los 111 hallazgos de la segunda revisión (2026-12-06/07): EN CURSO.**
+
+- Plan en `~/workspace/your_files/plan-correccion-111-hallazgos.md`
+  (lotes B0–B16, 106 hallazgos; D-E1 TypeScript 7 y D-E2 Capacitor 9
+  aparcados, no se hacen).
+- Integrados en main a 2026-12-07: B0, B1 (dependencias), B2, B5, B6,
+  B7, B8, B10, B11, B12, B13, B14 y B15 (13 lotes; último merge
+  `951d38c`, B12). Workflows en verde.
+- Quedan B3 (robustez errores B, 2 hallazgos), B4 (robustez resto,
+  11), B9 (rendimiento errores + problemas, 8) y B16 (código cobertura
+  y mejoras, 9): 30 hallazgos. El coordinador sigue activo.
+
+**Funciones de mercado (2026-12-06/07): HECHO salvo verificación.**
+
+- Primer informe (18 faltas): integrados #1 directorio de clientes
+  (solo fiados), #3 código de barras, #7 CSV, #9 venta rápida, #16
+  comparar período, E19 crear producto desde búsqueda sin
+  resultados, #2 cobranza por WhatsApp, #5 límite de crédito y #8
+  recibo de abono. Pendiente de verificar la integración del recibo
+  digital #4 (worktree m3) y la sincronización del directorio de
+  clientes (hoy local-only).
+- Segundo informe (15 hallazgos): integrados N1 (venta por peso,
+  motivo de anulación obligatorio + reporte, favoritos y más
+  vendidos) y N3 (devoluciones solo jefe, ADR-0007; conteo de
+  billetes en el arqueo), y la sugerencia de reposición con borrador
+  de pedido. Dexie v16 (28 tablas, 21 sincronizables).
+- Decisiones en [ADR-0012](decisions/0012-funciones-mercado.md).
+
+**Cuentas y empleados (2026-12-07): EN CURSO.**
+
+- Lote A1a integrado: Dexie v15 (luego v16) + tablas de equipo
+  (`empleados`, `dispositivos`, `miembros`, `avisos`); 21 tablas
+  sincronizables. Paso A0 hecho por API (autorizado por Alain):
+  Email habilitado con confirmación desactivada, Google verificado.
+  Migración 0003 aplicada y verificada (autorizada por Alain):
+  `miembros_tienda`, RLS, CHECK con 21 valores.
+- En curso: A1b (campos vendedor/dispositivo/conflicto), A2 (login
+  con correo, sin auto-registro), A4 (sección Equipo). Pendientes:
+  tiempo real (A9, migración 0004), confirmación D9, verificación en
+  navegador con varias pestañas (jefe + empleado) y en teléfono real.
+  Decisiones en [ADR-0008](decisions/0008-backend-supabase.md) y
+  [ADR-0009](decisions/0009-cuentas-jefe-empleados.md).
+
+**Capacitor / Android (2026-12-07): EN CURSO.**
+
+- Auditoría completa (H1–H7: conectividad `navigator.onLine`, el
+  `versionCode 1` / `versionName "1.0"` frente a la app 6.0.0, colores
+  de marca, logger, GitHub Releases, permisos, `viewport-fit`).
+  Plan por lotes C1–C5. La implementación se bloqueó dos veces por un
+  aviso de ejecución-riesgo sobre el worktree; Alain autorizó seguir
+  el 2026-12-07 y el trabajo se relanzó.
+
+**OTA autoalojada (2026-12-07): EN IMPLEMENTACIÓN.**
+
+- Diseño completo (2026-12-06). Decisiones de Alain 2026-12-07:
+  Cloudflare Pages SOLO (sin GitHub Pages), firma RSA desde el día
+  uno, descarga con pausa/reanudación, pregunta antes de usar datos
+  móviles, aplica al próximo arranque, v7.0.0 exige reinstalar el APK
+  una vez, R2 fuera. Decisión en
+  [ADR-0010](decisions/0010-ota-cloudflare-pages.md).
+
+**Versión 7.0.0: solo al final.** La versión se queda en 6.0.0 hasta
+que todo el trabajo grande esté completo y verificado; entonces se
+sube a 7.0.0, se hace la revisión completa (tests, rendimiento,
+navegador con jefe + empleado, teléfono real) y el dueño revisa la
+versión completa y reinstala el APK.
+
+**Pendiente de verificación en teléfono real (no verificable en la VM):** el scroll pegado, el enlace WiFi (alcance del QR, permiso de cámara), el acceso con Google completo (PKCE y preservación del `state` hasta `tiendapro://auth`), la sincronización entre dos teléfonos, el multi-pestaña jefe + empleado y que las notificaciones push lleguen al teléfono desde Cuba.
 
 ---
 
@@ -846,10 +934,11 @@ sección toca el código.
   segunda tienda toca casi todo lo de abajo; es el cambio más grande de
   este documento.
 - **Separación de datos por tienda:** cada fila de negocio necesitaría
-  su `tiendaId`: las 18 tablas sincronizables (`productos`, `lotes`,
+  su `tiendaId`: las 21 tablas sincronizables (`productos`, `lotes`,
   `ventas`, `compras`, `ajustes`, `arqueos`, `movCaja`, `cierres`,
   `capital`, `retiros`, `socios`, `distribuciones`, `gastos`, `pasivos`,
-  `auditorias`, `turnos`, `fiados`) y, por derivación, los asientos del
+  `auditorias`, `turnos`, `fiados`, `empleados`, `dispositivos`,
+  `miembros`, `avisos`) y, por derivación, los asientos del
   Libro Diario. Hay que decidir el modelo antes que nada: ¿un campo
   `tiendaId` en cada fila dentro de la misma base, o una base por
   tienda? Con una base por tienda se rompen el respaldo JSON único, la
@@ -857,7 +946,7 @@ sección toca el código.
   que auditar cada consulta para que filtre por la tienda activa (un
   filtro olvidado mezcla los datos de dos tiendas).
 - **Qué cambia en el esquema Dexie:** una versión nueva del esquema
-  (hoy v13, `src/db.ts`) que añada `tiendaId` a cada tabla de negocio
+  (hoy v16, `src/db.ts`) que añada `tiendaId` a cada tabla de negocio
   con sus índices compuestos (`[tiendaId+...]`), y una migración que
   asigne todas las filas existentes a la tienda actual. La tabla
   `cambios` (registro de altas, modificaciones y borrados que alimenta
@@ -925,25 +1014,28 @@ sección toca el código.
 - **Qué sería:** un catálogo público en internet donde los clientes ven
   los productos y compran desde ahí, con cobro en línea y envío o
   entrega.
-- **Qué tiene Tienda Pro hoy:** nada. La app es una PWA 100% offline
-  sin backend propio: no hay servidor, ni catálogo público, ni cobro en
-  línea, ni gestión de pedidos o envíos. Alain ya vende por WhatsApp y
-  Facebook y tiene su tienda automatizada aparte (tienda-auto, USDT),
-  así que una tienda en línea dentro de Tienda Pro duplicaría algo que
-  ya existe por otro lado.
+- **Qué tiene Tienda Pro hoy:** nada de tienda en línea. No hay
+  catálogo público, ni cobro en línea, ni gestión de pedidos o envíos.
+  (Nota 2026-12-07: la app YA tiene backend — Supabase, ADR-0008 —,
+  pero es un backend de sincronización y cuentas, no un servidor
+  público que sirva un catálogo ni reciba pedidos.) Alain ya vende
+  por WhatsApp y Facebook y tiene su tienda automatizada aparte
+  (tienda-auto, USDT), así que una tienda en línea dentro de Tienda
+  Pro duplicaría algo que ya existe por otro lado.
 - **Por qué no se hace ahora:** el informe de mercado la pone en «Lo del
   mercado que NO le hace falta»: una tienda en línea exigiría internet
   para los clientes y cobro en línea; la tienda es solo en efectivo por
   decisión, y el contexto (internet caro e intermitente) no acompaña.
-- **Qué habría que hacer al implementarla:** un backend público (hoy no
-  existe ninguno: la sync va por Supabase o por WiFi/QR, y la app no
-  tiene servidor propio) que sirva el catálogo y reciba pedidos; una
-  pasarela de pago en línea (hoy no hay ninguna: el cobro es en
-  efectivo, y transferencia/tarjeta están documentadas para el futuro
-  en E1/E7/E8); gestión de pedidos (recibir, preparar, entregar) y de
-  envíos; y resolver el stock: el pedido en línea tiene que descontar
-  el mismo inventario y los mismos lotes FIFO que el mostrador, o se
-  vende dos veces lo mismo. Habría que decidir qué catálogo se publica
+- **Qué habría que hacer al implementarla:** un servicio público
+  sobre el backend actual (hoy Supabase guarda la sincronización y
+  las cuentas, ADR-0008, pero no sirve un catálogo público ni recibe
+  pedidos) que sirva el catálogo y reciba pedidos; una pasarela de
+  pago en línea (hoy no hay ninguna: el cobro es en efectivo, y
+  transferencia/tarjeta están documentadas para el futuro en E1/E7/E8);
+  gestión de pedidos (recibir, preparar, entregar) y de envíos; y
+  resolver el stock: el pedido en línea tiene que descontar el mismo
+  inventario y los mismos lotes FIFO que el mostrador, o se vende dos
+  veces lo mismo. Habría que decidir qué catálogo se publica
   (precios y fotos: los productos no tienen foto hoy) y si los precios
   en línea son los mismos que en tienda. La app seguiría siendo
   offline-first para el mostrador, pero la tienda en línea solo
@@ -960,11 +1052,12 @@ sección toca el código.
   su historial por empleado.
 - **Qué tiene Tienda Pro hoy:** nada de nómina. No existe ningún
   concepto de empleado asalariado en el código (verificado 2026-12-06:
-  ni «nómina» ni «sueldo» en `src/`). Lo que sí existe es el modo
-  empleado (solo vender, se sale con el PIN del dueño, apagado por
-  defecto, `src/services/modoEmpleado.ts`) y la tabla de turnos
-  (desactivados por decisión de Alain 2026-12-06). Los turnos registran
-  ventas por turno, no sueldos ni horas.
+  ni «nómina» ni «sueldo» en `src/`). Lo que sí existe es el sistema
+  de cuentas jefe/empleados (ADR-0009, en implementación desde
+  2026-12-07: tablas `empleados`, `dispositivos`, `miembros` y
+  `avisos`, sección «Equipo»): empleados que venden, no empleados con
+  sueldo. Los turnos siguen desactivados por decisión de Alain
+  2026-12-06 y no registran horas.
 - **Por qué no se hace ahora:** Alain trabaja solo; no hay empleados con
   sueldo. El informe de mercado la pone en «Lo del mercado que NO le
   hace falta» (control de horarios y nómina: trabaja solo; los turnos y

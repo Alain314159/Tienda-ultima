@@ -24,11 +24,14 @@ general de arquitectura está en [ARQUITECTURA.md](ARQUITECTURA.md).
 | PWA | vite-plugin-pwa (Service Worker) |
 | Nube | @supabase/supabase-js (solo Auth con Google y las funciones RPC de sync) |
 | WiFi | WebRTC sin STUN/TURN (`iceServers: []`), QR con `qrcode`/`jsqr`, códigos en Base45 |
-| APK | Capacitor 8 (`com.tiendapro.app`), notificaciones locales; sin OTA: Capgo eliminado el 2026-12-03, el APK se actualiza reinstalando desde GitHub Releases (ver [ACTUALIZACIONES.md](ACTUALIZACIONES.md)) |
+| APK | Capacitor 8 (`com.tiendapro.app`), notificaciones locales; OTA autoalojada en implementación (ADR-0010): Capgo eliminado el 2026-12-03, el APK se actualiza reinstalando desde GitHub Releases hasta que la OTA esté lista (ver [ACTUALIZACIONES.md](ACTUALIZACIONES.md)) |
 | Tests | Vitest (unitarios + montaje de la app), Playwright (smoke y funcional) |
 | Calidad | ESLint, Stylelint, Prettier, vue-tsc, commitlint, Husky |
 
-La app es **offline-first y sin backend propio**: todo vive en el navegador/teléfono; Supabase solo guarda la copia de sincronización.
+La app es **offline-first y con backend propio (Supabase, ADR-0008)**:
+todo vive en el navegador/teléfono y funciona sin internet; Supabase
+es el backend (Auth, datos de la tienda, tiempo real) y la
+sincronización usa sus funciones RPC.
 
 ## Estructura de carpetas
 
@@ -41,16 +44,16 @@ Tienda-ultima/
 ├── src/
 │   ├── App.vue          # Shell: encabezado, SyncIndicador, BottomNav, modales
 │   ├── main.ts          # Entry point + Service Worker + botón atrás nativo
-│   ├── db.ts            # Dexie tipado (TiendaProDB, versiones 1–12)
+│   ├── db.ts            # Dexie tipado (TiendaProDB, versiones 1–16)
 │   ├── types/           # Interfaces de dominio (Producto, Venta, ...)
 │   ├── constants.ts     # Constantes (categorías de gasto, métodos de pago, ...)
 │   ├── insights.ts      # Motor de recomendaciones y anomalías
-│   ├── router/          # 8 rutas con lazy loading (hash history)
+│   ├── router/          # 12 rutas con lazy loading (hash history)
 │   ├── sync/            # Motor de sincronización + transportes
 │   ├── stores/          # Pinia: un store por responsabilidad
 │   ├── composables/     # useCobro, useCuadre, useGestos, useGraficos, ...
 │   ├── components/      # AjustesModal, BottomNav, SheetMas, SyncWifi, ...
-│   ├── views/           # 8 vistas (una por ruta)
+│   ├── views/           # 11 vistas (una por ruta; /clientes/:id reutiliza ClientesView)
 │   ├── services/        # fifo, backup, pin, pdf, libroDiario, autosave, ...
 │   ├── utils/           # fecha, formato, numero, id, toast, ...
 │   └── styles.css
@@ -63,7 +66,7 @@ Tienda-ultima/
 
 ## Base de datos local
 
-Base **TiendaProDB** (IndexedDB vía Dexie), actualmente en la **versión 12** con 21 tablas (incluida `turnos`, del cuadre por turno). El esquema canónico por tabla, con clave e índices, y el historial de migraciones v1–v12 viven en [MODELO-DATOS.md](MODELO-DATOS.md): no se repiten aquí para que no haya dos versiones del mismo dato.
+Base **TiendaProDB** (IndexedDB vía Dexie), actualmente en la **versión 16** con 28 tablas (21 sincronizables). El esquema canónico por tabla, con clave e índices, y el historial de migraciones v1–v16 viven en [MODELO-DATOS.md](MODELO-DATOS.md): no se repiten aquí para que no haya dos versiones del mismo dato.
 
 ### Lógica de costos (FIFO)
 
@@ -94,14 +97,48 @@ El despliegue web publica en GitHub Pages con base `/Tienda-ultima/` (`https://a
 
 ## Actualizaciones
 
-Capgo se eliminó por completo el 2026-12-03 (oleada P0-5): no hay OTA
-ni reemplazo propio. La PWA se actualiza sola con el service worker al
-recargar, y el APK se actualiza reinstalando desde GitHub Releases.
-Detalle completo en [ACTUALIZACIONES.md](ACTUALIZACIONES.md).
+Capgo se eliminó por completo el 2026-12-03 (oleada P0-5). Su
+reemplazo, la OTA autoalojada con Cloudflare Pages (ADR-0010), está en
+implementación desde el 2026-12-07: hasta que esté lista, la PWA se
+actualiza sola con el service worker al recargar, y el APK se
+actualiza reinstalando desde GitHub Releases. Detalle completo en
+[ACTUALIZACIONES.md](ACTUALIZACIONES.md).
 
 ## Nube (Supabase)
 
 - Proyecto: **Gestion-tienda-pro** (`chstqhjoizljlpgehdkn`), región `ca-central-1`, Postgres 17.
-- Migración: `supabase/migrations/0001_sync_nube.sql` — tabla `sync_registros` (una fila por usuario y registro) y funciones `sync_empujar(jsonb)`, `sync_tirar(bigint, integer)` y `sync_latido`.
-- Auth: solo **Google** (OAuth web, redirect `https://chstqhjoizljlpgehdkn.supabase.co/auth/v1/callback`); el acceso por email está desactivado. Pantalla de consentimiento en producción: app «Tienda Pro», home y privacidad en GitHub Pages.
-- La app nunca lee/escribe `sync_registros` directamente: solo a través de las funciones RPC, con la sesión de Google.
+- Migraciones aplicadas: `supabase/migrations/0001_sync_nube.sql` (tabla `sync_registros` + funciones `sync_empujar`/`sync_tirar`/`sync_latido`), `0002_sync_turnos.sql` y `0003_miembros_tienda.sql` (membresía de tienda, RLS, CHECK con 21 valores; aplicada 2026-12-07).
+- Auth: **Google y correo/contraseña** (OAuth web, redirect `https://chstqhjoizljlpgehdkn.supabase.co/auth/v1/callback`); el acceso por email se habilitó con la confirmación desactivada el 2026-12-07 (paso A0); la pantalla de correo en la app es el Lote A2, en curso. Pantalla de consentimiento en producción: app «Tienda Pro», home y privacidad en GitHub Pages.
+- La app nunca lee/escribe `sync_registros` directamente: solo a través de las funciones RPC, con la sesión del usuario.
+
+## Problemas conocidos del desarrollo (2026-12-07)
+
+Problemas reales y verificados del ciclo 2026-12-06/07, no del uso
+diario de la app:
+
+- **Aviso de ejecución-riesgo en el trabajo de Capacitor.** Dos
+  coordinadores seguidos quedaron bloqueados por un aviso de
+  seguridad del sistema sobre el worktree
+  `~/workspace/tienda-capacitor-wt/cap1`: prohibía correr, instalar,
+  probar o hacer git dentro de ese contenido. Sin commits ni cambios
+  de código de los lotes C1–C5. Alain autorizó seguir el 2026-12-07
+  («Te autorizo») y el trabajo se relanzó con esa autorización
+  registrada.
+- **Test W-M3 en rojo en CI (2026-12-07).** La corrida 47807443948
+  (commit `f646604`, merge B11) falló por un único test,
+  `tests/lote-r7-sync-mejoras.test.js` («W-M3: latido de conectividad
+  real»): `expect(nube.ultimaSync).toBeTruthy()` recibió `null`
+  mientras `ultimoError` era `null`. Patrón compatible con el flake
+  por carga ya observado en `sync-fondo`. Corregido en `0a82fa5` (el
+  test espera a `ultimaSync`, no solo a empujar); la corrida
+  47809196671 volvió a verde.
+- **Tests de sync sensibles a la carga en local.** `sync-fondo` y
+  `sync-paginado` (y a veces `ajustes-dashboard`,
+  `autosave-cifrado`, `sync-nube`) fallan en la VM por carga, no por
+  regresión: en CI pasan. Antes de declarar una regresión de sync,
+  repetir en CI o en aislamiento.
+- **Android `versionCode 1` / `versionName "1.0"` con la app en
+  6.0.0** (auditoría Capacitor, H2). Reinstalar el APK encima del
+  viejo puede fallar; desinstalar pierde los datos locales. La
+  corrección es el lote C2 (sincronizar la versión Android con
+  `package.json`: `versionCode 60000`, `versionName "6.0.0"`).

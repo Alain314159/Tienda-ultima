@@ -2,7 +2,7 @@
 
 > **Lector:** quien mantiene la app o su asistente de IA ·
 > **Tipo:** referencia · **Versión de la app:** la vigente en `package.json` ·
-> **Última revisión:** 2026-12-06 · **Estado:** vigente
+> **Última revisión:** 2026-12-07 · **Estado:** vigente
 
 ## Resumen
 
@@ -67,8 +67,8 @@ Límites que hay que conocer:
 
 | Destino                  | Qué sale                                                                  | Cuándo                                      |
 | ------------------------ | ------------------------------------------------------------------------- | ------------------------------------------- |
-| **Nube (Supabase)**      | Las 17 tablas sincronizables (ver [SINCRONIZACION.md](SINCRONIZACION.md)) | Solo si entras con Google y sincronizas     |
-| **Otro teléfono (WiFi)** | Las mismas 17 tablas                                                      | Solo cuando tú inicias «Compartir por WiFi» |
+| **Nube (Supabase)**      | Las 21 tablas sincronizables (ver [SINCRONIZACION.md](SINCRONIZACION.md)) | Solo si entras con tu cuenta y sincronizas  |
+| **Otro teléfono (WiFi)** | Las mismas 21 tablas                                                      | Solo cuando tú inicias «Compartir por WiFi» |
 | **Archivo de respaldo**  | Todos los datos (formato v16)                                             | Solo cuando tú exportas                     |
 | **Google**               | Tu correo electrónico, solo para confirmar quién eres                     | Solo al entrar con Google                   |
 
@@ -82,11 +82,42 @@ Lo que **nunca** sale del teléfono:
 
 ## Cuentas y sesiones
 
-- La única cuenta que usa la app es tu **cuenta de Google**, y solo para la sincronización en la nube. La app no tiene cuentas propias ni contraseñas propias.
+- La app usa tu **cuenta de Tienda Pro** (Supabase Auth) para la
+  sincronización en la nube y el sistema de cuentas jefe/empleados
+  (ADR-0008, ADR-0009). Se entra con **Google o con correo y
+  contraseña**: el proveedor Email se habilitó con la confirmación
+  desactivada el 2026-12-07 (paso A0); la pantalla de correo en la
+  app es el Lote A2, en curso. El jefe crea las cuentas de los
+  empleados; no hay auto-registro.
 - La sesión de Google usa el flujo estándar de OAuth 2.0 de Supabase: la app recibe un token de sesión y nunca ve tu contraseña de Google.
 - El acceso con Google usa el flujo **PKCE**: el regreso a la app trae solo un código de autorización (`?code=`), que la app intercambia por la sesión; ningún token viaja en la URL. Solo como fallback, si el proyecto devolviera el flujo implícito (tokens en la URL), esos tokens se aceptan únicamente si el regreso trae el mismo `state` anti-CSRF del flujo iniciado (un solo uso, 10 min). **Pendiente de verificar en teléfono real** que Supabase preserve ese `state` hasta `tiendapro://auth` y que el flujo PKCE funcione con Google.
 - Al **cerrar sesión** en **Nube y cuenta**, la sesión se cierra en ese teléfono; tus datos locales quedan intactos.
-- El proyecto de Supabase solo acepta el inicio de sesión con Google; el acceso por correo y contraseña está desactivado.
+- El proyecto de Supabase acepta el inicio de sesión con Google y con
+  correo y contraseña (desde el 2026-12-07).
+
+### Membresía de tienda (migración 0003)
+
+La tienda pertenece al jefe: los datos de la tienda viven en la nube
+bajo la cuenta del jefe (su `uid` de Auth es la tienda; no hay tabla
+de tiendas). El empleado no tiene «sus» datos en la nube: tiene
+**membresía** para leer y escribir los datos de la tienda del jefe
+(tabla `miembros_tienda`, migración 0003, aplicada 2026-12-07).
+
+- **Acceso directo revocado:** nadie lee ni escribe las tablas del
+  servidor directamente; solo las funciones `SECURITY DEFINER`
+  (`sync_empujar`, `sync_tirar`, `agregar_miembro`,
+  `revocar_miembro`) con la sesión del usuario.
+- **El servidor decide la tienda:** si eres miembro activo de una
+  tienda, esa es tu tienda; si no, tu propio uid. Una cuenta sin
+  membresía no ve nada de la tienda de otro.
+- **Segundo cerrojo por rol:** el empleado solo baja las 8 tablas que
+  necesita (productos, lotes, ventas, fiados, empleados,
+  dispositivos, miembros, avisos); el jefe baja todo. El rol lo
+  resuelve el servidor, no lo declara el cliente.
+- **Revocar corta al instante:** poner `activo = false`
+  (`revocar_miembro`, solo sobre la propia tienda) corta el acceso
+  aunque el teléfono siga teniendo sesión. Detalle completo en
+  [SINCRONIZACION.md](SINCRONIZACION.md) («Membresía de tienda»).
 
 ### Sesión guardada en el teléfono (riesgo aceptado consciente)
 

@@ -2,7 +2,7 @@
 
 > **Lector:** quien mantiene la app o su asistente de IA.
 > **Tipo:** explicación (C4 niveles 1–2) · **Versión de la app:** la vigente
-> en `package.json` · **Última revisión:** 2026-11-28 · **Estado:** vigente
+> en `package.json` · **Última revisión:** 2026-12-07 · **Estado:** vigente
 
 El detalle por módulo vive en `DESARROLLO.md`; este documento es el mapa
 general: qué piezas hay, cómo se relacionan y por dónde viaja un dato.
@@ -14,30 +14,34 @@ flowchart LR
     U[Dueño de la tienda] --> PWA[Tienda Pro (PWA)]
     U2[Empleado (modo empleado)] --> PWA
     PWA --> DB[(IndexedDB en el teléfono)]
-    PWA -.->|opcional| SUP[Supabase (nube)]
+    PWA --> SUP[Supabase (backend: Auth, datos, tiempo real)]
     PWA -.->|opcional| TEL2[Otro teléfono (WiFi directo)]
-    PWA -.->|opcional| GH[GitHub Pages (demo + OTA)]
+    PWA -.->|OTA| CF[Cloudflare Pages (updates.json + zip)]
 ```
 
-La app es **local-first**: sin internet funciona igual. La nube y el WiFi
-son opcionales y solo sincronizan; nunca son necesarios para vender.
+La app es **local-first**: sin internet funciona igual. La nube
+(Supabase) es el backend (ADR-0008): cuentas, sincronización y tiempo
+real. La sincronización en sí sigue siendo opcional para vender: sin
+conexión la tienda vende igual y lo pendiente viaja cuando vuelve la
+red. La OTA (ADR-0010, en implementación) descarga el bundle nuevo
+desde Cloudflare Pages.
 
 ## C4 nivel 2 — Contenedores
 
 ```mermaid
 flowchart TB
     subgraph PWA [Tienda Pro — SPA Vue 3.5 + TypeScript, Vite 8]
-        UI[Vistas Vue + Pinia\n(ventas, compras, inventario,\ncaja, turnos, resúmenes)]
+        UI[Vistas Vue + Pinia\n(ventas, compras, inventario,\ncaja, resúmenes, fiados, clientes)]
         SW[Service worker\n(app shell + caché)]
         SYNC[Motor de sync\n(src/sync/)]
-        OTA[OTA manual\n(src/sync/ota.ts)]
+        OTA[OTA autoalojada\n(src/sync/ota.ts)]
     end
-    UI --> DB[(TiendaProDB — Dexie/IndexedDB, v12)]
+    UI --> DB[(TiendaProDB — Dexie/IndexedDB, v16)]
     UI --> SW
     SYNC --> DB
-    SYNC -.->|HTTPS + Google| SUP[(Supabase)]
+    SYNC -->|HTTPS + Auth| SUP[(Supabase: backend)]
     SYNC -.->|WebRTC cifrado| TEL2[Otro teléfono]
-    OTA -.->|updates.json + zip| GH[GitHub Pages]
+    OTA -.->|updates.json + zip| CF[Cloudflare Pages]
     SW --> CACHE[(Cache API)]
 ```
 
@@ -46,7 +50,7 @@ flowchart TB
 | Carpeta / archivo        | Qué hay                                                                         |
 | ------------------------ | ------------------------------------------------------------------------------- |
 | `App.vue`, `main.ts`     | Shell de la app, service worker, botón back nativo.                             |
-| `db.ts`                  | Dexie tipado (`TiendaProDB`, versiones 1–12). Ver `MODELO-DATOS.md`.            |
+| `db.ts`                  | Dexie tipado (`TiendaProDB`, versiones 1–16). Ver `MODELO-DATOS.md`.            |
 | `stores/`                | Un store Pinia por responsabilidad (ventas, compras, caja, socios…).            |
 | `services/`              | Lógica de dominio: FIFO (`fifo.ts`), libro diario (`libroDiario.ts`).           |
 | `sync/`                  | Motor de sincronización, transportes (nube, WiFi), seguimiento de cambios, OTA. |
@@ -55,7 +59,8 @@ flowchart TB
 
 ## Rutas y vistas
 
-8 rutas (hash history, lazy loading), una vista por ruta:
+12 rutas (hash history, lazy loading), una vista por ruta (11 vistas;
+`/clientes/:id` reutiliza la vista de clientes):
 
 | Ruta                | Vista                     | Sección                                                    |
 | ------------------- | ------------------------- | ---------------------------------------------------------- |
@@ -64,11 +69,15 @@ flowchart TB
 | `/compras`          | `ComprasView.vue`         | Compras                                                    |
 | `/inventario`       | `InventarioView.vue`      | Inventario, productos y lotes                              |
 | `/caja`             | `CajaView.vue`            | Socios, capital, repartos, gastos, merma, arqueo y cierres |
-| `/turnos-empleados` | `TurnosEmpleadosView.vue` | Turnos, cuadre por turno y modo empleado                   |
+| `/turnos-empleados` | `TurnosEmpleadosView.vue` | Turnos (DESACTIVADOS, no se pueden activar), modo empleado |
 | `/resumenes`        | `ResumenesView.vue`       | Resúmenes, cuadre por período y contabilidad               |
 | `/fiados`           | `FiadosView.vue`          | Ventas a crédito y abonos                                  |
+| `/clientes`         | `ClientesView.vue`        | Directorio de deudores (solo quienes deben o han debido)   |
+| `/clientes/:id`     | `ClientesView.vue`        | Detalle de un cliente                                      |
+| `/devoluciones`     | `DevolucionesView.vue`    | Devoluciones de cliente (solo el jefe, ADR-0007)           |
+| `/reposicion`       | `ReposicionView.vue`      | Sugerencia de reposición con borrador de pedido            |
 
-La barra inferior muestra Inicio, Ventas, Compras e Inventario; el resto vive en `SheetMas.vue` (botón **Más**): Fiados, Caja, Resúmenes, Turnos y empleados, Compartir por WiFi, Nube y cuenta, Ajustes. La sección Productos ya no existe como ruta: su formulario, lista, búsqueda y filtros viven en Inventario (`InventarioView.vue`). La vieja ruta `/socios` redirige a `/caja`; las vistas de Gastos y Reportes desaparecieron en el Hito 3 (2026-12-06): los gastos, la merma y el arqueo viven en Caja (`CajaView.vue`, con `GastoForm.vue` y `MermaAjuste.vue`), el cuadre y el Libro Diario en Resúmenes, y los turnos en su propia sección.
+La barra inferior muestra Inicio, Ventas, Compras e Inventario; el resto vive en `SheetMas.vue` (botón **Más**): Fiados, Caja, Resúmenes, Turnos y empleados, Compartir por WiFi, Nube y cuenta, Ajustes. La sección Productos ya no existe como ruta: su formulario, lista, búsqueda y filtros viven en Inventario (`InventarioView.vue`). La vieja ruta `/socios` redirige a `/caja`; las vistas de Gastos y Reportes desaparecieron en el Hito 3 (2026-12-06): los gastos, la merma y el arqueo viven en Caja (`CajaView.vue`, con `GastoForm.vue` y `MermaAjuste.vue`), el cuadre y el Libro Diario en Resúmenes, y los turnos en su propia sección (desactivados, ADR-0011). La sección «Equipo» (cuentas jefe/empleados, ADR-0009) está en implementación y aún no tiene ruta.
 
 ## Stores principales
 

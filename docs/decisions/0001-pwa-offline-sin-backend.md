@@ -2,13 +2,13 @@
 
 > **Lector:** quien mantiene la app o su asistente de IA. ·
 > **Tipo:** explicación · **Versión de la app:** la vigente en `package.json` ·
-> **Última revisión:** 2026-11-28 · **Estado:** aceptada
+> **Última revisión:** 2026-12-07 · **Estado:** sustituido por ADR-0008
 
 Fecha: 2026-11-27
 
 ## Estado
 
-Aceptado
+Sustituido por ADR-0008
 
 ## Contexto
 

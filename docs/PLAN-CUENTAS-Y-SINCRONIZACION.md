@@ -4,6 +4,8 @@
 > **Tipo:** explicación · **Versión de la app:** la vigente en `package.json` ·
 > **Última revisión:** 2026-11 · **Estado:** histórico (diseño de noviembre 2026; lo vigente está en SINCRONIZACION.md)
 > **Nota:** documento de diseño de noviembre 2026. Algunas secciones conservan el diseño con Telegram, retirado el 2026-11-27; su sección 9 ya marca el retiro como hecho. La documentación vigente está en [README.md](README.md).
+>
+> **Nota 2026-12-07:** este diseño quedó sustituido en lo esencial por ADR-0008 (la app TIENE backend: Supabase) y ADR-0009 (sistema de cuentas jefe/empleados). Estado actual: Dexie v16 con 28 tablas (21 sincronizables); paso A0 hecho por API (Email habilitado con confirmación desactivada, Google verificado); migración 0003 aplicada y verificada; lotes A1b, A2 y A4 en curso; tiempo real (A9) pendiente. Las cifras de este documento (esquema v8, 17 tablas, «solo Google») describen noviembre de 2026, no el estado actual.
 
 Rama: `migracion-pinia-nueva` · Estado: decisión tomada; la implementación avanza
 por pasos, cada uno con tests y commit propio.

@@ -20,9 +20,9 @@ La primera columna de cada esquema Dexie es la clave primaria (`keyPath`).
 `++id` es clave autoincremental. Los corchetes (`[a+b]`) son índices
 compuestos.
 
-## Tablas (versión 15)
+## Tablas (versión 16)
 
-| Tabla | Clave e índices (v12) | Contenido |
+| Tabla | Clave e índices | Contenido |
 | --- | --- | --- |
 | `productos` | `id, nombre, archivado, [archivado+nombre]` | Catálogo (nombre, unidad, precio, archivado) |
 | `lotes` | `id, productoId, compraId, fecha, [productoId+fecha]` | Lotes de inventario con costo y cantidad |

@@ -2,7 +2,7 @@
 
 > **Lector:** quien usa la app.
 > **Tipo:** guía · **Versión de la app:** la vigente en `package.json` ·
-> **Última revisión:** 2026-11-28 · **Estado:** vigente
+> **Última revisión:** 2026-12-07 · **Estado:** vigente
 
 Síntoma → causa probable → arreglo. Las preguntas con más contexto
 están en [PREGUNTAS-FRECUENTES.md](PREGUNTAS-FRECUENTES.md).
@@ -49,5 +49,5 @@ están en [PREGUNTAS-FRECUENTES.md](PREGUNTAS-FRECUENTES.md).
 | Síntoma | Arreglo |
 | --- | --- |
 | La PWA muestra una versión vieja | Ciérrala por completo y ábrela de nuevo con internet. |
-| El APK nuevo no se instala encima | Debe estar firmado con la misma clave. Nunca desinstales la app vieja antes de instalar la nueva: perderías los datos locales. |
+| El APK nuevo no se instala encima | Debe estar firmado con la misma clave. Nunca desinstales la app vieja antes de instalar la nueva: perderías los datos locales. **Además, el APK lleva la versión Android desactualizada** (`versionCode 1` / `versionName "1.0"` con la app en 6.0.0): reinstalar encima puede fallar por eso. La corrección (lote C2) está en curso; hasta entonces, si la instalación falla, no desinstales: avisa al dueño de la app. |
 | El navegador no ofrece instalar la PWA | Usa Chrome o Edge en Android (menú → «Instalar aplicación») o Safari en iPhone (Compartir → «Agregar a pantalla de inicio»), con la demo cargada por completo. |

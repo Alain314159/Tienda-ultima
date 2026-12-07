@@ -33,7 +33,7 @@ repartida en varios archivos; nunca en un solo documento.
 | [DEPENDENCIAS.md](DEPENDENCIAS.md) | Referencia | Regla de versionado (exactas en runtime, `^` en tooling), parches y vigilancia de dependencias (npm audit). |
 | [PRUEBAS.md](PRUEBAS.md) | Guía | Suites de tests, calidad y checklist manual de PWA. |
 | [ARQUITECTURA.md](ARQUITECTURA.md) | Explicación | Mapa general C4 (contexto y contenedores, diagramas Mermaid) y flujo de un dato de punta a punta. |
-| [MODELO-DATOS.md](MODELO-DATOS.md) | Referencia | **Canónico:** esquema IndexedDB por tabla (clave e índices), historial de migraciones v1–v12 y qué pasa si se borra la BD. |
+| [MODELO-DATOS.md](MODELO-DATOS.md) | Referencia | **Canónico:** esquema IndexedDB por tabla (clave e índices), historial de migraciones v1–v16 y qué pasa si se borra la BD. |
 | [PLAN-CUENTAS-Y-SINCRONIZACION.md](PLAN-CUENTAS-Y-SINCRONIZACION.md) | Explicación | Plan de cuentas, sincronización y compartición por WiFi (noviembre 2026): decisiones, riesgos y estado de la implementación. |
 | [GUIA-CONECTAR-GOOGLE.md](GUIA-CONECTAR-GOOGLE.md) | Guía | Pasos para conectar el inicio de sesión con Google al proyecto de Supabase (único paso manual del dueño de la cuenta). |
 | [RUEDAS-REINVENTADAS.md](RUEDAS-REINVENTADAS.md) | Explicación | Inventario de decisiones de diseño: qué se implementó a mano y por qué, y qué librerías se usan para el resto. |
