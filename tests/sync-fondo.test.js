@@ -133,7 +133,12 @@ describe('sync de fondo', () => {
     const cliente = clienteFalsoNube();
     await db.productos.put({ id: 'p1', nombre: 'Uno' });
 
-    nube.iniciarSyncFondo({ cliente, intervaloMs: 50, verificarConectividad: async () => true });
+    nube.iniciarSyncFondo({
+      cliente,
+      intervaloMs: 50,
+      esperaPrimeraVueltaMs: 0,
+      verificarConectividad: async () => true,
+    });
     await vi.waitFor(() => expect(cliente.empujar).toHaveBeenCalled(), { timeout: 5000 });
     // `empujar` se llama a mitad de la vuelta; `ultimaSync` se marca al
     // final (tras tirar + recargar): esperar a que la vuelta complete,
@@ -155,7 +160,12 @@ describe('sync de fondo', () => {
   it('sin sesión no sincroniza: intenta restaurar y, si no hay, se queda quieto', async () => {
     const nube = useNubeStore();
     const cliente = clienteFalsoNube();
-    nube.iniciarSyncFondo({ cliente, clienteSupabase: clienteSupabaseFalso(null), intervaloMs: 50 });
+    nube.iniciarSyncFondo({
+      cliente,
+      clienteSupabase: clienteSupabaseFalso(null),
+      intervaloMs: 50,
+      esperaPrimeraVueltaMs: 0,
+    });
     await dormir(250);
     expect(cliente.empujar).not.toHaveBeenCalled();
   });
@@ -165,7 +175,12 @@ describe('sync de fondo', () => {
     const nube = useNubeStore();
     nube.setSesion('dueño@example.com');
     const cliente = clienteFalsoNube();
-    nube.iniciarSyncFondo({ cliente, intervaloMs: 50, verificarConectividad: async () => true });
+    nube.iniciarSyncFondo({
+      cliente,
+      intervaloMs: 50,
+      esperaPrimeraVueltaMs: 0,
+      verificarConectividad: async () => true,
+    });
     await dormir(250);
     expect(cliente.empujar).not.toHaveBeenCalled();
   });
@@ -227,7 +242,13 @@ describe('sync de fondo', () => {
     await db.productos.put({ id: 'p1', nombre: 'Uno' });
     const cliente = clienteFalsoNube();
     cliente.empujar.mockRejectedValue({ status: 401, message: 'JWT invalid' });
-    nube.iniciarSyncFondo({ cliente, intervaloMs: 50, intervaloFalloMs: 400, verificarConectividad: async () => true });
+    nube.iniciarSyncFondo({
+      cliente,
+      intervaloMs: 50,
+      intervaloFalloMs: 400,
+      esperaPrimeraVueltaMs: 0,
+      verificarConectividad: async () => true,
+    });
     await vi.waitFor(() => expect(cliente.empujar).toHaveBeenCalled(), { timeout: 5000 });
     expect(cliente.empujar).toHaveBeenCalledTimes(1);
     // Al ritmo normal (50 ms) ya habría reintentado; con el fallo, no.
@@ -246,7 +267,12 @@ describe('sync de fondo', () => {
     // vacía, así que siembra su propia fila.
     await db.productos.put({ id: 'p1', nombre: 'Uno' });
     const cliente = clienteFalsoNube();
-    nube.iniciarSyncFondo({ cliente, intervaloMs: 10000, verificarConectividad: async () => true });
+    nube.iniciarSyncFondo({
+      cliente,
+      intervaloMs: 10000,
+      esperaPrimeraVueltaMs: 0,
+      verificarConectividad: async () => true,
+    });
     await vi.waitFor(() => expect(cliente.empujar).toHaveBeenCalled(), { timeout: 5000 });
     const llamadas = cliente.empujar.mock.calls.length;
     expect(await nube.vueltaFondo()).toBe('sin-nada');

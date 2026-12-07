@@ -189,6 +189,7 @@ describe('W-M3: latido de conectividad real', () => {
     nube.iniciarSyncFondo({
       cliente,
       intervaloMs: 60000,
+      esperaPrimeraVueltaMs: 0,
       verificarConectividad: async () => true,
     });
     // Esperar al resultado (marcarExito), no solo a que empujar arranque:

@@ -924,17 +924,23 @@ async function inicializar() {
     backup.iniciarBackupInterval();
     notificaciones.iniciarChequeos();
 
-    // Sesión de nube: restaurarla al arrancar para que la sync de fondo
-    // funcione sin abrir el panel y la sesión no se pierda al reiniciar.
-    // Si el refresh falla por falta de red, la sesión queda pendiente y
-    // la sync de fondo la reintenta; solo se avisa si Supabase dice que
-    // la sesión es inválida (eso lo hace el propio store).
+    // Sesión de nube (REN-P2, lote r9): al arrancar NO se restaura la
+    // sesión ni se importa el cliente de Supabase (226 KB): eso lo hace
+    // la primera vuelta de fondo (~30 s después, ver
+    // ESPERA_PRIMERA_VUELTA_MS en useNubeStore), que restaura la sesión
+    // si hace falta antes de sincronizar. Si el refresh falla por falta
+    // de red, la sesión queda pendiente y la sync de fondo la reintenta;
+    // solo se avisa si Supabase dice que la sesión es inválida (eso lo
+    // hace el propio store). Si el usuario abre «Nube y cuenta» antes de
+    // esa primera vuelta, CuentaNube lee la sesión directamente al
+    // montarse, así que nunca ve «Sin sesión» con una sesión guardada.
+    // `cargarUltimaSync` sí es local (Dexie) y sigue al arrancar: el
+    // indicador de última sync lo necesita desde el primer pintado.
     try {
       await nube.cargarUltimaSync();
-      await nube.restaurarSesion();
       nube.iniciarSyncFondo();
     } catch (e) {
-      Log.error('App: no se pudo restaurar la sesión de nube al arrancar', e);
+      Log.error('App: no se pudo arrancar la sync de fondo', e);
     }
 
     // Aviso de poco espacio antes de que las escrituras empiecen a fallar.

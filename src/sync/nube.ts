@@ -488,6 +488,13 @@ export async function restaurarSesionNube(
   clienteSupabase?: SupabaseClient,
   opciones: OpcionesReintento = {}
 ): Promise<ResultadoRestaurar> {
+  // REN-P2 (lote r9): sin cliente inyectado (tests) y sin sesión guardada
+  // en localStorage, NO se importa el cliente de Supabase (226 KB): no
+  // hay nada que restaurar — getSession devolvería «sin sesión» igual.
+  // El arranque en frío de un teléfono que nunca entró a la nube no
+  // descarga supabase-vendor. Con sesión guardada sí se importa: el
+  // cliente la refresca si el token caducó.
+  if (!clienteSupabase && !haySesionNubeGuardada()) return { error: 'sin-sesion' };
   const s = clienteSupabase ?? (await supabase());
   // Nota: no se usa sesionDe() aquí porque traga el error de getSession y
   // un refresh fallido parecería «sin sesión». Se lee { data, error } para
