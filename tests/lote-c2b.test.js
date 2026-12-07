@@ -28,6 +28,7 @@ import { useComprasStore } from '../src/stores/useComprasStore';
 import { useLotesStore } from '../src/stores/useLotesStore';
 import { useProductosStore } from '../src/stores/useProductosStore';
 import { useVentasStore } from '../src/stores/useVentasStore';
+import { useUIStore } from '../src/stores/useUIStore';
 import { useFiadosStore } from '../src/stores/useFiadosStore';
 import { useCajaStore } from '../src/stores/useCajaStore';
 import AppIcon from '../src/components/AppIcon.vue';
@@ -409,7 +410,7 @@ describe('M3/E13: badge de stock y filtro "Stock bajo" coinciden (épsilon únic
     // E13: antes el badge usaba n(stockMinimo) = 0 y decía OK
     expect(prods.badgeStock(prods.productos.find((p) => p.id === 'p1'))).toBe('low');
     expect(prods.txtBadge(prods.productos.find((p) => p.id === 'p1'))).toBe('BAJO');
-    prods.setFiltroStock('bajos');
+    useUIStore().setFiltroStock('bajos');
     expect(prods.productosFiltrados.map((p) => p.id)).toContain('p1');
   });
 
@@ -419,7 +420,7 @@ describe('M3/E13: badge de stock y filtro "Stock bajo" coinciden (épsilon únic
 
     expect(prods.badgeStock(prods.productos.find((p) => p.id === 'p2'))).toBe('ok');
     expect(prods.txtBadge(prods.productos.find((p) => p.id === 'p2'))).toBe('OK');
-    prods.setFiltroStock('bajos');
+    useUIStore().setFiltroStock('bajos');
     expect(prods.productosFiltrados.map((p) => p.id)).not.toContain('p2');
   });
 
@@ -429,9 +430,9 @@ describe('M3/E13: badge de stock y filtro "Stock bajo" coinciden (épsilon únic
 
     expect(prods.badgeStock(prods.productos.find((p) => p.id === 'p4'))).toBe('out');
     expect(prods.txtBadge(prods.productos.find((p) => p.id === 'p4'))).toBe('AGOTADO');
-    prods.setFiltroStock('agotados');
+    useUIStore().setFiltroStock('agotados');
     expect(prods.productosFiltrados.map((p) => p.id).sort()).toEqual(['p4', 'p5']);
-    prods.setFiltroStock('con-existencia');
+    useUIStore().setFiltroStock('con-existencia');
     expect(prods.productosFiltrados.map((p) => p.id).sort()).toEqual(['p1', 'p2', 'p3']);
   });
 
@@ -440,7 +441,7 @@ describe('M3/E13: badge de stock y filtro "Stock bajo" coinciden (épsilon únic
     const prods = useProductosStore();
 
     for (const filtro of ['bajos', 'agotados']) {
-      prods.setFiltroStock(filtro);
+      useUIStore().setFiltroStock(filtro);
       const enFiltro = new Set(prods.productosFiltrados.map((p) => p.id));
       for (const p of prods.prodsActivos) {
         const badge = prods.badgeStock(p);

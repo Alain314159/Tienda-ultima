@@ -357,7 +357,7 @@ describe('InventarioView: lista y filtros', () => {
     await sembrarLote({ id: 'l1', productoId: 'p1', cantidadInicial: 10 });
 
     const store = useProductosStore();
-    store.setFiltroStock('agotados');
+    useUIStore().setFiltroStock('agotados');
     const w = await montar();
     expect(w.findAll('.inv-group').length).toBe(1);
     expect(w.text()).toContain('Agotado');
@@ -378,7 +378,7 @@ describe('InventarioView: lista y filtros', () => {
     await sembrarLote({ id: 'l1', productoId: 'p1', cantidadInicial: 4 });
     await sembrarLote({ id: 'l2', productoId: 'p2', cantidadInicial: 50 });
 
-    useProductosStore().setFiltroStock('bajos');
+    useUIStore().setFiltroStock('bajos');
     const w = await montar();
     expect(w.findAll('.inv-group').length).toBe(1);
     expect(w.text()).toContain('Al limite');
@@ -648,11 +648,11 @@ describe('useProductosStore: precio único y formatStock', () => {
     await sembrarLote({ id: 'l1', productoId: 'p1', cantidadInicial: 10 });
 
     const s = useProductosStore();
-    s.setFiltroStock('con-existencia');
+    useUIStore().setFiltroStock('con-existencia');
     expect(s.productosFiltrados.map((p) => p.id)).toEqual(['p1']);
-    s.setFiltroStock('todos');
+    useUIStore().setFiltroStock('todos');
     expect(s.productosFiltrados.map((p) => p.id).sort()).toEqual(['p1', 'p2']);
-    s.limpiarFiltroStock();
+    useUIStore().limpiarFiltroStock();
     expect(s.productosFiltrados.map((p) => p.id).sort()).toEqual(['p1', 'p2']);
   });
 });

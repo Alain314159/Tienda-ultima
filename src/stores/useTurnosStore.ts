@@ -18,8 +18,8 @@
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import type { Turno } from '../types';
-import { metodoPagoDeVenta } from '../types';
 import { n, m } from '../utils/numero';
+import { ventasEfectivo } from '../services/saldoCaja';
 import { P, genId } from '../utils/id';
 import { db } from '../db';
 import { crearEnPeriodo } from '../utils/fecha';
@@ -167,7 +167,9 @@ export const useTurnosStore = defineStore('turnos', () => {
     const enTurno = crearEnPeriodo(new Date(turno.fechaApertura), hasta);
     const vs = ventasStore.ventas.filter((v) => !v.anulada && enTurno(v.fecha));
     const ventas = m(vs.reduce((s, v) => s + n(v.total), 0));
-    const ventasEfectivo = m(vs.filter((v) => metodoPagoDeVenta(v) === 'efectivo').reduce((s, v) => s + n(v.total), 0));
+    // C-P8 (lote r15): el efectivo del turno es la misma función pura
+    // que usan el saldo de caja y ventasEfectivoTotal.
+    const efectivo = ventasEfectivo(vs);
 
     const fiadosStore = useFiadosStore();
     const abonos = m(
@@ -210,7 +212,7 @@ export const useTurnosStore = defineStore('turnos', () => {
     return {
       ventas,
       numVentas: vs.length,
-      ventasEfectivo,
+      ventasEfectivo: efectivo,
       abonos,
       aportes,
       gastosCaja,
@@ -218,27 +220,9 @@ export const useTurnosStore = defineStore('turnos', () => {
       movIngresos,
       movEgresos,
       efectivoEsperado: m(
-        n(turno.efectivoInicial) + ventasEfectivo + abonos + aportes + movIngresos - gastosCaja - retiros - movEgresos
+        n(turno.efectivoInicial) + efectivo + abonos + aportes + movIngresos - gastosCaja - retiros - movEgresos
       ),
     };
-  }
-
-  /**
-   * Ventas no anuladas dentro del turno [fechaApertura, hasta].
-   * Las ventas anuladas no cuentan (mismo criterio que el cuadre y el
-   * cierre de período); las ventas de antes de la apertura tampoco.
-   * `ventas` es el total de ingresos del turno (todos los métodos);
-   * `ventasEfectivo` solo las cobradas en efectivo, que es lo que
-   * alimenta el efectivo esperado (el resto no está en el cajón).
-   * @deprecated Usar calcularFlujoTurno (E4: el turno mueve más caja que
-   * las ventas). Se mantiene para no romper consumidores externos.
-   */
-  function calcularVentasTurno(
-    turno: Turno,
-    hasta: Date
-  ): { ventas: number; numVentas: number; ventasEfectivo: number } {
-    const r = calcularFlujoTurno(turno, hasta);
-    return { ventas: r.ventas, numVentas: r.numVentas, ventasEfectivo: r.ventasEfectivo };
   }
 
   /**

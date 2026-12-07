@@ -268,6 +268,7 @@ describe('HITO 1: la ruta /productos ya no existe', () => {
     const w = montar(DashboardView);
     await flushPromises();
     const { useProductosStore } = await import('../src/stores/useProductosStore');
+    const { useUIStore } = await import('../src/stores/useUIStore');
     const store = useProductosStore();
     // Sembrar un agotado para que el chip exista
     const { db: dbLocal } = await import('../src/db');
@@ -277,7 +278,7 @@ describe('HITO 1: la ruta /productos ya no existe', () => {
     const chip = w.find('.alert-chip.alert-out');
     expect(chip.exists()).toBe(true);
     await chip.trigger('click');
-    expect(store.filtroStock).toBe('agotados');
+    expect(useUIStore().filtroStock).toBe('agotados');
     expect(mockPush).toHaveBeenCalledWith({ name: 'inventario' });
     w.unmount();
   });

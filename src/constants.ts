@@ -6,21 +6,11 @@ export const TOAST = {
   BAD: 'bad',
 };
 
-export const TIPO_ASIENTO = {
-  VENTA: 'venta',
-  COSTO: 'costo',
-  COMPRA: 'compra',
-  GASTO: 'gasto',
-  MERMA: 'merma',
-  RETIRO: 'retiro',
-  APORTE: 'aporte',
-  ARQUEO: 'arqueo',
-  AJUSTE: 'ajuste',
-  CIERRE: 'cierre',
-  PAGO_PASIVO: 'pago_pasivo',
-  AUDITORIA: 'auditoria',
-  CAPITAL: 'capital',
-};
+// C-P7 (lote r15): TIPO_ASIENTO borrado (0 usos en todo el repo; no era
+// el vocabulario de asientos del Libro Diario).
+// C-P5 (lote r15): las listas de métodos de pago viven en
+// src/types/index.ts (lista canónica METODOS_PAGO + derivados
+// METODOS_PAGO_VENTA_UI / METODOS_PAGO_GASTO_UI); aquí no queda ninguna.
 
 export const CATEGORIAS_GASTO = [
   'Luz',
@@ -32,25 +22,4 @@ export const CATEGORIAS_GASTO = [
   'Mantenimiento',
   'Limpieza',
   'Otros',
-];
-
-export const METODOS_PAGO = [
-  { value: 'efectivo', label: 'Efectivo' },
-  { value: 'transferencia', label: 'Transferencia' },
-  { value: 'tarjeta', label: 'Tarjeta' },
-  { value: 'otro', label: 'Otro' },
-];
-
-/**
- * Métodos de pago que ofrece el modal de cobro de ventas.
- * Con 'fiado': la venta a crédito exige cliente (campo obligatorio en
- * el modal) y crea el fiado con su por cobrar; sin 'otro': en ventas el
- * destino contable debe ser inequívoco (Caja / Banco / Tarjeta / Por
- * cobrar). Los gastos sí conservan 'otro'.
- */
-export const METODOS_PAGO_VENTA_UI = [
-  { value: 'efectivo', label: 'Efectivo' },
-  { value: 'transferencia', label: 'Transferencia' },
-  { value: 'tarjeta', label: 'Tarjeta' },
-  { value: 'fiado', label: 'Fiado' },
 ];

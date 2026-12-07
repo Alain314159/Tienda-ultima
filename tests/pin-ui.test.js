@@ -354,13 +354,17 @@ describe('PIN: retiro de socio', () => {
       ganancia: 60,
     });
     await recargarStores('socios', 'capital', 'ventas', 'retiros');
-    const capital = useCapitalStore();
-    capital.retiroForm = { monto: '100', concepto: 'gastos casa', tipo: 'ganancia' };
     activarPin();
 
     const w = await montar(CajaView);
     const ui = useUIStore();
     ui.retiroAbierto = true;
+    await flushPromises();
+
+    // C-P6 (lote r15): el formulario de retiro vive local en CajaView:
+    // se llena por el DOM, como lo haría el dueño.
+    await w.find('#retiro-monto').setValue('100');
+    await w.find('#retiro-concepto').setValue('gastos casa');
     await flushPromises();
 
     // El botón Retirar DENTRO del modal (el otro solo lo abre)

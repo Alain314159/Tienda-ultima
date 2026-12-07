@@ -70,9 +70,9 @@ export const useCapitalStore = defineStore('capital', () => {
   const socios = ref<Socio[]>([]);
   const distribuciones = ref<Distribucion[]>([]);
 
-  // Formularios
-  const retiroForm = ref({ monto: '', concepto: '', tipo: 'ganancia' });
-  const aporteForm = ref({ monto: '', nota: '', socioId: '' });
+  // C-P6 (lote r15): los formularios de retiro/aporte ya NO viven aquí
+  // (son estado de UI: viven locales en CajaView). Las acciones reciben
+  // los valores como parámetros; los tests ya no presetan el store.
   // NOTA: el alta/edición de socios vive en CajaView (guardarSocio): el
   // aporte inicial es un hecho contable (Caja↔Capital) y la vista lo protege.
   // La vieja registrarSocio/socioForm de aquí estaba sin usar y permitía
@@ -259,12 +259,19 @@ export const useCapitalStore = defineStore('capital', () => {
    * negativo. El monto se valida también contra `saldoCaja`, con datos
    * frescos dentro de la transacción, y se rechaza si lo supera.
    */
-  async function registrarRetiro() {
-    const monto = n(retiroForm.value.monto);
-    const concepto = (retiroForm.value.concepto || '').trim();
-    const tipo = retiroForm.value.tipo || 'ganancia';
+  async function registrarRetiro(datos: { monto?: string | number; concepto?: string; tipo?: string } = {}) {
+    // C-P4 (lote r15): la validación del monto vive en retiroSchema
+    // (finito y > 0); el concepto obligatorio es regla de negocio de
+    // la vista y queda aquí (el schema lo deja opcional por diseño).
+    // P2-A: import dinámico (ver useProductosStore): Zod no pesa en
+    // el arranque; este store está en el grafo inicial.
+    const { retiroSchema, validar } = await import('../schemas/index');
+    const v = validar(retiroSchema, { monto: datos.monto, concepto: datos.concepto ?? '' });
+    if (!v.ok) throw new Error(v.error);
+    const monto = v.data.monto;
+    const concepto = (v.data.concepto || '').trim();
+    const tipo = datos.tipo || 'ganancia';
 
-    if (!isFinite(monto) || monto <= 0) throw new Error('Monto inválido');
     if (!concepto) throw new Error('Concepto obligatorio');
 
     const max = tipo === 'capital' ? capitalDisponible.value : gananciaDisponible.value;
@@ -314,20 +321,22 @@ export const useCapitalStore = defineStore('capital', () => {
       console.warn('regenerar asientos', e)
     );
 
-    retiroForm.value = { monto: '', concepto: '', tipo: 'ganancia' };
-
+    // C-P6: el formulario vive en la vista; es ella quien lo limpia al
+    // recibir el éxito (el store ya no tiene estado de UI que resetear).
     return { exito: true, tipo };
   }
 
   /**
    * Registra un aporte
    */
-  async function registrarAporte() {
-    const monto = n(aporteForm.value.monto);
-    // isFinite: un aporte "1e999" se guardaba crudo → aportesTotal ∞ →
-    // saldoCaja ∞ → NaN en todos los reportes, y el backup lo serializaba
-    // como null (al restaurar valía 0: descuadre asimétrico)
-    if (!isFinite(monto) || monto <= 0) throw new Error('Monto inválido');
+  async function registrarAporte(datos: { monto?: string | number; nota?: string; socioId?: string } = {}) {
+    // C-P4 (lote r15): la validación del monto vive en retiroSchema
+    // (mismo schema que el retiro: monto finito > 0). P2-A: import
+    // dinámico, Zod fuera del arranque.
+    const { retiroSchema, validar } = await import('../schemas/index');
+    const v = validar(retiroSchema, { monto: datos.monto });
+    if (!v.ok) throw new Error(v.error);
+    const monto = v.data.monto;
 
     // El id se decide antes de escribir: lo necesita la regeneración
     // incremental del libro (P2-B, 4.4).
@@ -336,8 +345,8 @@ export const useCapitalStore = defineStore('capital', () => {
       id: aporteId,
       fecha: new Date().toISOString(),
       monto,
-      nota: aporteForm.value.nota || '',
-      socioId: aporteForm.value.socioId || null,
+      nota: datos.nota || '',
+      socioId: datos.socioId || null,
     });
 
     await cargarCapital();
@@ -346,8 +355,7 @@ export const useCapitalStore = defineStore('capital', () => {
       console.warn('regenerar asientos', e)
     );
 
-    aporteForm.value = { monto: '', nota: '', socioId: '' };
-
+    // C-P6: el formulario vive en la vista; es ella quien lo limpia.
     return true;
   }
 
@@ -488,8 +496,6 @@ export const useCapitalStore = defineStore('capital', () => {
     retiros,
     socios,
     distribuciones,
-    retiroForm,
-    aporteForm,
     capitalTotal,
     aportesTotal,
     retirosCapitalTotal,

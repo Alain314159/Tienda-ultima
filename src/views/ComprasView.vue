@@ -232,6 +232,7 @@ import { P, genId } from '../utils/id';
 import { db } from '../db';
 import type { Producto } from '../types';
 import { useComprasStore } from '../stores/useComprasStore';
+import { compraSchema, validar } from '../schemas/index';
 import { useLotesStore } from '../stores/useLotesStore';
 import { useProductosStore } from '../stores/useProductosStore';
 import { useCajaStore } from '../stores/useCajaStore';
@@ -435,16 +436,16 @@ const guardandoCompra = ref(false);
 
 async function guardarCompra() {
   const f = compraForm.value;
-  const cantIngresada = n(f.cantidad);
-  const costoIngresado = n(f.costo);
-  if (!f.productoId) return toastMsg('Selecciona producto', TOAST.BAD);
-  // isFinite: "1e999"/"Infinity" no son ≤ 0 y colaban (lote con costo ∞ crudo
-  // → valoración ∞ y ganancia 0 en todas las ventas del lote)
-  if (!isFinite(cantIngresada) || cantIngresada <= 0) return toastMsg('Cantidad debe ser > 0', TOAST.BAD);
-  // E11: el costo es obligatorio y mayor que 0 (el campo vacío es 0 y
-  // antes colaba). Aplica al costo que se escribe en cada modo: por
-  // unidad en modo normal, total en modo costo total.
-  if (!isFinite(costoIngresado) || costoIngresado <= 0)
+  // C-P4 (lote r15): la validación de campos vive en compraSchema
+  // (números finitos incluidos, mismo contrato que productos): la vista
+  // ya no valida a mano. El schema exige costo >= 0; el > 0 estricto
+  // (E11) sigue aquí porque depende del modo y su mensaje también
+  // (total o por unidad, según el interruptor).
+  const v = validar(compraSchema, { productoId: f.productoId, cantidad: f.cantidad, costo: f.costo });
+  if (!v.ok) return toastMsg(v.error, TOAST.BAD);
+  const cantIngresada = v.data.cantidad;
+  const costoIngresado = v.data.costo;
+  if (costoIngresado <= 0)
     return toastMsg(
       f.costoTotal ? 'El costo total debe ser mayor que 0' : 'El costo por unidad debe ser mayor que 0',
       TOAST.BAD

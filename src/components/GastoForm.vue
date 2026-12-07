@@ -43,7 +43,7 @@
         <div>
           <label class="fld-label" for="gasto-metodo">Método de pago</label>
           <select id="gasto-metodo" v-model="gastoForm.metodoPago">
-            <option v-for="mp in METODOS_PAGO" :key="mp.value" :value="mp.value">{{ mp.label }}</option>
+            <option v-for="mp in METODOS_PAGO_GASTO_UI" :key="mp.value" :value="mp.value">{{ mp.label }}</option>
           </select>
         </div>
       </div>
@@ -95,7 +95,6 @@
  * incremental del libro diario.
  */
 import { ref, computed, onMounted } from 'vue';
-import { n } from '../utils/numero';
 import { hoyLocal, fechaLocal } from '../utils/fecha';
 import { fmt } from '../utils/formato';
 import { P, genId } from '../utils/id';
@@ -104,7 +103,9 @@ import { useGastosStore } from '../stores/useGastosStore';
 import { useConfigStore } from '../stores/useConfigStore';
 import { useUIStore } from '../stores/useUIStore';
 import { recargarStoresRefs } from '../stores/recarga';
-import { TOAST, CATEGORIAS_GASTO, METODOS_PAGO } from '../constants';
+import { TOAST, CATEGORIAS_GASTO } from '../constants';
+import { METODOS_PAGO_GASTO_UI } from '../types';
+import { gastoSchema, validar } from '../schemas/index';
 import { toastMsg } from '../utils/toast';
 
 defineOptions({ name: 'GastoForm' });
@@ -161,15 +162,22 @@ const guardandoGasto = ref(false);
 
 async function guardarGasto() {
   const f = gastoForm.value;
-  const categoria = (f.categoria || '').trim();
-  const concepto = (f.concepto || '').trim();
-  const monto = n(f.monto);
+  // C-P4 (lote r15): la validación de campos vive en gastoSchema: la
+  // vista ya no valida a mano. Los mensajes del schema son los mismos
+  // que mostraba la vista (salvo el monto no finito, que ahora dice
+  // 'Monto inválido' en vez de 'Monto debe ser > 0'; el rechazo es el
+  // mismo). El trim sigue aquí: es normalización del input, no
+  // validación (el schema no recorta categoría/concepto).
+  const v = validar(gastoSchema, {
+    categoria: (f.categoria || '').trim(),
+    concepto: (f.concepto || '').trim(),
+    monto: f.monto,
+  });
+  if (!v.ok) return toastMsg(v.error, TOAST.BAD);
+  const categoria = v.data.categoria;
+  const concepto = v.data.concepto;
+  const monto = v.data.monto;
   const fechaISO = f.fecha ? new Date(f.fecha + 'T12:00:00').toISOString() : new Date().toISOString();
-  if (!categoria) return toastMsg('Categoría obligatoria', TOAST.BAD);
-  if (!concepto) return toastMsg('Concepto obligatorio', TOAST.BAD);
-  // isFinite: "1e999" colaba por "<= 0" (Infinity <= 0 es false) — el mismo
-  // agujero que cerramos en el store, pero por el camino REAL de la vista.
-  if (!isFinite(monto) || monto <= 0) return toastMsg('Monto debe ser > 0', TOAST.BAD);
   if (guardandoGasto.value) return;
   guardandoGasto.value = true;
   // Ids del gasto y de su movCaja espejo (si lo tiene): los necesita la

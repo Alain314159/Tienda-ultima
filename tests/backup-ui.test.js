@@ -37,7 +37,6 @@ vi.mock('../src/services/backupFolder', () => ({
 }));
 vi.mock('../src/services/platform', () => ({
   esNativo: () => mockEsNativo,
-  esWeb: () => !mockEsNativo,
 }));
 
 async function esperar(cond, ms = 3000) {

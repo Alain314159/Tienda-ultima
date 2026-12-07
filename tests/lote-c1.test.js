@@ -115,15 +115,15 @@ describe('E2: el retiro no puede dejar la caja en negativo', () => {
     expect(capital.gananciaDisponible).toBe(500);
     expect(useCajaStore().saldoCaja).toBe(100);
 
-    capital.retiroForm = { monto: '200', concepto: 'retiro mayor que caja', tipo: 'ganancia' };
-    await expect(capital.registrarRetiro()).rejects.toThrow(/Caja insuficiente/);
+    await expect(
+      capital.registrarRetiro({ monto: '200', concepto: 'retiro mayor que caja', tipo: 'ganancia' })
+    ).rejects.toThrow(/Caja insuficiente/);
     expect(await db.retiros.count()).toBe(0);
   });
 
   it('retiro dentro de la caja sigue funcionando y baja el saldo', async () => {
     const capital = await sembrarGananciaFiada();
-    capital.retiroForm = { monto: '60', concepto: 'retiro legítimo', tipo: 'ganancia' };
-    await capital.registrarRetiro();
+    await capital.registrarRetiro({ monto: '60', concepto: 'retiro legítimo', tipo: 'ganancia' });
     expect((await db.retiros.toArray())[0].monto).toBe(60);
     expect(useCajaStore().saldoCaja).toBe(40);
   });
@@ -135,8 +135,9 @@ describe('E2: el retiro no puede dejar la caja en negativo', () => {
     // ...pero otra pestaña compró 450 en efectivo directo en la BD
     await db.compras.put({ id: 'c_ext', fecha: HACE(0), productoId: 'p_1', total: 450, anulada: false });
 
-    capital.retiroForm = { monto: '200', concepto: 'ataque', tipo: 'ganancia' };
-    await expect(capital.registrarRetiro()).rejects.toThrow(/Caja insuficiente/);
+    await expect(
+      capital.registrarRetiro({ monto: '200', concepto: 'ataque', tipo: 'ganancia' })
+    ).rejects.toThrow(/Caja insuficiente/);
     expect(await db.retiros.count()).toBe(0);
   });
 });

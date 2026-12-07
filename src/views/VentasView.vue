@@ -64,8 +64,7 @@
         <input
           id="busq-venta"
           ref="buscadorVentaRef"
-          v-model="ventasStore.busqVenta"
-          @input="ventasStore.setBusqVenta(($event.target as HTMLInputElement).value)"
+          v-model="busqVenta"
           @focus="focusVenta = true"
           type="text"
           placeholder="Buscar producto por nombre o código..."
@@ -760,7 +759,7 @@ import { storeToRefs } from 'pinia';
 import { n } from '../utils/numero';
 import { fmt, fmtCant, fmtFH } from '../utils/formato';
 import type { Producto, MetodoPagoVenta } from '../types';
-import { metodoPagoDeVenta, itemsVenta } from '../types';
+import { metodoPagoDeVenta, itemsVenta, METODOS_PAGO_VENTA_UI } from '../types';
 import { useVentasStore } from '../stores/useVentasStore';
 import { useProductosStore } from '../stores/useProductosStore';
 import { useConfigStore } from '../stores/useConfigStore';
@@ -771,7 +770,7 @@ import { useHistorial } from '../composables/useHistorial';
 import { useEscanerCodigo } from '../composables/useEscanerCodigo';
 import PanelTurno from '../components/PanelTurno.vue';
 import CalculadoraBilletes from '../components/CalculadoraBilletes.vue';
-import { TOAST, METODOS_PAGO_VENTA_UI } from '../constants';
+import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
 import { mensajeErrorClaro } from '../utils/errorClaro';
 import { fechaEnPeriodoCerrado } from '../utils/periodo';
@@ -785,8 +784,12 @@ const ventasStore = useVentasStore();
 const productosStore = useProductosStore();
 const clientesStore = useClientesStore();
 
-const { busqVenta, focusVenta, carrito, ventaExpandida, listaVenta } = storeToRefs(ventasStore);
-const { gananciaItem, validarPrecio, toggleExpandirVenta } = ventasStore;
+const { carrito, listaVenta } = storeToRefs(ventasStore);
+// C-P6 (lote r15): la búsqueda y la expansión viven en useUIStore
+// (estado de pantalla), no en el store de datos.
+const { busqVenta, focusVenta, ventaExpandida } = storeToRefs(ui);
+const { toggleExpandirVenta } = ui;
+const { gananciaItem, validarPrecio } = ventasStore;
 const { stock, buscarPorCodigo } = productosStore;
 
 const sec = 'ventas';
@@ -898,8 +901,9 @@ function irAInventarioCrear() {
 
 /**
  * Añade un producto y CIERRA el buscador (petición del usuario 2026-12-01):
- * al seleccionar, el store limpia el texto y colapsa el desplegable; aquí
- * se quita el foco del input para que también se cierre el teclado.
+ * al seleccionar, agregarCarrito limpia el texto en useUIStore y colapsa
+ * el desplegable; aquí se quita el foco del input para que también se
+ * cierre el teclado.
  * Los errores de stock se muestran en lenguaje claro.
  * Devuelve false si no se pudo agregar (sin stock o stock máximo).
  */
@@ -918,7 +922,7 @@ async function agregarAlCarrito(p: Producto): Promise<boolean> {
     );
     return false;
   }
-  // El store ya limpió busqVenta y puso focusVenta en false; aquí solo se
+  // useUIStore ya limpió busqVenta y puso focusVenta en false; aquí solo se
   // quita el foco del input para que el teclado se cierre también.
   await nextTick();
   buscadorVentaRef.value?.blur();

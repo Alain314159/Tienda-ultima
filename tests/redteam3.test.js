@@ -31,6 +31,7 @@ import { useCapitalStore } from '../src/stores/useCapitalStore';
 import { useVentasStore } from '../src/stores/useVentasStore';
 import { useProductosStore } from '../src/stores/useProductosStore';
 import { useLotesStore } from '../src/stores/useLotesStore';
+import { useUIStore } from '../src/stores/useUIStore';
 import { useAjustesStore } from '../src/stores/useAjustesStore';
 import { fmtFecha, fmtFH } from '../src/utils/formato';
 import { useHistorial } from '../src/composables/useHistorial';
@@ -335,7 +336,7 @@ describe('red-team 3: el render sobrevive registros inyectados sin nombre', () =
       ganancia: 3,
     });
     await ventas.cargarVentas();
-    ventas.busqVenta = 'leche';
+    useUIStore().busqVenta = 'leche';
     expect(() => ventas.ventasFiltradas).not.toThrow();
     expect(ventas.ventasFiltradas.length).toBe(0);
   });
@@ -368,7 +369,7 @@ describe('red-team 3: el render sobrevive registros inyectados sin nombre', () =
     await productos.cargarProductos();
     await lotes.cargarLotes();
     const ventas = useVentasStore();
-    ventas.setBusqVenta('leche');
+    useUIStore().setBusqVenta('leche');
     expect(() => ventas.listaVenta).not.toThrow();
     expect(ventas.listaVenta.map((p) => p.id)).toEqual(['p1']);
   });

@@ -37,6 +37,7 @@ import { useCapitalStore } from '../src/stores/useCapitalStore';
 import { useCierresStore } from '../src/stores/useCierresStore';
 import { useConfigStore } from '../src/stores/useConfigStore';
 import { useVentasStore } from '../src/stores/useVentasStore';
+import { useUIStore } from '../src/stores/useUIStore';
 import CajaView from '../src/views/CajaView.vue';
 
 beforeEach(async () => {
@@ -134,8 +135,9 @@ describe('red-team 4: retiro contra snapshot viejo (#16)', () => {
 
     // Esta pestaña intenta retirar 800 contra el snapshot viejo:
     // disponible REAL = 1000 - 900 = 100 → debe RECHAZAR
-    capital.retiroForm = { monto: '800', concepto: 'ataque', tipo: 'ganancia' };
-    await expect(capital.registrarRetiro()).rejects.toThrow(/[Mm][áa]ximo/);
+    await expect(capital.registrarRetiro({ monto: '800', concepto: 'ataque', tipo: 'ganancia' })).rejects.toThrow(
+      /[Mm][áa]ximo/
+    );
 
     // Y la BD no registra el retiro atacante
     const retiros = await db.retiros.toArray();
@@ -144,8 +146,7 @@ describe('red-team 4: retiro contra snapshot viejo (#16)', () => {
 
   it('el retiro legítimo dentro del disponible sigue funcionando', async () => {
     const capital = await sembrarGanancia1000();
-    capital.retiroForm = { monto: '400', concepto: 'legítimo', tipo: 'ganancia' };
-    await capital.registrarRetiro();
+    await capital.registrarRetiro({ monto: '400', concepto: 'legítimo', tipo: 'ganancia' });
     const retiros = await db.retiros.toArray();
     expect(retiros.length).toBe(1);
     expect(retiros[0].monto).toBe(400);
@@ -342,7 +343,7 @@ describe('red-team 4: pins de inmunidad', () => {
 
     const bomba = '.*'.repeat(5000); // 10k chars de regex catastrófica
     const t0 = Date.now();
-    ventas.busqVenta = bomba;
+    useUIStore().busqVenta = bomba;
     expect(() => ventas.ventasFiltradas).not.toThrow();
     const ms = Date.now() - t0;
     expect(ms).toBeLessThan(1000); // includes() es O(n·m): lineal, no exponencial
