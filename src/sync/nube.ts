@@ -41,6 +41,8 @@ export interface ResultadoNube {
   aplicados: number;
   ignorados: number;
   descartes: number;
+  /** Avisos de aplicarRemotas (W-E2, W-E3): el store los muestra. */
+  avisos: string[];
   tablas: string[];
 }
 
@@ -111,7 +113,7 @@ async function leerReanudacionEstadoCompleto(
 async function unaVueltaSinReintento(ctx: ContextoSync, cliente: ClienteNube): Promise<ResultadoNube> {
   const cambios = ctx.db.table<Cambio, number>('cambios');
   const meta = ctx.db.table<RegistroSync, string>('syncMeta');
-  const res: ResultadoNube = { enviado: 0, aplicados: 0, ignorados: 0, descartes: 0, tablas: [] };
+  const res: ResultadoNube = { enviado: 0, aplicados: 0, ignorados: 0, descartes: 0, avisos: [], tablas: [] };
   const tocadas = new Set<string>();
 
   // 1. Subir. La primera vez va todo (también lo anterior al registro de cambios);
@@ -164,6 +166,7 @@ async function unaVueltaSinReintento(ctx: ContextoSync, cliente: ClienteNube): P
     res.aplicados += r.aplicados;
     res.ignorados += r.ignorados;
     res.descartes += r.descartes;
+    res.avisos.push(...r.avisos);
     for (const tabla of r.tablas) tocadas.add(tabla);
     desde = Math.max(...traidas.map((f) => f.version));
     await meta.put({ clave: CLAVE_TIRADO, value: desde });

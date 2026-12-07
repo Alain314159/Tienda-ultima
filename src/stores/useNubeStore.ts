@@ -200,7 +200,13 @@ export const useNubeStore = defineStore('nube', () => {
       const r = await sincronizarNube({ db, seg: seguimiento }, cliente);
       if (r.tablas.length) await recargarTodoStores();
       await marcarExito();
-      ultimoResumen.value = `${r.enviado} enviados · ${r.aplicados} recibidos${r.descartes ? ` · ${r.descartes} guardados en versiones que perdieron` : ''}`;
+      ultimoResumen.value = `${r.enviado} enviados · ${r.aplicados} recibidos${r.descartes ? ` · ${r.descartes} guardados en versiones que perdieron` : ''}${r.avisos.length ? ` · ${r.avisos.length} ${r.avisos.length === 1 ? 'aviso' : 'avisos'} de sincronización` : ''}`;
+      // W-E2/W-E3: los avisos del motor no pueden quedarse solo en el
+      // resumen del panel (que está cerrado): toast visible con el
+      // primero, como el aviso de fallo de fondo de arriba.
+      if (r.avisos.length) {
+        toastMsg(r.avisos[0] + (r.avisos.length > 1 ? ` (y ${r.avisos.length - 1} más)` : ''), TOAST.WARN);
+      }
       return true;
     } catch (e) {
       const msg = 'No se pudo sincronizar con la nube. Revisa la conexión a internet.';

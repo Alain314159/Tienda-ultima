@@ -13,6 +13,7 @@ import { ref, onBeforeUnmount } from 'vue';
 import { db, seguimiento } from '../db';
 import { recargarTodoStores } from '../stores/recarga';
 import { toastMsg } from '../utils/toast';
+import { TOAST } from '../constants';
 import { esCodigoEnlace, limpiarCodigo } from '../sync/codigo';
 import { sincronizarPorCanal } from '../sync/enlace';
 import { canalSenalWifi } from '../sync/nube';
@@ -73,7 +74,7 @@ const codigoOfertaEscaneado = ref('');
 /** La cámara no se pudo abrir: se ofrece pegar el código en su lugar. */
 const camaraFallida = ref(false);
 const progreso = ref<ProgresoSync>({ fase: 'conectando', enviadas: 0, porEnviar: 0, recibidas: 0, porRecibir: 0 });
-const resultado = ref({ enviado: 0, aplicados: 0, descartes: 0 });
+const resultado = ref({ enviado: 0, aplicados: 0, descartes: 0, avisos: [] as string[] });
 const descartes = ref<Descarte[]>([]);
 const video = ref<HTMLVideoElement | null>(null);
 const lienzo = ref<HTMLCanvasElement | null>(null);
@@ -340,10 +341,20 @@ async function conectar(): Promise<void> {
       },
     });
     if (actual !== intento) return;
-    resultado.value = { enviado: r.enviado, aplicados: r.aplicados, descartes: r.descartes };
+    resultado.value = { enviado: r.enviado, aplicados: r.aplicados, descartes: r.descartes, avisos: r.avisos ?? [] };
     await cargarDescartes();
     await recargarTodoStores();
     toastMsg(`Teléfonos sincronizados: ${r.aplicados} cambios recibidos`);
+    // W-E2/W-E3: los avisos del motor se muestran además con un toast y
+    // en la lista de resultado: si no, la media operación pasaba
+    // desapercibida tras cerrar el panel.
+    if (resultado.value.avisos.length) {
+      toastMsg(
+        resultado.value.avisos[0] +
+          (resultado.value.avisos.length > 1 ? ` (y ${resultado.value.avisos.length - 1} más)` : ''),
+        TOAST.WARN
+      );
+    }
     fase.value = 'listo';
   } catch (e) {
     if (actual !== intento) return;
@@ -536,6 +547,9 @@ onBeforeUnmount(() => {
         <ul class="sync-lista">
           <li>{{ resultado.aplicados }} cambios recibidos del otro teléfono.</li>
           <li>{{ resultado.enviado }} cambios enviados.</li>
+        </ul>
+        <ul v-if="resultado.avisos.length" class="sync-lista">
+          <li v-for="(a, i) in resultado.avisos" :key="i" class="sync-aviso">{{ a }}</li>
         </ul>
         <SyncDescartes :descartes="descartes" @restaurado="cargarDescartes" />
         <button class="sync-boton" type="button" @click="cerrar">Listo</button>
