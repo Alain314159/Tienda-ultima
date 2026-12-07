@@ -6,6 +6,7 @@ import { n, m, q } from '../utils/numero';
 import { clean } from '../utils/id';
 import { db } from '../db';
 import type { Lote, LoteUsado, ItemCarrito } from '../types';
+import { precioConDescuento } from '../types';
 
 export interface ResultadoFIFO {
   costoTotal: number;
@@ -87,10 +88,13 @@ export function calcFIFO(productoId: string, cantidad: number, lotes: Lote[]): R
  * el costo escrito a mano (0 por defecto).
  */
 export function gananciaItem(item: ItemCarrito, lotes: Lote[]): number {
-  if (item.ventaRapida) return m(n(item.precio) * n(item.cant) - n(item.costo || 0) * n(item.cant));
+  // P12: la ganancia se calcula sobre lo que paga el cliente (precio
+  // con descuento), no sobre el catálogo.
+  const precioCobrado = precioConDescuento(item.precio, item.descuento);
+  if (item.ventaRapida) return m(precioCobrado * n(item.cant) - n(item.costo || 0) * n(item.cant));
   const f = calcFIFO(item.productoId, n(item.cant), lotes);
   if (f.error) return 0;
-  return m(n(item.precio) * n(item.cant) - f.costoTotal);
+  return m(precioCobrado * n(item.cant) - f.costoTotal);
 }
 
 /**

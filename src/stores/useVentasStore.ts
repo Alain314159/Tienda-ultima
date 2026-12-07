@@ -5,7 +5,7 @@
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import type { Venta, ItemCarrito, Producto, MasVendido, ReporteAnulaciones } from '../types';
-import { PREFIJO_VENTA_RAPIDA, itemsVenta } from '../types';
+import { PREFIJO_VENTA_RAPIDA, itemsVenta, precioConDescuento } from '../types';
 import { ventasEfectivo } from '../services/saldoCaja';
 import { n, m, q } from '../utils/numero';
 import { P, genId } from '../utils/id';
@@ -91,10 +91,13 @@ export const useVentasStore = defineStore('ventas', () => {
   });
 
   /**
-   * Total del carrito
+   * Total del carrito (P12): lo que paga el cliente — precio con
+   * descuento por unidad, no el catálogo. Sin descuento es el total de
+   * siempre; es el total que ve el modal de cobro y contra el que se
+   * calculan falta/sobra.
    */
   const totalCarrito = computed(() => {
-    return m(carrito.value.reduce((s, it) => s + n(it.precio) * n(it.cant), 0));
+    return m(carrito.value.reduce((s, it) => s + precioConDescuento(it.precio, it.descuento) * n(it.cant), 0));
   });
 
   /**
@@ -115,10 +118,10 @@ export const useVentasStore = defineStore('ventas', () => {
   });
 
   /**
-   * Subtotal de un item del carrito
+   * Subtotal de un item del carrito (P12: precio con descuento).
    */
   function subTotalItem(it: ItemCarrito) {
-    return m(n(it.precio) * n(it.cant));
+    return m(precioConDescuento(it.precio, it.descuento) * n(it.cant));
   }
 
   /**

@@ -5,6 +5,7 @@
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import type { MovCapital, Retiro, Socio, Distribucion } from '../types';
+import { esCapitalInicial, ID_CAPITAL_INICIAL } from '../types';
 import { n, m } from '../utils/numero';
 import { P, genId, clean } from '../utils/id';
 import { db } from '../db';
@@ -23,7 +24,9 @@ import { crearCargaPerezosa } from './cargaPerezosa';
  * reconoce por su nota (antes de C1 no se guardaba `socioId`).
  */
 export function esAporteSinAsignar(x: MovCapital): boolean {
-  if (x.socioId || x.socioEliminado) return false;
+  // P14: la fila portadora del capital inicial no es un aporte (tampoco
+  // "sin asignar"): no se puede migrar a un socio.
+  if (x.socioId || x.socioEliminado || esCapitalInicial(x)) return false;
   return !(x.nota || '').startsWith('Aporte conservado');
 }
 
@@ -88,11 +91,26 @@ export const useCapitalStore = defineStore('capital', () => {
    * iniciales de los socios activos (dinero real que entró al negocio).
    * Antes el "Aporte inicial" del socio era solo metadato invisible: la caja
    * quedaba en $0 tras registrarlo y la compra saltaba "Caja insuficiente".
+   * P14: la fila portadora del capital inicial NO es un aporte (ya está
+   * en `capitalInicial`): sumarla aquí duplicaría el capital inicial.
    */
   const aportesTotal = computed(() => {
-    const capitalSum = capital.value.reduce((s, x) => s + n(x.monto), 0);
+    const capitalSum = capital.value.filter((x) => !esCapitalInicial(x)).reduce((s, x) => s + n(x.monto), 0);
     const sociosSum = sociosActivos.value.reduce((s, x) => s + n(x.aporte), 0);
     return m(capitalSum + sociosSum);
+  });
+
+  /**
+   * Capital inicial SINCRONIZABLE (P14, Lote A11): el monto de la fila
+   * portadora en la tabla `capital` (id ID_CAPITAL_INICIAL). 0 si aún no
+   * hay fila (capital solo en cfg, legado, o sin capital). Es el mismo
+   * valor que el espejo en cfg (ver establecerCapitalInicial): los
+   * lectores de contabilidad siguen leyendo cfg, este getter es para la
+   * UI y los tests que quieran el valor que viaja.
+   */
+  const capitalInicial = computed(() => {
+    const fila = capital.value.find((x) => esCapitalInicial(x));
+    return m(n(fila?.monto));
   });
 
   /**
@@ -163,17 +181,21 @@ export const useCapitalStore = defineStore('capital', () => {
   const totalDistribuido = computed(() => m(distribuciones.value.reduce((acc, d) => acc + n(d.monto), 0)));
 
   /**
-   * Movimientos de patrimonio (aportes + retiros)
+   * Movimientos de patrimonio (aportes + retiros). P14: la fila
+   * portadora del capital inicial no es un movimiento: no aparece aquí
+   * (el capital inicial se muestra en su sitio, no como un aporte).
    */
   const movPatrimonio = computed(() => {
     const movs = [
-      ...capital.value.map((x) => ({
-        id: x.id,
-        tipo: 'Aporte',
-        fecha: x.fecha,
-        monto: x.monto,
-        nota: x.nota,
-      })),
+      ...capital.value
+        .filter((x) => !esCapitalInicial(x))
+        .map((x) => ({
+          id: x.id,
+          tipo: 'Aporte',
+          fecha: x.fecha,
+          monto: x.monto,
+          nota: x.nota,
+        })),
       ...retiros.value.map((x) => ({
         id: x.id,
         tipo: x.tipoRetiro === 'capital' ? 'Retiro (capital)' : 'Retiro (ganancia)',
@@ -201,11 +223,95 @@ export const useCapitalStore = defineStore('capital', () => {
   async function cargarCapital() {
     try {
       capital.value = await db.capital.toArray();
+      // P14: si llegó la fila portadora de otro teléfono, adoptarla.
+      await adoptarCapitalInicial();
       cargaCapital.marcarCargado();
     } catch (e) {
       console.error('Error cargando capital:', e);
       throw e;
     }
+  }
+
+  /**
+   * Adopción del capital inicial sincronizable (P14): si la tabla trae
+   * la fila portadora (id ID_CAPITAL_INICIAL), su monto pasa a ser el
+   * capital inicial local (espejo en cfg, que es lo que leen el libro,
+   * la caja y capitalTotal). La fila manda: es el valor que viaja.
+   *
+   * Sin fila NO se hace nada: un capital solo en cfg (legado, o puesto
+   * a mano) sigue valiendo como antes y empieza a viajar la primera vez
+   * que se establece con establecerCapitalInicial. Publicar la fila en
+   * la carga sería un efecto secundario en una lectura (crearía una fila
+   * en cada teléfono con un cfg viejo y rompería los conteos de filas de
+   * los tests que siembran cfg; ver tests/hito4-resto.test.js).
+   */
+  async function adoptarCapitalInicial(): Promise<void> {
+    const fila = await db.capital.get(ID_CAPITAL_INICIAL);
+    if (!fila) return;
+    const montoFila = m(n(fila.monto));
+    const cfgRow = await db.config.get('cfg');
+    const cfgIni = m(n((cfgRow?.value as { capitalInicial?: number } | undefined)?.capitalInicial));
+    if (montoFila === cfgIni) return;
+    const configStore = useConfigStore();
+    configStore.cfg.capitalInicial = montoFila;
+    await configStore.guardarCfg();
+    // La regeneración parcial que corre tras la sync puede haber leído
+    // la cfg vieja (la recarga corre en paralelo): esta programada
+    // re-lee la nueva y refresca el asiento 'capitalInicial:cfg'.
+    programarRegeneracionAsientos(250, [{ tabla: 'capital', id: ID_CAPITAL_INICIAL }]).catch((e) =>
+      console.warn('regenerar asientos', e)
+    );
+  }
+
+  /**
+   * Establece el capital inicial SINCRONIZABLE (P14, Lote A11).
+   *
+   * DECISIÓN (ver tests/hito4-resto.test.js): el capital inicial viaja
+   * como UNA fila en la tabla `capital` (que ya se sincroniza), con id
+   * fijo y `tipo: 'inicial'` — no como tabla nueva. Así no hay versión
+   * nueva de Dexie (v17 evitada), ni tabla nueva en
+   * TABLAS_SINCRONIZABLES, ni cambio en el CHECK del servidor (la 0003
+   * ya incluye 'capital'). La fila NO es un aporte: los sumatorios la
+   * excluyen (aportesTotal, saldoCajaDe, libro, turnos).
+   *
+   * Doble escritura con UN solo valor: la fila (lo que viaja) y el
+   * espejo en cfg.capitalInicial (lo que leen hoy el libro, la caja y
+   * capitalTotal, que no se tocan). La fila se escribe primero: si el
+   * proceso muere entre ambas, la adopción en la próxima carga arregla
+   * el espejo desde la fila. El otro teléfono adopta la fila al cargar
+   * capital tras sincronizar.
+   *
+   * Hoy ninguna vista edita el capital inicial (solo llega por respaldo
+   * o a mano): este setter es la vía que debe usar la UI cuando la haya.
+   * Un capital importado de un respaldo viejo (sin fila) sigue local
+   * hasta que se re-establece por aquí.
+   */
+  async function establecerCapitalInicial(montoNum: number | string): Promise<number> {
+    const monto = Number(montoNum);
+    if (!isFinite(monto) || monto < 0) throw new Error('El capital inicial debe ser 0 o mayor');
+    const montoRedondeado = m(monto);
+    const existente = await db.capital.get(ID_CAPITAL_INICIAL);
+    // P() registra el cambio en `cambios`: la fila viaja por sync (nube
+    // y WiFi) como cualquier fila de `capital`.
+    await P(db.capital, {
+      id: ID_CAPITAL_INICIAL,
+      fecha: existente?.fecha || new Date().toISOString(),
+      monto: montoRedondeado,
+      nota: 'Capital inicial',
+      socioId: null,
+      tipo: 'inicial',
+    });
+    const configStore = useConfigStore();
+    configStore.cfg.capitalInicial = montoRedondeado;
+    await configStore.guardarCfg();
+    await cargarCapital();
+    // Solo su asiento (P2-B, 4.4): la regeneración parcial re-lee el
+    // capital inicial desde cfg y refresca 'capitalInicial:cfg'; la fila
+    // portadora NO genera asiento de aporte (generarAsientos la salta).
+    programarRegeneracionAsientos(250, [{ tabla: 'capital', id: ID_CAPITAL_INICIAL }]).catch((e) =>
+      console.warn('regenerar asientos', e)
+    );
+    return montoRedondeado;
   }
 
   /**
@@ -500,6 +606,8 @@ export const useCapitalStore = defineStore('capital', () => {
     retiros,
     socios,
     distribuciones,
+    capitalInicial,
+    establecerCapitalInicial,
     capitalTotal,
     aportesTotal,
     retirosCapitalTotal,
