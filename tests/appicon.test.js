@@ -81,9 +81,13 @@ describe('AppIcon.vue', () => {
     expect(estilo({ name: 'store', size: 30 })).toMatch(/flex-shrink:\s*0/);
   });
 
-  it('color llega como stroke (por defecto #2196F3)', () => {
-    expect(montar({ name: 'store' }).attributes('stroke')).toBe('#2196F3');
-    expect(montar({ name: 'store', color: 'tomato' }).attributes('stroke')).toBe('tomato');
+  it('color llega como estilo CSS (currentColor; por defecto var(--pri-txt))', () => {
+    // A-M3: el color va por estilo, no como atributo stroke: Lucide pone
+    // `color` como atributo `stroke` del SVG y ahí `var(--...)` no se
+    // resuelve, así que los tokens del tema no funcionarían.
+    expect(montar({ name: 'store' }).attributes('style')).toMatch(/color:\s*var\(--pri-txt\)/);
+    expect(montar({ name: 'store', color: 'tomato' }).attributes('style')).toMatch(/color:\s*tomato/);
+    expect(montar({ name: 'store' }).attributes('stroke')).toBe('currentColor');
   });
 
   it('un nombre desconocido no rompe el render y no dibuja nada', () => {
