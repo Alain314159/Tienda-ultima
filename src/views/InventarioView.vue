@@ -2,7 +2,7 @@
   <section v-if="sec === 'inventario'" class="fade-up">
     <h1 class="view-title">Inventario</h1>
     <div class="balance verde">
-      <div class="lbl"><icon name="package" :size="14" color="#fff"></icon> Valor del Inventario</div>
+      <div class="lbl"><icon name="package" :size="14" color="#fff"></icon> Valor del inventario</div>
       <div class="val">{{ fmt(valorInventario) }}</div>
       <div class="sub">{{ fmtCant(unidadesTotal) }} unidades · {{ lotesActivos.length }} lotes</div>
       <div style="margin-top: 0.75rem; display: flex; gap: 0.4rem; justify-content: center; flex-wrap: wrap">
@@ -24,7 +24,7 @@
             letter-spacing: 0.02em;
           "
         >
-          <icon name="share" :size="12" color="#fff"></icon> Compartir lista
+          <icon name="share" :size="12" color="#fff"></icon> Compartir precios
         </button>
       </div>
     </div>
@@ -37,7 +37,7 @@
     <div v-if="formVisible" class="card">
       <h2 class="card-title">
         <icon name="tag" :size="18" color="#2196F3"></icon>
-        {{ prodForm.editId ? 'Editar' : 'Agregar' }} Producto
+        {{ prodForm.editId ? 'Editar' : 'Agregar' }} producto
       </h2>
       <label class="fld-label" for="prod-nombre">Nombre del producto</label>
       <input
@@ -119,6 +119,8 @@
 
     <div class="card">
       <h2 class="card-title"><icon name="package" :size="18" color="#2196F3"></icon> Inventario por producto</h2>
+      <!-- E18: pista visible de la pulsación larga (abre Editar/Archivar). -->
+      <div class="det" style="margin-bottom: 0.5rem">Mantén pulsado un producto para editarlo o archivarlo</div>
       <div class="search">
         <label class="sr-only" for="busq-prod">Buscar producto</label>
         <input
@@ -157,7 +159,11 @@
         </button>
       </div>
       <div v-if="invAgrupado.length === 0" class="empty">
-        {{ busqProd || filtroEfectivo !== 'todos' ? 'Sin productos' : 'Sin inventario' }}
+        {{
+          busqProd || filtroEfectivo !== 'todos'
+            ? 'Sin productos que coincidan con la búsqueda o el filtro.'
+            : 'Aún no hay productos. Crea el primero con el botón de arriba.'
+        }}
       </div>
       <div v-for="g in invAgrupado" :key="g.id" class="inv-group" :id="'ref-' + g.id">
         <div
@@ -244,7 +250,7 @@
     <div v-if="ui.shareSheetAbierto" class="overlay no-print" @click="ui.shareSheetAbierto = false"></div>
     <div v-if="ui.shareSheetAbierto" class="sheet no-print">
       <div class="handle"></div>
-      <div class="sheet-group" style="margin-top: 0">Compartir lista</div>
+      <div class="sheet-group" style="margin-top: 0">Compartir precios</div>
       <div class="sheet-grid" style="grid-template-columns: 1fr 1fr 1fr">
         <button
           class="sheet-btn"
@@ -255,7 +261,7 @@
           "
         >
           <icon name="tag" :size="22"></icon>
-          <span style="font-size: 0.72rem">Precios</span>
+          <span style="font-size: 0.72rem">Compartir lista de precios</span>
         </button>
         <button
           class="sheet-btn"
@@ -266,7 +272,7 @@
           "
         >
           <icon name="file" :size="22"></icon>
-          <span style="font-size: 0.72rem">Copiar</span>
+          <span style="font-size: 0.72rem">Copiar lista de precios</span>
         </button>
         <button
           class="sheet-btn"
@@ -277,7 +283,7 @@
           "
         >
           <icon name="package" :size="22"></icon>
-          <span style="font-size: 0.72rem">Existencia</span>
+          <span style="font-size: 0.72rem">Compartir existencia</span>
         </button>
       </div>
       <div
@@ -290,9 +296,9 @@
           padding: 0 0.5rem;
         "
       >
-        <b>Precios:</b> lista con nombres y precios<br />
-        <b>Copiar:</b> lo mismo al portapapeles sin salir de la app<br />
-        <b>Existencia:</b> solo nombres y stock actual
+        <b>Compartir lista de precios:</b> lista con nombres y precios<br />
+        <b>Copiar lista de precios:</b> lo mismo al portapapeles sin salir de la app<br />
+        <b>Compartir existencia:</b> solo nombres y stock actual
       </div>
       <button class="btn ghost" style="margin-top: 0.85rem" @click="ui.shareSheetAbierto = false">Cerrar</button>
     </div>
@@ -301,6 +307,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';
 import { n, m } from '../utils/numero';
 import { fmt, fmtCant, fmtFH } from '../utils/formato';
@@ -330,6 +337,27 @@ const sec = 'inventario';
 // es un no-op; existe para que la vista no dependa del orden de carga.
 onMounted(() => {
   void Promise.all([productosStore.asegurarProductos(), lotesStore.asegurarLotes()]);
+  // E19: apertura profunda (?crear=1&nombre=…) desde el estado vacío de
+  // búsqueda de Ventas o Compras: abre el formulario de crear producto
+  // con el nombre ya escrito. Sin router (tests que montan la vista
+  // suelta) no hay auto-apertura, como en CajaView (?abrir=).
+  try {
+    const q = useRoute().query;
+    if (q.crear) {
+      abrirCrearProducto();
+      const nombre = String(q.nombre || '').trim();
+      if (nombre) prodForm.value.nombre = nombre.slice(0, 120);
+      // La query ya se consumió: limpiarla evita que el formulario se
+      // reabra si se vuelve a entrar por el historial del navegador.
+      try {
+        void useRouter().replace({ name: 'inventario', query: {} });
+      } catch {
+        // Sin router: nada que limpiar.
+      }
+    }
+  } catch {
+    // Sin router (tests): sin auto-apertura.
+  }
 });
 const mutColor = computed(() => (configStore.tema === 'dark' ? '#94a3b8' : '#6b7280'));
 
