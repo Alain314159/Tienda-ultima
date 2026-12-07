@@ -2,6 +2,7 @@
  * Tipos de dominio de Tienda Pro.
  * Reflejan los registros persistidos en IndexedDB (Dexie).
  */
+import { n, m } from '../utils/numero';
 
 export interface Producto {
   id: string;
@@ -47,6 +48,16 @@ export interface ItemCarrito {
    */
   ventaRapida?: boolean;
   costo?: number | string;
+  /**
+   * Descuento por unidad (P12, Lote A11): lo que se rebaja del precio de
+   * catálogo al cobrar. El precio que paga el cliente es
+   * `precioConDescuento(precio, descuento)`; el descuento nunca supera
+   * el precio (se limita al catálogo) ni es negativo (el cobro lo
+   * rechaza). Ausente (o 0) = sin descuento: la venta queda como antes.
+   * Todavía no hay UI que lo escriba: lo pone quien arma el carrito y
+   * `useCobro` lo aplica al vender.
+   */
+  descuento?: number | string;
 }
 
 /**
@@ -66,7 +77,24 @@ export interface ItemVenta {
   nombre: string;
   cantidad: number;
   unidad?: string;
+  /**
+   * Precio unitario cobrado (con el descuento ya aplicado, P12).
+   * Sin descuento es el precio de catálogo, como antes.
+   */
   precio: number;
+  /**
+   * Precio de catálogo por unidad antes del descuento (P12, Lote A11).
+   * Solo se guarda cuando hubo descuento (`descuento` > 0): sin
+   * descuento la venta queda con la forma de siempre y no hay nada que
+   * reportar. El descuento de la línea es `precioOriginal − precio`.
+   */
+  precioOriginal?: number;
+  /**
+   * Descuento por unidad aplicado (P12): lo rebajado del precio de
+   * catálogo. `precio = precioOriginal − descuento` (limitado a ≥ 0).
+   * Solo se guarda cuando hubo descuento.
+   */
+  descuento?: number;
   costo: number;
   ganancia: number;
   lotesUsados?: LoteUsado[];
@@ -80,6 +108,29 @@ export interface ItemVenta {
    * (los anulados no cuentan: su stock ya se restauró al anular).
    */
   cantidadDevuelta?: number;
+}
+
+/**
+ * Precio unitario que paga el cliente (P12): precio de catálogo menos
+ * descuento por unidad. El descuento se limita a [0, catálogo]: más
+ * descuento que precio es precio 0 (regalo), nunca negativo. Sin
+ * descuento devuelve el catálogo tal cual (redondeado a 4 decimales,
+ * como el resto del dinero).
+ */
+export function precioConDescuento(precioCatalogo: number | string, descuento?: number | string): number {
+  const cat = n(precioCatalogo);
+  const desc = Math.min(Math.max(n(descuento ?? 0), 0), Math.max(cat, 0));
+  return m(cat - desc);
+}
+
+/**
+ * Descuento por unidad guardado en un ítem de venta (P12, para
+ * reportes): `precioOriginal − precio` cuando hay catálogo guardado;
+ * si no, el `descuento` guardado (0 si no hubo). Nunca negativo.
+ */
+export function descuentoDeItemVenta(it: ItemVenta): number {
+  if (it.precioOriginal != null) return Math.max(0, m(n(it.precioOriginal) - n(it.precio)));
+  return Math.max(0, m(n(it.descuento ?? 0)));
 }
 
 /**
@@ -119,17 +170,20 @@ export const ETIQUETAS_METODO_PAGO: Record<MetodoPago, string> = {
 
 /** Opciones `{ value, label }` para un `<select>` a partir de métodos. */
 export function opcionesMetodoPago(metodos: readonly MetodoPago[]): { value: MetodoPago; label: string }[] {
-  return metodos.map((m) => ({ value: m, label: ETIQUETAS_METODO_PAGO[m] }));
+  // `met` y no `m`: `m` es el redondeo de dinero importado arriba.
+  return metodos.map((met) => ({ value: met, label: ETIQUETAS_METODO_PAGO[met] }));
 }
 
 /** Valores válidos de MetodoPagoVenta (para validar respaldos viejos). */
-export const METODOS_PAGO_VENTA: MetodoPagoVenta[] = METODOS_PAGO.filter((m): m is MetodoPagoVenta => m !== 'otro');
+export const METODOS_PAGO_VENTA: MetodoPagoVenta[] = METODOS_PAGO.filter(
+  (met): met is MetodoPagoVenta => met !== 'otro'
+);
 
 /** Opciones del selector de método de pago del cobro de ventas (sin 'otro'). */
 export const METODOS_PAGO_VENTA_UI = opcionesMetodoPago(METODOS_PAGO_VENTA);
 
 /** Opciones del selector de método de pago de gastos (sin 'fiado'). */
-export const METODOS_PAGO_GASTO_UI = opcionesMetodoPago(METODOS_PAGO.filter((m) => m !== 'fiado'));
+export const METODOS_PAGO_GASTO_UI = opcionesMetodoPago(METODOS_PAGO.filter((met) => met !== 'fiado'));
 
 /**
  * Método de pago efectivo de una venta, con compatibilidad hacia atrás:
@@ -139,8 +193,9 @@ export const METODOS_PAGO_GASTO_UI = opcionesMetodoPago(METODOS_PAGO.filter((m) 
  * a efectivo en lectura; la validación de importación lo rechaza.
  */
 export function metodoPagoDeVenta(v: Venta): MetodoPagoVenta {
-  const m = (v as Venta).metodoPago;
-  return m === 'transferencia' || m === 'tarjeta' || m === 'fiado' ? m : 'efectivo';
+  // `mp` y no `m`: `m` es el redondeo de dinero importado arriba.
+  const mp = (v as Venta).metodoPago;
+  return mp === 'transferencia' || mp === 'tarjeta' || mp === 'fiado' ? mp : 'efectivo';
 }
 
 /**
@@ -567,6 +622,14 @@ export interface MovCapital {
   monto: number;
   nota?: string;
   socioId?: string | null;
+  /**
+   * Tipo de movimiento. 'inicial' marca la fila PORTADORA del capital
+   * inicial sincronizable (P14, Lote A11; id fijo ID_CAPITAL_INICIAL):
+   * es el capital inicial viajando en la tabla `capital` (que ya se
+   * sincroniza), NO un aporte. No se suma en aportes, ni en caja, ni en
+   * el libro como aporte, ni en el flujo de turnos (ver
+   * esCapitalInicial). Ausente = aporte normal, como antes.
+   */
   tipo?: string;
   /**
    * Aporte conservado de un socio eliminado (ver eliminarSocio en
@@ -575,6 +638,25 @@ export interface MovCapital {
    * migrar. `socioId` guarda el socio original.
    */
   socioEliminado?: boolean;
+}
+
+/**
+ * Id fijo de la fila portadora del capital inicial (P14, Lote A11):
+ * UNA sola fila en la tabla `capital` por tienda. El id fijo hace que
+ * los dos teléfonos escriban LA MISMA fila y el conflicto se resuelva
+ * por LWW como cualquier otra fila (el último cambio gana, el perdedor
+ * va a `descartes`).
+ */
+export const ID_CAPITAL_INICIAL = 'capital-inicial';
+
+/**
+ * ¿Es la fila portadora del capital inicial (P14)? No es un aporte: no
+ * se suma en aportes, caja, libro ni turnos. Se reconoce por `tipo` y,
+ * en defensa, por el id fijo (una fila con ese id sin tipo sería un
+ * resto corrupto que tampoco debe contarse como aporte).
+ */
+export function esCapitalInicial(x: MovCapital | null | undefined): boolean {
+  return !!x && (x.tipo === 'inicial' || x.id === ID_CAPITAL_INICIAL);
 }
 
 export interface Retiro {

@@ -14,6 +14,7 @@ import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
 import { conWatchdogVerificado, type OpcionesWatchdogVerificado } from '../utils/watchdog';
 import type { MetodoPagoVenta } from '../types';
+import { precioConDescuento } from '../types';
 import { useUIStore } from '../stores/useUIStore';
 import { useVentasStore } from '../stores/useVentasStore';
 import { useLotesStore } from '../stores/useLotesStore';
@@ -50,9 +51,20 @@ export const CLAVE_VENTA_EN_CURSO = 'ventaEnCursoPro';
 
 /** Huella del contenido del carrito: dos cobros con la misma huella son la misma venta. */
 export function huellaCarrito(
-  items: { productoId: string; cant: number | string; precio: number | string; unidad?: string }[]
+  items: {
+    productoId: string;
+    cant: number | string;
+    precio: number | string;
+    descuento?: number | string;
+    unidad?: string;
+  }[]
 ): string {
-  return JSON.stringify(items.map((it) => [it.productoId, n(it.cant), n(it.precio), it.unidad || '']));
+  // P12: el descuento forma parte de la huella — el mismo carrito con
+  // otro descuento es otra venta (otro total) y no debe reutilizar el id
+  // de la anterior.
+  return JSON.stringify(
+    items.map((it) => [it.productoId, n(it.cant), n(it.precio), n(it.descuento ?? 0), it.unidad || ''])
+  );
 }
 
 interface VentaEnCurso {
@@ -155,9 +167,12 @@ export function useCobro() {
     // Detectar ventas con perdida
     const conPerdida: { nombre: string; ingreso: number; costo: number; perdida: number }[] = [];
     for (const it of ventasStore.carrito) {
+      // P12: la pérdida se mide contra lo que paga el cliente (precio
+      // con descuento), no contra el catálogo.
+      const precioCobrado = precioConDescuento(it.precio, it.descuento);
       // Venta rápida: sin FIFO — el costo es el escrito a mano.
       if (it.ventaRapida) {
-        const ingreso = n(it.precio) * n(it.cant);
+        const ingreso = precioCobrado * n(it.cant);
         const costo = n(it.costo || 0) * n(it.cant);
         if (ingreso < costo - 0.01) {
           conPerdida.push({ nombre: it.nombre, ingreso, costo, perdida: costo - ingreso });
@@ -166,7 +181,7 @@ export function useCobro() {
       }
       const f = lotesStore.calcFIFO(it.productoId, n(it.cant));
       if (f.error) continue;
-      const ingreso = n(it.precio) * n(it.cant);
+      const ingreso = precioCobrado * n(it.cant);
       if (ingreso < f.costoTotal - 0.01) {
         conPerdida.push({ nombre: it.nombre, ingreso, costo: f.costoTotal, perdida: f.costoTotal - ingreso });
       }
@@ -260,6 +275,12 @@ export function useCobro() {
           throw new Error('La cantidad de "' + it.nombre + '" no es válida: debe ser mayor que 0');
         if (!isFinite(pr) || pr <= 0)
           throw new Error('El precio de "' + it.nombre + '" no es válido: debe ser mayor que 0');
+        // P12: el descuento es por unidad, finito y >= 0. n() traga
+        // basura a 0, así que se valida con Number() directo: un
+        // descuento no numérico o negativo es error de datos, no 0.
+        const descRaw = it.descuento == null || it.descuento === '' ? 0 : Number(it.descuento);
+        if (!isFinite(descRaw) || descRaw < 0)
+          throw new Error('El descuento de "' + it.nombre + '" no es válido: debe ser 0 o mayor');
       }
       const items: import('../types').ItemVenta[] = [];
       let tot = 0;
@@ -267,7 +288,16 @@ export function useCobro() {
       const todos: import('../types').LoteUsado[] = [];
       for (const it of ventasStore.carrito) {
         const c = n(it.cant);
-        const pr = n(it.precio);
+        const prCat = n(it.precio);
+        // P12: el cliente paga el catálogo menos el descuento por
+        // unidad (limitado al catálogo: nunca negativo). El FIFO no se
+        // toca: el costo depende de la cantidad, no del precio cobrado.
+        const descRaw = it.descuento == null || it.descuento === '' ? 0 : Number(it.descuento);
+        const descuentoUnitario = m(Math.min(Math.max(descRaw, 0), prCat));
+        const pr = precioConDescuento(prCat, descRaw);
+        // Solo se guarda el catálogo cuando hubo descuento: sin él la
+        // venta queda con la forma de siempre.
+        const conDescuento = descuentoUnitario > 0 ? { precioOriginal: prCat, descuento: descuentoUnitario } : {};
         // Venta rápida (#9): sin FIFO ni lotes — el costo es el escrito
         // a mano (0 por defecto) y no se descuenta stock de nada.
         if (it.ventaRapida) {
@@ -279,6 +309,7 @@ export function useCobro() {
             cantidad: c,
             unidad: it.unidad || '',
             precio: pr,
+            ...conDescuento,
             costo: costoTotal,
             ganancia: m(sub - costoTotal),
             lotesUsados: [],
@@ -297,6 +328,7 @@ export function useCobro() {
           cantidad: c,
           unidad: it.unidad || '',
           precio: pr,
+          ...conDescuento,
           costo: f.costoTotal,
           ganancia: m(sub - f.costoTotal),
           lotesUsados: f.lotesUsados,

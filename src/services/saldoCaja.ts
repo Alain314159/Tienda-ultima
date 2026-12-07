@@ -5,7 +5,7 @@
  * transacción) sin crear un ciclo entre stores).
  */
 import type { MovCapital, Socio, Venta, Compra, Retiro, MovCaja } from '../types';
-import { metodoPagoDeVenta } from '../types';
+import { metodoPagoDeVenta, esCapitalInicial } from '../types';
 import { n, m } from '../utils/numero';
 import { db } from '../db';
 
@@ -45,9 +45,11 @@ export function ventasEfectivo(ventas: Venta[]): number {
 export function saldoCajaDe(d: DatosCaja): number {
   const ini = n(d.capitalInicial);
   // Solo los aportes adicionales: capitalTotal ya incluye capitalInicial
-  // y sumarlo aquí duplicaría el efectivo inicial en caja.
+  // y sumarlo aquí duplicaría el efectivo inicial en caja. P14: la fila
+  // portadora del capital inicial tampoco se suma aquí: ya está en `ini`
+  // (es el mismo dinero; la fila solo lo hace viajar).
   const aportes = m(
-    d.capital.reduce((s, x) => s + n(x.monto), 0) +
+    d.capital.filter((x) => !esCapitalInicial(x)).reduce((s, x) => s + n(x.monto), 0) +
       d.socios.filter((s) => s.activo !== false).reduce((s, x) => s + n(x.aporte), 0)
   );
   const retiros = m(d.retiros.reduce((s, x) => s + n(x.monto), 0));

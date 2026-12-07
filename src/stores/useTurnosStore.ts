@@ -18,6 +18,7 @@
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import type { Turno } from '../types';
+import { esCapitalInicial } from '../types';
 import { n, m } from '../utils/numero';
 import { ventasEfectivo } from '../services/saldoCaja';
 import { P, genId } from '../utils/id';
@@ -183,7 +184,15 @@ export const useTurnosStore = defineStore('turnos', () => {
     const capitalStore = useCapitalStore();
     const aportes = m(
       capitalStore.capital
-        .filter((x) => enTurno(x.fecha) && !x.socioEliminado && !(x.nota || '').startsWith('Aporte conservado'))
+        // P14: la fila portadora del capital inicial no es dinero nuevo
+        // del turno (es el capital inicial viajando): no se suma.
+        .filter(
+          (x) =>
+            enTurno(x.fecha) &&
+            !esCapitalInicial(x) &&
+            !x.socioEliminado &&
+            !(x.nota || '').startsWith('Aporte conservado')
+        )
         .reduce((s, x) => s + n(x.monto), 0) +
         capitalStore.socios.filter((s) => s.fecha && enTurno(s.fecha)).reduce((s, x) => s + n(x.aporte), 0)
     );

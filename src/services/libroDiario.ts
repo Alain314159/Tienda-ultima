@@ -36,7 +36,7 @@ import type {
   Fiado,
   Devolucion,
 } from '../types';
-import { metodoPagoDeVenta, itemsVenta } from '../types';
+import { metodoPagoDeVenta, itemsVenta, esCapitalInicial } from '../types';
 import { n, m } from '../utils/numero';
 import { db } from '../db';
 
@@ -120,7 +120,9 @@ export function generarAsientos(d: DatosLibro, opts?: { fechaRef?: string }): As
     ...d.ventas.map((v) => v.fecha),
     ...d.compras.map((c) => c.fecha),
     ...d.gastos.map((g) => g.fecha),
-    ...d.capital.map((c) => c.fecha),
+    // P14: la fila portadora del capital inicial no es un hecho contable
+    // (no fecha el negocio): no entra en la fecha de referencia.
+    ...d.capital.filter((c) => !esCapitalInicial(c)).map((c) => c.fecha),
     ...d.retiros.map((r) => r.fecha),
     ...d.movCaja.map((x) => x.fecha),
     ...d.ajustes.map((a) => a.fecha),
@@ -159,8 +161,12 @@ export function generarAsientos(d: DatosLibro, opts?: { fechaRef?: string }): As
     });
   }
 
-  // 2) Aportes de capital
+  // 2) Aportes de capital. P14: la fila portadora del capital inicial
+  // NO genera asiento de aporte: el capital inicial ya tiene el suyo
+  // ('capitalInicial:cfg', §1); generarlo también duplicaría el dinero
+  // en el libro (Debe Caja / Haber Capital dos veces por lo mismo).
   for (const x of d.capital) {
+    if (esCapitalInicial(x)) continue;
     if (n(x.monto) <= 0) continue;
     out.push({
       id: 'aporte:' + x.id,
