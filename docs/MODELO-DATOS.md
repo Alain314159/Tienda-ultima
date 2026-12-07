@@ -26,7 +26,7 @@ compuestos.
 | --- | --- | --- |
 | `productos` | `id, nombre, archivado, [archivado+nombre]` | Catálogo (nombre, unidad, precio, archivado) |
 | `lotes` | `id, productoId, compraId, fecha, [productoId+fecha]` | Lotes de inventario con costo y cantidad |
-| `ventas` | `id, fecha, anulada, [anulada+fecha]` | Ventas con ítems y lotes usados (FIFO) |
+| `ventas` | `id, fecha, anulada, [anulada+fecha]` | Ventas con ítems y lotes usados (FIFO); `vendedor`/`dispositivo` (quién vendió y desde qué teléfono; ausente = jefe, D10) y `estadoConflicto` (`'sin-stock'`/`'fuera-periodo'`, Lote A1b) |
 | `compras` | `id, productoId, fecha, [productoId+fecha]` | Compras registradas |
 | `ajustes` | `id, productoId, fecha, [productoId+fecha]` | Mermas y sobrantes |
 | `arqueos` | `id, fecha` | Arqueos de caja |
@@ -41,7 +41,7 @@ compuestos.
 | `pasivos` | `id, fecha, acreedor, pagado, vencimiento` | Cuentas por pagar |
 | `auditorias` | `id, fechaInicio, estado` | Auditorías físicas de inventario |
 | `turnos` | `id, fechaApertura, estado, [estado+fechaApertura]` | Turnos de venta (cuadre por turno) |
-| `fiados` | `id, ventaId, cliente, clienteId, estado, fechaVenta, fechaVencimiento, [estado+fechaVenta]` | Ventas a crédito: cliente, total, abonado, saldo pendiente y abonos (cada abono enlaza su ingreso en caja por `movId`); `clienteId` liga el fiado a su cliente del directorio |
+| `fiados` | `id, ventaId, cliente, clienteId, estado, fechaVenta, fechaVencimiento, [estado+fechaVenta]` | Ventas a crédito: cliente, total, abonado, saldo pendiente y abonos (cada abono enlaza su ingreso en caja por `movId`); `clienteId` liga el fiado a su cliente del directorio; `cobradoPor`/`dispositivo` (quién cobró el último abono y desde qué teléfono, también en cada abono; ausente = jefe, D10, Lote A1b) |
 | `clientes` | `id, nombre, creadoEn` | Directorio de deudores (solo quienes deben algo o han debido): nombre normalizado, teléfono y notas opcionales; los clientes NO se sincronizan (aún) |
 | `empleados` | `id, nombre` | Empleados creados por el jefe (sistema de cuentas / equipo, v15): nombre, PIN hasheado con PBKDF2 (nunca en claro), activo/revocado, fecha de revocación y caducidad de credencial (7 días, se renueva en cada sync). Solo el jefe la escribe. SÍ se sincroniza |
 | `dispositivos` | `id, rol, empleadoId, ultimaVezVisto` | Teléfonos de la tienda (v15): nombre que le puso el jefe («Teléfono de Ana»), rol jefe/empleado, empleado ligado, última vez visto y versión de la app. El `id` es la marca de dispositivo de `sync/seguimiento.ts` (la misma que ya usan `cambios` y `FilaRemota`). SÍ se sincroniza |

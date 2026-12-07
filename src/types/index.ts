@@ -179,6 +179,45 @@ export interface Venta {
    * diario, que revierten el ingreso y el costo.
    */
   estadoDevolucion?: 'parcial' | 'total';
+  /**
+   * Quién vendió (Lote A1b, cuentas/empleados; diseño §11.2 pieza 2):
+   * nombre (o id) del empleado que cobró la venta. Es el mismo valor
+   * que `Turno.vendedor`.
+   *
+   * CONVENCIÓN (D10, PLAN-LOTES.md §5): las ventas viejas no traen
+   * `vendedor` y quedan como «jefe». No hay migración de datos: donde
+   * se lea, la ausencia = jefe (ver `vendedorDeVenta`). El jefe también
+   * puede estampar su propio nombre, pero nunca es obligatorio.
+   */
+  vendedor?: string;
+  /**
+   * Teléfono que cobró la venta (Lote A1b; diseño §11.2 pieza 2): el id
+   * de dispositivo, la misma marca que ya usan `cambios` y `FilaRemota`
+   * (`seguimiento.idDispositivo`, `DispositivoEquipo.id`). Sirve para
+   * auditar por teléfono y para revocar por dispositivo (Lote A10).
+   */
+  dispositivo?: string;
+  /**
+   * Conflicto de la venta (Lote A1b; diseño §4, Lote A8): solo lo pone
+   * el re-juego de conflictos, nunca el cobro. Ausente (o `null`) = sin
+   * conflicto. Valores exactos del diseño §4:
+   * - 'sin-stock': otra venta anterior se llevó el stock; la venta queda
+   *   en la lista «Ventas en conflicto» del jefe, que la confirma como
+   *   fiado/encargo o la anula con devolución.
+   * - 'fuera-periodo': venta tardía que cayó en un período ya cerrado;
+   *   se cuenta en el período siguiente.
+   */
+  estadoConflicto?: 'sin-stock' | 'fuera-periodo' | null;
+}
+
+/**
+ * Quién vendió una venta (D10): la ausencia de `vendedor` = el jefe.
+ * Las ventas viejas (anteriores al Lote A1b) no traen el campo y no se
+ * migran; los resúmenes y las consultas por empleado usan este valor
+ * para no repartir ventas sin vendedor entre los empleados.
+ */
+export function vendedorDeVenta(v: Venta): string {
+  return v.vendedor ?? 'jefe';
 }
 
 /**
@@ -313,6 +352,16 @@ export interface AbonoFiado {
   /** Id del movCaja espejo (ingreso en caja). Sin él el abono no entró a caja. */
   movId?: string | null;
   nota?: string;
+  /**
+   * Quién cobró el abono (Lote A1b; diseño §11.2 pieza 2): nombre (o id)
+   * del empleado. Ausente = el jefe (D10, igual que `Venta.vendedor`).
+   */
+  cobradoPor?: string;
+  /**
+   * Teléfono que cobró el abono (Lote A1b): id de dispositivo, la misma
+   * marca que `Venta.dispositivo` (`seguimiento.idDispositivo`).
+   */
+  dispositivo?: string;
 }
 
 /** Estado guardado de un fiado. 'vencido' NO se guarda: se deriva de
@@ -358,6 +407,18 @@ export interface Fiado {
   abonos: AbonoFiado[];
   /** Última actualización (ms): solo informativa, el orden de sync lo da `cambios`. */
   actualizadoEn?: number;
+  /**
+   * Quién cobró el abono (Lote A1b; diseño §11.2 pieza 2): nombre (o id)
+   * del empleado que cobró el último abono del fiado. Ausente = el jefe
+   * (D10, igual que `Venta.vendedor`). El detalle por abono vive en
+   * `AbonoFiado.cobradoPor`.
+   */
+  cobradoPor?: string;
+  /**
+   * Teléfono que cobró el último abono (Lote A1b): id de dispositivo, la
+   * misma marca que `Venta.dispositivo` (`seguimiento.idDispositivo`).
+   */
+  dispositivo?: string;
 }
 
 export interface Lote {
