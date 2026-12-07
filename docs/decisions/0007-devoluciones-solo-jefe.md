@@ -3,7 +3,6 @@
 > **Lector:** quien mantiene la app o su asistente de IA. ·
 > **Tipo:** explicación · **Versión de la app:** la vigente en `package.json` ·
 > **Última revisión:** 2026-12-07 · **Estado:** retirada 2026-12-07 (ver nota)
-
 > **Nota 2026-12-07 — DECISIÓN RETIRADA por orden de Alain.** La sección
 > Devoluciones se eliminó por completo: Alain dijo que es innecesaria
 > porque anular la venta (o un solo producto) en Ventas ya hace lo

@@ -5,7 +5,6 @@
 > por innecesaria (anular en Ventas ya hace lo mismo) y devolver ahora
 > es anular con el motivo «Devolución del cliente». El resto de las
 > decisiones de este ADR sigue vigente.
-
 > **Lector:** quien mantiene la app o su asistente de IA. ·
 > **Tipo:** explicación · **Versión de la app:** la vigente en `package.json` ·
 > **Última revisión:** 2026-12-07 · **Estado:** aceptada (parcialmente implementada)
