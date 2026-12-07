@@ -17,6 +17,7 @@ import type { MetodoPagoVenta } from '../types';
 import { useUIStore } from '../stores/useUIStore';
 import { useVentasStore } from '../stores/useVentasStore';
 import { useLotesStore } from '../stores/useLotesStore';
+import { useClientesStore, superaLimiteCredito } from '../stores/useClientesStore';
 import { useRecibo } from './useRecibo';
 import { recargarStores, recargarStoresRefs } from '../stores/recarga';
 import { useNotificacionesStore } from '../stores/useNotificacionesStore';
@@ -422,6 +423,30 @@ export function useCobro() {
   }
 
   /**
+   * Chequeo del límite de crédito antes de una venta fiada (falta #5
+   * del segundo informe de mercado). Lee el saldo pendiente ACTUAL del
+   * cliente desde la BD (no del estado reactivo, que puede ir
+   * desactualizado si la vista de clientes no se abrió) y lo compara
+   * con su tope. Sin tope (vacío) nunca excede. Devuelve el veredicto
+   * con las cifras para el aviso al jefe.
+   */
+  async function chequearLimiteCredito(clienteId: string, montoVenta: number) {
+    const clientesStore = useClientesStore();
+    await clientesStore.asegurarClientes();
+    await clientesStore.actualizarSaldos();
+    const cliente = clientesStore.clientePorId(clienteId);
+    const saldo = clientesStore.saldoDe(clienteId);
+    const { excede, nuevoSaldo } = superaLimiteCredito(saldo, montoVenta, cliente?.limiteCredito);
+    return {
+      excede,
+      saldo,
+      nuevoSaldo,
+      limite: cliente?.limiteCredito,
+      clienteNombre: cliente?.nombre || '',
+    };
+  }
+
+  /**
    * Confirmar Pago: el dinero recibido es OPCIONAL (2026-12-01). Vacío, 0
    * o no numérico = pago exacto: la venta se completa sin vuelto y sin
    * pedir el monto. Si se escribió un monto menor que el total, se pide
@@ -433,6 +458,10 @@ export function useCobro() {
    * fecha válida. El cliente se elige del directorio (clienteId): sin
    * cliente elegido el cobro no se procesa: se avisa y se queda en el
    * modal.
+   *
+   * Límite de crédito (#5): si la venta supera el tope del cliente, el
+   * jefe decide en un diálogo: confirmación explícita y, si el PIN está
+   * activo, el PIN. Sin tope (o sin superar) la venta pasa directa.
    */
   function confirmarPago() {
     if (cobroModal.metodoPago === 'fiado') {
@@ -444,7 +473,34 @@ export function useCobro() {
         toastMsg('La fecha de vencimiento no es válida', TOAST.BAD);
         return;
       }
-      void procesarVenta();
+      void (async () => {
+        let veredicto;
+        try {
+          veredicto = await chequearLimiteCredito(cobroModal.clienteId, cobroModal.total);
+        } catch (e) {
+          toastMsg(mensajeErrorClaro(e), TOAST.BAD);
+          return;
+        }
+        if (!veredicto.excede) {
+          void procesarVenta();
+          return;
+        }
+        ui.confirmar({
+          titulo: '⚠ Supera el límite de crédito',
+          msg:
+            veredicto.clienteNombre +
+            ' tiene un límite de crédito de ' +
+            fmt(veredicto.limite) +
+            ' y ya debe ' +
+            fmt(veredicto.saldo) +
+            '. Con esta venta de ' +
+            fmt(cobroModal.total) +
+            ' quedaría debiendo ' +
+            fmt(veredicto.nuevoSaldo) +
+            '.\n\n¿Permitir la venta fiada de todos modos?',
+          onOk: () => ui.pedirPin(() => void procesarVenta()),
+        });
+      })();
       return;
     }
     const recibido = n(cobroModal.recibido);
@@ -483,6 +539,7 @@ export function useCobro() {
     montoExacto,
     procesarVenta,
     confirmarPago,
+    chequearLimiteCredito,
     cerrarCobro,
   };
 }
