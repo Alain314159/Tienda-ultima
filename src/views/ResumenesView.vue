@@ -335,7 +335,8 @@
          guarda quién vendió (los turnos están desactivados). -->
     <div class="card">
       <h2 class="card-title">
-        <icon name="list" :size="18" :color="sec === 'resumenes' ? '#2196F3' : mutColor"></icon> Anulaciones del período
+        <icon name="list" :size="18" :color="sec === 'resumenes' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Anulaciones
+        del período
       </h2>
       <div class="det" style="font-size: 0.78rem; color: var(--mut); margin-bottom: 0.5rem">
         Ventas anuladas del {{ fmtFecha(rep.fechaInicio) }} al {{ fmtFecha(rep.fechaFin) }} (las fechas del cuadre de
@@ -613,9 +614,6 @@ const configStore = useConfigStore();
 const cierresStore = useCierresStore();
 const turnosStore = useTurnosStore();
 const capitalStore = useCapitalStore();
-
-// Color de texto atenuado para los iconos (claro/oscuro).
-const mutColor = computed(() => (configStore.tema === 'dark' ? '#94a3b8' : '#6b7280'));
 const cajaStore = useCajaStore();
 const lotesStore = useLotesStore();
 const fiadosStore = useFiadosStore();

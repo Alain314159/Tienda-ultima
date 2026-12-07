@@ -57,7 +57,7 @@
     <!-- COMPARACIÓN CON EL PERÍODO ANTERIOR (#16) -->
     <div v-if="comparacion" class="card" style="margin-top: 0.8rem">
       <h2 class="card-title">
-        <icon name="trend" :size="18" :color="sec === 'dashboard' ? '#2196F3' : mutColor"></icon>
+        <icon name="trend" :size="18" :color="sec === 'dashboard' ? 'var(--pri-txt)' : 'var(--mut)'"></icon>
         Contra el período anterior
       </h2>
       <div class="det" style="margin-bottom: 0.4rem">{{ comparacion.periodoAnterior }}</div>
@@ -288,9 +288,6 @@ import { toastMsg } from '../utils/toast';
 const router = useRouter();
 const configStore = useConfigStore();
 const productosStore = useProductosStore();
-
-// Color de texto atenuado para los iconos (claro/oscuro).
-const mutColor = computed(() => (configStore.tema === 'dark' ? '#94a3b8' : '#6b7280'));
 const lotesStore = useLotesStore();
 const ventasStore = useVentasStore();
 const cajaStore = useCajaStore();

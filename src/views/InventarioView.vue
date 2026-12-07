@@ -228,12 +228,12 @@
               <span
                 v-if="g.porPeso"
                 class="badge"
-                style="font-size: 0.68rem; margin-left: 0.25rem"
+                style="font-size: 0.75rem; margin-left: 0.25rem"
                 aria-label="Se vende por peso"
                 >por peso</span
               >
             </div>
-            <div v-if="g.codigo" class="det" style="font-size: 0.72rem; color: var(--mut); margin-top: 0.15rem">
+            <div v-if="g.codigo" class="det" style="font-size: 0.75rem; color: var(--mut); margin-top: 0.15rem">
               Código: {{ g.codigo }}
             </div>
             <div

@@ -261,7 +261,7 @@
         style="margin-top: 0.5rem; font-size: 0.8rem"
         @click="conteoBilletesAbierto = !conteoBilletesAbierto"
       >
-        <icon name="dollar" :size="14" :color="mutColor"></icon>
+        <icon name="dollar" :size="14" :color="'var(--mut)'"></icon>
         {{ conteoBilletesAbierto ? 'Ocultar' : 'Mostrar' }} conteo por billetes
       </button>
       <CalculadoraBilletes
@@ -570,9 +570,6 @@ const configStore = useConfigStore();
 const ui = useUIStore();
 const capitalStore = useCapitalStore();
 const cajaStore = useCajaStore();
-
-// Color de texto atenuado para los iconos (claro/oscuro).
-const mutColor = computed(() => (configStore.tema === 'dark' ? '#94a3b8' : '#6b7280'));
 const cierresStore = useCierresStore();
 const ventasStore = useVentasStore();
 const turnosStore = useTurnosStore();
