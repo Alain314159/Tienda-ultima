@@ -106,7 +106,7 @@ describe('anularVenta: camino feliz', () => {
     await sembrarVentaSimple();
     const ventas = useVentasStore();
 
-    await ventas.anularVenta('v1');
+    await ventas.anularVenta('v1', 'cliente se arrepintió');
 
     const enMemoria = ventas.ventas.find((v) => v.id === 'v1');
     expect(enMemoria.anulada).toBe(true);
@@ -123,7 +123,7 @@ describe('anularVenta: camino feliz', () => {
     const lotes = useLotesStore();
     expect(lotes.stockMap.p1).toBe(97);
 
-    await useVentasStore().anularVenta('v1');
+    await useVentasStore().anularVenta('v1', 'cliente se arrepintió');
     await lotes.cargarLotes();
 
     expect((await db.lotes.get('l1')).cantidadVendida).toBe(0);
@@ -139,7 +139,7 @@ describe('anularVenta: camino feliz', () => {
     expect(ventas.gananciaBrutaPeriodo).toBe(15);
     expect(caja.saldoCaja).toBe(30);
 
-    await ventas.anularVenta('v1');
+    await ventas.anularVenta('v1', 'cliente se arrepintió');
 
     expect(ventas.ventasTotal).toBe(0);
     expect(ventas.ventasPeriodo).toBe(0);
@@ -151,8 +151,8 @@ describe('anularVenta: camino feliz', () => {
     await sembrarVentaSimple();
     const ventas = useVentasStore();
 
-    await ventas.anularVenta('v1');
-    await expect(ventas.anularVenta('v1')).resolves.toBeUndefined();
+    await ventas.anularVenta('v1', 'cliente se arrepintió');
+    await expect(ventas.anularVenta('v1', 'cliente se arrepintió')).resolves.toBeUndefined();
 
     expect((await db.lotes.get('l1')).cantidadVendida).toBe(0);
     expect(useLotesStore().stockMap.p1).toBe(100);
@@ -190,7 +190,7 @@ describe('anularVenta + cerrarPeriodo', () => {
     const ventas = useVentasStore();
     expect(ventas.ventasPeriodo).toBe(30);
 
-    await ventas.anularVenta('v1');
+    await ventas.anularVenta('v1', 'cliente se arrepintió');
     const cierre = await useCierresStore().cerrarPeriodo();
 
     expect(cierre.ventas).toBe(0);
@@ -219,7 +219,7 @@ describe('anularVenta + cerrarPeriodo', () => {
     // Anular después del cierre: E3 (lote C2) lo rechaza — la venta
     // pertenece al período cerrado. El cierre ya guardado no cambia y la
     // venta sigue vigente (no se reabre nada).
-    await expect(ventas.anularVenta('v1')).rejects.toThrow(/período ya cerrado/i);
+    await expect(ventas.anularVenta('v1', 'cliente se arrepintió')).rejects.toThrow(/período ya cerrado/i);
     const guardado = await db.cierres.get(cierre.id);
     expect(guardado.ventas).toBe(30);
     expect(guardado.ganancia).toBe(15);

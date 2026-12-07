@@ -259,7 +259,7 @@ describe('concurrencia: anulaciones', () => {
     // 3) Se anula la venta v1 COMPLETA: solo el ítem 1 (2 und) debe restituirse.
     //    El código viejo restauraba también el ítem 0 (ya restituido): 6−3−2=1
     //    → 3 und de stock fantasma. El correcto: 6−2=4.
-    await ventas.anularVenta('v1');
+    await ventas.anularVenta('v1', 'cliente se arrepintió');
 
     const l = await db.lotes.get('l1');
     expect(n(l.cantidadVendida)).toBe(4);
@@ -300,7 +300,7 @@ describe('concurrencia: anulaciones', () => {
     await db.lotes.put({ id: 'l1', productoId: 'p1', cantidadInicial: 100, cantidadVendida: 0, costo: 5 });
 
     // Esta pestaña (store obsoleto: anulada=false) intenta anular de nuevo
-    await expect(ventas.anularVenta('v1')).rejects.toThrow('ya está anulada');
+    await expect(ventas.anularVenta('v1', 'cliente se arrepintió')).rejects.toThrow('ya está anulada');
     const l = await db.lotes.get('l1');
     expect(n(l.cantidadVendida)).toBe(0); // sin segunda restauración
     const v = await db.ventas.get('v1');

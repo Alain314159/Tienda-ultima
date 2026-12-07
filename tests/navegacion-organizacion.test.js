@@ -217,7 +217,8 @@ describe('HITO 2: ResumenesView (Cuadre + Libro diario, movidos de Reportes)', (
     await flushPromises();
 
     const titulos = w.findAll('.card > h2.card-title').map((h) => h.text().trim());
-    expect(titulos).toEqual(['Cuadre por período', 'Libro diario']);
+    // (#6, lote N1: la tarjeta de anulaciones va entre el cuadre y el libro)
+    expect(titulos).toEqual(['Cuadre por período', 'Anulaciones del período', 'Libro diario']);
     // El cuadre se genera solo al entrar (hoy, sin datos: ceros, no vacío)
     expect(w.text()).toContain('Actualizar cuadre');
     expect(w.text()).not.toContain('Generar Cuadre');

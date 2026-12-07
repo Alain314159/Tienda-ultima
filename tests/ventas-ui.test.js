@@ -533,7 +533,14 @@ describe('VentasView: historial y anulaciones', () => {
     const btn = w.findAll('button').filter((b) => b.text().trim() === 'Anular')[0];
     await btn.trigger('click');
     await flushPromises();
-    expect(useUIStore().confirm.titulo).toBe('Anular venta');
+    // La anulación pide el motivo (#6, lote N1) antes de la confirmación
+    const ui = useUIStore();
+    expect(ui.prompt.activo).toBe(true);
+    expect(ui.prompt.titulo).toBe('Motivo de la anulación');
+    ui.prompt.value = 'cliente se arrepintió';
+    ui.okPrompt();
+    await flushPromises();
+    expect(ui.confirm.titulo).toBe('Anular venta');
     useUIStore().okConfirm();
     // Esperar también el stock (cargarLotes va después de cargarVentas:
     // esperar solo la venta deja el store de lotes obsoleto)

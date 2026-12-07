@@ -322,7 +322,7 @@ describe('fiado vencido', () => {
 describe('anulación de ventas fiadas', () => {
   it('anular la venta sin abonos borra su fiado y restaura el stock', async () => {
     const { venta, fiado } = await venderFiado();
-    await useVentasStore().anularVenta(venta.id);
+    await useVentasStore().anularVenta(venta.id, 'cliente se arrepintió');
     expect(await db.fiados.get(fiado.id)).toBeUndefined();
     expect((await db.ventas.get(venta.id)).anulada).toBe(true);
     // El libro ya no tiene la venta (ni su Por cobrar).
@@ -334,7 +334,7 @@ describe('anulación de ventas fiadas', () => {
   it('anular la venta con abonos se rechaza (el dinero ya está en caja)', async () => {
     const { venta } = await venderFiado();
     await useFiadosStore().registrarAbono((await db.fiados.toArray())[0].id, 10);
-    await expect(useVentasStore().anularVenta(venta.id)).rejects.toThrow(/abonos/);
+    await expect(useVentasStore().anularVenta(venta.id, 'error de precio')).rejects.toThrow(/abonos/);
     expect((await db.ventas.get(venta.id)).anulada).toBe(false);
     expect(await db.fiados.count()).toBe(1);
   });

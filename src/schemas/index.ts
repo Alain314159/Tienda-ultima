@@ -26,6 +26,10 @@ export const productoSchema = z.object({
   // D4 de la auditoría: el campo existía en el tipo pero el formulario
   // no dejaba escribirlo.
   codigo: z.string().trim().max(50, 'Código demasiado largo').optional().default(''),
+  // Venta por peso (#3, lote N1): cantidades fraccionarias (0.5 lb).
+  porPeso: z.boolean().optional().default(false),
+  // Favorito (#7, lote N1): fila de favoritos en Ventas.
+  favorito: z.boolean().optional().default(false),
   // Precio único por producto: los escalones de precio por cantidad y los
   // empaques se eliminaron de la app. Los datos viejos que los traigan se
   // ignoran al leer (Zod descarta las claves desconocidas) y no rompen

@@ -13,6 +13,18 @@ export interface Producto {
   nota?: string;
   archivado?: boolean;
   fechaCreacion?: string;
+  /**
+   * Venta por peso (#3, lote N1): el producto se vende en cantidades
+   * fraccionarias (0.5 lb, 0.25 kg) a precio por unidad de peso.
+   * La `unidad` (lb/kg) es la unidad de peso y de stock. Sin la marca,
+   * la cantidad es entera (1, 2, 3…) como siempre.
+   */
+  porPeso?: boolean;
+  /**
+   * Favorito (#7, lote N1): el jefe lo marca para que aparezca en la
+   * fila de favoritos de Ventas y se venda con un toque.
+   */
+  favorito?: boolean;
 }
 
 export interface LoteUsado {
@@ -96,7 +108,36 @@ export interface Venta {
   ganancia: number;
   anulada?: boolean;
   fechaAnulacion?: string;
+  /**
+   * Motivo de la anulación (#6, lote N1): obligatorio al anular
+   * («cliente se arrepintió», «error de precio», «producto dañado»).
+   * Las ventas anuladas antes de esta oleada no lo traen.
+   */
+  motivoAnulacion?: string;
   metodoPago?: MetodoPagoVenta;
+}
+
+/** Un producto entre los más vendidos, con sus cifras del período. */
+export interface MasVendido {
+  producto: Producto;
+  /** Cantidad total vendida (suma de ítems no anulados, sin anuladas). */
+  cantidadVendida: number;
+  /** Nº de ventas distintas en las que aparece. */
+  numVentas: number;
+}
+
+/** Anulaciones agrupadas por un motivo, para el reporte (#6). */
+export interface AnulacionesPorMotivo {
+  motivo: string;
+  cantidad: number;
+  total: number;
+}
+
+/** Reporte simple de anulaciones de un período (#6, lote N1). */
+export interface ReporteAnulaciones {
+  cantidad: number;
+  total: number;
+  porMotivo: AnulacionesPorMotivo[];
 }
 
 export interface Compra {

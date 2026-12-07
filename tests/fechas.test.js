@@ -19,7 +19,16 @@ import { createPinia, setActivePinia } from 'pinia';
 
 vi.mock('../src/utils/toast', () => ({ toastMsg: vi.fn() }));
 
-import { fechaLocal, hoyLocal, diaLocal, fechaLocalHaceDias, inicioMesActual, inicioAnioActual, mesAnteriorRango, ahoraISO } from '../src/utils/fecha';
+import {
+  fechaLocal,
+  hoyLocal,
+  diaLocal,
+  fechaLocalHaceDias,
+  inicioMesActual,
+  inicioAnioActual,
+  mesAnteriorRango,
+  ahoraISO,
+} from '../src/utils/fecha';
 import { generarAsientos } from '../src/services/libroDiario';
 import { db } from '../src/db';
 import { useConfigStore } from '../src/stores/useConfigStore';
@@ -100,9 +109,7 @@ describe('utils/fecha', () => {
 
   it('inicioMesActual / inicioAnioActual: primer día del mes y del año', () => {
     const ahora = new Date();
-    expect(inicioMesActual()).toBe(
-      ahora.getFullYear() + '-' + String(ahora.getMonth() + 1).padStart(2, '0') + '-01'
-    );
+    expect(inicioMesActual()).toBe(ahora.getFullYear() + '-' + String(ahora.getMonth() + 1).padStart(2, '0') + '-01');
     expect(inicioAnioActual()).toBe(ahora.getFullYear() + '-01-01');
     expect(diaLocal(inicioMesActual()).getDate()).toBe(1);
     expect(diaLocal(inicioAnioActual()).getMonth()).toBe(0);
@@ -386,7 +393,7 @@ describe('anularVenta: resync de lotes si la transacción falla', () => {
     // memoria. Sin resync, la UI seguiría mostrando el stock/ventas de arriba.
     const tx = vi.spyOn(db, 'transaction').mockRejectedValueOnce(new Error('quota excedida'));
 
-    await expect(ventasStore.anularVenta('v_1')).rejects.toThrow('quota excedida');
+    await expect(ventasStore.anularVenta('v_1', 'cliente se arrepintió')).rejects.toThrow('quota excedida');
 
     // El catch resincronizó ambos stores desde la BD (vacía tras limpiarDb)
     expect(ventasStore.ventas).toHaveLength(0);

@@ -200,6 +200,15 @@ export const useUIStore = defineStore('ui', () => {
 
   // ===== API DE PROMPT =====
   /**
+   * Resolver pendiente del último `preguntar()`. Sin él, cancelar el
+   * prompt (o cerrar el diálogo con la X) dejaba la promesa colgada
+   * para siempre: quien hacía `await ui.preguntar(...)` no volvía
+   * nunca (lo necesita el motivo de anulación, #6 lote N1, y los
+   * prompts de respaldo/PIN). Al cancelar se resuelve con null.
+   */
+  let resolverPregunta: ((v: string | null) => void) | null = null;
+
+  /**
    * Abre un prompt y devuelve una Promise que resuelve con el valor
    * ingresado (o null si se cancela).
    * @param {{ titulo: string, msg?: string, placeholder?: string, type?: string }} opts
@@ -209,6 +218,7 @@ export const useUIStore = defineStore('ui', () => {
     opts: { titulo?: string; msg?: string; placeholder?: string; type?: string; value?: string } = {}
   ): Promise<string | null> {
     return new Promise((resolve) => {
+      resolverPregunta = resolve;
       Object.assign(prompt, {
         activo: true,
         titulo: opts.titulo || '',
@@ -216,7 +226,10 @@ export const useUIStore = defineStore('ui', () => {
         placeholder: opts.placeholder || '',
         type: opts.type || 'text',
         value: opts.value || '',
-        onOk: (v: string) => resolve(v ?? null),
+        onOk: (v: string) => {
+          resolverPregunta = null;
+          resolve(v ?? null);
+        },
       });
     });
   }
@@ -230,6 +243,10 @@ export const useUIStore = defineStore('ui', () => {
 
   function cancelPrompt() {
     prompt.activo = false;
+    prompt.onOk = null;
+    const resolver = resolverPregunta;
+    resolverPregunta = null;
+    if (resolver) resolver(null);
   }
 
   // ===== PIN DE SEGURIDAD =====

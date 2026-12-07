@@ -328,6 +328,50 @@
       </div>
     </div>
 
+    <!-- REPORTE DE ANULACIONES (#6, lote N1): ventas anuladas en el
+         mismo período elegido arriba (Desde/Hasta), con el desglose por
+         motivo. El desglose por empleado no existe aún: la venta no
+         guarda quién vendió (los turnos están desactivados). -->
+    <div class="card">
+      <h2 class="card-title">
+        <icon name="list" :size="18" :color="sec === 'resumenes' ? '#2196F3' : mutColor"></icon> Anulaciones del período
+      </h2>
+      <div class="det" style="font-size: 0.78rem; color: var(--mut); margin-bottom: 0.5rem">
+        Ventas anuladas del {{ fmtFecha(rep.fechaInicio) }} al {{ fmtFecha(rep.fechaFin) }} (las fechas del cuadre de
+        arriba).
+      </div>
+      <button
+        class="btn"
+        :class="anulacionesAbierto ? 'pri' : 'ghost'"
+        :aria-expanded="anulacionesAbierto"
+        @click="anulacionesAbierto = !anulacionesAbierto"
+      >
+        {{ anulacionesAbierto ? 'Ocultar anulaciones' : 'Ver anulaciones' }}
+      </button>
+      <template v-if="anulacionesAbierto">
+        <div v-if="reporteAnulaciones.cantidad === 0" class="empty" style="margin-top: 0.6rem">
+          Sin anulaciones en este período.
+        </div>
+        <template v-else>
+          <div class="row" style="margin-top: 0.6rem">
+            <span>Ventas anuladas</span><b>{{ reporteAnulaciones.cantidad }}</b>
+          </div>
+          <div class="row">
+            <span>Total revertido</span><b class="neg">-{{ fmt(reporteAnulaciones.total) }}</b>
+          </div>
+          <h3 class="card-title" style="margin-top: 0.8rem">Por motivo</h3>
+          <div v-for="pm in reporteAnulaciones.porMotivo" :key="pm.motivo" class="row">
+            <span>{{ pm.motivo }} ({{ pm.cantidad }})</span>
+            <b class="neg">-{{ fmt(pm.total) }}</b>
+          </div>
+          <div class="det" style="font-size: 0.75rem; color: var(--mut); margin-top: 0.4rem">
+            El motivo se pide al anular cada venta y queda guardado en su historial. Las anuladas antes de esta versión
+            no tienen motivo y se agrupan como «Sin motivo».
+          </div>
+        </template>
+      </template>
+    </div>
+
     <!-- LIBRO DIARIO (PARTIDA DOBLE), EXPANDIBLE -->
     <div class="card">
       <h2 class="card-title">
@@ -552,6 +596,7 @@ import { useCapitalStore } from '../stores/useCapitalStore';
 import { useCajaStore } from '../stores/useCajaStore';
 import { useLotesStore } from '../stores/useLotesStore';
 import { useFiadosStore } from '../stores/useFiadosStore';
+import { useVentasStore } from '../stores/useVentasStore';
 import { useCuadre } from '../composables/useCuadre';
 import { db } from '../db';
 import {
@@ -570,6 +615,7 @@ const capitalStore = useCapitalStore();
 const cajaStore = useCajaStore();
 const lotesStore = useLotesStore();
 const fiadosStore = useFiadosStore();
+const ventasStore = useVentasStore();
 const route = useRoute();
 
 const sec = 'resumenes';
@@ -645,6 +691,12 @@ async function generarPDFCuadre() {
     generandoPDF.value = false;
   }
 }
+
+// ===== REPORTE DE ANULACIONES (#6, lote N1) =====
+// Mismo período que el cuadre (rep.fechaInicio / rep.fechaFin): al
+// cambiar las fechas el reporte se recalcula solo (computed).
+const anulacionesAbierto = ref(false);
+const reporteAnulaciones = computed(() => ventasStore.reporteAnulaciones(rep.fechaInicio || '', rep.fechaFin || ''));
 
 // ===== LIBRO DIARIO =====
 const libroAbierto = ref(false);
@@ -792,7 +844,12 @@ onMounted(async () => {
     // si algún flujo dejó el libro desactualizado, aquí se repara solo.
     await regenerarAsientos();
     const filas = await db.asientos.toArray();
-    await Promise.all([fiadosStore.asegurarFiados(), cierresStore.asegurarCierres(), turnosStore.asegurarTurnos()]);
+    await Promise.all([
+      fiadosStore.asegurarFiados(),
+      cierresStore.asegurarCierres(),
+      turnosStore.asegurarTurnos(),
+      ventasStore.asegurarVentas(),
+    ]);
     libro.asientos = filas.sort((a, b) => (a.fecha < b.fecha ? -1 : 1));
     refrescarLibro();
     // ?turno=<id>: cuadre de un turno cerrado, pedido desde Turnos y
