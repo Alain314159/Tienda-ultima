@@ -3,7 +3,14 @@
     <div class="modal-box" style="max-width: 560px; max-height: 85vh; overflow-y: auto">
       <div class="modal-title" style="display: flex; justify-content: space-between; align-items: center">
         <span><icon name="alert" :size="18" :color="'var(--mut)'"></icon> Actualizaciones de la app</span>
-        <button class="link-btn" @click="$emit('close')" style="font-size: 1.2rem; padding: 0 0.5rem">×</button>
+        <button
+          class="link-btn"
+          aria-label="Cerrar"
+          @click="$emit('close')"
+          style="font-size: 1.2rem; padding: 0 0.5rem"
+        >
+          ×
+        </button>
       </div>
 
       <!-- SECCION 2: GITHUB                                -->

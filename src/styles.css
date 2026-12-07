@@ -567,6 +567,24 @@ textarea:focus {
   border: 0;
 }
 
+/* A-P7: enlace "Saltar al contenido": fuera de la pantalla hasta que
+   recibe el foco con el teclado; entonces baja a la esquina superior. */
+.skip-link {
+  position: absolute;
+  left: 0.5rem;
+  top: -4rem;
+  z-index: 200;
+  padding: 0.6rem 1rem;
+  background: var(--pri);
+  color: #fff;
+  border-radius: 0.5rem;
+  font-weight: 700;
+  transition: top 0.15s;
+}
+.skip-link:focus {
+  top: 0.5rem;
+}
+
 input::placeholder,
 textarea::placeholder {
   color: var(--mut-2);
@@ -1178,6 +1196,33 @@ body > .modal-box {
 .chart-wrap {
   position: relative;
   height: 220px;
+}
+
+/* A-P2: tabla de datos del gráfico (alternativa textual en <details>). */
+.chart-datos {
+  margin-top: 0.5rem;
+  font-size: 0.8rem;
+}
+.chart-datos summary {
+  cursor: pointer;
+  color: var(--pri-txt);
+  font-weight: 700;
+  padding: 0.3rem 0;
+}
+.chart-datos table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 0.3rem;
+}
+.chart-datos th,
+.chart-datos td {
+  padding: 0.3rem 0.4rem;
+  border-bottom: 1px solid var(--brd);
+  text-align: left;
+}
+.chart-datos thead th {
+  color: var(--mut);
+  font-weight: 700;
 }
 
 /* W-P4: aviso cuando el vendor de gráficos no cargó (primera vez sin internet). */

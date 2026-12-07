@@ -46,7 +46,18 @@
               </button>
             </div>
           </div>
-          <div v-for="p in listaCompra" :key="p.id" class="drop-item" @click="selCompra(p)">
+          <!-- A-P1: mismo patrón que el selector de VentasView (role +
+               teclaActiva): antes solo @click, inoperable por teclado. -->
+          <div
+            v-for="p in listaCompra"
+            :key="p.id"
+            class="drop-item"
+            role="button"
+            tabindex="0"
+            :aria-label="'Seleccionar ' + p.nombre + ' para comprar'"
+            @click="selCompra(p)"
+            @keydown="teclaActiva($event, () => selCompra(p))"
+          >
             <span>{{ p.nombre }}</span>
             <span style="color: var(--mut)">Stock {{ fmtCant(productosStore.stock(p.id)) }} {{ p.unidad || '' }}</span>
           </div>

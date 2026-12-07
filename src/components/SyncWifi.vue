@@ -562,6 +562,7 @@ onBeforeUnmount(() => {
             :value="codigoPropio"
             rows="4"
             readonly
+            aria-label="Código de este teléfono para compartir por WiFi"
             @focus="seleccionar"
           />
           <button class="sync-boton sync-secundario" type="button" @click="abrirPegar">Pegar la respuesta</button>
@@ -585,6 +586,7 @@ onBeforeUnmount(() => {
             :value="codigoPropio"
             rows="4"
             readonly
+            aria-label="Código de este teléfono para compartir por WiFi"
             @focus="seleccionar"
           />
         </template>
@@ -660,7 +662,13 @@ onBeforeUnmount(() => {
 
         <template v-else-if="fase === 'pegar'">
           <p class="sync-paso">Pega aquí el código del otro teléfono.</p>
-          <textarea v-model="pegado" class="sync-texto" rows="5" placeholder="TP1…" />
+          <textarea
+            v-model="pegado"
+            class="sync-texto"
+            rows="5"
+            placeholder="TP1…"
+            aria-label="Pega aquí el código del otro teléfono"
+          />
           <button class="sync-boton" type="button" @click="conectarPegado">Conectar</button>
           <button class="sync-boton sync-secundario" type="button" @click="reiniciar">Cancelar</button>
         </template>
@@ -778,11 +786,14 @@ onBeforeUnmount(() => {
   padding: 12px 14px;
   font-size: 1rem;
   font-weight: 600;
-  color: var(--bg);
+  /* A-P4 (hallazgo de la verificación E2E): color: var(--bg) sobre
+     var(--pri) no llega a 4,5:1 en tema claro (axe color-contrast).
+     Mismo tratamiento que .btn.pri: degradado oscuro + texto blanco. */
+  color: #fff;
   text-align: center;
   cursor: pointer;
-  background: var(--pri);
-  border: 1px solid var(--pri);
+  background: linear-gradient(135deg, #2563eb 0%, #1e40af 100%);
+  border: 1px solid #1e40af;
   border-radius: var(--r-sm);
 }
 

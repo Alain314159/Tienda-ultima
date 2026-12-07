@@ -11,6 +11,7 @@
           v-model="q"
           type="text"
           placeholder="Productos, ventas, compras, fiados, socios..."
+          aria-label="Buscar en toda la app"
           autofocus
           autocorrect="on"
           autocapitalize="sentences"
@@ -36,15 +37,24 @@
           <div class="det" style="font-size: 0.75rem; color: var(--mut); padding: 0.3rem 0">
             {{ resultados.length }} resultado(s)
           </div>
-          <div style="max-height: 50vh; overflow-y: auto; margin-top: 0.4rem">
+          <!-- A-P1: listbox con opciones operables por teclado (antes solo
+               @click): la opción lleva aria-selected (obligatorio en
+               role="option") y Enter/Espacio navegan igual que el clic. -->
+          <div
+            style="max-height: 50vh; overflow-y: auto; margin-top: 0.4rem"
+            role="listbox"
+            aria-label="Resultados de búsqueda"
+          >
             <div
               v-for="(r, i) in resultados"
               :key="i"
               class="drop-item"
-              @click="
-                $emit('ir', r.sec, r.refId);
-                q = '';
-              "
+              role="option"
+              tabindex="0"
+              :aria-selected="false"
+              :aria-label="r.titulo + ' · ' + r.tipo"
+              @click="irResultado(r)"
+              @keydown="teclaActiva($event, () => irResultado(r))"
             >
               <div style="flex: 1; min-width: 0">
                 <div class="texto-09" style="font-weight: 700">{{ r.titulo }}</div>
@@ -65,6 +75,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, nextTick } from 'vue';
 import { DialogRoot, DialogPortal, DialogOverlay, DialogContent, DialogTitle } from 'reka-ui';
+import { teclaActiva } from '../utils/teclado';
 
 defineOptions({ name: 'GlobalSearch' });
 
@@ -131,6 +142,20 @@ function onOpenChange(open: boolean) {
 
 const q = ref('');
 const input = ref<HTMLInputElement | null>(null);
+
+interface ResultadoBusqueda {
+  tipo: string;
+  titulo: string;
+  detalle: string;
+  sec: string;
+  refId: string;
+}
+
+/** A-P1: ir al resultado (clic o Enter/Espacio sobre la opción). */
+function irResultado(r: ResultadoBusqueda) {
+  emit('ir', r.sec, r.refId);
+  q.value = '';
+}
 
 /** M10b (LOTE UX-1): "Ver todos en Inventario" lleva la consulta a
  *  Inventario: App.vue la aplica como búsqueda de productos (refId
