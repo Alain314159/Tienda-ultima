@@ -191,9 +191,10 @@ function medir(nombre, ms, umbral) {
 
     // ============ 5. CUADRE CON TODO EL HISTÓRICO ============
     console.log('\n▶️  TEST: Cuadre por período con 60 días de datos');
+    // HITO 3: Reportes desapareció; el cuadre vive en Resúmenes (menú Más).
     await page.click('nav button:has-text("Más")');
     await esperar(700);
-    await page.click('.sheet button:has-text("Reportes")');
+    await page.click('.sheet button:has-text("Resúmenes")');
     await esperar(1500);
     const tCuadre = Date.now();
     try {
@@ -201,7 +202,7 @@ function medir(nombre, ms, umbral) {
       if (btnHoy) await btnHoy.click();
       await esperar(600);
     } catch (_) { /* sin botón Hoy visible */ }
-    await page.click('section:visible button:has-text("Generar Cuadre")', { timeout: 15000 });
+    await page.click('section:visible button:has-text("Actualizar cuadre")', { timeout: 15000 });
     await page.waitForSelector('text=Ganancia bruta', { timeout: UMBRALES.cuadre });
     const cuadreMs = Date.now() - tCuadre;
     medir('Cuadre completo generado', cuadreMs, UMBRALES.cuadre);
