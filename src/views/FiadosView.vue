@@ -19,7 +19,7 @@
 
     <div class="card">
       <h2 class="card-title">
-        <icon name="search" :size="18" :color="sec === 'fiados' ? '#2196F3' : mutColor"></icon> Buscar fiado
+        <icon name="search" :size="18" :color="sec === 'fiados' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Buscar fiado
       </h2>
       <div class="search">
         <label class="sr-only" for="busq-fiado">Buscar fiado por cliente</label>
@@ -37,7 +37,7 @@
     <!-- VENCIDOS -->
     <div v-if="vencidosFiltrados.length" class="card">
       <h2 class="card-title">
-        <icon name="alert" :size="18" color="#dc2626"></icon> Vencidos ({{ vencidosFiltrados.length }})
+        <icon name="alert" :size="18" color="var(--bad-d)"></icon> Vencidos ({{ vencidosFiltrados.length }})
       </h2>
       <div v-for="f in vencidosFiltrados" :key="f.id" class="item" :id="'ref-' + f.id">
         <div class="info" style="flex: 1">
@@ -73,7 +73,7 @@
     <!-- PENDIENTES -->
     <div class="card">
       <h2 class="card-title">
-        <icon name="list" :size="18" :color="sec === 'fiados' ? '#2196F3' : mutColor"></icon> Pendientes ({{
+        <icon name="list" :size="18" :color="sec === 'fiados' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Pendientes ({{
           pendientesFiltrados.length
         }})
       </h2>
@@ -114,7 +114,7 @@
     <!-- PAGADOS (historial) -->
     <div v-if="pagadosFiltrados.length" class="card">
       <h2 class="card-title">
-        <icon name="check" :size="18" :color="sec === 'fiados' ? '#2196F3' : mutColor"></icon> Pagados ({{
+        <icon name="check" :size="18" :color="sec === 'fiados' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Pagados ({{
           pagadosFiltrados.length
         }})
       </h2>
@@ -145,7 +145,7 @@
     <div v-if="abonoModal.abierto" class="modal no-print">
       <div class="modal-box" role="dialog" aria-modal="true" aria-label="Registrar abono">
         <div class="modal-title"><icon name="dollar" :size="20"></icon> Abonar fiado</div>
-        <p style="font-size: 0.85rem; color: var(--mut)">
+        <p class="texto-09" style="color: var(--mut)">
           {{ abonoModal.fiados?.cliente }} — debe
           <b style="color: var(--pri-txt)">{{ abonoModal.fiados ? fmt(saldoPendienteDe(abonoModal.fiados)) : '' }}</b>
           de {{ abonoModal.fiados ? fmt(abonoModal.fiados.total) : '' }}
@@ -183,7 +183,7 @@
             style="width: 100%"
           />
         </div>
-        <p style="font-size: 0.8rem; color: var(--mut)">
+        <p class="texto-08" style="color: var(--mut)">
           El abono entra a caja como ingreso. Si abonas el saldo completo, el fiado queda pagado.
         </p>
         <button class="btn ok" @click="confirmarAbono" :disabled="guardandoAbono">
@@ -201,13 +201,11 @@ import { n } from '../utils/numero';
 import { fmt, fmtFH } from '../utils/formato';
 import type { Fiado } from '../types';
 import { useFiadosStore, saldoPendienteDe, esFiadoVencido } from '../stores/useFiadosStore';
-import { useConfigStore } from '../stores/useConfigStore';
 import { useUIStore } from '../stores/useUIStore';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
 import { mensajeErrorClaro } from '../utils/errorClaro';
 
-const configStore = useConfigStore();
 const ui = useUIStore();
 const fiadosStore = useFiadosStore();
 
@@ -217,7 +215,6 @@ const sec = 'fiados';
 onMounted(() => {
   void fiadosStore.asegurarFiados();
 });
-const mutColor = computed(() => (configStore.tema === 'dark' ? '#94a3b8' : '#6b7280'));
 
 // ===== BÚSQUEDA POR CLIENTE (local a la vista) =====
 const busq = ref('');

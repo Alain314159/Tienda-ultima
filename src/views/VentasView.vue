@@ -6,7 +6,7 @@
     <PanelTurno v-if="cfg.modoEmpleado && cfg.turnosActivos" compact />
     <div class="card">
       <h2 class="card-title">
-        <icon name="cart" :size="18" :color="sec === 'ventas' ? '#2196F3' : mutColor"></icon> Nueva venta
+        <icon name="cart" :size="18" :color="sec === 'ventas' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Nueva venta
       </h2>
       <div class="search">
         <label class="sr-only" for="busq-venta">Buscar producto por nombre o código</label>
@@ -31,7 +31,7 @@
         style="margin-bottom: 0.2rem"
         @click="abrirEscaner"
       >
-        <icon name="barcode" :size="16" :color="mutColor"></icon> Escanear código
+        <icon name="barcode" :size="16" :color="'var(--mut)'"></icon> Escanear código
       </button>
       <div v-if="focusVenta" class="drop-static">
         <div class="drop-head">
@@ -141,7 +141,7 @@
           {{ procesandoVenta ? 'Procesando...' : 'Cobrar venta' }}
         </button>
         <button class="btn ghost" @click="limpiarCarritoConfirmado()">
-          <icon name="trash" :size="14" :color="mutColor"></icon> Limpiar carrito
+          <icon name="trash" :size="14" :color="'var(--mut)'"></icon> Limpiar carrito
         </button>
       </div>
       <div
@@ -156,7 +156,8 @@
     <!-- Historial: en modo empleado el empleado solo vende, no consulta el historial. -->
     <div v-if="!cfg.modoEmpleado" class="card">
       <h2 class="card-title">
-        <icon name="list" :size="18" :color="sec === 'ventas' ? '#2196F3' : mutColor"></icon> Historial de ventas
+        <icon name="list" :size="18" :color="sec === 'ventas' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Historial de
+        ventas
       </h2>
       <div class="search">
         <label class="sr-only" for="busq-hist-ventas">Buscar en el historial de ventas</label>
@@ -281,7 +282,7 @@
           <span class="hist-titulo">{{ g.cierre.periodo }}</span>
           <span class="hist-count">{{ g.items.length }}</span>
           <span class="chev" :class="{ open: histAbierto(g.cierre.id) }">
-            <icon name="chevron" :size="14" :color="mutColor"></icon>
+            <icon name="chevron" :size="14" :color="'var(--mut)'"></icon>
           </span>
         </div>
         <div v-if="histAbierto(g.cierre.id)">
@@ -511,7 +512,8 @@
                 </button>
                 <p
                   v-else-if="busqCliente.trim() && !clientesCoincidentes.length"
-                  style="font-size: 0.8rem; color: var(--mut); margin: 0.3rem 0 0"
+                  class="texto-08"
+                  style="color: var(--mut); margin: 0.3rem 0 0"
                 >
                   Sin deudores con ese nombre: escríbelo arriba y crea el deudor.
                 </p>
@@ -582,11 +584,11 @@
 
             <button
               v-if="cfg.calcBilletesActiva"
-              class="btn ghost"
-              style="margin-bottom: 0.5rem; font-size: 0.8rem"
+              class="btn ghost texto-08"
+              style="margin-bottom: 0.5rem"
               @click="cobroModal.calcAbierta = !cobroModal.calcAbierta"
             >
-              <icon name="dollar" :size="14" :color="mutColor"></icon>
+              <icon name="dollar" :size="14" :color="'var(--mut)'"></icon>
               {{ cobroModal.calcAbierta ? 'Ocultar' : 'Mostrar' }} calculadora de billetes
             </button>
 
@@ -610,8 +612,8 @@
                 />
                 <button
                   type="button"
-                  class="link-btn"
-                  style="font-size: 0.8rem; padding: 0.2rem 0.4rem"
+                  class="link-btn texto-08"
+                  style="padding: 0.2rem 0.4rem"
                   @click="sumarBillete(d)"
                   :aria-label="'Sumar un billete de ' + fmt(d)"
                 >
@@ -684,7 +686,6 @@ onMounted(() => {
   ]);
 });
 const cfg = configStore.cfg;
-const mutColor = computed(() => (configStore.tema === 'dark' ? '#94a3b8' : '#6b7280'));
 
 // ===== BÚSQUEDA DEL HISTORIAL (local a la vista) =====
 const busqHist = ref('');

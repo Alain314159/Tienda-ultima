@@ -36,7 +36,7 @@
     <!-- FORMULARIO DE PRODUCTO (antes en ProductosView) -->
     <div v-if="formVisible" class="card">
       <h2 class="card-title">
-        <icon name="tag" :size="18" color="#2196F3"></icon>
+        <icon name="tag" :size="18" color="var(--pri-txt)"></icon>
         {{ prodForm.editId ? 'Editar' : 'Agregar' }} producto
       </h2>
       <label class="fld-label" for="prod-nombre">Nombre del producto</label>
@@ -50,16 +50,9 @@
         autocapitalize="sentences"
         spellcheck="true"
       />
-      <div v-if="sugerencias.length" class="sugerencias" role="listbox" aria-label="Productos existentes parecidos">
+      <div v-if="sugerencias.length" class="sugerencias">
         <div class="sugerencias-titulo">¿Quisiste decir…?</div>
-        <button
-          v-for="s in sugerencias"
-          :key="s"
-          type="button"
-          class="sugerencia"
-          role="option"
-          @click="prodForm.nombre = s"
-        >
+        <button v-for="s in sugerencias" :key="s" type="button" class="sugerencia" @click="prodForm.nombre = s">
           {{ s }}
         </button>
       </div>
@@ -122,7 +115,8 @@
         maxlength="500"
         autocorrect="on"
         autocapitalize="sentences"
-        style="resize: none; font-family: inherit; font-size: 0.85rem"
+        class="texto-09"
+        style="resize: none; font-family: inherit"
       ></textarea>
 
       <button class="btn pri" @click="guardarProducto()" :disabled="guardandoProducto">
@@ -132,7 +126,7 @@
     </div>
 
     <div class="card">
-      <h2 class="card-title"><icon name="package" :size="18" color="#2196F3"></icon> Inventario por producto</h2>
+      <h2 class="card-title"><icon name="package" :size="18" color="var(--pri-txt)"></icon> Inventario por producto</h2>
       <!-- E18: pista visible de la pulsación larga (abre Editar/Archivar). -->
       <div class="det" style="margin-bottom: 0.5rem">Mantén pulsado un producto para editarlo o archivarlo</div>
       <div class="search">
@@ -196,27 +190,27 @@
         >
           <div :style="g.archivado ? 'opacity:.5' : ''">
             <div class="nm">{{ g.nombre }}</div>
-            <div v-if="g.codigo" class="det" style="font-size: 0.72rem; color: var(--mut); margin-top: 0.15rem">
+            <div v-if="g.codigo" class="det" style="font-size: 0.75rem; color: var(--mut); margin-top: 0.15rem">
               Código: {{ g.codigo }}
             </div>
             <div
               v-if="g.nota"
               class="det"
-              style="font-size: 0.72rem; font-style: italic; color: var(--mut); margin-top: 0.15rem"
+              style="font-size: 0.75rem; font-style: italic; color: var(--mut); margin-top: 0.15rem"
             >
               📝 {{ g.nota }}
             </div>
             <div class="stock-line">
               <span class="badge" :class="badgeStock(g)">{{ txtBadge(g) }}</span>
               <span class="stock-num">Stock: {{ formatStock(g.id, g.stockTotal) }}</span>
-              <span style="color: var(--mut); font-size: 0.72rem">{{ fmt(g.precio) }}</span>
+              <span style="color: var(--mut); font-size: 0.75rem">{{ fmt(g.precio) }}</span>
             </div>
             <div class="det">Valor: {{ fmt(g.valorTotal) }}</div>
           </div>
           <icon
             name="chevron"
             :size="18"
-            :color="mutColor"
+            :color="'var(--mut)'"
             :style="invExpandido[g.id] ? 'transform:rotate(180deg)' : ''"
           ></icon>
         </div>
@@ -238,7 +232,7 @@
           <div
             v-if="g.lotes.length"
             class="det"
-            style="font-size: 0.7rem; color: var(--mut); margin-top: 0.3rem; text-align: right"
+            style="font-size: 0.75rem; color: var(--mut); margin-top: 0.3rem; text-align: right"
           >
             Valor total: <b class="pos">{{ fmt(g.valorTotal) }}</b>
           </div>
@@ -254,10 +248,10 @@
       <div class="sheet-grid" style="grid-template-columns: 1fr 1fr">
         <button class="sheet-btn" @click="editarDesdeSheet()"><icon name="edit" :size="22"></icon>Editar</button>
         <button v-if="!lpProducto.archivado" class="sheet-btn" @click="archivarDesdeSheet()">
-          <icon name="trash" :size="22" color="#dc2626"></icon>Archivar
+          <icon name="trash" :size="22" color="var(--bad-d)"></icon>Archivar
         </button>
         <button v-else class="sheet-btn" @click="restaurarDesdeSheet()">
-          <icon name="refresh" :size="22" color="#16a34a"></icon>Restaurar
+          <icon name="refresh" :size="22" color="var(--ok-txt)"></icon>Restaurar
         </button>
       </div>
       <button class="btn ghost" style="margin-top: 0.85rem" @click="cerrarSheet()">Cerrar</button>
@@ -278,7 +272,7 @@
           "
         >
           <icon name="tag" :size="22"></icon>
-          <span style="font-size: 0.72rem">Compartir lista de precios</span>
+          <span style="font-size: 0.75rem">Compartir lista de precios</span>
         </button>
         <button
           class="sheet-btn"
@@ -289,7 +283,7 @@
           "
         >
           <icon name="file" :size="22"></icon>
-          <span style="font-size: 0.72rem">Copiar lista de precios</span>
+          <span style="font-size: 0.75rem">Copiar lista de precios</span>
         </button>
         <button
           class="sheet-btn"
@@ -300,12 +294,12 @@
           "
         >
           <icon name="package" :size="22"></icon>
-          <span style="font-size: 0.72rem">Compartir existencia</span>
+          <span style="font-size: 0.75rem">Compartir existencia</span>
         </button>
       </div>
       <div
         style="
-          font-size: 0.72rem;
+          font-size: 0.75rem;
           color: var(--mut);
           text-align: center;
           margin-top: 0.85rem;
@@ -355,7 +349,6 @@ const sec = 'inventario';
 onMounted(() => {
   void Promise.all([productosStore.asegurarProductos(), lotesStore.asegurarLotes()]);
 });
-const mutColor = computed(() => (configStore.tema === 'dark' ? '#94a3b8' : '#6b7280'));
 
 // ===== RESUMEN =====
 const valorInventario = computed(() => lotesStore.valorInventario);

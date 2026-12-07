@@ -5,7 +5,7 @@
       <div class="card">
         <button class="link-btn" @click="volverLista">← Volver a clientes</button>
         <h2 class="card-title" style="margin-top: 0.5rem">
-          <icon name="users" :size="18" :color="mutColor"></icon> {{ seleccionado.nombre }}
+          <icon name="users" :size="18" :color="'var(--mut)'"></icon> {{ seleccionado.nombre }}
         </h2>
         <div class="det" style="margin-bottom: 0.5rem">
           Debe ahora:
@@ -52,7 +52,7 @@
       </div>
 
       <div class="card">
-        <h2 class="card-title"><icon name="list" :size="18" :color="mutColor"></icon> Historial de fiados</h2>
+        <h2 class="card-title"><icon name="list" :size="18" :color="'var(--mut)'"></icon> Historial de fiados</h2>
         <div v-if="fiadosCliente.length === 0" class="empty">Sin fiados registrados</div>
         <div v-for="f in fiadosCliente" :key="f.id" class="item">
           <div class="info" style="flex: 1">
@@ -86,7 +86,7 @@
       </div>
 
       <div class="card">
-        <h2 class="card-title"><icon name="search" :size="18" :color="mutColor"></icon> Buscar cliente</h2>
+        <h2 class="card-title"><icon name="search" :size="18" :color="'var(--mut)'"></icon> Buscar cliente</h2>
         <div class="search">
           <label class="sr-only" for="busq-cliente">Buscar cliente por nombre</label>
           <input
@@ -98,7 +98,7 @@
             autocapitalize="words"
           />
         </div>
-        <p style="font-size: 0.8rem; color: var(--mut); margin: 0.5rem 0 0">
+        <p class="texto-08" style="color: var(--mut); margin: 0.5rem 0 0">
           Solo aparecen personas que deben algo o han debido: el directorio es solo para fiados, no para cada comprador
           en efectivo.
         </p>
@@ -107,7 +107,7 @@
       <!-- DEBEN AHORA -->
       <div class="card">
         <h2 class="card-title">
-          <icon name="alert" :size="18" color="#dc2626"></icon> Deben ahora ({{ deudoresFiltrados.length }})
+          <icon name="alert" :size="18" color="var(--bad-d)"></icon> Deben ahora ({{ deudoresFiltrados.length }})
         </h2>
         <div v-if="deudoresFiltrados.length === 0" class="empty">Nadie debe ahora</div>
         <div v-for="c in deudoresFiltrados" :key="c.id" class="item" @click="abrirFicha(c.id)" style="cursor: pointer">
@@ -126,7 +126,7 @@
       <!-- YA NO DEBEN -->
       <div v-if="sinDeudaFiltrados.length" class="card">
         <h2 class="card-title">
-          <icon name="check" :size="18" :color="mutColor"></icon> Ya no deben ({{ sinDeudaFiltrados.length }})
+          <icon name="check" :size="18" :color="'var(--mut)'"></icon> Ya no deben ({{ sinDeudaFiltrados.length }})
         </h2>
         <div v-for="c in sinDeudaFiltrados" :key="c.id" class="item" @click="abrirFicha(c.id)" style="cursor: pointer">
           <div class="info" style="flex: 1">
@@ -151,12 +151,10 @@ import { fmt, fmtFH } from '../utils/formato';
 import type { Cliente, Fiado } from '../types';
 import { useClientesStore } from '../stores/useClientesStore';
 import { useFiadosStore, saldoPendienteDe, esFiadoVencido } from '../stores/useFiadosStore';
-import { useConfigStore } from '../stores/useConfigStore';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
 import { mensajeErrorClaro } from '../utils/errorClaro';
 
-const configStore = useConfigStore();
 const clientesStore = useClientesStore();
 const fiadosStore = useFiadosStore();
 const route = useRoute();
@@ -170,7 +168,6 @@ onMounted(async () => {
   await clientesStore.actualizarSaldos();
   await cargarFichaDesdeRuta();
 });
-const mutColor = computed(() => (configStore.tema === 'dark' ? '#94a3b8' : '#6b7280'));
 
 // ===== BÚSQUEDA (local a la vista) =====
 const busq = ref('');

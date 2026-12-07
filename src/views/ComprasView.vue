@@ -3,7 +3,8 @@
     <h1 class="view-title">Compras</h1>
     <div class="card">
       <h2 class="card-title">
-        <icon name="bag" :size="18" :color="sec === 'compras' ? '#2196F3' : mutColor"></icon> Registrar compra
+        <icon name="bag" :size="18" :color="sec === 'compras' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Registrar
+        compra
       </h2>
       <div v-if="!compraForm.productoId">
         <div class="search">
@@ -109,7 +110,8 @@
 
     <div class="card">
       <h2 class="card-title">
-        <icon name="list" :size="18" :color="sec === 'compras' ? '#2196F3' : mutColor"></icon> Historial de compras
+        <icon name="list" :size="18" :color="sec === 'compras' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Historial de
+        compras
       </h2>
       <div class="search">
         <label class="sr-only" for="busq-hist-compras">Buscar en el historial de compras</label>
@@ -151,10 +153,10 @@
             <b class="neg">{{ fmt(c.total) }}</b>
             <template v-if="loteSinVentas(c.id) && !c.anulada">
               <button class="icon-btn" @click="editarCompra(c.id)" aria-label="Editar">
-                <icon name="edit" :size="15" :color="txtColor"></icon>
+                <icon name="edit" :size="15" :color="'var(--txt)'"></icon>
               </button>
               <button class="icon-btn bad" @click="anularCompra(c.id)" aria-label="Anular">
-                <icon name="x" :size="15" color="#dc2626"></icon>
+                <icon name="x" :size="15" color="var(--bad-d)"></icon>
               </button>
             </template>
             <!-- P19: el lote con ventas lleva candado con el motivo
@@ -165,7 +167,7 @@
               title="No se puede editar: el lote ya tiene ventas"
               style="cursor: pointer"
               @click="toastMsg('No se puede editar: el lote ya tiene ventas')"
-              ><icon name="lock" :size="15" :color="mutColor"></icon
+              ><icon name="lock" :size="15" :color="'var(--mut)'"></icon
             ></span>
             <span v-else class="lock">ANULADA</span>
           </div>
@@ -193,7 +195,7 @@
           <span class="hist-titulo">{{ g.cierre.periodo }}</span>
           <span class="hist-count">{{ g.items.length }}</span>
           <span class="chev" :class="{ open: hist.abierto(g.cierre.id) }">
-            <icon name="chevron" :size="14" :color="mutColor"></icon>
+            <icon name="chevron" :size="14" :color="'var(--mut)'"></icon>
           </span>
         </div>
         <div v-if="hist.abierto(g.cierre.id)">
@@ -232,7 +234,6 @@ import type { Producto } from '../types';
 import { useComprasStore } from '../stores/useComprasStore';
 import { useLotesStore } from '../stores/useLotesStore';
 import { useProductosStore } from '../stores/useProductosStore';
-import { useConfigStore } from '../stores/useConfigStore';
 import { useCajaStore } from '../stores/useCajaStore';
 import { useUIStore } from '../stores/useUIStore';
 import { useHistorial } from '../composables/useHistorial';
@@ -241,7 +242,6 @@ import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
 import { teclaActiva } from '../utils/teclado';
 
-const configStore = useConfigStore();
 const ui = useUIStore();
 const comprasStore = useComprasStore();
 const lotesStore = useLotesStore();
@@ -259,8 +259,6 @@ onMounted(() => {
     cajaStore.asegurarMovCaja(),
   ]);
 });
-const mutColor = computed(() => (configStore.tema === 'dark' ? '#94a3b8' : '#6b7280'));
-const txtColor = computed(() => (configStore.tema === 'dark' ? '#f1f5f9' : '#111827'));
 
 // ===== FORMULARIO DE COMPRA (local a la vista) =====
 const busqCompra = ref('');

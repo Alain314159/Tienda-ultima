@@ -23,11 +23,11 @@
 
     <div class="grid2">
       <div class="stat">
-        <div class="lbl"><icon name="trend" :size="13" :color="mutColor"></icon> Ventas</div>
+        <div class="lbl"><icon name="trend" :size="13" :color="'var(--mut)'"></icon> Ventas</div>
         <div class="val" style="color: var(--pri-txt)">{{ fmt(ventasStore.ventasPeriodo) }}</div>
       </div>
       <div class="stat">
-        <div class="lbl"><icon name="dollar" :size="13" :color="mutColor"></icon> Ganancia</div>
+        <div class="lbl"><icon name="dollar" :size="13" :color="'var(--mut)'"></icon> Ganancia</div>
         <!-- Ganancia que le QUEDA al dueño (acumulada − retirada): antes se
              mostraba la del período, que no cambia al retirar y parecía que
              la app "no se enteraba" de los retiros. -->
@@ -40,11 +40,11 @@
         </div>
       </div>
       <div class="stat">
-        <div class="lbl"><icon name="bag" :size="13" :color="mutColor"></icon> Compras</div>
+        <div class="lbl"><icon name="bag" :size="13" :color="'var(--mut)'"></icon> Compras</div>
         <div class="val neg">{{ fmt(cierresStore.comprasPeriodo) }}</div>
       </div>
       <div class="stat">
-        <div class="lbl"><icon name="chart" :size="13" :color="mutColor"></icon> Margen (período)</div>
+        <div class="lbl"><icon name="chart" :size="13" :color="'var(--mut)'"></icon> Margen (período)</div>
         <div class="val" style="color: var(--pri-txt)">{{ cierresStore.margenPeriodo }}%</div>
       </div>
     </div>
@@ -58,7 +58,7 @@
     <div class="det" style="margin-top: 0.8rem; margin-bottom: 0.35rem">Accesos rápidos</div>
     <div class="quick-row" style="display: flex; flex-wrap: wrap; gap: 0.5rem">
       <button
-        class="btn ghost"
+        class="btn ghost texto-08"
         style="
           flex: 1 1 auto;
           width: auto;
@@ -69,14 +69,13 @@
           justify-content: center;
           gap: 0.35rem;
           padding: 0.6rem 0.7rem;
-          font-size: 0.82rem;
         "
         @click="irSeccion('ventas')"
       >
         <icon name="cart" :size="16"></icon> Nueva venta
       </button>
       <button
-        class="btn ghost"
+        class="btn ghost texto-08"
         style="
           flex: 1 1 auto;
           width: auto;
@@ -87,14 +86,13 @@
           justify-content: center;
           gap: 0.35rem;
           padding: 0.6rem 0.7rem;
-          font-size: 0.82rem;
         "
         @click="irSeccion('compras')"
       >
         <icon name="bag" :size="16"></icon> Nueva compra
       </button>
       <button
-        class="btn ghost"
+        class="btn ghost texto-08"
         style="
           flex: 1 1 auto;
           width: auto;
@@ -105,14 +103,13 @@
           justify-content: center;
           gap: 0.35rem;
           padding: 0.6rem 0.7rem;
-          font-size: 0.82rem;
         "
         @click="router.push({ name: 'caja', query: { abrir: 'gasto' } })"
       >
         <icon name="dollar" :size="16"></icon> Nuevo gasto
       </button>
       <button
-        class="btn ghost"
+        class="btn ghost texto-08"
         style="
           flex: 1 1 auto;
           width: auto;
@@ -123,7 +120,6 @@
           justify-content: center;
           gap: 0.35rem;
           padding: 0.6rem 0.7rem;
-          font-size: 0.82rem;
         "
         @click="router.push({ name: 'caja', query: { abrir: 'arqueo' } })"
       >
@@ -131,7 +127,7 @@
       </button>
       <!-- M10a (LOTE UX-1): quinto acceso rápido, cobrar fiados. -->
       <button
-        class="btn ghost"
+        class="btn ghost texto-08"
         style="
           flex: 1 1 auto;
           width: auto;
@@ -142,7 +138,6 @@
           justify-content: center;
           gap: 0.35rem;
           padding: 0.6rem 0.7rem;
-          font-size: 0.82rem;
         "
         @click="irSeccion('fiados')"
       >
@@ -157,7 +152,7 @@
         style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem"
       >
         <span style="display: flex; align-items: center; gap: 0.55rem">
-          <icon name="chart" :size="18" :color="sec === 'dashboard' ? '#2196F3' : mutColor"></icon>
+          <icon name="chart" :size="18" :color="sec === 'dashboard' ? 'var(--pri-txt)' : 'var(--mut)'"></icon>
           Ventas vs Ganancia
         </span>
         <span class="chart-toggle">
@@ -176,7 +171,7 @@
         style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem"
       >
         <span style="display: flex; align-items: center; gap: 0.55rem">
-          <icon name="package" :size="18" :color="sec === 'dashboard' ? '#2196F3' : mutColor"></icon>
+          <icon name="package" :size="18" :color="sec === 'dashboard' ? 'var(--pri-txt)' : 'var(--mut)'"></icon>
           Top productos
         </span>
         <span class="chart-toggle">
@@ -204,7 +199,7 @@
 
     <div class="card rec-card" v-if="recomendaciones.length">
       <h2 class="card-title">
-        <icon name="zap" :size="18" :color="'#D97706'"></icon>
+        <icon name="zap" :size="18" :color="'var(--warn-txt)'"></icon>
         Recomendaciones
         <span v-if="recomendacionesUrgentes > 0" class="badge out" style="margin-left: auto"
           >{{ recomendacionesUrgentes }} urgente(s)</span
@@ -227,7 +222,7 @@
           <div class="rec-detail">{{ rec.detalle }}</div>
         </div>
         <button v-if="rec.clave" class="rec-x" @click.stop="descartarAnomalia(rec.clave)" aria-label="Descartar">
-          <icon name="x" :size="12" :color="mutColor"></icon>
+          <icon name="x" :size="12" :color="'var(--mut)'"></icon>
         </button>
       </div>
       <div style="display: flex; justify-content: center; gap: 1rem; margin-top: 0.5rem; flex-wrap: wrap">
@@ -272,7 +267,6 @@ const insights = useInsightsStore();
 
 const sec = 'dashboard';
 const cfg = configStore.cfg;
-const mutColor = computed(() => (configStore.tema === 'dark' ? '#94a3b8' : '#6b7280'));
 const isDark = computed(() => configStore.tema === 'dark');
 
 // ===== GRÁFICOS (vue-chartjs declarativo, chunks diferidos) =====
@@ -285,10 +279,10 @@ const recomendaciones = computed(() => insights.recomendaciones);
 const recomendacionesUrgentes = computed(() => insights.recomendacionesUrgentes);
 
 function colorNivel(nivel: Recomendacion['nivel']) {
-  if (nivel === 'urgente') return '#DC2626';
-  if (nivel === 'atencion') return '#D97706';
-  if (nivel === 'oportunidad') return '#16A34A';
-  return '#3B82F6';
+  if (nivel === 'urgente') return 'var(--bad-d)';
+  if (nivel === 'atencion') return 'var(--warn-txt)';
+  if (nivel === 'oportunidad') return 'var(--ok-txt)';
+  return 'var(--pri-txt)';
 }
 
 function descartarAnomalia(clave: string) {
