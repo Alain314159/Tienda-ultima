@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- SEG-M1: el FileProvider solo expone la carpeta de respaldos. Antes
+     exponía toda la raíz del almacenamiento externo (`external-path
+     path="."`) y toda la caché, sin que nada lo usara (cero usos de
+     getUri/Share en src: solo se comparte texto con navigator.share). Si
+     algún día se concede una URI, solo podrá exponer un respaldo de
+     Documents/backups/, nunca otro archivo del teléfono. -->
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
-    <external-path name="my_images" path="." />
-    <cache-path name="my_cache_images" path="." />
+    <external-path name="backups" path="Documents/backups/" />
 </paths>
