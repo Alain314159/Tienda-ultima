@@ -4,10 +4,7 @@
     <div class="balance azul">
       <div class="lbl"><icon name="wallet" :size="14" color="#fff"></icon> Efectivo en Caja</div>
       <div class="val">{{ fmt(cajaStore.saldoCaja) }}</div>
-      <div class="sub">
-        Inventario: {{ fmt(lotesStore.valorInventario) }} · Desde
-        {{ fmtFecha(configStore.periodoInicio) }}
-      </div>
+      <div class="sub">Inventario: {{ fmt(lotesStore.valorInventario) }}</div>
     </div>
 
     <div
@@ -47,9 +44,14 @@
         <div class="val neg">{{ fmt(cierresStore.comprasPeriodo) }}</div>
       </div>
       <div class="stat">
-        <div class="lbl"><icon name="chart" :size="13" :color="mutColor"></icon> Margen</div>
+        <div class="lbl"><icon name="chart" :size="13" :color="mutColor"></icon> Margen (período)</div>
         <div class="val" style="color: var(--pri-txt)">{{ cierresStore.margenPeriodo }}%</div>
       </div>
+    </div>
+    <!-- P19: la etiqueta del período vive en la fila de estadísticas del
+         período (no como título suelto). -->
+    <div class="det" style="text-align: center; margin-top: 0.35rem">
+      Período actual desde {{ fmtFecha(configStore.periodoInicio) }}
     </div>
 
     <!-- ACCESOS RÁPIDOS -->
@@ -179,7 +181,7 @@
         </span>
         <span class="chart-toggle">
           <button :class="{ activo: cfg.graficoProdPeriodo === 'semana' }" @click="setGraficoProdPeriodo('semana')">
-            Sem
+            7d
           </button>
           <button :class="{ activo: cfg.graficoProdPeriodo === 'mes' }" @click="setGraficoProdPeriodo('mes')">
             Mes
@@ -208,12 +210,14 @@
           >{{ recomendacionesUrgentes }} urgente(s)</span
         >
       </h2>
+      <!-- E15: la recomendación sin destino (sec null) NO es un botón:
+           sin cursor pointer, sin hover de botón y sin acción de clic. -->
       <div
         v-for="(rec, i) in recomendaciones"
         :key="i"
         class="rec-row"
-        :class="'rec-' + rec.nivel"
-        @click="irSeccion(rec.sec, rec.refId)"
+        :class="['rec-' + rec.nivel, { 'rec-sin-destino': !rec.sec }]"
+        @click="rec.sec && irSeccion(rec.sec, rec.refId)"
       >
         <div class="rec-icon">
           <icon :name="rec.icono" :size="16" :color="colorNivel(rec.nivel)"></icon>
@@ -292,14 +296,14 @@ function descartarAnomalia(clave: string) {
   if (!configStore.cfg.anomaliasDescartadas.includes(clave)) {
     configStore.cfg.anomaliasDescartadas.push(clave);
     configStore.guardarCfg();
-    toastMsg('Anomalia descartada');
+    toastMsg('Anomalía descartada');
   }
 }
 
 function restaurarAnomalias() {
   configStore.cfg.anomaliasDescartadas = [];
   configStore.guardarCfg();
-  toastMsg('Anomalias restauradas');
+  toastMsg('Anomalías restauradas');
 }
 
 function irAStock(filtro: string) {

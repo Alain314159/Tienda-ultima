@@ -2934,6 +2934,13 @@ html {
 .rec-row:active {
   background: var(--bg);
 }
+/* E15: recomendación sin destino: no parece botón ni es clicable. */
+.rec-row.rec-sin-destino {
+  cursor: default;
+}
+.rec-row.rec-sin-destino:active {
+  background: transparent;
+}
 
 .rec-icon {
   width: 1.75rem;
