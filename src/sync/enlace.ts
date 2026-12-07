@@ -67,7 +67,7 @@ export interface OpcionesSesion {
    * - El que se une pasa `{ enviar: codigo }`: lo escribe el usuario.
    * Sin `auth` no hay verificación (solo para pruebas locales).
    *
-   * Límite de intentos (P1-B): el código tiene 1M de valores y sin contador
+   * Límite de intentos (P1-B + W-P9): el código tiene 1M de valores y sin contador
    * se podía probar sin freno. El creador tolera MAX_INTENTOS_AUTH códigos
    * incorrectos por sesión, con espera creciente antes de responder
    * (ESPERA_BASE_AUTH_MS, duplicando: 1 s, 2 s, 4 s); al llegar al máximo
@@ -75,8 +75,13 @@ export interface OpcionesSesion {
    * un código nuevo (el viejo queda muerto). Entre intentos la sesión
    * sigue abierta solo VENTANA_REINTENTO_AUTH_MS por si el otro reintenta
    * con el código correcto en el mismo canal; si no llega nada, se corta.
+   * W-P9: el contador ya no es solo de la sesión — `auth.fallosPrevios`
+   * trae los fallos acumulados de sesiones anteriores de la misma sala
+   * (los cuenta el creador en `sync/fallosAuth.ts`) y cada fallo nuevo se
+   * comunica con `auth.alFalloAuth(total)`, así que abrir una sesión nueva
+   * no resetea el freno.
    */
-  auth?: { esperado?: string; enviar?: string };
+  auth?: { esperado?: string; enviar?: string; fallosPrevios?: number; alFalloAuth?: (total: number) => void };
   /** Espera inyectable para la pausa entre intentos (tests). Por defecto setTimeout. */
   esperarAuth?: (ms: number) => Promise<void>;
 }
@@ -240,8 +245,8 @@ export async function sincronizarPorCanal(
     const auth = opciones.auth;
     const esperarAuth = opciones.esperarAuth ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
     let autenticado = !auth;
-    /** Códigos incorrectos en esta sesión (lado creador). */
-    let fallosAuth = 0;
+    /** Códigos incorrectos (lado creador): empieza en los fallos acumulados de sesiones anteriores (W-P9). */
+    let fallosAuth = auth?.fallosPrevios ?? 0;
     const enviarHola = (): void => {
       enviar({ t: 'hola', dispositivo: ctx.seg.idDispositivo });
     };
@@ -325,6 +330,9 @@ export async function sincronizarPorCanal(
             armar();
           } else {
             fallosAuth++;
+            // W-P9: el fallo cuenta también fuera de la sesión: el creador
+            // lo persiste por código/sala y la próxima sesión empieza ahí.
+            auth?.alFalloAuth?.(fallosAuth);
             // Espera creciente antes de responder: probar códigos no puede
             // ser gratis ni instantáneo. Al llegar al máximo se corta la
             // sesión y el código viejo queda muerto (la UI genera uno nuevo).

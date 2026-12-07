@@ -13,6 +13,7 @@
  * tabla no tenía fila (se borró en el otro teléfono) o la versión puesta
  * era idéntica a la restaurada, no hay nada que conservar.
  */
+import { toRaw } from 'vue';
 import { db } from '../db';
 import type { Descarte } from './tipos';
 
@@ -33,8 +34,31 @@ function estable(v: unknown): string {
  * sync) y borra el descarte original. Devuelve si la versión reemplazada
  * quedó conservada como descarte nuevo.
  */
+/**
+ * Quita la reactividad de Vue en profundidad (W-P1): los proxies reactivos
+ * no se pueden guardar en IndexedDB (structuredClone lanza DataCloneError)
+ * y restaurar un descarte con datos anidados (p. ej. los `items` de una
+ * venta) fallaba cuando los datos venían del listado. Las fechas se
+ * conservan como Date.
+ */
+export function sinReactividad<T>(valor: T): T {
+  if (Array.isArray(valor)) return valor.map((v) => sinReactividad(v)) as T;
+  if (valor !== null && typeof valor === 'object') {
+    const crudo = toRaw(valor) as Record<string, unknown>;
+    if (crudo instanceof Date) return new Date(crudo.getTime()) as T;
+    const salida: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(crudo)) salida[k] = sinReactividad(v);
+    return salida as T;
+  }
+  return valor;
+}
+
 export async function restaurarDescarte(d: Descarte): Promise<{ conservado: boolean }> {
-  const datos = d.datos as Record<string, unknown>;
+  // W-P1: los datos se quitan de la reactividad de Vue en profundidad. El
+  // listado los muestra desde un `ref`, así que `d.datos` llega como proxy
+  // reactivo; IndexedDB no puede guardar proxies (structuredClone lanza
+  // DataCloneError) y restaurar una venta (con su `items`) fallaba.
+  const datos = sinReactividad(d.datos) as Record<string, unknown>;
   const restaurada = { ...datos, id: d.registroId };
   const tabla = db.table(d.tabla);
   let conservado = false;
@@ -55,4 +79,71 @@ export async function restaurarDescarte(d: Descarte): Promise<{ conservado: bool
     await db.descartes.delete(d.id as number);
   });
   return { conservado };
+}
+
+/**
+ * Nombre legible por tabla para el listado de descartes (W-P1). Antes
+ * vivía solo en SyncDescartes.vue y le faltaban `turnos` y `fiados`, que
+ * caían al nombre crudo de la tabla. Ahora es compartido: lo usan el
+ * panel WiFi y «Nube y cuenta».
+ */
+export const NOMBRES_TABLAS_DESCARTES: Record<string, string> = {
+  productos: 'Productos',
+  lotes: 'Lotes',
+  ventas: 'Ventas',
+  compras: 'Compras',
+  ajustes: 'Ajustes de stock',
+  arqueos: 'Arqueos',
+  movCaja: 'Movimientos de caja',
+  cierres: 'Cierres de caja',
+  capital: 'Aportes de capital',
+  retiros: 'Retiros',
+  socios: 'Socios',
+  distribuciones: 'Distribuciones',
+  gastos: 'Gastos',
+  pasivos: 'Deudas',
+  auditorias: 'Auditorías',
+  turnos: 'Turnos',
+  fiados: 'Fiados',
+};
+
+/** Tamaño de página del listado de descartes (W-P1: antes `limit(30)` fijo). */
+export const PAGINA_DESCARTES = 20;
+
+export interface PaginaDescartes {
+  /** Descartes restaurables de esta página (los más nuevos primero). */
+  items: Descarte[];
+  /** Quedan más páginas. */
+  hayMas: boolean;
+  /** Cursor para la siguiente página (id del último ítem), o null. */
+  ultimoId: number | null;
+  /** Descartes con motivo 'remoto-invalido': no se restauran (datos que nunca debieron aplicarse). */
+  invalidos: number;
+}
+
+/**
+ * Lista los descartes paginados, los más nuevos primero (W-P1). Antes el
+ * listado era `limit(30)`: a partir del descarte 31 no se veía nada. El
+ * cursor es el id autoincremental (`++id`): estable aunque se restaure o
+ * se borre un descarte entre páginas. Los 'remoto-invalido' no se listan
+ * (no son restaurables) pero se cuentan, para que el aviso de W-E3 no
+ * dependa de abrir el panel WiFi.
+ */
+export async function listarDescartesPagina(
+  opciones: { limite?: number; ultimoId?: number | null } = {}
+): Promise<PaginaDescartes> {
+  const limite = opciones.limite ?? PAGINA_DESCARTES;
+  let coleccion = db.descartes.orderBy('id').reverse();
+  if (opciones.ultimoId !== undefined && opciones.ultimoId !== null) {
+    coleccion = db.descartes.where('id').below(opciones.ultimoId).reverse() as typeof coleccion;
+  }
+  // +1 para saber si hay más página sin otra consulta.
+  const crudos = await coleccion
+    .filter((d) => d.motivo !== 'remoto-invalido')
+    .limit(limite + 1)
+    .toArray();
+  const hayMas = crudos.length > limite;
+  const items = hayMas ? crudos.slice(0, limite) : crudos;
+  const invalidos = await db.descartes.filter((d) => d.motivo === 'remoto-invalido').count();
+  return { items, hayMas, ultimoId: items.length ? (items[items.length - 1].id as number) : null, invalidos };
 }

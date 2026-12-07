@@ -11,6 +11,9 @@
         autocorrect="on"
         autocapitalize="sentences"
       />
+      <div v-if="avisoBusqueda" class="det" style="color: var(--bad); font-size: 0.78rem; padding: 0.4rem">
+        {{ avisoBusqueda }}
+      </div>
       <div v-if="!q" class="det" style="text-align: center; color: var(--mut); font-size: 0.78rem; padding: 0.4rem">
         Escribe para buscar en toda la app · mínimo 2 caracteres
       </div>
@@ -135,6 +138,8 @@ type MiniSearchCtor = new (opts: { fields: string[] }) => {
   search: (q: string, opts: unknown) => { id: string }[];
 };
 const MSCtor = ref<MiniSearchCtor | null>(null);
+/** W-P4: MiniSearch no cargó (la primera vez necesita internet). */
+const avisoBusqueda = ref('');
 
 function crearIndice(fields: string[]) {
   if (!MSCtor.value) return null;
@@ -361,8 +366,18 @@ watch(
         import('minisearch')
           .then((m) => {
             MSCtor.value = m.default as unknown as MiniSearchCtor;
+            avisoBusqueda.value = '';
           })
-          .catch((e) => console.warn('minisearch', e));
+          .catch((e) => {
+            // W-P4: el vendor no está en el precache y sin internet la
+            // importación falla. Antes solo quedaba un console.warn y la
+            // búsqueda perdía lo difuso sin decir por qué (queda la
+            // subcadena, ver idsEncontrados): ahora se avisa. Al reabrir
+            // se reintenta (MSCtor sigue en null).
+            console.warn('minisearch', e);
+            avisoBusqueda.value =
+              'La búsqueda rápida necesita internet la primera vez: mientras tanto busca solo por coincidencia exacta. Conéctate una vez y después funciona sin internet.';
+          });
       }
     }
   },

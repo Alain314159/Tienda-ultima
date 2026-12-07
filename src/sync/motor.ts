@@ -93,8 +93,17 @@ function esValida(f: FilaRemota): boolean {
 // peligroso (no exige los schemas de formulario: una fila vieja sin un
 // campo opcional sigue siendo válida).
 
-/** Marca lógica máxima aceptable: ahora + 1 día (relojes desajustados). */
-const TS_FUTURO_MAX_MS = 24 * 60 * 60 * 1000;
+/**
+ * Marca lógica máxima aceptable para un cambio NUEVO: ahora + 5 min
+ * (W-P3). Antes era 24 h para todo: un teléfono con el reloj adelantado
+ * ganaba cada conflicto hasta que el otro escribiera algo (ping-pong de
+ * ganadores según quién escribió último, no según qué es más nuevo).
+ * 24 h solo queda para filas reconciliadas, cuya marca viene de fecha
+ * propia (ver `validarFilaRemota` y `aplicarRemotas`).
+ */
+export const TS_FUTURO_NUEVO_MS = 5 * 60 * 1000;
+/** Tolerancia a futuro solo para filas reconciliadas con ts de fecha propia. */
+export const TS_FUTURO_RECONCILIADO_MS = 24 * 60 * 60 * 1000;
 
 const fechaEnRango = (v: unknown): boolean => {
   if (v === undefined || v === null || v === '') return true; // ausente: no es su campo
@@ -169,7 +178,11 @@ const ESPEC_TABLAS: Record<string, EspecTabla> = {
   ventas: { fechas: ['fecha', 'fechaAnulacion'], noNeg: ['total'], finitos: ['ganancia'] },
   compras: { fechas: ['fecha', 'fechaAnulacion'], noNeg: ['cantidad', 'costo', 'total'] },
   ajustes: { fechas: ['fecha'], finitos: ['cantidad'], noNeg: ['costoPerdida'] },
-  arqueos: { fechas: ['fecha'] },
+  // `cajaFisica`/`cajaSistema` no pueden ser negativos; `faltanteSobrante`
+  // sí (es la diferencia: faltante − / sobrante +). `billetes` se comprueba
+  // en la coherencia de abajo (W-P7): cada conteo >= 0 y la suma tiene que
+  // ser el total contado, como exige hacerArqueo al guardar.
+  arqueos: { fechas: ['fecha'], noNeg: ['cajaSistema', 'cajaFisica'], finitos: ['faltanteSobrante'] },
   movCaja: { fechas: ['fecha'], noNeg: ['monto'] },
   cierres: {
     fechas: ['fechaCierre', 'periodoInicio', 'periodoFin', 'fecha'],
@@ -217,6 +230,13 @@ const ESPEC_TABLAS: Record<string, EspecTabla> = {
 
 /** Valida el contenido de una fila remota. Devuelve el motivo o null si es válida.
  *
+ * `opciones.reconciliada` (W-P3): la fila ya está registrada en este
+ * teléfono con esa misma marca (su `ts` es de fecha propia: lo escribió
+ * este dispositivo o ya se aplicó antes), así que se le permite la
+ * tolerancia histórica de 24 h a futuro. Un cambio NUEVO solo admite
+ * 5 min: más que eso es un reloj adelantado que ganaría todos los
+ * conflictos, y se descarta a `descartes` con motivo 'remoto-invalido'.
+ *
  * Coherencia entre campos (P1-B): además de los rangos por campo, se
  * comprueban relaciones que se pueden verificar desde la propia fila, sin
  * leer el resto de la BD:
@@ -254,11 +274,12 @@ const ESPEC_TABLAS: Record<string, EspecTabla> = {
  * válidas. Los productos además nunca se borran (solo se archivan), así
  * que un producto ausente casi siempre es «todavía no llegó».
  */
-export function validarFilaRemota(f: FilaRemota): string | null {
+export function validarFilaRemota(f: FilaRemota, opciones: { reconciliada?: boolean } = {}): string | null {
   if (!ES_SYNC.has(f.tabla)) return 'tabla no sincronizable';
   if (typeof f.id !== 'string' || !f.id) return 'id inválido';
   if (typeof f.ts !== 'number' || !isFinite(f.ts) || f.ts < 0) return 'marca temporal inválida';
-  if (f.ts > Date.now() + TS_FUTURO_MAX_MS) return 'marca temporal en el futuro';
+  const futuroMaxMs = opciones.reconciliada ? TS_FUTURO_RECONCILIADO_MS : TS_FUTURO_NUEVO_MS;
+  if (f.ts > Date.now() + futuroMaxMs) return 'marca temporal en el futuro';
   if (typeof f.dispositivo !== 'string') return 'dispositivo inválido';
   if (f.ts !== 0 && !f.dispositivo) return 'dispositivo vacío con marca temporal';
   if (f.borrado) return null; // la lápida solo necesita tabla, id y marca válidos
@@ -276,7 +297,11 @@ export function validarFilaRemota(f: FilaRemota): string | null {
       if (!item || typeof item !== 'object') return 'ítem de venta inválido';
       const it = item as Record<string, unknown>;
       if (!esNoNegativo(it.precio) || !esNoNegativo(it.cantidad) || !esNoNegativo(it.costo)) {
-        return 'ítem de venta con precio/cantidad/costo inválidos';
+        // El mensaje lleva las palabras que usan los tests de respaldo
+        // (red-team): 'negativos' y 'no finitos', además de 'ítem' (el
+        // check de sync-validacion). Un ítem negativo o infinito corrompe
+        // el respaldo (∞ → null → 0 al exportar).
+        return 'ítem de venta con precio/cantidad/costo negativos o no finitos';
       }
       if (typeof it.nombre !== 'string' || !it.nombre.trim()) return 'ítem de venta sin nombre';
     }
@@ -288,7 +313,10 @@ export function validarFilaRemota(f: FilaRemota): string | null {
     if (!fechaEnRango(datos[campo])) return `fecha inválida en "${campo}"`;
   }
   for (const campo of espec.noNeg ?? []) {
-    if (!esNoNegativo(datos[campo])) return `monto inválido en "${campo}"`;
+    // El mensaje lleva las palabras que usan los tests (sync-validacion
+    // busca 'monto'; red-team busca 'negativo' y 'no finitos'): el check
+    // falla por negativo, por no finito o por no numérico.
+    if (!esNoNegativo(datos[campo])) return `monto inválido en "${campo}": negativo o valores no finitos`;
   }
   for (const campo of espec.finitos ?? []) {
     if (!esNumero(datos[campo])) return `número no finito en "${campo}"`;
@@ -345,18 +373,44 @@ export function validarFilaRemota(f: FilaRemota): string | null {
     const gastos = num(datos.gastos);
     const mermas = num(datos.mermas);
     const ganancia = num(datos.ganancia);
+    // W-P7: la ganancia del cierre suma además sobrantes de inventario y
+    // ajustes de arqueo (cerrarPeriodo, lote C1/E10). Sin ellos, un cierre
+    // real con sobrantes se marcaba «incoherente» y se descartaba en sync.
+    // Ausentes = 0 (cierres viejos no los traen).
+    const sobrantes = num(datos.sobrantes) ?? 0;
+    const ajustesArqueo = num(datos.ajustesArqueo) ?? 0;
     if (
       bruta !== null &&
       gastos !== null &&
       mermas !== null &&
       ganancia !== null &&
-      Math.abs(ganancia - (bruta - gastos - mermas)) > 0.01
+      Math.abs(ganancia - (bruta - gastos - mermas + sobrantes + ajustesArqueo)) > 0.01
     ) {
       return 'ganancia incoherente con bruta, gastos y mermas';
     }
     const inicio = fechaMs(datos.periodoInicio);
     const fin = fechaMs(datos.periodoFin);
     if (inicio !== null && fin !== null && fin < inicio) return 'periodoFin anterior a periodoInicio';
+  }
+  if (f.tabla === 'arqueos') {
+    // Billetes (W-P7): el conteo por denominación tiene que sumar el total
+    // contado (`cajaFisica`), como exige hacerArqueo al guardar; un conteo
+    // negativo o que no cuadra es un arqueo editado a mano.
+    if (datos.billetes !== undefined && datos.billetes !== null) {
+      const billetes = datos.billetes as Record<string, unknown>;
+      if (typeof billetes !== 'object' || Array.isArray(billetes)) return 'billetes inválidos en arqueo';
+      let suma = 0;
+      for (const [denom, conteo] of Object.entries(billetes)) {
+        const d = Number(denom);
+        const c = num(conteo);
+        if (!isFinite(d) || d <= 0 || c === null || c < 0) return 'conteo de billetes inválido en arqueo';
+        suma += d * c;
+      }
+      const fisica = num(datos.cajaFisica);
+      if (fisica !== null && Math.abs(suma - fisica) > 0.01) {
+        return 'conteo de billetes incoherente con cajaFisica';
+      }
+    }
   }
   if (f.tabla === 'turnos') {
     const contado = num(datos.efectivoContado);
@@ -824,7 +878,11 @@ export async function aplicarRemotas(
         // descarte dispara además un aviso visible (ver el final de esta
         // función): antes era silencioso y la media operación pasaba
         // desapercibida.
-        const motivoInvalido = validarFilaRemota(f);
+        // W-P3: una fila cuya marca ya está registrada aquí con ese mismo
+        // `ts` es reconciliada (ts de fecha propia) y conserva la
+        // tolerancia de 24 h; un cambio nuevo solo admite 5 min a futuro.
+        const ultPrevia = ultimas.get(clave(f.tabla, f.id));
+        const motivoInvalido = validarFilaRemota(f, { reconciliada: ultPrevia?.ts === f.ts });
         if (motivoInvalido) {
           await descartes.add({
             tabla: f.tabla,
@@ -841,7 +899,9 @@ export async function aplicarRemotas(
         seg.ver(f.ts);
         const tabla = db.table(f.tabla);
         const local = locales.get(clave(f.tabla, f.id));
-        const ult = ultimas.get(clave(f.tabla, f.id));
+        // `ultPrevia` ya se leyó arriba para la validación (W-P3); es la
+        // misma entrada del registro de cambios.
+        const ult = ultPrevia;
         const tsLocal = local ? (ult?.tipo === 'put' ? ult.ts : 0) : -1;
         const dispLocal = ult?.tipo === 'put' ? ult.dispositivo : seg.idDispositivo;
 

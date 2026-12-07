@@ -17,9 +17,20 @@ export interface ImagenQr {
  */
 export const NIVEL_CORRECCION_QR = 'M' as const;
 
+/** El vendor de QR no se pudo cargar (la primera vez necesita internet): distinto de «no hay QR en la imagen». */
+export const ERROR_QR_VENDOR = 'qr-vendor-no-disponible';
+
 /** Dibuja el código en un canvas. Rechaza si el texto no cabe en un QR. */
 export async function qrACanvas(lienzo: HTMLCanvasElement, texto: string): Promise<void> {
-  const { toCanvas } = await import('qrcode');
+  let toCanvas: typeof import('qrcode').toCanvas;
+  try {
+    // La anotación no se puede escribir como tipo importado directo
+    // (el módulo usa `export =`): se infiere de la importación.
+    toCanvas = (await import('qrcode')).toCanvas;
+  } catch {
+    // W-P4: como leerQr, el vendor de dibujo tampoco está en el precache.
+    throw new Error(ERROR_QR_VENDOR);
+  }
   await new Promise<void>((resolver, rechazar) => {
     toCanvas(
       lienzo,
@@ -35,7 +46,15 @@ export async function qrACanvas(lienzo: HTMLCanvasElement, texto: string): Promi
 
 /** Lee el texto de un QR en una imagen, o null si no hay ninguno. */
 export async function leerQr(imagen: ImagenQr): Promise<string | null> {
-  const jsQR = (await import('jsqr')).default;
+  let jsQR: typeof import('jsqr').default;
+  try {
+    jsQR = (await import('jsqr')).default;
+  } catch {
+    // W-P4: el vendor no está en el precache y sin internet la importación
+    // dinámica falla. Antes el escáner reintentaba en silencio para siempre;
+    // ahora el error tiene nombre propio para que la UI avise.
+    throw new Error(ERROR_QR_VENDOR);
+  }
   const leido = jsQR(imagen.data, imagen.width, imagen.height, { inversionAttempts: 'dontInvert' });
   return leido ? leido.data : null;
 }

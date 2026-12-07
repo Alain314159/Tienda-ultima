@@ -559,6 +559,19 @@
               Abrir
             </button>
           </div>
+
+          <!-- W-P6: instalar la app (solo cuando el navegador ofrece el
+               prompt; en la app nativa o ya instalada no hay nada que hacer). -->
+          <div v-if="puedeInstalar && !correInstalada()" class="set-row">
+            <span class="lbl"><icon name="download" :size="18"></icon> Instalar app</span>
+            <button
+              class="btn ghost"
+              style="width: auto; margin: 0; padding: 0.4rem 0.7rem; font-size: 0.75rem"
+              @click="instalar"
+            >
+              Instalar
+            </button>
+          </div>
           <div style="font-size: 0.75rem; color: var(--mut); margin-top: 0.2rem">
             Último cambio y workflows de GitHub.
           </div>
@@ -582,6 +595,7 @@ import { useNotificacionesStore } from '../stores/useNotificacionesStore';
 import { useStorageInfo } from '../composables/useStorageInfo';
 import { validarPinNuevo } from '../services/pin';
 import { establecerClaveSesionPin, olvidarClaveSesionPin } from '../services/claveRespaldo';
+import { puedeInstalar, instalarApp, correInstalada } from '../services/instalacion';
 import { toastMsg } from '../utils/toast';
 import { TOAST } from '../constants';
 
@@ -624,6 +638,12 @@ function cerrar() {
   ui.ajustesSeccion = null;
   elegirExportar.value = false;
   ui.ajustesAbierto = false;
+}
+
+/** W-P6: muestra el diálogo de instalación del navegador. */
+async function instalar(): Promise<void> {
+  const aceptado = await instalarApp();
+  toastMsg(aceptado ? 'Instalando Tienda Pro…' : 'Puedes instalarla cuando quieras desde Ajustes → Acerca');
 }
 
 function exportarElegido(cifrado: boolean) {

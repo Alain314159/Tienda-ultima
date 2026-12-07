@@ -293,6 +293,8 @@ import { useGestos } from './composables/useGestos';
 import { useStorageInfo } from './composables/useStorageInfo';
 import { esErrorCuota } from './services/backupFolder';
 import { Log } from './services/logger';
+import { aplicarActualizacion } from './services/actualizacion';
+import { iniciarCapturaInstalacion } from './services/instalacion';
 import { ir as irA } from './utils/navegacion';
 import { TOAST } from './constants';
 import { toastMsg } from './utils/toast';
@@ -404,17 +406,12 @@ function posponerUpdate() {
 }
 
 function aplicarUpdate() {
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker
-      .getRegistration()
-      .then((reg) => {
-        if (reg && reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
-        setTimeout(() => location.reload(), 500);
-      })
-      .catch(() => location.reload());
-  } else {
-    location.reload();
-  }
+  // W-P5: recargar en `controllerchange` (tope 3 s), no a los 500 ms fijos:
+  // con CPU lenta la recarga servía la versión vieja y el banner desaparecía.
+  void aplicarActualizacion({
+    serviceWorker: 'serviceWorker' in navigator ? navigator.serviceWorker : null,
+    recargar: () => location.reload(),
+  });
 }
 
 // ===== WATCHERS GLOBALES =====
@@ -726,6 +723,10 @@ const _onVisibility = () => {
 
 onMounted(() => {
   inicializar();
+
+  // W-P6: capturar `beforeinstallprompt` desde el arranque (hay que
+  // escucharlo antes de que el navegador decida mostrar su propio prompt).
+  iniciarCapturaInstalacion();
 
   window.addEventListener('pwa:update', _onPwaUpdate);
   // Flush al cerrar/cambiar de visibilidad (evita perder carrito por debounce)

@@ -9,9 +9,13 @@
  */
 import { nextTick, ref } from 'vue';
 import type { Ref } from 'vue';
-import { leerQr } from '../../sync/qr';
+import { leerQr, ERROR_QR_VENDOR } from '../../sync/qr';
 import { esCodigoEnlace, limpiarCodigo } from '../../sync/codigo';
 import { toastMsg } from '../../utils/toast';
+
+/** Mensaje cuando el lector QR no se pudo cargar (la primera vez necesita internet). */
+export const MENSAJE_QR_SIN_INTERNET =
+  'El lector de códigos QR necesita internet la primera vez: conéctate una vez y después funciona sin internet. Mientras tanto puedes pegar el código.';
 
 export function useEscanerQr(opts: {
   video: Ref<HTMLVideoElement | null>;
@@ -21,8 +25,10 @@ export function useEscanerQr(opts: {
   tipoEsperado: () => 'respuesta' | 'oferta';
   alDetectar: (codigo: string) => void;
   alFalloCamara: (mensaje: string, e: unknown) => void;
+  /** El vendor jsQR no se pudo cargar (W-P4): no hay bucle que reintentar. */
+  alLectorNoDisponible?: (mensaje: string) => void;
 }) {
-  const { video, lienzo, estaEscaneando, tipoEsperado, alDetectar, alFalloCamara } = opts;
+  const { video, lienzo, estaEscaneando, tipoEsperado, alDetectar, alFalloCamara, alLectorNoDisponible } = opts;
   /** La cámara trasera tiene linterna y se puede encender. */
   const linternaDisponible = ref(false);
   const linterna = ref(false);
@@ -113,7 +119,16 @@ export function useEscanerQr(opts: {
           alDetectar(codigo);
         } else if (estaEscaneando()) temporizador = setTimeout(bucle, 250);
       })
-      .catch(() => {
+      .catch((e) => {
+        // W-P4: si el vendor no cargó (primera vez sin internet), reintentar
+        // cada 300 ms para siempre no lo arregla: se avisa una vez y se para
+        // el bucle (queda «Pegar el código»). Cualquier otro error de lectura
+        // sigue reintentando como antes.
+        if (e instanceof Error && e.message === ERROR_QR_VENDOR) {
+          detenerCamara();
+          if (alLectorNoDisponible) alLectorNoDisponible(MENSAJE_QR_SIN_INTERNET);
+          return;
+        }
         if (estaEscaneando()) temporizador = setTimeout(bucle, 300);
       });
   }

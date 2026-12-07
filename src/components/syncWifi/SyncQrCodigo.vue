@@ -5,20 +5,26 @@
  * no cabe en un QR, avisa que se copie y se pegue en su lugar.
  */
 import { onMounted, ref, watch } from 'vue';
-import { qrACanvas } from '../../sync/qr';
+import { qrACanvas, ERROR_QR_VENDOR } from '../../sync/qr';
 
 const props = defineProps<{ codigo: string }>();
 
 const lienzoQr = ref<HTMLCanvasElement | null>(null);
 const codigoDibujado = ref(false);
+/** W-P4: el vendor de QR no cargó (la primera vez necesita internet). */
+const vendorNoDisponible = ref(false);
 
 async function dibujar(): Promise<void> {
   const c = lienzoQr.value;
   if (!c || !props.codigo) return;
-  codigoDibujado.value = await qrACanvas(c, props.codigo).then(
-    () => true,
-    () => false
-  );
+  try {
+    await qrACanvas(c, props.codigo);
+    codigoDibujado.value = true;
+    vendorNoDisponible.value = false;
+  } catch (e) {
+    codigoDibujado.value = false;
+    vendorNoDisponible.value = e instanceof Error && e.message === ERROR_QR_VENDOR;
+  }
 }
 
 onMounted(dibujar);
@@ -29,7 +35,11 @@ defineExpose({ codigoDibujado });
 
 <template>
   <canvas v-show="codigoDibujado" ref="lienzoQr" class="sync-qr" />
-  <p v-if="!codigoDibujado" class="sync-aviso">
+  <p v-if="!codigoDibujado && vendorNoDisponible" class="sync-aviso">
+    El código QR necesita internet la primera vez: conéctate una vez y después funciona sin internet. Mientras tanto usa
+    «Copiar código» y pégalo en el otro teléfono.
+  </p>
+  <p v-else-if="!codigoDibujado" class="sync-aviso">
     El código no cabe en un QR: usa «Copiar código» y pégalo en el otro teléfono.
   </p>
 </template>

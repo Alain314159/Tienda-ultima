@@ -1,36 +1,28 @@
 <script setup lang="ts">
 /**
- * Versiones descartadas tras sincronizar (SyncWifi, fase 'listo'): las
- * versiones más antiguas que perdieron contra el otro teléfono, con la
- * opción de volver a ponerlas. Restaurar una versión es una escritura
- * local: su entrada en `cambios` nace en la misma transacción que la fila
- * (P1-1), para que viaje.
+ * Versiones descartadas tras sincronizar (SyncWifi, fase 'listo', y «Nube y
+ * cuenta»): las versiones más antiguas que perdieron contra el otro
+ * teléfono o la nube, con la opción de volver a ponerlas. Restaurar una
+ * versión es una escritura local: su entrada en `cambios` nace en la misma
+ * transacción que la fila (P1-1), para que viaje.
+ *
+ * W-P1: el listado es paginado (antes solo las 30 últimas) y se comparte
+ * entre el panel WiFi y «Nube y cuenta»: el padre carga las páginas con
+ * `listarDescartesPagina` y aquí solo se muestran, con «Mostrar más».
  */
 import { recargarTodoStores } from '../../stores/recarga';
 import { toastMsg } from '../../utils/toast';
-import { restaurarDescarte } from '../../sync/descartes';
+import { restaurarDescarte, NOMBRES_TABLAS_DESCARTES } from '../../sync/descartes';
 import type { Descarte } from '../../sync/tipos';
 
-defineProps<{ descartes: Descarte[] }>();
-const emit = defineEmits<{ (e: 'restaurado'): void }>();
-
-const NOMBRES_TABLAS: Record<string, string> = {
-  productos: 'Productos',
-  lotes: 'Lotes',
-  ventas: 'Ventas',
-  compras: 'Compras',
-  ajustes: 'Ajustes de stock',
-  arqueos: 'Arqueos',
-  movCaja: 'Movimientos de caja',
-  cierres: 'Cierres de caja',
-  capital: 'Aportes de capital',
-  retiros: 'Retiros',
-  socios: 'Socios',
-  distribuciones: 'Distribuciones',
-  gastos: 'Gastos',
-  pasivos: 'Deudas',
-  auditorias: 'Auditorías',
-};
+defineProps<{
+  descartes: Descarte[];
+  /** Quedan más páginas por cargar. */
+  hayMas?: boolean;
+  /** Descartes 'remoto-invalido' (no restaurables): se cuentan, no se listan. */
+  invalidos?: number;
+}>();
+const emit = defineEmits<{ (e: 'restaurado'): void; (e: 'mas'): void }>();
 
 async function restaurar(d: Descarte): Promise<void> {
   // W-M4: restaurarDescarte conserva la versión reemplazada como
@@ -43,11 +35,15 @@ async function restaurar(d: Descarte): Promise<void> {
 </script>
 
 <template>
-  <template v-if="descartes.length">
+  <template v-if="descartes.length || invalidos">
     <p class="sync-paso">Versiones más antiguas que perdieron. Puedes volver a ponerlas:</p>
+    <p v-if="invalidos" class="sync-paso sync-aviso">
+      Además hay {{ invalidos }} {{ invalidos === 1 ? 'versión descartada' : 'versiones descartadas' }} por inválida(s)
+      que no se {{ invalidos === 1 ? 'puede' : 'pueden' }} restaurar (datos que nunca debieron aplicarse).
+    </p>
     <div v-for="d in descartes" :key="d.id" class="sync-descarte">
       <span>
-        {{ NOMBRES_TABLAS[d.tabla] ?? d.tabla }} · {{ new Date(d.ts).toLocaleString() }} ·
+        {{ NOMBRES_TABLAS_DESCARTES[d.tabla] ?? d.tabla }} · {{ new Date(d.ts).toLocaleString() }} ·
         {{
           d.motivo === 'borrado-remoto'
             ? 'se borró en el otro teléfono'
@@ -58,6 +54,7 @@ async function restaurar(d: Descarte): Promise<void> {
       </span>
       <button type="button" @click="restaurar(d)">Restaurar</button>
     </div>
+    <button v-if="hayMas" type="button" class="sync-mas" @click="emit('mas')">Mostrar más</button>
   </template>
 </template>
 
@@ -66,6 +63,10 @@ async function restaurar(d: Descarte): Promise<void> {
   margin: 0;
   font-size: 0.95rem;
   line-height: 1.5;
+}
+
+.sync-aviso {
+  color: var(--bad);
 }
 
 .sync-descarte {
@@ -82,6 +83,18 @@ async function restaurar(d: Descarte): Promise<void> {
   padding: 6px 10px;
   color: var(--txt);
   white-space: nowrap;
+  cursor: pointer;
+  background: transparent;
+  border: 1px solid var(--brd);
+  border-radius: var(--r-sm);
+}
+
+/* Botón propio (las clases .sync-boton viven en SyncWifi.vue y su scoped no llega aquí). */
+.sync-mas {
+  width: 100%;
+  padding: 8px 10px;
+  margin-top: 8px;
+  color: var(--txt);
   cursor: pointer;
   background: transparent;
   border: 1px solid var(--brd);

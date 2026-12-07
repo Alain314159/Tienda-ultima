@@ -14,14 +14,17 @@
  * compartió por un canal inseguro, la vía por código no es segura y hay
  * que preferir el QR. La app lo avisa en las fases 'sala' y 'unirse'.
  */
-import { ref, onBeforeUnmount } from 'vue';
+import { ref, watch, onBeforeUnmount } from 'vue';
 import { db, seguimiento } from '../db';
 import { recargarTodoStores } from '../stores/recarga';
+import { useNubeStore } from '../stores/useNubeStore';
 import { toastMsg } from '../utils/toast';
 import { TOAST } from '../constants';
 import { esCodigoEnlace, limpiarCodigo } from '../sync/codigo';
 import { sincronizarPorCanal } from '../sync/enlace';
 import { canalSenalWifi } from '../sync/nube';
+import { listarDescartesPagina } from '../sync/descartes';
+import { fallosAuth, fijarFallosAuth, limpiarFallosAuth, vidaSalaMs } from '../sync/fallosAuth';
 import {
   aceptarOferta,
   aceptarRespuesta,
@@ -40,7 +43,7 @@ import { useEscanerQr } from './syncWifi/useEscanerQr';
 
 defineOptions({ name: 'SyncWifi' });
 
-defineProps({ abierto: Boolean });
+const props = defineProps({ abierto: Boolean });
 const emit = defineEmits(['cerrar']);
 
 type Fase =
@@ -81,6 +84,12 @@ const camaraFallida = ref(false);
 const progreso = ref<ProgresoSync>({ fase: 'conectando', enviadas: 0, porEnviar: 0, recibidas: 0, porRecibir: 0 });
 const resultado = ref({ enviado: 0, aplicados: 0, descartes: 0, avisos: [] as string[] });
 const descartes = ref<Descarte[]>([]);
+/** La pausa de sync tras restaurar un respaldo también vale para WiFi (W-P2): se lee del store compartido. */
+const nube = useNubeStore();
+/** Paginación de descartes (W-P1): cursor del último ítem cargado. */
+const hayMasDescartes = ref(false);
+const invalidosDescartes = ref(0);
+let ultimoIdDescartes: number | null = null;
 const video = ref<HTMLVideoElement | null>(null);
 const lienzo = ref<HTMLCanvasElement | null>(null);
 /** Instancia del QR visible (fases 'sala'/'codigo'): expone si se dibujó. */
@@ -99,7 +108,18 @@ const { linterna, linternaDisponible, abrirCamara, detenerCamara, alternarLinter
   tipoEsperado: () => (rol.value === 'creador' ? 'respuesta' : 'oferta'),
   alDetectar: (codigo) => void alDetectar(codigo),
   alFalloCamara: (mensaje, e) => fallo(mensaje, e, true),
+  // W-P4: el lector QR no cargó (primera vez sin internet): avisar y no
+  // reintentar en silencio para siempre.
+  alLectorNoDisponible: (mensaje) => fallo(mensaje, null),
 });
+
+/** Al abrir el panel se refresca si la sync está en pausa (W-P2). */
+watch(
+  () => props.abierto,
+  (abierto) => {
+    if (abierto) void nube.cargarUltimaSync();
+  }
+);
 
 function reiniciar(): void {
   intento++;
@@ -169,7 +189,11 @@ async function esperarSala(): Promise<void> {
       return;
     }
     abortSala = new AbortController();
-    await esperarUnionPorSenal(enlaceActual, senal, { abortar: abortSala.signal });
+    // W-P9: tras varios fallos la sala vive menos (2 min en vez de 5).
+    await esperarUnionPorSenal(enlaceActual, senal, {
+      abortar: abortSala.signal,
+      esperaMs: vidaSalaMs(codigoCreador.value),
+    });
     if (actual !== intento || !enlace) return;
     if (fase.value === 'sincronizando' || fase.value === 'listo') return;
     await conectar();
@@ -179,8 +203,11 @@ async function esperarSala(): Promise<void> {
     if (mensaje === 'cancelado') return;
     if (fase.value !== 'sala') return;
     if (mensaje === 'sala-tiempo-agotado') {
+      const minutos = Math.round(vidaSalaMs(codigoCreador.value) / 60000);
       avisoSala.value =
-        'Pasaron 5 minutos sin que nadie se uniera con el código. El código QR de abajo sigue funcionando, o crea el enlace de nuevo para obtener otro código.';
+        'Pasaron ' +
+        minutos +
+        ' minutos sin que nadie se uniera con el código. El código QR de abajo sigue funcionando, o crea el enlace de nuevo para obtener otro código.';
       return;
     }
     avisoSala.value =
@@ -315,18 +342,51 @@ async function conectarPegado(): Promise<void> {
   await alDetectar(codigo);
 }
 
-/** Lee los descartes que se pueden restaurar (los remotos inválidos no). */
+/** Lee los descartes que se pueden restaurar, paginados (W-P1). */
 async function cargarDescartes(): Promise<void> {
   // Las filas remotas inválidas van a `descartes` con motivo
   // 'remoto-invalido', pero no se ofrecen para restaurar: son datos
-  // que nunca debieron aplicarse.
-  descartes.value = (await db.descartes.orderBy('id').reverse().limit(30).toArray()).filter(
-    (d) => d.motivo !== 'remoto-invalido'
-  );
+  // que nunca debieron aplicarse. El filtro vive en listarDescartesPagina.
+  ultimoIdDescartes = null;
+  const pagina = await listarDescartesPagina();
+  descartes.value = pagina.items;
+  hayMasDescartes.value = pagina.hayMas;
+  invalidosDescartes.value = pagina.invalidos;
+  ultimoIdDescartes = pagina.ultimoId;
+}
+
+/** Carga la siguiente página de descartes (botón «Mostrar más»). */
+async function cargarMasDescartes(): Promise<void> {
+  if (!hayMasDescartes.value) return;
+  const pagina = await listarDescartesPagina({ ultimoId: ultimoIdDescartes });
+  descartes.value = [...descartes.value, ...pagina.items];
+  hayMasDescartes.value = pagina.hayMas;
+  invalidosDescartes.value = pagina.invalidos;
+  ultimoIdDescartes = pagina.ultimoId;
+}
+
+/** Reanuda la sync tras la pausa por restaurar un respaldo (W-P2: mismo botón que en nube). */
+async function reanudarSyncWifi(): Promise<void> {
+  try {
+    await nube.reanudarSyncFondo();
+    toastMsg('Sincronización reanudada');
+  } catch (e) {
+    fallo('No se pudo reanudar la sincronización.', e);
+  }
 }
 
 async function conectar(): Promise<void> {
   if (!enlace) return;
+  // W-P2: la pausa tras restaurar un respaldo vale también para WiFi. Sin
+  // este guarda, un sync WiFi justo después borraba los datos nuevos del
+  // otro teléfono: lo restaurado gana los conflictos con `ts` fresco.
+  if (nube.syncPausada) {
+    toastMsg(
+      'La sincronización está en pausa desde que restauraste un respaldo. Reanúdala antes de sincronizar por WiFi.',
+      TOAST.WARN
+    );
+    return;
+  }
   const actual = ++intento;
   // Quien se unió por QR sigue mostrando su código hasta que el otro lo
   // escanee; quien se unió por código y el creador ven el progreso.
@@ -338,7 +398,17 @@ async function conectar(): Promise<void> {
       esperaConexionMs: 300_000,
       // Autenticación de emparejamiento (1.7): el creador verifica el código
       // que muestra; quien se une envía el que escribió. Sin código no hay sync.
-      auth: rol.value === 'creador' ? { esperado: codigoCreador.value } : { enviar: codigoEmparejamiento.value.trim() },
+      // W-P9: el creador trae los fallos acumulados de sesiones anteriores
+      // de esta sala y persiste cada fallo nuevo: abrir otra sesión no
+      // resetea el freno.
+      auth:
+        rol.value === 'creador'
+          ? {
+              esperado: codigoCreador.value,
+              fallosPrevios: fallosAuth(codigoCreador.value),
+              alFalloAuth: (n) => fijarFallosAuth(codigoCreador.value, n),
+            }
+          : { enviar: codigoEmparejamiento.value.trim() },
       enProgreso: (p) => {
         if (actual !== intento) return;
         progreso.value = p;
@@ -347,6 +417,8 @@ async function conectar(): Promise<void> {
     });
     if (actual !== intento) return;
     resultado.value = { enviado: r.enviado, aplicados: r.aplicados, descartes: r.descartes, avisos: r.avisos ?? [] };
+    // Emparejamiento correcto: los fallos acumulados de este código ya no cuentan.
+    if (creador) limpiarFallosAuth(codigoCreador.value);
     await cargarDescartes();
     await recargarTodoStores();
     toastMsg(`Teléfonos sincronizados: ${r.aplicados} cambios recibidos`);
@@ -426,6 +498,16 @@ onBeforeUnmount(() => {
         Une este teléfono con otro que tenga la misma app en la misma red WiFi. El teléfono que crea el enlace muestra
         un código de 6 dígitos y el otro solo tiene que escribirlo; sin internet, se usa el código QR.
       </p>
+
+      <!-- W-P2: la pausa tras restaurar un respaldo vale también para WiFi
+           (mismo aviso + botón de reanudar que en nube). -->
+      <template v-if="nube.syncPausada">
+        <p class="sync-aviso">
+          La sincronización está en pausa desde que restauraste un respaldo: nada se sube ni se baja. Revisa los datos y
+          reanúdala cuando estés seguro.
+        </p>
+        <button class="sync-boton" type="button" @click="reanudarSyncWifi">Reanudar sincronización</button>
+      </template>
 
       <template v-if="fase === 'inicio'">
         <button class="sync-boton" type="button" @click="iniciarCreador">Este teléfono crea el enlace</button>
@@ -568,7 +650,13 @@ onBeforeUnmount(() => {
         <ul v-if="resultado.avisos.length" class="sync-lista">
           <li v-for="(a, i) in resultado.avisos" :key="i" class="sync-aviso">{{ a }}</li>
         </ul>
-        <SyncDescartes :descartes="descartes" @restaurado="cargarDescartes" />
+        <SyncDescartes
+          :descartes="descartes"
+          :hay-mas="hayMasDescartes"
+          :invalidos="invalidosDescartes"
+          @restaurado="cargarDescartes"
+          @mas="cargarMasDescartes"
+        />
         <button class="sync-boton" type="button" @click="cerrar">Listo</button>
       </template>
 

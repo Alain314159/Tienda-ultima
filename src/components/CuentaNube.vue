@@ -11,7 +11,7 @@
  * PIN de entrada, un toque accidental en el botón rojo vaciaba la IndexedDB
  * del teléfono sin más barrera.
  */
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { db, seguimiento } from '../db';
 import { recargarTodoStores } from '../stores/recarga';
 import { useNubeStore } from '../stores/useNubeStore';
@@ -20,10 +20,13 @@ import { toastMsg } from '../utils/toast';
 import { TOAST } from '../constants';
 import { Log } from '../services/logger';
 import { alVolverDeGoogle, salirDeNube, sesionNube, entrarConGoogle, googleListo } from '../sync/nube';
+import { listarDescartesPagina } from '../sync/descartes';
+import type { Descarte } from '../sync/tipos';
+import SyncDescartes from './syncWifi/SyncDescartes.vue';
 
 defineOptions({ name: 'CuentaNube' });
 
-defineProps({ abierto: Boolean });
+const props = defineProps({ abierto: Boolean });
 defineEmits(['cerrar']);
 
 // La sesión y el estado de sync viven en el store compartido para que el
@@ -57,6 +60,41 @@ async function reanudar(): Promise<void> {
 }
 
 const textoUltima = computed(() => (ultima.value ? ultima.value.toLocaleTimeString() : 'aún no'));
+
+/**
+ * Descartes (W-P1): las versiones que perdieron en la sync de nube o de
+ * WiFi, con restaurar, paginadas. Antes solo se veían entrando a
+ * «Compartir por WiFi» y solo las 30 últimas.
+ */
+const descartes = ref<Descarte[]>([]);
+const hayMasDescartes = ref(false);
+const invalidosDescartes = ref(0);
+let ultimoIdDescartes: number | null = null;
+
+async function cargarDescartes(): Promise<void> {
+  ultimoIdDescartes = null;
+  const pagina = await listarDescartesPagina();
+  descartes.value = pagina.items;
+  hayMasDescartes.value = pagina.hayMas;
+  invalidosDescartes.value = pagina.invalidos;
+  ultimoIdDescartes = pagina.ultimoId;
+}
+
+async function cargarMasDescartes(): Promise<void> {
+  if (!hayMasDescartes.value) return;
+  const pagina = await listarDescartesPagina({ ultimoId: ultimoIdDescartes });
+  descartes.value = [...descartes.value, ...pagina.items];
+  hayMasDescartes.value = pagina.hayMas;
+  invalidosDescartes.value = pagina.invalidos;
+  ultimoIdDescartes = pagina.ultimoId;
+}
+
+watch(
+  () => props.abierto,
+  (abierto) => {
+    if (abierto) void cargarDescartes();
+  }
+);
 
 /** Una vuelta de sincronización manual. Silenciosa salvo si hay novedades o falla. */
 async function sincronizar(): Promise<void> {
@@ -149,6 +187,7 @@ let quitarEnlace: (() => void) | undefined;
 
 onMounted(async () => {
   await nube.cargarUltimaSync();
+  await cargarDescartes();
   // App.vue ya restaura la sesión al arrancar; si el panel se abre antes
   // de que termine (o la sesión quedó pendiente por falta de red), se
   // intenta aquí para no mostrar «Sin sesión» con una sesión guardada.
@@ -197,6 +236,7 @@ onBeforeUnmount(() => {
         </p>
         <p class="nube-texto">La sincronización es automática. Última: {{ textoUltima }}.</p>
         <p v-if="resumen" class="nube-texto">{{ resumen }}</p>
+        <p v-if="nube.avisoReloj" class="nube-aviso">{{ nube.avisoReloj }}</p>
         <template v-if="nube.syncPausada">
           <p class="nube-aviso">
             La sincronización está en pausa desde que restauraste un respaldo: nada se sube ni se baja. Revisa los datos
@@ -241,6 +281,18 @@ onBeforeUnmount(() => {
         </button>
       </template>
 
+      <!-- W-P1: versiones que perdieron en la sync (nube o WiFi), con restaurar. -->
+      <section v-if="descartes.length || invalidosDescartes" class="nube-descartes">
+        <h3>Versiones que perdieron al sincronizar</h3>
+        <SyncDescartes
+          :descartes="descartes"
+          :hay-mas="hayMasDescartes"
+          :invalidos="invalidosDescartes"
+          @restaurado="cargarDescartes"
+          @mas="cargarMasDescartes"
+        />
+      </section>
+
       <p v-if="aviso" class="nube-aviso">{{ aviso }}</p>
     </div>
   </div>
@@ -277,6 +329,17 @@ onBeforeUnmount(() => {
 .nube-cab h2 {
   margin: 0;
   font-size: 1.15rem;
+}
+
+/* W-P1: listado de descartes dentro de «Nube y cuenta». */
+.nube-descartes {
+  padding-top: 12px;
+  border-top: 1px solid var(--brd);
+}
+
+.nube-descartes h3 {
+  margin: 0 0 8px;
+  font-size: 1rem;
 }
 
 .nube-cerrar {

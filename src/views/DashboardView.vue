@@ -302,8 +302,26 @@ const cfg = configStore.cfg;
 const isDark = computed(() => configStore.tema === 'dark');
 
 // ===== GRÁFICOS (vue-chartjs declarativo, chunks diferidos) =====
-const ChartVentas = defineAsyncComponent(() => import('../components/charts/ChartVentas.vue'));
-const ChartProductos = defineAsyncComponent(() => import('../components/charts/ChartProductos.vue'));
+// W-P4: el vendor de gráficos no está en el precache y la primera vez sin
+// internet la importación dinámica falla. Antes el gráfico quedaba en
+// blanco sin mensaje (defineAsyncComponent sin errorComponent); ahora hay
+// aviso claro, con el mismo patrón del PDF («la primera vez necesita
+// internet»). Los componentes de aviso viven en charts/graficoAviso.ts.
+import { GraficoAviso } from '../components/charts/graficoAviso';
+const ChartVentas = defineAsyncComponent({
+  loader: () => import('../components/charts/ChartVentas.vue'),
+  loadingComponent: GraficoAviso,
+  errorComponent: GraficoAviso,
+  delay: 200,
+  timeout: 30000,
+});
+const ChartProductos = defineAsyncComponent({
+  loader: () => import('../components/charts/ChartProductos.vue'),
+  loadingComponent: GraficoAviso,
+  errorComponent: GraficoAviso,
+  delay: 200,
+  timeout: 30000,
+});
 const { setGraficoVista, setGraficoProdTipo, setGraficoProdPeriodo } = useGraficos();
 
 // ===== COMPARACIÓN CON EL PERÍODO ANTERIOR (#16) =====

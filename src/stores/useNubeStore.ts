@@ -23,6 +23,7 @@ import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
 import { clienteNubeDe, haySesionNubeGuardada, restaurarSesionNube, sincronizarNube, supabase } from '../sync/nube';
 import { hayConectividadReal } from '../sync/conectividad';
+import { medirDesfaseReloj, avisoDesfaseReloj } from '../sync/reloj';
 import type { ClienteNube } from '../sync/nube';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { recargarTodoStores } from './recarga';
@@ -77,6 +78,18 @@ export const useNubeStore = defineStore('nube', () => {
    * sube ni se baja hasta que el usuario la reanude desde «Nube y cuenta».
    */
   const syncPausada = ref(false);
+  /**
+   * Desfase del reloj local contra el servidor en ms (W-P3): positivo = el
+   * reloj local va atrasado. null = aún no medido (sin sesión o sin red).
+   * Se mide como mucho una vez cada 30 min para no gastar un RPC por vuelta.
+   */
+  const desfaseRelojMs = ref<number | null>(null);
+  /** Aviso para «Nube y cuenta» cuando el reloj difiere demasiado del servidor. */
+  const avisoReloj = computed(() => (desfaseRelojMs.value === null ? null : avisoDesfaseReloj(desfaseRelojMs.value)));
+  /** Cuándo se midió el desfase por última vez (tope de 30 min entre medidas). */
+  let ultimaMedidaRelojMs = 0;
+  /** Solo tests: reinicia el tope de medida del reloj. */
+  const MEDIDA_RELOJ_CADA_MS = 30 * 60 * 1000;
 
   const estado = computed<EstadoSync>(() => {
     if (sincronizando.value) return 'sincronizando';
@@ -201,6 +214,8 @@ export const useNubeStore = defineStore('nube', () => {
       const r = await sincronizarNube({ db, seg: seguimiento }, cliente);
       if (r.tablas.length) await recargarTodoStores();
       await marcarExito();
+      // W-P3: con la vuelta ya hecha y conexión confirmada, medir el reloj.
+      void medirRelojSiToca();
       ultimoResumen.value = `${r.enviado} enviados · ${r.aplicados} recibidos${r.descartes ? ` · ${r.descartes} guardados en versiones que perdieron` : ''}${r.avisos.length ? ` · ${r.avisos.length} ${r.avisos.length === 1 ? 'aviso' : 'avisos'} de sincronización` : ''}`;
       // W-E2/W-E3: los avisos del motor no pueden quedarse solo en el
       // resumen del panel (que está cerrado): toast visible con el
@@ -230,6 +245,28 @@ export const useNubeStore = defineStore('nube', () => {
         );
       }
       return false;
+    }
+  }
+
+  /**
+   * Mide el desfase del reloj contra el servidor (W-P3), como mucho una
+   * vez cada 30 min y solo con conexión real confirmada (el que llama ya
+   * pasó el latido). El aviso por toast sale solo al pasar de «reloj bien»
+   * a «reloj mal»: si el reloj sigue mal, el aviso vive en el panel
+   * (`avisoReloj`) sin spamear cada media hora.
+   */
+  async function medirRelojSiToca(clienteSupabase?: SupabaseClient): Promise<void> {
+    if (Date.now() - ultimaMedidaRelojMs < MEDIDA_RELOJ_CADA_MS) return;
+    ultimaMedidaRelojMs = Date.now();
+    try {
+      const medida = await medirDesfaseReloj(clienteSupabase);
+      if (!medida) return;
+      const antes = desfaseRelojMs.value;
+      desfaseRelojMs.value = medida.desfaseMs;
+      const aviso = avisoDesfaseReloj(medida.desfaseMs);
+      if (aviso && (antes === null || !avisoDesfaseReloj(antes))) toastMsg(aviso, TOAST.WARN);
+    } catch (e) {
+      Log.warn('nube: no se pudo medir el desfase del reloj', e);
     }
   }
 
@@ -290,6 +327,8 @@ export const useNubeStore = defineStore('nube', () => {
         Log.warn('nube: sin conexión real (latido): la vuelta de fondo espera al próximo tick');
         return 'sin-nada';
       }
+      // W-P3: hay conexión real: medir el desfase del reloj (tope 30 min).
+      void medirRelojSiToca(clienteSupabaseFondo);
       if (!sesionCorreo.value) {
         const estadoSesion = await restaurarSesion(clienteSupabaseFondo);
         if (estadoSesion !== 'ok') return 'sin-nada';
@@ -367,6 +406,9 @@ export const useNubeStore = defineStore('nube', () => {
     ultimoError,
     ultimoResumen,
     syncPausada,
+    desfaseRelojMs,
+    avisoReloj,
+    medirRelojSiToca,
     estado,
     cargarUltimaSync,
     setSesion,

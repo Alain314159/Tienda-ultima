@@ -6,10 +6,10 @@
 
 Un respaldo es una copia de todos los datos de la tienda que puedes guardar fuera de la app y restaurar después. Hay tres mecanismos, de más automático a más manual:
 
-| Mecanismo | Cuándo se hace | Dónde queda |
-| --- | --- | --- |
-| **Autosave** | Solo, cada 10 operaciones, al salir de la app y al arrancar | Carpeta local de respaldos del teléfono, **cifrada** |
-| **Exportar respaldo** | Cuando tú lo pides, en Ajustes → Datos y seguridad | Archivo `.json` que tú guardas donde quieras; al tocarlo eliges **Cifrado (recomendado)** o **Sin cifrar** |
+| Mecanismo             | Cuándo se hace                                              | Dónde queda                                                                                                |
+| --------------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| **Autosave**          | Solo, cada 10 operaciones, al salir de la app y al arrancar | Carpeta local de respaldos del teléfono, **cifrada**                                                       |
+| **Exportar respaldo** | Cuando tú lo pides, en Ajustes → Datos y seguridad          | Archivo `.json` que tú guardas donde quieras; al tocarlo eliges **Cifrado (recomendado)** o **Sin cifrar** |
 
 Además, la app avisa si pasan más de 7 días (configurable en Ajustes) sin respaldo, exportación o sincronización, siempre que haya datos que perder.
 
@@ -18,6 +18,7 @@ Además, la app avisa si pasan más de 7 días (configurable en Ajustes) sin res
 El autosave guarda una copia local sin que tengas que hacer nada:
 
 - Se dispara **cada 10 operaciones** (ventas, compras, gastos…), **al salir de la app** o pasar a segundo plano, y **al arrancar** si hubo cambios desde el último respaldo.
+- **El guardado al salir es best-effort, no garantizado:** el navegador no espera trabajo asíncrono al cerrar la página y el sistema puede suspender la app en fondo antes de que termine la escritura. Al salir, la app deja una marca síncrona de «respaldo pendiente» y lo completa al arrancar (`verificarAlArrancar`). La pérdida máxima es las últimas <10 operaciones si el apagón llega justo al salir; el disparo de cada 10 operaciones es el que protege de verdad.
 - Solo guarda si los datos **cambiaron** desde el último autosave (compara un hash del contenido), para no gastar batería ni almacenamiento.
 - Guarda las copias en una carpeta local y **rota hasta 30**: cuando hay más de 30, borra las más antiguas.
 - En Android, el autosave usa la carpeta `Documents/backups/` (visible desde el explorador de archivos); en web, descarga el archivo.
@@ -39,10 +40,10 @@ En Android, la exportación usa el diálogo de compartir/guardar del sistema; en
 
 ## Qué incluye un respaldo
 
-El formato de respaldo es la **versión 11** e incluye:
+El formato de respaldo es la **versión 16** e incluye:
 
 - Configuración de la app (`cfg`): nombre de la tienda, tema, umbrales, etc.
-- **Todas las tablas de datos:** productos, lotes, ventas, compras, ajustes, arqueos, movCaja, cierres, capital, retiros, socios, distribuciones, gastos, **pasivos** y **auditorías**.
+- **Todas las tablas de datos:** productos, lotes, ventas, compras, ajustes, arqueos, movCaja, cierres, capital, retiros, socios, distribuciones, gastos, **pasivos**, **auditorías**, turnos, fiados, clientes y devoluciones.
 - Los **asientos** del libro diario se exportan vacíos a propósito: al restaurar, la app los **reconstruye** desde las tablas fuente y quedan igual que antes.
 
 Lo que **no** incluye (y por qué):

@@ -131,21 +131,6 @@ describe('motor de sincronización', () => {
     expect((await B.productos.get('p2')).nombre).toBe('Dos editado');
   });
 
-  it('una edición local hecha después de recibir un cambio del futuro lo gana', async () => {
-    const futuro = Date.now() + 86_400_000;
-    await B.productos.put({ id: 'f1', nombre: 'Antes' });
-    const res = await aplicarRemotas(
-      ctxB,
-      [{ tabla: 'productos', id: 'f1', datos: { nombre: 'Remoto' }, borrado: false, ts: futuro, dispositivo: 'dev_otro' }],
-      'nube'
-    );
-    expect(res.aplicados).toBe(1);
-    await B.productos.update('f1', { nombre: 'Local después' });
-    const { filas } = await obtenerCambiosDesde(ctxB, 0);
-    expect(filas).toHaveLength(1);
-    expect(filas[0].ts).toBeGreaterThan(futuro);
-  });
-
   it('una lápida recibida impide que resucite una copia vieja llegada después', async () => {
     const lapida = await aplicarRemotas(
       ctxB,
@@ -201,5 +186,42 @@ describe('motor de sincronización', () => {
     expect(await B.productos.get('r')).toBeUndefined();
     expect((await obtenerEstadoCompleto(ctxA)).filter((f) => !f.borrado)).toHaveLength(0);
     expect((await obtenerEstadoCompleto(ctxB)).filter((f) => !f.borrado)).toHaveLength(0);
+  });
+
+  // ESTE TEST VA EL ÚLTIMO DEL ARCHIVO: avanza el reloj compartido del
+  // seguimiento 24 h al futuro y los tests que vinieran después
+  // registrarían sus escrituras locales con esa marca (W-P3 las
+  // rechazaría como cambios nuevos del futuro).
+  it('una edición local hecha después de recibir un cambio del futuro lo gana', async () => {
+    // W-P3: un cambio NUEVO con el reloj más de 5 min en el futuro se
+    // rechaza (antes se aceptaba hasta 24 h); el caso del futuro solo se
+    // aplica si la marca es de fecha propia, ya registrada aquí
+    // (reconciliada, tolerancia 24 h). Aquí el reloj local ya vio esa
+    // marca: la escritura local queda registrada con ts = futuro y la
+    // fila remota con la misma marca es reconciliada. La edición local
+    // posterior sigue ganando porque el reloj avanzó hasta esa marca al
+    // aplicarla (seguimiento.ver).
+    const futuro = Date.now() + 86_400_000;
+    ctxB.seg.ver(futuro - 1);
+    await B.productos.put({ id: 'f1', nombre: 'Antes' });
+    const res = await aplicarRemotas(
+      ctxB,
+      [
+        {
+          tabla: 'productos',
+          id: 'f1',
+          datos: { nombre: 'Remoto' },
+          borrado: false,
+          ts: futuro,
+          dispositivo: 'dev_zzzz',
+        },
+      ],
+      'nube'
+    );
+    expect(res.aplicados).toBe(1);
+    await B.productos.update('f1', { nombre: 'Local después' });
+    const { filas } = await obtenerCambiosDesde(ctxB, 0);
+    expect(filas).toHaveLength(1);
+    expect(filas[0].ts).toBeGreaterThan(futuro);
   });
 });
