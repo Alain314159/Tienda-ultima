@@ -66,7 +66,7 @@ export const useCapitalStore = defineStore('capital', () => {
   // Formularios
   const retiroForm = ref({ monto: '', concepto: '', tipo: 'ganancia' });
   const aporteForm = ref({ monto: '', nota: '', socioId: '' });
-  // NOTA: el alta/edición de socios vive en SociosView (guardarSocio): el
+  // NOTA: el alta/edición de socios vive en CajaView (guardarSocio): el
   // aporte inicial es un hecho contable (Caja↔Capital) y la vista lo protege.
   // La vieja registrarSocio/socioForm de aquí estaba sin usar y permitía
   // editar el aporte libremente (descuadraba la caja en silencio).
@@ -144,7 +144,7 @@ export const useCapitalStore = defineStore('capital', () => {
    */
   const sociosOrdenados = computed(() => {
     // (nombre || ''): un socio inyectado/imports sin nombre reventaba
-    // localeCompare y mataba SociosView completa (render defensivo)
+    // localeCompare y mataba CajaView completa (render defensivo)
     return socios.value.slice().sort((a, b) => (a.nombre || '').localeCompare(b.nombre || ''));
   });
 
@@ -346,7 +346,7 @@ export const useCapitalStore = defineStore('capital', () => {
   /**
    * Reparte ganancia entre socios activos según su porcentaje.
    *
-   * Movida desde SociosView (ronda 4 red-team, #16): la vista validaba
+   * Movida desde CajaView (antes SociosView; ronda 4 red-team, #16): la vista validaba
    * contra el snapshot reactivo (porcentajes y disponible) FUERA de la
    * transacción y luego escribía — otra pestaña que editara socios o
    * retirara en el medio producía repartos mal divididos o sobregiros.

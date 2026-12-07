@@ -5,7 +5,7 @@
  * REGENERAN a partir del estado actual de las tablas fuente (ventas,
  * compras, gastos, capital, retiros, movCaja, ajustes, cfg). Hay dos vías:
  *   - COMPLETA (`regenerarAsientos`): 9 toArray() + clear() + bulkPut().
- *     Es la red de seguridad (recarga explícita, arranque de ReportesView,
+ *     Es la red de seguridad (recarga explícita, arranque de CajaView,
  *     fallback de la incremental): auto-reparable e idempotente.
  *   - INCREMENTAL POR REF (`regenerarAsientosPorRefs`, P2-B 4.4): solo los
  *     asientos afectados por los refs que la disparan se borran y se

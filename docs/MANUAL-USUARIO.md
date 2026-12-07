@@ -6,7 +6,7 @@
 
 Guía de uso de la app, sección por sección. Todo funciona sin internet: los datos se guardan en el teléfono y la sincronización (nube o WiFi) es opcional. Los importes se muestran en la moneda configurada y las fechas se interpretan en la hora local del teléfono.
 
-La barra inferior tiene cuatro secciones fijas — **Inicio, Ventas, Compras, Inventario** — y el botón **Más**, que abre el resto, agrupado en tres grupos: **Tienda** (Gastos), **Finanzas y reportes** (Socios, Resúmenes, Reportes) y **Sincronización y ajustes** (Compartir por WiFi, Nube y cuenta, Ajustes).
+La barra inferior tiene cuatro secciones fijas — **Inicio, Ventas, Compras, Inventario** — y el botón **Más**, que abre el resto, agrupado en tres grupos: **Tienda** (Fiados), **Finanzas** (Caja, Resúmenes, Turnos y empleados) y **Sincronización y ajustes** (Compartir por WiFi, Nube y cuenta, Ajustes).
 
 > **Consejo:** arriba de cada pantalla hay un icono de lupa para la búsqueda global (ver [Búsqueda global](#búsqueda-global)). El nombre de la tienda se cambia en **Ajustes**.
 
@@ -14,19 +14,19 @@ La barra inferior tiene cuatro secciones fijas — **Inicio, Ventas, Compras, In
 
 ## Inicio (dashboard)
 
-Es la primera pantalla al abrir la app. Muestra el estado del negocio: el saldo de caja y el valor de inventario son los actuales, y las ventas, compras y margen son del período actual (desde la fecha de inicio del período configurada en Ajustes hasta hoy). La **Ganancia** es la excepción: no es la del período, sino la **ganancia disponible** — la ganancia acumulada de siempre menos lo ya retirado (ver [Socios y patrimonio](#socios-y-patrimonio)).
+Es la primera pantalla al abrir la app. Muestra el estado del negocio: el saldo de caja y el valor de inventario son los actuales, y las ventas, compras y margen son del período actual (desde la fecha de inicio del período configurada en Ajustes hasta hoy). La **Ganancia** es la excepción: no es la del período, sino la **ganancia disponible** — la ganancia acumulada de siempre menos lo ya retirado (ver [Caja](#caja)).
 
 - **Efectivo en Caja:** saldo actual de la caja.
 - **Valor de inventario:** lo que valen las existencias a costo.
 - **Ventas, Compras y Margen del período.**
 - **Ganancia:** ganancia disponible (acumulada menos retirada). Si ya retiraste ganancia, debajo aparece el desglose «Generada: … · Retirada: …».
-- **Accesos rápidos:** justo debajo de las cuatro estadísticas, cuatro botones para lo más usado: **Nueva venta**, **Nueva compra**, **Nuevo gasto** y **Registrar arqueo**. Este último abre **Reportes** y baja directo a la tarjeta **Arqueo de Caja**.
+- **Accesos rápidos:** justo debajo de las cuatro estadísticas, cuatro botones para lo más usado: **Nueva venta**, **Nueva compra**, **Nuevo gasto** y **Registrar arqueo**. Este último abre **Caja** y baja directo a la tarjeta **Arqueo de Caja**.
 - **Gráfico de ventas vs ganancia:** por defecto, los últimos 6 meses (vista **Mes**); se puede cambiar a **Días** (últimos 14 días) o **Semana** (últimas 8 semanas).
 - **Top productos:** los 6 primeros de la última semana (**Sem**) o del mes en curso (**Mes**), por cantidad vendida (**Más vendidos**) o por ganancia (**Más margen**). No es el período actual: es la última semana o el mes en curso.
 - **Anomalías:** avisos con nivel (baja / media / alta) cuando algo no cuadra — por ejemplo, muchos días sin cerrar el período, ventas con descuento alto o productos sin movimiento. Cada anomalía se puede descartar; las descartadas se pueden restaurar.
 - **Recomendaciones:** sugerencias concretas (por ejemplo, cerrar el período para acumular la ganancia).
 
-El período actual se reinicia al hacer un **cierre de período** (ver [Reportes](#reportes-y-contabilidad)).
+El período actual se reinicia al hacer un **cierre de período** (ver [Caja](#caja)).
 
 ## Ventas
 
@@ -94,11 +94,11 @@ Un abono mayor que el saldo se rechaza (no se recorta en silencio). El cliente n
 
 ### Modo empleado
 
-Para dejar el teléfono en manos de un empleado: activa el **Modo empleado** en **Ajustes → Seguridad**. La app queda en **solo ventas**: la barra inferior muestra solo **Ventas**, el historial de ventas se oculta y no se puede ir a Inicio, Compras, Inventario, Reportes ni Socios. Arriba aparece el aviso **«Modo empleado — Solo ventas»** con el botón **Salir**.
+Para dejar el teléfono en manos de un empleado: activa el **Modo empleado** en **Más → Turnos y empleados**. La app queda en **solo ventas**: la barra inferior muestra solo **Ventas**, el historial de ventas se oculta y no se puede ir a Inicio, Compras, Inventario, Caja ni Turnos y empleados. Arriba aparece el aviso **«Modo empleado — Solo ventas»** con el botón **Salir**.
 
 - Para encenderlo hace falta tener el **PIN activado** (si no, la app no lo enciende y te lo dice).
 - Para salir solo vale el **PIN del dueño**: toca **Salir** y escribe el PIN.
-- Si el **cuadre por turno** también está activado, el empleado puede **abrir y cerrar su turno** desde la propia pantalla de Ventas, y al cerrar verá la diferencia de su caja. El dueño revisa los turnos cerrados en **Reportes → Cuadre por Turno**.
+- Si el **cuadre por turno** también está activado, el empleado puede **abrir y cerrar su turno** desde la propia pantalla de Ventas, y al cerrar verá la diferencia de su caja. El dueño revisa los turnos cerrados en **Turnos y empleados → Cuadre por Turno**.
 
 ## Compras
 
@@ -135,11 +135,11 @@ Muestra el valor total del inventario, el stock real por producto y por lote, co
 
 > Un producto sin stock no se puede vender: en Ventas no aparece o aparece marcado como agotado.
 >
-> La Merma / Ajuste y su historial «Últimos ajustes» salieron del Inventario: su destino es Caja (se implementa en el hito Caja).
+> La Merma / Ajuste y su historial «Últimos ajustes» salieron del Inventario y viven en **Caja** (botones «Registrar merma» y «Registrar gasto», uno al lado del otro).
 
 ## Caja y arqueos
 
-La caja vive en el **Inicio** (saldo) y en **Reportes** (arqueos y movimientos).
+La caja vive en el **Inicio** (saldo) y en **Caja** (arqueos y movimientos).
 
 ### Movimientos de caja
 
@@ -149,18 +149,18 @@ Todo lo que entra o sale de la caja queda registrado automáticamente: ventas en
 
 El arqueo compara lo que **debería** haber en caja (saldo del sistema) con lo que **hay físicamente**.
 
-1. Ve a **Reportes**, tarjeta **Arqueo de Caja**, y toca **Registrar arqueo** (o usa el botón **Registrar arqueo** de los Accesos rápidos del Inicio, que te lleva directo ahí).
+1. Ve a **Caja**, toca **Registrar arqueo** (tarjeta **Merma, gastos y arqueo**) y en la tarjeta **Arqueo de Caja** toca de nuevo **Registrar arqueo** (o usa el botón **Registrar arqueo** de los Accesos rápidos del Inicio, que te lleva directo ahí).
 2. Escribe el dinero real que contaste en la caja.
 3. La app calcula la diferencia: si falta dinero es un **faltante**, si sobra es un **sobrante**, y lo guarda con la fecha y una nota opcional.
 4. El arqueo no cambia el saldo del sistema: solo deja constancia de la diferencia para revisarla después.
 
 La app avisa con una notificación si llega la hora de arqueo y no hay arqueo registrado hoy.
 
-## Socios y patrimonio
+## Caja
 
-**Ruta:** **Más → Socios**.
+**Ruta:** **Más → Caja**.
 
-Esta sección agrupa el capital de la tienda, los socios y los repartos.
+Esta sección agrupa el capital de la tienda, los socios, los repartos, los gastos, la merma, el arqueo y el cierre de período.
 
 ### Capital y retiros
 
@@ -168,33 +168,41 @@ Esta sección agrupa el capital de la tienda, los socios y los repartos.
 - **Retiro:** sacar dinero de la tienda. Hay dos tipos:
   - **Retiro de ganancia:** saca de la ganancia disponible (la acumulada menos lo ya retirado, no solo la del período).
   - **Retiro de capital:** saca del capital aportado.
-- La pantalla muestra el **capital disponible** y la **ganancia disponible** para retirar, y el **historial de capital** con todos los movimientos.
+- La pantalla muestra el **capital disponible** y la **ganancia disponible** para retirar, desglosada en **cobrada** y **por cobrar** (lo que aún deben los clientes por ventas fiadas).
 
 ### Socios
 
-1. Toca **Nuevo socio**, escribe el nombre, el aporte inicial y el **porcentaje de participación**.
-2. Los porcentajes de todos los socios activos deberían sumar 100%. La app no te obliga, pero el reparto se calcula sobre los porcentajes que pongas.
-3. Un socio se puede **eliminar**; sus movimientos quedan en el historial.
+1. Toca **Nuevo socio**, escribe el nombre, el aporte inicial y el **porcentaje de participación**. La lista de socios tiene su propio buscador por nombre.
+2. Los porcentajes de todos los socios activos deben sumar 100%: la app no deja guardar si la suma supera el 100%.
+3. El **aporte inicial no se cambia** al editar un socio; para poner más dinero se registra un aporte adicional.
+4. Un socio se puede **eliminar**; sus movimientos quedan en el historial.
 
 ### Reparto de ganancia
 
 1. Escribe el **monto a repartir** y un concepto (por ejemplo, «Reparto mensual»).
-2. La app muestra en vivo cuánto le toca a cada socio según su porcentaje.
+2. La app muestra en vivo cuánto le toca a cada socio según su porcentaje; el total cuadra exacto con el monto a repartir.
 3. Toca **Repartir**. El reparto se registra como distribución, genera un retiro por cada socio y descuenta el dinero de la caja.
 
-El **historial de distribuciones** muestra todos los repartos con fecha, monto total y detalle por socio.
+### Gastos y merma
 
-## Gastos
+1. Toca **Registrar gasto** (junto a **Registrar merma**) y escribe la categoría, el concepto y el monto. Elige el **método de pago**: efectivo, transferencia, tarjeta u otro. Si el pago es en efectivo, el gasto **descuenta de la caja** automáticamente. Las categorías son: Luz, Agua, Alquiler, Internet, Transporte, Publicidad, Mantenimiento, Limpieza u Otros.
+2. Toca **Registrar merma** para registrar una merma o un sobrante de inventario. Los sobrantes con costo 0 no muestran pérdida en el historial.
+3. Toca **Registrar arqueo** para abrir el formulario de arqueo (ver [Caja y arqueos](#caja-y-arqueos)).
 
-**Ruta:** **Más → Gastos**.
+Los gastos afectan a la **ganancia neta** del período. La pantalla muestra el total por categoría.
 
-1. Toca **Nuevo gasto**.
-2. Elige la **categoría**: Luz, Agua, Alquiler, Internet, Transporte, Publicidad, Mantenimiento, Limpieza u Otros.
-3. Escribe el concepto y el monto.
-4. Elige el **método de pago**: efectivo, transferencia, tarjeta u otro.
-5. Guarda. Si el pago es en efectivo, el gasto **descuenta de la caja** automáticamente.
+### Historial único
 
-Los gastos afectan a la **ganancia neta** del período. La pantalla muestra el total por categoría y el historial de gastos; cada gasto se puede editar o eliminar (al eliminarlo, la caja se ajusta).
+Un solo **Historial** cronológico agrupa socios, aportes, retiros, repartos y gastos, con una insignia de tipo en cada fila (los retiros se muestran con signo negativo, como salida). Tiene **buscador** (por nombre, fecha o monto) y **filtro por tipo**. Desde ahí se puede editar o eliminar un gasto.
+
+### Cerrar período
+
+1. En Caja, tarjeta **Cerrar Período**, toca **Cerrar Período y Empezar Nuevo**.
+2. La app calcula el resumen completo del período (ventas, compras, gastos, mermas, ganancia) y lo guarda como **cierre**.
+3. El período actual se reinicia: la fecha de inicio pasa a ser hoy y las cifras del dashboard empiezan desde cero.
+4. Los cierres quedan guardados y se pueden consultar en la tarjeta **Historial de Cierres** (que muestra también la caja que había al cerrar) y eligiendo ese período en el Cuadre por Período (en Resúmenes).
+
+> Cerrar el período no borra nada: ventas, compras y demás siguen en el historial. Solo marca el punto desde el que se cuentan las cifras del período actual. Si hay un turno abierto, la app avisa para que lo cierres antes y su cuadre quede en el historial del período.
 
 ## Resúmenes
 
@@ -228,19 +236,15 @@ El Libro Diario es expandible (botón **Ver Libro Diario**). Al entrar, la app r
 
 > **Lo que el Libro Diario no tiene:** no hay apartados de «Estado de resultados» (sus cifras están en el Resumen del Cuadre por Período, arriba), ni de «Flujo de caja» (no existe ese reporte: las entradas y salidas de efectivo solo se ven reflejadas en el saldo de caja, el arqueo y los asientos), ni de «Cuentas por pagar» (la base guarda una tabla de pasivos con acreedor, monto y vencimiento, y la app avisa si una deuda vence, pero no hay ninguna pantalla para ver, crear o pagar deudas; el único pasivo del balance general son los pagos por fuera de caja).
 
-## Reportes y contabilidad
+## Turnos y empleados
 
-**Ruta:** **Más → Reportes**.
+**Ruta:** **Más → Turnos y empleados**.
 
-La pantalla tiene cuatro tarjetas, en este orden: **Arqueo de Caja**, **Cuadre por Turno** (solo si está activado en Ajustes → Ventas), **Cerrar Período** e **Historial de Cierres**. El Cuadre por Período y el Libro Diario viven ahora en [Resúmenes](#resúmenes).
+Esta sección agrupa los turnos de venta y el modo empleado. El arqueo y el cierre de período viven en [Caja](#caja); el Cuadre por Período y el Libro Diario, en [Resúmenes](#resúmenes).
 
-### 1. Arqueo de Caja
+### Cuadre por Turno
 
-Escribe el dinero real contado en caja y toca **Registrar arqueo**: la app calcula la diferencia contra el saldo del sistema (faltante o sobrante) y la guarda con fecha y nota opcional. Debajo quedan los **Últimos arqueos**. El detalle del arqueo está en [Caja y arqueos](#caja-y-arqueos).
-
-### 2. Cuadre por Turno
-
-Un **turno** es un periodo de trabajo con apertura y cierre, pensado para cuando un empleado vende. La tarjeta solo aparece si está activado en **Ajustes → Ventas → Cuadre por turno** (apagado por defecto).
+Un **turno** es un periodo de trabajo con apertura y cierre, pensado para cuando un empleado vende. La tarjeta solo aparece si está activado el interruptor **Cuadre por turno** de esta misma sección (apagado por defecto).
 
 1. **Abrir turno:** escribe el efectivo que hay en caja y, si quieres, quién vende. Solo puede haber un turno abierto a la vez.
 2. Mientras el turno está abierto, la tarjeta muestra en vivo las **ventas del turno** y el **efectivo esperado** (inicial + ventas).
@@ -249,18 +253,9 @@ Un **turno** es un periodo de trabajo con apertura y cierre, pensado para cuando
 
 > El cierre de turno **no mueve la caja ni genera asientos**: es solo un registro. Las ventas del turno ya se cuentan una vez por fecha en el cuadre y en el cierre de período, así que no se duplican. Si la diferencia hay que ajustarla en la caja, se hace con un **arqueo** (que sí registra el ajuste). Los turnos **no se sincronizan** entre dispositivos: viven solo en el teléfono donde se abrieron.
 
-### 3. Cerrar Período
+### Modo empleado
 
-1. En Reportes, tarjeta **Cerrar Período**, toca **Cerrar Período y Empezar Nuevo**.
-2. La app calcula el resumen completo del período (ventas, compras, gastos, mermas, ganancia) y lo guarda como **cierre**.
-3. El período actual se reinicia: la fecha de inicio pasa a ser hoy y las cifras del dashboard empiezan desde cero.
-4. Los cierres quedan guardados y se pueden consultar en la tarjeta **Historial de Cierres** y eligiendo ese período en el Cuadre por Período (en Resúmenes).
-
-> Cerrar el período no borra nada: ventas, compras y demás siguen en el historial. Solo marca el punto desde el que se cuentan las cifras del período actual. Si hay un turno abierto, la app avisa para que lo cierres antes y su cuadre quede en el historial del período.
-
-### 4. Historial de Cierres
-
-Lista los cierres anteriores con su período, ganancia, fecha de cierre y desglose (ventas, COGS, gastos y mermas).
+El interruptor **Modo empleado** también vive aquí (ver [Modo empleado](#modo-empleado)). Para encenderlo hace falta tener el PIN activado.
 
 ## Búsqueda global
 
@@ -287,12 +282,12 @@ Los ajustes están agrupados así, en este orden:
 ### Seguridad
 
 - **PIN operaciones sensibles:** actívalo y pon un PIN de **4 a 6 dígitos** para proteger las operaciones sensibles (ver [SEGURIDAD.md](SEGURIDAD.md)). Si ya hay un PIN, la app muestra «PIN configurado ✓»; escribir uno nuevo lo cambia y dejar el campo vacío lo conserva.
-- **Modo empleado:** solo permite vender. Para encenderlo hay que tener el PIN activado; para salir hace falta el PIN del dueño (ver [Modo empleado](#modo-empleado)). Apagado por defecto.
+- **Modo empleado:** se mudó a **Más → Turnos y empleados** (ver [Modo empleado](#modo-empleado)). Para encenderlo hay que tener el PIN activado; para salir hace falta el PIN del dueño. Apagado por defecto.
 
 ### Ventas (en Ajustes)
 
 - **Calculadora de billetes al cobrar:** muestra el panel de denominaciones (1, 5, 10, 20, 50…) para contar el efectivo al cobrar.
-- **Cuadre por turno:** muestra la tarjeta de turnos en Reportes (y en Ventas cuando está el modo empleado) para abrir y cerrar turnos de venta con su cuadre de caja. Apagado por defecto.
+- **Cuadre por turno:** se mudó a **Más → Turnos y empleados** (ver [Turnos y empleados](#turnos-y-empleados)). Muestra la tarjeta de turnos en esa sección (y en Ventas cuando está el modo empleado) para abrir y cerrar turnos de venta con su cuadre de caja. Apagado por defecto.
 
 ### Notificaciones y alertas
 

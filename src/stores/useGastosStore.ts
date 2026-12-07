@@ -24,7 +24,7 @@ export const useGastosStore = defineStore('gastos', () => {
   /**
    * Gastos ordenados por fecha (más reciente primero).
    * Antes había dos computed con el mismo contenido (gastosOrdenadas /
-   * gastosOrdenados): solo se usaba gastosOrdenados (GastosView + tests),
+   * gastosOrdenados): solo se usaba gastosOrdenados (GastoForm en Caja + tests),
    * así que queda uno solo con el nombre que usan los consumidores.
    */
   const gastosOrdenados = computed(() => {
@@ -81,7 +81,7 @@ export const useGastosStore = defineStore('gastos', () => {
 
   /**
    * E3 (lote C2): lanza si la fecha pertenece a un período cerrado. La
-   * escritura de gastos vive en GastosView (sin acción en este store), así
+   * escritura de gastos vive en GastoForm (Caja; sin acción en este store), así
    * que la vista llama a este guard antes de guardar; el store es la
    * barrera, no solo el formulario.
    */
@@ -114,7 +114,7 @@ export const useGastosStore = defineStore('gastos', () => {
 
   // ===== EXPORTS =====
   // (guardarGasto/editarGasto/gastoForm del store eliminados: eran código
-  // muerto — GastosView tiene su propia implementación con el espejo contable
+  // muerto — GastoForm (en Caja) tiene su propia implementación con el espejo contable
   // en movCaja, que la versión del store ni siquiera creía. Un duplicado que
   // no sincroniza es peor que no tenerlo.)
   return {

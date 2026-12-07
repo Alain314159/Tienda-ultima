@@ -15,14 +15,14 @@
  *   mostraría ceros. Hacer perezosas ESTAS tablas exigiría reescribir los
  *   getters como agregados Dexie en vez de `toArray()` + reduce, y queda
  *   fuera de esta oleada (ver docs/MEJORAS-PENDIENTES.md 4.8).
- * - DIFERIDO: `arqueos` (solo Reportes y el aviso de arqueo),
- *   `distribuciones` (solo SociosView) y `turnos` (solo Reportes y la
+ * - DIFERIDO: `arqueos` (solo Caja y el aviso de arqueo),
+ *   `distribuciones` (solo CajaView) y `turnos` (solo Turnos y empleados y la
  *   barra de turno de Ventas) NO se cargan al arrancar: cada vista
  *   las asegura con `asegurarStores()` al entrar, y `datosDeStores()` las
  *   asegura antes de fotografiar (un respaldo con `[]` las borraría al
  *   restaurar: la importación hace `clear()` + `bulkPut()` por tabla).
  *   `fiados` igual (solo FiadosView y el aviso de vencido).
- *   `asientos` tampoco se carga al arrancar: ReportesView ya lo leía en su
+ *   `asientos` tampoco se carga al arrancar: ResumenesView ya lo leía en su
  *   `onMounted`, y sigue igual.
  */
 import { useVentasStore } from './useVentasStore';

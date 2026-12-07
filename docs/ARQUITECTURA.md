@@ -27,7 +27,7 @@ son opcionales y solo sincronizan; nunca son necesarios para vender.
 ```mermaid
 flowchart TB
     subgraph PWA [Tienda Pro — SPA Vue 3.5 + TypeScript, Vite 8]
-        UI[Vistas Vue + Pinia\n(ventas, compras, inventario,\ncaja, socios, contabilidad, reportes)]
+        UI[Vistas Vue + Pinia\n(ventas, compras, inventario,\ncaja, turnos, resúmenes)]
         SW[Service worker\n(app shell + caché)]
         SYNC[Motor de sync\n(src/sync/)]
         OTA[OTA manual\n(src/sync/ota.ts)]
@@ -57,18 +57,18 @@ flowchart TB
 
 8 rutas (hash history, lazy loading), una vista por ruta:
 
-| Ruta          | Vista                | Sección                                      |
-| ------------- | -------------------- | -------------------------------------------- |
-| `/dashboard`  | `DashboardView.vue`  | Inicio                                       |
-| `/ventas`     | `VentasView.vue`     | Ventas                                       |
-| `/compras`    | `ComprasView.vue`    | Compras                                      |
-| `/inventario` | `InventarioView.vue` | Inventario, productos y lotes                |
-| `/socios`     | `SociosView.vue`     | Socios, capital y repartos                   |
-| `/gastos`     | `GastosView.vue`     | Gastos operativos                            |
-| `/reportes`   | `ReportesView.vue`   | Reportes, cierres y arqueos                  |
-| `/resumenes`  | `ResumenesView.vue`  | Resúmenes, cuadre por período y contabilidad |
+| Ruta                | Vista                     | Sección                                                    |
+| ------------------- | ------------------------- | ---------------------------------------------------------- |
+| `/dashboard`        | `DashboardView.vue`       | Inicio                                                     |
+| `/ventas`           | `VentasView.vue`          | Ventas                                                     |
+| `/compras`          | `ComprasView.vue`         | Compras                                                    |
+| `/inventario`       | `InventarioView.vue`      | Inventario, productos y lotes                              |
+| `/caja`             | `CajaView.vue`            | Socios, capital, repartos, gastos, merma, arqueo y cierres |
+| `/turnos-empleados` | `TurnosEmpleadosView.vue` | Turnos, cuadre por turno y modo empleado                   |
+| `/resumenes`        | `ResumenesView.vue`       | Resúmenes, cuadre por período y contabilidad               |
+| `/fiados`           | `FiadosView.vue`          | Ventas a crédito y abonos                                  |
 
-La barra inferior muestra Inicio, Ventas, Compras e Inventario; el resto vive en `SheetMas.vue` (botón **Más**): Gastos, Socios, Resúmenes, Reportes, Compartir por WiFi, Nube y cuenta, Ajustes. La sección Productos ya no existe como ruta: su formulario, lista, búsqueda y filtros viven en Inventario (`InventarioView.vue`); la Merma / Ajuste salió de la vista y su código intacto espera destino en `MermaAjuste.vue` (decidido: Caja, hito Caja).
+La barra inferior muestra Inicio, Ventas, Compras e Inventario; el resto vive en `SheetMas.vue` (botón **Más**): Fiados, Caja, Resúmenes, Turnos y empleados, Compartir por WiFi, Nube y cuenta, Ajustes. La sección Productos ya no existe como ruta: su formulario, lista, búsqueda y filtros viven en Inventario (`InventarioView.vue`). La vieja ruta `/socios` redirige a `/caja`; las vistas de Gastos y Reportes desaparecieron en el Hito 3 (2026-12-06): los gastos, la merma y el arqueo viven en Caja (`CajaView.vue`, con `GastoForm.vue` y `MermaAjuste.vue`), el cuadre y el Libro Diario en Resúmenes, y los turnos en su propia sección.
 
 ## Stores principales
 
@@ -95,7 +95,7 @@ La barra inferior muestra Inicio, Ventas, Compras e Inventario; el resto vive en
 2. **Guardado:** el store Pinia escribe en `ventas` y `lotes` (FIFO:
    descuenta del lote más antiguo con stock) y registra el cambio en
    `cambios` (cursor `++id`, `ts`, dispositivo).
-3. **Lectura:** el dashboard y los reportes leen de IndexedDB; el libro
+3. **Lectura:** el dashboard y los resúmenes leen de IndexedDB; el libro
    diario (`asientos`) se reconstruye desde las tablas fuente, por eso
    no viaja en la sincronización.
 4. **Sync (opcional):** el motor envía los cambios pendientes por nube
