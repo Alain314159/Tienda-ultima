@@ -30,7 +30,15 @@ export default defineConfig(({ mode }) => {
       !isCapacitor &&
         VitePWA({
           registerType: 'autoUpdate',
-          includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'icons/icon-192.png', 'icons/icon-512.png'],
+          includeAssets: [
+            'favicon.ico',
+            'apple-touch-icon.png',
+            'icons/icon-192.png',
+            'icons/icon-512.png',
+            'icons/icon-maskable-512.png',
+            'screenshots/inicio-540.png',
+            'screenshots/ventas-540.png',
+          ],
           manifest: {
             id: '/Tienda-ultima/',
             name: 'Tienda Pro',
@@ -39,7 +47,8 @@ export default defineConfig(({ mode }) => {
               'Gestion de tienda con datos locales, contabilidad, sincronización en la nube y respaldo local',
             lang: 'es',
             dir: 'ltr',
-            theme_color: '#2196F3',
+            // W-P6: el color primario real de la app es #3b82f6 (antes #2196F3).
+            theme_color: '#3b82f6',
             background_color: '#f3f4f6',
             display: 'standalone',
             display_override: ['window-controls-overlay', 'standalone', 'minimal-ui'],
@@ -50,7 +59,27 @@ export default defineConfig(({ mode }) => {
             icons: [
               { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
               { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },
-              { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+              // W-P6: maskable dedicado con padding (el logo al 80% centrado
+              // en su fondo blanco): antes reutilizaba icon-512.png y
+              // Android recortaba el logo al aplicar la máscara.
+              { src: 'icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+            ],
+            // W-P6: capturas reales de la app (public/screenshots/).
+            screenshots: [
+              {
+                src: 'screenshots/inicio-540.png',
+                sizes: '540x720',
+                type: 'image/png',
+                form_factor: 'narrow',
+                label: 'Inicio de Tienda Pro con ventas y ganancia del día',
+              },
+              {
+                src: 'screenshots/ventas-540.png',
+                sizes: '540x720',
+                type: 'image/png',
+                form_factor: 'narrow',
+                label: 'Registro de una venta en Tienda Pro',
+              },
             ],
             shortcuts: [
               {
@@ -79,22 +108,35 @@ export default defineConfig(({ mode }) => {
           workbox: {
             globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
             // P2-A: vendors bajo demanda FUERA del precache. Se descargan
-            // la primera vez que se usan (PDF, gráficos, QR, nube,
-            // buscador) y quedan en la caché 'vendor-bajo-demanda' de
-            // abajo, así que después funcionan offline. Antes el precache
-            // era de 2335,59 KiB (56 entradas); sin estos 9 chunks baja
-            // a ~989 KiB: la primera carga offline solo necesita lo
-            // diario (ventas, cobro, inventario).
+            // la primera vez que se usan (PDF, gráficos, nube) y quedan en
+            // la caché 'vendor-bajo-demanda' de abajo, así que después
+            // funcionan offline. Antes el precache era de 2335,59 KiB
+            // (56 entradas); sin estos 9 chunks baja a ~989 KiB: la primera
+            // carga offline solo necesita lo diario (ventas, cobro,
+            // inventario).
+            // W-P4: tres de esos vendors SÍ van en el precache (búsqueda,
+            // jsQR y QR): la búsqueda es de uso diario y pesa 18 KB, y el
+            // QR es LA vía de emparejamiento sin internet — si no está en
+            // caché la primera vez offline, dos teléfonos no se pueden
+            // emparejar. Juntos suman ~282 KB. Gráficos (207 KB) y PDF
+            // (404 KB) siguen fuera y avisan con el patrón del PDF («la
+            // primera vez necesita internet», ver DashboardView y
+            // ResumenesView).
+            // W-P4 (2): el vendor de gráficos TAMBIÉN va en el precache,
+            // medido: un helper diminuto de Rolldown (`__defProp`, para
+            // los campos `#privados` de la clase de toasts) quedó dentro
+            // de chart-vendor y varios chunks de arranque lo importan
+            // estático desde ahí — sin chart-vendor la app ni monta (el
+            // `import()` del gráfico nunca llega a fallar con aviso). Con
+            // él precacheado la primera carga offline arranca; el aviso
+            // queda como respaldo si la caché falla. El PDF (404 KB) no
+            // se pide en el arranque, así que sigue fuera.
             globIgnores: [
               'assets/jspdf.es.min-*.js',
               'assets/jspdf.plugin.autotable-*.js',
               'assets/html2canvas-*.js',
-              'assets/chart-vendor-*.js',
               'assets/canvg-vendor-*.js',
               'assets/supabase-vendor-*.js',
-              'assets/jsqr-vendor-*.js',
-              'assets/qr-vendor-*.js',
-              'assets/search-vendor-*.js',
             ],
             // W-M1: sin regla de Google Fonts: la app usa pila de fuentes
             // del sistema (src/styles.css) y la CSP (`font-src 'self'
@@ -102,12 +144,13 @@ export default defineConfig(({ mode }) => {
             // fuente remota, así que la regla estaba muerta.
             runtimeCaching: [
               {
-                // Vendors bajo demanda (P2-A): CacheFirst es seguro
+                // Vendors bajo demanda (P2-A + W-P4): CacheFirst es seguro
                 // porque los nombres llevan hash de contenido; al
                 // cambiar el código cambia el nombre y la entrada vieja
-                // caduca sola (maxEntries/maxAgeSeconds).
+                // caduca sola (maxEntries/maxAgeSeconds). W-P4: búsqueda,
+                // jsQR, QR y gráficos ya no están aquí: van en el precache.
                 urlPattern:
-                  /\/assets\/(jspdf\.es\.min|jspdf\.plugin\.autotable|html2canvas|chart-vendor|canvg-vendor|supabase-vendor|jsqr-vendor|qr-vendor|search-vendor)-[^/]+\.js$/,
+                  /\/assets\/(jspdf\.es\.min|jspdf\.plugin\.autotable|html2canvas|canvg-vendor|supabase-vendor)-[^/]+\.js$/,
                 handler: 'CacheFirst',
                 options: {
                   cacheName: 'vendor-bajo-demanda',
@@ -131,7 +174,17 @@ export default defineConfig(({ mode }) => {
         }),
     ].filter(Boolean),
     build: {
-      target: 'es2020',
+      // W-P4: 'es2022', no 'es2020'. Con es2020 Rolldown transpilaba los
+      // campos de clase (`x = 1`) con un helper `_defineProperty` y lo
+      // deduplicaba dentro de chart-vendor (chart.js trae el mismo
+      // helper): varios chunks de arranque lo importaban estático desde
+      // ahí y sin chart-vendor la app ni montaba — el aviso de gráficos
+      // («la primera vez necesita internet») nunca podía aparecer. Con
+      // es2022 los campos de clase son nativos y chart-vendor solo lo
+      // piden los componentes de gráficos (import dinámico). Seguro:
+      // campos de clase desde Chrome 74 / Safari 14.1; la app corre en
+      // WebView moderna (Capacitor 8).
+      target: 'es2022',
       minify: 'terser',
       terserOptions: {
         compress: {

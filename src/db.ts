@@ -273,6 +273,15 @@ export const ESQUEMAS_POR_VERSION: Record<number, EsquemaDexie> = {
   16: ESQUEMA_V16,
 };
 
+/**
+ * Versión actual del esquema (W-P8): la mayor de ESQUEMAS_POR_VERSION.
+ * Es la versión que llevan los respaldos que exporta la app y el tope que
+ * acepta `validarEsquema`: un respaldo de una versión FUTURA se rechaza,
+ * porque sus tablas o campos nuevos se perderían en silencio al importar.
+ * Al subir el esquema, esta constante sube sola con la tabla.
+ */
+export const VERSION_RESPALDO = Math.max(...Object.keys(ESQUEMAS_POR_VERSION).map(Number));
+
 export class TiendaProDB extends Dexie {
   productos!: Table<Producto, string>;
   lotes!: Table<Lote, string>;

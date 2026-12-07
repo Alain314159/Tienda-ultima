@@ -12,6 +12,8 @@ import { n } from '../../utils/numero';
 import { METODOS_PAGO_VENTA } from '../../types';
 import type { Respaldo } from '../../types';
 import { sanearCfgImportada } from './sanearCfg';
+import { VERSION_RESPALDO } from '../../db';
+import { validarFilaRemota } from '../../sync/motor';
 
 /** Tablas de datos incluidas en un respaldo. Asientos NO viaja: se reconstruye
  * localmente desde las tablas de origen (ver exportar.ts). */
@@ -111,6 +113,7 @@ export function validarEsquema(d: Respaldo) {
     // metodoPago inválido: solo efectivo/transferencia/tarjeta/fiado.
     // Ausente = venta vieja (se trata como efectivo al leer); un valor
     // distinto es un respaldo editado a mano y se rechaza en voz alta.
+    // (No lo cubre validarFilaRemota: el método de pago no viaja en sync.)
     const metodosMalos = d.ventas.filter(
       (v) =>
         v &&
@@ -123,25 +126,10 @@ export function validarEsquema(d: Respaldo) {
       errores.push(
         metodosMalos.length + ' venta(s) con metodoPago invalido (solo efectivo/transferencia/tarjeta/fiado)'
       );
-    // Números no finitos: se serializan como null en JSON y al restaurar
-    // valen 0 → descuadre asimétrico silencioso entre respaldo y restauración
-    const noFinitas = d.ventas.filter(
-      (v) =>
-        v &&
-        Array.isArray(v.items) &&
-        v.items.some(
-          (i) => (i && !isFinite(n(i.precio))) || (i && !isFinite(n(i.cantidad))) || (i && !isFinite(n(i.costo)))
-        )
-    );
-    if (noFinitas.length > 0) errores.push(noFinitas.length + ' venta(s) con montos no finitos');
   }
   if (Array.isArray(d.lotes)) {
     const lotesMalos = d.lotes.filter((l) => l && (l.cantidadInicial === undefined || l.costo === undefined));
     if (lotesMalos.length > 0) avisos.push(lotesMalos.length + ' lote(s) sin cantidadInicial/costo');
-    const lotesInfinitos = d.lotes.filter(
-      (l) => l && (!isFinite(n(l.cantidadInicial)) || !isFinite(n(l.costo)) || !isFinite(n(l.cantidadVendida)))
-    );
-    if (lotesInfinitos.length > 0) errores.push(lotesInfinitos.length + ' lote(s) con cantidades/costos no finitos');
   }
 
   // ===== Ronda 3 red-team: respaldo editado a mano / datos hostiles =====
@@ -191,23 +179,9 @@ export function validarEsquema(d: Respaldo) {
   };
 
   // --- Montos NEGATIVOS (contable) ---
-  if (Array.isArray(d.ventas)) {
-    const itemsNeg = d.ventas.filter(
-      (v) =>
-        v &&
-        Array.isArray(v.items) &&
-        v.items.some((i) => i && (esNegativo(i.precio) || esNegativo(i.cantidad) || esNegativo(i.costo)))
-    );
-    if (itemsNeg.length > 0) errores.push(itemsNeg.length + ' venta(s) con precio/cantidad/costo negativos');
-    const totalNeg = d.ventas.filter((v) => v && esNegativo(v.total));
-    if (totalNeg.length > 0) errores.push(totalNeg.length + ' venta(s) con total negativo');
-  }
-  if (Array.isArray(d.lotes)) {
-    const lotesNeg = d.lotes.filter(
-      (l) => l && (esNegativo(l.costo) || esNegativo(l.cantidadInicial) || esNegativo(l.cantidadVendida))
-    );
-    if (lotesNeg.length > 0) errores.push(lotesNeg.length + ' lote(s) con costo/cantidades negativos');
-  }
+  // Ventas y lotes NO van aquí: los cubre el check compartido con sync
+  // (ver el bloque W-P7 al final), que además comprueba la coherencia
+  // total = Σ precio×cantidad y cantidadVendida ≤ cantidadInicial.
   if (Array.isArray(d.compras)) {
     const malas = d.compras.filter((c) => c && (esNegativo(c.cantidad) || esNegativo(c.costo) || esNegativo(c.total)));
     if (malas.length > 0) errores.push(malas.length + ' compra(s) con cantidad/costo/total negativos');
@@ -396,8 +370,69 @@ export function validarEsquema(d: Respaldo) {
     if (extremos.length > 0) errores.push(extremos.length + ' cierre(s) con fechas fuera de rango (año <2000 o >2100)');
   }
 
+  // --- W-P7: checks compartidos con sync (validarFilaRemota) ---
+  // movCaja, arqueos, turnos y cierres no tenían control de montos ni
+  // coherencias en el respaldo, y ventas/lotes no comprobaban el total ni
+  // cantidadVendida > cantidadInicial. En vez de duplicar las reglas, se
+  // reutiliza la misma validación que aplica el motor de sync a cada fila
+  // remota: la fila del respaldo se envuelve como fila remota (ts 0 y
+  // dispositivo 'respaldo': el respaldo no trae marcas de sync, así que el
+  // check de futuro no aplica). Los motivos se agrupan por (tabla, motivo)
+  // para no repetir el mismo error por cada fila.
+  // Motivos que los checks locales de arriba YA reportan (con otro texto):
+  // se ignoran aquí para no duplicar el error.
+  const MOTIVOS_YA_CUBIERTOS: Record<string, Set<string>> = {
+    ventas: new Set(['fecha inválida en "fecha"', 'ítem de venta sin nombre']),
+    lotes: new Set(['fecha inválida en "fecha"']),
+    movCaja: new Set(['fecha inválida en "fecha"']),
+    arqueos: new Set(['fecha inválida en "fecha"']),
+    cierres: new Set([
+      'fecha inválida en "fechaCierre"',
+      'fecha inválida en "periodoInicio"',
+      'fecha inválida en "periodoFin"',
+      'fecha inválida en "fecha"',
+    ]),
+    turnos: new Set(),
+  };
+  (['movCaja', 'arqueos', 'turnos', 'cierres', 'lotes', 'ventas'] as TablaDatos[]).forEach((tabla) => {
+    const arr = d[tabla];
+    if (!Array.isArray(arr)) return;
+    const porMotivo = new Map<string, number>();
+    for (const fila of arr as unknown as Record<string, unknown>[]) {
+      if (!fila || typeof fila !== 'object' || typeof fila.id !== 'string' || !fila.id) continue;
+      // Una venta sin items ya está rechazada arriba; el check compartido
+      // exige el array y repetiría el error.
+      if (tabla === 'ventas' && !Array.isArray(fila.items)) continue;
+      const motivo = validarFilaRemota({
+        tabla,
+        id: fila.id,
+        ts: 0,
+        dispositivo: 'respaldo',
+        borrado: false,
+        datos: fila,
+      });
+      if (!motivo || MOTIVOS_YA_CUBIERTOS[tabla]?.has(motivo)) continue;
+      porMotivo.set(motivo, (porMotivo.get(motivo) ?? 0) + 1);
+    }
+    for (const [motivo, total] of porMotivo) {
+      errores.push(total + ' registro(s) de "' + tabla + '": ' + motivo);
+    }
+  });
+
   const json = JSON.stringify(d);
   if (json.length > 50 * 1024 * 1024) errores.push('Archivo demasiado grande (>50MB)');
   if (d.version && d.version < 6) avisos.push('Respaldo de version antigua (v' + d.version + ')');
+  // W-P8: un respaldo de una versión FUTURA se rechaza (antes se importaba
+  // sin aviso y sus tablas/campos nuevos se perdían en silencio al no estar
+  // en TABLAS_IMPORT). VERSION_RESPALDO es la versión actual del esquema
+  // (v16 hoy): sube sola cuando suba el esquema, sin tocar este archivo.
+  if (d.version && d.version > VERSION_RESPALDO)
+    errores.push(
+      'Respaldo de una versión futura (v' +
+        d.version +
+        '): esta app entiende hasta v' +
+        VERSION_RESPALDO +
+        '. Actualiza la app antes de importarlo.'
+    );
   return { ok: errores.length === 0, errores, avisos };
 }

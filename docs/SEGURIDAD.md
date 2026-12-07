@@ -65,12 +65,12 @@ Límites que hay que conocer:
 
 ## Qué datos salen del teléfono
 
-| Destino | Qué sale | Cuándo |
-| --- | --- | --- |
-| **Nube (Supabase)** | Las 17 tablas sincronizables (ver [SINCRONIZACION.md](SINCRONIZACION.md)) | Solo si entras con Google y sincronizas |
-| **Otro teléfono (WiFi)** | Las mismas 17 tablas | Solo cuando tú inicias «Compartir por WiFi» |
-| **Archivo de respaldo** | Todos los datos (formato v11) | Solo cuando tú exportas |
-| **Google** | Tu correo electrónico, solo para confirmar quién eres | Solo al entrar con Google |
+| Destino                  | Qué sale                                                                  | Cuándo                                      |
+| ------------------------ | ------------------------------------------------------------------------- | ------------------------------------------- |
+| **Nube (Supabase)**      | Las 17 tablas sincronizables (ver [SINCRONIZACION.md](SINCRONIZACION.md)) | Solo si entras con Google y sincronizas     |
+| **Otro teléfono (WiFi)** | Las mismas 17 tablas                                                      | Solo cuando tú inicias «Compartir por WiFi» |
+| **Archivo de respaldo**  | Todos los datos (formato v16)                                             | Solo cuando tú exportas                     |
+| **Google**               | Tu correo electrónico, solo para confirmar quién eres                     | Solo al entrar con Google                   |
 
 Lo que **nunca** sale del teléfono:
 
@@ -110,12 +110,12 @@ Por eso:
 
 La app pide solo los permisos que necesita para lo que tú le pidas:
 
-| Permiso | Para qué |
-| --- | --- |
-| **Cámara** | Escanear el código QR al sincronizar por WiFi. Si no la das, puedes pegar el código en texto. |
-| **Notificaciones** | Avisos de stock bajo, arqueo, anomalías, cierre y respaldo pendiente. Se activan en Ajustes. |
-| **Archivos / almacenamiento** | Guardar y leer los respaldos (exportar/importar) y el autosave local. |
-| **Internet** | Solo para la sincronización en la nube. Sin internet, la app funciona igual con los datos locales. |
+| Permiso                       | Para qué                                                                                           |
+| ----------------------------- | -------------------------------------------------------------------------------------------------- |
+| **Cámara**                    | Escanear el código QR al sincronizar por WiFi. Si no la das, puedes pegar el código en texto.      |
+| **Notificaciones**            | Avisos de stock bajo, arqueo, anomalías, cierre y respaldo pendiente. Se activan en Ajustes.       |
+| **Archivos / almacenamiento** | Guardar y leer los respaldos (exportar/importar) y el autosave local.                              |
+| **Internet**                  | Solo para la sincronización en la nube. Sin internet, la app funciona igual con los datos locales. |
 
 En Android, los permisos se piden en el momento en que se necesitan, no todos al instalar.
 
@@ -125,6 +125,6 @@ En Android, los permisos se piden en el momento en que se necesitan, no todos al
 
 El código de Tienda Pro es público en GitHub. Por eso:
 
-- **Nunca** hay claves, tokens ni contraseñas dentro del repo. Las claves del APK y de los servicios viven como *secrets* de GitHub Actions, nunca en el código.
+- **Nunca** hay claves, tokens ni contraseñas dentro del repo. Las claves del APK y de los servicios viven como _secrets_ de GitHub Actions, nunca en el código.
 - El archivo `.env` **no debe** estar en el repositorio: si alguna vez aparece, hay que quitarlo del seguimiento y rotar las claves que contenga.
 - Si encuentras un secreto en el repo, avisa al dueño y no lo compartas.

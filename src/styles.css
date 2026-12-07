@@ -1176,6 +1176,19 @@ body > .modal-box {
   height: 220px;
 }
 
+/* W-P4: aviso cuando el vendor de gráficos no cargó (primera vez sin internet). */
+.chart-aviso {
+  margin: 0;
+  padding: 2rem 1rem;
+  font-size: 0.95rem;
+  line-height: 1.5;
+  /* W-P4: color de texto normal, no --bad (#ef4444 no llega al contraste
+     4,5:1 de WCAG AA sobre la tarjeta; el aviso es informativo, no un
+     error). */
+  color: var(--txt);
+  text-align: center;
+}
+
 /* ============================================ CART ============================================ */
 .cart-item {
   background: var(--card-2);

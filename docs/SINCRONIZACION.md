@@ -173,7 +173,7 @@ El código de texto largo (el que se copia y pega) solo queda como último recur
 
 El código de la sala es el mismo código de emparejamiento de siempre: sin él no se acepta el enlace, y por el canal solo viaja su huella, no el código. La sala caduca a los 5 minutos sin que nadie se una; si caduca, crea el enlace de nuevo para obtener otro código. Si alguien adivina el código mientras la sala está abierta podría unirse, igual que si fotografía el QR: por eso el código solo se muestra en persona y la sala dura poco.
 
-El código tiene 1 millón de valores posibles, así que no se puede probar sin freno: el creador tolera **3 códigos incorrectos por sesión**, con una espera creciente antes de responder (1 s, 2 s, 4 s). Al tercer fallo la sesión se corta y **se genera un código nuevo**: el viejo queda muerto y el otro teléfono debe empezar de nuevo con el código nuevo. Un código correcto al segundo intento funciona igual que antes: el límite no rompe el flujo feliz.
+El código tiene 1 millón de valores posibles, así que no se puede probar sin freno: el creador tolera **3 códigos incorrectos por sala** (el contador sobrevive a la sesión: abrir una sesión nueva no lo resetea), con una espera creciente antes de responder (1 s, 2 s, 4 s). Al tercer fallo la sesión se corta y **se genera un código nuevo**: el viejo queda muerto y el otro teléfono debe empezar de nuevo con el código nuevo. Tras 2 fallos, además, la sala vive solo 2 minutos en vez de 5. Un código correcto al segundo intento funciona igual que antes: el límite no rompe el flujo feliz.
 
 ### Si no conecta
 
@@ -193,17 +193,17 @@ El código tiene 1 millón de valores posibles, así que no se puede probar sin 
 
 ## Módulo en código (`src/sync/`)
 
-| Archivo | Papel |
-| --- | --- |
-| `tipos.ts` | `TABLAS_SINCRONIZABLES` (21), `Cambio`, `Descarte`, `RegistroSync` |
-| `seguimiento.ts` | Registra cada alta/modificación/borrado en la tabla `cambios`, en la misma transacción que la escritura |
-| `reconciliador.ts` | Al arrancar, registra las entradas que faltan para filas guardadas sin entrada en `cambios` (idempotente) |
-| `motor.ts` | Aplica filas remotas; regla de conflicto `ganaRemoto(ts, dispositivo)`; guarda los perdedores en `descartes`; `validarFilaRemota` rechaza contenido inválido o incoherente (motivo `remoto-invalido`) |
-| `nube.ts` | Cliente Supabase: `sync_empujar` / `sync_tirar`, sesión de Google, deep link `tiendapro://auth` (con `state` obligatorio, fail-closed) |
-| `config.ts` | URL del proyecto Supabase y clave pública |
-| `webrtc.ts` | Canal WebRTC sin STUN/TURN (solo red local) |
-| `enlace.ts` | Sesión WiFi: intercambio de códigos y progreso |
-| `qr.ts` / `codigo.ts` | QR y códigos en Base45 (oferta/respuesta) |
+| Archivo               | Papel                                                                                                                                                                                                      |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tipos.ts`            | `TABLAS_SINCRONIZABLES` (21), `Cambio`, `Descarte`, `RegistroSync`                                                                                                                                         |
+| `seguimiento.ts`      | Registra cada alta/modificación/borrado en la tabla `cambios`, en la misma transacción que la escritura                                                                                                    |
+| `reconciliador.ts`    | Al arrancar, registra las entradas que faltan para filas guardadas sin entrada en `cambios` (idempotente)                                                                                                  |
+| `motor.ts`            | Aplica filas remotas; regla de conflicto `ganaRemoto(ts, dispositivo)`; guarda los perdedores en `descartes`; `validarFilaRemota` rechaza contenido inválido o incoherente (motivo `remoto-invalido`)      |
+| `nube.ts`             | Cliente Supabase: `sync_empujar` / `sync_tirar`, sesión de Google, deep link `tiendapro://auth` (con `state` obligatorio, fail-closed)                                                                     |
+| `config.ts`           | URL del proyecto Supabase y clave pública                                                                                                                                                                  |
+| `webrtc.ts`           | Canal WebRTC directo entre los teléfonos; un STUN público (`stun.l.google.com:19302`) solo ayuda a descubrir direcciones en redes complicadas (por el STUN no pasa ningún dato de la tienda) y no hay TURN |
+| `enlace.ts`           | Sesión WiFi: intercambio de códigos y progreso                                                                                                                                                             |
+| `qr.ts` / `codigo.ts` | QR y códigos en Base45 (oferta/respuesta)                                                                                                                                                                  |
 
 ## Límites de persistencia y de segundo plano
 

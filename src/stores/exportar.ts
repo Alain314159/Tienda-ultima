@@ -2,7 +2,7 @@
  * Instantánea consolidada de todos los stores para exportar/respaldar.
  * Fuente única de verdad para buildData(): nadie debe depender de window.__app.
  */
-import { db } from '../db';
+import { db, VERSION_RESPALDO } from '../db';
 import { clean } from '../utils/id';
 
 /**
@@ -97,12 +97,12 @@ export async function datosDeStores() {
   const { pin: _pin, pinActivo: _pinActivo, ...cfgSinPin } = cfgGuardada;
 
   return clean({
-    // Versión del esquema Dexie que describe este respaldo (v16: tabla
-    // `devoluciones`). Se sube con cada versión nueva del esquema, como
-    // hizo la v14 con `clientes`. Las tablas de equipo aún no se exportan
+    // Versión del esquema Dexie que describe este respaldo (VERSION_RESPALDO,
+    // v16 hoy: tabla `devoluciones`). Se sube con cada versión nueva del
+    // esquema, como hizo la v14 con `clientes`. Las tablas de equipo aún no se exportan
     // aquí: no tienen store propio hasta el Lote A4 (useEquipoStore); al
     // crearlo, se añaden como se añadió `clientes` en la v14.
-    version: 16,
+    version: VERSION_RESPALDO,
     fecha: new Date().toISOString(),
     cfg: cfgSinPin,
     productos,
