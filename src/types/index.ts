@@ -131,6 +131,14 @@ export interface Cliente {
   telefono?: string;
   /** Notas (opcional). */
   notas?: string;
+  /**
+   * Límite de crédito (falta #5 del segundo informe de mercado): tope
+   * de lo que el cliente puede deber en fiados. Vacío (o 0) = sin
+   * límite: la venta fiada pasa sin avisar. Con tope, al cobrar una
+   * venta fiada que lo supere la app avisa y el jefe decide si lo
+   * permite (confirmación explícita, con PIN si está activo).
+   */
+  limiteCredito?: number;
   /** Creación (ms). */
   creadoEn: number;
 }

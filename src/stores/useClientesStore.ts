@@ -46,6 +46,26 @@ export function claveNombreCliente(nombre: string): string {
   return normalizarNombreCliente(nombre).toLocaleLowerCase('es-ES');
 }
 
+/**
+ * ¿La venta fiada nueva supera el límite de crédito del cliente?
+ * (falta #5 del segundo informe de mercado, función pura).
+ *
+ * - Sin límite (vacío, 0 o negativo) = nunca supera: siempre false.
+ * - Con límite: supera si el saldo pendiente actual + la venta nueva
+ *   es MAYOR que el tope. Igual al tope exacto NO supera (el tope es
+ *   lo máximo que puede deber, no un peso menos).
+ */
+export function superaLimiteCredito(
+  saldoPendiente: number,
+  montoVenta: number,
+  limite?: number | null
+): { excede: boolean; nuevoSaldo: number } {
+  const nuevoSaldo = m(n(saldoPendiente) + n(montoVenta));
+  const tope = n(limite);
+  if (!isFinite(tope) || tope <= 0) return { excede: false, nuevoSaldo };
+  return { excede: nuevoSaldo > tope + 0.01, nuevoSaldo };
+}
+
 export const useClientesStore = defineStore('clientes', () => {
   // ===== ESTADO =====
   const clientes = ref<Cliente[]>([]);
@@ -174,14 +194,28 @@ export const useClientesStore = defineStore('clientes', () => {
     return crearCliente(normalizado, telefono, notas);
   }
 
-  /** Edita teléfono y notas de un cliente (el nombre no se renombra: es la clave del directorio). */
-  async function actualizarCliente(id: string, datos: { telefono?: string; notas?: string }): Promise<Cliente> {
+  /**
+   * Edita teléfono, notas y límite de crédito de un cliente (el nombre
+   * no se renombra: es la clave del directorio). `limiteCredito`:
+   * undefined = sin cambio; null o ≤ 0 = sin límite (se borra el tope).
+   */
+  async function actualizarCliente(
+    id: string,
+    datos: { telefono?: string; notas?: string; limiteCredito?: number | null }
+  ): Promise<Cliente> {
     const actual = clientePorId(id) || (await db.clientes.get(id));
     if (!actual) throw new Error('El cliente no existe');
+    const limite =
+      datos.limiteCredito === undefined
+        ? actual.limiteCredito
+        : n(datos.limiteCredito) > 0
+          ? m(n(datos.limiteCredito))
+          : undefined;
     const actualizado: Cliente = clean({
       ...actual,
       telefono: datos.telefono !== undefined ? datos.telefono.trim() || undefined : actual.telefono,
       notas: datos.notas !== undefined ? datos.notas.trim() || undefined : actual.notas,
+      limiteCredito: limite,
     });
     await db.clientes.put(actualizado);
     await cargarClientes();
