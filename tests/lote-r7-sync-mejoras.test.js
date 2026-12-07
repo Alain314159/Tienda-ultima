@@ -191,9 +191,12 @@ describe('W-M3: latido de conectividad real', () => {
       intervaloMs: 60000,
       verificarConectividad: async () => true,
     });
-    await vi.waitFor(() => expect(cliente.empujar).toHaveBeenCalled(), { timeout: 5000 });
+    // Esperar al resultado (marcarExito), no solo a que empujar arranque:
+    // entre empujar y ultimaSync hay tirar + Dexie, y bajo carga el
+    // waitFor de empujar resuelve antes de que la vuelta termine (flake CI).
+    await vi.waitFor(() => expect(nube.ultimaSync).toBeTruthy(), { timeout: 5000 });
+    expect(cliente.empujar).toHaveBeenCalled();
     expect(nube.ultimoError).toBeNull();
-    expect(nube.ultimaSync).toBeTruthy();
     nube.detenerSyncFondo();
   });
 });
