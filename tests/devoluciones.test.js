@@ -23,18 +23,8 @@ import { mount, flushPromises } from '@vue/test-utils';
 vi.mock('../src/utils/toast', () => ({ toastMsg: vi.fn() }));
 
 import { db } from '../src/db';
-import {
-  balanceGeneral,
-  CUENTAS,
-  regenerarAsientos,
-  regenerarAsientosPorRefs,
-} from '../src/services/libroDiario';
-import {
-  registrarDevolucion,
-  lotesADevolver,
-  estadoDevolucionDe,
-  devolvibleDe,
-} from '../src/services/devoluciones';
+import { balanceGeneral, CUENTAS, regenerarAsientos, regenerarAsientosPorRefs } from '../src/services/libroDiario';
+import { registrarDevolucion, lotesADevolver, estadoDevolucionDe, devolvibleDe } from '../src/services/devoluciones';
 import { useVentasStore } from '../src/stores/useVentasStore';
 import { useCajaStore } from '../src/stores/useCajaStore';
 import { useLotesStore } from '../src/stores/useLotesStore';
@@ -185,7 +175,11 @@ describe('devolución parcial', () => {
     const venta = await venderEfectivo(4);
     expect(useCajaStore().saldoCaja).toBe(60);
 
-    await registrarDevolucion({ ventaId: venta.id, items: [{ itemIndex: 0, cantidad: 1 }], motivo: 'Talla equivocada' });
+    await registrarDevolucion({
+      ventaId: venta.id,
+      items: [{ itemIndex: 0, cantidad: 1 }],
+      motivo: 'Talla equivocada',
+    });
     let ventaDB = await db.ventas.get(venta.id);
     expect(ventaDB.estadoDevolucion).toBe('parcial');
     expect(ventaDB.items[0].cantidadDevuelta).toBe(1);
@@ -206,8 +200,22 @@ describe('FIFO al revés', () => {
   it('la devolución parcial restaura primero el último lote consumido', async () => {
     await db.productos.put({ id: 'p_1', nombre: 'Refresco p_1', precio: 15, archivado: false });
     // Lote viejo (costo 10, 2 uds.) y lote nuevo (costo 12, 2 uds.).
-    await db.lotes.put({ id: 'l_viejo', productoId: 'p_1', cantidadInicial: 2, cantidadVendida: 0, costo: 10, fecha: '2026-12-01T10:00:00.000Z' });
-    await db.lotes.put({ id: 'l_nuevo', productoId: 'p_1', cantidadInicial: 2, cantidadVendida: 0, costo: 12, fecha: '2026-12-06T10:00:00.000Z' });
+    await db.lotes.put({
+      id: 'l_viejo',
+      productoId: 'p_1',
+      cantidadInicial: 2,
+      cantidadVendida: 0,
+      costo: 10,
+      fecha: '2026-12-01T10:00:00.000Z',
+    });
+    await db.lotes.put({
+      id: 'l_nuevo',
+      productoId: 'p_1',
+      cantidadInicial: 2,
+      cantidadVendida: 0,
+      costo: 12,
+      fecha: '2026-12-06T10:00:00.000Z',
+    });
     await useProductosStore().cargarProductos();
     await useLotesStore().cargarLotes();
 
@@ -230,7 +238,11 @@ describe('FIFO al revés', () => {
       { loteId: 'l_nuevo', cantidad: 1, costo: 12 },
       { loteId: 'l_viejo', cantidad: 1, costo: 10 },
     ]);
-    await registrarDevolucion({ ventaId: venta.id, items: [{ itemIndex: 0, cantidad: 2 }], motivo: 'Producto defectuoso' });
+    await registrarDevolucion({
+      ventaId: venta.id,
+      items: [{ itemIndex: 0, cantidad: 2 }],
+      motivo: 'Producto defectuoso',
+    });
     expect((await db.lotes.get('l_viejo')).cantidadVendida).toBe(1);
     expect((await db.lotes.get('l_nuevo')).cantidadVendida).toBe(0);
     // El costo devuelto es el unitario medio del ítem (m(32/3) = 10.6667) × 2.
@@ -365,8 +377,22 @@ describe('rendimiento', () => {
     for (let i = 0; i < 25; i++) {
       const id = 'p_' + i;
       await db.productos.put({ id, nombre: 'Prod ' + i, precio: 20, archivado: false });
-      await db.lotes.put({ id: 'l_' + i + '_a', productoId: id, cantidadInicial: 5, cantidadVendida: 0, costo: 10, fecha: '2026-12-01T10:00:00.000Z' });
-      await db.lotes.put({ id: 'l_' + i + '_b', productoId: id, cantidadInicial: 5, cantidadVendida: 0, costo: 12, fecha: '2026-12-06T10:00:00.000Z' });
+      await db.lotes.put({
+        id: 'l_' + i + '_a',
+        productoId: id,
+        cantidadInicial: 5,
+        cantidadVendida: 0,
+        costo: 10,
+        fecha: '2026-12-01T10:00:00.000Z',
+      });
+      await db.lotes.put({
+        id: 'l_' + i + '_b',
+        productoId: id,
+        cantidadInicial: 5,
+        cantidadVendida: 0,
+        costo: 12,
+        fecha: '2026-12-06T10:00:00.000Z',
+      });
     }
     await useProductosStore().cargarProductos();
     await useLotesStore().cargarLotes();

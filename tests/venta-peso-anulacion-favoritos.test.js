@@ -131,33 +131,33 @@ describe('venta por peso (#3)', () => {
     const ventas = useVentasStore();
     const prods = useProductosStore();
     ventas.agregarCarrito(prods.productos.find((p) => p.id === 'p_arroz'));
-    const it = ventas.carrito[0];
+    const item = ventas.carrito[0];
 
-    ventas.actualizarCantidadInput(it, '0.25');
-    ventas.validarCant(it);
-    expect(it.cant).toBe('0.25');
+    ventas.actualizarCantidadInput(item, '0.25');
+    ventas.validarCant(item);
+    expect(item.cant).toBe('0.25');
 
-    ventas.actualizarCantidadInput(it, '1.5');
-    ventas.validarCant(it);
-    expect(it.cant).toBe('1.5');
+    ventas.actualizarCantidadInput(item, '1.5');
+    ventas.validarCant(item);
+    expect(item.cant).toBe('1.5');
 
     // 0.1 + 0.2 en coma flotante es 0.30000000000000004: queda 0.3
-    ventas.actualizarCantidadInput(it, String(0.1 + 0.2));
-    ventas.validarCant(it);
-    expect(it.cant).toBe('0.3');
+    ventas.actualizarCantidadInput(item, String(0.1 + 0.2));
+    ventas.validarCant(item);
+    expect(item.cant).toBe('0.3');
 
     // Por encima del stock (10 lb) se limita a 10
-    ventas.actualizarCantidadInput(it, '25');
-    ventas.validarCant(it);
-    expect(it.cant).toBe('10');
+    ventas.actualizarCantidadInput(item, '25');
+    ventas.validarCant(item);
+    expect(item.cant).toBe('10');
 
     // Cantidad inválida o 0 vuelve a media libra, no a 1
-    ventas.actualizarCantidadInput(it, 'abc');
-    ventas.validarCant(it);
-    expect(it.cant).toBe('0.5');
-    ventas.actualizarCantidadInput(it, '0');
-    ventas.validarCant(it);
-    expect(it.cant).toBe('0.5');
+    ventas.actualizarCantidadInput(item, 'abc');
+    ventas.validarCant(item);
+    expect(item.cant).toBe('0.5');
+    ventas.actualizarCantidadInput(item, '0');
+    ventas.validarCant(item);
+    expect(item.cant).toBe('0.5');
   });
 
   it('validarCant sin porPeso sigue siendo entero ≥ 1 (0.5 → 1)', async () => {
@@ -165,11 +165,11 @@ describe('venta por peso (#3)', () => {
     const ventas = useVentasStore();
     const prods = useProductosStore();
     ventas.agregarCarrito(prods.productos.find((p) => p.id === 'p_leche'));
-    const it = ventas.carrito[0];
+    const item = ventas.carrito[0];
 
-    ventas.actualizarCantidadInput(it, '0.5');
-    ventas.validarCant(it);
-    expect(it.cant).toBe('1');
+    ventas.actualizarCantidadInput(item, '0.5');
+    ventas.validarCant(item);
+    expect(item.cant).toBe('1');
   });
 
   it('venta completa: 0.5 lb descuenta 0.5 del lote y cobra el precio por libra', async () => {

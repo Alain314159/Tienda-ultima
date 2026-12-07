@@ -22,11 +22,7 @@ import { createRouter, createMemoryHistory } from 'vue-router';
 vi.mock('../src/utils/toast', () => ({ toastMsg: vi.fn() }));
 
 import { db } from '../src/db';
-import {
-  useClientesStore,
-  normalizarNombreCliente,
-  claveNombreCliente,
-} from '../src/stores/useClientesStore';
+import { useClientesStore, normalizarNombreCliente, claveNombreCliente } from '../src/stores/useClientesStore';
 import { useFiadosStore, saldoPendienteDe } from '../src/stores/useFiadosStore';
 import { useVentasStore } from '../src/stores/useVentasStore';
 import { useLotesStore } from '../src/stores/useLotesStore';
