@@ -202,18 +202,18 @@ Tras el primer emparejamiento (código o QR), el canal **ya no es puntual**: la 
 
 ## Módulo en código (`src/sync/`)
 
-| Archivo               | Papel                                                                                                                                                                                                      |
-| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `tipos.ts`            | `TABLAS_SINCRONIZABLES` (21), `Cambio`, `Descarte`, `RegistroSync`                                                                                                                                         |
-| `seguimiento.ts`      | Registra cada alta/modificación/borrado en la tabla `cambios`, en la misma transacción que la escritura                                                                                                    |
-| `reconciliador.ts`    | Al arrancar, registra las entradas que faltan para filas guardadas sin entrada en `cambios` (idempotente)                                                                                                  |
-| `motor.ts`            | Aplica filas remotas; regla de conflicto `ganaRemoto(ts, dispositivo)`; guarda los perdedores en `descartes`; `validarFilaRemota` rechaza contenido inválido o incoherente (motivo `remoto-invalido`)      |
-| `nube.ts`             | Cliente Supabase: `sync_empujar` / `sync_tirar`, sesión de Google, deep link `tiendapro://auth` (con `state` obligatorio, fail-closed)                                                                     |
-| `config.ts`           | URL del proyecto Supabase y clave pública                                                                                                                                                                  |
-| `webrtc.ts`           | Canal WebRTC directo entre los teléfonos; un STUN público (`stun.l.google.com:19302`) solo ayuda a descubrir direcciones en redes complicadas (por el STUN no pasa ningún dato de la tienda) y no hay TURN |
-| `enlace.ts`           | Sesión WiFi: intercambio de códigos y progreso                                                                                                                                                             |
-| `canalPersistente.ts` (Lote A7) | Canal WebRTC que vive abierto: latido/presencia, empuje inmediato de `cambios` al cobrar, reconexión con backoff, emparejamiento recordado y redescubrimiento local; no compacta `cambios` |
-| `qr.ts` / `codigo.ts` | QR y códigos en Base45 (oferta/respuesta)                                                                                                                                                                  |
+| Archivo                         | Papel                                                                                                                                                                                                      |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tipos.ts`                      | `TABLAS_SINCRONIZABLES` (21), `Cambio`, `Descarte`, `RegistroSync`                                                                                                                                         |
+| `seguimiento.ts`                | Registra cada alta/modificación/borrado en la tabla `cambios`, en la misma transacción que la escritura                                                                                                    |
+| `reconciliador.ts`              | Al arrancar, registra las entradas que faltan para filas guardadas sin entrada en `cambios` (idempotente)                                                                                                  |
+| `motor.ts`                      | Aplica filas remotas; regla de conflicto `ganaRemoto(ts, dispositivo)`; guarda los perdedores en `descartes`; `validarFilaRemota` rechaza contenido inválido o incoherente (motivo `remoto-invalido`)      |
+| `nube.ts`                       | Cliente Supabase: `sync_empujar` / `sync_tirar`, sesión de Google, deep link `tiendapro://auth` (con `state` obligatorio, fail-closed)                                                                     |
+| `config.ts`                     | URL del proyecto Supabase y clave pública                                                                                                                                                                  |
+| `webrtc.ts`                     | Canal WebRTC directo entre los teléfonos; un STUN público (`stun.l.google.com:19302`) solo ayuda a descubrir direcciones en redes complicadas (por el STUN no pasa ningún dato de la tienda) y no hay TURN |
+| `enlace.ts`                     | Sesión WiFi: intercambio de códigos y progreso                                                                                                                                                             |
+| `canalPersistente.ts` (Lote A7) | Canal WebRTC que vive abierto: latido/presencia, empuje inmediato de `cambios` al cobrar, reconexión con backoff, emparejamiento recordado y redescubrimiento local; no compacta `cambios`                 |
+| `qr.ts` / `codigo.ts`           | QR y códigos en Base45 (oferta/respuesta)                                                                                                                                                                  |
 
 ## Límites de persistencia y de segundo plano
 
