@@ -18,11 +18,11 @@ Es la primera pantalla al abrir la app. Muestra el estado del negocio: el saldo 
 
 - **Efectivo en Caja:** saldo actual de la caja.
 - **Valor de inventario:** lo que valen las existencias a costo.
-- **Ventas, Compras y Margen del período.**
+- **Ventas, Compras y Margen (período).**
 - **Ganancia:** ganancia disponible (acumulada menos retirada). Si ya retiraste ganancia, debajo aparece el desglose «Generada: … · Retirada: …».
-- **Accesos rápidos:** justo debajo de las cuatro estadísticas, cuatro botones para lo más usado: **Nueva venta**, **Nueva compra**, **Nuevo gasto** y **Registrar arqueo**. Este último abre **Caja** y baja directo a la tarjeta **Arqueo de Caja**.
+- **Accesos rápidos:** justo debajo de las cuatro estadísticas, cuatro botones para lo más usado: **Nueva venta**, **Nueva compra**, **Nuevo gasto** y **Registrar arqueo**. Este último abre **Caja** y baja directo a la tarjeta **Arqueo de caja**.
 - **Gráfico de ventas vs ganancia:** por defecto, los últimos 6 meses (vista **Mes**); se puede cambiar a **Días** (últimos 14 días) o **Semana** (últimas 8 semanas).
-- **Top productos:** los 6 primeros de la última semana (**Sem**) o del mes en curso (**Mes**), por cantidad vendida (**Más vendidos**) o por ganancia (**Más margen**). No es el período actual: es la última semana o el mes en curso.
+- **Top productos:** los 6 primeros de la última semana (**7d**) o del mes en curso (**Mes**), por cantidad vendida (**Más vendidos**) o por ganancia (**Más margen**). No es el período actual: es la última semana o el mes en curso.
 - **Anomalías:** avisos con nivel (baja / media / alta) cuando algo no cuadra — por ejemplo, muchos días sin cerrar el período, ventas con descuento alto o productos sin movimiento. Cada anomalía se puede descartar; las descartadas se pueden restaurar.
 - **Recomendaciones:** sugerencias concretas (por ejemplo, cerrar el período para acumular la ganancia).
 
@@ -38,7 +38,7 @@ El período actual se reinicia al hacer un **cierre de período** (ver [Caja](#c
 2. Toca el producto para añadirlo al carrito; al seleccionarlo la búsqueda se cierra sola. Para añadir otro producto, toca el buscador de nuevo. Ajusta la cantidad con los botones **+** / **−** o tocando la cantidad. **Limpiar carrito** pide confirmación y después ofrece **Deshacer** por si lo tocaste por error.
 3. El precio de venta de cada ítem se puede editar tocándolo (por ejemplo, para aplicar un descuento puntual).
 4. Revisa el total y toca **Cobrar**.
-5. En el cobro, elige el método de pago (**efectivo, transferencia, tarjeta o fiado**). Solo el **efectivo** entra a la caja: una venta por transferencia o tarjeta se registra igual (total, ganancia y stock), pero **no suma al saldo de caja** y en el Libro Diario debita su cuenta (**Banco (transferencias)** o **Tarjeta**) en vez de Caja. El **fiado** tampoco entra a caja: es una venta a crédito (ver **Fiados**, abajo) y en el Libro Diario debita **Cuentas por cobrar**.
+5. En el cobro, elige el método de pago (**efectivo, transferencia, tarjeta o fiado**). Solo el **efectivo** entra a la caja: una venta por transferencia o tarjeta se registra igual (total, ganancia y stock), pero **no suma al saldo de caja** y en el Libro diario debita su cuenta (**Banco (transferencias)** o **Tarjeta**) en vez de Caja. El **fiado** tampoco entra a caja: es una venta a crédito (ver **Fiados**, abajo) y en el Libro diario debita **Cuentas por cobrar**.
 6. El **dinero recibido es opcional**: si lo dejas vacío, la venta se registra como pago exacto, sin vuelto. Si escribes cuánto te entregó el cliente, la app calcula el vuelto y te avisa si falta dinero. Si el cliente paga en efectivo, usa la **calculadora de billetes**: escribe cuántos billetes o monedas de cada denominación te entrega (1, 5, 10, 20, 50, 100, 200, 500, 1000, 2000 y 5000) y la app calcula el total recibido y el **vuelto**. La calculadora se puede activar o desactivar en **Ajustes → Ventas e inventario** (Calculadora de billetes al cobrar); viene apagada por defecto.
 7. Confirma el pago. La venta queda registrada y el stock se descuenta de inmediato. Si el **recibo digital por venta** está activado en **Ajustes → Ventas e inventario**, al terminar la venta se ofrece el recibo: lo puedes **compartir por WhatsApp** (o copiar el texto si el teléfono no soporta compartir) o **guardarlo en PDF**.
 
@@ -75,7 +75,7 @@ Un fiado es una venta que el cliente **debe**: se lleva la mercancía y paga des
 1. Haz la venta normal (carrito, **Cobrar**).
 2. En el cobro, elige el método **Fiado**.
 3. Escribe el **nombre del cliente (obligatorio)** y, si quieres, una **fecha de vencimiento** (opcional). Sin cliente la venta no se confirma.
-4. Confirma. La venta queda registrada (total, ganancia y stock, igual que las demás), pero **no suma al saldo de caja** hasta que el cliente pague. En el Libro Diario debita **Cuentas por cobrar** y acredita **Ingresos por ventas**.
+4. Confirma. La venta queda registrada (total, ganancia y stock, igual que las demás), pero **no suma al saldo de caja** hasta que el cliente pague. En el Libro diario debita **Cuentas por cobrar** y acredita **Ingresos por ventas**.
 
 ### Ver fiados y abonar
 
@@ -87,7 +87,7 @@ La pantalla **Fiados** muestra arriba el **total por cobrar** (suma de saldos pe
 
 Cada fiado muestra cliente, fecha de la venta, total, lo abonado, el **saldo pendiente** y el vencimiento, si lo tiene. Para cobrar:
 
-- **Abonar:** escribe el monto (mayor que 0 y **no mayor que el saldo pendiente**) y confirma. El abono **entra a caja como ingreso** y baja el saldo pendiente. En el Libro Diario debita **Caja** y acredita **Cuentas por cobrar**.
+- **Abonar:** escribe el monto (mayor que 0 y **no mayor que el saldo pendiente**) y confirma. El abono **entra a caja como ingreso** y baja el saldo pendiente. En el Libro diario debita **Caja** y acredita **Cuentas por cobrar**.
 - **Saldar:** cobra el saldo restante completo de una vez; el fiado queda **pagado**.
 
 Un abono mayor que el saldo se rechaza (no se recorta en silencio). El cliente no se puede cambiar después de vender: el nombre queda como se escribió en la venta.
@@ -143,13 +143,13 @@ La caja vive en el **Inicio** (saldo) y en **Caja** (arqueos y movimientos).
 
 ### Movimientos de caja
 
-Todo lo que entra o sale de la caja queda registrado automáticamente: ventas en efectivo, gastos pagados en efectivo, aportes y retiros de capital y repartos a socios. Cada movimiento guarda fecha, tipo, monto, concepto y método de pago. Si el saldo baja de cero, la app muestra una **alerta de caja negativa**. Los movimientos no tienen una lista propia visible: se ven reflejados en el saldo de caja, en el arqueo y en los asientos del Libro Diario.
+Todo lo que entra o sale de la caja queda registrado automáticamente: ventas en efectivo, gastos pagados en efectivo, aportes y retiros de capital y repartos a socios. Cada movimiento guarda fecha, tipo, monto, concepto y método de pago. Si el saldo baja de cero, la app muestra una **alerta de caja negativa**. Los movimientos no tienen una lista propia visible: se ven reflejados en el saldo de caja, en el arqueo y en los asientos del Libro diario.
 
 ### Arqueo
 
 El arqueo compara lo que **debería** haber en caja (saldo del sistema) con lo que **hay físicamente**.
 
-1. Ve a **Caja**, toca **Registrar arqueo** (tarjeta **Merma, gastos y arqueo**) y en la tarjeta **Arqueo de Caja** toca de nuevo **Registrar arqueo** (o usa el botón **Registrar arqueo** de los Accesos rápidos del Inicio, que te lleva directo ahí).
+1. Ve a **Caja**, toca **Registrar arqueo** (tarjeta **Merma, gastos y arqueo**) y en la tarjeta **Arqueo de caja** toca de nuevo **Registrar arqueo** (o usa el botón **Registrar arqueo** de los Accesos rápidos del Inicio, que te lleva directo ahí).
 2. Escribe el dinero real que contaste en la caja.
 3. La app calcula la diferencia: si falta dinero es un **faltante**, si sobra es un **sobrante**, y lo guarda con la fecha y una nota opcional.
 4. El arqueo no cambia el saldo del sistema: solo deja constancia de la diferencia para revisarla después.
@@ -197,10 +197,10 @@ Un solo **Historial** cronológico agrupa socios, aportes, retiros, repartos y g
 
 ### Cerrar período
 
-1. En Caja, tarjeta **Cerrar Período**, toca **Cerrar Período y Empezar Nuevo**.
+1. En Caja, tarjeta **Cerrar período**, toca **Cerrar período y empezar nuevo**.
 2. La app calcula el resumen completo del período (ventas, compras, gastos, mermas, ganancia) y lo guarda como **cierre**.
 3. El período actual se reinicia: la fecha de inicio pasa a ser hoy y las cifras del dashboard empiezan desde cero.
-4. Los cierres quedan guardados y se pueden consultar en la tarjeta **Historial de Cierres** (que muestra también la caja que había al cerrar) y eligiendo ese período en el Cuadre por Período (en Resúmenes).
+4. Los cierres quedan guardados y se pueden consultar en la tarjeta **Historial de cierres** (que muestra también la caja que había al cerrar) y eligiendo ese período en el Cuadre por período (en Resúmenes).
 
 > Cerrar el período no borra nada: ventas, compras y demás siguen en el historial. Solo marca el punto desde el que se cuentan las cifras del período actual. Si hay un turno abierto, la app avisa para que lo cierres antes y su cuadre quede en el historial del período.
 
@@ -208,39 +208,39 @@ Un solo **Historial** cronológico agrupa socios, aportes, retiros, repartos y g
 
 **Ruta:** **Más → Resúmenes**.
 
-La pantalla tiene dos tarjetas: **Cuadre por Período** y **Libro Diario** (expandible).
+La pantalla tiene dos tarjetas: **Cuadre por período** y **Libro diario** (expandible).
 
 ### Período
 
-Arriba, en la tarjeta de Cuadre por Período, se elige el período del reporte: **Hoy, 7d, Mes, Mes ant, Año, Periodo actual** (desde la fecha de inicio del período hasta hoy) o cualquiera de los **períodos cerrados** anteriores. Ese período solo afecta al **Cuadre por Período** (resumen, costo y ganancia, cuadre por producto y reparto entre socios). **Al cambiar de período el cuadre se regenera solo** (también al cambiar las fechas a mano); el botón **Actualizar cuadre** sigue ahí para regenerarlo cuando quieras. El **Libro Diario tiene su propio filtro por período** (ver abajo): no depende del período elegido aquí.
+Arriba, en la tarjeta de Cuadre por período, se elige el período del reporte: **Hoy, 7d, Mes, Mes ant, Año, Período actual** (desde la fecha de inicio del período hasta hoy) o cualquiera de los **períodos cerrados** anteriores. Ese período solo afecta al **Cuadre por período** (resumen, costo y ganancia, cuadre por producto y reparto entre socios). **Al cambiar de período el cuadre se regenera solo** (también al cambiar las fechas a mano); el botón **Actualizar cuadre** sigue ahí para regenerarlo cuando quieras. El **Libro diario tiene su propio filtro por período** (ver abajo): no depende del período elegido aquí.
 
 ### 1. Costo de lo vendido y Ganancia
 
 Dos botones muestran los totales del período: **Costo de lo vendido** (COGS por FIFO) y **Ganancia** (neta). Al tocar cada uno se ve su desglose, y el selector **Por ventas / Por productos** cambia el desglose de ambos a la vez. Junto a la ganancia se muestra lo que aún deben los clientes: «De esta ganancia, $X aún por cobrar».
 
-### 2. Cuadre por Período
+### 2. Cuadre por período
 
 - **Resumen:** el estado de resultados del período: ingresos, costos (COGS), ganancia bruta (con su margen), mermas, gastos operativos y ganancia neta (con su margen), además del número de ventas realizadas. (No hay un apartado aparte llamado «Estado de resultados»: estas son sus cifras, aquí en el Cuadre.)
 - **Cuadre por producto:** vista apilada con lo vendido de cada producto, **con desglose por costo y precio** (subfilas por lote, también cuando hay un solo lote), para ver de dónde sale cada cifra.
 - **Reparto entre socios:** cuánto le toca a cada socio de la ganancia neta del período elegido, según su porcentaje. La vista previa se etiqueta «Si se repartiera toda la ganancia neta…».
 - **Exportar PDF:** genera un PDF profesional con jsPDF: página 1 con el resumen financiero, la situación y el reparto de socios, y páginas siguientes con la tabla consolidada. Todas las páginas llevan pie.
 
-### 3. Libro Diario
+### 3. Libro diario
 
-El Libro Diario es expandible (botón **Ver Libro Diario**). Al entrar, la app regenera los asientos antes de leerlos, así que un libro desactualizado se repara solo. **No depende del período elegido arriba**: tiene su propio filtro **Desde / Hasta**. Con el filtro puesto, la **balanza de comprobación** y los **últimos asientos** muestran solo ese período, y el **balance general** que se muestra es el acotado a ese período; sin filtro, el balance y el diagnóstico son de todo el historial (son una foto del momento, no un flujo). Sin filtro, carga todos los asientos desde el inicio y sus cifras son históricas. Lo que tiene es:
+El Libro diario es expandible (botón **Ver Libro diario**). Al entrar, la app regenera los asientos antes de leerlos, así que un libro desactualizado se repara solo. **No depende del período elegido arriba**: tiene su propio filtro **Desde / Hasta**. Con el filtro puesto, la **balanza de comprobación** y los **últimos asientos** muestran solo ese período, y el **balance general** que se muestra es el acotado a ese período; sin filtro, el balance y el diagnóstico son de todo el historial (son una foto del momento, no un flujo). Sin filtro, carga todos los asientos desde el inicio y sus cifras son históricas. Lo que tiene es:
 
 - **Balanza de comprobación:** muestra si el libro diario está balanceado (debe = haber). Si aparece «Descuadre», algo no cuadra y hay que revisarlo. Con el filtro por período puesto, la balanza es solo de ese período.
 - **Balance general (estado de situación):** activos (caja, inventario y cuentas por cobrar), pasivo (pagos por fuera de caja: gastos que alguien pagó por fuera de la caja y la tienda se los debe) y patrimonio (capital aportado, resultado histórico y retiros de ganancia), con la identidad activo = pasivo + patrimonio.
 - **Libro diario:** asientos automáticos de partida doble por cada movimiento (cada venta, compra, gasto, aporte o retiro genera su asiento). Los asientos **no se editan a mano**: se reconstruyen desde los datos. **Últimos asientos** muestra los 30 más recientes (del período filtrado, si hay filtro).
 - **Diagnóstico:** compara la caja, el inventario, el resultado neto y lo por cobrar según el libro con los saldos del sistema (incluye «Por cobrar (libro) vs suma de saldoPendiente de fiados»).
 
-> **Lo que el Libro Diario no tiene:** no hay apartados de «Estado de resultados» (sus cifras están en el Resumen del Cuadre por Período, arriba), ni de «Flujo de caja» (no existe ese reporte: las entradas y salidas de efectivo solo se ven reflejadas en el saldo de caja, el arqueo y los asientos), ni de «Cuentas por pagar» (la base guarda una tabla de pasivos con acreedor, monto y vencimiento, y la app avisa si una deuda vence, pero no hay ninguna pantalla para ver, crear o pagar deudas; el único pasivo del balance general son los pagos por fuera de caja).
+> **Lo que el Libro diario no tiene:** no hay apartados de «Estado de resultados» (sus cifras están en el Resumen del Cuadre por período, arriba), ni de «Flujo de caja» (no existe ese reporte: las entradas y salidas de efectivo solo se ven reflejadas en el saldo de caja, el arqueo y los asientos), ni de «Cuentas por pagar» (la base guarda una tabla de pasivos con acreedor, monto y vencimiento, y la app avisa si una deuda vence, pero no hay ninguna pantalla para ver, crear o pagar deudas; el único pasivo del balance general son los pagos por fuera de caja).
 
 ## Turnos y empleados
 
 **Ruta:** **Más → Turnos y empleados**.
 
-Esta sección agrupa los turnos de venta y el modo empleado. El arqueo y el cierre de período viven en [Caja](#caja); el Cuadre por Período y el Libro Diario, en [Resúmenes](#resúmenes).
+Esta sección agrupa los turnos de venta y el modo empleado. El arqueo y el cierre de período viven en [Caja](#caja); el Cuadre por período y el Libro diario, en [Resúmenes](#resúmenes).
 
 ### Cuadre por Turno
 
@@ -249,7 +249,7 @@ Un **turno** es un periodo de trabajo con apertura y cierre, pensado para cuando
 1. **Abrir turno:** escribe el efectivo que hay en caja y, si quieres, quién vende. Solo puede haber un turno abierto a la vez.
 2. Mientras el turno está abierto, la tarjeta muestra en vivo las **ventas del turno** y el **efectivo esperado** (inicial + ventas).
 3. **Cerrar turno:** escribe el efectivo contado al cerrar. La app muestra la **diferencia** (contado − esperado): si falta es un faltante, si sobra es un sobrante. La diferencia queda guardada en el turno, con fecha y nota opcional.
-4. Debajo quedan los **Turnos cerrados**, con sus ventas, lo esperado, lo contado y la diferencia. Cada turno tiene el botón **Ver cuadre del turno**, que abre Resúmenes con el Cuadre por Período de ese turno (apertura → cierre) con las mismas reglas.
+4. Debajo quedan los **Turnos cerrados**, con sus ventas, lo esperado, lo contado y la diferencia. Cada turno tiene el botón **Ver cuadre del turno**, que abre Resúmenes con el Cuadre por período de ese turno (apertura → cierre) con las mismas reglas.
 
 > El cierre de turno **no mueve la caja ni genera asientos**: es solo un registro. Las ventas del turno ya se cuentan una vez por fecha en el cuadre y en el cierre de período, así que no se duplican. Si la diferencia hay que ajustarla en la caja, se hace con un **arqueo** (que sí registra el ajuste). Los turnos **no se sincronizan** entre dispositivos: viven solo en el teléfono donde se abrieron.
 
