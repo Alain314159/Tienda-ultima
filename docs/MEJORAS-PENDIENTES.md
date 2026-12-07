@@ -918,6 +918,103 @@ sección toca el código.
   compartidos; si un teléfono sincroniza todas las tiendas o solo
   algunas; y si el respaldo es global o por tienda.
 
+### 7.3 Tienda en línea / eCommerce
+
+- **Decisión:** PENDIENTE PARA EL FUTURO. Documentar, NO implementar.
+  Orden de Alain 2026-12-06.
+- **Qué sería:** un catálogo público en internet donde los clientes ven
+  los productos y compran desde ahí, con cobro en línea y envío o
+  entrega.
+- **Qué tiene Tienda Pro hoy:** nada. La app es una PWA 100% offline
+  sin backend propio: no hay servidor, ni catálogo público, ni cobro en
+  línea, ni gestión de pedidos o envíos. Alain ya vende por WhatsApp y
+  Facebook y tiene su tienda automatizada aparte (tienda-auto, USDT),
+  así que una tienda en línea dentro de Tienda Pro duplicaría algo que
+  ya existe por otro lado.
+- **Por qué no se hace ahora:** el informe de mercado la pone en «Lo del
+  mercado que NO le hace falta»: una tienda en línea exigiría internet
+  para los clientes y cobro en línea; la tienda es solo en efectivo por
+  decisión, y el contexto (internet caro e intermitente) no acompaña.
+- **Qué habría que hacer al implementarla:** un backend público (hoy no
+  existe ninguno: la sync va por Supabase o por WiFi/QR, y la app no
+  tiene servidor propio) que sirva el catálogo y reciba pedidos; una
+  pasarela de pago en línea (hoy no hay ninguna: el cobro es en
+  efectivo, y transferencia/tarjeta están documentadas para el futuro
+  en E1/E7/E8); gestión de pedidos (recibir, preparar, entregar) y de
+  envíos; y resolver el stock: el pedido en línea tiene que descontar
+  el mismo inventario y los mismos lotes FIFO que el mostrador, o se
+  vende dos veces lo mismo. Habría que decidir qué catálogo se publica
+  (precios y fotos: los productos no tienen foto hoy) y si los precios
+  en línea son los mismos que en tienda. La app seguiría siendo
+  offline-first para el mostrador, pero la tienda en línea solo
+  funciona con internet.
+- **Esfuerzo:** difícil. **Impacto:** bajo hoy (ya vende por
+  WhatsApp/Facebook y tiene tienda-auto).
+
+### 7.4 Nómina (sueldos y pagos a empleados)
+
+- **Decisión:** PENDIENTE PARA EL FUTURO. Documentar, NO implementar.
+  Orden de Alain 2026-12-06.
+- **Qué sería:** llevar las cuentas de los empleados: sueldo, horas
+  trabajadas, horas extra, descuentos (adelantos, faltas) y pagos, con
+  su historial por empleado.
+- **Qué tiene Tienda Pro hoy:** nada de nómina. No existe ningún
+  concepto de empleado asalariado en el código (verificado 2026-12-06:
+  ni «nómina» ni «sueldo» en `src/`). Lo que sí existe es el modo
+  empleado (solo vender, se sale con el PIN del dueño, apagado por
+  defecto, `src/services/modoEmpleado.ts`) y la tabla de turnos
+  (desactivados por decisión de Alain 2026-12-06). Los turnos registran
+  ventas por turno, no sueldos ni horas.
+- **Por qué no se hace ahora:** Alain trabaja solo; no hay empleados con
+  sueldo. El informe de mercado la pone en «Lo del mercado que NO le
+  hace falta» (control de horarios y nómina: trabaja solo; los turnos y
+  el modo empleado que ya tiene cubren lo necesario).
+- **Qué habría que hacer al implementarla:** tabla de empleados (nombre,
+  sueldo base, forma de pago); registro de horas o turnos trabajados
+  (los turnos de hoy guardan ventas, no horas de entrada y salida);
+  cálculo de horas extra y descuentos; y el pago de la nómina como
+  gasto con su asiento en el Libro Diario (hoy los gastos son genéricos,
+  sin ligarse a un empleado). Habría que decidir si la nómina entra al
+  costo o al gasto del período y cómo se refleja en el cuadre y en la
+  ganancia. Y los sueldos son sensibles: no deberían verse en las mismas
+  pantallas que usa un empleado en modo empleado.
+- **Esfuerzo:** medio. **Impacto:** nulo hoy (sin empleados); solo tiene
+  sentido si la tienda crece y contrata.
+
+### 7.5 Facturación formal
+
+- **Decisión:** PENDIENTE PARA EL FUTURO. Documentar, NO implementar.
+  Orden de Alain 2026-12-06.
+- **Qué sería:** facturas oficiales con número consecutivo, datos del
+  negocio (nombre, dirección, identificación fiscal si aplica), datos
+  del cliente, productos con impuestos desglosados y total.
+- **Qué tiene Tienda Pro hoy:** nada de facturación formal. No existe
+  ningún concepto de factura en el código (verificado 2026-12-06: ni
+  «factura» en `src/`); no hay numeración consecutiva, ni datos
+  fiscales, ni impuestos por producto. Lo que sí hay (o se está
+  haciendo) es el recibo digital por venta (falta 4 del informe de
+  mercado: comprobante con tienda, fecha, productos, total y vuelto,
+  compartible por WhatsApp), que es un comprobante, no una factura
+  formal.
+- **Por qué no se hace ahora:** en este contexto no se usa factura
+  formal; el comprobante digital es lo que hace falta (informe de
+  mercado). Añadir impuestos y numeración oficial sería burocracia sin
+  uso hoy; en una tienda pequeña en Cuba no hay IVA desglosado por
+  producto.
+- **Qué habría que hacer al implementarla:** numeración consecutiva de
+  facturas (sin huecos ni duplicados, con su propio contador persistido
+  y su asiento); datos del negocio y del cliente en cada factura;
+  impuestos por producto o por factura (hoy no hay ningún campo de
+  impuesto en `Producto` ni en `Venta`); la factura como documento
+  ligado a la venta (una venta = una factura, o varias facturas por
+  venta si se factura por partes); y decidir si la factura sustituye al
+  recibo digital o convive con él, y si las facturas viejas se pueden
+  reimprimir. La numeración y los impuestos tocarían el Libro Diario
+  (el impuesto es un pasivo hasta que se paga, no un ingreso) y el
+  cuadre.
+- **Esfuerzo:** medio-difícil. **Impacto:** bajo hoy (sin uso de factura
+  formal en el contexto).
+
 ---
 
 ## Lo que se verificó que está bien (para no «arreglar» lo que funciona)
