@@ -1,5 +1,10 @@
 <template>
   <div v-cloak :data-theme="cfg.tema">
+    <!-- A-P7: enlace "Saltar al contenido": el href da la semántica de
+         enlace y el destino, pero el clic se intercepta (el router es
+         hash: un href="#contenido" cambiaría de ruta) y el foco va al
+         <main> con JS. Oculto hasta recibir el foco (ver .skip-link). -->
+    <a class="skip-link" href="#contenido" @click.prevent="saltarAlContenido">Saltar al contenido</a>
     <!-- MULTI-TAB WARNING -->
     <div v-if="otraPestana" class="multi-tab-warn no-print">
       <div style="flex: 1">
@@ -138,7 +143,14 @@
       </div>
     </header>
 
-    <main ref="mainEl" @touchstart.passive="onTouchStart" @touchmove.passive="onTouchMove" @touchend="onTouchEnd">
+    <main
+      id="contenido"
+      ref="mainEl"
+      tabindex="-1"
+      @touchstart.passive="onTouchStart"
+      @touchmove.passive="onTouchMove"
+      @touchend="onTouchEnd"
+    >
       <router-view />
     </main>
 
@@ -241,12 +253,26 @@
          graves se escriben además aquí (ver utils/toast.ts) para que el
          lector de pantalla los anuncie de inmediato, sin esperar. -->
     <div id="anuncios-errores" class="sr-only" role="alert" aria-live="assertive"></div>
+    <!-- A-P3: al cerrar el panel se vuelve al menú de Ajustes (cerrar()
+         resetea la sección: se vuelve al menú, no a la sección): el panel
+         se abrió cerrándolo porque un modal casero no puede vivir sobre
+         el Dialog (su capa desactiva los clics fuera de él y atrapa el
+         foco). -->
     <BackupPanel
       v-if="ui.backupPanelAbierto"
-      @close="ui.backupPanelAbierto = false"
+      @close="
+        ui.backupPanelAbierto = false;
+        ui.ajustesAbierto = true;
+      "
       @restore="backup.onRestoreBackup"
     />
-    <StatusPanel v-if="ui.statusPanelAbierto" @close="ui.statusPanelAbierto = false" />
+    <StatusPanel
+      v-if="ui.statusPanelAbierto"
+      @close="
+        ui.statusPanelAbierto = false;
+        ui.ajustesAbierto = true;
+      "
+    />
   </div>
 </template>
 
@@ -339,6 +365,11 @@ const mainEl = ref<HTMLElement | null>(null);
 const { pullDist, refrescando, onTouchStart, onTouchMove, onTouchEnd } = useGestos(router, () => sec.value, mainEl);
 
 // ===== NAVEGACIÓN =====
+/** A-P7: el skip link lleva el foco al contenido principal. */
+function saltarAlContenido() {
+  mainEl.value?.focus();
+}
+
 function ir(s: string, refId?: string) {
   ui.masAbierto = false;
   irA(router, s, refId);

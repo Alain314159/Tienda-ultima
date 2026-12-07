@@ -199,6 +199,7 @@
                 <input
                   type="checkbox"
                   :checked="configStore.busquedaGlobalActiva !== false"
+                  aria-label="Búsqueda global"
                   @change="
                     cfg.busquedaGlobalActiva = ($event.target as HTMLInputElement).checked;
                     guardarCfg();
@@ -217,7 +218,12 @@
             <div class="set-row">
               <span class="lbl"><icon name="lock" :size="18"></icon> PIN operaciones sensibles</span>
               <label class="switch">
-                <input type="checkbox" v-model="cfg.pinActivo" @change="cambiarPinActivo" />
+                <input
+                  type="checkbox"
+                  v-model="cfg.pinActivo"
+                  aria-label="PIN operaciones sensibles"
+                  @change="cambiarPinActivo"
+                />
                 <span class="slider"></span>
               </label>
             </div>
@@ -290,10 +296,17 @@
 
             <div class="set-row" style="padding-top: 0.6rem; border-top: 1px solid var(--brd); margin-top: 0.6rem">
               <span class="lbl"><icon name="package" :size="18"></icon> Respaldo automático</span>
+              <!-- A-P3 (regresión de B11): el panel casero NO puede vivir
+                   sobre el Dialog (su capa desactiva los clics y atrapa el
+                   foco fuera de él): se cierra Ajustes al abrirlo y se
+                   vuelve al cerrarlo (ver App.vue). -->
               <button
                 class="btn ghost"
                 style="width: auto; margin: 0; padding: 0.4rem 0.7rem; font-size: 0.75rem"
-                @click="ui.backupPanelAbierto = true"
+                @click="
+                  ui.ajustesAbierto = false;
+                  ui.backupPanelAbierto = true;
+                "
               >
                 Ver respaldos
               </button>
@@ -311,7 +324,12 @@
             <div class="set-row">
               <span class="lbl"><icon name="dollar" :size="18"></icon> Calculadora de billetes al cobrar</span>
               <label class="switch">
-                <input type="checkbox" v-model="cfg.calcBilletesActiva" @change="guardarCfg" />
+                <input
+                  type="checkbox"
+                  v-model="cfg.calcBilletesActiva"
+                  aria-label="Calculadora de billetes al cobrar"
+                  @change="guardarCfg"
+                />
                 <span class="slider"></span>
               </label>
             </div>
@@ -322,7 +340,12 @@
             <div class="set-row">
               <span class="lbl"><icon name="receipt" :size="18"></icon> Recibo digital por venta</span>
               <label class="switch">
-                <input type="checkbox" v-model="cfg.reciboActivo" @change="guardarCfg" />
+                <input
+                  type="checkbox"
+                  v-model="cfg.reciboActivo"
+                  aria-label="Recibo digital por venta"
+                  @change="guardarCfg"
+                />
                 <span class="slider"></span>
               </label>
             </div>
@@ -386,6 +409,7 @@
                 <input
                   type="checkbox"
                   :checked="cfg.notifActivo"
+                  aria-label="Activar notificaciones"
                   @change="cfg.notifActivo ? desactivarNotif() : pedirPermisoNotif()"
                 />
                 <span class="slider"></span>
@@ -405,10 +429,19 @@
               Probar notificación
             </button>
 
+            <!-- A-P5: mismo patrón que los grupos del historial
+                 (role="button" + aria-expanded + teclaActiva): antes era
+                 un div con solo @click, inoperable por teclado. El
+                 aria-label contiene el texto visible (WCAG 2.5.3). -->
             <div
               class="set-row"
               style="cursor: pointer; padding-top: 0.6rem; border-top: 1px solid var(--brd); margin-top: 0.6rem"
+              role="button"
+              tabindex="0"
+              :aria-expanded="ui.umbralesAbierto"
+              aria-label="Cuándo avisarme"
               @click="ui.umbralesAbierto = !ui.umbralesAbierto"
+              @keydown="teclaActiva($event, () => (ui.umbralesAbierto = !ui.umbralesAbierto))"
             >
               <span class="lbl"><icon name="alert" :size="18"></icon> Cuándo avisarme</span>
               <icon
@@ -585,10 +618,14 @@
 
             <div class="set-row">
               <span class="lbl"><icon name="file" :size="18"></icon> Actualizaciones de la app</span>
+              <!-- A-P3: igual que Ver respaldos (ver arriba). -->
               <button
                 class="btn ghost"
                 style="width: auto; margin: 0; padding: 0.4rem 0.7rem; font-size: 0.75rem"
-                @click="ui.statusPanelAbierto = true"
+                @click="
+                  ui.ajustesAbierto = false;
+                  ui.statusPanelAbierto = true;
+                "
               >
                 Abrir
               </button>
@@ -633,6 +670,7 @@ import { validarPinNuevo } from '../services/pin';
 import { establecerClaveSesionPin, olvidarClaveSesionPin } from '../services/claveRespaldo';
 import { puedeInstalar, instalarApp, correInstalada } from '../services/instalacion';
 import { toastMsg } from '../utils/toast';
+import { teclaActiva } from '../utils/teclado';
 import { TOAST } from '../constants';
 
 defineOptions({ name: 'AjustesModal' });

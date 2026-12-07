@@ -1,5 +1,8 @@
 <template>
-  <Bar v-if="canvasOk" id="chartVentas" :data="chartData" :options="chartOptions" />
+  <!-- A-P2: vue-chartjs pone role="img" al canvas; sin aria-label axe
+       marca role-img-alt. El resumen lo genera resumenVentas (puro,
+       testeable) y la tabla completa vive en el <details> del Dashboard. -->
+  <Bar v-if="canvasOk" id="chartVentas" :data="chartData" :options="chartOptions" :aria-label="resumen" />
 </template>
 
 <script setup lang="ts">
@@ -22,7 +25,7 @@ import {
 } from 'chart.js';
 import { m } from '../../utils/numero';
 import { fmt, fmtFecha } from '../../utils/formato';
-import { useGraficos } from '../../composables/useGraficos';
+import { useGraficos, resumenVentas } from '../../composables/useGraficos';
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, Tooltip, Legend);
 
@@ -39,6 +42,9 @@ onMounted(() => {
 });
 
 const buckets = computed(() => datosVentas());
+
+/** A-P2: nombre accesible del canvas (role="img" sin nombre = axe role-img-alt). */
+const resumen = computed(() => resumenVentas(buckets.value));
 
 const chartData = computed<ChartData<'bar'>>(() => ({
   labels: buckets.value.map((x) => x.label),

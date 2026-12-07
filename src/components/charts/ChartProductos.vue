@@ -1,5 +1,12 @@
 <template>
-  <Doughnut v-if="canvasOk && items.length > 0" id="chartProductos" :data="chartData" :options="chartOptions" />
+  <!-- A-P2: igual que ChartVentas: role="img" necesita aria-label. -->
+  <Doughnut
+    v-if="canvasOk && items.length > 0"
+    id="chartProductos"
+    :data="chartData"
+    :options="chartOptions"
+    :aria-label="resumen"
+  />
   <div v-else-if="canvasOk" class="empty" style="padding: 2rem 1rem">Sin ventas en este periodo</div>
 </template>
 
@@ -14,7 +21,7 @@ import { Doughnut } from 'vue-chartjs';
 import { Chart as ChartJS, ArcElement, Tooltip, Legend, type ChartData, type ChartOptions } from 'chart.js';
 import { useConfigStore } from '../../stores/useConfigStore';
 import { fmt, fmtCant } from '../../utils/formato';
-import { useGraficos } from '../../composables/useGraficos';
+import { useGraficos, resumenTopProductos } from '../../composables/useGraficos';
 
 ChartJS.register(ArcElement, Tooltip, Legend);
 
@@ -32,6 +39,12 @@ onMounted(() => {
 });
 
 const items = computed(() => topProductos());
+
+/** A-P2: nombre accesible del canvas (role="img" sin nombre = axe role-img-alt). */
+const resumen = computed(() => {
+  const tipo = configStore.cfg.graficoProdTipo === 'margen' ? 'margen' : 'vendidos';
+  return resumenTopProductos(items.value, tipo);
+});
 
 const chartData = computed<ChartData<'doughnut'>>(() => {
   const tipo = configStore.cfg.graficoProdTipo || 'vendidos';

@@ -9,6 +9,7 @@
 import { useConfigStore } from '../stores/useConfigStore';
 import { useVentasStore } from '../stores/useVentasStore';
 import { n } from '../utils/numero';
+import { fmt, fmtCant } from '../utils/formato';
 
 export interface BucketVentas {
   ini: Date;
@@ -25,6 +26,38 @@ export interface ProductoTop {
   cantidad: number;
   ganancia: number;
   ingresos: number;
+}
+
+/** Resumen textual del gráfico de ventas (A-P2): nombre accesible del
+ *  canvas — vue-chartjs pone role="img" sin aria-label si no se le pasa
+ *  (axe: role-img-alt) — y texto del <details> del Dashboard. Pura. */
+export function resumenVentas(buckets: BucketVentas[]): string {
+  if (buckets.length === 0) return 'Gráfico de ventas: sin datos en este período.';
+  const total = buckets.reduce((a, b) => a + n(b.v), 0);
+  const ganancia = buckets.reduce((a, b) => a + n(b.g), 0);
+  const periodo =
+    buckets[0].tipo === 'dia'
+      ? 'últimos 14 días'
+      : buckets[0].tipo === 'semana'
+        ? 'últimas 8 semanas'
+        : 'últimos 6 meses';
+  if (total <= 0 && ganancia <= 0) return `Gráfico de ventas (${periodo}): sin ventas en este período.`;
+  const mejor = buckets.reduce((m, b) => (b.v > m.v ? b : m), buckets[0]);
+  return (
+    `Gráfico de ventas (${periodo}): total ${fmt(total)}, ganancia ${fmt(ganancia)}. ` +
+    `Mejor período: ${mejor.label} con ${fmt(mejor.v)} en ventas.`
+  );
+}
+
+/** Resumen textual del top de productos (A-P2): mismo uso que
+ *  resumenVentas. Pura. */
+export function resumenTopProductos(items: ProductoTop[], tipo: 'vendidos' | 'margen'): string {
+  if (items.length === 0) return 'Gráfico de top productos: sin ventas en este periodo.';
+  const criterio = tipo === 'margen' ? 'por margen' : 'por cantidad vendida';
+  const lista = items
+    .map((it, i) => `${i + 1}. ${it.nombre} (${tipo === 'margen' ? fmt(it.ganancia) : fmtCant(it.cantidad) + ' u'})`)
+    .join(', ');
+  return `Top productos ${criterio}: ${lista}.`;
 }
 
 export function useGraficos() {
