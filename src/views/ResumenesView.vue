@@ -235,82 +235,103 @@
         </div>
       </div>
 
-      <!-- Cuadre por producto: vista apilada (M10c) con desglose por lote
-           también cuando hay un solo lote -->
+      <!-- Cuadre por producto: cerrado por defecto, se expande al tocarlo
+           (orden de Alain 2026-12-07); filtro solo con movimiento -->
       <div v-if="rep.resultado && rep.resultado.cuadre" style="margin-top: 1rem">
-        <h3 class="card-title"><icon name="package" :size="18"></icon> Cuadre por producto</h3>
-        <div v-if="!rep.resultado.cuadre.length" class="empty">Sin productos en el período</div>
-        <div
-          v-for="r in rep.resultado.cuadre"
-          :key="r.id"
-          class="item"
-          style="flex-direction: column; align-items: stretch; gap: 0.25rem"
+        <button
+          class="btn"
+          :class="cuadreProductoAbierto ? 'pri' : 'ghost'"
+          :aria-expanded="cuadreProductoAbierto"
+          @click="cuadreProductoAbierto = !cuadreProductoAbierto"
         >
-          <div style="display: flex; justify-content: space-between; gap: 0.5rem; align-items: center">
-            <b>{{ r.nombre }}</b>
-            <b :class="r.ganancia >= 0 ? 'pos' : 'neg'">{{ fmt(r.ganancia) }}</b>
-          </div>
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.15rem 0.6rem; font-size: 0.78rem">
-            <div style="color: var(--mut)">
-              Compras: <b>{{ fmtCant(r.compras) }}</b> · costo c/u {{ fmt(r.costoCompra) }}
-            </div>
-            <div style="color: var(--mut)">
-              Ventas: <b>{{ fmtCant(r.ventas) }}</b> · precio c/u {{ fmt(r.precioVenta) }}
-            </div>
-            <div style="color: var(--mut)">
-              Ingresos: <b class="pos">{{ fmt(r.ingresos) }}</b>
-            </div>
-            <div style="color: var(--mut)">
-              Costo: <b class="neg">{{ fmt(r.costo) }}</b>
-            </div>
-            <div style="color: var(--mut)">
-              Stock actual: <b>{{ fmtCant(r.stockFinal) }}</b>
-            </div>
-            <div style="color: var(--mut)">
-              Valor actual: <b>{{ fmt(r.valorInv) }}</b>
-            </div>
-          </div>
-          <div v-for="(sf, i) in r.subfilas" :key="r.id + '_' + i" class="det" style="font-size: 0.75rem">
-            └ {{ sf.sinDesglose ? 'Sin desglose FIFO' : 'Lote ' + (i + 1) }} · {{ fmt(sf.costo)
-            }}<span v-if="sf.precio !== null"> → {{ fmt(sf.precio) }}</span
-            ><span v-else> · sin ventas</span>
-            <span v-if="sf.cantVend"> · {{ fmtCant(sf.cantVend) }} vendidas</span>
-            <span v-if="sf.ingresos"> · ingresos {{ fmt(sf.ingresos) }}</span>
-            <span v-if="sf.costoVend"> · costo {{ fmt(sf.costoVend) }}</span>
-            <span v-if="sf.ganancia"> · ganancia {{ fmt(sf.ganancia) }}</span>
-            <span> · stock {{ fmtCant(sf.stockActual) }} ({{ fmt(sf.valorActual) }})</span>
-          </div>
-        </div>
-        <div class="row total" style="margin-top: 0.4rem">
-          <span>TOTAL</span>
-          <span :class="rep.resultado.totales.ganancia >= 0 ? 'pos' : 'neg'">{{
-            fmt(rep.resultado.totales.ganancia)
-          }}</span>
-        </div>
-        <div class="det" style="font-size: 0.75rem; color: var(--mut)">
-          Ingresos {{ fmt(rep.resultado.totales.ingresos) }} · Costo {{ fmt(rep.resultado.totales.costo) }} · Compras
-          {{ fmtCant(rep.resultado.totales.compras) }} · Ventas
-          {{ fmtCant(rep.resultado.totales.ventas) }}
-          <span v-if="!rep.resultado.esHistorico">
-            · Stock {{ fmtCant(rep.resultado.totales.stockFinal) }} · Valor
-            {{ fmt(rep.resultado.totales.valorInv) }}</span
-          >
-        </div>
-        <div v-if="rep.resultado.esHistorico" class="det" style="font-size: 0.75rem; margin-top: 0.4rem">
-          Stock actual (no del período): el stock y el valor por producto son los de hoy, no los del período.
-          <span v-if="rep.resultado.valorInventarioCierre !== null">
-            El valor del inventario del total es el guardado en el cierre ({{
-              fmt(rep.resultado.valorInventarioCierre)
-            }}).
-          </span>
-          <span v-else>En los totales no se incluyen.</span>
-        </div>
-
-        <!-- Botón PDF -->
-        <button class="btn ok" style="margin-top: 0.8rem" @click="generarPDFCuadre()" :disabled="generandoPDF">
-          <icon name="file" :size="16" color="#fff"></icon>
-          {{ generandoPDF ? 'Generando PDF…' : 'Exportar PDF' }}
+          <icon name="package" :size="16"></icon>
+          {{ cuadreProductoAbierto ? 'Ocultar cuadre por producto' : 'Ver cuadre por producto' }}
         </button>
+        <template v-if="cuadreProductoAbierto">
+          <button
+            class="btn"
+            :class="soloConMovimiento ? 'pri' : 'ghost'"
+            style="margin-top: 0.6rem; min-height: 2.5rem; font-size: 0.78rem"
+            :aria-pressed="soloConMovimiento"
+            @click="soloConMovimiento = !soloConMovimiento"
+          >
+            {{ soloConMovimiento ? '✓ Solo con movimiento' : 'Mostrar todos los productos' }}
+          </button>
+          <div v-if="!cuadreVisible.length" class="empty" style="margin-top: 0.6rem">
+            {{ soloConMovimiento ? 'Sin productos con movimiento en el período.' : 'Sin productos en el período.' }}
+          </div>
+          <div
+            v-for="r in cuadreVisible"
+            :key="r.id"
+            class="item"
+            style="flex-direction: column; align-items: stretch; gap: 0.25rem"
+          >
+            <div style="display: flex; justify-content: space-between; gap: 0.5rem; align-items: center">
+              <b>{{ r.nombre }}</b>
+              <b :class="r.ganancia >= 0 ? 'pos' : 'neg'">{{ fmt(r.ganancia) }}</b>
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.15rem 0.6rem; font-size: 0.78rem">
+              <div style="color: var(--mut)">
+                Compras: <b>{{ fmtCant(r.compras) }}</b> · costo c/u {{ fmt(r.costoCompra) }}
+              </div>
+              <div style="color: var(--mut)">
+                Ventas: <b>{{ fmtCant(r.ventas) }}</b> · precio c/u {{ fmt(r.precioVenta) }}
+              </div>
+              <div style="color: var(--mut)">
+                Ingresos: <b class="pos">{{ fmt(r.ingresos) }}</b>
+              </div>
+              <div style="color: var(--mut)">
+                Costo: <b class="neg">{{ fmt(r.costo) }}</b>
+              </div>
+              <div style="color: var(--mut)">
+                Stock actual: <b>{{ fmtCant(r.stockFinal) }}</b>
+              </div>
+              <div style="color: var(--mut)">
+                Valor actual: <b>{{ fmt(r.valorInv) }}</b>
+              </div>
+            </div>
+            <div v-for="(sf, i) in r.subfilas" :key="r.id + '_' + i" class="det" style="font-size: 0.75rem">
+              └ {{ sf.sinDesglose ? 'Sin desglose FIFO' : 'Lote ' + (i + 1) }} · {{ fmt(sf.costo)
+              }}<span v-if="sf.precio !== null"> → {{ fmt(sf.precio) }}</span
+              ><span v-else> · sin ventas</span>
+              <span v-if="sf.cantVend"> · {{ fmtCant(sf.cantVend) }} vendidas</span>
+              <span v-if="sf.ingresos"> · ingresos {{ fmt(sf.ingresos) }}</span>
+              <span v-if="sf.costoVend"> · costo {{ fmt(sf.costoVend) }}</span>
+              <span v-if="sf.ganancia"> · ganancia {{ fmt(sf.ganancia) }}</span>
+              <span> · stock {{ fmtCant(sf.stockActual) }} ({{ fmt(sf.valorActual) }})</span>
+            </div>
+          </div>
+          <div class="row total" style="margin-top: 0.4rem">
+            <span>TOTAL</span>
+            <span :class="rep.resultado.totales.ganancia >= 0 ? 'pos' : 'neg'">{{
+              fmt(rep.resultado.totales.ganancia)
+            }}</span>
+          </div>
+          <div class="det" style="font-size: 0.75rem; color: var(--mut)">
+            Ingresos {{ fmt(rep.resultado.totales.ingresos) }} · Costo {{ fmt(rep.resultado.totales.costo) }} · Compras
+            {{ fmtCant(rep.resultado.totales.compras) }} · Ventas
+            {{ fmtCant(rep.resultado.totales.ventas) }}
+            <span v-if="!rep.resultado.esHistorico">
+              · Stock {{ fmtCant(rep.resultado.totales.stockFinal) }} · Valor
+              {{ fmt(rep.resultado.totales.valorInv) }}</span
+            >
+          </div>
+          <div v-if="rep.resultado.esHistorico" class="det" style="font-size: 0.75rem; margin-top: 0.4rem">
+            Stock actual (no del período): el stock y el valor por producto son los de hoy, no los del período.
+            <span v-if="rep.resultado.valorInventarioCierre !== null">
+              El valor del inventario del total es el guardado en el cierre ({{
+                fmt(rep.resultado.valorInventarioCierre)
+              }}).
+            </span>
+            <span v-else>En los totales no se incluyen.</span>
+          </div>
+
+          <!-- Botón PDF -->
+          <button class="btn ok" style="margin-top: 0.8rem" @click="generarPDFCuadre()" :disabled="generandoPDF">
+            <icon name="file" :size="16" color="#fff"></icon>
+            {{ generandoPDF ? 'Generando PDF…' : 'Exportar PDF' }}
+          </button>
+        </template>
 
         <!-- Reparto entre socios -->
         <div v-if="sociosActivos.length" style="margin-top: 1.2rem">
@@ -652,6 +673,18 @@ const {
 const costoAbierto = ref(false);
 const gananciaAbierta = ref(false);
 const modoDesglose = ref<'ventas' | 'productos'>('productos');
+
+// Cuadre por producto: cerrado por defecto, solo se expande al tocarlo
+// (orden de Alain 2026-12-07). Filtro «solo con movimiento»: muestra
+// únicamente los productos con compras o ventas en el período; por
+// defecto activo.
+const cuadreProductoAbierto = ref(false);
+const soloConMovimiento = ref(true);
+const cuadreVisible = computed(() => {
+  const c = rep.resultado?.cuadre ?? [];
+  if (!soloConMovimiento.value) return c;
+  return c.filter((r) => n(r.compras) > 0 || n(r.ventas) > 0);
+});
 
 /** Costo total (FIFO) de una venta: suma de it.costo, sin anulados. */
 function costoVenta(v: Venta): number {

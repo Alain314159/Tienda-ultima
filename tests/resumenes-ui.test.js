@@ -285,8 +285,16 @@ describe('ResumenesView: cuadre apilado y reparto (M10c, P5, P17)', () => {
   it('M10c: el cuadre por producto muestra el desglose por lote aunque haya un solo lote', async () => {
     await sembrarVentaHoy();
     const w = await montar();
+    // El cuadre por producto está cerrado por defecto (orden de Alain
+    // 2026-12-07): se expande al tocar el botón.
+    await w
+      .findAll('button')
+      .filter((b) => b.text().includes('Ver cuadre por producto'))[0]
+      .trigger('click');
+    await flushPromises();
     const txt = w.text();
-    expect(txt).toContain('Cuadre por producto');
+    // El botón ya dice «Ocultar…»: la sección está abierta.
+    expect(txt).toContain('Ocultar cuadre por producto');
     expect(txt).toContain('Pan');
     // Un solo lote: antes solo se veía con >1 lote (expandible); ahora siempre
     expect(txt).toContain('Lote 1');

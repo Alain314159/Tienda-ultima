@@ -233,9 +233,10 @@ describe('encabezados para TalkBack (5.6)', () => {
       .filter((b) => b.text().includes('Ver libro diario'))[0]
       .trigger('click');
     await flushPromises();
+    // «Cuadre por producto» ya no es un h3: es un botón que expande la
+    // sección (orden de Alain 2026-12-07).
     expect(w.findAll('h3').map((h) => h.text())).toEqual([
       'Resumen',
-      'Cuadre por producto',
       'Balanza de comprobación',
       'Balance general (estado de situación)',
       'Diagnóstico',
