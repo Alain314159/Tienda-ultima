@@ -404,10 +404,10 @@ export const useBackupStore = defineStore('backup', () => {
     ui.pedirPin(() => {
       ui.confirmar({
         titulo: '⚠ BORRAR TODO',
-        msg: 'Esto eliminara PERMANENTEMENTE todos los datos de la app. No se puede deshacer.',
+        msg: 'Esto eliminará PERMANENTEMENTE todos los datos de la app. No se puede deshacer.',
         onOk: () => {
           ui.preguntar({
-            titulo: 'Confirmacion final',
+            titulo: 'Confirmación final',
             msg: 'Escribe BORRAR (en mayusculas) para confirmar:',
             placeholder: 'BORRAR',
           }).then(async (v) => {

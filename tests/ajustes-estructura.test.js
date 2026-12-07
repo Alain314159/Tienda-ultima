@@ -1,15 +1,16 @@
 /**
  * Regresión de la estructura de AjustesModal tras la reorganización
- * (Tienda / Apariencia / Seguridad / Ventas / Notificaciones y alertas /
- * Datos y respaldos / Sistema / Zona peligrosa / Información).
+ * (2026-12-06): Ajustes es un menú corto de 7 secciones — Mi tienda,
+ * Pantalla, Datos y seguridad, Ventas e inventario, Notificaciones y
+ * avisos, Acerca de Tienda Pro — más Borrar todos los datos al final,
+ * separado y en rojo. Cada fila abre su propia pantalla con Volver.
  *
- * El grupo «Actualizaciones» se eliminó el 2026-12-03 con Capgo (oleada
- * P0-5): la PWA se actualiza sola al recargar y el APK, reinstalando
- * desde GitHub Releases.
+ * Los grupos viejos (Tienda / Apariencia / Seguridad / Ventas /
+ * Notificaciones y alertas / Datos y respaldos / Sistema / Zona
+ * peligrosa / Información) ya no existen como lista larga.
  *
- * Cada test localiza una sección por su encabezado `.set-group` y recorre
- * sus hermanos siguientes hasta el próximo grupo: así se comprueba que cada
- * opción vive dentro del grupo que le toca y no en otro.
+ * Cada test navega con el helper `irA(w, seccion)`: pincha la fila del
+ * menú `[data-menu]` y la sección queda en `[data-seccion]`.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import 'fake-indexeddb/auto';
@@ -45,64 +46,90 @@ beforeEach(async () => {
 });
 
 function montarAjustes(props = {}) {
-  const { umbralesAbierto, ...propsVue } = props;
   const ui = useUIStore();
   ui.ajustesAbierto = true;
-  if (umbralesAbierto) ui.umbralesAbierto = true;
   return mount(AjustesModal, {
-    props: { otraPestana: false, ...propsVue },
+    props: { otraPestana: false, ...props },
     global: { components: { Icon: AppIcon }, stubs: { teleport: true } },
   });
 }
 
-/** Texto de la sección que empieza en el `.set-group` con ese título. */
-function textoSeccion(w, titulo) {
-  const grupos = w.findAll('.set-group');
-  const inicio = grupos.find((g) => g.text().trim() === titulo);
-  expect(inicio, `no existe el grupo "${titulo}"`).toBeDefined();
-  let texto = '';
-  let el = inicio.element.nextElementSibling;
-  while (el && !el.classList.contains('set-group')) {
-    texto += ' ' + (el.textContent || '');
-    el = el.nextElementSibling;
-  }
-  return texto;
+/** Pincha la fila del menú y espera a que se abra la sección. */
+async function irA(w, seccion) {
+  const fila = w.find(`[data-menu="${seccion}"]`);
+  expect(fila.exists(), `no existe la fila del menú "${seccion}"`).toBe(true);
+  await fila.trigger('click');
+  await flushPromises();
+  expect(w.find(`[data-seccion="${seccion}"]`).exists(), `no se abrió la sección "${seccion}"`).toBe(true);
+  return w.find(`[data-seccion="${seccion}"]`);
 }
 
-const UMBRALES = [
-  'Cierre pendiente (días)',
-  'Mermas por semana',
-  'Faltantes por mes',
-  'Sobrantes por mes',
-  'Días sin backup',
-  'Días sin movimiento',
-  'Descuento máximo (%)',
-  'Stock mínimo default',
+const AVISOS = [
+  ['Cierre pendiente', 'Avisar si un período lleva más de 30 días sin cerrar.'],
+  ['Mermas por semana', 'Avisar si hay más de 3 mermas en una semana.'],
+  ['Faltantes por mes', 'Avisar si hay más de 2 faltantes en un mes.'],
+  ['Sobrantes por mes', 'Avisar si hay más de 2 sobrantes en un mes.'],
+  ['Días sin respaldo', 'Avisar si llevas más de 7 días sin respaldo.'],
+  ['Días sin movimiento', 'Avisar por productos que llevan más de 60 días sin venderse.'],
+  ['Descuento que avisa', 'Avisar si en una venta el descuento pasa de 20 %.'],
 ];
 
-describe('AjustesModal: estructura reorganizada', () => {
-  it('los nueve grupos aparecen en el orden nuevo y no quedan los viejos', () => {
+describe('AjustesModal: menú de 7 secciones', () => {
+  it('el menú muestra las 7 filas en orden, con su línea de qué hay dentro', () => {
     const w = montarAjustes();
-    const grupos = w.findAll('.set-group').map((g) => g.text().trim());
-    expect(grupos).toEqual([
-      'Tienda',
-      'Apariencia',
-      'Seguridad',
-      'Ventas',
-      'Notificaciones y alertas',
-      'Datos y respaldos',
-      'Sistema',
-      'Zona peligrosa',
-      'Información',
-    ]);
-    expect(w.text()).not.toContain('Personalizacion');
-    expect(w.text()).not.toContain('Avanzado');
+    // 6 filas de sección + Borrar todos los datos al final (fila aparte)
+    const filas = w.findAll('.ajustes-menu-row').map((f) => f.text());
+    expect(filas).toHaveLength(6);
+    expect(filas[0]).toContain('Mi tienda');
+    expect(filas[0]).toContain('Nombre, dirección, teléfonos y grupo de WhatsApp');
+    expect(filas[1]).toContain('Pantalla');
+    expect(filas[1]).toContain('Tamaño de letra, tema claro u oscuro y búsqueda global');
+    expect(filas[2]).toContain('Datos y seguridad');
+    expect(filas[2]).toContain('Exportar, importar, respaldo automático y PIN');
+    expect(filas[3]).toContain('Ventas e inventario');
+    expect(filas[3]).toContain('Calculadora de billetes y stock mínimo por defecto');
+    expect(filas[4]).toContain('Notificaciones y avisos');
+    expect(filas[4]).toContain('Avisos de stock, arqueo, cierre y respaldo');
+    expect(filas[5]).toContain('Acerca de Tienda Pro');
+    expect(filas[5]).toContain('Versión, datos y almacenamiento');
+    expect(w.find('[data-accion="borrar-todo"]').exists()).toBe(true);
+    // Sin abrir ninguna sección no se ve ningún control de dentro
+    expect(w.text()).not.toContain('Nombre de tienda');
+    expect(w.text()).not.toContain('Así se ve el texto con este tamaño');
+    expect(w.text()).not.toContain('PIN operaciones sensibles');
     w.unmount();
   });
 
-  it('Tienda contiene nombre, dirección, teléfonos y grupo de WhatsApp', () => {
+  it('cada fila abre su sección y Volver regresa al menú', async () => {
     const w = montarAjustes();
-    const t = textoSeccion(w, 'Tienda');
+    for (const sec of ['tienda', 'pantalla', 'datos', 'ventas', 'notificaciones', 'acerca']) {
+      await irA(w, sec);
+      expect(w.findAll('.ajustes-menu-row').length).toBe(0);
+      const volver = w.find('.ajustes-volver');
+      expect(volver.exists()).toBe(true);
+      await volver.trigger('click');
+      await flushPromises();
+      expect(w.findAll('.ajustes-menu-row')).toHaveLength(6);
+    }
+    w.unmount();
+  });
+
+  it('al cerrar y reabrir, Ajustes arranca en el menú (no en la última sección)', async () => {
+    const w = montarAjustes();
+    const ui = useUIStore();
+    await irA(w, 'datos');
+    ui.ajustesAbierto = false;
+    await flushPromises();
+    ui.ajustesAbierto = true;
+    await flushPromises();
+    expect(w.findAll('.ajustes-menu-row')).toHaveLength(6);
+    expect(w.find('[data-seccion="datos"]').exists()).toBe(false);
+    w.unmount();
+  });
+
+  it('Mi tienda contiene nombre, dirección, teléfonos y grupo de WhatsApp', async () => {
+    const w = montarAjustes();
+    const t = (await irA(w, 'tienda')).text();
     expect(t).toContain('Nombre de tienda');
     expect(t).toContain('Dirección (lista de precios)');
     expect(t).toContain('Teléfonos');
@@ -110,36 +137,135 @@ describe('AjustesModal: estructura reorganizada', () => {
     w.unmount();
   });
 
-  it('Apariencia contiene tamaño de letra y búsqueda global, con sus ayudas', () => {
+  it('Pantalla contiene tamaño de letra con frase de ejemplo (sin número), tema y búsqueda global', async () => {
     const w = montarAjustes();
-    const t = textoSeccion(w, 'Apariencia');
-    expect(t).toContain('Tamaño de letra');
-    expect(t).toContain('Aumenta o reduce el tamaño de todas las letras');
-    expect(t).toContain('Búsqueda global');
-    expect(t).toContain('Muestra u oculta el buscador global');
+    const sec = await irA(w, 'pantalla');
+    expect(sec.text()).toContain('Tamaño de letra');
+    expect(sec.text()).toContain('Así se ve el texto con este tamaño');
+    // Ya no hay número «1,25×» junto a los botones: el tamaño se ve en la frase
+    expect(sec.find('.font-scale-val').exists()).toBe(false);
+    expect(sec.find('.font-preview').exists()).toBe(true);
+    expect(sec.text()).toContain('Tema');
+    expect(sec.text()).toContain('Claro');
+    expect(sec.text()).toContain('Oscuro');
+    expect(sec.text()).toContain('Búsqueda global');
+    expect(sec.text()).toContain('Muestra u oculta el buscador global');
     w.unmount();
   });
 
-  it('Seguridad contiene el PIN de operaciones sensibles (el modo empleado se mudó a Turnos y empleados)', () => {
+  it('el tema en Pantalla cambia cfg.tema (el botón del encabezado cambia lo mismo)', async () => {
     const w = montarAjustes();
-    const t = textoSeccion(w, 'Seguridad');
-    expect(t).toContain('PIN operaciones sensibles');
+    const config = useConfigStore();
+    config.cfg.tema = 'light';
+    await irA(w, 'pantalla');
+    const btnOscuro = w.findAll('button').filter((b) => b.text().trim() === 'Oscuro');
+    expect(btnOscuro.length).toBe(1);
+    await btnOscuro[0].trigger('click');
+    await flushPromises();
+    expect(config.cfg.tema).toBe('dark');
+    const btnClaro = w.findAll('button').filter((b) => b.text().trim() === 'Claro');
+    await btnClaro[0].trigger('click');
+    await flushPromises();
+    expect(config.cfg.tema).toBe('light');
+    w.unmount();
+  });
+
+  it('Datos y seguridad contiene el PIN (sin modo empleado) y un solo Exportar respaldo', async () => {
+    const w = montarAjustes();
+    const sec = await irA(w, 'datos');
+    expect(sec.text()).toContain('PIN operaciones sensibles');
     // HITO 3: el interruptor de Modo empleado vive en la sección
     // "Turnos y empleados" (Menú Más), no en Ajustes.
-    expect(t).not.toContain('Modo empleado');
+    expect(sec.text()).not.toContain('Modo empleado');
+    expect(sec.text()).toContain('Exportar respaldo');
+    expect(sec.text()).not.toContain('Exportar respaldo (JSON)');
+    expect(sec.text()).not.toContain('Exportar respaldo cifrado');
+    expect(sec.text()).toContain('Importar datos');
+    expect(sec.text()).toContain('Respaldo automático');
+    expect(sec.text()).toContain('Ver respaldos');
     w.unmount();
   });
 
-  it('Ventas contiene la calculadora de billetes (el cuadre por turno se mudó a Turnos y empleados); los umbrales no están aquí', () => {
-    const w = montarAjustes({ umbralesAbierto: true });
-    const t = textoSeccion(w, 'Ventas');
-    expect(t).toContain('Calculadora de billetes al cobrar');
-    expect(t).toContain('Muestra un panel de denominaciones');
-    // HITO 3: el interruptor de Cuadre por turno vive en la sección
-    // "Turnos y empleados" (Menú Más), no en Ajustes.
-    expect(t).not.toContain('Cuadre por turno');
-    expect(t).not.toContain('abrir y cerrar turnos de venta');
-    expect(t).not.toContain('Alertas y umbrales avanzados');
+  it('Exportar respaldo pregunta cómo: cifrado (recomendado) o sin cifrar', async () => {
+    const w = montarAjustes();
+    await irA(w, 'datos');
+    const btn = w.findAll('button').filter((b) => b.text().includes('Exportar respaldo'));
+    expect(btn).toHaveLength(1);
+    // Antes de tocarlo no se ven las opciones
+    expect(w.text()).not.toContain('Cifrado (recomendado)');
+    expect(w.text()).not.toContain('Sin cifrar');
+    await btn[0].trigger('click');
+    await flushPromises();
+    expect(w.text()).toContain('Cifrado (recomendado)');
+    expect(w.text()).toContain('Sin cifrar');
+    w.unmount();
+  });
+
+  it('el respaldo automático es una sola fila: último respaldo + Ver respaldos (sin restaurar duplicado)', async () => {
+    const w = montarAjustes();
+    const sec = await irA(w, 'datos');
+    expect(sec.text()).toContain('Último respaldo:');
+    expect(sec.text()).not.toContain('Restaurar backup automático');
+    expect(sec.text()).not.toContain('Último backup auto');
+    expect(w.text().match(/Respaldo automático/g)).toHaveLength(1);
+    w.unmount();
+  });
+
+  it('Ventas e inventario contiene la calculadora y el stock mínimo por defecto', async () => {
+    const w = montarAjustes();
+    const sec = await irA(w, 'ventas');
+    expect(sec.text()).toContain('Calculadora de billetes al cobrar');
+    expect(sec.text()).toContain('Muestra un panel de denominaciones');
+    expect(sec.text()).toContain('Stock mínimo por defecto');
+    expect(sec.text()).toContain('El número que se pone solo al crear un producto nuevo.');
+    // HITO 3: el Cuadre por turno vive en "Turnos y empleados", no aquí.
+    expect(sec.text()).not.toContain('Cuadre por turno');
+    w.unmount();
+  });
+
+  it('Notificaciones y avisos contiene activar, hora, probar y el desplegable Cuándo avisarme', async () => {
+    const w = montarAjustes();
+    const sec = await irA(w, 'notificaciones');
+    expect(sec.text()).toContain('Activar notificaciones');
+    expect(sec.text()).toContain('Hora de arqueo');
+    expect(sec.text()).toContain('Probar notificación');
+    expect(sec.text()).toContain('Cuándo avisarme');
+    expect(sec.text()).not.toContain('Alertas y umbrales avanzados');
+    w.unmount();
+  });
+
+  it('los 7 avisos están plegados por defecto, cada uno con su explicación', async () => {
+    const w = montarAjustes();
+    const ui = useUIStore();
+    await irA(w, 'notificaciones');
+    for (const [titulo] of AVISOS) expect(w.text()).not.toContain(titulo);
+    // Abrir el desplegable
+    const fila = w.findAll('.set-row').filter((r) => r.text().includes('Cuándo avisarme'));
+    expect(fila.length).toBe(1);
+    await fila[0].trigger('click');
+    await flushPromises();
+    expect(ui.umbralesAbierto).toBe(true);
+    for (const [titulo, explicacion] of AVISOS) {
+      expect(w.text()).toContain(titulo);
+      expect(w.text()).toContain(explicacion);
+    }
+    // Etiqueta corregida: avisa, no limita
+    expect(w.text()).toContain('Descuento que avisa');
+    expect(w.text()).not.toContain('Descuento máximo');
+    w.unmount();
+  });
+
+  it('Acerca de Tienda Pro contiene versión, conteos, almacenamiento y actualizaciones', async () => {
+    const w = montarAjustes();
+    const sec = await irA(w, 'acerca');
+    expect(sec.text()).toContain('Versión 6.0');
+    expect(sec.text()).toContain('Datos locales');
+    expect(sec.text()).toContain('productos');
+    expect(sec.text()).toContain('ventas');
+    expect(sec.text()).toContain('compras');
+    expect(sec.text()).toContain('Almacenamiento local');
+    expect(sec.text()).toContain('Uso de disco');
+    expect(sec.text()).toContain('Actualizaciones de la app');
     w.unmount();
   });
 
@@ -155,87 +281,25 @@ describe('AjustesModal: estructura reorganizada', () => {
     expect(src).not.toContain('cfg.modoEmpleado');
   });
 
-  it('Notificaciones y alertas contiene activar, hora, probar y los 8 umbrales', async () => {
-    const w = montarAjustes({ umbralesAbierto: true });
-    await flushPromises();
-    const t = textoSeccion(w, 'Notificaciones y alertas');
-    expect(t).toContain('Activar notificaciones');
-    expect(t).toContain('Hora de arqueo');
-    expect(t).toContain('Probar notificación');
-    expect(t).toContain('Alertas y umbrales avanzados');
-    for (const u of UMBRALES) expect(t).toContain(u);
-    w.unmount();
-  });
-
-  it('los umbrales siguen plegados por defecto', () => {
+  it('Borrar todos los datos es la última fila del menú, separada y en rojo (sin mayúsculas)', () => {
     const w = montarAjustes();
-    const t = w.text();
-    expect(t).toContain('Alertas y umbrales avanzados');
-    for (const u of UMBRALES) expect(t).not.toContain(u);
+    const btn = w.find('[data-accion="borrar-todo"]');
+    expect(btn.exists()).toBe(true);
+    expect(btn.text()).toContain('Borrar todos los datos');
+    expect(w.text()).not.toContain('Borrar TODOS los datos');
+    expect(w.text()).not.toContain('Zona peligrosa');
+    // Es el último control del menú: después solo queda Cerrar
+    const botones = w.findAll('button').map((b) => b.text().trim());
+    expect(botones[botones.length - 1]).toBe('Cerrar');
+    expect(botones[botones.length - 2]).toContain('Borrar todos los datos');
     w.unmount();
   });
 
-  it('Datos y respaldos contiene exportar, importar, respaldo automático y almacenamiento', () => {
-    const w = montarAjustes();
-    const t = textoSeccion(w, 'Datos y respaldos');
-    expect(t).toContain('Exportar respaldo (JSON)');
-    expect(t).toContain('Exportar respaldo cifrado');
-    expect(t).toContain('Importar datos');
-    expect(t).toContain('Respaldo automático');
-    expect(t).toContain('Almacenamiento local');
-    expect(t).toContain('Uso de disco');
-    w.unmount();
-  });
-
-  it('"Respaldo automático" está en Datos y respaldos y NO en Sistema', () => {
-    const w = montarAjustes();
-    expect(textoSeccion(w, 'Datos y respaldos')).toContain('Respaldo automático');
-    expect(textoSeccion(w, 'Sistema')).not.toContain('Respaldo automático');
-    // Solo aparece una vez en todo el modal
-    expect(w.text().match(/Respaldo automático/g)).toHaveLength(1);
-    w.unmount();
-  });
-
-  it('ya no existe el grupo Actualizaciones (Capgo eliminado) y Sistema sigue con Estado del sistema', () => {
-    const w = montarAjustes();
-    const grupos = w.findAll('.set-group').map((g) => g.text().trim());
-    expect(grupos).not.toContain('Actualizaciones');
-    expect(w.text()).not.toContain('Buscar actualizaciones');
-    expect(textoSeccion(w, 'Sistema')).toContain('Estado del sistema');
-    w.unmount();
-  });
-
-  it('Zona peligrosa contiene Borrar TODOS los datos', () => {
-    const w = montarAjustes();
-    const t = textoSeccion(w, 'Zona peligrosa');
-    expect(t).toContain('Borrar TODOS los datos');
-    expect(t).toContain('Elimina permanentemente');
-    w.unmount();
-  });
-
-  it('Información es un set-group con la versión y los conteos', () => {
-    const w = montarAjustes();
-    const t = textoSeccion(w, 'Información');
-    expect(t).toContain('Versión 6.0');
-    expect(t).toContain('Datos locales');
-    expect(t).toContain('productos');
-    expect(t).toContain('ventas');
-    expect(t).toContain('compras');
-    // Ya no es una fila normal: no hay un .set-row con ese título
-    const filasInfo = w.findAll('.set-row').filter((r) => r.text().includes('Información'));
-    expect(filasInfo.length).toBe(0);
-    w.unmount();
-  });
-
-  it('el aviso de otra pestaña va justo antes de Zona peligrosa (y solo si hay otra)', () => {
+  it('el aviso de otra pestaña es un banner arriba del menú (y solo si hay otra)', () => {
     const w = montarAjustes({ otraPestana: true });
     const t = w.text();
-    const iAviso = t.indexOf('Otra pestaña de Tienda Pro');
-    const iSistema = t.indexOf('Sistema');
-    const iZona = t.indexOf('Zona peligrosa');
-    expect(iAviso).toBeGreaterThan(-1);
-    expect(iAviso).toBeGreaterThan(iSistema);
-    expect(iAviso).toBeLessThan(iZona);
+    expect(t).toContain('Otra pestaña de Tienda Pro');
+    expect(t.indexOf('Otra pestaña de Tienda Pro')).toBeLessThan(t.indexOf('Mi tienda'));
     w.unmount();
 
     const w2 = montarAjustes({ otraPestana: false });
@@ -243,7 +307,7 @@ describe('AjustesModal: estructura reorganizada', () => {
     w2.unmount();
   });
 
-  it('el botón Cerrar sigue al final', () => {
+  it('el botón Cerrar sigue al final del menú', () => {
     const w = montarAjustes();
     const botones = w.findAll('button').map((b) => b.text().trim());
     expect(botones[botones.length - 1]).toBe('Cerrar');

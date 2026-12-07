@@ -33,10 +33,15 @@ async function limpiarDB() {
 
 function montar() {
   useUIStore().ajustesAbierto = true;
-  return mount(AjustesModal, {
+  const w = mount(AjustesModal, {
     props: { otraPestana: false },
     global: { components: { Icon: AppIcon }, stubs: { teleport: true } },
   });
+  // El PIN vive en Datos y seguridad: abrir esa sección (el menú no
+  // muestra ningún control). El click es asíncrono; los tests esperan
+  // con flushPromises antes de buscar el input.
+  void w.find('[data-menu="datos"]').trigger('click');
+  return w;
 }
 
 /** El input de PIN (solo existe con pinActivo) */

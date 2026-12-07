@@ -37,6 +37,11 @@ export const useUIStore = defineStore('ui', () => {
   const backupPanelAbierto = ref(false);
   const statusPanelAbierto = ref(false);
   const umbralesAbierto = ref(false);
+  // Sección abierta dentro de Ajustes (menú de 7 secciones, 2026-12-06):
+  // null = el menú; si no, la pantalla de esa sección. Vive aquí (y no
+  // como ref local de AjustesModal) porque el botón atrás de Android
+  // (main.ts) vuelve al menú desde una sección sin cerrar Ajustes.
+  const ajustesSeccion = ref<string | null>(null);
   const cobroAbierto = ref(false);
   // P1-C: el cobro tiene algo tecleado (recibido o conteo de billetes).
   // Lo pone useCobro; el botón atrás de Android (main.ts) y el botón
@@ -285,6 +290,7 @@ export const useUIStore = defineStore('ui', () => {
     backupPanelAbierto,
     statusPanelAbierto,
     umbralesAbierto,
+    ajustesSeccion,
     cobroAbierto,
     cobroConDatos,
     cuentaAbierta,

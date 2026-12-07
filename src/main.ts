@@ -88,6 +88,17 @@ if (Capacitor.isNativePlatform()) {
       return;
     }
     if (ui.ajustesAbierto) {
+      // Dentro de Ajustes, atrás primero cierra el desplegable
+      // «Cuándo avisarme» y luego vuelve al menú de secciones; solo
+      // con el menú a la vista cierra Ajustes.
+      if (ui.umbralesAbierto) {
+        ui.umbralesAbierto = false;
+        return;
+      }
+      if (ui.ajustesSeccion) {
+        ui.ajustesSeccion = null;
+        return;
+      }
       ui.ajustesAbierto = false;
       return;
     }
@@ -127,7 +138,7 @@ if (Capacitor.isNativePlatform()) {
       ui.statusPanelAbierto = false;
       return;
     }
-    // P1-C: «Alertas y umbrales» estaba en hayModalAbierto (bloquea el
+    // P1-C: «Cuándo avisarme» estaba en hayModalAbierto (bloquea el
     // scroll) pero no en esta cadena: atrás saltaba al dashboard o
     // minimizaba con el panel abierto.
     if (ui.umbralesAbierto) {

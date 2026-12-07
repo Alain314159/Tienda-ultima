@@ -66,7 +66,7 @@ beforeEach(async () => {
 });
 
 // ============================================================
-// AJUSTESMODAL — la configuración completa
+// AJUSTESMODAL — menú de 7 secciones (reorganización 2026-12-06)
 // ============================================================
 describe('AjustesModal: secciones', () => {
   function montarAjustes() {
@@ -79,27 +79,33 @@ describe('AjustesModal: secciones', () => {
     return w;
   }
 
-  it('se renderiza abierto con todas las secciones en el orden nuevo', () => {
+  /** Pincha la fila del menú y espera a que se abra la sección. */
+  async function irA(w, seccion) {
+    await w.find(`[data-menu="${seccion}"]`).trigger('click');
+    await flushPromises();
+    expect(w.find(`[data-seccion="${seccion}"]`).exists()).toBe(true);
+  }
+
+  it('se renderiza abierto con el menú de 7 secciones en orden', () => {
     const w = montarAjustes();
-    const grupos = w.findAll('.set-group').map((g) => g.text().trim());
-    expect(grupos).toEqual([
-      'Tienda',
-      'Apariencia',
-      'Seguridad',
-      'Ventas',
-      'Notificaciones y alertas',
-      'Datos y respaldos',
-      'Sistema',
-      'Zona peligrosa',
-      'Información',
-    ]);
+    // 6 filas de sección + Borrar todos los datos al final (fila aparte)
+    const filas = w.findAll('.ajustes-menu-row').map((f) => f.text());
+    expect(filas).toHaveLength(6);
+    expect(filas[0]).toContain('Mi tienda');
+    expect(filas[1]).toContain('Pantalla');
+    expect(filas[2]).toContain('Datos y seguridad');
+    expect(filas[3]).toContain('Ventas e inventario');
+    expect(filas[4]).toContain('Notificaciones y avisos');
+    expect(filas[5]).toContain('Acerca de Tienda Pro');
+    expect(w.text()).toContain('Borrar todos los datos');
     w.unmount();
   });
 
-  it('tamaño de letra: A+ escala y A− reduce (límites 1×–2×)', async () => {
+  it('tamaño de letra: A+ escala y A− reduce (límites 1×–2×) y la frase de ejemplo crece', async () => {
     const w = montarAjustes();
     const config = useConfigStore();
     config.cfg.fontScale = 1;
+    await irA(w, 'pantalla');
     await flushPromises();
 
     const btnMas = w.findAll('button').filter((b) => b.text().trim() === 'A+');
@@ -107,9 +113,14 @@ describe('AjustesModal: secciones', () => {
     expect(btnMas.length).toBe(1);
     expect(btnMenos.length).toBe(1);
 
+    const preview = () => w.find('.font-preview');
+    expect(preview().exists()).toBe(true);
+    const estiloAntes = preview().attributes('style');
+
     await btnMas[0].trigger('click');
     await flushPromises();
     expect(Number(config.cfg.fontScale)).toBeGreaterThan(1);
+    expect(preview().attributes('style')).not.toBe(estiloAntes);
 
     // Volver al mínimo y verificar el suelo en 1
     for (let i = 0; i < 8; i++) await btnMenos[0].trigger('click');
@@ -122,6 +133,7 @@ describe('AjustesModal: secciones', () => {
     const w = montarAjustes();
     const config = useConfigStore();
     config.cfg.pinActivo = false;
+    await irA(w, 'datos');
     await flushPromises();
 
     const filaPin = w.findAll('.set-row').filter((r) => r.text().includes('PIN operaciones sensibles'));
@@ -142,6 +154,7 @@ describe('AjustesModal: secciones', () => {
   it('el toggle de búsqueda global actualiza la config', async () => {
     const w = montarAjustes();
     const config = useConfigStore();
+    await irA(w, 'pantalla');
 
     const filaBusq = w.findAll('.set-row').filter((r) => r.text().includes('Búsqueda global'));
     await filaBusq[0].find('input[type="checkbox"]').setValue(false);
@@ -150,26 +163,39 @@ describe('AjustesModal: secciones', () => {
     w.unmount();
   });
 
-  it('los botones de respaldo llaman a las acciones del store de backup', async () => {
+  it('Exportar respaldo pregunta cómo y llama a la acción elegida del store de backup', async () => {
     const w = montarAjustes();
     const backup = useBackupStore();
     const spyExportar = vi.spyOn(backup, 'exportar').mockResolvedValue(undefined);
     const spyCifrado = vi.spyOn(backup, 'exportarCifrado').mockResolvedValue(undefined);
+    await irA(w, 'datos');
 
-    const btnJson = w.findAll('button').filter((b) => b.text().includes('Exportar respaldo (JSON)'));
-    const btnCif = w.findAll('button').filter((b) => b.text().includes('Exportar respaldo cifrado'));
-    await btnJson[0].trigger('click');
-    await btnCif[0].trigger('click');
+    const btnExportar = w.findAll('button').filter((b) => b.text().includes('Exportar respaldo'));
+    expect(btnExportar).toHaveLength(1);
+    await btnExportar[0].trigger('click');
     await flushPromises();
 
+    const btnSinCifrar = w.findAll('button').filter((b) => b.text().includes('Sin cifrar'));
+    const btnCif = w.findAll('button').filter((b) => b.text().includes('Cifrado (recomendado)'));
+    expect(btnSinCifrar.length).toBe(1);
+    expect(btnCif.length).toBe(1);
+    // Cada elección cierra las opciones: hay que volver a abrirlas
+    await btnSinCifrar[0].trigger('click');
+    await flushPromises();
     expect(spyExportar).toHaveBeenCalledTimes(1);
+    await btnExportar[0].trigger('click');
+    await flushPromises();
+    const btnCif2 = w.findAll('button').filter((b) => b.text().includes('Cifrado (recomendado)'));
+    await btnCif2[0].trigger('click');
+    await flushPromises();
+
     expect(spyCifrado).toHaveBeenCalledTimes(1);
     w.unmount();
   });
 
-  it('Borrar TODOS los datos dispara borrarTodo (confirm visible)', async () => {
+  it('Borrar todos los datos dispara borrarTodo (confirm visible)', async () => {
     const w = montarAjustes();
-    const btn = w.findAll('button').filter((b) => b.text().includes('Borrar TODOS los datos'));
+    const btn = w.findAll('button').filter((b) => b.text().includes('Borrar todos los datos'));
     expect(btn.length).toBe(1);
     await btn[0].trigger('click');
     await flushPromises();

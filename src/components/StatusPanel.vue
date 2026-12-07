@@ -2,7 +2,7 @@
   <div class="modal no-print" @click.self="$emit('close')">
     <div class="modal-box" style="max-width: 560px; max-height: 85vh; overflow-y: auto">
       <div class="modal-title" style="display: flex; justify-content: space-between; align-items: center">
-        <span><icon name="alert" :size="18" :color="mutColor"></icon> Estado del sistema</span>
+        <span><icon name="alert" :size="18" :color="mutColor"></icon> Actualizaciones de la app</span>
         <button class="link-btn" @click="$emit('close')" style="font-size: 1.2rem; padding: 0 0.5rem">×</button>
       </div>
 
@@ -63,46 +63,16 @@
         </button>
       </div>
 
-      <!-- ================================================ -->
-      <!-- SECCION 3: NOTIFICACIONES                        -->
-      <!-- ================================================ -->
-      <div class="status-section">
-        <div class="status-section-title">
-          <icon name="alert" :size="16" :color="'#f59e0b'"></icon>
-          Notificaciones
-        </div>
-
-        <div class="info-box" style="margin-bottom: 0.6rem">
-          <div class="status-row">
-            <span>Permiso</span>
-            <b :style="{ color: permisoColor }">{{ permisoTexto }}</b>
-          </div>
-          <div class="status-row">
-            <span>Activas en Ajustes</span>
-            <b :style="{ color: notifActivo ? 'var(--ok)' : 'var(--mut)' }">{{ notifActivo ? 'Sí' : 'No' }}</b>
-          </div>
-        </div>
-
-        <button v-if="!notifPermitido" class="btn pri" @click="pedirNotif" style="width: 100%; margin-bottom: 0.5rem">
-          Pedir permiso de notificaciones
-        </button>
-        <button v-else class="btn ghost" @click="probarNotif" style="width: 100%; margin-bottom: 0.5rem">
-          Probar notificacion
-        </button>
-
-        <div v-if="notifMsg" :style="{ color: 'var(--ok)', fontSize: '.75rem', textAlign: 'center' }">
-          {{ notifMsg }}
-        </div>
-      </div>
+      <!-- La sección de notificaciones se eliminó (2026-12-06): estaba
+           duplicada, las notificaciones ya viven en
+           Ajustes → Notificaciones y avisos. Este panel queda solo con
+           la actividad de GitHub. -->
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue';
-import { Capacitor } from '@capacitor/core';
-import { LocalNotifications } from '@capacitor/local-notifications';
-import { useConfigStore } from '../stores/useConfigStore';
 
 defineOptions({ name: 'StatusPanel' });
 
@@ -112,28 +82,18 @@ defineEmits(['close']);
 const GITHUB_TOKEN = import.meta.env.VITE_GITHUB_TOKEN || '';
 const GITHUB_REPO = 'Alain314159/Tienda-ultima';
 
-const configStore = useConfigStore();
-
 // GitHub
 const ghLoading = ref(false);
 const ghError = ref('');
 const ghCommit = ref<{ msg: string; hash: string; date: string } | null>(null);
 const ghRuns = ref<{ id: number; name: string; date: string; status: string; statusLabel: string }[]>([]);
 
-// Notif
-const notifPermitido = ref(false);
-const notifMsg = ref('');
-
 const mutColor = computed(
   () => getComputedStyle(document.documentElement).getPropertyValue('--mut').trim() || '#64748B'
 );
-const notifActivo = computed(() => !!configStore.cfg.notifActivo);
-const permisoColor = computed(() => (notifPermitido.value ? 'var(--ok)' : 'var(--warn)'));
-const permisoTexto = computed(() => (notifPermitido.value ? 'Concedido' : 'No concedido'));
 
 onMounted(async () => {
   await cargarGitHub();
-  await checkNotif();
 });
 
 // ==========================================
@@ -204,65 +164,6 @@ function labelDeRun(r: GhWorkflowRun) {
   if (r.conclusion === 'success') return 'OK';
   if (r.conclusion === 'failure') return 'fallo';
   return r.conclusion || r.status;
-}
-
-// ==========================================
-// NOTIFICACIONES
-// ==========================================
-async function checkNotif() {
-  try {
-    if (Capacitor.isNativePlatform()) {
-      const perm = await LocalNotifications.checkPermissions();
-      notifPermitido.value = perm.display === 'granted';
-    } else if ('Notification' in window) {
-      notifPermitido.value = Notification.permission === 'granted';
-    }
-  } catch (e) {
-    console.warn('checkNotif', e);
-  }
-}
-
-async function pedirNotif() {
-  notifMsg.value = '';
-  try {
-    if (Capacitor.isNativePlatform()) {
-      const r = await LocalNotifications.requestPermissions();
-      notifPermitido.value = r.display === 'granted';
-      if (!notifPermitido.value) notifMsg.value = 'Permiso denegado';
-    } else if ('Notification' in window) {
-      const r = await Notification.requestPermission();
-      notifPermitido.value = r === 'granted';
-    }
-    if (notifPermitido.value) {
-      configStore.cfg.notifActivo = true;
-      configStore.guardarCfg();
-    }
-  } catch (e) {
-    notifMsg.value = 'Error: ' + (e instanceof Error ? e.message : String(e));
-  }
-}
-
-async function probarNotif() {
-  notifMsg.value = '';
-  try {
-    if (Capacitor.isNativePlatform()) {
-      await LocalNotifications.schedule({
-        notifications: [
-          {
-            id: 1,
-            title: 'Prueba de notificacion',
-            body: 'Si ves esto, las notificaciones funcionan',
-            schedule: { at: new Date(Date.now() + 1000) },
-          },
-        ],
-      });
-    } else if ('Notification' in window && Notification.permission === 'granted') {
-      new Notification('Prueba de notificacion', { body: 'Si ves esto, las notificaciones funcionan' });
-    }
-    notifMsg.value = 'Notificacion enviada';
-  } catch (e) {
-    notifMsg.value = 'Error: ' + (e instanceof Error ? e.message : String(e));
-  }
 }
 </script>
 

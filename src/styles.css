@@ -3085,7 +3085,7 @@ html {
   transform: scale(0.95);
 }
 
-/* ===== STATUS PANEL (Estado del sistema) ===== */
+/* ===== STATUS PANEL (Actualizaciones de la app) ===== */
 .status-section {
   padding: 1rem 0;
   border-bottom: 1px solid var(--brd);
