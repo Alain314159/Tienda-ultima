@@ -129,3 +129,38 @@ describe('useNubeStore: persistencia de la última sync', () => {
     expect(nube2.ultimaSync).toBe(rec.value);
   });
 });
+
+describe('SyncIndicador con conectividad real (C1)', () => {
+  it('muestra Sin conexión cuando el servicio dice offline aunque la prop diga online', async () => {
+    const { online: conectividadOnline } = await import('../src/services/conectividad');
+    conectividadOnline.value = false;
+    const w = montar({ online: true });
+    await flushPromises();
+    expect(w.attributes('data-estado')).toBe('sin-conexion');
+    expect(w.text()).toContain('Sin conexión');
+    conectividadOnline.value = true;
+    w.unmount();
+  });
+
+  it('no muestra Sin conexión cuando ambas fuentes dicen online', async () => {
+    const { online: conectividadOnline } = await import('../src/services/conectividad');
+    conectividadOnline.value = true;
+    const w = montar({ online: true });
+    await flushPromises();
+    expect(w.attributes('data-estado')).not.toBe('sin-conexion');
+    w.unmount();
+  });
+
+  it('reacciona en vivo al cambio del servicio', async () => {
+    const { online: conectividadOnline } = await import('../src/services/conectividad');
+    conectividadOnline.value = true;
+    const w = montar({ online: true });
+    await flushPromises();
+    expect(w.attributes('data-estado')).not.toBe('sin-conexion');
+    conectividadOnline.value = false;
+    await flushPromises();
+    expect(w.attributes('data-estado')).toBe('sin-conexion');
+    conectividadOnline.value = true;
+    w.unmount();
+  });
+});
