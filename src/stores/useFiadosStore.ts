@@ -29,6 +29,15 @@ export function saldoPendienteDe(f: Fiado): number {
 }
 
 /**
+ * Último abono de un fiado (el más reciente, para su recibo). Sin
+ * abonos devuelve undefined: el fiado aún no tiene comprobante.
+ */
+export function ultimoAbonoDe(f: Fiado): AbonoFiado | undefined {
+  const abonos = f.abonos || [];
+  return abonos.length ? abonos[abonos.length - 1] : undefined;
+}
+
+/**
  * ¿Está vencido? Pendiente de pago, con saldo y con fecha de vencimiento
  * ya pasada (por fecha local, no por instante: vence al empezar el día
  * siguiente). 'vencido' no se guarda en la BD: se deriva aquí y en el

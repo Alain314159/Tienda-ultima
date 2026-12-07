@@ -7,9 +7,10 @@
  * vive la interacción con el sistema.
  */
 import { computed } from 'vue';
-import type { Venta } from '../types';
-import { generarTextoRecibo, type DatosRecibo } from '../utils/recibo';
+import type { Venta, Fiado, AbonoFiado } from '../types';
+import { generarTextoRecibo, type DatosRecibo, type DatosReciboAbono, esReciboAbono } from '../utils/recibo';
 import { generarPDFRecibo } from '../services/pdf';
+import { saldoPendienteDe } from '../stores/useFiadosStore';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
 import { useUIStore } from '../stores/useUIStore';
@@ -46,6 +47,50 @@ export function useRecibo() {
   }
 
   /**
+   * Datos del recibo de un abono ya guardado (falta #8 del segundo
+   * informe de mercado): quién pagó, cuánto, cuánto queda por pagar y
+   * la fecha. El saldo restante sale del fiado actualizado (después del
+   * abono), no se recalcula a mano.
+   */
+  function construirDatosAbono(f: Fiado, abono: AbonoFiado): DatosReciboAbono {
+    return {
+      tipo: 'abono',
+      nombreTienda: configStore.cfg.nombre || 'Tienda Pro',
+      abono: {
+        cliente: f.cliente,
+        monto: abono.monto,
+        saldoRestante: saldoPendienteDe(f),
+        fecha: abono.fecha,
+        totalFiado: f.total,
+        abonadoTotal: f.abonado,
+        fechaVenta: f.fechaVenta,
+        nota: abono.nota,
+      },
+    };
+  }
+
+  /**
+   * Muestra el recibo de un abono (sin pasar por el ajuste: el jefe lo
+   * pidió explícitamente desde FiadosView).
+   */
+  function mostrarReciboAbono(f: Fiado, abono: AbonoFiado): boolean {
+    ui.reciboDatos = construirDatosAbono(f, abono);
+    ui.reciboAbierto = true;
+    return true;
+  }
+
+  /**
+   * Ofrece el recibo tras registrar un abono. Con el ajuste de recibo
+   * apagado (valor por defecto) no hace nada y devuelve false: el abono
+   * termina como antes, sin ofrecer ningún recibo (mismo criterio que
+   * el recibo de venta).
+   */
+  function ofrecerReciboAbono(f: Fiado, abono: AbonoFiado): boolean {
+    if (!configStore.cfg.reciboActivo) return false;
+    return mostrarReciboAbono(f, abono);
+  }
+
+  /**
    * Comparte el recibo por la API del sistema (WhatsApp, etc.). Si el
    * sistema no soporta compartir, copia el texto al portapapeles.
    * Cancelar el diálogo no es un error: no avisa nada.
@@ -53,9 +98,10 @@ export function useRecibo() {
   async function compartirRecibo() {
     const texto = textoRecibo.value;
     if (!texto) return;
+    const titulo = ui.reciboDatos && esReciboAbono(ui.reciboDatos) ? 'Recibo de abono' : 'Recibo de venta';
     try {
       if (navigator.share) {
-        await navigator.share({ title: 'Recibo de venta', text: texto });
+        await navigator.share({ title: titulo, text: texto });
         toastMsg('Recibo compartido');
       } else {
         await navigator.clipboard.writeText(texto);
@@ -101,5 +147,14 @@ export function useRecibo() {
     }
   }
 
-  return { textoRecibo, ofrecerRecibo, cerrarRecibo, compartirRecibo, copiarRecibo, guardarPdfRecibo };
+  return {
+    textoRecibo,
+    ofrecerRecibo,
+    ofrecerReciboAbono,
+    mostrarReciboAbono,
+    cerrarRecibo,
+    compartirRecibo,
+    copiarRecibo,
+    guardarPdfRecibo,
+  };
 }
