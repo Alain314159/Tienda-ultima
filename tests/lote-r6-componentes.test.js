@@ -38,6 +38,22 @@ vi.mock('../src/sync/nube', async (importOriginal) => {
 });
 vi.mock('../src/stores/recarga', () => ({ recargarTodoStores: vi.fn(async () => {}) }));
 
+// A-E3 (lote r11): los modales migraron a reka-ui Dialog; el Dialog real
+// no renderiza su contenido en happy-dom (ver tests/accesibilidad.test.js),
+// asi que se usa el mismo stub passthrough que alli.
+vi.mock('reka-ui', () => {
+  const passthrough = (nombre) => ({ name: nombre, props: ['open'], template: '<div><slot /></div>' });
+  const raiz = (nombre) => ({ name: nombre, props: ['open'], template: '<div v-if="open"><slot /></div>' });
+  return {
+    DialogRoot: raiz('DialogRoot'),
+    DialogPortal: passthrough('DialogPortal'),
+    DialogOverlay: passthrough('DialogOverlay'),
+    DialogContent: passthrough('DialogContent'),
+    DialogTitle: passthrough('DialogTitle'),
+    DialogDescription: passthrough('DialogDescription'),
+  };
+});
+
 let wrappers = [];
 
 function montar(componente, props = {}, sinStubs = false) {
