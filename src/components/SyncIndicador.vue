@@ -28,6 +28,7 @@
  */
 import { computed } from 'vue';
 import { useNubeStore } from '../stores/useNubeStore';
+import { useRedTiendaStore } from '../stores/useRedTiendaStore';
 // C1: la conectividad real (plugin nativo en Android, useOnline en web).
 // «Sin conexión» si CUALQUIERA de las dos fuentes dice que no hay:
 // en Android manda el plugin nativo, en web ambas coinciden.
@@ -37,8 +38,23 @@ const props = defineProps({ online: { type: Boolean, default: true } });
 const emit = defineEmits(['abrir-cuenta']);
 
 const nube = useNubeStore();
+const red = useRedTiendaStore();
 
 const estado = computed(() => {
+  // Camino local (Lote A7): con equipo emparejado y canal persistente
+  // abierto, el indicador dice por dónde van los datos («En red local ·
+  // 2 empleados»), no solo «Al día». La cola se vacía sola por local en
+  // menos de 1 s, así que el texto de camino manda sobre «N en cola».
+  // Sin canal local, la lógica de siempre sigue valiendo (cola, nube,
+  // sin conexión): la nube es el respaldo.
+  if (red.hayEquipo && red.camino === 'local' && red.textoIndicador) {
+    return {
+      clave: 'camino-local',
+      texto: red.textoIndicador,
+      clase: 'ok',
+      aria: red.textoIndicador,
+    };
+  }
   // Cola de ventas (Lote A5, requisito de Alain 2026-12-07): si hay
   // ventas sin subir, el indicador lo dice claro («N en cola») en vez
   // de «Sin conexión» / «Al día» / «Sin sesión»: el que vende sin

@@ -131,8 +131,12 @@ type Mensaje =
  * huella, no el código. Sin WebCrypto (pruebas viejas) se usa el código
  * tal cual con un prefijo: el canal ya va cifrado (DTLS) y el código no
  * está en el QR, así que el secreto sigue siendo el código mismo.
+ *
+ * Exportada para el canal persistente (Lote A7): el emparejamiento
+ * recordado guarda la huella, no el código, y la reapertura la verifica
+ * con la misma función que la sesión puntual.
  */
-async function huellaSecreto(secreto: string): Promise<string> {
+export async function huellaSecreto(secreto: string): Promise<string> {
   try {
     if (crypto?.subtle) {
       const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(secreto));

@@ -274,6 +274,19 @@
           <icon name="settings" :size="18" color="#fff"></icon>
           <span>Ajustes</span>
         </button>
+        <!-- Sincronizar ahora (Lote A7): visible en modo empleado con equipo.
+             Usa el selector de camino: empuja por WiFi local si hay canal
+             y si no, sincroniza por nube como respaldo. En modo solo no
+             existe: el jefe solo no ve UI de equipo. -->
+        <button
+          v-if="cfg.modoEmpleado && red.hayEquipo"
+          class="h-btn"
+          @click="sincronizarAhoraEmpleado"
+          aria-label="Sincronizar ahora"
+        >
+          <icon name="refresh" :size="18" color="#fff"></icon>
+          <span>Sincronizar</span>
+        </button>
       </div>
     </header>
 
@@ -450,6 +463,7 @@ import { useNotificacionesStore } from './stores/useNotificacionesStore';
 import { useNubeStore } from './stores/useNubeStore';
 import { useEmpleadoStore } from './stores/useEmpleadoStore';
 import { esModoEmpleadoActivo } from './services/modoEmpleado';
+import { useRedTiendaStore } from './stores/useRedTiendaStore';
 import { cargarInicioStores } from './stores/recarga';
 import { errorCargaInicio } from './stores/cargaInicio';
 import { useGestos } from './composables/useGestos';
@@ -480,6 +494,7 @@ const insights = useInsightsStore();
 const backup = useBackupStore();
 const notificaciones = useNotificacionesStore();
 const nube = useNubeStore();
+const red = useRedTiendaStore();
 const { avisarSiPocoEspacio } = useStorageInfo();
 
 const cfg = configStore.cfg;
@@ -568,6 +583,19 @@ function salirModoEmpleado() {
 }
 
 /**
+ * «Sincronizar ahora» en modo empleado (Lote A7): el selector de camino
+ * decide — empuje inmediato por WiFi local si hay canal, si no la nube
+ * como respaldo. El empleado no hace nada más: al cobrar, los cambios ya
+ * se empujaron solos; esto es solo el botón manual para forzar la vuelta.
+ */
+async function sincronizarAhoraEmpleado(): Promise<void> {
+  const por = await nube.sincronizarPorCamino();
+  if (por === 'local') toastMsg('Sincronizado por WiFi local.', TOAST.OK);
+  else if (por === 'nube') toastMsg('Sincronizado por nube.', TOAST.OK);
+  else toastMsg('Sin conexión: tus ventas quedan en cola y se pasarán solas.', TOAST.WARN);
+}
+
+/**
  * Al entrar en modo empleado: cerrar todos los paneles (Ajustes, Más,
  * cuenta, sync, respaldos, estado, búsqueda) y llevar a Ventas. El guard
  * del router bloquea el resto de rutas; esto deja la pantalla limpia.
@@ -582,7 +610,6 @@ function alEntrarModoEmpleado() {
   ui.busquedaGlobalAbierta = false;
   if (router.currentRoute.value.name !== 'ventas') router.push({ name: 'ventas' });
 }
-
 watch(
   () => cfg.modoEmpleado,
   (v) => {
@@ -992,6 +1019,15 @@ async function inicializar() {
       Log.error('App: no se pudo arrancar la sync de fondo', e);
     }
 
+    // Red local persistente (Lote A7): con empleados emparejados, el canal
+    // WebRTC se abre solo al arrancar si se ve la red de la tienda. Sin
+    // empleados (modo solo) no hace nada: ni canal ni indicador de equipo.
+    try {
+      await red.iniciar();
+    } catch (e) {
+      Log.error('App: no se pudo arrancar la red local persistente', e);
+    }
+
     // Aviso de poco espacio antes de que las escrituras empiecen a fallar.
     try {
       await avisarSiPocoEspacio();
@@ -1024,6 +1060,8 @@ const _onVisibility = () => {
     // comprueba sesión y conexión, y no duplica la vuelta si acaba de
     // correr (ventana anti-duplicado del store).
     void nube.vueltaFondo();
+    // Red local (Lote A7): reintentar los canales caídos al volver.
+    red.reintentarSiToca();
   }
 };
 
@@ -1063,6 +1101,7 @@ onBeforeUnmount(() => {
   backup.detenerBackupInterval();
   notificaciones.detenerChequeos();
   nube.detenerSyncFondo();
+  red.detener();
 });
 
 // Exponer la instancia para debugging (Eruda/F12)

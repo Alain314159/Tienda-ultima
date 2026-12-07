@@ -10,12 +10,20 @@
     <meta name="description" content="Gestión de tienda con datos locales" />
     <!-- SEG-P2: `connect-src` restringido a Supabase/Google (sin `ws:`/`wss:`
          genéricos: un XSS futuro no podría exfiltrar a cualquier websocket);
-         `upgrade-insecure-requests`; y el `unsafe-inline` acotado a
-         `style-src-attr` (los `:style` de Vue son atributos, no bloques
-         `<style>`), con `style-src 'self'` sin inline. -->
+         y el `unsafe-inline` acotado a `style-src-attr` (los `:style` de
+         Vue son atributos, no bloques `<style>`), con `style-src 'self'`
+         sin inline.
+         Sin `upgrade-insecure-requests` (quitado 2026-12-07, fix E2E
+         webkit): producción solo se sirve por https (GitHub Pages,
+         Capacitor https://localhost) y todos los recursos son relativos
+         same-origin, así que era un no-op en producción; en cambio rompía
+         el preview http de E2E (webkit subía los assets a https y el
+         TLS fallaba contra el servidor plano).
+         Sin `unsafe-eval` en `script-src`: Zod 4 va en modo `jitless`
+         (ver src/schemas/index.ts) para no sondear `new Function`. -->
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' wss://*.supabase.co https://*.supabase.co https://accounts.google.com https://oauth2.googleapis.com; worker-src 'self' blob:; object-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests"
+      content="default-src 'self'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' wss://*.supabase.co https://*.supabase.co https://accounts.google.com https://oauth2.googleapis.com; worker-src 'self' blob:; object-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'self'"
     />
     <title>Tienda Pro</title>
     <link rel="icon" href="/favicon.ico" />

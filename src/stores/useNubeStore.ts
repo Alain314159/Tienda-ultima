@@ -405,6 +405,29 @@ export const useNubeStore = defineStore('nube', () => {
   }
 
   /**
+   * Selector de camino (Lote A7): la red local manda, la nube es el
+   * respaldo. Con equipo y canal persistente abierto, el empuje local ya
+   * deja los cambios en el otro teléfono; sin canal, la vuelta de nube
+   * de siempre. Sin equipo no hay selector: la nube sigue como antes.
+   * Devuelve por dónde se sincronizó: 'local' | 'nube' | 'sin-conexion'.
+   */
+  async function sincronizarPorCamino(): Promise<'local' | 'nube' | 'sin-conexion'> {
+    try {
+      const { useRedTiendaStore } = await import('./useRedTiendaStore');
+      const red = useRedTiendaStore();
+      if (red.hayEquipo) {
+        const por = await red.sincronizarAhora();
+        if (por !== 'sin-conexion') return por;
+      }
+    } catch (e) {
+      Log.warn('nube: el selector de camino falló, se usa la nube', e);
+    }
+    if (!sesionCorreo.value) return 'sin-conexion';
+    await sincronizarAhora({ origen: 'manual' });
+    return 'nube';
+  }
+
+  /**
    * Mide el desfase del reloj contra el servidor (W-P3), como mucho una
    * vez cada 30 min y solo con conexión real confirmada (el que llama ya
    * pasó el latido). El aviso por toast sale solo al pasar de «reloj bien»
@@ -585,6 +608,7 @@ export const useNubeStore = defineStore('nube', () => {
     marcarError,
     restaurarSesion,
     sincronizarAhora,
+    sincronizarPorCamino,
     pausarSyncFondo,
     reanudarSyncFondo,
     iniciarSyncFondo,

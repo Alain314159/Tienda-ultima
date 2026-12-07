@@ -12,6 +12,19 @@
 import { z, type ZodType } from 'zod';
 
 /**
+ * Zod 4 en modo `jitless` (sin JIT): Zod sondea `new Function("")` para
+ * decidir si compila los parsers; bajo nuestra CSP (`script-src 'self'`
+ * sin `unsafe-eval`, ver index.html) ese sondeo lanza una violación CSP
+ * que Firefox reporta como console.error y tumba el smoke test, aunque
+ * el throw se traga y el parseo seguiría igual. Con `jitless` Zod salta
+ * el sondeo (ver `zod/v4/core/util.js`: `allowsEval`) y usa el
+ * intérprete: mismo resultado, sin violación. No se añade `unsafe-eval`
+ * a la CSP. Debe ir antes de cualquier parseo; este es el único módulo
+ * que importa `zod`, así que aquí cubre toda la app.
+ */
+z.config({ jitless: true });
+
+/**
  * Número finito (rechaza NaN/Infinity con mensaje de formulario).
  * OJO Zod 4 (lote r15): `z.number()` rechaza Infinity/NaN en el
  * chequeo de TIPO, antes de que `.finite(msg)` llegue a correr, y el
