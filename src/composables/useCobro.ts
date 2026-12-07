@@ -87,9 +87,12 @@ export function useCobro() {
     sobra: 0,
     /** Método de pago elegido en el modal (efectivo por defecto). */
     metodoPago: 'efectivo' as MetodoPagoVenta,
-    /** Cliente del fiado (obligatorio si el método es fiado) y fecha
-     * límite de pago opcional (YYYY-MM-DD). */
-    cliente: '',
+    /** Cliente del fiado: id del directorio (obligatorio si el método
+     * es fiado) y nombre normalizado para mostrar. Ya NO se escribe el
+     * nombre a mano en texto libre: se elige de la lista de deudores o
+     * se crea un deudor nuevo. */
+    clienteId: '',
+    clienteNombre: '',
     fechaVencimiento: '',
   });
   const denominaciones = DENOMINACIONES;
@@ -136,7 +139,8 @@ export function useCobro() {
       cobroModal.falta = 0;
       cobroModal.sobra = 0;
       cobroModal.metodoPago = 'efectivo';
-      cobroModal.cliente = '';
+      cobroModal.clienteId = '';
+      cobroModal.clienteNombre = '';
       cobroModal.fechaVencimiento = '';
       ui.cobroAbierto = true;
     };
@@ -283,7 +287,9 @@ export function useCobro() {
       // queda cobrada sin su registro. La venta NO entra a caja (solo el
       // efectivo: ver ventasEfectivoTotal) y el libro debita Por cobrar.
       const esFiado = cobroModal.metodoPago === 'fiado';
-      const fiado = esFiado ? nuevoFiado(venta, cobroModal.cliente, cobroModal.fechaVencimiento || null) : null;
+      const fiado = esFiado
+        ? nuevoFiado(venta, cobroModal.clienteNombre, cobroModal.fechaVencimiento || null, cobroModal.clienteId)
+        : null;
 
       // Watchdog verificado (MEJORAS 1.3): si la operación supera el
       // timeout, antes de darla por perdida se comprueba si la venta
@@ -338,7 +344,7 @@ export function useCobro() {
         guardadaTrasTimeout
           ? `Venta guardada (tardó más de lo normal): ${fmt(tot)} — revisa el historial, no la cobres de nuevo`
           : esFiado
-            ? `Venta fiada: ${fmt(tot)} — ${cobroModal.cliente.trim()} debe ${fmt(tot)}`
+            ? `Venta fiada: ${fmt(tot)} — ${cobroModal.clienteNombre.trim()} debe ${fmt(tot)}`
             : `Venta exitosa: ${fmt(tot)}`
       );
       // Recibo digital (falta 4 del análisis de mercado): solo se
@@ -346,7 +352,7 @@ export function useCobro() {
       // con el ajuste apagado ofrecerRecibo no hace nada y la venta
       // termina como antes. El recibido sale del modal de cobro (0 =
       // pago exacto) y el cliente, del fiado.
-      recibo.ofrecerRecibo(venta, n(cobroModal.recibido), esFiado ? cobroModal.cliente.trim() : undefined);
+      recibo.ofrecerRecibo(venta, n(cobroModal.recibido), esFiado ? cobroModal.clienteNombre.trim() : undefined);
       try {
         if (window.Log)
           window.Log.evento('venta-guardada', { id: venta.id, items: items.length, total: tot, ganancia: gan });
@@ -395,13 +401,14 @@ export function useCobro() {
    *
    * Fiado: el cliente es OBLIGATORIO (un fiado sin cliente no tiene
    * sentido) y la fecha de vencimiento, si se escribe, debe ser una
-   * fecha válida. Sin cliente el cobro no se procesa: se avisa y se
-   * queda en el modal.
+   * fecha válida. El cliente se elige del directorio (clienteId): sin
+   * cliente elegido el cobro no se procesa: se avisa y se queda en el
+   * modal.
    */
   function confirmarPago() {
     if (cobroModal.metodoPago === 'fiado') {
-      if (!cobroModal.cliente.trim()) {
-        toastMsg('Escribe el nombre del cliente para vender fiado', TOAST.BAD);
+      if (!cobroModal.clienteId || !cobroModal.clienteNombre.trim()) {
+        toastMsg('Elige el cliente de la lista o crea un deudor nuevo para vender fiado', TOAST.BAD);
         return;
       }
       if (cobroModal.fechaVencimiento && isNaN(new Date(cobroModal.fechaVencimiento).getTime())) {

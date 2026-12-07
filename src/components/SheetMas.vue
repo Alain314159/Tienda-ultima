@@ -9,6 +9,9 @@
         <button class="sheet-btn" :class="{ activo: sec === 'fiados' }" @click="$emit('ir', 'fiados')">
           <icon name="credit-card" :size="22"></icon>Fiados
         </button>
+        <button class="sheet-btn" :class="{ activo: sec === 'clientes' }" @click="$emit('ir', 'clientes')">
+          <icon name="users" :size="22"></icon>Clientes
+        </button>
       </div>
 
       <!-- HITO 3: Gastos ya no tiene entrada propia (vive en Caja) y

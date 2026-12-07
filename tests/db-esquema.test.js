@@ -82,22 +82,30 @@ const V13 = {
   fiados: 'id, ventaId, cliente, estado, fechaVenta, fechaVencimiento, [estado+fechaVenta]',
 };
 
-const ESPERADO = { 1: V1, 2: V2, 3: V3, 4: V4, 5: V5, 6: V6, 7: V7, 8: V8, 9: V9, 10: V10, 11: V11, 12: V12, 13: V13 };
+// v14: igual que la v13 pero con la tabla `clientes` (directorio de
+// deudores) y el índice `clienteId` en fiados.
+const V14 = {
+  ...V13,
+  clientes: 'id, nombre, creadoEn',
+  fiados: 'id, ventaId, cliente, clienteId, estado, fechaVenta, fechaVencimiento, [estado+fechaVenta]',
+};
+
+const ESPERADO = { 1: V1, 2: V2, 3: V3, 4: V4, 5: V5, 6: V6, 7: V7, 8: V8, 9: V9, 10: V10, 11: V11, 12: V12, 13: V13, 14: V14 };
 
 describe('ESQUEMAS_POR_VERSION: el esquema efectivo no cambió', () => {
-  it('las 13 versiones existen y coinciden con el esquema literal anterior', () => {
+  it('las 14 versiones existen y coinciden con el esquema literal anterior', () => {
     expect(
       Object.keys(ESQUEMAS_POR_VERSION)
         .map(Number)
         .sort((a, b) => a - b)
-    ).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
+    ).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
     for (const [v, esquema] of Object.entries(ESPERADO)) {
       expect(ESQUEMAS_POR_VERSION[Number(v)]).toEqual(esquema);
     }
   });
 
   it('cada versión solo añade/cambia respecto a la anterior (ninguna tabla se pierde)', () => {
-    for (let v = 2; v <= 13; v++) {
+    for (let v = 2; v <= 14; v++) {
       const anterior = ESQUEMAS_POR_VERSION[v - 1];
       const actual = ESQUEMAS_POR_VERSION[v];
       for (const tabla of Object.keys(anterior)) {
@@ -124,16 +132,23 @@ describe('ESQUEMAS_POR_VERSION: el esquema efectivo no cambió', () => {
       ...ESQUEMAS_POR_VERSION[12],
       fiados: 'id, ventaId, cliente, estado, fechaVenta, fechaVencimiento, [estado+fechaVenta]',
     });
+    // La v14 no toca nada más: es la v13 + la tabla `clientes` y el
+    // índice `clienteId` en fiados.
+    expect(ESQUEMAS_POR_VERSION[14]).toEqual({
+      ...ESQUEMAS_POR_VERSION[13],
+      clientes: 'id, nombre, creadoEn',
+      fiados: 'id, ventaId, cliente, clienteId, estado, fechaVenta, fechaVencimiento, [estado+fechaVenta]',
+    });
   });
 });
 
-describe('base migrada a v13', () => {
+describe('base migrada a v14', () => {
   beforeEach(async () => {
     await db.open();
   });
 
-  it('la base abre en versión 13 con los stores de la v13', async () => {
-    expect(db.verno).toBe(13);
+  it('la base abre en versión 14 con los stores de la v14', async () => {
+    expect(db.verno).toBe(14);
     // db.tables incluye los objetos Table de TODAS las versiones (Dexie
     // los conserva aunque el store ya no exista): lo que decide es la
     // lista de object stores real de la base abierta.
@@ -160,6 +175,7 @@ describe('base migrada a v13', () => {
       'syncMeta',
       'turnos',
       'fiados',
+      'clientes',
       'ventas',
     ]) {
       expect(stores).toContain(tabla);
@@ -213,7 +229,7 @@ describe('migración v10 → v12: tgQueue se borra de verdad', () => {
     await borrarBase();
   });
 
-  it('una base v10 con el store tgQueue queda sin ese store tras abrir con v13 y los datos sobreviven', async () => {
+  it('una base v10 con el store tgQueue queda sin ese store tras abrir con v14 y los datos sobreviven', async () => {
     // 1. Base como la deja una v10 real: esquema v10 + store tgQueue
     // heredado de la v7-v9 (la v10 lo omitió del esquema pero no lo borró).
     v10 = new Dexie(NOMBRE);
@@ -231,14 +247,15 @@ describe('migración v10 → v12: tgQueue se borra de verdad', () => {
     await v10.table('tgQueue').add({ id: 'q1', estado: 'pendiente', ts: 1, motivo: 'auto' });
     await v10.close();
 
-    // 2. Abrir con el esquema actual (v13): Dexie migra 10→11→12→13 y el
-    // `tgQueue: null` borra el object store; además aparecen `turnos` y `fiados`.
+    // 2. Abrir con el esquema actual (v14): Dexie migra 10→11→12→13→14 y el
+    // `tgQueue: null` borra el object store; además aparecen `turnos`, `fiados` y `clientes`.
     v11 = new TiendaProDB(NOMBRE);
     await v11.open();
-    expect(v11.verno).toBe(13);
+    expect(v11.verno).toBe(14);
     expect(Array.from(v11.backendDB().objectStoreNames)).not.toContain('tgQueue');
     expect(Array.from(v11.backendDB().objectStoreNames)).toContain('turnos');
     expect(Array.from(v11.backendDB().objectStoreNames)).toContain('fiados');
+    expect(Array.from(v11.backendDB().objectStoreNames)).toContain('clientes');
 
     // 3. Los datos de las demás tablas sobreviven intactos.
     expect(await v11.productos.get('p1')).toMatchObject({ nombre: 'Leche', precio: 10 });
@@ -291,14 +308,16 @@ describe('migración v11 → v12: se crea la tabla turnos y los datos sobreviven
     });
     await v11.close();
 
-    // 2. Abrir con el esquema actual (v13): Dexie migra 11→12→13 y crea `turnos` y `fiados`.
+    // 2. Abrir con el esquema actual (v14): Dexie migra 11→12→13→14 y crea `turnos`, `fiados` y `clientes`.
     v12 = new TiendaProDB(NOMBRE);
     await v12.open();
-    expect(v12.verno).toBe(13);
+    expect(v12.verno).toBe(14);
     expect(Array.from(v12.backendDB().objectStoreNames)).toContain('turnos');
     expect(Array.from(v12.backendDB().objectStoreNames)).toContain('fiados');
+    expect(Array.from(v12.backendDB().objectStoreNames)).toContain('clientes');
     expect(await v12.turnos.toArray()).toEqual([]);
     expect(await v12.fiados.toArray()).toEqual([]);
+    expect(await v12.clientes.toArray()).toEqual([]);
 
     // 3. Los datos de las demás tablas sobreviven intactos.
     expect(await v12.productos.get('p1')).toMatchObject({ nombre: 'Leche', precio: 10 });
@@ -360,12 +379,14 @@ describe('migración v12 → v13: se crea la tabla fiados y los datos sobreviven
     });
     await v12.close();
 
-    // 2. Abrir con el esquema actual (v13): Dexie migra 12→13 y crea `fiados`.
+    // 2. Abrir con el esquema actual (v14): Dexie migra 12→13→14 y crea `fiados` y `clientes`.
     v13 = new TiendaProDB(NOMBRE);
     await v13.open();
-    expect(v13.verno).toBe(13);
+    expect(v13.verno).toBe(14);
     expect(Array.from(v13.backendDB().objectStoreNames)).toContain('fiados');
+    expect(Array.from(v13.backendDB().objectStoreNames)).toContain('clientes');
     expect(await v13.fiados.toArray()).toEqual([]);
+    expect(await v13.clientes.toArray()).toEqual([]);
 
     // 3. Los datos de las demás tablas sobreviven intactos.
     expect(await v13.productos.get('p1')).toMatchObject({ nombre: 'Leche', precio: 10 });
@@ -387,5 +408,80 @@ describe('migración v12 → v13: se crea la tabla fiados y los datos sobreviven
     expect(await v13.fiados.where('estado').equals('pendiente').count()).toBe(1);
     expect(await v13.fiados.where('cliente').equals('Juan').count()).toBe(1);
     expect(await v13.fiados.where('ventaId').equals('v1').count()).toBe(1);
+  });
+});
+
+describe('migración v13 → v14: se crea la tabla clientes y los datos sobreviven', () => {
+  const NOMBRE = 'TiendaProDB-migracion-v13-v14';
+  let v13;
+  let v14;
+
+  async function borrarBase() {
+    for (const instancia of [v13, v14]) {
+      if (instancia) {
+        try {
+          await instancia.close();
+        } catch {
+          // Ya cerrada: no pasa nada.
+        }
+      }
+    }
+    v13 = undefined;
+    v14 = undefined;
+    await new Promise((resolve, reject) => {
+      const req = indexedDB.deleteDatabase(NOMBRE);
+      req.onsuccess = () => resolve();
+      req.onerror = () => reject(req.error);
+      req.onblocked = () => reject(new Error('deleteDatabase bloqueado'));
+    });
+  }
+
+  afterEach(async () => {
+    await borrarBase();
+  });
+
+  it('una base v13 con fiados viejos abre en v14 con el store clientes vacío y los fiados intactos', async () => {
+    // 1. Base como la deja una v13 real (esquema v13, sin clientes) con
+    // un fiado viejo sin clienteId.
+    v13 = new Dexie(NOMBRE);
+    v13.version(13).stores(ESQUEMAS_POR_VERSION[13]);
+    await v13.open();
+    expect(v13.verno).toBe(13);
+    expect(Array.from(v13.backendDB().objectStoreNames)).not.toContain('clientes');
+    await v13.table('productos').add({ id: 'p1', nombre: 'Leche', precio: 10, archivado: false });
+    await v13.table('fiados').add({
+      id: 'f1',
+      ventaId: 'v1',
+      cliente: 'María',
+      total: 250,
+      abonado: 0,
+      saldoPendiente: 250,
+      fechaVenta: '2026-11-01T10:00:00.000Z',
+      fechaVencimiento: null,
+      estado: 'pendiente',
+      abonos: [],
+    });
+    await v13.close();
+
+    // 2. Abrir con el esquema actual (v14): Dexie migra 13→14 y crea `clientes`.
+    v14 = new TiendaProDB(NOMBRE);
+    await v14.open();
+    expect(v14.verno).toBe(14);
+    expect(Array.from(v14.backendDB().objectStoreNames)).toContain('clientes');
+    expect(await v14.clientes.toArray()).toEqual([]);
+
+    // 3. Los datos de las demás tablas sobreviven intactos (el fiado
+    // viejo sigue sin clienteId: lo liga la migración del store, no Dexie).
+    expect(await v14.productos.get('p1')).toMatchObject({ nombre: 'Leche', precio: 10 });
+    const fiado = await v14.fiados.get('f1');
+    expect(fiado).toMatchObject({ cliente: 'María', total: 250, saldoPendiente: 250 });
+    expect(fiado.clienteId).toBeUndefined();
+
+    // 4. La tabla nueva acepta escrituras (índice de nombre) y el
+    // índice `clienteId` de fiados localiza los fiados de un cliente.
+    await v14.clientes.add({ id: 'c1', nombre: 'María', creadoEn: Date.now() });
+    expect(await v14.clientes.where('nombre').equals('María').count()).toBe(1);
+    await v14.fiados.put({ ...fiado, clienteId: 'c1' });
+    expect(await v14.fiados.where('clienteId').equals('c1').count()).toBe(1);
   });
 });
