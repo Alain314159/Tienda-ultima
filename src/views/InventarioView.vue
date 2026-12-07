@@ -50,112 +50,121 @@
       />
     </div>
 
-    <!-- FORMULARIO DE PRODUCTO (antes en ProductosView) -->
-    <div v-if="formVisible" class="card">
-      <h2 class="card-title">
-        <icon name="tag" :size="18" color="var(--pri-txt)"></icon>
-        {{ prodForm.editId ? 'Editar' : 'Agregar' }} producto
-      </h2>
-      <label class="fld-label" for="prod-nombre">Nombre del producto</label>
-      <input
-        id="prod-nombre"
-        v-model="prodForm.nombre"
-        type="text"
-        placeholder="Nombre del producto"
-        maxlength="120"
-        autocorrect="on"
-        autocapitalize="sentences"
-        spellcheck="true"
-      />
-      <div v-if="sugerencias.length" class="sugerencias">
-        <div class="sugerencias-titulo">¿Quisiste decir…?</div>
-        <button v-for="s in sugerencias" :key="s" type="button" class="sugerencia" @click="prodForm.nombre = s">
-          {{ s }}
-        </button>
-      </div>
-      <div class="grid2">
-        <div>
-          <label class="fld-label" for="prod-precio">Precio de venta</label>
-          <input
-            id="prod-precio"
-            v-model="prodForm.precio"
-            type="number"
-            inputmode="decimal"
-            step="0.01"
-            placeholder="Precio de venta"
-          />
+    <!-- FORMULARIO DE PRODUCTO (antes en ProductosView): modal centrado
+         como los cuadros de confirmar (orden de Alain 2026-12-07). -->
+    <div v-if="formVisible" class="modal no-print" @click.self="cerrarFormProducto()">
+      <div
+        class="modal-box"
+        role="dialog"
+        aria-modal="true"
+        :aria-label="(prodForm.editId ? 'Editar' : 'Agregar') + ' producto'"
+        @click.stop
+      >
+        <div class="modal-title">
+          <icon name="tag" :size="20"></icon>
+          {{ prodForm.editId ? 'Editar' : 'Agregar' }} producto
         </div>
-        <div>
-          <label class="fld-label" for="prod-stockmin">Stock mínimo</label>
-          <input
-            id="prod-stockmin"
-            v-model="prodForm.stockMin"
-            type="number"
-            inputmode="decimal"
-            step="0.1"
-            placeholder="Stock mín."
-          />
+        <label class="fld-label" for="prod-nombre">Nombre del producto</label>
+        <input
+          id="prod-nombre"
+          v-model="prodForm.nombre"
+          type="text"
+          placeholder="Nombre del producto"
+          maxlength="120"
+          autocorrect="on"
+          autocapitalize="sentences"
+          spellcheck="true"
+        />
+        <div v-if="sugerencias.length" class="sugerencias">
+          <div class="sugerencias-titulo">¿Quisiste decir…?</div>
+          <button v-for="s in sugerencias" :key="s" type="button" class="sugerencia" @click="prodForm.nombre = s">
+            {{ s }}
+          </button>
         </div>
-      </div>
-      <label class="fld-label" for="prod-unidad">Unidad (opcional)</label>
-      <input
-        id="prod-unidad"
-        v-model="prodForm.unidad"
-        type="text"
-        placeholder="Unidad (opcional: und, kg, lt...)"
-        maxlength="20"
-        autocorrect="on"
-        autocapitalize="sentences"
-        style="margin-bottom: 0.5rem"
-      />
+        <div class="grid2">
+          <div>
+            <label class="fld-label" for="prod-precio">Precio de venta</label>
+            <input
+              id="prod-precio"
+              v-model="prodForm.precio"
+              type="number"
+              inputmode="decimal"
+              step="0.01"
+              placeholder="Precio de venta"
+            />
+          </div>
+          <div>
+            <label class="fld-label" for="prod-stockmin">Stock mínimo</label>
+            <input
+              id="prod-stockmin"
+              v-model="prodForm.stockMin"
+              type="number"
+              inputmode="decimal"
+              step="0.1"
+              placeholder="Stock mín."
+            />
+          </div>
+        </div>
+        <label class="fld-label" for="prod-unidad">Unidad (opcional)</label>
+        <input
+          id="prod-unidad"
+          v-model="prodForm.unidad"
+          type="text"
+          placeholder="Unidad (opcional: und, kg, lt...)"
+          maxlength="20"
+          autocorrect="on"
+          autocapitalize="sentences"
+          style="margin-bottom: 0.5rem"
+        />
 
-      <!-- Venta por peso (#3, lote N1): cantidades fraccionarias (0.5 lb)
+        <!-- Venta por peso (#3, lote N1): cantidades fraccionarias (0.5 lb)
            a precio por unidad de peso. La unidad de arriba (lb/kg) es la
            unidad de peso y de stock. -->
-      <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; margin-bottom: 0.5rem">
-        <input id="prod-porpeso" v-model="prodForm.porPeso" type="checkbox" />
-        Se vende por peso (cantidades con decimales, ej. 0.5 lb)
-      </label>
+        <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; margin-bottom: 0.5rem">
+          <input id="prod-porpeso" v-model="prodForm.porPeso" type="checkbox" />
+          Se vende por peso (cantidades con decimales, ej. 0.5 lb)
+        </label>
 
-      <!-- Favorito (#7, lote N1): aparece en la fila de favoritos de
+        <!-- Favorito (#7, lote N1): aparece en la fila de favoritos de
            Ventas para venderlo con un toque. También se marca con la
            pulsación larga sobre el producto. -->
-      <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; margin-bottom: 0.5rem">
-        <input id="prod-favorito" v-model="prodForm.favorito" type="checkbox" />
-        ★ Favorito (acceso rápido en Ventas)
-      </label>
+        <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; margin-bottom: 0.5rem">
+          <input id="prod-favorito" v-model="prodForm.favorito" type="checkbox" />
+          ★ Favorito (acceso rápido en Ventas)
+        </label>
 
-      <label class="fld-label" for="prod-codigo">Código de barras (opcional)</label>
-      <input
-        id="prod-codigo"
-        v-model="prodForm.codigo"
-        type="text"
-        inputmode="text"
-        placeholder="EAN-13, UPC o Code128 (opcional)"
-        maxlength="50"
-        autocorrect="off"
-        autocapitalize="off"
-        spellcheck="false"
-        style="margin-bottom: 0.5rem"
-      />
+        <label class="fld-label" for="prod-codigo">Código de barras (opcional)</label>
+        <input
+          id="prod-codigo"
+          v-model="prodForm.codigo"
+          type="text"
+          inputmode="text"
+          placeholder="EAN-13, UPC o Code128 (opcional)"
+          maxlength="50"
+          autocorrect="off"
+          autocapitalize="off"
+          spellcheck="false"
+          style="margin-bottom: 0.5rem"
+        />
 
-      <label class="fld-label" for="prod-nota">Nota interna (opcional)</label>
-      <textarea
-        id="prod-nota"
-        v-model="prodForm.nota"
-        placeholder="Nota interna (opcional)"
-        rows="2"
-        maxlength="500"
-        autocorrect="on"
-        autocapitalize="sentences"
-        class="texto-09"
-        style="resize: none; font-family: inherit"
-      ></textarea>
+        <label class="fld-label" for="prod-nota">Nota interna (opcional)</label>
+        <textarea
+          id="prod-nota"
+          v-model="prodForm.nota"
+          placeholder="Nota interna (opcional)"
+          rows="2"
+          maxlength="500"
+          autocorrect="on"
+          autocapitalize="sentences"
+          class="texto-09"
+          style="resize: none; font-family: inherit"
+        ></textarea>
 
-      <button class="btn pri" @click="guardarProducto()" :disabled="guardandoProducto">
-        {{ guardandoProducto ? 'Guardando…' : prodForm.editId ? 'Actualizar' : 'Guardar' }}
-      </button>
-      <button class="btn ghost" @click="cerrarFormProducto()">Cancelar</button>
+        <button class="btn pri" @click="guardarProducto()" :disabled="guardandoProducto">
+          {{ guardandoProducto ? 'Guardando…' : prodForm.editId ? 'Actualizar' : 'Guardar' }}
+        </button>
+        <button class="btn ghost" style="margin-bottom: 0" @click="cerrarFormProducto()">Cancelar</button>
+      </div>
     </div>
 
     <div class="card">
@@ -473,7 +482,6 @@ function resetProd() {
 function abrirCrearProducto() {
   resetProd();
   formVisible.value = true;
-  window.scrollTo(0, 0);
 }
 
 // E19: apertura profunda (?crear=1&nombre=…) desde el estado vacío de
@@ -584,7 +592,6 @@ function editarProducto(id: string) {
     favorito: p.favorito === true,
   };
   formVisible.value = true;
-  window.scrollTo(0, 0);
 }
 
 function archivarProducto(id: string) {
