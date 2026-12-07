@@ -4,7 +4,7 @@
  */
 import { n, m, q } from '../utils/numero';
 import { ordenarPorFecha } from '../utils/fecha';
-import { clean } from '../utils/id';
+import { clean } from '../utils/persistencia';
 import { db } from '../db';
 import type { Lote, LoteUsado, ItemCarrito } from '../types';
 import { precioConDescuento } from '../types';

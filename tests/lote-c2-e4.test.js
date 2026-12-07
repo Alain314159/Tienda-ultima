@@ -15,6 +15,7 @@ import { useVentasStore } from '../src/stores/useVentasStore';
 import { useGastosStore } from '../src/stores/useGastosStore';
 import { useFiadosStore } from '../src/stores/useFiadosStore';
 import { useCapitalStore } from '../src/stores/useCapitalStore';
+import { useSociosStore } from '../src/stores/useSociosStore';
 import { useCajaStore } from '../src/stores/useCajaStore';
 
 const AHORA = () => new Date().toISOString();
@@ -187,7 +188,7 @@ describe('efectivo esperado con flujo completo (E4)', () => {
     // Socio creado ANTES del turno (su aporte ya está en el inicial) y
     // eliminado DURANTE el turno: el MovCapital conservado no es dinero
     // nuevo, solo reclasificación.
-    useCapitalStore().socios = [
+    useSociosStore().socios = [
       { id: 'so_1', nombre: 'Viejo', porcentaje: 50, aporte: 500, fecha: AYER, activo: false },
     ];
     useCapitalStore().capital = [

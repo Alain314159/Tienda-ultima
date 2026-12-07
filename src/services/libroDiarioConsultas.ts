@@ -1,0 +1,120 @@
+/**
+ * Libro diario: consultas sobre asientos ya generados (C-M3, lote r16).
+ *
+ * Parte 2 de 3 del viejo `libroDiario.ts`: balanza de comprobación y
+ * balance general. Puras: solo leen el array de asientos que les pasan.
+ */
+import type { Asiento } from '../types';
+import { CUENTAS } from './libroDiarioGeneracion';
+import { m } from '../utils/numero';
+
+/** Fila de la balanza de comprobación (sumas y saldo por cuenta). */
+export interface FilaBalanza {
+  cuenta: string;
+  debe: number;
+  haber: number;
+  saldo: number; // + = deudor (como Caja), - = acreedor (como Ingresos)
+}
+
+/** Balanza de comprobación: sumas de debe/haber y saldo por cuenta. */
+export function balanzaDeComprobacion(asientos: Asiento[]): FilaBalanza[] {
+  const map = new Map<string, FilaBalanza>();
+  for (const a of asientos) {
+    for (const [cuenta, esDebe] of [
+      [a.cuentaDebe, true],
+      [a.cuentaHaber, false],
+    ] as [string, boolean][]) {
+      let f = map.get(cuenta);
+      if (!f) {
+        f = { cuenta, debe: 0, haber: 0, saldo: 0 };
+        map.set(cuenta, f);
+      }
+      if (esDebe) f.debe = m(f.debe + a.monto);
+      else f.haber = m(f.haber + a.monto);
+    }
+  }
+  const filas: FilaBalanza[] = [];
+  map.forEach((f) => {
+    filas.push({ cuenta: f.cuenta, debe: f.debe, haber: f.haber, saldo: m(f.debe - f.haber) });
+  });
+  return filas.sort((x, y) => x.cuenta.localeCompare(y.cuenta));
+}
+
+/** Total de cargos (debe). Debe ser idéntico al total de abonos (haber). */
+export function sumaDebe(asientos: Asiento[]): number {
+  return m(asientos.reduce((s, a) => s + a.monto, 0));
+}
+
+/** Balance general (estado de situación) derivado de la balanza.
+ *  Identidad contable: Σ saldos deudores = Σ saldos acreedores, luego
+ *  Activo (Caja + Inventario + Cuentas por cobrar) = Pasivo (Pagos fuera
+ *  de caja: lo que la tienda debe a quien pagó un gasto por fuera) +
+ *  Patrimonio (Capital + Resultado integral − Retiros de ganancia). El
+ *  resultado integral añade al P&L clásico los sobrantes de inventario y
+ *  los ajustes de arqueo (sus cuentas de contrapartida). Sin Por cobrar en
+ *  el activo, una venta fiada rompía la identidad: el ingreso subía el
+ *  patrimonio sin subir el activo. */
+export interface BalanceGeneral {
+  caja: number;
+  inventario: number;
+  /** Lo que deben los clientes por ventas fiadas (saldo deudor de Por cobrar). */
+  porCobrar: number;
+  totalActivo: number;
+  capital: number;
+  resultado: number;
+  retirosGanancia: number;
+  /** Pagos fuera de caja: PASIVO, no patrimonio. El gasto lo pagó alguien
+   * por fuera de la caja (bolsillo o transferencia del dueño), así que la
+   * tienda se lo debe: es una cuenta por pagar. Antes del lote C3
+   * (P13, 2026-12-06) se sumaba al patrimonio. */
+  fueraCaja: number;
+  /** Total del pasivo: hoy solo los pagos fuera de caja. No hay más deudas
+   * con asiento: la tabla `pasivos` no genera asientos (ver P15). */
+  totalPasivo: number;
+  totalPatrimonio: number;
+  cuadra: boolean;
+}
+
+export function balanceGeneral(asientos: Asiento[]): BalanceGeneral {
+  const saldos = new Map<string, number>();
+  for (const a of asientos) {
+    saldos.set(a.cuentaDebe, m((saldos.get(a.cuentaDebe) || 0) + a.monto));
+    saldos.set(a.cuentaHaber, m((saldos.get(a.cuentaHaber) || 0) - a.monto));
+  }
+  const s = (c: string) => saldos.get(c) || 0;
+
+  const caja = s(CUENTAS.CAJA);
+  const inventario = s(CUENTAS.INVENTARIO);
+  const porCobrar = s(CUENTAS.POR_COBRAR);
+  const capital = -s(CUENTAS.CAPITAL);
+  const resultado = m(
+    -s(CUENTAS.INGRESOS) -
+      s(CUENTAS.SOBRANTES) -
+      s(CUENTAS.COSTO) -
+      s(CUENTAS.GASTOS) -
+      s(CUENTAS.MERMAS) -
+      s(CUENTAS.AJUSTES_CAJA)
+  );
+  const retirosGanancia = s(CUENTAS.RETIROS_GANANCIA);
+  // «Pagos fuera de caja» es PASIVO (P13, lote C3): el gasto lo pagó
+  // alguien por fuera, así que la tienda se lo debe. NO va al patrimonio.
+  // El `|| 0` convierte el -0 (sin gastos fuera de caja) en 0.
+  const fueraCaja = -s(CUENTAS.FUERA_CAJA) || 0;
+
+  const totalActivo = m(caja + inventario + porCobrar);
+  const totalPasivo = fueraCaja;
+  const totalPatrimonio = m(capital + resultado - retirosGanancia);
+  return {
+    caja,
+    inventario,
+    porCobrar,
+    totalActivo,
+    capital,
+    resultado,
+    retirosGanancia,
+    fueraCaja,
+    totalPasivo,
+    totalPatrimonio,
+    cuadra: Math.abs(totalActivo - (totalPasivo + totalPatrimonio)) < 0.01,
+  };
+}

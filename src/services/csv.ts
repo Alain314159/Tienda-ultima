@@ -21,7 +21,8 @@
  */
 import Papa from 'papaparse';
 import { n, m } from '../utils/numero';
-import { P, genId } from '../utils/id';
+import { genId } from '../utils/id';
+import { P } from '../utils/persistencia';
 import { db } from '../db';
 import { normalizarNombreProducto } from '../utils/nombre';
 import type { Lote, Producto } from '../types';

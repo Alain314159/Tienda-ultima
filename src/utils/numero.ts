@@ -3,8 +3,11 @@
  *
  * n(): parsea a número, devuelve 0 si falla.
  * m(): redondea a 4 decimales para almacenar dinero internamente
- *      (los redondeos a 2 en cada operación acumulan errores de centavos).
- * q(): redondea a 4 decimales para cantidades (kg, gr, litros).
+ *      (los redondeos a 2 en cada operación acumulan errores de centavos)
+ *      y para cantidades (kg, gr, litros).
+ * q(): alias de m() para cantidades (C-M11, lote r16): hoy el redondeo
+ *      de dinero y el de cantidades son el mismo; si algún día deben
+ *      divergir, se separa q() sin tocar los consumidores.
  *
  * El redondeo es half-away-from-zero (convención contable: 0.00005 → 0.0001,
  * -0.00005 → -0.0001) con un épsilon relativo a la magnitud del valor, que
@@ -82,6 +85,12 @@ function redondear(v: unknown, decimales: number): number {
   return (Math.round(absCorregido) * Math.sign(y)) / factor + 0;
 }
 
+/**
+ * Redondeo canónico a 4 decimales (dinero y cantidades comparten el
+ * mismo: half-away-from-zero, ver `redondear`). Si algún día deben
+ * divergir, se separa `q()` aquí sin tocar los consumidores (C-M11).
+ */
 export const m = (v: unknown): number => redondear(v, 4);
 
-export const q = (v: unknown): number => redondear(v, 4);
+/** Alias de `m()` para cantidades (kg, gr, litros): mismo redondeo. */
+export const q = m;

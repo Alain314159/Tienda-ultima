@@ -37,6 +37,7 @@ import { useLotesStore } from '../src/stores/useLotesStore';
 import { useComprasStore } from '../src/stores/useComprasStore';
 import { useVentasStore } from '../src/stores/useVentasStore';
 import { useCapitalStore } from '../src/stores/useCapitalStore';
+import { useSociosStore } from '../src/stores/useSociosStore';
 import { useTurnosStore } from '../src/stores/useTurnosStore';
 import { useGastosStore } from '../src/stores/useGastosStore';
 import { useCajaStore } from '../src/stores/useCajaStore';
@@ -247,7 +248,7 @@ describe('C-P4: el camino real (DOM) valida con los schemas', () => {
 
   it('CajaView (socio): porcentaje 101 se rechaza y el socio válido se guarda', async () => {
     const errSpy = vi.spyOn(toast, 'error').mockImplementation(() => {});
-    await useCapitalStore().cargarSocios();
+    await useSociosStore().cargarSocios();
     const w = await montarCaja();
     await w.find('#socio-nombre').setValue('Ana');
     await w.find('#socio-porcentaje').setValue('101');

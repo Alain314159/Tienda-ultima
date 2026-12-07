@@ -616,6 +616,7 @@ import { useCierresStore } from '../stores/useCierresStore';
 import { useTurnosStore } from '../stores/useTurnosStore';
 import type { Turno, Venta } from '../types';
 import { useCapitalStore } from '../stores/useCapitalStore';
+import { useSociosStore } from '../stores/useSociosStore';
 import { useCajaStore } from '../stores/useCajaStore';
 import { useLotesStore } from '../stores/useLotesStore';
 import { useFiadosStore } from '../stores/useFiadosStore';
@@ -635,6 +636,7 @@ const configStore = useConfigStore();
 const cierresStore = useCierresStore();
 const turnosStore = useTurnosStore();
 const capitalStore = useCapitalStore();
+const sociosStore = useSociosStore();
 const cajaStore = useCajaStore();
 const lotesStore = useLotesStore();
 const fiadosStore = useFiadosStore();
@@ -648,7 +650,7 @@ const cfg = configStore.cfg;
 const cierresOrdenados = computed(() => cierresStore.cierresOrdenados);
 
 // ===== SOCIOS (para el reparto) =====
-const sociosActivos = computed(() => capitalStore.sociosActivos);
+const sociosActivos = computed(() => sociosStore.sociosActivos);
 
 // ===== CUADRE POR PERÍODO =====
 const {

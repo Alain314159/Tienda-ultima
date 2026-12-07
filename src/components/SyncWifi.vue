@@ -33,7 +33,6 @@ import { TOAST } from '../constants';
 import { esCodigoEnlace, limpiarCodigo } from '../sync/codigo';
 import { sincronizarPorCanal } from '../sync/enlace';
 import { canalSenalWifi } from '../sync/nube';
-import { listarDescartesPagina } from '../sync/descartes';
 import { fallosAuth, fijarFallosAuth, limpiarFallosAuth, vidaSalaMs } from '../sync/fallosAuth';
 import {
   aceptarOferta,
@@ -45,11 +44,11 @@ import {
 } from '../sync/webrtc';
 import type { Enlace, SenalWifi } from '../sync/webrtc';
 import type { ProgresoSync } from '../sync/enlace';
-import type { Descarte } from '../sync/tipos';
 import SyncQrCodigo from './syncWifi/SyncQrCodigo.vue';
 import SyncProgreso from './syncWifi/SyncProgreso.vue';
 import SyncDescartes from './syncWifi/SyncDescartes.vue';
 import { useEscanerQr } from './syncWifi/useEscanerQr';
+import { useDescartesSync } from './syncWifi/useDescartesSync';
 
 defineOptions({ name: 'SyncWifi' });
 
@@ -100,14 +99,12 @@ const codigoOfertaEscaneado = ref('');
 const camaraFallida = ref(false);
 const progreso = ref<ProgresoSync>({ fase: 'conectando', enviadas: 0, porEnviar: 0, recibidas: 0, porRecibir: 0 });
 const resultado = ref({ enviado: 0, aplicados: 0, descartes: 0, avisos: [] as string[] });
-const descartes = ref<Descarte[]>([]);
+// C-M3 (lote r16): los descartes y su paginación viven en
+// useDescartesSync; el padre conserva fases y enlace WebRTC.
 /** La pausa de sync tras restaurar un respaldo también vale para WiFi (W-P2): se lee del store compartido. */
 const nube = useNubeStore();
+const { descartes, hayMasDescartes, invalidosDescartes, cargarDescartes, cargarMasDescartes } = useDescartesSync();
 const red = useRedTiendaStore();
-/** Paginación de descartes (W-P1): cursor del último ítem cargado. */
-const hayMasDescartes = ref(false);
-const invalidosDescartes = ref(0);
-let ultimoIdDescartes: number | null = null;
 const video = ref<HTMLVideoElement | null>(null);
 const lienzo = ref<HTMLCanvasElement | null>(null);
 /** Instancia del QR visible (fases 'sala'/'codigo'): expone si se dibujó. */
@@ -374,29 +371,6 @@ async function conectarPegado(): Promise<void> {
     return;
   }
   await alDetectar(codigo);
-}
-
-/** Lee los descartes que se pueden restaurar, paginados (W-P1). */
-async function cargarDescartes(): Promise<void> {
-  // Las filas remotas inválidas van a `descartes` con motivo
-  // 'remoto-invalido', pero no se ofrecen para restaurar: son datos
-  // que nunca debieron aplicarse. El filtro vive en listarDescartesPagina.
-  ultimoIdDescartes = null;
-  const pagina = await listarDescartesPagina();
-  descartes.value = pagina.items;
-  hayMasDescartes.value = pagina.hayMas;
-  invalidosDescartes.value = pagina.invalidos;
-  ultimoIdDescartes = pagina.ultimoId;
-}
-
-/** Carga la siguiente página de descartes (botón «Mostrar más»). */
-async function cargarMasDescartes(): Promise<void> {
-  if (!hayMasDescartes.value) return;
-  const pagina = await listarDescartesPagina({ ultimoId: ultimoIdDescartes });
-  descartes.value = [...descartes.value, ...pagina.items];
-  hayMasDescartes.value = pagina.hayMas;
-  invalidosDescartes.value = pagina.invalidos;
-  ultimoIdDescartes = pagina.ultimoId;
 }
 
 /** Reanuda la sync tras la pausa por restaurar un respaldo (W-P2: mismo botón que en nube). */

@@ -11,15 +11,6 @@ import { Log } from '../services/logger';
 // módulo (~5-10x más rápido que toLocaleString por llamada en listas largas).
 const FMT_MONEDA = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-/** Vibración háptica (no-op si el dispositivo no la soporta). */
-export const vib = (ms: number | number[]): void => {
-  try {
-    if (navigator.vibrate) navigator.vibrate(ms);
-  } catch (e) {
-    Log.warn?.('formato: vib', e);
-  }
-};
-
 /** Formato moneda: $1,234.56 */
 export function fmt(v: unknown): string {
   try {
@@ -37,20 +28,23 @@ export function fmtCant(v: unknown): string {
   return num % 1 === 0 ? String(num) : num.toFixed(4).replace(/\.?0+$/, '');
 }
 
-/** Formato fecha corta: dd/mm/aa. Fecha corrupta → '' (antes "NaN/NaN/NaN"). */
-export function fmtFecha(iso: string | Date): string {
+/**
+ * Formato fecha: `dd/mm/aa` (`'corto'`, por defecto) o `dd/mm/yyyy`
+ * (`'largo'`, períodos de cierre). Un solo formateador (C-M5, lote
+ * r16): antes `fmtFecha` y `formatoDisplay` eran dos funciones para
+ * «fecha legible» con salida inconsistente (una con ceros y año de 2
+ * cifras, la otra sin ceros y año completo). Fecha corrupta → ''.
+ */
+export function fmtFecha(iso: string | Date, estilo: 'corto' | 'largo' = 'corto'): string {
   try {
     const d = new Date(iso);
     // Invalid Date NO lanza: getDate() devuelve NaN y el catch nunca
     // disparaba → la UI mostraba "NaN/NaN/aNaN" en cada registro corrupto
     if (isNaN(d.getTime())) return '';
-    return (
-      String(d.getDate()).padStart(2, '0') +
-      '/' +
-      String(d.getMonth() + 1).padStart(2, '0') +
-      '/' +
-      String(d.getFullYear()).slice(2)
-    );
+    const dia = String(d.getDate()).padStart(2, '0');
+    const mes = String(d.getMonth() + 1).padStart(2, '0');
+    const anio = String(d.getFullYear());
+    return estilo === 'largo' ? `${dia}/${mes}/${anio}` : `${dia}/${mes}/${anio.slice(2)}`;
   } catch (e) {
     Log.warn?.('formato: fmtFecha', e);
     return '';
@@ -67,13 +61,6 @@ export function fmtFH(iso: string | Date): string {
     Log.warn?.('formato: fmtFH', e);
     return '';
   }
-}
-
-/** Formato fecha completa: dd/mm/yyyy (períodos de cierre). */
-export function formatoDisplay(iso: string | Date): string {
-  const d = new Date(iso);
-  if (isNaN(d.getTime())) return '';
-  return `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}`;
 }
 
 /** Diferencia en días entre dos fechas (d2 - d1). Fechas inválidas → 0. */

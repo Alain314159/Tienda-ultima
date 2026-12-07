@@ -1,0 +1,170 @@
+/**
+ * Gestos táctiles (src/composables/useGestos.ts) — C-P9, lote r16.
+ *
+ * Se testea la lógica propia del composable: navegación entre secciones,
+ * pull-to-refresh (umbral, bloqueo, guarda concurrente, fallo de
+ * recarga) y el swipe horizontal de VueUse disparado con eventos
+ * táctiles reales sobre el elemento. El wiring interno de `useSwipe`
+ * (listeners, umbral de 30 px) es de la librería y no se re-testea.
+ */
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { createPinia, setActivePinia } from 'pinia';
+import { ref } from 'vue';
+import { useGestos } from '../src/composables/useGestos';
+import { useUIStore } from '../src/stores/useUIStore';
+
+vi.mock('../src/stores/recarga', () => ({ recargarTodoStores: vi.fn(async () => {}) }));
+vi.mock('../src/utils/toast', () => ({ toastMsg: vi.fn() }));
+
+import { recargarTodoStores } from '../src/stores/recarga';
+import { toastMsg } from '../src/utils/toast';
+
+const recargarMock = vi.mocked(recargarTodoStores);
+const toastMock = vi.mocked(toastMsg);
+
+let seccion = 'dashboard';
+const router = { push: vi.fn() };
+
+function crearGestos() {
+  const main = document.createElement('main');
+  return { g: useGestos(router, () => seccion, ref(main)), main };
+}
+
+/** Evento táctil mínimo con el que trabajan los handlers del pull. */
+function toque(y, target = document.createElement('div')) {
+  return { touches: [{ clientX: 0, clientY: y }], target };
+}
+
+/** Dispara un swipe horizontal real (VueUse escucha estos eventos). */
+function swipe(el, x0, x1) {
+  const ev = (tipo, x) => {
+    const e = new Event(tipo);
+    e.touches = [{ clientX: x, clientY: 100, identifier: 1 }];
+    e.changedTouches = [{ clientX: x, clientY: 100, identifier: 1 }];
+    return e;
+  };
+  el.dispatchEvent(ev('touchstart', x0));
+  el.dispatchEvent(ev('touchmove', x1));
+  el.dispatchEvent(ev('touchend', x1));
+}
+
+beforeEach(() => {
+  setActivePinia(createPinia());
+  seccion = 'dashboard';
+  vi.clearAllMocks();
+  recargarMock.mockImplementation(async () => {});
+});
+
+describe('navegación entre secciones', () => {
+  it('siguiente avanza en orden dashboard → ventas → compras → inventario', () => {
+    const { g } = crearGestos();
+    g.irSeccionSiguiente();
+    expect(router.push).toHaveBeenCalledWith({ name: 'ventas' });
+    seccion = 'compras';
+    g.irSeccionSiguiente();
+    expect(router.push).toHaveBeenCalledWith({ name: 'inventario' });
+  });
+
+  it('siguiente no hace nada en la última sección ni fuera del orden', () => {
+    const { g } = crearGestos();
+    seccion = 'inventario';
+    g.irSeccionSiguiente();
+    seccion = 'resumenes';
+    g.irSeccionSiguiente();
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it('anterior retrocede y no hace nada en la primera ni fuera del orden', () => {
+    const { g } = crearGestos();
+    seccion = 'ventas';
+    g.irSeccionAnterior();
+    expect(router.push).toHaveBeenCalledWith({ name: 'dashboard' });
+    seccion = 'dashboard';
+    g.irSeccionAnterior();
+    seccion = 'resumenes';
+    g.irSeccionAnterior();
+    expect(router.push).toHaveBeenCalledTimes(1);
+  });
+
+  it('swipe a la izquierda avanza y a la derecha retrocede', () => {
+    const { main } = crearGestos();
+    swipe(main, 200, 110); // 90 px a la izquierda
+    expect(router.push).toHaveBeenCalledWith({ name: 'ventas' });
+    seccion = 'ventas';
+    swipe(main, 100, 190); // 90 px a la derecha
+    expect(router.push).toHaveBeenCalledWith({ name: 'dashboard' });
+  });
+
+  it('swipe corto (< 80 px) no navega', () => {
+    const { main } = crearGestos();
+    swipe(main, 200, 150);
+    expect(router.push).not.toHaveBeenCalled();
+  });
+});
+
+describe('pull-to-refresh', () => {
+  it('tira de 80 px recarga y avisa, y el estado vuelve solo', async () => {
+    const { g } = crearGestos();
+    g.onTouchStart(toque(100));
+    g.onTouchMove(toque(180));
+    expect(g.pullDist.value).toBe(80);
+    g.onTouchEnd();
+    expect(recargarMock).toHaveBeenCalledTimes(1);
+    // onPullRefresh es fire-and-forget desde onTouchEnd: el toast llega
+    // tras resolver la recarga (W-M3: esperar al estado final).
+    await vi.waitFor(() => expect(toastMock).toHaveBeenCalledWith('Datos actualizados'));
+    expect(g.refrescando.value).toBe(true);
+    await vi.waitFor(() => expect(g.refrescando.value).toBe(false));
+    await vi.waitFor(() => expect(g.pullDist.value).toBe(0));
+  });
+
+  it('tira de menos de 70 px no recarga', async () => {
+    const { g } = crearGestos();
+    g.onTouchStart(toque(100));
+    g.onTouchMove(toque(140));
+    expect(g.pullDist.value).toBe(40);
+    g.onTouchEnd();
+    expect(recargarMock).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(g.pullDist.value).toBe(0));
+  });
+
+  it('la distancia se topa en 90 px', () => {
+    const { g } = crearGestos();
+    g.onTouchStart(toque(100));
+    g.onTouchMove(toque(300));
+    expect(g.pullDist.value).toBe(90);
+  });
+
+  it('no empieza si hay un modal abierto', () => {
+    const ui = useUIStore();
+    ui.ajustesAbierto = true;
+    const { g } = crearGestos();
+    g.onTouchStart(toque(100));
+    g.onTouchMove(toque(180));
+    expect(g.pullDist.value).toBe(0);
+    expect(recargarMock).not.toHaveBeenCalled();
+  });
+
+  it('no empieza si el gesto nace en un input', () => {
+    const { g } = crearGestos();
+    g.onTouchStart(toque(100, document.createElement('input')));
+    g.onTouchMove(toque(180));
+    expect(g.pullDist.value).toBe(0);
+  });
+
+  it('dos refresh seguidos solo recargan una vez', async () => {
+    const { g } = crearGestos();
+    const p1 = g.onPullRefresh();
+    const p2 = g.onPullRefresh();
+    await Promise.all([p1, p2]);
+    expect(recargarMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('si la recarga falla no lanza y avisa igual', async () => {
+    recargarMock.mockRejectedValueOnce(new Error('sin red'));
+    const { g } = crearGestos();
+    await expect(g.onPullRefresh()).resolves.toBeUndefined();
+    expect(toastMock).toHaveBeenCalledWith('Datos actualizados');
+    await vi.waitFor(() => expect(g.refrescando.value).toBe(false));
+  });
+});

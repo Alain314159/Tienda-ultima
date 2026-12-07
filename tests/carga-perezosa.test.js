@@ -32,7 +32,7 @@ vi.mock('reka-ui', () => {
 
 import { db } from '../src/db';
 import { useCajaStore } from '../src/stores/useCajaStore';
-import { useCapitalStore } from '../src/stores/useCapitalStore';
+import { useSociosStore } from '../src/stores/useSociosStore';
 import { useProductosStore } from '../src/stores/useProductosStore';
 import { useVentasStore } from '../src/stores/useVentasStore';
 import { cargarInicioStores, asegurarStores } from '../src/stores/recarga';
@@ -103,7 +103,7 @@ describe('cargarInicioStores (arranque)', () => {
     const productos = useProductosStore();
     const ventas = useVentasStore();
     const caja = useCajaStore();
-    const capital = useCapitalStore();
+    const socios = useSociosStore();
 
     expect(productos.productos).toHaveLength(1);
     expect(productos.cargado).toBe(true);
@@ -113,11 +113,13 @@ describe('cargarInicioStores (arranque)', () => {
     // Diferidas: ni leídas (arrays vacíos) ni marcadas como cargadas.
     expect(caja.arqueos).toHaveLength(0);
     expect(caja.arqueosCargado).toBe(false);
-    expect(capital.distribuciones).toHaveLength(0);
-    expect(capital.distribucionesCargado).toBe(false);
+    expect(socios.distribuciones).toHaveLength(0);
+    // C-M9: Pinia desenvuelve el ref anidado del registro `cargas`:
+    // el consumidor lee el booleano, sin `.value`.
+    expect(socios.cargas.distribuciones.cargado).toBe(false);
     // ...mientras sus compañeras de store sí vienen del arranque.
-    expect(capital.socios).toHaveLength(1);
-    expect(capital.sociosCargado).toBe(true);
+    expect(socios.socios).toHaveLength(1);
+    expect(socios.cargas.socios.cargado).toBe(true);
   });
 
   it('es idempotente: la segunda llamada no re-lee la BD', async () => {
@@ -151,14 +153,14 @@ describe('asegurarX (carga bajo demanda)', () => {
 
   it('las llamadas concurrentes comparten una sola lectura', async () => {
     await semillarBD();
-    const capital = useCapitalStore();
+    const socios = useSociosStore();
     const espia = vi.spyOn(db.distribuciones, 'toArray');
     await Promise.all([
-      capital.asegurarDistribuciones(),
-      capital.asegurarDistribuciones(),
+      socios.cargas.distribuciones.asegurar(),
+      socios.cargas.distribuciones.asegurar(),
       asegurarStores('distribuciones'),
     ]);
-    expect(capital.distribuciones).toHaveLength(1);
+    expect(socios.distribuciones).toHaveLength(1);
     expect(espia).toHaveBeenCalledTimes(1);
     espia.mockRestore();
   });
@@ -173,7 +175,7 @@ describe('datosDeStores (respaldo/autosave)', () => {
     await semillarBD();
     await cargarInicioStores();
     expect(useCajaStore().arqueos).toHaveLength(0);
-    expect(useCapitalStore().distribuciones).toHaveLength(0);
+    expect(useSociosStore().distribuciones).toHaveLength(0);
 
     const data = await datosDeStores();
     expect(data.arqueos).toHaveLength(1);
@@ -182,9 +184,9 @@ describe('datosDeStores (respaldo/autosave)', () => {
     // cargar las tablas diferidas en memoria para fotografiarlas: los
     // stores siguen sin cargarlas y el respaldo sale completo igual.
     expect(useCajaStore().arqueos).toHaveLength(0);
-    expect(useCapitalStore().distribuciones).toHaveLength(0);
+    expect(useSociosStore().distribuciones).toHaveLength(0);
     expect(useCajaStore().arqueosCargado).toBe(false);
-    expect(useCapitalStore().distribucionesCargado).toBe(false);
+    expect(useSociosStore().cargas.distribuciones.cargado).toBe(false);
   });
 });
 
@@ -192,13 +194,13 @@ describe('vistas (carga al entrar)', () => {
   it('CajaView carga las distribuciones al montar', async () => {
     await semillarBD();
     await cargarInicioStores();
-    expect(useCapitalStore().distribuciones).toHaveLength(0);
+    expect(useSociosStore().distribuciones).toHaveLength(0);
 
     const w = mount(CajaView, { global: { components: { Icon: AppIcon }, stubs: { teleport: true } } });
     await flushPromises();
     await flushPromises();
-    expect(useCapitalStore().distribuciones).toHaveLength(1);
-    expect(useCapitalStore().distribucionesCargado).toBe(true);
+    expect(useSociosStore().distribuciones).toHaveLength(1);
+    expect(useSociosStore().cargas.distribuciones.cargado).toBe(true);
     expect(w.text()).toContain('Repartido:');
     w.unmount();
   });

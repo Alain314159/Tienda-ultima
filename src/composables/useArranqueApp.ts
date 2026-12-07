@@ -1,0 +1,418 @@
+/**
+ * Arranque de la app (C-M3, lote r16).
+ *
+ * Parte del viejo `App.vue` (1026 líneas): todo lo que ocurre al
+ * arrancar — detección multi-pestaña, modo seguro, carga de inicio,
+ * reconciliador, detección de pérdida de datos, carrito persistido,
+ * backup automático, migración B13, sync de fondo y aviso de espacio.
+ * `App.vue` conserva el shell (template, tema, gestos, PWA update,
+ * modo empleado); este composable solo orquesta el arranque y expone
+ * `inicializar` + el reintento de carga para el banner de error.
+ */
+import { ref, type Ref } from 'vue';
+import { db, seguimiento } from '../db';
+import { reconciliarCambiosHuerfanos } from '../sync/reconciliador';
+import { cargarInicioStores } from '../stores/recarga';
+import { esErrorCuota } from '../services/backupFolder';
+import { Log } from '../services/logger';
+import { P, clean } from '../utils/persistencia';
+import { genId } from '../utils/id';
+import { n } from '../utils/numero';
+import { toastMsg } from '../utils/toast';
+import { TOAST } from '../constants';
+import type { useConfigStore } from '../stores/useConfigStore';
+import type { useProductosStore } from '../stores/useProductosStore';
+import type { useVentasStore } from '../stores/useVentasStore';
+import type { useComprasStore } from '../stores/useComprasStore';
+import type { useCajaStore } from '../stores/useCajaStore';
+import type { useGastosStore } from '../stores/useGastosStore';
+import type { useFiadosStore } from '../stores/useFiadosStore';
+import type { useBackupStore } from '../stores/useBackupStore';
+import type { useNotificacionesStore } from '../stores/useNotificacionesStore';
+import type { useNubeStore } from '../stores/useNubeStore';
+import type { useRedTiendaStore } from '../stores/useRedTiendaStore';
+
+/** Todo lo que el arranque necesita del shell (stores + estado). */
+export interface ArranqueAppDeps {
+  configStore: ReturnType<typeof useConfigStore>;
+  productosStore: ReturnType<typeof useProductosStore>;
+  ventasStore: ReturnType<typeof useVentasStore>;
+  comprasStore: ReturnType<typeof useComprasStore>;
+  cajaStore: ReturnType<typeof useCajaStore>;
+  gastosStore: ReturnType<typeof useGastosStore>;
+  fiadosStore: ReturnType<typeof useFiadosStore>;
+  backup: ReturnType<typeof useBackupStore>;
+  notificaciones: ReturnType<typeof useNotificacionesStore>;
+  nube: ReturnType<typeof useNubeStore>;
+  /** Red local persistente (Lote A7): el arranque abre el canal si hay equipo. */
+  red: ReturnType<typeof useRedTiendaStore>;
+  avisarSiPocoEspacio: () => Promise<boolean>;
+  cargando: Ref<boolean>;
+  splashVisible: Ref<boolean>;
+  otraPestana: Ref<boolean>;
+  alertaPerdidaDatos: Ref<boolean>;
+  safeMode: Ref<boolean>;
+}
+
+export function useArranqueApp(deps: ArranqueAppDeps) {
+  const {
+    configStore,
+    productosStore,
+    ventasStore,
+    comprasStore,
+    cajaStore,
+    gastosStore,
+    fiadosStore,
+    backup,
+    notificaciones,
+    nube,
+    red,
+    avisarSiPocoEspacio,
+    cargando,
+    splashVisible,
+    otraPestana,
+    alertaPerdidaDatos,
+    safeMode,
+  } = deps;
+  // Igual que en App.vue: `cfg` es la referencia viva a configStore.cfg.
+  const cfg = configStore.cfg;
+
+  let _tabId: string | null = null;
+  let _bc: BroadcastChannel | null = null;
+
+  // ===== B13: MIGRAR GASTOS VIEJOS DE movCaja A LA TABLA gastos =====
+  async function migrarGastosViejos() {
+    try {
+      const movsGasto = cajaStore.movCaja.filter(
+        (mv) =>
+          mv.tipo === 'egreso' &&
+          mv.concepto &&
+          /gasto/i.test(mv.concepto) &&
+          !mv.concepto.startsWith('Pago deuda:') &&
+          !mv.concepto.startsWith('Gasto:')
+      );
+      const gastosConMov = new Set(gastosStore.gastos.filter((g) => g.movId).map((g) => g.movId));
+      const aMigrar = movsGasto.filter((mv) => !gastosConMov.has(mv.id));
+      if (aMigrar.length > 0) {
+        const nuevosGastos = aMigrar.map((mv) => {
+          const cat = /luz/i.test(mv.concepto)
+            ? 'Luz'
+            : /agua/i.test(mv.concepto)
+              ? 'Agua'
+              : /alquiler|renta/i.test(mv.concepto)
+                ? 'Alquiler'
+                : /internet|wifi/i.test(mv.concepto)
+                  ? 'Internet'
+                  : /transport/i.test(mv.concepto)
+                    ? 'Transporte'
+                    : /publicid|anuncio/i.test(mv.concepto)
+                      ? 'Publicidad'
+                      : /mantenim|reparac/i.test(mv.concepto)
+                        ? 'Mantenimiento'
+                        : /limpiez/i.test(mv.concepto)
+                          ? 'Limpieza'
+                          : 'Otros';
+          return {
+            id: genId('g'),
+            fecha: mv.fecha,
+            categoria: cat,
+            concepto: mv.concepto,
+            monto: n(mv.monto),
+            nota: mv.nota || '',
+            metodoPago: 'efectivo',
+            saleDeCaja: true,
+            movId: mv.id,
+            migrado: true,
+          };
+        });
+        // Las entradas en `cambios` nacen en la misma transacción que las
+        // filas (P1-1): estos gastos nuevos también tienen que viajar.
+        await db.transaction('rw', db.gastos, db.cambios, () => db.gastos.bulkPut(nuevosGastos.map((x) => clean(x))));
+        gastosStore.gastos = await db.gastos.toArray();
+        toastMsg('Migrados ' + aMigrar.length + ' gasto(s) antiguos');
+      }
+    } catch (e) {
+      console.error('migrar gastos', e);
+    }
+  }
+
+  // ===== DETECCIÓN DE PÉRDIDA DE DATOS (H-E1) =====
+  /** H-E1 (lote r3): la condición lee el nombre REAL (`cfg.nombre`, vía el
+   * computed `nombreTienda`), no el campo legacy `cfg.nombreTienda` que
+   * nadie escribe y que dejaba el detector muerto. Solo se evalúa con la
+   * carga de inicio completa: con la carga fallida, las tablas vacías no
+   * dicen nada (podría ser solo un fallo de lectura) y el banner que toca
+   * es el de error de carga, no este. */
+  function detectarPerdidaDatos() {
+    try {
+      const totalDatos = productosStore.productos.length + ventasStore.ventas.length + comprasStore.compras.length;
+      if (totalDatos === 0 && configStore.nombreTienda) {
+        console.warn('⚠ POSIBLE PERDIDA DE DATOS: app configurada pero base vacia');
+        setTimeout(() => {
+          alertaPerdidaDatos.value = true;
+        }, 1200);
+      }
+    } catch (e) {
+      console.warn('deteccion perdida', e);
+    }
+  }
+
+  // ===== RESTAURAR CARRITO =====
+  /** Restaura el carrito persistido si los productos cargaron. Con la
+   * carga de inicio fallida (H-E2) los productos en memoria están vacíos
+   * y la validación borraría el carrito guardado: por eso solo se llama
+   * con la carga completa. */
+  function restaurarCarrito() {
+    try {
+      const savedCarrito = localStorage.getItem('carritoPro');
+      if (savedCarrito) {
+        const parsed = JSON.parse(savedCarrito);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          const validos = parsed.filter((it) => {
+            if (!it || !it.productoId) return false;
+            const prod = productosStore.productos.find((x) => x.id === it.productoId && !x.archivado);
+            return !!prod && productosStore.stock(it.productoId) > 0;
+          });
+          // H-M2: los ítems descartados (sin stock o producto archivado)
+          // antes se filtraban en silencio: el toast dice cuántos cayeron.
+          const descartados = parsed.length - validos.length;
+          if (validos.length > 0) {
+            ventasStore.carrito = validos;
+            toastMsg(
+              'Carrito restaurado (' +
+                validos.length +
+                ' ítem(s))' +
+                (descartados > 0
+                  ? '; ' + descartados + ' ya no ' + (descartados === 1 ? 'tenía' : 'tenían') + ' stock'
+                  : '')
+            );
+          } else {
+            localStorage.removeItem('carritoPro');
+            if (descartados > 0) {
+              toastMsg(
+                'Carrito no restaurado: ' +
+                  descartados +
+                  (descartados === 1 ? ' ítem ya no tenía' : ' ítems ya no tenían') +
+                  ' stock',
+                TOAST.WARN
+              );
+            }
+          }
+        }
+      }
+    } catch (e) {
+      console.error('restaurar carrito', e);
+    }
+  }
+
+  // ===== REINTENTO DE CARGA DE INICIO (H-E2) =====
+  const reintentandoCarga = ref(false);
+  /** Reintenta la carga de inicio tras un fallo (botón del banner). Las
+   * tablas que sí cargaron no se re-leen (su `cargado` sigue en true) y
+   * solo las fallidas vuelven a intentarlo. Si la carga ya está completa,
+   * corre lo que el primer arranque saltó por el fallo (detección de
+   * pérdida de datos, carrito) y el banner desaparece solo. */
+  async function reintentarCargaInicio() {
+    if (reintentandoCarga.value) return;
+    reintentandoCarga.value = true;
+    try {
+      const fallos = await cargarInicioStores();
+      if (fallos.length === 0) {
+        detectarPerdidaDatos();
+        restaurarCarrito();
+        toastMsg('Datos cargados', TOAST.OK);
+      }
+    } finally {
+      reintentandoCarga.value = false;
+    }
+  }
+
+  // ===== INICIALIZACIÓN =====
+  async function inicializar() {
+    const t0 = performance.now();
+    // Deteccion multi-pestana
+    try {
+      _tabId = genId('tab');
+      if (typeof BroadcastChannel !== 'undefined') {
+        _bc = new BroadcastChannel('tienda-pro');
+        _bc.onmessage = (e) => {
+          if (e.data && e.data.tipo === 'hello' && e.data.tabId !== _tabId) {
+            otraPestana.value = true;
+            _bc?.postMessage({ tipo: 'existe', tabId: _tabId });
+          }
+        };
+        _bc.postMessage({ tipo: 'hello', tabId: _tabId as string });
+      }
+    } catch (e) {
+      Log.warn('App: no se pudo detectar otra pestaña', e);
+    }
+
+    try {
+      // SAFE MODE: contar intentos fallidos
+      let intentos = 0;
+      try {
+        const sm = await db.config.get('safeModeCounter');
+        intentos = sm && sm.value ? Number(sm.value) : 0;
+      } catch (e) {
+        Log.warn('App: no se pudo leer el contador de modo seguro', e);
+      }
+      if (intentos >= 3) {
+        safeMode.value = true;
+        console.warn('SAFE MODE activado (3+ intentos fallidos)');
+      }
+      try {
+        await P(db.config, { key: 'safeModeCounter', value: intentos + 1 });
+      } catch (e) {
+        Log.warn('App: no se pudo guardar el contador de modo seguro', e);
+      }
+
+      const c = await db.config.get('cfg');
+      // Object.assign IN-PLACE (no spread): no crear un objeto nuevo que deje
+      // huérfanas las referencias ya capturadas de configStore.cfg.
+      // El guard evita contaminar cfg si el valor quedó corrupto en la BD.
+      const cv = c?.value;
+      if (cv && typeof cv === 'object' && !Array.isArray(cv)) Object.assign(configStore.cfg, cv);
+      else if (!c) await configStore.guardarCfg();
+      try {
+        document.documentElement.setAttribute('data-theme', cfg.tema);
+      } catch {
+        // Best-effort (P2-B, 4.6): el tema ya quedó en la config; el
+        // atributo es cosmético y se reaplica al arrancar.
+      }
+      try {
+        document.documentElement.style.setProperty('--font-scale', String(Number(cfg.fontScale) || 1));
+      } catch {
+        // Best-effort (P2-B, 4.6): la escala de fuente es cosmética.
+      }
+
+      // Arranque perezoso (4.8): solo el conjunto que el Dashboard necesita
+      // para sus totales. `arqueos` y `distribuciones` NO se cargan aquí:
+      // Reportes y Socios las aseguran al entrar a la vista.
+      // H-E2 (lote r3): cargarInicioStores NO lanza: devuelve las tablas
+      // que fallaron y las deja en `errorCargaInicio` (banner persistente
+      // con Reintentar en el template). Con la carga fallida no se puede
+      // distinguir «BD vacía» de «carga fallida»: la detección de pérdida
+      // de datos y la restauración del carrito se saltan hasta que la
+      // carga tenga éxito.
+      const fallosCarga = await cargarInicioStores();
+
+      // LOTE UX-1 (E16): la búsqueda global indexa fiados, pero `fiados`
+      // es perezosa (solo FiadosView la cargaba): sin esto el índice
+      // estaría vacío hasta visitar Fiados. Una lectura Dexie al arrancar.
+      try {
+        await fiadosStore.asegurarFiados();
+      } catch (e) {
+        Log.warn('App: no se pudieron cargar los fiados para la búsqueda', e);
+      }
+
+      // Reconciliador (P1-1): filas guardadas sin entrada en `cambios` (de
+      // antes del registro atómico, o de un fallo del rescate aparte) que el
+      // push incremental no volvería a subir nunca. Idempotente y en su
+      // propia transacción por tabla; si falla, el arranque sigue: lo único
+      // que se pierde es recuperar esas filas hasta el próximo arranque.
+      try {
+        const rec = await reconciliarCambiosHuerfanos(db, seguimiento);
+        if (rec.recuperadas > 0) Log.warn('App: reconciliador recuperó filas huérfanas', rec.porTabla);
+      } catch (e) {
+        Log.warn('App: reconciliador de cambios falló', e);
+      }
+
+      // DETECCION DE PERDIDA DE DATOS (H-E1): solo con la carga completa
+      // (ver detectarPerdidaDatos).
+      if (fallosCarga.length === 0) detectarPerdidaDatos();
+
+      // Restaurar carrito persistido (por si cerro la app a media venta):
+      // solo con la carga completa (ver restaurarCarrito).
+      if (fallosCarga.length === 0) restaurarCarrito();
+
+      // Backup auto local al arrancar (si pasaron >2h)
+      const b = await db.config.get('backupAuto');
+      if (b) backup.ultimoBackup = b as { fecha: string; value: unknown };
+      const ahora = Date.now();
+      if (!cfg.ultimoBackupAuto || ahora - cfg.ultimoBackupAuto > 7200000) {
+        await backup.backupAuto();
+        cfg.ultimoBackupAuto = ahora;
+        await configStore.guardarCfg();
+        const b2 = await db.config.get('backupAuto');
+        if (b2) backup.ultimoBackup = b2 as { fecha: string; value: unknown };
+      }
+
+      // B13: migrar gastos viejos
+      await migrarGastosViejos();
+    } catch (e) {
+      // Sin espacio no se puede ni abrir la BD: el mensaje genérico no ayuda.
+      if (esErrorCuota(e)) {
+        Log.error('App: inicialización sin espacio en el teléfono', e);
+        toastMsg('Queda poco espacio en el teléfono: exporta un respaldo y libera espacio antes de seguir.', TOAST.BAD);
+      } else {
+        console.error(e);
+        toastMsg('Error al cargar datos', TOAST.BAD);
+      }
+    } finally {
+      // Si todo fue bien, resetear contador
+      try {
+        await P(db.config, { key: 'safeModeCounter', value: 0 });
+      } catch (e) {
+        Log.warn('App: no se pudo resetear el contador de modo seguro', e);
+      }
+      cargando.value = false;
+      splashVisible.value = false;
+      console.log('Inicializacion: ' + (performance.now() - t0).toFixed(1) + 'ms');
+
+      // Cargar info pre-import
+      await backup.cargarPreImportInfo();
+
+      // Timers de fondo
+      backup.iniciarBackupInterval();
+      notificaciones.iniciarChequeos();
+
+      // Sesión de nube (REN-P2, lote r9): al arrancar NO se restaura la
+      // sesión ni se importa el cliente de Supabase (226 KB): eso lo hace
+      // la primera vuelta de fondo (~30 s después, ver
+      // ESPERA_PRIMERA_VUELTA_MS en useNubeStore), que restaura la sesión
+      // si hace falta antes de sincronizar. Si el refresh falla por falta
+      // de red, la sesión queda pendiente y la sync de fondo la reintenta;
+      // solo se avisa si Supabase dice que la sesión es inválida (eso lo
+      // hace el propio store). Si el usuario abre «Nube y cuenta» antes de
+      // esa primera vuelta, CuentaNube lee la sesión directamente al
+      // montarse, así que nunca ve «Sin sesión» con una sesión guardada.
+      // `cargarUltimaSync` sí es local (Dexie) y sigue al arrancar: el
+      // indicador de última sync lo necesita desde el primer pintado.
+      try {
+        await nube.cargarUltimaSync();
+        nube.iniciarSyncFondo();
+      } catch (e) {
+        Log.error('App: no se pudo arrancar la sync de fondo', e);
+      }
+
+      // Red local persistente (Lote A7): con empleados emparejados, el canal
+      // WebRTC se abre solo al arrancar si se ve la red de la tienda. Sin
+      // empleados (modo solo) no hace nada: ni canal ni indicador de equipo.
+      try {
+        await red.iniciar();
+      } catch (e) {
+        Log.error('App: no se pudo arrancar la red local persistente', e);
+      }
+
+      // Aviso de poco espacio antes de que las escrituras empiecen a fallar.
+      try {
+        await avisarSiPocoEspacio();
+      } catch (e) {
+        Log.warn('App: no se pudo comprobar el espacio disponible', e);
+      }
+    }
+  }
+
+  /** Cierra el canal multi-pestaña (lo llama App.vue al desmontar). */
+  function cerrarCanal(): void {
+    if (_bc) {
+      try {
+        _bc.close();
+      } catch {
+        // Best-effort (P2-B, 4.6): si ya está cerrado, no hay nada que hacer.
+      }
+    }
+  }
+
+  return { inicializar, reintentarCargaInicio, reintentandoCarga, cerrarCanal };
+}

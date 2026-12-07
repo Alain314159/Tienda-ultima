@@ -5,6 +5,7 @@ import router from './router/index';
 import AppIcon from './components/AppIcon.vue';
 import './styles.css';
 import { Capacitor } from '@capacitor/core';
+import { esNativo } from './services/platform';
 import { App as CapApp } from '@capacitor/app';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import { SplashScreen } from '@capacitor/splash-screen';
@@ -56,7 +57,7 @@ setTimeout(() => {
   try {
     Log.evento('app-boot', {
       plataforma: Capacitor.getPlatform(),
-      nativo: Capacitor.isNativePlatform(),
+      nativo: esNativo(),
       userAgent: navigator.userAgent.slice(0, 80),
     });
   } catch (e) {
@@ -69,7 +70,7 @@ setTimeout(() => {
 // CAPACITOR: inicializacion nativa (solo en APK)
 // Botón back usando el store de UI (sin acoplarse a App.vue)
 // ============================================================
-if (Capacitor.isNativePlatform()) {
+if (esNativo()) {
   // OTA (lote O1): marcar la app como lista LO ANTES POSIBLE. Si no se
   // llama antes de `readyTimeout` (10 s), el plugin vuelve solo al bundle
   // del APK (rollback automático). Nunca lanza ni bloquea el arranque:
@@ -203,7 +204,7 @@ setTimeout(async () => {
 // ============================================================
 // SERVICE WORKER (PWA): solo en web
 // ============================================================
-if (!Capacitor.isNativePlatform() && 'serviceWorker' in navigator) {
+if (!esNativo() && 'serviceWorker' in navigator) {
   import('virtual:pwa-register')
     .then(({ registerSW }) => {
       registerSW({

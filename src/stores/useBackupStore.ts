@@ -14,7 +14,7 @@ import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import { fmtFH } from '../utils/formato';
 import { hoyLocal } from '../utils/fecha';
-import { P } from '../utils/id';
+import { P } from '../utils/persistencia';
 import { db } from '../db';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';

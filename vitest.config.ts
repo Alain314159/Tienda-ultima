@@ -12,6 +12,13 @@ export default defineConfig({
     // 15s evita falsos positivos por timeout sin enmascarar cuelgos reales.
     testTimeout: 15000,
     hookTimeout: 15000,
+    // C-P9 (lote r16, 2026-12-07): NO usar `isolate: false` aunque el log
+    // de Vitest lo sugiera. Medido en r16 con los mismos 30 archivos:
+    // con aislamiento 387/387 en 530 s; sin él 380/387 en 100 s — 7 tests
+    // fallan por fuga de estado entre archivos (mocks de
+    // LocalNotifications/Capacitor y singletons compartidos en el worker).
+    // La velocidad no compensa romper la suite; si algún día se adopta,
+    // primero hay que aislar ese estado (mocks por archivo, sin singletons).
     coverage: {
       provider: 'v8',
       reporter: ['text', 'html', 'lcov'],

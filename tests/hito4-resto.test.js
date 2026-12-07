@@ -43,6 +43,7 @@ import { useVentasStore } from '../src/stores/useVentasStore';
 import { useLotesStore } from '../src/stores/useLotesStore';
 import { useProductosStore } from '../src/stores/useProductosStore';
 import { useCapitalStore, esAporteSinAsignar } from '../src/stores/useCapitalStore';
+import { useSociosStore } from '../src/stores/useSociosStore';
 import { useConfigStore } from '../src/stores/useConfigStore';
 import { useTurnosStore } from '../src/stores/useTurnosStore';
 import { toastMsg } from '../src/utils/toast';
@@ -446,7 +447,7 @@ describe('P14: capital inicial sincronizable (fila portadora en capital)', () =>
       { id: ID_CAPITAL_INICIAL, fecha: fechaTurno, monto: 500, nota: 'Capital inicial', tipo: 'inicial' },
       { id: 'k_aporte', fecha: fechaTurno, monto: 200, nota: 'Aporte en el turno' },
     ];
-    capital.socios = [];
+    useSociosStore().socios = [];
     capital.retiros = [];
 
     const flujo = useTurnosStore().calcularFlujoTurno(

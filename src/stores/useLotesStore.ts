@@ -7,7 +7,7 @@ import { ref, computed } from 'vue';
 import type { Lote } from '../types';
 import { n, m, q, EPSILON_STOCK } from '../utils/numero';
 import { ordenarPorFecha } from '../utils/fecha';
-import { P } from '../utils/id';
+import { P } from '../utils/persistencia';
 import { db } from '../db';
 import { calcFIFO as _calcFIFOBase } from '../services/fifo';
 import { crearCargaPerezosa } from './cargaPerezosa';

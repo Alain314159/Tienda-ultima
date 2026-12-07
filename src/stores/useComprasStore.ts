@@ -13,7 +13,7 @@ import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import type { Compra } from '../types';
 import { n, m } from '../utils/numero';
-import { P } from '../utils/id';
+import { P } from '../utils/persistencia';
 import { db } from '../db';
 import { crearEnPeriodo, ordenarPorFecha } from '../utils/fecha';
 import { assertFechaEnPeriodoActual } from '../utils/periodo';

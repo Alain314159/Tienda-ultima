@@ -7,7 +7,8 @@ import { ref, computed } from 'vue';
 import type { Arqueo, MovCaja } from '../types';
 import { n, m } from '../utils/numero';
 import { fmt } from '../utils/formato';
-import { P, genId } from '../utils/id';
+import { genId } from '../utils/id';
+import { P } from '../utils/persistencia';
 import { db } from '../db';
 import { crearEnPeriodo, ordenarPorFecha } from '../utils/fecha';
 import { saldoCajaDe } from '../services/saldoCaja';
@@ -15,6 +16,7 @@ import { totalBilletes, limpiarConteo } from '../utils/billetes';
 import { regenerarAsientosPorRefs } from '../services/libroDiario';
 import { useVentasStore } from './useVentasStore';
 import { useCapitalStore } from './useCapitalStore';
+import { useSociosStore } from './useSociosStore';
 import { useConfigStore } from './useConfigStore';
 import { useComprasStore } from './useComprasStore';
 import { crearCargaPerezosa } from './cargaPerezosa';
@@ -42,7 +44,7 @@ export const useCajaStore = defineStore('caja', () => {
     saldoCajaDe({
       capitalInicial: n(useConfigStore().capitalInicial),
       capital: useCapitalStore().capital,
-      socios: useCapitalStore().socios,
+      socios: useSociosStore().socios,
       ventas: useVentasStore().ventas,
       compras: useComprasStore().compras,
       retiros: useCapitalStore().retiros,

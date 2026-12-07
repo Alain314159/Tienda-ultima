@@ -97,7 +97,8 @@
 import { ref, computed, onMounted } from 'vue';
 import { hoyLocal, fechaLocal } from '../utils/fecha';
 import { fmt } from '../utils/formato';
-import { P, genId } from '../utils/id';
+import { genId } from '../utils/id';
+import { P } from '../utils/persistencia';
 import { db } from '../db';
 import { useGastosStore } from '../stores/useGastosStore';
 import { useConfigStore } from '../stores/useConfigStore';

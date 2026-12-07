@@ -22,6 +22,7 @@ import { db } from '../src/db';
 import { useCajaStore } from '../src/stores/useCajaStore';
 import { useCierresStore } from '../src/stores/useCierresStore';
 import { useCapitalStore } from '../src/stores/useCapitalStore';
+import { useSociosStore } from '../src/stores/useSociosStore';
 import { useVentasStore } from '../src/stores/useVentasStore';
 import { useConfigStore } from '../src/stores/useConfigStore';
 import {
@@ -109,9 +110,10 @@ describe('C-P1: recarga lazy (import dinámico por tabla)', () => {
   it('recargarStores recarga varias tablas a la vez, incluidas las de un mismo store', async () => {
     await semillarBD();
     const capital = useCapitalStore();
+    const socios = useSociosStore();
     await recargarStores('capital', 'socios', 'movCaja');
     expect(capital.capital).toHaveLength(1);
-    expect(capital.socios).toHaveLength(1);
+    expect(socios.socios).toHaveLength(1);
     // movCaja vive en otro store pero se recargó en la misma llamada.
     expect(useCajaStore().movCaja).toHaveLength(1);
   });
@@ -148,7 +150,7 @@ describe('C-P1: recarga lazy (import dinámico por tabla)', () => {
     await recargarTodoStores();
     expect(useVentasStore().ventas).toHaveLength(1);
     expect(useCajaStore().movCaja).toHaveLength(1);
-    expect(useCapitalStore().socios).toHaveLength(1);
+    expect(useSociosStore().socios).toHaveLength(1);
     expect(useCapitalStore().capital).toHaveLength(1);
     expect(await useProductosStoreLazy()).toBe(true);
   });
@@ -205,7 +207,7 @@ describe('C-P2: instanciación perezosa en el setup', () => {
     const caja = useCajaStore();
     await caja.cargarMovCaja();
     await useCapitalStore().cargarCapital();
-    await useCapitalStore().cargarSocios();
+    await useSociosStore().cargarSocios();
     await useVentasStore().cargarVentas();
     await (await useComprasStoreLazy()).cargarCompras();
     // capitalInicial 0 + capital 500 + aporte socio 1000 + ventas 200
@@ -236,10 +238,13 @@ describe('C-P2: instanciación perezosa en el setup', () => {
     );
   });
 
-  it('leer capitalTotal crea config bajo demanda', async () => {
+  it('leer capitalTotal crea config y socios bajo demanda', async () => {
     const capital = useCapitalStore();
     expect(capital.capitalTotal).toBe(0);
-    expect(storesCreados(pinia)).toEqual(['capital', 'config']);
+    // capitalTotal → aportesTotal → useSociosStore() perezoso (C-P2,
+    // r14): la instancia de socios se crea al evaluar, pero su tabla
+    // no se carga (sociosActivos lee el array vacío hasta cargarSocios).
+    expect(storesCreados(pinia)).toEqual(['capital', 'config', 'socios']);
   });
 
   it('listaVenta y masVendidos resuelven lotes/productos al evaluar, no al crear', async () => {

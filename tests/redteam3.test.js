@@ -27,7 +27,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import { db } from '../src/db';
 import { n } from '../src/utils/numero';
 import { useBackupStore } from '../src/stores/useBackupStore';
-import { useCapitalStore } from '../src/stores/useCapitalStore';
+import { useSociosStore } from '../src/stores/useSociosStore';
 import { useVentasStore } from '../src/stores/useVentasStore';
 import { useProductosStore } from '../src/stores/useProductosStore';
 import { useLotesStore } from '../src/stores/useLotesStore';
@@ -318,12 +318,12 @@ describe('red-team 3: el render sobrevive registros inyectados sin nombre', () =
   it('sociosOrdenados con socio sin nombre no lanza y ordena con cadena vacía', async () => {
     await db.socios.put({ id: 's1', porcentaje: 50, aporte: 100, activo: true });
     await db.socios.put({ id: 's2', nombre: 'Beto', porcentaje: 50, aporte: 100, activo: true });
-    const capital = useCapitalStore();
-    await capital.cargarSocios();
-    expect(() => capital.sociosOrdenados).not.toThrow();
+    const socios = useSociosStore();
+    await socios.cargarSocios();
+    expect(() => socios.sociosOrdenados).not.toThrow();
     // el registro conserva su nombre undefined (no se masajea la BD): el
     // sort simplemente lo trata como '' y lo pone primero
-    expect(capital.sociosOrdenados.map((s) => s.nombre)).toEqual([undefined, 'Beto']);
+    expect(socios.sociosOrdenados.map((s) => s.nombre)).toEqual([undefined, 'Beto']);
   });
 
   it('ventasFiltradas buscando con item sin nombre no lanza', async () => {

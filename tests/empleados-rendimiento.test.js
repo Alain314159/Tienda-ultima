@@ -24,7 +24,7 @@ import 'fake-indexeddb/auto';
 
 import { TiendaProDB } from '../src/db';
 import { instalarSeguimiento } from '../src/sync/seguimiento';
-import { P } from '../src/utils/id';
+import { P } from '../src/utils/persistencia';
 
 const NOMBRE = 'TiendaProDB-rendimiento-v16';
 const NUM_PRODUCTOS = 70;

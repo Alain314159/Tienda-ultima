@@ -7,7 +7,7 @@ import { useLotesStore } from './useLotesStore';
 import { useVentasStore } from './useVentasStore';
 import { useComprasStore } from './useComprasStore';
 import { useGastosStore } from './useGastosStore';
-import { useCapitalStore } from './useCapitalStore';
+import { useSociosStore } from './useSociosStore';
 import type { Respaldo } from '../types';
 
 /**
@@ -52,7 +52,7 @@ export function usarStores() {
     ventas: useVentasStore().ventas.length,
     compras: useComprasStore().compras.length,
     gastos: useGastosStore().gastos.length,
-    socios: useCapitalStore().socios.length,
+    socios: useSociosStore().socios.length,
   };
 }
 

@@ -21,7 +21,8 @@ import type { Turno } from '../types';
 import { esCapitalInicial } from '../types';
 import { n, m } from '../utils/numero';
 import { ventasEfectivo } from '../services/saldoCaja';
-import { P, genId } from '../utils/id';
+import { genId } from '../utils/id';
+import { P } from '../utils/persistencia';
 import { db } from '../db';
 import { crearEnPeriodo, ordenarPorFecha } from '../utils/fecha';
 import { useVentasStore } from './useVentasStore';
@@ -35,6 +36,7 @@ import { crearCargaPerezosa } from './cargaPerezosa';
 import { useGastosStore } from './useGastosStore';
 import { useFiadosStore } from './useFiadosStore';
 import { useCapitalStore } from './useCapitalStore';
+import { useSociosStore } from './useSociosStore';
 import { useCajaStore } from './useCajaStore';
 
 export interface ResumenTurno {
@@ -192,7 +194,9 @@ export const useTurnosStore = defineStore('turnos', () => {
             !(x.nota || '').startsWith('Aporte conservado')
         )
         .reduce((s, x) => s + n(x.monto), 0) +
-        capitalStore.socios.filter((s) => s.fecha && enTurno(s.fecha)).reduce((s, x) => s + n(x.aporte), 0)
+        useSociosStore()
+          .socios.filter((s) => s.fecha && enTurno(s.fecha))
+          .reduce((s, x) => s + n(x.aporte), 0)
     );
     const retiros = m(capitalStore.retiros.filter((r) => enTurno(r.fecha)).reduce((s, r) => s + n(r.monto), 0));
 

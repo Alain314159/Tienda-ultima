@@ -18,7 +18,7 @@ import { TiendaProDB, db, seguimiento } from '../src/db';
 import { instalarSeguimiento } from '../src/sync/seguimiento';
 import { reconciliarCambiosHuerfanos } from '../src/sync/reconciliador';
 import { TABLAS_SINCRONIZABLES } from '../src/sync/tipos';
-import { P } from '../src/utils/id';
+import { P } from '../src/utils/persistencia';
 import { useBackupStore } from '../src/stores/useBackupStore';
 
 const C = new TiendaProDB('SyncRegistroAtomico');

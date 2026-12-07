@@ -11,7 +11,7 @@
  * la live region assertiva propia `#anuncios-errores` (A-M4).
  */
 import { toast } from 'vue-sonner';
-import { vib } from '../utils/formato';
+import { vib } from './haptics';
 import { TOAST } from '../constants';
 
 /** Duración mínima de lectura por tipo (ms). */
