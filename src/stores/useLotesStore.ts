@@ -6,6 +6,7 @@ import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import type { Lote } from '../types';
 import { n, m, q, EPSILON_STOCK } from '../utils/numero';
+import { ordenarPorFecha } from '../utils/fecha';
 import { P } from '../utils/id';
 import { db } from '../db';
 import { calcFIFO as _calcFIFOBase } from '../services/fifo';
@@ -48,9 +49,16 @@ export const useLotesStore = defineStore('lotes', () => {
       map[pid].push(l);
     }
 
-    // Ordenar por fecha (FIFO)
+    // Ordenar por fecha (FIFO). REN-P5: `ordenarPorFecha` pre-parsea
+    // cada fecha una vez con fechaMs en vez de `new Date()` en cada
+    // comparación del sort; el desempate por id es el de antes.
     for (const pid in map) {
-      map[pid].sort((a, b) => new Date(a.fecha).getTime() - new Date(b.fecha).getTime() || (a.id < b.id ? -1 : 1));
+      map[pid] = ordenarPorFecha(
+        map[pid],
+        (l) => l.fecha,
+        false,
+        (a, b) => (a.id < b.id ? -1 : 1)
+      );
     }
 
     return map;
@@ -71,6 +79,22 @@ export const useLotesStore = defineStore('lotes', () => {
       map[l.productoId] += n(l.cantidadInicial) - n(l.cantidadVendida);
     }
 
+    return map;
+  });
+
+  /**
+   * Valor de los lotes por producto, en UNA pasada (REN-P3): la misma
+   * fórmula que `valorLotesProducto` (solo lotes con stock, a costo),
+   * indexada por productoId. `invAgrupado` la usa con `valorMap[p.id]`
+   * en vez de re-escanear todos los lotes por producto.
+   */
+  const valorMap = computed(() => {
+    const map: Record<string, number> = {};
+    for (const l of lotes.value) {
+      if (!loteConStock(l)) continue;
+      map[l.productoId] = (map[l.productoId] ?? 0) + stockLote(l) * n(l.costo);
+    }
+    for (const pid in map) map[pid] = m(map[pid]);
     return map;
   });
 
@@ -187,9 +211,15 @@ export const useLotesStore = defineStore('lotes', () => {
    * Lotes de un producto específico (solo con stock aprovechable)
    */
   function lotesDeProducto(pid: string) {
-    return lotes.value
-      .filter((l) => l.productoId === pid && loteConStock(l))
-      .sort((a, b) => new Date(a.fecha).getTime() - new Date(b.fecha).getTime() || (a.id < b.id ? -1 : 1));
+    // REN-P5: `ordenarPorFecha` (pre-parseo con fechaMs).
+    // REN-P3: `invAgrupado` ya no llama aquí por producto (usa
+    // `lotesPorProducto[pid]` filtrado); esto queda para otros usos.
+    return ordenarPorFecha(
+      lotes.value.filter((l) => l.productoId === pid && loteConStock(l)),
+      (l) => l.fecha,
+      false,
+      (a, b) => (a.id < b.id ? -1 : 1)
+    );
   }
 
   /**
@@ -207,6 +237,7 @@ export const useLotesStore = defineStore('lotes', () => {
     lotesDeProducto,
     valorLotesProducto,
     stockMap,
+    valorMap,
     valorInventario,
     stock,
     loteSinVentas,

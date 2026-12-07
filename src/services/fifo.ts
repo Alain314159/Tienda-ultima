@@ -3,6 +3,7 @@
  * Fuente única de verdad para todos los cálculos FIFO
  */
 import { n, m, q } from '../utils/numero';
+import { ordenarPorFecha } from '../utils/fecha';
 import { clean } from '../utils/id';
 import { db } from '../db';
 import type { Lote, LoteUsado, ItemCarrito } from '../types';
@@ -31,9 +32,12 @@ export function calcFIFO(productoId: string, cantidad: number, lotes: Lote[]): R
   }
 
   // Filtrar lotes del producto con stock disponible
-  const lotesDisponibles = lotes
-    .filter((l) => l.productoId === productoId && n(l.cantidadInicial) - n(l.cantidadVendida) > 0)
-    .sort((a, b) => new Date(a.fecha).getTime() - new Date(b.fecha).getTime() || (a.id < b.id ? -1 : 1));
+  const lotesDisponibles = ordenarPorFecha(
+    lotes.filter((l) => l.productoId === productoId && n(l.cantidadInicial) - n(l.cantidadVendida) > 0),
+    (l) => l.fecha,
+    false,
+    (a, b) => (a.id < b.id ? -1 : 1)
+  );
 
   if (lotesDisponibles.length === 0) {
     return { costoTotal: 0, costoUnitario: 0, lotesUsados: [], error: 'No hay stock suficiente de este producto' };

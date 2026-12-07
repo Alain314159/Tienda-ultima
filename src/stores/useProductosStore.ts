@@ -137,7 +137,12 @@ export const useProductosStore = defineStore('productos', () => {
    * stock 3 mostraba OK mientras el filtro lo marcaba bajo.
    */
   function badgeStock(p: Producto) {
-    const s = stock(p.id);
+    // REN-P3: `stockMap[p.id]` en vez de `stock(p.id)`: el badge se
+    // evalúa por fila renderizada en InventarioView y `stock()` escanea
+    // todos los lotes por fila. La regla es la misma (stockAgotado /
+    // stockBajo con el épsilon único) y el polvo flotante del mapa crudo
+    // queda muy por debajo del épsilon, así que el badge no cambia.
+    const s = lotesStore.stockMap[p.id] ?? 0;
     if (p.archivado) return 'arch';
     if (stockAgotado(s)) return 'out';
     if (stockBajo(s, p.stockMinimo)) return 'low';
@@ -146,7 +151,8 @@ export const useProductosStore = defineStore('productos', () => {
 
   /** Texto del badge de estado de stock (misma regla que badgeStock). */
   function txtBadge(p: Producto) {
-    const s = stock(p.id);
+    // REN-P3: igual que badgeStock (ver arriba).
+    const s = lotesStore.stockMap[p.id] ?? 0;
     if (p.archivado) return 'ARCHIVADO';
     if (stockAgotado(s)) return 'AGOTADO';
     if (stockBajo(s, p.stockMinimo)) return 'BAJO';

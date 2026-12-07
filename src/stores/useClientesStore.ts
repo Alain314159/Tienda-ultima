@@ -23,6 +23,7 @@ import type { Cliente, Fiado } from '../types';
 import { db } from '../db';
 import { genId, clean } from '../utils/id';
 import { m, n } from '../utils/numero';
+import { ordenarPorFecha } from '../utils/fecha';
 import { crearCargaPerezosa } from './cargaPerezosa';
 
 /**
@@ -280,7 +281,7 @@ export const useClientesStore = defineStore('clientes', () => {
    */
   async function fiadosDeCliente(clienteId: string): Promise<Fiado[]> {
     const lista = await db.fiados.where('clienteId').equals(clienteId).toArray();
-    return lista.sort((a, b) => new Date(b.fechaVenta).getTime() - new Date(a.fechaVenta).getTime());
+    return ordenarPorFecha(lista, (a) => a.fechaVenta);
   }
 
   /** Carga todos los datos de clientes. */

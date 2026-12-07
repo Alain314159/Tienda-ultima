@@ -823,7 +823,12 @@ const busqHist = ref('');
 const avisoCuarentenaOculto = ref(false);
 const ventasFiltradas = computed(() => {
   const query = (busqHist.value || '').toLowerCase().trim();
-  let list = ventasStore.ventas.slice().sort((a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime());
+  // REN-P5: la lista ya viene ordenada por fecha (desc) del store
+  // (`ventasStore.ventasOrdenadas`): el re-orden de aquí era el segundo
+  // sort de la misma lista en cada evaluación. Solo se aplica la
+  // búsqueda local del historial (NO la de `ventasFiltradas` del store,
+  // que filtra por la búsqueda del formulario de venta).
+  let list = ventasStore.ventasOrdenadas;
   // P1-C: como el historial de compras (ComprasView): además del nombre
   // del producto, buscar por fecha (dd/mm/aaaa hh:mm) y por total
   // (monto con formato «$1,200.00» o número crudo «1200»).

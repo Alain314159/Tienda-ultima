@@ -51,6 +51,18 @@ export const UMBRAL_SIN_SYNC_MS = 24 * 60 * 60 * 1000;
 export const INTERVALO_FONDO_MS = 45 * 1000;
 
 /**
+ * Espera de la PRIMERA vuelta de fondo tras arrancar (REN-P2, lote r9):
+ * ~30 s. La primera vuelta importa el cliente de Supabase (226 KB) y
+ * hace el latido + la restauración de sesión: si corre al arrancar,
+ * compite con la carga de datos y el primer pintado. A los 30 s la app
+ * ya está interactiva y el coste cae fuera del arranque. El regreso a
+ * primer plano y el botón manual no esperan: son acciones del usuario,
+ * no el arranque. Solo tests: `esperaPrimeraVueltaMs` en
+ * `iniciarSyncFondo` sustituye este valor.
+ */
+export const ESPERA_PRIMERA_VUELTA_MS = 30 * 1000;
+
+/**
  * Ritmo de la sync de fondo tras una vuelta fallida (P1-B): 5 minutos en
  * vez de 45 s. Con internet intermitente, reintentar cada 45 s solo gasta
  * datos y batería; al recuperar, la primera vuelta correcta vuelve al
@@ -411,6 +423,12 @@ export const useNubeStore = defineStore('nube', () => {
    * e `intervaloFalloMs` es el ritmo tras un fallo (5 min por defecto).
    * La cadena se reprograma tras cada vuelta: tras un fallo espera
    * `intervaloFalloMs` y al recuperar vuelve a `intervaloMs` (P1-B).
+   * REN-P2: la PRIMERA vuelta no corre al arrancar: espera
+   * `ESPERA_PRIMERA_VUELTA_MS` (~30 s, o `esperaPrimeraVueltaMs` en
+   * tests) para no descargar el cliente de Supabase durante el arranque;
+   * la cadena de `programarSiguiente` es la misma, solo empieza más
+   * tarde. `detenerSyncFondo` invalida la primera vuelta pendiente
+   * (generación), igual que las siguientes.
    */
   function iniciarSyncFondo(
     opciones: {
@@ -420,6 +438,8 @@ export const useNubeStore = defineStore('nube', () => {
       intervaloFalloMs?: number;
       /** Solo tests: sustituye el latido real por un verificador falso. */
       verificarConectividad?: () => Promise<boolean>;
+      /** Solo tests: espera de la primera vuelta (por defecto ESPERA_PRIMERA_VUELTA_MS). */
+      esperaPrimeraVueltaMs?: number;
     } = {}
   ): void {
     if (fondoActivo) return;
@@ -430,10 +450,7 @@ export const useNubeStore = defineStore('nube', () => {
     intervaloBaseMs = opciones.intervaloMs ?? INTERVALO_FONDO_MS;
     intervaloFalloMs = opciones.intervaloFalloMs ?? INTERVALO_FONDO_FALLO_MS;
     const gen = ++generacion;
-    void vueltaFondo({ forzar: true }).then((r) => {
-      if (gen !== generacion) return;
-      programarSiguiente(r === 'fallo' ? intervaloFalloMs : intervaloBaseMs, gen);
-    });
+    programarSiguiente(opciones.esperaPrimeraVueltaMs ?? ESPERA_PRIMERA_VUELTA_MS, gen);
   }
 
   function detenerSyncFondo(): void {

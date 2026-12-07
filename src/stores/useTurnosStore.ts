@@ -23,7 +23,7 @@ import { n, m } from '../utils/numero';
 import { ventasEfectivo } from '../services/saldoCaja';
 import { P, genId } from '../utils/id';
 import { db } from '../db';
-import { crearEnPeriodo } from '../utils/fecha';
+import { crearEnPeriodo, ordenarPorFecha } from '../utils/fecha';
 import { useVentasStore } from './useVentasStore';
 import { crearCargaPerezosa } from './cargaPerezosa';
 
@@ -71,9 +71,7 @@ export const useTurnosStore = defineStore('turnos', () => {
 
   /** Turnos ordenados por apertura (el más reciente primero). */
   const turnosOrdenados = computed(() => {
-    return turnos.value
-      .slice()
-      .sort((a, b) => new Date(b.fechaApertura).getTime() - new Date(a.fechaApertura).getTime());
+    return ordenarPorFecha(turnos.value, (a) => a.fechaApertura);
   });
 
   /** Turnos ya cerrados (historial), el más reciente primero. */

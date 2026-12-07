@@ -8,13 +8,14 @@ import { defineStore } from 'pinia';
 import { computed } from 'vue';
 import { Capacitor } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
-import { n } from '../utils/numero';
+import { n, EPSILON_STOCK } from '../utils/numero';
 import { hoyLocal, fechaLocal } from '../utils/fecha';
 import { vib } from '../utils/formato';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
 import { useConfigStore } from './useConfigStore';
 import { useProductosStore } from './useProductosStore';
+import { useLotesStore } from './useLotesStore';
 import { useCajaStore } from './useCajaStore';
 import { useCierresStore } from './useCierresStore';
 import { useInsightsStore } from './useInsightsStore';
@@ -367,14 +368,21 @@ export const useNotificacionesStore = defineStore('notificaciones', () => {
       const nuevosAgotados: import('../types').Producto[] = [];
       const recuperados: import('../types').Producto[] = [];
 
+      // REN-P3: `stockMap[p.id]` en vez de `stock(p.id)`: el chequeo
+      // recorre TODOS los productos activos y `stock()` escanea todos
+      // los lotes por producto (cada 5 min, en fondo). El umbral es el
+      // épsilon único de M3 (≤ 0,001 no es existencia): el mapa crudo
+      // puede traer polvo flotante (~1e-16) y un `> 0` exacto marcaría
+      // «recuperado» un producto en cero real.
+      const stocks = useLotesStore().stockMap;
       productosStore.prodsActivos.forEach((p) => {
-        const stockActual = productosStore.stock(p.id);
+        const stockActual = stocks[p.id] ?? 0;
         const yaAvisado = avisados.has(p.id);
 
-        if (stockActual <= 0 && !yaAvisado) {
+        if (stockActual <= EPSILON_STOCK && !yaAvisado) {
           avisados.add(p.id);
           nuevosAgotados.push(p);
-        } else if (stockActual > 0 && yaAvisado) {
+        } else if (stockActual > EPSILON_STOCK && yaAvisado) {
           avisados.delete(p.id);
           recuperados.push(p);
         }

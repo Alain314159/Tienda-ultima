@@ -140,6 +140,27 @@ export function fechaMs(fecha: string | number | Date): number {
 }
 
 /**
+ * Ordena una COPIA por fecha, parseando cada fecha UNA sola vez con
+ * `fechaMs` (REN-P5): un comparador con `new Date()` (o `fechaMs()`)
+ * dentro parsea 2 fechas por comparación — O(n log n) parses por
+ * evaluación —; aquí son n parses y el resto son restas de números.
+ * Fecha inválida → 0 (época), nunca NaN: no rompe el orden como el
+ * comparador viejo. Por defecto descendente (más reciente primero);
+ * `desc = false` para FIFO (el lote más viejo primero) con `desempate`
+ * opcional (p. ej. por id cuando dos lotes comparten fecha).
+ */
+export function ordenarPorFecha<T>(
+  items: readonly T[],
+  fechaDe: (it: T) => string | number | Date,
+  desc = true,
+  desempate?: (a: T, b: T) => number
+): T[] {
+  const conMs = items.map((it) => ({ it, ms: fechaMs(fechaDe(it)) }));
+  conMs.sort((a, b) => (desc ? b.ms - a.ms : a.ms - b.ms) || (desempate ? desempate(a.it, b.it) : 0));
+  return conMs.map(({ it }) => it);
+}
+
+/**
  * Predicado «en el período»: fecha >= inicio y (si hay fin) fecha <= fin.
  *
  * El inicio es el INSTANTE que dice periodoInicio, sin normalizarlo a

@@ -9,7 +9,7 @@ import { n, m } from '../utils/numero';
 import { fmt } from '../utils/formato';
 import { P, genId } from '../utils/id';
 import { db } from '../db';
-import { crearEnPeriodo } from '../utils/fecha';
+import { crearEnPeriodo, ordenarPorFecha } from '../utils/fecha';
 import { saldoCajaDe } from '../services/saldoCaja';
 import { totalBilletes, limpiarConteo } from '../utils/billetes';
 import { regenerarAsientosPorRefs } from '../services/libroDiario';
@@ -73,14 +73,14 @@ export const useCajaStore = defineStore('caja', () => {
    * Movimientos de caja ordenados por fecha
    */
   const movimientosOrdenados = computed(() => {
-    return movCaja.value.slice().sort((a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime());
+    return ordenarPorFecha(movCaja.value, (a) => a.fecha);
   });
 
   /**
    * Arqueos ordenados por fecha
    */
   const arqueosOrdenados = computed(() => {
-    return arqueos.value.slice().sort((a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime());
+    return ordenarPorFecha(arqueos.value, (a) => a.fecha);
   });
 
   /**

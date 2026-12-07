@@ -4,7 +4,7 @@
  * y lote) y exportación a PDF.
  */
 import { ref, reactive, computed } from 'vue';
-import { n, m, q } from '../utils/numero';
+import { n, m, q, EPSILON_STOCK } from '../utils/numero';
 import {
   hoyLocal,
   diaLocal,
@@ -341,31 +341,55 @@ export function useCuadre() {
       stockPorProdCosto[key] += disp;
     });
 
+    // REN-P4: las claves se indexan por productoId UNA sola vez antes del
+    // `.map()` de productos. Antes cada producto re-barría TODAS las claves
+    // de ventas/stock/compras con Object.keys + split (O(P·K) con parseo
+    // de strings en cada cambio de período): ahora cada mapa se recorre
+    // una vez y el ensamblaje por producto solo toca sus propias claves.
+    // La clave de ventas es la misma cadena de antes
+    // ('costo|precio|sin|fifo'); la de stock, el (costo, stock) del lote.
+    const clavesVentasPorProd = new Map<string, string[]>();
+    for (const k of Object.keys(ventasPorClave)) {
+      const v = ventasPorClave[k];
+      const ck = v.costo + '|' + v.precio + '|' + (v.sinDesglose ? 'sin' : 'fifo');
+      const arr = clavesVentasPorProd.get(v.productoId);
+      if (arr) arr.push(ck);
+      else clavesVentasPorProd.set(v.productoId, [ck]);
+    }
+    const stockPorProd = new Map<string, Array<{ costo: number; stock: number }>>();
+    for (const k of Object.keys(stockPorProdCosto)) {
+      const sep = k.indexOf('|');
+      const prodId = k.slice(0, sep);
+      const entrada = { costo: n(k.slice(sep + 1)), stock: stockPorProdCosto[k] };
+      const arr = stockPorProd.get(prodId);
+      if (arr) arr.push(entrada);
+      else stockPorProd.set(prodId, [entrada]);
+    }
+    const comprasTotalesPorProd = new Map<string, { cant: number; total: number }>();
+    for (const k of Object.keys(comprasPorProdCosto)) {
+      const sep = k.indexOf('|');
+      const prodId = k.slice(0, sep);
+      const acc = comprasTotalesPorProd.get(prodId) ?? { cant: 0, total: 0 };
+      acc.cant += comprasPorProdCosto[k].cant;
+      acc.total += comprasPorProdCosto[k].total;
+      comprasTotalesPorProd.set(prodId, acc);
+    }
+
     const cuadre = productosStore.productos
-      .filter((p) => !p.archivado || productosStore.stock(p.id) > 0)
+      // REN-P3: `stockMap[p.id]` en vez de `stock(p.id)`: el filtro corría
+      // por producto y `stock()` escanea todos los lotes. El épsilon es la
+      // regla única de «casi cero» (M3): polvo ≤ 0,001 no es existencia.
+      .filter((p) => !p.archivado || (lotesStore.stockMap[p.id] ?? 0) > EPSILON_STOCK)
       .map((p) => {
         const prodId = p.id;
-        const claves = new Set<string>();
-        Object.keys(ventasPorClave).forEach((k) => {
-          if (ventasPorClave[k].productoId === prodId)
-            claves.add(
-              ventasPorClave[k].costo +
-                '|' +
-                ventasPorClave[k].precio +
-                '|' +
-                (ventasPorClave[k].sinDesglose ? 'sin' : 'fifo')
-            );
-        });
-        Object.keys(stockPorProdCosto).forEach((k) => {
-          if (!k.startsWith(prodId + '|')) return;
-          const costo = n(k.split('|')[1]);
-          const stock = stockPorProdCosto[k];
+        const claves = new Set<string>(clavesVentasPorProd.get(prodId) ?? []);
+        for (const { costo, stock } of stockPorProd.get(prodId) ?? []) {
           let tieneFila = false;
           claves.forEach((ck) => {
             if (n(ck.split('|')[0]) === costo) tieneFila = true;
           });
           if (!tieneFila && stock > 0) claves.add(costo + '|stock');
-        });
+        }
 
         const subfilas: SubfilaCuadre[] = [];
         claves.forEach((ck) => {
@@ -422,16 +446,10 @@ export function useCuadre() {
           });
         }
 
-        const comprasProdCant = m(
-          Object.keys(comprasPorProdCosto)
-            .filter((k) => k.startsWith(prodId + '|'))
-            .reduce((s, k) => s + comprasPorProdCosto[k].cant, 0)
-        );
-        const comprasProdTotal = m(
-          Object.keys(comprasPorProdCosto)
-            .filter((k) => k.startsWith(prodId + '|'))
-            .reduce((s, k) => s + comprasPorProdCosto[k].total, 0)
-        );
+        // REN-P4: totales de compras del producto, del índice (ver arriba).
+        const comprasProd = comprasTotalesPorProd.get(prodId) ?? { cant: 0, total: 0 };
+        const comprasProdCant = m(comprasProd.cant);
+        const comprasProdTotal = m(comprasProd.total);
         const ventasProdCant = m(subfilas.reduce((s, x) => s + x.cantVend, 0));
         const ingresosProd = m(subfilas.reduce((s, x) => s + x.ingresos, 0));
         const costoProdVend = m(subfilas.reduce((s, x) => s + x.costoVend, 0));

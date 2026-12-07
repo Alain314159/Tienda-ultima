@@ -7,7 +7,7 @@ import { ref, computed } from 'vue';
 import type { Ajuste } from '../types';
 import { n, m } from '../utils/numero';
 import { db } from '../db';
-import { crearEnPeriodo } from '../utils/fecha';
+import { crearEnPeriodo, ordenarPorFecha } from '../utils/fecha';
 import { assertFechaEnPeriodoActual } from '../utils/periodo';
 import { useConfigStore } from './useConfigStore';
 import { crearCargaPerezosa } from './cargaPerezosa';
@@ -25,7 +25,7 @@ export const useAjustesStore = defineStore('ajustes', () => {
    * Ajustes ordenados por fecha (más reciente primero)
    */
   const ajustesOrdenados = computed(() => {
-    return ajustes.value.slice().sort((a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime());
+    return ordenarPorFecha(ajustes.value, (a) => a.fecha);
   });
 
   /**

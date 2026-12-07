@@ -122,21 +122,39 @@ export default defineConfig(({ mode }) => {
             // (404 KB) siguen fuera y avisan con el patrón del PDF («la
             // primera vez necesita internet», ver DashboardView y
             // ResumenesView).
-            // W-P4 (2): el vendor de gráficos TAMBIÉN va en el precache,
-            // medido: un helper diminuto de Rolldown (`__defProp`, para
-            // los campos `#privados` de la clase de toasts) quedó dentro
-            // de chart-vendor y varios chunks de arranque lo importan
-            // estático desde ahí — sin chart-vendor la app ni monta (el
-            // `import()` del gráfico nunca llega a fallar con aviso). Con
-            // él precacheado la primera carga offline arranca; el aviso
-            // queda como respaldo si la caché falla. El PDF (404 KB) no
-            // se pide en el arranque, así que sigue fuera.
+            // REN-E1 (lote r9): chart-vendor YA NO va en el precache.
+            // W-P4 (2) lo metió porque un helper diminuto (`__defProp`,
+            // campos `#privados` de la clase de toasts) quedó dentro de
+            // chart-vendor y varios chunks de arranque lo importaban
+            // estático — sin él la app ni montaba. B6 lo resolvió de raíz
+            // (target es2022: los campos de clase son nativos) y hoy
+            // ningún chunk del arranque importa chart-vendor (verificado
+            // con scripts/verificar-rendimiento-r9.mjs): solo lo piden
+            // los gráficos, por import() dinámico. El aviso de
+            // DashboardView («la primera vez necesita internet») cubre el
+            // primer uso offline, y la regla runtimeCaching de abajo lo
+            // cachea tras la primera descarga. El PDF (404 KB) no se pide
+            // en el arranque, así que sigue fuera.
+            // REN-P1 (lote r9): purify.es-* también sale del precache:
+            // DOMPurify solo es alcanzable por el import() dinámico de
+            // jsPDF para doc.html(), que la app no usa (grep en src/ =
+            // 0): 31,83 KB muertos en cada primera instalación. Si algún
+            // día se usara doc.html(), el import() lo trae de red y la
+            // regla runtimeCaching lo cachea.
+            // REN-P1 (valoración de schemas-*): schemas-* SE QUEDA en el
+            // precache a propósito. Zod solo se importa dinámicamente al
+            // guardar un producto, pero guardar es acción diaria y
+            // guardarProducto NO tiene fallback si el import() falla
+            // offline: sin precache, el primer guardado offline tras
+            // instalar fallaría. 84,5 KB que sí se usan.
             globIgnores: [
               'assets/jspdf.es.min-*.js',
               'assets/jspdf.plugin.autotable-*.js',
               'assets/html2canvas-*.js',
               'assets/canvg-vendor-*.js',
               'assets/supabase-vendor-*.js',
+              'assets/purify.es-*.js',
+              'assets/chart-vendor-*.js',
             ],
             // W-M1: sin regla de Google Fonts: la app usa pila de fuentes
             // del sistema (src/styles.css) y la CSP (`font-src 'self'
@@ -144,13 +162,16 @@ export default defineConfig(({ mode }) => {
             // fuente remota, así que la regla estaba muerta.
             runtimeCaching: [
               {
-                // Vendors bajo demanda (P2-A + W-P4): CacheFirst es seguro
+                // Vendors bajo demanda (P2-A + W-P4 + REN-E1/REN-P1): CacheFirst es seguro
                 // porque los nombres llevan hash de contenido; al
                 // cambiar el código cambia el nombre y la entrada vieja
                 // caduca sola (maxEntries/maxAgeSeconds). W-P4: búsqueda,
-                // jsQR, QR y gráficos ya no están aquí: van en el precache.
+                // jsQR y QR ya no están aquí: van en el precache. REN-E1:
+                // los gráficos vuelven aquí (fuera del precache, ver
+                // globIgnores); REN-P1: purify también, por si algún día
+                // se usa doc.html().
                 urlPattern:
-                  /\/assets\/(jspdf\.es\.min|jspdf\.plugin\.autotable|html2canvas|canvg-vendor|supabase-vendor)-[^/]+\.js$/,
+                  /\/assets\/(jspdf\.es\.min|jspdf\.plugin\.autotable|html2canvas|canvg-vendor|supabase-vendor|purify\.es|chart-vendor)-[^/]+\.js$/,
                 handler: 'CacheFirst',
                 options: {
                   cacheName: 'vendor-bajo-demanda',
@@ -211,6 +232,22 @@ export default defineConfig(({ mode }) => {
         output: {
           manualChunks(id) {
             if (id.includes('node_modules')) {
+              // REN-E1 / REN-E2 (lote r9): regla PREVIA y explícita para
+              // los helpers compartidos de @babel/runtime (typeof,
+              // defineProperty, toPrimitive, toPropertyKey,
+              // asyncToGenerator, slicedToArray…). Los usan a la vez
+              // canvg y jsPDF: sin regla propia, Rolldown los metía
+              // dentro de canvg-vendor y el chunk de jsPDF los importaba
+              // estático desde ahí — cada exportación a PDF descargaba
+              // canvg entero (152 KB) solo por un helper de ~100 bytes.
+              // Es el mismo patrón que REN-E1 pedía para chart-vendor
+              // (allí el helper era __defProp; B6 lo resolvió con el
+              // target es2022, pero la regla explícita evita que otro
+              // helper compartido vuelva a caer dentro de un vendor).
+              // Con su propio chunk diminuto ('babel-helpers') ningún
+              // vendor arrastra a otro: canvg solo llega por el import()
+              // dinámico del plugin SVG de jsPDF, que la app no usa.
+              if (id.includes('@babel/runtime')) return 'babel-helpers';
               if (id.includes('/vue/') || id.includes('/@vue/') || id.includes('/pinia/')) return 'vue-vendor';
               if (id.includes('chart.js')) return 'chart-vendor';
               // P2-A: SIN regla para jspdf a propósito. Con

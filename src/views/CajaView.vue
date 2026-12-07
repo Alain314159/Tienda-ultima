@@ -84,7 +84,7 @@
         Sin socios registrados. Agrega el primero con el formulario de arriba.
       </div>
       <div v-else-if="sociosFiltrados.length === 0" class="empty">Sin socios que coincidan con la búsqueda</div>
-      <div v-for="s in sociosFiltrados" :key="s.id" class="item" :id="'ref-' + s.id">
+      <div v-for="s in sociosMostrados" :key="s.id" class="item" :id="'ref-' + s.id">
         <div class="info">
           <div class="nm">{{ s.nombre }}</div>
           <div class="det">
@@ -100,6 +100,11 @@
             <icon name="trash" :size="15" color="var(--bad-d)"></icon>
           </button>
         </div>
+      </div>
+      <div v-if="sociosHayMas" class="hist-mas">
+        <button class="link-btn" @click="pagSocios.mostrarMas()">
+          {{ pagSocios.etiquetaMostrarMas(sociosRestantes) }}
+        </button>
       </div>
     </div>
     <div class="card">
@@ -563,7 +568,7 @@ import { ref, computed, onMounted, nextTick } from 'vue';
 import { useRoute } from 'vue-router';
 import { n, m } from '../utils/numero';
 import { fmt, fmtFH, fmtFecha } from '../utils/formato';
-import { fechaMs } from '../utils/fecha';
+import { fechaMs, ordenarPorFecha } from '../utils/fecha';
 import { P, genId, clean } from '../utils/id';
 import { db } from '../db';
 import { useCapitalStore, esAporteSinAsignar, calcularMontosReparto } from '../stores/useCapitalStore';
@@ -578,6 +583,7 @@ import { useFiadosStore, saldoPendienteDe } from '../stores/useFiadosStore';
 import { recargarStores, recargarStoresRefs } from '../stores/recarga';
 import { errorCargaInicio } from '../stores/cargaInicio';
 import { useHistorial } from '../composables/useHistorial';
+import { usePaginacion } from '../composables/usePaginacion';
 import { socioSchema, validar } from '../schemas/index';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
@@ -661,6 +667,18 @@ const sociosFiltrados = computed(() => {
   if (!q) return socios.value;
   return socios.value.filter((s) => (s.nombre || '').toLowerCase().includes(q));
 });
+
+// REN-P6: los socios también se paginan 20/pág + "Mostrar más" (mismo
+// patrón que los historiales). Hoy son pocos, pero la lista crece con el
+// negocio y antes no tenía límite. Las listas largas que citaba la
+// revisión (`movPatrimonio`, `distribucionesOrdenadas` de la vieja
+// SociosView) ya no existen como tales: el rediseño las fundió en el
+// historial único de caja, que YA pagina con `histUnico` (20/pág +
+// "Mostrar más" en `historialMostrado`).
+const pagSocios = usePaginacion();
+const sociosMostrados = computed(() => pagSocios.itemsMostrados(sociosFiltrados.value));
+const sociosHayMas = computed(() => pagSocios.hayMas(sociosFiltrados.value));
+const sociosRestantes = computed(() => pagSocios.restantes(sociosFiltrados.value));
 
 // P1 (HITO 3): lo que aún deben los clientes, desglosado de la ganancia
 // disponible. Para períodos cerrados vale el `porCobrar` guardado en el
@@ -1092,7 +1110,7 @@ const historialUnico = computed<ItemHistorial[]>(() => {
       refId: g.id,
     });
   }
-  return items.sort((a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime());
+  return ordenarPorFecha(items, (a) => a.fecha);
 });
 
 const historialFiltrado = computed(() => {
