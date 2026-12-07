@@ -30,7 +30,7 @@
       <h3 class="card-title" style="font-size: 0.95rem">Añadir empleado</h3>
       <div class="form-grid">
         <label class="lbl" for="eq-nombre">Nombre</label>
-        <input id="eq-nombre" v-model="form.nombre" type="text" placeholder="Nombre del empleado" autocomplete="off" />
+        <input id="eq-nombre" v-model="form.nombre" type="text" placeholder="Nombre del empleado" autocorrect="on" />
         <label class="lbl" for="eq-pin">PIN de 4 dígitos</label>
         <input
           id="eq-pin"
@@ -39,13 +39,13 @@
           inputmode="numeric"
           maxlength="4"
           placeholder="1234"
-          autocomplete="off"
+          autocomplete="new-password"
         />
         <label class="lbl" for="eq-correo">Correo (opcional, si se vincula cuenta)</label>
-        <input id="eq-correo" v-model="form.correo" type="email" placeholder="empleado@correo.com" autocomplete="off" />
+        <input id="eq-correo" v-model="form.correo" type="email" placeholder="empleado@correo.com" autocomplete="email" />
         <template v-if="form.correo.trim()">
           <label class="lbl" for="eq-clave">Clave temporal (mín. 6 caracteres)</label>
-          <input id="eq-clave" v-model="form.clave" type="text" placeholder="Clave temporal" autocomplete="off" />
+          <input id="eq-clave" v-model="form.clave" type="text" placeholder="Clave temporal" autocomplete="new-password" />
         </template>
       </div>
       <p v-if="errorForm" class="error-msg" role="alert">{{ errorForm }}</p>

@@ -48,6 +48,7 @@ const CAMPOS_TEXTO = [
   ['src/views/CajaView.vue', 'arqueo-nota'],
   ['src/components/PanelTurno.vue', 'turno-vendedor'],
   ['src/components/PanelTurno.vue', 'turno-nota'],
+  ['src/views/EquipoView.vue', 'eq-nombre'],
 ];
 
 describe('teclado: campos de texto con sugerencias y autocorrector', () => {
