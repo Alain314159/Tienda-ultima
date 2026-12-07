@@ -122,6 +122,15 @@ export function useCobro() {
     // Detectar ventas con perdida
     const conPerdida: { nombre: string; ingreso: number; costo: number; perdida: number }[] = [];
     for (const it of ventasStore.carrito) {
+      // Venta rápida: sin FIFO — el costo es el escrito a mano.
+      if (it.ventaRapida) {
+        const ingreso = n(it.precio) * n(it.cant);
+        const costo = n(it.costo || 0) * n(it.cant);
+        if (ingreso < costo - 0.01) {
+          conPerdida.push({ nombre: it.nombre, ingreso, costo, perdida: costo - ingreso });
+        }
+        continue;
+      }
       const f = lotesStore.calcFIFO(it.productoId, n(it.cant));
       if (f.error) continue;
       const ingreso = n(it.precio) * n(it.cant);
@@ -218,6 +227,26 @@ export function useCobro() {
       for (const it of ventasStore.carrito) {
         const c = n(it.cant);
         const pr = n(it.precio);
+        // Venta rápida (#9): sin FIFO ni lotes — el costo es el escrito
+        // a mano (0 por defecto) y no se descuenta stock de nada.
+        if (it.ventaRapida) {
+          const costoTotal = m(n(it.costo || 0) * c);
+          const sub = pr * c;
+          items.push({
+            productoId: it.productoId,
+            nombre: it.nombre,
+            cantidad: c,
+            unidad: it.unidad || '',
+            precio: pr,
+            costo: costoTotal,
+            ganancia: m(sub - costoTotal),
+            lotesUsados: [],
+            ventaRapida: true,
+          });
+          tot = m(tot + sub);
+          gan = m(gan + (sub - costoTotal));
+          continue;
+        }
         const f = lotesStore.calcFIFO(it.productoId, c);
         if (f.error) throw new Error('"' + it.nombre + '": ' + f.error);
         const sub = pr * c;

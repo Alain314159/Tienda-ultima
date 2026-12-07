@@ -28,6 +28,25 @@ export interface ItemCarrito {
   cant: number | string;
   precio: number | string;
   unidad?: string;
+  /**
+   * Venta rápida (#9): línea sin producto en el catálogo (nombre y
+   * precio libres). No tiene stock ni lotes: no toca el inventario.
+   * `costo` es el costo unitario escrito a mano (0 por defecto).
+   */
+  ventaRapida?: boolean;
+  costo?: number | string;
+}
+
+/**
+ * Prefijo de los productoId de las líneas de venta rápida. Las líneas
+ * no tienen producto real: el id solo las distingue en el carrito y en
+ * el historial (el cuadre las agrupa en su fila «Venta rápida»).
+ */
+export const PREFIJO_VENTA_RAPIDA = 'rapida_';
+
+/** ¿Es el productoId de una línea de venta rápida? */
+export function esVentaRapidaId(productoId: string | undefined): boolean {
+  return typeof productoId === 'string' && productoId.startsWith(PREFIJO_VENTA_RAPIDA);
 }
 
 export interface ItemVenta {
@@ -40,6 +59,8 @@ export interface ItemVenta {
   ganancia: number;
   lotesUsados?: LoteUsado[];
   anulado?: boolean;
+  /** Venta rápida (#9): línea sin producto en el catálogo. */
+  ventaRapida?: boolean;
 }
 
 /**

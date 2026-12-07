@@ -72,8 +72,11 @@ export function calcFIFO(productoId: string, cantidad: number, lotes: Lote[]): R
 
 /**
  * Calcula la ganancia para un item del carrito.
+ * Venta rápida (#9): sin lotes ni FIFO — la ganancia es precio menos
+ * el costo escrito a mano (0 por defecto).
  */
 export function gananciaItem(item: ItemCarrito, lotes: Lote[]): number {
+  if (item.ventaRapida) return m(n(item.precio) * n(item.cant) - n(item.costo || 0) * n(item.cant));
   const f = calcFIFO(item.productoId, n(item.cant), lotes);
   if (f.error) return 0;
   return m(n(item.precio) * n(item.cant) - f.costoTotal);

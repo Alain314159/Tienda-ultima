@@ -74,11 +74,58 @@
         </div>
       </div>
 
+      <!-- VENTA RÁPIDA (#9): algo no catalogado, sin crear el producto.
+           No toca stock ni lotes; sí entra al total y a la ganancia. -->
+      <div style="margin-top: 0.6rem">
+        <button class="link-btn" @click="ventaRapidaAbierta = !ventaRapidaAbierta" :aria-expanded="ventaRapidaAbierta">
+          {{ ventaRapidaAbierta ? '− Ocultar venta rápida' : '+ Venta rápida (sin catalogar)' }}
+        </button>
+        <div v-if="ventaRapidaAbierta" style="margin-top: 0.4rem">
+          <div class="grid2">
+            <div>
+              <label class="fld-label" for="vr-nombre">Nombre</label>
+              <input
+                id="vr-nombre"
+                v-model="ventaRapidaForm.nombre"
+                type="text"
+                placeholder="Ej. Servicio de entrega"
+                maxlength="120"
+                autocorrect="on"
+                autocapitalize="sentences"
+              />
+            </div>
+            <div>
+              <label class="fld-label" for="vr-precio">Precio</label>
+              <input
+                id="vr-precio"
+                v-model="ventaRapidaForm.precio"
+                type="text"
+                inputmode="decimal"
+                placeholder="Precio"
+              />
+            </div>
+            <div>
+              <label class="fld-label" for="vr-costo">Costo (opcional)</label>
+              <input
+                id="vr-costo"
+                v-model="ventaRapidaForm.costo"
+                type="text"
+                inputmode="decimal"
+                placeholder="0 si no aplica"
+              />
+            </div>
+            <div style="display: flex; align-items: flex-end">
+              <button class="btn pri" style="margin: 0" @click="agregarVentaRapida()">Agregar al carrito</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <div v-if="ventasStore.carrito.length" style="margin-top: 0.2rem">
         <div v-for="(it, i) in ventasStore.carrito" :key="i" class="cart-item">
           <div class="cart-top">
-            <div class="nm">{{ it.nombre }}</div>
-            <button class="del-btn" @click="quitarDelCarrito(i)" @click.stop aria-label="Quitar">
+            <div class="nm">{{ it.nombre }} <span v-if="it.ventaRapida" class="badge arch">Rápida</span></div>
+            <button class="del-btn" @click="quitarDelCarrito(i, it)" @click.stop aria-label="Quitar">
               <icon name="x" :size="14" color="#fff"></icon>
             </button>
           </div>
@@ -660,9 +707,11 @@ import { TOAST, METODOS_PAGO_VENTA_UI } from '../constants';
 import { toastMsg } from '../utils/toast';
 import { mensajeErrorClaro } from '../utils/errorClaro';
 import { fechaEnPeriodoCerrado } from '../utils/periodo';
+import { ir } from '../utils/navegacion';
 import type { Venta } from '../types';
 import { teclaActiva } from '../utils/teclado';
 
+const router = useRouter();
 const configStore = useConfigStore();
 const ui = useUIStore();
 const ventasStore = useVentasStore();
@@ -725,6 +774,36 @@ const histMostrarMasGrupo = (grupoId: string) => hist.mostrarMasGrupo(grupoId);
 const histMostrarMas = () => hist.mostrarMasGrupo('actual');
 const histToggle = (id: string) => hist.toggle(id);
 const histAbierto = (id: string) => hist.abierto(id);
+
+// ===== E19: CREAR PRODUCTO DESDE UNA BÚSQUEDA SIN RESULTADOS =====
+// Mínimo 2 caracteres, como la búsqueda global; en modo empleado no se
+// puede crear productos (la ruta de inventario está bloqueada).
+const puedeCrearDesdeBusqueda = computed(() => !cfg.modoEmpleado && (ventasStore.busqVenta || '').trim().length >= 2);
+
+function crearProductoDesdeBusqueda() {
+  const nombre = (ventasStore.busqVenta || '').trim();
+  if (nombre.length < 2) return;
+  productosStore.pedirCrearProducto(nombre);
+  ir(router, 'inventario');
+}
+
+// ===== VENTA RÁPIDA (#9) =====
+const ventaRapidaAbierta = ref(false);
+const ventaRapidaForm = ref({ nombre: '', precio: '', costo: '' });
+
+function agregarVentaRapida() {
+  try {
+    ventasStore.agregarVentaRapida(
+      ventaRapidaForm.value.nombre,
+      ventaRapidaForm.value.precio,
+      ventaRapidaForm.value.costo
+    );
+    ventaRapidaForm.value = { nombre: '', precio: '', costo: '' };
+    ventaRapidaAbierta.value = false;
+  } catch (e) {
+    toastMsg(e instanceof Error ? e.message : String(e), TOAST.BAD);
+  }
+}
 
 // ===== CARRITO =====
 const buscadorVentaRef = ref<HTMLInputElement | null>(null);

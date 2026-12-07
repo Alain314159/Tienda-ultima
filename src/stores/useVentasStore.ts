@@ -5,9 +5,9 @@
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import type { Venta, ItemCarrito, Producto } from '../types';
-import { metodoPagoDeVenta } from '../types';
+import { metodoPagoDeVenta, PREFIJO_VENTA_RAPIDA } from '../types';
 import { n, m } from '../utils/numero';
-import { P } from '../utils/id';
+import { P, genId } from '../utils/id';
 import { db } from '../db';
 import { crearEnPeriodo } from '../utils/fecha';
 import { assertFechaEnPeriodoActual } from '../utils/periodo';
@@ -149,6 +149,30 @@ export const useVentasStore = defineStore('ventas', () => {
   // ===== ACCIONES DE CARRITO =====
 
   /**
+   * Venta rápida (#9): vende algo no catalogado con nombre y precio
+   * libres, sin crear el producto. No toca stock ni lotes (no hay
+   * producto que descontar); el costo es opcional y manual (0 por
+   * defecto). Sí entra al total y a la ganancia de la venta.
+   */
+  function agregarVentaRapida(nombre: string, precio: number | string, costo?: number | string) {
+    const nombreLimpio = (nombre || '').trim();
+    if (!nombreLimpio) throw new Error('Escribe el nombre de lo que vendes');
+    if (nombreLimpio.length > 120) throw new Error('El nombre es demasiado largo (máx. 120 caracteres)');
+    const pr = n(precio);
+    if (!isFinite(pr) || pr <= 0) throw new Error('El precio debe ser mayor que 0');
+    const co = costo === undefined || costo === '' ? 0 : n(costo);
+    if (!isFinite(co) || co < 0) throw new Error('El costo debe ser mayor o igual que 0');
+    carrito.value.push({
+      productoId: PREFIJO_VENTA_RAPIDA + genId('r'),
+      nombre: nombreLimpio,
+      precio: String(m(pr)),
+      cant: '1',
+      ventaRapida: true,
+      costo: String(m(co)),
+    });
+  }
+
+  /**
    * Agrega un producto al carrito
    */
   function agregarCarrito(p: Producto) {
@@ -184,15 +208,18 @@ export const useVentasStore = defineStore('ventas', () => {
   }
 
   /**
-   * Cambia la cantidad de un item en el carrito
+   * Cambia la cantidad de un item en el carrito.
+   * Venta rápida: sin stock que respetar (no hay producto).
    */
   function cambiarCant(it: ItemCarrito, dir: number) {
     let val = n(it.cant) + dir;
     if (val < 1) val = 1;
 
-    const stock = productosStore.stock(it.productoId);
-    if (val > stock) {
-      val = stock;
+    if (!it.ventaRapida) {
+      const stock = productosStore.stock(it.productoId);
+      if (val > stock) {
+        val = stock;
+      }
     }
 
     it.cant = String(val);
@@ -206,7 +233,8 @@ export const useVentasStore = defineStore('ventas', () => {
   }
 
   /**
-   * Valida la cantidad de un item
+   * Valida la cantidad de un item.
+   * Venta rápida: sin stock que respetar (no hay producto).
    */
   function validarCant(it: ItemCarrito) {
     let val = n(it.cant);
@@ -217,6 +245,7 @@ export const useVentasStore = defineStore('ventas', () => {
       val = 1;
     }
 
+    if (it.ventaRapida) return;
     const stock = productosStore.stock(it.productoId);
     if (val > stock) {
       it.cant = String(stock);
@@ -228,6 +257,12 @@ export const useVentasStore = defineStore('ventas', () => {
     // guardaba con precio ∞ crudo + total $0 (m() satura a 0): mercancía
     // saliendo sin registrar el dinero
     if (isNaN(val) || !isFinite(val) || val <= 0) {
+      // Venta rápida: no hay producto base al que volver; se deja en 0 y
+      // el cobro lo rechaza con mensaje claro antes de procesar.
+      if (it.ventaRapida) {
+        it.precio = '0';
+        return;
+      }
       // Precio único por producto: vuelve al precio base del producto
       const prod = productosStore.productos.find((x) => x.id === it.productoId);
       it.precio = String(prod ? n(prod.precio) : 0);
@@ -439,6 +474,7 @@ export const useVentasStore = defineStore('ventas', () => {
     ventasEfectivoTotal,
     gananciaBrutaPeriodo,
     agregarCarrito,
+    agregarVentaRapida,
     cambiarCant,
     actualizarCantidadInput,
     validarCant,

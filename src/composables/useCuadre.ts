@@ -17,6 +17,7 @@ import {
   ahoraISO,
 } from '../utils/fecha';
 import type { Cierre, ResultadoCuadre, SubfilaCuadre, Turno } from '../types';
+import { esVentaRapidaId } from '../types';
 import { useConfigStore } from '../stores/useConfigStore';
 import { useVentasStore } from '../stores/useVentasStore';
 import { useComprasStore } from '../stores/useComprasStore';
@@ -449,6 +450,73 @@ export function useCuadre() {
           subfilas,
         };
       });
+
+    // Venta rápida (#9): las líneas sin producto no pertenecen a ninguna
+    // fila de producto, pero la cabecera (ingresos/bruta) sí las cuenta:
+    // sin esta fila los totales por producto quedarían por debajo de la
+    // cabecera. Se agrupan en una fila «Venta rápida» (sin compras ni
+    // stock: no hay producto que comprar ni descontar).
+    {
+      const clavesRapidas = Object.keys(ventasPorClave).filter((k) => esVentaRapidaId(ventasPorClave[k].productoId));
+      if (clavesRapidas.length > 0) {
+        const grupos = new Map<
+          string,
+          {
+            costo: number;
+            precio: number;
+            cantVend: number;
+            ingresos: number;
+            costoTotal: number;
+            sinDesglose: boolean;
+          }
+        >();
+        for (const k of clavesRapidas) {
+          const v = ventasPorClave[k];
+          const gk = v.costo + '|' + v.precio + '|' + (v.sinDesglose ? 'sin' : 'fifo');
+          const g = grupos.get(gk) || {
+            costo: v.costo,
+            precio: v.precio,
+            cantVend: 0,
+            ingresos: 0,
+            costoTotal: 0,
+            sinDesglose: v.sinDesglose,
+          };
+          g.cantVend += v.cantVend;
+          g.ingresos += v.ingresos;
+          g.costoTotal += v.costoTotal;
+          grupos.set(gk, g);
+        }
+        const subfilas: SubfilaCuadre[] = [...grupos.values()].map((g) => ({
+          costo: g.costo,
+          precio: g.precio,
+          comprasCant: 0,
+          cantVend: m(g.cantVend),
+          ingresos: m(g.ingresos),
+          costoVend: m(g.costoTotal),
+          ganancia: m(g.ingresos - g.costoTotal),
+          stockActual: 0,
+          valorActual: 0,
+          sinDesglose: g.sinDesglose,
+        }));
+        const ingresosRapida = m(subfilas.reduce((s, x) => s + x.ingresos, 0));
+        const costoRapida = m(subfilas.reduce((s, x) => s + x.costoVend, 0));
+        const cantRapida = m(subfilas.reduce((s, x) => s + x.cantVend, 0));
+        cuadre.push({
+          id: 'venta-rapida',
+          nombre: 'Venta rápida (sin catalogar)',
+          compras: 0,
+          costoCompra: 0,
+          ventas: cantRapida,
+          precioVenta: cantRapida > 0 ? m(ingresosRapida / cantRapida) : 0,
+          ingresos: ingresosRapida,
+          costo: costoRapida,
+          ganancia: m(ingresosRapida - costoRapida),
+          stockFinal: 0,
+          valorInv: 0,
+          subfilas,
+        });
+      }
+    }
 
     const totales = cuadre.reduce(
       (acc, r) => {
