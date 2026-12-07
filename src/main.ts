@@ -10,7 +10,7 @@ import { StatusBar, Style } from '@capacitor/status-bar';
 import { SplashScreen } from '@capacitor/splash-screen';
 import { Autosave } from './services/autosave';
 import { Log } from './services/logger';
-import { marcarAppLista } from './sync/ota';
+import { comprobarEnSegundoPlano, marcarAppLista } from './sync/ota';
 import { db } from './db';
 import { datosDeStores } from './stores/exportar';
 import { useUIStore } from './stores/useUIStore';
@@ -75,6 +75,11 @@ if (Capacitor.isNativePlatform()) {
   // del APK (rollback automático). Nunca lanza ni bloquea el arranque:
   // `marcarAppLista` traga sus propios errores.
   marcarAppLista();
+
+  // OTA (lote O2): comprobar en segundo plano si hay actualización. No
+  // bloquea el arranque; con WiFi descarga sola, con datos solo la deja
+  // marcada (la UI pregunta, lote O3).
+  comprobarEnSegundoPlano();
 
   // Best-effort (P2-B, 4.6): si el estilo de la barra o el splash fallan,
   // la app sigue funcionando; no hay nada que recuperar ni que avisar.

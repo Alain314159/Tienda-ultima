@@ -106,9 +106,7 @@ describe('O1: config LiveUpdate en capacitor.config.json', () => {
     expect(typeof lu.publicKey).toBe('string');
     expect(lu.publicKey.startsWith('-----BEGIN PUBLIC KEY-----')).toBe(true);
     expect(lu.publicKey.endsWith('-----END PUBLIC KEY-----')).toBe(true);
-    const b64 = lu.publicKey
-      .replace('-----BEGIN PUBLIC KEY-----', '')
-      .replace('-----END PUBLIC KEY-----', '');
+    const b64 = lu.publicKey.replace('-----BEGIN PUBLIC KEY-----', '').replace('-----END PUBLIC KEY-----', '');
     const der = Buffer.from(b64, 'base64');
     expect(der.length).toBe(294);
     expect(der[0]).toBe(0x30); // SEQUENCE (DER)
@@ -260,7 +258,9 @@ describe('O1: cargarEstadoOta()', () => {
 describe('O1: main.ts llama a marcarAppLista() al arrancar en nativo', () => {
   it('importa marcarAppLista y la llama dentro del bloque nativo, antes que StatusBar', () => {
     const main = readFileSync(join(RAIZ, 'src', 'main.ts'), 'utf8');
-    expect(main).toContain("import { marcarAppLista } from './sync/ota'");
+    // La importación puede venir sola (lote O1) o junto a
+    // comprobarEnSegundoPlano (lote O2): se busca el símbolo, no la línea exacta.
+    expect(main).toMatch(/marcarAppLista[^;]*from '\.\/sync\/ota'/);
     const idxNativo = main.indexOf('if (Capacitor.isNativePlatform())');
     const idxLlamada = main.indexOf('marcarAppLista();', idxNativo);
     const idxStatusBar = main.indexOf('StatusBar.setStyle', idxNativo);
