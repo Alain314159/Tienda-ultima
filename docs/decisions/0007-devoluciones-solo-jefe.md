@@ -1,5 +1,9 @@
 # ADR-0007: Devoluciones de cliente — solo el jefe
 
+> **Lector:** quien mantiene la app o su asistente de IA. ·
+> **Tipo:** explicación · **Versión de la app:** la vigente en `package.json` ·
+> **Última revisión:** 2026-12-07 · **Estado:** retirada 2026-12-07 (ver nota)
+
 > **Nota 2026-12-07 — DECISIÓN RETIRADA por orden de Alain.** La sección
 > Devoluciones se eliminó por completo: Alain dijo que es innecesaria
 > porque anular la venta (o un solo producto) en Ventas ya hace lo
@@ -12,10 +16,6 @@
 > viejos que traigan devoluciones avisan al importar que esos
 > registros no se restauran. Este ADR se conserva como historia: lo
 > que dice abajo describe la sección como existía, no como existe.
-
-> **Lector:** quien mantiene la app o su asistente de IA. ·
-> **Tipo:** explicación · **Versión de la app:** la vigente en `package.json` ·
-> **Última revisión:** 2026-12-07 · **Estado:** retirada 2026-12-07 (ver nota)
 
 Fecha: 2026-12-07
 
