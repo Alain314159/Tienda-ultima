@@ -23,6 +23,7 @@ import type {
   Cliente,
 } from './types';
 import type { Cambio, Descarte, RegistroSync } from './sync/tipos';
+import type { Empleado, DispositivoEquipo, Miembro, Aviso } from './types/empleado';
 import { instalarSeguimiento } from './sync/seguimiento';
 
 /** Registro clave/valor de configuración. */
@@ -46,8 +47,10 @@ export interface RegistroConfig {
  * (mismo conjunto de tablas e índices por versión); las migraciones
  * v1→v10 deben seguir siendo las mismas, la v11 solo añade
  * `tgQueue: null` (borra el store), la v12 solo añade la tabla
- * `turnos`, la v13 solo añade la tabla `fiados` y la v14 solo añade la
- * tabla `clientes` (y el índice `clienteId` en fiados). Lo verifica
+ * `turnos`, la v13 solo añade la tabla `fiados`, la v14 solo añade la
+ * tabla `clientes` (y el índice `clienteId` en fiados) y la v15 solo
+ * añade las tablas `empleados`, `dispositivos`, `miembros` y `avisos`
+ * (sistema de cuentas / equipo, Lote A1a). Lo verifica
  * tests/db-esquema.test.js, que compara cada versión contra el esquema
  * literal que había antes de la composición.
  */
@@ -199,6 +202,41 @@ const ESQUEMA_V14: EsquemaDexie = {
   fiados: 'id, ventaId, cliente, clienteId, estado, fechaVenta, fechaVencimiento, [estado+fechaVenta]',
 };
 
+/**
+ * Versión 15: agrega las tablas del sistema de cuentas / equipo (Lote A1a).
+ * Nada más cambia: el resto del esquema es idéntico al de la v14.
+ * Las 4 tablas SÍ se sincronizan (están en TABLAS_SINCRONIZABLES):
+ * - `empleados`: empleados creados por el jefe (nombre, PIN hasheado con
+ *   PBKDF2 —nunca en claro—, activo/revocado, fecha de revocación,
+ *   caducidad de credencial). Solo el jefe la escribe.
+ * - `dispositivos`: teléfonos de la tienda (nombre que le puso el jefe,
+ *   rol jefe/empleado, empleado ligado, última vez visto, versión de la
+ *   app). El `id` es la marca de dispositivo de `sync/seguimiento.ts`
+ *   (`seguimiento.idDispositivo`, localStorage `tp_dispositivo`): la
+ *   misma que ya usan `cambios` y `FilaRemota`.
+ * - `miembros`: membresía local del empleado (empleado, id de cuenta
+ *   Supabase —null si sin cuenta—, rol empleado, activo, fecha de alta).
+ *   Espejo local de `miembros_tienda` del servidor (Lote A3).
+ * - `avisos`: avisos de una vía del jefe al empleado (texto, destinatario,
+ *   leído, fecha) con acuse de lectura (D7: sincronizable).
+ * Índices: `empleados` por nombre (lista de Equipo); `dispositivos`
+ * por rol y empleado ligado; `miembros` por empleado y cuenta;
+ * `avisos` por destinatario y fecha (la lista de avisos pendientes de
+ * un empleado se filtra en JS por `leido`).
+ * OJO: los booleanos (`activo`, `leido`) NO se indexan: IndexedDB no
+ * acepta booleanos como clave (la consulta revienta con DataError y
+ * la escritura deja el índice vacío en silencio). El `ventas.anulada`
+ * que ya existe tiene ese mismo problema latente —la app nunca lo
+ * consulta por índice, filtra en JS—, así que aquí no se repite.
+ */
+const ESQUEMA_V15: EsquemaDexie = {
+  ...ESQUEMA_V14,
+  empleados: 'id, nombre',
+  dispositivos: 'id, rol, empleadoId, ultimaVezVisto',
+  miembros: 'id, empleadoId, authUserId',
+  avisos: 'id, destinatarioEmpleadoId, fecha',
+};
+
 /** Esquema efectivo por versión (exportado para tests/db-esquema.test.js). */
 export const ESQUEMAS_POR_VERSION: Record<number, EsquemaDexie> = {
   1: ESQUEMA_V1,
@@ -215,6 +253,7 @@ export const ESQUEMAS_POR_VERSION: Record<number, EsquemaDexie> = {
   12: ESQUEMA_V12,
   13: ESQUEMA_V13,
   14: ESQUEMA_V14,
+  15: ESQUEMA_V15,
 };
 
 export class TiendaProDB extends Dexie {
@@ -237,6 +276,10 @@ export class TiendaProDB extends Dexie {
   turnos!: Table<Turno, string>;
   fiados!: Table<Fiado, string>;
   clientes!: Table<Cliente, string>;
+  empleados!: Table<Empleado, string>;
+  dispositivos!: Table<DispositivoEquipo, string>;
+  miembros!: Table<Miembro, string>;
+  avisos!: Table<Aviso, string>;
   config!: Table<RegistroConfig, string>;
   cambios!: Table<Cambio, number>;
   descartes!: Table<Descarte, number>;

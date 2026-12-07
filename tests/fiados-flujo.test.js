@@ -410,7 +410,7 @@ describe('respaldo/export incluye fiados', () => {
   it('datosDeStores lleva los fiados y validarEsquema los comprueba', async () => {
     const { fiado } = await venderFiado();
     const datos = await datosDeStores();
-    expect(datos.version).toBe(14);
+    expect(datos.version).toBe(15);
     expect(datos.fiados).toHaveLength(1);
     expect(datos.fiados[0].id).toBe(fiado.id);
 

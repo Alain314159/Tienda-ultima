@@ -253,7 +253,7 @@ describe('respaldo/export incluye clientes', () => {
     const clientes = useClientesStore();
     const maria = await clientes.obtenerOCrear('María');
     const datos = await datosDeStores();
-    expect(datos.version).toBe(14);
+    expect(datos.version).toBe(15);
     expect(datos.clientes).toHaveLength(1);
     expect(datos.clientes[0].id).toBe(maria.id);
 

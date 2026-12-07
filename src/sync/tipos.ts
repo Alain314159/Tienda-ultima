@@ -7,6 +7,12 @@
  * Tablas de datos que viajan entre dispositivos. `asientos` no viaja: el libro
  * diario se reconstruye en cada teléfono a partir de sus tablas fuente.
  * Tampoco viaja `config` (ajustes y PIN del teléfono).
+ *
+ * v15 (Lote A1a, sistema de cuentas / equipo): viajan también `empleados`,
+ * `dispositivos`, `miembros` y `avisos` (D7). Los PIN de empleado viajan
+ * como hash PBKDF2 (nunca en claro); el PIN del jefe no viaja nunca.
+ * `clientes` sigue sin viajar (directorio local; el nombre `cliente` del
+ * fiado es la fuente de verdad en el otro dispositivo).
  */
 export const TABLAS_SINCRONIZABLES = [
   'productos',
@@ -26,6 +32,10 @@ export const TABLAS_SINCRONIZABLES = [
   'auditorias',
   'turnos',
   'fiados',
+  'empleados',
+  'dispositivos',
+  'miembros',
+  'avisos',
 ] as const;
 
 export type TablaSincronizable = (typeof TABLAS_SINCRONIZABLES)[number];

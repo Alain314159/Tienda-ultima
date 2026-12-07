@@ -196,6 +196,14 @@ const ESPEC_TABLAS: Record<string, EspecTabla> = {
     noNeg: ['efectivoInicial', 'ventas', 'numVentas', 'efectivoEsperado', 'efectivoContado'],
     finitos: ['diferencia'],
   },
+  // Tablas de equipo (v15, Lote A1a). Sin especificación, validarFilaRemota
+  // rechazaría sus filas como 'tabla sin especificación de validación':
+  // estas entradas son lo que las hace sincronizables de verdad.
+  // `pinHash` no se valida aquí (es un hash opaco PBKDF2, no un monto).
+  empleados: { fechas: ['fechaRevocacion', 'caducidadCredencial'], nombreObligatorio: true },
+  dispositivos: { fechas: ['ultimaVezVisto'], nombreObligatorio: true },
+  miembros: { fechas: ['fechaAlta'] },
+  avisos: { fechas: ['fecha', 'leidoEn'] },
 };
 
 /** Valida el contenido de una fila remota. Devuelve el motivo o null si es válida.

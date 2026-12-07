@@ -2,7 +2,7 @@
 
 > **Lector:** quien mantiene la app o su asistente de IA ·
 > **Tipo:** guía · **Versión de la app:** la vigente en `package.json` ·
-> **Última revisión:** 2026-12-04 · **Estado:** vigente
+> **Última revisión:** 2026-12-06 · **Estado:** vigente
 
 Tienda Pro guarda todo en el teléfono y funciona sin internet. La sincronización es **opcional** y sirve para tener los mismos datos en varios teléfonos. Sin sincronización la app sigue funcionando al 100% con los datos locales: nada deja de funcionar, solo que cada teléfono tiene sus propios datos. Hay dos formas, que se pueden usar juntas o por separado:
 
@@ -15,7 +15,9 @@ Las dos vías usan el mismo motor: cada cambio se registra con su fecha (`ts`) y
 
 ## Qué se sincroniza
 
-Viajan **17 tablas**: productos, lotes, ventas, compras, ajustes, arqueos, movCaja, cierres, capital, retiros, socios, distribuciones, gastos, pasivos, auditorías, turnos y fiados.
+Viajan **21 tablas**: productos, lotes, ventas, compras, ajustes, arqueos, movCaja, cierres, capital, retiros, socios, distribuciones, gastos, pasivos, auditorías, turnos, fiados, empleados, dispositivos, miembros y avisos.
+
+Las 4 últimas son las del sistema de cuentas / equipo (Dexie v15, Lote A1a): los empleados, los teléfonos, la membresía local y los avisos del jefe viajan por los dos caminos (red local y nube) como cualquier fila, con la misma regla de conflicto. Los PIN de empleado viajan como hash PBKDF2, nunca en claro; el PIN del jefe no viaja nunca.
 
 ## Qué NO viaja
 
@@ -143,7 +145,7 @@ El código tiene 1 millón de valores posibles, así que no se puede probar sin 
 
 | Archivo | Papel |
 | --- | --- |
-| `tipos.ts` | `TABLAS_SINCRONIZABLES` (16), `Cambio`, `Descarte`, `RegistroSync` |
+| `tipos.ts` | `TABLAS_SINCRONIZABLES` (21), `Cambio`, `Descarte`, `RegistroSync` |
 | `seguimiento.ts` | Registra cada alta/modificación/borrado en la tabla `cambios`, en la misma transacción que la escritura |
 | `reconciliador.ts` | Al arrancar, registra las entradas que faltan para filas guardadas sin entrada en `cambios` (idempotente) |
 | `motor.ts` | Aplica filas remotas; regla de conflicto `ganaRemoto(ts, dispositivo)`; guarda los perdedores en `descartes`; `validarFilaRemota` rechaza contenido inválido o incoherente (motivo `remoto-invalido`) |
