@@ -45,17 +45,24 @@ export function calcularMontosReparto(
   if (Math.abs(residuo) > 0 && montos.length > 0) {
     let idxMayor = 0;
     socios.forEach((s, i) => {
-      if (n(s.porcentaje) >= n(socios[idxMayor].porcentaje)) idxMayor = i;
+      // idxMayor siempre apunta a un socio válido (empieza en 0 y solo
+      // toma índices del propio forEach); la guarda es para el
+      // compilador con noUncheckedIndexedAccess (C-M8, lote r14).
+      const mayor = socios[idxMayor];
+      if (mayor && n(s.porcentaje) >= n(mayor.porcentaje)) idxMayor = i;
     });
-    montos[idxMayor].monto = m(n(montos[idxMayor].monto) + residuo);
+    const montoMayor = montos[idxMayor];
+    if (montoMayor) montoMayor.monto = m(n(montoMayor.monto) + residuo);
   }
   return montos;
 }
 
 export const useCapitalStore = defineStore('capital', () => {
   // ===== STORES DEPENDIENTES =====
-  const configStore = useConfigStore();
-  const cierresStore = useCierresStore();
+  // C-P2 (lote r14): NINGÚN store se instancia en el setup. Cada getter
+  // llama a useXStore() dentro, donde lo usa (patrón lazy de la skill
+  // pinia y de useTurnosStore): config solo lo usa capitalTotal y
+  // cierres solo gananciasAcumuladas.
 
   // ===== ESTADO =====
   const capital = ref<MovCapital[]>([]);
@@ -92,7 +99,7 @@ export const useCapitalStore = defineStore('capital', () => {
    * Total de capital (inicial + aportes)
    */
   const capitalTotal = computed(() => {
-    return m(n(configStore.capitalInicial) + aportesTotal.value);
+    return m(n(useConfigStore().capitalInicial) + aportesTotal.value);
   });
 
   /**
@@ -129,6 +136,7 @@ export const useCapitalStore = defineStore('capital', () => {
    * Ganancias acumuladas (de cierres + período actual)
    */
   const gananciasAcumuladas = computed(() => {
+    const cierresStore = useCierresStore();
     return m(cierresStore.cierres.reduce((s, c) => s + n(c.ganancia), 0) + cierresStore.gananciaNetaPeriodo);
   });
 
@@ -385,16 +393,23 @@ export const useCapitalStore = defineStore('capital', () => {
         if (monto > cajaFresca + 0.01) throw new Error(`Caja insuficiente: hay ${m(cajaFresca)}`);
 
         const montos = calcularMontosReparto(monto, sociosFrescos);
-        const dists = sociosFrescos.map((s, i) => ({
-          id: genId('di'),
-          fecha: new Date().toISOString(),
-          socioId: s.id,
-          socioNombre: s.nombre,
-          montoTotal: monto,
-          monto: montos[i].monto,
-          porcentaje: n(s.porcentaje),
-          concepto,
-        }));
+        const dists = sociosFrescos.map((s, i) => {
+          // montos tiene la misma longitud que sociosFrescos (lo genera
+          // calcularMontosReparto desde esa lista); la guarda es para el
+          // compilador con noUncheckedIndexedAccess (C-M8, lote r14).
+          const montoI = montos[i];
+          if (!montoI) throw new Error('Reparto sin monto para el socio ' + s.id);
+          return {
+            id: genId('di'),
+            fecha: new Date().toISOString(),
+            socioId: s.id,
+            socioNombre: s.nombre,
+            montoTotal: monto,
+            monto: montoI.monto,
+            porcentaje: n(s.porcentaje),
+            concepto,
+          };
+        });
         await db.distribuciones.bulkPut(dists.map((x) => clean(x)));
         await P(db.retiros, {
           id: retiroRepartoId,
@@ -407,9 +422,9 @@ export const useCapitalStore = defineStore('capital', () => {
       }
     );
 
-    // recarga.ts se importa estáticamente (un solo mecanismo): el ciclo
-    // capital → recarga → capital es seguro porque recarga solo LLAMA a
-    // los stores dentro de sus funciones, nunca al importar el módulo.
+    // recarga.ts ya NO importa los stores estáticamente (C-P1, lote
+    // r14): resuelve cada tabla con import dinámico dentro de su función,
+    // así que el ciclo capital → recarga → capital no existe.
     // Solo el asiento del retiro del reparto (P2-B, 4.4).
     await recargarStoresRefs([{ tabla: 'retiros', id: retiroRepartoId }], 'distribuciones', 'retiros', 'asientos');
     return repartido;
@@ -445,7 +460,7 @@ export const useCapitalStore = defineStore('capital', () => {
         });
       await db.socios.delete(id);
     });
-    // Import estático (ver registrarReparto): un solo mecanismo.
+    // Ídem registrarReparto (C-P1): recarga resuelve por import dinámico.
     // Solo los asientos afectados: el aporte conservado y el aporte inicial
     // del socio eliminado (P2-B, 4.4).
     await recargarStoresRefs(

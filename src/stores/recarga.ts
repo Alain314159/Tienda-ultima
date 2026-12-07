@@ -25,23 +25,132 @@
  *   `asientos` tampoco se carga al arrancar: ResumenesView ya lo leía en su
  *   `onMounted`, y sigue igual.
  *   `devoluciones` igual (solo DevolucionesView, #1 mercado 2).
+ *
+ * C-P1 (lote r14): este módulo NO importa ningún store estáticamente.
+ * Antes importaba 12 stores y 3 stores lo importaban a él, cerrando 7
+ * ciclos de imports (useVentasStore → recarga → useVentasStore, …) que
+ * vue-tsc solo salvaba con parches locales (anotación de tipo en
+ * useCierresStore, llamada perezosa en cerrarPeriodo). Cada entrada del
+ * registro de abajo resuelve su store con `import()` dinámico DENTRO de
+ * la función que lo usa, cuando ya pasaron la evaluación de módulos y la
+ * creación de Pinia: el ciclo se rompe en este único punto y ningún otro
+ * módulo tiene que cambiar. Los módulos se cachean tras el primer
+ * import, así que la recarga repetida no re-evalúa nada.
  */
-import { useVentasStore } from './useVentasStore';
-import { useLotesStore } from './useLotesStore';
-import { useComprasStore } from './useComprasStore';
-import { useProductosStore } from './useProductosStore';
-import { useAjustesStore } from './useAjustesStore';
-import { useCajaStore } from './useCajaStore';
-import { useCapitalStore } from './useCapitalStore';
-import { useGastosStore } from './useGastosStore';
-import { useCierresStore } from './useCierresStore';
-import { useTurnosStore } from './useTurnosStore';
-import { useFiadosStore } from './useFiadosStore';
-import { useClientesStore } from './useClientesStore';
-import { useDevolucionesStore } from './useDevolucionesStore';
-import { useConfigStore } from './useConfigStore';
 import { regenerarAsientos, regenerarAsientosPorRefs } from '../services/libroDiario';
 import type { RefAfectado } from '../services/libroDiario';
+
+/** Carga forzada y carga bajo demanda de una tabla. */
+interface EntradaRecarga {
+  cargar: () => Promise<void>;
+  asegurar: () => Promise<void>;
+}
+
+/**
+ * Registro perezoso tabla → store. Cada resolver importa su store de
+ * forma dinámica y devuelve sus dos vías de carga ya ligadas a la
+ * instancia; resolver dos tablas del mismo store (p. ej. capital y
+ * socios) crea la misma instancia Pinia, no dos.
+ */
+const REGISTRO: Record<string, () => Promise<EntradaRecarga>> = {
+  cfg: async () => {
+    const { useConfigStore } = await import('./useConfigStore');
+    const s = useConfigStore();
+    return { cargar: () => s.cargarCfg(), asegurar: () => s.asegurarCfg() };
+  },
+  ventas: async () => {
+    const { useVentasStore } = await import('./useVentasStore');
+    const s = useVentasStore();
+    return { cargar: () => s.cargarVentas(), asegurar: () => s.asegurarVentas() };
+  },
+  lotes: async () => {
+    const { useLotesStore } = await import('./useLotesStore');
+    const s = useLotesStore();
+    return { cargar: () => s.cargarLotes(), asegurar: () => s.asegurarLotes() };
+  },
+  compras: async () => {
+    const { useComprasStore } = await import('./useComprasStore');
+    const s = useComprasStore();
+    return { cargar: () => s.cargarCompras(), asegurar: () => s.asegurarCompras() };
+  },
+  productos: async () => {
+    const { useProductosStore } = await import('./useProductosStore');
+    const s = useProductosStore();
+    return { cargar: () => s.cargarProductos(), asegurar: () => s.asegurarProductos() };
+  },
+  ajustes: async () => {
+    const { useAjustesStore } = await import('./useAjustesStore');
+    const s = useAjustesStore();
+    return { cargar: () => s.cargarAjustes(), asegurar: () => s.asegurarAjustes() };
+  },
+  cierres: async () => {
+    const { useCierresStore } = await import('./useCierresStore');
+    const s = useCierresStore();
+    return { cargar: () => s.cargarCierres(), asegurar: () => s.asegurarCierres() };
+  },
+  capital: async () => {
+    const { useCapitalStore } = await import('./useCapitalStore');
+    const s = useCapitalStore();
+    return { cargar: () => s.cargarCapital(), asegurar: () => s.asegurarCapital() };
+  },
+  socios: async () => {
+    const { useCapitalStore } = await import('./useCapitalStore');
+    const s = useCapitalStore();
+    return { cargar: () => s.cargarSocios(), asegurar: () => s.asegurarSocios() };
+  },
+  distribuciones: async () => {
+    const { useCapitalStore } = await import('./useCapitalStore');
+    const s = useCapitalStore();
+    return { cargar: () => s.cargarDistribuciones(), asegurar: () => s.asegurarDistribuciones() };
+  },
+  retiros: async () => {
+    const { useCapitalStore } = await import('./useCapitalStore');
+    const s = useCapitalStore();
+    return { cargar: () => s.cargarRetiros(), asegurar: () => s.asegurarRetiros() };
+  },
+  gastos: async () => {
+    const { useGastosStore } = await import('./useGastosStore');
+    const s = useGastosStore();
+    return { cargar: () => s.cargarGastos(), asegurar: () => s.asegurarGastos() };
+  },
+  movCaja: async () => {
+    const { useCajaStore } = await import('./useCajaStore');
+    const s = useCajaStore();
+    return { cargar: () => s.cargarMovCaja(), asegurar: () => s.asegurarMovCaja() };
+  },
+  arqueos: async () => {
+    const { useCajaStore } = await import('./useCajaStore');
+    const s = useCajaStore();
+    return { cargar: () => s.cargarArqueos(), asegurar: () => s.asegurarArqueos() };
+  },
+  turnos: async () => {
+    const { useTurnosStore } = await import('./useTurnosStore');
+    const s = useTurnosStore();
+    return { cargar: () => s.cargarTurnos(), asegurar: () => s.asegurarTurnos() };
+  },
+  fiados: async () => {
+    const { useFiadosStore } = await import('./useFiadosStore');
+    const s = useFiadosStore();
+    return { cargar: () => s.cargarFiados(), asegurar: () => s.asegurarFiados() };
+  },
+  clientes: async () => {
+    const { useClientesStore } = await import('./useClientesStore');
+    const s = useClientesStore();
+    return { cargar: () => s.cargarClientes(), asegurar: () => s.asegurarClientes() };
+  },
+  devoluciones: async () => {
+    const { useDevolucionesStore } = await import('./useDevolucionesStore');
+    const s = useDevolucionesStore();
+    return { cargar: () => s.cargarDevoluciones(), asegurar: () => s.asegurarDevoluciones() };
+  },
+  // El libro diario se reconstruye completo desde las tablas fuente
+  // (red de seguridad). Quien conoce el ref que cambió usa
+  // recargarStoresRefs() y regenera solo sus asientos (P2-B, 4.4).
+  asientos: async () => ({
+    cargar: () => regenerarAsientos().then(() => undefined),
+    asegurar: () => regenerarAsientos().then(() => undefined),
+  }),
+};
 
 /**
  * Recarga solo los stores cuyas tablas cambiaron.
@@ -49,30 +158,15 @@ import type { RefAfectado } from '../services/libroDiario';
  *   ajustes, cierres, capital, socios, distribuciones, retiros, gastos, movCaja, arqueos, turnos, fiados, clientes, devoluciones
  */
 export async function recargarStores(...tables: string[]) {
-  const map: Record<string, () => Promise<void>> = {
-    ventas: () => useVentasStore().cargarVentas(),
-    lotes: () => useLotesStore().cargarLotes(),
-    compras: () => useComprasStore().cargarCompras(),
-    productos: () => useProductosStore().cargarProductos(),
-    ajustes: () => useAjustesStore().cargarAjustes(),
-    cierres: () => useCierresStore().cargarCierres(),
-    capital: () => useCapitalStore().cargarCapital(),
-    socios: () => useCapitalStore().cargarSocios(),
-    distribuciones: () => useCapitalStore().cargarDistribuciones(),
-    retiros: () => useCapitalStore().cargarRetiros(),
-    gastos: () => useGastosStore().cargarGastos(),
-    movCaja: () => useCajaStore().cargarMovCaja(),
-    arqueos: () => useCajaStore().cargarArqueos(),
-    turnos: () => useTurnosStore().cargarTurnos(),
-    fiados: () => useFiadosStore().cargarFiados(),
-    clientes: () => useClientesStore().cargarClientes(),
-    devoluciones: () => useDevolucionesStore().cargarDevoluciones(),
-    // El libro diario se reconstruye completo desde las tablas fuente
-    // (red de seguridad). Quien conoce el ref que cambió usa
-    // recargarStoresRefs() y regenera solo sus asientos (P2-B, 4.4).
-    asientos: () => regenerarAsientos().then(() => undefined),
-  };
-  await Promise.all(tables.filter((t) => map[t]).map((t) => map[t]()));
+  await Promise.all(
+    tables.map(async (t) => {
+      // El resolver se guarda en local: REGISTRO[t] indexado dos veces
+      // sería `T | undefined` en la segunda lectura con
+      // noUncheckedIndexedAccess (C-M8, lote r14).
+      const resolver = REGISTRO[t];
+      if (resolver) await (await resolver()).cargar();
+    })
+  );
 }
 
 /**
@@ -119,31 +213,13 @@ export function recargarTodoStores() {
  * la misma promesa).
  */
 export async function asegurarStores(...tables: string[]) {
-  const map: Record<string, () => Promise<void>> = {
-    cfg: () => useConfigStore().asegurarCfg(),
-    ventas: () => useVentasStore().asegurarVentas(),
-    lotes: () => useLotesStore().asegurarLotes(),
-    compras: () => useComprasStore().asegurarCompras(),
-    productos: () => useProductosStore().asegurarProductos(),
-    ajustes: () => useAjustesStore().asegurarAjustes(),
-    cierres: () => useCierresStore().asegurarCierres(),
-    capital: () => useCapitalStore().asegurarCapital(),
-    socios: () => useCapitalStore().asegurarSocios(),
-    distribuciones: () => useCapitalStore().asegurarDistribuciones(),
-    retiros: () => useCapitalStore().asegurarRetiros(),
-    gastos: () => useGastosStore().asegurarGastos(),
-    movCaja: () => useCajaStore().asegurarMovCaja(),
-    arqueos: () => useCajaStore().asegurarArqueos(),
-    turnos: () => useTurnosStore().asegurarTurnos(),
-    fiados: () => useFiadosStore().asegurarFiados(),
-    clientes: () => useClientesStore().asegurarClientes(),
-    devoluciones: () => useDevolucionesStore().asegurarDevoluciones(),
-    // El libro diario se reconstruye completo desde las tablas fuente
-    // (red de seguridad al entrar a la vista; la vía con refs es
-    // recargarStoresRefs(), P2-B 4.4).
-    asientos: () => regenerarAsientos().then(() => undefined),
-  };
-  await Promise.all(tables.filter((t) => map[t]).map((t) => map[t]()));
+  await Promise.all(
+    tables.map(async (t) => {
+      // Ídem recargarStores (C-M8): resolver en local antes de invocar.
+      const resolver = REGISTRO[t];
+      if (resolver) await (await resolver()).asegurar();
+    })
+  );
 }
 
 /**
@@ -176,18 +252,18 @@ export async function cargarInicioStores() {
  */
 export async function cargarTodoStores() {
   await Promise.all([
-    useConfigStore().cargarCfg(),
-    useLotesStore().cargarLotes(),
-    useVentasStore().cargarVentas(),
-    useComprasStore().cargarCompras(),
-    useAjustesStore().cargarAjustes(),
-    useCajaStore().cargarTodo(),
-    useCapitalStore().cargarTodo(),
-    useGastosStore().cargarGastos(),
-    useCierresStore().cargarTodo(),
-    useTurnosStore().cargarTodo(),
-    useFiadosStore().cargarTodo(),
-    useClientesStore().cargarTodo(),
-    useProductosStore().cargarProductos(),
+    import('./useConfigStore').then((m) => m.useConfigStore().cargarCfg()),
+    import('./useLotesStore').then((m) => m.useLotesStore().cargarLotes()),
+    import('./useVentasStore').then((m) => m.useVentasStore().cargarVentas()),
+    import('./useComprasStore').then((m) => m.useComprasStore().cargarCompras()),
+    import('./useAjustesStore').then((m) => m.useAjustesStore().cargarAjustes()),
+    import('./useCajaStore').then((m) => m.useCajaStore().cargarTodo()),
+    import('./useCapitalStore').then((m) => m.useCapitalStore().cargarTodo()),
+    import('./useGastosStore').then((m) => m.useGastosStore().cargarGastos()),
+    import('./useCierresStore').then((m) => m.useCierresStore().cargarTodo()),
+    import('./useTurnosStore').then((m) => m.useTurnosStore().cargarTodo()),
+    import('./useFiadosStore').then((m) => m.useFiadosStore().cargarTodo()),
+    import('./useClientesStore').then((m) => m.useClientesStore().cargarTodo()),
+    import('./useProductosStore').then((m) => m.useProductosStore().cargarProductos()),
   ]);
 }

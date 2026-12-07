@@ -22,9 +22,9 @@ import { crearCargaPerezosa } from './cargaPerezosa';
 
 export const useVentasStore = defineStore('ventas', () => {
   // ===== ESTORES DEPENDIENTES =====
-  const lotesStore = useLotesStore();
-  const productosStore = useProductosStore();
-  const configStore = useConfigStore();
+  // C-P2 (lote r14): NINGÚN store se instancia en el setup. Cada getter
+  // y cada acción llama a useXStore() dentro, donde lo usa (patrón lazy
+  // de la skill pinia y de useTurnosStore).
 
   // ===== VENTA POR PESO (#3, lote N1) =====
   /**
@@ -36,7 +36,7 @@ export const useVentasStore = defineStore('ventas', () => {
 
   /** ¿El producto se vende por peso? (marca `porPeso` del catálogo). */
   function esPorPeso(productoId: string): boolean {
-    return productosStore.productos.find((p) => p.id === productoId)?.porPeso === true;
+    return useProductosStore().productos.find((p) => p.id === productoId)?.porPeso === true;
   }
 
   /** Paso de cantidad de un ítem del carrito (0.5 si es por peso, 1 si no). */
@@ -67,9 +67,9 @@ export const useVentasStore = defineStore('ventas', () => {
    */
   const listaVenta = computed(() => {
     const busq = busqVenta.value.toLowerCase().trim();
-    const stockMap = lotesStore.stockMap;
+    const stockMap = useLotesStore().stockMap;
 
-    return productosStore.prodsActivos.filter((p) => {
+    return useProductosStore().prodsActivos.filter((p) => {
       if ((stockMap[p.id] || 0) <= 0) return false;
       // Render defensivo: nombre/codigo corruptos (inyeccion BD) no deben
       // matar la vista — se comparan como cadena vacia
@@ -101,7 +101,7 @@ export const useVentasStore = defineStore('ventas', () => {
    * services/fifo.ts— que podían divergir en silencio.
    */
   function gananciaItem(it: ItemCarrito) {
-    return gananciaItemFIFO(it, lotesStore.lotes);
+    return gananciaItemFIFO(it, useLotesStore().lotes);
   }
 
   /**
@@ -124,7 +124,7 @@ export const useVentasStore = defineStore('ventas', () => {
    * filtraba y parseaba las fechas por su cuenta (mismo total 2 veces).
    */
   const ventasPeriodoLista = computed(() => {
-    const enPeriodoActual = crearEnPeriodo(configStore.periodoInicio);
+    const enPeriodoActual = crearEnPeriodo(useConfigStore().periodoInicio);
     return ventas.value.filter((v) => !v.anulada && enPeriodoActual(v.fecha));
   });
 
@@ -194,10 +194,10 @@ export const useVentasStore = defineStore('ventas', () => {
         porProd.set(it.productoId, acc);
       }
     }
-    const stockMap = lotesStore.stockMap;
+    const stockMap = useLotesStore().stockMap;
     const lista: MasVendido[] = [];
     for (const [productoId, acc] of porProd) {
-      const producto = productosStore.prodsActivos.find((p) => p.id === productoId);
+      const producto = useProductosStore().prodsActivos.find((p) => p.id === productoId);
       if (!producto) continue;
       if ((stockMap[productoId] || 0) <= 0) continue;
       lista.push({ producto, cantidadVendida: acc.cantidad, numVentas: acc.veces });
@@ -272,6 +272,7 @@ export const useVentasStore = defineStore('ventas', () => {
    * Agrega un producto al carrito
    */
   function agregarCarrito(p: Producto) {
+    const productosStore = useProductosStore();
     const s = productosStore.stock(p.id);
     if (s <= 0) {
       throw new Error('Sin stock');
@@ -295,7 +296,10 @@ export const useVentasStore = defineStore('ventas', () => {
         nombre: p.nombre,
         precio: String(n(p.precio)),
         cant: String(paso),
-        unidad: p.unidad,
+        // Sin unidad la clave no se pone: con exactOptionalPropertyTypes
+        // (C-M8, lote r14) asignar `unidad: undefined` explícito no vale
+        // para un `unidad?: string`; leer it.unidad da undefined igual.
+        ...(p.unidad ? { unidad: p.unidad } : {}),
       });
     }
 
@@ -320,7 +324,7 @@ export const useVentasStore = defineStore('ventas', () => {
     if (val < paso) val = paso;
 
     if (!it.ventaRapida) {
-      const stock = productosStore.stock(it.productoId);
+      const stock = useProductosStore().stock(it.productoId);
       if (val > stock) {
         val = q(stock);
       }
@@ -359,7 +363,7 @@ export const useVentasStore = defineStore('ventas', () => {
     }
 
     if (it.ventaRapida) return;
-    const stock = productosStore.stock(it.productoId);
+    const stock = useProductosStore().stock(it.productoId);
     if (val > stock) {
       it.cant = String(q(stock));
     }
@@ -377,7 +381,7 @@ export const useVentasStore = defineStore('ventas', () => {
         return;
       }
       // Precio único por producto: vuelve al precio base del producto
-      const prod = productosStore.productos.find((x) => x.id === it.productoId);
+      const prod = useProductosStore().productos.find((x) => x.id === it.productoId);
       it.precio = String(prod ? n(prod.precio) : 0);
     }
   }
@@ -433,6 +437,8 @@ export const useVentasStore = defineStore('ventas', () => {
    * de anulaciones de Resúmenes. Sin motivo no se anula nada.
    */
   async function anularVenta(id: string, motivo?: string) {
+    const configStore = useConfigStore();
+    const lotesStore = useLotesStore();
     const v = ventas.value.find((x) => x.id === id);
     if (!v || v.anulada) return;
     const motivoLimpio = (motivo || '').trim();
@@ -504,6 +510,8 @@ export const useVentasStore = defineStore('ventas', () => {
    * Anula un producto individual en una venta
    */
   async function anularProductoEnVenta(ventaId: string, itemIndex: number) {
+    const configStore = useConfigStore();
+    const lotesStore = useLotesStore();
     const v = ventas.value.find((x) => x.id === ventaId);
     if (!v || v.anulada) return;
     const item = itemsVenta(v)[itemIndex];
