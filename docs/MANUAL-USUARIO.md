@@ -39,7 +39,7 @@ El período actual se reinicia al hacer un **cierre de período** (ver [Caja](#c
 3. El precio de venta de cada ítem se puede editar tocándolo (por ejemplo, para aplicar un descuento puntual).
 4. Revisa el total y toca **Cobrar**.
 5. En el cobro, elige el método de pago (**efectivo, transferencia, tarjeta o fiado**). Solo el **efectivo** entra a la caja: una venta por transferencia o tarjeta se registra igual (total, ganancia y stock), pero **no suma al saldo de caja** y en el Libro Diario debita su cuenta (**Banco (transferencias)** o **Tarjeta**) en vez de Caja. El **fiado** tampoco entra a caja: es una venta a crédito (ver **Fiados**, abajo) y en el Libro Diario debita **Cuentas por cobrar**.
-6. El **dinero recibido es opcional**: si lo dejas vacío, la venta se registra como pago exacto, sin vuelto. Si escribes cuánto te entregó el cliente, la app calcula el vuelto y te avisa si falta dinero. Si el cliente paga en efectivo, usa la **calculadora de billetes**: escribe cuántos billetes o monedas de cada denominación te entrega (1, 5, 10, 20, 50, 100, 200, 500, 1000, 2000 y 5000) y la app calcula el total recibido y el **vuelto**. La calculadora se puede activar o desactivar en **Ajustes → Ventas** (Calculadora de billetes al cobrar); viene apagada por defecto.
+6. El **dinero recibido es opcional**: si lo dejas vacío, la venta se registra como pago exacto, sin vuelto. Si escribes cuánto te entregó el cliente, la app calcula el vuelto y te avisa si falta dinero. Si el cliente paga en efectivo, usa la **calculadora de billetes**: escribe cuántos billetes o monedas de cada denominación te entrega (1, 5, 10, 20, 50, 100, 200, 500, 1000, 2000 y 5000) y la app calcula el total recibido y el **vuelto**. La calculadora se puede activar o desactivar en **Ajustes → Ventas e inventario** (Calculadora de billetes al cobrar); viene apagada por defecto.
 7. Confirma el pago. La venta queda registrada y el stock se descuenta de inmediato.
 
 ### Costo real por FIFO
@@ -259,64 +259,60 @@ El interruptor **Modo empleado** también vive aquí (ver [Modo empleado](#modo-
 
 ## Búsqueda global
 
-El icono de lupa (arriba de cada pantalla) abre la búsqueda en **toda la app**: productos, ventas, compras, gastos y demás. Tolera errores de tipeo (por ejemplo, encuentra «arroz» aunque escribas «aros»). Toca un resultado para ir directamente a ese registro. Se puede desactivar en **Ajustes → Apariencia → Búsqueda global**.
+El icono de lupa (arriba de cada pantalla) abre la búsqueda en **toda la app**: productos, ventas, compras, gastos y demás. Tolera errores de tipeo (por ejemplo, encuentra «arroz» aunque escribas «aros»). Toca un resultado para ir directamente a ese registro. Se puede desactivar en **Ajustes → Pantalla → Búsqueda global**.
 
 ## Ajustes
 
 **Ruta:** **Más → Ajustes**.
 
-Los ajustes están agrupados así, en este orden:
+Ajustes es un menú corto de 7 filas: tocar una fila abre esa sección en su propia pantalla, con su botón de volver. En este orden:
 
-### Tienda
+### Mi tienda
 
 - **Nombre de tienda:** se muestra en el encabezado y en los reportes.
 - **Dirección (lista de precios):** texto que aparece en la lista de precios.
 - **Teléfonos:** teléfonos de contacto de la tienda.
 - **Grupo de WhatsApp:** enlace al grupo de WhatsApp de la tienda.
 
-### Apariencia
+### Pantalla
 
-- **Tamaño de letra:** de 1× a 2× (botones A− / A+).
+- **Tamaño de letra:** botones A− / A+ (de 1× a 2×); una frase de ejemplo crece o se achica para ver cómo queda.
+- **Tema:** Claro u Oscuro. El botón del encabezado cambia lo mismo.
 - **Búsqueda global:** muestra u oculta el buscador global de la barra superior (ver [Búsqueda global](#búsqueda-global)).
 
-### Seguridad
+### Datos y seguridad
 
 - **PIN operaciones sensibles:** actívalo y pon un PIN de **4 a 6 dígitos** para proteger las operaciones sensibles (ver [SEGURIDAD.md](SEGURIDAD.md)). Si ya hay un PIN, la app muestra «PIN configurado ✓»; escribir uno nuevo lo cambia y dejar el campo vacío lo conserva.
-- **Modo empleado:** se mudó a **Más → Turnos y empleados** (ver [Modo empleado](#modo-empleado)). Para encenderlo hay que tener el PIN activado; para salir hace falta el PIN del dueño. Apagado por defecto.
+- **Exportar respaldo:** un solo botón que pregunta cómo: **Cifrado (recomendado)** o **Sin cifrar** (ver [RESPALDOS.md](RESPALDOS.md)).
+- **Importar datos:** restaura un respaldo desde un archivo.
+- **Respaldo automático:** muestra la fecha del último respaldo y el botón **Ver respaldos** para ver y configurar el autosave.
 
-### Ventas (en Ajustes)
+### Ventas e inventario
 
 - **Calculadora de billetes al cobrar:** muestra el panel de denominaciones (1, 5, 10, 20, 50…) para contar el efectivo al cobrar.
-- **Cuadre por turno:** se mudó a **Más → Turnos y empleados** (ver [Turnos y empleados](#turnos-y-empleados)). Muestra la tarjeta de turnos en esa sección (y en Ventas cuando está el modo empleado) para abrir y cerrar turnos de venta con su cuadre de caja. Apagado por defecto.
+- **Stock mínimo por defecto:** el número que se pone solo al crear un producto nuevo.
+- **Cuadre por turno** y **Modo empleado:** se mudaron a **Más → Turnos y empleados** (ver [Turnos y empleados](#turnos-y-empleados)).
 
-### Notificaciones y alertas
+### Notificaciones y avisos
 
 - **Activar notificaciones:** avisan de stock bajo, hora de arqueo, anomalías críticas, cierre pendiente y respaldo pendiente. Si el dispositivo no las soporta, la app lo avisa (en iPhone hay que instalar la app como PWA).
 - **Hora de arqueo:** la app avisa con una notificación si llega esa hora y no hay arqueo registrado hoy.
 - **Probar notificación:** envía una notificación de prueba.
-- **Alertas y umbrales avanzados** (desplegable): 8 umbrales — Cierre pendiente (días), Mermas por semana, Faltantes por mes, Sobrantes por mes, Días sin backup (por defecto 7 días), Días sin movimiento, Descuento máximo (%) y Stock mínimo default.
+- **Cuándo avisarme** (desplegable): 7 avisos, cada uno con su explicación — Cierre pendiente (30 días), Mermas por semana (3), Faltantes por mes (2), Sobrantes por mes (2), Días sin respaldo (7), Días sin movimiento (60) y Descuento que avisa (20 %: la app avisa, no bloquea el descuento).
 
-### Datos y respaldos
-
-- **Exportar respaldo (JSON):** genera un archivo `.json` en texto plano con todos los datos.
-- **Exportar respaldo cifrado:** genera un archivo `.json` cifrado con contraseña (ver [RESPALDOS.md](RESPALDOS.md)).
-- **Importar datos:** restaura un respaldo desde un archivo.
-- **Último backup auto:** muestra la fecha del último respaldo automático y el botón **Restaurar backup automático**.
-- **Respaldo automático:** botón **Abrir** para ver y configurar el autosave.
-- **Almacenamiento local:** uso de disco (cuánto llevas usado de la cuota), porcentaje y si el almacenamiento es persistente; en web, si no es persistente, hay un botón para solicitarlo.
-
-### Sistema
-
-- **Estado del sistema:** botón **Abrir**. Muestra la actividad en GitHub y las notificaciones (ver [ACTUALIZACIONES.md](ACTUALIZACIONES.md)).
-- Si otra pestaña de Tienda Pro está abierta, aparece un aviso para cerrarla y evitar conflictos de datos.
-
-### Zona peligrosa
-
-- **Borrar TODOS los datos:** elimina permanentemente productos, ventas, compras, gastos, socios, asientos, pasivos, etc. No se puede deshacer (ver [RESPALDOS.md](RESPALDOS.md)).
-
-### Información
+### Acerca de Tienda Pro
 
 - **Versión 6.0 · Datos locales**, con los conteos de productos, ventas y compras.
+- **Almacenamiento local:** uso de disco (cuánto llevas usado de la cuota), porcentaje y si el almacenamiento es persistente; en web, si no es persistente, hay un botón para solicitarlo.
+- **Actualizaciones de la app:** botón **Abrir**. Muestra la actividad en GitHub (ver [ACTUALIZACIONES.md](ACTUALIZACIONES.md)).
+
+### Borrar todos los datos
+
+Última fila del menú, separada del resto y en rojo:
+
+- **Borrar todos los datos:** elimina permanentemente productos, ventas, compras, gastos, socios, asientos, pasivos, etc. No se puede deshacer (ver [RESPALDOS.md](RESPALDOS.md)). El proceso no cambia: si hay PIN, lo pide primero; luego pide confirmar; luego hay que escribir BORRAR.
+
+Si otra pestaña de Tienda Pro está abierta, aparece un banner arriba del menú de Ajustes para cerrarla y evitar conflictos de datos.
 
 ### Actualizaciones de la app
 

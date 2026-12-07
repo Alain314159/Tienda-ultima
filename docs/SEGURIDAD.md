@@ -29,7 +29,7 @@ Contra qué protege la app, y contra qué no:
 
 El PIN protege las operaciones sensibles (por ejemplo, borrar todos los datos o restaurar respaldos).
 
-- Se activa en **Más → Ajustes → Seguridad → PIN operaciones sensibles** y es un PIN de **4 a 6 dígitos**.
+- Se activa en **Más → Ajustes → Datos y seguridad → PIN operaciones sensibles** y es un PIN de **4 a 6 dígitos**.
 - El PIN **nunca se guarda en claro**: se guarda su hash con **PBKDF2-SHA256, 600.000 iteraciones y sal aleatoria de 16 bytes**, en el formato `pbkdf2$<iteraciones>$<sal>$<hash>`. Cada vez que lo escribes, la app deriva el hash y lo compara.
 - Si ya tienes un PIN viejo guardado en claro de una versión anterior, la app lo convierte a hash la primera vez que se guarda la configuración.
 - El PIN es **por teléfono**: no se sincroniza con la nube ni con el WiFi. Cada teléfono tiene el suyo.

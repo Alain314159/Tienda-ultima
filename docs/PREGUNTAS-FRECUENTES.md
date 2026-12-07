@@ -16,7 +16,7 @@ Sí. Todo (ventas, compras, inventario, caja, reportes) funciona sin internet po
 
 ### ¿Cómo cambio el tema o el tamaño de la letra?
 
-El **tema (claro/oscuro)** se cambia con el botón del **encabezado** (arriba, junto a la lupa y a Ajustes): muestra una luna o un sol y el texto **Oscuro** o **Claro**. No está en Ajustes. El **tamaño de letra** sí está en Ajustes: **Más → Ajustes → Apariencia**, botones **A− / A+** (de 1× a 2×).
+El **tema (claro/oscuro)** se cambia con el botón del **encabezado** (arriba, junto a la lupa y a Ajustes): muestra una luna o un sol y el texto **Oscuro** o **Claro**. También está en Ajustes: **Más → Ajustes → Pantalla → Tema**. El **tamaño de letra** sí está en Ajustes: **Más → Ajustes → Pantalla**, botones **A− / A+** (de 1× a 2×), con una frase de ejemplo que crece o se achica.
 
 ### ¿Dónde está la sección de Nube o la de Compartir por WiFi?
 
@@ -78,7 +78,7 @@ No. El PIN, el tema, el nombre de la tienda y demás ajustes son **por teléfono
 
 ### ¿Cómo recupero mis datos si cambio de teléfono?
 
-La vía rápida: en el teléfono viejo, **Ajustes → Datos y respaldos → Exportar respaldo cifrado** (recomendado), pasa el archivo al nuevo y en el nuevo toca **Importar datos**. También puedes entrar con Google en el nuevo y dejar que la nube baje los datos. Detalles en [RESPALDOS.md](RESPALDOS.md).
+La vía rápida: en el teléfono viejo, **Ajustes → Datos y seguridad → Exportar respaldo** y elige **Cifrado (recomendado)**, pasa el archivo al nuevo y en el nuevo toca **Importar datos**. También puedes entrar con Google en el nuevo y dejar que la nube baje los datos. Detalles en [RESPALDOS.md](RESPALDOS.md).
 
 ### Olvidé la contraseña del respaldo cifrado
 
@@ -86,7 +86,7 @@ No se puede recuperar: el respaldo está cifrado con AES-256-GCM y la clave sale
 
 ### Olvidé el PIN
 
-No hay recuperación del PIN desde la app. Tendrás que borrar los datos locales (**Ajustes → Zona peligrosa → Borrar TODOS los datos**) y restaurarlos desde un respaldo exportado. Por eso conviene tener un respaldo al día.
+No hay recuperación del PIN desde la app. Tendrás que borrar los datos locales (**Ajustes → Borrar todos los datos**) y restaurarlos desde un respaldo exportado. Por eso conviene tener un respaldo al día.
 
 ### ¿Dónde están mis datos? ¿Se borran si desinstalo?
 

@@ -33,7 +33,7 @@ están en [PREGUNTAS-FRECUENTES.md](PREGUNTAS-FRECUENTES.md).
 | Síntoma | Arreglo |
 | --- | --- |
 | Olvidé la contraseña del respaldo cifrado | No se puede recuperar: el respaldo no se abre sin ella. Guarda la contraseña aparte del archivo. |
-| Olvidé el PIN | No hay recuperación: borra los datos locales (Ajustes → Zona peligrosa → Borrar TODOS los datos) y restáuralos desde un respaldo. |
+| Olvidé el PIN | No hay recuperación: borra los datos locales (Ajustes → Borrar todos los datos) y restáuralos desde un respaldo. |
 | Aviso de días sin respaldo | Exporta un respaldo o sincroniza; el aviso desaparece. Detalle en [RESPALDOS.md](RESPALDOS.md). |
 | Desinstalé la app / borré los datos del navegador | Sin respaldo ni copia en la nube, los datos se pierden. Restaura desde el respaldo exportado o entra con Google y deja que la nube baje los datos. |
 
