@@ -176,6 +176,7 @@ export const useCierresStore = defineStore('cierres', () => {
       cargaCierres.marcarCargado();
     } catch (e) {
       console.error('Error cargando cierres:', e);
+      throw e;
     }
     // Migración one-shot para BDs creadas antes de la normalización: sin
     // cierres, el período inicial debe arrancar a medianoche local del día

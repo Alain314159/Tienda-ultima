@@ -38,6 +38,7 @@
  * módulo tiene que cambiar. Los módulos se cachean tras el primer
  * import, así que la recarga repetida no re-evalúa nada.
  */
+import { errorCargaInicio } from './cargaInicio';
 import { regenerarAsientos, regenerarAsientosPorRefs } from '../services/libroDiario';
 import type { RefAfectado } from '../services/libroDiario';
 
@@ -224,25 +225,50 @@ export async function asegurarStores(...tables: string[]) {
 }
 
 /**
+ * Tablas del conjunto de inicio (las que el Dashboard necesita para sus
+ * totales; ver el comentario del módulo). Una sola fuente de verdad: la
+ * usa `cargarInicioStores` y la usa el banner de error de carga para
+ * nombrar las tablas que fallaron.
+ */
+export const TABLAS_INICIO = [
+  'cfg',
+  'productos',
+  'lotes',
+  'ventas',
+  'compras',
+  'ajustes',
+  'gastos',
+  'movCaja',
+  'capital',
+  'retiros',
+  'socios',
+  'cierres',
+] as const;
+
+/**
+ * H-E2 (lote r3): el estado de error de la carga de inicio vive en
+ * `cargaInicio.ts` (módulo propio, sin mocks en tests) y se importa
+ * arriba. `cargarInicioStores` lo actualiza en cada intento.
+ */
+
+/**
  * Carga inicial de arranque: solo el conjunto que el Dashboard necesita
  * (ver el comentario del módulo). `arqueos` y `distribuciones` quedan
  * fuera a propósito: se cargan al entrar a su vista.
+ *
+ * H-E2 (lote r3): la carga de inicio distingue «BD vacía» de «carga
+ * fallida». Cada `cargarX` propaga su error, así que aquí se recoge con
+ * `allSettled` tabla a tabla: devuelve la lista de tablas que fallaron
+ * (vacía si todo cargó) y la deja en `errorCargaInicio` para el banner
+ * persistente de App.vue y para bloquear arqueo/cobro. Las tablas que
+ * sí cargaron quedan marcadas y NO se re-leen en el reintento: solo las
+ * fallidas vuelven a intentarlo (su `cargado` sigue en falso).
  */
-export async function cargarInicioStores() {
-  await asegurarStores(
-    'cfg',
-    'productos',
-    'lotes',
-    'ventas',
-    'compras',
-    'ajustes',
-    'gastos',
-    'movCaja',
-    'capital',
-    'retiros',
-    'socios',
-    'cierres'
-  );
+export async function cargarInicioStores(): Promise<string[]> {
+  const resultados = await Promise.allSettled(TABLAS_INICIO.map((t) => asegurarStores(t)));
+  const fallidas = TABLAS_INICIO.filter((_, i) => resultados[i]?.status === 'rejected');
+  errorCargaInicio.value = fallidas;
+  return fallidas;
 }
 
 /**

@@ -69,6 +69,7 @@ export const useComprasStore = defineStore('compras', () => {
       cargaCompras.marcarCargado();
     } catch (e) {
       console.error('Error cargando compras:', e);
+      throw e;
     }
   }
 

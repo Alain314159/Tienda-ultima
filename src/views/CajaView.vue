@@ -283,9 +283,20 @@
           }}
         </b>
       </div>
-      <button class="btn pri" style="margin-top: 0.5rem" @click="hacerArqueoUI" :disabled="guardandoArqueo">
+      <button
+        class="btn pri"
+        style="margin-top: 0.5rem"
+        @click="hacerArqueoUI"
+        :disabled="guardandoArqueo || errorCargaInicio.length > 0"
+      >
         {{ guardandoArqueo ? 'Registrando…' : 'Registrar arqueo' }}
       </button>
+      <!-- H-E2 (lote r3): con la carga de inicio fallida el saldo del
+           sistema es 0 o parcial y el arqueo queda bloqueado (el store
+           también lo rechaza). -->
+      <div v-if="errorCargaInicio.length > 0" class="texto-08" style="color: var(--bad-txt); margin-top: 0.4rem">
+        La carga de datos falló: reintenta desde el aviso de arriba antes de arquear.
+      </div>
       <div v-if="cajaStore.arqueosOrdenados.length" style="margin-top: 0.6rem">
         <h3 class="card-title" style="margin-top: 0"><icon name="list" :size="16"></icon> Últimos arqueos</h3>
         <div v-for="a in cajaStore.arqueosOrdenados.slice(0, 5)" :key="a.id" class="item">
@@ -560,6 +571,7 @@ import { useTurnosStore } from '../stores/useTurnosStore';
 import { useGastosStore } from '../stores/useGastosStore';
 import { useFiadosStore, saldoPendienteDe } from '../stores/useFiadosStore';
 import { recargarStores, recargarStoresRefs } from '../stores/recarga';
+import { errorCargaInicio } from '../stores/cargaInicio';
 import { useHistorial } from '../composables/useHistorial';
 import { socioSchema, validar } from '../schemas/index';
 import { TOAST } from '../constants';

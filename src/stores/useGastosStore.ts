@@ -76,6 +76,7 @@ export const useGastosStore = defineStore('gastos', () => {
       cargaGastos.marcarCargado();
     } catch (e) {
       console.error('Error cargando gastos:', e);
+      throw e;
     }
   }
 

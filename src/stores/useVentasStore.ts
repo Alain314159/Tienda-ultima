@@ -408,6 +408,9 @@ export const useVentasStore = defineStore('ventas', () => {
    * insights y el Libro en cada arranque. Se le pone `items: []` y se
    * apunta en `ventasEnCuarentena` con aviso visible; su total y su
    * ganancia siguen contando.
+   * H-E2 (lote r3): si la lectura falla, el error se propaga (no se
+   * traga): quien llama decide — el arranque lo convierte en el banner
+   * de error de carga con reintento, nunca en un dashboard en ceros.
    */
   async function cargarVentas() {
     try {
@@ -430,6 +433,7 @@ export const useVentasStore = defineStore('ventas', () => {
       cargaVentas.marcarCargado();
     } catch (e) {
       console.error('Error cargando ventas:', e);
+      throw e;
     }
   }
 

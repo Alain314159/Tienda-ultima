@@ -20,36 +20,79 @@
       </button>
     </div>
 
-    <!-- ALERTA DE PERDIDA DE DATOS -->
+    <!-- AVISOS DE DATOS (H-E1/H-E2, lote r3) -->
+    <!-- Región con nombre (landmark): sin ella, axe marca «region» — el
+         contenido de los banners quedaría fuera de los landmarks (lo vio
+         a11y-b13 al dispararse el banner con la BD vacía). El wrapper
+         solo existe cuando algún aviso está visible. -->
     <div
-      v-if="alertaPerdidaDatos"
-      class="multi-tab-warn no-print"
-      style="background: rgb(239 68 68 / 15%); border: 1px solid var(--bad)"
+      v-if="alertaPerdidaDatos || errorCargaInicio.length > 0"
+      role="region"
+      aria-label="Avisos de datos"
+      class="no-print"
     >
-      <div style="flex: 1">
-        <b style="color: var(--bad-txt)">⚠ Tus datos parecen haberse perdido</b><br />
-        <span style="font-size: 0.75rem"
-          >La app esta configurada pero la base de datos esta vacia. Restaura desde un backup.</span
-        >
-        <div style="display: flex; gap: 0.4rem; margin-top: 0.5rem; flex-wrap: wrap">
-          <button
-            v-if="backup.ultimoBackup"
-            class="btn ok"
-            style="width: auto; margin: 0; padding: 0.4rem 0.7rem; font-size: 0.75rem"
-            @click="backup.restaurarBackupAuto"
+      <!-- ALERTA DE PERDIDA DE DATOS -->
+      <div
+        v-if="alertaPerdidaDatos"
+        class="multi-tab-warn no-print"
+        style="background: rgb(239 68 68 / 15%); border: 1px solid var(--bad)"
+      >
+        <div style="flex: 1">
+          <b style="color: var(--bad-txt)">⚠ Tus datos parecen haberse perdido</b><br />
+          <span style="font-size: 0.75rem"
+            >La app esta configurada pero la base de datos esta vacia. Restaura desde un backup.</span
           >
-            Restaurar backup local
-          </button>
-          <button
-            class="btn ghost"
-            style="width: auto; margin: 0; padding: 0.4rem 0.7rem; font-size: 0.75rem"
-            @click="alertaPerdidaDatos = false"
+          <div style="display: flex; gap: 0.4rem; margin-top: 0.5rem; flex-wrap: wrap">
+            <button
+              v-if="backup.ultimoBackup"
+              class="btn ok"
+              style="width: auto; margin: 0; padding: 0.4rem 0.7rem; font-size: 0.75rem"
+              @click="backup.restaurarBackupAuto"
+            >
+              Restaurar backup local
+            </button>
+            <button
+              class="btn ghost"
+              style="width: auto; margin: 0; padding: 0.4rem 0.7rem; font-size: 0.75rem"
+              @click="alertaPerdidaDatos = false"
+            >
+              Descartar
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ERROR DE CARGA DE INICIO (H-E2) -->
+      <!-- Banner persistente NO descartable: alguna tabla del conjunto de
+         inicio no se pudo leer y los totales en memoria son ceros o
+         parciales. Solo «Reintentar» lo quita (cuando la carga tenga
+         éxito). Mientras esté visible, arqueo y cobro están bloqueados. -->
+      <div
+        v-if="errorCargaInicio.length > 0"
+        class="multi-tab-warn no-print"
+        role="alert"
+        style="background: rgb(239 68 68 / 15%); border: 1px solid var(--bad)"
+      >
+        <div style="flex: 1">
+          <b style="color: var(--bad-txt)">⚠ No se pudieron cargar los datos</b><br />
+          <span style="font-size: 0.75rem"
+            >No se pudo leer la base de datos ({{ errorCargaInicio.join(', ') }}). Los totales pueden estar en cero: no
+            vendas ni hagas arqueos hasta reintentarlo.</span
           >
-            Descartar
-          </button>
+          <div style="display: flex; gap: 0.4rem; margin-top: 0.5rem; flex-wrap: wrap">
+            <button
+              class="btn ok"
+              style="width: auto; margin: 0; padding: 0.4rem 0.7rem; font-size: 0.75rem"
+              :disabled="reintentandoCarga"
+              @click="reintentarCargaInicio"
+            >
+              {{ reintentandoCarga ? 'Reintentando…' : 'Reintentar' }}
+            </button>
+          </div>
         </div>
       </div>
     </div>
+    <!-- /AVISOS DE DATOS -->
 
     <!-- SAFE MODE BANNER -->
     <div v-if="safeMode" class="safe-mode-banner no-print">
@@ -315,6 +358,7 @@ import { useBackupStore } from './stores/useBackupStore';
 import { useNotificacionesStore } from './stores/useNotificacionesStore';
 import { useNubeStore } from './stores/useNubeStore';
 import { cargarInicioStores } from './stores/recarga';
+import { errorCargaInicio } from './stores/cargaInicio';
 import { useGestos } from './composables/useGestos';
 import { useStorageInfo } from './composables/useStorageInfo';
 import { esErrorCuota } from './services/backupFolder';
@@ -555,6 +599,78 @@ async function migrarGastosViejos() {
   }
 }
 
+// ===== DETECCIÓN DE PÉRDIDA DE DATOS (H-E1) =====
+/** H-E1 (lote r3): la condición lee el nombre REAL (`cfg.nombre`, vía el
+ * computed `nombreTienda`), no el campo legacy `cfg.nombreTienda` que
+ * nadie escribe y que dejaba el detector muerto. Solo se evalúa con la
+ * carga de inicio completa: con la carga fallida, las tablas vacías no
+ * dicen nada (podría ser solo un fallo de lectura) y el banner que toca
+ * es el de error de carga, no este. */
+function detectarPerdidaDatos() {
+  try {
+    const totalDatos = productosStore.productos.length + ventasStore.ventas.length + comprasStore.compras.length;
+    if (totalDatos === 0 && configStore.nombreTienda) {
+      console.warn('⚠ POSIBLE PERDIDA DE DATOS: app configurada pero base vacia');
+      setTimeout(() => {
+        alertaPerdidaDatos.value = true;
+      }, 1200);
+    }
+  } catch (e) {
+    console.warn('deteccion perdida', e);
+  }
+}
+
+// ===== RESTAURAR CARRITO =====
+/** Restaura el carrito persistido si los productos cargaron. Con la
+ * carga de inicio fallida (H-E2) los productos en memoria están vacíos
+ * y la validación borraría el carrito guardado: por eso solo se llama
+ * con la carga completa. */
+function restaurarCarrito() {
+  try {
+    const savedCarrito = localStorage.getItem('carritoPro');
+    if (savedCarrito) {
+      const parsed = JSON.parse(savedCarrito);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        const validos = parsed.filter((it) => {
+          if (!it || !it.productoId) return false;
+          const prod = productosStore.productos.find((x) => x.id === it.productoId && !x.archivado);
+          return !!prod && productosStore.stock(it.productoId) > 0;
+        });
+        if (validos.length > 0) {
+          ventasStore.carrito = validos;
+          toastMsg('Carrito restaurado (' + validos.length + ' item(s))');
+        } else {
+          localStorage.removeItem('carritoPro');
+        }
+      }
+    }
+  } catch (e) {
+    console.error('restaurar carrito', e);
+  }
+}
+
+// ===== REINTENTO DE CARGA DE INICIO (H-E2) =====
+const reintentandoCarga = ref(false);
+/** Reintenta la carga de inicio tras un fallo (botón del banner). Las
+ * tablas que sí cargaron no se re-leen (su `cargado` sigue en true) y
+ * solo las fallidas vuelven a intentarlo. Si la carga ya está completa,
+ * corre lo que el primer arranque saltó por el fallo (detección de
+ * pérdida de datos, carrito) y el banner desaparece solo. */
+async function reintentarCargaInicio() {
+  if (reintentandoCarga.value) return;
+  reintentandoCarga.value = true;
+  try {
+    const fallos = await cargarInicioStores();
+    if (fallos.length === 0) {
+      detectarPerdidaDatos();
+      restaurarCarrito();
+      toastMsg('Datos cargados', TOAST.OK);
+    }
+  } finally {
+    reintentandoCarga.value = false;
+  }
+}
+
 // ===== INICIALIZACIÓN =====
 async function inicializar() {
   const t0 = performance.now();
@@ -616,7 +732,13 @@ async function inicializar() {
     // Arranque perezoso (4.8): solo el conjunto que el Dashboard necesita
     // para sus totales. `arqueos` y `distribuciones` NO se cargan aquí:
     // Reportes y Socios las aseguran al entrar a la vista.
-    await cargarInicioStores();
+    // H-E2 (lote r3): cargarInicioStores NO lanza: devuelve las tablas
+    // que fallaron y las deja en `errorCargaInicio` (banner persistente
+    // con Reintentar en el template). Con la carga fallida no se puede
+    // distinguir «BD vacía» de «carga fallida»: la detección de pérdida
+    // de datos y la restauración del carrito se saltan hasta que la
+    // carga tenga éxito.
+    const fallosCarga = await cargarInicioStores();
 
     // LOTE UX-1 (E16): la búsqueda global indexa fiados, pero `fiados`
     // es perezosa (solo FiadosView la cargaba): sin esto el índice
@@ -639,41 +761,13 @@ async function inicializar() {
       Log.warn('App: reconciliador de cambios falló', e);
     }
 
-    // DETECCION DE PERDIDA DE DATOS
-    try {
-      const totalDatos = productosStore.productos.length + ventasStore.ventas.length + comprasStore.compras.length;
-      if (totalDatos === 0 && cfg.nombreTienda) {
-        console.warn('⚠ POSIBLE PERDIDA DE DATOS: app configurada pero base vacia');
-        setTimeout(() => {
-          alertaPerdidaDatos.value = true;
-        }, 1200);
-      }
-    } catch (e) {
-      console.warn('deteccion perdida', e);
-    }
+    // DETECCION DE PERDIDA DE DATOS (H-E1): solo con la carga completa
+    // (ver detectarPerdidaDatos).
+    if (fallosCarga.length === 0) detectarPerdidaDatos();
 
-    // Restaurar carrito persistido (por si cerro la app a media venta)
-    try {
-      const savedCarrito = localStorage.getItem('carritoPro');
-      if (savedCarrito) {
-        const parsed = JSON.parse(savedCarrito);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          const validos = parsed.filter((it) => {
-            if (!it || !it.productoId) return false;
-            const prod = productosStore.productos.find((x) => x.id === it.productoId && !x.archivado);
-            return !!prod && productosStore.stock(it.productoId) > 0;
-          });
-          if (validos.length > 0) {
-            ventasStore.carrito = validos;
-            toastMsg('Carrito restaurado (' + validos.length + ' item(s))');
-          } else {
-            localStorage.removeItem('carritoPro');
-          }
-        }
-      }
-    } catch (e) {
-      console.error('restaurar carrito', e);
-    }
+    // Restaurar carrito persistido (por si cerro la app a media venta):
+    // solo con la carga completa (ver restaurarCarrito).
+    if (fallosCarga.length === 0) restaurarCarrito();
 
     // Backup auto local al arrancar (si pasaron >2h)
     const b = await db.config.get('backupAuto');

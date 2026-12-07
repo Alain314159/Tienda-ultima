@@ -20,6 +20,7 @@ import { useLotesStore } from '../stores/useLotesStore';
 import { useClientesStore, superaLimiteCredito } from '../stores/useClientesStore';
 import { useRecibo } from './useRecibo';
 import { recargarStores, recargarStoresRefs } from '../stores/recarga';
+import { cargaInicioFallida } from '../stores/cargaInicio';
 import { useNotificacionesStore } from '../stores/useNotificacionesStore';
 import { nuevoFiado } from '../stores/useFiadosStore';
 import { DENOMINACIONES } from '../utils/billetes';
@@ -135,6 +136,16 @@ export function useCobro() {
   );
 
   function iniciarCobro() {
+    // H-E2 (lote r3): sin la carga de inicio, precios/stock en memoria
+    // serían ceros o parciales y el cobro vendería contra datos vacíos.
+    // Se bloquea hasta que la carga tenga éxito (banner con Reintentar).
+    if (cargaInicioFallida()) {
+      toastMsg(
+        'No se pudieron cargar los datos: reintenta la carga desde el aviso de arriba antes de cobrar.',
+        TOAST.BAD
+      );
+      return;
+    }
     disparadorCobro = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const inv = ventasStore.carrito.filter((it) => n(it.cant) <= 0);
     if (inv.length) return toastMsg('Todas las cantidades deben ser > 0', TOAST.BAD);
@@ -229,6 +240,14 @@ export function useCobro() {
     if (procesandoVenta.value) return;
     procesandoVenta.value = true;
     try {
+      // H-E2 (lote r3): defensa en profundidad — el modal pudo abrirse
+      // antes de que la carga fallara; el cobro nunca opera sobre datos
+      // en ceros. El catch muestra el toast y resetea el flag.
+      if (cargaInicioFallida()) {
+        throw new Error(
+          'No se pudieron cargar los datos: reintenta la carga desde el aviso de arriba antes de cobrar.'
+        );
+      }
       // Revalidación en el momento de cobrar (defensa en profundidad):
       // el blur del input puede no haber corrido (foco nunca tocado) y un
       // precio ∞ / negativo aquí corrompía la contabilidad

@@ -168,6 +168,7 @@ export const useProductosStore = defineStore('productos', () => {
       cargaProductos.marcarCargado();
     } catch (e) {
       console.error('Error cargando productos:', e);
+      throw e;
     }
   }
 

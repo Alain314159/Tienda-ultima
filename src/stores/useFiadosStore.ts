@@ -136,6 +136,7 @@ export const useFiadosStore = defineStore('fiados', () => {
       }
     } catch (e) {
       console.error('Error cargando fiados:', e);
+      throw e;
     }
   }
 

@@ -35,6 +35,8 @@ están en [PREGUNTAS-FRECUENTES.md](PREGUNTAS-FRECUENTES.md).
 | Olvidé la contraseña del respaldo cifrado | No se puede recuperar: el respaldo no se abre sin ella. Guarda la contraseña aparte del archivo. |
 | Olvidé el PIN | No hay recuperación: borra los datos locales (Ajustes → Borrar todos los datos) y restáuralos desde un respaldo. |
 | Aviso de días sin respaldo | Exporta un respaldo o sincroniza; el aviso desaparece. Detalle en [RESPALDOS.md](RESPALDOS.md). |
+| «No se pudieron cargar los datos» (aviso rojo con «Reintentar») | La base de datos no se pudo leer (falta de espacio, datos dañados o WebView sin permiso): los totales pueden estar en cero y el cobro y el arqueo quedan bloqueados. Toca «Reintentar»; si sigue fallando, libera espacio en el teléfono y vuelve a abrir la app. |
+| «Tus datos parecen haberse perdido» | La app está configurada pero la base de datos está vacía: restaura desde un backup («Restaurar backup local») o entra con Google y deja que la nube baje los datos. |
 | Desinstalé la app / borré los datos del navegador | Sin respaldo ni copia en la nube, los datos se pierden. Restaura desde el respaldo exportado o entra con Google y deja que la nube baje los datos. |
 
 ## Reportes y contabilidad

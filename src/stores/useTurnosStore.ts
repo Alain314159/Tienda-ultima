@@ -120,6 +120,7 @@ export const useTurnosStore = defineStore('turnos', () => {
       cargaTurnos.marcarCargado();
     } catch (e) {
       console.error('Error cargando turnos:', e);
+      throw e;
     }
   }
 

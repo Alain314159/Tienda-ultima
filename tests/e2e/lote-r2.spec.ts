@@ -104,8 +104,11 @@ test.describe('lote r2 — H-E4 en el navegador', () => {
     await page.locator('nav button:has-text("Ventas")').first().click();
     await expect(page.getByRole('heading', { name: 'Ventas', exact: true })).toBeVisible();
 
-    // El aviso de cuarentena (role=alert) con el conteo.
-    const aviso = page.getByRole('alert');
+    // El aviso de cuarentena (role=alert) con el conteo. Se acota por
+    // texto: la live region assertiva #anuncios-errores (A-M4, r13)
+    // también es role=alert y sin acotar el localizador es ambiguo
+    // (violación de strict mode).
+    const aviso = page.getByRole('alert').filter({ hasText: 'sin detalle de productos' });
     await expect(aviso).toBeVisible();
     await expect(aviso).toContainText('sin detalle de productos');
     await expect(aviso).toContainText('1 venta(s)');
@@ -150,10 +153,11 @@ test.describe('lote r2 — H-E4 en el navegador', () => {
     await sembrarVentas(page);
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.locator('nav button:has-text("Ventas")').first().click();
-    await expect(page.getByRole('alert')).toBeVisible();
+    await expect(page.getByRole('alert').filter({ hasText: 'sin detalle de productos' })).toBeVisible();
 
-    // Escaneo estricto acotado al aviso (pieza del lote r2).
-    const aviso = await new AxeBuilder({ page }).include('[role="alert"]').analyze();
+    // Escaneo estricto acotado al aviso (pieza del lote r2). Se acota
+    // por .card: #anuncios-errores (A-M4) también es role=alert.
+    const aviso = await new AxeBuilder({ page }).include('.card[role="alert"]').analyze();
     expect(aviso.violations).toEqual([]);
 
     // Escaneo de toda la vista: SOLO SE REGISTRA, no se exige cero

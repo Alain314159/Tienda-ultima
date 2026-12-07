@@ -204,6 +204,7 @@ export const useCapitalStore = defineStore('capital', () => {
       cargaCapital.marcarCargado();
     } catch (e) {
       console.error('Error cargando capital:', e);
+      throw e;
     }
   }
 
@@ -216,6 +217,7 @@ export const useCapitalStore = defineStore('capital', () => {
       cargaRetiros.marcarCargado();
     } catch (e) {
       console.error('Error cargando retiros:', e);
+      throw e;
     }
   }
 
@@ -228,6 +230,7 @@ export const useCapitalStore = defineStore('capital', () => {
       cargaSocios.marcarCargado();
     } catch (e) {
       console.error('Error cargando socios:', e);
+      throw e;
     }
   }
 
@@ -240,6 +243,7 @@ export const useCapitalStore = defineStore('capital', () => {
       cargaDistribuciones.marcarCargado();
     } catch (e) {
       console.error('Error cargando distribuciones:', e);
+      throw e;
     }
   }
 
