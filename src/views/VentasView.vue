@@ -6,7 +6,7 @@
     <PanelTurno v-if="cfg.modoEmpleado && cfg.turnosActivos" compact />
     <div class="card">
       <h2 class="card-title">
-        <icon name="cart" :size="18" :color="sec === 'ventas' ? '#2196F3' : mutColor"></icon> Nueva Venta
+        <icon name="cart" :size="18" :color="sec === 'ventas' ? '#2196F3' : mutColor"></icon> Nueva venta
       </h2>
       <div class="search">
         <label class="sr-only" for="busq-venta">Buscar producto por nombre o código</label>
@@ -37,7 +37,17 @@
             ×
           </button>
         </div>
-        <div v-if="listaVenta.length === 0" class="empty">Sin coincidencias (o sin stock)</div>
+        <!-- P20: «Sin coincidencias» (nada coincide con la búsqueda) no es
+             lo mismo que «Sin stock» (el producto existe pero no hay
+             existencias). E19: en ambos casos se puede crear el producto. -->
+        <div v-if="listaVenta.length === 0" class="empty">
+          {{ coincidenciasSinStock.length ? 'Sin stock' : 'Sin coincidencias' }}
+          <div style="margin-top: 0.6rem">
+            <button class="btn ghost" style="width: auto; margin: 0; padding: 0.6rem 1rem" @click="irAInventarioCrear">
+              Crear producto en Inventario
+            </button>
+          </div>
+        </div>
         <div
           v-for="p in ventasStore.listaVenta"
           :key="p.id"
@@ -59,7 +69,7 @@
         <div v-for="(it, i) in ventasStore.carrito" :key="i" class="cart-item">
           <div class="cart-top">
             <div class="nm">{{ it.nombre }}</div>
-            <button class="del-btn" @click="quitarDelCarrito(i, it)" @click.stop aria-label="Quitar">
+            <button class="del-btn" @click="quitarDelCarrito(i)" @click.stop aria-label="Quitar">
               <icon name="x" :size="14" color="#fff"></icon>
             </button>
           </div>
@@ -119,7 +129,7 @@
           <span>Gan. {{ fmt(ventasStore.gananciaCarrito) }}</span>
         </div>
         <button class="btn ok" @click="iniciarCobro()" :disabled="procesandoVenta">
-          {{ procesandoVenta ? 'Procesando...' : 'Cobrar Venta' }}
+          {{ procesandoVenta ? 'Procesando...' : 'Cobrar venta' }}
         </button>
         <button class="btn ghost" @click="limpiarCarritoConfirmado()">
           <icon name="trash" :size="14" :color="mutColor"></icon> Limpiar carrito
@@ -137,7 +147,7 @@
     <!-- Historial: en modo empleado el empleado solo vende, no consulta el historial. -->
     <div v-if="!cfg.modoEmpleado" class="card">
       <h2 class="card-title">
-        <icon name="list" :size="18" :color="sec === 'ventas' ? '#2196F3' : mutColor"></icon> Historial de Ventas
+        <icon name="list" :size="18" :color="sec === 'ventas' ? '#2196F3' : mutColor"></icon> Historial de ventas
       </h2>
       <div class="search">
         <label class="sr-only" for="busq-hist-ventas">Buscar en el historial de ventas</label>
@@ -150,12 +160,18 @@
           autocapitalize="sentences"
         />
       </div>
-      <div v-if="ventasFiltradas.length === 0" class="empty">Sin ventas</div>
+      <div v-if="ventasFiltradas.length === 0" class="empty">
+        {{
+          busqHist.trim()
+            ? 'Sin coincidencias en el historial.'
+            : 'Aún no hay ventas. Registra la primera desde el buscador de arriba.'
+        }}
+      </div>
 
       <div v-if="ventasPorPeriodo.actual.length" class="hist-grupo">
         <div class="hist-head">
           <span class="badge ok">ACTUAL</span>
-          <span class="hist-titulo">Periodo actual</span>
+          <span class="hist-titulo">Período actual</span>
           <span class="hist-count">{{ ventasPorPeriodo.actual.length }}</span>
         </div>
         <div
@@ -344,7 +360,7 @@
         @keydown="atraparTabCobro"
       >
         <div class="cobro-scroll">
-          <div class="modal-title"><icon name="check" :size="20"></icon> Cobrar Venta</div>
+          <div class="modal-title"><icon name="check" :size="20"></icon> Cobrar venta</div>
           <div class="cobro-modal">Total a Pagar: {{ fmt(cobroModal.total) }}</div>
 
           <!-- Método de pago (P0-2+3): solo el efectivo entra a caja.
@@ -513,6 +529,7 @@
 
 <script setup lang="ts">
 import { ref, computed, nextTick, onMounted, watch } from 'vue';
+import { useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';
 import { n } from '../utils/numero';
 import { fmt, fmtCant, fmtFH } from '../utils/formato';
@@ -593,6 +610,42 @@ const histAbierto = (id: string) => hist.abierto(id);
 // ===== CARRITO =====
 const buscadorVentaRef = ref<HTMLInputElement | null>(null);
 
+// E19: sin router (tests que montan la vista suelta) el botón de crear
+// no navega; el patrón es el mismo try/catch que CajaView (?abrir=).
+let router: ReturnType<typeof useRouter> | null = null;
+try {
+  router = useRouter();
+} catch {
+  router = null;
+}
+
+/**
+ * P20: productos que coinciden con la búsqueda pero NO tienen stock
+ * (listaVenta los excluye). Si la lista está vacía y hay coincidencias
+ * sin stock, el vacío es «Sin stock»; si no hay ni eso, es
+ * «Sin coincidencias».
+ */
+const coincidenciasSinStock = computed(() => {
+  const q = (busqVenta.value || '').toLowerCase().trim();
+  return productosStore.prodsActivos.filter((p) => {
+    if ((stock(p.id) || 0) > 0) return false;
+    if (!q) return true;
+    return (
+      (p.nombre || '').toLowerCase().includes(q) ||
+      String(p.codigo ?? '')
+        .toLowerCase()
+        .includes(q)
+    );
+  });
+});
+
+/** E19: el vacío de búsqueda lleva a Inventario con el formulario de
+ *  crear producto y el nombre buscado ya escrito. */
+function irAInventarioCrear() {
+  if (!router) return;
+  router.push({ name: 'inventario', query: { crear: '1', nombre: busqVenta.value || '' } });
+}
+
 /**
  * Añade un producto y CIERRA el buscador (petición del usuario 2026-12-01):
  * al seleccionar, el store limpia el texto y colapsa el desplegable; aquí
@@ -624,15 +677,11 @@ function agregarPrimero() {
   if (listaVenta.value.length > 0) void agregarAlCarrito(listaVenta.value[0]);
 }
 
-/** Quitar una línea del carrito pide confirmación (MEJORAS 2.3). */
-function quitarDelCarrito(i: number, it: ItemCarrito) {
-  ui.confirmar({
-    titulo: 'Quitar del carrito',
-    msg: `¿Quitar "${it.nombre}" (${fmtCant(it.cant)} × ${fmt(it.precio)}) del carrito?`,
-    onOk: () => {
-      ventasStore.carrito.splice(i, 1);
-    },
-  });
+/** P20: quitar UNA línea ya no pide confirmación (solo «Limpiar
+ *  carrito» la pide). Quitar una línea es reversible en un toque
+ *  (se vuelve a agregar desde el buscador); vaciar el carrito no. */
+function quitarDelCarrito(i: number) {
+  ventasStore.carrito.splice(i, 1);
 }
 
 /**
