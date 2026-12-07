@@ -7,7 +7,8 @@
  * (antes 3 s, lo mismo que un aviso de éxito) — y los avisos 5 s.
  * El contenedor de vue-sonner ya anuncia los toasts con
  * aria-live="polite" (Toaster.vue de la librería), así que TalkBack los
- * lee sin añadir nada en App.vue.
+ * lee sin añadir nada en App.vue. Los errores, además, se escriben en
+ * la live region assertiva propia `#anuncios-errores` (A-M4).
  */
 import { toast } from 'vue-sonner';
 import { vib } from '../utils/formato';
@@ -15,6 +16,31 @@ import { TOAST } from '../constants';
 
 /** Duración mínima de lectura por tipo (ms). */
 export const DURACION_TOAST = { ok: 3000, warn: 5000, bad: 6000 } as const;
+
+/**
+ * Escribe un error crítico en la live region assertiva propia
+ * (`#anuncios-errores`, montada en App.vue). A-M4: el Toaster de
+ * vue-sonner anuncia con `aria-live="polite"`, así que un error grave
+ * podía quedar tapado por otros anuncios; aquí se anuncia de forma
+ * assertiva. Si el toast lleva acción, se anuncia su etiqueta y el
+ * atajo Alt+T de vue-sonner, que es la única vía de teclado para
+ * alcanzarla (la acción también se ve como botón en el propio toast).
+ * No hace nada si la región no está montada (p. ej. en tests que no
+ * montan App.vue). Se limpia y se reescribe con un pequeño retardo
+ * para que el lector vuelva a anunciar el mensaje aunque se repita.
+ * @param {string} msg texto del error
+ * @param {string} [accionTxt] etiqueta de la acción del toast, si la hay
+ */
+export function anunciarErrorCritico(msg: string, accionTxt = '') {
+  if (typeof document === 'undefined') return;
+  const region = document.getElementById('anuncios-errores');
+  if (!region) return;
+  const texto = accionTxt ? `${msg} Acción disponible: ${accionTxt}. Atajo de teclado: Alt+T.` : msg;
+  region.textContent = '';
+  window.setTimeout(() => {
+    region.textContent = texto;
+  }, 50);
+}
 
 /**
  * Muestra un toast.
@@ -39,4 +65,6 @@ export function toastMsg(
   };
   if (accionTxt && accionFn) opts.action = { label: accionTxt, onClick: () => accionFn() };
   toast[tipo](msg, opts);
+  // A-M4: los errores también se anuncian de forma assertiva.
+  if (tipo === 'error') anunciarErrorCritico(msg, accionTxt);
 }
