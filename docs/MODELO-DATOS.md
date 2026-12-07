@@ -2,7 +2,7 @@
 
 > **Lector:** quien mantiene la app o su asistente de IA.
 > **Tipo:** referencia · **Versión de la app:** la vigente en `package.json` ·
-> **Última revisión:** 2026-12-06 · **Estado:** vigente
+> **Última revisión:** 2026-12-07 · **Estado:** vigente
 
 Este es el **único** documento canónico del esquema de la base de datos.
 `DESARROLLO.md` y `SINCRONIZACION.md` enlazan aquí; no re-describen las
@@ -12,9 +12,9 @@ tablas. La fuente de verdad en código es `src/db.ts`
 ## Base de datos
 
 - **Nombre:** `TiendaProDB` (IndexedDB vía Dexie 4).
-- **Versión vigente:** **15**.
-- **Tablas:** **27** (24 de datos + `cambios`, `descartes` y `syncMeta`
-  de sincronización, contadas dentro de las 27).
+- **Versión vigente:** **16**.
+- **Tablas:** **28** (25 de datos + `cambios`, `descartes` y `syncMeta`
+  de sincronización, contadas dentro de las 28).
 
 La primera columna de cada esquema Dexie es la clave primaria (`keyPath`).
 `++id` es clave autoincremental. Los corchetes (`[a+b]`) son índices
@@ -47,6 +47,7 @@ compuestos.
 | `dispositivos` | `id, rol, empleadoId, ultimaVezVisto` | Teléfonos de la tienda (v15): nombre que le puso el jefe («Teléfono de Ana»), rol jefe/empleado, empleado ligado, última vez visto y versión de la app. El `id` es la marca de dispositivo de `sync/seguimiento.ts` (la misma que ya usan `cambios` y `FilaRemota`). SÍ se sincroniza |
 | `miembros` | `id, empleadoId, authUserId` | Membresía local del empleado en la tienda (v15): empleado, id de cuenta Supabase (`authUserId`, null si sin cuenta), rol empleado, activo, fecha de alta. Espejo local de `miembros_tienda` del servidor (Lote A3). SÍ se sincroniza |
 | `avisos` | `id, destinatarioEmpleadoId, fecha` | Avisos de una vía del jefe al empleado (v15): texto, destinatario, leído (con acuse `leidoEn`) y fecha. SÍ se sincroniza (D7) |
+| `devoluciones` | `id, ventaId, fecha, [ventaId+fecha]` | Devoluciones de cliente (v16): quién, qué, cuánto y por qué (motivo obligatorio); el dinero sale de la caja por su movCaja espejo y el Libro Diario revierte el ingreso y el costo; las devoluciones NO se sincronizan (la venta sí viaja con su `estadoDevolucion`) |
 | `config` | `key` | Configuración (clave/valor) |
 | `cambios` | `++id, tabla, registroId, [tabla+registroId], ts, propagar` | Registro de cambios para sync (cursor `++id`) |
 | `descartes` | `++id, tabla, registroId, ts` | Versiones locales que perdieron un conflicto |
@@ -71,6 +72,7 @@ compuestos.
 | v13 | Agrega `fiados` (ventas a crédito / por cobrar). Nada más cambia. |
 | v14 | Agrega `clientes` (directorio de deudores) y el índice `clienteId` en `fiados`. Nada más cambia. |
 | v15 | Agrega `empleados`, `dispositivos`, `miembros` y `avisos` (sistema de cuentas / equipo, Lote A1a). Las 4 SÍ se sincronizan. Nada más cambia. |
+| v16 | Agrega `devoluciones` (devoluciones de cliente: venta, ítems, monto, costo, motivo y quién la registró). Nada más cambia. |
 
 Regla de compatibilidad: añadir una tabla o un índice es compatible hacia
 atrás (MINOR). Quitar o cambiar el significado de un campo, o romper la

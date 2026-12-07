@@ -21,6 +21,7 @@ import type {
   Turno,
   Fiado,
   Cliente,
+  Devolucion,
 } from './types';
 import type { Cambio, Descarte, RegistroSync } from './sync/tipos';
 import type { Empleado, DispositivoEquipo, Miembro, Aviso } from './types/empleado';
@@ -48,9 +49,10 @@ export interface RegistroConfig {
  * v1→v10 deben seguir siendo las mismas, la v11 solo añade
  * `tgQueue: null` (borra el store), la v12 solo añade la tabla
  * `turnos`, la v13 solo añade la tabla `fiados`, la v14 solo añade la
- * tabla `clientes` (y el índice `clienteId` en fiados) y la v15 solo
+ * tabla `clientes` (y el índice `clienteId` en fiados), la v15 solo
  * añade las tablas `empleados`, `dispositivos`, `miembros` y `avisos`
- * (sistema de cuentas / equipo, Lote A1a). Lo verifica
+ * (sistema de cuentas / equipo, Lote A1a) y la v16 solo añade la tabla
+ * `devoluciones`. Lo verifica
  * tests/db-esquema.test.js, que compara cada versión contra el esquema
  * literal que había antes de la composición.
  */
@@ -237,6 +239,21 @@ const ESQUEMA_V15: EsquemaDexie = {
   avisos: 'id, destinatarioEmpleadoId, fecha',
 };
 
+/**
+ * Versión 16: agrega la tabla de devoluciones (falta #1 del segundo
+ * informe de mercado, lote N3). Nada más cambia: el resto del esquema
+ * es idéntico al de la v15. El índice compuesto [ventaId+fecha] alimenta
+ * el historial de devoluciones de una venta. Las devoluciones NO se
+ * sincronizan (como los clientes): son locales a este teléfono; la
+ * venta SÍ viaja con su `estadoDevolucion` y el movCaja de salida
+ * también viaja (ver Devolucion en types/index.ts).
+ */
+const ESQUEMA_V16: EsquemaDexie = {
+  ...ESQUEMA_V15,
+  devoluciones: 'id, ventaId, fecha, [ventaId+fecha]',
+};
+};
+
 /** Esquema efectivo por versión (exportado para tests/db-esquema.test.js). */
 export const ESQUEMAS_POR_VERSION: Record<number, EsquemaDexie> = {
   1: ESQUEMA_V1,
@@ -254,6 +271,7 @@ export const ESQUEMAS_POR_VERSION: Record<number, EsquemaDexie> = {
   13: ESQUEMA_V13,
   14: ESQUEMA_V14,
   15: ESQUEMA_V15,
+  16: ESQUEMA_V16,
 };
 
 export class TiendaProDB extends Dexie {
@@ -280,6 +298,7 @@ export class TiendaProDB extends Dexie {
   dispositivos!: Table<DispositivoEquipo, string>;
   miembros!: Table<Miembro, string>;
   avisos!: Table<Aviso, string>;
+  devoluciones!: Table<Devolucion, string>;
   config!: Table<RegistroConfig, string>;
   cambios!: Table<Cambio, number>;
   descartes!: Table<Descarte, number>;

@@ -17,3 +17,4 @@ anterior pasa a `Sustituido por ADR-NNNN`, con su cuerpo intacto.
 | [0004](0004-sync-supabase-wifi.md) | Sincronización propia: Supabase + WiFi, gana el más nuevo | Aceptado | 2026-11-27 |
 | [0005](0005-eliminar-telegram.md) | Eliminar Telegram por completo | Aceptado | 2026-11-27 |
 | [0006](0006-no-ipv-onat.md) | No añadir IPV/ONAT a la app | Aceptado | 2026-11-28 |
+| [0007](0007-devoluciones-solo-jefe.md) | Devoluciones de cliente — solo el jefe | Aceptado | 2026-12-07 |

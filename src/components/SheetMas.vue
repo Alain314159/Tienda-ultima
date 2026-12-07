@@ -15,6 +15,10 @@
         <button class="sheet-btn" :class="{ activo: sec === 'reposicion' }" @click="$emit('ir', 'reposicion')">
           <icon name="package" :size="22"></icon>Reposición
         </button>
+        <button class="sheet-btn" :class="{ activo: sec === 'devoluciones' }" @click="$emit('ir', 'devoluciones')">
+          <icon name="refresh" :size="22"></icon>Devoluciones
+        </button>
+        </button>
       </div>
 
       <!-- HITO 3: Gastos ya no tiene entrada propia (vive en Caja) y

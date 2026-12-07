@@ -34,6 +34,7 @@ import type {
   Asiento,
   RefTipoAsiento,
   Fiado,
+  Devolucion,
 } from '../types';
 import { metodoPagoDeVenta, itemsVenta } from '../types';
 import { n, m } from '../utils/numero';
@@ -100,6 +101,10 @@ export interface DatosLibro {
   /** Fiados: sus abonos generan asientos (debe Caja, haber Por cobrar);
    * la venta fiada ya se contabiliza en (4) vía cuentaDebeVenta. */
   fiados?: Fiado[];
+  /** Devoluciones (#1, mercado 2): revierten el ingreso y el costo de
+   * la venta (10). Su movCaja espejo (la salida de caja) se salta en
+   * (7), igual que el del gasto y el del abono. */
+  devoluciones?: Devolucion[];
 }
 
 /** Genera todos los asientos a partir del snapshot. Función pura.
@@ -255,19 +260,33 @@ export function generarAsientos(d: DatosLibro, opts?: { fechaRef?: string }): As
   //    en caja): su asiento propio es (9) y el espejo aquí se salta, igual
   //    que el del gasto — sin esto cada abono se contaba DOS veces en caja
   //    (una como abono y otra como "ajuste de caja").
+  //    Las devoluciones TAMBIÉN tienen su espejo en movCaja (la salida de
+  //    caja): su asiento propio es (10) y el espejo aquí se salta, igual
+  //    que los dos anteriores — sin esto cada devolución restaba DOS veces
+  //    de la caja del libro (una como devolución y otra como ajuste).
   //    Fallback por concepto: los respaldos de versiones anteriores a la
   //    migración traían gastos CON su movCaja espejo PERO sin el enlace movId
   //    — sin este fallback cada gasto viejo restaba DOS veces de la caja del
   //    libro (una en (5) y otra aquí como "ajuste de caja"). Ningún flujo
   //    actual crea movCaja con concepto libre (solo gastos y arqueos), así
   //    que el prefijo 'Gasto: ' es un identificador seguro del espejo.
+  //    Igual para 'Devolución: ': el espejo de una devolución vieja sin
+  //    movId enlazado tampoco se cuenta dos veces.
   const movIdsDeGastos = new Set(d.gastos.map((g) => g.movId).filter(Boolean) as string[]);
   const movIdsDeAbonos = new Set(
     (d.fiados || []).flatMap((f) => (f.abonos || []).map((a) => a.movId).filter(Boolean) as string[])
   );
+  const movIdsDeDevoluciones = new Set((d.devoluciones || []).map((x) => x.movId).filter(Boolean) as string[]);
   for (const mov of d.movCaja) {
-    if (movIdsDeGastos.has(mov.id) || movIdsDeAbonos.has(mov.id) || n(mov.monto) <= 0) continue;
+    if (
+      movIdsDeGastos.has(mov.id) ||
+      movIdsDeAbonos.has(mov.id) ||
+      movIdsDeDevoluciones.has(mov.id) ||
+      n(mov.monto) <= 0
+    )
+      continue;
     if ((mov.concepto || '').startsWith('Gasto: ')) continue; // espejo viejo sin enlace movId
+    if ((mov.concepto || '').startsWith('Devolución: ')) continue; // espejo viejo sin enlace movId
     const ingreso = mov.tipo === 'ingreso';
     out.push({
       id: 'ajusteCaja:' + mov.id,
@@ -332,6 +351,40 @@ export function generarAsientos(d: DatosLibro, opts?: { fechaRef?: string }): As
         cuentaDebe: CUENTAS.CAJA,
         cuentaHaber: CUENTAS.POR_COBRAR,
         monto: m(n(ab.monto)),
+      });
+    }
+  }
+
+  // 10) Devoluciones (#1, mercado 2): el cliente trae el producto y se
+  //     le devuelve el dinero. Es la reversión EXACTA de la venta (4):
+  //     el ingreso se revierte (debe Ingresos, haber Caja) y el costo
+  //     también (debe Inventario, haber Costo de ventas). La venta
+  //     original sigue con su total y sus asientos: la devolución es
+  //     un hecho posterior con sus propios asientos, no un borrado.
+  //     Solo se devuelven ventas en efectivo (el servicio lo garantiza):
+  //     el dinero que sale es de caja. El movCaja espejo se salta en (7).
+  for (const dev of d.devoluciones || []) {
+    if (n(dev.monto) <= 0) continue;
+    out.push({
+      id: 'devolucion:' + dev.id,
+      fecha: dev.fecha,
+      refTipo: 'devolucion',
+      refId: dev.id,
+      concepto: 'Devolución: ' + (dev.motivo || 'sin motivo'),
+      cuentaDebe: CUENTAS.INGRESOS,
+      cuentaHaber: CUENTAS.CAJA,
+      monto: m(n(dev.monto)),
+    });
+    if (n(dev.costoDevuelto) > 0) {
+      out.push({
+        id: 'devolucionCosto:' + dev.id,
+        fecha: dev.fecha,
+        refTipo: 'devolucion',
+        refId: dev.id,
+        concepto: 'Costo devuelto al inventario: ' + (dev.motivo || 'sin motivo'),
+        cuentaDebe: CUENTAS.INVENTARIO,
+        cuentaHaber: CUENTAS.COSTO,
+        monto: m(n(dev.costoDevuelto)),
       });
     }
   }
@@ -456,7 +509,7 @@ export const statsRegeneracion = { incremental: 0, completa: 0, fallback: 0 };
 /** Regenera la tabla asientos en IndexedDB a partir del estado actual.
  * @returns número de asientos escritos */
 export async function regenerarAsientos(): Promise<number> {
-  const [ventas, compras, gastos, capital, retiros, movCaja, ajustes, lotes, socios, fiados, cfgRow] =
+  const [ventas, compras, gastos, capital, retiros, movCaja, ajustes, lotes, socios, fiados, devoluciones, cfgRow] =
     await Promise.all([
       db.ventas.toArray(),
       db.compras.toArray(),
@@ -468,6 +521,7 @@ export async function regenerarAsientos(): Promise<number> {
       db.lotes.toArray(),
       db.socios.toArray(),
       db.fiados.toArray(),
+      db.devoluciones.toArray(),
       db.config.get('cfg'),
     ]);
 
@@ -483,6 +537,7 @@ export async function regenerarAsientos(): Promise<number> {
     lotes,
     socios,
     fiados,
+    devoluciones,
   });
 
   await db.transaction('rw', db.asientos, async () => {
@@ -527,6 +582,7 @@ export type TablaFuenteLibro =
   | 'lotes'
   | 'socios'
   | 'fiados'
+  | 'devoluciones'
   | 'cfg';
 
 const TABLAS_FUENTE_LIBRO: ReadonlySet<string> = new Set([
@@ -540,6 +596,7 @@ const TABLAS_FUENTE_LIBRO: ReadonlySet<string> = new Set([
   'lotes',
   'socios',
   'fiados',
+  'devoluciones',
   'cfg',
 ]);
 
@@ -570,6 +627,7 @@ function snapshotVacio(capitalInicial: number | string): DatosLibro {
     lotes: [],
     socios: [],
     fiados: [],
+    devoluciones: [],
   };
 }
 
@@ -625,6 +683,7 @@ async function regenerarPorRefsTx(refs: RefAfectado[]): Promise<number | null> {
       db.lotes,
       db.socios,
       db.fiados,
+      db.devoluciones,
       db.config,
     ],
     async () => {
@@ -661,6 +720,13 @@ async function regenerarPorRefsTx(refs: RefAfectado[]): Promise<number | null> {
         if (r.tabla !== 'fiados') continue;
         const f = fila<Fiado>('fiados', r.id);
         for (const ab of f?.abonos || []) if (ab.movId) espejosAbonoDelLote.add(ab.movId);
+      }
+      // movIds de devoluciones presentes en este lote (mismo espejo).
+      const espejosDevolucionDelLote = new Set<string>();
+      for (const r of lista) {
+        if (r.tabla !== 'devoluciones') continue;
+        const movId = fila<Devolucion>('devoluciones', r.id)?.movId;
+        if (movId) espejosDevolucionDelLote.add(movId);
       }
 
       // --- 2. Fecha de referencia global + capital inicial (siempre: un
@@ -740,11 +806,15 @@ async function regenerarPorRefsTx(refs: RefAfectado[]): Promise<number | null> {
               // movId; la tabla es pequeña y solo se escanea para este ref).
               // Igual para el abono de un fiado: su espejo nunca tiene
               // asiento de ajuste de caja (su asiento propio es (9)).
+              // Igual para la devolución: su espejo nunca tiene asiento
+              // de ajuste de caja (su asiento propio es (10)).
               const espejo =
                 espejosDelLote.has(r.id) ||
                 espejosAbonoDelLote.has(r.id) ||
+                espejosDevolucionDelLote.has(r.id) ||
                 (await db.gastos.filter((x) => x.movId === r.id).first()) !== undefined ||
-                (await db.fiados.filter((x) => (x.abonos || []).some((a) => a.movId === r.id)).first()) !== undefined;
+                (await db.fiados.filter((x) => (x.abonos || []).some((a) => a.movId === r.id)).first()) !== undefined ||
+                (await db.devoluciones.filter((x) => x.movId === r.id).first()) !== undefined;
               if (!espejo) poner(generar({ ...snapshotVacio(0), movCaja: [mov] }));
             }
             break;
@@ -757,6 +827,17 @@ async function regenerarPorRefsTx(refs: RefAfectado[]): Promise<number | null> {
             if (!f) return null;
             for (const ab of f.abonos || []) idsBorrar.add('abonoFiado:' + r.id + ':' + ab.id);
             poner(generar({ ...snapshotVacio(0), fiados: [f] }));
+            break;
+          }
+          case 'devoluciones': {
+            const dev = fila<Devolucion>('devoluciones', r.id);
+            idsBorrar.add('devolucion:' + r.id);
+            idsBorrar.add('devolucionCosto:' + r.id);
+            // Devolución borrada: su movCaja espejo dejaría de serlo y
+            // solo la completa sabe si debe reaparecer como ajuste de
+            // caja (mismo criterio que el fiado sin abonos).
+            if (!dev) return null;
+            poner(generar({ ...snapshotVacio(0), devoluciones: [dev] }));
             break;
           }
           case 'ajustes': {

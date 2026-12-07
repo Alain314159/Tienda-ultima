@@ -73,6 +73,13 @@ export interface ItemVenta {
   anulado?: boolean;
   /** Venta rápida (#9): línea sin producto en el catálogo. */
   ventaRapida?: boolean;
+  /**
+   * Devoluciones (#1, mercado 2): unidades de este ítem ya devueltas
+   * por el cliente (suma de todas las devoluciones de la venta). Lo
+   * que aún se puede devolver es `cantidad − cantidadDevuelta`
+   * (los anulados no cuentan: su stock ya se restauró al anular).
+   */
+  cantidadDevuelta?: number;
 }
 
 /**
@@ -127,6 +134,72 @@ export interface Venta {
    */
   motivoAnulacion?: string;
   metodoPago?: MetodoPagoVenta;
+  /**
+   * Devoluciones (#1, mercado 2): estado de la venta según lo devuelto.
+   * 'parcial' = algún ítem (o parte de uno) ya volvió; 'total' = todo lo
+   * vendible volvió. Ausente = nada devuelto. El total y la ganancia de
+   * la venta NO cambian: la devolución es un hecho posterior con su
+   * propio registro (ver Devolucion) y sus propios asientos en el libro
+   * diario, que revierten el ingreso y el costo.
+   */
+  estadoDevolucion?: 'parcial' | 'total';
+}
+
+/**
+ * Una línea devuelta dentro de una devolución: qué producto, cuántas
+ * unidades, a qué precio y con qué costo (para revertir el COGS).
+ */
+export interface ItemDevolucion {
+  /** Índice del ítem dentro de venta.items (estable: los ítems no se reordenan). */
+  itemIndex: number;
+  productoId: string;
+  nombre: string;
+  cantidad: number;
+  /** Precio unitario al que se vendió (lo que se le devuelve al cliente). */
+  precio: number;
+  /** Costo unitario de lo devuelto (lo que vuelve al inventario). */
+  costo: number;
+}
+
+/**
+ * Devolución de cliente (#1, mercado 2): el cliente trae un producto
+ * de vuelta días después de comprarlo y se le devuelve el dinero.
+ *
+ * NO es una anulación: anular borra una venta que nunca debió cobrarse
+ * (con PIN, en el momento); devolver es un hecho posterior, con el
+ * producto físico de vuelta en el estante y el dinero de vuelta en la
+ * mano del cliente. Por eso la venta NO se marca anulada ni cambia su
+ * total: queda con `estadoDevolucion` ('parcial'/'total') y la
+ * devolución tiene su propio registro, su movCaja de salida y sus
+ * asientos en el libro diario.
+ *
+ * DECISIÓN (2026-12-07, lote N3): por defecto SOLO EL JEFE puede hacer
+ * devoluciones. Con empleados, la devolución es el hueco por donde se
+ * pierde dinero y stock, así que cada devolución queda registrada con
+ * quién (`realizadoPor`), qué, cuánto y por qué (`motivo`). Si Alain
+ * dice otra cosa, se cambia aquí y en DevolucionesView (el guard del
+ * router ya bloquea la ruta en modo empleado). Las devoluciones NO se
+ * sincronizan (como los clientes): son locales a este teléfono; la
+ * venta SÍ viaja con su `estadoDevolucion`, y el movCaja de salida
+ * también viaja, así que el saldo de caja cuadra en todos lados.
+ */
+export interface Devolucion {
+  id: string;
+  /** Venta de la que viene lo devuelto. */
+  ventaId: string;
+  /** Momento de la devolución (ISO). */
+  fecha: string;
+  items: ItemDevolucion[];
+  /** Dinero devuelto al cliente (suma de precio × cantidad). */
+  monto: number;
+  /** Costo de lo devuelto (suma de costo × cantidad): lo que vuelve al inventario. */
+  costoDevuelto: number;
+  /** Motivo de la devolución, escrito por quien la registra (obligatorio). */
+  motivo: string;
+  /** Quién registró la devolución ('jefe' por defecto; ver DECISIÓN arriba). */
+  realizadoPor: string;
+  /** Id del movCaja espejo (egreso en caja). Sin él el dinero no salió de caja. */
+  movId?: string | null;
 }
 
 /** Un producto entre los más vendidos, con sus cifras del período. */
@@ -311,7 +384,8 @@ export type RefTipoAsiento =
   | 'ajusteCaja'
   | 'merma'
   | 'sobrante'
-  | 'abonoFiado';
+  | 'abonoFiado'
+  | 'devolucion';
 
 /** Partida del libro diario: cargo a cuentaDebe y abono a cuentaHaber. */
 export interface Asiento {
@@ -328,6 +402,14 @@ export interface Asiento {
 export interface Arqueo {
   id: string;
   fecha: string;
+  /**
+   * Conteo de billetes por denominación (#9, mercado 2): cuántos
+   * billetes/monedas de cada valor se contaron en el arqueo. El total
+   * contado es la suma y se guarda en `cajaFisica`; el desglose queda
+   * para auditar el arqueo después. Ausente = arqueo con el total
+   * escrito a mano (como antes).
+   */
+  billetes?: Record<number, number>;
   [key: string]: unknown;
 }
 
@@ -537,6 +619,7 @@ export interface Respaldo {
   turnos?: Turno[];
   fiados?: Fiado[];
   clientes?: Cliente[];
+  devoluciones?: Devolucion[];
   cifrado?: boolean;
   salt?: string;
   iv?: string;

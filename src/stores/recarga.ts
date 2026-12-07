@@ -24,6 +24,7 @@
  *   `fiados` igual (solo FiadosView y el aviso de vencido).
  *   `asientos` tampoco se carga al arrancar: ResumenesView ya lo leía en su
  *   `onMounted`, y sigue igual.
+ *   `devoluciones` igual (solo DevolucionesView, #1 mercado 2).
  */
 import { useVentasStore } from './useVentasStore';
 import { useLotesStore } from './useLotesStore';
@@ -37,6 +38,7 @@ import { useCierresStore } from './useCierresStore';
 import { useTurnosStore } from './useTurnosStore';
 import { useFiadosStore } from './useFiadosStore';
 import { useClientesStore } from './useClientesStore';
+import { useDevolucionesStore } from './useDevolucionesStore';
 import { useConfigStore } from './useConfigStore';
 import { regenerarAsientos, regenerarAsientosPorRefs } from '../services/libroDiario';
 import type { RefAfectado } from '../services/libroDiario';
@@ -44,7 +46,7 @@ import type { RefAfectado } from '../services/libroDiario';
 /**
  * Recarga solo los stores cuyas tablas cambiaron.
  * @param {...string} tables nombres de tabla: ventas, lotes, compras, productos,
- *   ajustes, cierres, capital, socios, distribuciones, retiros, gastos, movCaja, arqueos, turnos, fiados, clientes
+ *   ajustes, cierres, capital, socios, distribuciones, retiros, gastos, movCaja, arqueos, turnos, fiados, clientes, devoluciones
  */
 export async function recargarStores(...tables: string[]) {
   const map: Record<string, () => Promise<void>> = {
@@ -64,6 +66,7 @@ export async function recargarStores(...tables: string[]) {
     turnos: () => useTurnosStore().cargarTurnos(),
     fiados: () => useFiadosStore().cargarFiados(),
     clientes: () => useClientesStore().cargarClientes(),
+    devoluciones: () => useDevolucionesStore().cargarDevoluciones(),
     // El libro diario se reconstruye completo desde las tablas fuente
     // (red de seguridad). Quien conoce el ref que cambió usa
     // recargarStoresRefs() y regenera solo sus asientos (P2-B, 4.4).
@@ -102,6 +105,7 @@ export function recargarTodoStores() {
     'turnos',
     'fiados',
     'clientes',
+    'devoluciones',
     'asientos'
   );
 }
@@ -133,6 +137,7 @@ export async function asegurarStores(...tables: string[]) {
     turnos: () => useTurnosStore().asegurarTurnos(),
     fiados: () => useFiadosStore().asegurarFiados(),
     clientes: () => useClientesStore().asegurarClientes(),
+    devoluciones: () => useDevolucionesStore().asegurarDevoluciones(),
     // El libro diario se reconstruye completo desde las tablas fuente
     // (red de seguridad al entrar a la vista; la vía con refs es
     // recargarStoresRefs(), P2-B 4.4).
