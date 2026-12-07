@@ -6,7 +6,7 @@
  * - abonar parcial: la caja sube el abono, el saldo baja, el libro
  *   debita Caja y acredita Por cobrar (sin duplicar el espejo de caja).
  * - saldar: estado pagado y caja completa.
- * - abono mayor que el saldo: rechazado en voz alta.
+ * - abono mayor que el saldo: se limita al saldo (P11) y salda el fiado.
  * - fiado vencido: aparece en la lista de vencidos y en el recordatorio.
  * - venta fiada se sincroniza: deja su entrada en `cambios`.
  * - respaldo/export incluye fiados (y la validación los comprueba).
@@ -265,19 +265,26 @@ describe('abonos', () => {
     expect(bg.cuadra).toBe(true);
   });
 
-  it('abono mayor que el saldo: rechazado, sin tocar caja ni fiado', async () => {
+  it('abono mayor que el saldo: se limita al saldo (P11), sin registrar de más en caja', async () => {
     const { fiado } = await venderFiado();
     const store = useFiadosStore();
 
-    await expect(store.registrarAbono(fiado.id, 31)).rejects.toThrow(/mayor que el saldo/);
+    // Antes (P11): se rechazaba. Ahora se limita al saldo y salda el fiado.
+    const actualizado = await store.registrarAbono(fiado.id, 31);
+    expect(actualizado.estado).toBe('pagado');
+    expect(actualizado.abonado).toBe(30);
+    expect(actualizado.saldoPendiente).toBe(0);
+    expect(actualizado.abonos).toHaveLength(1);
+    expect(actualizado.abonos[0].monto).toBe(30);
+
+    const movs = await db.movCaja.toArray();
+    expect(movs).toHaveLength(1);
+    expect(movs[0].monto).toBe(30);
+    expect(useCajaStore().saldoCaja).toBe(30);
+
+    // Monto inválido sigue rechazándose.
     await expect(store.registrarAbono(fiado.id, 0)).rejects.toThrow(/mayor que 0/);
     await expect(store.registrarAbono(fiado.id, -5)).rejects.toThrow(/mayor que 0/);
-
-    const enDb = await db.fiados.get(fiado.id);
-    expect(enDb.abonado).toBe(0);
-    expect(enDb.saldoPendiente).toBe(30);
-    expect(await db.movCaja.count()).toBe(0);
-    expect(useCajaStore().saldoCaja).toBe(0);
   });
 
   it('abonar un fiado ya pagado: rechazado', async () => {
