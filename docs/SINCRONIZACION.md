@@ -39,7 +39,7 @@ Consecuencias prácticas:
 
 La nube es un proyecto de Supabase del dueño de la app (`chstqhjoizljlpgehdkn`). Los teléfonos no leen ni escriben la tabla directamente: usan funciones del servidor — `sync_empujar` (subir cambios), `sync_tirar` (bajar cambios), `sync_latido` (comprobar que el servicio responde), `agregar_miembro` y `revocar_miembro` (membresía, migración 0003) — y solo se puede entrar con una sesión válida (Google; correo y contraseña cuando se habilite, Lote A2).
 
-La nube es el **modo con internet** de la app, un camino de pleno derecho, no un respaldo del offline: con internet, los teléfonos de la tienda se mantienen sincronizados; sin internet, la app sigue vendiendo igual y lo pendiente viaja cuando vuelve la conexión. El tiempo real («La tienda ahora mismo» en vivo) es el Lote A9 (migración 0004), aún no aplicado: hasta entonces la sincronización es periódica (cada 45 s) y manual («Sincronizar ahora»).
+La nube es el **modo con internet** de la app, un camino de pleno derecho, no un respaldo del offline: con internet, los teléfonos de la tienda se mantienen sincronizados; sin internet, la app sigue vendiendo igual y lo pendiente viaja cuando vuelve la conexión. El tiempo real («La tienda ahora mismo» en vivo) es el Lote A9a (migración 0004, aplicada 2026-12-07): la suscripción `postgres_changes` avisa en vivo y la app re-tira con `sync_tirar`; la sincronización periódica (cada 45 s) y manual («Sincronizar ahora») quedan como respaldo si Realtime cae.
 
 ### Membresía de tienda (migración 0003)
 
@@ -58,36 +58,20 @@ El jefe añade miembros solo a su tienda (`agregar_miembro`: el `tienda_id` siem
 
 El modelo de membresía también está en [SEGURIDAD.md](SEGURIDAD.md) («Membresía de tienda»), actualizado el 2026-12-07 tras integrarse el lote B8.
 
-### Tiempo real (Lote A9, migración 0004)
+### Tiempo real (Lote A9a, migración 0004, aplicada 2026-12-07)
 
-«La tienda ahora mismo» se actualiza en vivo por Realtime (`postgres_changes` sobre `sync_registros`). Para que Realtime pueda entregar, la migración 0004 (propia del Lote A9, **no** en la 0003) añade una política SELECT estrecha por tienda y mete la tabla en la publicación `supabase_realtime`. Va separada a propósito: la 0003 no reabre la lectura directa (la garantía del 403 de noviembre sigue intacta tras la 0003) y la 0004 se verifica con su propio lote. Borrador exacto para A9:
+«La tienda ahora mismo» se actualiza en vivo por Realtime (`postgres_changes` sobre `sync_registros`). La migración 0004 (`supabase/migrations/0004_tiempo_real.sql`, Lote A9a, solo servidor; la parte de la app — `tiempoReal.ts`, `TiendaAhoraView` — es el Lote A9b) añade una política SELECT estrecha por tienda y mete la tabla en la publicación `supabase_realtime`. Fue separada de la 0003 a propósito: la 0003 no reabrió la lectura directa (la garantía del 403 de noviembre siguió intacta tras la 0003) y la 0004 se verifica con su propio lote.
 
-```sql
--- BORRADOR 0004_tiempo_real.sql (Lote A9). No aplicar con la 0003.
-alter publication supabase_realtime add table public.sync_registros;
+Qué hace la 0004:
 
-create policy sync_registros_select_tienda on public.sync_registros
-  for select to authenticated
-  using (
-    user_id = public.tienda_de((select auth.uid()))
-    and (
-      public.rol_en_tienda((select auth.uid())) = 'jefe'
-      or tabla = any (array[
-        'productos', 'lotes', 'ventas', 'fiados',
-        'empleados', 'dispositivos', 'miembros', 'avisos'
-      ])
-    )
-  );
+- **Política `sync_registros_select_tienda`:** cada cuenta solo lee las filas de su tienda (dueño o miembro activo; un revocado o un sin-membresía resuelve su propio uid, o sea su tienda propia vacía) y, si es empleado, solo las 8 tablas del cerrojo por rol — productos, lotes, ventas, fiados, empleados, dispositivos, miembros, avisos —. Es la misma regla que `sync_tirar` (0003), con el mismo resolutor y la misma lista: Realtime y el tirón nunca discrepan sobre qué ve cada uno.
+- **Resolutores propios sin parámetros (`mi_tienda`, `mi_rol`):** devuelven la tienda y el rol del usuario que llama. Son `SECURITY DEFINER` porque la política se evalúa como el usuario que llama y `miembros_tienda` tiene el acceso directo revocado. Desviación del borrador original (más estrecha): el borrador daba `EXECUTE` sobre `tienda_de(uuid)` / `rol_en_tienda(uuid)` a `authenticated`, pero esos resolutores aceptan cualquier uuid como parámetro y cualquier cuenta podría averiguar por RPC a qué tienda pertenece otro usuario; los envoltorios sin parámetros solo responden sobre uno mismo, así que `tienda_de` / `rol_en_tienda` siguen sin `EXECUTE` para `authenticated`.
+- **Publicación `supabase_realtime`:** sin esto, `postgres_changes` no entrega nada de `sync_registros` aunque la política lo permita.
+- **Permisos:** `GRANT SELECT ... TO authenticated` y nada a `anon`. La lectura directa por PostgREST pasa a estar permitida, pero SOLO dentro de la política. No hay políticas INSERT/UPDATE/DELETE: escribir sigue siendo solo por `sync_empujar`.
 
--- Las políticas se evalúan como el usuario que llama, así que los
--- resolutores necesitan EXECUTE para authenticated (solo devuelven la
--- tienda del propio usuario; no revelan nada de otra tienda).
-grant execute on function public.tienda_de(uuid) to authenticated;
-grant execute on function public.rol_en_tienda(uuid) to authenticated;
-grant select on table public.sync_registros to authenticated;
-```
+Realtime es solo la campana: al llegar un cambio, la app vuelve a tirar con `sync_tirar` (que trae la fila completa). Por eso no hace falta `REPLICA IDENTITY FULL`.
 
-Realtime es solo la campana: al llegar un cambio, la app vuelve a tirar con `sync_tirar` (que trae la fila completa). Por eso no hace falta `REPLICA IDENTITY FULL`. Tras aplicar la 0004 hay que re-verificar contra el proyecto real que otra tienda sigue sin ver nada, ni por Realtime ni por lectura directa.
+**Verificación contra el proyecto real: PENDIENTE de ejecutar.** Los 5 casos (dueño ve sus filas por Realtime; miembro activo ve las de su tienda; otra tienda no ve nada ni por Realtime ni por lectura directa; sin membresía no se ve nada; revocado deja de ver al instante) están en `tests/migracion-0004-verificacion-real.mjs` (se corre con `CONFIRM_REAL_PROJECT=1 node tests/migracion-0004-verificacion-real.mjs`, con usuarios de prueba que se borran después) y simulados en `tests/migracion-0004.test.js`. La garantía del 403 de noviembre queda SUSTITUIDA por esta garantía más fina: lectura directa permitida solo dentro de la política por tienda; fuera de ella, sigue sin verse nada (sin sesión, otra tienda o revocado: cero filas por ninguna vía).
 
 ### Entrar con Google
 

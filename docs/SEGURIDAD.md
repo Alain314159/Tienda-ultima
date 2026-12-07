@@ -119,6 +119,25 @@ de tiendas). El empleado no tiene «sus» datos en la nube: tiene
   aunque el teléfono siga teniendo sesión. Detalle completo en
   [SINCRONIZACION.md](SINCRONIZACION.md) («Membresía de tienda»).
 
+### Tiempo real (migración 0004)
+
+La suscripción Realtime (`postgres_changes` sobre `sync_registros`,
+migración 0004, aplicada 2026-12-07) entrega solo lo que la política
+SELECT por tienda deja leer: cada cuenta recibe en vivo únicamente los
+cambios de su tienda, y el empleado solo de sus 8 tablas (el mismo
+cerrojo por rol que `sync_tirar`). Realtime evalúa la política en cada
+evento, así que revocar corta también la entrega en vivo al instante,
+sin esperar a que el teléfono sincronice ni a que caduque nada.
+
+Qué cambió respecto a la garantía del 403 de noviembre: la lectura
+directa de `sync_registros` ya no está revocada para todos — está
+permitida a `authenticated`, pero SOLO dentro de la política por
+tienda. Sin sesión, otra tienda o revocado, la lectura directa sigue
+devolviendo cero filas, igual que antes. La escritura directa sigue
+revocada: no hay políticas INSERT/UPDATE/DELETE y escribir sigue siendo
+solo por `sync_empujar`. Detalle completo en
+[SINCRONIZACION.md](SINCRONIZACION.md) («Tiempo real»).
+
 ### Sesión guardada en el teléfono (riesgo aceptado consciente)
 
 La sesión de la nube se guarda en el almacenamiento local del navegador (`localStorage`, clave `tp-nube-sesion`): es el comportamiento por defecto de la librería de Supabase. Un atacante que lograra ejecutar código dentro de la app (XSS) podría robar el token de refresco y con él la sesión.
