@@ -268,11 +268,15 @@ export function supabase(): Promise<SupabaseClient> {
       // localStorage (clave 'tp-nube-sesion') y el cliente refresca el
       // access token solo antes de que caduque. Se dejan explícitos aunque
       // sean los valores por defecto, para que nadie los quite sin saber.
+      // SEG-E1: flujo PKCE (no implícito): el regreso trae `?code=` y el
+      // intercambio se hace con `exchangeCodeForSession`, sin que ningún
+      // token viaje en la URL. Ver `verificarRegresoGoogle`.
       auth: {
         detectSessionInUrl: false,
         storageKey: 'tp-nube-sesion',
         persistSession: true,
         autoRefreshToken: true,
+        flowType: 'pkce',
       },
     })
   );
@@ -311,6 +315,23 @@ function sesionDe(s: SupabaseClient): Promise<SesionNube | null> {
 // descripciones SDP; los datos de la tienda siguen yendo directos entre
 // los teléfonos por WebRTC, y el código de la sala es el mismo código de
 // emparejamiento de 6 dígitos (no hay otro código que dictar).
+//
+// SEG-P1 (riesgo conocido, documentado): el canal es público — se abre
+// solo con la clave publicable, sin autenticación — y el código de 6
+// dígitos ES a la vez el nombre del canal y el secreto de emparejamiento.
+// Quien conozca o adivine el código (900.000 valores, sala abierta 5 min)
+// puede, desde cualquier lugar de internet y sin estar en la misma WiFi,
+// hacerse pasar por creador o por invitado y quedarse con la conexión;
+// como conoce el código, el handshake `auth` del canal WebRTC también lo
+// supera. La mitigación que queda es el propio handshake (3 intentos,
+// comparación en tiempo constante, muerte del código) y que el código se
+// comparta solo en persona o por un canal de confianza. La vía segura es
+// el QR: el intercambio de SDP por QR no pasa por Broadcast y el código
+// de emparejamiento nunca viaja como nombre de canal. La separación
+// completa (id de sala largo y aleatorio + código solo como secreto de
+// emparejamiento) queda como trabajo futuro: exige cambiar cómo el que se
+// une conoce la sala (QR con el id, no 6 dígitos dictados).
+// Ver docs/SEGURIDAD.md, «Sincronización por WiFi (Broadcast)».
 //
 // No hace falta haber entrado con Google: el canal se abre con la clave
 // publicable y el código de la sala es el secreto. Si Realtime está
@@ -467,24 +488,32 @@ export async function entrarConGoogle(): Promise<void> {
 }
 
 // ============================================================
-// state/nonce del flujo de Google (1.6, endurecido P1-B)
+// state/nonce del flujo de Google (1.6, endurecido P1-B; PKCE en SEG-E1)
 // ============================================================
 // El regreso `tiendapro://auth` aceptaba cualquier access_token/
 // refresh_token sin comprobar nada: una app o enlace malicioso podía
 // vincular la cuenta del atacante. El flujo deja un `state` aleatorio
 // guardado (localStorage: la app pasa a segundo plano mientras el
-// navegador está abierto) y al volver solo se aceptan tokens si hay un
+// navegador está abierto) y al volver solo se acepta el regreso si hay un
 // flujo iniciado y vigente Y la URL trae el mismo `state` guardado.
 // El state es de un solo uso y caduca a los 10 minutos. Fail-closed:
-// sin state en la URL, o con uno distinto, los tokens se rechazan.
+// sin state en la URL, o con uno distinto, el regreso se rechaza.
+//
+// SEG-E1: el flujo es PKCE (`flowType: 'pkce'` en createClient): el
+// regreso trae `?code=` y la sesión se obtiene con
+// `exchangeCodeForSession(code)`, sin que ningún token viaje en la URL.
+// Los tokens en URL solo se aceptan como fallback explícito y
+// documentado (si el proyecto devolviera el flujo implícito), y solo
+// tras la misma verificación de `state`.
 //
 // PENDIENTE de verificar en teléfono real: que Supabase preserve el
-// `state` que se le pasa en `queryParams` hasta `tiendapro://auth`.
-// El código lo pasa como parámetro de la URL de autorización
-// (signInWithOAuth con queryParams.state) y lo exige al volver; si en el
-// teléfono real el callback NO trae el state, el login con Google se
-// rompería y habría que revisar el flujo (ver MEJORAS-PENDIENTES.md,
-// oleada P1-B). No se afloja el check sin esa verificación.
+// `state` que se le pasa en `queryParams` hasta `tiendapro://auth` y que
+// el flujo PKCE funcione con Google. El código lo pasa como parámetro
+// de la URL de autorización (signInWithOAuth con queryParams.state) y lo
+// exige al volver; si en el teléfono real el callback NO trae el state,
+// el login con Google se rompería y habría que revisar el flujo (ver
+// MEJORAS-PENDIENTES.md, 1.6). No se afloja el check sin esa
+// verificación.
 const CLAVE_ESTADO_AUTH = 'tp_nube_estado_auth';
 const ESTADO_AUTH_TTL_MS = 10 * 60_000;
 
@@ -532,7 +561,11 @@ export function limpiarEstadoAuth(): void {
   }
 }
 
-/** Los dos datos de sesión que trae la dirección de regreso, o null si no los trae. */
+/** Los dos datos de sesión que trae la dirección de regreso, o null si no los trae.
+ * Fallback explícito y documentado (SEG-E1): solo se usa si el proyecto
+ * devuelve el flujo implícito; el camino principal es PKCE (`?code=`, ver
+ * `leerCodigoAuth`). En ambos casos `verificarRegresoGoogle` exige antes
+ * el `state` del flujo iniciado. */
 export function leerTokens(url: string): { access_token: string; refresh_token: string; state?: string | null } | null {
   const crudo = url.includes('#') ? (url.split('#')[1] ?? '') : (url.split('?')[1] ?? '');
   const params = new URLSearchParams(crudo);
@@ -544,6 +577,21 @@ export function leerTokens(url: string): { access_token: string; refresh_token: 
   const query = url.includes('?') ? (url.split('?')[1]?.split('#')[0] ?? '') : '';
   const state = params.get('state') ?? new URLSearchParams(query).get('state');
   return { access_token: acceso, refresh_token: refresco, state };
+}
+
+/**
+ * El código de autorización PKCE que trae la dirección de regreso
+ * (`tiendapro://auth?code=…`), o null si no lo trae. El `state` se lee
+ * igual que en `leerTokens` (fragmento o query).
+ */
+export function leerCodigoAuth(url: string): { code: string; state?: string | null } | null {
+  const query = url.includes('?') ? (url.split('?')[1]?.split('#')[0] ?? '') : '';
+  const params = new URLSearchParams(query);
+  const code = params.get('code');
+  if (!code) return null;
+  const fragmento = url.includes('#') ? (url.split('#')[1] ?? '') : '';
+  const state = params.get('state') ?? new URLSearchParams(fragmento).get('state');
+  return { code, state };
 }
 
 /** Avisa cuando el acceso con Google termina y vuelve a la app. Devuelve cómo dejar de escuchar. */
@@ -558,13 +606,27 @@ export function alVolverDeGoogle(alEntrar: (sesion: SesionNube | null) => void):
       if (!url.startsWith(ENLACE_DE_REGRESO)) return;
       const verificado = verificarRegresoGoogle(url);
       if (!verificado.ok) {
-        console.warn('[nube] regreso rechazado (' + verificado.motivo + '): tokens rechazados');
+        console.warn('[nube] regreso rechazado (' + verificado.motivo + ')');
         return;
       }
-      const { error } = await s.auth.setSession(verificado.tokens);
-      if (error) {
-        console.error('[nube] sesion no aceptada', error.message);
-        return;
+      if (verificado.modo === 'pkce') {
+        // Camino principal (SEG-E1): el código se intercambia por la
+        // sesión; ningún token viajó en la URL.
+        const { error } = await s.auth.exchangeCodeForSession(verificado.code);
+        if (error) {
+          console.error('[nube] intercambio PKCE falló', error.message);
+          return;
+        }
+      } else {
+        // Fallback explícito (SEG-E1): el proyecto devolvió tokens en la
+        // URL (flujo implícito). Solo se aceptan porque el `state` ya se
+        // verificó arriba; si el proyecto impone PKCE este camino no se
+        // usa nunca.
+        const { error } = await s.auth.setSession(verificado.tokens);
+        if (error) {
+          console.error('[nube] sesion no aceptada', error.message);
+          return;
+        }
       }
       const { Browser } = await import('@capacitor/browser');
       await Browser.close().catch(() => undefined);
@@ -580,32 +642,47 @@ export function alVolverDeGoogle(alEntrar: (sesion: SesionNube | null) => void):
 }
 
 /**
- * Verifica un regreso `tiendapro://auth` antes de aceptar sus tokens
- * (fail-closed, P1-B). Devuelve los tokens si hay un flujo iniciado y
- * vigente y la URL trae el mismo `state` guardado; si no, el motivo del
- * rechazo. El state se borra al aceptar (un solo uso) y al rechazar por
- * state distinto (un state robado no se puede reintentar); si la URL ni
- * trae tokens, el flujo sigue vivo (puede ser una apertura espuria).
+ * Verifica un regreso `tiendapro://auth` antes de aceptar nada de él
+ * (fail-closed, P1-B + SEG-E1). Devuelve cómo completar el login si hay
+ * un flujo iniciado y vigente y la URL trae el mismo `state` guardado;
+ * si no, el motivo del rechazo. El state se borra al aceptar (un solo
+ * uso) y al rechazar por state distinto (un state robado no se puede
+ * reintentar); si la URL ni trae código ni tokens, el flujo sigue vivo
+ * (puede ser una apertura espuria).
+ *
+ * Dos modos, en este orden: `pkce` si la URL trae `?code=` (el camino
+ * principal: la sesión se obtiene con `exchangeCodeForSession`, sin
+ * tokens en la URL) y `tokens` si trae `access_token` + `refresh_token`
+ * (fallback explícito para el flujo implícito, documentado en SEG-E1).
  */
 export function verificarRegresoGoogle(
   url: string
 ):
-  | { ok: true; tokens: { access_token: string; refresh_token: string } }
+  | { ok: true; modo: 'pkce'; code: string }
+  | { ok: true; modo: 'tokens'; tokens: { access_token: string; refresh_token: string } }
   | { ok: false; motivo: 'sin-flujo' | 'sin-tokens' | 'state-ausente' | 'state-distinto' } {
   const pendiente = estadoAuthPendiente();
   if (!pendiente) return { ok: false, motivo: 'sin-flujo' };
+  const codigo = leerCodigoAuth(url);
   const tokens = leerTokens(url);
-  if (!tokens) return { ok: false, motivo: 'sin-tokens' };
-  if (!tokens.state) {
+  if (!codigo && !tokens) return { ok: false, motivo: 'sin-tokens' };
+  const state = codigo?.state ?? tokens?.state ?? null;
+  if (!state) {
     limpiarEstadoAuth();
     return { ok: false, motivo: 'state-ausente' };
   }
-  if (tokens.state !== pendiente.state) {
+  if (state !== pendiente.state) {
     limpiarEstadoAuth();
     return { ok: false, motivo: 'state-distinto' };
   }
   limpiarEstadoAuth();
-  return { ok: true, tokens: { access_token: tokens.access_token, refresh_token: tokens.refresh_token } };
+  if (codigo) return { ok: true, modo: 'pkce', code: codigo.code };
+  if (!tokens) return { ok: false, motivo: 'sin-tokens' };
+  return {
+    ok: true,
+    modo: 'tokens',
+    tokens: { access_token: tokens.access_token, refresh_token: tokens.refresh_token },
+  };
 }
 
 /**
