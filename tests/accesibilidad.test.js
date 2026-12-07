@@ -222,7 +222,12 @@ describe('encabezados para TalkBack (5.6)', () => {
     await new Promise((r) => setTimeout(r, 150));
     await flushPromises();
     // El Libro diario es expandible: sin abrirlo no hay h3 de contabilidad
-    expect(w.findAll('h2').map((h) => h.text())).toEqual(['Cuadre por período', 'Libro diario']);
+    // (#6, lote N1: la tarjeta de anulaciones va entre el cuadre y el libro)
+    expect(w.findAll('h2').map((h) => h.text())).toEqual([
+      'Cuadre por período',
+      'Anulaciones del período',
+      'Libro diario',
+    ]);
     await w
       .findAll('button')
       .filter((b) => b.text().includes('Ver libro diario'))[0]

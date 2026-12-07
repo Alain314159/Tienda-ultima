@@ -175,6 +175,11 @@ describe('PIN: anular venta completa', () => {
     aceptarPin(PIN);
     await flushPromises();
     const ui = useUIStore();
+    // PIN correcto: antes de la confirmación pide el motivo (#6, lote N1)
+    expect(ui.prompt.activo).toBe(true);
+    expect(ui.prompt.titulo).toBe('Motivo de la anulación');
+    aceptarPin('cliente se arrepintió');
+    await flushPromises();
     expect(ui.confirm.activo).toBe(true);
     expect(ui.confirm.titulo).toBe('Anular venta');
 
@@ -194,6 +199,11 @@ describe('PIN: anular venta completa', () => {
     await flushPromises();
 
     const ui = useUIStore();
+    // Sin PIN, la anulación pide el motivo (#6, lote N1) antes de confirmar
+    expect(ui.prompt.activo).toBe(true);
+    expect(ui.prompt.titulo).toBe('Motivo de la anulación');
+    aceptarPin('cliente se arrepintió');
+    await flushPromises();
     expect(ui.prompt.activo).toBe(false);
     expect(ui.confirm.activo).toBe(true);
     if (ui.cancelConfirm) ui.cancelConfirm();

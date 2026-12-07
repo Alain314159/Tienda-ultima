@@ -116,6 +116,22 @@
         style="margin-bottom: 0.5rem"
       />
 
+      <!-- Venta por peso (#3, lote N1): cantidades fraccionarias (0.5 lb)
+           a precio por unidad de peso. La unidad de arriba (lb/kg) es la
+           unidad de peso y de stock. -->
+      <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; margin-bottom: 0.5rem">
+        <input id="prod-porpeso" v-model="prodForm.porPeso" type="checkbox" />
+        Se vende por peso (cantidades con decimales, ej. 0.5 lb)
+      </label>
+
+      <!-- Favorito (#7, lote N1): aparece en la fila de favoritos de
+           Ventas para venderlo con un toque. También se marca con la
+           pulsación larga sobre el producto. -->
+      <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; margin-bottom: 0.5rem">
+        <input id="prod-favorito" v-model="prodForm.favorito" type="checkbox" />
+        ★ Favorito (acceso rápido en Ventas)
+      </label>
+
       <label class="fld-label" for="prod-codigo">Código de barras (opcional)</label>
       <input
         id="prod-codigo"
@@ -212,7 +228,17 @@
           @pointercancel="lpCancelar"
         >
           <div :style="g.archivado ? 'opacity:.5' : ''">
-            <div class="nm">{{ g.nombre }}</div>
+            <div class="nm">
+              {{ g.nombre }}
+              <span v-if="g.favorito" style="color: #f59e0b" aria-label="Favorito">★</span>
+              <span
+                v-if="g.porPeso"
+                class="badge"
+                style="font-size: 0.68rem; margin-left: 0.25rem"
+                aria-label="Se vende por peso"
+                >por peso</span
+              >
+            </div>
             <div v-if="g.codigo" class="det" style="font-size: 0.72rem; color: var(--mut); margin-top: 0.15rem">
               Código: {{ g.codigo }}
             </div>
@@ -270,6 +296,9 @@
       <div class="sheet-group">{{ lpProducto.nombre }}</div>
       <div class="sheet-grid" style="grid-template-columns: 1fr 1fr">
         <button class="sheet-btn" @click="editarDesdeSheet()"><icon name="edit" :size="22"></icon>Editar</button>
+        <button class="sheet-btn" @click="favoritoDesdeSheet()">
+          <icon name="star" :size="22" color="#f59e0b"></icon>{{ lpProducto.favorito ? 'Quitar favorito' : 'Favorito' }}
+        </button>
         <button v-if="!lpProducto.archivado" class="sheet-btn" @click="archivarDesdeSheet()">
           <icon name="trash" :size="22" color="#dc2626"></icon>Archivar
         </button>
@@ -398,6 +427,8 @@ const prodForm = ref<{
   unidad: string;
   nota: string;
   codigo: string;
+  porPeso: boolean;
+  favorito: boolean;
 }>({
   editId: '',
   nombre: '',
@@ -406,6 +437,8 @@ const prodForm = ref<{
   unidad: '',
   nota: '',
   codigo: '',
+  porPeso: false,
+  favorito: false,
 });
 
 function resetProd() {
@@ -417,6 +450,8 @@ function resetProd() {
     unidad: '',
     nota: '',
     codigo: '',
+    porPeso: false,
+    favorito: false,
   };
 }
 
@@ -530,6 +565,8 @@ function editarProducto(id: string) {
     unidad: p.unidad || '',
     nota: p.nota || '',
     codigo: p.codigo || '',
+    porPeso: p.porPeso === true,
+    favorito: p.favorito === true,
   };
   formVisible.value = true;
   window.scrollTo(0, 0);
@@ -577,6 +614,8 @@ const invAgrupado = computed(() => {
           nota: p.nota,
           codigo: p.codigo,
           archivado: p.archivado,
+          porPeso: p.porPeso === true,
+          favorito: p.favorito === true,
           stockMinimo: p.stockMinimo,
           stockTotal: productosStore.stock(p.id),
           valorTotal: lotesStore.valorLotesProducto ? lotesStore.valorLotesProducto(p.id) : 0,
@@ -643,6 +682,19 @@ function editarDesdeSheet() {
   const p = lpProducto.value;
   cerrarSheet();
   if (p) editarProducto(p.id);
+}
+
+/** Favorito desde la pulsación larga (#7, lote N1). */
+async function favoritoDesdeSheet() {
+  const p = lpProducto.value;
+  cerrarSheet();
+  if (!p) return;
+  try {
+    await productosStore.toggleFavorito(p.id);
+    toastMsg(p.favorito ? 'Quitado de favoritos' : 'Marcado como favorito');
+  } catch (e) {
+    toastMsg(e instanceof Error ? e.message : String(e), TOAST.BAD);
+  }
 }
 
 function archivarDesdeSheet() {

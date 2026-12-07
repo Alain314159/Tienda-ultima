@@ -74,6 +74,15 @@ export const useProductosStore = defineStore('productos', () => {
   });
 
   /**
+   * Productos favoritos del jefe (fila de favoritos en Ventas, #7):
+   * activos y marcados. El stock se filtra en la vista (un favorito
+   * sin stock no se puede vender).
+   */
+  const productosFavoritos = computed(() => {
+    return prodsActivos.value.filter((p) => p.favorito);
+  });
+
+  /**
    * Productos con stock bajo (misma regla que el badge: stockBajo)
    */
   const productosBajoStock = computed(() => {
@@ -170,6 +179,8 @@ export const useProductosStore = defineStore('productos', () => {
     unidad?: string;
     nota?: string;
     codigo?: string;
+    porPeso?: boolean;
+    favorito?: boolean;
   }) {
     // El precio es único por producto: los campos heredados
     // preciosEscalonados/empaques que traiga un respaldo viejo se ignoran
@@ -204,6 +215,10 @@ export const useProductosStore = defineStore('productos', () => {
           unidad: v.data.unidad,
           nota: v.data.nota,
           codigo: v.data.codigo,
+          // porPeso y favorito también se sobreescriben: desmarcarlos en
+          // el formulario debe quitarlos (mismo criterio que unidad).
+          porPeso: v.data.porPeso,
+          favorito: v.data.favorito,
         });
       } else {
         // Alta: genera id (la tabla no usa autoincrement)
@@ -215,6 +230,8 @@ export const useProductosStore = defineStore('productos', () => {
           unidad: v.data.unidad,
           nota: v.data.nota,
           codigo: v.data.codigo,
+          porPeso: v.data.porPeso,
+          favorito: v.data.favorito,
           archivado: false,
         });
       }
@@ -223,6 +240,17 @@ export const useProductosStore = defineStore('productos', () => {
       console.error('Error guardando producto:', e);
       throw e;
     }
+  }
+
+  /**
+   * Marca o desmarca un producto como favorito (#7, lote N1): lo usa la
+   * pulsación larga en Inventario. No toca ningún otro campo.
+   */
+  async function toggleFavorito(id: string) {
+    const p = productos.value.find((x) => x.id === id);
+    if (!p) return;
+    await P(db.productos, { ...p, favorito: !p.favorito });
+    await cargarProductos();
   }
 
   /**
@@ -253,6 +281,7 @@ export const useProductosStore = defineStore('productos', () => {
   return {
     productos,
     prodsActivos,
+    productosFavoritos,
     productosFiltrados,
     productosBajoStock,
     productosAgotados,
@@ -270,6 +299,7 @@ export const useProductosStore = defineStore('productos', () => {
     cargado: cargaProductos.cargado,
     asegurarProductos: cargaProductos.asegurar,
     guardarProducto,
+    toggleFavorito,
     setBusqProd,
     toggleMostrarArchivados,
   };

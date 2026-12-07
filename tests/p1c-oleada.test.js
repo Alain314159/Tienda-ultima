@@ -265,11 +265,16 @@ describe('VentasView: historial busca por fecha y total', () => {
     await sembrar();
     const w = await montarVentas();
     const input = w.find('#busq-hist-ventas');
+    // (#7, lote N1: la fila «Más vendidos» de arriba también muestra
+    // nombres de productos; el filtro del historial solo se comprueba
+    // dentro de la tarjeta del historial, no en toda la vista)
+    const historial = () =>
+      w.findAll('.card').filter((c) => c.text().includes('Historial de ventas'))[0];
 
     await input.setValue('1234');
     await flushPromises();
     expect(w.text()).toContain('Pan');
-    expect(w.text()).not.toContain('Leche');
+    expect(historial().text()).not.toContain('Leche');
 
     await input.setValue('1,234');
     await flushPromises();
@@ -280,7 +285,7 @@ describe('VentasView: historial busca por fecha y total', () => {
     const fechaAyer = fmtFH(AYER()).split(' ')[0];
     await input.setValue(fechaAyer);
     await flushPromises();
-    expect(w.text()).not.toContain('Pan');
+    expect(historial().text()).not.toContain('Pan');
     expect(w.text()).toContain('Anteriores al primer cierre');
     w.unmount();
   });
@@ -296,7 +301,11 @@ describe('VentasView: historial busca por fecha y total', () => {
     expect(grupo.attributes('role')).toBe('button');
     expect(grupo.attributes('tabindex')).toBe('0');
     expect(grupo.attributes('aria-expanded')).toBe('false');
-    expect(w.text()).not.toContain('Leche');
+    // (#7, lote N1: «Leche» también está en la fila «Más vendidos»;
+    // aquí solo importa que el historial filtrado no la muestre)
+    const historial = () =>
+      w.findAll('.card').filter((c) => c.text().includes('Historial de ventas'))[0];
+    expect(historial().text()).not.toContain('Leche');
     await grupo.trigger('keydown', { key: 'Enter' });
     await flushPromises();
     expect(grupo.attributes('aria-expanded')).toBe('true');

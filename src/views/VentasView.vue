@@ -8,6 +8,57 @@
       <h2 class="card-title">
         <icon name="cart" :size="18" :color="sec === 'ventas' ? '#2196F3' : mutColor"></icon> Nueva venta
       </h2>
+
+      <!-- FAVORITOS (#7, lote N1): los marca el jefe en Inventario
+           (formulario o pulsación larga). Un toque los mete al carrito. -->
+      <div v-if="favoritosConStock.length" style="margin-bottom: 0.6rem">
+        <div class="det" style="font-size: 0.72rem; color: var(--mut); margin-bottom: 0.3rem">★ Favoritos</div>
+        <div style="display: flex; gap: 0.4rem; overflow-x: auto; padding-bottom: 0.2rem">
+          <button
+            v-for="p in favoritosConStock"
+            :key="'fav-' + p.id"
+            class="btn ghost"
+            style="
+              width: auto;
+              margin: 0;
+              min-height: 2.75rem;
+              padding: 0.6rem 0.8rem;
+              font-size: 0.78rem;
+              white-space: nowrap;
+            "
+            @click="agregarAlCarrito(p)"
+          >
+            ★ {{ p.nombre }} · {{ fmt(p.precio) }}<span v-if="p.unidad">/{{ p.unidad }}</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- MÁS VENDIDOS (#7, lote N1): top calculado del historial de
+           ventas que ya hay (sin anuladas). Un toque los mete al carrito. -->
+      <div v-if="ventasStore.masVendidos.length" style="margin-bottom: 0.6rem">
+        <div class="det" style="font-size: 0.72rem; color: var(--mut); margin-bottom: 0.3rem">Más vendidos</div>
+        <div style="display: flex; gap: 0.4rem; overflow-x: auto; padding-bottom: 0.2rem">
+          <button
+            v-for="mv in ventasStore.masVendidos"
+            :key="'mv-' + mv.producto.id"
+            class="btn ghost"
+            style="
+              width: auto;
+              margin: 0;
+              min-height: 2.75rem;
+              padding: 0.6rem 0.8rem;
+              font-size: 0.78rem;
+              white-space: nowrap;
+            "
+            @click="agregarAlCarrito(mv.producto)"
+          >
+            {{ mv.producto.nombre }} · {{ fmt(mv.producto.precio)
+            }}<span v-if="mv.producto.unidad">/{{ mv.producto.unidad }}</span>
+            <span style="color: var(--mut)"> ({{ fmtCant(mv.cantidadVendida) }} vendidas)</span>
+          </button>
+        </div>
+      </div>
+
       <div class="search">
         <label class="sr-only" for="busq-venta">Buscar producto por nombre o código</label>
         <input
@@ -131,13 +182,15 @@
           </div>
           <div class="cart-controls">
             <div class="cart-field">
-              <label :for="'cant-' + i">Cantidad</label>
+              <label :for="'cant-' + i"
+                >Cantidad<span v-if="it.unidad"> ({{ it.unidad }})</span></label
+              >
               <div class="qty-input">
                 <button
                   type="button"
                   @click="ventasStore.cambiarCant(it, -1)"
                   @click.stop
-                  aria-label="Quitar una unidad"
+                  :aria-label="ventasStore.esPorPeso(it.productoId) ? 'Quitar media unidad' : 'Quitar una unidad'"
                 >
                   −
                 </button>
@@ -146,6 +199,7 @@
                   :value="it.cant"
                   type="text"
                   inputmode="decimal"
+                  :placeholder="ventasStore.esPorPeso(it.productoId) ? 'Ej. 0.5' : ''"
                   @input="ventasStore.actualizarCantidadInput(it, ($event.target as HTMLInputElement).value)"
                   @blur="ventasStore.validarCant(it)"
                 />
@@ -153,10 +207,17 @@
                   type="button"
                   @click="ventasStore.cambiarCant(it, 1)"
                   @click.stop
-                  aria-label="Agregar una unidad"
+                  :aria-label="ventasStore.esPorPeso(it.productoId) ? 'Agregar media unidad' : 'Agregar una unidad'"
                 >
                   +
                 </button>
+              </div>
+              <div
+                v-if="ventasStore.esPorPeso(it.productoId)"
+                class="det"
+                style="font-size: 0.7rem; color: var(--mut); margin-top: 0.15rem"
+              >
+                Se vende por peso: escribe decimales (0.25, 0.5, 1.5). Los botones van de 0.5 en 0.5.
               </div>
             </div>
             <div class="cart-field">
@@ -242,6 +303,7 @@
             // pero el item no se re-renderiza y el detalle es inalcanzable
             ventaExpandida === v.id,
             v.items.filter((i) => i.anulado).length,
+            v.motivoAnulacion,
           ]"
           class="item"
           :class="{ anulada: v.anulada }"
@@ -268,6 +330,7 @@
               {{ fmtFH(v.fecha) }} · <b style="color: var(--pri-txt)">{{ fmt(v.total) }}</b> ·
               <span class="pos">+{{ fmt(v.ganancia) }}</span>
               <span v-if="metodoPagoDeVenta(v) !== 'efectivo'"> · {{ etiquetaMetodoPago(v.metodoPago) }}</span>
+              <span v-if="v.anulada && v.motivoAnulacion"> · Motivo: {{ v.motivoAnulacion }}</span>
             </div>
             <div
               v-if="ventaExpandida === v.id"
@@ -360,6 +423,7 @@
                 {{ fmtFH(v.fecha) }} · <b style="color: var(--pri-txt)">{{ fmt(v.total) }}</b> ·
                 <span class="pos">+{{ fmt(v.ganancia) }}</span>
                 <span v-if="metodoPagoDeVenta(v) !== 'efectivo'"> · {{ etiquetaMetodoPago(v.metodoPago) }}</span>
+                <span v-if="v.anulada && v.motivoAnulacion"> · Motivo: {{ v.motivoAnulacion }}</span>
               </div>
               <div
                 v-if="ventaExpandida === v.id"
@@ -774,6 +838,10 @@ const histMostrarMas = () => hist.mostrarMasGrupo('actual');
 const histToggle = (id: string) => hist.toggle(id);
 const histAbierto = (id: string) => hist.abierto(id);
 
+// ===== FAVORITOS Y MÁS VENDIDOS (#7, lote N1) =====
+/** Favoritos del jefe con stock para vender: la fila ★ de arriba. */
+const favoritosConStock = computed(() => productosStore.productosFavoritos.filter((p) => stock(p.id) > 0));
+
 // ===== VENTA RÁPIDA (#9) =====
 const ventaRapidaAbierta = ref(false);
 const ventaRapidaForm = ref({ nombre: '', precio: '', costo: '' });
@@ -983,20 +1051,39 @@ function anularProductoEnVenta(ventaId: string, itemIndex: number) {
 function anularVenta(id: string) {
   // Operación destructiva (restaura stock de TODOS los ítems y revierte el
   // total): mismo PIN que la anulación por ítem — antes no lo pedía y era
-  // más fácil anular la venta completa que un solo ítem
+  // más fácil anular la venta completa que un solo ítem.
+  // #6 (lote N1): el MOTIVO es obligatorio — se pide en una línea y se
+  // guarda en la venta; sin motivo no se anula. Si se deja vacío se
+  // vuelve a pedir; cancelar el prompt cancela la anulación.
   ui.pedirPin(() => {
-    ui.confirmar({
-      titulo: 'Anular venta',
-      msg: '¿Anular esta venta por completo? Se restaura el stock de todos sus productos.',
-      onOk: async () => {
-        try {
-          await ventasStore.anularVenta(id);
-          toastMsg('Venta anulada');
-        } catch (e) {
-          toastMsg(mensajeErrorClaro(e), TOAST.BAD);
+    void (async () => {
+      let motivo: string | null = null;
+      while (motivo === null) {
+        const r = await ui.preguntar({
+          titulo: 'Motivo de la anulación',
+          msg: '¿Por qué se anula esta venta? El motivo queda guardado en el historial y en el reporte de anulaciones.',
+          placeholder: 'Ej. cliente se arrepintió',
+        });
+        if (r === null) return;
+        if (r.trim()) {
+          motivo = r.trim();
+        } else {
+          toastMsg('El motivo es obligatorio para anular la venta', TOAST.BAD);
         }
-      },
-    });
+      }
+      ui.confirmar({
+        titulo: 'Anular venta',
+        msg: `¿Anular esta venta por completo? Motivo: «${motivo}». Se restaura el stock de todos sus productos.`,
+        onOk: async () => {
+          try {
+            await ventasStore.anularVenta(id, motivo);
+            toastMsg('Venta anulada');
+          } catch (e) {
+            toastMsg(mensajeErrorClaro(e), TOAST.BAD);
+          }
+        },
+      });
+    })();
   });
 }
 

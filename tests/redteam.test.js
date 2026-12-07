@@ -193,8 +193,8 @@ describe('red-team: anulaciones idempotentes ante doble-tap', () => {
     await lotes.cargarLotes();
 
     // Doble-tap: la segunda llamada ocurre ANTES del reload de la primera
-    const p1 = ventas.anularVenta('v1');
-    const p2 = ventas.anularVenta('v1');
+    const p1 = ventas.anularVenta('v1', 'cliente se arrepintió');
+    const p2 = ventas.anularVenta('v1', 'cliente se arrepintió');
     await Promise.allSettled([p1, p2]);
     await ventas.cargarVentas();
     await lotes.cargarLotes();

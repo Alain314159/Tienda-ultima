@@ -4,12 +4,12 @@
  */
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
-import type { Venta, ItemCarrito, Producto } from '../types';
+import type { Venta, ItemCarrito, Producto, MasVendido, ReporteAnulaciones } from '../types';
 import { metodoPagoDeVenta, PREFIJO_VENTA_RAPIDA } from '../types';
-import { n, m } from '../utils/numero';
+import { n, m, q } from '../utils/numero';
 import { P, genId } from '../utils/id';
 import { db } from '../db';
-import { crearEnPeriodo } from '../utils/fecha';
+import { crearEnPeriodo, fechaLocal } from '../utils/fecha';
 import { assertFechaEnPeriodoActual } from '../utils/periodo';
 import { programarRegeneracionAsientos } from '../services/libroDiario';
 import { aplicarLotesEnBD, gananciaItem as gananciaItemFIFO } from '../services/fifo';
@@ -24,6 +24,24 @@ export const useVentasStore = defineStore('ventas', () => {
   const lotesStore = useLotesStore();
   const productosStore = useProductosStore();
   const configStore = useConfigStore();
+
+  // ===== VENTA POR PESO (#3, lote N1) =====
+  /**
+   * Paso de los botones +/− para un producto por peso: media libra.
+   * El campo de cantidad admite CUALQUIER decimal > 0 (0.25 kg, 1.5 lb):
+   * el paso solo es la comodidad de los botones. Sin porPeso el paso es 1.
+   */
+  const PASO_PESO = 0.5;
+
+  /** ¿El producto se vende por peso? (marca `porPeso` del catálogo). */
+  function esPorPeso(productoId: string): boolean {
+    return productosStore.productos.find((p) => p.id === productoId)?.porPeso === true;
+  }
+
+  /** Paso de cantidad de un ítem del carrito (0.5 si es por peso, 1 si no). */
+  function pasoCant(productoId: string): number {
+    return esPorPeso(productoId) ? PASO_PESO : 1;
+  }
 
   // ===== ESTADO =====
   const ventas = ref<Venta[]>([]);
@@ -146,6 +164,74 @@ export const useVentasStore = defineStore('ventas', () => {
     return list;
   });
 
+  /**
+   * Más vendidos (#7, lote N1): top de productos por cantidad vendida,
+   * calculado del historial que ya hay (ventas no anuladas, ítems no
+   * anulados; la venta rápida no tiene producto y no entra). Solo
+   * productos activos CON stock: un top sin existencias no se puede
+   * vender con un toque. Una sola pasada por las ventas (O(V·I)).
+   */
+  const masVendidos = computed<MasVendido[]>(() => {
+    const porProd = new Map<string, { cantidad: number; veces: number; nombre: string }>();
+    for (const v of ventas.value) {
+      if (v.anulada) continue;
+      for (const it of v.items) {
+        if (it.anulado || it.ventaRapida) continue;
+        const acc = porProd.get(it.productoId) || { cantidad: 0, veces: 0, nombre: it.nombre };
+        acc.cantidad = q(acc.cantidad + n(it.cantidad));
+        acc.veces += 1;
+        acc.nombre = it.nombre;
+        porProd.set(it.productoId, acc);
+      }
+    }
+    const stockMap = lotesStore.stockMap;
+    const lista: MasVendido[] = [];
+    for (const [productoId, acc] of porProd) {
+      const producto = productosStore.prodsActivos.find((p) => p.id === productoId);
+      if (!producto) continue;
+      if ((stockMap[productoId] || 0) <= 0) continue;
+      lista.push({ producto, cantidadVendida: acc.cantidad, numVentas: acc.veces });
+    }
+    lista.sort((a, b) => b.cantidadVendida - a.cantidadVendida || b.numVentas - a.numVentas);
+    return lista.slice(0, 8);
+  });
+
+  /**
+   * Reporte simple de anulaciones por período (#6, lote N1): cuántas
+   * ventas se anularon entre `desde` y `hasta` (YYYY-MM-DD, ambos
+   * incluidos), cuánto dinero se revirtió y el desglose por motivo.
+   * La fecha que manda es la de anulación (la de la venta si es una
+   * anulada vieja sin fechaAnulacion). Las anuladas sin motivo
+   * (anteriores a esta oleada) se agrupan como «Sin motivo».
+   * Por empleado: NO disponible — la venta no guarda quién vendió
+   * (los turnos están desactivados); cuando el sistema de cuentas lo
+   * guarde, aquí se añade el desglose.
+   */
+  function reporteAnulaciones(desde: string, hasta: string): ReporteAnulaciones {
+    const anuladas = ventas.value.filter((v) => {
+      if (!v.anulada) return false;
+      const f = fechaLocal(v.fechaAnulacion || v.fecha);
+      return (!desde || f >= desde) && (!hasta || f <= hasta);
+    });
+    const porMotivo = new Map<string, { cantidad: number; total: number }>();
+    let total = 0;
+    for (const v of anuladas) {
+      total = m(total + n(v.total));
+      const motivo = (v.motivoAnulacion || '').trim() || 'Sin motivo';
+      const acc = porMotivo.get(motivo) || { cantidad: 0, total: 0 };
+      acc.cantidad += 1;
+      acc.total = m(acc.total + n(v.total));
+      porMotivo.set(motivo, acc);
+    }
+    return {
+      cantidad: anuladas.length,
+      total: m(total),
+      porMotivo: [...porMotivo.entries()]
+        .map(([motivo, acc]) => ({ motivo, cantidad: acc.cantidad, total: acc.total }))
+        .sort((a, b) => b.cantidad - a.cantidad || b.total - a.total),
+    };
+  }
+
   // ===== ACCIONES DE CARRITO =====
 
   /**
@@ -182,19 +268,24 @@ export const useVentasStore = defineStore('ventas', () => {
     }
 
     const ex = carrito.value.find((i) => i.productoId === p.id);
+    const paso = pasoCant(p.id);
     if (ex) {
       if (n(ex.cant) < s) {
-        ex.cant = String(n(ex.cant) + 1);
+        ex.cant = String(q(Math.min(n(ex.cant) + paso, s)));
       } else {
         throw new Error('Stock máximo');
       }
     } else {
-      // Precio único por producto (sin escalones por cantidad)
+      // Precio único por producto (sin escalones por cantidad).
+      // Por peso la primera línea es media unidad (0.5 lb/kg): vender
+      // 1 lb entera de entrada no es lo habitual; el +/− y el campo
+      // dejan ajustar a cualquier decimal.
       carrito.value.push({
         productoId: p.id,
         nombre: p.nombre,
         precio: String(n(p.precio)),
-        cant: '1',
+        cant: String(paso),
+        unidad: p.unidad,
       });
     }
 
@@ -210,15 +301,18 @@ export const useVentasStore = defineStore('ventas', () => {
   /**
    * Cambia la cantidad de un item en el carrito.
    * Venta rápida: sin stock que respetar (no hay producto).
+   * Por peso el paso es 0.5 y el mínimo es el paso (media libra); sin
+   * porPeso el paso y el mínimo son 1, como siempre.
    */
   function cambiarCant(it: ItemCarrito, dir: number) {
-    let val = n(it.cant) + dir;
-    if (val < 1) val = 1;
+    const paso = it.ventaRapida ? 1 : pasoCant(it.productoId);
+    let val = q(n(it.cant) + dir * paso);
+    if (val < paso) val = paso;
 
     if (!it.ventaRapida) {
       const stock = productosStore.stock(it.productoId);
       if (val > stock) {
-        val = stock;
+        val = q(stock);
       }
     }
 
@@ -235,20 +329,29 @@ export const useVentasStore = defineStore('ventas', () => {
   /**
    * Valida la cantidad de un item.
    * Venta rápida: sin stock que respetar (no hay producto).
+   * Por peso se admiten decimales (0.25, 0.5, 1.5…): cualquier valor
+   * > 0 vale y se redondea con q() (4 decimales, la misma malla que
+   * usa FIFO) para que 0.1 + 0.2 no deje polvo de coma flotante en el
+   * stock. Sin porPeso sigue siendo entero ≥ 1, como siempre.
    */
   function validarCant(it: ItemCarrito) {
     let val = n(it.cant);
     // "1e999" parsea a Infinity: no es NaN ni < 1 y colaba el check
     // (el clamp por stock lo detenía, pero mejor ser explícito)
-    if (isNaN(val) || !isFinite(val) || val < 1) {
-      it.cant = '1';
-      val = 1;
+    const porPeso = !it.ventaRapida && esPorPeso(it.productoId);
+    // Sin porPeso el mínimo es 1 entero; por peso cualquier valor > 0.
+    if (isNaN(val) || !isFinite(val) || val <= 0 || (!porPeso && val < 1)) {
+      it.cant = porPeso ? String(PASO_PESO) : '1';
+      val = porPeso ? PASO_PESO : 1;
+    } else if (porPeso) {
+      val = q(val);
+      it.cant = String(val);
     }
 
     if (it.ventaRapida) return;
     const stock = productosStore.stock(it.productoId);
     if (val > stock) {
-      it.cant = String(stock);
+      it.cant = String(q(stock));
     }
   }
   function validarPrecio(it: ItemCarrito) {
@@ -295,11 +398,16 @@ export const useVentasStore = defineStore('ventas', () => {
   }
 
   /**
-   * Anula una venta completa
+   * Anula una venta completa. El motivo es OBLIGATORIO (#6, lote N1):
+   * queda guardado en la venta (motivoAnulacion) y alimenta el reporte
+   * de anulaciones de Resúmenes. Sin motivo no se anula nada.
    */
-  async function anularVenta(id: string) {
+  async function anularVenta(id: string, motivo?: string) {
     const v = ventas.value.find((x) => x.id === id);
     if (!v || v.anulada) return;
+    const motivoLimpio = (motivo || '').trim();
+    if (!motivoLimpio) throw new Error('Escribe el motivo de la anulación');
+    if (motivoLimpio.length > 200) throw new Error('El motivo es demasiado largo (máx. 200 caracteres)');
     // E3 (lote C2): una venta de un período cerrado no se puede anular:
     // el guard va ANTES del flag optimista para no dejar la UI marcada.
     assertFechaEnPeriodoActual(v.fecha, configStore.periodoInicio);
@@ -309,6 +417,7 @@ export const useVentasStore = defineStore('ventas', () => {
     // refresque la UI) salga por el check de arriba. Si la transacción falla,
     // el catch recarga desde la BD y el flag optimista se revierte.
     v.anulada = true;
+    v.motivoAnulacion = motivoLimpio;
 
     try {
       await db.transaction('rw', db.ventas, db.lotes, db.fiados, db.cambios, async () => {
@@ -336,7 +445,12 @@ export const useVentasStore = defineStore('ventas', () => {
         // su stock restituido en su momento — restaurarlos otra vez inflaba
         // el inventario en silencio (doble restauración)
         const usos = vDB.items.flatMap((it) => (it.anulado || !it.lotesUsados ? [] : it.lotesUsados));
-        await P(db.ventas, { ...vDB, anulada: true, fechaAnulacion: new Date().toISOString() });
+        await P(db.ventas, {
+          ...vDB,
+          anulada: true,
+          fechaAnulacion: new Date().toISOString(),
+          motivoAnulacion: motivoLimpio,
+        });
         await aplicarLotesEnBD(usos, -1);
       });
 
@@ -464,6 +578,11 @@ export const useVentasStore = defineStore('ventas', () => {
     ventaExpandida,
     listaVenta,
     ventasFiltradas,
+    masVendidos,
+    reporteAnulaciones,
+    esPorPeso,
+    pasoCant,
+    PASO_PESO,
     totalCarrito,
     gananciaCarrito,
     gananciaItem,
