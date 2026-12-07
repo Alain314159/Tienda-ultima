@@ -13,6 +13,7 @@ import { toastMsg } from '../../utils/toast';
 import { TOAST } from '../../constants';
 import { datosDeStores } from '../exportar';
 import { useUIStore } from '../useUIStore';
+import { Log } from '../../services/logger';
 import {
   cifrarRespaldo,
   descifrarSobre,
@@ -24,6 +25,31 @@ import type { Respaldo } from '../../types';
 
 let _backupFallos = 0;
 let _backupIntervalTimer: ReturnType<typeof setInterval> | null = null;
+
+/**
+ * REN-M2: métricas del último tick del backup automático. El tick
+ * serializa toda la BD (`JSON.stringify` en el hilo principal) y cifra
+ * con PBKDF2; el coste crece con el historial. Se mide el tamaño del
+ * JSON (n.º de caracteres) y la duración total del tick, y si supera
+ * el umbral el siguiente tick se difiere a idle (ver
+ * `iniciarBackupInterval`). Hacerlo en tandas exigiría trocear
+ * `datosDeStores()`/exportar, fuera del alcance de este hallazgo.
+ */
+export const UMBRAL_BACKUP_JSON_CHARS = 2 * 1024 * 1024;
+export const UMBRAL_BACKUP_TICK_MS = 1000;
+
+let _ultimoJsonChars = 0;
+let _ultimaDuracionMs = 0;
+
+/** Métricas del último tick completado (0 si aún no hubo ninguno). */
+export function metricasBackupAuto(): { jsonChars: number; duracionMs: number } {
+  return { jsonChars: _ultimoJsonChars, duracionMs: _ultimaDuracionMs };
+}
+
+/** True si el último tick superó el umbral de tamaño o de duración. */
+export function backupSuperaUmbral(): boolean {
+  return _ultimoJsonChars > UMBRAL_BACKUP_JSON_CHARS || _ultimaDuracionMs > UMBRAL_BACKUP_TICK_MS;
+}
 
 /**
  * Descifra el valor guardado de `backupAuto` (o de un `ultimoBackup`):
@@ -70,10 +96,29 @@ export async function resolverDatosBackupAuto(valor: unknown): Promise<Respaldo 
  * restaurar (`resolverDatosBackupAuto`).
  */
 export async function backupAuto() {
+  const t0 = performance.now();
   try {
     const data = await datosDeStores();
-    const sobre = await cifrarRespaldo(JSON.stringify(data));
+    const tJson = performance.now();
+    const json = JSON.stringify(data);
+    const jsonMs = Math.round(performance.now() - tJson);
+    const sobre = await cifrarRespaldo(json);
     await P(db.config, { key: 'backupAuto', value: sobre, fecha: new Date().toISOString() });
+    const duracionMs = Math.round(performance.now() - t0);
+    _ultimoJsonChars = json.length;
+    _ultimaDuracionMs = duracionMs;
+    const msg =
+      'backupAuto: JSON ' + json.length + ' caracteres, stringify ' + jsonMs + ' ms, tick ' + duracionMs + ' ms';
+    // REN-M2: se registra con Log, no con console.*: el build de
+    // producción usa terser con `drop_console: true`
+    // (vite.config.ts), así que un console.info/warn desaparecería
+    // del bundle y la medición no quedaría registrada en la app real.
+    // Log persiste en los archivos de log de la app (7 días).
+    if (backupSuperaUmbral()) {
+      Log.warn(msg + ' — supera el umbral, el próximo tick se hará tras idle');
+    } else {
+      Log.info(msg);
+    }
   } catch (e) {
     _backupFallos++;
     console.error('backupAuto fallo (intento ' + _backupFallos + ')', e);
@@ -85,6 +130,15 @@ export function iniciarBackupInterval() {
   if (_backupIntervalTimer) clearInterval(_backupIntervalTimer);
   _backupIntervalTimer = setInterval(
     () => {
+      // REN-M2: si el tick anterior superó el umbral, no bloquear el
+      // hilo principal en el momento del disparo: esperar a idle.
+      if (backupSuperaUmbral()) {
+        const idle = window.requestIdleCallback || ((cb) => setTimeout(cb, 200));
+        idle(() => {
+          backupAuto().catch((e) => console.warn('backup interval', e));
+        });
+        return;
+      }
       backupAuto().catch((e) => console.warn('backup interval', e));
     },
     2 * 60 * 60 * 1000
