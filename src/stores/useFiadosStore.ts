@@ -15,7 +15,7 @@ import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import type { Fiado, AbonoFiado, Venta } from '../types';
 import { n, m } from '../utils/numero';
-import { P, genId } from '../utils/id';
+import { genId } from '../utils/id';
 import { db } from '../db';
 import { hoyLocal } from '../utils/fecha';
 import { regenerarAsientosPorRefs } from '../services/libroDiario';

@@ -208,7 +208,7 @@ import { useConfigStore } from '../stores/useConfigStore';
 import { useCajaStore } from '../stores/useCajaStore';
 import { useUIStore } from '../stores/useUIStore';
 import { useHistorial } from '../composables/useHistorial';
-import { recargarStores, recargarStoresRefs } from '../stores/recarga';
+import { recargarStoresRefs } from '../stores/recarga';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
 import { teclaActiva } from '../utils/teclado';

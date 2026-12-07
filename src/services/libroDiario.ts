@@ -841,7 +841,6 @@ export async function regenerarAsientosPorRefs(refs: RefAfectado[]): Promise<num
 // solo cae a la completa si no llega ningún ref o la incremental no puede.
 const REGENERACION_DEBOUNCE_MS = 250;
 
-let _temporizadorRegeneracion: ReturnType<typeof setTimeout> | null = null;
 let _promesaProgramada: Promise<number> | null = null;
 let _enCurso: Promise<number> | null = null;
 let _pedidaDuranteCurso = false;
@@ -896,16 +895,15 @@ export function programarRegeneracionAsientos(
   if (_promesaProgramada) return _promesaProgramada;
 
   _promesaProgramada = new Promise<number>((resolver, rechazar) => {
-    _temporizadorRegeneracion = setTimeout(() => {
-      _temporizadorRegeneracion = null;
+    setTimeout(() => {
       _promesaProgramada = null;
       // Los refs se toman al disparar: lo que llegó en la ventana va en esta vuelta.
       const refsPendientes = tomarRefsPendientes();
       _enCurso = refsPendientes.length > 0 ? regenerarAsientosPorRefs(refsPendientes) : regenerarAsientos();
       _enCurso.then(
-        (n) => {
+        (count) => {
           _enCurso = null;
-          resolver(n);
+          resolver(count);
           if (_pedidaDuranteCurso) {
             _pedidaDuranteCurso = false;
             // Vuelta extra fire-and-forget: sus peticionarios ya están

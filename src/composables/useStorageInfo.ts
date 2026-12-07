@@ -112,14 +112,13 @@ export function useStorageInfo() {
     try {
       if (pct >= UMBRAL_ESPACIO_CRITICO_PCT) {
         toastMsg(
-          'Queda muy poco espacio en el teléfono (' + pct + '% usado). Exporta un respaldo y libera espacio: las ventas pueden dejar de guardarse.',
+          'Queda muy poco espacio en el teléfono (' +
+            pct +
+            '% usado). Exporta un respaldo y libera espacio: las ventas pueden dejar de guardarse.',
           TOAST.BAD
         );
       } else {
-        toastMsg(
-          'El almacenamiento está al ' + pct + '%. Exporta un respaldo por si acaso.',
-          TOAST.WARN
-        );
+        toastMsg('El almacenamiento está al ' + pct + '%. Exporta un respaldo por si acaso.', TOAST.WARN);
       }
     } catch (e) {
       Log.warn('useStorageInfo: no se pudo mostrar el aviso de poco espacio', e);

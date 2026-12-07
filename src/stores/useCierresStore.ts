@@ -259,8 +259,8 @@ export const useCierresStore = defineStore('cierres', () => {
       // pendiente (misma definición que totalPorCobrar). Solo se guarda
       // el dato en el cierre; mostrarlo es de Resúmenes/Caja.
       const fiadosDB = await db.fiados.toArray();
-      const fiadosPend = fiadosDB.filter((f) => f.estado === 'pendiente');
-      const porCobrar = m(fiadosPend.reduce((s, f) => s + (n(f.total) - n(f.abonado)), 0));
+      const fiadosPend = fiadosDB.filter((fiado) => fiado.estado === 'pendiente');
+      const porCobrar = m(fiadosPend.reduce((s, fiado) => s + (n(fiado.total) - n(fiado.abonado)), 0));
 
       const cierre: Cierre = {
         id: genId('c'),

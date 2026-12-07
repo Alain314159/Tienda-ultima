@@ -86,9 +86,7 @@ async function leerReanudacionEstadoCompleto(
   meta: { get(clave: string): Promise<RegistroSync | undefined> },
   maximo: number
 ): Promise<ReanudacionEstadoCompleto> {
-  const guardado = (await meta.get(CLAVE_ESTADO_COMPLETO))?.value as
-    | { hasta?: unknown; cursor?: unknown }
-    | undefined;
+  const guardado = (await meta.get(CLAVE_ESTADO_COMPLETO))?.value as { hasta?: unknown; cursor?: unknown } | undefined;
   const hasta = guardado?.hasta;
   const cursor = guardado?.cursor as CursorEstadoCompleto | undefined;
   if (

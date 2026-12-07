@@ -12,7 +12,7 @@ import { programarRegeneracionAsientos } from '../services/libroDiario';
 import { useConfigStore } from './useConfigStore';
 import { useCierresStore } from './useCierresStore';
 import { saldoCajaFresco } from '../services/saldoCaja';
-import { recargarStores, recargarStoresRefs } from './recarga';
+import { recargarStoresRefs } from './recarga';
 import { crearCargaPerezosa } from './cargaPerezosa';
 
 /**

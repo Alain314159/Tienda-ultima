@@ -235,8 +235,7 @@ export async function sincronizarPorCanal(
     // Sin autenticar no se envía ni se acepta ningún `hola`: el intercambio
     // de datos no empieza hasta que el otro demuestra conocer el código.
     const auth = opciones.auth;
-    const esperarAuth =
-      opciones.esperarAuth ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+    const esperarAuth = opciones.esperarAuth ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
     let autenticado = !auth;
     /** Códigos incorrectos en esta sesión (lado creador). */
     let fallosAuth = 0;

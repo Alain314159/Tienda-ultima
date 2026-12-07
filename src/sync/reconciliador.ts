@@ -69,10 +69,7 @@ export interface ResultadoReconciliacion {
  * Registra las entradas que faltan para las filas sin entrada en `cambios`.
  * No toca filas que ya tienen al menos una entrada, ni borra nada.
  */
-export async function reconciliarCambiosHuerfanos(
-  db: Dexie,
-  seg: Seguimiento
-): Promise<ResultadoReconciliacion> {
+export async function reconciliarCambiosHuerfanos(db: Dexie, seg: Seguimiento): Promise<ResultadoReconciliacion> {
   const resultado: ResultadoReconciliacion = { revisadas: 0, recuperadas: 0, porTabla: {}, enviadoHasta: null };
   try {
     const guardado = await db.table('syncMeta').get(CLAVE_ENVIADO);

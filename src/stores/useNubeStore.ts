@@ -21,23 +21,12 @@ import { P } from '../utils/id';
 import { Log } from '../services/logger';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
-import {
-  clienteNubeDe,
-  restaurarSesionNube,
-  sincronizarNube,
-  supabase,
-} from '../sync/nube';
+import { clienteNubeDe, restaurarSesionNube, sincronizarNube, supabase } from '../sync/nube';
 import type { ClienteNube } from '../sync/nube';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { recargarTodoStores } from './recarga';
 
-export type EstadoSync =
-  | 'al-dia'
-  | 'sincronizando'
-  | 'error'
-  | 'sin-sesion'
-  | 'sin-sincronizar'
-  | 'sesion-pendiente';
+export type EstadoSync = 'al-dia' | 'sincronizando' | 'error' | 'sin-sesion' | 'sin-sincronizar' | 'sesion-pendiente';
 
 /**
  * Sin una sync correcta en este tiempo, el indicador marca "sin sincronizar".
@@ -200,7 +189,9 @@ export const useNubeStore = defineStore('nube', () => {
    * temporizador de fondo y el regreso a primer plano: la misma vuelta,
    * el mismo estado. Devuelve true si la vuelta terminó bien.
    */
-  async function sincronizarAhora(opciones: { origen?: 'fondo' | 'manual'; cliente?: ClienteNube } = {}): Promise<boolean> {
+  async function sincronizarAhora(
+    opciones: { origen?: 'fondo' | 'manual'; cliente?: ClienteNube } = {}
+  ): Promise<boolean> {
     const origen = opciones.origen ?? 'manual';
     if (sincronizando.value || !sesionCorreo.value) return false;
     marcarInicio();
@@ -222,9 +213,14 @@ export const useNubeStore = defineStore('nube', () => {
       // toast una y otra vez; el indicador rojo ya dice que hay un error.
       if (origen === 'fondo' && !avisoFondoMostrado) {
         avisoFondoMostrado = true;
-        toastMsg('No se pudo sincronizar con la nube. Se reintentará automáticamente.', TOAST.WARN, 'Sincronizar ahora', () => {
-          void sincronizarAhora({ origen: 'manual' });
-        });
+        toastMsg(
+          'No se pudo sincronizar con la nube. Se reintentará automáticamente.',
+          TOAST.WARN,
+          'Sincronizar ahora',
+          () => {
+            void sincronizarAhora({ origen: 'manual' });
+          }
+        );
       }
       return false;
     }

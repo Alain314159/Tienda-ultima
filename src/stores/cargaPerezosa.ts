@@ -26,9 +26,10 @@ export function crearCargaPerezosa(cargar: () => Promise<void>): CargaPerezosa {
 
   async function asegurar(): Promise<void> {
     if (cargado.value) return;
-    if (!enCurso) enCurso = cargar().finally(() => {
-      enCurso = null;
-    });
+    if (!enCurso)
+      enCurso = cargar().finally(() => {
+        enCurso = null;
+      });
     await enCurso;
   }
 

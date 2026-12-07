@@ -447,9 +447,7 @@ onBeforeUnmount(() => {
       <template v-else-if="fase === 'codigo'">
         <p class="sync-paso">En el teléfono que creó el enlace elige «Escanear la respuesta» y escanea este código.</p>
         <SyncQrCodigo ref="qrCodigo" :codigo="codigoPropio" />
-        <p v-if="qrCodigo?.codigoDibujado" class="sync-estado">
-          Esperando a que el otro teléfono escanee este código…
-        </p>
+        <p v-if="qrCodigo?.codigoDibujado" class="sync-estado">Esperando a que el otro teléfono escanee este código…</p>
         <button class="sync-boton sync-secundario" type="button" @click="copiar">Copiar código</button>
         <button class="sync-boton sync-secundario" type="button" @click="textoVisible = !textoVisible">
           {{ textoVisible ? 'Ocultar texto' : 'Ver código como texto (último recurso)' }}

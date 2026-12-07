@@ -257,16 +257,11 @@ export const useNotificacionesStore = defineStore('notificaciones', () => {
       console.warn('chequearNotificaciones: no se pudo leer la fecha del último respaldo', e);
     }
     const diasSinRespaldo =
-      ultimaFechaRespaldo === null
-        ? Infinity
-        : Math.floor((ahora.getTime() - ultimaFechaRespaldo) / 86400000);
+      ultimaFechaRespaldo === null ? Infinity : Math.floor((ahora.getTime() - ultimaFechaRespaldo) / 86400000);
     const hayDatos = productosStore.productos.length > 0;
     if (hayDatos && diasSinRespaldo > umbralRespaldo && configStore.cfg.ultimaNotifRespaldo !== hoy) {
       const textoDias = ultimaFechaRespaldo === null ? 'nunca' : diasSinRespaldo + ' días';
-      enviarNotif(
-        'Respaldo pendiente',
-        'Llevas ' + textoDias + ' sin respaldo: exporta o sincroniza con la nube'
-      );
+      enviarNotif('Respaldo pendiente', 'Llevas ' + textoDias + ' sin respaldo: exporta o sincroniza con la nube');
       configStore.cfg.ultimaNotifRespaldo = hoy;
       cambio = true;
     }
@@ -281,12 +276,10 @@ export const useNotificacionesStore = defineStore('notificaciones', () => {
       if (nube.sesionCorreo) {
         const enviado = (await db.syncMeta.get(CLAVE_ENVIADO))?.value;
         const ultimoCambio = await db.cambios.orderBy('id').last();
-        const hayPendientes =
-          !!ultimoCambio && (typeof enviado !== 'number' || (ultimoCambio.id ?? 0) > enviado);
+        const hayPendientes = !!ultimoCambio && (typeof enviado !== 'number' || (ultimoCambio.id ?? 0) > enviado);
         if (hayPendientes) {
           const recSync = await db.config.get('ultimaSyncNube');
-          const ultimaSyncMs =
-            recSync && typeof recSync.value === 'string' ? new Date(recSync.value).getTime() : NaN;
+          const ultimaSyncMs = recSync && typeof recSync.value === 'string' ? new Date(recSync.value).getTime() : NaN;
           const diasSinSync = isNaN(ultimaSyncMs) ? Infinity : Math.floor((ahora.getTime() - ultimaSyncMs) / 86400000);
           const avisado = (await db.config.get('ultimaNotifSyncPendiente'))?.value;
           if (diasSinSync >= 1 && avisado !== hoy) {

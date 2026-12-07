@@ -1,7 +1,7 @@
 import { Filesystem, Directory } from '@capacitor/filesystem';
 import { esNativo } from './platform';
 import { textoDesdeBytes } from './backup';
-import { cifrarRespaldo, descifrarSobre, esSobreCifrado, ErrorClaveRespaldo } from './claveRespaldo';
+import { cifrarRespaldo, descifrarSobre, esSobreCifrado } from './claveRespaldo';
 import { Log } from './logger';
 
 const CARPETA = 'backups';
