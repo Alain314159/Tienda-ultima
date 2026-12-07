@@ -136,7 +136,7 @@
           pagadosFiltrados.length
         }})
       </h2>
-      <div v-for="f in pagadosFiltrados" :key="f.id" class="item" :id="'ref-' + f.id">
+      <div v-for="f in pagadosMostrados" :key="f.id" class="item" :id="'ref-' + f.id">
         <div class="info" style="flex: 1">
           <div class="nm">
             <router-link
@@ -157,6 +157,11 @@
           </div>
         </div>
         <span class="badge ok">PAGADO</span>
+      </div>
+      <div v-if="pagadosHayMas" class="hist-mas">
+        <button class="link-btn" @click="pagPagados.mostrarMas()">
+          {{ pagPagados.etiquetaMostrarMas(pagadosRestantes) }}
+        </button>
       </div>
     </div>
 
@@ -226,6 +231,7 @@ import { useConfigStore } from '../stores/useConfigStore';
 import { useUIStore } from '../stores/useUIStore';
 import { useCompartir } from '../composables/useCompartir';
 import { useRecibo } from '../composables/useRecibo';
+import { usePaginacion } from '../composables/usePaginacion';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
 import { mensajeErrorClaro } from '../utils/errorClaro';
@@ -260,6 +266,14 @@ const pendientesFiltrados = computed(() =>
 );
 const vencidosFiltrados = computed(() => filtrar(fiadosStore.fiadosVencidos));
 const pagadosFiltrados = computed(() => filtrar(fiadosStore.fiadosPagados));
+
+// REN-P6: paginación 20/pág + "Mostrar más", mismo patrón que los
+// historiales (`useHistorial`). Los pagados crecen siempre (nunca se
+// borran) y antes renderizaban todos a la vez.
+const pagPagados = usePaginacion();
+const pagadosMostrados = computed(() => pagPagados.itemsMostrados(pagadosFiltrados.value));
+const pagadosHayMas = computed(() => pagPagados.hayMas(pagadosFiltrados.value));
+const pagadosRestantes = computed(() => pagPagados.restantes(pagadosFiltrados.value));
 
 /** Fecha corta dd/mm/aaaa a partir de ISO o YYYY-MM-DD. */
 function fmtFechaCorta(fecha?: string | null): string {

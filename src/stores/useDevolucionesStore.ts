@@ -11,6 +11,7 @@ import type { Devolucion } from '../types';
 import { db } from '../db';
 import { registrarDevolucion, type RegistrarDevolucionInput } from '../services/devoluciones';
 import { crearCargaPerezosa } from './cargaPerezosa';
+import { ordenarPorFecha } from '../utils/fecha';
 
 export const useDevolucionesStore = defineStore('devoluciones', () => {
   // ===== ESTADO =====
@@ -20,7 +21,7 @@ export const useDevolucionesStore = defineStore('devoluciones', () => {
 
   /** Devoluciones ordenadas por fecha (la más reciente primero). */
   const devolucionesOrdenadas = computed(() => {
-    return devoluciones.value.slice().sort((a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime());
+    return ordenarPorFecha(devoluciones.value, (a) => a.fecha);
   });
 
   /** Dinero total devuelto a clientes (histórico). */

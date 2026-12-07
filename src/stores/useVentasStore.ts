@@ -10,7 +10,7 @@ import { ventasEfectivo } from '../services/saldoCaja';
 import { n, m, q } from '../utils/numero';
 import { P, genId } from '../utils/id';
 import { db } from '../db';
-import { crearEnPeriodo, fechaLocal } from '../utils/fecha';
+import { crearEnPeriodo, fechaLocal, ordenarPorFecha } from '../utils/fecha';
 import { assertFechaEnPeriodoActual } from '../utils/periodo';
 import { programarRegeneracionAsientos } from '../services/libroDiario';
 import { aplicarLotesEnBD, gananciaItem as gananciaItemFIFO } from '../services/fifo';
@@ -166,10 +166,21 @@ export const useVentasStore = defineStore('ventas', () => {
   });
 
   /**
+   * Ventas ordenadas por fecha (más reciente primero). REN-P5: el orden
+   * vive aquí UNA sola vez (`ordenarPorFecha`: cada fecha se parsea una
+   * vez con fechaMs, sin `new Date()` por comparación): `ventasFiltradas`
+   * y VentasView reutilizan esta lista en vez de re-ordenar cada una por
+   * su cuenta en cada evaluación.
+   */
+  const ventasOrdenadas = computed(() => {
+    return ordenarPorFecha(ventas.value, (a) => a.fecha);
+  });
+
+  /**
    * Ventas filtradas por búsqueda
    */
   const ventasFiltradas = computed(() => {
-    let list = ventas.value.slice().sort((a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime());
+    let list = ventasOrdenadas.value;
     const busq = useUIStore().busqVenta.toLowerCase().trim();
     if (busq) list = list.filter((v) => itemsVenta(v).some((i) => (i.nombre || '').toLowerCase().includes(busq)));
     return list;
@@ -638,6 +649,7 @@ export const useVentasStore = defineStore('ventas', () => {
     ventasEnCuarentena,
     carrito,
     listaVenta,
+    ventasOrdenadas,
     ventasFiltradas,
     masVendidos,
     reporteAnulaciones,

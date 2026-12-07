@@ -7,7 +7,7 @@ import { ref, computed } from 'vue';
 import type { Gasto } from '../types';
 import { n, m } from '../utils/numero';
 import { db } from '../db';
-import { crearEnPeriodo } from '../utils/fecha';
+import { crearEnPeriodo, ordenarPorFecha } from '../utils/fecha';
 import { assertFechaEnPeriodoActual } from '../utils/periodo';
 import { useConfigStore } from './useConfigStore';
 import { crearCargaPerezosa } from './cargaPerezosa';
@@ -28,7 +28,7 @@ export const useGastosStore = defineStore('gastos', () => {
    * así que queda uno solo con el nombre que usan los consumidores.
    */
   const gastosOrdenados = computed(() => {
-    return gastos.value.slice().sort((a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime());
+    return ordenarPorFecha(gastos.value, (a) => a.fecha);
   });
 
   /**

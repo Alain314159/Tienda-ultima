@@ -208,7 +208,7 @@
             : 'Aún no hay productos. Crea el primero con el botón de arriba.'
         }}
       </div>
-      <div v-for="g in invAgrupado" :key="g.id" class="inv-group" :id="'ref-' + g.id">
+      <div v-for="g in invMostrado" :key="g.id" class="inv-group" :id="'ref-' + g.id">
         <div class="inv-head-row">
           <div
             class="inv-head"
@@ -296,6 +296,11 @@
           </div>
         </div>
       </div>
+    </div>
+    <div v-if="invHayMas" class="hist-mas">
+      <button class="link-btn" @click="pagInv.mostrarMas()">
+        {{ pagInv.etiquetaMostrarMas(invRestantes) }}
+      </button>
     </div>
 
     <!-- SHEET DE PULSACIÓN LARGA: Editar / Archivar -->
@@ -386,7 +391,8 @@ import { fmt, fmtCant, fmtFH } from '../utils/formato';
 import { P } from '../utils/id';
 import { db } from '../db';
 import { useProductosStore } from '../stores/useProductosStore';
-import { useLotesStore } from '../stores/useLotesStore';
+import { useLotesStore, loteConStock } from '../stores/useLotesStore';
+import { usePaginacion } from '../composables/usePaginacion';
 import { useConfigStore } from '../stores/useConfigStore';
 import { useUIStore } from '../stores/useUIStore';
 import { useCompartir } from '../composables/useCompartir';
@@ -611,10 +617,23 @@ async function restaurarProducto(id: string) {
 const invExpandido = ref<Record<string, boolean>>({});
 const filtroEfectivo = computed(() => filtroStock.value ?? 'todos');
 const invAgrupado = computed(() => {
+  // REN-P3: N+1 eliminado. Antes, por producto, 3 escaneos completos de
+  // todos los lotes (`lotesDeProducto` + `stock` + `valorLotesProducto`,
+  // cada uno con su propio filter/sort): O(P·L) por evaluación. Ahora
+  // los mapas ya indexados (`lotesPorProducto`, `stockMap`, `valorMap`,
+  // una pasada cada uno en el store) se leen en O(1) por producto y los
+  // lotes del producto solo se filtran por stock sobre SU propio array
+  // (ya ordenado FIFO por `lotesPorProducto`), no sobre todos los lotes.
+  // `loteConStock` mantiene el contrato viejo de `lotesDeProducto` (solo
+  // lotes con stock aprovechable; el «Sin lotes activos» del template
+  // depende de ello). `m(stockMap)` iguala el redondeo de `stock()`.
+  const porProducto = lotesStore.lotesPorProducto;
+  const stocks = lotesStore.stockMap;
+  const valores = lotesStore.valorMap;
   return (
     productosStore.productosFiltrados
       .map((p) => {
-        const lts = lotesStore.lotesDeProducto(p.id);
+        const lts = (porProducto[p.id] ?? []).filter(loteConStock);
         return {
           id: p.id,
           nombre: p.nombre,
@@ -626,8 +645,8 @@ const invAgrupado = computed(() => {
           porPeso: p.porPeso === true,
           favorito: p.favorito === true,
           stockMinimo: p.stockMinimo,
-          stockTotal: productosStore.stock(p.id),
-          valorTotal: lotesStore.valorLotesProducto ? lotesStore.valorLotesProducto(p.id) : 0,
+          stockTotal: m(stocks[p.id] ?? 0),
+          valorTotal: valores[p.id] ?? 0,
           lotes: lts,
         };
       })
@@ -636,6 +655,14 @@ const invAgrupado = computed(() => {
       .sort((a, b) => (a.nombre || '').localeCompare(b.nombre || ''))
   );
 });
+
+// REN-P6: paginación 20/pág + "Mostrar más", mismo patrón que los
+// historiales (`useHistorial`). Sin ella, cientos de productos
+// renderizaban todos sus nodos a la vez.
+const pagInv = usePaginacion();
+const invMostrado = computed(() => pagInv.itemsMostrados(invAgrupado.value));
+const invHayMas = computed(() => pagInv.hayMas(invAgrupado.value));
+const invRestantes = computed(() => pagInv.restantes(invAgrupado.value));
 
 // ===== PULSACIÓN LARGA (long-press) =====
 // Sin patrón previo en la app: pointerdown con temporizador (~500 ms),

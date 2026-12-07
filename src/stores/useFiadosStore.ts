@@ -17,7 +17,7 @@ import type { Fiado, AbonoFiado, Venta } from '../types';
 import { n, m } from '../utils/numero';
 import { genId } from '../utils/id';
 import { db } from '../db';
-import { hoyLocal } from '../utils/fecha';
+import { hoyLocal, ordenarPorFecha } from '../utils/fecha';
 import { regenerarAsientosPorRefs } from '../services/libroDiario';
 import { useCajaStore } from './useCajaStore';
 import { useClientesStore } from './useClientesStore';
@@ -84,7 +84,7 @@ export const useFiadosStore = defineStore('fiados', () => {
 
   /** Fiados ordenados por fecha de venta (el más reciente primero). */
   const fiadosOrdenados = computed(() => {
-    return fiados.value.slice().sort((a, b) => new Date(b.fechaVenta).getTime() - new Date(a.fechaVenta).getTime());
+    return ordenarPorFecha(fiados.value, (a) => a.fechaVenta);
   });
 
   /** Pendientes de pago (con saldo), el más reciente primero. */

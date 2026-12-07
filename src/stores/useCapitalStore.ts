@@ -6,6 +6,7 @@ import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import type { MovCapital, Retiro, Socio, Distribucion } from '../types';
 import { n, m } from '../utils/numero';
+import { ordenarPorFecha } from '../utils/fecha';
 import { P, genId, clean } from '../utils/id';
 import { db } from '../db';
 import { programarRegeneracionAsientos } from '../services/libroDiario';
@@ -183,7 +184,7 @@ export const useCapitalStore = defineStore('capital', () => {
       })),
     ];
 
-    return movs.sort((a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime());
+    return ordenarPorFecha(movs, (a) => a.fecha);
   });
 
   // ===== ACCIONES =====

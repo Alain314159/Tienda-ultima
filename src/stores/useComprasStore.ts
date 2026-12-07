@@ -15,7 +15,7 @@ import type { Compra } from '../types';
 import { n, m } from '../utils/numero';
 import { P } from '../utils/id';
 import { db } from '../db';
-import { crearEnPeriodo } from '../utils/fecha';
+import { crearEnPeriodo, ordenarPorFecha } from '../utils/fecha';
 import { assertFechaEnPeriodoActual } from '../utils/periodo';
 import { programarRegeneracionAsientos } from '../services/libroDiario';
 import { useConfigStore } from './useConfigStore';
@@ -36,7 +36,7 @@ export const useComprasStore = defineStore('compras', () => {
    * Compras ordenadas por fecha (más reciente primero)
    */
   const comprasOrdenadas = computed(() => {
-    return compras.value.slice().sort((a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime());
+    return ordenarPorFecha(compras.value, (a) => a.fecha);
   });
 
   /**

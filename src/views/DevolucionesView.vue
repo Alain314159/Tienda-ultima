@@ -168,6 +168,7 @@
 import { ref, computed, onMounted } from 'vue';
 import { n, m } from '../utils/numero';
 import { fmt, fmtCant, fmtFH } from '../utils/formato';
+import { ordenarPorFecha } from '../utils/fecha';
 import { metodoPagoDeVenta, type ItemVenta, type Venta } from '../types';
 import { useVentasStore } from '../stores/useVentasStore';
 import { useDevolucionesStore } from '../stores/useDevolucionesStore';
@@ -195,9 +196,12 @@ onMounted(() => {
 /** Ventas a las que se les puede devolver algo: en efectivo, no anuladas y no devueltas del todo. */
 const ventasElegibles = computed(() => {
   const q = busq.value.toLowerCase().trim();
-  let list = ventasStore.ventas
-    .filter((v) => !v.anulada && metodoPagoDeVenta(v) === 'efectivo' && v.estadoDevolucion !== 'total')
-    .sort((a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime());
+  let list = ordenarPorFecha(
+    ventasStore.ventas.filter(
+      (v) => !v.anulada && metodoPagoDeVenta(v) === 'efectivo' && v.estadoDevolucion !== 'total'
+    ),
+    (v) => v.fecha
+  );
   if (q) {
     list = list.filter(
       (v) =>

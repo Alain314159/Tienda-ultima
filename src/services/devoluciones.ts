@@ -24,6 +24,7 @@
 import { db } from '../db';
 import { P, genId } from '../utils/id';
 import { n, m, q } from '../utils/numero';
+import { ordenarPorFecha } from '../utils/fecha';
 import { fmt } from '../utils/formato';
 import {
   metodoPagoDeVenta,
@@ -132,9 +133,12 @@ export function lotesADevolver(item: ItemVenta, cantidad: number, lotesDelProduc
   // Sin rastro de lotes (venta vieja o venta rápida): a los lotes más
   // viejos con algo vendido. La venta rápida no tiene lotes: devuelve [].
   if (item.ventaRapida) return [];
-  const conVenta = lotesDelProducto
-    .filter((l) => l.productoId === item.productoId && n(l.cantidadVendida) > 0)
-    .sort((a, b) => new Date(a.fecha).getTime() - new Date(b.fecha).getTime() || (a.id < b.id ? -1 : 1));
+  const conVenta = ordenarPorFecha(
+    lotesDelProducto.filter((l) => l.productoId === item.productoId && n(l.cantidadVendida) > 0),
+    (l) => l.fecha,
+    false,
+    (a, b) => (a.id < b.id ? -1 : 1)
+  );
   for (const l of conVenta) {
     if (restante <= 0) break;
     const cant = Math.min(n(l.cantidadVendida), restante);
