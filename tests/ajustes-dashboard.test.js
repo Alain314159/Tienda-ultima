@@ -245,7 +245,7 @@ describe('DashboardView', () => {
     await chip.trigger('click');
     await flushPromises();
 
-    expect(useProductosStore().filtroStock).toBe('agotados');
+    expect(useUIStore().filtroStock).toBe('agotados');
     w.unmount();
   });
 

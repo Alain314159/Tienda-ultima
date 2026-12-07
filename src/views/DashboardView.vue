@@ -280,6 +280,7 @@ import { useVentasStore } from '../stores/useVentasStore';
 import { useCajaStore } from '../stores/useCajaStore';
 import { useCierresStore } from '../stores/useCierresStore';
 import { useCapitalStore } from '../stores/useCapitalStore';
+import { useUIStore } from '../stores/useUIStore';
 import { useInsightsStore } from '../stores/useInsightsStore';
 import { useGraficos } from '../composables/useGraficos';
 import { ir } from '../utils/navegacion';
@@ -293,6 +294,7 @@ const ventasStore = useVentasStore();
 const cajaStore = useCajaStore();
 const cierresStore = useCierresStore();
 const capitalStore = useCapitalStore();
+const ui = useUIStore();
 const insights = useInsightsStore();
 
 const sec = 'dashboard';
@@ -334,7 +336,8 @@ function restaurarAnomalias() {
 }
 
 function irAStock(filtro: string) {
-  productosStore.setFiltroStock(filtro);
+  // C-P6 (lote r15): el filtro vive en useUIStore; Inventario lo lee de ahí.
+  ui.setFiltroStock(filtro);
   ir(router, 'inventario');
 }
 

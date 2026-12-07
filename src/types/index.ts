@@ -92,8 +92,44 @@ export interface ItemVenta {
  */
 export type MetodoPagoVenta = 'efectivo' | 'transferencia' | 'tarjeta' | 'fiado';
 
+/**
+ * C-P5 (lote r15): UNA sola lista canónica de métodos de pago. Antes
+ * había tres en dos archivos con distinta membresía (`METODOS_PAGO`
+ * con 'otro' en constants.ts para gastos, `METODOS_PAGO_VENTA_UI` con
+ * 'fiado' en constants.ts para el cobro, y `METODOS_PAGO_VENTA` aquí):
+ * añadir un método exigía tocar 3 listas. Ahora la lista vive aquí y
+ * cada contexto deriva la suya por filtro, con las etiquetas en un
+ * solo mapa. 'otro' solo existe para gastos (destino contable
+ * inequívoco en ventas: Caja / Banco / Tarjeta / Por cobrar); 'fiado'
+ * solo existe para ventas (un gasto no se puede pagar "a crédito").
+ */
+export type MetodoPago = MetodoPagoVenta | 'otro';
+
+/** Lista canónica: todos los métodos de pago que conoce la app. */
+export const METODOS_PAGO: MetodoPago[] = ['efectivo', 'transferencia', 'tarjeta', 'fiado', 'otro'];
+
+/** Etiquetas de UI de cada método de pago (un solo mapa). */
+export const ETIQUETAS_METODO_PAGO: Record<MetodoPago, string> = {
+  efectivo: 'Efectivo',
+  transferencia: 'Transferencia',
+  tarjeta: 'Tarjeta',
+  fiado: 'Fiado',
+  otro: 'Otro',
+};
+
+/** Opciones `{ value, label }` para un `<select>` a partir de métodos. */
+export function opcionesMetodoPago(metodos: readonly MetodoPago[]): { value: MetodoPago; label: string }[] {
+  return metodos.map((m) => ({ value: m, label: ETIQUETAS_METODO_PAGO[m] }));
+}
+
 /** Valores válidos de MetodoPagoVenta (para validar respaldos viejos). */
-export const METODOS_PAGO_VENTA: MetodoPagoVenta[] = ['efectivo', 'transferencia', 'tarjeta', 'fiado'];
+export const METODOS_PAGO_VENTA: MetodoPagoVenta[] = METODOS_PAGO.filter((m): m is MetodoPagoVenta => m !== 'otro');
+
+/** Opciones del selector de método de pago del cobro de ventas (sin 'otro'). */
+export const METODOS_PAGO_VENTA_UI = opcionesMetodoPago(METODOS_PAGO_VENTA);
+
+/** Opciones del selector de método de pago de gastos (sin 'fiado'). */
+export const METODOS_PAGO_GASTO_UI = opcionesMetodoPago(METODOS_PAGO.filter((m) => m !== 'fiado'));
 
 /**
  * Método de pago efectivo de una venta, con compatibilidad hacia atrás:

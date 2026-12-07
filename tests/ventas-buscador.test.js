@@ -13,6 +13,7 @@ import { db } from '../src/db';
 import { useVentasStore } from '../src/stores/useVentasStore';
 import { useLotesStore } from '../src/stores/useLotesStore';
 import { useProductosStore } from '../src/stores/useProductosStore';
+import { useUIStore } from '../src/stores/useUIStore';
 
 async function limpiarDb() {
   await Promise.all([db.productos.clear(), db.lotes.clear(), db.ventas.clear(), db.config.clear()]);
@@ -43,26 +44,28 @@ describe('agregarCarrito cierra el buscador al seleccionar', () => {
   it('limpia el texto de búsqueda y pone focusVenta en false', async () => {
     await semillar();
     const ventas = useVentasStore();
+    const ui = useUIStore();
     const productos = useProductosStore();
-    ventas.busqVenta = 'refr';
-    ventas.focusVenta = true;
+    ui.busqVenta = 'refr';
+    ui.focusVenta = true;
 
     ventas.agregarCarrito(productos.productos[0]);
 
     expect(ventas.carrito).toHaveLength(1);
-    expect(ventas.busqVenta).toBe('');
-    expect(ventas.focusVenta).toBe(false);
+    expect(ui.busqVenta).toBe('');
+    expect(ui.focusVenta).toBe(false);
   });
 
   it('añadir el mismo producto otra vez suma cantidad (la búsqueda ya estaba cerrada)', async () => {
     await semillar();
     const ventas = useVentasStore();
+    const ui = useUIStore();
     const p = useProductosStore().productos[0];
-    ventas.busqVenta = 'refr';
+    ui.busqVenta = 'refr';
 
     ventas.agregarCarrito(p);
-    expect(ventas.busqVenta).toBe('');
-    expect(ventas.focusVenta).toBe(false);
+    expect(ui.busqVenta).toBe('');
+    expect(ui.focusVenta).toBe(false);
 
     ventas.agregarCarrito(p);
 
@@ -73,8 +76,9 @@ describe('agregarCarrito cierra el buscador al seleccionar', () => {
   it('el producto añadido sigue visible en la lista (sin texto, lista completa)', async () => {
     await semillar();
     const ventas = useVentasStore();
+    const ui = useUIStore();
     const p = useProductosStore().productos[0];
-    ventas.busqVenta = 'refr';
+    ui.busqVenta = 'refr';
 
     ventas.agregarCarrito(p);
 
@@ -84,6 +88,7 @@ describe('agregarCarrito cierra el buscador al seleccionar', () => {
   it('sin stock sigue lanzando el error (el flujo de error no cambia)', async () => {
     await semillar();
     const ventas = useVentasStore();
+    const ui = useUIStore();
     await db.lotes.put({
       id: 'l_2',
       productoId: 'p_2',

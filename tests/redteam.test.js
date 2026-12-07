@@ -234,8 +234,7 @@ describe('red-team: aportes, gastos y arqueo rechazan Infinity', () => {
   it('registrarAporte con "1e999" lanza error (antes: caja = ∞ → NaN global)', async () => {
     const cap = useCapitalStore();
     await cap.cargarTodo();
-    cap.aporteForm = { monto: '1e999', nota: 'bomba', socioId: '' };
-    await expect(cap.registrarAporte()).rejects.toThrow('Monto');
+    await expect(cap.registrarAporte({ monto: '1e999', nota: 'bomba', socioId: '' })).rejects.toThrow('Monto');
     const items = await db.capital.toArray();
     expect(items.length).toBe(0);
   });
@@ -243,8 +242,7 @@ describe('red-team: aportes, gastos y arqueo rechazan Infinity', () => {
   it('registrarAporte con monto válido funciona', async () => {
     const cap = useCapitalStore();
     await cap.cargarTodo();
-    cap.aporteForm = { monto: '500', nota: '', socioId: '' };
-    await cap.registrarAporte();
+    await cap.registrarAporte({ monto: '500', nota: '', socioId: '' });
     const items = await db.capital.toArray();
     expect(items.length).toBe(1);
     expect(n(items[0].monto)).toBe(500);

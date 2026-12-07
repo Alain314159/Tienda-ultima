@@ -11,8 +11,16 @@
  */
 import { z, type ZodType } from 'zod';
 
-/** Número finito (rechaza NaN/Infinity con mensaje de formulario). */
-const numeroFin = (msg: string) => z.coerce.number().finite(msg);
+/**
+ * Número finito (rechaza NaN/Infinity con mensaje de formulario).
+ * OJO Zod 4 (lote r15): `z.number()` rechaza Infinity/NaN en el
+ * chequeo de TIPO, antes de que `.finite(msg)` llegue a correr, y el
+ * mensaje que salía era el de Zod («Invalid input: expected number,
+ * received Infinity»). Por eso el mensaje propio va también en
+ * `{ error: msg }` del `z.coerce.number()`: así el Infinity/NaN que
+ * entra por un formulario («1e999») sale con el mensaje del campo.
+ */
+const numeroFin = (msg: string) => z.coerce.number({ error: msg }).finite(msg);
 
 // ===== PRODUCTO =====
 export const productoSchema = z.object({
@@ -63,7 +71,9 @@ export const gastoSchema = z.object({
 // ===== SOCIO =====
 export const socioSchema = z.object({
   nombre: z.string().trim().min(1, 'Nombre obligatorio').max(80, 'Nombre demasiado largo'),
-  porcentaje: numeroFin('Porcentaje inválido').min(0).max(100, 'Porcentaje entre 0 y 100'),
+  // C-P4 (lote r15): el mínimo lleva su mensaje (antes el mensaje de
+  // Zod por defecto no decía nada útil en el formulario).
+  porcentaje: numeroFin('Porcentaje inválido').min(0, 'Porcentaje entre 0 y 100').max(100, 'Porcentaje entre 0 y 100'),
   aporte: numeroFin('Aporte inválido').nonnegative('Aporte inválido'),
 });
 

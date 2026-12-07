@@ -1,7 +1,10 @@
 <template>
   <section v-if="sec === 'caja'" class="fade-up">
     <h1 class="view-title">Caja</h1>
-    <div v-if="cargandoDistribuciones" class="info-box">Cargando repartos…</div>
+    <!-- C-P7 (lote r15): SkeletonLoader cableado aquí: antes era un
+         «Cargando repartos…» de texto; el componente ya existía y solo
+         lo montaban sus tests. -->
+    <SkeletonLoader v-if="cargandoDistribuciones" :rows="3" />
     <div class="balance morado">
       <div class="lbl"><icon name="users" :size="14" color="#fff"></icon> Socios activos</div>
       <div class="val">{{ sociosActivos.length }}</div>
@@ -455,23 +458,23 @@
         <div class="grid2" style="margin-bottom: 0.5rem">
           <button
             class="btn"
-            :class="capitalStore.retiroForm.tipo === 'ganancia' ? 'pri' : 'ghost'"
+            :class="retiroForm.tipo === 'ganancia' ? 'pri' : 'ghost'"
             style="margin: 0"
-            @click="capitalStore.retiroForm.tipo = 'ganancia'"
+            @click="retiroForm.tipo = 'ganancia'"
           >
             Ganancia
           </button>
           <button
             class="btn"
-            :class="capitalStore.retiroForm.tipo === 'capital' ? 'pri' : 'ghost'"
+            :class="retiroForm.tipo === 'capital' ? 'pri' : 'ghost'"
             style="margin: 0"
-            @click="capitalStore.retiroForm.tipo = 'capital'"
+            @click="retiroForm.tipo = 'capital'"
           >
             Capital
           </button>
         </div>
         <div class="texto-08" style="color: var(--mut); margin-bottom: 0.5rem">
-          <template v-if="capitalStore.retiroForm.tipo === 'capital'">
+          <template v-if="retiroForm.tipo === 'capital'">
             Capital disponible: <b class="pos">{{ fmt(capitalStore.capitalDisponible) }}</b>
           </template>
           <template v-else>
@@ -481,7 +484,7 @@
         <label class="fld-label" for="retiro-monto">Monto a retirar</label>
         <input
           id="retiro-monto"
-          v-model="capitalStore.retiroForm.monto"
+          v-model="retiroForm.monto"
           type="number"
           inputmode="decimal"
           step="0.01"
@@ -490,7 +493,7 @@
         <label class="fld-label" for="retiro-concepto">Concepto (obligatorio)</label>
         <input
           id="retiro-concepto"
-          v-model="capitalStore.retiroForm.concepto"
+          v-model="retiroForm.concepto"
           type="text"
           placeholder="Concepto (obligatorio)"
           autocorrect="on"
@@ -510,7 +513,7 @@
         <label class="fld-label" for="aporte-monto">Monto del aporte</label>
         <input
           id="aporte-monto"
-          v-model="capitalStore.aporteForm.monto"
+          v-model="aporteForm.monto"
           type="number"
           inputmode="decimal"
           step="0.01"
@@ -519,14 +522,14 @@
         <label class="fld-label" for="aporte-nota">Nota (opcional)</label>
         <input
           id="aporte-nota"
-          v-model="capitalStore.aporteForm.nota"
+          v-model="aporteForm.nota"
           type="text"
           placeholder="Nota (opcional)"
           autocorrect="on"
           autocapitalize="sentences"
         />
         <label class="fld-label" for="aporte-socio">Socio</label>
-        <select id="aporte-socio" v-model="capitalStore.aporteForm.socioId">
+        <select id="aporte-socio" v-model="aporteForm.socioId">
           <option value="">Sin asignar (capital general)</option>
           <option v-for="s in sociosActivos" :key="s.id" :value="s.id">{{ s.nombre }}</option>
         </select>
@@ -558,11 +561,13 @@ import { useGastosStore } from '../stores/useGastosStore';
 import { useFiadosStore, saldoPendienteDe } from '../stores/useFiadosStore';
 import { recargarStores, recargarStoresRefs } from '../stores/recarga';
 import { useHistorial } from '../composables/useHistorial';
+import { socioSchema, validar } from '../schemas/index';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
 import { comportamientoScroll } from '../utils/navegacion';
 import MermaAjuste from '../components/MermaAjuste.vue';
 import GastoForm from '../components/GastoForm.vue';
+import SkeletonLoader from '../components/SkeletonLoader.vue';
 import CalculadoraBilletes from '../components/CalculadoraBilletes.vue';
 import { conteoVacio, limpiarConteo, type ConteoBilletes } from '../utils/billetes';
 
@@ -707,15 +712,15 @@ function resetSocio() {
 
 async function guardarSocio() {
   const f = socioForm.value;
-  const nombre = (f.nombre || '').trim();
-  const pct = n(f.porcentaje);
-  const aporte = n(f.aporte);
-  if (!nombre) return toastMsg('Nombre obligatorio', TOAST.BAD);
-  if (pct < 0 || pct > 100) return toastMsg('Porcentaje entre 0 y 100', TOAST.BAD);
-  // isFinite: "1e999" colaba por "aporte < 0" (Infinity < 0 es false) y el
-  // socio nacía con aporte ∞ → aportesTotal ∞ → caja en ∞ (misma familia
-  // cazada en gastos/productos: checks de signo sin finitud)
-  if (!isFinite(aporte) || aporte < 0) return toastMsg('Aporte inválido', TOAST.BAD);
+  // C-P4 (lote r15): la validación de campos vive en socioSchema: la
+  // vista ya no valida a mano (nombre, porcentaje 0-100, aporte finito
+  // >= 0). Quedan aquí las reglas de negocio: duplicado, suma <= 100%
+  // y aporte inicial inmutable en edición.
+  const v = validar(socioSchema, { nombre: f.nombre, porcentaje: f.porcentaje, aporte: f.aporte });
+  if (!v.ok) return toastMsg(v.error, TOAST.BAD);
+  const nombre = v.data.nombre;
+  const pct = v.data.porcentaje;
+  const aporte = v.data.aporte;
   const dup = capitalStore.socios.find(
     (x) => (x.nombre || '').toLowerCase() === nombre.toLowerCase() && x.id !== f.editId
   );
@@ -841,13 +846,19 @@ function repartirGanancia() {
   });
 }
 
-// ===== RETIRO / APORTE (modales locales, estado en capitalStore) =====
+// ===== RETIRO / APORTE (formularios locales a la vista, C-P6 lote r15:
+// antes vivían en useCapitalStore y los tests de stores arrastraban
+// estado de UI; el store ahora recibe los valores como parámetros) =====
+const retiroForm = ref({ monto: '', concepto: '', tipo: 'ganancia' });
+const aporteForm = ref({ monto: '', nota: '', socioId: '' });
+
 function registrarRetiro() {
   // Sacar dinero de la caja: mismo PIN que el reparto (antes el reparto lo
   // pedía y el retiro no — inconsistencia)
   ui.pedirPin(async () => {
     try {
-      await capitalStore.registrarRetiro();
+      await capitalStore.registrarRetiro({ ...retiroForm.value });
+      retiroForm.value = { monto: '', concepto: '', tipo: 'ganancia' };
       ui.retiroAbierto = false;
       toastMsg('Retiro registrado');
     } catch (e) {
@@ -858,7 +869,8 @@ function registrarRetiro() {
 
 async function registrarAporte() {
   try {
-    await capitalStore.registrarAporte();
+    await capitalStore.registrarAporte({ ...aporteForm.value });
+    aporteForm.value = { monto: '', nota: '', socioId: '' };
     ui.aporteAbierto = false;
     toastMsg('Aporte registrado');
   } catch (e) {

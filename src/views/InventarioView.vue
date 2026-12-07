@@ -388,8 +388,9 @@ const ui = useUIStore();
 const productosStore = useProductosStore();
 const lotesStore = useLotesStore();
 
-const { busqProd, mostrarArchivados, filtroStock } = storeToRefs(productosStore);
-const { formatStock, badgeStock, txtBadge, setFiltroStock } = productosStore;
+const { busqProd, mostrarArchivados, filtroStock } = storeToRefs(ui);
+const { formatStock, badgeStock, txtBadge } = productosStore;
+const { setFiltroStock } = ui;
 
 const sec = 'inventario';
 // Carga perezosa (4.8): estas tablas ya vienen del arranque, así que esto

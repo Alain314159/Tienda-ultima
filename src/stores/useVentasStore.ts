@@ -5,7 +5,8 @@
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import type { Venta, ItemCarrito, Producto, MasVendido, ReporteAnulaciones } from '../types';
-import { metodoPagoDeVenta, PREFIJO_VENTA_RAPIDA, itemsVenta } from '../types';
+import { PREFIJO_VENTA_RAPIDA, itemsVenta } from '../types';
+import { ventasEfectivo } from '../services/saldoCaja';
 import { n, m, q } from '../utils/numero';
 import { P, genId } from '../utils/id';
 import { db } from '../db';
@@ -18,6 +19,7 @@ import { recargarStores } from './recarga';
 import { useLotesStore } from './useLotesStore';
 import { useProductosStore } from './useProductosStore';
 import { useConfigStore } from './useConfigStore';
+import { useUIStore } from './useUIStore';
 import { crearCargaPerezosa } from './cargaPerezosa';
 
 export const useVentasStore = defineStore('ventas', () => {
@@ -56,9 +58,10 @@ export const useVentasStore = defineStore('ventas', () => {
    */
   const ventasEnCuarentena = ref<Venta[]>([]);
   const carrito = ref<ItemCarrito[]>([]);
-  const busqVenta = ref('');
-  const focusVenta = ref(false);
-  const ventaExpandida = ref<string | null>(null);
+  // C-P6 (lote r15): busqVenta/focusVenta/ventaExpandida ya NO viven
+  // aquí (son estado de pantalla: useUIStore). Los getters los leen
+  // perezosos con useUIStore() dentro, como ya hacen con lotes/config
+  // (C-P2): el store nunca instancia otro store en el setup.
 
   // ===== GETTERS =====
 
@@ -66,7 +69,7 @@ export const useVentasStore = defineStore('ventas', () => {
    * Lista de productos para venta (con stock)
    */
   const listaVenta = computed(() => {
-    const busq = busqVenta.value.toLowerCase().trim();
+    const busq = useUIStore().busqVenta.toLowerCase().trim();
     const stockMap = useLotesStore().stockMap;
 
     return useProductosStore().prodsActivos.filter((p) => {
@@ -152,9 +155,7 @@ export const useVentasStore = defineStore('ventas', () => {
    * efectivo (ver metodoPagoDeVenta).
    */
   const ventasEfectivoTotal = computed(() => {
-    return m(
-      ventas.value.filter((v) => !v.anulada && metodoPagoDeVenta(v) === 'efectivo').reduce((s, v) => s + n(v.total), 0)
-    );
+    return ventasEfectivo(ventas.value);
   });
 
   /**
@@ -169,7 +170,7 @@ export const useVentasStore = defineStore('ventas', () => {
    */
   const ventasFiltradas = computed(() => {
     let list = ventas.value.slice().sort((a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime());
-    const busq = busqVenta.value.toLowerCase().trim();
+    const busq = useUIStore().busqVenta.toLowerCase().trim();
     if (busq) list = list.filter((v) => itemsVenta(v).some((i) => (i.nombre || '').toLowerCase().includes(busq)));
     return list;
   });
@@ -308,8 +309,9 @@ export const useVentasStore = defineStore('ventas', () => {
     // vender varios productos seguidos, pero él quiere que al seleccionar
     // un producto la búsqueda desaparezca y la venta quede lista.
     // Para añadir otro producto, toca el buscador de nuevo.
-    busqVenta.value = '';
-    focusVenta.value = false;
+    // C-P6: el estado del buscador vive en useUIStore; es el store de
+    // UI quien lo limpia (la acción de datos no guarda estado de UI).
+    useUIStore().limpiarBusquedaVenta();
   }
 
   /**
@@ -626,28 +628,11 @@ export const useVentasStore = defineStore('ventas', () => {
     return estado;
   }
 
-  /**
-   * Toggle para expandir/colapsar una venta
-   */
-  function toggleExpandirVenta(id: string) {
-    ventaExpandida.value = ventaExpandida.value === id ? null : id;
-  }
-
-  /**
-   * Actualiza la búsqueda de productos para venta
-   */
-  function setBusqVenta(termino: string) {
-    busqVenta.value = termino;
-  }
-
   // ===== EXPORTS =====
   return {
     ventas,
     ventasEnCuarentena,
     carrito,
-    busqVenta,
-    focusVenta,
-    ventaExpandida,
     listaVenta,
     ventasFiltradas,
     masVendidos,
@@ -677,8 +662,6 @@ export const useVentasStore = defineStore('ventas', () => {
     anularVenta,
     anularProductoEnVenta,
     marcarVentaDevuelta,
-    toggleExpandirVenta,
-    setBusqVenta,
   };
 });
 

@@ -61,6 +61,57 @@ export const useUIStore = defineStore('ui', () => {
   const cuentaAbierta = ref(false);
   const syncAbierto = ref(false);
 
+  // ===== BÚSQUEDA Y FILTROS (C-P6, lote r15) =====
+  // Estado de pantalla que vivía en los stores de datos (useVentasStore:
+  // busqVenta/focusVenta/ventaExpandida; useProductosStore: busqProd/
+  // filtroStock/mostrarArchivados): la skill pinia pide que el estado de
+  // pantalla viva en un UI store, no mezclado con los datos. Vive AQUÍ
+  // (y no como estado local de cada vista) porque se usa ENTRE vistas:
+  // Dashboard activa el filtro de stock y navega a Inventario, y la
+  // búsqueda global (App.vue) escribe busqProd desde otra vista.
+  const busqVenta = ref('');
+  const focusVenta = ref(false);
+  const ventaExpandida = ref<string | null>(null);
+  const busqProd = ref('');
+  const filtroStock = ref<'todos' | 'con-existencia' | 'agotados' | 'bajos' | null>(null);
+  const mostrarArchivados = ref(false);
+
+  /** Actualiza la búsqueda del buscador de Ventas. */
+  function setBusqVenta(termino: string) {
+    busqVenta.value = termino;
+  }
+
+  /** Cierra el buscador de Ventas (lo llama agregarCarrito al añadir). */
+  function limpiarBusquedaVenta() {
+    busqVenta.value = '';
+    focusVenta.value = false;
+  }
+
+  /** Toggle para expandir/colapsar una venta del historial. */
+  function toggleExpandirVenta(id: string) {
+    ventaExpandida.value = ventaExpandida.value === id ? null : id;
+  }
+
+  /** Actualiza la búsqueda de productos (Inventario / búsqueda global). */
+  function setBusqProd(termino: string) {
+    busqProd.value = termino;
+  }
+
+  /** Activa el filtro de stock ('todos' | 'con-existencia' | 'agotados' | 'bajos' | null). */
+  function setFiltroStock(filtro: string) {
+    filtroStock.value = (filtro || null) as 'todos' | 'con-existencia' | 'agotados' | 'bajos' | null;
+  }
+
+  /** Limpia el filtro de stock. */
+  function limpiarFiltroStock() {
+    filtroStock.value = null;
+  }
+
+  /** Toggle para mostrar/ocultar productos archivados. */
+  function toggleMostrarArchivados() {
+    mostrarArchivados.value = !mostrarArchivados.value;
+  }
+
   // ===== DIÁLOGOS =====
   const confirm = reactive<{ activo: boolean; titulo: string; msg: string; onOk: (() => void) | null }>({
     activo: false,
@@ -322,6 +373,13 @@ export const useUIStore = defineStore('ui', () => {
     reciboDatos,
     cuentaAbierta,
     syncAbierto,
+    // búsqueda y filtros (C-P6)
+    busqVenta,
+    focusVenta,
+    ventaExpandida,
+    busqProd,
+    filtroStock,
+    mostrarArchivados,
     confirm,
     prompt,
     hayModalAbierto,
@@ -333,6 +391,13 @@ export const useUIStore = defineStore('ui', () => {
     okPrompt,
     cancelPrompt,
     pedirPin,
+    setBusqVenta,
+    limpiarBusquedaVenta,
+    toggleExpandirVenta,
+    setBusqProd,
+    setFiltroStock,
+    limpiarFiltroStock,
+    toggleMostrarArchivados,
     actualizarScrollLock,
   };
 });

@@ -21,6 +21,19 @@ export interface DatosCaja {
 }
 
 /**
+ * C-P8 (lote r15): total de ventas EN EFECTIVO (no anuladas) de una
+ * lista. Función pura, UNA sola definición: antes el mismo filtro
+ * vivía triplicado en useVentasStore (ventasEfectivoTotal), en
+ * saldoCajaDe y en calcularFlujoTurno de turnos — si cambiaba la
+ * definición de «efectivo» (ventas viejas sin `metodoPago`, un método
+ * nuevo) había que tocar 3 sitios. Las ventas viejas sin `metodoPago`
+ * cuentan como efectivo (ver metodoPagoDeVenta).
+ */
+export function ventasEfectivo(ventas: Venta[]): number {
+  return m(ventas.filter((v) => !v.anulada && metodoPagoDeVenta(v) === 'efectivo').reduce((s, v) => s + n(v.total), 0));
+}
+
+/**
  * Saldo de caja a partir de datos crudos.
  * Fórmula: ini + aportes + ventas en efectivo − compras − retiros +
  * ajustes de movCaja. La caja es un saldo ACUMULATIVO (todo el
@@ -40,14 +53,12 @@ export function saldoCajaDe(d: DatosCaja): number {
   const retiros = m(d.retiros.reduce((s, x) => s + n(x.monto), 0));
   // Compras históricas no anuladas (mismo criterio que ventasTotal)
   const compras = m(d.compras.filter((c) => !c.anulada).reduce((s, c) => s + n(c.total), 0));
-  const ventasEfectivo = m(
-    d.ventas.filter((v) => !v.anulada && metodoPagoDeVenta(v) === 'efectivo').reduce((s, v) => s + n(v.total), 0)
-  );
+  const efectivo = ventasEfectivo(d.ventas);
   const arq = m(
     d.movCaja.filter((x) => x.tipo === 'ingreso').reduce((s, x) => s + n(x.monto), 0) -
       d.movCaja.filter((x) => x.tipo === 'egreso').reduce((s, x) => s + n(x.monto), 0)
   );
-  return m(ini + aportes + ventasEfectivo - compras - retiros + arq);
+  return m(ini + aportes + efectivo - compras - retiros + arq);
 }
 
 /**

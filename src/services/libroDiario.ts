@@ -42,9 +42,8 @@ import { db } from '../db';
 
 // Re-exportar para conveniencia de los consumidores (UI, tests)
 export type { Asiento, RefTipoAsiento };
-
-/** Alias histórico del tipo de evento de origen. */
-export type RefTipo = RefTipoAsiento;
+// C-P7 (lote r15): alias RefTipo borrado (0 usos; el canónico
+// RefTipoAsiento es el que se usa).
 
 /** Nombres de las cuentas del plan contable simplificado de la tienda. */
 export const CUENTAS = {

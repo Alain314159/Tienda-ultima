@@ -224,7 +224,8 @@
         (secDestino, refId) => {
           ui.busquedaGlobalAbierta = false;
           if (typeof refId === 'string' && refId.startsWith('busq:')) {
-            productosStore.setBusqProd(refId.slice(5));
+            // C-P6 (lote r15): la búsqueda de productos vive en useUIStore.
+            ui.setBusqProd(refId.slice(5));
             ir(secDestino);
             return;
           }

@@ -11,6 +11,7 @@ import { fmtCant } from '../utils/formato';
 import { P, genId } from '../utils/id';
 import { db } from '../db';
 import { useLotesStore } from './useLotesStore';
+import { useUIStore } from './useUIStore';
 import { crearCargaPerezosa } from './cargaPerezosa';
 // P2-A: SIN import estático de '../schemas/index' (Zod): el chunk
 // useVentasStore pesaba 112,90 KB porque Zod v4 clásico (~156 KB
@@ -24,13 +25,10 @@ import { crearCargaPerezosa } from './cargaPerezosa';
 export const useProductosStore = defineStore('productos', () => {
   // ===== ESTADO =====
   const productos = ref<Producto[]>([]);
-  const busqProd = ref('');
-  const mostrarArchivados = ref(false);
-  // Filtro de stock compartido entre vistas (dashboard lo activa):
-  // 'todos' (por defecto: NO oculta los de stock 0, un producto recién
-  // creado parecía "alta fallida" y llevaba a re-agregarlo y duplicarlo),
-  // 'con-existencia', 'agotados' o 'bajos'. null = sin filtro (como 'todos').
-  const filtroStock = ref<'todos' | 'con-existencia' | 'agotados' | 'bajos' | null>(null);
+  // C-P6 (lote r15): busqProd/filtroStock/mostrarArchivados ya NO viven
+  // aquí (son estado de pantalla: useUIStore — Dashboard y la búsqueda
+  // global los escriben desde otras vistas). productosFiltrados los lee
+  // perezosos con useUIStore() dentro, como los demás getters.
 
   // ===== STORES DEPENDIENTES =====
   const lotesStore = useLotesStore();
@@ -46,13 +44,18 @@ export const useProductosStore = defineStore('productos', () => {
 
   /**
    * Productos filtrados por búsqueda y filtro de stock (agotados/bajos).
+   * La búsqueda, el filtro y el toggle de archivados viven en
+   * useUIStore (C-P6): el Dashboard los activa y navega aquí.
    */
   const productosFiltrados = computed(() => {
-    const q = busqProd.value.toLowerCase().trim();
+    const ui = useUIStore();
+    const q = ui.busqProd.toLowerCase().trim();
     const stockMap = lotesStore.stockMap;
+    const filtroStock = ui.filtroStock;
+    const mostrarArchivados = ui.mostrarArchivados;
 
     return productos.value.filter((p) => {
-      if (!mostrarArchivados.value && p.archivado) return false;
+      if (!mostrarArchivados && p.archivado) return false;
       // NO ocultar productos con stock 0: un producto recién creado (antes de
       // su primera compra) parecía "alta fallida" y llevaba a re-agregarlo y
       // duplicarlo. El filtro explícito 'agotados' existe para ese uso.
@@ -66,9 +69,9 @@ export const useProductosStore = defineStore('productos', () => {
         )
       )
         return false;
-      if (filtroStock.value === 'con-existencia' && stockAgotado(stockMap[p.id] || 0)) return false;
-      if (filtroStock.value === 'agotados' && !stockAgotado(stockMap[p.id] || 0)) return false;
-      if (filtroStock.value === 'bajos' && !stockBajo(stockMap[p.id] || 0, p.stockMinimo)) return false;
+      if (filtroStock === 'con-existencia' && stockAgotado(stockMap[p.id] || 0)) return false;
+      if (filtroStock === 'agotados' && !stockAgotado(stockMap[p.id] || 0)) return false;
+      if (filtroStock === 'bajos' && !stockBajo(stockMap[p.id] || 0, p.stockMinimo)) return false;
       return true;
     });
   });
@@ -253,30 +256,6 @@ export const useProductosStore = defineStore('productos', () => {
     await cargarProductos();
   }
 
-  /**
-   * Actualiza la búsqueda de productos
-   */
-  function setBusqProd(termino: string) {
-    busqProd.value = termino;
-  }
-
-  /** Activa el filtro de stock ('todos' | 'con-existencia' | 'agotados' | 'bajos' | null). */
-  function setFiltroStock(filtro: string) {
-    filtroStock.value = (filtro || null) as 'todos' | 'con-existencia' | 'agotados' | 'bajos' | null;
-  }
-
-  /** Limpia el filtro de stock. */
-  function limpiarFiltroStock() {
-    filtroStock.value = null;
-  }
-
-  /**
-   * Toggle para mostrar/ocultar productos archivados
-   */
-  function toggleMostrarArchivados() {
-    mostrarArchivados.value = !mostrarArchivados.value;
-  }
-
   // ===== EXPORTS =====
   return {
     productos,
@@ -285,11 +264,6 @@ export const useProductosStore = defineStore('productos', () => {
     productosFiltrados,
     productosBajoStock,
     productosAgotados,
-    busqProd,
-    mostrarArchivados,
-    filtroStock,
-    setFiltroStock,
-    limpiarFiltroStock,
     stock,
     formatStock,
     badgeStock,
@@ -300,8 +274,6 @@ export const useProductosStore = defineStore('productos', () => {
     asegurarProductos: cargaProductos.asegurar,
     guardarProducto,
     toggleFavorito,
-    setBusqProd,
-    toggleMostrarArchivados,
   };
 });
 
