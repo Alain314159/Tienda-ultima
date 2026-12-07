@@ -55,6 +55,7 @@ import {
   MapPin,
   Phone,
   MessageCircle,
+  Receipt,
   type LucideIcon,
 } from '@lucide/vue';
 
@@ -108,6 +109,7 @@ const ICONOS: Record<string, LucideIcon> = {
   'map-pin': MapPin,
   phone: Phone,
   'message-circle': MessageCircle,
+  receipt: Receipt,
 };
 
 const sRem = computed(() => (parseInt(String(props.size)) || 22) / 15 + 'rem');

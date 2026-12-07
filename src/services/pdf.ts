@@ -5,7 +5,8 @@
  */
 import { n } from '../utils/numero';
 import { fmt, fmtCant, fmtFH } from '../utils/formato';
-import type { ResultadoCuadre, Socio } from '../types';
+import { detallePago, etiquetaMetodoPagoRecibo, type DatosRecibo } from '../utils/recibo';
+import { metodoPagoDeVenta, type ResultadoCuadre, type Socio } from '../types';
 import { esNativo } from './platform';
 import { Filesystem, Directory } from '@capacitor/filesystem';
 
@@ -270,6 +271,98 @@ export async function generarPDFCuadre(r: ResultadoCuadre, ctx: ContextoPDF): Pr
     // ignora (no hay gestor de descargas para ese esquema). En nativo se escribe
     // el PDF en Documentos/ con el plugin Filesystem — mismo criterio que los
     // respaldos exportados desde Ajustes.
+    const dataUri = doc.output('datauristring');
+    await Filesystem.writeFile({
+      path: nombre,
+      data: String(dataUri).split(',')[1],
+      directory: Directory.Documents,
+      recursive: true,
+    });
+    return 'Documentos/' + nombre;
+  }
+  doc.save(nombre);
+  return null;
+}
+
+/**
+ * PDF del recibo digital por venta (falta 4 del análisis de mercado).
+ * Reutiliza el patrón de generarPDFCuadre (jsPDF + autoTable, carga
+ * perezosa; en nativo se escribe en Documentos/, en web descarga).
+ * Los datos salen de la venta guardada, sin inventar nada.
+ *
+ * @returns {Promise<string|null>} destino del archivo en nativo
+ *   ('Documentos/recibo-….pdf') o null en web (descarga del navegador)
+ */
+export async function generarPDFRecibo(d: DatosRecibo): Promise<string | null> {
+  const { jsPDF } = await import('jspdf');
+  const { default: autoTable } = await import('jspdf-autotable');
+
+  const doc = new jsPDF();
+  const PW = doc.internal.pageSize.getWidth();
+  const PH = doc.internal.pageSize.getHeight();
+  const metodo = metodoPagoDeVenta(d.venta);
+  const { recibido, vuelto, falta } = detallePago(d);
+
+  // ============ PORTADA ============
+  doc.setFillColor(33, 150, 243);
+  doc.rect(0, 0, PW, 30, 'F');
+  doc.setTextColor(255, 255, 255);
+  doc.setFontSize(20);
+  doc.setFont('helvetica', 'bold');
+  doc.text(d.nombreTienda || 'Tienda Pro', 14, 14);
+  doc.setFontSize(10);
+  doc.setFont('helvetica', 'normal');
+  doc.text('Recibo de venta', 14, 21);
+  doc.setFontSize(8);
+  doc.text('Fecha: ' + fmtFH(d.venta.fecha), 14, 27);
+
+  // ============ PRODUCTOS ============
+  autoTable(doc, {
+    startY: 38,
+    head: [['Producto', 'Cant.', 'Precio', 'Subtotal']],
+    body: d.venta.items.map((it) => [
+      it.nombre,
+      fmtCant(it.cantidad) + ((it.unidad || '').trim() ? ' ' + it.unidad!.trim() : ''),
+      fmt(it.precio),
+      fmt(n(it.precio) * n(it.cantidad)),
+    ]),
+    theme: 'grid',
+    headStyles: { fillColor: [33, 150, 243], textColor: 255, fontStyle: 'bold', fontSize: 10 },
+    styles: { fontSize: 10, cellPadding: 3 },
+    columnStyles: {
+      0: { cellWidth: 95 },
+      1: { cellWidth: 25, halign: 'right' },
+      2: { cellWidth: 30, halign: 'right' },
+      3: { cellWidth: 32, halign: 'right' },
+    },
+  });
+
+  // ============ TOTALES ============
+  const filas: string[][] = [['Total', fmt(d.venta.total)]];
+  filas.push(['Pago', etiquetaMetodoPagoRecibo(metodo)]);
+  if (metodo === 'fiado' && (d.cliente || '').trim()) filas.push(['Cliente', d.cliente!.trim()]);
+  if (recibido > 0) filas.push(['Recibido', fmt(recibido)]);
+  if (vuelto > 0) filas.push(['Vuelto', fmt(vuelto)]);
+  if (falta > 0) filas.push(['Falta', fmt(falta)]);
+
+  autoTable(doc, {
+    startY: (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 6,
+    body: filas,
+    theme: 'plain',
+    styles: { fontSize: 11, cellPadding: 2 },
+    columnStyles: { 0: { cellWidth: 60, fontStyle: 'bold' }, 1: { cellWidth: 60, halign: 'right' } },
+    margin: { left: 90 },
+  });
+
+  doc.setFontSize(10);
+  doc.setTextColor(30, 41, 59);
+  doc.text('¡Gracias por su compra!', 14, PH - 14);
+
+  const sello = new Date(d.venta.fecha);
+  const nombre = isNaN(sello.getTime())
+    ? 'recibo.pdf'
+    : 'recibo-' + sello.toISOString().slice(0, 16).replace(/[-:T]/g, '') + '.pdf';
+  if (esNativo()) {
     const dataUri = doc.output('datauristring');
     await Filesystem.writeFile({
       path: nombre,

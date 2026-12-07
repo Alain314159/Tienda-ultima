@@ -17,6 +17,7 @@ import type { MetodoPagoVenta } from '../types';
 import { useUIStore } from '../stores/useUIStore';
 import { useVentasStore } from '../stores/useVentasStore';
 import { useLotesStore } from '../stores/useLotesStore';
+import { useRecibo } from './useRecibo';
 import { recargarStores, recargarStoresRefs } from '../stores/recarga';
 import { useNotificacionesStore } from '../stores/useNotificacionesStore';
 import { nuevoFiado } from '../stores/useFiadosStore';
@@ -70,6 +71,7 @@ export function useCobro() {
   const ventasStore = useVentasStore();
   const lotesStore = useLotesStore();
   const notificaciones = useNotificacionesStore();
+  const recibo = useRecibo();
 
   // `recibido` es la fuente de verdad del dinero que entregó el cliente
   // (MEJORAS 2.2): campo siempre visible en el modal, no solo cuando la
@@ -339,6 +341,12 @@ export function useCobro() {
             ? `Venta fiada: ${fmt(tot)} — ${cobroModal.cliente.trim()} debe ${fmt(tot)}`
             : `Venta exitosa: ${fmt(tot)}`
       );
+      // Recibo digital (falta 4 del análisis de mercado): solo se
+      // ofrece si el ajuste está activado (viene apagado por defecto);
+      // con el ajuste apagado ofrecerRecibo no hace nada y la venta
+      // termina como antes. El recibido sale del modal de cobro (0 =
+      // pago exacto) y el cliente, del fiado.
+      recibo.ofrecerRecibo(venta, n(cobroModal.recibido), esFiado ? cobroModal.cliente.trim() : undefined);
       try {
         if (window.Log)
           window.Log.evento('venta-guardada', { id: venta.id, items: items.length, total: tot, ganancia: gan });

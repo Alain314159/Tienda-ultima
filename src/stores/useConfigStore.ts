@@ -33,6 +33,10 @@ export const useConfigStore = defineStore('config', () => {
     // Comportamiento
     busquedaGlobalActiva: true,
     calcBilletesActiva: false,
+    // Recibo digital por venta (falta 4 del análisis de mercado):
+    // APAGADO por defecto (decisión de Alain). Con el interruptor
+    // apagado la venta termina como antes y no se ofrece ningún recibo.
+    reciboActivo: false,
     // Cuadre por turno y modo empleado: apagados por defecto; se encienden
     // con su interruptor en Ajustes (mismo patrón que la calculadora de
     // billetes). Con el interruptor apagado la función no aparece.

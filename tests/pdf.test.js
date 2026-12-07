@@ -282,3 +282,85 @@ describe('generarPDFCuadre: entrega del archivo por plataforma', () => {
     expect(escritura.data).toBe('JVBERi0xLjQK');
   });
 });
+
+// ============================================================
+// PDF DEL RECIBO (falta 4): mismo patrón que el cuadre.
+// ============================================================
+import { generarPDFRecibo } from '../src/services/pdf';
+
+function reciboBase(sobre = {}) {
+  return {
+    venta: {
+      id: 'v1',
+      fecha: '2026-12-06T21:24:00.000Z',
+      items: [
+        { productoId: 'p1', nombre: 'Refresco', cantidad: 2, unidad: '', precio: 25, costo: 10, ganancia: 30 },
+        { productoId: 'p2', nombre: 'Aceite', cantidad: 1, unidad: 'L', precio: 120, costo: 80, ganancia: 40 },
+      ],
+      total: 170,
+      ganancia: 70,
+      anulada: false,
+      metodoPago: 'efectivo',
+    },
+    nombreTienda: 'La Bodega',
+    recibido: 200,
+    ...sobre,
+  };
+}
+
+describe('generarPDFRecibo', () => {
+  it('tabla de productos + totales con vuelto y nombre con fecha', async () => {
+    await generarPDFRecibo(reciboBase());
+
+    expect(pdfState.instancias).toHaveLength(1);
+    const doc = pdfState.instancias[0];
+    expect(doc.savedName).toBe('recibo-202612062124.pdf');
+
+    // Portada: tienda y título
+    expect(doc.textos).toContain('La Bodega');
+    expect(doc.textos).toContain('Recibo de venta');
+
+    // Tabla 1: productos con cantidad, precio y subtotal
+    expect(pdfState.tablas).toHaveLength(2);
+    const productos = pdfState.tablas[0];
+    expect(productos.head).toEqual([['Producto', 'Cant.', 'Precio', 'Subtotal']]);
+    expect(productos.body).toEqual([
+      ['Refresco', '2', '$25.00', '$50.00'],
+      ['Aceite', '1 L', '$120.00', '$120.00'],
+    ]);
+
+    // Tabla 2: totales (Total, Pago, Recibido, Vuelto)
+    const totales = pdfState.tablas[1];
+    expect(totales.body.map((f) => f[0])).toEqual(['Total', 'Pago', 'Recibido', 'Vuelto']);
+    expect(totales.body[0][1]).toBe('$170.00');
+    expect(totales.body[1][1]).toBe('Efectivo');
+    expect(totales.body[2][1]).toBe('$200.00');
+    expect(totales.body[3][1]).toBe('$30.00');
+  });
+
+  it('pago exacto: totales sin Recibido ni Vuelto', async () => {
+    await generarPDFRecibo(reciboBase({ recibido: undefined }));
+    const totales = pdfState.tablas[1];
+    expect(totales.body.map((f) => f[0])).toEqual(['Total', 'Pago']);
+  });
+
+  it('fiado: totales con el cliente y sin dinero contado', async () => {
+    await generarPDFRecibo(
+      reciboBase({ venta: { ...reciboBase().venta, metodoPago: 'fiado' }, recibido: undefined, cliente: 'Ana' })
+    );
+    const totales = pdfState.tablas[1];
+    expect(totales.body.map((f) => f[0])).toEqual(['Total', 'Pago', 'Cliente']);
+    expect(totales.body[1][1]).toBe('Fiado');
+    expect(totales.body[2][1]).toBe('Ana');
+  });
+
+  it('en NATIVO (APK): escribe en Documentos/ y devuelve la ruta', async () => {
+    capState.nativo = true;
+    const destino = await generarPDFRecibo(reciboBase());
+    expect(destino).toBe('Documentos/recibo-202612062124.pdf');
+    expect(pdfState.instancias[0].savedName).toBe(null);
+    expect(capState.escritas).toHaveLength(1);
+    expect(capState.escritas[0].path).toBe('recibo-202612062124.pdf');
+    expect(capState.escritas[0].directory).toBe('DOCUMENTS');
+  });
+});
