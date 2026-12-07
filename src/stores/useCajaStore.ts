@@ -21,10 +21,11 @@ import { crearCargaPerezosa } from './cargaPerezosa';
 
 export const useCajaStore = defineStore('caja', () => {
   // ===== STORES DEPENDIENTES =====
-  const ventasStore = useVentasStore();
-  const capitalStore = useCapitalStore();
-  const configStore = useConfigStore();
-  const comprasStore = useComprasStore();
+  // C-P2 (lote r14): NINGÚN store se instancia en el setup. Cada getter
+  // y cada acción llama a useXStore() dentro, donde lo usa (patrón lazy
+  // de la skill pinia y de useTurnosStore): así la creación de este
+  // store no tira de ventas/capital/config/compras y no cierra el ciclo
+  // capital → cierres → caja → capital en la inicialización.
 
   // ===== ESTADO =====
   const movCaja = ref<MovCaja[]>([]);
@@ -38,12 +39,12 @@ export const useCajaStore = defineStore('caja', () => {
    */
   const saldoCaja = computed(() =>
     saldoCajaDe({
-      capitalInicial: n(configStore.capitalInicial),
-      capital: capitalStore.capital,
-      socios: capitalStore.socios,
-      ventas: ventasStore.ventas,
-      compras: comprasStore.compras,
-      retiros: capitalStore.retiros,
+      capitalInicial: n(useConfigStore().capitalInicial),
+      capital: useCapitalStore().capital,
+      socios: useCapitalStore().socios,
+      ventas: useVentasStore().ventas,
+      compras: useComprasStore().compras,
+      retiros: useCapitalStore().retiros,
       movCaja: movCaja.value,
     })
   );
@@ -59,7 +60,7 @@ export const useCajaStore = defineStore('caja', () => {
    * quedan fuera, igual que en el libro.
    */
   const ajustesArqueoPeriodo = computed(() => {
-    const enPeriodoActual = crearEnPeriodo(configStore.periodoInicio);
+    const enPeriodoActual = crearEnPeriodo(useConfigStore().periodoInicio);
     return m(
       movCaja.value
         .filter((x) => enPeriodoActual(x.fecha) && (x.concepto || '').startsWith('Ajuste por arqueo'))

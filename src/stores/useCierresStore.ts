@@ -34,12 +34,11 @@ function ajustesArqueoDelPeriodo(): number {
 
 export const useCierresStore = defineStore('cierres', () => {
   // ===== STORES DEPENDIENTES =====
-  const ventasStore = useVentasStore();
-  const gastosStore = useGastosStore();
-  const lotesStore = useLotesStore();
-  const configStore = useConfigStore();
-  const comprasStore = useComprasStore();
-  const ajustesStore = useAjustesStore();
+  // C-P2 (lote r14): NINGÚN store se instancia en el setup. Cada getter
+  // y cada acción llama a useXStore() dentro, donde lo usa (patrón lazy
+  // de la skill pinia y de useTurnosStore). useCajaStore ya era lazy
+  // (ver ajustesArqueoDelPeriodo y cerrarPeriodo); ahora ventas, gastos,
+  // lotes, config, compras y ajustes también lo son.
   // NOTA: useCajaStore NO se instancia a nivel de setup: capital → cierres →
   // caja → capital crearía un ciclo de inicialización. Se usa lazy dentro de
   // cerrarPeriodo(), cuando todos los stores ya están creados.
@@ -57,12 +56,12 @@ export const useCierresStore = defineStore('cierres', () => {
    * Sin lote origen el valor es 0, igual que en el libro.
    */
   const sobrantesPeriodo = computed<number>(() => {
-    const enPeriodoActual = crearEnPeriodo(configStore.periodoInicio);
+    const enPeriodoActual = crearEnPeriodo(useConfigStore().periodoInicio);
     return m(
-      ajustesStore.ajustes
-        .filter((a) => n(a.cantidad) > 0 && enPeriodoActual(a.fecha))
+      useAjustesStore()
+        .ajustes.filter((a) => n(a.cantidad) > 0 && enPeriodoActual(a.fecha))
         .reduce((s, a) => {
-          const lote = lotesStore.lotes.find((l) => l.compraId === 'aj-' + a.id);
+          const lote = useLotesStore().lotes.find((l) => l.compraId === 'aj-' + a.id);
           return s + (lote ? n(lote.cantidadInicial) * n(lote.costo) : 0);
         }, 0)
     );
@@ -88,13 +87,13 @@ export const useCierresStore = defineStore('cierres', () => {
    */
   const gananciaNetaPeriodo = computed<number>(() => {
     // Ganancia bruta de ventas del período
-    const bruta = ventasStore.gananciaBrutaPeriodo;
+    const bruta = useVentasStore().gananciaBrutaPeriodo;
 
     // Gastos del período
-    const gastos = gastosStore.gastosOpPeriodo;
+    const gastos = useGastosStore().gastosOpPeriodo;
 
     // Mérmas del período (ajustes de salida valorados a costo)
-    const mermas = ajustesStore.mermasPeriodo;
+    const mermas = useAjustesStore().mermasPeriodo;
 
     return m(bruta - gastos - mermas + sobrantesPeriodo.value + ajustesArqueoPeriodo.value);
   });
@@ -103,14 +102,14 @@ export const useCierresStore = defineStore('cierres', () => {
    * Ventas del período actual
    */
   const ventasPeriodo = computed(() => {
-    return ventasStore.ventasPeriodo;
+    return useVentasStore().ventasPeriodo;
   });
 
   /**
    * Compras del período actual (no anuladas)
    */
   const comprasPeriodo = computed(() => {
-    return comprasStore.comprasPeriodo;
+    return useComprasStore().comprasPeriodo;
   });
 
   /**
@@ -171,6 +170,7 @@ export const useCierresStore = defineStore('cierres', () => {
    * Carga los cierres desde IndexedDB
    */
   async function cargarCierres() {
+    const configStore = useConfigStore();
     try {
       cierres.value = await db.cierres.toArray();
       cargaCierres.marcarCargado();
@@ -222,6 +222,14 @@ export const useCierresStore = defineStore('cierres', () => {
     if (_cerrando.value) return;
 
     _cerrando.value = true;
+
+    // C-P2: stores dependientes, perezosos al inicio de la acción.
+    const configStore = useConfigStore();
+    const ventasStore = useVentasStore();
+    const comprasStore = useComprasStore();
+    const gastosStore = useGastosStore();
+    const ajustesStore = useAjustesStore();
+    const lotesStore = useLotesStore();
 
     try {
       // M7: lazy como useCajaStore arriba (mismo ciclo de stores).
