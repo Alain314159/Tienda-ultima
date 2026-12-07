@@ -39,6 +39,7 @@ const routes = [
     component: () => import('../views/ClientesView.vue'),
   },
   { path: '/resumenes', name: 'resumenes', sensitive: false, component: () => import('../views/ResumenesView.vue') },
+  { path: '/reposicion', name: 'reposicion', sensitive: false, component: () => import('../views/ReposicionView.vue') },
   { path: '/:pathMatch(.*)*', redirect: '/dashboard' },
 ];
 
