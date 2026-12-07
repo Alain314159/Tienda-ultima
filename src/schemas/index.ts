@@ -21,6 +21,11 @@ export const productoSchema = z.object({
   stockMin: numeroFin('Stock mín. inválido').nonnegative().default(5),
   nota: z.string().max(500, 'Nota demasiado larga').optional().default(''),
   unidad: z.string().trim().max(20, 'Unidad demasiado larga').optional().default(''),
+  // Código de barras del producto (EAN-13, UPC, Code128…): opcional, lo
+  // usa el escáner de Ventas para meter el producto directo al carrito.
+  // D4 de la auditoría: el campo existía en el tipo pero el formulario
+  // no dejaba escribirlo.
+  codigo: z.string().trim().max(50, 'Código demasiado largo').optional().default(''),
   // Precio único por producto: los escalones de precio por cantidad y los
   // empaques se eliminaron de la app. Los datos viejos que los traigan se
   // ignoran al leer (Zod descarta las claves desconocidas) y no rompen

@@ -87,7 +87,7 @@ describe('AjustesModal: menú de 7 secciones', () => {
     expect(filas[2]).toContain('Datos y seguridad');
     expect(filas[2]).toContain('Exportar, importar, respaldo automático y PIN');
     expect(filas[3]).toContain('Ventas e inventario');
-    expect(filas[3]).toContain('Calculadora de billetes y stock mínimo por defecto');
+    expect(filas[3]).toContain('Calculadora de billetes, escáner de código y stock mínimo');
     expect(filas[4]).toContain('Notificaciones y avisos');
     expect(filas[4]).toContain('Avisos de stock, arqueo, cierre y respaldo');
     expect(filas[5]).toContain('Acerca de Tienda Pro');

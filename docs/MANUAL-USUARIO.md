@@ -34,7 +34,7 @@ El período actual se reinicia al hacer un **cierre de período** (ver [Caja](#c
 
 ### Hacer una venta
 
-1. Busca el producto por nombre o código en el buscador de arriba.
+1. Busca el producto por nombre o código en el buscador de arriba. Si el escáner está activado (Ajustes → Ventas e inventario → Escanear código de barras al vender), también puedes tocar **Escanear código** y apuntar la cámara al código de barras del producto (EAN-13, UPC o Code128): entra directo al carrito y puedes seguir escaneando el siguiente sin tocar nada. Si el código no está en el catálogo, la app avisa y la venta sigue normal: créalo en Inventario o búscalo por nombre.
 2. Toca el producto para añadirlo al carrito; al seleccionarlo la búsqueda se cierra sola. Para añadir otro producto, toca el buscador de nuevo. Ajusta la cantidad con los botones **+** / **−** o tocando la cantidad. **Limpiar carrito** pide confirmación y después ofrece **Deshacer** por si lo tocaste por error.
 3. El precio de venta de cada ítem se puede editar tocándolo (por ejemplo, para aplicar un descuento puntual).
 4. Revisa el total y toca **Cobrar**.
@@ -128,7 +128,7 @@ Muestra el valor total del inventario, el stock real por producto y por lote, co
 
 ### Productos
 
-- **Crear un producto:** toca **Crear producto**, escribe el nombre, elige la **unidad de medida** (kg, lb, u, etc.) y el precio de venta. Mientras escribes, la app sugiere productos existentes parecidos («¿quisiste decir…?») para no duplicar; el nombre se guarda con la primera letra en mayúscula y el resto en minúscula. Opcionalmente, un código para buscarlo rápido.
+- **Crear un producto:** toca **Crear producto**, escribe el nombre, elige la **unidad de medida** (kg, lb, u, etc.) y el precio de venta. Mientras escribes, la app sugiere productos existentes parecidos («¿quisiste decir…?») para no duplicar; el nombre se guarda con la primera letra en mayúscula y el resto en minúscula. Opcionalmente, un **código de barras** (EAN-13, UPC o Code128) para buscarlo rápido y para venderlo con el escáner de Ventas; el código también se ve en la lista, debajo del nombre.
 - **Editar y archivar:** mantén pulsado un producto para abrir sus opciones: **Editar** (cambia nombre y precio de venta) o **Archivar**. Solo se puede archivar un producto **sin stock** (stock = 0). Los archivados se ven con **Ver archivados** y se restauran desde el mismo menú.
 - **Buscar y filtrar:** busca por nombre o código y filtra con los botones **Todos / Con existencia / Agotados / Stock bajo**. Los avisos de agotados y stock bajo del Inicio abren el Inventario con ese filtro ya aplicado.
 - **Stock bajo y agotado:** la lista marca los productos con poco stock o sin stock, y la app puede avisar con notificaciones (ver [Ajustes](#ajustes)).
@@ -291,6 +291,7 @@ Ajustes es un menú corto de 7 filas: tocar una fila abre esa sección en su pro
 
 - **Calculadora de billetes al cobrar:** muestra el panel de denominaciones (1, 5, 10, 20, 50…) para contar el efectivo al cobrar.
 - **Recibo digital por venta:** al terminar una venta, ofrece un recibo con la tienda, la fecha, los productos con cantidad y precio, el total, el método de pago y el vuelto (si lo hay), para compartirlo por WhatsApp o guardarlo en PDF. Viene **apagado por defecto**: con el interruptor apagado la venta termina como antes y no se ofrece ningún recibo.
+- **Escanear código de barras al vender:** muestra el botón **Escanear código** en Ventas para meter el producto al carrito con la cámara (EAN-13, UPC o Code128). Viene **apagado** por defecto; al activarlo, la librería de lectura solo se carga al abrir el escáner. Necesita el código guardado en cada producto (Inventario → Editar producto → Código de barras). En el APK la cámara funciona directo; en la web (PWA) necesita HTTPS y permiso de cámara.
 - **Stock mínimo por defecto:** el número que se pone solo al crear un producto nuevo.
 - **Cuadre por turno** y **Modo empleado:** se mudaron a **Más → Turnos y empleados** (ver [Turnos y empleados](#turnos-y-empleados)).
 

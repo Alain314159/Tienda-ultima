@@ -37,6 +37,12 @@ export const useConfigStore = defineStore('config', () => {
     // APAGADO por defecto (decisión de Alain). Con el interruptor
     // apagado la venta termina como antes y no se ofrece ningún recibo.
     reciboActivo: false,
+    // Escáner de código de barras en Ventas: apagado por defecto (falta
+    // #3 del análisis de mercado); se enciende con su interruptor en
+    // Ajustes → Ventas e inventario, mismo patrón que la calculadora de
+    // billetes. Con el interruptor apagado el botón no aparece y la
+    // librería ZXing no se carga.
+    escanerCodigoActivo: false,
     // Cuadre por turno y modo empleado: apagados por defecto; se encienden
     // con su interruptor en Ajustes (mismo patrón que la calculadora de
     // billetes). Con el interruptor apagado la función no aparece.

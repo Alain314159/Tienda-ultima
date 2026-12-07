@@ -24,6 +24,15 @@
           @keyup.enter="agregarPrimero"
         />
       </div>
+      <button
+        v-if="cfg.escanerCodigoActivo"
+        class="btn ghost"
+        data-accion="escanear-codigo"
+        style="margin-bottom: 0.2rem"
+        @click="abrirEscaner"
+      >
+        <icon name="barcode" :size="16" :color="mutColor"></icon> Escanear código
+      </button>
       <div v-if="focusVenta" class="drop-static">
         <div class="drop-head">
           <span>{{ listaVenta.length }} resultado(s)</span>
@@ -346,6 +355,62 @@
       </div>
     </div>
 
+    <!-- ==================== ESCÁNER DE CÓDIGO DE BARRAS ==================== -->
+    <!-- Solo si el ajuste está activado (Ajustes → Ventas e inventario).
+         ZXing se carga al abrirlo (import dinámico en useEscanerCodigo):
+         con el ajuste apagado la librería no pesa en el arranque. -->
+    <div v-if="escanerAbierto" class="modal no-print">
+      <div class="modal-box" role="dialog" aria-modal="true" aria-label="Escanear código de barras">
+        <div class="modal-title"><icon name="barcode" :size="20"></icon> Escanear código</div>
+        <div
+          v-if="errorEscaner"
+          style="
+            background: rgb(220 38 38 / 10%);
+            border: 1px solid var(--bad);
+            color: var(--bad);
+            border-radius: 8px;
+            padding: 0.6rem;
+            margin: 0.5rem 0;
+            font-size: 0.78rem;
+            line-height: 1.5;
+          "
+        >
+          {{ errorEscaner }}
+        </div>
+        <template v-else>
+          <video
+            ref="videoEscaner"
+            playsinline
+            muted
+            autoplay
+            style="width: 100%; border-radius: 8px; background: #000; aspect-ratio: 16 / 9; object-fit: cover"
+          ></video>
+          <div class="det" style="text-align: center; font-size: 0.75rem; color: var(--mut); padding: 0.4rem 0">
+            Apunta la cámara al código de barras del producto (EAN-13, UPC o Code128)
+          </div>
+          <div
+            v-if="mensajeEscaner"
+            style="
+              background: rgb(245 158 11 / 12%);
+              border: 1px solid var(--warn);
+              border-radius: 8px;
+              padding: 0.6rem;
+              margin: 0.5rem 0;
+              font-size: 0.78rem;
+              line-height: 1.5;
+              color: var(--warn-d);
+            "
+          >
+            {{ mensajeEscaner }}
+          </div>
+        </template>
+        <button v-if="mensajeEscaner && !errorEscaner" class="btn pri" @click="reintentarEscaner">
+          Seguir escaneando
+        </button>
+        <button class="btn ghost" style="margin-bottom: 0" @click="cerrarEscaner">Cerrar</button>
+      </div>
+    </div>
+
     <!-- ==================== COBRO MODAL ==================== -->
     <!-- P1-C: diálogo accesible (role="dialog", aria-modal) con pie fijo:
          el contenido hace scroll dentro (.cobro-scroll) y Confirmar Pago
@@ -528,7 +593,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, nextTick, onMounted, watch } from 'vue';
+import { ref, computed, nextTick, onMounted, onUnmounted, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';
 import { n } from '../utils/numero';
@@ -541,6 +606,7 @@ import { useConfigStore } from '../stores/useConfigStore';
 import { useUIStore } from '../stores/useUIStore';
 import { useCobro } from '../composables/useCobro';
 import { useHistorial } from '../composables/useHistorial';
+import { useEscanerCodigo } from '../composables/useEscanerCodigo';
 import PanelTurno from '../components/PanelTurno.vue';
 import { TOAST, METODOS_PAGO_VENTA_UI } from '../constants';
 import { toastMsg } from '../utils/toast';
@@ -556,7 +622,7 @@ const productosStore = useProductosStore();
 
 const { busqVenta, focusVenta, carrito, ventaExpandida, listaVenta } = storeToRefs(ventasStore);
 const { gananciaItem, validarPrecio, toggleExpandirVenta } = ventasStore;
-const { stock } = productosStore;
+const { stock, buscarPorCodigo } = productosStore;
 
 const sec = 'ventas';
 // Carga perezosa (4.8): estas tablas ya vienen del arranque, así que esto
@@ -651,8 +717,9 @@ function irAInventarioCrear() {
  * al seleccionar, el store limpia el texto y colapsa el desplegable; aquí
  * se quita el foco del input para que también se cierre el teclado.
  * Los errores de stock se muestran en lenguaje claro.
+ * Devuelve false si no se pudo agregar (sin stock o stock máximo).
  */
-async function agregarAlCarrito(p: Producto) {
+async function agregarAlCarrito(p: Producto): Promise<boolean> {
   try {
     ventasStore.agregarCarrito(p);
   } catch (e) {
@@ -665,12 +732,13 @@ async function agregarAlCarrito(p: Producto) {
           : msg,
       TOAST.BAD
     );
-    return;
+    return false;
   }
   // El store ya limpió busqVenta y puso focusVenta en false; aquí solo se
   // quita el foco del input para que el teclado se cierre también.
   await nextTick();
   buscadorVentaRef.value?.blur();
+  return true;
 }
 
 function agregarPrimero() {
@@ -706,6 +774,79 @@ function limpiarCarritoConfirmado() {
     },
   });
 }
+
+// ===== ESCÁNER DE CÓDIGO DE BARRAS =====
+// Solo existe si el ajuste está activado (el botón lleva el mismo
+// v-if): con el ajuste apagado ni el botón ni la cámara aparecen.
+// El lector sigue corriendo tras cada lectura válida para escanear el
+// siguiente producto sin tocar nada; un código desconocido NO cierra
+// la venta: se avisa en el modal y se ofrece seguir escaneando.
+const escanerAbierto = ref(false);
+const videoEscaner = ref<HTMLVideoElement | null>(null);
+const errorEscaner = ref('');
+const mensajeEscaner = ref('');
+/** Último código agregado y cuándo: la misma etiqueta en pantalla se
+ * vuelve a leer al reabrir la cámara y sumaría una unidad de más. */
+let ultimoCodigo = '';
+let ultimoCodigoEn = 0;
+
+const escaner = useEscanerCodigo({
+  video: videoEscaner,
+  estaEscaneando: () => escanerAbierto.value && !mensajeEscaner.value && !errorEscaner.value,
+  alDetectar: (codigo) => void alCodigoEscaneado(codigo),
+  alFalloCamara: (msg) => {
+    errorEscaner.value = msg;
+  },
+});
+
+async function abrirEscaner() {
+  errorEscaner.value = '';
+  mensajeEscaner.value = '';
+  escanerAbierto.value = true;
+  // El <video> se monta al abrir el modal: esperar al DOM antes de
+  // pedir la cámara (si no, el lector no tiene dónde mostrarla).
+  await nextTick();
+  await escaner.abrirEscaner();
+}
+
+function cerrarEscaner() {
+  escaner.detenerEscaner();
+  escanerAbierto.value = false;
+  errorEscaner.value = '';
+  mensajeEscaner.value = '';
+}
+
+async function reintentarEscaner() {
+  mensajeEscaner.value = '';
+  await nextTick();
+  await escaner.abrirEscaner();
+}
+
+async function alCodigoEscaneado(codigo: string) {
+  // Misma etiqueta en pantalla (relectura al reabrir la cámara): no
+  // sumar otra unidad; el lector ya se reabrió abajo.
+  if (codigo === ultimoCodigo && Date.now() - ultimoCodigoEn < 2000) {
+    await escaner.abrirEscaner();
+    return;
+  }
+  const p = buscarPorCodigo(codigo);
+  if (!p) {
+    // Código desconocido: avisar claro y NO romper la venta. El modal
+    // queda abierto con el mensaje y «Seguir escaneando» para reintentar.
+    mensajeEscaner.value =
+      'No hay ningún producto con el código ' + codigo + '. Créalo en Inventario o búscalo por nombre.';
+    toastMsg(mensajeEscaner.value, TOAST.BAD);
+    return;
+  }
+  ultimoCodigo = codigo;
+  ultimoCodigoEn = Date.now();
+  if (await agregarAlCarrito(p)) toastMsg('Agregado al carrito: ' + p.nombre);
+  // Seguir escaneando el siguiente producto sin tocar nada.
+  await escaner.abrirEscaner();
+}
+
+// Salir de Ventas con la cámara abierta la dejaría encendida.
+onUnmounted(() => escaner.detenerEscaner());
 
 // ===== ANULACIONES (confirmación + PIN) =====
 function anularProductoEnVenta(ventaId: string, itemIndex: number) {
