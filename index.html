@@ -8,9 +8,14 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Tienda Pro" />
     <meta name="description" content="Gestión de tienda con datos locales" />
+    <!-- SEG-P2: `connect-src` restringido a Supabase/Google (sin `ws:`/`wss:`
+         genéricos: un XSS futuro no podría exfiltrar a cualquier websocket);
+         `upgrade-insecure-requests`; y el `unsafe-inline` acotado a
+         `style-src-attr` (los `:style` de Vue son atributos, no bloques
+         `<style>`), con `style-src 'self'` sin inline. -->
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ws: wss: https://*.supabase.co https://accounts.google.com https://oauth2.googleapis.com; worker-src 'self' blob:; object-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'self'"
+      content="default-src 'self'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' wss://*.supabase.co https://*.supabase.co https://accounts.google.com https://oauth2.googleapis.com; worker-src 'self' blob:; object-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests"
     />
     <title>Tienda Pro</title>
     <link rel="icon" href="/favicon.ico" />
