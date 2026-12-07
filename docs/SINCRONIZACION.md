@@ -2,7 +2,7 @@
 
 > **Lector:** quien mantiene la app o su asistente de IA ·
 > **Tipo:** guía · **Versión de la app:** la vigente en `package.json` ·
-> **Última revisión:** 2026-12-06 (migración 0003, Lote A3) · **Estado:** vigente
+> **Última revisión:** 2026-12-06 (migración 0003, Lote A3; Dexie v15, Lote A1a) · **Estado:** vigente
 
 Tienda Pro guarda todo en el teléfono y funciona sin internet. La sincronización es **opcional** y sirve para tener los mismos datos en varios teléfonos. Sin sincronización la app sigue funcionando al 100% con los datos locales: nada deja de funcionar, solo que cada teléfono tiene sus propios datos. Hay dos formas, que se pueden usar juntas o por separado:
 
@@ -15,7 +15,9 @@ Las dos vías usan el mismo motor: cada cambio se registra con su fecha (`ts`) y
 
 ## Qué se sincroniza
 
-Viajan **17 tablas**: productos, lotes, ventas, compras, ajustes, arqueos, movCaja, cierres, capital, retiros, socios, distribuciones, gastos, pasivos, auditorías, turnos y fiados. El servidor (migración 0003) acepta además **4 tablas nuevas** — empleados, dispositivos, miembros y avisos — que llegan con el Lote A1 (Equipo): en total, la lista del servidor tiene 21 valores, para no tener que hacer otra migración cuando A1 aterrice.
+Viajan **21 tablas**: productos, lotes, ventas, compras, ajustes, arqueos, movCaja, cierres, capital, retiros, socios, distribuciones, gastos, pasivos, auditorías, turnos, fiados, empleados, dispositivos, miembros y avisos.
+
+Las 4 últimas son las del sistema de cuentas / equipo (Dexie v15, Lote A1a; aceptadas por el servidor en la migración 0003): los empleados, los teléfonos, la membresía local y los avisos del jefe viajan por los dos caminos (red local y nube) como cualquier fila, con la misma regla de conflicto. Los PIN de empleado viajan como hash PBKDF2, nunca en claro; el PIN del jefe no viaja nunca.
 
 ## Qué NO viaja
 
@@ -191,17 +193,17 @@ El código tiene 1 millón de valores posibles, así que no se puede probar sin 
 
 ## Módulo en código (`src/sync/`)
 
-| Archivo               | Papel                                                                                                                                                                                                 |
-| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `tipos.ts`            | `TABLAS_SINCRONIZABLES` (17), `Cambio`, `Descarte`, `RegistroSync`                                                                                                                                    |
-| `seguimiento.ts`      | Registra cada alta/modificación/borrado en la tabla `cambios`, en la misma transacción que la escritura                                                                                               |
-| `reconciliador.ts`    | Al arrancar, registra las entradas que faltan para filas guardadas sin entrada en `cambios` (idempotente)                                                                                             |
-| `motor.ts`            | Aplica filas remotas; regla de conflicto `ganaRemoto(ts, dispositivo)`; guarda los perdedores en `descartes`; `validarFilaRemota` rechaza contenido inválido o incoherente (motivo `remoto-invalido`) |
-| `nube.ts`             | Cliente Supabase: `sync_empujar` / `sync_tirar`, sesión de Google, deep link `tiendapro://auth` (con `state` obligatorio, fail-closed)                                                                |
-| `config.ts`           | URL del proyecto Supabase y clave pública                                                                                                                                                             |
-| `webrtc.ts`           | Canal WebRTC sin STUN/TURN (solo red local)                                                                                                                                                           |
-| `enlace.ts`           | Sesión WiFi: intercambio de códigos y progreso                                                                                                                                                        |
-| `qr.ts` / `codigo.ts` | QR y códigos en Base45 (oferta/respuesta)                                                                                                                                                             |
+| Archivo | Papel |
+| --- | --- |
+| `tipos.ts` | `TABLAS_SINCRONIZABLES` (21), `Cambio`, `Descarte`, `RegistroSync` |
+| `seguimiento.ts` | Registra cada alta/modificación/borrado en la tabla `cambios`, en la misma transacción que la escritura |
+| `reconciliador.ts` | Al arrancar, registra las entradas que faltan para filas guardadas sin entrada en `cambios` (idempotente) |
+| `motor.ts` | Aplica filas remotas; regla de conflicto `ganaRemoto(ts, dispositivo)`; guarda los perdedores en `descartes`; `validarFilaRemota` rechaza contenido inválido o incoherente (motivo `remoto-invalido`) |
+| `nube.ts` | Cliente Supabase: `sync_empujar` / `sync_tirar`, sesión de Google, deep link `tiendapro://auth` (con `state` obligatorio, fail-closed) |
+| `config.ts` | URL del proyecto Supabase y clave pública |
+| `webrtc.ts` | Canal WebRTC sin STUN/TURN (solo red local) |
+| `enlace.ts` | Sesión WiFi: intercambio de códigos y progreso |
+| `qr.ts` / `codigo.ts` | QR y códigos en Base45 (oferta/respuesta) |
 
 ## Límites de persistencia y de segundo plano
 

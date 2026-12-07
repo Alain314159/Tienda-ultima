@@ -1,0 +1,183 @@
+/**
+ * Tipos del sistema de cuentas / equipo (Lote A1a, Dexie v15).
+ *
+ * Tablas nuevas sincronizables: `empleados`, `dispositivos`, `miembros`,
+ * `avisos` (D7: los avisos viajan por `cambios` como cualquier fila).
+ *
+ * Decisiones que fijan estos tipos (ver PLAN-LOTES.md §5 y
+ * diseno-micro-internet-tienda.md §5.1):
+ * - El jefe crea las cuentas/empleados: no hay auto-registro. El empleado
+ *   vende offline con su PIN local y su cuenta de Supabase se crea/vincula
+ *   después, cuando hay internet (Corrección 1 y 2).
+ * - El PIN del empleado se guarda SOLO como hash PBKDF2 (igual que el PIN
+ *   del jefe, ver `src/services/pin.ts`): `pinHash` tiene el formato
+ *   `pbkdf2$<iteraciones>$<salt_b64>$<hash_b64>`; el PIN en claro no se
+ *   persiste nunca ni viaja por la red.
+ * - El PIN del jefe NO viaja nunca (la `config` no se sincroniza).
+ * - El id de dispositivo es la marca que YA usan `cambios` y `FilaRemota`:
+ *   `seguimiento.idDispositivo` (`src/sync/seguimiento.ts`), guardado en
+ *   localStorage bajo `tp_dispositivo` y generado una sola vez con
+ *   `genId('dev')`. `DispositivoEquipo.id` ES esa misma marca; no se
+ *   inventa ningún esquema nuevo de id de dispositivo.
+ * - Ventas viejas sin vendedor quedan como «jefe» (D10): no hay migración
+ *   de datos; los campos `vendedor`/`dispositivo` de Venta/Fiado se añaden
+ *   en el lote A1b, tras integrar r2.
+ * - Revocar = `activo: false` + `fechaRevocacion`. Cambiar el PIN de un
+ *   empleado es revocarlo y volverlo a crear (diseño §2.1).
+ * - La credencial del empleado caduca a los 7 días y se renueva sola en
+ *   cada sincronización; un teléfono que no vuelve a sincronizar deja de
+ *   poder vender al caducar (diseño §2.1). Las fechas nuevas de este
+ *   lote usan `date-fns` (veredicto de librerías 2026-12-06): la
+ *   caducidad se calcula con `addDays` (`caducidadCredencialDesde`) y
+ *   se comprueba con `parseISO`/`isAfter`. Nunca Moment.js.
+ */
+
+import { addDays, isAfter, parseISO } from 'date-fns';
+
+/** Rol de un teléfono dentro de la tienda. Un solo jefe (D12). */
+export type RolDispositivo = 'jefe' | 'empleado';
+
+/** Rol de un miembro de la tienda. Solo existe el rol empleado (D1). */
+export type RolMiembro = 'empleado';
+
+/**
+ * Empleado creado por el jefe (tabla `empleados`, sincronizable).
+ * Solo el jefe la escribe.
+ */
+export interface Empleado {
+  id: string;
+  nombre: string;
+  /**
+   * Hash PBKDF2 del PIN de 4 dígitos del empleado (ver `src/services/pin.ts`:
+   * `hashPin` / `verificarPin`). Nunca el PIN en claro.
+   */
+  pinHash: string;
+  /**
+   * `false` = revocado (o dado de baja). Revocar es poner `activo: false`
+   * y `fechaRevocacion`; la fila viaja por la red como cualquier cambio y
+   * el teléfono revocado se bloquea solo al recibirla.
+   */
+  activo: boolean;
+  /** Fecha ISO de la revocación; ausente/null si nunca se revocó. */
+  fechaRevocacion?: string | null;
+  /**
+   * Fecha ISO hasta la que vale la credencial del empleado (7 días desde
+   * la última sincronización; se renueva en cada sync). Ausente/null =
+   * sin caducidad registrada (empleado creado antes de este campo).
+   */
+  caducidadCredencial?: string | null;
+}
+
+/**
+ * Teléfono de la tienda (tabla `dispositivos`, sincronizable).
+ * Lo registra el jefe (nombre y rol) y cada teléfono actualiza su latido.
+ */
+export interface DispositivoEquipo {
+  /**
+   * Id del dispositivo: la marca `dispositivo` de `src/sync/seguimiento.ts`
+   * (`seguimiento.idDispositivo`, localStorage `tp_dispositivo`, con forma
+   * `dev_...`). Es el mismo valor que viaja en `cambios.dispositivo` y en
+   * `FilaRemota.dispositivo`, y el que llevarán `Venta.dispositivo` y los
+   * abonos (A1b).
+   */
+  id: string;
+  /** Nombre que le puso el jefe («Teléfono de Ana»). */
+  nombre: string;
+  rol: RolDispositivo;
+  /** Empleado ligado a este teléfono (rol empleado); null en el teléfono del jefe. */
+  empleadoId?: string | null;
+  /** Última vez visto (fecha ISO): latido del teléfono. */
+  ultimaVezVisto: string;
+  /** Versión de la app instalada en ese teléfono. */
+  versionApp?: string;
+}
+
+/**
+ * Membresía local de un empleado en la tienda (tabla `miembros`,
+ * sincronizable). Solo el jefe la escribe, al aprobar la invitación.
+ * Es el espejo local de `miembros_tienda` en el servidor (migración 0003,
+ * Lote A3): la puerta real es la membresía activa.
+ */
+export interface Miembro {
+  id: string;
+  /** Empleado al que pertenece esta membresía. */
+  empleadoId: string;
+  /**
+   * Id de la cuenta de Supabase del empleado (uid de Auth); `null` si el
+   * empleado no tiene cuenta (modo sin cuenta, solo local).
+   */
+  authUserId: string | null;
+  rol: RolMiembro;
+  /** `false` = membresía revocada: sin membresía activa no hay acceso. */
+  activo: boolean;
+  /** Fecha ISO del alta (aprobación del jefe). */
+  fechaAlta: string;
+}
+
+/**
+ * Aviso de una vía del jefe a un empleado (tabla `avisos`, sincronizable,
+ * D7). No es un chat: aparece como tarjeta en la pantalla de ventas del
+ * empleado hasta que lo descarta, con acuse de lectura.
+ */
+export interface Aviso {
+  id: string;
+  texto: string;
+  /** Empleado destinatario. */
+  destinatarioEmpleadoId: string;
+  /** `true` cuando el empleado lo marcó como leído (acuse para el jefe). */
+  leido: boolean;
+  /** Fecha ISO de la lectura; null mientras no se ha leído. */
+  leidoEn?: string | null;
+  /** Fecha ISO de envío. */
+  fecha: string;
+}
+
+/**
+ * Días de vigencia de la credencial de un empleado (diseño §2.1): se
+ * renueva sola en cada sincronización; un teléfono que no vuelve a
+ * sincronizar deja de poder vender cuando caduca.
+ */
+export const CADUCIDAD_CREDENCIAL_DIAS = 7;
+
+/**
+ * Fecha ISO de caducidad de la credencial contando `dias` desde `desde`
+ * (por defecto, ahora). Es lo que guarda el jefe al crear al empleado y
+ * lo que renueva cada sincronización.
+ */
+export function caducidadCredencialDesde(
+  desde: Date | string | number = new Date(),
+  dias: number = CADUCIDAD_CREDENCIAL_DIAS
+): string {
+  const base = desde instanceof Date ? desde : new Date(desde);
+  return addDays(base, dias).toISOString();
+}
+
+/**
+ * ¿La credencial del empleado está caducada? Sin `caducidadCredencial`
+ * no hay caducidad que comprobar (empleado viejo): no caduca.
+ */
+export function credencialCaducada(empleado: Empleado, ahoraMs: number = Date.now()): boolean {
+  if (!empleado.caducidadCredencial) return false;
+  const hasta = parseISO(empleado.caducidadCredencial);
+  return Number.isFinite(hasta.getTime()) && isAfter(new Date(ahoraMs), hasta);
+}
+
+/**
+ * ¿El empleado puede vender ahora? Activo y con credencial vigente.
+ * Un empleado revocado (`activo: false`) no vende aunque su credencial
+ * no haya caducado; uno con la credencial caducada tampoco, aunque
+ * siga activo (el seguro del teléfono que no vuelve a sincronizar).
+ */
+export function esEmpleadoActivo(empleado: Empleado, ahoraMs: number = Date.now()): boolean {
+  return empleado.activo && !credencialCaducada(empleado, ahoraMs);
+}
+
+/** ¿Es el teléfono del jefe? */
+export function esDispositivoJefe(dispositivo: DispositivoEquipo): boolean {
+  return dispositivo.rol === 'jefe';
+}
+
+/** ¿El aviso sigue sin leer? */
+export function avisoSinLeer(aviso: Aviso): boolean {
+  return !aviso.leido;
+}
