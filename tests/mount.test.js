@@ -9,7 +9,12 @@ import { createApp, h } from 'vue';
 import { createPinia } from 'pinia';
 
 // Silenciar ruido externo (logger, PWA, autosave)
-vi.mock('../src/services/logger.js', () => ({ Log: { init: async () => {}, evento: () => {} } }));
+// W-M3: la vuelta de fondo loguea con Log.warn/error (sin latido, sin
+// conexión real): el mock debe cubrirlos o el montaje rompe con
+// «Log.warn is not a function» como rechazo no manejado.
+vi.mock('../src/services/logger.js', () => ({
+  Log: { init: async () => {}, evento: () => {}, warn: () => {}, error: () => {} },
+}));
 vi.mock('../src/services/autosave.js', () => ({
   Autosave: { init: async () => {}, verificarAlArrancar: async () => {}, notificarOperacion: () => {} },
 }));

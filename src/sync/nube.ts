@@ -261,6 +261,23 @@ export function esSesionInvalida(e: unknown): boolean {
   );
 }
 
+/** Clave de localStorage donde Supabase persiste la sesión de nube. */
+export const CLAVE_SESION_NUBE = 'tp-nube-sesion';
+
+/**
+ * ¿Hay una sesión de nube guardada en este teléfono? Solo mira si existe
+ * la clave, sin comprobarla ni tocar la red: la vuelta de fondo (W-M3)
+ * no tiene nada que sincronizar — ni latido que hacer — si nunca se
+ * entró con Google en este teléfono.
+ */
+export function haySesionNubeGuardada(): boolean {
+  try {
+    return typeof localStorage !== 'undefined' && localStorage.getItem(CLAVE_SESION_NUBE) !== null;
+  } catch {
+    return false;
+  }
+}
+
 let cliente: Promise<SupabaseClient> | null = null;
 
 /** Cliente de Supabase, creado la primera vez que hace falta (no pesa en el arranque). */
@@ -276,7 +293,7 @@ export function supabase(): Promise<SupabaseClient> {
       // token viaje en la URL. Ver `verificarRegresoGoogle`.
       auth: {
         detectSessionInUrl: false,
-        storageKey: 'tp-nube-sesion',
+        storageKey: CLAVE_SESION_NUBE,
         persistSession: true,
         autoRefreshToken: true,
         flowType: 'pkce',

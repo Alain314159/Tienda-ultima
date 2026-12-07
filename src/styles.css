@@ -1074,7 +1074,29 @@ body > .modal-box {
 
 .banner.upd {
   background: linear-gradient(135deg, var(--pri) 0%, var(--pri-d) 100%);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem 0.75rem;
+}
+
+/* W-M5: botones del banner de actualización (el banner ya no es un único botón). */
+.banner-btn {
+  padding: 0.3rem 0.7rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #fff;
   cursor: pointer;
+  background: rgb(255 255 255 / 0.22);
+  border: 1px solid rgb(255 255 255 / 0.55);
+  border-radius: var(--r-sm);
+}
+
+.banner-btn--ghost {
+  font-weight: 600;
+  background: transparent;
+  border-color: rgb(255 255 255 / 0.35);
 }
 
 /* ============================================ ROWS ============================================ */

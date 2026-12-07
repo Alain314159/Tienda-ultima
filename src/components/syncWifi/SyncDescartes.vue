@@ -6,9 +6,9 @@
  * local: su entrada en `cambios` nace en la misma transacción que la fila
  * (P1-1), para que viaje.
  */
-import { db } from '../../db';
 import { recargarTodoStores } from '../../stores/recarga';
 import { toastMsg } from '../../utils/toast';
+import { restaurarDescarte } from '../../sync/descartes';
 import type { Descarte } from '../../sync/tipos';
 
 defineProps<{ descartes: Descarte[] }>();
@@ -33,14 +33,12 @@ const NOMBRES_TABLAS: Record<string, string> = {
 };
 
 async function restaurar(d: Descarte): Promise<void> {
-  const datos = d.datos as Record<string, unknown>;
-  await db.transaction('rw', db.table(d.tabla), db.cambios, () =>
-    db.table(d.tabla).put({ ...datos, id: d.registroId })
-  );
-  await db.descartes.delete(d.id as number);
+  // W-M4: restaurarDescarte conserva la versión reemplazada como
+  // descarte nuevo, así que restaurar nunca pierde datos.
+  const { conservado } = await restaurarDescarte(d);
   await recargarTodoStores();
   emit('restaurado');
-  toastMsg('Versión restaurada');
+  toastMsg(conservado ? 'Versión restaurada; la anterior quedó guardada como descarte' : 'Versión restaurada');
 }
 </script>
 
@@ -50,7 +48,13 @@ async function restaurar(d: Descarte): Promise<void> {
     <div v-for="d in descartes" :key="d.id" class="sync-descarte">
       <span>
         {{ NOMBRES_TABLAS[d.tabla] ?? d.tabla }} · {{ new Date(d.ts).toLocaleString() }} ·
-        {{ d.motivo === 'borrado-remoto' ? 'se borró en el otro teléfono' : 'fue reemplazada por una más nueva' }}
+        {{
+          d.motivo === 'borrado-remoto'
+            ? 'se borró en el otro teléfono'
+            : d.motivo === 'reemplazado-al-restaurar'
+              ? 'versión que estaba puesta al restaurar un descarte'
+              : 'fue reemplazada por una más nueva'
+        }}
       </span>
       <button type="button" @click="restaurar(d)">Restaurar</button>
     </div>

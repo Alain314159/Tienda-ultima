@@ -102,8 +102,13 @@
     </div>
 
     <!-- BANNERS -->
-    <div v-if="hayUpdate" class="banner upd no-print" @click="aplicarUpdate">
-      Nueva versión disponible — tocar para actualizar
+    <!-- W-M5: el banner ya no recarga en caliente sin preguntar: el
+         usuario elige el momento. «Más tarde» solo lo oculta: el SW ya
+         instalado se activará en la próxima apertura. -->
+    <div v-if="hayUpdate" class="banner upd no-print" role="group" aria-label="Nueva versión disponible">
+      <span>Nueva versión disponible</span>
+      <button type="button" class="banner-btn" @click="aplicarUpdate">Actualizar ahora</button>
+      <button type="button" class="banner-btn banner-btn--ghost" @click="posponerUpdate">Actualizar más tarde</button>
     </div>
 
     <!-- HEADER -->
@@ -392,6 +397,11 @@ async function salirSafeMode() {
 }
 
 // ===== PWA UPDATE =====
+/** W-M5: posponer la actualización: el SW ya instalado se activará en la próxima apertura. */
+function posponerUpdate() {
+  hayUpdate.value = false;
+}
+
 function aplicarUpdate() {
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker

@@ -21,7 +21,8 @@ import { P } from '../utils/id';
 import { Log } from '../services/logger';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
-import { clienteNubeDe, restaurarSesionNube, sincronizarNube, supabase } from '../sync/nube';
+import { clienteNubeDe, haySesionNubeGuardada, restaurarSesionNube, sincronizarNube, supabase } from '../sync/nube';
+import { hayConectividadReal } from '../sync/conectividad';
 import type { ClienteNube } from '../sync/nube';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { recargarTodoStores } from './recarga';
@@ -241,6 +242,8 @@ export const useNubeStore = defineStore('nube', () => {
   let intervaloFalloMs = INTERVALO_FONDO_FALLO_MS;
   let clienteFondo: ClienteNube | undefined;
   let clienteSupabaseFondo: SupabaseClient | undefined;
+  /** Verificador de conectividad inyectado (tests); si no hay, latido real. */
+  let verificarConectividadFondo: (() => Promise<boolean>) | undefined;
   /** Cuándo empezó la última vuelta de fondo (anti-duplicado, P1-B). */
   let ultimaVueltaFondoMs = 0;
 
@@ -254,7 +257,9 @@ export const useNubeStore = defineStore('nube', () => {
    * la propia cadena del temporizador (y la reanudación); el regreso a
    * primer plano no fuerza, para no duplicar la vuelta.
    */
-  async function vueltaFondo(opciones: { forzar?: boolean } = {}): Promise<'ok' | 'fallo' | 'sin-nada'> {
+  async function vueltaFondo(
+    opciones: { forzar?: boolean; verificarConectividad?: () => Promise<boolean> } = {}
+  ): Promise<'ok' | 'fallo' | 'sin-nada'> {
     // Pausa tras restaurar un respaldo (P1-B): nada se sube ni se baja
     // hasta que el usuario reanude.
     if (syncPausada.value) return 'sin-nada';
@@ -264,7 +269,27 @@ export const useNubeStore = defineStore('nube', () => {
     if (!opciones.forzar && Date.now() - ultimaVueltaFondoMs < VENTANA_SIN_DUPLICAR_VUELTA_MS) return 'sin-nada';
     ultimaVueltaFondoMs = Date.now();
     try {
+      // W-M3: sin sesión (ni en memoria ni guardada) no hay nada que
+      // sincronizar: ni latido ni intento de restaurar. Sin este guarda,
+      // cada arranque en frío disparaba un `sync_latido` inútil — y en
+      // un entorno sin acceso a Supabase eso es una petición fallida
+      // visible (el smoke la cuenta como error).
+      if (!sesionCorreo.value && !haySesionNubeGuardada()) return 'sin-nada';
       if (typeof navigator !== 'undefined' && navigator.onLine === false) return 'sin-nada';
+      // W-M3: confirmar conectividad REAL (red del sistema + latido
+      // `sync_latido` a Supabase) antes de la vuelta. Un portal cautivo
+      // o una ruta sin salida reportan `online=true` y antes la vuelta
+      // fallaba y reintentaba 3 veces con backoff gastando datos. Sin
+      // latido la vuelta es 'sin-nada' (sin conexión), no 'fallo': sin
+      // toast, sin estado de error y con el ritmo normal, no el de 5 min.
+      const verificar =
+        opciones.verificarConectividad ??
+        verificarConectividadFondo ??
+        (() => hayConectividadReal({ clienteSupabase: clienteSupabaseFondo }));
+      if (!(await verificar())) {
+        Log.warn('nube: sin conexión real (latido): la vuelta de fondo espera al próximo tick');
+        return 'sin-nada';
+      }
       if (!sesionCorreo.value) {
         const estadoSesion = await restaurarSesion(clienteSupabaseFondo);
         if (estadoSesion !== 'ok') return 'sin-nada';
@@ -306,12 +331,15 @@ export const useNubeStore = defineStore('nube', () => {
       clienteSupabase?: SupabaseClient;
       intervaloMs?: number;
       intervaloFalloMs?: number;
+      /** Solo tests: sustituye el latido real por un verificador falso. */
+      verificarConectividad?: () => Promise<boolean>;
     } = {}
   ): void {
     if (fondoActivo) return;
     fondoActivo = true;
     clienteFondo = opciones.cliente;
     clienteSupabaseFondo = opciones.clienteSupabase;
+    verificarConectividadFondo = opciones.verificarConectividad;
     intervaloBaseMs = opciones.intervaloMs ?? INTERVALO_FONDO_MS;
     intervaloFalloMs = opciones.intervaloFalloMs ?? INTERVALO_FONDO_FALLO_MS;
     const gen = ++generacion;
@@ -328,6 +356,7 @@ export const useNubeStore = defineStore('nube', () => {
     temporizador = undefined;
     clienteFondo = undefined;
     clienteSupabaseFondo = undefined;
+    verificarConectividadFondo = undefined;
   }
 
   return {
