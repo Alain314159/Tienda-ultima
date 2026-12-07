@@ -14,7 +14,12 @@
  * compra ni se mueve la caja ni se genera asiento — la importación no
  * toca la contabilidad. Si el stock importado no corresponde a una
  * compra real, el valor del inventario sube sin su compra asociada.
+ *
+ * El CSV lo lee y lo escribe PapaParse (librería estándar): respeta
+ * RFC 4180, incluidos los campos entre comillas con saltos de línea
+ * dentro (un nombre con salto no rompe la fila).
  */
+import Papa from 'papaparse';
 import { n, m } from '../utils/numero';
 import { P, genId } from '../utils/id';
 import { db } from '../db';
@@ -26,7 +31,7 @@ export const CSV_COLUMNAS = ['nombre', 'precio', 'costo', 'stock'] as const;
 
 /** Fila válida del CSV, lista para importar. */
 export interface FilaCSV {
-  /** Nº de línea del archivo (1 = cabecera). */
+  /** Nº de fila lógica del archivo (1 = cabecera). */
   linea: number;
   nombre: string;
   precio: number;
@@ -57,13 +62,6 @@ export const ERROR_CSV_SIN_PRODUCTOS = 'El archivo no trae productos para import
 
 // ===== ESCRITURA =====
 
-/** Escapa un campo según RFC 4180 (comillas si trae coma, comilla o salto). */
-export function escaparCampoCSV(valor: string | number): string {
-  const texto = String(valor);
-  if (/[",\n\r]/.test(texto)) return '"' + texto.replace(/"/g, '""') + '"';
-  return texto;
-}
-
 /**
  * Genera el CSV del catálogo (nombre, precio, costo, stock), ordenado
  * por nombre. `costo` es el costo del lote más reciente del producto.
@@ -81,56 +79,23 @@ export function generarCSVProductos(productos: Producto[], lotes: Lote[]): strin
       (stockPorProducto[l.productoId] || 0) + (n(l.cantidadInicial) - n(l.cantidadVendida));
   }
 
-  const lineas = [CSV_COLUMNAS.join(',')];
   const ordenados = productos
     .filter((p) => !p.archivado)
     .slice()
     .sort((a, b) => (a.nombre || '').localeCompare(b.nombre || ''));
+  const filas: string[][] = [CSV_COLUMNAS.slice() as unknown as string[]];
   for (const p of ordenados) {
-    lineas.push(
-      [
-        escaparCampoCSV(p.nombre || ''),
-        escaparCampoCSV(m(n(p.precio))),
-        escaparCampoCSV(m(ultimoCosto[p.id] ? ultimoCosto[p.id].costo : 0)),
-        escaparCampoCSV(m(stockPorProducto[p.id] || 0)),
-      ].join(',')
-    );
+    filas.push([
+      p.nombre || '',
+      String(m(n(p.precio))),
+      String(m(ultimoCosto[p.id] ? ultimoCosto[p.id].costo : 0)),
+      String(m(stockPorProducto[p.id] || 0)),
+    ]);
   }
-  return lineas.join('\r\n') + '\r\n';
+  return Papa.unparse(filas, { newline: '\r\n' }) + '\r\n';
 }
 
 // ===== LECTURA =====
-
-/** Divide una línea CSV en campos (comillas dobles y "" escapado). */
-export function dividirLineaCSV(linea: string, separador: string): string[] {
-  const campos: string[] = [];
-  let campo = '';
-  let entreComillas = false;
-  for (let i = 0; i < linea.length; i++) {
-    const c = linea[i];
-    if (entreComillas) {
-      if (c === '"') {
-        if (linea[i + 1] === '"') {
-          campo += '"';
-          i++;
-        } else {
-          entreComillas = false;
-        }
-      } else {
-        campo += c;
-      }
-    } else if (c === '"') {
-      entreComillas = true;
-    } else if (c === separador) {
-      campos.push(campo);
-      campo = '';
-    } else {
-      campo += c;
-    }
-  }
-  campos.push(campo);
-  return campos;
-}
 
 /**
  * Parsea un CSV de productos. No toca la base de datos: solo valida.
@@ -144,12 +109,20 @@ export function dividirLineaCSV(linea: string, separador: string): string[] {
  */
 export function parsearCSVProductos(texto: string): ResultadoParseoCSV {
   const sinBom = (texto || '').replace(/^\uFEFF/, '');
-  const lineas = sinBom.split(/\r\n|\n|\r/).filter((l) => l.trim() !== '');
+  if (sinBom.trim() === '') throw new Error(ERROR_CSV_ARCHIVO_VACIO);
+
+  // El separador se detecta en la cabecera: `;` si la trae, `,` si no.
+  const primeraLinea = sinBom.split(/\r\n|\n|\r/).find((l) => l.trim() !== '') || '';
+  const separador = primeraLinea.includes(';') ? ';' : ',';
+
+  const parsed = Papa.parse<string[]>(sinBom, {
+    delimiter: separador,
+    skipEmptyLines: true,
+  });
+  const lineas = parsed.data || [];
   if (lineas.length === 0) throw new Error(ERROR_CSV_ARCHIVO_VACIO);
 
-  const cabecera = lineas[0];
-  const separador = cabecera.includes(';') ? ';' : ',';
-  const columnas = dividirLineaCSV(cabecera, separador).map((c) => c.trim().toLowerCase());
+  const columnas = (lineas[0] || []).map((c) => (c || '').trim().toLowerCase());
   const idxNombre = columnas.indexOf('nombre');
   const idxPrecio = columnas.indexOf('precio');
   if (idxNombre === -1 || idxPrecio === -1) throw new Error(ERROR_CSV_SIN_CABECERA);
@@ -161,7 +134,7 @@ export function parsearCSVProductos(texto: string): ResultadoParseoCSV {
   const errores: ErrorCSV[] = [];
   for (let i = 1; i < lineas.length; i++) {
     const lineaNum = i + 1;
-    const campos = dividirLineaCSV(lineas[i], separador);
+    const campos = lineas[i] || [];
     if (campos.length < columnas.length) {
       errores.push({ linea: lineaNum, mensaje: 'Faltan columnas (se esperaban ' + columnas.length + ')' });
       continue;

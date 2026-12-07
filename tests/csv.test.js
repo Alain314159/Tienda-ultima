@@ -2,8 +2,9 @@
  * Tests de importar/exportar productos por CSV (falta #7).
  * - generarCSVProductos: cabecera, escape, costo del lote más reciente,
  *   stock actual, archivados fuera.
- * - parsearCSVProductos: válido, comillas, separador `;`, filas con
- *   error (se reportan, no se importan), archivo inválido (nada).
+ * - parsearCSVProductos: válido, comillas, separador `;`, campo entre
+ *   comillas con salto de línea (PapaParse), filas con error (se
+ *   reportan, no se importan), archivo inválido (nada).
  * - importarProductosCSV: crea productos y lotes de existencia inicial,
  *   duplicados (catálogo y dentro del archivo) se reportan, las filas
  *   válidas no se bloquean por las inválidas.
@@ -15,7 +16,6 @@ import { createPinia, setActivePinia } from 'pinia';
 import { db } from '../src/db';
 import {
   generarCSVProductos,
-  dividirLineaCSV,
   parsearCSVProductos,
   importarProductosCSV,
   ERROR_CSV_SIN_CABECERA,
@@ -69,12 +69,6 @@ describe('generarCSVProductos', () => {
   });
 });
 
-describe('dividirLineaCSV', () => {
-  it('respeta comillas y comillas escapadas', () => {
-    expect(dividirLineaCSV('a,"b,c","d""e",f', ',')).toEqual(['a', 'b,c', 'd"e', 'f']);
-  });
-});
-
 describe('parsearCSVProductos', () => {
   it('parsea un archivo válido con columnas en otro orden', () => {
     const r = parsearCSVProductos('stock;precio;nombre;costo\r\n5;100;Aceite;60\r\n0;25;Yogur;');
@@ -88,6 +82,14 @@ describe('parsearCSVProductos', () => {
   it('acepta cabecera sin costo ni stock (valen 0)', () => {
     const r = parsearCSVProductos('nombre,precio\nAceite,100\n');
     expect(r.filas).toEqual([{ linea: 2, nombre: 'Aceite', precio: 100, costo: 0, stock: 0 }]);
+  });
+
+  it('un campo entre comillas con salto de línea no rompe la fila (PapaParse)', () => {
+    const r = parsearCSVProductos('nombre,precio,costo,stock\n"Arroz\nintegral",100,60,5\nYogur,25,0,0\n');
+    expect(r.errores).toEqual([]);
+    expect(r.filas).toHaveLength(2);
+    expect(r.filas[0]).toEqual({ linea: 2, nombre: 'Arroz\nintegral', precio: 100, costo: 60, stock: 5 });
+    expect(r.filas[1].nombre).toBe('Yogur');
   });
 
   it('las filas con error se reportan con su línea y no se importan', () => {
