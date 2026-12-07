@@ -2,7 +2,7 @@
   <div class="modal no-print" @click.self="$emit('close')">
     <div class="modal-box" style="max-width: 560px; max-height: 85vh; overflow-y: auto">
       <div class="modal-title" style="display: flex; justify-content: space-between; align-items: center">
-        <span><icon name="alert" :size="18" :color="mutColor"></icon> Actualizaciones de la app</span>
+        <span><icon name="alert" :size="18" :color="'var(--mut)'"></icon> Actualizaciones de la app</span>
         <button class="link-btn" @click="$emit('close')" style="font-size: 1.2rem; padding: 0 0.5rem">×</button>
       </div>
 
@@ -10,25 +10,25 @@
       <!-- ================================================ -->
       <div class="status-section">
         <div class="status-section-title">
-          <icon name="file" :size="16" :color="'#6e40c9'"></icon>
+          <icon name="file" :size="16" :color="'var(--purple)'"></icon>
           Actividad en GitHub
         </div>
 
         <div v-if="ghError" class="info-box" style="background: rgb(239 68 68 / 10%); border-color: var(--bad)">
-          <b style="color: var(--bad); font-size: 0.8rem">Error: {{ ghError }}</b>
+          <b class="texto-08" style="color: var(--bad)">Error: {{ ghError }}</b>
         </div>
 
         <div v-else>
           <!-- Ultimo commit -->
           <div v-if="ghCommit" class="info-box" style="margin-bottom: 0.6rem">
-            <div style="font-size: 0.7rem; color: var(--mut); margin-bottom: 0.3rem">ULTIMO COMMIT</div>
-            <div style="font-weight: 700; font-size: 0.85rem; margin-bottom: 0.2rem">{{ ghCommit.msg }}</div>
-            <div style="font-size: 0.72rem; color: var(--mut)">{{ ghCommit.hash }} · {{ ghCommit.date }}</div>
+            <div style="font-size: 0.75rem; color: var(--mut); margin-bottom: 0.3rem">ULTIMO COMMIT</div>
+            <div class="texto-09" style="font-weight: 700; margin-bottom: 0.2rem">{{ ghCommit.msg }}</div>
+            <div style="font-size: 0.75rem; color: var(--mut)">{{ ghCommit.hash }} · {{ ghCommit.date }}</div>
           </div>
 
           <!-- Workflows recientes -->
           <div v-if="ghRuns.length" style="margin-bottom: 0.6rem">
-            <div style="font-size: 0.7rem; color: var(--mut); margin-bottom: 0.4rem">WORKFLOWS RECIENTES</div>
+            <div style="font-size: 0.75rem; color: var(--mut); margin-bottom: 0.4rem">WORKFLOWS RECIENTES</div>
             <div
               v-for="r in ghRuns"
               :key="r.id"
@@ -47,7 +47,7 @@
                 <div style="font-weight: 600; text-overflow: ellipsis; white-space: nowrap; overflow: hidden">
                   {{ r.name }}
                 </div>
-                <div style="color: var(--mut); font-size: 0.68rem">{{ r.date }}</div>
+                <div style="color: var(--mut); font-size: 0.75rem">{{ r.date }}</div>
               </div>
               <span :class="'status-badge status-' + r.status">{{ r.statusLabel }}</span>
             </div>
@@ -72,7 +72,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue';
+import { ref, onMounted } from 'vue';
 
 defineOptions({ name: 'StatusPanel' });
 
@@ -87,10 +87,6 @@ const ghLoading = ref(false);
 const ghError = ref('');
 const ghCommit = ref<{ msg: string; hash: string; date: string } | null>(null);
 const ghRuns = ref<{ id: number; name: string; date: string; status: string; statusLabel: string }[]>([]);
-
-const mutColor = computed(
-  () => getComputedStyle(document.documentElement).getPropertyValue('--mut').trim() || '#64748B'
-);
 
 onMounted(async () => {
   await cargarGitHub();
@@ -205,7 +201,7 @@ function labelDeRun(r: GhWorkflowRun) {
 .status-badge {
   padding: 0.15rem 0.5rem;
   border-radius: 6px;
-  font-size: 0.65rem;
+  font-size: 0.75rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.5px;

@@ -1,8 +1,7 @@
 <template>
   <component
     :is="comp"
-    :color="color"
-    :style="{ width: sRem, height: sRem, flexShrink: 0, verticalAlign: 'middle', display: 'inline-block' }"
+    :style="{ width: sRem, height: sRem, flexShrink: 0, verticalAlign: 'middle', display: 'inline-block', color }"
   />
 </template>
 
@@ -12,6 +11,14 @@
  * tree-shaken). La API pública no cambia: <icon name size color />, por lo
  * que ningún template necesita modificarse. Sustituye a icons.ts (paths SVG
  * copiados a mano inyectados con v-html).
+ *
+ * A-M3: el color va por estilo CSS (currentColor), no por la prop `color`
+ * de Lucide: Lucide lo pone como atributo `stroke` del SVG y en los
+ * atributos de presentación `var(--...)` no se resuelve, así que los
+ * tokens del tema (var(--pri-txt), var(--mut)...) no funcionarían. Sin
+ * `color`, Lucide usa stroke="currentColor". (El comentario vive aquí y
+ * no en el template: un comentario HTML en el template se renderiza
+ * como nodo y rompería el caso "nombre desconocido no dibuja nada".)
  */
 import { computed } from 'vue';
 import {
@@ -65,7 +72,7 @@ defineOptions({ name: 'AppIcon' });
 const props = defineProps({
   name: { type: String, default: '' },
   size: { type: [Number, String], default: 22 },
-  color: { type: String, default: '#2196F3' },
+  color: { type: String, default: 'var(--pri-txt)' },
 });
 
 /** Alias de la app → componente Lucide (mismos glifos que los paths anteriores). */

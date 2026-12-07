@@ -2,7 +2,7 @@
   <div>
     <div class="card" id="ref-gasto">
       <h2 class="card-title">
-        <icon name="plus" :size="18" color="#2196F3"></icon>
+        <icon name="plus" :size="18" color="var(--pri-txt)"></icon>
         {{ gastoForm.editId ? 'Editar' : 'Registrar' }} gasto
       </h2>
       <div class="grid2">
@@ -71,7 +71,7 @@
     </div>
 
     <div class="card" v-if="gastosPorCategoria.length">
-      <h2 class="card-title"><icon name="chart" :size="18" color="#2196F3"></icon> Por categoría (acumulado)</h2>
+      <h2 class="card-title"><icon name="chart" :size="18" color="var(--pri-txt)"></icon> Por categoría (acumulado)</h2>
       <div v-for="g in gastosPorCategoria" :key="g.cat" class="row">
         <span>{{ g.cat }}</span>
         <b class="neg">{{ fmt(g.monto) }}</b>

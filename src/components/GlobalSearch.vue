@@ -40,10 +40,10 @@
             "
           >
             <div style="flex: 1; min-width: 0">
-              <div style="font-weight: 700; font-size: 0.85rem">{{ r.titulo }}</div>
-              <div class="det" style="font-size: 0.7rem; color: var(--mut)">{{ r.detalle }}</div>
+              <div class="texto-09" style="font-weight: 700">{{ r.titulo }}</div>
+              <div class="det" style="font-size: 0.75rem; color: var(--mut)">{{ r.detalle }}</div>
             </div>
-            <span class="badge arch" style="font-size: 0.55rem">{{ r.tipo }}</span>
+            <span class="badge arch">{{ r.tipo }}</span>
           </div>
         </div>
         <button class="link-btn" style="margin-top: 0.4rem" @click="verTodosEnInventario">
