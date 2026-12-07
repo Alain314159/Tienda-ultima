@@ -353,6 +353,14 @@ export interface Config {
   periodoInicio: string;
   busquedaGlobalActiva: boolean;
   calcBilletesActiva: boolean;
+  /**
+   * Recibo digital por venta (falta 4 del análisis de mercado).
+   * Apagado por defecto: con el interruptor apagado la venta termina
+   * como antes y no se ofrece ningún recibo. Al activarlo (Ajustes →
+   * Ventas e inventario) al terminar una venta se ofrece el recibo
+   * para compartir por WhatsApp o guardar en PDF.
+   */
+  reciboActivo: boolean;
   /** Cuadre por turno (apertura/cierre de turnos de venta). Apagado por defecto. */
   turnosActivos: boolean;
   /** Modo empleado: solo permite vender; se sale con el PIN del dueño. Apagado por defecto. */

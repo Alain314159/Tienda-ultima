@@ -173,6 +173,9 @@
     <!-- ==================== SETTINGS MODAL ==================== -->
     <AjustesModal :otra-pestana="otraPestana" />
 
+    <!-- RECIBO DE VENTA (se ofrece al terminar una venta si el ajuste está activado) -->
+    <ReciboModal />
+
     <!-- CONFIRM MODAL -->
     <ModalConfirm
       :activo="ui.confirm.activo"
@@ -249,6 +252,7 @@ import GlobalSearch from './components/GlobalSearch.vue';
 import BackupPanel from './components/BackupPanel.vue';
 import StatusPanel from './components/StatusPanel.vue';
 import AjustesModal from './components/AjustesModal.vue';
+import ReciboModal from './components/ReciboModal.vue';
 
 import { useConfigStore } from './stores/useConfigStore';
 import { useProductosStore } from './stores/useProductosStore';

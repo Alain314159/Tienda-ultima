@@ -40,7 +40,7 @@ El período actual se reinicia al hacer un **cierre de período** (ver [Caja](#c
 4. Revisa el total y toca **Cobrar**.
 5. En el cobro, elige el método de pago (**efectivo, transferencia, tarjeta o fiado**). Solo el **efectivo** entra a la caja: una venta por transferencia o tarjeta se registra igual (total, ganancia y stock), pero **no suma al saldo de caja** y en el Libro Diario debita su cuenta (**Banco (transferencias)** o **Tarjeta**) en vez de Caja. El **fiado** tampoco entra a caja: es una venta a crédito (ver **Fiados**, abajo) y en el Libro Diario debita **Cuentas por cobrar**.
 6. El **dinero recibido es opcional**: si lo dejas vacío, la venta se registra como pago exacto, sin vuelto. Si escribes cuánto te entregó el cliente, la app calcula el vuelto y te avisa si falta dinero. Si el cliente paga en efectivo, usa la **calculadora de billetes**: escribe cuántos billetes o monedas de cada denominación te entrega (1, 5, 10, 20, 50, 100, 200, 500, 1000, 2000 y 5000) y la app calcula el total recibido y el **vuelto**. La calculadora se puede activar o desactivar en **Ajustes → Ventas e inventario** (Calculadora de billetes al cobrar); viene apagada por defecto.
-7. Confirma el pago. La venta queda registrada y el stock se descuenta de inmediato.
+7. Confirma el pago. La venta queda registrada y el stock se descuenta de inmediato. Si el **recibo digital por venta** está activado en **Ajustes → Ventas e inventario**, al terminar la venta se ofrece el recibo: lo puedes **compartir por WhatsApp** (o copiar el texto si el teléfono no soporta compartir) o **guardarlo en PDF**.
 
 ### Costo real por FIFO
 
@@ -290,6 +290,7 @@ Ajustes es un menú corto de 7 filas: tocar una fila abre esa sección en su pro
 ### Ventas e inventario
 
 - **Calculadora de billetes al cobrar:** muestra el panel de denominaciones (1, 5, 10, 20, 50…) para contar el efectivo al cobrar.
+- **Recibo digital por venta:** al terminar una venta, ofrece un recibo con la tienda, la fecha, los productos con cantidad y precio, el total, el método de pago y el vuelto (si lo hay), para compartirlo por WhatsApp o guardarlo en PDF. Viene **apagado por defecto**: con el interruptor apagado la venta termina como antes y no se ofrece ningún recibo.
 - **Stock mínimo por defecto:** el número que se pone solo al crear un producto nuevo.
 - **Cuadre por turno** y **Modo empleado:** se mudaron a **Más → Turnos y empleados** (ver [Turnos y empleados](#turnos-y-empleados)).
 

@@ -9,6 +9,7 @@ import { ref, reactive, computed, watch } from 'vue';
 import { useConfigStore } from './useConfigStore';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
+import type { DatosRecibo } from '../utils/recibo';
 import {
   verificarPin,
   estadoBloqueoPin,
@@ -43,6 +44,12 @@ export const useUIStore = defineStore('ui', () => {
   // (main.ts) vuelve al menú desde una sección sin cerrar Ajustes.
   const ajustesSeccion = ref<string | null>(null);
   const cobroAbierto = ref(false);
+  // Recibo digital por venta (falta 4): el modal se ofrece al terminar
+  // una venta cuando el ajuste está activado. Los datos viven aquí (y
+  // no en el composable) para que App.vue pueda renderizar el modal y
+  // el botón atrás de Android pueda cerrarlo como los demás.
+  const reciboAbierto = ref(false);
+  const reciboDatos = ref<DatosRecibo | null>(null);
   // P1-C: el cobro tiene algo tecleado (recibido o conteo de billetes).
   // Lo pone useCobro; el botón atrás de Android (main.ts) y el botón
   // Cancelar del modal piden confirmación antes de descartarlo.
@@ -80,6 +87,7 @@ export const useUIStore = defineStore('ui', () => {
       ajustesAbierto.value ||
       masAbierto.value ||
       cobroAbierto.value ||
+      reciboAbierto.value ||
       confirm.activo ||
       prompt.activo ||
       retiroAbierto.value ||
@@ -293,6 +301,8 @@ export const useUIStore = defineStore('ui', () => {
     ajustesSeccion,
     cobroAbierto,
     cobroConDatos,
+    reciboAbierto,
+    reciboDatos,
     cuentaAbierta,
     syncAbierto,
     confirm,

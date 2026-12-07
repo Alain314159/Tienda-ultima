@@ -79,12 +79,16 @@ if (Capacitor.isNativePlatform()) {
 
   CapApp.addListener('backButton', () => {
     const ui = useUIStore();
-    // Prioridad: cobro > ajustes > mas > retiro > aporte > confirm > prompt >
+    // Prioridad: cobro > recibo > ajustes > mas > retiro > aporte > confirm > prompt >
     // share > busqueda > backup > status > umbrales > cuenta > sync > navegar a inicio
     if (ui.cobroAbierto) {
       // P1-C: con algo tecleado (recibido/billetes) pide confirmación
       // antes de descartar; sin nada, cierra directo como antes.
       ui.cerrarCobro();
+      return;
+    }
+    if (ui.reciboAbierto) {
+      ui.reciboAbierto = false;
       return;
     }
     if (ui.ajustesAbierto) {

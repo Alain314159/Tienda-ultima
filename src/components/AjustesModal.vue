@@ -288,6 +288,18 @@
           </div>
 
           <div class="set-row">
+            <span class="lbl"><icon name="receipt" :size="18"></icon> Recibo digital por venta</span>
+            <label class="switch">
+              <input type="checkbox" v-model="cfg.reciboActivo" @change="guardarCfg" />
+              <span class="slider"></span>
+            </label>
+          </div>
+          <div style="font-size: 0.72rem; color: var(--mut); margin-top: 0.2rem; margin-bottom: 0.5rem">
+            Al terminar una venta, ofrece un recibo con los productos, el total, el método de pago y el vuelto, para
+            compartirlo por WhatsApp o guardarlo en PDF. Viene apagado por defecto.
+          </div>
+
+          <div class="set-row">
             <span class="lbl">Stock mínimo por defecto</span>
             <input
               v-model.number="cfg.stockMinDefault"
