@@ -15,7 +15,7 @@
  *   - Vacío + change → NO toca el PIN guardado.
  *   - El hint "PIN configurado ✓" aparece solo cuando hay PIN.
  */
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import 'fake-indexeddb/auto';
 import { createPinia, setActivePinia } from 'pinia';
 import { mount, flushPromises } from '@vue/test-utils';
@@ -26,6 +26,22 @@ import { useUIStore } from '../src/stores/useUIStore';
 import { esPinHasheado, verificarPin } from '../src/services/pin';
 import AppIcon from '../src/components/AppIcon.vue';
 import AjustesModal from '../src/components/AjustesModal.vue';
+
+// A-E3 (lote r11): los modales migraron a reka-ui Dialog; el Dialog real
+// no renderiza su contenido en happy-dom (ver tests/accesibilidad.test.js),
+// asi que se usa el mismo stub passthrough que alli.
+vi.mock('reka-ui', () => {
+  const passthrough = (nombre) => ({ name: nombre, props: ['open'], template: '<div><slot /></div>' });
+  const raiz = (nombre) => ({ name: nombre, props: ['open'], template: '<div v-if="open"><slot /></div>' });
+  return {
+    DialogRoot: raiz('DialogRoot'),
+    DialogPortal: passthrough('DialogPortal'),
+    DialogOverlay: passthrough('DialogOverlay'),
+    DialogContent: passthrough('DialogContent'),
+    DialogTitle: passthrough('DialogTitle'),
+    DialogDescription: passthrough('DialogDescription'),
+  };
+});
 
 async function limpiarDB() {
   await Promise.all(db.tables.map((t) => t.clear()));

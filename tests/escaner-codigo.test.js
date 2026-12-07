@@ -26,6 +26,22 @@ import { useVentasStore } from '../src/stores/useVentasStore';
 import { useUIStore } from '../src/stores/useUIStore';
 import AppIcon from '../src/components/AppIcon.vue';
 import AjustesModal from '../src/components/AjustesModal.vue';
+
+// A-E3 (lote r11): los modales migraron a reka-ui Dialog; el Dialog real
+// no renderiza su contenido en happy-dom (ver tests/accesibilidad.test.js),
+// asi que se usa el mismo stub passthrough que alli.
+vi.mock('reka-ui', () => {
+  const passthrough = (nombre) => ({ name: nombre, props: ['open'], template: '<div><slot /></div>' });
+  const raiz = (nombre) => ({ name: nombre, props: ['open'], template: '<div v-if="open"><slot /></div>' });
+  return {
+    DialogRoot: raiz('DialogRoot'),
+    DialogPortal: passthrough('DialogPortal'),
+    DialogOverlay: passthrough('DialogOverlay'),
+    DialogContent: passthrough('DialogContent'),
+    DialogTitle: passthrough('DialogTitle'),
+    DialogDescription: passthrough('DialogDescription'),
+  };
+});
 import VentasView from '../src/views/VentasView.vue';
 import InventarioView from '../src/views/InventarioView.vue';
 import { useEscanerCodigo, mensajeErrorCamara } from '../src/composables/useEscanerCodigo';
