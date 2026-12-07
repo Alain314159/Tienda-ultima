@@ -27,7 +27,13 @@ let origNotification;
 
 beforeEach(async () => {
   setActivePinia(createPinia());
-  await Promise.all([db.config.clear(), db.productos.clear(), db.lotes.clear(), db.arqueos.clear(), db.cierres.clear()]);
+  await Promise.all([
+    db.config.clear(),
+    db.productos.clear(),
+    db.lotes.clear(),
+    db.arqueos.clear(),
+    db.cierres.clear(),
+  ]);
   // Web con permiso: enviarNotif cae en `new Notification(...)`
   origNotification = window.Notification;
   notifMock = vi.fn();

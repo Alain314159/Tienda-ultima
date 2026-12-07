@@ -77,7 +77,9 @@
         autocapitalize="off"
         style="margin-bottom: 0.6rem"
       />
-      <div v-if="socios.length === 0" class="empty">Sin socios registrados. Agrega el primero con el formulario de arriba.</div>
+      <div v-if="socios.length === 0" class="empty">
+        Sin socios registrados. Agrega el primero con el formulario de arriba.
+      </div>
       <div v-else-if="sociosFiltrados.length === 0" class="empty">Sin socios que coincidan con la búsqueda</div>
       <div v-for="s in sociosFiltrados" :key="s.id" class="item" :id="'ref-' + s.id">
         <div class="info">

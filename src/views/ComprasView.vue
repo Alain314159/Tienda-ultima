@@ -262,6 +262,10 @@ onMounted(() => {
 const mutColor = computed(() => (configStore.tema === 'dark' ? '#94a3b8' : '#6b7280'));
 const txtColor = computed(() => (configStore.tema === 'dark' ? '#f1f5f9' : '#111827'));
 
+// ===== FORMULARIO DE COMPRA (local a la vista) =====
+const busqCompra = ref('');
+const focusCompra = ref(false);
+
 // E19: sin router (tests que montan la vista suelta) el botón de crear
 // no navega; el patrón es el mismo try/catch que CajaView (?abrir=).
 let router: ReturnType<typeof useRouter> | null = null;
@@ -277,10 +281,6 @@ function irAInventarioCrear() {
   if (!router) return;
   router.push({ name: 'inventario', query: { crear: '1', nombre: busqCompra.value || '' } });
 }
-
-// ===== FORMULARIO DE COMPRA (local a la vista) =====
-const busqCompra = ref('');
-const focusCompra = ref(false);
 const compraForm = ref<{
   editId: string;
   productoId: string;

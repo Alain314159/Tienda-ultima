@@ -337,27 +337,6 @@ const sec = 'inventario';
 // es un no-op; existe para que la vista no dependa del orden de carga.
 onMounted(() => {
   void Promise.all([productosStore.asegurarProductos(), lotesStore.asegurarLotes()]);
-  // E19: apertura profunda (?crear=1&nombre=…) desde el estado vacío de
-  // búsqueda de Ventas o Compras: abre el formulario de crear producto
-  // con el nombre ya escrito. Sin router (tests que montan la vista
-  // suelta) no hay auto-apertura, como en CajaView (?abrir=).
-  try {
-    const q = useRoute().query;
-    if (q.crear) {
-      abrirCrearProducto();
-      const nombre = String(q.nombre || '').trim();
-      if (nombre) prodForm.value.nombre = nombre.slice(0, 120);
-      // La query ya se consumió: limpiarla evita que el formulario se
-      // reabra si se vuelve a entrar por el historial del navegador.
-      try {
-        void useRouter().replace({ name: 'inventario', query: {} });
-      } catch {
-        // Sin router: nada que limpiar.
-      }
-    }
-  } catch {
-    // Sin router (tests): sin auto-apertura.
-  }
 });
 const mutColor = computed(() => (configStore.tema === 'dark' ? '#94a3b8' : '#6b7280'));
 
@@ -407,6 +386,32 @@ function abrirCrearProducto() {
   formVisible.value = true;
   window.scrollTo(0, 0);
 }
+
+// E19: apertura profunda (?crear=1&nombre=…) desde el estado vacío de
+// búsqueda de Ventas o Compras: abre el formulario de crear producto
+// con el nombre ya escrito. En un onMounted aparte (tras prodForm):
+// el de arriba corre antes de que el formulario exista. Sin router
+// (tests que montan la vista suelta) no hay auto-apertura, como en
+// CajaView (?abrir=).
+onMounted(() => {
+  try {
+    const q = useRoute().query;
+    if (q.crear) {
+      abrirCrearProducto();
+      const nombre = String(q.nombre || '').trim();
+      if (nombre) prodForm.value.nombre = nombre.slice(0, 120);
+      // La query ya se consumió: limpiarla evita que el formulario se
+      // reabra si se vuelve a entrar por el historial del navegador.
+      try {
+        void useRouter().replace({ name: 'inventario', query: {} });
+      } catch {
+        // Sin router: nada que limpiar.
+      }
+    }
+  } catch {
+    // Sin router (tests): sin auto-apertura.
+  }
+});
 
 function cerrarFormProducto() {
   formVisible.value = false;

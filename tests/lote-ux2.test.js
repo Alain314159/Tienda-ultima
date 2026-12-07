@@ -300,10 +300,7 @@ describe('P19: etiquetas', () => {
     expect(candado.attributes('title')).toBe('No se puede editar: el lote ya tiene ventas');
     await candado.trigger('click');
     await flushPromises();
-    expect(toast.success).toHaveBeenCalledWith(
-      'No se puede editar: el lote ya tiene ventas',
-      expect.anything()
-    );
+    expect(toast.success).toHaveBeenCalledWith('No se puede editar: el lote ya tiene ventas', expect.anything());
     w.unmount();
   });
 });
