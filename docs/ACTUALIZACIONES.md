@@ -2,7 +2,7 @@
 
 > **Lector:** quien mantiene la app o su asistente de IA ·
 > **Tipo:** guía · **Versión de la app:** la vigente en `package.json` ·
-> **Última revisión:** 2026-12-07 · **Estado:** vigente
+> **Última revisión:** 2026-12-08 · **Estado:** vigente
 
 **Capgo está eliminado por completo desde el 2026-12-03 (oleada P0-5,
 decisión del 2026-12-01).** No queda dependencia
@@ -17,14 +17,37 @@ inicializa solo en el APK (`src/main.ts`), con el plugin
 autoalojado, firma RSA desde el día uno, descarga con
 pausa/reanudación, pregunta antes de usar datos móviles y aplicación
 al próximo arranque. Tests en `tests/ota-lote-o1.test.js`,
-`tests/ota-lote-o2.test.js` y `tests/ota-lote-o3.test.js` (73 tests).
-**Lo que falta es solo el lado servidor:** el lote O4 (job de CI que
-publica el bundle firmado y `updates.json` en Cloudflare Pages) vive
-en la rama `ota-4` (commit `0145a5c`) y NO está integrado en `main`;
-además faltan el proyecto de Cloudflare Pages y sus secretos, que
-dependen de Alain. Hasta que eso exista, la OTA no descarga nada y el
-APK se reinstala a mano con las dos vías de abajo. Decisión en
+`tests/ota-lote-o2.test.js`, `tests/ota-lote-o3.test.js` y
+`tests/ota-lote-o4.test.js` (82 tests). **El lado servidor (lote O4)
+también está integrado en CI** (revisión final FIX-H): el job `ota`
+de `.github/workflows/deploy.yml` construye el bundle Capacitor, lo
+firma con RSA y publica `bundle-<versión>.zip` + `updates.json` SOLO
+en Cloudflare Pages (proyecto `tienda-pro-ota`), solo si quality y
+e2e pasaron. **Lo que falta es solo el proyecto y sus secretos, que
+dependen de Alain** (ver «Activar la publicación OTA» abajo). Sin
+secretos, el job `ota` termina en éxito avisando y no publica nada:
+la OTA no descarga nada y el APK se reinstala a mano con las dos vías
+de abajo. Decisión en
 [ADR-0010](decisions/0010-ota-cloudflare-pages.md).
+
+### Activar la publicación OTA (pendiente de Alain)
+
+Para que el job `ota` publique de verdad, en este orden:
+
+1. **Crear el proyecto `tienda-pro-ota` en Cloudflare Pages**
+   (cuenta de Alain, id verificado `fd78f4002006695beb9ad65cebf94156`).
+   Sin proyecto, `wrangler-action` no tiene dónde desplegar.
+2. **Añadir los 3 secretos al repositorio** (Settings → Secrets →
+   Actions): `CLOUDFLARE_API_TOKEN` (token con permiso de
+   Cloudflare Pages), `CLOUDFLARE_ACCOUNT_ID` (el id de arriba) y
+   `OTA_SIGNING_PRIVATE_KEY` (la clave RSA privada en PEM; su
+   pública ya está en la app desde O1–O3). La privada nunca va al
+   repo ni a ningún archivo.
+3. **Primer despliegue:** el siguiente push a `main` que pase quality
+   + e2e publicará el bundle y el manifiesto; comprobar en el
+   teléfono (Ajustes → Actualizaciones → «Buscar actualizaciones»)
+   que la app ve la versión nueva. Hasta ese primer despliegue, la
+   OTA sigue sin descargar nada aunque el job ya exista.
 
 ## PWA (web): se actualiza sola al recargar
 
@@ -75,9 +98,10 @@ arriba.
 Los cambios nativos (plugins, permisos, icono, nombre, `appId`,
 cualquier cambio en `android/` o en `capacitor.config.json`) siempre
 exigieron un APK nuevo. Los cambios solo-web llegarán por OTA cuando
-el lado servidor (lote O4, rama `ota-4`) esté integrado y el proyecto
-de Cloudflare Pages exista; hasta entonces también exigen reinstalar
-el APK, porque la app aún no descarga bundles.
+el proyecto de Cloudflare Pages exista y estén sus secretos (el job
+O4 ya está integrado en CI; ver «Activar la publicación OTA» arriba);
+hasta entonces también exigen reinstalar el APK, porque la app aún no
+descarga bundles.
 
 ### Versión del APK (regla C2)
 
@@ -126,7 +150,7 @@ cuando sube `package.json` (v7.0.0 al final, cuando todo esté listo).
 | Archivo                            | Papel                                                                                                                                                                                                                                                                 |
 | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `src/main.ts`                      | Registro del service worker (PWA); en nativo inicializa la OTA propia (`src/sync/ota.ts`, lotes O1–O3) y comprueba si hay bundle nuevo al arrancar.                                                                                                                   |
-| `src/sync/ota.ts`                  | Cliente OTA: descarga con pausa/reanudación, verificación SHA-256 + firma RSA, pregunta con datos móviles, aplica al próximo arranque, rollback al bundle del APK si el nuevo no arranca. Sin servidor todavía: no descarga nada hasta que el lote O4 esté integrado. |
+| `src/sync/ota.ts`                  | Cliente OTA: descarga con pausa/reanudación, verificación SHA-256 + firma RSA, pregunta con datos móviles, aplica al próximo arranque, rollback al bundle del APK si el nuevo no arranca. El job O4 ya está en CI, pero sin el proyecto de Cloudflare Pages y sus secretos no descarga nada todavía. |
 | `src/components/StatusPanel.vue`  | Panel «Actualizaciones de la app»: sección OTA + sección «Actividad en GitHub». La de GitHub solo funciona si la compilación incluye `VITE_GITHUB_TOKEN` (`.env.local`, nunca commitear); sin token la sección muestra que no está disponible en esa compilación y no pide nada a `api.github.com` (revisión final FIX-F: antes mostraba un error rojo y un botón muerto). Las compilaciones del APK y de la demo web no incluyen el token. |
 | `.github/workflows/deploy.yml`     | Build web + Pages, APK release firmado y job `release` (solo en tags `v*`).                                                                                                                                                                                           |
 | `capacitor.config.json`            | Sin bloque `CapacitorUpdater`.                                                                                                                                                                                                                                        |
@@ -149,7 +173,10 @@ cuando sube `package.json` (v7.0.0 al final, cuando todo esté listo).
   (C2) quedan documentadas aquí.
 - 2026-12-07 (lotes O1–O3): cliente OTA propio construido
   (`src/sync/ota.ts`, plugin `@capawesome/capacitor-live-update`,
-  firma RSA, pausa/reanudación, 73 tests). El lado servidor (O4: job
-  de CI → Cloudflare Pages) quedó en la rama `ota-4` (commit
-  `0145a5c`), sin integrar; el proyecto de Cloudflare Pages y sus
-  secretos están pendientes de Alain. La OTA no funciona hasta entonces.
+  firma RSA, pausa/reanudación, 73 tests).
+- 2026-12-08 (lote O4, revisión final FIX-H): job `ota` integrado
+  en CI desde la rama `ota-4` (commit `0145a5c`): bundle Capacitor +
+  manifiesto firmado → Cloudflare Pages (`scripts/generar-manifiesto-ota.mjs`,
+  `tests/ota-lote-o4.test.js`, 82 tests OTA en total). El proyecto de
+  Cloudflare Pages y sus secretos siguen pendientes de Alain. La OTA
+  no funciona hasta entonces.

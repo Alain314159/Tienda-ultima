@@ -9,6 +9,10 @@ name: Tests, Build & Deploy
 #   3. web      → build PWA + deploy a GitHub Pages
 #   4. apk      → build Capacitor + APK RELEASE FIRMADO (keystore en secrets)
 #                 + APK debug, ambos como artifacts
+#   5. ota      → bundle OTA + manifiesto firmado → SOLO Cloudflare Pages
+#                 (proyecto tienda-pro-ota). Solo si quality y e2e pasaron
+#                 y están los secretos; sin secretos, avisa y no falla.
+#   6. release  → solo en tags v*: publica el APK como GitHub Release.
 #
 on:
   push:
@@ -167,6 +171,86 @@ jobs:
             artifacts/TiendaPro-debug.apk
             artifacts/SHA256SUMS.txt
           retention-days: 30
+
+  ota:
+    name: Publicar OTA (Cloudflare Pages)
+    # Lote O4. Solo Cloudflare Pages (decisión de Alain): el bundle y el
+    # manifiesto NO van a GitHub Pages. Solo se publica si quality y e2e
+    # pasaron (needs); sin los secretos, el job termina en éxito avisando
+    # (no falla el workflow). Setup pendiente: crear el proyecto
+    # `tienda-pro-ota` en Cloudflare Pages y añadir los secretos
+    # CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID y
+    # OTA_SIGNING_PRIVATE_KEY (ver docs/ACTUALIZACIONES.md).
+    needs: [quality, e2e]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Comprobar secretos OTA
+        id: secretos
+        run: |
+          if [ -z "${{ secrets.CLOUDFLARE_API_TOKEN }}" ] || [ -z "${{ secrets.CLOUDFLARE_ACCOUNT_ID }}" ] || [ -z "${{ secrets.OTA_SIGNING_PRIVATE_KEY }}" ]; then
+            echo "listo=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::OTA sin publicar: faltan secretos (CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID o OTA_SIGNING_PRIVATE_KEY). Crea el proyecto tienda-pro-ota en Cloudflare Pages y añade los secretos para activar la publicación OTA."
+          else
+            echo "listo=true" >> "$GITHUB_OUTPUT"
+            echo "Secretos OTA presentes; se publicará el bundle."
+          fi
+
+      - name: Setup Node 22
+        if: steps.secretos.outputs.listo == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        if: steps.secretos.outputs.listo == 'true'
+        run: npm ci
+
+      - name: Build web (modo Capacitor)
+        if: steps.secretos.outputs.listo == 'true'
+        run: CAPACITOR=1 npm run build
+        env:
+          NODE_ENV: production
+
+      - name: Empaquetar bundle OTA
+        if: steps.secretos.outputs.listo == 'true'
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          mkdir -p ota-dist
+          cd dist && zip -qr "../ota-dist/bundle-${VERSION}.zip" . && cd ..
+          ls -lh "ota-dist/bundle-${VERSION}.zip"
+
+      - name: Firmar bundle (RSA, clave privada del secreto)
+        if: steps.secretos.outputs.listo == 'true'
+        run: |
+          printf '%s' "${{ secrets.OTA_SIGNING_PRIVATE_KEY }}" > ota-private.pem
+          openssl dgst -sha256 -sign ota-private.pem "ota-dist/bundle-${VERSION}.zip" | base64 -w0 > firma.txt
+          rm -f ota-private.pem
+          test -s firma.txt || { echo "::error::La firma RSA salió vacía"; exit 1; }
+          echo "Firma RSA generada ($(wc -c < firma.txt) caracteres base64)."
+
+      - name: Generar manifiesto updates.json
+        if: steps.secretos.outputs.listo == 'true'
+        run: |
+          node scripts/generar-manifiesto-ota.mjs \
+            --zip "ota-dist/bundle-${VERSION}.zip" \
+            --firma "$(cat firma.txt)" \
+            --salida ota-dist/updates.json \
+            --notas "Tienda Pro ${VERSION}"
+          cat ota-dist/updates.json
+          rm -f firma.txt
+
+      - name: Publicar en Cloudflare Pages (solo)
+        if: steps.secretos.outputs.listo == 'true'
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy ota-dist --project-name=tienda-pro-ota --commit-hash=${{ github.sha }}
 
   release:
     name: Publicar Release (APK)

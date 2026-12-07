@@ -265,9 +265,10 @@ de almacenamiento; el teléfono sí.
   (revisión final FIX-F). Falta la UI en Ajustes/App.vue (r13). NO es
   OTA.
 - **P5** (OTA propia con Cloudflare Pages): cliente integrado
-  (lotes O1–O3, `src/sync/ota.ts`, 73 tests); lado servidor (O4) en
-  la rama `ota-4` sin integrar; proyecto de Cloudflare Pages y
-  secretos pendientes de Alain. Detalle en
+  (lotes O1–O3, `src/sync/ota.ts`, 73 tests); lado servidor (O4)
+  integrado en CI (job `ota` en `.github/workflows/deploy.yml`,
+  82 tests OTA en total); proyecto de Cloudflare Pages y secretos
+  pendientes de Alain. Detalle en
   [ACTUALIZACIONES.md](ACTUALIZACIONES.md) y
   [ADR-0010](decisions/0010-ota-cloudflare-pages.md).
 - **P6** (Capacitor 9): aparcado hasta que sea final.

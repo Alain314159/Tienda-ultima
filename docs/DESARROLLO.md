@@ -26,7 +26,7 @@ general de arquitectura está en [ARQUITECTURA.md](ARQUITECTURA.md).
 | PWA           | vite-plugin-pwa (Service Worker)                                                                                                                                                                                                                                                                                 |
 | Nube          | @supabase/supabase-js (Auth con Google y con correo/contraseña, y las funciones RPC de sync)                                                                                                                                                                                                                     |
 | WiFi          | WebRTC sin STUN/TURN (`iceServers: []`), QR con `qrcode`/`jsqr`, códigos en Base45                                                                                                                                                                                                                               |
-| APK           | Capacitor 8 (`com.tiendapro.app`), notificaciones locales; OTA propia con Cloudflare Pages: cliente integrado (lotes O1–O3, ADR-0010), lado servidor (O4) en la rama `ota-4` sin integrar — hasta entonces el APK se actualiza reinstalando desde GitHub Releases (ver [ACTUALIZACIONES.md](ACTUALIZACIONES.md)) |
+| APK           | Capacitor 8 (`com.tiendapro.app`), notificaciones locales; OTA propia con Cloudflare Pages: cliente integrado (lotes O1–O3, ADR-0010) y job de CI integrado (lote O4, revisión final FIX-H); proyecto de Cloudflare Pages y secretos pendientes de Alain — hasta entonces el APK se actualiza reinstalando desde GitHub Releases (ver [ACTUALIZACIONES.md](ACTUALIZACIONES.md)) |
 | Tests         | Vitest (unitarios + montaje de la app), Playwright (smoke y funcional)                                                                                                                                                                                                                                           |
 | Calidad       | ESLint, Stylelint, Prettier, vue-tsc, commitlint, Husky                                                                                                                                                                                                                                                          |
 
@@ -102,10 +102,11 @@ El despliegue web publica en GitHub Pages con base `/Tienda-ultima/` (`https://a
 Capgo se eliminó por completo el 2026-12-03 (oleada P0-5). Su
 reemplazo, la OTA propia con Cloudflare Pages (ADR-0010), tiene el
 cliente integrado desde el 2026-12-07 (lotes O1–O3: `src/sync/ota.ts`,
-73 tests); el lado servidor (lote O4, rama `ota-4`) sigue sin
-integrar, así que la PWA se actualiza sola con el service worker al
-recargar y el APK se actualiza reinstalando desde GitHub Releases.
-Detalle completo en [ACTUALIZACIONES.md](ACTUALIZACIONES.md).
+73 tests) y el job de CI integrado desde el 2026-12-08 (lote O4,
+revisión final FIX-H); faltan el proyecto de Cloudflare Pages y sus
+secretos (dependen de Alain), así que la PWA se actualiza sola con el
+service worker al recargar y el APK se actualiza reinstalando desde
+GitHub Releases. Detalle completo en [ACTUALIZACIONES.md](ACTUALIZACIONES.md).
 
 ## Nube (Supabase)
 
