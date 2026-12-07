@@ -10,7 +10,7 @@
     <div class="card">
       <h2 class="card-title">
         <icon name="plus" :size="18" :color="sec === 'caja' ? '#2196F3' : mutColor"></icon>
-        {{ socioForm.editId ? 'Editar' : 'Agregar' }} Socio
+        {{ socioForm.editId ? 'Editar' : 'Agregar' }} socio
       </h2>
       <label class="fld-label" for="socio-nombre">Nombre del socio</label>
       <input
@@ -31,7 +31,7 @@
             type="number"
             inputmode="decimal"
             step="0.01"
-            placeholder="% participacion"
+            placeholder="% participación"
           />
         </div>
         <div>
@@ -59,7 +59,7 @@
         <span v-else style="color: var(--warn-txt)"> (debe sumar 100%)</span>
       </div>
       <button class="btn pri" @click="guardarSocio()">
-        {{ socioForm.editId ? 'Actualizar' : 'Agregar Socio' }}
+        {{ socioForm.editId ? 'Actualizar' : 'Agregar socio' }}
       </button>
       <button v-if="socioForm.editId" class="btn ghost" @click="resetSocio()">Cancelar</button>
     </div>
@@ -77,7 +77,7 @@
         autocapitalize="off"
         style="margin-bottom: 0.6rem"
       />
-      <div v-if="socios.length === 0" class="empty">Sin socios registrados</div>
+      <div v-if="socios.length === 0" class="empty">Sin socios registrados. Agrega el primero con el formulario de arriba.</div>
       <div v-else-if="sociosFiltrados.length === 0" class="empty">Sin socios que coincidan con la búsqueda</div>
       <div v-for="s in sociosFiltrados" :key="s.id" class="item" :id="'ref-' + s.id">
         <div class="info">
@@ -175,8 +175,8 @@
     <div v-if="aportesSinSocio.length" class="card" style="border: 2px solid var(--warn)">
       <h2 class="card-title"><icon name="alert" :size="18" :color="'#d97706'"></icon> Aportes sin asignar</h2>
       <div class="info-box" style="background: rgb(217 119 6 / 10%); color: var(--warn-txt)">
-        Tienes <b>{{ aportesSinSocio.length }}</b> aporte(s) por <b>{{ fmt(aportesSinSocioTotal) }}</b> que no estan
-        asignados a ningun socio (son de antes de crear el modulo de socios).
+        Tienes <b>{{ aportesSinSocio.length }}</b> aporte(s) por <b>{{ fmt(aportesSinSocioTotal) }}</b> que no están
+        asignados a ningún socio (son de antes de crear el módulo de socios).
       </div>
       <label class="fld-label" for="migrar-socio">Socio al que se asignan los aportes</label>
       <select id="migrar-socio" v-model="migrarSocioId">
@@ -216,7 +216,7 @@
          diaria existía pero la UI se perdió al eliminar la vista Caja) -->
     <div v-show="arqueoAbierto" class="card" id="ref-arqueo">
       <h2 class="card-title">
-        <icon name="dollar" :size="18" :color="sec === 'caja' ? '#2196F3' : mutColor"></icon> Arqueo de Caja
+        <icon name="dollar" :size="18" :color="sec === 'caja' ? '#2196F3' : mutColor"></icon> Arqueo de caja
       </h2>
       <div class="row">
         <span>Caja según sistema</span>
@@ -280,7 +280,7 @@
     <!-- Cerrar Período (movido de Reportes en el HITO 3) -->
     <div class="card">
       <h2 class="card-title">
-        <icon name="calendar" :size="18" :color="sec === 'caja' ? '#2196F3' : mutColor"></icon> Cerrar Período
+        <icon name="calendar" :size="18" :color="sec === 'caja' ? '#2196F3' : mutColor"></icon> Cerrar período
       </h2>
       <div
         v-if="cfg.turnosActivos && turnosStore.turnoAbierto"
@@ -312,16 +312,16 @@
       </div>
       <button class="btn warn" @click="cerrarPeriodo()" :disabled="cerrandoPeriodo">
         <icon name="calendar" :size="16" color="#fff"></icon>
-        {{ cerrandoPeriodo ? 'Cerrando…' : 'Cerrar Período y Empezar Nuevo' }}
+        {{ cerrandoPeriodo ? 'Cerrando…' : 'Cerrar período y empezar nuevo' }}
       </button>
     </div>
 
     <!-- Historial de Cierres (movido de Reportes en el HITO 3) -->
     <div class="card">
       <h2 class="card-title">
-        <icon name="list" :size="18" :color="sec === 'caja' ? '#2196F3' : mutColor"></icon> Historial de Cierres
+        <icon name="list" :size="18" :color="sec === 'caja' ? '#2196F3' : mutColor"></icon> Historial de cierres
       </h2>
-      <div v-if="cierres.length === 0" class="empty">Sin cierres</div>
+      <div v-if="cierres.length === 0" class="empty">Aún no hay cierres de período.</div>
       <div
         v-for="c in cierresStore.cierresOrdenados"
         :key="c.id"
@@ -385,7 +385,13 @@
         <option>Reparto</option>
         <option>Gasto</option>
       </select>
-      <div v-if="historialFiltrado.length === 0" class="empty">Sin movimientos</div>
+      <div v-if="historialFiltrado.length === 0" class="empty">
+        {{
+          busqHistorial.trim() || filtroTipo !== 'Todos'
+            ? 'Sin movimientos que coincidan con la búsqueda o el filtro.'
+            : 'Aún no hay movimientos en caja.'
+        }}
+      </div>
       <div v-for="it in historialMostrado" :key="it.id" class="item" :id="'ref-' + it.refId">
         <div class="info">
           <div class="nm">
@@ -473,7 +479,7 @@
     <!-- ==================== APORTE MODAL ==================== -->
     <div v-if="ui.aporteAbierto" class="modal no-print">
       <div class="modal-box">
-        <div class="modal-title"><icon name="plus" :size="20"></icon> Aportar Capital</div>
+        <div class="modal-title"><icon name="plus" :size="20"></icon> Aportar capital</div>
         <label class="fld-label" for="aporte-monto">Monto del aporte</label>
         <input
           id="aporte-monto"
@@ -498,7 +504,7 @@
           <option v-for="s in sociosActivos" :key="s.id" :value="s.id">{{ s.nombre }}</option>
         </select>
         <div class="grid2">
-          <button class="btn ok" @click="registrarAporte">Registrar Aporte</button>
+          <button class="btn ok" @click="registrarAporte">Registrar aporte</button>
           <button class="btn ghost" @click="ui.aporteAbierto = false">Cancelar</button>
         </div>
       </div>
@@ -681,7 +687,7 @@ async function guardarSocio() {
   // isFinite: "1e999" colaba por "aporte < 0" (Infinity < 0 es false) y el
   // socio nacía con aporte ∞ → aportesTotal ∞ → caja en ∞ (misma familia
   // cazada en gastos/productos: checks de signo sin finitud)
-  if (!isFinite(aporte) || aporte < 0) return toastMsg('Aporte invalido', TOAST.BAD);
+  if (!isFinite(aporte) || aporte < 0) return toastMsg('Aporte inválido', TOAST.BAD);
   const dup = capitalStore.socios.find(
     (x) => (x.nombre || '').toLowerCase() === nombre.toLowerCase() && x.id !== f.editId
   );
@@ -790,10 +796,10 @@ function repartirGanancia() {
   // autoritativa con datos FRESCOS vive en capitalStore.registrarReparto
   // DENTRO de la transacción (#16 red-team: otra pestaña podía editar
   // socios/retirar entre este check y la escritura)
-  if (monto <= 0) return toastMsg('Monto invalido', TOAST.BAD);
+  if (monto <= 0) return toastMsg('Monto inválido', TOAST.BAD);
   if (!sociosActivos.value.length) return toastMsg('Sin socios activos', TOAST.BAD);
   if (monto > capitalStore.gananciaDisponible + 0.01)
-    return toastMsg('Maximo ' + fmt(capitalStore.gananciaDisponible), TOAST.BAD);
+    return toastMsg('Máximo ' + fmt(capitalStore.gananciaDisponible), TOAST.BAD);
   if (Math.abs(sumaPorcentajes.value - 100) > 0.01)
     return toastMsg('Los porcentajes deben sumar 100% (actual: ' + sumaPorcentajes.value + '%)', TOAST.BAD);
   ui.pedirPin(async () => {
@@ -996,7 +1002,7 @@ const historialUnico = computed<ItemHistorial[]>(() => {
       tipo: 'Gasto',
       fecha: g.fecha,
       titulo: (g.categoria || 'Gasto') + ' · ' + (g.concepto || ''),
-      detalle: (g.saleDeCaja ? 'Caja' : 'Sin caja') + (g.nota ? ' · ' + g.nota : ''),
+      detalle: (g.saleDeCaja ? 'Caja' : 'Fuera de caja') + (g.nota ? ' · ' + g.nota : ''),
       monto: n(g.monto),
       signo: '-',
       gastoId: g.id,

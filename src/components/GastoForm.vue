@@ -3,7 +3,7 @@
     <div class="card" id="ref-gasto">
       <h2 class="card-title">
         <icon name="plus" :size="18" color="#2196F3"></icon>
-        {{ gastoForm.editId ? 'Editar' : 'Registrar' }} Gasto
+        {{ gastoForm.editId ? 'Editar' : 'Registrar' }} gasto
       </h2>
       <div class="grid2">
         <div>
@@ -13,7 +13,7 @@
         <div>
           <label class="fld-label" for="gasto-categoria">Categoría</label>
           <select id="gasto-categoria" v-model="gastoForm.categoria">
-            <option value="">Categoria...</option>
+            <option value="">Categoría...</option>
             <option v-for="c in CATEGORIAS_GASTO" :key="c" :value="c">{{ c }}</option>
           </select>
         </div>
@@ -65,13 +65,13 @@
         </label>
       </div>
       <button class="btn warn" @click="guardarGasto()" :disabled="guardandoGasto">
-        {{ guardandoGasto ? 'Guardando…' : gastoForm.editId ? 'Actualizar' : 'Registrar Gasto' }}
+        {{ guardandoGasto ? 'Guardando…' : gastoForm.editId ? 'Actualizar' : 'Registrar gasto' }}
       </button>
       <button v-if="gastoForm.editId" class="btn ghost" @click="resetGasto()">Cancelar</button>
     </div>
 
     <div class="card" v-if="gastosPorCategoria.length">
-      <h2 class="card-title"><icon name="chart" :size="18" color="#2196F3"></icon> Por categoria (acumulado)</h2>
+      <h2 class="card-title"><icon name="chart" :size="18" color="#2196F3"></icon> Por categoría (acumulado)</h2>
       <div v-for="g in gastosPorCategoria" :key="g.cat" class="row">
         <span>{{ g.cat }}</span>
         <b class="neg">{{ fmt(g.monto) }}</b>
@@ -165,7 +165,7 @@ async function guardarGasto() {
   const concepto = (f.concepto || '').trim();
   const monto = n(f.monto);
   const fechaISO = f.fecha ? new Date(f.fecha + 'T12:00:00').toISOString() : new Date().toISOString();
-  if (!categoria) return toastMsg('Categoria obligatoria', TOAST.BAD);
+  if (!categoria) return toastMsg('Categoría obligatoria', TOAST.BAD);
   if (!concepto) return toastMsg('Concepto obligatorio', TOAST.BAD);
   // isFinite: "1e999" colaba por "<= 0" (Infinity <= 0 es false) — el mismo
   // agujero que cerramos en el store, pero por el camino REAL de la vista.
