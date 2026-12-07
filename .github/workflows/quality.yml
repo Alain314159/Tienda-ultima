@@ -59,3 +59,19 @@ jobs:
         run: npm run build
         env:
           NODE_ENV: production
+
+      # D-M3 (lote B1): auditoría de dependencias en cada run.
+      # `npm audit` no corre en el sandbox de desarrollo (el registro
+      # devuelve 403 policy_denied, D-E3): la verificación real de CVEs
+      # se hace aquí, en CI. Son pasos informativos (continue-on-error):
+      # avisan sin bloquear el build. `npm outdated` también sale con
+      # código 1 cuando hay paquetes desactualizados; por eso tampoco
+      # bloquea: su salida se revisa en la revisión periódica
+      # (ver docs/DEPENDENCIAS.md).
+      - name: Auditoria de dependencias (npm audit, informativo)
+        run: npm audit --audit-level=moderate
+        continue-on-error: true
+
+      - name: Dependencias desactualizadas (npm outdated, informativo)
+        run: npm outdated || true
+        continue-on-error: true
