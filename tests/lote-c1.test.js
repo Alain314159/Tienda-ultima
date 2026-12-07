@@ -33,7 +33,7 @@ import { useLotesStore } from '../src/stores/useLotesStore';
 import { useConfigStore } from '../src/stores/useConfigStore';
 import { balanceGeneral, generarAsientos, regenerarAsientos } from '../src/services/libroDiario';
 import AppIcon from '../src/components/AppIcon.vue';
-import SociosView from '../src/views/SociosView.vue';
+import CajaView from '../src/views/CajaView.vue';
 
 const HACE = (dias) => new Date(Date.now() - dias * 86400000).toISOString();
 const INI = new Date(Date.now() - 30 * 86400000).toISOString();
@@ -73,7 +73,7 @@ async function esperar(cond, ms = 10000) {
 }
 
 async function montarSocios() {
-  const w = mount(SociosView, {
+  const w = mount(CajaView, {
     global: { components: { Icon: AppIcon }, stubs: { teleport: true } },
   });
   await flushPromises();

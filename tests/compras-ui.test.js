@@ -101,8 +101,8 @@ describe('ir (navegación con highlight)', () => {
     el.id = 'ref-stock';
     document.body.appendChild(el);
 
-    ir(router, 'reportes', 'stock');
-    expect(push).toHaveBeenCalledWith({ name: 'reportes' });
+    ir(router, 'caja', 'stock');
+    expect(push).toHaveBeenCalledWith({ name: 'caja' });
     vi.advanceTimersByTime(400);
     expect(el.classList.contains('highlight-flash')).toBe(true);
     vi.advanceTimersByTime(3000);

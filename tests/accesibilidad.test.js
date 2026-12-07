@@ -41,14 +41,14 @@ import AppIcon from '../src/components/AppIcon.vue';
 import ModalPrompt from '../src/components/ModalPrompt.vue';
 import VentasView from '../src/views/VentasView.vue';
 import ComprasView from '../src/views/ComprasView.vue';
-import GastosView from '../src/views/GastosView.vue';
-import SociosView from '../src/views/SociosView.vue';
+import CajaView from '../src/views/CajaView.vue';
+import TurnosEmpleadosView from '../src/views/TurnosEmpleadosView.vue';
 import InventarioView from '../src/views/InventarioView.vue';
 import DashboardView from '../src/views/DashboardView.vue';
-import ReportesView from '../src/views/ReportesView.vue';
+import FiadosView from '../src/views/FiadosView.vue';
 import ResumenesView from '../src/views/ResumenesView.vue';
 
-// ResumenesView/ReportesView/DashboardView navegan con useRouter/useRoute:
+// ResumenesView/CajaView/DashboardView navegan con useRouter/useRoute:
 // mock con push espiable y sin query (sin ?turno=).
 const mockPush = vi.fn();
 vi.mock('vue-router', () => ({
@@ -177,11 +177,11 @@ describe('encabezados para TalkBack (5.6)', () => {
     for (const Vista of [
       VentasView,
       ComprasView,
-      GastosView,
-      SociosView,
+      CajaView,
+      TurnosEmpleadosView,
       InventarioView,
       DashboardView,
-      ReportesView,
+      FiadosView,
       ResumenesView,
     ]) {
       const w = await montar(Vista);
@@ -190,9 +190,24 @@ describe('encabezados para TalkBack (5.6)', () => {
     }
   });
 
-  it('ReportesView jerarquiza: h2 de sección (sin Cuadre ni Libro: viven en Resúmenes)', async () => {
-    const w = await montar(ReportesView);
-    expect(w.findAll('h2').map((h) => h.text())).toEqual(['Arqueo de Caja', 'Cerrar Período', 'Historial de Cierres']);
+  it('CajaView jerarquiza: h2 de sección (sin Cuadre ni Libro: viven en Resúmenes)', async () => {
+    const w = await montar(CajaView);
+    // 'Por categoria (acumulado)' solo existe si hay gastos: se filtra
+    // para que el orden no dependa del estado de la BD.
+    const h2s = w.findAll('h2').map((h) => h.text());
+    expect(h2s.filter((t) => t !== 'Por categoria (acumulado)')).toEqual([
+      'Agregar Socio',
+      'Socios',
+      'Movimientos de dinero',
+      'Merma, gastos y arqueo',
+      'Merma / Ajuste',
+      'Últimos ajustes',
+      'Registrar Gasto',
+      'Arqueo de Caja',
+      'Cerrar Período',
+      'Historial de Cierres',
+      'Historial',
+    ]);
     w.unmount();
   });
 
@@ -251,21 +266,21 @@ describe('formularios con etiqueta asociada (5.3)', () => {
     w.unmount();
   });
 
-  it('Compras, Gastos, Socios, Inventario, Reportes (arqueo) y Resúmenes', async () => {
-    for (const Vista of [ComprasView, GastosView, SociosView, InventarioView, ReportesView, ResumenesView]) {
+  it('Compras, Caja (socios, gasto, arqueo), Inventario, Turnos y empleados y Resúmenes', async () => {
+    for (const Vista of [ComprasView, CajaView, InventarioView, TurnosEmpleadosView, ResumenesView]) {
       const w = await montar(Vista);
       expect(camposSinNombre(w)).toEqual([]);
       w.unmount();
     }
-    // Los modales de Socios también: retiro y aporte.
+    // Los modales de Caja también: retiro y aporte.
     const ui = useUIStore();
     ui.retiroAbierto = true;
-    const wRet = await montar(SociosView);
+    const wRet = await montar(CajaView);
     expect(camposSinNombre(wRet)).toEqual([]);
     wRet.unmount();
     ui.retiroAbierto = false;
     ui.aporteAbierto = true;
-    const wAp = await montar(SociosView);
+    const wAp = await montar(CajaView);
     expect(camposSinNombre(wAp)).toEqual([]);
     wAp.unmount();
   });

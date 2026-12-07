@@ -9,8 +9,8 @@
  * - `datosDeStores()` (autosave/respaldo) asegura las tablas diferidas
  *   antes de fotografiar: un respaldo con `arqueos: []` las borraría al
  *   restaurar (la importación hace `clear()` + `bulkPut()` por tabla).
- * - Montar SociosView carga las distribuciones y muestra el indicador
- *   mientras tanto; montar ReportesView carga los arqueos.
+ * - Montar CajaView carga las distribuciones y los arqueos y muestra
+ *   el indicador mientras tanto.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import 'fake-indexeddb/auto';
@@ -38,8 +38,7 @@ import { useVentasStore } from '../src/stores/useVentasStore';
 import { cargarInicioStores, asegurarStores } from '../src/stores/recarga';
 import { datosDeStores } from '../src/stores/exportar';
 import AppIcon from '../src/components/AppIcon.vue';
-import SociosView from '../src/views/SociosView.vue';
-import ReportesView from '../src/views/ReportesView.vue';
+import CajaView from '../src/views/CajaView.vue';
 
 const TABLAS = [
   'productos',
@@ -68,7 +67,14 @@ const AHORA = new Date().toISOString();
 
 async function semillarBD() {
   await db.productos.put({ id: 'p_1', nombre: 'Arroz', precio: 100, stockMinimo: 1, archivado: false });
-  await db.lotes.put({ id: 'l_1', productoId: 'p_1', cantidadInicial: 10, cantidadVendida: 0, costo: 50, fecha: AHORA });
+  await db.lotes.put({
+    id: 'l_1',
+    productoId: 'p_1',
+    cantidadInicial: 10,
+    cantidadVendida: 0,
+    costo: 50,
+    fecha: AHORA,
+  });
   await db.ventas.put({ id: 'v_1', fecha: AHORA, items: [], total: 200, ganancia: 100, anulada: false });
   await db.arqueos.put({ id: 'arq_1', fecha: AHORA, cajaSistema: 200, cajaFisica: 200, faltanteSobrante: 0, nota: '' });
   await db.distribuciones.put({
@@ -179,12 +185,12 @@ describe('datosDeStores (respaldo/autosave)', () => {
 });
 
 describe('vistas (carga al entrar)', () => {
-  it('SociosView carga las distribuciones al montar', async () => {
+  it('CajaView carga las distribuciones al montar', async () => {
     await semillarBD();
     await cargarInicioStores();
     expect(useCapitalStore().distribuciones).toHaveLength(0);
 
-    const w = mount(SociosView, { global: { components: { Icon: AppIcon }, stubs: { teleport: true } } });
+    const w = mount(CajaView, { global: { components: { Icon: AppIcon }, stubs: { teleport: true } } });
     await flushPromises();
     await flushPromises();
     expect(useCapitalStore().distribuciones).toHaveLength(1);
@@ -193,12 +199,12 @@ describe('vistas (carga al entrar)', () => {
     w.unmount();
   });
 
-  it('ReportesView carga los arqueos al montar', async () => {
+  it('CajaView carga los arqueos al montar', async () => {
     await semillarBD();
     await cargarInicioStores();
     expect(useCajaStore().arqueos).toHaveLength(0);
 
-    const w = mount(ReportesView, { global: { components: { Icon: AppIcon }, stubs: { teleport: true } } });
+    const w = mount(CajaView, { global: { components: { Icon: AppIcon }, stubs: { teleport: true } } });
     await flushPromises();
     await flushPromises();
     expect(useCajaStore().arqueos).toHaveLength(1);

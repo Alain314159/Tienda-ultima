@@ -1,11 +1,14 @@
 /**
- * Tests PROFUNDOS de GastosView + useGastosStore — Área 1 de la campaña
- * de cobertura profunda (80-90% de la app).
+ * Tests PROFUNDOS de GastoForm (en Caja) + useGastosStore — Área 1 de
+ * la campaña de cobertura profunda (80-90% de la app).
  *
- * La vista tiene implementación PROPIA de guardar/editar/eliminar (NO delega
- * en el store): estos tests ejercen el camino REAL por el DOM — el mismo que
- * usa el dueño. El espejo contable en movCaja es parte del contrato: un gasto
- * que sale de caja DEBE nacer y morir con su espejo, o el saldo descuadra.
+ * HITO 3: la vista independiente de Gastos desapareció; el formulario
+ * vive solo en GastoForm, montado en Caja tras el botón "Registrar
+ * gasto", y el historial de gastos vive en el historial único de Caja
+ * (sin agrupación por períodos). Estos tests ejercen el camino REAL por
+ * el DOM — el mismo que usa el dueño. El espejo contable en movCaja es
+ * parte del contrato: un gasto que sale de caja DEBE nacer y morir con
+ * su espejo, o el saldo descuadra.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import 'fake-indexeddb/auto';
@@ -21,7 +24,7 @@ import { useCierresStore } from '../src/stores/useCierresStore';
 import { useUIStore } from '../src/stores/useUIStore';
 import { fechaLocal, inicioDiaLocal } from '../src/utils/fecha';
 import AppIcon from '../src/components/AppIcon.vue';
-import GastosView from '../src/views/GastosView.vue';
+import CajaView from '../src/views/CajaView.vue';
 
 // Inicio del período como MEDIANOCHE LOCAL del 1 de sep de 2026:
 // periodoInicio es el inicio del día local, no medianoche UTC — con
@@ -30,22 +33,33 @@ import GastosView from '../src/views/GastosView.vue';
 const PERIODO_INI = inicioDiaLocal('2026-09-01').toISOString();
 
 async function montar() {
-  const wrapper = mount(GastosView, {
+  const wrapper = mount(CajaView, {
     global: { components: { Icon: AppIcon }, stubs: { teleport: true } },
   });
+  await flushPromises();
+  // HITO 3: el formulario de gasto se abre con su botón.
+  await wrapper
+    .findAll('button')
+    .filter((b) => b.text().includes('Registrar gasto'))[0]
+    .trigger('click');
   await flushPromises();
   return wrapper;
 }
 
+/** El formulario de gasto, para acotar los selectores (en Caja hay más
+ *  formularios con placeholders parecidos: reparto, retiro, arqueo). */
+const formGasto = (w) => w.find('#ref-gasto');
+
 /** Llena el formulario de gasto por el DOM (camino real del usuario). */
 async function llenarForm(w, o = {}) {
-  if (o.fecha !== undefined) await w.find('input[type="date"]').setValue(o.fecha);
-  if (o.categoria !== undefined) await w.findAll('select')[0].setValue(o.categoria);
-  if (o.concepto !== undefined) await w.find('input[placeholder^="Concepto"]').setValue(o.concepto);
-  if (o.monto !== undefined) await w.find('input[placeholder="Monto"]').setValue(o.monto);
-  if (o.nota !== undefined) await w.find('input[placeholder^="Nota"]').setValue(o.nota);
-  if (o.metodoPago !== undefined) await w.findAll('select')[1].setValue(o.metodoPago);
-  if (o.saleDeCaja !== undefined) await w.find('input[type="checkbox"]').setValue(o.saleDeCaja);
+  const f = formGasto(w);
+  if (o.fecha !== undefined) await f.find('input[type="date"]').setValue(o.fecha);
+  if (o.categoria !== undefined) await f.findAll('select')[0].setValue(o.categoria);
+  if (o.concepto !== undefined) await f.find('input[placeholder^="Concepto"]').setValue(o.concepto);
+  if (o.monto !== undefined) await f.find('input[placeholder="Monto"]').setValue(o.monto);
+  if (o.nota !== undefined) await f.find('input[placeholder^="Nota"]').setValue(o.nota);
+  if (o.metodoPago !== undefined) await f.findAll('select')[1].setValue(o.metodoPago);
+  if (o.saleDeCaja !== undefined) await f.find('input[type="checkbox"]').setValue(o.saleDeCaja);
 }
 
 /**
@@ -55,7 +69,7 @@ async function llenarForm(w, o = {}) {
  * estado reactivo (stores); si se omite, colchón fijo para aserciones negativas.
  */
 async function clickGuardar(w, cond) {
-  await w.find('button.btn.warn').trigger('click');
+  await formGasto(w).find('button.btn.warn').trigger('click');
   if (cond) {
     const fin = Date.now() + 3000;
     while (!cond() && Date.now() < fin) {
@@ -66,6 +80,16 @@ async function clickGuardar(w, cond) {
     await new Promise((r) => setTimeout(r, 200));
     await flushPromises();
   }
+}
+
+/** Espera a que se cumpla un predicado (para operaciones sin click). */
+async function esperar(cond, ms = 3000) {
+  const fin = Date.now() + ms;
+  while (!cond() && Date.now() < fin) {
+    await new Promise((r) => setTimeout(r, 25));
+    await flushPromises();
+  }
+  return cond();
 }
 
 /** Siembra un gasto con espejo coherente (como lo haría la vista). */
@@ -88,13 +112,31 @@ async function sembrarGasto(g) {
 beforeEach(async () => {
   setActivePinia(createPinia());
   vi.restoreAllMocks();
-  await Promise.all([
-    db.gastos.clear(),
-    db.movCaja.clear(),
-    db.config.clear(),
-    db.cierres.clear(),
-    db.asientos.clear(),
-  ]);
+  // Limpieza TOTAL: CajaView lee socios, capital, retiros, distribuciones,
+  // fiados, ventas y turnos además de gastos; un resto de otro test
+  // contaminaría el historial único y sus conteos.
+  await Promise.all(
+    [
+      'productos',
+      'lotes',
+      'ventas',
+      'compras',
+      'ajustes',
+      'arqueos',
+      'movCaja',
+      'cierres',
+      'capital',
+      'retiros',
+      'socios',
+      'distribuciones',
+      'gastos',
+      'asientos',
+      'fiados',
+      'turnos',
+      'config',
+      'cambios',
+    ].map((t) => db.table(t).clear())
+  );
   const config = useConfigStore();
   config.cfg.periodoInicio = PERIODO_INI;
   config.cfg.capitalInicial = 1000;
@@ -106,7 +148,7 @@ beforeEach(async () => {
 // ============================================================
 // VALIDACIÓN DE FRONTERA — el camino REAL (la vista, no el store)
 // ============================================================
-describe('GastosView: validación del formulario real', () => {
+describe('GastoForm (en Caja): validación del formulario real', () => {
   it('SONDA: monto "1e999" (Infinity) NO se guarda — la caja no puede irse a -∞', async () => {
     const w = await montar();
     const errSpy = vi.spyOn(toast, 'error').mockImplementation(() => {});
@@ -148,7 +190,7 @@ describe('GastosView: validación del formulario real', () => {
 // ============================================================
 // REGISTRAR — happy path con espejo contable
 // ============================================================
-describe('GastosView: registrar gasto', () => {
+describe('GastoForm (en Caja): registrar gasto', () => {
   it('saleDeCaja crea el espejo movCaja y resta del saldo de caja', async () => {
     const okSpy = vi.spyOn(toast, 'success').mockImplementation(() => {});
     const w = await montar();
@@ -189,7 +231,7 @@ describe('GastosView: registrar gasto', () => {
     expect(caja.saldoCaja).toBe(914.5);
 
     // Formulario reseteado tras guardar
-    expect(w.find('input[placeholder^="Concepto"]').element.value).toBe('');
+    expect(formGasto(w).find('input[placeholder^="Concepto"]').element.value).toBe('');
     expect(okSpy).toHaveBeenCalled();
     w.unmount();
   });
@@ -229,7 +271,7 @@ describe('GastosView: registrar gasto', () => {
 // ============================================================
 // EDITAR — el espejo sigue vivo y coherente
 // ============================================================
-describe('GastosView: editar gasto', () => {
+describe('GastoForm (en Caja): editar gasto', () => {
   it('cambiar el monto actualiza el espejo con el MISMO movId', async () => {
     vi.spyOn(toast, 'success').mockImplementation(() => {});
     await sembrarGasto({
@@ -251,9 +293,9 @@ describe('GastosView: editar gasto', () => {
     await flushPromises();
 
     // Prefill del formulario
-    expect(w.find('input[placeholder^="Concepto"]').element.value).toBe('Luz');
-    expect(w.find('input[placeholder="Monto"]').element.value).toBe('50');
-    expect(w.find('button.btn.warn').text()).toContain('Actualizar');
+    expect(formGasto(w).find('input[placeholder^="Concepto"]').element.value).toBe('Luz');
+    expect(formGasto(w).find('input[placeholder="Monto"]').element.value).toBe('50');
+    expect(formGasto(w).find('button.btn.warn').text()).toContain('Actualizar');
 
     await llenarForm(w, { monto: '70' });
     await clickGuardar(w, () => useGastosStore().gastos[0]?.monto === 70);
@@ -346,10 +388,10 @@ describe('GastosView: editar gasto', () => {
     const w = await montar();
     await w.find('button[aria-label="Editar"]').trigger('click');
     await flushPromises();
-    await w.find('button.btn.ghost').trigger('click');
+    await formGasto(w).find('button.btn.ghost').trigger('click');
     await flushPromises();
-    expect(w.find('button.btn.warn').text()).toContain('Registrar');
-    expect(w.find('input[placeholder^="Concepto"]').element.value).toBe('');
+    expect(formGasto(w).find('button.btn.warn').text()).toContain('Registrar');
+    expect(formGasto(w).find('input[placeholder^="Concepto"]').element.value).toBe('');
     w.unmount();
   });
 });
@@ -357,7 +399,7 @@ describe('GastosView: editar gasto', () => {
 // ============================================================
 // ELIMINAR — gasto y espejo mueren juntos
 // ============================================================
-describe('GastosView: eliminar gasto', () => {
+describe('GastoForm (en Caja): eliminar gasto', () => {
   it('elimina gasto Y espejo en la misma transacción (caja íntegra)', async () => {
     vi.spyOn(toast, 'success').mockImplementation(() => {});
     await sembrarGasto({
@@ -378,7 +420,7 @@ describe('GastosView: eliminar gasto', () => {
     await w.find('button[aria-label="Eliminar"]').trigger('click');
     await flushPromises();
     useUIStore().okConfirm(); // ejecuta el onOk real
-    await clickGuardar(w, () => useGastosStore().gastos.length === 0);
+    await esperar(() => useGastosStore().gastos.length === 0);
 
     expect(await db.gastos.count()).toBe(0);
     expect(await db.movCaja.count()).toBe(0);
@@ -389,10 +431,10 @@ describe('GastosView: eliminar gasto', () => {
 });
 
 // ============================================================
-// HISTORIAL — agrupación por períodos y paginación
+// HISTORIAL ÚNICO — los gastos viven ahí, sin agrupación por períodos
 // ============================================================
-describe('GastosView: historial por períodos', () => {
-  it('agrupa en ACTUAL / CERRADO (colapsable) / Anteriores al primer cierre', async () => {
+describe('GastoForm (en Caja): historial único', () => {
+  it('los gastos de cualquier período aparecen en la lista única, sin grupos colapsables', async () => {
     await db.cierres.put({
       id: 'c1',
       periodo: 'Ago 2026',
@@ -431,26 +473,16 @@ describe('GastosView: historial por períodos', () => {
     await useGastosStore().cargarGastos();
 
     const w = await montar();
+    // HITO 3: la agrupación ACTUAL/CERRADO de la vieja GastosView
+    // desapareció (P17): el historial único es una lista cronológica
+    // plana y todos los gastos se ven desde el principio.
     const txt = w.text();
-    expect(txt).toContain('Periodo actual');
-    expect(txt).toContain('Ago 2026');
-    expect(txt).toContain('Anteriores al primer cierre');
+    expect(txt).not.toContain('Periodo actual');
+    expect(txt).not.toContain('Anteriores al primer cierre');
     expect(txt).toContain('Luz actual');
-
-    // El grupo cerrado nace COLAPSADO: su contenido no se ve
-    expect(txt).not.toContain('Luz agosto');
-    expect(txt).not.toContain('Luz antigua');
-
-    // Expandir el cierre muestra sus gastos
-    await w.find('.hist-head-click').trigger('click');
-    await flushPromises();
-    expect(w.text()).toContain('Luz agosto');
-
-    // El grupo de antiguos también es expandible
-    const heads = w.findAll('.hist-head-click');
-    await heads[heads.length - 1].trigger('click');
-    await flushPromises();
-    expect(w.text()).toContain('Luz antigua');
+    expect(txt).toContain('Luz agosto');
+    expect(txt).toContain('Luz antigua');
+    expect(w.findAll('.hist-head-click').length).toBe(0);
     w.unmount();
   });
 

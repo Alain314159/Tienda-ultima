@@ -76,12 +76,47 @@ async function semillar() {
     },
   ]);
   await db.compras.bulkPut([
-    { id: 'c_1', fecha: HACE(2), productoId: 'p_1', productoNombre: 'A', cantidad: 10, costo: 10, total: 100, anulada: false },
-    { id: 'c_2', fecha: HACE(1), productoId: 'p_1', productoNombre: 'A', cantidad: 1, costo: 1, total: 1, anulada: true },
+    {
+      id: 'c_1',
+      fecha: HACE(2),
+      productoId: 'p_1',
+      productoNombre: 'A',
+      cantidad: 10,
+      costo: 10,
+      total: 100,
+      anulada: false,
+    },
+    {
+      id: 'c_2',
+      fecha: HACE(1),
+      productoId: 'p_1',
+      productoNombre: 'A',
+      cantidad: 1,
+      costo: 1,
+      total: 1,
+      anulada: true,
+    },
   ]);
   await db.gastos.bulkPut([
-    { id: 'g_1', fecha: HACE(1), categoria: 'Luz', concepto: 'Recibo', monto: 8, metodoPago: 'efectivo', saleDeCaja: true, movId: 'mc_1' },
-    { id: 'g_2', fecha: HACE(1), categoria: 'Internet', concepto: 'Transferido', monto: 5, metodoPago: 'transferencia', saleDeCaja: false },
+    {
+      id: 'g_1',
+      fecha: HACE(1),
+      categoria: 'Luz',
+      concepto: 'Recibo',
+      monto: 8,
+      metodoPago: 'efectivo',
+      saleDeCaja: true,
+      movId: 'mc_1',
+    },
+    {
+      id: 'g_2',
+      fecha: HACE(1),
+      categoria: 'Internet',
+      concepto: 'Transferido',
+      monto: 5,
+      metodoPago: 'transferencia',
+      saleDeCaja: false,
+    },
   ]);
   await db.movCaja.bulkPut([
     { id: 'mc_1', fecha: HACE(1), tipo: 'egreso', monto: 8, concepto: 'Gasto: Recibo', metodoPago: 'efectivo' },
@@ -90,16 +125,46 @@ async function semillar() {
   await db.capital.bulkPut([{ id: 'k_1', fecha: HACE(3), monto: 50, nota: 'aporte' }]);
   await db.retiros.bulkPut([{ id: 'r_1', fecha: HACE(1), monto: 1, concepto: 'premio', tipoRetiro: 'ganancia' }]);
   await db.ajustes.bulkPut([
-    { id: 'a_1', fecha: HACE(1), productoId: 'p_1', productoNombre: 'A', cantidad: -2, motivo: 'rotura', costoPerdida: 20 },
-    { id: 'a_2', fecha: HACE(1), productoId: 'p_1', productoNombre: 'A', cantidad: 3, motivo: 'hallado', costoPerdida: 0 },
+    {
+      id: 'a_1',
+      fecha: HACE(1),
+      productoId: 'p_1',
+      productoNombre: 'A',
+      cantidad: -2,
+      motivo: 'rotura',
+      costoPerdida: 20,
+    },
+    {
+      id: 'a_2',
+      fecha: HACE(1),
+      productoId: 'p_1',
+      productoNombre: 'A',
+      cantidad: 3,
+      motivo: 'hallado',
+      costoPerdida: 0,
+    },
   ]);
   await db.lotes.bulkPut([
-    { id: 'l_1', compraId: 'c_1', productoId: 'p_1', cantidadInicial: 10, cantidadVendida: 8, costo: 10, fecha: HACE(2) },
-    { id: 'l_2', compraId: 'aj-a_2', productoId: 'p_1', cantidadInicial: 3, cantidadVendida: 0, costo: 4, fecha: HACE(1) },
+    {
+      id: 'l_1',
+      compraId: 'c_1',
+      productoId: 'p_1',
+      cantidadInicial: 10,
+      cantidadVendida: 8,
+      costo: 10,
+      fecha: HACE(2),
+    },
+    {
+      id: 'l_2',
+      compraId: 'aj-a_2',
+      productoId: 'p_1',
+      cantidadInicial: 3,
+      cantidadVendida: 0,
+      costo: 4,
+      fecha: HACE(1),
+    },
   ]);
-  await db.socios.bulkPut([
-    { id: 's_1', fecha: HACE(5), nombre: 'Ana', aporte: 40, porcentaje: 50, activo: true },
-  ]);
+  await db.socios.bulkPut([{ id: 's_1', fecha: HACE(5), nombre: 'Ana', aporte: 40, porcentaje: 50, activo: true }]);
   await db.config.put({ key: 'cfg', value: { capitalInicial: 100, periodoInicio: HACE(30) } });
 }
 
@@ -145,7 +210,7 @@ describe('regenerarAsientosPorRefs: equivalencia con la completa', () => {
     // capitalInicial + aporteInicial + aporte + compra + venta + costo +
     // gasto x2 + retiro + merma + sobrante + ajusteCaja = 12 (las
     // anuladas v_2/c_2 y el espejo mc_1 no generan asiento).
-    expect((await db.asientos.count())).toBe(12);
+    expect(await db.asientos.count()).toBe(12);
     const antes = { ...statsRegeneracion };
     await regenerarAsientosPorRefs([]);
     expect(statsRegeneracion.completa).toBe(antes.completa + 1);
@@ -204,7 +269,14 @@ describe('regenerarAsientosPorRefs: equivalencia con la completa', () => {
 
   it('gasto nuevo con espejo: el gasto entra y el movCaja espejo no duplica', async () => {
     const movId = 'mc_3';
-    await db.movCaja.put({ id: movId, fecha: HACE(0), tipo: 'egreso', monto: 7, concepto: 'Gasto: Agua', metodoPago: 'efectivo' });
+    await db.movCaja.put({
+      id: movId,
+      fecha: HACE(0),
+      tipo: 'egreso',
+      monto: 7,
+      concepto: 'Gasto: Agua',
+      metodoPago: 'efectivo',
+    });
     await db.gastos.put({
       id: 'g_3',
       fecha: HACE(0),
@@ -225,7 +297,7 @@ describe('regenerarAsientosPorRefs: equivalencia con la completa', () => {
   });
 
   it('gasto editado que deja de salir de caja: su espejo se borra y no genera ajuste', async () => {
-    // g_1 pasa a fuera de caja y su espejo mc_1 se borra (como hace GastosView).
+    // g_1 pasa a fuera de caja y su espejo mc_1 se borra (como hace GastoForm).
     await db.movCaja.delete('mc_1');
     await db.gastos.update('g_1', { saleDeCaja: false, movId: null });
     await incrementalSinFallback([
@@ -378,7 +450,14 @@ describe('regenerarAsientosPorRefs: equivalencia con la completa', () => {
     });
     await incrementalSinFallback([{ tabla: 'compras', id: 'c_9' }]);
 
-    await db.movCaja.put({ id: 'mc_9', fecha: HACE(0), tipo: 'egreso', monto: 3, concepto: 'Gasto: Taxi', metodoPago: 'efectivo' });
+    await db.movCaja.put({
+      id: 'mc_9',
+      fecha: HACE(0),
+      tipo: 'egreso',
+      monto: 3,
+      concepto: 'Gasto: Taxi',
+      metodoPago: 'efectivo',
+    });
     await db.gastos.put({
       id: 'g_9',
       fecha: HACE(0),
@@ -430,7 +509,17 @@ describe('programarRegeneracionAsientos con refs', () => {
       await db.ventas.put({
         id,
         fecha: HACE(0),
-        items: [{ productoId: 'p_1', nombre: 'A', cantidad: 1, precio: total, costo: 5, ganancia: total - 5, lotesUsados: [] }],
+        items: [
+          {
+            productoId: 'p_1',
+            nombre: 'A',
+            cantidad: 1,
+            precio: total,
+            costo: 5,
+            ganancia: total - 5,
+            lotesUsados: [],
+          },
+        ],
         total,
         ganancia: total - 5,
         anulada: false,

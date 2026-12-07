@@ -131,7 +131,7 @@ describe('bloqueo de scroll del modal', () => {
   it('cambiar de sección limpia un bloqueo residual (red de seguridad del router)', async () => {
     const router = (await import('../src/router/index')).default;
     document.body.style.overflow = 'hidden';
-    await router.push({ name: 'gastos' });
+    await router.push({ name: 'caja' });
     await nextTick();
     expect(document.body.style.overflow).toBe('');
     // La red de seguridad no restaura una posición vieja: el único

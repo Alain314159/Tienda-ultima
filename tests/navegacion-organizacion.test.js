@@ -1,10 +1,11 @@
 /**
  * Regresión de la reorganización de navegación (2026-11-27):
  * - SheetMas: grupos "Tienda" y "Sincronización y ajustes" (antes
- *   "Operaciones" y "Sistema"); "Finanzas y reportes" sin cambio.
+ *   "Operaciones" y "Sistema"); "Finanzas" sin cambio de nombre salvo
+ *   el HITO 3 (antes "Finanzas y reportes").
  * - DashboardView: fila de accesos rápidos con sus 4 destinos.
- * - ReportesView: tarjetas ordenadas por frecuencia de uso
- *   (Cuadre, Arqueo, Cerrar, Historial, Libro) y ancla ref-arqueo.
+ * - CajaView (HITO 3, antes ReportesView): tarjetas ordenadas por
+ *   frecuencia de uso y ancla ref-arqueo.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import 'fake-indexeddb/auto';
@@ -16,10 +17,10 @@ import { useConfigStore } from '../src/stores/useConfigStore';
 import AppIcon from '../src/components/AppIcon.vue';
 import SheetMas from '../src/components/SheetMas.vue';
 import DashboardView from '../src/views/DashboardView.vue';
-import ReportesView from '../src/views/ReportesView.vue';
+import CajaView from '../src/views/CajaView.vue';
 import ResumenesView from '../src/views/ResumenesView.vue';
 
-// DashboardView/ReportesView navegan con useRouter/ir: mock con push espiable
+// DashboardView/CajaView navegan con useRouter/ir: mock con push espiable
 const mockPush = vi.fn();
 vi.mock('vue-router', () => ({
   useRouter: () => ({ push: mockPush, replace: vi.fn(), currentRoute: { value: { name: 'dashboard' } } }),
@@ -54,11 +55,12 @@ function montar(componente, props = {}) {
 }
 
 describe('SheetMas: grupos renombrados', () => {
-  it('muestra Tienda, Finanzas y reportes y Sincronización y ajustes (sin los nombres viejos)', async () => {
+  it('muestra Tienda, Finanzas y Sincronización y ajustes (sin los nombres viejos)', async () => {
     const w = montar(SheetMas, { abierto: true, sec: 'dashboard' });
     const grupos = w.findAll('.sheet-group').map((g) => g.text().trim());
-    expect(grupos).toEqual(['Tienda', 'Finanzas y reportes', 'Sincronización y ajustes']);
+    expect(grupos).toEqual(['Tienda', 'Finanzas', 'Sincronización y ajustes']);
     expect(w.text()).not.toContain('Operaciones');
+    expect(w.text()).not.toContain('Finanzas y reportes');
     w.unmount();
   });
 
@@ -68,9 +70,16 @@ describe('SheetMas: grupos renombrados', () => {
 
     // HITO 1: Productos ya no es sección aparte (vive en Inventario)
     expect(w.text()).not.toContain('Productos');
+    // HITO 3: Gastos y Reportes ya no tienen entrada propia (viven en
+    // Caja); Socios se renombró a Caja.
+    expect(w.text()).not.toContain('Gastos');
+    expect(w.text()).not.toContain('Reportes');
+    expect(w.text()).not.toContain('Socios');
 
-    await porTexto('Gastos').trigger('click');
-    expect(w.emitted('ir')).toEqual([['gastos']]);
+    await porTexto('Caja').trigger('click');
+    expect(w.emitted('ir')).toEqual([['caja']]);
+    await porTexto('Turnos y empleados').trigger('click');
+    expect(w.emitted('ir')).toContainEqual(['turnos-empleados']);
     await porTexto('Resúmenes').trigger('click');
     expect(w.emitted('ir')).toContainEqual(['resumenes']);
     await porTexto('Compartir por WiFi').trigger('click');
@@ -106,7 +115,7 @@ describe('DashboardView: accesos rápidos', () => {
     w.unmount();
   });
 
-  it('cada acceso navega a su destino (arqueo a reportes con refId arqueo)', async () => {
+  it('cada acceso navega a su destino (gasto y arqueo van a Caja con ?abrir=)', async () => {
     const w = montar(DashboardView);
     await flushPromises();
     const fila = w.find('.quick-row');
@@ -117,31 +126,45 @@ describe('DashboardView: accesos rápidos', () => {
     await botones[1].trigger('click');
     expect(mockPush).toHaveBeenCalledWith({ name: 'compras' });
     await botones[2].trigger('click');
-    expect(mockPush).toHaveBeenCalledWith({ name: 'gastos' });
+    // HITO 3: Gastos ya no tiene vista propia; el acceso abre Caja con
+    // el formulario de gasto ya abierto.
+    expect(mockPush).toHaveBeenCalledWith({ name: 'caja', query: { abrir: 'gasto' } });
     await botones[3].trigger('click');
-    // El helper ir() navega a reportes y luego busca #ref-arqueo (400ms):
-    // aquí solo se verifica la navegación; el ancla se cubre en ReportesView
-    expect(mockPush).toHaveBeenCalledWith({ name: 'reportes' });
+    // El helper ir() navega a Caja y luego busca #ref-arqueo (400ms):
+    // aquí solo se verifica la navegación; el ancla se cubre en CajaView
+    expect(mockPush).toHaveBeenCalledWith({ name: 'caja', query: { abrir: 'arqueo' } });
     w.unmount();
   });
 });
 
-describe('ReportesView: orden por frecuencia de uso + ancla de arqueo', () => {
-  it('las tarjetas van Arqueo, Cerrar, Historial (HITO 2: Cuadre y Libro Diario viven en Resúmenes)', async () => {
-    const w = montar(ReportesView);
+describe('CajaView (HITO 3): tarjetas heredadas de Reportes + historial único', () => {
+  it('las tarjetas van Socios, Movimientos, Merma/gastos/arqueo, Cerrar, Historial de Cierres e Historial (sin Cuadre ni Libro: viven en Resúmenes)', async () => {
+    const w = montar(CajaView);
     await flushPromises();
     await new Promise((r) => setTimeout(r, 100));
     await flushPromises();
 
     const titulos = w.findAll('.card > h2.card-title').map((h) => h.text().trim());
-    expect(titulos).toEqual(['Arqueo de Caja', 'Cerrar Período', 'Historial de Cierres']);
+    for (const esperado of [
+      'Arqueo de Caja',
+      'Cerrar Período',
+      'Historial de Cierres',
+      'Historial',
+      'Merma, gastos y arqueo',
+    ]) {
+      expect(titulos).toContain(esperado);
+    }
+    expect(titulos.indexOf('Arqueo de Caja')).toBeGreaterThan(titulos.indexOf('Merma, gastos y arqueo'));
+    expect(titulos.indexOf('Cerrar Período')).toBeGreaterThan(titulos.indexOf('Arqueo de Caja'));
+    expect(titulos.indexOf('Historial de Cierres')).toBeGreaterThan(titulos.indexOf('Cerrar Período'));
+    expect(titulos.indexOf('Historial')).toBeGreaterThan(titulos.indexOf('Historial de Cierres'));
     expect(w.text()).not.toContain('Cuadre por Período');
     expect(w.text()).not.toContain('Libro Diario');
     w.unmount();
   });
 
   it('la tarjeta de arqueo tiene id ref-arqueo para el atajo del dashboard', async () => {
-    const w = montar(ReportesView);
+    const w = montar(CajaView);
     await flushPromises();
     await new Promise((r) => setTimeout(r, 100));
     await flushPromises();
@@ -151,6 +174,34 @@ describe('ReportesView: orden por frecuencia de uso + ancla de arqueo', () => {
     expect(ancla.text()).toContain('Arqueo de Caja');
     expect(ancla.text()).toContain('Registrar arqueo');
     w.unmount();
+  });
+});
+
+describe('HITO 3: rutas nuevas de Caja y Turnos y empleados', () => {
+  it('el router define /caja y /turnos-empleados; /socios redirige a /caja; /gastos y /reportes ya no existen', async () => {
+    const { readFileSync, existsSync } = await import('node:fs');
+    const { join, dirname } = await import('node:path');
+    const { fileURLToPath } = await import('node:url');
+    const raiz = join(dirname(fileURLToPath(import.meta.url)), '..');
+    const routerSrc = readFileSync(join(raiz, 'src/router/index.ts'), 'utf8');
+    expect(routerSrc).toContain("path: '/caja'");
+    expect(routerSrc).toContain("name: 'caja'");
+    expect(routerSrc).toContain('CajaView');
+    expect(routerSrc).toContain("path: '/turnos-empleados'");
+    expect(routerSrc).toContain("name: 'turnos-empleados'");
+    expect(routerSrc).toContain('TurnosEmpleadosView');
+    expect(routerSrc).toContain("path: '/socios', redirect: '/caja'");
+    expect(routerSrc).not.toContain("path: '/gastos'");
+    expect(routerSrc).not.toContain("name: 'gastos'");
+    expect(routerSrc).not.toContain("path: '/reportes'");
+    expect(routerSrc).not.toContain("name: 'reportes'");
+    expect(routerSrc).not.toContain('GastosView');
+    expect(routerSrc).not.toContain('ReportesView');
+    expect(existsSync(join(raiz, 'src/views/CajaView.vue'))).toBe(true);
+    expect(existsSync(join(raiz, 'src/views/TurnosEmpleadosView.vue'))).toBe(true);
+    expect(existsSync(join(raiz, 'src/views/GastosView.vue'))).toBe(false);
+    expect(existsSync(join(raiz, 'src/views/ReportesView.vue'))).toBe(false);
+    expect(existsSync(join(raiz, 'src/views/SociosView.vue'))).toBe(false);
   });
 });
 
@@ -181,7 +232,7 @@ describe('HITO 2: ResumenesView (Cuadre + Libro Diario, movidos de Reportes)', (
     expect(existsSync(join(raiz, 'src/views/ResumenesView.vue'))).toBe(true);
   });
 
-  it('SheetMas tiene Resúmenes en el grupo Finanzas y reportes', async () => {
+  it('SheetMas tiene Resúmenes en el grupo Finanzas', async () => {
     const w = montar(SheetMas, { abierto: true, sec: 'resumenes' });
     const btn = w.findAll('.sheet-btn').filter((b) => b.text().includes('Resúmenes'))[0];
     expect(btn.exists()).toBe(true);

@@ -117,7 +117,7 @@ const datosLibroArb = fc
     lotes: fc.constant([]),
   })
   .map((d) => {
-    // Espejos movCaja con el contrato real de producción (GastosView):
+    // Espejos movCaja con el contrato real de producción (GastoForm en Caja):
     // solo gastos con monto > 0 pagados de caja, tipo 'egreso' y mismo monto.
     // El espejo muere con el gasto (eliminarGasto lo borra en la misma tx).
     const movCaja = d.movCaja.map((mv) => ({ ...mv }));

@@ -52,7 +52,7 @@ async function montarApp() {
   return { app, contenedor, errores };
 }
 
-const VISTAS = ['dashboard', 'ventas', 'compras', 'inventario', 'socios', 'gastos', 'reportes'];
+const VISTAS = ['dashboard', 'ventas', 'compras', 'inventario', 'caja', 'turnos-empleados', 'resumenes', 'fiados'];
 
 describe('Montaje de la app', () => {
   beforeAll(() => {
@@ -92,9 +92,7 @@ describe('Montaje de la app', () => {
 describe('Sheet Más cierra al abrir Nube y WiFi', () => {
   async function abrirSheet(contenedor) {
     const { nextTick } = await import('vue');
-    const mas = [...contenedor.querySelectorAll('nav button')].find((b) =>
-      b.textContent.trim().includes('Más'),
-    );
+    const mas = [...contenedor.querySelectorAll('nav button')].find((b) => b.textContent.trim().includes('Más'));
     expect(mas).toBeTruthy();
     mas.click();
     await nextTick();
@@ -105,9 +103,7 @@ describe('Sheet Más cierra al abrir Nube y WiFi', () => {
   async function abrirDesdeSheet(contenedor, textoBoton, textoPanel) {
     const { nextTick } = await import('vue');
     await abrirSheet(contenedor);
-    const btn = [...contenedor.querySelectorAll('.sheet-btn')].find((b) =>
-      b.textContent.includes(textoBoton),
-    );
+    const btn = [...contenedor.querySelectorAll('.sheet-btn')].find((b) => b.textContent.includes(textoBoton));
     expect(btn).toBeTruthy();
     btn.click();
     await nextTick();

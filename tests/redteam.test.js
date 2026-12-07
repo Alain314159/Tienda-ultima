@@ -352,10 +352,10 @@ describe('red-team: FIFO ante lote con costo Infinity inyectado en la BD', () =>
 // 8. MONTAJE de las vistas con UI nueva (arqueo + subformularios)
 // ============================================================
 describe('red-team: las vistas con UI restaurada montan sin reventar', () => {
-  it('ReportesView monta y muestra la tarjeta de arqueo', async () => {
+  it('CajaView monta y muestra la tarjeta de arqueo (HITO 3: Reportes desapareció)', async () => {
     const { mount, flushPromises } = await import('@vue/test-utils');
-    const { default: ReportesView } = await import('../src/views/ReportesView.vue');
-    const wrapper = mount(ReportesView, { global: { stubs: { teleport: true } } });
+    const { default: CajaView } = await import('../src/views/CajaView.vue');
+    const wrapper = mount(CajaView, { global: { stubs: { teleport: true } } });
     await flushPromises();
     expect(wrapper.text()).toContain('Arqueo de Caja');
     expect(wrapper.text()).toContain('Caja según sistema');

@@ -37,7 +37,7 @@ import { useCapitalStore } from '../src/stores/useCapitalStore';
 import { useCierresStore } from '../src/stores/useCierresStore';
 import { useConfigStore } from '../src/stores/useConfigStore';
 import { useVentasStore } from '../src/stores/useVentasStore';
-import SociosView from '../src/views/SociosView.vue';
+import CajaView from '../src/views/CajaView.vue';
 
 beforeEach(async () => {
   setActivePinia(createPinia());
@@ -178,7 +178,7 @@ describe('red-team 4: reparto contra snapshot viejo (#16)', () => {
       tipoRetiro: 'ganancia',
     });
 
-    const wrapper = mount(SociosView, { global: { stubs: { teleport: true } } });
+    const wrapper = mount(CajaView, { global: { stubs: { teleport: true } } });
     const inputs = wrapper.findAll('input');
     const monto = inputs.find((i) => i.attributes('placeholder') === 'Monto a repartir');
     const concepto = inputs.find((i) => i.attributes('placeholder') === 'Concepto (ej: Reparto mensual)');
@@ -207,7 +207,7 @@ describe('red-team 4: reparto contra snapshot viejo (#16)', () => {
     await db.socios.put({ id: 'sB', nombre: 'Beto', porcentaje: 40, aporte: 100, activo: true });
     await db.socios.put({ id: 'sA', nombre: 'Ana', porcentaje: 60, aporte: 100, activo: true });
 
-    const wrapper = mount(SociosView, { global: { stubs: { teleport: true } } });
+    const wrapper = mount(CajaView, { global: { stubs: { teleport: true } } });
     const inputs = wrapper.findAll('input');
     await inputs.find((i) => i.attributes('placeholder') === 'Monto a repartir').setValue('200');
     await inputs.find((i) => i.attributes('placeholder') === 'Concepto (ej: Reparto mensual)').setValue('fresco');
@@ -233,7 +233,7 @@ describe('red-team 4: reparto contra snapshot viejo (#16)', () => {
     // "OTRA PESTAÑA" dejó los porcentajes en 50+70=120 (snapshot dice 100)
     await db.socios.put({ id: 'sB', nombre: 'Beto', porcentaje: 70, aporte: 100, activo: true });
 
-    const wrapper = mount(SociosView, { global: { stubs: { teleport: true } } });
+    const wrapper = mount(CajaView, { global: { stubs: { teleport: true } } });
     const inputs = wrapper.findAll('input');
     await inputs.find((i) => i.attributes('placeholder') === 'Monto a repartir').setValue('200');
     await inputs.find((i) => i.attributes('placeholder') === 'Concepto (ej: Reparto mensual)').setValue('roto');

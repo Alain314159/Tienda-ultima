@@ -548,7 +548,7 @@ describe('useCuadre: regeneración al cambiar de período', () => {
   });
 });
 
-describe('ResumenesView: Libro Diario filtrable por período (HITO 2: movido de Reportes)', () => {
+describe('ResumenesView: Libro Diario filtrable por período (HITO 2: movido de la vieja Reportes)', () => {
   async function montar() {
     const w = mount(ResumenesView, { global: { components: { Icon: AppIcon }, stubs: { teleport: true } } });
     await flushPromises();

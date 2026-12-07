@@ -7,7 +7,7 @@
  * retira y el número no se mueve → parece que la app "no se entera".
  *
  * Contrato nuevo: el card muestra la ganancia DISPONIBLE (acumulada −
- * retirada, la misma cifra que valida el retiro en SociosView) y, si hay
+ * retirada, la misma cifra que valida el retiro en CajaView) y, si hay
  * retiros, un desglose "Generada / Retirada".
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';

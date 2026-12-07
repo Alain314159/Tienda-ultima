@@ -9,7 +9,7 @@
  * - M9: diagnóstico Por cobrar (libro) vs suma de saldoPendiente de fiados
  * - M10c: cuadre apilado por producto, con desglose por lote aunque haya un solo lote
  * - P5/P17: reparto etiquetado «Si se repartiera toda la ganancia neta… (del período elegido)»
- * - ?turno=<id>: cuadre del turno pedido desde Reportes (PanelTurno)
+ * - ?turno=<id>: cuadre del turno pedido desde Turnos y empleados (PanelTurno)
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import 'fake-indexeddb/auto';

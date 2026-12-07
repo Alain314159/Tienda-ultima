@@ -3,9 +3,9 @@
  *
  * La tarjeta salió de InventarioView en el HITO 1 (2026-12-06) pero el
  * código quedó intacto en src/components/MermaAjuste.vue, sin montar en
- * ninguna vista, hasta que se implemente su destino decidido: Caja
- * (hito Caja). Estos tests cubren esa lógica tal cual: merma FIFO real,
- * sobrante que crea lote y el historial de ajustes recientes.
+ * ninguna vista, hasta que se implementó su destino decidido: Caja
+ * (HITO 3, 2026-12-06). Estos tests cubren esa lógica tal cual: merma
+ * FIFO real, sobrante que crea lote y el historial de ajustes recientes.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import 'fake-indexeddb/auto';
@@ -268,6 +268,35 @@ describe('MermaAjuste: últimos ajustes', () => {
   it('sin ajustes muestra el vacío explícito', async () => {
     const w = await montar();
     expect(w.text()).toContain('Sin ajustes');
+    w.unmount();
+  });
+
+  it('M4a: el sobrante con costo 0 no muestra "- $0,00" en el historial', async () => {
+    await sembrarInventarioBase();
+    vi.spyOn(toast, 'success').mockImplementation(() => {});
+    const w = await montar();
+    // Sobrante de 2 unidades con costo 0: no hay pérdida que mostrar.
+    await llenarAjuste(w, { productoId: 'p1', cantidad: '2', costoSobrante: '0', motivo: 'sobrante' });
+    await clickAjuste(w);
+    await esperar(() => useAjustesStore().ajustes.length === 1);
+    expect(w.text()).toContain('+2');
+    expect(w.text()).not.toContain('-$0.00');
+    expect(w.text()).not.toContain('- $0.00');
+    w.unmount();
+  });
+
+  it('la merma con costo 0 sí muestra "- $0.00" (el 0 es información)', async () => {
+    // Lote con costo 0: la pérdida de la merma es $0.00 y debe verse.
+    await sembrarProducto({ id: 'p0', nombre: 'Gratis', precio: 0, unidad: 'und' });
+    await sembrarLote({ id: 'l0', productoId: 'p0', cantidadInicial: 5, costo: 0, fecha: '2026-10-01T10:00:00.000Z' });
+    await cargarTodo();
+    vi.spyOn(toast, 'success').mockImplementation(() => {});
+    const w = await montar();
+    await llenarAjuste(w, { productoId: 'p0', cantidad: '-1', motivo: 'merma' });
+    await clickAjuste(w);
+    await esperar(() => useAjustesStore().ajustes.length === 1);
+    expect(w.text()).toContain('-1');
+    expect(w.text()).toContain('-$0.00');
     w.unmount();
   });
 });

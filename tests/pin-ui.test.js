@@ -31,8 +31,7 @@ import { recargarStores } from '../src/stores/recarga';
 import AppIcon from '../src/components/AppIcon.vue';
 import VentasView from '../src/views/VentasView.vue';
 import ComprasView from '../src/views/ComprasView.vue';
-import GastosView from '../src/views/GastosView.vue';
-import SociosView from '../src/views/SociosView.vue';
+import CajaView from '../src/views/CajaView.vue';
 
 const PIN = '2580';
 
@@ -300,7 +299,7 @@ describe('PIN: eliminar gasto', () => {
     await cargarTodo();
     activarPin();
 
-    const w = await montar(GastosView);
+    const w = await montar(CajaView);
     const btn = w.findAll('button').filter((b) => b.attributes('aria-label') === 'Eliminar');
     expect(btn.length).toBeGreaterThan(0);
     await btn[0].trigger('click');
@@ -349,7 +348,7 @@ describe('PIN: retiro de socio', () => {
     capital.retiroForm = { monto: '100', concepto: 'gastos casa', tipo: 'ganancia' };
     activarPin();
 
-    const w = await montar(SociosView);
+    const w = await montar(CajaView);
     const ui = useUIStore();
     ui.retiroAbierto = true;
     await flushPromises();

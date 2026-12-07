@@ -164,16 +164,16 @@ describe('SheetMas', () => {
     let w = await montar(SheetMas, { abierto: false, sec: 'dashboard' });
     expect(w.find('.sheet').exists()).toBe(false);
 
-    w = await montar(SheetMas, { abierto: true, sec: 'gastos' });
+    w = await montar(SheetMas, { abierto: true, sec: 'caja' });
     const activos = w.findAll('.sheet-btn.activo');
     expect(activos.length).toBe(1);
-    expect(activos[0].text()).toContain('Gastos');
+    expect(activos[0].text()).toContain('Caja');
 
     await w
       .findAll('.sheet-btn')
-      .filter((b) => b.text().includes('Gastos'))[0]
+      .filter((b) => b.text().includes('Caja'))[0]
       .trigger('click');
-    expect(w.emitted('ir')).toEqual([['gastos']]);
+    expect(w.emitted('ir')).toEqual([['caja']]);
     await w
       .findAll('.sheet-btn')
       .filter((b) => b.text().includes('Ajustes'))[0]

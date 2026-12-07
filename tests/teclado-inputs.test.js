@@ -39,13 +39,13 @@ const CAMPOS_TEXTO = [
   ['src/views/InventarioView.vue', 'prod-nombre'],
   ['src/views/InventarioView.vue', 'prod-unidad'],
   ['src/views/InventarioView.vue', 'busq-prod'],
-  ['src/views/GastosView.vue', 'gasto-concepto'],
-  ['src/views/GastosView.vue', 'gasto-nota'],
-  ['src/views/SociosView.vue', 'socio-nombre'],
-  ['src/views/SociosView.vue', 'reparto-concepto'],
-  ['src/views/SociosView.vue', 'retiro-concepto'],
-  ['src/views/SociosView.vue', 'aporte-nota'],
-  ['src/views/ReportesView.vue', 'arqueo-nota'],
+  ['src/components/GastoForm.vue', 'gasto-concepto'],
+  ['src/components/GastoForm.vue', 'gasto-nota'],
+  ['src/views/CajaView.vue', 'socio-nombre'],
+  ['src/views/CajaView.vue', 'reparto-concepto'],
+  ['src/views/CajaView.vue', 'retiro-concepto'],
+  ['src/views/CajaView.vue', 'aporte-nota'],
+  ['src/views/CajaView.vue', 'arqueo-nota'],
   ['src/components/PanelTurno.vue', 'turno-vendedor'],
   ['src/components/PanelTurno.vue', 'turno-nota'],
 ];
@@ -60,11 +60,7 @@ describe('teclado: campos de texto con sugerencias y autocorrector', () => {
         // Los únicos autocomplete="off" permitidos son los de montos
         // numéricos (inputmode decimal), no de texto: el dinero recibido
         // del cobro y el monto del abono de un fiado.
-        if (
-          /autocomplete="off"/.test(t) &&
-          !/id="cobro-recibido"/.test(t) &&
-          !/id="abono-monto"/.test(t)
-        ) {
+        if (/autocomplete="off"/.test(t) && !/id="cobro-recibido"/.test(t) && !/id="abono-monto"/.test(t)) {
           ofensores.push(f.split('/').slice(-2).join('/') + ': ' + t.replace(/\s+/g, ' ').slice(0, 100));
         }
       }
@@ -108,7 +104,7 @@ describe('teclado: campos numéricos con inputmode', () => {
       ['src/views/VentasView.vue', 'cobro-recibido'],
       ['src/components/PanelTurno.vue', 'turno-inicial'],
       ['src/components/PanelTurno.vue', 'turno-contado'],
-      ['src/views/ReportesView.vue', 'arqueo-fisico'],
+      ['src/views/CajaView.vue', 'arqueo-fisico'],
     ];
     for (const [rel, id] of montos) {
       const contenido = readFileSync(join(RAIZ, rel), 'utf8');

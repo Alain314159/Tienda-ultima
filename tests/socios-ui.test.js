@@ -1,10 +1,15 @@
 /**
- * Tests PROFUNDOS de SociosView + useCapitalStore — Área 4 de la campaña
+ * Tests PROFUNDOS de CajaView + useCapitalStore — Área 4 de la campaña
  * de cobertura profunda (80-90% de la app).
  *
  * El patrimonio: socios (aporte inicial intocable), reparto de ganancia,
  * retiros (ganancia/capital), aportes adicionales, migración de aportes
  * viejos sin socio e historiales. Todo por el DOM real.
+ *
+ * HITO 3: SociosView se renombró a CajaView; el historial único agrupa
+ * socios+aportes+retiros+repartos+gastos (P17/E12), con búsqueda (P18),
+ * desglose de disponible (P1), preview con residuo (P3) y las reglas de
+ * socio de P19.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import 'fake-indexeddb/auto';
@@ -13,17 +18,17 @@ import { mount, flushPromises } from '@vue/test-utils';
 import { toast } from 'vue-sonner';
 
 import { db } from '../src/db';
-import { useCapitalStore } from '../src/stores/useCapitalStore';
+import { useCapitalStore, calcularMontosReparto } from '../src/stores/useCapitalStore';
 import { useConfigStore } from '../src/stores/useConfigStore';
 import { useUIStore } from '../src/stores/useUIStore';
 import { useVentasStore } from '../src/stores/useVentasStore';
 import AppIcon from '../src/components/AppIcon.vue';
-import SociosView from '../src/views/SociosView.vue';
+import CajaView from '../src/views/CajaView.vue';
 
 const PERIODO_INI = '2026-09-01T00:00:00.000Z';
 
 async function montar() {
-  const wrapper = mount(SociosView, {
+  const wrapper = mount(CajaView, {
     global: { components: { Icon: AppIcon }, stubs: { teleport: true } },
   });
   await flushPromises();
@@ -115,7 +120,7 @@ beforeEach(async () => {
 // ============================================================
 // FORMULARIO DE SOCIO
 // ============================================================
-describe('SociosView: alta/edición de socios', () => {
+describe('CajaView: alta/edición de socios', () => {
   it('crea socio con aporte inicial: aportesTotal lo incluye y la lista lo muestra', async () => {
     vi.spyOn(toast, 'success').mockImplementation(() => {});
     const w = await montar();
@@ -177,7 +182,6 @@ describe('SociosView: alta/edición de socios', () => {
 
   it('editar: nombre y porcentaje cambian; el aporte inicial está bloqueado', async () => {
     vi.spyOn(toast, 'success').mockImplementation(() => {});
-    const errSpy = vi.spyOn(toast, 'error').mockImplementation(() => {});
     await db.socios.put({ id: 'so1', nombre: 'Yuliet', porcentaje: 75, aporte: 500, activo: true });
     await cargarCapital();
 
@@ -186,21 +190,21 @@ describe('SociosView: alta/edición de socios', () => {
     await flushPromises();
     expect(w.find('input[placeholder="Nombre del socio"]').element.value).toBe('Yuliet');
 
-    // Cambiar el aporte inicial: bloqueado (es un hecho contable)
-    await w.find('input[placeholder="Aporte inicial"]').setValue('999');
-    await clickBoton(w, 'Actualizar');
-    expect(errSpy).toHaveBeenCalled();
+    // El aporte inicial está deshabilitado en edición (HITO 3, P19): ni
+    // siquiera se puede escribir otro valor, así que no hay error que
+    // esperar aquí; el guard de guardarSocio queda como red de seguridad.
+    expect(w.find('input[placeholder="Aporte inicial"]').attributes('disabled')).toBeDefined();
     expect((await db.socios.get('so1')).aporte).toBe(500);
 
     // Cambiar nombre y porcentaje: permitido
     await w.find('input[placeholder="Nombre del socio"]').setValue('Yuliet Cruz');
-    await w.find('input[placeholder="Aporte inicial"]').setValue('500');
     await w.find('input[placeholder="% participacion"]').setValue('60');
     await clickBoton(w, 'Actualizar');
     await esperar(() => useCapitalStore().socios[0]?.nombre === 'Yuliet Cruz');
     const s = await db.socios.get('so1');
     expect(s.nombre).toBe('Yuliet Cruz');
     expect(s.porcentaje).toBe(60);
+    expect(s.aporte).toBe(500);
     w.unmount();
   });
 
@@ -262,7 +266,7 @@ describe('SociosView: alta/edición de socios', () => {
 // ============================================================
 // REPARTO DE GANANCIA
 // ============================================================
-describe('SociosView: reparto de ganancia', () => {
+describe('CajaView: reparto de ganancia', () => {
   beforeEach(async () => {
     await db.socios.bulkPut([
       { id: 'so1', nombre: 'Yuliet', porcentaje: 75, aporte: 500, activo: true },
@@ -361,7 +365,7 @@ describe('SociosView: reparto de ganancia', () => {
 // ============================================================
 // RETIROS Y APORTES (modales)
 // ============================================================
-describe('SociosView: retiros y aportes', () => {
+describe('CajaView: retiros y aportes', () => {
   beforeEach(async () => {
     await db.socios.put({ id: 'so1', nombre: 'Yuliet', porcentaje: 100, aporte: 500, activo: true });
     await sembrarGanancia(1000);
@@ -430,11 +434,12 @@ describe('SociosView: retiros y aportes', () => {
     await clickBoton(w, 'Aportar');
 
     await w.find('input[placeholder="Monto del aporte"]').setValue('250');
-    await w.find('input[placeholder="Nota (opcional)"]').setValue('inyección extra');
-    await w
-      .findAll('select')
-      .filter((s) => s.findAll('option').length > 1)[0]
-      .setValue('so1');
+    // La nota del aporte vive en el modal (la del arqueo tiene el mismo
+    // placeholder y aparece antes en el DOM).
+    await w.find('.modal input[placeholder="Nota (opcional)"]').setValue('inyección extra');
+    // El select del socio vive en el modal de aporte (en Caja hay más
+    // selects: el filtro del historial único, entre otros).
+    await w.find('.modal select').setValue('so1');
     await clickBoton(w, 'Registrar Aporte');
     await esperar(() => useCapitalStore().capital.length === 1);
 
@@ -480,7 +485,7 @@ describe('SociosView: retiros y aportes', () => {
 // ============================================================
 // APORTES SIN ASIGNAR (migración del módulo viejo)
 // ============================================================
-describe('SociosView: aportes sin asignar', () => {
+describe('CajaView: aportes sin asignar', () => {
   it('aportes viejos sin socio: card visible, asignación masiva con confirmación', async () => {
     vi.spyOn(toast, 'success').mockImplementation(() => {});
     const errSpy = vi.spyOn(toast, 'error').mockImplementation(() => {});
@@ -517,6 +522,323 @@ describe('SociosView: aportes sin asignar', () => {
   it('sin aportes huérfanos la card no existe', async () => {
     const w = await montar();
     expect(w.text()).not.toContain('Aportes sin asignar');
+    w.unmount();
+  });
+});
+
+// ============================================================
+// HITO 3: P19 — aporte inicial y suma de porcentajes
+// ============================================================
+describe('CajaView (HITO 3, P19): aporte inicial y suma de porcentajes', () => {
+  it('en edición el aporte inicial está deshabilitado y con su nota', async () => {
+    await db.socios.put({ id: 'so1', nombre: 'Yuliet', porcentaje: 75, aporte: 500, activo: true });
+    await cargarCapital();
+
+    const w = await montar();
+    await w.find('button[aria-label="Editar"]').trigger('click');
+    await flushPromises();
+
+    const aporteInput = w.find('input[placeholder="Aporte inicial"]');
+    expect(aporteInput.attributes('disabled')).toBeDefined();
+    expect(w.text()).toContain('El aporte inicial no se cambia; registra un aporte adicional');
+    w.unmount();
+  });
+
+  it('crear un socio que deja la suma por encima de 100% se bloquea', async () => {
+    const errSpy = vi.spyOn(toast, 'error').mockImplementation(() => {});
+    await db.socios.put({ id: 'so1', nombre: 'Yuliet', porcentaje: 75, aporte: 500, activo: true });
+    await cargarCapital();
+
+    const w = await montar();
+    await w.find('input[placeholder="Nombre del socio"]').setValue('Eliezer');
+    await w.find('input[placeholder="% participacion"]').setValue('50');
+    await w.find('input[placeholder="Aporte inicial"]').setValue('100');
+    await clickBoton(w, 'Agregar Socio');
+
+    expect(errSpy).toHaveBeenCalledWith(expect.stringContaining('no pueden superar 100%'), expect.anything());
+    expect(await db.socios.count()).toBe(1);
+    w.unmount();
+  });
+
+  it('editar un porcentaje que deja la suma por encima de 100% se bloquea', async () => {
+    const errSpy = vi.spyOn(toast, 'error').mockImplementation(() => {});
+    await db.socios.bulkPut([
+      { id: 'so1', nombre: 'Yuliet', porcentaje: 75, aporte: 500, activo: true },
+      { id: 'so2', nombre: 'Eliezer', porcentaje: 20, aporte: 200, activo: true },
+    ]);
+    await cargarCapital();
+
+    const w = await montar();
+    const botonesEditar = w.findAll('button[aria-label="Editar"]');
+    await botonesEditar[1].trigger('click');
+    await flushPromises();
+    await w.find('input[placeholder="% participacion"]').setValue('30');
+    await clickBoton(w, 'Actualizar');
+
+    expect(errSpy).toHaveBeenCalledWith(expect.stringContaining('no pueden superar 100%'), expect.anything());
+    expect((await db.socios.get('so2')).porcentaje).toBe(20);
+    w.unmount();
+  });
+
+  it('llegar justo a 100% sí se permite', async () => {
+    vi.spyOn(toast, 'success').mockImplementation(() => {});
+    await db.socios.put({ id: 'so1', nombre: 'Yuliet', porcentaje: 75, aporte: 500, activo: true });
+    await cargarCapital();
+
+    const w = await montar();
+    await w.find('input[placeholder="Nombre del socio"]').setValue('Eliezer');
+    await w.find('input[placeholder="% participacion"]').setValue('25');
+    await w.find('input[placeholder="Aporte inicial"]').setValue('100');
+    await clickBoton(w, 'Agregar Socio');
+    await esperar(() => useCapitalStore().socios.length === 2);
+    expect(useCapitalStore().sumaPorcentajes).toBe(100);
+    w.unmount();
+  });
+});
+
+// ============================================================
+// HITO 3: P18 — búsqueda de socios por nombre
+// ============================================================
+describe('CajaView (HITO 3, P18): búsqueda de socios', () => {
+  it('filtra la lista por nombre y avisa cuando no hay coincidencias', async () => {
+    await db.socios.bulkPut([
+      { id: 'so1', nombre: 'Yuliet', porcentaje: 75, aporte: 500, activo: true },
+      { id: 'so2', nombre: 'Eliezer', porcentaje: 25, aporte: 200, activo: true },
+    ]);
+    await cargarCapital();
+
+    const w = await montar();
+    // La búsqueda solo filtra la LISTA de socios: el historial único
+    // sigue mostrando a todos (tiene su propia búsqueda).
+    const tarjetaSocios = () => w.findAll('.card').find((c) => c.find('h2').text().trim() === 'Socios');
+    expect(tarjetaSocios().text()).toContain('Yuliet');
+    expect(tarjetaSocios().text()).toContain('Eliezer');
+
+    await w.find('input[aria-label="Buscar socio por nombre"]').setValue('yul');
+    await flushPromises();
+    expect(tarjetaSocios().text()).toContain('Yuliet');
+    expect(tarjetaSocios().text()).not.toContain('Eliezer');
+
+    await w.find('input[aria-label="Buscar socio por nombre"]').setValue('zzz');
+    await flushPromises();
+    expect(tarjetaSocios().text()).toContain('Sin socios que coincidan con la búsqueda');
+    w.unmount();
+  });
+});
+
+// ============================================================
+// HITO 3: P1 — disponible para retiro desglosado
+// ============================================================
+describe('CajaView (HITO 3, P1): disponible desglosado en cobrada vs. por cobrar', () => {
+  it('con un fiado pendiente del período actual, la parte por cobrar se separa', async () => {
+    await db.socios.put({ id: 'so1', nombre: 'Yuliet', porcentaje: 100, aporte: 0, activo: true });
+    await sembrarGanancia(1000);
+    await db.fiados.put({
+      id: 'f1',
+      ventaId: 'vg1',
+      cliente: 'Ana',
+      total: 400,
+      abonado: 100,
+      saldoPendiente: 300,
+      fechaVenta: '2026-10-05T12:00:00.000Z',
+      fechaVencimiento: null,
+      estado: 'pendiente',
+      abonos: [],
+      actualizadoEn: Date.now(),
+    });
+    await cargarCapital();
+
+    const w = await montar();
+    await esperar(() => w.text().includes('Por cobrar'));
+    expect(w.text()).toContain('Disponible para retiro: $1,000.00');
+    expect(w.text()).toContain('Cobrada $700.00 · Por cobrar $300.00');
+    w.unmount();
+  });
+
+  it('sin fiados pendientes, todo lo disponible está cobrado', async () => {
+    await db.socios.put({ id: 'so1', nombre: 'Yuliet', porcentaje: 100, aporte: 0, activo: true });
+    await sembrarGanancia(1000);
+    await cargarCapital();
+
+    const w = await montar();
+    await esperar(() => w.text().includes('Por cobrar'));
+    expect(w.text()).toContain('Cobrada $1,000.00 · Por cobrar $0.00');
+    w.unmount();
+  });
+
+  it('el porCobrar de un período cerrado vale su snapshot (no el vivo)', async () => {
+    // Cierre con porCobrar 200 guardado; el fiado ya se pagó después
+    // (el vivo es 0): el desglose usa el snapshot del cierre.
+    await db.cierres.put({
+      id: 'c1',
+      periodo: 'Sep 2026',
+      periodoInicio: '2026-09-01T00:00:00.000Z',
+      periodoFin: '2026-10-01T00:00:00.000Z',
+      fechaCierre: '2026-10-01T20:00:00.000Z',
+      ganancia: 500,
+      porCobrar: 200,
+    });
+    await db.socios.put({ id: 'so1', nombre: 'Yuliet', porcentaje: 100, aporte: 0, activo: true });
+    await sembrarGanancia(1000);
+    await cargarCapital();
+
+    const w = await montar();
+    await esperar(() => w.text().includes('Por cobrar'));
+    // Disponible 1500 (500 del cierre + 1000 actual); por cobrar 200.
+    expect(w.text()).toContain('Cobrada $1,300.00 · Por cobrar $200.00');
+    w.unmount();
+  });
+});
+
+// ============================================================
+// HITO 3: P3 — el preview del reparto aplica el residuo
+// ============================================================
+describe('calcularMontosReparto (HITO 3, P3)', () => {
+  it('la suma repartida es exactamente el monto, con residuo al mayor porcentaje', () => {
+    const socios = [
+      { id: 'a', porcentaje: 33.33 },
+      { id: 'b', porcentaje: 33.33 },
+      { id: 'c', porcentaje: 33.34 },
+    ];
+    // 0.1 no se divide exacto a 4 decimales: 0.0333 × 3 = 0.0999.
+    const montos = calcularMontosReparto(0.1, socios);
+    expect(montos.map((x) => x.monto)).toEqual([0.0333, 0.0333, 0.0334]);
+    expect(montos.reduce((s, x) => s + x.monto, 0)).toBeCloseTo(0.1, 10);
+
+    // Caso sin residuo: no se toca nada.
+    expect(
+      calcularMontosReparto(200, [
+        { id: 'a', porcentaje: 75 },
+        { id: 'b', porcentaje: 25 },
+      ])
+    ).toEqual([
+      { socioId: 'a', monto: 150 },
+      { socioId: 'b', monto: 50 },
+    ]);
+
+    // Empate en el mayor porcentaje: el residuo va al último.
+    const empate = calcularMontosReparto(0.1, [
+      { id: 'a', porcentaje: 50 },
+      { id: 'b', porcentaje: 50 },
+    ]);
+    expect(empate.map((x) => x.monto)).toEqual([0.05, 0.05]);
+  });
+
+  it('el preview de la vista muestra el total exacto del monto', async () => {
+    await db.socios.bulkPut([
+      { id: 'so1', nombre: 'A', porcentaje: 33.33, aporte: 0, activo: true },
+      { id: 'so2', nombre: 'B', porcentaje: 33.33, aporte: 0, activo: true },
+      { id: 'so3', nombre: 'C', porcentaje: 33.34, aporte: 0, activo: true },
+    ]);
+    await sembrarGanancia(1000);
+    await cargarCapital();
+
+    const w = await montar();
+    await w.find('input[placeholder="Monto a repartir"]').setValue('0.1');
+    await flushPromises();
+    expect(w.text()).toContain('Total a repartir');
+    expect(w.text()).toContain('$0.10');
+    w.unmount();
+  });
+});
+
+// ============================================================
+// HITO 3: P17/E12 — historial único con retiros en negativo
+// ============================================================
+describe('CajaView (HITO 3, P17/E12): historial único', () => {
+  it('un solo historial con insignia de tipo; retiros en negativo; sin historiales separados', async () => {
+    await db.socios.put({ id: 'so1', nombre: 'Yuliet', porcentaje: 100, aporte: 500, activo: true });
+    await db.capital.put({ id: 'k1', fecha: '2026-10-02T10:00:00.000Z', monto: 250, nota: 'extra', socioId: 'so1' });
+    await db.retiros.put({
+      id: 'r1',
+      fecha: '2026-10-03T10:00:00.000Z',
+      monto: 300,
+      concepto: 'Gasto personal',
+      tipoRetiro: 'ganancia',
+    });
+    await db.gastos.put({
+      id: 'g1',
+      fecha: '2026-10-04T10:00:00.000Z',
+      categoria: 'Luz',
+      concepto: 'Recibo',
+      monto: 80,
+      saleDeCaja: true,
+      movId: null,
+    });
+    await db.distribuciones.put({
+      id: 'd1',
+      fecha: '2026-10-05T10:00:00.000Z',
+      socioId: 'so1',
+      socioNombre: 'Yuliet',
+      montoTotal: 100,
+      monto: 100,
+      porcentaje: 100,
+      concepto: 'Octubre',
+    });
+    await cargarCapital();
+    const { useGastosStore } = await import('../src/stores/useGastosStore');
+    await useGastosStore().cargarGastos();
+
+    const w = await montar();
+    await esperar(() => w.text().includes('Recibo'));
+
+    // Un solo historial: los viejos títulos ya no existen.
+    expect(w.text()).not.toContain('Historial de capital');
+    expect(w.text()).not.toContain('Historial de Distribuciones');
+    // Insignias de tipo presentes.
+    for (const tipo of ['Socio', 'Aporte', 'Retiro', 'Reparto', 'Gasto']) {
+      expect(w.text()).toContain(tipo);
+    }
+    // E12: el retiro va en negativo (como salida), no como ingreso.
+    expect(w.text()).toContain('-$300.00');
+    expect(w.text()).not.toContain('+$300.00');
+    // El resto con su signo: aporte +, gasto −, reparto +.
+    expect(w.text()).toContain('+$250.00');
+    expect(w.text()).toContain('-$80.00');
+    expect(w.text()).toContain('+$100.00');
+    w.unmount();
+  });
+
+  it('el filtro por tipo y la búsqueda acotan el historial', async () => {
+    await db.retiros.bulkPut([
+      { id: 'r1', fecha: '2026-10-03T10:00:00.000Z', monto: 300, concepto: 'Gasto personal', tipoRetiro: 'ganancia' },
+      { id: 'r2', fecha: '2026-10-04T10:00:00.000Z', monto: 50, concepto: 'Taxi', tipoRetiro: 'ganancia' },
+    ]);
+    await db.gastos.put({
+      id: 'g1',
+      fecha: '2026-10-05T10:00:00.000Z',
+      categoria: 'Luz',
+      concepto: 'Recibo de luz',
+      monto: 80,
+      saleDeCaja: true,
+      movId: null,
+    });
+    await cargarCapital();
+    const { useGastosStore } = await import('../src/stores/useGastosStore');
+    await useGastosStore().cargarGastos();
+
+    const w = await montar();
+    await esperar(() => w.text().includes('Recibo de luz'));
+
+    // Filtro por tipo: solo gastos.
+    await w.find('#hist-tipo').setValue('Gasto');
+    await flushPromises();
+    expect(w.text()).toContain('Recibo de luz');
+    expect(w.text()).not.toContain('Gasto personal');
+
+    // Búsqueda por concepto (patrón de Ventas: nombre + fecha + monto).
+    await w.find('#hist-tipo').setValue('Todos');
+    await w.find('input[aria-label="Buscar en el historial"]').setValue('taxi');
+    await flushPromises();
+    expect(w.text()).toContain('Taxi');
+    expect(w.text()).not.toContain('Gasto personal');
+    expect(w.text()).not.toContain('Recibo de luz');
+
+    // Búsqueda por monto.
+    await w.find('input[aria-label="Buscar en el historial"]').setValue('300');
+    await flushPromises();
+    expect(w.text()).toContain('Gasto personal');
+    expect(w.text()).not.toContain('Taxi');
     w.unmount();
   });
 });

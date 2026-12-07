@@ -25,7 +25,7 @@ beforeEach(() => {
 describe('reglas puras del modo empleado', () => {
   it('solo Ventas está permitida en modo empleado', () => {
     expect(rutaPermitidaEnModoEmpleado('ventas')).toBe(true);
-    for (const ruta of ['dashboard', 'compras', 'inventario', 'reportes', 'socios', 'gastos']) {
+    for (const ruta of ['dashboard', 'compras', 'inventario', 'caja', 'turnos-empleados', 'resumenes', 'fiados']) {
       expect(rutaPermitidaEnModoEmpleado(ruta)).toBe(false);
     }
     expect(rutaPermitidaEnModoEmpleado(undefined)).toBe(false);
@@ -56,10 +56,13 @@ describe('guard del router en modo empleado', () => {
   it('desvía a Ventas cualquier ruta que no sea Ventas', async () => {
     const config = useConfigStore();
     config.cfg.modoEmpleado = true;
-    await router.push('/reportes');
+    await router.push('/caja');
     expect(router.currentRoute.value.name).toBe('ventas');
     await router.push('/dashboard');
     expect(router.currentRoute.value.name).toBe('ventas');
+    await router.push('/turnos-empleados');
+    expect(router.currentRoute.value.name).toBe('ventas');
+    // /socios ya no existe: redirige a /caja (y en modo empleado, a Ventas)
     await router.push('/socios');
     expect(router.currentRoute.value.name).toBe('ventas');
     // Ventas sí se abre
@@ -70,8 +73,12 @@ describe('guard del router en modo empleado', () => {
   it('con el modo apagado las rutas se abren normal', async () => {
     const config = useConfigStore();
     config.cfg.modoEmpleado = false;
-    await router.push('/reportes');
-    expect(router.currentRoute.value.name).toBe('reportes');
+    await router.push('/caja');
+    expect(router.currentRoute.value.name).toBe('caja');
+    await router.push('/turnos-empleados');
+    expect(router.currentRoute.value.name).toBe('turnos-empleados');
+    await router.push('/socios');
+    expect(router.currentRoute.value.name).toBe('caja');
     await router.push('/dashboard');
     expect(router.currentRoute.value.name).toBe('dashboard');
   });

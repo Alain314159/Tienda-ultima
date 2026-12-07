@@ -314,7 +314,7 @@ const leerDB = (page, store, fn) => page.evaluate(async ({ store, fnStr }) => {
     check('Cuenta Caja del libro = saldoCaja del sistema', igual(libro.porCuenta['Caja'] || 0, saldo),
       'libro=$' + (libro.porCuenta['Caja'] || 0));
 
-    // ============ CUADRE (HITO 2: vive en Resúmenes, no en Reportes) ============
+    // ============ CUADRE (HITO 2: vive en Resúmenes, no en Caja) ============
     console.log('\n▶️  TEST: Generar cuadre');
     await page.click('nav button:has-text("Más")');
     await esperar(700);

@@ -76,10 +76,11 @@ const leerDB = (page, store, fn) =>
     { store, fnStr: fn.toString() }
   );
 
-const irAReportes = async (page) => {
+// HITO 3: el arqueo y el cierre viven en Caja (Reportes desapareció).
+const irACaja = async (page) => {
   await page.click('nav button:has-text("Más")');
   await esperar(700);
-  await page.click('.sheet button:has-text("Reportes")');
+  await page.click('.sheet button:has-text("Caja")');
   await esperar(1200);
 };
 
@@ -214,11 +215,14 @@ const irAReportes = async (page) => {
     // Saldo del sistema: 0 inicial + 24 venta − 50 compra = −26.
     // Contado físico 0 → sobra 26 → ingreso de 26 y caja en 0.
     console.log('\n▶️  TEST: Arqueo con sobrante (físico 0, sistema −26)');
-    await irAReportes(page);
+    await irACaja(page);
+    // HITO 3: el formulario de arqueo se abre con su botón en la tarjeta
+    // "Merma, gastos y arqueo" (el de envío está dentro de #ref-arqueo).
+    await clickVisible(page, '.card:has-text("Merma, gastos y arqueo") button:has-text("Registrar arqueo")');
     await page.fill('#arqueo-fisico', '0');
     await page.fill('#arqueo-nota', 'Prueba E2E');
     await esperar(500);
-    await clickVisible(page, 'button:has-text("Registrar arqueo")');
+    await clickVisible(page, '#ref-arqueo button:has-text("Registrar arqueo")');
     await autoConfirmarModal(page, 'Confirmar');
     await esperar(1500);
     const arqueoData = await leerDB(page, 'arqueos', (arr) => arr[0]);
@@ -246,7 +250,7 @@ const irAReportes = async (page) => {
 
     // ============ CERRAR PERÍODO ============
     console.log('\n▶️  TEST: Cerrar período');
-    await irAReportes(page);
+    await irACaja(page);
     await clickVisible(page, 'button:has-text("Cerrar Período y Empezar Nuevo")');
     await autoConfirmarModal(page, 'Confirmar');
     await esperar(2000);
