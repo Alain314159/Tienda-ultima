@@ -2,7 +2,7 @@
 
 > **Lector:** quien mantiene la app o su asistente de IA ·
 > **Tipo:** referencia · **Versión de la app:** la vigente en `package.json` ·
-> **Última revisión:** 2026-12-04 · **Estado:** vigente
+> **Última revisión:** 2026-12-06 · **Estado:** vigente
 
 ## Resumen
 
@@ -12,6 +12,7 @@
 - **Respaldos cifrados** con AES-256-GCM y contraseña elegida por ti.
 - **Respaldo automático cifrado:** el autosave y el `backupAuto` se guardan cifrados (AES-256-GCM) con tu PIN o con una clave del teléfono.
 - **Sincronización cifrada:** la nube usa HTTPS y la sesión de Google; el WiFi directo usa un canal WebRTC cifrado entre los dos teléfonos.
+- **Compartir archivos:** la app no comparte archivos con otras apps; el proveedor de archivos del sistema solo puede exponer la carpeta de respaldos (`Documents/backups/`), nunca el resto del almacenamiento.
 
 Los informes completos de auditoría están en [AUDITORIA-2026-10.md](AUDITORIA-2026-10.md) y [AUDITORIA-2026-11.md](AUDITORIA-2026-11.md).
 
@@ -42,6 +43,7 @@ El respaldo cifrado usa **AES-256-GCM** (cifrado autenticado: si el archivo se a
 - La contraseña solo la conoces tú: ni la app ni nadie más puede abrir el archivo sin ella.
 - Si olvidas la contraseña del respaldo cifrado, **el respaldo no se puede recuperar**. Anótala aparte del archivo.
 - El respaldo plano (sin cifrar) se puede leer con cualquier editor de texto: no lo compartas ni lo subas a sitios públicos.
+- **Límite de intentos:** tras 5 contraseñas incorrectas la app bloquea los intentos con una espera creciente (1, 2, 4… minutos, tope 15 min). El contador y el bloqueo se guardan en el teléfono y sobreviven a cerrar y reabrir la app, así que no se pueden resetear recargando. Un acierto resetea el contador. Esto frena los intentos dentro de la app; contra una copia del archivo fuera de la app no hay freno (eso es inherente al cifrado por contraseña).
 
 ## Respaldo automático cifrado
 
@@ -82,8 +84,27 @@ Lo que **nunca** sale del teléfono:
 
 - La única cuenta que usa la app es tu **cuenta de Google**, y solo para la sincronización en la nube. La app no tiene cuentas propias ni contraseñas propias.
 - La sesión de Google usa el flujo estándar de OAuth 2.0 de Supabase: la app recibe un token de sesión y nunca ve tu contraseña de Google.
+- El acceso con Google usa el flujo **PKCE**: el regreso a la app trae solo un código de autorización (`?code=`), que la app intercambia por la sesión; ningún token viaja en la URL. Solo como fallback, si el proyecto devolviera el flujo implícito (tokens en la URL), esos tokens se aceptan únicamente si el regreso trae el mismo `state` anti-CSRF del flujo iniciado (un solo uso, 10 min). **Pendiente de verificar en teléfono real** que Supabase preserve ese `state` hasta `tiendapro://auth` y que el flujo PKCE funcione con Google.
 - Al **cerrar sesión** en **Nube y cuenta**, la sesión se cierra en ese teléfono; tus datos locales quedan intactos.
 - El proyecto de Supabase solo acepta el inicio de sesión con Google; el acceso por correo y contraseña está desactivado.
+
+### Sesión guardada en el teléfono (riesgo aceptado consciente)
+
+La sesión de la nube se guarda en el almacenamiento local del navegador (`localStorage`, clave `tp-nube-sesion`): es el comportamiento por defecto de la librería de Supabase. Un atacante que lograra ejecutar código dentro de la app (XSS) podría robar el token de refresco y con él la sesión.
+
+Se acepta el riesgo de forma consciente porque hoy no hay cómo explotarlo: la app no renderiza HTML de datos del usuario (nunca `v-html` con datos), la CSP bloquea scripts externos y cada operación en el servidor valida el token y sus reglas de acceso. La alternativa —guardar la sesión en el almacén seguro del teléfono (Keystore)— queda pendiente junto con el cifrado completo de la base de datos (ver `MEJORAS-PENDIENTES.md` 1.11): no se implementa ahora.
+
+## Sincronización por WiFi (Broadcast)
+
+El intercambio de oferta/respuesta WebRTC puede viajar por Supabase Realtime Broadcast (cuando hay internet) o por código QR (sin internet). Por el canal solo viajan las descripciones SDP; los datos de la tienda van directos entre los dos teléfonos por WebRTC cifrado (DTLS), y el canal exige además el handshake de emparejamiento: el código de 6 dígitos, verificado en tiempo constante, con 3 intentos y muerte del código.
+
+**Riesgo conocido del canal Broadcast:** el canal es público —se abre solo con la clave publicable, sin autenticación— y el código de 6 dígitos es a la vez el nombre de la sala y el secreto de emparejamiento. Quien conozca o adivine el código (900.000 valores, sala abierta 5 minutos) puede, desde cualquier lugar de internet y sin estar en la misma WiFi, hacerse pasar por creador o por invitado y quedarse con la conexión; como conoce el código, el handshake también lo supera. El resultado sería una copia completa del negocio y la capacidad de inyectar datos.
+
+Por eso:
+
+- **Comparte el código solo en persona o por un canal de confianza.** La app lo avisa en pantalla al crear la sala y al unirse.
+- **Si el código se compartió por un canal inseguro (chat, mensaje), la vía por código no es apta: usa el código QR.** El intercambio por QR no pasa por Broadcast y el código de emparejamiento nunca viaja como nombre de canal.
+- La separación completa —un id de sala largo y aleatorio, distinto del código de emparejamiento— queda como trabajo futuro: exige cambiar cómo el que se une conoce la sala (QR con el id, no 6 dígitos dictados).
 
 ## Permisos
 
