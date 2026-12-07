@@ -167,23 +167,20 @@ async function escribirLineas(lineas: string[]) {
     return;
   }
 
-  // Nativo: escribir a archivo
+  // Nativo: añadir al final sin releer nada (C4: appendFile es O(1);
+  // antes era read-modify-write: el coste crecía con el log del día).
   try {
     const fecha = fechaISO();
     const path = `${CARPETA}/app-${fecha}.log`;
-    // Intentar append
     try {
-      const actual = await Filesystem.readFile({ path, directory: Directory.Documents, encoding: Encoding.UTF8 });
-      const contenido = (typeof actual.data === 'string' ? actual.data : '') + texto;
-      await Filesystem.writeFile({
+      await Filesystem.appendFile({
         path,
-        data: contenido,
+        data: texto,
         directory: Directory.Documents,
         encoding: Encoding.UTF8,
-        recursive: true,
       });
     } catch {
-      // No existe, crear
+      // No existe el archivo (o la carpeta): crear con writeFile.
       await Filesystem.writeFile({
         path,
         data: texto,
