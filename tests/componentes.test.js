@@ -47,13 +47,16 @@ describe('GlobalSearch.vue', () => {
     expect(montarBusqueda(true).find('.modal-box').exists()).toBe(true);
   });
 
-  it('sin query muestra la ayuda; con menos de 2 caracteres no busca', async () => {
+  it('sin query muestra la ayuda; con menos de 2 caracteres pide 2 (M10b, LOTE UX-1)', async () => {
     const w = montarBusqueda(true);
     expect(w.text()).toContain('Escribe para buscar');
 
     await escribir(w, 'c');
     expect(w.findAll('.drop-item')).toHaveLength(0);
-    expect(w.text()).toContain('Sin resultados');
+    // M10b: con 1 carácter ya no dice "Sin resultados" (parecía que no
+    // había nada): indica el mínimo de 2 caracteres.
+    expect(w.text()).toContain('Escribe al menos 2 caracteres para buscar');
+    expect(w.text()).not.toContain('Sin resultados');
   });
 
   it('encuentra productos por prefijo y muestra stock formateado', async () => {

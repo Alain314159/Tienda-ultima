@@ -486,7 +486,7 @@ describe('GastoForm (en Caja): historial único', () => {
     w.unmount();
   });
 
-  it('paginación: 25 gastos → 20 visibles + "Mostrar 20 mas (5 restantes)"', async () => {
+  it('paginación: 25 gastos → 20 visibles + "Mostrar más (5 restantes)"', async () => {
     const gastos = [];
     for (let i = 0; i < 25; i++) {
       gastos.push({
@@ -503,8 +503,7 @@ describe('GastoForm (en Caja): historial único', () => {
 
     const w = await montar();
     expect(w.findAll('.item').length).toBe(20);
-    expect(w.text()).toContain('Mostrar 20 mas');
-    expect(w.text()).toContain('5 restantes');
+    expect(w.text()).toContain('Mostrar más (5 restantes)');
 
     await w.find('.hist-mas button').trigger('click');
     await flushPromises();

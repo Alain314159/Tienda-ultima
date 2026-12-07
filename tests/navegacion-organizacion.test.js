@@ -93,7 +93,7 @@ describe('SheetMas: grupos renombrados', () => {
 });
 
 describe('DashboardView: accesos rápidos', () => {
-  it('tiene los 4 accesos, en orden, debajo de las stats y encima del gráfico', async () => {
+  it('tiene los 5 accesos, en orden, debajo de las stats y encima del gráfico', async () => {
     const w = montar(DashboardView);
     await flushPromises();
 
@@ -101,7 +101,8 @@ describe('DashboardView: accesos rápidos', () => {
     const fila = w.find('.quick-row');
     expect(fila.exists()).toBe(true);
     const textos = fila.findAll('button').map((b) => b.text().trim());
-    expect(textos).toEqual(['Nueva venta', 'Nueva compra', 'Nuevo gasto', 'Registrar arqueo']);
+    // LOTE UX-1 (M10a): quinto acceso, cobrar fiados.
+    expect(textos).toEqual(['Nueva venta', 'Nueva compra', 'Nuevo gasto', 'Registrar arqueo', 'Cobrar fiados']);
 
     // Altura táctil mínima 44px (2.75rem) en cada botón
     for (const b of fila.findAll('button')) {
@@ -133,6 +134,9 @@ describe('DashboardView: accesos rápidos', () => {
     // El helper ir() navega a Caja y luego busca #ref-arqueo (400ms):
     // aquí solo se verifica la navegación; el ancla se cubre en CajaView
     expect(mockPush).toHaveBeenCalledWith({ name: 'caja', query: { abrir: 'arqueo' } });
+    await botones[4].trigger('click');
+    // LOTE UX-1 (M10a): el quinto acceso va a Fiados a cobrar.
+    expect(mockPush).toHaveBeenCalledWith({ name: 'fiados' });
     w.unmount();
   });
 });
