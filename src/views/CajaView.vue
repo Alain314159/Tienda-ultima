@@ -438,7 +438,12 @@
           <div class="nm">
             <span class="badge arch">{{ it.tipo }}</span> {{ it.titulo }}
           </div>
-          <div class="det">{{ it.fecha ? fmtFH(it.fecha) : '' }}{{ it.detalle ? ' · ' + it.detalle : '' }}</div>
+          <!-- H-M4: fecha inválida (fmtFH devuelve '') con marca visible
+               en vez de un hueco en blanco: el registro existe pero su
+               fecha no se pudo leer. -->
+          <div class="det">
+            {{ it.fecha ? fmtFH(it.fecha) || '⚠ fecha inválida' : '' }}{{ it.detalle ? ' · ' + it.detalle : '' }}
+          </div>
         </div>
         <div class="act-btns">
           <b :class="it.signo === '-' ? 'neg' : 'pos'">{{ it.signo }}{{ fmt(it.monto) }}</b>

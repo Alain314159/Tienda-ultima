@@ -5,7 +5,7 @@
  * Cada vista (ventas/compras/gastos) crea su propia instancia.
  */
 import { reactive, ref } from 'vue';
-import { fechaMs, enPeriodo } from '../utils/fecha';
+import { fechaMs, fechaValida, enPeriodo } from '../utils/fecha';
 import { useConfigStore } from '../stores/useConfigStore';
 import { useCierresStore } from '../stores/useCierresStore';
 import type { Cierre } from '../types';
@@ -57,8 +57,18 @@ export function useHistorial<T extends { id: string; fecha: string }>(getItems: 
     const cerradosMap: Record<string, { cierre: Cierre; items: T[] }> = {};
     const cerrados: { cierre: Cierre; items: T[] }[] = [];
     const sinCierre: T[] = [];
+    // H-M4: registros con fecha inválida, aparte y con marca visible.
+    // `fechaMs` los convierte en 0 (época) y antes caían en «Anteriores
+    // al primer cierre» mezclados con el histórico real, sin señalarse.
+    // Van a su propio grupo (id '__fecha-invalida__'), que las vistas
+    // muestran con el badge «⚠ Revisar» en vez de «CERRADO».
+    const fechaInvalida: T[] = [];
 
     for (const it of items) {
+      if (!fechaValida(it[keyFecha])) {
+        fechaInvalida.push(it);
+        continue;
+      }
       const f = fechaMs(it[keyFecha]);
       if (enPeriodo(f, ini)) {
         actual.push(it);
@@ -92,6 +102,18 @@ export function useHistorial<T extends { id: string; fecha: string }>(getItems: 
         ganancia: 0,
       };
       cerrados.push({ cierre: cierreAntiguos, items: sinCierre });
+    }
+    if (fechaInvalida.length) {
+      // H-M4: el grupo va al final (fechaCierre vacía → 0 al ordenar) y
+      // su título dice qué son: registros cuya fecha no se pudo leer y
+      // que hay que revisar, no historia contable.
+      const cierreInvalidos: Cierre = {
+        id: '__fecha-invalida__',
+        periodo: '⚠ Fechas inválidas (revisar)',
+        fechaCierre: '',
+        ganancia: 0,
+      };
+      cerrados.push({ cierre: cierreInvalidos, items: fechaInvalida });
     }
     cerrados.sort((a, b) => {
       const fa = a.cierre.fechaCierre ? fechaMs(a.cierre.fechaCierre) : 0;

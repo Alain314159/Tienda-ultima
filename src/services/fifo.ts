@@ -18,6 +18,17 @@ export interface ResultadoFIFO {
  * Calcula el costo FIFO para una cantidad de producto.
  */
 export function calcFIFO(productoId: string, cantidad: number, lotes: Lote[]): ResultadoFIFO {
+  // H-M1: cantidad <= 0 o no finita es un error, no un éxito silencioso.
+  // Antes, con cantidad 0, `costoTotal / n(cantidad)` era 0/0 = NaN y `m()`
+  // lo saturaba a 0, devolviendo `{ costoTotal: 0, lotesUsados: [], error: null }`
+  // como si el cálculo hubiera ido bien. Los llamadores ya validan antes
+  // (useCobro, MermaAjuste), así que esto es defensa en profundidad: que
+  // ningún camino futuro trate «cero unidades» como una venta válida.
+  const cant = n(cantidad);
+  if (!Number.isFinite(cant) || cant <= 0) {
+    return { costoTotal: 0, costoUnitario: 0, lotesUsados: [], error: 'Cantidad inválida: debe ser mayor que 0' };
+  }
+
   // Filtrar lotes del producto con stock disponible
   const lotesDisponibles = lotes
     .filter((l) => l.productoId === productoId && n(l.cantidadInicial) - n(l.cantidadVendida) > 0)

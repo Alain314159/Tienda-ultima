@@ -26,7 +26,7 @@
          a11y-b13 al dispararse el banner con la BD vacía). El wrapper
          solo existe cuando algún aviso está visible. -->
     <div
-      v-if="alertaPerdidaDatos || errorCargaInicio.length > 0"
+      v-if="alertaPerdidaDatos || errorCargaInicio.length > 0 || falloSW || bdBloqueada || versionNuevaBD"
       role="region"
       aria-label="Avisos de datos"
       class="no-print"
@@ -34,7 +34,7 @@
       <!-- ALERTA DE PERDIDA DE DATOS -->
       <div
         v-if="alertaPerdidaDatos"
-        class="multi-tab-warn no-print"
+        class="multi-tab-warn aviso-claro no-print"
         style="background: rgb(239 68 68 / 15%); border: 1px solid var(--bad)"
       >
         <div style="flex: 1">
@@ -69,7 +69,7 @@
          éxito). Mientras esté visible, arqueo y cobro están bloqueados. -->
       <div
         v-if="errorCargaInicio.length > 0"
-        class="multi-tab-warn no-print"
+        class="multi-tab-warn aviso-claro no-print"
         role="alert"
         style="background: rgb(239 68 68 / 15%); border: 1px solid var(--bad)"
       >
@@ -87,6 +87,90 @@
               @click="reintentarCargaInicio"
             >
               {{ reintentandoCarga ? 'Reintentando…' : 'Reintentar' }}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- FALLO DE REGISTRO DEL SERVICE WORKER (H-P3) -->
+      <!-- Banner persistente NO descartable: sin SW la PWA web no abre sin
+         conexión. «Reintentar» recarga la app (el registro se reintenta
+         al arrancar). En flujo normal, arriba del todo: un banner fijo
+         abajo taparía botones (lección del fix E2E). -->
+      <div
+        v-if="falloSW"
+        class="multi-tab-warn aviso-claro no-print"
+        role="alert"
+        style="background: rgb(239 68 68 / 15%); border: 1px solid var(--bad)"
+      >
+        <div style="flex: 1">
+          <b style="color: var(--bad-txt)">⚠ El modo sin conexión no está disponible</b><br />
+          <span style="font-size: 0.75rem"
+            >El service worker no se pudo registrar: sin él, la app no abre sin internet. Revisa la conexión y
+            reintenta.</span
+          >
+          <div style="display: flex; gap: 0.4rem; margin-top: 0.5rem; flex-wrap: wrap">
+            <button
+              class="btn ok"
+              style="width: auto; margin: 0; padding: 0.4rem 0.7rem; font-size: 0.75rem"
+              @click="recargarApp"
+            >
+              Reintentar
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- BD BLOQUEADA POR OTRA PESTAÑA (H-P4) -->
+      <!-- Esta pestaña no pudo abrir la base de datos porque otra (con una
+         versión vieja) la tiene abierta. Descartable: la otra pestaña
+         también avisa que recargue. -->
+      <div
+        v-if="bdBloqueada"
+        class="multi-tab-warn aviso-claro no-print"
+        role="alert"
+        style="background: rgb(239 68 68 / 15%); border: 1px solid var(--bad)"
+      >
+        <div style="flex: 1">
+          <b style="color: var(--bad-txt)">⚠ Cierra la otra pestaña o ventana de Tienda Pro</b><br />
+          <span style="font-size: 0.75rem"
+            >Otra pestaña tiene la base de datos abierta y bloquea la actualización. Ciérrala y vuelve a
+            intentarlo.</span
+          >
+          <div style="display: flex; gap: 0.4rem; margin-top: 0.5rem; flex-wrap: wrap">
+            <button
+              class="btn ghost"
+              style="width: auto; margin: 0; padding: 0.4rem 0.7rem; font-size: 0.75rem"
+              @click="bdBloqueada = false"
+            >
+              Entendido
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- VERSIÓN NUEVA DE LA BD EN OTRA PESTAÑA (H-P4) -->
+      <!-- Esta pestaña tiene código viejo y otra pide subir la versión de
+         la base de datos. La conexión ya se cerró para no bloquear la
+         actualización; «Recargar» trae el código nuevo. -->
+      <div
+        v-if="versionNuevaBD"
+        class="multi-tab-warn aviso-claro no-print"
+        role="alert"
+        style="background: rgb(239 68 68 / 15%); border: 1px solid var(--bad)"
+      >
+        <div style="flex: 1">
+          <b style="color: var(--bad-txt)">⚠ Hay una versión nueva de Tienda Pro</b><br />
+          <span style="font-size: 0.75rem"
+            >Esta pestaña tiene una versión vieja. Recarga para usar la versión nueva.</span
+          >
+          <div style="display: flex; gap: 0.4rem; margin-top: 0.5rem; flex-wrap: wrap">
+            <button
+              class="btn ok"
+              style="width: auto; margin: 0; padding: 0.4rem 0.7rem; font-size: 0.75rem"
+              @click="recargarApp"
+            >
+              Recargar ahora
             </button>
           </div>
         </div>
@@ -400,6 +484,17 @@ const otraPestana = ref(false);
 const alertaPerdidaDatos = ref(false);
 const safeMode = ref(false);
 const hayUpdate = ref(false);
+/** H-P3: el service worker no se registró → sin offline (aviso persistente). */
+const falloSW = ref(false);
+/** H-P4: otra pestaña bloquea la apertura de la BD con la versión nueva. */
+const bdBloqueada = ref(false);
+/** H-P4: otra pestaña pidió subir la versión de la BD (esta tiene código viejo). */
+const versionNuevaBD = ref(false);
+
+/** Recarga la app (H-P3/H-P4): reintenta el registro del SW / trae el código nuevo. */
+function recargarApp() {
+  window.location.reload();
+}
 
 let _tabId: string | null = null;
 let _bc: BroadcastChannel | null = null;
@@ -636,11 +731,30 @@ function restaurarCarrito() {
           const prod = productosStore.productos.find((x) => x.id === it.productoId && !x.archivado);
           return !!prod && productosStore.stock(it.productoId) > 0;
         });
+        // H-M2: los ítems descartados (sin stock o producto archivado)
+        // antes se filtraban en silencio: el toast dice cuántos cayeron.
+        const descartados = parsed.length - validos.length;
         if (validos.length > 0) {
           ventasStore.carrito = validos;
-          toastMsg('Carrito restaurado (' + validos.length + ' item(s))');
+          toastMsg(
+            'Carrito restaurado (' +
+              validos.length +
+              ' ítem(s))' +
+              (descartados > 0
+                ? '; ' + descartados + ' ya no ' + (descartados === 1 ? 'tenía' : 'tenían') + ' stock'
+                : '')
+          );
         } else {
           localStorage.removeItem('carritoPro');
+          if (descartados > 0) {
+            toastMsg(
+              'Carrito no restaurado: ' +
+                descartados +
+                (descartados === 1 ? ' ítem ya no tenía' : ' ítems ya no tenían') +
+                ' stock',
+              TOAST.WARN
+            );
+          }
         }
       }
     }
@@ -836,6 +950,18 @@ async function inicializar() {
 const _onPwaUpdate = () => {
   hayUpdate.value = true;
 };
+/** H-P3: el registro del SW falló (main.ts) → aviso persistente de «sin offline». */
+const _onSwError = () => {
+  falloSW.value = true;
+};
+/** H-P4: otra pestaña bloquea la apertura de la BD (`db.on('blocked')`). */
+const _onDbBlocked = () => {
+  bdBloqueada.value = true;
+};
+/** H-P4: otra pestaña pidió subir la versión de la BD (`db.on('versionchange')`). */
+const _onDbVersionChange = () => {
+  versionNuevaBD.value = true;
+};
 const _onVisibility = () => {
   if (document.visibilityState === 'hidden') _flushPendientes();
   else if (document.visibilityState === 'visible') {
@@ -854,6 +980,9 @@ onMounted(() => {
   iniciarCapturaInstalacion();
 
   window.addEventListener('pwa:update', _onPwaUpdate);
+  window.addEventListener('pwa:sw-error', _onSwError);
+  window.addEventListener('db:blocked', _onDbBlocked);
+  window.addEventListener('db:versionchange', _onDbVersionChange);
   // Flush al cerrar/cambiar de visibilidad (evita perder carrito por debounce)
   window.addEventListener('beforeunload', _flushPendientes);
   window.addEventListener('pagehide', _flushPendientes);
@@ -862,6 +991,9 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   window.removeEventListener('pwa:update', _onPwaUpdate);
+  window.removeEventListener('pwa:sw-error', _onSwError);
+  window.removeEventListener('db:blocked', _onDbBlocked);
+  window.removeEventListener('db:versionchange', _onDbVersionChange);
   window.removeEventListener('beforeunload', _flushPendientes);
   window.removeEventListener('pagehide', _flushPendientes);
   document.removeEventListener('visibilitychange', _onVisibility);

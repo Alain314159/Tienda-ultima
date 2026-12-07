@@ -177,7 +177,10 @@ async function guardarGasto() {
   const categoria = v.data.categoria;
   const concepto = v.data.concepto;
   const monto = v.data.monto;
-  const fechaISO = f.fecha ? new Date(f.fecha + 'T12:00:00').toISOString() : new Date().toISOString();
+  // H-P1: un gasto con fecha futura se rechaza (un año tecleado mal,
+  // 2027 en vez de 2026, inflaba el período actual hasta que pasara esa
+  // fecha). Comparación de texto: 'YYYY-MM-DD' ordena cronológicamente.
+  if (f.fecha && f.fecha > hoyLocal()) return toastMsg('La fecha no puede ser futura', TOAST.BAD);
   if (guardandoGasto.value) return;
   guardandoGasto.value = true;
   // Ids del gasto y de su movCaja espejo (si lo tiene): los necesita la
@@ -187,6 +190,10 @@ async function guardarGasto() {
   let movIdAntes: string | null = null;
   let movIdDespues: string | null = null;
   try {
+    // H-P1: `fechaISO` se calcula DENTRO del try: una fecha inválida
+    // hacía `toISOString()` lanzar `RangeError` sin toast (antes del
+    // try, fuera del camino de error con aviso).
+    const fechaISO = f.fecha ? new Date(f.fecha + 'T12:00:00').toISOString() : new Date().toISOString();
     if (f.editId) {
       const o = gastosStore.gastos.find((x) => x.id === f.editId);
       if (!o) return;

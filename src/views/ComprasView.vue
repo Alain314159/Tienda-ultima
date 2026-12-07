@@ -202,7 +202,16 @@
         >
           <!-- P17 (LOTE UX-1): el grupo de registros sin cierre lleva su
                propio badge "Sin cierre", no "CERRADO". -->
-          <span class="badge arch">{{ g.cierre.id === '__antiguos__' ? 'Sin cierre' : 'CERRADO' }}</span>
+          <!-- H-M4: el grupo de fechas inválidas lleva su propio badge
+               «⚠ Revisar», no «CERRADO»: no es un período cerrado, son
+               registros cuya fecha no se pudo leer. -->
+          <span class="badge arch">{{
+            g.cierre.id === '__antiguos__'
+              ? 'Sin cierre'
+              : g.cierre.id === '__fecha-invalida__'
+                ? '⚠ Revisar'
+                : 'CERRADO'
+          }}</span>
           <span class="hist-titulo">{{ g.cierre.periodo }}</span>
           <span class="hist-count">{{ g.items.length }}</span>
           <span class="chev" :class="{ open: hist.abierto(g.cierre.id) }">

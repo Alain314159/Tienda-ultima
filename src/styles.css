@@ -2456,12 +2456,19 @@ html {
 }
 
 /* ===== MULTI-TAB ===== */
+/* H-P3/H-P4 (lote r4): los avisos van EN FLUJO NORMAL, arriba del todo,
+   no fijos abajo. Antes eran `position: fixed; bottom: 6rem`: con DOS
+   avisos a la vez (p. ej. pérdida de datos + error de carga) ya se
+   tapaban entre sí, y con los tres de este lote el botón del banner de
+   en medio quedaba sin clic posible (lo vio el E2E del lote r4: el clic
+   en «Entendido» nunca llegaba porque el banner de encima se llevaba el
+   evento). El mismo fijo tapaba «Ver libro diario» en Resúmenes (fix
+   E2E de B3). En flujo se apilan en vertical, cada uno clicable, y
+   ningún botón de la pantalla queda cubierto. Se ven al cargar (la
+   página arranca arriba); si el usuario baja, el indicador de sync
+   sigue diciendo que hay un error. */
 .multi-tab-warn {
-  position: fixed;
-  bottom: 6rem;
-  left: 0.6rem;
-  right: 0.6rem;
-  z-index: 125;
+  margin: 0.6rem 0.6rem 0;
   background: linear-gradient(135deg, #dc2626 0%, #991b1b 100%);
   color: #fff;
   padding: 0.7rem 0.9rem;
@@ -2476,6 +2483,23 @@ html {
 .multi-tab-warn .btn.ghost {
   border-color: rgba(255, 255, 255, 0.5);
   color: #fff;
+}
+
+/* Variante CLARA (lote r4): los avisos de la región «Avisos de datos»
+   llevan fondo rosa pálido en línea (`rgba(239, 68, 68, 0.15)`), no el
+   degradado rojo de la clase: con el texto blanco heredado el contraste
+   era 1.32 (ilegible en tema claro; el `fixed` anterior solo lo
+   escondía de axe). En claro el texto es el del tema (`--txt`, oscuro
+   en claro) y el `<b>` sigue en `--bad-txt` (rojo oscuro legible sobre
+   el rosa); el botón fantasma también va oscuro. En tema oscuro el
+   fondo en línea cae sobre fondo oscuro y el texto claro sigue
+   contrastando. */
+.multi-tab-warn.aviso-claro {
+  color: var(--txt);
+}
+.multi-tab-warn.aviso-claro .btn.ghost {
+  color: var(--txt);
+  border-color: var(--brd);
 }
 
 /* ===== CARRITO: LAYOUT FINAL ===== */

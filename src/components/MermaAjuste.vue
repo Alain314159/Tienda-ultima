@@ -95,6 +95,7 @@ import { useUIStore } from '../stores/useUIStore';
 import { recargarStores, recargarStoresRefs } from '../stores/recarga';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
+import { Log } from '../services/logger';
 
 defineOptions({ name: 'MermaAjuste' });
 
@@ -267,8 +268,10 @@ async function registrarAjusteEnBD() {
         await aplicarLotesEnBD(res.lotesUsados, 1);
       })
       .catch(async (e) => {
-        // La BD revirtió: resincronizar por si el store quedó desfasado
-        await recargarStores('lotes').catch(() => {});
+        // La BD revirtió: resincronizar por si el store quedó desfasado.
+        // H-P5: el `.catch(() => {})` mudo no dejaba rastro en el log
+        // persistido si la resincronización fallaba tras un ajuste fallido.
+        await recargarStores('lotes').catch((err) => Log.warn('merma: resync de lotes tras fallo', err));
         throw e;
       });
     // H-E3 (lote r2): best-effort — la merma YA está guardada y el stock

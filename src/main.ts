@@ -215,12 +215,31 @@ if (!Capacitor.isNativePlatform() && 'serviceWorker' in navigator) {
           console.log('✅ PWA lista para uso offline');
         },
         onRegisteredSW(url: string, reg: ServiceWorkerRegistration | undefined) {
-          if (reg) setInterval(() => reg.update().catch(() => {}), 60 * 60 * 1000);
+          // El update horario es best-effort: si falla, el SW instalado
+          // sigue dando offline; solo queda constancia en Log (H-P3: el
+          // aviso persistente es solo para el FALLO DE REGISTRO, que sí
+          // deja sin offline).
+          if (reg)
+            setInterval(
+              () =>
+                reg.update().catch((e) => {
+                  Log.warn('SW: actualización periódica falló (el offline sigue con el SW instalado)', e);
+                }),
+              60 * 60 * 1000
+            );
         },
         onRegisterError(err: unknown) {
-          console.error('❌ SW fallo:', err);
+          // H-P3: antes solo `console.error` y el usuario no se enteraba
+          // de que no hay offline — justo el caso crítico en Cuba. Aviso
+          // persistente en App.vue (evento `pwa:sw-error`) + Log.
+          Log.error('SW: registro falló (modo sin conexión no disponible)', err);
+          window.dispatchEvent(new CustomEvent('pwa:sw-error'));
         },
       });
     })
-    .catch((err) => console.warn('PWA register fallo:', err));
+    .catch((err) => {
+      // Sin `virtual:pwa-register` no hay SW: mismo aviso que onRegisterError.
+      Log.error('SW: registro falló (modo sin conexión no disponible)', err);
+      window.dispatchEvent(new CustomEvent('pwa:sw-error'));
+    });
 }
