@@ -373,7 +373,6 @@ const sec = 'inventario';
 // es un no-op; existe para que la vista no dependa del orden de carga.
 onMounted(() => {
   void Promise.all([productosStore.asegurarProductos(), lotesStore.asegurarLotes()]);
-  consumirPrefillCrearProducto();
 });
 const mutColor = computed(() => (configStore.tema === 'dark' ? '#94a3b8' : '#6b7280'));
 

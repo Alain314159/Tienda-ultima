@@ -125,7 +125,7 @@
         <div v-for="(it, i) in ventasStore.carrito" :key="i" class="cart-item">
           <div class="cart-top">
             <div class="nm">{{ it.nombre }} <span v-if="it.ventaRapida" class="badge arch">Rápida</span></div>
-            <button class="del-btn" @click="quitarDelCarrito(i, it)" @click.stop aria-label="Quitar">
+            <button class="del-btn" @click="quitarDelCarrito(i)" @click.stop aria-label="Quitar">
               <icon name="x" :size="14" color="#fff"></icon>
             </button>
           </div>
@@ -707,7 +707,6 @@ import { TOAST, METODOS_PAGO_VENTA_UI } from '../constants';
 import { toastMsg } from '../utils/toast';
 import { mensajeErrorClaro } from '../utils/errorClaro';
 import { fechaEnPeriodoCerrado } from '../utils/periodo';
-import { ir } from '../utils/navegacion';
 import type { Venta } from '../types';
 import { teclaActiva } from '../utils/teclado';
 
@@ -775,18 +774,6 @@ const histMostrarMas = () => hist.mostrarMasGrupo('actual');
 const histToggle = (id: string) => hist.toggle(id);
 const histAbierto = (id: string) => hist.abierto(id);
 
-// ===== E19: CREAR PRODUCTO DESDE UNA BÚSQUEDA SIN RESULTADOS =====
-// Mínimo 2 caracteres, como la búsqueda global; en modo empleado no se
-// puede crear productos (la ruta de inventario está bloqueada).
-const puedeCrearDesdeBusqueda = computed(() => !cfg.modoEmpleado && (ventasStore.busqVenta || '').trim().length >= 2);
-
-function crearProductoDesdeBusqueda() {
-  const nombre = (ventasStore.busqVenta || '').trim();
-  if (nombre.length < 2) return;
-  productosStore.pedirCrearProducto(nombre);
-  ir(router, 'inventario');
-}
-
 // ===== VENTA RÁPIDA (#9) =====
 const ventaRapidaAbierta = ref(false);
 const ventaRapidaForm = ref({ nombre: '', precio: '', costo: '' });
@@ -807,15 +794,6 @@ function agregarVentaRapida() {
 
 // ===== CARRITO =====
 const buscadorVentaRef = ref<HTMLInputElement | null>(null);
-
-// E19: sin router (tests que montan la vista suelta) el botón de crear
-// no navega; el patrón es el mismo try/catch que CajaView (?abrir=).
-let router: ReturnType<typeof useRouter> | null = null;
-try {
-  router = useRouter();
-} catch {
-  router = null;
-}
 
 /**
  * P20: productos que coinciden con la búsqueda pero NO tienen stock
