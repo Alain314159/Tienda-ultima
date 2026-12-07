@@ -15,6 +15,10 @@ import { assertFechaEnPeriodoActual } from '../utils/periodo';
 import { programarRegeneracionAsientos } from '../services/libroDiario';
 import { aplicarLotesEnBD, gananciaItem as gananciaItemFIFO } from '../services/fifo';
 import { estadoDevolucionDe } from '../services/devoluciones';
+import {
+  ventasDeEmpleado as filtrarVentasPorVendedor,
+  ventasDelDiaDe as filtrarVentasDelDia,
+} from '../services/modoEmpleado';
 import { recargarStores } from './recarga';
 import { useLotesStore } from './useLotesStore';
 import { useProductosStore } from './useProductosStore';
@@ -222,15 +226,34 @@ export const useVentasStore = defineStore('ventas', () => {
   });
 
   /**
+   * Ventas de un empleado (Lote A6): las suyas, sin anuladas. Las
+   * ventas viejas sin `vendedor` cuentan como del jefe (D10). Es lo que
+   * alimenta «mis ventas del día» y los informes por empleado (A9).
+   */
+  function ventasDeEmpleado(empleadoId: string): Venta[] {
+    return filtrarVentasPorVendedor(ventas.value, empleadoId);
+  }
+
+  /**
+   * «Mis ventas del día» de un empleado (Lote A6): las suyas con fecha
+   * local = hoy (o el día que se pase). Sin ventas de otros ni totales
+   * de la tienda: es lo único que el empleado ve de su día.
+   */
+  function ventasDelDiaDeEmpleado(empleadoId: string, hoy?: string): Venta[] {
+    return filtrarVentasDelDia(ventas.value, empleadoId, hoy);
+  }
+
+  /**
    * Reporte simple de anulaciones por período (#6, lote N1): cuántas
    * ventas se anularon entre `desde` y `hasta` (YYYY-MM-DD, ambos
    * incluidos), cuánto dinero se revirtió y el desglose por motivo.
    * La fecha que manda es la de anulación (la de la venta si es una
    * anulada vieja sin fechaAnulacion). Las anuladas sin motivo
    * (anteriores a esta oleada) se agrupan como «Sin motivo».
-   * Por empleado: NO disponible — la venta no guarda quién vendió
-   * (los turnos están desactivados); cuando el sistema de cuentas lo
-   * guarde, aquí se añade el desglose.
+   * Por empleado: desde el Lote A6 la venta SÍ guarda quién vendió
+   * (`vendedor`, id del empleado; ausencia = jefe, D10): el desglose
+   * por empleado se hace con `ventasDeEmpleado` (los turnos siguen
+   * desactivados; el vendedor es de permisos, no de turno).
    */
   function reporteAnulaciones(desde: string, hasta: string): ReporteAnulaciones {
     const anuladas = ventas.value.filter((v) => {
@@ -654,6 +677,8 @@ export const useVentasStore = defineStore('ventas', () => {
     listaVenta,
     ventasOrdenadas,
     ventasFiltradas,
+    ventasDeEmpleado,
+    ventasDelDiaDeEmpleado,
     masVendidos,
     reporteAnulaciones,
     esPorPeso,

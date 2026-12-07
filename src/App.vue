@@ -197,11 +197,18 @@
 
     <!-- MODO EMPLEADO: solo se puede vender. Solo el dueño sale, con su PIN.
          El guard del router bloquea las demás rutas; aquí solo se avisa y
-         se ofrece la salida. -->
-    <div v-if="cfg.modoEmpleado" class="safe-mode-banner no-print">
+         se ofrece la salida. En sesión de empleado identificado (A6) la
+         salida cierra SU sesión, sin PIN del jefe: es su propia sesión. -->
+    <div v-if="modoEmpleadoEfectivo" class="safe-mode-banner no-print">
       <div style="flex: 1">
-        <b>Modo empleado — Solo ventas</b><br />
-        <span style="font-size: 0.75rem">El resto de la app está bloqueado. Solo el dueño puede salir con su PIN.</span>
+        <b>{{ cfg.modoEmpleado ? 'Modo empleado — Solo ventas' : 'Sesión de empleado — Solo ventas' }}</b><br />
+        <span v-if="cfg.modoEmpleado" style="font-size: 0.75rem"
+          >El resto de la app está bloqueado. Solo el dueño puede salir con su PIN.</span
+        >
+        <span v-else style="font-size: 0.75rem"
+          >Vendiendo como {{ empleadoStore.empleadoActivo?.nombre ?? 'empleado' }}. El resto de la app está
+          bloqueado.</span
+        >
       </div>
       <button
         class="btn ghost"
@@ -251,7 +258,7 @@
       </div>
       <div class="hacts">
         <button
-          v-if="configStore.busquedaGlobalActiva !== false && !cfg.modoEmpleado"
+          v-if="configStore.busquedaGlobalActiva !== false && !modoEmpleadoEfectivo"
           class="h-btn"
           @click="ui.busquedaGlobalAbierta = true"
           aria-label="Buscar"
@@ -263,7 +270,7 @@
           <icon :name="configStore.tema === 'dark' ? 'sun' : 'moon'" :size="18" color="#fff"></icon>
           <span>{{ configStore.tema === 'dark' ? 'Claro' : 'Oscuro' }}</span>
         </button>
-        <button v-if="!cfg.modoEmpleado" class="h-btn" @click="ui.ajustesAbierto = true" aria-label="Ajustes">
+        <button v-if="!modoEmpleadoEfectivo" class="h-btn" @click="ui.ajustesAbierto = true" aria-label="Ajustes">
           <icon name="settings" :size="18" color="#fff"></icon>
           <span>Ajustes</span>
         </button>
@@ -286,7 +293,7 @@
       :sec="sec"
       :mas-activo="ui.masAbierto"
       :anomalias-criticas="anomaliasCriticas"
-      :modo-empleado="cfg.modoEmpleado"
+      :modo-empleado="modoEmpleadoEfectivo"
       @ir="ir"
       @toggle-mas="ui.masAbierto = !ui.masAbierto"
     />
@@ -441,6 +448,8 @@ import { useInsightsStore } from './stores/useInsightsStore';
 import { useBackupStore } from './stores/useBackupStore';
 import { useNotificacionesStore } from './stores/useNotificacionesStore';
 import { useNubeStore } from './stores/useNubeStore';
+import { useEmpleadoStore } from './stores/useEmpleadoStore';
+import { esModoEmpleadoActivo } from './services/modoEmpleado';
 import { cargarInicioStores } from './stores/recarga';
 import { errorCargaInicio } from './stores/cargaInicio';
 import { useGestos } from './composables/useGestos';
@@ -474,7 +483,21 @@ const nube = useNubeStore();
 const { avisarSiPocoEspacio } = useStorageInfo();
 
 const cfg = configStore.cfg;
-const sec = computed(() => String(router.currentRoute.value.name || 'dashboard'));
+// Lote A6: la sub-ruta de abonos del empleado es Ventas a efectos de
+// navegación (el botón Ventas queda activo en `ventas/abonos`).
+const sec = computed(() => {
+  const nombre = String(router.currentRoute.value.name || 'dashboard');
+  return nombre === 'ventas-abonos' ? 'ventas' : nombre;
+});
+/**
+ * Modo empleado EFECTIVO (Lote A6): el interruptor legado (sin
+ * identidad) O una sesión de empleado identificado (A5). El jefe solo
+ * (sin empleados, sin sesión) nunca lo ve activo: sin sesión no hay
+ * pantallas de empleado ni le piden equipo. Es lo que oculta el resto
+ * de la app (búsqueda, Ajustes, BottomNav) y muestra el banner.
+ */
+const empleadoStore = useEmpleadoStore();
+const modoEmpleadoEfectivo = computed(() => esModoEmpleadoActivo(cfg.modoEmpleado, empleadoStore.haySesionEmpleado));
 const anomaliasCriticas = computed(() => insights.recomendacionesUrgentes);
 
 // ===== ESTADO DEL SHELL =====
@@ -527,29 +550,55 @@ function toggleTema() {
 }
 
 // ===== MODO EMPLEADO =====
-/** Salir del modo empleado: solo el dueño, con su PIN. */
+/**
+ * Salir del modo empleado. Sesión de empleado identificado (Lote A6):
+ * cierra SU sesión, sin PIN del jefe (es su propia sesión; la salida
+ * con PIN del jefe sigue siendo solo para el modo legado).
+ */
 function salirModoEmpleado() {
+  if (empleadoStore.haySesionEmpleado && !cfg.modoEmpleado) {
+    empleadoStore.cerrarSesion();
+    toastMsg('Sesión de empleado cerrada', TOAST.OK);
+    return;
+  }
   ui.pedirPin(() => {
     configStore.actualizarCfg({ modoEmpleado: false });
     toastMsg('Modo empleado desactivado', TOAST.OK);
   });
 }
 
-// Al activar el modo empleado: cerrar todos los paneles (Ajustes, Más,
-// cuenta, sync, respaldos, estado, búsqueda) y llevar a Ventas. El guard
-// del router bloquea el resto de rutas; esto deja la pantalla limpia.
+/**
+ * Al entrar en modo empleado: cerrar todos los paneles (Ajustes, Más,
+ * cuenta, sync, respaldos, estado, búsqueda) y llevar a Ventas. El guard
+ * del router bloquea el resto de rutas; esto deja la pantalla limpia.
+ */
+function alEntrarModoEmpleado() {
+  ui.ajustesAbierto = false;
+  ui.masAbierto = false;
+  ui.cuentaAbierta = false;
+  ui.syncAbierto = false;
+  ui.backupPanelAbierto = false;
+  ui.statusPanelAbierto = false;
+  ui.busquedaGlobalAbierta = false;
+  if (router.currentRoute.value.name !== 'ventas') router.push({ name: 'ventas' });
+}
+
 watch(
   () => cfg.modoEmpleado,
   (v) => {
     if (!v) return;
-    ui.ajustesAbierto = false;
-    ui.masAbierto = false;
-    ui.cuentaAbierta = false;
-    ui.syncAbierto = false;
-    ui.backupPanelAbierto = false;
-    ui.statusPanelAbierto = false;
-    ui.busquedaGlobalAbierta = false;
-    if (router.currentRoute.value.name !== 'ventas') router.push({ name: 'ventas' });
+    alEntrarModoEmpleado();
+  }
+);
+
+// Lote A6: al entrar el empleado con su usuario y contraseña (A5) la
+// app también se cierra a Ventas: su sesión es modo empleado aunque el
+// interruptor legado siga apagado.
+watch(
+  () => empleadoStore.haySesionEmpleado,
+  (v) => {
+    if (!v) return;
+    alEntrarModoEmpleado();
   }
 );
 

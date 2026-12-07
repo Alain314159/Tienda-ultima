@@ -8,7 +8,9 @@ import { n, m } from '../utils/numero';
 import { fmt } from '../utils/formato';
 import { mensajeErrorClaro } from '../utils/errorClaro';
 import { P, genId } from '../utils/id';
-import { db } from '../db';
+import { db, seguimiento } from '../db';
+import { firmaVenta } from '../services/modoEmpleado';
+import { useEmpleadoStore } from '../stores/useEmpleadoStore';
 import { aplicarLotesEnBD } from '../services/fifo';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
@@ -373,6 +375,17 @@ export function useCobro() {
         return;
       }
 
+      // Lote A6: cada venta lleva quién la cobró y desde qué teléfono.
+      // El empleado identificado estampa su id (`vendedor`) y el
+      // dispositivo; el jefe no estampa vendedor (ausencia = jefe, D10)
+      // pero SÍ el dispositivo (sin él la cola de sync no sabría qué
+      // ventas son de este teléfono en la primera subida). La firma se
+      // decide ANTES de la transacción: dentro no se lee ningún store.
+      const empleadoStore = useEmpleadoStore();
+      const firma = firmaVenta(
+        empleadoStore.haySesionEmpleado ? empleadoStore.empleadoActivo : null,
+        seguimiento.idDispositivo
+      );
       const venta = {
         id: ventaId,
         fecha: new Date().toISOString(),
@@ -381,6 +394,7 @@ export function useCobro() {
         ganancia: gan,
         anulada: false,
         metodoPago: cobroModal.metodoPago,
+        ...firma,
       };
 
       // Venta fiada: el fiado nace en la MISMA transacción que la venta
