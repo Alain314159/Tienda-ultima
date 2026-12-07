@@ -21,10 +21,17 @@ import { P } from '../utils/id';
 import { Log } from '../services/logger';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
-import { clienteNubeDe, haySesionNubeGuardada, restaurarSesionNube, sincronizarNube, supabase } from '../sync/nube';
+import {
+  clienteNubeDe,
+  entrarConCorreo as entrarConCorreoNube,
+  haySesionNubeGuardada,
+  restaurarSesionNube,
+  sincronizarNube,
+  supabase,
+} from '../sync/nube';
 import { hayConectividadReal } from '../sync/conectividad';
 import { medirDesfaseReloj, avisoDesfaseReloj } from '../sync/reloj';
-import type { ClienteNube } from '../sync/nube';
+import type { ClienteNube, SesionNube } from '../sync/nube';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { recargarTodoStores } from './recarga';
 
@@ -55,6 +62,15 @@ export const INTERVALO_FONDO_FALLO_MS = 5 * 60 * 1000;
 export const CLAVE_SYNC_PAUSADA = 'syncPausada';
 
 /**
+ * Elección «Crear mi tienda / Unirme a una tienda» (D11, Lote A2): la
+ * cuenta no es la tienda. La creación y la unión en sí son de A4/A5; aquí
+ * solo vive la elección, persistida en db.config para que sobreviva a
+ * recargas. Se borra al cerrar sesión (la siguiente cuenta elige de nuevo).
+ */
+export type EleccionTienda = 'crear' | 'unirme';
+export const CLAVE_ELECCION_TIENDA = 'eleccionTienda';
+
+/**
  * Ventana anti-duplicado de vueltas de fondo (P1-B): una vuelta que acaba
  * de correr (por temporizador, por regreso a primer plano o por reanudar)
  * no se repite hasta pasados estos 10 s.
@@ -65,6 +81,8 @@ export const useNubeStore = defineStore('nube', () => {
   const sesionCorreo = ref<string | null>(null);
   /** La sesión no se pudo comprobar (sin red): no es «sin sesión», se reintenta. */
   const sesionPendiente = ref(false);
+  /** Elección «Crear mi tienda / Unirme a una tienda» (D11) con la sesión actual. */
+  const eleccionTienda = ref<EleccionTienda | null>(null);
   const sincronizando = ref(false);
   const ultimaSync = ref<string | null>(null);
   const ultimoError = ref<string | null>(null);
@@ -107,8 +125,21 @@ export const useNubeStore = defineStore('nube', () => {
       if (rec && typeof rec.value === 'string') ultimaSync.value = rec.value;
       const pausa = await db.config.get(CLAVE_SYNC_PAUSADA);
       syncPausada.value = pausa?.value === true;
+      const eleccion = await db.config.get(CLAVE_ELECCION_TIENDA);
+      eleccionTienda.value = eleccion?.value === 'crear' || eleccion?.value === 'unirme' ? eleccion.value : null;
     } catch (e) {
       Log.warn('nube: no se pudo leer la última sync guardada', e);
+    }
+  }
+
+  /** Guarda la elección «Crear mi tienda / Unirme a una tienda» (D11). */
+  async function elegirTienda(opcion: EleccionTienda | null): Promise<void> {
+    eleccionTienda.value = opcion;
+    try {
+      if (opcion) await P(db.config, { key: CLAVE_ELECCION_TIENDA, value: opcion });
+      else await db.config.delete(CLAVE_ELECCION_TIENDA);
+    } catch (e) {
+      Log.warn('nube: no se pudo guardar la elección de tienda', e);
     }
   }
 
@@ -136,6 +167,23 @@ export const useNubeStore = defineStore('nube', () => {
   function setSesion(correo: string | null) {
     sesionCorreo.value = correo;
     if (correo) sesionPendiente.value = false;
+    else {
+      // Sin sesión no hay elección de tienda: la siguiente cuenta elige
+      // de nuevo (la elección pertenece a la cuenta, no al teléfono).
+      eleccionTienda.value = null;
+      void db.config.delete(CLAVE_ELECCION_TIENDA).catch(() => undefined);
+    }
+  }
+
+  /**
+   * Entra con correo y contraseña (Lote A2): la misma `sesionCorreo` que
+   * usa Google — una sola sesión, no dos. El error ya viene en español
+   * desde `entrarConCorreo` y lo muestra quien llama.
+   */
+  async function entrarConCorreo(correo: string, clave: string, clienteSupabase?: SupabaseClient): Promise<SesionNube> {
+    const sesion = await entrarConCorreoNube(correo, clave, clienteSupabase);
+    setSesion(sesion.correo);
+    return sesion;
   }
 
   function marcarInicio() {
@@ -187,7 +235,7 @@ export const useNubeStore = defineStore('nube', () => {
     if (resultado.error === 'invalida') {
       setSesion(null);
       sesionPendiente.value = false;
-      toastMsg('Tu sesión de Google caducó. Vuelve a entrar desde «Nube y cuenta».', TOAST.WARN);
+      toastMsg('Tu sesión caducó. Vuelve a entrar desde «Nube y cuenta».', TOAST.WARN);
       return 'invalida';
     }
     if (resultado.error === 'transitorio') {
@@ -401,6 +449,9 @@ export const useNubeStore = defineStore('nube', () => {
   return {
     sesionCorreo,
     sesionPendiente,
+    eleccionTienda,
+    elegirTienda,
+    entrarConCorreo,
     sincronizando,
     ultimaSync,
     ultimoError,

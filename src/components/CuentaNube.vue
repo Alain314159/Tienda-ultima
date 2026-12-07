@@ -1,6 +1,8 @@
 <script setup lang="ts">
 /**
- * Nube y cuenta: entrar con Google, ver el estado y forzar la sincronización.
+ * Nube y cuenta: entrar con correo y clave o con Google, ver el estado y
+ * forzar la sincronización. Sin auto-registro (Corrección 1): la cuenta la
+ * crea el jefe; aquí solo se entra con una cuenta que ya existe.
  *
  * La sync automática ya no vive aquí (3.1): el temporizador de fondo está en
  * useNubeStore y lo arranca App.vue, así que sincroniza aunque el panel esté
@@ -43,6 +45,9 @@ const ui = useUIStore();
 const sesion = computed(() => (nube.sesionCorreo ? { correo: nube.sesionCorreo } : null));
 const ocupado = ref(false);
 const aviso = ref('');
+/** Entrada por correo (Lote A2): la clave se borra de la memoria al entrar. */
+const correo = ref('');
+const clave = ref('');
 const resumen = computed(() => nube.ultimoResumen);
 const confirmandoSalida = ref(false);
 const ultima = computed(() => (nube.ultimaSync ? new Date(nube.ultimaSync) : null));
@@ -136,6 +141,34 @@ async function entrar(): Promise<void> {
   } finally {
     ocupado.value = false;
   }
+}
+
+/**
+ * Entrada con correo y clave (Lote A2). El error ya viene en español
+ * desde `entrarConCorreo` (correo/clave incorrectos, sin internet).
+ * Sin auto-registro: si no hay cuenta, la crea el jefe (ver el texto
+ * bajo el formulario). Al entrar, la clave se borra del formulario.
+ */
+async function entrarCorreo(): Promise<void> {
+  if (ocupado.value) return;
+  ocupado.value = true;
+  aviso.value = '';
+  try {
+    await nube.entrarConCorreo(correo.value, clave.value);
+    clave.value = '';
+    toastMsg('Sesión iniciada con correo');
+    void nube.sincronizarAhora({ origen: 'manual' });
+  } catch (e) {
+    aviso.value = e instanceof Error ? e.message : 'No se pudo entrar. Inténtalo de nuevo.';
+    Log.error('CuentaNube: entrar con correo falló', e);
+  } finally {
+    ocupado.value = false;
+  }
+}
+
+/** Elección «Crear mi tienda / Unirme a una tienda» (D11): vive en el store. */
+async function elegirTienda(opcion: 'crear' | 'unirme' | null): Promise<void> {
+  await nube.elegirTienda(opcion);
 }
 
 /** Primer toque a «Cerrar sesión»: abre la confirmación. El PIN se pide al elegir borrar los datos, que es lo destructivo (1.10). */
@@ -234,10 +267,30 @@ onBeforeUnmount(() => {
 
         <template v-if="!sesion">
           <p class="nube-texto">
-            Entra con Google para guardar una copia en la nube y tener los mismos datos en todos tus teléfonos. Lo que
-            ya está en este teléfono no se pierde: se une con lo de la cuenta.
+            Entra con tu correo y tu clave para guardar una copia en la nube y tener los mismos datos en todos tus
+            teléfonos. Lo que ya está en este teléfono no se pierde: se une con lo de la cuenta.
           </p>
-          <button class="nube-boton" type="button" :disabled="ocupado" @click="entrar">Entrar con Google</button>
+          <label class="nube-campo">
+            Correo
+            <input v-model="correo" type="email" autocomplete="email" placeholder="tu-correo@ejemplo.com" />
+          </label>
+          <label class="nube-campo">
+            Clave
+            <input
+              v-model="clave"
+              type="password"
+              autocomplete="current-password"
+              placeholder="Tu clave"
+              @keyup.enter="entrarCorreo"
+            />
+          </label>
+          <button class="nube-boton" type="button" :disabled="ocupado" @click="entrarCorreo">Entrar con correo</button>
+          <p class="nube-texto">
+            ¿No tienes cuenta? La crea el jefe de tu tienda: pídele tu correo y tu clave. No hay registro desde la app.
+          </p>
+          <button class="nube-boton nube-secundario" type="button" :disabled="ocupado" @click="entrar">
+            Entrar con Google
+          </button>
         </template>
 
         <template v-else-if="!confirmandoSalida">
@@ -247,6 +300,36 @@ onBeforeUnmount(() => {
           <p class="nube-texto">La sincronización es automática. Última: {{ textoUltima }}.</p>
           <p v-if="resumen" class="nube-texto">{{ resumen }}</p>
           <p v-if="nube.avisoReloj" class="nube-aviso">{{ nube.avisoReloj }}</p>
+          <!-- D11: la cuenta no es la tienda. La creación y la unión se
+               completan en Equipo (Lotes A4/A5); aquí solo vive la elección. -->
+          <template v-if="!nube.eleccionTienda">
+            <p class="nube-texto"><strong>¿Qué quieres hacer con esta cuenta?</strong></p>
+            <button class="nube-boton" type="button" :disabled="ocupado" @click="elegirTienda('crear')">
+              Crear mi tienda
+            </button>
+            <button
+              class="nube-boton nube-secundario"
+              type="button"
+              :disabled="ocupado"
+              @click="elegirTienda('unirme')"
+            >
+              Unirme a una tienda
+            </button>
+            <p class="nube-texto">
+              «Crear mi tienda» te hace jefe de tu propia tienda; «Unirme a una tienda» es para entrar como empleado en
+              la tienda de tu jefe, con su invitación y su aprobación.
+            </p>
+          </template>
+          <template v-else>
+            <p class="nube-texto">
+              Elegiste:
+              <strong>{{ nube.eleccionTienda === 'crear' ? 'Crear mi tienda' : 'Unirme a una tienda' }}</strong>. La
+              creación y la unión se completan en Equipo, que llega en el próximo paso.
+            </p>
+            <button class="nube-boton nube-secundario" type="button" :disabled="ocupado" @click="elegirTienda(null)">
+              Cambiar elección
+            </button>
+          </template>
           <template v-if="nube.syncPausada">
             <p class="nube-aviso">
               La sincronización está en pausa desde que restauraste un respaldo: nada se sube ni se baja. Revisa los
@@ -373,6 +456,23 @@ onBeforeUnmount(() => {
   margin: 0;
   font-size: 0.95rem;
   line-height: 1.5;
+}
+
+.nube-campo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.nube-campo input {
+  padding: 10px 12px;
+  font-size: 1rem;
+  color: var(--txt);
+  background: var(--bg);
+  border: 1px solid var(--brd);
+  border-radius: var(--r-sm);
 }
 
 .nube-opcion {

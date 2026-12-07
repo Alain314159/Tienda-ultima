@@ -2,9 +2,11 @@
 
 > **Lector:** el dueño de la cuenta de Google (Alain) ·
 > **Tipo:** guía · **Versión de la app:** la vigente en `package.json` ·
-> **Última revisión:** 2026-11-28 · **Estado:** vigente
+> **Última revisión:** 2026-12-07 · **Estado:** vigente
 
 Es el único paso que no puedo hacer por ti, porque se hace dentro de tu cuenta de Google. Son unos 10 minutos. El resto (base de datos en la nube, pantallas de la app, sincronización automática) ya está hecho.
+
+> **Nota (2026-12-07): el acceso por correo y contraseña ya está habilitado** en el proyecto (proveedor Email activo, sin confirmación por correo). No hace falta ningún paso más para entrar con correo: la cuenta la crea el jefe de la tienda y se entra desde «Nube y cuenta» con el correo y la clave. Esta guía sigue siendo solo para Google.
 
 ## Lo que necesito de ti al final
 

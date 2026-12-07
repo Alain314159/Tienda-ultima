@@ -6,8 +6,9 @@
  * `(ts, dispositivo)`; una función SQL aplica allí la misma regla «gana la más
  * nueva», así que dos teléfonos que escribieron sin conexión acaban iguales.
  *
- * El acceso es con Google. En la app instalada se abre en el navegador del
- * teléfono y vuelve por un enlace profundo (`tiendapro://auth`).
+ * El acceso es con Google o con correo y contraseña. En la app instalada
+ * el acceso con Google se abre en el navegador del teléfono y vuelve por
+ * un enlace profundo (`tiendapro://auth`).
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { App as CapApp } from '@capacitor/app';
@@ -244,7 +245,11 @@ export function esErrorTransitorio(e: unknown): boolean {
   if (e instanceof TypeError) return true; // «Failed to fetch» y familia
   const o = (e ?? {}) as Record<string, unknown>;
   const status = typeof o.status === 'number' ? o.status : typeof o.code === 'number' ? o.code : undefined;
-  if (status !== undefined) return status >= 500;
+  // status 0 = sin respuesta HTTP (red caída, túnel/proxy roto): es un
+  // fallo de red, no un 4xx. Sin este caso, el `AuthRetryableFetchError`
+  // de supabase-js (status 0, «Failed to fetch») caía en el genérico y
+  // el login decía «No se pudo entrar» en vez de «Sin conexión».
+  if (status !== undefined) return status === 0 || status >= 500;
   return /network|fetch|timeout|timed out|temporal|econn|eai_again|503|502|504|500/i.test(mensajeDe(e));
 }
 
@@ -482,6 +487,61 @@ export async function googleListo(): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+/**
+ * El error de entrar con correo, ya en español. `invalid_credentials` es
+ * correo o clave incorrectos; un fallo de red es «sin internet»; el resto
+ * es un fallo genérico sin detalles técnicos (el original queda en el log
+ * de quien llama).
+ */
+export function mensajeErrorEntrarCorreo(e: unknown): string {
+  const o = (e ?? {}) as Record<string, unknown>;
+  const codigo = typeof o.code === 'string' ? o.code : typeof o.error_code === 'string' ? o.error_code : '';
+  if (codigo === 'invalid_credentials' || /invalid login credentials/i.test(mensajeDe(e))) {
+    return 'Correo o clave incorrectos. Revisa el correo y la clave e inténtalo de nuevo.';
+  }
+  if (esErrorTransitorio(e)) {
+    return 'Sin conexión a internet. Revisa la conexión e inténtalo de nuevo.';
+  }
+  return 'No se pudo entrar. Inténtalo de nuevo.';
+}
+
+/**
+ * Entra con correo y contraseña (Lote A2, Hito 4). La cuenta la crea el
+ * jefe (Corrección 1): NO hay auto-registro en la app; la llamada `signUp`
+ * corre en el teléfono del empleado al enlazar (Lote A5, D9). Aquí solo se
+ * entra con una cuenta que ya existe.
+ *
+ * Reutiliza el mismo cliente PKCE de `supabase()` y la misma sesión
+ * persistida (`tp-nube-sesion`) que el acceso con Google: una sola sesión,
+ * no dos. El proveedor Email ya está habilitado en el proyecto con la
+ * confirmación desactivada (A0), así que el login funciona sin más pasos.
+ * El `clienteSupabase` opcional es solo para las pruebas.
+ */
+export async function entrarConCorreo(
+  correo: string,
+  clave: string,
+  clienteSupabase?: SupabaseClient
+): Promise<SesionNube> {
+  const correoLimpio = correo.trim();
+  if (!correoLimpio || !clave) {
+    throw new Error('Escribe el correo y la clave.');
+  }
+  const s = clienteSupabase ?? (await supabase());
+  let resultado: Awaited<ReturnType<SupabaseClient['auth']['signInWithPassword']>>;
+  try {
+    resultado = await s.auth.signInWithPassword({ email: correoLimpio, password: clave });
+  } catch (e) {
+    Log.warn('nube: entrar con correo falló (red)', e);
+    throw new Error(mensajeErrorEntrarCorreo(e));
+  }
+  const { data, error } = resultado;
+  if (error) {
+    Log.warn('nube: entrar con correo falló', error.message);
+    throw new Error(mensajeErrorEntrarCorreo(error));
+  }
+  return { correo: data.session?.user?.email ?? data.user?.email ?? null };
 }
 
 /** Abre el acceso con Google en el navegador del teléfono; el regreso llega por `alVolverDeGoogle`. */
@@ -736,6 +796,11 @@ export async function borrarCarpetaRespaldos(): Promise<number> {
  * bajada) para que la próxima cuenta empiece desde cero y no se mezcle con
  * los datos locales de la anterior.
  *
+ * El `signOut` cierra la sesión sea de Google o de correo: ambas usan la
+ * misma sesión persistida (`tp-nube-sesion`), así que no hay nada que
+ * cerrar por separado para el correo. El `clienteSupabase` opcional es
+ * solo para las pruebas.
+ *
  * Con `borrarDatosLocales: true` además borra los datos locales de la
  * tienda: es lo que debe ofrecer la pantalla «Nube y cuenta» al salir
  * (con confirmación + PIN), porque si no la IndexedDB completa queda en el
@@ -748,9 +813,10 @@ export async function borrarCarpetaRespaldos(): Promise<number> {
  */
 export async function salirDeNube(
   ctx: ContextoSync,
-  opciones: { borrarDatosLocales?: boolean; borrarRespaldos?: boolean } = {}
+  opciones: { borrarDatosLocales?: boolean; borrarRespaldos?: boolean } = {},
+  clienteSupabase?: SupabaseClient
 ): Promise<void> {
-  const s = await supabase();
+  const s = clienteSupabase ?? (await supabase());
   const { error } = await s.auth.signOut();
   if (error) throw error;
   // La próxima cuenta que entre en este teléfono recibe todo lo suyo desde el principio.

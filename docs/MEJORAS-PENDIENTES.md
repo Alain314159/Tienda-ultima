@@ -471,6 +471,37 @@ versión completa y reinstala el APK.
     mismo sobre es mecánico, pero se dejó fuera de P2-C para no tocar el
     flujo de importación en esta oleada.
 
+### 1.12 Entrar con correo y contraseña (Hito 4, Lote A2)
+
+- **Dónde:** `src/sync/nube.ts` (`entrarConCorreo`), `src/stores/useNubeStore.ts`
+  (`entrarConCorreo`, `eleccionTienda`), `src/components/CuentaNube.vue`.
+- **Qué:** solo se podía entrar con Google; el proveedor Email estaba
+  deshabilitado y no había login por correo. El Hito 4 pedía además una UI
+  de «registrarse», descartada por decisión de Alain (Corrección 1): el
+  jefe crea las cuentas, no hay auto-registro.
+- **Esfuerzo:** mediano. **Impacto:** alto (es el camino para empleados sin cuenta de Google).
+- **Resolución (Lote A2, 2026-12-07):** proveedor Email habilitado en el
+  proyecto con la confirmación desactivada (A0, por API); `entrarConCorreo`
+  con `signInWithPassword` sobre el mismo cliente PKCE y la misma sesión
+  persistida (`tp-nube-sesion`) que Google — una sola sesión, no dos — y
+  errores ya en español (correo/clave incorrectos, sin internet).
+  `salirDeNube` cierra también la sesión de correo (mismo `signOut`).
+  «Nube y cuenta» tiene el formulario de correo y clave, sin ninguna vía
+  de registro, y la elección «Crear mi tienda / Unirme a una tienda»
+  (D11): la cuenta no es la tienda; la creación y la unión se completan
+  en Equipo (Lotes A4/A5). Tests en `tests/cuenta-correo.test.js` (23 tests:
+  login correcto, credenciales malas, sin internet, vacíos, salir cierra
+  la sesión de correo, store, formulario sin registro, elección D11).
+- **Fix al probar en el navegador (2026-12-07):** `esErrorTransitorio`
+  (`src/sync/nube.ts`) no trataba el `status: 0` (sin respuesta HTTP):
+  el `AuthRetryableFetchError` de supabase-js con la red caída caía en el
+  mensaje genérico «No se pudo entrar» en vez de «Sin conexión a
+  internet». Ahora `status: 0` cuenta como transitorio (también para el
+  reintento con backoff de la sync). Test que lo cubre en
+  `tests/cuenta-correo.test.js`.
+- **Pendiente:** verificar en teléfonos reales el login por correo de
+  punta a punta, junto con el resto del Hito 4 (Lote A13).
+
 ---
 
 ## 2. Vender y cobrar más rápido y sin errores
