@@ -1,5 +1,9 @@
 # Dependencias — regla de versionado y vigilancia
 
+> **Lector:** quien mantiene la app o su asistente de IA ·
+> **Tipo:** referencia · **Versión de la app:** la vigente en `package.json` ·
+> **Última revisión:** 2026-12-07 · **Estado:** vigente
+
 ## Regla de versionado (D-M2, lote B1, 2026-12-06)
 
 - **Runtime (dependencias de la app): versión exacta.** Sin `^`.

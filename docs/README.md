@@ -30,6 +30,7 @@ repartida en varios archivos; nunca en un solo documento.
 | --- | --- | --- |
 | [DESARROLLO.md](DESARROLLO.md) | Guía | Flujo de trabajo, estructura de carpetas, FIFO, CI/CD y nube. Las tablas viven en `MODELO-DATOS.md`, los scripts en `CONFIGURACION.md` y los tests en `PRUEBAS.md`. |
 | [CONFIGURACION.md](CONFIGURACION.md) | Referencia | Scripts de npm, variables de entorno, manifiesto PWA y Capacitor. |
+| [DEPENDENCIAS.md](DEPENDENCIAS.md) | Referencia | Regla de versionado (exactas en runtime, `^` en tooling), parches y vigilancia de dependencias (npm audit). |
 | [PRUEBAS.md](PRUEBAS.md) | Guía | Suites de tests, calidad y checklist manual de PWA. |
 | [ARQUITECTURA.md](ARQUITECTURA.md) | Explicación | Mapa general C4 (contexto y contenedores, diagramas Mermaid) y flujo de un dato de punta a punta. |
 | [MODELO-DATOS.md](MODELO-DATOS.md) | Referencia | **Canónico:** esquema IndexedDB por tabla (clave e índices), historial de migraciones v1–v12 y qué pasa si se borra la BD. |

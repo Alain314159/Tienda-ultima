@@ -32,7 +32,12 @@ const routes = [
   },
   { path: '/fiados', name: 'fiados', sensitive: false, component: () => import('../views/FiadosView.vue') },
   { path: '/clientes', name: 'clientes', sensitive: false, component: () => import('../views/ClientesView.vue') },
-  { path: '/clientes/:id', name: 'clientes-detalle', sensitive: false, component: () => import('../views/ClientesView.vue') },
+  {
+    path: '/clientes/:id',
+    name: 'clientes-detalle',
+    sensitive: false,
+    component: () => import('../views/ClientesView.vue'),
+  },
   { path: '/resumenes', name: 'resumenes', sensitive: false, component: () => import('../views/ResumenesView.vue') },
   { path: '/:pathMatch(.*)*', redirect: '/dashboard' },
 ];

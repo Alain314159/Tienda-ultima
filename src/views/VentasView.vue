@@ -1024,7 +1024,8 @@ const clientesCoincidentes = computed(() => {
 const nombreClienteFiadoNormalizado = computed(() => normalizarNombreCliente(busqCliente.value));
 /** ¿Se puede crear un deudor nuevo con lo escrito? Solo si no existe ya uno con ese nombre. */
 const puedeCrearClienteFiado = computed(
-  () => nombreClienteFiadoNormalizado.value !== '' && !clientesStore.clientePorNombre(nombreClienteFiadoNormalizado.value)
+  () =>
+    nombreClienteFiadoNormalizado.value !== '' && !clientesStore.clientePorNombre(nombreClienteFiadoNormalizado.value)
 );
 
 function elegirClienteFiado(id: string) {
