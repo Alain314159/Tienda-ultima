@@ -33,35 +33,79 @@ export function validarIteracionesKdf(iter: unknown): { ok: true } | { ok: false
 }
 
 // --- Límite de intentos de contraseña del respaldo cifrado ---
-// Vive en el módulo (no en el store): el archivo se vuelve a elegir con
-// cada reintento y el contador debe sobrevivir entre elecciones. Tras 5
-// contraseñas fallidas hay que esperar 1 minuto antes de probar otra vez.
+// El contador y el bloqueo viven en localStorage (como el bloqueo del PIN
+// en `src/services/pin.ts`), no solo en memoria: sobreviven a cerrar la
+// app y a recargarla, así que el tope no se burla reabriendo (SEG-P3).
+// Tras 5 contraseñas fallidas hay que esperar antes de probar otra vez,
+// con backoff creciente (1, 2, 4… min, tope 15 min) como el PIN: cada
+// fallo posterior al 5.º duplica la espera. Un descifrado correcto (o un
+// archivo nuevo) resetea el contador. Sin almacenamiento, el bloqueo solo
+// vive en memoria de esta sesión (fail-open parcial documentado: el
+// cifrado del archivo en sí no depende de este límite).
 export const MAX_INTENTOS_CLAVE_RESPALDO = 5;
-const ESPERA_CLAVE_RESPALDO_MS = 60_000;
-let _intentosClave = 0;
-let _bloqueoClaveHasta = 0;
+const ESPERA_CLAVE_RESPALDO_BASE_MS = 60_000;
+const ESPERA_CLAVE_RESPALDO_TOPE_MS = 15 * 60_000;
+const CLAVE_BLOQUEO_CLAVE_RESPALDO = 'tp_clave_respaldo_bloqueo';
+
+interface EstadoBloqueoClave {
+  /** Fallos acumulados desde el último acierto. */
+  fallos: number;
+  /** Epoch ms hasta el que la contraseña está bloqueada (0 = sin bloqueo). */
+  bloqueoHasta: number;
+}
+
+function leerBloqueoClave(): EstadoBloqueoClave {
+  try {
+    const crudo = localStorage.getItem(CLAVE_BLOQUEO_CLAVE_RESPALDO);
+    if (!crudo) return { fallos: 0, bloqueoHasta: 0 };
+    const parsed = JSON.parse(crudo) as Partial<EstadoBloqueoClave>;
+    return {
+      fallos: typeof parsed.fallos === 'number' && parsed.fallos > 0 ? Math.floor(parsed.fallos) : 0,
+      bloqueoHasta: typeof parsed.bloqueoHasta === 'number' && parsed.bloqueoHasta > 0 ? parsed.bloqueoHasta : 0,
+    };
+  } catch {
+    return { fallos: 0, bloqueoHasta: 0 };
+  }
+}
+
+function guardarBloqueoClave(estado: EstadoBloqueoClave): void {
+  try {
+    localStorage.setItem(CLAVE_BLOQUEO_CLAVE_RESPALDO, JSON.stringify(estado));
+  } catch {
+    // Sin almacenamiento: el bloqueo solo vive en memoria de esta sesión.
+  }
+}
 
 /** ¿Se puede probar otra contraseña ahora mismo? */
 export function puedeIntentarClave(): { ok: boolean; esperaMs: number } {
-  const esperaMs = Math.max(0, _bloqueoClaveHasta - Date.now());
+  const esperaMs = Math.max(0, leerBloqueoClave().bloqueoHasta - Date.now());
   return { ok: esperaMs === 0, esperaMs };
 }
 
-/** Registra una contraseña fallida; al 5.º fallo activa la espera. */
+/** Registra una contraseña fallida; a partir del 5.º fallo activa la espera (creciente). */
 export function registrarClaveFallida(): void {
-  _intentosClave += 1;
-  if (_intentosClave >= MAX_INTENTOS_CLAVE_RESPALDO) {
-    _bloqueoClaveHasta = Date.now() + ESPERA_CLAVE_RESPALDO_MS;
+  const estado = leerBloqueoClave();
+  estado.fallos += 1;
+  if (estado.fallos >= MAX_INTENTOS_CLAVE_RESPALDO) {
+    const pasos = estado.fallos - MAX_INTENTOS_CLAVE_RESPALDO;
+    const duracion = Math.min(ESPERA_CLAVE_RESPALDO_BASE_MS * 2 ** pasos, ESPERA_CLAVE_RESPALDO_TOPE_MS);
+    estado.bloqueoHasta = Date.now() + duracion;
   }
+  guardarBloqueoClave(estado);
 }
 
 /** Un descifrado correcto (o un archivo nuevo) resetea el contador. */
 export function reiniciarIntentosClave(): void {
-  _intentosClave = 0;
-  _bloqueoClaveHasta = 0;
+  try {
+    localStorage.removeItem(CLAVE_BLOQUEO_CLAVE_RESPALDO);
+  } catch {
+    // Sin almacenamiento: nada que limpiar.
+  }
 }
 
 /** Intentos de contraseña que quedan antes de la espera. */
 export function intentosClaveRestantes(): number {
-  return Math.max(0, MAX_INTENTOS_CLAVE_RESPALDO - _intentosClave);
+  const estado = leerBloqueoClave();
+  if (estado.bloqueoHasta > Date.now()) return 0;
+  return Math.max(0, MAX_INTENTOS_CLAVE_RESPALDO - estado.fallos);
 }

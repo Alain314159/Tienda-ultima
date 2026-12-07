@@ -202,8 +202,10 @@ export const useBackupStore = defineStore('backup', () => {
             }
             let descifrado: Record<string, unknown> | null = null;
             // Hasta 5 intentos por archivo: cada fallo avisa cuántos quedan y
-            // al 5.º se bloquea 1 minuto (el contador sobrevive a elegir el
-            // archivo de nuevo). Cancelar no cuenta como intento.
+            // al 5.º se bloquea con espera creciente (1, 2, 4… min, tope
+            // 15 min). El contador persiste en localStorage y sobrevive a
+            // recargar la app y a elegir el archivo de nuevo (SEG-P3).
+            // Cancelar no cuenta como intento.
             for (;;) {
               const pass = await ui.preguntar({
                 titulo: 'Respaldo cifrado',
@@ -231,8 +233,13 @@ export const useBackupStore = defineStore('backup', () => {
                 registrarClaveFallida();
                 const restantes = intentosClaveRestantes();
                 if (restantes <= 0) {
+                  // La espera crece con cada fallo tras el 5.º (SEG-P3):
+                  // se dice la real, no «1 minuto» fijo.
+                  const esperaMs = puedeIntentarClave().esperaMs;
+                  const espera =
+                    esperaMs >= 60_000 ? `${Math.ceil(esperaMs / 60_000)} min` : `${Math.ceil(esperaMs / 1000)} s`;
                   return toastMsg(
-                    'Contrasena incorrecta. Demasiados intentos: espera 1 minuto antes de probar otra vez.',
+                    `Contrasena incorrecta. Demasiados intentos: espera ${espera} antes de probar otra vez.`,
                     TOAST.BAD
                   );
                 }

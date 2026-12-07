@@ -5,7 +5,9 @@
  *   valida campo a campo: lo inválido se ignora con aviso sin romper la
  *   importación de los datos.
  * - El respaldo cifrado exige un mínimo de iteraciones PBKDF2 y limita los
- *   intentos de contraseña (5, con espera de 1 minuto).
+ *   intentos de contraseña (5, con espera creciente: 1, 2, 4… min, tope
+ *   15 min; el contador y el bloqueo persisten en localStorage y sobreviven
+ *   a recargar la app).
  * - El export plano no incluye el PIN (datosDeStores lo excluye).
  * - Los flags exportando/importando se encienden durante la operación y se
  *   apagan al terminar.
@@ -33,7 +35,23 @@ beforeEach(async () => {
   setActivePinia(createPinia());
   reiniciarIntentosClave();
   await db.config.clear();
-  for (const t of ['productos', 'lotes', 'ventas', 'compras', 'ajustes', 'arqueos', 'movCaja', 'cierres', 'capital', 'retiros', 'socios', 'distribuciones', 'gastos', 'pasivos', 'auditorias']) {
+  for (const t of [
+    'productos',
+    'lotes',
+    'ventas',
+    'compras',
+    'ajustes',
+    'arqueos',
+    'movCaja',
+    'cierres',
+    'capital',
+    'retiros',
+    'socios',
+    'distribuciones',
+    'gastos',
+    'pasivos',
+    'auditorias',
+  ]) {
     await db.table(t).clear();
   }
 });
@@ -160,9 +178,7 @@ describe('importarData no toca el PIN y sanea la cfg', () => {
 
   it('validarEsquema avisa de la cfg que se ignorará, sin rechazar el archivo', () => {
     const b = useBackupStore();
-    const r = b.validarEsquema(
-      respaldoMinimo({ pin: 'x', pinActivo: true, fontScale: 9 })
-    );
+    const r = b.validarEsquema(respaldoMinimo({ pin: 'x', pinActivo: true, fontScale: 9 }));
     expect(r.ok).toBe(true);
     expect(r.avisos.join(' ')).toMatch(/PIN/i);
   });
@@ -212,6 +228,40 @@ describe('límite de intentos de contraseña del respaldo cifrado', () => {
     // La espera caduca sola
     vi.setSystemTime(new Date('2026-11-27T12:01:01'));
     expect(puedeIntentarClave().ok).toBe(true);
+    vi.useRealTimers();
+    reiniciarIntentosClave();
+    expect(intentosClaveRestantes()).toBe(MAX_INTENTOS_CLAVE_RESPALDO);
+  });
+
+  it('el bloqueo persiste en localStorage: sobrevive a recargar la app (SEG-P3)', () => {
+    for (let i = 0; i < 5; i++) registrarClaveFallida();
+    expect(puedeIntentarClave().ok).toBe(false);
+    // El estado vive en localStorage, no solo en el módulo: una recarga
+    // (aquí, releer sin tocar el módulo) sigue viendo el bloqueo.
+    const guardado = JSON.parse(localStorage.getItem('tp_clave_respaldo_bloqueo'));
+    expect(guardado.fallos).toBe(5);
+    expect(guardado.bloqueoHasta).toBeGreaterThan(Date.now());
+    expect(puedeIntentarClave().ok).toBe(false);
+    expect(intentosClaveRestantes()).toBe(0);
+    reiniciarIntentosClave();
+    expect(localStorage.getItem('tp_clave_respaldo_bloqueo')).toBe(null);
+    expect(puedeIntentarClave()).toEqual({ ok: true, esperaMs: 0 });
+  });
+
+  it('la espera crece con cada fallo tras el 5.º (1, 2, 4… min, tope 15 min)', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-11-27T12:00:00'));
+    for (let i = 0; i < 5; i++) registrarClaveFallida();
+    expect(puedeIntentarClave().esperaMs).toBe(60_000);
+    // Caducada la primera espera, un fallo más duplica: 2 min.
+    vi.setSystemTime(new Date('2026-11-27T12:01:01'));
+    expect(puedeIntentarClave().ok).toBe(true);
+    registrarClaveFallida();
+    expect(puedeIntentarClave().esperaMs).toBe(120_000);
+    // Y otro más: 4 min.
+    vi.setSystemTime(new Date('2026-11-27T12:03:01'));
+    registrarClaveFallida();
+    expect(puedeIntentarClave().esperaMs).toBe(240_000);
     vi.useRealTimers();
     reiniciarIntentosClave();
     expect(intentosClaveRestantes()).toBe(MAX_INTENTOS_CLAVE_RESPALDO);
