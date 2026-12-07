@@ -4,7 +4,7 @@
     <!-- SELECTOR DE PERÍODO + CUADRE POR PERÍODO -->
     <div class="card" id="ref-cuadre">
       <h2 class="card-title">
-        <icon name="file" :size="18" :color="sec === 'resumenes' ? '#2196F3' : mutColor"></icon> Cuadre por Período
+        <icon name="file" :size="18" :color="sec === 'resumenes' ? '#2196F3' : mutColor"></icon> Cuadre por período
       </h2>
       <div class="grid2">
         <div>
@@ -84,7 +84,7 @@
         style="margin-bottom: 0.5rem; min-height: 2.75rem; font-size: 0.78rem"
         @click="setPeriodoActual()"
       >
-        Periodo actual (desde {{ fmtFecha(cfg.periodoInicio) }})
+        Período actual desde {{ fmtFecha(cfg.periodoInicio) }}
       </button>
       <div v-if="cierresOrdenados.length" style="margin-bottom: 0.7rem">
         <div class="det" style="font-size: 0.72rem; color: var(--mut); margin-bottom: 0.35rem">
@@ -331,7 +331,7 @@
     <!-- LIBRO DIARIO (PARTIDA DOBLE), EXPANDIBLE -->
     <div class="card">
       <h2 class="card-title">
-        <icon name="book" :size="18" :color="sec === 'resumenes' ? '#2196F3' : mutColor"></icon> Libro Diario
+        <icon name="book" :size="18" :color="sec === 'resumenes' ? '#2196F3' : mutColor"></icon> Libro diario
       </h2>
       <div class="info-box" style="margin-bottom: 0.6rem">
         Contabilidad de partida doble generada automáticamente: cada operación produce un cargo y un abono por el mismo
@@ -343,7 +343,7 @@
         :aria-expanded="libroAbierto"
         @click="libroAbierto = !libroAbierto"
       >
-        {{ libroAbierto ? 'Ocultar Libro Diario' : 'Ver Libro Diario' }}
+        {{ libroAbierto ? 'Ocultar libro diario' : 'Ver libro diario' }}
       </button>
 
       <template v-if="libroAbierto">
@@ -363,7 +363,9 @@
           <button class="link-btn" @click="limpiarFiltroLibro">Ver todo el historial</button>
         </div>
 
-        <div v-if="libro.asientos.length === 0" class="empty">Sin movimientos aún</div>
+        <div v-if="libro.asientos.length === 0" class="empty">
+          Sin movimientos aún. Registra una venta, una compra o un gasto para ver el primer asiento.
+        </div>
 
         <template v-else>
           <div v-if="libro.asientosFiltrados.length === 0" class="empty">Sin movimientos en ese período</div>

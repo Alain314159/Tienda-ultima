@@ -116,7 +116,7 @@ describe('aviso de cierre pendiente', () => {
   it('40 días sin cerrar: avisa con los días en el cuerpo', async () => {
     useConfigStore().cfg.periodoInicio = haceDias(40);
     await useNotificacionesStore().chequearNotificaciones();
-    expect(avisos()).toContainEqual(['Cierre pendiente', '40 dias sin cerrar periodo']);
+    expect(avisos()).toContainEqual(['Cierre pendiente', '40 días sin cerrar el período']);
     expect(useConfigStore().cfg.ultimaNotifCierre).toBe(hoyLocal());
   });
 

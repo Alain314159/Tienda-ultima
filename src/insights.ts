@@ -149,7 +149,7 @@ export function generarRecomendaciones(state: InsightsState): Recomendacion[] {
       peso: saldoCaja < -1000 ? 95 : 85,
       icono: 'wallet',
       titulo: 'Caja en negativo: ' + formatMoney(saldoCaja),
-      detalle: 'Revisa los ultimos movimientos y arqueos',
+      detalle: 'Revisa los últimos movimientos y arqueos',
       sec: 'dashboard',
       clave: 'caja-negativa',
     });
@@ -202,7 +202,7 @@ export function generarRecomendaciones(state: InsightsState): Recomendacion[] {
       peso: 70,
       icono: 'calendar',
       titulo: 'Cierre pendiente',
-      detalle: diasSinCierre + ' dias sin cerrar el periodo',
+      detalle: diasSinCierre + ' días sin cerrar el período',
       sec: 'caja',
       clave: 'cierre-pendiente',
     });
@@ -235,7 +235,7 @@ export function generarRecomendaciones(state: InsightsState): Recomendacion[] {
       nivel: 'atencion',
       peso: 62,
       icono: 'wallet',
-      titulo: faltantes30.length + ' faltantes de caja en 30 dias',
+      titulo: faltantes30.length + ' faltantes de caja en 30 días',
       detalle: 'Total: ' + formatMoney(total),
       sec: 'dashboard',
       clave: 'faltantes-' + faltantes30.length,
@@ -251,7 +251,7 @@ export function generarRecomendaciones(state: InsightsState): Recomendacion[] {
       nivel: 'atencion',
       peso: 60,
       icono: 'wallet',
-      titulo: sobrantes30.length + ' sobrantes de caja en 30 dias',
+      titulo: sobrantes30.length + ' sobrantes de caja en 30 días',
       detalle: 'Total: ' + formatMoney(total),
       sec: 'dashboard',
       clave: 'sobrantes-' + sobrantes30.length,
@@ -314,7 +314,7 @@ export function generarRecomendaciones(state: InsightsState): Recomendacion[] {
           nivel: 'atencion',
           peso: 45,
           icono: 'bag',
-          titulo: p.nombre + ': compra ' + ((ult / prom - 1) * 100).toFixed(0) + '% mas caro',
+          titulo: p.nombre + ': compra ' + ((ult / prom - 1) * 100).toFixed(0) + '% más caro',
           detalle: formatMoney(ult) + ' vs ' + formatMoney(prom) + ' promedio',
           sec: 'compras',
           refId: comprasProd[0].c.id,
@@ -331,8 +331,8 @@ export function generarRecomendaciones(state: InsightsState): Recomendacion[] {
       nivel: 'atencion',
       peso: 40,
       icono: 'x',
-      titulo: anuladas30.length + ' ventas anuladas en 30 dias',
-      detalle: 'Revisa por que se anulan tanto',
+      titulo: anuladas30.length + ' ventas anuladas en 30 días',
+      detalle: 'Revisa por qué se anulan tanto',
       sec: 'ventas',
       clave: 'anuladas-' + anuladas30.length,
     });
@@ -375,8 +375,8 @@ export function generarRecomendaciones(state: InsightsState): Recomendacion[] {
       nivel: 'oportunidad',
       peso: 35,
       icono: 'diamond',
-      titulo: 'Racha de ' + racha + ' dias con ventas',
-      detalle: 'Buen ritmo, sigue asi',
+      titulo: 'Racha de ' + racha + ' días con ventas',
+      detalle: 'Buen ritmo, sigue así',
       sec: 'dashboard',
       clave: 'racha-' + racha,
     });
@@ -453,8 +453,8 @@ export function generarRecomendaciones(state: InsightsState): Recomendacion[] {
         nivel: 'info',
         peso: 16,
         icono: 'trend',
-        titulo: 'Proyeccion: ' + formatMoney(proyeccionSemana) + ' esta semana',
-        detalle: 'Al ritmo actual (' + formatMoney(promedio) + '/dia)',
+        titulo: 'Proyección: ' + formatMoney(proyeccionSemana) + ' esta semana',
+        detalle: 'Al ritmo actual (' + formatMoney(promedio) + '/día)',
         sec: 'resumenes',
         clave: 'proyeccion-semanal',
       });
@@ -478,7 +478,7 @@ export function generarRecomendaciones(state: InsightsState): Recomendacion[] {
         peso: 20,
         icono: 'diamond',
         titulo: 'Top producto: ' + p.nombre,
-        detalle: 'Genero ' + formatMoney(ganPorProd[topProd]) + ' este mes',
+        detalle: 'Generó ' + formatMoney(ganPorProd[topProd]) + ' este mes',
         sec: 'inventario',
         refId: topProd,
         clave: 'top-prod',
@@ -504,15 +504,15 @@ export function generarRecomendaciones(state: InsightsState): Recomendacion[] {
   ventas90.forEach(({ v, ts }) => {
     porDia[new Date(ts).getDay()] += Number(v.total || 0);
   });
-  const nombresDias = ['Domingo', 'Lunes', 'Martes', 'Miercoles', 'Jueves', 'Viernes', 'Sabado'];
+  const nombresDias = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
   const mejorDia = porDia.indexOf(Math.max(...porDia));
   if (porDia[mejorDia] > 0 && ventas90.length >= 10) {
     push({
       nivel: 'info',
       peso: 15,
       icono: 'calendar',
-      titulo: 'Tu mejor dia es ' + nombresDias[mejorDia],
-      detalle: 'Ventas acumuladas (90 dias): ' + formatMoney(porDia[mejorDia]),
+      titulo: 'Tu mejor día es ' + nombresDias[mejorDia],
+      detalle: 'Ventas acumuladas (90 días): ' + formatMoney(porDia[mejorDia]),
       sec: 'resumenes',
       clave: 'mejor-dia',
     });
@@ -527,7 +527,7 @@ export function generarRecomendaciones(state: InsightsState): Recomendacion[] {
         nivel: 'info',
         peso: 12,
         icono: 'trend',
-        titulo: 'Proyeccion fin de mes: ' + formatMoney(proyeccion),
+        titulo: 'Proyección fin de mes: ' + formatMoney(proyeccion),
         detalle: 'Basado en el promedio diario actual',
         sec: 'resumenes',
         clave: 'proyeccion',
@@ -602,7 +602,7 @@ function contextoDelMomento(ahora: Date, data: ContextoData): Recomendacion | nu
       nivel: 'info',
       peso: 28,
       icono: 'calendar',
-      titulo: 'Comenzo un nuevo mes',
+      titulo: 'Comenzó un nuevo mes',
       detalle: 'Revisa el resumen del mes pasado en Resúmenes',
       sec: 'resumenes',
       clave: 'ctx-nuevo-mes',
@@ -615,7 +615,7 @@ function contextoDelMomento(ahora: Date, data: ContextoData): Recomendacion | nu
       peso: 68,
       icono: 'calendar',
       titulo: 'Es momento de cerrar el mes',
-      detalle: 'Cierra el periodo para acumular la ganancia',
+      detalle: 'Cierra el período para acumular la ganancia',
       sec: 'caja',
       clave: 'ctx-cierre-mes',
     };
@@ -639,7 +639,7 @@ function contextoDelMomento(ahora: Date, data: ContextoData): Recomendacion | nu
       peso: 18,
       icono: 'trend',
       titulo: 'Viernes por la tarde',
-      detalle: 'Suele ser buen dia de ventas, ten stock listo',
+      detalle: 'Suele ser buen día de ventas, ten stock listo',
       sec: null,
       clave: 'ctx-viernes',
     };
@@ -650,8 +650,8 @@ function contextoDelMomento(ahora: Date, data: ContextoData): Recomendacion | nu
       nivel: 'info',
       peso: 15,
       icono: 'zap',
-      titulo: 'Sabado por la manana',
-      detalle: 'Dia fuerte, asegurate de tener todo listo',
+      titulo: 'Sábado por la mañana',
+      detalle: 'Día fuerte, asegúrate de tener todo listo',
       sec: null,
       clave: 'ctx-sabado',
     };
@@ -675,7 +675,7 @@ function contextoDelMomento(ahora: Date, data: ContextoData): Recomendacion | nu
         nivel: 'info',
         peso: 16,
         icono: 'check',
-        titulo: 'Cierre del dia: ' + formatMoney(totalHoy),
+        titulo: 'Cierre del día: ' + formatMoney(totalHoy),
         detalle: ventasHoy + ' venta(s) registradas',
         sec: null,
         clave: 'ctx-cierre-dia',

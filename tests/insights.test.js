@@ -207,7 +207,7 @@ describe('insights: ATENCIÓN', () => {
     let r = generarRecomendaciones(estadoBase({ productos, compras }));
     const rec = porClave(r)['compra-cara-c4'];
     expect(rec.peso).toBe(45);
-    expect(rec.titulo).toContain('50% mas caro');
+    expect(rec.titulo).toContain('50% más caro');
 
     // Última vieja (hace 40 días): no salta
     r = generarRecomendaciones(

@@ -66,7 +66,9 @@
           pendientesFiltrados.length
         }})
       </h2>
-      <div v-if="pendientesFiltrados.length === 0" class="empty">Sin fiados pendientes</div>
+      <div v-if="pendientesFiltrados.length === 0" class="empty">
+        Sin fiados pendientes. Los fiados se crean al cobrar una venta como fiado.
+      </div>
       <div v-for="f in pendientesFiltrados" :key="f.id" class="item" :id="'ref-' + f.id">
         <div class="info" style="flex: 1">
           <div class="nm">{{ f.cliente }}</div>

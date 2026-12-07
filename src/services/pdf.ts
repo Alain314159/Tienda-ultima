@@ -52,7 +52,7 @@ export async function generarPDFCuadre(r: ResultadoCuadre, ctx: ContextoPDF): Pr
   doc.setFont('helvetica', 'normal');
   doc.text('Cuadre por periodo', 14, 21);
   doc.setFontSize(8);
-  doc.text('Periodo: ' + r._fechaI + ' al ' + r._fechaF, 14, 27);
+  doc.text('Período: ' + r._fechaI + ' al ' + r._fechaF, 14, 27);
   doc.text('Generado: ' + generadoTxt, PW - 14, 27, { align: 'right' });
 
   // --- Resumen financiero ---
