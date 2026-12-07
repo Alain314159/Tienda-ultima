@@ -27,6 +27,7 @@ import { DialogRoot, DialogPortal, DialogOverlay, DialogContent, DialogTitle } f
 import { db, seguimiento } from '../db';
 import { recargarTodoStores } from '../stores/recarga';
 import { useNubeStore } from '../stores/useNubeStore';
+import { useRedTiendaStore } from '../stores/useRedTiendaStore';
 import { toastMsg } from '../utils/toast';
 import { TOAST } from '../constants';
 import { esCodigoEnlace, limpiarCodigo } from '../sync/codigo';
@@ -102,6 +103,7 @@ const resultado = ref({ enviado: 0, aplicados: 0, descartes: 0, avisos: [] as st
 const descartes = ref<Descarte[]>([]);
 /** La pausa de sync tras restaurar un respaldo también vale para WiFi (W-P2): se lee del store compartido. */
 const nube = useNubeStore();
+const red = useRedTiendaStore();
 /** Paginación de descartes (W-P1): cursor del último ítem cargado. */
 const hayMasDescartes = ref(false);
 const invalidosDescartes = ref(0);
@@ -407,6 +409,19 @@ async function reanudarSyncWifi(): Promise<void> {
   }
 }
 
+/**
+ * Canal persistente (Lote A7): mantener el canal abierto con el otro
+ * teléfono para que los cambios se pasen solos por WiFi, sin abrir este
+ * panel en cada venta. Si no hay emparejamiento recordado (solo QR),
+ * lo dice: hace falta volver a conectar con el código o el QR.
+ */
+async function activarCanalPersistente(): Promise<void> {
+  const r = await red.iniciar();
+  if (r === 'sin-equipo') toastMsg('Aún no hay empleados emparejados.', TOAST.WARN);
+  else if (r === 'sin-emparejar') toastMsg('Falta emparejar con el otro teléfono (código o QR).', TOAST.WARN);
+  else toastMsg('Canal persistente activo: los cambios se pasarán solos por WiFi.');
+}
+
 async function conectar(): Promise<void> {
   if (!enlace) return;
   // W-P2: la pausa tras restaurar un respaldo vale también para WiFi. Sin
@@ -453,6 +468,25 @@ async function conectar(): Promise<void> {
     if (creador) limpiarFallosAuth(codigoCreador.value);
     await cargarDescartes();
     await recargarTodoStores();
+    // Canal persistente (Lote A7): recordar al otro teléfono para que el
+    // canal se reabra solo al arrancar, sin volver a escanear el QR. El
+    // código de sala es el de este enlace (creador) o al que se unió
+    // (unión por código); por QR no hay sala y la reapertura es manual
+    // («Volver a conectar» en este mismo panel). El creador es el jefe;
+    // quien se une, el empleado. Se arranca ya: de puntual a persistente.
+    // Best-effort: que nunca rompa el resultado de la sync.
+    try {
+      const codigoSalaRecordado = creador ? codigoCreador.value : codigoSala.value.trim();
+      red.recordarTrasSync({
+        remotoDispositivo: r.dispositivoRemoto,
+        rolRemoto: creador ? 'empleado' : 'jefe',
+        rolLocal: creador ? 'jefe' : 'empleado',
+        ...(codigoSalaRecordado ? { codigoSala: codigoSalaRecordado } : {}),
+      });
+      void red.iniciar();
+    } catch {
+      // Best-effort.
+    }
     toastMsg(`Teléfonos sincronizados: ${r.aplicados} cambios recibidos`);
     // W-E2/W-E3: los avisos del motor se muestran además con un toast y
     // en la lista de resultado: si no, la media operación pasaba
@@ -730,6 +764,37 @@ onBeforeUnmount(() => {
             @restaurado="cargarDescartes"
             @mas="cargarMasDescartes"
           />
+          <!-- Canal persistente (Lote A7): de puntual a persistente. Ya no
+               hace falta abrir este panel en cada venta: con el canal
+               abierto, al cobrar los cambios se empujan solos por WiFi.
+               Sin internet, la reapertura es con el QR («Volver a
+               conectar»): una PWA no puede descubrir al otro teléfono en
+               la red sin señalización. -->
+          <div class="sync-persistente">
+            <p class="sync-paso">
+              Canal persistente:
+              {{
+                red.estado === 'conectado'
+                  ? 'abierto — los cambios se pasan solos por WiFi.'
+                  : red.estado === 'reconectando'
+                    ? 'reconectando solo…'
+                    : red.estado === 'sin-red'
+                      ? 'sin red local — se reabrirá solo al volver a la red, o con el QR.'
+                      : 'activado — se abre solo al ver la red de la tienda.'
+              }}
+            </p>
+            <button
+              v-if="red.estado === 'conectado'"
+              class="sync-boton sync-secundario"
+              type="button"
+              @click="red.detener()"
+            >
+              Cerrar canal persistente
+            </button>
+            <button v-else class="sync-boton" type="button" @click="activarCanalPersistente">
+              Mantener canal abierto
+            </button>
+          </div>
           <button class="sync-boton" type="button" @click="cerrar">Listo</button>
         </template>
 
@@ -817,6 +882,16 @@ onBeforeUnmount(() => {
 
 .sync-lista {
   padding-left: 20px;
+}
+
+/* Canal persistente (Lote A7): bloque separado en la pantalla de «listo». */
+.sync-persistente {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--brd);
+  border-radius: var(--r-sm);
 }
 
 .sync-boton {

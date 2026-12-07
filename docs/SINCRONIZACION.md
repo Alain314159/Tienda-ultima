@@ -175,6 +175,15 @@ El código de la sala es el mismo código de emparejamiento de siempre: sin él 
 
 El código tiene 1 millón de valores posibles, así que no se puede probar sin freno: el creador tolera **3 códigos incorrectos por sala** (el contador sobrevive a la sesión: abrir una sesión nueva no lo resetea), con una espera creciente antes de responder (1 s, 2 s, 4 s). Al tercer fallo la sesión se corta y **se genera un código nuevo**: el viejo queda muerto y el otro teléfono debe empezar de nuevo con el código nuevo. Tras 2 fallos, además, la sala vive solo 2 minutos en vez de 5. Un código correcto al segundo intento funciona igual que antes: el límite no rompe el flujo feliz.
 
+### Canal persistente local (Lote A7)
+
+Tras el primer emparejamiento (código o QR), el canal **ya no es puntual**: la app lo reabre sola al arrancar si ve la red de la tienda y lo mantiene abierto mientras estén en la misma WiFi. Al cobrar, los cambios se empujan solos por WiFi en menos de 1 segundo, en los dos sentidos (las ventas del empleado van al jefe y los precios del jefe van al empleado); nadie toca nada por venta. Si el canal se cae, se reabre solo con espera creciente (1 s, 2 s, 4 s… hasta 30 s). El jefe ve a cada empleado con su camino (local / nube / offline) y su último contacto, y el indicador del header dice «En red local · 2 empleados», «Por nube · al día hace 2 min» o «Sin conexión · N cambios en cola».
+
+- **Sin empleados emparejados no cambia nada**: el jefe solo usa la app como siempre, sin canal ni indicador de equipo.
+- **Redescubrimiento:** el jefe anuncia su presencia en la red en cada latido; el empleado que lo recuerda reintenta al oírlo. Entre dos pestañas del mismo navegador el anuncio llega directo; entre dos teléfonos distintos, la reapertura usa la señalización (con internet) o el QR de «Volver a conectar» (sin internet): una PWA no puede anunciarse por UDP/mDNS en la red.
+- **Sin código de sala no hay reapertura automática:** un emparejamiento hecho solo por QR se reabre a mano desde SyncWifi. El código de sala recordado vive solo en cada teléfono (como las invitaciones del jefe) y nunca se sincroniza.
+- **La nube sigue siendo el respaldo:** si no hay canal local, «Sincronizar ahora» (visible también en modo empleado) sincroniza por nube. Lo que llega por los dos caminos no se duplica: aplicar dos veces el mismo cambio es inocuo.
+
 ### Si no conecta
 
 - Los dos teléfonos deben estar en la **misma red WiFi** (misma casa, mismo router). Con datos móviles o redes distintas no funciona.
@@ -182,14 +191,14 @@ El código tiene 1 millón de valores posibles, así que no se puede probar sin 
 - Si aparece «No hay ninguna sala con ese código», revisa que el código esté bien escrito y que el otro teléfono ya haya creado el enlace. También puede ser que no haya internet: en ese caso usa el QR.
 - Si la cámara no se abre, la app dice por qué: si está bloqueada, actívala en **Ajustes → Aplicaciones → Tienda Pro → Permisos → Cámara**; si otra app la está usando, ciérrala. Mientras tanto, toca **Pegar el código** y pega el código en texto copiado del otro teléfono.
 - Si un código no se reconoce, la app avisa: pide al otro teléfono que genere el código de nuevo y copia el código **entero**, sin cortar caracteres.
-- La sincronización por WiFi es puntual: se hace cuando tú la inicias, no es automática en segundo plano.
+- La primera sincronización por WiFi es puntual: se hace cuando tú la inicias. Después, el canal persistente (arriba) se reabre solo.
 
 ### Limitaciones
 
 - Los dos teléfonos deben estar en la **misma red WiFi** (misma casa, mismo router). No funciona con datos móviles ni con redes distintas.
 - Para conectar con el código hace falta internet en los dos teléfonos (solo para el intercambio inicial). Sin internet, usa el QR.
 - El código QR puede no caber si hay muchos datos pendientes: en ese caso usa **Copiar código** y pégalo en el otro teléfono.
-- La sincronización por WiFi es puntual: se hace cuando tú la inicias, no es automática en segundo plano.
+- La sincronización por WiFi es puntual solo la primera vez: después, el canal persistente se reabre solo (ver arriba); sin emparejamiento previo, sigue siendo manual.
 
 ## Módulo en código (`src/sync/`)
 
@@ -203,6 +212,7 @@ El código tiene 1 millón de valores posibles, así que no se puede probar sin 
 | `config.ts`           | URL del proyecto Supabase y clave pública                                                                                                                                                                  |
 | `webrtc.ts`           | Canal WebRTC directo entre los teléfonos; un STUN público (`stun.l.google.com:19302`) solo ayuda a descubrir direcciones en redes complicadas (por el STUN no pasa ningún dato de la tienda) y no hay TURN |
 | `enlace.ts`           | Sesión WiFi: intercambio de códigos y progreso                                                                                                                                                             |
+| `canalPersistente.ts` (Lote A7) | Canal WebRTC que vive abierto: latido/presencia, empuje inmediato de `cambios` al cobrar, reconexión con backoff, emparejamiento recordado y redescubrimiento local; no compacta `cambios` |
 | `qr.ts` / `codigo.ts` | QR y códigos en Base45 (oferta/respuesta)                                                                                                                                                                  |
 
 ## Límites de persistencia y de segundo plano

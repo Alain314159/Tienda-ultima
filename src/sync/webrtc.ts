@@ -176,6 +176,31 @@ export function cerrarEnlace(enlace: Enlace | null): void {
   }
 }
 
+/**
+ * Vigila una conexión WebRTC y avisa UNA vez cuando se cae (Lote A7):
+ * el canal persistente reabre solo al oírlo, en vez de esperar al
+ * siguiente latido perdido. `disconnected` también vale: en WiFi local
+ * un `disconnected` que no se recupera en segundos es una caída.
+ */
+export function vigilarConexion(pc: RTCPeerConnection, alCaer: () => void): void {
+  let avisado = false;
+  const comprobar = (): void => {
+    if (avisado) return;
+    if (
+      pc.connectionState === 'failed' ||
+      pc.connectionState === 'disconnected' ||
+      pc.connectionState === 'closed' ||
+      pc.iceConnectionState === 'failed' ||
+      pc.iceConnectionState === 'disconnected'
+    ) {
+      avisado = true;
+      alCaer();
+    }
+  };
+  pc.addEventListener('connectionstatechange', comprobar);
+  pc.addEventListener('iceconnectionstatechange', comprobar);
+}
+
 // ============================================================
 // Señalización por código corto (Supabase Realtime Broadcast)
 // ============================================================
