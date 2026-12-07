@@ -42,12 +42,26 @@
  * sola. El corte en el servidor (`revocar_miembro` en `miembros_tienda`)
  * es inmediato y no espera al teléfono (Lote A3/A10).
  *
- * CREDENCIALES TEMPORALES (correo + clave): el jefe las define al crear
- * al empleado SOLO si se va a vincular cuenta (D9: la llamada `signUp`
- * corre en el teléfono del empleado al enlazar, con internet). NUNCA se
- * guardan en Dexie ni se sincronizan ni van en el QR: viven solo en el
- * teléfono del jefe, en el registro local de invitaciones del store
- * (`localStorage`, nunca sale de ahí). El QR lleva solo empleado + código.
+ * USUARIO + CONTRASEÑA (D9 NUEVO, 2026-12-07, orden de Alain; ver
+ * ADR-0013, sustituye al D9 viejo de correo + clave temporal + QR):
+ * el jefe define al crear al empleado un USUARIO y una CONTRASEÑA.
+ * La contraseña se guarda SOLO como hash PBKDF2 (`claveHash`, con las
+ * mismas funciones `hashPin`/`verificarPin` de `src/services/pin.ts`:
+ * son un hash genérico de secreto, el nombre es histórico). El usuario
+ * se mapea a un correo interno de Auth Supabase con la regla
+ * `correoDeUsuarioEmpleado`: `<usuario>.<cuentaId>@empleados.tienda`
+ * (dominio interno, no real). `cuentaId` es un sufijo estable por
+ * empleado: sin él, dos tiendas con el mismo usuario chocarían en la
+ * misma cuenta de Auth, y al cambiar el PIN (que crea una fila nueva
+ * con otro id) el correo derivado cambiaría y la cuenta quedaría
+ * huérfana. El empleado escribe usuario + contraseña en su teléfono y
+ * la app hace `signUp` (primera vez) o `signIn` con el correo derivado
+ * (Lote A5, `src/services/sesionEmpleado.ts`). El D9 viejo (correo +
+ * clave temporal en la invitación local, `signUp` al enlazar por QR)
+ * queda ELIMINADO: `validarCorreoEmpleado`/`validarClaveTemporal` y
+ * los campos `correo`/`claveTemporal` de la invitación ya no existen.
+ * La puerta real sigue siendo la membresía (`miembros`/`miembros_tienda`):
+ * una cuenta sin membresía activa no ve nada.
  */
 import { addDays, formatDistanceToNow, isAfter, parseISO } from 'date-fns';
 import { es } from 'date-fns/locale';
@@ -95,8 +109,23 @@ export const NOMBRE_EMPLEADO_MAX = 60;
 /** El PIN del empleado es EXACTAMENTE 4 dígitos (diseño §2.1). */
 export const PIN_EMPLEADO_DIGITOS = 4;
 
-/** Clave temporal mínima: la que exige Supabase Auth (6). */
-export const CLAVE_TEMPORAL_MIN = 6;
+/** Contraseña mínima del empleado: la que exige Supabase Auth (6). */
+export const CLAVE_EMPLEADO_MIN = 6;
+/** Contraseña máxima del empleado (tope de seguridad, no de Supabase). */
+export const CLAVE_EMPLEADO_MAX = 128;
+
+/** Usuario mínimo/máximo (3–30 caracteres, ver `validarUsuarioEmpleado`). */
+export const USUARIO_EMPLEADO_MIN = 3;
+export const USUARIO_EMPLEADO_MAX = 30;
+
+/**
+ * Dominio interno del correo derivado del usuario (D9 nuevo): NO es un
+ * dominio real ni recibe correo; solo es la forma en que el usuario del
+ * empleado se convierte en un correo válido para Supabase Auth. La
+ * confirmación por correo está desactivada en el proyecto (A0), así que
+ * nunca se envía nada a esta dirección.
+ */
+export const DOMINIO_EMPLEADOS = 'empleados.tienda';
 
 export type ResultadoValidacion = { ok: true } | { ok: false; error: string };
 
@@ -132,27 +161,102 @@ export function validarPinEmpleado(pin: string): ResultadoValidacion {
 }
 
 /**
- * Correo del empleado (opcional): si se escribe, tiene que parecer un
- * correo. Vacío = empleado sin cuenta (solo local, se vincula luego).
+ * Normaliza un usuario: minúsculas, sin espacios de más. El usuario se
+ * guarda siempre así, para que «Ana», «ANA» y «ana» sean el mismo.
  */
-export function validarCorreoEmpleado(correo: string): ResultadoValidacion {
-  const v = String(correo ?? '').trim();
-  if (!v) return { ok: true };
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return error('Ese correo no parece válido');
+export function normalizarUsuarioEmpleado(usuario: string): string {
+  return String(usuario ?? '')
+    .trim()
+    .toLowerCase();
+}
+
+/**
+ * Usuario del empleado: 3–30 caracteres, solo letras, dígitos, punto,
+ * guion y guion bajo, sin empezar ni terminar en punto/guion/guion bajo
+ * (así el correo derivado nunca tiene un local inválido).
+ */
+export function validarUsuarioEmpleado(usuario: string): ResultadoValidacion {
+  const v = normalizarUsuarioEmpleado(usuario);
+  if (!v) return error('Escribe el usuario del empleado');
+  if (v.length < USUARIO_EMPLEADO_MIN)
+    return error(`El usuario tiene que tener al menos ${USUARIO_EMPLEADO_MIN} caracteres`);
+  if (v.length > USUARIO_EMPLEADO_MAX)
+    return error(`El usuario no puede tener más de ${USUARIO_EMPLEADO_MAX} caracteres`);
+  if (!/^[a-z0-9]([a-z0-9._-]*[a-z0-9])?$/.test(v))
+    return error('El usuario solo puede tener letras, números, punto, guion y guion bajo');
   return { ok: true };
 }
 
 /**
- * Clave temporal (opcional, solo con correo): mínimo de Supabase Auth.
- * La clave temporal la define el jefe y el empleado la cambia al entrar.
+ * Contraseña del empleado: mínimo de Supabase Auth (6) y tope de
+ * seguridad (128). No se exige complejidad: el jefe la define en
+ * persona y el empleado la escribe en su propio teléfono.
  */
-export function validarClaveTemporal(clave: string, correo: string): ResultadoValidacion {
+export function validarClaveEmpleado(clave: string): ResultadoValidacion {
   const c = String(clave ?? '');
-  const tieneCorreo = String(correo ?? '').trim() !== '';
-  if (!tieneCorreo) return { ok: true };
-  if (c.length < CLAVE_TEMPORAL_MIN)
-    return error(`La clave temporal tiene que tener al menos ${CLAVE_TEMPORAL_MIN} caracteres`);
+  if (c.length < CLAVE_EMPLEADO_MIN)
+    return error(`La contraseña tiene que tener al menos ${CLAVE_EMPLEADO_MIN} caracteres`);
+  if (c.length > CLAVE_EMPLEADO_MAX)
+    return error(`La contraseña no puede tener más de ${CLAVE_EMPLEADO_MAX} caracteres`);
   return { ok: true };
+}
+
+/**
+ * ¿Ya usa otro empleado activo este usuario? La comparación es sobre el
+ * usuario normalizado; `excluirId` es el empleado que se está editando
+ * (al reasignar su propio usuario no choca consigo mismo). La unicidad
+ * es por tienda: dos tiendas distintas con el mismo usuario no chocan
+ * porque el correo derivado lleva el `cuentaId` estable de cada empleado.
+ */
+export function usuarioEnUso(usuario: string, empleados: Empleado[], excluirId?: string): boolean {
+  const v = normalizarUsuarioEmpleado(usuario);
+  if (!v) return false;
+  return empleados.some((e) => e.id !== excluirId && e.activo && normalizarUsuarioEmpleado(e.usuario ?? '') === v);
+}
+
+/**
+ * Genera el sufijo estable de la cuenta (`cuentaId`): 8 caracteres
+ * base36 aleatorios. Se genera una sola vez al crear el acceso y se
+ * conserva aunque cambie el PIN. Reutiliza `genId` (sus últimos 8
+ * caracteres son el sufijo aleatorio de `crypto.getRandomValues`).
+ */
+export function generarCuentaId(): string {
+  return genId('cta').slice(-8);
+}
+
+/**
+ * Correo de Auth Supabase derivado del usuario (D9 nuevo): la regla es
+ * `<usuario>.<cuentaId>@empleados.tienda`. El empleado nunca escribe
+ * este correo: escribe su usuario y la app lo deriva del registro del
+ * empleado que llegó por sync. Sin `cuentaId` (empleado viejo) se usa
+ * el id del empleado como sufijo, para que el correo siga siendo único
+ * y estable.
+ */
+export function correoDeUsuarioEmpleado(usuario: string, empleado: Pick<Empleado, 'id' | 'cuentaId'>): string {
+  const u = normalizarUsuarioEmpleado(usuario);
+  const sufijo = (empleado.cuentaId ?? '').trim() || empleado.id;
+  return `${u}.${sufijo}@${DOMINIO_EMPLEADOS}`;
+}
+
+/**
+ * Lee un correo derivado: devuelve usuario + sufijo, o null si no es
+ * un correo de empleado (otro dominio, o formato distinto). Es la
+ * inversa de `correoDeUsuarioEmpleado`, para mostrar de qué empleado
+ * es una sesión de nube.
+ */
+export function usuarioDeCorreoEmpleado(correo: string): { usuario: string; sufijo: string } | null {
+  const v = String(correo ?? '')
+    .trim()
+    .toLowerCase();
+  const arroba = `@${DOMINIO_EMPLEADOS}`;
+  if (!v.endsWith(arroba)) return null;
+  const local = v.slice(0, -arroba.length);
+  const punto = local.lastIndexOf('.');
+  if (punto <= 0 || punto === local.length - 1) return null;
+  const usuario = local.slice(0, punto);
+  const sufijo = local.slice(punto + 1);
+  if (!usuario || !sufijo) return null;
+  return { usuario, sufijo };
 }
 
 // ============================================================
@@ -208,19 +312,38 @@ export interface DatosEmpleadoNuevo {
   nombre: string;
   /** PIN en claro (4 dígitos): solo vive en memoria, se hashea y se olvida. */
   pin: string;
+  /**
+   * Usuario de acceso (D9 nuevo): si se da, la contraseña es
+   * obligatoria; si no se da, el empleado queda solo con PIN local
+   * (empleado viejo o sin cuenta todavía; el jefe le añade el acceso
+   * luego con `asignarAccesoEmpleado`).
+   */
+  usuario?: string;
+  /** Contraseña en claro: solo vive en memoria, se hashea y se olvida. */
+  clave?: string;
 }
 
 /**
  * Prepara un empleado nuevo listo para guardar: valida nombre + PIN,
  * hashea el PIN con PBKDF2 (nunca se persiste en claro) y pone la
- * caducidad de la credencial a 7 días desde ahora.
+ * caducidad de la credencial a 7 días desde ahora. Si trae usuario, la
+ * contraseña es obligatoria: se valida y se hashea igual (nunca en
+ * claro) y se genera el `cuentaId` estable del correo derivado.
  */
 export async function prepararEmpleadoNuevo(datos: DatosEmpleadoNuevo, ahora: Date = new Date()): Promise<Empleado> {
   const nombreOk = validarNombreEmpleado(datos.nombre);
   if (!nombreOk.ok) throw new Error(nombreOk.error);
   const pinOk = validarPinEmpleado(datos.pin);
   if (!pinOk.ok) throw new Error(pinOk.error);
-  return {
+  const usuario = normalizarUsuarioEmpleado(datos.usuario ?? '');
+  const clave = String(datos.clave ?? '');
+  if (usuario || clave) {
+    const usuarioOk = validarUsuarioEmpleado(usuario);
+    if (!usuarioOk.ok) throw new Error(usuarioOk.error);
+    const claveOk = validarClaveEmpleado(clave);
+    if (!claveOk.ok) throw new Error(claveOk.error);
+  }
+  const empleado: Empleado = {
     id: genId('emp'),
     nombre: normalizarNombreEmpleado(datos.nombre),
     pinHash: await hashPin(datos.pin.trim()),
@@ -228,6 +351,12 @@ export async function prepararEmpleadoNuevo(datos: DatosEmpleadoNuevo, ahora: Da
     fechaRevocacion: null,
     caducidadCredencial: caducidadCredencialDesde(ahora, CADUCIDAD_CREDENCIAL_DIAS),
   };
+  if (usuario) {
+    empleado.usuario = usuario;
+    empleado.claveHash = await hashPin(clave);
+    empleado.cuentaId = generarCuentaId();
+  }
+  return empleado;
 }
 
 /**
@@ -246,6 +375,9 @@ export function revocarEmpleado(empleado: Empleado, ahora: Date = new Date()): E
  * §2.1): el PIN viejo deja de funcionar en la siguiente sincronización.
  * Devuelve las dos filas para guardarlas en UNA transacción: la vieja
  * revocada y la nueva (mismo nombre, PIN nuevo, credencial nueva de 7 días).
+ * El acceso por usuario+contraseña SE CONSERVA en la fila nueva (mismo
+ * usuario, mismo hash de clave, mismo `cuentaId`): cambiar el PIN no
+ * cambia la cuenta de Auth ni el correo derivado.
  */
 export async function prepararCambioPin(
   empleado: Empleado,
@@ -257,7 +389,50 @@ export async function prepararCambioPin(
   if (!empleado.activo) throw new Error('No se puede cambiar el PIN de un empleado revocado: créalo de nuevo');
   const revocado = revocarEmpleado(empleado, ahora);
   const nuevo = await prepararEmpleadoNuevo({ nombre: empleado.nombre, pin: pinNuevo }, ahora);
+  if (empleado.usuario) {
+    nuevo.usuario = empleado.usuario;
+    nuevo.claveHash = empleado.claveHash ?? null;
+    nuevo.cuentaId = empleado.cuentaId ?? null;
+  }
   return { revocado, nuevo };
+}
+
+/**
+ * Cambia la contraseña de un empleado (D9 nuevo): misma fila, solo
+ * cambia `claveHash` (hasheado con PBKDF2, nunca en claro). No revoca
+ * ni crea fila nueva: la contraseña no es la sesión local (esa es el
+ * PIN), así que no hace falta el baile de revocar+crear; el hash nuevo
+ * viaja por sync como cualquier cambio y la contraseña vieja deja de
+ * funcionar en cuanto llega. El usuario y el `cuentaId` no cambian:
+ * el correo derivado sigue siendo el mismo.
+ */
+export async function cambiarClaveEmpleado(empleado: Empleado, claveNueva: string): Promise<Empleado> {
+  if (!empleado.activo) throw new Error('No se puede cambiar la contraseña de un empleado revocado: créalo de nuevo');
+  if (!empleado.usuario) throw new Error('Este empleado no tiene usuario: añade el acceso primero');
+  const claveOk = validarClaveEmpleado(claveNueva);
+  if (!claveOk.ok) throw new Error(claveOk.error);
+  return { ...empleado, claveHash: await hashPin(claveNueva) };
+}
+
+/**
+ * Añade el acceso por usuario+contraseña a un empleado que no lo tiene
+ * (creado antes de A5, solo con PIN local). Misma fila, con usuario,
+ * hash de clave y `cuentaId` nuevo. Si ya tiene usuario, no se pisa:
+ * para cambiar la contraseña está `cambiarClaveEmpleado`.
+ */
+export async function asignarAccesoEmpleado(empleado: Empleado, usuario: string, clave: string): Promise<Empleado> {
+  if (!empleado.activo) throw new Error('No se puede dar acceso a un empleado revocado: créalo de nuevo');
+  if (empleado.usuario) throw new Error('Este empleado ya tiene usuario: usa el cambio de contraseña');
+  const usuarioOk = validarUsuarioEmpleado(usuario);
+  if (!usuarioOk.ok) throw new Error(usuarioOk.error);
+  const claveOk = validarClaveEmpleado(clave);
+  if (!claveOk.ok) throw new Error(claveOk.error);
+  return {
+    ...empleado,
+    usuario: normalizarUsuarioEmpleado(usuario),
+    claveHash: await hashPin(clave),
+    cuentaId: generarCuentaId(),
+  };
 }
 
 /**

@@ -470,6 +470,17 @@ export function useCobro() {
         // Best-effort (P2-B, 4.6): el evento de log no puede romper el cobro.
       }
 
+      // Cola de sync (Lote A5, requisito de Alain 2026-12-07): la venta
+      // ya está en `cambios`; refrescar el contador para que el indicador
+      // muestre «N ventas en cola» sin esperar a la próxima vuelta de
+      // fondo (sin internet la vuelta no corre y el contador se quedaría
+      // viejo justo cuando más importa). Best-effort, sin await: que
+      // nunca retrase ni rompa el cobro. Importación perezosa para no
+      // acoplar el cobro al store de nube estáticamente.
+      void import('../stores/useNubeStore')
+        .then((mod) => mod.useNubeStore().actualizarVentasEnCola())
+        .catch((e) => console.warn('cobro: no se pudo refrescar la cola de sync', e));
+
       // Notificaciones en background: sin await
       notificaciones.chequearAgotados().catch((e) => console.warn('chequearAgotados', e));
     } catch (e) {

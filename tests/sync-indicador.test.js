@@ -110,6 +110,46 @@ describe('SyncIndicador: estados', () => {
     await w.trigger('click');
     expect(w.emitted('abrir-cuenta')).toHaveLength(1);
   });
+
+  it('en cola: «N en cola» cuando hay ventas sin subir, aunque no haya sesión', () => {
+    const nube = useNubeStore();
+    nube.ventasEnCola = 3;
+    const w = montar();
+    expect(w.attributes('data-estado')).toBe('en-cola');
+    expect(w.text()).toContain('3 en cola');
+    expect(w.classes()).toContain('sync-warn');
+    expect(w.attributes('aria-label')).toContain('3 ventas en cola, se pasarán solas');
+  });
+
+  it('en cola manda sobre «Al día»: con ventas esperando no dice que todo está al día', async () => {
+    const nube = useNubeStore();
+    nube.setSesion('dueño@example.com');
+    await nube.marcarExito();
+    nube.ventasEnCola = 1;
+    const w = montar();
+    await flushPromises();
+    expect(w.attributes('data-estado')).toBe('en-cola');
+    expect(w.text()).toContain('1 en cola');
+    expect(w.attributes('aria-label')).toContain('1 venta en cola, se pasarán solas');
+  });
+
+  it('sincronizando manda sobre la cola', () => {
+    const nube = useNubeStore();
+    nube.setSesion('dueño@example.com');
+    nube.marcarInicio();
+    nube.ventasEnCola = 2;
+    const w = montar();
+    expect(w.attributes('data-estado')).toBe('sincronizando');
+  });
+
+  it('el error manda sobre la cola', () => {
+    const nube = useNubeStore();
+    nube.setSesion('dueño@example.com');
+    nube.marcarError('sin red');
+    nube.ventasEnCola = 2;
+    const w = montar();
+    expect(w.attributes('data-estado')).toBe('error');
+  });
 });
 
 describe('useNubeStore: persistencia de la última sync', () => {

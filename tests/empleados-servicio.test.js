@@ -1,8 +1,9 @@
 /**
  * Tests del servicio de empleados (Lote A4, reglas puras).
  *
- * - Validación: nombre, PIN de exactamente 4 dígitos, correo y clave
- *   temporal opcionales.
+ * - Validación: nombre, PIN de exactamente 4 dígitos, usuario y
+ *   contraseña (D9 nuevo, Lote A5; el correo/clave temporal del D9
+ *   viejo quedó eliminado).
  * - Crear: el PIN se hashea con PBKDF2 (nunca en claro) y la credencial
  *   caduca a los 7 días.
  * - Revocar / cambiar PIN (= revocar y volver a crear) / renovar
@@ -18,13 +19,18 @@ import { describe, it, expect } from 'vitest';
 import {
   NOMBRE_EMPLEADO_MAX,
   aprobarSolicitud,
+  asignarAccesoEmpleado,
+  cambiarClaveEmpleado,
   caminoEmpleado,
+  correoDeUsuarioEmpleado,
   credencialPorCaducar,
   dispositivosDeEmpleado,
   esCodigoInvitacion,
   esSolicitudPendiente,
   formatearUltimoContacto,
   generarCodigoInvitacion,
+  generarCuentaId,
+  normalizarUsuarioEmpleado,
   nuevaCaducidad,
   parsearTextoInvitacion,
   prepararCambioPin,
@@ -37,10 +43,12 @@ import {
   textoCamino,
   textoInvitacion,
   ultimoContactoEmpleado,
-  validarClaveTemporal,
-  validarCorreoEmpleado,
+  usuarioDeCorreoEmpleado,
+  usuarioEnUso,
+  validarClaveEmpleado,
   validarNombreEmpleado,
   validarPinEmpleado,
+  validarUsuarioEmpleado,
 } from '../src/services/empleados';
 import { credencialCaducada, esEmpleadoActivo } from '../src/types/empleado';
 import { verificarPin } from '../src/services/pin';
@@ -75,15 +83,26 @@ describe('validación de los datos del jefe', () => {
     expect(validarPinEmpleado('').ok).toBe(false);
   });
 
-  it('correo y clave temporal son opcionales, pero si se escriben tienen que valer', () => {
-    expect(validarCorreoEmpleado('').ok).toBe(true);
-    expect(validarCorreoEmpleado('ana@correo.com').ok).toBe(true);
-    expect(validarCorreoEmpleado('ana@').ok).toBe(false);
-    expect(validarClaveTemporal('', '').ok).toBe(true);
-    expect(validarClaveTemporal('abc', 'ana@correo.com').ok).toBe(false);
-    expect(validarClaveTemporal('abcdef', 'ana@correo.com').ok).toBe(true);
-    // Sin correo no hace falta clave.
-    expect(validarClaveTemporal('', 'ana@correo.com').ok).toBe(false);
+  it('el usuario es único por tienda, en minúsculas y con caracteres válidos', () => {
+    expect(validarUsuarioEmpleado('ana').ok).toBe(true);
+    expect(validarUsuarioEmpleado('Ana-1_x').ok).toBe(true);
+    expect(validarUsuarioEmpleado('AN').ok).toBe(false);
+    expect(validarUsuarioEmpleado('an').ok).toBe(false);
+    expect(validarUsuarioEmpleado('ana!').ok).toBe(false);
+    expect(validarUsuarioEmpleado('.ana').ok).toBe(false);
+    expect(validarUsuarioEmpleado('ana.').ok).toBe(false);
+    expect(normalizarUsuarioEmpleado('  ANA  ')).toBe('ana');
+    expect(usuarioEnUso('ANA', [empleadoBase({ usuario: 'ana' })])).toBe(true);
+    expect(usuarioEnUso('luis', [empleadoBase({ usuario: 'ana' })])).toBe(false);
+    expect(usuarioEnUso('ana', [empleadoBase({ usuario: 'ana', id: 'emp_1' })], 'emp_1')).toBe(false);
+    expect(usuarioEnUso('ana', [empleadoBase({ usuario: 'ana', activo: false })])).toBe(false);
+  });
+
+  it('la contraseña tiene mínimo 6 y máximo 128 caracteres', () => {
+    expect(validarClaveEmpleado('abcdef').ok).toBe(true);
+    expect(validarClaveEmpleado('abc').ok).toBe(false);
+    expect(validarClaveEmpleado('').ok).toBe(false);
+    expect(validarClaveEmpleado('x'.repeat(129)).ok).toBe(false);
   });
 });
 
@@ -101,6 +120,76 @@ describe('crear empleado', () => {
   it('rechaza nombre vacío y PIN que no sea de 4 dígitos', async () => {
     await expect(prepararEmpleadoNuevo({ nombre: '', pin: '1234' }, AHORA)).rejects.toThrow();
     await expect(prepararEmpleadoNuevo({ nombre: 'Ana', pin: '12' }, AHORA)).rejects.toThrow();
+  });
+
+  it('con usuario y contraseña: hashea la clave, genera cuentaId y deriva el correo', async () => {
+    const e = await prepararEmpleadoNuevo({ nombre: 'Ana', pin: '1234', usuario: 'ANA', clave: 'secreta1' }, AHORA);
+    expect(e.usuario).toBe('ana');
+    expect(e.claveHash).toBeTruthy();
+    expect(e.claveHash).not.toContain('secreta1');
+    expect(await verificarPin('secreta1', e.claveHash)).toBe(true);
+    expect(e.cuentaId).toMatch(/^[0-9a-z]{8}$/);
+    expect(correoDeUsuarioEmpleado(e.usuario, e)).toBe(`ana.${e.cuentaId}@empleados.tienda`);
+    expect(usuarioDeCorreoEmpleado(`ana.${e.cuentaId}@empleados.tienda`)).toEqual({
+      usuario: 'ana',
+      sufijo: e.cuentaId,
+    });
+    expect(usuarioDeCorreoEmpleado('ana@correo.com')).toBeNull();
+  });
+
+  it('usuario sin contraseña (o al revés) no vale; sin los dos queda solo local', async () => {
+    await expect(prepararEmpleadoNuevo({ nombre: 'Ana', pin: '1234', usuario: 'ana' }, AHORA)).rejects.toThrow();
+    await expect(prepararEmpleadoNuevo({ nombre: 'Ana', pin: '1234', clave: 'secreta1' }, AHORA)).rejects.toThrow();
+    await expect(
+      prepararEmpleadoNuevo({ nombre: 'Ana', pin: '1234', usuario: 'ana', clave: 'abc' }, AHORA)
+    ).rejects.toThrow();
+    const sinAcceso = await prepararEmpleadoNuevo({ nombre: 'Ana', pin: '1234' }, AHORA);
+    expect(sinAcceso.usuario).toBeUndefined();
+    expect(sinAcceso.claveHash).toBeUndefined();
+  });
+});
+
+describe('correo derivado del usuario', () => {
+  it('la regla es <usuario>.<cuentaId>@empleados.tienda; sin cuentaId usa el id', () => {
+    expect(correoDeUsuarioEmpleado('Ana', { id: 'emp_1', cuentaId: 'ab12cd34' })).toBe('ana.ab12cd34@empleados.tienda');
+    expect(correoDeUsuarioEmpleado('ana', { id: 'emp_1', cuentaId: null })).toBe('ana.emp_1@empleados.tienda');
+    expect(generarCuentaId()).toMatch(/^[0-9a-z]{8}$/);
+    expect(generarCuentaId()).not.toBe(generarCuentaId());
+  });
+});
+
+describe('cambiar PIN conserva el acceso; cambiar clave y dar acceso', () => {
+  it('cambiar el PIN conserva usuario, hash de clave y cuentaId', async () => {
+    const viejo = await prepararEmpleadoNuevo({ nombre: 'Ana', pin: '1234', usuario: 'ana', clave: 'secreta1' }, AHORA);
+    const { nuevo } = await prepararCambioPin(viejo, '9999', AHORA);
+    expect(nuevo.usuario).toBe('ana');
+    expect(nuevo.cuentaId).toBe(viejo.cuentaId);
+    expect(nuevo.claveHash).toBe(viejo.claveHash);
+    expect(await verificarPin('secreta1', nuevo.claveHash)).toBe(true);
+  });
+
+  it('cambiar la clave es la misma fila con otro hash', async () => {
+    const e = await prepararEmpleadoNuevo({ nombre: 'Ana', pin: '1234', usuario: 'ana', clave: 'secreta1' }, AHORA);
+    const actualizado = await cambiarClaveEmpleado(e, 'nueva99');
+    expect(actualizado.id).toBe(e.id);
+    expect(actualizado.usuario).toBe('ana');
+    expect(await verificarPin('nueva99', actualizado.claveHash)).toBe(true);
+    expect(await verificarPin('secreta1', actualizado.claveHash)).toBe(false);
+    await expect(cambiarClaveEmpleado(e, 'abc')).rejects.toThrow();
+    await expect(cambiarClaveEmpleado(empleadoBase(), 'nueva99')).rejects.toThrow(/no tiene usuario/);
+  });
+
+  it('dar acceso a un empleado sin usuario le pone usuario, hash y cuentaId', async () => {
+    const e = await prepararEmpleadoNuevo({ nombre: 'Luis', pin: '4321' }, AHORA);
+    const actualizado = await asignarAccesoEmpleado(e, 'Luis', 'secreta99');
+    expect(actualizado.usuario).toBe('luis');
+    expect(actualizado.cuentaId).toMatch(/^[0-9a-z]{8}$/);
+    expect(await verificarPin('secreta99', actualizado.claveHash)).toBe(true);
+    const conAcceso = await prepararEmpleadoNuevo(
+      { nombre: 'Ana', pin: '1234', usuario: 'ana', clave: 'secreta1' },
+      AHORA
+    );
+    await expect(asignarAccesoEmpleado(conAcceso, 'ana2', 'secreta99')).rejects.toThrow(/ya tiene usuario/);
   });
 });
 

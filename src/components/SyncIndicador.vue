@@ -20,6 +20,11 @@
  * - Reconectando… (ámbar): la sesión no se pudo comprobar (sin red al
  *   arrancar); se reintenta sola, sin cerrar la sesión.
  * - Sin sesión (gris): no hay cuenta de Google conectada.
+ * - N en cola (ámbar, Lote A5): hay ventas de este teléfono sin subir;
+ *   manda sobre «Sin conexión» / «Al día» / «Sin sesión» porque el que
+ *   vende sin internet tiene que ver que sus ventas están esperando
+ *   («N ventas en cola, se pasarán solas»), no que todo está al día.
+ *   Solo «Sincronizando…» y el error real mandan más.
  */
 import { computed } from 'vue';
 import { useNubeStore } from '../stores/useNubeStore';
@@ -34,21 +39,35 @@ const emit = defineEmits(['abrir-cuenta']);
 const nube = useNubeStore();
 
 const estado = computed(() => {
+  // Cola de ventas (Lote A5, requisito de Alain 2026-12-07): si hay
+  // ventas sin subir, el indicador lo dice claro («N en cola») en vez
+  // de «Sin conexión» / «Al día» / «Sin sesión»: el que vende sin
+  // internet tiene que ver que sus ventas están esperando, no que todo
+  // está al día. Solo «Sincronizando…» y el error real mandan más.
+  if (nube.ventasEnCola > 0 && nube.estado !== 'sincronizando' && nube.estado !== 'error') {
+    const n = nube.ventasEnCola;
+    return {
+      clave: 'en-cola',
+      texto: `${n} en cola`,
+      clase: 'warn',
+      aria: `${n === 1 ? '1 venta' : `${n} ventas`} en cola, se pasarán solas`,
+    };
+  }
   if (!props.online || !conectividadOnline.value)
-    return { clave: 'sin-conexion', texto: 'Sin conexión', clase: 'warn' };
+    return { clave: 'sin-conexion', texto: 'Sin conexión', clase: 'warn', aria: 'Sin conexión' };
   switch (nube.estado) {
     case 'al-dia':
-      return { clave: 'al-dia', texto: 'Al día', clase: 'ok' };
+      return { clave: 'al-dia', texto: 'Al día', clase: 'ok', aria: 'Al día' };
     case 'sincronizando':
-      return { clave: 'sincronizando', texto: 'Sincronizando…', clase: 'sync' };
+      return { clave: 'sincronizando', texto: 'Sincronizando…', clase: 'sync', aria: 'Sincronizando' };
     case 'error':
-      return { clave: 'error', texto: 'Error de sync', clase: 'off' };
+      return { clave: 'error', texto: 'Error de sync', clase: 'off', aria: 'Error de sync' };
     case 'sin-sincronizar':
-      return { clave: 'sin-sincronizar', texto: 'Sin sincronizar', clase: 'warn' };
+      return { clave: 'sin-sincronizar', texto: 'Sin sincronizar', clase: 'warn', aria: 'Sin sincronizar' };
     case 'sesion-pendiente':
-      return { clave: 'sesion-pendiente', texto: 'Reconectando…', clase: 'warn' };
+      return { clave: 'sesion-pendiente', texto: 'Reconectando…', clase: 'warn', aria: 'Reconectando' };
     default:
-      return { clave: 'sin-sesion', texto: 'Sin sesión', clase: 'idle' };
+      return { clave: 'sin-sesion', texto: 'Sin sesión', clase: 'idle', aria: 'Sin sesión' };
   }
 });
 </script>
@@ -59,7 +78,7 @@ const estado = computed(() => {
     class="sync-ind"
     :class="'sync-' + estado.clase"
     :data-estado="estado.clave"
-    :aria-label="'Sincronización: ' + estado.texto + '. Abrir cuenta nube.'"
+    :aria-label="'Sincronización: ' + estado.aria + '. Abrir cuenta nube.'"
     @click="emit('abrir-cuenta')"
   >
     <span class="sync-dot" aria-hidden="true"></span>

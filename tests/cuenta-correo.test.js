@@ -239,6 +239,7 @@ describe('useNubeStore: sesión por correo en la misma sesionCorreo', () => {
 describe('useNubeStore: elección de tienda (D11)', () => {
   it('elegirTienda guarda la elección y sobrevive a recargar el store', async () => {
     const nube = useNubeStore();
+    nube.setSesion('jefe@correo.com', 'google');
     await nube.elegirTienda('crear');
     expect(nube.eleccionTienda).toBe('crear');
     expect((await db.config.get('eleccionTienda'))?.value).toBe('crear');
@@ -248,19 +249,64 @@ describe('useNubeStore: elección de tienda (D11)', () => {
     expect(nube.eleccionTienda).toBe('crear');
   });
 
-  it('cerrar sesión borra la elección (pertenece a la cuenta, no al teléfono)', async () => {
+  it('cerrar sesión borra la elección y el método (pertenecen a la cuenta, no al teléfono)', async () => {
     const nube = useNubeStore();
+    nube.setSesion('jefe@correo.com', 'google');
     await nube.elegirTienda('unirme');
     nube.setSesion(null);
     expect(nube.eleccionTienda).toBeNull();
+    expect(nube.sesionMetodo).toBeNull();
     await flushPromises();
     expect(await db.config.get('eleccionTienda')).toBeUndefined();
+    expect(await db.config.get('metodoSesionNube')).toBeUndefined();
   });
 
   it('elegirTienda(null) quita la elección', async () => {
     const nube = useNubeStore();
+    nube.setSesion('jefe@correo.com', 'google');
     await nube.elegirTienda('crear');
     await nube.elegirTienda(null);
+    expect(nube.eleccionTienda).toBeNull();
+    expect(await db.config.get('eleccionTienda')).toBeUndefined();
+  });
+
+  it('con sesión por correo no se puede elegir crear, solo unirse (primer jefe es Google)', async () => {
+    const nube = useNubeStore();
+    nube.setSesion('empleado@empleados.tienda', 'correo');
+    expect(nube.puedeCrearTienda).toBe(false);
+    await expect(nube.elegirTienda('crear')).rejects.toThrow(/Solo quien entró con Google/);
+    expect(nube.eleccionTienda).toBeNull();
+    await nube.elegirTienda('unirme');
+    expect(nube.eleccionTienda).toBe('unirme');
+  });
+
+  it('entrarConCorreo marca el método correo y no puede crear tienda', async () => {
+    const nube = useNubeStore();
+    const cliente = clienteFalso(sesionOk());
+    await nube.entrarConCorreo(CORREO, CLAVE, cliente);
+    expect(nube.sesionMetodo).toBe('correo');
+    expect(nube.puedeCrearTienda).toBe(false);
+    await flushPromises();
+    expect((await db.config.get('metodoSesionNube'))?.value).toBe('correo');
+    await expect(nube.elegirTienda('crear')).rejects.toThrow(/Solo quien entró con Google/);
+  });
+
+  it('el método sobrevive a recargar el store (restaurar sesión)', async () => {
+    const nube = useNubeStore();
+    nube.setSesion('jefe@correo.com', 'google');
+    expect(nube.puedeCrearTienda).toBe(true);
+    await flushPromises();
+    nube.sesionMetodo = null;
+    await nube.cargarUltimaSync();
+    expect(nube.sesionMetodo).toBe('google');
+    expect(nube.puedeCrearTienda).toBe(true);
+  });
+
+  it('cargarUltimaSync invalida una elección crear guardada con método correo', async () => {
+    const nube = useNubeStore();
+    await db.config.put({ key: 'eleccionTienda', value: 'crear' });
+    await db.config.put({ key: 'metodoSesionNube', value: 'correo' });
+    await nube.cargarUltimaSync();
     expect(nube.eleccionTienda).toBeNull();
     expect(await db.config.get('eleccionTienda')).toBeUndefined();
   });
@@ -291,13 +337,15 @@ describe('CuentaNube: entrar con correo', () => {
     await montarSinSesion();
 
     await w.find('input[type="email"]').setValue(CORREO);
-    await w.find('input[type="password"]').setValue(CLAVE);
+    await w.find('section[aria-label="Entrar con correo y clave"] input[type="password"]').setValue(CLAVE);
     await clickBoton('Entrar con correo');
 
     await esperar(() => useNubeStore().sesionCorreo === CORREO);
     expect(useNubeStore().sesionCorreo).toBe(CORREO);
-    // Al entrar, el formulario (y con él la clave) desaparece de la vista.
-    expect(w.find('input[type="password"]').exists()).toBe(false);
+    // Al entrar, el formulario de nube (y con él la clave) desaparece de
+    // la vista. Sin empleados, el de empleado tampoco aparece (modo solo).
+    expect(w.find('section[aria-label="Entrar con correo y clave"]').exists()).toBe(false);
+    expect(w.find('section[aria-label="Entrar como empleado"]').exists()).toBe(false);
     expect(w.text()).toContain('Sesión iniciada como');
   });
 
@@ -306,7 +354,7 @@ describe('CuentaNube: entrar con correo', () => {
     await montarSinSesion();
 
     await w.find('input[type="email"]').setValue(CORREO);
-    await w.find('input[type="password"]').setValue('mala');
+    await w.find('section[aria-label="Entrar con correo y clave"] input[type="password"]').setValue('mala');
     await clickBoton('Entrar con correo');
 
     await esperar(() => w.text().includes('Correo o clave incorrectos'));
@@ -319,7 +367,7 @@ describe('CuentaNube: entrar con correo', () => {
     await montarSinSesion();
 
     await w.find('input[type="email"]').setValue(CORREO);
-    await w.find('input[type="password"]').setValue(CLAVE);
+    await w.find('section[aria-label="Entrar con correo y clave"] input[type="password"]').setValue(CLAVE);
     await clickBoton('Entrar con correo');
 
     await esperar(() => w.text().includes('Sin conexión a internet'));
@@ -327,22 +375,168 @@ describe('CuentaNube: entrar con correo', () => {
   });
 });
 
-describe('CuentaNube: elección «Crear mi tienda / Unirme a una tienda» (D11)', () => {
-  async function montarConSesion() {
+// ===========================================================
+// Componente: entrar como empleado (Lote A5, D9 nuevo)
+// ===========================================================
+describe('CuentaNube: entrar como empleado', () => {
+  async function crearAna() {
+    const { useEquipoStore } = await import('../src/stores/useEquipoStore');
+    const equipo = useEquipoStore();
+    await equipo.cargarTodo();
+    return equipo.crearEmpleado({ nombre: 'Ana', pin: '1234', usuario: 'ana', clave: 'secreta1' });
+  }
+
+  it('muestra el formulario de empleado con su propio usuario y contraseña', async () => {
+    await crearAna();
     await montarSinSesion();
-    useNubeStore().setSesion(CORREO);
+    // El formulario aparece cuando hay empleados (lectura async de Dexie).
+    await esperar(() => w.find('section[aria-label="Entrar como empleado"]').exists());
+    const seccion = w.find('section[aria-label="Entrar como empleado"]');
+    expect(seccion.exists()).toBe(true);
+    expect(seccion.text()).toContain('¿Eres empleado de una tienda?');
+    expect(seccion.find('input[type="text"]').exists()).toBe(true);
+    expect(seccion.find('input[type="password"]').exists()).toBe(true);
+    expect(seccion.findAll('button').filter((b) => b.text().includes('Entrar como empleado')).length).toBe(1);
+  });
+
+  it('usuario o contraseña incorrectos muestran el error en español y no abren sesión', async () => {
+    const { useEmpleadoStore } = await import('../src/stores/useEmpleadoStore');
+    await crearAna();
+    await montarSinSesion();
+    await esperar(() => w.find('section[aria-label="Entrar como empleado"]').exists());
+
+    const seccion = w.find('section[aria-label="Entrar como empleado"]');
+    await seccion.find('input[type="text"]').setValue('ana');
+    await seccion.find('input[type="password"]').setValue('mala99');
+    await clickBoton('Entrar como empleado');
+
+    await esperar(() => w.text().includes('quedan 4 intentos'));
+    expect(w.text()).toContain('quedan 4 intentos');
+    expect(useEmpleadoStore().haySesionEmpleado).toBe(false);
+  });
+
+  it('sin internet entra igual: sesión local del día y vínculo pendiente', async () => {
+    const { useEmpleadoStore } = await import('../src/stores/useEmpleadoStore');
+    await crearAna();
+    // Sin internet: la vinculación no se intenta (el empleado vende igual).
+    Object.defineProperty(window.navigator, 'onLine', { value: false, configurable: true });
+    try {
+      await montarSinSesion();
+      await esperar(() => w.find('section[aria-label="Entrar como empleado"]').exists());
+      const seccion = w.find('section[aria-label="Entrar como empleado"]');
+      await seccion.find('input[type="text"]').setValue('ana');
+      await seccion.find('input[type="password"]').setValue('secreta1');
+      await clickBoton('Entrar como empleado');
+      await esperar(() => useEmpleadoStore().haySesionEmpleado);
+      expect(useEmpleadoStore().haySesionEmpleado).toBe(true);
+      expect(useEmpleadoStore().vinculo).toBe('pendiente');
+      expect(w.text()).toContain('Sesión de empleado');
+      expect(w.text()).toContain('Cuenta pendiente de vincular');
+    } finally {
+      Object.defineProperty(window.navigator, 'onLine', { value: true, configurable: true });
+    }
+  });
+
+  it('con ventas en cola la sesión del empleado lo dice claro: se pasarán solas', async () => {
+    const { useEmpleadoStore } = await import('../src/stores/useEmpleadoStore');
+    await crearAna();
+    Object.defineProperty(window.navigator, 'onLine', { value: false, configurable: true });
+    try {
+      await montarSinSesion();
+      await esperar(() => w.find('section[aria-label="Entrar como empleado"]').exists());
+      const seccion = w.find('section[aria-label="Entrar como empleado"]');
+      await seccion.find('input[type="text"]').setValue('ana');
+      await seccion.find('input[type="password"]').setValue('secreta1');
+      await clickBoton('Entrar como empleado');
+      await esperar(() => useEmpleadoStore().haySesionEmpleado);
+      useNubeStore().ventasEnCola = 3;
+      await flushPromises();
+      const sesionEmpleado = w.find('section[aria-label="Sesión de empleado"]');
+      expect(sesionEmpleado.exists()).toBe(true);
+      expect(sesionEmpleado.text()).toContain('Tienes 3 ventas en cola');
+      expect(sesionEmpleado.text()).toContain('se pasarán solas');
+      useNubeStore().ventasEnCola = 0;
+      await flushPromises();
+      expect(w.find('section[aria-label="Sesión de empleado"]').text()).not.toContain('en cola');
+    } finally {
+      Object.defineProperty(window.navigator, 'onLine', { value: true, configurable: true });
+    }
+  });
+});
+
+// ===========================================================
+// Modo solo (requisito duro 2026-12-07): una sola persona, sin
+// empleados ni equipo, usa la app como siempre. El login de
+// empleado NO aparece cuando no hay empleados, y entrar con correo
+// no pide equipo ni invitaciones. Si un cambio futuro rompe el modo
+// solo, estos tests lo cazan.
+// ===========================================================
+describe('CuentaNube: modo solo (sin empleados)', () => {
+  it('sin empleados no aparece el login de empleado ni se pide equipo', async () => {
+    await montarSinSesion();
+    // Dar tiempo a la lectura async de `empleados`: si hubiera empleados,
+    // el formulario aparecería aquí; sin ellos, no aparece nunca.
+    await new Promise((r) => setTimeout(r, 100));
+    await flushPromises();
+    expect(w.find('section[aria-label="Entrar como empleado"]').exists()).toBe(false);
+    expect(w.findAll('button').filter((b) => b.text().includes('Entrar como empleado')).length).toBe(0);
+    expect(w.text()).not.toContain('Equipo');
+    expect(w.text()).not.toContain('invitación');
+    // La pantalla es la de antes: correo + Google, sin pasos extra.
+    expect(w.find('input[type="email"]').exists()).toBe(true);
+    expect(w.findAll('button').filter((b) => b.text().includes('Entrar con correo')).length).toBe(1);
+    expect(w.findAll('button').filter((b) => b.text().includes('Entrar con Google')).length).toBe(1);
+  });
+
+  it('el usuario solo entra con correo y nada le pide equipo ni empleados', async () => {
+    entrarConCorreo.mockResolvedValue({ correo: CORREO });
+    await montarSinSesion();
+    await w.find('input[type="email"]').setValue(CORREO);
+    await w.find('section[aria-label="Entrar con correo y clave"] input[type="password"]').setValue(CLAVE);
+    await clickBoton('Entrar con correo');
+    await esperar(() => useNubeStore().sesionCorreo === CORREO);
+    expect(useNubeStore().sesionCorreo).toBe(CORREO);
+    expect(w.find('section[aria-label="Entrar como empleado"]').exists()).toBe(false);
+    expect(w.find('section[aria-label="Sesión de empleado"]').exists()).toBe(false);
+    // Con correo no se puede crear tienda (primer jefe es Google): solo
+    // se ofrece unirse. El camino solo no se rompe: la cuenta existe y
+    // la app se usa igual; «Crear mi tienda» es para quien entró con Google.
+    expect(w.findAll('button').filter((b) => b.text().includes('Crear mi tienda')).length).toBe(0);
+    expect(w.findAll('button').filter((b) => b.text().includes('Unirme a una tienda')).length).toBe(1);
+    expect(w.text()).toContain('Sesión iniciada como');
+  });
+});
+
+describe('CuentaNube: elección «Crear mi tienda / Unirme a una tienda» (D11)', () => {
+  async function montarConSesionGoogle() {
+    await montarSinSesion();
+    useNubeStore().setSesion(CORREO, 'google');
     await flushPromises();
     return w;
   }
 
-  it('con sesión y sin elección muestra los dos botones', async () => {
-    await montarConSesion();
+  async function montarConSesionCorreo() {
+    await montarSinSesion();
+    useNubeStore().setSesion(CORREO, 'correo');
+    await flushPromises();
+    return w;
+  }
+
+  it('con sesión de Google y sin elección muestra los dos botones', async () => {
+    await montarConSesionGoogle();
     expect(w.findAll('button').filter((b) => b.text().includes('Crear mi tienda')).length).toBe(1);
     expect(w.findAll('button').filter((b) => b.text().includes('Unirme a una tienda')).length).toBe(1);
   });
 
+  it('con sesión por correo solo se ofrece Unirme a una tienda (primer jefe es Google)', async () => {
+    await montarConSesionCorreo();
+    expect(w.findAll('button').filter((b) => b.text().includes('Crear mi tienda')).length).toBe(0);
+    expect(w.findAll('button').filter((b) => b.text().includes('Unirme a una tienda')).length).toBe(1);
+    expect(w.text()).toContain('para crear una tienda entra con Google');
+  });
+
   it('elegir «Crear mi tienda» guarda la elección y se puede cambiar', async () => {
-    await montarConSesion();
+    await montarConSesionGoogle();
     await clickBoton('Crear mi tienda');
 
     await esperar(() => useNubeStore().eleccionTienda === 'crear');
@@ -357,7 +551,7 @@ describe('CuentaNube: elección «Crear mi tienda / Unirme a una tienda» (D11)'
   });
 
   it('elegir «Unirme a una tienda» guarda la elección', async () => {
-    await montarConSesion();
+    await montarConSesionGoogle();
     await clickBoton('Unirme a una tienda');
 
     await esperar(() => useNubeStore().eleccionTienda === 'unirme');

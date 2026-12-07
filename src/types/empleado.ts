@@ -13,6 +13,22 @@
  *   del jefe, ver `src/services/pin.ts`): `pinHash` tiene el formato
  *   `pbkdf2$<iteraciones>$<salt_b64>$<hash_b64>`; el PIN en claro no se
  *   persiste nunca ni viaja por la red.
+ * - D9 NUEVO (2026-12-07, orden de Alain; ver ADR-0013): el jefe crea al
+ *   empleado con USUARIO y CONTRASEÑA. La contraseña se guarda SOLO como
+ *   hash PBKDF2 (`claveHash`, mismo formato y mismas funciones que el
+ *   PIN: `hashPin`/`verificarPin` de `src/services/pin.ts` son un hash
+ *   genérico de secreto, el nombre es histórico). El usuario se mapea a
+ *   un correo interno de Auth Supabase con la regla de
+ *   `correoDeUsuarioEmpleado` (`<usuario>.<cuentaId>@empleados.tienda`,
+ *   dominio interno, no real): el empleado escribe usuario + contraseña
+ *   en su teléfono y la app hace `signUp` (primera vez) o `signIn`
+ *   con ese correo derivado. `cuentaId` es un sufijo estable por
+ *   empleado (no cambia al cambiar el PIN, que crea una fila nueva):
+ *   sin él, dos tiendas con el mismo usuario chocarían en la misma
+ *   cuenta de Auth. Los campos nuevos NO son índices de Dexie, así que
+ *   no hace falta subir la versión del esquema (v16 sigue valiendo):
+ *   Dexie guarda el objeto entero y los campos sin índice no necesitan
+ *   migración.
  * - El PIN del jefe NO viaja nunca (la `config` no se sincroniza).
  * - El id de dispositivo es la marca que YA usan `cambios` y `FilaRemota`:
  *   `seguimiento.idDispositivo` (`src/sync/seguimiento.ts`), guardado en
@@ -52,6 +68,29 @@ export interface Empleado {
    * `hashPin` / `verificarPin`). Nunca el PIN en claro.
    */
   pinHash: string;
+  /**
+   * Usuario de acceso del empleado (D9 nuevo, 2026-12-07): lo define el
+   * jefe al crear al empleado, único entre los empleados de la tienda,
+   * en minúsculas. Ausente/null = empleado creado antes de A5 (sin
+   * acceso por usuario+contraseña; el jefe se lo añade con
+   * `asignarAccesoEmpleado`). El usuario por sí solo no es la cuenta:
+   * el correo de Auth se deriva con `correoDeUsuarioEmpleado`.
+   */
+  usuario?: string | null;
+  /**
+   * Hash PBKDF2 de la contraseña del empleado (D9 nuevo): mismo formato
+   * que `pinHash` (`pbkdf2$…`, ver `src/services/pin.ts`). Nunca la
+   * contraseña en claro. Ausente/null = sin contraseña definida.
+   */
+  claveHash?: string | null;
+  /**
+   * Sufijo estable de la cuenta del empleado (D9 nuevo): 8 caracteres
+   * base36, generado al crear el acceso y conservado aunque cambie el
+   * PIN (que crea una fila nueva con otro id). Forma parte del correo
+   * derivado (`<usuario>.<cuentaId>@empleados.tienda`) para que dos
+   * tiendas con el mismo usuario no compartan cuenta de Auth.
+   */
+  cuentaId?: string | null;
   /**
    * `false` = revocado (o dado de baja). Revocar es poner `activo: false`
    * y `fechaRevocacion`; la fila viaja por la red como cualquier cambio y

@@ -23,3 +23,4 @@ anterior pasa a `Sustituido por ADR-NNNN`, con su cuerpo intacto.
 | [0010](0010-ota-cloudflare-pages.md) | Actualizaciones OTA autoalojadas con Cloudflare Pages | Aceptado | 2026-12-07 |
 | [0011](0011-rediseno-2026-12-06.md) | Rediseño 2026-12-06 (estructura de secciones) | Aceptado | 2026-12-06 |
 | [0012](0012-funciones-mercado.md) | Funciones de mercado (decisiones 2026-12-06/07) | Aceptado | 2026-12-06 |
+| [0013](0013-usuario-clave-empleado.md) | El empleado entra con usuario y contraseña (D9 nuevo; sustituye el D9 de ADR-0009) | Aceptado | 2026-12-07 |

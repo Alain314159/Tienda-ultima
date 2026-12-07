@@ -23,6 +23,7 @@ import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
 import {
   clienteNubeDe,
+  contarVentasEnCola,
   entrarConCorreo as entrarConCorreoNube,
   haySesionNubeGuardada,
   restaurarSesionNube,
@@ -78,9 +79,21 @@ export const CLAVE_SYNC_PAUSADA = 'syncPausada';
  * cuenta no es la tienda. La creación y la unión en sí son de A4/A5; aquí
  * solo vive la elección, persistida en db.config para que sobreviva a
  * recargas. Se borra al cerrar sesión (la siguiente cuenta elige de nuevo).
+ *
+ * Decisión de Alain 2026-12-07 (ver ADR-0013): «Creo que con Google
+ * sirve» — el PRIMER jefe se crea con Google. «Crear mi tienda» solo
+ * se ofrece a quien entró con Google; quien entró por correo (un
+ * empleado, o una cuenta creada por un jefe) solo puede «Unirme a una
+ * tienda». El login por correo sigue existiendo para los empleados
+ * (usuario + contraseña, D9) y para cuentas ya creadas. El método de
+ * la sesión (`sesionMetodo`) se persiste en db.config para que
+ * sobreviva a recargas y a `restaurarSesion`.
  */
 export type EleccionTienda = 'crear' | 'unirme';
 export const CLAVE_ELECCION_TIENDA = 'eleccionTienda';
+/** Cómo se entró: 'google' (puede crear tienda) o 'correo' (solo unirse). */
+export type MetodoSesionNube = 'google' | 'correo';
+export const CLAVE_METODO_SESION = 'metodoSesionNube';
 
 /**
  * Ventana anti-duplicado de vueltas de fondo (P1-B): una vuelta que acaba
@@ -93,10 +106,23 @@ export const useNubeStore = defineStore('nube', () => {
   const sesionCorreo = ref<string | null>(null);
   /** La sesión no se pudo comprobar (sin red): no es «sin sesión», se reintenta. */
   const sesionPendiente = ref(false);
+  /** Cómo se entró a esta sesión: 'google' o 'correo' (null = sin sesión). */
+  const sesionMetodo = ref<MetodoSesionNube | null>(null);
+  /** ¿Puede esta sesión crear una tienda? Solo quien entró con Google. */
+  const puedeCrearTienda = computed(() => sesionMetodo.value === 'google');
   /** Elección «Crear mi tienda / Unirme a una tienda» (D11) con la sesión actual. */
   const eleccionTienda = ref<EleccionTienda | null>(null);
   const sincronizando = ref(false);
   const ultimaSync = ref<string | null>(null);
+  /**
+   * Ventas de este teléfono que aún no subieron a la nube (Lote A5,
+   * requisito de Alain 2026-12-07: «N ventas en cola, se pasarán solas»).
+   * La lee el indicador del header y «Nube y cuenta». Se refresca al
+   * arrancar, al abrir el panel, tras cada vuelta de sync y al cobrar
+   * una venta (ver `useCobro`): sin internet la vuelta de fondo no corre
+   * y el contador se quedaría viejo justo cuando más importa.
+   */
+  const ventasEnCola = ref(0);
   const ultimoError = ref<string | null>(null);
   const ultimoResumen = ref('');
   /** ¿Ya se avisó del fallo de fondo actual? Se rearma con el próximo éxito. */
@@ -139,13 +165,63 @@ export const useNubeStore = defineStore('nube', () => {
       syncPausada.value = pausa?.value === true;
       const eleccion = await db.config.get(CLAVE_ELECCION_TIENDA);
       eleccionTienda.value = eleccion?.value === 'crear' || eleccion?.value === 'unirme' ? eleccion.value : null;
+      const metodo = await db.config.get(CLAVE_METODO_SESION);
+      // Solo se carga el método persistido si aún no hay uno en memoria:
+      // un login en curso (Google/correo) ya fijó el método y su
+      // persistencia va por detrás; pisarlo con la lectura vieja
+      // devolvería la sesión a «sin método» y escondería «Crear mi tienda».
+      if (sesionMetodo.value === null) {
+        sesionMetodo.value = metodo?.value === 'google' || metodo?.value === 'correo' ? metodo.value : null;
+      }
+      // Una elección «crear» guardada con método correo (de antes de la
+      // restricción, o manipulada) no vale: se invalida.
+      if (eleccionTienda.value === 'crear' && sesionMetodo.value !== 'google') {
+        eleccionTienda.value = null;
+        await db.config.delete(CLAVE_ELECCION_TIENDA).catch(() => undefined);
+      }
     } catch (e) {
       Log.warn('nube: no se pudo leer la última sync guardada', e);
     }
+    await actualizarVentasEnCola();
   }
 
-  /** Guarda la elección «Crear mi tienda / Unirme a una tienda» (D11). */
+  /** Recuenta las ventas en cola (best-effort: si falla, se queda el valor viejo). */
+  async function actualizarVentasEnCola(): Promise<void> {
+    try {
+      ventasEnCola.value = await contarVentasEnCola({ db, seg: seguimiento });
+    } catch (e) {
+      Log.warn('nube: no se pudo contar las ventas en cola', e);
+    }
+  }
+
+  /**
+   * Tras una vuelta correcta: si la membresía del empleado llegó por
+   * esa vuelta, el vínculo pasa a 'vinculada' y hay que re-subir lo de
+   * antes de la aprobación (ver `refrescarVinculo`). Sin empleado
+   * activo no hace nada. Importación perezosa: este store no puede
+   * importar al del empleado estáticamente (ciclo).
+   */
+  async function comprobarVinculacionEmpleado(): Promise<void> {
+    try {
+      const { useEmpleadoStore } = await import('./useEmpleadoStore');
+      await useEmpleadoStore().comprobarVinculacion();
+    } catch (e) {
+      Log.warn('nube: no se pudo comprobar la vinculación del empleado', e);
+    }
+  }
+
+  /**
+   * Guarda la elección «Crear mi tienda / Unirme a una tienda» (D11).
+   * «Crear» solo vale para quien entró con Google (decisión de Alain
+   * 2026-12-07): por correo solo se puede unir. El guarda vive aquí,
+   * no solo en la vista, para que ningún camino pueda crear por correo.
+   */
   async function elegirTienda(opcion: EleccionTienda | null): Promise<void> {
+    if (opcion === 'crear' && sesionMetodo.value !== 'google') {
+      throw new Error(
+        'Solo quien entró con Google puede crear una tienda. Si entraste con correo, únete a una tienda.'
+      );
+    }
     eleccionTienda.value = opcion;
     try {
       if (opcion) await P(db.config, { key: CLAVE_ELECCION_TIENDA, value: opcion });
@@ -176,25 +252,39 @@ export const useNubeStore = defineStore('nube', () => {
     void vueltaFondo({ forzar: true });
   }
 
-  function setSesion(correo: string | null) {
+  /**
+   * Fija la sesión de nube. El `metodo` (cómo se entró) solo se cambia
+   * cuando se pasa explícito: `restaurarSesion` no lo pasa y conserva
+   * el persistido en `cargarUltimaSync`. Al cerrar sesión se borran
+   * método y elección (pertenecen a la cuenta, no al teléfono).
+   */
+  function setSesion(correo: string | null, metodo?: MetodoSesionNube) {
     sesionCorreo.value = correo;
-    if (correo) sesionPendiente.value = false;
-    else {
+    if (correo) {
+      sesionPendiente.value = false;
+      if (metodo) {
+        sesionMetodo.value = metodo;
+        void P(db.config, { key: CLAVE_METODO_SESION, value: metodo }).catch(() => undefined);
+      }
+    } else {
       // Sin sesión no hay elección de tienda: la siguiente cuenta elige
       // de nuevo (la elección pertenece a la cuenta, no al teléfono).
       eleccionTienda.value = null;
+      sesionMetodo.value = null;
       void db.config.delete(CLAVE_ELECCION_TIENDA).catch(() => undefined);
+      void db.config.delete(CLAVE_METODO_SESION).catch(() => undefined);
     }
   }
 
   /**
    * Entra con correo y contraseña (Lote A2): la misma `sesionCorreo` que
    * usa Google — una sola sesión, no dos. El error ya viene en español
-   * desde `entrarConCorreo` y lo muestra quien llama.
+   * desde `entrarConCorreo` y lo muestra quien llama. El método queda
+   * en 'correo': esta sesión NO puede crear tienda, solo unirse.
    */
   async function entrarConCorreo(correo: string, clave: string, clienteSupabase?: SupabaseClient): Promise<SesionNube> {
     const sesion = await entrarConCorreoNube(correo, clave, clienteSupabase);
-    setSesion(sesion.correo);
+    setSesion(sesion.correo, 'correo');
     return sesion;
   }
 
@@ -274,6 +364,11 @@ export const useNubeStore = defineStore('nube', () => {
       const r = await sincronizarNube({ db, seg: seguimiento }, cliente);
       if (r.tablas.length) await recargarTodoStores();
       await marcarExito();
+      // La membresía del empleado pudo llegar en esta vuelta: si el
+      // vínculo pasó a 'vinculada', hay que re-subir lo de antes de la
+      // aprobación (la subida cambia de tienda; ver `refrescarVinculo`).
+      await comprobarVinculacionEmpleado();
+      await actualizarVentasEnCola();
       // W-P3: con la vuelta ya hecha y conexión confirmada, medir el reloj.
       void medirRelojSiToca();
       ultimoResumen.value = `${r.enviado} enviados · ${r.aplicados} recibidos${r.descartes ? ` · ${r.descartes} guardados en versiones que perdieron` : ''}${r.avisos.length ? ` · ${r.avisos.length} ${r.avisos.length === 1 ? 'aviso' : 'avisos'} de sincronización` : ''}`;
@@ -288,6 +383,7 @@ export const useNubeStore = defineStore('nube', () => {
       const msg = 'No se pudo sincronizar con la nube. Revisa la conexión a internet.';
       marcarError(msg);
       Log.error('nube: vuelta de sync fallida', e);
+      await actualizarVentasEnCola();
       // 3.2: si la vuelta de fondo falla, el aviso no puede quedarse solo
       // dentro del panel (que está cerrado): toast visible con reintento.
       // P1-B: UNA sola vez hasta que vuelva a haber éxito. Antes avisaba
@@ -466,11 +562,15 @@ export const useNubeStore = defineStore('nube', () => {
   return {
     sesionCorreo,
     sesionPendiente,
+    sesionMetodo,
+    puedeCrearTienda,
     eleccionTienda,
     elegirTienda,
     entrarConCorreo,
     sincronizando,
     ultimaSync,
+    ventasEnCola,
+    actualizarVentasEnCola,
     ultimoError,
     ultimoResumen,
     syncPausada,
