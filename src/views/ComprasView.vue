@@ -3,7 +3,7 @@
     <h1 class="view-title">Compras</h1>
     <div class="card">
       <h2 class="card-title">
-        <icon name="bag" :size="18" :color="sec === 'compras' ? '#2196F3' : mutColor"></icon> Registrar Compra
+        <icon name="bag" :size="18" :color="sec === 'compras' ? '#2196F3' : mutColor"></icon> Registrar compra
       </h2>
       <div v-if="!compraForm.productoId">
         <div class="search">
@@ -32,7 +32,19 @@
               ×
             </button>
           </div>
-          <div v-if="listaCompra.length === 0" class="empty">Sin coincidencias</div>
+          <!-- E19: el vacío de búsqueda lleva a crear el producto. -->
+          <div v-if="listaCompra.length === 0" class="empty">
+            Sin coincidencias
+            <div style="margin-top: 0.6rem">
+              <button
+                class="btn ghost"
+                style="width: auto; margin: 0; padding: 0.6rem 1rem"
+                @click="irAInventarioCrear"
+              >
+                Crear producto en Inventario
+              </button>
+            </div>
+          </div>
           <div v-for="p in listaCompra" :key="p.id" class="drop-item" @click="selCompra(p)">
             <span>{{ p.nombre }}</span>
             <span style="color: var(--mut)">Stock {{ fmtCant(productosStore.stock(p.id)) }} {{ p.unidad || '' }}</span>
@@ -89,7 +101,7 @@
         </div>
         <button class="btn pri" @click="guardarCompra()" :disabled="guardandoCompra">
           <icon name="bag" :size="16" color="#fff"></icon>
-          {{ guardandoCompra ? 'Guardando…' : compraForm.editId ? 'Actualizar' : 'Registrar Compra' }}
+          {{ guardandoCompra ? 'Guardando…' : compraForm.editId ? 'Actualizar' : 'Registrar compra' }}
         </button>
         <button class="btn ghost" @click="resetCompra()">Cancelar</button>
       </div>
@@ -97,7 +109,7 @@
 
     <div class="card">
       <h2 class="card-title">
-        <icon name="list" :size="18" :color="sec === 'compras' ? '#2196F3' : mutColor"></icon> Historial de Compras
+        <icon name="list" :size="18" :color="sec === 'compras' ? '#2196F3' : mutColor"></icon> Historial de compras
       </h2>
       <div class="search">
         <label class="sr-only" for="busq-hist-compras">Buscar en el historial de compras</label>
@@ -110,12 +122,18 @@
           autocapitalize="sentences"
         />
       </div>
-      <div v-if="comprasFiltradas.length === 0" class="empty">Sin compras</div>
+      <div v-if="comprasFiltradas.length === 0" class="empty">
+        {{
+          busqHist.trim()
+            ? 'Sin coincidencias en el historial.'
+            : 'Aún no hay compras. Registra la primera desde el buscador de arriba.'
+        }}
+      </div>
 
       <div v-if="comprasPorPeriodo.actual.length" class="hist-grupo">
         <div class="hist-head">
           <span class="badge ok">ACTUAL</span>
-          <span class="hist-titulo">Periodo actual</span>
+          <span class="hist-titulo">Período actual</span>
           <span class="hist-count">{{ comprasPorPeriodo.actual.length }}</span>
         </div>
         <div
@@ -139,7 +157,16 @@
                 <icon name="x" :size="15" color="#dc2626"></icon>
               </button>
             </template>
-            <span v-else-if="!c.anulada" class="lock"><icon name="lock" :size="15" :color="mutColor"></icon></span>
+            <!-- P19: el lote con ventas lleva candado con el motivo
+                 (title al pasar el cursor y toast al tocarlo). -->
+            <span
+              v-else-if="!c.anulada"
+              class="lock"
+              title="No se puede editar: el lote ya tiene ventas"
+              style="cursor: pointer"
+              @click="toastMsg('No se puede editar: el lote ya tiene ventas')"
+              ><icon name="lock" :size="15" :color="mutColor"></icon
+            ></span>
             <span v-else class="lock">ANULADA</span>
           </div>
         </div>
@@ -196,6 +223,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue';
+import { useRouter } from 'vue-router';
 import { n, m } from '../utils/numero';
 import { fmt, fmtCant, fmtFH } from '../utils/formato';
 import { P, genId } from '../utils/id';
@@ -233,6 +261,22 @@ onMounted(() => {
 });
 const mutColor = computed(() => (configStore.tema === 'dark' ? '#94a3b8' : '#6b7280'));
 const txtColor = computed(() => (configStore.tema === 'dark' ? '#f1f5f9' : '#111827'));
+
+// E19: sin router (tests que montan la vista suelta) el botón de crear
+// no navega; el patrón es el mismo try/catch que CajaView (?abrir=).
+let router: ReturnType<typeof useRouter> | null = null;
+try {
+  router = useRouter();
+} catch {
+  router = null;
+}
+
+/** E19: el vacío de búsqueda lleva a Inventario con el formulario de
+ *  crear producto y el nombre buscado ya escrito. */
+function irAInventarioCrear() {
+  if (!router) return;
+  router.push({ name: 'inventario', query: { crear: '1', nombre: busqCompra.value || '' } });
+}
 
 // ===== FORMULARIO DE COMPRA (local a la vista) =====
 const busqCompra = ref('');

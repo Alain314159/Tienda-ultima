@@ -533,7 +533,7 @@ import { useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';
 import { n } from '../utils/numero';
 import { fmt, fmtCant, fmtFH } from '../utils/formato';
-import type { Producto, ItemCarrito, MetodoPagoVenta } from '../types';
+import type { Producto, MetodoPagoVenta } from '../types';
 import { metodoPagoDeVenta } from '../types';
 import { useVentasStore } from '../stores/useVentasStore';
 import { useProductosStore } from '../stores/useProductosStore';
