@@ -110,8 +110,9 @@ export const useFiadosStore = defineStore('fiados', () => {
   // ===== ACCIONES =====
 
   // Carga perezosa (4.8): `fiados` no se carga al arrancar (solo la usan
-  // FiadosView y el aviso de vencido); cada vista la asegura al entrar y
-  // `datosDeStores()` la asegura antes de fotografiar.
+  // FiadosView y el aviso de vencido); cada vista la asegura al entrar.
+  // `datosDeStores()` lee directamente de Dexie (W-M2) y no necesita
+  // asegurar la tabla antes de fotografiar.
   const cargaFiados = crearCargaPerezosa(cargarFiados);
 
   /**

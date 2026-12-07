@@ -178,9 +178,13 @@ describe('datosDeStores (respaldo/autosave)', () => {
     const data = await datosDeStores();
     expect(data.arqueos).toHaveLength(1);
     expect(data.distribuciones).toHaveLength(1);
-    // Y de paso quedan cargadas en memoria para el resto de la sesión.
-    expect(useCajaStore().arqueosCargado).toBe(true);
-    expect(useCapitalStore().distribucionesCargado).toBe(true);
+    // W-M2: el export lee directamente de Dexie, así que ya NO necesita
+    // cargar las tablas diferidas en memoria para fotografiarlas: los
+    // stores siguen sin cargarlas y el respaldo sale completo igual.
+    expect(useCajaStore().arqueos).toHaveLength(0);
+    expect(useCapitalStore().distribuciones).toHaveLength(0);
+    expect(useCajaStore().arqueosCargado).toBe(false);
+    expect(useCapitalStore().distribucionesCargado).toBe(false);
   });
 });
 

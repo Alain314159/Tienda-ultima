@@ -35,7 +35,8 @@ export default defineConfig(({ mode }) => {
             id: '/Tienda-ultima/',
             name: 'Tienda Pro',
             short_name: 'Tienda Pro',
-            description: 'Gestion de tienda con datos locales, contabilidad, sincronización en la nube y respaldo local',
+            description:
+              'Gestion de tienda con datos locales, contabilidad, sincronización en la nube y respaldo local',
             lang: 'es',
             dir: 'ltr',
             theme_color: '#2196F3',
@@ -95,25 +96,18 @@ export default defineConfig(({ mode }) => {
               'assets/qr-vendor-*.js',
               'assets/search-vendor-*.js',
             ],
+            // W-M1: sin regla de Google Fonts: la app usa pila de fuentes
+            // del sistema (src/styles.css) y la CSP (`font-src 'self'
+            // data:` en index.html) bloquearía igualmente cualquier
+            // fuente remota, así que la regla estaba muerta.
             runtimeCaching: [
-              {
-                urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
-                handler: 'CacheFirst',
-                options: {
-                  cacheName: 'google-fonts-cache',
-                  expiration: {
-                    maxEntries: 10,
-                    maxAgeSeconds: 60 * 60 * 24 * 365,
-                  },
-                  cacheableResponse: { statuses: [0, 200] },
-                },
-              },
               {
                 // Vendors bajo demanda (P2-A): CacheFirst es seguro
                 // porque los nombres llevan hash de contenido; al
                 // cambiar el código cambia el nombre y la entrada vieja
                 // caduca sola (maxEntries/maxAgeSeconds).
-                urlPattern: /\/assets\/(jspdf\.es\.min|jspdf\.plugin\.autotable|html2canvas|chart-vendor|canvg-vendor|supabase-vendor|jsqr-vendor|qr-vendor|search-vendor)-[^/]+\.js$/,
+                urlPattern:
+                  /\/assets\/(jspdf\.es\.min|jspdf\.plugin\.autotable|html2canvas|chart-vendor|canvg-vendor|supabase-vendor|jsqr-vendor|qr-vendor|search-vendor)-[^/]+\.js$/,
                 handler: 'CacheFirst',
                 options: {
                   cacheName: 'vendor-bajo-demanda',
@@ -153,7 +147,10 @@ export default defineConfig(({ mode }) => {
       modulePreload: {
         resolveDependencies(_filename, deps) {
           return deps.filter(
-            (d) => !/(jspdf|html2canvas|canvg-vendor|chart-vendor|supabase-vendor|jsqr-vendor|qr-vendor|search-vendor)/.test(d),
+            (d) =>
+              !/(jspdf|html2canvas|canvg-vendor|chart-vendor|supabase-vendor|jsqr-vendor|qr-vendor|search-vendor)/.test(
+                d
+              )
           );
         },
       },

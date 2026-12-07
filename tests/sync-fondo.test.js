@@ -133,9 +133,12 @@ describe('sync de fondo', () => {
     const cliente = clienteFalsoNube();
     await db.productos.put({ id: 'p1', nombre: 'Uno' });
 
-    nube.iniciarSyncFondo({ cliente, intervaloMs: 50 });
+    nube.iniciarSyncFondo({ cliente, intervaloMs: 50, verificarConectividad: async () => true });
     await vi.waitFor(() => expect(cliente.empujar).toHaveBeenCalled(), { timeout: 5000 });
-    expect(nube.ultimaSync).toBeTruthy();
+    // `empujar` se llama a mitad de la vuelta; `ultimaSync` se marca al
+    // final (tras tirar + recargar): esperar a que la vuelta complete,
+    // no solo a que empiece, o el test es una carrera bajo carga.
+    await vi.waitFor(() => expect(nube.ultimaSync).toBeTruthy(), { timeout: 5000 });
 
     const llamadasTrasArranque = cliente.empujar.mock.calls.length;
     // Un cambio nuevo después del arranque: la siguiente vuelta lo sube.
@@ -162,7 +165,7 @@ describe('sync de fondo', () => {
     const nube = useNubeStore();
     nube.setSesion('dueño@example.com');
     const cliente = clienteFalsoNube();
-    nube.iniciarSyncFondo({ cliente, intervaloMs: 50 });
+    nube.iniciarSyncFondo({ cliente, intervaloMs: 50, verificarConectividad: async () => true });
     await dormir(250);
     expect(cliente.empujar).not.toHaveBeenCalled();
   });
@@ -224,7 +227,7 @@ describe('sync de fondo', () => {
     await db.productos.put({ id: 'p1', nombre: 'Uno' });
     const cliente = clienteFalsoNube();
     cliente.empujar.mockRejectedValue({ status: 401, message: 'JWT invalid' });
-    nube.iniciarSyncFondo({ cliente, intervaloMs: 50, intervaloFalloMs: 400 });
+    nube.iniciarSyncFondo({ cliente, intervaloMs: 50, intervaloFalloMs: 400, verificarConectividad: async () => true });
     await vi.waitFor(() => expect(cliente.empujar).toHaveBeenCalled(), { timeout: 5000 });
     expect(cliente.empujar).toHaveBeenCalledTimes(1);
     // Al ritmo normal (50 ms) ya habría reintentado; con el fallo, no.
@@ -243,7 +246,7 @@ describe('sync de fondo', () => {
     // vacía, así que siembra su propia fila.
     await db.productos.put({ id: 'p1', nombre: 'Uno' });
     const cliente = clienteFalsoNube();
-    nube.iniciarSyncFondo({ cliente, intervaloMs: 10000 });
+    nube.iniciarSyncFondo({ cliente, intervaloMs: 10000, verificarConectividad: async () => true });
     await vi.waitFor(() => expect(cliente.empujar).toHaveBeenCalled(), { timeout: 5000 });
     const llamadas = cliente.empujar.mock.calls.length;
     expect(await nube.vueltaFondo()).toBe('sin-nada');
@@ -316,8 +319,22 @@ describe('motor: precarga por lotes', () => {
     const r = await aplicarRemotas(
       ctx,
       [
-        { tabla: 'productos', id: 'p1', datos: { nombre: 'Medio' }, borrado: false, ts: base + 10, dispositivo: 'dev_x' },
-        { tabla: 'productos', id: 'p1', datos: { nombre: 'Nuevo' }, borrado: false, ts: base + 20, dispositivo: 'dev_x' },
+        {
+          tabla: 'productos',
+          id: 'p1',
+          datos: { nombre: 'Medio' },
+          borrado: false,
+          ts: base + 10,
+          dispositivo: 'dev_x',
+        },
+        {
+          tabla: 'productos',
+          id: 'p1',
+          datos: { nombre: 'Nuevo' },
+          borrado: false,
+          ts: base + 20,
+          dispositivo: 'dev_x',
+        },
       ],
       'nube'
     );

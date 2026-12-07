@@ -10,14 +10,26 @@ export interface ImagenQr {
   height: number;
 }
 
+/**
+ * Corrección de errores del QR de emparejamiento (W-M6): 'M' (~15 % de
+ * palabras recuperables) en vez de 'L' (~7 %): el QR se lee con brillo
+ * bajo o reflejos; el código crece poco (el texto es un código corto).
+ */
+export const NIVEL_CORRECCION_QR = 'M' as const;
+
 /** Dibuja el código en un canvas. Rechaza si el texto no cabe en un QR. */
 export async function qrACanvas(lienzo: HTMLCanvasElement, texto: string): Promise<void> {
   const { toCanvas } = await import('qrcode');
   await new Promise<void>((resolver, rechazar) => {
-    toCanvas(lienzo, texto, { errorCorrectionLevel: 'L', margin: 1, width: 320 }, (e: Error | null | undefined) => {
-      if (e) rechazar(e);
-      else resolver();
-    });
+    toCanvas(
+      lienzo,
+      texto,
+      { errorCorrectionLevel: NIVEL_CORRECCION_QR, margin: 1, width: 320 },
+      (e: Error | null | undefined) => {
+        if (e) rechazar(e);
+        else resolver();
+      }
+    );
   });
 }
 

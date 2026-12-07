@@ -2,29 +2,26 @@
  * Instantánea consolidada de todos los stores para exportar/respaldar.
  * Fuente única de verdad para buildData(): nadie debe depender de window.__app.
  */
-import { useConfigStore } from './useConfigStore';
-import { useProductosStore } from './useProductosStore';
-import { useLotesStore } from './useLotesStore';
-import { useVentasStore } from './useVentasStore';
-import { useComprasStore } from './useComprasStore';
-import { useAjustesStore } from './useAjustesStore';
-import { useCajaStore } from './useCajaStore';
-import { useCapitalStore } from './useCapitalStore';
-import { useGastosStore } from './useGastosStore';
-import { useCierresStore } from './useCierresStore';
-import { useTurnosStore } from './useTurnosStore';
-import { useFiadosStore } from './useFiadosStore';
-import { useClientesStore } from './useClientesStore';
-import { useDevolucionesStore } from './useDevolucionesStore';
 import { db } from '../db';
 import { clean } from '../utils/id';
 
 /**
- * Construye el objeto de datos completo leyendo directamente de los stores Pinia
- * (y de Dexie para pasivos y auditorías, que no tienen store propio).
- * Equivalente al antiguo buildData(vm) pero sin depender de la instancia de App.
+ * Construye el objeto de datos completo leyendo directamente de Dexie
+ * (W-M2: `db.tabla.toArray()` por tabla), NO de los stores Pinia en
+ * memoria.
  *
- * Es async porque pasivos y auditorías se leen de IndexedDB.
+ * Antes se leía de los stores: si un cargador tragaba su error dejando el
+ * array vacío (p. ej. `useCierresStore.ts:cargarCierres`, `catch` con solo
+ * `console.error`), el respaldo salía con esa tabla vacía y al restaurar
+ * (`importarData`: `clear()` + `bulkPut()` por tabla) esa tabla se
+ * borraba. Dexie es la fuente de verdad — los stores solo son una vista
+ * en memoria de lo mismo — así que un fallo de carga en memoria ya no
+ * puede vaciar un respaldo. Además ya no hace falta asegurar las tablas
+ * diferidas (arqueos, distribuciones, turnos, fiados, clientes,
+ * devoluciones) antes de fotografiar: se leen de Dexie aunque el
+ * arranque no las haya cargado.
+ *
+ * Es async porque todo se lee de IndexedDB. No necesita Pinia activo.
  *
  * NOTA — asientos NO se exportan (van como []): el libro diario se
  * reconstruye localmente desde las tablas de origen (ventas, compras,
@@ -44,36 +41,48 @@ import { clean } from '../utils/id';
  * desde el estado restaurado.
  */
 export async function datosDeStores() {
-  const configStore = useConfigStore();
-  const productosStore = useProductosStore();
-  const lotesStore = useLotesStore();
-  const ventasStore = useVentasStore();
-  const comprasStore = useComprasStore();
-  const ajustesStore = useAjustesStore();
-  const cajaStore = useCajaStore();
-  const capitalStore = useCapitalStore();
-  const gastosStore = useGastosStore();
-  const cierresStore = useCierresStore();
-  const turnosStore = useTurnosStore();
-  const fiadosStore = useFiadosStore();
-  const clientesStore = useClientesStore();
-  const devolucionesStore = useDevolucionesStore();
-
-  // Carga perezosa (4.8): `arqueos` y `distribuciones` NO se cargan al
-  // arrancar, pero un respaldo/autosave SÍ debe llevarlas: restaurar hace
-  // `clear()` + `bulkPut()` por tabla, así que fotografiarlas vacías las
-  // borraría. Se aseguran aquí, en paralelo con las lecturas directas
-  // (una sola ronda de espera), antes de leer los stores.
-  // `turnos` igual: tampoco se carga al arrancar.
-  const [pasivos, auditorias] = await Promise.all([
+  const [
+    cfgRec,
+    productos,
+    lotes,
+    ventas,
+    compras,
+    ajustes,
+    arqueos,
+    movCaja,
+    cierres,
+    capital,
+    retiros,
+    socios,
+    distribuciones,
+    gastos,
+    pasivos,
+    auditorias,
+    turnos,
+    fiados,
+    clientes,
+    devoluciones,
+  ] = await Promise.all([
+    db.config.get('cfg'),
+    db.productos.toArray(),
+    db.lotes.toArray(),
+    db.ventas.toArray(),
+    db.compras.toArray(),
+    db.ajustes.toArray(),
+    db.arqueos.toArray(),
+    db.movCaja.toArray(),
+    db.cierres.toArray(),
+    db.capital.toArray(),
+    db.retiros.toArray(),
+    db.socios.toArray(),
+    db.distribuciones.toArray(),
+    db.gastos.toArray(),
     db.pasivos.toArray(),
     db.auditorias.toArray(),
-    cajaStore.asegurarArqueos(),
-    capitalStore.asegurarDistribuciones(),
-    turnosStore.asegurarTurnos(),
-    fiadosStore.asegurarFiados(),
-    clientesStore.asegurarClientes(),
-    devolucionesStore.asegurarDevoluciones(),
+    db.turnos.toArray(),
+    db.fiados.toArray(),
+    db.clientes.toArray(),
+    db.devoluciones.toArray(),
   ]);
 
   // El PIN NUNCA viaja en un respaldo: ni el hash ni el flag. Un respaldo
@@ -81,7 +90,11 @@ export async function datosDeStores() {
   // archivo plano perdido no expone ni siquiera el hash para fuerza bruta
   // offline (1.11). El export cifrado tampoco lo necesita: al importar, el
   // PIN local se conserva tal cual.
-  const { pin: _pin, pinActivo: _pinActivo, ...cfgSinPin } = configStore.cfg;
+  // La cfg en Dexie puede no existir aún (primera apertura antes de que
+  // App.vue la persista): en ese caso el respaldo lleva cfg vacía, que
+  // importarData trata como «sin cambios de config».
+  const cfgGuardada = (cfgRec?.value ?? {}) as Record<string, unknown>;
+  const { pin: _pin, pinActivo: _pinActivo, ...cfgSinPin } = cfgGuardada;
 
   return clean({
     // Versión del esquema Dexie que describe este respaldo (v16: tabla
@@ -92,25 +105,25 @@ export async function datosDeStores() {
     version: 16,
     fecha: new Date().toISOString(),
     cfg: cfgSinPin,
-    productos: productosStore.productos,
-    lotes: lotesStore.lotes,
-    ventas: ventasStore.ventas,
-    compras: comprasStore.compras,
-    ajustes: ajustesStore.ajustes,
-    arqueos: cajaStore.arqueos,
-    movCaja: cajaStore.movCaja,
-    cierres: cierresStore.cierres,
-    capital: capitalStore.capital,
-    retiros: capitalStore.retiros,
-    socios: capitalStore.socios,
-    distribuciones: capitalStore.distribuciones,
-    gastos: gastosStore.gastos,
+    productos,
+    lotes,
+    ventas,
+    compras,
+    ajustes,
+    arqueos,
+    movCaja,
+    cierres,
+    capital,
+    retiros,
+    socios,
+    distribuciones,
+    gastos,
     asientos: [],
     pasivos,
     auditorias,
-    turnos: turnosStore.turnos,
-    fiados: fiadosStore.fiados,
-    clientes: clientesStore.clientes,
-    devoluciones: devolucionesStore.devoluciones,
+    turnos,
+    fiados,
+    clientes,
+    devoluciones,
   });
 }

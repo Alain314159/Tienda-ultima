@@ -18,9 +18,10 @@
  * - DIFERIDO: `arqueos` (solo Caja y el aviso de arqueo),
  *   `distribuciones` (solo CajaView) y `turnos` (solo Turnos y empleados y la
  *   barra de turno de Ventas) NO se cargan al arrancar: cada vista
- *   las asegura con `asegurarStores()` al entrar, y `datosDeStores()` las
- *   asegura antes de fotografiar (un respaldo con `[]` las borraría al
- *   restaurar: la importación hace `clear()` + `bulkPut()` por tabla).
+ *   las asegura con `asegurarStores()` al entrar; `datosDeStores()` ya
+ *   no las necesita asegurar: lee directamente de Dexie (W-M2), así que
+ *   un respaldo nunca las fotografía vacías por no estar cargadas (la
+ *   importación hace `clear()` + `bulkPut()` por tabla).
  *   `fiados` igual (solo FiadosView y el aviso de vencido).
  *   `asientos` tampoco se carga al arrancar: ResumenesView ya lo leía en su
  *   `onMounted`, y sigue igual.

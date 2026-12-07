@@ -173,8 +173,9 @@ describe('importarData: pasivos y auditorías sobreviven a export → import', (
       vencimiento: '2026-11-01',
     });
     await db.auditorias.put({ id: 'aud_1', fechaInicio: '2026-10-02T09:00:00.000Z', estado: 'completada' });
-    // El producto va por el store: datosDeStores() lee los stores, no Dexie
-    useProductosStore().productos = [{ id: 'p_1', nombre: 'Café' }];
+    // W-M2: datosDeStores() lee directamente de Dexie, no de los stores
+    // en memoria: el producto se siembra en la BD, no en el store.
+    await db.productos.put({ id: 'p_1', nombre: 'Café' });
 
     const { datosDeStores } = await import('../src/stores/exportar');
     const snap = await datosDeStores();
