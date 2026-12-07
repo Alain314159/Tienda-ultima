@@ -22,6 +22,15 @@ import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import type { Empleado } from '../types/empleado';
 import { db } from '../db';
+import { P } from '../utils/id';
+import { Log } from '../services/logger';
+import { CLAVE_ENVIADO, CLAVE_ESTADO_COMPLETO } from '../sync/nube';
+
+/**
+ * Marca en `db.config` del reseteo de subida tras la aprobación (una
+ * sola vez por empleado aprobado): el valor es el id del empleado.
+ */
+export const CLAVE_RESUBIDA_APROBACION = 'resubidaTrasAprobacion';
 import { correoDeUsuarioEmpleado } from '../services/empleados';
 import {
   buscarEmpleadoPorUsuario,
@@ -60,7 +69,28 @@ export const useEmpleadoStore = defineStore('empleado', () => {
     return correoDeUsuarioEmpleado(e.usuario, e);
   });
 
-  /** Recalcula el vínculo desde la membresía local (`miembros`). */
+  /**
+   * Recalcula el vínculo desde la membresía local (`miembros`).
+   *
+   * OJO: 'vinculada' aquí es solo «cuenta creada y registrada» (el
+   * `Miembro` lleva `authUserId`); la APROBACIÓN del jefe es otra cosa
+   * (`miembro.activo`, ver `esSolicitudPendiente`). La aprobación es lo
+   * que cambia la tienda en el servidor: antes de aprobar, la cuenta
+   * del empleado subía a SU propia tienda vacía (`tienda_de` = su uid,
+   * migración 0003) y el cursor de subida avanzó; si no se resetea al
+   * aprobar, las ventas de antes de la aprobación quedan varadas bajo
+   * su uid y el jefe no las ve nunca por nube (solo por WiFi).
+   *
+   * Por eso, la primera vez que se ve la membresía ACTIVA se resetea
+   * el cursor de subida (`CLAVE_ENVIADO` + el punto de reanudación):
+   * la próxima vuelta re-sube el estado completo bajo la tienda del
+   * jefe. La subida es idempotente (upsert con regla (ts, dispositivo)),
+   * así que reenviar no duplica nada. El reseteo queda marcado por
+   * empleado en `db.config` (una sola vez por aprobación): sin la marca
+   * persistida, cada arranque re-subiría el estado entero. Si la
+   * membresía se revoca (`activo: false` o sin fila), la marca se borra
+   * para que una futura re-aprobación vuelva a re-subir.
+   */
   async function refrescarVinculo(): Promise<void> {
     const e = empleadoActivo.value;
     if (!e) {
@@ -73,6 +103,30 @@ export const useEmpleadoStore = defineStore('empleado', () => {
       .first()
       .catch(() => undefined);
     vinculo.value = vinculoCuentaDe(e, miembro ?? null);
+    try {
+      const marca = await db.config.get(CLAVE_RESUBIDA_APROBACION);
+      if (miembro?.activo === true) {
+        if (marca?.value !== e.id) {
+          await db.syncMeta.delete(CLAVE_ENVIADO);
+          await db.syncMeta.delete(CLAVE_ESTADO_COMPLETO);
+          await P(db.config, { key: CLAVE_RESUBIDA_APROBACION, value: e.id });
+        }
+      } else if (marca) {
+        await db.config.delete(CLAVE_RESUBIDA_APROBACION);
+      }
+    } catch (err) {
+      Log.warn('empleado: no se pudo resetear el cursor de subida al aprobarse', err);
+    }
+  }
+
+  /**
+   * Comprueba si la membresía llegó (la vuelta de fondo la baja sin
+   * abrir el panel): la llama `useNubeStore` tras cada sync correcta.
+   * Sin empleado activo no hace nada.
+   */
+  async function comprobarVinculacion(): Promise<void> {
+    if (!empleadoActivo.value) return;
+    await refrescarVinculo();
   }
 
   /**
@@ -197,7 +251,9 @@ export const useEmpleadoStore = defineStore('empleado', () => {
       // jefe apruebe; no se fuerza una sync aquí: sin internet fallaría
       // igual y no debe ensuciar el resultado del vínculo.
       const { useNubeStore } = await import('./useNubeStore');
-      useNubeStore().setSesion(resultado.correo);
+      // Método 'correo': una cuenta de empleado NO puede crear tienda,
+      // solo unirse (decisión de Alain 2026-12-07: el primer jefe es Google).
+      useNubeStore().setSesion(resultado.correo, 'correo');
       await refrescarVinculo();
       return resultado;
     } catch (err) {
@@ -218,6 +274,7 @@ export const useEmpleadoStore = defineStore('empleado', () => {
     correoVinculo,
     cargarSesion,
     refrescarVinculo,
+    comprobarVinculacion,
     iniciarSesion,
     cerrarSesion,
     vincularCuenta,

@@ -236,7 +236,12 @@ async function entrarCorreo(): Promise<void> {
 
 /** Elección «Crear mi tienda / Unirme a una tienda» (D11): vive en el store. */
 async function elegirTienda(opcion: 'crear' | 'unirme' | null): Promise<void> {
-  await nube.elegirTienda(opcion);
+  aviso.value = '';
+  try {
+    await nube.elegirTienda(opcion);
+  } catch (e) {
+    aviso.value = e instanceof Error ? e.message : 'No se pudo guardar la elección.';
+  }
 }
 
 /** Primer toque a «Cerrar sesión»: abre la confirmación. El PIN se pide al elegir borrar los datos, que es lo destructivo (1.10). */
@@ -311,7 +316,8 @@ onMounted(async () => {
     }
   }
   quitarEnlace = alVolverDeGoogle((s) => {
-    nube.setSesion(s?.correo ?? null);
+    // Regreso de Google: el método queda en 'google' (puede crear tienda).
+    nube.setSesion(s?.correo ?? null, 'google');
     toastMsg('Sesión iniciada con Google');
     void nube.sincronizarAhora({ origen: 'manual' });
   });
@@ -346,6 +352,15 @@ onBeforeUnmount(() => {
             <span v-if="empleado.empleadoActivo?.usuario">(@{{ empleado.empleadoActivo.usuario }})</span>.
             {{ textoVinculo(empleado.vinculo) }}<span v-if="empleado.correoVinculo">: {{ empleado.correoVinculo }}</span
             >.
+          </p>
+          <!-- Cola de ventas (Lote A5, requisito de Alain 2026-12-07): si
+               estás lejos y sin internet, tus ventas esperan en el
+               teléfono y se pasan solas en cuanto tengas internet o estés
+               cerca del jefe. Sin pasos manuales. -->
+          <p v-if="nube.ventasEnCola > 0" class="nube-texto">
+            Tienes {{ nube.ventasEnCola === 1 ? '1 venta' : `${nube.ventasEnCola} ventas` }} en cola: se
+            {{ nube.ventasEnCola === 1 ? 'pasará sola' : 'pasarán solas' }} en cuanto tengas internet o estés cerca del
+            jefe.
           </p>
           <template v-if="empleado.vinculo === 'pendiente'">
             <p class="nube-texto">
@@ -444,10 +459,19 @@ onBeforeUnmount(() => {
           <p v-if="resumen" class="nube-texto">{{ resumen }}</p>
           <p v-if="nube.avisoReloj" class="nube-aviso">{{ nube.avisoReloj }}</p>
           <!-- D11: la cuenta no es la tienda. La creación y la unión se
-               completan en Equipo (Lotes A4/A5); aquí solo vive la elección. -->
+               completan en Equipo (Lotes A4/A5); aquí solo vive la elección.
+               Decisión de Alain 2026-12-07: «Crear mi tienda» SOLO para
+               quien entró con Google (el primer jefe se crea con Google);
+               quien entró por correo solo puede «Unirme a una tienda». -->
           <template v-if="!nube.eleccionTienda">
             <p class="nube-texto"><strong>¿Qué quieres hacer con esta cuenta?</strong></p>
-            <button class="nube-boton" type="button" :disabled="ocupado" @click="elegirTienda('crear')">
+            <button
+              v-if="nube.puedeCrearTienda"
+              class="nube-boton"
+              type="button"
+              :disabled="ocupado"
+              @click="elegirTienda('crear')"
+            >
               Crear mi tienda
             </button>
             <button
@@ -458,9 +482,13 @@ onBeforeUnmount(() => {
             >
               Unirme a una tienda
             </button>
-            <p class="nube-texto">
+            <p v-if="nube.puedeCrearTienda" class="nube-texto">
               «Crear mi tienda» te hace jefe de tu propia tienda; «Unirme a una tienda» es para entrar como empleado en
               la tienda de tu jefe, con su invitación y su aprobación.
+            </p>
+            <p v-else class="nube-texto">
+              Entraste con correo: para crear una tienda entra con Google. Para unirte como empleado en la tienda de tu
+              jefe, elige «Unirme a una tienda» (tu jefe te aprueba después en Equipo).
             </p>
           </template>
           <template v-else>

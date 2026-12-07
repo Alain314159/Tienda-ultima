@@ -18,6 +18,7 @@ import { CLAVE_PUBLICA_NUBE, ENLACE_DE_REGRESO, URL_NUBE } from './config';
 import { TABLAS_SINCRONIZABLES } from './tipos';
 import type { Cambio, FilaRemota, RegistroSync } from './tipos';
 import type { SenalWifi } from './webrtc';
+import type { Venta } from '../types';
 import { Log } from '../services/logger';
 
 /** Punto local hasta el que ya se subió (`cambios.id`) y punto de la nube hasta el que se leyó. */
@@ -96,6 +97,50 @@ export function sincronizarNube(
     enCurso = null;
   });
   return enCurso;
+}
+
+/**
+ * Ventas de ESTE teléfono que aún no subieron a la nube (Lote A5,
+ * requisito de Alain 2026-12-07: «N ventas en cola, se pasarán solas»).
+ *
+ * Misma definición que la próxima subida, para que el número no mienta:
+ * - Subida incremental (ya se subió alguna vez): ventas distintas con un
+ *   cambio `put` posterior al cursor de subida y que no llegó de la nube
+ *   (lo que llegó de la nube no vuelve a subir). Si el último cambio de
+ *   la venta es un borrado (anulada y ya borrada), no cuenta: esa venta
+ *   ya no existe.
+ * - Primera subida o re-subida tras vincularse (sin cursor): la subida
+ *   completa manda todo el estado local, así que cuentan las ventas
+ *   vivas de este dispositivo (las del jefe que bajaron por nube/WiFi
+ *   llevan su marca, no la de este teléfono).
+ */
+export async function contarVentasEnCola(ctx: ContextoSync): Promise<number> {
+  const { db, seg } = ctx;
+  const meta = db.table<RegistroSync, string>('syncMeta');
+  const guardado = (await meta.get(CLAVE_ENVIADO))?.value;
+  const enviado = typeof guardado === 'number' ? guardado : -1;
+  if (enviado < 0) {
+    // `ventas` no tiene índice por dispositivo: el filtro recorre la
+    // tabla en JS. Es un conteo puntual (arranque, panel, tras sync o
+    // tras cobrar), no una consulta por tecla.
+    const propias = await db
+      .table<Venta, string>('ventas')
+      .filter((v) => v.dispositivo === seg.idDispositivo && !v.anulada)
+      .toArray();
+    return propias.length;
+  }
+  const entradas = await db.table<Cambio, number>('cambios').where('id').above(enviado).toArray();
+  const ultima = new Map<string, Cambio>();
+  for (const e of entradas) {
+    if (e.origen === 'nube') continue;
+    const ant = ultima.get(e.registroId);
+    if (!ant || (e.id ?? 0) > (ant.id ?? 0)) ultima.set(e.registroId, e);
+  }
+  let n = 0;
+  for (const e of ultima.values()) {
+    if (e.tabla === 'ventas' && e.tipo === 'put') n++;
+  }
+  return n;
 }
 
 async function unaVuelta(ctx: ContextoSync, cliente: ClienteNube, timeoutMs?: number): Promise<ResultadoNube> {

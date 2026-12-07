@@ -73,6 +73,20 @@ entra con su usuario y contraseña (con internet), no al enlazar.
   sigue como token de emparejamiento en persona; su consumo por el
   teléfono del empleado queda pendiente (hoy el emparejamiento se hace
   con el código de SyncWifi).
+- **El PRIMER jefe se crea con Google (decisión de Alain 2026-12-07:
+  «Creo que con Google sirve»): NO se construye el alta de primer jefe
+  por correo/contraseña ni el auto-registro por correo.** El dueño solo
+  entra con Google → «Crear mi tienda». El login por correo/contraseña
+  SIGUE existiendo para los empleados (usuario + contraseña que crea
+  el jefe, D9) y para cuentas que ya creó un jefe. En código: la opción
+  «Crear mi tienda» (elección D11 en `CuentaNube.vue` / `useNubeStore`)
+  solo se ofrece a quien entró con Google (`sesionMetodo === 'google'`,
+  persistido en `db.config`); quien entró por correo y no tiene tienda
+  ligada solo ve «Unirme a una tienda». El guarda vive en el store
+  (`elegirTienda('crear')` lanza error sin método Google), no solo en
+  la vista. Una sesión restaurada sin método guardado (de antes de
+  esta restricción) no puede crear tienda hasta volver a entrar: a
+  prueba de fallos, se cierra la vía en vez de abrirla.
 - **Modo solo (requisito duro 2026-12-07): el equipo es un añadido,
   no un reemplazo.** Una sola persona, sin empleados ni equipo, usa la
   app como siempre: crear cuenta y usarla solo funciona igual que
@@ -107,6 +121,45 @@ entra con su usuario y contraseña (con internet), no al enlazar.
   no lo sustituye: son dos credenciales con dos fines (PIN = sesión
   local del día a día, contraseña = cuenta del servidor).
 
+## Paso de datos automático y mutuo (2026-12-07, órdenes de Alain)
+
+- **Automático, sin pasos manuales por venta.** Con internet, la sync
+  de fondo (cada 45 s + al volver a primer plano, `useNubeStore`) sube
+  las ventas del empleado sola y baja los cambios del jefe sola: el
+  empleado no pulsa «sincronizar» ni escanea nada por cada venta. El
+  emparejamiento inicial (SyncWifi, una vez) sí es un paso manual del
+  jefe/empleado; una vez emparejado, todo lo demás es automático.
+- **Mutuo en los dos sentidos, por los dos caminos.** Por nube
+  (migración 0003: `tienda_de` resuelve la tienda por membresía, el
+  empleado empuja bajo el uid del jefe y tira con el cerrojo por rol)
+  y por WiFi (`sincronizarPorCanal` emite y aplica en ambos sentidos;
+  el primer emparejamiento intercambia el estado completo). El
+  empleado recibe productos, precios y stock del jefe; el jefe recibe
+  las ventas del empleado. Tests: `tests/sync-tienda-mutuo.test.js`
+  (nube, con el contrato 0003) y `tests/emparejamiento-empleado.test.js`
+  (WiFi, con los roles jefe/empleado).
+- **Cola visible.** Lejos y sin internet, las ventas esperan en el
+  teléfono: el indicador del header muestra «N en cola» y «Nube y
+  cuenta» dice «Tienes N ventas en cola: se pasarán solas en cuanto
+  tengas internet o estés cerca del jefe» (`contarVentasEnCola`,
+  `ventasEnCola` en `useNubeStore`, tests en
+  `tests/ventas-en-cola.test.js`). El contador se refresca al arrancar,
+  al abrir el panel, tras cada vuelta y al cobrar.
+- **Re-subida tras la aprobación (fallo real encontrado en A5).**
+  Antes de aprobar, la cuenta del empleado subía a SU propia tienda
+  vacía y el cursor avanzaba: sin reset, las ventas de antes de la
+  aprobación quedaban varadas bajo su uid y el jefe no las veía nunca
+  por nube. Al verse la membresía ACTIVA por primera vez,
+  `refrescarVinculo` resetea el cursor de subida (una sola vez por
+  aprobación, marca persistida) y la próxima vuelta re-sube el estado
+  completo bajo la tienda del jefe (tests en
+  `tests/vinculacion-resube.test.js`).
+- **Pendiente (Lote A7, ya en el plan):** el canal WiFi persistente y
+  automático (abierto al arrancar si se ve la red de la tienda,
+  empuje inmediato al cobrar). Hoy cada intercambio WiFi exige abrir
+  SyncWifi a mano; la nube automática cubre el «se pasan solas» cuando
+  hay internet.
+
 ## Estado de implementación
 
 - Lote A5 (2026-12-07): `src/services/sesionEmpleado.ts`,
@@ -116,6 +169,14 @@ entra con su usuario y contraseña (con internet), no al enlazar.
   `src/components/SyncWifi.vue`, login de empleado y estado del
   vínculo en `src/components/CuentaNube.vue`, identidad en
   `src/services/modoEmpleado.ts`.
+- Lote A5, paso de datos (2026-12-07): `contarVentasEnCola` en
+  `src/sync/nube.ts`, `ventasEnCola` en `src/stores/useNubeStore.ts`,
+  «N en cola» en `src/components/SyncIndicador.vue`, frase de la cola
+  en la sección de empleado de `src/components/CuentaNube.vue`,
+  refresco al cobrar en `src/composables/useCobro.ts`, re-subida tras
+  la aprobación en `src/stores/useEmpleadoStore.ts`
+  (`refrescarVinculo` + `comprobarVinculacion`, llamada tras cada
+  vuelta correcta).
 - Pendiente: la experiencia limitada del empleado (Lote A6: vender,
   cobrar abonos y ver sus propias ventas con esta identidad), el
   tiempo real (A9) y la verificación en teléfono real (A13).
