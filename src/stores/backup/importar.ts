@@ -76,12 +76,26 @@ export async function importarData(d: Respaldo, importando: Ref<boolean>) {
   importando.value = true;
   try {
     const tables: TablaDatos[] = TABLAS_IMPORT;
-    // Snapshot antes por si falla
+    // Snapshot TODO-O-NADA (H-P2): antes se tomaba tabla a tabla con un
+    // try/catch por tabla que solo avisaba («No pude tomar snapshot») y
+    // seguía: si fallaba a mitad, el rollback hacía `clear()` +
+    // `bulkPut(respaldo[t])` solo donde `respaldo[t]` existía y las demás
+    // tablas quedaban VACÍAS. El rollback, diseñado para salvar los
+    // datos, podía borrarlos. Ahora, si alguna tabla no se pudo
+    // fotografiar, la importación se ABORTA antes de tocar nada: no se
+    // escribe ni se borra nada y el error dice qué tabla falló.
     const respaldo: Record<string, unknown[]> = {};
-    try {
-      for (const t of tables) respaldo[t] = await db.table(t).toArray();
-    } catch (e) {
-      console.warn('No pude tomar snapshot', e);
+    for (const t of tables) {
+      try {
+        respaldo[t] = await db.table(t).toArray();
+      } catch (e) {
+        throw new Error(
+          'No se pudo tomar el snapshot de "' +
+            t +
+            '" para el rollback; importación abortada sin tocar los datos: ' +
+            (e instanceof Error ? e.message : String(e))
+        );
+      }
     }
 
     try {

@@ -24,6 +24,8 @@ import { cargaInicioFallida } from '../stores/cargaInicio';
 import { useNotificacionesStore } from '../stores/useNotificacionesStore';
 import { nuevoFiado } from '../stores/useFiadosStore';
 import { DENOMINACIONES } from '../utils/billetes';
+import { hoyLocal } from '../utils/fecha';
+import { Log } from '../services/logger';
 
 // P1-C: monedas de 1 y 5 (antes empezaba en 10). El campo «Dinero
 // recibido» sigue siendo el campo libre: cualquier monto no tiene que
@@ -445,7 +447,9 @@ export function useCobro() {
       // limpia al confirmar éxito o venta ya guardada.
       // La transacción revirtió la BD pero los lotes reactivos ya fueron
       // mutados dentro del callback: resincronizar (stock mostrado = stock real)
-      await recargarStores('lotes').catch(() => {});
+      // H-P5: el `.catch(() => {})` mudo no dejaba rastro en el log
+      // persistido si la resincronización fallaba tras un cobro fallido.
+      await recargarStores('lotes').catch((err) => Log.warn('cobro: resync de lotes tras fallo', err));
       // P1-C: el mensaje técnico tal cual («Operacion "venta" tardo mas
       // de 15s...», «QuotaExceededError») no dice nada al usuario.
       toastMsg(mensajeErrorClaro(e), TOAST.BAD);
@@ -517,6 +521,14 @@ export function useCobro() {
       }
       if (cobroModal.fechaVencimiento && isNaN(new Date(cobroModal.fechaVencimiento).getTime())) {
         toastMsg('La fecha de vencimiento no es válida', TOAST.BAD);
+        return;
+      }
+      // H-M5: un fiado no puede nacer ya vencido (un año tecleado mal lo
+      // marcaba vencido al instante con `esFiadoVencido`). Se rechaza con
+      // aviso; sin fecha, el fiado nace sin vencimiento, como antes.
+      // Comparación de texto: 'YYYY-MM-DD' ordena cronológicamente.
+      if (cobroModal.fechaVencimiento && cobroModal.fechaVencimiento.slice(0, 10) < hoyLocal()) {
+        toastMsg('La fecha de vencimiento ya pasó: el fiado nacería vencido', TOAST.BAD);
         return;
       }
       void (async () => {

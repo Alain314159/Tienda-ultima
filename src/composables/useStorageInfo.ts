@@ -3,6 +3,7 @@
  * otorgada por el navegador y estimación de uso/cuota.
  */
 import { ref, computed } from 'vue';
+import { hoyLocal } from '../utils/fecha';
 import { useVentasStore } from '../stores/useVentasStore';
 import { useComprasStore } from '../stores/useComprasStore';
 import { useProductosStore } from '../stores/useProductosStore';
@@ -98,7 +99,10 @@ export function useStorageInfo() {
     await actualizarInfoStorage();
     const pct = storageInfo.value.porcentaje;
     if (!storageInfo.value.cuota || pct < UMBRAL_ESPACIO_AVISO_PCT) return false;
-    const hoy = new Date().toISOString().slice(0, 10);
+    // H-M3: la clave de «una vez al día» es la fecha LOCAL, no la UTC:
+    // `toISOString().slice(0, 10)` es «mañana» por la noche en Cuba
+    // (UTC-4/-5) y el aviso se repetía o se saltaba un día local.
+    const hoy = hoyLocal();
     try {
       if (localStorage.getItem(CLAVE_AVISO_ESPACIO) === hoy) return true;
     } catch (e) {

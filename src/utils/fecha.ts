@@ -1,6 +1,7 @@
 /**
  * Utilidades de fecha para períodos contables.
  */
+import { isValid, parseISO } from 'date-fns';
 
 /**
  * Normaliza una fecha ISO al INICIO del día LOCAL (medianoche).
@@ -80,6 +81,39 @@ export function mesAnteriorRango(): { inicio: string; fin: string } {
     inicio: fechaLocal(new Date(ahora.getFullYear(), ahora.getMonth() - 1, 1)),
     fin: fechaLocal(new Date(ahora.getFullYear(), ahora.getMonth(), 0)),
   };
+}
+
+/**
+ * ¿La fecha es válida? (H-M4)
+ *
+ * `fechaMs` convierte una fecha inválida en 0 (época) para no romper los
+ * filtros de período, pero eso esconde los registros corruptos: caen en
+ * «Anteriores al primer cierre» sin señalarse. Este predicado es el que
+ * distingue «fecha real» de «fecha corrupta»: un 'YYYY-MM-DD' con día
+ * imposible (2026-02-30), un ISO que no parsea, un Date inválido o un
+ * número no finito son inválidos. Se usa en los historiales
+ * (`useHistorial.agrupar`), que agrupan los inválidos aparte con marca
+ * visible en vez de mezclarlos con el histórico.
+ *
+ * Implementado con `date-fns` (veredicto del informe de librerías:
+ * código nuevo de fechas con date-fns 4.4.0): `parseISO` rechaza días
+ * imposibles y `isValid` cubre Date/número. Los formatos no ISO caen al
+ * `new Date()` clásico como último recurso.
+ */
+export function fechaValida(fecha: string | number | Date | unknown): boolean {
+  if (fecha instanceof Date) return isValid(fecha);
+  if (typeof fecha === 'number') return Number.isFinite(fecha);
+  if (typeof fecha !== 'string') return false;
+  const texto = fecha.trim();
+  if (!texto) return false;
+  const iso = parseISO(texto);
+  if (isValid(iso)) return true;
+  // Con forma ISO ('YYYY-MM-DD…' o ISO completo) manda el veredicto de
+  // parseISO: el `new Date()` clásico hace rollover ('2026-02-30' → 2 de
+  // marzo) y marcaría como válido un día imposible. Solo los formatos no
+  // ISO (p. ej. '07/12/2026') caen al parse clásico como último recurso.
+  if (/^\d{4}-\d{2}-\d{2}/.test(texto)) return false;
+  return !isNaN(new Date(texto).getTime());
 }
 
 /**

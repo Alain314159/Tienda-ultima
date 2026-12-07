@@ -51,7 +51,9 @@ describe('calcFIFO: casos base', () => {
 
   it('stock insuficiente devuelve error y no calcula costo a medias', () => {
     const r = calcFIFO('p1', 11, [lote()]);
-    expect(r.error).toBe('No hay stock suficiente para esa cantidad: revisa la existencia e inténtalo con menos unidades');
+    expect(r.error).toBe(
+      'No hay stock suficiente para esa cantidad: revisa la existencia e inténtalo con menos unidades'
+    );
     expect(r.costoTotal).toBe(0);
     expect(r.lotesUsados).toEqual([]);
   });
@@ -99,11 +101,19 @@ describe('calcFIFO: robustez numérica', () => {
     expect(r.costoUnitario).toBeCloseTo(3.2, 10);
   });
 
-  it('cantidad 0 no consume lotes ni reporta error', () => {
+  it('cantidad 0 se rechaza con error (H-M1): ya no es un éxito silencioso', () => {
     const r = calcFIFO('p1', 0, [lote()]);
-    expect(r.error).toBeNull();
+    expect(r.error).toBe('Cantidad inválida: debe ser mayor que 0');
     expect(r.lotesUsados).toEqual([]);
     expect(r.costoTotal).toBe(0);
+  });
+
+  it('cantidad negativa o no finita se rechaza con error (H-M1)', () => {
+    for (const cant of [-1, -0.5, NaN, Infinity, '0']) {
+      const r = calcFIFO('p1', cant, [lote()]);
+      expect(r.error).toBe('Cantidad inválida: debe ser mayor que 0');
+      expect(r.lotesUsados).toEqual([]);
+    }
   });
 
   it('entradas numéricas como string se normalizan (n())', () => {

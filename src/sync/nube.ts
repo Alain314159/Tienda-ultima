@@ -37,6 +37,39 @@ export interface ClienteNube {
   tirar(desde: number, limite: number): Promise<FilaNube[]>;
 }
 
+/**
+ * Tope de cada petición a la nube (H-E5): 30 s. `fetch` no tiene timeout
+ * por defecto y `.rpc()` es POST, así que una petición colgada (conexión
+ * abierta sin bytes, lo normal con datos móviles intermitentes en Cuba)
+ * dejaba la sync muerta para siempre: `sincronizando` en true, `enCurso`
+ * sin resolverse y cada sync posterior uniéndose a la misma promesa
+ * colgada. El error de timeout se clasifica como transitorio
+ * (`esErrorTransitorio`) y entra en el backoff existente; al agotar los
+ * intentos, `sincronizarNube` libera `enCurso` (`.finally`) y
+ * `useNubeStore` pone `estado='error'` con el toast de reintento (3.2).
+ */
+export const TIMEOUT_NUBE_MS = 30_000;
+
+/**
+ * Corre `promesa` con tope: si no resuelve en `ms`, rechaza con un error
+ * `TimeoutError` (mensaje con «timeout», que `esErrorTransitorio`
+ * reconoce). La promesa original sigue su curso por debajo, pero el que
+ * la espera ya no queda colgado.
+ */
+export function conTimeout<T>(promesa: PromiseLike<T>, ms: number, etiqueta: string): Promise<T> {
+  let temporizador: ReturnType<typeof setTimeout> | undefined;
+  const tope = new Promise<never>((_, rechazar) => {
+    temporizador = setTimeout(() => {
+      const e = new Error(etiqueta + ': timeout a los ' + ms + ' ms');
+      e.name = 'TimeoutError';
+      rechazar(e);
+    }, ms);
+  });
+  return Promise.race([promesa, tope]).finally(() => {
+    if (temporizador !== undefined) clearTimeout(temporizador);
+  });
+}
+
 export interface ResultadoNube {
   enviado: number;
   aplicados: number;
@@ -54,20 +87,24 @@ export interface SesionNube {
 let enCurso: Promise<ResultadoNube> | null = null;
 
 /** Sube y baja con el mismo motor del WiFi. Si ya hay otra vuelta en marcha, se une a ella. */
-export function sincronizarNube(ctx: ContextoSync, cliente: ClienteNube): Promise<ResultadoNube> {
-  enCurso ??= unaVuelta(ctx, cliente).finally(() => {
+export function sincronizarNube(
+  ctx: ContextoSync,
+  cliente: ClienteNube,
+  opciones: { timeoutMs?: number } = {}
+): Promise<ResultadoNube> {
+  enCurso ??= unaVuelta(ctx, cliente, opciones.timeoutMs).finally(() => {
     enCurso = null;
   });
   return enCurso;
 }
 
-async function unaVuelta(ctx: ContextoSync, cliente: ClienteNube): Promise<ResultadoNube> {
+async function unaVuelta(ctx: ContextoSync, cliente: ClienteNube, timeoutMs?: number): Promise<ResultadoNube> {
   // Reintento con backoff (3.4): un error de red transitorio no aborta la
   // vuelta. Los cursores son reanudables y el push es idempotente en el
   // servidor, así que repetir la vuelta entera es seguro: lo ya subido no
   // se vuelve a subir (el cursor solo avanza al completar el push) y lo ya
   // bajado no se vuelve a bajar (el cursor avanza por ventana).
-  return reintentarConBackoff(() => unaVueltaSinReintento(ctx, cliente), {
+  return reintentarConBackoff(() => unaVueltaSinReintento(ctx, cliente, timeoutMs), {
     intentos: 3,
     soloSi: esErrorTransitorio,
   });
@@ -111,7 +148,12 @@ async function leerReanudacionEstadoCompleto(
   return { hasta, cursor };
 }
 
-async function unaVueltaSinReintento(ctx: ContextoSync, cliente: ClienteNube): Promise<ResultadoNube> {
+async function unaVueltaSinReintento(
+  ctx: ContextoSync,
+  cliente: ClienteNube,
+  timeoutMs?: number
+): Promise<ResultadoNube> {
+  const topeMs = timeoutMs ?? TIMEOUT_NUBE_MS;
   const cambios = ctx.db.table<Cambio, number>('cambios');
   const meta = ctx.db.table<RegistroSync, string>('syncMeta');
   const res: ResultadoNube = { enviado: 0, aplicados: 0, ignorados: 0, descartes: 0, avisos: [], tablas: [] };
@@ -138,7 +180,10 @@ async function unaVueltaSinReintento(ctx: ContextoSync, cliente: ClienteNube): P
       for (;;) {
         const pagina = await obtenerPaginaEstadoCompleto(ctx, cursor, LOTE_NUBE);
         if (pagina.filas.length > 0) {
-          await cliente.empujar(pagina.filas);
+          // H-E5: cada empujar con su propio tope (el cliente real ya lo
+          // trae en `clienteNubeDe`, pero aquí se cubre también cualquier
+          // cliente inyectado: una petición colgada no puede matar la vuelta).
+          await conTimeout(cliente.empujar(pagina.filas), topeMs, 'nube: empujar');
           res.enviado += pagina.filas.length;
         }
         cursor = pagina.siguiente;
@@ -150,7 +195,7 @@ async function unaVueltaSinReintento(ctx: ContextoSync, cliente: ClienteNube): P
     } else {
       const { filas, hasta } = await obtenerCambiosDesde(ctx, enviado, { sinOrigen: 'nube' });
       for (let i = 0; i < filas.length; i += LOTE_NUBE) {
-        await cliente.empujar(filas.slice(i, i + LOTE_NUBE));
+        await conTimeout(cliente.empujar(filas.slice(i, i + LOTE_NUBE)), topeMs, 'nube: empujar');
         res.enviado += Math.min(LOTE_NUBE, filas.length - i);
       }
       await meta.put({ clave: CLAVE_ENVIADO, value: hasta });
@@ -161,7 +206,7 @@ async function unaVueltaSinReintento(ctx: ContextoSync, cliente: ClienteNube): P
   const leido = (await meta.get(CLAVE_TIRADO))?.value;
   let desde = typeof leido === 'number' ? leido : 0;
   for (;;) {
-    const traidas = await cliente.tirar(desde, LOTE_NUBE);
+    const traidas = await conTimeout(cliente.tirar(desde, LOTE_NUBE), topeMs, 'nube: tirar');
     if (traidas.length === 0) break;
     const r: ResultadoAplicar = await aplicarRemotas(ctx, traidas, 'nube');
     res.aplicados += r.aplicados;
@@ -204,6 +249,8 @@ export interface OpcionesReintento {
   soloSi?: (e: unknown) => boolean;
   /** Espera inyectable (tests). Por defecto setTimeout. */
   esperar?: (ms: number) => Promise<void>;
+  /** Tope por intento en ms (H-E5, solo lo usa quien envuelve su llamada con `conTimeout`). */
+  timeoutMs?: number;
 }
 
 const esperarReal = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -243,6 +290,10 @@ function mensajeDe(e: unknown): string {
  */
 export function esErrorTransitorio(e: unknown): boolean {
   if (e instanceof TypeError) return true; // «Failed to fetch» y familia
+  // H-E5: un timeout (de `conTimeout` o de `AbortSignal.timeout`, nombre
+  // 'TimeoutError'/'AbortError') es transitorio: entra en el backoff.
+  const nombre = (e as { name?: unknown } | null | undefined)?.name;
+  if (nombre === 'TimeoutError' || nombre === 'AbortError') return true;
   const o = (e ?? {}) as Record<string, unknown>;
   const status = typeof o.status === 'number' ? o.status : typeof o.code === 'number' ? o.code : undefined;
   // status 0 = sin respuesta HTTP (red caída, túnel/proxy roto): es un
@@ -309,15 +360,16 @@ export function supabase(): Promise<SupabaseClient> {
 }
 
 /** El mismo contrato de `ClienteNube` sobre un cliente real de Supabase. */
-export function clienteNubeDe(s: SupabaseClient): ClienteNube {
+export function clienteNubeDe(s: SupabaseClient, timeoutMs: number = TIMEOUT_NUBE_MS): ClienteNube {
   return {
     async empujar(filas) {
-      const { data, error } = await s.rpc('sync_empujar', { filas });
+      // H-E5: el rpc sin tope se quedaba colgado para siempre.
+      const { data, error } = await conTimeout(s.rpc('sync_empujar', { filas }), timeoutMs, 'nube: empujar');
       if (error) throw error;
       return data ?? 0;
     },
     async tirar(desde, limite) {
-      const { data, error } = await s.rpc('sync_tirar', { desde, limite });
+      const { data, error } = await conTimeout(s.rpc('sync_tirar', { desde, limite }), timeoutMs, 'nube: tirar');
       if (error) throw error;
       return (data ?? []) as FilaNube[];
     },
@@ -325,9 +377,12 @@ export function clienteNubeDe(s: SupabaseClient): ClienteNube {
 }
 
 function sesionDe(s: SupabaseClient): Promise<SesionNube | null> {
-  return s.auth
-    .getSession()
-    .then(({ data }) => (data.session?.user ? { correo: data.session.user.email ?? null } : null));
+  // H-E5: `getSession` también puede colgarse (refresh por red): con tope.
+  return conTimeout(
+    s.auth.getSession().then(({ data }) => (data.session?.user ? { correo: data.session.user.email ?? null } : null)),
+    TIMEOUT_NUBE_MS,
+    'nube: getSession'
+  );
 }
 
 // ============================================================
@@ -439,12 +494,17 @@ export async function restaurarSesionNube(
   // distinguir «sin sesión», «fallo transitorio» y «sesión inválida».
   let resultado: Awaited<ReturnType<SupabaseClient['auth']['getSession']>>;
   try {
-    resultado = await reintentarConBackoff(() => s.auth.getSession(), {
-      intentos: opciones.intentos ?? 3,
-      esperaBaseMs: opciones.esperaBaseMs ?? 1000,
-      esperar: opciones.esperar,
-      soloSi: esErrorTransitorio,
-    });
+    // H-E5: `getSession` con tope dentro del backoff: un refresh colgado
+    // reintenta en vez de dejar la restauración de sesión muerta.
+    resultado = await reintentarConBackoff(
+      () => conTimeout(s.auth.getSession(), opciones.timeoutMs ?? TIMEOUT_NUBE_MS, 'nube: getSession'),
+      {
+        intentos: opciones.intentos ?? 3,
+        esperaBaseMs: opciones.esperaBaseMs ?? 1000,
+        esperar: opciones.esperar,
+        soloSi: esErrorTransitorio,
+      }
+    );
   } catch (e) {
     if (esSesionInvalida(e)) {
       await cerrarSesionLocal(s);
@@ -478,8 +538,10 @@ async function cerrarSesionLocal(s: SupabaseClient): Promise<void> {
 /** Si el proyecto ya tiene Google conectado; sin eso el acceso con Google no funciona. */
 export async function googleListo(): Promise<boolean> {
   try {
+    // H-E5: el fetch sin tope se quedaba colgado como el resto.
     const r = await fetch(`${URL_NUBE}/auth/v1/settings`, {
       headers: { apikey: CLAVE_PUBLICA_NUBE, Authorization: `Bearer ${CLAVE_PUBLICA_NUBE}` },
+      signal: AbortSignal.timeout(TIMEOUT_NUBE_MS),
     });
     if (!r.ok) return false;
     const datos = (await r.json()) as { external?: { google?: boolean } };

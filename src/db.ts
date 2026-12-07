@@ -327,6 +327,32 @@ export class TiendaProDB extends Dexie {
 
 export const db = new TiendaProDB();
 
+/**
+ * H-P4: IndexedDB multi-pestaña. Sin esto, una pestaña vieja (PWA sin
+ * actualizar) bloqueaba la apertura con la versión nueva sin mensaje y la
+ * app se quedaba colgada en el splash/carga sin explicación.
+ * - `blocked` (pestaña NUEVA: su apertura está bloqueada por la vieja):
+ *   avisa con el evento `db:blocked` (lo muestra App.vue: «cierra la
+ *   otra pestaña»).
+ * - `versionchange` (pestaña VIEJA: otra pide subir de versión): se
+ *   cierra la conexión para no bloquear la actualización (Dexie reabre
+ *   sola en la próxima operación) y se avisa con `db:versionchange`
+ *   para que el usuario recargue y coja el código nuevo.
+ * Los avisos viven en App.vue (misma región que H-E1/H-E2, en flujo
+ * normal: un banner fijo abajo taparía botones, lección del fix E2E).
+ */
+db.on('blocked', () => {
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('db:blocked'));
+});
+db.on('versionchange', () => {
+  try {
+    db.close();
+  } catch {
+    // Best-effort: si no se puede cerrar, el aviso sigue valiendo.
+  }
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('db:versionchange'));
+});
+
 /** Seguimiento de cambios de la base principal (ver sync/seguimiento.ts). */
 export const seguimiento = instalarSeguimiento(db);
 
