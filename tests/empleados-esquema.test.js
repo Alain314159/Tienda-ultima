@@ -12,7 +12,7 @@
  *   lo que las hace sincronizables de verdad: sin ellas, el motor
  *   rechazaría cada fila remota como 'tabla sin especificación').
  */
-import { describe, it, expect, beforeEach, afterEach, afterAll } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import 'fake-indexeddb/auto';
 import Dexie from 'dexie';
 
