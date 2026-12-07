@@ -6,24 +6,28 @@
 
       <div class="sheet-group">Tienda</div>
       <div class="sheet-grid">
-        <button class="sheet-btn" :class="{ activo: sec === 'gastos' }" @click="$emit('ir', 'gastos')">
-          <icon name="dollar" :size="22"></icon>Gastos
-        </button>
         <button class="sheet-btn" :class="{ activo: sec === 'fiados' }" @click="$emit('ir', 'fiados')">
           <icon name="credit-card" :size="22"></icon>Fiados
         </button>
       </div>
 
-      <div class="sheet-group">Finanzas y reportes</div>
+      <!-- HITO 3: Gastos ya no tiene entrada propia (vive en Caja) y
+           Reportes desapareció (su contenido se repartió entre Resúmenes,
+           Caja y Turnos y empleados). -->
+      <div class="sheet-group">Finanzas</div>
       <div class="sheet-grid">
-        <button class="sheet-btn" :class="{ activo: sec === 'socios' }" @click="$emit('ir', 'socios')">
-          <icon name="users" :size="22"></icon>Socios
+        <button class="sheet-btn" :class="{ activo: sec === 'caja' }" @click="$emit('ir', 'caja')">
+          <icon name="wallet" :size="22"></icon>Caja
         </button>
         <button class="sheet-btn" :class="{ activo: sec === 'resumenes' }" @click="$emit('ir', 'resumenes')">
           <icon name="chart" :size="22"></icon>Resúmenes
         </button>
-        <button class="sheet-btn" :class="{ activo: sec === 'reportes' }" @click="$emit('ir', 'reportes')">
-          <icon name="file" :size="22"></icon>Reportes
+        <button
+          class="sheet-btn"
+          :class="{ activo: sec === 'turnos-empleados' }"
+          @click="$emit('ir', 'turnos-empleados')"
+        >
+          <icon name="users" :size="22"></icon>Turnos y empleados
         </button>
       </div>
 

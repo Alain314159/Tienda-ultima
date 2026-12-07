@@ -104,7 +104,7 @@
           padding: 0.6rem 0.7rem;
           font-size: 0.82rem;
         "
-        @click="irSeccion('gastos')"
+        @click="router.push({ name: 'caja', query: { abrir: 'gasto' } })"
       >
         <icon name="dollar" :size="16"></icon> Nuevo gasto
       </button>
@@ -122,7 +122,7 @@
           padding: 0.6rem 0.7rem;
           font-size: 0.82rem;
         "
-        @click="irSeccion('reportes', 'arqueo')"
+        @click="router.push({ name: 'caja', query: { abrir: 'arqueo' } })"
       >
         <icon name="wallet" :size="16"></icon> Registrar arqueo
       </button>

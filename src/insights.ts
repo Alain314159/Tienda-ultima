@@ -203,7 +203,7 @@ export function generarRecomendaciones(state: InsightsState): Recomendacion[] {
       icono: 'calendar',
       titulo: 'Cierre pendiente',
       detalle: diasSinCierre + ' dias sin cerrar el periodo',
-      sec: 'reportes',
+      sec: 'caja',
       clave: 'cierre-pendiente',
     });
   }
@@ -293,7 +293,7 @@ export function generarRecomendaciones(state: InsightsState): Recomendacion[] {
       icono: 'dollar',
       titulo: 'Gastos altos este mes',
       detalle: formatMoney(gastosMes) + ' (' + ((gastosMes / totalMes) * 100).toFixed(0) + '% de las ventas)',
-      sec: 'gastos',
+      sec: 'caja',
       clave: 'gastos-altos',
     });
   }
@@ -396,7 +396,7 @@ export function generarRecomendaciones(state: InsightsState): Recomendacion[] {
         icono: 'trend',
         titulo: 'Ventas ' + (pctSem > 0 ? 'subieron' : 'bajaron') + ' ' + Math.abs(pctSem).toFixed(0) + '% esta semana',
         detalle: 'De ' + formatMoney(totalSemanaAnt) + ' a ' + formatMoney(totalSemana),
-        sec: 'reportes',
+        sec: 'resumenes',
         clave: 'tendencia-semanal',
       });
     }
@@ -412,7 +412,7 @@ export function generarRecomendaciones(state: InsightsState): Recomendacion[] {
         icono: 'trend',
         titulo: 'Ventas ' + (pct > 0 ? 'subieron' : 'bajaron') + ' ' + Math.abs(pct).toFixed(0) + '% este mes',
         detalle: 'De ' + formatMoney(totalMesAnt) + ' a ' + formatMoney(totalMes),
-        sec: 'reportes',
+        sec: 'resumenes',
         clave: 'tendencia-mensual',
       });
     }
@@ -432,7 +432,7 @@ export function generarRecomendaciones(state: InsightsState): Recomendacion[] {
         icono: 'chart',
         titulo: 'Margen semanal bajo: ' + margenSem.toFixed(1) + '%',
         detalle: 'Vendiste ' + formatMoney(totalSemana) + ' con ganancia de ' + formatMoney(gananciaSemana),
-        sec: 'reportes',
+        sec: 'resumenes',
         clave: 'margen-semanal-bajo',
       });
     }
@@ -455,7 +455,7 @@ export function generarRecomendaciones(state: InsightsState): Recomendacion[] {
         icono: 'trend',
         titulo: 'Proyeccion: ' + formatMoney(proyeccionSemana) + ' esta semana',
         detalle: 'Al ritmo actual (' + formatMoney(promedio) + '/dia)',
-        sec: 'reportes',
+        sec: 'resumenes',
         clave: 'proyeccion-semanal',
       });
     }
@@ -513,7 +513,7 @@ export function generarRecomendaciones(state: InsightsState): Recomendacion[] {
       icono: 'calendar',
       titulo: 'Tu mejor dia es ' + nombresDias[mejorDia],
       detalle: 'Ventas acumuladas (90 dias): ' + formatMoney(porDia[mejorDia]),
-      sec: 'reportes',
+      sec: 'resumenes',
       clave: 'mejor-dia',
     });
   }
@@ -529,7 +529,7 @@ export function generarRecomendaciones(state: InsightsState): Recomendacion[] {
         icono: 'trend',
         titulo: 'Proyeccion fin de mes: ' + formatMoney(proyeccion),
         detalle: 'Basado en el promedio diario actual',
-        sec: 'reportes',
+        sec: 'resumenes',
         clave: 'proyeccion',
       });
     }
@@ -603,8 +603,8 @@ function contextoDelMomento(ahora: Date, data: ContextoData): Recomendacion | nu
       peso: 28,
       icono: 'calendar',
       titulo: 'Comenzo un nuevo mes',
-      detalle: 'Revisa el resumen del mes pasado en Reportes',
-      sec: 'reportes',
+      detalle: 'Revisa el resumen del mes pasado en Resúmenes',
+      sec: 'resumenes',
       clave: 'ctx-nuevo-mes',
     };
   }
@@ -616,7 +616,7 @@ function contextoDelMomento(ahora: Date, data: ContextoData): Recomendacion | nu
       icono: 'calendar',
       titulo: 'Es momento de cerrar el mes',
       detalle: 'Cierra el periodo para acumular la ganancia',
-      sec: 'reportes',
+      sec: 'caja',
       clave: 'ctx-cierre-mes',
     };
   }
@@ -663,8 +663,8 @@ function contextoDelMomento(ahora: Date, data: ContextoData): Recomendacion | nu
       peso: 20,
       icono: 'calendar',
       titulo: 'Resumen semanal',
-      detalle: 'Revisa las ventas de la semana en Reportes',
-      sec: 'reportes',
+      detalle: 'Revisa las ventas de la semana en Resúmenes',
+      sec: 'resumenes',
       clave: 'ctx-domingo',
     };
   }

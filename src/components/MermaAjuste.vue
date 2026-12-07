@@ -59,7 +59,10 @@
         </div>
         <div class="act-btns">
           <b :class="a.cantidad > 0 ? 'pos' : 'neg'">{{ a.cantidad > 0 ? '+' : '' }}{{ fmtCant(a.cantidad) }}</b>
-          <b class="neg">-{{ fmt(a.costoPerdida) }}</b>
+          <!-- M4a (HITO 3): el sobrante no muestra "- $0,00" (su
+               costoPerdida es 0 por definición); la merma sí muestra su
+               pérdida aunque sea $0, porque ahí el 0 es información. -->
+          <b v-if="!(a.cantidad > 0 && n(a.costoPerdida) === 0)" class="neg">-{{ fmt(a.costoPerdida) }}</b>
         </div>
       </div>
     </div>
@@ -70,10 +73,10 @@
 /**
  * Merma / Ajuste de inventario + historial "Últimos ajustes".
  *
- * PENDIENTE DE DESTINO (HITO 1, 2026-12-06): la tarjeta salió de
- * InventarioView pero la lógica NO se borró: este componente queda
- * intacto, sin montar en ninguna vista, hasta que Alain decida dónde
- * reubicarlo. NO mover a Gastos.
+ * DESTINO (HITO 3, 2026-12-06): vive en Caja (CajaView), junto al
+ * botón "Registrar merma". La tarjeta salió de InventarioView en el
+ * HITO 1 y su código quedó intacto hasta que Alain decidió el destino.
+ * NO mover a Gastos.
  *
  * Código trasladado tal cual desde src/views/InventarioView.vue
  * (formulario, confirmación previa con vista FIFO, transacción y

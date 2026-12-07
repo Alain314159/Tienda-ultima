@@ -219,7 +219,7 @@ const resultados = computed(() => {
         tipo: 'socio',
         titulo: socio.nombre,
         detalle: socio.porcentaje + '%',
-        sec: 'socios',
+        sec: 'caja',
         refId: socio.id,
       });
     });
@@ -240,7 +240,7 @@ const resultados = computed(() => {
         tipo: 'gasto',
         titulo: (g.categoria || '') + ': ' + (g.concepto || ''),
         detalle: s.formatMoney ? s.formatMoney(g.monto) : String(g.monto),
-        sec: 'gastos',
+        sec: 'caja',
         refId: g.id,
       });
     });

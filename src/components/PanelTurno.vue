@@ -128,7 +128,7 @@
       </div>
     </div>
 
-    <!-- HISTORIAL DE TURNOS CERRADOS (solo modo completo, en Reportes) -->
+    <!-- HISTORIAL DE TURNOS CERRADOS (solo modo completo, en Turnos y empleados) -->
     <div v-if="!compact && turnosStore.turnosCerrados.length" style="margin-top: 0.6rem">
       <h3 class="card-title" style="margin-top: 0"><icon name="list" :size="16"></icon> Turnos cerrados</h3>
       <div

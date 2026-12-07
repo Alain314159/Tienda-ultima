@@ -1,14 +1,8 @@
 <template>
-  <section v-if="sec === 'gastos'" class="fade-up">
-    <div class="balance gastos-bal">
-      <div class="lbl"><icon name="dollar" :size="14" color="#fff"></icon> Gastos del periodo</div>
-      <div class="val">{{ fmt(gastosStore.gastosOpPeriodo) }}</div>
-      <div class="sub">Acumulado: {{ fmt(gastosStore.gastosTotalAcumulado) }} · {{ gastos.length }} registro(s)</div>
-    </div>
-
-    <div class="card">
+  <div>
+    <div class="card" id="ref-gasto">
       <h2 class="card-title">
-        <icon name="plus" :size="18" :color="sec === 'gastos' ? '#2196F3' : mutColor"></icon>
+        <icon name="plus" :size="18" color="#2196F3"></icon>
         {{ gastoForm.editId ? 'Editar' : 'Registrar' }} Gasto
       </h2>
       <div class="grid2">
@@ -77,117 +71,59 @@
     </div>
 
     <div class="card" v-if="gastosPorCategoria.length">
-      <h2 class="card-title">
-        <icon name="chart" :size="18" :color="sec === 'gastos' ? '#2196F3' : mutColor"></icon> Por categoria (acumulado)
-      </h2>
+      <h2 class="card-title"><icon name="chart" :size="18" color="#2196F3"></icon> Por categoria (acumulado)</h2>
       <div v-for="g in gastosPorCategoria" :key="g.cat" class="row">
         <span>{{ g.cat }}</span>
         <b class="neg">{{ fmt(g.monto) }}</b>
       </div>
     </div>
-
-    <div class="card">
-      <h2 class="card-title">
-        <icon name="list" :size="18" :color="sec === 'gastos' ? '#2196F3' : mutColor"></icon> Historial
-      </h2>
-      <div v-if="gastosOrdenados.length === 0" class="empty">Sin gastos registrados</div>
-
-      <div v-if="gastosPorPeriodo.actual.length" class="hist-grupo">
-        <div class="hist-head">
-          <span class="badge ok">ACTUAL</span>
-          <span class="hist-titulo">Periodo actual</span>
-          <span class="hist-count">{{ gastosPorPeriodo.actual.length }}</span>
-        </div>
-        <div v-for="g in histGastosMostrados" :key="g.id" class="item">
-          <div class="info">
-            <div class="nm">{{ g.categoria }} · {{ g.concepto }}</div>
-            <div class="det">{{ fmtFH(g.fecha) }} · {{ g.saleDeCaja ? 'Caja' : 'Sin caja' }}</div>
-          </div>
-          <div class="act-btns">
-            <b class="neg">-{{ fmt(g.monto) }}</b>
-            <button class="icon-btn" @click="editarGasto(g.id)" aria-label="Editar">
-              <icon name="edit" :size="15" :color="txtColor"></icon>
-            </button>
-            <button class="icon-btn bad" @click="eliminarGasto(g.id)" aria-label="Eliminar">
-              <icon name="trash" :size="15" color="#dc2626"></icon>
-            </button>
-          </div>
-        </div>
-        <div v-if="histGastosHayMas" class="hist-mas">
-          <button class="link-btn" @click="hist.mostrarMas()">
-            Mostrar 20 mas ({{ histGastosRestantes }} restantes)
-          </button>
-        </div>
-      </div>
-
-      <div v-for="g in gastosPorPeriodo.cerrados" :key="g.cierre.id" class="hist-grupo hist-cerrado">
-        <div
-          class="hist-head hist-head-click"
-          role="button"
-          tabindex="0"
-          :aria-expanded="hist.abierto(g.cierre.id)"
-          :aria-label="'Ver registros del período ' + g.cierre.periodo"
-          @click="hist.toggle(g.cierre.id)"
-          @keydown="teclaActiva($event, () => hist.toggle(g.cierre.id))"
-        >
-          <span class="badge arch">CERRADO</span>
-          <span class="hist-titulo">{{ g.cierre.periodo }}</span>
-          <span class="hist-count">{{ g.items.length }}</span>
-          <span class="chev" :class="{ open: hist.abierto(g.cierre.id) }">
-            <icon name="chevron" :size="14" :color="mutColor"></icon>
-          </span>
-        </div>
-        <div v-if="hist.abierto(g.cierre.id)">
-          <div v-for="it in hist.itemsMostrados(g.items)" :key="it.id" class="item">
-            <div class="info">
-              <div class="nm">{{ it.categoria }} · {{ it.concepto }}</div>
-              <div class="det">{{ fmtFH(it.fecha) }}</div>
-            </div>
-            <b class="neg">-{{ fmt(it.monto) }}</b>
-          </div>
-          <div v-if="hist.hayMas(g.items)" class="hist-mas">
-            <button class="link-btn" @click="hist.mostrarMas()">Mostrar 20 mas</button>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
+  </div>
 </template>
 
 <script setup lang="ts">
+/**
+ * Formulario de gasto (HITO 3).
+ *
+ * La vista independiente de Gastos (/gastos) desapareció: el formulario
+ * vive solo aquí, montado en Caja (CajaView) tras el botón "Registrar
+ * gasto". El historial de gastos ya no es una tarjeta propia: los
+ * gastos aparecen en el historial único de Caja, desde donde se editan
+ * y eliminan (editarGasto/eliminarGasto expuestos abajo).
+ *
+ * La implementación es la de la vieja GastosView, sin tocar: espejo
+ * contable en movCaja, guard E3 de período cerrado y regeneración
+ * incremental del libro diario.
+ */
 import { ref, computed, onMounted } from 'vue';
 import { n } from '../utils/numero';
 import { hoyLocal, fechaLocal } from '../utils/fecha';
-import { fmt, fmtFH } from '../utils/formato';
+import { fmt } from '../utils/formato';
 import { P, genId } from '../utils/id';
 import { db } from '../db';
 import { useGastosStore } from '../stores/useGastosStore';
 import { useConfigStore } from '../stores/useConfigStore';
 import { useUIStore } from '../stores/useUIStore';
-import { useHistorial } from '../composables/useHistorial';
-import { recargarStores, recargarStoresRefs } from '../stores/recarga';
+import { recargarStoresRefs } from '../stores/recarga';
 import { TOAST, CATEGORIAS_GASTO, METODOS_PAGO } from '../constants';
 import { toastMsg } from '../utils/toast';
-import { teclaActiva } from '../utils/teclado';
+
+defineOptions({ name: 'GastoForm' });
 
 const configStore = useConfigStore();
 const ui = useUIStore();
 const gastosStore = useGastosStore();
 
-const sec = 'gastos';
 // Carga perezosa (4.8): estas tablas ya vienen del arranque, así que esto
-// es un no-op; existe para que la vista no dependa del orden de carga.
+// es un no-op; existe para que el componente no dependa del orden de carga.
 onMounted(() => {
   void gastosStore.asegurarGastos();
 });
-const mutColor = computed(() => (configStore.tema === 'dark' ? '#94a3b8' : '#6b7280'));
-const txtColor = computed(() => (configStore.tema === 'dark' ? '#f1f5f9' : '#111827'));
 
 /** E3 (lote C2): el selector de fecha no ofrece días de períodos cerrados
  *  (el guard del store es la barrera; esto es solo no ofrecerlo). */
 const fechaMinGasto = computed(() => fechaLocal(configStore.cfg.periodoInicio));
 
-// ===== FORMULARIO DE GASTO (local a la vista) =====
+// ===== FORMULARIO DE GASTO (local al componente) =====
 const gastoForm = ref<{
   editId: string;
   fecha: string;
@@ -400,14 +336,9 @@ function eliminarGasto(id: string) {
   });
 }
 
-// ===== HISTORIAL =====
-const gastos = computed(() => gastosStore.gastos);
-const gastosOrdenados = computed(() => gastosStore.gastosOrdenados);
+// ===== RESUMEN POR CATEGORÍA =====
 const gastosPorCategoria = computed(() => gastosStore.gastosPorCategoria);
 
-const hist = useHistorial(() => gastosOrdenados.value);
-const gastosPorPeriodo = computed(() => hist.agruparActual());
-const histGastosMostrados = computed(() => hist.itemsMostrados(gastosPorPeriodo.value.actual));
-const histGastosHayMas = computed(() => hist.hayMas(gastosPorPeriodo.value.actual));
-const histGastosRestantes = computed(() => hist.restantes(gastosPorPeriodo.value.actual));
+/** Editar/eliminar se disparan desde el historial único de Caja. */
+defineExpose({ editarGasto, eliminarGasto });
 </script>

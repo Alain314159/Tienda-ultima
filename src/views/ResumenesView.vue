@@ -792,8 +792,8 @@ onMounted(async () => {
     await Promise.all([fiadosStore.asegurarFiados(), cierresStore.asegurarCierres(), turnosStore.asegurarTurnos()]);
     libro.asientos = filas.sort((a, b) => (a.fecha < b.fecha ? -1 : 1));
     refrescarLibro();
-    // ?turno=<id>: cuadre de un turno cerrado, pedido desde Reportes
-    // (PanelTurno → «Ver cuadre del turno»).
+    // ?turno=<id>: cuadre de un turno cerrado, pedido desde Turnos y
+    // empleados (PanelTurno → «Ver cuadre del turno»).
     const turnoId = route.query.turno;
     const turno: Turno | undefined =
       typeof turnoId === 'string' ? turnosStore.turnos.find((t) => t.id === turnoId) : undefined;

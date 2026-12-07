@@ -14,10 +14,11 @@ const routes = [
   { path: '/ventas', name: 'ventas', component: () => import('../views/VentasView.vue') },
   { path: '/compras', name: 'compras', component: () => import('../views/ComprasView.vue') },
   { path: '/inventario', name: 'inventario', component: () => import('../views/InventarioView.vue') },
-  { path: '/socios', name: 'socios', component: () => import('../views/SociosView.vue') },
-  { path: '/gastos', name: 'gastos', component: () => import('../views/GastosView.vue') },
+  { path: '/caja', name: 'caja', component: () => import('../views/CajaView.vue') },
+  // HITO 3: /socios redirige a /caja (la sección se renombró).
+  { path: '/socios', redirect: '/caja' },
+  { path: '/turnos-empleados', name: 'turnos-empleados', component: () => import('../views/TurnosEmpleadosView.vue') },
   { path: '/fiados', name: 'fiados', component: () => import('../views/FiadosView.vue') },
-  { path: '/reportes', name: 'reportes', component: () => import('../views/ReportesView.vue') },
   { path: '/resumenes', name: 'resumenes', component: () => import('../views/ResumenesView.vue') },
   { path: '/:pathMatch(.*)*', redirect: '/dashboard' },
 ];
@@ -32,8 +33,8 @@ const router = createRouter({
 
 /**
  * Modo empleado: solo se puede vender. Cualquier navegación a otra
- * sección (Dashboard, Compras, Inventario, Reportes, Resúmenes, Socios, Gastos,
- * Fiados) se desvía a Ventas. Es el respaldo del bloqueo visual
+ * sección (Dashboard, Compras, Inventario, Caja, Turnos y empleados,
+ * Resúmenes, Fiados) se desvía a Ventas. Es el respaldo del bloqueo visual
  * (BottomNav y header ocultan el resto): aunque se llegue por un enlace
  * profundo, un gesto o la búsqueda global, la ruta no se abre.
  * El try/catch cubre el arranque sin Pinia activa: sin config, no bloquea.

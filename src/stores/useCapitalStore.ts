@@ -27,6 +27,31 @@ export function esAporteSinAsignar(x: MovCapital): boolean {
   return !(x.nota || '').startsWith('Aporte conservado');
 }
 
+/**
+ * Montos de un reparto entre socios (P3, HITO 3): cada socio recibe
+ * m(monto × pct / 100) y el residuo del redondeo a 4 decimales
+ * (monto − suma) se asigna al socio de mayor porcentaje (último en caso
+ * de empate): la suma repartida es exactamente el monto. Misma regla
+ * que registrarReparto; la vista la usa para el preview, para que lo
+ * que se ve antes de ejecutar cuadre exacto con lo que se guarda.
+ */
+export function calcularMontosReparto(
+  monto: number,
+  socios: { id: string; porcentaje: number }[]
+): { socioId: string; monto: number }[] {
+  const montos = socios.map((s) => ({ socioId: s.id, monto: m((monto * n(s.porcentaje)) / 100) }));
+  const suma = m(montos.reduce((s, d) => s + n(d.monto), 0));
+  const residuo = m(monto - suma);
+  if (Math.abs(residuo) > 0 && montos.length > 0) {
+    let idxMayor = 0;
+    socios.forEach((s, i) => {
+      if (n(s.porcentaje) >= n(socios[idxMayor].porcentaje)) idxMayor = i;
+    });
+    montos[idxMayor].monto = m(n(montos[idxMayor].monto) + residuo);
+  }
+  return montos;
+}
+
 export const useCapitalStore = defineStore('capital', () => {
   // ===== STORES DEPENDIENTES =====
   const configStore = useConfigStore();
@@ -359,29 +384,17 @@ export const useCapitalStore = defineStore('capital', () => {
         const cajaFresca = await saldoCajaFresco();
         if (monto > cajaFresca + 0.01) throw new Error(`Caja insuficiente: hay ${m(cajaFresca)}`);
 
-        const dists = sociosFrescos.map((s) => ({
+        const montos = calcularMontosReparto(monto, sociosFrescos);
+        const dists = sociosFrescos.map((s, i) => ({
           id: genId('di'),
           fecha: new Date().toISOString(),
           socioId: s.id,
           socioNombre: s.nombre,
           montoTotal: monto,
-          monto: m((monto * n(s.porcentaje)) / 100),
+          monto: montos[i].monto,
           porcentaje: n(s.porcentaje),
           concepto,
         }));
-        // P3: el redondeo a 4 decimales puede dejar la suma repartida a
-        // unas diezmilésimas del monto (p. ej. 100/3). El residuo
-        // (monto − suma) se asigna al socio de mayor porcentaje (último
-        // en caso de empate): la suma repartida es exactamente el monto.
-        const sumaDists = m(dists.reduce((s, d) => s + n(d.monto), 0));
-        const residuo = m(monto - sumaDists);
-        if (Math.abs(residuo) > 0 && dists.length > 0) {
-          let idxMayor = 0;
-          dists.forEach((d, i) => {
-            if (n(d.porcentaje) >= n(dists[idxMayor].porcentaje)) idxMayor = i;
-          });
-          dists[idxMayor].monto = m(n(dists[idxMayor].monto) + residuo);
-        }
         await db.distribuciones.bulkPut(dists.map((x) => clean(x)));
         await P(db.retiros, {
           id: retiroRepartoId,
