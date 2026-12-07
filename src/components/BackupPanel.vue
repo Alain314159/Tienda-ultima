@@ -38,7 +38,7 @@
           v-else
           style="
             font-size: 0.75rem;
-            color: var(--warn);
+            color: var(--warn-txt);
             margin-top: 0.4rem;
             border-top: 1px solid var(--brd);
             padding-top: 0.4rem;
@@ -99,7 +99,7 @@
       <div
         v-if="msg"
         :style="{
-          color: msgTipo === 'error' ? 'var(--bad)' : 'var(--ok)',
+          color: msgTipo === 'error' ? 'var(--bad-txt)' : 'var(--ok-txt)',
           fontSize: '.78rem',
           marginTop: '.6rem',
           textAlign: 'center',

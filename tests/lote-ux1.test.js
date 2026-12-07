@@ -36,6 +36,22 @@ import CajaView from '../src/views/CajaView.vue';
 import VentasView from '../src/views/VentasView.vue';
 import ComprasView from '../src/views/ComprasView.vue';
 import InventarioView from '../src/views/InventarioView.vue';
+
+// A-E3 (lote r11): los modales migraron a reka-ui Dialog; el Dialog real
+// no renderiza su contenido en happy-dom (ver tests/accesibilidad.test.js),
+// asi que se usa el mismo stub passthrough que alli.
+vi.mock('reka-ui', () => {
+  const passthrough = (nombre) => ({ name: nombre, props: ['open'], template: '<div><slot /></div>' });
+  const raiz = (nombre) => ({ name: nombre, props: ['open'], template: '<div v-if="open"><slot /></div>' });
+  return {
+    DialogRoot: raiz('DialogRoot'),
+    DialogPortal: passthrough('DialogPortal'),
+    DialogOverlay: passthrough('DialogOverlay'),
+    DialogContent: passthrough('DialogContent'),
+    DialogTitle: passthrough('DialogTitle'),
+    DialogDescription: passthrough('DialogDescription'),
+  };
+});
 import ResumenesView from '../src/views/ResumenesView.vue';
 import TurnosEmpleadosView from '../src/views/TurnosEmpleadosView.vue';
 

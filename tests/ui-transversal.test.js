@@ -179,8 +179,10 @@ describe('SheetMas', () => {
       .filter((b) => b.text().includes('Ajustes'))[0]
       .trigger('click');
     expect(w.emitted('abrir-ajustes')).toHaveLength(1);
-    // Overlay cierra
-    await w.find('.overlay').trigger('click');
+    // A-E3 (lote r11): SheetMas es un Dialog de reka-ui; el cierre por
+    // fuera llega como update:open del dialogo, no como click en el
+    // overlay (el stub de DialogOverlay ya no tiene el @click).
+    await w.findComponent({ name: 'DialogRoot' }).vm.$emit('update:open', false);
     expect(w.emitted('cerrar')).toHaveLength(1);
     w.unmount();
   });

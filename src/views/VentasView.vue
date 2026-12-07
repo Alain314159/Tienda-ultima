@@ -1147,6 +1147,13 @@ watch(
   }
 );
 function atraparTabCobro(e: KeyboardEvent) {
+  // A-E3: Escape cierra el cobro (mismo camino que Cancelar: con algo
+  // tecleado pide confirmacion antes de descartar).
+  if (e.key === 'Escape') {
+    e.preventDefault();
+    cerrarCobro();
+    return;
+  }
   if (e.key !== 'Tab') return;
   const box = cobroModalRef.value;
   if (!box) return;

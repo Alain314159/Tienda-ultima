@@ -13,6 +13,22 @@ import { useConfigStore } from '../src/stores/useConfigStore';
 import { useProductosStore } from '../src/stores/useProductosStore';
 import GlobalSearch from '../src/components/GlobalSearch.vue';
 
+// A-E3 (lote r11): los modales migraron a reka-ui Dialog; el Dialog real
+// no renderiza su contenido en happy-dom (ver tests/accesibilidad.test.js),
+// asi que se usa el mismo stub passthrough que alli.
+vi.mock('reka-ui', () => {
+  const passthrough = (nombre) => ({ name: nombre, props: ['open'], template: '<div><slot /></div>' });
+  const raiz = (nombre) => ({ name: nombre, props: ['open'], template: '<div v-if="open"><slot /></div>' });
+  return {
+    DialogRoot: raiz('DialogRoot'),
+    DialogPortal: passthrough('DialogPortal'),
+    DialogOverlay: passthrough('DialogOverlay'),
+    DialogContent: passthrough('DialogContent'),
+    DialogTitle: passthrough('DialogTitle'),
+    DialogDescription: passthrough('DialogDescription'),
+  };
+});
+
 // ===== GlobalSearch.vue =====
 function estadoBase() {
   return {
@@ -128,9 +144,13 @@ describe('GlobalSearch.vue', () => {
     expect(w.text()).toContain('50%');
   });
 
-  it('cerrar emite cerrar al pulsar fuera del modal-box', async () => {
+  // A-E3 (lote r11): GlobalSearch es un Dialog de reka-ui; el cierre por
+  // fuera ya no es un @click.self en .modal sino la senal update:open
+  // del dialogo (Escape o click fuera). El stub de DialogRoot emite esa
+  // senal y el componente debe traducirla a 'cerrar'.
+  it('cerrar emite cerrar cuando el dialogo se cierra (Escape o click fuera)', async () => {
     const w = montarBusqueda(true);
-    await w.find('.modal').trigger('click');
+    await w.findComponent({ name: 'DialogRoot' }).vm.$emit('update:open', false);
     expect(w.emitted('cerrar')).toHaveLength(1);
   });
 });

@@ -161,7 +161,9 @@
     <div class="card">
       <h2 class="card-title"><icon name="package" :size="18" color="var(--pri-txt)"></icon> Inventario por producto</h2>
       <!-- E18: pista visible de la pulsación larga (abre Editar/Archivar). -->
-      <div class="det" style="margin-bottom: 0.5rem">Mantén pulsado un producto para editarlo o archivarlo</div>
+      <div class="det" style="margin-bottom: 0.5rem">
+        Mantén pulsado un producto para editarlo o archivarlo, o pulsa ⋯ en su fila
+      </div>
       <div class="search">
         <label class="sr-only" for="busq-prod">Buscar producto</label>
         <input
@@ -207,55 +209,68 @@
         }}
       </div>
       <div v-for="g in invAgrupado" :key="g.id" class="inv-group" :id="'ref-' + g.id">
-        <div
-          class="inv-head"
-          role="button"
-          tabindex="0"
-          :aria-expanded="!!invExpandido[g.id]"
-          :aria-label="'Ver lotes de ' + g.nombre"
-          @click="clickGrupo(g)"
-          @keydown="teclaActiva($event, () => (invExpandido[g.id] = !invExpandido[g.id]))"
-          @pointerdown="lpInicio($event, g)"
-          @pointermove="lpMover"
-          @pointerup="lpCancelar"
-          @pointerleave="lpCancelar"
-          @pointercancel="lpCancelar"
-        >
-          <div :style="g.archivado ? 'opacity:.5' : ''">
-            <div class="nm">
-              {{ g.nombre }}
-              <span v-if="g.favorito" style="color: #f59e0b" aria-label="Favorito">★</span>
-              <span
-                v-if="g.porPeso"
-                class="badge"
-                style="font-size: 0.75rem; margin-left: 0.25rem"
-                aria-label="Se vende por peso"
-                >por peso</span
+        <div class="inv-head-row">
+          <div
+            class="inv-head"
+            role="button"
+            tabindex="0"
+            :aria-expanded="!!invExpandido[g.id]"
+            @click="clickGrupo(g)"
+            @keydown="teclaActiva($event, () => (invExpandido[g.id] = !invExpandido[g.id]))"
+            @pointerdown="lpInicio($event, g)"
+            @pointermove="lpMover"
+            @pointerup="lpCancelar"
+            @pointerleave="lpCancelar"
+            @pointercancel="lpCancelar"
+          >
+            <div :style="g.archivado ? 'opacity:.5' : ''">
+              <div class="nm">
+                {{ g.nombre }}
+                <span v-if="g.favorito" style="color: #f59e0b" aria-label="Favorito">★</span>
+                <span
+                  v-if="g.porPeso"
+                  class="badge"
+                  style="font-size: 0.75rem; margin-left: 0.25rem"
+                  aria-label="Se vende por peso"
+                  >por peso</span
+                >
+              </div>
+              <div v-if="g.codigo" class="det" style="font-size: 0.75rem; color: var(--mut); margin-top: 0.15rem">
+                Código: {{ g.codigo }}
+              </div>
+              <div
+                v-if="g.nota"
+                class="det"
+                style="font-size: 0.75rem; font-style: italic; color: var(--mut); margin-top: 0.15rem"
               >
+                📝 {{ g.nota }}
+              </div>
+              <div class="stock-line">
+                <span class="badge" :class="badgeStock(g)">{{ txtBadge(g) }}</span>
+                <span class="stock-num">Stock: {{ formatStock(g.id, g.stockTotal) }}</span>
+                <span style="color: var(--mut); font-size: 0.75rem">{{ fmt(g.precio) }}</span>
+              </div>
+              <div class="det">Valor: {{ fmt(g.valorTotal) }}</div>
             </div>
-            <div v-if="g.codigo" class="det" style="font-size: 0.75rem; color: var(--mut); margin-top: 0.15rem">
-              Código: {{ g.codigo }}
-            </div>
-            <div
-              v-if="g.nota"
-              class="det"
-              style="font-size: 0.75rem; font-style: italic; color: var(--mut); margin-top: 0.15rem"
-            >
-              📝 {{ g.nota }}
-            </div>
-            <div class="stock-line">
-              <span class="badge" :class="badgeStock(g)">{{ txtBadge(g) }}</span>
-              <span class="stock-num">Stock: {{ formatStock(g.id, g.stockTotal) }}</span>
-              <span style="color: var(--mut); font-size: 0.75rem">{{ fmt(g.precio) }}</span>
-            </div>
-            <div class="det">Valor: {{ fmt(g.valorTotal) }}</div>
+            <icon
+              name="chevron"
+              :size="18"
+              :color="'var(--mut)'"
+              :style="invExpandido[g.id] ? 'transform:rotate(180deg)' : ''"
+            ></icon>
           </div>
-          <icon
-            name="chevron"
-            :size="18"
-            :color="'var(--mut)'"
-            :style="invExpandido[g.id] ? 'transform:rotate(180deg)' : ''"
-          ></icon>
+          <!-- A-E4: boton por fila para abrir el sheet Editar/Archivar por
+               teclado (y con un toque, sin pulsacion larga). Hermano del
+               inv-head, no dentro: un boton dentro de un role="button"
+               seria un interactivo anidado. -->
+          <button
+            type="button"
+            class="inv-mas-btn"
+            :aria-label="'Opciones de ' + g.nombre + ': editar o archivar'"
+            @click="lpProducto = g"
+          >
+            ⋯
+          </button>
         </div>
         <div v-if="invExpandido[g.id]" class="inv-lotes">
           <div v-if="g.lotes.length === 0" class="empty" style="padding: 0.6rem; font-size: 0.78rem">

@@ -27,6 +27,9 @@
   --warn-txt: #b45309;
   --bad: #ef4444;
   --bad-d: #dc2626;
+  /* Texto en color error: #ef4444 da 3,76:1 sobre blanco (falla AA);
+     #b91c1c da 6,47:1. En oscuro #f87171 da 5,29:1 sobre la tarjeta. */
+  --bad-txt: #b91c1c;
   --purple: #8b5cf6;
   --purple-d: #7c3aed;
 
@@ -85,6 +88,7 @@
   --pri-txt: #93c5fd;
   --warn-txt: #fbbf24;
   --ok-txt: #4ade80;
+  --bad-txt: #f87171;
 
   --brd: #334155;
   --brd-2: #475569;
@@ -1348,6 +1352,33 @@ body > .modal-box {
   transition: box-shadow var(--tr);
 }
 
+.inv-head-row {
+  display: flex;
+  align-items: stretch;
+}
+
+.inv-head-row .inv-head {
+  flex: 1;
+  min-width: 0;
+}
+
+/* A-E4: boton ⋯ por fila (abre Editar/Archivar por teclado). */
+.inv-mas-btn {
+  background: none;
+  border: none;
+  border-left: 1px solid var(--brd);
+  color: var(--mut);
+  font-size: 1.3rem;
+  line-height: 1;
+  padding: 0 0.9rem;
+  cursor: pointer;
+  min-width: 44px;
+}
+
+.inv-mas-btn:active {
+  background: var(--bg);
+}
+
 .inv-head {
   display: flex;
   justify-content: space-between;
@@ -1528,7 +1559,7 @@ body > .modal-box {
   color: var(--pri-d);
 }
 .link-btn.bad {
-  color: var(--bad);
+  color: var(--bad-txt);
 }
 
 /* ============================================ ARQUEO ============================================ */

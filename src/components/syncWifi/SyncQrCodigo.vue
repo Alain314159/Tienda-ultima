@@ -57,6 +57,6 @@ defineExpose({ codigoDibujado });
   margin: 0;
   font-size: 0.95rem;
   line-height: 1.5;
-  color: var(--bad);
+  color: var(--bad-txt);
 }
 </style>

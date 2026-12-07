@@ -1,588 +1,624 @@
 <template>
-  <div v-if="ui.ajustesAbierto" class="modal no-print" @click.self="cerrar">
-    <div class="modal-box" @click.stop>
-      <!-- ==================== MENÚ (7 secciones) ==================== -->
-      <template v-if="!ui.ajustesSeccion">
-        <div class="modal-title"><icon name="settings" :size="20"></icon> Ajustes</div>
+  <!-- A-E3: dialogo reka-ui (trampa de foco, Escape y retorno de foco
+       incluidos, como ModalPrompt): antes era un div casero sin nada. -->
+  <DialogRoot :open="ui.ajustesAbierto" @update:open="onOpenChange">
+    <DialogPortal>
+      <DialogOverlay class="modal no-print" />
+      <DialogContent class="modal-box">
+        <!-- ==================== MENÚ (7 secciones) ==================== -->
+        <template v-if="!ui.ajustesSeccion">
+          <DialogTitle as="div" class="modal-title"><icon name="settings" :size="20"></icon> Ajustes</DialogTitle>
 
-        <div
-          v-if="otraPestana"
-          style="
-            background: rgb(245 158 11 / 12%);
-            border: 1px solid var(--warn);
-            border-radius: 8px;
-            padding: 0.6rem;
-            margin: 0.5rem 0;
-            font-size: 0.78rem;
-            color: var(--warn-d);
-          "
-        >
-          <icon name="alert" :size="18"></icon> Otra pestaña de Tienda Pro esta abierta. Cierrala para evitar conflictos
-          de datos.
-        </div>
+          <div
+            v-if="otraPestana"
+            style="
+              background: rgb(245 158 11 / 12%);
+              border: 1px solid var(--warn);
+              border-radius: 8px;
+              padding: 0.6rem;
+              margin: 0.5rem 0;
+              font-size: 0.78rem;
+              color: var(--warn-txt);
+            "
+          >
+            <icon name="alert" :size="18"></icon> Otra pestaña de Tienda Pro esta abierta. Cierrala para evitar
+            conflictos de datos.
+          </div>
 
-        <button class="ajustes-menu-row" data-menu="tienda" @click="ui.ajustesSeccion = 'tienda'">
-          <icon name="store" :size="20"></icon>
-          <span class="ajustes-menu-txt">
-            <b>Mi tienda</b>
-            <small>Nombre, dirección, teléfonos y grupo de WhatsApp</small>
-          </span>
-          <span class="ajustes-menu-flecha">›</span>
-        </button>
-
-        <button class="ajustes-menu-row" data-menu="pantalla" @click="ui.ajustesSeccion = 'pantalla'">
-          <icon name="sun" :size="20"></icon>
-          <span class="ajustes-menu-txt">
-            <b>Pantalla</b>
-            <small>Tamaño de letra, tema claro u oscuro y búsqueda global</small>
-          </span>
-          <span class="ajustes-menu-flecha">›</span>
-        </button>
-
-        <button class="ajustes-menu-row" data-menu="datos" @click="ui.ajustesSeccion = 'datos'">
-          <icon name="lock" :size="20"></icon>
-          <span class="ajustes-menu-txt">
-            <b>Datos y seguridad</b>
-            <small>Exportar, importar, respaldo automático y PIN</small>
-          </span>
-          <span class="ajustes-menu-flecha">›</span>
-        </button>
-
-        <button class="ajustes-menu-row" data-menu="ventas" @click="ui.ajustesSeccion = 'ventas'">
-          <icon name="dollar" :size="20"></icon>
-          <span class="ajustes-menu-txt">
-            <b>Ventas e inventario</b>
-            <small>Calculadora de billetes, escáner de código y stock mínimo</small>
-          </span>
-          <span class="ajustes-menu-flecha">›</span>
-        </button>
-
-        <button class="ajustes-menu-row" data-menu="notificaciones" @click="ui.ajustesSeccion = 'notificaciones'">
-          <icon name="alert" :size="20"></icon>
-          <span class="ajustes-menu-txt">
-            <b>Notificaciones y avisos</b>
-            <small>Avisos de stock, arqueo, cierre y respaldo</small>
-          </span>
-          <span class="ajustes-menu-flecha">›</span>
-        </button>
-
-        <button class="ajustes-menu-row" data-menu="acerca" @click="ui.ajustesSeccion = 'acerca'">
-          <icon name="info" :size="20"></icon>
-          <span class="ajustes-menu-txt">
-            <b>Acerca de Tienda Pro</b>
-            <small>Versión, datos y almacenamiento</small>
-          </span>
-          <span class="ajustes-menu-flecha">›</span>
-        </button>
-
-        <div class="ajustes-borrar">
-          <button class="btn bad" data-accion="borrar-todo" @click="backup.borrarTodo()">
-            <icon name="trash" :size="16" color="#fff"></icon> Borrar todos los datos
+          <button class="ajustes-menu-row" data-menu="tienda" @click="ui.ajustesSeccion = 'tienda'">
+            <icon name="store" :size="20"></icon>
+            <span class="ajustes-menu-txt">
+              <b>Mi tienda</b>
+              <small>Nombre, dirección, teléfonos y grupo de WhatsApp</small>
+            </span>
+            <span class="ajustes-menu-flecha">›</span>
           </button>
-          <div style="font-size: 0.75rem; color: var(--mut); margin-top: 0.2rem">
-            Elimina permanentemente productos, ventas, compras, gastos, socios, asientos, pasivos, etc. No se puede
-            deshacer.
-          </div>
-        </div>
 
-        <button class="btn ghost" style="margin-top: 0.8rem" @click="cerrar">Cerrar</button>
-      </template>
+          <button class="ajustes-menu-row" data-menu="pantalla" @click="ui.ajustesSeccion = 'pantalla'">
+            <icon name="sun" :size="20"></icon>
+            <span class="ajustes-menu-txt">
+              <b>Pantalla</b>
+              <small>Tamaño de letra, tema claro u oscuro y búsqueda global</small>
+            </span>
+            <span class="ajustes-menu-flecha">›</span>
+          </button>
 
-      <!-- ==================== SECCIÓN ABIERTA ==================== -->
-      <template v-else>
-        <button class="link-btn ajustes-volver" @click="ui.ajustesSeccion = null">‹ Volver</button>
-        <div class="modal-title">{{ tituloSeccion }}</div>
+          <button class="ajustes-menu-row" data-menu="datos" @click="ui.ajustesSeccion = 'datos'">
+            <icon name="lock" :size="20"></icon>
+            <span class="ajustes-menu-txt">
+              <b>Datos y seguridad</b>
+              <small>Exportar, importar, respaldo automático y PIN</small>
+            </span>
+            <span class="ajustes-menu-flecha">›</span>
+          </button>
 
-        <!-- 1. MI TIENDA -->
-        <div v-if="ui.ajustesSeccion === 'tienda'" data-seccion="tienda">
-          <div class="set-row">
-            <span class="lbl"><icon name="store" :size="18"></icon> Nombre de tienda</span>
-            <input
-              v-model="cfg.nombre"
-              type="text"
-              autocorrect="on"
-              autocapitalize="sentences"
-              style="width: auto; flex: 1; margin: 0; padding: 0.4rem 0.6rem"
-              @change="guardarCfg"
-            />
-          </div>
-          <div class="set-row">
-            <span class="lbl"><icon name="map-pin" :size="18"></icon> Dirección (lista de precios)</span>
-            <input
-              v-model="cfg.contactoDireccion"
-              type="text"
-              placeholder="Calle y número"
-              autocorrect="on"
-              autocapitalize="sentences"
-              style="width: auto; flex: 1; margin: 0; padding: 0.4rem 0.6rem"
-              @change="guardarCfg"
-            />
-          </div>
-          <div class="set-row">
-            <span class="lbl"><icon name="phone" :size="18"></icon> Teléfonos</span>
-            <input
-              v-model="cfg.contactoTelefonos"
-              type="text"
-              placeholder="58154333 · 56763562"
-              style="width: auto; flex: 1; margin: 0; padding: 0.4rem 0.6rem"
-              @change="guardarCfg"
-            />
-          </div>
-          <div class="set-row">
-            <span class="lbl"><icon name="message-circle" :size="18"></icon> Grupo de WhatsApp</span>
-            <input
-              v-model="cfg.contactoGrupoWa"
-              type="text"
-              placeholder="https://chat.whatsapp.com/..."
-              style="width: auto; flex: 1; margin: 0; padding: 0.4rem 0.6rem"
-              @change="guardarCfg"
-            />
-          </div>
-        </div>
+          <button class="ajustes-menu-row" data-menu="ventas" @click="ui.ajustesSeccion = 'ventas'">
+            <icon name="dollar" :size="20"></icon>
+            <span class="ajustes-menu-txt">
+              <b>Ventas e inventario</b>
+              <small>Calculadora de billetes, escáner de código y stock mínimo</small>
+            </span>
+            <span class="ajustes-menu-flecha">›</span>
+          </button>
 
-        <!-- 2. PANTALLA -->
-        <div v-if="ui.ajustesSeccion === 'pantalla'" data-seccion="pantalla">
-          <div class="set-row">
-            <span class="lbl"><icon name="list" :size="18"></icon> Tamaño de letra</span>
-            <div style="display: flex; align-items: center; gap: 0.4rem">
-              <button
-                class="font-scale-btn"
-                :disabled="cfg.fontScale <= 1"
-                :aria-label="'Reducir tamaño de letra, actual ' + etiquetaEscala + '×'"
-                @click="cambiarEscalaFont(-1)"
-              >
-                A−
-              </button>
-              <button
-                class="font-scale-btn"
-                :disabled="cfg.fontScale >= 2"
-                :aria-label="'Aumentar tamaño de letra, actual ' + etiquetaEscala + '×'"
-                @click="cambiarEscalaFont(1)"
-              >
-                A+
-              </button>
+          <button class="ajustes-menu-row" data-menu="notificaciones" @click="ui.ajustesSeccion = 'notificaciones'">
+            <icon name="alert" :size="20"></icon>
+            <span class="ajustes-menu-txt">
+              <b>Notificaciones y avisos</b>
+              <small>Avisos de stock, arqueo, cierre y respaldo</small>
+            </span>
+            <span class="ajustes-menu-flecha">›</span>
+          </button>
+
+          <button class="ajustes-menu-row" data-menu="acerca" @click="ui.ajustesSeccion = 'acerca'">
+            <icon name="info" :size="20"></icon>
+            <span class="ajustes-menu-txt">
+              <b>Acerca de Tienda Pro</b>
+              <small>Versión, datos y almacenamiento</small>
+            </span>
+            <span class="ajustes-menu-flecha">›</span>
+          </button>
+
+          <div class="ajustes-borrar">
+            <button class="btn bad" data-accion="borrar-todo" @click="backup.borrarTodo()">
+              <icon name="trash" :size="16" color="#fff"></icon> Borrar todos los datos
+            </button>
+            <div style="font-size: 0.75rem; color: var(--mut); margin-top: 0.2rem">
+              Elimina permanentemente productos, ventas, compras, gastos, socios, asientos, pasivos, etc. No se puede
+              deshacer.
             </div>
           </div>
-          <div class="font-preview" :style="{ fontSize: 'calc(0.9rem * ' + Number(cfg.fontScale) + ')' }">
-            Así se ve el texto con este tamaño
-          </div>
-          <div style="font-size: 0.75rem; color: var(--mut); margin-bottom: 0.6rem">
-            Aumenta o reduce el tamaño de todas las letras de la app (1× a 2×).
-          </div>
 
-          <div class="set-row">
-            <span class="lbl"><icon name="sun" :size="18"></icon> Tema</span>
-            <div class="tema-seg">
-              <button :class="{ activo: cfg.tema !== 'dark' }" @click="cambiarTema('light')">Claro</button>
-              <button :class="{ activo: cfg.tema === 'dark' }" @click="cambiarTema('dark')">Oscuro</button>
-            </div>
-          </div>
-          <div style="font-size: 0.75rem; color: var(--mut); margin-bottom: 0.6rem">
-            El botón del encabezado cambia lo mismo.
-          </div>
+          <button class="btn ghost" style="margin-top: 0.8rem" @click="cerrar">Cerrar</button>
+        </template>
 
-          <div class="set-row">
-            <span class="lbl"><icon name="search" :size="18"></icon> Búsqueda global</span>
-            <label class="switch">
+        <!-- ==================== SECCIÓN ABIERTA ==================== -->
+        <template v-else>
+          <button class="link-btn ajustes-volver" @click="ui.ajustesSeccion = null">‹ Volver</button>
+          <DialogTitle as="div" class="modal-title">{{ tituloSeccion }}</DialogTitle>
+
+          <!-- 1. MI TIENDA -->
+          <div v-if="ui.ajustesSeccion === 'tienda'" data-seccion="tienda">
+            <div class="set-row">
+              <label class="lbl" for="aj-nombre"><icon name="store" :size="18"></icon> Nombre de tienda</label>
               <input
-                type="checkbox"
-                :checked="configStore.busquedaGlobalActiva !== false"
-                @change="
-                  cfg.busquedaGlobalActiva = ($event.target as HTMLInputElement).checked;
-                  guardarCfg();
-                "
+                id="aj-nombre"
+                v-model="cfg.nombre"
+                type="text"
+                autocorrect="on"
+                autocapitalize="sentences"
+                style="width: auto; flex: 1; margin: 0; padding: 0.4rem 0.6rem"
+                @change="guardarCfg"
               />
-              <span class="slider"></span>
-            </label>
+            </div>
+            <div class="set-row">
+              <label class="lbl" for="aj-direccion"
+                ><icon name="map-pin" :size="18"></icon> Dirección (lista de precios)</label
+              >
+              <input
+                id="aj-direccion"
+                v-model="cfg.contactoDireccion"
+                type="text"
+                placeholder="Calle y número"
+                autocorrect="on"
+                autocapitalize="sentences"
+                style="width: auto; flex: 1; margin: 0; padding: 0.4rem 0.6rem"
+                @change="guardarCfg"
+              />
+            </div>
+            <div class="set-row">
+              <label class="lbl" for="aj-telefonos"><icon name="phone" :size="18"></icon> Teléfonos</label>
+              <input
+                id="aj-telefonos"
+                v-model="cfg.contactoTelefonos"
+                type="text"
+                placeholder="58154333 · 56763562"
+                style="width: auto; flex: 1; margin: 0; padding: 0.4rem 0.6rem"
+                @change="guardarCfg"
+              />
+            </div>
+            <div class="set-row">
+              <label class="lbl" for="aj-grupo-wa"
+                ><icon name="message-circle" :size="18"></icon> Grupo de WhatsApp</label
+              >
+              <input
+                id="aj-grupo-wa"
+                v-model="cfg.contactoGrupoWa"
+                type="text"
+                placeholder="https://chat.whatsapp.com/..."
+                style="width: auto; flex: 1; margin: 0; padding: 0.4rem 0.6rem"
+                @change="guardarCfg"
+              />
+            </div>
           </div>
-          <div style="font-size: 0.75rem; color: var(--mut); margin-top: 0.2rem; margin-bottom: 0.5rem">
-            Muestra u oculta el buscador global en la barra superior.
-          </div>
-        </div>
 
-        <!-- 3. DATOS Y SEGURIDAD -->
-        <div v-if="ui.ajustesSeccion === 'datos'" data-seccion="datos">
-          <div class="set-row">
-            <span class="lbl"><icon name="lock" :size="18"></icon> PIN operaciones sensibles</span>
-            <label class="switch">
-              <input type="checkbox" v-model="cfg.pinActivo" @change="cambiarPinActivo" />
-              <span class="slider"></span>
-            </label>
+          <!-- 2. PANTALLA -->
+          <div v-if="ui.ajustesSeccion === 'pantalla'" data-seccion="pantalla">
+            <div class="set-row">
+              <span class="lbl"><icon name="list" :size="18"></icon> Tamaño de letra</span>
+              <div style="display: flex; align-items: center; gap: 0.4rem">
+                <button
+                  class="font-scale-btn"
+                  :disabled="cfg.fontScale <= 1"
+                  :aria-label="'Reducir tamaño de letra, actual ' + etiquetaEscala + '×'"
+                  @click="cambiarEscalaFont(-1)"
+                >
+                  A−
+                </button>
+                <button
+                  class="font-scale-btn"
+                  :disabled="cfg.fontScale >= 2"
+                  :aria-label="'Aumentar tamaño de letra, actual ' + etiquetaEscala + '×'"
+                  @click="cambiarEscalaFont(1)"
+                >
+                  A+
+                </button>
+              </div>
+            </div>
+            <div class="font-preview" :style="{ fontSize: 'calc(0.9rem * ' + Number(cfg.fontScale) + ')' }">
+              Así se ve el texto con este tamaño
+            </div>
+            <div style="font-size: 0.75rem; color: var(--mut); margin-bottom: 0.6rem">
+              Aumenta o reduce el tamaño de todas las letras de la app (1× a 2×).
+            </div>
+
+            <div class="set-row">
+              <span class="lbl"><icon name="sun" :size="18"></icon> Tema</span>
+              <div class="tema-seg">
+                <button :class="{ activo: cfg.tema !== 'dark' }" @click="cambiarTema('light')">Claro</button>
+                <button :class="{ activo: cfg.tema === 'dark' }" @click="cambiarTema('dark')">Oscuro</button>
+              </div>
+            </div>
+            <div style="font-size: 0.75rem; color: var(--mut); margin-bottom: 0.6rem">
+              El botón del encabezado cambia lo mismo.
+            </div>
+
+            <div class="set-row">
+              <span class="lbl"><icon name="search" :size="18"></icon> Búsqueda global</span>
+              <label class="switch">
+                <input
+                  type="checkbox"
+                  :checked="configStore.busquedaGlobalActiva !== false"
+                  @change="
+                    cfg.busquedaGlobalActiva = ($event.target as HTMLInputElement).checked;
+                    guardarCfg();
+                  "
+                />
+                <span class="slider"></span>
+              </label>
+            </div>
+            <div style="font-size: 0.75rem; color: var(--mut); margin-top: 0.2rem; margin-bottom: 0.5rem">
+              Muestra u oculta el buscador global en la barra superior.
+            </div>
           </div>
-          <div v-if="cfg.pinActivo" style="margin-top: 0.3rem; margin-bottom: 0.6rem">
-            <!-- Nunca bindear cfg.pin directo: ahí vive el HASH pbkdf2 (83 chars).
+
+          <!-- 3. DATOS Y SEGURIDAD -->
+          <div v-if="ui.ajustesSeccion === 'datos'" data-seccion="datos">
+            <div class="set-row">
+              <span class="lbl"><icon name="lock" :size="18"></icon> PIN operaciones sensibles</span>
+              <label class="switch">
+                <input type="checkbox" v-model="cfg.pinActivo" @change="cambiarPinActivo" />
+                <span class="slider"></span>
+              </label>
+            </div>
+            <div v-if="cfg.pinActivo" style="margin-top: 0.3rem; margin-bottom: 0.6rem">
+              <!-- Nunca bindear cfg.pin directo: ahí vive el HASH pbkdf2 (83 chars).
                  El campo es solo para escribir un PIN NUEVO; vacío = conservar el
                  actual. Antes: el hash colaba al input (maxlength=6 lo hacía
                  ineditable y editarlo a medias corrompía el PIN guardado). -->
-            <input
-              v-model="pinNuevo"
-              type="password"
-              :placeholder="pinGuardado ? 'Nuevo PIN (vacío = sin cambio)' : 'PIN (4 a 6 dígitos)'"
-              maxlength="6"
-              inputmode="numeric"
-              @change="guardarPinNuevo"
-            />
-            <div v-if="pinGuardado" style="font-size: 0.75rem; opacity: 0.65; margin-top: 0.15rem">
-              PIN configurado ✓
+              <label
+                for="aj-pin-nuevo"
+                style="display: block; font-size: 0.88rem; font-weight: 600; color: var(--txt-2); margin-bottom: 0.3rem"
+                >PIN nuevo</label
+              >
+              <input
+                id="aj-pin-nuevo"
+                v-model="pinNuevo"
+                type="password"
+                :placeholder="pinGuardado ? 'Nuevo PIN (vacío = sin cambio)' : 'PIN (4 a 6 dígitos)'"
+                maxlength="6"
+                inputmode="numeric"
+                @change="guardarPinNuevo"
+              />
+              <div v-if="pinGuardado" style="font-size: 0.75rem; opacity: 0.65; margin-top: 0.15rem">
+                PIN configurado ✓
+              </div>
             </div>
-          </div>
 
-          <button
-            class="btn pri"
-            :disabled="backup.exportando || backup.importando"
-            @click="elegirExportar = !elegirExportar"
-          >
-            <icon name="download" :size="16" color="#fff"></icon>
-            {{ backup.exportando ? 'Exportando…' : 'Exportar respaldo' }}
-          </button>
-          <div v-if="elegirExportar" style="display: flex; flex-direction: column; gap: 0.4rem; margin-top: 0.4rem">
             <button
               class="btn pri"
-              style="background: linear-gradient(135deg, #7c3aed 0%, #5b21b6 100%)"
               :disabled="backup.exportando || backup.importando"
-              @click="exportarElegido(true)"
+              @click="elegirExportar = !elegirExportar"
             >
-              <icon name="lock" :size="16" color="#fff"></icon> Cifrado (recomendado)
+              <icon name="download" :size="16" color="#fff"></icon>
+              {{ backup.exportando ? 'Exportando…' : 'Exportar respaldo' }}
             </button>
-            <button
-              class="btn ghost"
-              :disabled="backup.exportando || backup.importando"
-              @click="exportarElegido(false)"
-            >
-              <icon name="download" :size="16" :color="'var(--mut)'"></icon> Sin cifrar
+            <div v-if="elegirExportar" style="display: flex; flex-direction: column; gap: 0.4rem; margin-top: 0.4rem">
+              <button
+                class="btn pri"
+                style="background: linear-gradient(135deg, #7c3aed 0%, #5b21b6 100%)"
+                :disabled="backup.exportando || backup.importando"
+                @click="exportarElegido(true)"
+              >
+                <icon name="lock" :size="16" color="#fff"></icon> Cifrado (recomendado)
+              </button>
+              <button
+                class="btn ghost"
+                :disabled="backup.exportando || backup.importando"
+                @click="exportarElegido(false)"
+              >
+                <icon name="download" :size="16" :color="'var(--mut)'"></icon> Sin cifrar
+              </button>
+            </div>
+            <div style="font-size: 0.75rem; color: var(--mut); margin-top: 0.2rem">
+              El respaldo sin cifrar lo puede leer cualquiera con el archivo. El cifrado pide una contraseña y es el
+              recomendado si el archivo va a salir del teléfono.
+            </div>
+            <button class="btn ghost" @click="backup.triggerImport" :disabled="backup.exportando || backup.importando">
+              <icon name="upload" :size="16" :color="'var(--mut)'"></icon>
+              {{ backup.importando ? 'Importando…' : 'Importar datos' }}
             </button>
-          </div>
-          <div style="font-size: 0.75rem; color: var(--mut); margin-top: 0.2rem">
-            El respaldo sin cifrar lo puede leer cualquiera con el archivo. El cifrado pide una contraseña y es el
-            recomendado si el archivo va a salir del teléfono.
-          </div>
-          <button class="btn ghost" @click="backup.triggerImport" :disabled="backup.exportando || backup.importando">
-            <icon name="upload" :size="16" :color="'var(--mut)'"></icon>
-            {{ backup.importando ? 'Importando…' : 'Importar datos' }}
-          </button>
-          <!-- accept ampliado: los respaldos históricos incluyen .json.gz (carpeta
+            <!-- accept ampliado: los respaldos históricos incluyen .json.gz (carpeta
                de backups automáticos) y .json con gzip por dentro (pre-migración) -->
-          <input
-            type="file"
-            id="impFile"
-            accept=".json,.gz,application/json,application/gzip"
-            style="display: none"
-            @change="backup.onImportFile"
-          />
-
-          <div class="set-row" style="padding-top: 0.6rem; border-top: 1px solid var(--brd); margin-top: 0.6rem">
-            <span class="lbl"><icon name="package" :size="18"></icon> Respaldo automático</span>
-            <button
-              class="btn ghost"
-              style="width: auto; margin: 0; padding: 0.4rem 0.7rem; font-size: 0.75rem"
-              @click="ui.backupPanelAbierto = true"
-            >
-              Ver respaldos
-            </button>
-          </div>
-          <div style="font-size: 0.75rem; color: var(--mut); margin-top: 0.2rem">
-            Último respaldo:
-            {{ backup.ultimoBackup ? fmtFH(backup.ultimoBackup.fecha) : 'ninguno todavía' }}. El respaldo automático se
-            guarda <b>cifrado</b>: con tu PIN cuando lo has introducido en esta sesión, y si no, con una clave guardada
-            solo en este teléfono. Los respaldos viejos sin cifrar se siguen pudiendo restaurar.
-          </div>
-        </div>
-
-        <!-- 4. VENTAS E INVENTARIO -->
-        <div v-if="ui.ajustesSeccion === 'ventas'" data-seccion="ventas">
-          <div class="set-row">
-            <span class="lbl"><icon name="dollar" :size="18"></icon> Calculadora de billetes al cobrar</span>
-            <label class="switch">
-              <input type="checkbox" v-model="cfg.calcBilletesActiva" @change="guardarCfg" />
-              <span class="slider"></span>
-            </label>
-          </div>
-          <div style="font-size: 0.75rem; color: var(--mut); margin-top: 0.2rem; margin-bottom: 0.5rem">
-            Muestra un panel de denominaciones (10, 20, 50...) para contar el efectivo al cobrar.
-          </div>
-
-          <div class="set-row">
-            <span class="lbl"><icon name="receipt" :size="18"></icon> Recibo digital por venta</span>
-            <label class="switch">
-              <input type="checkbox" v-model="cfg.reciboActivo" @change="guardarCfg" />
-              <span class="slider"></span>
-            </label>
-          </div>
-          <div class="set-row">
-            <span class="lbl"><icon name="barcode" :size="18"></icon> Escanear código de barras al vender</span>
-            <label class="switch">
-              <input
-                type="checkbox"
-                v-model="cfg.escanerCodigoActivo"
-                aria-label="Escanear código de barras al vender"
-                @change="guardarCfg"
-              />
-              <span class="slider"></span>
-            </label>
-          </div>
-          <div style="font-size: 0.75rem; color: var(--mut); margin-top: 0.2rem; margin-bottom: 0.5rem">
-            Al terminar una venta, ofrece un recibo con los productos, el total, el método de pago y el vuelto, para
-            compartirlo por WhatsApp o guardarlo en PDF. Viene apagado por defecto.
-          </div>
-          <div style="font-size: 0.75rem; color: var(--mut); margin-top: 0.2rem; margin-bottom: 0.5rem">
-            Muestra el botón <b>Escanear código</b> en Ventas: apunta la cámara al código de barras del producto
-            (EAN-13, UPC o Code128) y entra directo al carrito. Viene apagado por defecto; cada producto necesita su
-            código guardado (Inventario → Editar producto → Código de barras).
-          </div>
-
-          <div class="set-row">
-            <span class="lbl">Stock mínimo por defecto</span>
             <input
-              v-model.number="cfg.stockMinDefault"
-              type="number"
-              inputmode="numeric"
-              min="0"
-              style="width: 5rem; margin: 0; padding: 0.3rem 0.5rem"
-              @change="guardarCfg"
+              type="file"
+              id="impFile"
+              accept=".json,.gz,application/json,application/gzip"
+              style="display: none"
+              @change="backup.onImportFile"
             />
-          </div>
-          <div style="font-size: 0.75rem; color: var(--mut); margin-top: 0.2rem; margin-bottom: 0.5rem">
-            El número que se pone solo al crear un producto nuevo.
-          </div>
-        </div>
 
-        <!-- 5. NOTIFICACIONES Y AVISOS -->
-        <div v-if="ui.ajustesSeccion === 'notificaciones'" data-seccion="notificaciones">
-          <div
-            v-if="!soportaNotif"
-            class="info-box"
-            style="background: rgb(220 38 38 / 10%); color: var(--bad); border-color: var(--bad); font-size: 0.75rem"
-          >
-            Este dispositivo no soporta notificaciones del sistema. En iPhone necesitas instalar la app como PWA
-            (Compartir > Agregar a pantalla de inicio).
+            <div class="set-row" style="padding-top: 0.6rem; border-top: 1px solid var(--brd); margin-top: 0.6rem">
+              <span class="lbl"><icon name="package" :size="18"></icon> Respaldo automático</span>
+              <button
+                class="btn ghost"
+                style="width: auto; margin: 0; padding: 0.4rem 0.7rem; font-size: 0.75rem"
+                @click="ui.backupPanelAbierto = true"
+              >
+                Ver respaldos
+              </button>
+            </div>
+            <div style="font-size: 0.75rem; color: var(--mut); margin-top: 0.2rem">
+              Último respaldo:
+              {{ backup.ultimoBackup ? fmtFH(backup.ultimoBackup.fecha) : 'ninguno todavía' }}. El respaldo automático
+              se guarda <b>cifrado</b>: con tu PIN cuando lo has introducido en esta sesión, y si no, con una clave
+              guardada solo en este teléfono. Los respaldos viejos sin cifrar se siguen pudiendo restaurar.
+            </div>
           </div>
-          <div class="set-row" v-if="soportaNotif">
-            <span class="lbl"><icon name="alert" :size="18"></icon> Activar notificaciones</span>
-            <label class="switch">
-              <input
-                type="checkbox"
-                :checked="cfg.notifActivo"
-                @change="cfg.notifActivo ? desactivarNotif() : pedirPermisoNotif()"
-              />
-              <span class="slider"></span>
-            </label>
-          </div>
-          <div class="set-row">
-            <span class="lbl"><icon name="calendar" :size="18"></icon> Hora de arqueo</span>
-            <input
-              v-model="cfg.horaArqueo"
-              type="time"
-              style="width: auto; margin: 0; padding: 0.3rem 0.5rem"
-              @change="guardarCfg"
-            />
-          </div>
-          <button class="btn ghost" style="margin-top: 0.3rem; font-size: 0.78rem" @click="probarNotif">
-            Probar notificación
-          </button>
 
-          <div
-            class="set-row"
-            style="cursor: pointer; padding-top: 0.6rem; border-top: 1px solid var(--brd); margin-top: 0.6rem"
-            @click="ui.umbralesAbierto = !ui.umbralesAbierto"
-          >
-            <span class="lbl"><icon name="alert" :size="18"></icon> Cuándo avisarme</span>
-            <icon
-              name="chevron"
-              :size="14"
-              :color="'var(--mut)'"
-              :style="ui.umbralesAbierto ? 'transform:rotate(180deg)' : ''"
-            ></icon>
-          </div>
-          <div v-if="ui.umbralesAbierto">
+          <!-- 4. VENTAS E INVENTARIO -->
+          <div v-if="ui.ajustesSeccion === 'ventas'" data-seccion="ventas">
             <div class="set-row">
-              <span class="lbl">Cierre pendiente</span>
+              <span class="lbl"><icon name="dollar" :size="18"></icon> Calculadora de billetes al cobrar</span>
+              <label class="switch">
+                <input type="checkbox" v-model="cfg.calcBilletesActiva" @change="guardarCfg" />
+                <span class="slider"></span>
+              </label>
+            </div>
+            <div style="font-size: 0.75rem; color: var(--mut); margin-top: 0.2rem; margin-bottom: 0.5rem">
+              Muestra un panel de denominaciones (10, 20, 50...) para contar el efectivo al cobrar.
+            </div>
+
+            <div class="set-row">
+              <span class="lbl"><icon name="receipt" :size="18"></icon> Recibo digital por venta</span>
+              <label class="switch">
+                <input type="checkbox" v-model="cfg.reciboActivo" @change="guardarCfg" />
+                <span class="slider"></span>
+              </label>
+            </div>
+            <div class="set-row">
+              <span class="lbl"><icon name="barcode" :size="18"></icon> Escanear código de barras al vender</span>
+              <label class="switch">
+                <input
+                  type="checkbox"
+                  v-model="cfg.escanerCodigoActivo"
+                  aria-label="Escanear código de barras al vender"
+                  @change="guardarCfg"
+                />
+                <span class="slider"></span>
+              </label>
+            </div>
+            <div style="font-size: 0.75rem; color: var(--mut); margin-top: 0.2rem; margin-bottom: 0.5rem">
+              Al terminar una venta, ofrece un recibo con los productos, el total, el método de pago y el vuelto, para
+              compartirlo por WhatsApp o guardarlo en PDF. Viene apagado por defecto.
+            </div>
+            <div style="font-size: 0.75rem; color: var(--mut); margin-top: 0.2rem; margin-bottom: 0.5rem">
+              Muestra el botón <b>Escanear código</b> en Ventas: apunta la cámara al código de barras del producto
+              (EAN-13, UPC o Code128) y entra directo al carrito. Viene apagado por defecto; cada producto necesita su
+              código guardado (Inventario → Editar producto → Código de barras).
+            </div>
+
+            <div class="set-row">
+              <label class="lbl" for="aj-stock-min">Stock mínimo por defecto</label>
               <input
-                v-model.number="cfg.umbralDiasCierre"
+                id="aj-stock-min"
+                v-model.number="cfg.stockMinDefault"
                 type="number"
                 inputmode="numeric"
-                min="1"
-                style="width: 5rem; margin: 0; padding: 0.3rem 0.5rem"
-                @change="guardarCfg"
-              />
-            </div>
-            <div class="aviso-ayuda">Avisar si un período lleva más de {{ cfg.umbralDiasCierre }} días sin cerrar.</div>
-            <div class="set-row">
-              <span class="lbl">Mermas por semana</span>
-              <input
-                v-model.number="cfg.umbralMermasSemana"
-                type="number"
-                inputmode="numeric"
-                min="1"
-                style="width: 5rem; margin: 0; padding: 0.3rem 0.5rem"
-                @change="guardarCfg"
-              />
-            </div>
-            <div class="aviso-ayuda">Avisar si hay más de {{ cfg.umbralMermasSemana }} mermas en una semana.</div>
-            <div class="set-row">
-              <span class="lbl">Faltantes por mes</span>
-              <input
-                v-model.number="cfg.umbralFaltantesMes"
-                type="number"
-                inputmode="numeric"
-                min="1"
-                style="width: 5rem; margin: 0; padding: 0.3rem 0.5rem"
-                @change="guardarCfg"
-              />
-            </div>
-            <div class="aviso-ayuda">Avisar si hay más de {{ cfg.umbralFaltantesMes }} faltantes en un mes.</div>
-            <div class="set-row">
-              <span class="lbl">Sobrantes por mes</span>
-              <input
-                v-model.number="cfg.umbralSobrantesMes"
-                type="number"
-                inputmode="numeric"
-                min="1"
-                style="width: 5rem; margin: 0; padding: 0.3rem 0.5rem"
-                @change="guardarCfg"
-              />
-            </div>
-            <div class="aviso-ayuda">Avisar si hay más de {{ cfg.umbralSobrantesMes }} sobrantes en un mes.</div>
-            <div class="set-row">
-              <span class="lbl">Días sin respaldo</span>
-              <input
-                v-model.number="cfg.umbralBackupDias"
-                type="number"
-                inputmode="numeric"
-                min="1"
-                style="width: 5rem; margin: 0; padding: 0.3rem 0.5rem"
-                @change="guardarCfg"
-              />
-            </div>
-            <div class="aviso-ayuda">Avisar si llevas más de {{ cfg.umbralBackupDias }} días sin respaldo.</div>
-            <div class="set-row">
-              <span class="lbl">Días sin movimiento</span>
-              <input
-                v-model.number="cfg.umbralSinMovimientoDias"
-                type="number"
-                inputmode="numeric"
-                min="7"
-                style="width: 5rem; margin: 0; padding: 0.3rem 0.5rem"
-                @change="guardarCfg"
-              />
-            </div>
-            <div class="aviso-ayuda">
-              Avisar por productos que llevan más de {{ cfg.umbralSinMovimientoDias }} días sin venderse.
-            </div>
-            <div class="set-row">
-              <span class="lbl">Descuento que avisa</span>
-              <input
-                v-model.number="cfg.umbralDescuentoPct"
-                type="number"
-                inputmode="decimal"
                 min="0"
-                max="100"
                 style="width: 5rem; margin: 0; padding: 0.3rem 0.5rem"
                 @change="guardarCfg"
               />
             </div>
-            <div class="aviso-ayuda">
-              Avisar si en una venta el descuento pasa de {{ cfg.umbralDescuentoPct }} %. La app no bloquea el
-              descuento, solo avisa.
+            <div style="font-size: 0.75rem; color: var(--mut); margin-top: 0.2rem; margin-bottom: 0.5rem">
+              El número que se pone solo al crear un producto nuevo.
             </div>
-          </div>
-        </div>
-
-        <!-- 6. ACERCA DE TIENDA PRO -->
-        <div v-if="ui.ajustesSeccion === 'acerca'" data-seccion="acerca">
-          <div style="font-size: 0.78rem; color: var(--mut); margin-bottom: 0.6rem">
-            Versión 6.0 · Datos locales<br />
-            {{ productosStore.productos.length }} productos · {{ ventasStore.ventas.length }} ventas ·
-            {{ comprasStore.compras.length }} compras
           </div>
 
-          <div class="set-row" style="padding-top: 0.6rem; border-top: 1px solid var(--brd); margin-top: 0.6rem">
-            <span class="lbl"><icon name="package" :size="18"></icon> Almacenamiento local</span>
-          </div>
-          <div
-            style="
-              background: var(--bg);
-              border-radius: var(--r-sm);
-              padding: 0.7rem;
-              margin-bottom: 0.6rem;
-              font-size: 0.78rem;
-            "
-          >
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.3rem">
-              <span style="color: var(--mut); font-weight: 700">Uso de disco</span>
-              <span :class="'storage-badge ' + storageClase">
-                {{ fmtBytes(storageInfo.uso) }} / {{ fmtBytes(storageInfo.cuota) }}
-              </span>
-            </div>
-            <div class="storage-bar">
-              <div
-                class="storage-bar-fill"
-                :class="storageClase"
-                :style="{ width: Math.min(storageInfo.porcentaje, 100) + '%' }"
-              ></div>
-            </div>
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 0.35rem">
-              <span style="color: var(--mut); font-size: 0.75rem"> {{ storageInfo.porcentaje }}% usado </span>
-              <span :class="'storage-badge ' + (storagePersistente ? 'ok' : 'warn')">
-                {{ storagePersistente ? '✓ Persistente' : '⚠ Best-effort' }}
-              </span>
-            </div>
-            <div style="font-size: 0.75rem; color: var(--mut); margin-top: 0.5rem; line-height: 1.5">
-              <span v-if="esNativoApp">
-                Almacenamiento persistente por defecto. Android no borra los datos de apps instaladas.
-              </span>
-              <span v-else-if="storagePersistente">
-                El navegador no borrara tus datos automaticamente. La sincronización en la nube y el backup local siguen
-                siendo tu red de seguridad.
-              </span>
-              <span v-else>
-                ⚠ El navegador puede borrar los datos si el dispositivo se queda sin espacio o no abres la app por mucho
-                tiempo. <b>Activa la sincronización en la nube</b> para tener un respaldo fuera del dispositivo.
-              </span>
-            </div>
-            <button
-              v-if="!esNativoApp && !storagePersistente"
-              class="btn ghost"
-              style="width: auto; margin: 0.5rem 0 0; padding: 0.4rem 0.8rem; font-size: 0.75rem"
-              @click="pedirPersistenciaStorage"
+          <!-- 5. NOTIFICACIONES Y AVISOS -->
+          <div v-if="ui.ajustesSeccion === 'notificaciones'" data-seccion="notificaciones">
+            <div
+              v-if="!soportaNotif"
+              class="info-box"
+              style="
+                background: rgb(220 38 38 / 10%);
+                color: var(--bad-txt);
+                border-color: var(--bad);
+                font-size: 0.75rem;
+              "
             >
-              <icon name="lock" :size="12" :color="'var(--mut)'"></icon> Solicitar almacenamiento persistente
+              Este dispositivo no soporta notificaciones del sistema. En iPhone necesitas instalar la app como PWA
+              (Compartir > Agregar a pantalla de inicio).
+            </div>
+            <div class="set-row" v-if="soportaNotif">
+              <span class="lbl"><icon name="alert" :size="18"></icon> Activar notificaciones</span>
+              <label class="switch">
+                <input
+                  type="checkbox"
+                  :checked="cfg.notifActivo"
+                  @change="cfg.notifActivo ? desactivarNotif() : pedirPermisoNotif()"
+                />
+                <span class="slider"></span>
+              </label>
+            </div>
+            <div class="set-row">
+              <label class="lbl" for="aj-hora-arqueo"><icon name="calendar" :size="18"></icon> Hora de arqueo</label>
+              <input
+                id="aj-hora-arqueo"
+                v-model="cfg.horaArqueo"
+                type="time"
+                style="width: auto; margin: 0; padding: 0.3rem 0.5rem"
+                @change="guardarCfg"
+              />
+            </div>
+            <button class="btn ghost" style="margin-top: 0.3rem; font-size: 0.78rem" @click="probarNotif">
+              Probar notificación
             </button>
-          </div>
 
-          <div class="set-row">
-            <span class="lbl"><icon name="file" :size="18"></icon> Actualizaciones de la app</span>
-            <button
-              class="btn ghost"
-              style="width: auto; margin: 0; padding: 0.4rem 0.7rem; font-size: 0.75rem"
-              @click="ui.statusPanelAbierto = true"
+            <div
+              class="set-row"
+              style="cursor: pointer; padding-top: 0.6rem; border-top: 1px solid var(--brd); margin-top: 0.6rem"
+              @click="ui.umbralesAbierto = !ui.umbralesAbierto"
             >
-              Abrir
-            </button>
+              <span class="lbl"><icon name="alert" :size="18"></icon> Cuándo avisarme</span>
+              <icon
+                name="chevron"
+                :size="14"
+                :color="'var(--mut)'"
+                :style="ui.umbralesAbierto ? 'transform:rotate(180deg)' : ''"
+              ></icon>
+            </div>
+            <div v-if="ui.umbralesAbierto">
+              <div class="set-row">
+                <label class="lbl" for="aj-umbral-cierre">Cierre pendiente</label>
+                <input
+                  id="aj-umbral-cierre"
+                  v-model.number="cfg.umbralDiasCierre"
+                  type="number"
+                  inputmode="numeric"
+                  min="1"
+                  style="width: 5rem; margin: 0; padding: 0.3rem 0.5rem"
+                  @change="guardarCfg"
+                />
+              </div>
+              <div class="aviso-ayuda">
+                Avisar si un período lleva más de {{ cfg.umbralDiasCierre }} días sin cerrar.
+              </div>
+              <div class="set-row">
+                <label class="lbl" for="aj-umbral-mermas">Mermas por semana</label>
+                <input
+                  id="aj-umbral-mermas"
+                  v-model.number="cfg.umbralMermasSemana"
+                  type="number"
+                  inputmode="numeric"
+                  min="1"
+                  style="width: 5rem; margin: 0; padding: 0.3rem 0.5rem"
+                  @change="guardarCfg"
+                />
+              </div>
+              <div class="aviso-ayuda">Avisar si hay más de {{ cfg.umbralMermasSemana }} mermas en una semana.</div>
+              <div class="set-row">
+                <label class="lbl" for="aj-umbral-faltantes">Faltantes por mes</label>
+                <input
+                  id="aj-umbral-faltantes"
+                  v-model.number="cfg.umbralFaltantesMes"
+                  type="number"
+                  inputmode="numeric"
+                  min="1"
+                  style="width: 5rem; margin: 0; padding: 0.3rem 0.5rem"
+                  @change="guardarCfg"
+                />
+              </div>
+              <div class="aviso-ayuda">Avisar si hay más de {{ cfg.umbralFaltantesMes }} faltantes en un mes.</div>
+              <div class="set-row">
+                <label class="lbl" for="aj-umbral-sobrantes">Sobrantes por mes</label>
+                <input
+                  id="aj-umbral-sobrantes"
+                  v-model.number="cfg.umbralSobrantesMes"
+                  type="number"
+                  inputmode="numeric"
+                  min="1"
+                  style="width: 5rem; margin: 0; padding: 0.3rem 0.5rem"
+                  @change="guardarCfg"
+                />
+              </div>
+              <div class="aviso-ayuda">Avisar si hay más de {{ cfg.umbralSobrantesMes }} sobrantes en un mes.</div>
+              <div class="set-row">
+                <label class="lbl" for="aj-umbral-backup">Días sin respaldo</label>
+                <input
+                  id="aj-umbral-backup"
+                  v-model.number="cfg.umbralBackupDias"
+                  type="number"
+                  inputmode="numeric"
+                  min="1"
+                  style="width: 5rem; margin: 0; padding: 0.3rem 0.5rem"
+                  @change="guardarCfg"
+                />
+              </div>
+              <div class="aviso-ayuda">Avisar si llevas más de {{ cfg.umbralBackupDias }} días sin respaldo.</div>
+              <div class="set-row">
+                <label class="lbl" for="aj-umbral-sin-mov">Días sin movimiento</label>
+                <input
+                  id="aj-umbral-sin-mov"
+                  v-model.number="cfg.umbralSinMovimientoDias"
+                  type="number"
+                  inputmode="numeric"
+                  min="7"
+                  style="width: 5rem; margin: 0; padding: 0.3rem 0.5rem"
+                  @change="guardarCfg"
+                />
+              </div>
+              <div class="aviso-ayuda">
+                Avisar por productos que llevan más de {{ cfg.umbralSinMovimientoDias }} días sin venderse.
+              </div>
+              <div class="set-row">
+                <label class="lbl" for="aj-umbral-descuento">Descuento que avisa</label>
+                <input
+                  id="aj-umbral-descuento"
+                  v-model.number="cfg.umbralDescuentoPct"
+                  type="number"
+                  inputmode="decimal"
+                  min="0"
+                  max="100"
+                  style="width: 5rem; margin: 0; padding: 0.3rem 0.5rem"
+                  @change="guardarCfg"
+                />
+              </div>
+              <div class="aviso-ayuda">
+                Avisar si en una venta el descuento pasa de {{ cfg.umbralDescuentoPct }} %. La app no bloquea el
+                descuento, solo avisa.
+              </div>
+            </div>
           </div>
 
-          <!-- W-P6: instalar la app (solo cuando el navegador ofrece el
+          <!-- 6. ACERCA DE TIENDA PRO -->
+          <div v-if="ui.ajustesSeccion === 'acerca'" data-seccion="acerca">
+            <div style="font-size: 0.78rem; color: var(--mut); margin-bottom: 0.6rem">
+              Versión 6.0 · Datos locales<br />
+              {{ productosStore.productos.length }} productos · {{ ventasStore.ventas.length }} ventas ·
+              {{ comprasStore.compras.length }} compras
+            </div>
+
+            <div class="set-row" style="padding-top: 0.6rem; border-top: 1px solid var(--brd); margin-top: 0.6rem">
+              <span class="lbl"><icon name="package" :size="18"></icon> Almacenamiento local</span>
+            </div>
+            <div
+              style="
+                background: var(--bg);
+                border-radius: var(--r-sm);
+                padding: 0.7rem;
+                margin-bottom: 0.6rem;
+                font-size: 0.78rem;
+              "
+            >
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.3rem">
+                <span style="color: var(--mut); font-weight: 700">Uso de disco</span>
+                <span :class="'storage-badge ' + storageClase">
+                  {{ fmtBytes(storageInfo.uso) }} / {{ fmtBytes(storageInfo.cuota) }}
+                </span>
+              </div>
+              <div class="storage-bar">
+                <div
+                  class="storage-bar-fill"
+                  :class="storageClase"
+                  :style="{ width: Math.min(storageInfo.porcentaje, 100) + '%' }"
+                ></div>
+              </div>
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 0.35rem">
+                <span style="color: var(--mut); font-size: 0.75rem"> {{ storageInfo.porcentaje }}% usado </span>
+                <span :class="'storage-badge ' + (storagePersistente ? 'ok' : 'warn')">
+                  {{ storagePersistente ? '✓ Persistente' : '⚠ Best-effort' }}
+                </span>
+              </div>
+              <div style="font-size: 0.75rem; color: var(--mut); margin-top: 0.5rem; line-height: 1.5">
+                <span v-if="esNativoApp">
+                  Almacenamiento persistente por defecto. Android no borra los datos de apps instaladas.
+                </span>
+                <span v-else-if="storagePersistente">
+                  El navegador no borrara tus datos automaticamente. La sincronización en la nube y el backup local
+                  siguen siendo tu red de seguridad.
+                </span>
+                <span v-else>
+                  ⚠ El navegador puede borrar los datos si el dispositivo se queda sin espacio o no abres la app por
+                  mucho tiempo. <b>Activa la sincronización en la nube</b> para tener un respaldo fuera del dispositivo.
+                </span>
+              </div>
+              <button
+                v-if="!esNativoApp && !storagePersistente"
+                class="btn ghost"
+                style="width: auto; margin: 0.5rem 0 0; padding: 0.4rem 0.8rem; font-size: 0.75rem"
+                @click="pedirPersistenciaStorage"
+              >
+                <icon name="lock" :size="12" :color="'var(--mut)'"></icon> Solicitar almacenamiento persistente
+              </button>
+            </div>
+
+            <div class="set-row">
+              <span class="lbl"><icon name="file" :size="18"></icon> Actualizaciones de la app</span>
+              <button
+                class="btn ghost"
+                style="width: auto; margin: 0; padding: 0.4rem 0.7rem; font-size: 0.75rem"
+                @click="ui.statusPanelAbierto = true"
+              >
+                Abrir
+              </button>
+            </div>
+
+            <!-- W-P6: instalar la app (solo cuando el navegador ofrece el
                prompt; en la app nativa o ya instalada no hay nada que hacer). -->
-          <div v-if="puedeInstalar && !correInstalada()" class="set-row">
-            <span class="lbl"><icon name="download" :size="18"></icon> Instalar app</span>
-            <button
-              class="btn ghost"
-              style="width: auto; margin: 0; padding: 0.4rem 0.7rem; font-size: 0.75rem"
-              @click="instalar"
-            >
-              Instalar
-            </button>
+            <div v-if="puedeInstalar && !correInstalada()" class="set-row">
+              <span class="lbl"><icon name="download" :size="18"></icon> Instalar app</span>
+              <button
+                class="btn ghost"
+                style="width: auto; margin: 0; padding: 0.4rem 0.7rem; font-size: 0.75rem"
+                @click="instalar"
+              >
+                Instalar
+              </button>
+            </div>
+            <div style="font-size: 0.75rem; color: var(--mut); margin-top: 0.2rem">
+              Último cambio y workflows de GitHub.
+            </div>
           </div>
-          <div style="font-size: 0.75rem; color: var(--mut); margin-top: 0.2rem">
-            Último cambio y workflows de GitHub.
-          </div>
-        </div>
-      </template>
-    </div>
-  </div>
+        </template>
+      </DialogContent>
+    </DialogPortal>
+  </DialogRoot>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, watch, onMounted } from 'vue';
+import { DialogRoot, DialogPortal, DialogOverlay, DialogContent, DialogTitle } from 'reka-ui';
 import { Capacitor } from '@capacitor/core';
 import { fmtFH } from '../utils/formato';
 import { useConfigStore } from '../stores/useConfigStore';
@@ -638,6 +674,11 @@ function cerrar() {
   ui.ajustesSeccion = null;
   elegirExportar.value = false;
   ui.ajustesAbierto = false;
+}
+
+/** A-E3: reka-ui cierra con Escape/click fuera -> lo tratamos como cerrar. */
+function onOpenChange(open: boolean) {
+  if (!open) cerrar();
 }
 
 /** W-P6: muestra el diálogo de instalación del navegador. */

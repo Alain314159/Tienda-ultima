@@ -15,7 +15,7 @@
         </div>
 
         <div v-if="ghError" class="info-box" style="background: rgb(239 68 68 / 10%); border-color: var(--bad)">
-          <b class="texto-08" style="color: var(--bad)">Error: {{ ghError }}</b>
+          <b class="texto-08" style="color: var(--bad-txt)">Error: {{ ghError }}</b>
         </div>
 
         <div v-else>
@@ -210,17 +210,17 @@ function labelDeRun(r: GhWorkflowRun) {
 
 .status-ok {
   background: rgb(34 197 94 / 15%);
-  color: var(--ok);
+  color: var(--ok-txt);
 }
 
 .status-bad {
   background: rgb(239 68 68 / 15%);
-  color: var(--bad);
+  color: var(--bad-txt);
 }
 
 .status-run {
   background: rgb(245 158 11 / 15%);
-  color: var(--warn);
+  color: var(--warn-txt);
 }
 
 .status-warn {

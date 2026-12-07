@@ -3,7 +3,7 @@
  * y proceso transaccional de la venta (FIFO + lotes).
  * Instanciado por VentasView.
  */
-import { ref, reactive, watch } from 'vue';
+import { ref, reactive, watch, nextTick } from 'vue';
 import { n, m } from '../utils/numero';
 import { fmt } from '../utils/formato';
 import { mensajeErrorClaro } from '../utils/errorClaro';
@@ -111,14 +111,31 @@ export function useCobro() {
       ui.cobroConDatos = cobroModal.recibido.trim() !== '' || cobroModal.totalContado > 0;
     }
   );
+  /** A-E3: elemento que tenia el foco al abrir el cobro (el boton
+   *  Cobrar): al cerrar se le devuelve el foco, para no dejarlo en el
+   *  body. Se guarda al entrar a iniciarCobro (antes de que un posible
+   *  dialogo de confirmacion por venta con perdida tome el foco). */
+  let disparadorCobro: HTMLElement | null = null;
   watch(
     () => ui.cobroAbierto,
     (abierto) => {
-      if (!abierto) ui.cobroConDatos = false;
+      if (!abierto) {
+        ui.cobroConDatos = false;
+        const el = disparadorCobro;
+        disparadorCobro = null;
+        // Sin retorno si otro dialogo tomo el relevo (recibo tras la
+        // venta, confirmacion o prompt): su propia gestion de foco manda.
+        if (el && el.isConnected && !ui.reciboAbierto && !ui.confirm.activo && !ui.prompt.activo) {
+          void nextTick(() => {
+            if (!ui.reciboAbierto && !ui.confirm.activo && !ui.prompt.activo && el.isConnected) el.focus();
+          });
+        }
+      }
     }
   );
 
   function iniciarCobro() {
+    disparadorCobro = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const inv = ventasStore.carrito.filter((it) => n(it.cant) <= 0);
     if (inv.length) return toastMsg('Todas las cantidades deben ser > 0', TOAST.BAD);
 

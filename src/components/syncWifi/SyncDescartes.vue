@@ -66,7 +66,7 @@ async function restaurar(d: Descarte): Promise<void> {
 }
 
 .sync-aviso {
-  color: var(--bad);
+  color: var(--bad-txt);
 }
 
 .sync-descarte {
