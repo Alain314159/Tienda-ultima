@@ -4,11 +4,25 @@
  */
 import { n } from '../utils/numero';
 import { fmt, fmtCant, fmtFecha } from '../utils/formato';
+import { urlWhatsApp } from '../utils/whatsapp';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
 import { useUIStore } from '../stores/useUIStore';
 import { useConfigStore } from '../stores/useConfigStore';
 import { useProductosStore } from '../stores/useProductosStore';
+
+/**
+ * ¿El error es una cancelación del usuario en el diálogo de compartir?
+ * Cancelar NO es un fallo: no se avisa nada y NO se sigue al fallback
+ * (abrir wa.me tras cancelar sería compartir algo que el jefe no quiso).
+ */
+function esCancelacionCompartir(e: unknown): boolean {
+  if (e instanceof Error) {
+    if (e.name === 'AbortError') return true;
+    if (/cancel/i.test(e.message)) return true;
+  }
+  return false;
+}
 
 export function useCompartir() {
   const ui = useUIStore();
@@ -126,5 +140,49 @@ export function useCompartir() {
     }
   }
 
-  return { compartirExistencia, generarTextoPrecios, compartirPrecios, copiarPrecios };
+  /**
+   * Comparte un texto por WhatsApp (falta #2 del segundo informe de
+   * mercado: recordatorios de fiados; también la usa el recibo de
+   * abono). NADA de envío automático: se abre el compartir y el jefe
+   * elige WhatsApp y toca enviar.
+   *
+   * Orden de vías (la primera que funcione gana):
+   * 1. `Share` de Capacitor (plugin oficial, MIT): en el APK abre el
+   *    selector del sistema; en web usa navigator.share.
+   * 2. `navigator.share` directo (web con soporte).
+   * 3. Enlace wa.me con el texto codificado (con el teléfono si lo hay:
+   *    abre el chat de ese contacto; sin teléfono abre el selector).
+   * Funciona offline: el mensaje se envía cuando WhatsApp tenga internet.
+   * Cancelar el diálogo no es un error y no sigue al fallback.
+   *
+   * @returns 'share' si se abrió el compartir, 'wa' si se abrió wa.me.
+   */
+  async function compartirPorWhatsApp(texto: string, telefono?: string): Promise<'share' | 'wa'> {
+    // 1. Share de Capacitor (carga perezosa: el plugin solo se trae
+    // cuando se comparte, no en cada arranque).
+    try {
+      const { Share } = await import('@capacitor/share');
+      await Share.share({ title: 'Tienda Pro', text: texto, dialogTitle: 'Compartir por WhatsApp' });
+      toastMsg('Compartido');
+      return 'share';
+    } catch (e) {
+      if (esCancelacionCompartir(e)) return 'share';
+      // Sin Share (p. ej. web sin soporte): seguir al fallback.
+    }
+    // 2. navigator.share directo.
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: 'Tienda Pro', text: texto });
+        toastMsg('Compartido');
+        return 'share';
+      }
+    } catch (e) {
+      if (esCancelacionCompartir(e)) return 'share';
+    }
+    // 3. wa.me con el texto codificado.
+    window.open(urlWhatsApp(texto, telefono), '_blank');
+    return 'wa';
+  }
+
+  return { compartirExistencia, generarTextoPrecios, compartirPrecios, copiarPrecios, compartirPorWhatsApp };
 }
