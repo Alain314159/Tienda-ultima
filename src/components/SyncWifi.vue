@@ -738,7 +738,7 @@ onBeforeUnmount(() => {
 }
 
 .sync-aviso {
-  color: var(--bad);
+  color: var(--bad-txt);
 }
 
 .sync-lista {

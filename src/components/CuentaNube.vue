@@ -377,7 +377,7 @@ onBeforeUnmount(() => {
 }
 
 .nube-aviso {
-  color: var(--bad);
+  color: var(--bad-txt);
 }
 
 .nube-boton {

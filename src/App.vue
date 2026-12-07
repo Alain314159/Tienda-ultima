@@ -22,7 +22,7 @@
       style="background: rgb(239 68 68 / 15%); border: 1px solid var(--bad)"
     >
       <div style="flex: 1">
-        <b style="color: var(--bad)">⚠ Tus datos parecen haberse perdido</b><br />
+        <b style="color: var(--bad-txt)">⚠ Tus datos parecen haberse perdido</b><br />
         <span style="font-size: 0.75rem"
           >La app esta configurada pero la base de datos esta vacia. Restaura desde un backup.</span
         >

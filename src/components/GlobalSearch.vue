@@ -11,7 +11,7 @@
         autocorrect="on"
         autocapitalize="sentences"
       />
-      <div v-if="avisoBusqueda" class="det" style="color: var(--bad); font-size: 0.78rem; padding: 0.4rem">
+      <div v-if="avisoBusqueda" class="det" style="color: var(--bad-txt); font-size: 0.78rem; padding: 0.4rem">
         {{ avisoBusqueda }}
       </div>
       <div v-if="!q" class="det" style="text-align: center; color: var(--mut); font-size: 0.78rem; padding: 0.4rem">

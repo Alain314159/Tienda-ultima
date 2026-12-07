@@ -14,7 +14,7 @@
             padding: 0.6rem;
             margin: 0.5rem 0;
             font-size: 0.78rem;
-            color: var(--warn-d);
+            color: var(--warn-txt);
           "
         >
           <icon name="alert" :size="18"></icon> Otra pestaña de Tienda Pro esta abierta. Cierrala para evitar conflictos
@@ -96,8 +96,9 @@
         <!-- 1. MI TIENDA -->
         <div v-if="ui.ajustesSeccion === 'tienda'" data-seccion="tienda">
           <div class="set-row">
-            <span class="lbl"><icon name="store" :size="18"></icon> Nombre de tienda</span>
+            <label class="lbl" for="aj-nombre"><icon name="store" :size="18"></icon> Nombre de tienda</label>
             <input
+              id="aj-nombre"
               v-model="cfg.nombre"
               type="text"
               autocorrect="on"
@@ -107,8 +108,9 @@
             />
           </div>
           <div class="set-row">
-            <span class="lbl"><icon name="map-pin" :size="18"></icon> Dirección (lista de precios)</span>
+            <label class="lbl" for="aj-direccion"><icon name="map-pin" :size="18"></icon> Dirección (lista de precios)</label>
             <input
+              id="aj-direccion"
               v-model="cfg.contactoDireccion"
               type="text"
               placeholder="Calle y número"
@@ -119,8 +121,9 @@
             />
           </div>
           <div class="set-row">
-            <span class="lbl"><icon name="phone" :size="18"></icon> Teléfonos</span>
+            <label class="lbl" for="aj-telefonos"><icon name="phone" :size="18"></icon> Teléfonos</label>
             <input
+              id="aj-telefonos"
               v-model="cfg.contactoTelefonos"
               type="text"
               placeholder="58154333 · 56763562"
@@ -129,8 +132,9 @@
             />
           </div>
           <div class="set-row">
-            <span class="lbl"><icon name="message-circle" :size="18"></icon> Grupo de WhatsApp</span>
+            <label class="lbl" for="aj-grupo-wa"><icon name="message-circle" :size="18"></icon> Grupo de WhatsApp</label>
             <input
+              id="aj-grupo-wa"
               v-model="cfg.contactoGrupoWa"
               type="text"
               placeholder="https://chat.whatsapp.com/..."
@@ -214,7 +218,13 @@
                  El campo es solo para escribir un PIN NUEVO; vacío = conservar el
                  actual. Antes: el hash colaba al input (maxlength=6 lo hacía
                  ineditable y editarlo a medias corrompía el PIN guardado). -->
+            <label
+              for="aj-pin-nuevo"
+              style="display: block; font-size: 0.88rem; font-weight: 600; color: var(--txt-2); margin-bottom: 0.3rem"
+              >PIN nuevo</label
+            >
             <input
+              id="aj-pin-nuevo"
               v-model="pinNuevo"
               type="password"
               :placeholder="pinGuardado ? 'Nuevo PIN (vacío = sin cambio)' : 'PIN (4 a 6 dígitos)'"
@@ -331,8 +341,9 @@
           </div>
 
           <div class="set-row">
-            <span class="lbl">Stock mínimo por defecto</span>
+            <label class="lbl" for="aj-stock-min">Stock mínimo por defecto</label>
             <input
+              id="aj-stock-min"
               v-model.number="cfg.stockMinDefault"
               type="number"
               inputmode="numeric"
@@ -351,7 +362,7 @@
           <div
             v-if="!soportaNotif"
             class="info-box"
-            style="background: rgb(220 38 38 / 10%); color: var(--bad); border-color: var(--bad); font-size: 0.75rem"
+            style="background: rgb(220 38 38 / 10%); color: var(--bad-txt); border-color: var(--bad); font-size: 0.75rem"
           >
             Este dispositivo no soporta notificaciones del sistema. En iPhone necesitas instalar la app como PWA
             (Compartir > Agregar a pantalla de inicio).
@@ -368,8 +379,9 @@
             </label>
           </div>
           <div class="set-row">
-            <span class="lbl"><icon name="calendar" :size="18"></icon> Hora de arqueo</span>
+            <label class="lbl" for="aj-hora-arqueo"><icon name="calendar" :size="18"></icon> Hora de arqueo</label>
             <input
+              id="aj-hora-arqueo"
               v-model="cfg.horaArqueo"
               type="time"
               style="width: auto; margin: 0; padding: 0.3rem 0.5rem"
@@ -395,8 +407,9 @@
           </div>
           <div v-if="ui.umbralesAbierto">
             <div class="set-row">
-              <span class="lbl">Cierre pendiente</span>
+              <label class="lbl" for="aj-umbral-cierre">Cierre pendiente</label>
               <input
+                id="aj-umbral-cierre"
                 v-model.number="cfg.umbralDiasCierre"
                 type="number"
                 inputmode="numeric"
@@ -407,8 +420,9 @@
             </div>
             <div class="aviso-ayuda">Avisar si un período lleva más de {{ cfg.umbralDiasCierre }} días sin cerrar.</div>
             <div class="set-row">
-              <span class="lbl">Mermas por semana</span>
+              <label class="lbl" for="aj-umbral-mermas">Mermas por semana</label>
               <input
+                id="aj-umbral-mermas"
                 v-model.number="cfg.umbralMermasSemana"
                 type="number"
                 inputmode="numeric"
@@ -419,8 +433,9 @@
             </div>
             <div class="aviso-ayuda">Avisar si hay más de {{ cfg.umbralMermasSemana }} mermas en una semana.</div>
             <div class="set-row">
-              <span class="lbl">Faltantes por mes</span>
+              <label class="lbl" for="aj-umbral-faltantes">Faltantes por mes</label>
               <input
+                id="aj-umbral-faltantes"
                 v-model.number="cfg.umbralFaltantesMes"
                 type="number"
                 inputmode="numeric"
@@ -431,8 +446,9 @@
             </div>
             <div class="aviso-ayuda">Avisar si hay más de {{ cfg.umbralFaltantesMes }} faltantes en un mes.</div>
             <div class="set-row">
-              <span class="lbl">Sobrantes por mes</span>
+              <label class="lbl" for="aj-umbral-sobrantes">Sobrantes por mes</label>
               <input
+                id="aj-umbral-sobrantes"
                 v-model.number="cfg.umbralSobrantesMes"
                 type="number"
                 inputmode="numeric"
@@ -443,8 +459,9 @@
             </div>
             <div class="aviso-ayuda">Avisar si hay más de {{ cfg.umbralSobrantesMes }} sobrantes en un mes.</div>
             <div class="set-row">
-              <span class="lbl">Días sin respaldo</span>
+              <label class="lbl" for="aj-umbral-backup">Días sin respaldo</label>
               <input
+                id="aj-umbral-backup"
                 v-model.number="cfg.umbralBackupDias"
                 type="number"
                 inputmode="numeric"
@@ -455,8 +472,9 @@
             </div>
             <div class="aviso-ayuda">Avisar si llevas más de {{ cfg.umbralBackupDias }} días sin respaldo.</div>
             <div class="set-row">
-              <span class="lbl">Días sin movimiento</span>
+              <label class="lbl" for="aj-umbral-sin-mov">Días sin movimiento</label>
               <input
+                id="aj-umbral-sin-mov"
                 v-model.number="cfg.umbralSinMovimientoDias"
                 type="number"
                 inputmode="numeric"
@@ -469,8 +487,9 @@
               Avisar por productos que llevan más de {{ cfg.umbralSinMovimientoDias }} días sin venderse.
             </div>
             <div class="set-row">
-              <span class="lbl">Descuento que avisa</span>
+              <label class="lbl" for="aj-umbral-descuento">Descuento que avisa</label>
               <input
+                id="aj-umbral-descuento"
                 v-model.number="cfg.umbralDescuentoPct"
                 type="number"
                 inputmode="decimal"
