@@ -539,8 +539,14 @@ async function guardarCompra() {
           await P(db.lotes, lote);
         });
       }
-      // Solo el asiento de esta compra (P2-B, 4.4).
-      await recargarStoresRefs([{ tabla: 'compras', id: compraId }], 'compras', 'lotes', 'asientos');
+      // Solo el asiento de esta compra (P2-B, 4.4). H-E3 (lote r2):
+      // best-effort: la compra YA está guardada; si la regeneración
+      // falla, el reintento no debe duplicarla (antes el fallo caía en
+      // el catch con el formulario intacto y el reintento creaba otra
+      // compra con id nuevo). Mismo patrón que registrarAbono.
+      await recargarStoresRefs([{ tabla: 'compras', id: compraId }], 'compras', 'lotes', 'asientos').catch((e) =>
+        console.warn('compra: no se pudieron regenerar los asientos (la compra ya está guardada)', e)
+      );
       resetCompra();
       toastMsg(`Compra ${fmt(total)}`);
       try {

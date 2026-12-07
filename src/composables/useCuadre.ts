@@ -17,7 +17,7 @@ import {
   ahoraISO,
 } from '../utils/fecha';
 import type { Cierre, ResultadoCuadre, SubfilaCuadre, Turno } from '../types';
-import { esVentaRapidaId } from '../types';
+import { esVentaRapidaId, itemsVenta } from '../types';
 import { useConfigStore } from '../stores/useConfigStore';
 import { useVentasStore } from '../stores/useVentasStore';
 import { useComprasStore } from '../stores/useComprasStore';
@@ -243,8 +243,11 @@ export function useCuadre() {
 
     const ing = m(vp.reduce((s, v) => s + n(v.total), 0));
     // Los ítems anulados se revierten en los lotes: el COGS real excluye su costo
-    // (mismo criterio que el libro diario, que también filtra it.anulado)
-    const cogs = m(vp.reduce((s, v) => s + v.items.reduce((ss, it) => ss + (it.anulado ? 0 : n(it.costo)), 0), 0));
+    // (mismo criterio que el libro diario, que también filtra it.anulado).
+    // H-E4 (lote r2): una venta sin `items` vale por su total, sin COGS.
+    const cogs = m(
+      vp.reduce((s, v) => s + itemsVenta(v).reduce((ss, it) => ss + (it.anulado ? 0 : n(it.costo)), 0), 0)
+    );
     const bruta = m(ing - cogs);
     const mermas = m(gp.reduce((s, a) => s + n(a.costoPerdida), 0));
     const neta = m(bruta - mermas - gastosTotal);
@@ -263,7 +266,7 @@ export function useCuadre() {
       }
     > = {};
     vp.forEach((v) => {
-      v.items.forEach((it) => {
+      itemsVenta(v).forEach((it) => {
         if (it.anulado) return; // ítem anulado: ni cantidad ni ingreso ni costo
         const usos = it.lotesUsados || [];
         // Comparar con m() en ambos lados: la suma de cantidades FIFO
