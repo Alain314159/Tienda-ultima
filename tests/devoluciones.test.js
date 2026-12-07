@@ -268,7 +268,7 @@ describe('validaciones', () => {
 
   it('una venta anulada no se puede devolver', async () => {
     const venta = await venderEfectivo(2);
-    await useVentasStore().anularVenta(venta.id);
+    await useVentasStore().anularVenta(venta.id, 'Cliente se arrepintió');
     await expect(
       registrarDevolucion({ ventaId: venta.id, items: [{ itemIndex: 0, cantidad: 1 }], motivo: 'Otro' })
     ).rejects.toThrow('anulada');

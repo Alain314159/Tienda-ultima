@@ -129,12 +129,12 @@ const ESPERADO = {
 };
 
 describe('ESQUEMAS_POR_VERSION: el esquema efectivo no cambió', () => {
-  it('las 15 versiones existen y coinciden con el esquema literal anterior', () => {
+  it('las 16 versiones existen y coinciden con el esquema literal anterior', () => {
     expect(
       Object.keys(ESQUEMAS_POR_VERSION)
         .map(Number)
         .sort((a, b) => a - b)
-    ).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]);
+    ).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]);
     for (const [v, esquema] of Object.entries(ESPERADO)) {
       expect(ESQUEMAS_POR_VERSION[Number(v)]).toEqual(esquema);
     }
@@ -187,7 +187,6 @@ describe('ESQUEMAS_POR_VERSION: el esquema efectivo no cambió', () => {
     expect(ESQUEMAS_POR_VERSION[16]).toEqual({
       ...ESQUEMAS_POR_VERSION[15],
       devoluciones: 'id, ventaId, fecha, [ventaId+fecha]',
-    });
     });
   });
 });
@@ -284,7 +283,7 @@ describe('migración v10 → v12: tgQueue se borra de verdad', () => {
     await borrarBase();
   });
 
-  it('una base v10 con el store tgQueue queda sin ese store tras abrir con v15 y los datos sobreviven', async () => {
+  it('una base v10 con el store tgQueue queda sin ese store tras abrir con v16 y los datos sobreviven', async () => {
     // 1. Base como la deja una v10 real: esquema v10 + store tgQueue
     // heredado de la v7-v9 (la v10 lo omitió del esquema pero no lo borró).
     v10 = new Dexie(NOMBRE);

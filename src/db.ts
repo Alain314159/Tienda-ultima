@@ -252,7 +252,6 @@ const ESQUEMA_V16: EsquemaDexie = {
   ...ESQUEMA_V15,
   devoluciones: 'id, ventaId, fecha, [ventaId+fecha]',
 };
-};
 
 /** Esquema efectivo por versión (exportado para tests/db-esquema.test.js). */
 export const ESQUEMAS_POR_VERSION: Record<number, EsquemaDexie> = {

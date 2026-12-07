@@ -84,12 +84,12 @@ export async function datosDeStores() {
   const { pin: _pin, pinActivo: _pinActivo, ...cfgSinPin } = configStore.cfg;
 
   return clean({
-    // Versión del esquema Dexie que describe este respaldo (v15: tablas de
-    // equipo). Se sube con cada versión nueva del esquema, como hizo la v14
-    // con `clientes`. Las tablas de equipo aún no se exportan aquí: no
-    // tienen store propio hasta el Lote A4 (useEquipoStore); al crearlo,
-    // se añaden como se añadió `clientes` en la v14.
-    version: 15,
+    // Versión del esquema Dexie que describe este respaldo (v16: tabla
+    // `devoluciones`). Se sube con cada versión nueva del esquema, como
+    // hizo la v14 con `clientes`. Las tablas de equipo aún no se exportan
+    // aquí: no tienen store propio hasta el Lote A4 (useEquipoStore); al
+    // crearlo, se añaden como se añadió `clientes` en la v14.
+    version: 16,
     fecha: new Date().toISOString(),
     cfg: cfgSinPin,
     productos: productosStore.productos,

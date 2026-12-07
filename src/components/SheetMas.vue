@@ -18,7 +18,6 @@
         <button class="sheet-btn" :class="{ activo: sec === 'devoluciones' }" @click="$emit('ir', 'devoluciones')">
           <icon name="refresh" :size="22"></icon>Devoluciones
         </button>
-        </button>
       </div>
 
       <!-- HITO 3: Gastos ya no tiene entrada propia (vive en Caja) y
