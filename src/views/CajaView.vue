@@ -9,7 +9,7 @@
     </div>
     <div class="card">
       <h2 class="card-title">
-        <icon name="plus" :size="18" :color="sec === 'caja' ? '#2196F3' : mutColor"></icon>
+        <icon name="plus" :size="18" :color="sec === 'caja' ? 'var(--pri-txt)' : 'var(--mut)'"></icon>
         {{ socioForm.editId ? 'Editar' : 'Agregar' }} socio
       </h2>
       <label class="fld-label" for="socio-nombre">Nombre del socio</label>
@@ -65,7 +65,7 @@
     </div>
     <div class="card">
       <h2 class="card-title">
-        <icon name="users" :size="18" :color="sec === 'caja' ? '#2196F3' : mutColor"></icon> Socios
+        <icon name="users" :size="18" :color="sec === 'caja' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Socios
       </h2>
       <!-- P18 (HITO 3): búsqueda de socios por nombre. -->
       <input
@@ -91,19 +91,20 @@
         </div>
         <div class="act-btns">
           <button class="icon-btn" @click="editarSocio(s.id)" aria-label="Editar">
-            <icon name="edit" :size="15" :color="txtColor"></icon>
+            <icon name="edit" :size="15" :color="'var(--txt)'"></icon>
           </button>
           <button class="icon-btn bad" @click="eliminarSocio(s.id)" aria-label="Eliminar">
-            <icon name="trash" :size="15" color="#dc2626"></icon>
+            <icon name="trash" :size="15" color="var(--bad-d)"></icon>
           </button>
         </div>
       </div>
     </div>
     <div class="card">
       <h2 class="card-title">
-        <icon name="dollar" :size="18" :color="sec === 'caja' ? '#2196F3' : mutColor"></icon> Movimientos de dinero
+        <icon name="dollar" :size="18" :color="sec === 'caja' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Movimientos de
+        dinero
       </h2>
-      <div style="font-size: 0.82rem; color: var(--mut); margin-bottom: 0.7rem">
+      <div class="texto-08" style="color: var(--mut); margin-bottom: 0.7rem">
         Disponible para retiro: <b class="pos">{{ fmt(capitalStore.gananciaDisponible) }}</b>
         <!-- P1 (HITO 3): desglose cobrada vs. por cobrar. Para períodos
              cerrados vale el `porCobrar` guardado en el cierre; para el
@@ -167,7 +168,7 @@
         </button>
       </div>
 
-      <div class="info-box" style="margin-top: 0.75rem; margin-bottom: 0; font-size: 0.72rem; line-height: 1.6">
+      <div class="info-box" style="margin-top: 0.75rem; margin-bottom: 0; font-size: 0.75rem; line-height: 1.6">
         <b>Repartir:</b> divide la ganancia entre socios según su %.<br />
         <b>Retirar:</b> saca dinero para ti sin repartir.<br />
         <b>Aportar:</b> mete dinero extra a la tienda.
@@ -175,7 +176,7 @@
     </div>
 
     <div v-if="aportesSinSocio.length" class="card" style="border: 2px solid var(--warn)">
-      <h2 class="card-title"><icon name="alert" :size="18" :color="'#d97706'"></icon> Aportes sin asignar</h2>
+      <h2 class="card-title"><icon name="alert" :size="18" :color="'var(--warn-txt)'"></icon> Aportes sin asignar</h2>
       <div class="info-box" style="background: rgb(217 119 6 / 10%); color: var(--warn-txt)">
         Tienes <b>{{ aportesSinSocio.length }}</b> aporte(s) por <b>{{ fmt(aportesSinSocioTotal) }}</b> que no están
         asignados a ningún socio (son de antes de crear el módulo de socios).
@@ -193,7 +194,8 @@
          aquí con su historial "Últimos ajustes". -->
     <div class="card">
       <h2 class="card-title">
-        <icon name="wallet" :size="18" :color="sec === 'caja' ? '#2196F3' : mutColor"></icon> Merma, gastos y arqueo
+        <icon name="wallet" :size="18" :color="sec === 'caja' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Merma, gastos y
+        arqueo
       </h2>
       <div class="grid2">
         <button class="btn warn" style="margin: 0" @click="mermaAbierta = !mermaAbierta">
@@ -218,7 +220,7 @@
          diaria existía pero la UI se perdió al eliminar la vista Caja) -->
     <div v-show="arqueoAbierto" class="card" id="ref-arqueo">
       <h2 class="card-title">
-        <icon name="dollar" :size="18" :color="sec === 'caja' ? '#2196F3' : mutColor"></icon> Arqueo de caja
+        <icon name="dollar" :size="18" :color="sec === 'caja' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Arqueo de caja
       </h2>
       <div class="row">
         <span>Caja según sistema</span>
@@ -287,7 +289,7 @@
           <div style="display: flex; justify-content: space-between; gap: 0.5rem; align-items: center">
             <div>
               <div class="det">{{ fmtFH(a.fecha) }} · sistema {{ fmt(a.cajaSistema) }}</div>
-              <div class="det" style="font-size: 0.7rem">
+              <div class="det" style="font-size: 0.75rem">
                 físico {{ fmt(a.cajaFisica) }}<span v-if="a.nota"> · {{ a.nota }}</span>
                 <span v-if="a.billetes"> · contado por billetes</span>
               </div>
@@ -303,7 +305,8 @@
     <!-- Cerrar Período (movido de Reportes en el HITO 3) -->
     <div class="card">
       <h2 class="card-title">
-        <icon name="calendar" :size="18" :color="sec === 'caja' ? '#2196F3' : mutColor"></icon> Cerrar período
+        <icon name="calendar" :size="18" :color="sec === 'caja' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Cerrar
+        período
       </h2>
       <div
         v-if="cfg.turnosActivos && turnosStore.turnoAbierto"
@@ -316,7 +319,7 @@
       <div class="info-box" style="margin-bottom: 0.6rem">
         Al cerrar, los contadores del inicio se reinician. El historial se conserva y la ganancia se acumula.
       </div>
-      <div style="font-size: 0.82rem; color: var(--mut); margin-bottom: 0.5rem">
+      <div class="texto-08" style="color: var(--mut); margin-bottom: 0.5rem">
         Período actual: desde {{ fmtFecha(cfg.periodoInicio) }}
       </div>
       <div class="grid2" style="margin-bottom: 0.5rem">
@@ -342,7 +345,8 @@
     <!-- Historial de Cierres (movido de Reportes en el HITO 3) -->
     <div class="card">
       <h2 class="card-title">
-        <icon name="list" :size="18" :color="sec === 'caja' ? '#2196F3' : mutColor"></icon> Historial de cierres
+        <icon name="list" :size="18" :color="sec === 'caja' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Historial de
+        cierres
       </h2>
       <div v-if="cierres.length === 0" class="empty">Aún no hay cierres de período.</div>
       <div
@@ -355,7 +359,7 @@
           <div class="nm">{{ c.periodo }}</div>
           <b :class="c.ganancia >= 0 ? 'pos' : 'neg'">{{ fmt(c.ganancia) }}</b>
         </div>
-        <div class="det" style="font-size: 0.72rem">
+        <div class="det" style="font-size: 0.75rem">
           Cerrado {{ fmtFecha(c.fechaCierre || c.fecha || '') }}
           <span v-if="c.numVentas !== undefined"> · {{ c.numVentas }} venta(s)</span>
           <!-- M6 (HITO 3): la caja con la que se cerró el período. -->
@@ -363,7 +367,7 @@
         </div>
         <div
           v-if="c.cogs !== undefined"
-          style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.2rem; font-size: 0.7rem; margin-top: 0.2rem"
+          style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.2rem; font-size: 0.75rem; margin-top: 0.2rem"
         >
           <div style="color: var(--mut)">
             Ventas: <b class="pos">{{ fmt(c.ventas) }}</b>
@@ -388,7 +392,7 @@
          (E12), como salida de caja. -->
     <div class="card">
       <h2 class="card-title">
-        <icon name="list" :size="18" :color="sec === 'caja' ? '#2196F3' : mutColor"></icon> Historial
+        <icon name="list" :size="18" :color="sec === 'caja' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Historial
       </h2>
       <input
         v-model="busqHistorial"
@@ -425,7 +429,7 @@
         <div class="act-btns">
           <b :class="it.signo === '-' ? 'neg' : 'pos'">{{ it.signo }}{{ fmt(it.monto) }}</b>
           <button v-if="it.gastoId" class="icon-btn" @click="editarGastoHistorial(it.gastoId)" aria-label="Editar">
-            <icon name="edit" :size="15" :color="txtColor"></icon>
+            <icon name="edit" :size="15" :color="'var(--txt)'"></icon>
           </button>
           <button
             v-if="it.gastoId"
@@ -433,7 +437,7 @@
             @click="eliminarGastoHistorial(it.gastoId)"
             aria-label="Eliminar"
           >
-            <icon name="trash" :size="15" color="#dc2626"></icon>
+            <icon name="trash" :size="15" color="var(--bad-d)"></icon>
           </button>
         </div>
       </div>
@@ -466,7 +470,7 @@
             Capital
           </button>
         </div>
-        <div style="font-size: 0.82rem; color: var(--mut); margin-bottom: 0.5rem">
+        <div class="texto-08" style="color: var(--mut); margin-bottom: 0.5rem">
           <template v-if="capitalStore.retiroForm.tipo === 'capital'">
             Capital disponible: <b class="pos">{{ fmt(capitalStore.capitalDisponible) }}</b>
           </template>
@@ -556,6 +560,7 @@ import { recargarStores, recargarStoresRefs } from '../stores/recarga';
 import { useHistorial } from '../composables/useHistorial';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
+import { comportamientoScroll } from '../utils/navegacion';
 import MermaAjuste from '../components/MermaAjuste.vue';
 import GastoForm from '../components/GastoForm.vue';
 import CalculadoraBilletes from '../components/CalculadoraBilletes.vue';
@@ -573,8 +578,6 @@ const fiadosStore = useFiadosStore();
 
 const sec = 'caja';
 const cfg = configStore.cfg;
-const mutColor = computed(() => (configStore.tema === 'dark' ? '#94a3b8' : '#6b7280'));
-const txtColor = computed(() => (configStore.tema === 'dark' ? '#f1f5f9' : '#111827'));
 
 // Apertura profunda (?abrir=gasto|arqueo|merma): el Dashboard enlaza
 // directo al formulario (antes cada uno tenía su propia vista).
@@ -619,7 +622,7 @@ onMounted(async () => {
   else if (abrirQuery === 'merma') mermaAbierta.value = true;
   if (abrirQuery) {
     await nextTick();
-    document.getElementById('ref-' + abrirQuery)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    document.getElementById('ref-' + abrirQuery)?.scrollIntoView({ behavior: comportamientoScroll(), block: 'center' });
   }
 });
 
@@ -868,7 +871,7 @@ async function editarGastoHistorial(id: string) {
   gastoAbierto.value = true;
   await nextTick();
   gastoFormRef.value?.editarGasto(id);
-  document.getElementById('ref-gasto')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  document.getElementById('ref-gasto')?.scrollIntoView({ behavior: comportamientoScroll(), block: 'center' });
 }
 
 function eliminarGastoHistorial(id: string) {

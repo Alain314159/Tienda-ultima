@@ -4,7 +4,8 @@
     <!-- SELECTOR DE PERÍODO + CUADRE POR PERÍODO -->
     <div class="card" id="ref-cuadre">
       <h2 class="card-title">
-        <icon name="file" :size="18" :color="sec === 'resumenes' ? '#2196F3' : mutColor"></icon> Cuadre por período
+        <icon name="file" :size="18" :color="sec === 'resumenes' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Cuadre por
+        período
       </h2>
       <div class="grid2">
         <div>
@@ -87,7 +88,7 @@
         Período actual desde {{ fmtFecha(cfg.periodoInicio) }}
       </button>
       <div v-if="cierresOrdenados.length" style="margin-bottom: 0.7rem">
-        <div class="det" style="font-size: 0.72rem; color: var(--mut); margin-bottom: 0.35rem">
+        <div class="det" style="font-size: 0.75rem; color: var(--mut); margin-bottom: 0.35rem">
           Periodos cerrados anteriores:
         </div>
         <div style="display: flex; flex-wrap: wrap; gap: 0.4rem">
@@ -269,7 +270,7 @@
               Valor actual: <b>{{ fmt(r.valorInv) }}</b>
             </div>
           </div>
-          <div v-for="(sf, i) in r.subfilas" :key="r.id + '_' + i" class="det" style="font-size: 0.72rem">
+          <div v-for="(sf, i) in r.subfilas" :key="r.id + '_' + i" class="det" style="font-size: 0.75rem">
             └ {{ sf.sinDesglose ? 'Sin desglose FIFO' : 'Lote ' + (i + 1) }} · {{ fmt(sf.costo)
             }}<span v-if="sf.precio !== null"> → {{ fmt(sf.precio) }}</span
             ><span v-else> · sin ventas</span>
@@ -375,7 +376,7 @@
     <!-- LIBRO DIARIO (PARTIDA DOBLE), EXPANDIBLE -->
     <div class="card">
       <h2 class="card-title">
-        <icon name="book" :size="18" :color="sec === 'resumenes' ? '#2196F3' : mutColor"></icon> Libro diario
+        <icon name="book" :size="18" :color="sec === 'resumenes' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Libro diario
       </h2>
       <div class="info-box" style="margin-bottom: 0.6rem">
         Contabilidad de partida doble generada automáticamente: cada operación produce un cargo y un abono por el mismo
@@ -566,7 +567,7 @@
               <div style="display: flex; justify-content: space-between; gap: 0.5rem; align-items: center">
                 <div>
                   <div class="nm">{{ a.concepto }}</div>
-                  <div class="det" style="font-size: 0.7rem">
+                  <div class="det" style="font-size: 0.75rem">
                     {{ fmtFecha(a.fecha) }} · {{ a.cuentaDebe }} ← {{ a.cuentaHaber }}
                   </div>
                 </div>
@@ -620,7 +621,6 @@ const route = useRoute();
 
 const sec = 'resumenes';
 const cfg = configStore.cfg;
-const mutColor = computed(() => (configStore.tema === 'dark' ? '#94a3b8' : '#6b7280'));
 
 // ===== CIERRES (selector de período) =====
 const cierresOrdenados = computed(() => cierresStore.cierresOrdenados);

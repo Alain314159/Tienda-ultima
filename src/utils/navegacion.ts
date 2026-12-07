@@ -4,6 +4,24 @@
  */
 
 /**
+ * Comportamiento de scroll según el sistema: si el usuario pide
+ * movimiento reducido (`prefers-reduced-motion: reduce`), el scroll
+ * es instantáneo (`auto`); si no, suave (`smooth`). A-M2: el CSS ya
+ * anulaba animaciones con movimiento reducido, pero el scroll por JS
+ * seguía siendo suave.
+ */
+export function comportamientoScroll(): ScrollBehavior {
+  try {
+    if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      return 'auto';
+    }
+  } catch {
+    // Sin matchMedia (o sin window): scroll suave como antes.
+  }
+  return 'smooth';
+}
+
+/**
  * Navega a una sección y (opcionalmente) hace scroll + highlight
  * al elemento `ref-<refId>`.
  * @param {import('vue-router').Router} router
@@ -24,7 +42,7 @@ export function ir(router: import('vue-router').Router, s: string, refId?: strin
     setTimeout(() => {
       const el = document.getElementById('ref-' + refId);
       if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        el.scrollIntoView({ behavior: comportamientoScroll(), block: 'center' });
         el.classList.add('highlight-flash');
         setTimeout(() => el.classList.remove('highlight-flash'), 3000);
       }

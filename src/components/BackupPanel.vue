@@ -18,14 +18,14 @@
         </div>
         <div style="display: flex; justify-content: space-between; margin-bottom: 0.3rem">
           <span>Carpeta</span>
-          <b style="font-size: 0.7rem">Documents/backups/</b>
+          <b style="font-size: 0.75rem">Documents/backups/</b>
         </div>
         <div
           v-if="esNativo"
           style="
             display: flex;
             justify-content: space-between;
-            font-size: 0.7rem;
+            font-size: 0.75rem;
             color: var(--mut);
             margin-top: 0.4rem;
             border-top: 1px solid var(--brd);
@@ -37,7 +37,7 @@
         <div
           v-else
           style="
-            font-size: 0.7rem;
+            font-size: 0.75rem;
             color: var(--warn);
             margin-top: 0.4rem;
             border-top: 1px solid var(--brd);
@@ -68,7 +68,7 @@
           margin-bottom: 0.8rem;
         "
       >
-        <div v-if="!archivos.length" style="padding: 1rem; text-align: center; color: var(--mut); font-size: 0.8rem">
+        <div v-if="!archivos.length" class="texto-08" style="padding: 1rem; text-align: center; color: var(--mut)">
           Sin backups todavía
         </div>
         <div
@@ -84,7 +84,7 @@
           "
         >
           <span>{{ a.name }}</span>
-          <button class="link-btn" @click="restaurar(a.name)" :disabled="restaurando" style="font-size: 0.72rem">
+          <button class="link-btn" @click="restaurar(a.name)" :disabled="restaurando" style="font-size: 0.75rem">
             Restaurar
           </button>
         </div>

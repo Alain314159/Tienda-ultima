@@ -79,7 +79,7 @@
           <button class="btn bad" data-accion="borrar-todo" @click="backup.borrarTodo()">
             <icon name="trash" :size="16" color="#fff"></icon> Borrar todos los datos
           </button>
-          <div style="font-size: 0.72rem; color: var(--mut); margin-top: 0.2rem">
+          <div style="font-size: 0.75rem; color: var(--mut); margin-top: 0.2rem">
             Elimina permanentemente productos, ventas, compras, gastos, socios, asientos, pasivos, etc. No se puede
             deshacer.
           </div>
@@ -145,14 +145,28 @@
           <div class="set-row">
             <span class="lbl"><icon name="list" :size="18"></icon> Tamaño de letra</span>
             <div style="display: flex; align-items: center; gap: 0.4rem">
-              <button class="font-scale-btn" :disabled="cfg.fontScale <= 1" @click="cambiarEscalaFont(-1)">A−</button>
-              <button class="font-scale-btn" :disabled="cfg.fontScale >= 2" @click="cambiarEscalaFont(1)">A+</button>
+              <button
+                class="font-scale-btn"
+                :disabled="cfg.fontScale <= 1"
+                :aria-label="'Reducir tamaño de letra, actual ' + etiquetaEscala + '×'"
+                @click="cambiarEscalaFont(-1)"
+              >
+                A−
+              </button>
+              <button
+                class="font-scale-btn"
+                :disabled="cfg.fontScale >= 2"
+                :aria-label="'Aumentar tamaño de letra, actual ' + etiquetaEscala + '×'"
+                @click="cambiarEscalaFont(1)"
+              >
+                A+
+              </button>
             </div>
           </div>
           <div class="font-preview" :style="{ fontSize: 'calc(0.9rem * ' + Number(cfg.fontScale) + ')' }">
             Así se ve el texto con este tamaño
           </div>
-          <div style="font-size: 0.72rem; color: var(--mut); margin-bottom: 0.6rem">
+          <div style="font-size: 0.75rem; color: var(--mut); margin-bottom: 0.6rem">
             Aumenta o reduce el tamaño de todas las letras de la app (1× a 2×).
           </div>
 
@@ -163,7 +177,7 @@
               <button :class="{ activo: cfg.tema === 'dark' }" @click="cambiarTema('dark')">Oscuro</button>
             </div>
           </div>
-          <div style="font-size: 0.72rem; color: var(--mut); margin-bottom: 0.6rem">
+          <div style="font-size: 0.75rem; color: var(--mut); margin-bottom: 0.6rem">
             El botón del encabezado cambia lo mismo.
           </div>
 
@@ -181,7 +195,7 @@
               <span class="slider"></span>
             </label>
           </div>
-          <div style="font-size: 0.72rem; color: var(--mut); margin-top: 0.2rem; margin-bottom: 0.5rem">
+          <div style="font-size: 0.75rem; color: var(--mut); margin-top: 0.2rem; margin-bottom: 0.5rem">
             Muestra u oculta el buscador global en la barra superior.
           </div>
         </div>
@@ -208,7 +222,7 @@
               inputmode="numeric"
               @change="guardarPinNuevo"
             />
-            <div v-if="pinGuardado" style="font-size: 0.68rem; opacity: 0.65; margin-top: 0.15rem">
+            <div v-if="pinGuardado" style="font-size: 0.75rem; opacity: 0.65; margin-top: 0.15rem">
               PIN configurado ✓
             </div>
           </div>
@@ -235,15 +249,15 @@
               :disabled="backup.exportando || backup.importando"
               @click="exportarElegido(false)"
             >
-              <icon name="download" :size="16" :color="mutColor"></icon> Sin cifrar
+              <icon name="download" :size="16" :color="'var(--mut)'"></icon> Sin cifrar
             </button>
           </div>
-          <div style="font-size: 0.72rem; color: var(--mut); margin-top: 0.2rem">
+          <div style="font-size: 0.75rem; color: var(--mut); margin-top: 0.2rem">
             El respaldo sin cifrar lo puede leer cualquiera con el archivo. El cifrado pide una contraseña y es el
             recomendado si el archivo va a salir del teléfono.
           </div>
           <button class="btn ghost" @click="backup.triggerImport" :disabled="backup.exportando || backup.importando">
-            <icon name="upload" :size="16" :color="mutColor"></icon>
+            <icon name="upload" :size="16" :color="'var(--mut)'"></icon>
             {{ backup.importando ? 'Importando…' : 'Importar datos' }}
           </button>
           <!-- accept ampliado: los respaldos históricos incluyen .json.gz (carpeta
@@ -260,13 +274,13 @@
             <span class="lbl"><icon name="package" :size="18"></icon> Respaldo automático</span>
             <button
               class="btn ghost"
-              style="width: auto; margin: 0; padding: 0.4rem 0.7rem; font-size: 0.72rem"
+              style="width: auto; margin: 0; padding: 0.4rem 0.7rem; font-size: 0.75rem"
               @click="ui.backupPanelAbierto = true"
             >
               Ver respaldos
             </button>
           </div>
-          <div style="font-size: 0.72rem; color: var(--mut); margin-top: 0.2rem">
+          <div style="font-size: 0.75rem; color: var(--mut); margin-top: 0.2rem">
             Último respaldo:
             {{ backup.ultimoBackup ? fmtFH(backup.ultimoBackup.fecha) : 'ninguno todavía' }}. El respaldo automático se
             guarda <b>cifrado</b>: con tu PIN cuando lo has introducido en esta sesión, y si no, con una clave guardada
@@ -283,7 +297,7 @@
               <span class="slider"></span>
             </label>
           </div>
-          <div style="font-size: 0.72rem; color: var(--mut); margin-top: 0.2rem; margin-bottom: 0.5rem">
+          <div style="font-size: 0.75rem; color: var(--mut); margin-top: 0.2rem; margin-bottom: 0.5rem">
             Muestra un panel de denominaciones (10, 20, 50...) para contar el efectivo al cobrar.
           </div>
 
@@ -306,11 +320,11 @@
               <span class="slider"></span>
             </label>
           </div>
-          <div style="font-size: 0.72rem; color: var(--mut); margin-top: 0.2rem; margin-bottom: 0.5rem">
+          <div style="font-size: 0.75rem; color: var(--mut); margin-top: 0.2rem; margin-bottom: 0.5rem">
             Al terminar una venta, ofrece un recibo con los productos, el total, el método de pago y el vuelto, para
             compartirlo por WhatsApp o guardarlo en PDF. Viene apagado por defecto.
           </div>
-          <div style="font-size: 0.72rem; color: var(--mut); margin-top: 0.2rem; margin-bottom: 0.5rem">
+          <div style="font-size: 0.75rem; color: var(--mut); margin-top: 0.2rem; margin-bottom: 0.5rem">
             Muestra el botón <b>Escanear código</b> en Ventas: apunta la cámara al código de barras del producto
             (EAN-13, UPC o Code128) y entra directo al carrito. Viene apagado por defecto; cada producto necesita su
             código guardado (Inventario → Editar producto → Código de barras).
@@ -327,7 +341,7 @@
               @change="guardarCfg"
             />
           </div>
-          <div style="font-size: 0.72rem; color: var(--mut); margin-top: 0.2rem; margin-bottom: 0.5rem">
+          <div style="font-size: 0.75rem; color: var(--mut); margin-top: 0.2rem; margin-bottom: 0.5rem">
             El número que se pone solo al crear un producto nuevo.
           </div>
         </div>
@@ -375,7 +389,7 @@
             <icon
               name="chevron"
               :size="14"
-              :color="mutColor"
+              :color="'var(--mut)'"
               :style="ui.umbralesAbierto ? 'transform:rotate(180deg)' : ''"
             ></icon>
           </div>
@@ -507,12 +521,12 @@
               ></div>
             </div>
             <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 0.35rem">
-              <span style="color: var(--mut); font-size: 0.72rem"> {{ storageInfo.porcentaje }}% usado </span>
+              <span style="color: var(--mut); font-size: 0.75rem"> {{ storageInfo.porcentaje }}% usado </span>
               <span :class="'storage-badge ' + (storagePersistente ? 'ok' : 'warn')">
                 {{ storagePersistente ? '✓ Persistente' : '⚠ Best-effort' }}
               </span>
             </div>
-            <div style="font-size: 0.7rem; color: var(--mut); margin-top: 0.5rem; line-height: 1.5">
+            <div style="font-size: 0.75rem; color: var(--mut); margin-top: 0.5rem; line-height: 1.5">
               <span v-if="esNativoApp">
                 Almacenamiento persistente por defecto. Android no borra los datos de apps instaladas.
               </span>
@@ -528,10 +542,10 @@
             <button
               v-if="!esNativoApp && !storagePersistente"
               class="btn ghost"
-              style="width: auto; margin: 0.5rem 0 0; padding: 0.4rem 0.8rem; font-size: 0.72rem"
+              style="width: auto; margin: 0.5rem 0 0; padding: 0.4rem 0.8rem; font-size: 0.75rem"
               @click="pedirPersistenciaStorage"
             >
-              <icon name="lock" :size="12" :color="mutColor"></icon> Solicitar almacenamiento persistente
+              <icon name="lock" :size="12" :color="'var(--mut)'"></icon> Solicitar almacenamiento persistente
             </button>
           </div>
 
@@ -539,13 +553,13 @@
             <span class="lbl"><icon name="file" :size="18"></icon> Actualizaciones de la app</span>
             <button
               class="btn ghost"
-              style="width: auto; margin: 0; padding: 0.4rem 0.7rem; font-size: 0.72rem"
+              style="width: auto; margin: 0; padding: 0.4rem 0.7rem; font-size: 0.75rem"
               @click="ui.statusPanelAbierto = true"
             >
               Abrir
             </button>
           </div>
-          <div style="font-size: 0.72rem; color: var(--mut); margin-top: 0.2rem">
+          <div style="font-size: 0.75rem; color: var(--mut); margin-top: 0.2rem">
             Último cambio y workflows de GitHub.
           </div>
         </div>
@@ -650,7 +664,6 @@ function cambiarPinActivo() {
   if (!cfg.pinActivo) olvidarClaveSesionPin();
 }
 
-const mutColor = computed(() => (configStore.tema === 'dark' ? '#94a3b8' : '#6b7280'));
 const esNativoApp = computed(() => Capacitor.isNativePlatform());
 const soportaNotif = computed(() => notificaciones.soportaNotif);
 
@@ -683,6 +696,11 @@ function cambiarTema(t: 'light' | 'dark') {
   cfg.tema = t;
   guardarCfg();
 }
+
+// A-M6: valor actual de la escala para el aria-label dinámico de los
+// botones A−/A+ («Aumentar tamaño de letra, actual 1,25×»). Con coma
+// decimal, como se escribe en español.
+const etiquetaEscala = computed(() => String(Number(cfg.fontScale) || 1).replace('.', ','));
 
 function cambiarEscalaFont(delta: number) {
   const opciones = [1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.75, 2];
@@ -745,7 +763,7 @@ const { pedirPermisoNotif, desactivarNotif, probarNotif } = notificaciones;
 }
 
 .ajustes-menu-txt small {
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   color: var(--mut);
   font-weight: 400;
 }
@@ -800,7 +818,7 @@ const { pedirPermisoNotif, desactivarNotif, probarNotif } = notificaciones;
 }
 
 .aviso-ayuda {
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   color: var(--mut);
   margin: -0.3rem 0 0.5rem;
 }

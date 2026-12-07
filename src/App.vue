@@ -4,11 +4,11 @@
     <div v-if="otraPestana" class="multi-tab-warn no-print">
       <div style="flex: 1">
         <b>⚠ App abierta en otra pestaña</b><br />
-        <span style="font-size: 0.72rem">Tenerla abierta en dos lugares puede causar problemas. Cierra la otra.</span>
+        <span style="font-size: 0.75rem">Tenerla abierta en dos lugares puede causar problemas. Cierra la otra.</span>
       </div>
       <button
         class="btn ghost"
-        style="width: auto; margin: 0; padding: 0.4rem 0.7rem; font-size: 0.72rem"
+        style="width: auto; margin: 0; padding: 0.4rem 0.7rem; font-size: 0.75rem"
         @click="otraPestana = false"
       >
         OK
@@ -23,21 +23,21 @@
     >
       <div style="flex: 1">
         <b style="color: var(--bad)">⚠ Tus datos parecen haberse perdido</b><br />
-        <span style="font-size: 0.72rem"
+        <span style="font-size: 0.75rem"
           >La app esta configurada pero la base de datos esta vacia. Restaura desde un backup.</span
         >
         <div style="display: flex; gap: 0.4rem; margin-top: 0.5rem; flex-wrap: wrap">
           <button
             v-if="backup.ultimoBackup"
             class="btn ok"
-            style="width: auto; margin: 0; padding: 0.4rem 0.7rem; font-size: 0.72rem"
+            style="width: auto; margin: 0; padding: 0.4rem 0.7rem; font-size: 0.75rem"
             @click="backup.restaurarBackupAuto"
           >
             Restaurar backup local
           </button>
           <button
             class="btn ghost"
-            style="width: auto; margin: 0; padding: 0.4rem 0.7rem; font-size: 0.72rem"
+            style="width: auto; margin: 0; padding: 0.4rem 0.7rem; font-size: 0.75rem"
             @click="alertaPerdidaDatos = false"
           >
             Descartar
@@ -50,13 +50,13 @@
     <div v-if="safeMode" class="safe-mode-banner no-print">
       <div style="flex: 1">
         <b>Modo seguro activado</b><br />
-        <span style="font-size: 0.72rem"
+        <span style="font-size: 0.75rem"
           >La app fallo al iniciar varias veces. Algunas funciones estan deshabilitadas.</span
         >
       </div>
       <button
         class="btn ghost"
-        style="width: auto; margin: 0; padding: 0.4rem 0.7rem; font-size: 0.72rem"
+        style="width: auto; margin: 0; padding: 0.4rem 0.7rem; font-size: 0.75rem"
         @click="salirSafeMode"
       >
         Reintentar
@@ -69,11 +69,11 @@
     <div v-if="cfg.modoEmpleado" class="safe-mode-banner no-print">
       <div style="flex: 1">
         <b>Modo empleado — Solo ventas</b><br />
-        <span style="font-size: 0.72rem">El resto de la app está bloqueado. Solo el dueño puede salir con su PIN.</span>
+        <span style="font-size: 0.75rem">El resto de la app está bloqueado. Solo el dueño puede salir con su PIN.</span>
       </div>
       <button
         class="btn ghost"
-        style="width: auto; margin: 0; padding: 0.4rem 0.7rem; font-size: 0.72rem"
+        style="width: auto; margin: 0; padding: 0.4rem 0.7rem; font-size: 0.75rem"
         @click="salirModoEmpleado"
       >
         Salir
@@ -230,6 +230,11 @@
 
     <!-- TOAST -->
     <Toaster position="top-center" :duration="3000" :visible-toasts="3" rich-colors close-button />
+    <!-- A-M4: live region propia para errores críticos (assertiva). El
+         Toaster de vue-sonner anuncia con aria-live="polite"; los errores
+         graves se escriben además aquí (ver utils/toast.ts) para que el
+         lector de pantalla los anuncie de inmediato, sin esperar. -->
+    <div id="anuncios-errores" class="sr-only" role="alert" aria-live="assertive"></div>
     <BackupPanel
       v-if="ui.backupPanelAbierto"
       @close="ui.backupPanelAbierto = false"

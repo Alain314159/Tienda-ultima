@@ -1,7 +1,7 @@
 <template>
   <div>
     <div class="card">
-      <h2 class="card-title"><icon name="alert" :size="18" color="#2196F3"></icon> Merma / Ajuste</h2>
+      <h2 class="card-title"><icon name="alert" :size="18" color="var(--pri-txt)"></icon> Merma / Ajuste</h2>
       <label class="fld-label" for="ajuste-producto">Producto</label>
       <select id="ajuste-producto" v-model="ajusteForm.productoId">
         <option value="">Seleccionar producto...</option>
@@ -50,7 +50,7 @@
     </div>
 
     <div class="card">
-      <h2 class="card-title"><icon name="alert" :size="18" color="#2196F3"></icon> Últimos ajustes</h2>
+      <h2 class="card-title"><icon name="alert" :size="18" color="var(--pri-txt)"></icon> Últimos ajustes</h2>
       <div v-if="ajustesRecientes.length === 0" class="empty">Sin ajustes</div>
       <div v-for="a in ajustesRecientes" :key="a.id" class="item">
         <div class="info">
