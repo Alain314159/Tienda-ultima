@@ -564,6 +564,21 @@ async function leerEstadoDescarga(): Promise<EstadoDescargaOta | null> {
   }
 }
 
+/** Descarga guardada para reanudar (`null` = ninguna). Para Ajustes (lote O3). */
+export async function descargaGuardada(): Promise<EstadoDescargaOta | null> {
+  return leerEstadoDescarga();
+}
+
+/** Último manifiesto válido guardado (`null` = ninguno). Para Ajustes (lote O3). */
+export async function manifiestoGuardado(): Promise<ManifiestoOta | null> {
+  try {
+    const m = (await Storage.getJSON(CLAVE_MANIFIESTO_OTA)) as ManifiestoOta | null;
+    return validarManifiesto(m) ? (m as ManifiestoOta) : null;
+  } catch {
+    return null;
+  }
+}
+
 async function guardarEstadoDescarga(e: EstadoDescargaOta) {
   try {
     await Storage.setJSON(CLAVE_DESCARGA_OTA, e);

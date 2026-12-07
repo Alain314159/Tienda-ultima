@@ -13,6 +13,126 @@
         </button>
       </div>
 
+      <!-- SECCION 1: OTA (actualización de la app)            -->
+      <!-- ================================================ -->
+      <div class="status-section">
+        <div class="status-section-title">
+          <icon name="download" :size="16" :color="'var(--ok-txt)'"></icon>
+          Actualización de la app
+        </div>
+
+        <div class="status-row">
+          <span>Versión instalada</span>
+          <b>{{ versionTexto }}</b>
+        </div>
+        <div class="status-row">
+          <span>Última comprobación</span>
+          <b>{{ ultimaComprobacionTexto }}</b>
+        </div>
+
+        <!-- El bundle nuevo no arrancó: el plugin volvió solo al APK. -->
+        <div
+          v-if="estadoOta.huboRollback"
+          class="info-box"
+          style="background: rgb(245 158 11 / 10%); border-color: var(--warn); margin-top: 0.6rem"
+        >
+          <b class="texto-08" style="color: var(--warn-txt)">
+            La última actualización no arrancó y se volvió sola a la versión del APK.
+          </b>
+        </div>
+
+        <!-- Último fallo OTA. -->
+        <div
+          v-if="estadoOta.ultimoError"
+          class="info-box"
+          style="background: rgb(239 68 68 / 10%); border-color: var(--bad); margin-top: 0.6rem"
+        >
+          <b class="texto-08" style="color: var(--bad-txt)">Error: {{ estadoOta.ultimoError.mensaje }}</b>
+        </div>
+
+        <!-- Actualización disponible. -->
+        <div v-if="manifiesto && estadoOta.disponible" class="info-box" style="margin-top: 0.6rem">
+          <div style="font-size: 0.75rem; color: var(--mut); margin-bottom: 0.3rem">HAY UNA ACTUALIZACIÓN</div>
+          <div class="texto-09" style="font-weight: 700; margin-bottom: 0.2rem">
+            Versión {{ manifiesto.version }} · {{ fmtMB(manifiesto.size) }}
+          </div>
+          <div v-if="manifiesto.notes" style="font-size: 0.75rem; color: var(--mut)">{{ manifiesto.notes }}</div>
+        </div>
+
+        <!-- Progreso de descarga. -->
+        <div v-if="estadoOta.descargando && estadoOta.progreso" style="margin-top: 0.6rem">
+          <div
+            style="
+              display: flex;
+              justify-content: space-between;
+              font-size: 0.75rem;
+              color: var(--mut);
+              margin-bottom: 0.3rem;
+            "
+          >
+            <span>Descargando…</span>
+            <span>
+              {{ porcentaje }}% · {{ fmtMB(estadoOta.progreso.descargado) }} /
+              {{ fmtMB(estadoOta.progreso.total) }}
+            </span>
+          </div>
+          <div class="storage-bar">
+            <div class="storage-bar-fill" :style="{ width: porcentaje + '%' }"></div>
+          </div>
+        </div>
+        <div
+          v-if="pausado && estadoOta.progreso && !estadoOta.descargando"
+          style="font-size: 0.75rem; color: var(--mut); margin-top: 0.6rem"
+        >
+          Descarga pausada en {{ porcentaje }}% ({{ fmtMB(estadoOta.progreso.descargado) }} de
+          {{ fmtMB(estadoOta.progreso.total) }}). Se reanuda donde quedó.
+        </div>
+
+        <!-- Pregunta por datos móviles (una vez por versión). -->
+        <div
+          v-if="preguntarDatos && manifiesto"
+          class="info-box"
+          style="background: rgb(245 158 11 / 10%); border-color: var(--warn); margin-top: 0.6rem"
+        >
+          <div class="texto-09" style="font-weight: 700; margin-bottom: 0.2rem">Descargar con datos móviles</div>
+          <div style="font-size: 0.75rem; color: var(--mut); margin-bottom: 0.5rem">
+            La actualización {{ manifiesto.version }} pesa {{ fmtMB(manifiesto.size) }}. Con WiFi descarga sola; con
+            datos móviles se pregunta una vez.
+          </div>
+          <div style="display: flex; gap: 0.5rem; flex-wrap: wrap">
+            <button class="btn" @click="descargar(true)" :disabled="ocupado">Sí, descargar</button>
+            <button class="btn ghost" @click="rechazarDatos" :disabled="ocupado">No, ahora no</button>
+          </div>
+        </div>
+
+        <!-- Botones OTA. -->
+        <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.7rem">
+          <button
+            v-if="manifiesto && estadoOta.disponible && !estadoOta.descargando && !pausado"
+            class="btn"
+            @click="descargar(false)"
+            :disabled="ocupado"
+          >
+            Descargar actualización
+          </button>
+          <button v-if="pausado" class="btn" @click="reanudar" :disabled="ocupado">Reanudar descarga</button>
+          <button v-if="estadoOta.descargando" class="btn ghost" @click="pausar">Pausar</button>
+          <button class="btn ghost" @click="buscarActualizaciones" :disabled="buscando || estadoOta.descargando">
+            {{ buscando ? 'Buscando…' : 'Buscar actualizaciones' }}
+          </button>
+          <button v-if="usaBundleOta" class="btn ghost" @click="volverApk" :disabled="ocupado">
+            Volver a la versión del APK
+          </button>
+        </div>
+        <div v-if="mensajeOta" style="font-size: 0.75rem; color: var(--mut); margin-top: 0.5rem">
+          {{ mensajeOta }}
+        </div>
+        <div v-if="!esNativoApp" style="font-size: 0.75rem; color: var(--mut); margin-top: 0.5rem">
+          Las actualizaciones OTA solo funcionan en la app instalada (APK). En el navegador la app se actualiza sola al
+          recargar.
+        </div>
+      </div>
+
       <!-- SECCION 2: GITHUB                                -->
       <!-- ================================================ -->
       <div class="status-section">
@@ -79,7 +199,24 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue';
+import { computed, ref, onMounted } from 'vue';
+import { useUIStore } from '../stores/useUIStore';
+import { toastMsg } from '../utils/toast';
+import { TOAST } from '../constants';
+import {
+  cargarEstadoOta,
+  comprobarActualizacion,
+  descargaGuardada,
+  descargarActualizacion,
+  estadoOta,
+  manifiestoGuardado,
+  pausarDescarga,
+  rechazarDescargaDatos,
+  versionInstalada,
+  volverVersionApk,
+  type ManifiestoOta,
+} from '../sync/ota';
+import { esNativo } from '../services/platform';
 
 defineOptions({ name: 'StatusPanel' });
 
@@ -89,15 +226,189 @@ defineEmits(['close']);
 const GITHUB_TOKEN = import.meta.env.VITE_GITHUB_TOKEN || '';
 const GITHUB_REPO = 'Alain314159/Tienda-ultima';
 
+const ui = useUIStore();
+const esNativoApp = esNativo();
+
 // GitHub
 const ghLoading = ref(false);
 const ghError = ref('');
 const ghCommit = ref<{ msg: string; hash: string; date: string } | null>(null);
 const ghRuns = ref<{ id: number; name: string; date: string; status: string; statusLabel: string }[]>([]);
 
+// OTA
+const manifiesto = ref<ManifiestoOta | null>(null);
+const buscando = ref(false);
+const ocupado = ref(false);
+const pausado = ref(false);
+const preguntarDatos = ref(false);
+const mensajeOta = ref('');
+const instalada = ref<{ version: string; versionCode: number } | null>(null);
+
+const versionTexto = computed(() => {
+  if (!instalada.value) return esNativoApp ? '…' : 'Web (navegador)';
+  const bundle = estadoOta.value.bundleActual;
+  return bundle ? `${instalada.value.version} (bundle OTA ${bundle})` : `${instalada.value.version} (APK)`;
+});
+
+const ultimaComprobacionTexto = computed(() => {
+  const f = estadoOta.value.ultimaComprobacion;
+  return f ? new Date(f).toLocaleString() : 'nunca';
+});
+
+const porcentaje = computed(() => {
+  const p = estadoOta.value.progreso;
+  if (!p || p.total <= 0) return 0;
+  return Math.round((p.descargado / p.total) * 100);
+});
+
+/** `true` si se está usando un bundle OTA (no el del APK). */
+const usaBundleOta = computed(() => estadoOta.value.bundleActual !== null);
+
+function fmtMB(bytes: number): string {
+  if (!bytes) return '0 B';
+  const u = ['B', 'KB', 'MB', 'GB'];
+  let i = 0;
+  let v = bytes;
+  while (v >= 1024 && i < u.length - 1) {
+    v /= 1024;
+    i++;
+  }
+  return v.toFixed(i === 0 ? 0 : 1) + ' ' + u[i];
+}
+
 onMounted(async () => {
+  await cargarOta();
   await cargarGitHub();
 });
+
+async function cargarOta() {
+  await cargarEstadoOta();
+  instalada.value = await versionInstalada();
+  manifiesto.value = await manifiestoGuardado();
+  // Si quedó una descarga a medias, se ofrece reanudarla.
+  const guardada = await descargaGuardada();
+  if (guardada && manifiesto.value && guardada.bundleId === manifiesto.value.bundleId) {
+    pausado.value = true;
+    mensajeOta.value = 'Hay una descarga a medias: puedes reanudarla donde quedó.';
+  }
+}
+
+async function buscarActualizaciones() {
+  if (!esNativoApp) {
+    mensajeOta.value = 'En el navegador la app se actualiza sola al recargar.';
+    return;
+  }
+  buscando.value = true;
+  mensajeOta.value = '';
+  try {
+    const c = await comprobarActualizacion({ forzar: true });
+    if (c.disponible && c.manifiesto) {
+      manifiesto.value = c.manifiesto;
+      pausado.value = false;
+      mensajeOta.value = `Hay una actualización: versión ${c.manifiesto.version}.`;
+    } else if (c.motivo === 'actualizado') {
+      manifiesto.value = null;
+      mensajeOta.value = 'La app ya está actualizada.';
+    } else if (c.motivo === 'esquema-nuevo' || c.motivo === 'apk-viejo') {
+      mensajeOta.value = 'Esta actualización exige reinstalar el APK (no llega por OTA).';
+    } else if (c.motivo === 'sin-internet') {
+      mensajeOta.value = 'Sin internet: no se pudo comprobar.';
+    } else if (c.motivo === 'manifiesto-invalido' || c.motivo === 'red') {
+      mensajeOta.value = 'No se pudo comprobar (fallo de red). Inténtalo de nuevo.';
+    } else {
+      mensajeOta.value = 'No se pudo comprobar.';
+    }
+  } finally {
+    buscando.value = false;
+  }
+}
+
+async function descargar(permitirDatos = false) {
+  if (!manifiesto.value) return;
+  ocupado.value = true;
+  preguntarDatos.value = false;
+  mensajeOta.value = '';
+  try {
+    const r = await descargarActualizacion(manifiesto.value, { permitirDatos });
+    if (r.ok) {
+      pausado.value = false;
+      mensajeOta.value = 'Actualización lista: se aplicará al reiniciar la app.';
+      toastMsg('Actualización descargada: se aplicará al reiniciar');
+      return;
+    }
+    if (r.motivo === 'necesita-permiso-datos') {
+      // Con datos móviles se pregunta UNA vez por versión (decisión de Alain).
+      // Se pregunta en el propio panel (no con el diálogo global, que no
+      // tiene «cancelar» para guardar el rechazo).
+      preguntarDatos.value = true;
+      mensajeOta.value = '';
+      return;
+    }
+    if (r.motivo === 'rechazado-datos') {
+      mensajeOta.value = 'Descartada para esta versión (no se descargará con datos móviles).';
+      return;
+    }
+    if (r.motivo === 'pausado') {
+      pausado.value = true;
+      mensajeOta.value = 'Descarga pausada: se reanuda donde quedó.';
+      return;
+    }
+    if (r.motivo === 'red') {
+      mensajeOta.value = 'Se cortó la conexión: la descarga quedó guardada para reanudarla.';
+      toastMsg('Se cortó la conexión: la descarga quedó guardada', TOAST.WARN);
+      return;
+    }
+    if (r.motivo === 'verificacion') {
+      mensajeOta.value = 'La actualización no pasó la verificación y se descartó.';
+      toastMsg('La actualización no pasó la verificación', TOAST.BAD);
+      return;
+    }
+    mensajeOta.value = 'No se pudo descargar la actualización.';
+  } finally {
+    ocupado.value = false;
+  }
+}
+
+async function reanudar() {
+  if (!manifiesto.value) return;
+  pausado.value = false;
+  await descargar(false);
+}
+
+/** El usuario dijo que no a descargar con datos: queda guardado para esta versión. */
+async function rechazarDatos() {
+  if (!manifiesto.value) return;
+  preguntarDatos.value = false;
+  await rechazarDescargaDatos(manifiesto.value.version);
+  mensajeOta.value = 'No se descargará con datos móviles (esta versión). Con WiFi descarga sola.';
+}
+
+function pausar() {
+  pausarDescarga();
+  pausado.value = true;
+}
+
+async function volverApk() {
+  ui.confirmar({
+    titulo: 'Volver a la versión del APK',
+    msg: 'Se olvidará la actualización OTA y la app volverá a la versión instalada con el APK al reiniciar. ¿Seguro?',
+    onOk: async () => {
+      ocupado.value = true;
+      try {
+        if (await volverVersionApk()) {
+          manifiesto.value = null;
+          pausado.value = false;
+          mensajeOta.value = 'Se volverá a la versión del APK al reiniciar la app.';
+          toastMsg('Se volverá a la versión del APK al reiniciar');
+        } else {
+          mensajeOta.value = 'No se pudo volver a la versión del APK.';
+        }
+      } finally {
+        ocupado.value = false;
+      }
+    },
+  });
+}
 
 // ==========================================
 // GITHUB
