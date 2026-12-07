@@ -6,10 +6,12 @@ import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import type { Arqueo, MovCaja } from '../types';
 import { n, m } from '../utils/numero';
+import { fmt } from '../utils/formato';
 import { P, genId } from '../utils/id';
 import { db } from '../db';
 import { crearEnPeriodo } from '../utils/fecha';
 import { saldoCajaDe } from '../services/saldoCaja';
+import { totalBilletes, limpiarConteo } from '../utils/billetes';
 import { regenerarAsientosPorRefs } from '../services/libroDiario';
 import { useVentasStore } from './useVentasStore';
 import { useCapitalStore } from './useCapitalStore';
@@ -150,20 +152,47 @@ export const useCajaStore = defineStore('caja', () => {
    * movimiento ni entrada en `cambios`: la operación se puede reintentar
    * tal cual. Las recargas del estado en memoria van DESPUÉS de confirmar,
    * así que un fallo no deja el store a medias.
+   *
+   * `billetes` (#9, mercado 2): conteo por denominación del efectivo
+   * contado (tantos billetes de 1.000, tantos de 500…); el total contado
+   * es la suma y se guarda en `cajaFisica`. El desglose queda en el
+   * registro para auditar el arqueo después. Sin él, el arqueo es el
+   * de antes (total escrito a mano).
    */
-  async function hacerArqueo(cajaFisica: number, faltanteSobrante: number, nota = '') {
+  async function hacerArqueo(
+    cajaFisica: number,
+    faltanteSobrante: number,
+    nota = '',
+    billetes?: Record<number, number>
+  ) {
     try {
       // isFinite: valores ∞ en el conteo físico corromperían caja/arqueos
       if (!isFinite(n(cajaFisica)) || !isFinite(n(faltanteSobrante))) {
         throw new Error('Valores de arqueo inválidos');
       }
-      const arqueo = {
+      // El desglose tiene que sumar el total contado: un conteo que no
+      // cuadra con el físico es un error de tipeo, no un arqueo.
+      const billetesLimpios = billetes ? limpiarConteo(billetes) : undefined;
+      if (billetesLimpios && Object.keys(billetesLimpios).length > 0) {
+        const totalContado = totalBilletes(billetesLimpios);
+        if (Math.abs(totalContado - n(cajaFisica)) > 0.01) {
+          throw new Error(
+            'El conteo por billetes suma ' +
+              fmt(totalContado) +
+              ' y el total contado es ' +
+              fmt(n(cajaFisica)) +
+              ': revisa el conteo'
+          );
+        }
+      }
+      const arqueo: Arqueo = {
         id: genId('arq'),
         fecha: new Date().toISOString(),
         cajaSistema: n(saldoCaja.value),
         cajaFisica: n(cajaFisica),
         faltanteSobrante: n(faltanteSobrante),
         nota,
+        ...(billetesLimpios && Object.keys(billetesLimpios).length > 0 ? { billetes: billetesLimpios } : {}),
       };
 
       // Movimiento de ajuste por la diferencia (mismo contenido que

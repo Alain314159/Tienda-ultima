@@ -22,6 +22,7 @@ import { useRecibo } from './useRecibo';
 import { recargarStores, recargarStoresRefs } from '../stores/recarga';
 import { useNotificacionesStore } from '../stores/useNotificacionesStore';
 import { nuevoFiado } from '../stores/useFiadosStore';
+import { DENOMINACIONES } from '../utils/billetes';
 
 // P1-C: monedas de 1 y 5 (antes empezaba en 10). El campo «Dinero
 // recibido» sigue siendo el campo libre: cualquier monto no tiene que
@@ -30,7 +31,8 @@ import { nuevoFiado } from '../stores/useFiadosStore';
 // sigue en false): al activarla aparece el botón «Mostrar calculadora
 // de billetes» en un modal que ya va justo de alto y empuja «Confirmar
 // Pago» más abajo; sigue siendo opt-in en Ajustes → Ventas.
-const DENOMINACIONES = [1, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000];
+// Las denominaciones viven en utils/billetes.ts: la misma lista la usa
+// el conteo por denominación del arqueo (#9, mercado 2).
 
 /**
  * Venta en curso (idempotencia del cobro, P0-2+3): el id de la venta que

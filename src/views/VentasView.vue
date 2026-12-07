@@ -732,41 +732,11 @@
               {{ cobroModal.calcAbierta ? 'Ocultar' : 'Mostrar' }} calculadora de billetes
             </button>
 
-            <div v-if="cfg.calcBilletesActiva && cobroModal.calcAbierta" class="calc-billetes">
-              <div
-                v-for="d in denominaciones"
-                :key="d"
-                class="denom-row"
-                style="grid-template-columns: 72px 70px auto 1fr"
-              >
-                <span class="denom-label">{{ fmt(d) }}</span>
-                <input
-                  type="number"
-                  inputmode="numeric"
-                  min="0"
-                  step="1"
-                  :aria-label="'Cantidad de billetes de ' + fmt(d)"
-                  v-model.number="cobroModal.billetes[d]"
-                  @input="calcBilletes"
-                  placeholder="0"
-                />
-                <button
-                  type="button"
-                  class="link-btn"
-                  style="font-size: 0.8rem; padding: 0.2rem 0.4rem"
-                  @click="sumarBillete(d)"
-                  :aria-label="'Sumar un billete de ' + fmt(d)"
-                >
-                  +1
-                </button>
-                <span class="denom-sub">{{ fmt(d * (n(cobroModal.billetes[d]) || 0)) }}</span>
-              </div>
-              <div class="calc-total">
-                <div class="row">
-                  <span>Total contado</span><b>{{ fmt(cobroModal.totalContado) }}</b>
-                </div>
-              </div>
-            </div>
+            <CalculadoraBilletes
+              v-if="cfg.calcBilletesActiva && cobroModal.calcAbierta"
+              v-model="cobroModal.billetes"
+              @cambio="calcBilletes"
+            />
           </template>
         </div>
 
@@ -798,6 +768,7 @@ import { useClientesStore, normalizarNombreCliente } from '../stores/useClientes
 import { useHistorial } from '../composables/useHistorial';
 import { useEscanerCodigo } from '../composables/useEscanerCodigo';
 import PanelTurno from '../components/PanelTurno.vue';
+import CalculadoraBilletes from '../components/CalculadoraBilletes.vue';
 import { TOAST, METODOS_PAGO_VENTA_UI } from '../constants';
 import { toastMsg } from '../utils/toast';
 import { mensajeErrorClaro } from '../utils/errorClaro';
@@ -1122,14 +1093,16 @@ function anularVenta(id: string) {
 }
 
 // ===== COBRO =====
+// `denominaciones` y `sumarBillete` ya no se usan en esta vista (la
+// calculadora de billetes es el componente CalculadoraBilletes y suma
+// por dentro), pero se mantienen en useCobro por compatibilidad con
+// sus tests; aquí solo se desestructura lo que la vista usa.
 const {
   cobroModal,
-  denominaciones,
   procesandoVenta,
   iniciarCobro,
   calcBilletes,
   actualizarRecibido,
-  sumarBillete,
   montoExacto,
   confirmarPago,
   cerrarCobro,

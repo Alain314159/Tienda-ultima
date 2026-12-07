@@ -233,6 +233,7 @@
             type="text"
             inputmode="decimal"
             placeholder="Contado físico en caja"
+            @input="alEscribirFisico"
           />
         </div>
         <div>
@@ -248,6 +249,25 @@
           />
         </div>
       </div>
+      <!-- #9 (mercado 2): contar el efectivo por denominación con LA
+           MISMA calculadora de billetes del cobro, en vez de escribir
+           el total contado a mano. El total contado alimenta el campo
+           de arriba; si se escribe el total a mano, el conteo se
+           vacía (el desglose guardado tiene que sumar el total). -->
+      <button
+        class="btn ghost"
+        style="margin-top: 0.5rem; font-size: 0.8rem"
+        @click="conteoBilletesAbierto = !conteoBilletesAbierto"
+      >
+        <icon name="dollar" :size="14" :color="mutColor"></icon>
+        {{ conteoBilletesAbierto ? 'Ocultar' : 'Mostrar' }} conteo por billetes
+      </button>
+      <CalculadoraBilletes
+        v-if="conteoBilletesAbierto"
+        v-model="billetesArqueo"
+        style="margin-top: 0.5rem"
+        @cambio="alContarBilletes"
+      />
       <div v-if="arqueoDiff !== null" class="row" style="margin-top: 0.4rem">
         <span>Diferencia (físico − sistema)</span>
         <b :class="Math.abs(arqueoDiff) < 0.01 ? 'pos' : 'neg'">
@@ -269,6 +289,7 @@
               <div class="det">{{ fmtFH(a.fecha) }} · sistema {{ fmt(a.cajaSistema) }}</div>
               <div class="det" style="font-size: 0.7rem">
                 físico {{ fmt(a.cajaFisica) }}<span v-if="a.nota"> · {{ a.nota }}</span>
+                <span v-if="a.billetes"> · contado por billetes</span>
               </div>
             </div>
             <b :class="Math.abs(n(a.faltanteSobrante)) < 0.01 ? 'pos' : 'neg'">{{
@@ -537,6 +558,8 @@ import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
 import MermaAjuste from '../components/MermaAjuste.vue';
 import GastoForm from '../components/GastoForm.vue';
+import CalculadoraBilletes from '../components/CalculadoraBilletes.vue';
+import { conteoVacio, limpiarConteo, type ConteoBilletes } from '../utils/billetes';
 
 const configStore = useConfigStore();
 const ui = useUIStore();
@@ -892,6 +915,25 @@ function cerrarPeriodo() {
 // ===== ARQUEO DE CAJA (movido de Reportes en el HITO 3) =====
 const arqueoForm = ref({ fisico: '', nota: '' });
 const guardandoArqueo = ref(false);
+// #9 (mercado 2): conteo por denominación del efectivo físico, con la
+// misma calculadora de billetes del cobro.
+const conteoBilletesAbierto = ref(false);
+const billetesArqueo = ref<ConteoBilletes>({});
+
+/** El total contado por billetes alimenta el campo «contado físico». */
+function alContarBilletes(total: number) {
+  arqueoForm.value.fisico = String(total);
+}
+
+/**
+ * Si el total se escribe a mano, el conteo se vacía: el desglose
+ * guardado tiene que sumar el total contado (hacerArqueo lo valida y
+ * rechazaría un arqueo con conteo y total distintos).
+ */
+function alEscribirFisico() {
+  if (!conteoVacio(billetesArqueo.value)) billetesArqueo.value = {};
+}
+
 const arqueoDiff = computed(() => {
   const f = n(arqueoForm.value.fisico);
   if (arqueoForm.value.fisico.trim() === '' || isNaN(f)) return null;
@@ -917,8 +959,15 @@ function hacerArqueoUI() {
       if (guardandoArqueo.value) return;
       guardandoArqueo.value = true;
       try {
-        await cajaStore.hacerArqueo(f, diff, arqueoForm.value.nota.trim());
+        await cajaStore.hacerArqueo(
+          f,
+          diff,
+          arqueoForm.value.nota.trim(),
+          conteoVacio(billetesArqueo.value) ? undefined : limpiarConteo(billetesArqueo.value)
+        );
         arqueoForm.value = { fisico: '', nota: '' };
+        billetesArqueo.value = {};
+        conteoBilletesAbierto.value = false;
         toastMsg('Arqueo registrado');
       } catch (e) {
         toastMsg(e instanceof Error ? e.message : String(e), TOAST.BAD);
