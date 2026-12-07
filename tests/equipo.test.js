@@ -39,7 +39,7 @@ describe('useEquipoStore: crear empleado', () => {
   it('crea al empleado activo, con PIN hasheado y código de invitación', async () => {
     const equipo = useEquipoStore();
     await equipo.cargarTodo();
-    const e = await equipo.crearEmpleado({ nombre: 'Ana', pin: '1234' });
+    const e = await equipo.crearEmpleado({ nombre: 'Ana', pin: '1234', usuario: 'ana', clave: 'secreta1' });
     expect(e.activo).toBe(true);
     expect(e.nombre).toBe('Ana');
     expect(await verificarPin('1234', e.pinHash)).toBe(true);
@@ -60,33 +60,56 @@ describe('useEquipoStore: crear empleado', () => {
     expect(guardadas[0].empleadoId).toBe(e.id);
   });
 
-  it('guarda correo y clave temporal solo en local (nunca en Dexie)', async () => {
+  it('guarda usuario y contraseña solo como hash (nunca en claro, ni en Dexie)', async () => {
     const equipo = useEquipoStore();
     await equipo.cargarTodo();
     const e = await equipo.crearEmpleado({
       nombre: 'Luis',
       pin: '4321',
-      correo: 'luis@correo.com',
-      claveTemporal: 'temporal1',
+      usuario: 'Luis',
+      clave: 'secreta99',
     });
-    const invitacion = equipo.invitacionDeEmpleado(e.id);
-    expect(invitacion.correo).toBe('luis@correo.com');
-    expect(invitacion.claveTemporal).toBe('temporal1');
+    // El usuario se normaliza a minúsculas y la contraseña solo queda como hash.
+    expect(e.usuario).toBe('luis');
+    expect(e.claveHash).toBeTruthy();
+    expect(e.claveHash).not.toContain('secreta99');
+    expect(await verificarPin('secreta99', e.claveHash)).toBe(true);
+    expect(e.cuentaId).toMatch(/^[0-9a-z]{8}$/);
     const fila = await db.empleados.get(e.id);
-    expect(JSON.stringify(fila)).not.toContain('luis@correo.com');
-    expect(JSON.stringify(fila)).not.toContain('temporal1');
-    // El QR/texto de invitación tampoco lleva correo ni clave.
-    expect(equipo.textoInvitacionDe(e.id)).not.toContain('luis@correo.com');
+    expect(JSON.stringify(fila)).not.toContain('secreta99');
+    // El QR/texto de invitación tampoco lleva usuario ni clave.
+    expect(equipo.textoInvitacionDe(e.id)).not.toContain('luis');
+    expect(equipo.textoInvitacionDe(e.id)).not.toContain('secreta99');
   });
 
-  it('rechaza nombre vacío, PIN corto y correo/clave inválidos', async () => {
+  it('rechaza usuario duplicado entre empleados activos', async () => {
     const equipo = useEquipoStore();
     await equipo.cargarTodo();
-    await expect(equipo.crearEmpleado({ nombre: '', pin: '1234' })).rejects.toThrow();
-    await expect(equipo.crearEmpleado({ nombre: 'Ana', pin: '12' })).rejects.toThrow();
-    await expect(equipo.crearEmpleado({ nombre: 'Ana', pin: '1234', correo: 'no-correo' })).rejects.toThrow();
+    await equipo.crearEmpleado({ nombre: 'Ana', pin: '1234', usuario: 'ana', clave: 'secreta1' });
     await expect(
-      equipo.crearEmpleado({ nombre: 'Ana', pin: '1234', correo: 'a@b.com', claveTemporal: 'abc' })
+      equipo.crearEmpleado({ nombre: 'Otra Ana', pin: '4321', usuario: 'ANA', clave: 'secreta2' })
+    ).rejects.toThrow(/ya lo usa/);
+    expect(await db.empleados.count()).toBe(1);
+  });
+
+  it('rechaza nombre vacío, PIN corto y usuario/clave inválidos', async () => {
+    const equipo = useEquipoStore();
+    await equipo.cargarTodo();
+    await expect(
+      equipo.crearEmpleado({ nombre: '', pin: '1234', usuario: 'ana', clave: 'secreta1' })
+    ).rejects.toThrow();
+    await expect(
+      equipo.crearEmpleado({ nombre: 'Ana', pin: '12', usuario: 'ana', clave: 'secreta1' })
+    ).rejects.toThrow();
+    await expect(
+      equipo.crearEmpleado({ nombre: 'Ana', pin: '1234', usuario: 'an', clave: 'secreta1' })
+    ).rejects.toThrow();
+    await expect(
+      equipo.crearEmpleado({ nombre: 'Ana', pin: '1234', usuario: 'ana!', clave: 'secreta1' })
+    ).rejects.toThrow();
+    await expect(equipo.crearEmpleado({ nombre: 'Ana', pin: '1234', usuario: 'ana', clave: 'abc' })).rejects.toThrow();
+    await expect(
+      equipo.crearEmpleado({ nombre: 'Ana', pin: '1234', usuario: '', clave: 'secreta1' })
     ).rejects.toThrow();
     expect(await db.empleados.count()).toBe(0);
   });
@@ -94,7 +117,7 @@ describe('useEquipoStore: crear empleado', () => {
   it('la creación queda registrada en cambios (viaja por la red)', async () => {
     const equipo = useEquipoStore();
     await equipo.cargarTodo();
-    const e = await equipo.crearEmpleado({ nombre: 'Ana', pin: '1234' });
+    const e = await equipo.crearEmpleado({ nombre: 'Ana', pin: '1234', usuario: 'ana', clave: 'secreta1' });
     const cambios = await db.cambios.where('tabla').equals('empleados').toArray();
     expect(cambios.some((c) => c.registroId === e.id)).toBe(true);
   });
@@ -104,7 +127,7 @@ describe('useEquipoStore: revocar y cambiar PIN', () => {
   it('revocar desactiva empleado y membresía, borra la invitación y marca fecha', async () => {
     const equipo = useEquipoStore();
     await equipo.cargarTodo();
-    const e = await equipo.crearEmpleado({ nombre: 'Ana', pin: '1234' });
+    const e = await equipo.crearEmpleado({ nombre: 'Ana', pin: '1234', usuario: 'ana', clave: 'secreta1' });
     await equipo.registrarSolicitud(e.id, 'uid_ana');
     await equipo.aprobarSolicitud(equipo.miembroDeEmpleado(e.id).id);
     expect(equipo.miembroDeEmpleado(e.id).activo).toBe(true);
@@ -126,25 +149,58 @@ describe('useEquipoStore: revocar y cambiar PIN', () => {
     expect(await equipo.revocarEmpleado('emp_inexistente')).toBeNull();
   });
 
-  it('cambiar el PIN revoca al viejo y crea uno nuevo con el mismo nombre', async () => {
+  it('cambiar el PIN revoca al viejo y crea uno nuevo con el mismo nombre y el mismo acceso', async () => {
     const equipo = useEquipoStore();
     await equipo.cargarTodo();
-    const viejo = await equipo.crearEmpleado({ nombre: 'Ana', pin: '1234' });
+    const viejo = await equipo.crearEmpleado({ nombre: 'Ana', pin: '1234', usuario: 'ana', clave: 'secreta1' });
     const nuevo = await equipo.cambiarPin(viejo.id, '9999');
     expect(nuevo.id).not.toBe(viejo.id);
     expect(nuevo.nombre).toBe('Ana');
     expect(nuevo.activo).toBe(true);
     expect(await verificarPin('9999', nuevo.pinHash)).toBe(true);
+    // El acceso por usuario+contraseña se conserva: misma cuenta de Auth.
+    expect(nuevo.usuario).toBe('ana');
+    expect(nuevo.cuentaId).toBe(viejo.cuentaId);
+    expect(await verificarPin('secreta1', nuevo.claveHash)).toBe(true);
     expect(equipo.empleadoPorId(viejo.id).activo).toBe(false);
     expect(equipo.empleadosActivos).toHaveLength(1);
     expect(equipo.invitacionDeEmpleado(nuevo.id)).toBeTruthy();
     expect(equipo.invitacionDeEmpleado(viejo.id)).toBeUndefined();
   });
 
+  it('cambiar la clave es la misma fila con otro hash (usuario y cuenta no cambian)', async () => {
+    const equipo = useEquipoStore();
+    await equipo.cargarTodo();
+    const e = await equipo.crearEmpleado({ nombre: 'Ana', pin: '1234', usuario: 'ana', clave: 'secreta1' });
+    const actualizado = await equipo.cambiarClave(e.id, 'nueva99');
+    expect(actualizado.id).toBe(e.id);
+    expect(actualizado.usuario).toBe('ana');
+    expect(actualizado.cuentaId).toBe(e.cuentaId);
+    expect(await verificarPin('nueva99', actualizado.claveHash)).toBe(true);
+    expect(await verificarPin('secreta1', actualizado.claveHash)).toBe(false);
+    expect(await verificarPin('1234', actualizado.pinHash)).toBe(true);
+  });
+
+  it('dar acceso a un empleado viejo (sin usuario) le pone usuario, hash y cuentaId', async () => {
+    const equipo = useEquipoStore();
+    await equipo.cargarTodo();
+    // Empleado creado antes de A5: solo PIN local (vía el servicio, sin acceso).
+    const { prepararEmpleadoNuevo } = await import('../src/services/empleados');
+    const viejo = await prepararEmpleadoNuevo({ nombre: 'Luis', pin: '4321' });
+    await db.empleados.put(viejo);
+    await equipo.cargarTodo();
+    expect(equipo.empleadoPorId(viejo.id).usuario).toBeUndefined();
+    const actualizado = await equipo.asignarAcceso(viejo.id, 'Luis', 'secreta99');
+    expect(actualizado.id).toBe(viejo.id);
+    expect(actualizado.usuario).toBe('luis');
+    expect(actualizado.cuentaId).toMatch(/^[0-9a-z]{8}$/);
+    expect(await verificarPin('secreta99', actualizado.claveHash)).toBe(true);
+  });
+
   it('cambiar el PIN con PIN inválido no toca nada', async () => {
     const equipo = useEquipoStore();
     await equipo.cargarTodo();
-    const e = await equipo.crearEmpleado({ nombre: 'Ana', pin: '1234' });
+    const e = await equipo.crearEmpleado({ nombre: 'Ana', pin: '1234', usuario: 'ana', clave: 'secreta1' });
     await expect(equipo.cambiarPin(e.id, '12')).rejects.toThrow();
     expect(equipo.empleadosActivos).toHaveLength(1);
     expect(equipo.empleadoPorId(e.id).activo).toBe(true);
@@ -155,7 +211,7 @@ describe('useEquipoStore: solicitudes pendientes', () => {
   it('registrar → pendiente → aprobar activa la membresía', async () => {
     const equipo = useEquipoStore();
     await equipo.cargarTodo();
-    const e = await equipo.crearEmpleado({ nombre: 'Ana', pin: '1234' });
+    const e = await equipo.crearEmpleado({ nombre: 'Ana', pin: '1234', usuario: 'ana', clave: 'secreta1' });
     const miembro = await equipo.registrarSolicitud(e.id, 'uid_ana');
     expect(miembro.activo).toBe(false);
     expect(miembro.authUserId).toBe('uid_ana');
@@ -169,7 +225,7 @@ describe('useEquipoStore: solicitudes pendientes', () => {
   it('registrar dos veces no duplica la membresía', async () => {
     const equipo = useEquipoStore();
     await equipo.cargarTodo();
-    const e = await equipo.crearEmpleado({ nombre: 'Ana', pin: '1234' });
+    const e = await equipo.crearEmpleado({ nombre: 'Ana', pin: '1234', usuario: 'ana', clave: 'secreta1' });
     const m1 = await equipo.registrarSolicitud(e.id, 'uid_ana');
     const m2 = await equipo.registrarSolicitud(e.id, 'uid_ana');
     expect(m2.id).toBe(m1.id);
@@ -179,7 +235,7 @@ describe('useEquipoStore: solicitudes pendientes', () => {
   it('rechazar borra la solicitud pero el empleado sigue existiendo', async () => {
     const equipo = useEquipoStore();
     await equipo.cargarTodo();
-    const e = await equipo.crearEmpleado({ nombre: 'Ana', pin: '1234' });
+    const e = await equipo.crearEmpleado({ nombre: 'Ana', pin: '1234', usuario: 'ana', clave: 'secreta1' });
     const miembro = await equipo.registrarSolicitud(e.id, null);
     expect(equipo.caminoDe(e.id)).toBe('local');
     await equipo.rechazarSolicitud(miembro.id);
@@ -191,7 +247,7 @@ describe('useEquipoStore: solicitudes pendientes', () => {
   it('aprobar una solicitud que ya no está pendiente lanza error', async () => {
     const equipo = useEquipoStore();
     await equipo.cargarTodo();
-    const e = await equipo.crearEmpleado({ nombre: 'Ana', pin: '1234' });
+    const e = await equipo.crearEmpleado({ nombre: 'Ana', pin: '1234', usuario: 'ana', clave: 'secreta1' });
     const miembro = await equipo.registrarSolicitud(e.id, 'uid_ana');
     await equipo.aprobarSolicitud(miembro.id);
     await expect(equipo.aprobarSolicitud(miembro.id)).rejects.toThrow(/pendiente/);
@@ -202,7 +258,7 @@ describe('useEquipoStore: camino, último contacto y revocación pendiente', () 
   it('sin membresía ni teléfono: sin-vincular y nunca visto', async () => {
     const equipo = useEquipoStore();
     await equipo.cargarTodo();
-    const e = await equipo.crearEmpleado({ nombre: 'Ana', pin: '1234' });
+    const e = await equipo.crearEmpleado({ nombre: 'Ana', pin: '1234', usuario: 'ana', clave: 'secreta1' });
     expect(equipo.caminoDe(e.id)).toBe('sin-vincular');
     expect(equipo.ultimoContactoDe(e.id)).toBeNull();
     expect(equipo.revocacionPendienteDe(e.id)).toBe(false);
@@ -211,7 +267,7 @@ describe('useEquipoStore: camino, último contacto y revocación pendiente', () 
   it('revocación pendiente mientras su teléfono no se ve desde la revocación', async () => {
     const equipo = useEquipoStore();
     await equipo.cargarTodo();
-    const e = await equipo.crearEmpleado({ nombre: 'Ana', pin: '1234' });
+    const e = await equipo.crearEmpleado({ nombre: 'Ana', pin: '1234', usuario: 'ana', clave: 'secreta1' });
     await db.dispositivos.put({
       id: 'dev_ana',
       nombre: 'Teléfono de Ana',
@@ -238,7 +294,7 @@ describe('useEquipoStore: camino, último contacto y revocación pendiente', () 
   it('regenerar el código invalida el viejo', async () => {
     const equipo = useEquipoStore();
     await equipo.cargarTodo();
-    const e = await equipo.crearEmpleado({ nombre: 'Ana', pin: '1234' });
+    const e = await equipo.crearEmpleado({ nombre: 'Ana', pin: '1234', usuario: 'ana', clave: 'secreta1' });
     const viejo = equipo.invitacionDeEmpleado(e.id).codigo;
     const nuevo = equipo.regenerarCodigoInvitacion(e.id);
     expect(esCodigoInvitacion(nuevo)).toBe(true);

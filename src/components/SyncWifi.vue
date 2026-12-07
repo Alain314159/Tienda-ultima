@@ -9,6 +9,14 @@
  * el código QR, como antes. El código de texto (SDP) solo queda como último
  * recurso para copiar y pegar, nunca para dictar.
  *
+ * Variante «emparejar como empleado» (Lote A5, D9 nuevo; ver ADR-0013):
+ * el teléfono del empleado se une con «Me uno como empleado» y recibe su
+ * acceso —el registro del empleado, que viaja por la sync como cualquier
+ * fila— para poder entrar después con su usuario y contraseña. El
+ * emparejamiento YA NO entrega ningún QR para crear la cuenta: la cuenta
+ * se crea sola al entrar, con internet. El flujo de sync es el mismo;
+ * solo cambian los textos y lo que se muestra al terminar.
+ *
  * SEG-P1: el código de 6 dígitos es a la vez nombre de la sala pública y
  * secreto de emparejamiento (ver `canalSenalWifi` en nube.ts): si se
  * compartió por un canal inseguro, la vía por código no es segura y hay
@@ -62,6 +70,13 @@ type Fase =
 
 const fase = ref<Fase>('inicio');
 const rol = ref<'creador' | 'union'>('creador');
+/**
+ * Variante «emparejar como empleado» (Lote A5): el teléfono que se une
+ * es el del empleado y viene a recibir su acceso. No cambia el flujo
+ * de sync, solo los textos y el final: al terminar se le dice que entre
+ * con su usuario y su contraseña en «Nube y cuenta».
+ */
+const modoEmpleado = ref(false);
 const codigoPropio = ref('');
 const textoVisible = ref(false);
 const pegado = ref('');
@@ -129,6 +144,7 @@ function reiniciar(): void {
   detenerCamara();
   cerrarEnlace(enlace);
   enlace = null;
+  modoEmpleado.value = false;
   codigoPropio.value = '';
   textoVisible.value = false;
   pegado.value = '';
@@ -227,6 +243,16 @@ function iniciarUnion(): void {
   rol.value = 'union';
   codigoSala.value = '';
   fase.value = 'unirse';
+}
+
+/**
+ * Variante «emparejar como empleado» (Lote A5): el mismo flujo de
+ * unión, pero el teléfono viene a recibir su acceso. Al terminar, la
+ * pantalla de «listo» le dice que entre con su usuario y contraseña.
+ */
+function iniciarUnionEmpleado(): void {
+  iniciarUnion();
+  modoEmpleado.value = true;
 }
 
 /**
@@ -508,6 +534,10 @@ onBeforeUnmount(() => {
           Une este teléfono con otro que tenga la misma app en la misma red WiFi. El teléfono que crea el enlace muestra
           un código de 6 dígitos y el otro solo tiene que escribirlo; sin internet, se usa el código QR.
         </p>
+        <p v-if="fase !== 'listo' && modoEmpleado" class="sync-ayuda">
+          Te unes como empleado: este teléfono recibe tu acceso del jefe. Al terminar, entra con tu usuario y tu
+          contraseña en «Nube y cuenta» → «Entrar como empleado». Con internet, tu cuenta se crea sola al entrar.
+        </p>
 
         <!-- W-P2: la pausa tras restaurar un respaldo vale también para WiFi
            (mismo aviso + botón de reanudar que en nube). -->
@@ -523,6 +553,9 @@ onBeforeUnmount(() => {
           <button class="sync-boton" type="button" @click="iniciarCreador">Este teléfono crea el enlace</button>
           <button class="sync-boton sync-secundario" type="button" @click="iniciarUnion">
             Este teléfono se une (escribe un código)
+          </button>
+          <button class="sync-boton sync-secundario" type="button" @click="iniciarUnionEmpleado">
+            Me uno como empleado (recibir mi acceso)
           </button>
         </template>
 
@@ -679,6 +712,10 @@ onBeforeUnmount(() => {
 
         <template v-else-if="fase === 'listo'">
           <p class="sync-titulo">Teléfonos sincronizados</p>
+          <p v-if="modoEmpleado" class="sync-paso">
+            Tu acceso llegó a este teléfono. Ahora entra con tu usuario y tu contraseña en «Nube y cuenta» → «Entrar
+            como empleado». Sin internet puedes vender igual; con internet, tu cuenta se crea sola al entrar.
+          </p>
           <ul class="sync-lista">
             <li>{{ resultado.aplicados }} cambios recibidos del otro teléfono.</li>
             <li>{{ resultado.enviado }} cambios enviados.</li>

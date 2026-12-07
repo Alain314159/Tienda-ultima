@@ -5,9 +5,9 @@
     <div class="card">
       <h2 class="card-title"><icon name="users" :size="18"></icon> Equipo de la tienda</h2>
       <div class="info-box" style="margin-bottom: 0.6rem">
-        Solo el jefe ve esta pantalla. Aquí se crean los empleados (nombre + PIN de 4 dígitos), se les entrega su
-        invitación (código de 6 dígitos o QR), se aprueban sus solicitudes de unirse y se les revoca el acceso. El
-        empleado vende con su PIN y nunca ve esta pantalla.
+        Solo el jefe ve esta pantalla. Aquí se crean los empleados (nombre + PIN de 4 dígitos + usuario y contraseña),
+        se les entrega su invitación (código de 6 dígitos o QR), se aprueban sus solicitudes de unirse y se les revoca
+        el acceso. El empleado vende con su usuario y su contraseña y nunca ve esta pantalla.
       </div>
 
       <!-- Solicitudes pendientes de unirse -->
@@ -41,29 +41,29 @@
           placeholder="1234"
           autocomplete="new-password"
         />
-        <label class="lbl" for="eq-correo">Correo (opcional, si se vincula cuenta)</label>
+        <label class="lbl" for="eq-usuario">Usuario (para entrar: único, mín. 3 caracteres)</label>
         <input
-          id="eq-correo"
-          v-model="form.correo"
-          type="email"
-          placeholder="empleado@correo.com"
-          autocomplete="email"
+          id="eq-usuario"
+          v-model="form.usuario"
+          type="text"
+          placeholder="ana"
+          autocapitalize="off"
+          autocomplete="username"
         />
-        <template v-if="form.correo.trim()">
-          <label class="lbl" for="eq-clave">Clave temporal (mín. 6 caracteres)</label>
-          <input
-            id="eq-clave"
-            v-model="form.clave"
-            type="text"
-            placeholder="Clave temporal"
-            autocomplete="new-password"
-          />
-        </template>
+        <label class="lbl" for="eq-clave">Contraseña (mín. 6 caracteres)</label>
+        <input
+          id="eq-clave"
+          v-model="form.clave"
+          type="text"
+          placeholder="Contraseña del empleado"
+          autocomplete="new-password"
+        />
       </div>
       <p v-if="errorForm" class="error-msg" role="alert">{{ errorForm }}</p>
       <p class="muted" style="font-size: 0.72rem">
-        El PIN se guarda solo como hash y nunca se muestra ni viaja por la red. El correo y la clave temporal solo viven
-        en este teléfono (nunca se sincronizan ni van en el QR): el empleado los usa al enlazar, con internet.
+        El PIN y la contraseña se guardan solo como hash y nunca se muestran. La contraseña dísela al empleado en
+        persona: no se puede recuperar después, solo cambiarla. Con su usuario y su contraseña entra en su teléfono; con
+        internet, su cuenta se crea sola al entrar.
       </p>
       <button class="btn pri" :disabled="creando" @click="crear">
         <icon name="plus" :size="18"></icon> {{ creando ? 'Creando…' : 'Crear empleado' }}
@@ -77,6 +77,8 @@
       <div v-for="e in equipo.empleadosActivos" :key="e.id" class="empleado-row">
         <div class="empleado-info">
           <strong>{{ e.nombre }}</strong>
+          <span v-if="e.usuario" class="muted"> · @{{ e.usuario }}</span>
+          <span v-else class="badge badge-warn">Sin acceso</span>
           <span class="muted"> · {{ textoCamino(equipo.caminoDe(e.id)) }}</span>
           <div class="muted" style="font-size: 0.78rem">
             Último contacto: {{ formatearUltimoContacto(equipo.ultimoContactoDe(e.id)) }}
@@ -90,6 +92,8 @@
         <div class="empleado-acciones">
           <button class="btn ghost btn-inline" @click="mostrarInvitacion(e.id)">Invitación</button>
           <button class="btn ghost btn-inline" @click="empezarCambioPin(e.id)">Cambiar PIN</button>
+          <button v-if="e.usuario" class="btn ghost btn-inline" @click="empezarCambioClave(e.id)">Cambiar clave</button>
+          <button v-else class="btn ghost btn-inline" @click="empezarAsignarAcceso(e.id)">Dar acceso</button>
           <button class="btn bad btn-inline" @click="pedirRevocar(e)">Revocar</button>
         </div>
         <!-- Cambio de PIN: revocar y volver a crear (diseño §2.1) -->
@@ -114,6 +118,55 @@
           </div>
           <p v-if="errorPin" class="error-msg" role="alert">{{ errorPin }}</p>
         </div>
+        <!-- Cambio de contraseña: misma fila, solo cambia el hash (D9 nuevo) -->
+        <div v-if="cambioClavePara === e.id" class="cambio-pin">
+          <p class="muted" style="font-size: 0.78rem">
+            La contraseña nueva es la que usará {{ e.nombre }} para entrar. La vieja deja de funcionar en cuanto su
+            teléfono sincronice. El usuario (@{{ e.usuario }}) no cambia.
+          </p>
+          <div style="display: flex; gap: 0.4rem; align-items: center">
+            <input
+              v-model="claveNueva"
+              type="text"
+              placeholder="Contraseña nueva (mín. 6 caracteres)"
+              aria-label="Contraseña nueva"
+              autocomplete="new-password"
+            />
+            <button class="btn pri btn-inline" :disabled="cambiandoClave" @click="confirmarCambioClave(e.id)">
+              Guardar
+            </button>
+            <button class="btn ghost btn-inline" @click="cancelarCambioClave">Cancelar</button>
+          </div>
+          <p v-if="errorClave" class="error-msg" role="alert">{{ errorClave }}</p>
+        </div>
+        <!-- Dar acceso a un empleado creado antes de A5 (solo con PIN local) -->
+        <div v-if="accesoPara === e.id" class="cambio-pin">
+          <p class="muted" style="font-size: 0.78rem">
+            {{ e.nombre }} no tiene usuario ni contraseña todavía: dale un acceso para que pueda entrar en su teléfono.
+          </p>
+          <div style="display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap">
+            <input
+              v-model="accesoUsuario"
+              type="text"
+              placeholder="Usuario (mín. 3 caracteres)"
+              aria-label="Usuario nuevo"
+              autocapitalize="off"
+              autocomplete="username"
+            />
+            <input
+              v-model="accesoClave"
+              type="text"
+              placeholder="Contraseña (mín. 6 caracteres)"
+              aria-label="Contraseña nueva"
+              autocomplete="new-password"
+            />
+            <button class="btn pri btn-inline" :disabled="asignandoAcceso" @click="confirmarAsignarAcceso(e.id)">
+              Guardar
+            </button>
+            <button class="btn ghost btn-inline" @click="cancelarAsignarAcceso">Cancelar</button>
+          </div>
+          <p v-if="errorAcceso" class="error-msg" role="alert">{{ errorAcceso }}</p>
+        </div>
       </div>
     </div>
 
@@ -121,8 +174,13 @@
     <div v-if="invitacionPara" class="card">
       <h2 class="card-title"><icon name="share" :size="18"></icon> Invitación de {{ nombreInvitacion }}</h2>
       <p class="muted" style="font-size: 0.8rem">
-        El empleado abre la app → «Unirse a una tienda» y escribe el código o escanea el QR (en persona; la entrega del
-        acceso es del Lote A5). El código solo vale para este empleado.
+        En el teléfono del empleado: «Compartir por WiFi» → «Me uno como empleado» con el código que muestra este
+        teléfono (el acceso llega por la red local, sin crear ninguna cuenta por QR). Después entra con su usuario
+        <span v-if="usuarioInvitacion"
+          >(<strong>@{{ usuarioInvitacion }}</strong
+          >)</span
+        >
+        y su contraseña en «Nube y cuenta» → «Entrar como empleado»; con internet, su cuenta se crea sola al entrar.
       </p>
       <div class="codigo-invitacion" aria-label="Código de invitación">{{ codigoInvitacion }}</div>
       <div style="display: flex; gap: 0.4rem; flex-wrap: wrap; margin: 0.5rem 0">
@@ -133,10 +191,9 @@
       <canvas ref="qrCanvas" width="320" height="320" aria-label="Código QR de invitación"></canvas>
       <p v-if="errorQr" class="error-msg" role="alert">{{ errorQr }}</p>
       <div v-if="invitacionLocal" class="muted" style="font-size: 0.78rem">
-        <span v-if="invitacionLocal.correo">Correo para vincular la cuenta: {{ invitacionLocal.correo }}</span>
-        <span v-if="invitacionLocal.claveTemporal"> · Clave temporal: {{ invitacionLocal.claveTemporal }}</span>
-        <span v-if="!invitacionLocal.correo">Sin cuenta vinculada (solo local por ahora).</span>
-        <br />Estos datos solo viven en este teléfono: díselos al empleado en persona, no los mandes por chat.
+        <span v-if="usuarioInvitacion"
+          >Usuario: <strong>@{{ usuarioInvitacion }}</strong> · </span
+        >La contraseña dísela en persona: no se muestra ni se puede recuperar, solo cambiarla.
       </div>
     </div>
 
@@ -181,7 +238,7 @@ const sec = 'equipo';
 const equipo = useEquipoStore();
 const ui = useUIStore();
 
-const form = ref({ nombre: '', pin: '', correo: '', clave: '' });
+const form = ref({ nombre: '', pin: '', usuario: '', clave: '' });
 const errorForm = ref('');
 const creando = ref(false);
 
@@ -190,11 +247,23 @@ const pinNuevo = ref('');
 const errorPin = ref('');
 const cambiandoPin = ref(false);
 
+const cambioClavePara = ref<string | null>(null);
+const claveNueva = ref('');
+const errorClave = ref('');
+const cambiandoClave = ref(false);
+
+const accesoPara = ref<string | null>(null);
+const accesoUsuario = ref('');
+const accesoClave = ref('');
+const errorAcceso = ref('');
+const asignandoAcceso = ref(false);
+
 const invitacionPara = ref<string | null>(null);
 const qrCanvas = ref<HTMLCanvasElement | null>(null);
 const errorQr = ref('');
 
 const nombreInvitacion = computed(() => equipo.empleadoPorId(invitacionPara.value ?? '')?.nombre ?? '');
+const usuarioInvitacion = computed(() => equipo.empleadoPorId(invitacionPara.value ?? '')?.usuario ?? '');
 const codigoInvitacion = computed(() => equipo.invitacionDeEmpleado(invitacionPara.value ?? '')?.codigo ?? '');
 const invitacionLocal = computed(() => equipo.invitacionDeEmpleado(invitacionPara.value ?? ''));
 
@@ -214,10 +283,10 @@ async function crear() {
     const empleado = await equipo.crearEmpleado({
       nombre: form.value.nombre,
       pin: form.value.pin,
-      correo: form.value.correo || undefined,
-      claveTemporal: form.value.clave || undefined,
+      usuario: form.value.usuario,
+      clave: form.value.clave,
     });
-    form.value = { nombre: '', pin: '', correo: '', clave: '' };
+    form.value = { nombre: '', pin: '', usuario: '', clave: '' };
     toastMsg(`Empleado ${empleado.nombre} creado`, TOAST.OK);
     invitacionPara.value = empleado.id;
   } catch (e) {
@@ -262,6 +331,61 @@ async function confirmarCambioPin(id: string) {
     errorPin.value = e instanceof Error ? e.message : 'No se pudo cambiar el PIN';
   } finally {
     cambiandoPin.value = false;
+  }
+}
+
+function empezarCambioClave(id: string) {
+  cambioClavePara.value = id;
+  claveNueva.value = '';
+  errorClave.value = '';
+}
+
+function cancelarCambioClave() {
+  cambioClavePara.value = null;
+  claveNueva.value = '';
+  errorClave.value = '';
+}
+
+async function confirmarCambioClave(id: string) {
+  errorClave.value = '';
+  cambiandoClave.value = true;
+  try {
+    await equipo.cambiarClave(id, claveNueva.value);
+    toastMsg('Contraseña cambiada: dísela al empleado en persona', TOAST.OK);
+    cancelarCambioClave();
+  } catch (e) {
+    errorClave.value = e instanceof Error ? e.message : 'No se pudo cambiar la contraseña';
+  } finally {
+    cambiandoClave.value = false;
+  }
+}
+
+function empezarAsignarAcceso(id: string) {
+  accesoPara.value = id;
+  accesoUsuario.value = '';
+  accesoClave.value = '';
+  errorAcceso.value = '';
+}
+
+function cancelarAsignarAcceso() {
+  accesoPara.value = null;
+  accesoUsuario.value = '';
+  accesoClave.value = '';
+  errorAcceso.value = '';
+}
+
+async function confirmarAsignarAcceso(id: string) {
+  errorAcceso.value = '';
+  asignandoAcceso.value = true;
+  try {
+    await equipo.asignarAcceso(id, accesoUsuario.value, accesoClave.value);
+    toastMsg('Acceso creado: dile su usuario y su contraseña en persona', TOAST.OK);
+    cancelarAsignarAcceso();
+    invitacionPara.value = id;
+  } catch (e) {
+    errorAcceso.value = e instanceof Error ? e.message : 'No se pudo crear el acceso';
+  } finally {
+    asignandoAcceso.value = false;
   }
 }
 

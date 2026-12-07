@@ -17,11 +17,13 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { DialogRoot, DialogPortal, DialogOverlay, DialogContent, DialogTitle } from 'reka-ui';
 import { db, seguimiento } from '../db';
 import { recargarTodoStores } from '../stores/recarga';
+import { useEmpleadoStore } from '../stores/useEmpleadoStore';
 import { useNubeStore } from '../stores/useNubeStore';
 import { useUIStore } from '../stores/useUIStore';
 import { toastMsg } from '../utils/toast';
 import { TOAST } from '../constants';
 import { Log } from '../services/logger';
+import { textoVinculo } from '../services/sesionEmpleado';
 import { alVolverDeGoogle, salirDeNube, sesionNube, entrarConGoogle, googleListo } from '../sync/nube';
 import { listarDescartesPagina } from '../sync/descartes';
 import type { Descarte } from '../sync/tipos';
@@ -42,6 +44,69 @@ function onOpenChange(open: boolean) {
 // texto local y el diálogo de cierre de sesión.
 const nube = useNubeStore();
 const ui = useUIStore();
+/** Sesión local del empleado (Lote A5): usuario + contraseña, sin internet vale. */
+const empleado = useEmpleadoStore();
+/**
+ * Modo solo (requisito duro 2026-12-07): el login de empleado es un
+ * camino AÑADIDO y NO aparece cuando no hay empleados. El usuario solo
+ * nunca ve ni le piden equipo, empleados ni invitaciones: la pantalla
+ * es exactamente la de antes (correo/Google). Se comprueba al abrir el
+ * panel: si la tabla `empleados` está vacía, no hay nada que mostrar.
+ */
+const tieneEmpleados = ref(false);
+async function actualizarTieneEmpleados(): Promise<void> {
+  try {
+    tieneEmpleados.value = (await db.empleados.count()) > 0;
+  } catch {
+    tieneEmpleados.value = false;
+  }
+}
+const empUsuario = ref('');
+const empClave = ref('');
+/** Contraseña para vincular la cuenta a mano (se pide de nuevo: nunca se guarda). */
+const empClaveVincular = ref('');
+const empOcupado = ref(false);
+const empAviso = ref('');
+
+/** Entra como empleado con usuario + contraseña (verifica en local, sin internet). */
+async function entrarEmpleado(): Promise<void> {
+  if (empOcupado.value) return;
+  empOcupado.value = true;
+  empAviso.value = '';
+  try {
+    await empleado.iniciarSesion(empUsuario.value, empClave.value);
+    empClave.value = '';
+    toastMsg(`Sesión de empleado: ${empleado.empleadoActivo?.nombre ?? ''}`);
+  } catch (e) {
+    empAviso.value = e instanceof Error ? e.message : 'No se pudo entrar. Inténtalo de nuevo.';
+    Log.error('CuentaNube: entrar como empleado falló', e);
+  } finally {
+    empOcupado.value = false;
+  }
+}
+
+/** Vincula la cuenta del empleado a mano (con internet): crea la cuenta o entra en ella. */
+async function vincularEmpleado(): Promise<void> {
+  if (empOcupado.value) return;
+  empOcupado.value = true;
+  empAviso.value = '';
+  try {
+    await empleado.vincularCuenta(empClaveVincular.value);
+    empClaveVincular.value = '';
+    toastMsg('Cuenta vinculada: el jefe tiene que aprobarte en Equipo');
+  } catch (e) {
+    empAviso.value = e instanceof Error ? e.message : 'No se pudo vincular la cuenta. Inténtalo de nuevo.';
+    Log.error('CuentaNube: vincular cuenta de empleado falló', e);
+  } finally {
+    empOcupado.value = false;
+  }
+}
+
+/** Cierra la sesión local del empleado (su sesión de nube no se toca). */
+function salirEmpleado(): void {
+  empleado.cerrarSesion();
+  toastMsg('Sesión de empleado cerrada');
+}
 const sesion = computed(() => (nube.sesionCorreo ? { correo: nube.sesionCorreo } : null));
 const ocupado = ref(false);
 const aviso = ref('');
@@ -103,7 +168,10 @@ async function cargarMasDescartes(): Promise<void> {
 watch(
   () => props.abierto,
   (abierto) => {
-    if (abierto) void cargarDescartes();
+    if (abierto) {
+      void cargarDescartes();
+      void actualizarTieneEmpleados();
+    }
   }
 );
 
@@ -227,6 +295,10 @@ let quitarEnlace: (() => void) | undefined;
 onMounted(async () => {
   await nube.cargarUltimaSync();
   await cargarDescartes();
+  await actualizarTieneEmpleados();
+  // Sesión local del empleado (Lote A5): se restaura al abrir el panel
+  // para no mostrar «sin sesión» con una sesión del día guardada.
+  await empleado.cargarSesion();
   // App.vue ya restaura la sesión al arrancar; si el panel se abre antes
   // de que termine (o la sesión quedó pendiente por falta de red), se
   // intenta aquí para no mostrar «Sin sesión» con una sesión guardada.
@@ -265,7 +337,77 @@ onBeforeUnmount(() => {
           <button class="nube-cerrar" type="button" aria-label="Cerrar" @click="$emit('cerrar')">×</button>
         </header>
 
-        <template v-if="!sesion">
+        <!-- Sesión del empleado (Lote A5, D9 nuevo): usuario + contraseña
+             del jefe, verificación local (vale sin internet). La sesión
+             dura el día; el vínculo con la cuenta se hace con internet. -->
+        <section v-if="empleado.haySesionEmpleado" aria-label="Sesión de empleado">
+          <p class="nube-texto">
+            Sesión de empleado: <strong>{{ empleado.empleadoActivo?.nombre }}</strong>
+            <span v-if="empleado.empleadoActivo?.usuario">(@{{ empleado.empleadoActivo.usuario }})</span>.
+            {{ textoVinculo(empleado.vinculo) }}<span v-if="empleado.correoVinculo">: {{ empleado.correoVinculo }}</span
+            >.
+          </p>
+          <template v-if="empleado.vinculo === 'pendiente'">
+            <p class="nube-texto">
+              Tu cuenta aún no está vinculada: con internet se vincula sola al entrar; si no, escríbela aquí con tu
+              contraseña y se crea sola (el jefe te aprueba después en Equipo).
+            </p>
+            <label class="nube-campo">
+              Contraseña
+              <input
+                v-model="empClaveVincular"
+                type="password"
+                autocomplete="current-password"
+                placeholder="Tu contraseña"
+                @keyup.enter="vincularEmpleado"
+              />
+            </label>
+            <button class="nube-boton" type="button" :disabled="empOcupado" @click="vincularEmpleado">
+              Vincular mi cuenta
+            </button>
+          </template>
+          <template v-else-if="empleado.vinculo === 'sin-cuenta'">
+            <p class="nube-texto">
+              Este empleado no tiene usuario ni contraseña: pídele al jefe que te añada el acceso en Equipo.
+            </p>
+          </template>
+          <button class="nube-boton nube-secundario" type="button" :disabled="empOcupado" @click="salirEmpleado">
+            Salir como empleado
+          </button>
+        </section>
+        <section v-else-if="tieneEmpleados" aria-label="Entrar como empleado">
+          <p class="nube-texto"><strong>¿Eres empleado de una tienda?</strong></p>
+          <p class="nube-texto">
+            Entra con el usuario y la contraseña que te dio el jefe. Funciona sin internet: la sesión dura el día. Con
+            internet, tu cuenta se crea sola al entrar.
+          </p>
+          <label class="nube-campo">
+            Usuario
+            <input
+              v-model="empUsuario"
+              type="text"
+              autocapitalize="off"
+              autocomplete="username"
+              placeholder="tu usuario"
+            />
+          </label>
+          <label class="nube-campo">
+            Contraseña
+            <input
+              v-model="empClave"
+              type="password"
+              autocomplete="current-password"
+              placeholder="Tu contraseña"
+              @keyup.enter="entrarEmpleado"
+            />
+          </label>
+          <button class="nube-boton" type="button" :disabled="empOcupado" @click="entrarEmpleado">
+            Entrar como empleado
+          </button>
+          <p v-if="empAviso" class="nube-aviso">{{ empAviso }}</p>
+        </section>
+
+        <section v-if="!sesion" aria-label="Entrar con correo y clave">
           <p class="nube-texto">
             Entra con tu correo y tu clave para guardar una copia en la nube y tener los mismos datos en todos tus
             teléfonos. Lo que ya está en este teléfono no se pierde: se une con lo de la cuenta.
@@ -286,12 +428,13 @@ onBeforeUnmount(() => {
           </label>
           <button class="nube-boton" type="button" :disabled="ocupado" @click="entrarCorreo">Entrar con correo</button>
           <p class="nube-texto">
-            ¿No tienes cuenta? La crea el jefe de tu tienda: pídele tu correo y tu clave. No hay registro desde la app.
+            ¿No tienes cuenta? La crea el jefe de tu tienda: pídele tu usuario y tu contraseña y entra arriba como
+            empleado. No hay registro desde la app.
           </p>
           <button class="nube-boton nube-secundario" type="button" :disabled="ocupado" @click="entrar">
             Entrar con Google
           </button>
-        </template>
+        </section>
 
         <template v-else-if="!confirmandoSalida">
           <p class="nube-texto">

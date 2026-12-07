@@ -8,13 +8,21 @@
  * en `cambios` automáticamente: la creación, la revocación y la
  * aprobación viajan por la red como cualquier fila (local y nube).
  *
- * INVITACIONES (registro local del jefe): el código de 6 dígitos, el
- * correo y la clave temporal de cada empleado viven SOLO en este
- * teléfono, en `localStorage` (`tp-equipo-invitaciones`). Nunca se
- * guardan en Dexie, nunca se sincronizan y nunca van en el QR: el QR
- * lleva solo empleado + código (ver `src/services/empleados.ts`). Si el
- * jefe pierde este teléfono, las invitaciones se pierden con él: hay que
- * generar códigos nuevos, que es lo seguro.
+ * INVITACIONES (registro local del jefe): el código de 6 dígitos de
+ * cada empleado vive SOLO en este teléfono, en `localStorage`
+ * (`tp-equipo-invitaciones`). Nunca se guarda en Dexie, nunca se
+ * sincroniza y nunca va en el QR: el QR lleva solo empleado + código
+ * (ver `src/services/empleados.ts`). Si el jefe pierde este teléfono,
+ * las invitaciones se pierden con él: hay que generar códigos nuevos,
+ * que es lo seguro.
+ *
+ * USUARIO + CONTRASEÑA (D9 nuevo, 2026-12-07; ver ADR-0013): el jefe
+ * crea al empleado con usuario y contraseña (obligatorios). La
+ * contraseña se hashea con PBKDF2 en `prepararEmpleadoNuevo` y NUNCA
+ * se guarda en claro ni en Dexie ni en localStorage: el jefe se la
+ * dice al empleado en persona. El D9 viejo (correo + clave temporal
+ * en la invitación local) quedó ELIMINADO: la invitación ya no lleva
+ * correo ni clave.
  *
  * La llamada al servidor para cortar la membresía (`revocar_miembro` en
  * `miembros_tienda`, Lote A3) NO se hace aquí: este lote pone
@@ -30,6 +38,8 @@ import { db } from '../db';
 import { genId } from '../utils/id';
 import {
   aprobarSolicitud as aprobarSolicitudRegla,
+  asignarAccesoEmpleado,
+  cambiarClaveEmpleado,
   caminoEmpleado,
   esSolicitudPendiente,
   generarCodigoInvitacion,
@@ -39,25 +49,19 @@ import {
   revocacionPendienteDeEntrega,
   textoInvitacion,
   ultimoContactoEmpleado,
-  validarClaveTemporal,
-  validarCorreoEmpleado,
+  usuarioEnUso,
+  validarClaveEmpleado,
+  validarUsuarioEmpleado,
 } from '../services/empleados';
 import { crearCargaPerezosa } from './cargaPerezosa';
 
 /** Clave local de las invitaciones (solo este teléfono, ver cabecera). */
 const CLAVE_INVITACIONES = 'tp-equipo-invitaciones';
 
-/** Invitación que guarda el jefe: código + credenciales temporales. */
+/** Invitación que guarda el jefe: solo el código de emparejamiento. */
 export interface InvitacionEmpleado {
   empleadoId: string;
   codigo: string;
-  /** Correo del empleado, si se vincula cuenta (vacío = solo local). */
-  correo: string;
-  /**
-   * Clave temporal, si se vincula cuenta. Solo vive en este teléfono
-   * (ver cabecera): nunca se sincroniza ni va en el QR.
-   */
-  claveTemporal: string;
   /** Fecha ISO en la que se generó el código. */
   creadoEn: string;
 }
@@ -86,10 +90,16 @@ export interface DatosCrearEmpleado {
   nombre: string;
   /** PIN de 4 dígitos en claro: se hashea y se olvida (nunca se guarda). */
   pin: string;
-  /** Correo si se va a vincular cuenta (opcional). */
-  correo?: string;
-  /** Clave temporal si se va a vincular cuenta (opcional, solo con correo). */
-  claveTemporal?: string;
+  /**
+   * Usuario de acceso del empleado (D9 nuevo, obligatorio): único entre
+   * los empleados de la tienda.
+   */
+  usuario: string;
+  /**
+   * Contraseña en claro (D9 nuevo, obligatoria): se hashea y se olvida
+   * (nunca se guarda). El jefe se la dice al empleado en persona.
+   */
+  clave: string;
 }
 
 export const useEquipoStore = defineStore('equipo', () => {
@@ -170,25 +180,30 @@ export const useEquipoStore = defineStore('equipo', () => {
   // ===== Acciones (solo jefe) =====
 
   /**
-   * Crea un empleado (nombre + PIN de 4 dígitos, hasheado) y genera su
-   * código de invitación de 6 dígitos. Si se pasa correo, también se
-   * guarda la clave temporal en la invitación local (ver cabecera).
-   * El empleado queda activo y su credencial caduca a los 7 días.
+   * Crea un empleado (nombre + PIN de 4 dígitos, hasheado, + usuario y
+   * contraseña, con la contraseña hasheada) y genera su código de
+   * invitación de 6 dígitos. El usuario tiene que ser único entre los
+   * empleados. El empleado queda activo y su credencial caduca a los
+   * 7 días.
    */
   async function crearEmpleado(datos: DatosCrearEmpleado): Promise<Empleado> {
-    const correo = (datos.correo ?? '').trim();
-    const claveTemporal = datos.claveTemporal ?? '';
-    const correoOk = validarCorreoEmpleado(correo);
-    if (!correoOk.ok) throw new Error(correoOk.error);
-    const claveOk = validarClaveTemporal(claveTemporal, correo);
+    const usuarioOk = validarUsuarioEmpleado(datos.usuario ?? '');
+    if (!usuarioOk.ok) throw new Error(usuarioOk.error);
+    if (usuarioEnUso(datos.usuario, empleados.value)) {
+      throw new Error('Ese usuario ya lo usa otro empleado: elige otro');
+    }
+    const claveOk = validarClaveEmpleado(datos.clave ?? '');
     if (!claveOk.ok) throw new Error(claveOk.error);
-    const empleado = await prepararEmpleadoNuevo({ nombre: datos.nombre, pin: datos.pin });
+    const empleado = await prepararEmpleadoNuevo({
+      nombre: datos.nombre,
+      pin: datos.pin,
+      usuario: datos.usuario,
+      clave: datos.clave,
+    });
     await db.empleados.put(empleado);
     const invitacion: InvitacionEmpleado = {
       empleadoId: empleado.id,
       codigo: generarCodigoInvitacion(),
-      correo,
-      claveTemporal: correo ? claveTemporal : '',
       creadoEn: new Date().toISOString(),
     };
     invitaciones.value = [...invitaciones.value.filter((i) => i.empleadoId !== empleado.id), invitacion];
@@ -239,8 +254,6 @@ export const useEquipoStore = defineStore('equipo', () => {
       {
         empleadoId: nuevo.id,
         codigo: generarCodigoInvitacion(),
-        correo: invitacionDeEmpleado(id)?.correo ?? '',
-        claveTemporal: '',
         creadoEn: new Date().toISOString(),
       },
     ];
@@ -250,18 +263,49 @@ export const useEquipoStore = defineStore('equipo', () => {
   }
 
   /**
+   * Cambia la contraseña de un empleado (D9 nuevo): misma fila, solo
+   * cambia el hash. El usuario y el correo derivado no cambian, así
+   * que la cuenta de Auth sigue siendo la misma. Devuelve el empleado
+   * actualizado.
+   */
+  async function cambiarClave(id: string, claveNueva: string): Promise<Empleado> {
+    const empleado = empleadoPorId(id);
+    if (!empleado) throw new Error('Ese empleado no existe');
+    const actualizado = await cambiarClaveEmpleado(empleado, claveNueva);
+    await db.empleados.put(actualizado);
+    await cargarTodo();
+    return actualizado;
+  }
+
+  /**
+   * Añade el acceso por usuario+contraseña a un empleado creado antes
+   * de A5 (solo con PIN local). El usuario tiene que ser único entre
+   * los empleados. Devuelve el empleado actualizado.
+   */
+  async function asignarAcceso(id: string, usuario: string, clave: string): Promise<Empleado> {
+    const empleado = empleadoPorId(id);
+    if (!empleado) throw new Error('Ese empleado no existe');
+    const usuarioOk = validarUsuarioEmpleado(usuario);
+    if (!usuarioOk.ok) throw new Error(usuarioOk.error);
+    if (usuarioEnUso(usuario, empleados.value, id)) {
+      throw new Error('Ese usuario ya lo usa otro empleado: elige otro');
+    }
+    const actualizado = await asignarAccesoEmpleado(empleado, usuario, clave);
+    await db.empleados.put(actualizado);
+    await cargarTodo();
+    return actualizado;
+  }
+
+  /**
    * Genera un código de invitación nuevo para un empleado activo. El
    * código viejo deja de valer. Solo local: el código no se sincroniza.
    */
   function regenerarCodigoInvitacion(empleadoId: string): string {
     const empleado = empleadoPorId(empleadoId);
     if (!empleado || !empleado.activo) throw new Error('Solo se puede invitar a un empleado activo');
-    const invitacion = invitacionDeEmpleado(empleadoId);
     const nueva: InvitacionEmpleado = {
       empleadoId,
       codigo: generarCodigoInvitacion(),
-      correo: invitacion?.correo ?? '',
-      claveTemporal: invitacion?.claveTemporal ?? '',
       creadoEn: new Date().toISOString(),
     };
     invitaciones.value = [...invitaciones.value.filter((i) => i.empleadoId !== empleadoId), nueva];
@@ -341,6 +385,8 @@ export const useEquipoStore = defineStore('equipo', () => {
     crearEmpleado,
     revocarEmpleado,
     cambiarPin,
+    cambiarClave,
+    asignarAcceso,
     regenerarCodigoInvitacion,
     aprobarSolicitud,
     rechazarSolicitud,

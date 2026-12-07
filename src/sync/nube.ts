@@ -579,8 +579,9 @@ export function mensajeErrorEntrarCorreo(e: unknown): string {
 /**
  * Entra con correo y contraseña (Lote A2, Hito 4). La cuenta la crea el
  * jefe (Corrección 1): NO hay auto-registro en la app; la llamada `signUp`
- * corre en el teléfono del empleado al enlazar (Lote A5, D9). Aquí solo se
- * entra con una cuenta que ya existe.
+ * corre en el teléfono del empleado al entrar con su usuario y contraseña
+ * (Lote A5, D9 nuevo, ver ADR-0013). Aquí solo se entra con una cuenta
+ * que ya existe.
  *
  * Reutiliza el mismo cliente PKCE de `supabase()` y la misma sesión
  * persistida (`tp-nube-sesion`) que el acceso con Google: una sola sesión,

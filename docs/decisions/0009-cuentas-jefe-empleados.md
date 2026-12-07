@@ -76,7 +76,10 @@ Dexie v15/v16 con las tablas `empleados`, `dispositivos`, `miembros` y
   Alain): `miembros_tienda`, RLS, CHECK con 21 valores.
 - En curso: A1b (campos vendedor/dispositivo/conflicto), A2 (login
   con correo, sin auto-registro), A4 (sección Equipo).
-- Pendiente de confirmar (D9): el jefe define correo + clave temporal
-  y genera el QR; el `signUp` corre en el teléfono del empleado al
-  vincularse. Pendiente: tiempo real (A9), verificación en navegador
+- D9 NUEVO (2026-12-07, orden de Alain; ver ADR-0013, que sustituye
+  el D9 de este ADR): el jefe crea al empleado con USUARIO y
+  CONTRASEÑA; el empleado entra con ese usuario y contraseña (sin QR
+  ni `signUp` en el teléfono del empleado al enlazar). El D9 viejo
+  (correo + clave temporal + QR) queda anulado.
+- Pendiente: tiempo real (A9), verificación en navegador
   con varias pestañas (jefe + empleado) y en teléfono real.

@@ -291,13 +291,15 @@ describe('CuentaNube: entrar con correo', () => {
     await montarSinSesion();
 
     await w.find('input[type="email"]').setValue(CORREO);
-    await w.find('input[type="password"]').setValue(CLAVE);
+    await w.find('section[aria-label="Entrar con correo y clave"] input[type="password"]').setValue(CLAVE);
     await clickBoton('Entrar con correo');
 
     await esperar(() => useNubeStore().sesionCorreo === CORREO);
     expect(useNubeStore().sesionCorreo).toBe(CORREO);
-    // Al entrar, el formulario (y con él la clave) desaparece de la vista.
-    expect(w.find('input[type="password"]').exists()).toBe(false);
+    // Al entrar, el formulario de nube (y con él la clave) desaparece de
+    // la vista. Sin empleados, el de empleado tampoco aparece (modo solo).
+    expect(w.find('section[aria-label="Entrar con correo y clave"]').exists()).toBe(false);
+    expect(w.find('section[aria-label="Entrar como empleado"]').exists()).toBe(false);
     expect(w.text()).toContain('Sesión iniciada como');
   });
 
@@ -306,7 +308,7 @@ describe('CuentaNube: entrar con correo', () => {
     await montarSinSesion();
 
     await w.find('input[type="email"]').setValue(CORREO);
-    await w.find('input[type="password"]').setValue('mala');
+    await w.find('section[aria-label="Entrar con correo y clave"] input[type="password"]').setValue('mala');
     await clickBoton('Entrar con correo');
 
     await esperar(() => w.text().includes('Correo o clave incorrectos'));
@@ -319,11 +321,115 @@ describe('CuentaNube: entrar con correo', () => {
     await montarSinSesion();
 
     await w.find('input[type="email"]').setValue(CORREO);
-    await w.find('input[type="password"]').setValue(CLAVE);
+    await w.find('section[aria-label="Entrar con correo y clave"] input[type="password"]').setValue(CLAVE);
     await clickBoton('Entrar con correo');
 
     await esperar(() => w.text().includes('Sin conexión a internet'));
     expect(useNubeStore().sesionCorreo).toBeNull();
+  });
+});
+
+// ===========================================================
+// Componente: entrar como empleado (Lote A5, D9 nuevo)
+// ===========================================================
+describe('CuentaNube: entrar como empleado', () => {
+  async function crearAna() {
+    const { useEquipoStore } = await import('../src/stores/useEquipoStore');
+    const equipo = useEquipoStore();
+    await equipo.cargarTodo();
+    return equipo.crearEmpleado({ nombre: 'Ana', pin: '1234', usuario: 'ana', clave: 'secreta1' });
+  }
+
+  it('muestra el formulario de empleado con su propio usuario y contraseña', async () => {
+    await crearAna();
+    await montarSinSesion();
+    // El formulario aparece cuando hay empleados (lectura async de Dexie).
+    await esperar(() => w.find('section[aria-label="Entrar como empleado"]').exists());
+    const seccion = w.find('section[aria-label="Entrar como empleado"]');
+    expect(seccion.exists()).toBe(true);
+    expect(seccion.text()).toContain('¿Eres empleado de una tienda?');
+    expect(seccion.find('input[type="text"]').exists()).toBe(true);
+    expect(seccion.find('input[type="password"]').exists()).toBe(true);
+    expect(seccion.findAll('button').filter((b) => b.text().includes('Entrar como empleado')).length).toBe(1);
+  });
+
+  it('usuario o contraseña incorrectos muestran el error en español y no abren sesión', async () => {
+    const { useEmpleadoStore } = await import('../src/stores/useEmpleadoStore');
+    await crearAna();
+    await montarSinSesion();
+    await esperar(() => w.find('section[aria-label="Entrar como empleado"]').exists());
+
+    const seccion = w.find('section[aria-label="Entrar como empleado"]');
+    await seccion.find('input[type="text"]').setValue('ana');
+    await seccion.find('input[type="password"]').setValue('mala99');
+    await clickBoton('Entrar como empleado');
+
+    await esperar(() => w.text().includes('quedan 4 intentos'));
+    expect(w.text()).toContain('quedan 4 intentos');
+    expect(useEmpleadoStore().haySesionEmpleado).toBe(false);
+  });
+
+  it('sin internet entra igual: sesión local del día y vínculo pendiente', async () => {
+    const { useEmpleadoStore } = await import('../src/stores/useEmpleadoStore');
+    await crearAna();
+    // Sin internet: la vinculación no se intenta (el empleado vende igual).
+    Object.defineProperty(window.navigator, 'onLine', { value: false, configurable: true });
+    try {
+      await montarSinSesion();
+      await esperar(() => w.find('section[aria-label="Entrar como empleado"]').exists());
+      const seccion = w.find('section[aria-label="Entrar como empleado"]');
+      await seccion.find('input[type="text"]').setValue('ana');
+      await seccion.find('input[type="password"]').setValue('secreta1');
+      await clickBoton('Entrar como empleado');
+      await esperar(() => useEmpleadoStore().haySesionEmpleado);
+      expect(useEmpleadoStore().haySesionEmpleado).toBe(true);
+      expect(useEmpleadoStore().vinculo).toBe('pendiente');
+      expect(w.text()).toContain('Sesión de empleado');
+      expect(w.text()).toContain('Cuenta pendiente de vincular');
+    } finally {
+      Object.defineProperty(window.navigator, 'onLine', { value: true, configurable: true });
+    }
+  });
+});
+
+// ===========================================================
+// Modo solo (requisito duro 2026-12-07): una sola persona, sin
+// empleados ni equipo, usa la app como siempre. El login de
+// empleado NO aparece cuando no hay empleados, y entrar con correo
+// no pide equipo ni invitaciones. Si un cambio futuro rompe el modo
+// solo, estos tests lo cazan.
+// ===========================================================
+describe('CuentaNube: modo solo (sin empleados)', () => {
+  it('sin empleados no aparece el login de empleado ni se pide equipo', async () => {
+    await montarSinSesion();
+    // Dar tiempo a la lectura async de `empleados`: si hubiera empleados,
+    // el formulario aparecería aquí; sin ellos, no aparece nunca.
+    await new Promise((r) => setTimeout(r, 100));
+    await flushPromises();
+    expect(w.find('section[aria-label="Entrar como empleado"]').exists()).toBe(false);
+    expect(w.findAll('button').filter((b) => b.text().includes('Entrar como empleado')).length).toBe(0);
+    expect(w.text()).not.toContain('Equipo');
+    expect(w.text()).not.toContain('invitación');
+    // La pantalla es la de antes: correo + Google, sin pasos extra.
+    expect(w.find('input[type="email"]').exists()).toBe(true);
+    expect(w.findAll('button').filter((b) => b.text().includes('Entrar con correo')).length).toBe(1);
+    expect(w.findAll('button').filter((b) => b.text().includes('Entrar con Google')).length).toBe(1);
+  });
+
+  it('el usuario solo entra con correo y nada le pide equipo ni empleados', async () => {
+    entrarConCorreo.mockResolvedValue({ correo: CORREO });
+    await montarSinSesion();
+    await w.find('input[type="email"]').setValue(CORREO);
+    await w.find('section[aria-label="Entrar con correo y clave"] input[type="password"]').setValue(CLAVE);
+    await clickBoton('Entrar con correo');
+    await esperar(() => useNubeStore().sesionCorreo === CORREO);
+    expect(useNubeStore().sesionCorreo).toBe(CORREO);
+    expect(w.find('section[aria-label="Entrar como empleado"]').exists()).toBe(false);
+    expect(w.find('section[aria-label="Sesión de empleado"]').exists()).toBe(false);
+    // El camino solo sigue ahí, sin empleados: «Crear mi tienda» (la
+    // elección D11 es de A2 y no obliga a nada: el usuario solo elige).
+    expect(w.findAll('button').filter((b) => b.text().includes('Crear mi tienda')).length).toBe(1);
+    expect(w.text()).toContain('Sesión iniciada como');
   });
 });
 
