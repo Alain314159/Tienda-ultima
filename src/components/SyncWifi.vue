@@ -8,6 +8,11 @@
  * entre los teléfonos por WebRTC). Sin internet, el intercambio se hace con
  * el código QR, como antes. El código de texto (SDP) solo queda como último
  * recurso para copiar y pegar, nunca para dictar.
+ *
+ * SEG-P1: el código de 6 dígitos es a la vez nombre de la sala pública y
+ * secreto de emparejamiento (ver `canalSenalWifi` en nube.ts): si se
+ * compartió por un canal inseguro, la vía por código no es segura y hay
+ * que preferir el QR. La app lo avisa en las fases 'sala' y 'unirse'.
  */
 import { ref, onBeforeUnmount } from 'vue';
 import { db, seguimiento } from '../db';
@@ -424,6 +429,14 @@ onBeforeUnmount(() => {
         <p class="sync-paso">
           En el otro teléfono elige «Este teléfono se une» y escribe este código. No hace falta escanear nada.
         </p>
+        <!-- SEG-P1: el código es también el nombre de la sala pública; si
+             se compartió por un canal inseguro (chat, mensaje), cualquiera
+             que lo conozca puede interceptar la conexión. El QR es la vía
+             segura: no pasa por el canal público. -->
+        <p class="sync-aviso">
+          Comparte este código solo en persona o por un canal de confianza. Si lo enviaste por chat o mensaje, mejor usa
+          el código QR de abajo: es la vía segura.
+        </p>
         <div class="sync-codigo">
           <span class="sync-codigo-titulo">Código de la sala</span>
           <span class="sync-codigo-numero">{{ codigoCreador }}</span>
@@ -482,6 +495,10 @@ onBeforeUnmount(() => {
         <p class="sync-paso">
           Escribe el código de 6 dígitos que muestra el teléfono que creó el enlace. Los dos teléfonos necesitan
           internet para conectar así; sin internet, escanea el código QR.
+        </p>
+        <!-- SEG-P1: ver el aviso de la fase 'sala'. -->
+        <p class="sync-aviso">
+          Si el código te llegó por chat o mensaje, mejor escanea el código QR del otro teléfono: es la vía segura.
         </p>
         <input
           v-model="codigoSala"

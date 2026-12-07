@@ -192,6 +192,11 @@ export function cerrarEnlace(enlace: Enlace | null): void {
  * dirigido a un solo teléfono, `para` (a quién va). La sala la identifica
  * el código de 6 dígitos: es el mismo código de emparejamiento, no otro.
  *
+ * SEG-P1: el canal Broadcast es público y el código es a la vez nombre
+ * de sala y secreto de emparejamiento (ver `canalSenalWifi`): quien lo
+ * conozca puede hacer MITM desde internet. La vía segura es el QR, que
+ * no pasa por Broadcast. Ver docs/SEGURIDAD.md.
+ *
  * Por la señalización solo viajan las descripciones SDP (que no contienen
  * datos de la tienda); la sincronización en sí sigue yendo directa por
  * WebRTC, y el handshake de emparejamiento del canal (`auth` en enlace.ts)
