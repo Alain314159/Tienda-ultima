@@ -15,6 +15,7 @@
  * que preferir el QR. La app lo avisa en las fases 'sala' y 'unirse'.
  */
 import { ref, watch, onBeforeUnmount } from 'vue';
+import { DialogRoot, DialogPortal, DialogOverlay, DialogContent, DialogTitle } from 'reka-ui';
 import { db, seguimiento } from '../db';
 import { recargarTodoStores } from '../stores/recarga';
 import { useNubeStore } from '../stores/useNubeStore';
@@ -146,6 +147,11 @@ function reiniciar(): void {
 function cerrar(): void {
   reiniciar();
   emit('cerrar');
+}
+
+/** A-E3: reka-ui cierra con Escape/click fuera -> lo tratamos como cerrar. */
+function onOpenChange(open: boolean): void {
+  if (!open) cerrar();
 }
 
 function fallo(mensaje: string, e: unknown, sinCamara = false, accion: '' | 'escanear' = ''): void {
@@ -487,193 +493,216 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div v-if="abierto" class="sync-mascara" @click.self="cerrar">
-    <div class="sync-panel" role="dialog" aria-modal="true" aria-label="Compartir datos por WiFi">
-      <header class="sync-cab">
-        <h2>Compartir por WiFi</h2>
-        <button class="sync-cerrar" type="button" aria-label="Cerrar" @click="cerrar">×</button>
-      </header>
+  <!-- A-E3: dialogo reka-ui (trampa de foco, Escape y retorno de foco):
+       antes tenia role="dialog" pero sin trampa ni Escape. -->
+  <DialogRoot :open="abierto" @update:open="onOpenChange">
+    <DialogPortal>
+      <DialogOverlay class="sync-mascara" />
+      <DialogContent class="sync-panel">
+        <header class="sync-cab">
+          <DialogTitle>Compartir por WiFi</DialogTitle>
+          <button class="sync-cerrar" type="button" aria-label="Cerrar" @click="cerrar">×</button>
+        </header>
 
-      <p v-if="fase !== 'listo'" class="sync-ayuda">
-        Une este teléfono con otro que tenga la misma app en la misma red WiFi. El teléfono que crea el enlace muestra
-        un código de 6 dígitos y el otro solo tiene que escribirlo; sin internet, se usa el código QR.
-      </p>
+        <p v-if="fase !== 'listo'" class="sync-ayuda">
+          Une este teléfono con otro que tenga la misma app en la misma red WiFi. El teléfono que crea el enlace muestra
+          un código de 6 dígitos y el otro solo tiene que escribirlo; sin internet, se usa el código QR.
+        </p>
 
-      <!-- W-P2: la pausa tras restaurar un respaldo vale también para WiFi
+        <!-- W-P2: la pausa tras restaurar un respaldo vale también para WiFi
            (mismo aviso + botón de reanudar que en nube). -->
-      <template v-if="nube.syncPausada">
-        <p class="sync-aviso">
-          La sincronización está en pausa desde que restauraste un respaldo: nada se sube ni se baja. Revisa los datos y
-          reanúdala cuando estés seguro.
-        </p>
-        <button class="sync-boton" type="button" @click="reanudarSyncWifi">Reanudar sincronización</button>
-      </template>
+        <template v-if="nube.syncPausada">
+          <p class="sync-aviso">
+            La sincronización está en pausa desde que restauraste un respaldo: nada se sube ni se baja. Revisa los datos
+            y reanúdala cuando estés seguro.
+          </p>
+          <button class="sync-boton" type="button" @click="reanudarSyncWifi">Reanudar sincronización</button>
+        </template>
 
-      <template v-if="fase === 'inicio'">
-        <button class="sync-boton" type="button" @click="iniciarCreador">Este teléfono crea el enlace</button>
-        <button class="sync-boton sync-secundario" type="button" @click="iniciarUnion">
-          Este teléfono se une (escribe un código)
-        </button>
-      </template>
+        <template v-if="fase === 'inicio'">
+          <button class="sync-boton" type="button" @click="iniciarCreador">Este teléfono crea el enlace</button>
+          <button class="sync-boton sync-secundario" type="button" @click="iniciarUnion">
+            Este teléfono se une (escribe un código)
+          </button>
+        </template>
 
-      <p v-else-if="fase === 'creando'" class="sync-estado">Creando el enlace…</p>
+        <p v-else-if="fase === 'creando'" class="sync-estado">Creando el enlace…</p>
 
-      <template v-else-if="fase === 'sala'">
-        <p class="sync-paso">
-          En el otro teléfono elige «Este teléfono se une» y escribe este código. No hace falta escanear nada.
-        </p>
-        <!-- SEG-P1: el código es también el nombre de la sala pública; si
+        <template v-else-if="fase === 'sala'">
+          <p class="sync-paso">
+            En el otro teléfono elige «Este teléfono se une» y escribe este código. No hace falta escanear nada.
+          </p>
+          <!-- SEG-P1: el código es también el nombre de la sala pública; si
              se compartió por un canal inseguro (chat, mensaje), cualquiera
              que lo conozca puede interceptar la conexión. El QR es la vía
              segura: no pasa por el canal público. -->
-        <p class="sync-aviso">
-          Comparte este código solo en persona o por un canal de confianza. Si lo enviaste por chat o mensaje, mejor usa
-          el código QR de abajo: es la vía segura.
-        </p>
-        <div class="sync-codigo">
-          <span class="sync-codigo-titulo">Código de la sala</span>
-          <span class="sync-codigo-numero">{{ codigoCreador }}</span>
-          <span class="sync-codigo-ayuda">
-            El otro teléfono debe escribir este código para conectar. Sin él, el enlace no se acepta.
-          </span>
-        </div>
-        <p class="sync-estado">Esperando a que el otro teléfono se una…</p>
-        <p v-if="avisoSala" class="sync-aviso">{{ avisoSala }}</p>
-        <p class="sync-paso">Sin internet, el otro teléfono puede escanear este código en su lugar:</p>
-        <SyncQrCodigo :codigo="codigoPropio" />
-        <button class="sync-boton" type="button" @click="iniciarCamara">Escanear la respuesta</button>
-        <button class="sync-boton sync-secundario" type="button" @click="copiar">Copiar código</button>
-        <button class="sync-boton sync-secundario" type="button" @click="textoVisible = !textoVisible">
-          {{ textoVisible ? 'Ocultar texto' : 'Ver código como texto (último recurso)' }}
-        </button>
-        <textarea v-if="textoVisible" class="sync-texto" :value="codigoPropio" rows="4" readonly @focus="seleccionar" />
-        <button class="sync-boton sync-secundario" type="button" @click="abrirPegar">Pegar la respuesta</button>
-      </template>
-
-      <template v-else-if="fase === 'codigo'">
-        <p class="sync-paso">En el teléfono que creó el enlace elige «Escanear la respuesta» y escanea este código.</p>
-        <SyncQrCodigo ref="qrCodigo" :codigo="codigoPropio" />
-        <p v-if="qrCodigo?.codigoDibujado" class="sync-estado">Esperando a que el otro teléfono escanee este código…</p>
-        <button class="sync-boton sync-secundario" type="button" @click="copiar">Copiar código</button>
-        <button class="sync-boton sync-secundario" type="button" @click="textoVisible = !textoVisible">
-          {{ textoVisible ? 'Ocultar texto' : 'Ver código como texto (último recurso)' }}
-        </button>
-        <textarea v-if="textoVisible" class="sync-texto" :value="codigoPropio" rows="4" readonly @focus="seleccionar" />
-      </template>
-
-      <template v-else-if="fase === 'escaneando'">
-        <div class="sync-escaner">
-          <video ref="video" class="sync-escaner-video" autoplay playsinline muted />
-          <div class="sync-escaner-marco" aria-hidden="true"><i /><i /><i /><i /></div>
-          <p class="sync-escaner-texto">
-            {{
-              rol === 'creador'
-                ? 'Apunta al código que muestra el otro teléfono después de unirse.'
-                : 'Apunta al código que creó el otro teléfono.'
-            }}
+          <p class="sync-aviso">
+            Comparte este código solo en persona o por un canal de confianza. Si lo enviaste por chat o mensaje, mejor
+            usa el código QR de abajo: es la vía segura.
           </p>
-          <div class="sync-escaner-acciones">
-            <button v-if="linternaDisponible" class="sync-escaner-boton" type="button" @click="alternarLinterna">
-              {{ linterna ? 'Apagar linterna' : 'Encender linterna' }}
-            </button>
-            <button class="sync-escaner-boton" type="button" @click="abrirPegar">
-              Pegar el código en vez de escanear
-            </button>
-            <button class="sync-escaner-boton" type="button" @click="reiniciar">Cancelar</button>
+          <div class="sync-codigo">
+            <span class="sync-codigo-titulo">Código de la sala</span>
+            <span class="sync-codigo-numero">{{ codigoCreador }}</span>
+            <span class="sync-codigo-ayuda">
+              El otro teléfono debe escribir este código para conectar. Sin él, el enlace no se acepta.
+            </span>
           </div>
-        </div>
-      </template>
+          <p class="sync-estado">Esperando a que el otro teléfono se una…</p>
+          <p v-if="avisoSala" class="sync-aviso">{{ avisoSala }}</p>
+          <p class="sync-paso">Sin internet, el otro teléfono puede escanear este código en su lugar:</p>
+          <SyncQrCodigo :codigo="codigoPropio" />
+          <button class="sync-boton" type="button" @click="iniciarCamara">Escanear la respuesta</button>
+          <button class="sync-boton sync-secundario" type="button" @click="copiar">Copiar código</button>
+          <button class="sync-boton sync-secundario" type="button" @click="textoVisible = !textoVisible">
+            {{ textoVisible ? 'Ocultar texto' : 'Ver código como texto (último recurso)' }}
+          </button>
+          <textarea
+            v-if="textoVisible"
+            class="sync-texto"
+            :value="codigoPropio"
+            rows="4"
+            readonly
+            @focus="seleccionar"
+          />
+          <button class="sync-boton sync-secundario" type="button" @click="abrirPegar">Pegar la respuesta</button>
+        </template>
 
-      <template v-else-if="fase === 'unirse'">
-        <p class="sync-paso">
-          Escribe el código de 6 dígitos que muestra el teléfono que creó el enlace. Los dos teléfonos necesitan
-          internet para conectar así; sin internet, escanea el código QR.
-        </p>
-        <!-- SEG-P1: ver el aviso de la fase 'sala'. -->
-        <p class="sync-aviso">
-          Si el código te llegó por chat o mensaje, mejor escanea el código QR del otro teléfono: es la vía segura.
-        </p>
-        <input
-          v-model="codigoSala"
-          class="sync-codigo-input"
-          type="text"
-          inputmode="numeric"
-          autocomplete="one-time-code"
-          maxlength="6"
-          placeholder="123456"
-          aria-label="Código de la sala"
-          @keyup.enter="conectarPorCodigo"
-        />
-        <button class="sync-boton" type="button" @click="conectarPorCodigo">Conectar con el código</button>
-        <button class="sync-boton sync-secundario" type="button" @click="iniciarCamara">Escanear el código QR</button>
-        <button class="sync-boton sync-secundario" type="button" @click="abrirPegar">Pegar el código</button>
-        <button class="sync-boton sync-secundario" type="button" @click="reiniciar">Cancelar</button>
-      </template>
+        <template v-else-if="fase === 'codigo'">
+          <p class="sync-paso">
+            En el teléfono que creó el enlace elige «Escanear la respuesta» y escanea este código.
+          </p>
+          <SyncQrCodigo ref="qrCodigo" :codigo="codigoPropio" />
+          <p v-if="qrCodigo?.codigoDibujado" class="sync-estado">
+            Esperando a que el otro teléfono escanee este código…
+          </p>
+          <button class="sync-boton sync-secundario" type="button" @click="copiar">Copiar código</button>
+          <button class="sync-boton sync-secundario" type="button" @click="textoVisible = !textoVisible">
+            {{ textoVisible ? 'Ocultar texto' : 'Ver código como texto (último recurso)' }}
+          </button>
+          <textarea
+            v-if="textoVisible"
+            class="sync-texto"
+            :value="codigoPropio"
+            rows="4"
+            readonly
+            @focus="seleccionar"
+          />
+        </template>
 
-      <template v-else-if="fase === 'emparejar'">
-        <p class="sync-paso">
-          Escribe el código de 6 dígitos que muestra el teléfono que creó el enlace. Sin ese código no se puede
-          conectar.
-        </p>
-        <input
-          v-model="codigoEmparejamiento"
-          class="sync-codigo-input"
-          type="text"
-          inputmode="numeric"
-          autocomplete="one-time-code"
-          maxlength="6"
-          placeholder="123456"
-          aria-label="Código de emparejamiento"
-          @keyup.enter="conectarUnion"
-        />
-        <button class="sync-boton" type="button" @click="conectarUnion">Conectar</button>
-        <button class="sync-boton sync-secundario" type="button" @click="reiniciar">Cancelar</button>
-      </template>
+        <template v-else-if="fase === 'escaneando'">
+          <div class="sync-escaner">
+            <video ref="video" class="sync-escaner-video" autoplay playsinline muted />
+            <div class="sync-escaner-marco" aria-hidden="true"><i /><i /><i /><i /></div>
+            <p class="sync-escaner-texto">
+              {{
+                rol === 'creador'
+                  ? 'Apunta al código que muestra el otro teléfono después de unirse.'
+                  : 'Apunta al código que creó el otro teléfono.'
+              }}
+            </p>
+            <div class="sync-escaner-acciones">
+              <button v-if="linternaDisponible" class="sync-escaner-boton" type="button" @click="alternarLinterna">
+                {{ linterna ? 'Apagar linterna' : 'Encender linterna' }}
+              </button>
+              <button class="sync-escaner-boton" type="button" @click="abrirPegar">
+                Pegar el código en vez de escanear
+              </button>
+              <button class="sync-escaner-boton" type="button" @click="reiniciar">Cancelar</button>
+            </div>
+          </div>
+        </template>
 
-      <template v-else-if="fase === 'pegar'">
-        <p class="sync-paso">Pega aquí el código del otro teléfono.</p>
-        <textarea v-model="pegado" class="sync-texto" rows="5" placeholder="TP1…" />
-        <button class="sync-boton" type="button" @click="conectarPegado">Conectar</button>
-        <button class="sync-boton sync-secundario" type="button" @click="reiniciar">Cancelar</button>
-      </template>
+        <template v-else-if="fase === 'unirse'">
+          <p class="sync-paso">
+            Escribe el código de 6 dígitos que muestra el teléfono que creó el enlace. Los dos teléfonos necesitan
+            internet para conectar así; sin internet, escanea el código QR.
+          </p>
+          <!-- SEG-P1: ver el aviso de la fase 'sala'. -->
+          <p class="sync-aviso">
+            Si el código te llegó por chat o mensaje, mejor escanea el código QR del otro teléfono: es la vía segura.
+          </p>
+          <input
+            v-model="codigoSala"
+            class="sync-codigo-input"
+            type="text"
+            inputmode="numeric"
+            autocomplete="one-time-code"
+            maxlength="6"
+            placeholder="123456"
+            aria-label="Código de la sala"
+            @keyup.enter="conectarPorCodigo"
+          />
+          <button class="sync-boton" type="button" @click="conectarPorCodigo">Conectar con el código</button>
+          <button class="sync-boton sync-secundario" type="button" @click="iniciarCamara">Escanear el código QR</button>
+          <button class="sync-boton sync-secundario" type="button" @click="abrirPegar">Pegar el código</button>
+          <button class="sync-boton sync-secundario" type="button" @click="reiniciar">Cancelar</button>
+        </template>
 
-      <template v-else-if="fase === 'sincronizando'">
-        <SyncProgreso :progreso="progreso" />
-      </template>
+        <template v-else-if="fase === 'emparejar'">
+          <p class="sync-paso">
+            Escribe el código de 6 dígitos que muestra el teléfono que creó el enlace. Sin ese código no se puede
+            conectar.
+          </p>
+          <input
+            v-model="codigoEmparejamiento"
+            class="sync-codigo-input"
+            type="text"
+            inputmode="numeric"
+            autocomplete="one-time-code"
+            maxlength="6"
+            placeholder="123456"
+            aria-label="Código de emparejamiento"
+            @keyup.enter="conectarUnion"
+          />
+          <button class="sync-boton" type="button" @click="conectarUnion">Conectar</button>
+          <button class="sync-boton sync-secundario" type="button" @click="reiniciar">Cancelar</button>
+        </template>
 
-      <template v-else-if="fase === 'listo'">
-        <p class="sync-titulo">Teléfonos sincronizados</p>
-        <ul class="sync-lista">
-          <li>{{ resultado.aplicados }} cambios recibidos del otro teléfono.</li>
-          <li>{{ resultado.enviado }} cambios enviados.</li>
-        </ul>
-        <ul v-if="resultado.avisos.length" class="sync-lista">
-          <li v-for="(a, i) in resultado.avisos" :key="i" class="sync-aviso">{{ a }}</li>
-        </ul>
-        <SyncDescartes
-          :descartes="descartes"
-          :hay-mas="hayMasDescartes"
-          :invalidos="invalidosDescartes"
-          @restaurado="cargarDescartes"
-          @mas="cargarMasDescartes"
-        />
-        <button class="sync-boton" type="button" @click="cerrar">Listo</button>
-      </template>
+        <template v-else-if="fase === 'pegar'">
+          <p class="sync-paso">Pega aquí el código del otro teléfono.</p>
+          <textarea v-model="pegado" class="sync-texto" rows="5" placeholder="TP1…" />
+          <button class="sync-boton" type="button" @click="conectarPegado">Conectar</button>
+          <button class="sync-boton sync-secundario" type="button" @click="reiniciar">Cancelar</button>
+        </template>
 
-      <template v-else-if="fase === 'error'">
-        <p class="sync-aviso">{{ error }}</p>
-        <button v-if="camaraFallida" class="sync-boton" type="button" @click="abrirPegar">
-          {{ rol === 'creador' ? 'Pegar la respuesta' : 'Pegar el código' }}
-        </button>
-        <button v-if="accionError === 'escanear'" class="sync-boton" type="button" @click="iniciarCamara">
-          Escanear el código QR
-        </button>
-        <button class="sync-boton sync-secundario" type="button" @click="reiniciar">Empezar de nuevo</button>
-      </template>
+        <template v-else-if="fase === 'sincronizando'">
+          <SyncProgreso :progreso="progreso" />
+        </template>
 
-      <canvas ref="lienzo" class="sync-oculto" />
-    </div>
-  </div>
+        <template v-else-if="fase === 'listo'">
+          <p class="sync-titulo">Teléfonos sincronizados</p>
+          <ul class="sync-lista">
+            <li>{{ resultado.aplicados }} cambios recibidos del otro teléfono.</li>
+            <li>{{ resultado.enviado }} cambios enviados.</li>
+          </ul>
+          <ul v-if="resultado.avisos.length" class="sync-lista">
+            <li v-for="(a, i) in resultado.avisos" :key="i" class="sync-aviso">{{ a }}</li>
+          </ul>
+          <SyncDescartes
+            :descartes="descartes"
+            :hay-mas="hayMasDescartes"
+            :invalidos="invalidosDescartes"
+            @restaurado="cargarDescartes"
+            @mas="cargarMasDescartes"
+          />
+          <button class="sync-boton" type="button" @click="cerrar">Listo</button>
+        </template>
+
+        <template v-else-if="fase === 'error'">
+          <p class="sync-aviso">{{ error }}</p>
+          <button v-if="camaraFallida" class="sync-boton" type="button" @click="abrirPegar">
+            {{ rol === 'creador' ? 'Pegar la respuesta' : 'Pegar el código' }}
+          </button>
+          <button v-if="accionError === 'escanear'" class="sync-boton" type="button" @click="iniciarCamara">
+            Escanear el código QR
+          </button>
+          <button class="sync-boton sync-secundario" type="button" @click="reiniciar">Empezar de nuevo</button>
+        </template>
+
+        <canvas ref="lienzo" class="sync-oculto" />
+      </DialogContent>
+    </DialogPortal>
+  </DialogRoot>
 </template>
 
 <style scoped>
@@ -930,6 +959,25 @@ onBeforeUnmount(() => {
 
   .sync-panel {
     border-radius: var(--r-md);
+  }
+}
+
+/* A-E3: DialogContent se teleporta a <body> (fuera de .sync-mascara):
+   el panel necesita su propio posicionamiento fijo. */
+body > .sync-panel {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 91;
+  margin: 0 auto;
+}
+
+@media (width >= 640px) {
+  body > .sync-panel {
+    top: 50%;
+    bottom: auto;
+    transform: translateY(-50%);
   }
 }
 </style>

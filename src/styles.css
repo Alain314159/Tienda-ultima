@@ -1352,6 +1352,33 @@ body > .modal-box {
   transition: box-shadow var(--tr);
 }
 
+.inv-head-row {
+  display: flex;
+  align-items: stretch;
+}
+
+.inv-head-row .inv-head {
+  flex: 1;
+  min-width: 0;
+}
+
+/* A-E4: boton ⋯ por fila (abre Editar/Archivar por teclado). */
+.inv-mas-btn {
+  background: none;
+  border: none;
+  border-left: 1px solid var(--brd);
+  color: var(--mut);
+  font-size: 1.3rem;
+  line-height: 1;
+  padding: 0 0.9rem;
+  cursor: pointer;
+  min-width: 44px;
+}
+
+.inv-mas-btn:active {
+  background: var(--bg);
+}
+
 .inv-head {
   display: flex;
   justify-content: space-between;

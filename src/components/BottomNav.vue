@@ -5,6 +5,7 @@
     <button
       v-if="!modoEmpleado"
       :class="{ activo: sec === 'dashboard' }"
+      :aria-current="sec === 'dashboard' ? 'page' : undefined"
       @click="$emit('ir', 'dashboard')"
       style="position: relative"
     >
@@ -12,15 +13,29 @@
       <span>Inicio</span>
       <span v-if="anomaliasCriticas > 0" class="nav-dot"></span>
     </button>
-    <button :class="{ activo: sec === 'ventas' }" @click="$emit('ir', 'ventas')">
+    <button
+      :class="{ activo: sec === 'ventas' }"
+      :aria-current="sec === 'ventas' ? 'page' : undefined"
+      @click="$emit('ir', 'ventas')"
+    >
       <icon name="cart" :size="22" :color="sec === 'ventas' ? 'var(--pri-txt)' : 'var(--mut)'"></icon>
       <span>Ventas</span>
     </button>
-    <button v-if="!modoEmpleado" :class="{ activo: sec === 'compras' }" @click="$emit('ir', 'compras')">
+    <button
+      v-if="!modoEmpleado"
+      :class="{ activo: sec === 'compras' }"
+      :aria-current="sec === 'compras' ? 'page' : undefined"
+      @click="$emit('ir', 'compras')"
+    >
       <icon name="bag" :size="22" :color="sec === 'compras' ? 'var(--pri-txt)' : 'var(--mut)'"></icon>
       <span>Compras</span>
     </button>
-    <button v-if="!modoEmpleado" :class="{ activo: sec === 'inventario' }" @click="$emit('ir', 'inventario')">
+    <button
+      v-if="!modoEmpleado"
+      :class="{ activo: sec === 'inventario' }"
+      :aria-current="sec === 'inventario' ? 'page' : undefined"
+      @click="$emit('ir', 'inventario')"
+    >
       <icon name="package" :size="22" :color="sec === 'inventario' ? 'var(--pri-txt)' : 'var(--mut)'"></icon>
       <span>Inventario</span>
     </button>

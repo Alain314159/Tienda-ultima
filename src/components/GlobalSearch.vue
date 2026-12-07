@@ -1,64 +1,70 @@
 <template>
-  <div v-if="abierto" class="modal no-print" @click.self="$emit('cerrar')">
-    <div class="modal-box" @click.stop style="max-width: 520px">
-      <div class="modal-title"><icon name="search" :size="20"></icon> Buscar</div>
-      <input
-        ref="input"
-        v-model="q"
-        type="text"
-        placeholder="Productos, ventas, compras, fiados, socios..."
-        autofocus
-        autocorrect="on"
-        autocapitalize="sentences"
-      />
-      <div v-if="avisoBusqueda" class="det" style="color: var(--bad-txt); font-size: 0.78rem; padding: 0.4rem">
-        {{ avisoBusqueda }}
-      </div>
-      <div v-if="!q" class="det" style="text-align: center; color: var(--mut); font-size: 0.78rem; padding: 0.4rem">
-        Escribe para buscar en toda la app · mínimo 2 caracteres
-      </div>
-      <!-- M10b (LOTE UX-1): con 1 carácter no se busca (el mínimo es 2);
+  <!-- A-E3: dialogo reka-ui (trampa de foco, Escape y retorno de foco):
+       antes era un div casero sin role ni teclado. -->
+  <DialogRoot :open="abierto" @update:open="onOpenChange">
+    <DialogPortal>
+      <DialogOverlay class="modal no-print" />
+      <DialogContent class="modal-box" style="max-width: 520px">
+        <DialogTitle as="div" class="modal-title"><icon name="search" :size="20"></icon> Buscar</DialogTitle>
+        <input
+          ref="input"
+          v-model="q"
+          type="text"
+          placeholder="Productos, ventas, compras, fiados, socios..."
+          autofocus
+          autocorrect="on"
+          autocapitalize="sentences"
+        />
+        <div v-if="avisoBusqueda" class="det" style="color: var(--bad-txt); font-size: 0.78rem; padding: 0.4rem">
+          {{ avisoBusqueda }}
+        </div>
+        <div v-if="!q" class="det" style="text-align: center; color: var(--mut); font-size: 0.78rem; padding: 0.4rem">
+          Escribe para buscar en toda la app · mínimo 2 caracteres
+        </div>
+        <!-- M10b (LOTE UX-1): con 1 carácter no se busca (el mínimo es 2);
            antes caía en "Sin resultados" y parecía que no había nada. -->
-      <div
-        v-else-if="q.trim().length < 2"
-        class="det"
-        style="text-align: center; color: var(--mut); font-size: 0.78rem; padding: 0.4rem"
-      >
-        Escribe al menos 2 caracteres para buscar
-      </div>
-      <div v-else-if="resultados.length === 0" class="empty" style="padding: 1rem">Sin resultados</div>
-      <div v-else>
-        <!-- M10b (LOTE UX-1): conteo de resultados + atajo a Inventario. -->
-        <div class="det" style="font-size: 0.75rem; color: var(--mut); padding: 0.3rem 0">
-          {{ resultados.length }} resultado(s)
+        <div
+          v-else-if="q.trim().length < 2"
+          class="det"
+          style="text-align: center; color: var(--mut); font-size: 0.78rem; padding: 0.4rem"
+        >
+          Escribe al menos 2 caracteres para buscar
         </div>
-        <div style="max-height: 50vh; overflow-y: auto; margin-top: 0.4rem">
-          <div
-            v-for="(r, i) in resultados"
-            :key="i"
-            class="drop-item"
-            @click="
-              $emit('ir', r.sec, r.refId);
-              q = '';
-            "
-          >
-            <div style="flex: 1; min-width: 0">
-              <div class="texto-09" style="font-weight: 700">{{ r.titulo }}</div>
-              <div class="det" style="font-size: 0.75rem; color: var(--mut)">{{ r.detalle }}</div>
-            </div>
-            <span class="badge arch">{{ r.tipo }}</span>
+        <div v-else-if="resultados.length === 0" class="empty" style="padding: 1rem">Sin resultados</div>
+        <div v-else>
+          <!-- M10b (LOTE UX-1): conteo de resultados + atajo a Inventario. -->
+          <div class="det" style="font-size: 0.75rem; color: var(--mut); padding: 0.3rem 0">
+            {{ resultados.length }} resultado(s)
           </div>
+          <div style="max-height: 50vh; overflow-y: auto; margin-top: 0.4rem">
+            <div
+              v-for="(r, i) in resultados"
+              :key="i"
+              class="drop-item"
+              @click="
+                $emit('ir', r.sec, r.refId);
+                q = '';
+              "
+            >
+              <div style="flex: 1; min-width: 0">
+                <div class="texto-09" style="font-weight: 700">{{ r.titulo }}</div>
+                <div class="det" style="font-size: 0.75rem; color: var(--mut)">{{ r.detalle }}</div>
+              </div>
+              <span class="badge arch">{{ r.tipo }}</span>
+            </div>
+          </div>
+          <button class="link-btn" style="margin-top: 0.4rem" @click="verTodosEnInventario">
+            Ver todos en Inventario
+          </button>
         </div>
-        <button class="link-btn" style="margin-top: 0.4rem" @click="verTodosEnInventario">
-          Ver todos en Inventario
-        </button>
-      </div>
-    </div>
-  </div>
+      </DialogContent>
+    </DialogPortal>
+  </DialogRoot>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, watch, nextTick } from 'vue';
+import { DialogRoot, DialogPortal, DialogOverlay, DialogContent, DialogTitle } from 'reka-ui';
 
 defineOptions({ name: 'GlobalSearch' });
 
@@ -117,6 +123,11 @@ const props = defineProps({
   state: { type: Object, default: () => ({}) },
 });
 const emit = defineEmits(['cerrar', 'ir']);
+
+/** A-E3: reka-ui cierra con Escape/click fuera -> lo tratamos como cerrar. */
+function onOpenChange(open: boolean) {
+  if (!open) emit('cerrar');
+}
 
 const q = ref('');
 const input = ref<HTMLInputElement | null>(null);

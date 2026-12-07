@@ -12,6 +12,7 @@
  * del teléfono sin más barrera.
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { DialogRoot, DialogPortal, DialogOverlay, DialogContent, DialogTitle } from 'reka-ui';
 import { db, seguimiento } from '../db';
 import { recargarTodoStores } from '../stores/recarga';
 import { useNubeStore } from '../stores/useNubeStore';
@@ -27,7 +28,12 @@ import SyncDescartes from './syncWifi/SyncDescartes.vue';
 defineOptions({ name: 'CuentaNube' });
 
 const props = defineProps({ abierto: Boolean });
-defineEmits(['cerrar']);
+const emit = defineEmits(['cerrar']);
+
+/** A-E3: reka-ui cierra con Escape/click fuera -> lo tratamos como cerrar. */
+function onOpenChange(open: boolean) {
+  if (!open) emit('cerrar');
+}
 
 // La sesión y el estado de sync viven en el store compartido para que el
 // indicador del header los lea sin duplicar lógica; aquí solo queda el
@@ -215,87 +221,97 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div v-if="abierto" class="nube-mascara" @click.self="$emit('cerrar')">
-    <div class="nube-panel" role="dialog" aria-modal="true" aria-label="Nube y cuenta">
-      <header class="nube-cab">
-        <h2>Nube y cuenta</h2>
-        <button class="nube-cerrar" type="button" aria-label="Cerrar" @click="$emit('cerrar')">×</button>
-      </header>
+  <!-- A-E3: dialogo reka-ui (trampa de foco, Escape y retorno de foco):
+       antes tenia role="dialog" pero sin trampa ni Escape. -->
+  <DialogRoot :open="abierto" @update:open="onOpenChange">
+    <DialogPortal>
+      <DialogOverlay class="nube-mascara" />
+      <DialogContent class="nube-panel">
+        <header class="nube-cab">
+          <DialogTitle>Nube y cuenta</DialogTitle>
+          <button class="nube-cerrar" type="button" aria-label="Cerrar" @click="$emit('cerrar')">×</button>
+        </header>
 
-      <template v-if="!sesion">
-        <p class="nube-texto">
-          Entra con Google para guardar una copia en la nube y tener los mismos datos en todos tus teléfonos. Lo que ya
-          está en este teléfono no se pierde: se une con lo de la cuenta.
-        </p>
-        <button class="nube-boton" type="button" :disabled="ocupado" @click="entrar">Entrar con Google</button>
-      </template>
-
-      <template v-else-if="!confirmandoSalida">
-        <p class="nube-texto">
-          Sesión iniciada como <strong>{{ sesion.correo ?? 'usuario de Google' }}</strong>.
-        </p>
-        <p class="nube-texto">La sincronización es automática. Última: {{ textoUltima }}.</p>
-        <p v-if="resumen" class="nube-texto">{{ resumen }}</p>
-        <p v-if="nube.avisoReloj" class="nube-aviso">{{ nube.avisoReloj }}</p>
-        <template v-if="nube.syncPausada">
-          <p class="nube-aviso">
-            La sincronización está en pausa desde que restauraste un respaldo: nada se sube ni se baja. Revisa los datos
-            y reanúdala cuando estés seguro.
+        <template v-if="!sesion">
+          <p class="nube-texto">
+            Entra con Google para guardar una copia en la nube y tener los mismos datos en todos tus teléfonos. Lo que
+            ya está en este teléfono no se pierde: se une con lo de la cuenta.
           </p>
-          <button class="nube-boton" type="button" :disabled="ocupado" @click="reanudar">
-            Reanudar sincronización
+          <button class="nube-boton" type="button" :disabled="ocupado" @click="entrar">Entrar con Google</button>
+        </template>
+
+        <template v-else-if="!confirmandoSalida">
+          <p class="nube-texto">
+            Sesión iniciada como <strong>{{ sesion.correo ?? 'usuario de Google' }}</strong>.
+          </p>
+          <p class="nube-texto">La sincronización es automática. Última: {{ textoUltima }}.</p>
+          <p v-if="resumen" class="nube-texto">{{ resumen }}</p>
+          <p v-if="nube.avisoReloj" class="nube-aviso">{{ nube.avisoReloj }}</p>
+          <template v-if="nube.syncPausada">
+            <p class="nube-aviso">
+              La sincronización está en pausa desde que restauraste un respaldo: nada se sube ni se baja. Revisa los
+              datos y reanúdala cuando estés seguro.
+            </p>
+            <button class="nube-boton" type="button" :disabled="ocupado" @click="reanudar">
+              Reanudar sincronización
+            </button>
+          </template>
+          <button class="nube-boton" type="button" :disabled="ocupado" @click="sincronizar">
+            {{ ocupado ? 'Sincronizando…' : 'Sincronizar ahora' }}
+          </button>
+          <button class="nube-boton nube-secundario" type="button" :disabled="ocupado" @click="pedirSalir">
+            Cerrar sesión
           </button>
         </template>
-        <button class="nube-boton" type="button" :disabled="ocupado" @click="sincronizar">
-          {{ ocupado ? 'Sincronizando…' : 'Sincronizar ahora' }}
-        </button>
-        <button class="nube-boton nube-secundario" type="button" :disabled="ocupado" @click="pedirSalir">
-          Cerrar sesión
-        </button>
-      </template>
 
-      <template v-else>
-        <p class="nube-texto">
-          <strong>¿Cerrar la sesión de {{ sesion.correo ?? 'Google' }}?</strong>
-        </p>
-        <p class="nube-texto">
-          Si borras los datos locales, este teléfono quedará vacío y la próxima cuenta descargará solo lo suyo desde la
-          nube. Si los conservas, seguirán en este teléfono y se mezclarán con la siguiente cuenta.
-        </p>
-        <p class="nube-texto">
-          Los respaldos exportados en Documents/backups/ NO se borran con los datos locales. Si quieres borrarlos
-          también, marca la casilla: pide el PIN igual que borrar los datos.
-        </p>
-        <label class="nube-opcion">
-          <input v-model="borrarRespaldos" type="checkbox" />
-          Borrar también la carpeta de respaldos (Documents/backups/)
-        </label>
-        <button class="nube-boton" type="button" :disabled="ocupado" @click="salir(false)">
-          Cerrar sesión y conservar los datos
-        </button>
-        <button class="nube-boton nube-peligro" type="button" :disabled="ocupado" @click="pedirBorrarDatos">
-          Cerrar sesión y borrar los datos locales
-        </button>
-        <button class="nube-boton nube-secundario" type="button" :disabled="ocupado" @click="confirmandoSalida = false">
-          Cancelar
-        </button>
-      </template>
+        <template v-else>
+          <p class="nube-texto">
+            <strong>¿Cerrar la sesión de {{ sesion.correo ?? 'Google' }}?</strong>
+          </p>
+          <p class="nube-texto">
+            Si borras los datos locales, este teléfono quedará vacío y la próxima cuenta descargará solo lo suyo desde
+            la nube. Si los conservas, seguirán en este teléfono y se mezclarán con la siguiente cuenta.
+          </p>
+          <p class="nube-texto">
+            Los respaldos exportados en Documents/backups/ NO se borran con los datos locales. Si quieres borrarlos
+            también, marca la casilla: pide el PIN igual que borrar los datos.
+          </p>
+          <label class="nube-opcion">
+            <input v-model="borrarRespaldos" type="checkbox" />
+            Borrar también la carpeta de respaldos (Documents/backups/)
+          </label>
+          <button class="nube-boton" type="button" :disabled="ocupado" @click="salir(false)">
+            Cerrar sesión y conservar los datos
+          </button>
+          <button class="nube-boton nube-peligro" type="button" :disabled="ocupado" @click="pedirBorrarDatos">
+            Cerrar sesión y borrar los datos locales
+          </button>
+          <button
+            class="nube-boton nube-secundario"
+            type="button"
+            :disabled="ocupado"
+            @click="confirmandoSalida = false"
+          >
+            Cancelar
+          </button>
+        </template>
 
-      <!-- W-P1: versiones que perdieron en la sync (nube o WiFi), con restaurar. -->
-      <section v-if="descartes.length || invalidosDescartes" class="nube-descartes">
-        <h3>Versiones que perdieron al sincronizar</h3>
-        <SyncDescartes
-          :descartes="descartes"
-          :hay-mas="hayMasDescartes"
-          :invalidos="invalidosDescartes"
-          @restaurado="cargarDescartes"
-          @mas="cargarMasDescartes"
-        />
-      </section>
+        <!-- W-P1: versiones que perdieron en la sync (nube o WiFi), con restaurar. -->
+        <section v-if="descartes.length || invalidosDescartes" class="nube-descartes">
+          <h3>Versiones que perdieron al sincronizar</h3>
+          <SyncDescartes
+            :descartes="descartes"
+            :hay-mas="hayMasDescartes"
+            :invalidos="invalidosDescartes"
+            @restaurado="cargarDescartes"
+            @mas="cargarMasDescartes"
+          />
+        </section>
 
-      <p v-if="aviso" class="nube-aviso">{{ aviso }}</p>
-    </div>
-  </div>
+        <p v-if="aviso" class="nube-aviso">{{ aviso }}</p>
+      </DialogContent>
+    </DialogPortal>
+  </DialogRoot>
 </template>
 
 <style scoped>
@@ -417,6 +433,27 @@ onBeforeUnmount(() => {
 
   .nube-panel {
     border-radius: var(--r-md);
+  }
+}
+
+/* A-E3: DialogContent se teleporta a <body> (fuera de .nube-mascara):
+   el panel necesita su propio posicionamiento fijo. */
+body > .nube-panel {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 91;
+  max-height: 92vh;
+  margin: 0 auto;
+  overflow-y: auto;
+}
+
+@media (width >= 640px) {
+  body > .nube-panel {
+    top: 50%;
+    bottom: auto;
+    transform: translateY(-50%);
   }
 }
 </style>
