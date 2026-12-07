@@ -361,6 +361,10 @@ export interface Config {
    * para compartir por WhatsApp o guardar en PDF.
    */
   reciboActivo: boolean;
+  /** Escáner de código de barras en Ventas (falta #3 del análisis de
+   * mercado): apagado por defecto; con el interruptor apagado el botón
+   * de escanear no aparece y la librería ZXing no se carga. */
+  escanerCodigoActivo: boolean;
   /** Cuadre por turno (apertura/cierre de turnos de venta). Apagado por defecto. */
   turnosActivos: boolean;
   /** Modo empleado: solo permite vender; se sale con el PIN del dueño. Apagado por defecto. */

@@ -90,6 +90,18 @@ export const useProductosStore = defineStore('productos', () => {
   });
 
   /**
+   * Busca un producto activo por su código de barras exacto (sin
+   * espacios, sin distinguir mayúsculas). Lo usa el escáner de Ventas:
+   * un código que no está en el catálogo devuelve undefined y la venta
+   * sigue normal (la vista avisa). Los archivados no se venden.
+   */
+  function buscarPorCodigo(codigo: string): Producto | undefined {
+    const c = (codigo || '').trim().toLowerCase();
+    if (!c) return undefined;
+    return productos.value.find((p) => !p.archivado && (p.codigo || '').trim().toLowerCase() === c);
+  }
+
+  /**
    * Obtiene el stock de un producto
    */
   function stock(productoId: string) {
@@ -157,6 +169,7 @@ export const useProductosStore = defineStore('productos', () => {
     stockMin?: string | number;
     unidad?: string;
     nota?: string;
+    codigo?: string;
   }) {
     // El precio es único por producto: los campos heredados
     // preciosEscalonados/empaques que traiga un respaldo viejo se ignoran
@@ -178,7 +191,7 @@ export const useProductosStore = defineStore('productos', () => {
       if (dup) throw new Error('Ya existe un producto con ese nombre');
 
       if (producto.editId) {
-        // Edicion: preserva id y campos que el form no edita (codigo, fechaCreacion)
+        // Edicion: preserva id y campos que el form no edita (fechaCreacion)
         const original = productos.value.find((x) => x.id === producto.editId);
         if (!original) throw new Error('Producto no encontrado');
         await P(db.productos, {
@@ -186,10 +199,11 @@ export const useProductosStore = defineStore('productos', () => {
           nombre: nombreNormalizado,
           precio: v.data.precio,
           stockMinimo: v.data.stockMin,
-          // unidad SE SOBRESCRIBE (vaciarla debe borrarla: el "|| original.unidad"
-          // hacia imposible quitarla una vez puesta)
+          // unidad y codigo SE SOBRESCRIBEN (vaciarlos debe borrarlos: el
+          // "|| original.unidad" hacia imposible quitarla una vez puesta)
           unidad: v.data.unidad,
           nota: v.data.nota,
+          codigo: v.data.codigo,
         });
       } else {
         // Alta: genera id (la tabla no usa autoincrement)
@@ -200,6 +214,7 @@ export const useProductosStore = defineStore('productos', () => {
           stockMinimo: v.data.stockMin,
           unidad: v.data.unidad,
           nota: v.data.nota,
+          codigo: v.data.codigo,
           archivado: false,
         });
       }
@@ -250,6 +265,7 @@ export const useProductosStore = defineStore('productos', () => {
     formatStock,
     badgeStock,
     txtBadge,
+    buscarPorCodigo,
     cargarProductos,
     cargado: cargaProductos.cargado,
     asegurarProductos: cargaProductos.asegurar,

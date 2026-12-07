@@ -99,6 +99,20 @@
         style="margin-bottom: 0.5rem"
       />
 
+      <label class="fld-label" for="prod-codigo">Código de barras (opcional)</label>
+      <input
+        id="prod-codigo"
+        v-model="prodForm.codigo"
+        type="text"
+        inputmode="text"
+        placeholder="EAN-13, UPC o Code128 (opcional)"
+        maxlength="50"
+        autocorrect="off"
+        autocapitalize="off"
+        spellcheck="false"
+        style="margin-bottom: 0.5rem"
+      />
+
       <label class="fld-label" for="prod-nota">Nota interna (opcional)</label>
       <textarea
         id="prod-nota"
@@ -182,6 +196,9 @@
         >
           <div :style="g.archivado ? 'opacity:.5' : ''">
             <div class="nm">{{ g.nombre }}</div>
+            <div v-if="g.codigo" class="det" style="font-size: 0.72rem; color: var(--mut); margin-top: 0.15rem">
+              Código: {{ g.codigo }}
+            </div>
             <div
               v-if="g.nota"
               class="det"
@@ -361,6 +378,7 @@ const prodForm = ref<{
   stockMin: string;
   unidad: string;
   nota: string;
+  codigo: string;
 }>({
   editId: '',
   nombre: '',
@@ -368,6 +386,7 @@ const prodForm = ref<{
   stockMin: '5',
   unidad: '',
   nota: '',
+  codigo: '',
 });
 
 function resetProd() {
@@ -378,6 +397,7 @@ function resetProd() {
     stockMin: String(configStore.cfg.stockMinDefault ?? 5),
     unidad: '',
     nota: '',
+    codigo: '',
   };
 }
 
@@ -454,6 +474,7 @@ function editarProducto(id: string) {
     stockMin: String(p.stockMinimo ?? 5),
     unidad: p.unidad || '',
     nota: p.nota || '',
+    codigo: p.codigo || '',
   };
   formVisible.value = true;
   window.scrollTo(0, 0);
@@ -499,6 +520,7 @@ const invAgrupado = computed(() => {
           unidad: p.unidad,
           precio: p.precio,
           nota: p.nota,
+          codigo: p.codigo,
           archivado: p.archivado,
           stockMinimo: p.stockMinimo,
           stockTotal: productosStore.stock(p.id),
