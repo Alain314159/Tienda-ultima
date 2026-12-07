@@ -1,5 +1,6 @@
 /**
- * Prueba de rendimiento del Lote A1a (Dexie v16 (v15 + devoluciones)).
+ * Prueba de rendimiento del Lote A1a (Dexie v17 (v15 + equipo; la v17
+ * borra la tabla `devoluciones`, eliminada por orden de Alain).
  *
  * Presupuesto del diseño (diseno-micro-internet-tienda.md §6.3):
  * - Arrancar la app y ver el catálogo: < 2 s con 70 productos.
@@ -7,7 +8,7 @@
  * - Cobrar una venta (escritura local): < 100 ms.
  *
  * Se mide con `performance.now()` en Vitest (patrón del repo, como
- * tests/insights-rendimiento.test.js): abrir la base v16, sembrar 70
+ * tests/insights-rendimiento.test.js): abrir la base v17, sembrar 70
  * productos + el equipo (3 empleados, 3 dispositivos, 3 miembros,
  * 5 avisos) con `bulkAdd` de Dexie y cronometrar la apertura, la siembra
  * y las consultas indexadas que hace el arranque (empleados activos,
@@ -26,7 +27,7 @@ import { TiendaProDB } from '../src/db';
 import { instalarSeguimiento } from '../src/sync/seguimiento';
 import { P } from '../src/utils/persistencia';
 
-const NOMBRE = 'TiendaProDB-rendimiento-v16';
+const NOMBRE = 'TiendaProDB-rendimiento-v17';
 const NUM_PRODUCTOS = 70;
 
 // Presupuesto del diseño §6.3 (con margen para la CI lenta).
@@ -97,7 +98,7 @@ afterAll(async () => {
   await borrarBase();
 });
 
-describe('rendimiento v16 con 70 productos + equipo', () => {
+describe('rendimiento v17 con 70 productos + equipo', () => {
   it('siembra en bloque y arranque cumplen el presupuesto del diseño', async () => {
     await borrarBase();
 
@@ -128,7 +129,7 @@ describe('rendimiento v16 con 70 productos + equipo', () => {
     const base2 = new TiendaProDB(NOMBRE);
     instalarSeguimiento(base2, { dispositivo: 'dev_perf' });
     await base2.open();
-    expect(base2.verno).toBe(16);
+    expect(base2.verno).toBe(17);
     // El catálogo se lee ordenado por nombre y se filtra `archivado` en JS:
     // el índice compuesto [archivado+nombre] lleva un booleano y una
     // consulta por rango sobre él revienta con DataError (igual que

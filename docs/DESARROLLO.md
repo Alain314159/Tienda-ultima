@@ -10,23 +10,23 @@ general de arquitectura está en [ARQUITECTURA.md](ARQUITECTURA.md).
 
 ## Stack
 
-| Capa | Tecnología |
-| --- | --- |
-| Framework | Vue 3.5 + TypeScript, `<script setup>`, Composition API |
-| Bundler | Vite 8 |
-| Estado | Pinia (un store por responsabilidad) |
-| Router | Vue Router 5, hash history, lazy loading por vista |
-| Datos locales | Dexie.js 4 sobre IndexedDB (`TiendaProDB`) |
-| UI | reka-ui (modales accesibles), vue-sonner (toasts), @lucide/vue (iconos), Chart.js + vue-chartjs |
-| Validación | Zod (`src/schemas/`) |
-| Búsqueda | MiniSearch (carga diferida, tolerante a errores de tipeo) |
-| PDF | jsPDF + jspdf-autotable |
-| PWA | vite-plugin-pwa (Service Worker) |
-| Nube | @supabase/supabase-js (solo Auth con Google y las funciones RPC de sync) |
-| WiFi | WebRTC sin STUN/TURN (`iceServers: []`), QR con `qrcode`/`jsqr`, códigos en Base45 |
-| APK | Capacitor 8 (`com.tiendapro.app`), notificaciones locales; OTA autoalojada en implementación (ADR-0010): Capgo eliminado el 2026-12-03, el APK se actualiza reinstalando desde GitHub Releases hasta que la OTA esté lista (ver [ACTUALIZACIONES.md](ACTUALIZACIONES.md)) |
-| Tests | Vitest (unitarios + montaje de la app), Playwright (smoke y funcional) |
-| Calidad | ESLint, Stylelint, Prettier, vue-tsc, commitlint, Husky |
+| Capa          | Tecnología                                                                                                                                                                                                                                                                |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Framework     | Vue 3.5 + TypeScript, `<script setup>`, Composition API                                                                                                                                                                                                                   |
+| Bundler       | Vite 8                                                                                                                                                                                                                                                                    |
+| Estado        | Pinia (un store por responsabilidad)                                                                                                                                                                                                                                      |
+| Router        | Vue Router 5, hash history, lazy loading por vista                                                                                                                                                                                                                        |
+| Datos locales | Dexie.js 4 sobre IndexedDB (`TiendaProDB`)                                                                                                                                                                                                                                |
+| UI            | reka-ui (modales accesibles), vue-sonner (toasts), @lucide/vue (iconos), Chart.js + vue-chartjs                                                                                                                                                                           |
+| Validación    | Zod (`src/schemas/`)                                                                                                                                                                                                                                                      |
+| Búsqueda      | MiniSearch (carga diferida, tolerante a errores de tipeo)                                                                                                                                                                                                                 |
+| PDF           | jsPDF + jspdf-autotable                                                                                                                                                                                                                                                   |
+| PWA           | vite-plugin-pwa (Service Worker)                                                                                                                                                                                                                                          |
+| Nube          | @supabase/supabase-js (solo Auth con Google y las funciones RPC de sync)                                                                                                                                                                                                  |
+| WiFi          | WebRTC sin STUN/TURN (`iceServers: []`), QR con `qrcode`/`jsqr`, códigos en Base45                                                                                                                                                                                        |
+| APK           | Capacitor 8 (`com.tiendapro.app`), notificaciones locales; OTA autoalojada en implementación (ADR-0010): Capgo eliminado el 2026-12-03, el APK se actualiza reinstalando desde GitHub Releases hasta que la OTA esté lista (ver [ACTUALIZACIONES.md](ACTUALIZACIONES.md)) |
+| Tests         | Vitest (unitarios + montaje de la app), Playwright (smoke y funcional)                                                                                                                                                                                                    |
+| Calidad       | ESLint, Stylelint, Prettier, vue-tsc, commitlint, Husky                                                                                                                                                                                                                   |
 
 La app es **offline-first y con backend propio (Supabase, ADR-0008)**:
 todo vive en el navegador/teléfono y funciona sin internet; Supabase
@@ -66,7 +66,7 @@ Tienda-ultima/
 
 ## Base de datos local
 
-Base **TiendaProDB** (IndexedDB vía Dexie), actualmente en la **versión 16** con 28 tablas (21 sincronizables). El esquema canónico por tabla, con clave e índices, y el historial de migraciones v1–v16 viven en [MODELO-DATOS.md](MODELO-DATOS.md): no se repiten aquí para que no haya dos versiones del mismo dato.
+Base **TiendaProDB** (IndexedDB vía Dexie), actualmente en la **versión 17** con 27 tablas (21 sincronizables). El esquema canónico por tabla, con clave e índices, y el historial de migraciones v1–v17 viven en [MODELO-DATOS.md](MODELO-DATOS.md): no se repiten aquí para que no haya dos versiones del mismo dato.
 
 ### Lógica de costos (FIFO)
 
@@ -84,16 +84,16 @@ Cómo se ejecutan y qué cubre cada suite (Vitest, Playwright, checklist manual 
 
 Workflows en `.github/workflows/`:
 
-| Workflow | Qué hace |
-| --- | --- |
-| `quality.yml` | Gates de calidad: `npm ci`, lint, typecheck, tests con cobertura, build (Node 22) |
-| `e2e.yml` | E2E con Playwright + Lighthouse |
-| `e2e-matrix.yml` | Matriz de E2E |
-| `ci.yml` | CI en PRs: quality + E2E |
-| `deploy.yml` | **Tests, Build & Deploy**: en cada push a `main`, quality → e2e → build web (Node 24) → GitHub Pages → APK firmado (artifact `tiendapro-release-…`) |
-| `supabase-keepalive.yml` | Mantiene despierto el proyecto de Supabase (programado) |
+| Workflow                 | Qué hace                                                                                                                                            |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `quality.yml`            | Gates de calidad: `npm ci`, lint, typecheck, tests con cobertura, build (Node 22)                                                                   |
+| `e2e.yml`                | E2E con Playwright + Lighthouse                                                                                                                     |
+| `e2e-matrix.yml`         | Matriz de E2E                                                                                                                                       |
+| `ci.yml`                 | CI en PRs: quality + E2E                                                                                                                            |
+| `deploy.yml`             | **Tests, Build & Deploy**: en cada push a `main`, quality → e2e → build web (Node 24) → GitHub Pages → APK firmado (artifact `tiendapro-release-…`) |
+| `supabase-keepalive.yml` | Mantiene despierto el proyecto de Supabase (programado)                                                                                             |
 
-El despliegue web publica en GitHub Pages con base `/Tienda-ultima/` (`https://alain314159.github.io/Tienda-ultima/`). El APK se firma con el keystore de los *secrets* de GitHub Actions y se verifica con `apksigner` antes de publicarlo.
+El despliegue web publica en GitHub Pages con base `/Tienda-ultima/` (`https://alain314159.github.io/Tienda-ultima/`). El APK se firma con el keystore de los _secrets_ de GitHub Actions y se verifica con `apksigner` antes de publicarlo.
 
 ## Actualizaciones
 

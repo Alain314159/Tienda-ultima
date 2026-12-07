@@ -19,7 +19,6 @@ import type {
   Socio,
   Asiento,
   Fiado,
-  Devolucion,
 } from '../types';
 import { metodoPagoDeVenta, itemsVenta, esCapitalInicial } from '../types';
 import { n, m } from '../utils/numero';
@@ -79,10 +78,6 @@ export interface DatosLibro {
   /** Fiados: sus abonos generan asientos (debe Caja, haber Por cobrar);
    * la venta fiada ya se contabiliza en (4) vía cuentaDebeVenta. */
   fiados?: Fiado[];
-  /** Devoluciones (#1, mercado 2): revierten el ingreso y el costo de
-   * la venta (10). Su movCaja espejo (la salida de caja) se salta en
-   * (7), igual que el del gasto y el del abono. */
-  devoluciones?: Devolucion[];
 }
 
 /** Genera todos los asientos a partir del snapshot. Función pura.
@@ -244,33 +239,24 @@ export function generarAsientos(d: DatosLibro, opts?: { fechaRef?: string }): As
   //    en caja): su asiento propio es (9) y el espejo aquí se salta, igual
   //    que el del gasto — sin esto cada abono se contaba DOS veces en caja
   //    (una como abono y otra como "ajuste de caja").
-  //    Las devoluciones TAMBIÉN tienen su espejo en movCaja (la salida de
-  //    caja): su asiento propio es (10) y el espejo aquí se salta, igual
-  //    que los dos anteriores — sin esto cada devolución restaba DOS veces
-  //    de la caja del libro (una como devolución y otra como ajuste).
   //    Fallback por concepto: los respaldos de versiones anteriores a la
   //    migración traían gastos CON su movCaja espejo PERO sin el enlace movId
   //    — sin este fallback cada gasto viejo restaba DOS veces de la caja del
   //    libro (una en (5) y otra aquí como "ajuste de caja"). Ningún flujo
   //    actual crea movCaja con concepto libre (solo gastos y arqueos), así
   //    que el prefijo 'Gasto: ' es un identificador seguro del espejo.
-  //    Igual para 'Devolución: ': el espejo de una devolución vieja sin
-  //    movId enlazado tampoco se cuenta dos veces.
+  //    NOTA 2026-12-07: la sección Devoluciones se eliminó y su asiento
+  //    propio (10) ya no existe; la salida de caja de una devolución VIEJA
+  //    (concepto 'Devolución: ...') ya no se salta y cae aquí como ajuste
+  //    de caja: el dinero sí salió de la caja y el libro lo refleja, solo
+  //    que el ingreso de esa venta vieja ya no se revierte.
   const movIdsDeGastos = new Set(d.gastos.map((g) => g.movId).filter(Boolean) as string[]);
   const movIdsDeAbonos = new Set(
     (d.fiados || []).flatMap((f) => (f.abonos || []).map((a) => a.movId).filter(Boolean) as string[])
   );
-  const movIdsDeDevoluciones = new Set((d.devoluciones || []).map((x) => x.movId).filter(Boolean) as string[]);
   for (const mov of d.movCaja) {
-    if (
-      movIdsDeGastos.has(mov.id) ||
-      movIdsDeAbonos.has(mov.id) ||
-      movIdsDeDevoluciones.has(mov.id) ||
-      n(mov.monto) <= 0
-    )
-      continue;
+    if (movIdsDeGastos.has(mov.id) || movIdsDeAbonos.has(mov.id) || n(mov.monto) <= 0) continue;
     if ((mov.concepto || '').startsWith('Gasto: ')) continue; // espejo viejo sin enlace movId
-    if ((mov.concepto || '').startsWith('Devolución: ')) continue; // espejo viejo sin enlace movId
     const ingreso = mov.tipo === 'ingreso';
     out.push({
       id: 'ajusteCaja:' + mov.id,
@@ -335,40 +321,6 @@ export function generarAsientos(d: DatosLibro, opts?: { fechaRef?: string }): As
         cuentaDebe: CUENTAS.CAJA,
         cuentaHaber: CUENTAS.POR_COBRAR,
         monto: m(n(ab.monto)),
-      });
-    }
-  }
-
-  // 10) Devoluciones (#1, mercado 2): el cliente trae el producto y se
-  //     le devuelve el dinero. Es la reversión EXACTA de la venta (4):
-  //     el ingreso se revierte (debe Ingresos, haber Caja) y el costo
-  //     también (debe Inventario, haber Costo de ventas). La venta
-  //     original sigue con su total y sus asientos: la devolución es
-  //     un hecho posterior con sus propios asientos, no un borrado.
-  //     Solo se devuelven ventas en efectivo (el servicio lo garantiza):
-  //     el dinero que sale es de caja. El movCaja espejo se salta en (7).
-  for (const dev of d.devoluciones || []) {
-    if (n(dev.monto) <= 0) continue;
-    out.push({
-      id: 'devolucion:' + dev.id,
-      fecha: dev.fecha,
-      refTipo: 'devolucion',
-      refId: dev.id,
-      concepto: 'Devolución: ' + (dev.motivo || 'sin motivo'),
-      cuentaDebe: CUENTAS.INGRESOS,
-      cuentaHaber: CUENTAS.CAJA,
-      monto: m(n(dev.monto)),
-    });
-    if (n(dev.costoDevuelto) > 0) {
-      out.push({
-        id: 'devolucionCosto:' + dev.id,
-        fecha: dev.fecha,
-        refTipo: 'devolucion',
-        refId: dev.id,
-        concepto: 'Costo devuelto al inventario: ' + (dev.motivo || 'sin motivo'),
-        cuentaDebe: CUENTAS.INVENTARIO,
-        cuentaHaber: CUENTAS.COSTO,
-        monto: m(n(dev.costoDevuelto)),
       });
     }
   }

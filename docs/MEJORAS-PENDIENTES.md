@@ -22,7 +22,7 @@ después lo que ahorra toques cada día, y al final lo interno.
 > pudo verificar el pago (aviso del 2026-12-01) y la facturación no se puede
 > actualizar desde Cuba, así que no se paga Capgo: se elimina. **HECHO el
 > 2026-12-03 (oleada P0-5, commit `chore(ota): eliminar Capgo por completo
-> (P0-5)`):** dependencia `@capgo/capacitor-updater` 8.54.2 eliminada de
+(P0-5)`):** dependencia `@capgo/capacitor-updater` 8.54.2 eliminada de
 > `package.json` y `package-lock.json` (sin subir otras dependencias),
 > `src/sync/ota.ts` y `tests/ota.test.js` borrados, config
 > `CapacitorUpdater` quitada de `capacitor.config.json`, llamadas
@@ -279,9 +279,10 @@ hace commit y push al final tras verificar).
   clientes (hoy local-only).
 - Segundo informe (15 hallazgos): integrados N1 (venta por peso,
   motivo de anulación obligatorio + reporte, favoritos y más
-  vendidos) y N3 (devoluciones solo jefe, ADR-0007; conteo de
-  billetes en el arqueo), y la sugerencia de reposición con borrador
-  de pedido. Dexie v16 (28 tablas, 21 sincronizables).
+  vendidos) y N3 (conteo de billetes en el arqueo; las devoluciones
+  se eliminaron el 2026-12-07 por orden de Alain — ADR-0007 retirada —
+  y devolver es anular con motivo «Devolución del cliente»), y la
+  sugerencia de reposición con borrador de pedido. Dexie v17 (27 tablas, 21 sincronizables).
 - Decisiones en [ADR-0012](decisions/0012-funciones-mercado.md).
 
 **Cuentas y empleados (2026-12-07): EN CURSO.**
@@ -434,7 +435,7 @@ versión completa y reinstala el APK.
   opt-in y no cubre autosave/`backupAuto`.
 - **Esfuerzo:** grande. **Impacto:** alto.
 - **Resolución parcial (oleada P2-C, 2026-12-04, commit `feat(seguridad):
-  oleada P2-C, autosave y backupAuto cifrados en reposo (1.11)`):** el
+oleada P2-C, autosave y backupAuto cifrados en reposo (1.11)`):** el
   autosave y el `backupAuto` ya se guardan CIFRADOS (sobre v2 AES-256-GCM,
   el mismo formato del export cifrado) y los viejos en claro se siguen
   leyendo. De dónde sale la clave (`src/services/claveRespaldo.ts`):
@@ -977,7 +978,7 @@ sección toca el código.
   que auditar cada consulta para que filtre por la tienda activa (un
   filtro olvidado mezcla los datos de dos tiendas).
 - **Qué cambia en el esquema Dexie:** una versión nueva del esquema
-  (hoy v16, `src/db.ts`) que añada `tiendaId` a cada tabla de negocio
+  (hoy v17, `src/db.ts`) que añada `tiendaId` a cada tabla de negocio
   con sus índices compuestos (`[tiendaId+...]`), y una migración que
   asigne todas las filas existentes a la tienda actual. La tabla
   `cambios` (registro de altas, modificaciones y borrados que alimenta

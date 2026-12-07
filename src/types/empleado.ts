@@ -26,7 +26,7 @@
  *   empleado (no cambia al cambiar el PIN, que crea una fila nueva):
  *   sin él, dos tiendas con el mismo usuario chocarían en la misma
  *   cuenta de Auth. Los campos nuevos NO son índices de Dexie, así que
- *   no hace falta subir la versión del esquema (v16 sigue valiendo):
+ *   no hace falta subir la versión del esquema (v17 sigue valiendo):
  *   Dexie guarda el objeto entero y los campos sin índice no necesitan
  *   migración.
  * - El PIN del jefe NO viaja nunca (la `config` no se sincroniza).

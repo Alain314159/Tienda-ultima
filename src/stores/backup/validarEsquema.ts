@@ -35,8 +35,7 @@ export type TablaDatos =
   | 'auditorias'
   | 'turnos'
   | 'fiados'
-  | 'clientes'
-  | 'devoluciones';
+  | 'clientes';
 
 /** Valida el esquema de un archivo de respaldo. */
 export function validarEsquema(d: Respaldo) {
@@ -78,7 +77,6 @@ export function validarEsquema(d: Respaldo) {
     'turnos',
     'fiados',
     'clientes',
-    'devoluciones',
   ];
   tablas.forEach((t) => {
     if (d[t] !== undefined && !Array.isArray(d[t])) errores.push('"' + t + '" no es un array');
@@ -253,25 +251,18 @@ export function validarEsquema(d: Respaldo) {
     if (sinNombre.length > 0) errores.push(sinNombre.length + ' cliente(s) sin nombre');
   }
 
-  // --- DEVOLUCIONES (#1, mercado 2): monto > 0, venta y motivo
-  // obligatorios, y la suma de sus líneas = monto. Una devolución
-  // incoherente aquí descuadraría el libro (Ingresos/Caja) y la caja
-  // (su movCaja es un egreso) al restaurar.
-  if (Array.isArray(d.devoluciones)) {
-    const malos = d.devoluciones.filter((x) => x && (esNegativo(x.monto) || n(x.monto) <= 0 || !isFinite(n(x.monto))));
-    if (malos.length > 0) errores.push(malos.length + ' devolucion(es) con monto inválido');
-    const sinVenta = d.devoluciones.filter((x) => x && !String(x.ventaId || '').trim());
-    if (sinVenta.length > 0) errores.push(sinVenta.length + ' devolucion(es) sin venta');
-    const sinMotivo = d.devoluciones.filter((x) => x && !String(x.motivo || '').trim());
-    if (sinMotivo.length > 0) errores.push(sinMotivo.length + ' devolucion(es) sin motivo');
-    const sumaMal = d.devoluciones.filter(
-      (x) =>
-        x &&
-        Array.isArray(x.items) &&
-        isFinite(n(x.monto)) &&
-        Math.abs(x.items.reduce((s, i) => s + n(i ? i.precio : 0) * n(i ? i.cantidad : 0), 0) - n(x.monto)) > 0.01
+  // --- DEVOLUCIONES (sección eliminada 2026-12-07): un respaldo viejo
+  // puede traer la tabla `devoluciones`, pero ya no se restaura (la
+  // tabla no existe desde la v17 y la devolución hoy es una anulación
+  // con motivo «Devolución del cliente»). No es un error: solo se
+  // avisa para que el que restaura sepa que esos registros se pierden.
+  const devolucionesViejas = (d as unknown as Record<string, unknown>).devoluciones;
+  if (Array.isArray(devolucionesViejas) && devolucionesViejas.length > 0) {
+    avisos.push(
+      'El respaldo trae ' +
+        devolucionesViejas.length +
+        ' devolución(es) de la sección eliminada: no se restauran (hoy se anula con motivo «Devolución del cliente»)'
     );
-    if (sumaMal.length > 0) errores.push(sumaMal.length + ' devolucion(es) con suma de líneas distinta del monto');
   }
 
   // --- Strings OBLIGATORIAS (sin ellas revientan sorts/búsquedas/render) ---
@@ -425,7 +416,7 @@ export function validarEsquema(d: Respaldo) {
   // W-P8: un respaldo de una versión FUTURA se rechaza (antes se importaba
   // sin aviso y sus tablas/campos nuevos se perdían en silencio al no estar
   // en TABLAS_IMPORT). VERSION_RESPALDO es la versión actual del esquema
-  // (v16 hoy): sube sola cuando suba el esquema, sin tocar este archivo.
+  // (v17 hoy): sube sola cuando suba el esquema, sin tocar este archivo.
   if (d.version && d.version > VERSION_RESPALDO)
     errores.push(
       'Respaldo de una versión futura (v' +

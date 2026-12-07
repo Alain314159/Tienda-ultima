@@ -17,8 +17,8 @@ import { clean } from '../utils/persistencia';
  * borraba. Dexie es la fuente de verdad — los stores solo son una vista
  * en memoria de lo mismo — así que un fallo de carga en memoria ya no
  * puede vaciar un respaldo. Además ya no hace falta asegurar las tablas
- * diferidas (arqueos, distribuciones, turnos, fiados, clientes,
- * devoluciones) antes de fotografiar: se leen de Dexie aunque el
+ * diferidas (arqueos, distribuciones, turnos, fiados, clientes)
+ * antes de fotografiar: se leen de Dexie aunque el
  * arranque no las haya cargado.
  *
  * Es async porque todo se lee de IndexedDB. No necesita Pinia activo.
@@ -61,7 +61,6 @@ export async function datosDeStores() {
     turnos,
     fiados,
     clientes,
-    devoluciones,
   ] = await Promise.all([
     db.config.get('cfg'),
     db.productos.toArray(),
@@ -82,7 +81,6 @@ export async function datosDeStores() {
     db.turnos.toArray(),
     db.fiados.toArray(),
     db.clientes.toArray(),
-    db.devoluciones.toArray(),
   ]);
 
   // El PIN NUNCA viaja en un respaldo: ni el hash ni el flag. Un respaldo
@@ -98,7 +96,7 @@ export async function datosDeStores() {
 
   return clean({
     // Versión del esquema Dexie que describe este respaldo (VERSION_RESPALDO,
-    // v16 hoy: tabla `devoluciones`). Se sube con cada versión nueva del
+    // v17 hoy: la v17 borra la tabla `devoluciones`). Se sube con cada versión nueva del
     // esquema, como hizo la v14 con `clientes`. Las tablas de equipo aún no se exportan
     // aquí: no tienen store propio hasta el Lote A4 (useEquipoStore); al
     // crearlo, se añaden como se añadió `clientes` en la v14.
@@ -124,6 +122,5 @@ export async function datosDeStores() {
     turnos,
     fiados,
     clientes,
-    devoluciones,
   });
 }

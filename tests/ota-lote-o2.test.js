@@ -225,7 +225,7 @@ function manifiestoBase(zipBytes) {
     size: zipBytes.length,
     minNativeVersion: '6.0.0',
     minNativeVersionCode: 60000,
-    dexieSchemaVersion: 16,
+    dexieSchemaVersion: 17,
     publishedAt: '2026-12-07T12:00:00.000Z',
     notes: 'Prueba',
   };
@@ -359,7 +359,7 @@ describe('O2: comprobarActualizacion', () => {
   });
 
   it('REGLA DURA: si el bundle sube el esquema Dexie, no se ofrece (hace falta APK)', async () => {
-    servidor.manifiesto = { ...manifiesto, dexieSchemaVersion: 17 };
+    servidor.manifiesto = { ...manifiesto, dexieSchemaVersion: 18 };
     const c = await comprobarActualizacion();
     expect(c).toMatchObject({ disponible: false, motivo: 'esquema-nuevo' });
   });

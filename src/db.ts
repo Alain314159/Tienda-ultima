@@ -21,7 +21,6 @@ import type {
   Turno,
   Fiado,
   Cliente,
-  Devolucion,
 } from './types';
 import type { Cambio, Descarte, RegistroSync } from './sync/tipos';
 import type { Empleado, DispositivoEquipo, Miembro, Aviso } from './types/empleado';
@@ -52,7 +51,11 @@ export interface RegistroConfig {
  * tabla `clientes` (y el índice `clienteId` en fiados), la v15 solo
  * añade las tablas `empleados`, `dispositivos`, `miembros` y `avisos`
  * (sistema de cuentas / equipo, Lote A1a) y la v16 solo añade la tabla
- * `devoluciones`. Lo verifica
+ * `devoluciones`. La v17 solo borra la tabla `devoluciones`
+ * (`devoluciones: null`): la sección Devoluciones se eliminó por orden
+ * de Alain el 2026-12-07 — devolver es anular la venta o el producto
+ * con motivo «Devolución del cliente» — y la tabla ya no tiene quién
+ * la escriba. Lo verifica
  * tests/db-esquema.test.js, que compara cada versión contra el esquema
  * literal que había antes de la composición.
  */
@@ -253,6 +256,21 @@ const ESQUEMA_V16: EsquemaDexie = {
   devoluciones: 'id, ventaId, fecha, [ventaId+fecha]',
 };
 
+/**
+ * Versión 17: borra la tabla de devoluciones (`devoluciones: null`).
+ * Nada más cambia: el resto del esquema es idéntico al de la v16.
+ * La sección Devoluciones se eliminó por orden de Alain el 2026-12-07
+ * (devolver = anular con motivo «Devolución del cliente») y la tabla
+ * ya no tiene quién la escriba; una base v16 abre en v17 y el store
+ * desaparece con sus filas (los datos de las demás tablas sobreviven).
+ * La v16 se conserva tal cual: quien actualice desde una v15 pasa por
+ * ella y luego a la v17, en orden.
+ */
+const ESQUEMA_V17: EsquemaDexie = {
+  ...ESQUEMA_V16,
+  devoluciones: null,
+};
+
 /** Esquema efectivo por versión (exportado para tests/db-esquema.test.js). */
 export const ESQUEMAS_POR_VERSION: Record<number, EsquemaDexie> = {
   1: ESQUEMA_V1,
@@ -271,6 +289,7 @@ export const ESQUEMAS_POR_VERSION: Record<number, EsquemaDexie> = {
   14: ESQUEMA_V14,
   15: ESQUEMA_V15,
   16: ESQUEMA_V16,
+  17: ESQUEMA_V17,
 };
 
 /**
@@ -306,7 +325,6 @@ export class TiendaProDB extends Dexie {
   dispositivos!: Table<DispositivoEquipo, string>;
   miembros!: Table<Miembro, string>;
   avisos!: Table<Aviso, string>;
-  devoluciones!: Table<Devolucion, string>;
   config!: Table<RegistroConfig, string>;
   cambios!: Table<Cambio, number>;
   descartes!: Table<Descarte, number>;

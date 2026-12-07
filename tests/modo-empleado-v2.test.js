@@ -90,7 +90,17 @@ describe('reglas puras con identidad', () => {
     expect(rutaPermitidaEnModoEmpleado('ventas-abonos')).toBe(false);
     expect(rutaPermitidaEnModoEmpleado('ventas-abonos', { hayEmpleado: true })).toBe(true);
     expect(rutaPermitidaEnModoEmpleado('ventas-abonos', { hayEmpleado: false })).toBe(false);
-    for (const ruta of ['dashboard', 'compras', 'inventario', 'caja', 'turnos-empleados', 'resumenes', 'fiados', 'clientes', 'equipo', 'devoluciones']) {
+    for (const ruta of [
+      'dashboard',
+      'compras',
+      'inventario',
+      'caja',
+      'turnos-empleados',
+      'resumenes',
+      'fiados',
+      'clientes',
+      'equipo',
+    ]) {
       expect(rutaPermitidaEnModoEmpleado(ruta, { hayEmpleado: true })).toBe(false);
     }
   });
@@ -150,7 +160,16 @@ describe('guard del router en modo empleado v2', () => {
     expect(router.currentRoute.value.name).toBe('ventas-abonos');
     await router.push('/ventas');
     expect(router.currentRoute.value.name).toBe('ventas');
-    for (const ruta of ['/caja', '/dashboard', '/fiados', '/inventario', '/resumenes', '/equipo', '/clientes', '/compras']) {
+    for (const ruta of [
+      '/caja',
+      '/dashboard',
+      '/fiados',
+      '/inventario',
+      '/resumenes',
+      '/equipo',
+      '/clientes',
+      '/compras',
+    ]) {
       await router.push(ruta);
       expect(router.currentRoute.value.name).toBe('ventas');
     }
@@ -221,7 +240,9 @@ describe('estampado en el abono de fiados', () => {
     const venta = {
       id: 'v_f1',
       fecha: new Date().toISOString(),
-      items: [{ productoId: 'p_1', nombre: 'Refresco', cantidad: 1, precio: 100, costo: 50, ganancia: 50, lotesUsados: [] }],
+      items: [
+        { productoId: 'p_1', nombre: 'Refresco', cantidad: 1, precio: 100, costo: 50, ganancia: 50, lotesUsados: [] },
+      ],
       total: 100,
       ganancia: 50,
       anulada: false,
@@ -258,7 +279,9 @@ describe('variante empleado de FiadosView (sub-ruta ventas/abonos)', () => {
     const venta = {
       id: 'v_fv1',
       fecha: new Date().toISOString(),
-      items: [{ productoId: 'p_1', nombre: 'Refresco', cantidad: 1, precio: 100, costo: 50, ganancia: 50, lotesUsados: [] }],
+      items: [
+        { productoId: 'p_1', nombre: 'Refresco', cantidad: 1, precio: 100, costo: 50, ganancia: 50, lotesUsados: [] },
+      ],
       total: 100,
       ganancia: 50,
       anulada: false,

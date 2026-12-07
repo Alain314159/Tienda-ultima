@@ -51,7 +51,6 @@ function respaldoVacio(nombreTienda) {
     turnos: [],
     fiados: [],
     clientes: [],
-    devoluciones: [],
   };
 }
 

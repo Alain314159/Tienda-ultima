@@ -122,7 +122,7 @@ describe('W-M2: datosDeStores lee de Dexie, no de los stores', () => {
 
   it('sin cfg guardada el respaldo lleva cfg vacía (no rompe)', async () => {
     const snap = await datosDeStores();
-    expect(snap.version).toBe(16);
+    expect(snap.version).toBe(17);
     expect(snap.cfg).toEqual({});
     expect(Array.isArray(snap.productos)).toBe(true);
   });

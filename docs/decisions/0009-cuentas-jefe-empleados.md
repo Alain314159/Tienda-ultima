@@ -69,7 +69,8 @@ Dexie v15/v16 con las tablas `empleados`, `dispositivos`, `miembros` y
 ## Estado de implementación
 
 - Lote A1a integrado 2026-12-07: Dexie v15 (luego v16 por las
-  devoluciones), tablas de equipo, 21 tablas sincronizables.
+  devoluciones; la v17 borra la tabla al eliminar la sección,
+  2026-12-07), tablas de equipo, 21 tablas sincronizables.
 - Paso A0 hecho por API el 2026-12-07 (autorizado por Alain): Email
   habilitado con confirmación desactivada, Google verificado.
 - Migración 0003 aplicada y verificada el 2026-12-07 (autorizada por

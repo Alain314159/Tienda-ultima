@@ -24,6 +24,20 @@
           @keyup.enter="$emit('ok', value)"
           autofocus
         />
+        <!-- Opciones sugeridas (preguntar({ opciones })): tocar una rellena
+             el campo; el campo libre sigue existiendo y se puede editar. -->
+        <div v-if="opciones && opciones.length" style="display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.6rem">
+          <button
+            v-for="op in opciones"
+            :key="op"
+            type="button"
+            class="btn ghost"
+            style="padding: 0.3rem 0.6rem; font-size: 0.85rem"
+            @click="$emit('update:value', op)"
+          >
+            {{ op }}
+          </button>
+        </div>
         <div class="grid2" style="margin-top: 0.5rem">
           <button class="btn ok" @click="$emit('ok', value)">Aceptar</button>
           <button class="btn ghost" @click="$emit('cancelar')">Cancelar</button>
@@ -34,7 +48,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, type PropType } from 'vue';
 import { DialogRoot, DialogPortal, DialogOverlay, DialogContent, DialogTitle, DialogDescription } from 'reka-ui';
 
 const props = defineProps({
@@ -44,6 +58,7 @@ const props = defineProps({
   placeholder: { type: String, default: '' },
   type: { type: String, default: 'text' },
   value: { type: String, default: '' },
+  opciones: { type: Array as PropType<string[]>, default: () => [] },
 });
 
 const emit = defineEmits(['update:value', 'ok', 'cancelar']);

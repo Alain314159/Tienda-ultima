@@ -34,7 +34,6 @@ import type {
   Socio,
   Asiento,
   Fiado,
-  Devolucion,
 } from '../types';
 import { DatosLibro, generarAsientos } from './libroDiarioGeneracion';
 import { db } from '../db';
@@ -45,7 +44,7 @@ export const statsRegeneracion = { incremental: 0, completa: 0, fallback: 0 };
 /** Regenera la tabla asientos en IndexedDB a partir del estado actual.
  * @returns número de asientos escritos */
 export async function regenerarAsientos(): Promise<number> {
-  const [ventas, compras, gastos, capital, retiros, movCaja, ajustes, lotes, socios, fiados, devoluciones, cfgRow] =
+  const [ventas, compras, gastos, capital, retiros, movCaja, ajustes, lotes, socios, fiados, cfgRow] =
     await Promise.all([
       db.ventas.toArray(),
       db.compras.toArray(),
@@ -57,7 +56,6 @@ export async function regenerarAsientos(): Promise<number> {
       db.lotes.toArray(),
       db.socios.toArray(),
       db.fiados.toArray(),
-      db.devoluciones.toArray(),
       db.config.get('cfg'),
     ]);
 
@@ -73,7 +71,6 @@ export async function regenerarAsientos(): Promise<number> {
     lotes,
     socios,
     fiados,
-    devoluciones,
   });
 
   await db.transaction('rw', db.asientos, async () => {
@@ -118,7 +115,6 @@ export type TablaFuenteLibro =
   | 'lotes'
   | 'socios'
   | 'fiados'
-  | 'devoluciones'
   | 'cfg';
 
 const TABLAS_FUENTE_LIBRO: ReadonlySet<string> = new Set([
@@ -132,7 +128,6 @@ const TABLAS_FUENTE_LIBRO: ReadonlySet<string> = new Set([
   'lotes',
   'socios',
   'fiados',
-  'devoluciones',
   'cfg',
 ]);
 
@@ -163,7 +158,6 @@ function snapshotVacio(capitalInicial: number | string): DatosLibro {
     lotes: [],
     socios: [],
     fiados: [],
-    devoluciones: [],
   };
 }
 
@@ -219,7 +213,6 @@ async function regenerarPorRefsTx(refs: RefAfectado[]): Promise<number | null> {
       db.lotes,
       db.socios,
       db.fiados,
-      db.devoluciones,
       db.config,
     ],
     async () => {
@@ -257,14 +250,6 @@ async function regenerarPorRefsTx(refs: RefAfectado[]): Promise<number | null> {
         const f = fila<Fiado>('fiados', r.id);
         for (const ab of f?.abonos || []) if (ab.movId) espejosAbonoDelLote.add(ab.movId);
       }
-      // movIds de devoluciones presentes en este lote (mismo espejo).
-      const espejosDevolucionDelLote = new Set<string>();
-      for (const r of lista) {
-        if (r.tabla !== 'devoluciones') continue;
-        const movId = fila<Devolucion>('devoluciones', r.id)?.movId;
-        if (movId) espejosDevolucionDelLote.add(movId);
-      }
-
       // --- 2. Fecha de referencia global + capital inicial (siempre: un
       // ref más viejo que todo lo anterior mueve fechaRef y con ella el
       // asiento de capital inicial).
@@ -342,15 +327,11 @@ async function regenerarPorRefsTx(refs: RefAfectado[]): Promise<number | null> {
               // movId; la tabla es pequeña y solo se escanea para este ref).
               // Igual para el abono de un fiado: su espejo nunca tiene
               // asiento de ajuste de caja (su asiento propio es (9)).
-              // Igual para la devolución: su espejo nunca tiene asiento
-              // de ajuste de caja (su asiento propio es (10)).
               const espejo =
                 espejosDelLote.has(r.id) ||
                 espejosAbonoDelLote.has(r.id) ||
-                espejosDevolucionDelLote.has(r.id) ||
                 (await db.gastos.filter((x) => x.movId === r.id).first()) !== undefined ||
-                (await db.fiados.filter((x) => (x.abonos || []).some((a) => a.movId === r.id)).first()) !== undefined ||
-                (await db.devoluciones.filter((x) => x.movId === r.id).first()) !== undefined;
+                (await db.fiados.filter((x) => (x.abonos || []).some((a) => a.movId === r.id)).first()) !== undefined;
               if (!espejo) poner(generar({ ...snapshotVacio(0), movCaja: [mov] }));
             }
             break;
@@ -363,17 +344,6 @@ async function regenerarPorRefsTx(refs: RefAfectado[]): Promise<number | null> {
             if (!f) return null;
             for (const ab of f.abonos || []) idsBorrar.add('abonoFiado:' + r.id + ':' + ab.id);
             poner(generar({ ...snapshotVacio(0), fiados: [f] }));
-            break;
-          }
-          case 'devoluciones': {
-            const dev = fila<Devolucion>('devoluciones', r.id);
-            idsBorrar.add('devolucion:' + r.id);
-            idsBorrar.add('devolucionCosto:' + r.id);
-            // Devolución borrada: su movCaja espejo dejaría de serlo y
-            // solo la completa sabe si debe reaparecer como ajuste de
-            // caja (mismo criterio que el fiado sin abonos).
-            if (!dev) return null;
-            poner(generar({ ...snapshotVacio(0), devoluciones: [dev] }));
             break;
           }
           case 'ajustes': {

@@ -16,9 +16,6 @@
           <button class="sheet-btn" :class="{ activo: sec === 'clientes' }" @click="$emit('ir', 'clientes')">
             <icon name="users" :size="22"></icon>Clientes
           </button>
-          <button class="sheet-btn" :class="{ activo: sec === 'devoluciones' }" @click="$emit('ir', 'devoluciones')">
-            <icon name="refresh" :size="22"></icon>Devoluciones
-          </button>
           <!-- Lote A4: Equipo, solo el jefe (el guard bloquea /equipo en modo empleado). -->
           <button class="sheet-btn" :class="{ activo: sec === 'equipo' }" @click="$emit('ir', 'equipo')">
             <icon name="users" :size="22"></icon>Equipo
