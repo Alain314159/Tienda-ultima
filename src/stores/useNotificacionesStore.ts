@@ -435,8 +435,14 @@ export const useNotificacionesStore = defineStore('notificaciones', () => {
 
   // ===== TIMERS =====
   function iniciarChequeos() {
+    // REN-M1: guarda contra una segunda llamada: sin ella se perdía el
+    // primer intervalo (nuevo setInterval sin limpiar el anterior).
+    // La guarda interior cubre dos llamadas seguidas antes de que
+    // dispare el idle callback (entonces _notifTimer aún es null).
+    if (_notifTimer) return;
     const idle = window.requestIdleCallback || ((cb) => setTimeout(cb, 200));
     idle(() => {
+      if (_notifTimer) return;
       _notifTimer = setInterval(() => chequearNotificaciones(), 5 * 60 * 1000);
     });
     idle(() => chequearNotificaciones());
