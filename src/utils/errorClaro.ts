@@ -26,10 +26,7 @@ const TRADUCCIONES: [RegExp, string][] = [
   // venta se guardó; el texto claro manda revisar el historial antes de
   // volver a cobrar (el reintento con el mismo id no duplica, pero el
   // usuario no tiene por qué saberlo).
-  [
-    /tardo mas de/i,
-    'La operación tardó demasiado. Revisa si ya se guardó antes de volver a intentarlo.',
-  ],
+  [/tardo mas de/i, 'La operación tardó demasiado. Revisa si ya se guardó antes de volver a intentarlo.'],
   // Importación de respaldo: JSON roto o archivo que no es un respaldo.
   [/Archivo invalido/i, 'El archivo no es un respaldo válido de Tienda Pro.'],
   [

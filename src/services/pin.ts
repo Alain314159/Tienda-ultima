@@ -33,8 +33,7 @@ export const PIN_MAX_DIGITOS = 6;
 export function validarPinNuevo(pin: string): { ok: true } | { ok: false; error: string } {
   const v = (pin ?? '').trim();
   if (!/^\d+$/.test(v)) return { ok: false, error: 'El PIN solo puede tener dígitos' };
-  if (v.length < PIN_MIN_DIGITOS)
-    return { ok: false, error: `El PIN debe tener al menos ${PIN_MIN_DIGITOS} dígitos` };
+  if (v.length < PIN_MIN_DIGITOS) return { ok: false, error: `El PIN debe tener al menos ${PIN_MIN_DIGITOS} dígitos` };
   if (v.length > PIN_MAX_DIGITOS)
     return { ok: false, error: `El PIN debe tener como máximo ${PIN_MAX_DIGITOS} dígitos` };
   return { ok: true };

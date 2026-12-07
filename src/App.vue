@@ -486,9 +486,7 @@ async function migrarGastosViejos() {
       });
       // Las entradas en `cambios` nacen en la misma transacción que las
       // filas (P1-1): estos gastos nuevos también tienen que viajar.
-      await db.transaction('rw', db.gastos, db.cambios, () =>
-        db.gastos.bulkPut(nuevosGastos.map((x) => clean(x)))
-      );
+      await db.transaction('rw', db.gastos, db.cambios, () => db.gastos.bulkPut(nuevosGastos.map((x) => clean(x))));
       gastosStore.gastos = await db.gastos.toArray();
       toastMsg('Migrados ' + aMigrar.length + ' gasto(s) antiguos');
     }
@@ -567,8 +565,7 @@ async function inicializar() {
     // que se pierde es recuperar esas filas hasta el próximo arranque.
     try {
       const rec = await reconciliarCambiosHuerfanos(db, seguimiento);
-      if (rec.recuperadas > 0)
-        Log.warn('App: reconciliador recuperó filas huérfanas', rec.porTabla);
+      if (rec.recuperadas > 0) Log.warn('App: reconciliador recuperó filas huérfanas', rec.porTabla);
     } catch (e) {
       Log.warn('App: reconciliador de cambios falló', e);
     }
@@ -627,10 +624,7 @@ async function inicializar() {
     // Sin espacio no se puede ni abrir la BD: el mensaje genérico no ayuda.
     if (esErrorCuota(e)) {
       Log.error('App: inicialización sin espacio en el teléfono', e);
-      toastMsg(
-        'Queda poco espacio en el teléfono: exporta un respaldo y libera espacio antes de seguir.',
-        TOAST.BAD
-      );
+      toastMsg('Queda poco espacio en el teléfono: exporta un respaldo y libera espacio antes de seguir.', TOAST.BAD);
     } else {
       console.error(e);
       toastMsg('Error al cargar datos', TOAST.BAD);
