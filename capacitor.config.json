@@ -16,12 +16,12 @@
     },
     "SplashScreen": {
       "launchShowDuration": 1500,
-      "backgroundColor": "#2196F3",
+      "backgroundColor": "#15803d",
       "showSpinner": false
     },
     "StatusBar": {
       "style": "DARK",
-      "backgroundColor": "#2196F3"
+      "backgroundColor": "#15803d"
     },
     "LiveUpdate": {
       "publicKey": "-----BEGIN PUBLIC KEY-----MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAzim4LAD1+HpD71yT/P3gvwu2ZEpluFv3K/dPnCnssh0H3Hr1Mq/ugJoL64nNXyAmnQD5Jj/dLefIjPBMOHk/cmHtA6srFR0bHX/0ASZvUSUKT4jwEZz1t81ZJmpN6zOY+mc/FW/LvLSjgimQzDzwTgT59GYjn5xNrFbLkOlbdhnuhkeJBV5j03DHiPiHIqJ1/aCvmbhlJNlnJPNzjoyXPKeV0rbuCRQpGsQx+qgn+tY0DtBO2xajnjtVLdMMTIdKrBIFRhpbrC6XnYA9v4LlMfnRh7cn8zkaHgZ0+DSDGhiKX0JEt/YuC3hxSbej42c7hyDVo1qlFS2qgcAp2d2khQIDAQAB-----END PUBLIC KEY-----",

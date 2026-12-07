@@ -23,6 +23,10 @@
  */
 import { computed } from 'vue';
 import { useNubeStore } from '../stores/useNubeStore';
+// C1: la conectividad real (plugin nativo en Android, useOnline en web).
+// «Sin conexión» si CUALQUIERA de las dos fuentes dice que no hay:
+// en Android manda el plugin nativo, en web ambas coinciden.
+import { online as conectividadOnline } from '../services/conectividad';
 
 const props = defineProps({ online: { type: Boolean, default: true } });
 const emit = defineEmits(['abrir-cuenta']);
@@ -30,7 +34,8 @@ const emit = defineEmits(['abrir-cuenta']);
 const nube = useNubeStore();
 
 const estado = computed(() => {
-  if (!props.online) return { clave: 'sin-conexion', texto: 'Sin conexión', clase: 'warn' };
+  if (!props.online || !conectividadOnline.value)
+    return { clave: 'sin-conexion', texto: 'Sin conexión', clase: 'warn' };
   switch (nube.estado) {
     case 'al-dia':
       return { clave: 'al-dia', texto: 'Al día', clase: 'ok' };

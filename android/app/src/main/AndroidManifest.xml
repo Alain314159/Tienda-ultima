@@ -50,4 +50,10 @@
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- C1: lo necesita @capacitor/network para leer el estado de la red. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <!-- C4: la app vibra (navigator.vibrate); declararlo lo hace fiable. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
 </manifest>

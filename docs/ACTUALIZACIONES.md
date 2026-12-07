@@ -2,7 +2,7 @@
 
 > **Lector:** quien mantiene la app o su asistente de IA ·
 > **Tipo:** guía · **Versión de la app:** la vigente en `package.json` ·
-> **Última revisión:** 2026-12-03 · **Estado:** vigente
+> **Última revisión:** 2026-12-07 · **Estado:** vigente
 
 **Capgo está eliminado por completo desde el 2026-12-03 (oleada P0-5,
 decisión del 2026-12-01).** No queda dependencia
@@ -10,6 +10,8 @@ decisión del 2026-12-01).** No queda dependencia
 módulo OTA (`src/sync/ota.ts` borrado), ni paso en el workflow que
 genere `updates.json` o zips de actualización. **No se construyó ningún
 reemplazo OTA propio.** Las vías de actualización son las dos de abajo.
+(La OTA propia con Cloudflare Pages se está construyendo aparte; hasta
+que exista, el APK se reinstala a mano.)
 
 ## PWA (web): se actualiza sola al recargar
 
@@ -20,36 +22,100 @@ evento `pwa:update`; al recargar la página llega la última versión
 publicada. Sin internet no pasa nada: la app sigue funcionando con la
 versión en caché y todos los datos locales intactos.
 
-## APK (Android): reinstalación manual desde GitHub Releases
+## APK (Android): reinstalación manual
 
-El APK **no** se actualiza solo. Cada push a `main` que pasa quality +
-e2e construye el APK release firmado (job `apk` de
-`.github/workflows/deploy.yml`) y lo deja como artifact del workflow.
-La vía oficial para actualizar el teléfono es **descargar el APK nuevo
-desde GitHub Releases e instalarlo encima del anterior** (reinstalación
-manual): los datos locales no se pierden al reinstalar encima, porque
-viven en la base de datos local de la app.
+El APK **no** se actualiza solo. Hay dos vías, según sea una versión
+estable o una de desarrollo:
+
+### 1. Versión estable: GitHub Releases (la vía oficial)
+
+Cuando se publica una versión (tag `v*`, p. ej. `v7.0.0`), el workflow
+corre el pipeline completo y el job `release` de
+`.github/workflows/deploy.yml` publica el APK release firmado como
+**GitHub Release** del repositorio. Para actualizar el teléfono:
+
+1. En el teléfono, abrir el repositorio en GitHub →
+   **Releases** → la versión nueva → descargar el archivo
+   `TiendaPro-release.apk`.
+2. Al abrir el APK, Android pide permitir **«Instalar apps
+   desconocidas»** para el navegador o el gestor de archivos que lo
+   abrió: permitirlo solo para esa app.
+3. Play Protect puede mostrar una advertencia («app de un desarrollador
+   desconocido»): tocar **«Instalar de todos modos»**.
+4. **Instalar encima del anterior, sin desinstalar.** Los datos locales
+   no se pierden al reinstalar encima, porque viven en la base de datos
+   local de la app.
+5. Comprobar que la versión que muestra la app (Ajustes → Acerca de
+   Tienda Pro) es la nueva, y que los datos (ventas, inventario, caja)
+   siguen ahí.
+
+### 2. Versión de desarrollo: artifacts del workflow
+
+Cada push a `main` que pasa quality + e2e construye el APK release
+firmado (job `apk` de `.github/workflows/deploy.yml`) y lo deja como
+**artifact del workflow** (`tiendapro-release-<sha>`, retención 90
+días; el debug, 30 días). Es la vía para probar un cambio antes de
+publicar una versión: descargar el artifact desde la pestaña
+**Actions** del repositorio e instalarlo con los mismos pasos de
+arriba.
 
 Los cambios nativos (plugins, permisos, icono, nombre, `appId`,
 cualquier cambio en `android/` o en `capacitor.config.json`) siempre
 exigieron un APK nuevo; ahora también lo exigen los cambios web, porque
 ya no hay descarga de bundle dentro de la app.
 
+### Versión del APK (regla C2)
+
+La versión del APK va siempre en paso con `package.json`:
+`versionCode = mayor*10000 + menor*100 + parche` (6.0.0 → 60000;
+7.0.0 → 70000) y `versionName` = versión de `package.json`. El script
+`scripts/sync-android-version.mjs` la escribe en
+`android/app/build.gradle` (idempotente; falla si no encuentra las
+líneas) y `npm run build:cap` lo corre antes de construir. Android
+rechaza instalar una actualización con el mismo `versionCode` o uno
+menor, así que sin esta regla reinstalar encima fallaba y obligaba a
+desinstalar (perdiendo los datos). La versión NO sube a mano: sube sola
+cuando sube `package.json` (v7.0.0 al final, cuando todo esté listo).
+
+### Si la instalación falla
+
+- **«La app no se instaló» / «conflicto con un paquete existente»:**
+  el APK nuevo tiene que tener el mismo `applicationId`
+  (`com.tiendapro.app`), la misma firma (mismo keystore) y un
+  `versionCode` MAYOR que el instalado. Si alguno no coincide, Android
+  no deja instalar encima. Revisar: ¿se instaló antes un APK debug o de
+  otro origen? El debug y el release firman distinto: no se puede pasar
+  de uno a otro sin desinstalar (y desinstalar borra los datos).
+- **El teléfono dice que la versión instalada es la vieja:** comprobar
+  el `versionCode` del APK descargado y la versión en Ajustes → Acerca
+  de Tienda Pro; puede que se haya descargado el artifact de un push
+  anterior en vez del Release nuevo.
+- **Antes de desinstalar por cualquier motivo:** hacer un respaldo
+  (Ajustes → Datos y seguridad → Exportar respaldo) y guardarlo fuera
+  del teléfono, porque desinstalar borra la base de datos local.
+
 ## Cómo publicar una actualización
 
-Solo hay que hacer **push a `main`**. No se sube nada a mano ni se toca
-ningún panel. El workflow corre, en orden: quality + e2e → build web y
-deploy a GitHub Pages → APK release firmado. Si el build falla, no se
-publica nada y los teléfonos siguen con la versión anterior.
+- **Versión de desarrollo:** solo hacer **push a `main`**. No se sube
+  nada a mano ni se toca ningún panel. El workflow corre, en orden:
+  quality + e2e → build web y deploy a GitHub Pages → APK release
+  firmado (como artifact). Si el build falla, no se publica nada y los
+  teléfonos siguen con la versión anterior.
+- **Versión estable:** crear el tag y subirlo:
+  `git tag v7.0.0 && git push origin v7.0.0`. El workflow corre el
+  pipeline completo y publica el APK como GitHub Release. El tag solo
+  se crea cuando la versión está lista y verificada.
 
 ## Archivos implicados
 
-| Archivo | Papel |
-| --- | --- |
-| `src/main.ts` | Registro del service worker (PWA); el bloque nativo ya no inicializa ninguna OTA. |
-| `.github/workflows/deploy.yml` | Build web + Pages y APK release firmado; sin paso OTA. |
-| `capacitor.config.json` | Sin bloque `CapacitorUpdater`. |
-| `index.html` | CSP sin `https://api.capgo.app` en `connect-src`. |
+| Archivo                            | Papel                                                                             |
+| ---------------------------------- | --------------------------------------------------------------------------------- |
+| `src/main.ts`                      | Registro del service worker (PWA); el bloque nativo ya no inicializa ninguna OTA. |
+| `.github/workflows/deploy.yml`     | Build web + Pages, APK release firmado y job `release` (solo en tags `v*`).       |
+| `capacitor.config.json`            | Sin bloque `CapacitorUpdater`.                                                    |
+| `index.html`                       | CSP sin `https://api.capgo.app` en `connect-src`.                                 |
+| `scripts/sync-android-version.mjs` | Sincroniza `versionCode`/`versionName` con `package.json` (regla C2).             |
+| `docs/CAPACITOR.md`                | Todo lo de Capacitor/Android: plugins, permisos, build y pruebas en el teléfono.  |
 
 ## Historial
 
@@ -60,3 +126,7 @@ publica nada y los teléfonos siguen con la versión anterior.
   `next()` y aplicación al reiniciar). Se eliminó entera el 2026-12-03
   (oleada P0-5) por la decisión del 2026-12-01: no se paga Capgo y no se
   mantiene un mecanismo OTA propio.
+- 2026-12-07 (lote C5): el workflow crea GitHub Releases con el APK en
+  los tags `v*`; antes solo dejaba artifacts y el doc prometía Releases
+  que no existían (H5). La guía de instalación y la regla de versión
+  (C2) quedan documentadas aquí.
