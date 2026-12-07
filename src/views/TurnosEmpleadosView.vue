@@ -1,5 +1,6 @@
 <template>
   <section v-if="sec === 'turnos-empleados'" class="fade-up">
+    <h1 class="view-title">Turnos y empleados</h1>
     <div class="card">
       <h2 class="card-title">
         <icon name="users" :size="18" :color="sec === 'turnos-empleados' ? '#2196F3' : mutColor"></icon> Turnos y

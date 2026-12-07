@@ -1,5 +1,6 @@
 <template>
   <section v-if="sec === 'ventas'" class="fade-up">
+    <h1 class="view-title">Ventas</h1>
     <!-- TURNO (modo empleado + cuadre por turno activo): el empleado abre y
          cierra su turno desde aquí; en modo dueño el turno vive en Reportes. -->
     <PanelTurno v-if="cfg.modoEmpleado && cfg.turnosActivos" compact />
@@ -234,7 +235,7 @@
         </div>
         <div v-if="histVentasHayMas" class="hist-mas">
           <button class="link-btn" @click="histMostrarMas()">
-            Mostrar 20 mas ({{ histVentasRestantes }} restantes)
+            {{ hist.etiquetaMostrarMas(histVentasRestantes) }}
           </button>
         </div>
       </div>
@@ -249,7 +250,9 @@
           @click="histToggle(g.cierre.id)"
           @keydown="teclaActiva($event, () => histToggle(g.cierre.id))"
         >
-          <span class="badge arch">CERRADO</span>
+          <!-- P17 (LOTE UX-1): el grupo de registros sin cierre lleva su
+               propio badge "Sin cierre", no "CERRADO". -->
+          <span class="badge arch">{{ g.cierre.id === '__antiguos__' ? 'Sin cierre' : 'CERRADO' }}</span>
           <span class="hist-titulo">{{ g.cierre.periodo }}</span>
           <span class="hist-count">{{ g.items.length }}</span>
           <span class="chev" :class="{ open: histAbierto(g.cierre.id) }">
@@ -257,7 +260,13 @@
           </span>
         </div>
         <div v-if="histAbierto(g.cierre.id)">
-          <div v-for="v in histItemsMostrados(g.items)" :key="v.id" class="item" :class="{ anulada: v.anulada }">
+          <div
+            v-for="v in histItemsMostradosGrupo(g.items, g.cierre.id)"
+            :key="v.id"
+            class="item"
+            :class="{ anulada: v.anulada }"
+            :id="'ref-' + v.id"
+          >
             <div
               class="info"
               role="button"
@@ -312,9 +321,9 @@
               </div>
             </div>
           </div>
-          <div v-if="histHayMas(g.items)" class="hist-mas">
-            <button class="link-btn" @click="histMostrarMas()">
-              Mostrar {{ Math.min(20, histVentasRestantes) }} mas
+          <div v-if="histHayMasGrupo(g.items, g.cierre.id)" class="hist-mas">
+            <button class="link-btn" @click="histMostrarMasGrupo(g.cierre.id)">
+              {{ hist.etiquetaMostrarMas(histRestantesGrupo(g.items, g.cierre.id)) }}
             </button>
           </div>
         </div>
@@ -569,11 +578,15 @@ function ventaEditable(v: Venta) {
   return !fechaEnPeriodoCerrado(v.fecha, configStore.cfg.periodoInicio);
 }
 const ventasPorPeriodo = computed(() => hist.agruparActual());
-const histVentasMostrados = computed(() => hist.itemsMostrados(ventasPorPeriodo.value.actual));
-const histVentasHayMas = computed(() => hist.hayMas(ventasPorPeriodo.value.actual));
-const histVentasRestantes = computed(() => hist.restantes(ventasPorPeriodo.value.actual));
-const { itemsMostrados: histItemsMostrados, hayMas: histHayMas } = hist;
-const histMostrarMas = () => hist.mostrarMas();
+// LOTE UX-1 (E17): paginación por grupo ('actual' es un grupo más).
+const histVentasMostrados = computed(() => hist.itemsMostradosGrupo(ventasPorPeriodo.value.actual, 'actual'));
+const histVentasHayMas = computed(() => hist.hayMasGrupo(ventasPorPeriodo.value.actual, 'actual'));
+const histVentasRestantes = computed(() => hist.restantesGrupo(ventasPorPeriodo.value.actual, 'actual'));
+const histItemsMostradosGrupo = (items: Venta[], grupoId: string) => hist.itemsMostradosGrupo(items, grupoId);
+const histHayMasGrupo = (items: Venta[], grupoId: string) => hist.hayMasGrupo(items, grupoId);
+const histRestantesGrupo = (items: Venta[], grupoId: string) => hist.restantesGrupo(items, grupoId);
+const histMostrarMasGrupo = (grupoId: string) => hist.mostrarMasGrupo(grupoId);
+const histMostrarMas = () => hist.mostrarMasGrupo('actual');
 const histToggle = (id: string) => hist.toggle(id);
 const histAbierto = (id: string) => hist.abierto(id);
 

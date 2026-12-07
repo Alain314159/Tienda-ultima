@@ -1,5 +1,6 @@
 <template>
   <section v-if="sec === 'dashboard'" class="fade-up">
+    <h1 class="view-title">Inicio</h1>
     <div class="balance azul">
       <div class="lbl"><icon name="wallet" :size="14" color="#fff"></icon> Efectivo en Caja</div>
       <div class="val">{{ fmt(cajaStore.saldoCaja) }}</div>
@@ -125,6 +126,25 @@
         @click="router.push({ name: 'caja', query: { abrir: 'arqueo' } })"
       >
         <icon name="wallet" :size="16"></icon> Registrar arqueo
+      </button>
+      <!-- M10a (LOTE UX-1): quinto acceso rápido, cobrar fiados. -->
+      <button
+        class="btn ghost"
+        style="
+          flex: 1 1 auto;
+          width: auto;
+          margin: 0;
+          min-height: 2.75rem;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 0.35rem;
+          padding: 0.6rem 0.7rem;
+          font-size: 0.82rem;
+        "
+        @click="irSeccion('fiados')"
+      >
+        <icon name="credit-card" :size="16"></icon> Cobrar fiados
       </button>
     </div>
 

@@ -22,9 +22,14 @@ export function useHistorial<T extends { id: string; fecha: string }>(getItems: 
   const historial = reactive<{
     pagina: number;
     abiertos: Record<string, boolean>;
+    /** LOTE UX-1 (E17): página por grupo (p. ej. 'actual' o el id del
+     *  cierre). Antes había una sola `pagina` compartida: "Mostrar más"
+     *  en un grupo cerrado avanzaba también el resto de grupos. */
+    paginasPorGrupo: Record<string, number>;
   }>({
     pagina: 1,
     abiertos: {},
+    paginasPorGrupo: {},
   });
   const porPagina = ref(POR_PAGINA);
 
@@ -119,6 +124,34 @@ export function useHistorial<T extends { id: string; fecha: string }>(getItems: 
     historial.pagina++;
   }
 
+  /** LOTE UX-1 (E17): paginación por grupo, independiente por grupo. */
+  function paginaGrupo(grupoId: string): number {
+    return historial.paginasPorGrupo[grupoId] || 1;
+  }
+
+  function itemsMostradosGrupo(items: T[], grupoId: string) {
+    return items.slice(0, paginaGrupo(grupoId) * porPagina.value);
+  }
+
+  function hayMasGrupo(items: T[], grupoId: string) {
+    return items.length > paginaGrupo(grupoId) * porPagina.value;
+  }
+
+  function restantesGrupo(items: T[], grupoId: string) {
+    return Math.max(0, items.length - paginaGrupo(grupoId) * porPagina.value);
+  }
+
+  function mostrarMasGrupo(grupoId: string) {
+    historial.paginasPorGrupo[grupoId] = paginaGrupo(grupoId) + 1;
+  }
+
+  /** LOTE UX-1 (E17): texto único del botón "Mostrar más" en todas las
+   *  vistas (antes: "Mostrar 20 mas (X restantes)" en el grupo actual y
+   *  "Mostrar Y mas" en los cerrados). */
+  function etiquetaMostrarMas(restantes: number): string {
+    return 'Mostrar más (' + Math.max(0, restantes) + ' restantes)';
+  }
+
   function toggle(id: string) {
     historial.abiertos[id] = !historial.abiertos[id];
   }
@@ -130,6 +163,7 @@ export function useHistorial<T extends { id: string; fecha: string }>(getItems: 
   function reset() {
     historial.pagina = 1;
     historial.abiertos = {};
+    historial.paginasPorGrupo = {};
   }
 
   return {
@@ -141,6 +175,11 @@ export function useHistorial<T extends { id: string; fecha: string }>(getItems: 
     hayMas,
     restantes,
     mostrarMas,
+    itemsMostradosGrupo,
+    hayMasGrupo,
+    restantesGrupo,
+    mostrarMasGrupo,
+    etiquetaMostrarMas,
     toggle,
     abierto,
     reset,

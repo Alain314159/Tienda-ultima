@@ -1,5 +1,6 @@
 <template>
   <section v-if="sec === 'inventario'" class="fade-up">
+    <h1 class="view-title">Inventario</h1>
     <div class="balance verde">
       <div class="lbl"><icon name="package" :size="14" color="#fff"></icon> Valor del Inventario</div>
       <div class="val">{{ fmt(valorInventario) }}</div>

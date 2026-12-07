@@ -1,13 +1,15 @@
 <template>
   <section v-if="sec === 'fiados'" class="fade-up">
+    <h1 class="view-title">Fiados</h1>
     <div class="balance">
       <div class="lbl"><icon name="credit-card" :size="14" color="#fff"></icon> Total por cobrar</div>
       <div class="val">{{ fmt(fiadosStore.totalPorCobrar) }}</div>
       <div class="sub">
-        {{ fiadosStore.fiadosPendientes.length }} pendiente(s)
-        <span v-if="fiadosStore.fiadosVencidos.length">
-          · {{ fiadosStore.fiadosVencidos.length }} vencido(s) por {{ fmt(fiadosStore.totalVencido) }}</span
-        >
+        <!-- P17 (LOTE UX-1): "X pendientes (Y vencidos)": los vencidos SON
+             parte de los pendientes (fiadosVencidos ⊆ fiadosPendientes), así
+             que el encabezado los desglosa en vez de contarlos aparte. -->
+        {{ fiadosStore.fiadosPendientes.length }} pendiente(s) ({{ fiadosStore.fiadosVencidos.length }} vencido(s))
+        <span v-if="fiadosStore.fiadosVencidos.length"> · vencido por {{ fmt(fiadosStore.totalVencido) }}</span>
         · {{ fiadosStore.fiadosPagados.length }} pagado(s)
       </div>
     </div>
@@ -34,7 +36,7 @@
       <h2 class="card-title">
         <icon name="alert" :size="18" color="#dc2626"></icon> Vencidos ({{ vencidosFiltrados.length }})
       </h2>
-      <div v-for="f in vencidosFiltrados" :key="f.id" class="item">
+      <div v-for="f in vencidosFiltrados" :key="f.id" class="item" :id="'ref-' + f.id">
         <div class="info" style="flex: 1">
           <div class="nm">{{ f.cliente }}</div>
           <div class="det">
@@ -65,7 +67,7 @@
         }})
       </h2>
       <div v-if="pendientesFiltrados.length === 0" class="empty">Sin fiados pendientes</div>
-      <div v-for="f in pendientesFiltrados" :key="f.id" class="item">
+      <div v-for="f in pendientesFiltrados" :key="f.id" class="item" :id="'ref-' + f.id">
         <div class="info" style="flex: 1">
           <div class="nm">{{ f.cliente }}</div>
           <div class="det">
@@ -95,7 +97,7 @@
           pagadosFiltrados.length
         }})
       </h2>
-      <div v-for="f in pagadosFiltrados" :key="f.id" class="item">
+      <div v-for="f in pagadosFiltrados" :key="f.id" class="item" :id="'ref-' + f.id">
         <div class="info" style="flex: 1">
           <div class="nm">{{ f.cliente }}</div>
           <div class="det">

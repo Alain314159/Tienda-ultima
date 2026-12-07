@@ -6,31 +6,49 @@
         ref="input"
         v-model="q"
         type="text"
-        placeholder="Productos, ventas, socios..."
+        placeholder="Productos, ventas, compras, fiados, socios..."
         autofocus
         autocorrect="on"
         autocapitalize="sentences"
       />
       <div v-if="!q" class="det" style="text-align: center; color: var(--mut); font-size: 0.78rem; padding: 0.4rem">
-        Escribe para buscar en toda la app
+        Escribe para buscar en toda la app · mínimo 2 caracteres
+      </div>
+      <!-- M10b (LOTE UX-1): con 1 carácter no se busca (el mínimo es 2);
+           antes caía en "Sin resultados" y parecía que no había nada. -->
+      <div
+        v-else-if="q.trim().length < 2"
+        class="det"
+        style="text-align: center; color: var(--mut); font-size: 0.78rem; padding: 0.4rem"
+      >
+        Escribe al menos 2 caracteres para buscar
       </div>
       <div v-else-if="resultados.length === 0" class="empty" style="padding: 1rem">Sin resultados</div>
-      <div v-else style="max-height: 50vh; overflow-y: auto; margin-top: 0.4rem">
-        <div
-          v-for="(r, i) in resultados"
-          :key="i"
-          class="drop-item"
-          @click="
-            $emit('ir', r.sec, r.refId);
-            q = '';
-          "
-        >
-          <div style="flex: 1; min-width: 0">
-            <div style="font-weight: 700; font-size: 0.85rem">{{ r.titulo }}</div>
-            <div class="det" style="font-size: 0.7rem; color: var(--mut)">{{ r.detalle }}</div>
-          </div>
-          <span class="badge arch" style="font-size: 0.55rem">{{ r.tipo }}</span>
+      <div v-else>
+        <!-- M10b (LOTE UX-1): conteo de resultados + atajo a Inventario. -->
+        <div class="det" style="font-size: 0.75rem; color: var(--mut); padding: 0.3rem 0">
+          {{ resultados.length }} resultado(s)
         </div>
+        <div style="max-height: 50vh; overflow-y: auto; margin-top: 0.4rem">
+          <div
+            v-for="(r, i) in resultados"
+            :key="i"
+            class="drop-item"
+            @click="
+              $emit('ir', r.sec, r.refId);
+              q = '';
+            "
+          >
+            <div style="flex: 1; min-width: 0">
+              <div style="font-weight: 700; font-size: 0.85rem">{{ r.titulo }}</div>
+              <div class="det" style="font-size: 0.7rem; color: var(--mut)">{{ r.detalle }}</div>
+            </div>
+            <span class="badge arch" style="font-size: 0.55rem">{{ r.tipo }}</span>
+          </div>
+        </div>
+        <button class="link-btn" style="margin-top: 0.4rem" @click="verTodosEnInventario">
+          Ver todos en Inventario
+        </button>
       </div>
     </div>
   </div>
@@ -66,11 +84,27 @@ interface Gasto {
   categoria?: string;
   monto: number;
 }
+interface Compra {
+  id: string;
+  productoNombre?: string;
+  total: number;
+  anulada?: boolean;
+}
+interface Fiado {
+  id: string;
+  cliente: string;
+  total: number;
+  abonado: number;
+  saldoPendiente?: number;
+  estado: string;
+}
 interface EstadoBusqueda {
   productos?: Producto[];
   ventas?: Venta[];
   socios?: Socio[];
   gastos?: Gasto[];
+  compras?: Compra[];
+  fiados?: Fiado[];
   stockDe?: (pid: string) => number;
   formatMoney?: (v: unknown) => string;
 }
@@ -79,10 +113,19 @@ const props = defineProps({
   abierto: Boolean,
   state: { type: Object, default: () => ({}) },
 });
-defineEmits(['cerrar', 'ir']);
+const emit = defineEmits(['cerrar', 'ir']);
 
 const q = ref('');
 const input = ref<HTMLInputElement | null>(null);
+
+/** M10b (LOTE UX-1): "Ver todos en Inventario" lleva la consulta a
+ *  Inventario: App.vue la aplica como búsqueda de productos (refId
+ *  "busq:<texto>") en vez de navegar a ciegas. */
+function verTodosEnInventario() {
+  const texto = q.value.trim();
+  emit('ir', 'inventario', texto ? 'busq:' + texto : '');
+  q.value = '';
+}
 
 // MiniSearch se carga bajo demanda (code-splitting): el chunk no forma parte
 // del arranque. Mientras carga, la búsqueda funciona por subcadena (el
@@ -141,6 +184,30 @@ const idxGastos = computed(() => {
       concepto: String(g.concepto || ''),
       categoria: String(g.categoria || ''),
     }))
+  );
+  return ms;
+});
+
+// E16 (LOTE UX-1): la búsqueda global también indexa compras y fiados
+// (antes solo productos, ventas, socios y gastos).
+const idxCompras = computed(() => {
+  const ms = crearIndice(['productoNombre']);
+  if (!ms) return null;
+  ms.addAll(
+    (st.value.compras || [])
+      .filter((c) => !c.anulada)
+      .map((c) => ({ id: c.id, productoNombre: String(c.productoNombre || '') }))
+  );
+  return ms;
+});
+
+const idxFiados = computed(() => {
+  const ms = crearIndice(['cliente']);
+  if (!ms) return null;
+  ms.addAll(
+    (st.value.fiados || [])
+      .filter((f) => f.estado === 'pendiente')
+      .map((f) => ({ id: f.id, cliente: String(f.cliente || '') }))
   );
   return ms;
 });
@@ -242,6 +309,43 @@ const resultados = computed(() => {
         detalle: s.formatMoney ? s.formatMoney(g.monto) : String(g.monto),
         sec: 'caja',
         refId: g.id,
+      });
+    });
+
+  idsEncontrados(
+    idxCompras.value,
+    (s.compras || []).filter((c) => !c.anulada).map((c) => ({ id: c.id, texto: String(c.productoNombre || '') })),
+    query
+  )
+    .slice(0, 3)
+    .forEach((id) => {
+      const c = (s.compras || []).find((x) => x.id === id);
+      if (!c) return;
+      out.push({
+        tipo: 'compra',
+        titulo: c.productoNombre || 'Compra',
+        detalle: s.formatMoney ? s.formatMoney(c.total) : String(c.total),
+        sec: 'compras',
+        refId: c.id,
+      });
+    });
+
+  idsEncontrados(
+    idxFiados.value,
+    (s.fiados || []).filter((f) => f.estado === 'pendiente').map((f) => ({ id: f.id, texto: String(f.cliente || '') })),
+    query
+  )
+    .slice(0, 3)
+    .forEach((id) => {
+      const f = (s.fiados || []).find((x) => x.id === id);
+      if (!f) return;
+      const debe = f.saldoPendiente ?? f.total - f.abonado;
+      out.push({
+        tipo: 'fiado',
+        titulo: f.cliente,
+        detalle: 'Debe ' + (s.formatMoney ? s.formatMoney(debe) : String(debe)),
+        sec: 'fiados',
+        refId: f.id,
       });
     });
   return out;

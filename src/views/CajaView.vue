@@ -1,5 +1,6 @@
 <template>
   <section v-if="sec === 'caja'" class="fade-up">
+    <h1 class="view-title">Caja</h1>
     <div v-if="cargandoDistribuciones" class="info-box">Cargando repartos…</div>
     <div class="balance morado">
       <div class="lbl"><icon name="users" :size="14" color="#fff"></icon> Socios activos</div>
@@ -409,7 +410,7 @@
       </div>
       <div v-if="histUnico.hayMas(historialFiltrado)" class="hist-mas">
         <button class="link-btn" @click="histUnico.mostrarMas()">
-          Mostrar 20 mas ({{ histUnico.restantes(historialFiltrado) }} restantes)
+          {{ histUnico.etiquetaMostrarMas(histUnico.restantes(historialFiltrado)) }}
         </button>
       </div>
     </div>

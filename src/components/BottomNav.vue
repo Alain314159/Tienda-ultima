@@ -24,23 +24,31 @@
       <icon name="package" :size="22" :color="sec === 'inventario' ? '#2196F3' : '#6b7280'"></icon>
       <span>Inventario</span>
     </button>
-    <button v-if="!modoEmpleado" :class="{ activo: masActivo }" @click="$emit('toggle-mas')">
-      <icon name="menu" :size="22" :color="masActivo ? '#2196F3' : '#6b7280'"></icon>
+    <button v-if="!modoEmpleado" :class="{ activo: masSeccionActiva }" @click="$emit('toggle-mas')">
+      <icon name="menu" :size="22" :color="masSeccionActiva ? '#2196F3' : '#6b7280'"></icon>
       <span>Más</span>
     </button>
   </nav>
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue';
+
 defineOptions({ name: 'BottomNav' });
 
-defineProps({
+const props = defineProps({
   sec: { type: String, required: true },
   masActivo: { type: Boolean, default: false },
   anomaliasCriticas: { type: Number, default: 0 },
   /** Modo empleado: solo Ventas. */
   modoEmpleado: { type: Boolean, default: false },
 });
+
+/** E14 (LOTE UX-1): "Más" queda marcado también cuando la sección activa
+ *  es una de las que viven en el menú Más (Caja, Resúmenes, Turnos y
+ *  empleados, Fiados), no solo mientras el sheet está abierto. */
+const SECCIONES_MAS = ['caja', 'resumenes', 'turnos-empleados', 'fiados'];
+const masSeccionActiva = computed(() => props.masActivo || SECCIONES_MAS.includes(props.sec));
 
 defineEmits(['ir', 'toggle-mas']);
 </script>

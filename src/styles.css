@@ -317,6 +317,15 @@ main {
   letter-spacing: -0.02em;
 }
 
+/* LOTE UX-1 (E14): encabezado con el nombre de la sección, uno por vista. */
+.view-title {
+  font-weight: 800;
+  color: var(--txt);
+  font-size: 1.25rem;
+  letter-spacing: -0.02em;
+  margin: 0 0 0.75rem;
+}
+
 .card-title svg,
 .card-title .icon-wrap {
   padding: 0.35rem;
