@@ -19,18 +19,12 @@ import { useUIStore } from '../stores/useUIStore';
 import { toastMsg } from '../utils/toast';
 import { TOAST } from '../constants';
 import { Log } from '../services/logger';
-import {
-  alVolverDeGoogle,
-  salirDeNube,
-  sesionNube,
-  entrarConGoogle,
-  googleListo,
-} from '../sync/nube';
+import { alVolverDeGoogle, salirDeNube, sesionNube, entrarConGoogle, googleListo } from '../sync/nube';
 
 defineOptions({ name: 'CuentaNube' });
 
 defineProps({ abierto: Boolean });
-const emit = defineEmits(['cerrar']);
+defineEmits(['cerrar']);
 
 // La sesión y el estado de sync viven en el store compartido para que el
 // indicador del header los lea sin duplicar lógica; aquí solo queda el
@@ -123,10 +117,7 @@ async function salir(borrarDatos: boolean): Promise<void> {
   confirmandoSalida.value = false;
   const borrarCarpeta = borrarDatos && borrarRespaldos.value;
   try {
-    await salirDeNube(
-      { db, seg: seguimiento },
-      { borrarDatosLocales: borrarDatos, borrarRespaldos: borrarCarpeta }
-    );
+    await salirDeNube({ db, seg: seguimiento }, { borrarDatosLocales: borrarDatos, borrarRespaldos: borrarCarpeta });
     nube.setSesion(null);
     nube.ultimoResumen = '';
     if (borrarDatos) {
@@ -134,7 +125,9 @@ async function salir(borrarDatos: boolean): Promise<void> {
       // mostrando los datos borrados.
       await recargarTodoStores();
       toastMsg(
-        borrarCarpeta ? 'Sesión cerrada, datos locales y respaldos borrados' : 'Sesión cerrada y datos locales borrados',
+        borrarCarpeta
+          ? 'Sesión cerrada, datos locales y respaldos borrados'
+          : 'Sesión cerrada y datos locales borrados',
         TOAST.WARN
       );
     } else {
@@ -206,8 +199,8 @@ onBeforeUnmount(() => {
         <p v-if="resumen" class="nube-texto">{{ resumen }}</p>
         <template v-if="nube.syncPausada">
           <p class="nube-aviso">
-            La sincronización está en pausa desde que restauraste un respaldo: nada se sube ni se baja. Revisa los
-            datos y reanúdala cuando estés seguro.
+            La sincronización está en pausa desde que restauraste un respaldo: nada se sube ni se baja. Revisa los datos
+            y reanúdala cuando estés seguro.
           </p>
           <button class="nube-boton" type="button" :disabled="ocupado" @click="reanudar">
             Reanudar sincronización
@@ -222,7 +215,9 @@ onBeforeUnmount(() => {
       </template>
 
       <template v-else>
-        <p class="nube-texto"><strong>¿Cerrar la sesión de {{ sesion.correo ?? 'Google' }}?</strong></p>
+        <p class="nube-texto">
+          <strong>¿Cerrar la sesión de {{ sesion.correo ?? 'Google' }}?</strong>
+        </p>
         <p class="nube-texto">
           Si borras los datos locales, este teléfono quedará vacío y la próxima cuenta descargará solo lo suyo desde la
           nube. Si los conservas, seguirán en este teléfono y se mezclarán con la siguiente cuenta.

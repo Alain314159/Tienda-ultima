@@ -23,7 +23,7 @@ import { useConfigStore } from './useConfigStore';
 import { useUIStore } from './useUIStore';
 import { datosDeStores } from './exportar';
 import { derivarClave, aBase64, desdeBase64, leerArchivoRespaldo } from '../services/backup';
-import { descifrarSobre, esSobreCifrado, type SobreCifradoAutosave } from '../services/claveRespaldo';
+import { descifrarSobre, type SobreCifradoAutosave } from '../services/claveRespaldo';
 import type { Respaldo } from '../types';
 import {
   validarIteracionesKdf,
@@ -178,8 +178,11 @@ export const useBackupStore = defineStore('backup', () => {
           if (tipoSobre === 'dispositivo') {
             try {
               d = JSON.parse(await descifrarSobre(d as unknown as SobreCifradoAutosave));
-            } catch (e) {
-              return toastMsg(e instanceof Error ? e.message : 'No se pudo descifrar el respaldo', TOAST.BAD);
+            } catch (errInterno) {
+              return toastMsg(
+                errInterno instanceof Error ? errInterno.message : 'No se pudo descifrar el respaldo',
+                TOAST.BAD
+              );
             }
           } else {
             // Las iteraciones las declara el archivo: sin mínimo, `iter: 1`
