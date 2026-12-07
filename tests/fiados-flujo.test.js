@@ -33,6 +33,7 @@ import {
 import { useVentasStore } from '../src/stores/useVentasStore';
 import { useCajaStore } from '../src/stores/useCajaStore';
 import { useFiadosStore, esFiadoVencido, saldoPendienteDe } from '../src/stores/useFiadosStore';
+import { useClientesStore } from '../src/stores/useClientesStore';
 import { useLotesStore } from '../src/stores/useLotesStore';
 import { useProductosStore } from '../src/stores/useProductosStore';
 import { useCobro } from '../src/composables/useCobro';
@@ -72,7 +73,10 @@ async function venderFiado(opciones = {}) {
 
   const { procesarVenta, cobroModal } = useCobro();
   cobroModal.metodoPago = 'fiado';
-  cobroModal.cliente = opciones.cliente ?? 'Juan Pérez';
+  // El cliente del fiado se elige del directorio (ya no se escribe a mano).
+  const cliente = await useClientesStore().obtenerOCrear(opciones.cliente ?? 'Juan Pérez');
+  cobroModal.clienteId = cliente.id;
+  cobroModal.clienteNombre = cliente.nombre;
   cobroModal.fechaVencimiento = opciones.fechaVencimiento ?? '';
   await procesarVenta();
 
@@ -104,6 +108,7 @@ beforeEach(async () => {
     db.lotes.clear(),
     db.ventas.clear(),
     db.fiados.clear(),
+    db.clientes.clear(),
     db.movCaja.clear(),
     db.asientos.clear(),
     db.cambios.clear(),
@@ -156,14 +161,17 @@ describe('vender fiado', () => {
 
     const { procesarVenta, cobroModal, confirmarPago } = useCobro();
     cobroModal.metodoPago = 'fiado';
-    cobroModal.cliente = '   ';
+    cobroModal.clienteId = '';
+    cobroModal.clienteNombre = '   ';
     confirmarPago();
 
     expect(await db.ventas.count()).toBe(0);
     expect(await db.fiados.count()).toBe(0);
     expect(useUIStore().cobroAbierto).toBe(true);
     // Y con cliente sí procesa (misma sesión de cobro).
-    cobroModal.cliente = 'María';
+    const cliente = await useClientesStore().obtenerOCrear('María');
+    cobroModal.clienteId = cliente.id;
+    cobroModal.clienteNombre = cliente.nombre;
     await procesarVenta();
     expect(await db.ventas.count()).toBe(1);
     expect(await db.fiados.count()).toBe(1);
@@ -335,7 +343,9 @@ describe('anulación de ventas fiadas', () => {
     useUIStore().cobroAbierto = true;
     const { procesarVenta, cobroModal } = useCobro();
     cobroModal.metodoPago = 'fiado';
-    cobroModal.cliente = 'Ana';
+    const cliente = await useClientesStore().obtenerOCrear('Ana');
+    cobroModal.clienteId = cliente.id;
+    cobroModal.clienteNombre = cliente.nombre;
     await procesarVenta();
     await ventas.cargarVentas();
     const venta = (await db.ventas.toArray())[0];
@@ -400,7 +410,7 @@ describe('respaldo/export incluye fiados', () => {
   it('datosDeStores lleva los fiados y validarEsquema los comprueba', async () => {
     const { fiado } = await venderFiado();
     const datos = await datosDeStores();
-    expect(datos.version).toBe(13);
+    expect(datos.version).toBe(14);
     expect(datos.fiados).toHaveLength(1);
     expect(datos.fiados[0].id).toBe(fiado.id);
 

@@ -20,6 +20,7 @@ import type {
   Gasto,
   Turno,
   Fiado,
+  Cliente,
 } from './types';
 import type { Cambio, Descarte, RegistroSync } from './sync/tipos';
 import { instalarSeguimiento } from './sync/seguimiento';
@@ -45,7 +46,8 @@ export interface RegistroConfig {
  * (mismo conjunto de tablas e índices por versión); las migraciones
  * v1→v10 deben seguir siendo las mismas, la v11 solo añade
  * `tgQueue: null` (borra el store), la v12 solo añade la tabla
- * `turnos` y la v13 solo añade la tabla `fiados`. Lo verifica
+ * `turnos`, la v13 solo añade la tabla `fiados` y la v14 solo añade la
+ * tabla `clientes` (y el índice `clienteId` en fiados). Lo verifica
  * tests/db-esquema.test.js, que compara cada versión contra el esquema
  * literal que había antes de la composición.
  */
@@ -182,6 +184,21 @@ const ESQUEMA_V13: EsquemaDexie = {
   fiados: 'id, ventaId, cliente, estado, fechaVenta, fechaVencimiento, [estado+fechaVenta]',
 };
 
+/**
+ * Versión 14: agrega la tabla de clientes (directorio de deudores,
+ * falta #1 del análisis de mercado) y el índice `clienteId` en fiados.
+ * Nada más cambia: el resto del esquema es idéntico al de la v13.
+ * Los clientes NO se sincronizan (aún): el directorio es local a este
+ * teléfono; los fiados SÍ viajan y su `clienteId` es solo un enlace
+ * local (el nombre `cliente` sigue siendo la fuente de verdad al
+ * mostrar el fiado en otro dispositivo).
+ */
+const ESQUEMA_V14: EsquemaDexie = {
+  ...ESQUEMA_V13,
+  clientes: 'id, nombre, creadoEn',
+  fiados: 'id, ventaId, cliente, clienteId, estado, fechaVenta, fechaVencimiento, [estado+fechaVenta]',
+};
+
 /** Esquema efectivo por versión (exportado para tests/db-esquema.test.js). */
 export const ESQUEMAS_POR_VERSION: Record<number, EsquemaDexie> = {
   1: ESQUEMA_V1,
@@ -197,6 +214,7 @@ export const ESQUEMAS_POR_VERSION: Record<number, EsquemaDexie> = {
   11: ESQUEMA_V11,
   12: ESQUEMA_V12,
   13: ESQUEMA_V13,
+  14: ESQUEMA_V14,
 };
 
 export class TiendaProDB extends Dexie {
@@ -218,6 +236,7 @@ export class TiendaProDB extends Dexie {
   auditorias!: Table<Record<string, unknown>, string>;
   turnos!: Table<Turno, string>;
   fiados!: Table<Fiado, string>;
+  clientes!: Table<Cliente, string>;
   config!: Table<RegistroConfig, string>;
   cambios!: Table<Cambio, number>;
   descartes!: Table<Descarte, number>;

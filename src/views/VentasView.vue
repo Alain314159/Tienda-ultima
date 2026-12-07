@@ -450,8 +450,12 @@
           </div>
 
           <!-- Fiado: el cliente es obligatorio (un fiado sin cliente no
-             tiene sentido) y el vencimiento es opcional. Sin cliente el
-             botón Confirmar no procesa (lo valida confirmarPago). -->
+             tiene sentido) y el vencimiento es opcional. El cliente se
+             elige del directorio de deudores (lista con buscador) o se
+             crea uno nuevo: ya NO se escribe el nombre a mano en texto
+             libre, así dos ventas al mismo cliente no parten la deuda.
+             Sin cliente elegido el botón Confirmar no procesa (lo valida
+             confirmarPago). -->
           <template v-if="cobroModal.metodoPago === 'fiado'">
             <div style="margin-bottom: 0.5rem">
               <label
@@ -459,16 +463,59 @@
                 style="font-size: 0.75rem; color: var(--mut); font-weight: 700; display: block; margin-bottom: 0.25rem"
                 >Cliente (obligatorio)</label
               >
-              <input
-                id="cobro-cliente"
-                v-model="cobroModal.cliente"
-                type="text"
-                maxlength="80"
-                placeholder="Nombre del cliente"
-                autocorrect="on"
-                autocapitalize="words"
-                style="width: 100%"
-              />
+              <div v-if="cobroModal.clienteId" class="calc-total" style="margin-bottom: 0.5rem">
+                <div class="row">
+                  <span
+                    >{{ cobroModal.clienteNombre }}
+                    <span v-if="clientesStore.saldoDe(cobroModal.clienteId) > 0" style="color: var(--mut)">
+                      · debe {{ fmt(clientesStore.saldoDe(cobroModal.clienteId)) }}
+                    </span></span
+                  >
+                  <button class="link-btn" type="button" @click="quitarClienteFiado">Cambiar</button>
+                </div>
+              </div>
+              <template v-else>
+                <input
+                  id="cobro-cliente"
+                  v-model="busqCliente"
+                  type="text"
+                  maxlength="80"
+                  placeholder="Buscar deudor por nombre..."
+                  autocorrect="on"
+                  autocapitalize="words"
+                  style="width: 100%"
+                />
+                <div v-if="clientesCoincidentes.length" style="margin-top: 0.25rem">
+                  <button
+                    v-for="c in clientesCoincidentes"
+                    :key="c.id"
+                    type="button"
+                    class="link-btn"
+                    style="display: block; text-align: left; padding: 0.35rem 0"
+                    @click="elegirClienteFiado(c.id)"
+                  >
+                    {{ c.nombre }}
+                    <span v-if="clientesStore.saldoDe(c.id) > 0" style="color: var(--mut)">
+                      · debe {{ fmt(clientesStore.saldoDe(c.id)) }}
+                    </span>
+                  </button>
+                </div>
+                <button
+                  v-if="puedeCrearClienteFiado"
+                  type="button"
+                  class="btn ghost"
+                  style="margin-top: 0.4rem; margin-bottom: 0"
+                  @click="crearClienteFiado"
+                >
+                  + Crear deudor «{{ nombreClienteFiadoNormalizado }}»
+                </button>
+                <p
+                  v-else-if="busqCliente.trim() && !clientesCoincidentes.length"
+                  style="font-size: 0.8rem; color: var(--mut); margin: 0.3rem 0 0"
+                >
+                  Sin deudores con ese nombre: escríbelo arriba y crea el deudor.
+                </p>
+              </template>
             </div>
             <div style="margin-bottom: 0.5rem">
               <label
@@ -605,6 +652,7 @@ import { useProductosStore } from '../stores/useProductosStore';
 import { useConfigStore } from '../stores/useConfigStore';
 import { useUIStore } from '../stores/useUIStore';
 import { useCobro } from '../composables/useCobro';
+import { useClientesStore, normalizarNombreCliente } from '../stores/useClientesStore';
 import { useHistorial } from '../composables/useHistorial';
 import { useEscanerCodigo } from '../composables/useEscanerCodigo';
 import PanelTurno from '../components/PanelTurno.vue';
@@ -619,6 +667,7 @@ const configStore = useConfigStore();
 const ui = useUIStore();
 const ventasStore = useVentasStore();
 const productosStore = useProductosStore();
+const clientesStore = useClientesStore();
 
 const { busqVenta, focusVenta, carrito, ventaExpandida, listaVenta } = storeToRefs(ventasStore);
 const { gananciaItem, validarPrecio, toggleExpandirVenta } = ventasStore;
@@ -628,7 +677,11 @@ const sec = 'ventas';
 // Carga perezosa (4.8): estas tablas ya vienen del arranque, así que esto
 // es un no-op; existe para que la vista no dependa del orden de carga.
 onMounted(() => {
-  void Promise.all([ventasStore.asegurarVentas(), productosStore.asegurarProductos()]);
+  void Promise.all([
+    ventasStore.asegurarVentas(),
+    productosStore.asegurarProductos(),
+    clientesStore.asegurarClientes(),
+  ]);
 });
 const cfg = configStore.cfg;
 const mutColor = computed(() => (configStore.tema === 'dark' ? '#94a3b8' : '#6b7280'));
@@ -956,6 +1009,59 @@ function atraparTabCobro(e: KeyboardEvent) {
     primero.focus();
   }
 }
+
+// ===== CLIENTE DEL FIADO (directorio de deudores) =====
+// El cliente del fiado se elige de la lista o se crea uno nuevo: ya no
+// se escribe el nombre a mano. Al abrir el cobro se limpia la selección.
+const busqCliente = ref('');
+/** Deudores que coinciden con la búsqueda (máx. 5, del que más debe al que menos). */
+const clientesCoincidentes = computed(() => {
+  const q = busqCliente.value.trim();
+  const lista = q ? clientesStore.buscarClientes(q) : clientesStore.deudores;
+  return lista.slice(0, 5);
+});
+/** Nombre normalizado de lo escrito en el buscador (para crear el deudor). */
+const nombreClienteFiadoNormalizado = computed(() => normalizarNombreCliente(busqCliente.value));
+/** ¿Se puede crear un deudor nuevo con lo escrito? Solo si no existe ya uno con ese nombre. */
+const puedeCrearClienteFiado = computed(
+  () => nombreClienteFiadoNormalizado.value !== '' && !clientesStore.clientePorNombre(nombreClienteFiadoNormalizado.value)
+);
+
+function elegirClienteFiado(id: string) {
+  const c = clientesStore.clientePorId(id);
+  if (!c) return;
+  cobroModal.clienteId = c.id;
+  cobroModal.clienteNombre = c.nombre;
+  busqCliente.value = '';
+}
+
+async function crearClienteFiado() {
+  const nombre = nombreClienteFiadoNormalizado.value;
+  if (!nombre) return;
+  try {
+    const c = await clientesStore.obtenerOCrear(nombre);
+    elegirClienteFiado(c.id);
+  } catch (e) {
+    toastMsg(mensajeErrorClaro(e), TOAST.BAD);
+  }
+}
+
+function quitarClienteFiado() {
+  cobroModal.clienteId = '';
+  cobroModal.clienteNombre = '';
+  busqCliente.value = '';
+  void nextTick(() => {
+    (document.getElementById('cobro-cliente') as HTMLInputElement | null)?.focus();
+  });
+}
+
+// Al abrir el cobro fiado, la búsqueda de cliente empieza vacía.
+watch(
+  () => ui.cobroAbierto,
+  (abierto) => {
+    if (abierto) busqCliente.value = '';
+  }
+);
 
 /** Etiqueta legible del método de pago de una venta (historial y modal). */
 const ETIQUETAS_METODO_PAGO: Record<string, string> = {

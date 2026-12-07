@@ -35,6 +35,7 @@ const TABLAS_IMPORT: TablaDatos[] = [
   'auditorias',
   'turnos',
   'fiados',
+  'clientes',
 ];
 
 /**

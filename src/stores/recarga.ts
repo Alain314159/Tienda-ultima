@@ -36,6 +36,7 @@ import { useGastosStore } from './useGastosStore';
 import { useCierresStore } from './useCierresStore';
 import { useTurnosStore } from './useTurnosStore';
 import { useFiadosStore } from './useFiadosStore';
+import { useClientesStore } from './useClientesStore';
 import { useConfigStore } from './useConfigStore';
 import { regenerarAsientos, regenerarAsientosPorRefs } from '../services/libroDiario';
 import type { RefAfectado } from '../services/libroDiario';
@@ -43,7 +44,7 @@ import type { RefAfectado } from '../services/libroDiario';
 /**
  * Recarga solo los stores cuyas tablas cambiaron.
  * @param {...string} tables nombres de tabla: ventas, lotes, compras, productos,
- *   ajustes, cierres, capital, socios, distribuciones, retiros, gastos, movCaja, arqueos, turnos, fiados
+ *   ajustes, cierres, capital, socios, distribuciones, retiros, gastos, movCaja, arqueos, turnos, fiados, clientes
  */
 export async function recargarStores(...tables: string[]) {
   const map: Record<string, () => Promise<void>> = {
@@ -62,6 +63,7 @@ export async function recargarStores(...tables: string[]) {
     arqueos: () => useCajaStore().cargarArqueos(),
     turnos: () => useTurnosStore().cargarTurnos(),
     fiados: () => useFiadosStore().cargarFiados(),
+    clientes: () => useClientesStore().cargarClientes(),
     // El libro diario se reconstruye completo desde las tablas fuente
     // (red de seguridad). Quien conoce el ref que cambió usa
     // recargarStoresRefs() y regenera solo sus asientos (P2-B, 4.4).
@@ -99,6 +101,7 @@ export function recargarTodoStores() {
     'arqueos',
     'turnos',
     'fiados',
+    'clientes',
     'asientos'
   );
 }
@@ -129,6 +132,7 @@ export async function asegurarStores(...tables: string[]) {
     arqueos: () => useCajaStore().asegurarArqueos(),
     turnos: () => useTurnosStore().asegurarTurnos(),
     fiados: () => useFiadosStore().asegurarFiados(),
+    clientes: () => useClientesStore().asegurarClientes(),
     // El libro diario se reconstruye completo desde las tablas fuente
     // (red de seguridad al entrar a la vista; la vía con refs es
     // recargarStoresRefs(), P2-B 4.4).
@@ -178,6 +182,7 @@ export async function cargarTodoStores() {
     useCierresStore().cargarTodo(),
     useTurnosStore().cargarTodo(),
     useFiadosStore().cargarTodo(),
+    useClientesStore().cargarTodo(),
     useProductosStore().cargarProductos(),
   ]);
 }

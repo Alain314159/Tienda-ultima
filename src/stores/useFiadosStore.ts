@@ -20,6 +20,7 @@ import { db } from '../db';
 import { hoyLocal } from '../utils/fecha';
 import { regenerarAsientosPorRefs } from '../services/libroDiario';
 import { useCajaStore } from './useCajaStore';
+import { useClientesStore } from './useClientesStore';
 import { crearCargaPerezosa } from './cargaPerezosa';
 
 /** Saldo pendiente derivado: total − abonado. */
@@ -44,11 +45,17 @@ export function esFiadoVencido(f: Fiado, hoy = hoyLocal()): boolean {
  * useCobro dentro de la transacción de la venta, así venta y fiado
  * nacen o mueren juntas).
  */
-export function nuevoFiado(venta: Venta, cliente: string, fechaVencimiento?: string | null): Fiado {
+export function nuevoFiado(
+  venta: Venta,
+  cliente: string,
+  fechaVencimiento?: string | null,
+  clienteId?: string | null
+): Fiado {
   return {
     id: genId('f'),
     ventaId: venta.id,
     cliente: cliente.trim(),
+    clienteId: clienteId || null,
     total: m(n(venta.total)),
     abonado: 0,
     saldoPendiente: m(n(venta.total)),
@@ -99,12 +106,24 @@ export const useFiadosStore = defineStore('fiados', () => {
   const cargaFiados = crearCargaPerezosa(cargarFiados);
 
   /**
-   * Carga los fiados desde IndexedDB
+   * Carga los fiados desde IndexedDB y liga los viejos a su cliente
+   * (migración one-shot del directorio, idempotente: solo los fiados
+   * sin `clienteId` y con nombre válido; los sin nombre quedan como
+   * están). Best-effort: si la migración falla, los fiados igual se
+   * cargan y la próxima carga lo reintenta.
    */
   async function cargarFiados() {
     try {
       fiados.value = await db.fiados.toArray();
       cargaFiados.marcarCargado();
+      try {
+        const mig = await useClientesStore().migrarDesdeFiados();
+        if (mig.fiadosLigados > 0) {
+          fiados.value = await db.fiados.toArray();
+        }
+      } catch (e) {
+        console.warn('Migración de fiados a clientes pendiente:', e);
+      }
     } catch (e) {
       console.error('Error cargando fiados:', e);
     }

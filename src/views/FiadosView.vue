@@ -12,6 +12,9 @@
         <span v-if="fiadosStore.fiadosVencidos.length"> · vencido por {{ fmt(fiadosStore.totalVencido) }}</span>
         · {{ fiadosStore.fiadosPagados.length }} pagado(s)
       </div>
+      <router-link class="link-btn" :to="{ name: 'clientes' }" style="margin-top: 0.5rem; display: inline-block">
+        Ver directorio de clientes →
+      </router-link>
     </div>
 
     <div class="card">
@@ -38,7 +41,15 @@
       </h2>
       <div v-for="f in vencidosFiltrados" :key="f.id" class="item" :id="'ref-' + f.id">
         <div class="info" style="flex: 1">
-          <div class="nm">{{ f.cliente }}</div>
+          <div class="nm">
+            <router-link
+              v-if="f.clienteId"
+              :to="{ name: 'clientes-detalle', params: { id: f.clienteId } }"
+              style="color: inherit"
+              >{{ f.cliente }}</router-link
+            >
+            <span v-else>{{ f.cliente }}</span>
+          </div>
           <div class="det">
             Venta {{ fmtFH(f.fechaVenta) }} · Total {{ fmt(f.total) }} · Abonado {{ fmt(f.abonado) }} ·
             <b class="neg">Debe {{ fmt(saldoPendienteDe(f)) }}</b>
@@ -71,7 +82,15 @@
       </div>
       <div v-for="f in pendientesFiltrados" :key="f.id" class="item" :id="'ref-' + f.id">
         <div class="info" style="flex: 1">
-          <div class="nm">{{ f.cliente }}</div>
+          <div class="nm">
+            <router-link
+              v-if="f.clienteId"
+              :to="{ name: 'clientes-detalle', params: { id: f.clienteId } }"
+              style="color: inherit"
+              >{{ f.cliente }}</router-link
+            >
+            <span v-else>{{ f.cliente }}</span>
+          </div>
           <div class="det">
             Venta {{ fmtFH(f.fechaVenta) }} · Total {{ fmt(f.total) }} · Abonado {{ fmt(f.abonado) }} ·
             <b style="color: var(--pri-txt)">Debe {{ fmt(saldoPendienteDe(f)) }}</b>
@@ -101,7 +120,15 @@
       </h2>
       <div v-for="f in pagadosFiltrados" :key="f.id" class="item" :id="'ref-' + f.id">
         <div class="info" style="flex: 1">
-          <div class="nm">{{ f.cliente }}</div>
+          <div class="nm">
+            <router-link
+              v-if="f.clienteId"
+              :to="{ name: 'clientes-detalle', params: { id: f.clienteId } }"
+              style="color: inherit"
+              >{{ f.cliente }}</router-link
+            >
+            <span v-else>{{ f.cliente }}</span>
+          </div>
           <div class="det">
             Venta {{ fmtFH(f.fechaVenta) }} · Total {{ fmt(f.total) }} ·
             <span class="pos">Pagado</span>

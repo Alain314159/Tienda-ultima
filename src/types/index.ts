@@ -92,6 +92,28 @@ export interface Compra {
   fechaAnulacion?: string;
 }
 
+/**
+ * Cliente (directorio de deudores, falta #1 del análisis de mercado).
+ *
+ * SOLO se crean clientes que deben algo o han debido (fiados): NO hay
+ * cliente por cada comprador en efectivo. Un cliente = una persona que
+ * debe o ha debido. El nombre se guarda NORMALIZADO (primera letra de
+ * cada palabra en mayúscula, resto en minúscula, sin espacios de más):
+ * así «maría», «María» y «MARÍA PÉREZ» son el mismo cliente y la deuda
+ * no se parte en dos por un error de tipeo.
+ */
+export interface Cliente {
+  id: string;
+  /** Nombre normalizado (ver normalizarNombreCliente). */
+  nombre: string;
+  /** Teléfono (opcional). */
+  telefono?: string;
+  /** Notas (opcional). */
+  notas?: string;
+  /** Creación (ms). */
+  creadoEn: number;
+}
+
 /** Abono parcial (o total) de un fiado. `movId` enlaza su ingreso en caja. */
 export interface AbonoFiado {
   id: string;
@@ -108,8 +130,9 @@ export type EstadoFiado = 'pendiente' | 'pagado';
 
 /**
  * Fiado (venta a crédito / por cobrar): un cliente debe el total de una
- * venta y lo paga en abonos. El cliente es solo un nombre escrito en cada
- * venta: no hay catálogo de clientes.
+ * venta y lo paga en abonos. El cliente queda ligado al directorio
+ * (`clienteId`); `cliente` guarda además el nombre para mostrarlo sin
+ * tener que resolver el cliente (los fiados viejos solo tienen el nombre).
  *
  * - `total` es el total de la venta; `abonado` es lo ya cobrado;
  *   `saldoPendiente` = total − abonado (se guarda para poder filtrar y
@@ -127,6 +150,12 @@ export interface Fiado {
   ventaId: string;
   /** Nombre del cliente, escrito al vender (obligatorio). */
   cliente: string;
+  /**
+   * Cliente del directorio al que pertenece el fiado (falta #1).
+   * Los fiados viejos (anteriores al directorio) no lo traen: la
+   * migración los liga por nombre normalizado al cargar fiados.
+   */
+  clienteId?: string | null;
   total: number;
   abonado: number;
   saldoPendiente: number;
@@ -425,6 +454,7 @@ export interface Respaldo {
   auditorias: unknown[];
   turnos?: Turno[];
   fiados?: Fiado[];
+  clientes?: Cliente[];
   cifrado?: boolean;
   salt?: string;
   iv?: string;

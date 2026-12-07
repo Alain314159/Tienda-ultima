@@ -32,7 +32,8 @@ export type TablaDatos =
   | 'pasivos'
   | 'auditorias'
   | 'turnos'
-  | 'fiados';
+  | 'fiados'
+  | 'clientes';
 
 /** Valida el esquema de un archivo de respaldo. */
 export function validarEsquema(d: Respaldo) {
@@ -73,6 +74,7 @@ export function validarEsquema(d: Respaldo) {
     'auditorias',
     'turnos',
     'fiados',
+    'clientes',
   ];
   tablas.forEach((t) => {
     if (d[t] !== undefined && !Array.isArray(d[t])) errores.push('"' + t + '" no es un array');
@@ -266,6 +268,13 @@ export function validarEsquema(d: Respaldo) {
         Math.abs(f.abonos.reduce((s, a) => s + n(a ? a.monto : 0), 0) - n(f.abonado)) > 0.01
     );
     if (sumaMal.length > 0) errores.push(sumaMal.length + ' fiado(s) con suma de abonos distinta de abonado');
+  }
+
+  // --- CLIENTES (directorio de deudores): nombre obligatorio. Un
+  // cliente sin nombre no se puede buscar ni ligar a sus fiados.
+  if (Array.isArray(d.clientes)) {
+    const sinNombre = d.clientes.filter((c) => c && !String(c.nombre || '').trim());
+    if (sinNombre.length > 0) errores.push(sinNombre.length + ' cliente(s) sin nombre');
   }
 
   // --- Strings OBLIGATORIAS (sin ellas revientan sorts/búsquedas/render) ---
