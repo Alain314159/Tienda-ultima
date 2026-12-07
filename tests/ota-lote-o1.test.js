@@ -261,7 +261,7 @@ describe('O1: main.ts llama a marcarAppLista() al arrancar en nativo', () => {
     // La importación puede venir sola (lote O1) o junto a
     // comprobarEnSegundoPlano (lote O2): se busca el símbolo, no la línea exacta.
     expect(main).toMatch(/marcarAppLista[^;]*from '\.\/sync\/ota'/);
-    const idxNativo = main.indexOf('if (Capacitor.isNativePlatform())');
+    const idxNativo = main.indexOf('if (esNativo())');
     const idxLlamada = main.indexOf('marcarAppLista();', idxNativo);
     const idxStatusBar = main.indexOf('StatusBar.setStyle', idxNativo);
     expect(idxNativo).toBeGreaterThan(-1);
