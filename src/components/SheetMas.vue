@@ -16,9 +16,6 @@
           <button class="sheet-btn" :class="{ activo: sec === 'clientes' }" @click="$emit('ir', 'clientes')">
             <icon name="users" :size="22"></icon>Clientes
           </button>
-          <button class="sheet-btn" :class="{ activo: sec === 'reposicion' }" @click="$emit('ir', 'reposicion')">
-            <icon name="package" :size="22"></icon>Reposición
-          </button>
           <button class="sheet-btn" :class="{ activo: sec === 'devoluciones' }" @click="$emit('ir', 'devoluciones')">
             <icon name="refresh" :size="22"></icon>Devoluciones
           </button>

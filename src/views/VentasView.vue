@@ -102,7 +102,8 @@
            No toca stock ni lotes; sí entra al total y a la ganancia. -->
       <div style="margin-top: 0.6rem">
         <button class="link-btn" @click="ventaRapidaAbierta = !ventaRapidaAbierta" :aria-expanded="ventaRapidaAbierta">
-          {{ ventaRapidaAbierta ? '− Ocultar venta rápida' : '+ Venta rápida (sin catalogar)' }}
+          <icon name="zap" :size="14"></icon>
+          {{ ventaRapidaAbierta ? 'Ocultar venta rápida' : 'Venta rápida (sin catalogar)' }}
         </button>
         <div v-if="ventaRapidaAbierta" style="margin-top: 0.4rem">
           <div class="grid2">

@@ -65,7 +65,6 @@ const routes = [
   // Lote A4: Equipo, solo el jefe. El guard (modo empleado) solo deja
   // 'ventas', así que el empleado nunca llega aquí ni por enlace profundo.
   { path: '/equipo', name: 'equipo', sensitive: false, component: () => import('../views/EquipoView.vue') },
-  { path: '/reposicion', name: 'reposicion', sensitive: false, component: () => import('../views/ReposicionView.vue') },
   { path: '/:pathMatch(.*)*', redirect: '/dashboard' },
 ];
 

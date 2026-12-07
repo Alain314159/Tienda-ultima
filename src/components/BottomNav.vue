@@ -62,7 +62,7 @@ const props = defineProps({
 /** E14 (LOTE UX-1): "Más" queda marcado también cuando la sección activa
  *  es una de las que viven en el menú Más (Caja, Resúmenes, Turnos y
  *  empleados, Fiados), no solo mientras el sheet está abierto. */
-const SECCIONES_MAS = ['caja', 'resumenes', 'turnos-empleados', 'fiados', 'reposicion'];
+const SECCIONES_MAS = ['caja', 'resumenes', 'turnos-empleados', 'fiados'];
 const masSeccionActiva = computed(() => props.masActivo || SECCIONES_MAS.includes(props.sec));
 
 defineEmits(['ir', 'toggle-mas']);
