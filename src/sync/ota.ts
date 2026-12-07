@@ -35,7 +35,9 @@
  *  - O4: job `ota` en CI (zip + manifiesto + firma → Cloudflare Pages).
  *  - O5: docs.
  */
+import { unzipSync } from 'fflate';
 import { readonly, ref } from 'vue';
+import { VERSION_RESPALDO } from '../db';
 import { Log } from '../services/logger';
 import { esNativo } from '../services/platform';
 import { Storage } from '../services/storage';
@@ -53,6 +55,33 @@ export const DIR_BUNDLES_OTA = '_capacitor_live_update_bundles';
 
 /** Clave en Storage para el estado OTA persistente (para Ajustes). */
 export const CLAVE_ESTADO_OTA = 'ota-estado';
+
+/**
+ * Clave pública RSA (PEM) para verificar la firma del bundle.
+ * Es la MISMA que `capacitor.config.json` → plugins.LiveUpdate.publicKey.
+ * `LiveUpdate.getConfig()` NO devuelve la clave pública (solo appId y
+ * autoUpdateStrategy), así que se duplica aquí como constante; el test
+ * del lote O1/O2 comprueba que ambas coinciden para que no se desvíen
+ * al rotar la llave. La privada solo vive en el secreto de GitHub
+ * `OTA_SIGNING_PRIVATE_KEY`.
+ */
+export const CLAVE_PUBLICA_OTA =
+  '-----BEGIN PUBLIC KEY-----MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAzim4LAD1+HpD71yT/P3gvwu2ZEpluFv3K/dPnCnssh0H3Hr1Mq/ugJoL64nNXyAmnQD5Jj/dLefIjPBMOHk/cmHtA6srFR0bHX/0ASZvUSUKT4jwEZz1t81ZJmpN6zOY+mc/FW/LvLSjgimQzDzwTgT59GYjn5xNrFbLkOlbdhnuhkeJBV5j03DHiPiHIqJ1/aCvmbhlJNlnJPNzjoyXPKeV0rbuCRQpGsQx+qgn+tY0DtBO2xajnjtVLdMMTIdKrBIFRhpbrC6XnYA9v4LlMfnRh7cn8zkaHgZ0+DSDGhiKX0JEt/YuC3hxSbej42c7hyDVo1qlFS2qgcAp2d2khQIDAQAB-----END PUBLIC KEY-----';
+
+/** Tamaño de cada trozo de la descarga reanudable (256 KiB). */
+export const TAMANO_TROZO_OTA = 256 * 1024;
+
+/** Tope para pedir el manifiesto (10 s). */
+export const TIMEOUT_MANIFIESTO_MS = 10000;
+
+/** Clave en Storage para el estado de la descarga (para reanudar). */
+export const CLAVE_DESCARGA_OTA = 'ota-descarga';
+
+/** Clave en Storage para las versiones rechazadas con datos móviles. */
+export const CLAVE_RECHAZADO_OTA = 'ota-rechazado';
+
+/** Entre comprobaciones automáticas del manifiesto (6 h). */
+export const INTERVALO_COMPROBACION_MS = 6 * 60 * 60 * 1000;
 
 /** Resultado de marcar la app como lista (`LiveUpdate.ready()`). */
 export interface ResultadoListaOta {
@@ -73,8 +102,18 @@ export interface EstadoOta {
   bundleActual: string | null;
   bundleAnterior: string | null;
   huboRollback: boolean;
-  /** Última comprobación del manifiesto (ISO; `null` = nunca) — lote O2. */
+  /** Última comprobación del manifiesto (ISO; `null` = nunca). */
   ultimaComprobacion: string | null;
+  /** `true` si el manifiesto trae una versión más nueva que la instalada. */
+  disponible: boolean;
+  /** Versión disponible según el último manifiesto (`null` = ninguna). */
+  versionDisponible: string | null;
+  /** `true` mientras se está descargando un bundle. */
+  descargando: boolean;
+  /** Progreso de la descarga en curso (`null` = ninguna). */
+  progreso: { descargado: number; total: number } | null;
+  /** Último fallo OTA (`null` = ninguno). */
+  ultimoError: { mensaje: string; fecha: string; version: string | null } | null;
 }
 
 const estadoInicial: EstadoOta = {
@@ -83,6 +122,11 @@ const estadoInicial: EstadoOta = {
   bundleAnterior: null,
   huboRollback: false,
   ultimaComprobacion: null,
+  disponible: false,
+  versionDisponible: null,
+  descargando: false,
+  progreso: null,
+  ultimoError: null,
 };
 
 const estadoOtaRef = ref<EstadoOta>({ ...estadoInicial });
@@ -196,5 +240,723 @@ export async function bundleActual(): Promise<string | null> {
   } catch (e) {
     Log.warn('ota: no se pudo leer el bundle actual', e);
     return null;
+  }
+}
+
+// ============================================================
+// LOTE O2 — Manifiesto, descarga reanudable, verificación e
+// instalación. Solo nativo; en web/PWA todo devuelve «no disponible».
+// ============================================================
+
+/** Clave en Storage para el último manifiesto válido (para reanudar sin red). */
+export const CLAVE_MANIFIESTO_OTA = 'ota-manifiesto';
+
+/** Manifiesto `updates.json` (lo genera el job `ota` de CI, lote O4). */
+export interface ManifiestoOta {
+  version: string;
+  bundleId: string;
+  url: string;
+  sha256: string;
+  signature: string;
+  size: number;
+  minNativeVersion: string;
+  minNativeVersionCode: number;
+  dexieSchemaVersion: number;
+  publishedAt: string;
+  notes?: string;
+}
+
+/** Tipo de conexión (`@capacitor/network`). */
+export type TipoConexion = 'wifi' | 'cellular' | 'none' | 'unknown';
+
+/** Resultado de comprobar si hay actualización. */
+export interface ComprobacionOta {
+  disponible: boolean;
+  manifiesto?: ManifiestoOta;
+  /** Por qué no hay actualización (o por qué no se pudo comprobar). */
+  motivo?:
+    | 'web'
+    | 'sin-internet'
+    | 'reciente'
+    | 'actualizado'
+    | 'esquema-nuevo'
+    | 'apk-viejo'
+    | 'manifiesto-invalido'
+    | 'red'
+    | 'sin-version';
+  tipoConexion?: TipoConexion;
+}
+
+/** Progreso de una descarga. */
+export interface ProgresoDescarga {
+  descargado: number;
+  total: number;
+  porcentaje: number;
+  bundleId: string;
+}
+
+/** Estado de una descarga guardado para reanudar (Storage). */
+export interface EstadoDescargaOta {
+  bundleId: string;
+  version: string;
+  url: string;
+  sha256: string;
+  signature: string;
+  descargado: number;
+  total: number;
+}
+
+/** Resultado de una descarga. */
+export interface ResultadoDescargaOta {
+  ok: boolean;
+  bundleId?: string;
+  /** Por qué no se descargó / instaló. */
+  motivo?:
+    | 'web'
+    | 'en-curso'
+    | 'necesita-permiso-datos'
+    | 'rechazado-datos'
+    | 'pausado'
+    | 'red'
+    | 'verificacion'
+    | 'instalacion'
+    | 'manifiesto-invalido';
+}
+
+/** Pausa pedida por el usuario (se revisa tras cada trozo). */
+let pausaPedida = false;
+/** Descarga en curso (evita dos descargas a la vez). */
+let descargaEnCurso = false;
+
+/** Solo tests: deja el módulo en su estado inicial. */
+export function restablecerDescargaOta() {
+  pausaPedida = false;
+  descargaEnCurso = false;
+}
+
+/** Guarda el estado OTA en memoria y en Storage (best-effort). */
+async function guardarEstadoOta() {
+  try {
+    await Storage.setJSON(CLAVE_ESTADO_OTA, estadoOtaRef.value);
+  } catch (e) {
+    Log.warn('ota: no se pudo guardar el estado', e);
+  }
+}
+
+/** Registra un fallo OTA en el estado (para Ajustes). */
+async function registrarErrorOta(mensaje: string, version: string | null) {
+  estadoOtaRef.value = {
+    ...estadoOtaRef.value,
+    ultimoError: { mensaje, fecha: new Date().toISOString(), version },
+  };
+  await guardarEstadoOta();
+}
+
+/**
+ * Compara dos versiones semver "x.y.z": -1 si a<b, 0 si a==b, 1 si a>b.
+ * Lanza si alguna no es x.y.z numérico.
+ */
+export function compararVersiones(a: string, b: string): number {
+  const pa = /^(\d+)\.(\d+)\.(\d+)$/.exec(a.trim());
+  const pb = /^(\d+)\.(\d+)\.(\d+)$/.exec(b.trim());
+  if (!pa || !pb) throw new Error(`compararVersiones: versión no semver x.y.z: "${a}" vs "${b}"`);
+  for (let i = 1; i <= 3; i++) {
+    const d = Number(pa[i]) - Number(pb[i]);
+    if (d !== 0) return d < 0 ? -1 : 1;
+  }
+  return 0;
+}
+
+/**
+ * Valida un manifiesto (desconocido, viene de la red). Devuelve el
+ * manifiesto tipado o `null` si le falta algo o tiene un tipo raro.
+ * No confía en el servidor: todo se comprueba antes de usarlo.
+ */
+export function validarManifiesto(datos: unknown): ManifiestoOta | null {
+  if (!datos || typeof datos !== 'object') return null;
+  const m = datos as Record<string, unknown>;
+  const esTexto = (v: unknown): v is string => typeof v === 'string' && v.length > 0;
+  const esSemver = (v: unknown) => typeof v === 'string' && /^\d+\.\d+\.\d+$/.test(v);
+  if (!esSemver(m.version) || !esTexto(m.bundleId) || !esTexto(m.url)) return null;
+  if (!esTexto(m.sha256) || !/^[0-9a-f]{64}$/i.test(m.sha256)) return null;
+  if (!esTexto(m.signature)) return null;
+  if (typeof m.size !== 'number' || !Number.isFinite(m.size) || m.size <= 0) return null;
+  if (!esSemver(m.minNativeVersion)) return null;
+  if (typeof m.minNativeVersionCode !== 'number' || !Number.isFinite(m.minNativeVersionCode)) return null;
+  if (typeof m.dexieSchemaVersion !== 'number' || !Number.isFinite(m.dexieSchemaVersion)) return null;
+  if (!esTexto(m.publishedAt)) return null;
+  if (m.notes !== undefined && typeof m.notes !== 'string') return null;
+  try {
+    new URL(m.url);
+  } catch {
+    return null;
+  }
+  return {
+    version: m.version as string,
+    bundleId: m.bundleId as string,
+    url: m.url as string,
+    sha256: (m.sha256 as string).toLowerCase(),
+    signature: m.signature as string,
+    size: m.size as number,
+    minNativeVersion: m.minNativeVersion as string,
+    minNativeVersionCode: m.minNativeVersionCode as number,
+    dexieSchemaVersion: m.dexieSchemaVersion as number,
+    publishedAt: m.publishedAt as string,
+    notes: m.notes as string | undefined,
+  };
+}
+
+/**
+ * Tipo de conexión actual (`@capacitor/network`, bajo demanda).
+ * En web cae a `navigator.onLine` (`unknown` si hay red, `none` si no).
+ */
+export async function tipoConexion(): Promise<TipoConexion> {
+  try {
+    const { Network } = await import('@capacitor/network');
+    const s = await Network.getStatus();
+    return s.connectionType ?? 'unknown';
+  } catch {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return 'none';
+    return 'unknown';
+  }
+}
+
+/**
+ * Versión instalada: el id del bundle OTA en uso, o la versión del APK
+ * si se usa el bundle del APK. `null` en web o si no se puede leer.
+ */
+export async function versionInstalada(): Promise<{ version: string; versionCode: number } | null> {
+  const [bundle, nativa] = await Promise.all([bundleActual(), versionNativaInstalada()]);
+  if (!nativa) return null;
+  return { version: bundle ?? nativa.versionName, versionCode: nativa.versionCode };
+}
+
+/**
+ * Comprueba si hay actualización (pide el manifiesto a Cloudflare Pages).
+ * No lanza: cualquier fallo se devuelve como `motivo`.
+ * Con `forzar: true` ignora el intervalo de 6 h entre comprobaciones.
+ */
+export async function comprobarActualizacion(opciones: { forzar?: boolean } = {}): Promise<ComprobacionOta> {
+  if (!esNativo()) return { disponible: false, motivo: 'web' };
+  const conexion = await tipoConexion();
+  if (conexion === 'none') return { disponible: false, motivo: 'sin-internet', tipoConexion: conexion };
+
+  // Entre comprobaciones automáticas no se vuelve a pedir el manifiesto:
+  // se devuelve lo último que se guardó.
+  const ultima = estadoOtaRef.value.ultimaComprobacion;
+  if (!opciones.forzar && ultima && Date.now() - new Date(ultima).getTime() < INTERVALO_COMPROBACION_MS) {
+    const guardado = (await Storage.getJSON(CLAVE_MANIFIESTO_OTA)) as ManifiestoOta | null;
+    return {
+      disponible: estadoOtaRef.value.disponible,
+      manifiesto: guardado ?? undefined,
+      motivo: 'reciente',
+      tipoConexion: conexion,
+    };
+  }
+
+  let manifiesto: ManifiestoOta | null = null;
+  try {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), TIMEOUT_MANIFIESTO_MS);
+    try {
+      const r = await fetch(URL_MANIFIESTO_OTA, { signal: ctrl.signal, cache: 'no-store' });
+      if (!r.ok) throw new Error('manifiesto: HTTP ' + r.status);
+      manifiesto = validarManifiesto(await r.json());
+    } finally {
+      clearTimeout(t);
+    }
+  } catch (e) {
+    Log.warn('ota: no se pudo pedir el manifiesto', e);
+    return { disponible: false, motivo: 'red', tipoConexion: conexion };
+  }
+  if (!manifiesto) return { disponible: false, motivo: 'manifiesto-invalido', tipoConexion: conexion };
+
+  const instalada = await versionInstalada();
+  if (!instalada) return { disponible: false, motivo: 'sin-version', tipoConexion: conexion };
+
+  estadoOtaRef.value = { ...estadoOtaRef.value, ultimaComprobacion: new Date().toISOString() };
+  try {
+    await Storage.setJSON(CLAVE_MANIFIESTO_OTA, manifiesto);
+  } catch (e) {
+    Log.warn('ota: no se pudo guardar el manifiesto', e);
+  }
+
+  // ¿Es más nueva que la instalada?
+  let masNueva: boolean;
+  try {
+    masNueva = compararVersiones(manifiesto.version, instalada.version) > 0;
+  } catch {
+    return { disponible: false, motivo: 'manifiesto-invalido', tipoConexion: conexion };
+  }
+  if (!masNueva) {
+    estadoOtaRef.value = { ...estadoOtaRef.value, disponible: false, versionDisponible: null };
+    await guardarEstadoOta();
+    return { disponible: false, motivo: 'actualizado', tipoConexion: conexion };
+  }
+
+  // REGLA DURA: un bundle OTA nunca sube la versión del esquema Dexie.
+  if (manifiesto.dexieSchemaVersion > VERSION_RESPALDO) {
+    Log.warn('ota: el bundle sube el esquema Dexie, hace falta APK', {
+      manifiesto: manifiesto.dexieSchemaVersion,
+      local: VERSION_RESPALDO,
+    });
+    estadoOtaRef.value = { ...estadoOtaRef.value, disponible: false, versionDisponible: null };
+    await guardarEstadoOta();
+    return { disponible: false, motivo: 'esquema-nuevo', tipoConexion: conexion };
+  }
+  // El APK instalado es demasiado viejo para este bundle.
+  if (manifiesto.minNativeVersionCode > instalada.versionCode) {
+    estadoOtaRef.value = { ...estadoOtaRef.value, disponible: false, versionDisponible: null };
+    await guardarEstadoOta();
+    return { disponible: false, motivo: 'apk-viejo', tipoConexion: conexion };
+  }
+
+  estadoOtaRef.value = {
+    ...estadoOtaRef.value,
+    disponible: true,
+    versionDisponible: manifiesto.version,
+  };
+  await guardarEstadoOta();
+  return { disponible: true, manifiesto, tipoConexion: conexion };
+}
+
+/** ¿Se rechazó descargar esta versión con datos móviles? */
+export async function fueRechazadoDatos(version: string): Promise<boolean> {
+  try {
+    const lista = (await Storage.getJSON(CLAVE_RECHAZADO_OTA)) as string[] | null;
+    return Array.isArray(lista) && lista.includes(version);
+  } catch {
+    return false;
+  }
+}
+
+/** Marca una versión como rechazada para descargar con datos móviles. */
+export async function rechazarDescargaDatos(version: string): Promise<void> {
+  try {
+    const lista = ((await Storage.getJSON(CLAVE_RECHAZADO_OTA)) as string[] | null) ?? [];
+    if (!lista.includes(version)) {
+      lista.push(version);
+      await Storage.setJSON(CLAVE_RECHAZADO_OTA, lista);
+    }
+  } catch (e) {
+    Log.warn('ota: no se pudo guardar el rechazo de datos', e);
+  }
+}
+
+/** Pide pausar la descarga en curso (se detiene tras el trozo actual). */
+export function pausarDescarga() {
+  pausaPedida = true;
+}
+
+/** Ruta del zip parcial en la caché. */
+function rutaParcial(bundleId: string): string {
+  return `ota-parcial-${bundleId}.zip`;
+}
+
+/** Lee el estado de descarga guardado (`null` = no hay nada que reanudar). */
+async function leerEstadoDescarga(): Promise<EstadoDescargaOta | null> {
+  try {
+    const e = (await Storage.getJSON(CLAVE_DESCARGA_OTA)) as EstadoDescargaOta | null;
+    if (!e || typeof e !== 'object' || typeof e.bundleId !== 'string') return null;
+    return e;
+  } catch {
+    return null;
+  }
+}
+
+async function guardarEstadoDescarga(e: EstadoDescargaOta) {
+  try {
+    await Storage.setJSON(CLAVE_DESCARGA_OTA, e);
+  } catch (err) {
+    Log.warn('ota: no se pudo guardar el estado de descarga', err);
+  }
+}
+
+async function borrarEstadoDescarga() {
+  try {
+    await Storage.remove(CLAVE_DESCARGA_OTA);
+  } catch (err) {
+    Log.warn('ota: no se pudo borrar el estado de descarga', err);
+  }
+}
+
+/** Uint8Array → base64 (por trozos: un zip de varios MB no cabe en un `apply`). */
+export function bytesABase64(bytes: Uint8Array): string {
+  let bin = '';
+  const PASO = 0x8000;
+  for (let i = 0; i < bytes.length; i += PASO) {
+    bin += String.fromCharCode.apply(null, bytes.subarray(i, i + PASO) as unknown as number[]);
+  }
+  return btoa(bin);
+}
+
+/** base64 → Uint8Array. */
+export function base64ABytes(b64: string): Uint8Array {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes;
+}
+
+/** SHA-256 de unos bytes, en hexadecimal minúscula (Web Crypto). */
+export async function sha256Hex(bytes: Uint8Array): Promise<string> {
+  const hash = await crypto.subtle.digest('SHA-256', bytes as BufferSource);
+  return Array.from(new Uint8Array(hash))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+/** PEM "-----BEGIN PUBLIC KEY-----..." → bytes DER. `null` si no es un PEM válido. */
+export function pemADer(pem: string): Uint8Array | null {
+  const b64 = pem.replace('-----BEGIN PUBLIC KEY-----', '').replace('-----END PUBLIC KEY-----', '').replace(/\s+/g, '');
+  if (!b64) return null;
+  try {
+    return base64ABytes(b64);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Verifica un zip: SHA-256 (hex del manifiesto) Y firma RSA-SHA256
+ * (base64 del manifiesto, sobre los bytes del zip). Las dos tienen que
+ * pasar; si una falla, el bundle se descarta. Nunca lanza.
+ * `clavePublicaPem` solo existe para los tests (una llave de prueba);
+ * en producción siempre es `CLAVE_PUBLICA_OTA`.
+ */
+export async function verificarZip(
+  zipBytes: Uint8Array,
+  sha256Esperado: string,
+  firmaBase64: string,
+  clavePublicaPem: string = CLAVE_PUBLICA_OTA
+): Promise<boolean> {
+  try {
+    const hash = await sha256Hex(zipBytes);
+    if (hash !== sha256Esperado.toLowerCase()) {
+      Log.warn('ota: SHA-256 no coincide', { esperado: sha256Esperado, real: hash });
+      return false;
+    }
+    const der = pemADer(clavePublicaPem);
+    if (!der) {
+      Log.warn('ota: clave pública OTA inválida');
+      return false;
+    }
+    const clave = await crypto.subtle.importKey(
+      'spki',
+      der as BufferSource,
+      { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
+      false,
+      ['verify']
+    );
+    const firma = base64ABytes(firmaBase64);
+    const ok = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', clave, firma as BufferSource, zipBytes as BufferSource);
+    if (!ok) Log.warn('ota: firma RSA no válida');
+    return ok;
+  } catch (e) {
+    Log.warn('ota: verificación falló', e);
+    return false;
+  }
+}
+
+/**
+ * Instala un zip verificado como bundle del plugin:
+ * descomprime (fflate), escribe cada archivo en
+ * `_capacitor_live_update_bundles/<bundleId>/` (Directory.Data, que es
+ * `getFilesDir()` en Android, el mismo sitio que usa el plugin),
+ * comprueba que `index.html` quede en la raíz y marca el bundle para
+ * el próximo arranque (`setNextBundle`). Nunca lanza.
+ */
+export async function instalarBundle(bundleId: string, zipBytes: Uint8Array): Promise<boolean> {
+  try {
+    const { Filesystem, Directory } = await import('@capacitor/filesystem');
+    const archivos = unzipSync(zipBytes);
+    const nombres = Object.keys(archivos).filter((n) => !n.endsWith('/') && !n.startsWith('__MACOSX/'));
+    if (!nombres.includes('index.html')) {
+      Log.warn('ota: el zip no trae index.html en la raíz');
+      return false;
+    }
+    for (const nombre of nombres) {
+      await Filesystem.writeFile({
+        path: `${DIR_BUNDLES_OTA}/${bundleId}/${nombre}`,
+        data: bytesABase64(archivos[nombre]),
+        directory: Directory.Data,
+        recursive: true,
+      });
+    }
+    // El plugin solo acepta el bundle si index.html está en la raíz.
+    await Filesystem.stat({ path: `${DIR_BUNDLES_OTA}/${bundleId}/index.html`, directory: Directory.Data });
+    const { LiveUpdate } = await import('@capawesome/capacitor-live-update');
+    await LiveUpdate.setNextBundle({ bundleId });
+    Log.info('ota: bundle instalado para el próximo arranque', { bundleId });
+    return true;
+  } catch (e) {
+    Log.warn('ota: instalación del bundle falló', e);
+    return false;
+  }
+}
+
+/**
+ * Descarga un bundle con pausa y reanudación.
+ *
+ * - Por trozos de 256 KiB con `Range`: si se corta la red o el usuario
+ *   pausa, se guarda el offset y se sigue donde quedó (no desde cero).
+ * - Si el servidor no acepta `Range` (HTTP 200 en vez de 206), se baja
+ *   el archivo entero de una vez.
+ * - Con datos móviles exige `permitirDatos: true` (la UI pregunta antes);
+ *   si no, devuelve `necesita-permiso-datos` o `rechazado-datos`.
+ * - Al completar, verifica SHA-256 + firma RSA y lo instala. Si la
+ *   verificación falla, borra el zip y el estado.
+ * Nunca lanza: todo fallo se devuelve como `motivo`.
+ */
+export async function descargarActualizacion(
+  manifiesto: ManifiestoOta,
+  opciones: {
+    permitirDatos?: boolean;
+    onProgress?: (p: ProgresoDescarga) => void;
+    /** Solo tests: llave pública de prueba para verificar la firma. */
+    clavePublicaPem?: string;
+  } = {}
+): Promise<ResultadoDescargaOta> {
+  if (!esNativo()) return { ok: false, motivo: 'web' };
+  if (descargaEnCurso) return { ok: false, motivo: 'en-curso' };
+  if (!validarManifiesto(manifiesto)) return { ok: false, motivo: 'manifiesto-invalido' };
+
+  const conexion = await tipoConexion();
+  if (conexion === 'cellular' && !opciones.permitirDatos) {
+    if (await fueRechazadoDatos(manifiesto.version)) return { ok: false, motivo: 'rechazado-datos' };
+    return { ok: false, motivo: 'necesita-permiso-datos' };
+  }
+  if (conexion === 'none') return { ok: false, motivo: 'red' };
+
+  descargaEnCurso = true;
+  pausaPedida = false;
+  const { Filesystem, Directory } = await import('@capacitor/filesystem');
+  const ruta = rutaParcial(manifiesto.bundleId);
+  try {
+    // ¿Hay una descarga a medias de este mismo bundle? Se reanuda.
+    let descargado = 0;
+    const previo = await leerEstadoDescarga();
+    if (previo && previo.bundleId === manifiesto.bundleId && previo.url === manifiesto.url) {
+      descargado = previo.descargado;
+      try {
+        const info = await Filesystem.stat({ path: ruta, directory: Directory.Cache });
+        // La caché la puede vaciar el sistema: si el parcial no está o
+        // no mide lo que dice el estado, se empieza desde cero.
+        if (info.size !== descargado) descargado = 0;
+      } catch {
+        descargado = 0;
+      }
+    } else {
+      try {
+        await Filesystem.deleteFile({ path: ruta, directory: Directory.Cache });
+      } catch {
+        // No había parcial: nada que borrar.
+      }
+    }
+
+    estadoOtaRef.value = {
+      ...estadoOtaRef.value,
+      descargando: true,
+      progreso: { descargado, total: manifiesto.size },
+    };
+    await guardarEstadoOta();
+
+    const avisar = () => {
+      estadoOtaRef.value = {
+        ...estadoOtaRef.value,
+        progreso: { descargado, total: manifiesto.size },
+      };
+      opciones.onProgress?.({
+        descargado,
+        total: manifiesto.size,
+        porcentaje: manifiesto.size > 0 ? Math.round((descargado / manifiesto.size) * 100) : 0,
+        bundleId: manifiesto.bundleId,
+      });
+    };
+
+    while (descargado < manifiesto.size) {
+      if (pausaPedida) {
+        await guardarEstadoDescarga({
+          bundleId: manifiesto.bundleId,
+          version: manifiesto.version,
+          url: manifiesto.url,
+          sha256: manifiesto.sha256,
+          signature: manifiesto.signature,
+          descargado,
+          total: manifiesto.size,
+        });
+        estadoOtaRef.value = { ...estadoOtaRef.value, descargando: false };
+        await guardarEstadoOta();
+        return { ok: false, motivo: 'pausado', bundleId: manifiesto.bundleId };
+      }
+      const fin = Math.min(descargado + TAMANO_TROZO_OTA - 1, manifiesto.size - 1);
+      let r: Response;
+      try {
+        r = await fetch(manifiesto.url, { headers: { Range: `bytes=${descargado}-${fin}` } });
+      } catch (e) {
+        Log.warn('ota: trozo falló por red (se puede reanudar)', e);
+        await guardarEstadoDescarga({
+          bundleId: manifiesto.bundleId,
+          version: manifiesto.version,
+          url: manifiesto.url,
+          sha256: manifiesto.sha256,
+          signature: manifiesto.signature,
+          descargado,
+          total: manifiesto.size,
+        });
+        estadoOtaRef.value = { ...estadoOtaRef.value, descargando: false };
+        await guardarEstadoOta();
+        return { ok: false, motivo: 'red', bundleId: manifiesto.bundleId };
+      }
+      if (r.status === 200) {
+        // El servidor no acepta Range: baja el archivo entero de una vez.
+        const entero = new Uint8Array(await r.arrayBuffer());
+        await Filesystem.writeFile({ path: ruta, data: bytesABase64(entero), directory: Directory.Cache });
+        descargado = entero.length;
+        avisar();
+        break;
+      }
+      if (r.status !== 206) {
+        Log.warn('ota: el servidor devolvió HTTP ' + r.status + ' al pedir un trozo');
+        await guardarEstadoDescarga({
+          bundleId: manifiesto.bundleId,
+          version: manifiesto.version,
+          url: manifiesto.url,
+          sha256: manifiesto.sha256,
+          signature: manifiesto.signature,
+          descargado,
+          total: manifiesto.size,
+        });
+        estadoOtaRef.value = { ...estadoOtaRef.value, descargando: false };
+        await guardarEstadoOta();
+        return { ok: false, motivo: 'red', bundleId: manifiesto.bundleId };
+      }
+      const trozo = new Uint8Array(await r.arrayBuffer());
+      if (trozo.length === 0) {
+        Log.warn('ota: el servidor devolvió un trozo vacío');
+        estadoOtaRef.value = { ...estadoOtaRef.value, descargando: false };
+        await guardarEstadoOta();
+        return { ok: false, motivo: 'red', bundleId: manifiesto.bundleId };
+      }
+      if (descargado === 0) {
+        await Filesystem.writeFile({ path: ruta, data: bytesABase64(trozo), directory: Directory.Cache });
+      } else {
+        await Filesystem.appendFile({ path: ruta, data: bytesABase64(trozo), directory: Directory.Cache });
+      }
+      descargado += trozo.length;
+      await guardarEstadoDescarga({
+        bundleId: manifiesto.bundleId,
+        version: manifiesto.version,
+        url: manifiesto.url,
+        sha256: manifiesto.sha256,
+        signature: manifiesto.signature,
+        descargado,
+        total: manifiesto.size,
+      });
+      avisar();
+    }
+
+    // Verificar el zip completo (SHA-256 + firma RSA).
+    const leido = await Filesystem.readFile({ path: ruta, directory: Directory.Cache });
+    const zipBytes = base64ABytes(leido.data as string);
+    const verificado = await verificarZip(zipBytes, manifiesto.sha256, manifiesto.signature, opciones.clavePublicaPem);
+    if (!verificado) {
+      try {
+        await Filesystem.deleteFile({ path: ruta, directory: Directory.Cache });
+      } catch {
+        // Ya no está: nada que borrar.
+      }
+      await borrarEstadoDescarga();
+      await registrarErrorOta('La actualización no pasó la verificación (SHA-256 o firma)', manifiesto.version);
+      estadoOtaRef.value = { ...estadoOtaRef.value, descargando: false, progreso: null };
+      await guardarEstadoOta();
+      return { ok: false, motivo: 'verificacion', bundleId: manifiesto.bundleId };
+    }
+
+    // Instalar para el próximo arranque.
+    const instalado = await instalarBundle(manifiesto.bundleId, zipBytes);
+    try {
+      await Filesystem.deleteFile({ path: ruta, directory: Directory.Cache });
+    } catch {
+      // No pasa nada si ya no está.
+    }
+    await borrarEstadoDescarga();
+    estadoOtaRef.value = { ...estadoOtaRef.value, descargando: false, progreso: null };
+    if (!instalado) {
+      await registrarErrorOta('No se pudo instalar la actualización', manifiesto.version);
+      await guardarEstadoOta();
+      return { ok: false, motivo: 'instalacion', bundleId: manifiesto.bundleId };
+    }
+    estadoOtaRef.value = {
+      ...estadoOtaRef.value,
+      disponible: false,
+      versionDisponible: null,
+      bundleActual: manifiesto.bundleId,
+    };
+    await guardarEstadoOta();
+    return { ok: true, bundleId: manifiesto.bundleId };
+  } catch (e) {
+    Log.warn('ota: descarga falló', e);
+    estadoOtaRef.value = { ...estadoOtaRef.value, descargando: false };
+    await guardarEstadoOta();
+    return { ok: false, motivo: 'red', bundleId: manifiesto.bundleId };
+  } finally {
+    descargaEnCurso = false;
+  }
+}
+
+/** Reanuda la descarga de un manifiesto (es `descargarActualizacion`, que ya reanuda sola). */
+export async function reanudarDescarga(
+  manifiesto: ManifiestoOta,
+  opciones: {
+    permitirDatos?: boolean;
+    onProgress?: (p: ProgresoDescarga) => void;
+    /** Solo tests: llave pública de prueba para verificar la firma. */
+    clavePublicaPem?: string;
+  } = {}
+): Promise<ResultadoDescargaOta> {
+  return descargarActualizacion(manifiesto, opciones);
+}
+
+/**
+ * Vuelve a la versión del APK (olvida el bundle OTA). La app sigue con
+ * el bundle actual hasta el próximo arranque. Solo nativo.
+ */
+export async function volverVersionApk(): Promise<boolean> {
+  if (!esNativo()) return false;
+  try {
+    const { LiveUpdate } = await import('@capawesome/capacitor-live-update');
+    await LiveUpdate.reset();
+    estadoOtaRef.value = { ...estadoOtaRef.value, disponible: false, versionDisponible: null };
+    await guardarEstadoOta();
+    Log.info('ota: vuelta a la versión del APK (se aplica al reiniciar)');
+    return true;
+  } catch (e) {
+    Log.warn('ota: reset() falló', e);
+    return false;
+  }
+}
+
+/**
+ * Comprobación automática en segundo plano (al arrancar).
+ * Nunca lanza ni bloquea el arranque. Si hay actualización y hay WiFi,
+ * la descarga sola en silencio; con datos móviles solo la deja marcada
+ * como disponible (la UI pregunta, lote O3).
+ * `clavePublicaPem` solo existe para los tests (una llave de prueba).
+ */
+export async function comprobarEnSegundoPlano(
+  opciones: {
+    /** Solo tests: llave pública de prueba para verificar la firma. */
+    clavePublicaPem?: string;
+  } = {}
+): Promise<void> {
+  try {
+    if (!esNativo()) return;
+    const c = await comprobarActualizacion();
+    if (!c.disponible || !c.manifiesto) return;
+    if (c.tipoConexion !== 'wifi') return;
+    await descargarActualizacion(c.manifiesto, { clavePublicaPem: opciones.clavePublicaPem });
+  } catch (e) {
+    Log.warn('ota: comprobación en segundo plano falló', e);
   }
 }
