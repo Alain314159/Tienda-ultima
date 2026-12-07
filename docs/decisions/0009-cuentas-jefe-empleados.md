@@ -81,7 +81,11 @@ Dexie v15/v16 con las tablas `empleados`, `dispositivos`, `miembros` y
   el D9 de este ADR): el jefe crea al empleado con USUARIO y
   CONTRASEÑA; el empleado entra con ese usuario y contraseña (sin QR
   ni `signUp` en el teléfono del empleado al enlazar). El D9 viejo
-  (correo + clave temporal + QR) queda anulado.
+  (correo + clave temporal + QR) queda anulado. Rediseño login directo
+  2026-12-07 (ver la nota al inicio de ADR-0013): el correo es solo el
+  usuario (`<usuario>@empleados.tienda`), la cuenta la crea EL JEFE
+  (al crear al empleado o con «Crear cuenta en la nube») y el empleado
+  entra directo sin WiFi previo; el WiFi queda solo para lo offline.
 - Primer jefe con Google (2026-12-07, orden de Alain; ver ADR-0013):
   el dueño SOLO entra con Google para crear su tienda («Crear mi
   tienda» solo se ofrece a quien entró con Google). NO se construye el

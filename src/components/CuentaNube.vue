@@ -4,6 +4,14 @@
  * forzar la sincronización. Sin auto-registro (Corrección 1): la cuenta la
  * crea el jefe; aquí solo se entra con una cuenta que ya existe.
  *
+ * LOGIN DIRECTO DEL EMPLEADO (rediseño 2026-12-07, ver ADR-0013): el
+ * empleado entra DIRECTO con usuario + contraseña en «Entrar como
+ * empleado», sin WiFi previo. Por eso el formulario SIEMPRE se ve (antes
+ * solo aparecía si el teléfono ya tenía empleados): en un teléfono nuevo
+ * no hay ningún registro y el empleado solo sabe su usuario y su clave.
+ * El usuario solo ve un formulario más («¿Eres empleado de una tienda?»)
+ * y no se le pide nada: el modo solo sigue intacto en todo lo demás.
+ *
  * La sync automática ya no vive aquí (3.1): el temporizador de fondo está en
  * useNubeStore y lo arranca App.vue, así que sincroniza aunque el panel esté
  * cerrado. Aquí queda el estado, el botón manual y el regreso a primer plano.
@@ -46,29 +54,19 @@ const nube = useNubeStore();
 const ui = useUIStore();
 /** Sesión local del empleado (Lote A5): usuario + contraseña, sin internet vale. */
 const empleado = useEmpleadoStore();
-/**
- * Modo solo (requisito duro 2026-12-07): el login de empleado es un
- * camino AÑADIDO y NO aparece cuando no hay empleados. El usuario solo
- * nunca ve ni le piden equipo, empleados ni invitaciones: la pantalla
- * es exactamente la de antes (correo/Google). Se comprueba al abrir el
- * panel: si la tabla `empleados` está vacía, no hay nada que mostrar.
- */
-const tieneEmpleados = ref(false);
-async function actualizarTieneEmpleados(): Promise<void> {
-  try {
-    tieneEmpleados.value = (await db.empleados.count()) > 0;
-  } catch {
-    tieneEmpleados.value = false;
-  }
-}
 const empUsuario = ref('');
 const empClave = ref('');
-/** Contraseña para vincular la cuenta a mano (se pide de nuevo: nunca se guarda). */
-const empClaveVincular = ref('');
+/** Contraseña para entrar en la nube (se pide de nuevo: nunca se guarda). */
+const empClaveNube = ref('');
 const empOcupado = ref(false);
 const empAviso = ref('');
 
-/** Entra como empleado con usuario + contraseña (verifica en local, sin internet). */
+/**
+ * Entra como empleado con usuario + contraseña (LOGIN DIRECTO, rediseño
+ * 2026-12-07): con internet entra en la cuenta de Auth y baja el
+ * registro si el teléfono no lo tiene; sin internet verifica en local
+ * (vale si ya entró antes en este teléfono).
+ */
 async function entrarEmpleado(): Promise<void> {
   if (empOcupado.value) return;
   empOcupado.value = true;
@@ -85,18 +83,36 @@ async function entrarEmpleado(): Promise<void> {
   }
 }
 
-/** Vincula la cuenta del empleado a mano (con internet): crea la cuenta o entra en ella. */
-async function vincularEmpleado(): Promise<void> {
+/**
+ * Entra en la nube con la sesión local ya abierta (el vínculo estaba
+ * pendiente: la cuenta aún no existía o nunca se entró con internet).
+ * Vuelve a entrar con el usuario de la sesión y la contraseña: el
+ * login directo crea la sesión de nube y baja la membresía. Si el jefe
+ * aún no creó la cuenta, el error lo dice y el vínculo sigue pendiente.
+ */
+async function entrarNubeEmpleado(): Promise<void> {
   if (empOcupado.value) return;
+  const usuario = empleado.empleadoActivo?.usuario;
+  if (!usuario) return;
   empOcupado.value = true;
   empAviso.value = '';
   try {
-    await empleado.vincularCuenta(empClaveVincular.value);
-    empClaveVincular.value = '';
-    toastMsg('Cuenta vinculada: el jefe tiene que aprobarte en Equipo');
+    await empleado.iniciarSesion(usuario, empClaveNube.value);
+    empClaveNube.value = '';
+    // El login pudo caer al local (contraseña de la nube distinta o
+    // cuenta aún no creada): no decir «lista» si no fue por nube.
+    if (empleado.entradaPorNube) {
+      toastMsg('Cuenta en la nube lista');
+      // La membresía baja con la próxima vuelta: se fuerza una para que
+      // el vínculo se vea ya como vinculado.
+      void nube.sincronizarAhora({ origen: 'manual' });
+    } else {
+      empAviso.value =
+        'No se pudo entrar en la nube con esa contraseña: pídele al jefe que cree tu cuenta en Equipo o que actualice tu contraseña en la nube.';
+    }
   } catch (e) {
-    empAviso.value = e instanceof Error ? e.message : 'No se pudo vincular la cuenta. Inténtalo de nuevo.';
-    Log.error('CuentaNube: vincular cuenta de empleado falló', e);
+    empAviso.value = e instanceof Error ? e.message : 'No se pudo entrar en la nube. Inténtalo de nuevo.';
+    Log.error('CuentaNube: entrar en la nube como empleado falló', e);
   } finally {
     empOcupado.value = false;
   }
@@ -170,7 +186,6 @@ watch(
   (abierto) => {
     if (abierto) {
       void cargarDescartes();
-      void actualizarTieneEmpleados();
     }
   }
 );
@@ -300,7 +315,6 @@ let quitarEnlace: (() => void) | undefined;
 onMounted(async () => {
   await nube.cargarUltimaSync();
   await cargarDescartes();
-  await actualizarTieneEmpleados();
   // Sesión local del empleado (Lote A5): se restaura al abrir el panel
   // para no mostrar «sin sesión» con una sesión del día guardada.
   await empleado.cargarSesion();
@@ -364,21 +378,21 @@ onBeforeUnmount(() => {
           </p>
           <template v-if="empleado.vinculo === 'pendiente'">
             <p class="nube-texto">
-              Tu cuenta aún no está vinculada: con internet se vincula sola al entrar; si no, escríbela aquí con tu
-              contraseña y se crea sola (el jefe te aprueba después en Equipo).
+              Tu cuenta en la nube aún no está lista: con internet, entra aquí con tu contraseña y se vincula sola. Si
+              el jefe aún no creó tu cuenta, pídele que la cree en Equipo.
             </p>
             <label class="nube-campo">
               Contraseña
               <input
-                v-model="empClaveVincular"
+                v-model="empClaveNube"
                 type="password"
                 autocomplete="current-password"
                 placeholder="Tu contraseña"
-                @keyup.enter="vincularEmpleado"
+                @keyup.enter="entrarNubeEmpleado"
               />
             </label>
-            <button class="nube-boton" type="button" :disabled="empOcupado" @click="vincularEmpleado">
-              Vincular mi cuenta
+            <button class="nube-boton" type="button" :disabled="empOcupado" @click="entrarNubeEmpleado">
+              Entrar en la nube
             </button>
           </template>
           <template v-else-if="empleado.vinculo === 'sin-cuenta'">
@@ -390,11 +404,11 @@ onBeforeUnmount(() => {
             Salir como empleado
           </button>
         </section>
-        <section v-else-if="tieneEmpleados" aria-label="Entrar como empleado">
+        <section v-else aria-label="Entrar como empleado">
           <p class="nube-texto"><strong>¿Eres empleado de una tienda?</strong></p>
           <p class="nube-texto">
-            Entra con el usuario y la contraseña que te dio el jefe. Funciona sin internet: la sesión dura el día. Con
-            internet, tu cuenta se crea sola al entrar.
+            Entra con el usuario y la contraseña que te dio el jefe. Con internet entras directo a tu tienda; sin
+            internet funciona si ya entraste antes en este teléfono. La sesión dura el día.
           </p>
           <label class="nube-campo">
             Usuario

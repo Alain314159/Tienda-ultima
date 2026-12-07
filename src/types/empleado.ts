@@ -19,16 +19,15 @@
  *   PIN: `hashPin`/`verificarPin` de `src/services/pin.ts` son un hash
  *   genérico de secreto, el nombre es histórico). El usuario se mapea a
  *   un correo interno de Auth Supabase con la regla de
- *   `correoDeUsuarioEmpleado` (`<usuario>.<cuentaId>@empleados.tienda`,
- *   dominio interno, no real): el empleado escribe usuario + contraseña
- *   en su teléfono y la app hace `signUp` (primera vez) o `signIn`
- *   con ese correo derivado. `cuentaId` es un sufijo estable por
- *   empleado (no cambia al cambiar el PIN, que crea una fila nueva):
- *   sin él, dos tiendas con el mismo usuario chocarían en la misma
- *   cuenta de Auth. Los campos nuevos NO son índices de Dexie, así que
- *   no hace falta subir la versión del esquema (v17 sigue valiendo):
- *   Dexie guarda el objeto entero y los campos sin índice no necesitan
- *   migración.
+ *   `correoDeUsuarioEmpleado` (`<usuario>@empleados.tienda`, dominio
+ *   interno, no real): el usuario es globalmente único y el correo se
+ *   deriva solo de él, para que el empleado entre directo en un teléfono
+ *   nuevo sin tener su registro (rediseño login directo 2026-12-07).
+ *   La cuenta la crea EL JEFE (`crearCuentaNube`); el empleado nunca
+ *   hace `signUp` desde su teléfono. Los campos nuevos NO son índices
+ *   de Dexie, así que no hace falta subir la versión del esquema (v17
+ *   sigue valiendo): Dexie guarda el objeto entero y los campos sin
+ *   índice no necesitan migración.
  * - El PIN del jefe NO viaja nunca (la `config` no se sincroniza).
  * - El id de dispositivo es la marca que YA usan `cambios` y `FilaRemota`:
  *   `seguimiento.idDispositivo` (`src/sync/seguimiento.ts`), guardado en
@@ -84,11 +83,12 @@ export interface Empleado {
    */
   claveHash?: string | null;
   /**
-   * Sufijo estable de la cuenta del empleado (D9 nuevo): 8 caracteres
-   * base36, generado al crear el acceso y conservado aunque cambie el
-   * PIN (que crea una fila nueva con otro id). Forma parte del correo
-   * derivado (`<usuario>.<cuentaId>@empleados.tienda`) para que dos
-   * tiendas con el mismo usuario no compartan cuenta de Auth.
+   * LEGADO (rediseño login directo 2026-12-07): sufijo estable de la
+   * cuenta del empleado (8 caracteres base36) que formaba parte del
+   * correo derivado viejo (`<usuario>.<cuentaId>@empleados.tienda`).
+   * Los empleados nuevos ya no lo reciben (el correo es solo
+   `<usuario>@empleados.tienda`); se conserva en el tipo por los
+   * registros viejos que aún lo traen.
    */
   cuentaId?: string | null;
   /**

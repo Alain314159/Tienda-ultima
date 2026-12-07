@@ -49,19 +49,26 @@
  * mismas funciones `hashPin`/`verificarPin` de `src/services/pin.ts`:
  * son un hash genérico de secreto, el nombre es histórico). El usuario
  * se mapea a un correo interno de Auth Supabase con la regla
- * `correoDeUsuarioEmpleado`: `<usuario>.<cuentaId>@empleados.tienda`
- * (dominio interno, no real). `cuentaId` es un sufijo estable por
- * empleado: sin él, dos tiendas con el mismo usuario chocarían en la
- * misma cuenta de Auth, y al cambiar el PIN (que crea una fila nueva
- * con otro id) el correo derivado cambiaría y la cuenta quedaría
- * huérfana. El empleado escribe usuario + contraseña en su teléfono y
- * la app hace `signUp` (primera vez) o `signIn` con el correo derivado
- * (Lote A5, `src/services/sesionEmpleado.ts`). El D9 viejo (correo +
- * clave temporal en la invitación local, `signUp` al enlazar por QR)
- * queda ELIMINADO: `validarCorreoEmpleado`/`validarClaveTemporal` y
- * los campos `correo`/`claveTemporal` de la invitación ya no existen.
- * La puerta real sigue siendo la membresía (`miembros`/`miembros_tienda`):
- * una cuenta sin membresía activa no ve nada.
+ * `correoDeUsuarioEmpleado`: `<usuario>@empleados.tienda` (dominio
+ * interno, no real). El usuario es GLOBALMENTE único (lo impone Auth
+ * al crear la cuenta): dos tiendas con el mismo usuario chocarían, y
+ * el jefe tiene que elegir otro. Por eso el correo se deriva SOLO del
+ * usuario: en un teléfono nuevo el empleado solo sabe su usuario y su
+ * contraseña, y la app tiene que derivar el correo sin tener el
+ * registro del empleado (login directo, rediseño 2026-12-07, ver
+ * ADR-0013). La cuenta de Auth la crea EL JEFE al crear al empleado
+ * (o después, desde Equipo, «Crear cuenta en la nube»); el empleado
+ * NUNCA hace `signUp` desde su teléfono. La puerta real sigue siendo
+ * la membresía (`miembros`/`miembros_tienda`): una cuenta sin
+ * membresía activa no ve nada.
+ *
+ * MIGRACIÓN (rediseño 2026-12-07): los empleados creados antes
+ * usaban `<usuario>.<cuentaId>@empleados.tienda` (sufijo estable por
+ * empleado, `cuentaId`). Esas cuentas viejas quedan sin membresía en
+ * el flujo nuevo: el jefe les crea la cuenta nueva con «Crear cuenta
+ * en la nube» (que revoca la membresía vieja). El campo `cuentaId`
+ * se conserva en el tipo solo por los registros viejos; los empleados
+ * nuevos ya no lo reciben.
  */
 import { addDays, formatDistanceToNow, isAfter, parseISO } from 'date-fns';
 import { es } from 'date-fns/locale';
@@ -205,8 +212,10 @@ export function validarClaveEmpleado(clave: string): ResultadoValidacion {
  * ¿Ya usa otro empleado activo este usuario? La comparación es sobre el
  * usuario normalizado; `excluirId` es el empleado que se está editando
  * (al reasignar su propio usuario no choca consigo mismo). La unicidad
- * es por tienda: dos tiendas distintas con el mismo usuario no chocan
- * porque el correo derivado lleva el `cuentaId` estable de cada empleado.
+ * es GLOBAL (el usuario es la cuenta de Auth, ver `correoDeUsuarioEmpleado`):
+ * este chequeo local solo caza los duplicados de ESTA tienda; si el
+ * usuario ya lo usa otra tienda, lo dice la nube al crear la cuenta
+ * («Crear cuenta en la nube» / crear empleado) y el jefe elige otro.
  */
 export function usuarioEnUso(usuario: string, empleados: Empleado[], excluirId?: string): boolean {
   const v = normalizarUsuarioEmpleado(usuario);
@@ -215,34 +224,32 @@ export function usuarioEnUso(usuario: string, empleados: Empleado[], excluirId?:
 }
 
 /**
- * Genera el sufijo estable de la cuenta (`cuentaId`): 8 caracteres
- * base36 aleatorios. Se genera una sola vez al crear el acceso y se
- * conserva aunque cambie el PIN. Reutiliza `genId` (sus últimos 8
- * caracteres son el sufijo aleatorio de `crypto.getRandomValues`).
+ * Correo de Auth Supabase derivado del usuario (D9 nuevo, rediseño
+ * 2026-12-07, ver ADR-0013): la regla es `<usuario>@empleados.tienda`.
+ * Solo depende del usuario: en un teléfono nuevo el empleado solo sabe
+ * su usuario y su contraseña, y la app deriva el correo sin tener el
+ * registro del empleado (login directo). El usuario es globalmente
+ * único: si ya existe una cuenta con ese usuario, Auth rechaza el
+ * `signUp` y el jefe tiene que elegir otro.
+ *
+ * Antes (hasta 2026-12-07) la regla era `<usuario>.<cuentaId>@empleados.tienda`
+ * con un sufijo estable por empleado; esas cuentas viejas se migran con
+ * «Crear cuenta en la nube» (ver ADR-0013).
  */
-export function generarCuentaId(): string {
-  return genId('cta').slice(-8);
-}
-
-/**
- * Correo de Auth Supabase derivado del usuario (D9 nuevo): la regla es
- * `<usuario>.<cuentaId>@empleados.tienda`. El empleado nunca escribe
- * este correo: escribe su usuario y la app lo deriva del registro del
- * empleado que llegó por sync. Sin `cuentaId` (empleado viejo) se usa
- * el id del empleado como sufijo, para que el correo siga siendo único
- * y estable.
- */
-export function correoDeUsuarioEmpleado(usuario: string, empleado: Pick<Empleado, 'id' | 'cuentaId'>): string {
+export function correoDeUsuarioEmpleado(usuario: string): string {
   const u = normalizarUsuarioEmpleado(usuario);
-  const sufijo = (empleado.cuentaId ?? '').trim() || empleado.id;
-  return `${u}.${sufijo}@${DOMINIO_EMPLEADOS}`;
+  return `${u}@${DOMINIO_EMPLEADOS}`;
 }
 
 /**
  * Lee un correo derivado: devuelve usuario + sufijo, o null si no es
  * un correo de empleado (otro dominio, o formato distinto). Es la
  * inversa de `correoDeUsuarioEmpleado`, para mostrar de qué empleado
- * es una sesión de nube.
+ * es una sesión de nube. El formato nuevo no lleva sufijo (`sufijo: ''`);
+ * el formato viejo (`<usuario>.<cuentaId>@empleados.tienda`) se sigue
+ * leyendo por los registros y sesiones viejos. OJO: un usuario con
+ * puntos en formato viejo es ambiguo (se parte por el último punto);
+ * en el formato nuevo el usuario es todo lo que va antes de `@`.
  */
 export function usuarioDeCorreoEmpleado(correo: string): { usuario: string; sufijo: string } | null {
   const v = String(correo ?? '')
@@ -251,8 +258,15 @@ export function usuarioDeCorreoEmpleado(correo: string): { usuario: string; sufi
   const arroba = `@${DOMINIO_EMPLEADOS}`;
   if (!v.endsWith(arroba)) return null;
   const local = v.slice(0, -arroba.length);
+  if (!local) return null;
   const punto = local.lastIndexOf('.');
-  if (punto <= 0 || punto === local.length - 1) return null;
+  if (punto === -1) {
+    // Formato nuevo: sin punto, el usuario es todo el local y no hay sufijo.
+    return { usuario: local, sufijo: '' };
+  }
+  // Punto al principio o al final: no es un usuario válido.
+  if (punto === 0 || punto === local.length - 1) return null;
+  // Formato viejo: `<usuario>.<cuentaId>`, se parte por el último punto.
   const usuario = local.slice(0, punto);
   const sufijo = local.slice(punto + 1);
   if (!usuario || !sufijo) return null;
@@ -328,7 +342,8 @@ export interface DatosEmpleadoNuevo {
  * hashea el PIN con PBKDF2 (nunca se persiste en claro) y pone la
  * caducidad de la credencial a 7 días desde ahora. Si trae usuario, la
  * contraseña es obligatoria: se valida y se hashea igual (nunca en
- * claro) y se genera el `cuentaId` estable del correo derivado.
+ * claro). El usuario es globalmente único (ver `correoDeUsuarioEmpleado`):
+ * la cuenta de Auth la crea el jefe después (o al crear, desde Equipo).
  */
 export async function prepararEmpleadoNuevo(datos: DatosEmpleadoNuevo, ahora: Date = new Date()): Promise<Empleado> {
   const nombreOk = validarNombreEmpleado(datos.nombre);
@@ -354,7 +369,6 @@ export async function prepararEmpleadoNuevo(datos: DatosEmpleadoNuevo, ahora: Da
   if (usuario) {
     empleado.usuario = usuario;
     empleado.claveHash = await hashPin(clave);
-    empleado.cuentaId = generarCuentaId();
   }
   return empleado;
 }
@@ -376,8 +390,9 @@ export function revocarEmpleado(empleado: Empleado, ahora: Date = new Date()): E
  * Devuelve las dos filas para guardarlas en UNA transacción: la vieja
  * revocada y la nueva (mismo nombre, PIN nuevo, credencial nueva de 7 días).
  * El acceso por usuario+contraseña SE CONSERVA en la fila nueva (mismo
- * usuario, mismo hash de clave, mismo `cuentaId`): cambiar el PIN no
- * cambia la cuenta de Auth ni el correo derivado.
+ * usuario, mismo hash de clave): cambiar el PIN no cambia la cuenta de
+ * Auth ni el correo derivado (el correo solo depende del usuario).
+ * El `cuentaId` viejo, si lo trae, se conserva tal cual (registro viejo).
  */
 export async function prepararCambioPin(
   empleado: Empleado,
@@ -403,8 +418,11 @@ export async function prepararCambioPin(
  * ni crea fila nueva: la contraseña no es la sesión local (esa es el
  * PIN), así que no hace falta el baile de revocar+crear; el hash nuevo
  * viaja por sync como cualquier cambio y la contraseña vieja deja de
- * funcionar en cuanto llega. El usuario y el `cuentaId` no cambian:
- * el correo derivado sigue siendo el mismo.
+ * funcionar en cuanto llega. El usuario no cambia: el correo derivado
+ * sigue siendo el mismo. OJO: esto solo cambia el hash LOCAL; la
+ * contraseña de la cuenta de Auth la cambia `useEquipoStore.cambiarClave`
+ * ANTES, en la nube (con la contraseña actual), para que las dos no
+ * se desfasen.
  */
 export async function cambiarClaveEmpleado(empleado: Empleado, claveNueva: string): Promise<Empleado> {
   if (!empleado.activo) throw new Error('No se puede cambiar la contraseña de un empleado revocado: créalo de nuevo');
@@ -416,9 +434,9 @@ export async function cambiarClaveEmpleado(empleado: Empleado, claveNueva: strin
 
 /**
  * Añade el acceso por usuario+contraseña a un empleado que no lo tiene
- * (creado antes de A5, solo con PIN local). Misma fila, con usuario,
- * hash de clave y `cuentaId` nuevo. Si ya tiene usuario, no se pisa:
- * para cambiar la contraseña está `cambiarClaveEmpleado`.
+ * (creado antes de A5, solo con PIN local). Misma fila, con usuario y
+ * hash de clave. Si ya tiene usuario, no se pisa: para cambiar la
+ * contraseña está `cambiarClaveEmpleado`.
  */
 export async function asignarAccesoEmpleado(empleado: Empleado, usuario: string, clave: string): Promise<Empleado> {
   if (!empleado.activo) throw new Error('No se puede dar acceso a un empleado revocado: créalo de nuevo');
@@ -431,7 +449,6 @@ export async function asignarAccesoEmpleado(empleado: Empleado, usuario: string,
     ...empleado,
     usuario: normalizarUsuarioEmpleado(usuario),
     claveHash: await hashPin(clave),
-    cuentaId: generarCuentaId(),
   };
 }
 

@@ -7,23 +7,42 @@
  * - Revocar: empleado y membresía inactivos, invitación borrada; la fila
  *   queda registrada en `cambios` (viaja por la red como cualquier fila).
  * - Cambiar PIN: revoca al viejo y crea uno nuevo con el mismo nombre.
- * - Solicitudes: registrar (pendiente) → aprobar / rechazar.
+ * - Solicitudes: pendiente (fila en `miembros`) → aprobar / rechazar.
+ *   (Rediseño login directo 2026-12-07: ya no se registran solicitudes
+ *   nuevas; el jefe crea la membresía activa con `crearCuentaNube`.)
+ * - Crear cuenta en la nube: el jefe crea la cuenta de Auth del
+ *   empleado y su membresía activa (clientes falsos, sin red).
  * - Camino, último contacto y revocación pendiente de entrega.
  * - Guard: `/equipo` está bloqueado en modo empleado (el guard solo deja
  *   `ventas`) y libre para el jefe.
  * - Rendimiento: 200 empleados se cargan y se filtran en milisegundos.
  */
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import 'fake-indexeddb/auto';
 import { createPinia, setActivePinia } from 'pinia';
 import { createRouter, createWebHashHistory } from 'vue-router';
 
 import { db } from '../src/db';
+import { genId } from '../src/utils/id';
 import { useEquipoStore } from '../src/stores/useEquipoStore';
 import { rutaPermitidaEnModoEmpleado } from '../src/services/modoEmpleado';
-import { esCodigoInvitacion, parsearTextoInvitacion } from '../src/services/empleados';
+import { correoDeUsuarioEmpleado, esCodigoInvitacion, parsearTextoInvitacion } from '../src/services/empleados';
 import { verificarPin } from '../src/services/pin';
 import routerReal from '../src/router/index';
+
+/** Inserta una membresía pendiente (solicitud de unirse) para un empleado. */
+async function insertarSolicitudPendiente(empleadoId, authUserId = 'uid_ana') {
+  const miembro = {
+    id: genId('mie'),
+    empleadoId,
+    authUserId,
+    rol: 'empleado',
+    activo: false,
+    fechaAlta: new Date().toISOString(),
+  };
+  await db.miembros.put(miembro);
+  return miembro;
+}
 
 async function limpiar() {
   await Promise.all([db.empleados.clear(), db.dispositivos.clear(), db.miembros.clear(), db.cambios.clear()]);
@@ -74,7 +93,9 @@ describe('useEquipoStore: crear empleado', () => {
     expect(e.claveHash).toBeTruthy();
     expect(e.claveHash).not.toContain('secreta99');
     expect(await verificarPin('secreta99', e.claveHash)).toBe(true);
-    expect(e.cuentaId).toMatch(/^[0-9a-z]{8}$/);
+    // Rediseño login directo 2026-12-07: sin cuentaId, el correo es solo el usuario.
+    expect(e.cuentaId).toBeUndefined();
+    expect(correoDeUsuarioEmpleado(e.usuario)).toBe('luis@empleados.tienda');
     const fila = await db.empleados.get(e.id);
     expect(JSON.stringify(fila)).not.toContain('secreta99');
     // El QR/texto de invitación tampoco lleva usuario ni clave.
@@ -128,7 +149,8 @@ describe('useEquipoStore: revocar y cambiar PIN', () => {
     const equipo = useEquipoStore();
     await equipo.cargarTodo();
     const e = await equipo.crearEmpleado({ nombre: 'Ana', pin: '1234', usuario: 'ana', clave: 'secreta1' });
-    await equipo.registrarSolicitud(e.id, 'uid_ana');
+    await insertarSolicitudPendiente(e.id, 'uid_ana');
+    await equipo.cargarTodo();
     await equipo.aprobarSolicitud(equipo.miembroDeEmpleado(e.id).id);
     expect(equipo.miembroDeEmpleado(e.id).activo).toBe(true);
     const revocado = await equipo.revocarEmpleado(e.id);
@@ -160,7 +182,7 @@ describe('useEquipoStore: revocar y cambiar PIN', () => {
     expect(await verificarPin('9999', nuevo.pinHash)).toBe(true);
     // El acceso por usuario+contraseña se conserva: misma cuenta de Auth.
     expect(nuevo.usuario).toBe('ana');
-    expect(nuevo.cuentaId).toBe(viejo.cuentaId);
+    expect(correoDeUsuarioEmpleado(nuevo.usuario)).toBe('ana@empleados.tienda');
     expect(await verificarPin('secreta1', nuevo.claveHash)).toBe(true);
     expect(equipo.empleadoPorId(viejo.id).activo).toBe(false);
     expect(equipo.empleadosActivos).toHaveLength(1);
@@ -175,7 +197,7 @@ describe('useEquipoStore: revocar y cambiar PIN', () => {
     const actualizado = await equipo.cambiarClave(e.id, 'nueva99');
     expect(actualizado.id).toBe(e.id);
     expect(actualizado.usuario).toBe('ana');
-    expect(actualizado.cuentaId).toBe(e.cuentaId);
+    expect(correoDeUsuarioEmpleado(actualizado.usuario)).toBe('ana@empleados.tienda');
     expect(await verificarPin('nueva99', actualizado.claveHash)).toBe(true);
     expect(await verificarPin('secreta1', actualizado.claveHash)).toBe(false);
     expect(await verificarPin('1234', actualizado.pinHash)).toBe(true);
@@ -193,7 +215,7 @@ describe('useEquipoStore: revocar y cambiar PIN', () => {
     const actualizado = await equipo.asignarAcceso(viejo.id, 'Luis', 'secreta99');
     expect(actualizado.id).toBe(viejo.id);
     expect(actualizado.usuario).toBe('luis');
-    expect(actualizado.cuentaId).toMatch(/^[0-9a-z]{8}$/);
+    expect(correoDeUsuarioEmpleado(actualizado.usuario)).toBe('luis@empleados.tienda');
     expect(await verificarPin('secreta99', actualizado.claveHash)).toBe(true);
   });
 
@@ -208,11 +230,12 @@ describe('useEquipoStore: revocar y cambiar PIN', () => {
 });
 
 describe('useEquipoStore: solicitudes pendientes', () => {
-  it('registrar → pendiente → aprobar activa la membresía', async () => {
+  it('solicitud pendiente → aprobar activa la membresía', async () => {
     const equipo = useEquipoStore();
     await equipo.cargarTodo();
     const e = await equipo.crearEmpleado({ nombre: 'Ana', pin: '1234', usuario: 'ana', clave: 'secreta1' });
-    const miembro = await equipo.registrarSolicitud(e.id, 'uid_ana');
+    const miembro = await insertarSolicitudPendiente(e.id, 'uid_ana');
+    await equipo.cargarTodo();
     expect(miembro.activo).toBe(false);
     expect(miembro.authUserId).toBe('uid_ana');
     expect(equipo.solicitudesPendientes).toHaveLength(1);
@@ -222,21 +245,12 @@ describe('useEquipoStore: solicitudes pendientes', () => {
     expect(equipo.solicitudesPendientes).toHaveLength(0);
   });
 
-  it('registrar dos veces no duplica la membresía', async () => {
-    const equipo = useEquipoStore();
-    await equipo.cargarTodo();
-    const e = await equipo.crearEmpleado({ nombre: 'Ana', pin: '1234', usuario: 'ana', clave: 'secreta1' });
-    const m1 = await equipo.registrarSolicitud(e.id, 'uid_ana');
-    const m2 = await equipo.registrarSolicitud(e.id, 'uid_ana');
-    expect(m2.id).toBe(m1.id);
-    expect(await db.miembros.count()).toBe(1);
-  });
-
   it('rechazar borra la solicitud pero el empleado sigue existiendo', async () => {
     const equipo = useEquipoStore();
     await equipo.cargarTodo();
     const e = await equipo.crearEmpleado({ nombre: 'Ana', pin: '1234', usuario: 'ana', clave: 'secreta1' });
-    const miembro = await equipo.registrarSolicitud(e.id, null);
+    const miembro = await insertarSolicitudPendiente(e.id, null);
+    await equipo.cargarTodo();
     expect(equipo.caminoDe(e.id)).toBe('local');
     await equipo.rechazarSolicitud(miembro.id);
     expect(equipo.solicitudesPendientes).toHaveLength(0);
@@ -248,9 +262,250 @@ describe('useEquipoStore: solicitudes pendientes', () => {
     const equipo = useEquipoStore();
     await equipo.cargarTodo();
     const e = await equipo.crearEmpleado({ nombre: 'Ana', pin: '1234', usuario: 'ana', clave: 'secreta1' });
-    const miembro = await equipo.registrarSolicitud(e.id, 'uid_ana');
+    const miembro = await insertarSolicitudPendiente(e.id, 'uid_ana');
+    await equipo.cargarTodo();
     await equipo.aprobarSolicitud(miembro.id);
     await expect(equipo.aprobarSolicitud(miembro.id)).rejects.toThrow(/pendiente/);
+  });
+});
+
+describe('useEquipoStore: crear cuenta en la nube (login directo 2026-12-07)', () => {
+  function clienteAltaFalso({ signUp, signIn, getUser }) {
+    return {
+      auth: {
+        signUp: vi.fn(signUp),
+        signInWithPassword: vi.fn(signIn),
+        getUser: vi.fn(getUser),
+        updateUser: vi.fn(async () => ({ data: {}, error: null })),
+        signOut: vi.fn(async () => ({})),
+      },
+    };
+  }
+
+  function clientePrincipalFalso({ rpc }) {
+    return { auth: {}, rpc: vi.fn(rpc) };
+  }
+
+  const getUserOk = async () => ({ data: { user: { id: 'uid_ana' } }, error: null });
+  const signInOk = async ({ email }) => ({
+    data: { user: { id: 'uid_ana', email }, session: { user: { email } } },
+    error: null,
+  });
+  const rpcOk = async () => ({ data: null, error: null });
+
+  it('crea la cuenta y la membresía activa: el empleado entra directo', async () => {
+    const equipo = useEquipoStore();
+    await equipo.cargarTodo();
+    const e = await equipo.crearEmpleado({ nombre: 'Ana', pin: '1234', usuario: 'ana', clave: 'secreta1' });
+    const alta = clienteAltaFalso({
+      signUp: async ({ email }) => ({ data: { user: { id: 'uid_ana', email } }, error: null }),
+      signIn: signInOk,
+      getUser: getUserOk,
+    });
+    const principal = clientePrincipalFalso({ rpc: rpcOk });
+    const r = await equipo.crearCuentaNube(e.id, 'secreta1', { clienteAlta: alta, clientePrincipal: principal });
+    expect(r).toEqual({ correo: 'ana@empleados.tienda', authUserId: 'uid_ana' });
+    const miembro = equipo.miembroDeEmpleado(e.id);
+    expect(miembro?.authUserId).toBe('uid_ana');
+    expect(miembro?.activo).toBe(true);
+    expect(equipo.caminoDe(e.id)).toBe('nube');
+    expect(principal.rpc).toHaveBeenCalledWith('agregar_miembro', { miembro: 'uid_ana' });
+    expect(alta.auth.signOut).toHaveBeenCalled();
+  });
+
+  it('crear la cuenta dos veces no duplica la membresía', async () => {
+    const equipo = useEquipoStore();
+    await equipo.cargarTodo();
+    const e = await equipo.crearEmpleado({ nombre: 'Ana', pin: '1234', usuario: 'ana', clave: 'secreta1' });
+    const clientes = {
+      clienteAlta: clienteAltaFalso({
+        signUp: async () => ({
+          data: { user: null },
+          error: { message: 'User already registered', code: 'user_already_exists' },
+        }),
+        signIn: signInOk,
+        getUser: getUserOk,
+      }),
+      clientePrincipal: clientePrincipalFalso({ rpc: rpcOk }),
+    };
+    await equipo.crearCuentaNube(e.id, 'secreta1', clientes);
+    await equipo.crearCuentaNube(e.id, 'secreta1', clientes);
+    expect(await db.miembros.count()).toBe(1);
+    expect(equipo.miembroDeEmpleado(e.id)?.activo).toBe(true);
+  });
+
+  it('migración del esquema viejo: revoca la cuenta anterior en el servidor', async () => {
+    const equipo = useEquipoStore();
+    await equipo.cargarTodo();
+    const e = await equipo.crearEmpleado({ nombre: 'Ana', pin: '1234', usuario: 'ana', clave: 'secreta1' });
+    // Membresía vieja ACTIVA (cuenta `<usuario>.<cuentaId>@empleados.tienda`).
+    await db.miembros.put({
+      id: genId('mie'),
+      empleadoId: e.id,
+      authUserId: 'uid_vieja',
+      rol: 'empleado',
+      activo: true,
+      fechaAlta: new Date().toISOString(),
+    });
+    await equipo.cargarTodo();
+    expect(equipo.miembroDeEmpleado(e.id)?.authUserId).toBe('uid_vieja');
+    const alta = clienteAltaFalso({
+      signUp: async ({ email }) => ({ data: { user: { id: 'uid_nueva', email } }, error: null }),
+      signIn: async ({ email }) => ({
+        data: { user: { id: 'uid_nueva', email }, session: { user: { email } } },
+        error: null,
+      }),
+      getUser: async () => ({ data: { user: { id: 'uid_nueva' } }, error: null }),
+    });
+    const rpcLlamadas = [];
+    const principal = clientePrincipalFalso({
+      rpc: async (fn, args) => {
+        rpcLlamadas.push([fn, args]);
+        return { data: null, error: null };
+      },
+    });
+    const r = await equipo.crearCuentaNube(e.id, 'secreta1', { clienteAlta: alta, clientePrincipal: principal });
+    expect(r.authUserId).toBe('uid_nueva');
+    expect(rpcLlamadas).toContainEqual(['agregar_miembro', { miembro: 'uid_nueva' }]);
+    expect(rpcLlamadas).toContainEqual(['revocar_miembro', { miembro: 'uid_vieja' }]);
+    expect(equipo.miembroDeEmpleado(e.id)?.authUserId).toBe('uid_nueva');
+    expect(equipo.miembroDeEmpleado(e.id)?.activo).toBe(true);
+    expect(await db.miembros.count()).toBe(1);
+  });
+
+  it('usuario en uso en otra tienda: error y sin membresía local', async () => {
+    const equipo = useEquipoStore();
+    await equipo.cargarTodo();
+    const e = await equipo.crearEmpleado({ nombre: 'Ana', pin: '1234', usuario: 'ana', clave: 'secreta1' });
+    const alta = clienteAltaFalso({
+      signUp: async () => ({
+        data: { user: null },
+        error: { message: 'User already registered', code: 'user_already_exists' },
+      }),
+      signIn: async () => ({
+        data: { user: null },
+        error: { message: 'Invalid login credentials', code: 'invalid_credentials' },
+      }),
+      getUser: getUserOk,
+    });
+    const principal = clientePrincipalFalso({ rpc: rpcOk });
+    await expect(
+      equipo.crearCuentaNube(e.id, 'secreta1', { clienteAlta: alta, clientePrincipal: principal })
+    ).rejects.toThrow(/ya está en uso/);
+    expect(await db.miembros.count()).toBe(0);
+    expect(equipo.caminoDe(e.id)).toBe('sin-vincular');
+  });
+
+  it('sin internet: error sin-conexion y sin membresía local', async () => {
+    const equipo = useEquipoStore();
+    await equipo.cargarTodo();
+    const e = await equipo.crearEmpleado({ nombre: 'Ana', pin: '1234', usuario: 'ana', clave: 'secreta1' });
+    const alta = clienteAltaFalso({
+      signUp: async () => {
+        throw new TypeError('Failed to fetch');
+      },
+      signIn: signInOk,
+      getUser: getUserOk,
+    });
+    const principal = clientePrincipalFalso({ rpc: rpcOk });
+    const err = await equipo
+      .crearCuentaNube(e.id, 'secreta1', { clienteAlta: alta, clientePrincipal: principal })
+      .catch((e2) => e2);
+    expect(err.message).toMatch(/Sin conexión/);
+    expect(await db.miembros.count()).toBe(0);
+  });
+
+  it('sin usuario o sin contraseña no se intenta nada', async () => {
+    const equipo = useEquipoStore();
+    await equipo.cargarTodo();
+    const { prepararEmpleadoNuevo } = await import('../src/services/empleados');
+    const viejo = await prepararEmpleadoNuevo({ nombre: 'Luis', pin: '4321' });
+    await db.empleados.put(viejo);
+    await equipo.cargarTodo();
+    const clientes = {
+      clienteAlta: clienteAltaFalso({
+        signUp: async () => ({ data: { user: { id: 'uid_luis' } }, error: null }),
+        signIn: signInOk,
+        getUser: getUserOk,
+      }),
+      clientePrincipal: clientePrincipalFalso({ rpc: rpcOk }),
+    };
+    await expect(equipo.crearCuentaNube(viejo.id, 'secreta99', clientes)).rejects.toThrow(/no tiene usuario/);
+  });
+});
+
+describe('useEquipoStore: cambiar clave con cuenta en la nube', () => {
+  function clienteAltaFalso({ signIn, updateUser }) {
+    return {
+      auth: {
+        signInWithPassword: vi.fn(signIn),
+        updateUser: vi.fn(updateUser),
+        signOut: vi.fn(async () => ({})),
+      },
+    };
+  }
+
+  const signInOk = async ({ email }) => ({
+    data: { user: { id: 'uid_ana', email }, session: { user: { email } } },
+    error: null,
+  });
+
+  async function anaConCuenta() {
+    const equipo = useEquipoStore();
+    await equipo.cargarTodo();
+    const e = await equipo.crearEmpleado({ nombre: 'Ana', pin: '1234', usuario: 'ana', clave: 'secreta1' });
+    await db.miembros.put({
+      id: genId('mie'),
+      empleadoId: e.id,
+      authUserId: 'uid_ana',
+      rol: 'empleado',
+      activo: true,
+      fechaAlta: new Date().toISOString(),
+    });
+    await equipo.cargarTodo();
+    return e;
+  }
+
+  it('cambia la clave en la nube primero y luego el hash local', async () => {
+    const equipo = useEquipoStore();
+    const e = await anaConCuenta();
+    const alta = clienteAltaFalso({
+      signIn: signInOk,
+      updateUser: async () => ({ data: {}, error: null }),
+    });
+    const actualizado = await equipo.cambiarClave(e.id, 'nueva99', 'secreta1', { clienteAlta: alta });
+    expect(alta.auth.signInWithPassword).toHaveBeenCalledWith({
+      email: 'ana@empleados.tienda',
+      password: 'secreta1',
+    });
+    expect(alta.auth.updateUser).toHaveBeenCalledWith({ password: 'nueva99' });
+    expect(await verificarPin('nueva99', actualizado.claveHash)).toBe(true);
+    expect(await verificarPin('secreta1', actualizado.claveHash)).toBe(false);
+  });
+
+  it('contraseña actual incorrecta: no cambia ni la nube ni el hash local', async () => {
+    const equipo = useEquipoStore();
+    const e = await anaConCuenta();
+    const alta = clienteAltaFalso({
+      signIn: async () => ({
+        data: { user: null },
+        error: { message: 'Invalid login credentials', code: 'invalid_credentials' },
+      }),
+      updateUser: async () => ({ data: {}, error: null }),
+    });
+    await expect(equipo.cambiarClave(e.id, 'nueva99', 'mala99', { clienteAlta: alta })).rejects.toThrow(
+      /actual no es correcta/
+    );
+    expect(alta.auth.updateUser).not.toHaveBeenCalled();
+    expect(await verificarPin('secreta1', equipo.empleadoPorId(e.id).claveHash)).toBe(true);
+  });
+
+  it('sin contraseña actual y con cuenta en la nube: error claro', async () => {
+    const equipo = useEquipoStore();
+    const e = await anaConCuenta();
+    const alta = clienteAltaFalso({ signIn: signInOk, updateUser: async () => ({ data: {}, error: null }) });
+    await expect(equipo.cambiarClave(e.id, 'nueva99', '', { clienteAlta: alta })).rejects.toThrow(/actual/);
+    expect(alta.auth.updateUser).not.toHaveBeenCalled();
   });
 });
 

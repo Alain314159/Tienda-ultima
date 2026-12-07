@@ -29,7 +29,6 @@ import {
   esSolicitudPendiente,
   formatearUltimoContacto,
   generarCodigoInvitacion,
-  generarCuentaId,
   normalizarUsuarioEmpleado,
   nuevaCaducidad,
   parsearTextoInvitacion,
@@ -122,18 +121,16 @@ describe('crear empleado', () => {
     await expect(prepararEmpleadoNuevo({ nombre: 'Ana', pin: '12' }, AHORA)).rejects.toThrow();
   });
 
-  it('con usuario y contraseña: hashea la clave, genera cuentaId y deriva el correo', async () => {
+  it('con usuario y contraseña: hashea la clave y el correo es solo el usuario', async () => {
     const e = await prepararEmpleadoNuevo({ nombre: 'Ana', pin: '1234', usuario: 'ANA', clave: 'secreta1' }, AHORA);
     expect(e.usuario).toBe('ana');
     expect(e.claveHash).toBeTruthy();
     expect(e.claveHash).not.toContain('secreta1');
     expect(await verificarPin('secreta1', e.claveHash)).toBe(true);
-    expect(e.cuentaId).toMatch(/^[0-9a-z]{8}$/);
-    expect(correoDeUsuarioEmpleado(e.usuario, e)).toBe(`ana.${e.cuentaId}@empleados.tienda`);
-    expect(usuarioDeCorreoEmpleado(`ana.${e.cuentaId}@empleados.tienda`)).toEqual({
-      usuario: 'ana',
-      sufijo: e.cuentaId,
-    });
+    // Rediseño login directo 2026-12-07: sin cuentaId, el correo es solo el usuario.
+    expect(e.cuentaId).toBeUndefined();
+    expect(correoDeUsuarioEmpleado(e.usuario)).toBe('ana@empleados.tienda');
+    expect(usuarioDeCorreoEmpleado('ana@empleados.tienda')).toEqual({ usuario: 'ana', sufijo: '' });
     expect(usuarioDeCorreoEmpleado('ana@correo.com')).toBeNull();
   });
 
@@ -150,22 +147,32 @@ describe('crear empleado', () => {
 });
 
 describe('correo derivado del usuario', () => {
-  it('la regla es <usuario>.<cuentaId>@empleados.tienda; sin cuentaId usa el id', () => {
-    expect(correoDeUsuarioEmpleado('Ana', { id: 'emp_1', cuentaId: 'ab12cd34' })).toBe('ana.ab12cd34@empleados.tienda');
-    expect(correoDeUsuarioEmpleado('ana', { id: 'emp_1', cuentaId: null })).toBe('ana.emp_1@empleados.tienda');
-    expect(generarCuentaId()).toMatch(/^[0-9a-z]{8}$/);
-    expect(generarCuentaId()).not.toBe(generarCuentaId());
+  it('la regla es <usuario>@empleados.tienda (rediseño login directo 2026-12-07)', () => {
+    expect(correoDeUsuarioEmpleado('Ana')).toBe('ana@empleados.tienda');
+    expect(correoDeUsuarioEmpleado('  ANA  ')).toBe('ana@empleados.tienda');
+    expect(correoDeUsuarioEmpleado('ana.maria')).toBe('ana.maria@empleados.tienda');
+  });
+
+  it('el formato viejo <usuario>.<cuentaId>@empleados.tienda se sigue leyendo', () => {
+    expect(usuarioDeCorreoEmpleado('ana.ab12cd34@empleados.tienda')).toEqual({
+      usuario: 'ana',
+      sufijo: 'ab12cd34',
+    });
+    expect(usuarioDeCorreoEmpleado('ana@empleados.tienda')).toEqual({ usuario: 'ana', sufijo: '' });
+    expect(usuarioDeCorreoEmpleado('ana@correo.com')).toBeNull();
+    expect(usuarioDeCorreoEmpleado('.ana@empleados.tienda')).toBeNull();
+    expect(usuarioDeCorreoEmpleado('ana.@empleados.tienda')).toBeNull();
   });
 });
 
 describe('cambiar PIN conserva el acceso; cambiar clave y dar acceso', () => {
-  it('cambiar el PIN conserva usuario, hash de clave y cuentaId', async () => {
+  it('cambiar el PIN conserva usuario y hash de clave; el correo (solo el usuario) no cambia', async () => {
     const viejo = await prepararEmpleadoNuevo({ nombre: 'Ana', pin: '1234', usuario: 'ana', clave: 'secreta1' }, AHORA);
     const { nuevo } = await prepararCambioPin(viejo, '9999', AHORA);
     expect(nuevo.usuario).toBe('ana');
-    expect(nuevo.cuentaId).toBe(viejo.cuentaId);
     expect(nuevo.claveHash).toBe(viejo.claveHash);
     expect(await verificarPin('secreta1', nuevo.claveHash)).toBe(true);
+    expect(correoDeUsuarioEmpleado(nuevo.usuario)).toBe('ana@empleados.tienda');
   });
 
   it('cambiar la clave es la misma fila con otro hash', async () => {
@@ -179,12 +186,12 @@ describe('cambiar PIN conserva el acceso; cambiar clave y dar acceso', () => {
     await expect(cambiarClaveEmpleado(empleadoBase(), 'nueva99')).rejects.toThrow(/no tiene usuario/);
   });
 
-  it('dar acceso a un empleado sin usuario le pone usuario, hash y cuentaId', async () => {
+  it('dar acceso a un empleado sin usuario le pone usuario y hash', async () => {
     const e = await prepararEmpleadoNuevo({ nombre: 'Luis', pin: '4321' }, AHORA);
     const actualizado = await asignarAccesoEmpleado(e, 'Luis', 'secreta99');
     expect(actualizado.usuario).toBe('luis');
-    expect(actualizado.cuentaId).toMatch(/^[0-9a-z]{8}$/);
     expect(await verificarPin('secreta99', actualizado.claveHash)).toBe(true);
+    expect(correoDeUsuarioEmpleado(actualizado.usuario)).toBe('luis@empleados.tienda');
     const conAcceso = await prepararEmpleadoNuevo(
       { nombre: 'Ana', pin: '1234', usuario: 'ana', clave: 'secreta1' },
       AHORA

@@ -2,21 +2,22 @@
  * Store del empleado activo (Lote A5): sesión local + vínculo con la cuenta.
  *
  * El empleado inicia sesión con su USUARIO + CONTRASEÑA (D9 nuevo,
- * 2026-12-07; ver ADR-0013) verificados contra el hash guardado en la
- * tabla `empleados` — sin internet se vende igual (PIN-local-primero).
- * La sesión dura el día y se guarda en localStorage, así que sobrevive
- * a recargar la app; al día siguiente hay que volver a entrar.
+ * 2026-12-07; ver ADR-0013). LOGIN DIRECTO (rediseño 2026-12-07): con
+ * internet, la app entra PRIMERO en la cuenta de Auth con el correo
+ * derivado solo del usuario y comprueba que esté en una tienda
+ * (`entrarEmpleadoNube`); si el teléfono no tiene el registro del
+ * empleado, lo baja con una vuelta de sync. Sin internet (o si la
+ * cuenta aún no existe en la nube), verifica contra el hash guardado
+ * en la tabla `empleados` — sin internet se vende igual. La sesión
+ * dura el día y se guarda en localStorage, así que sobrevive a
+ * recargar la app; al día siguiente hay que volver a entrar.
  *
- * El VÍNCULO con la cuenta del servidor es aparte: cuando hay internet,
- * la app crea la cuenta de Auth (`signUp` con el correo derivado) o
- * entra en ella (`signIn` si ya existe). Al entrar, se intenta vincular
- * solo si hay internet; si no, el vínculo queda pendiente y se reintenta
- * desde «Nube y cuenta» (el empleado vuelve a escribir su contraseña:
- * la contraseña nunca se guarda, ni en memoria más allá de la llamada).
- *
- * La puerta real es la membresía: vincular la cuenta registra la
- * solicitud de unirse (`registrarSolicitud` en Equipo) y el jefe la
- * aprueba; sin membresía activa la cuenta no ve nada (Lote A3).
+ * El VÍNCULO con la cuenta del servidor es aparte: la cuenta la crea
+ * EL JEFE (al crear al empleado o desde Equipo, «Crear cuenta en la
+ * nube»); el empleado nunca hace `signUp` desde su teléfono. La
+ * puerta real es la membresía: sin membresía activa la cuenta no ve
+ * nada (Lote A3), y el login directo no abre la sesión local si la
+ * cuenta no está en ninguna tienda.
  */
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
@@ -31,18 +32,22 @@ import { CLAVE_ENVIADO, CLAVE_ESTADO_COMPLETO } from '../sync/nube';
  * sola vez por empleado aprobado): el valor es el id del empleado.
  */
 export const CLAVE_RESUBIDA_APROBACION = 'resubidaTrasAprobacion';
-import { correoDeUsuarioEmpleado } from '../services/empleados';
+import { correoDeUsuarioEmpleado, normalizarUsuarioEmpleado } from '../services/empleados';
 import {
+  abrirSesionLocal,
   buscarEmpleadoPorUsuario,
   cerrarSesionLocal,
+  entrarEmpleadoNube,
+  errorConCodigo,
+  esErrorDefinitivoNube,
   iniciarSesionLocal,
   mensajeErrorAcceso,
   sesionGuardada,
   sesionVigente,
-  vincularCuentaEmpleado,
   vinculoCuentaDe,
 } from '../services/sesionEmpleado';
 import type { SesionEmpleadoLocal, VinculoCuenta } from '../services/sesionEmpleado';
+import type { SupabaseClient } from '@supabase/supabase-js';
 
 export const useEmpleadoStore = defineStore('empleado', () => {
   /** Empleado con sesión local abierta (null = nadie vendiendo como empleado). */
@@ -51,6 +56,12 @@ export const useEmpleadoStore = defineStore('empleado', () => {
   const sesion = ref<SesionEmpleadoLocal | null>(null);
   /** Estado del vínculo con la cuenta de Auth (ver `VinculoCuenta`). */
   const vinculo = ref<VinculoCuenta>('sin-cuenta');
+  /**
+   * ¿La última entrada (`iniciarSesion`) fue por la nube? Lo lee
+   * «Nube y cuenta» para no decir «cuenta lista» cuando el login por
+   * nube falló y cayó al local (la cuenta seguiría pendiente).
+   */
+  const entradaPorNube = ref(false);
   /** Una operación de sesión/vínculo está en curso. */
   const ocupado = ref(false);
   /** Último error en español (lo muestra quien llama). */
@@ -66,7 +77,7 @@ export const useEmpleadoStore = defineStore('empleado', () => {
   const correoVinculo = computed(() => {
     const e = empleadoActivo.value;
     if (!e?.usuario) return null;
-    return correoDeUsuarioEmpleado(e.usuario, e);
+    return correoDeUsuarioEmpleado(e.usuario);
   });
 
   /**
@@ -158,35 +169,99 @@ export const useEmpleadoStore = defineStore('empleado', () => {
   }
 
   /**
-   * Intenta vincular la cuenta en segundo plano (al entrar, con
-   * internet): si falla (sin internet, cuenta aún sin aprobar…), el
-   * vínculo queda pendiente y se reintenta a mano. Nunca tira la
-   * sesión local: el empleado vende igual sin vínculo.
-   */
-  function intentarVincularEnFondo(clave: string): void {
-    const e = empleadoActivo.value;
-    if (!e?.usuario) return;
-    void vincularCuenta(clave).catch(() => {
-      // El error ya quedó en `error` y el vínculo en pendiente.
-    });
-  }
-
-  /**
-   * Entra como empleado con usuario + contraseña. Verifica contra el
-   * hash guardado (sin internet funciona). Con acierto abre la sesión
-   * del día; si hay internet, intenta vincular la cuenta en segundo
-   * plano. La contraseña solo vive en esta llamada.
+   * Entra como empleado con usuario + contraseña (LOGIN DIRECTO,
+   * rediseño 2026-12-07, ver ADR-0013). Con internet, entra PRIMERO
+   * en la cuenta de Auth con el correo derivado solo del usuario y
+   * comprueba que esté en una tienda: la nube ya verificó la
+   * contraseña, así que la sesión local se abre sin el hash (que puede
+   * ir desfasado si el jefe cambió la clave y aún no sincronizó). Si el
+   * teléfono no tiene el registro del empleado, lo baja con una vuelta
+   * de sync (la tabla `empleados` baja con la tienda). Sin internet,
+   * o si la cuenta aún no existe en la nube, verifica contra el hash
+   * guardado (sin internet funciona). La contraseña solo vive en esta
+   * llamada.
+   *
+   * Opciones (solo para las pruebas): `soloLocal` salta el intento de
+   * nube (login solo local); `clienteSupabase` es el cliente falso de
+   * nube; `sincronizar` sustituye la vuelta de sync que baja el
+   * registro (la vuelta real necesita el motor de sync entero).
    */
   async function iniciarSesion(
     usuario: string,
     clave: string,
-    opciones: { autoVincular?: boolean } = {}
+    opciones: {
+      soloLocal?: boolean;
+      clienteSupabase?: SupabaseClient;
+      sincronizar?: () => Promise<boolean>;
+    } = {}
   ): Promise<SesionEmpleadoLocal> {
     ocupado.value = true;
     error.value = '';
     try {
+      const usuarioLimpio = normalizarUsuarioEmpleado(usuario);
+      if (!usuarioLimpio || !clave) {
+        error.value = 'Escribe el usuario y la contraseña.';
+        throw new Error(error.value);
+      }
+      // Con internet, el login directo va primero por la nube.
+      const hayInternet = typeof navigator === 'undefined' || navigator.onLine !== false;
+      if (hayInternet && !opciones.soloLocal) {
+        try {
+          const nube = await entrarEmpleadoNube(usuarioLimpio, clave, opciones.clienteSupabase);
+          // La nube verificó la contraseña: la sesión de nube pasa a ser
+          // la del empleado (misma que el jefe). Método 'correo': una
+          // cuenta de empleado NO puede crear tienda, solo unirse
+          // (decisión de Alain 2026-12-07: el primer jefe es Google).
+          const { useNubeStore } = await import('./useNubeStore');
+          const nubeStore = useNubeStore();
+          nubeStore.setSesion(nube.correo, 'correo');
+          let empleado = buscarEmpleadoPorUsuario(await db.empleados.toArray(), usuarioLimpio);
+          if (!empleado) {
+            // Teléfono nuevo: el registro baja con una vuelta de sync.
+            const ok = opciones.sincronizar
+              ? await opciones.sincronizar()
+              : await nubeStore.sincronizarAhora({ origen: 'manual' });
+            if (ok) empleado = buscarEmpleadoPorUsuario(await db.empleados.toArray(), usuarioLimpio);
+          }
+          if (!empleado) {
+            // Decisión definitiva: la nube ya verificó la contraseña y
+            // la membresía; si el registro no bajó, el login falla con
+            // este mensaje (código 'sin-registro') y NO cae al local.
+            throw errorConCodigo(
+              'No se pudo bajar tu registro de la tienda: revisa la conexión e inténtalo de nuevo.',
+              'sin-registro'
+            );
+          }
+          if (!empleado.activo) {
+            // Decisión definitiva (código 'revocado'): no se cae al local.
+            throw errorConCodigo('Este empleado está revocado: pídele al jefe que te cree de nuevo.', 'revocado');
+          }
+          // La contraseña ya la verificó la nube: no se exige el hash
+          // local (puede ir desfasado). La sesión dura el día.
+          const sesionNueva = abrirSesionLocal(empleado);
+          entradaPorNube.value = true;
+          empleadoActivo.value = empleado;
+          sesion.value = sesionNueva;
+          await refrescarVinculo();
+          return sesionNueva;
+        } catch (e) {
+          // Sin membresía la nube ya dijo que esta cuenta no está en
+          // ninguna tienda, y sin registro o revocado son decisiones
+          // definitivas: no se abre la sesión local (podría ser un
+          // revocado) ni se cae al login local con otro mensaje.
+          // El resto de fallos de nube (sin internet, credenciales)
+          // caen al login local.
+          if (esErrorDefinitivoNube(e)) {
+            error.value = e instanceof Error ? e.message : 'Tu cuenta no está unida a ninguna tienda.';
+            throw e instanceof Error ? e : new Error(error.value);
+          }
+          Log.warn('empleado: el login directo por nube falló, se intenta en local', e);
+        }
+      }
+      // Login local (sin internet, o la cuenta aún no existe en la nube):
+      // verifica contra el hash guardado.
       const empleados = await db.empleados.toArray();
-      const empleado = buscarEmpleadoPorUsuario(empleados, usuario);
+      const empleado = buscarEmpleadoPorUsuario(empleados, usuarioLimpio);
       if (!empleado) {
         error.value = 'Usuario o contraseña incorrectos.';
         throw new Error(error.value);
@@ -196,20 +271,10 @@ export const useEmpleadoStore = defineStore('empleado', () => {
         error.value = mensajeErrorAcceso(resultado);
         throw new Error(error.value);
       }
+      entradaPorNube.value = false;
       empleadoActivo.value = empleado;
       sesion.value = resultado.sesion;
       await refrescarVinculo();
-      // Con internet, la cuenta se vincula sola al entrar; sin
-      // internet queda pendiente (el empleado vende igual).
-      const autoVincular = opciones.autoVincular ?? true;
-      if (
-        autoVincular &&
-        vinculo.value === 'pendiente' &&
-        typeof navigator !== 'undefined' &&
-        navigator.onLine !== false
-      ) {
-        intentarVincularEnFondo(clave);
-      }
       return resultado.sesion;
     } finally {
       ocupado.value = false;
@@ -222,52 +287,15 @@ export const useEmpleadoStore = defineStore('empleado', () => {
     empleadoActivo.value = null;
     sesion.value = null;
     vinculo.value = 'sin-cuenta';
+    entradaPorNube.value = false;
     error.value = '';
-  }
-
-  /**
-   * Vincula (o crea) la cuenta del servidor del empleado activo, con
-   * internet. La contraseña se pide de nuevo aquí: nunca se guarda.
-   * Al vincular, registra la solicitud de unirse para que el jefe la
-   * apruebe en Equipo y deja la sesión de nube en esa cuenta. El
-   * `clienteSupabase` opcional es solo para las pruebas.
-   */
-  async function vincularCuenta(
-    clave: string,
-    clienteSupabase?: Parameters<typeof vincularCuentaEmpleado>[2]
-  ): Promise<{ correo: string; authUserId: string }> {
-    const e = empleadoActivo.value;
-    if (!e) throw new Error('No hay ningún empleado con sesión: entra primero con tu usuario y contraseña.');
-    if (!e.usuario) throw new Error('Este empleado no tiene usuario: pídele al jefe que le añada el acceso.');
-    ocupado.value = true;
-    error.value = '';
-    try {
-      const resultado = await vincularCuentaEmpleado(e, clave, clienteSupabase);
-      // La solicitud de unirse: el jefe la aprueba en Equipo (Lote A4).
-      const { useEquipoStore } = await import('./useEquipoStore');
-      await useEquipoStore().registrarSolicitud(e.id, resultado.authUserId);
-      // La sesión de nube pasa a ser la del empleado (misma que el jefe).
-      // La vuelta de fondo (45 s) trae lo de la tienda en cuanto el
-      // jefe apruebe; no se fuerza una sync aquí: sin internet fallaría
-      // igual y no debe ensuciar el resultado del vínculo.
-      const { useNubeStore } = await import('./useNubeStore');
-      // Método 'correo': una cuenta de empleado NO puede crear tienda,
-      // solo unirse (decisión de Alain 2026-12-07: el primer jefe es Google).
-      useNubeStore().setSesion(resultado.correo, 'correo');
-      await refrescarVinculo();
-      return resultado;
-    } catch (err) {
-      error.value = err instanceof Error ? err.message : 'No se pudo vincular la cuenta. Inténtalo de nuevo.';
-      throw err instanceof Error ? err : new Error(error.value);
-    } finally {
-      ocupado.value = false;
-    }
   }
 
   return {
     empleadoActivo,
     sesion,
     vinculo,
+    entradaPorNube,
     ocupado,
     error,
     haySesionEmpleado,
@@ -277,6 +305,5 @@ export const useEmpleadoStore = defineStore('empleado', () => {
     comprobarVinculacion,
     iniciarSesion,
     cerrarSesion,
-    vincularCuenta,
   };
 });

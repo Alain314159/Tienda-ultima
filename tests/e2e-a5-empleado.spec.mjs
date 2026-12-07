@@ -15,6 +15,15 @@
  * por los tests de sync del repo) y entra con usuario + contraseña,
  * primero mal (error en español) y luego bien (sesión del día + vínculo
  * pendiente). Después se corta la red y la sesión sigue ahí.
+ *
+ * Rediseño login directo (2026-12-07, ver ADR-0013): el jefe NO tiene
+ * sesión de nube en este E2E, así que la cuenta de Ana NO se crea en la
+ * nube al crearla (queda pendiente) y el empleado entra en local (el
+ * intento de nube falla y cae al hash local). El formulario de entrar
+ * como empleado SIEMPRE se ve (ya no depende de tener empleados en el
+ * teléfono). Los logins esperan el resultado con `waitFor` (no con
+ * sueño fijo): el intento de nube puede tardar hasta 15 s si la red
+ * cuelga.
  */
 import { chromium } from 'playwright-core';
 
@@ -98,7 +107,7 @@ try {
   ok('jefe: la fila del empleado está en Dexie', !!ana, ana ? `id=${ana.id}` : '');
   ok('jefe: la contraseña NO está en claro en Dexie', ana && !JSON.stringify(ana).includes('secreta1'));
   ok('jefe: el PIN NO está en claro en Dexie', ana && !JSON.stringify(ana).includes('1234'));
-  ok('jefe: la fila trae cuentaId estable', ana && /^[0-9a-z]{8}$/.test(ana.cuentaId || ''));
+  ok('jefe: la fila trae usuario y hash de clave (sin cuentaId: el correo ya es solo el usuario)', ana && ana.usuario === 'ana' && typeof ana.claveHash === 'string' && !ana.cuentaId);
 
   // ===== Teléfono del EMPLEADO =====
   const ctxEmp = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -117,19 +126,27 @@ try {
   await seccionEmp.waitFor({ timeout: 10000 });
   ok('empleado: ve el formulario de entrar como empleado', true);
 
-  // Contraseña mala → error en español, sin sesión.
+  // Contraseña mala → error en español, sin sesión. El login directo
+  // intenta la nube primero (falla: la cuenta no existe) y cae al hash
+  // local, así que se espera el error con margen (hasta 30 s).
   await seccionEmp.locator('input[type="text"]').fill('ana');
   await seccionEmp.locator('input[type="password"]').fill('mala99');
   await seccionEmp.locator('button:has-text("Entrar como empleado")').click();
-  await esperar(1500);
+  await emp.locator('text=/quedan 4 intentos/').waitFor({ timeout: 30000 });
   const textoError = await emp.locator('body').innerText();
   ok('empleado: clave mala muestra el error en español', /quedan 4 intentos/.test(textoError));
 
   // Contraseña buena → sesión del día + vínculo pendiente.
   await seccionEmp.locator('input[type="password"]').fill('secreta1');
   await seccionEmp.locator('button:has-text("Entrar como empleado")').click();
-  await esperar(1500);
-  const textoSesion = await emp.locator('body').innerText();
+  await emp.locator('text=/Sesión de empleado:\\s*Ana/').waitFor({ timeout: 30000 });
+  // Al entrar en modo empleado el panel «Nube y cuenta» se cierra y la
+  // app va a Ventas (alEntrarModoEmpleado, Lote A6): la sesión y el
+  // vínculo solo se ven reabriendo el panel desde el indicador.
+  await emp.locator('button[aria-label*="Abrir cuenta nube"]').click();
+  const seccionSesion = emp.locator('section[aria-label="Sesión de empleado"]');
+  await seccionSesion.waitFor({ timeout: 10000 });
+  const textoSesion = await seccionSesion.innerText();
   ok('empleado: entra y ve su sesión', /Sesión de empleado:\s*Ana\s*\(@ana\)/.test(textoSesion));
   ok('empleado: el vínculo está pendiente (sin internet no se crea la cuenta)', /Cuenta pendiente de vincular/.test(textoSesion));
 

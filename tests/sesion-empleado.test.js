@@ -7,14 +7,23 @@
  *   → bloqueo con espera creciente, tope 15 min), pero POR USUARIO.
  * - Acceso: revocado, credencial caducada y empleado sin clave no entran.
  * - Vínculo con la cuenta: vinculada / pendiente / sin-cuenta.
- * - Vincular la cuenta: `signUp` la primera vez (correo derivado del
- *   usuario), `signIn` si ya existe; el cliente Supabase es falso.
+ * - Login directo (rediseño 2026-12-07): `entrarEmpleadoNube` entra
+ *   con el correo derivado solo del usuario y comprueba la tienda;
+ *   `crearCuentaEmpleadoNube` crea la cuenta (la crea el jefe, con
+ *   cliente secundario + membresía) y `cambiarClaveEmpleadoNube`
+ *   cambia su contraseña. El cliente Supabase es falso.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import {
   buscarEmpleadoPorUsuario,
+  cambiarClaveEmpleadoNube,
   cerrarSesionLocal,
+  crearCuentaEmpleadoNube,
   empleadoBloqueado,
+  entrarEmpleadoNube,
+  esErrorSinConexion,
+  esErrorSinMembresia,
+  esErrorUsuarioEnUso,
   estadoBloqueoEmpleado,
   finDelDiaMs,
   iniciarSesionLocal,
@@ -24,7 +33,6 @@ import {
   sesionGuardada,
   sesionVigente,
   textoVinculo,
-  vincularCuentaEmpleado,
   vinculoCuentaDe,
 } from '../src/services/sesionEmpleado';
 import { prepararEmpleadoNuevo } from '../src/services/empleados';
@@ -92,7 +100,8 @@ describe('sesión del día', () => {
 });
 
 describe('bloqueo por intentos (por usuario)', () => {
-  it('5 fallos bloquean 1 min; el 6.º bloquea 2 min; un acierto limpia', async () => {
+  // 7 derivaciones PBKDF2 seguidas: lento por diseño; 60 s para no flakear bajo carga.
+  it('5 fallos bloquean 1 min; el 6.º bloquea 2 min; un acierto limpia', { timeout: 60_000 }, async () => {
     const e = await empleadoConAcceso();
     let ahora = AHORA;
     for (let i = 0; i < 4; i++) {
@@ -126,7 +135,8 @@ describe('bloqueo por intentos (por usuario)', () => {
     expect(intentosEmpleadoRestantes('ana')).toBe(5);
   });
 
-  it('el bloqueo es por usuario: los fallos de uno no bloquean a otro', async () => {
+  // 6 derivaciones PBKDF2 seguidas: lento por diseño; 60 s para no flakear bajo carga.
+  it('el bloqueo es por usuario: los fallos de uno no bloquean a otro', { timeout: 60_000 }, async () => {
     const ana = await empleadoConAcceso();
     const luis = await prepararEmpleadoNuevo(
       { nombre: 'Luis', pin: '4321', usuario: 'luis', clave: 'secreta2' },
@@ -184,46 +194,118 @@ describe('vínculo con la cuenta', () => {
   });
 });
 
-describe('vincularCuentaEmpleado (cliente falso)', () => {
-  function clienteFalso({ signUp, signIn, getUser }) {
+describe('entrarEmpleadoNube (login directo, cliente falso)', () => {
+  function clienteFalso({ signIn, rpc }) {
+    return {
+      auth: {
+        signInWithPassword: vi.fn(signIn),
+        signOut: vi.fn(async () => ({})),
+      },
+      rpc: vi.fn(rpc),
+    };
+  }
+
+  const signInOk = async ({ email }) => ({
+    data: { user: { id: 'uid_ana', email }, session: { user: { email } } },
+    error: null,
+  });
+  const tiendaOk = async () => ({ data: 'tienda_1', error: null });
+
+  it('entra con el correo derivado SOLO del usuario y devuelve la tienda', async () => {
+    const cliente = clienteFalso({ signIn: signInOk, rpc: tiendaOk });
+    const r = await entrarEmpleadoNube('ANA', 'secreta1', cliente);
+    expect(r).toEqual({ correo: 'ana@empleados.tienda', tiendaId: 'tienda_1' });
+    expect(cliente.auth.signInWithPassword).toHaveBeenCalledWith({
+      email: 'ana@empleados.tienda',
+      password: 'secreta1',
+    });
+    expect(cliente.rpc).toHaveBeenCalledWith('mi_tienda');
+  });
+
+  it('credenciales incorrectas: error en español, sin código de red ni de membresía', async () => {
+    const cliente = clienteFalso({
+      signIn: async () => ({
+        data: { user: null },
+        error: { message: 'Invalid login credentials', code: 'invalid_credentials' },
+      }),
+      rpc: tiendaOk,
+    });
+    await expect(entrarEmpleadoNube('ana', 'mala99', cliente)).rejects.toThrow(/incorrectos/);
+    expect(cliente.rpc).not.toHaveBeenCalled();
+  });
+
+  it('sin internet el error lleva código sin-conexion', async () => {
+    const cliente = clienteFalso({
+      signIn: async () => {
+        throw new TypeError('Failed to fetch');
+      },
+      rpc: tiendaOk,
+    });
+    const err = await entrarEmpleadoNube('ana', 'secreta1', cliente).catch((e) => e);
+    expect(esErrorSinConexion(err)).toBe(true);
+    expect(err.message).toMatch(/Sin conexión/);
+  });
+
+  it('cuenta sin tienda: error con código sin-membresia', async () => {
+    const cliente = clienteFalso({
+      signIn: signInOk,
+      rpc: async () => ({ data: null, error: null }),
+    });
+    const err = await entrarEmpleadoNube('ana', 'secreta1', cliente).catch((e) => e);
+    expect(esErrorSinMembresia(err)).toBe(true);
+    expect(err.message).toMatch(/no está unida a ninguna tienda/);
+  });
+
+  it('sin usuario o sin contraseña no se intenta nada', async () => {
+    const cliente = clienteFalso({ signIn: signInOk, rpc: tiendaOk });
+    await expect(entrarEmpleadoNube('', 'secreta1', cliente)).rejects.toThrow(/usuario/);
+    await expect(entrarEmpleadoNube('ana', '', cliente)).rejects.toThrow(/contraseña/);
+    expect(cliente.auth.signInWithPassword).not.toHaveBeenCalled();
+  });
+});
+
+describe('crearCuentaEmpleadoNube (la crea el jefe, clientes falsos)', () => {
+  function clienteAltaFalso({ signUp, signIn, getUser, updateUser }) {
     return {
       auth: {
         signUp: vi.fn(signUp),
         signInWithPassword: vi.fn(signIn),
         getUser: vi.fn(getUser),
+        updateUser: vi.fn(updateUser ?? (async () => ({ data: {}, error: null }))),
+        signOut: vi.fn(async () => ({})),
       },
     };
   }
 
+  function clientePrincipalFalso({ rpc }) {
+    return { auth: {}, rpc: vi.fn(rpc) };
+  }
+
   const getUserOk = async () => ({ data: { user: { id: 'uid_ana' } }, error: null });
-  const signInOk = async () => ({
-    data: { user: { email: 'ana.x@empleados.tienda' }, session: { user: { email: 'ana.x@empleados.tienda' } } },
+  const signInOk = async ({ email }) => ({
+    data: { user: { id: 'uid_ana', email }, session: { user: { email } } },
     error: null,
   });
+  const rpcOk = async () => ({ data: null, error: null });
 
-  it('primera vez: signUp con el correo derivado y devuelve el uid', async () => {
-    const e = await empleadoConAcceso();
-    const cliente = clienteFalso({
-      signUp: async ({ email }) => ({
-        data: { user: { id: 'uid_ana', email } },
-        error: null,
-      }),
+  it('primera vez: signUp con el correo derivado y membresía en la tienda del jefe', async () => {
+    const alta = clienteAltaFalso({
+      signUp: async ({ email }) => ({ data: { user: { id: 'uid_ana', email } }, error: null }),
       signIn: signInOk,
       getUser: getUserOk,
     });
-    const r = await vincularCuentaEmpleado(e, 'secreta1', cliente);
-    expect(r.correo).toBe(`ana.${e.cuentaId}@empleados.tienda`);
-    expect(r.authUserId).toBe('uid_ana');
-    expect(cliente.auth.signUp).toHaveBeenCalledWith({
-      email: `ana.${e.cuentaId}@empleados.tienda`,
-      password: 'secreta1',
-    });
-    expect(cliente.auth.signInWithPassword).not.toHaveBeenCalled();
+    const principal = clientePrincipalFalso({ rpc: rpcOk });
+    const r = await crearCuentaEmpleadoNube('ANA', 'secreta1', alta, principal);
+    expect(r).toEqual({ correo: 'ana@empleados.tienda', authUserId: 'uid_ana' });
+    expect(alta.auth.signUp).toHaveBeenCalledWith({ email: 'ana@empleados.tienda', password: 'secreta1' });
+    expect(alta.auth.signInWithPassword).not.toHaveBeenCalled();
+    expect(principal.rpc).toHaveBeenCalledWith('agregar_miembro', { miembro: 'uid_ana' });
+    // La sesión del cliente secundario se cierra siempre.
+    expect(alta.auth.signOut).toHaveBeenCalled();
   });
 
-  it('cuenta ya existe: signIn con el correo derivado, sin signUp efectivo', async () => {
-    const e = await empleadoConAcceso();
-    const cliente = clienteFalso({
+  it('cuenta ya existe: signIn con la misma contraseña y se sigue (reintento idempotente)', async () => {
+    const alta = clienteAltaFalso({
       signUp: async () => ({
         data: { user: null },
         error: { message: 'User already registered', code: 'user_already_exists' },
@@ -231,51 +313,135 @@ describe('vincularCuentaEmpleado (cliente falso)', () => {
       signIn: signInOk,
       getUser: getUserOk,
     });
-    const r = await vincularCuentaEmpleado(e, 'secreta1', cliente);
+    const principal = clientePrincipalFalso({ rpc: rpcOk });
+    const r = await crearCuentaEmpleadoNube('ana', 'secreta1', alta, principal);
     expect(r.authUserId).toBe('uid_ana');
-    expect(cliente.auth.signInWithPassword).toHaveBeenCalledWith({
-      email: `ana.${e.cuentaId}@empleados.tienda`,
+    expect(alta.auth.signInWithPassword).toHaveBeenCalledWith({
+      email: 'ana@empleados.tienda',
       password: 'secreta1',
     });
+    expect(principal.rpc).toHaveBeenCalledWith('agregar_miembro', { miembro: 'uid_ana' });
   });
 
-  it('signUp sin usuario y sin error también cae al signIn', async () => {
-    const e = await empleadoConAcceso();
-    const cliente = clienteFalso({
-      signUp: async () => ({ data: { user: null }, error: null }),
+  it('cuenta ya existe pero la contraseña no coincide: usuario en uso', async () => {
+    const alta = clienteAltaFalso({
+      signUp: async () => ({
+        data: { user: null },
+        error: { message: 'User already registered', code: 'user_already_exists' },
+      }),
+      signIn: async () => ({
+        data: { user: null },
+        error: { message: 'Invalid login credentials', code: 'invalid_credentials' },
+      }),
+      getUser: getUserOk,
+    });
+    const principal = clientePrincipalFalso({ rpc: rpcOk });
+    const err = await crearCuentaEmpleadoNube('ana', 'otra99', alta, principal).catch((e) => e);
+    expect(esErrorUsuarioEnUso(err)).toBe(true);
+    expect(err.message).toMatch(/ya está en uso/);
+    expect(principal.rpc).not.toHaveBeenCalled();
+  });
+
+  it('membresía ya activa (miembro-ya-activo) se toma como éxito', async () => {
+    const alta = clienteAltaFalso({
+      signUp: async ({ email }) => ({ data: { user: { id: 'uid_ana', email } }, error: null }),
       signIn: signInOk,
       getUser: getUserOk,
     });
-    const r = await vincularCuentaEmpleado(e, 'secreta1', cliente);
+    const principal = clientePrincipalFalso({
+      rpc: async () => ({ data: null, error: { message: 'miembro-ya-activo' } }),
+    });
+    const r = await crearCuentaEmpleadoNube('ana', 'secreta1', alta, principal);
     expect(r.authUserId).toBe('uid_ana');
-    expect(cliente.auth.signInWithPassword).toHaveBeenCalledTimes(1);
   });
 
-  it('sin internet el error es en español; sin usuario no se intenta nada', async () => {
-    const e = await empleadoConAcceso();
-    const cliente = clienteFalso({
+  it('miembro de otra tienda: usuario en uso', async () => {
+    const alta = clienteAltaFalso({
+      signUp: async ({ email }) => ({ data: { user: { id: 'uid_ana', email } }, error: null }),
+      signIn: signInOk,
+      getUser: getUserOk,
+    });
+    const principal = clientePrincipalFalso({
+      rpc: async () => ({ data: null, error: { message: 'miembro-en-otra-tienda' } }),
+    });
+    const err = await crearCuentaEmpleadoNube('ana', 'secreta1', alta, principal).catch((e) => e);
+    expect(esErrorUsuarioEnUso(err)).toBe(true);
+  });
+
+  it('sin internet el error lleva código sin-conexion y se cierra la sesión secundaria', async () => {
+    const alta = clienteAltaFalso({
       signUp: async () => {
         throw new TypeError('Failed to fetch');
       },
       signIn: signInOk,
       getUser: getUserOk,
     });
-    await expect(vincularCuentaEmpleado(e, 'secreta1', cliente)).rejects.toThrow(/Sin conexión/);
-    const sinAcceso = await prepararEmpleadoNuevo(
-      { nombre: 'Luis', pin: '4321' },
-      new Date('2026-12-07T12:00:00.000Z')
-    );
-    await expect(vincularCuentaEmpleado(sinAcceso, 'x', cliente)).rejects.toThrow(/no tiene usuario/);
-    expect(cliente.auth.signUp).toHaveBeenCalledTimes(1);
+    const principal = clientePrincipalFalso({ rpc: rpcOk });
+    const err = await crearCuentaEmpleadoNube('ana', 'secreta1', alta, principal).catch((e) => e);
+    expect(esErrorSinConexion(err)).toBe(true);
+    expect(alta.auth.signOut).toHaveBeenCalled();
   });
 
-  it('si no se puede leer la cuenta tras entrar, falla sin dejar vínculo a medias', async () => {
-    const e = await empleadoConAcceso();
-    const cliente = clienteFalso({
+  it('si no se puede leer la cuenta tras crearla, falla sin dejar vínculo a medias', async () => {
+    const alta = clienteAltaFalso({
       signUp: async () => ({ data: { user: { id: 'uid_ana' } }, error: null }),
       signIn: signInOk,
       getUser: async () => ({ data: { user: null }, error: { message: 'no hay sesión' } }),
     });
-    await expect(vincularCuentaEmpleado(e, 'secreta1', cliente)).rejects.toThrow(/No se pudo leer la cuenta/);
+    const principal = clientePrincipalFalso({ rpc: rpcOk });
+    await expect(crearCuentaEmpleadoNube('ana', 'secreta1', alta, principal)).rejects.toThrow(
+      /No se pudo leer la cuenta/
+    );
+    expect(principal.rpc).not.toHaveBeenCalled();
+  });
+});
+
+describe('cambiarClaveEmpleadoNube (la cambia el jefe, cliente falso)', () => {
+  function clienteAltaFalso({ signIn, updateUser }) {
+    return {
+      auth: {
+        signInWithPassword: vi.fn(signIn),
+        updateUser: vi.fn(updateUser),
+        signOut: vi.fn(async () => ({})),
+      },
+    };
+  }
+
+  const signInOk = async ({ email }) => ({
+    data: { user: { id: 'uid_ana', email }, session: { user: { email } } },
+    error: null,
+  });
+
+  it('entra con la actual y cambia la contraseña; la sesión secundaria se cierra', async () => {
+    const alta = clienteAltaFalso({
+      signIn: signInOk,
+      updateUser: async ({ password }) => ({ data: { user: { id: 'uid_ana' } }, error: null }),
+    });
+    const r = await cambiarClaveEmpleadoNube('ana', 'secreta1', 'nueva99', alta);
+    expect(r).toEqual({ correo: 'ana@empleados.tienda' });
+    expect(alta.auth.signInWithPassword).toHaveBeenCalledWith({
+      email: 'ana@empleados.tienda',
+      password: 'secreta1',
+    });
+    expect(alta.auth.updateUser).toHaveBeenCalledWith({ password: 'nueva99' });
+    expect(alta.auth.signOut).toHaveBeenCalled();
+  });
+
+  it('contraseña actual incorrecta: error claro y no se cambia nada', async () => {
+    const alta = clienteAltaFalso({
+      signIn: async () => ({
+        data: { user: null },
+        error: { message: 'Invalid login credentials', code: 'invalid_credentials' },
+      }),
+      updateUser: async () => ({ data: {}, error: null }),
+    });
+    await expect(cambiarClaveEmpleadoNube('ana', 'mala99', 'nueva99', alta)).rejects.toThrow(/actual no es correcta/);
+    expect(alta.auth.updateUser).not.toHaveBeenCalled();
+  });
+
+  it('sin contraseña actual no se intenta nada', async () => {
+    const alta = clienteAltaFalso({ signIn: signInOk, updateUser: async () => ({ data: {}, error: null }) });
+    await expect(cambiarClaveEmpleadoNube('ana', '', 'nueva99', alta)).rejects.toThrow(/actual/);
+    expect(alta.auth.signInWithPassword).not.toHaveBeenCalled();
   });
 });

@@ -24,6 +24,12 @@
  * en la invitación local) quedó ELIMINADO: la invitación ya no lleva
  * correo ni clave.
  *
+ * LOGIN DIRECTO (rediseño 2026-12-07, ver ADR-0013): la cuenta de Auth
+ * del empleado la crea EL JEFE (`crearCuentaNube`, con cliente
+ * secundario + `agregar_miembro`), al crear al empleado o después
+ * desde Equipo. El empleado entra directo con usuario + contraseña en
+ * su teléfono, sin WiFi previo. El usuario es globalmente único.
+ *
  * La llamada al servidor para cortar la membresía (`revocar_miembro` en
  * `miembros_tienda`, Lote A3) NO se hace aquí: este lote pone
  * `activo: false` en la fila local de `miembros` y la revocación viaja
@@ -54,6 +60,10 @@ import {
   validarUsuarioEmpleado,
 } from '../services/empleados';
 import { crearCargaPerezosa } from './cargaPerezosa';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { conTimeout, supabase } from '../sync/nube';
+import { TIMEOUT_ENTRAR_NUBE_MS, cambiarClaveEmpleadoNube, crearCuentaEmpleadoNube } from '../services/sesionEmpleado';
+import { Log } from '../services/logger';
 
 /** Clave local de las invitaciones (solo este teléfono, ver cabecera). */
 const CLAVE_INVITACIONES = 'tp-equipo-invitaciones';
@@ -213,6 +223,76 @@ export const useEquipoStore = defineStore('equipo', () => {
   }
 
   /**
+   * Crea la cuenta de Auth de un empleado en la nube (LOGIN DIRECTO,
+   * rediseño 2026-12-07, ver ADR-0013): el jefe crea la cuenta con el
+   * usuario y la contraseña del empleado y la une a SU tienda
+   * (`agregar_miembro`, activa desde el primer momento: sin solicitud
+   * ni aprobación). La vista lo llama al crear al empleado (si el jefe
+   * tiene sesión de nube) y el botón «Crear cuenta en la nube» de la
+   * fila lo llama después (empleado creado sin internet, o migrado del
+   * esquema viejo). Devuelve el correo y el id de la cuenta.
+   *
+   * Migración (esquema viejo `<usuario>.<cuentaId>@empleados.tienda`):
+   * si la membresía local trae OTRA cuenta, se revoca en el servidor
+   * para que la cuenta vieja no siga entrando. Si la revocación falla,
+   * no se toca la fila local: el jefe reintenta y la creación se
+   * recupera sola (la cuenta nueva ya existe y su membresía ya está
+   * activa). Sin red, el error lleva código `sin-conexion`: quien
+   * llama crea el empleado solo en local y queda pendiente.
+   * Los `clientes` opcionales son solo para las pruebas.
+   */
+  async function crearCuentaNube(
+    empleadoId: string,
+    clave: string,
+    clientes?: { clienteAlta?: SupabaseClient; clientePrincipal?: SupabaseClient }
+  ): Promise<{ correo: string; authUserId: string }> {
+    const empleado = empleadoPorId(empleadoId);
+    if (!empleado) throw new Error('Ese empleado no existe');
+    if (!empleado.activo) throw new Error('No se puede crear la cuenta de un empleado revocado: créalo de nuevo');
+    if (!empleado.usuario) throw new Error('Este empleado no tiene usuario: añade el acceso primero');
+    const claveOk = validarClaveEmpleado(clave ?? '');
+    if (!claveOk.ok) throw new Error(claveOk.error);
+    const resultado = await crearCuentaEmpleadoNube(
+      empleado.usuario,
+      clave,
+      clientes?.clienteAlta,
+      clientes?.clientePrincipal
+    );
+    const miembroViejo = miembroDeEmpleado(empleadoId);
+    if (miembroViejo?.authUserId && miembroViejo.authUserId !== resultado.authUserId) {
+      const principal = clientes?.clientePrincipal ?? (await supabase());
+      let rRevocar: Awaited<ReturnType<SupabaseClient['rpc']>>;
+      try {
+        rRevocar = await conTimeout(
+          principal.rpc('revocar_miembro', { miembro: miembroViejo.authUserId }),
+          TIMEOUT_ENTRAR_NUBE_MS,
+          'equipo: revocar cuenta vieja del empleado'
+        );
+      } catch (e) {
+        // El RPC solo tira por red: reintentar vale (la cuenta nueva ya
+        // existe y su membresía ya está activa).
+        Log.warn('equipo: no se pudo revocar la cuenta vieja del empleado', e);
+        throw new Error('Se creó la cuenta nueva pero no se pudo revocar la anterior: inténtalo de nuevo.');
+      }
+      if (rRevocar.error) {
+        Log.warn('equipo: no se pudo revocar la cuenta vieja del empleado', rRevocar.error.message);
+        throw new Error('Se creó la cuenta nueva pero no se pudo revocar la anterior: inténtalo de nuevo.');
+      }
+    }
+    const miembro: Miembro = {
+      id: miembroViejo?.id ?? genId('mie'),
+      empleadoId,
+      authUserId: resultado.authUserId,
+      rol: 'empleado',
+      activo: true,
+      fechaAlta: new Date().toISOString(),
+    };
+    await db.miembros.put(miembro);
+    await cargarTodo();
+    return resultado;
+  }
+
+  /**
    * Revoca un empleado: `activo: false` + fecha de revocación, y su
    * membresía local también queda inactiva (espejo de `revocar_miembro`
    * en el servidor; el corte en el servidor al sincronizar es del
@@ -265,12 +345,32 @@ export const useEquipoStore = defineStore('equipo', () => {
   /**
    * Cambia la contraseña de un empleado (D9 nuevo): misma fila, solo
    * cambia el hash. El usuario y el correo derivado no cambian, así
-   * que la cuenta de Auth sigue siendo la misma. Devuelve el empleado
-   * actualizado.
+   * que la cuenta de Auth sigue siendo la misma. Rediseño login
+   * directo 2026-12-07: si el empleado YA tiene cuenta en la nube,
+   * la contraseña de la nube se cambia PRIMERO (con la actual: para
+   * cambiar la contraseña de otra cuenta hay que entrar en ella); si
+   * la nube falla, el hash local no se toca (las dos quedan como
+   * estaban). Sin cuenta en la nube, solo cambia el hash local y la
+   * cuenta se creará después con la contraseña nueva. Devuelve el
+   * empleado actualizado. Los `clientes` opcionales son solo para las
+   * pruebas.
    */
-  async function cambiarClave(id: string, claveNueva: string): Promise<Empleado> {
+  async function cambiarClave(
+    id: string,
+    claveNueva: string,
+    claveActual?: string,
+    clientes?: { clienteAlta?: SupabaseClient }
+  ): Promise<Empleado> {
     const empleado = empleadoPorId(id);
     if (!empleado) throw new Error('Ese empleado no existe');
+    if (!empleado.usuario) throw new Error('Este empleado no tiene usuario: añade el acceso primero');
+    const claveOk = validarClaveEmpleado(claveNueva ?? '');
+    if (!claveOk.ok) throw new Error(claveOk.error);
+    const miembro = miembroDeEmpleado(id);
+    if (miembro?.authUserId) {
+      // Con cuenta en la nube, la actual es obligatoria.
+      await cambiarClaveEmpleadoNube(empleado.usuario, claveActual ?? '', claveNueva, clientes?.clienteAlta);
+    }
     const actualizado = await cambiarClaveEmpleado(empleado, claveNueva);
     await db.empleados.put(actualizado);
     await cargarTodo();
@@ -343,28 +443,6 @@ export const useEquipoStore = defineStore('equipo', () => {
     await cargarTodo();
   }
 
-  /**
-   * Registra una solicitud de unirse (la recibe el Lote A5 al enlazar,
-   * por nube o por red local; aquí solo se guarda): crea la fila en
-   * `miembros` con `activo: false` y la cuenta del empleado, si la trae.
-   * Si ya hay una membresía para ese empleado, no se duplica.
-   */
-  async function registrarSolicitud(empleadoId: string, authUserId: string | null): Promise<Miembro> {
-    const existente = miembroDeEmpleado(empleadoId);
-    if (existente) return existente;
-    const miembro: Miembro = {
-      id: genId('mie'),
-      empleadoId,
-      authUserId,
-      rol: 'empleado',
-      activo: false,
-      fechaAlta: new Date().toISOString(),
-    };
-    await db.miembros.put(miembro);
-    await cargarTodo();
-    return miembro;
-  }
-
   return {
     empleados,
     dispositivos,
@@ -383,6 +461,7 @@ export const useEquipoStore = defineStore('equipo', () => {
     revocacionPendienteDe,
     textoInvitacionDe,
     crearEmpleado,
+    crearCuentaNube,
     revocarEmpleado,
     cambiarPin,
     cambiarClave,
@@ -390,6 +469,5 @@ export const useEquipoStore = defineStore('equipo', () => {
     regenerarCodigoInvitacion,
     aprobarSolicitud,
     rechazarSolicitud,
-    registrarSolicitud,
   };
 });
