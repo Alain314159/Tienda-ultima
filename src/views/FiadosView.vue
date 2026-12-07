@@ -233,6 +233,7 @@ import { mensajeErrorClaro } from '../utils/errorClaro';
 const ui = useUIStore();
 const fiadosStore = useFiadosStore();
 const clientesStore = useClientesStore();
+const configStore = useConfigStore();
 const { compartirPorWhatsApp } = useCompartir();
 const recibo = useRecibo();
 

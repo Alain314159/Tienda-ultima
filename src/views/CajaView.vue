@@ -570,6 +570,9 @@ const configStore = useConfigStore();
 const ui = useUIStore();
 const capitalStore = useCapitalStore();
 const cajaStore = useCajaStore();
+
+// Color de texto atenuado para los iconos (claro/oscuro).
+const mutColor = computed(() => (configStore.tema === 'dark' ? '#94a3b8' : '#6b7280'));
 const cierresStore = useCierresStore();
 const ventasStore = useVentasStore();
 const turnosStore = useTurnosStore();

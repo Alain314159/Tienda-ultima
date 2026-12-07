@@ -288,6 +288,9 @@ import { toastMsg } from '../utils/toast';
 const router = useRouter();
 const configStore = useConfigStore();
 const productosStore = useProductosStore();
+
+// Color de texto atenuado para los iconos (claro/oscuro).
+const mutColor = computed(() => (configStore.tema === 'dark' ? '#94a3b8' : '#6b7280'));
 const lotesStore = useLotesStore();
 const ventasStore = useVentasStore();
 const cajaStore = useCajaStore();

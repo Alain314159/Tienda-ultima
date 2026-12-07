@@ -195,6 +195,7 @@ import { mensajeErrorClaro } from '../utils/errorClaro';
 
 const clientesStore = useClientesStore();
 const fiadosStore = useFiadosStore();
+const configStore = useConfigStore();
 const { compartirPorWhatsApp } = useCompartir();
 const route = useRoute();
 const router = useRouter();
