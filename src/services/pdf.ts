@@ -5,7 +5,13 @@
  */
 import { n } from '../utils/numero';
 import { fmt, fmtCant, fmtFH } from '../utils/formato';
-import { detallePago, etiquetaMetodoPagoRecibo, type DatosRecibo } from '../utils/recibo';
+import {
+  detallePago,
+  etiquetaMetodoPagoRecibo,
+  esReciboAbono,
+  type DatosRecibo,
+  type DatosReciboAbono,
+} from '../utils/recibo';
 import { metodoPagoDeVenta, type ResultadoCuadre, type Socio } from '../types';
 import { esNativo } from './platform';
 import { Filesystem, Directory } from '@capacitor/filesystem';
@@ -294,6 +300,9 @@ export async function generarPDFCuadre(r: ResultadoCuadre, ctx: ContextoPDF): Pr
  *   ('Documentos/recibo-….pdf') o null en web (descarga del navegador)
  */
 export async function generarPDFRecibo(d: DatosRecibo): Promise<string | null> {
+  // Recibo de abono (falta #8 del segundo informe de mercado): otro
+  // documento, sin productos ni método de pago.
+  if (esReciboAbono(d)) return generarPDFReciboAbono(d);
   const { jsPDF } = await import('jspdf');
   const { default: autoTable } = await import('jspdf-autotable');
 
@@ -362,6 +371,75 @@ export async function generarPDFRecibo(d: DatosRecibo): Promise<string | null> {
   const nombre = isNaN(sello.getTime())
     ? 'recibo.pdf'
     : 'recibo-' + sello.toISOString().slice(0, 16).replace(/[-:T]/g, '') + '.pdf';
+  if (esNativo()) {
+    const dataUri = doc.output('datauristring');
+    await Filesystem.writeFile({
+      path: nombre,
+      data: String(dataUri).split(',')[1],
+      directory: Directory.Documents,
+      recursive: true,
+    });
+    return 'Documentos/' + nombre;
+  }
+  doc.save(nombre);
+  return null;
+}
+
+/**
+ * PDF del recibo de ABONO (falta #8 del segundo informe de mercado).
+ * Mismo patrón que generarPDFRecibo (jsPDF + autoTable, carga perezosa;
+ * en nativo va a Documentos/, en web descarga): quién pagó, cuánto,
+ * cuánto queda por pagar y la fecha.
+ */
+export async function generarPDFReciboAbono(d: DatosReciboAbono): Promise<string | null> {
+  const { jsPDF } = await import('jspdf');
+  const { default: autoTable } = await import('jspdf-autotable');
+
+  const doc = new jsPDF();
+  const PW = doc.internal.pageSize.getWidth();
+  const PH = doc.internal.pageSize.getHeight();
+  const a = d.abono;
+
+  // ============ PORTADA ============
+  doc.setFillColor(33, 150, 243);
+  doc.rect(0, 0, PW, 30, 'F');
+  doc.setTextColor(255, 255, 255);
+  doc.setFontSize(20);
+  doc.setFont('helvetica', 'bold');
+  doc.text(d.nombreTienda || 'Tienda Pro', 14, 14);
+  doc.setFontSize(10);
+  doc.setFont('helvetica', 'normal');
+  doc.text('Recibo de abono', 14, 21);
+  doc.setFontSize(8);
+  doc.text('Fecha: ' + fmtFH(a.fecha), 14, 27);
+
+  // ============ DETALLE ============
+  const filas: string[][] = [
+    ['Cliente', a.cliente],
+    ['Venta del', fmtFH(a.fechaVenta)],
+    ['Abono', fmt(a.monto)],
+    ['Total del fiado', fmt(a.totalFiado)],
+    ['Abonado', fmt(a.abonadoTotal)],
+    ['Queda por pagar', fmt(a.saldoRestante)],
+  ];
+  if ((a.nota || '').trim()) filas.push(['Nota', a.nota!.trim()]);
+
+  autoTable(doc, {
+    startY: 38,
+    body: filas,
+    theme: 'plain',
+    styles: { fontSize: 11, cellPadding: 2 },
+    columnStyles: { 0: { cellWidth: 60, fontStyle: 'bold' }, 1: { cellWidth: 120, halign: 'right' } },
+  });
+
+  doc.setFontSize(10);
+  doc.setTextColor(30, 41, 59);
+  doc.text(a.saldoRestante > 0.01 ? '¡Gracias por su pago!' : '¡Fiado pagado, gracias!', 14, PH - 14);
+
+  const sello = new Date(a.fecha);
+  const nombre = isNaN(sello.getTime())
+    ? 'recibo-abono.pdf'
+    : 'recibo-abono-' + sello.toISOString().slice(0, 16).replace(/[-:T]/g, '') + '.pdf';
   if (esNativo()) {
     const dataUri = doc.output('datauristring');
     await Filesystem.writeFile({

@@ -61,11 +61,20 @@
           <div v-if="f.abonos.length" class="det">
             Último abono: {{ fmtFH(f.abonos[f.abonos.length - 1].fecha) }} ·
             {{ fmt(f.abonos[f.abonos.length - 1].monto) }}
+            <button class="link-btn" @click="verReciboUltimoAbono(f)">Recibo</button>
           </div>
         </div>
         <div style="display: flex; flex-direction: column; gap: 0.4rem">
           <button class="link-btn" @click="abrirAbono(f)">Abonar</button>
           <button class="link-btn" @click="saldar(f)">Saldar</button>
+          <button
+            class="link-btn"
+            :disabled="!telefonoDe(f)"
+            :title="telefonoDe(f) ? 'Recordar por WhatsApp' : 'Añade el teléfono en la ficha del cliente'"
+            @click="recordarPorWhatsApp(f)"
+          >
+            Recordar por WhatsApp
+          </button>
         </div>
       </div>
     </div>
@@ -102,11 +111,20 @@
           <div v-if="f.abonos.length" class="det">
             Último abono: {{ fmtFH(f.abonos[f.abonos.length - 1].fecha) }} ·
             {{ fmt(f.abonos[f.abonos.length - 1].monto) }}
+            <button class="link-btn" @click="verReciboUltimoAbono(f)">Recibo</button>
           </div>
         </div>
         <div style="display: flex; flex-direction: column; gap: 0.4rem">
           <button class="link-btn" @click="abrirAbono(f)">Abonar</button>
           <button class="link-btn" @click="saldar(f)">Saldar</button>
+          <button
+            class="link-btn"
+            :disabled="!telefonoDe(f)"
+            :title="telefonoDe(f) ? 'Recordar por WhatsApp' : 'Añade el teléfono en la ficha del cliente'"
+            @click="recordarPorWhatsApp(f)"
+          >
+            Recordar por WhatsApp
+          </button>
         </div>
       </div>
     </div>
@@ -135,6 +153,7 @@
           </div>
           <div v-if="f.abonos.length" class="det">
             {{ f.abonos.length }} abono(s) · Último {{ fmtFH(f.abonos[f.abonos.length - 1].fecha) }}
+            <button class="link-btn" @click="verReciboUltimoAbono(f)">Recibo</button>
           </div>
         </div>
         <span class="badge ok">PAGADO</span>
@@ -199,10 +218,14 @@
 import { ref, computed, onMounted } from 'vue';
 import { n } from '../utils/numero';
 import { fmt, fmtFH } from '../utils/formato';
+import { generarTextoRecordatorioFiado } from '../utils/whatsapp';
 import type { Fiado } from '../types';
-import { useFiadosStore, saldoPendienteDe, esFiadoVencido } from '../stores/useFiadosStore';
+import { useFiadosStore, saldoPendienteDe, esFiadoVencido, ultimoAbonoDe } from '../stores/useFiadosStore';
+import { useClientesStore } from '../stores/useClientesStore';
 import { useConfigStore } from '../stores/useConfigStore';
 import { useUIStore } from '../stores/useUIStore';
+import { useCompartir } from '../composables/useCompartir';
+import { useRecibo } from '../composables/useRecibo';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
 import { mensajeErrorClaro } from '../utils/errorClaro';
@@ -210,12 +233,17 @@ import { mensajeErrorClaro } from '../utils/errorClaro';
 const configStore = useConfigStore();
 const ui = useUIStore();
 const fiadosStore = useFiadosStore();
+const clientesStore = useClientesStore();
+const { compartirPorWhatsApp } = useCompartir();
+const recibo = useRecibo();
 
 const sec = 'fiados';
 // Carga perezosa (4.8): `fiados` no se carga al arrancar; la vista la
-// asegura al entrar.
+// asegura al entrar. Los clientes también (el teléfono del recordatorio
+// de WhatsApp sale de la ficha del cliente).
 onMounted(() => {
   void fiadosStore.asegurarFiados();
+  void clientesStore.asegurarClientes();
 });
 const mutColor = computed(() => (configStore.tema === 'dark' ? '#94a3b8' : '#6b7280'));
 
@@ -276,6 +304,10 @@ async function confirmarAbono() {
         ? 'Fiado pagado: ' + f.cliente + ' ya no debe nada'
         : 'Abono registrado: ' + fmt(monto) + ' — quedan ' + fmt(saldoPendienteDe(actualizado))
     );
+    // Recibo de abono (#8): con el ajuste de recibo activado se ofrece
+    // el comprobante del abono recién registrado.
+    const abono = ultimoAbonoDe(actualizado);
+    if (abono) recibo.ofrecerReciboAbono(actualizado, abono);
   } catch (e) {
     toastMsg(mensajeErrorClaro(e), TOAST.BAD);
   } finally {
@@ -290,12 +322,58 @@ function saldar(f: Fiado) {
     msg: `¿Registrar el pago completo de ${f.cliente} (${fmt(saldoPendienteDe(f))})? El fiado quedará pagado y el dinero entrará a caja.`,
     onOk: async () => {
       try {
-        await fiadosStore.saldarFiado(f.id);
+        const actualizado = await fiadosStore.saldarFiado(f.id);
         toastMsg('Fiado pagado: ' + f.cliente + ' ya no debe nada');
+        // Saldar es un abono por el saldo completo: también deja su
+        // recibo de abono (mismo ajuste que el abono parcial).
+        const abono = ultimoAbonoDe(actualizado);
+        if (abono) recibo.ofrecerReciboAbono(actualizado, abono);
       } catch (e) {
         toastMsg(mensajeErrorClaro(e), TOAST.BAD);
       }
     },
   });
+}
+
+// ===== RECORDATORIO POR WHATSAPP (#2) =====
+
+/** Teléfono del cliente del fiado (de su ficha; '' si no lo tiene). */
+function telefonoDe(f: Fiado): string {
+  if (!f.clienteId) return '';
+  return clientesStore.clientePorId(f.clienteId)?.telefono || '';
+}
+
+/**
+ * Recordar por WhatsApp: abre el compartir con el mensaje ya escrito
+ * (nombre, lo que debe, desde cuándo y el vencimiento). NADA de envío
+ * automático: el jefe ve el mensaje y lo envía. Sin teléfono el botón
+ * está desactivado; si llega aquí sin teléfono, se pide añadirlo.
+ */
+async function recordarPorWhatsApp(f: Fiado) {
+  const telefono = telefonoDe(f);
+  if (!telefono) {
+    toastMsg('Añade el teléfono en la ficha del cliente para recordarle por WhatsApp', TOAST.WARN);
+    return;
+  }
+  const texto = generarTextoRecordatorioFiado({
+    nombreTienda: configStore.cfg.nombre || 'Tienda Pro',
+    cliente: f.cliente,
+    saldo: saldoPendienteDe(f),
+    fechaVenta: f.fechaVenta,
+    fechaVencimiento: f.fechaVencimiento,
+  });
+  await compartirPorWhatsApp(texto, telefono);
+}
+
+// ===== RECIBO DE ABONO (#8) =====
+
+/** Muestra el recibo del último abono de un fiado. */
+function verReciboUltimoAbono(f: Fiado) {
+  const abono = ultimoAbonoDe(f);
+  if (!abono) {
+    toastMsg('Este fiado aún no tiene abonos', TOAST.WARN);
+    return;
+  }
+  recibo.mostrarReciboAbono(f, abono);
 }
 </script>

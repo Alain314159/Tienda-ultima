@@ -8,12 +8,13 @@
  * comparte y se guarda en PDF.
  */
 import { n, m } from './numero';
-import { fmt, fmtCant, fmtFH } from './formato';
+import { fmt, fmtCant, fmtFecha, fmtFH } from './formato';
 import type { Venta, MetodoPagoVenta } from '../types';
 import { metodoPagoDeVenta } from '../types';
 
 /** Datos que necesita un recibo: la venta tal como quedó guardada. */
-export interface DatosRecibo {
+export interface DatosReciboVenta {
+  /** Venta: solo en el recibo de venta (el de abono no lleva venta). */
   venta: Venta;
   nombreTienda: string;
   /**
@@ -24,6 +25,49 @@ export interface DatosRecibo {
   recibido?: number;
   /** Cliente del fiado (solo cuando el método es fiado). */
   cliente?: string;
+}
+
+/**
+ * Datos que necesita un recibo de ABONO (falta #8 del segundo informe
+ * de mercado): quién pagó, cuánto, cuánto queda por pagar y la fecha.
+ * El abono ya quedó guardado en el fiado: aquí solo se lee, no se
+ * inventa nada.
+ */
+export interface DatosAbonoRecibo {
+  cliente: string;
+  /** Monto de este abono. */
+  monto: number;
+  /** Saldo pendiente del fiado DESPUÉS de este abono. */
+  saldoRestante: number;
+  /** Fecha del abono (ISO). */
+  fecha: string;
+  /** Total del fiado (la venta que lo originó). */
+  totalFiado: number;
+  /** Abonado acumulado del fiado DESPUÉS de este abono. */
+  abonadoTotal: number;
+  /** Fecha de la venta que originó el fiado (ISO). */
+  fechaVenta: string;
+  /** Nota del abono, si la tiene. */
+  nota?: string;
+}
+
+/** Recibo de abono: sin venta, solo el abono y el nombre de la tienda. */
+export interface DatosReciboAbono {
+  tipo: 'abono';
+  nombreTienda: string;
+  abono: DatosAbonoRecibo;
+}
+
+/**
+ * Datos de un recibo: de venta o de abono. El `tipo` distingue: el
+ * recibo de venta lleva `venta`; el de abono lleva `abono`. Los
+ * recibos viejos (sin `tipo`, siempre de venta) siguen funcionando.
+ */
+export type DatosRecibo = DatosReciboVenta | DatosReciboAbono;
+
+/** ¿Este recibo es de un abono? (discriminador del union). */
+export function esReciboAbono(d: DatosRecibo): d is DatosReciboAbono {
+  return (d as DatosReciboAbono).tipo === 'abono';
 }
 
 const ETIQUETAS_METODO_PAGO: Record<MetodoPagoVenta, string> = {
@@ -43,7 +87,7 @@ export function etiquetaMetodoPagoRecibo(metodo?: MetodoPagoVenta | string): str
  * `recibido` 0 o ausente = pago exacto: no hay vuelto ni falta.
  * Fuera del efectivo no hay dinero contado: todo en 0.
  */
-export function detallePago(d: DatosRecibo): { recibido: number; vuelto: number; falta: number } {
+export function detallePago(d: DatosReciboVenta): { recibido: number; vuelto: number; falta: number } {
   const recibido = metodoPagoDeVenta(d.venta) === 'efectivo' ? n(d.recibido) : 0;
   // Sin monto recibido (0 o ausente) el cobro fue exacto: no hay vuelto
   // ni falta que mostrar. Un 0 NO es «el cliente no pagó nada».
@@ -58,7 +102,8 @@ export function detallePago(d: DatosRecibo): { recibido: number; vuelto: number;
 
 /**
  * Texto del recibo, listo para WhatsApp (mismo estilo que la lista de
- * precios: *negritas* y _cursiva_). Ejemplo:
+ * precios: *negritas* y _cursiva_). Despacha al texto de abono cuando
+ * el recibo es de un abono. Ejemplo (venta):
  *
  * 🧾 *TIENDA PRO*
  * _Recibo · 06/12/26 21:24_
@@ -74,6 +119,7 @@ export function detallePago(d: DatosRecibo): { recibido: number; vuelto: number;
  * ¡Gracias por su compra!
  */
 export function generarTextoRecibo(d: DatosRecibo): string {
+  if (esReciboAbono(d)) return generarTextoReciboAbono(d.abono, d.nombreTienda);
   const nombre = (d.nombreTienda || 'Tienda Pro').trim() || 'Tienda Pro';
   const fecha = fmtFH(d.venta.fecha);
   const metodo = metodoPagoDeVenta(d.venta);
@@ -108,5 +154,42 @@ export function generarTextoRecibo(d: DatosRecibo): string {
   lineas.push('');
   lineas.push('¡Gracias por su compra!');
 
+  return lineas.join('\n');
+}
+
+/**
+ * Texto del recibo de ABONO (falta #8 del segundo informe de mercado),
+ * listo para WhatsApp: quién pagó, cuánto, cuánto queda por pagar y la
+ * fecha. Ejemplo:
+ *
+ * 🧾 *TIENDA PRO*
+ * _Recibo de abono · 07/12/26 10:30_
+ *
+ * Cliente: María
+ * Venta del: 02/12/26
+ * Abono: $500.00
+ * Total del fiado: $2,000.00
+ * Abonado: $1,500.00
+ * Queda por pagar: $500.00
+ *
+ * ¡Gracias por su pago!
+ */
+export function generarTextoReciboAbono(a: DatosAbonoRecibo, nombreTienda: string): string {
+  const nombre = (nombreTienda || 'Tienda Pro').trim() || 'Tienda Pro';
+  const fecha = fmtFH(a.fecha);
+  const lineas: string[] = [];
+  lineas.push('🧾 *' + nombre.toUpperCase() + '*');
+  lineas.push('_Recibo de abono' + (fecha ? ' · ' + fecha : '') + '_');
+  lineas.push('');
+  lineas.push('Cliente: ' + (a.cliente || '').trim());
+  const fechaVenta = fmtFecha(a.fechaVenta);
+  if (fechaVenta) lineas.push('Venta del: ' + fechaVenta);
+  lineas.push('Abono: ' + fmt(a.monto));
+  lineas.push('Total del fiado: ' + fmt(a.totalFiado));
+  lineas.push('Abonado: ' + fmt(a.abonadoTotal));
+  lineas.push('Queda por pagar: ' + fmt(a.saldoRestante));
+  if ((a.nota || '').trim()) lineas.push('Nota: ' + a.nota!.trim());
+  lineas.push('');
+  lineas.push(a.saldoRestante > 0.01 ? '¡Gracias por su pago!' : '¡Fiado pagado, gracias!');
   return lineas.join('\n');
 }
