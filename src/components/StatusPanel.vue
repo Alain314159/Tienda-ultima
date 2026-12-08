@@ -152,7 +152,21 @@
             Actividad en GitHub
           </div>
 
-          <div v-if="ghError" class="info-box" style="background: rgb(239 68 68 / 10%); border-color: var(--bad)">
+          <!-- R5 P5 (revisión final): sin token no hay sección muerta:
+               el panel lo detecta y lo dice, en vez de un error rojo y
+               un botón que no hace nada. El token es una variable de
+               compilación (Vite lo incrusta al construir); las
+               compilaciones del APK y de la demo web no lo incluyen,
+               así que ahí esta sección siempre está deshabilitada.
+               Sin token no se pide nada a api.github.com. -->
+          <div v-if="!ghDisponible" class="info-box" style="margin-bottom: 0.6rem">
+            <div style="font-size: 0.75rem; color: var(--mut)">
+              La actividad de GitHub no está disponible en esta compilación: no se configuró token de GitHub al compilar
+              la app. Las actualizaciones de la app no dependen de esto.
+            </div>
+          </div>
+
+          <div v-else-if="ghError" class="info-box" style="background: rgb(239 68 68 / 10%); border-color: var(--bad)">
             <b class="texto-08" style="color: var(--bad-txt)">Error: {{ ghError }}</b>
           </div>
 
@@ -196,7 +210,7 @@
             </div>
           </div>
 
-          <button class="btn ghost" @click="cargarGitHub" :disabled="ghLoading" style="width: 100%">
+          <button v-if="ghDisponible" class="btn ghost" @click="cargarGitHub" :disabled="ghLoading" style="width: 100%">
             {{ ghLoading ? 'Cargando...' : 'Refrescar GitHub' }}
           </button>
         </div>
@@ -246,9 +260,15 @@ function onOpenChange(open: boolean) {
   if (!open) emit('close');
 }
 
-// Token de solo-lectura para la API de GitHub (opcional, via .env.local)
+// Token de solo-lectura para la API de GitHub (opcional, via .env.local).
+// R5 P5: es una variable de compilación (Vite la incrusta al construir);
+// las compilaciones del APK y de la demo web nunca lo incluyen, así que
+// en la app instalada esta sección está deshabilitada (ver ghDisponible).
 const GITHUB_TOKEN = import.meta.env.VITE_GITHUB_TOKEN || '';
 const GITHUB_REPO = 'Alain314159/Tienda-ultima';
+
+/** `true` si la compilación incluye token y la sección puede consultar GitHub. */
+const ghDisponible = GITHUB_TOKEN !== '';
 
 const ui = useUIStore();
 const esNativoApp = esNativo();
@@ -447,13 +467,12 @@ interface GhWorkflowRun {
 }
 
 async function cargarGitHub() {
+  // R5 P5: sin token no se pide nada (antes ponía un error rojo y el
+  // botón de refrescar no hacía nada útil).
+  if (!ghDisponible) return;
   ghLoading.value = true;
   ghError.value = '';
   try {
-    if (!GITHUB_TOKEN) {
-      ghError.value = 'Token de GitHub no configurado';
-      return;
-    }
     const headers = {
       Authorization: 'token ' + GITHUB_TOKEN,
       Accept: 'application/vnd.github+json',

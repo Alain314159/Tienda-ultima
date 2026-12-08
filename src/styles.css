@@ -10,7 +10,9 @@
   --font-scale: 1;
   /* Colores principales */
   /* R3 P2 (revisión final): el inicio del gradiente del header era
-     #3b82f6: blanco sobre él da 3,68:1 (falla AA). #2f6fed da 4,55:1. */
+     #3b82f6: blanco sobre él da 3,68:1 (falla AA). #2f6fed da 4,55:1.
+     FIX-F: los tintes translúcidos rgba(59,130,246,·) de sombras y
+     fondos también pasaron a rgba(47,111,237,·), el RGB de #2f6fed. */
   --pri: #2f6fed;
   --pri-d: #2563eb;
   --pri-l: #60a5fa;
@@ -65,7 +67,7 @@
   --sh: 0 4px 6px -1px rgba(15, 23, 42, 0.06), 0 2px 4px -1px rgba(15, 23, 42, 0.04);
   --sh-md: 0 10px 15px -3px rgba(15, 23, 42, 0.08), 0 4px 6px -2px rgba(15, 23, 42, 0.04);
   --sh-lg: 0 20px 25px -5px rgba(15, 23, 42, 0.1), 0 10px 10px -5px rgba(15, 23, 42, 0.04);
-  --sh-pri: 0 4px 14px rgba(59, 130, 246, 0.35);
+  --sh-pri: 0 4px 14px rgba(47, 111, 237, 0.35);
   --sh-ok: 0 4px 14px rgba(34, 197, 94, 0.35);
   --sh-bad: 0 4px 14px rgba(239, 68, 68, 0.35);
   --sh-warn: 0 4px 14px rgba(245, 158, 11, 0.35);
@@ -101,7 +103,7 @@
   --sh: 0 4px 6px -1px rgba(0, 0, 0, 0.4), 0 2px 4px -1px rgba(0, 0, 0, 0.3);
   --sh-md: 0 10px 15px -3px rgba(0, 0, 0, 0.5), 0 4px 6px -2px rgba(0, 0, 0, 0.3);
   --sh-lg: 0 20px 25px -5px rgba(0, 0, 0, 0.6), 0 10px 10px -5px rgba(0, 0, 0, 0.4);
-  --sh-pri: 0 4px 14px rgba(59, 130, 246, 0.45);
+  --sh-pri: 0 4px 14px rgba(47, 111, 237, 0.45);
 }
 
 /* ============================================ RESET ============================================ */
@@ -349,13 +351,13 @@ main {
 .card-title svg,
 .card-title .icon-wrap {
   padding: 0.35rem;
-  background: rgba(59, 130, 246, 0.1);
+  background: rgba(47, 111, 237, 0.1);
   border-radius: var(--r-xs);
   box-sizing: content-box;
 }
 
 [data-theme='dark'] .card-title svg {
-  background: rgba(59, 130, 246, 0.18);
+  background: rgba(47, 111, 237, 0.18);
 }
 
 /* ============================================ BALANCE CARDS ============================================ */
@@ -385,7 +387,7 @@ main {
 .balance.azul {
   background: linear-gradient(135deg, #2563eb 0%, #1e40af 100%);
   box-shadow:
-    0 8px 24px -6px rgba(59, 130, 246, 0.5),
+    0 8px 24px -6px rgba(47, 111, 237, 0.5),
     inset 0 1px 0 rgba(255, 255, 255, 0.15);
 }
 .balance.verde {
@@ -545,7 +547,7 @@ input:focus,
 select:focus,
 textarea:focus {
   border-color: var(--pri);
-  box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.14);
+  box-shadow: 0 0 0 4px rgba(47, 111, 237, 0.14);
   background: var(--card);
 }
 
@@ -751,7 +753,7 @@ textarea::placeholder {
 
 .nav button.activo {
   color: var(--pri-txt);
-  background: rgba(59, 130, 246, 0.1);
+  background: rgba(47, 111, 237, 0.1);
 }
 .nav button.activo::before {
   transform: translateX(-50%) scaleX(1);
@@ -836,9 +838,9 @@ textarea::placeholder {
   background: var(--bg-2);
 }
 .sheet-btn.activo {
-  background: rgba(59, 130, 246, 0.12);
+  background: rgba(47, 111, 237, 0.12);
   color: var(--pri-txt);
-  border-color: rgba(59, 130, 246, 0.3);
+  border-color: rgba(47, 111, 237, 0.3);
 }
 
 /* ============================================ MODALS ============================================ */
@@ -1272,7 +1274,7 @@ body > .modal-box {
 
 .cart-item:focus-within {
   border-color: var(--pri);
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+  box-shadow: 0 0 0 3px rgba(47, 111, 237, 0.1);
 }
 
 .cart-top {
@@ -1351,7 +1353,7 @@ body > .modal-box {
 }
 
 .info-box {
-  background: linear-gradient(135deg, rgba(59, 130, 246, 0.1) 0%, rgba(59, 130, 246, 0.04) 100%);
+  background: linear-gradient(135deg, rgba(47, 111, 237, 0.1) 0%, rgba(47, 111, 237, 0.04) 100%);
   border-left: 4px solid var(--pri);
   border-radius: var(--r-sm);
   padding: 0.7rem 0.9rem;
@@ -1391,7 +1393,7 @@ body > .modal-box {
 
 .quick-btn svg {
   padding: 0.5rem;
-  background: rgba(59, 130, 246, 0.1);
+  background: rgba(47, 111, 237, 0.1);
   border-radius: 0.85rem;
   box-sizing: content-box;
   color: var(--pri-txt);
@@ -1401,7 +1403,7 @@ body > .modal-box {
 .quick-btn:active {
   transform: scale(0.97);
   border-color: var(--pri);
-  background: rgba(59, 130, 246, 0.04);
+  background: rgba(47, 111, 237, 0.04);
 }
 
 .quick-btn:active svg {
@@ -1855,24 +1857,24 @@ body > .modal-box {
 
 /* ============================================ SHEET BUTTON ACTIVO ============================================ */
 .sheet-btn.activo {
-  background: rgba(59, 130, 246, 0.15);
+  background: rgba(47, 111, 237, 0.15);
   color: var(--pri-txt);
 }
 
 /* ============================================ CUADRE: FILA PRODUCTO / SUB-FILA ============================================ */
 .cuadre-table tr.product-row {
-  background: rgba(59, 130, 246, 0.06);
+  background: rgba(47, 111, 237, 0.06);
 }
 .cuadre-table tr.product-row td {
   font-weight: 700;
 }
 .cuadre-table tr.product-row:hover {
-  background: rgba(59, 130, 246, 0.12);
+  background: rgba(47, 111, 237, 0.12);
 }
 .cuadre-table tr.sub-row {
   font-size: 0.75rem;
   color: var(--mut);
-  background: rgba(59, 130, 246, 0.02);
+  background: rgba(47, 111, 237, 0.02);
 }
 .cuadre-table tr.sub-row td:first-child {
   padding-left: 1.2rem;
@@ -1915,7 +1917,7 @@ body > .modal-box {
   margin-left: 0.4rem;
   padding: 0.15rem 0.5rem;
   border-radius: 99px;
-  background: rgba(59, 130, 246, 0.15);
+  background: rgba(47, 111, 237, 0.15);
   color: var(--pri-txt);
   font-size: 0.75rem;
   font-weight: 800;
@@ -2102,7 +2104,7 @@ body > .modal-box {
   align-items: center;
   gap: 0.5rem;
   padding: 0.65rem 0.9rem;
-  background: linear-gradient(135deg, rgba(59, 130, 246, 0.08) 0%, rgba(59, 130, 246, 0.03) 100%);
+  background: linear-gradient(135deg, rgba(47, 111, 237, 0.08) 0%, rgba(47, 111, 237, 0.03) 100%);
   border-bottom: 1px solid var(--brd);
   font-size: 0.8rem;
 }
@@ -2112,7 +2114,7 @@ body > .modal-box {
   transition: background var(--tr);
 }
 .hist-head.hist-head-click:active {
-  background: rgba(59, 130, 246, 0.15);
+  background: rgba(47, 111, 237, 0.15);
 }
 
 .hist-titulo {
@@ -2148,8 +2150,8 @@ body > .modal-box {
 }
 
 .compra-resumen {
-  background: linear-gradient(135deg, rgba(59, 130, 246, 0.08) 0%, rgba(59, 130, 246, 0.03) 100%);
-  border: 1px solid rgba(59, 130, 246, 0.2);
+  background: linear-gradient(135deg, rgba(47, 111, 237, 0.08) 0%, rgba(47, 111, 237, 0.03) 100%);
+  border: 1px solid rgba(47, 111, 237, 0.2);
   border-radius: var(--r-sm);
   padding: 0.5rem 0.7rem;
   margin: 0.4rem 0;
@@ -2356,7 +2358,10 @@ html {
 .splash-screen {
   position: fixed;
   inset: 0;
-  background: linear-gradient(135deg, #3b82f6 0%, #1e40af 100%);
+  /* R5 P6 + R3 resto (revisión final): el gradiente era azul (#3b82f6,
+     blanco sobre él 3,68:1, falla AA) y el color de marca es el verde
+     #15803d (mismo gradiente que el resto de la app). */
+  background: linear-gradient(135deg, #15803d 0%, #166534 100%);
   z-index: 99999;
   display: flex;
   flex-direction: column;
@@ -2590,7 +2595,7 @@ html {
   box-shadow:
     0 0 0 9999px rgba(15, 23, 42, 0.78),
     0 0 0 3px var(--pri),
-    0 0 32px rgba(59, 130, 246, 0.5);
+    0 0 32px rgba(47, 111, 237, 0.5);
   pointer-events: none;
   transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
   z-index: 99999;
@@ -2677,7 +2682,7 @@ html {
   align-items: center;
   justify-content: center;
   margin: 0 auto 0.8rem;
-  box-shadow: 0 8px 20px rgba(59, 130, 246, 0.35);
+  box-shadow: 0 8px 20px rgba(47, 111, 237, 0.35);
 }
 
 .onb-title {
@@ -2830,7 +2835,7 @@ html {
 }
 .cart-field .price-input:focus {
   border-color: var(--pri) !important;
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.14) !important;
+  box-shadow: 0 0 0 3px rgba(47, 111, 237, 0.14) !important;
 }
 
 /* ===== ONBOARDING MEJORADO ===== */
@@ -2849,10 +2854,12 @@ html {
   border-radius: 1rem !important;
   pointer-events: none !important;
   z-index: 99999 !important;
+  /* R3 resto (revisión final): el anillo era azul #3b82f6, el último
+     resto de ese color en el CSS vivo; verde de marca. */
   box-shadow:
     0 0 0 9999px rgba(15, 23, 42, 0.82),
-    0 0 0 3px #3b82f6,
-    0 0 40px 6px rgba(59, 130, 246, 0.55) !important;
+    0 0 0 3px #15803d,
+    0 0 40px 6px rgba(21, 128, 61, 0.55) !important;
   transition:
     top 0.35s cubic-bezier(0.4, 0, 0.2, 1),
     left 0.35s cubic-bezier(0.4, 0, 0.2, 1),
@@ -2869,7 +2876,7 @@ html {
   padding: 1.1rem !important;
   box-shadow:
     0 20px 60px rgba(0, 0, 0, 0.55),
-    0 0 0 1px rgba(59, 130, 246, 0.25) !important;
+    0 0 0 1px rgba(47, 111, 237, 0.25) !important;
   overflow-y: auto !important;
   box-sizing: border-box !important;
 }
@@ -3152,7 +3159,7 @@ html {
   background: rgba(22, 163, 74, 0.12);
 }
 .rec-info .rec-icon {
-  background: rgba(59, 130, 246, 0.12);
+  background: rgba(47, 111, 237, 0.12);
 }
 
 .rec-body {

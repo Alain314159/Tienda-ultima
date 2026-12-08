@@ -48,8 +48,19 @@
       <div v-if="favoritosConStock.length" style="margin-bottom: 0.6rem">
         <div class="det" style="font-size: 0.72rem; color: var(--mut); margin-bottom: 0.3rem">★ Favoritos</div>
         <!-- R3 P11: data-sin-swipe: la fila desplaza en horizontal; el
-             swipe de cambio de sección no debe robarle el gesto. -->
-        <div data-sin-swipe style="display: flex; gap: 0.4rem; overflow-x: auto; padding-bottom: 0.2rem">
+             swipe de cambio de sección no debe robarle el gesto.
+             La máscara desvanece el borde derecho: pista visual de que
+             hay más favoritos a la derecha (revisión final, FIX-F). -->
+        <div
+          data-sin-swipe
+          style="
+            display: flex;
+            gap: 0.4rem;
+            overflow-x: auto;
+            padding-bottom: 0.2rem;
+            mask-image: linear-gradient(to right, #000 88%, transparent 100%);
+          "
+        >
           <button
             v-for="p in favoritosConStock"
             :key="'fav-' + p.id"

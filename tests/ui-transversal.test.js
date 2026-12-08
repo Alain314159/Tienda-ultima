@@ -247,8 +247,12 @@ describe('StatusPanel (GitHub y cierre)', () => {
 
   it('GitHub sin token avisa, y el botón × emite close', async () => {
     const w = await montarStatusPanel();
-    // GitHub sin token (VITE_GITHUB_TOKEN vacío en tests)
-    expect(w.text()).toContain('Token de GitHub no configurado');
+    // GitHub sin token (VITE_GITHUB_TOKEN vacío en tests): la sección
+    // dice que no está disponible en esta compilación, sin error rojo
+    // ni botón de refrescar (revisión final, R5 P5).
+    expect(w.text()).toContain('no está disponible en esta compilación');
+    expect(w.text()).not.toContain('Token de GitHub no configurado');
+    expect(w.text()).not.toContain('Refrescar GitHub');
 
     // Cerrar
     await w.find('.modal-title .link-btn').trigger('click');

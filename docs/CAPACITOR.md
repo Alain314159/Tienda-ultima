@@ -78,6 +78,43 @@ aquí): el escaneo de código de barras usa `@zxing/browser` +
 - `android/app/src/main/res/xml/file_paths.xml`: rutas del FileProvider
   para compartir archivos con otras apps.
 
+### Icono y splash (verde de marca, revisión final FIX-F)
+
+El icono era azul (`#0187eb` aprox.) sobre blanco y el splash era el
+logo genérico de Capacitor en azul sobre blanco. Ahora son verdes
+(`#15803d`): el icono es la tienda en blanco sobre verde, y el splash
+es la tienda en blanco centrada sobre fondo verde `#15803d` (el mismo
+fondo que `plugins.SplashScreen.backgroundColor`).
+
+- **No hay máster `assets/` ni `@capacitor/assets` instalado** (no se
+  instaló nada nuevo): se recolorearon los archivos generados con un
+  script Python (PIL) que remapea el azul a verde en HSV anclado para
+  que el azul de referencia caiga exacto en `#15803d` (los azules
+  claros caen en verdes claros proporcionales; blanco y negro no se
+  tocan). El splash se regeneró componiendo la tienda extraída del
+  icono (máscara por flood fill desde dentro de la tienda) sobre fondo
+  verde, con el logo al 42 % del lado menor.
+- **Archivos tocados:** `public/icons/icon-{192,512,maskable-512}.png`,
+  `public/apple-touch-icon.png`, `public/favicon.ico`,
+  `android/app/src/main/res/mipmap-*/ic_launcher{,_foreground,_round}.png`
+  (5 densidades) y `android/app/src/main/res/drawable*/splash.png`
+  (11 archivos: port/land × 5 densidades + `drawable/splash.png`).
+  Verificado: 0 píxeles azules restantes y color dominante exacto
+  `#15803d`, con revisión visual del icono y del splash.
+- **Para rehacerlo** (si cambia el logo): el script no vive en el repo;
+  el procedimiento es el del párrafo anterior con PIL
+  (`python3` + `PIL.Image`, remapeo HSV con ancla azul `(1,135,235)` →
+  verde `(21,128,61)`). Si algún día se instala `@capacitor/assets`,
+  el máster sería `assets/icon.png` y `assets/splash.png` (hoy no
+  existen) y habría que regenerar desde ahí.
+- El vector `android/app/src/main/res/drawable/ic_launcher_background.xml`
+  (teal `#26A69A`, resto por defecto de Capacitor) NO se usa: el icono
+  adaptable usa `@color/ic_launcher_background` (`#FFFFFF` en
+  `res/values/`). Se dejó como está.
+- El splash web (`.splash-screen` en `src/styles.css`, logo + nombre de
+  la tienda al arrancar) también era azul: ahora usa el mismo gradiente
+  verde `#15803d → #166534` que el resto de la app.
+
 ## Conectividad (C1)
 
 `navigator.onLine` / `useOnline` (VueUse) NO son fiables en el WebView
@@ -198,8 +235,9 @@ de almacenamiento; el teléfono sí.
   (`windowSoftInputMode="adjustResize"`).
 - **Pantalla:** contenido cerca de la barra de estado, el agujero de la
   cámara y la barra de gestos (muescas, borde a borde): nada importante
-  debajo de ellos. (`viewport-fit=cover` en `index.html` está pendiente,
-  bloqueado por r8 — ver Pendientes.)
+  debajo de ellos. (`viewport-fit=cover` en `index.html` y `theme-color`
+  verde `#15803d`, revisión final FIX-F; la app ya usaba
+  `env(safe-area-inset-*)` en los paddings que lo necesitan.)
 - **Rotación y fondo:** girar el teléfono, mandar la app a fondo y
   traerla de vuelta, recibir una llamada: vuelve al mismo estado con
   los datos intactos. (El modo horizontal está CANCELADO como función;
@@ -216,12 +254,15 @@ de almacenamiento; el teléfono sí.
   preserva el `state` al volver a la app. Si no lo preserva, el acceso
   falla de forma segura (no entra) pero hay que saberlo.
 - **P1** (`index.html`, bloqueado por r8): `viewport-fit=cover` y
-  `theme-color` en verde.
+  `theme-color` en verde — HECHO en la revisión final (FIX-F):
+  `viewport-fit=cover` añadido y `theme-color` (meta + manifiesto PWA)
+  en `#15803d`.
 - **P2** (`useNotificacionesStore.ts`, bloqueado por r10): `iconColor`
   de las notificaciones en verde.
 - **P3** (aviso de actualización dentro de la app): diseño listo
-  (`App.getInfo()` + API de Releases); necesita `https://api.github.com`
-  en la CSP de `index.html` (r8) + UI en Ajustes/App.vue (r13). NO es
+  (`App.getInfo()` + API de Releases); la parte de CSP ya está:
+  `https://api.github.com` está en el `connect-src` de `index.html`
+  (revisión final FIX-F). Falta la UI en Ajustes/App.vue (r13). NO es
   OTA.
 - **P5** (OTA propia con Cloudflare Pages): cliente integrado
   (lotes O1–O3, `src/sync/ota.ts`, 73 tests); lado servidor (O4) en

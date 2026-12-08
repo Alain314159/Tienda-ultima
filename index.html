@@ -2,17 +2,25 @@
 <html lang="es">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#3b82f6" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#15803d" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Tienda Pro" />
     <meta name="description" content="Gestión de tienda con datos locales" />
-    <!-- SEG-P2: `connect-src` restringido a Supabase/Google (sin `ws:`/`wss:`
-         genéricos: un XSS futuro no podría exfiltrar a cualquier websocket);
-         y el `unsafe-inline` acotado a `style-src-attr` (los `:style` de
-         Vue son atributos, no bloques `<style>`), con `style-src 'self'`
-         sin inline.
+    <!-- SEG-P2: `connect-src` restringido a los hosts que la app usa de
+         verdad (fetch desde el WebView):
+         - Supabase (`*.supabase.co`, https + wss): nube y latido.
+         - Google OAuth (`accounts.google.com`, `oauth2.googleapis.com`).
+         - `api.github.com`: solo la usa el panel de actualizaciones
+           (StatusPanel) cuando la compilacion incluye VITE_GITHUB_TOKEN;
+           sin token no se pide nada ahi (ver StatusPanel).
+         - `tienda-pro-ota.pages.dev`: manifiesto y bundles OTA
+           (`src/sync/ota.ts`: fetch a updates.json y al bundle).
+         Sin `ws:`/`wss:` genéricos: un XSS futuro no podría exfiltrar a
+         cualquier websocket); y el `unsafe-inline` acotado a
+         `style-src-attr` (los `:style` de Vue son atributos, no bloques
+         `<style>`), con `style-src 'self'` sin inline.
          Sin `upgrade-insecure-requests` (quitado 2026-12-07, fix E2E
          webkit): producción solo se sirve por https (GitHub Pages,
          Capacitor https://localhost) y todos los recursos son relativos
@@ -23,7 +31,7 @@
          (ver src/schemas/index.ts) para no sondear `new Function`. -->
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' wss://*.supabase.co https://*.supabase.co https://accounts.google.com https://oauth2.googleapis.com; worker-src 'self' blob:; object-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'self'"
+      content="default-src 'self'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' wss://*.supabase.co https://*.supabase.co https://accounts.google.com https://oauth2.googleapis.com https://api.github.com https://tienda-pro-ota.pages.dev; worker-src 'self' blob:; object-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'self'"
     />
     <title>Tienda Pro</title>
     <link rel="icon" href="/favicon.ico" />

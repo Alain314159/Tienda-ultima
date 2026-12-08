@@ -354,7 +354,10 @@ const leerDB = (page, store, fn) => page.evaluate(async ({ store: nombreStore, f
     await esperar(1200);
 
     try { await clickVisible(page, 'section:visible button:has-text("Hoy")'); await esperar(600); } catch {}
-    await clickVisible(page, 'section:visible button:has-text("Actualizar cuadre")');
+    // El botón «Actualizar cuadre» ya no existe (revisión final, FIX-C):
+    // el cuadre se regenera solo al cambiar el período. Se espera a que
+    // aparezca el cuadre regenerado en vez de clicar un botón muerto.
+    await page.waitForSelector('text=Ganancia bruta', { timeout: 15000 });
     await esperar(2500);
 
     const cuadreOk = await page.$('text=Ganancia bruta');
