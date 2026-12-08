@@ -7,6 +7,17 @@
       <div class="sub">Inventario: {{ fmt(lotesStore.valorInventario) }}</div>
     </div>
 
+    <!-- Lote A9b: entrada a «La tienda ahora mismo» (tiempo real). Solo el
+         jefe llega al Dashboard: el guard no deja pasar al empleado. -->
+    <div class="card card-tienda-ahora" @click="ir(router, 'tienda-ahora')">
+      <h2 class="card-title" style="margin-bottom: 0.35rem">
+        <span class="dot-vivo" :class="{ apagado: nube.estadoTiempoReal !== 'en-vivo' }"></span>
+        La tienda ahora mismo
+        <span class="texto-tiempo-real">{{ textoTiempoReal }}</span>
+      </h2>
+      <div class="det">Ventas del día por empleado, quién está vendiendo y alertas, en vivo.</div>
+    </div>
+
     <div
       v-if="productosStore.productosBajoStock.length || productosStore.productosAgotados.length"
       class="alert-box-stock"
@@ -368,6 +379,7 @@ import { useCierresStore } from '../stores/useCierresStore';
 import { useCapitalStore } from '../stores/useCapitalStore';
 import { useUIStore } from '../stores/useUIStore';
 import { useInsightsStore } from '../stores/useInsightsStore';
+import { useNubeStore } from '../stores/useNubeStore';
 import { useGraficos } from '../composables/useGraficos';
 import { ir } from '../utils/navegacion';
 import { toastMsg } from '../utils/toast';
@@ -382,6 +394,27 @@ const cierresStore = useCierresStore();
 const capitalStore = useCapitalStore();
 const ui = useUIStore();
 const insights = useInsightsStore();
+const nube = useNubeStore();
+
+/**
+ * Texto del distintivo de tiempo real (A9b): qué tan al día está «La
+ * tienda ahora mismo». Sin sesión no hay suscripción (la vista lo
+ * explica); con error, la sync de fondo de 45 s sigue actualizando.
+ */
+const textoTiempoReal = computed(() => {
+  switch (nube.estadoTiempoReal) {
+    case 'en-vivo':
+      return 'En vivo';
+    case 'conectando':
+      return 'Conectando…';
+    case 'error':
+      return 'Sin tiempo real · se actualiza cada 45 s';
+    case 'sin-sesion':
+      return 'Entra a la nube para verlo en vivo';
+    default:
+      return 'Se actualiza cada 45 s';
+  }
+});
 
 const sec = 'dashboard';
 const cfg = configStore.cfg;
@@ -453,3 +486,34 @@ function irSeccion(s?: string | null, refId?: string) {
   ir(router, s as string, refId);
 }
 </script>
+
+<style scoped>
+/* Lote A9b: tarjeta de entrada a «La tienda ahora mismo». */
+.card-tienda-ahora {
+  margin-top: 0.85rem;
+  cursor: pointer;
+}
+.card-tienda-ahora:active {
+  transform: scale(0.98);
+}
+.dot-vivo {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #22c55e;
+  flex-shrink: 0;
+  animation: pulse 1.8s infinite;
+}
+.dot-vivo.apagado {
+  background: var(--mut);
+  animation: none;
+}
+.texto-tiempo-real {
+  margin-left: auto;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--mut);
+  text-align: right;
+}
+</style>

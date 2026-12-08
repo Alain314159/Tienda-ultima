@@ -129,6 +129,21 @@ cerrojo por rol que `sync_tirar`). Realtime evalúa la política en cada
 evento, así que revocar corta también la entrega en vivo al instante,
 sin esperar a que el teléfono sincronice ni a que caduque nada.
 
+**La parte de la app (Lote A9b, 2026-12-07):** la suscripción la abre
+`src/sync/tiempoReal.ts` con filtro `user_id=eq.<tienda>` (tienda
+resuelta por `mi_tienda()`); la vista es solo del jefe (ruta
+`/tienda-ahora`, guard de modo empleado). Realtime es solo la campana:
+al llegar un evento la app vuelve a tirar con el motor probado, así que
+un evento no entrega datos fuera de la política ni permite escribir
+nada (no hay políticas INSERT/UPDATE/DELETE; escribir sigue siendo
+solo por `sync_empujar`). **Re-verificación en vivo PENDIENTE:** el
+websocket no conecta desde la VM de desarrollo (timeout 15 s, cierre
+1006; hasta Broadcast sin RLS falla igual), así que la suscripción
+solo está verificada con tests unitarios y revisión de código; la
+prueba en vivo (dos teléfonos, vender en uno y verlo en el otro) se
+hace desde una red donde el websocket funcione (ver
+`SINCRONIZACION.md` «Tiempo real»).
+
 Qué cambió respecto a la garantía del 403 de noviembre: la lectura
 directa de `sync_registros` ya no está revocada para todos — está
 permitida a `authenticated`, pero SOLO dentro de la política por

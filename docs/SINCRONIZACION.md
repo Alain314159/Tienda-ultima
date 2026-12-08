@@ -2,7 +2,7 @@
 
 > **Lector:** quien mantiene la app o su asistente de IA ·
 > **Tipo:** guía · **Versión de la app:** la vigente en `package.json` ·
-> **Última revisión:** 2026-12-07 (migración 0003 aplicada; Dexie v17; ADR-0008/0009) · **Estado:** vigente
+> **Última revisión:** 2026-12-07 (migración 0004 aplicada; A9b tiempo real en la app; Dexie v17; ADR-0008/0009) · **Estado:** vigente
 
 Tienda Pro guarda todo en el teléfono y funciona sin internet. La sincronización es **opcional** y sirve para tener los mismos datos en varios teléfonos. Sin sincronización la app sigue funcionando al 100% con los datos locales: nada deja de funcionar, solo que cada teléfono tiene sus propios datos. Hay dos formas, que se pueden usar juntas o por separado:
 
@@ -58,7 +58,7 @@ El jefe añade miembros solo a su tienda (`agregar_miembro`: el `tienda_id` siem
 
 El modelo de membresía también está en [SEGURIDAD.md](SEGURIDAD.md) («Membresía de tienda»), actualizado el 2026-12-07 tras integrarse el lote B8.
 
-### Tiempo real (Lote A9a, migración 0004, aplicada 2026-12-07)
+### Tiempo real (Lote A9a, migración 0004, aplicada 2026-12-07; Lote A9b, en la app)
 
 «La tienda ahora mismo» se actualiza en vivo por Realtime (`postgres_changes` sobre `sync_registros`). La migración 0004 (`supabase/migrations/0004_tiempo_real.sql`, Lote A9a, solo servidor; la parte de la app — `tiempoReal.ts`, `TiendaAhoraView` — es el Lote A9b) añade una política SELECT estrecha por tienda y mete la tabla en la publicación `supabase_realtime`. Fue separada de la 0003 a propósito: la 0003 no reabrió la lectura directa (la garantía del 403 de noviembre siguió intacta tras la 0003) y la 0004 se verifica con su propio lote.
 
@@ -71,7 +71,11 @@ Qué hace la 0004:
 
 Realtime es solo la campana: al llegar un cambio, la app vuelve a tirar con `sync_tirar` (que trae la fila completa). Por eso no hace falta `REPLICA IDENTITY FULL`.
 
+**La parte de la app (Lote A9b).** `src/sync/tiempoReal.ts` (`TiempoReal`) abre un canal `tp-tiempo-real` con filtro `user_id=eq.<tienda>` (la tienda la resuelve `mi_tienda()`), espera como mucho 15 s a SUBSCRIBED y reintenta con backoff (1 s, 2 s, 4 s… hasta 30 s) si no se suscribe; si un canal ya vivo se cae, la librería lo reúne sola y, si pasado el backoff sigue caído, se recrea el canal. Cada evento dispara un tirón corto (`sincronizarAhora({ origen: 'fondo' })`, el mismo motor probado) acelerado a como mucho uno al empezar la ráfaga y otro al terminar (ventana de 2 s), así que vender 10 veces seguidas no dispara 10 vueltas. El store (`useNubeStore`) habilita el servicio al arrancar (`iniciarTiempoReal`, en `useArranqueApp` junto a la sync de fondo); la suscripción arranca sola cuando hay sesión — toda sesión pasa por `setSesion`, sea por correo, Google, empleado directo o restaurada — y se corta al cerrar sesión. Sin sesión o sin tienda no hay suscripción. `src/services/tiendaAhora.ts` (`resumenTiendaAhora`) calcula el resumen puro que muestra `src/views/TiendaAhoraView.vue` (ruta `/tienda-ahora`, solo el jefe: el guard de modo empleado solo deja `ventas` y `ventas-abonos`): ventas de hoy por empleado (las viejas sin vendedor cuentan como jefe, D10), efectivo desde el último arqueo (ventas en efectivo + abonos con `movId`; un abono sin `movId` no entró a caja), presencia (mapa vivo de la red, con el latido del teléfono de respaldo) y las 4 alertas del diseño §7.1 (agotados, bajo stock, ventas en conflicto, teléfono más de 30 min sin sincronizar — solo si se sabe el último contacto — y revocación pendiente de entrega). El Dashboard tiene la tarjeta de entrada («La tienda ahora mismo», con el distintivo En vivo / Conectando / Sin tiempo real). La sync de fondo (45 s) y «Sincronizar ahora» quedan como respaldo: sin tiempo real la app sigue al día, solo con más retraso.
+
 **Verificación contra el proyecto real: PENDIENTE de ejecutar.** Los 5 casos (dueño ve sus filas por Realtime; miembro activo ve las de su tienda; otra tienda no ve nada ni por Realtime ni por lectura directa; sin membresía no se ve nada; revocado deja de ver al instante) están en `tests/migracion-0004-verificacion-real.mjs` (se corre con `CONFIRM_REAL_PROJECT=1 node tests/migracion-0004-verificacion-real.mjs`, con usuarios de prueba que se borran después) y simulados en `tests/migracion-0004.test.js`. La garantía del 403 de noviembre queda SUSTITUIDA por esta garantía más fina: lectura directa permitida solo dentro de la política por tienda; fuera de ella, sigue sin verse nada (sin sesión, otra tienda o revocado: cero filas por ninguna vía).
+
+**Verificación en vivo de la app (A9b): PENDIENTE.** El websocket de Realtime no conecta desde la VM de desarrollo (conexión cruda con timeout de 15 s y cierre 1006; hasta un canal Broadcast sin RLS falla igual), así que no es un problema del código ni de la migración: la suscripción solo está verificada con tests unitarios (`tests/tiempo-real.test.js`, cliente falso) y revisión de código. La prueba en vivo — abrir la app en dos teléfonos (o dos pestañas) con sesión, vender en uno y ver la venta aparecer en «La tienda ahora mismo» del otro sin tocar nada — se hace desde una red donde el websocket funcione, con el mismo script de arriba para la parte del servidor. Hasta entonces, no se afirma que el tiempo real funcione en vivo.
 
 ### Entrar con Google
 
