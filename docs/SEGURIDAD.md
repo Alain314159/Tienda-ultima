@@ -2,7 +2,7 @@
 
 > **Lector:** quien mantiene la app o su asistente de IA ·
 > **Tipo:** referencia · **Versión de la app:** la vigente en `package.json` ·
-> **Última revisión:** 2026-12-08 (revisión final: migración 0005 APLICADA 2026-12-08 y verificada contra el proyecto real; SEG-P1 revisado tras r8, sigue pendiente) · **Estado:** vigente
+> **Última revisión:** 2026-12-08 (revisión final: migración 0005 APLICADA 2026-12-08 y verificada contra el proyecto real; migración 0006 escrita, SIN APLICAR; SEG-P1 revisado tras r8, sigue pendiente) · **Estado:** vigente
 
 ## Resumen
 
@@ -118,6 +118,11 @@ de tiendas). El empleado no tiene «sus» datos en la nube: tiene
   (`revocar_miembro`, solo sobre la propia tienda) corta el acceso
   aunque el teléfono siga teniendo sesión. Detalle completo en
   [SINCRONIZACION.md](SINCRONIZACION.md) («Membresía de tienda»).
+- **Cierre del secuestro (migración 0006, SIN APLICAR):** `agregar_miembro`
+  rechaza agregar a quien ya sea dueño de una tienda con datos o con
+  empleados, y rechaza que un empleado agregue a nadie (solo el dueño
+  agrega). Nueva `salir_de_tienda()`: abandonar la propia membresía.
+  Detalle en [SINCRONIZACION.md](SINCRONIZACION.md) («Migración 0006»).
 
 ### Tiempo real (migración 0004)
 
@@ -184,6 +189,46 @@ Alain, con usuarios de prueba que se borraron después: 8/10 PASS,
 0 FAIL, 2 SKIP de Realtime en vivo). Detalle completo en
 [SINCRONIZACION.md](SINCRONIZACION.md) («Validación en el
 servidor»).
+
+### Cierres de la revisión final (migración 0006, SIN APLICAR)
+
+La migración 0006 (`supabase/migrations/0006_cierres_revision_final.sql`,
+revisión final, lote FIX-G) cierra cuatro huecos (R6 E2/P1/M1, R2 P4)
+y documenta un quinto (R2 M7). **Escrita y verificada en local, NO
+aplicada: no se aplica sin autorización explícita de Alain.**
+
+- **R6 E2 — secuestro de tienda:** `agregar_miembro` solo lo llama el
+  dueño y rechaza agregar a quien ya sea dueño de una tienda con datos
+  o con empleados; nueva `salir_de_tienda()` para abandonar la propia
+  membresía. Ver «Membresía de tienda» arriba.
+- **R6 P1 — cerrojo por rol en la subida:** el empleado solo sube las
+  6 tablas que escribe legítimamente (ventas, lotes, fiados, empleados,
+  dispositivos, avisos); el resto se rechaza por fila. Antes, un
+  cliente modificado podía escribir en las 21 tablas bajo el uid del
+  dueño y el servidor lo guardaba. El jefe sube las 21 sin filtro.
+- **R6 M1 — latido público:** `sync_latido` deja de ser ejecutable por
+  cualquiera, incluido anónimo: exige sesión y solo `authenticated`
+  ejecuta. Solo devuelve `now()`, sin datos. **Precondición antes de
+  aplicar:** el keep-alive de GitHub lo llama anónimo para que el
+  proyecto gratis no se pause; hay que autenticarlo primero o el
+  proyecto podría pausarse.
+- **R2 P4 — el rechazo ya no es silencioso:** nueva
+  `sync_empujar_detalle`, que devuelve aceptadas + rechazadas con
+  tabla, id y motivo. `sync_empujar` sigue devolviendo el mismo entero:
+  la app no se toca. El cliente aún NO consume el detalle.
+- **R2 M7 — `borrado` como string "false":** documentado, NO
+  normalizado. La app nunca lo produce (booleanos reales en
+  `motor.ts`); solo llegaría por RPC hecha a mano. Servidor y cliente
+  coinciden (veracidad de JS en los dos lados): el string "false"
+  cuenta como lápida en ambos. Normalizar solo el servidor divergiría.
+
+Verificación: `tests/migracion-0006.test.js` (estático + simulación +
+lista permitida contra el código cliente) y
+`tests/migracion-0006-verificacion-local.sql` (Postgres local:
+«VERIFICACION 0006: TODO OK»). La verificación real contra el proyecto
+queda pendiente de escribir al aplicar, solo con autorización explícita
+de Alain. Detalle completo en
+[SINCRONIZACION.md](SINCRONIZACION.md) («Migración 0006»).
 
 ### Sesión guardada en el teléfono (riesgo aceptado consciente)
 
