@@ -6,27 +6,11 @@
       <h2 class="card-title"><icon name="users" :size="18"></icon> Equipo de la tienda</h2>
       <div class="info-box" style="margin-bottom: 0.6rem">
         Solo el jefe ve esta pantalla. Aquí se crean los empleados (nombre + PIN de 4 dígitos + usuario y contraseña),
-        se les entrega su invitación (código de 6 dígitos o QR), se aprueban sus solicitudes de unirse y se les revoca
-        el acceso. El empleado vende con su usuario y su contraseña y nunca ve esta pantalla. Con internet, la cuenta
-        del empleado en la nube se crea al crearlo (o después, con «Crear cuenta en la nube» en su fila): entra directo
-        en su teléfono, sin WiFi previo. También se le puede mandar un aviso (nota de una vía que ve en Ventas) o
-        bloquearle el terminal temporalmente (deja de vender sin perder nada) hasta desbloquearlo.
-      </div>
-
-      <!-- Solicitudes pendientes de unirse -->
-      <div v-if="equipo.solicitudesPendientes.length > 0">
-        <h3 class="card-title" style="font-size: 0.95rem">Solicitudes pendientes</h3>
-        <div v-for="m in equipo.solicitudesPendientes" :key="m.id" class="set-row">
-          <span class="lbl">
-            <icon name="users" :size="18"></icon>
-            {{ equipo.empleadoPorId(m.empleadoId)?.nombre ?? 'Empleado' }}
-            <span class="muted">· pide unirse a la tienda</span>
-          </span>
-          <span style="display: flex; gap: 0.4rem">
-            <button class="btn ok btn-inline" @click="aprobar(m.id)">Aprobar</button>
-            <button class="btn bad btn-inline" @click="rechazar(m.id)">Rechazar</button>
-          </span>
-        </div>
+        se les entrega su invitación (código de 6 dígitos o QR) y se les revoca el acceso. El empleado vende con su
+        usuario y su contraseña y nunca ve esta pantalla. Con internet, la cuenta del empleado en la nube se crea al
+        crearlo (o después, con «Crear cuenta en la nube» en su fila): entra directo en su teléfono, sin WiFi previo.
+        También se le puede mandar un aviso (nota de una vía que ve en Ventas) o bloquearle el terminal temporalmente
+        (deja de vender sin perder nada) hasta desbloquearlo.
       </div>
 
       <!-- Añadir empleado -->
@@ -53,7 +37,7 @@
           autocapitalize="off"
           autocomplete="username"
         />
-        <label class="lbl" for="eq-clave">Contraseña (mín. 6 caracteres)</label>
+        <label class="lbl" for="eq-clave">Contraseña (mín. 8 caracteres, con letra y número)</label>
         <input
           id="eq-clave"
           v-model="form.clave"
@@ -114,7 +98,7 @@
           <button class="btn ghost btn-inline" @click="empezarAviso(e.id)">Enviar aviso</button>
           <button v-if="!e.bloqueado" class="btn warn btn-inline" @click="pedirBloquear(e)">Bloquear</button>
           <button v-else class="btn ok btn-inline" @click="pedirDesbloquear(e)">Desbloquear</button>
-          <button class="btn ghost btn-inline" @click="empezarCambioPin(e.id)">Cambiar PIN</button>
+          <button class="btn ghost btn-inline" @click="empezarCambioPin(e.id)">Cambiar PIN (revoca y recrea)</button>
           <button v-if="e.usuario" class="btn ghost btn-inline" @click="empezarCambioClave(e.id)">Cambiar clave</button>
           <button v-else class="btn ghost btn-inline" @click="empezarAsignarAcceso(e.id)">Dar acceso</button>
           <button
@@ -198,7 +182,7 @@
             <input
               v-model="claveNueva"
               type="text"
-              placeholder="Contraseña nueva (mín. 6 caracteres)"
+              placeholder="Contraseña nueva (mín. 8 caracteres, con letra y número)"
               aria-label="Contraseña nueva"
               autocomplete="new-password"
             />
@@ -248,7 +232,7 @@
             <input
               v-model="accesoClave"
               type="text"
-              placeholder="Contraseña (mín. 6 caracteres)"
+              placeholder="Contraseña (mín. 8 caracteres, con letra y número)"
               aria-label="Contraseña nueva"
               autocomplete="new-password"
             />
@@ -690,24 +674,6 @@ function regenerarCodigo() {
     toastMsg('Código nuevo generado (el viejo ya no vale)', TOAST.OK);
   } catch (e) {
     toastMsg(e instanceof Error ? e.message : 'No se pudo generar el código', TOAST.BAD);
-  }
-}
-
-async function aprobar(miembroId: string) {
-  try {
-    await equipo.aprobarSolicitud(miembroId);
-    toastMsg('Solicitud aprobada: el empleado ya es miembro de la tienda', TOAST.OK);
-  } catch (e) {
-    toastMsg(e instanceof Error ? e.message : 'No se pudo aprobar', TOAST.BAD);
-  }
-}
-
-async function rechazar(miembroId: string) {
-  try {
-    await equipo.rechazarSolicitud(miembroId);
-    toastMsg('Solicitud rechazada', TOAST.OK);
-  } catch (e) {
-    toastMsg(e instanceof Error ? e.message : 'No se pudo rechazar', TOAST.BAD);
   }
 }
 </script>

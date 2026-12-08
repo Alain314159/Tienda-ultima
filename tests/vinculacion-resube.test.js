@@ -17,7 +17,7 @@
  * mecanismo de re-subida no cambia: la primera vez que se ve una
  * membresía activa, se resetea el cursor.
  */
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import 'fake-indexeddb/auto';
 import { createPinia, setActivePinia } from 'pinia';
 import { db } from '../src/db';
@@ -69,7 +69,10 @@ async function aprobarAna(ana) {
   };
   await db.miembros.put(solicitud);
   await equipo.cargarTodo();
-  return equipo.aprobarSolicitud(solicitud.id);
+  // La aprobación crea la membresía en el servidor: cliente falso, sin red.
+  return equipo.aprobarSolicitud(solicitud.id, {
+    clientePrincipal: { auth: {}, rpc: vi.fn(async () => ({ data: null, error: null })) },
+  });
 }
 
 describe('useEmpleadoStore: re-subida tras la aprobación', () => {

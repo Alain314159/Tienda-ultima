@@ -131,7 +131,9 @@ describe('renovación de credencial al entrar', () => {
         })),
         signOut: vi.fn(async () => ({})),
       },
-      rpc: vi.fn(async () => ({ data: 'tienda_1', error: null })),
+      rpc: vi.fn(async (fn) =>
+        fn === 'mi_rol' ? { data: 'empleado', error: null } : { data: 'tienda_1', error: null }
+      ),
     };
     const sesion = await empleado.iniciarSesion('ana', 'secreta1', { clienteSupabase: cliente, ahora: AHORA });
     expect(sesion.empleadoId).toBe(ana.id);

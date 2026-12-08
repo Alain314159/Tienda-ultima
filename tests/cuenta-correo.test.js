@@ -539,14 +539,14 @@ describe('CuentaNube: elección «Crear mi tienda / Unirme a una tienda» (D11)'
     expect(w.text()).toContain('para crear una tienda entra con Google');
   });
 
-  it('elegir «Crear mi tienda» guarda la elección y se puede cambiar', async () => {
+  it('elegir «Crear mi tienda» guarda la elección y muestra el estado (ya eres jefe)', async () => {
     await montarConSesionGoogle();
     await clickBoton('Crear mi tienda');
 
     await esperar(() => useNubeStore().eleccionTienda === 'crear');
     expect(useNubeStore().eleccionTienda).toBe('crear');
-    expect(w.text()).toContain('Elegiste:');
-    expect(w.text()).toContain('Crear mi tienda');
+    expect(w.text()).toContain('Ya eres jefe de tu tienda');
+    expect(w.text()).toContain('Ir a Equipo');
     expect((await db.config.get('eleccionTienda'))?.value).toBe('crear');
 
     await clickBoton('Cambiar elección');
@@ -559,7 +559,7 @@ describe('CuentaNube: elección «Crear mi tienda / Unirme a una tienda» (D11)'
     await clickBoton('Unirme a una tienda');
 
     await esperar(() => useNubeStore().eleccionTienda === 'unirme');
-    expect(w.text()).toContain('Unirme a una tienda');
+    expect(w.text()).toContain('Para unirte, tu jefe te crea la cuenta en persona en Equipo');
     expect((await db.config.get('eleccionTienda'))?.value).toBe('unirme');
   });
 });

@@ -116,8 +116,8 @@ export const NOMBRE_EMPLEADO_MAX = 60;
 /** El PIN del empleado es EXACTAMENTE 4 dígitos (diseño §2.1). */
 export const PIN_EMPLEADO_DIGITOS = 4;
 
-/** Contraseña mínima del empleado: la que exige Supabase Auth (6). */
-export const CLAVE_EMPLEADO_MIN = 6;
+/** Contraseña mínima del empleado: 8 caracteres (por encima del mínimo de Supabase Auth, 6). */
+export const CLAVE_EMPLEADO_MIN = 8;
 /** Contraseña máxima del empleado (tope de seguridad, no de Supabase). */
 export const CLAVE_EMPLEADO_MAX = 128;
 
@@ -195,9 +195,14 @@ export function validarUsuarioEmpleado(usuario: string): ResultadoValidacion {
 }
 
 /**
- * Contraseña del empleado: mínimo de Supabase Auth (6) y tope de
- * seguridad (128). No se exige complejidad: el jefe la define en
- * persona y el empleado la escribe en su propio teléfono.
+ * Contraseña del empleado: mínimo 8 caracteres y tope de seguridad
+ * (128), con al menos una letra y un número. La contraseña la define
+ * el jefe en persona y el empleado la escribe en su propio teléfono,
+ * pero una de 6 caracteres sin más (la regla vieja, el mínimo de
+ * Supabase Auth) se adivina demasiado fácil: es la credencial de la
+ * cuenta de Auth del empleado. El rediseño profundo (no sincronizar
+ * el hash a todos los miembros de la tienda) NO se hace: queda
+ * documentado como pendiente, no se toca.
  */
 export function validarClaveEmpleado(clave: string): ResultadoValidacion {
   const c = String(clave ?? '');
@@ -205,6 +210,8 @@ export function validarClaveEmpleado(clave: string): ResultadoValidacion {
     return error(`La contraseña tiene que tener al menos ${CLAVE_EMPLEADO_MIN} caracteres`);
   if (c.length > CLAVE_EMPLEADO_MAX)
     return error(`La contraseña no puede tener más de ${CLAVE_EMPLEADO_MAX} caracteres`);
+  if (!/[a-zA-Z]/.test(c) || !/[0-9]/.test(c))
+    return error('La contraseña tiene que tener al menos una letra y un número');
   return { ok: true };
 }
 

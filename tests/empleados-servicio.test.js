@@ -97,8 +97,11 @@ describe('validación de los datos del jefe', () => {
     expect(usuarioEnUso('ana', [empleadoBase({ usuario: 'ana', activo: false })])).toBe(false);
   });
 
-  it('la contraseña tiene mínimo 6 y máximo 128 caracteres', () => {
-    expect(validarClaveEmpleado('abcdef').ok).toBe(true);
+  it('la contraseña tiene mínimo 8 caracteres, con letra y número, y máximo 128', () => {
+    expect(validarClaveEmpleado('secreta1').ok).toBe(true);
+    expect(validarClaveEmpleado('abcdef').ok).toBe(false);
+    expect(validarClaveEmpleado('12345678').ok).toBe(false);
+    expect(validarClaveEmpleado('abc123').ok).toBe(false);
     expect(validarClaveEmpleado('abc').ok).toBe(false);
     expect(validarClaveEmpleado('').ok).toBe(false);
     expect(validarClaveEmpleado('x'.repeat(129)).ok).toBe(false);
@@ -177,13 +180,13 @@ describe('cambiar PIN conserva el acceso; cambiar clave y dar acceso', () => {
 
   it('cambiar la clave es la misma fila con otro hash', async () => {
     const e = await prepararEmpleadoNuevo({ nombre: 'Ana', pin: '1234', usuario: 'ana', clave: 'secreta1' }, AHORA);
-    const actualizado = await cambiarClaveEmpleado(e, 'nueva99');
+    const actualizado = await cambiarClaveEmpleado(e, 'nueva999');
     expect(actualizado.id).toBe(e.id);
     expect(actualizado.usuario).toBe('ana');
-    expect(await verificarPin('nueva99', actualizado.claveHash)).toBe(true);
+    expect(await verificarPin('nueva999', actualizado.claveHash)).toBe(true);
     expect(await verificarPin('secreta1', actualizado.claveHash)).toBe(false);
     await expect(cambiarClaveEmpleado(e, 'abc')).rejects.toThrow();
-    await expect(cambiarClaveEmpleado(empleadoBase(), 'nueva99')).rejects.toThrow(/no tiene usuario/);
+    await expect(cambiarClaveEmpleado(empleadoBase(), 'nueva999')).rejects.toThrow(/no tiene usuario/);
   });
 
   it('dar acceso a un empleado sin usuario le pone usuario y hash', async () => {

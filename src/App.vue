@@ -611,7 +611,7 @@ function toggleTema() {
  */
 function salirModoEmpleado() {
   if (empleadoStore.haySesionEmpleado && !cfg.modoEmpleado) {
-    empleadoStore.cerrarSesion();
+    void empleadoStore.cerrarSesion();
     toastMsg('Sesión de empleado cerrada', TOAST.OK);
     return;
   }

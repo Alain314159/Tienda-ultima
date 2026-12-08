@@ -389,3 +389,34 @@ describe('motor: precarga por lotes', () => {
     await D.descartes.clear();
   });
 });
+
+describe('setSesion: cambio de cuenta resetea los cursores', () => {
+  it('al cambiar de cuenta se borran CLAVE_TIRADO y CLAVE_ENVIADO', async () => {
+    // R2 P2: los cursores son globales; sin resetearlos, la tienda nueva
+    // retomaba la bajada donde quedó la anterior y perdía filas.
+    const { CLAVE_TIRADO, CLAVE_ENVIADO } = await import('../src/sync/nube');
+    const nube = useNubeStore();
+    nube.setSesion('dueño@example.com');
+    await db.syncMeta.put({ clave: CLAVE_TIRADO, value: 42 });
+    await db.syncMeta.put({ clave: CLAVE_ENVIADO, value: 99 });
+    nube.setSesion('ana@empleados.tienda', 'correo');
+    // El borrado es fire-and-forget: esperar a que aterrice.
+    await vi.waitFor(async () => {
+      expect(await db.syncMeta.get(CLAVE_TIRADO)).toBeUndefined();
+      expect(await db.syncMeta.get(CLAVE_ENVIADO)).toBeUndefined();
+    });
+    expect(nube.sesionCorreo).toBe('ana@empleados.tienda');
+  });
+
+  it('misma cuenta o primera sesión: los cursores no se tocan', async () => {
+    const { CLAVE_TIRADO, CLAVE_ENVIADO } = await import('../src/sync/nube');
+    const nube = useNubeStore();
+    nube.setSesion('dueño@example.com');
+    await db.syncMeta.put({ clave: CLAVE_TIRADO, value: 42 });
+    await db.syncMeta.put({ clave: CLAVE_ENVIADO, value: 99 });
+    nube.setSesion('dueño@example.com');
+    await new Promise((r) => setTimeout(r, 50));
+    expect(await db.syncMeta.get(CLAVE_TIRADO)).toBeDefined();
+    expect(await db.syncMeta.get(CLAVE_ENVIADO)).toBeDefined();
+  });
+});

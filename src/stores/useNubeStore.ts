@@ -22,6 +22,8 @@ import { Log } from '../services/logger';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
 import {
+  CLAVE_ENVIADO,
+  CLAVE_TIRADO,
   clienteNubeDe,
   contarVentasEnCola,
   entrarConCorreo as entrarConCorreoNube,
@@ -327,9 +329,23 @@ export const useNubeStore = defineStore('nube', () => {
    * cuando se pasa explícito: `restaurarSesion` no lo pasa y conserva
    * el persistido en `cargarUltimaSync`. Al cerrar sesión se borran
    * método y elección (pertenecen a la cuenta, no al teléfono).
+   *
+   * Si la cuenta CAMBIA (había otra sesión y entra una distinta), los
+   * cursores de sync se resetean: `CLAVE_TIRADO` (bajada) y
+   * `CLAVE_ENVIADO` (subida) son de la tienda anterior y con ellos la
+   * tienda nueva perdería filas (la bajada retomaría donde quedó la
+   * anterior y la subida creería enviado lo que no se envió). La
+   * próxima vuelta baja todo desde cero bajo la tienda nueva. Sin
+   * sesión anterior no se resetea nada: al restaurar la sesión al
+   * arrancar, los cursores son de esa misma cuenta y valen.
    */
   function setSesion(correo: string | null, metodo?: MetodoSesionNube) {
+    const anterior = sesionCorreo.value;
     sesionCorreo.value = correo;
+    if (correo && anterior && correo !== anterior) {
+      // Cambio de cuenta sin cerrar sesión: cursores obsoletos.
+      void Promise.all([db.syncMeta.delete(CLAVE_TIRADO), db.syncMeta.delete(CLAVE_ENVIADO)]).catch(() => undefined);
+    }
     if (correo) {
       sesionPendiente.value = false;
       if (metodo) {

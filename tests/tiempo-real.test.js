@@ -107,6 +107,30 @@ describe('TiempoReal (clase)', () => {
     expect(servicio.ultimoEventoEn).not.toBeNull();
   });
 
+  it('el temporizador de suscripción se limpia al suscribir (no queda colgado 15 s)', async () => {
+    // R2 M5: el temporizador de 15 s de esperarSuscripcion no se limpiaba
+    // al suscribir. Con relojes falsos se cuenta cuántos temporizadores
+    // quedan pendientes tras SUBSCRIBED: sin limpiar queda 1 colgado.
+    // (Este test no toca IndexedDB: los relojes falsos no la congelan.)
+    vi.useFakeTimers();
+    try {
+      const cliente = clienteFalso();
+      servicio = new TiempoReal({
+        obtenerCliente: async () => cliente,
+        alCambio: () => {},
+        tiempoSuscripcionMs: 15_000,
+        retardoReintento: () => 10,
+      });
+      const p = servicio.iniciar();
+      await vi.advanceTimersByTimeAsync(0);
+      await p;
+      expect(servicio.estado).toBe('en-vivo');
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('sin tienda no suscribe y queda en sin-sesion', async () => {
     const cliente = clienteFalso({ tiendaId: null });
     servicio = new TiempoReal({

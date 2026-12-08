@@ -52,7 +52,8 @@ export const ITERACIONES_CLAVE_AUTOSAVE = 600000;
 export const MIN_ITERACIONES_SOBRE = 100000;
 export const MAX_ITERACIONES_SOBRE = 2_000_000;
 
-const CLAVE_DISPOSITIVO_KEY = 'autosave_clave_dispositivo';
+/** Clave del dispositivo en Preferences (la que cifra los sobres de autosave). */
+export const CLAVE_DISPOSITIVO_KEY = 'autosave_clave_dispositivo';
 const SALT_PIN_KEY = 'autosave_salt_pin';
 
 /** De dónde salió la clave que cifró un sobre. */
@@ -122,6 +123,21 @@ export async function establecerClaveSesionPin(pin: string): Promise<void> {
 export function olvidarClaveSesionPin(): void {
   _claveSesionPin = null;
   _derivacionPin = null;
+}
+
+/**
+ * Olvida la clave del dispositivo (al revocar a un empleado, junto con
+ * la carpeta de respaldos): borra `autosave_clave_dispositivo` de
+ * Preferences y limpia la copia en memoria. Sin la clave, ningún sobre
+ * de respaldo que quedara fuera del teléfono se puede abrir con ella;
+ * el próximo autosave genera una clave nueva si hace falta. La sal del
+ * PIN (`autosave_salt_pin`) NO se toca: pertenece al PIN del teléfono,
+ * que se conserva al revocar.
+ */
+export async function olvidarClaveDispositivo(): Promise<void> {
+  _claveDispositivo = null;
+  _promesaClaveDispositivo = null;
+  await Storage.remove(CLAVE_DISPOSITIVO_KEY);
 }
 
 /**

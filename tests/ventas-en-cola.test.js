@@ -51,6 +51,17 @@ describe('contarVentasEnCola', () => {
     expect(await contarVentasEnCola(ctxA)).toBe(2);
   });
 
+  it('sin cursor (primera subida): cuenta también las ventas viejas sin dispositivo', async () => {
+    // R2 M3: las ventas creadas antes de que se guardara la marca no
+    // tienen `dispositivo` y la primera subida las manda igual (todo el
+    // estado local), así que también están en cola.
+    await A.ventas.put(venta('v1'));
+    await A.ventas.put(venta('v5', undefined));
+    await A.ventas.put(venta('v6', undefined, true));
+    await A.ventas.put(venta('v4', 'dev_zzz'));
+    expect(await contarVentasEnCola(ctxA)).toBe(2);
+  });
+
   it('incremental: solo lo posterior al cursor, una vez por venta', async () => {
     await A.syncMeta.put({ clave: CLAVE_ENVIADO, value: 10 });
     await A.cambios.bulkPut([

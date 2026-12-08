@@ -49,6 +49,7 @@ import {
   errorConCodigo,
   esErrorDefinitivoNube,
   iniciarSesionLocal,
+  membresiaActivaEnServidor,
   mensajeErrorAcceso,
   sesionGuardada,
   sesionVigente,
@@ -176,7 +177,7 @@ export const useEmpleadoStore = defineStore('empleado', () => {
     const ahoraMs = ahora.getTime();
     if (!credencialPorCaducar(empleado, ahoraMs) && !credencialCaducada(empleado, ahoraMs)) return empleado;
     const renovado = renovarCredencial(empleado, ahora);
-    await db.empleados.put(renovado);
+    await P(db.empleados, renovado);
     return renovado;
   }
 
@@ -188,6 +189,14 @@ export const useEmpleadoStore = defineStore('empleado', () => {
    *
    * - Revocado (o fila desaparecida): aplica la revocación (borrado
    *   de los datos del negocio + pantalla «Tu acceso fue revocado»).
+   * - Sin membresía en el servidor (aunque la fila local siga activa):
+   *   tras el corte en el servidor la cuenta deja de ver la tienda y
+   *   la sync ya no trae la fila con `activo: false`, así que la fila
+   *   local sola no basta. Si la cuenta sigue con sesión de nube, se
+   *   pregunta al servidor (`mi_rol()`): sin membresía activa, la
+   *   revocación se aplica igual. Sin sesión de nube, sin red o si el
+   *   servidor no responde, no se sabe y NO se revoca: manda la fila
+   *   local.
    * - Bloqueado: el terminal deja de vender (la vista muestra
    *   «Terminal bloqueado por el jefe») hasta que el jefe lo quite.
    * - Activo y sin bloqueo: actualiza la fila en memoria y quita el
@@ -208,6 +217,13 @@ export const useEmpleadoStore = defineStore('empleado', () => {
       await aplicarRevocacion(clienteSupabase);
       return;
     }
+    // R6 E1: la revocación puede no llegar como fila (ver cabecera).
+    // Sin membresía activa en el servidor, se aplica aunque la fila
+    // local siga activa. `null` = no se pudo saber: no se revoca.
+    if ((await membresiaActivaEnServidor(clienteSupabase)) === false) {
+      await aplicarRevocacion(clienteSupabase);
+      return;
+    }
     empleadoActivo.value = await renovarCredencialSiToca(fila, ahora);
     bloqueado.value = empleadoBloqueado(empleadoActivo.value);
   }
@@ -218,9 +234,12 @@ export const useEmpleadoStore = defineStore('empleado', () => {
    * cierra su sesión local y de nube, BORRA los datos del negocio
    * (catálogo, ventas, fiados, cambios y cursores: reutiliza
    * `borrarDatosLocales`, la configuración del teléfono se conserva),
-   * olvida los emparejamientos de la red local y para la red, el
-   * tiempo real y la vuelta de fondo. Al final pone `revocado` para
-   * que la vista muestre «Tu acceso fue revocado».
+   * borra TAMBIÉN la carpeta de respaldos (Documents/backups/) y la
+   * clave del dispositivo en Preferences (sin ella ningún sobre de
+   * respaldo que quedara fuera del teléfono se puede abrir), olvida
+   * los emparejamientos de la red local y para la red, el tiempo real
+   * y la vuelta de fondo. Al final pone `revocado` para que la vista
+   * muestre «Tu acceso fue revocado».
    *
    * El borrado NO depende de la nube: aunque el cierre de sesión falle
    * (sin internet), los datos se borran igual. Si el borrado fallara,
@@ -252,7 +271,7 @@ export const useEmpleadoStore = defineStore('empleado', () => {
     entradaPorNube.value = false;
     bloqueado.value = false;
     try {
-      const { salirDeNube, borrarDatosLocales } = await import('../sync/nube');
+      const { salirDeNube, borrarDatosLocales, borrarCarpetaRespaldos } = await import('../sync/nube');
       const ctx = { db, seg: seguimiento };
       try {
         await salirDeNube(ctx, { borrarDatosLocales: false }, clienteSupabase);
@@ -260,6 +279,22 @@ export const useEmpleadoStore = defineStore('empleado', () => {
         Log.warn('empleado: no se pudo cerrar la sesión de nube al revocar', err);
       }
       await borrarDatosLocales(ctx);
+      // La carpeta de respaldos y la clave del dispositivo no son
+      // «datos locales» de `borrarDatosLocales`: se borran aquí, en la
+      // revocación, para que en el teléfono no quede ninguna copia del
+      // negocio (ni los sobres cifrados ni la clave que los abre). Cada
+      // borrado es independiente: si uno falla, el otro se intenta igual.
+      try {
+        await borrarCarpetaRespaldos();
+      } catch (err) {
+        Log.warn('empleado: no se pudo borrar la carpeta de respaldos al revocar', err);
+      }
+      try {
+        const { olvidarClaveDispositivo } = await import('../services/claveRespaldo');
+        await olvidarClaveDispositivo();
+      } catch (err) {
+        Log.warn('empleado: no se pudo olvidar la clave del dispositivo al revocar', err);
+      }
     } catch (err) {
       Log.error('empleado: no se pudieron borrar los datos del negocio al revocar', err);
     }
@@ -410,6 +445,26 @@ export const useEmpleadoStore = defineStore('empleado', () => {
           // caen al login local.
           if (esErrorDefinitivoNube(e)) {
             error.value = e instanceof Error ? e.message : 'Tu cuenta no está unida a ninguna tienda.';
+            // Fallo definitivo: la sesión de nube ya es la de esta
+            // cuenta (el `signIn` entró) y `setSesion` ya la registró,
+            // así que hay que cerrarla: si no, el teléfono seguiría
+            // sincronizando con la cuenta de un empleado sin registro
+            // o revocado. `salirDeNube` también resetea los cursores
+            // (la vuelta de sync del login ya avanzó el de bajada bajo
+            // la tienda de esta cuenta). Best-effort: si el cierre
+            // falla (sin red), el login ya falló igual.
+            try {
+              const { salirDeNube } = await import('../sync/nube');
+              await salirDeNube({ db, seg: seguimiento }, { borrarDatosLocales: false }, opciones.clienteSupabase);
+            } catch (err) {
+              Log.warn('empleado: no se pudo cerrar la sesión de nube tras un fallo definitivo', err);
+            }
+            try {
+              const { useNubeStore } = await import('./useNubeStore');
+              useNubeStore().setSesion(null);
+            } catch {
+              // Best-effort.
+            }
             throw e instanceof Error ? e : new Error(error.value);
           }
           Log.warn('empleado: el login directo por nube falló, se intenta en local', e);
@@ -441,8 +496,21 @@ export const useEmpleadoStore = defineStore('empleado', () => {
     }
   }
 
-  /** Cierra la sesión local del empleado (su sesión de nube no se toca). */
-  function cerrarSesion(): void {
+  /**
+   * Cierra la sesión local del empleado Y su sesión de nube. La de nube
+   * se cierra a propósito: con el empleado fuera, el teléfono no debe
+   * seguir sincronizando (ni recibiendo por tiempo real) los datos del
+   * negocio con su cuenta — los datos seguirían bajando a un teléfono
+   * sin empleado activo, y «Nube y cuenta» mostraría una sesión que ya
+   * no es de nadie. La próxima entrada vuelve a abrirla. Los datos
+   * locales del negocio NO se borran (son de la tienda, no del
+   * empleado; el borrado completo es solo al revocar). El cierre de
+   * nube es best-effort (sin red, la sesión local se cierra igual y la
+   * de nube caduca sola): si falla, solo queda constancia.
+   *
+   * El `clienteSupabase` opcional es solo para las pruebas.
+   */
+  async function cerrarSesion(clienteSupabase?: SupabaseClient): Promise<void> {
     cerrarSesionLocal();
     empleadoActivo.value = null;
     sesion.value = null;
@@ -451,6 +519,18 @@ export const useEmpleadoStore = defineStore('empleado', () => {
     bloqueado.value = false;
     revocado.value = false;
     error.value = '';
+    try {
+      const { salirDeNube } = await import('../sync/nube');
+      await salirDeNube({ db, seg: seguimiento }, { borrarDatosLocales: false }, clienteSupabase);
+    } catch (err) {
+      Log.warn('empleado: no se pudo cerrar la sesión de nube al salir', err);
+    }
+    try {
+      const { useNubeStore } = await import('./useNubeStore');
+      useNubeStore().setSesion(null);
+    } catch {
+      // Best-effort.
+    }
   }
 
   return {

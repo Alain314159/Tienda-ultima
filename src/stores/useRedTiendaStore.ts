@@ -27,6 +27,7 @@
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import { db, seguimiento } from '../db';
+import { P } from '../utils/persistencia';
 import { online } from '../services/conectividad';
 import { contarVentasEnCola } from '../sync/nube';
 import { canalSenalWifi } from '../sync/nube';
@@ -253,7 +254,7 @@ export const useRedTiendaStore = defineStore('redTienda', () => {
     ultimoPersistido.set(latido.dispositivo, ahora);
     try {
       const fila = await db.dispositivos.get(latido.dispositivo);
-      if (fila) await db.dispositivos.put({ ...fila, ultimaVezVisto: contacto });
+      if (fila) await P(db.dispositivos, { ...fila, ultimaVezVisto: contacto });
     } catch {
       // Best-effort.
     }

@@ -171,7 +171,7 @@ try {
   await jefe.locator('button:has-text("Equipo")').first().click();
   await jefe.locator('#eq-nombre').waitFor({ timeout: 10000 });
   const textoForm = await jefe.locator('body').innerText();
-  ok('jefe: el formulario pide usuario y contraseña', textoForm.includes('Usuario (para entrar') && textoForm.includes('Contraseña (mín. 6 caracteres)'));
+  ok('jefe: el formulario pide usuario y contraseña', textoForm.includes('Usuario (para entrar') && textoForm.includes('Contraseña (mín. 8 caracteres, con letra y número)'));
   ok('jefe: el formulario ya NO pide correo ni clave temporal', !/clave temporal/i.test(textoForm));
   await jefe.locator('#eq-nombre').fill('Ana');
   await jefe.locator('#eq-pin').fill('1234');

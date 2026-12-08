@@ -18,6 +18,15 @@ import { db } from '../src/db';
 import { genId } from '../src/utils/id';
 import { useEquipoStore } from '../src/stores/useEquipoStore';
 import { useEmpleadoStore } from '../src/stores/useEmpleadoStore';
+import { CLAVE_DISPOSITIVO_KEY } from '../src/services/claveRespaldo';
+import { Storage } from '../src/services/storage';
+import { BackupFolder } from '../src/services/backupFolder';
+
+// La carpeta de respaldos se mockea: en tests no hay Documents/ y lo que
+// importa es que `aplicarRevocacion` la borre (R6 P3).
+vi.mock('../src/services/backupFolder', () => ({
+  BackupFolder: { borrarTodo: vi.fn(async () => 3) },
+}));
 import {
   CLAVE_CORTES_PENDIENTES,
   agregarCortePendiente,
@@ -262,6 +271,68 @@ describe('useEmpleadoStore: comprobarEstadoTrasSync y borrado al revocar', () =>
     const registro = leerRegistroRevocacion();
     expect(registro?.empleadoId).toBe(ana.id);
     expect(registro?.ventas).toEqual([{ id: 'v1', fecha: '2026-12-07T16:00:00.000Z', total: 100, anulada: false }]);
+  });
+
+  it('al revocar se borran también la carpeta de respaldos y la clave del dispositivo', async () => {
+    // R6 P3: el borrado al revocar era incompleto (ni Documents/backups/
+    // ni la clave del teléfono en Preferences).
+    const ana = await sesionAnaConDatos();
+    const empleado = useEmpleadoStore();
+    await Storage.set(CLAVE_DISPOSITIVO_KEY, 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=');
+    expect(await Storage.get(CLAVE_DISPOSITIVO_KEY)).toBeTruthy();
+    BackupFolder.borrarTodo.mockClear();
+    await db.empleados.put({
+      ...(await db.empleados.get(ana.id)),
+      activo: false,
+      fechaRevocacion: AHORA.toISOString(),
+    });
+    await empleado.comprobarEstadoTrasSync(clienteNubeFalso);
+    expect(empleado.revocado).toBe(true);
+    expect(BackupFolder.borrarTodo).toHaveBeenCalledTimes(1);
+    expect(await Storage.get(CLAVE_DISPOSITIVO_KEY)).toBeNull();
+    expect(ana.id).toBeTruthy();
+  });
+
+  it('revocación por cambio de tienda en el servidor: fila local activa pero sin membresía → se revoca', async () => {
+    // R6 E1 (a): tras el corte en el servidor la cuenta deja de ver la
+    // tienda y la sync ya no trae la fila con activo:false. La fila
+    // local sigue activa, pero `mi_rol()` dice que no hay membresía.
+    const ana = await sesionAnaConDatos();
+    const empleado = useEmpleadoStore();
+    const clienteRevocado = {
+      auth: { signOut: vi.fn(async () => ({ error: null })) },
+      rpc: vi.fn(async (fn) => (fn === 'mi_rol' ? { data: 'jefe', error: null } : { data: null, error: null })),
+    };
+    await empleado.comprobarEstadoTrasSync(clienteRevocado);
+    expect(clienteRevocado.rpc).toHaveBeenCalledWith('mi_rol');
+    expect(empleado.revocado).toBe(true);
+    expect(empleado.haySesionEmpleado).toBe(false);
+    expect(await db.productos.count()).toBe(0);
+    expect(await db.ventas.count()).toBe(0);
+    expect(ana.id).toBeTruthy();
+  });
+
+  it('con membresía activa en el servidor no se revoca aunque la fila local no haya cambiado', async () => {
+    const ana = await sesionAnaConDatos();
+    const empleado = useEmpleadoStore();
+    const clienteActivo = {
+      auth: { signOut: vi.fn(async () => ({ error: null })) },
+      rpc: vi.fn(async (fn) => (fn === 'mi_rol' ? { data: 'empleado', error: null } : { data: null, error: null })),
+    };
+    await empleado.comprobarEstadoTrasSync(clienteActivo);
+    expect(empleado.revocado).toBe(false);
+    expect(empleado.haySesionEmpleado).toBe(true);
+    expect(await db.productos.count()).toBe(1);
+    expect(ana.id).toBeTruthy();
+  });
+
+  it('sin membresía comprobable (sin rpc en el cliente) no se revoca: manda la fila local', async () => {
+    const ana = await sesionAnaConDatos();
+    const empleado = useEmpleadoStore();
+    await empleado.comprobarEstadoTrasSync(clienteNubeFalso);
+    expect(empleado.revocado).toBe(false);
+    expect(empleado.haySesionEmpleado).toBe(true);
+    expect(ana.id).toBeTruthy();
   });
 
   it('sin empleado activo no hace nada', async () => {

@@ -70,9 +70,10 @@ import {
 } from '../services/revocacion';
 import { crearCargaPerezosa } from './cargaPerezosa';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { conTimeout, supabase } from '../sync/nube';
+import { conTimeout, mensajeErrorEntrarCorreo, supabase } from '../sync/nube';
 import { TIMEOUT_ENTRAR_NUBE_MS, cambiarClaveEmpleadoNube, crearCuentaEmpleadoNube } from '../services/sesionEmpleado';
 import { Log } from '../services/logger';
+import { P } from '../utils/persistencia';
 
 /** Clave local de las invitaciones (solo este teléfono, ver cabecera). */
 const CLAVE_INVITACIONES = 'tp-equipo-invitaciones';
@@ -230,7 +231,7 @@ export const useEquipoStore = defineStore('equipo', () => {
       usuario: datos.usuario,
       clave: datos.clave,
     });
-    await db.empleados.put(empleado);
+    await P(db.empleados, empleado);
     const invitacion: InvitacionEmpleado = {
       empleadoId: empleado.id,
       codigo: generarCodigoInvitacion(),
@@ -307,7 +308,7 @@ export const useEquipoStore = defineStore('equipo', () => {
       activo: true,
       fechaAlta: new Date().toISOString(),
     };
-    await db.miembros.put(miembro);
+    await P(db.miembros, miembro);
     await cargarTodo();
     return resultado;
   }
@@ -351,9 +352,11 @@ export const useEquipoStore = defineStore('equipo', () => {
     if (!empleado) return null;
     const revocado = revocarEmpleadoRegla(empleado);
     const miembro = miembroDeEmpleado(id);
-    await db.transaction('rw', db.empleados, db.miembros, async () => {
-      await db.empleados.put(revocado);
-      if (miembro && miembro.activo) await db.miembros.put({ ...miembro, activo: false });
+    // La transacción incluye `cambios`: la entrada de seguimiento de
+    // ambas filas es atómica con las filas (ver `P`).
+    await db.transaction('rw', db.empleados, db.miembros, db.cambios, async () => {
+      await P(db.empleados, revocado);
+      if (miembro && miembro.activo) await P(db.miembros, { ...miembro, activo: false });
     });
     invitaciones.value = invitaciones.value.filter((i) => i.empleadoId !== id);
     guardarInvitaciones(invitaciones.value);
@@ -408,7 +411,7 @@ export const useEquipoStore = defineStore('equipo', () => {
     if (!empleado) return null;
     const bloqueado = bloquearEmpleadoRegla(empleado);
     if (bloqueado === empleado) return empleado;
-    await db.empleados.put(bloqueado);
+    await P(db.empleados, bloqueado);
     await cargarTodo();
     return bloqueado;
   }
@@ -422,7 +425,7 @@ export const useEquipoStore = defineStore('equipo', () => {
     if (!empleado) return null;
     const desbloqueado = desbloquearEmpleadoRegla(empleado);
     if (desbloqueado === empleado) return empleado;
-    await db.empleados.put(desbloqueado);
+    await P(db.empleados, desbloqueado);
     await cargarTodo();
     return desbloqueado;
   }
@@ -431,16 +434,31 @@ export const useEquipoStore = defineStore('equipo', () => {
    * Cambiar el PIN es revocar y volver a crear (diseño §2.1): el empleado
    * viejo queda revocado y se crea uno nuevo con el mismo nombre y el PIN
    * nuevo, con su propio código de invitación. Devuelve el empleado nuevo.
+   *
+   * Corte en el servidor: igual que al revocar, la membresía de la cuenta
+   * vieja se corta con `revocar_miembro` (si no, la cuenta vieja seguiría
+   * entrando por nube con el usuario y la contraseña de siempre). Sin
+   * internet (o si el RPC falla) el corte queda pendiente y se reintenta
+   * tras cada sincronización correcta. La cuenta de Auth en sí no se
+   * borra: al crear la cuenta en la nube del empleado nuevo se reutiliza
+   * (mismo usuario y misma contraseña) y la membresía se vuelve a crear.
+   * Los `clientes` opcionales son solo para las pruebas.
    */
-  async function cambiarPin(id: string, pinNuevo: string): Promise<Empleado> {
+  async function cambiarPin(
+    id: string,
+    pinNuevo: string,
+    clientes?: { clientePrincipal?: SupabaseClient }
+  ): Promise<Empleado> {
     const empleado = empleadoPorId(id);
     if (!empleado) throw new Error('Ese empleado no existe');
     const { revocado, nuevo } = await prepararCambioPin(empleado, pinNuevo);
-    await db.transaction('rw', db.empleados, db.miembros, async () => {
-      await db.empleados.put(revocado);
-      await db.empleados.put(nuevo);
-      const miembro = miembroDeEmpleado(id);
-      if (miembro && miembro.activo) await db.miembros.put({ ...miembro, activo: false });
+    const miembro = miembroDeEmpleado(id);
+    // La transacción incluye `cambios`: la entrada de seguimiento de
+    // las tres filas es atómica con las filas (ver `P`).
+    await db.transaction('rw', db.empleados, db.miembros, db.cambios, async () => {
+      await P(db.empleados, revocado);
+      await P(db.empleados, nuevo);
+      if (miembro && miembro.activo) await P(db.miembros, { ...miembro, activo: false });
     });
     invitaciones.value = [
       ...invitaciones.value.filter((i) => i.empleadoId !== id),
@@ -451,6 +469,19 @@ export const useEquipoStore = defineStore('equipo', () => {
       },
     ];
     guardarInvitaciones(invitaciones.value);
+    if (miembro?.authUserId) {
+      try {
+        await cortarMembresiaServidor(miembro.authUserId, clientes?.clientePrincipal);
+        cortesPendientes.value = quitarCortePendiente(id);
+      } catch (e) {
+        Log.warn('equipo: no se pudo cortar la membresía en el servidor al cambiar el PIN, queda pendiente', e);
+        cortesPendientes.value = agregarCortePendiente({
+          empleadoId: id,
+          authUserId: miembro.authUserId,
+          fecha: revocado.fechaRevocacion ?? new Date().toISOString(),
+        });
+      }
+    }
     await cargarTodo();
     return nuevo;
   }
@@ -485,7 +516,7 @@ export const useEquipoStore = defineStore('equipo', () => {
       await cambiarClaveEmpleadoNube(empleado.usuario, claveActual ?? '', claveNueva, clientes?.clienteAlta);
     }
     const actualizado = await cambiarClaveEmpleado(empleado, claveNueva);
-    await db.empleados.put(actualizado);
+    await P(db.empleados, actualizado);
     await cargarTodo();
     return actualizado;
   }
@@ -504,7 +535,7 @@ export const useEquipoStore = defineStore('equipo', () => {
       throw new Error('Ese usuario ya lo usa otro empleado: elige otro');
     }
     const actualizado = await asignarAccesoEmpleado(empleado, usuario, clave);
-    await db.empleados.put(actualizado);
+    await P(db.empleados, actualizado);
     await cargarTodo();
     return actualizado;
   }
@@ -530,14 +561,48 @@ export const useEquipoStore = defineStore('equipo', () => {
    * Aprueba una solicitud pendiente: la membresía queda activa y su
    * `fechaAlta` es ahora. Es el mismo acto que crear la membresía: sin
    * fila activa en `miembros` no hay acceso (Lote A3).
+   *
+   * La aprobación crea la membresía EN EL SERVIDOR (`agregar_miembro`,
+   * con la cuenta del jefe): la fila local sola no basta, porque es el
+   * servidor quien decide qué ve la cuenta (`mi_tienda`/`mi_rol`). Si
+   * la membresía ya está activa en el servidor (`miembro-ya-activo`),
+   * se toma como éxito (reintento idempotente). Si el RPC falla, la
+   * fila local no se toca: el jefe reintenta. Sin cuenta de Auth
+   * (`authUserId`) no hay nada que añadir: el jefe tiene que crearla
+   * primero con «Crear cuenta en la nube». Los `clientes` opcionales
+   * son solo para las pruebas.
+   *
+   * NOTA: en el flujo actual nada crea solicitudes pendientes (el jefe
+   * crea la membresía activa con `crearCuentaNube` al crear al
+   * empleado); la sección «Solicitudes pendientes» de Equipo se quitó
+   * de la vista y el flujo de unión queda como decisión de producto
+   * pendiente. Esta función queda lista para cuando llegue.
    */
-  async function aprobarSolicitud(miembroId: string): Promise<Miembro | null> {
+  async function aprobarSolicitud(
+    miembroId: string,
+    clientes?: { clientePrincipal?: SupabaseClient }
+  ): Promise<Miembro | null> {
     const miembro = miembros.value.find((m) => m.id === miembroId);
     if (!miembro) return null;
     const empleado = empleadoPorId(miembro.empleadoId);
     if (!esSolicitudPendiente(miembro, empleado)) throw new Error('Esa solicitud ya no está pendiente');
+    if (!miembro.authUserId)
+      throw new Error('Este empleado no tiene cuenta en la nube: créala primero con «Crear cuenta en la nube»');
+    const principal = clientes?.clientePrincipal ?? (await supabase());
+    const r = await conTimeout(
+      principal.rpc('agregar_miembro', { miembro: miembro.authUserId }),
+      TIMEOUT_ENTRAR_NUBE_MS,
+      'equipo: aprobar solicitud'
+    );
+    if (r.error) {
+      if (/miembro-ya-activo/.test(r.error.message ?? '')) {
+        // Reintento: la membresía ya estaba activa, no hay nada que hacer.
+      } else {
+        throw new Error(mensajeErrorEntrarCorreo(r.error));
+      }
+    }
     const aprobado = aprobarSolicitudRegla(miembro);
-    await db.miembros.put(aprobado);
+    await P(db.miembros, aprobado);
     await cargarTodo();
     return aprobado;
   }

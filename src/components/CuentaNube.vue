@@ -22,6 +22,7 @@
  * del teléfono sin más barrera.
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { useRouter } from 'vue-router';
 import { DialogRoot, DialogPortal, DialogOverlay, DialogContent, DialogTitle } from 'reka-ui';
 import { db, seguimiento } from '../db';
 import { recargarTodoStores } from '../stores/recarga';
@@ -52,6 +53,7 @@ function onOpenChange(open: boolean) {
 // texto local y el diálogo de cierre de sesión.
 const nube = useNubeStore();
 const ui = useUIStore();
+const router = useRouter();
 /** Sesión local del empleado (Lote A5): usuario + contraseña, sin internet vale. */
 const empleado = useEmpleadoStore();
 const empUsuario = ref('');
@@ -118,9 +120,9 @@ async function entrarNubeEmpleado(): Promise<void> {
   }
 }
 
-/** Cierra la sesión local del empleado (su sesión de nube no se toca). */
+/** Cierra la sesión del empleado: la local y la de nube (ver `cerrarSesion`). */
 function salirEmpleado(): void {
-  empleado.cerrarSesion();
+  void empleado.cerrarSesion();
   toastMsg('Sesión de empleado cerrada');
 }
 const sesion = computed(() => (nube.sesionCorreo ? { correo: nube.sesionCorreo } : null));
@@ -257,6 +259,16 @@ async function elegirTienda(opcion: 'crear' | 'unirme' | null): Promise<void> {
   } catch (e) {
     aviso.value = e instanceof Error ? e.message : 'No se pudo guardar la elección.';
   }
+}
+
+/**
+ * «Crear mi tienda» ya está hecho al elegirlo: la tienda del jefe ES su
+ * propia cuenta (su uid), así que no hay nada que crear en el servidor.
+ * Este botón solo lleva a Equipo, donde se crean los empleados.
+ */
+function irAEquipo(): void {
+  emit('cerrar');
+  void router.push({ name: 'equipo' });
 }
 
 /** Primer toque a «Cerrar sesión»: abre la confirmación. El PIN se pide al elegir borrar los datos, que es lo destructivo (1.10). */
@@ -472,11 +484,16 @@ onBeforeUnmount(() => {
           <p class="nube-texto">La sincronización es automática. Última: {{ textoUltima }}.</p>
           <p v-if="resumen" class="nube-texto">{{ resumen }}</p>
           <p v-if="nube.avisoReloj" class="nube-aviso">{{ nube.avisoReloj }}</p>
-          <!-- D11: la cuenta no es la tienda. La creación y la unión se
-               completan en Equipo (Lotes A4/A5); aquí solo vive la elección.
-               Decisión de Alain 2026-12-07: «Crear mi tienda» SOLO para
-               quien entró con Google (el primer jefe se crea con Google);
-               quien entró por correo solo puede «Unirme a una tienda». -->
+          <!-- D11: la cuenta no es la tienda. La tienda del jefe ES su
+               propia cuenta (su uid): «Crear mi tienda» no necesita
+               llamada al servidor, ya eres jefe de tu tienda al
+               elegirlo. «Unirme» no tiene flujo de solicitud (decisión
+               de producto pendiente): el jefe crea la cuenta del
+               empleado en persona en Equipo y el empleado entra con su
+               usuario y su contraseña. Decisión de Alain 2026-12-07:
+               «Crear mi tienda» SOLO para quien entró con Google (el
+               primer jefe se crea con Google); quien entró por correo
+               solo puede «Unirme a una tienda». -->
           <template v-if="!nube.eleccionTienda">
             <p class="nube-texto"><strong>¿Qué quieres hacer con esta cuenta?</strong></p>
             <button
@@ -497,19 +514,30 @@ onBeforeUnmount(() => {
               Unirme a una tienda
             </button>
             <p v-if="nube.puedeCrearTienda" class="nube-texto">
-              «Crear mi tienda» te hace jefe de tu propia tienda; «Unirme a una tienda» es para entrar como empleado en
-              la tienda de tu jefe, con su invitación y su aprobación.
+              «Crear mi tienda» te hace jefe de tu propia tienda: tu tienda es tu propia cuenta, no hay nada que crear
+              en el servidor. «Unirme a una tienda» es para entrar como empleado en la tienda de tu jefe: él te crea la
+              cuenta en persona en Equipo y entras con tu usuario y tu contraseña.
             </p>
             <p v-else class="nube-texto">
               Entraste con correo: para crear una tienda entra con Google. Para unirte como empleado en la tienda de tu
-              jefe, elige «Unirme a una tienda» (tu jefe te aprueba después en Equipo).
+              jefe, elige «Unirme a una tienda»: tu jefe te crea la cuenta en persona en Equipo y entras con tu usuario
+              y tu contraseña.
             </p>
+          </template>
+          <template v-else-if="nube.eleccionTienda === 'crear'">
+            <p class="nube-texto">
+              <strong>Ya eres jefe de tu tienda.</strong> Tu tienda es tu propia cuenta: no hay nada más que crear. Ve a
+              Equipo para crear empleados.
+            </p>
+            <button class="nube-boton" type="button" :disabled="ocupado" @click="irAEquipo">Ir a Equipo</button>
+            <button class="nube-boton nube-secundario" type="button" :disabled="ocupado" @click="elegirTienda(null)">
+              Cambiar elección
+            </button>
           </template>
           <template v-else>
             <p class="nube-texto">
-              Elegiste:
-              <strong>{{ nube.eleccionTienda === 'crear' ? 'Crear mi tienda' : 'Unirme a una tienda' }}</strong>. La
-              creación y la unión se completan en Equipo, que llega en el próximo paso.
+              <strong>Para unirte, tu jefe te crea la cuenta en persona en Equipo.</strong> Pídele tu usuario y tu
+              contraseña y entra arriba como empleado.
             </p>
             <button class="nube-boton nube-secundario" type="button" :disabled="ocupado" @click="elegirTienda(null)">
               Cambiar elección
