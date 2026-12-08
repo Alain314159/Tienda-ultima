@@ -77,13 +77,9 @@ describe('insights: equivalencia tras la optimización', () => {
       ],
       ventas: [
         // Bajo costo (ganancia negativa) hace 2 días.
-        venta(2, 80, -10, [
-          { productoId: 'p1', nombre: 'A', cantidad: 1, precio: 80, costo: 90, ganancia: -10 },
-        ]),
+        venta(2, 80, -10, [{ productoId: 'p1', nombre: 'A', cantidad: 1, precio: 80, costo: 90, ganancia: -10 }]),
         // Descuento del 30% sobre el precio base de p1 (umbral 20%).
-        venta(1, 70, 20, [
-          { productoId: 'p1', nombre: 'A', cantidad: 1, precio: 70, costo: 50, ganancia: 20 },
-        ]),
+        venta(1, 70, 20, [{ productoId: 'p1', nombre: 'A', cantidad: 1, precio: 70, costo: 50, ganancia: 20 }]),
         // Ventas del mes para el top producto (p1 gana más).
         venta(3, 100, 30),
         venta(4, 100, 30),
@@ -144,9 +140,7 @@ describe('insights: equivalencia tras la optimización', () => {
       lotes: [{ id: 'l1', productoId: 'p1', fecha: '2026-01-02T12:00:00.000Z' }],
       // La venta reciente es de p2, no de p1: p1 queda sin movimiento.
       ventas: [
-        venta(1, 100, 30, [
-          { productoId: 'p2', nombre: 'B', cantidad: 1, precio: 50, costo: 30, ganancia: 20 },
-        ]),
+        venta(1, 100, 30, [{ productoId: 'p2', nombre: 'B', cantidad: 1, precio: 50, costo: 30, ganancia: 20 }]),
       ],
     });
     const claves = generarRecomendaciones(estado).map((r) => r.clave);

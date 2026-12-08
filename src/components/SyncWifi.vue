@@ -909,6 +909,7 @@ onBeforeUnmount(() => {
   padding: 12px 14px;
   font-size: 1rem;
   font-weight: 600;
+
   /* A-P4 (hallazgo de la verificación E2E): color: var(--bg) sobre
      var(--pri) no llega a 4,5:1 en tema claro (axe color-contrast).
      Mismo tratamiento que .btn.pri: degradado oscuro + texto blanco. */

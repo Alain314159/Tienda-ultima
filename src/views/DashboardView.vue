@@ -642,9 +642,11 @@ function irSeccion(s?: string | null, refId?: string) {
   margin-top: 0.85rem;
   cursor: pointer;
 }
+
 .card-tienda-ahora:active {
   transform: scale(0.98);
 }
+
 .dot-vivo {
   display: inline-block;
   width: 10px;
@@ -654,10 +656,12 @@ function irSeccion(s?: string | null, refId?: string) {
   flex-shrink: 0;
   animation: pulse 1.8s infinite;
 }
+
 .dot-vivo.apagado {
   background: var(--mut);
   animation: none;
 }
+
 .texto-tiempo-real {
   margin-left: auto;
   font-size: 0.8rem;

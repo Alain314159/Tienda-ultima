@@ -49,7 +49,7 @@ const autoConfirmarModal = async (page, textoBoton = 'Confirmar') => {
           '  ⚠ modales visibles: ' + JSON.stringify(visibles.map((t) => t.replace(/\s+/g, ' ').slice(0, 120)))
         );
       }
-    } catch (_) {}
+    } catch {}
     return false;
   }
 };
@@ -77,20 +77,20 @@ const cerrarAvisoDatos = async (page) => {
       await descartar.click({ timeout: 5000 });
       await esperar(400);
     }
-  } catch (_) {
+  } catch {
     // Sin aviso: seguir.
   }
 };
 
-const leerDB = (page, store, fn) => page.evaluate(async ({ store, fnStr }) => {
-  const fn = eval('(' + fnStr + ')');
+const leerDB = (page, store, fn) => page.evaluate(async ({ store: nombreStore, fnStr }) => {
+  const fnEval = eval('(' + fnStr + ')');
   const dbReq = indexedDB.open('TiendaProDB');
   return new Promise(resolve => {
     dbReq.onsuccess = () => {
       const db = dbReq.result;
-      const tx = db.transaction(store, 'readonly');
-      const req = tx.objectStore(store).getAll();
-      req.onsuccess = () => resolve(fn(req.result));
+      const tx = db.transaction(nombreStore, 'readonly');
+      const req = tx.objectStore(nombreStore).getAll();
+      req.onsuccess = () => resolve(fnEval(req.result));
     };
   });
 }, { store, fnStr: fn.toString() });
@@ -353,7 +353,7 @@ const leerDB = (page, store, fn) => page.evaluate(async ({ store, fnStr }) => {
     await page.click('.sheet button:has-text("Resúmenes")');
     await esperar(1200);
 
-    try { await clickVisible(page, 'section:visible button:has-text("Hoy")'); await esperar(600); } catch (_) {}
+    try { await clickVisible(page, 'section:visible button:has-text("Hoy")'); await esperar(600); } catch {}
     await clickVisible(page, 'section:visible button:has-text("Actualizar cuadre")');
     await esperar(2500);
 
@@ -401,7 +401,7 @@ const leerDB = (page, store, fn) => page.evaluate(async ({ store, fnStr }) => {
     try {
       await page.screenshot({ path: 'functional-error.png', fullPage: true });
       console.log('  📷 Screenshot: ./functional-error.png');
-    } catch (_) {}
+    } catch {}
     process.exit(1);
   } finally {
     await browser.close();

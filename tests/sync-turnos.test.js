@@ -172,11 +172,7 @@ describe('validarFilaRemota de turnos', () => {
   it('rechaza montos negativos y fechas fuera de rango', () => {
     expect(validarFilaRemota(fila('turnos', 't1', turnoAbierto('t1', { efectivoInicial: -5 })))).toMatch(/monto/);
     expect(validarFilaRemota(fila('turnos', 't1', turnoCerrado('t1', { efectivoContado: -1 })))).toMatch(/monto/);
-    expect(validarFilaRemota(fila('turnos', 't1', turnoAbierto('t1', { fechaApertura: 'basura' })))).toMatch(
-      /fecha/
-    );
-    expect(validarFilaRemota(fila('turnos', 't1', turnoCerrado('t1', { fechaCierre: '9999-01-01' })))).toMatch(
-      /fecha/
-    );
+    expect(validarFilaRemota(fila('turnos', 't1', turnoAbierto('t1', { fechaApertura: 'basura' })))).toMatch(/fecha/);
+    expect(validarFilaRemota(fila('turnos', 't1', turnoCerrado('t1', { fechaCierre: '9999-01-01' })))).toMatch(/fecha/);
   });
 });

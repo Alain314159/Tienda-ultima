@@ -192,7 +192,7 @@ const esperar = (ms) => new Promise(r => setTimeout(r, ms));
     try {
       await page.screenshot({ path: 'smoke-error.png', fullPage: true });
       console.log('  📷 Screenshot: ./smoke-error.png');
-    } catch (_) {}
+    } catch {}
   } finally {
     await browser.close();
 

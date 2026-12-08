@@ -19,13 +19,13 @@
     "functional": "node tests/functional.spec.mjs",
     "functional:local": "BASE_URL=http://localhost:4173/Tienda-ultima/ node tests/functional.spec.mjs",
     "test:all": "vitest run && node tests/smoke.spec.mjs && node tests/functional.spec.mjs",
-    "lint": "eslint src/",
-    "lint:strict": "eslint src/ --max-warnings 0",
-    "lint:fix": "eslint src/ --fix",
+    "lint": "eslint src/ tests/ scripts/",
+    "lint:strict": "eslint src/ tests/ scripts/ --max-warnings 0",
+    "lint:fix": "eslint src/ tests/ scripts/ --fix",
     "typecheck": "vue-tsc --noEmit",
     "format": "prettier --write \"src/**/*.{ts,vue,css}\"",
     "format:check": "prettier --check \"src/**/*.{ts,vue,css}\"",
-    "lint:all": "eslint src/",
+    "lint:all": "eslint src/ tests/ scripts/",
     "lint:css": "stylelint \"src/**/*.{css,vue}\"",
     "lint:css:fix": "stylelint \"src/**/*.{css,vue}\" --fix",
     "commitlint": "commitlint --edit",
@@ -34,7 +34,8 @@
     "sync:android-version": "node scripts/sync-android-version.mjs",
     "apk:debug": "npm run build:cap && cd android && ./gradlew assembleDebug",
     "apk:release": "npm run build:cap && cd android && ./gradlew assembleRelease -PTIENDA_RELEASE_STORE_FILE=\"$TIENDA_KEYSTORE\" -PTIENDA_RELEASE_STORE_PASSWORD=\"$TIENDA_STORE_PASS\" -PTIENDA_RELEASE_KEY_ALIAS=\"$TIENDA_KEY_ALIAS\" -PTIENDA_RELEASE_KEY_PASSWORD=\"$TIENDA_KEY_PASS\"",
-    "test:enlace": "node tests/sync-enlace.spec.mjs"
+    "test:enlace": "node tests/sync-enlace.spec.mjs",
+    "test:e2e-cuentas": "node tests/e2e-a13-verificacion.spec.mjs && node tests/e2e-a5-empleado.spec.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.2",

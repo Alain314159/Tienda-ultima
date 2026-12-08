@@ -21,7 +21,6 @@ vi.mock('../src/utils/toast', () => ({ toastMsg: vi.fn() }));
 
 import { db } from '../src/db';
 import { useClientesStore, superaLimiteCredito } from '../src/stores/useClientesStore';
-import { useFiadosStore } from '../src/stores/useFiadosStore';
 import { useCobro } from '../src/composables/useCobro';
 import { useUIStore } from '../src/stores/useUIStore';
 import { useVentasStore } from '../src/stores/useVentasStore';
@@ -279,29 +278,25 @@ describe('ClientesView: editar el límite en la ficha', () => {
 });
 
 describe('rendimiento: chequeo de límite con muchos fiados', () => {
-  it(
-    '500 fiados: el chequeo (saldo + tope) sigue siendo rápido',
-    async () => {
-      const N = 500;
-      await db.clientes.put(clienteBase({ limiteCredito: 5000 }));
-      const fiados = [];
-      for (let i = 0; i < N; i++) {
-        fiados.push(fiadoBase('f' + i, { ventaId: 'v' + i, total: 10, abonado: 0, saldoPendiente: 10 }));
-      }
-      await db.fiados.bulkPut(fiados);
-      const { chequearLimiteCredito } = useCobro();
-      const t0 = performance.now();
-      const v = await chequearLimiteCredito('c1', 100);
-      const ms = performance.now() - t0;
-      console.log(`chequearLimiteCredito con ${N} fiados: ${ms.toFixed(1)} ms`);
-      expect(v.saldo).toBe(N * 10);
-      expect(v.excede).toBe(true);
-      // Umbral generoso: la VM compartida es lenta y varía (en la
-      // corrida de referencia midió ~5,7 s con otros lotes corriendo en
-      // paralelo); lo que se vigila es el orden de magnitud, no el
-      // milisegundo. El chequeo es una sola lectura de `fiados` + suma.
-      expect(ms).toBeLessThan(10000);
-    },
-    60000
-  );
+  it('500 fiados: el chequeo (saldo + tope) sigue siendo rápido', async () => {
+    const N = 500;
+    await db.clientes.put(clienteBase({ limiteCredito: 5000 }));
+    const fiados = [];
+    for (let i = 0; i < N; i++) {
+      fiados.push(fiadoBase('f' + i, { ventaId: 'v' + i, total: 10, abonado: 0, saldoPendiente: 10 }));
+    }
+    await db.fiados.bulkPut(fiados);
+    const { chequearLimiteCredito } = useCobro();
+    const t0 = performance.now();
+    const v = await chequearLimiteCredito('c1', 100);
+    const ms = performance.now() - t0;
+    console.log(`chequearLimiteCredito con ${N} fiados: ${ms.toFixed(1)} ms`);
+    expect(v.saldo).toBe(N * 10);
+    expect(v.excede).toBe(true);
+    // Umbral generoso: la VM compartida es lenta y varía (en la
+    // corrida de referencia midió ~5,7 s con otros lotes corriendo en
+    // paralelo); lo que se vigila es el orden de magnitud, no el
+    // milisegundo. El chequeo es una sola lectura de `fiados` + suma.
+    expect(ms).toBeLessThan(10000);
+  }, 60000);
 });

@@ -6,7 +6,6 @@
  * tamaño real de una descripción WebRTC, y un QR dibujado se lee de vuelta.
  */
 import { describe, it, expect } from 'vitest';
-import QRCode from 'qrcode';
 import {
   aBase45,
   codificarCodigo,
@@ -16,9 +15,10 @@ import {
   limpiarCodigo,
   rolDe,
 } from '../src/sync/codigo';
-import { leerQr } from '../src/sync/qr';
+import { leerQr, qrACanvas, MARGEN_QR } from '../src/sync/qr';
 
-const CANDIDATO = 'a=candidate:4234997325 1 udp 2043278322 192.168.1.%d 54400 typ generation 0 ufrag 4ZcD network-cost 999';
+const CANDIDATO =
+  'a=candidate:4234997325 1 udp 2043278322 192.168.1.%d 54400 typ generation 0 ufrag 4ZcD network-cost 999';
 const SDP = [
   'v=0',
   'o=- 4611731400430051336 2 IN IP4 127.0.0.1',
@@ -46,23 +46,21 @@ function determinista(n) {
   return b;
 }
 
-/** Convierte los módulos del QR en píxeles RGBA, como los entregaría una cámara. */
-function pixeles(qr, margen = 4, escala = 4) {
-  const lado = (qr.modules.size + margen * 2) * escala;
-  const data = new Uint8ClampedArray(lado * lado * 4).fill(255);
-  for (let y = 0; y < lado; y++) {
-    for (let x = 0; x < lado; x++) {
-      const f = Math.floor(y / escala) - margen;
-      const c = Math.floor(x / escala) - margen;
-      if (f >= 0 && c >= 0 && f < qr.modules.size && c < qr.modules.size && qr.modules.get(f, c)) {
-        const i = (y * lado + x) * 4;
-        data[i] = 0;
-        data[i + 1] = 0;
-        data[i + 2] = 0;
-      }
-    }
-  }
-  return { data, width: lado, height: lado };
+/** Canvas mínimo para qrACanvas: node-qrcode dibuja con createImageData + putImageData. */
+function lienzoQRFalso() {
+  let imagen = null;
+  const ctx = {
+    createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4), width: w, height: h }),
+    putImageData: (img) => {
+      imagen = img;
+    },
+    clearRect: () => {},
+  };
+  const lienzo = { width: 0, height: 0, style: {}, getContext: () => ctx };
+  return {
+    lienzo,
+    pixeles: () => ({ data: imagen.data, width: imagen.width, height: imagen.height }),
+  };
 }
 
 describe('base45', () => {
@@ -119,11 +117,17 @@ describe('código de enlace', () => {
     await expect(decodificarCodigo('TP1COABC')).rejects.toThrow();
   });
 
-  it('un QR dibujado con el código se lee de vuelta', async () => {
+  it('un QR dibujado con las opciones reales de producción se lee de vuelta (R4 P2)', async () => {
+    // Antes este test construía los píxeles a mano con margen 4 y nivel L,
+    // mientras la producción dibuja con qrACanvas (margen 1, nivel M,
+    // ancho 320): el test pasaba aunque la producción fallara. Ahora usa
+    // qrACanvas de verdad y las opciones reales (margen ≥4, nivel M).
+    expect(MARGEN_QR).toBeGreaterThanOrEqual(4);
     const codigo = await codificarCodigo(SDP, 'oferta');
-    const qr = QRCode.create(codigo, { errorCorrectionLevel: 'L' });
-    expect(await leerQr(pixeles(qr))).toBe(codigo);
-    expect(await leerQr(pixeles(qr, 4, 2))).toBe(codigo);
+    const { lienzo, pixeles } = lienzoQRFalso();
+    await qrACanvas(lienzo, codigo);
+    expect(lienzo.width).toBe(320);
+    expect(await leerQr(pixeles())).toBe(codigo);
     expect(await leerQr({ data: new Uint8ClampedArray(64), width: 4, height: 4 })).toBeNull();
   });
 });

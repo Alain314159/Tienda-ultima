@@ -72,14 +72,14 @@ const leerPeriodoInicio = (page) =>
 /** Siembra periodoInicio y (opcional) un cierre en IndexedDB. */
 const sembrar = (page, periodoInicio, cierre) =>
   page.evaluate(
-    ({ periodoInicio, cierre }) =>
+    ({ periodoInicio: inicio, cierre: cierreSembrado }) =>
       new Promise((resolve, reject) => {
         const req = indexedDB.open('TiendaProDB');
         req.onsuccess = () => {
           const db = req.result;
           const tx = db.transaction(['config', 'cierres'], 'readwrite');
-          tx.objectStore('config').put({ key: 'cfg', value: { periodoInicio } });
-          if (cierre) tx.objectStore('cierres').put(cierre);
+          tx.objectStore('config').put({ key: 'cfg', value: { periodoInicio: inicio } });
+          if (cierreSembrado) tx.objectStore('cierres').put(cierreSembrado);
           tx.oncomplete = () => resolve(true);
           tx.onerror = () => reject(tx.error);
         };

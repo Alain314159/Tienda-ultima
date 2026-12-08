@@ -117,4 +117,3 @@ describe('id: generación y clonado', () => {
     expect(clon.fn).toBeUndefined();
   });
 });
-

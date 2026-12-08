@@ -20,8 +20,14 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # R4 P8: CI exige cero advertencias (lint:strict = --max-warnings 0)
+      # y cubre src/, tests/ y scripts/ (antes solo src/ y sin el tope).
       - name: Lint (ESLint, cero advertencias)
-        run: npm run lint
+        run: npm run lint:strict
+
+      # R4 M10: lint:css (Stylelint) no corría en CI aunque el script existía.
+      - name: Lint CSS (Stylelint)
+        run: npm run lint:css
 
       - name: Formato (Prettier)
         run: npm run format:check

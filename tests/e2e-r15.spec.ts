@@ -47,7 +47,7 @@ async function abrirAppLimpia(page: Page) {
   await esperar(1500);
 }
 
-const leerDB = (page: Page, store: string, fn: (arr: any[]) => unknown) =>
+const leerDB = (page: Page, store: string, fn: (arr: unknown[]) => unknown) =>
   page.evaluate(
     async ({ store: nombreStore, fnStr }: { store: string; fnStr: string }) => {
       const fnEval = eval('(' + fnStr + ')');
@@ -139,7 +139,7 @@ test('C-P4 Compras: costo ∞ (el navegador lo vacía) y costo 0 se rechazan; la
     await esperar(1500);
   }
   expect(await leerDB(page, 'compras', (arr) => arr.length)).toBe(1);
-  expect(await leerDB(page, 'compras', (arr) => (arr[0] as any).total)).toBe(100);
+  expect(await leerDB(page, 'compras', (arr) => (arr[0] as { total?: unknown }).total)).toBe(100);
   expect(errores).toEqual([]);
 });
 

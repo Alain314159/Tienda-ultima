@@ -133,10 +133,7 @@ describe('confirmarPago con recibido OPCIONAL: vacío = pago exacto', () => {
     expect(useUIStore().confirm.activo).toBe(false);
     // Igual que arriba: el modal se cierra después de que la venta
     // entra al store; esperar a los dos estados, no solo a la venta.
-    await esperar(
-      () => useVentasStore().ventas.length === 1 && useUIStore().cobroAbierto === false,
-      10000
-    );
+    await esperar(() => useVentasStore().ventas.length === 1 && useUIStore().cobroAbierto === false, 10000);
     expect((await db.ventas.toArray())[0].total).toBe(30);
     expect(useUIStore().cobroAbierto).toBe(false);
   });

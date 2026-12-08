@@ -45,16 +45,10 @@ vi.mock('reka-ui', () => {
 });
 
 import { db } from '../src/db';
-import {
-  generarAsientos,
-  balanceGeneral,
-  CUENTAS,
-  regenerarAsientos,
-  regenerarAsientosPorRefs,
-} from '../src/services/libroDiario';
+import { balanceGeneral, CUENTAS, regenerarAsientos, regenerarAsientosPorRefs } from '../src/services/libroDiario';
 import { useVentasStore } from '../src/stores/useVentasStore';
 import { useCajaStore } from '../src/stores/useCajaStore';
-import { useFiadosStore, esFiadoVencido, saldoPendienteDe } from '../src/stores/useFiadosStore';
+import { useFiadosStore, esFiadoVencido } from '../src/stores/useFiadosStore';
 import { useClientesStore } from '../src/stores/useClientesStore';
 import { useLotesStore } from '../src/stores/useLotesStore';
 import { useProductosStore } from '../src/stores/useProductosStore';

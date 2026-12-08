@@ -391,7 +391,6 @@ describe('InventarioView: lista y filtros', () => {
     await sembrarProducto({ id: 'p2', nombre: 'Agotado', precio: 20 });
     await sembrarLote({ id: 'l1', productoId: 'p1', cantidadInicial: 10 });
 
-    const store = useProductosStore();
     useUIStore().setFiltroStock('agotados');
     const w = await montar();
     expect(w.findAll('.inv-group').length).toBe(1);

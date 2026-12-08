@@ -16,7 +16,7 @@
  * 3. Sin huérfanos: cada archivo de `docs/` está enlazado desde
  *    `docs/README.md` (o, para los ADR, desde `docs/decisions/README.md`).
  */
-import { readdirSync, readFileSync, existsSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { join, dirname, resolve, relative, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 

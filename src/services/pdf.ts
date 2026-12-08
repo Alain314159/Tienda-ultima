@@ -171,16 +171,22 @@ export async function generarPDFCuadre(r: ResultadoCuadre, ctx: ContextoPDF): Pr
   }
 
   // ============ PÁGINA 2+: TABLA POR PRODUCTO ============
+  // R4 E1: la página 2 es apaisada (297×210), no vertical: PW/PH de la
+  // página 1 (210×297) NO valen aquí — la banda azul quedaba de 210 mm
+  // y el pie en y=291 quedaba fuera de la página de 210 mm. Las
+  // dimensiones se recalculan por página (PW2/PH2 para la apaisada).
   doc.addPage('a4', 'landscape');
+  const PW2 = doc.internal.pageSize.getWidth();
+  const PH2 = doc.internal.pageSize.getHeight();
   doc.setFillColor(33, 150, 243);
-  doc.rect(0, 0, PW, 16, 'F');
+  doc.rect(0, 0, PW2, 16, 'F');
   doc.setTextColor(255, 255, 255);
   doc.setFontSize(12);
   doc.setFont('helvetica', 'bold');
   doc.text('Detalle por producto', 14, 11);
   doc.setFontSize(8);
   doc.setFont('helvetica', 'normal');
-  doc.text((ctx.nombreTienda || '') + '  ·  ' + r._fechaI + ' al ' + r._fechaF, PW - 14, 11, {
+  doc.text((ctx.nombreTienda || '') + '  ·  ' + r._fechaI + ' al ' + r._fechaF, PW2 - 14, 11, {
     align: 'right',
   });
 
@@ -262,13 +268,18 @@ export async function generarPDFCuadre(r: ResultadoCuadre, ctx: ContextoPDF): Pr
   });
 
   // ============ FOOTER EN TODAS LAS PÁGINAS ============
+  // R4 E1: el pie usa las dimensiones de CADA página (la 1 vertical
+  // 210×297, las demás apaisadas 297×210): con PH de la página 1 el pie
+  // de la apaisada caía en y=291, fuera de sus 210 mm.
   const totalPages = (doc.internal as unknown as { getNumberOfPages: () => number }).getNumberOfPages();
   for (let p = 1; p <= totalPages; p++) {
     doc.setPage(p);
+    const anchoPagina = p === 1 ? PW : PW2;
+    const altoPagina = p === 1 ? PH : PH2;
     doc.setFontSize(7);
     doc.setTextColor(150);
-    doc.text((ctx.nombreTienda || 'Tienda Pro') + '  ·  Generado ' + generadoTxt, 10, PH - 6);
-    doc.text('Pagina ' + p + ' de ' + totalPages, PW - 10, PH - 6, { align: 'right' });
+    doc.text((ctx.nombreTienda || 'Tienda Pro') + '  ·  Generado ' + generadoTxt, 10, altoPagina - 6);
+    doc.text('Pagina ' + p + ' de ' + totalPages, anchoPagina - 10, altoPagina - 6, { align: 'right' });
   }
 
   const nombre = 'cuadre-' + r._fechaI + '-' + r._fechaF + '.pdf';
@@ -308,7 +319,6 @@ export async function generarPDFRecibo(d: DatosRecibo): Promise<string | null> {
 
   const doc = new jsPDF();
   const PW = doc.internal.pageSize.getWidth();
-  const PH = doc.internal.pageSize.getHeight();
   const metodo = metodoPagoDeVenta(d.venta);
   const { recibido, vuelto, falta } = detallePago(d);
 
@@ -363,9 +373,16 @@ export async function generarPDFRecibo(d: DatosRecibo): Promise<string | null> {
     margin: { left: 90 },
   });
 
+  // R4 M5: el «¡Gracias!» iba en PH - 14, fijo: con muchos productos la
+  // tabla de totales llega más abajo y lo solapaba. Va tras la tabla
+  // (finalY + hueco), como ya se hace para los totales.
   doc.setFontSize(10);
   doc.setTextColor(30, 41, 59);
-  doc.text('¡Gracias por su compra!', 14, PH - 14);
+  doc.text(
+    '¡Gracias por su compra!',
+    14,
+    (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 10
+  );
 
   const sello = new Date(d.venta.fecha);
   const nombre = isNaN(sello.getTime())
@@ -397,7 +414,6 @@ export async function generarPDFReciboAbono(d: DatosReciboAbono): Promise<string
 
   const doc = new jsPDF();
   const PW = doc.internal.pageSize.getWidth();
-  const PH = doc.internal.pageSize.getHeight();
   const a = d.abono;
 
   // ============ PORTADA ============
@@ -432,9 +448,14 @@ export async function generarPDFReciboAbono(d: DatosReciboAbono): Promise<string
     columnStyles: { 0: { cellWidth: 60, fontStyle: 'bold' }, 1: { cellWidth: 120, halign: 'right' } },
   });
 
+  // R4 M5 (igual que el recibo de venta): tras la tabla, no en PH - 14.
   doc.setFontSize(10);
   doc.setTextColor(30, 41, 59);
-  doc.text(a.saldoRestante > 0.01 ? '¡Gracias por su pago!' : '¡Fiado pagado, gracias!', 14, PH - 14);
+  doc.text(
+    a.saldoRestante > 0.01 ? '¡Gracias por su pago!' : '¡Fiado pagado, gracias!',
+    14,
+    (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 10
+  );
 
   const sello = new Date(a.fecha);
   const nombre = isNaN(sello.getTime())

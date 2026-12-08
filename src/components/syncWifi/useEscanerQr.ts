@@ -104,7 +104,10 @@ export function useEscanerQr(opts: {
       temporizador = setTimeout(bucle, 200);
       return;
     }
-    const ancho = Math.min(800, v.videoWidth);
+    // R4 P6: el lienzo de decodificación se capa a ~640 px en su lado
+    // mayor (la skill de QR lo recomienda: decodificar fotogramas
+    // 4K enteros gasta batería y memoria sin mejorar la lectura).
+    const ancho = Math.min(640, v.videoWidth);
     const alto = Math.round((ancho * v.videoHeight) / v.videoWidth);
     c.width = ancho;
     c.height = alto;

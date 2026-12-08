@@ -680,9 +680,11 @@ function regenerarCodigo() {
   gap: 0.2rem;
   margin-bottom: 0.5rem;
 }
+
 .form-grid input {
   width: 100%;
 }
+
 .empleado-row {
   display: flex;
   flex-wrap: wrap;
@@ -692,14 +694,17 @@ function regenerarCodigo() {
   padding: 0.6rem 0;
   border-top: 1px solid var(--brd);
 }
+
 .empleado-info {
   flex: 1 1 12rem;
 }
+
 .empleado-acciones {
   display: flex;
   gap: 0.4rem;
   flex-wrap: wrap;
 }
+
 .cambio-pin {
   flex: 1 1 100%;
   margin-top: 0.4rem;
@@ -707,6 +712,7 @@ function regenerarCodigo() {
   background: var(--card-2);
   border-radius: 0.5rem;
 }
+
 .codigo-invitacion {
   font-size: 2rem;
   font-weight: 700;
@@ -717,6 +723,7 @@ function regenerarCodigo() {
   border-radius: 0.5rem;
   user-select: all;
 }
+
 .btn-inline {
   display: inline-block;
   width: auto;
@@ -724,10 +731,12 @@ function regenerarCodigo() {
   margin-bottom: 0;
   font-size: 0.85rem;
 }
+
 .error-msg {
   color: var(--bad-txt);
   font-size: 0.85rem;
 }
+
 .badge {
   display: inline-block;
   font-size: 0.72rem;
@@ -736,14 +745,17 @@ function regenerarCodigo() {
   border-radius: 0.5rem;
   margin-left: 0.3rem;
 }
+
 .badge-danger {
   background: color-mix(in srgb, var(--danger) 15%, transparent);
   color: var(--bad-txt);
 }
+
 .badge-warn {
   background: var(--bg-2);
   color: var(--warn-txt);
 }
+
 .badge-ok {
   background: var(--bg-2);
   color: var(--ok-txt);

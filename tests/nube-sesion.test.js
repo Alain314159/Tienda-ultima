@@ -10,12 +10,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import 'fake-indexeddb/auto';
 
-import {
-  restaurarSesionNube,
-  reintentarConBackoff,
-  esErrorTransitorio,
-  esSesionInvalida,
-} from '../src/sync/nube';
+import { restaurarSesionNube, reintentarConBackoff, esErrorTransitorio, esSesionInvalida } from '../src/sync/nube';
 
 const SESION = { access_token: 'ACC', refresh_token: 'REF', user: { email: 'dueño@example.com' } };
 

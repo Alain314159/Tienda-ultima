@@ -358,7 +358,7 @@ describe('useEscanerCodigo', () => {
   }
 
   it('abrirEscaner pide la cámara trasera y entrega el código leído', async () => {
-    const { alDetectar, alFalloCamara, esc } = montarComposable();
+    const { alDetectar, esc } = montarComposable();
     await esc.abrirEscaner();
     expect(esc.activo.value).toBe(true);
     expect(zxingMock.ultimasConstraints).toMatchObject({ video: { facingMode: 'environment' } });
@@ -376,6 +376,27 @@ describe('useEscanerCodigo', () => {
     zxingMock.ultimoCallback({ getText: () => '   ' });
     expect(alDetectar).not.toHaveBeenCalled();
     expect(esc.activo.value).toBe(true);
+    esc.detenerEscaner();
+  });
+
+  it('doble apertura a la vez solo crea un lector (R4 P7: guarda de reentrada)', async () => {
+    const { esc } = montarComposable();
+    // Doble toque en «Seguir escaneando»: las dos llamadas corren a la
+    // vez (el import de ZXing es asíncrono) y solo una debe llegar a
+    // decodeFromConstraints; antes se creaban dos lectores y el primer
+    // stream quedaba sin referencia.
+    const p1 = esc.abrirEscaner();
+    const p2 = esc.abrirEscaner();
+    await Promise.all([p1, p2]);
+    expect(zxingMock.decodeFromConstraints.mock.calls.length).toBe(1);
+    expect(esc.activo.value).toBe(true);
+    // Y una tercera llamada con el escáner ya activo tampoco reabre.
+    await esc.abrirEscaner();
+    expect(zxingMock.decodeFromConstraints.mock.calls.length).toBe(1);
+    esc.detenerEscaner();
+    // Tras detener sí se puede reabrir (el flujo normal de Ventas).
+    await esc.abrirEscaner();
+    expect(zxingMock.decodeFromConstraints.mock.calls.length).toBe(2);
     esc.detenerEscaner();
   });
 

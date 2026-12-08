@@ -26,9 +26,9 @@ export default defineConfig({
       include: ['src/**'],
       exclude: ['src/main.ts', 'src/env.d.ts', 'src/shims/**'],
       // Umbrales anti-regresion (trinquete): subir al mejorar la suite,
-      // nunca bajar. Actual (2026-10-16, 633 tests — campaña de cobertura
-      // profunda por áreas): lineas 83.1 / funciones 76.7 / statements 81.1 /
-      // branches 65.6. Margen de ~1 punto para no cazarnos con flakes.
+      // nunca bajar. Actual (2026-12-08, 2426 tests — lote FIX-D): lineas
+      // 83.87 / funciones 79.37 / statements 81.64 / branches 74.23.
+      // Margen de ~1 punto para no cazarnos con flakes.
       thresholds: {
         lines: 82,
         functions: 75,

@@ -8,11 +8,15 @@ import { aBase64 } from '../../services/backup';
 import { esNativo } from '../../services/platform';
 
 export function descargar(blob: Blob, name: string) {
+  const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
+  a.href = url;
   a.download = name;
   a.click();
-  URL.revokeObjectURL(a.href);
+  // R4 M12: revocar el object URL justo tras el clic puede matar la
+  // descarga antes de que el navegador la arranque; 1 s de margen es
+  // suficiente para que empiece y no deja el blob colgando.
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 /**

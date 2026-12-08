@@ -50,14 +50,19 @@ function parDeCanales() {
 
 /** Par de anuncios locales (BroadcastChannel falso, mismo origen). */
 function parAnuncio() {
-  const a = {
+  // `a` referencia a `b` en su postMessage y viceversa: se declaran
+  // primero las dos variables y luego se asignan, para no usar `b`
+  // antes de su definición (no-use-before-define).
+  let a;
+  let b;
+  a = {
     onmessage: null,
     postMessage: (m) => {
       if (b.onmessage) b.onmessage(m);
     },
     close: () => undefined,
   };
-  const b = {
+  b = {
     onmessage: null,
     postMessage: (m) => {
       if (a.onmessage) a.onmessage(m);
@@ -156,7 +161,9 @@ describe('emparejamiento recordado', () => {
 
 describe('reconexión y selector', () => {
   it('backoff 1 s, 2 s, 4 s… con tope de 30 s', () => {
-    expect([1, 2, 3, 4, 5, 6, 10].map((i) => retrasoReintento(i))).toEqual([1000, 2000, 4000, 8000, 16000, 30000, 30000]);
+    expect([1, 2, 3, 4, 5, 6, 10].map((i) => retrasoReintento(i))).toEqual([
+      1000, 2000, 4000, 8000, 16000, 30000, 30000,
+    ]);
   });
 
   it('elegirCamino: local manda; si no, nube con sesión; si no, offline', () => {
@@ -207,9 +214,9 @@ describe('canal persistente entre dos teléfonos', () => {
     empleado.iniciar();
     try {
       expect(await esperar(() => jefe.estado === 'conectado' && empleado.estado === 'conectado')).toBe(true);
-      expect(await esperar(() => jefe.remoto?.dispositivo === 'dev_zzz' && empleado.remoto?.dispositivo === 'dev_aaa')).toBe(
-        true
-      );
+      expect(
+        await esperar(() => jefe.remoto?.dispositivo === 'dev_zzz' && empleado.remoto?.dispositivo === 'dev_aaa')
+      ).toBe(true);
 
       // Empleado vende → jefe lo ve (empuje inmediato, < 1 s). La venta
       // es coherente: el motor descarta ventas con total distinto de la
@@ -374,11 +381,14 @@ describe('canal persistente entre dos teléfonos', () => {
         if (!permitir) throw new Error('sin-senal');
         return par.b;
       },
-      { anuncio: anuncioEmpleado, almacen: (() => {
-        const m = almacenMemoria();
-        recordarEmparejamiento(m, { remotoDispositivo: 'dev_aaa', remotoNombre: 'Jefe', rolRemoto: 'jefe' });
-        return m;
-      })() }
+      {
+        anuncio: anuncioEmpleado,
+        almacen: (() => {
+          const m = almacenMemoria();
+          recordarEmparejamiento(m, { remotoDispositivo: 'dev_aaa', remotoNombre: 'Jefe', rolRemoto: 'jefe' });
+          return m;
+        })(),
+      }
     );
     jefe.iniciar();
     empleado.iniciar();

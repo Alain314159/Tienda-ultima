@@ -43,14 +43,14 @@ describe('constantes', () => {
 });
 
 describe('qrACanvas', () => {
-  it('dibuja con corrección M, margen 1 y ancho 320', async () => {
+  it('dibuja con corrección M, margen 4 y ancho 320 (R4 P2: margen ≥4)', async () => {
     const lienzo = lienzoFalso();
     await qrACanvas(lienzo, 'TP1COABC');
     expect(toCanvasMock).toHaveBeenCalledTimes(1);
     expect(toCanvasMock).toHaveBeenCalledWith(
       lienzo,
       'TP1COABC',
-      { errorCorrectionLevel: 'M', margin: 1, width: 320 },
+      { errorCorrectionLevel: 'M', margin: 4, width: 320 },
       expect.any(Function)
     );
   });

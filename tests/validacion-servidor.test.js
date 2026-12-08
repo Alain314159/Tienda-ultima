@@ -299,13 +299,6 @@ describe('0005: análisis estático del SQL', () => {
  * Infinity/NaN como números (el parseo JSONB los impide); esos casos van
  * como texto ('Infinity', 'NaN', 'abc').
  */
-function tipoJSONB(v) {
-  if (v === undefined) return null; // ausente
-  if (v === null) return 'null';
-  if (Array.isArray(v)) return 'array';
-  return typeof v; // 'string' | 'number' | 'boolean' | 'object'
-}
-
 function numeroSQL(v) {
   if (v === undefined || v === null) return null;
   if (typeof v === 'number') return Number.isFinite(v) ? v : null;
@@ -424,8 +417,8 @@ function validarEnServidor(f, tsExistente = null) {
 
   const sumaItems = (items, fn) => {
     let s = 0;
-    for (const it of items) {
-      const v = fn(it);
+    for (const item of items) {
+      const v = fn(item);
       if (v === null) return null;
       s += v;
     }
@@ -440,12 +433,12 @@ function validarEnServidor(f, tsExistente = null) {
     }
   }
   if (tabla === 'ventas') {
-    const activos = datos.items.filter((it) => !esVerdaderoSQL(it.anulado));
+    const activos = datos.items.filter((item) => !esVerdaderoSQL(item.anulado));
     const total = numeroSQL(datos.total);
     if (total !== null) {
-      const suma = sumaItems(activos, (it) => {
-        const precio = numeroSQL(it.precio);
-        const cantidad = numeroSQL(it.cantidad);
+      const suma = sumaItems(activos, (item) => {
+        const precio = numeroSQL(item.precio);
+        const cantidad = numeroSQL(item.cantidad);
         return precio === null || cantidad === null ? null : precio * cantidad;
       });
       if (suma !== null && Math.abs(total - suma) > 0.01 + 0.001 * activos.length) {
@@ -454,7 +447,7 @@ function validarEnServidor(f, tsExistente = null) {
     }
     const ganancia = numeroSQL(datos.ganancia);
     if (ganancia !== null) {
-      const suma = sumaItems(activos, (it) => numeroSQL(it.ganancia));
+      const suma = sumaItems(activos, (item) => numeroSQL(item.ganancia));
       if (suma !== null && Math.abs(ganancia - suma) > 0.01 + 0.001 * activos.length) {
         return 'ganancia incoherente con los ítems';
       }

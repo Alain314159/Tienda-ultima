@@ -35,13 +35,9 @@ const HACE = (dias) => new Date(Date.now() - dias * 86400000).toISOString();
 const limpiar = async () => {
   // Las limpiezas también van con `cambios` en el alcance: un clear()
   // fuera de alcance dispara el rescate aparte y ensucia el contador.
-  await db.transaction(
-    'rw',
-    [...TABLAS_SINCRONIZABLES.map((t) => db.table(t)), db.cambios],
-    async () => {
-      for (const t of TABLAS_SINCRONIZABLES) await db.table(t).clear();
-    }
-  );
+  await db.transaction('rw', [...TABLAS_SINCRONIZABLES.map((t) => db.table(t)), db.cambios], async () => {
+    for (const t of TABLAS_SINCRONIZABLES) await db.table(t).clear();
+  });
   await db.cambios.clear();
   await db.descartes.clear();
   await db.syncMeta.clear();

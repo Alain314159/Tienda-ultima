@@ -446,7 +446,7 @@ describe('cambiarClaveEmpleadoNube (la cambia el jefe, cliente falso)', () => {
   it('entra con la actual y cambia la contraseña; la sesión secundaria se cierra', async () => {
     const alta = clienteAltaFalso({
       signIn: signInOk,
-      updateUser: async ({ password }) => ({ data: { user: { id: 'uid_ana' } }, error: null }),
+      updateUser: async () => ({ data: { user: { id: 'uid_ana' } }, error: null }),
     });
     const r = await cambiarClaveEmpleadoNube('ana', 'secreta1', 'nueva999', alta);
     expect(r).toEqual({ correo: 'ana@empleados.tienda' });

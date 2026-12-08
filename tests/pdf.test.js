@@ -31,30 +31,56 @@ vi.mock('jspdf', () => ({
   jsPDF: class {
     constructor() {
       this.textos = [];
+      this.textosXY = [];
+      this.rects = [];
       this.paginas = [1];
       this.paginaActual = 1;
       this.setPages = [];
       this.savedName = null;
+      // A4 vertical en puntos (595.28×841.89): el mock imita a jsPDF y
+      // cambia de dimensiones al añadir una página apaisada (R4 E1).
+      this.anchoPagina = 595.28;
+      this.altoPagina = 841.89;
       pdfState.instancias.push(this);
     }
     internal = {
-      pageSize: { getWidth: () => 595.28, getHeight: () => 841.89 },
+      pageSize: { getWidth: () => this.anchoPagina, getHeight: () => this.altoPagina },
       getNumberOfPages: () => this.paginas.length,
     };
     setFillColor() {}
-    rect() {}
+    rect(x, y, w, h) {
+      this.rects.push({ x, y, w, h });
+    }
     setTextColor() {}
     setFontSize() {}
     setFont() {}
-    text(str) {
+    text(str, x, y) {
       this.textos.push(String(str));
+      this.textosXY.push({ str: String(str), x, y });
     }
-    addPage() {
+    addPage(_formato, orientacion) {
+      // jsPDF cambia el tamaño de página al añadirla: vertical 595×842,
+      // apaisada 842×595. El mock lo imita para cazar el uso de las
+      // dimensiones de la página 1 en la apaisada (R4 E1).
+      if (orientacion === 'landscape') {
+        this.anchoPagina = 841.89;
+        this.altoPagina = 595.28;
+      } else {
+        this.anchoPagina = 595.28;
+        this.altoPagina = 841.89;
+      }
       this.paginas.push(this.paginas.length + 1);
     }
     setPage(p) {
       this.paginaActual = p;
       this.setPages.push(p);
+      if (p === 1) {
+        this.anchoPagina = 595.28;
+        this.altoPagina = 841.89;
+      } else {
+        this.anchoPagina = 841.89;
+        this.altoPagina = 595.28;
+      }
     }
     save(nombre) {
       this.savedName = nombre;
@@ -227,6 +253,28 @@ describe('generarPDFCuadre', () => {
     expect(detalle.body[2][6].content).toBe('$40.00'); // ganancia total
   });
 
+  it('la página apaisada usa sus propias dimensiones: cabecera completa y pie dentro (R4 E1)', async () => {
+    await generarPDFCuadre(resultadoBase(), ctxBase());
+
+    const doc = pdfState.instancias[0];
+    // Banda azul de la página 2: 841.89 pt = 297 mm (ancho apaisado),
+    // no 595.28 pt = 210 mm (el ancho vertical que usaba antes y la
+    // dejaba recortada). La banda de la página 1 mide 30 de alto; la
+    // de la 2, 16: se distinguen por el alto.
+    const bandasApaisadas = doc.rects.filter((r) => r.y === 0 && r.h === 16);
+    expect(bandasApaisadas).toHaveLength(1);
+    expect(bandasApaisadas[0].w).toBe(841.89);
+
+    // Pies dentro de su página: la 1 a PH-6 = 835.89, la 2 a PH2-6 =
+    // 589.28 (antes la 2 iba a 835.89, fuera de sus 595.28 pt de alto).
+    const pie1 = doc.textosXY.find((t) => t.str === 'Pagina 1 de 2');
+    const pie2 = doc.textosXY.find((t) => t.str === 'Pagina 2 de 2');
+    expect(pie1.y).toBe(835.89);
+    expect(pie1.x).toBe(585.28); // PW - 10
+    expect(pie2.y).toBe(589.28);
+    expect(pie2.x).toBe(831.89); // PW2 - 10
+  });
+
   it('pie de página en todas las páginas con numeración', async () => {
     await generarPDFCuadre(resultadoBase(), ctxBase([{ nombre: 'Ana', porcentaje: 100 }]));
 
@@ -361,6 +409,114 @@ describe('generarPDFRecibo', () => {
     expect(pdfState.instancias[0].savedName).toBe(null);
     expect(capState.escritas).toHaveLength(1);
     expect(capState.escritas[0].path).toBe('recibo-202612062124.pdf');
+    expect(capState.escritas[0].directory).toBe('DOCUMENTS');
+  });
+
+  it('el «¡Gracias!» va tras la tabla de totales, no en una Y fija (R4 M5)', async () => {
+    await generarPDFRecibo(reciboBase());
+    const doc = pdfState.instancias[0];
+    const gracias = doc.textosXY.find((t) => t.str === '¡Gracias por su compra!');
+    // La tabla de totales termina en finalY=120 (mock): el gracias va a
+    // 130, no a PH-14 = 827.89, donde solapaba la tabla con muchos productos.
+    expect(gracias.y).toBe(130);
+    expect(gracias.x).toBe(14);
+  });
+});
+
+// ============================================================
+// PDF DEL RECIBO DE ABONO (falta #8 del segundo informe de
+// mercado, R4 P3): sin tests hasta ahora — generarPDFRecibo
+// despacha aquí con esReciboAbono (tipo 'abono').
+// ============================================================
+import { generarPDFReciboAbono } from '../src/services/pdf';
+import { fmtFH } from '../src/utils/formato';
+
+function abonoBase(sobre = {}) {
+  return {
+    tipo: 'abono',
+    nombreTienda: 'La Bodega',
+    abono: {
+      cliente: 'Ana',
+      monto: 50,
+      saldoRestante: 30,
+      fecha: '2026-12-06T21:24:00.000Z',
+      totalFiado: 170,
+      abonadoTotal: 140,
+      fechaVenta: '2026-12-01T10:00:00.000Z',
+      nota: 'Pago parcial',
+      ...sobre,
+    },
+  };
+}
+
+describe('generarPDFReciboAbono', () => {
+  it('generarPDFRecibo despacha al recibo de abono con tipo abono', async () => {
+    const destino = await generarPDFRecibo(abonoBase());
+    expect(destino).toBe(null);
+    const doc = pdfState.instancias[0];
+    expect(doc.savedName).toBe('recibo-abono-202612062124.pdf');
+    expect(doc.textos).toContain('La Bodega');
+    expect(doc.textos).toContain('Recibo de abono');
+  });
+
+  it('tabla de detalle con cliente, montos y fecha de la venta', async () => {
+    await generarPDFReciboAbono(abonoBase());
+    expect(pdfState.tablas).toHaveLength(1);
+    const detalle = pdfState.tablas[0];
+    expect(detalle.body).toEqual([
+      ['Cliente', 'Ana'],
+      ['Venta del', fmtFH('2026-12-01T10:00:00.000Z')],
+      ['Abono', '$50.00'],
+      ['Total del fiado', '$170.00'],
+      ['Abonado', '$140.00'],
+      ['Queda por pagar', '$30.00'],
+      ['Nota', 'Pago parcial'],
+    ]);
+  });
+
+  it('sin nota no hay fila Nota', async () => {
+    await generarPDFReciboAbono(abonoBase({ nota: undefined }));
+    const detalle = pdfState.tablas[0];
+    expect(detalle.body.map((f) => f[0])).toEqual([
+      'Cliente',
+      'Venta del',
+      'Abono',
+      'Total del fiado',
+      'Abonado',
+      'Queda por pagar',
+    ]);
+  });
+
+  it('con saldo pendiente agradece el pago; saldado dice «Fiado pagado»', async () => {
+    await generarPDFReciboAbono(abonoBase());
+    expect(pdfState.instancias[0].textos).toContain('¡Gracias por su pago!');
+    expect(pdfState.instancias[0].textos).not.toContain('¡Fiado pagado, gracias!');
+
+    pdfState.instancias.length = 0;
+    await generarPDFReciboAbono(abonoBase({ saldoRestante: 0 }));
+    expect(pdfState.instancias[0].textos).toContain('¡Fiado pagado, gracias!');
+    expect(pdfState.instancias[0].textos).not.toContain('¡Gracias por su pago!');
+  });
+
+  it('el «¡Gracias!» va tras la tabla, no en una Y fija (R4 M5)', async () => {
+    await generarPDFReciboAbono(abonoBase());
+    const doc = pdfState.instancias[0];
+    const gracias = doc.textosXY.find((t) => t.str === '¡Gracias por su pago!');
+    expect(gracias.y).toBe(130); // finalY=120 (mock) + 10
+  });
+
+  it('fecha inválida: nombre genérico recibo-abono.pdf', async () => {
+    await generarPDFReciboAbono(abonoBase({ fecha: 'no-fecha' }));
+    expect(pdfState.instancias[0].savedName).toBe('recibo-abono.pdf');
+  });
+
+  it('en NATIVO (APK): escribe en Documentos/ y devuelve la ruta', async () => {
+    capState.nativo = true;
+    const destino = await generarPDFReciboAbono(abonoBase());
+    expect(destino).toBe('Documentos/recibo-abono-202612062124.pdf');
+    expect(pdfState.instancias[0].savedName).toBe(null);
+    expect(capState.escritas).toHaveLength(1);
+    expect(capState.escritas[0].path).toBe('recibo-abono-202612062124.pdf');
     expect(capState.escritas[0].directory).toBe('DOCUMENTS');
   });
 });

@@ -31,8 +31,7 @@ function nubeFalsa() {
           for (const f of lote) {
             const m = filasDe(cuenta);
             const actual = m.get(f.tabla + '|' + f.id);
-            const gana =
-              !actual || f.ts > actual.ts || (f.ts === actual.ts && f.dispositivo > actual.dispositivo);
+            const gana = !actual || f.ts > actual.ts || (f.ts === actual.ts && f.dispositivo > actual.dispositivo);
             if (gana) {
               m.set(f.tabla + '|' + f.id, { ...f, version: ++version });
               aceptadas++;

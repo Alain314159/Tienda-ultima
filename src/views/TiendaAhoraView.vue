@@ -195,6 +195,7 @@ const detalleEstadoTiempoReal = computed(() => {
   flex-shrink: 0;
   animation: pulse 1.8s infinite;
 }
+
 .dot-vivo.apagado {
   background: var(--mut);
   animation: none;

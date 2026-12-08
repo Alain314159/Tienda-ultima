@@ -81,8 +81,7 @@ describe('registro atómico del cambio', () => {
     const rescatesAntes = seg.rescates;
     const originalAdd = IDBObjectStore.prototype.add;
     IDBObjectStore.prototype.add = function (...args) {
-      if (this.name === 'cambios')
-        throw new DOMException('Cuota llena (simulado)', 'QuotaExceededError');
+      if (this.name === 'cambios') throw new DOMException('Cuota llena (simulado)', 'QuotaExceededError');
       return originalAdd.apply(this, args);
     };
     try {
@@ -131,7 +130,14 @@ describe('reconciliador de huérfanas', () => {
     });
     // Con entrada remota (propagar 0): tampoco se toca ni se duplica.
     await seg.sinRegistrar(() =>
-      C.compras.put({ id: 'c_remota', fecha: '2026-12-02T10:00:00.000Z', productoId: 'p1', cantidad: 1, costo: 5, total: 5 })
+      C.compras.put({
+        id: 'c_remota',
+        fecha: '2026-12-02T10:00:00.000Z',
+        productoId: 'p1',
+        cantidad: 1,
+        costo: 5,
+        total: 5,
+      })
     );
     await C.cambios.add({
       tabla: 'compras',

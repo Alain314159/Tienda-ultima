@@ -47,7 +47,6 @@ function vigilarErrores(page: Page) {
 
 const mananaISO = () => new Date(Date.now() + 86400000).toISOString().slice(0, 10);
 const ayerISO = () => new Date(Date.now() - 86400000).toISOString().slice(0, 10);
-const hoyISO = () => new Date().toISOString().slice(0, 10);
 
 /** Siembra tienda mínima: config con nombre + producto con stock + cliente. */
 async function sembrarTienda(page: Page, conVentas = false) {

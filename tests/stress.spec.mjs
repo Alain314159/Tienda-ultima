@@ -201,7 +201,7 @@ function medir(nombre, ms, umbral) {
       const btnHoy = await page.$('section:visible button:has-text("Hoy")');
       if (btnHoy) await btnHoy.click();
       await esperar(600);
-    } catch (_) { /* sin botón Hoy visible */ }
+    } catch { /* sin botón Hoy visible */ }
     await page.click('section:visible button:has-text("Actualizar cuadre")', { timeout: 15000 });
     await page.waitForSelector('text=Ganancia bruta', { timeout: UMBRALES.cuadre });
     const cuadreMs = Date.now() - tCuadre;

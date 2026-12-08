@@ -12,7 +12,6 @@ export default [
       'public/**',
       '**/*.bak',
       '**/*.bak-*',
-      '**/*.mjs',
       'scripts-migrar-ts.py',
     ],
   },
@@ -29,8 +28,10 @@ export default [
       },
     },
     rules: {
-      // TypeScript se valida con vue-tsc; en ESLint solo reglas de bugs
-      '@typescript-eslint/no-explicit-any': 'off',
+      // TypeScript se valida con vue-tsc; en ESLint solo reglas de bugs.
+      // R4 P8: no-explicit-any en warn (hoy hay 0 `any` en src/): el
+      // `any` nuevo se ve en el lint en vez de colarse en silencio.
+      '@typescript-eslint/no-explicit-any': 'warn',
       '@typescript-eslint/no-unused-vars': ['warn', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
       '@typescript-eslint/no-empty-object-type': 'off',
     },
@@ -95,7 +96,9 @@ export default [
   },
   {
     // En JS plano manda la regla base; evitar duplicado con la de TS
-    files: ['**/*.js'],
+    // (también para .mjs: si no, la regla TS dispara en error por los
+    // `_` que la base permite con argsIgnorePattern).
+    files: ['**/*.{js,mjs}'],
     rules: {
       '@typescript-eslint/no-unused-vars': 'off',
       '@typescript-eslint/no-shadow': 'off',

@@ -51,10 +51,7 @@ vi.mock('../src/insights', async (importOriginal) => {
 });
 
 // El mock debe estar arriba (hoisted) antes de importar el store.
-import {
-  useInsightsStore,
-  INSIGHTS_DEBOUNCE_MS,
-} from '../src/stores/useInsightsStore';
+import { useInsightsStore, INSIGHTS_DEBOUNCE_MS } from '../src/stores/useInsightsStore';
 import { useVentasStore } from '../src/stores/useVentasStore';
 import { useProductosStore } from '../src/stores/useProductosStore';
 import { useComprasStore } from '../src/stores/useComprasStore';

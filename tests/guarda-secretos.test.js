@@ -60,7 +60,11 @@ describe('guarda de secretos', () => {
   });
 
   it('omite las rutas que no se pueden leer', () => {
-    expect(escanearArchivos(['no-existe'], () => { throw new Error('ENOENT'); })).toEqual([]);
+    expect(
+      escanearArchivos(['no-existe'], () => {
+        throw new Error('ENOENT');
+      })
+    ).toEqual([]);
     expect(escanearArchivos(['ok'], () => CASOS[0][1]).map((h) => h.archivo)).toEqual(['ok']);
   });
 

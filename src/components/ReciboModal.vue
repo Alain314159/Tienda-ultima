@@ -57,7 +57,7 @@ const mutColor = computed(() => (configStore.tema === 'dark' ? '#94a3b8' : '#6b7
 <style scoped>
 .recibo-texto {
   white-space: pre-wrap;
-  word-break: break-word;
+  overflow-wrap: break-word;
   font-family: inherit;
   font-size: 0.85rem;
   line-height: 1.5;

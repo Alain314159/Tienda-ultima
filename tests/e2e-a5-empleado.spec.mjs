@@ -57,7 +57,7 @@ async function leerTabla(page, tabla) {
 /** Escribe filas en una tabla Dexie (simula lo que entregaría la sync). */
 async function escribirTabla(page, tabla, filas) {
   await page.evaluate(
-    async ({ t, filas }) => {
+    async ({ t, filas: filasEscribir }) => {
       const db = await new Promise((res, rej) => {
         const req = indexedDB.open('TiendaProDB');
         req.onsuccess = () => res(req.result);
@@ -66,7 +66,7 @@ async function escribirTabla(page, tabla, filas) {
       await new Promise((res, rej) => {
         const tx = db.transaction(t, 'readwrite');
         const store = tx.objectStore(t);
-        for (const f of filas) store.put(f);
+        for (const f of filasEscribir) store.put(f);
         tx.oncomplete = () => res();
         tx.onerror = () => rej(tx.error);
       });
@@ -76,7 +76,7 @@ async function escribirTabla(page, tabla, filas) {
   );
 }
 
-const browser = await chromium.launch({ headless: true });
+const browser = await chromium.launch({ headless: true, ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}) });
 try {
   // ===== Teléfono del JEFE =====
   const ctxJefe = await browser.newContext({ viewport: { width: 390, height: 844 } });

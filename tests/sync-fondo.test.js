@@ -153,7 +153,13 @@ describe('sync de fondo', () => {
     });
     nube.detenerSyncFondo();
     const llamadasAlParar = cliente.empujar.mock.calls.length;
-    await dormir(200);
+    // R4 M13: dormir(200) fijo no demuestra que paró: con el runner
+    // cargado 200 ms pueden no dar ni para una vuelta (intervalo 50 ms)
+    // y el test pasaba sin haber esperado nada. Se espera con waitFor a
+    // que pasen 6 vueltas (300 ms) y entonces se afirma que no hubo más
+    // llamadas: si el bucle siguiera vivo, en 300 ms habría empujado.
+    const t0 = Date.now();
+    await vi.waitFor(() => expect(Date.now() - t0).toBeGreaterThanOrEqual(300), { timeout: 5000 });
     expect(cliente.empujar.mock.calls.length).toBe(llamadasAlParar);
   });
 

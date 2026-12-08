@@ -24,7 +24,7 @@
  * - W-P10: el autosave «al salir» marca «pendiente» en localStorage y se
  *   completa al arrancar.
  */
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from 'vitest';
 import 'fake-indexeddb/auto';
 import { reactive } from 'vue';
 import { readFileSync } from 'node:fs';

@@ -33,8 +33,6 @@ import { readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
-import { TABLAS_SINCRONIZABLES } from '../src/sync/tipos';
-
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SQL = readFileSync(join(RAIZ, 'supabase/migrations/0004_tiempo_real.sql'), 'utf8');
 const SQL_0003 = readFileSync(join(RAIZ, 'supabase/migrations/0003_miembros_tienda.sql'), 'utf8');
@@ -307,7 +305,7 @@ describe('0004: comportamiento (simulación de la política SELECT por tienda)',
     const nube = politicaPorTienda();
     nube.agregarMiembro(JEFE2, EMPLEADO);
     const venta = nube.empujar(JEFE, { tabla: 'ventas', registro_id: 'v1' });
-    const propia = nube.empujar(JEFE2, { tabla: 'ventas', registro_id: 'v2' });
+    nube.empujar(JEFE2, { tabla: 'ventas', registro_id: 'v2' });
     expect(nube.recibeRealtime(JEFE2, venta)).toBe(false);
     expect(nube.recibeRealtime(EMPLEADO, venta)).toBe(false);
     expect(nube.leerDirecto(JEFE2).map((f) => f.registro_id)).toEqual(['v2']);

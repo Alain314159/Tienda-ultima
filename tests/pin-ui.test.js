@@ -26,7 +26,6 @@ import { useLotesStore } from '../src/stores/useLotesStore';
 import { useVentasStore } from '../src/stores/useVentasStore';
 import { useComprasStore } from '../src/stores/useComprasStore';
 import { useGastosStore } from '../src/stores/useGastosStore';
-import { useCapitalStore } from '../src/stores/useCapitalStore';
 import { recargarStores } from '../src/stores/recarga';
 import AppIcon from '../src/components/AppIcon.vue';
 import VentasView from '../src/views/VentasView.vue';

@@ -52,7 +52,6 @@ import { prepararEmpleadoNuevo } from '../src/services/empleados';
 import { useFiadosStore } from '../src/stores/useFiadosStore';
 import { useClientesStore } from '../src/stores/useClientesStore';
 import { useProductosStore } from '../src/stores/useProductosStore';
-import { useLotesStore } from '../src/stores/useLotesStore';
 import { useConfigStore } from '../src/stores/useConfigStore';
 import AppIcon from '../src/components/AppIcon.vue';
 import GlobalSearch from '../src/components/GlobalSearch.vue';

@@ -6,6 +6,8 @@ name: E2E + Lighthouse
 #   socio → caja → libro diario balanceado → cuadre) validando la DB
 # - enlace: dos "teléfonos" se sincronizan por WebRTC de verdad, pasando los
 #   códigos por QR leídos; arranca su propio servidor de desarrollo
+# - cuentas (job e2e-cuentas, R4 P13): A13 (verificación jefe/empleado con
+#   dos contextos) y A5 (entrada del empleado) contra el build de producción
 # - lighthouse: presupuesto de performance / accesibilidad / best-practices
 #
 # Estas pruebas cazan bugs que los tests unitarios no ven: el fix del
@@ -21,6 +23,8 @@ on:
       - 'tests/smoke.spec.mjs'
       - 'tests/functional.spec.mjs'
       - 'tests/sync-enlace.spec.mjs'
+      - 'tests/e2e-a13-verificacion.spec.mjs'
+      - 'tests/e2e-a5-empleado.spec.mjs'
       - 'tests/fixtures/**'
       - 'public/**'
       - 'index.html'
@@ -87,6 +91,49 @@ jobs:
           path: '*.png'
           if-no-files-found: ignore
           retention-days: 7
+
+  # R4 P13: A13 y A5 corren en su propio job (no dentro del job e2e) para
+  # que un fallo en smoke/funcional no los salte y viceversa. Verificado
+  # en local contra preview: 5/6 pasadas combinadas en verde (la única
+  # falla fue un TimeoutError de A5 en la primera pasada; las 5 siguientes
+  # pasaron, y A5 solo 2/2). Mismo montaje que el job e2e.
+  e2e-cuentas:
+    name: E2E cuentas A13 + A5 (jefe/empleado)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build de producción
+        run: npm run build
+        env:
+          NODE_ENV: production
+
+      - name: Instalar Chromium de playwright
+        run: |
+          npx playwright-core install chromium --with-deps
+          echo "CHROMIUM_PATH=$(ls $HOME/.cache/ms-playwright/chromium-*/chrome-linux*/chrome | head -1)" >> "$GITHUB_ENV"
+
+      - name: Servir build (vite preview)
+        run: |
+          npx vite preview --port 4173 --strictPort &
+          sleep 3
+          curl -sf http://localhost:4173/Tienda-ultima/ > /dev/null
+
+      - name: E2E cuentas (A13 + A5)
+        run: npm run test:e2e-cuentas
+        env:
+          BASE_URL: http://localhost:4173/Tienda-ultima/
+          CHROMIUM_PATH: ${{ env.CHROMIUM_PATH }}
 
   lighthouse:
     name: Lighthouse (performance / a11y / best-practices)

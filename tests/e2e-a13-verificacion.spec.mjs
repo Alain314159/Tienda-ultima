@@ -60,7 +60,7 @@ async function leerTabla(page, tabla) {
 /** Escribe filas en una tabla Dexie (simula lo que entregaría la sync). */
 async function escribirTabla(page, tabla, filas) {
   await page.evaluate(
-    async ({ t, filas }) => {
+    async ({ t, filas: filasEscribir }) => {
       const db = await new Promise((res, rej) => {
         const req = indexedDB.open('TiendaProDB');
         req.onsuccess = () => res(req.result);
@@ -69,7 +69,7 @@ async function escribirTabla(page, tabla, filas) {
       await new Promise((res, rej) => {
         const tx = db.transaction(t, 'readwrite');
         const store = tx.objectStore(t);
-        for (const f of filas) store.put(f);
+        for (const f of filasEscribir) store.put(f);
         tx.oncomplete = () => res();
         tx.onerror = () => rej(tx.error);
       });
@@ -124,7 +124,7 @@ async function entrarEmpleado(page, usuario, clave) {
   await seccion.locator('button:has-text("Entrar como empleado")').click();
 }
 
-const browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
+const browser = await chromium.launch({ headless: true, args: ['--no-sandbox'], ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}) });
 try {
   // ===== Teléfono del JEFE: producto + stock + empleado =====
   const ctxJefe = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -145,7 +145,7 @@ try {
   await esperar(700);
   await jefe.fill('input[placeholder="Nombre del producto"]', 'Café');
   await jefe.fill('input[placeholder="Precio de venta"]', '100');
-  await clickVisible(jefe, 'section:visible button:has-text("Guardar")');
+  await clickVisible(jefe, 'button:has-text("Guardar")');
   await esperar(1500);
   ok('jefe: producto Café creado', (await leerTabla(jefe, 'productos')).length === 1);
 
@@ -160,7 +160,7 @@ try {
   await jefe.fill('input[placeholder="Cantidad"]', '2');
   await jefe.fill('input[placeholder="Costo por unidad"]', '50');
   await esperar(500);
-  await clickVisible(jefe, 'section:visible button:has-text("Registrar Compra")');
+  await clickVisible(jefe, 'button:has-text("Registrar Compra")');
   await esperar(800);
   await autoConfirmarModal(jefe, 'Confirmar');
   await esperar(1200);
@@ -218,7 +218,7 @@ try {
   const dropVenta = await emp.$('.drop-item');
   if (dropVenta) await dropVenta.click();
   await esperar(800);
-  await clickVisible(emp, 'section:visible button:has-text("Cobrar venta")');
+  await clickVisible(emp, 'button:has-text("Cobrar venta")');
   await esperar(1200);
   await emp.fill('#cobro-recibido', '100');
   await esperar(500);
@@ -231,7 +231,7 @@ try {
   // La tarjeta «Mis ventas de hoy» muestra fecha · total (sin nombres de
   // producto): «Vendiste 1 venta(s) hoy por $100.00».
   const textoVentasEmp = await emp.locator('body').innerText();
-  ok('empleado: ve su venta del día', /Mis ventas de hoy \(1\)/.test(textoVentasEmp) && /Vendiste 1 venta\(s\) hoy por/.test(textoVentasEmp));
+  ok('empleado: ve su venta del día', /Mis ventas de hoy \(1\)/.test(textoVentasEmp) && /Vendiste 1 venta hoy por/.test(textoVentasEmp));
 
   // ===== JEFE: recibe la venta y la ve en «La tienda ahora mismo» =====
   await escribirTabla(jefe, 'ventas', ventasEmp);
