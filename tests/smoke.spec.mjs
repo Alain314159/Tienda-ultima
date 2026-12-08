@@ -147,7 +147,12 @@ const esperar = (ms) => new Promise(r => setTimeout(r, ms));
     console.log('  ✅ Seccion Inicio');
 
     grabar('Verificar grafico');
-    const canvas = await page.$('#chartVentas');
+    // REND-96: el gráfico monta perezoso al entrar en vista — desplazar
+    // hasta su tarjeta y esperar a que el canvas exista (el vendor tarda
+    // en descargar y evaluar; con un fijo de 3 s no daba tiempo y el paso
+    // sin conexión cortaba la descarga en vuelo).
+    await page.evaluate(() => document.querySelector('.chart-wrap')?.scrollIntoView({ block: 'center' }));
+    const canvas = await page.waitForSelector('#chartVentas', { timeout: 15000 }).catch(() => null);
     console.log(canvas ? '  ✅ Canvas chart presente' : '  ⚠️  Chart no encontrado');
 
     grabar('Verificar stats del dashboard');

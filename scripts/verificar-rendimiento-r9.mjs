@@ -5,7 +5,7 @@
  * comprueba que ningún chunk del arranque importe los vendors bajo
  * demanda (chart-vendor, canvg-vendor, supabase-vendor, jspdf). Además
  * comprueba que el precache del SW no incluya los chunks muertos o
- * perezosos (purify, schemas, chart-vendor, canvg-vendor).
+ * perezosos (purify, schemas, chart-vendor, canvg-vendor, ZXing).
  *
  * Uso: `npm run build` y luego `node scripts/verificar-rendimiento-r9.mjs`
  * Sale con código 1 si alguna comprobación falla.
@@ -20,7 +20,18 @@ const VENDORS_ARRANQUE = ['chart-vendor', 'canvg-vendor', 'supabase-vendor', 'js
 // REN-P1: schemas-* NO está aquí a propósito: guardar un producto es
 // acción diaria sin fallback si el import() dinámico de Zod falla
 // offline, así que schemas sigue precacheado (ver vite.config.ts).
-const PRECACHE_PROHIBIDOS = ['purify.es-', 'chart-vendor-', 'canvg-vendor-'];
+// REND-96: ZXing (lector de códigos) TAMPOCO va en el precache: solo se
+// usa al escanear, con import() dinámico, y el escáner avisa si es la
+// primera vez sin internet. Los nombres son los chunks de Rolldown para
+// @zxing/library y @zxing/browser; si cambian, actualizar aquí y en
+// vite.config.ts (globIgnores + runtimeCaching).
+const PRECACHE_PROHIBIDOS = [
+  'purify.es-',
+  'chart-vendor-',
+  'canvg-vendor-',
+  'esm-wNALX1j8.js',
+  'esm-Ca3AVOhw.js',
+];
 
 let fallos = 0;
 function comprobar(ok, mensaje) {

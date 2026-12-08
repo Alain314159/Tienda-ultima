@@ -11,7 +11,6 @@ import { StatusBar, Style } from '@capacitor/status-bar';
 import { SplashScreen } from '@capacitor/splash-screen';
 import { Autosave } from './services/autosave';
 import { Log } from './services/logger';
-import { comprobarEnSegundoPlano, marcarAppLista } from './sync/ota';
 import { db } from './db';
 import { datosDeStores } from './stores/exportar';
 import { useUIStore } from './stores/useUIStore';
@@ -71,16 +70,21 @@ setTimeout(() => {
 // Botón back usando el store de UI (sin acoplarse a App.vue)
 // ============================================================
 if (esNativo()) {
-  // OTA (lote O1): marcar la app como lista LO ANTES POSIBLE. Si no se
-  // llama antes de `readyTimeout` (10 s), el plugin vuelve solo al bundle
-  // del APK (rollback automático). Nunca lanza ni bloquea el arranque:
-  // `marcarAppLista` traga sus propios errores.
-  marcarAppLista();
-
-  // OTA (lote O2): comprobar en segundo plano si hay actualización. No
-  // bloquea el arranque; con WiFi descarga sola, con datos solo la deja
-  // marcada (la UI pregunta, lote O3).
-  comprobarEnSegundoPlano();
+  // OTA (lotes O1/O2): `sync/ota.ts` solo se usa en el APK — en web es
+  // código muerto — así que se importa dinámico (REND-96) para que fflate
+  // y el plugin de LiveUpdate no pesen en el arranque web. En nativo se
+  // llama igual de pronto: el import es local y `marcarAppLista` tiene
+  // 10 s de margen (readyTimeout) antes del rollback automático, y traga
+  // sus propios errores, así que un fallo del import no bloquea nada.
+  void import('./sync/ota')
+    .then(({ marcarAppLista, comprobarEnSegundoPlano }) => {
+      marcarAppLista();
+      // O2: comprobar en segundo plano si hay actualización. No bloquea
+      // el arranque; con WiFi descarga sola, con datos solo la deja
+      // marcada (la UI pregunta, lote O3).
+      comprobarEnSegundoPlano();
+    })
+    .catch(() => {});
 
   // Best-effort (P2-B, 4.6): si el estilo de la barra o el splash fallan,
   // la app sigue funcionando; no hay nada que recuperar ni que avisar.
@@ -204,7 +208,12 @@ setTimeout(async () => {
 // ============================================================
 // SERVICE WORKER (PWA): solo en web
 // ============================================================
-if (!esNativo() && 'serviceWorker' in navigator) {
+// REND-96: el registro del SW se difiere a después de `load` (y a un
+// momento idle): registrarlo durante la carga inicial hace que el SW se
+// instale y descargue el precache (~2,2 MB) compitiendo por red con el
+// primer pintado. El offline no se pierde: el SW se instala igual
+// segundos después, y el ya instalado sigue dando offline.
+function registrarSW(): void {
   import('virtual:pwa-register')
     .then(({ registerSW }) => {
       registerSW({
@@ -243,4 +252,16 @@ if (!esNativo() && 'serviceWorker' in navigator) {
       Log.error('SW: registro falló (modo sin conexión no disponible)', err);
       window.dispatchEvent(new CustomEvent('pwa:sw-error'));
     });
+}
+
+if (!esNativo() && 'serviceWorker' in navigator) {
+  const aplazarRegistroSW = () => {
+    if (typeof window.requestIdleCallback === 'function') {
+      window.requestIdleCallback(() => registrarSW(), { timeout: 5000 });
+    } else {
+      window.setTimeout(registrarSW, 2000);
+    }
+  };
+  if (document.readyState === 'complete') aplazarRegistroSW();
+  else window.addEventListener('load', aplazarRegistroSW, { once: true });
 }

@@ -18,6 +18,12 @@ import type { Ref } from 'vue';
 /** Formatos 1D que lee el escáner (los de producto; QR no hace falta aquí). */
 export const FORMATOS_CODIGO_BARRAS = ['EAN-13', 'EAN-8', 'UPC-A', 'UPC-E', 'Code128', 'Code39'] as const;
 
+/** El lector de códigos necesita internet la primera vez (REND-96:
+ * ZXing ya no va en el precache del SW; la primera vez se descarga y
+ * después queda en caché y funciona offline). */
+export const MENSAJE_ESCANER_SIN_INTERNET =
+  'El lector de códigos necesita internet la primera vez: conéctate una vez y después funciona sin internet. Mientras tanto puedes buscar el producto por nombre.';
+
 /** Por qué no se pudo abrir la cámara, y qué hacer en cada caso. */
 export function mensajeErrorCamara(e: unknown): string {
   if (e instanceof DOMException) {
@@ -31,6 +37,23 @@ export function mensajeErrorCamara(e: unknown): string {
   if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia)
     return 'Este teléfono no permite abrir la cámara desde la app. Busca el producto por nombre en su lugar.';
   return 'No se pudo abrir la cámara. Busca el producto por nombre en su lugar.';
+}
+
+/**
+ * Carga ZXing (lector de códigos) bajo demanda. Devuelve null si no se
+ * pudo descargar (sin internet la primera vez): quien llama avisa con
+ * MENSAJE_ESCANER_SIN_INTERNET.
+ */
+async function cargarZXing() {
+  try {
+    const { BrowserMultiFormatReader } = await import('@zxing/browser');
+    // Los enums viven en @zxing/library (el browser solo re-exporta
+    // BarcodeFormat); también dinámico para no pesar en el arranque.
+    const { BarcodeFormat, DecodeHintType } = await import('@zxing/library');
+    return { BrowserMultiFormatReader, BarcodeFormat, DecodeHintType };
+  } catch {
+    return null;
+  }
 }
 
 export function useEscanerCodigo(opts: {
@@ -69,11 +92,17 @@ export function useEscanerCodigo(opts: {
    * los frames sin código no son errores (ZXing los ignora solo).
    */
   async function abrirEscaner(): Promise<void> {
+    // REND-96: si el lector no se pudo descargar (sin internet la
+    // primera vez), el mensaje lo dice claro en vez del genérico de
+    // cámara: la cámara no es el problema.
+    const zx = await cargarZXing();
+    if (!zx) {
+      detenerEscaner();
+      alFalloCamara(MENSAJE_ESCANER_SIN_INTERNET, new Error('zxing-no-disponible'));
+      return;
+    }
+    const { BrowserMultiFormatReader, BarcodeFormat, DecodeHintType } = zx;
     try {
-      const { BrowserMultiFormatReader } = await import('@zxing/browser');
-      // Los enums viven en @zxing/library (el browser solo re-exporta
-      // BarcodeFormat); también dinámico para no pesar en el arranque.
-      const { BarcodeFormat, DecodeHintType } = await import('@zxing/library');
       const hints = new Map();
       hints.set(DecodeHintType.POSSIBLE_FORMATS, [
         BarcodeFormat.EAN_13,

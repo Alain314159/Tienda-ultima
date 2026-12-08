@@ -147,6 +147,14 @@ export default defineConfig(({ mode }) => {
             // guardarProducto NO tiene fallback si el import() falla
             // offline: sin precache, el primer guardado offline tras
             // instalar fallaría. 84,5 KB que sí se usan.
+            // REND-96: ZXing (lector de códigos, 345 + 26 KB) también sale
+            // del precache: solo se usa al escanear, con import() dinámico
+            // en useEscanerCodigo.ts, y el escáner avisa si es la primera
+            // vez sin internet (mismo patrón que gráficos/PDF). Después de
+            // la primera vez queda en la caché 'vendor-bajo-demanda' de
+            // abajo y funciona offline. qr-vendor/jsqr-vendor (QR de
+            // emparejamiento) y schemas SÍ se quedan: son la vía sin
+            // internet para emparejar y para guardar, sin fallback.
             globIgnores: [
               'assets/jspdf.es.min-*.js',
               'assets/jspdf.plugin.autotable-*.js',
@@ -155,6 +163,8 @@ export default defineConfig(({ mode }) => {
               'assets/supabase-vendor-*.js',
               'assets/purify.es-*.js',
               'assets/chart-vendor-*.js',
+              'assets/esm-wNALX1j8.js',
+              'assets/esm-Ca3AVOhw.js',
             ],
             // W-M1: sin regla de Google Fonts: la app usa pila de fuentes
             // del sistema (src/styles.css) y la CSP (`font-src 'self'
@@ -173,6 +183,26 @@ export default defineConfig(({ mode }) => {
                 urlPattern:
                   /\/assets\/(jspdf\.es\.min|jspdf\.plugin\.autotable|html2canvas|canvg-vendor|supabase-vendor|purify\.es|chart-vendor)-[^/]+\.js$/,
                 handler: 'CacheFirst',
+                options: {
+                  cacheName: 'vendor-bajo-demanda',
+                  expiration: {
+                    maxEntries: 16,
+                    maxAgeSeconds: 60 * 60 * 24 * 30,
+                  },
+                  cacheableResponse: { statuses: [0, 200] },
+                },
+              },
+              {
+                // REND-96: ZXing (lector de códigos) fuera del precache
+                // (ver globIgnores): solo se usa al escanear, con
+                // import() dinámico. La primera vez necesita internet;
+                // después queda en esta caché y funciona offline.
+                // StaleWhileRevalidate (no CacheFirst): los nombres de
+                // estos chunks no llevan hash de contenido, así que una
+                // versión nueva de la librería debe poder refrescar la
+                // caché en segundo plano.
+                urlPattern: /\/assets\/(esm-wNALX1j8|esm-Ca3AVOhw)\.js$/,
+                handler: 'StaleWhileRevalidate',
                 options: {
                   cacheName: 'vendor-bajo-demanda',
                   expiration: {

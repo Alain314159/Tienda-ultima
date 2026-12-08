@@ -258,14 +258,17 @@ describe('O1: cargarEstadoOta()', () => {
 describe('O1: main.ts llama a marcarAppLista() al arrancar en nativo', () => {
   it('importa marcarAppLista y la llama dentro del bloque nativo, antes que StatusBar', () => {
     const main = readFileSync(join(RAIZ, 'src', 'main.ts'), 'utf8');
-    // La importación puede venir sola (lote O1) o junto a
-    // comprobarEnSegundoPlano (lote O2): se busca el símbolo, no la línea exacta.
-    expect(main).toMatch(/marcarAppLista[^;]*from '\.\/sync\/ota'/);
+    // REND-96: el import es dinámico (para que fflate y el plugin de
+    // LiveUpdate no pesen en el arranque web); en nativo se llama igual
+    // de pronto, dentro del bloque nativo y antes que StatusBar.
+    expect(main).toMatch(/import\('\.\/sync\/ota'\)/);
     const idxNativo = main.indexOf('if (esNativo())');
+    const idxImport = main.indexOf("import('./sync/ota')", idxNativo);
     const idxLlamada = main.indexOf('marcarAppLista();', idxNativo);
     const idxStatusBar = main.indexOf('StatusBar.setStyle', idxNativo);
     expect(idxNativo).toBeGreaterThan(-1);
-    expect(idxLlamada).toBeGreaterThan(idxNativo);
+    expect(idxImport).toBeGreaterThan(idxNativo);
+    expect(idxLlamada).toBeGreaterThan(idxImport);
     expect(idxLlamada).toBeLessThan(idxStatusBar);
   });
 });
