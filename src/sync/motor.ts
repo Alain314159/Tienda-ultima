@@ -22,6 +22,7 @@ import { validarFilaRemota } from './validacionRemota';
 // C-M3 (lote r16): la validación vive en validacionRemota.ts; se
 // re-exporta para que los consumidores (tests, empleados) no cambien.
 export { validarFilaRemota, TS_FUTURO_NUEVO_MS, TS_FUTURO_RECONCILIADO_MS } from './validacionRemota';
+import { resolverConflictosStock } from '../services/conflictos';
 
 export interface ContextoSync {
   db: Dexie;
@@ -512,7 +513,12 @@ export async function aplicarRemotas(
           res.invalidos++;
           continue;
         }
-        seg.ver(f.ts);
+        // Lote A8: la marca remota se adopta limitada al presente. Una
+        // marca futura (reloj del otro teléfono adelantado) no debe
+        // arrastrar el reloj lógico local hacia adelante: el registro del
+        // cambio guarda `f.ts` tal cual (la identidad de la marca para
+        // LWW no cambia), solo se limita lo que se adopta.
+        seg.ver(Math.min(f.ts, Date.now()));
         const tabla = db.table(f.tabla);
         const local = locales.get(clave(f.tabla, f.id));
         // `ultPrevia` ya se leyó arriba para la validación (W-P3); es la
@@ -604,6 +610,33 @@ export async function aplicarRemotas(
       }
     })
   );
+
+  // Lote A8: si la sincronización tocó ventas o lotes, el stock pudo
+  // cambiar por debajo: re-jugar el FIFO y marcar las ventas en
+  // conflicto. Fuera de la transacción (el resolutor escribe con P(),
+  // cada marca en su propia transacción). Si falla, la sincronización
+  // NO falla: el conflicto se detecta en la próxima visita a la vista.
+  if (tocadas.has('ventas') || tocadas.has('lotes')) {
+    try {
+      const resumen = await resolverConflictosStock(db);
+      if (resumen.sinStock > 0) {
+        res.avisos.push(
+          resumen.sinStock === 1
+            ? '1 venta quedó sin stock tras la sincronización: revísala en «Ventas en conflicto».'
+            : `${resumen.sinStock} ventas quedaron sin stock tras la sincronización: revísalas en «Ventas en conflicto».`
+        );
+      }
+      if (resumen.fueraPeriodo > 0) {
+        res.avisos.push(
+          resumen.fueraPeriodo === 1
+            ? '1 venta llegó fuera de período: se contará en el período actual (ver «Ventas en conflicto»).'
+            : `${resumen.fueraPeriodo} ventas llegaron fuera de período: se contarán en el período actual (ver «Ventas en conflicto»).`
+        );
+      }
+    } catch (e) {
+      console.warn('conflictos: no se pudo resolver tras aplicar remotas', e);
+    }
+  }
 
   res.tablas = [...tocadas];
   return res;

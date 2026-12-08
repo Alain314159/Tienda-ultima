@@ -340,6 +340,25 @@ export function useCobro() {
         gan = m(gan + (sub - f.costoTotal));
         todos.push(...f.lotesUsados);
       }
+      // Lote A8, diseño §4.2: el precio del carrito queda congelado al
+      // entrar el producto; si el jefe cambió el catálogo mientras tanto,
+      // el empleado cobra el precio anterior y la venta queda marcada
+      // (aviso discreto para el jefe en Ventas). Se compara el precio de
+      // catálogo del carrito con el precio FRESCO de la BD, antes de la
+      // transacción; la venta rápida no tiene catálogo y no se mira.
+      let precioAnterior = false;
+      try {
+        const ids = [...new Set(ventasStore.carrito.filter((it) => !it.ventaRapida).map((it) => it.productoId))];
+        const frescos = ids.length > 0 ? await db.productos.bulkGet(ids) : [];
+        const precioFresco = new Map(frescos.filter((p) => p).map((p) => [p!.id, n(p!.precio)]));
+        precioAnterior = ventasStore.carrito.some(
+          (it) => !it.ventaRapida && precioFresco.has(it.productoId) && precioFresco.get(it.productoId) !== n(it.precio)
+        );
+      } catch (e) {
+        // Sin precios frescos no se puede afirmar nada: la venta se cobra
+        // igual y sin marca (nunca bloquear un cobro por este aviso).
+        console.warn('cobro: no se pudo comprobar el precio anterior', e);
+      }
       // Idempotencia (P0-2+3): el id se decide ANTES de tocar la BD y se
       // persiste en localStorage. Un reintento con el mismo carrito
       // reutiliza el mismo id; si la venta ya quedó guardada (el intento
@@ -396,6 +415,7 @@ export function useCobro() {
         anulada: false,
         metodoPago: cobroModal.metodoPago,
         ...firma,
+        ...(precioAnterior ? { precioAnterior: true } : {}),
       };
 
       // Venta fiada: el fiado nace en la MISMA transacción que la venta

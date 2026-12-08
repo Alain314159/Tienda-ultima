@@ -32,6 +32,7 @@ import { useCierresStore } from '../stores/useCierresStore';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
 import { generarPDFCuadre as exportarPDF } from '../services/pdf';
+import { esVentaTardiaSinContar } from '../services/conflictos';
 
 export function useCuadre() {
   const configStore = useConfigStore();
@@ -202,7 +203,13 @@ export function useCuadre() {
     const lim = limitesRango();
     if (!lim || lim.i > lim.f) return [];
     const enRango = crearEnPeriodo(lim.i, lim.f);
-    return ventasStore.ventas.filter((v) => !v.anulada && enRango(v.fecha));
+    // Lote A8: en el período actual, las ventas tardías también cuentan
+    // (ver generarReporte); en otros rangos solo lo que cae dentro.
+    const esActual = rep.periodoActivo === 'actual';
+    const iniPeriodo = configStore.cfg.periodoInicio;
+    return ventasStore.ventas.filter(
+      (v) => !v.anulada && (enRango(v.fecha) || (esActual && esVentaTardiaSinContar(v, iniPeriodo)))
+    );
   });
   /**
    * P1-C: regenera el cuadre si ya hay uno en pantalla (lo usan los
@@ -235,7 +242,15 @@ export function useCuadre() {
     // puede reutilizar los totales de período de los stores.
     const enRango = crearEnPeriodo(i, f);
 
-    const vp = ventasStore.ventas.filter((v) => !v.anulada && enRango(v.fecha));
+    // Lote A8: en el período ACTUAL, las ventas tardías (llegaron cuando
+    // su período ya estaba cerrado) cuentan aquí: su dinero aún no se
+    // contó en ningún período. En cualquier otro rango (hoy, mes, cierre
+    // viejo, turno) solo cuenta lo que cae dentro del rango.
+    const esActual = rep.periodoActivo === 'actual';
+    const iniPeriodo = configStore.cfg.periodoInicio;
+    const vp = ventasStore.ventas.filter(
+      (v) => !v.anulada && (enRango(v.fecha) || (esActual && esVentaTardiaSinContar(v, iniPeriodo)))
+    );
     // Las compras anuladas revierten su lote: no deben contar como compras del período
     const cp = comprasStore.compras.filter((c) => !c.anulada && enRango(c.fecha));
     const gp = ajustesStore.ajustes.filter((a) => a.cantidad < 0 && enRango(a.fecha));

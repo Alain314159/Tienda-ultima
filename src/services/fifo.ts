@@ -3,10 +3,10 @@
  * Fuente única de verdad para todos los cálculos FIFO
  */
 import { n, m, q } from '../utils/numero';
-import { ordenarPorFecha } from '../utils/fecha';
+import { ordenarPorFecha, fechaMs } from '../utils/fecha';
 import { clean } from '../utils/persistencia';
 import { db } from '../db';
-import type { Lote, LoteUsado, ItemCarrito } from '../types';
+import type { Lote, LoteUsado, ItemCarrito, Venta, ItemVenta, Ajuste } from '../types';
 import { precioConDescuento } from '../types';
 
 export interface ResultadoFIFO {
@@ -145,4 +145,175 @@ export async function aplicarLotesEnBD(usos: LoteUsado[], signo: 1 | -1): Promis
   if (cambios.length > 0) await db.lotes.bulkPut(cambios.map((l) => clean(l)));
 }
 
-export default { calcFIFO, gananciaItem, aplicarLotesEnBD };
+export default { calcFIFO, gananciaItem, aplicarLotesEnBD, rejugarStock };
+
+/**
+ * Re-juego de stock (lote A8, diseño §4.1): re-asigna TODAS las ventas a
+ * los lotes en orden (fecha, dispositivo, id) y detecta qué ventas no
+ * caben. Puro (sin BD): el servicio `conflictos` lo corre y marca las
+ * ventas en conflicto. NO toca el FIFO de cobro (`calcFIFO`).
+ *
+ * Regla de oro del diseño: una venta que ya cobró dinero NUNCA se borra
+ * en silencio; la segunda venta sin stock queda marcada 'sin-stock' para
+ * que el jefe la confirme como fiado/encargo o la anule con devolución.
+ *
+ * Cómo se calcula el stock disponible de cada lote: el contador guardado
+ * (`cantidadVendida`) pierde decrementos concurrentes (LWW: dos teléfonos
+ * venden la última unidad y solo un decremento sobrevive), así que NO es
+ * la fuente del consumo no-venta. El consumo no-venta se calcula desde
+ * los registros que lo documentan — las mermas (ajustes negativos con
+ * `lotesUsados`) y las ventas ya resueltas por el jefe (su uso registrado
+ * sigue explicando parte del contador) — y el contador solo cubre lo que
+ * NADIE registró: `max(0, cantidadVendida − uso registrado de ventas del
+ * re-juego − uso registrado de resueltas − mermas)`.
+ *
+ * Las ventas ya resueltas por el jefe NO se re-juegan ni consumen: el
+ * encargo se sirve con la próxima compra y las unidades que reclamaba
+ * quedan para las ventas posteriores.
+ *
+ * Una venta se salta (no se puede juzgar) cuando: está anulada, todos sus
+ * ítems son de venta rápida (sin lotes), ya tiene resolución del jefe, o
+ * alguno de sus ítems no-rápidos no trae `lotesUsados` o referencia lotes
+ * que no están en la BD local (datos incompletos: la sincronización aún no
+ * trajo los lotes, o es una venta vieja sin registro de lotes).
+ *
+ * Una venta en conflicto NO consume nada en el re-juego: sus unidades no
+ * estaban ahí; las ventas posteriores pueden usar lo que quede.
+ *
+ * @returns mapa ventaId → 'sin-stock' con las ventas que no caben.
+ */
+export function rejugarStock(ventas: Venta[], lotes: Lote[], ajustes: Ajuste[] = []): Map<string, 'sin-stock'> {
+  const enConflicto = new Map<string, 'sin-stock'>();
+  const lotesPorId = new Map<string, Lote>();
+  for (const l of lotes) lotesPorId.set(l.id, l);
+
+  // Ventas que se pueden re-jugar, en orden (fecha, dispositivo, id).
+  const ordenadas = [...ventas]
+    .filter((v) => v && !v.anulada && !v.resolucionConflicto)
+    .filter((v) => {
+      // Datos completos: cada ítem no-rápido y no-anulado trae lotesUsados
+      // con lotes que existen localmente. Sin eso no se puede juzgar.
+      const items = Array.isArray(v.items) ? v.items : [];
+      return items.some((it) => esItemRejugable(it)) && items.every((it) => itemJuzgable(it, lotesPorId));
+    })
+    .sort((a, b) => {
+      const fa = fechaMs(a.fecha);
+      const fb = fechaMs(b.fecha);
+      if (fa !== fb) return fa - fb;
+      const da = a.dispositivo ?? '';
+      const db2 = b.dispositivo ?? '';
+      if (da !== db2) return da < db2 ? -1 : 1;
+      return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+    });
+
+  // Consumo registrado de las ventas del re-juego, por lote.
+  const consumoRejugado = new Map<string, number>();
+  for (const v of ordenadas) {
+    for (const it of v.items ?? []) {
+      if (!esItemRejugable(it)) continue;
+      for (const u of it.lotesUsados ?? []) {
+        consumoRejugado.set(u.loteId, (consumoRejugado.get(u.loteId) ?? 0) + n(u.cantidad));
+      }
+    }
+  }
+  // Consumo registrado de las ventas ya resueltas por el jefe (no se
+  // re-juegan, pero su uso explica parte del contador) y de las mermas
+  // (ajustes negativos: son las únicas que consumen lotes con registro).
+  const consumoResuelto = new Map<string, number>();
+  for (const v of ventas) {
+    if (!v || v.anulada || !v.resolucionConflicto) continue;
+    for (const it of v.items ?? []) {
+      if (!esItemRejugable(it)) continue;
+      for (const u of it.lotesUsados ?? []) {
+        consumoResuelto.set(u.loteId, (consumoResuelto.get(u.loteId) ?? 0) + n(u.cantidad));
+      }
+    }
+  }
+  const consumoMermas = new Map<string, number>();
+  for (const a of ajustes) {
+    if (!a || n(a.cantidad) >= 0) continue;
+    for (const u of a.lotesUsados ?? []) {
+      consumoMermas.set(u.loteId, (consumoMermas.get(u.loteId) ?? 0) + n(u.cantidad));
+    }
+  }
+
+  // Stock disponible por lote: inicial menos mermas menos lo que el
+  // contador trae y nadie registró (ver la cabecera de la función).
+  const restante = new Map<string, number>();
+  const lotesPorProducto = new Map<string, Lote[]>();
+  for (const l of lotes) {
+    const mermas = consumoMermas.get(l.id) ?? 0;
+    const noRegistrado = Math.max(
+      0,
+      n(l.cantidadVendida) - (consumoRejugado.get(l.id) ?? 0) - (consumoResuelto.get(l.id) ?? 0) - mermas
+    );
+    restante.set(l.id, Math.max(0, q(n(l.cantidadInicial) - mermas - noRegistrado)));
+    const lista = lotesPorProducto.get(l.productoId) ?? [];
+    lista.push(l);
+    lotesPorProducto.set(l.productoId, lista);
+  }
+  // Mismo orden que calcFIFO: por fecha, desempate por id.
+  for (const lista of lotesPorProducto.values()) {
+    lista.sort((a, b) => {
+      const fa = fechaMs(a.fecha);
+      const fb = fechaMs(b.fecha);
+      if (fa !== fb) return fa - fb;
+      return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+    });
+  }
+
+  for (const v of ordenadas) {
+    const items = (v.items ?? []).filter((it) => esItemRejugable(it));
+    // Simulación: si algún ítem no cabe, la venta entera queda en
+    // conflicto y NO consume nada (ver doc de la función).
+    const toma = new Map<string, number>();
+    let cabe = true;
+    for (const it of items) {
+      let falta = n(it.cantidad);
+      const lista = lotesPorProducto.get(it.productoId) ?? [];
+      if (lista.length === 0) {
+        // Sin lotes del producto: no se puede juzgar este ítem; no es
+        // conflicto (la compra puede no estar registrada).
+        continue;
+      }
+      for (const lote of lista) {
+        if (falta <= 0) break;
+        const disp = (restante.get(lote.id) ?? 0) - (toma.get(lote.id) ?? 0);
+        const c = Math.min(disp, falta);
+        if (c > 0) {
+          toma.set(lote.id, (toma.get(lote.id) ?? 0) + c);
+          falta = q(falta - c);
+        }
+      }
+      if (falta > 0) {
+        cabe = false;
+        break;
+      }
+    }
+    if (!cabe) {
+      enConflicto.set(v.id, 'sin-stock');
+      continue;
+    }
+    for (const [loteId, cant] of toma) {
+      restante.set(loteId, q((restante.get(loteId) ?? 0) - cant));
+    }
+  }
+
+  return enConflicto;
+}
+
+/** Ítem que consume stock en el re-juego: no-rápido, no-anulado, con cantidad. */
+function esItemRejugable(it: ItemVenta): boolean {
+  return !!it && !it.ventaRapida && !it.anulado && n(it.cantidad) > 0;
+}
+
+/**
+ * El ítem se puede juzgar: trae `lotesUsados` no vacío y todos los lotes
+ * referenciados existen localmente. Los ítems no-rejugables no estorban.
+ */
+function itemJuzgable(it: ItemVenta, lotesPorId: Map<string, Lote>): boolean {
+  if (!esItemRejugable(it)) return true;
+  const usos = it.lotesUsados;
+  if (!Array.isArray(usos) || usos.length === 0) return false;
+  return usos.every((u) => u && typeof u.loteId === 'string' && lotesPorId.has(u.loteId));
+}

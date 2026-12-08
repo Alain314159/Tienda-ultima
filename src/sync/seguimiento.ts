@@ -26,7 +26,9 @@
  * Marca lógica: `ahora()` devuelve siempre «hora del reloj» o «última marca
  * vista + 1», el mayor de los dos. Así un teléfono con el reloj atrasado no
  * pierde todos los conflictos contra otro adelantado, y dos cambios en el
- * mismo milisegundo no comparten marca.
+ * mismo milisegundo no comparten marca. El jefe corrige además el reloj
+ * local con su latido (`corregirReloj`, lote A8): el desfase se suma a la
+ * hora del reloj antes de compararla.
  */
 import Dexie, { type Table, type Transaction } from 'dexie';
 import { genId } from '../utils/id';
@@ -66,6 +68,14 @@ export interface Seguimiento {
   ahora(): number;
   /** Da a conocer una marca remota para que la siguiente marca local la supere. */
   ver(ts: number): void;
+  /**
+   * Corrección del reloj local por el latido del jefe (lote A8, diseño
+   * §3.6): el jefe emite su hora en cada latido y cada teléfono corrige
+   * sus marcas con el desfase. Sin NTP ni internet. El desfase se ignora
+   * si es menor de 1 s y se limita a ±24 h; 0 resetea el desfase. Vive
+   * solo en la sesión.
+   */
+  corregirReloj(desfaseMs: number): void;
   /** Ejecuta `fn` sin registrar cambios (se aplican filas que ya vienen de otro sitio). */
   sinRegistrar<T>(fn: () => Promise<T>): Promise<T>;
   /** Última entrada (propia o aplicada) de una fila, si existe. */
@@ -91,13 +101,36 @@ export function instalarSeguimiento(db: Dexie, opciones: { dispositivo?: string 
   // Rescates aparte usados desde que se instaló el seguimiento (ver registrar).
   let rescates = 0;
 
+  /**
+   * Desfase del reloj local respecto al del jefe (ms), fijado por
+   * `corregirReloj` con cada latido del jefe (lote A8, diseño §3.6).
+   * Solo vive en la sesión: al reabrir la app vuelve a 0 y el primer
+   * latido lo corrige. `ahora()` lo suma a `Date.now()` para que las
+   * marcas locales no queden sistemáticamente por detrás de las del jefe
+   * cuando el reloj del teléfono está atrasado.
+   */
+  let desfase = 0;
+
   function ahora(): number {
-    reloj = Math.max(Date.now(), reloj + 1);
+    reloj = Math.max(Date.now() + desfase, reloj + 1);
     return reloj;
   }
 
   function ver(ts: number): void {
     if (ts > reloj) reloj = ts;
+  }
+
+  function corregirReloj(desfaseMs: number): void {
+    if (!Number.isFinite(desfaseMs)) return;
+    // 0 es «sin desfase»: resetea (los relojes coinciden).
+    if (desfaseMs === 0) {
+      desfase = 0;
+      return;
+    }
+    // Menos de 1 s es ruido (latencia del latido): no tocar nada.
+    if (Math.abs(desfaseMs) < 1000) return;
+    const LIMITE = 24 * 60 * 60 * 1000;
+    desfase = Math.max(-LIMITE, Math.min(LIMITE, Math.round(desfaseMs)));
   }
 
   function registrar(trans: Transaction, tabla: string, registroId: string, tipo: TipoCambio): void {
@@ -166,6 +199,7 @@ export function instalarSeguimiento(db: Dexie, opciones: { dispositivo?: string 
     },
     ahora,
     ver,
+    corregirReloj,
     async sinRegistrar<T>(fn: () => Promise<T>): Promise<T> {
       saltando++;
       try {

@@ -19,6 +19,7 @@ import { useCajaStore } from './useCajaStore';
 import { useTurnosStore } from './useTurnosStore';
 import { diasEntre, fmtFecha } from '../utils/formato';
 import { inicioDiaLocal, crearEnPeriodo, fechaMs, ahoraISO } from '../utils/fecha';
+import { esVentaTardiaSinContar } from '../services/conflictos';
 import { compararPeriodos, type ComparacionPeriodo } from '../services/comparacion';
 import { crearCargaPerezosa } from './cargaPerezosa';
 
@@ -280,7 +281,14 @@ export const useCierresStore = defineStore('cierres', () => {
 
       // Filtrar datos del período (límites pre-parseados una sola vez)
       const enRango = crearEnPeriodo(ini, f);
-      const ventasRango = ventasStore.ventas.filter((v) => !v.anulada && enRango(v.fecha));
+      // Lote A8: las ventas tardías cuentan en ESTE cierre aunque su fecha
+      // sea anterior a `ini`: llegaron cuando su período ya estaba cerrado
+      // y su dinero aún no se contó en ningún período (ver
+      // `esVentaTardiaSinContar`). Una sola vez: el cierre limpia la marca
+      // (ver la transacción atómica más abajo).
+      const ventasRango = ventasStore.ventas.filter(
+        (v) => !v.anulada && (enRango(v.fecha) || esVentaTardiaSinContar(v, ini))
+      );
       const comprasRango = comprasStore.compras.filter((c) => !c.anulada && enRango(c.fecha));
       const gastosRango = gastosStore.gastos.filter((g) => enRango(g.fecha));
       const mermasRango = ajustesStore.ajustes.filter((a) => a.cantidad < 0 && enRango(a.fecha));
@@ -350,13 +358,18 @@ export const useCierresStore = defineStore('cierres', () => {
       };
 
       // ATÓMICO (P1-A): el cierre y el avance del período van en UNA sola
-      // transacción Dexie (cierres + config + cambios). Antes eran dos
+      // transacción Dexie (cierres + config + cambios + ventas). Antes eran dos
       // escrituras seguidas (P(cierres) y luego guardarCfg): un apagón
       // entre ambas dejaba el cierre guardado con el período sin avanzar
       // y el siguiente cierre volvía a contar las mismas ventas (doble
       // conteo). Ahora, si la escritura de config falla, la transacción
       // revierte y no queda ni cierre ni entrada en `cambios`: el cierre
       // se puede reintentar tal cual.
+      //
+      // Lote A8: en la MISMA transacción se limpian las marcas
+      // 'fuera-periodo' de las ventas tardías que este cierre contó: si
+      // el cierre se guarda pero la marca no se limpia, el siguiente
+      // cierre las volvería a contar (doble conteo).
       //
       // Dos detalles que lo harían fallar si se hicieran como antes:
       // - guardarCfg() TRAGA sus errores (console.error sin relanzar):
@@ -370,15 +383,29 @@ export const useCierresStore = defineStore('cierres', () => {
       // El hash del PIN (asíncrono) se hace ANTES de abrir la transacción.
       const nuevoInicio = f;
       await configStore.asegurarPinHasheado();
-      await db.transaction('rw', [db.cierres, db.config, db.cambios], async () => {
+      await db.transaction('rw', [db.cierres, db.config, db.cambios, db.ventas], async () => {
         await P(db.cierres, cierre);
         await configStore.guardarCfgEnTx({ ...configStore.cfg, periodoInicio: nuevoInicio });
+        // Lote A8: las ventas tardías contadas en este cierre ya no están
+        // pendientes: su marca se limpia aquí mismo (misma transacción).
+        for (const v of ventasRango) {
+          if (v.estadoConflicto === 'fuera-periodo') {
+            await P(db.ventas, { ...v, estadoConflicto: null });
+          }
+        }
       });
 
       // Solo con la transacción confirmada: avanzar el período en memoria
       // y recargar la lista de cierres.
       configStore.cfg.periodoInicio = nuevoInicio;
       await cargarCierres();
+      // Lote A8: las marcas 'fuera-periodo' se limpiaron en la BD; dejar
+      // las ventas en memoria al día (los objetos de `ventasRango` SON
+      // los del store, así que basta limpiarles la marca: sin recargar
+      // toda la lista desde la BD).
+      for (const v of ventasRango) {
+        if (v.estadoConflicto === 'fuera-periodo') v.estadoConflicto = null;
+      }
 
       _cerrando.value = false;
 
