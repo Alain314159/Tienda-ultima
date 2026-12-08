@@ -2,7 +2,7 @@
 
 > **Lector:** quien mantiene la app o su asistente de IA ·
 > **Tipo:** referencia · **Versión de la app:** la vigente en `package.json` ·
-> **Última revisión:** 2026-12-07 (Lote A12: validación en el servidor escrita — migración 0005 SIN aplicar, pendiente de autorización; SEG-P1 revisado tras r8, sigue pendiente) · **Estado:** vigente
+> **Última revisión:** 2026-12-08 (Lote A12: validación en el servidor — migración 0005 APLICADA 2026-12-08 y verificada contra el proyecto real; SEG-P1 revisado tras r8, sigue pendiente) · **Estado:** vigente
 
 ## Resumen
 
@@ -172,13 +172,15 @@ incoherentes) y el servidor lo guardaba; el daño lo contenía solo la
 validación del teléfono que lo recibía. Con la 0005, el servidor es el
 segundo cerrojo: el dato malo no llega a guardarse.
 
-**Estado: la migración está ESCRITA pero NO APLICADA.** No se aplica
-sin autorización explícita de Alain. Hasta que se aplique, el servidor
-sigue sin validar el contenido. Verificación: `tests/validacion-servidor.test.js`
+**Estado: APLICADA 2026-12-08** al proyecto Gestion-tienda-pro, con
+autorización explícita de Alain, y verificada contra el proyecto real
+(`tests/validacion-servidor-verificacion-real.mjs`: 8/10 PASS, 0 FAIL,
+2 SKIP — Realtime pendiente del websocket, como en la 0004). El servidor
+ya valida el contenido. Verificación: `tests/validacion-servidor.test.js`
 (estático + simulación + batería de equivalencia contra
 `validarFilaRemota`), `tests/validacion-servidor-verificacion-local.sql`
 (Postgres local) y `tests/validacion-servidor-verificacion-real.mjs`
-(proyecto real, DESPUÉS de aplicar la 0005: empuja filas válidas e
+(proyecto real, corrida 2026-12-08 tras aplicar la 0005: empuja filas válidas e
 inválidas y re-ejecuta los 5 casos de aislamiento de la 0004). Detalle
 completo en [SINCRONIZACION.md](SINCRONIZACION.md) («Validación en el
 servidor»).
