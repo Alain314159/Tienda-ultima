@@ -186,7 +186,7 @@
     </div>
 
     <!-- GRAFICO_CIRCULAR_V1 -->
-    <div class="card" style="margin-top: 0.8rem">
+    <div ref="seccionGraficoVentas" class="card" style="margin-top: 0.8rem">
       <h2
         class="card-title"
         style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem"
@@ -221,7 +221,10 @@
           </button>
         </span>
       </h2>
-      <div class="chart-wrap"><ChartVentas :dark="isDark" /></div>
+      <div class="chart-wrap">
+        <ChartVentas v-if="verGraficoVentas" :dark="isDark" />
+        <GraficoAviso v-else />
+      </div>
       <!-- A-P2: alternativa textual completa del gráfico (el aria-label
            del canvas es solo el resumen). -->
       <details class="chart-datos">
@@ -249,7 +252,7 @@
     </div>
 
     <!-- GRAFICO_PRODUCTOS_CIRCULAR -->
-    <div class="card">
+    <div ref="seccionGraficoProductos" class="card">
       <h2
         class="card-title"
         style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem"
@@ -296,7 +299,10 @@
           Más margen
         </button>
       </div>
-      <div class="chart-wrap"><ChartProductos :dark="isDark" /></div>
+      <div class="chart-wrap">
+        <ChartProductos v-if="verGraficoProductos" :dark="isDark" />
+        <GraficoAviso v-else />
+      </div>
       <!-- A-P2: alternativa textual completa del gráfico. -->
       <details class="chart-datos">
         <summary>Ver datos en tabla</summary>
@@ -365,7 +371,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent } from 'vue';
+import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { fmt, fmtFecha, fmtCant } from '../utils/formato';
 import { fmtVariacion } from '../services/comparacion';
@@ -440,6 +446,120 @@ const ChartProductos = defineAsyncComponent({
   errorComponent: GraficoAviso,
   delay: 200,
   timeout: 30000,
+});
+
+// REND-96: los gráficos están debajo del pliegue en móvil y su vendor
+// (chart.js, ~167 KB) competía con el primer pintado: se descargaba y
+// evaluaba nada más montar el Dashboard aunque nadie lo viera todavía.
+// Ahora cada gráfico solo se monta cuando su tarjeta se acerca al
+// viewport (IntersectionObserver con 200 px de margen). Sin
+// IntersectionObserver (WebView vieja) se muestran directo. El aviso
+// «Cargando gráficos…» es el mismo que ya se veía mientras cargaba el
+// chunk, y el .chart-wrap tiene altura fija (220 px), así que no hay
+// salto de layout al aparecer el gráfico. La tabla de datos del
+// <details> sigue disponible sin esperar al gráfico.
+const verGraficoVentas = ref(false);
+const verGraficoProductos = ref(false);
+const seccionGraficoVentas = ref<HTMLElement | null>(null);
+const seccionGraficoProductos = ref<HTMLElement | null>(null);
+// REND-96: el observador solo arranca cuando los datos del Dashboard ya
+// están cargados. La maquetación se mueve durante la carga inicial (las
+// tarjetas de arriba crecen al llegar los datos): si el observador
+// arranca al montar, la tarjeta del gráfico puede estar transitoriamente
+// en vista y el vendor se descargaría en el arranque igualmente. El tope
+// de 10 s cubre una carga fallida: el gráfico no puede quedarse sin
+// cargar porque un store no marcó `cargado`.
+const datosListos = computed(() => ventasStore.cargado && productosStore.cargado && cajaStore.movCajaCargado);
+let observadorGraficosIniciado = false;
+let estabilidadProgramada = false;
+function esperarLayoutEstableYObservar(): void {
+  if (estabilidadProgramada) return;
+  estabilidadProgramada = true;
+  // La tarjeta se mueve mientras Vue re-renderiza con los datos (las
+  // tarjetas de arriba crecen): sondear su posición hasta que no se
+  // mueva en 3 sondeos seguidos (1,5 s). Solo entonces el observador
+  // evalúa la posición final y no una transitoria (antes de llegar los
+  // datos la tarjeta está quieta pero arriba, en vista).
+  let ultimaTop: number | null = null;
+  let estables = 0;
+  const sondeo = window.setInterval(() => {
+    const el = seccionGraficoVentas.value;
+    if (!el) {
+      window.clearInterval(sondeo);
+      iniciarObservadorGraficos();
+      return;
+    }
+    const top = el.getBoundingClientRect().top;
+    if (ultimaTop !== null && top === ultimaTop) {
+      estables += 1;
+      if (estables >= 3) {
+        window.clearInterval(sondeo);
+        iniciarObservadorGraficos();
+      }
+    } else {
+      estables = 0;
+    }
+    ultimaTop = top;
+  }, 500);
+  // Tope: si la maquetación no se asienta en 8 s, observar igualmente
+  // (el gráfico no puede quedarse sin cargar por una animación).
+  window.setTimeout(() => {
+    window.clearInterval(sondeo);
+    iniciarObservadorGraficos();
+  }, 8000);
+}
+function iniciarObservadorGraficos(): void {
+  if (observadorGraficosIniciado) return;
+  observadorGraficosIniciado = true;
+  if (typeof IntersectionObserver === 'undefined') {
+    verGraficoVentas.value = true;
+    verGraficoProductos.value = true;
+    return;
+  }
+  const io = new IntersectionObserver(
+    (entradas) => {
+      for (const e of entradas) {
+        if (!e.isIntersecting) continue;
+        const el = e.target as HTMLElement;
+        const topAlEntrar = el.getBoundingClientRect().top;
+        // La maquetación aún se mueve tras la carga inicial: la tarjeta
+        // puede estar transitoriamente en vista mientras las de arriba
+        // crecen. Confirmar 1,2 s después que sigue en vista y en la
+        // misma posición antes de descargar el vendor; si se movió, se
+        // sigue observando y se reintentará al entrar de verdad.
+        window.setTimeout(() => {
+          const rect = el.getBoundingClientRect();
+          const sigueEnVista = rect.top < window.innerHeight && rect.bottom > 0;
+          if (rect.top !== topAlEntrar || !sigueEnVista) return;
+          if (el === seccionGraficoVentas.value) {
+            verGraficoVentas.value = true;
+            io.unobserve(el);
+          }
+          if (el === seccionGraficoProductos.value) {
+            verGraficoProductos.value = true;
+            io.unobserve(el);
+          }
+        }, 1200);
+      }
+    },
+    // rootMargin 0 (sin pre-carga): con 200 px la primera tarjeta ya
+    // entraba en el margen en móvil y el vendor se descargaba en el
+    // arranque igualmente. El aviso «Cargando gráficos…» cubre el
+    // instante entre entrar en vista y pintar el gráfico.
+    { rootMargin: '0px' }
+  );
+  if (seccionGraficoVentas.value) io.observe(seccionGraficoVentas.value);
+  if (seccionGraficoProductos.value) io.observe(seccionGraficoProductos.value);
+}
+onMounted(() => {
+  window.setTimeout(() => esperarLayoutEstableYObservar(), 10000);
+  watch(
+    datosListos,
+    (listo) => {
+      if (listo) esperarLayoutEstableYObservar();
+    },
+    { immediate: true }
+  );
 });
 const { datosVentas, topProductos, setGraficoVista, setGraficoProdTipo, setGraficoProdPeriodo } = useGraficos();
 

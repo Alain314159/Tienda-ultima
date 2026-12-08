@@ -319,11 +319,12 @@
       @toggle-mas="ui.masAbierto = !ui.masAbierto"
     />
 
-    <SyncWifi :abierto="ui.syncAbierto" @cerrar="ui.syncAbierto = false" />
-    <CuentaNube :abierto="ui.cuentaAbierta" @cerrar="ui.cuentaAbierta = false" />
+    <SyncWifi v-if="ui.syncAbierto" :abierto="ui.syncAbierto" @cerrar="ui.syncAbierto = false" />
+    <CuentaNube v-if="ui.cuentaAbierta" :abierto="ui.cuentaAbierta" @cerrar="ui.cuentaAbierta = false" />
 
     <!-- MORE MENU SHEET -->
     <SheetMas
+      v-if="ui.masAbierto"
       :abierto="ui.masAbierto"
       :sec="sec"
       @cerrar="ui.masAbierto = false"
@@ -343,13 +344,14 @@
     />
 
     <!-- ==================== SETTINGS MODAL ==================== -->
-    <AjustesModal :otra-pestana="otraPestana" />
+    <AjustesModal v-if="ui.ajustesAbierto" :otra-pestana="otraPestana" />
 
     <!-- RECIBO DE VENTA (se ofrece al terminar una venta si el ajuste está activado) -->
-    <ReciboModal />
+    <ReciboModal v-if="ui.reciboAbierto" />
 
     <!-- CONFIRM MODAL -->
     <ModalConfirm
+      v-if="ui.confirm.activo"
       :activo="ui.confirm.activo"
       :titulo="ui.confirm.titulo"
       :msg="ui.confirm.msg"
@@ -359,6 +361,7 @@
 
     <!-- PROMPT MODAL -->
     <ModalPrompt
+      v-if="ui.prompt.activo"
       :activo="ui.prompt.activo"
       :titulo="ui.prompt.titulo"
       :msg="ui.prompt.msg"
@@ -376,6 +379,7 @@
          "busq:<texto>": se aplica como búsqueda de productos y se
          navega sin ancla. -->
     <GlobalSearch
+      v-if="ui.busquedaGlobalAbierta"
       :abierto="ui.busquedaGlobalAbierta"
       :state="{
         productos: productosStore.productos,
@@ -433,7 +437,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue';
+import { ref, computed, watch, onMounted, onBeforeUnmount, defineAsyncComponent } from 'vue';
 import { useRouter } from 'vue-router';
 import { useOnline, watchDebounced } from '@vueuse/core';
 import { Toaster } from 'vue-sonner';
@@ -441,17 +445,24 @@ import 'vue-sonner/style.css';
 
 import { fmt } from './utils/formato';
 import BottomNav from './components/BottomNav.vue';
-import SheetMas from './components/SheetMas.vue';
-import SyncWifi from './components/SyncWifi.vue';
-import CuentaNube from './components/CuentaNube.vue';
 import SyncIndicador from './components/SyncIndicador.vue';
-import ModalConfirm from './components/ModalConfirm.vue';
-import ModalPrompt from './components/ModalPrompt.vue';
-import GlobalSearch from './components/GlobalSearch.vue';
-import BackupPanel from './components/BackupPanel.vue';
-import StatusPanel from './components/StatusPanel.vue';
-import AjustesModal from './components/AjustesModal.vue';
-import ReciboModal from './components/ReciboModal.vue';
+// REND-96: los paneles y modales que solo se abren bajo demanda se
+// cargan perezosos (defineAsyncComponent + v-if en el template): antes
+// vivían en el entry junto con reka-ui/Dialog y pesaban en cada arranque
+// aunque nadie los abriera. Se quedan estáticos BottomNav y
+// SyncIndicador (siempre visibles). Al abrir uno por primera vez su
+// chunk se descarga (queda en caché después); las aperturas siguientes
+// no esperan nada.
+const SheetMas = defineAsyncComponent(() => import('./components/SheetMas.vue'));
+const SyncWifi = defineAsyncComponent(() => import('./components/SyncWifi.vue'));
+const CuentaNube = defineAsyncComponent(() => import('./components/CuentaNube.vue'));
+const ModalConfirm = defineAsyncComponent(() => import('./components/ModalConfirm.vue'));
+const ModalPrompt = defineAsyncComponent(() => import('./components/ModalPrompt.vue'));
+const GlobalSearch = defineAsyncComponent(() => import('./components/GlobalSearch.vue'));
+const BackupPanel = defineAsyncComponent(() => import('./components/BackupPanel.vue'));
+const StatusPanel = defineAsyncComponent(() => import('./components/StatusPanel.vue'));
+const AjustesModal = defineAsyncComponent(() => import('./components/AjustesModal.vue'));
+const ReciboModal = defineAsyncComponent(() => import('./components/ReciboModal.vue'));
 
 import { useConfigStore } from './stores/useConfigStore';
 import { useProductosStore } from './stores/useProductosStore';
