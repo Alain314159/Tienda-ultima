@@ -31,6 +31,28 @@ const mocks = vi.hoisted(() => ({
   toastMsg: vi.fn(),
 }));
 
+// R3 P1 (revisión final): StatusPanel migró a reka-ui Dialog; el Dialog
+// real no renderiza su contenido en happy-dom, así que se usa el mismo stub
+// passthrough que en tests/accesibilidad-r11.test.js.
+vi.mock('reka-ui', () => {
+  const passthrough = (nombre) => ({ name: nombre, props: ['open'], template: '<div><slot /></div>' });
+  const raiz = (nombre) => ({ name: nombre, props: ['open'], template: '<div v-if="open"><slot /></div>' });
+  return {
+    AlertDialogRoot: raiz('AlertDialogRoot'),
+    AlertDialogPortal: passthrough('AlertDialogPortal'),
+    AlertDialogOverlay: passthrough('AlertDialogOverlay'),
+    AlertDialogContent: passthrough('AlertDialogContent'),
+    AlertDialogTitle: passthrough('AlertDialogTitle'),
+    AlertDialogDescription: passthrough('AlertDialogDescription'),
+    DialogRoot: raiz('DialogRoot'),
+    DialogPortal: passthrough('DialogPortal'),
+    DialogOverlay: passthrough('DialogOverlay'),
+    DialogContent: { name: 'DialogContent', template: '<div role="dialog" aria-modal="true"><slot /></div>' },
+    DialogTitle: passthrough('DialogTitle'),
+    DialogDescription: passthrough('DialogDescription'),
+  };
+});
+
 vi.mock('../src/sync/ota', async (importOriginal) => {
   const real = await importOriginal();
   const { ref } = await import('vue');

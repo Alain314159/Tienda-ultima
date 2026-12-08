@@ -5,12 +5,12 @@
     <div class="card">
       <h2 class="card-title"><icon name="users" :size="18"></icon> Equipo de la tienda</h2>
       <div class="info-box" style="margin-bottom: 0.6rem">
-        Solo el jefe ve esta pantalla. Aquí se crean los empleados (nombre + PIN de 4 dígitos + usuario y contraseña),
-        se les entrega su invitación (código de 6 dígitos o QR) y se les revoca el acceso. El empleado vende con su
-        usuario y su contraseña y nunca ve esta pantalla. Con internet, la cuenta del empleado en la nube se crea al
-        crearlo (o después, con «Crear cuenta en la nube» en su fila): entra directo en su teléfono, sin WiFi previo.
-        También se le puede mandar un aviso (nota de una vía que ve en Ventas) o bloquearle el terminal temporalmente
-        (deja de vender sin perder nada) hasta desbloquearlo.
+        Solo el jefe ve esta pantalla. Aquí se crean los empleados (nombre + usuario y contraseña), se les entrega su
+        invitación (código de 6 dígitos o QR) y se les revoca el acceso. El empleado vende con su usuario y su
+        contraseña y nunca ve esta pantalla. Con internet, la cuenta del empleado en la nube se crea al crearlo (o
+        después, con «Crear cuenta en la nube» en su fila): entra directo en su teléfono, sin WiFi previo. También se le
+        puede mandar un aviso (nota de una vía que ve en Ventas) o bloquearle el terminal temporalmente (deja de vender
+        sin perder nada) hasta desbloquearlo.
       </div>
 
       <!-- Añadir empleado -->
@@ -18,16 +18,10 @@
       <div class="form-grid">
         <label class="lbl" for="eq-nombre">Nombre</label>
         <input id="eq-nombre" v-model="form.nombre" type="text" placeholder="Nombre del empleado" autocorrect="on" />
-        <label class="lbl" for="eq-pin">PIN de 4 dígitos</label>
-        <input
-          id="eq-pin"
-          v-model="form.pin"
-          type="password"
-          inputmode="numeric"
-          maxlength="4"
-          placeholder="1234"
-          autocomplete="new-password"
-        />
+        <!-- R8: el PIN NO se pide en el alta: es legado, el empleado
+             identificado nunca lo usa para entrar (entra con usuario y
+             contraseña). El PIN sigue existiendo como dato (cambiar PIN,
+             PIN de anulación): solo sale del formulario de alta. -->
         <label class="lbl" for="eq-usuario">Usuario (para entrar: único, mín. 3 caracteres)</label>
         <input
           id="eq-usuario"
@@ -48,10 +42,10 @@
       </div>
       <p v-if="errorForm" class="error-msg" role="alert">{{ errorForm }}</p>
       <p class="muted" style="font-size: 0.72rem">
-        El PIN y la contraseña se guardan solo como hash y nunca se muestran. La contraseña dísela al empleado en
-        persona: no se puede recuperar después, solo cambiarla. Con su usuario y su contraseña entra directo en su
-        teléfono (con internet); sin internet entra si ya entró antes en ese teléfono. El usuario es único en toda la
-        nube: si otra tienda ya lo usa, habrá que elegir otro.
+        La contraseña se guarda solo como hash y nunca se muestra. Dísela al empleado en persona: no se puede recuperar
+        después, solo cambiarla. Con su usuario y su contraseña entra directo en su teléfono (con internet); sin
+        internet entra si ya entró antes en ese teléfono. El usuario es único en toda la nube: si otra tienda ya lo usa,
+        habrá que elegir otro.
       </p>
       <button class="btn pri" :disabled="creando" @click="crear">
         <icon name="plus" :size="18"></icon> {{ creando ? 'Creando…' : 'Crear empleado' }}
@@ -328,7 +322,7 @@ const ventas = useVentasStore();
 const nube = useNubeStore();
 const ui = useUIStore();
 
-const form = ref({ nombre: '', pin: '', usuario: '', clave: '' });
+const form = ref({ nombre: '', usuario: '', clave: '' });
 const errorForm = ref('');
 const creando = ref(false);
 
@@ -387,13 +381,14 @@ async function crear() {
   creando.value = true;
   try {
     const clave = form.value.clave;
+    // R8: sin PIN en el alta (legado): el empleado nace sin PIN
+    // (pinHash ''); el PIN se puede poner después con «Cambiar PIN».
     const empleado = await equipo.crearEmpleado({
       nombre: form.value.nombre,
-      pin: form.value.pin,
       usuario: form.value.usuario,
       clave,
     });
-    form.value = { nombre: '', pin: '', usuario: '', clave: '' };
+    form.value = { nombre: '', usuario: '', clave: '' };
     // Login directo (rediseño 2026-12-07): con sesión de nube, la
     // cuenta del empleado se crea ya, para que entre directo en su
     // teléfono. Sin sesión de nube (o sin internet) el empleado queda

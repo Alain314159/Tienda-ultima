@@ -23,7 +23,7 @@
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
-import { DialogRoot, DialogPortal, DialogOverlay, DialogContent, DialogTitle } from 'reka-ui';
+import { DialogRoot, DialogPortal, DialogOverlay, DialogContent, DialogTitle, DialogDescription } from 'reka-ui';
 import { db, seguimiento } from '../db';
 import { recargarTodoStores } from '../stores/recarga';
 import { useEmpleadoStore } from '../stores/useEmpleadoStore';
@@ -368,6 +368,10 @@ onBeforeUnmount(() => {
           <DialogTitle>Nube y cuenta</DialogTitle>
           <button class="nube-cerrar" type="button" aria-label="Cerrar" @click="$emit('cerrar')">×</button>
         </header>
+        <!-- R3 M1: descripción del diálogo. -->
+        <DialogDescription class="sr-only">
+          Sesión en la nube, copias de seguridad y sincronización de la tienda.
+        </DialogDescription>
 
         <!-- Sesión del empleado (Lote A5, D9 nuevo): usuario + contraseña
              del jefe, verificación local (vale sin internet). La sesión

@@ -158,6 +158,8 @@ describe('E16: filas con id ref-<id> y búsqueda global de compras y fiados', ()
     const w = montar(GlobalSearch, { abierto: true, state: estadoBase });
     await flushPromises();
     await w.find('input').setValue(termino);
+    // R4 P12: debounce (200 ms) antes de leer los resultados.
+    await new Promise((r) => setTimeout(r, 300));
     await flushPromises();
     return w;
   }
@@ -292,6 +294,8 @@ describe('M10b: búsqueda global con conteo, "Ver todos" y mínimo de 2 caracter
     });
     await flushPromises();
     await w.find('input').setValue('a');
+    // R4 P12: debounce (200 ms) antes de leer el aviso.
+    await new Promise((r) => setTimeout(r, 300));
     await flushPromises();
     expect(w.text()).toContain('Escribe al menos 2 caracteres para buscar');
     expect(w.text()).not.toContain('Sin resultados');
@@ -314,8 +318,11 @@ describe('M10b: búsqueda global con conteo, "Ver todos" y mínimo de 2 caracter
     });
     await flushPromises();
     await w.find('input').setValue('arr');
+    // R4 P12: la búsqueda corre con debounce (200 ms): esperar a que el
+    // valor con debounce se propague antes de leer el conteo.
+    await new Promise((r) => setTimeout(r, 300));
     await flushPromises();
-    expect(w.text()).toContain('1 resultado(s)');
+    expect(w.text()).toContain('1 resultado');
     expect(w.text()).toContain('Ver todos en Inventario');
     const enlace = w.findAll('button').filter((b) => b.text().includes('Ver todos en Inventario'))[0];
     await enlace.trigger('click');
@@ -351,8 +358,9 @@ describe('P17: Fiados "X pendientes (Y vencidos)" y badge "Sin cierre"', () => {
     const w = montar(FiadosView);
     await flushPromises();
     const sub = w.find('.balance .sub').text().replace(/\s+/g, ' ');
-    expect(sub).toContain('2 pendiente(s) (1 vencido(s))');
-    expect(sub).toContain('1 pagado(s)');
+    // R3 P8: plurales de verdad (1 pendiente / 2 pendientes).
+    expect(sub).toContain('2 pendientes (1 vencido)');
+    expect(sub).toContain('1 pagado');
     // La sección Pendientes solo cuenta los no vencidos (sin duplicar).
     expect(w.text()).toContain('Pendientes (1)');
     expect(w.text()).toContain('Vencidos (1)');

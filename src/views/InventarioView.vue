@@ -51,121 +51,123 @@
     </div>
 
     <!-- FORMULARIO DE PRODUCTO (antes en ProductosView): modal centrado
-         como los cuadros de confirmar (orden de Alain 2026-12-07). -->
-    <div v-if="formVisible" class="modal no-print" @click.self="cerrarFormProducto()">
-      <div
-        class="modal-box"
-        role="dialog"
-        aria-modal="true"
-        :aria-label="(prodForm.editId ? 'Editar' : 'Agregar') + ' producto'"
-        @click.stop
-      >
-        <div class="modal-title">
-          <icon name="tag" :size="20"></icon>
-          {{ prodForm.editId ? 'Editar' : 'Agregar' }} producto
-        </div>
-        <label class="fld-label" for="prod-nombre">Nombre del producto</label>
-        <input
-          id="prod-nombre"
-          v-model="prodForm.nombre"
-          type="text"
-          placeholder="Nombre del producto"
-          maxlength="120"
-          autocorrect="on"
-          autocapitalize="sentences"
-          spellcheck="true"
-        />
-        <div v-if="sugerencias.length" class="sugerencias">
-          <div class="sugerencias-titulo">¿Quisiste decir…?</div>
-          <button v-for="s in sugerencias" :key="s" type="button" class="sugerencia" @click="prodForm.nombre = s">
-            {{ s }}
-          </button>
-        </div>
-        <div class="grid2">
-          <div>
-            <label class="fld-label" for="prod-precio">Precio de venta</label>
-            <input
-              id="prod-precio"
-              v-model="prodForm.precio"
-              type="number"
-              inputmode="decimal"
-              step="0.01"
-              placeholder="Precio de venta"
-            />
+         como los cuadros de confirmar (orden de Alain 2026-12-07).
+         R3 P1: diálogo reka-ui (trampa de foco, Escape y retorno de
+         foco): antes era un div casero con role manual. -->
+    <DialogRoot :open="formVisible" @update:open="onOpenChangeFormProducto">
+      <DialogPortal>
+        <DialogOverlay class="modal no-print" />
+        <DialogContent class="modal-box">
+          <DialogTitle as="div" class="modal-title">
+            <icon name="tag" :size="20"></icon>
+            {{ prodForm.editId ? 'Editar' : 'Agregar' }} producto
+          </DialogTitle>
+          <DialogDescription class="sr-only">
+            Nombre, precio, stock mínimo, unidad y código del producto.
+          </DialogDescription>
+          <label class="fld-label" for="prod-nombre">Nombre del producto</label>
+          <input
+            id="prod-nombre"
+            v-model="prodForm.nombre"
+            type="text"
+            placeholder="Nombre del producto"
+            maxlength="120"
+            autocorrect="on"
+            autocapitalize="sentences"
+            spellcheck="true"
+          />
+          <div v-if="sugerencias.length" class="sugerencias">
+            <div class="sugerencias-titulo">¿Quisiste decir…?</div>
+            <button v-for="s in sugerencias" :key="s" type="button" class="sugerencia" @click="prodForm.nombre = s">
+              {{ s }}
+            </button>
           </div>
-          <div>
-            <label class="fld-label" for="prod-stockmin">Stock mínimo</label>
-            <input
-              id="prod-stockmin"
-              v-model="prodForm.stockMin"
-              type="number"
-              inputmode="decimal"
-              step="0.1"
-              placeholder="Stock mín."
-            />
+          <div class="grid2">
+            <div>
+              <label class="fld-label" for="prod-precio">Precio de venta</label>
+              <input
+                id="prod-precio"
+                v-model="prodForm.precio"
+                type="number"
+                inputmode="decimal"
+                step="0.01"
+                placeholder="Precio de venta"
+              />
+            </div>
+            <div>
+              <label class="fld-label" for="prod-stockmin">Stock mínimo</label>
+              <input
+                id="prod-stockmin"
+                v-model="prodForm.stockMin"
+                type="number"
+                inputmode="decimal"
+                step="0.1"
+                placeholder="Stock mín."
+              />
+            </div>
           </div>
-        </div>
-        <label class="fld-label" for="prod-unidad">Unidad (opcional)</label>
-        <input
-          id="prod-unidad"
-          v-model="prodForm.unidad"
-          type="text"
-          placeholder="Unidad (opcional: und, kg, lt...)"
-          maxlength="20"
-          autocorrect="on"
-          autocapitalize="sentences"
-          style="margin-bottom: 0.5rem"
-        />
+          <label class="fld-label" for="prod-unidad">Unidad (opcional)</label>
+          <input
+            id="prod-unidad"
+            v-model="prodForm.unidad"
+            type="text"
+            placeholder="Unidad (opcional: und, kg, lt...)"
+            maxlength="20"
+            autocorrect="on"
+            autocapitalize="sentences"
+            style="margin-bottom: 0.5rem"
+          />
 
-        <!-- Venta por peso (#3, lote N1): cantidades fraccionarias (0.5 lb)
+          <!-- Venta por peso (#3, lote N1): cantidades fraccionarias (0.5 lb)
            a precio por unidad de peso. La unidad de arriba (lb/kg) es la
            unidad de peso y de stock. -->
-        <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; margin-bottom: 0.5rem">
-          <input id="prod-porpeso" v-model="prodForm.porPeso" type="checkbox" />
-          Se vende por peso (cantidades con decimales, ej. 0.5 lb)
-        </label>
+          <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; margin-bottom: 0.5rem">
+            <input id="prod-porpeso" v-model="prodForm.porPeso" type="checkbox" />
+            Se vende por peso (cantidades con decimales, ej. 0.5 lb)
+          </label>
 
-        <!-- Favorito (#7, lote N1): aparece en la fila de favoritos de
+          <!-- Favorito (#7, lote N1): aparece en la fila de favoritos de
            Ventas para venderlo con un toque. También se marca con la
            pulsación larga sobre el producto. -->
-        <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; margin-bottom: 0.5rem">
-          <input id="prod-favorito" v-model="prodForm.favorito" type="checkbox" />
-          ★ Favorito (acceso rápido en Ventas)
-        </label>
+          <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; margin-bottom: 0.5rem">
+            <input id="prod-favorito" v-model="prodForm.favorito" type="checkbox" />
+            ★ Favorito (acceso rápido en Ventas)
+          </label>
 
-        <label class="fld-label" for="prod-codigo">Código de barras (opcional)</label>
-        <input
-          id="prod-codigo"
-          v-model="prodForm.codigo"
-          type="text"
-          inputmode="text"
-          placeholder="EAN-13, UPC o Code128 (opcional)"
-          maxlength="50"
-          autocorrect="off"
-          autocapitalize="off"
-          spellcheck="false"
-          style="margin-bottom: 0.5rem"
-        />
+          <label class="fld-label" for="prod-codigo">Código de barras (opcional)</label>
+          <input
+            id="prod-codigo"
+            v-model="prodForm.codigo"
+            type="text"
+            inputmode="text"
+            placeholder="EAN-13, UPC o Code128 (opcional)"
+            maxlength="50"
+            autocorrect="off"
+            autocapitalize="off"
+            spellcheck="false"
+            style="margin-bottom: 0.5rem"
+          />
 
-        <label class="fld-label" for="prod-nota">Nota interna (opcional)</label>
-        <textarea
-          id="prod-nota"
-          v-model="prodForm.nota"
-          placeholder="Nota interna (opcional)"
-          rows="2"
-          maxlength="500"
-          autocorrect="on"
-          autocapitalize="sentences"
-          class="texto-09"
-          style="resize: none; font-family: inherit"
-        ></textarea>
+          <label class="fld-label" for="prod-nota">Nota interna (opcional)</label>
+          <textarea
+            id="prod-nota"
+            v-model="prodForm.nota"
+            placeholder="Nota interna (opcional)"
+            rows="2"
+            maxlength="500"
+            autocorrect="on"
+            autocapitalize="sentences"
+            class="texto-09"
+            style="resize: none; font-family: inherit"
+          ></textarea>
 
-        <button class="btn pri" @click="guardarProducto()" :disabled="guardandoProducto">
-          {{ guardandoProducto ? 'Guardando…' : prodForm.editId ? 'Actualizar' : 'Guardar' }}
-        </button>
-        <button class="btn ghost" style="margin-bottom: 0" @click="cerrarFormProducto()">Cancelar</button>
-      </div>
-    </div>
+          <button class="btn pri" @click="guardarProducto()" :disabled="guardandoProducto">
+            {{ guardandoProducto ? 'Guardando…' : prodForm.editId ? 'Actualizar' : 'Guardar' }}
+          </button>
+          <button class="btn ghost" style="margin-bottom: 0" @click="cerrarFormProducto()">Cancelar</button>
+        </DialogContent>
+      </DialogPortal>
+    </DialogRoot>
 
     <div class="card">
       <h2 class="card-title"><icon name="package" :size="18" color="var(--pri-txt)"></icon> Inventario por producto</h2>
@@ -312,82 +314,101 @@
       </button>
     </div>
 
-    <!-- SHEET DE PULSACIÓN LARGA: Editar / Archivar -->
-    <div v-if="lpProducto" class="overlay no-print" @click="cerrarSheet()"></div>
-    <div v-if="lpProducto" class="sheet no-print">
-      <div class="handle"></div>
-      <div class="sheet-group">{{ lpProducto.nombre }}</div>
-      <div class="sheet-grid" style="grid-template-columns: 1fr 1fr">
-        <button class="sheet-btn" @click="editarDesdeSheet()"><icon name="edit" :size="22"></icon>Editar</button>
-        <button class="sheet-btn" @click="favoritoDesdeSheet()">
-          <icon name="star" :size="22" color="#f59e0b"></icon>{{ lpProducto.favorito ? 'Quitar favorito' : 'Favorito' }}
-        </button>
-        <button v-if="!lpProducto.archivado" class="sheet-btn" @click="archivarDesdeSheet()">
-          <icon name="trash" :size="22" color="var(--bad-d)"></icon>Archivar
-        </button>
-        <button v-else class="sheet-btn" @click="restaurarDesdeSheet()">
-          <icon name="refresh" :size="22" color="var(--ok-txt)"></icon>Restaurar
-        </button>
-      </div>
-      <button class="btn ghost" style="margin-top: 0.85rem" @click="cerrarSheet()">Cerrar</button>
-    </div>
+    <!-- SHEET DE PULSACIÓN LARGA: Editar / Archivar.
+         R3 P1: diálogo reka-ui (trampa de foco, Escape y retorno de
+         foco): antes eran dos divs caseros sin role ni teclado. -->
+    <DialogRoot :open="!!lpProducto" @update:open="onOpenChangeSheet">
+      <DialogPortal>
+        <DialogOverlay class="overlay no-print" />
+        <DialogContent class="sheet no-print">
+          <div class="handle"></div>
+          <DialogTitle as="div" class="sheet-group">{{ lpProducto?.nombre }}</DialogTitle>
+          <DialogDescription class="sr-only">
+            Acciones del producto: editar, marcar favorito, archivar o restaurar.
+          </DialogDescription>
+          <div class="sheet-grid" style="grid-template-columns: 1fr 1fr">
+            <button class="sheet-btn" @click="editarDesdeSheet()"><icon name="edit" :size="22"></icon>Editar</button>
+            <button class="sheet-btn" @click="favoritoDesdeSheet()">
+              <icon name="star" :size="22" color="#f59e0b"></icon
+              >{{ lpProducto?.favorito ? 'Quitar favorito' : 'Favorito' }}
+            </button>
+            <button v-if="lpProducto && !lpProducto.archivado" class="sheet-btn" @click="archivarDesdeSheet()">
+              <icon name="trash" :size="22" color="var(--bad-d)"></icon>Archivar
+            </button>
+            <button v-else class="sheet-btn" @click="restaurarDesdeSheet()">
+              <icon name="refresh" :size="22" color="var(--ok-txt)"></icon>Restaurar
+            </button>
+          </div>
+          <button class="btn ghost" style="margin-top: 0.85rem" @click="cerrarSheet()">Cerrar</button>
+        </DialogContent>
+      </DialogPortal>
+    </DialogRoot>
 
     <!-- SHARE SHEET -->
-    <div v-if="ui.shareSheetAbierto" class="overlay no-print" @click="ui.shareSheetAbierto = false"></div>
-    <div v-if="ui.shareSheetAbierto" class="sheet no-print">
-      <div class="handle"></div>
-      <div class="sheet-group" style="margin-top: 0">Compartir precios</div>
-      <div class="sheet-grid" style="grid-template-columns: 1fr 1fr 1fr">
-        <button
-          class="sheet-btn"
-          style="flex-direction: column; text-align: center; gap: 0.3rem"
-          @click="
-            ui.shareSheetAbierto = false;
-            compartirPrecios();
-          "
-        >
-          <icon name="tag" :size="22"></icon>
-          <span style="font-size: 0.75rem">Compartir lista de precios</span>
-        </button>
-        <button
-          class="sheet-btn"
-          style="flex-direction: column; text-align: center; gap: 0.3rem"
-          @click="
-            ui.shareSheetAbierto = false;
-            copiarPrecios();
-          "
-        >
-          <icon name="file" :size="22"></icon>
-          <span style="font-size: 0.75rem">Copiar lista de precios</span>
-        </button>
-        <button
-          class="sheet-btn"
-          style="flex-direction: column; text-align: center; gap: 0.3rem"
-          @click="
-            ui.shareSheetAbierto = false;
-            compartirExistencia();
-          "
-        >
-          <icon name="package" :size="22"></icon>
-          <span style="font-size: 0.75rem">Compartir existencia</span>
-        </button>
-      </div>
-      <div
-        style="
-          font-size: 0.75rem;
-          color: var(--mut);
-          text-align: center;
-          margin-top: 0.85rem;
-          line-height: 1.6;
-          padding: 0 0.5rem;
-        "
-      >
-        <b>Compartir lista de precios:</b> lista con nombres y precios<br />
-        <b>Copiar lista de precios:</b> lo mismo al portapapeles sin salir de la app<br />
-        <b>Compartir existencia:</b> solo nombres y stock actual
-      </div>
-      <button class="btn ghost" style="margin-top: 0.85rem" @click="ui.shareSheetAbierto = false">Cerrar</button>
-    </div>
+    <!-- R3 P1: diálogo reka-ui (trampa de foco, Escape y retorno de
+         foco): antes eran dos divs caseros sin role ni teclado. -->
+    <DialogRoot :open="ui.shareSheetAbierto" @update:open="onOpenChangeShareSheet">
+      <DialogPortal>
+        <DialogOverlay class="overlay no-print" />
+        <DialogContent class="sheet no-print">
+          <div class="handle"></div>
+          <DialogTitle as="div" class="sheet-group" style="margin-top: 0">Compartir precios</DialogTitle>
+          <DialogDescription class="sr-only">
+            Comparte la lista de precios por WhatsApp, cópiala al portapapeles o comparte solo la existencia.
+          </DialogDescription>
+          <div class="sheet-grid" style="grid-template-columns: 1fr 1fr 1fr">
+            <button
+              class="sheet-btn"
+              style="flex-direction: column; text-align: center; gap: 0.3rem"
+              @click="
+                ui.shareSheetAbierto = false;
+                compartirPrecios();
+              "
+            >
+              <icon name="tag" :size="22"></icon>
+              <span style="font-size: 0.75rem">Compartir lista de precios</span>
+            </button>
+            <button
+              class="sheet-btn"
+              style="flex-direction: column; text-align: center; gap: 0.3rem"
+              @click="
+                ui.shareSheetAbierto = false;
+                copiarPrecios();
+              "
+            >
+              <icon name="file" :size="22"></icon>
+              <span style="font-size: 0.75rem">Copiar lista de precios</span>
+            </button>
+            <button
+              class="sheet-btn"
+              style="flex-direction: column; text-align: center; gap: 0.3rem"
+              @click="
+                ui.shareSheetAbierto = false;
+                compartirExistencia();
+              "
+            >
+              <icon name="package" :size="22"></icon>
+              <span style="font-size: 0.75rem">Compartir existencia</span>
+            </button>
+          </div>
+          <div
+            style="
+              font-size: 0.75rem;
+              color: var(--mut);
+              text-align: center;
+              margin-top: 0.85rem;
+              line-height: 1.6;
+              padding: 0 0.5rem;
+            "
+          >
+            <b>Compartir lista de precios:</b> lista con nombres y precios<br />
+            <b>Copiar lista de precios:</b> lo mismo al portapapeles sin salir de la app<br />
+            <b>Compartir existencia:</b> solo nombres y stock actual
+          </div>
+          <button class="btn ghost" style="margin-top: 0.85rem" @click="ui.shareSheetAbierto = false">Cerrar</button>
+        </DialogContent>
+      </DialogPortal>
+    </DialogRoot>
   </section>
 </template>
 
@@ -409,6 +430,8 @@ import { generarCSVProductos, importarProductosCSV } from '../services/csv';
 import { entregarArchivoTexto } from '../stores/backup/entregarArchivo';
 import { recargarStores } from '../stores/recarga';
 import { sugerirNombres } from '../utils/nombre';
+import { plural } from '../utils/texto';
+import { DialogRoot, DialogPortal, DialogOverlay, DialogContent, DialogTitle, DialogDescription } from 'reka-ui';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
 import { teclaActiva } from '../utils/teclado';
@@ -533,11 +556,11 @@ async function importarCSV(e: Event) {
       .map((x) => 'línea ' + x.linea + ': ' + x.mensaje)
       .join('; ');
     const erroresTxt = resultado.errores.length
-      ? ' · ' + resultado.errores.length + ' fila(s) con error: ' + detalle
+      ? ' · ' + resultado.errores.length + ' ' + plural(resultado.errores.length, 'fila') + ' con error: ' + detalle
       : '';
     toastMsg(
       resultado.creados > 0
-        ? 'Importados ' + resultado.creados + ' producto(s)' + erroresTxt
+        ? 'Importados ' + resultado.creados + ' ' + plural(resultado.creados, 'producto') + erroresTxt
         : 'No se importó nada' + erroresTxt,
       resultado.creados > 0 ? TOAST.OK : TOAST.BAD
     );
@@ -549,6 +572,21 @@ async function importarCSV(e: Event) {
 function cerrarFormProducto() {
   formVisible.value = false;
   resetProd();
+}
+
+/** R3 P1: reka-ui cierra con Escape/click fuera -> mismo camino que Cancelar. */
+function onOpenChangeFormProducto(open: boolean) {
+  if (!open) cerrarFormProducto();
+}
+
+/** R3 P1: reka-ui cierra el sheet de pulsación larga con Escape/click fuera. */
+function onOpenChangeSheet(open: boolean) {
+  if (!open) cerrarSheet();
+}
+
+/** R3 P1: reka-ui cierra el sheet de compartir con Escape/click fuera. */
+function onOpenChangeShareSheet(open: boolean) {
+  if (!open) ui.shareSheetAbierto = false;
 }
 
 // Sugerencias en vivo de productos existentes mientras se escribe el

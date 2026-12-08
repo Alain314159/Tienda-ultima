@@ -58,7 +58,7 @@
       </div>
       <div class="info-box" style="margin-bottom: 0.5rem">
         Suma actual: <b>{{ sumaPorcentajes }}%</b>
-        <span v-if="Math.abs(sumaPorcentajes - 100) < 0.01"> OK</span>
+        <span v-if="Math.abs(sumaPorcentajes - 100) < 0.01"> ✓ Correcto</span>
         <span v-else style="color: var(--warn-txt)"> (debe sumar 100%)</span>
       </div>
       <button class="btn pri" @click="guardarSocio()">
@@ -186,8 +186,9 @@
     <div v-if="aportesSinSocio.length" class="card" style="border: 2px solid var(--warn)">
       <h2 class="card-title"><icon name="alert" :size="18" :color="'var(--warn-txt)'"></icon> Aportes sin asignar</h2>
       <div class="info-box" style="background: rgb(217 119 6 / 10%); color: var(--warn-txt)">
-        Tienes <b>{{ aportesSinSocio.length }}</b> aporte(s) por <b>{{ fmt(aportesSinSocioTotal) }}</b> que no están
-        asignados a ningún socio (son de antes de crear el módulo de socios).
+        Tienes <b>{{ aportesSinSocio.length }}</b> {{ plural(aportesSinSocio.length, 'aporte') }} por
+        <b>{{ fmt(aportesSinSocioTotal) }}</b> que no están asignados a ningún socio (son de antes de crear el módulo de
+        socios).
       </div>
       <label class="fld-label" for="migrar-socio">Socio al que se asignan los aportes</label>
       <select id="migrar-socio" v-model="migrarSocioId">
@@ -213,7 +214,10 @@
           <icon name="dollar" :size="16" color="#fff"></icon> Registrar gasto
         </button>
       </div>
-      <button class="btn pri" style="margin-top: 0.5rem" @click="arqueoAbierto = !arqueoAbierto">
+      <!-- R8: un solo botón que abre el formulario directo (antes el
+           botón solo plegaba/desplegaba la sección y el formulario
+           quedaba abajo, con otro botón «Registrar arqueo» dentro). -->
+      <button class="btn pri" style="margin-top: 0.5rem" @click="irAArqueo">
         <icon name="wallet" :size="16" color="#fff"></icon> Registrar arqueo
       </button>
     </div>
@@ -321,32 +325,42 @@
       </div>
     </div>
 
-    <!-- Cerrar día (Lote A10, diseño §7.4): pide a cada empleado sus
-         cambios pendientes y muestra ventas y efectivo de hoy por
-         empleado antes del arqueo y el cierre del período. -->
+    <!-- Cerrar día (Lote A10, diseño §7.4 + R8 revisión final): UN solo
+         asistente «Cerrar el día» (pedir → revisar → arquear → cerrar)
+         en vez de dos tarjetas separadas. Las reglas NO cambian: se
+         piden los cambios pendientes, se decide con lo que hay (las
+         ventas tardías caen en el período siguiente) y el cierre del
+         período sigue pidiendo su confirmación. -->
     <div class="card">
       <h2 class="card-title">
-        <icon name="calendar" :size="18" :color="sec === 'caja' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Cerrar día
+        <icon name="calendar" :size="18" :color="sec === 'caja' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Cerrar el día
       </h2>
       <p class="muted" style="font-size: 0.8rem">
         Antes de cerrar el período: pide a cada teléfono de empleado sus cambios pendientes y revisa lo que vendió hoy
         cada uno. Si a alguien le falta algo, decides si esperar o cerrar con lo que hay (lo que llegue tarde cae en el
         período siguiente).
       </p>
+
+      <!-- Paso 1: pedir -->
+      <h3 class="card-title" style="font-size: 0.9rem; margin-top: 0.6rem">1 · Pedir cambios pendientes</h3>
       <button class="btn pri" @click="pedirPendientesCierre()" :disabled="pidiendoPendientes">
         {{ pidiendoPendientes ? 'Pidiendo…' : 'Pedir cambios pendientes' }}
       </button>
+
+      <!-- Paso 2: revisar (el encabezado siempre se ve: el resumen
+           aparece al pedir los cambios pendientes). -->
+      <h3 class="card-title" style="font-size: 0.9rem; margin-top: 0.6rem">2 · Revisar lo de hoy</h3>
       <div v-if="resumenCierre" style="margin-top: 0.6rem">
         <div class="det" style="margin-bottom: 0.4rem">
-          Hoy: {{ resumenCierre.totalVentasHoy }} venta(s) de empleados por {{ fmt(resumenCierre.totalEfectivoHoy) }} en
-          efectivo.
+          Hoy: {{ resumenCierre.totalVentasHoy }} {{ plural(resumenCierre.totalVentasHoy, 'venta') }} de empleados por
+          {{ fmt(resumenCierre.totalEfectivoHoy) }} en efectivo.
         </div>
         <div v-if="resumenCierre.filas.length === 0" class="empty">No hay empleados activos.</div>
         <div v-for="f in resumenCierre.filas" :key="f.empleadoId" class="item">
           <div class="info" style="flex: 1">
             <div class="nm">{{ f.nombre }}</div>
             <div class="det">
-              {{ f.ventasHoy }} venta(s) hoy · efectivo {{ fmt(f.efectivoHoy) }} ·
+              {{ f.ventasHoy }} {{ plural(f.ventasHoy, 'venta') }} hoy · efectivo {{ fmt(f.efectivoHoy) }} ·
               {{ f.conectadoLocal ? 'en red local' : 'sin contacto local' }}
               <span v-if="f.pendientes !== null"> · {{ f.pendientes }} sin sincronizar</span>
             </div>
@@ -363,26 +377,33 @@
             Falta algo: puedes esperar a que llegue (vuelve a pedir) o cerrar con lo que hay. Las ventas que lleguen
             tarde caen en el período siguiente.
           </p>
-          <div style="display: flex; gap: 0.4rem; flex-wrap: wrap">
-            <button class="btn ghost btn-inline" @click="pedirPendientesCierre()" :disabled="pidiendoPendientes">
-              Volver a pedir
-            </button>
-            <button class="btn pri btn-inline" @click="irAArqueo">Arqueo y cierre con lo que hay</button>
-          </div>
         </div>
         <div v-else style="margin-top: 0.5rem">
           <p class="muted" style="font-size: 0.8rem">Todos al día: haz el arqueo y cierra el período.</p>
-          <button class="btn pri btn-inline" @click="irAArqueo">Ir al arqueo</button>
         </div>
       </div>
-    </div>
+      <p v-else class="muted" style="font-size: 0.8rem; margin-top: 0.6rem">
+        Aún no pediste los cambios: pulsa «Pedir cambios pendientes» arriba para ver lo que vendió hoy cada empleado.
+      </p>
 
-    <!-- Cerrar Período (movido de Reportes en el HITO 3) -->
-    <div class="card">
-      <h2 class="card-title">
-        <icon name="calendar" :size="18" :color="sec === 'caja' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Cerrar
-        período
-      </h2>
+      <!-- Paso 3: arquear -->
+      <h3 class="card-title" style="font-size: 0.9rem; margin-top: 0.6rem">3 · Arquear la caja</h3>
+      <div style="display: flex; gap: 0.4rem; flex-wrap: wrap">
+        <button
+          v-if="resumenCierre && resumenCierre.faltan.length > 0"
+          class="btn ghost btn-inline"
+          @click="pedirPendientesCierre()"
+          :disabled="pidiendoPendientes"
+        >
+          Volver a pedir
+        </button>
+        <button class="btn pri btn-inline" @click="irAArqueo">
+          {{ resumenCierre && resumenCierre.faltan.length > 0 ? 'Arqueo y cierre con lo que hay' : 'Ir al arqueo' }}
+        </button>
+      </div>
+
+      <!-- Paso 4: cerrar el período -->
+      <h3 class="card-title" style="font-size: 0.9rem; margin-top: 0.8rem">4 · Cerrar el período</h3>
       <div
         v-if="cfg.turnosActivos && turnosStore.turnoAbierto"
         class="info-box"
@@ -436,7 +457,7 @@
         </div>
         <div class="det" style="font-size: 0.75rem">
           Cerrado {{ fmtFecha(c.fechaCierre || c.fecha || '') }}
-          <span v-if="c.numVentas !== undefined"> · {{ c.numVentas }} venta(s)</span>
+          <span v-if="c.numVentas !== undefined"> · {{ c.numVentas }} {{ plural(c.numVentas, 'venta') }}</span>
           <!-- M6 (HITO 3): la caja con la que se cerró el período. -->
           <span v-if="c.cajaFinal !== undefined"> · caja al cerrar: {{ fmt(c.cajaFinal) }}</span>
         </div>
@@ -467,7 +488,8 @@
          (E12), como salida de caja. -->
     <div class="card">
       <h2 class="card-title">
-        <icon name="list" :size="18" :color="sec === 'caja' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Historial
+        <icon name="list" :size="18" :color="sec === 'caja' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Historial de
+        movimientos
       </h2>
       <input
         v-model="busqHistorial"
@@ -652,6 +674,7 @@ import { socioSchema, validar } from '../schemas/index';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
 import { comportamientoScroll } from '../utils/navegacion';
+import { plural } from '../utils/texto';
 import MermaAjuste from '../components/MermaAjuste.vue';
 import GastoForm from '../components/GastoForm.vue';
 import SkeletonLoader from '../components/SkeletonLoader.vue';
@@ -786,7 +809,16 @@ function asignarAportesViejos() {
   const total = aportesSinSocioTotal.value;
   ui.confirmar({
     titulo: 'Asignar aportes',
-    msg: 'Asignar ' + sinAsignar.length + ' aporte(s) por ' + fmt(total) + ' a ' + socio.nombre + '?',
+    msg:
+      'Asignar ' +
+      sinAsignar.length +
+      ' ' +
+      plural(sinAsignar.length, 'aporte') +
+      ' por ' +
+      fmt(total) +
+      ' a ' +
+      socio.nombre +
+      '?',
     onOk: async () => {
       try {
         const actualizados = sinAsignar.map((x) => ({ ...x, socioId: sid }));
@@ -995,11 +1027,11 @@ const cierres = computed(() => cierresStore.cierres);
 const gananciaNetaPeriodo = computed(() => cierresStore.gananciaNetaPeriodo);
 
 /**
- * Cierre de día (Lote A10, diseño §7.4): pide a cada empleado sus
- * cambios pendientes y muestra el resumen por empleado. El jefe decide
- * si esperar o cerrar con lo que hay (las ventas tardías caen en el
- * período siguiente); el arqueo y el cierre del período siguen en sus
- * tarjetas de siempre, a las que lleva «Ir al arqueo».
+ * Cierre de día (Lote A10, diseño §7.4 + R8 revisión final): pide a cada
+ * empleado sus cambios pendientes y muestra el resumen por empleado. El
+ * jefe decide si esperar o cerrar con lo que hay (las ventas tardías
+ * caen en el período siguiente); el arqueo y el cierre del período son
+ * los pasos 3 y 4 del mismo asistente «Cerrar el día».
  */
 const resumenCierre = ref<ResumenCierreDia | null>(null);
 const pidiendoPendientes = ref(false);

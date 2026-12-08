@@ -77,7 +77,7 @@ export function useCuadre() {
     rep.periodoActivo = 'semana';
     // P1-C: cambiar de período regenera el cuadre (antes había que
     // pulsar «Actualizar cuadre» a mano). generarReporte() es local y
-    // barato; el botón sigue como regeneración manual.
+    // barato; sin botón manual (R8 revisión final: el cuadre se regenera solo).
     generarReporte();
   }
 
@@ -90,7 +90,7 @@ export function useCuadre() {
     rep.periodoActivo = 'mes-ant';
     // P1-C: cambiar de período regenera el cuadre (antes había que
     // pulsar «Actualizar cuadre» a mano). generarReporte() es local y
-    // barato; el botón sigue como regeneración manual.
+    // barato; sin botón manual (R8 revisión final: el cuadre se regenera solo).
     generarReporte();
   }
 
@@ -102,7 +102,7 @@ export function useCuadre() {
     rep.periodoActivo = 'anio';
     // P1-C: cambiar de período regenera el cuadre (antes había que
     // pulsar «Actualizar cuadre» a mano). generarReporte() es local y
-    // barato; el botón sigue como regeneración manual.
+    // barato; sin botón manual (R8 revisión final: el cuadre se regenera solo).
     generarReporte();
   }
 
@@ -113,7 +113,7 @@ export function useCuadre() {
     rep.periodoActivo = 'hoy';
     // P1-C: cambiar de período regenera el cuadre (antes había que
     // pulsar «Actualizar cuadre» a mano). generarReporte() es local y
-    // barato; el botón sigue como regeneración manual.
+    // barato; sin botón manual (R8 revisión final: el cuadre se regenera solo).
     generarReporte();
   }
 
@@ -129,7 +129,7 @@ export function useCuadre() {
     rep.periodoActivo = c.id;
     // P1-C: cambiar de período regenera el cuadre (antes había que
     // pulsar «Actualizar cuadre» a mano). generarReporte() es local y
-    // barato; el botón sigue como regeneración manual.
+    // barato; sin botón manual (R8 revisión final: el cuadre se regenera solo).
     generarReporte();
   }
 
@@ -150,7 +150,7 @@ export function useCuadre() {
     rep.periodoActivo = 'turno-' + t.id;
     // P1-C: cambiar de período regenera el cuadre (antes había que
     // pulsar «Actualizar cuadre» a mano). generarReporte() es local y
-    // barato; el botón sigue como regeneración manual.
+    // barato; sin botón manual (R8 revisión final: el cuadre se regenera solo).
     generarReporte();
   }
 
@@ -162,7 +162,7 @@ export function useCuadre() {
     rep.periodoActivo = 'mes';
     // P1-C: cambiar de período regenera el cuadre (antes había que
     // pulsar «Actualizar cuadre» a mano). generarReporte() es local y
-    // barato; el botón sigue como regeneración manual.
+    // barato; sin botón manual (R8 revisión final: el cuadre se regenera solo).
     generarReporte();
   }
 
@@ -177,7 +177,7 @@ export function useCuadre() {
     rep.periodoActivo = 'actual';
     // P1-C: cambiar de período regenera el cuadre (antes había que
     // pulsar «Actualizar cuadre» a mano). generarReporte() es local y
-    // barato; el botón sigue como regeneración manual.
+    // barato; sin botón manual (R8 revisión final: el cuadre se regenera solo).
     generarReporte();
   }
 

@@ -7,6 +7,7 @@ import { ref, computed } from 'vue';
 import type { Producto } from '../types';
 import { n, stockAgotado, stockBajo } from '../utils/numero';
 import { normalizarNombreProducto } from '../utils/nombre';
+import { contienePlegado, plegarAcentos } from '../utils/texto';
 import { fmtCant } from '../utils/formato';
 import { genId } from '../utils/id';
 import { P } from '../utils/persistencia';
@@ -50,7 +51,8 @@ export const useProductosStore = defineStore('productos', () => {
    */
   const productosFiltrados = computed(() => {
     const ui = useUIStore();
-    const q = ui.busqProd.toLowerCase().trim();
+    // R4 P1: la búsqueda pliega acentos («cafe» encuentra «Café»).
+    const q = plegarAcentos(ui.busqProd).trim();
     const stockMap = lotesStore.stockMap;
     const filtroStock = ui.filtroStock;
     const mostrarArchivados = ui.mostrarArchivados;
@@ -60,16 +62,7 @@ export const useProductosStore = defineStore('productos', () => {
       // NO ocultar productos con stock 0: un producto recién creado (antes de
       // su primera compra) parecía "alta fallida" y llevaba a re-agregarlo y
       // duplicarlo. El filtro explícito 'agotados' existe para ese uso.
-      if (
-        q &&
-        !(
-          (p.nombre || '').toLowerCase().includes(q) ||
-          String(p.codigo ?? '')
-            .toLowerCase()
-            .includes(q)
-        )
-      )
-        return false;
+      if (q && !(contienePlegado(p.nombre || '', q) || contienePlegado(String(p.codigo ?? ''), q))) return false;
       if (filtroStock === 'con-existencia' && stockAgotado(stockMap[p.id] || 0)) return false;
       if (filtroStock === 'agotados' && !stockAgotado(stockMap[p.id] || 0)) return false;
       if (filtroStock === 'bajos' && !stockBajo(stockMap[p.id] || 0, p.stockMinimo)) return false;

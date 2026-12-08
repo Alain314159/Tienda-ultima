@@ -14,6 +14,40 @@ import 'fake-indexeddb/auto';
 import { createPinia, setActivePinia } from 'pinia';
 import { mount, flushPromises } from '@vue/test-utils';
 
+// R3 P1 (revisión final): los sheets de InventarioView migraron a reka-ui
+// Dialog; el Dialog real no renderiza su contenido en happy-dom, así que se
+// usa el mismo stub passthrough que en tests/accesibilidad-r11.test.js.
+// Además, el stub reproduce el cierre por overlay del Dialog real (clic en
+// .overlay -> update:open false): los tests de cierre lo necesitan.
+vi.mock('reka-ui', () => {
+  const passthrough = (nombre) => ({ name: nombre, props: ['open'], template: '<div><slot /></div>' });
+  const raiz = (nombre) => ({
+    name: nombre,
+    props: ['open'],
+    template: '<div v-if="open" @click="alClick"><slot /></div>',
+    methods: {
+      alClick(e) {
+        const t = e.target;
+        if (t && t.closest && t.closest('.overlay')) this.$emit('update:open', false);
+      },
+    },
+  });
+  return {
+    AlertDialogRoot: raiz('AlertDialogRoot'),
+    AlertDialogPortal: passthrough('AlertDialogPortal'),
+    AlertDialogOverlay: passthrough('AlertDialogOverlay'),
+    AlertDialogContent: passthrough('AlertDialogContent'),
+    AlertDialogTitle: passthrough('AlertDialogTitle'),
+    AlertDialogDescription: passthrough('AlertDialogDescription'),
+    DialogRoot: raiz('DialogRoot'),
+    DialogPortal: passthrough('DialogPortal'),
+    DialogOverlay: passthrough('DialogOverlay'),
+    DialogContent: { name: 'DialogContent', template: '<div role="dialog" aria-modal="true"><slot /></div>' },
+    DialogTitle: passthrough('DialogTitle'),
+    DialogDescription: passthrough('DialogDescription'),
+  };
+});
+
 import { db } from '../src/db';
 import { useProductosStore } from '../src/stores/useProductosStore';
 import { useLotesStore } from '../src/stores/useLotesStore';

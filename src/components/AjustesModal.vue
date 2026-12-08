@@ -5,6 +5,11 @@
     <DialogPortal>
       <DialogOverlay class="modal no-print" />
       <DialogContent class="modal-box">
+        <!-- R3 M1: descripción del diálogo (vale para el menú y para
+             cada sección: el título cambia, la descripción no). -->
+        <DialogDescription class="sr-only">
+          Ajustes de la tienda: mi tienda, pantalla, datos y seguridad, ventas e inventario y más.
+        </DialogDescription>
         <!-- ==================== MENÚ (7 secciones) ==================== -->
         <template v-if="!ui.ajustesSeccion">
           <DialogTitle as="div" class="modal-title"><icon name="settings" :size="20"></icon> Ajustes</DialogTitle>
@@ -21,7 +26,7 @@
               color: var(--warn-txt);
             "
           >
-            <icon name="alert" :size="18"></icon> Otra pestaña de Tienda Pro esta abierta. Cierrala para evitar
+            <icon name="alert" :size="18"></icon> Otra pestaña de Tienda Pro está abierta. Ciérrala para evitar
             conflictos de datos.
           </div>
 
@@ -655,7 +660,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch, onMounted } from 'vue';
-import { DialogRoot, DialogPortal, DialogOverlay, DialogContent, DialogTitle } from 'reka-ui';
+import { DialogRoot, DialogPortal, DialogOverlay, DialogContent, DialogTitle, DialogDescription } from 'reka-ui';
 import { esNativo } from '../services/platform';
 import { fmtFH } from '../utils/formato';
 import { useConfigStore } from '../stores/useConfigStore';

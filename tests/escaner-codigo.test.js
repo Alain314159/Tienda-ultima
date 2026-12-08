@@ -283,7 +283,10 @@ describe('VentasView: botón de escanear', () => {
 
     await w.find('[data-accion="escanear-codigo"]').trigger('click');
     await flushPromises();
-    expect(w.find('[role="dialog"][aria-label="Escanear código de barras"]').exists()).toBe(true);
+    // R3 P1: el escáner ya es un diálogo reka-ui (sin role/aria-label
+    // caseros): se comprueba por su título y su descripción.
+    expect(w.text()).toContain('Escanear código');
+    expect(w.text()).toContain('Apunta la cámara al código de barras del producto (EAN-13, UPC o Code128)');
     // Cámara trasera y lector 1D: el mock recibe las constraints.
     expect(zxingMock.ultimasConstraints).toMatchObject({ video: { facingMode: 'environment' } });
 
@@ -291,7 +294,7 @@ describe('VentasView: botón de escanear', () => {
     expect(useVentasStore().carrito).toHaveLength(1);
     expect(useVentasStore().carrito[0].nombre).toBe('Aceite');
     // Tras agregar, el escáner sigue abierto para el siguiente producto.
-    expect(w.find('[role="dialog"][aria-label="Escanear código de barras"]').exists()).toBe(true);
+    expect(w.text()).toContain('Apunta la cámara al código de barras del producto (EAN-13, UPC o Code128)');
     expect(zxingMock.decodeFromConstraints.mock.calls.length).toBe(2);
     w.unmount();
   });

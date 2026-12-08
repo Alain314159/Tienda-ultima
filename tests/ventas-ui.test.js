@@ -303,13 +303,13 @@ describe('VentasView: cobro', () => {
     await flushPromises();
 
     await clickBoton(w, 'Cobrar venta');
-    expect(w.text()).toContain('Total a Pagar');
+    expect(w.text()).toContain('Total a pagar');
     expect(w.text()).toContain('1,400.00');
 
     // Desde MEJORAS 2.2 hay que indicar el dinero recibido antes de
     // confirmar el pago: «Monto exacto» lo pone igual al total.
     await clickBoton(w, 'Monto exacto');
-    await clickBoton(w, 'Confirmar Pago');
+    await clickBoton(w, 'Confirmar pago');
     // Esperar al estado FINAL del flujo, no solo a que la venta
     // exista: el carrito se limpia y el modal se cierra DESPUÉS de
     // que la venta entra al store (flake del 2026-12-01).
@@ -378,9 +378,9 @@ describe('VentasView: cobro', () => {
     await flushPromises();
     expect(useUIStore().cobroAbierto).toBe(true);
 
-    // Dinero recibido (2.2): sin él «Confirmar Pago» no vende.
+    // Dinero recibido (2.2): sin él «Confirmar pago» no vende.
     await clickBoton(w, 'Monto exacto');
-    await clickBoton(w, 'Confirmar Pago');
+    await clickBoton(w, 'Confirmar pago');
     await esperar(() => useVentasStore().ventas.length === 1);
     const v = (await db.ventas.toArray())[0];
     expect(v.ganancia).toBe(-40); // 40 - 80
@@ -420,8 +420,8 @@ describe('VentasView: cobro', () => {
     expect(w.text()).toContain('Falta');
     expect(w.text()).toContain('100.00');
 
-    // Confirmar Pago con falta pide confirmación explícita
-    await clickBoton(w, 'Confirmar Pago');
+    // Confirmar pago con falta pide confirmación explícita
+    await clickBoton(w, 'Confirmar pago');
     expect(useUIStore().confirm.titulo).toContain('Falta dinero');
     expect(useVentasStore().ventas.length).toBe(0);
     useUIStore().okConfirm();

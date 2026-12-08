@@ -408,7 +408,7 @@ describe('VentasView: modal de cobro accesible', () => {
     expect(box.attributes('aria-label')).toBe('Cobrar venta');
     const pie = w.find('.cobro-pie');
     expect(pie.exists()).toBe(true);
-    expect(pie.text()).toContain('Confirmar Pago');
+    expect(pie.text()).toContain('Confirmar pago');
     expect(document.activeElement?.id).toBe('cobro-recibido');
     w.unmount();
     document.body.innerHTML = '';

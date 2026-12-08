@@ -108,8 +108,12 @@ function guardarInvitaciones(lista: InvitacionEmpleado[]): void {
 
 export interface DatosCrearEmpleado {
   nombre: string;
-  /** PIN de 4 dígitos en claro: se hashea y se olvida (nunca se guarda). */
-  pin: string;
+  /**
+   * PIN de 4 dígitos en claro: se hashea y se olvida (nunca se guarda).
+   * OPCIONAL en el alta (R8, revisión final): el empleado identificado
+   * entra con usuario + contraseña y nunca usa el PIN para entrar.
+   */
+  pin?: string;
   /**
    * Usuario de acceso del empleado (D9 nuevo, obligatorio): único entre
    * los empleados de la tienda.
@@ -211,8 +215,8 @@ export const useEquipoStore = defineStore('equipo', () => {
   // ===== Acciones (solo jefe) =====
 
   /**
-   * Crea un empleado (nombre + PIN de 4 dígitos, hasheado, + usuario y
-   * contraseña, con la contraseña hasheada) y genera su código de
+   * Crea un empleado (nombre + usuario y contraseña, con la contraseña
+   * hasheada; el PIN es opcional en el alta) y genera su código de
    * invitación de 6 dígitos. El usuario tiene que ser único entre los
    * empleados. El empleado queda activo y su credencial caduca a los
    * 7 días.

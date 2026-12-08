@@ -1,125 +1,143 @@
 <template>
-  <div class="modal no-print" @click.self="$emit('close')">
-    <div class="modal-box" style="max-width: 520px">
-      <div class="modal-title" style="display: flex; justify-content: space-between; align-items: center">
-        <span><icon name="package" :size="18" :color="mutColor"></icon> Respaldo automático</span>
-        <button
-          class="link-btn"
-          aria-label="Cerrar"
-          @click="$emit('close')"
-          style="font-size: 1.2rem; padding: 0 0.5rem"
+  <!-- R3 P1: diálogo reka-ui (trampa de foco, Escape y retorno de foco):
+       antes era un div casero sin role ni teclado. -->
+  <DialogRoot :open="abierto" @update:open="onOpenChange">
+    <DialogPortal>
+      <DialogOverlay class="modal no-print" />
+      <DialogContent class="modal-box" style="max-width: 520px">
+        <DialogTitle
+          as="div"
+          class="modal-title"
+          style="display: flex; justify-content: space-between; align-items: center"
         >
-          ×
-        </button>
-      </div>
+          <span><icon name="package" :size="18" :color="mutColor"></icon> Respaldo automático</span>
+          <button
+            class="link-btn"
+            aria-label="Cerrar"
+            @click="$emit('close')"
+            style="font-size: 1.2rem; padding: 0 0.5rem"
+          >
+            ×
+          </button>
+        </DialogTitle>
+        <DialogDescription class="sr-only">
+          Crea respaldos cifrados de los datos de la tienda y restaura uno anterior.
+        </DialogDescription>
 
-      <!-- Estado -->
-      <div class="info-box" style="margin-bottom: 0.8rem">
-        <div style="display: flex; justify-content: space-between; margin-bottom: 0.3rem">
-          <span>Último backup</span>
-          <b>{{ info.ultimo || 'Ninguno' }}</b>
+        <!-- Estado -->
+        <div class="info-box" style="margin-bottom: 0.8rem">
+          <div style="display: flex; justify-content: space-between; margin-bottom: 0.3rem">
+            <span>Último backup</span>
+            <b>{{ info.ultimo || 'Ninguno' }}</b>
+          </div>
+          <div style="display: flex; justify-content: space-between; margin-bottom: 0.3rem">
+            <span>Archivos guardados</span>
+            <b>{{ info.cantidad }}</b>
+          </div>
+          <div style="display: flex; justify-content: space-between; margin-bottom: 0.3rem">
+            <span>Carpeta</span>
+            <b style="font-size: 0.75rem">Documents/backups/</b>
+          </div>
+          <div
+            v-if="esNativo"
+            style="
+              display: flex;
+              justify-content: space-between;
+              font-size: 0.75rem;
+              color: var(--mut);
+              margin-top: 0.4rem;
+              border-top: 1px solid var(--brd);
+              padding-top: 0.4rem;
+            "
+          >
+            <span>Los archivos van cifrados: sin la clave de este teléfono (o tu PIN) no se pueden leer</span>
+          </div>
+          <div
+            v-else
+            style="
+              font-size: 0.75rem;
+              color: var(--warn-txt);
+              margin-top: 0.4rem;
+              border-top: 1px solid var(--brd);
+              padding-top: 0.4rem;
+            "
+          >
+            ⚠ En modo web, los backups se descargan como archivos
+          </div>
         </div>
-        <div style="display: flex; justify-content: space-between; margin-bottom: 0.3rem">
-          <span>Archivos guardados</span>
-          <b>{{ info.cantidad }}</b>
-        </div>
-        <div style="display: flex; justify-content: space-between; margin-bottom: 0.3rem">
-          <span>Carpeta</span>
-          <b style="font-size: 0.75rem">Documents/backups/</b>
-        </div>
-        <div
-          v-if="esNativo"
-          style="
-            display: flex;
-            justify-content: space-between;
-            font-size: 0.75rem;
-            color: var(--mut);
-            margin-top: 0.4rem;
-            border-top: 1px solid var(--brd);
-            padding-top: 0.4rem;
-          "
-        >
-          <span>Los archivos van cifrados: sin la clave de este teléfono (o tu PIN) no se pueden leer</span>
-        </div>
-        <div
-          v-else
-          style="
-            font-size: 0.75rem;
-            color: var(--warn-txt);
-            margin-top: 0.4rem;
-            border-top: 1px solid var(--brd);
-            padding-top: 0.4rem;
-          "
-        >
-          ⚠ En modo web, los backups se descargan como archivos
-        </div>
-      </div>
 
-      <!-- Botones -->
-      <div class="grid2" style="margin-bottom: 0.8rem">
-        <button class="btn pri" @click="hacerBackupAhora" :disabled="guardando">
-          {{ guardando ? 'Guardando...' : 'Backup ahora' }}
-        </button>
-        <button class="btn ghost" @click="cargarLista" :disabled="cargando">
-          {{ cargando ? 'Cargando...' : 'Refrescar lista' }}
-        </button>
-      </div>
-
-      <!-- Lista -->
-      <div
-        style="
-          max-height: 200px;
-          overflow-y: auto;
-          border: 1px solid var(--brd);
-          border-radius: 8px;
-          margin-bottom: 0.8rem;
-        "
-      >
-        <div v-if="!archivos.length" class="texto-08" style="padding: 1rem; text-align: center; color: var(--mut)">
-          Sin backups todavía
-        </div>
-        <div
-          v-for="a in archivos"
-          :key="a.name"
-          style="
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding: 0.5rem 0.7rem;
-            border-bottom: 1px solid var(--brd);
-            font-size: 0.78rem;
-          "
-        >
-          <span>{{ a.name }}</span>
-          <button class="link-btn" @click="restaurar(a.name)" :disabled="restaurando" style="font-size: 0.75rem">
-            Restaurar
+        <!-- Botones -->
+        <div class="grid2" style="margin-bottom: 0.8rem">
+          <button class="btn pri" @click="hacerBackupAhora" :disabled="guardando">
+            {{ guardando ? 'Guardando...' : 'Backup ahora' }}
+          </button>
+          <button class="btn ghost" @click="cargarLista" :disabled="cargando">
+            {{ cargando ? 'Cargando...' : 'Refrescar lista' }}
           </button>
         </div>
-      </div>
 
-      <!-- Restaurar último -->
-      <button class="btn warn" @click="restaurarUltimo" :disabled="!archivos.length || restaurando" style="width: 100%">
-        {{ restaurando ? 'Restaurando...' : 'Restaurar el más reciente' }}
-      </button>
+        <!-- Lista -->
+        <div
+          style="
+            max-height: 200px;
+            overflow-y: auto;
+            border: 1px solid var(--brd);
+            border-radius: 8px;
+            margin-bottom: 0.8rem;
+          "
+        >
+          <div v-if="!archivos.length" class="texto-08" style="padding: 1rem; text-align: center; color: var(--mut)">
+            Sin backups todavía
+          </div>
+          <div
+            v-for="a in archivos"
+            :key="a.name"
+            style="
+              display: flex;
+              justify-content: space-between;
+              align-items: center;
+              padding: 0.5rem 0.7rem;
+              border-bottom: 1px solid var(--brd);
+              font-size: 0.78rem;
+            "
+          >
+            <span>{{ a.name }}</span>
+            <button class="link-btn" @click="restaurar(a.name)" :disabled="restaurando" style="font-size: 0.75rem">
+              Restaurar
+            </button>
+          </div>
+        </div>
 
-      <!-- Mensajes -->
-      <div
-        v-if="msg"
-        :style="{
-          color: msgTipo === 'error' ? 'var(--bad-txt)' : 'var(--ok-txt)',
-          fontSize: '.78rem',
-          marginTop: '.6rem',
-          textAlign: 'center',
-        }"
-      >
-        {{ msg }}
-      </div>
-    </div>
-  </div>
+        <!-- Restaurar último -->
+        <button
+          class="btn warn"
+          @click="restaurarUltimo"
+          :disabled="!archivos.length || restaurando"
+          style="width: 100%"
+        >
+          {{ restaurando ? 'Restaurando...' : 'Restaurar el más reciente' }}
+        </button>
+
+        <!-- Mensajes -->
+        <div
+          v-if="msg"
+          :style="{
+            color: msgTipo === 'error' ? 'var(--bad-txt)' : 'var(--ok-txt)',
+            fontSize: '.78rem',
+            marginTop: '.6rem',
+            textAlign: 'center',
+          }"
+        >
+          {{ msg }}
+        </div>
+      </DialogContent>
+    </DialogPortal>
+  </DialogRoot>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue';
+import { DialogRoot, DialogPortal, DialogOverlay, DialogContent, DialogTitle, DialogDescription } from 'reka-ui';
 import { BackupFolder } from '../services/backupFolder';
 import { ErrorClaveRespaldo } from '../services/claveRespaldo';
 import { esNativo as esNativoFn } from '../services/platform';
@@ -128,8 +146,19 @@ import { useUIStore } from '../stores/useUIStore';
 
 defineOptions({ name: 'BackupPanel' });
 
+// R3 P1: App.vue lo monta con v-if cuando está abierto; el prop deja
+// controlarlo (y cerrarlo por Escape/click fuera) como los demás diálogos.
+defineProps({
+  abierto: { type: Boolean, default: true },
+});
+
 const emit = defineEmits(['close', 'restore']);
 const ui = useUIStore();
+
+/** R3 P1: reka-ui cierra con Escape/click fuera -> lo tratamos como cerrar. */
+function onOpenChange(open: boolean) {
+  if (!open) emit('close');
+}
 
 const info = ref<{ cantidad: number; ultimo: string | null }>({ cantidad: 0, ultimo: null });
 const archivos = ref<{ name: string }[]>([]);

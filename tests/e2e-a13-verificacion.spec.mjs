@@ -174,7 +174,7 @@ try {
   ok('jefe: el formulario pide usuario y contraseña', textoForm.includes('Usuario (para entrar') && textoForm.includes('Contraseña (mín. 8 caracteres, con letra y número)'));
   ok('jefe: el formulario ya NO pide correo ni clave temporal', !/clave temporal/i.test(textoForm));
   await jefe.locator('#eq-nombre').fill('Ana');
-  await jefe.locator('#eq-pin').fill('1234');
+  // R8: el alta ya NO pide PIN (legado): solo nombre + usuario + contraseña.
   await jefe.locator('#eq-usuario').fill('ana');
   await jefe.locator('#eq-clave').fill('secreta1');
   await jefe.locator('button:has-text("Crear empleado")').click();
@@ -222,7 +222,7 @@ try {
   await esperar(1200);
   await emp.fill('#cobro-recibido', '100');
   await esperar(500);
-  await clickVisible(emp, '.modal-box button:has-text("Confirmar Pago")');
+  await clickVisible(emp, '.modal-box button:has-text("Confirmar pago")');
   await esperar(2500);
   await autoConfirmarModal(emp, 'Confirmar');
   const ventasEmp = (await leerTabla(emp, 'ventas')).filter((v) => !v.anulada);

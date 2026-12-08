@@ -185,6 +185,8 @@ describe('A-P1: GlobalSearch con listbox/option e input etiquetado', () => {
     const w = montarBusqueda();
     await flushPromises();
     await w.find('input').setValue('refr');
+    // R4 P12: debounce (200 ms) antes de leer los resultados.
+    await new Promise((r) => setTimeout(r, 300));
     await flushPromises();
     const lista = w.find('[role="listbox"]');
     expect(lista.exists()).toBe(true);
@@ -203,8 +205,12 @@ describe('A-P1: GlobalSearch con listbox/option e input etiquetado', () => {
     const w = montarBusqueda();
     await flushPromises();
     await w.find('input').setValue('refr');
+    // R4 P12: debounce (200 ms) antes de leer los resultados.
+    await new Promise((r) => setTimeout(r, 300));
     await flushPromises();
     await w.find('[role="option"]').trigger('keydown', { key: 'Enter' });
+    // R4 P12: al limpiar la búsqueda los resultados tardan el debounce en desaparecer.
+    await new Promise((r) => setTimeout(r, 300));
     await flushPromises();
     expect(w.emitted('ir')).toEqual([['inventario', 'p1']]);
     expect(w.find('[role="option"]').exists()).toBe(false);
@@ -475,6 +481,8 @@ describe('axe-core: componentes r12 sin violaciones nuevas', () => {
     });
     await flushPromises();
     await w.find('input').setValue('refr');
+    // R4 P12: debounce (200 ms) antes de leer los resultados.
+    await new Promise((r) => setTimeout(r, 300));
     await flushPromises();
     expect(w.findAll('[role="option"]').length).toBe(1);
     const resultado = await axe.run(document.body, OPCIONES_AXE);

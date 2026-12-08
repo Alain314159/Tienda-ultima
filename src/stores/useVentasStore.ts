@@ -13,6 +13,7 @@ import { P } from '../utils/persistencia';
 import { db } from '../db';
 import { fechaLocal, ordenarPorFecha } from '../utils/fecha';
 import { assertFechaEnPeriodoActual } from '../utils/periodo';
+import { contienePlegado, plegarAcentos } from '../utils/texto';
 import { cuentaEnPeriodoActual } from '../services/conflictos';
 import { nuevoFiado } from './useFiadosStore';
 import { programarRegeneracionAsientos } from '../services/libroDiario';
@@ -96,22 +97,15 @@ export const useVentasStore = defineStore('ventas', () => {
    * Lista de productos para venta (con stock)
    */
   const listaVenta = computed(() => {
-    const busq = useUIStore().busqVenta.toLowerCase().trim();
+    // R4 P1: la búsqueda pliega acentos («cafe» encuentra «Café»).
+    const busq = plegarAcentos(useUIStore().busqVenta).trim();
     const stockMap = useLotesStore().stockMap;
 
     return useProductosStore().prodsActivos.filter((p) => {
       if ((stockMap[p.id] || 0) <= 0) return false;
       // Render defensivo: nombre/codigo corruptos (inyeccion BD) no deben
       // matar la vista — se comparan como cadena vacia
-      if (
-        busq &&
-        !(
-          (p.nombre || '').toLowerCase().includes(busq) ||
-          String(p.codigo ?? '')
-            .toLowerCase()
-            .includes(busq)
-        )
-      )
+      if (busq && !(contienePlegado(p.nombre || '', busq) || contienePlegado(String(p.codigo ?? ''), busq)))
         return false;
       return true;
     });

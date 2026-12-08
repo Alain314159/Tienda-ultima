@@ -260,7 +260,7 @@ describe('CajaView: alta/edición de socios', () => {
     await db.socios.put({ id: 'so2', nombre: 'B', porcentaje: 25, aporte: 0, activo: true });
     await cargarCapital();
     await esperar(() => useSociosStore().sumaPorcentajes === 100);
-    expect(w.text()).toContain('OK');
+    expect(w.text()).toContain('Correcto');
     w.unmount();
   });
 });
@@ -500,7 +500,7 @@ describe('CajaView: aportes sin asignar', () => {
 
     const w = await montar();
     expect(w.text()).toContain('Aportes sin asignar');
-    expect(w.text()).toContain('2 aporte(s)');
+    expect(w.text()).toContain('2 aportes');
     expect(w.text()).toContain('$500.00');
 
     // Sin elegir socio: rechazado
@@ -510,7 +510,7 @@ describe('CajaView: aportes sin asignar', () => {
     // Elegir y confirmar
     await w.find('select').setValue('so1');
     await clickBoton(w, 'Asignar a este socio');
-    expect(useUIStore().confirm.msg).toContain('2 aporte(s)');
+    expect(useUIStore().confirm.msg).toContain('2 aportes');
     useUIStore().okConfirm();
     await esperar(() => (useCapitalStore().capital || []).every((c) => c.socioId === 'so1'));
 

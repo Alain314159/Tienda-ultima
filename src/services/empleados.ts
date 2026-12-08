@@ -331,8 +331,15 @@ export function parsearTextoInvitacion(texto: string): { empleadoId: string; cod
 
 export interface DatosEmpleadoNuevo {
   nombre: string;
-  /** PIN en claro (4 dígitos): solo vive en memoria, se hashea y se olvida. */
-  pin: string;
+  /**
+   * PIN en claro (4 dígitos): solo vive en memoria, se hashea y se
+   * olvida. OPCIONAL en el alta (R8, revisión final): el empleado
+   * identificado entra con usuario + contraseña y nunca usa el PIN
+   * para entrar. Sin PIN, `pinHash` queda vacío («sin PIN»); el jefe
+   * puede ponerle uno después con «Cambiar PIN». El PIN sigue
+   * existiendo como dato (cambio de PIN, PIN de anulación).
+   */
+  pin?: string;
   /**
    * Usuario de acceso (D9 nuevo): si se da, la contraseña es
    * obligatoria; si no se da, el empleado queda solo con PIN local
@@ -345,8 +352,8 @@ export interface DatosEmpleadoNuevo {
 }
 
 /**
- * Prepara un empleado nuevo listo para guardar: valida nombre + PIN,
- * hashea el PIN con PBKDF2 (nunca se persiste en claro) y pone la
+ * Prepara un empleado nuevo listo para guardar: valida nombre (+ PIN si
+ * se da), hashea el PIN con PBKDF2 (nunca se persiste en claro) y pone la
  * caducidad de la credencial a 7 días desde ahora. Si trae usuario, la
  * contraseña es obligatoria: se valida y se hashea igual (nunca en
  * claro). El usuario es globalmente único (ver `correoDeUsuarioEmpleado`):
@@ -355,8 +362,15 @@ export interface DatosEmpleadoNuevo {
 export async function prepararEmpleadoNuevo(datos: DatosEmpleadoNuevo, ahora: Date = new Date()): Promise<Empleado> {
   const nombreOk = validarNombreEmpleado(datos.nombre);
   if (!nombreOk.ok) throw new Error(nombreOk.error);
-  const pinOk = validarPinEmpleado(datos.pin);
-  if (!pinOk.ok) throw new Error(pinOk.error);
+  // R8 (revisión final): el PIN es opcional en el alta; si se da, debe
+  // ser válido (4 dígitos) y se hashea; si no, el empleado queda sin PIN.
+  const pin = String(datos.pin ?? '').trim();
+  let pinHash = '';
+  if (pin) {
+    const pinOk = validarPinEmpleado(pin);
+    if (!pinOk.ok) throw new Error(pinOk.error);
+    pinHash = await hashPin(pin);
+  }
   const usuario = normalizarUsuarioEmpleado(datos.usuario ?? '');
   const clave = String(datos.clave ?? '');
   if (usuario || clave) {
@@ -368,7 +382,7 @@ export async function prepararEmpleadoNuevo(datos: DatosEmpleadoNuevo, ahora: Da
   const empleado: Empleado = {
     id: genId('emp'),
     nombre: normalizarNombreEmpleado(datos.nombre),
-    pinHash: await hashPin(datos.pin.trim()),
+    pinHash,
     activo: true,
     fechaRevocacion: null,
     caducidadCredencial: caducidadCredencialDesde(ahora, CADUCIDAD_CREDENCIAL_DIAS),

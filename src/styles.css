@@ -9,7 +9,9 @@
 :root {
   --font-scale: 1;
   /* Colores principales */
-  --pri: #3b82f6;
+  /* R3 P2 (revisión final): el inicio del gradiente del header era
+     #3b82f6: blanco sobre él da 3,68:1 (falla AA). #2f6fed da 4,55:1. */
+  --pri: #2f6fed;
   --pri-d: #2563eb;
   --pri-l: #60a5fa;
   /* Texto en color primario: #3b82f6 da 3,68:1 sobre blanco (falla AA);
@@ -39,12 +41,13 @@
   --card: #ffffff;
   --card-2: #f8fafc;
 
-  /* Texto. Contraste AA sobre --card/--bg: mut 7.0:1, mut-2 4.8:1
-     (mut-2 era #94a3b8: 2.8:1, fallaba Lighthouse color-contrast) */
+  /* Texto. Contraste AA sobre --card/--bg: mut 7.0:1, mut-2 4.9:1
+     (mut-2 era #64748b: 4,34:1 sobre --bg, fallaba AA; #5b6b7f da
+     4,9:1 sobre #f1f5f9 y 5,4:1 sobre blanco) */
   --txt: #0f172a;
   --txt-2: #334155;
   --mut: #475569;
-  --mut-2: #64748b;
+  --mut-2: #5b6b7f;
 
   /* Bordes */
   --brd: #e2e8f0;
@@ -116,7 +119,11 @@ html {
      del compositor en un estado pillado: se puede subir pero NO bajar
      hasta el siguiente reflow. Los scrolls suaves INTENCIONALES pasan
      behavior:'smooth' explícito (ver utils/navegacion.ts). */
-  font-size: calc(15px * var(--font-scale));
+  /* R3 P10 (revisión final): la base era 15 px y el piso de 0,75 rem
+     quedaba en 11,25 px, demasiado pequeño. Con 16 px el piso es 12 px
+     y todo lo demás escala igual (rem); los iconos de AppIcon dividen
+     por 16 para no crecer. */
+  font-size: calc(16px * var(--font-scale));
 }
 
 /* A-M10: el texto de la app se puede seleccionar y copiar (totales,
@@ -1025,6 +1032,12 @@ body > .modal-box {
 .drop-item:active {
   background: var(--bg);
 }
+/* R3 P5: la opción activa del listbox (↑/↓) se ve como el hover. */
+.drop-item.seleccionado {
+  background: var(--bg-2);
+  outline: 2px solid var(--pri);
+  outline-offset: -2px;
+}
 
 /* ============================================ TOAST ============================================ */
 .toast {
@@ -1076,6 +1089,16 @@ body > .modal-box {
   text-decoration: underline;
   cursor: pointer;
   font-size: 0.82rem;
+}
+
+/* R3 E4 (revisión final): el banner de actualización era `fixed`
+   (top 0, z-120) FUERA de .cabecera-fija y tapaba la cabecera al hacer
+   scroll, el mismo solapamiento que A13. Dentro del bloque sticky va
+   en flujo (static): empuja la cabecera hacia abajo sin taparla, y al
+   descartarlo la cabecera vuelve arriba sola. */
+.cabecera-fija .banner {
+  position: static;
+  z-index: auto;
 }
 
 /* ============================================ BANNERS ============================================ */

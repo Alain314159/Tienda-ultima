@@ -22,7 +22,7 @@
         </div>
         <div v-if="focusCompra" class="drop-static">
           <div class="drop-head">
-            <span>{{ listaCompra.length }} resultado(s)</span>
+            <span>{{ listaCompra.length }} {{ plural(listaCompra.length, 'resultado') }}</span>
             <button
               @click="
                 focusCompra = false;
@@ -270,6 +270,7 @@ import { recargarStoresRefs } from '../stores/recarga';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
 import { teclaActiva } from '../utils/teclado';
+import { plural, contienePlegado, plegarAcentos } from '../utils/texto';
 
 const ui = useUIStore();
 const comprasStore = useComprasStore();
@@ -326,19 +327,11 @@ const compraForm = ref<{
 });
 
 const listaCompra = computed(() => {
-  const q = (busqCompra.value || '').toLowerCase().trim();
+  // R4 P1: la búsqueda pliega acentos («cafe» encuentra «Café»).
+  const q = plegarAcentos(busqCompra.value).trim();
   const out: import('../types').Producto[] = [];
   for (const p of productosStore.prodsActivos) {
-    if (
-      q &&
-      !(
-        (p.nombre || '').toLowerCase().includes(q) ||
-        String(p.codigo ?? '')
-          .toLowerCase()
-          .includes(q)
-      )
-    )
-      continue;
+    if (q && !(contienePlegado(p.nombre || '', q) || contienePlegado(String(p.codigo ?? ''), q))) continue;
     out.push(p);
     if (out.length >= 20) break;
   }

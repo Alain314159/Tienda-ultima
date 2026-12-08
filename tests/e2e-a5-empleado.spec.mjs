@@ -93,7 +93,7 @@ try {
   ok('jefe: llega a Equipo', true);
 
   await jefe.locator('#eq-nombre').fill('Ana');
-  await jefe.locator('#eq-pin').fill('1234');
+  // R8: el alta ya NO pide PIN (legado).
   await jefe.locator('#eq-usuario').fill('ana');
   await jefe.locator('#eq-clave').fill('secreta1');
   await jefe.locator('button:has-text("Crear empleado")').click();

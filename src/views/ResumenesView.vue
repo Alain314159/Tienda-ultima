@@ -104,9 +104,9 @@
           </button>
         </div>
       </div>
-      <button class="btn pri" @click="generarReporte()">
-        <icon name="search" :size="16" color="#fff"></icon> Actualizar cuadre
-      </button>
+      <!-- R8 (revisión final): el botón manual era redundante: el cuadre
+           se regenera solo al entrar y al cambiar de período (useCuadre).
+           Sin botón manual. -->
 
       <!-- COSTO DE LO VENDIDO / GANANCIA, CON DESGLOSE -->
       <div v-if="rep.resultado" style="margin-top: 1rem">
@@ -179,7 +179,10 @@
           </template>
           <template v-else>
             <div v-for="v in ventasEnRango" :key="'cv-' + v.id" class="row">
-              <span>{{ fmtFecha(v.fecha) }} · {{ v.items.filter((i) => !i.anulado).length }} artículo(s)</span>
+              <span
+                >{{ fmtFecha(v.fecha) }} · {{ v.items.filter((i) => !i.anulado).length }}
+                {{ plural(v.items.filter((i) => !i.anulado).length, 'artículo') }}</span
+              >
               <b class="neg">-{{ fmt(costoVenta(v)) }}</b>
             </div>
             <div v-if="!ventasEnRango.length" class="empty">Sin ventas en el período</div>
@@ -647,6 +650,7 @@ import { useRoute } from 'vue-router';
 import { n, m } from '../utils/numero';
 import { fmt, fmtCant, fmtFecha } from '../utils/formato';
 import { fechaLocal } from '../utils/fecha';
+import { plural } from '../utils/texto';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
 import { useConfigStore } from '../stores/useConfigStore';

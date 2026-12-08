@@ -100,6 +100,21 @@ describe('navegación entre secciones', () => {
     swipe(main, 200, 150);
     expect(router.push).not.toHaveBeenCalled();
   });
+
+  it('R3 P11: el swipe que empieza dentro de [data-sin-swipe] (Favoritos) no cambia de sección', () => {
+    const { main } = crearGestos();
+    const fila = document.createElement('div');
+    fila.setAttribute('data-sin-swipe', '');
+    const boton = document.createElement('button');
+    fila.appendChild(boton);
+    main.appendChild(fila);
+    // El gesto arranca en el botón dentro de la fila con scroll horizontal.
+    swipe(boton, 200, 110);
+    expect(router.push).not.toHaveBeenCalled();
+    // El mismo gesto fuera de la fila sí navega.
+    swipe(main, 200, 110);
+    expect(router.push).toHaveBeenCalledWith({ name: 'ventas' });
+  });
 });
 
 describe('pull-to-refresh', () => {

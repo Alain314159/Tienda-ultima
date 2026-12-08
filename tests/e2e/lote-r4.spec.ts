@@ -221,7 +221,7 @@ test.describe('lote r4 — H-P1/H-M5: rechazos de fecha en el navegador', () => 
     await page.locator('#cobro-cliente').fill('Juan');
     await page.getByRole('button', { name: /Juan Pérez/ }).click();
     await page.locator('#cobro-vencimiento').fill(ayerISO());
-    await page.getByRole('button', { name: 'Confirmar Pago', exact: true }).click();
+    await page.getByRole('button', { name: 'Confirmar pago', exact: true }).click();
 
     const toasts = page.getByRole('region', { name: 'Notifications alt+T' });
     await expect(toasts.getByText('ya pasó')).toBeVisible();

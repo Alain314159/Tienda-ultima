@@ -55,6 +55,10 @@ function montarBusqueda(abierto = true, state = estadoBase()) {
 
 async function escribir(wrapper, texto) {
   await wrapper.find('input').setValue(texto);
+  // R4 P12: la búsqueda corre con debounce (200 ms): esperar a que el
+  // valor con debounce se propague antes de leer los resultados.
+  await new Promise((r) => setTimeout(r, 300));
+  await flushPromises();
 }
 
 describe('GlobalSearch.vue', () => {

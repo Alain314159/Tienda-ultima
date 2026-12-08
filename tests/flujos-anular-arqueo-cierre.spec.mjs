@@ -181,7 +181,7 @@ const irACaja = async (page) => {
       await montoRecibido.fill('100');
       await esperar(500);
     }
-    await clickVisible(page, '.modal-box button:has-text("Confirmar Pago")');
+    await clickVisible(page, '.modal-box button:has-text("Confirmar pago")');
     await esperar(2500);
     await autoConfirmarModal(page, 'Confirmar');
     const ventaData = await leerDB(page, 'ventas', (arr) => {

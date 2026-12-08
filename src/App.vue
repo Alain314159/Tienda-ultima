@@ -16,7 +16,7 @@
         style="width: auto; margin: 0; padding: 0.4rem 0.7rem; font-size: 0.75rem"
         @click="otraPestana = false"
       >
-        OK
+        Entendido
       </button>
     </div>
 
@@ -40,7 +40,7 @@
         <div style="flex: 1">
           <b style="color: var(--bad-txt)">⚠ Tus datos parecen haberse perdido</b><br />
           <span style="font-size: 0.75rem"
-            >La app esta configurada pero la base de datos esta vacia. Restaura desde un backup.</span
+            >La app está configurada pero la base de datos está vacía. Restaura desde un respaldo.</span
           >
           <div style="display: flex; gap: 0.4rem; margin-top: 0.5rem; flex-wrap: wrap">
             <button
@@ -203,11 +203,9 @@
     <!-- W-M5: el banner ya no recarga en caliente sin preguntar: el
          usuario elige el momento. «Más tarde» solo lo oculta: el SW ya
          instalado se activará en la próxima apertura. -->
-    <div v-if="hayUpdate" class="banner upd no-print" role="group" aria-label="Nueva versión disponible">
-      <span>Nueva versión disponible</span>
-      <button type="button" class="banner-btn" @click="aplicarUpdate">Actualizar ahora</button>
-      <button type="button" class="banner-btn banner-btn--ghost" @click="posponerUpdate">Actualizar más tarde</button>
-    </div>
+    <!-- R3 E4: el banner vive DENTRO de .cabecera-fija (en flujo, no
+         fixed): antes, fuera del bloque sticky, tapaba la cabecera al
+         hacer scroll (mismo solapamiento que A13). -->
 
     <!-- CABECERA FIJA (A13): banner de modo empleado + header en UN
          solo bloque sticky. Antes el banner era `position: fixed` y
@@ -216,12 +214,19 @@
          tapaba, así que en modo empleado no se podía pulsar «Nube y
          cuenta» ni el resto de botones del header sin volver arriba. -->
     <div class="cabecera-fija no-print">
+      <!-- BANNER DE ACTUALIZACIÓN (R3 E4): dentro del bloque sticky,
+           en flujo: empuja la cabecera sin taparla. -->
+      <div v-if="hayUpdate" class="banner upd no-print" role="group" aria-label="Nueva versión disponible">
+        <span>Nueva versión disponible</span>
+        <button type="button" class="banner-btn" @click="aplicarUpdate">Actualizar ahora</button>
+        <button type="button" class="banner-btn banner-btn--ghost" @click="posponerUpdate">Actualizar más tarde</button>
+      </div>
       <!-- SAFE MODE BANNER -->
       <div v-if="safeMode" class="safe-mode-banner no-print">
         <div style="flex: 1">
           <b>Modo seguro activado</b><br />
           <span style="font-size: 0.75rem"
-            >La app fallo al iniciar varias veces. Algunas funciones estan deshabilitadas.</span
+            >La app falló al iniciar varias veces. Algunas funciones están deshabilitadas.</span
           >
         </div>
         <button
@@ -327,6 +332,7 @@
       v-if="ui.masAbierto"
       :abierto="ui.masAbierto"
       :sec="sec"
+      :conflictos="ventasStore.ventasEnConflicto.length"
       @cerrar="ui.masAbierto = false"
       @ir="ir"
       @abrir-sync="
@@ -381,16 +387,7 @@
     <GlobalSearch
       v-if="ui.busquedaGlobalAbierta"
       :abierto="ui.busquedaGlobalAbierta"
-      :state="{
-        productos: productosStore.productos,
-        ventas: ventasStore.ventas,
-        socios: sociosStore.socios,
-        gastos: gastosStore.gastos,
-        compras: comprasStore.compras,
-        fiados: fiadosStore.fiados,
-        stockDe: (pid: string) => productosStore.stock(pid),
-        formatMoney: fmt,
-      }"
+      :state="estadoBusqueda"
       @cerrar="ui.busquedaGlobalAbierta = false"
       @ir="
         (secDestino, refId) => {
@@ -439,7 +436,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onBeforeUnmount, defineAsyncComponent } from 'vue';
 import { useRouter } from 'vue-router';
-import { useOnline, watchDebounced } from '@vueuse/core';
+import { useTitle, watchDebounced } from '@vueuse/core';
 import { Toaster } from 'vue-sonner';
 import 'vue-sonner/style.css';
 
@@ -490,13 +487,17 @@ import { Log } from './services/logger';
 import { aplicarActualizacion } from './services/actualizacion';
 import { iniciarCapturaInstalacion } from './services/instalacion';
 import { ir as irA } from './utils/navegacion';
+import { tituloSeccion } from './utils/titulo';
+/** R3 M5 + R5 P7: una sola instancia de `useOnline` en toda la app, la
+ *  del servicio de conectividad (que además cubre el plugin nativo en
+ *  Android); App.vue ya no crea la suya. */
+import { online } from './services/conectividad';
 import { TOAST } from './constants';
 import { toastMsg } from './utils/toast';
 
 defineOptions({ name: 'App' });
 
 const router = useRouter();
-const online = useOnline();
 
 const configStore = useConfigStore();
 const ui = useUIStore();
@@ -515,12 +516,27 @@ const red = useRedTiendaStore();
 const { avisarSiPocoEspacio } = useStorageInfo();
 
 const cfg = configStore.cfg;
+// R4 P12: el estado de la búsqueda global es UN computed estable: el
+// literal inline de antes se recreaba en cada render e invalidaba los
+// índices MiniSearch de GlobalSearch en cada pulsación.
+const estadoBusqueda = computed(() => ({
+  productos: productosStore.productos,
+  ventas: ventasStore.ventas,
+  socios: sociosStore.socios,
+  gastos: gastosStore.gastos,
+  compras: comprasStore.compras,
+  fiados: fiadosStore.fiados,
+  stockDe: (pid: string) => productosStore.stock(pid),
+  formatMoney: fmt,
+}));
 // Lote A6: la sub-ruta de abonos del empleado es Ventas a efectos de
 // navegación (el botón Ventas queda activo en `ventas/abonos`).
 const sec = computed(() => {
   const nombre = String(router.currentRoute.value.name || 'dashboard');
   return nombre === 'ventas-abonos' ? 'ventas' : nombre;
 });
+// R3 P12: el título del documento sigue a la ruta («Ventas · Tienda Pro»).
+useTitle(computed(() => tituloSeccion(String(router.currentRoute.value.name || 'dashboard'))));
 /**
  * Modo empleado EFECTIVO (Lote A6): el interruptor legado (sin
  * identidad) O una sesión de empleado identificado (A5). El jefe solo

@@ -220,7 +220,7 @@ const leerDB = (page, store, fn) => page.evaluate(async ({ store, fnStr }) => {
     // rechaza el pago, no se registra la venta y el modal queda abierto.
     await page.fill('#cobro-recibido', '100');
     await esperar(500);
-    await clickVisible(page, '.modal-box button:has-text("Confirmar Pago")');
+    await clickVisible(page, '.modal-box button:has-text("Confirmar pago")');
     await esperar(2500);
     await autoConfirmarModal(page, 'Confirmar');
 
