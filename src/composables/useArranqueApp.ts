@@ -381,6 +381,12 @@ export function useArranqueApp(deps: ArranqueAppDeps) {
       try {
         await nube.cargarUltimaSync();
         nube.iniciarSyncFondo();
+        // A9b: tiempo real (Realtime sobre sync_registros): se habilita
+        // aquí; la suscripción arranca sola cuando haya sesión (la
+        // primera vuelta de fondo la restaura ~30 s después, o el usuario
+        // entra antes desde «Nube y cuenta»). La sync de fondo queda de
+        // respaldo: sin tiempo real la app sigue al día, solo más tarde.
+        nube.iniciarTiempoReal();
       } catch (e) {
         Log.error('App: no se pudo arrancar la sync de fondo', e);
       }

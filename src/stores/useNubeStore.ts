@@ -32,6 +32,7 @@ import {
 } from '../sync/nube';
 import { hayConectividadReal } from '../sync/conectividad';
 import { medirDesfaseReloj, avisoDesfaseReloj } from '../sync/reloj';
+import { TiempoReal, crearTiempoReal, type DepsTiempoReal, type EstadoTiempoReal } from '../sync/tiempoReal';
 import type { ClienteNube, SesionNube } from '../sync/nube';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { recargarTodoStores } from './recarga';
@@ -102,6 +103,25 @@ export const CLAVE_METODO_SESION = 'metodoSesionNube';
  */
 export const VENTANA_SIN_DUPLICAR_VUELTA_MS = 10_000;
 
+/**
+ * Opciones de `iniciarTiempoReal` (Lote A9b). En la app solo se llama
+ * sin opciones (App.vue al arrancar); el resto es solo para tests.
+ */
+export interface OpcionesIniciarTiempoReal {
+  /** Solo tests: cliente de Supabase falso. */
+  clienteSupabase?: SupabaseClient;
+  /** Solo tests: cliente de nube falso para el tirón corto tras cada evento. */
+  cliente?: ClienteNube;
+  /** Solo tests: fábrica del servicio de tiempo real. */
+  crear?: (deps: DepsTiempoReal) => TiempoReal;
+  /** Solo tests: espera máxima a SUBSCRIBED. */
+  tiempoSuscripcionMs?: number;
+  /** Solo tests: ventana del acelerador de eventos. */
+  intervaloAceleradorMs?: number;
+  /** Solo tests: retardo entre reintentos. */
+  retardoReintento?: (intento: number) => number;
+}
+
 export const useNubeStore = defineStore('nube', () => {
   const sesionCorreo = ref<string | null>(null);
   /** La sesión no se pudo comprobar (sin red): no es «sin sesión», se reintenta. */
@@ -125,6 +145,15 @@ export const useNubeStore = defineStore('nube', () => {
   const ventasEnCola = ref(0);
   const ultimoError = ref<string | null>(null);
   const ultimoResumen = ref('');
+  /**
+   * Tiempo real (A9b): estado de la suscripción Realtime y hora ISO del
+   * último evento recibido. Lo lee «La tienda ahora mismo» (y el
+   * Dashboard para el distintivo «En vivo»). 'apagado' = nunca se
+   * habilitó o se cerró sesión; 'sin-sesion' = hay sesión pero sin
+   * tienda resuelta.
+   */
+  const estadoTiempoReal = ref<EstadoTiempoReal>('apagado');
+  const ultimoEventoTiempoReal = ref<string | null>(null);
   /** ¿Ya se avisó del fallo de fondo actual? Se rearma con el próximo éxito. */
   let avisoFondoMostrado = false;
   /**
@@ -273,7 +302,13 @@ export const useNubeStore = defineStore('nube', () => {
       sesionMetodo.value = null;
       void db.config.delete(CLAVE_ELECCION_TIENDA).catch(() => undefined);
       void db.config.delete(CLAVE_METODO_SESION).catch(() => undefined);
+      // Sin sesión no hay suscripción en vivo (A9b).
+      detenerTiempoReal();
     }
+    // Con sesión, la suscripción en vivo arranca sola si el tiempo real
+    // está habilitado (App.vue al arrancar); sin habilitar, no hace nada
+    // (así los tests que llaman a setSesion no abren suscripciones).
+    if (correo) asegurarTiempoReal();
   }
 
   /**
@@ -463,6 +498,20 @@ export const useNubeStore = defineStore('nube', () => {
   /** Cuándo empezó la última vuelta de fondo (anti-duplicado, P1-B). */
   let ultimaVueltaFondoMs = 0;
 
+  // ===== TIEMPO REAL (A9b) =====
+  /**
+   * ¿Se habilitó el tiempo real? Lo pone `iniciarTiempoReal` (App.vue al
+   * arrancar). La suscripción en sí solo arranca cuando hay sesión
+   * (`asegurarTiempoReal`, llamada desde `setSesion`): así ningún test
+   * que llame a `setSesion` abre una suscripción sin querer, y el
+   * arranque no descarga el cliente de Supabase antes de tiempo.
+   */
+  let tiempoRealHabilitado = false;
+  let opcionesTiempoReal: OpcionesIniciarTiempoReal | undefined;
+  let instanciaTiempoReal: TiempoReal | null = null;
+  /** Cliente de nube (falso, solo tests) para el tirón corto tras cada evento. */
+  let clienteTiempoReal: ClienteNube | undefined;
+
   /**
    * Una pasada de fondo: restaura la sesión si hace falta y sincroniza.
    * Devuelve qué pasó: 'ok' (vuelta correcta), 'fallo' (la vuelta falló:
@@ -582,6 +631,74 @@ export const useNubeStore = defineStore('nube', () => {
     verificarConectividadFondo = undefined;
   }
 
+  // ===== TIEMPO REAL (A9b) =====
+
+  /**
+   * Habilita el tiempo real (lo llama App.vue al arrancar, junto a
+   * `iniciarSyncFondo`). La suscripción arranca sola si ya hay sesión;
+   * si no, arranca al entrar (`setSesion` → `asegurarTiempoReal`).
+   * Idempotente: llamarlo dos veces no abre dos suscripciones.
+   */
+  function iniciarTiempoReal(opciones: OpcionesIniciarTiempoReal = {}): void {
+    tiempoRealHabilitado = true;
+    opcionesTiempoReal = opciones;
+    clienteTiempoReal = opciones.cliente;
+    asegurarTiempoReal();
+  }
+
+  /**
+   * Arranca la suscripción si está habilitada, no está ya arrancada y
+   * hay sesión. La llama `setSesion` (toda sesión —correo, Google,
+   * empleado directo o restaurada— pasa por ahí) y `iniciarTiempoReal`.
+   */
+  function asegurarTiempoReal(): void {
+    if (!tiempoRealHabilitado || instanciaTiempoReal || !sesionCorreo.value) return;
+    const opciones = opcionesTiempoReal ?? {};
+    const deps: DepsTiempoReal = {
+      alCambio: () => {
+        void vueltaCortaTiempoReal();
+      },
+      alEstado: (e) => {
+        estadoTiempoReal.value = e;
+      },
+      alEvento: () => {
+        ultimoEventoTiempoReal.value = new Date().toISOString();
+      },
+    };
+    if (opciones.clienteSupabase) deps.obtenerCliente = async () => opciones.clienteSupabase!;
+    if (opciones.tiempoSuscripcionMs !== undefined) deps.tiempoSuscripcionMs = opciones.tiempoSuscripcionMs;
+    if (opciones.intervaloAceleradorMs !== undefined) deps.intervaloAceleradorMs = opciones.intervaloAceleradorMs;
+    if (opciones.retardoReintento) deps.retardoReintento = opciones.retardoReintento;
+    instanciaTiempoReal = (opciones.crear ?? crearTiempoReal)(deps);
+    void instanciaTiempoReal.iniciar();
+  }
+
+  /** Corta la suscripción (al cerrar sesión). No-op si no estaba arrancada. */
+  function detenerTiempoReal(): void {
+    if (instanciaTiempoReal) {
+      void instanciaTiempoReal.detener();
+      instanciaTiempoReal = null;
+    }
+    estadoTiempoReal.value = 'apagado';
+  }
+
+  /** Reintento manual (botón «Reintentar» de «La tienda ahora mismo»). */
+  function reintentarTiempoReal(): void {
+    if (instanciaTiempoReal) void instanciaTiempoReal.reintentar();
+    else asegurarTiempoReal();
+  }
+
+  /**
+   * Tirón corto tras un evento Realtime: baja lo nuevo con el motor
+   * probado y recarga las vistas (igual que una vuelta de fondo, pero
+   * sin tocar el ritmo de 45 s). Respeta la pausa tras restaurar un
+   * respaldo y no se pisa con una vuelta en curso.
+   */
+  async function vueltaCortaTiempoReal(): Promise<void> {
+    if (!sesionCorreo.value || syncPausada.value || sincronizando.value) return;
+    await sincronizarAhora({ origen: 'fondo', cliente: clienteTiempoReal });
+  }
+
   return {
     sesionCorreo,
     sesionPendiente,
@@ -614,5 +731,11 @@ export const useNubeStore = defineStore('nube', () => {
     iniciarSyncFondo,
     detenerSyncFondo,
     vueltaFondo,
+    estadoTiempoReal,
+    ultimoEventoTiempoReal,
+    iniciarTiempoReal,
+    detenerTiempoReal,
+    reintentarTiempoReal,
+    asegurarTiempoReal,
   };
 });
