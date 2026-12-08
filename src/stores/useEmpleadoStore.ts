@@ -22,7 +22,7 @@
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import type { Empleado } from '../types/empleado';
-import { empleadoBloqueado } from '../types/empleado';
+import { credencialCaducada, empleadoBloqueado } from '../types/empleado';
 import { db, seguimiento } from '../db';
 import { P } from '../utils/id';
 import { Log } from '../services/logger';
@@ -35,7 +35,12 @@ import { guardarRegistroRevocacion, ventasPropiasParaAuditoria } from '../servic
  * sola vez por empleado aprobado): el valor es el id del empleado.
  */
 export const CLAVE_RESUBIDA_APROBACION = 'resubidaTrasAprobacion';
-import { correoDeUsuarioEmpleado, normalizarUsuarioEmpleado } from '../services/empleados';
+import {
+  correoDeUsuarioEmpleado,
+  credencialPorCaducar,
+  normalizarUsuarioEmpleado,
+  renovarCredencial,
+} from '../services/empleados';
 import {
   abrirSesionLocal,
   buscarEmpleadoPorUsuario,
@@ -157,6 +162,25 @@ export const useEmpleadoStore = defineStore('empleado', () => {
   }
 
   /**
+   * Renueva la credencial del empleado si le queda poco (≤ 1 día) o ya
+   * caducó (Lote A13): la regla pura `renovarCredencial` existía desde
+   * A4 («lo llama la sincronización en cada sync»), pero nadie la
+   * llamaba — la credencial caducaba a los 7 días aunque el empleado
+   * sincronizara a diario y el login sin internet dejaba de entrar
+   * (`credencial-caducada`). La renovación es una escritura normal de
+   * `empleados` (el `seguimiento` la lleva a `cambios`, así que viaja
+   * al otro teléfono con la próxima sync). Solo escribe cuando toca:
+   * con la credencial sana no se toca nada.
+   */
+  async function renovarCredencialSiToca(empleado: Empleado, ahora: Date = new Date()): Promise<Empleado> {
+    const ahoraMs = ahora.getTime();
+    if (!credencialPorCaducar(empleado, ahoraMs) && !credencialCaducada(empleado, ahoraMs)) return empleado;
+    const renovado = renovarCredencial(empleado, ahora);
+    await db.empleados.put(renovado);
+    return renovado;
+  }
+
+  /**
    * Comprueba si la fila del empleado cambió tras una sincronización
    * (Lote A10): la llaman `useNubeStore` tras cada vuelta de nube y
    * `useRedTiendaStore` al aplicar un delta local. Sin empleado activo
@@ -168,11 +192,15 @@ export const useEmpleadoStore = defineStore('empleado', () => {
    *   «Terminal bloqueado por el jefe») hasta que el jefe lo quite.
    * - Activo y sin bloqueo: actualiza la fila en memoria y quita el
    *   bloqueo si lo había (el jefe lo quitó).
+   * - Credencial por caducar o caducada (Lote A13): se renueva (7 días
+   *   más) y se guarda, así el login sin internet no se queda sin
+   *   entrada a los 7 días aunque el empleado sincronice a diario.
    *
    * El `clienteSupabase` opcional es solo para las pruebas (lo usa el
-   * cierre de sesión de nube de `aplicarRevocacion`).
+   * cierre de sesión de nube de `aplicarRevocacion`); el `ahora`
+   * opcional fija el momento de la renovación (también solo pruebas).
    */
-  async function comprobarEstadoTrasSync(clienteSupabase?: SupabaseClient): Promise<void> {
+  async function comprobarEstadoTrasSync(clienteSupabase?: SupabaseClient, ahora: Date = new Date()): Promise<void> {
     const actual = empleadoActivo.value;
     if (!actual) return;
     const fila = await db.empleados.get(actual.id).catch(() => undefined);
@@ -180,8 +208,8 @@ export const useEmpleadoStore = defineStore('empleado', () => {
       await aplicarRevocacion(clienteSupabase);
       return;
     }
-    empleadoActivo.value = fila;
-    bloqueado.value = empleadoBloqueado(fila);
+    empleadoActivo.value = await renovarCredencialSiToca(fila, ahora);
+    bloqueado.value = empleadoBloqueado(empleadoActivo.value);
   }
 
   /**
@@ -306,7 +334,9 @@ export const useEmpleadoStore = defineStore('empleado', () => {
    * Opciones (solo para las pruebas): `soloLocal` salta el intento de
    * nube (login solo local); `clienteSupabase` es el cliente falso de
    * nube; `sincronizar` sustituye la vuelta de sync que baja el
-   * registro (la vuelta real necesita el motor de sync entero).
+   * registro (la vuelta real necesita el motor de sync entero); `ahora`
+   * fija el momento de la verificación y la renovación (por defecto, el
+   * real).
    */
   async function iniciarSesion(
     usuario: string,
@@ -315,6 +345,7 @@ export const useEmpleadoStore = defineStore('empleado', () => {
       soloLocal?: boolean;
       clienteSupabase?: SupabaseClient;
       sincronizar?: () => Promise<boolean>;
+      ahora?: Date;
     } = {}
   ): Promise<SesionEmpleadoLocal> {
     ocupado.value = true;
@@ -362,7 +393,9 @@ export const useEmpleadoStore = defineStore('empleado', () => {
           // local (puede ir desfasado). La sesión dura el día.
           const sesionNueva = abrirSesionLocal(empleado);
           entradaPorNube.value = true;
-          empleadoActivo.value = empleado;
+          // La nube verificó quién es: si la credencial caducó (el
+          // login offline ya no entraría), se renueva aquí (A13).
+          empleadoActivo.value = await renovarCredencialSiToca(empleado, opciones.ahora ?? new Date());
           sesion.value = sesionNueva;
           bloqueado.value = empleadoBloqueado(empleado);
           revocado.value = false;
@@ -390,13 +423,14 @@ export const useEmpleadoStore = defineStore('empleado', () => {
         error.value = 'Usuario o contraseña incorrectos.';
         throw new Error(error.value);
       }
-      const resultado = await iniciarSesionLocal(empleado, clave);
+      const resultado = await iniciarSesionLocal(empleado, clave, (opciones.ahora ?? new Date()).getTime());
       if (!resultado.ok) {
         error.value = mensajeErrorAcceso(resultado);
         throw new Error(error.value);
       }
       entradaPorNube.value = false;
-      empleadoActivo.value = empleado;
+      // Si a la credencial le queda poco, se renueva al entrar (A13).
+      empleadoActivo.value = await renovarCredencialSiToca(empleado, opciones.ahora ?? new Date());
       sesion.value = resultado.sesion;
       bloqueado.value = empleadoBloqueado(empleado);
       revocado.value = false;

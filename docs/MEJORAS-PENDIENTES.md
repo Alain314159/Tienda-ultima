@@ -2,7 +2,7 @@
 
 > **Lector:** quien mantiene la app o su asistente de IA ·
 > **Tipo:** explicación · **Versión de la app:** la vigente en `package.json` ·
-> **Última revisión:** 2026-12-07 · **Estado:** vigente (roadmap de facto)
+> **Última revisión:** 2026-12-08 (Lote A13: cierre de cuentas; Hito 4 cerrado, 111 hallazgos cerrados, 3b escrita sin aplicar) · **Estado:** vigente (roadmap de facto)
 
 Análisis del código en el commit `763d65e` (2026-11-27), revisando arquitectura,
 rendimiento, UX, seguridad y tests contra el código real. No es una lista de
@@ -70,7 +70,7 @@ hace commit y push al final tras verificar).
 
 - 1.1 PIN con bloqueo (5 fallos → 1 min, duplicando hasta 15 min, persistido) y mínimo 4 dígitos: HECHO.
 - 1.2 Importar respaldo nunca sobrescribe pin/pinActivo; cfg validada campo a campo: HECHO.
-- 1.6 Deep link con state/nonce (TTL 10 min, un solo uso): HECHO (sin verificar en dispositivo real si Supabase preserva el state hasta `tiendapro://auth`).
+- 1.6 Deep link con state/nonce (TTL 10 min, un solo uso): HECHO (sin verificar en dispositivo real si Supabase preserva el state hasta `tiendapro://auth`; verificación en la checklist A13 de `PRUEBAS.md`, pendiente de dos teléfonos reales).
 - 1.7 Sync WiFi con código de emparejamiento de 6 dígitos y handshake con huella SHA-256: HECHO.
 - 1.8 Sync valida contenido remoto con `validarFilaRemota()`; lo inválido va a `descartes` (motivo `remoto-invalido`, no restaurable): HECHO.
 - 1.9 Mínimo 100 000 iteraciones PBKDF2 al importar; 5 intentos de contraseña y espera de 1 min: HECHO.
@@ -164,7 +164,7 @@ hace commit y push al final tras verificar).
 - **2. Límite de intentos en sync WiFi:** el creador (`src/sync/enlace.ts`) tolera `MAX_INTENTOS_AUTH = 3` códigos incorrectos por sesión, con espera creciente antes de responder (1 s, 2 s, 4 s, `ESPERA_BASE_AUTH_MS` duplicando, inyectable en tests con `esperarAuth`); al tercer fallo corta la sesión con `codigo-emparejamiento-bloqueado`. Entre intentos la sesión sigue abierta solo una ventana corta (`VENTANA_REINTENTO_AUTH_MS = 15 s`, limitada además por el `sinActividadMs` de la sesión) por si el otro reintenta con el código correcto en el mismo canal. `SyncWifi.vue` genera un enlace nuevo al bloquearse (que trae un código nuevo; el viejo queda muerto) y avisa; el que se une ve el mensaje de pedir el código nuevo. El código correcto al segundo intento sigue funcionando (flujo feliz intacto). Tests en `tests/wifi-emparejamiento.test.js` (2 nuevos: bloqueo al 3er fallo con demoras 1000/2000/4000, correcto al 2º intento). Detalle: con un código incorrecto el creador tarda hasta 15 s en mostrar el error (el que se une falla al momento con el `auth-no`); es el coste de dejar la ventana de reintento abierta.
 - **3. Validación de coherencia en `validarFilaRemota()` (`src/sync/motor.ts`):** además de los rangos por campo, `datos.id` distinto de `f.id` → inválido; lotes con `cantidadVendida > cantidadInicial` → inválido; ventas con `total`/`ganancia` distintos de la suma de sus ítems no anulados → inválido; compras con `total ≠ cantidad × costo` → inválido; cierres con `gananciaBruta ≠ ventas − cogs`, `ganancia ≠ bruta − gastos − mermas` o `periodoFin < periodoInicio` → inválido; turnos con `diferencia ≠ contado − esperado` o `fechaCierre < fechaApertura` → inválido; distribuciones con `monto ≠ montoTotal × porcentaje / 100` → inválido. Cada check solo corre cuando la fila trae todos los campos que necesita (una fila vieja sin un campo opcional no se rechaza), y la coherencia corre DESPUÉS de los checks por campo para que el motivo sea el básico. Lo inválido sigue yendo a `descartes` con motivo `remoto-invalido`. Tests en `tests/sync-validacion.test.js` (10 nuevos + 1 de integración en `aplicarRemotas`); un fixture de `tests/sync-motor.test.js` (venta sin ítems con total 10) se corrigió a datos coherentes (total 0).
 - **PENDIENTE (punto 3a): los ítems de venta que referencian un producto inexistente NO se rechazan.** Una venta puede llegar ANTES que la fila de su producto (las ventanas bajan en orden de versión, no por dependencias), así que «producto ausente al aplicar» no distingue una fila hostil de una legítima que aún no llegó; rechazarla perdería ventas válidas. Queda documentado en la cabecera de `validarFilaRemota`.
-- **PENDIENTE (punto 3b): el servidor no valida el contenido.** `sync_empujar` (`supabase/migrations/0001_sync_nube.sql`) solo comprueba que vengan tabla, id, dispositivo y marca, y que el lote no pase de 5000 filas; no valida montos, fechas ni coherencia. No se tocó la migración: añadir checks sobre el `datos` JSONB exigiría re-aplicarla en el proyecto de Supabase y un check mal puesto rompería la sync de todos; la validación vive solo en el cliente, que es donde se aplica antes de tocar la BD.
+- **ESCRITA, SIN APLICAR (punto 3b, Lote A12, 2026-12-07): el servidor ya tiene la validación escrita, pero no aplicada.** `supabase/migrations/0005_validacion_servidor.sql` es el espejo en PL/pgSQL de `validarFilaRemota` (montos, fechas, coherencia; 5 min nueva / 24 h reconciliada), llamado por `sync_empujar` por fila; la fila inválida se SALTA (no se aborta el lote) con `raise notice`. La migración NO ESTÁ APLICADA: solo se aplica con autorización explícita de Alain; tras aplicarla, la re-verificación completa contra el proyecto real (aislamiento, revocación, 403, Realtime) se corre con el script real. Hasta que se aplique, la validación vive solo en el cliente, que es donde se aplica antes de tocar la BD.
 - **4. Toast de sync de fondo:** `useNubeStore` avisa UNA vez por racha de fallos (`avisoFondoMostrado`, se rearma con el próximo éxito) y las vueltas tras un fallo se espacian de 45 s a 5 min (`INTERVALO_FONDO_FALLO_MS`), volviendo a 45 s al recuperar. El temporizador pasó de `setInterval` fijo a cadena de `setTimeout` reprogramada tras cada vuelta según su resultado. El indicador no cambia (rojo solo ante error real). Tests en `tests/sync-fondo.test.js` (3 nuevos: toast una vez y rearme, espaciamiento tras fallo, anti-duplicado).
 - **5. Sync inmediata al volver a primer plano:** `App.vue` (`_onVisibility`) llama a `nube.vueltaFondo()` al volver a visible; la vuelta comprueba sesión y conexión, y no duplica la vuelta si acaba de correr (ventana de 10 s, `VENTANA_SIN_DUPLICAR_VUELTA_MS`; la cadena del temporizador usa `forzar: true` para no bloquear sus propios ticks).
 - **6. Restaurar respaldo:** los tres diálogos de restaurar (importar archivo, backup automático, deshacer importación) explican que lo restaurado gana todos los conflictos y que lo que el respaldo no trae se borraría también en la nube y en el otro teléfono. Tras restaurar con éxito, la sync de fondo queda en **pausa** hasta que el usuario la reanude desde «Nube y cuenta» (aviso + botón «Reanudar sincronización»): es la opción más simple y segura — restaurar sin registrar cambios dejaría los datos restaurados sin subir nunca y el otro teléfono los pisaría al sincronizar. El deshacer local (`preImportBackup`) sigue existiendo y restaurarlo también pausa la sync; si la importación falla y se hace rollback, no se pausa nada. La pausa se persiste en `db.config` (`syncPausada`) y sobrevive a reiniciar la app. Tests en `tests/restaurar-respaldo-flujo.test.js` (3 nuevos: pausa tras restaurar + reanudar, sin pausa si falla, pausa tras recargar el store).
@@ -256,17 +256,28 @@ hace commit y push al final tras verificar).
   quedó arreglado y publicado; falta verificarlo en el teléfono real
   del dueño.
 
-**Corrección de los 111 hallazgos de la segunda revisión (2026-12-06/07): EN CURSO.**
+**Hito 4 (cuentas jefe/empleados, lotes A1–A13): CERRADO 2026-12-08.**
+
+- Lotes A1–A12 integrados en main con la CI en verde (A12: migración
+  0005 escrita, SIN aplicar, pendiente de autorización); A13 cierra
+  con la verificación en navegador (jefe + empleado, varias pestañas)
+  y esta pasada final de docs. Queda pendiente la verificación en dos
+  teléfonos reales (checklist A13 en `PRUEBAS.md`): login Google y
+  correo de punta a punta, «Crear mi tienda» / «Unirme a una tienda»,
+  entrada directa del empleado con usuario y contraseña, emparejamiento
+  QR offline, vender offline, sync nube + WiFi, tiempo real en «La
+  tienda ahora mismo», revocación y cola offline. Sin esa prueba no se
+  afirma que el flujo completo funcione en vivo.
+
+**Corrección de los 111 hallazgos de la segunda revisión (2026-12-06/07): COMPLETADO.**
 
 - Plan en `~/workspace/your_files/plan-correccion-111-hallazgos.md`
   (lotes B0–B16, 106 hallazgos; D-E1 TypeScript 7 y D-E2 Capacitor 9
   aparcados, no se hacen).
-- Integrados en main a 2026-12-07: B0, B1 (dependencias), B2, B5, B6,
-  B7, B8, B10, B11, B12, B13, B14 y B15 (13 lotes; último merge
-  `951d38c`, B12). Workflows en verde.
-- Quedan B3 (robustez errores B, 2 hallazgos), B4 (robustez resto,
-  11), B9 (rendimiento errores + problemas, 8) y B16 (código cobertura
-  y mejoras, 9): 30 hallazgos. El coordinador sigue activo.
+- Integrados en main a 2026-12-07: **106/106 (B0–B16)**, último merge
+  `39bf4b6` (B16). Workflows en verde (Tests run 47922653011 y Docs
+  run 47922653086, ambos success). B3 ya estaba integrada mucho antes
+  (`cc2cc1e`).
 
 **Funciones de mercado (2026-12-06/07): HECHO salvo verificación.**
 
@@ -501,7 +512,9 @@ oleada P2-C, autosave y backupAuto cifrados en reposo (1.11)`):** el
   reintento con backoff de la sync). Test que lo cubre en
   `tests/cuenta-correo.test.js`.
 - **Pendiente:** verificar en teléfonos reales el login por correo de
-  punta a punta, junto con el resto del Hito 4 (Lote A13).
+  punta a punta, junto con el resto del Hito 4 (checklist A13 en
+  `PRUEBAS.md`; Lote A13: verificación en navegador hecha, teléfonos
+  reales pendientes).
 
 ---
 
