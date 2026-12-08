@@ -363,4 +363,15 @@ describe('TiempoReal (cableado en useNubeStore)', () => {
     nube.detenerTiempoReal();
     expect(nube.estadoTiempoReal).toBe('apagado');
   });
+
+  it('sin fábrica inyectada importa el módulo real de forma perezosa y llega a en-vivo', async () => {
+    const cliente = clienteFalso();
+    nube.iniciarTiempoReal({ clienteSupabase: cliente });
+    nube.setSesion('jefe@correo.com', 'google');
+    await esperar(100);
+    await flushPromises();
+    expect(cliente.canales).toHaveLength(1);
+    expect(cliente.canales[0].nombre).toBe('tp-tiempo-real');
+    expect(nube.estadoTiempoReal).toBe('en-vivo');
+  });
 });
