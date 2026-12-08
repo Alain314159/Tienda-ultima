@@ -576,6 +576,11 @@
           autocorrect="on"
           autocapitalize="sentences"
         />
+        <label class="fld-label" for="retiro-socio">Socio (opcional)</label>
+        <select id="retiro-socio" v-model="retiroForm.socioId">
+          <option value="">Sin socio (no se atribuye a nadie)</option>
+          <option v-for="s in sociosActivos" :key="s.id" :value="s.id">{{ s.nombre }}</option>
+        </select>
         <div class="grid2">
           <button class="btn bad" @click="registrarRetiro">Retirar</button>
           <button class="btn ghost" @click="ui.retiroAbierto = false">Cancelar</button>
@@ -624,7 +629,7 @@ import { ref, computed, onMounted, nextTick } from 'vue';
 import { useRoute } from 'vue-router';
 import { n, m } from '../utils/numero';
 import { fmt, fmtFH, fmtFecha } from '../utils/formato';
-import { fechaMs, ordenarPorFecha } from '../utils/fecha';
+import { ordenarPorFecha } from '../utils/fecha';
 import { genId } from '../utils/id';
 import { P, clean } from '../utils/persistencia';
 import { db } from '../db';
@@ -637,7 +642,7 @@ import { useCierresStore } from '../stores/useCierresStore';
 import { useVentasStore } from '../stores/useVentasStore';
 import { useTurnosStore } from '../stores/useTurnosStore';
 import { useGastosStore } from '../stores/useGastosStore';
-import { useFiadosStore, saldoPendienteDe } from '../stores/useFiadosStore';
+import { useFiadosStore } from '../stores/useFiadosStore';
 import { recargarStores, recargarStoresRefs } from '../stores/recarga';
 import { errorCargaInicio } from '../stores/cargaInicio';
 import { useHistorial } from '../composables/useHistorial';
@@ -741,19 +746,13 @@ const sociosHayMas = computed(() => pagSocios.hayMas(sociosFiltrados.value));
 const sociosRestantes = computed(() => pagSocios.restantes(sociosFiltrados.value));
 
 // P1 (HITO 3): lo que aún deben los clientes, desglosado de la ganancia
-// disponible. Para períodos cerrados vale el `porCobrar` guardado en el
-// cierre; para el período actual, el total vivo de fiados del período
-// (misma regla que ResumenesView.porCobrarDelPeriodo, en acumulado).
-const porCobrarDisponible = computed(() => {
-  const cerrados = m(cierresStore.cierres.reduce((s, c) => s + n(c.porCobrar ?? 0), 0));
-  const iniMs = fechaMs(configStore.cfg.periodoInicio);
-  const actual = m(
-    fiadosStore.fiadosPendientes
-      .filter((f) => fechaMs(f.fechaVenta) >= iniMs)
-      .reduce((s, f) => s + saldoPendienteDe(f), 0)
-  );
-  return m(cerrados + actual);
-});
+// disponible. FIX-A (R1 E-NUEVO-3): es el total VIVO de fiados
+// pendientes (totalPorCobrar), no la foto guardada en los cierres más
+// los fiados del período actual. La foto quedaba obsoleta: un abono a
+// un fiado de un período cerrado no bajaba la foto del cierre y el «por
+// cobrar» no bajaba nunca. Los fiados saldados ya no son pendientes,
+// así que el total vivo es exactamente lo que deben los clientes hoy.
+const porCobrarDisponible = computed(() => fiadosStore.totalPorCobrar);
 const gananciaCobrada = computed(() => m(Math.max(0, capitalStore.gananciaDisponible - porCobrarDisponible.value)));
 
 function totalAportesSocio(sid: string) {
@@ -761,7 +760,13 @@ function totalAportesSocio(sid: string) {
 }
 
 function totalPorSocio(sid: string) {
-  return m(sociosStore.distribuciones.filter((d) => d.socioId === sid).reduce((s, x) => s + n(x.monto), 0));
+  // FIX-A (R1 P2): lo recibido por un socio son sus distribuciones MÁS
+  // sus retiros individuales con socioId (antes los retiros no se
+  // atribuían a nadie y no aparecían aquí).
+  return m(
+    sociosStore.distribuciones.filter((d) => d.socioId === sid).reduce((s, x) => s + n(x.monto), 0) +
+      capitalStore.totalRetiradoPorSocio(sid)
+  );
 }
 
 // Aportes sin socio (previos al modulo de socios). Los aportes
@@ -944,7 +949,7 @@ function repartirGanancia() {
 // ===== RETIRO / APORTE (formularios locales a la vista, C-P6 lote r15:
 // antes vivían en useCapitalStore y los tests de stores arrastraban
 // estado de UI; el store ahora recibe los valores como parámetros) =====
-const retiroForm = ref({ monto: '', concepto: '', tipo: 'ganancia' });
+const retiroForm = ref({ monto: '', concepto: '', tipo: 'ganancia', socioId: '' });
 const aporteForm = ref({ monto: '', nota: '', socioId: '' });
 
 function registrarRetiro() {
@@ -952,8 +957,8 @@ function registrarRetiro() {
   // pedía y el retiro no — inconsistencia)
   ui.pedirPin(async () => {
     try {
-      await capitalStore.registrarRetiro({ ...retiroForm.value });
-      retiroForm.value = { monto: '', concepto: '', tipo: 'ganancia' };
+      await capitalStore.registrarRetiro({ ...retiroForm.value, socioId: retiroForm.value.socioId || null });
+      retiroForm.value = { monto: '', concepto: '', tipo: 'ganancia', socioId: '' };
       ui.retiroAbierto = false;
       toastMsg('Retiro registrado');
     } catch (e) {

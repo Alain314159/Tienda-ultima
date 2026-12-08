@@ -273,7 +273,13 @@ describe('PIN: anular compra', () => {
     aceptarPin(PIN);
     await flushPromises();
 
+    // FIX-A (R1 P-NUEVO): tras el PIN se pide el motivo antes de confirmar
     const ui = useUIStore();
+    expect(ui.prompt.activo).toBe(true);
+    expect(ui.prompt.titulo).toBe('Motivo de la anulación');
+    aceptarPin('error de registro');
+    await flushPromises();
+
     expect(ui.confirm.activo).toBe(true);
     expect(ui.confirm.titulo).toBe('Anular compra');
     ui.okConfirm();
@@ -281,6 +287,7 @@ describe('PIN: anular compra', () => {
     // P6: la compra queda en el historial como anulada, el lote se revierte
     expect(await db.compras.count()).toBe(1);
     expect((await db.compras.get('c1')).anulada).toBe(true);
+    expect((await db.compras.get('c1')).motivoAnulacion).toBe('error de registro');
     expect(await db.lotes.count()).toBe(0);
     w.unmount();
   });

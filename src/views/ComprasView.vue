@@ -158,7 +158,10 @@
         >
           <div class="info">
             <div class="nm"><icon name="bag" :size="14"></icon> {{ c.productoNombre }}</div>
-            <div class="det">{{ fmtFH(c.fecha) }} · {{ fmtCant(c.cantidad) }} × {{ fmt(c.costo) }}</div>
+            <div class="det">
+              {{ fmtFH(c.fecha) }} · {{ fmtCant(c.cantidad) }} × {{ fmt(c.costo)
+              }}<span v-if="c.anulada && c.motivoAnulacion"> · Motivo: {{ c.motivoAnulacion }}</span>
+            </div>
           </div>
           <div class="act-btns">
             <b class="neg">{{ fmt(c.total) }}</b>
@@ -228,7 +231,10 @@
           >
             <div class="info">
               <div class="nm"><icon name="bag" :size="14"></icon> {{ c.productoNombre }}</div>
-              <div class="det">{{ fmtFH(c.fecha) }} · {{ fmtCant(c.cantidad) }} × {{ fmt(c.costo) }}</div>
+              <div class="det">
+                {{ fmtFH(c.fecha) }} · {{ fmtCant(c.cantidad) }} × {{ fmt(c.costo)
+                }}<span v-if="c.anulada && c.motivoAnulacion"> · Motivo: {{ c.motivoAnulacion }}</span>
+              </div>
             </div>
             <b class="neg">{{ fmt(c.total) }}</b>
           </div>
@@ -253,6 +259,7 @@ import { P } from '../utils/persistencia';
 import { db } from '../db';
 import type { Producto } from '../types';
 import { useComprasStore } from '../stores/useComprasStore';
+import { MOTIVOS_ANULACION } from '../stores/useVentasStore';
 import { compraSchema, validar } from '../schemas/index';
 import { useLotesStore } from '../stores/useLotesStore';
 import { useProductosStore } from '../stores/useProductosStore';
@@ -437,19 +444,43 @@ function anularCompra(id: string) {
   // anulada, su lote se revierte y su asiento se regenera — igual que
   // anularVenta. Ya NO se borra en duro. Con PIN como el resto de
   // anulaciones (antes el borrado en duro también lo pedía).
+  // FIX-A (R1 P-NUEVO): el MOTIVO es obligatorio, igual que al anular
+  // una venta: se pide en una línea y se guarda en la compra.
   ui.pedirPin(() => {
-    ui.confirmar({
-      titulo: 'Anular compra',
-      msg: '¿Anular la compra de ' + (c?.productoNombre || '') + '? Se revierte el lote y el asiento.',
-      onOk: async () => {
-        try {
-          await comprasStore.anularCompra(id);
-          toastMsg('Compra anulada');
-        } catch (e) {
-          toastMsg(e instanceof Error ? e.message : String(e), TOAST.BAD);
+    void (async () => {
+      let motivo: string | null = null;
+      while (motivo === null) {
+        const r = await ui.preguntar({
+          titulo: 'Motivo de la anulación',
+          msg: '¿Por qué se anula esta compra? El motivo queda guardado en el historial. Toca un motivo o escribe otro.',
+          placeholder: 'Ej. error de registro',
+          opciones: [...MOTIVOS_ANULACION],
+        });
+        if (r === null) return;
+        if (r.trim()) {
+          motivo = r.trim();
+        } else {
+          toastMsg('El motivo es obligatorio para anular la compra', TOAST.BAD);
         }
-      },
-    });
+      }
+      ui.confirmar({
+        titulo: 'Anular compra',
+        msg:
+          '¿Anular la compra de ' +
+          (c?.productoNombre || '') +
+          '? Motivo: «' +
+          motivo +
+          '». Se revierte el lote y el asiento.',
+        onOk: async () => {
+          try {
+            await comprasStore.anularCompra(id, motivo);
+            toastMsg('Compra anulada');
+          } catch (e) {
+            toastMsg(e instanceof Error ? e.message : String(e), TOAST.BAD);
+          }
+        },
+      });
+    })();
   });
 }
 

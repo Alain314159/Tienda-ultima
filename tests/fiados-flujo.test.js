@@ -358,7 +358,7 @@ describe('anulación de ventas fiadas', () => {
     const venta = (await db.ventas.toArray())[0];
     expect(venta.total).toBe(25);
 
-    await ventas.anularProductoEnVenta(venta.id, 0);
+    await ventas.anularProductoEnVenta(venta.id, 0, 'producto dañado');
     const fiado = (await db.fiados.toArray())[0];
     expect(fiado.total).toBe(10);
     expect(fiado.saldoPendiente).toBe(10);

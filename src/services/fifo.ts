@@ -17,6 +17,33 @@ export interface ResultadoFIFO {
 }
 
 /**
+ * Orden FIFO entre dos lotes (FIX-A, R1 P9): fecha, desempate por
+ * SECUENCIA DE CREACIÓN, no por id.
+ *
+ * Antes el desempate era el id y `genId` lleva un sufijo aleatorio: dos
+ * lotes con la misma fecha (dos compras del mismo día) se consumían en
+ * un orden arbitrario — no en el orden en que se compraron — y dos
+ * teléfonos podían calcular COGS distintos para la misma venta.
+ *
+ * La secuencia de creación es la compra que creó el lote: `compraId`
+ * es un genId (timestamp de creación en base36 + sufijo) y cada compra
+ * crea un solo lote por producto, así que ordena las compras por
+ * creación. Los sobrantes traen compraId 'aj-<idAjuste>' (también
+ * genId) y los lotes sin compraId (importados viejos) caen al id como
+ * último desempate: determinista en todos los casos.
+ */
+export function compararLotesFIFO(a: Lote, b: Lote): number {
+  const fa = fechaMs(a.fecha);
+  const fb = fechaMs(b.fecha);
+  if (fa !== fb) return fa - fb;
+  const ca = a.compraId ?? '';
+  const cb = b.compraId ?? '';
+  if (ca !== cb) return ca < cb ? -1 : 1;
+  if (a.id === b.id) return 0;
+  return a.id < b.id ? -1 : 1;
+}
+
+/**
  * Calcula el costo FIFO para una cantidad de producto.
  */
 export function calcFIFO(productoId: string, cantidad: number, lotes: Lote[]): ResultadoFIFO {
@@ -36,7 +63,7 @@ export function calcFIFO(productoId: string, cantidad: number, lotes: Lote[]): R
     lotes.filter((l) => l.productoId === productoId && n(l.cantidadInicial) - n(l.cantidadVendida) > 0),
     (l) => l.fecha,
     false,
-    (a, b) => (a.id < b.id ? -1 : 1)
+    compararLotesFIFO
   );
 
   if (lotesDisponibles.length === 0) {
@@ -130,7 +157,16 @@ export async function aplicarLotesEnBD(usos: LoteUsado[], signo: 1 | -1): Promis
   const cambios: Lote[] = [];
   for (let i = 0; i < ids.length; i++) {
     const l = actuales[i];
-    if (!l) continue; // lote borrado: nada que tocar (defensa contra datos huérfanos)
+    // FIX-A (R1 P7): un lote borrado ya no se ignora en silencio: si la
+    // venta consumía un lote que otra pestaña borró entre el cálculo
+    // FIFO y la transacción, lanzar hace REVERTIR la operación entera
+    // (la transacción que llama aborta) en vez de vender stock que ya
+    // no existe y dejar el COGS sin su lote.
+    if (!l) {
+      throw new Error(
+        'El lote cambió mientras se procesaba la operación (un lote usado por esta venta ya no existe). Revisa la existencia e inténtalo de nuevo.'
+      );
+    }
     let nueva = q(n(l.cantidadVendida) + delta[ids[i]]);
     if (signo > 0 && nueva > n(l.cantidadInicial) + 1e-9) {
       throw new Error(
@@ -252,14 +288,10 @@ export function rejugarStock(ventas: Venta[], lotes: Lote[], ajustes: Ajuste[] =
     lista.push(l);
     lotesPorProducto.set(l.productoId, lista);
   }
-  // Mismo orden que calcFIFO: por fecha, desempate por id.
+  // Mismo orden que calcFIFO: por fecha, desempate por secuencia de
+  // creación (compararLotesFIFO, FIX-A R1 P9).
   for (const lista of lotesPorProducto.values()) {
-    lista.sort((a, b) => {
-      const fa = fechaMs(a.fecha);
-      const fb = fechaMs(b.fecha);
-      if (fa !== fb) return fa - fb;
-      return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
-    });
+    lista.sort(compararLotesFIFO);
   }
 
   for (const v of ordenadas) {

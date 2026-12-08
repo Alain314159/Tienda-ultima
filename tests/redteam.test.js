@@ -213,8 +213,8 @@ describe('red-team: anulaciones idempotentes ante doble-tap', () => {
     await ventas.cargarVentas();
     await lotes.cargarLotes();
 
-    const p1 = ventas.anularProductoEnVenta('v1', 0);
-    const p2 = ventas.anularProductoEnVenta('v1', 0);
+    const p1 = ventas.anularProductoEnVenta('v1', 0, 'producto dañado');
+    const p2 = ventas.anularProductoEnVenta('v1', 0, 'producto dañado');
     await Promise.allSettled([p1, p2]);
     await ventas.cargarVentas();
     await lotes.cargarLotes();

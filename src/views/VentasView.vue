@@ -421,7 +421,10 @@
                   border-bottom: 1px solid rgb(0 0 0 / 10%);
                 "
               >
-                <span>{{ it.nombre }} × {{ fmtCant(it.cantidad) }}</span>
+                <span
+                  >{{ it.nombre }} × {{ fmtCant(it.cantidad)
+                  }}<span v-if="it.anulado && it.motivoAnulacion"> · Motivo: {{ it.motivoAnulacion }}</span></span
+                >
                 <div style="display: flex; gap: 0.4rem; align-items: center">
                   <span>{{ fmt(it.precio * it.cantidad) }}</span>
                   <button
@@ -525,7 +528,10 @@
                     border-bottom: 1px solid rgb(0 0 0 / 10%);
                   "
                 >
-                  <span>{{ it.nombre }} × {{ fmtCant(it.cantidad) }}</span>
+                  <span
+                    >{{ it.nombre }} × {{ fmtCant(it.cantidad)
+                    }}<span v-if="it.anulado && it.motivoAnulacion"> · Motivo: {{ it.motivoAnulacion }}</span></span
+                  >
                   <div style="display: flex; gap: 0.4rem; align-items: center">
                     <span>{{ fmt(it.precio * it.cantidad) }}</span>
                     <button
@@ -1150,18 +1156,38 @@ function anularProductoEnVenta(ventaId: string, itemIndex: number) {
   const item = itemsVenta(v)[itemIndex];
   if (!item) return;
   ui.pedirPin(() => {
-    ui.confirmar({
-      titulo: 'Anular producto',
-      msg: `¿Anular "${item.nombre}" (${fmtCant(item.cantidad)} × ${fmt(item.precio)}) de esta venta? Se restaura el stock y se ajusta el total.`,
-      onOk: async () => {
-        try {
-          await ventasStore.anularProductoEnVenta(ventaId, itemIndex);
-          toastMsg('Producto anulado');
-        } catch (e) {
-          toastMsg(mensajeErrorClaro(e), TOAST.BAD);
+    void (async () => {
+      // FIX-A (R1 P-NUEVO): el MOTIVO es obligatorio también al anular
+      // un ítem, igual que al anular la venta completa: se pide en una
+      // línea y se guarda en el ítem; sin motivo no se anula.
+      let motivo: string | null = null;
+      while (motivo === null) {
+        const r = await ui.preguntar({
+          titulo: 'Motivo de la anulación',
+          msg: '¿Por qué se anula este producto? El motivo queda guardado en la venta y en el reporte de anulaciones. Toca un motivo o escribe otro.',
+          placeholder: 'Ej. producto dañado',
+          opciones: [...MOTIVOS_ANULACION],
+        });
+        if (r === null) return;
+        if (r.trim()) {
+          motivo = r.trim();
+        } else {
+          toastMsg('El motivo es obligatorio para anular el producto', TOAST.BAD);
         }
-      },
-    });
+      }
+      ui.confirmar({
+        titulo: 'Anular producto',
+        msg: `¿Anular "${item.nombre}" (${fmtCant(item.cantidad)} × ${fmt(item.precio)}) de esta venta? Motivo: «${motivo}». Se restaura el stock y se ajusta el total.`,
+        onOk: async () => {
+          try {
+            await ventasStore.anularProductoEnVenta(ventaId, itemIndex, motivo);
+            toastMsg('Producto anulado');
+          } catch (e) {
+            toastMsg(mensajeErrorClaro(e), TOAST.BAD);
+          }
+        },
+      });
+    })();
   });
 }
 

@@ -84,10 +84,15 @@ export const useComprasStore = defineStore('compras', () => {
    * El lote solo revierte entero: si ya tiene ventas registradas la
    * compra no se puede anular —el stock vendido no se puede
    * "descomprar"— igual que editar/eliminar la bloqueaban antes.
+   * FIX-A (R1 P-NUEVO): el motivo es OBLIGATORIO, igual que en
+   * anularVenta: queda guardado en la compra (motivoAnulacion).
    */
-  async function anularCompra(id: string) {
+  async function anularCompra(id: string, motivo?: string) {
     const c = compras.value.find((x) => x.id === id);
     if (!c || c.anulada) return;
+    const motivoLimpio = (motivo || '').trim();
+    if (!motivoLimpio) throw new Error('Escribe el motivo de la anulación');
+    if (motivoLimpio.length > 200) throw new Error('El motivo es demasiado largo (máx. 200 caracteres)');
     // E3 (lote C2): una compra de un período cerrado no se puede anular:
     // el guard va ANTES del flag optimista para no dejar la UI marcada.
     assertFechaEnPeriodoActual(c.fecha, configStore.periodoInicio);
@@ -96,6 +101,7 @@ export const useComprasStore = defineStore('compras', () => {
     // segunda llamada salga por el check de arriba. Si la transacción
     // falla, el catch recarga desde la BD y el flag optimista se revierte.
     c.anulada = true;
+    c.motivoAnulacion = motivoLimpio;
 
     try {
       await db.transaction('rw', db.compras, db.lotes, db.cambios, async () => {
@@ -109,7 +115,12 @@ export const useComprasStore = defineStore('compras', () => {
         assertFechaEnPeriodoActual(cDB.fecha, configStore.periodoInicio);
         const l = await db.lotes.where('compraId').equals(id).first();
         if (l && n(l.cantidadVendida) > 0) throw new Error('No se puede anular: el lote ya tiene ventas registradas');
-        await P(db.compras, { ...cDB, anulada: true, fechaAnulacion: new Date().toISOString() });
+        await P(db.compras, {
+          ...cDB,
+          anulada: true,
+          fechaAnulacion: new Date().toISOString(),
+          motivoAnulacion: motivoLimpio,
+        });
         // La lápida del borrado nace en la misma transacción que el
         // borrado (P1-1): sin `cambios` en el alcance, el otro teléfono
         // nunca se enteraría y el lote resucitaría al sincronizar.

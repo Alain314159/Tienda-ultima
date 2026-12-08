@@ -99,6 +99,12 @@ export interface ItemVenta {
   ganancia: number;
   lotesUsados?: LoteUsado[];
   anulado?: boolean;
+  /**
+   * Motivo de la anulación parcial (FIX-A, R1 P-NUEVO): obligatorio al
+   * anular el ítem; queda guardado aquí y alimenta el reporte de
+   * anulaciones como «anulación parcial». Sin motivo no se anula nada.
+   */
+  motivoAnulacion?: string;
   /** Venta rápida (#9): línea sin producto en el catálogo. */
   ventaRapida?: boolean;
 }
@@ -259,6 +265,16 @@ export interface Venta {
   /** Fecha ISO en que el jefe resolvió el conflicto (lote A8). */
   fechaResolucionConflicto?: string;
   /**
+   * Id del cierre que ya contó esta venta tardía (FIX-A, R2 E1): una
+   * venta tardía se cuenta UNA sola vez. Sin esta marca, el cierre
+   * limpiaba solo `estadoConflicto` y la venta se volvía a contar en
+   * todos los cierres siguientes (el resolutor la volvía a marcar
+   * 'fuera-periodo' porque su fecha sigue siendo anterior al período
+   * actual). Con la marca, `esVentaTardiaSinContar` es false para
+   * siempre y el resolutor ya no la vuelve a marcar.
+   */
+  tardiaContadaEnCierre?: string | null;
+  /**
    * La venta se cobró con un precio anterior al cambio de catálogo: el
    * precio del carrito quedó congelado al entrar el producto (lote A8,
    * diseño §4.2). Solo informativo para el jefe.
@@ -297,6 +313,13 @@ export interface ReporteAnulaciones {
   cantidad: number;
   total: number;
   porMotivo: AnulacionesPorMotivo[];
+  /**
+   * Anulaciones PARCIALES (FIX-A, R1 P-NUEVO): ítems anulados en ventas
+   * que siguen vigentes. Mismo desglose por motivo; el valor es
+   * precio × cantidad del ítem. Sin esto, una anulación parcial no
+   * dejaba rastro en ningún reporte.
+   */
+  parciales: { cantidad: number; total: number; porMotivo: AnulacionesPorMotivo[] };
 }
 
 export interface Compra {
@@ -311,6 +334,11 @@ export interface Compra {
   unidad?: string;
   anulada?: boolean;
   fechaAnulacion?: string;
+  /**
+   * Motivo de la anulación (FIX-A, R1 P-NUEVO): obligatorio al anular
+   * la compra, igual que en las ventas (motivoAnulacion de Venta).
+   */
+  motivoAnulacion?: string;
 }
 
 /**
@@ -608,6 +636,9 @@ export interface Retiro {
   monto: number;
   concepto: string;
   tipoRetiro?: string;
+  /** Socio al que se atribuye el retiro (FIX-A, R1 P2): opcional; sin
+   * socio el retiro no se atribuye a nadie (como antes). */
+  socioId?: string | null;
   socios?: { socioId: string; nombre: string; monto: number }[];
 }
 
@@ -797,6 +828,13 @@ export interface ResultadoCuadre {
   bruta: number;
   mermas: number;
   gastos: number;
+  /** Sobrantes de inventario valorados del período (FIX-A, R1
+   * E-NUEVO-2): entran en la neta, como en gananciaNetaPeriodo. */
+  sobrantes: number;
+  /** Ajustes de arqueo del período (FIX-A, R1 E-NUEVO-2): sobrante de
+   * caja (+) o faltante (−); entran en la neta, como en
+   * gananciaNetaPeriodo. */
+  ajustesArqueo: number;
   neta: number;
   numVentas: number;
   margenB: string;

@@ -17,7 +17,10 @@ import { TABLAS_SINCRONIZABLES } from '../src/sync/tipos';
 
 const HACE = (dias) => new Date(Date.now() - dias * 86400000).toISOString();
 
-/** Libro mínimo con un solo gasto pagado por fuera de la caja. */
+/** Libro mínimo con un solo gasto pagado por fuera de la caja.
+ * FIX-A (R1 E7): el método es 'efectivo' pagado del bolsillo del
+ * dueño: un gasto por transferencia acredita Banco (cuenta de la
+ * tienda), no «Pagos fuera de caja». */
 function libroConGastoFueraCaja(montoGasto) {
   return {
     capitalInicial: 100,
@@ -30,7 +33,7 @@ function libroConGastoFueraCaja(montoGasto) {
         categoria: 'Internet',
         concepto: 'Pagado por fuera',
         monto: montoGasto,
-        metodoPago: 'transferencia',
+        metodoPago: 'efectivo',
         saleDeCaja: false,
       },
     ],
@@ -115,7 +118,9 @@ describe('P13: regeneración persistida', () => {
       categoria: 'Internet',
       concepto: 'Pagado por fuera',
       monto: 20,
-      metodoPago: 'transferencia',
+      // FIX-A (R1 E7): 'efectivo' del bolsillo del dueño = fuera de caja;
+      // por transferencia acreditaría Banco (cuenta de la tienda).
+      metodoPago: 'efectivo',
       saleDeCaja: false,
     });
 

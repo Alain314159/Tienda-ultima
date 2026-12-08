@@ -47,15 +47,22 @@ export function sumaDebe(asientos: Asiento[]): number {
 
 /** Balance general (estado de situación) derivado de la balanza.
  *  Identidad contable: Σ saldos deudores = Σ saldos acreedores, luego
- *  Activo (Caja + Inventario + Cuentas por cobrar) = Pasivo (Pagos fuera
- *  de caja: lo que la tienda debe a quien pagó un gasto por fuera) +
- *  Patrimonio (Capital + Resultado integral − Retiros de ganancia). El
- *  resultado integral añade al P&L clásico los sobrantes de inventario y
- *  los ajustes de arqueo (sus cuentas de contrapartida). Sin Por cobrar en
- *  el activo, una venta fiada rompía la identidad: el ingreso subía el
- *  patrimonio sin subir el activo. */
+ *  Activo (Caja + Banco + Tarjeta + Inventario + Cuentas por cobrar) =
+ *  Pasivo (Pagos fuera de caja: lo que la tienda debe a quien pagó un
+ *  gasto por fuera) + Patrimonio (Capital + Resultado integral −
+ *  Retiros de ganancia). El resultado integral añade al P&L clásico los
+ *  sobrantes de inventario y los ajustes de arqueo (sus cuentas de
+ *  contrapartida). Sin Por cobrar en el activo, una venta fiada rompía
+ *  la identidad: el ingreso subía el patrimonio sin subir el activo.
+ *  FIX-A (R1 E1): Banco y Tarjeta TAMBIÉN son activo — las ventas por
+ *  transferencia/tarjeta debitan esas cuentas (cuentaDebeVenta) y sin
+ *  ellas el BG no cuadraba nunca con ese método de pago. */
 export interface BalanceGeneral {
   caja: number;
+  /** Dinero cobrado por transferencia (saldo deudor de Banco). */
+  banco: number;
+  /** Dinero cobrado con tarjeta (saldo deudor de Tarjeta). */
+  tarjeta: number;
   inventario: number;
   /** Lo que deben los clientes por ventas fiadas (saldo deudor de Por cobrar). */
   porCobrar: number;
@@ -84,6 +91,8 @@ export function balanceGeneral(asientos: Asiento[]): BalanceGeneral {
   const s = (c: string) => saldos.get(c) || 0;
 
   const caja = s(CUENTAS.CAJA);
+  const banco = s(CUENTAS.BANCO);
+  const tarjeta = s(CUENTAS.TARJETA);
   const inventario = s(CUENTAS.INVENTARIO);
   const porCobrar = s(CUENTAS.POR_COBRAR);
   const capital = -s(CUENTAS.CAPITAL);
@@ -101,11 +110,13 @@ export function balanceGeneral(asientos: Asiento[]): BalanceGeneral {
   // El `|| 0` convierte el -0 (sin gastos fuera de caja) en 0.
   const fueraCaja = -s(CUENTAS.FUERA_CAJA) || 0;
 
-  const totalActivo = m(caja + inventario + porCobrar);
+  const totalActivo = m(caja + banco + tarjeta + inventario + porCobrar);
   const totalPasivo = fueraCaja;
   const totalPatrimonio = m(capital + resultado - retirosGanancia);
   return {
     caja,
+    banco,
+    tarjeta,
     inventario,
     porCobrar,
     totalActivo,

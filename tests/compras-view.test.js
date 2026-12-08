@@ -342,6 +342,13 @@ describe('ComprasView: editar y eliminar', () => {
     const w = await montar();
     await w.find('button[aria-label="Anular"]').trigger('click');
     await flushPromises();
+    // FIX-A (R1 P-NUEVO): anular una compra también pide el motivo antes de la confirmación.
+    const ui = useUIStore();
+    expect(ui.prompt.activo).toBe(true);
+    expect(ui.prompt.titulo).toBe('Motivo de la anulación');
+    ui.prompt.value = 'error de registro';
+    ui.okPrompt();
+    await flushPromises();
     expect(useUIStore().confirm.titulo).toBe('Anular compra');
     useUIStore().okConfirm();
     await esperar(() => useComprasStore().compras[0]?.anulada === true);
@@ -349,6 +356,7 @@ describe('ComprasView: editar y eliminar', () => {
     // P6: la compra NO se borra — queda en el historial como anulada
     expect(await db.compras.count()).toBe(1);
     expect((await db.compras.get('c1')).anulada).toBe(true);
+    expect((await db.compras.get('c1')).motivoAnulacion).toBe('error de registro');
     expect((await db.compras.get('c1')).fechaAnulacion).toBeTruthy();
     expect(await db.lotes.count()).toBe(0);
     expect(useLotesStore().stock('p1')).toBe(0);

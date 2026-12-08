@@ -165,7 +165,7 @@ describe('anularProductoEnVenta: camino feliz', () => {
     const ventas = useVentasStore();
     const lotes = useLotesStore();
 
-    await ventas.anularProductoEnVenta('v1', 1);
+    await ventas.anularProductoEnVenta('v1', 1, 'producto dañado');
 
     const v = await db.ventas.get('v1');
     expect(v.anulada).toBe(false); // la venta sigue vigente

@@ -308,12 +308,42 @@ export const useVentasStore = defineStore('ventas', () => {
       acc.total = m(acc.total + n(v.total));
       porMotivo.set(motivo, acc);
     }
+    // FIX-A (R1 P-NUEVO): las anulaciones PARCIALES (ítem anulado en una
+    // venta viva) también se reportan, con su motivo y el valor del
+    // ítem (precio × cantidad). El ítem no guarda fecha de anulación,
+    // así que el rango se filtra por la fecha de la venta.
+    const porMotivoParcial = new Map<string, { cantidad: number; total: number }>();
+    let totalParcial = 0;
+    let cantidadParcial = 0;
+    for (const v of ventas.value) {
+      if (v.anulada) continue;
+      const f = fechaLocal(v.fecha);
+      if ((desde && f < desde) || (hasta && f > hasta)) continue;
+      for (const it of itemsVenta(v)) {
+        if (!it.anulado) continue;
+        const valor = m(n(it.precio) * n(it.cantidad));
+        totalParcial = m(totalParcial + valor);
+        cantidadParcial += 1;
+        const motivo = (it.motivoAnulacion || '').trim() || 'Sin motivo';
+        const acc = porMotivoParcial.get(motivo) || { cantidad: 0, total: 0 };
+        acc.cantidad += 1;
+        acc.total = m(acc.total + valor);
+        porMotivoParcial.set(motivo, acc);
+      }
+    }
+    const ordenar = (map: Map<string, { cantidad: number; total: number }>) =>
+      [...map.entries()]
+        .map(([motivo, acc]) => ({ motivo, cantidad: acc.cantidad, total: acc.total }))
+        .sort((a, b) => b.cantidad - a.cantidad || b.total - a.total);
     return {
       cantidad: anuladas.length,
       total: m(total),
-      porMotivo: [...porMotivo.entries()]
-        .map(([motivo, acc]) => ({ motivo, cantidad: acc.cantidad, total: acc.total }))
-        .sort((a, b) => b.cantidad - a.cantidad || b.total - a.total),
+      porMotivo: ordenar(porMotivo),
+      parciales: {
+        cantidad: cantidadParcial,
+        total: m(totalParcial),
+        porMotivo: ordenar(porMotivoParcial),
+      },
     };
   }
 
@@ -646,13 +676,20 @@ export const useVentasStore = defineStore('ventas', () => {
   }
 
   /**
-   * Anula un producto individual en una venta
+   * Anula un producto individual en una venta. El motivo es OBLIGATORIO
+   * (FIX-A, R1 P-NUEVO), igual que en anularVenta: queda guardado en el
+   * ítem (motivoAnulacion) y la anulación parcial entra al reporte de
+   * anulaciones (reporteAnulaciones, bloque «parciales»). Sin motivo
+   * no se anula nada.
    */
-  async function anularProductoEnVenta(ventaId: string, itemIndex: number) {
+  async function anularProductoEnVenta(ventaId: string, itemIndex: number, motivo?: string) {
     const configStore = useConfigStore();
     const lotesStore = useLotesStore();
     const v = ventas.value.find((x) => x.id === ventaId);
     if (!v || v.anulada) return;
+    const motivoLimpio = (motivo || '').trim();
+    if (!motivoLimpio) throw new Error('Escribe el motivo de la anulación');
+    if (motivoLimpio.length > 200) throw new Error('El motivo es demasiado largo (máx. 200 caracteres)');
     const item = itemsVenta(v)[itemIndex];
     if (!item) return;
     // E3 (lote C2): ídem anularVenta — el guard va antes del flag optimista.
@@ -661,6 +698,7 @@ export const useVentasStore = defineStore('ventas', () => {
     // restaban cantidadVendida DOS veces → stock fantasma
     if (item.anulado) return;
     item.anulado = true;
+    item.motivoAnulacion = motivoLimpio;
 
     try {
       await db.transaction('rw', db.ventas, db.lotes, db.fiados, db.cambios, async () => {
@@ -675,7 +713,9 @@ export const useVentasStore = defineStore('ventas', () => {
         if (!itemDB) throw new Error('El ítem ya no existe en la venta');
         if (itemDB.anulado) throw new Error('El ítem ya está anulado');
 
-        const itemsActualizados = itemsVenta(vDB).map((it, idx) => (idx === itemIndex ? { ...it, anulado: true } : it));
+        const itemsActualizados = itemsVenta(vDB).map((it, idx) =>
+          idx === itemIndex ? { ...it, anulado: true, motivoAnulacion: motivoLimpio } : it
+        );
 
         const nuevoTotal = itemsActualizados.reduce((s, it) => s + (it.anulado ? 0 : n(it.precio) * n(it.cantidad)), 0);
         const nuevaGanancia = itemsActualizados.reduce((s, it) => s + (it.anulado ? 0 : n(it.ganancia)), 0);

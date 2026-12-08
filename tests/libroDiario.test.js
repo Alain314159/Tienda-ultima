@@ -151,10 +151,10 @@ describe('generarAsientos (puro)', () => {
     expect(costo.cuentaHaber).toBe(CUENTAS.INVENTARIO);
   });
 
-  it('el gasto fuera de caja NO descuenta la cuenta Caja', () => {
+  it('el gasto por transferencia NO descuenta la caja: acredita Banco (FIX-A, R1 E7)', () => {
     const asientos = generarAsientos(datosCoherentes());
     const fuera = asientos.find((a) => a.id === 'gasto:g_2');
-    expect(fuera.cuentaHaber).toBe(CUENTAS.FUERA_CAJA);
+    expect(fuera.cuentaHaber).toBe(CUENTAS.BANCO);
     const enCaja = asientos.find((a) => a.id === 'gasto:g_1');
     expect(enCaja.cuentaHaber).toBe(CUENTAS.CAJA);
   });
@@ -277,14 +277,20 @@ describe('M9 (HITO 2): fiados con abonos y sobrantes con lote aj-', () => {
     expect(ventaFiada.cuentaHaber).toBe(CUENTAS.INGRESOS);
   });
 
-  it('sin tarjeta ni banco: ningún asiento usa esas cuentas (todo es efectivo o fiado)', () => {
+  it('sin tarjeta ni banco en las VENTAS: ningún asiento de venta usa esas cuentas (FIX-A R1 E7: el gasto por transferencia SÍ acredita Banco)', () => {
     const asientos = generarAsientos(datosConFiadosYSobrante());
     for (const a of asientos) {
-      expect(a.cuentaDebe).not.toBe(CUENTAS.BANCO);
-      expect(a.cuentaDebe).not.toBe(CUENTAS.TARJETA);
-      expect(a.cuentaHaber).not.toBe(CUENTAS.BANCO);
-      expect(a.cuentaHaber).not.toBe(CUENTAS.TARJETA);
+      if (a.refTipo === 'venta') {
+        expect(a.cuentaDebe).not.toBe(CUENTAS.BANCO);
+        expect(a.cuentaDebe).not.toBe(CUENTAS.TARJETA);
+        expect(a.cuentaHaber).not.toBe(CUENTAS.BANCO);
+        expect(a.cuentaHaber).not.toBe(CUENTAS.TARJETA);
+      }
     }
+    // El único uso de Banco es el gasto por transferencia (g_2, $5)
+    const usosBanco = asientos.filter((a) => a.cuentaDebe === CUENTAS.BANCO || a.cuentaHaber === CUENTAS.BANCO);
+    expect(usosBanco.map((a) => a.id)).toEqual(['gasto:g_2']);
+    expect(usosBanco[0].cuentaHaber).toBe(CUENTAS.BANCO);
   });
 
   it('Por cobrar (libro) === suma de saldoPendiente de los fiados', () => {
@@ -437,23 +443,27 @@ describe('regenerarAsientos + diagnóstico contra el sistema', () => {
     });
     const bg = balanceGeneral(asientos);
 
-    // Activo: caja (100+50+90-100-8-1-3=128) + inventario (100-60-20=20) + por cobrar (0) = 148
+    // Activo: caja (100+50+90-100-8-1-3=128) + banco (-5: gasto por
+    // transferencia sin cobros por transferencia; FIX-A R1 E7) +
+    // inventario (100-60-20=20) + por cobrar (0) = 143
     expect(bg.caja).toBeCloseTo(128, 2);
+    expect(bg.banco).toBe(-5);
     expect(bg.inventario).toBe(20);
     expect(bg.porCobrar).toBe(0);
-    expect(bg.totalActivo).toBeCloseTo(148, 2);
+    expect(bg.totalActivo).toBeCloseTo(143, 2);
 
-    // Pasivo: fuera de caja 5 (gasto pagado por fuera: la tienda lo debe).
+    // Pasivo: fuera de caja 0 (el gasto por transferencia ya no va al
+    // pasivo: acredita Banco, FIX-A R1 E7).
     // Patrimonio: capital 150 + resultado integral -6 - retiros ganancia 1 = 143
     // (el fuera de caja YA NO suma al patrimonio: P13, lote C3).
     // resultado integral = 90 - 60 - 13 - 20 (merma) - 3 (faltante de arqueo) = -6
     expect(bg.capital).toBe(150);
     expect(bg.resultado).toBeCloseTo(-6, 2);
     expect(bg.retirosGanancia).toBe(1);
-    expect(bg.fueraCaja).toBe(5);
-    expect(bg.totalPasivo).toBe(5);
+    expect(bg.fueraCaja).toBe(0);
+    expect(bg.totalPasivo).toBe(0);
     expect(bg.totalPatrimonio).toBeCloseTo(143, 2);
-    expect(bg.totalPasivo + bg.totalPatrimonio).toBeCloseTo(148, 2);
+    expect(bg.totalPasivo + bg.totalPatrimonio).toBeCloseTo(143, 2);
 
     expect(bg.cuadra).toBe(true);
   });

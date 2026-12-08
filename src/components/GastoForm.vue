@@ -60,9 +60,24 @@
       <div class="set-row">
         <span class="lbl"><icon name="wallet" :size="18"></icon> Sale de caja</span>
         <label class="switch">
-          <input type="checkbox" v-model="gastoForm.saleDeCaja" aria-label="Sale de caja" />
+          <input
+            type="checkbox"
+            v-model="gastoForm.saleDeCaja"
+            :disabled="gastoForm.metodoPago !== 'efectivo'"
+            aria-label="Sale de caja"
+          />
           <span class="slider"></span>
         </label>
+      </div>
+      <div v-if="gastoForm.metodoPago !== 'efectivo'" class="det" style="font-size: 0.75rem; color: var(--mut)">
+        Se paga por
+        {{
+          gastoForm.metodoPago === 'transferencia'
+            ? 'transferencia'
+            : gastoForm.metodoPago === 'tarjeta'
+              ? 'tarjeta'
+              : 'otra vía'
+        }}: no sale de la caja.
       </div>
       <button class="btn warn" @click="guardarGasto()" :disabled="guardandoGasto">
         {{ guardandoGasto ? 'Guardando…' : gastoForm.editId ? 'Actualizar' : 'Registrar gasto' }}
@@ -94,7 +109,7 @@
  * contable en movCaja, guard E3 de período cerrado y regeneración
  * incremental del libro diario.
  */
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, watch, onMounted } from 'vue';
 import { hoyLocal, fechaLocal } from '../utils/fecha';
 import { fmt } from '../utils/formato';
 import { genId } from '../utils/id';
@@ -159,6 +174,17 @@ function resetGasto() {
   };
 }
 
+// E7 (FIX-A): un gasto por transferencia/tarjeta/otro NO sale de caja:
+// al elegir otro método que no sea efectivo, el interruptor se apaga
+// solo (y queda deshabilitado en la plantilla). Sin esto, el gasto
+// descontaba la caja aunque el dinero saliera del banco o la tarjeta.
+watch(
+  () => gastoForm.value.metodoPago,
+  (mp) => {
+    if (mp !== 'efectivo') gastoForm.value.saleDeCaja = false;
+  }
+);
+
 const guardandoGasto = ref(false);
 
 async function guardarGasto() {
@@ -184,6 +210,10 @@ async function guardarGasto() {
   if (f.fecha && f.fecha > hoyLocal()) return toastMsg('La fecha no puede ser futura', TOAST.BAD);
   if (guardandoGasto.value) return;
   guardandoGasto.value = true;
+  // E7 (FIX-A): defensa en profundidad — aunque el interruptor llegara
+  // encendido con un método que no es efectivo (dato viejo editado), el
+  // gasto no crea espejo en caja ni se guarda con saleDeCaja true.
+  const saleDeCaja = f.metodoPago === 'efectivo' && f.saleDeCaja;
   // Ids del gasto y de su movCaja espejo (si lo tiene): los necesita la
   // regeneración incremental del libro (P2-B, 4.4). Se rellenan en ambas
   // ramas (editar/crear) antes de recargar.
@@ -206,7 +236,7 @@ async function guardarGasto() {
       movIdDespues = o.movId || null;
       await db.transaction('rw', db.gastos, db.movCaja, db.cambios, async () => {
         let movId: string | null = o.movId || null;
-        if (f.saleDeCaja && movId) {
+        if (saleDeCaja && movId) {
           await P(db.movCaja, {
             id: movId,
             fecha: fechaISO,
@@ -215,7 +245,7 @@ async function guardarGasto() {
             concepto: 'Gasto: ' + categoria + ' - ' + concepto,
             nota: f.nota || '',
           });
-        } else if (f.saleDeCaja && !movId) {
+        } else if (saleDeCaja && !movId) {
           movId = genId('mc');
           await P(db.movCaja, {
             id: movId,
@@ -225,7 +255,7 @@ async function guardarGasto() {
             concepto: 'Gasto: ' + categoria + ' - ' + concepto,
             nota: f.nota || '',
           });
-        } else if (!f.saleDeCaja && movId) {
+        } else if (!saleDeCaja && movId) {
           await db.movCaja.delete(movId);
           movId = null;
         }
@@ -238,7 +268,7 @@ async function guardarGasto() {
           monto,
           nota: f.nota || '',
           metodoPago: f.metodoPago,
-          saleDeCaja: !!f.saleDeCaja,
+          saleDeCaja,
           movId,
         });
       });
@@ -250,7 +280,7 @@ async function guardarGasto() {
       gastoId = id;
       let movId: string | null = null;
       await db.transaction('rw', db.gastos, db.movCaja, db.cambios, async () => {
-        if (f.saleDeCaja) {
+        if (saleDeCaja) {
           movId = genId('mc');
           await P(db.movCaja, {
             id: movId,
@@ -269,7 +299,7 @@ async function guardarGasto() {
           monto,
           nota: f.nota || '',
           metodoPago: f.metodoPago,
-          saleDeCaja: !!f.saleDeCaja,
+          saleDeCaja,
           movId,
         });
       });
@@ -309,7 +339,10 @@ function editarGasto(id: string) {
     monto: String(g.monto || ''),
     nota: g.nota || '',
     metodoPago: g.metodoPago || 'efectivo',
-    saleDeCaja: g.saleDeCaja !== false,
+    // E7 (FIX-A): un gasto viejo con método no efectivo y saleDeCaja true
+    // (dato inconsistente anterior al arreglo) se edita con el
+    // interruptor apagado, como un gasto nuevo del mismo método.
+    saleDeCaja: g.saleDeCaja !== false && (g.metodoPago || 'efectivo') === 'efectivo',
   };
   window.scrollTo(0, 0);
 }

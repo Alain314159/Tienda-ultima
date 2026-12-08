@@ -266,7 +266,27 @@ export function useCuadre() {
     );
     const bruta = m(ing - cogs);
     const mermas = m(gp.reduce((s, a) => s + n(a.costoPerdida), 0));
-    const neta = m(bruta - mermas - gastosTotal);
+    // FIX-A (R1 E-NUEVO-2): la neta es LA MISMA fórmula que
+    // gananciaNetaPeriodo (useCierresStore): bruta − mermas − gastos +
+    // sobrantes + ajustes de arqueo. Antes faltaban los dos últimos y
+    // la neta del cuadre no coincidía con c.ganancia del cierre del
+    // mismo período. Misma valoración que el cierre: el sobrante vale
+    // lo de su lote origen ('aj-<idAjuste>') y el arqueo es el movCaja
+    // 'Ajuste por arqueo' del rango (ingreso +, egreso −).
+    const totSobrantes = m(
+      ajustesStore.ajustes
+        .filter((a) => n(a.cantidad) > 0 && enRango(a.fecha))
+        .reduce((s, a) => {
+          const lote = lotesStore.lotes.find((l) => l.compraId === 'aj-' + a.id);
+          return s + (lote ? n(lote.cantidadInicial) * n(lote.costo) : 0);
+        }, 0)
+    );
+    const totAjustesArqueo = m(
+      cajaStore.movCaja
+        .filter((x) => enRango(x.fecha) && (x.concepto || '').startsWith('Ajuste por arqueo'))
+        .reduce((s, x) => s + (x.tipo === 'ingreso' ? n(x.monto) : -n(x.monto)), 0)
+    );
+    const neta = m(bruta - mermas - gastosTotal + totSobrantes + totAjustesArqueo);
 
     // Agrupar ventas por (producto, costo, precio)
     const ventasPorClave: Record<
@@ -580,8 +600,12 @@ export function useCuadre() {
     // valorInventario y ese es el que vale (los inputs manuales ponen
     // periodoActivo a null, así que un rango editado a mano no hereda el
     // valor de ningún cierre).
-    const esHistorico = rep.fechaFin < hoyLocal();
+    // FIX-A (R1 E6 residual): un período cerrado HOY no terminaba antes
+    // de hoy (fechaFin == hoyLocal) y no se marcaba histórico: el stock
+    // actual —que ya cambió tras el cierre— se colaba en sus totales.
+    // Histórico es «el rango ya terminó O es un período cerrado».
     const cierre = rep.periodoActivo ? cierresStore.cierres.find((c) => c.id === rep.periodoActivo) : undefined;
+    const esHistorico = rep.fechaFin < hoyLocal() || cierre !== undefined;
     const valorInventarioCierre = cierre?.valorInventario ?? null;
     if (esHistorico) {
       totales.stockFinal = 0;
@@ -594,6 +618,8 @@ export function useCuadre() {
       bruta,
       mermas,
       gastos: gastosTotal,
+      sobrantes: totSobrantes,
+      ajustesArqueo: totAjustesArqueo,
       neta,
       numVentas: vp.length,
       margenB: ing > 0 ? ((bruta / ing) * 100).toFixed(2) : '0.00',

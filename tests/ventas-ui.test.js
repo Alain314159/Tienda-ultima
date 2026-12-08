@@ -603,6 +603,14 @@ describe('VentasView: historial y anulaciones', () => {
     await btnAnularItem.trigger('click');
     await flushPromises();
 
+    // FIX-A (R1 P-NUEVO): anular un ítem también pide el motivo antes de la confirmación.
+    const ui = useUIStore();
+    expect(ui.prompt.activo).toBe(true);
+    expect(ui.prompt.titulo).toBe('Motivo de la anulación');
+    ui.prompt.value = 'producto dañado';
+    ui.okPrompt();
+    await flushPromises();
+
     // PIN inactivo → directo a confirmación
     expect(useUIStore().confirm.titulo).toBe('Anular producto');
     useUIStore().okConfirm();
@@ -610,6 +618,7 @@ describe('VentasView: historial y anulaciones', () => {
 
     const v = await db.ventas.get('v1');
     expect(v.items[1].anulado).toBe(true);
+    expect(v.items[1].motivoAnulacion).toBe('producto dañado');
     expect(v.items[0].anulado).toBeFalsy();
     expect(v.total).toBe(400); // solo el aceite
     expect(v.ganancia).toBe(200);
