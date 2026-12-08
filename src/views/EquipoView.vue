@@ -74,6 +74,17 @@
     </div>
 
     <!-- Empleados activos -->
+    <!-- Lote A8: ventas en conflicto (solo el jefe llega aquí). -->
+    <div v-if="ventas.ventasEnConflicto.length > 0" class="card">
+      <div class="set-row">
+        <span class="lbl">
+          <icon name="alert" :size="18" color="var(--bad-d)"></icon>
+          Ventas en conflicto ({{ ventas.ventasEnConflicto.length }})
+          <span class="muted">· ventas sin stock o fuera de período por resolver</span>
+        </span>
+        <button class="btn pri btn-inline" @click="ir(router, 'ventas-conflicto')">Revisar</button>
+      </div>
+    </div>
     <div class="card">
       <h2 class="card-title"><icon name="users" :size="18"></icon> Empleados ({{ equipo.empleadosActivos.length }})</h2>
       <p v-if="equipo.empleadosActivos.length === 0" class="muted">Todavía no hay empleados. Crea el primero arriba.</p>
@@ -269,7 +280,10 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
+import { useRouter } from 'vue-router';
+import { ir } from '../utils/navegacion';
 import { useEquipoStore } from '../stores/useEquipoStore';
+import { useVentasStore } from '../stores/useVentasStore';
 import { useNubeStore } from '../stores/useNubeStore';
 import { useUIStore } from '../stores/useUIStore';
 import { TOAST } from '../constants';
@@ -282,7 +296,9 @@ import type { Empleado } from '../types/empleado';
 import { ERROR_QR_VENDOR, qrACanvas } from '../sync/qr';
 
 const sec = 'equipo';
+const router = useRouter();
 const equipo = useEquipoStore();
+const ventas = useVentasStore();
 const nube = useNubeStore();
 const ui = useUIStore();
 
@@ -324,6 +340,8 @@ const invitacionLocal = computed(() => equipo.invitacionDeEmpleado(invitacionPar
 
 onMounted(() => {
   void equipo.cargaEquipo.asegurar();
+  // Lote A8: la tarjeta de conflictos necesita las ventas cargadas.
+  void ventas.asegurarVentas();
 });
 
 /** Fecha corta local (YYYY-MM-DD) para mostrar caducidades y revocaciones. */

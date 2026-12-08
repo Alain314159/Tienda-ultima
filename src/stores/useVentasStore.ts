@@ -11,8 +11,10 @@ import { n, m, q } from '../utils/numero';
 import { genId } from '../utils/id';
 import { P } from '../utils/persistencia';
 import { db } from '../db';
-import { crearEnPeriodo, fechaLocal, ordenarPorFecha } from '../utils/fecha';
+import { fechaLocal, ordenarPorFecha } from '../utils/fecha';
 import { assertFechaEnPeriodoActual } from '../utils/periodo';
+import { cuentaEnPeriodoActual } from '../services/conflictos';
+import { nuevoFiado } from './useFiadosStore';
 import { programarRegeneracionAsientos } from '../services/libroDiario';
 import { aplicarLotesEnBD, gananciaItem as gananciaItemFIFO } from '../services/fifo';
 import {
@@ -153,10 +155,24 @@ export const useVentasStore = defineStore('ventas', () => {
    * Ventas no anuladas del período actual (lista única).
    * ventasPeriodo y gananciaBrutaPeriodo derivan de aquí: antes cada uno
    * filtraba y parseaba las fechas por su cuenta (mismo total 2 veces).
+   * Lote A8: una venta tardía ('fuera-periodo' o ya resuelta por el jefe)
+   * cuenta en el período actual aunque su fecha sea anterior: su dinero
+   * aún no se contó en ningún período.
    */
   const ventasPeriodoLista = computed(() => {
-    const enPeriodoActual = crearEnPeriodo(useConfigStore().periodoInicio);
-    return ventas.value.filter((v) => !v.anulada && enPeriodoActual(v.fecha));
+    const inicio = useConfigStore().periodoInicio;
+    return ventas.value.filter((v) => cuentaEnPeriodoActual(v, inicio));
+  });
+
+  /**
+   * Ventas en conflicto (lote A8, diseño §4): solo las ve el jefe, en
+   * «Ventas en conflicto». Una venta anulada nunca está en conflicto.
+   * Ordenadas por fecha (la más vieja primero: es la que más urge).
+   */
+  const ventasEnConflicto = computed(() => {
+    return ventas.value
+      .filter((v) => !v.anulada && !!v.estadoConflicto)
+      .sort((a, b) => (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : a.id < b.id ? -1 : 1));
   });
 
   /**
@@ -499,8 +515,13 @@ export const useVentasStore = defineStore('ventas', () => {
    * Anula una venta completa. El motivo es OBLIGATORIO (#6, lote N1):
    * queda guardado en la venta (motivoAnulacion) y alimenta el reporte
    * de anulaciones de Resúmenes. Sin motivo no se anula nada.
+   *
+   * Lote A8: `permitirPeriodoCerrado` solo vale para una venta marcada
+   * 'fuera-periodo' que se anula desde «Ventas en conflicto»: esa venta
+   * nunca contó en el período cerrado, así que anularla no reescribe
+   * historia (su dinero se devuelve y no se cuenta en ningún período).
    */
-  async function anularVenta(id: string, motivo?: string) {
+  async function anularVenta(id: string, motivo?: string, opciones?: { permitirPeriodoCerrado?: boolean }) {
     const configStore = useConfigStore();
     const lotesStore = useLotesStore();
     const v = ventas.value.find((x) => x.id === id);
@@ -510,7 +531,9 @@ export const useVentasStore = defineStore('ventas', () => {
     if (motivoLimpio.length > 200) throw new Error('El motivo es demasiado largo (máx. 200 caracteres)');
     // E3 (lote C2): una venta de un período cerrado no se puede anular:
     // el guard va ANTES del flag optimista para no dejar la UI marcada.
-    assertFechaEnPeriodoActual(v.fecha, configStore.periodoInicio);
+    // Excepción A8: la venta tardía que se anula desde el conflicto.
+    const esAnulacionFueraPeriodo = opciones?.permitirPeriodoCerrado === true && v.estadoConflicto === 'fuera-periodo';
+    if (!esAnulacionFueraPeriodo) assertFechaEnPeriodoActual(v.fecha, configStore.periodoInicio);
 
     // Guard anti doble-tap: se marca ANTES de la transacción para que una
     // segunda llamada (dedo rápido en Android lento, antes de que cargueVentas
@@ -528,8 +551,11 @@ export const useVentasStore = defineStore('ventas', () => {
         if (!vDB || vDB.anulada) throw new Error('La venta ya está anulada');
         // E3 (lote C2): re-chequeo con el registro FRESCO — el período
         // pudo avanzar (otro cierre) entre el guard de arriba y la
-        // transacción; el check reactivo no basta.
-        assertFechaEnPeriodoActual(vDB.fecha, configStore.periodoInicio);
+        // transacción; el check reactivo no basta. Excepción A8: la
+        // venta tardía que se anula desde el conflicto (ver arriba).
+        if (!(opciones?.permitirPeriodoCerrado === true && vDB.estadoConflicto === 'fuera-periodo')) {
+          assertFechaEnPeriodoActual(vDB.fecha, configStore.periodoInicio);
+        }
         // Venta fiada: su fiado muere con ella — si no, el cliente
         // seguiría debiendo una venta que ya no existe. Con abonos ya
         // cobrados (dinero en caja) no se puede anular: habría que
@@ -568,6 +594,55 @@ export const useVentasStore = defineStore('ventas', () => {
       console.error('Error anulando venta:', e);
       throw e;
     }
+  }
+
+  /**
+   * Resuelve un conflicto (lote A8, diseño §4.1): solo el jefe, desde
+   * «Ventas en conflicto».
+   * - 'encargo': el cliente lo recoge/paga luego; la venta deja de
+   *   consumir stock en el re-juego y sale de la lista.
+   * - 'fiado': igual, pero además nace el fiado del cliente (si la venta
+   *   ya tiene uno — p. ej. el cobro ya la hizo fiada — no se duplica).
+   * La marca se limpia y la resolución queda registrada; el resolutor
+   * nunca vuelve a marcar una venta resuelta.
+   */
+  async function resolverConflicto(id: string, resolucion: 'fiado' | 'encargo', cliente?: string) {
+    const v = ventas.value.find((x) => x.id === id);
+    if (!v || v.anulada) return;
+    if (!v.estadoConflicto) return;
+    let clienteLimpio = '';
+    if (resolucion === 'fiado') {
+      clienteLimpio = (cliente || '').trim();
+      if (!clienteLimpio) throw new Error('Escribe el nombre del cliente para el fiado');
+    }
+    const ahora = new Date().toISOString();
+    // El fiado nace en la MISMA transacción que la resolución: si una
+    // falla, la otra tampoco queda.
+    await db.transaction('rw', db.ventas, db.fiados, db.cambios, async () => {
+      const vDB = await db.ventas.get(id);
+      if (!vDB || vDB.anulada) throw new Error('La venta ya está anulada');
+      if (!vDB.estadoConflicto) throw new Error('La venta ya no está en conflicto');
+      let fiado = null;
+      if (resolucion === 'fiado') {
+        const existente = await db.fiados.where('ventaId').equals(id).first();
+        if (!existente) fiado = nuevoFiado(vDB, clienteLimpio);
+      }
+      await P(db.ventas, {
+        ...vDB,
+        estadoConflicto: null,
+        resolucionConflicto: resolucion,
+        fechaResolucionConflicto: ahora,
+      });
+      if (fiado) await db.fiados.put(fiado);
+    });
+    // Dejar los stores al día: la venta sale de la lista de conflictos y
+    // el fiado aparece en Fiados sin recargar la vista.
+    await cargarVentas();
+    if (resolucion === 'fiado') {
+      await recargarStores('fiados').catch((e) => console.warn('recargar fiados', e));
+    }
+    // La venta resuelta cuenta en el período actual: sus asientos ya
+    // existen (la venta nunca se borró), no hay que regenerar nada.
   }
 
   /**
@@ -678,6 +753,7 @@ export const useVentasStore = defineStore('ventas', () => {
     subTotalItem,
     ventasPeriodo,
     ventasPeriodoLista,
+    ventasEnConflicto,
     ventasTotal,
     ventasEfectivoTotal,
     gananciaBrutaPeriodo,
@@ -692,6 +768,7 @@ export const useVentasStore = defineStore('ventas', () => {
     cargado: cargaVentas.cargado,
     asegurarVentas: cargaVentas.asegurar,
     anularVenta,
+    resolverConflicto,
     anularProductoEnVenta,
   };
 });

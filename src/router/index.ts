@@ -66,6 +66,15 @@ const routes = [
     sensitive: false,
     component: () => import('../views/TiendaAhoraView.vue'),
   },
+  // Lote A8: «Ventas en conflicto», solo el jefe (mismo guard que
+  // /equipo). Desde aquí el jefe confirma cada venta en conflicto como
+  // fiado/encargo o la anula con devolución.
+  {
+    path: '/ventas-conflicto',
+    name: 'ventas-conflicto',
+    sensitive: false,
+    component: () => import('../views/VentasConflictoView.vue'),
+  },
   { path: '/:pathMatch(.*)*', redirect: '/dashboard' },
 ];
 

@@ -296,6 +296,14 @@
         <icon name="list" :size="18" :color="sec === 'ventas' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Historial de
         ventas
       </h2>
+      <!-- Lote A8, diseño §4.2: aviso discreto cuando alguna venta del
+           período se cobró con un precio anterior al cambio de catálogo. -->
+      <p v-if="ventasPrecioAnterior > 0" class="muted" style="margin: 0.2rem 0 0.6rem">
+        {{ ventasPrecioAnterior }} venta{{ ventasPrecioAnterior === 1 ? '' : 's' }} cobrada{{
+          ventasPrecioAnterior === 1 ? '' : 's'
+        }}
+        con precio anterior al cambio de catálogo.
+      </p>
       <div class="search">
         <label class="sr-only" for="busq-hist-ventas">Buscar en el historial de ventas</label>
         <input
@@ -789,6 +797,7 @@ import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
 import { mensajeErrorClaro } from '../utils/errorClaro';
 import { fechaEnPeriodoCerrado } from '../utils/periodo';
+import { contarVentasPrecioAnterior } from '../services/conflictos';
 import type { Venta } from '../types';
 import { teclaActiva } from '../utils/teclado';
 
@@ -871,6 +880,11 @@ function ventaEditable(v: Venta) {
   return !fechaEnPeriodoCerrado(v.fecha, configStore.cfg.periodoInicio);
 }
 const ventasPorPeriodo = computed(() => hist.agruparActual());
+// Lote A8, diseño §4.2: ventas del período cobradas con un precio anterior
+// al cambio de catálogo (aviso discreto para el jefe, arriba del historial).
+const ventasPrecioAnterior = computed(() =>
+  contarVentasPrecioAnterior(ventasStore.ventas, configStore.cfg.periodoInicio)
+);
 // LOTE UX-1 (E17): paginación por grupo ('actual' es un grupo más).
 const histVentasMostrados = computed(() => hist.itemsMostradosGrupo(ventasPorPeriodo.value.actual, 'actual'));
 const histVentasHayMas = computed(() => hist.hayMasGrupo(ventasPorPeriodo.value.actual, 'actual'));

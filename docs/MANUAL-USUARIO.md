@@ -2,7 +2,7 @@
 
 > **Lector:** quien usa la app ·
 > **Tipo:** guía · **Versión de la app:** la vigente en `package.json` ·
-> **Última revisión:** 2026-11-28 · **Estado:** vigente
+> **Última revisión:** 2026-12-07 · **Estado:** vigente
 
 Guía de uso de la app, sección por sección. Todo funciona sin internet: los datos se guardan en el teléfono y la sincronización (nube o WiFi) es opcional. Los importes se muestran en la moneda configurada y las fechas se interpretan en la hora local del teléfono.
 
@@ -63,6 +63,10 @@ La ganancia de cada venta se ve en el historial de ventas.
 - También se puede anular **un solo producto** de una venta (botón junto al ítem): se devuelve solo esa cantidad al stock y se recalcula el total.
 - Las ventas anuladas no cuentan en ventas ni en ganancia, pero quedan en el historial para consulta.
 - **Venta fiada:** si la venta era fiada y aún no tiene abonos, anularla **borra también su fiado** (el cliente ya no debe nada). Si ya tiene abonos cobrados, **no se puede anular**: el dinero ya entró a caja y habría que devolverlo primero. Anular un solo producto de una venta fiada **ajusta el total del fiado** (y su saldo) al total que queda, salvo que lo abonado supere ese total.
+
+### Precio congelado en el carrito
+
+El precio de un producto queda **congelado al entrar al carrito**: si el jefe cambia el precio en el catálogo mientras el empleado vende, el empleado cobra el precio anterior (el que tenía el producto al entrar). Arriba del historial, el jefe ve un aviso discreto con cuántas ventas del período se cobraron con precio anterior («N ventas cobradas con precio anterior al cambio de catálogo»).
 
 ## Fiados (ventas a crédito)
 
@@ -292,6 +296,16 @@ Cuando un empleado pide unirse a la tienda, su solicitud aparece arriba del todo
 Pulsa **Revocar** y confirma. La revocación viaja por la red como cualquier cambio (por la red local en cuanto el teléfono la toca, y por la nube en cuanto sincroniza) y el teléfono revocado se bloquea solo y borra los datos del negocio. Sus ventas anteriores se conservan y se pueden anular una por una si hace falta.
 
 Debajo, en **Revocados**, cada empleado muestra si su revocación ya llegó a su teléfono o sigue **pendiente de entrega** (su teléfono no se ha visto desde la revocación y aún no pudo recibirla).
+
+### Ventas en conflicto
+
+Cuando dos teléfonos venden la última unidad antes de sincronizar, **ninguna venta se borra**: la segunda queda en **Ventas en conflicto** (tarjeta en Equipo cuando hay alguna, o desde **La tienda ahora mismo**). Solo el jefe la ve y la resuelve, de una de estas tres formas:
+
+- **Confirmar como encargo**: el cliente lo recoge o lo paga luego. La venta sale de la lista y ya no cuenta como falta de stock.
+- **Confirmar como fiado**: igual, pero además nace el fiado a nombre del cliente que escribas (si la venta ya tiene fiado, no se duplica).
+- **Anular y devolver**: pide PIN y motivo obligatorio; anula la venta, restaura el stock y hay que devolverle el dinero al cliente.
+
+También caen aquí las ventas que llegaron cuando su período ya estaba cerrado: se cuentan en el período actual al cerrarlo (su marca se limpia sola en ese cierre). Si la venta ya no se quiere, se anula desde aquí mismo con devolución.
 
 ## Búsqueda global
 

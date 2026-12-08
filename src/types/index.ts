@@ -250,6 +250,20 @@ export interface Venta {
    *   se cuenta en el período siguiente.
    */
   estadoConflicto?: 'sin-stock' | 'fuera-periodo' | null;
+  /**
+   * Cómo resolvió el jefe el conflicto (lote A8): 'fiado' (queda como
+   * fiado del cliente) o 'encargo' (el cliente lo recoge/paga luego).
+   * Al ponerla, la venta deja de consumir stock en el re-juego.
+   */
+  resolucionConflicto?: 'fiado' | 'encargo' | null;
+  /** Fecha ISO en que el jefe resolvió el conflicto (lote A8). */
+  fechaResolucionConflicto?: string;
+  /**
+   * La venta se cobró con un precio anterior al cambio de catálogo: el
+   * precio del carrito quedó congelado al entrar el producto (lote A8,
+   * diseño §4.2). Solo informativo para el jefe.
+   */
+  precioAnterior?: boolean;
 }
 
 /**

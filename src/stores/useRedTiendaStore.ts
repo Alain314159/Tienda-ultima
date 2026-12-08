@@ -270,8 +270,13 @@ export const useRedTiendaStore = defineStore('redTienda', () => {
       abrirCanal: () => abrirCanalPara(reg, fabrica),
       alEstado: () => recalcularEstado(),
       alLatido: (latido) => {
-        if (latido) marcarPresencia(reg, latido);
-        else marcarDesconectado(reg);
+        if (latido) {
+          marcarPresencia(reg, latido);
+          // Lote A8, diseño §3.6: el jefe emite su hora en cada latido y
+          // cada teléfono corrige sus marcas con el desfase. Solo valen
+          // los latidos DEL jefe (el empleado no corrige al jefe).
+          if (latido.rol === 'jefe') seguimiento.corregirReloj(latido.hora - Date.now());
+        } else marcarDesconectado(reg);
       },
       alDelta: async () => {
         // Lo que llegó por local ya está aplicado: recargar las vistas.

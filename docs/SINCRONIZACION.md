@@ -2,7 +2,7 @@
 
 > **Lector:** quien mantiene la app o su asistente de IA ·
 > **Tipo:** guía · **Versión de la app:** la vigente en `package.json` ·
-> **Última revisión:** 2026-12-07 (migración 0004 aplicada; A9b tiempo real en la app; Dexie v17; ADR-0008/0009) · **Estado:** vigente
+> **Última revisión:** 2026-12-07 (migración 0004 aplicada; A9b tiempo real en la app; Lote A8: ventas en conflicto, precio congelado y corrección de reloj; Dexie v17; ADR-0008/0009) · **Estado:** vigente
 
 Tienda Pro guarda todo en el teléfono y funciona sin internet. La sincronización es **opcional** y sirve para tener los mismos datos en varios teléfonos. Sin sincronización la app sigue funcionando al 100% con los datos locales: nada deja de funcionar, solo que cada teléfono tiene sus propios datos. Hay dos formas, que se pueden usar juntas o por separado:
 
@@ -34,6 +34,17 @@ Consecuencias prácticas:
 - Si dos teléfonos editan el **mismo** producto a la vez, queda la edición más reciente y la otra se descarta (pero queda guardada en `descartes`).
 - Si un teléfono **borra** un registro y otro lo **edita**, gana el cambio más nuevo: si el borrado es más nuevo, el registro se borra en todos; si la edición es más nueva, el registro vuelve.
 - Los cambios en registros **distintos** nunca chocan: se mezclan sin problema.
+
+### Ventas en conflicto (Lote A8)
+
+Las ventas son eventos que se suman, nunca se reescriben. Si dos teléfonos venden la última unidad antes de sincronizar, **ninguna venta se borra**: al sincronizar, el re-juego FIFO (`rejugarStock` en `src/services/fifo.ts`, corrido por `resolverConflictosStock` en `src/services/conflictos.ts`) re-asigna las ventas a los lotes en orden `(fecha, dispositivo)` y marca la segunda como `'sin-stock'`. La venta queda en **Ventas en conflicto** (`/ventas-conflicto`, solo el jefe) hasta que el jefe la confirme como **fiado** (nace el fiado del cliente) o **encargo** (el cliente lo recoge/paga luego), o la **anule con devolución** (motivo obligatorio, PIN, restaura el stock).
+
+- Una venta resuelta nunca vuelve a marcarse: la resolución es definitiva.
+- Si llega una compra después, la venta vuelve a caber y la marca se limpia sola.
+- Una venta que llega cuando su período ya está cerrado no reabre el cierre: se marca `'fuera-periodo'` y **cuenta en el período siguiente** (cuadre vivo, totales del período y cierre); el cierre limpia su marca en la misma transacción en que cuenta su dinero (una sola vez, nunca doble conteo).
+- Los abonos siempre suman: si el jefe anula un fiado mientras un empleado cobra un abono, el abono queda registrado y el jefe lo ve en Ventas en conflicto para devolverlo o reasignarlo.
+- El precio del carrito queda congelado al entrar el producto: si el jefe cambia el catálogo mientras el empleado vende, el empleado cobra el precio anterior y la venta queda marcada (`precioAnterior`); el jefe ve un aviso discreto en Ventas («N ventas cobradas con precio anterior al cambio de catálogo»).
+- Reloj (diseño §3.6): el jefe emite su hora en cada latido del canal persistente y cada teléfono corrige sus marcas con el desfase (`corregirReloj` en `src/sync/seguimiento.ts`; se ignora si es menor de 1 s, se limita a ±24 h). Además, una marca remota futura nunca arrastra el reloj lógico local hacia adelante: al adoptarla se limita al presente. Sin NTP ni internet.
 
 ## Nube (Supabase)
 
@@ -193,7 +204,7 @@ Tras el primer emparejamiento (código o QR), el canal **ya no es puntual**: la 
 | Archivo                         | Papel                                                                                                                                                                                                      |
 | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `tipos.ts`                      | `TABLAS_SINCRONIZABLES` (21), `Cambio`, `Descarte`, `RegistroSync`                                                                                                                                         |
-| `seguimiento.ts`                | Registra cada alta/modificación/borrado en la tabla `cambios`, en la misma transacción que la escritura                                                                                                    |
+| `seguimiento.ts`                | Registra cada alta/modificación/borrado en la tabla `cambios`, en la misma transacción que la escritura; `corregirReloj` aplica el desfase del latido del jefe (Lote A8)                                                                                                    |
 | `reconciliador.ts`              | Al arrancar, registra las entradas que faltan para filas guardadas sin entrada en `cambios` (idempotente)                                                                                                  |
 | `motor.ts`                      | Aplica filas remotas; regla de conflicto `ganaRemoto(ts, dispositivo)`; guarda los perdedores en `descartes`; `validarFilaRemota` rechaza contenido inválido o incoherente (motivo `remoto-invalido`)      |
 | `nube.ts`                       | Cliente Supabase: `sync_empujar` / `sync_tirar`, sesión de Google, deep link `tiendapro://auth` (con `state` obligatorio, fail-closed)                                                                     |
@@ -202,6 +213,8 @@ Tras el primer emparejamiento (código o QR), el canal **ya no es puntual**: la 
 | `enlace.ts`                     | Sesión WiFi: intercambio de códigos y progreso                                                                                                                                                             |
 | `canalPersistente.ts` (Lote A7) | Canal WebRTC que vive abierto: latido/presencia, empuje inmediato de `cambios` al cobrar, reconexión con backoff, emparejamiento recordado y redescubrimiento local; no compacta `cambios`                 |
 | `qr.ts` / `codigo.ts`           | QR y códigos en Base45 (oferta/respuesta)                                                                                                                                                                  |
+
+El re-juego de stock vive fuera de `src/sync/`: `rejugarStock` en `src/services/fifo.ts` (puro, sin BD) y el resolutor en `src/services/conflictos.ts` (`resolverConflictosStock`, `cuentaEnPeriodoActual`, `esVentaTardiaSinContar`, `contarVentasPrecioAnterior`). El motor lo corre tras aplicar filas remotas que tocan ventas o lotes (Lote A8).
 
 ## Límites de persistencia y de segundo plano
 
