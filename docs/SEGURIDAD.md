@@ -2,7 +2,7 @@
 
 > **Lector:** quien mantiene la app o su asistente de IA ·
 > **Tipo:** referencia · **Versión de la app:** la vigente en `package.json` ·
-> **Última revisión:** 2026-12-07 · **Estado:** vigente
+> **Última revisión:** 2026-12-07 (Lote A12: validación en el servidor escrita — migración 0005 SIN aplicar, pendiente de autorización; SEG-P1 revisado tras r8, sigue pendiente) · **Estado:** vigente
 
 ## Resumen
 
@@ -153,6 +153,36 @@ revocada: no hay políticas INSERT/UPDATE/DELETE y escribir sigue siendo
 solo por `sync_empujar`. Detalle completo en
 [SINCRONIZACION.md](SINCRONIZACION.md) («Tiempo real»).
 
+### Validación de contenido en el servidor (migración 0005, Lote A12)
+
+La migración 0005 (`supabase/migrations/0005_validacion_servidor.sql`,
+Lote A12, pendiente 3b) mueve al servidor los checks de
+`validarFilaRemota`: `sync_empujar` valida cada fila con las MISMAS
+reglas y los MISMOS motivos que el cliente (montos, fechas, coherencia)
+antes de guardarla. Una fila con contenido inválido se SALTA (no se
+guarda) y deja rastro en el registro de Postgres; el resto del lote
+sigue — el lote NO se aborta, porque abortar dejaría la sync atascada
+(el teléfono reintentaría el mismo lote para siempre). Los errores de
+lote y forma ('sin-sesion', 'lote-invalido', 'fila-invalida') siguen
+igual, la firma no cambia y no se abre ningún acceso nuevo: las
+funciones nuevas solo las llama `sync_empujar` (ni políticas nuevas, ni
+GRANTs, ni redefiniciones de la 0003/0004). Antes de la 0005, un cliente
+modificado podía subir cualquier contenido (montos negativos, totales
+incoherentes) y el servidor lo guardaba; el daño lo contenía solo la
+validación del teléfono que lo recibía. Con la 0005, el servidor es el
+segundo cerrojo: el dato malo no llega a guardarse.
+
+**Estado: la migración está ESCRITA pero NO APLICADA.** No se aplica
+sin autorización explícita de Alain. Hasta que se aplique, el servidor
+sigue sin validar el contenido. Verificación: `tests/validacion-servidor.test.js`
+(estático + simulación + batería de equivalencia contra
+`validarFilaRemota`), `tests/validacion-servidor-verificacion-local.sql`
+(Postgres local) y `tests/validacion-servidor-verificacion-real.mjs`
+(proyecto real, DESPUÉS de aplicar la 0005: empuja filas válidas e
+inválidas y re-ejecuta los 5 casos de aislamiento de la 0004). Detalle
+completo en [SINCRONIZACION.md](SINCRONIZACION.md) («Validación en el
+servidor»).
+
 ### Sesión guardada en el teléfono (riesgo aceptado consciente)
 
 La sesión de la nube se guarda en el almacenamiento local del navegador (`localStorage`, clave `tp-nube-sesion`): es el comportamiento por defecto de la librería de Supabase. Un atacante que lograra ejecutar código dentro de la app (XSS) podría robar el token de refresco y con él la sesión.
@@ -170,6 +200,8 @@ Por eso:
 - **Comparte el código solo en persona o por un canal de confianza.** La app lo avisa en pantalla al crear la sala y al unirse.
 - **Si el código se compartió por un canal inseguro (chat, mensaje), la vía por código no es apta: usa el código QR.** El intercambio por QR no pasa por Broadcast y el código de emparejamiento nunca viaja como nombre de canal.
 - La separación completa —un id de sala largo y aleatorio, distinto del código de emparejamiento— queda como trabajo futuro: exige cambiar cómo el que se une conoce la sala (QR con el id, no 6 dígitos dictados).
+
+**Revisado en el Lote A12 (2026-12-07):** tras integrar r8 (B8, SEG-E1: flujo PKCE en el login), la separación sala/código (SEG-P1) SIGUE pendiente: el canal sigue llamándose `tp-wifi-<código>` (`src/sync/nube.ts`, `canalSenalWifi`) y el riesgo y las mitigaciones de arriba siguen vigentes sin cambios. No se tocó en este lote porque exige cambiar el flujo de emparejamiento (cómo el que se une conoce la sala), no solo el servidor.
 
 ## Permisos
 

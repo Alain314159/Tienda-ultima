@@ -2,7 +2,7 @@
 
 > **Lector:** quien mantiene la app o su asistente de IA ·
 > **Tipo:** guía · **Versión de la app:** la vigente en `package.json` ·
-> **Última revisión:** 2026-12-07 (migración 0004 aplicada; A9b tiempo real en la app; Lote A8: ventas en conflicto, precio congelado y corrección de reloj; Lote A10: avisos, bloqueo temporal, revocación con corte en el servidor y cierre de día; Dexie v17; ADR-0008/0009) · **Estado:** vigente
+> **Última revisión:** 2026-12-07 (migración 0004 aplicada; A9b tiempo real en la app; Lote A8: ventas en conflicto, precio congelado y corrección de reloj; Lote A10: avisos, bloqueo temporal, revocación con corte en el servidor y cierre de día; Lote A12: validación en el servidor escrita — migración 0005 SIN aplicar, pendiente de autorización; Dexie v17; ADR-0008/0009) · **Estado:** vigente
 
 Tienda Pro guarda todo en el teléfono y funciona sin internet. La sincronización es **opcional** y sirve para tener los mismos datos en varios teléfonos. Sin sincronización la app sigue funcionando al 100% con los datos locales: nada deja de funcionar, solo que cada teléfono tiene sus propios datos. Hay dos formas, que se pueden usar juntas o por separado:
 
@@ -100,6 +100,16 @@ Realtime es solo la campana: al llegar un cambio, la app vuelve a tirar con `syn
 
 **Verificación en vivo de la app (A9b): PENDIENTE.** El websocket de Realtime no conecta desde la VM de desarrollo (conexión cruda con timeout de 15 s y cierre 1006; hasta un canal Broadcast sin RLS falla igual), así que no es un problema del código ni de la migración: la suscripción solo está verificada con tests unitarios (`tests/tiempo-real.test.js`, cliente falso) y revisión de código. La prueba en vivo — abrir la app en dos teléfonos (o dos pestañas) con sesión, vender en uno y ver la venta aparecer en «La tienda ahora mismo» del otro sin tocar nada — se hace desde una red donde el websocket funcione, con el mismo script de arriba para la parte del servidor. Hasta entonces, no se afirma que el tiempo real funcione en vivo.
 
+### Validación en el servidor (migración 0005, Lote A12, SIN aplicar)
+
+La migración 0005 (`supabase/migrations/0005_validacion_servidor.sql`, Lote A12, pendiente 3b) mueve al servidor los checks de `validarFilaRemota`: `sync_empujar` valida cada fila con las MISMAS reglas y los MISMOS motivos que el cliente (montos finitos y ≥ 0 donde aplica, fechas en rango 2000–2100, marca temporal no futura — 5 min para filas nuevas, 24 h para filas reconciliadas — y coherencia entre campos: lotes, ventas, compras, cierres, arqueos, turnos, distribuciones y fiados). Cada check solo se aplica cuando la fila trae todos los campos que necesita: una fila vieja sin un campo opcional no se rechaza por no poder comprobarse.
+
+Una fila con contenido inválido se SALTA (no se guarda) y deja rastro en el registro de Postgres (`raise notice` con tabla, id y motivo); el resto del lote sigue — el lote NO se aborta. Abortar dejaría la sync atascada: el teléfono reintentaría el mismo lote para siempre, porque no tiene camino para descartar una fila que el servidor rechaza (el cursor solo avanza al completar el push). El teléfono conserva su copia local; si el dato era legítimo y el check es el que está mal, se corrige el check, no la sync. Los errores de lote y forma ('sin-sesion', 'lote-invalido', 'fila-invalida') siguen igual que en la 0003, y la firma no cambia (`sync_empujar(filas jsonb) returns integer`): la app no se toca y no se abre ningún acceso nuevo (las funciones nuevas solo las llama `sync_empujar`; ni políticas nuevas, ni GRANTs, ni redefiniciones de la 0003/0004).
+
+**Estado: la migración está ESCRITA pero NO APLICADA.** No se aplica sin autorización explícita de Alain. Hasta que se aplique, el servidor sigue sin validar el contenido y toda la validación vive en el cliente (ver «Filas remotas inválidas» abajo).
+
+**Verificación (sin tocar el proyecto real):** `tests/validacion-servidor.test.js` (análisis estático del SQL + simulación en JS de la regla + batería de equivalencia contra `validarFilaRemota`: mismo veredicto y mismo motivo en cada caso) y `tests/validacion-servidor-verificacion-local.sql` (ejecuta las migraciones 0001–0005 en un Postgres local vacío). La verificación real está en `tests/validacion-servidor-verificacion-real.mjs` (se corre con `CONFIRM_REAL_PROJECT=1 node tests/validacion-servidor-verificacion-real.mjs`, con usuarios de prueba que se borran después): empuja filas válidas e inválidas y re-ejecuta los 5 casos de aislamiento de la 0004 para probar que la 0005 no rompió la 0003 ni la 0004. Divergencia documentada con el cliente: una marca temporal con decimales la salta el servidor (la columna es bigint) y la acepta el cliente; la app siempre escribe ms enteros, así que el caso solo puede venir de una llamada hecha a mano.
+
 ### Entrar con Google
 
 1. Abre **Más → Nube y cuenta**.
@@ -140,7 +150,7 @@ Antes de aplicar lo que baja de la nube o del otro teléfono, cada fila pasa una
 
 Lo inválido no se aplica: se guarda en una tabla interna (`descartes`) con motivo `remoto-invalido` para que quede rastro, y no se ofrece para restaurar.
 
-Dos límites a saberse: los ítems de una venta que referencian un producto que (todavía) no está en este teléfono **no** se rechazan — una venta puede llegar antes que la fila de su producto, así que «producto ausente» no distingue una fila hostil de una legítima que aún no llegó — y el **servidor no valida el contenido**: `sync_empujar` solo comprueba que vengan tabla, id, dispositivo y marca, y que el lote no pase de 5000 filas; toda la validación vive en el cliente.
+Dos límites a saberse: los ítems de una venta que referencian un producto que (todavía) no está en este teléfono **no** se rechazan — una venta puede llegar antes que la fila de su producto, así que «producto ausente» no distingue una fila hostil de una legítima que aún no llegó — y, **hasta que se aplique la migración 0005, el servidor no valida el contenido**: `sync_empujar` solo comprueba que vengan tabla, id, dispositivo y marca, y que el lote no pase de 5000 filas; toda la validación vive en el cliente. Con la 0005 aplicada, el servidor valida con las mismas reglas (ver «Validación en el servidor» arriba) y una fila inválida se salta en el push, no se guarda.
 
 ### Restaurar un respaldo: la sync queda en pausa
 
