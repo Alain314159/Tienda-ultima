@@ -137,7 +137,15 @@ describe('Sheet Más cierra al abrir Nube y WiFi', () => {
     await new Promise((r) => setTimeout(r, 50));
     // El sheet ya no debe tapar nada
     expect(contenedor.querySelector('.sheet')).toBeNull();
-    // Y el panel pedido debe estar visible
+    // El panel pedido debe estar visible. REND-96: CuentaNube y SyncWifi
+    // son componentes asíncronos (defineAsyncComponent): el panel puede
+    // tardar un instante en aparecer tras el clic, así que se espera a
+    // que el texto esté en el DOM en vez de exigirlo a los 50 ms.
+    const fin = Date.now() + 3000;
+    while (!contenedor.innerHTML.includes(textoPanel) && Date.now() < fin) {
+      await new Promise((r) => setTimeout(r, 50));
+      await nextTick();
+    }
     expect(contenedor.innerHTML).toContain(textoPanel);
   }
 

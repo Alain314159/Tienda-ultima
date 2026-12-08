@@ -148,8 +148,11 @@ test('REN-E1/REN-P2: gráficos cargan perezosos; sin sesión no hay supabase ni 
   const peticiones = vigilarPeticiones(page);
   await page.goto(BASE_URL, { waitUntil: 'domcontentloaded' });
   await expect(page.locator('header.header')).toBeVisible({ timeout: 20000 });
-  // El Dashboard monta los gráficos con defineAsyncComponent: el
-  // canvas aparece cuando chart-vendor llega (perezoso, no en el entry).
+  // El Dashboard monta los gráficos con defineAsyncComponent y solo al
+  // entrar en vista (REND-96): en móvil la tarjeta está bajo el pliegue,
+  // así que hay que desplazar hasta ella para que chart-vendor llegue
+  // (perezoso, no en el entry).
+  await page.locator('.chart-wrap').first().scrollIntoViewIfNeeded();
   await expect(page.locator('.chart-wrap canvas').first()).toBeVisible({ timeout: 30000 });
   const urls = peticiones.map((p) => p.url);
   expect(urls.some((u) => u.includes('chart-vendor'))).toBe(true);

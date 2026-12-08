@@ -271,8 +271,11 @@ describe('DashboardView', () => {
     await flushPromises();
     const config = useConfigStore();
 
+    // REND-96: los gráficos montan perezosos (al entrar en vista, con la
+    // maquetación asentada): esperar a que el botón exista antes de
+    // pincharlo, en vez de exigirlo tras el primer flush.
+    expect(await esperar(() => w.findAll('button').filter((b) => b.text().trim() === 'Semana').length === 1)).toBe(true);
     const btnSemana = w.findAll('button').filter((b) => b.text().trim() === 'Semana');
-    expect(btnSemana.length).toBe(1);
     await btnSemana[0].trigger('click');
     await flushPromises();
     expect(config.cfg.graficoVista).toBe('semana');
@@ -291,8 +294,9 @@ describe('DashboardView', () => {
     await flushPromises();
     const config = useConfigStore();
 
+    // REND-96: igual que arriba — el gráfico de productos monta perezoso.
+    expect(await esperar(() => w.findAll('button').filter((b) => b.text().trim() === '7d').length === 1)).toBe(true);
     const btn7d = w.findAll('button').filter((b) => b.text().trim() === '7d');
-    expect(btn7d.length).toBe(1);
     await btn7d[0].trigger('click');
     await flushPromises();
     expect(config.cfg.graficoProdPeriodo).toBe('semana');
