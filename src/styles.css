@@ -183,9 +183,8 @@ button,
 
 /* ============================================ HEADER ============================================ */
 .header {
-  position: sticky;
-  top: 0;
-  z-index: 50;
+  /* A13: ya no es sticky por sí mismo: va dentro de .cabecera-fija, que
+     es el bloque sticky (banner + header juntos). */
   margin: 0 0.6rem;
   background: linear-gradient(135deg, var(--pri) 0%, var(--pri-d) 100%);
   color: #fff;
@@ -2435,12 +2434,17 @@ html {
 }
 
 /* ===== SAFE MODE ===== */
-.safe-mode-banner {
-  position: fixed;
+/* A13: la cabecera (banner + header) es UN solo bloque sticky
+   (.cabecera-fija). El banner ya no es `position: fixed` ni el header
+   `sticky` por separado: así el banner nunca tapa los botones del header
+   al hacer scroll. z-index 50 como el header de antes: queda por debajo
+   de sheets (90/95) y modales (100/101). */
+.cabecera-fija {
+  position: sticky;
   top: 0;
-  left: 0;
-  right: 0;
-  z-index: 130;
+  z-index: 50;
+}
+.safe-mode-banner {
   background: linear-gradient(135deg, #d97706 0%, #92400e 100%);
   color: #fff;
   padding: 0.6rem 0.9rem;

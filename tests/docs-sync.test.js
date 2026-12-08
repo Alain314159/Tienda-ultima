@@ -37,6 +37,12 @@ describe('docs ↔ código', () => {
       '/turnos-empleados',
       '/resumenes',
       '/fiados',
+      '/ventas/abonos',
+      '/clientes',
+      '/clientes/:id',
+      '/equipo',
+      '/tienda-ahora',
+      '/ventas-conflicto',
     ];
     for (const ruta of rutas) {
       expect(arquitectura, `ARQUITECTURA.md no cita ${ruta}`).toContain(`\`${ruta}\``);
@@ -51,6 +57,12 @@ describe('docs ↔ código', () => {
       '/turnos-empleados': 'TurnosEmpleadosView.vue',
       '/resumenes': 'ResumenesView.vue',
       '/fiados': 'FiadosView.vue',
+      '/ventas/abonos': 'FiadosView.vue',
+      '/clientes': 'ClientesView.vue',
+      '/clientes/:id': 'ClientesView.vue',
+      '/equipo': 'EquipoView.vue',
+      '/tienda-ahora': 'TiendaAhoraView.vue',
+      '/ventas-conflicto': 'VentasConflictoView.vue',
     };
     for (const [ruta, vista] of Object.entries(vistas)) {
       expect(existsSync(join(RAIZ, 'src/views', vista)), `falta la vista de ${ruta}`).toBe(true);

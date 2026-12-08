@@ -178,47 +178,6 @@
     </div>
     <!-- /AVISOS DE DATOS -->
 
-    <!-- SAFE MODE BANNER -->
-    <div v-if="safeMode" class="safe-mode-banner no-print">
-      <div style="flex: 1">
-        <b>Modo seguro activado</b><br />
-        <span style="font-size: 0.75rem"
-          >La app fallo al iniciar varias veces. Algunas funciones estan deshabilitadas.</span
-        >
-      </div>
-      <button
-        class="btn ghost"
-        style="width: auto; margin: 0; padding: 0.4rem 0.7rem; font-size: 0.75rem"
-        @click="salirSafeMode"
-      >
-        Reintentar
-      </button>
-    </div>
-
-    <!-- MODO EMPLEADO: solo se puede vender. Solo el dueño sale, con su PIN.
-         El guard del router bloquea las demás rutas; aquí solo se avisa y
-         se ofrece la salida. En sesión de empleado identificado (A6) la
-         salida cierra SU sesión, sin PIN del jefe: es su propia sesión. -->
-    <div v-if="modoEmpleadoEfectivo" class="safe-mode-banner no-print">
-      <div style="flex: 1">
-        <b>{{ cfg.modoEmpleado ? 'Modo empleado — Solo ventas' : 'Sesión de empleado — Solo ventas' }}</b><br />
-        <span v-if="cfg.modoEmpleado" style="font-size: 0.75rem"
-          >El resto de la app está bloqueado. Solo el dueño puede salir con su PIN.</span
-        >
-        <span v-else style="font-size: 0.75rem"
-          >Vendiendo como {{ empleadoStore.empleadoActivo?.nombre ?? 'empleado' }}. El resto de la app está
-          bloqueado.</span
-        >
-      </div>
-      <button
-        class="btn ghost"
-        style="width: auto; margin: 0; padding: 0.4rem 0.7rem; font-size: 0.75rem"
-        @click="salirModoEmpleado"
-      >
-        Salir
-      </button>
-    </div>
-
     <!-- SPLASH -->
     <div v-if="splashVisible" class="splash-screen">
       <div class="splash-logo">
@@ -250,45 +209,94 @@
       <button type="button" class="banner-btn banner-btn--ghost" @click="posponerUpdate">Actualizar más tarde</button>
     </div>
 
-    <!-- HEADER -->
-    <header class="header no-print">
-      <div class="hbrand">
-        <h1><icon name="store" :size="20" color="#fff"></icon> {{ configStore.nombreTienda || 'Tienda Pro' }}</h1>
-        <SyncIndicador :online="online" @abrir-cuenta="ui.cuentaAbierta = true" />
-      </div>
-      <div class="hacts">
+    <!-- CABECERA FIJA (A13): banner de modo empleado + header en UN
+         solo bloque sticky. Antes el banner era `position: fixed` y
+         el header `sticky` por separado: al hacer scroll el header
+         se pegaba arriba (top: 0) y el banner (z-index mayor) lo
+         tapaba, así que en modo empleado no se podía pulsar «Nube y
+         cuenta» ni el resto de botones del header sin volver arriba. -->
+    <div class="cabecera-fija no-print">
+      <!-- SAFE MODE BANNER -->
+      <div v-if="safeMode" class="safe-mode-banner no-print">
+        <div style="flex: 1">
+          <b>Modo seguro activado</b><br />
+          <span style="font-size: 0.75rem"
+            >La app fallo al iniciar varias veces. Algunas funciones estan deshabilitadas.</span
+          >
+        </div>
         <button
-          v-if="configStore.busquedaGlobalActiva !== false && !modoEmpleadoEfectivo"
-          class="h-btn"
-          @click="ui.busquedaGlobalAbierta = true"
-          aria-label="Buscar"
+          class="btn ghost"
+          style="width: auto; margin: 0; padding: 0.4rem 0.7rem; font-size: 0.75rem"
+          @click="salirSafeMode"
         >
-          <icon name="search" :size="18" color="#fff"></icon>
+          Reintentar
         </button>
-        <!-- WCAG 2.5.3 Label in Name: el nombre accesible contiene el texto visible -->
-        <button class="h-btn" @click="toggleTema()" :aria-label="configStore.tema === 'dark' ? 'Claro' : 'Oscuro'">
-          <icon :name="configStore.tema === 'dark' ? 'sun' : 'moon'" :size="18" color="#fff"></icon>
-          <span>{{ configStore.tema === 'dark' ? 'Claro' : 'Oscuro' }}</span>
+      </div>
+
+      <!-- MODO EMPLEADO: solo se puede vender. Solo el dueño sale, con su PIN.
+         El guard del router bloquea las demás rutas; aquí solo se avisa y
+         se ofrece la salida. En sesión de empleado identificado (A6) la
+         salida cierra SU sesión, sin PIN del jefe: es su propia sesión. -->
+      <div v-if="modoEmpleadoEfectivo" class="safe-mode-banner no-print">
+        <div style="flex: 1">
+          <b>{{ cfg.modoEmpleado ? 'Modo empleado — Solo ventas' : 'Sesión de empleado — Solo ventas' }}</b><br />
+          <span v-if="cfg.modoEmpleado" style="font-size: 0.75rem"
+            >El resto de la app está bloqueado. Solo el dueño puede salir con su PIN.</span
+          >
+          <span v-else style="font-size: 0.75rem"
+            >Vendiendo como {{ empleadoStore.empleadoActivo?.nombre ?? 'empleado' }}. El resto de la app está
+            bloqueado.</span
+          >
+        </div>
+        <button
+          class="btn ghost"
+          style="width: auto; margin: 0; padding: 0.4rem 0.7rem; font-size: 0.75rem"
+          @click="salirModoEmpleado"
+        >
+          Salir
         </button>
-        <button v-if="!modoEmpleadoEfectivo" class="h-btn" @click="ui.ajustesAbierto = true" aria-label="Ajustes">
-          <icon name="settings" :size="18" color="#fff"></icon>
-          <span>Ajustes</span>
-        </button>
-        <!-- Sincronizar ahora (Lote A7): visible en modo empleado con equipo.
+      </div>
+
+      <!-- HEADER -->
+      <header class="header no-print">
+        <div class="hbrand">
+          <h1><icon name="store" :size="20" color="#fff"></icon> {{ configStore.nombreTienda || 'Tienda Pro' }}</h1>
+          <SyncIndicador :online="online" @abrir-cuenta="ui.cuentaAbierta = true" />
+        </div>
+        <div class="hacts">
+          <button
+            v-if="configStore.busquedaGlobalActiva !== false && !modoEmpleadoEfectivo"
+            class="h-btn"
+            @click="ui.busquedaGlobalAbierta = true"
+            aria-label="Buscar"
+          >
+            <icon name="search" :size="18" color="#fff"></icon>
+          </button>
+          <!-- WCAG 2.5.3 Label in Name: el nombre accesible contiene el texto visible -->
+          <button class="h-btn" @click="toggleTema()" :aria-label="configStore.tema === 'dark' ? 'Claro' : 'Oscuro'">
+            <icon :name="configStore.tema === 'dark' ? 'sun' : 'moon'" :size="18" color="#fff"></icon>
+            <span>{{ configStore.tema === 'dark' ? 'Claro' : 'Oscuro' }}</span>
+          </button>
+          <button v-if="!modoEmpleadoEfectivo" class="h-btn" @click="ui.ajustesAbierto = true" aria-label="Ajustes">
+            <icon name="settings" :size="18" color="#fff"></icon>
+            <span>Ajustes</span>
+          </button>
+          <!-- Sincronizar ahora (Lote A7): visible en modo empleado con equipo.
              Usa el selector de camino: empuja por WiFi local si hay canal
              y si no, sincroniza por nube como respaldo. En modo solo no
              existe: el jefe solo no ve UI de equipo. -->
-        <button
-          v-if="cfg.modoEmpleado && red.hayEquipo"
-          class="h-btn"
-          @click="sincronizarAhoraEmpleado"
-          aria-label="Sincronizar ahora"
-        >
-          <icon name="refresh" :size="18" color="#fff"></icon>
-          <span>Sincronizar</span>
-        </button>
-      </div>
-    </header>
+          <button
+            v-if="cfg.modoEmpleado && red.hayEquipo"
+            class="h-btn"
+            @click="sincronizarAhoraEmpleado"
+            aria-label="Sincronizar ahora"
+          >
+            <icon name="refresh" :size="18" color="#fff"></icon>
+            <span>Sincronizar</span>
+          </button>
+        </div>
+      </header>
+    </div>
 
     <main
       id="contenido"

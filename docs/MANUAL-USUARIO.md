@@ -2,7 +2,7 @@
 
 > **Lector:** quien usa la app ·
 > **Tipo:** guía · **Versión de la app:** la vigente en `package.json` ·
-> **Última revisión:** 2026-12-07 (Lote A10: avisos, bloqueo temporal, revocación con corte en el servidor y cierre de día) · **Estado:** vigente
+> **Última revisión:** 2026-12-08 (Lote A13: cierre de cuentas; «Añadir empleado» reescrito con usuario y contraseña, «Crear cuenta en la nube» y «Cambiar la contraseña»; la credencial se renueva al entrar y tras cada sync) · **Estado:** vigente
 
 Guía de uso de la app, sección por sección. Todo funciona sin internet: los datos se guardan en el teléfono y la sincronización (nube o WiFi) es opcional. Los importes se muestran en la moneda configurada y las fechas se interpretan en la hora local del teléfono.
 
@@ -268,7 +268,7 @@ Un **turno** es un periodo de trabajo con apertura y cierre, pensado para cuando
 
 ### Modo empleado
 
-El interruptor **Modo empleado** también vive aquí (ver [Modo empleado](#modo-empleado)). Para encenderlo hace falta tener el PIN activado.
+El interruptor **Modo empleado** también vive aquí (ver [Modo empleado](#modo-empleado)). Para encenderlo hace falta tener el PIN activado. Si el empleado tiene su propia cuenta (usuario y contraseña), no hace falta este interruptor: entra con su usuario en «Nube y cuenta → Entrar como empleado» y la app queda en solo ventas con su identidad (ver [Equipo](#equipo)).
 
 ## Equipo
 
@@ -278,17 +278,22 @@ Aquí se gestiona quién puede vender en la tienda:
 
 ### Añadir empleado
 
-1. Escribe el **nombre** y un **PIN de 4 dígitos** para ese empleado.
-2. Si el empleado va a tener cuenta en la nube, escribe también su **correo** y una **clave temporal** (mín. 6 caracteres). Si no, déjalos vacíos: el empleado vende solo por la red local y se vincula la cuenta luego, cuando haya internet.
-3. Pulsa **Crear empleado**. La app genera su **código de invitación de 6 dígitos** (y su QR).
+1. Escribe el **nombre**, un **PIN de 4 dígitos**, un **usuario** (único en toda la nube, mín. 3 caracteres) y una **contraseña** (mín. 6 caracteres) para ese empleado.
+2. Pulsa **Crear empleado**. La app genera su **código de invitación de 6 dígitos** (y su QR).
 
-El PIN se guarda solo como hash: nadie lo puede ver, ni siquiera el jefe. La credencial del empleado **caduca a los 7 días** y se renueva sola en cada sincronización; un teléfono que no vuelve a sincronizar deja de poder vender cuando caduca. La lista avisa con «Credencial por caducar» cuando queda 1 día o menos.
+El PIN y la contraseña se guardan solo como hash: nadie los puede ver, ni siquiera el jefe. La contraseña **dísela al empleado en persona: no se puede recuperar después, solo cambiarla** (ver [Cambiar la contraseña](#cambiar-la-contraseña)). Con su usuario y su contraseña el empleado entra directo en su teléfono (con internet); sin internet entra si ya entró antes en ese teléfono. El usuario es único en toda la nube: si otra tienda ya lo usa, habrá que elegir otro.
 
-El correo y la clave temporal **solo viven en el teléfono del jefe**: nunca se sincronizan ni van en el QR. Díselos al empleado en persona.
+La credencial del empleado **caduca a los 7 días** y se renueva sola al entrar y tras cada sincronización; un teléfono que no vuelve a sincronizar deja de poder entrar cuando caduca. La lista avisa con «Credencial por caducar» cuando queda 1 día o menos.
+
+Si el empleado se creó antes, solo con PIN local (sin usuario ni contraseña), su fila tiene **Dar acceso**: escribe ahí su usuario y su contraseña nuevos.
+
+### Crear cuenta en la nube
+
+Si el jefe tiene sesión de nube, la cuenta del empleado se crea al crearlo. Si se creó sin internet (o se migró del esquema viejo), su fila muestra **Crear cuenta en la nube**: escribe su contraseña (la que le diste al crearlo) y pulsa **Crear cuenta**. La cuenta queda unida a tu tienda desde el primer momento, sin solicitud ni aprobación, y el empleado entra directo con su usuario y su contraseña, sin WiFi previo. Un usuario revocado no se puede reutilizar sin borrar su cuenta en el panel de Supabase.
 
 ### Invitación (código o QR)
 
-Pulsa **Invitación** en un empleado para ver su código de 6 dígitos y su QR. El empleado abre la app → «Unirse a una tienda» y escribe el código o escanea el QR (en persona; la entrega del acceso es por WiFi/QR). El código solo vale para ese empleado; **Generar código nuevo** invalida el viejo. Si el QR no se dibuja, es porque la librería necesita internet la primera vez: el código de 6 dígitos sigue valiendo.
+Pulsa **Invitación** en un empleado para ver su código de 6 dígitos y su QR, con su usuario. El empleado abre la app → «Nube y cuenta» → **Entrar como empleado** y escribe su usuario y su contraseña: con internet entra directo a tu tienda. Si aún no tiene cuenta en la nube (se crea al crearlo o con «Crear cuenta en la nube» en su fila), primero tiene que entrar por WiFi: «Compartir por WiFi» → «Me uno como empleado» con el código que muestra este teléfono (el acceso llega por la red local, sin crear ninguna cuenta por QR). El código solo vale para ese empleado; **Generar código nuevo** invalida el viejo. Si el QR no se dibuja, es porque la librería necesita internet la primera vez: el código de 6 dígitos sigue valiendo.
 
 La lista muestra por cada empleado su **camino** (Por nube si tiene cuenta vinculada, Local si solo va por la red local, Sin vincular si aún no se ha unido) y su **último contacto** («hace 5 min», «Nunca» si su teléfono no se ha visto nunca).
 
@@ -299,6 +304,10 @@ Cuando un empleado pide unirse a la tienda, su solicitud aparece arriba del todo
 ### Cambiar el PIN
 
 **Cambiar el PIN es revocar y volver a crear**: pulsa **Cambiar PIN**, escribe el PIN nuevo y guarda. El empleado viejo queda revocado y se crea uno nuevo con el mismo nombre y el PIN nuevo (con su propio código de invitación). El PIN viejo deja de funcionar en la siguiente sincronización.
+
+### Cambiar la contraseña
+
+Pulsa **Cambiar clave** en su fila, escribe la contraseña actual y la nueva (mín. 6 caracteres) y guarda. Si el empleado ya tiene cuenta en la nube, la de la nube se cambia primero (con la actual); si la nube falla, la contraseña local no se toca. Sin cuenta en la nube, solo cambia la local. La contraseña nueva es la que usará para entrar; la vieja deja de funcionar en cuanto su teléfono sincronice. El usuario no cambia.
 
 ### Revocar
 

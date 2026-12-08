@@ -2,7 +2,7 @@
 
 > **Lector:** quien mantiene la app o su asistente de IA.
 > **Tipo:** explicación (C4 niveles 1–2) · **Versión de la app:** la vigente
-> en `package.json` · **Última revisión:** 2026-12-07 · **Estado:** vigente
+> en `package.json` · **Última revisión:** 2026-12-08 (Lote A13: rutas al día — Equipo, Tienda ahora mismo y Ventas en conflicto; Reposición eliminada) · **Estado:** vigente
 
 El detalle por módulo vive en `DESARROLLO.md`; este documento es el mapa
 general: qué piezas hay, cómo se relacionan y por dónde viaja un dato.
@@ -61,24 +61,28 @@ flowchart TB
 
 ## Rutas y vistas
 
-12 rutas (hash history, lazy loading), una vista por ruta (11 vistas;
-`/clientes/:id` reutiliza la vista de clientes):
+14 rutas (hash history, lazy loading), una vista por ruta (12 vistas;
+`/clientes/:id` reutiliza la vista de clientes y `/ventas/abonos`
+reutiliza la de fiados en variante empleado):
 
-| Ruta                | Vista                     | Sección                                                    |
-| ------------------- | ------------------------- | ---------------------------------------------------------- |
-| `/dashboard`        | `DashboardView.vue`       | Inicio                                                     |
-| `/ventas`           | `VentasView.vue`          | Ventas                                                     |
-| `/compras`          | `ComprasView.vue`         | Compras                                                    |
-| `/inventario`       | `InventarioView.vue`      | Inventario, productos y lotes                              |
-| `/caja`             | `CajaView.vue`            | Socios, capital, repartos, gastos, merma, arqueo y cierres |
-| `/turnos-empleados` | `TurnosEmpleadosView.vue` | Turnos (DESACTIVADOS, no se pueden activar), modo empleado |
-| `/resumenes`        | `ResumenesView.vue`       | Resúmenes, cuadre por período y contabilidad               |
-| `/fiados`           | `FiadosView.vue`          | Ventas a crédito y abonos                                  |
-| `/clientes`         | `ClientesView.vue`        | Directorio de deudores (solo quienes deben o han debido)   |
-| `/clientes/:id`     | `ClientesView.vue`        | Detalle de un cliente                                      |
-| `/reposicion`       | `ReposicionView.vue`      | Sugerencia de reposición con borrador de pedido            |
+| Ruta                | Vista                     | Sección                                                     |
+| ------------------- | ------------------------- | ----------------------------------------------------------- |
+| `/dashboard`        | `DashboardView.vue`       | Inicio                                                      |
+| `/ventas`           | `VentasView.vue`          | Ventas                                                      |
+| `/compras`          | `ComprasView.vue`         | Compras                                                     |
+| `/inventario`       | `InventarioView.vue`      | Inventario, productos y lotes                               |
+| `/caja`             | `CajaView.vue`            | Socios, capital, repartos, gastos, merma, arqueo y cierres  |
+| `/turnos-empleados` | `TurnosEmpleadosView.vue` | Turnos (DESACTIVADOS, no se pueden activar), modo empleado  |
+| `/resumenes`        | `ResumenesView.vue`       | Resúmenes, cuadre por período y contabilidad                |
+| `/fiados`           | `FiadosView.vue`          | Ventas a crédito y abonos                                   |
+| `/ventas/abonos`    | `FiadosView.vue`          | Cobro de abonos en variante empleado                        |
+| `/clientes`         | `ClientesView.vue`        | Directorio de deudores (solo quienes deben o han debido)    |
+| `/clientes/:id`     | `ClientesView.vue`        | Detalle de un cliente                                       |
+| `/equipo`           | `EquipoView.vue`          | Equipo: empleados, avisos, bloqueo y revocación (solo jefe) |
+| `/tienda-ahora`     | `TiendaAhoraView.vue`     | La tienda ahora mismo, en vivo (solo jefe)                  |
+| `/ventas-conflicto` | `VentasConflictoView.vue` | Ventas en conflicto (solo jefe)                             |
 
-La barra inferior muestra Inicio, Ventas, Compras e Inventario; el resto vive en `SheetMas.vue` (botón **Más**): Fiados, Caja, Resúmenes, Turnos y empleados, Compartir por WiFi, Nube y cuenta, Ajustes. La sección Productos ya no existe como ruta: su formulario, lista, búsqueda y filtros viven en Inventario (`InventarioView.vue`). La vieja ruta `/socios` redirige a `/caja`; las vistas de Gastos y Reportes desaparecieron en el Hito 3 (2026-12-06): los gastos, la merma y el arqueo viven en Caja (`CajaView.vue`, con `GastoForm.vue` y `MermaAjuste.vue`), el cuadre y el Libro Diario en Resúmenes, y los turnos en su propia sección (desactivados, ADR-0011). La sección «Equipo» (cuentas jefe/empleados, ADR-0009) está en implementación y aún no tiene ruta.
+La barra inferior muestra Inicio, Ventas, Compras e Inventario; el resto vive en `SheetMas.vue` (botón **Más**): Fiados, Caja, Resúmenes, Turnos y empleados, Equipo, Compartir por WiFi, Nube y cuenta, Ajustes. La sección Productos ya no existe como ruta: su formulario, lista, búsqueda y filtros viven en Inventario (`InventarioView.vue`). La vieja ruta `/socios` redirige a `/caja`; las vistas de Gastos y Reportes desaparecieron en el Hito 3 (2026-12-06): los gastos, la merma y el arqueo viven en Caja (`CajaView.vue`, con `GastoForm.vue` y `MermaAjuste.vue`), el cuadre y el Libro Diario en Resúmenes, y los turnos en su propia sección (desactivados, ADR-0011). La sección Reposición se eliminó por orden de Alain el 2026-12-07 (su ruta ya no existe). La sección «Equipo» (cuentas jefe/empleados, ADR-0009 y ADR-0013) vive en `/equipo`: solo el jefe; ahí se crean los empleados (usuario y contraseña), se les crea la cuenta en la nube y se les avisa, bloquea y revoca.
 
 ## Stores principales
 
