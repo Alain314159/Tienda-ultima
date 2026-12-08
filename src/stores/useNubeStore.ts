@@ -32,7 +32,7 @@ import {
 } from '../sync/nube';
 import { hayConectividadReal } from '../sync/conectividad';
 import { medirDesfaseReloj, avisoDesfaseReloj } from '../sync/reloj';
-import { TiempoReal, crearTiempoReal, type DepsTiempoReal, type EstadoTiempoReal } from '../sync/tiempoReal';
+import type { TiempoReal, DepsTiempoReal, EstadoTiempoReal } from '../sync/tiempoReal';
 import type { ClienteNube, SesionNube } from '../sync/nube';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { recargarTodoStores } from './recarga';
@@ -120,6 +120,18 @@ export interface OpcionesIniciarTiempoReal {
   intervaloAceleradorMs?: number;
   /** Solo tests: retardo entre reintentos. */
   retardoReintento?: (intento: number) => number;
+}
+
+/**
+ * Carga perezosa de `tiempoReal.ts` (A9b, rendimiento): el módulo no va
+ * en el bundle inicial — se importa solo cuando llega la primera sesión
+ * (la suscripción no hace falta durante el primer pintado). La promesa
+ * se cachea para que dos llamadas simultáneas no importen dos veces.
+ */
+let moduloTiempoReal: Promise<typeof import('../sync/tiempoReal')> | null = null;
+function cargarModuloTiempoReal(): Promise<typeof import('../sync/tiempoReal')> {
+  moduloTiempoReal ??= import('../sync/tiempoReal');
+  return moduloTiempoReal;
 }
 
 export const useNubeStore = defineStore('nube', () => {
@@ -308,7 +320,7 @@ export const useNubeStore = defineStore('nube', () => {
     // Con sesión, la suscripción en vivo arranca sola si el tiempo real
     // está habilitado (App.vue al arrancar); sin habilitar, no hace nada
     // (así los tests que llaman a setSesion no abren suscripciones).
-    if (correo) asegurarTiempoReal();
+    if (correo) void asegurarTiempoReal();
   }
 
   /**
@@ -643,15 +655,17 @@ export const useNubeStore = defineStore('nube', () => {
     tiempoRealHabilitado = true;
     opcionesTiempoReal = opciones;
     clienteTiempoReal = opciones.cliente;
-    asegurarTiempoReal();
+    void asegurarTiempoReal();
   }
 
   /**
    * Arranca la suscripción si está habilitada, no está ya arrancada y
    * hay sesión. La llama `setSesion` (toda sesión —correo, Google,
    * empleado directo o restaurada— pasa por ahí) y `iniciarTiempoReal`.
+   * Sin fábrica inyectada (producción), el módulo se importa aquí —
+   * fuera del arranque, con sesión ya presente — no al arrancar la app.
    */
-  function asegurarTiempoReal(): void {
+  async function asegurarTiempoReal(): Promise<void> {
     if (!tiempoRealHabilitado || instanciaTiempoReal || !sesionCorreo.value) return;
     const opciones = opcionesTiempoReal ?? {};
     const deps: DepsTiempoReal = {
@@ -669,7 +683,10 @@ export const useNubeStore = defineStore('nube', () => {
     if (opciones.tiempoSuscripcionMs !== undefined) deps.tiempoSuscripcionMs = opciones.tiempoSuscripcionMs;
     if (opciones.intervaloAceleradorMs !== undefined) deps.intervaloAceleradorMs = opciones.intervaloAceleradorMs;
     if (opciones.retardoReintento) deps.retardoReintento = opciones.retardoReintento;
-    instanciaTiempoReal = (opciones.crear ?? crearTiempoReal)(deps);
+    const crearFabrica = opciones.crear ?? (await cargarModuloTiempoReal()).crearTiempoReal;
+    // La sesión pudo cerrarse mientras se importaba el módulo.
+    if (!tiempoRealHabilitado || instanciaTiempoReal || !sesionCorreo.value) return;
+    instanciaTiempoReal = crearFabrica(deps);
     void instanciaTiempoReal.iniciar();
   }
 
@@ -685,7 +702,7 @@ export const useNubeStore = defineStore('nube', () => {
   /** Reintento manual (botón «Reintentar» de «La tienda ahora mismo»). */
   function reintentarTiempoReal(): void {
     if (instanciaTiempoReal) void instanciaTiempoReal.reintentar();
-    else asegurarTiempoReal();
+    else void asegurarTiempoReal();
   }
 
   /**
