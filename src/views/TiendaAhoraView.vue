@@ -149,7 +149,7 @@ const resumen = computed(() =>
 );
 
 function textoCaminoTienda(camino: CaminoTienda): string {
-  return camino === 'wifi' ? 'Por WiFi' : camino === 'nube' ? 'Por nube' : 'Sin conexión';
+  return camino === 'local' ? 'Por WiFi' : camino === 'nube' ? 'Por nube' : 'Sin conexión';
 }
 
 const textoEstadoTiempoReal = computed(() => {
