@@ -163,7 +163,7 @@ const leerDB = (page, store, fn) => page.evaluate(async ({ store: nombreStore, f
     await page.fill('input[placeholder="Nombre del producto"]', 'Papa Test');
     await page.fill('input[placeholder="Precio de venta"]', '8');
     await page.fill('input[placeholder="Stock mín."]', '3');
-    await clickVisible(page, 'section:visible button:has-text("Guardar")');
+    await clickVisible(page, '.modal-box button:has-text("Guardar")');
     await esperar(1500);
 
     const numProd = await leerDB(page, 'productos', arr => arr.length);

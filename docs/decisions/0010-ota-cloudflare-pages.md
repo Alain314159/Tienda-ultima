@@ -2,21 +2,28 @@
 
 > **Lector:** quien mantiene la app o su asistente de IA. ·
 > **Tipo:** explicación · **Versión de la app:** la vigente en `package.json` ·
-> **Última revisión:** 2026-12-07 · **Estado:** aceptada (en implementación)
+> **Última revisión:** 2026-12-08 (revisión final: cliente OTA O1–O3
+> integrado, 73 tests; O4 en la rama `ota-4` sin integrar) ·
+> **Estado:** aceptada (parcialmente implementada: cliente sí, servidor no)
 
 Fecha: 2026-12-07
 
 ## Estado
 
-Aceptado. En implementación.
+Aceptado. Parcialmente implementado: el cliente OTA (lotes O1–O3)
+está integrado; el lado servidor (lote O4) no. Ver «Estado de
+implementación» al final.
 
 ## Contexto
 
 La app tuvo OTA hasta el 2026-12-02 (Capgo + GitHub Pages). El
 2026-12-03 Alain ordenó eliminar Capgo por completo: Capgo no pudo
 verificar el pago y la facturación no se puede actualizar desde Cuba.
-Desde entonces no hay OTA: la PWA se actualiza sola al recargar y el
-APK se reinstala a mano desde GitHub Releases.
+Desde entonces la PWA se actualiza sola al recargar y el APK se
+reinstala a mano desde GitHub Releases; la OTA propia con Cloudflare
+Pages tiene el cliente construido (lotes O1–O3, 2026-12-07) pero el
+lado servidor (lote O4) sigue sin integrar, así que todavía no
+descarga ningún bundle.
 
 El 2026-12-06 Alain ordenó investigar y construir nosotros mismos un
 sistema de actualizaciones, GRATIS. El diseño
@@ -65,3 +72,20 @@ respondió a las 6 preguntas del diseño y quedó decidido lo de abajo.
   APK; un bundle OTA no puede llevar migraciones de esquema.
 - Neutras: la PWA web sigue actualizándose sola con el service
   worker; el APK sin OTA sigue instalándose desde GitHub Releases.
+
+## Estado de implementación
+
+- Lotes O1–O3 integrados (2026-12-07): cliente OTA en
+  `src/sync/ota.ts` con `@capawesome/capacitor-live-update`
+  (`package.json`), firma RSA, descarga con pausa/reanudación,
+  pregunta con datos móviles, aplicación al próximo arranque y
+  rollback al bundle del APK. Tests en `tests/ota-lote-o1.test.js`,
+  `tests/ota-lote-o2.test.js` y `tests/ota-lote-o3.test.js`
+  (73 tests). El cliente se inicializa solo en el APK (`src/main.ts`).
+- Lote O4 NO integrado: el job de CI que publica el bundle firmado
+  y `updates.json` en Cloudflare Pages vive en la rama `ota-4`
+  (commit `0145a5c`). Tampoco existen todavía el proyecto de
+  Cloudflare Pages ni sus secretos (dependen de Alain). **Sin O4 la
+  OTA no funciona: el cliente no tiene de dónde descargar.** Hasta
+  entonces, el APK se reinstala a mano (ver
+  [ACTUALIZACIONES.md](../ACTUALIZACIONES.md)).

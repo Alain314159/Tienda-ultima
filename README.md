@@ -1,6 +1,10 @@
 # 🏪 Tienda Pro
 
-Aplicación web progresiva (PWA) para gestión completa de tienda: ventas, compras, inventario por lotes, caja, patrimonio, socios, contabilidad y reportes. Funciona **100% offline** con datos locales (IndexedDB) y se puede instalar como app en el celular.
+> **Lector:** quien llega al proyecto · **Tipo:** puerta de entrada ·
+> **Versión de la app:** la vigente en `package.json` (6.0.0) ·
+> **Última revisión:** 2026-12-08
+
+Aplicación web progresiva (PWA) para gestión completa de tienda: ventas, compras, inventario por lotes, caja, patrimonio, socios, contabilidad y resúmenes. Funciona **offline-first** con datos locales (IndexedDB) y **con backend propio (Supabase)**: sincronización en la nube con tiempo real y por WiFi directo entre teléfonos. Se puede instalar como app en el celular (APK Android).
 
 **Demo:** <https://alain314159.github.io/Tienda-ultima/>
 
@@ -11,9 +15,9 @@ Aplicación web progresiva (PWA) para gestión completa de tienda: ventas, compr
 - **Ventas** con costo real por FIFO (lotes con costos distintos), cobro con vuelto y anulación con restauración de stock.
 - **Compras e inventario** por lotes, con alertas de stock bajo y mermas.
 - **Caja** con arqueos, **patrimonio** con capital y retiros, **socios** con reparto proporcional de ganancia.
-- **Contabilidad completa:** balance con partida doble, estado de resultados, libro diario, balanza de comprobación, cierres y reportes en PDF.
-- **Cuadre por turno** y **modo empleado** (solo Ventas, salida con PIN del dueño).
-- **Sincronización opcional:** en la nube (Supabase, con Google) o por WiFi directo entre dos teléfonos.
+- **Contabilidad completa:** balance con partida doble, estado de resultados, libro diario, balanza de comprobación, cierres y resúmenes en PDF.
+- **Cuadre por turno** (desactivado) y **modo empleado** (solo Ventas, salida con PIN del dueño). **Equipo:** el jefe crea empleados con usuario y contraseña y el empleado entra directo en su teléfono, con internet o sin ella si ya entró antes.
+- **Sincronización:** en la nube (Supabase, con Google o con correo y contraseña, tiempo real) o por WiFi directo entre dos teléfonos.
 - **Respaldos** automáticos, planos y cifrados (AES-256-GCM), y **actualizaciones OTA** manuales.
 
 El detalle de cada módulo está en el [manual de usuario](docs/MANUAL-USUARIO.md).
@@ -54,7 +58,7 @@ Toda la documentación vive en [`docs/`](docs/README.md), repartida en varios ar
 | --- | --- |
 | [docs/COMO-EMPEZAR.md](docs/COMO-EMPEZAR.md) | De cero a la app corriendo. |
 | [docs/MANUAL-USUARIO.md](docs/MANUAL-USUARIO.md) | Guía de uso por módulo. |
-| [docs/MODELO-DATOS.md](docs/MODELO-DATOS.md) | Esquema IndexedDB canónico (21 tablas, v12) y migraciones. |
+| [docs/MODELO-DATOS.md](docs/MODELO-DATOS.md) | Esquema IndexedDB canónico (27 tablas, Dexie v17) y migraciones. |
 | [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md) | Mapa C4, rutas, stores y flujo de un dato. |
 | [docs/SINCRONIZACION.md](docs/SINCRONIZACION.md) | Sync en nube y por WiFi, conflictos y límites. |
 | [docs/SEGURIDAD.md](docs/SEGURIDAD.md) | PIN, cifrado, qué datos salen del teléfono. |
@@ -67,7 +71,7 @@ Toda la documentación vive en [`docs/`](docs/README.md), repartida en varios ar
 
 ## 🔒 Privacidad
 
-- **Sin servidores.** Todo se procesa en tu dispositivo; la única cuenta es tu Google, y solo para la sincronización en la nube (opcional).
+- **Con backend propio (Supabase), opcional.** Todo se procesa en tu dispositivo; los datos de la tienda solo salen del teléfono si entras a la nube (cuenta de Google o de correo y contraseña) o si los pasas por WiFi directo a otro teléfono. Sin sincronización, nada sale.
 - **Sin rastreo.** No hay analytics ni cookies de terceros.
 - **PIN hasheado** (PBKDF2-SHA256) y **backups cifrados** (AES-256-GCM).
 

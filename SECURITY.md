@@ -1,5 +1,9 @@
 # Política de seguridad — Tienda Pro
 
+> **Lector:** quien mantiene la app o su asistente de IA ·
+> **Tipo:** referencia · **Versión de la app:** la vigente en
+> `package.json` (6.0.0) · **Última revisión:** 2026-12-08
+
 ## Versiones soportadas
 
 | Versión | Soportada |

@@ -82,7 +82,7 @@ reutiliza la de fiados en variante empleado):
 | `/tienda-ahora`     | `TiendaAhoraView.vue`     | La tienda ahora mismo, en vivo (solo jefe)                  |
 | `/ventas-conflicto` | `VentasConflictoView.vue` | Ventas en conflicto (solo jefe)                             |
 
-La barra inferior muestra Inicio, Ventas, Compras e Inventario; el resto vive en `SheetMas.vue` (botón **Más**): Fiados, Caja, Resúmenes, Turnos y empleados, Equipo, Compartir por WiFi, Nube y cuenta, Ajustes. La sección Productos ya no existe como ruta: su formulario, lista, búsqueda y filtros viven en Inventario (`InventarioView.vue`). La vieja ruta `/socios` redirige a `/caja`; las vistas de Gastos y Reportes desaparecieron en el Hito 3 (2026-12-06): los gastos, la merma y el arqueo viven en Caja (`CajaView.vue`, con `GastoForm.vue` y `MermaAjuste.vue`), el cuadre y el Libro Diario en Resúmenes, y los turnos en su propia sección (desactivados, ADR-0011). La sección Reposición se eliminó por orden de Alain el 2026-12-07 (su ruta ya no existe). La sección «Equipo» (cuentas jefe/empleados, ADR-0009 y ADR-0013) vive en `/equipo`: solo el jefe; ahí se crean los empleados (usuario y contraseña), se les crea la cuenta en la nube y se les avisa, bloquea y revoca.
+La barra inferior muestra Inicio, Ventas, Compras e Inventario; el resto vive en `SheetMas.vue` (botón **Más**): Fiados, Clientes, Equipo, La tienda ahora mismo, Ventas en conflicto (solo si hay alguna), Caja, Resúmenes, Turnos y empleados, Compartir por WiFi, Nube y cuenta, Ajustes. La sección Productos ya no existe como ruta: su formulario, lista, búsqueda y filtros viven en Inventario (`InventarioView.vue`). La vieja ruta `/socios` redirige a `/caja`; las vistas de Gastos y Reportes desaparecieron en el Hito 3 (2026-12-06): los gastos, la merma y el arqueo viven en Caja (`CajaView.vue`, con `GastoForm.vue` y `MermaAjuste.vue`), el cuadre y el Libro Diario en Resúmenes, y los turnos en su propia sección (desactivados, ADR-0011). La sección Reposición se eliminó por orden de Alain el 2026-12-07 (su ruta ya no existe). La sección «Equipo» (cuentas jefe/empleados, ADR-0009 y ADR-0013) vive en `/equipo`: solo el jefe; ahí se crean los empleados (usuario y contraseña), se les crea la cuenta en la nube y se les avisa, bloquea y revoca.
 
 ## Stores principales
 
@@ -143,8 +143,8 @@ frío»); el resto se documenta aquí como «partir cuando se toque».
 
 **Pendientes — partir cuando se toquen (no en frío):**
 
-- `useVentasStore` (688 líneas), `useCierresStore` (422): dividir cuando se les añada responsabilidad.
-- `src/styles.css` (3369 líneas): partir por sección cuando se toque el tema.
-- `sync/motor.ts` (611), `sync/nube.ts` (823), `insights.ts` (588), `App.vue` (727), `components/SyncWifi.vue` (968): el resto de cada uno (máquina de fases y emparejamiento de SyncWifi, secciones de recomendaciones que comparten índices) se parte cuando se toque.
+- `useVentasStore` (810 líneas), `useCierresStore` (507): dividir cuando se les añada responsabilidad.
+- `src/styles.css` (3396 líneas): partir por sección cuando se toque el tema.
+- `sync/motor.ts` (643), `sync/nube.ts` (913), `insights.ts` (586), `App.vue` (839), `components/SyncWifi.vue` (1118): el resto de cada uno (máquina de fases y emparejamiento de SyncWifi, secciones de recomendaciones que comparten índices) se parte cuando se toque. (Conteos medidos con `wc -l` en la revisión final, 2026-12-08.)
 - `ReportesView.vue` ya no existe (disuelta en el Hito 3): su parte de C-M3 ya está hecha por otros.
 - Los otros 13 stores con carga perezosa plana conservan sus 3 miembros por tabla y migran al registro `cargas` cuando se toquen (solo capital/socios migraron en r16).

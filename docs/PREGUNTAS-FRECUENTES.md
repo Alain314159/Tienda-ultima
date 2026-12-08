@@ -2,17 +2,18 @@
 
 > **Lector:** quien usa la app ·
 > **Tipo:** guía · **Versión de la app:** la vigente en `package.json` ·
-> **Última revisión:** 2026-11-28 · **Estado:** vigente
+> **Última revisión:** 2026-12-08 (revisión final: sin Reportes — es
+> Resúmenes — y sin «solo Google») · **Estado:** vigente
 
 ## Uso diario
 
 ### ¿La app funciona sin internet?
 
-Sí. Todo (ventas, compras, inventario, caja, reportes) funciona sin internet porque los datos viven en el teléfono. Internet solo hace falta para entrar con Google y sincronizar en la nube, y para instalar o actualizar la app. Si ves el chip rojo de «sin conexión» en el encabezado, la app sigue funcionando normal: solo indica que no hay red.
+Sí. Todo (ventas, compras, inventario, caja, resúmenes) funciona sin internet porque los datos viven en el teléfono. Internet solo hace falta para entrar con Google o con correo y sincronizar en la nube, para que un empleado entre por primera vez con su usuario y contraseña en la nube, y para instalar o actualizar la app. Si ves el chip rojo de «sin conexión» en el encabezado, la app sigue funcionando normal: solo indica que no hay red.
 
 ### ¿Cómo cambio el nombre de la tienda?
 
-**Más → Ajustes → Nombre de la tienda**. Se muestra en el encabezado y en los reportes.
+**Más → Ajustes → Nombre de la tienda**. Se muestra en el encabezado y en los resúmenes.
 
 ### ¿Cómo cambio el tema o el tamaño de la letra?
 
@@ -42,7 +43,7 @@ Solo se puede archivar un producto **sin stock**. Vende o ajusta lo que queda y 
 
 ### Creé un producto en un teléfono y no aparece en el otro
 
-1. Comprueba que los dos teléfonos entraron con la **misma cuenta de Google** (en **Nube y cuenta** debe decir el mismo correo).
+1. Comprueba que los dos teléfonos entraron con la **misma cuenta** (en **Nube y cuenta** debe decir el mismo correo, sea Google o correo y contraseña).
 2. En el teléfono donde creaste el producto, toca **Sincronizar ahora**.
 3. Espera unos segundos y en el otro teléfono toca **Sincronizar ahora**.
 4. Mira el indicador del encabezado: si está en rojo («Error de sync»), tócalo para ver el error; lo más común es no tener internet en ese momento.
@@ -51,7 +52,7 @@ Solo se puede archivar un producto **sin stock**. Vende o ajusta lo que queda y 
 ### La sincronización no avanza o da error
 
 - Sin internet, la sync en la nube no puede subir ni bajar: espera a tener conexión; los cambios se guardan localmente y se envían cuando vuelva la red.
-- Si el error persiste con internet, cierra la sesión en **Nube y cuenta** y vuelve a entrar con Google.
+- Si el error persiste con internet, cierra la sesión en **Nube y cuenta** y vuelve a entrar con Google o con correo y contraseña.
 - Si aparece «Google todavía no está conectado al proyecto de la nube», falta el paso del dueño de la cuenta de Supabase (ver [GUIA-CONECTAR-GOOGLE.md](GUIA-CONECTAR-GOOGLE.md)).
 
 ### ¿La sync por WiFi no conecta?
@@ -78,7 +79,7 @@ No. El PIN, el tema, el nombre de la tienda y demás ajustes son **por teléfono
 
 ### ¿Cómo recupero mis datos si cambio de teléfono?
 
-La vía rápida: en el teléfono viejo, **Ajustes → Datos y seguridad → Exportar respaldo** y elige **Cifrado (recomendado)**, pasa el archivo al nuevo y en el nuevo toca **Importar datos**. También puedes entrar con Google en el nuevo y dejar que la nube baje los datos. Detalles en [RESPALDOS.md](RESPALDOS.md).
+La vía rápida: en el teléfono viejo, **Ajustes → Datos y seguridad → Exportar respaldo** y elige **Cifrado (recomendado)**, pasa el archivo al nuevo y en el nuevo toca **Importar datos**. También puedes entrar con Google o con correo en el nuevo y dejar que la nube baje los datos. Detalles en [RESPALDOS.md](RESPALDOS.md).
 
 ### Olvidé la contraseña del respaldo cifrado
 
@@ -123,4 +124,4 @@ Usa Chrome o Edge en Android (menú → «Instalar aplicación») o Safari en iP
 
 ### ¿Puedo usar la app en dos teléfonos a la vez?
 
-Sí: instala la app en los dos y usa la sincronización en la nube (con la misma cuenta de Google) o el WiFi directo. Cada teléfono guarda su copia local y el motor de sync mezcla los cambios.
+Sí: instala la app en los dos y usa la sincronización en la nube (con la misma cuenta, Google o correo) o el WiFi directo. Cada teléfono guarda su copia local y el motor de sync mezcla los cambios.

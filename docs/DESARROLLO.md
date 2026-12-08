@@ -2,7 +2,9 @@
 
 > **Lector:** quien mantiene la app o su asistente de IA.
 > **Tipo:** guía · **Versión de la app:** la vigente en
-> `package.json` · **Última revisión:** 2026-11-28 · **Estado:** vigente
+> `package.json` · **Última revisión:** 2026-12-08 (revisión final:
+> rutas y vistas al día, migraciones 0004 y 0005, Lote A2 integrado,
+> `versionCode` corregido) · **Estado:** vigente
 
 El esquema canónico de la base de datos vive en
 [MODELO-DATOS.md](MODELO-DATOS.md); aquí solo se resume. El mapa
@@ -10,23 +12,23 @@ general de arquitectura está en [ARQUITECTURA.md](ARQUITECTURA.md).
 
 ## Stack
 
-| Capa          | Tecnología                                                                                                                                                                                                                                                                |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Framework     | Vue 3.5 + TypeScript, `<script setup>`, Composition API                                                                                                                                                                                                                   |
-| Bundler       | Vite 8                                                                                                                                                                                                                                                                    |
-| Estado        | Pinia (un store por responsabilidad)                                                                                                                                                                                                                                      |
-| Router        | Vue Router 5, hash history, lazy loading por vista                                                                                                                                                                                                                        |
-| Datos locales | Dexie.js 4 sobre IndexedDB (`TiendaProDB`)                                                                                                                                                                                                                                |
-| UI            | reka-ui (modales accesibles), vue-sonner (toasts), @lucide/vue (iconos), Chart.js + vue-chartjs                                                                                                                                                                           |
-| Validación    | Zod (`src/schemas/`)                                                                                                                                                                                                                                                      |
-| Búsqueda      | MiniSearch (carga diferida, tolerante a errores de tipeo)                                                                                                                                                                                                                 |
-| PDF           | jsPDF + jspdf-autotable                                                                                                                                                                                                                                                   |
-| PWA           | vite-plugin-pwa (Service Worker)                                                                                                                                                                                                                                          |
-| Nube          | @supabase/supabase-js (solo Auth con Google y las funciones RPC de sync)                                                                                                                                                                                                  |
-| WiFi          | WebRTC sin STUN/TURN (`iceServers: []`), QR con `qrcode`/`jsqr`, códigos en Base45                                                                                                                                                                                        |
-| APK           | Capacitor 8 (`com.tiendapro.app`), notificaciones locales; OTA autoalojada en implementación (ADR-0010): Capgo eliminado el 2026-12-03, el APK se actualiza reinstalando desde GitHub Releases hasta que la OTA esté lista (ver [ACTUALIZACIONES.md](ACTUALIZACIONES.md)) |
-| Tests         | Vitest (unitarios + montaje de la app), Playwright (smoke y funcional)                                                                                                                                                                                                    |
-| Calidad       | ESLint, Stylelint, Prettier, vue-tsc, commitlint, Husky                                                                                                                                                                                                                   |
+| Capa          | Tecnología                                                                                                                                                                                                                                                                                                       |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Framework     | Vue 3.5 + TypeScript, `<script setup>`, Composition API                                                                                                                                                                                                                                                          |
+| Bundler       | Vite 8                                                                                                                                                                                                                                                                                                           |
+| Estado        | Pinia (un store por responsabilidad)                                                                                                                                                                                                                                                                             |
+| Router        | Vue Router 5, hash history, lazy loading por vista                                                                                                                                                                                                                                                               |
+| Datos locales | Dexie.js 4 sobre IndexedDB (`TiendaProDB`)                                                                                                                                                                                                                                                                       |
+| UI            | reka-ui (modales accesibles), vue-sonner (toasts), @lucide/vue (iconos), Chart.js + vue-chartjs                                                                                                                                                                                                                  |
+| Validación    | Zod (`src/schemas/`)                                                                                                                                                                                                                                                                                             |
+| Búsqueda      | MiniSearch (carga diferida, tolerante a errores de tipeo)                                                                                                                                                                                                                                                        |
+| PDF           | jsPDF + jspdf-autotable                                                                                                                                                                                                                                                                                          |
+| PWA           | vite-plugin-pwa (Service Worker)                                                                                                                                                                                                                                                                                 |
+| Nube          | @supabase/supabase-js (Auth con Google y con correo/contraseña, y las funciones RPC de sync)                                                                                                                                                                                                                     |
+| WiFi          | WebRTC sin STUN/TURN (`iceServers: []`), QR con `qrcode`/`jsqr`, códigos en Base45                                                                                                                                                                                                                               |
+| APK           | Capacitor 8 (`com.tiendapro.app`), notificaciones locales; OTA propia con Cloudflare Pages: cliente integrado (lotes O1–O3, ADR-0010), lado servidor (O4) en la rama `ota-4` sin integrar — hasta entonces el APK se actualiza reinstalando desde GitHub Releases (ver [ACTUALIZACIONES.md](ACTUALIZACIONES.md)) |
+| Tests         | Vitest (unitarios + montaje de la app), Playwright (smoke y funcional)                                                                                                                                                                                                                                           |
+| Calidad       | ESLint, Stylelint, Prettier, vue-tsc, commitlint, Husky                                                                                                                                                                                                                                                          |
 
 La app es **offline-first y con backend propio (Supabase, ADR-0008)**:
 todo vive en el navegador/teléfono y funciona sin internet; Supabase
@@ -44,20 +46,20 @@ Tienda-ultima/
 ├── src/
 │   ├── App.vue          # Shell: encabezado, SyncIndicador, BottomNav, modales
 │   ├── main.ts          # Entry point + Service Worker + botón atrás nativo
-│   ├── db.ts            # Dexie tipado (TiendaProDB, versiones 1–16)
+│   ├── db.ts            # Dexie tipado (TiendaProDB, versiones 1–17)
 │   ├── types/           # Interfaces de dominio (Producto, Venta, ...)
 │   ├── constants.ts     # Constantes (categorías de gasto, métodos de pago, ...)
 │   ├── insights.ts      # Motor de recomendaciones y anomalías
-│   ├── router/          # 12 rutas con lazy loading (hash history)
+│   ├── router/          # 14 rutas con lazy loading (hash history)
 │   ├── sync/            # Motor de sincronización + transportes
 │   ├── stores/          # Pinia: un store por responsabilidad
 │   ├── composables/     # useCobro, useCuadre, useGestos, useGraficos, ...
 │   ├── components/      # AjustesModal, BottomNav, SheetMas, SyncWifi, ...
-│   ├── views/           # 11 vistas (una por ruta; /clientes/:id reutiliza ClientesView)
+│   ├── views/           # 12 vistas (una por ruta; /clientes/:id reutiliza ClientesView)
 │   ├── services/        # fifo, backup, pin, pdf, libroDiario, autosave, ...
 │   ├── utils/           # fecha, formato, numero, id, toast, ...
 │   └── styles.css
-├── supabase/migrations/ # 0001_sync_nube.sql (tabla sync_registros + RPC)
+├── supabase/migrations/ # 0001_sync_nube.sql (tabla sync_registros + RPC), 0002_sync_turnos.sql, 0003_miembros_tienda.sql, 0004_tiempo_real.sql, 0005_validacion_servidor.sql
 ├── tests/               # Vitest + Playwright (smoke, funcional, estrés)
 ├── capacitor.config.json
 ├── vite.config.ts       # base '/Tienda-ultima/' en web, './' en Capacitor
@@ -98,17 +100,18 @@ El despliegue web publica en GitHub Pages con base `/Tienda-ultima/` (`https://a
 ## Actualizaciones
 
 Capgo se eliminó por completo el 2026-12-03 (oleada P0-5). Su
-reemplazo, la OTA autoalojada con Cloudflare Pages (ADR-0010), está en
-implementación desde el 2026-12-07: hasta que esté lista, la PWA se
-actualiza sola con el service worker al recargar, y el APK se
-actualiza reinstalando desde GitHub Releases. Detalle completo en
-[ACTUALIZACIONES.md](ACTUALIZACIONES.md).
+reemplazo, la OTA propia con Cloudflare Pages (ADR-0010), tiene el
+cliente integrado desde el 2026-12-07 (lotes O1–O3: `src/sync/ota.ts`,
+73 tests); el lado servidor (lote O4, rama `ota-4`) sigue sin
+integrar, así que la PWA se actualiza sola con el service worker al
+recargar y el APK se actualiza reinstalando desde GitHub Releases.
+Detalle completo en [ACTUALIZACIONES.md](ACTUALIZACIONES.md).
 
 ## Nube (Supabase)
 
 - Proyecto: **Gestion-tienda-pro** (`chstqhjoizljlpgehdkn`), región `ca-central-1`, Postgres 17.
-- Migraciones aplicadas: `supabase/migrations/0001_sync_nube.sql` (tabla `sync_registros` + funciones `sync_empujar`/`sync_tirar`/`sync_latido`), `0002_sync_turnos.sql` y `0003_miembros_tienda.sql` (membresía de tienda, RLS, CHECK con 21 valores; aplicada 2026-12-07).
-- Auth: **Google y correo/contraseña** (OAuth web, redirect `https://chstqhjoizljlpgehdkn.supabase.co/auth/v1/callback`); el acceso por email se habilitó con la confirmación desactivada el 2026-12-07 (paso A0); la pantalla de correo en la app es el Lote A2, en curso. Pantalla de consentimiento en producción: app «Tienda Pro», home y privacidad en GitHub Pages.
+- Migraciones aplicadas: `supabase/migrations/0001_sync_nube.sql` (tabla `sync_registros` + funciones `sync_empujar`/`sync_tirar`/`sync_latido`), `0002_sync_turnos.sql`, `0003_miembros_tienda.sql` (membresía de tienda, RLS, CHECK con 21 valores; aplicada 2026-12-07), `0004_tiempo_real.sql` (Realtime; aplicada y verificada) y `0005_validacion_servidor.sql` (validación en el servidor; aplicada y verificada 2026-12-08: 8/10 PASS, 0 FAIL, 2 SKIP de Realtime en vivo).
+- Auth: **Google y correo/contraseña** (OAuth web, redirect `https://chstqhjoizljlpgehdkn.supabase.co/auth/v1/callback`); el acceso por email se habilitó con la confirmación desactivada el 2026-12-07 (paso A0) y la pantalla de correo en la app es el Lote A2, integrado 2026-12-07. Pantalla de consentimiento en producción: app «Tienda Pro», home y privacidad en GitHub Pages.
 - La app nunca lee/escribe `sync_registros` directamente: solo a través de las funciones RPC, con la sesión del usuario.
 
 ## Problemas conocidos del desarrollo (2026-12-07)
@@ -138,7 +141,7 @@ diario de la app:
   regresión: en CI pasan. Antes de declarar una regresión de sync,
   repetir en CI o en aislamiento.
 - **Android `versionCode 1` / `versionName "1.0"` con la app en
-  6.0.0** (auditoría Capacitor, H2). Reinstalar el APK encima del
-  viejo puede fallar; desinstalar pierde los datos locales. La
-  corrección es el lote C2 (sincronizar la versión Android con
-  `package.json`: `versionCode 60000`, `versionName "6.0.0"`).
+  6.0.0** (auditoría Capacitor, H2). **Corregido (lote C2):**
+  `versionCode 60000`, `versionName "6.0.0"`, sincronizados con
+  `package.json` por `scripts/sync-android-version.mjs`. Reinstalar
+  el APK encima del viejo ya no falla por la versión.

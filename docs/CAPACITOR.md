@@ -2,7 +2,9 @@
 
 > **Lector:** quien mantiene la app o su asistente de IA ·
 > **Tipo:** referencia · **Versión de la app:** la vigente en `package.json` ·
-> **Última revisión:** 2026-12-07 · **Estado:** vigente
+> **Última revisión:** 2026-12-08 (revisión final: escáner con
+> `@zxing/browser` — no con plugin de Capacitor —, `@capacitor/haptics`
+> en el inventario y OTA cliente integrada) · **Estado:** vigente
 
 La app es una PWA (Vue 3 + Vite) que en Android corre dentro de
 Capacitor 8. La web se prueba en el navegador; los usuarios la usan
@@ -16,15 +18,20 @@ está en `docs/ACTUALIZACIONES.md`.
 ## Inventario de plugins
 
 Todos en la línea 8.x (Capacitor 8.6.2). Capacitor 9 sigue aparcado
-(D-E2): no es final. Los plugins se importan de forma estática en los
-módulos que los usan; nada de dynamic import para separarlos del grafo
-inicial (P2-A).
+(D-E2): no es final. La mayoría se importa de forma estática en los
+módulos que los usan; `@capacitor/browser` y `@capacitor/share` se
+cargan con `import()` dinámico solo cuando se usan (`src/sync/nube.ts`
+y `src/composables/useCompartir.ts`), para no pesar en el arranque.
+El escáner de código de barras NO es un plugin de Capacitor: es la
+librería web `@zxing/browser` (+ `@zxing/library`), cargada también
+con `import()` dinámico en `src/composables/useEscanerCodigo.ts`.
 
 | Plugin                           | Versión | Para qué                                                 | Dónde se usa                                                                                                                             |
 | -------------------------------- | ------- | -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | `@capacitor/app`                 | ^8.1.2  | Botón atrás, suspensión, enlace profundo de OAuth        | `src/main.ts` (backButton), `src/sync/nube.ts` (`appUrlOpen` → `tiendapro://auth`), `src/services/autosave.ts`, `src/services/logger.ts` |
 | `@capacitor/browser`             | ^8.0.5  | Abrir el navegador del sistema para el acceso con Google | `src/sync/nube.ts`                                                                                                                       |
 | `@capacitor/filesystem`          | ^8.1.5  | Archivos: logs, PDF, respaldo, entrega de archivos       | `src/services/logger.ts`, `src/services/pdf.ts`, `src/services/backupFolder.ts`, `src/stores/backup/entregarArchivo.ts`                  |
+| `@capacitor/haptics`             | 8.0.2   | Vibración (`Haptics.vibrate`)                            | `src/utils/haptics.ts` (la vibración de `utils/formato.ts` delega aquí en nativo; en web, `navigator.vibrate`)                           |
 | `@capacitor/local-notifications` | ^8.3.1  | Notificaciones locales (avisos de la tienda)             | `src/stores/useNotificacionesStore.ts`                                                                                                   |
 | `@capacitor/network`             | ^8.0.1  | Estado real de la red (WiFi/datos/sin conexión)          | `src/services/conectividad.ts` (C1), `src/sync/conectividad.ts` (latido)                                                                 |
 | `@capacitor/preferences`         | ^8.0.1  | Preferencias persistentes (clave-valor)                  | `src/services/storage.ts`                                                                                                                |
@@ -34,9 +41,10 @@ inicial (P2-A).
 
 Plugins que NO se usan (no instalar): `@capgo/capacitor-updater`
 (eliminado 2026-12-03, decisión contra Capgo),
-`@capawesome-team/capacitor-barcode-scanner` (de pago; el escaneo de
-código de barras usa `@capacitor/barcode-scanner` oficial, ver
-`~/workspace/your_files/librerias-tienda-pro.md`).
+`@capawesome-team/capacitor-barcode-scanner` (de pago) y
+`@capacitor/barcode-scanner` (no existe como plugin oficial usado
+aquí): el escaneo de código de barras usa `@zxing/browser` +
+`@zxing/library` (librerías web, no plugins nativos).
 
 ## Configuración
 
@@ -58,7 +66,8 @@ código de barras usa `@capacitor/barcode-scanner` oficial, ver
 
 - `android/variables.gradle`: `minSdkVersion 24` (Android 8),
   `compileSdkVersion 36`, `targetSdkVersion 36`. Correctos para
-  Capacitor 8; no bajar el minSdk (el escáner de códigos exige 26).
+  Capacitor 8; no bajar el minSdk sin revisar los requisitos de los
+  plugins.
 - `android/app/build.gradle`: `applicationId com.tiendapro.app`,
   `versionCode 60000`, `versionName "6.0.0"` — sincronizados con
   `package.json` por `scripts/sync-android-version.mjs` (regla C2,
@@ -214,5 +223,10 @@ de almacenamiento; el teléfono sí.
   (`App.getInfo()` + API de Releases); necesita `https://api.github.com`
   en la CSP de `index.html` (r8) + UI en Ajustes/App.vue (r13). NO es
   OTA.
-- **P5** (OTA propia con Cloudflare Pages): trabajo aparte, en curso.
+- **P5** (OTA propia con Cloudflare Pages): cliente integrado
+  (lotes O1–O3, `src/sync/ota.ts`, 73 tests); lado servidor (O4) en
+  la rama `ota-4` sin integrar; proyecto de Cloudflare Pages y
+  secretos pendientes de Alain. Detalle en
+  [ACTUALIZACIONES.md](ACTUALIZACIONES.md) y
+  [ADR-0010](decisions/0010-ota-cloudflare-pages.md).
 - **P6** (Capacitor 9): aparcado hasta que sea final.

@@ -7,11 +7,24 @@
 **Capgo está eliminado por completo desde el 2026-12-03 (oleada P0-5,
 decisión del 2026-12-01).** No queda dependencia
 `@capgo/capacitor-updater`, ni configuración `CapacitorUpdater`, ni
-módulo OTA (`src/sync/ota.ts` borrado), ni paso en el workflow que
-genere `updates.json` o zips de actualización. **No se construyó ningún
-reemplazo OTA propio.** Las vías de actualización son las dos de abajo.
-(La OTA propia con Cloudflare Pages se está construyendo aparte; hasta
-que exista, el APK se reinstala a mano.)
+paso en el workflow que genere `updates.json` o zips de actualización
+en GitHub Pages.
+
+**La OTA propia con Cloudflare Pages SÍ está construida del lado del
+cliente** (lotes O1–O3, 2026-12-07): `src/sync/ota.ts` existe y se
+inicializa solo en el APK (`src/main.ts`), con el plugin
+`@capawesome/capacitor-live-update` (MIT, Capacitor 8) en modo
+autoalojado, firma RSA desde el día uno, descarga con
+pausa/reanudación, pregunta antes de usar datos móviles y aplicación
+al próximo arranque. Tests en `tests/ota-lote-o1.test.js`,
+`tests/ota-lote-o2.test.js` y `tests/ota-lote-o3.test.js` (73 tests).
+**Lo que falta es solo el lado servidor:** el lote O4 (job de CI que
+publica el bundle firmado y `updates.json` en Cloudflare Pages) vive
+en la rama `ota-4` (commit `0145a5c`) y NO está integrado en `main`;
+además faltan el proyecto de Cloudflare Pages y sus secretos, que
+dependen de Alain. Hasta que eso exista, la OTA no descarga nada y el
+APK se reinstala a mano con las dos vías de abajo. Decisión en
+[ADR-0010](decisions/0010-ota-cloudflare-pages.md).
 
 ## PWA (web): se actualiza sola al recargar
 
@@ -61,8 +74,10 @@ arriba.
 
 Los cambios nativos (plugins, permisos, icono, nombre, `appId`,
 cualquier cambio en `android/` o en `capacitor.config.json`) siempre
-exigieron un APK nuevo; ahora también lo exigen los cambios web, porque
-ya no hay descarga de bundle dentro de la app.
+exigieron un APK nuevo. Los cambios solo-web llegarán por OTA cuando
+el lado servidor (lote O4, rama `ota-4`) esté integrado y el proyecto
+de Cloudflare Pages exista; hasta entonces también exigen reinstalar
+el APK, porque la app aún no descarga bundles.
 
 ### Versión del APK (regla C2)
 
@@ -108,14 +123,15 @@ cuando sube `package.json` (v7.0.0 al final, cuando todo esté listo).
 
 ## Archivos implicados
 
-| Archivo                            | Papel                                                                             |
-| ---------------------------------- | --------------------------------------------------------------------------------- |
-| `src/main.ts`                      | Registro del service worker (PWA); el bloque nativo ya no inicializa ninguna OTA. |
-| `.github/workflows/deploy.yml`     | Build web + Pages, APK release firmado y job `release` (solo en tags `v*`).       |
-| `capacitor.config.json`            | Sin bloque `CapacitorUpdater`.                                                    |
-| `index.html`                       | CSP sin `https://api.capgo.app` en `connect-src`.                                 |
-| `scripts/sync-android-version.mjs` | Sincroniza `versionCode`/`versionName` con `package.json` (regla C2).             |
-| `docs/CAPACITOR.md`                | Todo lo de Capacitor/Android: plugins, permisos, build y pruebas en el teléfono.  |
+| Archivo                            | Papel                                                                                                                                                                                                                                                                 |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/main.ts`                      | Registro del service worker (PWA); en nativo inicializa la OTA propia (`src/sync/ota.ts`, lotes O1–O3) y comprueba si hay bundle nuevo al arrancar.                                                                                                                   |
+| `src/sync/ota.ts`                  | Cliente OTA: descarga con pausa/reanudación, verificación SHA-256 + firma RSA, pregunta con datos móviles, aplica al próximo arranque, rollback al bundle del APK si el nuevo no arranca. Sin servidor todavía: no descarga nada hasta que el lote O4 esté integrado. |
+| `.github/workflows/deploy.yml`     | Build web + Pages, APK release firmado y job `release` (solo en tags `v*`).                                                                                                                                                                                           |
+| `capacitor.config.json`            | Sin bloque `CapacitorUpdater`.                                                                                                                                                                                                                                        |
+| `index.html`                       | CSP sin `https://api.capgo.app` en `connect-src`.                                                                                                                                                                                                                     |
+| `scripts/sync-android-version.mjs` | Sincroniza `versionCode`/`versionName` con `package.json` (regla C2).                                                                                                                                                                                                 |
+| `docs/CAPACITOR.md`                | Todo lo de Capacitor/Android: plugins, permisos, build y pruebas en el teléfono.                                                                                                                                                                                      |
 
 ## Historial
 
@@ -130,3 +146,9 @@ cuando sube `package.json` (v7.0.0 al final, cuando todo esté listo).
   los tags `v*`; antes solo dejaba artifacts y el doc prometía Releases
   que no existían (H5). La guía de instalación y la regla de versión
   (C2) quedan documentadas aquí.
+- 2026-12-07 (lotes O1–O3): cliente OTA propio construido
+  (`src/sync/ota.ts`, plugin `@capawesome/capacitor-live-update`,
+  firma RSA, pausa/reanudación, 73 tests). El lado servidor (O4: job
+  de CI → Cloudflare Pages) quedó en la rama `ota-4` (commit
+  `0145a5c`), sin integrar; el proyecto de Cloudflare Pages y sus
+  secretos están pendientes de Alain. La OTA no funciona hasta entonces.

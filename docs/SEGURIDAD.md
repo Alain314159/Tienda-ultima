@@ -2,7 +2,7 @@
 
 > **Lector:** quien mantiene la app o su asistente de IA ·
 > **Tipo:** referencia · **Versión de la app:** la vigente en `package.json` ·
-> **Última revisión:** 2026-12-08 (Lote A12: validación en el servidor — migración 0005 APLICADA 2026-12-08 y verificada contra el proyecto real; SEG-P1 revisado tras r8, sigue pendiente) · **Estado:** vigente
+> **Última revisión:** 2026-12-08 (revisión final: migración 0005 APLICADA 2026-12-08 y verificada contra el proyecto real; SEG-P1 revisado tras r8, sigue pendiente) · **Estado:** vigente
 
 ## Resumen
 
@@ -156,7 +156,8 @@ solo por `sync_empujar`. Detalle completo en
 ### Validación de contenido en el servidor (migración 0005, Lote A12)
 
 La migración 0005 (`supabase/migrations/0005_validacion_servidor.sql`,
-Lote A12, pendiente 3b) mueve al servidor los checks de
+Lote A12, **aplicada y verificada 2026-12-08: 8/10 PASS, 0 FAIL,
+2 SKIP de Realtime en vivo**) mueve al servidor los checks de
 `validarFilaRemota`: `sync_empujar` valida cada fila con las MISMAS
 reglas y los MISMOS motivos que el cliente (montos, fechas, coherencia)
 antes de guardarla. Una fila con contenido inválido se SALTA (no se
@@ -172,17 +173,16 @@ incoherentes) y el servidor lo guardaba; el daño lo contenía solo la
 validación del teléfono que lo recibía. Con la 0005, el servidor es el
 segundo cerrojo: el dato malo no llega a guardarse.
 
-**Estado: APLICADA 2026-12-08** al proyecto Gestion-tienda-pro, con
-autorización explícita de Alain, y verificada contra el proyecto real
-(`tests/validacion-servidor-verificacion-real.mjs`: 8/10 PASS, 0 FAIL,
-2 SKIP — Realtime pendiente del websocket, como en la 0004). El servidor
-ya valida el contenido. Verificación: `tests/validacion-servidor.test.js`
+**Estado: la migración está APLICADA Y VERIFICADA (2026-12-08).**
+El servidor ya valida el contenido: el dato malo no llega a
+guardarse. Verificación: `tests/validacion-servidor.test.js`
 (estático + simulación + batería de equivalencia contra
 `validarFilaRemota`), `tests/validacion-servidor-verificacion-local.sql`
 (Postgres local) y `tests/validacion-servidor-verificacion-real.mjs`
-(proyecto real, corrida 2026-12-08 tras aplicar la 0005: empuja filas válidas e
-inválidas y re-ejecuta los 5 casos de aislamiento de la 0004). Detalle
-completo en [SINCRONIZACION.md](SINCRONIZACION.md) («Validación en el
+(verificación real hecha el 2026-12-08 con autorización explícita de
+Alain, con usuarios de prueba que se borraron después: 8/10 PASS,
+0 FAIL, 2 SKIP de Realtime en vivo). Detalle completo en
+[SINCRONIZACION.md](SINCRONIZACION.md) («Validación en el
 servidor»).
 
 ### Sesión guardada en el teléfono (riesgo aceptado consciente)

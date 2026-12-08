@@ -2,13 +2,15 @@
 
 > **Lector:** quien mantiene la app o su asistente de IA. ·
 > **Tipo:** explicación · **Versión de la app:** la vigente en `package.json` ·
-> **Última revisión:** 2026-12-07 · **Estado:** aceptada (en implementación)
+> **Última revisión:** 2026-12-08 (revisión final: Hito 4 cerrado;
+> Dexie v17; migración 0004 aplicada; login directo usuario +
+> contraseña, sin PIN en el alta) · **Estado:** aceptada (implementada; Hito 4 cerrado 2026-12-08)
 
 Fecha: 2026-12-07
 
 ## Estado
 
-Aceptado. En implementación (ver «Estado de implementación» al final).
+Aceptado. Implementado (Hito 4 cerrado 2026-12-08; ver «Estado de implementación» al final).
 
 ## Contexto
 
@@ -24,7 +26,7 @@ ADR-0012).
 El diseño está en `diseno-micro-internet-tienda.md` y el plan de
 backend en `plan-backend-supabase.md` (informes en
 `~/workspace/your_files/`). La base de datos local ya tiene el suelo:
-Dexie v15/v16 con las tablas `empleados`, `dispositivos`, `miembros` y
+Dexie v17 con las tablas `empleados`, `dispositivos`, `miembros` y
 `avisos` (Lote A1a, integrado 2026-12-07) y 21 tablas sincronizables.
 
 ## Decisión
@@ -34,19 +36,25 @@ Dexie v15/v16 con las tablas `empleados`, `dispositivos`, `miembros` y
   tienda». Un usuario solo-empleado nunca recibe tienda.
 - **EL JEFE crea las cuentas; no hay auto-registro de empleados.** El
   jefe define el empleado y su acceso; nadie se registra solo.
-- **Empleado offline por PIN local.** El jefe crea al empleado con
-  nombre y PIN de 4 dígitos; el teléfono del empleado recibe el acceso
-  por WiFi/QR (emparejamiento local); el PIN es la sesión local y el
-  empleado vende sin internet. La cuenta del servidor (Auth) se crea
-  o se vincula cuando hay internet.
+- **Empleado con usuario y contraseña (D9 nuevo, ADR-0013).** El jefe
+  crea al empleado con nombre, usuario y contraseña; el empleado
+  entra directo con ese usuario y contraseña en «Nube y cuenta →
+  Entrar como empleado» (con internet) o, sin internet, si ya entró
+  antes en ese teléfono. El PIN local ya NO se pide al crear al
+  empleado (revisión final, 2026-12-08): el empleado nace sin PIN y
+  el PIN queda solo como dato heredado (anulación con PIN, modo
+  empleado del dueño). El WiFi/QR queda solo para lo offline
+  (unirse sin internet y mandar las ventas al teléfono del jefe).
+  La cuenta del servidor (Auth) la crea el jefe (al crear al
+  empleado o con «Crear cuenta en la nube»).
 - **El empleado solo vende, cobra abonos y ve sus ventas.** No ve
   Caja, Resúmenes, Inventario, Ajustes ni los datos de otras personas.
   La app decide qué ve cada rol; el servidor decide de qué tienda es
   cada dato (ADR-0008).
 - **Tiempo real obligatorio.** «La tienda ahora mismo» se actualiza
   en vivo cuando un empleado vende (Realtime `postgres_changes`,
-  Lote A9, migración 0004 — aún no aplicado). La sincronización
-  periódica y «Sincronizar ahora» quedan como respaldo.
+  Lote A9, migración 0004 aplicada y verificada; Lote A9b en la app).
+  La sincronización periódica y «Sincronizar ahora» quedan como respaldo.
 - **Sección nueva «Equipo»** para todo el sistema de cuentas: jefe,
   empleados, dispositivos, membresía y avisos.
 - **Doble camino con el mismo motor:** cerca (WiFi/QR, WebRTC) y
@@ -75,8 +83,18 @@ Dexie v15/v16 con las tablas `empleados`, `dispositivos`, `miembros` y
   habilitado con confirmación desactivada, Google verificado.
 - Migración 0003 aplicada y verificada el 2026-12-07 (autorizada por
   Alain): `miembros_tienda`, RLS, CHECK con 21 valores.
-- En curso: A1b (campos vendedor/dispositivo/conflicto), A2 (login
-  con correo, sin auto-registro), A4 (sección Equipo).
+- Migración 0004 aplicada y verificada (tiempo real, Lote A9) y
+  Lote A9b (tiempo real en la app) integrados; migración 0005
+  aplicada y verificada el 2026-12-08 (8/10 PASS, 0 FAIL, 2 SKIP de
+  Realtime en vivo).
+- Integrados: A1b (campos vendedor/dispositivo/conflicto), A2 (login
+  con correo, sin auto-registro), A4 (sección Equipo), A5 (login
+  directo usuario + contraseña), A6 (experiencia limitada del
+  empleado), A8 (ventas en conflicto), A10 (avisos, bloqueo,
+  revocación con corte en el servidor, cierre de día), A12
+  (validación en el servidor) y A13 (verificación en navegador con
+  varias pestañas, jefe + empleado, y pasada final de docs).
+  Hito 4 CERRADO 2026-12-08.
 - D9 NUEVO (2026-12-07, orden de Alain; ver ADR-0013, que sustituye
   el D9 de este ADR): el jefe crea al empleado con USUARIO y
   CONTRASEÑA; el empleado entra con ese usuario y contraseña (sin QR
@@ -101,5 +119,5 @@ Dexie v15/v16 con las tablas `empleados`, `dispositivos`, `miembros` y
   varadas bajo el uid del empleado). El canal WiFi automático y
   persistente queda para el Lote A7 (hoy cada intercambio WiFi exige
   abrir SyncWifi a mano).
-- Pendiente: tiempo real (A9), verificación en navegador
-  con varias pestañas (jefe + empleado) y en teléfono real.
+- Pendiente: verificación en dos teléfonos reales (checklist A13 en
+  `PRUEBAS.md`).
