@@ -151,6 +151,11 @@ try {
   ok('empleado: el vínculo está pendiente (sin internet no se crea la cuenta)', /Cuenta pendiente de vincular/.test(textoSesion));
 
   // Sin internet la sesión sigue ahí (sesión del día en localStorage).
+  // La recarga offline solo la sirve el service worker: el registro es
+  // diferido (requestIdleCallback en main.ts), así que se espera a que
+  // el SW controle la página antes de cortar internet; sin esta espera
+  // la recarga falla con ERR_INTERNET_DISCONNECTED según la carga.
+  await emp.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 60000 });
   await ctxEmp.setOffline(true);
   await emp.reload({ waitUntil: 'domcontentloaded' });
   await emp.locator('text=Ventas').first().waitFor({ timeout: 15000 });
