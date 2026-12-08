@@ -16,7 +16,6 @@ import { createPinia, setActivePinia } from 'pinia';
 vi.mock('../src/utils/toast', () => ({ toastMsg: vi.fn() }));
 
 import { useCuadre } from '../src/composables/useCuadre';
-import { useConfigStore } from '../src/stores/useConfigStore';
 import { useVentasStore } from '../src/stores/useVentasStore';
 import { useComprasStore } from '../src/stores/useComprasStore';
 import { useAjustesStore } from '../src/stores/useAjustesStore';

@@ -2,7 +2,7 @@
 
 > **Lector:** quien mantiene la app o su asistente de IA ·
 > **Tipo:** explicación · **Versión de la app:** la vigente en `package.json` ·
-> **Última revisión:** 2026-12-08 (Lote A13: cierre de cuentas; Hito 4 cerrado, 111 hallazgos cerrados, 3b escrita sin aplicar) · **Estado:** vigente (roadmap de facto)
+> **Última revisión:** 2026-12-08 (revisión final: Hito 4 cerrado con la migración 0005 aplicada y verificada; lotes C1–C5 cerrados; OTA cliente integrada, O4 pendiente; disposiciones de la auditoría 2026-12-06 y de los informes de mercado) · **Estado:** vigente (roadmap de facto)
 
 Análisis del código en el commit `763d65e` (2026-11-27), revisando arquitectura,
 rendimiento, UX, seguridad y tests contra el código real. No es una lista de
@@ -164,7 +164,7 @@ hace commit y push al final tras verificar).
 - **2. Límite de intentos en sync WiFi:** el creador (`src/sync/enlace.ts`) tolera `MAX_INTENTOS_AUTH = 3` códigos incorrectos por sesión, con espera creciente antes de responder (1 s, 2 s, 4 s, `ESPERA_BASE_AUTH_MS` duplicando, inyectable en tests con `esperarAuth`); al tercer fallo corta la sesión con `codigo-emparejamiento-bloqueado`. Entre intentos la sesión sigue abierta solo una ventana corta (`VENTANA_REINTENTO_AUTH_MS = 15 s`, limitada además por el `sinActividadMs` de la sesión) por si el otro reintenta con el código correcto en el mismo canal. `SyncWifi.vue` genera un enlace nuevo al bloquearse (que trae un código nuevo; el viejo queda muerto) y avisa; el que se une ve el mensaje de pedir el código nuevo. El código correcto al segundo intento sigue funcionando (flujo feliz intacto). Tests en `tests/wifi-emparejamiento.test.js` (2 nuevos: bloqueo al 3er fallo con demoras 1000/2000/4000, correcto al 2º intento). Detalle: con un código incorrecto el creador tarda hasta 15 s en mostrar el error (el que se une falla al momento con el `auth-no`); es el coste de dejar la ventana de reintento abierta.
 - **3. Validación de coherencia en `validarFilaRemota()` (`src/sync/motor.ts`):** además de los rangos por campo, `datos.id` distinto de `f.id` → inválido; lotes con `cantidadVendida > cantidadInicial` → inválido; ventas con `total`/`ganancia` distintos de la suma de sus ítems no anulados → inválido; compras con `total ≠ cantidad × costo` → inválido; cierres con `gananciaBruta ≠ ventas − cogs`, `ganancia ≠ bruta − gastos − mermas` o `periodoFin < periodoInicio` → inválido; turnos con `diferencia ≠ contado − esperado` o `fechaCierre < fechaApertura` → inválido; distribuciones con `monto ≠ montoTotal × porcentaje / 100` → inválido. Cada check solo corre cuando la fila trae todos los campos que necesita (una fila vieja sin un campo opcional no se rechaza), y la coherencia corre DESPUÉS de los checks por campo para que el motivo sea el básico. Lo inválido sigue yendo a `descartes` con motivo `remoto-invalido`. Tests en `tests/sync-validacion.test.js` (10 nuevos + 1 de integración en `aplicarRemotas`); un fixture de `tests/sync-motor.test.js` (venta sin ítems con total 10) se corrigió a datos coherentes (total 0).
 - **PENDIENTE (punto 3a): los ítems de venta que referencian un producto inexistente NO se rechazan.** Una venta puede llegar ANTES que la fila de su producto (las ventanas bajan en orden de versión, no por dependencias), así que «producto ausente al aplicar» no distingue una fila hostil de una legítima que aún no llegó; rechazarla perdería ventas válidas. Queda documentado en la cabecera de `validarFilaRemota`.
-- **APLICADA 2026-12-08 (punto 3b, Lote A12): el servidor ya valida el contenido con la misma validación.** `supabase/migrations/0005_validacion_servidor.sql` es el espejo en PL/pgSQL de `validarFilaRemota` (montos, fechas, coherencia; 5 min nueva / 24 h reconciliada), llamado por `sync_empujar` por fila; la fila inválida se SALTA (no se aborta el lote) con `raise notice`. La migración se aplicó 2026-12-08 con autorización explícita de Alain; la re-verificación completa contra el proyecto real se corrió el mismo día (`tests/validacion-servidor-verificacion-real.mjs`: 8/10 PASS, 0 FAIL, 2 SKIP — Realtime pendiente del websocket). La validación también vive en el cliente, que es donde se aplica antes de tocar la BD.
+- **APLICADA Y VERIFICADA (punto 3b, Lote A12, 2026-12-08):** `supabase/migrations/0005_validacion_servidor.sql` es el espejo en PL/pgSQL de `validarFilaRemota` (montos, fechas, coherencia; 5 min nueva / 24 h reconciliada), llamado por `sync_empujar` por fila; la fila inválida se SALTA (no se aborta el lote) con `raise notice`. La migración se aplicó con autorización explícita de Alain y se verificó contra el proyecto real (8/10 PASS, 0 FAIL, 2 SKIP de Realtime en vivo; limpieza verificada: 0 filas y 0 usuarios de prueba). La validación ya no vive solo en el cliente: el servidor es el segundo cerrojo.
 - **4. Toast de sync de fondo:** `useNubeStore` avisa UNA vez por racha de fallos (`avisoFondoMostrado`, se rearma con el próximo éxito) y las vueltas tras un fallo se espacian de 45 s a 5 min (`INTERVALO_FONDO_FALLO_MS`), volviendo a 45 s al recuperar. El temporizador pasó de `setInterval` fijo a cadena de `setTimeout` reprogramada tras cada vuelta según su resultado. El indicador no cambia (rojo solo ante error real). Tests en `tests/sync-fondo.test.js` (3 nuevos: toast una vez y rearme, espaciamiento tras fallo, anti-duplicado).
 - **5. Sync inmediata al volver a primer plano:** `App.vue` (`_onVisibility`) llama a `nube.vueltaFondo()` al volver a visible; la vuelta comprueba sesión y conexión, y no duplica la vuelta si acaba de correr (ventana de 10 s, `VENTANA_SIN_DUPLICAR_VUELTA_MS`; la cadena del temporizador usa `forzar: true` para no bloquear sus propios ticks).
 - **6. Restaurar respaldo:** los tres diálogos de restaurar (importar archivo, backup automático, deshacer importación) explican que lo restaurado gana todos los conflictos y que lo que el respaldo no trae se borraría también en la nube y en el otro teléfono. Tras restaurar con éxito, la sync de fondo queda en **pausa** hasta que el usuario la reanude desde «Nube y cuenta» (aviso + botón «Reanudar sincronización»): es la opción más simple y segura — restaurar sin registrar cambios dejaría los datos restaurados sin subir nunca y el otro teléfono los pisaría al sincronizar. El deshacer local (`preImportBackup`) sigue existiendo y restaurarlo también pausa la sync; si la importación falla y se hace rollback, no se pausa nada. La pausa se persiste en `db.config` (`syncPausada`) y sobrevive a reiniciar la app. Tests en `tests/restaurar-respaldo-flujo.test.js` (3 nuevos: pausa tras restaurar + reanudar, sin pausa si falla, pausa tras recargar el store).
@@ -258,16 +258,17 @@ hace commit y push al final tras verificar).
 
 **Hito 4 (cuentas jefe/empleados, lotes A1–A13): CERRADO 2026-12-08.**
 
-- Lotes A1–A12 integrados en main con la CI en verde (A12: migración
-  0005 APLICADA 2026-12-08 y verificada); A13 cierra
-  con la verificación en navegador (jefe + empleado, varias pestañas)
-  y esta pasada final de docs. Queda pendiente la verificación en dos
-  teléfonos reales (checklist A13 en `PRUEBAS.md`): login Google y
-  correo de punta a punta, «Crear mi tienda» / «Unirme a una tienda»,
-  entrada directa del empleado con usuario y contraseña, emparejamiento
-  QR offline, vender offline, sync nube + WiFi, tiempo real en «La
-  tienda ahora mismo», revocación y cola offline. Sin esa prueba no se
-  afirma que el flujo completo funcione en vivo.
+- Lotes A1–A13 integrados en main con la CI en verde (A12: migración
+  0005 **aplicada y verificada 2026-12-08: 8/10 PASS, 0 FAIL, 2 SKIP
+  de Realtime en vivo**); A13 cierra con la verificación en navegador
+  (jefe + empleado, varias pestañas) y esta pasada final de docs.
+  Queda pendiente la verificación en dos teléfonos reales (checklist
+  A13 en `PRUEBAS.md`): login Google y correo de punta a punta,
+  «Crear mi tienda» / «Unirme a una tienda», entrada directa del
+  empleado con usuario y contraseña, emparejamiento QR offline,
+  vender offline, sync nube + WiFi, tiempo real en «La tienda ahora
+  mismo», revocación y cola offline. Sin esa prueba no se afirma que
+  el flujo completo funcione en vivo.
 
 **Corrección de los 111 hallazgos de la segunda revisión (2026-12-06/07): COMPLETADO.**
 
@@ -281,46 +282,168 @@ hace commit y push al final tras verificar).
 
 **Funciones de mercado (2026-12-06/07): HECHO salvo verificación.**
 
-- Primer informe (18 faltas): integrados #1 directorio de clientes
-  (solo fiados), #3 código de barras, #7 CSV, #9 venta rápida, #16
-  comparar período, E19 crear producto desde búsqueda sin
-  resultados, #2 cobranza por WhatsApp, #5 límite de crédito y #8
-  recibo de abono. Pendiente de verificar la integración del recibo
-  digital #4 (worktree m3) y la sincronización del directorio de
+- Primer informe (18 faltas, prefijo **I**): integrados I1 directorio de clientes
+  (solo fiados), I3 código de barras, I7 CSV, I9 venta rápida, I16
+  comparar período y E19 crear producto desde búsqueda sin
+  resultados. Pendiente de verificar la integración del recibo
+  digital I4 (worktree m3) y la sincronización del directorio de
   clientes (hoy local-only).
-- Segundo informe (15 hallazgos): integrados N1 (venta por peso,
-  motivo de anulación obligatorio + reporte, favoritos y más
-  vendidos) y N3 (conteo de billetes en el arqueo; las devoluciones
-  se eliminaron el 2026-12-07 por orden de Alain — ADR-0007 retirada —
-  y devolver es anular con motivo «Devolución del cliente»), y la
-  sugerencia de reposición con borrador de pedido. Dexie v17 (27 tablas, 21 sincronizables).
+- Segundo informe (15 hallazgos, prefijo **N**): integrados N2
+  cobranza por WhatsApp, N3 venta por peso, N5 límite de crédito, N6
+  motivo de anulación obligatorio + reporte, N7 favoritos y más
+  vendidos, N8 recibo de abono y N9 conteo de billetes en el arqueo.
+  N1 (devoluciones) NO se integró: se eliminó la sección por orden
+  de Alain el 2026-12-07 (ADR-0007 retirada) y devolver es anular
+  con motivo «Devolución del cliente». N4 (sugerencia de reposición)
+  NO se integró: la sección Reposición se eliminó por orden de Alain
+  el 2026-12-07 y no hay código de reposición en `src/` (cero
+  ocurrencias). Dexie v17 (27 tablas, 21 sincronizables).
 - Decisiones en [ADR-0012](decisions/0012-funciones-mercado.md).
+  La disposición ítem por ítem de los dos informes está en
+  «Disposición de los informes de mercado» más abajo.
 
-**Cuentas y empleados (2026-12-07): EN CURSO.**
+### Disposición de los informes de mercado (revisión final, 2026-12-08)
 
-- Lote A1a integrado: Dexie v15 (luego v16) + tablas de equipo
-  (`empleados`, `dispositivos`, `miembros`, `avisos`); 21 tablas
-  sincronizables. Paso A0 hecho por API (autorizado por Alain):
-  Email habilitado con confirmación desactivada, Google verificado.
-  Migración 0003 aplicada y verificada (autorizada por Alain):
-  `miembros_tienda`, RLS, CHECK con 21 valores.
-- En curso: A1b (campos vendedor/dispositivo/conflicto), A2 (login
-  con correo, sin auto-registro), A4 (sección Equipo). Pendientes:
-  tiempo real (A9, migración 0004), confirmación D9, verificación en
-  navegador con varias pestañas (jefe + empleado) y en teléfono real.
-  Decisiones en [ADR-0008](decisions/0008-backend-supabase.md) y
-  [ADR-0009](decisions/0009-cuentas-jefe-empleados.md).
+Los dos informes usan numeración propia y se solapan (los dos tienen
+un #2, un #5 y un #8 distintos): aquí se distinguen con prefijo
+**I** (primer informe, 18 ítems) y **N** (segundo informe, 15 ítems).
+«HECHO» significa integrado y verificado contra el código en esta
+revisión; «sin decisión registrada» significa que ni Alain ni los
+docs han decidido sobre ese ítem.
 
-**Capacitor / Android (2026-12-07): EN CURSO.**
+| Ítem | Función | Disposición |
+| --- | --- | --- |
+| I1 | Directorio de clientes | HECHO (solo fiados; local-only, sin sincronizar) |
+| I2 | Informe de flujo de caja | PENDIENTE, sin decisión registrada |
+| I3 | Código de barras al vender | HECHO (desactivado por defecto; `@zxing/browser`) |
+| I4 | Recibo digital por venta | HECHO salvo verificación (worktree m3; `ReciboModal.vue` existe) |
+| I5 | Conteo físico de inventario | PENDIENTE, sin decisión registrada (la tabla `auditorias` existe desde v5, sin pantalla) |
+| I6 | Categorías de producto | SOLO DOCUMENTAR (decisión de Alain; §7.1) |
+| I7 | Importar/exportar CSV | HECHO (productos; `papaparse`) |
+| I8 | Compra a crédito / cuentas por pagar | NO HECHO (la tabla `pasivos` existe, sin pantalla ni asientos; Alain opera solo en efectivo) |
+| I9 | Venta rápida | HECHO |
+| I10 | Ventas en espera (apartados) | PENDIENTE, sin decisión registrada |
+| I11 | Fotos de producto | PENDIENTE, sin decisión registrada |
+| I12 | Variantes (talla, color) | PENDIENTE, sin decisión registrada |
+| I13 | Fidelidad (puntos) | PENDIENTE, sin decisión registrada |
+| I14 | Vencimiento en los lotes | PENDIENTE, sin decisión registrada (`fechaVencimiento` solo existe en fiados, no en lotes) |
+| I15 | Precios mayorista / minorista | DECISIÓN REGISTRADA, NO IMPLEMENTADO (ADR-0012 dice «sí mayorista», pero «mayorista» tiene cero ocurrencias en `src/` y en el Manual) |
+| I16 | Comparar período | HECHO |
+| I17 | Informe de valoración de inventario | PARCIAL (el valor total se ve en Inventario; no hay informe de valoración dedicado) |
+| I18 | Pagos divididos | PENDIENTE, sin decisión registrada |
+| N1 | Devoluciones de cliente | ELIMINADA por orden de Alain (2026-12-07; devolver = anular con motivo) |
+| N2 | Cobranza de fiados por WhatsApp | HECHO |
+| N3 | Venta por peso | HECHO |
+| N4 | Sugerencia de reposición | DESCARTADA por orden de Alain (2026-12-07; la sección Reposición se eliminó; cero ocurrencias de «reposición» en `src/`) |
+| N5 | Límite de crédito por cliente | HECHO |
+| N6 | Motivo de anulación + reporte | HECHO |
+| N7 | Más vendidos y favoritos | HECHO |
+| N8 | Recibo de abono | HECHO |
+| N9 | Conteo de billetes en el arqueo | HECHO |
+| N10 | Etiquetas de precio con código de barras (PDF) | PENDIENTE (documentado para después, ADR-0012) |
+| N11 | Notificaciones push | PENDIENTE (documentado; verificar primero que lleguen al teléfono desde Cuba) |
+| N12 | Órdenes de compra a proveedor | PENDIENTE (documentado para después) |
+| N13 | Combos / paquetes | PENDIENTE (documentado para después) |
+| N14 | Exportar ventas a CSV | PENDIENTE (documentado para después; el CSV actual es solo de productos) |
+| N15 | Bloqueo automático por inactividad | PENDIENTE (documentado para después) |
+
+### Disposición de la auditoría 2026-12-06 (revisión final, 2026-12-08)
+
+Auditoría completa en `~/workspace/your_files/auditoria-tienda-pro.md`
+(19 errores, 21 problemas, 10 mejoras). «CERRADO» indica dónde quedó
+cada cosa; «sin verificar en esta pasada» significa que ni los docs
+ni una búsqueda dirigida en el código lo resolvieron y queda para una
+pasada de código, no de docs.
+
+| Hallazgo | Disposición |
+| --- | --- |
+| E1 Balance general sin Banco/Tarjeta | CERRADO (lote FIX-A, `ad384f4`: `balanceGeneral()` lee Banco y Tarjeta; verificado en `libroDiarioConsultas.ts:94-95`) |
+| E2 Retiro/reparto deja la caja en negativo | CERRADO (`useCapitalStore.ts` valida el monto contra `saldoCajaFresco()`) |
+| E3 Período cerrado modificable por detrás | CERRADO (lote C2) |
+| E4 Cuadre por turno ignora gastos/retiros/abonos | CERRADO (lote C2) |
+| E5 Cuadre por producto pierde ventas sin `lotesUsados` | CERRADO (lote C2) |
+| E6 Cuadre muestra stock actual como si fuera del período | CERRADO (lote C2) |
+| E7 Gasto por transferencia/tarjeta contabilizado mal | CERRADO (lote FIX-A, `ad384f4`: `cuentaHaberGasto()` usa `metodoPago`; la UI deshabilita «Sale de caja» si no es efectivo) |
+| E8 Compras sin método de pago | **ABIERTO — pendiente de decisión de Alain** (cero ocurrencias de `metodoPago` en `ComprasView.vue` y `useComprasStore.ts`; toda compra sigue restando de caja. No se cierra como hecho: es decisión de negocio, no un olvido de docs) |
+| E9 Socio con aporte no regenera el libro | CERRADO (Hito 2: el Libro Diario regenera al entrar) |
+| E10 Diferencia de arqueo fuera de la ganancia del período | CERRADO (`useCierresStore.ts`: la ganancia del período incluye sobrantes y ajustes de arqueo, lote C1/E10) |
+| E11 Compra acepta costo 0 | CERRADO (Hito 1b: costo obligatorio > 0) |
+| E12 Retiros con signo invertido en el historial | CERRADO (Hito 3: signo negativo) |
+| E13 Badge de stock contradice el filtro «Stock bajo» | CERRADO (badge y filtro usan la misma regla `stockBajo`, `useProductosStore.ts:128`) |
+| E14 Barra inferior no marca la sección desde «Más» | CERRADO (el botón «Más» queda activo en Clientes, Equipo, «La tienda ahora mismo» y «Ventas en conflicto»; lote R3 P4) |
+| E15 Recomendaciones que parecen botones | CERRADO (lote UX-2) |
+| E16 Búsqueda global sin Compras ni Fiados | CERRADO (lote UX-1: `GlobalSearch.vue` indexa compras y fiados) |
+| E17 «Mostrar más» con contador y paginación compartidos | CERRADO (lote UX-1: paginación por grupo en `useHistorial.ts`) |
+| E18 Editar/archivar solo por pulsación larga, sin pista | CERRADO (lote UX-2: pista visible en Inventario) |
+| E19 Buscar un producto inexistente no ofrece crearlo | CERRADO (lote UX-2; confirmado con test en FIX-C) |
+| P1 Cierre no registra el «por cobrar» | CERRADO (Hito 3: «Disponible para retiro» se desglosa en cobrada vs. por cobrar) |
+| P2 Retiro individual sin socio | NO SE HACE (decisión de Alain: queda como está) |
+| P3 Reparto redondea y la suma difiere | CERRADO (Hito 3: el preview aplica el residuo y cuadra exacto) |
+| P4 Aporte de socio eliminado reaparece «sin asignar» | CERRADO (`useSociosStore.ts:220`: no reaparece) |
+| P5 Preview de reparto muestra la ganancia neta | Sin verificar en esta pasada (la vista de Reportes donde vivía desapareció en el Hito 3; no se localizó el preview equivalente en Resúmenes) |
+| P6 Compras se borran en duro | Sin verificar en esta pasada (por diseño la compra solo se borra si su lote no tiene ventas; el asiento se regenera desde la tabla) |
+| P7 `aplicarLotesEnBD` ignora un lote borrado | NO APLICA (decisión registrada) |
+| P8 Anulación de ítem no actualiza el estado del fiado | Sin verificar en esta pasada (anular la venta entera sí borra su fiado; la anulación parcial de ítem no se verificó) |
+| P9 Desempate FIFO no determinista | NO APLICA (decisión registrada) |
+| P10 `valorInventario` incluye lotes con stock negativo | Sin verificar en esta pasada |
+| P11 Abono con tolerancia de $0,01 | CERRADO (`useFiadosStore.ts:186-187`: el abono se limita al saldo pendiente; la caja nunca registra más de lo abonado) |
+| P12 Sin campo de descuento | CERRADO (el ítem de venta trae `descuento` y el helper `precioConDescuento`; la traza es el precio editado en el carrito) |
+| P13 «Pagos fuera de caja» como patrimonio | CERRADO (lote C3: se reclasifica a pasivo) |
+| P14 Capital inicial no viaja en la sync | CERRADO (Lote A11: el capital inicial viaja como una fila de la tabla `capital` — que ya se sincroniza — con id fijo `capital-inicial` y tipo `inicial`) |
+| P15 Pasivos sin pantalla ni asientos | NO HECHO por decisión (la tabla se queda por referencias ocultas; ver §1.11) |
+| P16 Manual vs. código (D1–D9) | CERRADO en esta pasada (D1, D3, D5, D8 y también D2, D7, D9 corregidas contra el código; D4 y D6 ya estaban cerradas) |
+| P17 Solapamientos y conteos | CERRADO (Hito 3: historial único) |
+| P18 Búsquedas desiguales entre vistas | CERRADO (Hito 3: buscadores del historial y de socios) |
+| P19 Etiquetas engañosas | CERRADO (Hito 3 + lote UX-2) |
+| P20 Confirmaciones que sobran, estados vacíos mudos | CERRADO (lote UX-2) |
+| P21 Coherencia visual y de texto | CERRADO (lote UX-2) |
+| M1 Dos fuentes de verdad de ganancia bruta | CERRADO (lote C2: invariante de ganancia) |
+| M2 Costo de compra sin redondear a 4 decimales | CERRADO (el costo se redondea con `m()` al guardar, `ComprasView.vue:371-388`) |
+| M3 Umbrales de stock casi-cero inconsistentes | CERRADO (umbral único `EPSILON_STOCK` en `utils/numero.ts`, usado en lotes y alertas) |
+| M4 Mermas (nits) | CERRADO (Hito 3: el historial de ajustes no muestra «- $0,00»; «Error de registro» cuenta como merma por decisión de negocio) |
+| M5 `gananciaItem` existe dos veces | CERRADO (lote C2: el store delega en el servicio FIFO) |
+| M6 `cajaFinal` del cierre no se usa | CERRADO (Hito 3: el Historial de Cierres muestra la caja al cerrar) |
+| M7 Cierre con turno abierto avisa pero no bloquea | CERRADO (lote C2: bloquea salvo confirmación explícita) |
+| M8 Libro sin asiento de cierre ni BG por período | CERRADO (Hito 2: balance acotado por período, sin asiento de cierre) |
+| M9 Cobertura del Libro (property test) | CERRADO (Hito 2: diagnóstico con filas Por cobrar y Banco/Tarjeta) |
+| M10 Acceso rápido a cobrar fiados; tope silencioso; tabla de 10 columnas | Sin verificar en esta pasada (la búsqueda global tiene topes por grupo, `GlobalSearch.vue:311-373`; no se verificó si avisa de que hay más ni el acceso rápido a cobrar fiados) |
+
+**Cuentas y empleados (2026-12-07): CERRADO 2026-12-08 (Hito 4).**
+
+- Lote A1a integrado: Dexie v15 (luego v16, luego v17 por la
+  eliminación de Devoluciones) + tablas de equipo (`empleados`,
+  `dispositivos`, `miembros`, `avisos`); 21 tablas sincronizables.
+  Paso A0 hecho por API (autorizado por Alain): Email habilitado con
+  confirmación desactivada, Google verificado. Migración 0003
+  aplicada y verificada (autorizada por Alain): `miembros_tienda`,
+  RLS, CHECK con 21 valores.
+- Cerrado en el Hito 4: A1b (campos vendedor/dispositivo/conflicto),
+  A2 (login con correo, sin auto-registro), A4 (sección Equipo), A9
+  tiempo real (migración 0004 aplicada y verificada), A9b tiempo real
+  en la app, A12 (migración 0005 aplicada y verificada 2026-12-08) y
+  A13 (verificación en navegador con varias pestañas, jefe +
+  empleado, y esta pasada de docs). Decisiones en
+  [ADR-0008](decisions/0008-backend-supabase.md),
+  [ADR-0009](decisions/0009-cuentas-jefe-empleados.md) y
+  [ADR-0013](decisions/0013-usuario-clave-empleado.md).
+- Queda pendiente solo la verificación en dos teléfonos reales
+  (checklist A13 en `PRUEBAS.md`).
+
+**Capacitor / Android (2026-12-07): CERRADO (lotes C1–C5).**
 
 - Auditoría completa (H1–H7: conectividad `navigator.onLine`, el
   `versionCode 1` / `versionName "1.0"` frente a la app 6.0.0, colores
-  de marca, logger, GitHub Releases, permisos, `viewport-fit`).
-  Plan por lotes C1–C5. La implementación se bloqueó dos veces por un
-  aviso de ejecución-riesgo sobre el worktree; Alain autorizó seguir
-  el 2026-12-07 y el trabajo se relanzó.
+  de marca, logger, GitHub Releases, permisos, `viewport-fit`). Lotes
+  C1–C5 integrados en `main` (merge `1945887`): C1 conectividad real
+  (`@capacitor/network`), C2 versión Android sincronizada con
+  `package.json` (`versionCode 60000`, `versionName "6.0.0"`), C3
+  splash y barra en verde de marca, C4 logger con `appendFile` +
+  permiso VIBRATE, C5 APK en GitHub Releases + `docs/CAPACITOR.md`.
+- Quedan: H7 `viewport-fit=cover` (bloqueado por r8) y H8 verificar
+  en teléfono real que Supabase preserva el `state` hasta
+  `tiendapro://auth`.
 
-**OTA autoalojada (2026-12-07): EN IMPLEMENTACIÓN.**
+**OTA autoalojada (2026-12-07): CLIENTE INTEGRADO, SERVIDOR PENDIENTE.**
 
 - Diseño completo (2026-12-06). Decisiones de Alain 2026-12-07:
   Cloudflare Pages SOLO (sin GitHub Pages), firma RSA desde el día
@@ -328,6 +451,13 @@ hace commit y push al final tras verificar).
   móviles, aplica al próximo arranque, v7.0.0 exige reinstalar el APK
   una vez, R2 fuera. Decisión en
   [ADR-0010](decisions/0010-ota-cloudflare-pages.md).
+- Cliente OTA (lotes O1–O3) integrado: `src/sync/ota.ts` con
+  `@capawesome/capacitor-live-update`, 73 tests. Servidor (lote O4:
+  job de CI que publica el bundle firmado y `updates.json` en
+  Cloudflare Pages) en la rama `ota-4` (commit `0145a5c`), SIN
+  integrar. Falta además el proyecto de Cloudflare Pages y sus
+  secretos, que dependen de Alain. Sin eso la OTA no descarga nada y
+  el APK se reinstala a mano.
 
 **Versión 7.0.0: solo al final.** La versión se queda en 6.0.0 hasta
 que todo el trabajo grande esté completo y verificado; entonces se

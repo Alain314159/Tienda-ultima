@@ -61,9 +61,30 @@ async function sembrar() {
     { id: 'p2', nombre: 'Frijoles' },
   ]);
   await db.lotes.bulkPut([
-    { id: 'l1', productoId: 'p1', cantidadInicial: 10, cantidadVendida: 4, costo: 50, fecha: '2026-09-02T00:00:00.000Z' },
-    { id: 'l2', productoId: 'p1', cantidadInicial: 5, cantidadVendida: 0, costo: 60, fecha: '2026-09-10T00:00:00.000Z' },
-    { id: 'l3', productoId: 'p2', cantidadInicial: 20, cantidadVendida: 20, costo: 10, fecha: '2026-09-03T00:00:00.000Z' },
+    {
+      id: 'l1',
+      productoId: 'p1',
+      cantidadInicial: 10,
+      cantidadVendida: 4,
+      costo: 50,
+      fecha: '2026-09-02T00:00:00.000Z',
+    },
+    {
+      id: 'l2',
+      productoId: 'p1',
+      cantidadInicial: 5,
+      cantidadVendida: 0,
+      costo: 60,
+      fecha: '2026-09-10T00:00:00.000Z',
+    },
+    {
+      id: 'l3',
+      productoId: 'p2',
+      cantidadInicial: 20,
+      cantidadVendida: 20,
+      costo: 10,
+      fecha: '2026-09-03T00:00:00.000Z',
+    },
   ]);
   await db.ventas.bulkPut([
     {

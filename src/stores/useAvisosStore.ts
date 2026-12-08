@@ -14,6 +14,7 @@ import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import type { Aviso } from '../types/empleado';
 import { db } from '../db';
+import { P } from '../utils/persistencia';
 import {
   avisosDe as avisosDeRegla,
   avisosSinLeerDe as avisosSinLeerDeRegla,
@@ -61,7 +62,7 @@ export const useAvisosStore = defineStore('avisos', () => {
     const valido = validarTextoAviso(texto);
     if (!valido.ok) throw new Error(valido.error);
     const aviso = crearAviso(empleadoId, texto);
-    await db.avisos.put(aviso);
+    await P(db.avisos, aviso);
     await cargarAvisos();
     return aviso;
   }
@@ -74,7 +75,7 @@ export const useAvisosStore = defineStore('avisos', () => {
     const aviso = avisos.value.find((a) => a.id === avisoId);
     if (!aviso) return null;
     const leido = marcarAvisoLeido(aviso);
-    await db.avisos.put(leido);
+    await P(db.avisos, leido);
     await cargarAvisos();
     return leido;
   }

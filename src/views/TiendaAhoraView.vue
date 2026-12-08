@@ -37,7 +37,7 @@
         <div class="stat">
           <div class="lbl"><icon name="trend" :size="13" :color="'var(--mut)'"></icon> Ventas hoy</div>
           <div class="val" style="color: var(--pri-txt)">{{ fmt(resumen.ventasHoyTotal) }}</div>
-          <div class="stat-sub">{{ resumen.ventasHoyCantidad }} venta(s)</div>
+          <div class="stat-sub">{{ resumen.ventasHoyCantidad }} {{ plural(resumen.ventasHoyCantidad, 'venta') }}</div>
         </div>
         <div class="stat">
           <div class="lbl">
@@ -57,7 +57,7 @@
         <div v-for="f in resumen.porEmpleado" :key="f.empleadoId" class="item">
           <span class="lbl">{{ f.nombre }}</span>
           <span>
-            <span class="muted">{{ f.cantidad }} venta(s) · </span><b>{{ fmt(f.total) }}</b>
+            <span class="muted">{{ f.cantidad }} {{ plural(f.cantidad, 'venta') }} · </span><b>{{ fmt(f.total) }}</b>
           </span>
         </div>
       </div>
@@ -115,6 +115,7 @@ import { useNubeStore } from '../stores/useNubeStore';
 import { resumenTiendaAhora } from '../services/tiendaAhora';
 import { formatearUltimoContacto } from '../services/empleados';
 import { fmt } from '../utils/formato';
+import { plural } from '../utils/texto';
 import { ir } from '../utils/navegacion';
 
 const sec = 'tienda-ahora';
@@ -194,6 +195,7 @@ const detalleEstadoTiempoReal = computed(() => {
   flex-shrink: 0;
   animation: pulse 1.8s infinite;
 }
+
 .dot-vivo.apagado {
   background: var(--mut);
   animation: none;

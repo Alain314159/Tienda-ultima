@@ -221,45 +221,49 @@ describe('flujo de importación desde Ajustes (onImportFile → ejecutarImport)'
     expect(b.importPreview).toBe(null);
   });
 
-  it('respaldo CIFRADO envuelto en gzip: pide contraseña, descifra e importa (regresión)', { timeout: 180000 }, async () => {
-    // Construir un sobre cifrado real con el esquema de la app
-    const datos = JSON.parse(new TextDecoder().decode(FX_BYTES('backup-v9-plano.json')));
-    const pass = 'secreto123';
-    const salt = crypto.getRandomValues(new Uint8Array(16));
-    const iv = crypto.getRandomValues(new Uint8Array(12));
-    const key = await derivarClave(pass, salt, 100000); // iteraciones bajas: el test no debe tardar
-    const cipher = await crypto.subtle.encrypt(
-      { name: 'AES-GCM', iv },
-      key,
-      new TextEncoder().encode(JSON.stringify(datos))
-    );
-    const sobre = {
-      version: 2,
-      cifrado: true,
-      kdf: { algo: 'PBKDF2-SHA256', iter: 100000 },
-      salt: aBase64(salt),
-      iv: aBase64(iv),
-      data: aBase64(new Uint8Array(cipher)),
-    };
-    const gz = await gzipTexto(JSON.stringify(sobre));
+  it(
+    'respaldo CIFRADO envuelto en gzip: pide contraseña, descifra e importa (regresión)',
+    { timeout: 180000 },
+    async () => {
+      // Construir un sobre cifrado real con el esquema de la app
+      const datos = JSON.parse(new TextDecoder().decode(FX_BYTES('backup-v9-plano.json')));
+      const pass = 'secreto123';
+      const salt = crypto.getRandomValues(new Uint8Array(16));
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const key = await derivarClave(pass, salt, 100000); // iteraciones bajas: el test no debe tardar
+      const cipher = await crypto.subtle.encrypt(
+        { name: 'AES-GCM', iv },
+        key,
+        new TextEncoder().encode(JSON.stringify(datos))
+      );
+      const sobre = {
+        version: 2,
+        cifrado: true,
+        kdf: { algo: 'PBKDF2-SHA256', iter: 100000 },
+        salt: aBase64(salt),
+        iv: aBase64(iv),
+        data: aBase64(new Uint8Array(cipher)),
+      };
+      const gz = await gzipTexto(JSON.stringify(sobre));
 
-    const b = useBackupStore();
-    const { confirmarSpy, preguntarSpy, onOk } = espiarUI();
-    preguntarSpy.mockResolvedValue(pass);
+      const b = useBackupStore();
+      const { confirmarSpy, preguntarSpy, onOk } = espiarUI();
+      preguntarSpy.mockResolvedValue(pass);
 
-    b.onImportFile(eventoInput(comoFile(gz, 'respaldo-cifrado.json')));
+      b.onImportFile(eventoInput(comoFile(gz, 'respaldo-cifrado.json')));
 
-    // Descifrado con PBKDF2: en CI cargado supera 1 s (timeout por defecto).
-    await vi.waitFor(() => expect(confirmarSpy).toHaveBeenCalled(), { timeout: 60000 });
-    expect(preguntarSpy).toHaveBeenCalled();
-    expect(b.importPreview.nuevos.productos).toBe(15); // descifró para el preview
+      // Descifrado con PBKDF2: en CI cargado supera 1 s (timeout por defecto).
+      await vi.waitFor(() => expect(confirmarSpy).toHaveBeenCalled(), { timeout: 60000 });
+      expect(preguntarSpy).toHaveBeenCalled();
+      expect(b.importPreview.nuevos.productos).toBe(15); // descifró para el preview
 
-    // ANTES del fix: ejecutarImport re-leía el archivo SIN descifrar y moría
-    // con "Archivo invalido" aunque la contraseña fuera correcta
-    await onOk()();
-    await vi.waitFor(async () => expect((await db.productos.toArray()).length).toBe(15));
-    expect(await db.ventas.count()).toBe(71);
-  });
+      // ANTES del fix: ejecutarImport re-leía el archivo SIN descifrar y moría
+      // con "Archivo invalido" aunque la contraseña fuera correcta
+      await onOk()();
+      await vi.waitFor(async () => expect((await db.productos.toArray()).length).toBe(15));
+      expect(await db.ventas.count()).toBe(71);
+    }
+  );
 
   it('contraseña incorrecta → toast de error y NO pide confirmación', { timeout: 180000 }, async () => {
     const datos = { version: 2, productos: [{ id: 'p1', nombre: 'X', precio: 1 }] };

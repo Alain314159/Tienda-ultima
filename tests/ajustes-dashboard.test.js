@@ -55,15 +55,6 @@ function montarVista(componente, sec) {
   return wrapper;
 }
 
-async function esperar(cond, ms = 3000) {
-  const fin = Date.now() + ms;
-  while (!cond() && Date.now() < fin) {
-    await new Promise((r) => setTimeout(r, 25));
-    await flushPromises();
-  }
-  return cond();
-}
-
 beforeEach(async () => {
   setActivePinia(createPinia());
   vi.restoreAllMocks();
@@ -274,7 +265,10 @@ describe('DashboardView', () => {
     // REND-96: los gráficos montan perezosos (al entrar en vista, con la
     // maquetación asentada): esperar a que el botón exista antes de
     // pincharlo, en vez de exigirlo tras el primer flush.
-    expect(await esperar(() => w.findAll('button').filter((b) => b.text().trim() === 'Semana').length === 1)).toBe(true);
+    // R4 M14: antes era esperar() casero de 3 s; ahora vi.waitFor.
+    await vi.waitFor(() => expect(w.findAll('button').filter((b) => b.text().trim() === 'Semana').length).toBe(1), {
+      timeout: 3000,
+    });
     const btnSemana = w.findAll('button').filter((b) => b.text().trim() === 'Semana');
     await btnSemana[0].trigger('click');
     await flushPromises();
@@ -295,7 +289,10 @@ describe('DashboardView', () => {
     const config = useConfigStore();
 
     // REND-96: igual que arriba — el gráfico de productos monta perezoso.
-    expect(await esperar(() => w.findAll('button').filter((b) => b.text().trim() === '7d').length === 1)).toBe(true);
+    // R4 M14: antes era esperar() casero de 3 s; ahora vi.waitFor.
+    await vi.waitFor(() => expect(w.findAll('button').filter((b) => b.text().trim() === '7d').length).toBe(1), {
+      timeout: 3000,
+    });
     const btn7d = w.findAll('button').filter((b) => b.text().trim() === '7d');
     await btn7d[0].trigger('click');
     await flushPromises();

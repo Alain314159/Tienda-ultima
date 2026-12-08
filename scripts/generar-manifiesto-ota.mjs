@@ -1,0 +1,127 @@
+#!/usr/bin/env node
+/**
+ * Genera `updates.json` (manifiesto OTA) para un bundle ya construido y
+ * firmado (lote O4).
+ *
+ * El manifiesto es lo que la app descarga primero para saber si hay una
+ * actualización. Su forma la valida `validarManifiesto()` en
+ * `src/sync/ota.ts` (la app rechaza un manifiesto que no cumpla la forma
+ * exacta). Los campos:
+ *   version, bundleId, url, sha256, signature, size,
+ *   minNativeVersion, minNativeVersionCode, dexieSchemaVersion,
+ *   publishedAt, notes (opcional).
+ *
+ * Reglas que este script respeta (decisiones de Alain / diseño OTA):
+ * - El bundle se publica SOLO en Cloudflare Pages (proyecto
+ *   `tienda-pro-ota`); la URL base por defecto es
+ *   `https://tienda-pro-ota.pages.dev`. No hay respaldo en GitHub Pages.
+ * - `minNativeVersion` / `minNativeVersionCode` salen de package.json con
+ *   la misma fórmula que `versionCodeDe` (scripts/sync-android-version.mjs):
+ *   el bundle exige un APK de esa versión o más nuevo.
+ * - `dexieSchemaVersion` es la mayor clave de `ESQUEMAS_POR_VERSION` en
+ *   `src/db.ts`. Un bundle OTA NO puede subir el esquema (regla dura del
+ *   diseño): si el esquema subió, el bundle solo sale por APK, y la app
+ *   rechaza el manifiesto con motivo 'esquema-nuevo'.
+ * - La firma RSA (base64) la calcula el CI con la clave privada del
+ *   secreto `OTA_SIGNING_PRIVATE_KEY` (openssl); este script solo la
+ *   recibe y la pone en el manifiesto, no la genera.
+ *
+ * Uso:
+ *   node scripts/generar-manifiesto-ota.mjs \
+ *     --zip ota-dist/bundle-6.0.0.zip \
+ *     --firma <base64> \
+ *     --salida ota-dist/updates.json \
+ *     [--notas "texto"] [--url-base https://tienda-pro-ota.pages.dev]
+ */
+import { createHash } from 'node:crypto';
+import { readFileSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { versionCodeDe } from './sync-android-version.mjs';
+
+const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
+export const URL_BASE_OTA = 'https://tienda-pro-ota.pages.dev';
+
+/**
+ * Extrae la mayor versión del esquema Dexie de `src/db.ts`.
+ * Lee el bloque `ESQUEMAS_POR_VERSION` como texto (no importa el módulo,
+ * que es TypeScript con dependencias) y toma la mayor clave numérica.
+ */
+export function versionEsquemaMaxima(textoDb) {
+  const bloque = /ESQUEMAS_POR_VERSION[^=]*=\s*\{([\s\S]*?)\n\s*\};/.exec(textoDb);
+  if (!bloque) throw new Error('generar-manifiesto-ota: no se encontró ESQUEMAS_POR_VERSION en src/db.ts');
+  const claves = [...bloque[1].matchAll(/^\s*(\d+)\s*:/gm)].map((m) => Number(m[1]));
+  if (claves.length === 0) throw new Error('generar-manifiesto-ota: ESQUEMAS_POR_VERSION no tiene claves numéricas');
+  return Math.max(...claves);
+}
+
+/** SHA-256 en hexadecimal de un archivo. */
+export function sha256DeArchivo(ruta) {
+  return createHash('sha256').update(readFileSync(ruta)).digest('hex');
+}
+
+/**
+ * Construye el manifiesto. `opciones`:
+ *   version, versionCode, dexieSchemaVersion, urlBase, zipRuta, firmaBase64, notas?
+ * No toca el disco (salvo leer el zip para el hash y el tamaño): la
+ * escritura la hace `generarManifiestoArchivo`.
+ */
+export function generarManifiesto(opciones) {
+  const { version, versionCode, dexieSchemaVersion, urlBase, zipRuta, firmaBase64, notas } = opciones;
+  if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error(`generar-manifiesto-ota: versión no semver x.y.z: "${version}"`);
+  if (!Number.isFinite(versionCode) || versionCode <= 0) throw new Error('generar-manifiesto-ota: versionCode inválido');
+  if (!Number.isFinite(dexieSchemaVersion) || dexieSchemaVersion <= 0) throw new Error('generar-manifiesto-ota: dexieSchemaVersion inválido');
+  if (!firmaBase64 || typeof firmaBase64 !== 'string' || firmaBase64.trim() === '') {
+    throw new Error('generar-manifiesto-ota: falta la firma RSA (base64)');
+  }
+  const tamano = statSync(zipRuta).size;
+  if (tamano <= 0) throw new Error('generar-manifiesto-ota: el zip está vacío');
+  const sha256 = sha256DeArchivo(zipRuta);
+  const manifiesto = {
+    version,
+    bundleId: version,
+    url: `${urlBase.replace(/\/$/, '')}/bundle-${version}.zip`,
+    sha256,
+    signature: firmaBase64.trim(),
+    size: tamano,
+    minNativeVersion: version,
+    minNativeVersionCode: versionCode,
+    dexieSchemaVersion,
+    publishedAt: new Date().toISOString(),
+  };
+  if (notas && notas.trim() !== '') manifiesto.notes = notas.trim();
+  return manifiesto;
+}
+
+/** Genera el manifiesto y lo escribe en `salida`. Devuelve el manifiesto. */
+export function generarManifiestoArchivo({ zip, firma, salida, notas, urlBase = URL_BASE_OTA }) {
+  const pkg = JSON.parse(readFileSync(join(RAIZ, 'package.json'), 'utf8'));
+  const version = pkg.version;
+  const versionCode = versionCodeDe(version);
+  const dexieSchemaVersion = versionEsquemaMaxima(readFileSync(join(RAIZ, 'src', 'db.ts'), 'utf8'));
+  const manifiesto = generarManifiesto({ version, versionCode, dexieSchemaVersion, urlBase, zipRuta: zip, firmaBase64: firma, notas });
+  writeFileSync(salida, `${JSON.stringify(manifiesto, null, 2)}\n`, 'utf8');
+  console.log(`generar-manifiesto-ota: ${salida} (versión ${version}, bundle ${manifiesto.bundleId}, ${manifiesto.size} bytes, sha256 ${manifiesto.sha256.slice(0, 12)}…, esquema Dexie ${dexieSchemaVersion})`);
+  return manifiesto;
+}
+
+function leerArg(nombre, argv) {
+  const i = argv.indexOf(nombre);
+  if (i === -1 || i + 1 >= argv.length) throw new Error(`generar-manifiesto-ota: falta el argumento ${nombre} <valor>`);
+  return argv[i + 1];
+}
+
+// Solo se ejecuta al invocarlo directamente, no al importarlo (los tests
+// importan las funciones). Ver sync-android-version.mjs.
+const esEjecucionDirecta =
+  typeof process.argv[1] === 'string' && import.meta.url === pathToFileURL(process.argv[1]).href;
+if (esEjecucionDirecta) {
+  const argv = process.argv.slice(2);
+  generarManifiestoArchivo({
+    zip: leerArg('--zip', argv),
+    firma: leerArg('--firma', argv),
+    salida: leerArg('--salida', argv),
+    notas: argv.includes('--notas') ? leerArg('--notas', argv) : undefined,
+    urlBase: argv.includes('--url-base') ? leerArg('--url-base', argv) : URL_BASE_OTA,
+  });
+}

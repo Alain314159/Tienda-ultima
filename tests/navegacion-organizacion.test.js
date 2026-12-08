@@ -158,7 +158,7 @@ describe('DashboardView: accesos rápidos', () => {
 });
 
 describe('CajaView (HITO 3): tarjetas heredadas de Reportes + historial único', () => {
-  it('las tarjetas van Socios, Movimientos, Merma/gastos/arqueo, Cerrar, Historial de cierres e Historial (sin Cuadre ni Libro: viven en Resúmenes)', async () => {
+  it('las tarjetas van Socios, Movimientos, Merma/gastos/arqueo, Cerrar el día, Historial de cierres e Historial de movimientos (sin Cuadre ni Libro: viven en Resúmenes)', async () => {
     const w = montar(CajaView);
     await flushPromises();
     await new Promise((r) => setTimeout(r, 100));
@@ -167,17 +167,17 @@ describe('CajaView (HITO 3): tarjetas heredadas de Reportes + historial único',
     const titulos = w.findAll('.card > h2.card-title').map((h) => h.text().trim());
     for (const esperado of [
       'Arqueo de caja',
-      'Cerrar período',
+      'Cerrar el día',
       'Historial de cierres',
-      'Historial',
+      'Historial de movimientos',
       'Merma, gastos y arqueo',
     ]) {
       expect(titulos).toContain(esperado);
     }
     expect(titulos.indexOf('Arqueo de caja')).toBeGreaterThan(titulos.indexOf('Merma, gastos y arqueo'));
-    expect(titulos.indexOf('Cerrar período')).toBeGreaterThan(titulos.indexOf('Arqueo de caja'));
-    expect(titulos.indexOf('Historial de cierres')).toBeGreaterThan(titulos.indexOf('Cerrar período'));
-    expect(titulos.indexOf('Historial')).toBeGreaterThan(titulos.indexOf('Historial de cierres'));
+    expect(titulos.indexOf('Cerrar el día')).toBeGreaterThan(titulos.indexOf('Arqueo de caja'));
+    expect(titulos.indexOf('Historial de cierres')).toBeGreaterThan(titulos.indexOf('Cerrar el día'));
+    expect(titulos.indexOf('Historial de movimientos')).toBeGreaterThan(titulos.indexOf('Historial de cierres'));
     expect(w.text()).not.toContain('Cuadre por período');
     expect(w.text()).not.toContain('Libro diario');
     w.unmount();
@@ -236,7 +236,8 @@ describe('HITO 2: ResumenesView (Cuadre + Libro diario, movidos de Reportes)', (
     // (#6, lote N1: la tarjeta de anulaciones va entre el cuadre y el libro)
     expect(titulos).toEqual(['Cuadre por período', 'Anulaciones del período', 'Libro diario']);
     // El cuadre se genera solo al entrar (hoy, sin datos: ceros, no vacío)
-    expect(w.text()).toContain('Actualizar cuadre');
+    // R8: sin botón «Actualizar cuadre» (el cuadre se regenera solo).
+    expect(w.text()).not.toContain('Actualizar cuadre');
     expect(w.text()).not.toContain('Generar Cuadre');
     w.unmount();
   });

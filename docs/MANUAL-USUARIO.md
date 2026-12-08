@@ -2,11 +2,11 @@
 
 > **Lector:** quien usa la app ·
 > **Tipo:** guía · **Versión de la app:** la vigente en `package.json` ·
-> **Última revisión:** 2026-12-08 (Lote A13: cierre de cuentas; «Añadir empleado» reescrito con usuario y contraseña, «Crear cuenta en la nube» y «Cambiar la contraseña»; la credencial se renueva al entrar y tras cada sync) · **Estado:** vigente
+> **Última revisión:** 2026-12-08 (revisión final: D1/D3/D5/D7/D8/D9 y D2 corregidas contra el código; «Añadir empleado» sin PIN en el alta; sin solicitudes de unión que aprobar) · **Estado:** vigente
 
 Guía de uso de la app, sección por sección. Todo funciona sin internet: los datos se guardan en el teléfono y la sincronización (nube o WiFi) es opcional. Los importes se muestran en la moneda configurada y las fechas se interpretan en la hora local del teléfono.
 
-La barra inferior tiene cuatro secciones fijas — **Inicio, Ventas, Compras, Inventario** — y el botón **Más**, que abre el resto, agrupado en tres grupos: **Tienda** (Fiados), **Finanzas** (Caja, Resúmenes, Turnos y empleados) y **Sincronización y ajustes** (Compartir por WiFi, Nube y cuenta, Ajustes).
+La barra inferior tiene cuatro secciones fijas — **Inicio, Ventas, Compras, Inventario** — y el botón **Más**, que abre el resto, agrupado en tres grupos: **Tienda** (Fiados, Clientes, Equipo, La tienda ahora mismo, Ventas en conflicto — esta última solo si hay alguna), **Finanzas** (Caja, Resúmenes, Turnos y empleados) y **Sincronización y ajustes** (Compartir por WiFi, Nube y cuenta, Ajustes).
 
 > **Consejo:** arriba de cada pantalla hay un icono de lupa para la búsqueda global (ver [Búsqueda global](#búsqueda-global)). El nombre de la tienda se cambia en **Ajustes**.
 
@@ -14,7 +14,7 @@ La barra inferior tiene cuatro secciones fijas — **Inicio, Ventas, Compras, In
 
 ## Inicio (dashboard)
 
-Es la primera pantalla al abrir la app. Muestra el estado del negocio: el saldo de caja y el valor de inventario son los actuales, y las ventas, compras y margen son del período actual (desde la fecha de inicio del período configurada en Ajustes hasta hoy). La **Ganancia** es la excepción: no es la del período, sino la **ganancia disponible** — la ganancia acumulada de siempre menos lo ya retirado (ver [Caja](#caja)).
+Es la primera pantalla al abrir la app. Muestra el estado del negocio: el saldo de caja y el valor de inventario son los actuales, y las ventas, compras y margen son del período actual (desde la fecha de inicio del período hasta hoy; esa fecha solo avanza cuando haces un cierre de período, no hay un ajuste para cambiarla a mano). La **Ganancia** es la excepción: no es la del período, sino la **ganancia disponible** — la ganancia acumulada de siempre menos lo ya retirado (ver [Caja](#caja)).
 
 - **Efectivo en Caja:** saldo actual de la caja.
 - **Valor de inventario:** lo que valen las existencias a costo.
@@ -23,7 +23,7 @@ Es la primera pantalla al abrir la app. Muestra el estado del negocio: el saldo 
 - **Accesos rápidos:** justo debajo de las cuatro estadísticas, cuatro botones para lo más usado: **Nueva venta**, **Nueva compra**, **Nuevo gasto** y **Registrar arqueo**. Este último abre **Caja** y baja directo a la tarjeta **Arqueo de caja**.
 - **Gráfico de ventas vs ganancia:** por defecto, los últimos 6 meses (vista **Mes**); se puede cambiar a **Días** (últimos 14 días) o **Semana** (últimas 8 semanas).
 - **Top productos:** los 6 primeros de la última semana (**7d**) o del mes en curso (**Mes**), por cantidad vendida (**Más vendidos**) o por ganancia (**Más margen**). No es el período actual: es la última semana o el mes en curso.
-- **Anomalías:** avisos con nivel (baja / media / alta) cuando algo no cuadra — por ejemplo, muchos días sin cerrar el período, ventas con descuento alto o productos sin movimiento. Cada anomalía se puede descartar; las descartadas se pueden restaurar.
+- **Anomalías:** avisos con nivel (urgente / atención / oportunidad / info) cuando algo no cuadra — por ejemplo, muchos días sin cerrar el período, ventas con descuento alto o productos sin movimiento. Cada anomalía se puede descartar; las descartadas se pueden restaurar.
 - **Recomendaciones:** sugerencias concretas (por ejemplo, cerrar el período para acumular la ganancia).
 
 El período actual se reinicia al hacer un **cierre de período** (ver [Caja](#caja)).
@@ -36,7 +36,7 @@ El período actual se reinicia al hacer un **cierre de período** (ver [Caja](#c
 
 1. Busca el producto por nombre o código en el buscador de arriba. Si el escáner está activado (Ajustes → Ventas e inventario → Escanear código de barras al vender), también puedes tocar **Escanear código** y apuntar la cámara al código de barras del producto (EAN-13, UPC o Code128): entra directo al carrito y puedes seguir escaneando el siguiente sin tocar nada. Si el código no está en el catálogo, la app avisa y la venta sigue normal: créalo en Inventario o búscalo por nombre.
 2. Toca el producto para añadirlo al carrito; al seleccionarlo la búsqueda se cierra sola. Para añadir otro producto, toca el buscador de nuevo. Ajusta la cantidad con los botones **+** / **−** o tocando la cantidad. **Limpiar carrito** pide confirmación y después ofrece **Deshacer** por si lo tocaste por error.
-3. El precio de venta de cada ítem se puede editar tocándolo (por ejemplo, para aplicar un descuento puntual).
+3. Cada línea del carrito trae su precio en un campo visible: toca el precio y escribe el nuevo (por ejemplo, para aplicar un descuento puntual).
 4. Revisa el total y toca **Cobrar**.
 5. En el cobro, elige el método de pago (**efectivo, transferencia, tarjeta o fiado**). Solo el **efectivo** entra a la caja: una venta por transferencia o tarjeta se registra igual (total, ganancia y stock), pero **no suma al saldo de caja** y en el Libro diario debita su cuenta (**Banco (transferencias)** o **Tarjeta**) en vez de Caja. El **fiado** tampoco entra a caja: es una venta a crédito (ver **Fiados**, abajo) y en el Libro diario debita **Cuentas por cobrar**.
 6. El **dinero recibido es opcional**: si lo dejas vacío, la venta se registra como pago exacto, sin vuelto. Si escribes cuánto te entregó el cliente, la app calcula el vuelto y te avisa si falta dinero. Si el cliente paga en efectivo, usa la **calculadora de billetes**: escribe cuántos billetes o monedas de cada denominación te entrega (1, 5, 10, 20, 50, 100, 200, 500, 1000, 2000 y 5000) y la app calcula el total recibido y el **vuelto**. La calculadora se puede activar o desactivar en **Ajustes → Ventas e inventario** (Calculadora de billetes al cobrar); viene apagada por defecto.
@@ -110,10 +110,9 @@ Para dejar el teléfono en manos de un empleado: activa el **Modo empleado** en 
 
 ### Registrar una compra
 
-1. Toca **Nueva compra** (o el botón **+**).
-2. Elige el producto (debe existir en el catálogo; si no, créalo primero en **Inventario → Crear producto**).
-3. Escribe la **cantidad** y el **costo unitario** de esta compra (mayor que 0, obligatorio). Si prefieres poner el costo total de todo, activa el interruptor **Costo total (no por unidad)**: la app calcula el costo por unidad (total ÷ cantidad) y lo muestra en el resumen; el total guardado es el que escribiste, exacto.
-4. Guarda. La app crea automáticamente un **lote** con ese costo y esa cantidad, que queda disponible para vender.
+1. En **Compras** el formulario está arriba: busca el producto en el buscador y tócalo (debe existir en el catálogo; si no, créalo primero en **Inventario → Crear producto**).
+2. Escribe la **cantidad** y el **costo unitario** de esta compra (mayor que 0, obligatorio). Si prefieres poner el costo total de todo, activa el interruptor **Costo total (no por unidad)**: la app calcula el costo por unidad (total ÷ cantidad) y lo muestra en el resumen; el total guardado es el que escribiste, exacto.
+3. Guarda con **Registrar compra**. La app crea automáticamente un **lote** con ese costo y esa cantidad, que queda disponible para vender.
 
 Cada compra genera un lote nuevo, aunque sea del mismo producto: así cada lote conserva su costo real y el FIFO funciona.
 
@@ -137,7 +136,7 @@ Muestra el valor total del inventario, el stock real por producto y por lote, co
 - **Buscar y filtrar:** busca por nombre o código y filtra con los botones **Todos / Con existencia / Agotados / Stock bajo**. Los avisos de agotados y stock bajo del Inicio abren el Inventario con ese filtro ya aplicado.
 - **Stock bajo y agotado:** la lista marca los productos con poco stock o sin stock, y la app puede avisar con notificaciones (ver [Ajustes](#ajustes)).
 
-> Un producto sin stock no se puede vender: en Ventas no aparece o aparece marcado como agotado.
+> Un producto sin stock no se puede vender: en Ventas no aparece en la lista.
 >
 > La Merma / Ajuste y su historial «Últimos ajustes» salieron del Inventario y viven en **Caja** (botones «Registrar merma» y «Registrar gasto», uno al lado del otro).
 
@@ -193,7 +192,7 @@ Esta sección agrupa el capital de la tienda, los socios, los repartos, los gast
 2. Toca **Registrar merma** para registrar una merma o un sobrante de inventario. Los sobrantes con costo 0 no muestran pérdida en el historial.
 3. Toca **Registrar arqueo** para abrir el formulario de arqueo (ver [Caja y arqueos](#caja-y-arqueos)).
 
-Los gastos afectan a la **ganancia neta** del período. La pantalla muestra el total por categoría.
+Los gastos afectan a la **ganancia neta** del período. La pantalla muestra el total por categoría **acumulado (todo el historial, no solo el período)**.
 
 ### Historial único
 
@@ -278,10 +277,12 @@ Aquí se gestiona quién puede vender en la tienda:
 
 ### Añadir empleado
 
-1. Escribe el **nombre**, un **PIN de 4 dígitos**, un **usuario** (único en toda la nube, mín. 3 caracteres) y una **contraseña** (mín. 6 caracteres) para ese empleado.
+1. Escribe el **nombre**, un **usuario** (único en toda la nube, mín. 3 caracteres) y una **contraseña** (mín. 6 caracteres) para ese empleado.
 2. Pulsa **Crear empleado**. La app genera su **código de invitación de 6 dígitos** (y su QR).
 
-El PIN y la contraseña se guardan solo como hash: nadie los puede ver, ni siquiera el jefe. La contraseña **dísela al empleado en persona: no se puede recuperar después, solo cambiarla** (ver [Cambiar la contraseña](#cambiar-la-contraseña)). Con su usuario y su contraseña el empleado entra directo en su teléfono (con internet); sin internet entra si ya entró antes en ese teléfono. El usuario es único en toda la nube: si otra tienda ya lo usa, habrá que elegir otro.
+> El PIN **ya no se pide al crear al empleado** (desde la revisión final, 2026-12-08): el empleado nace sin PIN y entra con su usuario y su contraseña. El PIN sigue existiendo como dato heredado (para anular con PIN y para el modo empleado del dueño) y se puede poner después con **Cambiar PIN** en su fila, que revoca y vuelve a crear al empleado.
+
+La contraseña se guarda solo como hash: nadie la puede ver, ni siquiera el jefe. La contraseña **dísela al empleado en persona: no se puede recuperar después, solo cambiarla** (ver [Cambiar la contraseña](#cambiar-la-contraseña)). Con su usuario y su contraseña el empleado entra directo en su teléfono (con internet); sin internet entra si ya entró antes en ese teléfono. El usuario es único en toda la nube: si otra tienda ya lo usa, habrá que elegir otro.
 
 La credencial del empleado **caduca a los 7 días** y se renueva sola al entrar y tras cada sincronización; un teléfono que no vuelve a sincronizar deja de poder entrar cuando caduca. La lista avisa con «Credencial por caducar» cuando queda 1 día o menos.
 
@@ -297,9 +298,14 @@ Pulsa **Invitación** en un empleado para ver su código de 6 dígitos y su QR, 
 
 La lista muestra por cada empleado su **camino** (Por nube si tiene cuenta vinculada, Local si solo va por la red local, Sin vincular si aún no se ha unido) y su **último contacto** («hace 5 min», «Nunca» si su teléfono no se ha visto nunca).
 
-### Solicitudes pendientes
+### Sin solicitudes de unión: el jefe crea la cuenta
 
-Cuando un empleado pide unirse a la tienda, su solicitud aparece arriba del todo con **Aprobar** y **Rechazar**. Aprobar lo convierte en miembro de la tienda (sin membresía activa no hay acceso); rechazar descarta la solicitud pero el empleado sigue existiendo y se le puede volver a invitar.
+No hay solicitudes que aprobar: **nadie pide unirse a la tienda**.
+El jefe crea al empleado en persona (nombre + usuario + contraseña)
+y su cuenta en la nube queda unida a la tienda desde el primer
+momento, sin solicitud ni aprobación. (En el código queda la función
+`aprobarSolicitud`, pero no hay ninguna pantalla ni flujo que la use:
+ningún empleado puede pedir unirse por su cuenta.)
 
 ### Cambiar el PIN
 

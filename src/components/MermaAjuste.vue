@@ -45,7 +45,7 @@
       />
       <button class="btn warn" @click="registrarAjuste()" :disabled="guardandoAjuste">
         <icon name="package" :size="16" color="#fff"></icon>
-        {{ guardandoAjuste ? 'Registrando…' : 'Registrar Ajuste' }}
+        {{ guardandoAjuste ? 'Registrando…' : 'Registrar ajuste' }}
       </button>
     </div>
 

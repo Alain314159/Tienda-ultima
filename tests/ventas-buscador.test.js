@@ -88,7 +88,6 @@ describe('agregarCarrito cierra el buscador al seleccionar', () => {
   it('sin stock sigue lanzando el error (el flujo de error no cambia)', async () => {
     await semillar();
     const ventas = useVentasStore();
-    const ui = useUIStore();
     await db.lotes.put({
       id: 'l_2',
       productoId: 'p_2',

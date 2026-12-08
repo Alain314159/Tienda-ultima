@@ -22,17 +22,33 @@ import { mount, flushPromises } from '@vue/test-utils';
 
 vi.mock('../src/utils/toast', () => ({ toastMsg: vi.fn() }));
 
+// R3 P1 (revisión final): el modal de abono de FiadosView migró a reka-ui
+// Dialog; el Dialog real no renderiza su contenido en happy-dom, así que se
+// usa el mismo stub passthrough que en tests/accesibilidad-r11.test.js.
+vi.mock('reka-ui', () => {
+  const passthrough = (nombre) => ({ name: nombre, props: ['open'], template: '<div><slot /></div>' });
+  const raiz = (nombre) => ({ name: nombre, props: ['open'], template: '<div v-if="open"><slot /></div>' });
+  return {
+    AlertDialogRoot: raiz('AlertDialogRoot'),
+    AlertDialogPortal: passthrough('AlertDialogPortal'),
+    AlertDialogOverlay: passthrough('AlertDialogOverlay'),
+    AlertDialogContent: passthrough('AlertDialogContent'),
+    AlertDialogTitle: passthrough('AlertDialogTitle'),
+    AlertDialogDescription: passthrough('AlertDialogDescription'),
+    DialogRoot: raiz('DialogRoot'),
+    DialogPortal: passthrough('DialogPortal'),
+    DialogOverlay: passthrough('DialogOverlay'),
+    DialogContent: { name: 'DialogContent', template: '<div role="dialog" aria-modal="true"><slot /></div>' },
+    DialogTitle: passthrough('DialogTitle'),
+    DialogDescription: passthrough('DialogDescription'),
+  };
+});
+
 import { db } from '../src/db';
-import {
-  generarAsientos,
-  balanceGeneral,
-  CUENTAS,
-  regenerarAsientos,
-  regenerarAsientosPorRefs,
-} from '../src/services/libroDiario';
+import { balanceGeneral, CUENTAS, regenerarAsientos, regenerarAsientosPorRefs } from '../src/services/libroDiario';
 import { useVentasStore } from '../src/stores/useVentasStore';
 import { useCajaStore } from '../src/stores/useCajaStore';
-import { useFiadosStore, esFiadoVencido, saldoPendienteDe } from '../src/stores/useFiadosStore';
+import { useFiadosStore, esFiadoVencido } from '../src/stores/useFiadosStore';
 import { useClientesStore } from '../src/stores/useClientesStore';
 import { useLotesStore } from '../src/stores/useLotesStore';
 import { useProductosStore } from '../src/stores/useProductosStore';
@@ -358,7 +374,7 @@ describe('anulación de ventas fiadas', () => {
     const venta = (await db.ventas.toArray())[0];
     expect(venta.total).toBe(25);
 
-    await ventas.anularProductoEnVenta(venta.id, 0);
+    await ventas.anularProductoEnVenta(venta.id, 0, 'producto dañado');
     const fiado = (await db.fiados.toArray())[0];
     expect(fiado.total).toBe(10);
     expect(fiado.saldoPendiente).toBe(10);

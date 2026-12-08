@@ -146,10 +146,7 @@ describe('onRestoreBackup: de punta a punta', () => {
 
     expect(useVentasStore().ventas).toHaveLength(1);
     expect(useVentasStore().ventas[0].id).toBe('v1');
-    expect(toast.success).toHaveBeenCalledWith(
-      expect.stringContaining('Backup restaurado'),
-      expect.anything()
-    );
+    expect(toast.success).toHaveBeenCalledWith(expect.stringContaining('Backup restaurado'), expect.anything());
   });
 
   it('con un archivo inválido no borra nada y avisa del error', async () => {
@@ -159,12 +156,9 @@ describe('onRestoreBackup: de punta a punta', () => {
 
     expect(useProductosStore().productos).toHaveLength(1);
     expect(useVentasStore().ventas).toHaveLength(1);
-    expect((await db.productos.toArray())).toHaveLength(1);
+    expect(await db.productos.toArray()).toHaveLength(1);
     expect(toast.error).toHaveBeenCalled();
-    expect(toast.success).not.toHaveBeenCalledWith(
-      expect.stringContaining('Backup restaurado'),
-      expect.anything()
-    );
+    expect(toast.success).not.toHaveBeenCalledWith(expect.stringContaining('Backup restaurado'), expect.anything());
   });
 });
 

@@ -67,6 +67,10 @@ export function useEscanerCodigo(opts: {
   const activo = ref(false);
 
   let controles: { stop: () => void } | null = null;
+  /** Apertura en curso: el import dinámico de ZXing es asíncrono y
+   * `activo` solo se enciende al final — sin esta guarda un doble toque
+   * abría dos lectores y el primer stream quedaba sin referencia (R4 P7). */
+  let abriendo = false;
 
   /** Para la lectura y apaga la cámara (doble parada defensiva: el
    * stop de ZXing más las pistas del vídeo, para no dejarla encendida). */
@@ -92,49 +96,65 @@ export function useEscanerCodigo(opts: {
    * los frames sin código no son errores (ZXing los ignora solo).
    */
   async function abrirEscaner(): Promise<void> {
-    // REND-96: si el lector no se pudo descargar (sin internet la
-    // primera vez), el mensaje lo dice claro en vez del genérico de
-    // cámara: la cámara no es el problema.
-    const zx = await cargarZXing();
-    if (!zx) {
-      detenerEscaner();
-      alFalloCamara(MENSAJE_ESCANER_SIN_INTERNET, new Error('zxing-no-disponible'));
-      return;
-    }
-    const { BrowserMultiFormatReader, BarcodeFormat, DecodeHintType } = zx;
+    // R4 P7: guarda de reentrada — si ya está abierto o abriéndose, no
+    // se crea otro lector (el doble toque en «Seguir escaneando» creaba
+    // dos decodeFromConstraints y filtraba el primer stream).
+    if (activo.value || abriendo) return;
+    abriendo = true;
     try {
-      const hints = new Map();
-      hints.set(DecodeHintType.POSSIBLE_FORMATS, [
-        BarcodeFormat.EAN_13,
-        BarcodeFormat.EAN_8,
-        BarcodeFormat.UPC_A,
-        BarcodeFormat.UPC_E,
-        BarcodeFormat.CODE_128,
-        BarcodeFormat.CODE_39,
-      ]);
-      hints.set(DecodeHintType.TRY_HARDER, true);
-      const lector = new BrowserMultiFormatReader(hints);
-      const v = video.value;
-      if (!v) throw new Error('sin-video');
-      activo.value = true;
-      controles = await lector.decodeFromConstraints(
-        {
-          video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } },
-          audio: false,
-        },
-        v,
-        (resultado) => {
-          // Sin resultado = frame sin código: seguir leyendo.
-          if (!resultado || !estaEscaneando()) return;
-          const codigo = resultado.getText().trim();
-          if (!codigo) return;
-          detenerEscaner();
-          alDetectar(codigo);
-        }
-      );
-    } catch (e) {
-      detenerEscaner();
-      alFalloCamara(mensajeErrorCamara(e), e);
+      // REND-96: si el lector no se pudo descargar (sin internet la
+      // primera vez), el mensaje lo dice claro en vez del genérico de
+      // cámara: la cámara no es el problema.
+      const zx = await cargarZXing();
+      if (!zx) {
+        detenerEscaner();
+        alFalloCamara(MENSAJE_ESCANER_SIN_INTERNET, new Error('zxing-no-disponible'));
+        return;
+      }
+      const { BrowserMultiFormatReader, BarcodeFormat, DecodeHintType } = zx;
+      try {
+        // R4 M8: los formatos viven en FORMATOS_CODIGO_BARRAS (nombres);
+        // el mapa a los enums de ZXing está junto al lector para no
+        // repetir los literales en dos sitios.
+        const formatoPorNombre = {
+          'EAN-13': BarcodeFormat.EAN_13,
+          'EAN-8': BarcodeFormat.EAN_8,
+          'UPC-A': BarcodeFormat.UPC_A,
+          'UPC-E': BarcodeFormat.UPC_E,
+          Code128: BarcodeFormat.CODE_128,
+          Code39: BarcodeFormat.CODE_39,
+        } as const;
+        const hints = new Map();
+        hints.set(
+          DecodeHintType.POSSIBLE_FORMATS,
+          FORMATOS_CODIGO_BARRAS.map((f) => formatoPorNombre[f])
+        );
+        hints.set(DecodeHintType.TRY_HARDER, true);
+        const lector = new BrowserMultiFormatReader(hints);
+        const v = video.value;
+        if (!v) throw new Error('sin-video');
+        activo.value = true;
+        controles = await lector.decodeFromConstraints(
+          {
+            video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } },
+            audio: false,
+          },
+          v,
+          (resultado) => {
+            // Sin resultado = frame sin código: seguir leyendo.
+            if (!resultado || !estaEscaneando()) return;
+            const codigo = resultado.getText().trim();
+            if (!codigo) return;
+            detenerEscaner();
+            alDetectar(codigo);
+          }
+        );
+      } catch (e) {
+        detenerEscaner();
+        alFalloCamara(mensajeErrorCamara(e), e);
+      }
+    } finally {
+      abriendo = false;
     }
   }
 

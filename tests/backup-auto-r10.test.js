@@ -75,7 +75,7 @@ describe('REN-M2 métricas del backup automático', () => {
   });
 
   it('el tick se difiere a idle cuando el anterior superó el umbral', async () => {
-    const warn = vi.spyOn(Log, 'warn').mockImplementation(() => {});
+    const _warn = vi.spyOn(Log, 'warn').mockImplementation(() => {});
     vi.spyOn(Log, 'info').mockImplementation(() => {});
     vi.mocked(datosDeStores).mockResolvedValue({ relleno: 'x'.repeat(UMBRAL_BACKUP_JSON_CHARS + 100) });
     await backupAuto();

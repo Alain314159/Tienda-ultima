@@ -117,8 +117,9 @@ export function sincronizarNube(
  *   ya no existe.
  * - Primera subida o re-subida tras vincularse (sin cursor): la subida
  *   completa manda todo el estado local, así que cuentan las ventas
- *   vivas de este dispositivo (las del jefe que bajaron por nube/WiFi
- *   llevan su marca, no la de este teléfono).
+ *   vivas de este dispositivo y las viejas sin dispositivo (creadas
+ *   antes de que se guardara la marca). Las del jefe que bajaron por
+ *   nube/WiFi llevan su marca, no la de este teléfono.
  */
 export async function contarVentasEnCola(ctx: ContextoSync): Promise<number> {
   const { db, seg } = ctx;
@@ -128,10 +129,14 @@ export async function contarVentasEnCola(ctx: ContextoSync): Promise<number> {
   if (enviado < 0) {
     // `ventas` no tiene índice por dispositivo: el filtro recorre la
     // tabla en JS. Es un conteo puntual (arranque, panel, tras sync o
-    // tras cobrar), no una consulta por tecla.
+    // tras cobrar), no una consulta por tecla. Cuentan las ventas vivas
+    // de este dispositivo Y las viejas sin dispositivo (creadas antes de
+    // que se guardara la marca): la primera subida manda todo el estado
+    // local, así que esas también suben. Las que bajaron por nube/WiFi
+    // llevan la marca de otro teléfono y no cuentan.
     const propias = await db
       .table<Venta, string>('ventas')
-      .filter((v) => v.dispositivo === seg.idDispositivo && !v.anulada)
+      .filter((v) => (!v.dispositivo || v.dispositivo === seg.idDispositivo) && !v.anulada)
       .toArray();
     return propias.length;
   }

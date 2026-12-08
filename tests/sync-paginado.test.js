@@ -160,7 +160,12 @@ describe('estado completo paginado (motor)', () => {
     expect(paginado.slice(0, primeraLapida).every((f) => !f.borrado)).toBe(true);
     // Y el estado completo dice lo mismo.
     const completo = await obtenerEstadoCompleto(ctxA);
-    expect(completo.filter((f) => f.borrado).map((f) => f.id).sort()).toEqual(['p_bor2', 'p_bor3', 'p_bor4']);
+    expect(
+      completo
+        .filter((f) => f.borrado)
+        .map((f) => f.id)
+        .sort()
+    ).toEqual(['p_bor2', 'p_bor3', 'p_bor4']);
   });
 
   it('con la base vacía no hay páginas y el conteo es 0', async () => {
@@ -214,8 +219,7 @@ function nubeFalsa() {
           for (const f of lote) {
             const m = filasDe(cuenta);
             const actual = m.get(f.tabla + '|' + f.id);
-            const gana =
-              !actual || f.ts > actual.ts || (f.ts === actual.ts && f.dispositivo > actual.dispositivo);
+            const gana = !actual || f.ts > actual.ts || (f.ts === actual.ts && f.dispositivo > actual.dispositivo);
             if (gana) {
               m.set(f.tabla + '|' + f.id, { ...f, version: ++version });
               aceptadas++;
@@ -336,7 +340,10 @@ describe('primer enlace WiFi: estado completo por páginas', () => {
       },
     };
     const { a, b } = parDeCanales();
-    const [ra, rb] = await Promise.all([sincronizarPorCanal(ctxA, a, opciones), sincronizarPorCanal(ctxB, b, opciones)]);
+    const [ra, rb] = await Promise.all([
+      sincronizarPorCanal(ctxA, a, opciones),
+      sincronizarPorCanal(ctxB, b, opciones),
+    ]);
     expect(rb.aplicados).toBe(25 + 12 + 8 + 1 + 2); // vivas: productos + ventas + gastos + vieja + recreados
     expect(ra.enviado).toBe(total); // incluye las 3 lápidas
     expect(porEnviarMax).toBe(total);

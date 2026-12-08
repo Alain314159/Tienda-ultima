@@ -56,7 +56,7 @@ try {
 
   const r = await page.evaluate(async () => {
     const S = window.syncPrueba;
-    const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
+    const dormir = (ms) => new Promise((res) => setTimeout(res, ms));
     const A = new S.TiendaProDB('EnlaceRealA');
     const B = new S.TiendaProDB('EnlaceRealB');
     const ctxA = { db: A, seg: S.instalarSeguimiento(A, { dispositivo: 'dev_real_a' }) };

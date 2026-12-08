@@ -61,15 +61,15 @@ const clickVisible = async (page, selector) => {
 
 const leerDB = (page, store, fn) =>
   page.evaluate(
-    async ({ store, fnStr }) => {
-      const fn = eval('(' + fnStr + ')');
+    async ({ store: nombreStore, fnStr }) => {
+      const fnEval = eval('(' + fnStr + ')');
       const dbReq = indexedDB.open('TiendaProDB');
       return new Promise((resolve) => {
         dbReq.onsuccess = () => {
           const db = dbReq.result;
-          const tx = db.transaction(store, 'readonly');
-          const req = tx.objectStore(store).getAll();
-          req.onsuccess = () => resolve(fn(req.result));
+          const tx = db.transaction(nombreStore, 'readonly');
+          const req = tx.objectStore(nombreStore).getAll();
+          req.onsuccess = () => resolve(fnEval(req.result));
         };
       });
     },
@@ -181,7 +181,7 @@ const irACaja = async (page) => {
       await montoRecibido.fill('100');
       await esperar(500);
     }
-    await clickVisible(page, '.modal-box button:has-text("Confirmar Pago")');
+    await clickVisible(page, '.modal-box button:has-text("Confirmar pago")');
     await esperar(2500);
     await autoConfirmarModal(page, 'Confirmar');
     const ventaData = await leerDB(page, 'ventas', (arr) => {

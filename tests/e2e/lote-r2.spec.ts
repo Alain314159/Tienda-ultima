@@ -111,7 +111,7 @@ test.describe('lote r2 — H-E4 en el navegador', () => {
     const aviso = page.getByRole('alert').filter({ hasText: 'sin detalle de productos' });
     await expect(aviso).toBeVisible();
     await expect(aviso).toContainText('sin detalle de productos');
-    await expect(aviso).toContainText('1 venta(s)');
+    await expect(aviso).toContainText('1 venta');
 
     // El historial muestra la venta mala por su total, sin romperse.
     await expect(page.getByText('$500.00').first()).toBeVisible();

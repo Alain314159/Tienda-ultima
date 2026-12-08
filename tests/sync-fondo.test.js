@@ -153,7 +153,13 @@ describe('sync de fondo', () => {
     });
     nube.detenerSyncFondo();
     const llamadasAlParar = cliente.empujar.mock.calls.length;
-    await dormir(200);
+    // R4 M13: dormir(200) fijo no demuestra que paró: con el runner
+    // cargado 200 ms pueden no dar ni para una vuelta (intervalo 50 ms)
+    // y el test pasaba sin haber esperado nada. Se espera con waitFor a
+    // que pasen 6 vueltas (300 ms) y entonces se afirma que no hubo más
+    // llamadas: si el bucle siguiera vivo, en 300 ms habría empujado.
+    const t0 = Date.now();
+    await vi.waitFor(() => expect(Date.now() - t0).toBeGreaterThanOrEqual(300), { timeout: 5000 });
     expect(cliente.empujar.mock.calls.length).toBe(llamadasAlParar);
   });
 
@@ -387,5 +393,36 @@ describe('motor: precarga por lotes', () => {
     await D.productos.clear();
     await D.cambios.clear();
     await D.descartes.clear();
+  });
+});
+
+describe('setSesion: cambio de cuenta resetea los cursores', () => {
+  it('al cambiar de cuenta se borran CLAVE_TIRADO y CLAVE_ENVIADO', async () => {
+    // R2 P2: los cursores son globales; sin resetearlos, la tienda nueva
+    // retomaba la bajada donde quedó la anterior y perdía filas.
+    const { CLAVE_TIRADO, CLAVE_ENVIADO } = await import('../src/sync/nube');
+    const nube = useNubeStore();
+    nube.setSesion('dueño@example.com');
+    await db.syncMeta.put({ clave: CLAVE_TIRADO, value: 42 });
+    await db.syncMeta.put({ clave: CLAVE_ENVIADO, value: 99 });
+    nube.setSesion('ana@empleados.tienda', 'correo');
+    // El borrado es fire-and-forget: esperar a que aterrice.
+    await vi.waitFor(async () => {
+      expect(await db.syncMeta.get(CLAVE_TIRADO)).toBeUndefined();
+      expect(await db.syncMeta.get(CLAVE_ENVIADO)).toBeUndefined();
+    });
+    expect(nube.sesionCorreo).toBe('ana@empleados.tienda');
+  });
+
+  it('misma cuenta o primera sesión: los cursores no se tocan', async () => {
+    const { CLAVE_TIRADO, CLAVE_ENVIADO } = await import('../src/sync/nube');
+    const nube = useNubeStore();
+    nube.setSesion('dueño@example.com');
+    await db.syncMeta.put({ clave: CLAVE_TIRADO, value: 42 });
+    await db.syncMeta.put({ clave: CLAVE_ENVIADO, value: 99 });
+    nube.setSesion('dueño@example.com');
+    await new Promise((r) => setTimeout(r, 50));
+    expect(await db.syncMeta.get(CLAVE_TIRADO)).toBeDefined();
+    expect(await db.syncMeta.get(CLAVE_ENVIADO)).toBeDefined();
   });
 });

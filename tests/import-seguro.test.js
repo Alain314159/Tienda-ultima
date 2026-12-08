@@ -12,7 +12,7 @@
  * - Los flags exportando/importando se encienden durante la operación y se
  *   apagan al terminar.
  */
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import 'fake-indexeddb/auto';
 import { createPinia, setActivePinia } from 'pinia';
 
@@ -54,6 +54,14 @@ beforeEach(async () => {
   ]) {
     await db.table(t).clear();
   }
+});
+
+afterEach(() => {
+  // R4 P11: los temporizadores falsos se restauran aquí, no inline al
+  // final de cada test que los usa: si un test falla a mitad, el
+  // siguiente heredaba los temporizadores falsos y sus Date.now() y
+  // setTimeout quedaban congelados.
+  vi.useRealTimers();
 });
 
 const respaldoMinimo = (cfg) => ({
@@ -228,7 +236,6 @@ describe('límite de intentos de contraseña del respaldo cifrado', () => {
     // La espera caduca sola
     vi.setSystemTime(new Date('2026-11-27T12:01:01'));
     expect(puedeIntentarClave().ok).toBe(true);
-    vi.useRealTimers();
     reiniciarIntentosClave();
     expect(intentosClaveRestantes()).toBe(MAX_INTENTOS_CLAVE_RESPALDO);
   });
@@ -262,7 +269,6 @@ describe('límite de intentos de contraseña del respaldo cifrado', () => {
     vi.setSystemTime(new Date('2026-11-27T12:03:01'));
     registrarClaveFallida();
     expect(puedeIntentarClave().esperaMs).toBe(240_000);
-    vi.useRealTimers();
     reiniciarIntentosClave();
     expect(intentosClaveRestantes()).toBe(MAX_INTENTOS_CLAVE_RESPALDO);
   });

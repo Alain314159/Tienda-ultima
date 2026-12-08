@@ -8,7 +8,7 @@
  * - la marca lógica es estrictamente creciente y salta por encima de cualquier
  *   marca remota vista.
  */
-import { describe, it, expect, beforeEach, afterAll } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 import 'fake-indexeddb/auto';
 import { db, seguimiento, TiendaProDB } from '../src/db';
 import { instalarSeguimiento } from '../src/sync/seguimiento';
@@ -53,7 +53,11 @@ describe('seguimiento de cambios', () => {
   });
 
   it('clear() deja una lápida por fila y bulkPut registra cada fila', async () => {
-    await db.productos.bulkPut([{ id: 'a', nombre: 'A' }, { id: 'b', nombre: 'B' }, { id: 'c', nombre: 'C' }]);
+    await db.productos.bulkPut([
+      { id: 'a', nombre: 'A' },
+      { id: 'b', nombre: 'B' },
+      { id: 'c', nombre: 'C' },
+    ]);
     await db.productos.clear();
     const cambios = await db.cambios.toArray();
     const altas = cambios.filter((c) => c.tipo === 'put');

@@ -54,9 +54,14 @@ describe('conWatchdogVerificado', () => {
   it('si verificar falla, rechaza con error de timeout (no con el fallo interno)', async () => {
     const lenta = new Promise(() => {});
     await expect(
-      conWatchdogVerificado('op', lenta, async () => {
-        throw new Error('bd caída');
-      }, 30)
+      conWatchdogVerificado(
+        'op',
+        lenta,
+        async () => {
+          throw new Error('bd caída');
+        },
+        30
+      )
     ).rejects.toThrow(/tardo mas de/);
   });
 

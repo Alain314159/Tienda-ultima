@@ -2,7 +2,10 @@
 
 > **Lector:** quien mantiene la app o su asistente de IA. ·
 > **Tipo:** explicación · **Versión de la app:** la vigente en `package.json` ·
-> **Última revisión:** 2026-12-07 · **Estado:** aceptado (en implementación)
+> **Última revisión:** 2026-12-08 (revisión final: Hito 4 cerrado;
+> la «solicitud para que el jefe apruebe» de «Decisión» nunca existió
+> en código — la membresía nace activa — y el PIN ya no se pide en
+> el alta) · **Estado:** aceptado (implementado; Hito 4 cerrado 2026-12-08)
 > **Nota 2026-12-07 — rediseño del login directo (orden de Alain):**
 > lo que sigue en «Decisión» describe el flujo A5 original (la cuenta se
 > crea sola al entrar el empleado, con `signUp` en su teléfono, y el
@@ -54,10 +57,22 @@ Fecha: 2026-12-07
 
 ## Estado
 
-Aceptado. En implementación (Lote A5). **Sustituye el D9 de
+Aceptado. Implementado (Hito 4 cerrado 2026-12-08; ver «Estado de
+implementación» al final). **Sustituye el D9 de
 ADR-0009** (correo + clave temporal + QR, con el `signUp` corriendo en
 el teléfono del empleado al enlazar): ese D9 queda anulado por orden de
 Alain del 2026-12-07 11:54. El resto de ADR-0009 sigue vigente.
+
+> **Nota 2026-12-08 (revisión final):** la sección «Decisión» de
+> abajo describe el flujo A5 ORIGINAL (ya sustituido por la nota del
+> 2026-12-07 de arriba) y se conserva como historia. Dos frases de
+> ese flujo viejo nunca fueron verdad en el código: «se registra la
+> solicitud de unirse para que el jefe la apruebe en Equipo» (no hay
+> flujo de solicitud ni pantalla de aprobación: `agregar_miembro`
+> crea la membresía ACTIVA y `aprobarSolicitud` no tiene UI) y «el
+> PIN local sigue para el modo offline» como credencial del empleado
+> (desde la revisión final el alta ya no pide PIN: el empleado nace
+> sin PIN y entra con usuario y contraseña).
 
 ## Contexto
 
@@ -223,9 +238,6 @@ entra con su usuario y contraseña (con internet), no al enlazar.
   la aprobación en `src/stores/useEmpleadoStore.ts`
   (`refrescarVinculo` + `comprobarVinculacion`, llamada tras cada
   vuelta correcta).
-- Pendiente: la experiencia limitada del empleado (Lote A6: vender,
-  cobrar abonos y ver sus propias ventas con esta identidad), el
-  tiempo real (A9) y la verificación en teléfono real (A13).
 - Rediseño login directo (2026-12-07, ver la nota al inicio): correo
   global `<usuario>@empleados.tienda`, `crearCuentaEmpleadoNube` /
   `entrarEmpleadoNube` / `cambiarClaveEmpleadoNube` en
@@ -238,3 +250,16 @@ entra con su usuario y contraseña (con internet), no al enlazar.
   Tests: `tests/sesion-empleado.test.js`, `tests/empleado-usuario-clave.test.js`,
   `tests/equipo.test.js`, `tests/vinculacion-resube.test.js`,
   `tests/e2e-a5-empleado.spec.mjs`.
+- Lote A6 (2026-12-07): modo empleado v2 con identidad, «mis ventas
+  del día» y abonos. Lotes A8 (ventas en conflicto), A9/A9b (tiempo
+  real), A10 (avisos, bloqueo, revocación con corte en el servidor,
+  cierre de día) y A12 (migración 0005 aplicada y verificada
+  2026-12-08) integrados; A13 cierra con la verificación en
+  navegador y esta pasada de docs. Hito 4 CERRADO 2026-12-08.
+- Pendiente: verificación en dos teléfonos reales (checklist A13 en
+  `PRUEBAS.md`).
+- Revisión final (2026-12-08): el PIN ya no se pide en el alta
+  (`EquipoView.vue`: el formulario es nombre + usuario + contraseña;
+  el empleado nace sin PIN). El PIN sigue existiendo como dato
+  heredado (anulación con PIN, modo empleado del dueño, «Cambiar
+  PIN» que revoca y recrea).

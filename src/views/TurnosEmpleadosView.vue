@@ -13,7 +13,10 @@
       <div class="set-row">
         <span class="lbl"><icon name="calendar" :size="18"></icon> Cuadre por turno</span>
         <label class="switch">
-          <input type="checkbox" v-model="cfg.turnosActivos" @change="guardarCfg" />
+          <!-- R3 E3: el texto está en un span hermano fuera del label:
+               el input lleva su propio nombre accesible, como los demás
+               interruptores de la app. -->
+          <input type="checkbox" v-model="cfg.turnosActivos" aria-label="Cuadre por turno" @change="guardarCfg" />
           <span class="slider"></span>
         </label>
       </div>
@@ -24,7 +27,7 @@
       <div class="set-row">
         <span class="lbl"><icon name="users" :size="18"></icon> Modo empleado</span>
         <label class="switch">
-          <input type="checkbox" :checked="cfg.modoEmpleado" @change="cambiarModoEmpleado" />
+          <input type="checkbox" :checked="cfg.modoEmpleado" aria-label="Modo empleado" @change="cambiarModoEmpleado" />
           <span class="slider"></span>
         </label>
       </div>

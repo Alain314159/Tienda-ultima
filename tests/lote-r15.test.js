@@ -42,13 +42,7 @@ import { useTurnosStore } from '../src/stores/useTurnosStore';
 import { useGastosStore } from '../src/stores/useGastosStore';
 import { useCajaStore } from '../src/stores/useCajaStore';
 import { useUIStore } from '../src/stores/useUIStore';
-import {
-  compraSchema,
-  gastoSchema,
-  socioSchema,
-  retiroSchema,
-  validar,
-} from '../src/schemas/index';
+import { compraSchema, gastoSchema, socioSchema, retiroSchema, validar } from '../src/schemas/index';
 import {
   METODOS_PAGO,
   METODOS_PAGO_VENTA,
@@ -97,15 +91,9 @@ describe('C-P4: validar() rechaza lo mismo que la validación manual', () => {
   it('compraSchema: válida, sin producto, cantidad 0, cantidad ∞, costo ∞', () => {
     expect(validar(compraSchema, { productoId: 'p1', cantidad: '5', costo: '20' }).ok).toBe(true);
     expect(validar(compraSchema, { productoId: '', cantidad: 1, costo: 1 }).error).toBe('Selecciona producto');
-    expect(validar(compraSchema, { productoId: 'p1', cantidad: 0, costo: 1 }).error).toBe(
-      'Cantidad debe ser > 0'
-    );
-    expect(validar(compraSchema, { productoId: 'p1', cantidad: '1e999', costo: 1 }).error).toBe(
-      'Cantidad inválida'
-    );
-    expect(validar(compraSchema, { productoId: 'p1', cantidad: 1, costo: '1e999' }).error).toBe(
-      'Costo inválido'
-    );
+    expect(validar(compraSchema, { productoId: 'p1', cantidad: 0, costo: 1 }).error).toBe('Cantidad debe ser > 0');
+    expect(validar(compraSchema, { productoId: 'p1', cantidad: '1e999', costo: 1 }).error).toBe('Cantidad inválida');
+    expect(validar(compraSchema, { productoId: 'p1', cantidad: 1, costo: '1e999' }).error).toBe('Costo inválido');
     // El schema exige costo >= 0; el > 0 estricto (E11) es regla de
     // negocio de la vista (mensaje distinto por modo) y se prueba en DOM.
     expect(validar(compraSchema, { productoId: 'p1', cantidad: 1, costo: 0 }).ok).toBe(true);
@@ -113,32 +101,18 @@ describe('C-P4: validar() rechaza lo mismo que la validación manual', () => {
 
   it('gastoSchema: válido, categoría/concepto vacíos, monto 0, monto ∞', () => {
     expect(validar(gastoSchema, { categoria: 'Luz', concepto: 'Recibo', monto: '50' }).ok).toBe(true);
-    expect(validar(gastoSchema, { categoria: '', concepto: 'X', monto: 1 }).error).toBe(
-      'Categoría obligatoria'
-    );
-    expect(validar(gastoSchema, { categoria: 'Luz', concepto: '', monto: 1 }).error).toBe(
-      'Concepto obligatorio'
-    );
-    expect(validar(gastoSchema, { categoria: 'Luz', concepto: 'X', monto: 0 }).error).toBe(
-      'Monto debe ser > 0'
-    );
-    expect(validar(gastoSchema, { categoria: 'Luz', concepto: 'X', monto: '1e999' }).error).toBe(
-      'Monto inválido'
-    );
+    expect(validar(gastoSchema, { categoria: '', concepto: 'X', monto: 1 }).error).toBe('Categoría obligatoria');
+    expect(validar(gastoSchema, { categoria: 'Luz', concepto: '', monto: 1 }).error).toBe('Concepto obligatorio');
+    expect(validar(gastoSchema, { categoria: 'Luz', concepto: 'X', monto: 0 }).error).toBe('Monto debe ser > 0');
+    expect(validar(gastoSchema, { categoria: 'Luz', concepto: 'X', monto: '1e999' }).error).toBe('Monto inválido');
   });
 
   it('socioSchema: válido, nombre vacío, porcentaje fuera de rango, aporte ∞', () => {
     expect(validar(socioSchema, { nombre: 'Ana', porcentaje: 50, aporte: 1000 }).ok).toBe(true);
     expect(validar(socioSchema, { nombre: '', porcentaje: 50, aporte: 0 }).error).toBe('Nombre obligatorio');
-    expect(validar(socioSchema, { nombre: 'Ana', porcentaje: 101, aporte: 0 }).error).toBe(
-      'Porcentaje entre 0 y 100'
-    );
-    expect(validar(socioSchema, { nombre: 'Ana', porcentaje: -1, aporte: 0 }).error).toBe(
-      'Porcentaje entre 0 y 100'
-    );
-    expect(validar(socioSchema, { nombre: 'Ana', porcentaje: 50, aporte: '1e999' }).error).toBe(
-      'Aporte inválido'
-    );
+    expect(validar(socioSchema, { nombre: 'Ana', porcentaje: 101, aporte: 0 }).error).toBe('Porcentaje entre 0 y 100');
+    expect(validar(socioSchema, { nombre: 'Ana', porcentaje: -1, aporte: 0 }).error).toBe('Porcentaje entre 0 y 100');
+    expect(validar(socioSchema, { nombre: 'Ana', porcentaje: 50, aporte: '1e999' }).error).toBe('Aporte inválido');
     expect(validar(socioSchema, { nombre: 'A'.repeat(81), porcentaje: 50, aporte: 0 }).error).toBe(
       'Nombre demasiado largo'
     );

@@ -91,14 +91,10 @@ describe('Log no persiste datos del negocio', () => {
   });
 
   it('sanitizarTextoLibre redacta comillas e importes y conserva el resto', () => {
-    expect(sanitizarTextoLibre('La cantidad de "Café" no es válida')).toBe(
-      'La cantidad de "[redactado]" no es válida'
-    );
+    expect(sanitizarTextoLibre('La cantidad de "Café" no es válida')).toBe('La cantidad de "[redactado]" no es válida');
     expect(sanitizarTextoLibre('Máximo $1,250.00')).toBe('Máximo [redactado]');
     expect(sanitizarTextoLibre('Máximo 1250.5')).toBe('Máximo [redactado]');
-    expect(sanitizarTextoLibre('Operacion "venta" tardo mas de 15s')).toBe(
-      'Operacion "[redactado]" tardo mas de 15s'
-    );
+    expect(sanitizarTextoLibre('Operacion "venta" tardo mas de 15s')).toBe('Operacion "[redactado]" tardo mas de 15s');
     // Números sin formato de dinero (conteos, códigos) se conservan.
     expect(sanitizarTextoLibre('HTTP 404 en 3 reintentos')).toBe('HTTP 404 en 3 reintentos');
   });

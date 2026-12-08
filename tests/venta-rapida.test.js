@@ -44,12 +44,12 @@ describe('agregarVentaRapida', () => {
     ventas.agregarVentaRapida('Servicio de entrega', 50);
 
     expect(ventas.carrito).toHaveLength(1);
-    const it = ventas.carrito[0];
-    expect(it.nombre).toBe('Servicio de entrega');
-    expect(it.precio).toBe('50');
-    expect(it.costo).toBe('0');
-    expect(it.ventaRapida).toBe(true);
-    expect(it.productoId.startsWith('rapida_')).toBe(true);
+    const linea = ventas.carrito[0];
+    expect(linea.nombre).toBe('Servicio de entrega');
+    expect(linea.precio).toBe('50');
+    expect(linea.costo).toBe('0');
+    expect(linea.ventaRapida).toBe(true);
+    expect(linea.productoId.startsWith('rapida_')).toBe(true);
     // No se creó ningún producto en el catálogo
     expect(useProductosStore().productos).toHaveLength(0);
   });
@@ -77,12 +77,12 @@ describe('agregarVentaRapida', () => {
   it('la cantidad no se limita por stock (no hay producto)', () => {
     const ventas = useVentasStore();
     ventas.agregarVentaRapida('Servicio', 10);
-    const it = ventas.carrito[0];
-    ventas.cambiarCant(it, 4);
-    expect(it.cant).toBe('5');
-    ventas.actualizarCantidadInput(it, '99');
-    ventas.validarCant(it);
-    expect(it.cant).toBe('99');
+    const linea = ventas.carrito[0];
+    ventas.cambiarCant(linea, 4);
+    expect(linea.cant).toBe('5');
+    ventas.actualizarCantidadInput(linea, '99');
+    ventas.validarCant(linea);
+    expect(linea.cant).toBe('99');
   });
 });
 

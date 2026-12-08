@@ -2,7 +2,7 @@
  * Tests de comportamiento de componentes clave:
  *  - GlobalSearch.vue: búsqueda global con MiniSearch (fuzzy/prefijo, exclusiones, emisión de navegación)
  */
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
 
 import { createPinia, setActivePinia } from 'pinia';
@@ -55,6 +55,10 @@ function montarBusqueda(abierto = true, state = estadoBase()) {
 
 async function escribir(wrapper, texto) {
   await wrapper.find('input').setValue(texto);
+  // R4 P12: la búsqueda corre con debounce (200 ms): esperar a que el
+  // valor con debounce se propague antes de leer los resultados.
+  await new Promise((r) => setTimeout(r, 300));
+  await flushPromises();
 }
 
 describe('GlobalSearch.vue', () => {

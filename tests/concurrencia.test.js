@@ -78,17 +78,22 @@ describe('concurrencia: aplicarLotesEnBD', () => {
     expect(n(l.cantidadVendida)).toBe(0);
   });
 
-  it('un loteId inexistente (huérfano) se salta sin reventar', async () => {
+  // FIX-A (R1 P7): un lote borrado ya NO se ignora en silencio: la
+  // operación revierte entera en vez de vender stock que ya no existe.
+  it('un loteId inexistente (huérfano) REVIENTA la operación (nada se aplica)', async () => {
     await db.lotes.put({ id: 'l1', productoId: 'p1', cantidadInicial: 10, cantidadVendida: 0, costo: 2 });
-    await aplicarLotesEnBD(
-      [
-        { loteId: 'l-fantasma', cantidad: 5, costo: 2 },
-        { loteId: 'l1', cantidad: 2, costo: 2 },
-      ],
-      1
-    );
+    await expect(
+      aplicarLotesEnBD(
+        [
+          { loteId: 'l-fantasma', cantidad: 5, costo: 2 },
+          { loteId: 'l1', cantidad: 2, costo: 2 },
+        ],
+        1
+      )
+    ).rejects.toThrow('ya no existe');
+    // El lote que sí existía queda intacto: el error aborta antes de tocarlo
     const l = await db.lotes.get('l1');
-    expect(n(l.cantidadVendida)).toBe(2);
+    expect(n(l.cantidadVendida)).toBe(0);
   });
 
   it('lista vacía no toca la BD', async () => {
@@ -232,7 +237,7 @@ describe('concurrencia: anulaciones', () => {
     await lotes.cargarLotes();
 
     // 1) Se anula el ítem 0 (3 und): su stock ya se restituye aquí
-    await ventas.anularProductoEnVenta('v1', 0);
+    await ventas.anularProductoEnVenta('v1', 0, 'producto dañado');
     expect(n((await db.lotes.get('l1')).cantidadVendida)).toBe(2);
 
     // 2) "Otra pestaña" vende 4 und del mismo lote (v2): BD avanza a 6
@@ -343,7 +348,7 @@ describe('concurrencia: anulaciones', () => {
     });
     await db.lotes.put({ id: 'l1', productoId: 'p1', cantidadInicial: 100, cantidadVendida: 0, costo: 5 });
 
-    await expect(ventas.anularProductoEnVenta('v1', 0)).rejects.toThrow('ya está anulado');
+    await expect(ventas.anularProductoEnVenta('v1', 0, 'producto dañado')).rejects.toThrow('ya está anulado');
     expect(n((await db.lotes.get('l1')).cantidadVendida)).toBe(0);
   });
 });
@@ -400,6 +405,12 @@ describe('concurrencia: compras revalidan contra la BD en la transacción', () =
     const btnDel = wrapper.findAll('button').find((b) => b.attributes('aria-label') === 'Anular');
     expect(btnDel).toBeTruthy();
     await btnDel.trigger('click');
+    await flushPromises();
+    // FIX-A (R1 P-NUEVO): antes de la confirmación se pide el motivo
+    expect(ui.prompt.activo).toBe(true);
+    expect(ui.prompt.titulo).toBe('Motivo de la anulación');
+    ui.prompt.value = 'error de registro';
+    ui.okPrompt();
     await flushPromises();
     expect(ui.confirm.activo).toBe(true); // modal de confirmación abierto
 

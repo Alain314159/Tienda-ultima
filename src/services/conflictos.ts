@@ -44,9 +44,14 @@ export async function leerPeriodoInicio(db: Dexie): Promise<string | null> {
  * Su fecha es anterior al inicio del período actual y está marcada
  * 'fuera-periodo' o ya la resolvió el jefe (su marca se limpió al
  * resolver, pero el dinero sigue sin contarse).
+ * FIX-A (R2 E1): una venta YA CONTADA en un cierre (tardiaContadaEnCierre)
+ * no vuelve a contar nunca: sin esta marca el cierre limpiaba solo
+ * `estadoConflicto`, el resolutor la volvía a marcar 'fuera-periodo'
+ * (su fecha sigue siendo anterior al período actual) y cada cierre
+ * siguiente la contaba otra vez, para siempre.
  */
 export function esVentaTardiaSinContar(v: Venta, periodoInicio: string | null): boolean {
-  if (v.anulada || !periodoInicio) return false;
+  if (v.anulada || !periodoInicio || v.tardiaContadaEnCierre) return false;
   return (
     fechaEnPeriodoCerrado(v.fecha, periodoInicio) &&
     (v.estadoConflicto === 'fuera-periodo' || v.resolucionConflicto != null)
@@ -118,7 +123,11 @@ export async function resolverConflictosStock(db: Dexie): Promise<ResumenConflic
       continue;
     }
     // Venta tardía: fuera de período; solo el cierre limpia la marca.
-    if (periodoInicio && fechaEnPeriodoCerrado(v.fecha, periodoInicio)) {
+    // FIX-A (R2 E1): una venta YA CONTADA en un cierre no se vuelve a
+    // marcar: su fecha sigue siendo anterior al período actual y sin
+    // este guard el resolutor la re-marcaba 'fuera-periodo' tras cada
+    // cierre y el cierre siguiente la contaba otra vez.
+    if (periodoInicio && !v.tardiaContadaEnCierre && fechaEnPeriodoCerrado(v.fecha, periodoInicio)) {
       if (v.estadoConflicto !== 'fuera-periodo') {
         await P(tablaVentas, { ...v, estadoConflicto: 'fuera-periodo' });
         resumen.fueraPeriodo++;

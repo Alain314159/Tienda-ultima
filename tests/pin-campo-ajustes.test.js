@@ -65,13 +65,20 @@ function inputPin(w) {
   return w.findAll('input').find((i) => i.attributes('type') === 'password');
 }
 
-/** PBKDF2 (600k iteraciones) es async real: flushPromises no alcanza. */
-async function esperarHash(cfgStore, ms = 3000) {
+/**
+ * PBKDF2 (600k iteraciones) es async real: flushPromises no alcanza.
+ * R4 P10: el tope sube a 30 s y si no se cumple LANZA (antes esperaba
+ * 3 s en silencio y el test seguía con el PIN sin hashear, fallando
+ * lejos de la causa o, peor, pasando de milagro). Los tests que lo usan
+ * llevan timeout de test de 60 s para que el lanzamiento llegue a verse.
+ */
+async function esperarHash(cfgStore, ms = 30000) {
   const fin = Date.now() + ms;
   while (Date.now() < fin) {
     if (esPinHasheado(cfgStore.cfg.pin)) return;
     await new Promise((r) => setTimeout(r, 25));
   }
+  throw new Error('esperarHash: el PIN no se hasheó en ' + ms + ' ms');
 }
 
 describe('AjustesModal: campo PIN nunca expone ni corrompe el hash', () => {
@@ -123,7 +130,7 @@ describe('AjustesModal: campo PIN nunca expone ni corrompe el hash', () => {
     // y el PIN NUEVO verifica contra el hash guardado
     expect(await verificarPin('5678', cfgStore.cfg.pin)).toBe(true);
     w.unmount();
-  });
+  }, 60000);
 
   it('change con campo VACÍO conserva el PIN existente', async () => {
     const cfgStore = useConfigStore();
@@ -168,7 +175,7 @@ describe('AjustesModal: campo PIN nunca expone ni corrompe el hash', () => {
     expect(await verificarPin('2222', cfgStore.cfg.pin)).toBe(true);
     expect(await verificarPin('1111', cfgStore.cfg.pin)).toBe(false);
     w.unmount();
-  });
+  }, 60000);
 
   it('desactivar el toggle no pide ni corrompe el PIN', async () => {
     const cfgStore = useConfigStore();

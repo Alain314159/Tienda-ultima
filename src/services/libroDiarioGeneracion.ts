@@ -51,7 +51,24 @@ export function cuentaDebeVenta(v: Venta): string {
   }
 }
 
-/** Snapshot de las tablas fuente del libro (para regenerar y para tests). */
+/**
+ * Cuenta que se acredita al pagar un gasto según cómo se pagó.
+ * FIX-A (R1 E7): el haber ya no depende solo de `saleDeCaja`. Un gasto
+ * por transferencia acredita Banco y uno con tarjeta, Tarjeta (el
+ * dinero sale de ahí, no de la caja). Solo el efectivo pagado por
+ * fuera (bolsillo del dueño) u 'otro' acreditan «Pagos fuera de caja».
+ */
+export function cuentaHaberGasto(g: Gasto): string {
+  if (g.saleDeCaja !== false) return CUENTAS.CAJA;
+  switch (g.metodoPago) {
+    case 'transferencia':
+      return CUENTAS.BANCO;
+    case 'tarjeta':
+      return CUENTAS.TARJETA;
+    default:
+      return CUENTAS.FUERA_CAJA;
+  }
+}
 export interface DatosLibro {
   capitalInicial: number | string;
   ventas: Venta[];
@@ -190,7 +207,9 @@ export function generarAsientos(d: DatosLibro, opts?: { fechaRef?: string }): As
     }
   }
 
-  // 5) Gastos: salen de caja o se pagan por fuera (transferencia/bolsillo)
+  // 5) Gastos: salen de caja o se pagan por fuera (transferencia/bolsillo).
+  //    El haber lo decide cuentaHaberGasto: transferencia → Banco,
+  //    tarjeta → Tarjeta, resto fuera de caja → Pagos fuera de caja.
   for (const g of d.gastos) {
     if (n(g.monto) <= 0) continue;
     out.push({
@@ -200,7 +219,7 @@ export function generarAsientos(d: DatosLibro, opts?: { fechaRef?: string }): As
       refId: g.id,
       concepto: 'Gasto: ' + (g.concepto || g.categoria),
       cuentaDebe: CUENTAS.GASTOS,
-      cuentaHaber: g.saleDeCaja === false ? CUENTAS.FUERA_CAJA : CUENTAS.CAJA,
+      cuentaHaber: cuentaHaberGasto(g),
       monto: m(n(g.monto)),
     });
   }

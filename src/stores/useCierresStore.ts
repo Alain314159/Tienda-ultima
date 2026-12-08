@@ -371,6 +371,13 @@ export const useCierresStore = defineStore('cierres', () => {
       // 'fuera-periodo' de las ventas tardías que este cierre contó: si
       // el cierre se guarda pero la marca no se limpia, el siguiente
       // cierre las volvería a contar (doble conteo).
+      // FIX-A (R2 E1): limpiar la marca NO basta — el resolutor la
+      // volvía a poner (la fecha sigue siendo anterior al período
+      // nuevo) y la venta se contaba en TODOS los cierres siguientes.
+      // Se marca además `tardiaContadaEnCierre` con el id de este
+      // cierre: `esVentaTardiaSinContar` es false para siempre y el
+      // resolutor ya no la vuelve a marcar. La resolución del jefe
+      // (fiado/encargo) NO se borra: queda registrada como antes.
       //
       // Dos detalles que lo harían fallar si se hicieran como antes:
       // - guardarCfg() TRAGA sus errores (console.error sin relanzar):
@@ -387,11 +394,12 @@ export const useCierresStore = defineStore('cierres', () => {
       await db.transaction('rw', [db.cierres, db.config, db.cambios, db.ventas], async () => {
         await P(db.cierres, cierre);
         await configStore.guardarCfgEnTx({ ...configStore.cfg, periodoInicio: nuevoInicio });
-        // Lote A8: las ventas tardías contadas en este cierre ya no están
-        // pendientes: su marca se limpia aquí mismo (misma transacción).
+        // Lote A8 + FIX-A: las ventas tardías contadas en este cierre
+        // ya no están pendientes: su marca se limpia y quedan marcadas
+        // como contadas en este cierre (misma transacción).
         for (const v of ventasRango) {
-          if (v.estadoConflicto === 'fuera-periodo') {
-            await P(db.ventas, { ...v, estadoConflicto: null });
+          if (esVentaTardiaSinContar(v, ini)) {
+            await P(db.ventas, { ...v, estadoConflicto: null, tardiaContadaEnCierre: cierre.id });
           }
         }
       });
@@ -405,7 +413,10 @@ export const useCierresStore = defineStore('cierres', () => {
       // los del store, así que basta limpiarles la marca: sin recargar
       // toda la lista desde la BD).
       for (const v of ventasRango) {
-        if (v.estadoConflicto === 'fuera-periodo') v.estadoConflicto = null;
+        if (esVentaTardiaSinContar(v, ini)) {
+          v.estadoConflicto = null;
+          v.tardiaContadaEnCierre = cierre.id;
+        }
       }
 
       _cerrando.value = false;

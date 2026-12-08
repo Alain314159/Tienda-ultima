@@ -3,6 +3,9 @@
  *
  * - Swipe horizontal entre secciones: delegado a VueUse `useSwipe`
  *   (librería ya instalada; listeners, umbral y dirección gestionados).
+ *   R3 P11: el swipe NO arranca dentro de un contenedor con scroll
+ *   horizontal (atributo `data-sin-swipe`, p. ej. la fila de Favoritos
+ *   de Ventas), para que el gesto no robe su desplazamiento.
  * - Pull-to-refresh: implementación propia (~60 líneas) — no existe
  *   librería mantenida que lo cubra sin traer un framework UI completo
  *   (pulltorefresh-js está abandonado; Vant/Ionic son frameworks enteros).
@@ -34,6 +37,8 @@ export function useGestos(router: Router, secActual: () => string, target: Ref<H
   let _pulling = false;
   let _swipeStartTime = 0;
   let _inicioEnInput = false;
+  /** R3 P11: el swipe empezó dentro de un scroll horizontal (Favoritos): no cambiar de sección. */
+  let _inicioEnScrollHorizontal = false;
 
   // ===== SWIPE HORIZONTAL (VueUse useSwipe, umbral 30px) =====
   const { isSwiping, direction, lengthX, lengthY } = useSwipe(target, {
@@ -43,9 +48,10 @@ export function useGestos(router: Router, secActual: () => string, target: Ref<H
       const t = e.target as HTMLElement | null;
       _inicioEnInput =
         !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
+      _inicioEnScrollHorizontal = !!t?.closest('[data-sin-swipe]');
     },
     onSwipeEnd: () => {
-      if (_inicioEnInput || _gestoBloqueado()) return;
+      if (_inicioEnInput || _inicioEnScrollHorizontal || _gestoBloqueado()) return;
       const dx = Math.abs(lengthX.value);
       const dy = Math.abs(lengthY.value);
       // Compromiso original: >80px, horizontal dominante (1.5x) y <1s

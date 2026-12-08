@@ -59,6 +59,17 @@ describe('buscarEmpleadoPorUsuario', () => {
     expect(buscarEmpleadoPorUsuario([e], 'luis')).toBeUndefined();
     expect(buscarEmpleadoPorUsuario([e], '')).toBeUndefined();
   });
+
+  it('con dos filas del mismo usuario (cambio de PIN), prefiere la activa aunque la revocada salga antes', async () => {
+    const vieja = await empleadoConAcceso();
+    const { prepararCambioPin } = await import('../src/services/empleados');
+    const { revocado, nuevo } = await prepararCambioPin(vieja, '9999');
+    // En orden de PK la vieja sale antes (genId ordenable por tiempo).
+    expect(buscarEmpleadoPorUsuario([revocado, nuevo], 'ana')?.id).toBe(nuevo.id);
+    expect(buscarEmpleadoPorUsuario([revocado, nuevo], 'ana')?.activo).toBe(true);
+    // Sin fila activa, devuelve la revocada: el login falla con «revocado».
+    expect(buscarEmpleadoPorUsuario([revocado], 'ana')?.id).toBe(revocado.id);
+  });
 });
 
 describe('sesión del día', () => {
@@ -209,7 +220,12 @@ describe('entrarEmpleadoNube (login directo, cliente falso)', () => {
     data: { user: { id: 'uid_ana', email }, session: { user: { email } } },
     error: null,
   });
-  const tiendaOk = async () => ({ data: 'tienda_1', error: null });
+  // La membresía se comprueba con `mi_rol()` ('empleado' = activa) y la
+  // tienda con `mi_tienda()`: el fake responde según la función.
+  const tiendaOk = async (fn) => {
+    if (fn === 'mi_rol') return { data: 'empleado', error: null };
+    return { data: 'tienda_1', error: null };
+  };
 
   it('entra con el correo derivado SOLO del usuario y devuelve la tienda', async () => {
     const cliente = clienteFalso({ signIn: signInOk, rpc: tiendaOk });
@@ -219,6 +235,7 @@ describe('entrarEmpleadoNube (login directo, cliente falso)', () => {
       email: 'ana@empleados.tienda',
       password: 'secreta1',
     });
+    expect(cliente.rpc).toHaveBeenCalledWith('mi_rol');
     expect(cliente.rpc).toHaveBeenCalledWith('mi_tienda');
   });
 
@@ -249,11 +266,25 @@ describe('entrarEmpleadoNube (login directo, cliente falso)', () => {
   it('cuenta sin tienda: error con código sin-membresia', async () => {
     const cliente = clienteFalso({
       signIn: signInOk,
-      rpc: async () => ({ data: null, error: null }),
+      rpc: async (fn) => (fn === 'mi_rol' ? { data: 'jefe', error: null } : { data: null, error: null }),
     });
     const err = await entrarEmpleadoNube('ana', 'secreta1', cliente).catch((e) => e);
     expect(esErrorSinMembresia(err)).toBe(true);
     expect(err.message).toMatch(/no está unida a ninguna tienda/);
+  });
+
+  it('cuenta revocada: mi_tienda devuelve el uid propio pero mi_rol dice jefe → sin-membresia', async () => {
+    // R6 E1: `mi_tienda()` nunca es null (coalesce a uid en `tienda_de`),
+    // así que el chequeo viejo no cazaba la revocación. Con `mi_rol()`
+    // en 'jefe' la cuenta no entra aunque `mi_tienda()` devuelva su uid.
+    const cliente = clienteFalso({
+      signIn: signInOk,
+      rpc: async (fn) => (fn === 'mi_rol' ? { data: 'jefe', error: null } : { data: 'uid_ana', error: null }),
+    });
+    const err = await entrarEmpleadoNube('ana', 'secreta1', cliente).catch((e) => e);
+    expect(esErrorSinMembresia(err)).toBe(true);
+    expect(cliente.rpc).toHaveBeenCalledWith('mi_rol');
+    expect(cliente.rpc).not.toHaveBeenCalledWith('mi_tienda');
   });
 
   it('sin usuario o sin contraseña no se intenta nada', async () => {
@@ -415,15 +446,15 @@ describe('cambiarClaveEmpleadoNube (la cambia el jefe, cliente falso)', () => {
   it('entra con la actual y cambia la contraseña; la sesión secundaria se cierra', async () => {
     const alta = clienteAltaFalso({
       signIn: signInOk,
-      updateUser: async ({ password }) => ({ data: { user: { id: 'uid_ana' } }, error: null }),
+      updateUser: async () => ({ data: { user: { id: 'uid_ana' } }, error: null }),
     });
-    const r = await cambiarClaveEmpleadoNube('ana', 'secreta1', 'nueva99', alta);
+    const r = await cambiarClaveEmpleadoNube('ana', 'secreta1', 'nueva999', alta);
     expect(r).toEqual({ correo: 'ana@empleados.tienda' });
     expect(alta.auth.signInWithPassword).toHaveBeenCalledWith({
       email: 'ana@empleados.tienda',
       password: 'secreta1',
     });
-    expect(alta.auth.updateUser).toHaveBeenCalledWith({ password: 'nueva99' });
+    expect(alta.auth.updateUser).toHaveBeenCalledWith({ password: 'nueva999' });
     expect(alta.auth.signOut).toHaveBeenCalled();
   });
 
@@ -435,13 +466,13 @@ describe('cambiarClaveEmpleadoNube (la cambia el jefe, cliente falso)', () => {
       }),
       updateUser: async () => ({ data: {}, error: null }),
     });
-    await expect(cambiarClaveEmpleadoNube('ana', 'mala99', 'nueva99', alta)).rejects.toThrow(/actual no es correcta/);
+    await expect(cambiarClaveEmpleadoNube('ana', 'mala99', 'nueva999', alta)).rejects.toThrow(/actual no es correcta/);
     expect(alta.auth.updateUser).not.toHaveBeenCalled();
   });
 
   it('sin contraseña actual no se intenta nada', async () => {
     const alta = clienteAltaFalso({ signIn: signInOk, updateUser: async () => ({ data: {}, error: null }) });
-    await expect(cambiarClaveEmpleadoNube('ana', '', 'nueva99', alta)).rejects.toThrow(/actual/);
+    await expect(cambiarClaveEmpleadoNube('ana', '', 'nueva999', alta)).rejects.toThrow(/actual/);
     expect(alta.auth.signInWithPassword).not.toHaveBeenCalled();
   });
 });

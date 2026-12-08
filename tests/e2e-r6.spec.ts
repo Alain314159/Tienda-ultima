@@ -11,7 +11,7 @@
  *   los cachee (ambos van precacheados: ver vite.config.ts).
  * - W-P5: «Actualizar ahora» recarga la página (en `controllerchange` o
  *   por el tope de 3 s) y la app vuelve a aparecer.
- * - W-P6: el manifiesto lleva theme_color #3b82f6, icono maskable y las
+ * - W-P6: el manifiesto lleva theme_color #15803d, icono maskable y las
  *   capturas reales; con un `beforeinstallprompt` sintético, Ajustes
  *   muestra «Instalar app».
  *
@@ -72,7 +72,7 @@ test('W-P6: el manifiesto tiene theme_color, maskable y capturas reales', async 
     const res = await fetch('manifest.webmanifest');
     return res.json();
   });
-  expect(manifest.theme_color).toBe('#3b82f6');
+  expect(manifest.theme_color).toBe('#15803d');
   const maskable = (manifest.icons as Array<{ purpose?: string; sizes?: string }>).find((i) =>
     (i.purpose ?? '').includes('maskable')
   );
@@ -86,7 +86,7 @@ test('W-P6: el manifiesto tiene theme_color, maskable y capturas reales', async 
   }
   // La meta theme-color de la página coincide con el manifiesto.
   const meta = await page.locator('meta[name="theme-color"]').getAttribute('content');
-  expect(meta).toBe('#3b82f6');
+  expect(meta).toBe('#15803d');
 });
 
 test('W-P5: «Actualizar ahora» recarga la página y la app vuelve', async ({ page }) => {

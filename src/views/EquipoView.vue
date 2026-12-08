@@ -5,28 +5,12 @@
     <div class="card">
       <h2 class="card-title"><icon name="users" :size="18"></icon> Equipo de la tienda</h2>
       <div class="info-box" style="margin-bottom: 0.6rem">
-        Solo el jefe ve esta pantalla. Aquí se crean los empleados (nombre + PIN de 4 dígitos + usuario y contraseña),
-        se les entrega su invitación (código de 6 dígitos o QR), se aprueban sus solicitudes de unirse y se les revoca
-        el acceso. El empleado vende con su usuario y su contraseña y nunca ve esta pantalla. Con internet, la cuenta
-        del empleado en la nube se crea al crearlo (o después, con «Crear cuenta en la nube» en su fila): entra directo
-        en su teléfono, sin WiFi previo. También se le puede mandar un aviso (nota de una vía que ve en Ventas) o
-        bloquearle el terminal temporalmente (deja de vender sin perder nada) hasta desbloquearlo.
-      </div>
-
-      <!-- Solicitudes pendientes de unirse -->
-      <div v-if="equipo.solicitudesPendientes.length > 0">
-        <h3 class="card-title" style="font-size: 0.95rem">Solicitudes pendientes</h3>
-        <div v-for="m in equipo.solicitudesPendientes" :key="m.id" class="set-row">
-          <span class="lbl">
-            <icon name="users" :size="18"></icon>
-            {{ equipo.empleadoPorId(m.empleadoId)?.nombre ?? 'Empleado' }}
-            <span class="muted">· pide unirse a la tienda</span>
-          </span>
-          <span style="display: flex; gap: 0.4rem">
-            <button class="btn ok btn-inline" @click="aprobar(m.id)">Aprobar</button>
-            <button class="btn bad btn-inline" @click="rechazar(m.id)">Rechazar</button>
-          </span>
-        </div>
+        Solo el jefe ve esta pantalla. Aquí se crean los empleados (nombre + usuario y contraseña), se les entrega su
+        invitación (código de 6 dígitos o QR) y se les revoca el acceso. El empleado vende con su usuario y su
+        contraseña y nunca ve esta pantalla. Con internet, la cuenta del empleado en la nube se crea al crearlo (o
+        después, con «Crear cuenta en la nube» en su fila): entra directo en su teléfono, sin WiFi previo. También se le
+        puede mandar un aviso (nota de una vía que ve en Ventas) o bloquearle el terminal temporalmente (deja de vender
+        sin perder nada) hasta desbloquearlo.
       </div>
 
       <!-- Añadir empleado -->
@@ -34,16 +18,10 @@
       <div class="form-grid">
         <label class="lbl" for="eq-nombre">Nombre</label>
         <input id="eq-nombre" v-model="form.nombre" type="text" placeholder="Nombre del empleado" autocorrect="on" />
-        <label class="lbl" for="eq-pin">PIN de 4 dígitos</label>
-        <input
-          id="eq-pin"
-          v-model="form.pin"
-          type="password"
-          inputmode="numeric"
-          maxlength="4"
-          placeholder="1234"
-          autocomplete="new-password"
-        />
+        <!-- R8: el PIN NO se pide en el alta: es legado, el empleado
+             identificado nunca lo usa para entrar (entra con usuario y
+             contraseña). El PIN sigue existiendo como dato (cambiar PIN,
+             PIN de anulación): solo sale del formulario de alta. -->
         <label class="lbl" for="eq-usuario">Usuario (para entrar: único, mín. 3 caracteres)</label>
         <input
           id="eq-usuario"
@@ -53,7 +31,7 @@
           autocapitalize="off"
           autocomplete="username"
         />
-        <label class="lbl" for="eq-clave">Contraseña (mín. 6 caracteres)</label>
+        <label class="lbl" for="eq-clave">Contraseña (mín. 8 caracteres, con letra y número)</label>
         <input
           id="eq-clave"
           v-model="form.clave"
@@ -64,10 +42,10 @@
       </div>
       <p v-if="errorForm" class="error-msg" role="alert">{{ errorForm }}</p>
       <p class="muted" style="font-size: 0.72rem">
-        El PIN y la contraseña se guardan solo como hash y nunca se muestran. La contraseña dísela al empleado en
-        persona: no se puede recuperar después, solo cambiarla. Con su usuario y su contraseña entra directo en su
-        teléfono (con internet); sin internet entra si ya entró antes en ese teléfono. El usuario es único en toda la
-        nube: si otra tienda ya lo usa, habrá que elegir otro.
+        La contraseña se guarda solo como hash y nunca se muestra. Dísela al empleado en persona: no se puede recuperar
+        después, solo cambiarla. Con su usuario y su contraseña entra directo en su teléfono (con internet); sin
+        internet entra si ya entró antes en ese teléfono. El usuario es único en toda la nube: si otra tienda ya lo usa,
+        habrá que elegir otro.
       </p>
       <button class="btn pri" :disabled="creando" @click="crear">
         <icon name="plus" :size="18"></icon> {{ creando ? 'Creando…' : 'Crear empleado' }}
@@ -114,7 +92,7 @@
           <button class="btn ghost btn-inline" @click="empezarAviso(e.id)">Enviar aviso</button>
           <button v-if="!e.bloqueado" class="btn warn btn-inline" @click="pedirBloquear(e)">Bloquear</button>
           <button v-else class="btn ok btn-inline" @click="pedirDesbloquear(e)">Desbloquear</button>
-          <button class="btn ghost btn-inline" @click="empezarCambioPin(e.id)">Cambiar PIN</button>
+          <button class="btn ghost btn-inline" @click="empezarCambioPin(e.id)">Cambiar PIN (revoca y recrea)</button>
           <button v-if="e.usuario" class="btn ghost btn-inline" @click="empezarCambioClave(e.id)">Cambiar clave</button>
           <button v-else class="btn ghost btn-inline" @click="empezarAsignarAcceso(e.id)">Dar acceso</button>
           <button
@@ -198,7 +176,7 @@
             <input
               v-model="claveNueva"
               type="text"
-              placeholder="Contraseña nueva (mín. 6 caracteres)"
+              placeholder="Contraseña nueva (mín. 8 caracteres, con letra y número)"
               aria-label="Contraseña nueva"
               autocomplete="new-password"
             />
@@ -248,7 +226,7 @@
             <input
               v-model="accesoClave"
               type="text"
-              placeholder="Contraseña (mín. 6 caracteres)"
+              placeholder="Contraseña (mín. 8 caracteres, con letra y número)"
               aria-label="Contraseña nueva"
               autocomplete="new-password"
             />
@@ -344,7 +322,7 @@ const ventas = useVentasStore();
 const nube = useNubeStore();
 const ui = useUIStore();
 
-const form = ref({ nombre: '', pin: '', usuario: '', clave: '' });
+const form = ref({ nombre: '', usuario: '', clave: '' });
 const errorForm = ref('');
 const creando = ref(false);
 
@@ -403,13 +381,14 @@ async function crear() {
   creando.value = true;
   try {
     const clave = form.value.clave;
+    // R8: sin PIN en el alta (legado): el empleado nace sin PIN
+    // (pinHash ''); el PIN se puede poner después con «Cambiar PIN».
     const empleado = await equipo.crearEmpleado({
       nombre: form.value.nombre,
-      pin: form.value.pin,
       usuario: form.value.usuario,
       clave,
     });
-    form.value = { nombre: '', pin: '', usuario: '', clave: '' };
+    form.value = { nombre: '', usuario: '', clave: '' };
     // Login directo (rediseño 2026-12-07): con sesión de nube, la
     // cuenta del empleado se crea ya, para que entre directo en su
     // teléfono. Sin sesión de nube (o sin internet) el empleado queda
@@ -692,24 +671,6 @@ function regenerarCodigo() {
     toastMsg(e instanceof Error ? e.message : 'No se pudo generar el código', TOAST.BAD);
   }
 }
-
-async function aprobar(miembroId: string) {
-  try {
-    await equipo.aprobarSolicitud(miembroId);
-    toastMsg('Solicitud aprobada: el empleado ya es miembro de la tienda', TOAST.OK);
-  } catch (e) {
-    toastMsg(e instanceof Error ? e.message : 'No se pudo aprobar', TOAST.BAD);
-  }
-}
-
-async function rechazar(miembroId: string) {
-  try {
-    await equipo.rechazarSolicitud(miembroId);
-    toastMsg('Solicitud rechazada', TOAST.OK);
-  } catch (e) {
-    toastMsg(e instanceof Error ? e.message : 'No se pudo rechazar', TOAST.BAD);
-  }
-}
 </script>
 
 <style scoped>
@@ -719,9 +680,11 @@ async function rechazar(miembroId: string) {
   gap: 0.2rem;
   margin-bottom: 0.5rem;
 }
+
 .form-grid input {
   width: 100%;
 }
+
 .empleado-row {
   display: flex;
   flex-wrap: wrap;
@@ -731,14 +694,17 @@ async function rechazar(miembroId: string) {
   padding: 0.6rem 0;
   border-top: 1px solid var(--brd);
 }
+
 .empleado-info {
   flex: 1 1 12rem;
 }
+
 .empleado-acciones {
   display: flex;
   gap: 0.4rem;
   flex-wrap: wrap;
 }
+
 .cambio-pin {
   flex: 1 1 100%;
   margin-top: 0.4rem;
@@ -746,6 +712,7 @@ async function rechazar(miembroId: string) {
   background: var(--card-2);
   border-radius: 0.5rem;
 }
+
 .codigo-invitacion {
   font-size: 2rem;
   font-weight: 700;
@@ -756,6 +723,7 @@ async function rechazar(miembroId: string) {
   border-radius: 0.5rem;
   user-select: all;
 }
+
 .btn-inline {
   display: inline-block;
   width: auto;
@@ -763,10 +731,12 @@ async function rechazar(miembroId: string) {
   margin-bottom: 0;
   font-size: 0.85rem;
 }
+
 .error-msg {
   color: var(--bad-txt);
   font-size: 0.85rem;
 }
+
 .badge {
   display: inline-block;
   font-size: 0.72rem;
@@ -775,14 +745,17 @@ async function rechazar(miembroId: string) {
   border-radius: 0.5rem;
   margin-left: 0.3rem;
 }
+
 .badge-danger {
   background: color-mix(in srgb, var(--danger) 15%, transparent);
   color: var(--bad-txt);
 }
+
 .badge-warn {
   background: var(--bg-2);
   color: var(--warn-txt);
 }
+
 .badge-ok {
   background: var(--bg-2);
   color: var(--ok-txt);

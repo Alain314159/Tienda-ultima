@@ -6,6 +6,7 @@
  * Inventario usan estas mismas reglas, así no hay dos versiones de
  * la verdad.
  */
+import { plegarAcentos } from './texto';
 
 /**
  * Normaliza el nombre de un producto al guardarlo: primera letra en
@@ -20,17 +21,18 @@ export function normalizarNombreProducto(nombre: string): string {
 
 /**
  * Sugerencias en vivo mientras se escribe el nombre de un producto:
- * nombres existentes que contienen el término (insensible a mayúsculas),
- * sin el duplicado exacto (ese ya lo rechaza el guardado) y sin
- * repetir el mismo nombre dos veces. No bloqueante: solo sugiere.
+ * nombres existentes que contienen el término (insensible a mayúsculas
+ * y a acentos: «cafe» sugiere «Café molido»), sin el duplicado exacto
+ * (ese ya lo rechaza el guardado) y sin repetir el mismo nombre dos
+ * veces. No bloqueante: solo sugiere.
  */
 export function sugerirNombres(termino: string, nombres: string[], limite = 5): string[] {
-  const q = (termino || '').trim().toLowerCase();
+  const q = plegarAcentos(termino).trim();
   if (q.length < 2) return [];
   const vistos = new Set<string>();
   const out: string[] = [];
   for (const n of nombres) {
-    const ln = (n || '').toLowerCase();
+    const ln = plegarAcentos(n);
     if (!ln || ln === q) continue;
     if (ln.includes(q) && !vistos.has(ln)) {
       vistos.add(ln);

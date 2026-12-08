@@ -64,7 +64,9 @@ export interface Empleado {
   nombre: string;
   /**
    * Hash PBKDF2 del PIN de 4 dígitos del empleado (ver `src/services/pin.ts`:
-   * `hashPin` / `verificarPin`). Nunca el PIN en claro.
+   * `hashPin` / `verificarPin`). Nunca el PIN en claro. Vacío («») =
+   * empleado sin PIN (el PIN es opcional en el alta desde la revisión
+   * final: el empleado identificado entra con usuario + contraseña).
    */
   pinHash: string;
   /**

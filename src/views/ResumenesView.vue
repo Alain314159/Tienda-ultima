@@ -104,9 +104,9 @@
           </button>
         </div>
       </div>
-      <button class="btn pri" @click="generarReporte()">
-        <icon name="search" :size="16" color="#fff"></icon> Actualizar cuadre
-      </button>
+      <!-- R8 (revisión final): el botón manual era redundante: el cuadre
+           se regenera solo al entrar y al cambiar de período (useCuadre).
+           Sin botón manual. -->
 
       <!-- COSTO DE LO VENDIDO / GANANCIA, CON DESGLOSE -->
       <div v-if="rep.resultado" style="margin-top: 1rem">
@@ -179,7 +179,10 @@
           </template>
           <template v-else>
             <div v-for="v in ventasEnRango" :key="'cv-' + v.id" class="row">
-              <span>{{ fmtFecha(v.fecha) }} · {{ v.items.filter((i) => !i.anulado).length }} artículo(s)</span>
+              <span
+                >{{ fmtFecha(v.fecha) }} · {{ v.items.filter((i) => !i.anulado).length }}
+                {{ plural(v.items.filter((i) => !i.anulado).length, 'artículo') }}</span
+              >
               <b class="neg">-{{ fmt(costoVenta(v)) }}</b>
             </div>
             <div v-if="!ventasEnRango.length" class="empty">Sin ventas en el período</div>
@@ -223,6 +226,15 @@
         </div>
         <div class="row">
           <span>Gastos operativos</span><b class="neg">-{{ fmt(rep.resultado.gastos) }}</b>
+        </div>
+        <div class="row" v-if="rep.resultado.sobrantes !== 0">
+          <span>Sobrantes de inventario</span><b class="pos">+{{ fmt(rep.resultado.sobrantes) }}</b>
+        </div>
+        <div class="row" v-if="rep.resultado.ajustesArqueo !== 0">
+          <span>Ajustes de arqueo</span
+          ><b :class="rep.resultado.ajustesArqueo >= 0 ? 'pos' : 'neg'">{{
+            (rep.resultado.ajustesArqueo >= 0 ? '+' : '-') + fmt(Math.abs(rep.resultado.ajustesArqueo))
+          }}</b>
         </div>
         <div class="row total">
           <span>Ganancia neta</span>
@@ -372,7 +384,11 @@
         {{ anulacionesAbierto ? 'Ocultar anulaciones' : 'Ver anulaciones' }}
       </button>
       <template v-if="anulacionesAbierto">
-        <div v-if="reporteAnulaciones.cantidad === 0" class="empty" style="margin-top: 0.6rem">
+        <div
+          v-if="reporteAnulaciones.cantidad === 0 && reporteAnulaciones.parciales.cantidad === 0"
+          class="empty"
+          style="margin-top: 0.6rem"
+        >
           Sin anulaciones en este período.
         </div>
         <template v-else>
@@ -387,6 +403,19 @@
             <span>{{ pm.motivo }} ({{ pm.cantidad }})</span>
             <b class="neg">-{{ fmt(pm.total) }}</b>
           </div>
+          <template v-if="reporteAnulaciones.parciales.cantidad > 0">
+            <h3 class="card-title" style="margin-top: 0.8rem">Anulaciones parciales (ítems)</h3>
+            <div class="row">
+              <span>Ítems anulados</span><b>{{ reporteAnulaciones.parciales.cantidad }}</b>
+            </div>
+            <div class="row">
+              <span>Total revertido</span><b class="neg">-{{ fmt(reporteAnulaciones.parciales.total) }}</b>
+            </div>
+            <div v-for="pm in reporteAnulaciones.parciales.porMotivo" :key="'parcial-' + pm.motivo" class="row">
+              <span>{{ pm.motivo }} ({{ pm.cantidad }})</span>
+              <b class="neg">-{{ fmt(pm.total) }}</b>
+            </div>
+          </template>
           <div class="det" style="font-size: 0.75rem; color: var(--mut); margin-top: 0.4rem">
             El motivo se pide al anular cada venta y queda guardado en su historial. Las anuladas antes de esta versión
             no tienen motivo y se agrupan como «Sin motivo».
@@ -501,6 +530,18 @@
                   <td>Capital aportado</td>
                   <td>{{ fmt(libro.bgMostrado.capital) }}</td>
                 </tr>
+                <tr v-if="libro.bgMostrado.banco !== 0">
+                  <td>Banco (transferencias)</td>
+                  <td>{{ fmt(libro.bgMostrado.banco) }}</td>
+                  <td></td>
+                  <td></td>
+                </tr>
+                <tr v-if="libro.bgMostrado.tarjeta !== 0">
+                  <td>Tarjeta</td>
+                  <td>{{ fmt(libro.bgMostrado.tarjeta) }}</td>
+                  <td></td>
+                  <td></td>
+                </tr>
                 <tr>
                   <td>Inventario (FIFO)</td>
                   <td>{{ fmt(libro.bgMostrado.inventario) }}</td>
@@ -609,6 +650,7 @@ import { useRoute } from 'vue-router';
 import { n, m } from '../utils/numero';
 import { fmt, fmtCant, fmtFecha } from '../utils/formato';
 import { fechaLocal } from '../utils/fecha';
+import { plural } from '../utils/texto';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
 import { useConfigStore } from '../stores/useConfigStore';

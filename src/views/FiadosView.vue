@@ -38,9 +38,11 @@
           <!-- P17 (LOTE UX-1): "X pendientes (Y vencidos)": los vencidos SON
              parte de los pendientes (fiadosVencidos ⊆ fiadosPendientes), así
              que el encabezado los desglosa en vez de contarlos aparte. -->
-          {{ fiadosStore.fiadosPendientes.length }} pendiente(s) ({{ fiadosStore.fiadosVencidos.length }} vencido(s))
+          {{ fiadosStore.fiadosPendientes.length }}
+          {{ plural(fiadosStore.fiadosPendientes.length, 'pendiente') }} ({{ fiadosStore.fiadosVencidos.length }}
+          {{ plural(fiadosStore.fiadosVencidos.length, 'vencido') }})
           <span v-if="fiadosStore.fiadosVencidos.length"> · vencido por {{ fmt(fiadosStore.totalVencido) }}</span>
-          · {{ fiadosStore.fiadosPagados.length }} pagado(s)
+          · {{ fiadosStore.fiadosPagados.length }} {{ plural(fiadosStore.fiadosPagados.length, 'pagado') }}
         </div>
         <router-link class="link-btn" :to="{ name: 'clientes' }" style="margin-top: 0.5rem; display: inline-block">
           Ver directorio de clientes →
@@ -189,7 +191,8 @@
               <span class="pos">Pagado</span>
             </div>
             <div v-if="f.abonos.length" class="det">
-              {{ f.abonos.length }} abono(s) · Último {{ fmtFH(f.abonos[f.abonos.length - 1].fecha) }}
+              {{ f.abonos.length }} {{ plural(f.abonos.length, 'abono') }} · Último
+              {{ fmtFH(f.abonos[f.abonos.length - 1].fecha) }}
               <button class="link-btn" @click="verReciboUltimoAbono(f)">Recibo</button>
             </div>
           </div>
@@ -203,56 +206,63 @@
       </div>
 
       <!-- ==================== ABONO MODAL ==================== -->
-      <div v-if="abonoModal.abierto" class="modal no-print">
-        <div class="modal-box" role="dialog" aria-modal="true" aria-label="Registrar abono">
-          <div class="modal-title"><icon name="dollar" :size="20"></icon> Abonar fiado</div>
-          <p class="texto-09" style="color: var(--mut)">
-            {{ abonoModal.fiados?.cliente }} — debe
-            <b style="color: var(--pri-txt)">{{ abonoModal.fiados ? fmt(saldoPendienteDe(abonoModal.fiados)) : '' }}</b>
-            de {{ abonoModal.fiados ? fmt(abonoModal.fiados.total) : '' }}
-          </p>
-          <div style="margin-bottom: 0.5rem">
-            <label
-              for="abono-monto"
-              style="font-size: 0.75rem; color: var(--mut); font-weight: 700; display: block; margin-bottom: 0.25rem"
-              >Monto del abono</label
-            >
-            <input
-              id="abono-monto"
-              v-model="abonoModal.monto"
-              type="text"
-              inputmode="decimal"
-              placeholder="Monto (≤ saldo pendiente)"
-              autocomplete="off"
-              style="width: 100%"
-            />
-          </div>
-          <div style="margin-bottom: 0.5rem">
-            <label
-              for="abono-nota"
-              style="font-size: 0.75rem; color: var(--mut); font-weight: 700; display: block; margin-bottom: 0.25rem"
-              >Nota (opcional)</label
-            >
-            <input
-              id="abono-nota"
-              v-model="abonoModal.nota"
-              type="text"
-              maxlength="120"
-              placeholder="Nota (opcional)"
-              autocorrect="on"
-              autocapitalize="sentences"
-              style="width: 100%"
-            />
-          </div>
-          <p class="texto-08" style="color: var(--mut)">
-            El abono entra a caja como ingreso. Si abonas el saldo completo, el fiado queda pagado.
-          </p>
-          <button class="btn ok" @click="confirmarAbono" :disabled="guardandoAbono">
-            {{ guardandoAbono ? 'Guardando…' : 'Registrar abono' }}
-          </button>
-          <button class="btn ghost" style="margin-bottom: 0" @click="cerrarAbono">Cancelar</button>
-        </div>
-      </div>
+      <!-- R3 P1: diálogo reka-ui (trampa de foco, Escape y retorno de
+           foco): antes era un div casero con role manual. -->
+      <DialogRoot :open="abonoModal.abierto" @update:open="onOpenChangeAbono">
+        <DialogPortal>
+          <DialogOverlay class="modal no-print" />
+          <DialogContent class="modal-box">
+            <DialogTitle as="div" class="modal-title"><icon name="dollar" :size="20"></icon> Abonar fiado</DialogTitle>
+            <DialogDescription as="p" class="texto-09" style="color: var(--mut)">
+              {{ abonoModal.fiados?.cliente }} — debe
+              <b style="color: var(--pri-txt)">{{
+                abonoModal.fiados ? fmt(saldoPendienteDe(abonoModal.fiados)) : ''
+              }}</b>
+              de {{ abonoModal.fiados ? fmt(abonoModal.fiados.total) : '' }}
+            </DialogDescription>
+            <div style="margin-bottom: 0.5rem">
+              <label
+                for="abono-monto"
+                style="font-size: 0.75rem; color: var(--mut); font-weight: 700; display: block; margin-bottom: 0.25rem"
+                >Monto del abono</label
+              >
+              <input
+                id="abono-monto"
+                v-model="abonoModal.monto"
+                type="text"
+                inputmode="decimal"
+                placeholder="Monto (≤ saldo pendiente)"
+                autocomplete="off"
+                style="width: 100%"
+              />
+            </div>
+            <div style="margin-bottom: 0.5rem">
+              <label
+                for="abono-nota"
+                style="font-size: 0.75rem; color: var(--mut); font-weight: 700; display: block; margin-bottom: 0.25rem"
+                >Nota (opcional)</label
+              >
+              <input
+                id="abono-nota"
+                v-model="abonoModal.nota"
+                type="text"
+                maxlength="120"
+                placeholder="Nota (opcional)"
+                autocorrect="on"
+                autocapitalize="sentences"
+                style="width: 100%"
+              />
+            </div>
+            <p class="texto-08" style="color: var(--mut)">
+              El abono entra a caja como ingreso. Si abonas el saldo completo, el fiado queda pagado.
+            </p>
+            <button class="btn ok" @click="confirmarAbono" :disabled="guardandoAbono">
+              {{ guardandoAbono ? 'Guardando…' : 'Registrar abono' }}
+            </button>
+            <button class="btn ghost" style="margin-bottom: 0" @click="cerrarAbono">Cancelar</button>
+          </DialogContent>
+        </DialogPortal>
+      </DialogRoot>
     </template>
   </section>
 </template>
@@ -274,6 +284,8 @@ import { usePaginacion } from '../composables/usePaginacion';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
 import { mensajeErrorClaro } from '../utils/errorClaro';
+import { plural } from '../utils/texto';
+import { DialogRoot, DialogPortal, DialogOverlay, DialogContent, DialogTitle, DialogDescription } from 'reka-ui';
 
 const ui = useUIStore();
 const fiadosStore = useFiadosStore();
@@ -359,6 +371,11 @@ function abrirAbono(f: Fiado) {
 
 function cerrarAbono() {
   abonoModal.value = { abierto: false, fiados: null, monto: '', nota: '' };
+}
+
+/** R3 P1: reka-ui cierra con Escape/click fuera -> mismo camino que Cancelar. */
+function onOpenChangeAbono(open: boolean) {
+  if (!open) cerrarAbono();
 }
 
 async function confirmarAbono() {

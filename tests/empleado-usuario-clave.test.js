@@ -89,7 +89,7 @@ describe('useEmpleadoStore: entrar y sesión del día', () => {
     await crearAna();
     const empleado = useEmpleadoStore();
     await empleado.iniciarSesion('ana', 'secreta1', { soloLocal: true });
-    empleado.cerrarSesion();
+    await empleado.cerrarSesion();
     expect(empleado.haySesionEmpleado).toBe(false);
     expect(localStorage.getItem('tp-sesion-empleado')).toBeNull();
   });
@@ -133,7 +133,12 @@ describe('useEmpleadoStore: login directo por nube (rediseño 2026-12-07)', () =
     data: { user: { id: 'uid_ana', email }, session: { user: { email } } },
     error: null,
   });
-  const tiendaOk = async () => ({ data: 'tienda_1', error: null });
+  // La membresía se comprueba con `mi_rol()` ('empleado' = activa) y la
+  // tienda con `mi_tienda()`: el fake responde según la función.
+  const tiendaOk = async (fn) => {
+    if (fn === 'mi_rol') return { data: 'empleado', error: null };
+    return { data: 'tienda_1', error: null };
+  };
 
   it('con internet entra en la nube, abre la sesión y deja la sesión de nube en su cuenta', async () => {
     const ana = await crearAna();
@@ -172,17 +177,38 @@ describe('useEmpleadoStore: login directo por nube (rediseño 2026-12-07)', () =
     expect(empleado.vinculo).toBe('vinculada');
   });
 
-  it('cuenta sin tienda: no abre la sesión local aunque el registro exista', async () => {
+  it('cuenta sin tienda: no abre la sesión local aunque el registro exista, y cierra la sesión de nube', async () => {
     await crearAna();
     const empleado = useEmpleadoStore();
     const cliente = clienteFalso({
       signIn: signInOk,
-      rpc: async () => ({ data: null, error: null }),
+      rpc: async (fn) => (fn === 'mi_rol' ? { data: 'jefe', error: null } : { data: 'uid_ana', error: null }),
     });
     await expect(empleado.iniciarSesion('ana', 'secreta1', { clienteSupabase: cliente })).rejects.toThrow(
       /no está unida a ninguna tienda/
     );
     expect(empleado.haySesionEmpleado).toBe(false);
+    // R2 P1: el fallo definitivo no deja la sesión de nube activa.
+    expect(cliente.auth.signOut).toHaveBeenCalled();
+    expect(useNubeStore().sesionCorreo).toBeNull();
+  });
+
+  it('revocado en el servidor: fila local vieja activa pero sin membresía → rechazado', async () => {
+    // R6 E1 (b): la fila local sigue activa (la revocación no llegó como
+    // fila), pero el servidor dice que no hay membresía: el login por
+    // nube no abre la sesión local con la fila vieja.
+    await crearAna();
+    const empleado = useEmpleadoStore();
+    const cliente = clienteFalso({
+      signIn: signInOk,
+      rpc: async (fn) => (fn === 'mi_rol' ? { data: 'jefe', error: null } : { data: 'uid_ana', error: null }),
+    });
+    await expect(empleado.iniciarSesion('ana', 'secreta1', { clienteSupabase: cliente })).rejects.toThrow(
+      /no está unida a ninguna tienda/
+    );
+    expect(empleado.haySesionEmpleado).toBe(false);
+    expect(empleado.empleadoActivo).toBeNull();
+    expect(cliente.auth.signOut).toHaveBeenCalled();
   });
 
   it('sin red (la nube falla) cae al login local y abre la sesión', async () => {
@@ -220,7 +246,7 @@ describe('useEmpleadoStore: login directo por nube (rediseño 2026-12-07)', () =
     expect(empleado.empleadoActivo?.nombre).toBe('Ana');
   });
 
-  it('si la vuelta no trae el registro, no abre la sesión', async () => {
+  it('si la vuelta no trae el registro, no abre la sesión y cierra la sesión de nube', async () => {
     const empleado = useEmpleadoStore();
     const cliente = clienteFalso({ signIn: signInOk, rpc: tiendaOk });
     const sincronizar = vi.fn(async () => true);
@@ -228,6 +254,25 @@ describe('useEmpleadoStore: login directo por nube (rediseño 2026-12-07)', () =
       /No se pudo bajar tu registro/
     );
     expect(empleado.haySesionEmpleado).toBe(false);
+    // R2 P1: el fallo definitivo ('sin-registro') no deja la sesión de nube activa.
+    expect(cliente.auth.signOut).toHaveBeenCalled();
+    expect(useNubeStore().sesionCorreo).toBeNull();
+  });
+
+  it('cerrar sesión cierra también la sesión de nube', async () => {
+    // R2 P7 (salirEmpleado): al salir no queda sesión de nube activa
+    // sincronizando con la cuenta del empleado.
+    const ana = await crearAna();
+    const empleado = useEmpleadoStore();
+    const cliente = clienteFalso({ signIn: signInOk, rpc: tiendaOk });
+    await empleado.iniciarSesion('ana', 'secreta1', { clienteSupabase: cliente });
+    expect(useNubeStore().sesionCorreo).toBe('ana@empleados.tienda');
+    await empleado.cerrarSesion(cliente);
+    expect(cliente.auth.signOut).toHaveBeenCalled();
+    expect(empleado.haySesionEmpleado).toBe(false);
+    expect(useNubeStore().sesionCorreo).toBeNull();
+    expect(localStorage.getItem('tp-sesion-empleado')).toBeNull();
+    expect(ana.id).toBeTruthy();
   });
 
   it('sin cuenta en la nube y sin registro local: no entra', async () => {

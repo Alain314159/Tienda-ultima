@@ -8,7 +8,7 @@
  *   revocado no se bloquea) y acciones del store de Equipo.
  * - Guard: el empleado bloqueado solo llega a Ventas (ni a abonos).
  */
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 import 'fake-indexeddb/auto';
 import { createPinia, setActivePinia } from 'pinia';
 

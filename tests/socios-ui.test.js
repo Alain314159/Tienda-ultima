@@ -260,7 +260,7 @@ describe('CajaView: alta/edición de socios', () => {
     await db.socios.put({ id: 'so2', nombre: 'B', porcentaje: 25, aporte: 0, activo: true });
     await cargarCapital();
     await esperar(() => useSociosStore().sumaPorcentajes === 100);
-    expect(w.text()).toContain('OK');
+    expect(w.text()).toContain('Correcto');
     w.unmount();
   });
 });
@@ -500,7 +500,7 @@ describe('CajaView: aportes sin asignar', () => {
 
     const w = await montar();
     expect(w.text()).toContain('Aportes sin asignar');
-    expect(w.text()).toContain('2 aporte(s)');
+    expect(w.text()).toContain('2 aportes');
     expect(w.text()).toContain('$500.00');
 
     // Sin elegir socio: rechazado
@@ -510,7 +510,7 @@ describe('CajaView: aportes sin asignar', () => {
     // Elegir y confirmar
     await w.find('select').setValue('so1');
     await clickBoton(w, 'Asignar a este socio');
-    expect(useUIStore().confirm.msg).toContain('2 aporte(s)');
+    expect(useUIStore().confirm.msg).toContain('2 aportes');
     useUIStore().okConfirm();
     await esperar(() => (useCapitalStore().capital || []).every((c) => c.socioId === 'so1'));
 
@@ -668,9 +668,13 @@ describe('CajaView (HITO 3, P1): disponible desglosado en cobrada vs. por cobrar
     w.unmount();
   });
 
-  it('el porCobrar de un período cerrado vale su snapshot (no el vivo)', async () => {
+  it('el porCobrar es el total vivo: un fiado pagado ya no cuenta aunque el cierre guarde su foto', async () => {
+    // FIX-A (R1 E-NUEVO-3): la foto de porCobrar guardada en el cierre
+    // quedaba obsoleta — un abono a un fiado de período cerrado no la
+    // bajaba y el «por cobrar» no bajaba nunca. Ahora vale el total
+    // vivo de fiados pendientes (totalPorCobrar).
     // Cierre con porCobrar 200 guardado; el fiado ya se pagó después
-    // (el vivo es 0): el desglose usa el snapshot del cierre.
+    // (el vivo es 0): el desglose usa el vivo, no el snapshot.
     await db.cierres.put({
       id: 'c1',
       periodo: 'Sep 2026',
@@ -686,8 +690,8 @@ describe('CajaView (HITO 3, P1): disponible desglosado en cobrada vs. por cobrar
 
     const w = await montar();
     await esperar(() => w.text().includes('Por cobrar'));
-    // Disponible 1500 (500 del cierre + 1000 actual); por cobrar 200.
-    expect(w.text()).toContain('Cobrada $1,300.00 · Por cobrar $200.00');
+    // Disponible 1500 (500 del cierre + 1000 actual); por cobrar 0 (vivo).
+    expect(w.text()).toContain('Cobrada $1,500.00 · Por cobrar $0.00');
     w.unmount();
   });
 });

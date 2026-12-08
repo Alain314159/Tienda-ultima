@@ -30,8 +30,9 @@
  *
  * La puerta real es la membresía (`miembros_tienda`): una cuenta sin
  * membresía activa no ve nada, aunque la sesión local funcione. Por
- * eso el login directo comprueba `mi_tienda()` tras entrar: sin
- * tienda, no se abre la sesión local.
+ * eso el login directo comprueba `mi_rol()` tras entrar: sin membresía
+ * activa, no se abre la sesión local (`mi_tienda()` no sirve: nunca es
+ * null, devuelve el uid propio sin membresía).
  *
  * La contraseña NUNCA se guarda: vive solo en la llamada que verifica
  * o entra, y se olvida al terminar.
@@ -45,6 +46,7 @@ import {
   conTimeout,
   esCredencialesInvalidas,
   esErrorTransitorio,
+  haySesionNubeGuardada,
   mensajeErrorEntrarCorreo,
   supabase,
   supabaseAltaEmpleado,
@@ -207,11 +209,23 @@ function registrarAciertoEmpleado(usuario: string): void {
 // Verificación local: usuario + contraseña contra el hash guardado
 // ============================================================
 
-/** Busca al empleado por su usuario (normalizado, sin distinguir mayúsculas). */
+/**
+ * Busca al empleado por su usuario (normalizado, sin distinguir mayúsculas).
+ *
+ * Si hay varias filas con el mismo usuario, prefiere la ACTIVA: cambiar
+ * el PIN revoca al viejo y crea uno nuevo con el mismo usuario (mismo
+ * hash de clave, misma cuenta de Auth), y `genId` es ordenable por
+ * tiempo, así que la fila vieja revocada sale antes en el orden de PK.
+ * Sin esta preferencia, el login (nube y local) encontraba la revocada
+ * y el empleado recién cambiado de PIN no podía entrar. Si no hay ninguna
+ * activa, se devuelve la primera (revocada): el login falla entonces con
+ * «revocado», que es el error correcto.
+ */
 export function buscarEmpleadoPorUsuario(empleados: Empleado[], usuario: string): Empleado | undefined {
   const v = normalizarUsuarioEmpleado(usuario);
   if (!v) return undefined;
-  return empleados.find((e) => normalizarUsuarioEmpleado(e.usuario ?? '') === v);
+  const coinciden = empleados.filter((e) => normalizarUsuarioEmpleado(e.usuario ?? '') === v);
+  return coinciden.find((e) => e.activo) ?? coinciden[0];
 }
 
 export type ErrorAccesoEmpleado = 'revocado' | 'credencial-caducada' | 'sin-clave' | 'bloqueado' | 'clave-incorrecta';
@@ -381,8 +395,19 @@ function esUsuarioYaRegistrado(e: unknown): boolean {
 /**
  * Entra en la cuenta de Auth del empleado (LOGIN DIRECTO, rediseño
  * 2026-12-07): `signIn` con el correo derivado SOLO del usuario
- * (`<usuario>@empleados.tienda`) y comprueba que la cuenta esté en
- * una tienda (`mi_tienda()`). Devuelve el correo y la tienda.
+ * (`<usuario>@empleados.tienda`) y comprueba que la cuenta tenga
+ * membresía activa en una tienda (`mi_rol()`). Devuelve el correo y
+ * la tienda.
+ *
+ * OJO: `mi_tienda()` NO sirve para comprobar la membresía: devuelve
+ * el uid propio cuando no hay membresía activa (coalesce en
+ * `tienda_de`, migración 0003), así que nunca es null y el chequeo
+ * viejo («sin tienda si `mi_tienda()` es null») estaba muerto: una
+ * cuenta revocada entraba igual y abría la sesión local con la fila
+ * vieja activa. `mi_rol()` sí distingue: 'empleado' solo con
+ * membresía activa, 'jefe' en cualquier otro caso (sin membresía o
+ * revocada). Con membresía activa, `mi_tienda()` ya es la tienda del
+ * jefe y se devuelve su id.
  *
  * Errores (todos en español, con código estable):
  * - credenciales incorrectas o cuenta inexistente: «Usuario o
@@ -427,7 +452,25 @@ export async function entrarEmpleadoNube(
     }
     throw new Error(mensajeErrorEntrarCorreo(error ?? new Error('sin-usuario')));
   }
-  // La cuenta existe: ¿está en alguna tienda? Sin membresía activa no ve nada.
+  // La cuenta existe: ¿tiene membresía activa en alguna tienda? Sin
+  // membresía activa no ve nada. Se pregunta con `mi_rol()`, no con
+  // `mi_tienda()` (ver cabecera: `mi_tienda()` nunca es null).
+  let rol: Awaited<ReturnType<SupabaseClient['rpc']>>;
+  try {
+    rol = await conTimeout(s.rpc('mi_rol'), TIMEOUT_ENTRAR_NUBE_MS, 'empleado: comprobar membresía');
+  } catch (e) {
+    if (esErrorTransitorio(e))
+      throw errorConCodigo('Sin conexión con la nube. Revisa la conexión e inténtalo de nuevo.', 'sin-conexion');
+    throw new Error(mensajeErrorEntrarCorreo(e));
+  }
+  if (rol.error) throw new Error(mensajeErrorEntrarCorreo(rol.error));
+  if (rol.data !== 'empleado') {
+    throw errorConCodigo(
+      'Tu cuenta no está unida a ninguna tienda: pídele al jefe que cree tu cuenta en Equipo.',
+      'sin-membresia'
+    );
+  }
+  // Con membresía activa, `mi_tienda()` es la tienda del jefe.
   let tienda: Awaited<ReturnType<SupabaseClient['rpc']>>;
   try {
     tienda = await conTimeout(s.rpc('mi_tienda'), TIMEOUT_ENTRAR_NUBE_MS, 'empleado: comprobar tienda');
@@ -445,6 +488,36 @@ export async function entrarEmpleadoNube(
     );
   }
   return { correo, tiendaId };
+}
+
+/**
+ * ¿Sigue activa la membresía de la cuenta de nube actual en el
+ * servidor? Es el chequeo que usa `comprobarEstadoTrasSync` tras cada
+ * sync: tras el corte en el servidor la cuenta deja de ver la tienda
+ * y `sync_tirar` ya no trae la fila `empleados` con `activo: false`,
+ * así que la fila local sola no basta para enterarse de la revocación.
+ *
+ * Devuelve `true` con membresía activa, `false` sin ella (revocado) y
+ * `null` cuando no se pudo saber (sin sesión de nube, sin red, error
+ * del servidor, o el cliente falso no trae `rpc`): en ese caso quien
+ * llama NO revoca, solo sigue con la fila local. Nunca lanza.
+ */
+export async function membresiaActivaEnServidor(cliente?: SupabaseClient): Promise<boolean | null> {
+  try {
+    let s = cliente;
+    if (!s) {
+      // Sin cliente inyectado: solo se pregunta si hay sesión de nube
+      // guardada; sin sesión no hay cuenta que comprobar.
+      if (!haySesionNubeGuardada()) return null;
+      s = await supabase();
+    }
+    if (typeof s.rpc !== 'function') return null;
+    const r = await conTimeout(s.rpc('mi_rol'), TIMEOUT_ENTRAR_NUBE_MS, 'empleado: comprobar membresía tras sync');
+    if (r.error) return null;
+    return r.data === 'empleado';
+  } catch {
+    return null;
+  }
 }
 
 /**

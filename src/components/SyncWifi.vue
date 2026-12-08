@@ -23,7 +23,7 @@
  * que preferir el QR. La app lo avisa en las fases 'sala' y 'unirse'.
  */
 import { ref, watch, onBeforeUnmount } from 'vue';
-import { DialogRoot, DialogPortal, DialogOverlay, DialogContent, DialogTitle } from 'reka-ui';
+import { DialogRoot, DialogPortal, DialogOverlay, DialogContent, DialogTitle, DialogDescription } from 'reka-ui';
 import { db, seguimiento } from '../db';
 import { recargarTodoStores } from '../stores/recarga';
 import { useNubeStore } from '../stores/useNubeStore';
@@ -79,6 +79,10 @@ const rol = ref<'creador' | 'union'>('creador');
 const modoEmpleado = ref(false);
 const codigoPropio = ref('');
 const textoVisible = ref(false);
+/** R8: «pegar / ver como texto» escondidos tras «¿Problemas para
+ *  conectar?»: el último recurso no tiene que ocupar la pantalla
+ *  siempre (antes eran 5 acciones a la vista en la fase 'sala'). */
+const problemasAbierto = ref(false);
 const pegado = ref('');
 const error = ref('');
 /** Código de emparejamiento (6 dígitos) que muestra el creador del enlace. */
@@ -135,6 +139,12 @@ watch(
     if (abierto) void nube.cargarUltimaSync();
   }
 );
+
+/** R8: al cambiar de fase se pliega el «¿problemas?» (cada fase tiene sus propios recursos). */
+watch(fase, () => {
+  problemasAbierto.value = false;
+  textoVisible.value = false;
+});
 
 function reiniciar(): void {
   intento++;
@@ -537,6 +547,10 @@ onBeforeUnmount(() => {
           <DialogTitle>Compartir por WiFi</DialogTitle>
           <button class="sync-cerrar" type="button" aria-label="Cerrar" @click="cerrar">×</button>
         </header>
+        <!-- R3 M1: descripción del diálogo. -->
+        <DialogDescription class="sr-only">
+          Une este teléfono con otro que tenga la misma app en la misma red WiFi.
+        </DialogDescription>
 
         <p v-if="fase !== 'listo'" class="sync-ayuda">
           Une este teléfono con otro que tenga la misma app en la misma red WiFi. El teléfono que crea el enlace muestra
@@ -594,19 +608,31 @@ onBeforeUnmount(() => {
           <SyncQrCodigo :codigo="codigoPropio" />
           <button class="sync-boton" type="button" @click="iniciarCamara">Escanear la respuesta</button>
           <button class="sync-boton sync-secundario" type="button" @click="copiar">Copiar código</button>
-          <button class="sync-boton sync-secundario" type="button" @click="textoVisible = !textoVisible">
-            {{ textoVisible ? 'Ocultar texto' : 'Ver código como texto (último recurso)' }}
+          <!-- R8: el último recurso (ver el código como texto / pegar la
+               respuesta) vive tras «¿Problemas para conectar?». -->
+          <button
+            class="sync-boton sync-secundario"
+            type="button"
+            :aria-expanded="problemasAbierto"
+            @click="problemasAbierto = !problemasAbierto"
+          >
+            ¿Problemas para conectar?
           </button>
-          <textarea
-            v-if="textoVisible"
-            class="sync-texto"
-            :value="codigoPropio"
-            rows="4"
-            readonly
-            aria-label="Código de este teléfono para compartir por WiFi"
-            @focus="seleccionar"
-          />
-          <button class="sync-boton sync-secundario" type="button" @click="abrirPegar">Pegar la respuesta</button>
+          <template v-if="problemasAbierto">
+            <button class="sync-boton sync-secundario" type="button" @click="textoVisible = !textoVisible">
+              {{ textoVisible ? 'Ocultar texto' : 'Ver código como texto (último recurso)' }}
+            </button>
+            <textarea
+              v-if="textoVisible"
+              class="sync-texto"
+              :value="codigoPropio"
+              rows="4"
+              readonly
+              aria-label="Código de este teléfono para compartir por WiFi"
+              @focus="seleccionar"
+            />
+            <button class="sync-boton sync-secundario" type="button" @click="abrirPegar">Pegar la respuesta</button>
+          </template>
         </template>
 
         <template v-else-if="fase === 'codigo'">
@@ -618,18 +644,29 @@ onBeforeUnmount(() => {
             Esperando a que el otro teléfono escanee este código…
           </p>
           <button class="sync-boton sync-secundario" type="button" @click="copiar">Copiar código</button>
-          <button class="sync-boton sync-secundario" type="button" @click="textoVisible = !textoVisible">
-            {{ textoVisible ? 'Ocultar texto' : 'Ver código como texto (último recurso)' }}
+          <!-- R8: ver el código como texto, tras «¿Problemas para conectar?» (igual que en 'sala'). -->
+          <button
+            class="sync-boton sync-secundario"
+            type="button"
+            :aria-expanded="problemasAbierto"
+            @click="problemasAbierto = !problemasAbierto"
+          >
+            ¿Problemas para conectar?
           </button>
-          <textarea
-            v-if="textoVisible"
-            class="sync-texto"
-            :value="codigoPropio"
-            rows="4"
-            readonly
-            aria-label="Código de este teléfono para compartir por WiFi"
-            @focus="seleccionar"
-          />
+          <template v-if="problemasAbierto">
+            <button class="sync-boton sync-secundario" type="button" @click="textoVisible = !textoVisible">
+              {{ textoVisible ? 'Ocultar texto' : 'Ver código como texto (último recurso)' }}
+            </button>
+            <textarea
+              v-if="textoVisible"
+              class="sync-texto"
+              :value="codigoPropio"
+              rows="4"
+              readonly
+              aria-label="Código de este teléfono para compartir por WiFi"
+              @focus="seleccionar"
+            />
+          </template>
         </template>
 
         <template v-else-if="fase === 'escaneando'">
@@ -872,6 +909,7 @@ onBeforeUnmount(() => {
   padding: 12px 14px;
   font-size: 1rem;
   font-weight: 600;
+
   /* A-P4 (hallazgo de la verificación E2E): color: var(--bg) sobre
      var(--pri) no llega a 4,5:1 en tema claro (axe color-contrast).
      Mismo tratamiento que .btn.pri: degradado oscuro + texto blanco. */

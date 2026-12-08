@@ -53,49 +53,39 @@ describe('validarFilaRemota', () => {
   });
 
   it('rechaza montos negativos y no finitos', () => {
-    expect(validarFilaRemota(fila('ventas', 'v1', { fecha: '2026-11-27', total: -5, items: [] }))).toMatch(
+    expect(validarFilaRemota(fila('ventas', 'v1', { fecha: '2026-11-27', total: -5, items: [] }))).toMatch(/monto/);
+    expect(validarFilaRemota(fila('ventas', 'v1', { fecha: '2026-11-27', total: Infinity, items: [] }))).toMatch(
       /monto/
     );
-    expect(
-      validarFilaRemota(fila('ventas', 'v1', { fecha: '2026-11-27', total: Infinity, items: [] }))
-    ).toMatch(/monto/);
     expect(validarFilaRemota(fila('gastos', 'g1', { fecha: '2026-11-27', monto: -1 }))).toMatch(/monto/);
     expect(
-      validarFilaRemota(fila('ventas', 'v1', {
-        fecha: '2026-11-27',
-        total: 10,
-        items: [{ nombre: 'X', precio: -1, cantidad: 1, costo: 1 }],
-      }))
+      validarFilaRemota(
+        fila('ventas', 'v1', {
+          fecha: '2026-11-27',
+          total: 10,
+          items: [{ nombre: 'X', precio: -1, cantidad: 1, costo: 1 }],
+        })
+      )
     ).toMatch(/ítem/);
   });
 
   it('rechaza fechas inválidas o fuera de rango', () => {
-    expect(validarFilaRemota(fila('ventas', 'v1', { fecha: 'basura', total: 10, items: [] }))).toMatch(
-      /fecha/
-    );
-    expect(validarFilaRemota(fila('ventas', 'v1', { fecha: '9999-01-01', total: 10, items: [] }))).toMatch(
-      /fecha/
-    );
-    expect(validarFilaRemota(fila('ventas', 'v1', { fecha: '1969-01-01', total: 10, items: [] }))).toMatch(
-      /fecha/
-    );
+    expect(validarFilaRemota(fila('ventas', 'v1', { fecha: 'basura', total: 10, items: [] }))).toMatch(/fecha/);
+    expect(validarFilaRemota(fila('ventas', 'v1', { fecha: '9999-01-01', total: 10, items: [] }))).toMatch(/fecha/);
+    expect(validarFilaRemota(fila('ventas', 'v1', { fecha: '1969-01-01', total: 10, items: [] }))).toMatch(/fecha/);
   });
 
   it('rechaza id vacío, marca temporal futura o negativa', () => {
     expect(validarFilaRemota(fila('productos', '', { nombre: 'X' }))).toMatch(/id/);
-    expect(
-      validarFilaRemota(fila('productos', 'p1', { nombre: 'X' }, { ts: Date.now() + 48 * 3600_000 }))
-    ).toMatch(/futuro/);
-    expect(validarFilaRemota(fila('productos', 'p1', { nombre: 'X' }, { ts: -5 }))).toMatch(
-      /marca temporal/
+    expect(validarFilaRemota(fila('productos', 'p1', { nombre: 'X' }, { ts: Date.now() + 48 * 3600_000 }))).toMatch(
+      /futuro/
     );
+    expect(validarFilaRemota(fila('productos', 'p1', { nombre: 'X' }, { ts: -5 }))).toMatch(/marca temporal/);
   });
 
   it('una lápida solo necesita tabla, id y marca válidos', () => {
     expect(validarFilaRemota(fila('productos', 'p1', null, { borrado: true, ts: 500 }))).toBe(null);
-    expect(validarFilaRemota(fila('productos', 'p1', null, { borrado: true, ts: -1 }))).toMatch(
-      /marca temporal/
-    );
+    expect(validarFilaRemota(fila('productos', 'p1', null, { borrado: true, ts: -1 }))).toMatch(/marca temporal/);
   });
 
   it('rechaza porcentaje fuera de 0–100 y nombre vacío', () => {
@@ -127,20 +117,20 @@ describe('validarFilaRemota: coherencia entre campos (P1-B)', () => {
 
   it('rechaza lotes con cantidadVendida mayor que cantidadInicial', () => {
     expect(
-      validarFilaRemota(fila('lotes', 'l1', { fecha: '2026-11-27', cantidadInicial: 10, cantidadVendida: 11, costo: 5 }))
+      validarFilaRemota(
+        fila('lotes', 'l1', { fecha: '2026-11-27', cantidadInicial: 10, cantidadVendida: 11, costo: 5 })
+      )
     ).toMatch(/vendida mayor/);
     expect(
-      validarFilaRemota(fila('lotes', 'l1', { fecha: '2026-11-27', cantidadInicial: 10, cantidadVendida: 10, costo: 5 }))
+      validarFilaRemota(
+        fila('lotes', 'l1', { fecha: '2026-11-27', cantidadInicial: 10, cantidadVendida: 10, costo: 5 })
+      )
     ).toBe(null);
   });
 
   it('rechaza ventas con total o ganancia incoherentes con los ítems', () => {
-    expect(validarFilaRemota(fila('ventas', 'v1', ventaValida({ total: 299 })))).toMatch(
-      /total incoherente/
-    );
-    expect(validarFilaRemota(fila('ventas', 'v1', ventaValida({ ganancia: 61 })))).toMatch(
-      /ganancia incoherente/
-    );
+    expect(validarFilaRemota(fila('ventas', 'v1', ventaValida({ total: 299 })))).toMatch(/total incoherente/);
+    expect(validarFilaRemota(fila('ventas', 'v1', ventaValida({ ganancia: 61 })))).toMatch(/ganancia incoherente/);
     expect(validarFilaRemota(fila('ventas', 'v1', ventaValida()))).toBe(null);
   });
 
@@ -159,9 +149,9 @@ describe('validarFilaRemota: coherencia entre campos (P1-B)', () => {
     expect(
       validarFilaRemota(fila('compras', 'c1', { fecha: '2026-11-27', cantidad: 4, costo: 25, total: 99 }))
     ).toMatch(/total incoherente/);
-    expect(
-      validarFilaRemota(fila('compras', 'c1', { fecha: '2026-11-27', cantidad: 4, costo: 25, total: 100 }))
-    ).toBe(null);
+    expect(validarFilaRemota(fila('compras', 'c1', { fecha: '2026-11-27', cantidad: 4, costo: 25, total: 100 }))).toBe(
+      null
+    );
   });
 
   it('rechaza cierres con bruta o ganancia incoherentes y período invertido', () => {
@@ -180,14 +170,10 @@ describe('validarFilaRemota: coherencia entre campos (P1-B)', () => {
     expect(validarFilaRemota(fila('cierres', 'ci1', { ...cierre, gananciaBruta: 399 }))).toMatch(
       /ganancia bruta incoherente/
     );
-    expect(validarFilaRemota(fila('cierres', 'ci1', { ...cierre, ganancia: 249 }))).toMatch(
-      /ganancia incoherente/
+    expect(validarFilaRemota(fila('cierres', 'ci1', { ...cierre, ganancia: 249 }))).toMatch(/ganancia incoherente/);
+    expect(validarFilaRemota(fila('cierres', 'ci1', { ...cierre, periodoInicio: '2026-11-28T00:00:00.000Z' }))).toMatch(
+      /periodoFin anterior/
     );
-    expect(
-      validarFilaRemota(
-        fila('cierres', 'ci1', { ...cierre, periodoInicio: '2026-11-28T00:00:00.000Z' })
-      )
-    ).toMatch(/periodoFin anterior/);
   });
 
   it('rechaza turnos con diferencia incoherente y acepta el turno abierto', () => {
@@ -201,9 +187,7 @@ describe('validarFilaRemota: coherencia entre campos (P1-B)', () => {
       diferencia: -10,
     };
     expect(validarFilaRemota(fila('turnos', 't1', turno))).toBe(null);
-    expect(validarFilaRemota(fila('turnos', 't1', { ...turno, diferencia: -9 }))).toMatch(
-      /diferencia incoherente/
-    );
+    expect(validarFilaRemota(fila('turnos', 't1', { ...turno, diferencia: -9 }))).toMatch(/diferencia incoherente/);
     // Turno abierto: efectivoContado null, sin fechaCierre: no se puede comprobar, no se rechaza.
     expect(
       validarFilaRemota(
@@ -228,7 +212,9 @@ describe('validarFilaRemota: coherencia entre campos (P1-B)', () => {
   it('una fila vieja sin los campos del check no se rechaza por no poder comprobarse', () => {
     // Venta sin ganancia ni total: pasa (los rangos por campo ya la cubren).
     expect(
-      validarFilaRemota(fila('ventas', 'v1', { fecha: '2026-11-27', items: [{ nombre: 'X', precio: 1, cantidad: 1, costo: 1 }] }))
+      validarFilaRemota(
+        fila('ventas', 'v1', { fecha: '2026-11-27', items: [{ nombre: 'X', precio: 1, cantidad: 1, costo: 1 }] })
+      )
     ).toBe(null);
     expect(validarFilaRemota(fila('cierres', 'ci1', { fechaCierre: '2026-11-27' }))).toBe(null);
   });
@@ -236,7 +222,11 @@ describe('validarFilaRemota: coherencia entre campos (P1-B)', () => {
 
 describe('aplicarRemotas descarta lo inválido', () => {
   it('una venta con total negativo no se aplica y queda en descartes', async () => {
-    const r = await aplicarRemotas(ctxA, [fila('ventas', 'v1', { fecha: '2026-11-27', total: -50, items: [] })], 'nube');
+    const r = await aplicarRemotas(
+      ctxA,
+      [fila('ventas', 'v1', { fecha: '2026-11-27', total: -50, items: [] })],
+      'nube'
+    );
     expect(r.aplicados).toBe(0);
     expect(r.descartes).toBe(1);
     expect(await A.ventas.count()).toBe(0);

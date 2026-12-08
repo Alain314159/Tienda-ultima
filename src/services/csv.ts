@@ -1,13 +1,15 @@
 /**
  * Importar/exportar productos por CSV (falta #7 del análisis de mercado).
  *
- * - Exportar: el catálogo a CSV (nombre, precio, costo, stock) para
- *   revisarlo fuera de la app. El costo es el del lote más reciente del
- *   producto (0 si no tiene lotes); el stock, la existencia actual.
+ * - Exportar: el catálogo a CSV (nombre, precio, costo, stock, codigo)
+ *   para revisarlo fuera de la app. El costo es el del lote más reciente
+ *   del producto (0 si no tiene lotes); el stock, la existencia actual.
  * - Importar: crea productos desde un CSV con esas mismas columnas.
  *   Cada fila válida se importa; cada fila con error se reporta y NO se
  *   importa (todo o nada por fila). Si el archivo es inválido (sin
  *   cabecera válida o sin productos), no se importa nada.
+ *   `codigo` es opcional (vacío si falta): los archivos viejos sin esa
+ *   columna se importan igual (R4 P4).
  *
  * El stock importado entra como lote de existencia inicial (sin compra):
  * el producto queda vendible de inmediato, pero NO se registra una
@@ -27,17 +29,19 @@ import { db } from '../db';
 import { normalizarNombreProducto } from '../utils/nombre';
 import type { Lote, Producto } from '../types';
 
-/** Columnas del CSV, en orden. `costo` y `stock` son opcionales (0 si faltan). */
-export const CSV_COLUMNAS = ['nombre', 'precio', 'costo', 'stock'] as const;
+/** Columnas del CSV, en orden. `costo`, `stock` y `codigo` son opcionales (0 / vacío si faltan). */
+export const CSV_COLUMNAS = ['nombre', 'precio', 'costo', 'stock', 'codigo'] as const;
 
 /** Fila válida del CSV, lista para importar. */
 export interface FilaCSV {
-  /** Nº de fila lógica del archivo (1 = cabecera). */
+  /** Nº de línea física del archivo (1 = cabecera). */
   linea: number;
   nombre: string;
   precio: number;
   costo: number;
   stock: number;
+  /** Código de barras (opcional, vacío si el archivo no trae la columna). */
+  codigo: string;
 }
 
 /** Fila con error: se reporta y no se importa. */
@@ -64,8 +68,8 @@ export const ERROR_CSV_SIN_PRODUCTOS = 'El archivo no trae productos para import
 // ===== ESCRITURA =====
 
 /**
- * Genera el CSV del catálogo (nombre, precio, costo, stock), ordenado
- * por nombre. `costo` es el costo del lote más reciente del producto.
+ * Genera el CSV del catálogo (nombre, precio, costo, stock, codigo),
+ * ordenado por nombre. `costo` es el costo del lote más reciente del producto.
  */
 export function generarCSVProductos(productos: Producto[], lotes: Lote[]): string {
   const ultimoCosto: Record<string, { costo: number; fecha: number }> = {};
@@ -91,6 +95,7 @@ export function generarCSVProductos(productos: Producto[], lotes: Lote[]): strin
       String(m(n(p.precio))),
       String(m(ultimoCosto[p.id] ? ultimoCosto[p.id].costo : 0)),
       String(m(stockPorProducto[p.id] || 0)),
+      p.codigo || '',
     ]);
   }
   return Papa.unparse(filas, { newline: '\r\n' }) + '\r\n';
@@ -105,8 +110,12 @@ export function generarCSVProductos(productos: Producto[], lotes: Lote[]): strin
  * importan, las válidas van en `filas`.
  *
  * La cabecera debe traer «nombre» y «precio» (sin importar el orden ni
- * las mayúsculas); «costo» y «stock» son opcionales y valen 0 si faltan.
- * El separador se detecta en la cabecera: `;` si la trae, `,` si no.
+ * las mayúsculas); «costo», «stock» y «codigo» son opcionales y valen 0
+ * (vacío el código) si faltan. El separador se detecta en la cabecera:
+ * `;` si la trae, `,` si no.
+ *
+ * Los números de línea de filas y errores son LÍNEAS FÍSICAS del archivo
+ * (1 = cabecera): las líneas vacías se saltan pero se cuentan (R4 P5).
  */
 export function parsearCSVProductos(texto: string): ResultadoParseoCSV {
   const sinBom = (texto || '').replace(/^\uFEFF/, '');
@@ -116,9 +125,18 @@ export function parsearCSVProductos(texto: string): ResultadoParseoCSV {
   const primeraLinea = sinBom.split(/\r\n|\n|\r/).find((l) => l.trim() !== '') || '';
   const separador = primeraLinea.includes(';') ? ';' : ',';
 
-  const parsed = Papa.parse<string[]>(sinBom, {
+  // R4 P5: Papa.parse con skipEmptyLines:true BORRA las líneas vacías
+  // y el índice de fila deja de ser el número de línea físico (una
+  // fila con error tras dos líneas vacías se reportaba 2 líneas antes).
+  // Se parsea sin saltarlas y se cuentan las líneas físicas que ocupa
+  // cada fila: 1 + los saltos dentro de campos entre comillas (un nombre
+  // con salto ocupa varias líneas). Las vacías se saltan pero se cuentan.
+  // Las vacías iniciales se quitan antes para que la cabecera siga en
+  // la línea 1, como antes.
+  const sinBlancosIniciales = sinBom.replace(/^(?:\r\n|\n|\r)+/, '');
+  const parsed = Papa.parse<string[]>(sinBlancosIniciales, {
     delimiter: separador,
-    skipEmptyLines: true,
+    skipEmptyLines: false,
   });
   const lineas = parsed.data || [];
   if (lineas.length === 0) throw new Error(ERROR_CSV_ARCHIVO_VACIO);
@@ -129,13 +147,25 @@ export function parsearCSVProductos(texto: string): ResultadoParseoCSV {
   if (idxNombre === -1 || idxPrecio === -1) throw new Error(ERROR_CSV_SIN_CABECERA);
   const idxCosto = columnas.indexOf('costo');
   const idxStock = columnas.indexOf('stock');
+  const idxCodigo = columnas.indexOf('codigo');
   if (lineas.length === 1) throw new Error(ERROR_CSV_SIN_PRODUCTOS);
 
   const filas: FilaCSV[] = [];
   const errores: ErrorCSV[] = [];
+  // La cabecera es la línea 1; la primera fila de datos, la 2 (más las
+  // vacías iniciales que se quitaron arriba: la línea física se cuenta
+  // desde el archivo original, no desde el texto recortado).
+  const prefijoBlanco = sinBom.match(/^(?:\r\n|\n|\r)+/)?.[0] ?? '';
+  const blancosIniciales = prefijoBlanco === '' ? 0 : prefijoBlanco.split(/\r\n|\n|\r/).length - 1;
+  let lineaFisica = 2 + blancosIniciales;
   for (let i = 1; i < lineas.length; i++) {
-    const lineaNum = i + 1;
     const campos = lineas[i] || [];
+    const ocupadas = 1 + campos.reduce((acc, c) => acc + (String(c ?? '').split('\n').length - 1), 0);
+    const lineaNum = lineaFisica;
+    lineaFisica += ocupadas;
+    // Línea vacía (una sola columna vacía: el salto final del archivo
+    // también llega así): se salta, pero ya contó como línea física.
+    if (campos.length <= 1 && (campos[0] ?? '').trim() === '') continue;
     if (campos.length < columnas.length) {
       errores.push({ linea: lineaNum, mensaje: 'Faltan columnas (se esperaban ' + columnas.length + ')' });
       continue;
@@ -144,6 +174,7 @@ export function parsearCSVProductos(texto: string): ResultadoParseoCSV {
     const precioTxt = (campos[idxPrecio] || '').trim();
     const costoTxt = idxCosto === -1 ? '' : (campos[idxCosto] || '').trim();
     const stockTxt = idxStock === -1 ? '' : (campos[idxStock] || '').trim();
+    const codigoTxt = idxCodigo === -1 ? '' : (campos[idxCodigo] || '').trim();
 
     if (!nombre) {
       errores.push({ linea: lineaNum, mensaje: 'Nombre vacío' });
@@ -168,8 +199,18 @@ export function parsearCSVProductos(texto: string): ResultadoParseoCSV {
       errores.push({ linea: lineaNum, mensaje: 'Stock inválido (debe ser un número mayor o igual que 0)' });
       continue;
     }
-    filas.push({ linea: lineaNum, nombre, precio: m(precio), costo: m(costo), stock: m(stock) });
+    // El código de barras es opcional; el tope es el del esquema del
+    // producto (50 caracteres, src/schemas/index.ts).
+    if (codigoTxt.length > 50) {
+      errores.push({ linea: lineaNum, mensaje: 'Código demasiado largo (máx. 50 caracteres)' });
+      continue;
+    }
+    filas.push({ linea: lineaNum, nombre, precio: m(precio), costo: m(costo), stock: m(stock), codigo: codigoTxt });
   }
+  // Cabecera sola (con o sin líneas vacías detrás): antes lo cazaba el
+  // `lineas.length === 1` porque Papa borraba las vacías; sin saltarlas
+  // hay que comprobarlo aquí o un archivo sin productos colaba vacío.
+  if (filas.length === 0 && errores.length === 0) throw new Error(ERROR_CSV_SIN_PRODUCTOS);
   return { filas, errores };
 }
 
@@ -213,6 +254,7 @@ export async function importarProductosCSV(texto: string): Promise<ResultadoImpo
           id,
           nombre: f.nombre,
           precio: f.precio,
+          codigo: f.codigo,
           stockMinimo: 5,
           archivado: false,
         });

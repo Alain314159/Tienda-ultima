@@ -134,7 +134,7 @@ describe('P6: anularCompra revierte lote y asiento (no borra en duro)', () => {
     expect(compras.comprasPeriodo).toBe(20);
     expect(useCajaStore().saldoCaja).toBe(980);
 
-    await compras.anularCompra('c1');
+    await compras.anularCompra('c1', 'error de registro');
 
     // La compra sigue existiendo: queda como registro anulado
     expect(await db.compras.count()).toBe(1);
@@ -179,7 +179,7 @@ describe('P6: anularCompra revierte lote y asiento (no borra en duro)', () => {
     // Antes de anular, la compra SÍ genera asiento
     expect(generarAsientos(await datos()).some((a) => a.refTipo === 'compra' && a.refId === 'c1')).toBe(true);
 
-    await useComprasStore().anularCompra('c1');
+    await useComprasStore().anularCompra('c1', 'error de registro');
 
     const asientos = generarAsientos(await datos());
     expect(asientos.some((a) => a.refTipo === 'compra' && a.refId === 'c1')).toBe(false);
@@ -191,7 +191,7 @@ describe('P6: anularCompra revierte lote y asiento (no borra en duro)', () => {
     await sembrarCompra(HACE(40));
     const compras = useComprasStore();
 
-    await expect(compras.anularCompra('c1')).rejects.toThrow(ERROR_PERIODO_CERRADO);
+    await expect(compras.anularCompra('c1', 'error de registro')).rejects.toThrow(ERROR_PERIODO_CERRADO);
     expect((await db.compras.get('c1')).anulada).not.toBe(true);
     expect(compras.compras.find((x) => x.id === 'c1').anulada).not.toBe(true);
     expect(await db.lotes.get('l1')).toBeTruthy();
@@ -202,7 +202,7 @@ describe('P6: anularCompra revierte lote y asiento (no borra en duro)', () => {
     await sembrarCompra(new Date().toISOString(), 3);
     const compras = useComprasStore();
 
-    await expect(compras.anularCompra('c1')).rejects.toThrow('No se puede anular');
+    await expect(compras.anularCompra('c1', 'error de registro')).rejects.toThrow('No se puede anular');
     expect((await db.compras.get('c1')).anulada).not.toBe(true);
     expect((await db.lotes.get('l1')).cantidadVendida).toBe(3);
   });
@@ -211,8 +211,8 @@ describe('P6: anularCompra revierte lote y asiento (no borra en duro)', () => {
     await sembrarCompra();
     const compras = useComprasStore();
 
-    await compras.anularCompra('c1');
-    await expect(compras.anularCompra('c1')).resolves.toBeUndefined();
+    await compras.anularCompra('c1', 'error de registro');
+    await expect(compras.anularCompra('c1', 'error de registro')).resolves.toBeUndefined();
 
     expect(await db.compras.count()).toBe(1);
     expect(await db.lotes.count()).toBe(0);
@@ -258,7 +258,7 @@ describe('P8: al anular un ítem el fiado con saldo 0 queda pagado', () => {
   it('saldo llega a 0 → estado pagado y sale de pendientes', async () => {
     await sembrarVentaFiada(20);
     // Anular el ítem de $10: total 30 → 20, abonado 20 → saldo 0
-    await useVentasStore().anularProductoEnVenta('v1', 1);
+    await useVentasStore().anularProductoEnVenta('v1', 1, 'producto dañado');
 
     const f = await db.fiados.get('f1');
     expect(f.total).toBe(20);
@@ -273,7 +273,7 @@ describe('P8: al anular un ítem el fiado con saldo 0 queda pagado', () => {
   it('saldo sigue > 0 → el fiado sigue pendiente con el saldo nuevo', async () => {
     await sembrarVentaFiada(10);
     // Anular el ítem de $10: total 30 → 20, abonado 10 → saldo 10
-    await useVentasStore().anularProductoEnVenta('v1', 1);
+    await useVentasStore().anularProductoEnVenta('v1', 1, 'producto dañado');
 
     const f = await db.fiados.get('f1');
     expect(f.total).toBe(20);

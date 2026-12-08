@@ -54,15 +54,6 @@ vi.mock('vue-router', () => ({
 const AHORA = () => new Date().toISOString();
 const AYER = () => new Date(Date.now() - 86400000).toISOString();
 
-async function esperar(cond, ms = 10000) {
-  const fin = Date.now() + ms;
-  while (!cond() && Date.now() < fin) {
-    await new Promise((r) => setTimeout(r, 25));
-    await flushPromises();
-  }
-  return cond();
-}
-
 async function limpiarTodo() {
   await Promise.all(
     [
@@ -268,8 +259,7 @@ describe('VentasView: historial busca por fecha y total', () => {
     // (#7, lote N1: la fila «Más vendidos» de arriba también muestra
     // nombres de productos; el filtro del historial solo se comprueba
     // dentro de la tarjeta del historial, no en toda la vista)
-    const historial = () =>
-      w.findAll('.card').filter((c) => c.text().includes('Historial de ventas'))[0];
+    const historial = () => w.findAll('.card').filter((c) => c.text().includes('Historial de ventas'))[0];
 
     await input.setValue('1234');
     await flushPromises();
@@ -303,8 +293,7 @@ describe('VentasView: historial busca por fecha y total', () => {
     expect(grupo.attributes('aria-expanded')).toBe('false');
     // (#7, lote N1: «Leche» también está en la fila «Más vendidos»;
     // aquí solo importa que el historial filtrado no la muestre)
-    const historial = () =>
-      w.findAll('.card').filter((c) => c.text().includes('Historial de ventas'))[0];
+    const historial = () => w.findAll('.card').filter((c) => c.text().includes('Historial de ventas'))[0];
     expect(historial().text()).not.toContain('Leche');
     await grupo.trigger('keydown', { key: 'Enter' });
     await flushPromises();
@@ -408,7 +397,7 @@ describe('VentasView: modal de cobro accesible', () => {
     expect(box.attributes('aria-label')).toBe('Cobrar venta');
     const pie = w.find('.cobro-pie');
     expect(pie.exists()).toBe(true);
-    expect(pie.text()).toContain('Confirmar Pago');
+    expect(pie.text()).toContain('Confirmar pago');
     expect(document.activeElement?.id).toBe('cobro-recibido');
     w.unmount();
     document.body.innerHTML = '';

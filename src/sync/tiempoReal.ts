@@ -94,6 +94,8 @@ export class TiempoReal {
   private intento = 0;
   private temporizadorReintento: ReturnType<typeof setTimeout> | undefined;
   private temporizadorAcelerador: ReturnType<typeof setTimeout> | undefined;
+  /** Espera a SUBSCRIBED en curso (se limpia al suscribir: si no, el temporizador queda colgado 15 s). */
+  private temporizadorSuscripcion: ReturnType<typeof setTimeout> | undefined;
   private ultimoDisparoMs = 0;
   private eventoPendiente = false;
   /** Hora ISO del último evento recibido (null = ninguno aún). */
@@ -171,6 +173,10 @@ export class TiempoReal {
       const terminar = (ok: boolean) => {
         if (resuelto) return;
         resuelto = true;
+        if (this.temporizadorSuscripcion !== undefined) {
+          clearTimeout(this.temporizadorSuscripcion);
+          this.temporizadorSuscripcion = undefined;
+        }
         resolver(ok);
       };
       canal.subscribe((estadoCanal: REALTIME_SUBSCRIBE_STATES, err?: Error) => {
@@ -188,7 +194,8 @@ export class TiempoReal {
           }
         }
       });
-      setTimeout(() => {
+      this.temporizadorSuscripcion = setTimeout(() => {
+        this.temporizadorSuscripcion = undefined;
         if (!resuelto) this.ultimoError = 'sin suscripción (timeout)';
         terminar(false);
       }, tiempo);
@@ -282,6 +289,10 @@ export class TiempoReal {
   /** Corta la suscripción (al cerrar sesión). Invalida todo lo pendiente. */
   async detener(): Promise<void> {
     this.generacion++;
+    if (this.temporizadorSuscripcion) {
+      clearTimeout(this.temporizadorSuscripcion);
+      this.temporizadorSuscripcion = undefined;
+    }
     if (this.temporizadorReintento) {
       clearTimeout(this.temporizadorReintento);
       this.temporizadorReintento = undefined;

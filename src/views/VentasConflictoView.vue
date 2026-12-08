@@ -180,26 +180,31 @@ function anular(v: Venta) {
   padding: 0.7rem 0.8rem;
   margin-top: 0.6rem;
 }
+
 .conflicto-head {
   display: flex;
   align-items: center;
   gap: 0.6rem;
   flex-wrap: wrap;
 }
+
 .badge {
   font-size: 0.8rem;
   font-weight: 600;
   padding: 0.1rem 0.5rem;
   border-radius: 999px;
 }
+
 .badge-sin-stock {
   background: #fde8e8;
   color: var(--bad-txt);
 }
+
 .badge-fuera-periodo {
   background: #fef3c7;
   color: var(--warn-txt);
 }
+
 .acciones {
   display: flex;
   gap: 0.4rem;

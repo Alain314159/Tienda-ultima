@@ -71,13 +71,13 @@ describe('AppIcon.vue', () => {
     }
   });
 
-  it('size: 22 por defecto -> 1.467rem; número y cadena; inválido vuelve al valor por defecto', () => {
+  it('size: 22 por defecto -> 1.375rem; número y cadena; inválido vuelve al valor por defecto', () => {
     const estilo = (props) => montar(props).attributes('style') || '';
-    expect(estilo({ name: 'store' })).toMatch(/width:\s*1\.4666\w*rem/);
-    expect(estilo({ name: 'store', size: 30 })).toMatch(/width:\s*2rem/);
-    expect(estilo({ name: 'store', size: '18' })).toMatch(/width:\s*1\.2rem/);
-    expect(estilo({ name: 'store', size: 'abc' })).toMatch(/width:\s*1\.4666\w*rem/);
-    expect(estilo({ name: 'store', size: 30 })).toMatch(/height:\s*2rem/);
+    expect(estilo({ name: 'store' })).toMatch(/width:\s*1\.375rem/);
+    expect(estilo({ name: 'store', size: 30 })).toMatch(/width:\s*1\.875rem/);
+    expect(estilo({ name: 'store', size: '18' })).toMatch(/width:\s*1\.125rem/);
+    expect(estilo({ name: 'store', size: 'abc' })).toMatch(/width:\s*1\.375rem/);
+    expect(estilo({ name: 'store', size: 30 })).toMatch(/height:\s*1\.875rem/);
     expect(estilo({ name: 'store', size: 30 })).toMatch(/flex-shrink:\s*0/);
   });
 

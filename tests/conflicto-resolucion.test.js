@@ -87,7 +87,7 @@ async function semillarVentaEnConflicto(id, extra = {}) {
 }
 
 describe('resolverConflicto', () => {
-  it("como encargo limpia la marca y la venta sale de la lista", async () => {
+  it('como encargo limpia la marca y la venta sale de la lista', async () => {
     await semillarVentaEnConflicto('v_1');
     const ventas = useVentasStore();
     expect(ventas.ventasEnConflicto).toHaveLength(1);

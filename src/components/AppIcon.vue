@@ -56,6 +56,11 @@ import {
   Share2,
   Search,
   Users,
+  Contact,
+  UserCog,
+  CalendarClock,
+  Cloud,
+  Activity,
   CreditCard,
   Zap,
   Info,
@@ -112,6 +117,11 @@ const ICONOS: Record<string, LucideIcon> = {
   share: Share2,
   search: Search,
   users: Users,
+  contact: Contact,
+  'user-cog': UserCog,
+  'calendar-clock': CalendarClock,
+  cloud: Cloud,
+  activity: Activity,
   'credit-card': CreditCard,
   zap: Zap,
   info: Info, // antes no existía en PATHS y renderizaba vacío
@@ -123,6 +133,7 @@ const ICONOS: Record<string, LucideIcon> = {
   star: Star,
 };
 
-const sRem = computed(() => (parseInt(String(props.size)) || 22) / 15 + 'rem');
+/* R3 P10: rem a px con la base de 16 px (styles.css). */
+const sRem = computed(() => (parseInt(String(props.size)) || 22) / 16 + 'rem');
 const comp = computed(() => ICONOS[props.name] || null);
 </script>

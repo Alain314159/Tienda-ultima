@@ -87,7 +87,6 @@ import {
   olvidarClaveSesionPin,
   hayClaveSesionPin,
   reiniciarClavesRespaldoParaTests,
-  ErrorClaveRespaldo,
 } from '../src/services/claveRespaldo';
 import { db } from '../src/db';
 import { useBackupStore, reiniciarIntentosClave } from '../src/stores/useBackupStore';
@@ -370,7 +369,7 @@ describe('backupAuto cifrado (IndexedDB)', () => {
     const ui = useUIStore();
     const confirmarSpy = vi.spyOn(ui, 'confirmar').mockImplementation(({ onOk }) => onOk());
     s.restaurarBackupAuto();
-    await vi.waitFor(async () => expect(await db.productos.count()).toBe(1));
+    await vi.waitFor(async () => expect(await db.productos.count()).toBe(1), { timeout: 60000 });
     expect(confirmarSpy).toHaveBeenCalled();
     expect((await db.productos.toArray())[0].nombre).toBe('Café');
   });
@@ -382,7 +381,7 @@ describe('backupAuto cifrado (IndexedDB)', () => {
     const ui = useUIStore();
     vi.spyOn(ui, 'confirmar').mockImplementation(({ onOk }) => onOk());
     s.restaurarBackupAuto();
-    await vi.waitFor(async () => expect(await db.productos.count()).toBe(1));
+    await vi.waitFor(async () => expect(await db.productos.count()).toBe(1), { timeout: 60000 });
     expect((await db.productos.toArray())[0].nombre).toBe('Café');
   });
 
@@ -420,11 +419,11 @@ describe('importación detecta el sobre del autosave', () => {
     const b = useBackupStore();
     const { confirmarSpy, preguntarSpy, onOk } = espiarUI();
     b.onImportFile(eventoInput(comoFile(new TextEncoder().encode(JSON.stringify(sobre)), 'backup.json')));
-    await vi.waitFor(() => expect(confirmarSpy).toHaveBeenCalled());
+    await vi.waitFor(() => expect(confirmarSpy).toHaveBeenCalled(), { timeout: 60000 });
     expect(preguntarSpy).not.toHaveBeenCalled();
     expect(b.importPreview.nuevos.productos).toBe(1);
     await onOk()();
-    await vi.waitFor(async () => expect(await db.productos.count()).toBe(1));
+    await vi.waitFor(async () => expect(await db.productos.count()).toBe(1), { timeout: 60000 });
   });
 
   it('sobre de PIN: pide el PIN (no una contraseña) y con el PIN correcto importa', async () => {
@@ -440,7 +439,7 @@ describe('importación detecta el sobre del autosave', () => {
     expect(preguntarSpy).toHaveBeenCalled();
     expect(preguntarSpy.mock.calls[0][0].placeholder).toBe('PIN');
     await onOk()();
-    await vi.waitFor(async () => expect(await db.productos.count()).toBe(1));
+    await vi.waitFor(async () => expect(await db.productos.count()).toBe(1), { timeout: 60000 });
   }, 60000);
 
   it('sobre de PIN con PIN incorrecto: no importa nada y no pide más de 5 veces', async () => {

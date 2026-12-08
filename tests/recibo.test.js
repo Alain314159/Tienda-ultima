@@ -187,7 +187,7 @@ describe('compartir / copiar el recibo', () => {
 
   it('sin navigator.share copia el texto al portapapeles', async () => {
     useConfigStore().cfg.reciboActivo = true;
-    const { share, writeText } = mockCompartir({ sinShare: true });
+    const { writeText } = mockCompartir({ sinShare: true });
     const { ofrecerRecibo, compartirRecibo } = useRecibo();
     ofrecerRecibo(ventaBase(), 200);
     await compartirRecibo();

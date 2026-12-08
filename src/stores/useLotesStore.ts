@@ -9,7 +9,7 @@ import { n, m, q, EPSILON_STOCK } from '../utils/numero';
 import { ordenarPorFecha } from '../utils/fecha';
 import { P } from '../utils/persistencia';
 import { db } from '../db';
-import { calcFIFO as _calcFIFOBase } from '../services/fifo';
+import { calcFIFO as _calcFIFOBase, compararLotesFIFO } from '../services/fifo';
 import { crearCargaPerezosa } from './cargaPerezosa';
 
 /** Stock restante de un lote (cantidadInicial − cantidadVendida), a 4 decimales. */
@@ -51,14 +51,10 @@ export const useLotesStore = defineStore('lotes', () => {
 
     // Ordenar por fecha (FIFO). REN-P5: `ordenarPorFecha` pre-parsea
     // cada fecha una vez con fechaMs en vez de `new Date()` en cada
-    // comparación del sort; el desempate por id es el de antes.
+    // comparación del sort; el desempate es la secuencia de creación
+    // (compararLotesFIFO, FIX-A R1 P9), no el id aleatorio.
     for (const pid in map) {
-      map[pid] = ordenarPorFecha(
-        map[pid],
-        (l) => l.fecha,
-        false,
-        (a, b) => (a.id < b.id ? -1 : 1)
-      );
+      map[pid] = ordenarPorFecha(map[pid], (l) => l.fecha, false, compararLotesFIFO);
     }
 
     return map;
@@ -174,6 +170,13 @@ export const useLotesStore = defineStore('lotes', () => {
 
   /**
    * Elimina un lote (solo si no tiene ventas)
+   *
+   * FIX-A (R1 P7): la revalidación de `cantidadVendida` va DENTRO de la
+   * transacción, con lectura FRESCA de la BD (patrón de anularCompra):
+   * antes se validaba fuera (`loteSinVentas` sobre el store reactivo)
+   * y una venta que entraba entre la validación y el borrado dejaba el
+   * lote borrado con ventas registradas. La validación de fuera sigue
+   * como pre-chequeo rápido de UX; la de dentro es la autoritativa.
    */
   async function eliminarLote(loteId: string) {
     try {
@@ -184,7 +187,14 @@ export const useLotesStore = defineStore('lotes', () => {
       // La lápida del borrado nace en la misma transacción que el borrado
       // (P1-1): sin `cambios` en el alcance, el otro teléfono nunca se
       // enteraría y el lote resucitaría al sincronizar.
-      await db.transaction('rw', db.lotes, db.cambios, () => db.lotes.delete(loteId));
+      await db.transaction('rw', db.lotes, db.cambios, async () => {
+        const fresco = await db.lotes.get(loteId);
+        if (!fresco) return; // ya lo borró otra pestaña: nada que hacer
+        if (n(fresco.cantidadVendida) > 0) {
+          throw new Error('No se puede eliminar: el lote tiene ventas registradas');
+        }
+        await db.lotes.delete(loteId);
+      });
       await cargarLotes();
     } catch (e) {
       console.error('Error eliminando lote:', e);
@@ -214,11 +224,12 @@ export const useLotesStore = defineStore('lotes', () => {
     // REN-P5: `ordenarPorFecha` (pre-parseo con fechaMs).
     // REN-P3: `invAgrupado` ya no llama aquí por producto (usa
     // `lotesPorProducto[pid]` filtrado); esto queda para otros usos.
+    // Desempate por secuencia de creación (FIX-A R1 P9).
     return ordenarPorFecha(
       lotes.value.filter((l) => l.productoId === pid && loteConStock(l)),
       (l) => l.fecha,
       false,
-      (a, b) => (a.id < b.id ? -1 : 1)
+      compararLotesFIFO
     );
   }
 

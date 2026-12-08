@@ -135,7 +135,10 @@ function gananciaPorItems(ventas) {
     .filter((v) => !v.anulada)
     .reduce(
       (s, v) =>
-        s + v.items.filter((it) => !it.anulado).reduce((ss, it) => ss + (it.precio * it.cantidad - it.costo), 0),
+        s +
+        v.items
+          .filter((item) => !item.anulado)
+          .reduce((ss, item) => ss + (item.precio * item.cantidad - item.costo), 0),
       0
     );
 }

@@ -8,8 +8,16 @@
     </div>
 
     <!-- Lote A9b: entrada a «La tienda ahora mismo» (tiempo real). Solo el
-         jefe llega al Dashboard: el guard no deja pasar al empleado. -->
-    <div class="card card-tienda-ahora" @click="ir(router, 'tienda-ahora')">
+         jefe llega al Dashboard: el guard no deja pasar al empleado.
+         R3 E2: operable por teclado (role + tabindex + teclaActiva). -->
+    <div
+      class="card card-tienda-ahora"
+      role="button"
+      tabindex="0"
+      aria-label="La tienda ahora mismo: ventas del día por empleado, en vivo"
+      @click="ir(router, 'tienda-ahora')"
+      @keydown="teclaActiva($event, () => ir(router, 'tienda-ahora'))"
+    >
       <h2 class="card-title" style="margin-bottom: 0.35rem">
         <span class="dot-vivo" :class="{ apagado: nube.estadoTiempoReal !== 'en-vivo' }"></span>
         La tienda ahora mismo
@@ -22,13 +30,31 @@
       v-if="productosStore.productosBajoStock.length || productosStore.productosAgotados.length"
       class="alert-box-stock"
     >
-      <div v-if="productosStore.productosAgotados.length" class="alert-chip alert-out" @click="irAStock('agotados')">
+      <div
+        v-if="productosStore.productosAgotados.length"
+        class="alert-chip alert-out"
+        role="button"
+        tabindex="0"
+        :aria-label="'Ver productos agotados: ' + productosStore.productosAgotados.length"
+        @click="irAStock('agotados')"
+        @keydown="teclaActiva($event, () => irAStock('agotados'))"
+      >
         <icon name="alert" :size="14" color="#fff"></icon>
-        <b>{{ productosStore.productosAgotados.length }}</b> agotado(s)
+        <b>{{ productosStore.productosAgotados.length }}</b>
+        {{ plural(productosStore.productosAgotados.length, 'agotado') }}
       </div>
-      <div v-if="productosStore.productosBajoStock.length" class="alert-chip alert-low" @click="irAStock('bajos')">
+      <div
+        v-if="productosStore.productosBajoStock.length"
+        class="alert-chip alert-low"
+        role="button"
+        tabindex="0"
+        :aria-label="'Ver productos con stock bajo: ' + productosStore.productosBajoStock.length"
+        @click="irAStock('bajos')"
+        @keydown="teclaActiva($event, () => irAStock('bajos'))"
+      >
         <icon name="alert" :size="14" color="#fff"></icon>
-        <b>{{ productosStore.productosBajoStock.length }}</b> bajo(s)
+        <b>{{ productosStore.productosBajoStock.length }}</b>
+        {{ plural(productosStore.productosBajoStock.length, 'bajo') }}
       </div>
     </div>
 
@@ -334,7 +360,7 @@
         <icon name="zap" :size="18" :color="'var(--warn-txt)'"></icon>
         Recomendaciones
         <span v-if="recomendacionesUrgentes > 0" class="badge out" style="margin-left: auto"
-          >{{ recomendacionesUrgentes }} urgente(s)</span
+          >{{ recomendacionesUrgentes }} {{ plural(recomendacionesUrgentes, 'urgente') }}</span
         >
       </h2>
       <!-- E15: la recomendación sin destino (sec null) NO es un botón:
@@ -363,7 +389,8 @@
           class="link-btn"
           @click="restaurarAnomalias"
         >
-          Restaurar {{ cfg.anomaliasDescartadas.length }} descartada(s)
+          Restaurar {{ cfg.anomaliasDescartadas.length }}
+          {{ plural(cfg.anomaliasDescartadas.length, 'descartada') }}
         </button>
       </div>
     </div>
@@ -387,6 +414,8 @@ import { useUIStore } from '../stores/useUIStore';
 import { useInsightsStore } from '../stores/useInsightsStore';
 import { useNubeStore } from '../stores/useNubeStore';
 import { useGraficos } from '../composables/useGraficos';
+import { teclaActiva } from '../utils/teclado';
+import { plural } from '../utils/texto';
 import { ir } from '../utils/navegacion';
 import { toastMsg } from '../utils/toast';
 
@@ -613,9 +642,11 @@ function irSeccion(s?: string | null, refId?: string) {
   margin-top: 0.85rem;
   cursor: pointer;
 }
+
 .card-tienda-ahora:active {
   transform: scale(0.98);
 }
+
 .dot-vivo {
   display: inline-block;
   width: 10px;
@@ -625,10 +656,12 @@ function irSeccion(s?: string | null, refId?: string) {
   flex-shrink: 0;
   animation: pulse 1.8s infinite;
 }
+
 .dot-vivo.apagado {
   background: var(--mut);
   animation: none;
 }
+
 .texto-tiempo-real {
   margin-left: auto;
   font-size: 0.8rem;

@@ -1,13 +1,24 @@
 # ADR-0012: Funciones de mercado (decisiones 2026-12-06/07)
 
+> **Lector:** quien mantiene la app o su asistente de IA. ·
+> **Tipo:** explicación · **Versión de la app:** la vigente en `package.json` ·
+> **Última revisión:** 2026-12-08 · **Estado:** aceptada (parcialmente implementada)
+>
 > **Nota 2026-12-07:** la parte de devoluciones de este ADR quedó
 > retirada con ADR-0007: Alain ordenó eliminar la sección Devoluciones
 > por innecesaria (anular en Ventas ya hace lo mismo) y devolver ahora
 > es anular con el motivo «Devolución del cliente». El resto de las
 > decisiones de este ADR sigue vigente.
-> **Lector:** quien mantiene la app o su asistente de IA. ·
-> **Tipo:** explicación · **Versión de la app:** la vigente en `package.json` ·
-> **Última revisión:** 2026-12-07 · **Estado:** aceptada (parcialmente implementada)
+>
+> **Nota 2026-12-08 (revisión final):** la venta SÍ guarda quién
+> vendió (`Venta.vendedor`, `src/types/index.ts`; convención D10) y
+> el informe de anulaciones sí se puede desglosar por empleado. La
+> frase de «Consecuencias» que decía lo contrario era falsa y se
+> corrigió abajo. La «sugerencia de reposición» ya no existe: la
+> sección Reposición se eliminó por orden de Alain el 2026-12-07
+> (ver «Estado de implementación»). «Sí mayorista» sigue siendo
+> decisión de negocio, pero no hay código: «mayorista» tiene cero
+> ocurrencias en `src/` y en el Manual.
 
 Fecha: 2026-12-06
 
@@ -32,9 +43,10 @@ de negocio: **sin perecederos; sí mayorista; solo efectivo**.
   Dexie v14; los clientes NO se sincronizan aún.)
 - **Código de barras y recibo digital: se hacen, DESACTIVADOS por
   defecto.** Se activan en Ajustes. El escaneo usa la cámara al
-  vender (`@capacitor/barcode-scanner` + `@zxing/browser`); el recibo
-  es un comprobante digital por venta (tienda, fecha, productos, total
-  y vuelto, compartible por WhatsApp), no una factura formal.
+  vender (`@zxing/browser` + `@zxing/library`, librerías web — no
+  es un plugin de Capacitor); el recibo es un comprobante digital
+  por venta (tienda, fecha, productos, total y vuelto, compartible
+  por WhatsApp), no una factura formal.
 - **Venta por peso.** Los productos marcados «por peso» se venden en
   decimales (media libra, 0.5 kg) y el stock se valida en la misma
   unidad.
@@ -60,24 +72,37 @@ de negocio: **sin perecederos; sí mayorista; solo efectivo**.
 ## Consecuencias
 
 - Positivas: la app cubre lo que el mercado exige para una tienda
-  pequeña (fiados con cliente, peso, devoluciones, reposición) sin
-  convertirse en un sistema grande; lo desactivado por defecto no
-  estorba a quien no lo usa.
+  pequeña (fiados con cliente, peso) sin convertirse en un sistema
+  grande; lo desactivado por defecto no estorba a quien no lo usa.
 - Negativas: el directorio de clientes no se sincroniza aún (cada
-  teléfono tiene el suyo); el informe de anulaciones no se desglosa
-  por empleado (la venta no guarda quién vendió y los turnos siguen
-  desactivados).
+  teléfono tiene el suyo); **«solo efectivo» es decisión de negocio,
+  no realidad de la UI: ventas y gastos todavía ofrecen
+  transferencia/tarjeta** (la venta por transferencia/tarjeta se
+  registra y no entra a caja; el gasto por transferencia/tarjeta
+  acredita Banco/Tarjeta desde FIX-A) **y las compras no tienen
+  método de pago** (toda compra resta de caja; auditoría 2026-12-06,
+  E8, pendiente de decisión de Alain). No se tocó la UI: cambiarla
+  es decisión suya, no de esta revisión.
 - Neutras: categorías de producto solo documentadas (§7.1).
 
 ## Estado de implementación
 
-- Integrados 2026-12-06/07: directorio de clientes (#1), código de
-  barras (#3), CSV (#7), venta rápida (#9), comparar período (#16),
-  crear producto desde búsqueda (E19), cobranza por WhatsApp (#2),
-  límite de crédito (#5), recibo de abono (#8), venta por peso,
-  motivo de anulación, favoritos/más vendidos (N1), devoluciones
-  solo jefe (eliminadas 2026-12-07, ver nota arriba) y conteo de billetes (N3, ADR-0007), sugerencia de
-  reposición con borrador de pedido.
+- Integrados 2026-12-06/07 (I = primer informe, N = segundo;
+  la numeración anterior mezclaba los dos): directorio de clientes
+  (I1), código de barras (I3), CSV (I7), venta rápida (I9), comparar
+  período (I16), crear producto desde búsqueda (E19), cobranza por
+  WhatsApp (N2), límite de crédito (N5), recibo de abono (N8), venta
+  por peso (N3), motivo de anulación (N6), favoritos/más vendidos
+  (N7), devoluciones solo jefe (eliminadas 2026-12-07, ver nota
+  arriba) y conteo de billetes (N9, ADR-0007).
+- **Reposición: DESCARTADA.** La «sugerencia de reposición con
+  borrador de pedido» que este documento daba por integrada NO
+  existe en el código (cero ocurrencias de «reposición» en `src/`):
+  Alain ordenó eliminar la sección Reposición el 2026-12-07.
+- **Mayorista: decisión sin código.** ADR-0012 dice «sí mayorista»,
+  pero no hay precios por tipo de cliente en la app («mayorista»
+  tiene cero ocurrencias en `src/` y en el Manual). Pendiente de
+  construir o de re-decidir.
 - Pendiente de verificar: integración del recibo digital (#4,
   worktree m3) y sincronización del directorio de clientes.
 - Para después (documentado, no implementado): etiquetas PDF con

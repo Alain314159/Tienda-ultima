@@ -63,7 +63,12 @@ describe('consultas por vendedor en el store', () => {
     ]);
     const store = useVentasStore();
     await store.cargarVentas();
-    expect(store.ventasDeEmpleado(EMP_ANA).map((v) => v.id).sort()).toEqual(['v1', 'v3']);
+    expect(
+      store
+        .ventasDeEmpleado(EMP_ANA)
+        .map((v) => v.id)
+        .sort()
+    ).toEqual(['v1', 'v3']);
     expect(store.ventasDeEmpleado(EMP_LUIS).map((v) => v.id)).toEqual(['v2']);
     expect(store.ventasDeEmpleado('jefe').map((v) => v.id)).toEqual(['v4']);
   });

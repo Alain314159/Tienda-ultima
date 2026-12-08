@@ -54,10 +54,7 @@ const venta = (id, fecha, dispositivo, items, extra = {}) => ({
 describe('rejugarStock (puro)', () => {
   it('la segunda venta sin stock queda marcada y la primera no', () => {
     const lotes = [lote('l1', 'p1', 1, 1)];
-    const ventas = [
-      venta('v1', T0, 'dev_a', [item('p1', 1, 'l1')]),
-      venta('v2', T1, 'dev_b', [item('p1', 1, 'l1')]),
-    ];
+    const ventas = [venta('v1', T0, 'dev_a', [item('p1', 1, 'l1')]), venta('v2', T1, 'dev_b', [item('p1', 1, 'l1')])];
     const res = rejugarStock(ventas, lotes);
     expect([...res.keys()]).toEqual(['v2']);
     expect(res.get('v2')).toBe('sin-stock');
@@ -87,10 +84,7 @@ describe('rejugarStock (puro)', () => {
 
   it('a igual fecha decide el dispositivo (el menor gana)', () => {
     const lotes = [lote('l1', 'p1', 1, 1)];
-    const ventas = [
-      venta('v1', T0, 'dev_b', [item('p1', 1, 'l1')]),
-      venta('v2', T0, 'dev_a', [item('p1', 1, 'l1')]),
-    ];
+    const ventas = [venta('v1', T0, 'dev_b', [item('p1', 1, 'l1')]), venta('v2', T0, 'dev_a', [item('p1', 1, 'l1')])];
     expect([...rejugarStock(ventas, lotes).keys()]).toEqual(['v1']);
   });
 
@@ -139,10 +133,7 @@ describe('rejugarStock (puro)', () => {
       costoPerdida: 5,
       lotesUsados: [{ loteId: 'l1', cantidad: 1, costo: 5 }],
     };
-    const ventas = [
-      venta('v1', T0, 'dev_a', [item('p1', 1, 'l1')]),
-      venta('v2', T1, 'dev_b', [item('p1', 1, 'l1')]),
-    ];
+    const ventas = [venta('v1', T0, 'dev_a', [item('p1', 1, 'l1')]), venta('v2', T1, 'dev_b', [item('p1', 1, 'l1')])];
     // Pool = 2 − merma 1 = 1: v1 la toma, v2 queda en conflicto.
     expect([...rejugarStock(ventas, lotes, [merma]).keys()]).toEqual(['v2']);
   });

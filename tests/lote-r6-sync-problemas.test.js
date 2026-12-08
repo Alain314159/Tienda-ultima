@@ -24,7 +24,7 @@
  * - W-P10: el autosave «al salir» marca «pendiente» en localStorage y se
  *   completa al arrancar.
  */
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from 'vitest';
 import 'fake-indexeddb/auto';
 import { reactive } from 'vue';
 import { readFileSync } from 'node:fs';
@@ -397,15 +397,15 @@ describe('W-P6: instalación de la app', () => {
     expect(await instalarApp()).toBe(false);
   });
 
-  it('el manifiesto tiene theme_color #3b82f6, maskable dedicado y screenshots', () => {
+  it('el manifiesto tiene theme_color #15803d, maskable dedicado y screenshots', () => {
     const config = readFileSync('vite.config.ts', 'utf8');
-    expect(config).toContain("theme_color: '#3b82f6'");
+    expect(config).toContain("theme_color: '#15803d'");
     expect(config).toContain('icon-maskable-512.png');
     expect(config).toContain("purpose: 'maskable'");
     expect(config).toContain('screenshots/inicio-540.png');
     expect(config).toContain('screenshots/ventas-540.png');
     const html = readFileSync('index.html', 'utf8');
-    expect(html).toContain('content="#3b82f6"');
+    expect(html).toContain('content="#15803d"');
     expect(html).not.toContain('#2196F3');
   });
 });

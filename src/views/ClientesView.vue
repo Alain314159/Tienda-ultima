@@ -12,7 +12,7 @@
           <b :class="clientesStore.saldoDe(seleccionado.id) > 0 ? 'neg' : 'pos'">{{
             fmt(clientesStore.saldoDe(seleccionado.id))
           }}</b>
-          · {{ fiadosCliente.length }} fiado(s) en total
+          · {{ fiadosCliente.length }} {{ plural(fiadosCliente.length, 'fiado') }} en total
         </div>
         <div style="margin-bottom: 0.5rem">
           <label
@@ -100,7 +100,8 @@
               <b v-if="esFiadoVencido(f)" class="neg"> · VENCIDO</b>
             </div>
             <div v-if="f.abonos.length" class="det">
-              {{ f.abonos.length }} abono(s) · Último {{ fmtFH(f.abonos[f.abonos.length - 1].fecha) }} ·
+              {{ f.abonos.length }} {{ plural(f.abonos.length, 'abono') }} · Último
+              {{ fmtFH(f.abonos[f.abonos.length - 1].fecha) }} ·
               {{ fmt(f.abonos[f.abonos.length - 1].monto) }}
             </div>
           </div>
@@ -115,7 +116,8 @@
         <div class="lbl"><icon name="users" :size="14" color="#fff"></icon> Total por cobrar a clientes</div>
         <div class="val">{{ fmt(clientesStore.totalPorCobrarClientes) }}</div>
         <div class="sub">
-          {{ clientesStore.deudores.length }} deudor(es) · {{ clientesStore.clientes.length }} cliente(s) en total
+          {{ clientesStore.deudores.length }} {{ plural(clientesStore.deudores.length, 'deudor', 'deudores') }} ·
+          {{ clientesStore.clientes.length }} {{ plural(clientesStore.clientes.length, 'cliente') }} en total
         </div>
       </div>
 
@@ -144,7 +146,19 @@
           <icon name="alert" :size="18" color="var(--bad-d)"></icon> Deben ahora ({{ deudoresFiltrados.length }})
         </h2>
         <div v-if="deudoresFiltrados.length === 0" class="empty">Nadie debe ahora</div>
-        <div v-for="c in deudoresFiltrados" :key="c.id" class="item" @click="abrirFicha(c.id)" style="cursor: pointer">
+        <!-- R3 E1: la fila es operable por teclado (role + tabindex +
+             teclaActiva), como en Inventario/Ventas: antes solo @click. -->
+        <div
+          v-for="c in deudoresFiltrados"
+          :key="c.id"
+          class="item"
+          role="button"
+          tabindex="0"
+          :aria-label="'Ver ficha de ' + c.nombre"
+          @click="abrirFicha(c.id)"
+          @keydown="teclaActiva($event, () => abrirFicha(c.id))"
+          style="cursor: pointer"
+        >
           <div class="info" style="flex: 1">
             <div class="nm">{{ c.nombre }}</div>
             <div class="det">
@@ -162,7 +176,17 @@
         <h2 class="card-title">
           <icon name="check" :size="18" :color="'var(--mut)'"></icon> Ya no deben ({{ sinDeudaFiltrados.length }})
         </h2>
-        <div v-for="c in sinDeudaFiltrados" :key="c.id" class="item" @click="abrirFicha(c.id)" style="cursor: pointer">
+        <div
+          v-for="c in sinDeudaFiltrados"
+          :key="c.id"
+          class="item"
+          role="button"
+          tabindex="0"
+          :aria-label="'Ver ficha de ' + c.nombre"
+          @click="abrirFicha(c.id)"
+          @keydown="teclaActiva($event, () => abrirFicha(c.id))"
+          style="cursor: pointer"
+        >
           <div class="info" style="flex: 1">
             <div class="nm">{{ c.nombre }}</div>
             <div class="det">
@@ -189,6 +213,8 @@ import { useClientesStore } from '../stores/useClientesStore';
 import { useFiadosStore, saldoPendienteDe, esFiadoVencido } from '../stores/useFiadosStore';
 import { useConfigStore } from '../stores/useConfigStore';
 import { useCompartir } from '../composables/useCompartir';
+import { teclaActiva } from '../utils/teclado';
+import { plural, contienePlegado, plegarAcentos } from '../utils/texto';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
 import { mensajeErrorClaro } from '../utils/errorClaro';
@@ -199,6 +225,13 @@ const configStore = useConfigStore();
 const { compartirPorWhatsApp } = useCompartir();
 const route = useRoute();
 const router = useRouter();
+
+// R3 P13: la ruta /clientes/:id pasa el id como prop (props:true);
+// si se monta sin router (tests), el prop manda y route.params es el respaldo.
+const props = defineProps({
+  id: { type: String, default: '' },
+});
+const idActual = computed(() => props.id || (typeof route.params.id === 'string' ? route.params.id : ''));
 
 const sec = 'clientes';
 // Carga perezosa (4.8): `clientes` y `fiados` no se cargan al arrancar;
@@ -214,13 +247,11 @@ const busq = ref('');
 const deudoresFiltrados = computed(() => filtrar(clientesStore.deudores));
 const sinDeudaFiltrados = computed(() => filtrar(clientesStore.sinDeuda));
 function filtrar(lista: Cliente[]): Cliente[] {
-  const q = busq.value.trim().toLocaleLowerCase('es-ES');
+  // R4 P1: la búsqueda pliega acentos («cafe» encuentra «Café»).
+  const q = plegarAcentos(busq.value).trim();
   if (!q) return lista;
   return lista.filter(
-    (c) =>
-      c.nombre.toLocaleLowerCase('es-ES').includes(q) ||
-      (c.telefono || '').toLocaleLowerCase('es-ES').includes(q) ||
-      (c.notas || '').toLocaleLowerCase('es-ES').includes(q)
+    (c) => contienePlegado(c.nombre, q) || contienePlegado(c.telefono || '', q) || contienePlegado(c.notas || '', q)
   );
 }
 
@@ -239,7 +270,7 @@ const edicion = ref({ telefono: '', notas: '', limiteCredito: '' });
 const guardandoEdicion = ref(false);
 
 async function cargarFichaDesdeRuta() {
-  const id = typeof route.params.id === 'string' ? route.params.id : '';
+  const id = idActual.value;
   if (!id) {
     seleccionado.value = null;
     fiadosCliente.value = [];
@@ -262,10 +293,7 @@ async function cargarFichaDesdeRuta() {
   fiadosCliente.value = await clientesStore.fiadosDeCliente(id);
 }
 
-watch(
-  () => route.params.id,
-  () => void cargarFichaDesdeRuta()
-);
+watch(idActual, () => void cargarFichaDesdeRuta());
 
 function abrirFicha(id: string) {
   void router.push({ name: 'clientes-detalle', params: { id } });

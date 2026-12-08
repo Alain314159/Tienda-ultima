@@ -82,7 +82,13 @@ describe('límite de intentos de emparejamiento (P1-B)', () => {
         if (ya) return Promise.resolve(ya);
         return new Promise((resolver, rechazar) => {
           const tope = setTimeout(() => rechazar(new Error('sin mensaje ' + tipo)), ms);
-          esperas.push({ tipo, resolver: (m) => { clearTimeout(tope); resolver(m); } });
+          esperas.push({
+            tipo,
+            resolver: (m) => {
+              clearTimeout(tope);
+              resolver(m);
+            },
+          });
         });
       },
     };

@@ -118,7 +118,7 @@ describe('anulación de venta/ítem en período cerrado', () => {
     const v = ventaVieja();
     await db.ventas.put(v);
     ventas.ventas = [v];
-    await expect(ventas.anularProductoEnVenta('v_vieja', 0)).rejects.toThrow(ERROR_PERIODO_CERRADO);
+    await expect(ventas.anularProductoEnVenta('v_vieja', 0, 'producto dañado')).rejects.toThrow(ERROR_PERIODO_CERRADO);
     expect((await db.ventas.get('v_vieja')).items[0].anulado).not.toBe(true);
     expect(ventas.ventas[0].items[0].anulado).not.toBe(true);
   });
@@ -137,7 +137,7 @@ describe('anulación de venta/ítem en período cerrado', () => {
     const v = ventaActual();
     await db.ventas.put(v);
     ventas.ventas = [v];
-    await ventas.anularProductoEnVenta('v_actual', 0);
+    await ventas.anularProductoEnVenta('v_actual', 0, 'producto dañado');
     const guardada = await db.ventas.get('v_actual');
     expect(guardada.items[0].anulado).toBe(true);
     expect(guardada.total).toBe(0);

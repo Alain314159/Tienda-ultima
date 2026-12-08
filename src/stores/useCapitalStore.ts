@@ -298,7 +298,22 @@ export const useCapitalStore = defineStore('capital', () => {
    * negativo. El monto se valida también contra `saldoCaja`, con datos
    * frescos dentro de la transacción, y se rechaza si lo supera.
    */
-  async function registrarRetiro(datos: { monto?: string | number; concepto?: string; tipo?: string } = {}) {
+  /**
+   * Total retirado por un socio (FIX-A, R1 P2): suma los retiros
+   * individuales con `socioId` (los retiros sin socio no se atribuyen
+   * a nadie). Lo usa CajaView.totalPorSocio junto a las distribuciones.
+   */
+  function totalRetiradoPorSocio(socioId: string): number {
+    return m(retiros.value.filter((r) => r.socioId === socioId).reduce((s, x) => s + n(x.monto), 0));
+  }
+
+  /**
+   * Registra un retiro (FIX-A, R1 P2: `datos.socioId` opcional atribuye
+   * el retiro individual a un socio; sin socio queda como antes).
+   */
+  async function registrarRetiro(
+    datos: { monto?: string | number; concepto?: string; tipo?: string; socioId?: string | null } = {}
+  ) {
     // C-P4 (lote r15): la validación del monto vive en retiroSchema
     // (finito y > 0); el concepto obligatorio es regla de negocio de
     // la vista y queda aquí (el schema lo deja opcional por diseño).
@@ -350,6 +365,7 @@ export const useCapitalStore = defineStore('capital', () => {
           monto,
           concepto,
           tipoRetiro: tipo,
+          socioId: datos.socioId || null,
         });
       }
     );
@@ -430,6 +446,7 @@ export const useCapitalStore = defineStore('capital', () => {
     cargas,
     cargarCapital,
     cargarRetiros,
+    totalRetiradoPorSocio,
     registrarRetiro,
     registrarAporte,
     cargarTodo,

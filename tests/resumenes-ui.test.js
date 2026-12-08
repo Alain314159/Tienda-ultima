@@ -136,14 +136,14 @@ beforeEach(async () => {
 });
 
 describe('ResumenesView: selector de período y Actualizar cuadre (P19)', () => {
-  it('muestra Hoy, 7d, Mes, Mes ant, Año, Período actual y el botón Actualizar cuadre', async () => {
+  it('muestra Hoy, 7d, Mes, Mes ant, Año y Período actual; SIN botón Actualizar cuadre (R8: el cuadre se regenera solo)', async () => {
     await sembrarVentaHoy();
     const w = await montar();
     const txt = w.text();
     for (const etiqueta of ['Hoy', '7d', 'Mes', 'Mes ant', 'Año', 'Período actual']) {
       expect(txt).toContain(etiqueta);
     }
-    expect(txt).toContain('Actualizar cuadre');
+    expect(txt).not.toContain('Actualizar cuadre');
     expect(txt).not.toContain('Generar Cuadre');
     // El cuadre de hoy se genera solo al entrar
     expect(txt).toContain('Ventas realizadas: 1');
@@ -179,7 +179,7 @@ describe('ResumenesView: Costo de lo vendido y Ganancia con desglose', () => {
     // Por ventas: la fila es la venta de hoy (fecha + nº de artículos en
     // el costo; fecha + total en la ganancia). El nombre del producto ya
     // no aparece en el desglose (sigue en el cuadre apilado de abajo).
-    expect(desglose).toContain('1 artículo(s)');
+    expect(desglose).toContain('1 artículo');
     expect(desglose).toContain('-$60.00');
     expect(desglose).toContain('$30.00');
     w.unmount();

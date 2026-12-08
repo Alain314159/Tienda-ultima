@@ -57,7 +57,12 @@ test('coste de getters perezosos y dispatch de recarga (r14)', async ({ bench })
   const caja = useCajaStore();
   const cierres = useCierresStore();
   const capital = useCapitalStore();
-  await Promise.all([ventas.cargarVentas(), caja.cargarMovCaja(), capital.cargarCapital(), useSociosStore().cargarSocios()]);
+  await Promise.all([
+    ventas.cargarVentas(),
+    caja.cargarMovCaja(),
+    capital.cargarCapital(),
+    useSociosStore().cargarSocios(),
+  ]);
   // Primeras lecturas: resuelven los dependientes y cachean los computed.
   let sink;
   sink = ventas.listaVenta.length;

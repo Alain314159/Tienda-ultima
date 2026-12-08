@@ -47,8 +47,10 @@ export default defineConfig(({ mode }) => {
               'Gestion de tienda con datos locales, contabilidad, sincronización en la nube y respaldo local',
             lang: 'es',
             dir: 'ltr',
-            // W-P6: el color primario real de la app es #3b82f6 (antes #2196F3).
-            theme_color: '#3b82f6',
+            // R5 P6 (revisión final): el color de marca es el verde
+            // #15803d (Splash/StatusBar en capacitor.config.json y el
+            // theme-color de index.html); antes era el azul #3b82f6.
+            theme_color: '#15803d',
             background_color: '#f3f4f6',
             display: 'standalone',
             display_override: ['window-controls-overlay', 'standalone', 'minimal-ui'],

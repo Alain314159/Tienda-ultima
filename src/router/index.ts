@@ -52,6 +52,8 @@ const routes = [
     path: '/clientes/:id',
     name: 'clientes-detalle',
     sensitive: false,
+    // R3 P13: el id llega como prop (la vista ya no lee route.params.id).
+    props: true,
     component: () => import('../views/ClientesView.vue'),
   },
   { path: '/resumenes', name: 'resumenes', sensitive: false, component: () => import('../views/ResumenesView.vue') },
@@ -81,7 +83,10 @@ const routes = [
 const router = createRouter({
   history: createWebHashHistory(),
   routes,
-  scrollBehavior() {
+  // R3 P14: al volver (atrás del navegador) se conserva la posición
+  // de scroll; al entrar a una sección nueva se vuelve arriba.
+  scrollBehavior(_to, _from, savedPosition) {
+    if (savedPosition) return savedPosition;
     return { top: 0 };
   },
 });

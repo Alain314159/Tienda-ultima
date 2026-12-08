@@ -17,6 +17,14 @@ export interface ImagenQr {
  */
 export const NIVEL_CORRECCION_QR = 'M' as const;
 
+/**
+ * Margen del QR de emparejamiento, en módulos (R4 P2): la skill de QR
+ * exige ≥4 para códigos fotografiados — con 1 el decodificador no
+ * distingue bien los patrones de búsqueda de la zona de silencio y la
+ * lectura falla. 4 es el valor por defecto de la librería.
+ */
+export const MARGEN_QR = 4 as const;
+
 /** El vendor de QR no se pudo cargar (la primera vez necesita internet): distinto de «no hay QR en la imagen». */
 export const ERROR_QR_VENDOR = 'qr-vendor-no-disponible';
 
@@ -35,7 +43,7 @@ export async function qrACanvas(lienzo: HTMLCanvasElement, texto: string): Promi
     toCanvas(
       lienzo,
       texto,
-      { errorCorrectionLevel: NIVEL_CORRECCION_QR, margin: 1, width: 320 },
+      { errorCorrectionLevel: NIVEL_CORRECCION_QR, margin: MARGEN_QR, width: 320 },
       (e: Error | null | undefined) => {
         if (e) rechazar(e);
         else resolver();

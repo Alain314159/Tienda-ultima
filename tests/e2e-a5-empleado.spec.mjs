@@ -57,7 +57,7 @@ async function leerTabla(page, tabla) {
 /** Escribe filas en una tabla Dexie (simula lo que entregaría la sync). */
 async function escribirTabla(page, tabla, filas) {
   await page.evaluate(
-    async ({ t, filas }) => {
+    async ({ t, filas: filasEscribir }) => {
       const db = await new Promise((res, rej) => {
         const req = indexedDB.open('TiendaProDB');
         req.onsuccess = () => res(req.result);
@@ -66,7 +66,7 @@ async function escribirTabla(page, tabla, filas) {
       await new Promise((res, rej) => {
         const tx = db.transaction(t, 'readwrite');
         const store = tx.objectStore(t);
-        for (const f of filas) store.put(f);
+        for (const f of filasEscribir) store.put(f);
         tx.oncomplete = () => res();
         tx.onerror = () => rej(tx.error);
       });
@@ -76,7 +76,7 @@ async function escribirTabla(page, tabla, filas) {
   );
 }
 
-const browser = await chromium.launch({ headless: true });
+const browser = await chromium.launch({ headless: true, ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}) });
 try {
   // ===== Teléfono del JEFE =====
   const ctxJefe = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -93,7 +93,7 @@ try {
   ok('jefe: llega a Equipo', true);
 
   await jefe.locator('#eq-nombre').fill('Ana');
-  await jefe.locator('#eq-pin').fill('1234');
+  // R8: el alta ya NO pide PIN (legado).
   await jefe.locator('#eq-usuario').fill('ana');
   await jefe.locator('#eq-clave').fill('secreta1');
   await jefe.locator('button:has-text("Crear empleado")').click();
@@ -151,6 +151,11 @@ try {
   ok('empleado: el vínculo está pendiente (sin internet no se crea la cuenta)', /Cuenta pendiente de vincular/.test(textoSesion));
 
   // Sin internet la sesión sigue ahí (sesión del día en localStorage).
+  // La recarga offline solo la sirve el service worker: el registro es
+  // diferido (requestIdleCallback en main.ts), así que se espera a que
+  // el SW controle la página antes de cortar internet; sin esta espera
+  // la recarga falla con ERR_INTERNET_DISCONNECTED según la carga.
+  await emp.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 60000 });
   await ctxEmp.setOffline(true);
   await emp.reload({ waitUntil: 'domcontentloaded' });
   await emp.locator('text=Ventas').first().waitFor({ timeout: 15000 });

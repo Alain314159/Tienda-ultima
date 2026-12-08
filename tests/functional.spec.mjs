@@ -49,7 +49,7 @@ const autoConfirmarModal = async (page, textoBoton = 'Confirmar') => {
           '  ⚠ modales visibles: ' + JSON.stringify(visibles.map((t) => t.replace(/\s+/g, ' ').slice(0, 120)))
         );
       }
-    } catch (_) {}
+    } catch {}
     return false;
   }
 };
@@ -77,20 +77,20 @@ const cerrarAvisoDatos = async (page) => {
       await descartar.click({ timeout: 5000 });
       await esperar(400);
     }
-  } catch (_) {
+  } catch {
     // Sin aviso: seguir.
   }
 };
 
-const leerDB = (page, store, fn) => page.evaluate(async ({ store, fnStr }) => {
-  const fn = eval('(' + fnStr + ')');
+const leerDB = (page, store, fn) => page.evaluate(async ({ store: nombreStore, fnStr }) => {
+  const fnEval = eval('(' + fnStr + ')');
   const dbReq = indexedDB.open('TiendaProDB');
   return new Promise(resolve => {
     dbReq.onsuccess = () => {
       const db = dbReq.result;
-      const tx = db.transaction(store, 'readonly');
-      const req = tx.objectStore(store).getAll();
-      req.onsuccess = () => resolve(fn(req.result));
+      const tx = db.transaction(nombreStore, 'readonly');
+      const req = tx.objectStore(nombreStore).getAll();
+      req.onsuccess = () => resolve(fnEval(req.result));
     };
   });
 }, { store, fnStr: fn.toString() });
@@ -163,7 +163,7 @@ const leerDB = (page, store, fn) => page.evaluate(async ({ store, fnStr }) => {
     await page.fill('input[placeholder="Nombre del producto"]', 'Papa Test');
     await page.fill('input[placeholder="Precio de venta"]', '8');
     await page.fill('input[placeholder="Stock mín."]', '3');
-    await clickVisible(page, 'section:visible button:has-text("Guardar")');
+    await clickVisible(page, '.modal-box button:has-text("Guardar")');
     await esperar(1500);
 
     const numProd = await leerDB(page, 'productos', arr => arr.length);
@@ -220,7 +220,7 @@ const leerDB = (page, store, fn) => page.evaluate(async ({ store, fnStr }) => {
     // rechaza el pago, no se registra la venta y el modal queda abierto.
     await page.fill('#cobro-recibido', '100');
     await esperar(500);
-    await clickVisible(page, '.modal-box button:has-text("Confirmar Pago")');
+    await clickVisible(page, '.modal-box button:has-text("Confirmar pago")');
     await esperar(2500);
     await autoConfirmarModal(page, 'Confirmar');
 
@@ -353,8 +353,11 @@ const leerDB = (page, store, fn) => page.evaluate(async ({ store, fnStr }) => {
     await page.click('.sheet button:has-text("Resúmenes")');
     await esperar(1200);
 
-    try { await clickVisible(page, 'section:visible button:has-text("Hoy")'); await esperar(600); } catch (_) {}
-    await clickVisible(page, 'section:visible button:has-text("Actualizar cuadre")');
+    try { await clickVisible(page, 'section:visible button:has-text("Hoy")'); await esperar(600); } catch {}
+    // El botón «Actualizar cuadre» ya no existe (revisión final, FIX-C):
+    // el cuadre se regenera solo al cambiar el período. Se espera a que
+    // aparezca el cuadre regenerado en vez de clicar un botón muerto.
+    await page.waitForSelector('text=Ganancia bruta', { timeout: 15000 });
     await esperar(2500);
 
     const cuadreOk = await page.$('text=Ganancia bruta');
@@ -401,7 +404,7 @@ const leerDB = (page, store, fn) => page.evaluate(async ({ store, fnStr }) => {
     try {
       await page.screenshot({ path: 'functional-error.png', fullPage: true });
       console.log('  📷 Screenshot: ./functional-error.png');
-    } catch (_) {}
+    } catch {}
     process.exit(1);
   } finally {
     await browser.close();

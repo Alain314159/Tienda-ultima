@@ -155,7 +155,7 @@ describe('contraste >= 4,5:1 (5.1)', () => {
     ['#93c5fd', '#1e293b', 'texto primario sobre tarjeta oscura'],
     ['#fbbf24', '#1e293b', 'texto aviso sobre tarjeta oscura'],
   ];
-  it.each(pares)('%s sobre %s (%s) llega a 4,5:1', (fg, bg, desc) => {
+  it.each(pares)('%s sobre %s (%s) llega a 4,5:1', (fg, bg, _desc) => {
     expect(contraste(fg, bg)).toBeGreaterThanOrEqual(4.5);
   });
 
@@ -204,10 +204,9 @@ describe('encabezados para TalkBack (5.6)', () => {
       'Últimos ajustes',
       'Registrar gasto',
       'Arqueo de caja',
-      'Cerrar día',
-      'Cerrar período',
+      'Cerrar el día',
       'Historial de cierres',
-      'Historial',
+      'Historial de movimientos',
     ]);
     w.unmount();
   });

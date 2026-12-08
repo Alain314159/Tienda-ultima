@@ -47,7 +47,20 @@
            (formulario o pulsación larga). Un toque los mete al carrito. -->
       <div v-if="favoritosConStock.length" style="margin-bottom: 0.6rem">
         <div class="det" style="font-size: 0.72rem; color: var(--mut); margin-bottom: 0.3rem">★ Favoritos</div>
-        <div style="display: flex; gap: 0.4rem; overflow-x: auto; padding-bottom: 0.2rem">
+        <!-- R3 P11: data-sin-swipe: la fila desplaza en horizontal; el
+             swipe de cambio de sección no debe robarle el gesto.
+             La máscara desvanece el borde derecho: pista visual de que
+             hay más favoritos a la derecha (revisión final, FIX-F). -->
+        <div
+          data-sin-swipe
+          style="
+            display: flex;
+            gap: 0.4rem;
+            overflow-x: auto;
+            padding-bottom: 0.2rem;
+            mask-image: linear-gradient(to right, #000 88%, transparent 100%);
+          "
+        >
           <button
             v-for="p in favoritosConStock"
             :key="'fav-' + p.id"
@@ -93,7 +106,7 @@
       </button>
       <div v-if="focusVenta" class="drop-static">
         <div class="drop-head">
-          <span>{{ listaVenta.length }} resultado(s)</span>
+          <span>{{ listaVenta.length }} {{ plural(listaVenta.length, 'resultado') }}</span>
           <button
             @click="
               focusVenta = false;
@@ -282,13 +295,16 @@
         hoy ({{ misVentasHoy.length }})
       </h2>
       <div class="det" style="margin-bottom: 0.5rem">
-        Vendiste {{ misVentasHoy.length }} venta(s) hoy por {{ fmt(miTotalHoy) }}.
+        Vendiste {{ misVentasHoy.length }} {{ plural(misVentasHoy.length, 'venta') }} hoy por {{ fmt(miTotalHoy) }}.
       </div>
       <div v-if="misVentasHoy.length === 0" class="empty">Aún no vendiste nada hoy.</div>
       <div v-for="v in misVentasHoy" :key="v.id" class="item">
         <div class="info" style="flex: 1">
           <div class="nm">{{ fmtFH(v.fecha) }} · {{ fmt(v.total) }}</div>
-          <div class="det">{{ itemsVenta(v).length }} producto(s) · {{ etiquetaMetodoPago(v.metodoPago) }}</div>
+          <div class="det">
+            {{ itemsVenta(v).length }} {{ plural(itemsVenta(v).length, 'producto') }} ·
+            {{ etiquetaMetodoPago(v.metodoPago) }}
+          </div>
         </div>
       </div>
       <button class="btn ghost" style="margin-bottom: 0" @click="router.push({ name: 'ventas-abonos' })">
@@ -309,7 +325,8 @@
       <div style="display: flex; gap: 0.5rem; align-items: flex-start">
         <div style="flex: 1">
           <b style="color: var(--warn-txt)"
-            >⚠ {{ ventasStore.ventasEnCuarentena.length }} venta(s) sin detalle de productos</b
+            >⚠ {{ ventasStore.ventasEnCuarentena.length }}
+            {{ plural(ventasStore.ventasEnCuarentena.length, 'venta') }} sin detalle de productos</b
           >
           <div class="det">
             Datos viejos o dañados: se muestran solo con su total y siguen contando en caja y ganancia, pero sin
@@ -421,7 +438,10 @@
                   border-bottom: 1px solid rgb(0 0 0 / 10%);
                 "
               >
-                <span>{{ it.nombre }} × {{ fmtCant(it.cantidad) }}</span>
+                <span
+                  >{{ it.nombre }} × {{ fmtCant(it.cantidad)
+                  }}<span v-if="it.anulado && it.motivoAnulacion"> · Motivo: {{ it.motivoAnulacion }}</span></span
+                >
                 <div style="display: flex; gap: 0.4rem; align-items: center">
                   <span>{{ fmt(it.precio * it.cantidad) }}</span>
                   <button
@@ -525,7 +545,10 @@
                     border-bottom: 1px solid rgb(0 0 0 / 10%);
                   "
                 >
-                  <span>{{ it.nombre }} × {{ fmtCant(it.cantidad) }}</span>
+                  <span
+                    >{{ it.nombre }} × {{ fmtCant(it.cantidad)
+                    }}<span v-if="it.anulado && it.motivoAnulacion"> · Motivo: {{ it.motivoAnulacion }}</span></span
+                  >
                   <div style="display: flex; gap: 0.4rem; align-items: center">
                     <span>{{ fmt(it.precio * it.cantidad) }}</span>
                     <button
@@ -554,58 +577,68 @@
     <!-- ==================== ESCÁNER DE CÓDIGO DE BARRAS ==================== -->
     <!-- Solo si el ajuste está activado (Ajustes → Ventas e inventario).
          ZXing se carga al abrirlo (import dinámico en useEscanerCodigo):
-         con el ajuste apagado la librería no pesa en el arranque. -->
-    <div v-if="escanerAbierto" class="modal no-print">
-      <div class="modal-box" role="dialog" aria-modal="true" aria-label="Escanear código de barras">
-        <div class="modal-title"><icon name="barcode" :size="20"></icon> Escanear código</div>
-        <div
-          v-if="errorEscaner"
-          style="
-            background: rgb(220 38 38 / 10%);
-            border: 1px solid var(--bad);
-            color: var(--bad);
-            border-radius: 8px;
-            padding: 0.6rem;
-            margin: 0.5rem 0;
-            font-size: 0.78rem;
-            line-height: 1.5;
-          "
-        >
-          {{ errorEscaner }}
-        </div>
-        <template v-else>
-          <video
-            ref="videoEscaner"
-            playsinline
-            muted
-            autoplay
-            style="width: 100%; border-radius: 8px; background: #000; aspect-ratio: 16 / 9; object-fit: cover"
-          ></video>
-          <div class="det" style="text-align: center; font-size: 0.75rem; color: var(--mut); padding: 0.4rem 0">
-            Apunta la cámara al código de barras del producto (EAN-13, UPC o Code128)
-          </div>
+         con el ajuste apagado la librería no pesa en el arranque.
+         R3 P1: diálogo reka-ui (trampa de foco, Escape y retorno de
+         foco): antes era un div casero con role manual. -->
+    <DialogRoot :open="escanerAbierto" @update:open="onOpenChangeEscaner">
+      <DialogPortal>
+        <DialogOverlay class="modal no-print" />
+        <DialogContent class="modal-box">
+          <DialogTitle as="div" class="modal-title"
+            ><icon name="barcode" :size="20"></icon> Escanear código</DialogTitle
+          >
+          <DialogDescription class="sr-only"
+            >Apunta la cámara al código de barras del producto para agregarlo a la venta.</DialogDescription
+          >
           <div
-            v-if="mensajeEscaner"
+            v-if="errorEscaner"
             style="
-              background: rgb(245 158 11 / 12%);
-              border: 1px solid var(--warn);
+              background: rgb(220 38 38 / 10%);
+              border: 1px solid var(--bad);
+              color: var(--bad);
               border-radius: 8px;
               padding: 0.6rem;
               margin: 0.5rem 0;
               font-size: 0.78rem;
               line-height: 1.5;
-              color: var(--warn-d);
             "
           >
-            {{ mensajeEscaner }}
+            {{ errorEscaner }}
           </div>
-        </template>
-        <button v-if="mensajeEscaner && !errorEscaner" class="btn pri" @click="reintentarEscaner">
-          Seguir escaneando
-        </button>
-        <button class="btn ghost" style="margin-bottom: 0" @click="cerrarEscaner">Cerrar</button>
-      </div>
-    </div>
+          <template v-else>
+            <video
+              ref="videoEscaner"
+              playsinline
+              muted
+              autoplay
+              style="width: 100%; border-radius: 8px; background: #000; aspect-ratio: 16 / 9; object-fit: cover"
+            ></video>
+            <div class="det" style="text-align: center; font-size: 0.75rem; color: var(--mut); padding: 0.4rem 0">
+              Apunta la cámara al código de barras del producto (EAN-13, UPC o Code128)
+            </div>
+            <div
+              v-if="mensajeEscaner"
+              style="
+                background: rgb(245 158 11 / 12%);
+                border: 1px solid var(--warn);
+                border-radius: 8px;
+                padding: 0.6rem;
+                margin: 0.5rem 0;
+                font-size: 0.78rem;
+                line-height: 1.5;
+                color: var(--warn-d);
+              "
+            >
+              {{ mensajeEscaner }}
+            </div>
+          </template>
+          <button v-if="mensajeEscaner && !errorEscaner" class="btn pri" @click="reintentarEscaner">
+            Seguir escaneando
+          </button>
+          <button class="btn ghost" style="margin-bottom: 0" @click="cerrarEscaner">Cerrar</button>
+        </DialogContent>
+      </DialogPortal>
+    </DialogRoot>
 
     <!-- ==================== COBRO MODAL ==================== -->
     <!-- P1-C: diálogo accesible (role="dialog", aria-modal) con pie fijo:
@@ -622,7 +655,7 @@
       >
         <div class="cobro-scroll">
           <div class="modal-title"><icon name="check" :size="20"></icon> Cobrar venta</div>
-          <div class="cobro-modal">Total a Pagar: {{ fmt(cobroModal.total) }}</div>
+          <div class="cobro-modal">Total a pagar: {{ fmt(cobroModal.total) }}</div>
 
           <!-- Método de pago (P0-2+3): solo el efectivo entra a caja.
              Transferencia/tarjeta se registran sin mover la caja. El
@@ -797,7 +830,7 @@
 
         <div class="cobro-pie">
           <button class="btn ok" @click="confirmarPago" :disabled="procesandoVenta">
-            {{ procesandoVenta ? 'Procesando...' : 'Confirmar Pago' }}
+            {{ procesandoVenta ? 'Procesando...' : 'Confirmar pago' }}
           </button>
           <button class="btn ghost" style="margin-bottom: 0" @click="cerrarCobro">Cancelar</button>
         </div>
@@ -835,6 +868,8 @@ import { fechaEnPeriodoCerrado } from '../utils/periodo';
 import { contarVentasPrecioAnterior } from '../services/conflictos';
 import type { Venta } from '../types';
 import { teclaActiva } from '../utils/teclado';
+import { plural, contienePlegado, plegarAcentos } from '../utils/texto';
+import { DialogRoot, DialogPortal, DialogOverlay, DialogContent, DialogTitle, DialogDescription } from 'reka-ui';
 
 const router = useRouter();
 const configStore = useConfigStore();
@@ -907,7 +942,8 @@ const busqHist = ref('');
 // sesión (la cuarentena sigue en el store; el aviso vuelve al recargar).
 const avisoCuarentenaOculto = ref(false);
 const ventasFiltradas = computed(() => {
-  const query = (busqHist.value || '').toLowerCase().trim();
+  // R4 P1: la búsqueda del historial pliega acentos («cafe» = «Café»).
+  const query = plegarAcentos(busqHist.value).trim();
   // REN-P5: la lista ya viene ordenada por fecha (desc) del store
   // (`ventasStore.ventasOrdenadas`): el re-orden de aquí era el segundo
   // sort de la misma lista en cada evaluación. Solo se aplica la
@@ -920,9 +956,9 @@ const ventasFiltradas = computed(() => {
   if (query)
     list = list.filter(
       (v) =>
-        itemsVenta(v).some((i) => (i.nombre || '').toLowerCase().includes(query)) ||
-        fmtFH(v.fecha).toLowerCase().includes(query) ||
-        fmt(v.total).toLowerCase().includes(query) ||
+        itemsVenta(v).some((i) => contienePlegado(i.nombre || '', query)) ||
+        contienePlegado(fmtFH(v.fecha), query) ||
+        contienePlegado(fmt(v.total), query) ||
         String(v.total).includes(query)
     );
   return list;
@@ -1059,7 +1095,7 @@ function limpiarCarritoConfirmado() {
   if (nItems === 0) return;
   ui.confirmar({
     titulo: 'Limpiar carrito',
-    msg: `¿Vaciar el carrito? Se quitarán ${nItems} producto(s) por un total de ${fmt(ventasStore.totalCarrito)}.`,
+    msg: `¿Vaciar el carrito? Se quitarán ${nItems} ${plural(nItems, 'producto')} por un total de ${fmt(ventasStore.totalCarrito)}.`,
     onOk: () => {
       const copia = ventasStore.carrito.map((it) => ({ ...it }));
       ventasStore.limpiarCarrito();
@@ -1111,6 +1147,11 @@ function cerrarEscaner() {
   mensajeEscaner.value = '';
 }
 
+/** R3 P1: reka-ui cierra con Escape/click fuera -> mismo camino que Cerrar (para la cámara). */
+function onOpenChangeEscaner(open: boolean) {
+  if (!open) cerrarEscaner();
+}
+
 async function reintentarEscaner() {
   mensajeEscaner.value = '';
   await nextTick();
@@ -1150,18 +1191,38 @@ function anularProductoEnVenta(ventaId: string, itemIndex: number) {
   const item = itemsVenta(v)[itemIndex];
   if (!item) return;
   ui.pedirPin(() => {
-    ui.confirmar({
-      titulo: 'Anular producto',
-      msg: `¿Anular "${item.nombre}" (${fmtCant(item.cantidad)} × ${fmt(item.precio)}) de esta venta? Se restaura el stock y se ajusta el total.`,
-      onOk: async () => {
-        try {
-          await ventasStore.anularProductoEnVenta(ventaId, itemIndex);
-          toastMsg('Producto anulado');
-        } catch (e) {
-          toastMsg(mensajeErrorClaro(e), TOAST.BAD);
+    void (async () => {
+      // FIX-A (R1 P-NUEVO): el MOTIVO es obligatorio también al anular
+      // un ítem, igual que al anular la venta completa: se pide en una
+      // línea y se guarda en el ítem; sin motivo no se anula.
+      let motivo: string | null = null;
+      while (motivo === null) {
+        const r = await ui.preguntar({
+          titulo: 'Motivo de la anulación',
+          msg: '¿Por qué se anula este producto? El motivo queda guardado en la venta y en el reporte de anulaciones. Toca un motivo o escribe otro.',
+          placeholder: 'Ej. producto dañado',
+          opciones: [...MOTIVOS_ANULACION],
+        });
+        if (r === null) return;
+        if (r.trim()) {
+          motivo = r.trim();
+        } else {
+          toastMsg('El motivo es obligatorio para anular el producto', TOAST.BAD);
         }
-      },
-    });
+      }
+      ui.confirmar({
+        titulo: 'Anular producto',
+        msg: `¿Anular "${item.nombre}" (${fmtCant(item.cantidad)} × ${fmt(item.precio)}) de esta venta? Motivo: «${motivo}». Se restaura el stock y se ajusta el total.`,
+        onOk: async () => {
+          try {
+            await ventasStore.anularProductoEnVenta(ventaId, itemIndex, motivo);
+            toastMsg('Producto anulado');
+          } catch (e) {
+            toastMsg(mensajeErrorClaro(e), TOAST.BAD);
+          }
+        },
+      });
+    })();
   });
 }
 

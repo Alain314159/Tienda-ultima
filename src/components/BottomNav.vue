@@ -39,7 +39,17 @@
       <icon name="package" :size="22" :color="sec === 'inventario' ? 'var(--pri-txt)' : 'var(--mut)'"></icon>
       <span>Inventario</span>
     </button>
-    <button v-if="!modoEmpleado" :class="{ activo: masSeccionActiva }" @click="$emit('toggle-mas')">
+    <!-- R3 P4: el botón «Más» anuncia que abre un menú (aria-haspopup +
+         aria-expanded) y queda activo también en Clientes, Equipo,
+         «La tienda ahora mismo» y «Ventas en conflicto». -->
+    <button
+      v-if="!modoEmpleado"
+      :class="{ activo: masSeccionActiva }"
+      :aria-expanded="masActivo"
+      aria-haspopup="true"
+      aria-label="Más opciones"
+      @click="$emit('toggle-mas')"
+    >
       <icon name="menu" :size="22" :color="masSeccionActiva ? 'var(--pri-txt)' : 'var(--mut)'"></icon>
       <span>Más</span>
     </button>
@@ -61,8 +71,20 @@ const props = defineProps({
 
 /** E14 (LOTE UX-1): "Más" queda marcado también cuando la sección activa
  *  es una de las que viven en el menú Más (Caja, Resúmenes, Turnos y
- *  empleados, Fiados), no solo mientras el sheet está abierto. */
-const SECCIONES_MAS = ['caja', 'resumenes', 'turnos-empleados', 'fiados'];
+ *  empleados, Fiados), no solo mientras el sheet está abierto.
+ *  R3 P4: Clientes y Equipo también viven en el sheet (antes no se
+ *  marcaba activo al estar en ellas); igual «La tienda ahora mismo»
+ *  y «Ventas en conflicto», que entraron al sheet en la revisión final. */
+const SECCIONES_MAS = [
+  'caja',
+  'resumenes',
+  'turnos-empleados',
+  'fiados',
+  'clientes',
+  'equipo',
+  'tienda-ahora',
+  'ventas-conflicto',
+];
 const masSeccionActiva = computed(() => props.masActivo || SECCIONES_MAS.includes(props.sec));
 
 defineEmits(['ir', 'toggle-mas']);
