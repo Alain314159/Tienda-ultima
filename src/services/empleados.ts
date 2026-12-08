@@ -385,6 +385,27 @@ export function revocarEmpleado(empleado: Empleado, ahora: Date = new Date()): E
 }
 
 /**
+ * Bloqueo temporal remoto (Lote A10, diseño §7.3): el jefe bloquea el
+ * terminal de un empleado activo. El teléfono deja de vender hasta que
+ * el jefe lo desbloquee; no se borra nada ni se revoca la cuenta. La
+ * fila viaja por la red como cualquier cambio. Un empleado revocado no
+ * se bloquea (ya no vende): se devuelve tal cual.
+ */
+export function bloquearEmpleado(empleado: Empleado, ahora: Date = new Date()): Empleado {
+  if (!empleado.activo || empleado.bloqueado) return empleado;
+  return { ...empleado, bloqueado: true, bloqueadoEn: ahora.toISOString() };
+}
+
+/**
+ * Quita el bloqueo temporal remoto (Lote A10): el terminal vuelve a
+ * vender. No toca nada más; la fecha de bloqueo queda a null.
+ */
+export function desbloquearEmpleado(empleado: Empleado): Empleado {
+  if (!empleado.bloqueado) return empleado;
+  return { ...empleado, bloqueado: false, bloqueadoEn: null };
+}
+
+/**
  * Cambiar el PIN de un empleado es revocarlo y volverlo a crear (diseño
  * §2.1): el PIN viejo deja de funcionar en la siguiente sincronización.
  * Devuelve las dos filas para guardarlas en UNA transacción: la vieja

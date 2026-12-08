@@ -1,10 +1,44 @@
 <template>
   <section v-if="sec === 'ventas'" class="fade-up">
     <h1 class="view-title">Ventas</h1>
+    <!-- Lote A10: acceso revocado — el teléfono se bloquea solo al recibir
+         la revocación y borra los datos del negocio. -->
+    <div v-if="empleadoStore.revocado" class="card" role="alert" style="border-left: 4px solid var(--bad-d)">
+      <h2 class="card-title">Tu acceso fue revocado</h2>
+      <p class="muted" style="font-size: 0.85rem">
+        El jefe te quitó el acceso a la tienda. Este teléfono ya no tiene los datos del negocio: se borraron al recibir
+        la revocación. Si crees que es un error, habla con el jefe: tiene que crearte de nuevo.
+      </p>
+    </div>
+    <!-- Lote A10: terminal bloqueado por el jefe — temporal, no borra nada. -->
+    <div
+      v-else-if="empleadoStore.bloqueado && empleadoStore.haySesionEmpleado"
+      class="card"
+      role="alert"
+      style="border-left: 4px solid var(--warn)"
+    >
+      <h2 class="card-title">Terminal bloqueado por el jefe</h2>
+      <p class="muted" style="font-size: 0.85rem">
+        No puedes vender ni cobrar abonos hasta que el jefe te desbloquee. No se borró nada: al desbloquearlo sigues
+        como estabas.
+      </p>
+    </div>
+    <!-- Lote A10: avisos del jefe — tarjeta hasta marcarlos como leídos. -->
+    <template v-if="empleadoStore.haySesionEmpleado && !empleadoStore.bloqueado && !empleadoStore.revocado">
+      <div v-for="a in avisosSinLeer" :key="a.id" class="card" style="border-left: 4px solid var(--pri)">
+        <div style="display: flex; gap: 0.5rem; align-items: flex-start">
+          <div style="flex: 1">
+            <b>Aviso del jefe</b>
+            <div style="margin-top: 0.2rem">{{ a.texto }}</div>
+          </div>
+          <button class="btn pri btn-inline" @click="marcarAvisoLeido(a.id)">Entendido</button>
+        </div>
+      </div>
+    </template>
     <!-- TURNO (modo empleado + cuadre por turno activo): el empleado abre y
          cierra su turno desde aquí; en modo dueño el turno vive en Reportes. -->
     <PanelTurno v-if="cfg.modoEmpleado && cfg.turnosActivos" compact />
-    <div class="card">
+    <div v-if="!empleadoStore.bloqueado && !empleadoStore.revocado" class="card">
       <h2 class="card-title">
         <icon name="cart" :size="18" :color="sec === 'ventas' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Nueva venta
       </h2>
@@ -242,7 +276,7 @@
          sin totales de la tienda y sin anular. Desde aquí cobra abonos
          (sub-ruta `ventas/abonos`, D6). En modo legado no hay identidad
          y no se muestra nada (como antes, sin historial). -->
-    <div v-if="empleadoStore.haySesionEmpleado" class="card">
+    <div v-if="empleadoStore.haySesionEmpleado && !empleadoStore.bloqueado && !empleadoStore.revocado" class="card">
       <h2 class="card-title">
         <icon name="list" :size="18" :color="sec === 'ventas' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Mis ventas de
         hoy ({{ misVentasHoy.length }})
@@ -784,6 +818,7 @@ import { useVentasStore, MOTIVOS_ANULACION } from '../stores/useVentasStore';
 import { useProductosStore } from '../stores/useProductosStore';
 import { useConfigStore } from '../stores/useConfigStore';
 import { useEmpleadoStore } from '../stores/useEmpleadoStore';
+import { useAvisosStore } from '../stores/useAvisosStore';
 import { esModoEmpleadoActivo } from '../services/modoEmpleado';
 import { useUIStore } from '../stores/useUIStore';
 import { useCobro } from '../composables/useCobro';
@@ -807,6 +842,7 @@ const ui = useUIStore();
 const ventasStore = useVentasStore();
 const productosStore = useProductosStore();
 const clientesStore = useClientesStore();
+const avisosStore = useAvisosStore();
 
 const { carrito, listaVenta } = storeToRefs(ventasStore);
 // C-P6 (lote r15): la búsqueda y la expansión viven en useUIStore
@@ -824,6 +860,8 @@ onMounted(() => {
     ventasStore.asegurarVentas(),
     productosStore.asegurarProductos(),
     clientesStore.asegurarClientes(),
+    // Lote A10: los avisos del jefe para este empleado.
+    avisosStore.cargaAvisos.asegurar(),
   ]);
 });
 const cfg = configStore.cfg;
@@ -843,6 +881,25 @@ const misVentasHoy = computed(() => {
 });
 /** Total de MIS ventas de hoy (no de la tienda): lo único que el empleado ve sumado. */
 const miTotalHoy = computed(() => m(misVentasHoy.value.reduce((s, v) => s + n(v.total), 0)));
+
+/**
+ * Avisos del jefe sin leer para el empleado activo (Lote A10): la
+ * tarjeta en Ventas hasta marcarlos como leídos.
+ */
+const avisosSinLeer = computed(() => {
+  const e = empleadoStore.empleadoActivo;
+  if (!empleadoStore.haySesionEmpleado || !e) return [];
+  return avisosStore.avisosSinLeerDe(e.id);
+});
+
+/** Marca un aviso como leído (acuse para el jefe: lo ve como «visto»). */
+async function marcarAvisoLeido(avisoId: string): Promise<void> {
+  try {
+    await avisosStore.marcarLeido(avisoId);
+  } catch (e) {
+    toastMsg(e instanceof Error ? e.message : 'No se pudo marcar el aviso como leído', TOAST.WARN);
+  }
+}
 
 // ===== BÚSQUEDA DEL HISTORIAL (local a la vista) =====
 const busqHist = ref('');

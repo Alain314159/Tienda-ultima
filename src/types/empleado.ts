@@ -105,6 +105,16 @@ export interface Empleado {
    * sin caducidad registrada (empleado creado antes de este campo).
    */
   caducidadCredencial?: string | null;
+  /**
+   * Bloqueo temporal remoto (Lote A10, diseño §7.3): el jefe lo pone
+   * desde Equipo y el terminal deja de vender hasta que el jefe lo
+   * quita. No borra nada ni revoca: solo bloquea la venta. La fila
+   * viaja por la red como cualquier cambio y el teléfono obedece al
+   * recibirla. Ausente/false = no bloqueado.
+   */
+  bloqueado?: boolean;
+  /** Fecha ISO en la que el jefe bloqueó el terminal; null si nunca. */
+  bloqueadoEn?: string | null;
 }
 
 /**
@@ -209,6 +219,16 @@ export function credencialCaducada(empleado: Empleado, ahoraMs: number = Date.no
  */
 export function esEmpleadoActivo(empleado: Empleado, ahoraMs: number = Date.now()): boolean {
   return empleado.activo && !credencialCaducada(empleado, ahoraMs);
+}
+
+/**
+ * ¿El terminal de este empleado está bloqueado por el jefe? (Lote A10,
+ * diseño §7.3). Distinto de revocado: el bloqueo es temporal, no borra
+ * nada y el jefe lo quita desde Equipo. Un empleado bloqueado sigue con
+ * sesión, solo no puede vender ni cobrar abonos.
+ */
+export function empleadoBloqueado(empleado: Empleado | null | undefined): boolean {
+  return empleado?.bloqueado === true;
 }
 
 /** ¿Es el teléfono del jefe? */

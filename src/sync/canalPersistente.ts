@@ -20,9 +20,12 @@
  *   compactación la siguen haciendo las sesiones puntuales y la nube.
  *
  * Protocolo (JSON por el canal, en los dos sentidos — SYNC MUTUO):
- * - `latido` {dispositivo, nombre, rol, hora, empleadoId?}: presencia.
+ * - `latido` {dispositivo, nombre, rol, hora, empleadoId?, pendientes?}: presencia.
  *   Cada lado lo emite cada `latidoMs` y responde al primer latido del
  *   otro con uno propio, para que la presencia sea simétrica y rápida.
+ *   `pendientes` (Lote A10) es el número de ventas sin sincronizar que
+ *   anuncia el emisor: el jefe lo usa en el cierre de día
+ *   («Falta Luis: 3 ventas sin sincronizar»).
  * - `pedir` {desde}: «envíame lo posterior a este cursor» (el cursor
  *   guardado en `syncMeta` con `cursorDe(peer)`, el mismo de enlace.ts).
  * - `delta` {de, filas, hasta}: filas de `cambios` (o vacías si no hay
@@ -71,6 +74,12 @@ export interface Latido {
   hora: number;
   /** Id del empleado (solo lo lleva el latido del empleado). */
   empleadoId?: string;
+  /**
+   * Ventas sin sincronizar del emisor (Lote A10, cierre de día):
+   * el jefe lo usa para saber si al empleado le falta algo por
+   * mandar. Ausente = sin dato (el otro lado no lo anuncia).
+   */
+  pendientes?: number;
 }
 
 /** Emparejamiento recordado: con qué jefe/empleado reabrir el canal. */
@@ -135,6 +144,12 @@ export interface OpcionesCanalPersistente {
   rol: RolCanal;
   /** Id del empleado (solo el lado empleado). */
   empleadoId?: string;
+  /**
+   * Ventas sin sincronizar que anuncia este lado en cada latido
+   * (Lote A10, cierre de día). Sin proveedor, el latido no lleva
+   * `pendientes`. Puede ser asíncrono (una lectura de Dexie).
+   */
+  pendientesActuales?: () => Promise<number> | number;
   /**
    * Abre un canal NUEVO en cada intento (un RTCPeerConnection cerrado no
    * se reutiliza: cada intento crea su oferta/respuesta). En la app es
@@ -218,7 +233,15 @@ export function olvidarEmparejamiento(almacen: Almacen | null | undefined, remot
 }
 
 type MensajeCanal =
-  | { t: 'latido'; dispositivo: string; nombre: string; rol: RolCanal; hora: number; empleadoId?: string }
+  | {
+      t: 'latido';
+      dispositivo: string;
+      nombre: string;
+      rol: RolCanal;
+      hora: number;
+      empleadoId?: string;
+      pendientes?: number;
+    }
   | { t: 'pedir'; desde: number }
   | { t: 'delta'; de: string; filas: FilaRemota[]; hasta: number }
   | { t: 'delta-ack'; hasta: number };
@@ -344,6 +367,18 @@ export class CanalPersistente {
     return true;
   }
 
+  /**
+   * Pide al otro teléfono lo que me falta desde mi cursor guardado
+   * (Lote A10, cierre de día: el jefe pide a cada empleado sus
+   * cambios pendientes). El otro responde con un `delta`. No hace nada
+   * si no hay canal o no se conoce al otro lado.
+   */
+  async pedirCambios(): Promise<void> {
+    if (this.estado !== 'conectado' || !this.canal || !this.remoto) return;
+    const desde = await this.cursorPara(this.remoto.dispositivo);
+    this.enviar({ t: 'pedir', desde });
+  }
+
   private abrirAnuncio(): void {
     if (this.opciones.anuncio !== undefined) {
       this.anuncio = this.opciones.anuncio;
@@ -405,10 +440,10 @@ export class CanalPersistente {
       if (gen !== this.generacion) return;
       this.intentos = 0;
       this.avisarEstado('conectado');
-      this.enviarLatido();
+      void this.enviarLatido();
       this.observarCambios();
       clearInterval(this.intervaloLatido);
-      this.intervaloLatido = setInterval(() => this.enviarLatido(), this.opciones.latidoMs ?? LATIDO_MS);
+      this.intervaloLatido = setInterval(() => void this.enviarLatido(), this.opciones.latidoMs ?? LATIDO_MS);
       clearInterval(this.intervaloVigilancia);
       // La vigilancia corre al menos dos veces por ventana de presencia:
       // con presencia corta (pruebas) no puede esperar 5 s a detectar la caída.
@@ -459,8 +494,18 @@ export class CanalPersistente {
     }
   }
 
-  private enviarLatido(): void {
+  private async enviarLatido(): Promise<void> {
     if (this.estado !== 'conectado' || !this.canal) return;
+    // El conteo puede ser asíncrono (lectura de Dexie); si falla, el
+    // latido sale sin `pendientes` (sin dato, no con un cero falso).
+    let pendientes: number | undefined;
+    if (this.opciones.pendientesActuales) {
+      try {
+        pendientes = await this.opciones.pendientesActuales();
+      } catch {
+        pendientes = undefined;
+      }
+    }
     const latido: MensajeCanal = {
       t: 'latido',
       dispositivo: this.opciones.ctx.seg.idDispositivo,
@@ -468,6 +513,7 @@ export class CanalPersistente {
       rol: this.opciones.rol,
       hora: this.ahora(),
       ...(this.opciones.empleadoId ? { empleadoId: this.opciones.empleadoId } : {}),
+      ...(pendientes !== undefined ? { pendientes } : {}),
     };
     this.enviar(latido);
     // El jefe anuncia su presencia en la red en cada latido (pieza 4).
@@ -498,13 +544,14 @@ export class CanalPersistente {
           rol: m.rol,
           hora: m.hora,
           empleadoId: m.empleadoId,
+          pendientes: m.pendientes,
         };
         this.ultimoLatidoMs = this.ahora();
         this.opciones.alLatido?.(this.remoto);
         if (primero) {
           // Presencia simétrica y rápida: respondo con mi latido y le
           // pido lo que me falta desde mi cursor guardado.
-          this.enviarLatido();
+          void this.enviarLatido();
           const desde = await this.cursorPara(m.dispositivo);
           this.enviar({ t: 'pedir', desde });
         }

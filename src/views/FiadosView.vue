@@ -1,231 +1,259 @@
 <template>
   <section v-if="sec === 'fiados'" class="fade-up">
     <h1 class="view-title">{{ esVarianteEmpleado ? 'Cobrar abonos' : 'Fiados' }}</h1>
-    <!-- Lote A6 (D6): en la variante empleado (sub-ruta `ventas/abonos`)
+    <!-- Lote A10: en la variante empleado, un terminal bloqueado o
+         revocado no cobra abonos: se muestra la pantalla y nada más. -->
+    <div
+      v-if="esVarianteEmpleado && empleadoStore.revocado"
+      class="card"
+      role="alert"
+      style="border-left: 4px solid var(--bad-d)"
+    >
+      <h2 class="card-title">Tu acceso fue revocado</h2>
+      <p class="muted" style="font-size: 0.85rem">
+        El jefe te quitó el acceso a la tienda. Este teléfono ya no tiene los datos del negocio: se borraron al recibir
+        la revocación. Si crees que es un error, habla con el jefe: tiene que crearte de nuevo.
+      </p>
+    </div>
+    <div
+      v-else-if="esVarianteEmpleado && empleadoStore.bloqueado"
+      class="card"
+      role="alert"
+      style="border-left: 4px solid var(--warn)"
+    >
+      <h2 class="card-title">Terminal bloqueado por el jefe</h2>
+      <p class="muted" style="font-size: 0.85rem">
+        No puedes vender ni cobrar abonos hasta que el jefe te desbloquee. No se borró nada: al desbloquearlo sigues
+        como estabas.
+      </p>
+    </div>
+    <template v-if="!empleadoSinAcceso">
+      <!-- Lote A6 (D6): en la variante empleado (sub-ruta `ventas/abonos`)
          NO se muestran totales de la tienda ni el enlace al directorio:
          solo cobrar abonos. -->
-    <div v-if="!esVarianteEmpleado" class="balance">
-      <div class="lbl"><icon name="credit-card" :size="14" color="#fff"></icon> Total por cobrar</div>
-      <div class="val">{{ fmt(fiadosStore.totalPorCobrar) }}</div>
-      <div class="sub">
-        <!-- P17 (LOTE UX-1): "X pendientes (Y vencidos)": los vencidos SON
+      <div v-if="!esVarianteEmpleado" class="balance">
+        <div class="lbl"><icon name="credit-card" :size="14" color="#fff"></icon> Total por cobrar</div>
+        <div class="val">{{ fmt(fiadosStore.totalPorCobrar) }}</div>
+        <div class="sub">
+          <!-- P17 (LOTE UX-1): "X pendientes (Y vencidos)": los vencidos SON
              parte de los pendientes (fiadosVencidos ⊆ fiadosPendientes), así
              que el encabezado los desglosa en vez de contarlos aparte. -->
-        {{ fiadosStore.fiadosPendientes.length }} pendiente(s) ({{ fiadosStore.fiadosVencidos.length }} vencido(s))
-        <span v-if="fiadosStore.fiadosVencidos.length"> · vencido por {{ fmt(fiadosStore.totalVencido) }}</span>
-        · {{ fiadosStore.fiadosPagados.length }} pagado(s)
-      </div>
-      <router-link class="link-btn" :to="{ name: 'clientes' }" style="margin-top: 0.5rem; display: inline-block">
-        Ver directorio de clientes →
-      </router-link>
-    </div>
-
-    <div class="card">
-      <h2 class="card-title">
-        <icon name="search" :size="18" :color="sec === 'fiados' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Buscar fiado
-      </h2>
-      <div class="search">
-        <label class="sr-only" for="busq-fiado">Buscar fiado por cliente</label>
-        <input
-          id="busq-fiado"
-          v-model="busq"
-          type="text"
-          placeholder="Buscar por cliente..."
-          autocorrect="on"
-          autocapitalize="words"
-        />
-      </div>
-    </div>
-
-    <!-- VENCIDOS -->
-    <div v-if="vencidosFiltrados.length" class="card">
-      <h2 class="card-title">
-        <icon name="alert" :size="18" color="var(--bad-d)"></icon> Vencidos ({{ vencidosFiltrados.length }})
-      </h2>
-      <div v-for="f in vencidosFiltrados" :key="f.id" class="item" :id="'ref-' + f.id">
-        <div class="info" style="flex: 1">
-          <div class="nm">
-            <router-link
-              v-if="f.clienteId"
-              :to="{ name: 'clientes-detalle', params: { id: f.clienteId } }"
-              style="color: inherit"
-              >{{ f.cliente }}</router-link
-            >
-            <span v-else>{{ f.cliente }}</span>
-          </div>
-          <div class="det">
-            Venta {{ fmtFH(f.fechaVenta) }} · Total {{ fmt(f.total) }} · Abonado {{ fmt(f.abonado) }} ·
-            <b class="neg">Debe {{ fmt(saldoPendienteDe(f)) }}</b>
-          </div>
-          <div class="det">
-            Venció el {{ fmtFechaCorta(f.fechaVencimiento) }}
-            <span v-if="f.ventaId"> · Venta fiada</span>
-          </div>
-          <div v-if="f.abonos.length" class="det">
-            Último abono: {{ fmtFH(f.abonos[f.abonos.length - 1].fecha) }} ·
-            {{ fmt(f.abonos[f.abonos.length - 1].monto) }}
-            <button class="link-btn" @click="verReciboUltimoAbono(f)">Recibo</button>
-          </div>
+          {{ fiadosStore.fiadosPendientes.length }} pendiente(s) ({{ fiadosStore.fiadosVencidos.length }} vencido(s))
+          <span v-if="fiadosStore.fiadosVencidos.length"> · vencido por {{ fmt(fiadosStore.totalVencido) }}</span>
+          · {{ fiadosStore.fiadosPagados.length }} pagado(s)
         </div>
-        <div style="display: flex; flex-direction: column; gap: 0.4rem">
-          <button class="link-btn" @click="abrirAbono(f)">Abonar</button>
-          <button class="link-btn" @click="saldar(f)">Saldar</button>
-          <!-- Lote A6: el recordatorio por WhatsApp es del jefe: en la
-               variante empleado no se ofrece. -->
-          <button
-            v-if="!esVarianteEmpleado"
-            class="link-btn"
-            :disabled="!telefonoDe(f)"
-            :title="telefonoDe(f) ? 'Recordar por WhatsApp' : 'Añade el teléfono en la ficha del cliente'"
-            @click="recordarPorWhatsApp(f)"
-          >
-            Recordar por WhatsApp
-          </button>
-        </div>
+        <router-link class="link-btn" :to="{ name: 'clientes' }" style="margin-top: 0.5rem; display: inline-block">
+          Ver directorio de clientes →
+        </router-link>
       </div>
-    </div>
 
-    <!-- PENDIENTES -->
-    <div class="card">
-      <h2 class="card-title">
-        <icon name="list" :size="18" :color="sec === 'fiados' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Pendientes ({{
-          pendientesFiltrados.length
-        }})
-      </h2>
-      <div v-if="pendientesFiltrados.length === 0" class="empty">
-        Sin fiados pendientes. Los fiados se crean al cobrar una venta como fiado.
-      </div>
-      <div v-for="f in pendientesFiltrados" :key="f.id" class="item" :id="'ref-' + f.id">
-        <div class="info" style="flex: 1">
-          <div class="nm">
-            <router-link
-              v-if="f.clienteId"
-              :to="{ name: 'clientes-detalle', params: { id: f.clienteId } }"
-              style="color: inherit"
-              >{{ f.cliente }}</router-link
-            >
-            <span v-else>{{ f.cliente }}</span>
-          </div>
-          <div class="det">
-            Venta {{ fmtFH(f.fechaVenta) }} · Total {{ fmt(f.total) }} · Abonado {{ fmt(f.abonado) }} ·
-            <b style="color: var(--pri-txt)">Debe {{ fmt(saldoPendienteDe(f)) }}</b>
-          </div>
-          <div v-if="f.fechaVencimiento" class="det">
-            Vence el {{ fmtFechaCorta(f.fechaVencimiento) }}
-            <b v-if="esFiadoVencido(f)" class="neg"> · VENCIDO</b>
-          </div>
-          <div v-if="f.abonos.length" class="det">
-            Último abono: {{ fmtFH(f.abonos[f.abonos.length - 1].fecha) }} ·
-            {{ fmt(f.abonos[f.abonos.length - 1].monto) }}
-            <button class="link-btn" @click="verReciboUltimoAbono(f)">Recibo</button>
-          </div>
-        </div>
-        <div style="display: flex; flex-direction: column; gap: 0.4rem">
-          <button class="link-btn" @click="abrirAbono(f)">Abonar</button>
-          <button class="link-btn" @click="saldar(f)">Saldar</button>
-          <!-- Lote A6: el recordatorio por WhatsApp es del jefe: en la
-               variante empleado no se ofrece. -->
-          <button
-            v-if="!esVarianteEmpleado"
-            class="link-btn"
-            :disabled="!telefonoDe(f)"
-            :title="telefonoDe(f) ? 'Recordar por WhatsApp' : 'Añade el teléfono en la ficha del cliente'"
-            @click="recordarPorWhatsApp(f)"
-          >
-            Recordar por WhatsApp
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <!-- PAGADOS (historial): solo el jefe. En la variante empleado no
-         hay historial de pagados (ni totales). -->
-    <div v-if="pagadosFiltrados.length && !esVarianteEmpleado" class="card">
-      <h2 class="card-title">
-        <icon name="check" :size="18" :color="sec === 'fiados' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Pagados ({{
-          pagadosFiltrados.length
-        }})
-      </h2>
-      <div v-for="f in pagadosMostrados" :key="f.id" class="item" :id="'ref-' + f.id">
-        <div class="info" style="flex: 1">
-          <div class="nm">
-            <router-link
-              v-if="f.clienteId"
-              :to="{ name: 'clientes-detalle', params: { id: f.clienteId } }"
-              style="color: inherit"
-              >{{ f.cliente }}</router-link
-            >
-            <span v-else>{{ f.cliente }}</span>
-          </div>
-          <div class="det">
-            Venta {{ fmtFH(f.fechaVenta) }} · Total {{ fmt(f.total) }} ·
-            <span class="pos">Pagado</span>
-          </div>
-          <div v-if="f.abonos.length" class="det">
-            {{ f.abonos.length }} abono(s) · Último {{ fmtFH(f.abonos[f.abonos.length - 1].fecha) }}
-            <button class="link-btn" @click="verReciboUltimoAbono(f)">Recibo</button>
-          </div>
-        </div>
-        <span class="badge ok">PAGADO</span>
-      </div>
-      <div v-if="pagadosHayMas" class="hist-mas">
-        <button class="link-btn" @click="pagPagados.mostrarMas()">
-          {{ pagPagados.etiquetaMostrarMas(pagadosRestantes) }}
-        </button>
-      </div>
-    </div>
-
-    <!-- ==================== ABONO MODAL ==================== -->
-    <div v-if="abonoModal.abierto" class="modal no-print">
-      <div class="modal-box" role="dialog" aria-modal="true" aria-label="Registrar abono">
-        <div class="modal-title"><icon name="dollar" :size="20"></icon> Abonar fiado</div>
-        <p class="texto-09" style="color: var(--mut)">
-          {{ abonoModal.fiados?.cliente }} — debe
-          <b style="color: var(--pri-txt)">{{ abonoModal.fiados ? fmt(saldoPendienteDe(abonoModal.fiados)) : '' }}</b>
-          de {{ abonoModal.fiados ? fmt(abonoModal.fiados.total) : '' }}
-        </p>
-        <div style="margin-bottom: 0.5rem">
-          <label
-            for="abono-monto"
-            style="font-size: 0.75rem; color: var(--mut); font-weight: 700; display: block; margin-bottom: 0.25rem"
-            >Monto del abono</label
-          >
+      <div class="card">
+        <h2 class="card-title">
+          <icon name="search" :size="18" :color="sec === 'fiados' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Buscar
+          fiado
+        </h2>
+        <div class="search">
+          <label class="sr-only" for="busq-fiado">Buscar fiado por cliente</label>
           <input
-            id="abono-monto"
-            v-model="abonoModal.monto"
+            id="busq-fiado"
+            v-model="busq"
             type="text"
-            inputmode="decimal"
-            placeholder="Monto (≤ saldo pendiente)"
-            autocomplete="off"
-            style="width: 100%"
-          />
-        </div>
-        <div style="margin-bottom: 0.5rem">
-          <label
-            for="abono-nota"
-            style="font-size: 0.75rem; color: var(--mut); font-weight: 700; display: block; margin-bottom: 0.25rem"
-            >Nota (opcional)</label
-          >
-          <input
-            id="abono-nota"
-            v-model="abonoModal.nota"
-            type="text"
-            maxlength="120"
-            placeholder="Nota (opcional)"
+            placeholder="Buscar por cliente..."
             autocorrect="on"
-            autocapitalize="sentences"
-            style="width: 100%"
+            autocapitalize="words"
           />
         </div>
-        <p class="texto-08" style="color: var(--mut)">
-          El abono entra a caja como ingreso. Si abonas el saldo completo, el fiado queda pagado.
-        </p>
-        <button class="btn ok" @click="confirmarAbono" :disabled="guardandoAbono">
-          {{ guardandoAbono ? 'Guardando…' : 'Registrar abono' }}
-        </button>
-        <button class="btn ghost" style="margin-bottom: 0" @click="cerrarAbono">Cancelar</button>
       </div>
-    </div>
+
+      <!-- VENCIDOS -->
+      <div v-if="vencidosFiltrados.length" class="card">
+        <h2 class="card-title">
+          <icon name="alert" :size="18" color="var(--bad-d)"></icon> Vencidos ({{ vencidosFiltrados.length }})
+        </h2>
+        <div v-for="f in vencidosFiltrados" :key="f.id" class="item" :id="'ref-' + f.id">
+          <div class="info" style="flex: 1">
+            <div class="nm">
+              <router-link
+                v-if="f.clienteId"
+                :to="{ name: 'clientes-detalle', params: { id: f.clienteId } }"
+                style="color: inherit"
+                >{{ f.cliente }}</router-link
+              >
+              <span v-else>{{ f.cliente }}</span>
+            </div>
+            <div class="det">
+              Venta {{ fmtFH(f.fechaVenta) }} · Total {{ fmt(f.total) }} · Abonado {{ fmt(f.abonado) }} ·
+              <b class="neg">Debe {{ fmt(saldoPendienteDe(f)) }}</b>
+            </div>
+            <div class="det">
+              Venció el {{ fmtFechaCorta(f.fechaVencimiento) }}
+              <span v-if="f.ventaId"> · Venta fiada</span>
+            </div>
+            <div v-if="f.abonos.length" class="det">
+              Último abono: {{ fmtFH(f.abonos[f.abonos.length - 1].fecha) }} ·
+              {{ fmt(f.abonos[f.abonos.length - 1].monto) }}
+              <button class="link-btn" @click="verReciboUltimoAbono(f)">Recibo</button>
+            </div>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 0.4rem">
+            <button class="link-btn" @click="abrirAbono(f)">Abonar</button>
+            <button class="link-btn" @click="saldar(f)">Saldar</button>
+            <!-- Lote A6: el recordatorio por WhatsApp es del jefe: en la
+               variante empleado no se ofrece. -->
+            <button
+              v-if="!esVarianteEmpleado"
+              class="link-btn"
+              :disabled="!telefonoDe(f)"
+              :title="telefonoDe(f) ? 'Recordar por WhatsApp' : 'Añade el teléfono en la ficha del cliente'"
+              @click="recordarPorWhatsApp(f)"
+            >
+              Recordar por WhatsApp
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- PENDIENTES -->
+      <div class="card">
+        <h2 class="card-title">
+          <icon name="list" :size="18" :color="sec === 'fiados' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Pendientes
+          ({{ pendientesFiltrados.length }})
+        </h2>
+        <div v-if="pendientesFiltrados.length === 0" class="empty">
+          Sin fiados pendientes. Los fiados se crean al cobrar una venta como fiado.
+        </div>
+        <div v-for="f in pendientesFiltrados" :key="f.id" class="item" :id="'ref-' + f.id">
+          <div class="info" style="flex: 1">
+            <div class="nm">
+              <router-link
+                v-if="f.clienteId"
+                :to="{ name: 'clientes-detalle', params: { id: f.clienteId } }"
+                style="color: inherit"
+                >{{ f.cliente }}</router-link
+              >
+              <span v-else>{{ f.cliente }}</span>
+            </div>
+            <div class="det">
+              Venta {{ fmtFH(f.fechaVenta) }} · Total {{ fmt(f.total) }} · Abonado {{ fmt(f.abonado) }} ·
+              <b style="color: var(--pri-txt)">Debe {{ fmt(saldoPendienteDe(f)) }}</b>
+            </div>
+            <div v-if="f.fechaVencimiento" class="det">
+              Vence el {{ fmtFechaCorta(f.fechaVencimiento) }}
+              <b v-if="esFiadoVencido(f)" class="neg"> · VENCIDO</b>
+            </div>
+            <div v-if="f.abonos.length" class="det">
+              Último abono: {{ fmtFH(f.abonos[f.abonos.length - 1].fecha) }} ·
+              {{ fmt(f.abonos[f.abonos.length - 1].monto) }}
+              <button class="link-btn" @click="verReciboUltimoAbono(f)">Recibo</button>
+            </div>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 0.4rem">
+            <button class="link-btn" @click="abrirAbono(f)">Abonar</button>
+            <button class="link-btn" @click="saldar(f)">Saldar</button>
+            <!-- Lote A6: el recordatorio por WhatsApp es del jefe: en la
+               variante empleado no se ofrece. -->
+            <button
+              v-if="!esVarianteEmpleado"
+              class="link-btn"
+              :disabled="!telefonoDe(f)"
+              :title="telefonoDe(f) ? 'Recordar por WhatsApp' : 'Añade el teléfono en la ficha del cliente'"
+              @click="recordarPorWhatsApp(f)"
+            >
+              Recordar por WhatsApp
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- PAGADOS (historial): solo el jefe. En la variante empleado no
+         hay historial de pagados (ni totales). -->
+      <div v-if="pagadosFiltrados.length && !esVarianteEmpleado" class="card">
+        <h2 class="card-title">
+          <icon name="check" :size="18" :color="sec === 'fiados' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Pagados ({{
+            pagadosFiltrados.length
+          }})
+        </h2>
+        <div v-for="f in pagadosMostrados" :key="f.id" class="item" :id="'ref-' + f.id">
+          <div class="info" style="flex: 1">
+            <div class="nm">
+              <router-link
+                v-if="f.clienteId"
+                :to="{ name: 'clientes-detalle', params: { id: f.clienteId } }"
+                style="color: inherit"
+                >{{ f.cliente }}</router-link
+              >
+              <span v-else>{{ f.cliente }}</span>
+            </div>
+            <div class="det">
+              Venta {{ fmtFH(f.fechaVenta) }} · Total {{ fmt(f.total) }} ·
+              <span class="pos">Pagado</span>
+            </div>
+            <div v-if="f.abonos.length" class="det">
+              {{ f.abonos.length }} abono(s) · Último {{ fmtFH(f.abonos[f.abonos.length - 1].fecha) }}
+              <button class="link-btn" @click="verReciboUltimoAbono(f)">Recibo</button>
+            </div>
+          </div>
+          <span class="badge ok">PAGADO</span>
+        </div>
+        <div v-if="pagadosHayMas" class="hist-mas">
+          <button class="link-btn" @click="pagPagados.mostrarMas()">
+            {{ pagPagados.etiquetaMostrarMas(pagadosRestantes) }}
+          </button>
+        </div>
+      </div>
+
+      <!-- ==================== ABONO MODAL ==================== -->
+      <div v-if="abonoModal.abierto" class="modal no-print">
+        <div class="modal-box" role="dialog" aria-modal="true" aria-label="Registrar abono">
+          <div class="modal-title"><icon name="dollar" :size="20"></icon> Abonar fiado</div>
+          <p class="texto-09" style="color: var(--mut)">
+            {{ abonoModal.fiados?.cliente }} — debe
+            <b style="color: var(--pri-txt)">{{ abonoModal.fiados ? fmt(saldoPendienteDe(abonoModal.fiados)) : '' }}</b>
+            de {{ abonoModal.fiados ? fmt(abonoModal.fiados.total) : '' }}
+          </p>
+          <div style="margin-bottom: 0.5rem">
+            <label
+              for="abono-monto"
+              style="font-size: 0.75rem; color: var(--mut); font-weight: 700; display: block; margin-bottom: 0.25rem"
+              >Monto del abono</label
+            >
+            <input
+              id="abono-monto"
+              v-model="abonoModal.monto"
+              type="text"
+              inputmode="decimal"
+              placeholder="Monto (≤ saldo pendiente)"
+              autocomplete="off"
+              style="width: 100%"
+            />
+          </div>
+          <div style="margin-bottom: 0.5rem">
+            <label
+              for="abono-nota"
+              style="font-size: 0.75rem; color: var(--mut); font-weight: 700; display: block; margin-bottom: 0.25rem"
+              >Nota (opcional)</label
+            >
+            <input
+              id="abono-nota"
+              v-model="abonoModal.nota"
+              type="text"
+              maxlength="120"
+              placeholder="Nota (opcional)"
+              autocorrect="on"
+              autocapitalize="sentences"
+              style="width: 100%"
+            />
+          </div>
+          <p class="texto-08" style="color: var(--mut)">
+            El abono entra a caja como ingreso. Si abonas el saldo completo, el fiado queda pagado.
+          </p>
+          <button class="btn ok" @click="confirmarAbono" :disabled="guardandoAbono">
+            {{ guardandoAbono ? 'Guardando…' : 'Registrar abono' }}
+          </button>
+          <button class="btn ghost" style="margin-bottom: 0" @click="cerrarAbono">Cancelar</button>
+        </div>
+      </div>
+    </template>
   </section>
 </template>
 
@@ -237,6 +265,7 @@ import { generarTextoRecordatorioFiado } from '../utils/whatsapp';
 import type { Fiado } from '../types';
 import { useFiadosStore, saldoPendienteDe, esFiadoVencido, ultimoAbonoDe } from '../stores/useFiadosStore';
 import { useClientesStore } from '../stores/useClientesStore';
+import { useEmpleadoStore } from '../stores/useEmpleadoStore';
 import { useConfigStore } from '../stores/useConfigStore';
 import { useUIStore } from '../stores/useUIStore';
 import { useCompartir } from '../composables/useCompartir';
@@ -267,6 +296,15 @@ const props = defineProps({
   varianteEmpleado: { type: Boolean, default: false },
 });
 const esVarianteEmpleado = computed(() => props.varianteEmpleado);
+const empleadoStore = useEmpleadoStore();
+/**
+ * ¿El empleado de esta variante no puede cobrar abonos? (Lote A10).
+ * Solo aplica en la variante empleado: el jefe en `fiados` nunca está
+ * bloqueado ni revocado.
+ */
+const empleadoSinAcceso = computed(
+  () => esVarianteEmpleado.value && (empleadoStore.bloqueado || empleadoStore.revocado)
+);
 // Carga perezosa (4.8): `fiados` no se carga al arrancar; la vista la
 // asegura al entrar. Los clientes también (el teléfono del recordatorio
 // de WhatsApp sale de la ficha del cliente).

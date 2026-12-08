@@ -321,6 +321,62 @@
       </div>
     </div>
 
+    <!-- Cerrar día (Lote A10, diseño §7.4): pide a cada empleado sus
+         cambios pendientes y muestra ventas y efectivo de hoy por
+         empleado antes del arqueo y el cierre del período. -->
+    <div class="card">
+      <h2 class="card-title">
+        <icon name="calendar" :size="18" :color="sec === 'caja' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Cerrar día
+      </h2>
+      <p class="muted" style="font-size: 0.8rem">
+        Antes de cerrar el período: pide a cada teléfono de empleado sus cambios pendientes y revisa lo que vendió hoy
+        cada uno. Si a alguien le falta algo, decides si esperar o cerrar con lo que hay (lo que llegue tarde cae en el
+        período siguiente).
+      </p>
+      <button class="btn pri" @click="pedirPendientesCierre()" :disabled="pidiendoPendientes">
+        {{ pidiendoPendientes ? 'Pidiendo…' : 'Pedir cambios pendientes' }}
+      </button>
+      <div v-if="resumenCierre" style="margin-top: 0.6rem">
+        <div class="det" style="margin-bottom: 0.4rem">
+          Hoy: {{ resumenCierre.totalVentasHoy }} venta(s) de empleados por {{ fmt(resumenCierre.totalEfectivoHoy) }} en
+          efectivo.
+        </div>
+        <div v-if="resumenCierre.filas.length === 0" class="empty">No hay empleados activos.</div>
+        <div v-for="f in resumenCierre.filas" :key="f.empleadoId" class="item">
+          <div class="info" style="flex: 1">
+            <div class="nm">{{ f.nombre }}</div>
+            <div class="det">
+              {{ f.ventasHoy }} venta(s) hoy · efectivo {{ fmt(f.efectivoHoy) }} ·
+              {{ f.conectadoLocal ? 'en red local' : 'sin contacto local' }}
+              <span v-if="f.pendientes !== null"> · {{ f.pendientes }} sin sincronizar</span>
+            </div>
+            <div v-if="f.estado !== 'al-dia'" class="det" style="color: var(--warn-txt)">
+              {{ textoFaltaEmpleado(f) }}
+            </div>
+          </div>
+          <span v-if="f.estado === 'al-dia'" class="badge badge-ok">Al día</span>
+          <span v-else-if="f.estado === 'pendiente'" class="badge badge-warn">Pendiente</span>
+          <span v-else class="badge badge-warn">Sin contacto</span>
+        </div>
+        <div v-if="resumenCierre.faltan.length > 0" style="margin-top: 0.5rem">
+          <p class="muted" style="font-size: 0.8rem">
+            Falta algo: puedes esperar a que llegue (vuelve a pedir) o cerrar con lo que hay. Las ventas que lleguen
+            tarde caen en el período siguiente.
+          </p>
+          <div style="display: flex; gap: 0.4rem; flex-wrap: wrap">
+            <button class="btn ghost btn-inline" @click="pedirPendientesCierre()" :disabled="pidiendoPendientes">
+              Volver a pedir
+            </button>
+            <button class="btn pri btn-inline" @click="irAArqueo">Arqueo y cierre con lo que hay</button>
+          </div>
+        </div>
+        <div v-else style="margin-top: 0.5rem">
+          <p class="muted" style="font-size: 0.8rem">Todos al día: haz el arqueo y cierra el período.</p>
+          <button class="btn pri btn-inline" @click="irAArqueo">Ir al arqueo</button>
+        </div>
+      </div>
+    </div>
+
     <!-- Cerrar Período (movido de Reportes en el HITO 3) -->
     <div class="card">
       <h2 class="card-title">
@@ -586,6 +642,7 @@ import { recargarStores, recargarStoresRefs } from '../stores/recarga';
 import { errorCargaInicio } from '../stores/cargaInicio';
 import { useHistorial } from '../composables/useHistorial';
 import { usePaginacion } from '../composables/usePaginacion';
+import { textoFaltaEmpleado, type ResumenCierreDia } from '../services/cierreDia';
 import { socioSchema, validar } from '../schemas/index';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
@@ -931,6 +988,36 @@ function eliminarGastoHistorial(id: string) {
 // ===== CIERRES (movido de Reportes en el HITO 3) =====
 const cierres = computed(() => cierresStore.cierres);
 const gananciaNetaPeriodo = computed(() => cierresStore.gananciaNetaPeriodo);
+
+/**
+ * Cierre de día (Lote A10, diseño §7.4): pide a cada empleado sus
+ * cambios pendientes y muestra el resumen por empleado. El jefe decide
+ * si esperar o cerrar con lo que hay (las ventas tardías caen en el
+ * período siguiente); el arqueo y el cierre del período siguen en sus
+ * tarjetas de siempre, a las que lleva «Ir al arqueo».
+ */
+const resumenCierre = ref<ResumenCierreDia | null>(null);
+const pidiendoPendientes = ref(false);
+
+async function pedirPendientesCierre(): Promise<void> {
+  if (pidiendoPendientes.value) return;
+  pidiendoPendientes.value = true;
+  try {
+    resumenCierre.value = await cierresStore.pedirPendientesCierre();
+  } catch (e) {
+    toastMsg(e instanceof Error ? e.message : 'No se pudo pedir los cambios pendientes', TOAST.BAD);
+  } finally {
+    pidiendoPendientes.value = false;
+  }
+}
+
+/** Abre el arqueo y baja hasta él (paso 3 del cierre de día). */
+function irAArqueo(): void {
+  arqueoAbierto.value = true;
+  void nextTick(() => {
+    document.getElementById('ref-arqueo')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+}
 
 const cerrandoPeriodo = ref(false);
 

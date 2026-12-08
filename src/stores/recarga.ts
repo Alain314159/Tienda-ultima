@@ -139,6 +139,14 @@ const REGISTRO: Record<string, () => Promise<EntradaRecarga>> = {
     const s = useClientesStore();
     return { cargar: () => s.cargarClientes(), asegurar: () => s.asegurarClientes() };
   },
+  // Avisos del jefe al empleado (Lote A10): la recarga tras cada sync
+  // es lo que hace que la tarjeta aparezca en Ventas del empleado y
+  // que el «visto» llegue a Equipo del jefe, por los dos caminos.
+  avisos: async () => {
+    const { useAvisosStore } = await import('./useAvisosStore');
+    const s = useAvisosStore();
+    return { cargar: () => s.cargarAvisos(), asegurar: () => s.cargaAvisos.asegurar() };
+  },
   // El libro diario se reconstruye completo desde las tablas fuente
   // (red de seguridad). Quien conoce el ref que cambió usa
   // recargarStoresRefs() y regenera solo sus asientos (P2-B, 4.4).
@@ -151,7 +159,7 @@ const REGISTRO: Record<string, () => Promise<EntradaRecarga>> = {
 /**
  * Recarga solo los stores cuyas tablas cambiaron.
  * @param {...string} tables nombres de tabla: ventas, lotes, compras, productos,
- *   ajustes, cierres, capital, socios, distribuciones, retiros, gastos, movCaja, arqueos, turnos, fiados, clientes
+ *   ajustes, cierres, capital, socios, distribuciones, retiros, gastos, movCaja, arqueos, turnos, fiados, clientes, avisos
  */
 export async function recargarStores(...tables: string[]) {
   await Promise.all(
@@ -195,6 +203,7 @@ export function recargarTodoStores() {
     'turnos',
     'fiados',
     'clientes',
+    'avisos',
     'asientos'
   );
 }

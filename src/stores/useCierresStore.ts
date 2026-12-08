@@ -21,6 +21,7 @@ import { diasEntre, fmtFecha } from '../utils/formato';
 import { inicioDiaLocal, crearEnPeriodo, fechaMs, ahoraISO } from '../utils/fecha';
 import { esVentaTardiaSinContar } from '../services/conflictos';
 import { compararPeriodos, type ComparacionPeriodo } from '../services/comparacion';
+import { resumenCierreDia, type PresenciaCierre, type ResumenCierreDia } from '../services/cierreDia';
 import { crearCargaPerezosa } from './cargaPerezosa';
 
 /**
@@ -442,8 +443,54 @@ export const useCierresStore = defineStore('cierres', () => {
     cargado: cargaCierres.cargado,
     asegurarCierres: cargaCierres.asegurar,
     cerrarPeriodo,
+    pedirPendientesCierre,
     cargarTodo,
   };
 });
+
+/**
+ * Cierre de día (Lote A10, diseño §7.4): pide a cada teléfono de
+ * empleado sus cambios pendientes (por la red local y por la nube),
+ * espera a que lleguen y devuelve el resumen por empleado (ventas y
+ * efectivo de hoy, último contacto, ventas sin sincronizar). El jefe
+ * decide con el resumen si esperar o cerrar con lo que hay: las
+ * ventas que lleguen tarde caen en el período siguiente (Lote A8).
+ *
+ * `esperaMs` es lo que se espera a que lleguen los deltas tras pedirlos
+ * (por defecto 8 s: en red local llegan en menos de 1 s; por nube, lo
+ * que tarde la vuelta). Solo para las pruebas se pasa otra cosa.
+ */
+async function pedirPendientesCierre(esperaMs = 8000): Promise<ResumenCierreDia> {
+  // 1. Pedir por la red local (el otro lado responde con un delta) y
+  //    por la nube (una vuelta trae lo que el empleado ya subió).
+  try {
+    const { useRedTiendaStore } = await import('./useRedTiendaStore');
+    await useRedTiendaStore().pedirCambiosPendientes();
+  } catch {
+    // Best-effort: sin red local no hay nada que pedir.
+  }
+  try {
+    const { useNubeStore } = await import('./useNubeStore');
+    await useNubeStore().sincronizarAhora({ origen: 'manual' });
+  } catch {
+    // Best-effort: sin nube, el resumen se hace con lo local.
+  }
+  // 2. Esperar a que lleguen los deltas pedidos.
+  if (esperaMs > 0) await new Promise((r) => setTimeout(r, esperaMs));
+  // 3. Resumen con lo que hay ahora en la base + presencia en vivo.
+  const { useEquipoStore } = await import('./useEquipoStore');
+  const { useRedTiendaStore } = await import('./useRedTiendaStore');
+  const equipo = useEquipoStore();
+  await equipo.cargarTodo();
+  const red = useRedTiendaStore();
+  const ventas = await db.ventas.toArray();
+  const presencia: PresenciaCierre[] = Object.values(red.presencia).map((p) => ({
+    empleadoId: p.empleadoId,
+    conectadoLocal: p.conectadoLocal,
+    ultimoContacto: p.ultimoContacto,
+    pendientes: p.pendientes ?? null,
+  }));
+  return resumenCierreDia(equipo.empleadosActivos, ventas, presencia);
+}
 
 export default useCierresStore;

@@ -31,11 +31,12 @@
  * su teléfono, sin WiFi previo. El usuario es globalmente único.
  *
  * La llamada al servidor para cortar la membresía (`revocar_miembro` en
- * `miembros_tienda`, Lote A3) NO se hace aquí: este lote pone
- * `activo: false` en la fila local de `miembros` y la revocación viaja
- * por `cambios`; el corte en el servidor al sincronizar es trabajo del
- * Lote A10. Mientras tanto, «revocación pendiente de entrega» se calcula
- * con el último contacto (ver `revocacionPendienteDeEntrega`).
+ * `miembros_tienda`, Lote A3) la hace `revocarEmpleado` (Lote A10): la
+ * cuenta deja de ver la tienda al instante; sin internet el corte queda
+ * pendiente (`tp-equipo-cortes-pendientes`) y se reintenta tras cada
+ * sincronización correcta (`reintentarCortesMembresiaPendientes`).
+ * Mientras tanto, «revocación pendiente de entrega» se calcula con el
+ * último contacto (ver `revocacionPendienteDeEntrega`).
  */
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
@@ -45,8 +46,10 @@ import { genId } from '../utils/id';
 import {
   aprobarSolicitud as aprobarSolicitudRegla,
   asignarAccesoEmpleado,
+  bloquearEmpleado as bloquearEmpleadoRegla,
   cambiarClaveEmpleado,
   caminoEmpleado,
+  desbloquearEmpleado as desbloquearEmpleadoRegla,
   esSolicitudPendiente,
   generarCodigoInvitacion,
   prepararCambioPin,
@@ -59,6 +62,12 @@ import {
   validarClaveEmpleado,
   validarUsuarioEmpleado,
 } from '../services/empleados';
+import {
+  agregarCortePendiente,
+  leerCortesPendientes,
+  quitarCortePendiente,
+  type CorteMembresiaPendiente,
+} from '../services/revocacion';
 import { crearCargaPerezosa } from './cargaPerezosa';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { conTimeout, supabase } from '../sync/nube';
@@ -118,6 +127,12 @@ export const useEquipoStore = defineStore('equipo', () => {
   const miembros = ref<Miembro[]>([]);
   /** Invitaciones locales del jefe (código + credenciales temporales). */
   const invitaciones = ref<InvitacionEmpleado[]>(leerInvitaciones());
+  /**
+   * Cortes de membresía en el servidor que quedaron pendientes (Lote
+   * A10): el jefe revocó sin internet y el RPC `revocar_miembro` aún
+   * no entró. Se reintentan tras cada sync correcta.
+   */
+  const cortesPendientes = ref<CorteMembresiaPendiente[]>(leerCortesPendientes());
 
   // `cargarTodo` es declaración de función (hoisted): puede ir después
   // de `cargaEquipo` sin problema; lo que no puede es usarse antes de
@@ -178,6 +193,11 @@ export const useEquipoStore = defineStore('equipo', () => {
     const empleado = empleadoPorId(empleadoId);
     if (!empleado) return false;
     return revocacionPendienteDeEntrega(empleado, dispositivos.value);
+  }
+
+  /** ¿El corte en el servidor de este empleado sigue pendiente? */
+  function cortePendienteDe(empleadoId: string): boolean {
+    return cortesPendientes.value.some((c) => c.empleadoId === empleadoId);
   }
 
   /** Texto que va en el QR de invitación (empleado + código). */
@@ -293,25 +313,118 @@ export const useEquipoStore = defineStore('equipo', () => {
   }
 
   /**
+   * Corta la membresía de una cuenta en el servidor (`revocar_miembro`,
+   * Lote A3): la cuenta deja de ver la tienda al instante. Los
+   * `clientes` opcionales son solo para las pruebas. Lanza si el RPC
+   * falla (red o error del servidor): quien llama decide si el corte
+   * queda pendiente.
+   */
+  async function cortarMembresiaServidor(authUserId: string, clientePrincipal?: SupabaseClient): Promise<void> {
+    const principal = clientePrincipal ?? (await supabase());
+    const r = await conTimeout(
+      principal.rpc('revocar_miembro', { miembro: authUserId }),
+      TIMEOUT_ENTRAR_NUBE_MS,
+      'equipo: cortar membresía del empleado revocado'
+    );
+    if (r.error) throw new Error(r.error.message);
+  }
+
+  /**
    * Revoca un empleado: `activo: false` + fecha de revocación, y su
    * membresía local también queda inactiva (espejo de `revocar_miembro`
-   * en el servidor; el corte en el servidor al sincronizar es del
-   * Lote A10). La revocación viaja por `cambios` como cualquier fila.
-   * Su invitación local se borra: ese código ya no vale.
+   * en el servidor). La revocación viaja por `cambios` como cualquier
+   * fila (local al instante, nube cuando hay internet). Su invitación
+   * local se borra: ese código ya no vale.
+   *
+   * Corte en el servidor (Lote A10): si el empleado tiene cuenta, se
+   * corta su membresía en `miembros_tienda` con `revocar_miembro` para
+   * que la cuenta deje de ver la tienda al instante. Sin internet (o
+   * si el RPC falla) el corte queda pendiente y se reintenta tras cada
+   * sincronización correcta: la revocación local NO falla por eso.
+   * Los `clientes` opcionales son solo para las pruebas.
    */
-  async function revocarEmpleado(id: string): Promise<Empleado | null> {
+  async function revocarEmpleado(
+    id: string,
+    clientes?: { clientePrincipal?: SupabaseClient }
+  ): Promise<Empleado | null> {
     const empleado = empleadoPorId(id);
     if (!empleado) return null;
     const revocado = revocarEmpleadoRegla(empleado);
+    const miembro = miembroDeEmpleado(id);
     await db.transaction('rw', db.empleados, db.miembros, async () => {
       await db.empleados.put(revocado);
-      const miembro = miembroDeEmpleado(id);
       if (miembro && miembro.activo) await db.miembros.put({ ...miembro, activo: false });
     });
     invitaciones.value = invitaciones.value.filter((i) => i.empleadoId !== id);
     guardarInvitaciones(invitaciones.value);
+    if (miembro?.authUserId) {
+      try {
+        await cortarMembresiaServidor(miembro.authUserId, clientes?.clientePrincipal);
+        cortesPendientes.value = quitarCortePendiente(id);
+      } catch (e) {
+        Log.warn('equipo: no se pudo cortar la membresía en el servidor, queda pendiente', e);
+        cortesPendientes.value = agregarCortePendiente({
+          empleadoId: id,
+          authUserId: miembro.authUserId,
+          fecha: revocado.fechaRevocacion ?? new Date().toISOString(),
+        });
+      }
+    }
     await cargarTodo();
     return revocado;
+  }
+
+  /**
+   * Reintenta los cortes de membresía que quedaron pendientes (Lote
+   * A10): la llama `useNubeStore` tras cada sincronización correcta.
+   * Devuelve cuántos cortes entraron en esta pasada. Los que siguen
+   * fallando quedan pendientes para la próxima.
+   */
+  async function reintentarCortesMembresiaPendientes(clientes?: {
+    clientePrincipal?: SupabaseClient;
+  }): Promise<number> {
+    let cortados = 0;
+    for (const corte of leerCortesPendientes()) {
+      try {
+        await cortarMembresiaServidor(corte.authUserId, clientes?.clientePrincipal);
+        cortesPendientes.value = quitarCortePendiente(corte.empleadoId);
+        cortados++;
+      } catch (e) {
+        Log.warn('equipo: el corte de membresía pendiente sigue sin entrar', e);
+      }
+    }
+    cortesPendientes.value = leerCortesPendientes();
+    return cortados;
+  }
+
+  /**
+   * Bloqueo temporal remoto (Lote A10, diseño §7.3): el terminal del
+   * empleado deja de vender hasta que el jefe lo desbloquee. No borra
+   * nada ni revoca: solo bloquea. La fila viaja por la red como
+   * cualquier cambio y el teléfono obedece al recibirla.
+   */
+  async function bloquearEmpleado(id: string): Promise<Empleado | null> {
+    const empleado = empleadoPorId(id);
+    if (!empleado) return null;
+    const bloqueado = bloquearEmpleadoRegla(empleado);
+    if (bloqueado === empleado) return empleado;
+    await db.empleados.put(bloqueado);
+    await cargarTodo();
+    return bloqueado;
+  }
+
+  /**
+   * Quita el bloqueo temporal remoto (Lote A10): el terminal vuelve a
+   * vender. No toca nada más.
+   */
+  async function desbloquearEmpleado(id: string): Promise<Empleado | null> {
+    const empleado = empleadoPorId(id);
+    if (!empleado) return null;
+    const desbloqueado = desbloquearEmpleadoRegla(empleado);
+    if (desbloqueado === empleado) return empleado;
+    await db.empleados.put(desbloqueado);
+    await cargarTodo();
+    return desbloqueado;
   }
 
   /**
@@ -448,6 +561,7 @@ export const useEquipoStore = defineStore('equipo', () => {
     dispositivos,
     miembros,
     invitaciones,
+    cortesPendientes,
     empleadosActivos,
     empleadosRevocados,
     solicitudesPendientes,
@@ -459,10 +573,14 @@ export const useEquipoStore = defineStore('equipo', () => {
     caminoDe,
     ultimoContactoDe,
     revocacionPendienteDe,
+    cortePendienteDe,
     textoInvitacionDe,
     crearEmpleado,
     crearCuentaNube,
     revocarEmpleado,
+    reintentarCortesMembresiaPendientes,
+    bloquearEmpleado,
+    desbloquearEmpleado,
     cambiarPin,
     cambiarClave,
     asignarAcceso,

@@ -9,7 +9,8 @@
         se les entrega su invitación (código de 6 dígitos o QR), se aprueban sus solicitudes de unirse y se les revoca
         el acceso. El empleado vende con su usuario y su contraseña y nunca ve esta pantalla. Con internet, la cuenta
         del empleado en la nube se crea al crearlo (o después, con «Crear cuenta en la nube» en su fila): entra directo
-        en su teléfono, sin WiFi previo.
+        en su teléfono, sin WiFi previo. También se le puede mandar un aviso (nota de una vía que ve en Ventas) o
+        bloquearle el terminal temporalmente (deja de vender sin perder nada) hasta desbloquearlo.
       </div>
 
       <!-- Solicitudes pendientes de unirse -->
@@ -94,6 +95,7 @@
           <span v-if="e.usuario" class="muted"> · @{{ e.usuario }}</span>
           <span v-else class="badge badge-warn">Sin acceso</span>
           <span class="muted"> · {{ textoCamino(equipo.caminoDe(e.id)) }}</span>
+          <span v-if="e.bloqueado" class="badge badge-danger">Bloqueado</span>
           <div class="muted" style="font-size: 0.78rem">
             Último contacto: {{ formatearUltimoContacto(equipo.ultimoContactoDe(e.id)) }}
             <span v-if="credencialCaducada(e)" class="badge badge-danger">Credencial caducada</span>
@@ -102,9 +104,16 @@
           <div v-if="e.caducidadCredencial" class="muted" style="font-size: 0.78rem">
             Credencial válida hasta {{ fechaCorta(e.caducidadCredencial) }}
           </div>
+          <div v-if="e.bloqueado" class="muted" style="font-size: 0.78rem">
+            Terminal bloqueado{{ e.bloqueadoEn ? ` el ${fechaCorta(e.bloqueadoEn)}` : '' }}: no puede vender ni cobrar
+            abonos hasta que lo desbloquees.
+          </div>
         </div>
         <div class="empleado-acciones">
           <button class="btn ghost btn-inline" @click="mostrarInvitacion(e.id)">Invitación</button>
+          <button class="btn ghost btn-inline" @click="empezarAviso(e.id)">Enviar aviso</button>
+          <button v-if="!e.bloqueado" class="btn warn btn-inline" @click="pedirBloquear(e)">Bloquear</button>
+          <button v-else class="btn ok btn-inline" @click="pedirDesbloquear(e)">Desbloquear</button>
           <button class="btn ghost btn-inline" @click="empezarCambioPin(e.id)">Cambiar PIN</button>
           <button v-if="e.usuario" class="btn ghost btn-inline" @click="empezarCambioClave(e.id)">Cambiar clave</button>
           <button v-else class="btn ghost btn-inline" @click="empezarAsignarAcceso(e.id)">Dar acceso</button>
@@ -116,6 +125,35 @@
             Crear cuenta en la nube
           </button>
           <button class="btn bad btn-inline" @click="pedirRevocar(e)">Revocar</button>
+        </div>
+        <!-- Enviar aviso (Lote A10, diseño §7.3): nota de una vía que el empleado ve en Ventas; la lectura vuelve como «visto». -->
+        <div v-if="avisoPara === e.id" class="cambio-pin">
+          <p class="muted" style="font-size: 0.78rem">
+            Aviso para {{ e.nombre }}: lo verá como tarjeta en Ventas hasta que lo marque como leído (máx.
+            {{ AVISO_TEXTO_MAX }} caracteres).
+          </p>
+          <div style="display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap">
+            <input
+              v-model="textoAviso"
+              type="text"
+              :maxlength="AVISO_TEXTO_MAX"
+              placeholder="Ej.: Cierra a las 6"
+              aria-label="Texto del aviso"
+              style="flex: 1; min-width: 12rem"
+            />
+            <button class="btn pri btn-inline" :disabled="enviandoAviso" @click="confirmarAviso(e.id)">Enviar</button>
+            <button class="btn ghost btn-inline" @click="cancelarAviso">Cancelar</button>
+          </div>
+          <p v-if="errorAviso" class="error-msg" role="alert">{{ errorAviso }}</p>
+        </div>
+        <!-- Avisos enviados a este empleado, con su acuse de lectura. -->
+        <div v-if="avisos.avisosDe(e.id).length > 0" class="cambio-pin" style="margin-top: 0.4rem">
+          <p class="muted" style="font-size: 0.78rem; margin-bottom: 0.3rem">Avisos enviados:</p>
+          <div v-for="a in avisos.avisosDe(e.id)" :key="a.id" class="muted" style="font-size: 0.78rem">
+            «{{ a.texto }}» · {{ fechaCorta(a.fecha) }} ·
+            <span v-if="a.leido" class="badge badge-ok">Visto{{ a.leidoEn ? ` ${fechaCorta(a.leidoEn)}` : '' }}</span>
+            <span v-else class="badge badge-warn">Sin leer</span>
+          </div>
         </div>
         <!-- Cambio de PIN: revocar y volver a crear (diseño §2.1) -->
         <div v-if="cambioPinPara === e.id" class="cambio-pin">
@@ -267,6 +305,7 @@
               Revocación pendiente de entrega
             </span>
             <span v-else class="badge badge-ok">Revocación entregada</span>
+            <span v-if="equipo.cortePendienteDe(e.id)" class="badge badge-warn"> Corte en el servidor pendiente </span>
           </div>
         </div>
       </div>
@@ -283,6 +322,7 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { ir } from '../utils/navegacion';
 import { useEquipoStore } from '../stores/useEquipoStore';
+import { useAvisosStore } from '../stores/useAvisosStore';
 import { useVentasStore } from '../stores/useVentasStore';
 import { useNubeStore } from '../stores/useNubeStore';
 import { useUIStore } from '../stores/useUIStore';
@@ -290,6 +330,7 @@ import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
 import { fechaLocal } from '../utils/fecha';
 import { credencialCaducada } from '../types/empleado';
+import { AVISO_TEXTO_MAX } from '../services/avisos';
 import { credencialPorCaducar, formatearUltimoContacto, textoCamino } from '../services/empleados';
 import { esErrorSinConexion, esErrorUsuarioEnUso } from '../services/sesionEmpleado';
 import type { Empleado } from '../types/empleado';
@@ -298,6 +339,7 @@ import { ERROR_QR_VENDOR, qrACanvas } from '../sync/qr';
 const sec = 'equipo';
 const router = useRouter();
 const equipo = useEquipoStore();
+const avisos = useAvisosStore();
 const ventas = useVentasStore();
 const nube = useNubeStore();
 const ui = useUIStore();
@@ -305,6 +347,12 @@ const ui = useUIStore();
 const form = ref({ nombre: '', pin: '', usuario: '', clave: '' });
 const errorForm = ref('');
 const creando = ref(false);
+
+/** Aviso: a qué empleado se le está escribiendo (Lote A10). */
+const avisoPara = ref<string | null>(null);
+const textoAviso = ref('');
+const errorAviso = ref('');
+const enviandoAviso = ref(false);
 
 const cambioPinPara = ref<string | null>(null);
 const pinNuevo = ref('');
@@ -340,6 +388,7 @@ const invitacionLocal = computed(() => equipo.invitacionDeEmpleado(invitacionPar
 
 onMounted(() => {
   void equipo.cargaEquipo.asegurar();
+  void avisos.cargaAvisos.asegurar();
   // Lote A8: la tarjeta de conflictos necesita las ventas cargadas.
   void ventas.asegurarVentas();
 });
@@ -404,6 +453,59 @@ function pedirRevocar(empleado: Empleado) {
       toastMsg(`${empleado.nombre} revocado`, TOAST.OK);
     },
   });
+}
+
+/**
+ * Bloqueo temporal remoto (Lote A10, diseño §7.3): el terminal deja
+ * de vender hasta que el jefe lo desbloquee. No se borra nada.
+ */
+function pedirBloquear(empleado: Empleado) {
+  ui.confirmar({
+    titulo: `Bloquear a ${empleado.nombre}`,
+    msg: 'Su teléfono dejará de vender y de cobrar abonos hasta que lo desbloquees. No se borra nada: al desbloquearlo sigue como estaba. ¿Bloquear?',
+    onOk: async () => {
+      await equipo.bloquearEmpleado(empleado.id);
+      toastMsg(`${empleado.nombre} bloqueado`, TOAST.OK);
+    },
+  });
+}
+
+function pedirDesbloquear(empleado: Empleado) {
+  ui.confirmar({
+    titulo: `Desbloquear a ${empleado.nombre}`,
+    msg: 'Su teléfono volverá a vender y a cobrar abonos en cuanto reciba el desbloqueo. ¿Desbloquear?',
+    onOk: async () => {
+      await equipo.desbloquearEmpleado(empleado.id);
+      toastMsg(`${empleado.nombre} desbloqueado`, TOAST.OK);
+    },
+  });
+}
+
+/** Enviar aviso (Lote A10, diseño §7.3): nota de una vía al empleado. */
+function empezarAviso(id: string) {
+  avisoPara.value = id;
+  textoAviso.value = '';
+  errorAviso.value = '';
+}
+
+function cancelarAviso() {
+  avisoPara.value = null;
+  textoAviso.value = '';
+  errorAviso.value = '';
+}
+
+async function confirmarAviso(empleadoId: string) {
+  errorAviso.value = '';
+  enviandoAviso.value = true;
+  try {
+    await avisos.enviarAviso(empleadoId, textoAviso.value);
+    toastMsg('Aviso enviado', TOAST.OK);
+    cancelarAviso();
+  } catch (e) {
+    errorAviso.value = e instanceof Error ? e.message : 'No se pudo enviar el aviso';
+  } finally {
+    enviandoAviso.value = false;
+  }
 }
 
 function empezarCambioPin(id: string) {

@@ -110,6 +110,20 @@ router.beforeEach((to) => {
     } catch {
       hayEmpleado = false;
     }
+    // Lote A10: el empleado bloqueado o revocado solo ve Ventas, donde
+    // está su pantalla («Terminal bloqueado» / «Tu acceso fue revocado»);
+    // ni siquiera cobra abonos. Va ANTES de la rama de `ventas-abonos`:
+    // esa rama deja pasar al empleado con sesión y nunca llegaría aquí.
+    let sinAcceso = false;
+    try {
+      const emp = useEmpleadoStore();
+      sinAcceso = emp.bloqueado || emp.revocado;
+    } catch {
+      sinAcceso = false;
+    }
+    if (hayEmpleado && sinAcceso && nombre !== 'ventas') {
+      return { name: 'ventas' };
+    }
     if (nombre === 'ventas-abonos') {
       if (hayEmpleado) return;
       return { name: config.cfg.modoEmpleado ? 'ventas' : 'fiados' };

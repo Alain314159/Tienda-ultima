@@ -53,6 +53,11 @@ export interface PresenciaEmpleado {
   ultimoContacto: string | null;
   dispositivo: string | null;
   conectadoLocal: boolean;
+  /**
+   * Ventas sin sincronizar que anunció el teléfono en su último latido
+   * (Lote A10, cierre de día). null = sin dato (sin latido reciente).
+   */
+  pendientes?: number | null;
 }
 
 /** El teléfono no pregunta: local si lo hay, nube si hay sesión, si no offline. */
@@ -223,6 +228,7 @@ export const useRedTiendaStore = defineStore('redTienda', () => {
         ultimoContacto: contacto,
         dispositivo: latido.dispositivo,
         conectadoLocal: true,
+        pendientes: latido.pendientes ?? null,
       },
     };
     void persistirUltimoContacto(latido, contacto);
@@ -266,6 +272,9 @@ export const useRedTiendaStore = defineStore('redTienda', () => {
       nombre: nombreLocal,
       rol,
       ...(rol === 'empleado' && empleadoIdActivo ? { empleadoId: empleadoIdActivo } : {}),
+      // Cada latido anuncia cuántas ventas siguen sin sincronizar en
+      // este teléfono (Lote A10, cierre de día): el jefe lo ve en vivo.
+      pendientesActuales: () => contarVentasEnCola({ db, seg: seguimiento }),
       almacen: almacenGlobal(),
       abrirCanal: () => abrirCanalPara(reg, fabrica),
       alEstado: () => recalcularEstado(),
@@ -287,6 +296,13 @@ export const useRedTiendaStore = defineStore('redTienda', () => {
           // Best-effort: el dato ya está en la base.
         }
         await actualizarCambiosEnCola();
+        // Lo que llegó puede ser un bloqueo o una revocación para este
+        // teléfono (Lote A10): se comprueba el estado del empleado.
+        try {
+          await useEmpleadoStore().comprobarEstadoTrasSync();
+        } catch {
+          // Best-effort: la próxima vuelta lo revisa.
+        }
       },
     });
     controladores.set(reg.remotoDispositivo, ctrl);
@@ -377,6 +393,22 @@ export const useRedTiendaStore = defineStore('redTienda', () => {
   }
 
   /**
+   * Pide a cada teléfono conectado sus cambios pendientes (Lote A10,
+   * cierre de día): el otro responde con un `delta`. No hace nada si
+   * no hay canal. No espera la respuesta: quien llama espera unos
+   * segundos y relee el resumen.
+   */
+  async function pedirCambiosPendientes(): Promise<void> {
+    for (const ctrl of controladores.values()) {
+      try {
+        await ctrl.pedirCambios();
+      } catch {
+        // Un canal no puede tumbar el pedido a los demás.
+      }
+    }
+  }
+
+  /**
    * Selector de camino (lo usa el botón «Sincronizar ahora» en modo
    * empleado): local si hay canal, si no la nube como respaldo, y
    * 'sin-conexion' si no hay ni sesión de nube.
@@ -451,6 +483,7 @@ export const useRedTiendaStore = defineStore('redTienda', () => {
     detener,
     reintentarSiToca,
     empujarAhora,
+    pedirCambiosPendientes,
     sincronizarAhora,
     recordarTrasSync,
     olvidar,
