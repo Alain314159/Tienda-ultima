@@ -252,6 +252,35 @@ export const useNubeStore = defineStore('nube', () => {
   }
 
   /**
+   * Comprueba si la fila del empleado cambió en esta vuelta (Lote A10):
+   * un bloqueo o una revocación que llegó por la nube se aplica aquí
+   * (el terminal deja de vender o se borran los datos del negocio).
+   * Sin empleado activo no hace nada.
+   */
+  async function comprobarEstadoEmpleadoTrasSync(): Promise<void> {
+    try {
+      const { useEmpleadoStore } = await import('./useEmpleadoStore');
+      await useEmpleadoStore().comprobarEstadoTrasSync();
+    } catch (e) {
+      Log.warn('nube: no se pudo comprobar el estado del empleado tras la sync', e);
+    }
+  }
+
+  /**
+   * Reintenta los cortes de membresía en el servidor que quedaron
+   * pendientes (Lote A10): el jefe revocó sin internet y el RPC
+   * `revocar_miembro` aún no entró. Sin pendientes no hace nada.
+   */
+  async function reintentarCortesMembresia(): Promise<void> {
+    try {
+      const { useEquipoStore } = await import('./useEquipoStore');
+      await useEquipoStore().reintentarCortesMembresiaPendientes();
+    } catch (e) {
+      Log.warn('nube: no se pudieron reintentar los cortes de membresía pendientes', e);
+    }
+  }
+
+  /**
    * Guarda la elección «Crear mi tienda / Unirme a una tienda» (D11).
    * «Crear» solo vale para quien entró con Google (decisión de Alain
    * 2026-12-07): por correo solo se puede unir. El guarda vive aquí,
@@ -415,6 +444,12 @@ export const useNubeStore = defineStore('nube', () => {
       // vínculo pasó a 'vinculada', hay que re-subir lo de antes de la
       // aprobación (la subida cambia de tienda; ver `refrescarVinculo`).
       await comprobarVinculacionEmpleado();
+      // La fila del empleado pudo cambiar en esta vuelta: un bloqueo o
+      // una revocación se aplica aquí (Lote A10). Y si el jefe revocó
+      // sin internet, el corte en el servidor se reintenta ahora que
+      // hay conexión.
+      await comprobarEstadoEmpleadoTrasSync();
+      await reintentarCortesMembresia();
       await actualizarVentasEnCola();
       // W-P3: con la vuelta ya hecha y conexión confirmada, medir el reloj.
       void medirRelojSiToca();

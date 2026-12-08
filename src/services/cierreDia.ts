@@ -1,0 +1,132 @@
+/**
+ * Cierre de día (Lote A10, diseño §7.4): resumen puro por empleado.
+ *
+ * Antes de cerrar el período, el jefe pide a cada teléfono de empleado
+ * sus cambios pendientes y ve, empleado por empleado: ventas de hoy,
+ * efectivo de hoy, último contacto y cuántas ventas siguen sin
+ * sincronizar. El empleado sin contacto se nombra («Falta Luis: 3
+ * ventas sin sincronizar») y el jefe decide si esperar o cerrar con lo
+ * que hay: las ventas que lleguen tarde caen en el período siguiente
+ * (Lote A8, `esVentaTardiaSinContar`).
+ *
+ * Puro: no toca Dexie ni stores. La presencia la pasa quien llama
+ * (mapa de `useRedTiendaStore`, latido con `pendientes`, Lote A10).
+ */
+import type { Empleado } from '../types/empleado';
+import type { Venta } from '../types';
+import { metodoPagoDeVenta } from '../types';
+import { hoyLocal } from '../utils/fecha';
+import { ventasDelDiaDe } from './modoEmpleado';
+
+/** Estado de un empleado en el cierre de día. */
+export type EstadoEmpleadoCierre = 'al-dia' | 'pendiente' | 'sin-contacto';
+
+/** Presencia que el cierre necesita de cada empleado (la da la red local). */
+export interface PresenciaCierre {
+  empleadoId: string;
+  /** ¿El teléfono está conectado por la red local ahora mismo? */
+  conectadoLocal: boolean;
+  /** Último contacto (ISO) o null si nunca se vio. */
+  ultimoContacto: string | null;
+  /**
+   * Ventas sin sincronizar que anunció el teléfono en su último latido
+   * (null = sin dato: no hay latido reciente).
+   */
+  pendientes: number | null;
+}
+
+/** Una fila del resumen: lo que hizo hoy un empleado y si le falta algo. */
+export interface FilaEmpleadoCierre {
+  empleadoId: string;
+  nombre: string;
+  /** Ventas de hoy (sin anular) de este empleado. */
+  ventasHoy: number;
+  /** Efectivo de hoy (ventas con metodoPago 'efectivo', sin anular). */
+  efectivoHoy: number;
+  ultimoContacto: string | null;
+  conectadoLocal: boolean;
+  pendientes: number | null;
+  estado: EstadoEmpleadoCierre;
+}
+
+/** Resumen del cierre de día. */
+export interface ResumenCierreDia {
+  /** Día local (YYYY-MM-DD) del resumen. */
+  fecha: string;
+  filas: FilaEmpleadoCierre[];
+  totalVentasHoy: number;
+  totalEfectivoHoy: number;
+  /** Empleados con algo pendiente o sin contacto (los que faltan). */
+  faltan: FilaEmpleadoCierre[];
+  /** ¿Nadie tiene nada pendiente ni está sin contacto? */
+  listoParaCerrar: boolean;
+}
+
+/**
+ * Estado de un empleado: con ventas sin sincronizar es 'pendiente';
+ * sin contacto local (y sin dato de pendientes) es 'sin-contacto';
+ * lo demás es 'al-dia'.
+ */
+export function estadoEmpleadoCierre(
+  fila: Pick<FilaEmpleadoCierre, 'pendientes' | 'conectadoLocal'>
+): EstadoEmpleadoCierre {
+  if (fila.pendientes !== null && fila.pendientes > 0) return 'pendiente';
+  if (!fila.conectadoLocal) return 'sin-contacto';
+  return 'al-dia';
+}
+
+/** Texto que nombra lo que falta de un empleado («Falta Luis: …»). */
+export function textoFaltaEmpleado(fila: FilaEmpleadoCierre): string {
+  if (fila.estado === 'pendiente') {
+    const n = fila.pendientes ?? 0;
+    return `Falta ${fila.nombre}: ${n} venta${n === 1 ? '' : 's'} sin sincronizar`;
+  }
+  if (fila.estado === 'sin-contacto') {
+    return `Falta ${fila.nombre}: sin contacto local (no se sabe si tiene ventas sin sincronizar)`;
+  }
+  return `${fila.nombre}: al día`;
+}
+
+/**
+ * Arma el resumen del cierre de día para los empleados activos: ventas
+ * y efectivo de hoy por empleado + presencia. `hoy` es el día local
+ * (YYYY-MM-DD); por defecto, hoy.
+ */
+export function resumenCierreDia(
+  empleados: Empleado[],
+  ventas: Venta[],
+  presencia: PresenciaCierre[],
+  hoy: string = hoyLocal()
+): ResumenCierreDia {
+  const porEmpleado = new Map(presencia.map((p) => [p.empleadoId, p]));
+  const filas: FilaEmpleadoCierre[] = empleados
+    .filter((e) => e.activo)
+    .map((empleado) => {
+      const delDia = ventasDelDiaDe(ventas, empleado.id, hoy).filter((v) => !v.anulada);
+      const efectivoHoy = delDia
+        .filter((v) => metodoPagoDeVenta(v) === 'efectivo')
+        .reduce((s, v) => s + (Number(v.total) || 0), 0);
+      const p = porEmpleado.get(empleado.id);
+      const fila: FilaEmpleadoCierre = {
+        empleadoId: empleado.id,
+        nombre: empleado.nombre,
+        ventasHoy: delDia.length,
+        efectivoHoy,
+        ultimoContacto: p?.ultimoContacto ?? null,
+        conectadoLocal: p?.conectadoLocal ?? false,
+        pendientes: p?.pendientes ?? null,
+        estado: 'al-dia',
+      };
+      fila.estado = estadoEmpleadoCierre(fila);
+      return fila;
+    });
+  const faltan = filas.filter((f) => f.estado !== 'al-dia');
+  return {
+    fecha: hoy,
+    filas,
+    totalVentasHoy: filas.reduce((s, f) => s + f.ventasHoy, 0),
+    totalEfectivoHoy: filas.reduce((s, f) => s + f.efectivoHoy, 0),
+    faltan,
+    listoParaCerrar: faltan.length === 0,
+  };
+}

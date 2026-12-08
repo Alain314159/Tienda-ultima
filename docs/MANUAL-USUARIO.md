@@ -2,7 +2,7 @@
 
 > **Lector:** quien usa la app ·
 > **Tipo:** guía · **Versión de la app:** la vigente en `package.json` ·
-> **Última revisión:** 2026-12-07 · **Estado:** vigente
+> **Última revisión:** 2026-12-07 (Lote A10: avisos, bloqueo temporal, revocación con corte en el servidor y cierre de día) · **Estado:** vigente
 
 Guía de uso de la app, sección por sección. Todo funciona sin internet: los datos se guardan en el teléfono y la sincronización (nube o WiFi) es opcional. Los importes se muestran en la moneda configurada y las fechas se interpretan en la hora local del teléfono.
 
@@ -208,6 +208,15 @@ Un solo **Historial** cronológico agrupa socios, aportes, retiros, repartos y g
 
 > Cerrar el período no borra nada: ventas, compras y demás siguen en el historial. Solo marca el punto desde el que se cuentan las cifras del período actual. Si hay un turno abierto, la app avisa para que lo cierres antes y su cuadre quede en el historial del período.
 
+### Cerrar día
+
+Antes de cerrar el período, en Caja, tarjeta **Cerrar día**:
+
+1. Toca **Pedir cambios pendientes**: la app pide a cada teléfono de empleado sus cambios (por la red local y por la nube) y espera a que lleguen.
+2. Revisa el resumen por empleado: ventas de hoy, efectivo de hoy, último contacto y cuántas ventas siguen sin sincronizar. El empleado con algo pendiente o sin contacto se nombra («Falta Luis: 3 ventas sin sincronizar»).
+3. Si falta algo, decides: **Volver a pedir** para esperar a que llegue, o **Arqueo y cierre con lo que hay**. Si todos están al día, toca **Ir al arqueo**.
+4. Haz el arqueo y cierra el período como siempre. Las ventas que lleguen tarde caen en el período siguiente.
+
 ## Resúmenes
 
 **Ruta:** **Más → Resúmenes**.
@@ -293,9 +302,17 @@ Cuando un empleado pide unirse a la tienda, su solicitud aparece arriba del todo
 
 ### Revocar
 
-Pulsa **Revocar** y confirma. La revocación viaja por la red como cualquier cambio (por la red local en cuanto el teléfono la toca, y por la nube en cuanto sincroniza) y el teléfono revocado se bloquea solo y borra los datos del negocio. Sus ventas anteriores se conservan y se pueden anular una por una si hace falta.
+Pulsa **Revocar** y confirma. La revocación viaja por la red como cualquier cambio (por la red local en cuanto el teléfono la toca, y por la nube en cuanto sincroniza) y el teléfono revocado se bloquea solo y borra los datos del negocio. Sus ventas anteriores se conservan y se pueden anular una por una si hace falta. Además, la cuenta del empleado se corta en el servidor al instante (deja de ver la tienda aunque su teléfono no haya sincronizado todavía); si no hay internet cuando revocas, el corte queda pendiente y se reintenta solo tras cada sincronización.
 
-Debajo, en **Revocados**, cada empleado muestra si su revocación ya llegó a su teléfono o sigue **pendiente de entrega** (su teléfono no se ha visto desde la revocación y aún no pudo recibirla).
+Debajo, en **Revocados**, cada empleado muestra si su revocación ya llegó a su teléfono o sigue **pendiente de entrega** (su teléfono no se ha visto desde la revocación y aún no pudo recibirla). Si el corte en el servidor sigue pendiente, lo dice con **Corte en el servidor pendiente**.
+
+### Avisos del jefe
+
+Pulsa **Enviar aviso** en un empleado y escribe una nota corta («Cierra a las 6», «El arroz subió», máx. 280 caracteres). El empleado la ve como tarjeta en Ventas hasta que toca **Entendido**. Debajo de su fila ves los avisos enviados con su estado: **Visto** (con la fecha en que lo leyó) o **Sin leer**. Es de una vía: el empleado solo confirma lectura, no responde.
+
+### Bloquear el terminal
+
+Pulsa **Bloquear** en un empleado para que su teléfono deje de vender y de cobrar abonos hasta que lo desbloquees. Es temporal: no se borra nada ni se revoca la cuenta; al pulsar **Desbloquear** sigue como estaba. El empleado ve «Terminal bloqueado por el jefe» en Ventas. Sirve para parar un terminal sin quitarle el acceso (por ejemplo, mientras resuelves un problema de caja).
 
 ### Ventas en conflicto
 

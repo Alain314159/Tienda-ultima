@@ -204,6 +204,7 @@ describe('encabezados para TalkBack (5.6)', () => {
       'Últimos ajustes',
       'Registrar gasto',
       'Arqueo de caja',
+      'Cerrar día',
       'Cerrar período',
       'Historial de cierres',
       'Historial',

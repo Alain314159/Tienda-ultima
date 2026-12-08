@@ -2,7 +2,7 @@
 
 > **Lector:** quien mantiene la app o su asistente de IA ·
 > **Tipo:** guía · **Versión de la app:** la vigente en `package.json` ·
-> **Última revisión:** 2026-12-07 (migración 0004 aplicada; A9b tiempo real en la app; Lote A8: ventas en conflicto, precio congelado y corrección de reloj; Dexie v17; ADR-0008/0009) · **Estado:** vigente
+> **Última revisión:** 2026-12-07 (migración 0004 aplicada; A9b tiempo real en la app; Lote A8: ventas en conflicto, precio congelado y corrección de reloj; Lote A10: avisos, bloqueo temporal, revocación con corte en el servidor y cierre de día; Dexie v17; ADR-0008/0009) · **Estado:** vigente
 
 Tienda Pro guarda todo en el teléfono y funciona sin internet. La sincronización es **opcional** y sirve para tener los mismos datos en varios teléfonos. Sin sincronización la app sigue funcionando al 100% con los datos locales: nada deja de funcionar, solo que cada teléfono tiene sus propios datos. Hay dos formas, que se pueden usar juntas o por separado:
 
@@ -18,6 +18,18 @@ Las dos vías usan el mismo motor: cada cambio se registra con su fecha (`ts`) y
 Viajan **21 tablas**: productos, lotes, ventas, compras, ajustes, arqueos, movCaja, cierres, capital, retiros, socios, distribuciones, gastos, pasivos, auditorías, turnos, fiados, empleados, dispositivos, miembros y avisos.
 
 Las 4 últimas son las del sistema de cuentas / equipo (Dexie v15, Lote A1a; aceptadas por el servidor en la migración 0003): los empleados, los teléfonos, la membresía local y los avisos del jefe viajan por los dos caminos (red local y nube) como cualquier fila, con la misma regla de conflicto. Los PIN de empleado viajan como hash PBKDF2, nunca en claro; el PIN del jefe no viaja nunca.
+
+## Avisos, bloqueo y revocación (Lote A10)
+
+Todo viaja por `cambios` como cualquier fila, por los dos caminos:
+
+- **Avisos del jefe:** una nota de una vía («Cierra a las 6») que el jefe escribe en Equipo para un empleado. El teléfono del empleado la muestra como tarjeta en Ventas hasta que la marca como leída; la lectura viaja de vuelta y el jefe la ve como «visto». Sin respuestas: el empleado solo confirma lectura.
+- **Bloqueo temporal:** un campo en la fila del empleado (`bloqueado` + `bloqueadoEn`). Al recibirlo, el terminal deja de vender y de cobrar abonos hasta que el jefe lo quita. No borra nada ni revoca: es distinto de la revocación. El empleado sigue con sesión y ve «Terminal bloqueado por el jefe».
+- **Revocación:** la fila `empleados` con `activo: false` viaja por `cambios` (local al instante, nube cuando hay internet). Además, el jefe corta la membresía en el servidor con el RPC `revocar_miembro` (`miembros_tienda`, Lote A3): la cuenta deja de ver la tienda al instante. Sin internet (o si el RPC falla) el corte queda pendiente en el teléfono del jefe (`tp-equipo-cortes-pendientes`) y se reintenta tras cada sincronización correcta. El teléfono revocado, al recibir la revocación, guarda un registro local de lo que vendió (auditoría), cierra su sesión y **borra los datos del negocio** (catálogo, ventas, fiados, cambios y cursores; la configuración del teléfono se conserva). Si el teléfono no vuelve a conectar no puede hacer daño: sus ventas ya sincronizadas las ve el jefe, y la credencial de 7 días es la red de seguridad.
+
+## Cierre de día (Lote A10)
+
+Antes de cerrar el período, el jefe pide a cada teléfono de empleado sus cambios pendientes: el canal local manda un `pedir` (el otro lado responde con un `delta`) y se hace una vuelta de nube (lo que el empleado ya subió). El resumen muestra por empleado sus ventas y su efectivo de hoy, su último contacto y cuántas ventas siguen sin sincronizar. Ese número lo anuncia cada teléfono en su latido (`pendientes`, ventas en cola sin enviar). El empleado sin contacto se nombra («Falta Luis: 3 ventas sin sincronizar») y el jefe decide si esperar o cerrar con lo que hay: las ventas que lleguen tarde caen en el período siguiente (Lote A8, `esVentaTardiaSinContar`).
 
 ## Qué NO viaja
 

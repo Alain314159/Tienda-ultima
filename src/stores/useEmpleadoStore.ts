@@ -22,10 +22,13 @@
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import type { Empleado } from '../types/empleado';
-import { db } from '../db';
+import { empleadoBloqueado } from '../types/empleado';
+import { db, seguimiento } from '../db';
 import { P } from '../utils/id';
 import { Log } from '../services/logger';
 import { CLAVE_ENVIADO, CLAVE_ESTADO_COMPLETO } from '../sync/nube';
+import { CLAVE_EMPAREJAMIENTOS } from '../sync/canalPersistente';
+import { guardarRegistroRevocacion, ventasPropiasParaAuditoria } from '../services/revocacion';
 
 /**
  * Marca en `db.config` del reseteo de subida tras la aprobación (una
@@ -66,6 +69,19 @@ export const useEmpleadoStore = defineStore('empleado', () => {
   const ocupado = ref(false);
   /** Último error en español (lo muestra quien llama). */
   const error = ref('');
+  /**
+   * ¿El terminal está bloqueado por el jefe? (Lote A10, diseño §7.3).
+   * Temporal: no borra nada ni revoca; el empleado sigue con sesión,
+   * solo no puede vender ni cobrar abonos hasta que el jefe lo quite.
+   */
+  const bloqueado = ref(false);
+  /**
+   * ¿El acceso de este empleado fue revocado? (Lote A10, diseño §2.1).
+   * Se pone al recibir la revocación (y al arrancar con una sesión
+   * guardada de un empleado ya revocado): la vista de Ventas muestra
+   * «Tu acceso fue revocado» y los datos del negocio ya están borrados.
+   */
+  const revocado = ref(false);
 
   /** ¿Hay un empleado con sesión vigente? */
   const haySesionEmpleado = computed(() => sesionVigente(sesion.value) && empleadoActivo.value !== null);
@@ -141,6 +157,107 @@ export const useEmpleadoStore = defineStore('empleado', () => {
   }
 
   /**
+   * Comprueba si la fila del empleado cambió tras una sincronización
+   * (Lote A10): la llaman `useNubeStore` tras cada vuelta de nube y
+   * `useRedTiendaStore` al aplicar un delta local. Sin empleado activo
+   * no hace nada.
+   *
+   * - Revocado (o fila desaparecida): aplica la revocación (borrado
+   *   de los datos del negocio + pantalla «Tu acceso fue revocado»).
+   * - Bloqueado: el terminal deja de vender (la vista muestra
+   *   «Terminal bloqueado por el jefe») hasta que el jefe lo quite.
+   * - Activo y sin bloqueo: actualiza la fila en memoria y quita el
+   *   bloqueo si lo había (el jefe lo quitó).
+   *
+   * El `clienteSupabase` opcional es solo para las pruebas (lo usa el
+   * cierre de sesión de nube de `aplicarRevocacion`).
+   */
+  async function comprobarEstadoTrasSync(clienteSupabase?: SupabaseClient): Promise<void> {
+    const actual = empleadoActivo.value;
+    if (!actual) return;
+    const fila = await db.empleados.get(actual.id).catch(() => undefined);
+    if (!fila || !fila.activo) {
+      await aplicarRevocacion(clienteSupabase);
+      return;
+    }
+    empleadoActivo.value = fila;
+    bloqueado.value = empleadoBloqueado(fila);
+  }
+
+  /**
+   * Aplica la revocación en este teléfono (Lote A10, diseño §2.1):
+   * guarda un registro local de lo que vendió el empleado (auditoría),
+   * cierra su sesión local y de nube, BORRA los datos del negocio
+   * (catálogo, ventas, fiados, cambios y cursores: reutiliza
+   * `borrarDatosLocales`, la configuración del teléfono se conserva),
+   * olvida los emparejamientos de la red local y para la red, el
+   * tiempo real y la vuelta de fondo. Al final pone `revocado` para
+   * que la vista muestre «Tu acceso fue revocado».
+   *
+   * El borrado NO depende de la nube: aunque el cierre de sesión falle
+   * (sin internet), los datos se borran igual. Si el borrado fallara,
+   * la sesión ya está cerrada y la pantalla de revocado se muestra
+   * igual: el empleado no puede vender, solo quedarían datos
+   * inaccesibles en el teléfono (se registra el error).
+   *
+   * El `clienteSupabase` opcional es solo para las pruebas.
+   */
+  async function aplicarRevocacion(clienteSupabase?: SupabaseClient): Promise<void> {
+    const e = empleadoActivo.value;
+    try {
+      const ventas = await db.ventas.toArray();
+      if (e) {
+        guardarRegistroRevocacion({
+          empleadoId: e.id,
+          nombre: e.nombre,
+          fechaRevocacion: e.fechaRevocacion ?? new Date().toISOString(),
+          ventas: ventasPropiasParaAuditoria(ventas, e.id),
+        });
+      }
+    } catch (err) {
+      Log.warn('empleado: no se pudo guardar el registro de auditoría de la revocación', err);
+    }
+    cerrarSesionLocal();
+    empleadoActivo.value = null;
+    sesion.value = null;
+    vinculo.value = 'sin-cuenta';
+    entradaPorNube.value = false;
+    bloqueado.value = false;
+    try {
+      const { salirDeNube, borrarDatosLocales } = await import('../sync/nube');
+      const ctx = { db, seg: seguimiento };
+      try {
+        await salirDeNube(ctx, { borrarDatosLocales: false }, clienteSupabase);
+      } catch (err) {
+        Log.warn('empleado: no se pudo cerrar la sesión de nube al revocar', err);
+      }
+      await borrarDatosLocales(ctx);
+    } catch (err) {
+      Log.error('empleado: no se pudieron borrar los datos del negocio al revocar', err);
+    }
+    try {
+      localStorage.removeItem(CLAVE_EMPAREJAMIENTOS);
+    } catch {
+      // Sin almacenamiento: nada que olvidar.
+    }
+    try {
+      const { useRedTiendaStore } = await import('./useRedTiendaStore');
+      useRedTiendaStore().detener();
+    } catch {
+      // Best-effort.
+    }
+    try {
+      const { useNubeStore } = await import('./useNubeStore');
+      const nube = useNubeStore();
+      nube.detenerSyncFondo();
+      nube.detenerTiempoReal();
+    } catch {
+      // Best-effort.
+    }
+    revocado.value = true;
+  }
+
+  /**
    * Restaura la sesión guardada al arrancar (o al abrir «Nube y
    * cuenta»): la sesión tiene que seguir vigente Y el empleado tiene
    * que seguir activo con credencial vigente; si no, se cierra sola
@@ -157,14 +274,19 @@ export const useEmpleadoStore = defineStore('empleado', () => {
     }
     const empleado = await db.empleados.get(guardada.empleadoId).catch(() => undefined);
     if (!empleado || !empleado.activo) {
-      cerrarSesionLocal();
-      empleadoActivo.value = null;
-      sesion.value = null;
-      vinculo.value = 'sin-cuenta';
+      // La sesión guardada es de un empleado ya revocado (la app se
+      // cerró entre el sync que trajo la revocación y la comprobación):
+      // se aplica la revocación completa (registro de auditoría +
+      // borrado de los datos del negocio) y queda `revocado` para que
+      // Ventas muestre «Tu acceso fue revocado» (Lote A10).
+      empleadoActivo.value = empleado ?? null;
+      await aplicarRevocacion();
       return;
     }
     empleadoActivo.value = empleado;
     sesion.value = guardada;
+    bloqueado.value = empleadoBloqueado(empleado);
+    revocado.value = false;
     await refrescarVinculo();
   }
 
@@ -242,6 +364,8 @@ export const useEmpleadoStore = defineStore('empleado', () => {
           entradaPorNube.value = true;
           empleadoActivo.value = empleado;
           sesion.value = sesionNueva;
+          bloqueado.value = empleadoBloqueado(empleado);
+          revocado.value = false;
           await refrescarVinculo();
           return sesionNueva;
         } catch (e) {
@@ -274,6 +398,8 @@ export const useEmpleadoStore = defineStore('empleado', () => {
       entradaPorNube.value = false;
       empleadoActivo.value = empleado;
       sesion.value = resultado.sesion;
+      bloqueado.value = empleadoBloqueado(empleado);
+      revocado.value = false;
       await refrescarVinculo();
       return resultado.sesion;
     } finally {
@@ -288,6 +414,8 @@ export const useEmpleadoStore = defineStore('empleado', () => {
     sesion.value = null;
     vinculo.value = 'sin-cuenta';
     entradaPorNube.value = false;
+    bloqueado.value = false;
+    revocado.value = false;
     error.value = '';
   }
 
@@ -298,11 +426,15 @@ export const useEmpleadoStore = defineStore('empleado', () => {
     entradaPorNube,
     ocupado,
     error,
+    bloqueado,
+    revocado,
     haySesionEmpleado,
     correoVinculo,
     cargarSesion,
     refrescarVinculo,
     comprobarVinculacion,
+    comprobarEstadoTrasSync,
+    aplicarRevocacion,
     iniciarSesion,
     cerrarSesion,
   };
