@@ -155,14 +155,20 @@ try {
   await emp.reload({ waitUntil: 'domcontentloaded' });
   await emp.locator('text=Ventas').first().waitFor({ timeout: 15000 });
   await emp.locator('button[aria-label*="Abrir cuenta nube"]').click();
-  await esperar(800);
+  // REND-96: CuentaNube es perezoso (defineAsyncComponent): el panel
+  // tarda un instante en cargar tras el clic, así que se espera al texto
+  // de la sesión con waitFor en vez de un sueño fijo de 800 ms (que
+  // fallaba 1 de 3 veces).
+  await emp.locator('text=/Sesión de empleado:\\s*Ana/').waitFor({ timeout: 15000 });
   const textoOffline = await emp.locator('body').innerText();
   ok('empleado: sin internet la sesión del día sigue vigente', /Sesión de empleado:\s*Ana/.test(textoOffline));
   await ctxEmp.setOffline(false);
 
   // Salir como empleado cierra la sesión local.
   await emp.locator('button:has-text("Salir como empleado")').click();
-  await esperar(800);
+  // REND-96: igual que arriba — esperar al formulario con waitFor, no
+  // con sueño fijo (el panel perezoso compite con el esperar(800)).
+  await emp.locator('text=/¿Eres empleado de una tienda\\?/').waitFor({ timeout: 15000 });
   const textoSalida = await emp.locator('body').innerText();
   ok('empleado: al salir vuelve el formulario de entrada', /¿Eres empleado de una tienda\?/.test(textoSalida));
 
