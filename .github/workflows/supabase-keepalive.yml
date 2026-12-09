@@ -1,6 +1,13 @@
 # El proyecto gratis de Supabase se pausa si durante una semana recibe pocas
 # peticiones; su guia de pausas dice que bastan unas pocas al dia. Este flujo
 # corre cuatro veces al dia y hace tres peticiones cada vez.
+# Desde la migración 0006 `sync_latido` solo lo ejecutan usuarios
+# autenticados (antes era público): el flujo entra primero con una cuenta
+# dedicada de mínimo privilegio (`keepalive-tienda-pro@example.com`, SIN
+# membresía en ninguna tienda, así que no puede leer datos de ninguna
+# tienda) y late con su JWT. La contraseña vive en el secreto de GitHub
+# KEEPALIVE_USER_PASSWORD (creada por la Auth Admin API con la
+# service_role key; ver docs/SINCRONIZACION.md «Keep-alive de GitHub»).
 # Ademas renueva la actividad del repositorio cada ~45 dias con un commit vacio
 # en la rama `keepalive`: GitHub apaga los horarios de los repositorios publicos
 # que llevan 60 dias sin actividad.
@@ -27,11 +34,20 @@ jobs:
         env:
           URL_NUBE: https://chstqhjoizljlpgehdkn.supabase.co
           CLAVE_PUBLICA: sb_publishable_kCpHDw6NQJgSU7P2yJSAAQ_fs7UjLvs
+          CORREO_KEEPALIVE: keepalive-tienda-pro@example.com
+          CLAVE_KEEPALIVE: ${{ secrets.KEEPALIVE_USER_PASSWORD }}
         run: |
+          # Entrar con la cuenta dedicada de keep-alive (migración 0006:
+          # sync_latido ya no es público). La contraseña es un secreto de
+          # GitHub y nunca se imprime; el token tampoco.
+          TOKEN=$(curl -s --max-time 30 -X POST "$URL_NUBE/auth/v1/token?grant_type=password" \
+            -H "apikey: $CLAVE_PUBLICA" -H 'Content-Type: application/json' \
+            -d "{\"email\":\"$CORREO_KEEPALIVE\",\"password\":\"$CLAVE_KEEPALIVE\"}" | jq -r '.access_token // empty')
+          if [ -z "$TOKEN" ]; then echo "no se pudo entrar con la cuenta de keep-alive"; exit 1; fi
           fallos=0
           for i in 1 2 3; do
             codigo=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 -X POST "$URL_NUBE/rest/v1/rpc/sync_latido" \
-              -H "apikey: $CLAVE_PUBLICA" -H "Authorization: Bearer $CLAVE_PUBLICA" \
+              -H "apikey: $CLAVE_PUBLICA" -H "Authorization: Bearer $TOKEN" \
               -H 'Content-Type: application/json' -d '{}')
             echo "latido $i: HTTP $codigo"
             if [ "$codigo" != "200" ]; then fallos=$((fallos + 1)); fi

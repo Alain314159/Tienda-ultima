@@ -2,7 +2,7 @@
 
 > **Lector:** quien mantiene la app o su asistente de IA ·
 > **Tipo:** referencia · **Versión de la app:** la vigente en `package.json` ·
-> **Última revisión:** 2026-12-08 (revisión final: migración 0005 APLICADA 2026-12-08 y verificada contra el proyecto real; migración 0006 escrita, SIN APLICAR; SEG-P1 revisado tras r8, sigue pendiente) · **Estado:** vigente
+> **Última revisión:** 2026-12-09 (revisión final: migración 0005 APLICADA 2026-12-08 y verificada contra el proyecto real; migración 0006 APLICADA Y VERIFICADA 2026-12-09, con keep-alive autenticado; SEG-P1 revisado tras r8, sigue pendiente) · **Estado:** vigente
 
 ## Resumen
 
@@ -118,7 +118,7 @@ de tiendas). El empleado no tiene «sus» datos en la nube: tiene
   (`revocar_miembro`, solo sobre la propia tienda) corta el acceso
   aunque el teléfono siga teniendo sesión. Detalle completo en
   [SINCRONIZACION.md](SINCRONIZACION.md) («Membresía de tienda»).
-- **Cierre del secuestro (migración 0006, SIN APLICAR):** `agregar_miembro`
+- **Cierre del secuestro (migración 0006, APLICADA 2026-12-09):** `agregar_miembro`
   rechaza agregar a quien ya sea dueño de una tienda con datos o con
   empleados, y rechaza que un empleado agregue a nadie (solo el dueño
   agrega). Nueva `salir_de_tienda()`: abandonar la propia membresía.
@@ -190,12 +190,13 @@ Alain, con usuarios de prueba que se borraron después: 8/10 PASS,
 [SINCRONIZACION.md](SINCRONIZACION.md) («Validación en el
 servidor»).
 
-### Cierres de la revisión final (migración 0006, SIN APLICAR)
+### Cierres de la revisión final (migración 0006, APLICADA Y VERIFICADA 2026-12-09)
 
 La migración 0006 (`supabase/migrations/0006_cierres_revision_final.sql`,
 revisión final, lote FIX-G) cierra cuatro huecos (R6 E2/P1/M1, R2 P4)
-y documenta un quinto (R2 M7). **Escrita y verificada en local, NO
-aplicada: no se aplica sin autorización explícita de Alain.**
+y documenta un quinto (R2 M7). **APLICADA Y VERIFICADA contra el
+proyecto real el 2026-12-09, con autorización total de Alain
+(2026-12-09): 8/10 PASS, 0 FAIL, 2 SKIP (Realtime en vivo).**
 
 - **R6 E2 — secuestro de tienda:** `agregar_miembro` solo lo llama el
   dueño y rechaza agregar a quien ya sea dueño de una tienda con datos
@@ -208,10 +209,12 @@ aplicada: no se aplica sin autorización explícita de Alain.**
   dueño y el servidor lo guardaba. El jefe sube las 21 sin filtro.
 - **R6 M1 — latido público:** `sync_latido` deja de ser ejecutable por
   cualquiera, incluido anónimo: exige sesión y solo `authenticated`
-  ejecuta. Solo devuelve `now()`, sin datos. **Precondición antes de
-  aplicar:** el keep-alive de GitHub lo llama anónimo para que el
-  proyecto gratis no se pause; hay que autenticarlo primero o el
-  proyecto podría pausarse.
+  ejecuta. Solo devuelve `now()`, sin datos. **Precondición resuelta
+  antes de aplicar:** el keep-alive de GitHub ya no late anónimo — entra
+  con una cuenta dedicada de mínimo privilegio (`keepalive-tienda-pro@example.com`,
+  sin membresía en ninguna tienda) y late con su JWT; la contraseña vive
+  en el secreto de GitHub `KEEPALIVE_USER_PASSWORD`. Detalle en
+  [SINCRONIZACION.md](SINCRONIZACION.md) («Keep-alive de GitHub»).
 - **R2 P4 — el rechazo ya no es silencioso:** nueva
   `sync_empujar_detalle`, que devuelve aceptadas + rechazadas con
   tabla, id y motivo. `sync_empujar` sigue devolviendo el mismo entero:
@@ -223,11 +226,14 @@ aplicada: no se aplica sin autorización explícita de Alain.**
   cuenta como lápida en ambos. Normalizar solo el servidor divergiría.
 
 Verificación: `tests/migracion-0006.test.js` (estático + simulación +
-lista permitida contra el código cliente) y
+lista permitida contra el código cliente; 24/24 PASS) y
 `tests/migracion-0006-verificacion-local.sql` (Postgres local:
 «VERIFICACION 0006: TODO OK»). La verificación real contra el proyecto
-queda pendiente de escribir al aplicar, solo con autorización explícita
-de Alain. Detalle completo en
+se hizo el 2026-12-09 con autorización total de Alain
+(`tests/migracion-0006-verificacion-real.mjs`, usuarios de prueba
+borrados después): 8/10 PASS, 0 FAIL, 2 SKIP (Realtime en vivo, sin
+websocket desde la VM); limpieza verificada: 0 filas y 0 usuarios de
+prueba. Detalle completo en
 [SINCRONIZACION.md](SINCRONIZACION.md) («Migración 0006»).
 
 ### Sesión guardada en el teléfono (riesgo aceptado consciente)
