@@ -231,6 +231,36 @@ describe('ComprasView: registrar compra', () => {
     w.unmount();
   });
 
+  it('snapshot viejo no cuela: otra pestaña gastó y la caja real no cubre (b, 2026-12-09)', async () => {
+    const errSpy = vi.spyOn(toast, 'error').mockImplementation(() => {});
+    await sembrarProducto({ id: 'p1', nombre: 'Aceite', precio: 200 });
+    await cargarTodo(); // snapshot: caja $1000
+
+    // Otra pestaña gasta $900 directo en la BD, sin recargar los stores:
+    // la caja real queda en $100 y el snapshot sigue diciendo $1000.
+    await db.compras.put({
+      id: 'c_otra',
+      fecha: new Date().toISOString(),
+      productoId: 'p1',
+      productoNombre: 'Aceite',
+      cantidad: 9,
+      costo: 100,
+      total: 900,
+      anulada: false,
+    });
+
+    const w = await montar();
+    await seleccionarProducto(w, 'aceite');
+    await w.find('input[placeholder="Cantidad"]').setValue('10'); // 10 × $50 = $500
+    await w.find('input[placeholder="Costo por unidad"]').setValue('50');
+    await clickGuardar(w);
+
+    // $500 cabe en el snapshot viejo ($1000) pero NO en la caja real ($100).
+    expect(errSpy).toHaveBeenCalledWith(expect.stringContaining('No hay suficiente en caja'), expect.anything());
+    expect(await db.compras.count()).toBe(1); // solo la compra de la otra pestaña
+    w.unmount();
+  });
+
   it('validaciones: cantidad 0/Infinity y costo negativo/Infinity', async () => {
     const errSpy = vi.spyOn(toast, 'error').mockImplementation(() => {});
     await sembrarProducto({ id: 'p1', nombre: 'Aceite', precio: 200 });

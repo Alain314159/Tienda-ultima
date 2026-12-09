@@ -789,6 +789,12 @@ const _onDbBlocked = () => {
 const _onDbVersionChange = () => {
   versionNuevaBD.value = true;
 };
+/** (a) 2026-12-09: importar un respaldo apaga el aviso de pérdida de
+ * datos: si el aviso ya estaba visible, los datos ya están y el banner
+ * quedaría obsoleto (lo emite importarData tras recargar los stores). */
+const _onDatosRestaurados = () => {
+  alertaPerdidaDatos.value = false;
+};
 const _onVisibility = () => {
   if (document.visibilityState === 'hidden') _flushPendientes();
   else if (document.visibilityState === 'visible') {
@@ -812,6 +818,7 @@ onMounted(() => {
   window.addEventListener('pwa:sw-error', _onSwError);
   window.addEventListener('db:blocked', _onDbBlocked);
   window.addEventListener('db:versionchange', _onDbVersionChange);
+  window.addEventListener('datos:restaurados', _onDatosRestaurados);
   // Flush al cerrar/cambiar de visibilidad (evita perder carrito por debounce)
   window.addEventListener('beforeunload', _flushPendientes);
   window.addEventListener('pagehide', _flushPendientes);
@@ -823,6 +830,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('pwa:sw-error', _onSwError);
   window.removeEventListener('db:blocked', _onDbBlocked);
   window.removeEventListener('db:versionchange', _onDbVersionChange);
+  window.removeEventListener('datos:restaurados', _onDatosRestaurados);
   window.removeEventListener('beforeunload', _flushPendientes);
   window.removeEventListener('pagehide', _flushPendientes);
   document.removeEventListener('visibilitychange', _onVisibility);

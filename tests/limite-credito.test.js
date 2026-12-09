@@ -31,7 +31,7 @@ import AppIcon from '../src/components/AppIcon.vue';
 import ClientesView from '../src/views/ClientesView.vue';
 
 function clienteBase(sobre = {}) {
-  return { id: 'c1', nombre: 'María', telefono: '58154333', creadoEn: Date.now(), ...sobre };
+  return { id: 'c1', nombre: 'María', telefono: '51234567', creadoEn: Date.now(), ...sobre };
 }
 
 function fiadoBase(id, sobre = {}) {
@@ -110,7 +110,7 @@ describe('superaLimiteCredito (regla pura)', () => {
 describe('actualizarCliente con límite de crédito', () => {
   it('guarda el tope y lo borra con null (vacío = sin límite)', async () => {
     const store = useClientesStore();
-    const c = await store.crearCliente('María', '58154333');
+    const c = await store.crearCliente('María', '51234567');
     const conTope = await store.actualizarCliente(c.id, { limiteCredito: 2000 });
     expect(conTope.limiteCredito).toBe(2000);
     // Sin cambio si no se pasa el campo.

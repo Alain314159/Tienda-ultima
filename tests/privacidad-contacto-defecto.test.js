@@ -38,11 +38,7 @@ const URL_WHATSAPP = /chat\.whatsapp\.com|wa\.me/i;
 
 function camposContactoPorDefecto() {
   const config = useConfigStore();
-  return [
-    config.cfg.contactoDireccion,
-    config.cfg.contactoTelefonos,
-    config.cfg.contactoGrupoWa,
-  ];
+  return [config.cfg.contactoDireccion, config.cfg.contactoTelefonos, config.cfg.contactoGrupoWa];
 }
 
 describe('privacidad: contacto por defecto sin datos reales', () => {

@@ -149,6 +149,19 @@ try {
   await esperar(1500);
   ok('jefe: producto Café creado', (await leerTabla(jefe, 'productos')).length === 1);
 
+  // Aporte de $1000: W5 (2026-12-09 §8) — la compra NO puede dejar la
+  // caja en negativo; sin efectivo no hay compra.
+  await jefe.locator('nav button:has-text("Más")').click();
+  await esperar(700);
+  await jefe.click('.sheet button:has-text("Caja")');
+  await esperar(1200);
+  await clickVisible(jefe, 'section:visible button:has-text("Aportar")');
+  await esperar(600);
+  await jefe.fill('#aporte-monto', '1000');
+  await clickVisible(jefe, '.modal-box button:has-text("Registrar aporte")');
+  await esperar(1500);
+  ok('jefe: aporte de $1000 registrado', (await leerTabla(jefe, 'capital')).reduce((s, x) => s + (x.monto || 0), 0) === 1000);
+
   // Compras → 2 unidades a $50 (stock para vender).
   await jefe.click('nav button:has-text("Compras")');
   await esperar(1200);
@@ -201,7 +214,11 @@ try {
   await emp.locator('text=Ventas').first().waitFor({ timeout: 15000 });
 
   await entrarEmpleado(emp, 'ana', 'secreta1');
-  await emp.locator('text=/Sesión de empleado:\\s*Ana/').waitFor({ timeout: 30000 });
+  // La sesión se comprueba por el banner persistente «Vendiendo como Ana»:
+  // el texto «Sesión de empleado: Ana» solo vive en el diálogo de cuenta
+  // (se cierra al entrar, App.vue alEntrarModoEmpleado) y en el toast
+  // (W5 §11 lo despide al navegar a Ventas): apenas ~0,2 s visible.
+  await emp.locator('text=/Vendiendo como Ana/').waitFor({ timeout: 30000 });
   ok('empleado: entra directo con usuario + contraseña', true);
 
   // El guard no deja abrir Caja ni Equipo: vuelve a Ventas.
@@ -308,7 +325,7 @@ try {
   await emp.evaluate(() => window.scrollTo(0, 99999));
   await esperar(500);
   await emp.locator('button[aria-label*="Abrir cuenta nube"]').click();
-  await emp.locator('text=/Sesión de empleado:\\s*Ana/').waitFor({ timeout: 10000 });
+  await emp.locator('text=/Vendiendo como Ana/').waitFor({ timeout: 10000 });
   ok('empleado: con scroll el botón «Nube y cuenta» sigue abriendo el panel', true);
   await emp.keyboard.press('Escape').catch(() => {});
   await esperar(300);
@@ -326,7 +343,7 @@ try {
   await emp.reload({ waitUntil: 'networkidle' });
   await emp.locator('text=Ventas').first().waitFor({ timeout: 15000 });
   await entrarEmpleado(emp, 'ana', 'secreta1');
-  await emp.locator('text=/Sesión de empleado:\\s*Ana/').waitFor({ timeout: 30000 });
+  await emp.locator('text=/Vendiendo como Ana/').waitFor({ timeout: 30000 });
   const anaRenovada = (await leerTabla(emp, 'empleados')).find((e) => e.usuario === 'ana');
   const venceMs = new Date(anaRenovada.caducidadCredencial).getTime();
   ok('empleado: al entrar con la credencial por caducar se renueva a ~7 días', venceMs - ahoraMs > 6 * 24 * 60 * 60 * 1000, `vence en ${Math.round((venceMs - ahoraMs) / 3600000)}h`);

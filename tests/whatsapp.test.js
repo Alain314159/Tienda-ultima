@@ -52,14 +52,14 @@ beforeEach(() => {
 
 describe('normalizarTelefonoWa', () => {
   it('móvil cubano de 8 dígitos se completa con 53', () => {
-    expect(normalizarTelefonoWa('58154333')).toBe('5358154333');
-    expect(normalizarTelefonoWa('58 15 43 33')).toBe('5358154333');
-    expect(normalizarTelefonoWa('+53 58154333')).toBe('5358154333');
-    expect(normalizarTelefonoWa('005358154333')).toBe('5358154333');
+    expect(normalizarTelefonoWa('51234567')).toBe('5351234567');
+    expect(normalizarTelefonoWa('51 23 45 67')).toBe('5351234567');
+    expect(normalizarTelefonoWa('+53 51234567')).toBe('5351234567');
+    expect(normalizarTelefonoWa('005351234567')).toBe('5351234567');
   });
 
   it('número ya internacional se deja como está', () => {
-    expect(normalizarTelefonoWa('5358154333')).toBe('5358154333');
+    expect(normalizarTelefonoWa('5351234567')).toBe('5351234567');
     expect(normalizarTelefonoWa('+1 555 123 4567')).toBe('15551234567');
   });
 
@@ -73,8 +73,8 @@ describe('normalizarTelefonoWa', () => {
 
 describe('urlWhatsApp', () => {
   it('con teléfono abre el chat de ese contacto con el texto codificado', () => {
-    const url = urlWhatsApp('Hola María', '58154333');
-    expect(url).toBe('https://wa.me/5358154333?text=' + encodeURIComponent('Hola María'));
+    const url = urlWhatsApp('Hola María', '51234567');
+    expect(url).toBe('https://wa.me/5351234567?text=' + encodeURIComponent('Hola María'));
   });
 
   it('sin teléfono abre el selector con el texto', () => {
@@ -159,7 +159,7 @@ describe('compartirPorWhatsApp', () => {
   it('usa Share de Capacitor primero (no cae a navigator.share ni a wa.me)', async () => {
     mockNavigatorShare(vi.fn(async () => {}));
     const { compartirPorWhatsApp } = useCompartir();
-    const via = await compartirPorWhatsApp('Hola María', '58154333');
+    const via = await compartirPorWhatsApp('Hola María', '51234567');
     expect(via).toBe('share');
     expect(shareState.llamadas).toHaveLength(1);
     expect(shareState.llamadas[0].text).toBe('Hola María');
@@ -173,7 +173,7 @@ describe('compartirPorWhatsApp', () => {
     const share = vi.fn(async () => {});
     mockNavigatorShare(share);
     const { compartirPorWhatsApp } = useCompartir();
-    const via = await compartirPorWhatsApp('Hola María', '58154333');
+    const via = await compartirPorWhatsApp('Hola María', '51234567');
     expect(via).toBe('share');
     expect(share).toHaveBeenCalledWith(expect.objectContaining({ text: 'Hola María' }));
     expect(window.open).not.toHaveBeenCalled();
@@ -183,10 +183,10 @@ describe('compartirPorWhatsApp', () => {
     shareState.comportamiento = 'no-disponible';
     mockNavigatorShare(undefined);
     const { compartirPorWhatsApp } = useCompartir();
-    const via = await compartirPorWhatsApp('Hola María', '58154333');
+    const via = await compartirPorWhatsApp('Hola María', '51234567');
     expect(via).toBe('wa');
     expect(window.open).toHaveBeenCalledWith(
-      'https://wa.me/5358154333?text=' + encodeURIComponent('Hola María'),
+      'https://wa.me/5351234567?text=' + encodeURIComponent('Hola María'),
       '_blank'
     );
   });
@@ -195,7 +195,7 @@ describe('compartirPorWhatsApp', () => {
     shareState.comportamiento = 'abortar';
     mockNavigatorShare(vi.fn(async () => {}));
     const { compartirPorWhatsApp } = useCompartir();
-    const via = await compartirPorWhatsApp('Hola María', '58154333');
+    const via = await compartirPorWhatsApp('Hola María', '51234567');
     expect(via).toBe('share');
     expect(navigator.share).not.toHaveBeenCalled();
     expect(window.open).not.toHaveBeenCalled();

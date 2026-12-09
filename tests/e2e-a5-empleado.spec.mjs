@@ -136,10 +136,13 @@ try {
   const textoError = await emp.locator('body').innerText();
   ok('empleado: clave mala muestra el error en español', /quedan 4 intentos/.test(textoError));
 
-  // Contraseña buena → sesión del día + vínculo pendiente.
+  // Contraseña buena → sesión del día + vínculo pendiente. La sesión se
+  // comprueba por el banner persistente «Vendiendo como Ana»: el texto
+  // «Sesión de empleado: Ana» solo vive ~0,2 s (el diálogo se cierra al
+  // entrar y W5 §11 despide el toast al navegar a Ventas).
   await seccionEmp.locator('input[type="password"]').fill('secreta1');
   await seccionEmp.locator('button:has-text("Entrar como empleado")').click();
-  await emp.locator('text=/Sesión de empleado:\\s*Ana/').waitFor({ timeout: 30000 });
+  await emp.locator('text=/Vendiendo como Ana/').waitFor({ timeout: 30000 });
   // Al entrar en modo empleado el panel «Nube y cuenta» se cierra y la
   // app va a Ventas (alEntrarModoEmpleado, Lote A6): la sesión y el
   // vínculo solo se ven reabriendo el panel desde el indicador.

@@ -131,6 +131,12 @@ export async function importarData(d: Respaldo, importando: Ref<boolean>) {
     }
     // La cfg ya se fusionó (saneada, sin PIN) dentro de la transacción.
     await recargarTodoStores();
+    // (a) 2026-12-09: avisar al shell de que los datos ya están. El
+    // detector de pérdida (H-E1) solo corre al arrancar: si el aviso ya
+    // estaba visible, la importación lo dejaría obsoleto (los datos ya
+    // están y el banner seguiría diciendo que se perdieron). App.vue lo
+    // escucha y apaga el aviso.
+    if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('datos:restaurados'));
     // P1-B: pausar la sync tras restaurar (ver pausarSyncTrasRestaurar).
     // Solo en éxito: si la importación falló y se hizo rollback, los
     // datos son los de antes y no hay nada que proteger.

@@ -90,17 +90,28 @@ export function compraCabeEnCaja(total: number, saldoCaja: number): boolean {
  * Dentro de una transacción Dexie que incluya las tablas leídas, las
  * lecturas se unen a esa transacción (lote C1/E2: el retiro/reparto
  * valida la caja dentro de la transacción, no contra el snapshot).
+ *
+ * `capitalInicial` (opcional): la cfg en memoria es la fuente de verdad
+ * que muestra la pantalla y usa useCajaStore.saldoCaja; la fila de
+ * db.config es solo su copia persistida y puede ir por detrás (un cambio
+ * fire-and-forget aún no guardado, o una cfg puesta a mano en memoria).
+ * Quien llama con la cfg viva evita bloquear compras que la caja real
+ * sí cubre; sin el parámetro se lee la fila de la BD (comportamiento
+ * anterior, el que usa el retiro).
  */
-export async function saldoCajaFresco(): Promise<number> {
+export async function saldoCajaFresco(capitalInicial?: number): Promise<number> {
   const capital = await db.capital.toArray();
   const socios = await db.socios.toArray();
   const ventas = await db.ventas.toArray();
   const compras = await db.compras.toArray();
   const retiros = await db.retiros.toArray();
   const movCaja = await db.movCaja.toArray();
-  const cfgRow = await db.config.get('cfg');
+  const ini =
+    capitalInicial === undefined
+      ? n(((await db.config.get('cfg'))?.value as { capitalInicial?: number } | undefined)?.capitalInicial)
+      : n(capitalInicial);
   return saldoCajaDe({
-    capitalInicial: n((cfgRow?.value as { capitalInicial?: number } | undefined)?.capitalInicial),
+    capitalInicial: ini,
     capital,
     socios,
     ventas,

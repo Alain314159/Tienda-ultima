@@ -139,9 +139,20 @@ const irACaja = async (page) => {
     await page.fill('input[placeholder="Nombre del producto"]', 'Papa Test');
     await page.fill('input[placeholder="Precio de venta"]', '8');
     await page.fill('input[placeholder="Stock mín."]', '3');
-    await clickVisible(page, 'section:visible button:has-text("Guardar")');
+    await clickVisible(page, '.modal-box button:has-text("Guardar")');
     await esperar(1500);
     check('Producto creado en DB', (await leerDB(page, 'productos', (arr) => arr.length)) === 1);
+
+    // Aporte de $50: W5 (2026-12-09 §8) — la compra NO puede dejar la
+    // caja en negativo; sin efectivo no hay compra.
+    console.log('\n▶️  TEST: Aporte de $50 para poder comprar');
+    await irACaja(page);
+    await clickVisible(page, 'section:visible button:has-text("Aportar")');
+    await esperar(600);
+    await page.fill('#aporte-monto', '50');
+    await clickVisible(page, '.modal-box button:has-text("Registrar aporte")');
+    await esperar(1500);
+    check('Aporte registrado ($50)', igual(await leerDB(page, 'capital', (arr) => arr.reduce((s, x) => s + (x.monto || 0), 0)), 50));
 
     console.log('\n▶️  TEST: Registrar compra de 10 a $5');
     await page.click('nav button:has-text("Compras")');
@@ -194,9 +205,16 @@ const irACaja = async (page) => {
     console.log('\n▶️  TEST: Exportar respaldo JSON');
     await page.click('button[aria-label="Ajustes"]');
     await esperar(1200);
+    // Ajustes tiene menú de 6 secciones: el respaldo vive en «Datos y seguridad».
+    await clickVisible(page, 'button[data-menu="datos"]');
+    await esperar(800);
+    // W4 (2026-12-09): exportar es en dos pasos — «Exportar respaldo»
+    // abre el selector y «Sin cifrar» descarga el JSON plano.
     const respaldoPath = path.join(os.tmpdir(), 'respaldo-e2e-' + Date.now() + '.json');
+    await clickVisible(page, 'button:has-text("Exportar respaldo")');
+    await esperar(600);
     const downloadPromise = page.waitForEvent('download', { timeout: 15000 });
-    await clickVisible(page, 'button:has-text("Exportar respaldo (JSON)")');
+    await clickVisible(page, 'button:has-text("Sin cifrar")');
     const download = await downloadPromise;
     await download.saveAs(respaldoPath);
     const respaldoStat = await fs.stat(respaldoPath);
@@ -207,14 +225,17 @@ const irACaja = async (page) => {
       respaldoJson.ventas.length === 1 && respaldoJson.ventas[0].total === 24 && !respaldoJson.ventas[0].anulada,
       'ventas=' + respaldoJson.ventas.length
     );
-    // Cerrar Ajustes (botón «Cerrar» al final del modal)
-    await clickVisible(page, '.modal button:has-text("Cerrar")');
+    // Cerrar Ajustes: «‹ Volver» al menú y luego «Cerrar» (la sección no
+    // tiene su propio botón de cierre).
+    await clickVisible(page, '.modal-box button:has-text("Volver")');
+    await esperar(500);
+    await clickVisible(page, '.modal-box button:has-text("Cerrar")');
     await esperar(800);
 
-    // ============ ARQUEO CON SOBRANTE ============
-    // Saldo del sistema: 0 inicial + 24 venta − 50 compra = −26.
-    // Contado físico 0 → sobra 26 → ingreso de 26 y caja en 0.
-    console.log('\n▶️  TEST: Arqueo con sobrante (físico 0, sistema −26)');
+    // ============ ARQUEO CON FALTANTE ============
+    // Saldo del sistema: 50 aporte + 24 venta − 50 compra = 24.
+    // Contado físico 0 → falta 24 → egreso de 24 y caja en 0.
+    console.log('\n▶️  TEST: Arqueo con faltante (físico 0, sistema 24)');
     await irACaja(page);
     // HITO 3: el formulario de arqueo se abre con su botón en la tarjeta
     // "Merma, gastos y arqueo" (el de envío está dentro de #ref-arqueo).
@@ -227,9 +248,9 @@ const irACaja = async (page) => {
     await esperar(1500);
     const arqueoData = await leerDB(page, 'arqueos', (arr) => arr[0]);
     check('Arqueo registrado', !!arqueoData, JSON.stringify(arqueoData));
-    check('Arqueo: sistema −26, físico 0, sobrante 26', arqueoData && igual(arqueoData.cajaSistema, -26) && igual(arqueoData.cajaFisica, 0) && igual(arqueoData.faltanteSobrante, 26), JSON.stringify(arqueoData));
+    check('Arqueo: sistema 24, físico 0, faltante −24', arqueoData && igual(arqueoData.cajaSistema, 24) && igual(arqueoData.cajaFisica, 0) && igual(arqueoData.faltanteSobrante, -24), JSON.stringify(arqueoData));
     const movAjuste = await leerDB(page, 'movCaja', (arr) => arr.filter((m) => (m.concepto || '').includes('Ajuste por arqueo')));
-    check('Ajuste por arqueo: 1 ingreso de 26', movAjuste.length === 1 && movAjuste[0].tipo === 'ingreso' && igual(movAjuste[0].monto, 26), JSON.stringify(movAjuste));
+    check('Ajuste por arqueo: 1 egreso de 24', movAjuste.length === 1 && movAjuste[0].tipo === 'egreso' && igual(movAjuste[0].monto, 24), JSON.stringify(movAjuste));
 
     // ============ ANULAR VENTA ============
     console.log('\n▶️  TEST: Anular la venta desde el historial');
@@ -238,6 +259,13 @@ const irACaja = async (page) => {
     const btnAnular = page.locator('.item:has-text("Papa Test") button:has-text("Anular")').first();
     await btnAnular.waitFor({ state: 'visible', timeout: 10000 });
     await btnAnular.click();
+    await esperar(800);
+    // El motivo es obligatorio (lote N1): elegir una opción y Aceptar;
+    // luego llega la confirmación «Anular venta».
+    await clickVisible(page, '.modal-box button:has-text("Cliente se arrepintió")');
+    await esperar(400);
+    await clickVisible(page, '.modal-box button:has-text("Aceptar")');
+    await esperar(800);
     await autoConfirmarModal(page, 'Confirmar');
     await esperar(1500);
     const ventaAnulada = await leerDB(page, 'ventas', (arr) => arr[0]);
@@ -256,7 +284,7 @@ const irACaja = async (page) => {
     await esperar(2000);
     const cierre = await leerDB(page, 'cierres', (arr) => arr[0]);
     check('Cierre registrado', !!cierre, JSON.stringify(cierre));
-    // La venta anulada no entra: ventas 0, numVentas 0. Caja: 0 + 0 − 50 + 26 = −24.
+    // La venta anulada no entra: ventas 0, numVentas 0. Caja: 50 aporte + 0 ventas − 50 compra − 24 ajuste arqueo = −24.
     check('Cierre excluye la venta anulada (ventas 0, numVentas 0)', !!cierre && cierre.ventas === 0 && cierre.numVentas === 0, JSON.stringify(cierre));
     check('Cierre cajaFinal = −24', !!cierre && igual(cierre.cajaFinal, -24), 'cajaFinal=' + (cierre && cierre.cajaFinal));
     check('Cierre con valor de inventario 50 (10 uds. × 5)', !!cierre && igual(cierre.valorInventario, 50), 'valorInventario=' + (cierre && cierre.valorInventario));
@@ -271,18 +299,21 @@ const irACaja = async (page) => {
     await esperar(700);
     await page.fill('input[placeholder="Nombre del producto"]', 'Basura Test');
     await page.fill('input[placeholder="Precio de venta"]', '1');
-    await clickVisible(page, 'section:visible button:has-text("Guardar")');
+    await clickVisible(page, '.modal-box button:has-text("Guardar")');
     await esperar(1500);
     check('Producto basura creado (2 productos)', (await leerDB(page, 'productos', (arr) => arr.length)) === 2);
 
     await page.click('button[aria-label="Ajustes"]');
     await esperar(1200);
+    // El input de importar vive en la sección «Datos y seguridad».
+    await clickVisible(page, 'button[data-menu="datos"]');
+    await esperar(800);
     await page.setInputFiles('#impFile', respaldoPath);
     await esperar(1500);
     await autoConfirmarModal(page, 'Confirmar');
     await esperar(2500);
     const productosTrasRestore = await leerDB(page, 'productos', (arr) => arr.map((p) => p.nombre));
-    check('Restaurar: vuelve solo Papa Test (la basura desaparece)', productosTrasRestore.length === 1 && productosTrasRestore[0] === 'Papa Test', JSON.stringify(productosTrasRestore));
+    check('Restaurar: vuelve solo Papa Test (la basura desaparece)', productosTrasRestore.length === 1 && productosTrasRestore[0].toLowerCase() === 'papa test', JSON.stringify(productosTrasRestore));
     const ventaTrasRestore = await leerDB(page, 'ventas', (arr) => arr[0]);
     check('Restaurar: la venta vuelve activa ($24)', !!ventaTrasRestore && !ventaTrasRestore.anulada && igual(ventaTrasRestore.total, 24), JSON.stringify(ventaTrasRestore));
     const stockTrasRestore = await leerDB(page, 'lotes', (arr) => arr.reduce((s, l) => s + (l.cantidadInicial - l.cantidadVendida), 0));

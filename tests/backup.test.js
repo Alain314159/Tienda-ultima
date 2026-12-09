@@ -111,6 +111,41 @@ describe('importarData', () => {
     expect(productos.productos.some((p) => p.id === 'p_1')).toBe(true);
   });
 
+  it('avisa al shell de que los datos ya están (apaga el aviso de pérdida)', async () => {
+    // (a) 2026-12-09: el detector de pérdida solo corre al arrancar; si
+    // el aviso ya estaba visible, la importación lo dejaba obsoleto.
+    const eventos = [];
+    const espia = vi.spyOn(window, 'dispatchEvent').mockImplementation((e) => {
+      eventos.push(e.type);
+      return true;
+    });
+    try {
+      const b = useBackupStore();
+      await b.importarData({
+        productos: [{ id: 'p_1', nombre: 'Café', precio: 25 }],
+        ventas: [],
+      });
+      expect(eventos).toContain('datos:restaurados');
+    } finally {
+      espia.mockRestore();
+    }
+  });
+
+  it('una importación fallida NO avisa de datos restaurados', async () => {
+    const eventos = [];
+    const espia = vi.spyOn(window, 'dispatchEvent').mockImplementation((e) => {
+      eventos.push(e.type);
+      return true;
+    });
+    try {
+      const b = useBackupStore();
+      await expect(b.importarData({ compras: 'basura' })).rejects.toThrow('Datos invalidos');
+      expect(eventos).not.toContain('datos:restaurados');
+    } finally {
+      espia.mockRestore();
+    }
+  });
+
   it('aplica la cfg del respaldo SIN romper la referencia capturada (regresión huérfana)', async () => {
     const configStore = useConfigStore();
     const cfgViva = configStore.cfg; // referencia capturada como hace App.vue/storeToRefs

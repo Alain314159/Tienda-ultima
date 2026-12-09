@@ -263,11 +263,12 @@ import { MOTIVOS_ANULACION } from '../stores/useVentasStore';
 import { compraSchema, validar } from '../schemas/index';
 import { useLotesStore } from '../stores/useLotesStore';
 import { useProductosStore } from '../stores/useProductosStore';
+import { useConfigStore } from '../stores/useConfigStore';
 import { useCajaStore } from '../stores/useCajaStore';
 import { useUIStore } from '../stores/useUIStore';
 import { useHistorial } from '../composables/useHistorial';
 import { recargarStoresRefs } from '../stores/recarga';
-import { compraCabeEnCaja } from '../services/saldoCaja';
+import { compraCabeEnCaja, saldoCajaFresco } from '../services/saldoCaja';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
 import { teclaActiva } from '../utils/teclado';
@@ -278,6 +279,7 @@ const comprasStore = useComprasStore();
 const lotesStore = useLotesStore();
 const productosStore = useProductosStore();
 const cajaStore = useCajaStore();
+const configStore = useConfigStore();
 
 const sec = 'compras';
 // Carga perezosa (4.8): estas tablas ya vienen del arranque, así que esto
@@ -527,37 +529,57 @@ async function guardarCompra() {
     const compraId = f.editId || genId('c');
     try {
       if (f.editId) {
-        await db.transaction('rw', db.compras, db.lotes, db.cambios, async () => {
-          // Lectura FRESCA de compra y lote: validar contra el store reactivo
-          // FUERA de la transacción permitía editar un lote ya vendido en
-          // otra pestaña, y el spread del lote obsoleto PISABA su
-          // cantidadVendida (stock inflado en silencio)
-          const c = await db.compras.get(f.editId);
-          if (!c)
-            throw new Error('Esta compra ya no existe: pudo eliminarse en otro dispositivo. Vuelve a cargar la lista.');
-          const l = await db.lotes.where('compraId').equals(f.editId).first();
-          if (l && n(l.cantidadVendida) > 0)
-            throw new Error('Este lote ya tiene ventas registradas, por eso no se puede editar la compra');
-          await P(db.compras, {
-            ...c,
-            productoId: f.productoId,
-            productoNombre: f.nombre,
-            productoUnidad: unidadProd,
-            cantidad: cant,
-            costo,
-            total,
-            unidad: unidadProd,
-          });
-          if (l)
-            await P(db.lotes, {
-              ...l,
+        await db.transaction(
+          'rw',
+          [db.compras, db.lotes, db.cambios, db.ventas, db.capital, db.socios, db.movCaja, db.config, db.retiros],
+          async () => {
+            // Lectura FRESCA de compra y lote: validar contra el store reactivo
+            // FUERA de la transacción permitía editar un lote ya vendido en
+            // otra pestaña, y el spread del lote obsoleto PISABA su
+            // cantidadVendida (stock inflado en silencio)
+            const c = await db.compras.get(f.editId);
+            if (!c)
+              throw new Error(
+                'Esta compra ya no existe: pudo eliminarse en otro dispositivo. Vuelve a cargar la lista.'
+              );
+            const l = await db.lotes.where('compraId').equals(f.editId).first();
+            if (l && n(l.cantidadVendida) > 0)
+              throw new Error('Este lote ya tiene ventas registradas, por eso no se puede editar la compra');
+            // (b) 2026-12-09: validación autoritativa DENTRO de la
+            // transacción, con saldo fresco: otra pestaña pudo gastar
+            // después del pre-chequeo. El total viejo se devuelve (la
+            // compra que se edita ya está restada en el saldo fresco).
+            const cajaFrescaTx = await saldoCajaFresco(n(configStore.capitalInicial));
+            const disponibleTx = m(cajaFrescaTx + n(c.total));
+            if (!compraCabeEnCaja(total, disponibleTx))
+              throw new Error(
+                'No hay suficiente en caja: cuesta ' +
+                  fmt(total) +
+                  ' y hay ' +
+                  fmt(disponibleTx) +
+                  '. Haz primero un aporte en Caja y vuelve a intentarlo.'
+              );
+            await P(db.compras, {
+              ...c,
               productoId: f.productoId,
               productoNombre: f.nombre,
               productoUnidad: unidadProd,
-              cantidadInicial: cant,
+              cantidad: cant,
               costo,
+              total,
+              unidad: unidadProd,
             });
-        });
+            if (l)
+              await P(db.lotes, {
+                ...l,
+                productoId: f.productoId,
+                productoNombre: f.nombre,
+                productoUnidad: unidadProd,
+                cantidadInicial: cant,
+                costo,
+              });
+          }
+        );
       } else {
         const compra = {
           id: compraId,
@@ -579,10 +601,26 @@ async function guardarCompra() {
           costo,
           fecha: compra.fecha,
         };
-        await db.transaction('rw', db.compras, db.lotes, db.cambios, async () => {
-          await P(db.compras, compra as import('../types').Compra);
-          await P(db.lotes, lote);
-        });
+        await db.transaction(
+          'rw',
+          [db.compras, db.lotes, db.cambios, db.ventas, db.capital, db.socios, db.movCaja, db.config, db.retiros],
+          async () => {
+            // (b) 2026-12-09: validación autoritativa DENTRO de la
+            // transacción, con saldo fresco (mismo patrón que el retiro):
+            // otra pestaña pudo gastar después del pre-chequeo.
+            const cajaFrescaTx = await saldoCajaFresco(n(configStore.capitalInicial));
+            if (!compraCabeEnCaja(total, m(cajaFrescaTx)))
+              throw new Error(
+                'No hay suficiente en caja: cuesta ' +
+                  fmt(total) +
+                  ' y hay ' +
+                  fmt(m(cajaFrescaTx)) +
+                  '. Haz primero un aporte en Caja y vuelve a intentarlo.'
+              );
+            await P(db.compras, compra as import('../types').Compra);
+            await P(db.lotes, lote);
+          }
+        );
       }
       // Solo el asiento de esta compra (P2-B, 4.4). H-E3 (lote r2):
       // best-effort: la compra YA está guardada; si la regeneración
@@ -611,18 +649,26 @@ async function guardarCompra() {
     }
   };
 
-  // W5 (2026-12-09, §8): la compra NO puede dejar la caja en negativo —
-  // mismo criterio que el retiro (ver compraCabeEnCaja en saldoCaja.ts):
-  // no hay compras a crédito en el diseño, así que no hay «confirmar con
-  // aviso» que valga: si el total supera el saldo, se BLOQUEA y se dice
-  // cuánto hay y que hay que aportar antes. El saldo es el del store
-  // cargado (el mismo que muestra la pantalla y el que usa el pre-chequeo
-  // del reparto: las compras no tienen método de store con validación
-  // fresca dentro de la transacción como el retiro, se guardan directo
-  // en la vista). Al editar, el total viejo se devuelve: esa compra ya
-  // está restada en el saldo y se sustituye, no se suma.
+  // W5 (2026-12-09, §8) + (b) integración: la compra NO puede dejar la
+  // caja en negativo — mismo criterio que el retiro (ver compraCabeEnCaja
+  // en saldoCaja.ts): no hay compras a crédito en el diseño, así que no
+  // hay «confirmar con aviso» que valga: si el total supera el saldo, se
+  // BLOQUEA y se dice cuánto hay y que hay que aportar antes. El saldo es
+  // FRESCO de la BD (saldoCajaFresco), no el del store: otra pestaña pudo
+  // gastar después del snapshot y el pre-chequeo contra el store dejaba
+  // pasar compras que la caja real no cubría. La autoritativa va dentro
+  // de la transacción (ver ejecutar()). El capitalInicial se pasa desde
+  // la cfg viva: es la misma fuente que muestra la pantalla (ver
+  // saldoCajaFresco). Al editar, el total viejo se devuelve: esa compra
+  // ya está restada en el saldo y se sustituye, no se suma.
   const totalAnterior = f.editId ? n(comprasStore.compras.find((x) => x.id === f.editId)?.total) : 0;
-  const disponible = m(cajaStore.saldoCaja + totalAnterior);
+  let cajaFresca: number;
+  try {
+    cajaFresca = await saldoCajaFresco(n(configStore.capitalInicial));
+  } catch {
+    return toastMsg('No se pudo leer la caja: reinténtalo.', TOAST.BAD);
+  }
+  const disponible = m(cajaFresca + totalAnterior);
   if (!compraCabeEnCaja(total, disponible)) {
     return toastMsg(
       'No hay suficiente en caja: cuesta ' +

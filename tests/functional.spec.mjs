@@ -169,6 +169,23 @@ const leerDB = (page, store, fn) => page.evaluate(async ({ store: nombreStore, f
     const numProd = await leerDB(page, 'productos', arr => arr.length);
     check('Producto creado en DB', numProd === 1, 'count=' + numProd);
 
+    // ============ APORTE ============
+    // W5 (2026-12-09 §8): la compra NO puede dejar la caja en negativo:
+    // sin efectivo no hay compra. Se aporta $1000 antes de comprar.
+    console.log('\n▶️  TEST: Aporte de $1000 para poder comprar');
+    await page.click('nav button:has-text("Más")');
+    await esperar(700);
+    await page.click('.sheet button:has-text("Caja")');
+    await esperar(1200);
+    await clickVisible(page, 'section:visible button:has-text("Aportar")');
+    await esperar(600);
+    await page.fill('#aporte-monto', '1000');
+    await clickVisible(page, '.modal-box button:has-text("Registrar aporte")');
+    await esperar(1500);
+
+    const aporteData = await leerDB(page, 'capital', arr => arr.reduce((s, x) => s + (x.monto || 0), 0));
+    check('Aporte registrado ($1000)', igual(aporteData, 1000), 'total=$' + aporteData);
+
     // ============ COMPRA ============
     console.log('\n▶️  TEST: Registrar compra de 10 a $5');
     await page.click('nav button:has-text("Compras")');
@@ -312,7 +329,7 @@ const leerDB = (page, store, fn) => page.evaluate(async ({ store: nombreStore, f
 
     // ============ SALDO EN CAJA ============
     console.log('\n▶️  TEST: Saldo en caja');
-    console.log('  Esperado: 0 (cap) + $24 (venta) - $50 (compra) - $50 (gasto con espejo movCaja) = -$76');
+    console.log('  Esperado: $1000 (aporte) + $24 (venta) - $50 (compra) - $50 (gasto con espejo movCaja) = $924');
 
     const caja = await page.evaluate(async () => {
       const dbReq = indexedDB.open('TiendaProDB');
@@ -338,7 +355,7 @@ const leerDB = (page, store, fn) => page.evaluate(async ({ store: nombreStore, f
     // Misma fórmula acumulativa que useCajaStore.saldoCaja
     const saldo = caja.capitalInicial + caja.ventas + caja.capital - caja.compras - caja.retiros + caja.movCajaNeto;
     console.log('  Detalle: ' + JSON.stringify(caja));
-    check('Saldo en caja = -$76', igual(saldo, -76), 'saldo=$' + saldo);
+    check('Saldo en caja = $924', igual(saldo, 924), 'saldo=$' + saldo);
 
     check('Libro diario generado', libro.num > 0, 'asientos=' + libro.num);
     check('Libro balanceado (Debe = Haber)', igual(libro.totalDebe, libro.totalHaber),
