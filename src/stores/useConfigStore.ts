@@ -69,10 +69,16 @@ export const useConfigStore = defineStore('config', () => {
 
     // Tienda
     nombreTienda: '',
-    // Contacto de la lista de precios (editable en Ajustes > Personalización)
-    contactoDireccion: 'Calle 27 #41, entre Manuel Angulo y Adel Calderón. Rpto 26 de Julio.',
-    contactoTelefonos: '58154333 · 56763562 · 51438680 · 50102979 · 24429628',
-    contactoGrupoWa: 'https://chat.whatsapp.com/I9U92wF5PmV7XGsvqbsfQm',
+    // Contacto de la lista de precios (editable en Ajustes > Personalización).
+    // VACÍO por defecto, a propósito: la demo pública NO puede traer
+    // precargados los datos reales de contacto de nadie, y el código no
+    // distingue demo web de app real, así que un usuario nuevo empieza
+    // con su tienda vacía y rellena sus propios datos en Ajustes.
+    // (Antes traía aquí dirección y teléfonos reales y un grupo de
+    // WhatsApp real: hallazgo de privacidad de la prueba 2026-12-09.)
+    contactoDireccion: '',
+    contactoTelefonos: '',
+    contactoGrupoWa: '',
 
     // UI
     tutorialVisto: false,
