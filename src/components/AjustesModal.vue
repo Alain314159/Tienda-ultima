@@ -27,7 +27,8 @@
             "
           >
             <icon name="alert" :size="18"></icon> Otra pestaña de Tienda Pro está abierta. Ciérrala para evitar
-            conflictos de datos.
+            conflictos de datos. Jefe y empleado no pueden trabajar en dos pestañas del mismo navegador: la sesión es
+            compartida; el empleado necesita otro navegador o otro teléfono.
           </div>
 
           <button class="ajustes-menu-row" data-menu="tienda" @click="ui.ajustesSeccion = 'tienda'">

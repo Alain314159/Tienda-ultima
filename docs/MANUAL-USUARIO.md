@@ -2,7 +2,7 @@
 
 > **Lector:** quien usa la app ·
 > **Tipo:** guía · **Versión de la app:** la vigente en `package.json` ·
-> **Última revisión:** 2026-12-09 (cierre de decisiones: solo efectivo, turnos aparcados, «Café» = «Cafe»; ADR-0014) · **Estado:** vigente
+> **Última revisión:** 2026-12-09 (prueba en dos pestañas: dos pestañas no sirven como jefe + empleado; «Sin nube» en modo local; pedir cambios sin empleados resuelve al momento) · **Estado:** vigente
 
 Guía de uso de la app, sección por sección. Todo funciona sin internet: los datos se guardan en el teléfono y la sincronización (nube o WiFi) es opcional. Los importes se muestran en la moneda configurada y las fechas se interpretan en la hora local del teléfono.
 
@@ -211,7 +211,7 @@ Un solo **Historial** cronológico agrupa socios, aportes, retiros, repartos y g
 
 Antes de cerrar el período, en Caja, tarjeta **Cerrar día**:
 
-1. Toca **Pedir cambios pendientes**: la app pide a cada teléfono de empleado sus cambios (por la red local y por la nube) y espera a que lleguen.
+1. Toca **Pedir cambios pendientes**: la app pide a cada teléfono de empleado sus cambios (por la red local y por la nube) y espera a que lleguen. Si no hay empleados activos, resuelve al momento con «No hay empleados activos»: no hay a quién pedir nada.
 2. Revisa el resumen por empleado: ventas de hoy, efectivo de hoy, último contacto y cuántas ventas siguen sin sincronizar. El empleado con algo pendiente o sin contacto se nombra («Falta Luis: 3 ventas sin sincronizar»).
 3. Si falta algo, decides: **Volver a pedir** para esperar a que llegue, o **Arqueo y cierre con lo que hay**. Si todos están al día, toca **Ir al arqueo**.
 4. Haz el arqueo y cierra el período como siempre. Las ventas que lleguen tarde caen en el período siguiente.
@@ -283,6 +283,8 @@ Aquí se gestiona quién puede vender en la tienda:
 > El PIN **ya no se pide al crear al empleado** (desde la revisión final, 2026-12-08): el empleado nace sin PIN y entra con su usuario y su contraseña. El PIN sigue existiendo como dato heredado (para anular con PIN y para el modo empleado del dueño) y se puede poner después con **Cambiar PIN** en su fila, que revoca y vuelve a crear al empleado.
 
 La contraseña se guarda solo como hash: nadie la puede ver, ni siquiera el jefe. La contraseña **dísela al empleado en persona: no se puede recuperar después, solo cambiarla** (ver [Cambiar la contraseña](#cambiar-la-contraseña)). Con su usuario y su contraseña el empleado entra directo en su teléfono (con internet); sin internet entra si ya entró antes en ese teléfono. El usuario es único en toda la nube: si otra tienda ya lo usa, habrá que elegir otro.
+
+> **Jefe y empleado, cada uno en su teléfono:** dos pestañas del mismo navegador **no** sirven para probar jefe + empleado. Las pestañas comparten la sesión: al entrar como empleado en una y recargar la otra, la del jefe se convierte también en sesión de empleado. El empleado necesita otro navegador o, mejor, su propio teléfono. Si la app detecta otra pestaña abierta, avisa arriba con «App abierta en otra pestaña».
 
 La credencial del empleado **caduca a los 7 días** y se renueva sola al entrar y tras cada sincronización; un teléfono que no vuelve a sincronizar deja de poder entrar cuando caduca. La lista avisa con «Credencial por caducar» cuando queda 1 día o menos.
 
@@ -396,7 +398,9 @@ Ajustes es un menú corto de 7 filas: tocar una fila abre esa sección en su pro
 
 - **Borrar todos los datos:** elimina permanentemente productos, ventas, compras, gastos, socios, asientos, pasivos, etc. No se puede deshacer (ver [RESPALDOS.md](RESPALDOS.md)). El proceso no cambia: si hay PIN, lo pide primero; luego pide confirmar; luego hay que escribir BORRAR.
 
-Si otra pestaña de Tienda Pro está abierta, aparece un banner arriba del menú de Ajustes para cerrarla y evitar conflictos de datos.
+Si otra pestaña de Tienda Pro está abierta, aparece un banner arriba del menú de Ajustes para cerrarla y evitar conflictos de datos. Jefe y empleado no pueden trabajar en dos pestañas del mismo navegador: la sesión es compartida; el empleado necesita otro navegador o otro teléfono.
+
+Sin sesión de nube ni empleados, el indicador del header dice **«Sin nube»**: los cambios se guardan solo en este teléfono. No hay cola de sincronización que se vacíe porque no hay a dónde mandar nada; en cuanto entres a la nube, la primera sincronización manda todo lo guardado.
 
 ### Actualizaciones de la app
 

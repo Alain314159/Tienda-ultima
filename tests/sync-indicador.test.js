@@ -111,8 +111,9 @@ describe('SyncIndicador: estados', () => {
     expect(w.emitted('abrir-cuenta')).toHaveLength(1);
   });
 
-  it('en cola: «N en cola» cuando hay ventas sin subir, aunque no haya sesión', () => {
+  it('en cola: «N en cola» cuando hay ventas sin subir y hay sesión de nube', () => {
     const nube = useNubeStore();
+    nube.setSesion('dueño@example.com');
     nube.ventasEnCola = 3;
     const w = montar();
     expect(w.attributes('data-estado')).toBe('en-cola');

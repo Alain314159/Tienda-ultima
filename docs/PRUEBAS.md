@@ -2,7 +2,7 @@
 
 > **Lector:** quien mantiene la app o su asistente de IA.
 > **Tipo:** guía · **Versión de la app:** la vigente en `package.json` ·
-> **Última revisión:** 2026-12-08 (Lote A13: checklist de dos teléfonos reales, jefe + empleado) · **Estado:** vigente
+> **Última revisión:** 2026-12-09 (prueba en dos pestañas 2026-12-09: dos pestañas no sirven como jefe + empleado; aviso de pérdida falso y cola local) · **Estado:** vigente
 
 ## Suites
 
@@ -54,3 +54,14 @@ Preparación: el jefe con cuenta (Google) y tienda creada; un producto con stock
 13. **Login por correo de punta a punta** (1.12): el jefe entra con correo y contraseña; «Crear mi tienda» solo sale con Google (con correo solo «Unirme a una tienda»).
 14. **Deep link de Google** (1.6): entrar con Google desde el APK abre `tiendapro://auth` y completa el login (el state/nonce llega intacto).
 15. **Scroll pegado:** en el teléfono del jefe, al bajar en Ventas/Inventario el encabezado no se queda pegado a mitad de pantalla (regresión del rediseño 2026-12-06).
+
+## Dos pestañas del mismo navegador NO sirven como jefe + empleado
+
+Verificado en la prueba en dos pestañas del 2026-12-09 (demo web, main 6578a81): dos pestañas del mismo navegador comparten el almacenamiento local y la sesión, así que **no** son una forma de probar jefe + empleado:
+
+- Al entrar como empleado en una pestaña y recargar la otra, la pestaña del jefe se convierte en sesión de empleado («Solo ventas»): es inherente a compartir almacenamiento local, no un bug que se pueda arreglar sin romper la sesión. La app avisa con el banner «App abierta en otra pestaña», que explica que jefe y empleado necesitan navegadores o dispositivos distintos.
+- La segunda pestaña, abierta antes de crear datos, mostraba todo en $0 y el aviso falso «Tus datos parecen haberse perdido» aunque los datos existían (se corregía al recargar). Causa: el detector leía los stores en memoria (foto vieja de antes de crear los datos). Arreglo: antes de avisar, el detector relee la base directo y solo avisa si sigue vacía.
+- En modo local sin nube ni equipo, el indicador decía «1 venta en cola, se pasarán solas» y el contador no se vaciaba nunca: sin destino no hay nada que sincronizar ni consumidor que drene la cola. Arreglo: sin destino el indicador dice «Sin nube» («los cambios se guardan solo en este teléfono») y no promete que se pasarán solas.
+- «Pedir cambios pendientes» en modo local sin empleados quedaba en «Pidiendo…» ~9 s y volvía sin decir nada. Arreglo: sin empleados activos resuelve de inmediato con «No hay empleados activos».
+
+La prueba real de jefe + empleado es la checklist A13 de arriba, en dos teléfonos reales: dos pestañas no la sustituyen.

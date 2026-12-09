@@ -142,18 +142,47 @@ export function useArranqueApp(deps: ArranqueAppDeps) {
    * nadie escribe y que dejaba el detector muerto. Solo se evalúa con la
    * carga de inicio completa: con la carga fallida, las tablas vacías no
    * dicen nada (podría ser solo un fallo de lectura) y el banner que toca
-   * es el de error de carga, no este. */
+   * es el de error de carga, no este.
+   *
+   * Carrera entre pestañas (prueba 2026-12-09, punto 1): una segunda
+   * pestaña abierta ANTES de crear los datos carga los stores vacíos y
+   * el aviso saltaba aunque los datos ya existieran en la otra pestaña.
+   * Los stores en memoria son una foto vieja: antes de avisar se
+   * relee la base DIRECTO (contadores Dexie, no los stores) y solo si
+   * sigue vacía sale el aviso. Si la relectura falla, no se avisa: una
+   * BD que no se puede leer no es una BD vacía (ese caso lo cubre el
+   * banner de error de carga). */
   function detectarPerdidaDatos() {
     try {
       const totalDatos = productosStore.productos.length + ventasStore.ventas.length + comprasStore.compras.length;
       if (totalDatos === 0 && configStore.nombreTienda) {
         console.warn('⚠ POSIBLE PERDIDA DE DATOS: app configurada pero base vacia');
         setTimeout(() => {
-          alertaPerdidaDatos.value = true;
+          void verificarPerdidaDatosAntesDeAvisar();
         }, 1200);
       }
     } catch (e) {
       console.warn('deteccion perdida', e);
+    }
+  }
+
+  /** Relectura fresca de la BD antes de mostrar el aviso de pérdida:
+   * solo avisa si la base SIGUE vacía. Los datos que otra pestaña creó
+   * después de cargar esta (o que esta cargó mal) cancelan el aviso. */
+  async function verificarPerdidaDatosAntesDeAvisar(): Promise<void> {
+    try {
+      const [productos, ventas, compras] = await Promise.all([
+        db.productos.count(),
+        db.ventas.count(),
+        db.compras.count(),
+      ]);
+      if (productos + ventas + compras > 0) return;
+      if (!configStore.nombreTienda) return;
+      alertaPerdidaDatos.value = true;
+    } catch (e) {
+      // Sin lectura no hay veredicto: no afirmar una pérdida que no se
+      // pudo comprobar (ver detectarPerdidaDatos).
+      Log.warn('App: no se pudo verificar la pérdida de datos antes de avisar', e);
     }
   }
 

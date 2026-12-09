@@ -1041,6 +1041,10 @@ async function pedirPendientesCierre(): Promise<void> {
   pidiendoPendientes.value = true;
   try {
     resumenCierre.value = await cierresStore.pedirPendientesCierre();
+    // Sin empleados activos el store resuelve de inmediato (sin espera):
+    // decirlo en voz alta, además del «No hay empleados activos» del
+    // paso 2, para que el botón no parezca no haber hecho nada.
+    if (resumenCierre.value.filas.length === 0) toastMsg('No hay empleados activos', TOAST.OK);
   } catch (e) {
     toastMsg(e instanceof Error ? e.message : 'No se pudo pedir los cambios pendientes', TOAST.BAD);
   } finally {

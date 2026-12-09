@@ -472,6 +472,17 @@ export const useCierresStore = defineStore('cierres', () => {
  * que tarde la vuelta). Solo para las pruebas se pasa otra cosa.
  */
 async function pedirPendientesCierre(esperaMs = 8000): Promise<ResumenCierreDia> {
+  // 0. Sin empleados activos no hay a quién pedir nada (prueba
+  // 2026-12-09, punto 10): resolver DE INMEDIATO, sin pedir por la red
+  // local, sin vuelta de nube y sin la espera de 8 s. El resumen vacío
+  // es el mensaje: la vista muestra «No hay empleados activos».
+  // Con empleados, el flujo de siempre (pedir + esperar) no cambia.
+  const { useEquipoStore } = await import('./useEquipoStore');
+  const equipoPrevio = useEquipoStore();
+  await equipoPrevio.cargarTodo();
+  if (equipoPrevio.empleadosActivos.length === 0) {
+    return resumenCierreDia([], [], []);
+  }
   // 1. Pedir por la red local (el otro lado responde con un delta) y
   //    por la nube (una vuelta trae lo que el empleado ya subió).
   try {
@@ -489,7 +500,6 @@ async function pedirPendientesCierre(esperaMs = 8000): Promise<ResumenCierreDia>
   // 2. Esperar a que lleguen los deltas pedidos.
   if (esperaMs > 0) await new Promise((r) => setTimeout(r, esperaMs));
   // 3. Resumen con lo que hay ahora en la base + presencia en vivo.
-  const { useEquipoStore } = await import('./useEquipoStore');
   const { useRedTiendaStore } = await import('./useRedTiendaStore');
   const equipo = useEquipoStore();
   await equipo.cargarTodo();
