@@ -24,11 +24,17 @@
  *   manda sobre «Sin conexión» / «Al día» / «Sin sesión» porque el que
  *   vende sin internet tiene que ver que sus ventas están esperando
  *   («N ventas en cola, se pasarán solas»), no que todo está al día.
- *   Solo «Sincronizando…» y el error real mandan más.
+ *   Solo «Sincronizando…» y el error real mandan más. Solo cuando hay
+ *   destino (sesión de nube, equipo o sesión de empleado): sin destino
+ *   no hay nada que las pase y el estado es «Sin nube» (ver `solo-local`).
+ * - Sin nube (gris): modo solo local, sin sesión de nube ni equipo:
+ *   los cambios se guardan solo en este teléfono; no hay cola que se
+ *   vacíe porque no hay a dónde mandar nada.
  */
 import { computed } from 'vue';
 import { useNubeStore } from '../stores/useNubeStore';
 import { useRedTiendaStore } from '../stores/useRedTiendaStore';
+import { useEmpleadoStore } from '../stores/useEmpleadoStore';
 // C1: la conectividad real (plugin nativo en Android, useOnline en web).
 // «Sin conexión» si CUALQUIERA de las dos fuentes dice que no hay:
 // en Android manda el plugin nativo, en web ambas coinciden.
@@ -39,6 +45,20 @@ const emit = defineEmits(['abrir-cuenta']);
 
 const nube = useNubeStore();
 const red = useRedTiendaStore();
+const empleado = useEmpleadoStore();
+
+/**
+ * ¿Hay a dónde mandar los cambios? Nube (sesión iniciada), red local
+ * (hay equipo emparejado) o sesión de empleado activa (su destino es
+ * el jefe, aunque la red local aún no haya calculado `hayEquipo`).
+ * Sin destino, la cola no se vacía nunca: no hay consumidor que la
+ * drene (prueba 2026-12-09: «1 en cola» toda la sesión en modo local).
+ * En ese caso el indicador NO promete «se pasarán solas»: dice el
+ * estado honesto (ver `solo-local` abajo). El contador en sí
+ * (`ventasEnCola`) se sigue calculando igual: si luego se entra a la
+ * nube, la primera subida manda todo lo local.
+ */
+const hayDestinoSync = computed(() => !!nube.sesionCorreo || red.hayEquipo || empleado.haySesionEmpleado);
 
 const estado = computed(() => {
   // Camino local (Lote A7): con equipo emparejado y canal persistente
@@ -55,12 +75,26 @@ const estado = computed(() => {
       aria: red.textoIndicador,
     };
   }
+  // Modo solo local, sin destino de sincronización (prueba 2026-12-09):
+  // hay cambios guardados pero no hay nube ni equipo al que mandarlos,
+  // así que la cola no se vaciará nunca. No mostrar «N en cola, se
+  // pasarán solas» (falso: nadie los va a pasar) ni «Sin conexión»
+  // (irrelevante sin destino): el estado honesto es «Sin nube».
+  if (nube.ventasEnCola > 0 && !hayDestinoSync.value) {
+    return {
+      clave: 'solo-local',
+      texto: 'Sin nube',
+      clase: 'idle',
+      aria: 'Sin nube: los cambios se guardan solo en este teléfono',
+    };
+  }
   // Cola de ventas (Lote A5, requisito de Alain 2026-12-07): si hay
   // ventas sin subir, el indicador lo dice claro («N en cola») en vez
   // de «Sin conexión» / «Al día» / «Sin sesión»: el que vende sin
   // internet tiene que ver que sus ventas están esperando, no que todo
   // está al día. Solo «Sincronizando…» y el error real mandan más.
-  if (nube.ventasEnCola > 0 && nube.estado !== 'sincronizando' && nube.estado !== 'error') {
+  // Solo con destino: sin nube ni equipo no hay nada que las pase.
+  if (hayDestinoSync.value && nube.ventasEnCola > 0 && nube.estado !== 'sincronizando' && nube.estado !== 'error') {
     const n = nube.ventasEnCola;
     return {
       clave: 'en-cola',

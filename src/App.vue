@@ -9,7 +9,11 @@
     <div v-if="otraPestana" class="multi-tab-warn no-print">
       <div style="flex: 1">
         <b>⚠ App abierta en otra pestaña</b><br />
-        <span style="font-size: 0.75rem">Tenerla abierta en dos lugares puede causar problemas. Cierra la otra.</span>
+        <span style="font-size: 0.75rem"
+          >Tenerla abierta en dos lugares puede causar problemas. Jefe y empleado no pueden trabajar en dos pestañas del
+          mismo navegador: la sesión es compartida y la segunda pestaña cambia la sesión de la primera. Usa otro
+          navegador o otro teléfono para el empleado.</span
+        >
       </div>
       <button
         class="btn ghost"

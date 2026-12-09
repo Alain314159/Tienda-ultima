@@ -28,6 +28,7 @@ import { db, seguimiento } from '../db';
 import { recargarTodoStores } from '../stores/recarga';
 import { useEmpleadoStore } from '../stores/useEmpleadoStore';
 import { useNubeStore } from '../stores/useNubeStore';
+import { useRedTiendaStore } from '../stores/useRedTiendaStore';
 import { useUIStore } from '../stores/useUIStore';
 import { toastMsg } from '../utils/toast';
 import { TOAST } from '../constants';
@@ -56,6 +57,14 @@ const ui = useUIStore();
 const router = useRouter();
 /** Sesión local del empleado (Lote A5): usuario + contraseña, sin internet vale. */
 const empleado = useEmpleadoStore();
+/**
+ * ¿Hay a dónde mandar los cambios? (misma regla que SyncIndicador:
+ * sesión de nube, equipo emparejado o sesión de empleado activa, cuyo
+ * destino es el jefe). Sin destino, la cola no se vacía nunca: no
+ * prometer «se pasarán solas» (prueba 2026-12-09).
+ */
+const red = useRedTiendaStore();
+const hayDestinoSync = computed(() => !!nube.sesionCorreo || red.hayEquipo || empleado.haySesionEmpleado);
 const empUsuario = ref('');
 const empClave = ref('');
 /** Contraseña para entrar en la nube (se pide de nuevo: nunca se guarda). */
@@ -386,11 +395,17 @@ onBeforeUnmount(() => {
           <!-- Cola de ventas (Lote A5, requisito de Alain 2026-12-07): si
                estás lejos y sin internet, tus ventas esperan en el
                teléfono y se pasan solas en cuanto tengas internet o estés
-               cerca del jefe. Sin pasos manuales. -->
-          <p v-if="nube.ventasEnCola > 0" class="nube-texto">
+               cerca del jefe. Sin pasos manuales. Solo con destino (nube
+               o equipo): sin destino la cola no se vacía nunca y no se
+               promete lo que no va a pasar (prueba 2026-12-09). -->
+          <p v-if="nube.ventasEnCola > 0 && hayDestinoSync" class="nube-texto">
             Tienes {{ nube.ventasEnCola === 1 ? '1 venta' : `${nube.ventasEnCola} ventas` }} en cola: se
             {{ nube.ventasEnCola === 1 ? 'pasará sola' : 'pasarán solas' }} en cuanto tengas internet o estés cerca del
             jefe.
+          </p>
+          <p v-else-if="nube.ventasEnCola > 0" class="nube-texto">
+            Tienes {{ nube.ventasEnCola === 1 ? '1 venta' : `${nube.ventasEnCola} ventas` }} guardada solo en este
+            teléfono: sin nube ni red local no se pasa a ningún otro teléfono.
           </p>
           <template v-if="empleado.vinculo === 'pendiente'">
             <p class="nube-texto">
