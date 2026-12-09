@@ -2,7 +2,7 @@
 
 > **Lector:** quien mantiene la app o su asistente de IA ·
 > **Tipo:** guía · **Versión de la app:** la vigente en `package.json` ·
-> **Última revisión:** 2026-12-08 · **Estado:** vigente
+> **Última revisión:** 2026-12-09 · **Estado:** vigente
 
 **Capgo está eliminado por completo desde el 2026-12-03 (oleada P0-5,
 decisión del 2026-12-01).** No queda dependencia
@@ -23,31 +23,35 @@ también está integrado en CI** (revisión final FIX-H): el job `ota`
 de `.github/workflows/deploy.yml` construye el bundle Capacitor, lo
 firma con RSA y publica `bundle-<versión>.zip` + `updates.json` SOLO
 en Cloudflare Pages (proyecto `tienda-pro-ota`), solo si quality y
-e2e pasaron. **Lo que falta es solo el proyecto y sus secretos, que
-dependen de Alain** (ver «Activar la publicación OTA» abajo). Sin
-secretos, el job `ota` termina en éxito avisando y no publica nada:
-la OTA no descarga nada y el APK se reinstala a mano con las dos vías
-de abajo. Decisión en
+e2e pasaron. **El proyecto y los secretos están activos desde el
+2026-12-09** (ver «Activar la publicación OTA» abajo); el primer
+despliegue ya está verificado. Sin secretos, el job `ota` termina en
+éxito avisando y no publica nada: la OTA no descarga nada y el APK se
+reinstala a mano con las dos vías de abajo. Decisión en
 [ADR-0010](decisions/0010-ota-cloudflare-pages.md).
 
-## Activar la publicación OTA (pendiente de Alain)
+## Activar la publicación OTA (activo desde el 2026-12-09)
 
-Para que el job `ota` publique de verdad, en este orden:
+El proyecto y los secretos ya están activos: cada push a `main` que
+pase quality + e2e publica el bundle y el manifiesto.
 
-1. **Crear el proyecto `tienda-pro-ota` en Cloudflare Pages**
-   (cuenta de Alain, id verificado `fd78f4002006695beb9ad65cebf94156`).
-   Sin proyecto, `wrangler-action` no tiene dónde desplegar.
-2. **Añadir los 3 secretos al repositorio** (Settings → Secrets →
-   Actions): `CLOUDFLARE_API_TOKEN` (token con permiso de
-   Cloudflare Pages), `CLOUDFLARE_ACCOUNT_ID` (el id de arriba) y
-   `OTA_SIGNING_PRIVATE_KEY` (la clave RSA privada en PEM; su
+1. **Proyecto `tienda-pro-ota` en Cloudflare Pages** (cuenta de
+   Alain, id verificado `fd78f4002006695beb9ad65cebf94156`):
+   https://tienda-pro-ota.pages.dev — creado el 2026-12-09.
+2. **Los 3 secretos están en el repositorio** (Settings → Secrets →
+   Actions): `CLOUDFLARE_API_TOKEN` (token dedicado, solo Pages
+   Write + Account Settings Read sobre esa cuenta),
+   `CLOUDFLARE_ACCOUNT_ID` (el id de arriba) y
+   `OTA_SIGNING_PRIVATE_KEY` (existe desde el 2026-12-07; su
    pública ya está en la app desde O1–O3). La privada nunca va al
    repo ni a ningún archivo.
-3. **Primer despliegue:** el siguiente push a `main` que pase quality
-   - e2e publicará el bundle y el manifiesto; comprobar en el
-     teléfono (Ajustes → Actualizaciones → «Buscar actualizaciones»)
-     que la app ve la versión nueva. Hasta ese primer despliegue, la
-     OTA sigue sin descargar nada aunque el job ya exista.
+3. **Primer despliegue verificado el 2026-12-09:** el run
+   48329924377 (`workflow_dispatch` en `main`) publicó el bundle
+   6.0.0 + `updates.json`; SHA-256 y firma RSA verificados contra
+   la clave pública de la app, `dexieSchemaVersion` 17 (un bundle
+   OTA jamás sube el esquema). Falta comprobar en el teléfono
+   (Ajustes → Actualizaciones → «Buscar actualizaciones») que la
+   app ve la versión nueva.
 
 ## PWA (web): se actualiza sola al recargar
 
@@ -97,11 +101,11 @@ arriba.
 
 Los cambios nativos (plugins, permisos, icono, nombre, `appId`,
 cualquier cambio en `android/` o en `capacitor.config.json`) siempre
-exigieron un APK nuevo. Los cambios solo-web llegarán por OTA cuando
-el proyecto de Cloudflare Pages exista y estén sus secretos (el job
-O4 ya está integrado en CI; ver «Activar la publicación OTA» arriba);
-hasta entonces también exigen reinstalar el APK, porque la app aún no
-descarga bundles.
+exigieron un APK nuevo. Los cambios solo-web llegarán por OTA en
+cuanto esté instalado el APK v7.0.0 (el proyecto y los secretos ya
+están activos desde el 2026-12-09; ver «Activar la publicación OTA»
+arriba); hasta entonces también exigen reinstalar el APK, porque la
+app instalada aún no descarga bundles.
 
 ### Versión del APK (regla C2)
 
@@ -150,7 +154,7 @@ cuando sube `package.json` (v7.0.0 al final, cuando todo esté listo).
 | Archivo                            | Papel                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `src/main.ts`                      | Registro del service worker (PWA); en nativo inicializa la OTA propia (`src/sync/ota.ts`, lotes O1–O3) y comprueba si hay bundle nuevo al arrancar.                                                                                                                                                                                                                                                                                         |
-| `src/sync/ota.ts`                  | Cliente OTA: descarga con pausa/reanudación, verificación SHA-256 + firma RSA, pregunta con datos móviles, aplica al próximo arranque, rollback al bundle del APK si el nuevo no arranca. El job O4 ya está en CI, pero sin el proyecto de Cloudflare Pages y sus secretos no descarga nada todavía.                                                                                                                                        |
+| `src/sync/ota.ts`                  | Cliente OTA: descarga con pausa/reanudación, verificación SHA-256 + firma RSA, pregunta con datos móviles, aplica al próximo arranque, rollback al bundle del APK si el nuevo no arranca. El job O4 ya está en CI y el proyecto de Cloudflare Pages con sus secretos está activo desde el 2026-12-09.                                                                                                                                       |
 | `src/components/StatusPanel.vue`   | Panel «Actualizaciones de la app»: sección OTA + sección «Actividad en GitHub». La de GitHub solo funciona si la compilación incluye `VITE_GITHUB_TOKEN` (`.env.local`, nunca commitear); sin token la sección muestra que no está disponible en esa compilación y no pide nada a `api.github.com` (revisión final FIX-F: antes mostraba un error rojo y un botón muerto). Las compilaciones del APK y de la demo web no incluyen el token. |
 | `.github/workflows/deploy.yml`     | Build web + Pages, APK release firmado y job `release` (solo en tags `v*`).                                                                                                                                                                                                                                                                                                                                                                 |
 | `capacitor.config.json`            | Sin bloque `CapacitorUpdater`.                                                                                                                                                                                                                                                                                                                                                                                                              |
@@ -180,3 +184,9 @@ cuando sube `package.json` (v7.0.0 al final, cuando todo esté listo).
   `tests/ota-lote-o4.test.js`, 82 tests OTA en total). El proyecto de
   Cloudflare Pages y sus secretos siguen pendientes de Alain. La OTA
   no funciona hasta entonces.
+- 2026-12-09 (lote O4, cierre): proyecto `tienda-pro-ota` creado en
+  Cloudflare Pages y secretos `CLOUDFLARE_API_TOKEN` (token dedicado)
+  y `CLOUDFLARE_ACCOUNT_ID` añadidos; primer despliegue verificado
+  (bundle 6.0.0, SHA-256 + firma RSA, esquema Dexie 17). La OTA ya
+  publica en cada push a `main` que pase quality + e2e; falta la
+  comprobación en el teléfono.
