@@ -252,9 +252,9 @@ describe('R3 E4/M1/M5/P14: banner, descripciones, conectividad, scroll (fuente)'
     expect(leer('src/router/index.ts')).toContain('savedPosition');
   });
 
-  it('TurnosEmpleadosView: los dos switches tienen aria-label', () => {
+  it('TurnosEmpleadosView: el switch de Modo empleado tiene aria-label; el de Cuadre por turno ya no existe (W5: control muerto eliminado)', () => {
     const src = leer('src/views/TurnosEmpleadosView.vue');
-    expect(src).toContain('aria-label="Cuadre por turno"');
+    expect(src).not.toContain('aria-label="Cuadre por turno"');
     expect(src).toContain('aria-label="Modo empleado"');
   });
 });
@@ -511,6 +511,10 @@ describe('R8: CajaView — arqueo directo y asistente «Cerrar el día»', () =>
   }
 
   it('un solo asistente «Cerrar el día» con 4 pasos y «Historial de movimientos»', async () => {
+    // Con empleados activos: el flujo completo (pedir → revisar →
+    // arquear → cerrar). Sin empleados (W5) los dos primeros pasos se
+    // saltan: ver el test siguiente.
+    await db.empleados.put({ id: 'e1', nombre: 'Ana', activo: true });
     const w = montarCaja();
     await flushPromises();
     await esperar(100);
@@ -524,6 +528,20 @@ describe('R8: CajaView — arqueo directo y asistente «Cerrar el día»', () =>
     expect(txt).toContain('Cerrar período y empezar nuevo');
     expect(txt).toContain('Historial de movimientos');
     expect(txt).not.toContain('Cerrar día');
+    w.unmount();
+  });
+
+  it('sin empleados activos el asistente salta pedir/revisar: solo arquear y cerrar (W5, 2026-12-09)', async () => {
+    const w = montarCaja();
+    await flushPromises();
+    await esperar(100);
+    await flushPromises();
+    const txt = w.text();
+    expect(txt).toContain('Cerrar el día');
+    expect(txt).not.toContain('Pedir cambios pendientes');
+    expect(txt).toContain('1 · Arquear la caja');
+    expect(txt).toContain('2 · Cerrar el período');
+    expect(txt).toContain('Cerrar período y empezar nuevo');
     w.unmount();
   });
 

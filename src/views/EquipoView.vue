@@ -80,7 +80,7 @@
             <span v-else-if="credencialPorCaducar(e)" class="badge badge-warn">Credencial por caducar</span>
           </div>
           <div v-if="e.caducidadCredencial" class="muted" style="font-size: 0.78rem">
-            Credencial válida hasta {{ fechaCorta(e.caducidadCredencial) }}
+            Credencial válida hasta {{ fechaCorta(e.caducidadCredencial) }} · {{ textoDuracionSesionEmpleado() }}
           </div>
           <div v-if="e.bloqueado" class="muted" style="font-size: 0.78rem">
             Terminal bloqueado{{ e.bloqueadoEn ? ` el ${fechaCorta(e.bloqueadoEn)}` : '' }}: no puede vender ni cobrar
@@ -310,7 +310,7 @@ import { fechaLocal } from '../utils/fecha';
 import { credencialCaducada } from '../types/empleado';
 import { AVISO_TEXTO_MAX } from '../services/avisos';
 import { credencialPorCaducar, formatearUltimoContacto, textoCamino } from '../services/empleados';
-import { esErrorSinConexion, esErrorUsuarioEnUso } from '../services/sesionEmpleado';
+import { esErrorSinConexion, esErrorUsuarioEnUso, textoDuracionSesionEmpleado } from '../services/sesionEmpleado';
 import type { Empleado } from '../types/empleado';
 import { ERROR_QR_VENDOR, qrACanvas } from '../sync/qr';
 

@@ -7,33 +7,20 @@
         empleados
       </h2>
       <div class="info-box" style="margin-bottom: 0.6rem">
-        El cuadre por turno está aparcado por decisión de Alain (2026-12-09): no se puede activar. Aquí solo se controla
-        el modo empleado. Los dos interruptores vivían en Ajustes; se mudaron aquí (HITO 3) para no duplicarlos.
+        El cuadre por turno está aparcado por decisión de Alain (2026-12-09): no se puede activar y ya no tiene
+        interruptor aquí. Esta pantalla solo controla el modo empleado. Los dos interruptores vivían en Ajustes; se
+        mudaron aquí (HITO 3) para no duplicarlos.
       </div>
-      <div class="set-row">
-        <span class="lbl"><icon name="calendar" :size="18"></icon> Cuadre por turno</span>
-        <label class="switch">
-          <!-- R3 E3: el texto está en un span hermano fuera del label:
-               el input lleva su propio nombre accesible, como los demás
-               interruptores de la app. -->
-          <!-- ADR-0014 (2026-12-09): el cuadre por turno está APARCADO:
-               el interruptor no es un v-model directo (mismo patrón que
-               el modo empleado de abajo): encenderlo se rechaza siempre
-               y el checkbox vuelve a su estado real; apagarlo sí se
-               permite, para quien lo tuviera encendido de antes. -->
-          <input
-            type="checkbox"
-            :checked="cfg.turnosActivos"
-            aria-label="Cuadre por turno"
-            @change="cambiarCuadrePorTurno"
-          />
-          <span class="slider"></span>
-        </label>
-      </div>
-      <div style="font-size: 0.72rem; color: var(--mut); margin-top: 0.2rem; margin-bottom: 0.5rem">
-        Permite abrir y cerrar turnos de venta con su cuadre de caja (ventas, efectivo esperado y diferencia).
-        <strong>Aparcado por decisión de Alain (2026-12-09): no se puede activar.</strong> Si lo tenías encendido,
-        apágalo aquí; los turnos ya cerrados se siguen consultando en Resúmenes.
+      <!-- W5 (2026-12-09): el interruptor de «Cuadre por turno» era un
+           control muerto (encenderlo se rechazaba siempre) y ocupaba la
+           pantalla. Se quitó: solo queda, para quien lo tuviera
+           encendido de antes, el botón de apagarlo de abajo; los turnos
+           ya cerrados se siguen consultando en Resúmenes. -->
+      <div v-if="cfg.turnosActivos" style="margin-bottom: 0.5rem">
+        <button class="btn ghost" @click="apagarCuadrePorTurno">Apagar cuadre por turno</button>
+        <div style="font-size: 0.72rem; color: var(--mut); margin-top: 0.2rem">
+          Lo tenías encendido de antes: apágalo aquí. Los turnos ya cerrados se siguen consultando en Resúmenes.
+        </div>
       </div>
 
       <div class="set-row">
@@ -78,20 +65,15 @@ function guardarCfg() {
 
 /**
  * Cuadre por turno APARCADO (ADR-0014, decisión de Alain 2026-12-09):
- * el interruptor no se puede encender. El cambio se rechaza y el
- * checkbox vuelve a su estado real (mismo patrón que el modo empleado:
- * al no cambiar nada reactivo Vue no lo re-renderiza). Apagarlo sí se
- * permite: quien lo tuviera encendido de antes puede salir del modo
- * turnos, y los turnos ya cerrados se siguen viendo en Resúmenes.
+ * no se puede encender y ya no tiene interruptor (W5, 2026-12-09: el
+ * interruptor era un control muerto). Solo queda apagarlo para quien lo
+ * tuviera encendido de antes; los turnos ya cerrados se siguen viendo
+ * en Resúmenes.
  */
-function cambiarCuadrePorTurno(e: Event) {
-  const input = e.target as HTMLInputElement;
-  if (input.checked) {
-    input.checked = false;
-    return toastMsg('El cuadre por turno está aparcado: no se puede activar.', TOAST.BAD);
-  }
+function apagarCuadrePorTurno() {
   cfg.turnosActivos = false;
   guardarCfg();
+  toastMsg('Cuadre por turno apagado', TOAST.OK);
 }
 
 // ===== MODO EMPLEADO: el interruptor no es un v-model directo porque

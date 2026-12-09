@@ -114,6 +114,8 @@ Para dejar el teléfono en manos de un empleado: activa el **Modo empleado** en 
 2. Escribe la **cantidad** y el **costo unitario** de esta compra (mayor que 0, obligatorio). Si prefieres poner el costo total de todo, activa el interruptor **Costo total (no por unidad)**: la app calcula el costo por unidad (total ÷ cantidad) y lo muestra en el resumen; el total guardado es el que escribiste, exacto.
 3. Guarda con **Registrar compra**. La app crea automáticamente un **lote** con ese costo y esa cantidad, que queda disponible para vender.
 
+> **La compra no puede dejar la caja en negativo** (mismo criterio que el retiro): si el total supera el efectivo en caja, la app la bloquea y dice cuánto hay; haz primero un aporte en **Caja** y vuelve a intentarlo. No hay compras a crédito: una compra es siempre un pago en efectivo al contado. Al editar una compra, el tope cuenta el total viejo como devuelto (la compra vieja se sustituye, no se suma).
+
 Cada compra genera un lote nuevo, aunque sea del mismo producto: así cada lote conserva su costo real y el FIFO funciona.
 
 ### Editar o eliminar una compra
@@ -133,7 +135,7 @@ Muestra el valor total del inventario, el stock real por producto y por lote, co
 
 - **Crear un producto:** toca **Crear producto**, escribe el nombre, elige la **unidad de medida** (kg, lb, u, etc.) y el precio de venta. Mientras escribes, la app sugiere productos existentes parecidos («¿quisiste decir…?») para no duplicar; el nombre se guarda con la primera letra en mayúscula y el resto en minúscula. «Café» y «Cafe» son el mismo producto: si ya existe uno, el otro se rechaza como duplicado (las tildes no cuentan al comparar, pero el nombre guardado las conserva). Opcionalmente, un **código de barras** (EAN-13, UPC o Code128) para buscarlo rápido y para venderlo con el escáner de Ventas; el código también se ve en la lista, debajo del nombre.
 - **Editar y archivar:** mantén pulsado un producto para abrir sus opciones: **Editar** (cambia nombre y precio de venta) o **Archivar**. Solo se puede archivar un producto **sin stock** (stock = 0). Los archivados se ven con **Ver archivados** y se restauran desde el mismo menú.
-- **Buscar y filtrar:** busca por nombre o código y filtra con los botones **Todos / Con existencia / Agotados / Stock bajo**. Los avisos de agotados y stock bajo del Inicio abren el Inventario con ese filtro ya aplicado.
+- **Buscar y filtrar:** busca por nombre o código y filtra con los botones **Todos / Con existencia / Agotados / Stock bajo**. Los avisos de agotados y stock bajo del Inicio abren el Inventario con ese filtro ya aplicado. Si la búsqueda no da resultados, aparece **Crear «nombre buscado»**: abre el formulario con ese nombre ya escrito (igual que en Ventas).
 - **Stock bajo y agotado:** la lista marca los productos con poco stock o sin stock, y la app puede avisar con notificaciones (ver [Ajustes](#ajustes)).
 
 > Un producto sin stock no se puede vender: en Ventas no aparece en la lista.
@@ -349,7 +351,7 @@ El icono de lupa (arriba de cada pantalla) abre la búsqueda en **toda la app**:
 
 **Ruta:** **Más → Ajustes**.
 
-Ajustes es un menú corto de 7 filas: tocar una fila abre esa sección en su propia pantalla, con su botón de volver. En este orden:
+Ajustes es un menú corto de 6 filas: tocar una fila abre esa sección en su propia pantalla, con su botón de volver. (El rediseño de 2026-12-06 hablaba de «7 secciones» contando «Borrar todos los datos», pero eso no es una sección: es un botón aparte, en rojo, debajo del menú; ver [Borrar todos los datos](#borrar-todos-los-datos).) En este orden:
 
 ### Mi tienda
 

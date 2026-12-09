@@ -190,12 +190,23 @@
         <b>{{ fmt(aportesSinSocioTotal) }}</b> que no están asignados a ningún socio (son de antes de crear el módulo de
         socios).
       </div>
-      <label class="fld-label" for="migrar-socio">Socio al que se asignan los aportes</label>
-      <select id="migrar-socio" v-model="migrarSocioId">
-        <option value="">Elegir socio...</option>
-        <option v-for="s in sociosActivos" :key="s.id" :value="s.id">{{ s.nombre }}</option>
-      </select>
-      <button class="btn warn" @click="asignarAportesViejos()">Asignar a este socio</button>
+      <!-- W5 (2026-12-09): sin socios el desplegable «Elegir socio…» era
+           un control muerto (solo tenía esa opción y el botón siempre
+           fallaba con «Elige un socio primero»). Sin socios no se muestra
+           el desplegable: el aporte queda como capital general (sin socio)
+           y la asignación aparece sola cuando se cree el primer socio. -->
+      <template v-if="sociosActivos.length">
+        <label class="fld-label" for="migrar-socio">Socio al que se asignan los aportes</label>
+        <select id="migrar-socio" v-model="migrarSocioId">
+          <option value="">Elegir socio...</option>
+          <option v-for="s in sociosActivos" :key="s.id" :value="s.id">{{ s.nombre }}</option>
+        </select>
+        <button class="btn warn" @click="asignarAportesViejos()">Asignar a este socio</button>
+      </template>
+      <p v-else class="muted" style="font-size: 0.8rem; margin-top: 0.4rem">
+        No hay socios todavía: estos aportes quedan como capital general (sin socio). Cuando crees el primer socio en
+        esta misma pantalla, podrás asignarlos desde aquí.
+      </p>
     </div>
 
     <!-- MERMA, GASTOS Y ARQUEO (HITO 3): los tres formularios se abren
@@ -330,64 +341,75 @@
          en vez de dos tarjetas separadas. Las reglas NO cambian: se
          piden los cambios pendientes, se decide con lo que hay (las
          ventas tardías caen en el período siguiente) y el cierre del
-         período sigue pidiendo su confirmación. -->
+         período sigue pidiendo su confirmación. W5: sin empleados
+         activos los pasos de pedir/revisar se saltan (no hay a quién
+         pedir nada) y quedan solo arquear → cerrar. -->
     <div class="card">
       <h2 class="card-title">
         <icon name="calendar" :size="18" :color="sec === 'caja' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Cerrar el día
       </h2>
-      <p class="muted" style="font-size: 0.8rem">
+      <p v-if="sinEmpleadosActivos" class="muted" style="font-size: 0.8rem">
+        No hay empleados: no hay cambios pendientes que pedir a nadie. Arquea la caja y cierra el período directamente.
+      </p>
+      <p v-else class="muted" style="font-size: 0.8rem">
         Antes de cerrar el período: pide a cada teléfono de empleado sus cambios pendientes y revisa lo que vendió hoy
         cada uno. Si a alguien le falta algo, decides si esperar o cerrar con lo que hay (lo que llegue tarde cae en el
         período siguiente).
       </p>
 
-      <!-- Paso 1: pedir -->
-      <h3 class="card-title" style="font-size: 0.9rem; margin-top: 0.6rem">1 · Pedir cambios pendientes</h3>
-      <button class="btn pri" @click="pedirPendientesCierre()" :disabled="pidiendoPendientes">
-        {{ pidiendoPendientes ? 'Pidiendo…' : 'Pedir cambios pendientes' }}
-      </button>
+      <!-- Paso 1: pedir (solo con empleados: sin ellos no hay a quién pedir nada, W5). -->
+      <template v-if="!sinEmpleadosActivos">
+        <h3 class="card-title" style="font-size: 0.9rem; margin-top: 0.6rem">1 · Pedir cambios pendientes</h3>
+        <button class="btn pri" @click="pedirPendientesCierre()" :disabled="pidiendoPendientes">
+          {{ pidiendoPendientes ? 'Pidiendo…' : 'Pedir cambios pendientes' }}
+        </button>
+      </template>
 
-      <!-- Paso 2: revisar (el encabezado siempre se ve: el resumen
-           aparece al pedir los cambios pendientes). -->
-      <h3 class="card-title" style="font-size: 0.9rem; margin-top: 0.6rem">2 · Revisar lo de hoy</h3>
-      <div v-if="resumenCierre" style="margin-top: 0.6rem">
-        <div class="det" style="margin-bottom: 0.4rem">
-          Hoy: {{ resumenCierre.totalVentasHoy }} {{ plural(resumenCierre.totalVentasHoy, 'venta') }} de empleados por
-          {{ fmt(resumenCierre.totalEfectivoHoy) }} en efectivo.
-        </div>
-        <div v-if="resumenCierre.filas.length === 0" class="empty">No hay empleados activos.</div>
-        <div v-for="f in resumenCierre.filas" :key="f.empleadoId" class="item">
-          <div class="info" style="flex: 1">
-            <div class="nm">{{ f.nombre }}</div>
-            <div class="det">
-              {{ f.ventasHoy }} {{ plural(f.ventasHoy, 'venta') }} hoy · efectivo {{ fmt(f.efectivoHoy) }} ·
-              {{ f.conectadoLocal ? 'en red local' : 'sin contacto local' }}
-              <span v-if="f.pendientes !== null"> · {{ f.pendientes }} sin sincronizar</span>
-            </div>
-            <div v-if="f.estado !== 'al-dia'" class="det" style="color: var(--warn-txt)">
-              {{ textoFaltaEmpleado(f) }}
-            </div>
+      <!-- Paso 2: revisar (solo con empleados: el encabezado siempre se
+           ve: el resumen aparece al pedir los cambios pendientes). -->
+      <template v-if="!sinEmpleadosActivos">
+        <h3 class="card-title" style="font-size: 0.9rem; margin-top: 0.6rem">2 · Revisar lo de hoy</h3>
+        <div v-if="resumenCierre" style="margin-top: 0.6rem">
+          <div class="det" style="margin-bottom: 0.4rem">
+            Hoy: {{ resumenCierre.totalVentasHoy }} {{ plural(resumenCierre.totalVentasHoy, 'venta') }} de empleados por
+            {{ fmt(resumenCierre.totalEfectivoHoy) }} en efectivo.
           </div>
-          <span v-if="f.estado === 'al-dia'" class="badge badge-ok">Al día</span>
-          <span v-else-if="f.estado === 'pendiente'" class="badge badge-warn">Pendiente</span>
-          <span v-else class="badge badge-warn">Sin contacto</span>
+          <div v-if="resumenCierre.filas.length === 0" class="empty">No hay empleados activos.</div>
+          <div v-for="f in resumenCierre.filas" :key="f.empleadoId" class="item">
+            <div class="info" style="flex: 1">
+              <div class="nm">{{ f.nombre }}</div>
+              <div class="det">
+                {{ f.ventasHoy }} {{ plural(f.ventasHoy, 'venta') }} hoy · efectivo {{ fmt(f.efectivoHoy) }} ·
+                {{ f.conectadoLocal ? 'en red local' : 'sin contacto local' }}
+                <span v-if="f.pendientes !== null"> · {{ f.pendientes }} sin sincronizar</span>
+              </div>
+              <div v-if="f.estado !== 'al-dia'" class="det" style="color: var(--warn-txt)">
+                {{ textoFaltaEmpleado(f) }}
+              </div>
+            </div>
+            <span v-if="f.estado === 'al-dia'" class="badge badge-ok">Al día</span>
+            <span v-else-if="f.estado === 'pendiente'" class="badge badge-warn">Pendiente</span>
+            <span v-else class="badge badge-warn">Sin contacto</span>
+          </div>
+          <div v-if="resumenCierre.faltan.length > 0" style="margin-top: 0.5rem">
+            <p class="muted" style="font-size: 0.8rem">
+              Falta algo: puedes esperar a que llegue (vuelve a pedir) o cerrar con lo que hay. Las ventas que lleguen
+              tarde caen en el período siguiente.
+            </p>
+          </div>
+          <div v-else style="margin-top: 0.5rem">
+            <p class="muted" style="font-size: 0.8rem">Todos al día: haz el arqueo y cierra el período.</p>
+          </div>
         </div>
-        <div v-if="resumenCierre.faltan.length > 0" style="margin-top: 0.5rem">
-          <p class="muted" style="font-size: 0.8rem">
-            Falta algo: puedes esperar a que llegue (vuelve a pedir) o cerrar con lo que hay. Las ventas que lleguen
-            tarde caen en el período siguiente.
-          </p>
-        </div>
-        <div v-else style="margin-top: 0.5rem">
-          <p class="muted" style="font-size: 0.8rem">Todos al día: haz el arqueo y cierra el período.</p>
-        </div>
-      </div>
-      <p v-else class="muted" style="font-size: 0.8rem; margin-top: 0.6rem">
-        Aún no pediste los cambios: pulsa «Pedir cambios pendientes» arriba para ver lo que vendió hoy cada empleado.
-      </p>
+        <p v-else class="muted" style="font-size: 0.8rem; margin-top: 0.6rem">
+          Aún no pediste los cambios: pulsa «Pedir cambios pendientes» arriba para ver lo que vendió hoy cada empleado.
+        </p>
+      </template>
 
-      <!-- Paso 3: arquear -->
-      <h3 class="card-title" style="font-size: 0.9rem; margin-top: 0.6rem">3 · Arquear la caja</h3>
+      <!-- Paso 3 (2 sin empleados): arquear -->
+      <h3 class="card-title" style="font-size: 0.9rem; margin-top: 0.6rem">
+        {{ sinEmpleadosActivos ? '1' : '3' }} · Arquear la caja
+      </h3>
       <div style="display: flex; gap: 0.4rem; flex-wrap: wrap">
         <button
           v-if="resumenCierre && resumenCierre.faltan.length > 0"
@@ -402,8 +424,10 @@
         </button>
       </div>
 
-      <!-- Paso 4: cerrar el período -->
-      <h3 class="card-title" style="font-size: 0.9rem; margin-top: 0.8rem">4 · Cerrar el período</h3>
+      <!-- Paso 4 (3 sin empleados): cerrar el período -->
+      <h3 class="card-title" style="font-size: 0.9rem; margin-top: 0.8rem">
+        {{ sinEmpleadosActivos ? '2' : '4' }} · Cerrar el período
+      </h3>
       <div
         v-if="cfg.turnosActivos && turnosStore.turnoAbierto"
         class="info-box"
@@ -663,6 +687,7 @@ import { useConfigStore } from '../stores/useConfigStore';
 import { useUIStore } from '../stores/useUIStore';
 import { useCajaStore } from '../stores/useCajaStore';
 import { useCierresStore } from '../stores/useCierresStore';
+import { useEquipoStore } from '../stores/useEquipoStore';
 import { useVentasStore } from '../stores/useVentasStore';
 import { useTurnosStore } from '../stores/useTurnosStore';
 import { useGastosStore } from '../stores/useGastosStore';
@@ -689,6 +714,7 @@ const capitalStore = useCapitalStore();
 const sociosStore = useSociosStore();
 const cajaStore = useCajaStore();
 const cierresStore = useCierresStore();
+const equipoStore = useEquipoStore();
 const ventasStore = useVentasStore();
 const turnosStore = useTurnosStore();
 const gastosStore = useGastosStore();
@@ -731,6 +757,9 @@ onMounted(async () => {
       cajaStore.asegurarMovCaja(),
       ventasStore.asegurarVentas(),
       turnosStore.asegurarTurnos(),
+      // W5: el asistente de cierre necesita saber si hay empleados
+      // activos (sin ellos, los pasos 1-2 no tienen a quién pedir nada).
+      equipoStore.cargaEquipo.asegurar(),
     ]);
   } finally {
     cargandoDistribuciones.value = false;
@@ -1033,10 +1062,22 @@ const gananciaNetaPeriodo = computed(() => cierresStore.gananciaNetaPeriodo);
  * empleado sus cambios pendientes y muestra el resumen por empleado. El
  * jefe decide si esperar o cerrar con lo que hay (las ventas tardías
  * caen en el período siguiente); el arqueo y el cierre del período son
- * los pasos 3 y 4 del mismo asistente «Cerrar el día».
+ * los pasos 3 y 4 del mismo asistente «Cerrar el día» (1 y 2 sin
+ * empleados activos, W5: los pasos de pedir/revisar se saltan).
  */
 const resumenCierre = ref<ResumenCierreDia | null>(null);
 const pidiendoPendientes = ref(false);
+
+/**
+ * W5 (2026-12-09): en modo local SIN empleados activos no hay a quién
+ * pedirle cambios pendientes: los pasos 1-2 del asistente eran teatro
+ * (el botón quedaba en «Pidiendo…» ~9 s y volvía sin decir nada, aunque
+ * el paso 2 ya dijera «No hay empleados activos»). Con este flag la
+ * vista salta esos pasos y va directo al arqueo y al cierre; con
+ * empleados, el flujo no cambia. Solo presentación: la lógica de cierre
+ * con empleados (`pedirPendientesCierre`) no se toca.
+ */
+const sinEmpleadosActivos = computed(() => equipoStore.empleadosActivos.length === 0);
 
 async function pedirPendientesCierre(): Promise<void> {
   if (pidiendoPendientes.value) return;

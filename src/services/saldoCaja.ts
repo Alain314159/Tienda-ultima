@@ -64,6 +64,26 @@ export function saldoCajaDe(d: DatosCaja): number {
 }
 
 /**
+ * ¿Cabe esta compra en la caja? (W5, 2026-12-09, prueba en dos pestañas
+ * §8: una compra de $1000 con caja $0 se confirmaba con solo un aviso y
+ * la caja quedaba en −$1250.)
+ *
+ * Criterio — EL MISMO QUE EL RETIRO: la compra NO puede dejar la caja
+ * en negativo. El diseño no prevé compras a crédito (no hay proveedores
+ * ni cuentas por pagar: una compra es siempre un pago en efectivo al
+ * contado), así que no hay «confirmar con aviso» que valga: si el total
+ * supera el saldo, la compra se BLOQUEA y la app dice cuánto falta y
+ * que hay que hacer un aporte antes. La tolerancia de 1 céntimo es la
+ * misma que la del retiro (`registrarRetiro`), para no bloquear por
+ * redondeo. Al EDITAR una compra, `saldoCaja` debe ser el saldo
+ * disponible con el total viejo ya devuelto (la compra vieja se
+ * sustituye, no se suma): quien llama suma el total anterior.
+ */
+export function compraCabeEnCaja(total: number, saldoCaja: number): boolean {
+  return n(total) <= n(saldoCaja) + 0.01;
+}
+
+/**
  * Saldo de caja con datos FRESCOS de IndexedDB (sin pasar por los
  * stores, que pueden llevar un snapshot viejo de otra pestaña).
  *

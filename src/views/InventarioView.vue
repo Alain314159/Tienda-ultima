@@ -218,6 +218,17 @@
             ? 'Sin productos que coincidan con la búsqueda o el filtro.'
             : 'Aún no hay productos. Crea el primero con el botón de arriba.'
         }}
+        <!-- W5 (2026-12-09): crear desde la búsqueda sin resultados,
+             igual que en Ventas (E19): abre el formulario con el nombre
+             ya escrito. Solo cuando hay texto buscado: con solo un
+             filtro activo no hay nombre que prellenar. El producto nace
+             sin stock (así se queda por orden de Alain) y se le da
+             stock y coste en Compras. -->
+        <div v-if="busqProd.trim()" style="margin-top: 0.6rem">
+          <button class="btn ghost" style="width: auto; margin: 0; padding: 0.6rem 1rem" @click="crearDesdeBusqueda">
+            Crear «{{ busqProd.trim().slice(0, 60) }}»
+          </button>
+        </div>
       </div>
       <div v-for="g in invMostrado" :key="g.id" class="inv-group" :id="'ref-' + g.id">
         <div class="inv-head-row">
@@ -505,6 +516,18 @@ function resetProd() {
 function abrirCrearProducto() {
   resetProd();
   formVisible.value = true;
+}
+
+/**
+ * Crear desde la búsqueda sin resultados (W5, 2026-12-09, igual que
+ * E19 en Ventas): abre el formulario con el nombre buscado ya escrito.
+ * NO pide stock ni coste: el producto nace sin stock, por orden de
+ * Alain, y se le da stock y coste en Compras.
+ */
+function crearDesdeBusqueda() {
+  abrirCrearProducto();
+  const nombre = busqProd.value.trim();
+  if (nombre) prodForm.value.nombre = nombre.slice(0, 120);
 }
 
 // E19: apertura profunda (?crear=1&nombre=…) desde el estado vacío de

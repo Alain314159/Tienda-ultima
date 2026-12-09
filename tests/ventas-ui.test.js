@@ -596,10 +596,10 @@ describe('VentasView: historial y anulaciones', () => {
     await cargarTodo();
 
     const w = await montar();
-    // Expandir la venta → botón Anular del ITEM pan (índice 1)
+    // Expandir la venta → botón «Quitar» del ITEM pan (índice 1, W5: el botón por ítem ya no se llama «Anular»)
     await w.find('.item .info').trigger('click');
     await flushPromises();
-    const btnAnularItem = w.findAll('.venta-items-expand button').filter((b) => b.text().includes('Anular'))[1];
+    const btnAnularItem = w.findAll('.venta-items-expand button').filter((b) => b.text().includes('Quitar'))[1];
     await btnAnularItem.trigger('click');
     await flushPromises();
 
@@ -639,7 +639,7 @@ describe('VentasView: historial y anulaciones', () => {
     const w = await montar();
     await w.find('.item .info').trigger('click');
     await flushPromises();
-    const btnAnularItem = w.findAll('.venta-items-expand button').filter((b) => b.text().includes('Anular'))[0];
+    const btnAnularItem = w.findAll('.venta-items-expand button').filter((b) => b.text().includes('Quitar'))[0];
     await btnAnularItem.trigger('click');
     await flushPromises();
 

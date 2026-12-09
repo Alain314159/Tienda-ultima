@@ -33,7 +33,7 @@ import { useUIStore } from '../stores/useUIStore';
 import { toastMsg } from '../utils/toast';
 import { TOAST } from '../constants';
 import { Log } from '../services/logger';
-import { textoVinculo } from '../services/sesionEmpleado';
+import { textoVinculo, textoDuracionSesionEmpleado } from '../services/sesionEmpleado';
 import { alVolverDeGoogle, salirDeNube, sesionNube, entrarConGoogle, googleListo } from '../sync/nube';
 import { listarDescartesPagina } from '../sync/descartes';
 import type { Descarte } from '../sync/tipos';
@@ -439,7 +439,7 @@ onBeforeUnmount(() => {
           <p class="nube-texto"><strong>¿Eres empleado de una tienda?</strong></p>
           <p class="nube-texto">
             Entra con el usuario y la contraseña que te dio el jefe. Con internet entras directo a tu tienda; sin
-            internet funciona si ya entraste antes en este teléfono. La sesión dura el día.
+            internet funciona si ya entraste antes en este teléfono. {{ textoDuracionSesionEmpleado() }}
           </p>
           <label class="nube-campo">
             Usuario

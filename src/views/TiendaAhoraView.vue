@@ -2,6 +2,16 @@
   <section v-if="sec === 'tienda-ahora'" class="fade-up">
     <h1 class="view-title">La tienda ahora mismo</h1>
 
+    <!-- W5 (2026-12-09): sin nube no hay tiempo real ni presencia que
+         mostrar: las ventas de otros teléfonos no llegan a este. En
+         local, las cifras de abajo son solo de ESTE teléfono. -->
+    <div v-if="sinNube" class="card">
+      <div class="info-box" style="margin-bottom: 0">
+        Modo local: sin cuenta en la nube no hay tiempo real. Aquí ves solo las ventas de este teléfono; las de tu
+        equipo en sus teléfonos no llegan sin nube. Entra en Más → Nube y cuenta para verlas en vivo.
+      </div>
+    </div>
+
     <!-- Estado del tiempo real (Lote A9b) -->
     <div class="card">
       <h2 class="card-title">
@@ -62,8 +72,9 @@
         </div>
       </div>
 
-      <!-- Presencia -->
-      <div class="card">
+      <!-- Presencia: solo con nube. Sin ella, cada empleado salía como
+           «Sin conexión · Nunca» aunque estuviera vendiendo (W5). -->
+      <div v-if="!sinNube" class="card">
         <h2 class="card-title"><icon name="zap" :size="18"></icon> Quién está vendiendo</h2>
         <div v-for="p in resumen.presencia" :key="p.empleadoId" class="item">
           <span class="lbl">
@@ -148,6 +159,15 @@ const resumen = computed(() =>
     fiados: fiados.fiados,
   })
 );
+
+/**
+ * Sin nube no hay tiempo real (W5, 2026-12-09): `sesionCorreo` es null
+ * cuando nunca se entró con cuenta. En ese caso la vista avisa que es
+ * modo local y esconde la presencia (sin sync, todos salen como «Sin
+ * conexión · Nunca» aunque estén vendiendo). Las ventas de hoy y las
+ * alertas siguen siendo datos locales reales de este teléfono.
+ */
+const sinNube = computed(() => !nube.sesionCorreo);
 
 function textoCaminoTienda(camino: CaminoTienda): string {
   return camino === 'local' ? 'Por WiFi' : camino === 'nube' ? 'Por nube' : 'Sin conexión';

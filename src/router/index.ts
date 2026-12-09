@@ -2,6 +2,7 @@ import { createRouter, createWebHashHistory } from 'vue-router';
 import { useConfigStore } from '../stores/useConfigStore';
 import { useEmpleadoStore } from '../stores/useEmpleadoStore';
 import { useUIStore } from '../stores/useUIStore';
+import { dismissToasts } from '../utils/toast';
 import { esModoEmpleadoActivo, rutaPermitidaEnModoEmpleado } from '../services/modoEmpleado';
 
 /**
@@ -156,6 +157,13 @@ router.afterEach(() => {
     useUIStore().actualizarScrollLock();
   } catch {
     // Best-effort: la navegación no depende del bloqueo de scroll.
+  }
+  // W5 (2026-12-09, §11): al cambiar de pantalla no queda ningún toast
+  // viejo visible (un error se quedaba en varias pantallas tras el fallo).
+  try {
+    dismissToasts();
+  } catch {
+    // Best-effort: la navegación no depende de los toasts.
   }
 });
 
