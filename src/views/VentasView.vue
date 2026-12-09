@@ -657,10 +657,12 @@
           <div class="modal-title"><icon name="check" :size="20"></icon> Cobrar venta</div>
           <div class="cobro-modal">Total a pagar: {{ fmt(cobroModal.total) }}</div>
 
-          <!-- Método de pago (P0-2+3): solo el efectivo entra a caja.
-             Transferencia/tarjeta se registran sin mover la caja. El
-             fiado tampoco entra a caja: crea el por cobrar con el
-             cliente y el vencimiento de abajo. -->
+          <!-- Método de pago (solo efectivo, ADR-0014, 2026-12-09):
+             el cobro solo ofrece efectivo y fiado. El fiado tampoco
+             entra a caja: crea el por cobrar con el cliente y el
+             vencimiento de abajo. Las ventas viejas por
+             transferencia/tarjeta se siguen mostrando con su método,
+             pero ya no se pueden crear. -->
           <div style="margin-bottom: 0.5rem">
             <label
               for="cobro-metodo"

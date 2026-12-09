@@ -135,8 +135,14 @@ export function descuentoDeItemVenta(it: ItemVenta): number {
 /**
  * Método de pago de una venta.
  * - efectivo: entra a caja (saldoCaja y Libro Diario debitan Caja).
- * - transferencia / tarjeta: NO entran a caja; el Libro Diario debita la
- *   cuenta correspondiente (Banco / Tarjeta).
+ * - transferencia / tarjeta: SOLO DATOS VIEJOS. Desde el 2026-12-09
+ *   (cierre de decisiones reservadas, ADR-0014) la app es SOLO
+ *   EFECTIVO: el cobro solo ofrece efectivo y fiado, y el gasto solo
+ *   efectivo. Estos dos valores se conservan en el tipo, en el
+ *   esquema de validación y en la contabilidad para que las ventas y
+ *   gastos viejos (y sus respaldos) se sigan leyendo y cuadrando
+ *   igual; no se pueden crear nuevos. El Libro Diario debita la
+ *   cuenta correspondiente (Banco / Tarjeta) en esos registros viejos.
  * - fiado: NO entra a caja; el Libro Diario debita Cuentas por cobrar y
  *   el cobro crea el fiado con el cliente (ver useFiadosStore).
  */
@@ -178,11 +184,24 @@ export const METODOS_PAGO_VENTA: MetodoPagoVenta[] = METODOS_PAGO.filter(
   (met): met is MetodoPagoVenta => met !== 'otro'
 );
 
-/** Opciones del selector de método de pago del cobro de ventas (sin 'otro'). */
-export const METODOS_PAGO_VENTA_UI = opcionesMetodoPago(METODOS_PAGO_VENTA);
+/**
+ * Opciones del selector de método de pago del cobro de ventas.
+ * SOLO EFECTIVO (decisión de Alain 2026-12-09, ADR-0014, resuelve
+ * E8): efectivo y fiado. Transferencia/tarjeta ya no se ofrecen;
+ * siguen en `METODOS_PAGO_VENTA` (validación de respaldos viejos) y
+ * en la contabilidad, pero no se pueden crear ventas nuevas con
+ * esos métodos.
+ */
+export const METODOS_PAGO_VENTA_UI = opcionesMetodoPago(['efectivo', 'fiado']);
 
-/** Opciones del selector de método de pago de gastos (sin 'fiado'). */
-export const METODOS_PAGO_GASTO_UI = opcionesMetodoPago(METODOS_PAGO.filter((met) => met !== 'fiado'));
+/**
+ * Opciones del selector de método de pago de gastos.
+ * SOLO EFECTIVO (decisión de Alain 2026-12-09, ADR-0014): un gasto
+ * siempre sale de caja. Los gastos viejos por transferencia/tarjeta/
+ * otro se siguen leyendo y editando con su método guardado, pero no
+ * se pueden crear nuevos.
+ */
+export const METODOS_PAGO_GASTO_UI = opcionesMetodoPago(['efectivo']);
 
 /**
  * Método de pago efectivo de una venta, con compatibilidad hacia atrás:

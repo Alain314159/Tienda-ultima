@@ -488,13 +488,24 @@ onBeforeUnmount(() => {
           <p class="nube-texto">La sincronización es automática. Última: {{ textoUltima }}.</p>
           <p v-if="resumen" class="nube-texto">{{ resumen }}</p>
           <p v-if="nube.avisoReloj" class="nube-aviso">{{ nube.avisoReloj }}</p>
+          <!-- R2 M4 (ADR-0014, 2026-12-09): la cuenta es miembro activo
+               de OTRA tienda (el servidor es «un usuario, una tienda»):
+               la nube opera sobre esa tienda, no sobre la de este
+               teléfono. Solo se avisa; nada se bloquea. No se muestra
+               con sesión de empleado activa: ahí ser miembro es lo
+               normal (es el empleado, no el jefe). -->
+          <p v-if="nube.miembroOtraTienda && !empleado.haySesionEmpleado" class="nube-aviso">
+            Esta cuenta es miembro de otra tienda: en la nube ves la tienda de tu jefe, no la de este teléfono. Si esta
+            es tu tienda, sal de esa otra tienda o entra con otra cuenta.
+          </p>
           <!-- D11: la cuenta no es la tienda. La tienda del jefe ES su
                propia cuenta (su uid): «Crear mi tienda» no necesita
                llamada al servidor, ya eres jefe de tu tienda al
                elegirlo. «Unirme» no tiene flujo de solicitud (decisión
-               de producto pendiente): el jefe crea la cuenta del
-               empleado en persona en Equipo y el empleado entra con su
-               usuario y su contraseña. Decisión de Alain 2026-12-07:
+               de Alain 2026-12-09, ADR-0014): se mantiene el modelo
+               actual — el jefe crea la cuenta del empleado en persona
+               en Equipo y el empleado entra con su usuario y su
+               contraseña. Decisión de Alain 2026-12-07:
                «Crear mi tienda» SOLO para quien entró con Google (el
                primer jefe se crea con Google); quien entró por correo
                solo puede «Unirme a una tienda». -->

@@ -8,7 +8,8 @@
  * - R1 E-NUEVO-3: porCobrarDisponible es el total VIVO de fiados: un
  *   abono a un fiado de período cerrado lo hace bajar.
  * - R1 E7: gasto por transferencia/tarjeta acredita Banco/Tarjeta (no
- *   caja) y el formulario fuerza saleDeCaja = false.
+ *   caja) y el formulario fuerza saleDeCaja = false (solo para gastos
+ *   viejos desde ADR-0014: un gasto nuevo solo ofrece efectivo).
  * - R2 E1: una venta tardía resuelta se cuenta en UN solo cierre (dos
  *   cierres seguidos) y el resolutor no la vuelve a marcar.
  * - R1 P7: eliminarLote revalida dentro de la transacción y
@@ -306,7 +307,7 @@ describe('R1 E7: gasto no efectivo no toca la caja', () => {
     expect(balanceGeneral(asientos).cuadra).toBe(true);
   });
 
-  it('el formulario apaga y deshabilita "Sale de caja" al elegir transferencia', async () => {
+  it('un gasto nuevo solo ofrece efectivo (ADR-0014): transferencia/tarjeta ya no se pueden elegir', async () => {
     useConfigStore().cfg.periodoInicio = INI;
     const wrapper = mount(CajaView, {
       global: { components: { Icon: AppIcon }, stubs: { teleport: true } },
@@ -318,28 +319,67 @@ describe('R1 E7: gasto no efectivo no toca la caja', () => {
       .trigger('click');
     await flushPromises();
     const form = wrapper.find('#ref-gasto');
-    // Método transferencia: el interruptor se apaga solo y se deshabilita.
-    await form.findAll('select')[1].setValue('transferencia');
+    const opciones = form
+      .find('#gasto-metodo')
+      .findAll('option')
+      .map((o) => o.element.value);
+    expect(opciones).toEqual(['efectivo']);
+    wrapper.unmount();
+  });
+
+  it('un gasto VIEJO por transferencia se edita sin tocar la caja (E7 solo para datos viejos)', async () => {
+    useConfigStore().cfg.periodoInicio = INI;
+    // Gasto viejo (de antes del solo efectivo): sin espejo en caja.
+    await db.gastos.put({
+      id: 'g1',
+      fecha: new Date().toISOString(),
+      categoria: 'Internet',
+      concepto: 'Internet viejo',
+      monto: 10,
+      nota: '',
+      metodoPago: 'transferencia',
+      saleDeCaja: false,
+      movId: null,
+    });
+    const wrapper = mount(CajaView, {
+      global: { components: { Icon: AppIcon }, stubs: { teleport: true } },
+    });
     await flushPromises();
+    await useGastosStore().asegurarGastos();
+    await wrapper
+      .findAll('button')
+      .filter((b) => b.text().includes('Registrar gasto'))[0]
+      .trigger('click');
+    await flushPromises();
+    // Abrir la edición del gasto viejo (expuesto por GastoForm).
+    const gastoForm = wrapper.findComponent({ name: 'GastoForm' });
+    expect(gastoForm.exists()).toBe(true);
+    gastoForm.vm.editarGasto('g1');
+    await flushPromises();
+    const form = wrapper.find('#ref-gasto');
+    // Su método se sigue mostrando (si no, el selector quedaría en
+    // blanco), pero no se puede elegir otro distinto de efectivo.
+    const opciones = form
+      .find('#gasto-metodo')
+      .findAll('option')
+      .map((o) => o.element.value);
+    expect(opciones).toEqual(['efectivo', 'transferencia']);
+    expect(form.find('#gasto-metodo').element.value).toBe('transferencia');
+    // El interruptor sigue apagado y deshabilitado.
     const check = form.find('input[type="checkbox"]');
     expect(check.attributes('disabled')).toBeDefined();
     expect(check.element.checked).toBe(false);
-    // Guardar: el gasto nace con saleDeCaja false y SIN espejo en movCaja.
-    await form.findAll('select')[0].setValue('Internet');
-    await form.find('input[placeholder^="Concepto"]').setValue('Internet');
-    await form.find('input[placeholder="Monto"]').setValue('10');
+    // Guardar: conserva el método y NO crea espejo en movCaja.
+    await form.find('input[placeholder^="Concepto"]').setValue('Internet editado');
     await form.find('button.btn.warn').trigger('click');
-    const fin = Date.now() + 3000;
-    while (useGastosStore().gastos.length === 0 && Date.now() < fin) {
-      await new Promise((r) => setTimeout(r, 25));
-      await flushPromises();
-    }
-    const g = useGastosStore().gastos[0];
+    await flushPromises();
+    const g = await db.gastos.get('g1');
     expect(g.metodoPago).toBe('transferencia');
     expect(g.saleDeCaja).toBe(false);
     expect(g.movId).toBeFalsy();
     expect(await db.movCaja.count()).toBe(0);
     expect(useCajaStore().saldoCaja).toBe(0);
+    wrapper.unmount();
   });
 });
 

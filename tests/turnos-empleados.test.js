@@ -52,7 +52,7 @@ beforeEach(async () => {
 });
 
 describe('TurnosEmpleadosView: interruptores', () => {
-  it('el interruptor de turnos enciende y apaga cfg.turnosActivos y muestra/oculta el PanelTurno', async () => {
+  it('el interruptor de turnos está APARCADO (ADR-0014): encenderlo se rechaza y no muestra el PanelTurno', async () => {
     const w = await montar();
     const config = useConfigStore();
     expect(config.cfg.turnosActivos).toBe(false);
@@ -62,14 +62,27 @@ describe('TurnosEmpleadosView: interruptores', () => {
     expect(fila, 'no existe la fila de Cuadre por turno').toBeDefined();
     const input = fila.find('input[type="checkbox"]');
     await input.setChecked(true);
-    expect(config.cfg.turnosActivos).toBe(true);
-    await flushPromises();
-    expect(w.text()).toContain('Cuadre por Turno');
-
-    await input.setChecked(false);
+    // El cambio se rechaza: sigue apagado, el checkbox vuelve a su
+    // estado real y el PanelTurno no aparece.
     expect(config.cfg.turnosActivos).toBe(false);
+    expect(input.element.checked).toBe(false);
     await flushPromises();
     expect(w.text()).not.toContain('Cuadre por Turno');
+    expect(w.text()).toContain('Aparcado');
+    w.unmount();
+  });
+
+  it('el interruptor de turnos sí deja APAGARLO a quien lo tenía encendido de antes', async () => {
+    const w = await montar();
+    const config = useConfigStore();
+    config.cfg.turnosActivos = true;
+    await w.setProps({});
+    await flushPromises();
+    const fila = w.findAll('.set-row').find((r) => r.text().includes('Cuadre por turno'));
+    const input = fila.find('input[type="checkbox"]');
+    expect(input.element.checked).toBe(true);
+    await input.setChecked(false);
+    expect(config.cfg.turnosActivos).toBe(false);
     w.unmount();
   });
 

@@ -25,6 +25,7 @@ import {
   CLAVE_ENVIADO,
   CLAVE_TIRADO,
   clienteNubeDe,
+  conTimeout,
   contarVentasEnCola,
   entrarConCorreo as entrarConCorreoNube,
   haySesionNubeGuardada,
@@ -190,6 +191,50 @@ export const useNubeStore = defineStore('nube', () => {
   /** Solo tests: reinicia el tope de medida del reloj. */
   const MEDIDA_RELOJ_CADA_MS = 30 * 60 * 1000;
 
+  /**
+   * ¿La cuenta de la nube es miembro activo de OTRA tienda? (R2 M4,
+   * cierre de decisiones reservadas, ADR-0014, 2026-12-09). El servidor
+   * es «un usuario, una tienda» (D1, `tienda_de`): si la cuenta es
+   * miembro de otra tienda, `mi_tienda()` devuelve esa tienda y la
+   * nube opera sobre ella, no sobre la de este teléfono. Se avisa en
+   * «Nube y cuenta»; no se bloquea nada (el jefe decide qué hacer:
+   * salir de esa tienda o entrar con otra cuenta). Best-effort: sin
+   * red, sin sesión o con cualquier fallo, queda en false (sin aviso)
+   * y se vuelve a comprobar en la próxima sesión. La vista NO lo
+   * muestra con sesión de empleado activa (en ese teléfono ser
+   * miembro es lo normal: es el empleado, no el jefe).
+   */
+  const miembroOtraTienda = ref(false);
+
+  /**
+   * Comprueba si la sesión actual es miembro de otra tienda: la tienda
+   * del servidor (`mi_tienda()`) difiere del propio uid de la cuenta.
+   * Devuelve el resultado y lo deja en `miembroOtraTienda`.
+   */
+  async function comprobarMiembroOtraTienda(clienteSupabase?: SupabaseClient): Promise<boolean> {
+    try {
+      const s = clienteSupabase ?? (await supabase());
+      const { data: usuario } = await s.auth.getUser();
+      const uid = usuario?.user?.id;
+      if (!uid) {
+        miembroOtraTienda.value = false;
+        return false;
+      }
+      const { data, error } = await conTimeout(s.rpc('mi_tienda'), 15_000, 'nube: mi_tienda');
+      if (error) {
+        miembroOtraTienda.value = false;
+        return false;
+      }
+      const esOtra = typeof data === 'string' && data.length > 0 && data !== uid;
+      miembroOtraTienda.value = esOtra;
+      return esOtra;
+    } catch (e) {
+      Log.warn('nube: no se pudo comprobar si la cuenta es miembro de otra tienda', e);
+      miembroOtraTienda.value = false;
+      return false;
+    }
+  }
+
   const estado = computed<EstadoSync>(() => {
     if (sincronizando.value) return 'sincronizando';
     if (ultimoError.value) return 'error';
@@ -352,11 +397,17 @@ export const useNubeStore = defineStore('nube', () => {
         sesionMetodo.value = metodo;
         void P(db.config, { key: CLAVE_METODO_SESION, value: metodo }).catch(() => undefined);
       }
+      // R2 M4 (ADR-0014): comprobar en fondo si esta cuenta es miembro
+      // de otra tienda (best-effort: si falla no se avisa, se reintenta
+      // en la próxima sesión; la vista lo muestra solo sin sesión de
+      // empleado activa).
+      void comprobarMiembroOtraTienda();
     } else {
       // Sin sesión no hay elección de tienda: la siguiente cuenta elige
       // de nuevo (la elección pertenece a la cuenta, no al teléfono).
       eleccionTienda.value = null;
       sesionMetodo.value = null;
+      miembroOtraTienda.value = false;
       void db.config.delete(CLAVE_ELECCION_TIENDA).catch(() => undefined);
       void db.config.delete(CLAVE_METODO_SESION).catch(() => undefined);
       // Sin sesión no hay suscripción en vivo (A9b).
@@ -785,6 +836,8 @@ export const useNubeStore = defineStore('nube', () => {
     desfaseRelojMs,
     avisoReloj,
     medirRelojSiToca,
+    miembroOtraTienda,
+    comprobarMiembroOtraTienda,
     estado,
     cargarUltimaSync,
     setSesion,

@@ -2,7 +2,7 @@
 
 > **Lector:** quien mantiene la app o su asistente de IA. ·
 > **Tipo:** explicación · **Versión de la app:** la vigente en `package.json` ·
-> **Última revisión:** 2026-12-08 · **Estado:** aceptada (parcialmente implementada)
+> **Última revisión:** 2026-12-09 (cierre de decisiones: solo efectivo desde 2026-12-09, ADR-0014) · **Estado:** aceptada (parcialmente implementada)
 >
 > **Nota 2026-12-07:** la parte de devoluciones de este ADR quedó
 > retirada con ADR-0007: Alain ordenó eliminar la sección Devoluciones
@@ -75,14 +75,16 @@ de negocio: **sin perecederos; sí mayorista; solo efectivo**.
   pequeña (fiados con cliente, peso) sin convertirse en un sistema
   grande; lo desactivado por defecto no estorba a quien no lo usa.
 - Negativas: el directorio de clientes no se sincroniza aún (cada
-  teléfono tiene el suyo); **«solo efectivo» es decisión de negocio,
-  no realidad de la UI: ventas y gastos todavía ofrecen
-  transferencia/tarjeta** (la venta por transferencia/tarjeta se
-  registra y no entra a caja; el gasto por transferencia/tarjeta
-  acredita Banco/Tarjeta desde FIX-A) **y las compras no tienen
-  método de pago** (toda compra resta de caja; auditoría 2026-12-06,
-  E8, pendiente de decisión de Alain). No se tocó la UI: cambiarla
-  es decisión suya, no de esta revisión.
+  teléfono tiene el suyo); **«solo efectivo» ya es realidad de la
+  UI desde el 2026-12-09 (ADR-0014, cierre de decisiones): el cobro
+  solo ofrece efectivo y fiado, y el gasto solo efectivo** (la venta
+  por transferencia/tarjeta se registra y no entra a caja solo en
+  datos viejos; el gasto por transferencia/tarjeta acredita
+  Banco/Tarjeta desde FIX-A, también solo en datos viejos) **y las
+  compras no tienen método de pago porque toda compra es en
+  efectivo (E8 resuelto por la misma decisión)**. No se tocó la UI
+  hasta esa fecha: cambiarla era decisión de Alain, no de esta
+  revisión.
 - Neutras: categorías de producto solo documentadas (§7.1).
 
 ## Estado de implementación

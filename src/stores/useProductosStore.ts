@@ -198,10 +198,16 @@ export const useProductosStore = defineStore('productos', () => {
     // anti-duplicados, así «YOGUR» y «yogur» comparan igual que antes.
     const nombreNormalizado = normalizarNombreProducto(v.data.nombre);
     try {
-      // Anti-duplicados (comportamiento del monolito original)
-      const nombre = nombreNormalizado.toLowerCase();
+      // Anti-duplicados (comportamiento del monolito original).
+      // «Café» y «Cafe» son EL MISMO producto (decisión de Alain
+      // 2026-12-09, ADR-0014): la comparación pliega acentos
+      // (plegarAcentos) además de ignorar mayúsculas, así que crear
+      // «Cafe» con «Café» ya guardado se rechaza como duplicado. El
+      // nombre guardado conserva sus tildes: solo la comparación
+      // las ignora.
+      const nombre = plegarAcentos(nombreNormalizado).toLowerCase();
       const dup = productos.value.find(
-        (x) => x.nombre.toLowerCase() === nombre && x.id !== producto.editId && !x.archivado
+        (x) => plegarAcentos(x.nombre).toLowerCase() === nombre && x.id !== producto.editId && !x.archivado
       );
       if (dup) throw new Error('Ya existe un producto con ese nombre');
 
