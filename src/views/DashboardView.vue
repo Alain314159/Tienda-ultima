@@ -64,16 +64,22 @@
         <div class="val" style="color: var(--pri-txt)">{{ fmt(ventasStore.ventasPeriodo) }}</div>
       </div>
       <div class="stat">
-        <div class="lbl"><icon name="dollar" :size="13" :color="'var(--mut)'"></icon> Ganancia</div>
-        <!-- Ganancia que le QUEDA al dueño (acumulada − retirada): antes se
-             mostraba la del período, que no cambia al retirar y parecía que
-             la app "no se enteraba" de los retiros. -->
-        <div class="val pos" :class="{ neg: capitalStore.gananciaDisponible < 0 }">
-          {{ fmt(capitalStore.gananciaDisponible) }}
+        <div class="lbl"><icon name="dollar" :size="13" :color="'var(--mut)'"></icon> Ganancia del período</div>
+        <!-- UNA SOLA definición (2026-12-09, hallazgo 7 de la prueba en
+             dos pestañas): la ganancia neta del período actual, la misma
+             que «Contra el período anterior» y que el cuadre de
+             Resúmenes. Antes era la disponible (acumulada − retirada, de
+             toda la historia) y no coincidía con la comparación (−$70
+             arriba frente a $60 abajo). Lo que le queda al dueño sigue
+             visible como «Disponible», con lo retirado si lo hay. -->
+        <div class="val pos" :class="{ neg: cierresStore.gananciaNetaPeriodo < 0 }">
+          {{ fmt(cierresStore.gananciaNetaPeriodo) }}
         </div>
-        <div v-if="capitalStore.retirosGananciaTotal > 0" class="stat-sub">
-          Generada: {{ fmt(capitalStore.gananciasAcumuladas) }} · Retirada:
-          {{ fmt(capitalStore.retirosGananciaTotal) }}
+        <div class="stat-sub">
+          Disponible: {{ fmt(capitalStore.gananciaDisponible) }}
+          <template v-if="capitalStore.retirosGananciaTotal > 0">
+            · Retirada: {{ fmt(capitalStore.retirosGananciaTotal) }}
+          </template>
         </div>
       </div>
       <div class="stat">
@@ -109,7 +115,7 @@
         </span>
       </div>
       <div class="row" style="border: none; padding: 0.2rem 0">
-        <span>Ganancia</span>
+        <span>Ganancia (período actual)</span>
         <span>
           <b style="color: var(--pri-txt)">{{ fmt(comparacion.gananciaActual) }}</b>
           <span style="color: var(--mut)"> (antes {{ fmt(comparacion.gananciaAnterior) }})</span>

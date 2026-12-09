@@ -11,7 +11,7 @@
  * - P5/P17: reparto etiquetado «Si se repartiera toda la ganancia neta… (del período elegido)»
  * - ?turno=<id>: cuadre del turno pedido desde Turnos y empleados (PanelTurno)
  */
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import 'fake-indexeddb/auto';
 import { createPinia, setActivePinia } from 'pinia';
 import { mount, flushPromises } from '@vue/test-utils';
@@ -29,7 +29,7 @@ import { useConfigStore } from '../src/stores/useConfigStore';
 import { useCajaStore } from '../src/stores/useCajaStore';
 import { useCierresStore } from '../src/stores/useCierresStore';
 import { useSociosStore } from '../src/stores/useSociosStore';
-import { inicioDiaLocal, hoyLocal } from '../src/utils/fecha';
+import { inicioDiaLocal, hoyLocal, mesAnteriorRango } from '../src/utils/fecha';
 import AppIcon from '../src/components/AppIcon.vue';
 import ResumenesView from '../src/views/ResumenesView.vue';
 
@@ -270,6 +270,13 @@ describe('ResumenesView: Libro diario expandible (E9, M8, M9)', () => {
     await botonCon(w, 'Ver libro diario').trigger('click');
     await flushPromises();
     expect(w.text()).toContain('Balance general (estado de situación)');
+    // 2026-12-09 (hallazgo 6): al entrar, el libro ya sigue el período
+    // del cuadre (hoy), así que el balance que se muestra es el filtrado.
+    expect(w.text()).toContain('Balance general (estado de situación) — período filtrado');
+    expect(w.find('#libro-desde').element.value).toBe(hoyLocal());
+    // «Ver todo el historial» vacía el filtro: vuelve el balance completo.
+    await botonCon(w, 'Ver todo el historial').trigger('click');
+    await flushPromises();
     expect(w.text()).not.toContain('período filtrado');
     const hoy = hoyLocal();
     await w.find('#libro-desde').setValue(hoy);
@@ -334,6 +341,74 @@ describe('ResumenesView: cuadre del turno (?turno=)', () => {
     const txt = w.text();
     expect(txt).toContain('Ventas realizadas: 1');
     expect(txt).toContain('$90.00');
+    w.unmount();
+  });
+});
+
+describe('ResumenesView: fechas locales (hallazgo 5 de la prueba en dos pestañas)', () => {
+  const TZ_ORIGINAL = process.env.TZ;
+  beforeEach(() => {
+    process.env.TZ = 'America/Havana'; // la TZ real del dueño (UTC-5 en diciembre)
+  });
+  afterEach(() => {
+    process.env.TZ = TZ_ORIGINAL;
+  });
+
+  it('«Anulaciones del período» muestra el día local, no el día UTC anterior', async () => {
+    await sembrarVentaHoy();
+    const w = await montar();
+    // El cuadre es de hoy en La Habana; el bug mostraba el día anterior
+    // (fmtFecha parseaba 'YYYY-MM-DD' como medianoche UTC = 19:00 del día
+    // anterior en Cuba: el cuadre del 09/12 salía «08/12/26»).
+    const hoy = hoyLocal();
+    const [y, m, d] = hoy.split('-');
+    const esperado = `${d}/${m}/${y.slice(2)}`;
+    expect(w.text()).toContain(`Ventas anuladas del ${esperado} al ${esperado}`);
+    w.unmount();
+  });
+});
+
+describe('ResumenesView: el Libro Diario sigue el período elegido (hallazgo 6)', () => {
+  it('al entrar arranca en el período del cuadre; al cambiar a «Mes ant.» filtra a ese mes', async () => {
+    await sembrarVentaHoy();
+    const w = await montar();
+    await botonCon(w, 'Ver libro diario').trigger('click');
+    await flushPromises();
+
+    // Al entrar, el filtro del libro es el período del cuadre (hoy).
+    expect(w.find('#libro-desde').element.value).toBe(hoyLocal());
+    expect(w.find('#libro-hasta').element.value).toBe(hoyLocal());
+
+    // «Mes ant.»: el cuadre se pone a cero y el libro DEBE seguirlo (antes
+    // seguía mostrando diciembre, $3890, con el cuadre en cero).
+    await botonCon(w, 'Mes ant').trigger('click');
+    await flushPromises();
+    const rango = mesAnteriorRango();
+    await esperar(() => w.find('#libro-desde').element?.value === rango.inicio);
+    expect(w.find('#libro-desde').element.value).toBe(rango.inicio);
+    expect(w.find('#libro-hasta').element.value).toBe(rango.fin);
+    expect(w.text()).toContain('mismo período que el cuadre de arriba');
+    expect(w.text()).toContain('Sin movimientos en ese período');
+    expect(w.text()).not.toContain('Balanza de comprobación');
+    w.unmount();
+  });
+});
+
+describe('ResumenesView: la línea del lote no se trunca (hallazgo 11)', () => {
+  it('la subfila del lote puede envolverse y estrecharse en su contenedor flex', async () => {
+    await sembrarVentaHoy();
+    const w = await montar();
+    await w
+      .findAll('button')
+      .filter((b) => b.text().includes('Ver cuadre por producto'))[0]
+      .trigger('click');
+    await flushPromises();
+    const lote = w.findAll('.det').find((el) => el.text().includes('Lote 1'));
+    expect(lote).toBeTruthy();
+    expect(lote.text()).toContain('stock 4 ($40.00)');
+    const estilo = lote.attributes('style') || '';
+    expect(estilo).toContain('min-width: 0');
+    expect(estilo).toContain('overflow-wrap: anywhere');
     w.unmount();
   });
 });

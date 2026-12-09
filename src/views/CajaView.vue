@@ -457,7 +457,9 @@
         </div>
         <div class="det" style="font-size: 0.75rem">
           Cerrado {{ fmtFecha(c.fechaCierre || c.fecha || '') }}
-          <span v-if="c.numVentas !== undefined"> · {{ c.numVentas }} {{ plural(c.numVentas, 'venta') }}</span>
+          <span v-if="c.numVentas !== undefined">
+            · {{ c.numVentas }} {{ plural(c.numVentas, 'venta') }} (sin anuladas)</span
+          >
           <!-- M6 (HITO 3): la caja con la que se cerró el período. -->
           <span v-if="c.cajaFinal !== undefined"> · caja al cerrar: {{ fmt(c.cajaFinal) }}</span>
         </div>

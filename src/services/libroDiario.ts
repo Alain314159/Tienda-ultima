@@ -15,7 +15,7 @@ export type { Asiento, RefTipoAsiento } from '../types';
 // RefTipoAsiento es el que se usa).
 export { CUENTAS, cuentaDebeVenta, generarAsientos } from './libroDiarioGeneracion';
 export type { DatosLibro } from './libroDiarioGeneracion';
-export { balanzaDeComprobacion, sumaDebe, balanceGeneral } from './libroDiarioConsultas';
+export { balanzaDeComprobacion, sumaDebe, asientosEnPeriodo, balanceGeneral } from './libroDiarioConsultas';
 export type { FilaBalanza, BalanceGeneral } from './libroDiarioConsultas';
 export {
   statsRegeneracion,

@@ -397,10 +397,20 @@ export const useCierresStore = defineStore('cierres', () => {
         // Lote A8 + FIX-A: las ventas tardías contadas en este cierre
         // ya no están pendientes: su marca se limpia y quedan marcadas
         // como contadas en este cierre (misma transacción).
+        // 2026-12-09 (hallazgo 2, prueba en dos pestañas): el estampado
+        // vale para TODAS las ventas que cuenta el cierre, no solo las
+        // tardías. Sin él, el resolutor veía la fecha de una venta contada
+        // (anterior al nuevo periodoInicio) y la marcaba 'fuera-periodo'
+        // como falso positivo — y el cierre siguiente la contaba otra vez.
+        // `contadaEnCierre` es la marca que el resolutor respeta.
         for (const v of ventasRango) {
-          if (esVentaTardiaSinContar(v, ini)) {
-            await P(db.ventas, { ...v, estadoConflicto: null, tardiaContadaEnCierre: cierre.id });
-          }
+          const tardia = esVentaTardiaSinContar(v, ini);
+          await P(db.ventas, {
+            ...v,
+            estadoConflicto: tardia ? null : v.estadoConflicto,
+            tardiaContadaEnCierre: tardia ? cierre.id : v.tardiaContadaEnCierre,
+            contadaEnCierre: cierre.id,
+          });
         }
       });
 
@@ -411,12 +421,16 @@ export const useCierresStore = defineStore('cierres', () => {
       // Lote A8: las marcas 'fuera-periodo' se limpiaron en la BD; dejar
       // las ventas en memoria al día (los objetos de `ventasRango` SON
       // los del store, así que basta limpiarles la marca: sin recargar
-      // toda la lista desde la BD).
+      // toda la lista desde la BD). 2026-12-09: igual que en la
+      // transacción, TODAS las ventas contadas quedan estampadas con
+      // `contadaEnCierre` (las tardías, además, con
+      // `tardiaContadaEnCierre`).
       for (const v of ventasRango) {
         if (esVentaTardiaSinContar(v, ini)) {
           v.estadoConflicto = null;
           v.tardiaContadaEnCierre = cierre.id;
         }
+        v.contadaEnCierre = cierre.id;
       }
 
       _cerrando.value = false;

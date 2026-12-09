@@ -19,7 +19,7 @@ import { hoyLocal } from '../src/utils/fecha';
 import { useEquipoStore } from '../src/stores/useEquipoStore';
 import { useRedTiendaStore } from '../src/stores/useRedTiendaStore';
 import { useCierresStore } from '../src/stores/useCierresStore';
-import { resumenCierreDia, textoFaltaEmpleado } from '../src/services/cierreDia';
+import { resumenCierreDia, textoFaltaEmpleado, esVentaContable, ventasContables } from '../src/services/cierreDia';
 
 const HOY = '2026-12-07';
 /** 16:00 UTC = mediodía en La Habana: cae en HOY en cualquier zona horaria razonable. */
@@ -106,6 +106,24 @@ describe('resumenCierreDia', () => {
     );
     expect(r.filas).toHaveLength(0);
     expect(r.listoParaCerrar).toBe(true);
+  });
+});
+
+describe('criterio único de recuento (2026-12-09, hallazgo 7)', () => {
+  it('las anuladas NO cuentan como ventas en ningún recuento', () => {
+    // El informe: el cierre decía «2 ventas» y el historial «3 ventas»
+    // porque un recuento incluía la anulada (v4, $999). Aquí Ana tiene 2
+    // válidas + 1 anulada: el recuento es 2, no 3.
+    expect(esVentaContable({ anulada: false })).toBe(true);
+    expect(esVentaContable({ anulada: true })).toBe(false);
+    expect(
+      ventasContables(ventas())
+        .map((v) => v.id)
+        .sort()
+    ).toEqual(['v1', 'v2', 'v3', 'v5']);
+    const r = resumenCierreDia(empleados(), ventas(), [], HOY);
+    expect(r.totalVentasHoy).toBe(3); // 2 de Ana + 1 de Luis; la anulada y la de ayer, fuera
+    expect(r.totalEfectivoHoy).toBe(300); // sin los $999 de la anulada
   });
 });
 
