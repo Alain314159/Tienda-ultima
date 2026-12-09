@@ -2,7 +2,7 @@
 
 > **Lector:** quien usa la app ·
 > **Tipo:** guía · **Versión de la app:** la vigente en `package.json` ·
-> **Última revisión:** 2026-12-08 (revisión final: D1/D3/D5/D7/D8/D9 y D2 corregidas contra el código; «Añadir empleado» sin PIN en el alta; sin solicitudes de unión que aprobar) · **Estado:** vigente
+> **Última revisión:** 2026-12-09 (cierre de decisiones: solo efectivo, turnos aparcados, «Café» = «Cafe»; ADR-0014) · **Estado:** vigente
 
 Guía de uso de la app, sección por sección. Todo funciona sin internet: los datos se guardan en el teléfono y la sincronización (nube o WiFi) es opcional. Los importes se muestran en la moneda configurada y las fechas se interpretan en la hora local del teléfono.
 
@@ -38,7 +38,7 @@ El período actual se reinicia al hacer un **cierre de período** (ver [Caja](#c
 2. Toca el producto para añadirlo al carrito; al seleccionarlo la búsqueda se cierra sola. Para añadir otro producto, toca el buscador de nuevo. Ajusta la cantidad con los botones **+** / **−** o tocando la cantidad. **Limpiar carrito** pide confirmación y después ofrece **Deshacer** por si lo tocaste por error.
 3. Cada línea del carrito trae su precio en un campo visible: toca el precio y escribe el nuevo (por ejemplo, para aplicar un descuento puntual).
 4. Revisa el total y toca **Cobrar**.
-5. En el cobro, elige el método de pago (**efectivo, transferencia, tarjeta o fiado**). Solo el **efectivo** entra a la caja: una venta por transferencia o tarjeta se registra igual (total, ganancia y stock), pero **no suma al saldo de caja** y en el Libro diario debita su cuenta (**Banco (transferencias)** o **Tarjeta**) en vez de Caja. El **fiado** tampoco entra a caja: es una venta a crédito (ver **Fiados**, abajo) y en el Libro diario debita **Cuentas por cobrar**.
+5. En el cobro, elige el método de pago (**efectivo o fiado**; solo efectivo desde el 2026-12-09). Solo el **efectivo** entra a la caja. El **fiado** tampoco entra a caja: es una venta a crédito (ver **Fiados**, abajo) y en el Libro diario debita **Cuentas por cobrar**. Las ventas viejas por transferencia o tarjeta se siguen viendo con su método, pero ya no se pueden crear: en el Libro diario debitaban su cuenta (**Banco (transferencias)** o **Tarjeta**) en vez de Caja.
 6. El **dinero recibido es opcional**: si lo dejas vacío, la venta se registra como pago exacto, sin vuelto. Si escribes cuánto te entregó el cliente, la app calcula el vuelto y te avisa si falta dinero. Si el cliente paga en efectivo, usa la **calculadora de billetes**: escribe cuántos billetes o monedas de cada denominación te entrega (1, 5, 10, 20, 50, 100, 200, 500, 1000, 2000 y 5000) y la app calcula el total recibido y el **vuelto**. La calculadora se puede activar o desactivar en **Ajustes → Ventas e inventario** (Calculadora de billetes al cobrar); viene apagada por defecto.
 7. Confirma el pago. La venta queda registrada y el stock se descuenta de inmediato. Si el **recibo digital por venta** está activado en **Ajustes → Ventas e inventario**, al terminar la venta se ofrece el recibo: lo puedes **compartir por WhatsApp** (o copiar el texto si el teléfono no soporta compartir) o **guardarlo en PDF**.
 
@@ -131,7 +131,7 @@ Muestra el valor total del inventario, el stock real por producto y por lote, co
 
 ### Productos
 
-- **Crear un producto:** toca **Crear producto**, escribe el nombre, elige la **unidad de medida** (kg, lb, u, etc.) y el precio de venta. Mientras escribes, la app sugiere productos existentes parecidos («¿quisiste decir…?») para no duplicar; el nombre se guarda con la primera letra en mayúscula y el resto en minúscula. Opcionalmente, un **código de barras** (EAN-13, UPC o Code128) para buscarlo rápido y para venderlo con el escáner de Ventas; el código también se ve en la lista, debajo del nombre.
+- **Crear un producto:** toca **Crear producto**, escribe el nombre, elige la **unidad de medida** (kg, lb, u, etc.) y el precio de venta. Mientras escribes, la app sugiere productos existentes parecidos («¿quisiste decir…?») para no duplicar; el nombre se guarda con la primera letra en mayúscula y el resto en minúscula. «Café» y «Cafe» son el mismo producto: si ya existe uno, el otro se rechaza como duplicado (las tildes no cuentan al comparar, pero el nombre guardado las conserva). Opcionalmente, un **código de barras** (EAN-13, UPC o Code128) para buscarlo rápido y para venderlo con el escáner de Ventas; el código también se ve en la lista, debajo del nombre.
 - **Editar y archivar:** mantén pulsado un producto para abrir sus opciones: **Editar** (cambia nombre y precio de venta) o **Archivar**. Solo se puede archivar un producto **sin stock** (stock = 0). Los archivados se ven con **Ver archivados** y se restauran desde el mismo menú.
 - **Buscar y filtrar:** busca por nombre o código y filtra con los botones **Todos / Con existencia / Agotados / Stock bajo**. Los avisos de agotados y stock bajo del Inicio abren el Inventario con ese filtro ya aplicado.
 - **Stock bajo y agotado:** la lista marca los productos con poco stock o sin stock, y la app puede avisar con notificaciones (ver [Ajustes](#ajustes)).
@@ -188,7 +188,7 @@ Esta sección agrupa el capital de la tienda, los socios, los repartos, los gast
 
 ### Gastos y merma
 
-1. Toca **Registrar gasto** (junto a **Registrar merma**) y escribe la categoría, el concepto y el monto. Elige el **método de pago**: efectivo, transferencia, tarjeta u otro. Si el pago es en efectivo, el gasto **descuenta de la caja** automáticamente. Las categorías son: Luz, Agua, Alquiler, Internet, Transporte, Publicidad, Mantenimiento, Limpieza u Otros.
+1. Toca **Registrar gasto** (junto a **Registrar merma**) y escribe la categoría, el concepto y el monto. El método de pago es **solo efectivo** (desde el 2026-12-09): el gasto **descuenta de la caja** automáticamente. Las categorías son: Luz, Agua, Alquiler, Internet, Transporte, Publicidad, Mantenimiento, Limpieza u Otros.
 2. Toca **Registrar merma** para registrar una merma o un sobrante de inventario. Los sobrantes con costo 0 no muestran pérdida en el historial.
 3. Toca **Registrar arqueo** para abrir el formulario de arqueo (ver [Caja y arqueos](#caja-y-arqueos)).
 
@@ -256,7 +256,7 @@ Esta sección agrupa los turnos de venta y el modo empleado. El arqueo y el cier
 
 ### Cuadre por Turno
 
-Un **turno** es un periodo de trabajo con apertura y cierre, pensado para cuando un empleado vende. La tarjeta solo aparece si está activado el interruptor **Cuadre por turno** de esta misma sección (apagado por defecto).
+Un **turno** es un periodo de trabajo con apertura y cierre, pensado para cuando un empleado vende. El interruptor **Cuadre por turno** de esta misma sección está **aparcado desde el 2026-12-09: no se puede activar**. La tarjeta solo aparece si lo tenías encendido de antes; los turnos ya cerrados se siguen consultando en **Resúmenes**.
 
 1. **Abrir turno:** escribe el efectivo que hay en caja y, si quieres, quién vende. Solo puede haber un turno abierto a la vez.
 2. Mientras el turno está abierto, la tarjeta muestra en vivo las **ventas del turno** y el **efectivo esperado** (inicial + ventas).

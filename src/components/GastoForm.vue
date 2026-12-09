@@ -43,7 +43,7 @@
         <div>
           <label class="fld-label" for="gasto-metodo">Método de pago</label>
           <select id="gasto-metodo" v-model="gastoForm.metodoPago">
-            <option v-for="mp in METODOS_PAGO_GASTO_UI" :key="mp.value" :value="mp.value">{{ mp.label }}</option>
+            <option v-for="mp in opcionesMetodoGasto" :key="mp.value" :value="mp.value">{{ mp.label }}</option>
           </select>
         </div>
       </div>
@@ -120,7 +120,8 @@ import { useConfigStore } from '../stores/useConfigStore';
 import { useUIStore } from '../stores/useUIStore';
 import { recargarStoresRefs } from '../stores/recarga';
 import { TOAST, CATEGORIAS_GASTO } from '../constants';
-import { METODOS_PAGO_GASTO_UI } from '../types';
+import { METODOS_PAGO_GASTO_UI, ETIQUETAS_METODO_PAGO } from '../types';
+import type { MetodoPago } from '../types';
 import { gastoSchema, validar } from '../schemas/index';
 import { toastMsg } from '../utils/toast';
 
@@ -173,6 +174,20 @@ function resetGasto() {
     saleDeCaja: true,
   };
 }
+
+// Solo efectivo (ADR-0014, 2026-12-09): el selector ofrece solo
+// efectivo para gastos nuevos. Al editar un gasto VIEJO con método
+// transferencia/tarjeta/otro, ese método se sigue mostrando (si no,
+// el selector quedaría en blanco) y se conserva al guardar, pero no
+// se puede elegir otro método distinto de efectivo.
+const opcionesMetodoGasto = computed(() => {
+  const actual = gastoForm.value.metodoPago;
+  if (actual === 'efectivo' || !(actual in ETIQUETAS_METODO_PAGO)) return METODOS_PAGO_GASTO_UI;
+  return [
+    ...METODOS_PAGO_GASTO_UI,
+    { value: actual as MetodoPago, label: ETIQUETAS_METODO_PAGO[actual as MetodoPago] },
+  ];
+});
 
 // E7 (FIX-A): un gasto por transferencia/tarjeta/otro NO sale de caja:
 // al elegir otro método que no sea efectivo, el interruptor se apaga

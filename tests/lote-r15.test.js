@@ -267,8 +267,12 @@ describe('C-P5: lista canónica única de métodos de pago', () => {
 
   it('los derivados son filtros de la canónica (misma membresía que antes)', () => {
     expect(METODOS_PAGO_VENTA).toEqual(['efectivo', 'transferencia', 'tarjeta', 'fiado']);
-    expect(METODOS_PAGO_VENTA_UI.map((o) => o.value)).toEqual(['efectivo', 'transferencia', 'tarjeta', 'fiado']);
-    expect(METODOS_PAGO_GASTO_UI.map((o) => o.value)).toEqual(['efectivo', 'transferencia', 'tarjeta', 'otro']);
+    // Solo efectivo (ADR-0014, 2026-12-09): el cobro solo ofrece
+    // efectivo y fiado; el gasto solo efectivo. Transferencia/tarjeta
+    // siguen en METODOS_PAGO_VENTA (respaldos viejos) pero ya no se
+    // ofrecen en ningún selector.
+    expect(METODOS_PAGO_VENTA_UI.map((o) => o.value)).toEqual(['efectivo', 'fiado']);
+    expect(METODOS_PAGO_GASTO_UI.map((o) => o.value)).toEqual(['efectivo']);
     // 'otro' no entra a ventas; 'fiado' no entra a gastos.
     expect(METODOS_PAGO_VENTA_UI.map((o) => o.value)).not.toContain('otro');
     expect(METODOS_PAGO_GASTO_UI.map((o) => o.value)).not.toContain('fiado');
@@ -287,7 +291,11 @@ describe('C-P5: lista canónica única de métodos de pago', () => {
       { value: 'efectivo', label: 'Efectivo' },
       { value: 'otro', label: 'Otro' },
     ]);
-    expect(METODOS_PAGO_VENTA_UI).toEqual(opcionesMetodoPago(METODOS_PAGO_VENTA));
+    // Solo efectivo (ADR-0014): las listas de UI ya no son
+    // `opcionesMetodoPago(METODOS_PAGO_VENTA)`; son el subconjunto
+    // efectivo + fiado (ventas) y efectivo (gastos).
+    expect(METODOS_PAGO_VENTA_UI).toEqual(opcionesMetodoPago(['efectivo', 'fiado']));
+    expect(METODOS_PAGO_GASTO_UI).toEqual(opcionesMetodoPago(['efectivo']));
   });
 
   it('constants.ts ya no define listas de métodos de pago', () => {
