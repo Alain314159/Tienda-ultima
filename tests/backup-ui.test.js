@@ -23,6 +23,8 @@ const mockInfo = vi.fn();
 const mockListar = vi.fn();
 const mockGuardar = vi.fn();
 const mockLeer = vi.fn();
+const mockLeerCrudo = vi.fn();
+const mockDescargar = vi.fn();
 const mockRotar = vi.fn();
 let mockEsNativo = false;
 
@@ -54,8 +56,12 @@ vi.mock('../src/services/backupFolder', () => ({
     listar: (...a) => mockListar(...a),
     guardar: (...a) => mockGuardar(...a),
     leer: (...a) => mockLeer(...a),
+    leerCrudo: (...a) => mockLeerCrudo(...a),
     rotar: (...a) => mockRotar(...a),
   },
+}));
+vi.mock('../src/stores/backup/entregarArchivo', () => ({
+  descargar: (...a) => mockDescargar(...a),
 }));
 vi.mock('../src/services/platform', () => ({
   esNativo: () => mockEsNativo,
@@ -96,6 +102,8 @@ beforeEach(async () => {
   mockListar.mockReset().mockResolvedValue([]);
   mockGuardar.mockReset().mockResolvedValue('backup-2026-10-14-1000.json.gz');
   mockLeer.mockReset().mockResolvedValue(null);
+  mockLeerCrudo.mockReset().mockResolvedValue({ version: 2, cifrado: true });
+  mockDescargar.mockReset();
   mockRotar.mockReset().mockResolvedValue(undefined);
   await Promise.all([db.config.clear(), db.productos.clear()]);
   await useConfigStore().cargarCfg?.();
@@ -119,7 +127,10 @@ describe('BackupPanel', () => {
     expect(w.text()).toContain('2026-10-14 08:00');
     expect(w.text()).toContain('3');
     expect(w.text()).toContain('Sin backups todavía');
-    expect(w.text()).toContain('los backups se descargan');
+    // Hallazgo 3 (prueba dos pestañas 2026-12-09): en web ya no se
+    // descargan solos; se guardan cifrados en este navegador.
+    expect(w.text()).toContain('se guardan cifrados en este navegador');
+    expect(w.text()).toContain('Este navegador');
     expect(w.find('.btn.warn').attributes('disabled')).toBeDefined();
     w.unmount();
   });
@@ -128,7 +139,7 @@ describe('BackupPanel', () => {
     mockEsNativo = true;
     const w = await montar();
     expect(w.text()).toContain('Los archivos van cifrados');
-    expect(w.text()).not.toContain('los backups se descargan');
+    expect(w.text()).not.toContain('se guardan cifrados en este navegador');
     w.unmount();
   });
 
@@ -146,6 +157,39 @@ describe('BackupPanel', () => {
     expect(mockRotar).toHaveBeenCalledWith(30);
     expect(w.text()).toContain('Backup creado: backup-nuevo.json.gz');
     expect(w.text()).toContain('backup-nuevo.json.gz');
+    w.unmount();
+  });
+
+  it('Descargar (solo web): descarga el sobre como archivo .json', async () => {
+    mockListar.mockResolvedValue([{ name: 'backup-2026-10-14.json.gz' }]);
+    const w = await montar();
+    await w
+      .findAll('button')
+      .filter((b) => b.text().trim() === 'Descargar')[0]
+      .trigger('click');
+    await flushPromises();
+
+    expect(mockLeerCrudo).toHaveBeenCalledWith('backup-2026-10-14.json.gz');
+    expect(mockDescargar).toHaveBeenCalledTimes(1);
+    const [blob, nombre] = mockDescargar.mock.calls[0];
+    expect(nombre).toBe('backup-2026-10-14.json');
+    // happy-dom Blob no tiene .text(): leer con FileReader
+    const texto = await new Promise((res, rej) => {
+      const r = new FileReader();
+      r.onload = () => res(String(r.result));
+      r.onerror = rej;
+      r.readAsText(blob);
+    });
+    expect(JSON.parse(texto)).toEqual({ version: 2, cifrado: true });
+    expect(w.text()).toContain('Respaldo descargado: backup-2026-10-14.json');
+    w.unmount();
+  });
+
+  it('en nativo no hay botón Descargar (el archivo ya está en Documents)', async () => {
+    mockEsNativo = true;
+    mockListar.mockResolvedValue([{ name: 'backup-2026-10-14.json.gz' }]);
+    const w = await montar();
+    expect(w.findAll('button').filter((b) => b.text().trim() === 'Descargar')).toHaveLength(0);
     w.unmount();
   });
 

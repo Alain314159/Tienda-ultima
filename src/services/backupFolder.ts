@@ -3,9 +3,58 @@ import { esNativo } from './platform';
 import { textoDesdeBytes } from './backup';
 import { cifrarRespaldo, descifrarSobre, esSobreCifrado } from './claveRespaldo';
 import { Log } from './logger';
+import { db } from '../db';
+import { P } from '../utils/persistencia';
 
 const CARPETA = 'backups';
 const MAX_BACKUPS = 30;
+
+/**
+ * En web no hay carpeta persistente (antes `guardar` solo descargaba el
+ * archivo y `listar` devolvía siempre []: «Backup ahora» decía que el
+ * respaldo estaba creado pero la lista seguía en «Sin backups todavía» y
+ * «Restaurar el más reciente» desactivado — hallazgo 3 de la prueba en
+ * dos pestañas 2026-12-09). La carpeta web vive en IndexedDB
+ * (`db.config`, clave `backupsWeb`): la misma lista cifrada (sobre v2)
+ * que en nativo va a `Documents/backups/`, así crear → listar →
+ * restaurar funciona de extremo a extremo también en web. No hace falta
+ * subir la versión del esquema Dexie: `config` ya es clave/valor.
+ * Sacar una copia en archivo sigue siendo posible: cada entrada se puede
+ * descargar desde el panel (sobre JSON reimportable) y el export de
+ * Ajustes sigue descargando el respaldo plano/cifrado.
+ */
+export const KEY_LISTA_WEB = 'backupsWeb';
+
+/** Una entrada de la lista web: nombre, fecha ISO y sobre cifrado v2. */
+export interface EntradaBackupWeb {
+  nombre: string;
+  fecha: string;
+  sobre: unknown;
+}
+
+/** Un archivo de la lista: nombre y, en web, su fecha de guardado. */
+export interface ArchivoBackup {
+  name: string;
+  fecha?: string;
+}
+
+async function leerListaWeb(): Promise<EntradaBackupWeb[]> {
+  try {
+    const rec = await db.config.get(KEY_LISTA_WEB);
+    const v = rec?.value;
+    if (!Array.isArray(v)) return [];
+    return (v as EntradaBackupWeb[]).filter(
+      (e) => e && typeof e.nombre === 'string' && typeof e.fecha === 'string' && 'sobre' in e
+    );
+  } catch (e) {
+    Log.warn('BackupFolder: no se pudo leer la lista de respaldos web', e);
+    return [];
+  }
+}
+
+async function guardarListaWeb(lista: EntradaBackupWeb[]): Promise<void> {
+  await P(db.config, { key: KEY_LISTA_WEB, value: lista, fecha: new Date().toISOString() });
+}
 
 /**
  * ¿El error es por falta de espacio? El nombre estándar es
@@ -48,12 +97,12 @@ async function blobABase64(blob: Blob): Promise<string> {
 }
 
 export const BackupFolder = {
-  // En web no hay carpeta persistente: usar descarga.
-  // El archivo se descarga CIFRADO (sobre v2, ver claveRespaldo.ts): el
-  // sobre es JSON texto, así que sigue siendo reimportable por la app en
-  // este mismo navegador (la clave del dispositivo vive en su
-  // almacenamiento local). Para llevarlo a otro teléfono hay que usar el
-  // export plano o el export cifrado con contraseña de Ajustes.
+  // En web la «carpeta» es la lista de IndexedDB (ver cabecera): el
+  // respaldo se guarda CIFRADO (sobre v2, ver claveRespaldo.ts) y es
+  // reimportable por la app en este mismo navegador (la clave del
+  // dispositivo vive en su almacenamiento local). Para llevarlo a otro
+  // teléfono hay que usar el export plano o el export cifrado con
+  // contraseña de Ajustes, o «Descargar» la entrada desde el panel.
   async guardar(datos: unknown, nombrePersonalizado: string | null = null) {
     const fecha = new Date();
     const iso = fecha.toISOString().slice(0, 10);
@@ -68,16 +117,17 @@ export const BackupFolder = {
     const sobre = await cifrarRespaldo(json);
 
     if (!esNativo()) {
-      // Web: descargar el SOBRE como JSON PLANO (texto, no gzip binario).
-      // Antes se descargaba el blob gzip con el nombre sin ".gz": un .json
-      // binario que la propia app no podía re-importar (readAsText →
-      // basura → "Datos invalidos").
-      const url = URL.createObjectURL(new Blob([JSON.stringify(sobre)], { type: 'application/json' }));
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = nombre.replace('.gz', '');
-      a.click();
-      URL.revokeObjectURL(url);
+      // Web: guardar el SOBRE en la lista de IndexedDB (ver cabecera).
+      // Antes se descargaba el archivo y no quedaba registro en ningún
+      // sitio: la lista siempre estaba vacía y nada se podía restaurar.
+      // NO se descarga aquí: el autosave dispara `guardar` cada 10
+      // operaciones y al salir — descargar en cada disparo llenaría la
+      // carpeta de Descargas. Para sacar una copia en archivo están el
+      // botón «Descargar» de cada entrada y el export de Ajustes.
+      const lista = await leerListaWeb();
+      const entrada: EntradaBackupWeb = { nombre, fecha: new Date().toISOString(), sobre };
+      const actualizada = [entrada, ...lista.filter((e) => e.nombre !== nombre)].slice(0, MAX_BACKUPS);
+      await guardarListaWeb(actualizada);
       return nombre;
     }
 
@@ -111,8 +161,11 @@ export const BackupFolder = {
     return nombre;
   },
 
-  async listar() {
-    if (!esNativo()) return [];
+  async listar(): Promise<ArchivoBackup[]> {
+    if (!esNativo()) {
+      const lista = await leerListaWeb();
+      return lista.map((e) => ({ name: e.nombre, fecha: e.fecha })).sort((a, b) => b.name.localeCompare(a.name));
+    }
     try {
       const r = await Filesystem.readdir({
         path: CARPETA,
@@ -122,6 +175,34 @@ export const BackupFolder = {
     } catch (e) {
       Log.warn('BackupFolder: no se pudo listar la carpeta de respaldos', e);
       return [];
+    }
+  },
+
+  /**
+   * Devuelve el contenido GUARDADO de un respaldo SIN descifrar: el sobre
+   * cifrado v2 tal cual (web: de la lista; nativo: el JSON del archivo).
+   * Lo usa el store para que «Último respaldo» de Ajustes apunte al
+   * respaldo más reciente de verdad (carpeta o snapshot automático), y
+   * el panel para descargar una copia en archivo. Null si no existe o
+   * no se puede leer; nunca descifra ni pide el PIN.
+   */
+  async leerCrudo(nombre: string): Promise<unknown | null> {
+    if (!esNativo()) {
+      const lista = await leerListaWeb();
+      return lista.find((e) => e.nombre === nombre)?.sobre ?? null;
+    }
+    try {
+      const r = await Filesystem.readFile({
+        path: `${CARPETA}/${nombre}`,
+        directory: Directory.Documents,
+      });
+      const bin = atob(String(r.data));
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return JSON.parse(await textoDesdeBytes(bytes));
+    } catch (e) {
+      Log.warn('BackupFolder: no se pudo leer ' + nombre, e);
+      return null;
     }
   },
 
@@ -138,7 +219,24 @@ export const BackupFolder = {
    * con JSON roto devuelve null, como antes.
    */
   async leer(nombre: string, opts?: { pin?: string }) {
-    if (!esNativo()) return null;
+    if (!esNativo()) {
+      const lista = await leerListaWeb();
+      const entrada = lista.find((e) => e.nombre === nombre);
+      if (!entrada) return null;
+      const obj: unknown = entrada.sobre;
+      // Un sobre cifrado con el PIN y sin clave de sesión en memoria
+      // lanza ErrorClaveRespaldo (PIN_REQUERIDO): se propaga como en
+      // nativo para que la UI pueda pedir el PIN. Solo el sobre ilegible
+      // o con JSON roto devuelve null.
+      if (!esSobreCifrado(obj)) return obj;
+      const plano = await descifrarSobre(obj, opts?.pin);
+      try {
+        return JSON.parse(plano);
+      } catch (e) {
+        console.error('BackupFolder.leer: JSON roto en ' + nombre, e);
+        return null;
+      }
+    }
     let texto: string;
     try {
       const r = await Filesystem.readFile({
@@ -169,7 +267,11 @@ export const BackupFolder = {
   },
 
   async eliminar(nombre: string) {
-    if (!esNativo()) return;
+    if (!esNativo()) {
+      const lista = await leerListaWeb();
+      await guardarListaWeb(lista.filter((e) => e.nombre !== nombre));
+      return;
+    }
     try {
       await Filesystem.deleteFile({
         path: `${CARPETA}/${nombre}`,
@@ -182,16 +284,20 @@ export const BackupFolder = {
 
   /**
    * Borra TODA la carpeta de respaldos (P1-B, al cerrar sesión y borrar
-   * datos). Solo en nativo; en web no hay carpeta y no hace nada.
-   * Devuelve cuántos respaldos borró. Best-effort por archivo: un archivo
-   * que no se pueda borrar no impide borrar los demás. La carpeta en sí
-   * se intenta quitar al final (rmdir si el plugin lo ofrece); si queda
-   * vacía no pasa nada: el próximo respaldo la vuelve a crear.
+   * datos). En web borra la lista de IndexedDB. Devuelve cuántos
+   * respaldos borró. Best-effort por archivo: un archivo que no se pueda
+   * borrar no impide borrar los demás. La carpeta en sí se intenta
+   * quitar al final (rmdir si el plugin lo ofrece); si queda vacía no
+   * pasa nada: el próximo respaldo la vuelve a crear.
    * No toca las exportaciones sueltas en Documents/ (respaldo-tienda-*.json,
    * cuadre-*.pdf) ni los logs: solo la carpeta `backups/`.
    */
   async borrarTodo() {
-    if (!esNativo()) return 0;
+    if (!esNativo()) {
+      const lista = await leerListaWeb();
+      await guardarListaWeb([]);
+      return lista.length;
+    }
     const archivos = await this.listar();
     let borrados = 0;
     for (const a of archivos) {
@@ -240,6 +346,10 @@ export const BackupFolder = {
     for (const a of sobrantes) {
       await this.eliminar(a.name);
     }
+    // Solo nativo: los temporales huérfanos viven en la carpeta del
+    // plugin Filesystem; en web no hay .tmp que limpiar y el readdir
+    // dejaría un aviso espurio en el log en cada rotación.
+    if (!esNativo()) return sobrantes.length;
     // Temporales huérfanos de escrituras interrumpidas (apagón a mitad del
     // guardado): nunca son respaldos válidos y no los lista `listar()`.
     try {
@@ -255,9 +365,15 @@ export const BackupFolder = {
 
   async info() {
     const archivos = await this.listar();
+    const ultimo = archivos[0] ? archivos[0].name : null;
+    // En web cada entrada trae su fecha de guardado: es la que usa
+    // «Último respaldo» de Ajustes para no contradecir a este panel.
+    // En nativo no se conoce la fecha sin leer el archivo: null.
+    const fechaUltimo = archivos[0]?.fecha ?? null;
     return {
       cantidad: archivos.length,
-      ultimo: archivos[0] ? archivos[0].name : null,
+      ultimo,
+      fechaUltimo,
       archivos: archivos.map((a) => a.name),
     };
   },

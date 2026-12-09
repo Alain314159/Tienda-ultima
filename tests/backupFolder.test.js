@@ -44,13 +44,15 @@ vi.mock('@capacitor/filesystem', () => ({
 }));
 
 import { esNativo } from '../src/services/platform';
-import { BackupFolder } from '../src/services/backupFolder';
+import { BackupFolder, KEY_LISTA_WEB } from '../src/services/backupFolder';
 import { descifrarSobre } from '../src/services/claveRespaldo';
+import { db } from '../src/db';
 
 vi.mock('../src/services/platform', () => ({ esNativo: vi.fn(() => false) }));
 
-beforeEach(() => {
+beforeEach(async () => {
   archivos.clear();
+  await db.config.delete(KEY_LISTA_WEB);
   vi.restoreAllMocks(); // restaura esNativo al default del mock (false)
 });
 
@@ -62,11 +64,10 @@ function b64ABin(b64) {
 }
 
 describe('BackupFolder (web)', () => {
-  it('guardar descarga JSON cifrado reimportable (regresión gzip)', async () => {
+  it('guardar persiste el sobre cifrado en IndexedDB y NO descarga nada', async () => {
     const urlSpy = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:x');
     const clicks = [];
     const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function () {
-      // llamado como método del <a>: this es el ancla
       clicks.push(this.download);
     });
     const datos = { productos: [{ id: 'p1' }], version: 9 };
@@ -74,34 +75,81 @@ describe('BackupFolder (web)', () => {
     const nombre = await BackupFolder.guardar(datos, null);
 
     expect(nombre).toMatch(/^backup-\d{4}-\d{2}-\d{2}-\d{4}\.json\.gz$/);
-    expect(clicks).toEqual([nombre.replace('.gz', '')]); // descarga SIN .gz
-    // El blob entregado al navegador debe ser JSON texto (no gzip binario).
-    // happy-dom Blob no tiene .text(): leer con FileReader
-    const blob = urlSpy.mock.calls[0][0];
-    const texto = await new Promise((res, rej) => {
-      const r = new FileReader();
-      r.onload = () => res(String(r.result));
-      r.onerror = rej;
-      r.readAsText(blob);
-    });
-    // P2-C (1.11): la descarga ya no es el JSON en claro, es el sobre
-    // cifrado v2 — pero sigue siendo JSON texto, así que la app lo puede
-    // re-importar en este navegador (la regresión que guarda este test es
-    // que el blob sea texto legible, no gzip binario con nombre .json).
-    const sobre = JSON.parse(texto);
-    expect(sobre.cifrado).toBe(true);
-    expect(sobre).not.toHaveProperty('productos');
-    expect(JSON.parse(await descifrarSobre(sobre))).toEqual(datos);
+    // Regresión hallazgo 3 (prueba dos pestañas 2026-12-09): antes el
+    // guardado web era solo una descarga y la lista quedaba vacía.
+    // Ahora no se descarga nada (el autosave dispara `guardar` cada 10
+    // operaciones: descargar en cada disparo llenaría Descargas).
+    expect(clicks).toEqual([]);
+    expect(urlSpy).not.toHaveBeenCalled();
+    // El sobre guardado es JSON cifrado v2 y se descifra a los datos.
+    const crudo = await BackupFolder.leerCrudo(nombre);
+    expect(crudo.cifrado).toBe(true);
+    expect(crudo).not.toHaveProperty('productos');
+    expect(JSON.parse(await descifrarSobre(crudo))).toEqual(datos);
     clickSpy.mockRestore();
+    urlSpy.mockRestore();
   });
 
-  it('listar/leer en web devuelven vacío/null (no hay carpeta)', async () => {
+  it('guardar → listar → leer: round-trip de extremo a extremo en web', async () => {
+    const datos = { productos: [{ id: 'p1', nombre: 'Café' }], ventas: [], version: 9 };
+    const nombre = await BackupFolder.guardar(datos, null);
+
+    const lista = await BackupFolder.listar();
+    expect(lista.map((f) => f.name)).toEqual([nombre]);
+    expect(lista[0].fecha).toBeTruthy();
+    expect(await BackupFolder.leer(nombre)).toEqual(datos);
+
+    const info = await BackupFolder.info();
+    expect(info.cantidad).toBe(1);
+    expect(info.ultimo).toBe(nombre);
+    expect(info.fechaUltimo).toBeTruthy();
+  });
+
+  it('listar ordena descendente y leer de un nombre inexistente da null', async () => {
+    await BackupFolder.guardar({ n: 1 }, 'backup-2026-10-01-0900.json.gz');
+    await BackupFolder.guardar({ n: 2 }, 'backup-2026-10-03-0900.json.gz');
+    await BackupFolder.guardar({ n: 3 }, 'backup-2026-10-02-0900.json.gz');
+    expect((await BackupFolder.listar()).map((f) => f.name)).toEqual([
+      'backup-2026-10-03-0900.json.gz',
+      'backup-2026-10-02-0900.json.gz',
+      'backup-2026-10-01-0900.json.gz',
+    ]);
+    expect(await BackupFolder.leer('no-existe.json.gz')).toBeNull();
+    expect(await BackupFolder.leerCrudo('no-existe.json.gz')).toBeNull();
+  });
+
+  it('guardar con el mismo nombre sobrescribe en vez de duplicar', async () => {
+    await BackupFolder.guardar({ n: 1 }, 'backup-x.json.gz');
+    await BackupFolder.guardar({ n: 2 }, 'backup-x.json.gz');
+    expect(await BackupFolder.listar()).toHaveLength(1);
+    expect(await BackupFolder.leer('backup-x.json.gz')).toEqual({ n: 2 });
+  });
+
+  it('rotar conserva como máximo N backups y eliminar borra uno (web)', async () => {
+    await BackupFolder.guardar({ n: 1 }, 'backup-2026-10-01-0900.json.gz');
+    await BackupFolder.guardar({ n: 2 }, 'backup-2026-10-02-0900.json.gz');
+    await BackupFolder.guardar({ n: 3 }, 'backup-2026-10-03-0900.json.gz');
+    expect(await BackupFolder.rotar(2)).toBe(1);
+    expect((await BackupFolder.listar()).map((f) => f.name)).toEqual([
+      'backup-2026-10-03-0900.json.gz',
+      'backup-2026-10-02-0900.json.gz',
+    ]);
+    await BackupFolder.eliminar('backup-2026-10-02-0900.json.gz');
+    expect((await BackupFolder.listar()).map((f) => f.name)).toEqual(['backup-2026-10-03-0900.json.gz']);
+  });
+
+  it('borrarTodo en web borra la lista y devuelve cuántos (P1-B)', async () => {
+    await BackupFolder.guardar({ n: 1 }, 'backup-2026-10-01-0900.json.gz');
+    await BackupFolder.guardar({ n: 2 }, 'backup-2026-10-02-0900.json.gz');
+    expect(await BackupFolder.borrarTodo()).toBe(2);
     expect(await BackupFolder.listar()).toEqual([]);
-    expect(await BackupFolder.leer('x.json.gz')).toBeNull();
+    expect(await BackupFolder.borrarTodo()).toBe(0);
   });
 
-  it('borrarTodo en web no hace nada (P1-B)', async () => {
-    expect(await BackupFolder.borrarTodo()).toBe(0);
+  it('lista vacía al inicio: listar [], info 0/null, leer null', async () => {
+    expect(await BackupFolder.listar()).toEqual([]);
+    expect(await BackupFolder.info()).toMatchObject({ cantidad: 0, ultimo: null, fechaUltimo: null });
+    expect(await BackupFolder.leer('x.json.gz')).toBeNull();
   });
 });
 

@@ -289,13 +289,23 @@
               <icon name="upload" :size="16" :color="'var(--mut)'"></icon>
               {{ backup.importando ? 'Importando…' : 'Importar datos' }}
             </button>
-            <!-- accept ampliado: los respaldos históricos incluyen .json.gz (carpeta
-               de backups automáticos) y .json con gzip por dentro (pre-migración) -->
+            <!-- Input oculto VISUALMENTE pero renderizado (no `display:
+               none`): algunos navegadores/entornos no abren el selector
+               de archivos desde un input sin renderizar aunque el clic
+               sea programático (`triggerImport` hace `el.click()`). Con
+               1px + opacidad 0 sigue invisible y el clic lo abre.
+               Hallazgo 4 de la prueba en dos pestañas 2026-12-09: al
+               pulsar «Importar datos» no apareció ningún selector.
+               `accept` ampliado: los respaldos históricos incluyen
+               .json.gz (carpeta de backups automáticos) y .json con gzip
+               por dentro (pre-migración). -->
             <input
               type="file"
               id="impFile"
               accept=".json,.gz,application/json,application/gzip"
-              style="display: none"
+              aria-label="Elegir archivo de respaldo para importar"
+              tabindex="-1"
+              style="position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; pointer-events: none"
               @change="backup.onImportFile"
             />
 
@@ -318,9 +328,9 @@
             </div>
             <div style="font-size: 0.75rem; color: var(--mut); margin-top: 0.2rem">
               Último respaldo:
-              {{ backup.ultimoBackup ? fmtFH(backup.ultimoBackup.fecha) : 'ninguno todavía' }}. El respaldo automático
-              se guarda <b>cifrado</b>: con tu PIN cuando lo has introducido en esta sesión, y si no, con una clave
-              guardada solo en este teléfono. Los respaldos viejos sin cifrar se siguen pudiendo restaurar.
+              {{ backup.ultimoRespaldo ? fmtFH(backup.ultimoRespaldo.fecha) : 'ninguno todavía' }}. El respaldo
+              automático se guarda <b>cifrado</b>: con tu PIN cuando lo has introducido en esta sesión, y si no, con una
+              clave guardada solo en este teléfono. Los respaldos viejos sin cifrar se siguen pudiendo restaurar.
             </div>
           </div>
 
@@ -776,6 +786,16 @@ const { storagePersistente, storageInfo, pedirPersistenciaStorage, actualizarInf
   useStorageInfo();
 
 onMounted(actualizarInfoStorage);
+// «Último respaldo» es el más reciente entre el snapshot automático y
+// la carpeta: se refresca al abrir Ajustes y al entrar en la sección
+// (la carpeta solo se lee bajo demanda).
+onMounted(() => backup.actualizarUltimoRespaldo());
+watch(
+  () => ui.ajustesSeccion,
+  (s) => {
+    if (s === 'datos') backup.actualizarUltimoRespaldo();
+  }
+);
 watch(
   () => ui.ajustesAbierto,
   (v) => {
