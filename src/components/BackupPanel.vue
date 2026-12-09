@@ -36,7 +36,7 @@
           </div>
           <div style="display: flex; justify-content: space-between; margin-bottom: 0.3rem">
             <span>Carpeta</span>
-            <b style="font-size: 0.75rem">Documents/backups/</b>
+            <b style="font-size: 0.75rem">{{ esNativo ? 'Documents/backups/' : 'Este navegador' }}</b>
           </div>
           <div
             v-if="esNativo"
@@ -62,7 +62,8 @@
               padding-top: 0.4rem;
             "
           >
-            ⚠ En modo web, los backups se descargan como archivos
+            ⚠ En web, los backups se guardan cifrados en este navegador (no se descargan solos). «Descargar» saca una
+            copia en archivo para llevarla a otro teléfono.
           </div>
         </div>
 
@@ -102,9 +103,20 @@
             "
           >
             <span>{{ a.name }}</span>
-            <button class="link-btn" @click="restaurar(a.name)" :disabled="restaurando" style="font-size: 0.75rem">
-              Restaurar
-            </button>
+            <span style="display: flex; gap: 0.4rem">
+              <button
+                v-if="!esNativo"
+                class="link-btn"
+                @click="descargarRespaldo(a.name)"
+                :disabled="restaurando"
+                style="font-size: 0.75rem"
+              >
+                Descargar
+              </button>
+              <button class="link-btn" @click="restaurar(a.name)" :disabled="restaurando" style="font-size: 0.75rem">
+                Restaurar
+              </button>
+            </span>
           </div>
         </div>
 
@@ -141,6 +153,7 @@ import { DialogRoot, DialogPortal, DialogOverlay, DialogContent, DialogTitle, Di
 import { BackupFolder } from '../services/backupFolder';
 import { ErrorClaveRespaldo } from '../services/claveRespaldo';
 import { esNativo as esNativoFn } from '../services/platform';
+import { descargar as descargarArchivo } from '../stores/backup/entregarArchivo';
 import { datosDeStores } from '../stores/exportar';
 import { useUIStore } from '../stores/useUIStore';
 
@@ -209,6 +222,25 @@ async function hacerBackupAhora() {
 async function restaurarUltimo() {
   if (!archivos.value.length) return;
   await restaurar(archivos.value[0].name);
+}
+
+/**
+ * Descarga una copia en archivo del respaldo guardado (solo web: en
+ * nativo el archivo ya vive en Documents/backups/). El sobre cifrado
+ * es JSON texto y la propia app lo reimporta en este navegador.
+ */
+async function descargarRespaldo(nombre: string) {
+  msg.value = '';
+  try {
+    const crudo = await BackupFolder.leerCrudo(nombre);
+    if (!crudo) throw new Error('No se pudo leer el archivo');
+    descargarArchivo(new Blob([JSON.stringify(crudo)], { type: 'application/json' }), nombre.replace('.gz', ''));
+    msg.value = 'Respaldo descargado: ' + nombre.replace('.gz', '');
+    msgTipo.value = 'ok';
+  } catch (e) {
+    msg.value = 'Error: ' + (e instanceof Error ? e.message : String(e));
+    msgTipo.value = 'error';
+  }
 }
 
 async function restaurar(nombre: string) {

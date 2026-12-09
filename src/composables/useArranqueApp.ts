@@ -365,6 +365,11 @@ export function useArranqueApp(deps: ArranqueAppDeps) {
         const b2 = await db.config.get('backupAuto');
         if (b2) backup.ultimoBackup = b2 as { fecha: string; value: unknown };
       }
+      // El «Último respaldo» que muestran Ajustes y el panel es el más
+      // reciente entre el snapshot y la carpeta: refrescar la carpeta al
+      // arrancar para que no contradiga al snapshot (hallazgo 3, prueba
+      // en dos pestañas 2026-12-09).
+      await backup.actualizarUltimoRespaldo();
 
       // B13: migrar gastos viejos
       await migrarGastosViejos();

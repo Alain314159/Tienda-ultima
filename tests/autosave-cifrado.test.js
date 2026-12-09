@@ -112,15 +112,6 @@ async function b64AGzipB64(texto) {
   return btoa(bin);
 }
 
-async function textoDesdeBlob(blob) {
-  return new Promise((res, rej) => {
-    const r = new FileReader();
-    r.onload = () => res(String(r.result));
-    r.onerror = rej;
-    r.readAsText(blob);
-  });
-}
-
 function comoFile(bytes, nombre) {
   return new File([bytes], nombre);
 }
@@ -324,7 +315,7 @@ describe('BackupFolder cifrado (nativo)', () => {
 });
 
 describe('BackupFolder cifrado (web)', () => {
-  it('la descarga es JSON texto con el sobre cifrado, reimportable en este navegador', async () => {
+  it('guardar persiste el sobre cifrado en IndexedDB sin descargar nada', async () => {
     vi.mocked(esNativo).mockReturnValue(false);
     const urlSpy = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:x');
     const clicks = [];
@@ -332,14 +323,20 @@ describe('BackupFolder cifrado (web)', () => {
       clicks.push(this.download);
     });
     const nombre = await BackupFolder.guardar(DATOS, null);
-    expect(clicks).toEqual([nombre.replace('.gz', '')]);
-    const blob = urlSpy.mock.calls[0][0];
-    const texto = await textoDesdeBlob(blob);
-    // Sigue siendo JSON texto (no gzip binario: la regresión antigua).
-    const sobre = JSON.parse(texto);
+    // Hallazgo 3 (prueba dos pestañas 2026-12-09): en web el respaldo ya
+    // no es solo una descarga — queda guardado (cifrado) en este
+    // navegador, se lista y se restaura. Tampoco se descarga: el autosave
+    // dispara `guardar` cada 10 operaciones y llenaría Descargas.
+    expect(clicks).toEqual([]);
+    expect(urlSpy).not.toHaveBeenCalled();
+    expect((await BackupFolder.listar()).map((f) => f.name)).toEqual([nombre]);
+    // El sobre guardado es JSON cifrado v2 (nunca en claro) y se descifra
+    // a los datos en este navegador.
+    const sobre = await BackupFolder.leerCrudo(nombre);
     expect(sobre.cifrado).toBe(true);
-    expect(texto).not.toContain('Café Secreto');
+    expect(JSON.stringify(sobre)).not.toContain('Café Secreto');
     expect(JSON.parse(await descifrarSobre(sobre))).toEqual(DATOS);
+    expect(await BackupFolder.leer(nombre)).toEqual(DATOS);
     clickSpy.mockRestore();
     urlSpy.mockRestore();
   });

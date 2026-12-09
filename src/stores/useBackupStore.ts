@@ -11,7 +11,7 @@
  * las vistas y los tests NO cambia.
  */
 import { defineStore } from 'pinia';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { fmtFH } from '../utils/formato';
 import { hoyLocal } from '../utils/fecha';
 import { P } from '../utils/persistencia';
@@ -23,6 +23,8 @@ import { useConfigStore } from './useConfigStore';
 import { useUIStore } from './useUIStore';
 import { datosDeStores } from './exportar';
 import { derivarClave, aBase64, desdeBase64, leerArchivoRespaldo } from '../services/backup';
+import { BackupFolder } from '../services/backupFolder';
+import { Log } from '../services/logger';
 import { descifrarSobre, type SobreCifradoAutosave } from '../services/claveRespaldo';
 import type { Respaldo } from '../types';
 import {
@@ -61,6 +63,46 @@ export const useBackupStore = defineStore('backup', () => {
 
   // ===== ESTADO =====
   const ultimoBackup = ref<{ fecha: string; value: unknown } | null>(null);
+  /**
+   * Fecha del respaldo más reciente de la carpeta (autosave / «Backup
+   * ahora»), si lo hay. Hallazgo 3 de la prueba en dos pestañas
+   * 2026-12-09: Ajustes decía «Último respaldo: 09/12/26 13:14» (el
+   * snapshot `backupAuto`) mientras «Ver respaldos» decía que no había
+   * ninguno (la carpeta web estaba vacía). Hay DOS fuentes de respaldo
+   * y ninguna pantalla puede mirar solo a una: `ultimoRespaldo` es el
+   * más reciente de ambas, y es lo que muestran TODAS las pantallas.
+   */
+  const ultimoBackupCarpeta = ref<{ fecha: string } | null>(null);
+  const ultimoRespaldo = computed<{ fecha: string } | null>(() => {
+    const a = ultimoBackup.value?.fecha ?? null;
+    const b = ultimoBackupCarpeta.value?.fecha ?? null;
+    if (a && b) return { fecha: a > b ? a : b };
+    if (a) return { fecha: a };
+    if (b) return { fecha: b };
+    return null;
+  });
+
+  /**
+   * Refresca `ultimoBackupCarpeta` desde la carpeta y, si el respaldo
+   * de la carpeta es más reciente que el snapshot `backupAuto`, apunta
+   * `ultimoBackup` a él (con su sobre, para que «Restaurar backup
+   * local» restaure el más reciente de verdad). Llamar al abrir
+   * Ajustes y al abrir el panel: la lista de la carpeta solo se lee
+   * bajo demanda. Si la carpeta no se puede leer, no se rompe nada: se
+   * conserva el snapshot como último respaldo conocido.
+   */
+  async function actualizarUltimoRespaldo() {
+    try {
+      const info = await BackupFolder.info();
+      ultimoBackupCarpeta.value = info.fechaUltimo ? { fecha: info.fechaUltimo } : null;
+      if (info.ultimo && info.fechaUltimo && (!ultimoBackup.value || info.fechaUltimo > ultimoBackup.value.fecha)) {
+        const crudo = await BackupFolder.leerCrudo(info.ultimo);
+        if (crudo) ultimoBackup.value = { fecha: info.fechaUltimo, value: crudo };
+      }
+    } catch (e) {
+      Log.warn('BackupStore: no se pudo refrescar el último respaldo de la carpeta', e);
+    }
+  }
   interface PreviewImportacion {
     archivo: Respaldo;
     campos: { key: string; label: string }[];
@@ -151,8 +193,15 @@ export const useBackupStore = defineStore('backup', () => {
 
   // ===== IMPORTAR =====
   function triggerImport() {
-    const el = document.getElementById('impFile');
-    if (el) el.click();
+    const el = document.getElementById('impFile') as HTMLInputElement | null;
+    if (el) {
+      el.click();
+    } else {
+      // Sin input no hay selector que abrir: avisar en el log en vez de
+      // fallar en silencio (el usuario vería «nada pasa» al pulsar
+      // «Importar datos» sin más pista).
+      Log.warn('BackupStore: triggerImport sin input #impFile en el DOM');
+    }
   }
 
   function onImportFile(e: Event) {
@@ -459,6 +508,8 @@ export const useBackupStore = defineStore('backup', () => {
 
   return {
     ultimoBackup,
+    ultimoRespaldo,
+    actualizarUltimoRespaldo,
     importPreview,
     preImportDisponible,
     preImportFecha,
