@@ -294,6 +294,16 @@ export interface Venta {
    */
   tardiaContadaEnCierre?: string | null;
   /**
+   * Id del cierre que ya contó esta venta (2026-12-09, hallazgo 2 de la
+   * prueba en dos pestañas): el cierre marca TODAS las ventas que cuenta
+   * (dentro del rango y tardías), no solo las tardías. Sin esta marca, el
+   * resolutor veía la fecha anterior al nuevo `periodoInicio` y marcaba
+   * 'fuera-periodo' ventas que el cierre acababa de contar — y el cierre
+   * siguiente las volvía a contar (doble conteo). Con la marca, una venta
+   * contada no se vuelve a marcar ni a contar nunca.
+   */
+  contadaEnCierre?: string | null;
+  /**
    * La venta se cobró con un precio anterior al cambio de catálogo: el
    * precio del carrito quedó congelado al entrar el producto (lote A8,
    * diseño §4.2). Solo informativo para el jefe.

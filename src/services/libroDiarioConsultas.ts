@@ -7,6 +7,7 @@
 import type { Asiento } from '../types';
 import { CUENTAS } from './libroDiarioGeneracion';
 import { m } from '../utils/numero';
+import { fechaLocal } from '../utils/fecha';
 
 /** Fila de la balanza de comprobación (sumas y saldo por cuenta). */
 export interface FilaBalanza {
@@ -43,6 +44,27 @@ export function balanzaDeComprobacion(asientos: Asiento[]): FilaBalanza[] {
 /** Total de cargos (debe). Debe ser idéntico al total de abonos (haber). */
 export function sumaDebe(asientos: Asiento[]): number {
   return m(asientos.reduce((s, a) => s + a.monto, 0));
+}
+
+/**
+ * Asientos dentro de un rango de fechas del calendario LOCAL
+ * (2026-12-09, hallazgo 6 de la prueba en dos pestañas): el Libro Diario
+ * debe filtrar por el período seleccionado igual que el resto de
+ * Resúmenes. Antes el filtro vivía solo en la vista y con fechas vacías
+ * mostraba TODO el historial aunque el cuadre fuera de otro período
+ * («Mes ant.» a cero con el libro en $3890 de diciembre).
+ *
+ * `desde`/`hasta` son 'YYYY-MM-DD' (días locales, inclusivos) o '' (sin
+ * límite en ese lado). La fecha del asiento es un ISO completo: se
+ * compara su DÍA LOCAL (`fechaLocal`), no el instante UTC — un asiento
+ * de las 13:00 en Cuba es del día local aunque en UTC sea otro día.
+ */
+export function asientosEnPeriodo(asientos: Asiento[], desde: string, hasta: string): Asiento[] {
+  if (!desde && !hasta) return asientos;
+  return asientos.filter((a) => {
+    const f = fechaLocal(a.fecha);
+    return (!desde || f >= desde) && (!hasta || f <= hasta);
+  });
 }
 
 /** Balance general (estado de situación) derivado de la balanza.

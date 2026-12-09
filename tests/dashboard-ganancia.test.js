@@ -1,14 +1,15 @@
 /**
- * Bug del dueño (2026-10-17): "Yo retiro la ganancia pero el Dashboard
- * sigue mostrando la ganancia como si la tuviera".
+ * Ganancia del Dashboard (2026-12-09, hallazgo 7 de la prueba en dos
+ * pestañas): UNA SOLA definición.
  *
- * El card "Ganancia" del Dashboard mostraba la ganancia NETA DEL PERÍODO
- * (métrica de gestión que por diseño no descuenta retiros). El dueño
- * retira y el número no se mueve → parece que la app "no se entera".
- *
- * Contrato nuevo: el card muestra la ganancia DISPONIBLE (acumulada −
- * retirada, la misma cifra que valida el retiro en CajaView) y, si hay
- * retiros, un desglose "Generada / Retirada".
+ * Antes el card «Ganancia» mostraba la DISPONIBLE (acumulada − retirada,
+ * toda la historia: −$70) mientras «Contra el período anterior» mostraba
+ * la neta del período actual ($60): dos cifras distintas con el mismo
+ * nombre. Contrato nuevo: el titular es la ganancia NETA DEL PERÍODO
+ * ACTUAL — la misma que la comparación y que el cuadre de Resúmenes — y
+ * lo que le queda al dueño sigue visible como «Disponible» en el
+ * subtítulo, con lo retirado si lo hay. Retirar mueve el Disponible, no
+ * el titular del período.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import 'fake-indexeddb/auto';
@@ -19,6 +20,7 @@ import { db } from '../src/db';
 import { useConfigStore } from '../src/stores/useConfigStore';
 import { useCapitalStore } from '../src/stores/useCapitalStore';
 import { useCierresStore } from '../src/stores/useCierresStore';
+import { useVentasStore } from '../src/stores/useVentasStore';
 import AppIcon from '../src/components/AppIcon.vue';
 import DashboardView from '../src/views/DashboardView.vue';
 
@@ -37,10 +39,10 @@ function montarDashboard() {
   });
 }
 
-/** Extrae el card de Ganancia (lbl "Ganancia") del grid de stats. */
+/** Extrae el card de Ganancia (lbl "Ganancia del período") del grid de stats. */
 function cardGanancia(w) {
   const stats = w.findAll('.stat');
-  return stats.find((s) => s.find('.lbl').text().includes('Ganancia'));
+  return stats.find((s) => s.find('.lbl').text().includes('Ganancia del período'));
 }
 
 beforeEach(async () => {
@@ -62,27 +64,45 @@ beforeEach(async () => {
   config.cfg.periodoInicio = '2026-09-01T00:00:00.000Z';
 });
 
-describe('Dashboard: el card Ganancia refleja los retiros', () => {
-  it('sin retiros muestra la ganancia acumulada disponible', async () => {
-    // Un cierre anterior con ganancia 100 y sin ventas en el período actual:
-    // disponible = 100
-    await db.cierres.put({ id: 'c1', fecha: '2026-09-15T00:00:00.000Z', ganancia: 100 });
-    await useCierresStore().cargarCierres();
-    await useCapitalStore().cargarTodo();
+/** Venta de hoy: total $100, ganancia $40 (el período actual gana $40). */
+async function sembrarVentaHoy() {
+  const ahora = new Date().toISOString();
+  await db.ventas.put({
+    id: 'v_hoy',
+    fecha: ahora,
+    items: [{ productoId: 'p1', nombre: 'Pan', cantidad: 1, precio: 100, costo: 60, ganancia: 40 }],
+    total: 100,
+    ganancia: 40,
+    anulada: false,
+  });
+  await useVentasStore().cargarVentas();
+}
+
+async function sembrarCierreAnterior(ganancia = 100) {
+  await db.cierres.put({ id: 'c1', fecha: '2026-09-15T00:00:00.000Z', ganancia });
+  await useCierresStore().cargarCierres();
+  await useCapitalStore().cargarTodo();
+}
+
+describe('Dashboard: el card Ganancia es la neta del período actual', () => {
+  it('con venta hoy muestra la ganancia del período ($40), no la acumulada', async () => {
+    await sembrarCierreAnterior(100);
+    await sembrarVentaHoy();
 
     const w = montarDashboard();
     await flushPromises();
 
     const card = cardGanancia(w);
     expect(card).toBeTruthy();
-    expect(card.find('.val').text()).toBe('$100.00');
-    // Sin retiros no hay desglose
-    expect(card.find('.stat-sub').exists()).toBe(false);
+    expect(card.find('.val').text()).toBe('$40.00');
+    // Lo acumulado sigue visible como Disponible (100 del cierre + 40 del período).
+    expect(card.find('.stat-sub').text()).toContain('Disponible: $140.00');
     w.unmount();
   });
 
-  it('tras retirar, el número BAJA y aparece el desglose Generada/Retirada', async () => {
-    await db.cierres.put({ id: 'c1', fecha: '2026-09-15T00:00:00.000Z', ganancia: 100 });
+  it('tras retirar, el titular NO baja: baja el Disponible y aparece lo retirado', async () => {
+    await sembrarCierreAnterior(100);
+    await sembrarVentaHoy();
     await db.retiros.put({
       id: 'r1',
       fecha: '2026-10-10T00:00:00.000Z',
@@ -90,11 +110,10 @@ describe('Dashboard: el card Ganancia refleja los retiros', () => {
       concepto: 'retiro del dueño',
       tipoRetiro: 'ganancia',
     });
-    await useCierresStore().cargarCierres();
     await useCapitalStore().cargarTodo();
 
     const capital = useCapitalStore();
-    expect(capital.gananciaDisponible).toBe(40); // sanity del fixture
+    expect(capital.gananciaDisponible).toBe(80); // sanity del fixture
 
     const w = montarDashboard();
     await flushPromises();
@@ -104,35 +123,46 @@ describe('Dashboard: el card Ganancia refleja los retiros', () => {
 
     const sub = card.find('.stat-sub');
     expect(sub.exists()).toBe(true);
-    expect(sub.text()).toContain('Generada');
-    expect(sub.text()).toContain('$100.00');
-    expect(sub.text()).toContain('Retirada');
-    expect(sub.text()).toContain('$60.00');
+    expect(sub.text()).toContain('Disponible: $80.00');
+    expect(sub.text()).toContain('Retirada: $60.00');
     w.unmount();
   });
 
-  it('retiro de TODO lo generado → el card muestra $0.00', async () => {
-    await db.cierres.put({ id: 'c1', fecha: '2026-09-15T00:00:00.000Z', ganancia: 100 });
-    await db.retiros.put({
-      id: 'r1',
-      fecha: '2026-10-10T00:00:00.000Z',
-      monto: 100,
-      concepto: 'retiro total',
-      tipoRetiro: 'ganancia',
-    });
-    await useCierresStore().cargarCierres();
-    await useCapitalStore().cargarTodo();
+  it('sin ventas en el período actual el titular es $0.00 aunque haya ganancia acumulada', async () => {
+    await sembrarCierreAnterior(100);
 
     const w = montarDashboard();
     await flushPromises();
 
     const card = cardGanancia(w);
     expect(card.find('.val').text()).toBe('$0.00');
+    expect(card.find('.stat-sub').text()).toContain('Disponible: $100.00');
     w.unmount();
   });
 
-  it('los retiros de CAPITAL no tocan la ganancia disponible mostrada', async () => {
-    await db.cierres.put({ id: 'c1', fecha: '2026-09-15T00:00:00.000Z', ganancia: 100 });
+  it('el titular y «Contra el período anterior» muestran LA MISMA ganancia', async () => {
+    await sembrarCierreAnterior(100);
+    await sembrarVentaHoy();
+
+    const w = montarDashboard();
+    await flushPromises();
+
+    const card = cardGanancia(w);
+    expect(card.find('.val').text()).toBe('$40.00');
+    // La comparación: ganancia actual $40.00 (antes $100.00 del cierre):
+    // la misma cifra que el titular, no la acumulada.
+    const txt = w.text();
+    expect(txt).toContain('Contra el período anterior');
+    const filaGanancia = w.findAll('.row').find((r) => r.text().includes('Ganancia (período actual)'));
+    expect(filaGanancia).toBeTruthy();
+    expect(filaGanancia.text()).toContain('$40.00');
+    expect(filaGanancia.text()).toContain('antes $100.00');
+    w.unmount();
+  });
+
+  it('los retiros de CAPITAL no tocan el Disponible mostrado', async () => {
+    await sembrarCierreAnterior(100);
+    await sembrarVentaHoy();
     await db.retiros.put({
       id: 'r1',
       fecha: '2026-10-10T00:00:00.000Z',
@@ -140,15 +170,15 @@ describe('Dashboard: el card Ganancia refleja los retiros', () => {
       concepto: 'retiro de capital',
       tipoRetiro: 'capital',
     });
-    await useCierresStore().cargarCierres();
     await useCapitalStore().cargarTodo();
 
     const w = montarDashboard();
     await flushPromises();
 
     const card = cardGanancia(w);
-    expect(card.find('.val').text()).toBe('$100.00');
-    expect(card.find('.stat-sub').exists()).toBe(false); // solo cuenta retiros de ganancia
+    expect(card.find('.val').text()).toBe('$40.00');
+    expect(card.find('.stat-sub').text()).toContain('Disponible: $140.00');
+    expect(card.find('.stat-sub').text()).not.toContain('Retirada');
     w.unmount();
   });
 });

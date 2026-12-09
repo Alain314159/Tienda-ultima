@@ -2,7 +2,7 @@
 
 > **Lector:** quien mantiene la app o su asistente de IA ·
 > **Tipo:** explicación · **Versión de la app:** la vigente en `package.json` ·
-> **Última revisión:** 2026-12-08 (revisión final: Hito 4 cerrado con la migración 0005 aplicada y verificada; lotes C1–C5 cerrados; OTA cliente integrada, O4 pendiente; disposiciones de la auditoría 2026-12-06 y de los informes de mercado) · **Estado:** vigente (roadmap de facto)
+> **Última revisión:** 2026-12-09 (arreglos de contabilidad y resúmenes de la prueba en dos pestañas: falsos positivos de «Ventas en conflicto», fechas desplazadas un día, Libro Diario que no seguía el período, dos definiciones de ganancia en Inicio, recuento con anuladas y truncado de la línea de lote; comparación de dos períodos lado a lado anotada como pendiente) · **Estado:** vigente (roadmap de facto)
 
 Análisis del código en el commit `763d65e` (2026-11-27), revisando arquitectura,
 rendimiento, UX, seguridad y tests contra el código real. No es una lista de
@@ -292,6 +292,15 @@ hace commit y push al final tras verificar).
   cobranza por WhatsApp, N3 venta por peso, N5 límite de crédito, N6
   motivo de anulación obligatorio + reporte, N7 favoritos y más
   vendidos, N8 recibo de abono y N9 conteo de billetes en el arqueo.
+- **Comparación de dos períodos lado a lado (pendiente, 2026-12-09):**
+  la prueba en dos pestañas pidió ver dos períodos a la vez en
+  Resúmenes; hoy solo se compara el período actual contra el anterior
+  en Inicio (`compararPeriodos`, `src/services/comparacion.ts`) y el
+  cuadre de Resúmenes es de UN solo período (`useCuadre.ts` guarda un
+  solo `rep`). Hacerlo exige un segundo cuadre en paralelo (doble
+  `rep.resultado` y doble cómputo) y es mejora aparte, no arreglo: no
+  se declara hecho. El Libro Diario ya sigue el período elegido
+  (hallazgo 6, mismo día).
   N1 (devoluciones) NO se integró: se eliminó la sección por orden
   de Alain el 2026-12-07 (ADR-0007 retirada) y devolver es anular
   con motivo «Devolución del cliente». N4 (sugerencia de reposición)

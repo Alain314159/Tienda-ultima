@@ -243,7 +243,7 @@
           >
         </div>
         <div class="det" style="font-size: 0.75rem; color: var(--mut); margin-top: 0.3rem">
-          Ventas realizadas: {{ rep.resultado.numVentas }}
+          Ventas realizadas: {{ rep.resultado.numVentas }} (sin anuladas)
         </div>
       </div>
 
@@ -302,7 +302,17 @@
                 Valor actual: <b>{{ fmt(r.valorInv) }}</b>
               </div>
             </div>
-            <div v-for="(sf, i) in r.subfilas" :key="r.id + '_' + i" class="det" style="font-size: 0.75rem">
+            <!-- Subfila de lote: línea larga con muchos datos; en un
+                 contenedor flex no debe recortarse (2026-12-09, hallazgo
+                 11: «stock 8 ($800.00» sin cerrar). min-width: 0 deja que
+                 el ítem flex se estreche y overflow-wrap parte la línea
+                 en vez de desbordarla. -->
+            <div
+              v-for="(sf, i) in r.subfilas"
+              :key="r.id + '_' + i"
+              class="det"
+              style="font-size: 0.75rem; min-width: 0; overflow-wrap: anywhere; white-space: normal"
+            >
               └ {{ sf.sinDesglose ? 'Sin desglose FIFO' : 'Lote ' + (i + 1) }} · {{ fmt(sf.costo)
               }}<span v-if="sf.precio !== null"> → {{ fmt(sf.precio) }}</span
               ><span v-else> · sin ventas</span>
@@ -372,8 +382,8 @@
         del período
       </h2>
       <div class="det" style="font-size: 0.78rem; color: var(--mut); margin-bottom: 0.5rem">
-        Ventas anuladas del {{ fmtFecha(rep.fechaInicio) }} al {{ fmtFecha(rep.fechaFin) }} (las fechas del cuadre de
-        arriba).
+        Ventas anuladas del {{ fmtFechaDia(rep.fechaInicio) }} al {{ fmtFechaDia(rep.fechaFin) }} (las fechas del cuadre
+        de arriba).
       </div>
       <button
         class="btn"
@@ -454,8 +464,9 @@
           </div>
         </div>
         <div v-if="libro.filtroDesde || libro.filtroHasta" class="det" style="margin-bottom: 0.5rem">
-          Mostrando del {{ libro.filtroDesde || 'inicio' }} al {{ libro.filtroHasta || 'hoy' }} en la balanza y los
-          últimos asientos.
+          Mostrando del {{ fmtFechaDia(libro.filtroDesde) || 'inicio' }} al
+          {{ fmtFechaDia(libro.filtroHasta) || 'hoy' }} en la balanza y los últimos asientos (mismo período que el
+          cuadre de arriba).
           <button class="link-btn" @click="limpiarFiltroLibro">Ver todo el historial</button>
         </div>
 
@@ -645,11 +656,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, onMounted, ref } from 'vue';
+import { computed, reactive, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { n, m } from '../utils/numero';
 import { fmt, fmtCant, fmtFecha } from '../utils/formato';
-import { fechaLocal } from '../utils/fecha';
 import { plural } from '../utils/texto';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
@@ -668,6 +678,7 @@ import { db } from '../db';
 import {
   balanzaDeComprobacion,
   balanceGeneral,
+  asientosEnPeriodo,
   regenerarAsientos,
   CUENTAS,
   type Asiento,
@@ -752,6 +763,23 @@ const porCobrarDelPeriodo = computed<number | null>(() => {
 /** Estado de carga del PDF: el botón muestra «Generando PDF…» y se
  * deshabilita mientras jsPDF trabaja. */
 const generandoPDF = ref(false);
+
+/**
+ * Fecha 'YYYY-MM-DD' en formato dd/mm/aa SIN pasar por `new Date()`
+ * (2026-12-09, hallazgo 5 de la prueba en dos pestañas): `fmtFecha`
+ * parsea el día como medianoche UTC y en Cuba (UTC-4/-5) muestra el día
+ * anterior (el cuadre del 09/12 salía «08/12/26», y «Mes ant.» 01/11–
+ * 30/11 salía 31/10–29/11). Un día sin hora es un día del calendario
+ * local: se formatea por partes. Para ISO completos u otros valores se
+ * usa `fmtFecha` tal cual (ahí el instante sí tiene hora y la zona local
+ * es la correcta).
+ */
+function fmtFechaDia(dia: string, estilo: 'corto' | 'largo' = 'corto'): string {
+  const partes = /^(\d{4})-(\d{2})-(\d{2})$/.exec((dia || '').trim());
+  if (!partes) return fmtFecha(dia, estilo);
+  const anio = partes[1];
+  return estilo === 'largo' ? `${partes[3]}/${partes[2]}/${anio}` : `${partes[3]}/${partes[2]}/${anio.slice(2)}`;
+}
 async function generarPDFCuadre() {
   if (generandoPDF.value) return;
   generandoPDF.value = true;
@@ -779,6 +807,11 @@ const reporteAnulaciones = computed(() => ventasStore.reporteAnulaciones(rep.fec
 // ===== LIBRO DIARIO =====
 const libroAbierto = ref(false);
 const cargandoLibro = ref(false);
+// El Libro Diario sigue el período del cuadre (2026-12-09, hallazgo 6):
+// al cambiar el período elegido arriba, el filtro del libro se pone en
+// ese mismo rango. `libroListo` evita que el watcher corra antes de que
+// los asientos estén cargados (el primer sync lo hace onMounted).
+const libroListo = ref(false);
 const libro = reactive({
   asientos: [] as Asiento[],
   filtroDesde: '',
@@ -854,13 +887,7 @@ function saldoDe(cuenta: string): number {
 
 /** Asientos dentro del filtro por período (o todos si no hay filtro). */
 function asientosEnFiltro(): Asiento[] {
-  const desde = libro.filtroDesde || '';
-  const hasta = libro.filtroHasta || '';
-  if (!desde && !hasta) return libro.asientos;
-  return libro.asientos.filter((a) => {
-    const f = fechaLocal(a.fecha);
-    return (!desde || f >= desde) && (!hasta || f <= hasta);
-  });
+  return asientosEnPeriodo(libro.asientos, libro.filtroDesde || '', libro.filtroHasta || '');
 }
 
 function limpiarFiltroLibro() {
@@ -868,6 +895,23 @@ function limpiarFiltroLibro() {
   libro.filtroHasta = '';
   refrescarLibro();
 }
+
+// El Libro Diario sigue el período del cuadre (2026-12-09, hallazgo 6):
+// el filtro del libro se pone en el mismo rango que el cuadre al cambiar
+// de período, para que la balanza no siga mostrando todo el historial.
+// El filtro propio del libro sigue editable a mano (sus inputs solo
+// llaman a refrescarLibro) y «Ver todo el historial» lo vacía.
+watch(
+  () => [rep.fechaInicio, rep.fechaFin],
+  () => {
+    if (!libroListo.value) return;
+    if (libro.filtroDesde !== rep.fechaInicio || libro.filtroHasta !== rep.fechaFin) {
+      libro.filtroDesde = rep.fechaInicio;
+      libro.filtroHasta = rep.fechaFin;
+      refrescarLibro();
+    }
+  }
+);
 
 function refrescarLibro() {
   // La balanza y los últimos asientos siguen el filtro por período; el
@@ -944,6 +988,13 @@ onMounted(async () => {
       // lo regenera solo al cambiar).
       generarReporte();
     }
+    // El Libro Diario arranca en el mismo período que el cuadre (2026-12-09,
+    // hallazgo 6): sin esto mostraba todo el historial aunque el cuadre
+    // fuera de otro período. A partir de aquí el watcher lo mantiene.
+    libro.filtroDesde = rep.fechaInicio;
+    libro.filtroHasta = rep.fechaFin;
+    refrescarLibro();
+    libroListo.value = true;
   } catch (e) {
     console.warn('resúmenes: libro diario', e);
   } finally {

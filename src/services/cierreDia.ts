@@ -18,6 +18,24 @@ import { metodoPagoDeVenta } from '../types';
 import { hoyLocal } from '../utils/fecha';
 import { ventasDelDiaDe } from './modoEmpleado';
 
+/**
+ * CRITERIO ÚNICO DE RECUENTO (2026-12-09, hallazgo 7 de la prueba en dos
+ * pestañas): las ventas ANULADAS no cuentan como ventas en NINGÚN
+ * recuento — ni en el cierre (`numVentas` del Cierre), ni en el resumen
+ * de cierre de día, ni en el cuadre de Resúmenes, ni en el historial de
+ * cierres. El cierre decía «2 ventas» y el historial «3 ventas» porque
+ * un recuento incluía la anulada. Una anulación es una venta revertida:
+ * no es una venta realizada. Todos los recuentos pasan por aquí.
+ */
+export function esVentaContable(v: Venta): boolean {
+  return !v.anulada;
+}
+
+/** Ventas contables de una lista (sin anuladas), para todos los recuentos. */
+export function ventasContables(ventas: Venta[]): Venta[] {
+  return ventas.filter(esVentaContable);
+}
+
 /** Estado de un empleado en el cierre de día. */
 export type EstadoEmpleadoCierre = 'al-dia' | 'pendiente' | 'sin-contacto';
 
@@ -102,7 +120,7 @@ export function resumenCierreDia(
   const filas: FilaEmpleadoCierre[] = empleados
     .filter((e) => e.activo)
     .map((empleado) => {
-      const delDia = ventasDelDiaDe(ventas, empleado.id, hoy).filter((v) => !v.anulada);
+      const delDia = ventasContables(ventasDelDiaDe(ventas, empleado.id, hoy));
       const efectivoHoy = delDia
         .filter((v) => metodoPagoDeVenta(v) === 'efectivo')
         .reduce((s, v) => s + (Number(v.total) || 0), 0);

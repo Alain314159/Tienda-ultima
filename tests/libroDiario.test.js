@@ -15,6 +15,7 @@ import {
   generarAsientos,
   balanzaDeComprobacion,
   sumaDebe,
+  asientosEnPeriodo,
   balanceGeneral,
   regenerarAsientos,
   CUENTAS,
@@ -472,5 +473,50 @@ describe('regenerarAsientos + diagnóstico contra el sistema', () => {
     const total = await regenerarAsientos();
     expect(total).toBe(0);
     expect(await db.asientos.count()).toBe(0);
+  });
+});
+
+describe('asientosEnPeriodo (hallazgo 6: el libro sigue el período elegido)', () => {
+  const asiento = (id, fecha) => ({
+    id,
+    fecha,
+    cuentaDebe: 'Caja',
+    cuentaHaber: 'Ingresos por ventas',
+    monto: 10,
+    concepto: 'venta',
+  });
+  // Diciembre: venta del 09/12 a las 13:00 hora de La Habana (18:00Z) y
+  // otra del 02/12. Noviembre: una del 15/11.
+  const asientos = [
+    asiento('a_dic9', '2026-12-09T18:00:00.000Z'),
+    asiento('a_dic2', '2026-12-02T18:00:00.000Z'),
+    asiento('a_nov15', '2026-11-15T18:00:00.000Z'),
+  ];
+
+  it('sin fechas devuelve todos (todo el historial)', () => {
+    expect(asientosEnPeriodo(asientos, '', '').map((a) => a.id)).toEqual(['a_dic9', 'a_dic2', 'a_nov15']);
+  });
+
+  it('«Mes ant.» (noviembre) deja fuera diciembre: el cuadre a cero ya no convive con el libro en $3890', () => {
+    expect(asientosEnPeriodo(asientos, '2026-11-01', '2026-11-30').map((a) => a.id)).toEqual(['a_nov15']);
+  });
+
+  it('el rango es inclusivo en ambos extremos y admite un solo lado', () => {
+    expect(asientosEnPeriodo(asientos, '2026-12-09', '2026-12-09').map((a) => a.id)).toEqual(['a_dic9']);
+    expect(asientosEnPeriodo(asientos, '2026-12-01', '').map((a) => a.id)).toEqual(['a_dic9', 'a_dic2']);
+    expect(asientosEnPeriodo(asientos, '', '2026-11-30').map((a) => a.id)).toEqual(['a_nov15']);
+  });
+
+  it('la fecha del asiento es su DÍA LOCAL: la noche habanera del 08/12 no entra en el 09/12', () => {
+    const tzOriginal = process.env.TZ;
+    process.env.TZ = 'America/Havana';
+    try {
+      // 2026-12-09T02:00Z = 08/12 21:00 en La Habana: es del 08/12, no del 09/12.
+      const noche = [asiento('a_noche', '2026-12-09T02:00:00.000Z')];
+      expect(asientosEnPeriodo(noche, '2026-12-09', '2026-12-09')).toEqual([]);
+      expect(asientosEnPeriodo(noche, '2026-12-08', '2026-12-08').map((a) => a.id)).toEqual(['a_noche']);
+    } finally {
+      process.env.TZ = tzOriginal;
+    }
   });
 });
