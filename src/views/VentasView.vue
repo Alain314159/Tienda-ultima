@@ -300,9 +300,12 @@
       <div v-if="misVentasHoy.length === 0" class="empty">Aún no vendiste nada hoy.</div>
       <div v-for="v in misVentasHoy" :key="v.id" class="item">
         <div class="info" style="flex: 1">
-          <div class="nm">{{ fmtFH(v.fecha) }} · {{ fmt(v.total) }}</div>
+          <!-- W5 (2026-12-09, §11): la fecha NO va en `.nm` (una línea
+               con ellipsis la cortaba: «09/12/26 13:1»): el total va en
+               `.nm` y la fecha, entera, en `.det`. -->
+          <div class="nm">{{ fmt(v.total) }}</div>
           <div class="det">
-            {{ itemsVenta(v).length }} {{ plural(itemsVenta(v).length, 'producto') }} ·
+            {{ fmtFH(v.fecha) }} · {{ itemsVenta(v).length }} {{ plural(itemsVenta(v).length, 'producto') }} ·
             {{ etiquetaMetodoPago(v.metodoPago) }}
           </div>
         </div>
@@ -449,14 +452,18 @@
                     class="link-btn"
                     style="font-size: 0.75rem; padding: 0.2rem 0.3rem"
                     @click.stop="anularProductoEnVenta(v.id, idx)"
+                    :aria-label="'Quitar ' + it.nombre + ' de esta venta'"
                   >
-                    Anular
+                    Quitar
                   </button>
                   <span v-if="it.anulado" class="badge arch" style="font-size: 0.75rem">ANULADO</span>
                 </div>
               </div>
             </div>
           </div>
+          <!-- W5 (2026-12-09, §9): UN solo botón «Anular» por venta, aquí
+               en la fila (la venta completa). Anular UN producto del
+               detalle se llama «Quitar», para no duplicar el botón. -->
           <div style="display: flex; flex-direction: column; gap: 0.4rem">
             <button v-if="ventaEditable(v) && !v.anulada" class="link-btn" @click="anularVenta(v.id)">Anular</button>
             <span v-else class="badge arch">ANULADA</span>
@@ -556,8 +563,9 @@
                       class="link-btn"
                       style="font-size: 0.75rem; padding: 0.2rem 0.3rem"
                       @click.stop="anularProductoEnVenta(v.id, idx)"
+                      :aria-label="'Quitar ' + it.nombre + ' de esta venta'"
                     >
-                      Anular
+                      Quitar
                     </button>
                     <span v-if="it.anulado" class="badge arch" style="font-size: 0.75rem">ANULADO</span>
                   </div>
@@ -683,10 +691,11 @@
           <!-- Fiado: el cliente es obligatorio (un fiado sin cliente no
              tiene sentido) y el vencimiento es opcional. El cliente se
              elige del directorio de deudores (lista con buscador) o se
-             crea uno nuevo: ya NO se escribe el nombre a mano en texto
-             libre, así dos ventas al mismo cliente no parten la deuda.
-             Sin cliente elegido el botón Confirmar no procesa (lo valida
-             confirmarPago). -->
+             escribe su nombre nuevo: el deudor se crea AL CONFIRMAR la
+             venta (W5, 2026-12-09: antes había que crearlo antes con el
+             botón «+ Crear deudor» y Confirmar rechazaba el nombre
+             escrito sin más). Sin cliente elegido el botón Confirmar no
+             procesa (lo valida confirmarPago). -->
           <template v-if="cobroModal.metodoPago === 'fiado'">
             <div style="margin-bottom: 0.5rem">
               <label
@@ -745,7 +754,7 @@
                   class="texto-08"
                   style="color: var(--mut); margin: 0.3rem 0 0"
                 >
-                  Sin deudores con ese nombre: escríbelo arriba y crea el deudor.
+                  Sin deudores con ese nombre: se creará al confirmar el pago.
                 </p>
               </template>
             </div>
@@ -831,7 +840,7 @@
         </div>
 
         <div class="cobro-pie">
-          <button class="btn ok" @click="confirmarPago" :disabled="procesandoVenta">
+          <button class="btn ok" @click="confirmarPagoConClienteNuevo" :disabled="procesandoVenta">
             {{ procesandoVenta ? 'Procesando...' : 'Confirmar pago' }}
           </button>
           <button class="btn ghost" style="margin-bottom: 0" @click="cerrarCobro">Cancelar</button>
@@ -1379,6 +1388,30 @@ async function crearClienteFiado() {
   } catch (e) {
     toastMsg(mensajeErrorClaro(e), TOAST.BAD);
   }
+}
+
+/**
+ * Confirmar el pago creando el deudor si hace falta (W5, 2026-12-09):
+ * en fiado, si no hay cliente elegido pero hay un nombre escrito, el
+ * nombre se resuelve al confirmar — si ya existe un deudor con ese
+ * nombre se elige (sin duplicar la deuda), si no, se crea — y luego se
+ * sigue con `confirmarPago` como siempre. Sin nombre escrito, el
+ * `confirmarPago` de siempre rechaza con su aviso.
+ */
+async function confirmarPagoConClienteNuevo() {
+  if (cobroModal.metodoPago === 'fiado' && !cobroModal.clienteId) {
+    const nombre = nombreClienteFiadoNormalizado.value;
+    if (nombre) {
+      try {
+        const c = await clientesStore.obtenerOCrear(nombre);
+        elegirClienteFiado(c.id);
+      } catch (e) {
+        toastMsg(mensajeErrorClaro(e), TOAST.BAD);
+        return;
+      }
+    }
+  }
+  confirmarPago();
 }
 
 function quitarClienteFiado() {

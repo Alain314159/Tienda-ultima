@@ -73,7 +73,7 @@ beforeEach(async () => {
 });
 
 // ============================================================
-// AJUSTESMODAL — menú de 7 secciones (reorganización 2026-12-06)
+// AJUSTESMODAL — menú de 6 secciones + Borrar todos los datos aparte (W5 2026-12-09)
 // ============================================================
 describe('AjustesModal: secciones', () => {
   function montarAjustes() {
@@ -93,7 +93,7 @@ describe('AjustesModal: secciones', () => {
     expect(w.find(`[data-seccion="${seccion}"]`).exists()).toBe(true);
   }
 
-  it('se renderiza abierto con el menú de 7 secciones en orden', () => {
+  it('se renderiza abierto con el menú de 6 secciones en orden', () => {
     const w = montarAjustes();
     // 6 filas de sección + Borrar todos los datos al final (fila aparte)
     const filas = w.findAll('.ajustes-menu-row').map((f) => f.text());

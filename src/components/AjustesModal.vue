@@ -10,7 +10,7 @@
         <DialogDescription class="sr-only">
           Ajustes de la tienda: mi tienda, pantalla, datos y seguridad, ventas e inventario y más.
         </DialogDescription>
-        <!-- ==================== MENÚ (7 secciones) ==================== -->
+        <!-- ==================== MENÚ (6 secciones + Borrar todos los datos, que es una acción aparte, no una sección: W5 2026-12-09) ==================== -->
         <template v-if="!ui.ajustesSeccion">
           <DialogTitle as="div" class="modal-title"><icon name="settings" :size="20"></icon> Ajustes</DialogTitle>
 

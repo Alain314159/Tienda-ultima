@@ -116,8 +116,12 @@
             </div>
           </div>
 
-          <!-- Botones OTA. -->
-          <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.7rem">
+          <!-- Botones OTA: solo en la app instalada (APK). En web
+               (W5, 2026-12-09) no se muestran: «Buscar actualizaciones»
+               era un control muerto que solo dejaba un mensaje diciendo
+               que en web la app se actualiza al recargar; esa explicación
+               queda en el texto de abajo, sin botón. -->
+          <div v-if="esNativoApp" style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.7rem">
             <button
               v-if="manifiesto && estadoOta.disponible && !estadoOta.descargando && !pausado"
               class="btn"

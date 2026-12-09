@@ -198,6 +198,18 @@ describe('O3: el panel muestra el estado OTA', () => {
     expect(w.text()).toContain('Web (navegador)');
     w.unmount();
   });
+
+  it('en web no hay botones OTA: ni «Buscar actualizaciones» ni descargar (W5, 2026-12-09)', async () => {
+    mocks.nativo = false;
+    const w = montar();
+    await flushPromises();
+    expect(boton(w, 'Buscar actualizaciones')).toBeNull();
+    expect(boton(w, 'Descargar actualización')).toBeNull();
+    expect(boton(w, 'Volver a la versión del APK')).toBeNull();
+    // La explicación sí queda: en web la app se actualiza al recargar.
+    expect(w.text()).toContain('En el navegador la app se actualiza sola');
+    w.unmount();
+  });
 });
 
 describe('O3: buscar actualizaciones', () => {

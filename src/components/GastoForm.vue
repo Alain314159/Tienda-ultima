@@ -239,7 +239,17 @@ async function guardarGasto() {
     // H-P1: `fechaISO` se calcula DENTRO del try: una fecha inválida
     // hacía `toISOString()` lanzar `RangeError` sin toast (antes del
     // try, fuera del camino de error con aviso).
-    const fechaISO = f.fecha ? new Date(f.fecha + 'T12:00:00').toISOString() : new Date().toISOString();
+    // W5 (2026-12-09, §11): el gasto se guardaba siempre a las 12:00
+    // (mediodía) mientras mermas y ventas muestran la hora real. El
+    // formulario solo pide la FECHA, así que para HOY se guarda la hora
+    // real de ahora; para un día pasado se conserva el mediodía (no hay
+    // hora real que poner y el mediodía evita que la zona horaria mueva
+    // el gasto al día anterior).
+    const fechaISO = f.fecha
+      ? f.fecha === hoyLocal()
+        ? new Date().toISOString()
+        : new Date(f.fecha + 'T12:00:00').toISOString()
+      : new Date().toISOString();
     if (f.editId) {
       const o = gastosStore.gastos.find((x) => x.id === f.editId);
       if (!o) return;

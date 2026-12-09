@@ -38,7 +38,7 @@ export const useUIStore = defineStore('ui', () => {
   const backupPanelAbierto = ref(false);
   const statusPanelAbierto = ref(false);
   const umbralesAbierto = ref(false);
-  // Sección abierta dentro de Ajustes (menú de 7 secciones, 2026-12-06):
+  // Sección abierta dentro de Ajustes (menú de 6 secciones + Borrar todos los datos aparte, W5 2026-12-09: la 7.ª 'sección' del rediseño era Borrar, que es una acción, no una sección):
   // null = el menú; si no, la pantalla de esa sección. Vive aquí (y no
   // como ref local de AjustesModal) porque el botón atrás de Android
   // (main.ts) vuelve al menú desde una sección sin cerrar Ajustes.

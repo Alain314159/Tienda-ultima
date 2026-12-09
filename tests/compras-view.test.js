@@ -210,8 +210,8 @@ describe('ComprasView: registrar compra', () => {
     w.unmount();
   });
 
-  it('caja insuficiente: pide confirmación y no escribe hasta aceptar', async () => {
-    vi.spyOn(toast, 'success').mockImplementation(() => {});
+  it('caja insuficiente: la compra se BLOQUEA (W5, 2026-12-09 §8: mismo criterio que el retiro, sin compras a crédito)', async () => {
+    const errSpy = vi.spyOn(toast, 'error').mockImplementation(() => {});
     await sembrarProducto({ id: 'p1', nombre: 'Aceite', precio: 200 });
     await cargarTodo();
 
@@ -221,13 +221,13 @@ describe('ComprasView: registrar compra', () => {
     await w.find('input[placeholder="Costo por unidad"]').setValue('2');
     await clickGuardar(w);
 
-    expect(useUIStore().confirm.titulo).toBe('Caja insuficiente');
-    expect(useUIStore().confirm.msg).toContain('$1,200.00');
+    // Sin diálogo de confirmación: bloqueo directo con el motivo.
+    expect(useUIStore().confirm.activo).toBe(false);
+    expect(errSpy).toHaveBeenCalledWith(expect.stringContaining('No hay suficiente en caja'), expect.anything());
+    expect(errSpy).toHaveBeenCalledWith(expect.stringContaining('$1,200.00'), expect.anything());
     expect(await db.compras.count()).toBe(0);
-
-    useUIStore().okConfirm();
-    await esperar(() => useComprasStore().compras.length === 1);
-    expect(useCajaStore().saldoCaja).toBe(-200);
+    // La caja NO queda en negativo: sigue en $1000.
+    expect(useCajaStore().saldoCaja).toBe(1000);
     w.unmount();
   });
 

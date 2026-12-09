@@ -1,6 +1,6 @@
 /**
  * Regresión de la estructura de AjustesModal tras la reorganización
- * (2026-12-06): Ajustes es un menú corto de 7 secciones — Mi tienda,
+ * (2026-12-06, corregido W5 2026-12-09): Ajustes es un menú corto de 6 secciones — Mi tienda,
  * Pantalla, Datos y seguridad, Ventas e inventario, Notificaciones y
  * avisos, Acerca de Tienda Pro — más Borrar todos los datos al final,
  * separado y en rojo. Cada fila abre su propia pantalla con Volver.
@@ -90,8 +90,8 @@ const AVISOS = [
   ['Descuento que avisa', 'Avisar si en una venta el descuento pasa de 20 %.'],
 ];
 
-describe('AjustesModal: menú de 7 secciones', () => {
-  it('el menú muestra las 7 filas en orden, con su línea de qué hay dentro', () => {
+describe('AjustesModal: menú de 6 secciones + Borrar aparte', () => {
+  it('el menú muestra las 6 filas en orden, con su línea de qué hay dentro', () => {
     const w = montarAjustes();
     // 6 filas de sección + Borrar todos los datos al final (fila aparte)
     const filas = w.findAll('.ajustes-menu-row').map((f) => f.text());

@@ -77,6 +77,24 @@ export function finDelDiaMs(ahoraMs: number = Date.now()): number {
   return d.getTime();
 }
 
+/**
+ * Texto único sobre cuánto dura qué (W5, 2026-12-09, §11: «Nube y
+ * cuenta» decía «el día» y Equipo «7 días» y parecían contradecirse).
+ * Son DOS cosas distintas y las dos son verdad:
+ * - LA SESIÓN dura EL DÍA: hasta la medianoche local; al día siguiente
+ *   hay que volver a entrar.
+ * - LA CREDENCIAL (el permiso para entrar sin internet) vale 7 DÍAS
+ *   y se renueva sola al entrar y tras cada sincronización.
+ * Lo usan «Nube y cuenta» y Equipo con el mismo texto, para no volver
+ * a divergir.
+ */
+export function textoDuracionSesionEmpleado(): string {
+  return (
+    'La sesión del empleado dura el día (hasta medianoche: al día siguiente hay que volver a entrar). ' +
+    'La credencial para entrar sin internet vale 7 días y se renueva sola al entrar y tras cada sincronización.'
+  );
+}
+
 /** ¿Sigue vigente esta sesión? Sin sesión o caducada = no vigente. */
 export function sesionVigente(sesion: SesionEmpleadoLocal | null, ahoraMs: number = Date.now()): boolean {
   if (!sesion) return false;

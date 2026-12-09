@@ -267,6 +267,7 @@ import { useCajaStore } from '../stores/useCajaStore';
 import { useUIStore } from '../stores/useUIStore';
 import { useHistorial } from '../composables/useHistorial';
 import { recargarStoresRefs } from '../stores/recarga';
+import { compraCabeEnCaja } from '../services/saldoCaja';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
 import { teclaActiva } from '../utils/teclado';
@@ -610,12 +611,28 @@ async function guardarCompra() {
     }
   };
 
-  if (!f.editId && total > cajaStore.saldoCaja) {
-    ui.confirmar({
-      titulo: 'Caja insuficiente',
-      msg: 'Cuesta ' + fmt(total) + ' pero hay ' + fmt(cajaStore.saldoCaja) + ' en caja. ¿Continuar?',
-      onOk: ejecutar,
-    });
-  } else ejecutar();
+  // W5 (2026-12-09, §8): la compra NO puede dejar la caja en negativo —
+  // mismo criterio que el retiro (ver compraCabeEnCaja en saldoCaja.ts):
+  // no hay compras a crédito en el diseño, así que no hay «confirmar con
+  // aviso» que valga: si el total supera el saldo, se BLOQUEA y se dice
+  // cuánto hay y que hay que aportar antes. El saldo es el del store
+  // cargado (el mismo que muestra la pantalla y el que usa el pre-chequeo
+  // del reparto: las compras no tienen método de store con validación
+  // fresca dentro de la transacción como el retiro, se guardan directo
+  // en la vista). Al editar, el total viejo se devuelve: esa compra ya
+  // está restada en el saldo y se sustituye, no se suma.
+  const totalAnterior = f.editId ? n(comprasStore.compras.find((x) => x.id === f.editId)?.total) : 0;
+  const disponible = m(cajaStore.saldoCaja + totalAnterior);
+  if (!compraCabeEnCaja(total, disponible)) {
+    return toastMsg(
+      'No hay suficiente en caja: cuesta ' +
+        fmt(total) +
+        ' y hay ' +
+        fmt(disponible) +
+        '. Haz primero un aporte en Caja y vuelve a intentarlo.',
+      TOAST.BAD
+    );
+  }
+  await ejecutar();
 }
 </script>

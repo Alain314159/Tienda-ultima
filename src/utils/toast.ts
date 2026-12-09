@@ -43,6 +43,24 @@ export function anunciarErrorCritico(msg: string, accionTxt = '') {
 }
 
 /**
+ * Despide todos los toasts visibles.
+ *
+ * W5 (2026-12-09, §11): un toast de error («Máximo -130») se quedaba
+ * visible en varias pantallas después del fallo: vue-sonner no los
+ * despide al navegar. El router lo llama en cada cambio de ruta
+ * (ver `router/index.ts`): al cambiar de pantalla no queda ningún
+ * toast viejo. La duración por tipo no cambia (un error sigue
+ * viviendo 6 s si no se navega antes).
+ */
+export function dismissToasts(): void {
+  try {
+    toast.dismiss();
+  } catch {
+    // Sin Toaster montado (tests que no montan App.vue): nada que despedir.
+  }
+}
+
+/**
  * Muestra un toast.
  * @param {string} msg texto a mostrar
  * @param {'ok'|'warn'|'bad'} type tipo interno
