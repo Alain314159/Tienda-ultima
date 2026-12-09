@@ -137,7 +137,7 @@
                 id="aj-telefonos"
                 v-model="cfg.contactoTelefonos"
                 type="text"
-                placeholder="58154333 · 56763562"
+                placeholder="Ej.: 00000000 · 00000000"
                 style="width: auto; flex: 1; margin: 0; padding: 0.4rem 0.6rem"
                 @change="guardarCfg"
               />
