@@ -329,6 +329,13 @@ try {
   ok('empleado: con scroll el botón «Nube y cuenta» sigue abriendo el panel', true);
   await emp.keyboard.press('Escape').catch(() => {});
   await esperar(300);
+  // Escape no siempre cierra el panel (en CI quedó abierto y su velo
+  // tapaba el botón «Nube y cuenta»): verificar y, si sigue abierto,
+  // cerrar con clic fuera del panel.
+  if ((await emp.locator('.nube-panel').count()) > 0) {
+    await emp.mouse.click(5, 5);
+    await emp.locator('.nube-panel').waitFor({ state: 'detached', timeout: 5000 });
+  }
 
   // ===== Renovación de la credencial (fix A13) en el navegador =====
   // Por caducar (12 h): al entrar se renueva a 7 días. El botón de salir

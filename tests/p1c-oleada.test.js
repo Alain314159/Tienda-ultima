@@ -605,6 +605,13 @@ describe('ResumenesView: Libro diario filtrable por período (HITO 2: movido de 
   it('el filtro deja solo los asientos del rango y se puede limpiar', async () => {
     await sembrar();
     const w = await montar();
+    // W3 (2026-12-09): el libro arranca en el período del cuadre (hoy),
+    // así que las ventas de oct/nov no se ven hasta limpiar el filtro.
+    expect(contarVentas(w)).toBe(0);
+    const limpiarInicio = w.findAll('button').filter((b) => b.text().includes('Ver todo el historial'));
+    expect(limpiarInicio.length).toBeGreaterThan(0);
+    await limpiarInicio[0].trigger('click');
+    await flushPromises();
     expect(contarVentas(w)).toBe(2);
 
     await w.find('#libro-desde').setValue('2026-11-01');

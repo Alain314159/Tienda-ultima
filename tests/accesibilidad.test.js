@@ -234,11 +234,13 @@ describe('encabezados para TalkBack (5.6)', () => {
       .trigger('click');
     await flushPromises();
     // «Cuadre por producto» ya no es un h3: es un botón que expande la
-    // sección (orden de Alain 2026-12-07).
+    // sección (orden de Alain 2026-12-07). W3 (2026-12-09): el libro
+    // arranca en el período del cuadre (hoy), así que el filtro está
+    // activo y el balance que se muestra es el filtrado.
     expect(w.findAll('h3').map((h) => h.text())).toEqual([
       'Resumen',
       'Balanza de comprobación',
-      'Balance general (estado de situación)',
+      'Balance general (estado de situación) — período filtrado',
       'Diagnóstico',
       'Últimos asientos',
     ]);
