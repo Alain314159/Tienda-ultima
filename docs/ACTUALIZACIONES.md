@@ -190,3 +190,12 @@ cuando sube `package.json` (v7.0.0 al final, cuando todo esté listo).
   (bundle 6.0.0, SHA-256 + firma RSA, esquema Dexie 17). La OTA ya
   publica en cada push a `main` que pase quality + e2e; falta la
   comprobación en el teléfono.
+- 2026-12-10 (piso nativo OTA, versión 7.0.1): el manifiesto llevaba
+  `minNativeVersion` igual a la versión del bundle, así que un APK
+  viejo rechazaba el bundle nuevo con motivo `apk-viejo` y la OTA no
+  podía entregar nada sin reinstalar el APK. Ahora `package.json` trae
+  `otaMinNativeVersion` (7.0.0, el primer APK con el plugin
+  LiveUpdate) y el manifiesto lleva ese piso: el bundle 7.0.1 lo
+  recibe cualquier APK 7.0.0 o más nuevo. El piso solo se sube cuando
+  un bundle necesite código nativo más nuevo (`scripts/generar-manifiesto-ota.mjs`,
+  `tests/ota-lote-o4.test.js`).

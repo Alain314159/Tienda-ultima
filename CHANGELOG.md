@@ -2,7 +2,7 @@
 
 > **Lector:** quien mantiene la app o su asistente de IA ·
 > **Tipo:** referencia · **Versión de la app:** la vigente en
-> `package.json` (7.0.0) · **Última revisión:** 2026-12-10
+> `package.json` (7.0.1) · **Última revisión:** 2026-12-10
 
 Todos los cambios notables de este proyecto se documentan en este archivo.
 
@@ -69,6 +69,16 @@ La versión más reciente va primero. Fechas en ISO 8601 (`AAAA-MM-DD`).
 
 - Lote de corrección C2 (cuadre/cierre/ganancia, 2026-12-06): E3 — ninguna escritura con fecha anterior a `periodoInicio` puede modificar un período cerrado (gasto, anulación de venta/ítem, ajuste; barrera en el store y la UI no ofrece la acción); E4 — el efectivo esperado del turno incluye abonos de fiado, aportes, gastos de caja, retiros y movCaja del rango, sin duplicar espejos; E5 — los ítems sin `lotesUsados` (o con cantidades que no suman) ya no desaparecen de las filas del cuadre y quedan marcados «sin desglose FIFO»; E6 — el stock mostrado es el actual, excluido de los totales de cuadres históricos, y el cuadre de un período cerrado lee `valorInventario` del cierre; M1 — test de invariante de ganancia bruta (Σ v.ganancia == Σ por ítem == cabecera del cuadre == ganancia del cierre); M5 — `gananciaItem` del store delega en el servicio FIFO (una sola fuente de verdad); M7 — `cerrarPeriodo()` bloquea con turno abierto salvo confirmación explícita.
 - Scroll pegado tras cerrar un modal de confirmación: el bloqueo de scroll del body no se liberaba (reka-ui restauraba `overflow: hidden` después de la limpieza del store). Ahora el bloqueo guarda y restaura la posición del scroll y hay una red de seguridad tras cada cambio de ruta — 2026-12-06.
+
+## [7.0.1] - 2026-12-10
+
+### Fixed
+
+- **OTA: el manifiesto ya no exige un APK de la misma versión que el bundle** (2026-12-10, por orden de Alain: publicar la 7.0.1 para probar el OTA). Hasta ahora `minNativeVersion` era la versión del bundle, así que un APK 7.0.0 rechazaba el bundle 7.0.1 con motivo `apk-viejo` y la OTA nunca podía entregar nada sin reinstalar el APK. Ahora `package.json` trae `otaMinNativeVersion` (7.0.0, el primer APK con el plugin LiveUpdate) y el manifiesto lleva ese piso: el bundle 7.0.1 lo recibe cualquier APK 7.0.0 o más nuevo. El piso solo se sube cuando un bundle necesite código nativo más nuevo. Tests en `tests/ota-lote-o4.test.js` (4 tests nuevos). Docs: `docs/ACTUALIZACIONES.md`.
+
+### Changed
+
+- Versión 7.0.1 (OTA, sin APK nuevo: el APK 7.0.0 instalado sigue valiendo; el próximo APK llevará la 7.0.1). El bundle 7.0.1 trae lo de `main`: la credencial de empleado indefinida y la corrección de docs.
 
 ## [7.0.0] - 2026-12-10
 

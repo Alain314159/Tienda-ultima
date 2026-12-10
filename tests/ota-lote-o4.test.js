@@ -162,6 +162,67 @@ describe('O4: generarManifiesto', () => {
   });
 });
 
+describe('O4: piso nativo OTA', () => {
+  function baseConPiso() {
+    const bytes = zipPrueba();
+    const rutaZip = join(dirTmp, `bundle-${PKG.version}.zip`);
+    writeFileSync(rutaZip, bytes);
+    return {
+      bytes,
+      rutaZip,
+      base: {
+        version: '7.0.1',
+        versionCode: versionCodeDe('7.0.1'),
+        dexieSchemaVersion: VERSION_RESPALDO,
+        urlBase: URL_BASE_OTA,
+        zipRuta: rutaZip,
+        firmaBase64: firmar(bytes),
+      },
+    };
+  }
+
+  it('el piso nativo puede ser más viejo que la versión del bundle', () => {
+    const { base } = baseConPiso();
+    const manifiesto = generarManifiesto({ ...base, minNativeVersion: '7.0.0', minNativeVersionCode: versionCodeDe('7.0.0') });
+    expect(manifiesto.version).toBe('7.0.1');
+    expect(manifiesto.bundleId).toBe('7.0.1');
+    expect(manifiesto.minNativeVersion).toBe('7.0.0');
+    expect(manifiesto.minNativeVersionCode).toBe(70000);
+    // La app lo acepta: un APK 7.0.0 puede recibir el bundle 7.0.1.
+    expect(validarManifiesto(manifiesto)).toEqual(manifiesto);
+  });
+
+  it('sin piso explícito, el piso es la propia versión (comportamiento anterior)', () => {
+    const { base } = baseConPiso();
+    const manifiesto = generarManifiesto({ ...base });
+    expect(manifiesto.minNativeVersion).toBe('7.0.1');
+    expect(manifiesto.minNativeVersionCode).toBe(versionCodeDe('7.0.1'));
+  });
+
+  it('rechaza un piso más nuevo que la versión del bundle o no semver', () => {
+    const { base } = baseConPiso();
+    expect(() => generarManifiesto({ ...base, minNativeVersion: '7.0.2', minNativeVersionCode: versionCodeDe('7.0.2') })).toThrow('piso nativo');
+    expect(() => generarManifiesto({ ...base, minNativeVersion: '7.0', minNativeVersionCode: 70000 })).toThrow('minNativeVersion');
+    expect(() => generarManifiesto({ ...base, minNativeVersion: '7.0.0', minNativeVersionCode: NaN })).toThrow('minNativeVersionCode');
+  });
+
+  it('generarManifiestoArchivo usa el piso de package.json (7.0.0)', () => {
+    expect(PKG.version).toBe('7.0.1');
+    expect(PKG.otaMinNativeVersion).toBe('7.0.0');
+    const bytes = zipPrueba();
+    const rutaZip = join(dirTmp, `bundle-${PKG.version}.zip`);
+    writeFileSync(rutaZip, bytes);
+    const salida = join(dirTmp, 'updates.json');
+    const manifiesto = generarManifiestoArchivo({ zip: rutaZip, firma: firmar(bytes), salida, notas: 'Piso OTA de prueba' });
+    const leido = JSON.parse(readFileSync(salida, 'utf8'));
+    expect(leido).toEqual(manifiesto);
+    expect(leido.version).toBe('7.0.1');
+    expect(leido.minNativeVersion).toBe('7.0.0');
+    expect(leido.minNativeVersionCode).toBe(70000);
+    expect(validarManifiesto(leido)).toEqual(leido);
+  });
+});
+
 describe('O4: generarManifiestoArchivo (extremo a extremo)', () => {
   it('escribe updates.json con la versión de package.json y el esquema real', () => {
     const bytes = zipPrueba();
@@ -177,7 +238,9 @@ describe('O4: generarManifiestoArchivo (extremo a extremo)', () => {
     const leido = JSON.parse(readFileSync(salida, 'utf8'));
     expect(leido).toEqual(manifiesto);
     expect(leido.version).toBe(PKG.version);
-    expect(leido.minNativeVersionCode).toBe(versionCodeDe(PKG.version));
+    // El piso nativo sale de `otaMinNativeVersion` de package.json.
+    expect(leido.minNativeVersion).toBe(PKG.otaMinNativeVersion);
+    expect(leido.minNativeVersionCode).toBe(versionCodeDe(PKG.otaMinNativeVersion));
     expect(leido.dexieSchemaVersion).toBe(VERSION_RESPALDO);
     expect(leido.url).toBe(`https://tienda-pro-ota.pages.dev/bundle-${PKG.version}.zip`);
     // La app acepta el archivo tal cual está en disco.

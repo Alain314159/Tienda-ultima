@@ -15,9 +15,16 @@
  * - El bundle se publica SOLO en Cloudflare Pages (proyecto
  *   `tienda-pro-ota`); la URL base por defecto es
  *   `https://tienda-pro-ota.pages.dev`. No hay respaldo en GitHub Pages.
- * - `minNativeVersion` / `minNativeVersionCode` salen de package.json con
- *   la misma fórmula que `versionCodeDe` (scripts/sync-android-version.mjs):
- *   el bundle exige un APK de esa versión o más nuevo.
+ * - `minNativeVersion` / `minNativeVersionCode` salen de
+ *   `otaMinNativeVersion` de package.json (el APK más viejo que puede
+ *   recibir bundles OTA; hoy 7.0.0, el primero con el plugin LiveUpdate).
+ *   Es un PISO, no la versión del bundle: si el piso fuera la versión
+ *   del bundle, un APK viejo nunca podría actualizar por OTA (la app
+ *   rechaza el manifiesto con motivo 'apk-viejo') y habría que
+ *   reinstalar el APK en cada versión. Solo se sube el piso cuando un
+ *   bundle necesita código nativo más nuevo. Si package.json no trae
+ *   `otaMinNativeVersion`, el piso es la propia versión (comportamiento
+ *   anterior).
  * - `dexieSchemaVersion` es la mayor clave de `ESQUEMAS_POR_VERSION` en
  *   `src/db.ts`. Un bundle OTA NO puede subir el esquema (regla dura del
  *   diseño): si el esquema subió, el bundle solo sale por APK, y la app
@@ -63,6 +70,10 @@ export function sha256DeArchivo(ruta) {
 /**
  * Construye el manifiesto. `opciones`:
  *   version, versionCode, dexieSchemaVersion, urlBase, zipRuta, firmaBase64, notas?
+ *   minNativeVersion?, minNativeVersionCode?: piso nativo (el APK más
+ *   viejo que puede recibir este bundle). Si no se pasan, el piso es la
+ *   propia versión (comportamiento anterior). El piso nunca puede ser más
+ *   nuevo que la versión del bundle.
  * No toca el disco (salvo leer el zip para el hash y el tamaño): la
  * escritura la hace `generarManifiestoArchivo`.
  */
@@ -70,6 +81,11 @@ export function generarManifiesto(opciones) {
   const { version, versionCode, dexieSchemaVersion, urlBase, zipRuta, firmaBase64, notas } = opciones;
   if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error(`generar-manifiesto-ota: versión no semver x.y.z: "${version}"`);
   if (!Number.isFinite(versionCode) || versionCode <= 0) throw new Error('generar-manifiesto-ota: versionCode inválido');
+  const minNativeVersion = opciones.minNativeVersion ?? version;
+  const minNativeVersionCode = opciones.minNativeVersionCode ?? versionCode;
+  if (!/^\d+\.\d+\.\d+$/.test(minNativeVersion)) throw new Error(`generar-manifiesto-ota: minNativeVersion no semver x.y.z: "${minNativeVersion}"`);
+  if (!Number.isFinite(minNativeVersionCode) || minNativeVersionCode <= 0) throw new Error('generar-manifiesto-ota: minNativeVersionCode inválido');
+  if (minNativeVersionCode > versionCode) throw new Error(`generar-manifiesto-ota: el piso nativo (${minNativeVersion}) es más nuevo que la versión del bundle (${version})`);
   if (!Number.isFinite(dexieSchemaVersion) || dexieSchemaVersion <= 0) throw new Error('generar-manifiesto-ota: dexieSchemaVersion inválido');
   if (!firmaBase64 || typeof firmaBase64 !== 'string' || firmaBase64.trim() === '') {
     throw new Error('generar-manifiesto-ota: falta la firma RSA (base64)');
@@ -84,8 +100,8 @@ export function generarManifiesto(opciones) {
     sha256,
     signature: firmaBase64.trim(),
     size: tamano,
-    minNativeVersion: version,
-    minNativeVersionCode: versionCode,
+    minNativeVersion,
+    minNativeVersionCode,
     dexieSchemaVersion,
     publishedAt: new Date().toISOString(),
   };
@@ -98,10 +114,14 @@ export function generarManifiestoArchivo({ zip, firma, salida, notas, urlBase = 
   const pkg = JSON.parse(readFileSync(join(RAIZ, 'package.json'), 'utf8'));
   const version = pkg.version;
   const versionCode = versionCodeDe(version);
+  // Piso nativo: `otaMinNativeVersion` de package.json (7.0.0, el primer
+  // APK con el plugin). Sin ese campo, el piso es la propia versión.
+  const minNativeVersion = typeof pkg.otaMinNativeVersion === 'string' && pkg.otaMinNativeVersion.trim() !== '' ? pkg.otaMinNativeVersion.trim() : version;
+  const minNativeVersionCode = versionCodeDe(minNativeVersion);
   const dexieSchemaVersion = versionEsquemaMaxima(readFileSync(join(RAIZ, 'src', 'db.ts'), 'utf8'));
-  const manifiesto = generarManifiesto({ version, versionCode, dexieSchemaVersion, urlBase, zipRuta: zip, firmaBase64: firma, notas });
+  const manifiesto = generarManifiesto({ version, versionCode, minNativeVersion, minNativeVersionCode, dexieSchemaVersion, urlBase, zipRuta: zip, firmaBase64: firma, notas });
   writeFileSync(salida, `${JSON.stringify(manifiesto, null, 2)}\n`, 'utf8');
-  console.log(`generar-manifiesto-ota: ${salida} (versión ${version}, bundle ${manifiesto.bundleId}, ${manifiesto.size} bytes, sha256 ${manifiesto.sha256.slice(0, 12)}…, esquema Dexie ${dexieSchemaVersion})`);
+  console.log(`generar-manifiesto-ota: ${salida} (versión ${version}, bundle ${manifiesto.bundleId}, piso nativo ${minNativeVersion}, ${manifiesto.size} bytes, sha256 ${manifiesto.sha256.slice(0, 12)}…, esquema Dexie ${dexieSchemaVersion})`);
   return manifiesto;
 }
 

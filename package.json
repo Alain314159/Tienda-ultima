@@ -1,7 +1,8 @@
 {
   "name": "tienda-pro",
   "private": true,
-  "version": "7.0.0",
+  "version": "7.0.1",
+  "otaMinNativeVersion": "7.0.0",
   "type": "module",
   "engines": {
     "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
