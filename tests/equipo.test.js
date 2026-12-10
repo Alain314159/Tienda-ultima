@@ -20,11 +20,14 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import 'fake-indexeddb/auto';
 import { createPinia, setActivePinia } from 'pinia';
-import { createRouter, createWebHashHistory } from 'vue-router';
+import { createMemoryHistory, createRouter, createWebHashHistory } from 'vue-router';
+import { flushPromises, mount } from '@vue/test-utils';
 
 import { db } from '../src/db';
 import { genId } from '../src/utils/id';
 import { useEquipoStore } from '../src/stores/useEquipoStore';
+import EquipoView from '../src/views/EquipoView.vue';
+import AppIcon from '../src/components/AppIcon.vue';
 import { rutaPermitidaEnModoEmpleado } from '../src/services/modoEmpleado';
 import { correoDeUsuarioEmpleado, esCodigoInvitacion, parsearTextoInvitacion } from '../src/services/empleados';
 import { verificarPin } from '../src/services/pin';
@@ -149,6 +152,126 @@ describe('useEquipoStore: crear empleado', () => {
     const e = await equipo.crearEmpleado({ nombre: 'Ana', pin: '1234', usuario: 'ana', clave: 'secreta1' });
     const cambios = await db.cambios.where('tabla').equals('empleados').toArray();
     expect(cambios.some((c) => c.registroId === e.id)).toBe(true);
+  });
+});
+
+describe('useEquipoStore: credencial indefinida', () => {
+  it('crear con credencial indefinida guarda caducidad null en Dexie', async () => {
+    const equipo = useEquipoStore();
+    await equipo.cargarTodo();
+    const e = await equipo.crearEmpleado({
+      nombre: 'Ana',
+      pin: '1234',
+      usuario: 'ana',
+      clave: 'secreta1',
+      credencialIndefinida: true,
+    });
+    expect(e.caducidadCredencial).toBeNull();
+    expect((await db.empleados.get(e.id)).caducidadCredencial).toBeNull();
+    // Sin elegirla, la credencial sigue siendo a 7 días.
+    const fechado = await equipo.crearEmpleado({
+      nombre: 'Luis',
+      pin: '4321',
+      usuario: 'luis',
+      clave: 'secreta99',
+    });
+    expect(fechado.caducidadCredencial).toBeTruthy();
+  });
+
+  it('cambiar la validez pasa de 7 días a indefinida y al revés; de un revocado no se puede', async () => {
+    const equipo = useEquipoStore();
+    await equipo.cargarTodo();
+    const e = await equipo.crearEmpleado({ nombre: 'Ana', pin: '1234', usuario: 'ana', clave: 'secreta1' });
+    expect(e.caducidadCredencial).toBeTruthy();
+    const indefinido = await equipo.cambiarValidezCredencial(e.id, true);
+    expect(indefinido.id).toBe(e.id);
+    expect(indefinido.caducidadCredencial).toBeNull();
+    expect((await db.empleados.get(e.id)).caducidadCredencial).toBeNull();
+    const fechado = await equipo.cambiarValidezCredencial(e.id, false);
+    expect(fechado.caducidadCredencial).toBeTruthy();
+    await equipo.revocarEmpleado(e.id);
+    await expect(equipo.cambiarValidezCredencial(e.id, true)).rejects.toThrow(/revocado/);
+  });
+
+  it('cambiar el PIN conserva la indefinida en la fila nueva', async () => {
+    const equipo = useEquipoStore();
+    await equipo.cargarTodo();
+    const viejo = await equipo.crearEmpleado({
+      nombre: 'Ana',
+      pin: '1234',
+      usuario: 'ana',
+      clave: 'secreta1',
+      credencialIndefinida: true,
+    });
+    const nuevo = await equipo.cambiarPin(viejo.id, '9999');
+    expect(nuevo.caducidadCredencial).toBeNull();
+    expect(nuevo.usuario).toBe('ana');
+  });
+
+  it('cambiar la clave es la misma fila y conserva la indefinida', async () => {
+    const equipo = useEquipoStore();
+    await equipo.cargarTodo();
+    const e = await equipo.crearEmpleado({
+      nombre: 'Ana',
+      pin: '1234',
+      usuario: 'ana',
+      clave: 'secreta1',
+      credencialIndefinida: true,
+    });
+    const actualizado = await equipo.cambiarClave(e.id, 'nueva999');
+    expect(actualizado.id).toBe(e.id);
+    expect(actualizado.caducidadCredencial).toBeNull();
+    expect(await verificarPin('nueva999', actualizado.claveHash)).toBe(true);
+  });
+});
+
+describe('EquipoView: credencial indefinida', () => {
+  async function montar() {
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/equipo', name: 'equipo', component: EquipoView },
+        { path: '/tienda-ahora', name: 'tienda-ahora', component: { template: '<div>ahora</div>' } },
+      ],
+    });
+    await router.push('/equipo');
+    await router.isReady();
+    const wrapper = mount(EquipoView, {
+      global: {
+        components: { Icon: AppIcon },
+        plugins: [router],
+        stubs: { teleport: true },
+      },
+    });
+    await flushPromises();
+    return wrapper;
+  }
+
+  it('la tarjeta muestra «indefinida» sin fecha y la de 7 días muestra su fecha', async () => {
+    const equipo = useEquipoStore();
+    await equipo.cargarTodo();
+    await equipo.crearEmpleado({
+      nombre: 'Ana',
+      pin: '1234',
+      usuario: 'ana',
+      clave: 'secreta1',
+      credencialIndefinida: true,
+    });
+    await equipo.crearEmpleado({ nombre: 'Luis', pin: '4321', usuario: 'luis', clave: 'secreta99' });
+    const w = await montar();
+    await vi.waitFor(() => {
+      expect(w.text()).toContain('Credencial válida: indefinida');
+    });
+    expect(w.text()).toContain('Credencial válida hasta');
+    expect(w.text()).toContain('no caduca');
+    w.unmount();
+  });
+
+  it('el formulario ofrece elegir 7 días o indefinida', async () => {
+    const w = await montar();
+    expect(w.text()).toContain('7 días (se renueva sola)');
+    expect(w.text()).toContain('Indefinida (nunca caduca)');
+    w.unmount();
   });
 });
 

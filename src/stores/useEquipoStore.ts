@@ -48,6 +48,7 @@ import {
   asignarAccesoEmpleado,
   bloquearEmpleado as bloquearEmpleadoRegla,
   cambiarClaveEmpleado,
+  cambiarValidezCredencial as cambiarValidezCredencialRegla,
   caminoEmpleado,
   desbloquearEmpleado as desbloquearEmpleadoRegla,
   esSolicitudPendiente,
@@ -124,6 +125,12 @@ export interface DatosCrearEmpleado {
    * (nunca se guarda). El jefe se la dice al empleado en persona.
    */
   clave: string;
+  /**
+   * Validez de la credencial: `true` = INDEFINIDA (nunca caduca);
+   * `false`/ausente = 7 días desde la creación (se renueva sola en
+   * cada sync). La elige el jefe al crear al empleado.
+   */
+  credencialIndefinida?: boolean;
 }
 
 export const useEquipoStore = defineStore('equipo', () => {
@@ -219,7 +226,7 @@ export const useEquipoStore = defineStore('equipo', () => {
    * hasheada; el PIN es opcional en el alta) y genera su código de
    * invitación de 6 dígitos. El usuario tiene que ser único entre los
    * empleados. El empleado queda activo y su credencial caduca a los
-   * 7 días.
+   * 7 días, o es indefinida si se eligió así.
    */
   async function crearEmpleado(datos: DatosCrearEmpleado): Promise<Empleado> {
     const usuarioOk = validarUsuarioEmpleado(datos.usuario ?? '');
@@ -234,6 +241,7 @@ export const useEquipoStore = defineStore('equipo', () => {
       pin: datos.pin,
       usuario: datos.usuario,
       clave: datos.clave,
+      credencialIndefinida: datos.credencialIndefinida,
     });
     await P(db.empleados, empleado);
     const invitacion: InvitacionEmpleado = {
@@ -526,6 +534,24 @@ export const useEquipoStore = defineStore('equipo', () => {
   }
 
   /**
+   * Cambia la validez de la credencial de un empleado (la elige el jefe
+   * desde su fila en Equipo): indefinida (nunca caduca) o 7 días desde
+   * ahora. Misma fila, no revoca ni recrea: solo cambia la caducidad y
+   * la fila viaja por sync como cualquier cambio. Con indefinida, un
+   * empleado revocado/bloqueado puede seguir entrando sin internet
+   * hasta que su teléfono sincronice.
+   */
+  async function cambiarValidezCredencial(empleadoId: string, indefinida: boolean): Promise<Empleado> {
+    const empleado = empleadoPorId(empleadoId);
+    if (!empleado) throw new Error('Ese empleado no existe');
+    if (!empleado.activo) throw new Error('No se puede cambiar la validez de un empleado revocado: créalo de nuevo');
+    const actualizado = cambiarValidezCredencialRegla(empleado, indefinida);
+    await P(db.empleados, actualizado);
+    await cargarTodo();
+    return actualizado;
+  }
+
+  /**
    * Añade el acceso por usuario+contraseña a un empleado creado antes
    * de A5 (solo con PIN local). El usuario tiene que ser único entre
    * los empleados. Devuelve el empleado actualizado.
@@ -652,6 +678,7 @@ export const useEquipoStore = defineStore('equipo', () => {
     desbloquearEmpleado,
     cambiarPin,
     cambiarClave,
+    cambiarValidezCredencial,
     asignarAcceso,
     regenerarCodigoInvitacion,
     aprobarSolicitud,

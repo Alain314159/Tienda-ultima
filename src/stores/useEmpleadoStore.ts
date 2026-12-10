@@ -174,6 +174,8 @@ export const useEmpleadoStore = defineStore('empleado', () => {
    * con la credencial sana no se toca nada.
    */
   async function renovarCredencialSiToca(empleado: Empleado, ahora: Date = new Date()): Promise<Empleado> {
+    // Credencial INDEFINIDA (null): nunca se le pone fecha ni caduca.
+    if (!empleado.caducidadCredencial) return empleado;
     const ahoraMs = ahora.getTime();
     if (!credencialPorCaducar(empleado, ahoraMs) && !credencialCaducada(empleado, ahoraMs)) return empleado;
     const renovado = renovarCredencial(empleado, ahora);

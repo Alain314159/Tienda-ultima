@@ -32,6 +32,7 @@ import {
   msRestantesBloqueoEmpleado,
   sesionGuardada,
   sesionVigente,
+  textoDuracionSesionEmpleado,
   textoVinculo,
   vinculoCuentaDe,
 } from '../src/services/sesionEmpleado';
@@ -184,6 +185,21 @@ describe('acceso denegado por estado del empleado', () => {
     const rSinClave = await iniciarSesionLocal(sinClave, 'cualquiera', AHORA);
     expect(rSinClave.ok).toBe(false);
     if (!rSinClave.ok) expect(rSinClave.error).toBe('sin-clave');
+  });
+
+  it('con credencial indefinida entra sin internet pasados 7 días (nunca caduca)', async () => {
+    const indefinido = await empleadoConAcceso({ credencialIndefinida: true });
+    expect(indefinido.caducidadCredencial).toBeNull();
+    // 30 días después de creada: la sesión del día abre igual.
+    const treintaDiasDespues = new Date('2027-01-06T15:30:00.000Z').getTime();
+    const r = await iniciarSesionLocal(indefinido, 'secreta1', treintaDiasDespues);
+    expect(r.ok).toBe(true);
+  });
+
+  it('el texto de duración distingue la credencial indefinida de la de 7 días', () => {
+    expect(textoDuracionSesionEmpleado()).toMatch(/7 días/);
+    expect(textoDuracionSesionEmpleado(true)).toMatch(/no caduca/);
+    expect(textoDuracionSesionEmpleado(true)).toMatch(/dura el día/);
   });
 });
 

@@ -280,7 +280,8 @@ Aquí se gestiona quién puede vender en la tienda:
 ### Añadir empleado
 
 1. Escribe el **nombre**, un **usuario** (único en toda la nube, mín. 3 caracteres) y una **contraseña** (mín. 6 caracteres) para ese empleado.
-2. Pulsa **Crear empleado**. La app genera su **código de invitación de 6 dígitos** (y su QR).
+2. Elige la **validez de la credencial**: **7 días (se renueva sola)** o **Indefinida (nunca caduca)**.
+3. Pulsa **Crear empleado**. La app genera su **código de invitación de 6 dígitos** (y su QR).
 
 > El PIN **ya no se pide al crear al empleado** (desde la revisión final, 2026-12-08): el empleado nace sin PIN y entra con su usuario y su contraseña. El PIN sigue existiendo como dato heredado (para anular con PIN y para el modo empleado del dueño) y se puede poner después con **Cambiar PIN** en su fila, que revoca y vuelve a crear al empleado.
 
@@ -288,7 +289,7 @@ La contraseña se guarda solo como hash: nadie la puede ver, ni siquiera el jefe
 
 > **Jefe y empleado, cada uno en su teléfono:** dos pestañas del mismo navegador **no** sirven para probar jefe + empleado. Las pestañas comparten la sesión: al entrar como empleado en una y recargar la otra, la del jefe se convierte también en sesión de empleado. El empleado necesita otro navegador o, mejor, su propio teléfono. Si la app detecta otra pestaña abierta, avisa arriba con «App abierta en otra pestaña».
 
-La credencial del empleado **caduca a los 7 días** y se renueva sola al entrar y tras cada sincronización; un teléfono que no vuelve a sincronizar deja de poder entrar cuando caduca. La lista avisa con «Credencial por caducar» cuando queda 1 día o menos.
+La credencial del empleado **caduca a los 7 días** y se renueva sola al entrar y tras cada sincronización; un teléfono que no vuelve a sincronizar deja de poder entrar cuando caduca. La lista avisa con «Credencial por caducar» cuando queda 1 día o menos. Al crear al empleado puedes elegir **Indefinida (nunca caduca)**: con ella, un empleado revocado o bloqueado puede seguir entrando sin internet hasta que su teléfono sincronice; con 7 días, el teléfono deja de funcionar sin internet a los 7 días como máximo aunque no sincronice. La validez se puede cambiar después desde su fila («Poner credencial indefinida» / «Poner credencial de 7 días») y se conserva al cambiar el PIN o la contraseña.
 
 Si el empleado se creó antes, solo con PIN local (sin usuario ni contraseña), su fila tiene **Dar acceso**: escribe ahí su usuario y su contraseña nuevos.
 

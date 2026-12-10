@@ -84,14 +84,17 @@ export function finDelDiaMs(ahoraMs: number = Date.now()): number {
  * - LA SESIÓN dura EL DÍA: hasta la medianoche local; al día siguiente
  *   hay que volver a entrar.
  * - LA CREDENCIAL (el permiso para entrar sin internet) vale 7 DÍAS
- *   y se renueva sola al entrar y tras cada sincronización.
+ *   y se renueva sola al entrar y tras cada sincronización; con
+ *   credencial INDEFINIDA no caduca nunca (`indefinida: true`).
  * Lo usan «Nube y cuenta» y Equipo con el mismo texto, para no volver
  * a divergir.
  */
-export function textoDuracionSesionEmpleado(): string {
+export function textoDuracionSesionEmpleado(indefinida = false): string {
   return (
     'La sesión del empleado dura el día (hasta medianoche: al día siguiente hay que volver a entrar). ' +
-    'La credencial para entrar sin internet vale 7 días y se renueva sola al entrar y tras cada sincronización.'
+    (indefinida
+      ? 'La credencial para entrar sin internet no caduca.'
+      : 'La credencial para entrar sin internet vale 7 días y se renueva sola al entrar y tras cada sincronización.')
   );
 }
 

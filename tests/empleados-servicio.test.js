@@ -21,6 +21,7 @@ import {
   aprobarSolicitud,
   asignarAccesoEmpleado,
   cambiarClaveEmpleado,
+  cambiarValidezCredencial,
   caminoEmpleado,
   correoDeUsuarioEmpleado,
   credencialPorCaducar,
@@ -49,7 +50,7 @@ import {
   validarPinEmpleado,
   validarUsuarioEmpleado,
 } from '../src/services/empleados';
-import { credencialCaducada, esEmpleadoActivo } from '../src/types/empleado';
+import { credencialCaducada, credencialIndefinida, esEmpleadoActivo } from '../src/types/empleado';
 import { verificarPin } from '../src/services/pin';
 
 const AHORA = new Date('2026-12-07T12:00:00.000Z');
@@ -137,6 +138,20 @@ describe('crear empleado', () => {
     expect(usuarioDeCorreoEmpleado('ana@correo.com')).toBeNull();
   });
 
+  it('con credencial indefinida nace con caducidad null y nunca caduca', async () => {
+    const e = await prepararEmpleadoNuevo(
+      { nombre: 'Ana', pin: '1234', usuario: 'ana', clave: 'secreta1', credencialIndefinida: true },
+      AHORA
+    );
+    expect(e.caducidadCredencial).toBeNull();
+    expect(credencialIndefinida(e)).toBe(true);
+    // Ni 30 días después caduca ni deja de vender.
+    const muchoDespues = new Date('2027-01-06T12:00:00.000Z').getTime();
+    expect(credencialCaducada(e, muchoDespues)).toBe(false);
+    expect(esEmpleadoActivo(e, muchoDespues)).toBe(true);
+    expect(credencialPorCaducar(e, muchoDespues)).toBe(false);
+  });
+
   it('usuario sin contraseña (o al revés) no vale; sin los dos queda solo local', async () => {
     await expect(prepararEmpleadoNuevo({ nombre: 'Ana', pin: '1234', usuario: 'ana' }, AHORA)).rejects.toThrow();
     await expect(prepararEmpleadoNuevo({ nombre: 'Ana', pin: '1234', clave: 'secreta1' }, AHORA)).rejects.toThrow();
@@ -176,6 +191,21 @@ describe('cambiar PIN conserva el acceso; cambiar clave y dar acceso', () => {
     expect(nuevo.claveHash).toBe(viejo.claveHash);
     expect(await verificarPin('secreta1', nuevo.claveHash)).toBe(true);
     expect(correoDeUsuarioEmpleado(nuevo.usuario)).toBe('ana@empleados.tienda');
+  });
+
+  it('cambiar el PIN conserva la validez: indefinida sigue indefinida, con fecha sigue a 7 días', async () => {
+    const viejoIndefinido = await prepararEmpleadoNuevo(
+      { nombre: 'Ana', pin: '1234', usuario: 'ana', clave: 'secreta1', credencialIndefinida: true },
+      AHORA
+    );
+    const { nuevo: nuevoIndefinido } = await prepararCambioPin(viejoIndefinido, '9999', AHORA);
+    expect(nuevoIndefinido.caducidadCredencial).toBeNull();
+    const viejoFechado = await prepararEmpleadoNuevo(
+      { nombre: 'Luis', pin: '1234', usuario: 'luis', clave: 'secreta1' },
+      AHORA
+    );
+    const { nuevo: nuevoFechado } = await prepararCambioPin(viejoFechado, '9999', AHORA);
+    expect(nuevoFechado.caducidadCredencial).toBe('2026-12-14T12:00:00.000Z');
   });
 
   it('cambiar la clave es la misma fila con otro hash', async () => {
@@ -246,6 +276,21 @@ describe('caducidad de la credencial (7 días)', () => {
     const e = empleadoBase({ caducidadCredencial: '2026-12-07T11:00:00.000Z' });
     expect(renovarCredencial(e, AHORA).caducidadCredencial).toBe('2026-12-14T12:00:00.000Z');
     expect(nuevaCaducidad(AHORA)).toBe('2026-12-14T12:00:00.000Z');
+  });
+
+  it('renovar NO le pone fecha a una credencial indefinida (sigue null)', () => {
+    const e = empleadoBase({ caducidadCredencial: null });
+    const renovado = renovarCredencial(e, new Date('2027-01-06T12:00:00.000Z'));
+    expect(renovado.caducidadCredencial).toBeNull();
+    expect(renovado).toBe(e);
+  });
+
+  it('cambiar la validez: con fecha pasa a indefinida y al revés pone 7 días desde ahora', () => {
+    const conFecha = empleadoBase();
+    expect(cambiarValidezCredencial(conFecha, true, AHORA).caducidadCredencial).toBeNull();
+    const indefinida = empleadoBase({ caducidadCredencial: null });
+    expect(cambiarValidezCredencial(indefinida, false, AHORA).caducidadCredencial).toBe('2026-12-14T12:00:00.000Z');
+    expect(cambiarValidezCredencial(indefinida, true, AHORA).caducidadCredencial).toBeNull();
   });
 
   it('avisa cuando queda ≤ 1 día, pero no si ya caducó o está revocado', () => {

@@ -349,15 +349,24 @@ export interface DatosEmpleadoNuevo {
   usuario?: string;
   /** Contraseña en claro: solo vive en memoria, se hashea y se olvida. */
   clave?: string;
+  /**
+   * Validez de la credencial: `true` = INDEFINIDA (nunca caduca,
+   * `caducidadCredencial: null`); `false`/ausente = 7 días desde ahora
+   * (se renueva sola en cada sync). La elige el jefe al crear al
+   * empleado.
+   */
+  credencialIndefinida?: boolean;
 }
 
 /**
  * Prepara un empleado nuevo listo para guardar: valida nombre (+ PIN si
  * se da), hashea el PIN con PBKDF2 (nunca se persiste en claro) y pone la
- * caducidad de la credencial a 7 días desde ahora. Si trae usuario, la
- * contraseña es obligatoria: se valida y se hashea igual (nunca en
- * claro). El usuario es globalmente único (ver `correoDeUsuarioEmpleado`):
- * la cuenta de Auth la crea el jefe después (o al crear, desde Equipo).
+ * caducidad de la credencial a 7 días desde ahora, o INDEFINIDA
+ * (`caducidadCredencial: null`, nunca caduca) si se eligió así. Si trae
+ * usuario, la contraseña es obligatoria: se valida y se hashea igual
+ * (nunca en claro). El usuario es globalmente único (ver
+ * `correoDeUsuarioEmpleado`): la cuenta de Auth la crea el jefe después
+ * (o al crear, desde Equipo).
  */
 export async function prepararEmpleadoNuevo(datos: DatosEmpleadoNuevo, ahora: Date = new Date()): Promise<Empleado> {
   const nombreOk = validarNombreEmpleado(datos.nombre);
@@ -385,7 +394,7 @@ export async function prepararEmpleadoNuevo(datos: DatosEmpleadoNuevo, ahora: Da
     pinHash,
     activo: true,
     fechaRevocacion: null,
-    caducidadCredencial: caducidadCredencialDesde(ahora, CADUCIDAD_CREDENCIAL_DIAS),
+    caducidadCredencial: datos.credencialIndefinida ? null : caducidadCredencialDesde(ahora, CADUCIDAD_CREDENCIAL_DIAS),
   };
   if (usuario) {
     empleado.usuario = usuario;
@@ -430,11 +439,12 @@ export function desbloquearEmpleado(empleado: Empleado): Empleado {
  * Cambiar el PIN de un empleado es revocarlo y volverlo a crear (diseño
  * §2.1): el PIN viejo deja de funcionar en la siguiente sincronización.
  * Devuelve las dos filas para guardarlas en UNA transacción: la vieja
- * revocada y la nueva (mismo nombre, PIN nuevo, credencial nueva de 7 días).
- * El acceso por usuario+contraseña SE CONSERVA en la fila nueva (mismo
- * usuario, mismo hash de clave): cambiar el PIN no cambia la cuenta de
- * Auth ni el correo derivado (el correo solo depende del usuario).
- * El `cuentaId` viejo, si lo trae, se conserva tal cual (registro viejo).
+ * revocada y la nueva (mismo nombre, PIN nuevo, credencial nueva de 7 días
+ * o indefinida si la tenía así). El acceso por usuario+contraseña SE
+ * CONSERVA en la fila nueva (mismo usuario, mismo hash de clave):
+ * cambiar el PIN no cambia la cuenta de Auth ni el correo derivado (el
+ * correo solo depende del usuario). El `cuentaId` viejo, si lo trae, se
+ * conserva tal cual (registro viejo).
  */
 export async function prepararCambioPin(
   empleado: Empleado,
@@ -445,7 +455,12 @@ export async function prepararCambioPin(
   if (!pinOk.ok) throw new Error(pinOk.error);
   if (!empleado.activo) throw new Error('No se puede cambiar el PIN de un empleado revocado: créalo de nuevo');
   const revocado = revocarEmpleado(empleado, ahora);
-  const nuevo = await prepararEmpleadoNuevo({ nombre: empleado.nombre, pin: pinNuevo }, ahora);
+  // La validez de la credencial se conserva: indefinida sigue
+  // indefinida (null), con fecha sigue con 7 días desde ahora.
+  const nuevo = await prepararEmpleadoNuevo(
+    { nombre: empleado.nombre, pin: pinNuevo, credencialIndefinida: !empleado.caducidadCredencial },
+    ahora
+  );
   if (empleado.usuario) {
     nuevo.usuario = empleado.usuario;
     nuevo.claveHash = empleado.claveHash ?? null;
@@ -497,10 +512,25 @@ export async function asignarAccesoEmpleado(empleado: Empleado, usuario: string,
 /**
  * Renueva la credencial de un empleado: 7 días más desde ahora. Lo llama
  * la sincronización en cada sync (el jefe no lo toca a mano); aquí está
- * la regla pura para probarla.
+ * la regla pura para probarla. Una credencial INDEFINIDA (`null`) no se
+ * toca nunca: no se le pone fecha ni caduca.
  */
 export function renovarCredencial(empleado: Empleado, ahora: Date = new Date()): Empleado {
+  if (!empleado.caducidadCredencial) return empleado;
   return { ...empleado, caducidadCredencial: caducidadCredencialDesde(ahora, CADUCIDAD_CREDENCIAL_DIAS) };
+}
+
+/**
+ * Cambia la validez de la credencial de un empleado (la elige el jefe
+ * desde su fila en Equipo): `indefinida: true` la deja sin caducidad
+ * (`null`, nunca caduca); `false` le pone 7 días desde ahora. Misma
+ * fila, no revoca ni recrea: solo cambia la caducidad.
+ */
+export function cambiarValidezCredencial(empleado: Empleado, indefinida: boolean, ahora: Date = new Date()): Empleado {
+  return {
+    ...empleado,
+    caducidadCredencial: indefinida ? null : caducidadCredencialDesde(ahora, CADUCIDAD_CREDENCIAL_DIAS),
+  };
 }
 
 /** ¿Le queda poco a la credencial (≤ 1 día)? Aviso en Equipo antes de que caduque. */

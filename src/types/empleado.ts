@@ -41,8 +41,13 @@
  *   empleado es revocarlo y volverlo a crear (diseño §2.1).
  * - La credencial del empleado caduca a los 7 días y se renueva sola en
  *   cada sincronización; un teléfono que no vuelve a sincronizar deja de
- *   poder vender al caducar (diseño §2.1). Las fechas nuevas de este
- *   lote usan `date-fns` (veredicto de librerías 2026-12-06): la
+ *   poder vender al caducar (diseño §2.1). El jefe puede elegir
+ *   credencial INDEFINIDA al crear al empleado (o después, desde su
+ *   fila): `caducidadCredencial: null` = nunca caduca. Con indefinida,
+ *   un empleado revocado/bloqueado puede seguir entrando sin internet
+ *   hasta que su teléfono sincronice; con 7 días el teléfono deja de
+ *   funcionar offline a los 7 días como máximo aunque no sincronice.
+ *   Las fechas nuevas de este lote usan `date-fns` (veredicto de
  *   caducidad se calcula con `addDays` (`caducidadCredencialDesde`) y
  *   se comprueba con `parseISO`/`isAfter`. Nunca Moment.js.
  */
@@ -104,7 +109,10 @@ export interface Empleado {
   /**
    * Fecha ISO hasta la que vale la credencial del empleado (7 días desde
    * la última sincronización; se renueva en cada sync). Ausente/null =
-   * sin caducidad registrada (empleado creado antes de este campo).
+   * credencial INDEFINIDA: nunca caduca (elección del jefe al crear al
+   * empleado o después, desde su fila). Los empleados creados antes de
+   * este campo también la traen en null y ya se trataban igual (nunca
+   * caducan, ver `credencialCaducada`).
    */
   caducidadCredencial?: string | null;
   /**
@@ -205,12 +213,18 @@ export function caducidadCredencialDesde(
 
 /**
  * ¿La credencial del empleado está caducada? Sin `caducidadCredencial`
- * no hay caducidad que comprobar (empleado viejo): no caduca.
+ * no hay caducidad que comprobar (empleado viejo o credencial
+ * indefinida): no caduca.
  */
 export function credencialCaducada(empleado: Empleado, ahoraMs: number = Date.now()): boolean {
   if (!empleado.caducidadCredencial) return false;
   const hasta = parseISO(empleado.caducidadCredencial);
   return Number.isFinite(hasta.getTime()) && isAfter(new Date(ahoraMs), hasta);
+}
+
+/** ¿La credencial del empleado es indefinida (nunca caduca)? `null` = indefinida. */
+export function credencialIndefinida(empleado: Empleado): boolean {
+  return !empleado.caducidadCredencial;
 }
 
 /**

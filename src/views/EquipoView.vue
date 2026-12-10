@@ -39,6 +39,15 @@
           placeholder="Contraseña del empleado"
           autocomplete="new-password"
         />
+        <span class="lbl" id="eq-validez-lbl">Validez de la credencial</span>
+        <div class="radio-row" role="radiogroup" aria-labelledby="eq-validez-lbl">
+          <label class="radio-opt">
+            <input type="radio" v-model="form.validez" value="7dias" /> 7 días (se renueva sola)
+          </label>
+          <label class="radio-opt">
+            <input type="radio" v-model="form.validez" value="indefinida" /> Indefinida (nunca caduca)
+          </label>
+        </div>
       </div>
       <p v-if="errorForm" class="error-msg" role="alert">{{ errorForm }}</p>
       <p class="muted" style="font-size: 0.72rem">
@@ -53,7 +62,9 @@
     </div>
 
     <!-- Empleados activos -->
-    <!-- Lote A8: ventas en conflicto (solo el jefe llega aquí). -->
+    <!-- Lote A8: ventas en conflicto (solo el jefe llega aquí). El bloque
+         vive arriba de «La tienda ahora mismo»: «Revisar» lleva ahí y
+         hace scroll hasta él. -->
     <div v-if="ventas.ventasEnConflicto.length > 0" class="card">
       <div class="set-row">
         <span class="lbl">
@@ -61,7 +72,7 @@
           Ventas en conflicto ({{ ventas.ventasEnConflicto.length }})
           <span class="muted">· ventas sin stock o fuera de período por resolver</span>
         </span>
-        <button class="btn pri btn-inline" @click="ir(router, 'ventas-conflicto')">Revisar</button>
+        <button class="btn pri btn-inline" @click="ir(router, 'tienda-ahora', 'conflictos')">Revisar</button>
       </div>
     </div>
     <div class="card">
@@ -82,6 +93,9 @@
           <div v-if="e.caducidadCredencial" class="muted" style="font-size: 0.78rem">
             Credencial válida hasta {{ fechaCorta(e.caducidadCredencial) }} · {{ textoDuracionSesionEmpleado() }}
           </div>
+          <div v-else class="muted" style="font-size: 0.78rem">
+            Credencial válida: indefinida · {{ textoDuracionSesionEmpleado(true) }}
+          </div>
           <div v-if="e.bloqueado" class="muted" style="font-size: 0.78rem">
             Terminal bloqueado{{ e.bloqueadoEn ? ` el ${fechaCorta(e.bloqueadoEn)}` : '' }}: no puede vender ni cobrar
             abonos hasta que lo desbloquees.
@@ -93,6 +107,9 @@
           <button v-if="!e.bloqueado" class="btn warn btn-inline" @click="pedirBloquear(e)">Bloquear</button>
           <button v-else class="btn ok btn-inline" @click="pedirDesbloquear(e)">Desbloquear</button>
           <button class="btn ghost btn-inline" @click="empezarCambioPin(e.id)">Cambiar PIN (revoca y recrea)</button>
+          <button class="btn ghost btn-inline" @click="pedirCambiarValidez(e)">
+            {{ e.caducidadCredencial ? 'Poner credencial indefinida' : 'Poner credencial de 7 días' }}
+          </button>
           <button v-if="e.usuario" class="btn ghost btn-inline" @click="empezarCambioClave(e.id)">Cambiar clave</button>
           <button v-else class="btn ghost btn-inline" @click="empezarAsignarAcceso(e.id)">Dar acceso</button>
           <button
@@ -322,7 +339,7 @@ const ventas = useVentasStore();
 const nube = useNubeStore();
 const ui = useUIStore();
 
-const form = ref({ nombre: '', usuario: '', clave: '' });
+const form = ref({ nombre: '', usuario: '', clave: '', validez: '7dias' });
 const errorForm = ref('');
 const creando = ref(false);
 
@@ -387,8 +404,9 @@ async function crear() {
       nombre: form.value.nombre,
       usuario: form.value.usuario,
       clave,
+      credencialIndefinida: form.value.validez === 'indefinida',
     });
-    form.value = { nombre: '', usuario: '', clave: '' };
+    form.value = { nombre: '', usuario: '', clave: '', validez: '7dias' };
     // Login directo (rediseño 2026-12-07): con sesión de nube, la
     // cuenta del empleado se crea ya, para que entre directo en su
     // teléfono. Sin sesión de nube (o sin internet) el empleado queda
@@ -456,6 +474,34 @@ function pedirDesbloquear(empleado: Empleado) {
     onOk: async () => {
       await equipo.desbloquearEmpleado(empleado.id);
       toastMsg(`${empleado.nombre} desbloqueado`, TOAST.OK);
+    },
+  });
+}
+
+/**
+ * Cambia la validez de la credencial de un empleado (7 días ↔
+ * indefinida) desde su fila. Con indefinida, el empleado puede seguir
+ * entrando sin internet aunque se le revoque o bloquee, hasta que su
+ * teléfono sincronice; con 7 días, a los 7 días de su última
+ * sincronización deja de entrar offline aunque no vuelva a conectar.
+ */
+function pedirCambiarValidez(empleado: Empleado) {
+  const aIndefinida = Boolean(empleado.caducidadCredencial);
+  ui.confirmar({
+    titulo: aIndefinida
+      ? `Credencial indefinida para ${empleado.nombre}`
+      : `Credencial de 7 días para ${empleado.nombre}`,
+    msg: aIndefinida
+      ? 'Con credencial indefinida podrá seguir entrando sin internet aunque lo revoques o lo bloquees, hasta que su teléfono sincronice. ¿Ponerla indefinida?'
+      : 'Con credencial de 7 días dejará de poder entrar sin internet a los 7 días de su última sincronización, aunque no vuelva a conectar. ¿Ponerla de 7 días?',
+    onOk: async () => {
+      await equipo.cambiarValidezCredencial(empleado.id, aIndefinida);
+      toastMsg(
+        aIndefinida
+          ? `Credencial de ${empleado.nombre} puesta indefinida`
+          : `Credencial de ${empleado.nombre} puesta a 7 días`,
+        TOAST.OK
+      );
     },
   });
 }
@@ -683,6 +729,26 @@ function regenerarCodigo() {
 
 .form-grid input {
   width: 100%;
+}
+
+.radio-row {
+  display: flex;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding: 0.3rem 0;
+}
+
+.radio-opt {
+  display: flex;
+  gap: 0.35rem;
+  align-items: center;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.radio-opt input {
+  width: auto;
+  accent-color: var(--pri);
 }
 
 .empleado-row {
