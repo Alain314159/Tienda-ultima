@@ -380,7 +380,16 @@ export function clienteNubeDe(s: SupabaseClient, timeoutMs: number = TIMEOUT_NUB
     async tirar(desde, limite) {
       const { data, error } = await conTimeout(s.rpc('sync_tirar', { desde, limite }), timeoutMs, 'nube: tirar');
       if (error) throw error;
-      return (data ?? []) as FilaNube[];
+      // La nube devuelve cada fila de `sync_registros` con el id en
+      // `registro_id` (migración 0001: `sync_tirar` es `select * from
+      // sync_registros`); el cliente espera `id` (`FilaRemota`, y
+      // `esValida` descarta la fila sin él). Sin este mapeo la bajada
+      // ignoraba TODAS las filas en silencio y ningún segundo
+      // dispositivo podía descargar nada. Se conserva el resto de
+      // campos, incluido `version` (cursor de bajada). Si la fila ya
+      // trae `id`, se respeta.
+      const filas = Array.isArray(data) ? (data as Array<Record<string, unknown>>) : [];
+      return filas.map((f) => ({ ...f, id: f.registro_id ?? f.id })) as FilaNube[];
     },
   };
 }
