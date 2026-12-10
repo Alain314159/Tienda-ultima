@@ -184,8 +184,10 @@ describe('resumenTiendaAhora', () => {
     );
     const alerta = r.alertas.find((a) => a.tipo === 'conflicto');
     expect(alerta.titulo).toBe('2 ventas en conflicto');
-    // Lote A8: la alerta lleva a la vista de conflictos, no a Ventas.
-    expect(alerta.destino).toBe('ventas-conflicto');
+    // 2026-12-10: la alerta lleva a «La tienda ahora mismo», donde vive
+    // el bloque de conflictos, y hace scroll hasta él (refId).
+    expect(alerta.destino).toBe('tienda-ahora');
+    expect(alerta.refId).toBe('conflictos');
     expect(alerta.detalle).toContain('Ana');
     expect(alerta.detalle).toContain('sin stock');
   });

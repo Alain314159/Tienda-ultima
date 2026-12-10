@@ -7,8 +7,8 @@
       <DialogContent class="sheet no-print">
         <DialogTitle class="sr-only">Más opciones</DialogTitle>
         <DialogDescription class="sr-only">
-          Fiados, clientes, equipo, caja, resúmenes, turnos y empleados, la tienda ahora mismo, ventas en conflicto,
-          compartir por WiFi, nube y cuenta y ajustes.
+          Fiados, clientes, equipo, caja, resúmenes, turnos y empleados, la tienda ahora mismo, compartir por WiFi, nube
+          y cuenta y ajustes.
         </DialogDescription>
         <div class="handle"></div>
 
@@ -26,18 +26,12 @@
           <button class="sheet-btn" :class="{ activo: sec === 'equipo' }" @click="$emit('ir', 'equipo')">
             <icon name="user-cog" :size="22"></icon>Equipo
           </button>
-          <!-- R8: «La tienda ahora mismo» y «Ventas en conflicto» fuera
-               del menú Más no se encontraban: ahora tienen entrada visible
-               (con indicador cuando hay conflictos). -->
+          <!-- R8: «La tienda ahora mismo» fuera del menú Más no se
+               encontraba: ahora tiene entrada visible (con indicador
+               cuando hay conflictos). 2026-12-10: «Ventas en conflicto»
+               se unió a esta sección: el botón lleva el indicador. -->
           <button class="sheet-btn" :class="{ activo: sec === 'tienda-ahora' }" @click="$emit('ir', 'tienda-ahora')">
             <icon name="activity" :size="22"></icon>La tienda ahora mismo
-          </button>
-          <button
-            class="sheet-btn"
-            :class="{ activo: sec === 'ventas-conflicto' }"
-            @click="$emit('ir', 'ventas-conflicto')"
-          >
-            <icon name="alert" :size="22"></icon>Ventas en conflicto
             <span v-if="conflictos > 0" class="badge out">{{ conflictos }}</span>
           </button>
         </div>
@@ -87,7 +81,8 @@ defineOptions({ name: 'SheetMas' });
 defineProps({
   abierto: { type: Boolean, default: false },
   sec: { type: String, required: true },
-  /** R8: ventas en conflicto pendientes (para el indicador del sheet). */
+  /** 2026-12-10: ventas en conflicto pendientes (para el indicador del
+   *  botón «La tienda ahora mismo», donde vive el bloque). */
   conflictos: { type: Number, default: 0 },
 });
 

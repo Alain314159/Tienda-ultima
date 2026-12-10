@@ -123,7 +123,14 @@ describe('Sheet Más cierra al abrir Nube y WiFi', () => {
     expect(mas).toBeTruthy();
     mas.click();
     await nextTick();
-    await new Promise((r) => setTimeout(r, 50));
+    // El sheet puede tardar un instante en montarse (Dialog reka-ui);
+    // se espera a que esté en el DOM en vez de exigirlo a los 50 ms
+    // (bajo carga, la espera fija fallaba de forma intermitente).
+    const fin = Date.now() + 2000;
+    while (!contenedor.querySelector('.sheet') && Date.now() < fin) {
+      await new Promise((r) => setTimeout(r, 50));
+      await nextTick();
+    }
     expect(contenedor.querySelector('.sheet')).toBeTruthy();
   }
 

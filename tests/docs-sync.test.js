@@ -62,7 +62,9 @@ describe('docs ↔ código', () => {
       '/clientes/:id': 'ClientesView.vue',
       '/equipo': 'EquipoView.vue',
       '/tienda-ahora': 'TiendaAhoraView.vue',
-      '/ventas-conflicto': 'VentasConflictoView.vue',
+      // 2026-12-10: «Ventas en conflicto» se unió a «La tienda ahora
+      // mismo»: /ventas-conflicto es una redirección (sigue en `rutas`
+      // arriba), sin vista propia.
     };
     for (const [ruta, vista] of Object.entries(vistas)) {
       expect(existsSync(join(RAIZ, 'src/views', vista)), `falta la vista de ${ruta}`).toBe(true);

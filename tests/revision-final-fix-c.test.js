@@ -1,6 +1,7 @@
 /**
  * Tests del lote FIX-C de la revisión final (UI/Accesibilidad/Textos):
- * - R3 E1/E2: filas de Clientes y tarjeta/chips de Dashboard por teclado.
+ * - R3 E1/E2: filas de Clientes por teclado (la tarjeta de Dashboard se
+ *   quitó 2026-12-10, orden de Alain).
  * - R3 E3: interruptores de Turnos con aria-label (fuente).
  * - R3 E4: banner de actualización dentro de .cabecera-fija (fuente).
  * - R3 P1: escáner migrado a reka-ui (ver escaner-codigo.test.js).
@@ -58,7 +59,6 @@ import GlobalSearch from '../src/components/GlobalSearch.vue';
 import BottomNav from '../src/components/BottomNav.vue';
 import SheetMas from '../src/components/SheetMas.vue';
 import ClientesView from '../src/views/ClientesView.vue';
-import DashboardView from '../src/views/DashboardView.vue';
 import CajaView from '../src/views/CajaView.vue';
 import ComprasView from '../src/views/ComprasView.vue';
 
@@ -289,8 +289,8 @@ describe('R3 P4/M4: BottomNav «Más» y sheet Más', () => {
     });
   }
 
-  it('«Más» tiene aria-expanded/aria-haspopup y se marca activo en Clientes y Equipo', async () => {
-    for (const sec of ['clientes', 'equipo']) {
+  it('«Más» tiene aria-expanded/aria-haspopup y se marca activo en Clientes, Equipo y La tienda ahora mismo', async () => {
+    for (const sec of ['clientes', 'equipo', 'tienda-ahora']) {
       const w = montarBottomNav(sec);
       const mas = w.findAll('button').find((b) => b.text().includes('Más'));
       expect(mas.exists()).toBe(true);
@@ -307,7 +307,7 @@ describe('R3 P4/M4: BottomNav «Más» y sheet Más', () => {
 
   it('SheetMas: iconos diferenciados y entradas nuevas con indicador', async () => {
     const w = mount(SheetMas, {
-      props: { abierto: true, sec: 'ventas-conflicto', conflictos: 2 },
+      props: { abierto: true, sec: 'tienda-ahora', conflictos: 2 },
       global: { components: { Icon: AppIcon }, stubs: { teleport: true } },
     });
     await flushPromises();
@@ -319,8 +319,13 @@ describe('R3 P4/M4: BottomNav «Más» y sheet Más', () => {
     expect(iconos).toContain('activity');
     expect(iconos).not.toContain('refresh');
     expect(w.text()).toContain('La tienda ahora mismo');
-    expect(w.text()).toContain('Ventas en conflicto');
+    // 2026-12-10: «Ventas en conflicto» se unió a «La tienda ahora
+    // mismo»: ya no hay botón propio; el indicador vive en ese botón.
+    expect(w.text()).not.toContain('Ventas en conflicto');
     expect(w.find('.badge.out').text()).toBe('2');
+    const botonTienda = w.findAll('button').find((b) => b.text().includes('La tienda ahora mismo'));
+    expect(botonTienda.find('.badge.out').text()).toBe('2');
+    expect(botonTienda.classes()).toContain('activo');
     w.unmount();
   });
 });
@@ -464,40 +469,6 @@ describe('R3 E1/E13: ClientesView por teclado y prop id', () => {
       expect(w.text()).toContain('Volver a clientes');
     });
     expect(w.text()).toContain('Límite de crédito (opcional)');
-    w.unmount();
-  });
-});
-
-// ================= R3 E2: DashboardView por teclado =================
-describe('R3 E2: DashboardView por teclado', () => {
-  it('la tarjeta «La tienda ahora mismo» es botón por teclado y navega con Enter', async () => {
-    const router = createRouter({
-      history: createMemoryHistory(),
-      routes: [
-        { path: '/', name: 'dashboard', component: DashboardView },
-        { path: '/tienda-ahora', name: 'tienda-ahora', component: { template: '<div>ahora</div>' } },
-        { path: '/ventas', name: 'ventas', component: { template: '<div>ventas</div>' } },
-        { path: '/compras', name: 'compras', component: { template: '<div>compras</div>' } },
-        { path: '/inventario', name: 'inventario', component: { template: '<div>inv</div>' } },
-        { path: '/caja', name: 'caja', component: { template: '<div>caja</div>' } },
-        { path: '/fiados', name: 'fiados', component: { template: '<div>fiados</div>' } },
-      ],
-    });
-    await router.push('/');
-    await router.isReady();
-    const w = mount(DashboardView, {
-      global: { components: { Icon: AppIcon }, plugins: [router], stubs: { teleport: true } },
-    });
-    await flushPromises();
-    await esperar(100);
-    await flushPromises();
-    const tarjeta = w.find('[aria-label="La tienda ahora mismo: ventas del día por empleado, en vivo"]');
-    expect(tarjeta.exists()).toBe(true);
-    expect(tarjeta.attributes('role')).toBe('button');
-    expect(tarjeta.attributes('tabindex')).toBe('0');
-    await tarjeta.trigger('keydown', { key: 'Enter' });
-    await flushPromises();
-    expect(router.currentRoute.value.name).toBe('tienda-ahora');
     w.unmount();
   });
 });

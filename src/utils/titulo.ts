@@ -21,7 +21,6 @@ const TITULOS: Record<string, string> = {
   resumenes: 'Resúmenes',
   equipo: 'Equipo',
   'tienda-ahora': 'La tienda ahora mismo',
-  'ventas-conflicto': 'Ventas en conflicto',
 };
 
 /** Título del documento para una ruta: «Sección · Tienda Pro». */

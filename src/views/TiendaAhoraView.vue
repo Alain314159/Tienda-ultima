@@ -2,6 +2,11 @@
   <section v-if="sec === 'tienda-ahora'" class="fade-up">
     <h1 class="view-title">La tienda ahora mismo</h1>
 
+    <!-- 2026-12-10: «Ventas en conflicto» (Lote A8) unida a esta
+         sección: el bloque de arriba resuelve las ventas en conflicto
+         sin salir de «La tienda ahora mismo». -->
+    <BloqueConflictos />
+
     <!-- W5 (2026-12-09): sin nube no hay tiempo real ni presencia que
          mostrar: las ventas de otros teléfonos no llegan a este. En
          local, las cifras de abajo son solo de ESTE teléfono. -->
@@ -96,7 +101,7 @@
             <span class="muted">{{ a.detalle }}</span>
             <span v-if="a.ultimoContacto" class="muted"> · {{ formatearUltimoContacto(a.ultimoContacto) }}</span>
           </span>
-          <button class="btn ghost btn-inline" @click="ir(router, a.destino)">Ver</button>
+          <button class="btn ghost btn-inline" @click="ir(router, a.destino, a.refId)">Ver</button>
         </div>
       </div>
     </template>
@@ -124,6 +129,7 @@ import { useFiadosStore } from '../stores/useFiadosStore';
 import { useRedTiendaStore, type CaminoTienda } from '../stores/useRedTiendaStore';
 import { useNubeStore } from '../stores/useNubeStore';
 import { resumenTiendaAhora } from '../services/tiendaAhora';
+import BloqueConflictos from '../components/BloqueConflictos.vue';
 import { formatearUltimoContacto } from '../services/empleados';
 import { fmt } from '../utils/formato';
 import { plural } from '../utils/texto';

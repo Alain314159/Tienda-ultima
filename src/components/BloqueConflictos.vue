@@ -1,18 +1,21 @@
 <template>
-  <section v-if="sec === 'ventas-conflicto'" class="fade-up">
-    <h1 class="view-title">Ventas en conflicto</h1>
+  <!-- 2026-12-10: «Ventas en conflicto» (Lote A8) unida a «La tienda
+       ahora mismo»: el bloque vive arriba de TiendaAhoraView y resuelve
+       las ventas en conflicto sin salir de esa sección. -->
+  <div id="ref-conflictos">
+    <p v-if="cargando" class="muted">Revisando conflictos…</p>
+    <p v-else-if="ventasStore.ventasEnConflicto.length === 0" class="muted">Sin ventas en conflicto.</p>
 
-    <div class="card">
+    <div v-else class="card card-alerta">
+      <h2 class="card-title">
+        <icon name="alert" :size="18"></icon>
+        Ventas en conflicto ({{ ventasStore.ventasEnConflicto.length }})
+      </h2>
       <div class="info-box" style="margin-bottom: 0.6rem">
-        Solo el jefe ve esta pantalla. Cuando dos teléfonos venden la última unidad, la segunda venta no se borra: queda
+        Solo el jefe ve este bloque. Cuando dos teléfonos venden la última unidad, la segunda venta no se borra: queda
         aquí para que la confirmes como fiado o encargo, o la anules y devuelvas el dinero. Las ventas que llegaron
         cuando su período ya estaba cerrado también caen aquí: se cuentan en el período actual al cerrarlo.
       </div>
-
-      <p v-if="cargando" class="muted">Revisando conflictos…</p>
-      <p v-else-if="ventasStore.ventasEnConflicto.length === 0" class="muted">
-        No hay ventas en conflicto. Todo en orden.
-      </p>
 
       <div v-for="v in ventasStore.ventasEnConflicto" :key="v.id" class="conflicto">
         <div class="conflicto-head">
@@ -37,7 +40,7 @@
         </div>
       </div>
     </div>
-  </section>
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -54,7 +57,6 @@ import { mensajeErrorClaro } from '../utils/errorClaro';
 import { itemsVenta, vendedorDeVenta } from '../types';
 import type { Venta } from '../types';
 
-const sec = 'ventas-conflicto';
 const ventasStore = useVentasStore();
 const equipo = useEquipoStore();
 const ui = useUIStore();
@@ -67,7 +69,7 @@ onMounted(async () => {
     await resolverConflictosStock(db);
     await ventasStore.cargarVentas();
   } catch (e) {
-    console.warn('ventas-conflicto: no se pudo revisar', e);
+    console.warn('bloque-conflictos: no se pudo revisar', e);
   } finally {
     cargando.value = false;
   }
@@ -174,6 +176,12 @@ function anular(v: Venta) {
 </script>
 
 <style scoped>
+/* Bloque destacado: borde rojo para que salte a la vista cuando hay
+   conflictos pendientes (es lo primero que tiene que ver el jefe). */
+.card.card-alerta {
+  border-color: var(--bad);
+}
+
 .conflicto {
   border: 1px solid var(--brd);
   border-radius: 0.6rem;

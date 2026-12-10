@@ -59,7 +59,9 @@ export interface AlertaAhora {
   titulo: string;
   detalle: string;
   /** A dónde lleva la alerta al tocarla. */
-  destino: 'inventario' | 'equipo' | 'ventas' | 'ventas-conflicto';
+  destino: 'inventario' | 'equipo' | 'ventas' | 'tienda-ahora';
+  /** Solo 'conflicto': id del bloque al que hacer scroll (`ref-conflictos`). */
+  refId?: string;
   /** Solo 'sin-sincronizar': último contacto ISO (la vista lo formatea). */
   ultimoContacto?: string;
   /** Solo 'sin-sincronizar': empleado al que se refiere. */
@@ -203,7 +205,10 @@ export function resumenTiendaAhora(entrada: EntradaTiendaAhora): ResumenTiendaAh
       tipo: 'conflicto',
       titulo: `${conflictos.length} venta${conflictos.length === 1 ? '' : 's'} en conflicto`,
       detalle: `La primera: ${fmt(primero.total)} de ${nombreDe(vendedorDeVenta(primero))} (${primero.estadoConflicto === 'sin-stock' ? 'sin stock' : 'fuera de período'})`,
-      destino: 'ventas-conflicto',
+      // 2026-12-10: los conflictos viven en el bloque de arriba de esta
+      // misma vista: «Ver» hace scroll hasta ellos.
+      destino: 'tienda-ahora',
+      refId: 'conflictos',
     });
   }
   for (const p of presencia) {

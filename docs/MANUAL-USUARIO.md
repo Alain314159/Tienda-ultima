@@ -6,7 +6,7 @@
 
 Guía de uso de la app, sección por sección. Todo funciona sin internet: los datos se guardan en el teléfono y la sincronización (nube o WiFi) es opcional. Los importes se muestran en la moneda configurada y las fechas se interpretan en la hora local del teléfono.
 
-La barra inferior tiene cuatro secciones fijas — **Inicio, Ventas, Compras, Inventario** — y el botón **Más**, que abre el resto, agrupado en tres grupos: **Tienda** (Fiados, Clientes, Equipo, La tienda ahora mismo, Ventas en conflicto — esta última solo si hay alguna), **Finanzas** (Caja, Resúmenes, Turnos y empleados) y **Sincronización y ajustes** (Compartir por WiFi, Nube y cuenta, Ajustes).
+La barra inferior tiene cuatro secciones fijas — **Inicio, Ventas, Compras, Inventario** — y el botón **Más**, que abre el resto, agrupado en tres grupos: **Tienda** (Fiados, Clientes, Equipo, La tienda ahora mismo — con el bloque de Ventas en conflicto cuando hay alguna), **Finanzas** (Caja, Resúmenes, Turnos y empleados) y **Sincronización y ajustes** (Compartir por WiFi, Nube y cuenta, Ajustes).
 
 > **Consejo:** arriba de cada pantalla hay un icono de lupa para la búsqueda global (ver [Búsqueda global](#búsqueda-global)). El nombre de la tienda se cambia en **Ajustes**.
 
@@ -336,7 +336,7 @@ Pulsa **Bloquear** en un empleado para que su teléfono deje de vender y de cobr
 
 ### Ventas en conflicto
 
-Cuando dos teléfonos venden la última unidad antes de sincronizar, **ninguna venta se borra**: la segunda queda en **Ventas en conflicto** (tarjeta en Equipo cuando hay alguna, o desde **La tienda ahora mismo**). Solo el jefe la ve y la resuelve, de una de estas tres formas:
+Cuando dos teléfonos venden la última unidad antes de sincronizar, **ninguna venta se borra**: la segunda queda en el bloque **Ventas en conflicto** de **«La tienda ahora mismo»** (también hay una tarjeta en Equipo cuando hay alguna). Solo el jefe la ve y la resuelve, de una de estas tres formas:
 
 - **Confirmar como encargo**: el cliente lo recoge o lo paga luego. La venta sale de la lista y ya no cuenta como falta de stock.
 - **Confirmar como fiado**: igual, pero además nace el fiado a nombre del cliente que escribas (si la venta ya tiene fiado, no se duplica).

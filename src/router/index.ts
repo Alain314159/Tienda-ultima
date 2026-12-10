@@ -69,15 +69,10 @@ const routes = [
     sensitive: false,
     component: () => import('../views/TiendaAhoraView.vue'),
   },
-  // Lote A8: «Ventas en conflicto», solo el jefe (mismo guard que
-  // /equipo). Desde aquí el jefe confirma cada venta en conflicto como
-  // fiado/encargo o la anula con devolución.
-  {
-    path: '/ventas-conflicto',
-    name: 'ventas-conflicto',
-    sensitive: false,
-    component: () => import('../views/VentasConflictoView.vue'),
-  },
+  // 2026-12-10: «Ventas en conflicto» (Lote A8) se unió a «La tienda
+  // ahora mismo»: el bloque vive en TiendaAhoraView. La ruta vieja
+  // redirige para que los enlaces profundos sigan funcionando.
+  { path: '/ventas-conflicto', redirect: '/tienda-ahora' },
   { path: '/:pathMatch(.*)*', redirect: '/dashboard' },
 ];
 
