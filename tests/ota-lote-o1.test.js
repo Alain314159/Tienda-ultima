@@ -7,7 +7,7 @@
  *   (modo autoalojado: sin appId, serverDomain, defaultChannel ni
  *   autoUpdateStrategy).
  * - La fórmula versionCode = major*10000 + minor*100 + patch y el
- *   build.gradle ya en sync (60000 / "6.0.0").
+ *   build.gradle ya en sync con package.json.
  * - `marcarAppLista()` llama a `LiveUpdate.ready()` en nativo, registra
  *   el resultado (incluido el rollback) y no hace nada en web ni si
  *   `ready()` falla. `versionNativaInstalada()` y `bundleActual()` igual.
@@ -143,12 +143,11 @@ describe('O1: versionado nativo (script sync-android-version)', () => {
     expect(() => versionCodeDe('x.y.z')).toThrow();
   });
 
-  it('build.gradle está en sync con package.json (60000 / "6.0.0")', () => {
+  it('build.gradle está en sync con package.json', () => {
     const pkg = JSON.parse(readFileSync(join(RAIZ, 'package.json'), 'utf8'));
     const gradle = readFileSync(join(RAIZ, 'android', 'app', 'build.gradle'), 'utf8');
-    expect(pkg.version).toBe('6.0.0');
-    expect(gradle).toMatch(/versionCode 60000/);
-    expect(gradle).toMatch(/versionName "6\.0\.0"/);
+    expect(gradle).toContain(`versionCode ${versionCodeDe(pkg.version)}`);
+    expect(gradle).toContain(`versionName "${pkg.version}"`);
     // build:cap corre el sync antes de compilar.
     expect(pkg.scripts['build:cap']).toContain('sync-android-version.mjs');
   });

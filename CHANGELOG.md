@@ -2,7 +2,7 @@
 
 > **Lector:** quien mantiene la app o su asistente de IA ·
 > **Tipo:** referencia · **Versión de la app:** la vigente en
-> `package.json` (6.0.0) · **Última revisión:** 2026-12-08
+> `package.json` (7.0.0) · **Última revisión:** 2026-12-10
 
 Todos los cambios notables de este proyecto se documentan en este archivo.
 
@@ -61,6 +61,12 @@ La versión más reciente va primero. Fechas en ISO 8601 (`AAAA-MM-DD`).
 
 - Lote de corrección C2 (cuadre/cierre/ganancia, 2026-12-06): E3 — ninguna escritura con fecha anterior a `periodoInicio` puede modificar un período cerrado (gasto, anulación de venta/ítem, ajuste; barrera en el store y la UI no ofrece la acción); E4 — el efectivo esperado del turno incluye abonos de fiado, aportes, gastos de caja, retiros y movCaja del rango, sin duplicar espejos; E5 — los ítems sin `lotesUsados` (o con cantidades que no suman) ya no desaparecen de las filas del cuadre y quedan marcados «sin desglose FIFO»; E6 — el stock mostrado es el actual, excluido de los totales de cuadres históricos, y el cuadre de un período cerrado lee `valorInventario` del cierre; M1 — test de invariante de ganancia bruta (Σ v.ganancia == Σ por ítem == cabecera del cuadre == ganancia del cierre); M5 — `gananciaItem` del store delega en el servicio FIFO (una sola fuente de verdad); M7 — `cerrarPeriodo()` bloquea con turno abierto salvo confirmación explícita.
 - Scroll pegado tras cerrar un modal de confirmación: el bloqueo de scroll del body no se liberaba (reka-ui restauraba `overflow: hidden` después de la limpieza del store). Ahora el bloqueo guarda y restaura la posición del scroll y hay una red de seguridad tras cada cambio de ruta — 2026-12-06.
+
+## [7.0.0] - 2026-12-10
+
+### Changed
+
+- Salto a 7.0.0 sin cambio de comportamiento ni de esquema (Dexie sigue en 17): `versionCode` de Android pasa a 70000 y el manifiesto OTA exige ese mínimo. Publicación por orden de Alain (2026-12-10) con la checklist de dos teléfonos reales pendiente de verificar (tiempo real en vivo y scroll).
 
 ## [6.0.0] - 2026-11-25
 

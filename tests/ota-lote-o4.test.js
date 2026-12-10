@@ -177,7 +177,7 @@ describe('O4: generarManifiestoArchivo (extremo a extremo)', () => {
     const leido = JSON.parse(readFileSync(salida, 'utf8'));
     expect(leido).toEqual(manifiesto);
     expect(leido.version).toBe(PKG.version);
-    expect(leido.minNativeVersionCode).toBe(60000);
+    expect(leido.minNativeVersionCode).toBe(versionCodeDe(PKG.version));
     expect(leido.dexieSchemaVersion).toBe(VERSION_RESPALDO);
     expect(leido.url).toBe(`https://tienda-pro-ota.pages.dev/bundle-${PKG.version}.zip`);
     // La app acepta el archivo tal cual está en disco.
