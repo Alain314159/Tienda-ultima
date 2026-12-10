@@ -78,6 +78,11 @@ jobs:
 
   deploy:
     name: Deploy GitHub Pages
+    # El entorno github-pages solo permite despliegues desde main: un tag
+    # v* es rechazado por las reglas de protección del entorno. El sitio
+    # ya se despliega con cada push a main, y el tag apunta al mismo
+    # commit, así que aquí no hay nada que desplegar.
+    if: github.ref == 'refs/heads/main'
     needs: web
     runs-on: ubuntu-latest
     environment:
@@ -264,6 +269,9 @@ jobs:
     permissions:
       contents: write
     steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
       - name: Descargar APK firmado
         uses: actions/download-artifact@v4
         with:
