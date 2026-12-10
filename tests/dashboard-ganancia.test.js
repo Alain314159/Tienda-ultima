@@ -140,26 +140,6 @@ describe('Dashboard: el card Ganancia es la neta del período actual', () => {
     w.unmount();
   });
 
-  it('el titular y «Contra el período anterior» muestran LA MISMA ganancia', async () => {
-    await sembrarCierreAnterior(100);
-    await sembrarVentaHoy();
-
-    const w = montarDashboard();
-    await flushPromises();
-
-    const card = cardGanancia(w);
-    expect(card.find('.val').text()).toBe('$40.00');
-    // La comparación: ganancia actual $40.00 (antes $100.00 del cierre):
-    // la misma cifra que el titular, no la acumulada.
-    const txt = w.text();
-    expect(txt).toContain('Contra el período anterior');
-    const filaGanancia = w.findAll('.row').find((r) => r.text().includes('Ganancia (período actual)'));
-    expect(filaGanancia).toBeTruthy();
-    expect(filaGanancia.text()).toContain('$40.00');
-    expect(filaGanancia.text()).toContain('antes $100.00');
-    w.unmount();
-  });
-
   it('los retiros de CAPITAL no tocan el Disponible mostrado', async () => {
     await sembrarCierreAnterior(100);
     await sembrarVentaHoy();

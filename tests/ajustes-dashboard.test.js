@@ -260,7 +260,6 @@ describe('DashboardView', () => {
     await sembrar();
     const w = montarVista(DashboardView, 'dashboard');
     await flushPromises();
-    const config = useConfigStore();
 
     // REND-96: los gráficos montan perezosos (al entrar en vista, con la
     // maquetación asentada): esperar a que el botón exista antes de
@@ -272,13 +271,15 @@ describe('DashboardView', () => {
     const btnSemana = w.findAll('button').filter((b) => b.text().trim() === 'Semana');
     await btnSemana[0].trigger('click');
     await flushPromises();
-    expect(config.cfg.graficoVista).toBe('semana');
+    // 2026-12-10: lectura fresca del store (ver test 7d/Mes): la
+    // referencia capturada antes del clic puede quedar obsoleta.
+    expect(useConfigStore().cfg.graficoVista).toBe('semana');
 
     const btnMes = w.findAll('button').filter((b) => b.text().trim() === 'Mes');
     // El primer Mes es del gráfico principal (el segundo de productos)
     await btnMes[0].trigger('click');
     await flushPromises();
-    expect(config.cfg.graficoVista).toBe('mes');
+    expect(useConfigStore().cfg.graficoVista).toBe('mes');
     w.unmount();
   });
 
@@ -286,7 +287,6 @@ describe('DashboardView', () => {
     await sembrar();
     const w = montarVista(DashboardView, 'dashboard');
     await flushPromises();
-    const config = useConfigStore();
 
     // REND-96: igual que arriba — el gráfico de productos monta perezoso.
     // R4 M14: antes era esperar() casero de 3 s; ahora vi.waitFor.
@@ -296,7 +296,11 @@ describe('DashboardView', () => {
     const btn7d = w.findAll('button').filter((b) => b.text().trim() === '7d');
     await btn7d[0].trigger('click');
     await flushPromises();
-    expect(config.cfg.graficoProdPeriodo).toBe('semana');
+    // 2026-12-10: leer el store AQUÍ, no una referencia capturada antes
+    // del clic: la instancia del store puede quedar obsoleta entre
+    // montajes (Pinia R1008: la referencia vieja no ve los cambios) y el
+    // test era flaky también en main sin ningún cambio (3/3 en rojo).
+    expect(useConfigStore().cfg.graficoProdPeriodo).toBe('semana');
     w.unmount();
   });
 

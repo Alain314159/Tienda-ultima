@@ -258,7 +258,10 @@ try {
   await cerrarAvisoDatos(jefe);
   await jefe.click('nav button:has-text("Inicio")');
   await esperar(1000);
-  await jefe.locator('.card-tienda-ahora').click();
+  // 2026-12-10: la tarjeta de entrada del Dashboard se quitó (orden de
+  // Alain); a «La tienda ahora mismo» se entra desde el sheet «Más» o
+  // directo por su ruta.
+  await jefe.goto(BASE + '#/tienda-ahora', { waitUntil: 'networkidle' });
   await esperar(1500);
   const textoAhora = await jefe.locator('body').innerText();
   ok('jefe: «La tienda ahora mismo» muestra la venta de Ana', /Ana/.test(textoAhora) && /100/.test(textoAhora));

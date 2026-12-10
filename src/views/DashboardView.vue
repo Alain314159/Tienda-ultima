@@ -7,25 +7,6 @@
       <div class="sub">Inventario: {{ fmt(lotesStore.valorInventario) }}</div>
     </div>
 
-    <!-- Lote A9b: entrada a «La tienda ahora mismo» (tiempo real). Solo el
-         jefe llega al Dashboard: el guard no deja pasar al empleado.
-         R3 E2: operable por teclado (role + tabindex + teclaActiva). -->
-    <div
-      class="card card-tienda-ahora"
-      role="button"
-      tabindex="0"
-      aria-label="La tienda ahora mismo: ventas del día por empleado, en vivo"
-      @click="ir(router, 'tienda-ahora')"
-      @keydown="teclaActiva($event, () => ir(router, 'tienda-ahora'))"
-    >
-      <h2 class="card-title" style="margin-bottom: 0.35rem">
-        <span class="dot-vivo" :class="{ apagado: nube.estadoTiempoReal !== 'en-vivo' }"></span>
-        La tienda ahora mismo
-        <span class="texto-tiempo-real">{{ textoTiempoReal }}</span>
-      </h2>
-      <div class="det">Ventas del día por empleado, quién está vendiendo y alertas, en vivo.</div>
-    </div>
-
     <div
       v-if="productosStore.productosBajoStock.length || productosStore.productosAgotados.length"
       class="alert-box-stock"
@@ -67,11 +48,11 @@
         <div class="lbl"><icon name="dollar" :size="13" :color="'var(--mut)'"></icon> Ganancia del período</div>
         <!-- UNA SOLA definición (2026-12-09, hallazgo 7 de la prueba en
              dos pestañas): la ganancia neta del período actual, la misma
-             que «Contra el período anterior» y que el cuadre de
-             Resúmenes. Antes era la disponible (acumulada − retirada, de
-             toda la historia) y no coincidía con la comparación (−$70
-             arriba frente a $60 abajo). Lo que le queda al dueño sigue
-             visible como «Disponible», con lo retirado si lo hay. -->
+             que la comparación de períodos de Resúmenes. Antes era la
+             disponible (acumulada − retirada, de toda la historia) y no
+             coincidía con la comparación (−$70 arriba frente a $60
+             abajo). Lo que le queda al dueño sigue visible como
+             «Disponible», con lo retirado si lo hay. -->
         <div class="val pos" :class="{ neg: cierresStore.gananciaNetaPeriodo < 0 }">
           {{ fmt(cierresStore.gananciaNetaPeriodo) }}
         </div>
@@ -95,35 +76,6 @@
          período (no como título suelto). -->
     <div class="det" style="text-align: center; margin-top: 0.35rem">
       Período actual desde {{ fmtFecha(configStore.periodoInicio) }}
-    </div>
-
-    <!-- COMPARACIÓN CON EL PERÍODO ANTERIOR (#16) -->
-    <div v-if="comparacion" class="card" style="margin-top: 0.8rem">
-      <h2 class="card-title">
-        <icon name="trend" :size="18" :color="sec === 'dashboard' ? 'var(--pri-txt)' : 'var(--mut)'"></icon>
-        Contra el período anterior
-      </h2>
-      <div class="det" style="margin-bottom: 0.4rem">{{ comparacion.periodoAnterior }}</div>
-      <div class="row" style="border: none; padding: 0.2rem 0">
-        <span>Ventas</span>
-        <span>
-          <b style="color: var(--pri-txt)">{{ fmt(comparacion.ventasActual) }}</b>
-          <span style="color: var(--mut)"> (antes {{ fmt(comparacion.ventasAnterior) }})</span>
-          <b :class="comparacion.ventasPct !== null && comparacion.ventasPct >= 0 ? 'pos' : 'neg'">{{
-            fmtVariacion(comparacion.ventasPct)
-          }}</b>
-        </span>
-      </div>
-      <div class="row" style="border: none; padding: 0.2rem 0">
-        <span>Ganancia (período actual)</span>
-        <span>
-          <b style="color: var(--pri-txt)">{{ fmt(comparacion.gananciaActual) }}</b>
-          <span style="color: var(--mut)"> (antes {{ fmt(comparacion.gananciaAnterior) }})</span>
-          <b :class="comparacion.gananciaPct !== null && comparacion.gananciaPct >= 0 ? 'pos' : 'neg'">{{
-            fmtVariacion(comparacion.gananciaPct)
-          }}</b>
-        </span>
-      </div>
     </div>
 
     <!-- ACCESOS RÁPIDOS -->
@@ -407,7 +359,6 @@
 import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { fmt, fmtFecha, fmtCant } from '../utils/formato';
-import { fmtVariacion } from '../services/comparacion';
 import type { Recomendacion } from '../types';
 import { useConfigStore } from '../stores/useConfigStore';
 import { useProductosStore } from '../stores/useProductosStore';
@@ -418,7 +369,6 @@ import { useCierresStore } from '../stores/useCierresStore';
 import { useCapitalStore } from '../stores/useCapitalStore';
 import { useUIStore } from '../stores/useUIStore';
 import { useInsightsStore } from '../stores/useInsightsStore';
-import { useNubeStore } from '../stores/useNubeStore';
 import { useGraficos } from '../composables/useGraficos';
 import { teclaActiva } from '../utils/teclado';
 import { plural } from '../utils/texto';
@@ -435,27 +385,6 @@ const cierresStore = useCierresStore();
 const capitalStore = useCapitalStore();
 const ui = useUIStore();
 const insights = useInsightsStore();
-const nube = useNubeStore();
-
-/**
- * Texto del distintivo de tiempo real (A9b): qué tan al día está «La
- * tienda ahora mismo». Sin sesión no hay suscripción (la vista lo
- * explica); con error, la sync de fondo de 45 s sigue actualizando.
- */
-const textoTiempoReal = computed(() => {
-  switch (nube.estadoTiempoReal) {
-    case 'en-vivo':
-      return 'En vivo';
-    case 'conectando':
-      return 'Conectando…';
-    case 'error':
-      return 'Sin tiempo real · se actualiza cada 45 s';
-    case 'sin-sesion':
-      return 'Entra a la nube para verlo en vivo';
-    default:
-      return 'Se actualiza cada 45 s';
-  }
-});
 
 const sec = 'dashboard';
 const cfg = configStore.cfg;
@@ -602,9 +531,6 @@ const { datosVentas, topProductos, setGraficoVista, setGraficoProdTipo, setGrafi
 const bucketsVentas = computed(() => datosVentas());
 const itemsTop = computed(() => topProductos());
 
-// ===== COMPARACIÓN CON EL PERÍODO ANTERIOR (#16) =====
-const comparacion = computed(() => cierresStore.comparacionPeriodoAnterior);
-
 // ===== RECOMENDACIONES =====
 const recomendaciones = computed(() => insights.recomendaciones);
 const recomendacionesUrgentes = computed(() => insights.recomendacionesUrgentes);
@@ -641,38 +567,3 @@ function irSeccion(s?: string | null, refId?: string) {
   ir(router, s as string, refId);
 }
 </script>
-
-<style scoped>
-/* Lote A9b: tarjeta de entrada a «La tienda ahora mismo». */
-.card-tienda-ahora {
-  margin-top: 0.85rem;
-  cursor: pointer;
-}
-
-.card-tienda-ahora:active {
-  transform: scale(0.98);
-}
-
-.dot-vivo {
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: #22c55e;
-  flex-shrink: 0;
-  animation: pulse 1.8s infinite;
-}
-
-.dot-vivo.apagado {
-  background: var(--mut);
-  animation: none;
-}
-
-.texto-tiempo-real {
-  margin-left: auto;
-  font-size: 0.8rem;
-  font-weight: 700;
-  color: var(--mut);
-  text-align: right;
-}
-</style>

@@ -3,8 +3,8 @@
  * - Servicio puro: % de cambio, anterior en 0 (sin división), sin cierre.
  * - Store: el computed usa las ventas y la ganancia neta del período
  *   actual contra el último cierre.
- * - DashboardView: el renglón aparece con un cierre previo y se oculta
- *   sin cierres.
+ * - DashboardView: el renglón ya NO se muestra en el Dashboard
+ *   (2026-12-10, orden de Alain); la comparación vive en Resúmenes.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import 'fake-indexeddb/auto';
@@ -131,7 +131,7 @@ describe('comparacionPeriodoAnterior (store)', () => {
 });
 
 describe('DashboardView: renglón de comparación', () => {
-  it('muestra ventas y ganancia contra el período anterior con su %', async () => {
+  it('el Dashboard ya no muestra el renglón (2026-12-10, orden de Alain)', async () => {
     await db.ventas.put({
       id: 'v1',
       fecha: '2026-12-03T10:00:00.000Z',
@@ -147,20 +147,6 @@ describe('DashboardView: renglón de comparación', () => {
       ventas: 1000,
       ganancia: 400,
     });
-    await useVentasStore().cargarVentas();
-    await useCierresStore().cargarCierres();
-
-    const w = montarDashboard();
-    await flushPromises();
-
-    expect(w.text()).toContain('Contra el período anterior');
-    expect(w.text()).toContain('$1,200.00');
-    expect(w.text()).toContain('+20,0 %');
-    expect(w.text()).toContain('+50,0 %');
-    w.unmount();
-  });
-
-  it('sin cierres no muestra el renglón', async () => {
     await useVentasStore().cargarVentas();
     await useCierresStore().cargarCierres();
 

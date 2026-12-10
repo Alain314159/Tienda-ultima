@@ -57,6 +57,8 @@ La versión más reciente va primero. Fechas en ISO 8601 (`AAAA-MM-DD`).
 
 ### Removed
 
+- Dashboard (Inicio): quitadas la tarjeta de entrada «La tienda ahora mismo» y el bloque «Contra el período anterior» (2026-12-10, orden de Alain). La sección «La tienda ahora mismo» sigue en `/tienda-ahora` (entrada por el sheet «Más») y la comparación de períodos sigue en Resúmenes; el resto del Dashboard queda igual (Inventario, Ventas, Ganancia del período, Compras, Margen, «Período actual desde …»).
+
 - Sección **Devoluciones** eliminada por completo (2026-12-07, orden de Alain: es innecesaria porque anular la venta o un solo producto en Ventas ya hace lo mismo): ruta `/devoluciones`, vista, servicio, store, botón en Más, tabla Dexie `devoluciones` (borrada en el esquema v17 con `devoluciones: null`) y sus asientos en el Libro Diario. Devolver ahora es anular con el motivo **«Devolución del cliente»**, que se ofrece como chip en el prompt de anulación junto a «Cliente se arrepintió», «Error de registro», «Error de precio» y «Producto dañado» (el campo libre sigue existiendo); el informe de anulaciones sigue agrupando por motivo, así las devoluciones se distinguen de los errores. ADR-0007 retirada. Los respaldos viejos que traigan devoluciones avisan al importar que esos registros no se restauran; la salida de caja de una devolución vieja aparece en el libro como ajuste de caja (el dinero sí salió) sin revertir el ingreso de esa venta.
 
 ### Fixed
