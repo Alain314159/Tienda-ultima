@@ -183,7 +183,11 @@ describe('O4: piso nativo OTA', () => {
 
   it('el piso nativo puede ser más viejo que la versión del bundle', () => {
     const { base } = baseConPiso();
-    const manifiesto = generarManifiesto({ ...base, minNativeVersion: '7.0.0', minNativeVersionCode: versionCodeDe('7.0.0') });
+    const manifiesto = generarManifiesto({
+      ...base,
+      minNativeVersion: '7.0.0',
+      minNativeVersionCode: versionCodeDe('7.0.0'),
+    });
     expect(manifiesto.version).toBe('7.0.1');
     expect(manifiesto.bundleId).toBe('7.0.1');
     expect(manifiesto.minNativeVersion).toBe('7.0.0');
@@ -201,9 +205,15 @@ describe('O4: piso nativo OTA', () => {
 
   it('rechaza un piso más nuevo que la versión del bundle o no semver', () => {
     const { base } = baseConPiso();
-    expect(() => generarManifiesto({ ...base, minNativeVersion: '7.0.2', minNativeVersionCode: versionCodeDe('7.0.2') })).toThrow('piso nativo');
-    expect(() => generarManifiesto({ ...base, minNativeVersion: '7.0', minNativeVersionCode: 70000 })).toThrow('minNativeVersion');
-    expect(() => generarManifiesto({ ...base, minNativeVersion: '7.0.0', minNativeVersionCode: NaN })).toThrow('minNativeVersionCode');
+    expect(() =>
+      generarManifiesto({ ...base, minNativeVersion: '7.0.2', minNativeVersionCode: versionCodeDe('7.0.2') })
+    ).toThrow('piso nativo');
+    expect(() => generarManifiesto({ ...base, minNativeVersion: '7.0', minNativeVersionCode: 70000 })).toThrow(
+      'minNativeVersion'
+    );
+    expect(() => generarManifiesto({ ...base, minNativeVersion: '7.0.0', minNativeVersionCode: NaN })).toThrow(
+      'minNativeVersionCode'
+    );
   });
 
   it('generarManifiestoArchivo usa el piso de package.json (7.0.0)', () => {
@@ -213,7 +223,12 @@ describe('O4: piso nativo OTA', () => {
     const rutaZip = join(dirTmp, `bundle-${PKG.version}.zip`);
     writeFileSync(rutaZip, bytes);
     const salida = join(dirTmp, 'updates.json');
-    const manifiesto = generarManifiestoArchivo({ zip: rutaZip, firma: firmar(bytes), salida, notas: 'Piso OTA de prueba' });
+    const manifiesto = generarManifiestoArchivo({
+      zip: rutaZip,
+      firma: firmar(bytes),
+      salida,
+      notas: 'Piso OTA de prueba',
+    });
     const leido = JSON.parse(readFileSync(salida, 'utf8'));
     expect(leido).toEqual(manifiesto);
     expect(leido.version).toBe('7.0.1');
