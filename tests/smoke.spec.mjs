@@ -107,9 +107,10 @@ const esperar = (ms) => new Promise(r => setTimeout(r, ms));
       const sheet = await page.$('.sheet');
       console.log(sheet ? '  ✅ Menu Mas abierto' : '  ⚠️  Menu no abrio');
 
-      // HITO 3: Gastos y Socios viven en Caja; Reportes desapareció
-      // (su contenido: Resúmenes, Caja y Turnos y empleados).
-      for (const [sec, nombre] of [['caja', 'Caja'], ['turnos-empleados', 'Turnos y empleados']]) {
+      // HITO 3: Gastos y Socios viven en Caja; Reportes desapareció.
+      // ADR-0015: Turnos y empleados ya no es sección (cuentas
+      // desactivadas); el smoke navega a Caja y Resúmenes.
+      for (const [sec, nombre] of [['caja', 'Caja'], ['resumenes', 'Resúmenes']]) {
         grabar('Navegar a ' + sec + ' desde sheet');
         if (!(await page.$('.sheet'))) { await masBtn.click(); await esperar(600); }
         const btn = await page.$('.sheet button:has-text("' + nombre + '")');
