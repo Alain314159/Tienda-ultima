@@ -24,6 +24,10 @@ import { db } from '../src/db';
 import { useEquipoStore } from '../src/stores/useEquipoStore';
 import { useEmpleadoStore } from '../src/stores/useEmpleadoStore';
 
+// ADR-0015: este archivo prueba el sistema de cuentas dormido, así que
+// corre con la llave encendida (en la app está apagada).
+vi.mock('../src/features', () => ({ CUENTAS_EMPLEADOS_ACTIVO: true }));
+
 const AHORA = new Date('2026-12-07T12:00:00.000Z');
 /** Por caducar: 12 h después de AHORA (≤ 1 día). */
 const POR_CADUCAR = '2026-12-08T00:00:00.000Z';

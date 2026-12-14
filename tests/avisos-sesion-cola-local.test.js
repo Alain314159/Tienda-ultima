@@ -58,6 +58,11 @@ import App from '../src/App.vue';
 import router from '../src/router/index';
 import AppIcon from '../src/components/AppIcon.vue';
 import SyncIndicador from '../src/components/SyncIndicador.vue';
+
+// ADR-0015: este archivo prueba el sistema de cuentas dormido, así que
+// corre con la llave encendida (en la app está apagada).
+vi.mock('../src/features', () => ({ CUENTAS_EMPLEADOS_ACTIVO: true }));
+
 import { useNubeStore } from '../src/stores/useNubeStore';
 import { useRedTiendaStore } from '../src/stores/useRedTiendaStore';
 import { useCierresStore } from '../src/stores/useCierresStore';

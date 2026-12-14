@@ -9,10 +9,14 @@
     <div v-if="otraPestana" class="multi-tab-warn no-print">
       <div style="flex: 1">
         <b>⚠ App abierta en otra pestaña</b><br />
-        <span style="font-size: 0.75rem"
+        <span v-if="CUENTAS_EMPLEADOS_ACTIVO" style="font-size: 0.75rem"
           >Tenerla abierta en dos lugares puede causar problemas. Jefe y empleado no pueden trabajar en dos pestañas del
           mismo navegador: la sesión es compartida y la segunda pestaña cambia la sesión de la primera. Usa otro
           navegador o otro teléfono para el empleado.</span
+        >
+        <span v-else style="font-size: 0.75rem"
+          >Tenerla abierta en dos lugares puede causar problemas: la sesión es compartida y la segunda pestaña cambia la
+          sesión de la primera. Cierra una de las dos.</span
         >
       </div>
       <button
@@ -295,7 +299,7 @@
              y si no, sincroniza por nube como respaldo. En modo solo no
              existe: el jefe solo no ve UI de equipo. -->
           <button
-            v-if="cfg.modoEmpleado && red.hayEquipo"
+            v-if="CUENTAS_EMPLEADOS_ACTIVO && cfg.modoEmpleado && red.hayEquipo"
             class="h-btn"
             @click="sincronizarAhoraEmpleado"
             aria-label="Sincronizar ahora"
@@ -498,6 +502,7 @@ import { tituloSeccion } from './utils/titulo';
 import { online } from './services/conectividad';
 import { TOAST } from './constants';
 import { toastMsg } from './utils/toast';
+import { CUENTAS_EMPLEADOS_ACTIVO } from './features';
 
 defineOptions({ name: 'App' });
 
@@ -549,7 +554,12 @@ useTitle(computed(() => tituloSeccion(String(router.currentRoute.value.name || '
  * de la app (búsqueda, Ajustes, BottomNav) y muestra el banner.
  */
 const empleadoStore = useEmpleadoStore();
-const modoEmpleadoEfectivo = computed(() => esModoEmpleadoActivo(cfg.modoEmpleado, empleadoStore.haySesionEmpleado));
+// ADR-0015: con las cuentas desactivadas el modo empleado nunca está
+// activo (ni el interruptor legado guardado ni una sesión vieja): la
+// app es de un solo usuario y no se muestra nada de empleados.
+const modoEmpleadoEfectivo = computed(
+  () => CUENTAS_EMPLEADOS_ACTIVO && esModoEmpleadoActivo(cfg.modoEmpleado, empleadoStore.haySesionEmpleado)
+);
 const anomaliasCriticas = computed(() => insights.recomendacionesUrgentes);
 
 // ===== ESTADO DEL SHELL (antes del arranque: el composable los recibe) =====
@@ -672,7 +682,9 @@ function alEntrarModoEmpleado() {
 watch(
   () => cfg.modoEmpleado,
   (v) => {
-    if (!v) return;
+    // ADR-0015: con las cuentas desactivadas el interruptor legado se
+    // ignora (su valor guardado queda intacto por si se retoma).
+    if (!v || !CUENTAS_EMPLEADOS_ACTIVO) return;
     alEntrarModoEmpleado();
   }
 );
@@ -683,7 +695,7 @@ watch(
 watch(
   () => empleadoStore.haySesionEmpleado,
   (v) => {
-    if (!v) return;
+    if (!v || !CUENTAS_EMPLEADOS_ACTIVO) return;
     alEntrarModoEmpleado();
   }
 );

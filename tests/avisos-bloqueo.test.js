@@ -8,7 +8,7 @@
  *   revocado no se bloquea) y acciones del store de Equipo.
  * - Guard: el empleado bloqueado solo llega a Ventas (ni a abonos).
  */
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import 'fake-indexeddb/auto';
 import { createPinia, setActivePinia } from 'pinia';
 
@@ -31,6 +31,10 @@ import {
 } from '../src/services/empleados';
 import { empleadoBloqueado } from '../src/types/empleado';
 import routerReal from '../src/router/index';
+
+// ADR-0015: este archivo prueba el sistema de cuentas dormido, así que
+// corre con la llave encendida (en la app está apagada).
+vi.mock('../src/features', () => ({ CUENTAS_EMPLEADOS_ACTIVO: true }));
 
 const AHORA = new Date('2026-12-07T12:00:00.000Z');
 

@@ -36,13 +36,17 @@
  * valor JS no viaja por JSONB (el parseo lo impide antes de llamar);
  * esos casos se prueban con su forma de texto ('Infinity', 'NaN', 'abc').
  */
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
 import { TABLAS_SINCRONIZABLES } from '../src/sync/tipos';
 import { validarFilaRemota } from '../src/sync/motor';
+
+// ADR-0015: este archivo prueba el sistema de cuentas dormido, así que
+// corre con la llave encendida (en la app está apagada).
+vi.mock('../src/features', () => ({ CUENTAS_EMPLEADOS_ACTIVO: true }));
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SQL = readFileSync(join(RAIZ, 'supabase/migrations/0005_validacion_servidor.sql'), 'utf8');

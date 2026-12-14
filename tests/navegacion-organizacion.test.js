@@ -94,13 +94,15 @@ describe('SheetMas: grupos renombrados', () => {
 
     await porTexto('Caja').trigger('click');
     expect(w.emitted('ir')).toEqual([['caja']]);
-    await porTexto('Turnos y empleados').trigger('click');
-    expect(w.emitted('ir')).toContainEqual(['turnos-empleados']);
+    // ADR-0015: sin Equipo, «La tienda ahora mismo» ni Turnos y empleados.
+    expect(w.text()).not.toContain('Equipo');
+    expect(w.text()).not.toContain('La tienda ahora mismo');
+    expect(w.text()).not.toContain('Turnos y empleados');
     await porTexto('Resúmenes').trigger('click');
     expect(w.emitted('ir')).toContainEqual(['resumenes']);
     await porTexto('Compartir por WiFi').trigger('click');
     expect(w.emitted('abrir-sync')).toHaveLength(1);
-    await porTexto('Nube y cuenta').trigger('click');
+    await porTexto('Nube y sincronización').trigger('click');
     expect(w.emitted('abrir-cuenta')).toHaveLength(1);
     await porTexto('Ajustes').trigger('click');
     expect(w.emitted('abrir-ajustes')).toHaveLength(1);

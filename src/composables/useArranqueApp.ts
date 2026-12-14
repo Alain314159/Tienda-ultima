@@ -10,6 +10,7 @@
  * `inicializar` + el reintento de carga para el banner de error.
  */
 import { ref, type Ref } from 'vue';
+import { CUENTAS_EMPLEADOS_ACTIVO } from '../features';
 import { db, seguimiento } from '../db';
 import { reconciliarCambiosHuerfanos } from '../sync/reconciliador';
 import { cargarInicioStores } from '../stores/recarga';
@@ -428,10 +429,14 @@ export function useArranqueApp(deps: ArranqueAppDeps) {
       // Red local persistente (Lote A7): con empleados emparejados, el canal
       // WebRTC se abre solo al arrancar si se ve la red de la tienda. Sin
       // empleados (modo solo) no hace nada: ni canal ni indicador de equipo.
-      try {
-        await red.iniciar();
-      } catch (e) {
-        Log.error('App: no se pudo arrancar la red local persistente', e);
+      // ADR-0015: con las cuentas desactivadas ni se intenta (el canal
+      // jefe/empleado queda dormido; compartir por WiFi a mano sigue).
+      if (CUENTAS_EMPLEADOS_ACTIVO) {
+        try {
+          await red.iniciar();
+        } catch (e) {
+          Log.error('App: no se pudo arrancar la red local persistente', e);
+        }
       }
 
       // Aviso de poco espacio antes de que las escrituras empiecen a fallar.

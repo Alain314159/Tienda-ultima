@@ -10,7 +10,7 @@
  * - `pedirPendientesCierre` pide por la red local y por la nube, espera
  *   y devuelve el resumen con lo que hay.
  */
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import 'fake-indexeddb/auto';
 import { createPinia, setActivePinia } from 'pinia';
 
@@ -20,6 +20,10 @@ import { useEquipoStore } from '../src/stores/useEquipoStore';
 import { useRedTiendaStore } from '../src/stores/useRedTiendaStore';
 import { useCierresStore } from '../src/stores/useCierresStore';
 import { resumenCierreDia, textoFaltaEmpleado, esVentaContable, ventasContables } from '../src/services/cierreDia';
+
+// ADR-0015: este archivo prueba el sistema de cuentas dormido, así que
+// corre con la llave encendida (en la app está apagada).
+vi.mock('../src/features', () => ({ CUENTAS_EMPLEADOS_ACTIVO: true }));
 
 const HOY = '2026-12-07';
 /** 16:00 UTC = mediodía en La Habana: cae en HOY en cualquier zona horaria razonable. */

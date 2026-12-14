@@ -2,7 +2,7 @@
 
 > **Lector:** quien mantiene la app o su asistente de IA.
 > **Tipo:** explicación (C4 niveles 1–2) · **Versión de la app:** la vigente
-> en `package.json` · **Última revisión:** 2026-12-10 (unión de «Ventas en conflicto» en «La tienda ahora mismo»; rutas al día) · **Estado:** vigente
+> en `package.json` · **Última revisión:** 2026-12-14 (empleados y cuentas desactivados con llave en el código, ADR-0015; rutas al día) · **Estado:** vigente
 
 El detalle por módulo vive en `DESARROLLO.md`; este documento es el mapa
 general: qué piezas hay, cómo se relacionan y por dónde viaja un dato.
@@ -12,7 +12,6 @@ general: qué piezas hay, cómo se relacionan y por dónde viaja un dato.
 ```mermaid
 flowchart LR
     U[Dueño de la tienda] --> PWA[Tienda Pro (PWA)]
-    U2[Empleado (modo empleado)] --> PWA
     PWA --> DB[(IndexedDB en el teléfono)]
     PWA --> SUP[Supabase (backend: Auth, datos, tiempo real)]
     PWA -.->|opcional| TEL2[Otro teléfono (WiFi directo)]
@@ -20,11 +19,14 @@ flowchart LR
 ```
 
 La app es **local-first**: sin internet funciona igual. La nube
-(Supabase) es el backend (ADR-0008): cuentas, sincronización y tiempo
-real. La sincronización en sí sigue siendo opcional para vender: sin
-conexión la tienda vende igual y lo pendiente viaja cuando vuelve la
-red. La OTA (ADR-0010, en implementación) descarga el bundle nuevo
-desde Cloudflare Pages.
+(Supabase) es el backend (ADR-0008): sincronización con la cuenta de
+Google y tiempo real. El sistema de cuentas jefe/empleados
+(ADR-0009/0013) quedó desactivado el 2026-12-14 sin borrar su código
+(ADR-0015): la app es de un solo usuario y nada de empleados se
+muestra. La sincronización en sí sigue siendo opcional para vender:
+sin conexión la tienda vende igual y lo pendiente viaja cuando vuelve
+la red. La OTA (ADR-0010) descarga el bundle nuevo desde Cloudflare
+Pages.
 
 ## C4 nivel 2 — Contenedores
 
@@ -58,12 +60,17 @@ flowchart TB
 | `utils/`                 | Utilidades: formateo (`formato.ts`), vibración (`haptics.ts`, @capacitor/haptics), persistencia (`persistencia.ts`), números (`numero.ts`).                            |
 | `composables/`           | Arranque de la app (`useArranqueApp.ts`), gestos (`useGestos.ts`), descartes de sync (`syncWifi/useDescartesSync.ts`).                                                 |
 | `types/`, `constants.ts` | Interfaces de dominio y constantes globales.                                                                                                                           |
+| `features.ts`            | Llaves de funciones desactivadas en el código (`CUENTAS_EMPLEADOS_ACTIVO`, ADR-0015).                                                                                   |
 
 ## Rutas y vistas
 
-14 rutas (hash history, lazy loading), una vista por ruta (12 vistas;
-`/clientes/:id` reutiliza la vista de clientes y `/ventas/abonos`
-reutiliza la de fiados en variante empleado):
+Rutas con hash history y lazy loading, una vista por ruta
+(`/clientes/:id` reutiliza la vista de clientes). Las rutas del
+sistema de cuentas (`/turnos-empleados`, `/ventas/abonos`, `/equipo`,
+`/tienda-ahora`) solo se registran con la llave
+`CUENTAS_EMPLEADOS_ACTIVO` encendida; con la llave apagada (ADR-0015,
+el estado actual) no existen y caen al Dashboard, y
+`/ventas-conflicto` redirige al Dashboard:
 
 | Ruta                | Vista                     | Sección                                                                         |
 | ------------------- | ------------------------- | ------------------------------------------------------------------------------- |
@@ -72,17 +79,17 @@ reutiliza la de fiados en variante empleado):
 | `/compras`          | `ComprasView.vue`         | Compras                                                                         |
 | `/inventario`       | `InventarioView.vue`      | Inventario, productos y lotes                                                   |
 | `/caja`             | `CajaView.vue`            | Socios, capital, repartos, gastos, merma, arqueo y cierres                      |
-| `/turnos-empleados` | `TurnosEmpleadosView.vue` | Turnos (DESACTIVADOS, no se pueden activar), modo empleado                      |
+| `/turnos-empleados` | `TurnosEmpleadosView.vue` | Turnos y modo empleado (DORMIDA: solo con la llave encendida, ADR-0015)         |
 | `/resumenes`        | `ResumenesView.vue`       | Resúmenes, cuadre por período y contabilidad                                    |
 | `/fiados`           | `FiadosView.vue`          | Ventas a crédito y abonos                                                       |
-| `/ventas/abonos`    | `FiadosView.vue`          | Cobro de abonos en variante empleado                                            |
+| `/ventas/abonos`    | `FiadosView.vue`          | Cobro de abonos en variante empleado (DORMIDA, ADR-0015)                        |
 | `/clientes`         | `ClientesView.vue`        | Directorio de deudores (solo quienes deben o han debido)                        |
 | `/clientes/:id`     | `ClientesView.vue`        | Detalle de un cliente                                                           |
-| `/equipo`           | `EquipoView.vue`          | Equipo: empleados, avisos, bloqueo y revocación (solo jefe)                     |
-| `/tienda-ahora`     | `TiendaAhoraView.vue`     | La tienda ahora mismo, en vivo, con el bloque «Ventas en conflicto» (solo jefe) |
-| `/ventas-conflicto` | —                         | Redirige a `/tienda-ahora` (unión 2026-12-10)                                   |
+| `/equipo`           | `EquipoView.vue`          | Equipo: empleados, avisos, bloqueo y revocación (DORMIDA, ADR-0015)             |
+| `/tienda-ahora`     | `TiendaAhoraView.vue`     | La tienda ahora mismo con «Ventas en conflicto» (DORMIDA, ADR-0015)             |
+| `/ventas-conflicto` | —                         | Redirige a `/dashboard` con la llave apagada; a `/tienda-ahora` encendida       |
 
-La barra inferior muestra Inicio, Ventas, Compras e Inventario; el resto vive en `SheetMas.vue` (botón **Más**): Fiados, Clientes, Equipo, La tienda ahora mismo (con el indicador de ventas en conflicto cuando hay alguna), Caja, Resúmenes, Turnos y empleados, Compartir por WiFi, Nube y cuenta, Ajustes. La sección Productos ya no existe como ruta: su formulario, lista, búsqueda y filtros viven en Inventario (`InventarioView.vue`). La vieja ruta `/socios` redirige a `/caja` y `/ventas-conflicto` a `/tienda-ahora` (2026-12-10: «Ventas en conflicto» se unió a «La tienda ahora mismo»); las vistas de Gastos y Reportes desaparecieron en el Hito 3 (2026-12-06): los gastos, la merma y el arqueo viven en Caja (`CajaView.vue`, con `GastoForm.vue` y `MermaAjuste.vue`), el cuadre y el Libro Diario en Resúmenes, y los turnos en su propia sección (desactivados, ADR-0011). La sección Reposición se eliminó por orden de Alain el 2026-12-07 (su ruta ya no existe). La sección «Equipo» (cuentas jefe/empleados, ADR-0009 y ADR-0013) vive en `/equipo`: solo el jefe; ahí se crean los empleados (usuario y contraseña), se les crea la cuenta en la nube y se les avisa, bloquea y revoca.
+La barra inferior muestra Inicio, Ventas, Compras e Inventario; el resto vive en `SheetMas.vue` (botón **Más**): Fiados, Clientes, Caja, Resúmenes, Compartir por WiFi, Nube y sincronización, Ajustes. La sección Productos ya no existe como ruta: su formulario, lista, búsqueda y filtros viven en Inventario (`InventarioView.vue`). La vieja ruta `/socios` redirige a `/caja`; las vistas de Gastos y Reportes desaparecieron en el Hito 3 (2026-12-06): los gastos, la merma y el arqueo viven en Caja (`CajaView.vue`, con `GastoForm.vue` y `MermaAjuste.vue`) y el cuadre y el Libro Diario en Resúmenes. La sección Reposición se eliminó por orden de Alain el 2026-12-07 (su ruta ya no existe). El sistema de cuentas jefe/empleados (ADR-0009 y ADR-0013: Equipo, «La tienda ahora mismo» con «Ventas en conflicto», Turnos y empleados, avisos del jefe, sesiones de empleado) quedó desactivado el 2026-12-14 con la llave `CUENTAS_EMPLEADOS_ACTIVO` en `src/features.ts` (ADR-0015): su código sigue en el repo, inalcanzable desde la UI, y la sincronización es con la cuenta de Google (Supabase) y por WiFi.
 
 ## Stores principales
 

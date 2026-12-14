@@ -20,7 +20,11 @@
  * completo, el tiempo sube), no la medida en Android. La medida en
  * teléfono real es del Lote A13.
  */
-import { describe, it, expect, afterAll } from 'vitest';
+import { describe, it, expect, afterAll, vi } from 'vitest';
+
+// ADR-0015: este archivo prueba el sistema de cuentas dormido, así que
+// corre con la llave encendida (en la app está apagada).
+vi.mock('../src/features', () => ({ CUENTAS_EMPLEADOS_ACTIVO: true }));
 import 'fake-indexeddb/auto';
 
 import { TiendaProDB } from '../src/db';

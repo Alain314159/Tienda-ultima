@@ -4,6 +4,7 @@ import { useEmpleadoStore } from '../stores/useEmpleadoStore';
 import { useUIStore } from '../stores/useUIStore';
 import { dismissToasts } from '../utils/toast';
 import { esModoEmpleadoActivo, rutaPermitidaEnModoEmpleado } from '../services/modoEmpleado';
+import { CUENTAS_EMPLEADOS_ACTIVO } from '../features';
 
 /**
  * Rutas de la app.
@@ -17,6 +18,54 @@ import { esModoEmpleadoActivo, rutaPermitidaEnModoEmpleado } from '../services/m
  * comportamiento anterior ante enlaces profundos o URLs tecleadas
  * a mano (p. ej. `#/Ventas` seguiría resolviendo a Ventas).
  */
+/**
+ * Rutas del sistema de cuentas jefe/empleados (ADR-0009/0013),
+ * desactivado el 2026-12-14 (ADR-0015): solo se registran con la
+ * llave encendida. Con la llave apagada no existen — ni escribiendo
+ * la dirección a mano — y el catch-all manda al Dashboard. El código
+ * de las vistas sigue en el repo, inalcanzable.
+ */
+const rutasCuentas = CUENTAS_EMPLEADOS_ACTIVO
+  ? [
+      {
+        path: '/turnos-empleados',
+        name: 'turnos-empleados',
+        sensitive: false,
+        component: () => import('../views/TurnosEmpleadosView.vue'),
+      },
+      // Lote A6 (D6): sub-ruta de abonos del empleado. Es la misma vista
+      // FiadosView en variante empleado (sin totales ni resto de la vista),
+      // no la ruta `fiados` entera: el guard solo la abre con empleado
+      // identificado; el jefe que cae aquí va a su vista de Fiados.
+      {
+        path: '/ventas/abonos',
+        name: 'ventas-abonos',
+        sensitive: false,
+        component: () => import('../views/FiadosView.vue'),
+        props: { varianteEmpleado: true },
+      },
+      // Lote A4: Equipo, solo el jefe. El guard (modo empleado) solo deja
+      // 'ventas', así que el empleado nunca llega aquí ni por enlace profundo.
+      { path: '/equipo', name: 'equipo', sensitive: false, component: () => import('../views/EquipoView.vue') },
+      // Lote A9b: «La tienda ahora mismo», solo el jefe (mismo guard que
+      // /equipo: el empleado solo puede ir a 'ventas' y 'ventas-abonos').
+      {
+        path: '/tienda-ahora',
+        name: 'tienda-ahora',
+        sensitive: false,
+        component: () => import('../views/TiendaAhoraView.vue'),
+      },
+      // 2026-12-10: «Ventas en conflicto» (Lote A8) se unió a «La tienda
+      // ahora mismo»: el bloque vive en TiendaAhoraView. La ruta vieja
+      // redirige para que los enlaces profundos sigan funcionando.
+      { path: '/ventas-conflicto', redirect: '/tienda-ahora' },
+    ]
+  : [
+      // ADR-0015: con las cuentas desactivadas, el enlace viejo de
+      // conflictos cae al Dashboard (no hay sección que lo reciba).
+      { path: '/ventas-conflicto', redirect: '/dashboard' },
+    ];
+
 const routes = [
   { path: '/', redirect: '/dashboard' },
   { path: '/dashboard', name: 'dashboard', sensitive: false, component: () => import('../views/DashboardView.vue') },
@@ -30,24 +79,7 @@ const routes = [
   { path: '/auditoria', redirect: '/caja' },
   // HITO 3: /socios redirige a /caja (la sección se renombró).
   { path: '/socios', redirect: '/caja' },
-  {
-    path: '/turnos-empleados',
-    name: 'turnos-empleados',
-    sensitive: false,
-    component: () => import('../views/TurnosEmpleadosView.vue'),
-  },
   { path: '/fiados', name: 'fiados', sensitive: false, component: () => import('../views/FiadosView.vue') },
-  // Lote A6 (D6): sub-ruta de abonos del empleado. Es la misma vista
-  // FiadosView en variante empleado (sin totales ni resto de la vista),
-  // no la ruta `fiados` entera: el guard solo la abre con empleado
-  // identificado; el jefe que cae aquí va a su vista de Fiados.
-  {
-    path: '/ventas/abonos',
-    name: 'ventas-abonos',
-    sensitive: false,
-    component: () => import('../views/FiadosView.vue'),
-    props: { varianteEmpleado: true },
-  },
   { path: '/clientes', name: 'clientes', sensitive: false, component: () => import('../views/ClientesView.vue') },
   {
     path: '/clientes/:id',
@@ -58,21 +90,7 @@ const routes = [
     component: () => import('../views/ClientesView.vue'),
   },
   { path: '/resumenes', name: 'resumenes', sensitive: false, component: () => import('../views/ResumenesView.vue') },
-  // Lote A4: Equipo, solo el jefe. El guard (modo empleado) solo deja
-  // 'ventas', así que el empleado nunca llega aquí ni por enlace profundo.
-  { path: '/equipo', name: 'equipo', sensitive: false, component: () => import('../views/EquipoView.vue') },
-  // Lote A9b: «La tienda ahora mismo», solo el jefe (mismo guard que
-  // /equipo: el empleado solo puede ir a 'ventas' y 'ventas-abonos').
-  {
-    path: '/tienda-ahora',
-    name: 'tienda-ahora',
-    sensitive: false,
-    component: () => import('../views/TiendaAhoraView.vue'),
-  },
-  // 2026-12-10: «Ventas en conflicto» (Lote A8) se unió a «La tienda
-  // ahora mismo»: el bloque vive en TiendaAhoraView. La ruta vieja
-  // redirige para que los enlaces profundos sigan funcionando.
-  { path: '/ventas-conflicto', redirect: '/tienda-ahora' },
+  ...rutasCuentas,
   { path: '/:pathMatch(.*)*', redirect: '/dashboard' },
 ];
 
@@ -102,6 +120,10 @@ const router = createRouter({
  * config, no bloquea.
  */
 router.beforeEach((to) => {
+  // ADR-0015: con las cuentas desactivadas no hay modo empleado que
+  // guardar: la app es de un solo usuario y ninguna ruta se bloquea
+  // (las de empleados ni siquiera están registradas).
+  if (!CUENTAS_EMPLEADOS_ACTIVO) return;
   try {
     const nombre = String(to.name);
     const config = useConfigStore();

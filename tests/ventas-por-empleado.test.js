@@ -10,7 +10,7 @@
  * - Rendimiento: filtrar «mis ventas del día» sobre miles de ventas es
  *   una pasada lineal y no se nota (límite generoso para CI lenta).
  */
-import { describe, it, expect, beforeEach, afterAll } from 'vitest';
+import { describe, it, expect, beforeEach, afterAll, vi } from 'vitest';
 import 'fake-indexeddb/auto';
 import { createPinia, setActivePinia } from 'pinia';
 import { TiendaProDB } from '../src/db';
@@ -18,6 +18,10 @@ import { instalarSeguimiento } from '../src/sync/seguimiento';
 import { aplicarRemotas, obtenerEstadoCompleto } from '../src/sync/motor';
 import { useVentasStore } from '../src/stores/useVentasStore';
 import { db, seguimiento } from '../src/db';
+
+// ADR-0015: este archivo prueba el sistema de cuentas dormido, así que
+// corre con la llave encendida (en la app está apagada).
+vi.mock('../src/features', () => ({ CUENTAS_EMPLEADOS_ACTIVO: true }));
 
 const EMP_ANA = 'emp_ana';
 const EMP_LUIS = 'emp_luis';

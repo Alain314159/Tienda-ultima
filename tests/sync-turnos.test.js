@@ -8,12 +8,16 @@
  * nunca reabre un turno ya cerrado. `modoEmpleado` NO viaja: es config del
  * dispositivo, como el resto de ajustes.
  */
-import { describe, it, expect, beforeEach, afterAll } from 'vitest';
+import { describe, it, expect, beforeEach, afterAll, vi } from 'vitest';
 import 'fake-indexeddb/auto';
 import { TiendaProDB } from '../src/db';
 import { instalarSeguimiento } from '../src/sync/seguimiento';
 import { aplicarRemotas, obtenerCambiosDesde, obtenerEstadoCompleto, validarFilaRemota } from '../src/sync/motor';
 import { TABLAS_SINCRONIZABLES } from '../src/sync/tipos';
+
+// ADR-0015: este archivo prueba el sistema de cuentas dormido, así que
+// corre con la llave encendida (en la app está apagada).
+vi.mock('../src/features', () => ({ CUENTAS_EMPLEADOS_ACTIVO: true }));
 
 const A = new TiendaProDB('SyncTurnosA');
 const B = new TiendaProDB('SyncTurnosB');

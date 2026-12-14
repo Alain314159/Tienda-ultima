@@ -7,7 +7,7 @@
  * sync-enlace.test.js. El tiempo se mide de verdad (del cobro en A a la
  * fila visible en B), no con relojes falsos.
  */
-import { describe, it, expect, beforeEach, afterAll } from 'vitest';
+import { describe, it, expect, beforeEach, afterAll, vi } from 'vitest';
 import 'fake-indexeddb/auto';
 import { createPinia, setActivePinia } from 'pinia';
 import { mount, flushPromises } from '@vue/test-utils';
@@ -24,6 +24,10 @@ import {
 import { elegirCamino, haceTiempo, textoIndicadorCamino, useRedTiendaStore } from '../src/stores/useRedTiendaStore';
 import { useNubeStore } from '../src/stores/useNubeStore';
 import SyncIndicador from '../src/components/SyncIndicador.vue';
+
+// ADR-0015: este archivo prueba el sistema de cuentas dormido, así que
+// corre con la llave encendida (en la app está apagada).
+vi.mock('../src/features', () => ({ CUENTAS_EMPLEADOS_ACTIVO: true }));
 
 const A = new TiendaProDB('CanalPersistenteA');
 const B = new TiendaProDB('CanalPersistenteB');

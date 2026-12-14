@@ -25,6 +25,10 @@
  *   completa al arrancar.
  */
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from 'vitest';
+
+// ADR-0015: este archivo prueba el sistema de cuentas dormido, así que
+// corre con la llave encendida (en la app está apagada).
+vi.mock('../src/features', () => ({ CUENTAS_EMPLEADOS_ACTIVO: true }));
 import 'fake-indexeddb/auto';
 import { reactive } from 'vue';
 import { readFileSync } from 'node:fs';

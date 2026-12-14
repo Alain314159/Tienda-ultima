@@ -49,6 +49,7 @@ import SyncProgreso from './syncWifi/SyncProgreso.vue';
 import SyncDescartes from './syncWifi/SyncDescartes.vue';
 import { useEscanerQr } from './syncWifi/useEscanerQr';
 import { useDescartesSync } from './syncWifi/useDescartesSync';
+import { CUENTAS_EMPLEADOS_ACTIVO } from '../features';
 
 defineOptions({ name: 'SyncWifi' });
 
@@ -401,7 +402,11 @@ async function reanudarSyncWifi(): Promise<void> {
  */
 async function activarCanalPersistente(): Promise<void> {
   const r = await red.iniciar();
-  if (r === 'sin-equipo') toastMsg('Aún no hay empleados emparejados.', TOAST.WARN);
+  if (r === 'sin-equipo')
+    toastMsg(
+      CUENTAS_EMPLEADOS_ACTIVO ? 'Aún no hay empleados emparejados.' : 'Aún no hay otro teléfono emparejado.',
+      TOAST.WARN
+    );
   else if (r === 'sin-emparejar') toastMsg('Falta emparejar con el otro teléfono (código o QR).', TOAST.WARN);
   else toastMsg('Canal persistente activo: los cambios se pasarán solos por WiFi.');
 }
@@ -556,7 +561,7 @@ onBeforeUnmount(() => {
           Une este teléfono con otro que tenga la misma app en la misma red WiFi. El teléfono que crea el enlace muestra
           un código de 6 dígitos y el otro solo tiene que escribirlo; sin internet, se usa el código QR.
         </p>
-        <p v-if="fase !== 'listo' && modoEmpleado" class="sync-ayuda">
+        <p v-if="CUENTAS_EMPLEADOS_ACTIVO && fase !== 'listo' && modoEmpleado" class="sync-ayuda">
           Te unes como empleado: este teléfono recibe tu acceso del jefe. Al terminar, entra con tu usuario y tu
           contraseña en «Nube y cuenta» → «Entrar como empleado». Con internet, tu cuenta se crea sola al entrar.
         </p>
@@ -576,7 +581,14 @@ onBeforeUnmount(() => {
           <button class="sync-boton sync-secundario" type="button" @click="iniciarUnion">
             Este teléfono se une (escribe un código)
           </button>
-          <button class="sync-boton sync-secundario" type="button" @click="iniciarUnionEmpleado">
+          <!-- ADR-0015: oculto con las cuentas desactivadas; unir dos
+               teléfonos del dueño sigue en los dos botones de arriba. -->
+          <button
+            v-if="CUENTAS_EMPLEADOS_ACTIVO"
+            class="sync-boton sync-secundario"
+            type="button"
+            @click="iniciarUnionEmpleado"
+          >
             Me uno como empleado (recibir mi acceso)
           </button>
         </template>
@@ -757,7 +769,7 @@ onBeforeUnmount(() => {
 
         <template v-else-if="fase === 'listo'">
           <p class="sync-titulo">Teléfonos sincronizados</p>
-          <p v-if="modoEmpleado" class="sync-paso">
+          <p v-if="CUENTAS_EMPLEADOS_ACTIVO && modoEmpleado" class="sync-paso">
             Tu acceso llegó a este teléfono. Ahora entra con tu usuario y tu contraseña en «Nube y cuenta» → «Entrar
             como empleado». Sin internet puedes vender igual; con internet, tu cuenta se crea sola al entrar.
           </p>

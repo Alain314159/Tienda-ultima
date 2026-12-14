@@ -99,6 +99,11 @@ jobs:
   # pasaron, y A5 solo 2/2). Mismo montaje que el job e2e.
   e2e-cuentas:
     name: E2E cuentas A13 + A5 (jefe/empleado)
+    # ADR-0015 (2026-12-14): empleados y cuentas desactivados en la app
+    # (llave CUENTAS_EMPLEADOS_ACTIVO apagada): estos specs prueban una
+    # UI que ya no se muestra. El job y los specs se conservan; para
+    # reactivarlo al retomar el sistema, quitar este `if: false`.
+    if: false
     runs-on: ubuntu-latest
     steps:
       - name: Checkout

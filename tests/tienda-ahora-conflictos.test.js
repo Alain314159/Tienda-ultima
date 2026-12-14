@@ -37,6 +37,10 @@ import SheetMas from '../src/components/SheetMas.vue';
 import AppIcon from '../src/components/AppIcon.vue';
 import router from '../src/router/index';
 
+// ADR-0015: este archivo prueba el sistema de cuentas dormido, así que
+// corre con la llave encendida (en la app está apagada).
+vi.mock('../src/features', () => ({ CUENTAS_EMPLEADOS_ACTIVO: true }));
+
 const HACE = (dias) => new Date(Date.now() - dias * 86400000).toISOString();
 const INI = new Date(Date.now() - 30 * 86400000).toISOString();
 

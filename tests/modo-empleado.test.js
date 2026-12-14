@@ -9,7 +9,7 @@
  * - el modo empleado NO viaja en los respaldos (sanearCfgImportada lo
  *   ignora): un respaldo no puede encenderlo en un teléfono sin PIN
  */
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import 'fake-indexeddb/auto';
 import { createPinia, setActivePinia } from 'pinia';
 
@@ -17,6 +17,10 @@ import { rutaPermitidaEnModoEmpleado, puedeActivarModoEmpleado } from '../src/se
 import { useConfigStore } from '../src/stores/useConfigStore';
 import { sanearCfgImportada } from '../src/stores/useBackupStore';
 import router from '../src/router/index';
+
+// ADR-0015: este archivo prueba el sistema de cuentas dormido, así que
+// corre con la llave encendida (en la app está apagada).
+vi.mock('../src/features', () => ({ CUENTAS_EMPLEADOS_ACTIVO: true }));
 
 beforeEach(() => {
   setActivePinia(createPinia());

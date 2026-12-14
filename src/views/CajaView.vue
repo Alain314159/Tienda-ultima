@@ -349,7 +349,11 @@
         <icon name="calendar" :size="18" :color="sec === 'caja' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Cerrar el día
       </h2>
       <p v-if="sinEmpleadosActivos" class="muted" style="font-size: 0.8rem">
-        No hay empleados: no hay cambios pendientes que pedir a nadie. Arquea la caja y cierra el período directamente.
+        <template v-if="CUENTAS_EMPLEADOS_ACTIVO">
+          No hay empleados: no hay cambios pendientes que pedir a nadie. Arquea la caja y cierra el período
+          directamente.
+        </template>
+        <template v-else>Arquea la caja y cierra el período directamente.</template>
       </p>
       <p v-else class="muted" style="font-size: 0.8rem">
         Antes de cerrar el período: pide a cada teléfono de empleado sus cambios pendientes y revisa lo que vendió hoy
@@ -674,6 +678,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, nextTick } from 'vue';
+import { CUENTAS_EMPLEADOS_ACTIVO } from '../features';
 import { useRoute } from 'vue-router';
 import { n, m } from '../utils/numero';
 import { fmt, fmtFH, fmtFecha } from '../utils/formato';
@@ -1077,7 +1082,9 @@ const pidiendoPendientes = ref(false);
  * empleados, el flujo no cambia. Solo presentación: la lógica de cierre
  * con empleados (`pedirPendientesCierre`) no se toca.
  */
-const sinEmpleadosActivos = computed(() => equipoStore.empleadosActivos.length === 0);
+// ADR-0015: con las cuentas desactivadas el cierre es siempre el de
+// usuario único (arquear → cerrar), haya o no empleados creados antes.
+const sinEmpleadosActivos = computed(() => !CUENTAS_EMPLEADOS_ACTIVO || equipoStore.empleadosActivos.length === 0);
 
 async function pedirPendientesCierre(): Promise<void> {
   if (pidiendoPendientes.value) return;

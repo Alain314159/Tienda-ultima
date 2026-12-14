@@ -12,6 +12,7 @@ import { n } from '../utils/numero';
 import { hoyLocal, fechaLocal } from '../utils/fecha';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
+import { CUENTAS_EMPLEADOS_ACTIVO } from '../features';
 import { useConfigStore } from './useConfigStore';
 import { useProductosStore } from './useProductosStore';
 import { useCajaStore } from './useCajaStore';
@@ -286,7 +287,9 @@ export const useNotificacionesStore = defineStore('notificaciones', () => {
               'Sincronización pendiente',
               'Tienes cambios sin subir a la nube desde hace ' +
                 (diasSinSync === Infinity ? 'más de un día' : diasSinSync + (diasSinSync === 1 ? ' día' : ' días')) +
-                '. Abre «Nube y cuenta» para sincronizar.'
+                (CUENTAS_EMPLEADOS_ACTIVO
+                  ? '. Abre «Nube y cuenta» para sincronizar.'
+                  : '. Abre «Nube y sincronización» para sincronizar.')
             );
             await P(db.config, { key: 'ultimaNotifSyncPendiente', value: hoy });
           }

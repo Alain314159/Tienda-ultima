@@ -276,6 +276,7 @@ import type { Fiado } from '../types';
 import { useFiadosStore, saldoPendienteDe, esFiadoVencido, ultimoAbonoDe } from '../stores/useFiadosStore';
 import { useClientesStore } from '../stores/useClientesStore';
 import { useEmpleadoStore } from '../stores/useEmpleadoStore';
+import { CUENTAS_EMPLEADOS_ACTIVO } from '../features';
 import { useConfigStore } from '../stores/useConfigStore';
 import { useUIStore } from '../stores/useUIStore';
 import { useCompartir } from '../composables/useCompartir';
@@ -307,7 +308,9 @@ const sec = 'fiados';
 const props = defineProps({
   varianteEmpleado: { type: Boolean, default: false },
 });
-const esVarianteEmpleado = computed(() => props.varianteEmpleado);
+// ADR-0015: con las cuentas desactivadas la variante empleado no
+// existe (la ruta /ventas/abonos ni se registra).
+const esVarianteEmpleado = computed(() => CUENTAS_EMPLEADOS_ACTIVO && props.varianteEmpleado);
 const empleadoStore = useEmpleadoStore();
 /**
  * ¿El empleado de esta variante no puede cobrar abonos? (Lote A10).

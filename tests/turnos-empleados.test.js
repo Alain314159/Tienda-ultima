@@ -21,6 +21,10 @@ import { useTurnosStore } from '../src/stores/useTurnosStore';
 import AppIcon from '../src/components/AppIcon.vue';
 import TurnosEmpleadosView from '../src/views/TurnosEmpleadosView.vue';
 
+// ADR-0015: este archivo prueba el sistema de cuentas dormido, así que
+// corre con la llave encendida (en la app está apagada).
+vi.mock('../src/features', () => ({ CUENTAS_EMPLEADOS_ACTIVO: true }));
+
 const mockPush = vi.fn();
 vi.mock('vue-router', () => ({
   useRouter: () => ({ push: mockPush, replace: vi.fn(), currentRoute: { value: { name: 'turnos-empleados' } } }),

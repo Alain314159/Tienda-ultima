@@ -22,6 +22,10 @@ import { useNubeStore } from '../src/stores/useNubeStore';
 import CuentaNube from '../src/components/CuentaNube.vue';
 import { CLAVE_ENVIADO, CLAVE_TIRADO, entrarConCorreo, mensajeErrorEntrarCorreo, salirDeNube } from '../src/sync/nube';
 
+// ADR-0015: este archivo prueba el sistema de cuentas dormido, así que
+// corre con la llave encendida (en la app está apagada).
+vi.mock('../src/features', () => ({ CUENTAS_EMPLEADOS_ACTIVO: true }));
+
 vi.mock('../src/sync/nube', async (importOriginal) => {
   const real = await importOriginal();
   return {

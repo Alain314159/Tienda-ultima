@@ -27,6 +27,10 @@ import { useNubeStore } from '../src/stores/useNubeStore';
 // transformación en el worker tarda segundos (en la app ya está cargado).
 import '../src/stores/useEmpleadoStore';
 
+// ADR-0015: este archivo prueba el sistema de cuentas dormido, así que
+// corre con la llave encendida (en la app está apagada).
+vi.mock('../src/features', () => ({ CUENTAS_EMPLEADOS_ACTIVO: true }));
+
 vi.mock('../src/stores/recarga', () => ({ recargarTodoStores: vi.fn(async () => {}) }));
 vi.mock('../src/sync/reloj', () => ({
   medirDesfaseReloj: vi.fn(async () => null),

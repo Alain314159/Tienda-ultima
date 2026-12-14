@@ -1,8 +1,15 @@
 <script setup lang="ts">
 /**
- * Nube y cuenta: entrar con correo y clave o con Google, ver el estado y
- * forzar la sincronización. Sin auto-registro (Corrección 1): la cuenta la
- * crea el jefe; aquí solo se entra con una cuenta que ya existe.
+ * Nube y cuenta (con las cuentas desactivadas, ADR-0015, se titula
+ * «Nube y sincronización» y solo muestra entrar con Google y el
+ * estado de sincronización: sin formulario de empleado, sin correo y
+ * clave y sin elección de tienda; el código sigue aquí, tras la
+ * llave `CUENTAS_EMPLEADOS_ACTIVO`).
+ *
+ * Con la llave encendida: entrar con correo y clave o con Google, ver
+ * el estado y forzar la sincronización. Sin auto-registro
+ * (Corrección 1): la cuenta la crea el jefe; aquí solo se entra con
+ * una cuenta que ya existe.
  *
  * LOGIN DIRECTO DEL EMPLEADO (rediseño 2026-12-07, ver ADR-0013): el
  * empleado entra DIRECTO con usuario + contraseña en «Entrar como
@@ -38,6 +45,7 @@ import { alVolverDeGoogle, salirDeNube, sesionNube, entrarConGoogle, googleListo
 import { listarDescartesPagina } from '../sync/descartes';
 import type { Descarte } from '../sync/tipos';
 import SyncDescartes from './syncWifi/SyncDescartes.vue';
+import { CUENTAS_EMPLEADOS_ACTIVO } from '../features';
 
 defineOptions({ name: 'CuentaNube' });
 
@@ -64,7 +72,9 @@ const empleado = useEmpleadoStore();
  * prometer «se pasarán solas» (prueba 2026-12-09).
  */
 const red = useRedTiendaStore();
-const hayDestinoSync = computed(() => !!nube.sesionCorreo || red.hayEquipo || empleado.haySesionEmpleado);
+const hayDestinoSync = computed(
+  () => !!nube.sesionCorreo || red.hayEquipo || (CUENTAS_EMPLEADOS_ACTIVO && empleado.haySesionEmpleado)
+);
 const empUsuario = ref('');
 const empClave = ref('');
 /** Contraseña para entrar en la nube (se pide de nuevo: nunca se guarda). */
@@ -374,7 +384,7 @@ onBeforeUnmount(() => {
       <DialogOverlay class="nube-mascara" />
       <DialogContent class="nube-panel">
         <header class="nube-cab">
-          <DialogTitle>Nube y cuenta</DialogTitle>
+          <DialogTitle>{{ CUENTAS_EMPLEADOS_ACTIVO ? 'Nube y cuenta' : 'Nube y sincronización' }}</DialogTitle>
           <button class="nube-cerrar" type="button" aria-label="Cerrar" @click="$emit('cerrar')">×</button>
         </header>
         <!-- R3 M1: descripción del diálogo. -->
@@ -382,92 +392,108 @@ onBeforeUnmount(() => {
           Sesión en la nube, copias de seguridad y sincronización de la tienda.
         </DialogDescription>
 
-        <!-- Sesión del empleado (Lote A5, D9 nuevo): usuario + contraseña
+        <!-- ADR-0015: con las cuentas desactivadas no se muestra nada de
+             empleados (ni sesión ni formulario); el código queda tras
+             la llave por si se retoma. -->
+        <template v-if="CUENTAS_EMPLEADOS_ACTIVO">
+          <!-- Sesión del empleado (Lote A5, D9 nuevo): usuario + contraseña
              del jefe, verificación local (vale sin internet). La sesión
              dura el día; el vínculo con la cuenta se hace con internet. -->
-        <section v-if="empleado.haySesionEmpleado" aria-label="Sesión de empleado">
-          <p class="nube-texto">
-            Sesión de empleado: <strong>{{ empleado.empleadoActivo?.nombre }}</strong>
-            <span v-if="empleado.empleadoActivo?.usuario">(@{{ empleado.empleadoActivo.usuario }})</span>.
-            {{ textoVinculo(empleado.vinculo) }}<span v-if="empleado.correoVinculo">: {{ empleado.correoVinculo }}</span
-            >.
-          </p>
-          <!-- Cola de ventas (Lote A5, requisito de Alain 2026-12-07): si
+          <section v-if="empleado.haySesionEmpleado" aria-label="Sesión de empleado">
+            <p class="nube-texto">
+              Sesión de empleado: <strong>{{ empleado.empleadoActivo?.nombre }}</strong>
+              <span v-if="empleado.empleadoActivo?.usuario">(@{{ empleado.empleadoActivo.usuario }})</span>.
+              {{ textoVinculo(empleado.vinculo)
+              }}<span v-if="empleado.correoVinculo">: {{ empleado.correoVinculo }}</span
+              >.
+            </p>
+            <!-- Cola de ventas (Lote A5, requisito de Alain 2026-12-07): si
                estás lejos y sin internet, tus ventas esperan en el
                teléfono y se pasan solas en cuanto tengas internet o estés
                cerca del jefe. Sin pasos manuales. Solo con destino (nube
                o equipo): sin destino la cola no se vacía nunca y no se
                promete lo que no va a pasar (prueba 2026-12-09). -->
-          <p v-if="nube.ventasEnCola > 0 && hayDestinoSync" class="nube-texto">
-            Tienes {{ nube.ventasEnCola === 1 ? '1 venta' : `${nube.ventasEnCola} ventas` }} en cola: se
-            {{ nube.ventasEnCola === 1 ? 'pasará sola' : 'pasarán solas' }} en cuanto tengas internet o estés cerca del
-            jefe.
-          </p>
-          <p v-else-if="nube.ventasEnCola > 0" class="nube-texto">
-            Tienes {{ nube.ventasEnCola === 1 ? '1 venta' : `${nube.ventasEnCola} ventas` }} guardada solo en este
-            teléfono: sin nube ni red local no se pasa a ningún otro teléfono.
-          </p>
-          <template v-if="empleado.vinculo === 'pendiente'">
-            <p class="nube-texto">
-              Tu cuenta en la nube aún no está lista: con internet, entra aquí con tu contraseña y se vincula sola. Si
-              el jefe aún no creó tu cuenta, pídele que la cree en Equipo.
+            <p v-if="nube.ventasEnCola > 0 && hayDestinoSync" class="nube-texto">
+              Tienes {{ nube.ventasEnCola === 1 ? '1 venta' : `${nube.ventasEnCola} ventas` }} en cola: se
+              {{ nube.ventasEnCola === 1 ? 'pasará sola' : 'pasarán solas' }} en cuanto tengas internet o estés cerca
+              del jefe.
             </p>
+            <p v-else-if="nube.ventasEnCola > 0" class="nube-texto">
+              Tienes {{ nube.ventasEnCola === 1 ? '1 venta' : `${nube.ventasEnCola} ventas` }} guardada solo en este
+              teléfono: sin nube ni red local no se pasa a ningún otro teléfono.
+            </p>
+            <template v-if="empleado.vinculo === 'pendiente'">
+              <p class="nube-texto">
+                Tu cuenta en la nube aún no está lista: con internet, entra aquí con tu contraseña y se vincula sola. Si
+                el jefe aún no creó tu cuenta, pídele que la cree en Equipo.
+              </p>
+              <label class="nube-campo">
+                Contraseña
+                <input
+                  v-model="empClaveNube"
+                  type="password"
+                  autocomplete="current-password"
+                  placeholder="Tu contraseña"
+                  @keyup.enter="entrarNubeEmpleado"
+                />
+              </label>
+              <button class="nube-boton" type="button" :disabled="empOcupado" @click="entrarNubeEmpleado">
+                Entrar en la nube
+              </button>
+            </template>
+            <template v-else-if="empleado.vinculo === 'sin-cuenta'">
+              <p class="nube-texto">
+                Este empleado no tiene usuario ni contraseña: pídele al jefe que te añada el acceso en Equipo.
+              </p>
+            </template>
+            <button class="nube-boton nube-secundario" type="button" :disabled="empOcupado" @click="salirEmpleado">
+              Salir como empleado
+            </button>
+          </section>
+          <section v-else aria-label="Entrar como empleado">
+            <p class="nube-texto"><strong>¿Eres empleado de una tienda?</strong></p>
+            <p class="nube-texto">
+              Entra con el usuario y la contraseña que te dio el jefe. Con internet entras directo a tu tienda; sin
+              internet funciona si ya entraste antes en este teléfono. {{ textoDuracionSesionEmpleado() }}
+            </p>
+            <label class="nube-campo">
+              Usuario
+              <input
+                v-model="empUsuario"
+                type="text"
+                autocapitalize="off"
+                autocomplete="username"
+                placeholder="tu usuario"
+              />
+            </label>
             <label class="nube-campo">
               Contraseña
               <input
-                v-model="empClaveNube"
+                v-model="empClave"
                 type="password"
                 autocomplete="current-password"
                 placeholder="Tu contraseña"
-                @keyup.enter="entrarNubeEmpleado"
+                @keyup.enter="entrarEmpleado"
               />
             </label>
-            <button class="nube-boton" type="button" :disabled="empOcupado" @click="entrarNubeEmpleado">
-              Entrar en la nube
+            <button class="nube-boton" type="button" :disabled="empOcupado" @click="entrarEmpleado">
+              Entrar como empleado
             </button>
-          </template>
-          <template v-else-if="empleado.vinculo === 'sin-cuenta'">
-            <p class="nube-texto">
-              Este empleado no tiene usuario ni contraseña: pídele al jefe que te añada el acceso en Equipo.
-            </p>
-          </template>
-          <button class="nube-boton nube-secundario" type="button" :disabled="empOcupado" @click="salirEmpleado">
-            Salir como empleado
-          </button>
-        </section>
-        <section v-else aria-label="Entrar como empleado">
-          <p class="nube-texto"><strong>¿Eres empleado de una tienda?</strong></p>
+            <p v-if="empAviso" class="nube-aviso">{{ empAviso }}</p>
+          </section>
+        </template>
+
+        <!-- ADR-0015: sin cuentas, la entrada es solo con Google (la
+             cuenta de Google de siempre) y el estado de sincronización. -->
+        <section v-if="!CUENTAS_EMPLEADOS_ACTIVO && !sesion" aria-label="Entrar con Google">
           <p class="nube-texto">
-            Entra con el usuario y la contraseña que te dio el jefe. Con internet entras directo a tu tienda; sin
-            internet funciona si ya entraste antes en este teléfono. {{ textoDuracionSesionEmpleado() }}
+            Entra con tu cuenta de Google para guardar una copia en la nube y tener los mismos datos en todos tus
+            teléfonos. Lo que ya está en este teléfono no se pierde: se une con lo de la cuenta.
           </p>
-          <label class="nube-campo">
-            Usuario
-            <input
-              v-model="empUsuario"
-              type="text"
-              autocapitalize="off"
-              autocomplete="username"
-              placeholder="tu usuario"
-            />
-          </label>
-          <label class="nube-campo">
-            Contraseña
-            <input
-              v-model="empClave"
-              type="password"
-              autocomplete="current-password"
-              placeholder="Tu contraseña"
-              @keyup.enter="entrarEmpleado"
-            />
-          </label>
-          <button class="nube-boton" type="button" :disabled="empOcupado" @click="entrarEmpleado">
-            Entrar como empleado
-          </button>
-          <p v-if="empAviso" class="nube-aviso">{{ empAviso }}</p>
+          <button class="nube-boton" type="button" :disabled="ocupado" @click="entrar">Entrar con Google</button>
         </section>
 
-        <section v-if="!sesion" aria-label="Entrar con correo y clave">
+        <section v-if="CUENTAS_EMPLEADOS_ACTIVO && !sesion" aria-label="Entrar con correo y clave">
           <p class="nube-texto">
             Entra con tu correo y tu clave para guardar una copia en la nube y tener los mismos datos en todos tus
             teléfonos. Lo que ya está en este teléfono no se pierde: se une con lo de la cuenta.
@@ -496,7 +522,7 @@ onBeforeUnmount(() => {
           </button>
         </section>
 
-        <template v-else-if="!confirmandoSalida">
+        <template v-if="sesion && !confirmandoSalida">
           <p class="nube-texto">
             Sesión iniciada como <strong>{{ sesion.correo ?? 'usuario de Google' }}</strong>.
           </p>
@@ -509,7 +535,10 @@ onBeforeUnmount(() => {
                teléfono. Solo se avisa; nada se bloquea. No se muestra
                con sesión de empleado activa: ahí ser miembro es lo
                normal (es el empleado, no el jefe). -->
-          <p v-if="nube.miembroOtraTienda && !empleado.haySesionEmpleado" class="nube-aviso">
+          <p
+            v-if="CUENTAS_EMPLEADOS_ACTIVO && nube.miembroOtraTienda && !empleado.haySesionEmpleado"
+            class="nube-aviso"
+          >
             Esta cuenta es miembro de otra tienda: en la nube ves la tienda de tu jefe, no la de este teléfono. Si esta
             es tu tienda, sal de esa otra tienda o entra con otra cuenta.
           </p>
@@ -524,7 +553,10 @@ onBeforeUnmount(() => {
                «Crear mi tienda» SOLO para quien entró con Google (el
                primer jefe se crea con Google); quien entró por correo
                solo puede «Unirme a una tienda». -->
-          <template v-if="!nube.eleccionTienda">
+          <!-- ADR-0015: la elección de tienda es del sistema de cuentas;
+               con la llave apagada no se muestra (la sincronización con
+               Google sigue igual, sobre la tienda de la propia cuenta). -->
+          <template v-if="CUENTAS_EMPLEADOS_ACTIVO && !nube.eleccionTienda">
             <p class="nube-texto"><strong>¿Qué quieres hacer con esta cuenta?</strong></p>
             <button
               v-if="nube.puedeCrearTienda"
@@ -554,7 +586,7 @@ onBeforeUnmount(() => {
               y tu contraseña.
             </p>
           </template>
-          <template v-else-if="nube.eleccionTienda === 'crear'">
+          <template v-else-if="CUENTAS_EMPLEADOS_ACTIVO && nube.eleccionTienda === 'crear'">
             <p class="nube-texto">
               <strong>Ya eres jefe de tu tienda.</strong> Tu tienda es tu propia cuenta: no hay nada más que crear. Ve a
               Equipo para crear empleados.
@@ -564,7 +596,7 @@ onBeforeUnmount(() => {
               Cambiar elección
             </button>
           </template>
-          <template v-else>
+          <template v-else-if="CUENTAS_EMPLEADOS_ACTIVO">
             <p class="nube-texto">
               <strong>Para unirte, tu jefe te crea la cuenta en persona en Equipo.</strong> Pídele tu usuario y tu
               contraseña y entra arriba como empleado.
@@ -590,7 +622,7 @@ onBeforeUnmount(() => {
           </button>
         </template>
 
-        <template v-else>
+        <template v-if="sesion && confirmandoSalida">
           <p class="nube-texto">
             <strong>¿Cerrar la sesión de {{ sesion.correo ?? 'Google' }}?</strong>
           </p>
@@ -673,7 +705,7 @@ onBeforeUnmount(() => {
   font-size: 1.15rem;
 }
 
-/* W-P1: listado de descartes dentro de «Nube y cuenta». */
+/* W-P1: listado de descartes dentro de «Nube y sincronización». */
 .nube-descartes {
   padding-top: 12px;
   border-top: 1px solid var(--brd);

@@ -2,8 +2,14 @@
   <section v-if="sec === 'ventas'" class="fade-up">
     <h1 class="view-title">Ventas</h1>
     <!-- Lote A10: acceso revocado — el teléfono se bloquea solo al recibir
-         la revocación y borra los datos del negocio. -->
-    <div v-if="empleadoStore.revocado" class="card" role="alert" style="border-left: 4px solid var(--bad-d)">
+         la revocación y borra los datos del negocio. ADR-0015: con las
+         cuentas desactivadas ninguna de estas tarjetas se muestra. -->
+    <div
+      v-if="CUENTAS_EMPLEADOS_ACTIVO && empleadoStore.revocado"
+      class="card"
+      role="alert"
+      style="border-left: 4px solid var(--bad-d)"
+    >
       <h2 class="card-title">Tu acceso fue revocado</h2>
       <p class="muted" style="font-size: 0.85rem">
         El jefe te quitó el acceso a la tienda. Este teléfono ya no tiene los datos del negocio: se borraron al recibir
@@ -12,7 +18,7 @@
     </div>
     <!-- Lote A10: terminal bloqueado por el jefe — temporal, no borra nada. -->
     <div
-      v-else-if="empleadoStore.bloqueado && empleadoStore.haySesionEmpleado"
+      v-else-if="CUENTAS_EMPLEADOS_ACTIVO && empleadoStore.bloqueado && empleadoStore.haySesionEmpleado"
       class="card"
       role="alert"
       style="border-left: 4px solid var(--warn)"
@@ -24,7 +30,14 @@
       </p>
     </div>
     <!-- Lote A10: avisos del jefe — tarjeta hasta marcarlos como leídos. -->
-    <template v-if="empleadoStore.haySesionEmpleado && !empleadoStore.bloqueado && !empleadoStore.revocado">
+    <template
+      v-if="
+        CUENTAS_EMPLEADOS_ACTIVO &&
+        empleadoStore.haySesionEmpleado &&
+        !empleadoStore.bloqueado &&
+        !empleadoStore.revocado
+      "
+    >
       <div v-for="a in avisosSinLeer" :key="a.id" class="card" style="border-left: 4px solid var(--pri)">
         <div style="display: flex; gap: 0.5rem; align-items: flex-start">
           <div style="flex: 1">
@@ -37,7 +50,7 @@
     </template>
     <!-- TURNO (modo empleado + cuadre por turno activo): el empleado abre y
          cierra su turno desde aquí; en modo dueño el turno vive en Reportes. -->
-    <PanelTurno v-if="cfg.modoEmpleado && cfg.turnosActivos" compact />
+    <PanelTurno v-if="CUENTAS_EMPLEADOS_ACTIVO && cfg.modoEmpleado && cfg.turnosActivos" compact />
     <div v-if="!empleadoStore.bloqueado && !empleadoStore.revocado" class="card">
       <h2 class="card-title">
         <icon name="cart" :size="18" :color="sec === 'ventas' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Nueva venta
@@ -289,7 +302,15 @@
          sin totales de la tienda y sin anular. Desde aquí cobra abonos
          (sub-ruta `ventas/abonos`, D6). En modo legado no hay identidad
          y no se muestra nada (como antes, sin historial). -->
-    <div v-if="empleadoStore.haySesionEmpleado && !empleadoStore.bloqueado && !empleadoStore.revocado" class="card">
+    <div
+      v-if="
+        CUENTAS_EMPLEADOS_ACTIVO &&
+        empleadoStore.haySesionEmpleado &&
+        !empleadoStore.bloqueado &&
+        !empleadoStore.revocado
+      "
+      class="card"
+    >
       <h2 class="card-title">
         <icon name="list" :size="18" :color="sec === 'ventas' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Mis ventas de
         hoy ({{ misVentasHoy.length }})
@@ -871,6 +892,7 @@ import { useClientesStore, normalizarNombreCliente } from '../stores/useClientes
 import { useHistorial } from '../composables/useHistorial';
 import { useEscanerCodigo } from '../composables/useEscanerCodigo';
 import PanelTurno from '../components/PanelTurno.vue';
+import { CUENTAS_EMPLEADOS_ACTIVO } from '../features';
 import CalculadoraBilletes from '../components/CalculadoraBilletes.vue';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
@@ -919,7 +941,11 @@ const cfg = configStore.cfg;
 // (sub-ruta `ventas/abonos`, D6). En modo legado no hay identidad: no
 // hay «mis ventas» que mostrar (como antes, sin historial).
 const empleadoStore = useEmpleadoStore();
-const modoEmpleadoActivo = computed(() => esModoEmpleadoActivo(cfg.modoEmpleado, empleadoStore.haySesionEmpleado));
+// ADR-0015: con las cuentas desactivadas el modo empleado nunca está
+// activo (el interruptor legado guardado se ignora).
+const modoEmpleadoActivo = computed(
+  () => CUENTAS_EMPLEADOS_ACTIVO && esModoEmpleadoActivo(cfg.modoEmpleado, empleadoStore.haySesionEmpleado)
+);
 const misVentasHoy = computed(() => {
   const e = empleadoStore.empleadoActivo;
   if (!empleadoStore.haySesionEmpleado || !e) return [];

@@ -62,8 +62,8 @@
             style="width: 100%"
           />
           <p style="font-size: 0.75rem; color: var(--mut); margin: 0.25rem 0 0">
-            Tope de lo que puede deber en fiados. Si una venta fiada lo supera, la app avisa y el jefe decide si la
-            permite.
+            Tope de lo que puede deber en fiados. Si una venta fiada lo supera, la app avisa y
+            {{ CUENTAS_EMPLEADOS_ACTIVO ? 'el jefe decide' : 'tú decides' }} si la permite.
           </p>
         </div>
         <button class="btn ok" :disabled="guardandoEdicion" @click="guardarEdicion">
@@ -204,6 +204,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue';
+import { CUENTAS_EMPLEADOS_ACTIVO } from '../features';
 import { useRoute, useRouter } from 'vue-router';
 import { n } from '../utils/numero';
 import { fmt, fmtFH } from '../utils/formato';

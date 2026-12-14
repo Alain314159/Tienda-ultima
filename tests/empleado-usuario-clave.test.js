@@ -24,6 +24,10 @@ import { useNubeStore } from '../src/stores/useNubeStore';
 import { prepararEmpleadoNuevo } from '../src/services/empleados';
 import { empleadoPuedeVender, identidadEmpleado, sesionEmpleadoVigente } from '../src/services/modoEmpleado';
 
+// ADR-0015: este archivo prueba el sistema de cuentas dormido, así que
+// corre con la llave encendida (en la app está apagada).
+vi.mock('../src/features', () => ({ CUENTAS_EMPLEADOS_ACTIVO: true }));
+
 async function limpiar() {
   await Promise.all([db.empleados.clear(), db.dispositivos.clear(), db.miembros.clear(), db.cambios.clear()]);
   localStorage.clear();

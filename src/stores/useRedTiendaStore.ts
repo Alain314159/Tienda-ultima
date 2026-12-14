@@ -44,6 +44,7 @@ import type { EmparejamientoRecordado, EstadoCanal, Latido, RolCanal } from '../
 import { useNubeStore } from './useNubeStore';
 import { useEmpleadoStore } from './useEmpleadoStore';
 import { useEquipoStore } from './useEquipoStore';
+import { CUENTAS_EMPLEADOS_ACTIVO } from '../features';
 
 export type CaminoTienda = 'local' | 'nube' | 'offline';
 
@@ -91,6 +92,8 @@ export function textoIndicadorCamino(
   ahoraMs: number = Date.now()
 ): string {
   if (camino === 'local') {
+    // ADR-0015: sin cuentas no se habla de empleados en el indicador.
+    if (!CUENTAS_EMPLEADOS_ACTIVO) return 'En red local';
     return `En red local · ${conectadosLocal} ${conectadosLocal === 1 ? 'empleado' : 'empleados'}`;
   }
   if (camino === 'nube') {
@@ -154,6 +157,14 @@ export const useRedTiendaStore = defineStore('redTienda', () => {
    * aunque el jefe también tenga empleados creados.
    */
   async function actualizarHayEquipo(): Promise<boolean> {
+    // ADR-0015: con las cuentas desactivadas no hay equipo que
+    // detectar: no se abre el canal persistente jefe/empleado ni se
+    // muestra el indicador de camino. Compartir por WiFi a mano sigue
+    // disponible en su panel.
+    if (!CUENTAS_EMPLEADOS_ACTIVO) {
+      hayEquipo.value = false;
+      return false;
+    }
     // Imports estáticos (arriba), no dinámicos: el `import()` perezoso de
     // estos stores se cuelga en Vitest cuando el módulo aún no está
     // cargado (cadena con date-fns); en la app no hay ciclo que lo impida.

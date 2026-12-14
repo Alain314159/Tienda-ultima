@@ -27,8 +27,12 @@
             "
           >
             <icon name="alert" :size="18"></icon> Otra pestaña de Tienda Pro está abierta. Ciérrala para evitar
-            conflictos de datos. Jefe y empleado no pueden trabajar en dos pestañas del mismo navegador: la sesión es
-            compartida; el empleado necesita otro navegador o otro teléfono.
+            conflictos de datos.
+            <template v-if="CUENTAS_EMPLEADOS_ACTIVO">
+              Jefe y empleado no pueden trabajar en dos pestañas del mismo navegador: la sesión es compartida; el
+              empleado necesita otro navegador o otro teléfono.
+            </template>
+            <template v-else>La sesión es compartida entre pestañas: cierra una de las dos.</template>
           </div>
 
           <button class="ajustes-menu-row" data-menu="tienda" @click="ui.ajustesSeccion = 'tienda'">
@@ -671,6 +675,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch, onMounted } from 'vue';
+import { CUENTAS_EMPLEADOS_ACTIVO } from '../features';
 import { DialogRoot, DialogPortal, DialogOverlay, DialogContent, DialogTitle, DialogDescription } from 'reka-ui';
 import { esNativo } from '../services/platform';
 import { fmtFH } from '../utils/formato';

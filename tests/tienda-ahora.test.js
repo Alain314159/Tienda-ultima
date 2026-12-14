@@ -6,8 +6,12 @@
  * diseño §7.1. Fechas fijas (día 2026-12-07, «ahora» 12:00) para que
  * los umbrales (30 min sin sincronizar) sean exactos.
  */
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { resumenTiendaAhora, UMBRAL_SIN_SINCRONIZAR_MS } from '../src/services/tiendaAhora';
+
+// ADR-0015: este archivo prueba el sistema de cuentas dormido, así que
+// corre con la llave encendida (en la app está apagada).
+vi.mock('../src/features', () => ({ CUENTAS_EMPLEADOS_ACTIVO: true }));
 
 const HOY = '2026-12-07';
 const AHORA = Date.parse('2026-12-07T12:00:00');

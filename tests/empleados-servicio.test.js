@@ -15,7 +15,7 @@
  * - Camino, último contacto y «revocación pendiente de entrega».
  * - Permisos (mapa a mano, 2 roles): solo el jefe gestiona Equipo.
  */
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import {
   NOMBRE_EMPLEADO_MAX,
   aprobarSolicitud,
@@ -52,6 +52,10 @@ import {
 } from '../src/services/empleados';
 import { credencialCaducada, credencialIndefinida, esEmpleadoActivo } from '../src/types/empleado';
 import { verificarPin } from '../src/services/pin';
+
+// ADR-0015: este archivo prueba el sistema de cuentas dormido, así que
+// corre con la llave encendida (en la app está apagada).
+vi.mock('../src/features', () => ({ CUENTAS_EMPLEADOS_ACTIVO: true }));
 
 const AHORA = new Date('2026-12-07T12:00:00.000Z');
 

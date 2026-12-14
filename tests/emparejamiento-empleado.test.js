@@ -12,13 +12,17 @@
  * Es la misma sesión que `sincronizarPorCanal` (src/sync/enlace.ts): dos
  * bases unidas por un canal de memoria, como en sync-enlace.test.js.
  */
-import { describe, it, expect, beforeEach, afterAll } from 'vitest';
+import { describe, it, expect, beforeEach, afterAll, vi } from 'vitest';
 import 'fake-indexeddb/auto';
 import { TiendaProDB } from '../src/db';
 import { instalarSeguimiento } from '../src/sync/seguimiento';
 import { sincronizarPorCanal } from '../src/sync/enlace';
 import { hashPin, verificarPin } from '../src/services/pin';
 import { TABLAS_SINCRONIZABLES } from '../src/sync/tipos';
+
+// ADR-0015: este archivo prueba el sistema de cuentas dormido, así que
+// corre con la llave encendida (en la app está apagada).
+vi.mock('../src/features', () => ({ CUENTAS_EMPLEADOS_ACTIVO: true }));
 
 const Jefe = new TiendaProDB('EmpEmpleadoJefe');
 const Empleado = new TiendaProDB('EmpEmpleadoEmpleado');

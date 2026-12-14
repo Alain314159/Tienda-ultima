@@ -96,16 +96,14 @@ async function esperar(cond, ms = 5000) {
 }
 
 describe('E14: BottomNav marca "Más" desde las secciones del menú Más', () => {
-  it.each(['caja', 'resumenes', 'turnos-empleados', 'fiados'])(
-    'sec=%s marca Más como activo con el sheet cerrado',
-    (sec) => {
-      const w = montar(BottomNav, { sec, masActivo: false });
-      const botones = w.findAll('button');
-      const mas = botones.filter((b) => b.text().trim() === 'Más')[0];
-      expect(mas.classes()).toContain('activo');
-      w.unmount();
-    }
-  );
+  // ADR-0015: turnos-empleados ya no es sección (cuentas desactivadas).
+  it.each(['caja', 'resumenes', 'fiados', 'clientes'])('sec=%s marca Más como activo con el sheet cerrado', (sec) => {
+    const w = montar(BottomNav, { sec, masActivo: false });
+    const botones = w.findAll('button');
+    const mas = botones.filter((b) => b.text().trim() === 'Más')[0];
+    expect(mas.classes()).toContain('activo');
+    w.unmount();
+  });
 
   it('en Inicio/Ventas/Compras/Inventario, Más no queda marcado si el sheet está cerrado', () => {
     for (const sec of ['dashboard', 'ventas', 'compras', 'inventario']) {

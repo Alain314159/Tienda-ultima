@@ -79,7 +79,8 @@ async function montarApp() {
   return { app, contenedor, errores };
 }
 
-const VISTAS = ['dashboard', 'ventas', 'compras', 'inventario', 'caja', 'turnos-empleados', 'resumenes', 'fiados'];
+// ADR-0015: turnos-empleados ya no es ruta (cuentas desactivadas).
+const VISTAS = ['dashboard', 'ventas', 'compras', 'inventario', 'caja', 'resumenes', 'fiados'];
 
 describe('Montaje de la app', () => {
   beforeAll(() => {
@@ -156,9 +157,9 @@ describe('Sheet Más cierra al abrir Nube y WiFi', () => {
     expect(contenedor.innerHTML).toContain(textoPanel);
   }
 
-  it('Nube y cuenta cierra el sheet y muestra su panel', async () => {
+  it('Nube y sincronización cierra el sheet y muestra su panel', async () => {
     const { app, contenedor, errores } = await montarApp();
-    await abrirDesdeSheet(contenedor, 'Nube y cuenta', 'Nube y cuenta');
+    await abrirDesdeSheet(contenedor, 'Nube y sincronización', 'Nube y sincronización');
     const graves = errores.filter((e) => e.includes('Vue warn') || e.includes('ERROR_HANDLER'));
     expect(graves).toEqual([]);
     app.unmount();

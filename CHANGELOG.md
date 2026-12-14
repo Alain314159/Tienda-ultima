@@ -2,7 +2,7 @@
 
 > **Lector:** quien mantiene la app o su asistente de IA ·
 > **Tipo:** referencia · **Versión de la app:** la vigente en
-> `package.json` (7.0.1) · **Última revisión:** 2026-12-10
+> `package.json` (7.0.2) · **Última revisión:** 2026-12-14
 
 Todos los cambios notables de este proyecto se documentan en este archivo.
 
@@ -11,6 +11,13 @@ y el versionado sigue [Semantic Versioning](https://semver.org/).
 La versión más reciente va primero. Fechas en ISO 8601 (`AAAA-MM-DD`).
 
 ## [Unreleased]
+
+## [7.0.2] - 2026-12-14
+
+### Changed
+
+- **Empleados y cuentas desactivados** (2026-12-14, por orden de Alain; ADR-0015): el sistema de cuentas jefe/empleados queda dormido tras la llave `CUENTAS_EMPLEADOS_ACTIVO` en `src/features.ts` (apagada, sin interruptor en Ajustes), sin borrar su código. Nada de empleados se muestra: sin Equipo, sin «La tienda ahora mismo», sin ventas en conflicto, sin avisos del jefe y sin «Turnos y empleados» (sus rutas no se registran); «Nube y cuenta» pasa a «Nube y sincronización» y solo ofrece entrar con Google y el estado de sincronización; ninguna sesión de empleado puede activarse (ni guardada ni modo empleado legado); el cierre del día en Caja es el de usuario único; y Compartir por WiFi ya no ofrece unirse como empleado. La sincronización sigue con la cuenta de Google (Supabase) y por WiFi, como antes de las cuentas. Esquema Dexie 17 y piso nativo OTA 7.0.0 / 70000 sin cambios. Los tests del sistema dormido siguen corriendo con la llave encendida (mock) y hay tests nuevos del estado oculto; el job E2E de cuentas de CI queda desactivado con `if: false`. Docs: ADR-0015 (con la guía para retomarlo), Manual y Arquitectura al día.
+
 
 ### Added
 

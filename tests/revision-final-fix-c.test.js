@@ -58,6 +58,11 @@ import AppIcon from '../src/components/AppIcon.vue';
 import GlobalSearch from '../src/components/GlobalSearch.vue';
 import BottomNav from '../src/components/BottomNav.vue';
 import SheetMas from '../src/components/SheetMas.vue';
+
+// ADR-0015: este archivo prueba el sistema de cuentas dormido, así que
+// corre con la llave encendida (en la app está apagada).
+vi.mock('../src/features', () => ({ CUENTAS_EMPLEADOS_ACTIVO: true }));
+
 import ClientesView from '../src/views/ClientesView.vue';
 import CajaView from '../src/views/CajaView.vue';
 import ComprasView from '../src/views/ComprasView.vue';

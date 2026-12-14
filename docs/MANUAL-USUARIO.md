@@ -2,11 +2,11 @@
 
 > **Lector:** quien usa la app ·
 > **Tipo:** guía · **Versión de la app:** la vigente en `package.json` ·
-> **Última revisión:** 2026-12-09 (prueba en dos pestañas: dos pestañas no sirven como jefe + empleado; «Sin nube» en modo local; pedir cambios sin empleados resuelve al momento) · **Estado:** vigente
+> **Última revisión:** 2026-12-14 (empleados y cuentas desactivados: sin Equipo, sin «La tienda ahora mismo» y sin Turnos y empleados; la sincronización es con la cuenta de Google y por WiFi) · **Estado:** vigente
 
 Guía de uso de la app, sección por sección. Todo funciona sin internet: los datos se guardan en el teléfono y la sincronización (nube o WiFi) es opcional. Los importes se muestran en la moneda configurada y las fechas se interpretan en la hora local del teléfono.
 
-La barra inferior tiene cuatro secciones fijas — **Inicio, Ventas, Compras, Inventario** — y el botón **Más**, que abre el resto, agrupado en tres grupos: **Tienda** (Fiados, Clientes, Equipo, La tienda ahora mismo — con el bloque de Ventas en conflicto cuando hay alguna), **Finanzas** (Caja, Resúmenes, Turnos y empleados) y **Sincronización y ajustes** (Compartir por WiFi, Nube y cuenta, Ajustes).
+La barra inferior tiene cuatro secciones fijas — **Inicio, Ventas, Compras, Inventario** — y el botón **Más**, que abre el resto, agrupado en tres grupos: **Tienda** (Fiados, Clientes), **Finanzas** (Caja, Resúmenes) y **Sincronización y ajustes** (Compartir por WiFi, Nube y sincronización, Ajustes).
 
 > **Consejo:** arriba de cada pantalla hay un icono de lupa para la búsqueda global (ver [Búsqueda global](#búsqueda-global)). El nombre de la tienda se cambia en **Ajustes**.
 
@@ -66,7 +66,7 @@ La ganancia de cada venta se ve en el historial de ventas.
 
 ### Precio congelado en el carrito
 
-El precio de un producto queda **congelado al entrar al carrito**: si el jefe cambia el precio en el catálogo mientras el empleado vende, el empleado cobra el precio anterior (el que tenía el producto al entrar). Arriba del historial, el jefe ve un aviso discreto con cuántas ventas del período se cobraron con precio anterior («N ventas cobradas con precio anterior al cambio de catálogo»).
+El precio de un producto queda **congelado al entrar al carrito**: si el precio del catálogo cambia mientras vendes (por ejemplo, porque otro teléfono tuyo sincronizó un precio nuevo), cobras el precio anterior (el que tenía el producto al entrar). Arriba del historial hay un aviso discreto con cuántas ventas del período se cobraron con precio anterior («N ventas cobradas con precio anterior al cambio de catálogo»).
 
 ## Fiados (ventas a crédito)
 
@@ -98,11 +98,7 @@ Un abono mayor que el saldo se rechaza (no se recorta en silencio). El cliente n
 
 ### Modo empleado
 
-Para dejar el teléfono en manos de un empleado: activa el **Modo empleado** en **Más → Turnos y empleados**. La app queda en **solo ventas**: la barra inferior muestra solo **Ventas**, el historial de ventas se oculta y no se puede ir a Inicio, Compras, Inventario, Caja ni Turnos y empleados. Arriba aparece el aviso **«Modo empleado — Solo ventas»** con el botón **Salir**.
-
-- Para encenderlo hace falta tener el **PIN activado** (si no, la app no lo enciende y te lo dice).
-- Para salir solo vale el **PIN del dueño**: toca **Salir** y escribe el PIN.
-- Si el **cuadre por turno** también está activado, el empleado puede **abrir y cerrar su turno** desde la propia pantalla de Ventas, y al cerrar verá la diferencia de su caja. El dueño revisa los turnos cerrados en **Turnos y empleados → Cuadre por Turno**.
+Desactivado desde el 2026-12-14, junto con todo el sistema de empleados y cuentas: ya no aparece en la app ni se puede activar (ver [Empleados y cuentas (desactivado)](#empleados-y-cuentas-desactivado)).
 
 ## Compras
 
@@ -211,12 +207,7 @@ Un solo **Historial** cronológico agrupa socios, aportes, retiros, repartos y g
 
 ### Cerrar día
 
-Antes de cerrar el período, en Caja, tarjeta **Cerrar día**:
-
-1. Toca **Pedir cambios pendientes**: la app pide a cada teléfono de empleado sus cambios (por la red local y por la nube) y espera a que lleguen. Si no hay empleados activos, resuelve al momento con «No hay empleados activos»: no hay a quién pedir nada.
-2. Revisa el resumen por empleado: ventas de hoy, efectivo de hoy, último contacto y cuántas ventas siguen sin sincronizar. El empleado con algo pendiente o sin contacto se nombra («Falta Luis: 3 ventas sin sincronizar»).
-3. Si falta algo, decides: **Volver a pedir** para esperar a que llegue, o **Arqueo y cierre con lo que hay**. Si todos están al día, toca **Ir al arqueo**.
-4. Haz el arqueo y cierra el período como siempre. Las ventas que lleguen tarde caen en el período siguiente.
+Antes de cerrar el período, en Caja, tarjeta **Cerrar día**: arquea la caja y cierra el período directamente. (El paso de pedir cambios pendientes a los teléfonos de los empleados quedó desactivado con el sistema de cuentas el 2026-12-14; ver [Empleados y cuentas (desactivado)](#empleados-y-cuentas-desactivado).)
 
 ## Resúmenes
 
@@ -250,99 +241,16 @@ El Libro diario es expandible (botón **Ver Libro diario**). Al entrar, la app r
 
 > **Lo que el Libro diario no tiene:** no hay apartados de «Estado de resultados» (sus cifras están en el Resumen del Cuadre por período, arriba), ni de «Flujo de caja» (no existe ese reporte: las entradas y salidas de efectivo solo se ven reflejadas en el saldo de caja, el arqueo y los asientos), ni de «Cuentas por pagar» (la base guarda una tabla de pasivos con acreedor, monto y vencimiento, y la app avisa si una deuda vence, pero no hay ninguna pantalla para ver, crear o pagar deudas; el único pasivo del balance general son los pagos por fuera de caja).
 
-## Turnos y empleados
+## Empleados y cuentas (desactivado)
 
-**Ruta:** **Más → Turnos y empleados**.
+Desde el 2026-12-14 el sistema de empleados y cuentas está **desactivado**: no aparece en la app y no se puede activar desde Ajustes. Ya no hay sección **Equipo**, ni **Turnos y empleados**, ni **«La tienda ahora mismo»**, ni ventas en conflicto, ni avisos del jefe, ni entrada como empleado. La app es de un solo usuario.
 
-Esta sección agrupa los turnos de venta y el modo empleado. El arqueo y el cierre de período viven en [Caja](#caja); el Cuadre por período y el Libro diario, en [Resúmenes](#resúmenes).
+La sincronización sigue como antes de las cuentas:
 
-### Cuadre por Turno
+- **Nube y sincronización** (en **Más**): entras con tu **cuenta de Google** y los datos se guardan en la nube (Supabase), iguales en todos tus teléfonos. Ahí también se ve el estado de la sincronización.
+- **Compartir por WiFi** (en **Más**): une dos teléfonos tuyos en la misma red WiFi y pasa los cambios de uno a otro, sin internet.
 
-Un **turno** es un periodo de trabajo con apertura y cierre, pensado para cuando un empleado vende. El interruptor **Cuadre por turno** de esta misma sección está **aparcado desde el 2026-12-09: no se puede activar**. La tarjeta solo aparece si lo tenías encendido de antes; los turnos ya cerrados se siguen consultando en **Resúmenes**.
-
-1. **Abrir turno:** escribe el efectivo que hay en caja y, si quieres, quién vende. Solo puede haber un turno abierto a la vez.
-2. Mientras el turno está abierto, la tarjeta muestra en vivo las **ventas del turno** y el **efectivo esperado** (inicial + ventas).
-3. **Cerrar turno:** escribe el efectivo contado al cerrar. La app muestra la **diferencia** (contado − esperado): si falta es un faltante, si sobra es un sobrante. La diferencia queda guardada en el turno, con fecha y nota opcional.
-4. Debajo quedan los **Turnos cerrados**, con sus ventas, lo esperado, lo contado y la diferencia. Cada turno tiene el botón **Ver cuadre del turno**, que abre Resúmenes con el Cuadre por período de ese turno (apertura → cierre) con las mismas reglas.
-
-> El cierre de turno **no mueve la caja ni genera asientos**: es solo un registro. Las ventas del turno ya se cuentan una vez por fecha en el cuadre y en el cierre de período, así que no se duplican. Si la diferencia hay que ajustarla en la caja, se hace con un **arqueo** (que sí registra el ajuste). Los turnos **no se sincronizan** entre dispositivos: viven solo en el teléfono donde se abrieron.
-
-### Modo empleado
-
-El interruptor **Modo empleado** también vive aquí (ver [Modo empleado](#modo-empleado)). Para encenderlo hace falta tener el PIN activado. Si el empleado tiene su propia cuenta (usuario y contraseña), no hace falta este interruptor: entra con su usuario en «Nube y cuenta → Entrar como empleado» y la app queda en solo ventas con su identidad (ver [Equipo](#equipo)).
-
-## Equipo
-
-**Ruta:** **Más → Equipo**. **Solo el jefe**: el empleado no ve esta pantalla ni llega a ella por ningún enlace (el guard del router la bloquea en modo empleado y lo devuelve a Ventas).
-
-Aquí se gestiona quién puede vender en la tienda:
-
-### Añadir empleado
-
-1. Escribe el **nombre**, un **usuario** (único en toda la nube, mín. 3 caracteres) y una **contraseña** (mín. 6 caracteres) para ese empleado.
-2. Elige la **validez de la credencial**: **7 días (se renueva sola)** o **Indefinida (nunca caduca)**.
-3. Pulsa **Crear empleado**. La app genera su **código de invitación de 6 dígitos** (y su QR).
-
-> El PIN **ya no se pide al crear al empleado** (desde la revisión final, 2026-12-08): el empleado nace sin PIN y entra con su usuario y su contraseña. El PIN sigue existiendo como dato heredado (para anular con PIN y para el modo empleado del dueño) y se puede poner después con **Cambiar PIN** en su fila, que revoca y vuelve a crear al empleado.
-
-La contraseña se guarda solo como hash: nadie la puede ver, ni siquiera el jefe. La contraseña **dísela al empleado en persona: no se puede recuperar después, solo cambiarla** (ver [Cambiar la contraseña](#cambiar-la-contraseña)). Con su usuario y su contraseña el empleado entra directo en su teléfono (con internet); sin internet entra si ya entró antes en ese teléfono. El usuario es único en toda la nube: si otra tienda ya lo usa, habrá que elegir otro.
-
-> **Jefe y empleado, cada uno en su teléfono:** dos pestañas del mismo navegador **no** sirven para probar jefe + empleado. Las pestañas comparten la sesión: al entrar como empleado en una y recargar la otra, la del jefe se convierte también en sesión de empleado. El empleado necesita otro navegador o, mejor, su propio teléfono. Si la app detecta otra pestaña abierta, avisa arriba con «App abierta en otra pestaña».
-
-La credencial del empleado **caduca a los 7 días** y se renueva sola al entrar y tras cada sincronización; un teléfono que no vuelve a sincronizar deja de poder entrar cuando caduca. La lista avisa con «Credencial por caducar» cuando queda 1 día o menos. Al crear al empleado puedes elegir **Indefinida (nunca caduca)**: con ella, un empleado revocado o bloqueado puede seguir entrando sin internet hasta que su teléfono sincronice; con 7 días, el teléfono deja de funcionar sin internet a los 7 días como máximo aunque no sincronice. La validez se puede cambiar después desde su fila («Poner credencial indefinida» / «Poner credencial de 7 días») y se conserva al cambiar el PIN o la contraseña.
-
-Si el empleado se creó antes, solo con PIN local (sin usuario ni contraseña), su fila tiene **Dar acceso**: escribe ahí su usuario y su contraseña nuevos.
-
-### Crear cuenta en la nube
-
-Si el jefe tiene sesión de nube, la cuenta del empleado se crea al crearlo. Si se creó sin internet (o se migró del esquema viejo), su fila muestra **Crear cuenta en la nube**: escribe su contraseña (la que le diste al crearlo) y pulsa **Crear cuenta**. La cuenta queda unida a tu tienda desde el primer momento, sin solicitud ni aprobación, y el empleado entra directo con su usuario y su contraseña, sin WiFi previo. Un usuario revocado no se puede reutilizar sin borrar su cuenta en el panel de Supabase.
-
-### Invitación (código o QR)
-
-Pulsa **Invitación** en un empleado para ver su código de 6 dígitos y su QR, con su usuario. El empleado abre la app → «Nube y cuenta» → **Entrar como empleado** y escribe su usuario y su contraseña: con internet entra directo a tu tienda. Si aún no tiene cuenta en la nube (se crea al crearlo o con «Crear cuenta en la nube» en su fila), primero tiene que entrar por WiFi: «Compartir por WiFi» → «Me uno como empleado» con el código que muestra este teléfono (el acceso llega por la red local, sin crear ninguna cuenta por QR). El código solo vale para ese empleado; **Generar código nuevo** invalida el viejo. Si el QR no se dibuja, es porque la librería necesita internet la primera vez: el código de 6 dígitos sigue valiendo.
-
-La lista muestra por cada empleado su **camino** (Por nube si tiene cuenta vinculada, Local si solo va por la red local, Sin vincular si aún no se ha unido) y su **último contacto** («hace 5 min», «Nunca» si su teléfono no se ha visto nunca).
-
-### Sin solicitudes de unión: el jefe crea la cuenta
-
-No hay solicitudes que aprobar: **nadie pide unirse a la tienda**.
-El jefe crea al empleado en persona (nombre + usuario + contraseña)
-y su cuenta en la nube queda unida a la tienda desde el primer
-momento, sin solicitud ni aprobación. (En el código queda la función
-`aprobarSolicitud`, pero no hay ninguna pantalla ni flujo que la use:
-ningún empleado puede pedir unirse por su cuenta.)
-
-### Cambiar el PIN
-
-**Cambiar el PIN es revocar y volver a crear**: pulsa **Cambiar PIN**, escribe el PIN nuevo y guarda. El empleado viejo queda revocado y se crea uno nuevo con el mismo nombre y el PIN nuevo (con su propio código de invitación). El PIN viejo deja de funcionar en la siguiente sincronización.
-
-### Cambiar la contraseña
-
-Pulsa **Cambiar clave** en su fila, escribe la contraseña actual y la nueva (mín. 6 caracteres) y guarda. Si el empleado ya tiene cuenta en la nube, la de la nube se cambia primero (con la actual); si la nube falla, la contraseña local no se toca. Sin cuenta en la nube, solo cambia la local. La contraseña nueva es la que usará para entrar; la vieja deja de funcionar en cuanto su teléfono sincronice. El usuario no cambia.
-
-### Revocar
-
-Pulsa **Revocar** y confirma. La revocación viaja por la red como cualquier cambio (por la red local en cuanto el teléfono la toca, y por la nube en cuanto sincroniza) y el teléfono revocado se bloquea solo y borra los datos del negocio. Sus ventas anteriores se conservan y se pueden anular una por una si hace falta. Además, la cuenta del empleado se corta en el servidor al instante (deja de ver la tienda aunque su teléfono no haya sincronizado todavía); si no hay internet cuando revocas, el corte queda pendiente y se reintenta solo tras cada sincronización.
-
-Debajo, en **Revocados**, cada empleado muestra si su revocación ya llegó a su teléfono o sigue **pendiente de entrega** (su teléfono no se ha visto desde la revocación y aún no pudo recibirla). Si el corte en el servidor sigue pendiente, lo dice con **Corte en el servidor pendiente**.
-
-### Avisos del jefe
-
-Pulsa **Enviar aviso** en un empleado y escribe una nota corta («Cierra a las 6», «El arroz subió», máx. 280 caracteres). El empleado la ve como tarjeta en Ventas hasta que toca **Entendido**. Debajo de su fila ves los avisos enviados con su estado: **Visto** (con la fecha en que lo leyó) o **Sin leer**. Es de una vía: el empleado solo confirma lectura, no responde.
-
-### Bloquear el terminal
-
-Pulsa **Bloquear** en un empleado para que su teléfono deje de vender y de cobrar abonos hasta que lo desbloquees. Es temporal: no se borra nada ni se revoca la cuenta; al pulsar **Desbloquear** sigue como estaba. El empleado ve «Terminal bloqueado por el jefe» en Ventas. Sirve para parar un terminal sin quitarle el acceso (por ejemplo, mientras resuelves un problema de caja).
-
-### Ventas en conflicto
-
-Cuando dos teléfonos venden la última unidad antes de sincronizar, **ninguna venta se borra**: la segunda queda en el bloque **Ventas en conflicto** de **«La tienda ahora mismo»** (también hay una tarjeta en Equipo cuando hay alguna). Solo el jefe la ve y la resuelve, de una de estas tres formas:
-
-- **Confirmar como encargo**: el cliente lo recoge o lo paga luego. La venta sale de la lista y ya no cuenta como falta de stock.
-- **Confirmar como fiado**: igual, pero además nace el fiado a nombre del cliente que escribas (si la venta ya tiene fiado, no se duplica).
-- **Anular y devolver**: pide PIN y motivo obligatorio; anula la venta, restaura el stock y hay que devolverle el dinero al cliente.
-
-También caen aquí las ventas que llegaron cuando su período ya estaba cerrado: se cuentan en el período actual al cerrarlo (su marca se limpia sola en ese cierre). Si la venta ya no se quiere, se anula desde aquí mismo con devolución.
+El código del sistema de empleados no se borró: quedó dormido por si se quiere retomar. El detalle técnico (dónde está la llave y cómo reactivarlo paso a paso) está en [ADR-0015](decisions/0015-desactivar-cuentas-empleados.md).
 
 ## Búsqueda global
 
@@ -380,7 +288,6 @@ Ajustes es un menú corto de 6 filas: tocar una fila abre esa sección en su pro
 - **Recibo digital por venta:** al terminar una venta, ofrece un recibo con la tienda, la fecha, los productos con cantidad y precio, el total, el método de pago y el vuelto (si lo hay), para compartirlo por WhatsApp o guardarlo en PDF. Viene **apagado por defecto**: con el interruptor apagado la venta termina como antes y no se ofrece ningún recibo.
 - **Escanear código de barras al vender:** muestra el botón **Escanear código** en Ventas para meter el producto al carrito con la cámara (EAN-13, UPC o Code128). Viene **apagado** por defecto; al activarlo, la librería de lectura solo se carga al abrir el escáner. Necesita el código guardado en cada producto (Inventario → Editar producto → Código de barras). En el APK la cámara funciona directo; en la web (PWA) necesita HTTPS y permiso de cámara.
 - **Stock mínimo por defecto:** el número que se pone solo al crear un producto nuevo.
-- **Cuadre por turno** y **Modo empleado:** se mudaron a **Más → Turnos y empleados** (ver [Turnos y empleados](#turnos-y-empleados)).
 
 ### Notificaciones y avisos
 
@@ -401,9 +308,9 @@ Ajustes es un menú corto de 6 filas: tocar una fila abre esa sección en su pro
 
 - **Borrar todos los datos:** elimina permanentemente productos, ventas, compras, gastos, socios, asientos, pasivos, etc. No se puede deshacer (ver [RESPALDOS.md](RESPALDOS.md)). El proceso no cambia: si hay PIN, lo pide primero; luego pide confirmar; luego hay que escribir BORRAR.
 
-Si otra pestaña de Tienda Pro está abierta, aparece un banner arriba del menú de Ajustes para cerrarla y evitar conflictos de datos. Jefe y empleado no pueden trabajar en dos pestañas del mismo navegador: la sesión es compartida; el empleado necesita otro navegador o otro teléfono.
+Si otra pestaña de Tienda Pro está abierta, aparece un banner arriba del menú de Ajustes para cerrarla y evitar conflictos de datos: la sesión es compartida entre pestañas, así que conviene cerrar una de las dos.
 
-Sin sesión de nube ni empleados, el indicador del header dice **«Sin nube»**: los cambios se guardan solo en este teléfono. No hay cola de sincronización que se vacíe porque no hay a dónde mandar nada; en cuanto entres a la nube, la primera sincronización manda todo lo guardado.
+Sin sesión de nube, el indicador del header dice **«Sin nube»**: los cambios se guardan solo en este teléfono. No hay cola de sincronización que se vacíe porque no hay a dónde mandar nada; en cuanto entres con tu cuenta de Google en **Nube y sincronización**, la primera sincronización manda todo lo guardado.
 
 ### Actualizaciones de la app
 

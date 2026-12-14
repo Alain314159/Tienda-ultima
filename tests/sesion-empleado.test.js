@@ -38,6 +38,10 @@ import {
 } from '../src/services/sesionEmpleado';
 import { prepararEmpleadoNuevo } from '../src/services/empleados';
 
+// ADR-0015: este archivo prueba el sistema de cuentas dormido, así que
+// corre con la llave encendida (en la app está apagada).
+vi.mock('../src/features', () => ({ CUENTAS_EMPLEADOS_ACTIVO: true }));
+
 beforeEach(() => {
   localStorage.clear();
 });

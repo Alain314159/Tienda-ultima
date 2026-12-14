@@ -42,6 +42,10 @@ import { prepararEmpleadoNuevo } from '../src/services/empleados';
 import { finDelDiaMs } from '../src/services/sesionEmpleado';
 import router from '../src/router/index';
 
+// ADR-0015: este archivo prueba el sistema de cuentas dormido, así que
+// corre con la llave encendida (en la app está apagada).
+vi.mock('../src/features', () => ({ CUENTAS_EMPLEADOS_ACTIVO: true }));
+
 async function empleadoPrueba() {
   return prepararEmpleadoNuevo(
     { nombre: 'Ana', pin: '1234', usuario: 'ana', clave: 'secreta1' },

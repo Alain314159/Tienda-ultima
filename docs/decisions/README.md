@@ -19,9 +19,10 @@ anterior pasa a `Sustituido por ADR-NNNN`, con su cuerpo intacto.
 | [0006](0006-no-ipv-onat.md)                  | No añadir IPV/ONAT a la app                                                        | Aceptado                | 2026-11-28 |
 | [0007](0007-devoluciones-solo-jefe.md)       | Devoluciones de cliente — solo el jefe                                             | Retirada 2026-12-07     | 2026-12-07 |
 | [0008](0008-backend-supabase.md)             | La app TIENE backend (Supabase)                                                    | Aceptado                | 2026-12-07 |
-| [0009](0009-cuentas-jefe-empleados.md)       | Sistema de cuentas jefe/empleados                                                  | Aceptado                | 2026-12-07 |
+| [0009](0009-cuentas-jefe-empleados.md)       | Sistema de cuentas jefe/empleados                                                  | Sustituido por ADR-0015 | 2026-12-07 |
 | [0010](0010-ota-cloudflare-pages.md)         | Actualizaciones OTA autoalojadas con Cloudflare Pages                              | Aceptado                | 2026-12-07 |
 | [0011](0011-rediseno-2026-12-06.md)          | Rediseño 2026-12-06 (estructura de secciones)                                      | Aceptado                | 2026-12-06 |
 | [0012](0012-funciones-mercado.md)            | Funciones de mercado (decisiones 2026-12-06/07)                                    | Aceptado                | 2026-12-06 |
-| [0013](0013-usuario-clave-empleado.md)       | El empleado entra con usuario y contraseña (D9 nuevo; sustituye el D9 de ADR-0009) | Aceptado                | 2026-12-07 |
+| [0013](0013-usuario-clave-empleado.md)       | El empleado entra con usuario y contraseña (D9 nuevo; sustituye el D9 de ADR-0009) | Sustituido por ADR-0015 | 2026-12-07 |
 | [0014](0014-cierre-decisiones-reservadas.md) | Cierre de las 14 decisiones reservadas (2026-12-09)                                | Aceptado                | 2026-12-09 |
+| [0015](0015-desactivar-cuentas-empleados.md) | Desactivar empleados y cuentas sin borrar el código                                | Aceptado                | 2026-12-14 |

@@ -323,7 +323,7 @@ describe('A-E3: los 5 modales son Dialog de reka-ui', () => {
     w.unmount();
   });
 
-  it('CuentaNube: role=dialog y titulo Nube y cuenta', async () => {
+  it('CuentaNube: role=dialog y titulo Nube y sincronización', async () => {
     const w = mount(CuentaNube, {
       props: { abierto: true },
       global: { stubs: { teleport: true } },
@@ -332,7 +332,7 @@ describe('A-E3: los 5 modales son Dialog de reka-ui', () => {
     const dialogo = w.find('[role="dialog"]');
     expect(dialogo.exists()).toBe(true);
     expect(dialogo.attributes('aria-modal')).toBe('true');
-    expect(dialogo.text()).toContain('Nube y cuenta');
+    expect(dialogo.text()).toContain('Nube y sincronización');
     w.unmount();
   });
 

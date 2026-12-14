@@ -33,6 +33,10 @@ import { correoDeUsuarioEmpleado, esCodigoInvitacion, parsearTextoInvitacion } f
 import { verificarPin } from '../src/services/pin';
 import routerReal from '../src/router/index';
 
+// ADR-0015: este archivo prueba el sistema de cuentas dormido, así que
+// corre con la llave encendida (en la app está apagada).
+vi.mock('../src/features', () => ({ CUENTAS_EMPLEADOS_ACTIVO: true }));
+
 /** Cliente falso para los RPC de membresía (`agregar_miembro`, `revocar_miembro`). */
 function clientePrincipalFalso({ rpc }) {
   return { auth: {}, rpc: vi.fn(rpc) };

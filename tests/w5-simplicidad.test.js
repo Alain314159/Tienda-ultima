@@ -58,6 +58,11 @@ import { useProductosStore } from '../src/stores/useProductosStore';
 import { useLotesStore } from '../src/stores/useLotesStore';
 import { useVentasStore } from '../src/stores/useVentasStore';
 import { useConfigStore } from '../src/stores/useConfigStore';
+
+// ADR-0015: este archivo prueba el sistema de cuentas dormido, así que
+// corre con la llave encendida (en la app está apagada).
+vi.mock('../src/features', () => ({ CUENTAS_EMPLEADOS_ACTIVO: true }));
+
 import { useClientesStore } from '../src/stores/useClientesStore';
 import { useCajaStore } from '../src/stores/useCajaStore';
 import { useGastosStore } from '../src/stores/useGastosStore';

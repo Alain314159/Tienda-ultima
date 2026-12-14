@@ -26,6 +26,10 @@ import { CLAVE_ENVIADO, CLAVE_ESTADO_COMPLETO } from '../src/sync/nube';
 import { CLAVE_RESUBIDA_APROBACION, useEmpleadoStore } from '../src/stores/useEmpleadoStore';
 import { useEquipoStore } from '../src/stores/useEquipoStore';
 
+// ADR-0015: este archivo prueba el sistema de cuentas dormido, así que
+// corre con la llave encendida (en la app está apagada).
+vi.mock('../src/features', () => ({ CUENTAS_EMPLEADOS_ACTIVO: true }));
+
 async function limpiar() {
   await Promise.all([
     db.empleados.clear(),

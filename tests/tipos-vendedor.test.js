@@ -8,11 +8,15 @@
  * campos nuevos sobreviven a un ciclo Dexie (put/get) sin migración de
  * esquema: son propiedades de la fila, no índices nuevos.
  */
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import 'fake-indexeddb/auto';
 
 import { vendedorDeVenta } from '../src/types/index';
 import { TiendaProDB } from '../src/db';
+
+// ADR-0015: este archivo prueba el sistema de cuentas dormido, así que
+// corre con la llave encendida (en la app está apagada).
+vi.mock('../src/features', () => ({ CUENTAS_EMPLEADOS_ACTIVO: true }));
 
 const ventaBase = (over = {}) => ({
   id: 'v1',

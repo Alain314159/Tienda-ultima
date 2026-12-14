@@ -57,6 +57,7 @@ import {
 } from '../services/sesionEmpleado';
 import type { SesionEmpleadoLocal, VinculoCuenta } from '../services/sesionEmpleado';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { CUENTAS_EMPLEADOS_ACTIVO } from '../features';
 
 export const useEmpleadoStore = defineStore('empleado', () => {
   /** Empleado con sesión local abierta (null = nadie vendiendo como empleado). */
@@ -89,8 +90,14 @@ export const useEmpleadoStore = defineStore('empleado', () => {
    */
   const revocado = ref(false);
 
-  /** ¿Hay un empleado con sesión vigente? */
-  const haySesionEmpleado = computed(() => sesionVigente(sesion.value) && empleadoActivo.value !== null);
+  /**
+   * ¿Hay un empleado con sesión vigente? Con las cuentas desactivadas
+   * (ADR-0015) nunca: ninguna sesión de empleado puede activarse,
+   * aunque el teléfono traiga una guardada de antes.
+   */
+  const haySesionEmpleado = computed(
+    () => CUENTAS_EMPLEADOS_ACTIVO && sesionVigente(sesion.value) && empleadoActivo.value !== null
+  );
 
   /**
    * Correo derivado de la cuenta del empleado (para mostrar el vínculo
@@ -329,6 +336,18 @@ export const useEmpleadoStore = defineStore('empleado', () => {
    * (un revocado no sigue vendiendo por tener la sesión guardada).
    */
   async function cargarSesion(): Promise<void> {
+    // ADR-0015: con las cuentas desactivadas la sesión guardada no se
+    // restaura (ni se aplica revocación alguna): la app arranca como
+    // usuario único. La sesión guardada queda intacta en el teléfono
+    // por si el sistema se retoma.
+    if (!CUENTAS_EMPLEADOS_ACTIVO) {
+      empleadoActivo.value = null;
+      sesion.value = null;
+      vinculo.value = 'sin-cuenta';
+      bloqueado.value = false;
+      revocado.value = false;
+      return;
+    }
     const guardada = sesionGuardada();
     if (!guardada || !sesionVigente(guardada)) {
       if (guardada) cerrarSesionLocal();
@@ -385,6 +404,13 @@ export const useEmpleadoStore = defineStore('empleado', () => {
       ahora?: Date;
     } = {}
   ): Promise<SesionEmpleadoLocal> {
+    // ADR-0015: con las cuentas desactivadas no hay entrada como
+    // empleado (la UI ni siquiera muestra el formulario; esto es la
+    // defensa en profundidad para cualquier llamada directa).
+    if (!CUENTAS_EMPLEADOS_ACTIVO) {
+      error.value = 'Las cuentas de empleado están desactivadas en esta versión.';
+      throw new Error(error.value);
+    }
     ocupado.value = true;
     error.value = '';
     try {

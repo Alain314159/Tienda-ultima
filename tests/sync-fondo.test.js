@@ -25,6 +25,10 @@ import { useNubeStore } from '../src/stores/useNubeStore';
 vi.mock('../src/utils/toast', () => ({ toastMsg: vi.fn() }));
 import { toastMsg } from '../src/utils/toast';
 
+// ADR-0015: este archivo prueba el sistema de cuentas dormido, así que
+// corre con la llave encendida (en la app está apagada).
+vi.mock('../src/features', () => ({ CUENTAS_EMPLEADOS_ACTIVO: true }));
+
 function clienteFalsoNube(fallas = 0) {
   let llamadas = 0;
   return {

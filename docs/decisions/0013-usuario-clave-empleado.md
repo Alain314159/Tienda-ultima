@@ -1,5 +1,9 @@
 # ADR-0013: El empleado entra con usuario y contraseña (D9 nuevo)
 
+> **Nota 2026-12-14:** el sistema quedó desactivado (dormido, sin
+> borrar el código) por [ADR-0015](0015-desactivar-cuentas-empleados.md),
+> que sustituye a este ADR en la superficie visible.
+
 > **Lector:** quien mantiene la app o su asistente de IA. ·
 > **Tipo:** explicación · **Versión de la app:** la vigente en `package.json` ·
 > **Última revisión:** 2026-12-08 (revisión final: Hito 4 cerrado;

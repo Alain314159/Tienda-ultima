@@ -39,6 +39,7 @@ import { useEmpleadoStore } from '../stores/useEmpleadoStore';
 // «Sin conexión» si CUALQUIERA de las dos fuentes dice que no hay:
 // en Android manda el plugin nativo, en web ambas coinciden.
 import { online as conectividadOnline } from '../services/conectividad';
+import { CUENTAS_EMPLEADOS_ACTIVO } from '../features';
 
 const props = defineProps({ online: { type: Boolean, default: true } });
 const emit = defineEmits(['abrir-cuenta']);
@@ -58,7 +59,9 @@ const empleado = useEmpleadoStore();
  * (`ventasEnCola`) se sigue calculando igual: si luego se entra a la
  * nube, la primera subida manda todo lo local.
  */
-const hayDestinoSync = computed(() => !!nube.sesionCorreo || red.hayEquipo || empleado.haySesionEmpleado);
+const hayDestinoSync = computed(
+  () => !!nube.sesionCorreo || red.hayEquipo || (CUENTAS_EMPLEADOS_ACTIVO && empleado.haySesionEmpleado)
+);
 
 const estado = computed(() => {
   // Camino local (Lote A7): con equipo emparejado y canal persistente
@@ -128,7 +131,11 @@ const estado = computed(() => {
     class="sync-ind"
     :class="'sync-' + estado.clase"
     :data-estado="estado.clave"
-    :aria-label="'Sincronización: ' + estado.aria + '. Abrir cuenta nube.'"
+    :aria-label="
+      'Sincronización: ' +
+      estado.aria +
+      (CUENTAS_EMPLEADOS_ACTIVO ? '. Abrir cuenta nube.' : '. Abrir nube y sincronización.')
+    "
     @click="emit('abrir-cuenta')"
   >
     <span class="sync-dot" aria-hidden="true"></span>

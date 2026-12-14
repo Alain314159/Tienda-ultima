@@ -58,6 +58,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
+import { CUENTAS_EMPLEADOS_ACTIVO } from '../features';
 
 defineOptions({ name: 'BottomNav' });
 
@@ -76,7 +77,11 @@ const props = defineProps({
  *  marcaba activo al estar en ellas); igual «La tienda ahora mismo»,
  *  que entró al sheet en la revisión final (2026-12-10: «Ventas en
  *  conflicto» se unió a esa sección y su botón desapareció). */
-const SECCIONES_MAS = ['caja', 'resumenes', 'turnos-empleados', 'fiados', 'clientes', 'equipo', 'tienda-ahora'];
+// ADR-0015: con las cuentas desactivadas, Equipo, «La tienda ahora
+// mismo» y Turnos y empleados no existen como secciones.
+const SECCIONES_MAS = CUENTAS_EMPLEADOS_ACTIVO
+  ? ['caja', 'resumenes', 'turnos-empleados', 'fiados', 'clientes', 'equipo', 'tienda-ahora']
+  : ['caja', 'resumenes', 'fiados', 'clientes'];
 const masSeccionActiva = computed(() => props.masActivo || SECCIONES_MAS.includes(props.sec));
 
 defineEmits(['ir', 'toggle-mas']);
