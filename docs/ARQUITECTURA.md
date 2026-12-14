@@ -60,7 +60,7 @@ flowchart TB
 | `utils/`                 | Utilidades: formateo (`formato.ts`), vibración (`haptics.ts`, @capacitor/haptics), persistencia (`persistencia.ts`), números (`numero.ts`).                            |
 | `composables/`           | Arranque de la app (`useArranqueApp.ts`), gestos (`useGestos.ts`), descartes de sync (`syncWifi/useDescartesSync.ts`).                                                 |
 | `types/`, `constants.ts` | Interfaces de dominio y constantes globales.                                                                                                                           |
-| `features.ts`            | Llaves de funciones desactivadas en el código (`CUENTAS_EMPLEADOS_ACTIVO`, ADR-0015).                                                                                   |
+| `features.ts`            | Llaves de funciones desactivadas en el código (`CUENTAS_EMPLEADOS_ACTIVO`, ADR-0015).                                                                                  |
 
 ## Rutas y vistas
 

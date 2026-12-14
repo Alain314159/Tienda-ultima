@@ -14,11 +14,6 @@ La versión más reciente va primero. Fechas en ISO 8601 (`AAAA-MM-DD`).
 
 ## [7.0.2] - 2026-12-14
 
-### Changed
-
-- **Empleados y cuentas desactivados** (2026-12-14, por orden de Alain; ADR-0015): el sistema de cuentas jefe/empleados queda dormido tras la llave `CUENTAS_EMPLEADOS_ACTIVO` en `src/features.ts` (apagada, sin interruptor en Ajustes), sin borrar su código. Nada de empleados se muestra: sin Equipo, sin «La tienda ahora mismo», sin ventas en conflicto, sin avisos del jefe y sin «Turnos y empleados» (sus rutas no se registran); «Nube y cuenta» pasa a «Nube y sincronización» y solo ofrece entrar con Google y el estado de sincronización; ninguna sesión de empleado puede activarse (ni guardada ni modo empleado legado); el cierre del día en Caja es el de usuario único; y Compartir por WiFi ya no ofrece unirse como empleado. La sincronización sigue con la cuenta de Google (Supabase) y por WiFi, como antes de las cuentas. Esquema Dexie 17 y piso nativo OTA 7.0.0 / 70000 sin cambios. Los tests del sistema dormido siguen corriendo con la llave encendida (mock) y hay tests nuevos del estado oculto; el job E2E de cuentas de CI queda desactivado con `if: false`. Docs: ADR-0015 (con la guía para retomarlo), Manual y Arquitectura al día.
-
-
 ### Added
 
 - «Ventas en conflicto» unida a «La tienda ahora mismo» (2026-12-10, por orden de Alain): una sola sección del jefe en `/tienda-ahora`, con el bloque de conflictos destacado arriba (el flujo A8 queda intacto: confirmar como fiado/encargo o anular con devolución, con los mismos servicios); el botón «Más» queda con un solo botón «La tienda ahora mismo» con el badge del conteo, y la ruta vieja `/ventas-conflicto` redirige a `/tienda-ahora`. Tests en `tests/tienda-ahora-conflictos.test.js` (8 tests).
@@ -55,6 +50,8 @@ La versión más reciente va primero. Fechas en ISO 8601 (`AAAA-MM-DD`).
 - Etiqueta `v6.0.0` y GitHub Release creados el 2026-11-28.
 
 ### Changed
+
+- **Empleados y cuentas desactivados** (2026-12-14, por orden de Alain; ADR-0015): el sistema de cuentas jefe/empleados queda dormido tras la llave `CUENTAS_EMPLEADOS_ACTIVO` en `src/features.ts` (apagada, sin interruptor en Ajustes), sin borrar su código. Nada de empleados se muestra: sin Equipo, sin «La tienda ahora mismo», sin ventas en conflicto, sin avisos del jefe y sin «Turnos y empleados» (sus rutas no se registran); «Nube y cuenta» pasa a «Nube y sincronización» y solo ofrece entrar con Google y el estado de sincronización; ninguna sesión de empleado puede activarse (ni guardada ni modo empleado legado); el cierre del día en Caja es el de usuario único; y Compartir por WiFi ya no ofrece unirse como empleado. La sincronización sigue con la cuenta de Google (Supabase) y por WiFi, como antes de las cuentas. Esquema Dexie 17 y piso nativo OTA 7.0.0 / 70000 sin cambios. Los tests del sistema dormido siguen corriendo con la llave encendida (mock) y hay tests nuevos del estado oculto; el job E2E de cuentas de CI queda desactivado con `if: false`. Docs: ADR-0015 (con la guía para retomarlo), Manual y Arquitectura al día.
 
 - Las ventas y gastos viejos por transferencia/tarjeta se siguen leyendo, editando (el gasto viejo conserva su método en el selector) y cuadrando igual; solo dejan de poder crearse nuevos (solo efectivo, ADR-0014).
 - Licencia: de MIT a propietaria (todos los derechos reservados; usar el
