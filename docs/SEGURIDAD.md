@@ -2,7 +2,7 @@
 
 > **Lector:** quien mantiene la app o su asistente de IA ·
 > **Tipo:** referencia · **Versión de la app:** la vigente en `package.json` ·
-> **Última revisión:** 2026-12-09 (revisión final: migración 0005 APLICADA 2026-12-08 y verificada contra el proyecto real; migración 0006 APLICADA Y VERIFICADA 2026-12-09, con keep-alive autenticado; SEG-P1 revisado tras r8, sigue pendiente) · **Estado:** vigente
+> **Última revisión:** 2026-12-15 (oleada 1 P1: SEG-P1 cerrado — sala WiFi separada del código; clientes sincronizan, migración 0007 APLICADA; tablas de equipo dormidas no viajan con la llave apagada; `preImportBackup` cifrado; manifiesto OTA con origen y tamaño acotados y assert de CI sin token de GitHub; PIN legacy migra a hash al cargar; registro de cuentas nuevas de Supabase desactivado y verificado. Antes: migración 0005 APLICADA 2026-12-08; migración 0006 APLICADA Y VERIFICADA 2026-12-09, con keep-alive autenticado) · **Estado:** vigente
 
 ## Resumen
 
@@ -10,7 +10,7 @@
 - **No hay anuncios, rastreadores ni analítica.**
 - **PIN** de 4 a 6 dígitos para proteger operaciones sensibles, guardado como hash (nunca en claro).
 - **Respaldos cifrados** con AES-256-GCM y contraseña elegida por ti.
-- **Respaldo automático cifrado:** el autosave y el `backupAuto` se guardan cifrados (AES-256-GCM) con tu PIN o con una clave del teléfono.
+- **Respaldo automático cifrado:** el autosave, el `backupAuto` y la copia previa a importar (`preImportBackup`, desde la oleada 1) se guardan cifrados (AES-256-GCM) con tu PIN o con una clave del teléfono. Las copias viejas en claro se siguen pudiendo restaurar.
 - **Sincronización cifrada:** la nube usa HTTPS y la sesión de Google; el WiFi directo usa un canal WebRTC cifrado entre los dos teléfonos.
 - **Compartir archivos:** la app no comparte archivos con otras apps; el proveedor de archivos del sistema solo puede exponer la carpeta de respaldos (`Documents/backups/`), nunca el resto del almacenamiento.
 
@@ -32,7 +32,7 @@ El PIN protege las operaciones sensibles (por ejemplo, borrar todos los datos o 
 
 - Se activa en **Más → Ajustes → Datos y seguridad → PIN operaciones sensibles** y es un PIN de **4 a 6 dígitos**.
 - El PIN **nunca se guarda en claro**: se guarda su hash con **PBKDF2-SHA256, 600.000 iteraciones y sal aleatoria de 16 bytes**, en el formato `pbkdf2$<iteraciones>$<sal>$<hash>`. Cada vez que lo escribes, la app deriva el hash y lo compara.
-- Si ya tienes un PIN viejo guardado en claro de una versión anterior, la app lo convierte a hash la primera vez que se guarda la configuración.
+- Si ya tienes un PIN viejo guardado en claro de una versión anterior, la app lo convierte a hash al cargar la configuración (también si el PIN está desactivado) y tras verificarlo, para que no quede en claro en IndexedDB (oleada 1). La comparación del PIN viejo es en tiempo constante.
 - El PIN es **por teléfono**: no se sincroniza con la nube ni con el WiFi. Cada teléfono tiene el suyo.
 - Si olvidas el PIN, no hay forma de recuperarlo desde la app: habría que borrar los datos locales (y restaurarlos desde un respaldo). Guarda el PIN en un lugar seguro.
 
@@ -67,8 +67,8 @@ Límites que hay que conocer:
 
 | Destino                  | Qué sale                                                                  | Cuándo                                      |
 | ------------------------ | ------------------------------------------------------------------------- | ------------------------------------------- |
-| **Nube (Supabase)**      | Las 21 tablas sincronizables (ver [SINCRONIZACION.md](SINCRONIZACION.md)) | Solo si entras con tu cuenta y sincronizas  |
-| **Otro teléfono (WiFi)** | Las mismas 21 tablas                                                      | Solo cuando tú inicias «Compartir por WiFi» |
+| **Nube (Supabase)**      | Las tablas que viajan ahora: 18 con las cuentas desactivadas (las 4 de equipo no salen; ver [SINCRONIZACION.md](SINCRONIZACION.md)) | Solo si entras con tu cuenta y sincronizas  |
+| **Otro teléfono (WiFi)** | Las mismas tablas que viajan ahora                                        | Solo cuando tú inicias «Compartir por WiFi» |
 | **Archivo de respaldo**  | Todos los datos (formato v17)                                             | Solo cuando tú exportas                     |
 | **Google**               | Tu correo electrónico, solo para confirmar quién eres                     | Solo al entrar con Google                   |
 
@@ -246,15 +246,20 @@ Se acepta el riesgo de forma consciente porque hoy no hay cómo explotarlo: la a
 
 El intercambio de oferta/respuesta WebRTC puede viajar por Supabase Realtime Broadcast (cuando hay internet) o por código QR (sin internet). Por el canal solo viajan las descripciones SDP; los datos de la tienda van directos entre los dos teléfonos por WebRTC cifrado (DTLS), y el canal exige además el handshake de emparejamiento: el código de 6 dígitos, verificado en tiempo constante, con 3 intentos y muerte del código.
 
-**Riesgo conocido del canal Broadcast:** el canal es público —se abre solo con la clave publicable, sin autenticación— y el código de 6 dígitos es a la vez el nombre de la sala y el secreto de emparejamiento. Quien conozca o adivine el código (900.000 valores, sala abierta 5 minutos) puede, desde cualquier lugar de internet y sin estar en la misma WiFi, hacerse pasar por creador o por invitado y quedarse con la conexión; como conoce el código, el handshake también lo supera. El resultado sería una copia completa del negocio y la capacidad de inyectar datos.
+**SEG-P1 cerrado en la oleada 1 (2026-12-15):** el código de 6 dígitos ya no es a la vez el nombre de la sala y el secreto. Cada sala tiene un id aleatorio de 128 bits y su canal se llama `tp-wifi-sala-<id>` (`src/sync/salaWifi.ts`). Quien se une con el código pasa por un canal de encuentro nombrado con la huella SHA-256 del código (el código no aparece en ningún nombre de canal) y el creador le entrega el id de sala cifrado con una clave derivada del código (PBKDF2-SHA256, 600.000 iteraciones, AES-256-GCM), con un máximo de 10 anuncios por sala. Adivinar el código desde internet ya no da la sala: sin el código no se abre el anuncio, y probar códigos cuesta una derivación completa por intento; el handshake sigue cortando a los 3 fallos. El canal sigue siendo público (se abre con la clave publicable, sin autenticación), pero ya no contiene nada aprovechable sin el código. El QR sigue sin pasar por Broadcast y funciona sin internet y entre versiones; la unión por código entre una app vieja y una nueva falla con «sala no encontrada» (la vieja busca `tp-wifi-<código>`), sin filtrar datos: actualiza los dos teléfonos o usa el QR.
 
-Por eso:
+Por eso, como siempre:
 
 - **Comparte el código solo en persona o por un canal de confianza.** La app lo avisa en pantalla al crear la sala y al unirse.
-- **Si el código se compartió por un canal inseguro (chat, mensaje), la vía por código no es apta: usa el código QR.** El intercambio por QR no pasa por Broadcast y el código de emparejamiento nunca viaja como nombre de canal.
-- La separación completa —un id de sala largo y aleatorio, distinto del código de emparejamiento— queda como trabajo futuro: exige cambiar cómo el que se une conoce la sala (QR con el id, no 6 dígitos dictados).
+- **Si el código se compartió por un canal inseguro (chat, mensaje), usa el código QR.**
 
-**Revisado en el Lote A12 (2026-12-07):** tras integrar r8 (B8, SEG-E1: flujo PKCE en el login), la separación sala/código (SEG-P1) SIGUE pendiente: el canal sigue llamándose `tp-wifi-<código>` (`src/sync/nube.ts`, `canalSenalWifi`) y el riesgo y las mitigaciones de arriba siguen vigentes sin cambios. No se tocó en este lote porque exige cambiar el flujo de emparejamiento (cómo el que se une conoce la sala), no solo el servidor.
+### Manifiesto OTA y token de GitHub (oleada 1)
+
+La actualización OTA solo acepta manifiestos cuyo bundle cuelga del origen `https://tienda-pro-ota.pages.dev` y con tamaño declarado de como máximo 25 MB (`validarManifiesto` en `src/sync/ota.ts`); cualquier otra URL o un tamaño mayor se rechaza antes de descargar. Además, CI comprueba tras cada build (web y OTA) que ningún token de GitHub —ni el valor de `VITE_GITHUB_TOKEN` si estuviera en el entorno, ni los patrones `ghp_`/`gho_`/`ghu_`/`ghs_`/`ghr_`/`github_pat_`— haya entrado en el bundle publicado (`scripts/verificar-sin-token-github.mjs`): si aparece, el workflow falla y no se publica.
+
+### Registro de cuentas nuevas en Supabase (oleada 1)
+
+El interruptor «Allow new users to sign up» del proyecto Supabase quedó **desactivado y verificado el 2026-12-15** (`disable_signup: true` en la configuración de Auth, leída de vuelta tras el cambio): nadie puede crear cuentas nuevas por su cuenta. Entrar con Google o con correo de una cuenta ya existente no se afecta. Si algún día se reactivan las cuentas de empleado (ADR-0015), hay que volver a habilitar el registro antes de crear cuentas de empleado nuevas, porque ese alta usa `signUp`.
 
 ## Permisos
 

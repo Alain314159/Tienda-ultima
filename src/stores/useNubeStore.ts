@@ -520,7 +520,7 @@ export const useNubeStore = defineStore('nube', () => {
       await actualizarVentasEnCola();
       // W-P3: con la vuelta ya hecha y conexión confirmada, medir el reloj.
       void medirRelojSiToca();
-      ultimoResumen.value = `${r.enviado} enviados · ${r.aplicados} recibidos${r.descartes ? ` · ${r.descartes} guardados en versiones que perdieron` : ''}${r.avisos.length ? ` · ${r.avisos.length} ${r.avisos.length === 1 ? 'aviso' : 'avisos'} de sincronización` : ''}`;
+      ultimoResumen.value = `${r.enviado} enviados · ${r.aplicados} recibidos${r.rechazados ? ` · ${r.rechazados} rechazados por el servidor (en cuarentena: ${r.enCuarentena})` : ''}${r.descartes ? ` · ${r.descartes} guardados en versiones que perdieron` : ''}${r.avisos.length ? ` · ${r.avisos.length} ${r.avisos.length === 1 ? 'aviso' : 'avisos'} de sincronización` : ''}`;
       // W-E2/W-E3: los avisos del motor no pueden quedarse solo en el
       // resumen del panel (que está cerrado): toast visible con el
       // primero, como el aviso de fallo de fondo de arriba.

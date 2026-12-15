@@ -46,6 +46,22 @@ import { Storage } from '../services/storage';
 export const URL_MANIFIESTO_OTA = 'https://tienda-pro-ota.pages.dev/updates.json';
 
 /**
+ * Origen único del que puede venir el bundle OTA (oleada 1, punto 7):
+ * el manifiesto ya se descarga de ahí, pero su campo `url` podía
+ * apuntar a cualquier sitio. La firma RSA ya limitaba el daño; esto
+ * cierra también la descarga desde un origen ajeno.
+ */
+export const ORIGEN_OTA = 'https://tienda-pro-ota.pages.dev';
+
+/**
+ * Tope de tamaño del bundle OTA (oleada 1, punto 7): el bundle actual
+ * ronda 1 MB comprimido; 25 MB deja crecer de sobra y evita que un
+ * manifiesto comprometido agote datos y batería descargando sin fin
+ * (la descarga sigue `size` a trozos).
+ */
+export const TAMANO_MAX_BUNDLE_OTA = 25 * 1024 * 1024;
+
+/**
  * Carpeta de bundles del plugin dentro de `getFilesDir()` en Android.
  * El código del plugin la marca «DO NOT CHANGE!»: es el contrato estable
  * que permite instalar un bundle a mano (lote O2) y que el plugin lo
@@ -380,14 +396,17 @@ export function validarManifiesto(datos: unknown): ManifiestoOta | null {
   if (!esSemver(m.version) || !esTexto(m.bundleId) || !esTexto(m.url)) return null;
   if (!esTexto(m.sha256) || !/^[0-9a-f]{64}$/i.test(m.sha256)) return null;
   if (!esTexto(m.signature)) return null;
-  if (typeof m.size !== 'number' || !Number.isFinite(m.size) || m.size <= 0) return null;
+  if (typeof m.size !== 'number' || !Number.isFinite(m.size) || m.size <= 0 || m.size > TAMANO_MAX_BUNDLE_OTA) {
+    return null;
+  }
   if (!esSemver(m.minNativeVersion)) return null;
   if (typeof m.minNativeVersionCode !== 'number' || !Number.isFinite(m.minNativeVersionCode)) return null;
   if (typeof m.dexieSchemaVersion !== 'number' || !Number.isFinite(m.dexieSchemaVersion)) return null;
   if (!esTexto(m.publishedAt)) return null;
   if (m.notes !== undefined && typeof m.notes !== 'string') return null;
   try {
-    new URL(m.url);
+    // Oleada 1, punto 7: solo https y solo el origen OTA propio.
+    if (new URL(m.url).origin !== ORIGEN_OTA) return null;
   } catch {
     return null;
   }

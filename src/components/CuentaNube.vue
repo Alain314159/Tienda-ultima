@@ -182,6 +182,8 @@ const textoUltima = computed(() => (ultima.value ? ultima.value.toLocaleTimeStri
 const descartes = ref<Descarte[]>([]);
 const hayMasDescartes = ref(false);
 const invalidosDescartes = ref(0);
+const rechazadosServidorDescartes = ref(0);
+const fusionadosDescartes = ref(0);
 let ultimoIdDescartes: number | null = null;
 
 async function cargarDescartes(): Promise<void> {
@@ -190,6 +192,8 @@ async function cargarDescartes(): Promise<void> {
   descartes.value = pagina.items;
   hayMasDescartes.value = pagina.hayMas;
   invalidosDescartes.value = pagina.invalidos;
+  rechazadosServidorDescartes.value = pagina.rechazadosServidor;
+  fusionadosDescartes.value = pagina.fusionados;
   ultimoIdDescartes = pagina.ultimoId;
 }
 
@@ -199,6 +203,8 @@ async function cargarMasDescartes(): Promise<void> {
   descartes.value = [...descartes.value, ...pagina.items];
   hayMasDescartes.value = pagina.hayMas;
   invalidosDescartes.value = pagina.invalidos;
+  rechazadosServidorDescartes.value = pagina.rechazadosServidor;
+  fusionadosDescartes.value = pagina.fusionados;
   ultimoIdDescartes = pagina.ultimoId;
 }
 
@@ -655,12 +661,17 @@ onBeforeUnmount(() => {
         </template>
 
         <!-- W-P1: versiones que perdieron en la sync (nube o WiFi), con restaurar. -->
-        <section v-if="descartes.length || invalidosDescartes" class="nube-descartes">
+        <section
+          v-if="descartes.length || invalidosDescartes || rechazadosServidorDescartes || fusionadosDescartes"
+          class="nube-descartes"
+        >
           <h3>Versiones que perdieron al sincronizar</h3>
           <SyncDescartes
             :descartes="descartes"
             :hay-mas="hayMasDescartes"
             :invalidos="invalidosDescartes"
+            :rechazados-servidor="rechazadosServidorDescartes"
+            :fusionados="fusionadosDescartes"
             @restaurado="cargarDescartes"
             @mas="cargarMasDescartes"
           />

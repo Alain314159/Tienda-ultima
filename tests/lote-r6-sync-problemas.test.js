@@ -178,7 +178,14 @@ describe('W-P1: descartes paginados', () => {
 
   it('sin descartes devuelve página vacía', async () => {
     const p = await listarDescartesPagina();
-    expect(p).toEqual({ items: [], hayMas: false, ultimoId: null, invalidos: 0 });
+    expect(p).toEqual({
+      items: [],
+      hayMas: false,
+      ultimoId: null,
+      invalidos: 0,
+      rechazadosServidor: 0,
+      fusionados: 0,
+    });
   });
 
   it('restaurar funciona aunque los datos vengan reactivos (como desde el listado)', async () => {

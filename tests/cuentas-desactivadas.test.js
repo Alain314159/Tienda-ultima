@@ -9,7 +9,9 @@
  * - SyncWifi sin «Me uno como empleado».
  * - Las rutas /equipo, /turnos-empleados, /tienda-ahora y
  *   /ventas/abonos no existen (caen al Dashboard) y
- *   /ventas-conflicto redirige al Dashboard.
+ *   /ventas-conflicto tiene vista propia desde la oleada 1 (sin
+ *   reactivar cuentas): una venta sin-stock entre los teléfonos del
+ *   dueño necesita salida aunque no haya empleados.
  * - useEmpleadoStore no restaura la sesión guardada ni deja entrar.
  *
  * Los tests del sistema dormido corren con la llave encendida (mock de
@@ -120,14 +122,17 @@ describe('ADR-0015: WiFi sin unirse como empleado', () => {
 });
 
 describe('ADR-0015: rutas de empleados cerradas', () => {
-  it.each(['/equipo', '/turnos-empleados', '/tienda-ahora', '/ventas/abonos', '/ventas-conflicto'])(
-    '%s cae al Dashboard',
-    async (ruta) => {
-      await router.push(ruta);
-      await flushPromises();
-      expect(router.currentRoute.value.name).toBe('dashboard');
-    }
-  );
+  it.each(['/equipo', '/turnos-empleados', '/tienda-ahora', '/ventas/abonos'])('%s cae al Dashboard', async (ruta) => {
+    await router.push(ruta);
+    await flushPromises();
+    expect(router.currentRoute.value.name).toBe('dashboard');
+  });
+
+  it('/ventas-conflicto abre su pantalla sin reactivar cuentas (oleada 1)', async () => {
+    await router.push('/ventas-conflicto');
+    await flushPromises();
+    expect(router.currentRoute.value.name).toBe('ventas-conflicto');
+  });
 
   it('las rutas de siempre siguen abiertas', async () => {
     await router.push('/ventas');

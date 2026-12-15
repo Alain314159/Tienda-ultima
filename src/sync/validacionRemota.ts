@@ -127,6 +127,9 @@ const ESPEC_TABLAS: Record<string, EspecTabla> = {
     fechas: ['fechaVenta', 'fechaVencimiento'],
     noNeg: ['total', 'abonado', 'saldoPendiente'],
   },
+  // Clientes (oleada 1, punto 2): directorio de deudores que ahora viaja.
+  // `limiteCredito` vacío/0 = sin límite; negativo no tiene sentido.
+  clientes: { fechas: ['creadoEn'], noNeg: ['limiteCredito'], nombreObligatorio: true },
   // `diferencia` es finito, no no-negativo: puede ser negativa (faltante).
   // `efectivoContado` es null mientras el turno está abierto.
   turnos: {
@@ -224,6 +227,18 @@ export function validarFilaRemota(f: FilaRemota, opciones: { reconciliada?: bool
   }
   if (espec.nombreObligatorio && 'nombre' in datos) {
     if (typeof datos.nombre !== 'string' || !datos.nombre.trim()) return 'nombre vacío';
+  }
+  if (f.tabla === 'clientes') {
+    // El cliente nace siempre con nombre (es la clave de fusión): sin
+    // nombre no hay directorio que valga. Teléfono y notas son texto
+    // opcional; un tipo raro ahí rompería la ficha y el WhatsApp.
+    if (typeof datos.nombre !== 'string' || !datos.nombre.trim()) return 'cliente sin nombre';
+    if (datos.telefono !== undefined && datos.telefono !== null && typeof datos.telefono !== 'string') {
+      return 'teléfono de cliente inválido';
+    }
+    if (datos.notas !== undefined && datos.notas !== null && typeof datos.notas !== 'string') {
+      return 'notas de cliente inválidas';
+    }
   }
   for (const campo of espec.fechas ?? []) {
     if (!fechaEnRango(datos[campo])) return `fecha inválida en "${campo}"`;

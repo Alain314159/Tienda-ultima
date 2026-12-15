@@ -7,7 +7,10 @@
  *   pbkdf2$<iteraciones>$<salt_b64>$<hash_b64>
  *
  * Compatibilidad: los PIN legacy guardados en claro (versiones previas
- * de la app) siguen verificándose y se migran a hash en el primer guardado.
+ * de la app) siguen verificándose y se migran a hash al leer la config
+ * (useConfigStore.cargarCfg, también con el PIN desactivado) y al
+ * verificar con éxito (useUIStore.pedirPin): no quedan en claro en
+ * IndexedDB (oleada 1, punto 7).
  */
 const PREFIJO = 'pbkdf2$';
 const ITERACIONES = 600000;
@@ -171,8 +174,12 @@ export async function hashPin(pin: string): Promise<string> {
 export async function verificarPin(input: string, almacenado: string | undefined): Promise<boolean> {
   if (!almacenado) return false;
   if (!esPinHasheado(almacenado)) {
-    // Legacy en claro: comparación directa (se migrará al guardar)
-    return input === almacenado;
+    // Legacy en claro: comparación en tiempo ~constante (la migración
+    // a hash la hacen cargarCfg/pedirPin; aquí solo se verifica).
+    if (input.length !== almacenado.length) return false;
+    let diff = 0;
+    for (let i = 0; i < input.length; i++) diff |= input.charCodeAt(i) ^ almacenado.charCodeAt(i);
+    return diff === 0;
   }
   try {
     const [, iterStr, saltB64, hashB64] = almacenado.split('$');

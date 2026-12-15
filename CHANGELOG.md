@@ -2,7 +2,7 @@
 
 > **Lector:** quien mantiene la app o su asistente de IA ·
 > **Tipo:** referencia · **Versión de la app:** la vigente en
-> `package.json` (7.0.2) · **Última revisión:** 2026-12-14
+> `package.json` (7.0.2) · **Última revisión:** 2026-12-15
 
 Todos los cambios notables de este proyecto se documentan en este archivo.
 
@@ -11,6 +11,10 @@ y el versionado sigue [Semantic Versioning](https://semver.org/).
 La versión más reciente va primero. Fechas en ISO 8601 (`AAAA-MM-DD`).
 
 ## [Unreleased]
+
+### Fixed
+
+- **Oleada 1 (P1 datos/sync/seguridad, 2026-12-15):** las filas que el servidor rechaza ya no cuentan como enviadas — el cliente consume `sync_empujar_detalle`, deja rastro en descartes (`rechazado-servidor`), avisa y pone la fila en cuarentena visible con reintento acotado (3 intentos, sin bucle infinito). Los **clientes sincronizan** por nube y WiFi (migración 0007 aplicada) con fusión por nombre normalizado: el segundo teléfono recibe teléfono, límite y notas junto con los fiados. **Ventas en conflicto** tiene pantalla propia (`/ventas-conflicto`) sin reactivar cuentas. La **sala WiFi** se separó del código de 6 dígitos (id aleatorio de 128 bits, anuncio cifrado PBKDF2+AES-GCM; el QR sigue sin internet y entre versiones, el código entre versiones distintas ya no une). La copia previa a importar (`preImportBackup`) se guarda cifrada como el autosave. Las tablas de equipo dormidas no viajan con la llave apagada. El manifiesto OTA exige origen `tienda-pro-ota.pages.dev` y tope de 25 MB, CI verifica que ningún token de GitHub entre en el bundle, el PIN legacy migra a hash al cargar aunque esté desactivado, y el registro de cuentas nuevas de Supabase quedó desactivado y verificado. Tests en `tests/oleada1-datos-sync-seguridad.test.js` (15 tests).
 
 ## [7.0.2] - 2026-12-14
 

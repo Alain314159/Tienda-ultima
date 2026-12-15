@@ -2,7 +2,7 @@
 
 > **Lector:** quien mantiene la app o su asistente de IA ·
 > **Tipo:** explicación · **Versión de la app:** la vigente en `package.json` ·
-> **Última revisión:** 2026-12-09 (arreglos de contabilidad y resúmenes de la prueba en dos pestañas: falsos positivos de «Ventas en conflicto», fechas desplazadas un día, Libro Diario que no seguía el período, dos definiciones de ganancia en Inicio, recuento con anuladas y truncado de la línea de lote; comparación de dos períodos lado a lado anotada como pendiente) · **Estado:** vigente (roadmap de facto)
+> **Última revisión:** 2026-12-15 (oleada 1 P1 datos/sync/seguridad HECHA, ver sección siguiente; antes: arreglos de contabilidad y resúmenes de la prueba en dos pestañas: falsos positivos de «Ventas en conflicto», fechas desplazadas un día, Libro Diario que no seguía el período, dos definiciones de ganancia en Inicio, recuento con anuladas y truncado de la línea de lote; comparación de dos períodos lado a lado anotada como pendiente) · **Estado:** vigente (roadmap de facto)
 
 Análisis del código en el commit `763d65e` (2026-11-27), revisando arquitectura,
 rendimiento, UX, seguridad y tests contra el código real. No es una lista de
@@ -60,6 +60,58 @@ después lo que ahorra toques cada día, y al final lo interno.
 > `@capawesome/capacitor-live-update`, con firma RSA desde el día
 > uno y descarga con pausa/reanudación. La v7.0.0 exige reinstalar el
 > APK una vez.
+
+## Oleada 1 P1 — datos/sync/seguridad (2026-12-15): HECHO
+
+Auditoría del 2026-12-15 sobre v7.0.2; los 8 puntos quedaron hechos y
+con tests (`tests/oleada1-datos-sync-seguridad.test.js`, 15 tests, más
+ajustes en wifi-senal, validación-servidor y empleados-esquema):
+
+1. **Filas rechazadas por el servidor:** el cliente consume
+   `sync_empujar_detalle` (0006); lo rechazado no cuenta como enviado,
+   deja descarte `rechazado-servidor` con el motivo, avisa en el
+   resumen y entra en cuarentena visible (`nube_cuarentena`) con
+   reintento acotado a 3 intentos: el cursor avanza, sin bucle
+   infinito, y si la fila se corrige y se acepta sale sola.
+2. **Clientes sincronizan** (nube y WiFi; migración 0007 APLICADA el
+   2026-12-15 y verificada: CHECK de 22 tablas y funciones presentes):
+   fusión por nombre normalizado (sobrevive el id menor, campos del
+   más nuevo rellenando huecos, fiados re-enlazados, descarte
+   `fusionado-cliente`). Sin migración Dexie: clientes ya existía
+   desde v14 y el esquema sigue en v17. Respaldo/export/import ya los
+   incluían.
+3. **Ventas en conflicto con pantalla:** ruta `/ventas-conflicto`
+   propia (`VentasConflictoView.vue` + `BloqueConflictos`) registrada
+   siempre, entrada en «Más» con contador; confirmar como
+   fiado/encargo o anular, sin reactivar cuentas (ADR-0015).
+4. **Sala WiFi separada del código (SEG-P1 cerrado):** id de sala
+   aleatorio de 128 bits; el código de 6 dígitos solo abre el anuncio
+   cifrado (PBKDF2 600.000 + AES-256-GCM, máx. 10 anuncios) en un
+   canal de encuentro nombrado por huella. QR sin internet y entre
+   versiones; código entre versiones distintas no une (documentado en
+   SINCRONIZACION.md y SEGURIDAD.md). Límite de 3 intentos intacto.
+5. **`preImportBackup` cifrado** como el autosave (sobre AES-256-GCM);
+   las copias viejas en claro se siguen leyendo. Si el cifrado falla
+   no se guarda nada en claro.
+6. **Tablas de equipo dormidas no viajan** con la llave apagada
+   (empleados, dispositivos, miembros, avisos): ni suben ni bajan ni
+   se aplican; el cursor avanza y queda el marcador
+   `equipo_resubida_pendiente` para subir el estado completo al
+   reactivar. Los `claveHash` ya no salen sin necesidad.
+7. **OTA y PIN:** el manifiesto exige origen
+   `tienda-pro-ota.pages.dev` y tamaño ≤ 25 MB; CI verifica tras el
+   build (web y OTA) que ningún token de GitHub entre en el bundle
+   (`scripts/verificar-sin-token-github.mjs`); el PIN legacy en claro
+   migra a hash al cargar (aunque esté desactivado) y tras verificar.
+8. **«Allow new users to sign up» de Supabase: desactivado y
+   verificado el 2026-12-15** desde aquí con la credencial registrada
+   del conector (`disable_signup: true` releído tras el cambio; el
+   login Google/correo existente no se afecta). Al reactivar cuentas
+   de empleado hay que re-habilitarlo (nota en ADR-0015).
+
+Pendiente honesto de esta oleada: la prueba en vivo en dos teléfonos
+reales (sala WiFi nueva por código, clientes y conflictos en pantalla)
+sigue sin hacerse desde la VM; queda en la checklist de `PRUEBAS.md`.
 
 ## Estado de implementación
 

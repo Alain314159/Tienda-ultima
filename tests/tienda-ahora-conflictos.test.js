@@ -7,7 +7,9 @@
  *   (flujo A8 intacto, con las mismas acciones y servicios).
  * - SheetMas: un solo botón «La tienda ahora mismo» con el badge del
  *   conteo de conflictos; sin botón «Ventas en conflicto».
- * - La ruta vieja /ventas-conflicto redirige a /tienda-ahora.
+ * - /ventas-conflicto tiene vista propia desde la oleada 1
+ *   (2026-12-15), registrada siempre; con la llave encendida el
+ *   badge sigue viviendo en «La tienda ahora mismo» sin botón propio.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import 'fake-indexeddb/auto';
@@ -242,16 +244,14 @@ describe('SheetMas unido: un solo botón con el badge', () => {
   });
 });
 
-describe('ruta vieja /ventas-conflicto', () => {
-  it('redirige a /tienda-ahora', async () => {
-    // La redirección se define en la ruta (getRoutes) y se comprueba
-    // navegando de verdad: router.resolve no sigue redirecciones.
+describe('ruta /ventas-conflicto (oleada 1)', () => {
+  it('es una vista propia, no una redirección', async () => {
     const ruta = router.getRoutes().find((r) => r.path === '/ventas-conflicto');
     expect(ruta).toBeDefined();
-    expect(ruta.redirect).toBe('/tienda-ahora');
+    expect(ruta.redirect).toBeUndefined();
     await router.push('/ventas-conflicto');
-    expect(router.currentRoute.value.path).toBe('/tienda-ahora');
-    expect(router.currentRoute.value.name).toBe('tienda-ahora');
+    expect(router.currentRoute.value.path).toBe('/ventas-conflicto');
+    expect(router.currentRoute.value.name).toBe('ventas-conflicto');
   });
 
   it('/tienda-ahora sigue siendo su propia ruta', () => {

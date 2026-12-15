@@ -49,6 +49,20 @@
             <icon name="activity" :size="22"></icon>La tienda ahora mismo
             <span v-if="conflictos > 0" class="badge out">{{ conflictos }}</span>
           </button>
+          <!-- Oleada 1, punto 3: con las cuentas desactivadas los
+               conflictos siguen existiendo (sync entre teléfonos del
+               dueño) y necesitan puerta: aparece solo si hay alguno y la llave
+               está apagada (encendida, el badge vive en «La tienda
+               ahora mismo», sin botón duplicado). -->
+          <button
+            v-if="!CUENTAS_EMPLEADOS_ACTIVO && conflictos > 0"
+            class="sheet-btn"
+            :class="{ activo: sec === 'ventas-conflicto' }"
+            @click="$emit('ir', 'ventas-conflicto')"
+          >
+            <icon name="alert" :size="22"></icon>Ventas en conflicto
+            <span class="badge out">{{ conflictos }}</span>
+          </button>
         </div>
 
         <!-- HITO 3: Gastos ya no tiene entrada propia (vive en Caja) y

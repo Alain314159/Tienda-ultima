@@ -15,7 +15,8 @@
  * que devolverlo no produce rebotes.
  */
 import type Dexie from 'dexie';
-import { ES_SYNC, TABLAS_SINCRONIZABLES } from './tipos';
+import { ES_SYNC, TABLAS_SINCRONIZABLES, viajaAhora } from './tipos';
+import { claveNombreCliente, normalizarNombreCliente } from '../utils/clienteNombre';
 import type { Cambio, Descarte, FilaRemota } from './tipos';
 import type { Seguimiento } from './seguimiento';
 import { validarFilaRemota } from './validacionRemota';
@@ -50,6 +51,26 @@ export interface ResultadoAplicar {
 }
 
 const clave = (tabla: string, id: string): string => tabla + '\u0000' + id;
+
+/**
+ * Clave en `syncMeta`: hay filas de equipo (empleados/dispositivos/
+ * miembros/avisos) que no viajaron por estar las cuentas desactivadas
+ * (ADR-0015, oleada 1 punto 6). Los cursores avanzan sobre ellas (si
+ * no, cada vuelta las reintentaría y la compactación se atascaría),
+ * pero al reactivar las cuentas la nube debe re-subir el estado
+ * completo una vez para que esas filas lleguen: `nube.ts` consume
+ * este marcador. En WiFi el paso es manual (ver ADR-0015: borrar los
+ * cursores de emparejamiento al reactivar).
+ */
+export const CLAVE_EQUIPO_RESUBIDA = 'equipo_resubida_pendiente';
+
+async function marcarEquipoPendiente(db: Dexie): Promise<void> {
+  try {
+    await db.table('syncMeta').put({ clave: CLAVE_EQUIPO_RESUBIDA, value: 1 });
+  } catch {
+    // Sin syncMeta (BD de tests mínima): el marcador es best-effort.
+  }
+}
 
 /** ¿Debe imponerse la fila remota sobre la local? Empate: gana el dispositivo mayor. */
 export function ganaRemoto(tsRemoto: number, dispRemoto: string, tsLocal: number, dispLocal: string): boolean {
@@ -177,6 +198,16 @@ export async function obtenerPaginaEstadoCompleto(
   while (filas.length < lote) {
     if (!cur.lapidas) {
       const tabla = TABLAS_SINCRONIZABLES[cur.tabla];
+      // Oleada 1 punto 6: con las cuentas desactivadas las tablas de
+      // equipo no salen ni en el estado completo (claveHash incluidos).
+      if (!viajaAhora(tabla)) {
+        if ((await db.table(tabla).count()) > 0) await marcarEquipoPendiente(db);
+        cur =
+          cur.tabla + 1 >= TABLAS_SINCRONIZABLES.length
+            ? { tabla: cur.tabla, ultimoId: null, lapidas: true, ultimoCambioId: 0 }
+            : { tabla: cur.tabla + 1, ultimoId: null, lapidas: false, ultimoCambioId: 0 };
+        continue;
+      }
       const restantes = lote - filas.length;
       const leidas = await db
         .table(tabla)
@@ -230,6 +261,7 @@ export async function obtenerPaginaEstadoCompleto(
       }
       ultimoProcesado = e.id ?? ultimoProcesado;
       if (e.tipo !== 'delete') continue;
+      if (!viajaAhora(e.tabla)) continue;
       const ult = await seg.ultima(e.tabla, e.registroId);
       if (!ult || ult.id !== e.id || ult.tipo !== 'delete') continue;
       const viva = await db.table(e.tabla).get(e.registroId);
@@ -272,7 +304,7 @@ export async function* iterarEstadoCompleto(
 export async function contarEstadoCompleto(ctx: ContextoSync): Promise<number> {
   const { db } = ctx;
   let total = 0;
-  for (const tabla of TABLAS_SINCRONIZABLES) total += await db.table(tabla).count();
+  for (const tabla of TABLAS_SINCRONIZABLES) if (viajaAhora(tabla)) total += await db.table(tabla).count();
   const entradas = await db.table<Cambio, number>('cambios').toArray();
   const ultimaPorFila = new Map<string, Cambio>();
   for (const e of entradas) {
@@ -282,7 +314,7 @@ export async function contarEstadoCompleto(ctx: ContextoSync): Promise<number> {
   }
   const porTabla = new Map<string, string[]>();
   for (const e of ultimaPorFila.values()) {
-    if (e.tipo !== 'delete') continue;
+    if (e.tipo !== 'delete' || !viajaAhora(e.tabla)) continue;
     const ids = porTabla.get(e.tabla);
     if (ids) ids.push(e.registroId);
     else porTabla.set(e.tabla, [e.registroId]);
@@ -311,7 +343,17 @@ export async function obtenerCambiosDesde(
 
   const ultima = new Map<string, Cambio>();
   let hasta = desde;
+  let equipoSaltado = false;
   for (const e of entradas) {
+    // Oleada 1 punto 6: lo de equipo no viaja con las cuentas
+    // apagadas, pero el cursor SÍ avanza sobre ello (si no, cada
+    // vuelta lo reintentaría y compactar se atascaría); queda el
+    // marcador para re-subir el estado completo al reactivar.
+    if (!viajaAhora(e.tabla)) {
+      equipoSaltado = true;
+      if ((e.id ?? 0) > hasta) hasta = e.id ?? hasta;
+      continue;
+    }
     if (opciones.sinOrigen && e.origen === opciones.sinOrigen) continue;
     const k = clave(e.tabla, e.registroId);
     const anterior = ultima.get(k);
@@ -376,6 +418,7 @@ export async function obtenerCambiosDesde(
       });
     }
   }
+  if (equipoSaltado) await marcarEquipoPendiente(db);
   return { filas, hasta };
 }
 
@@ -484,8 +527,169 @@ export async function aplicarRemotas(
         for (const id of ids) ultimas.set(clave(tabla, id), ult.get(id));
       }
 
+      // ---- Fusión de clientes por nombre normalizado (oleada 1, punto 2) ----
+      // Dos teléfonos pueden crear «María» sin conexión, cada uno con su
+      // id. Al sincronizar no deben quedar dos Marías con la deuda
+      // partida: sobrevive el id MENOR (determinista: los dos teléfonos
+      // eligen el mismo sin hablarse), los campos salen de la versión
+      // más nueva rellenando huecos con la otra, los fiados del
+      // perdedor se re-enlazan al superviviente y el perdedor queda en
+      // `descartes` (motivo 'fusionado-cliente', no restaurable:
+      // restaurarlo resucitaría el duplicado). Las entradas de la
+      // fusión nacen aquí (propagar 1, sin origen) para que la fusión
+      // llegue también al otro teléfono y a la nube; si al llegar allí
+      // ya está fusionado, no cambia nada y no hay ping-pong.
+      // Se lee fresco en cada fila de clientes: el directorio es pequeño
+      // y así una fila aplicada por el camino genérico en este mismo
+      // lote también cuenta como duplicado potencial.
+      const cargarClientesCache = (): Promise<Record<string, unknown>[]> =>
+        db.table('clientes').toArray() as Promise<Record<string, unknown>[]>;
+      const fusionarCliente = async (f: FilaRemota): Promise<boolean> => {
+        const remoto = conDatos(f);
+        const nombreNorm = normalizarNombreCliente(String(remoto.nombre ?? ''));
+        if (!nombreNorm) return false;
+        const claveNombre = claveNombreCliente(nombreNorm);
+        const todos = await cargarClientesCache();
+        const duplicados = todos.filter(
+          (c) => String(c.id) !== f.id && claveNombreCliente(String(c.nombre ?? '')) === claveNombre
+        );
+        if (duplicados.length === 0) {
+          // Sin duplicado: camino genérico, pero el nombre se guarda
+          // normalizado (invariante del directorio) venga como venga.
+          if (remoto.nombre !== nombreNorm) f.datos = { ...(f.datos as Record<string, unknown>), nombre: nombreNorm };
+          return false;
+        }
+        const localMismoId = locales.get(clave('clientes', f.id));
+        const candidatos: { id: string; datos: Record<string, unknown>; ts: number; dispositivo: string }[] = [
+          { id: f.id, datos: { ...remoto, nombre: nombreNorm }, ts: f.ts, dispositivo: f.dispositivo },
+        ];
+        if (localMismoId) {
+          const ult = ultimas.get(clave('clientes', f.id));
+          candidatos.push({
+            id: f.id,
+            datos: localMismoId,
+            ts: ult?.tipo === 'put' ? ult.ts : 0,
+            dispositivo: ult?.dispositivo ?? seg.idDispositivo,
+          });
+        }
+        for (const dup of duplicados) {
+          const ult = await seg.ultima('clientes', String(dup.id));
+          candidatos.push({
+            id: String(dup.id),
+            datos: dup,
+            ts: ult?.tipo === 'put' ? ult.ts : 0,
+            dispositivo: ult?.dispositivo ?? seg.idDispositivo,
+          });
+        }
+        const supervivienteId = candidatos.map((c) => c.id).sort()[0] as string;
+        const perdedores = [...new Set(candidatos.map((c) => c.id))].filter((id) => id !== supervivienteId);
+        // Campos: manda la versión más nueva (empate: dispositivo mayor,
+        // la misma regla LWW); los huecos se rellenan con las demás.
+        const ordenados = [...candidatos].sort((a, b) =>
+          a.ts !== b.ts ? b.ts - a.ts : a.dispositivo < b.dispositivo ? 1 : -1
+        );
+        const fusionado: Record<string, unknown> = { ...(ordenados[0] as (typeof ordenados)[number]).datos };
+        for (const c of ordenados.slice(1)) {
+          for (const campo of ['telefono', 'notas', 'limiteCredito']) {
+            if (fusionado[campo] === undefined || fusionado[campo] === null || fusionado[campo] === '') {
+              if (c.datos[campo] !== undefined) fusionado[campo] = c.datos[campo];
+            }
+          }
+        }
+        const creados = candidatos
+          .map((c) => (typeof c.datos.creadoEn === 'number' ? c.datos.creadoEn : null))
+          .filter((v): v is number => v !== null);
+        fusionado.id = supervivienteId;
+        fusionado.nombre = nombreNorm;
+        if (creados.length) fusionado.creadoEn = Math.min(...creados);
+        for (const campo of ['telefono', 'notas', 'limiteCredito']) {
+          if (fusionado[campo] === '' || fusionado[campo] === null) delete fusionado[campo];
+        }
+
+        const supervivienteLocal = todos.find((c) => String(c.id) === supervivienteId);
+        const cambiaSuperviviente = !supervivienteLocal || !mismoContenido(supervivienteLocal, fusionado);
+        const perdedoresLocales = perdedores.filter((id) => todos.some((c) => String(c.id) === id));
+        // Fiados enlazados a un perdedor (incluido el id remoto si pierde
+        // y aún no existe aquí: sus fiados pueden haber llegado antes).
+        const fiadosAfectados = perdedores.length
+          ? ((await db.table('fiados').where('clienteId').anyOf(perdedores).toArray()) as Record<string, unknown>[])
+          : [];
+        if (!cambiaSuperviviente && perdedoresLocales.length === 0 && fiadosAfectados.length === 0) {
+          // Ya estaba fusionado así: nada que hacer (sin ping-pong).
+          res.ignorados++;
+          return true;
+        }
+
+        if (cambiaSuperviviente) {
+          await db.table('clientes').put(fusionado);
+          const entrada: Cambio = {
+            tabla: 'clientes',
+            registroId: supervivienteId,
+            tipo: 'put',
+            ts: seg.ahora(),
+            dispositivo: seg.idDispositivo,
+            propagar: 1,
+          };
+          await cambios.add(entrada);
+          locales.set(clave('clientes', supervivienteId), fusionado);
+          ultimas.set(clave('clientes', supervivienteId), entrada);
+        }
+        for (const id of perdedores) {
+          const filaPerdedora = todos.find((c) => String(c.id) === id) ?? (id === f.id ? remoto : undefined);
+          if (filaPerdedora) {
+            await descartes.add({
+              tabla: 'clientes',
+              registroId: id,
+              ts: Date.now(),
+              origen,
+              motivo: 'fusionado-cliente',
+              datos: filaPerdedora,
+            });
+            res.descartes++;
+          }
+          if (perdedoresLocales.includes(id)) await db.table('clientes').delete(id);
+          const lapida: Cambio = {
+            tabla: 'clientes',
+            registroId: id,
+            tipo: 'delete',
+            ts: seg.ahora(),
+            dispositivo: seg.idDispositivo,
+            propagar: 1,
+          };
+          await cambios.add(lapida);
+          locales.set(clave('clientes', id), undefined);
+          ultimas.set(clave('clientes', id), lapida);
+        }
+        for (const fiado of fiadosAfectados) {
+          const reenlazado = { ...fiado, clienteId: supervivienteId, cliente: nombreNorm };
+          await db.table('fiados').put(reenlazado);
+          await cambios.add({
+            tabla: 'fiados',
+            registroId: String(fiado.id),
+            tipo: 'put',
+            ts: seg.ahora(),
+            dispositivo: seg.idDispositivo,
+            propagar: 1,
+          });
+        }
+        if (fiadosAfectados.length) tocadas.add('fiados');
+        tocadas.add('clientes');
+        res.aplicados++;
+        res.avisos.push(
+          `El cliente «${nombreNorm}» existía en los dos teléfonos: se fusionó en uno solo y sus fiados quedaron enlazados.`
+        );
+        return true;
+      };
+
       for (const f of filas) {
         if (!esValida(f)) {
+          res.ignorados++;
+          continue;
+        }
+        // Oleada 1 punto 6: con las cuentas desactivadas, lo de equipo
+        // que llegue de otro teléfono (o de la nube) no se aplica: el
+        // sistema duerme y sus hashes no entran tampoco.
+        if (!viajaAhora(f.tabla)) {
           res.ignorados++;
           continue;
         }
@@ -519,6 +723,7 @@ export async function aplicarRemotas(
         // cambio guarda `f.ts` tal cual (la identidad de la marca para
         // LWW no cambia), solo se limita lo que se adopta.
         seg.ver(Math.min(f.ts, Date.now()));
+        if (f.tabla === 'clientes' && !f.borrado && (await fusionarCliente(f))) continue;
         const tabla = db.table(f.tabla);
         const local = locales.get(clave(f.tabla, f.id));
         // `ultPrevia` ya se leyó arriba para la validación (W-P3); es la

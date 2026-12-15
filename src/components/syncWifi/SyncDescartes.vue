@@ -21,6 +21,10 @@ defineProps<{
   hayMas?: boolean;
   /** Descartes 'remoto-invalido' (no restaurables): se cuentan, no se listan. */
   invalidos?: number;
+  /** Filas rechazadas por el servidor al subir (oleada 1, punto 1). */
+  rechazadosServidor?: number;
+  /** Clientes duplicados fusionados (oleada 1, punto 2). */
+  fusionados?: number;
 }>();
 const emit = defineEmits<{ (e: 'restaurado'): void; (e: 'mas'): void }>();
 
@@ -35,11 +39,20 @@ async function restaurar(d: Descarte): Promise<void> {
 </script>
 
 <template>
-  <template v-if="descartes.length || invalidos">
+  <template v-if="descartes.length || invalidos || rechazadosServidor || fusionados">
     <p class="sync-paso">Versiones más antiguas que perdieron. Puedes volver a ponerlas:</p>
     <p v-if="invalidos" class="sync-paso sync-aviso">
       Además hay {{ invalidos }} {{ invalidos === 1 ? 'versión descartada' : 'versiones descartadas' }} por inválida(s)
       que no se {{ invalidos === 1 ? 'puede' : 'pueden' }} restaurar (datos que nunca debieron aplicarse).
+    </p>
+    <p v-if="rechazadosServidor" class="sync-paso sync-aviso">
+      El servidor rechazó {{ rechazadosServidor }}
+      {{ rechazadosServidor === 1 ? 'fila al subirla' : 'filas al subirlas' }}: siguen en este teléfono, en cuarentena
+      con reintento acotado, y no cuentan como enviadas hasta que el servidor las acepte.
+    </p>
+    <p v-if="fusionados" class="sync-paso">
+      Se fusionaron {{ fusionados }} {{ fusionados === 1 ? 'cliente duplicado' : 'clientes duplicados' }} (el mismo
+      nombre creado en los dos teléfonos): la deuda quedó en un solo cliente.
     </p>
     <div v-for="d in descartes" :key="d.id" class="sync-descarte">
       <span>

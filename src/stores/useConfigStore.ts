@@ -197,8 +197,12 @@ export const useConfigStore = defineStore('config', () => {
       const v = configGuardada?.value;
       if (v && typeof v === 'object' && !Array.isArray(v)) {
         Object.assign(cfg.value, v);
-        // Migración one-shot: PIN en claro -> hash (no bloquea el arranque)
-        if (cfg.value.pin && cfg.value.pinActivo && !esPinHasheado(cfg.value.pin)) {
+        // Migración one-shot: PIN legacy en claro -> hash PBKDF2 (no
+        // bloquea el arranque). Oleada 1, punto 7: también si el PIN
+        // está desactivado — en claro no debe quedar en IndexedDB en
+        // ningún caso (antes solo migraba con pinActivo y un PIN
+        // desactivado seguía legible en la BD para siempre).
+        if (cfg.value.pin && !esPinHasheado(cfg.value.pin)) {
           void guardarCfg();
         }
       }

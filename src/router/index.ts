@@ -55,16 +55,8 @@ const rutasCuentas = CUENTAS_EMPLEADOS_ACTIVO
         sensitive: false,
         component: () => import('../views/TiendaAhoraView.vue'),
       },
-      // 2026-12-10: «Ventas en conflicto» (Lote A8) se unió a «La tienda
-      // ahora mismo»: el bloque vive en TiendaAhoraView. La ruta vieja
-      // redirige para que los enlaces profundos sigan funcionando.
-      { path: '/ventas-conflicto', redirect: '/tienda-ahora' },
     ]
-  : [
-      // ADR-0015: con las cuentas desactivadas, el enlace viejo de
-      // conflictos cae al Dashboard (no hay sección que lo reciba).
-      { path: '/ventas-conflicto', redirect: '/dashboard' },
-    ];
+  : [];
 
 const routes = [
   { path: '/', redirect: '/dashboard' },
@@ -90,6 +82,18 @@ const routes = [
     component: () => import('../views/ClientesView.vue'),
   },
   { path: '/resumenes', name: 'resumenes', sensitive: false, component: () => import('../views/ResumenesView.vue') },
+  // Oleada 1, punto 3: «Ventas en conflicto» tiene ruta propia SIEMPRE
+  // registrada, también con las cuentas desactivadas (ADR-0015): el
+  // resolutor sigue marcando ventas sin-stock/fuera-periodo al
+  // sincronizar entre los teléfonos del dueño y tienen que poder
+  // confirmarse como fiado/encargo o anularse. Esto no reactiva
+  // cuentas ni empleados: es solo el bloque de conflictos.
+  {
+    path: '/ventas-conflicto',
+    name: 'ventas-conflicto',
+    sensitive: false,
+    component: () => import('../views/VentasConflictoView.vue'),
+  },
   ...rutasCuentas,
   { path: '/:pathMatch(.*)*', redirect: '/dashboard' },
 ];

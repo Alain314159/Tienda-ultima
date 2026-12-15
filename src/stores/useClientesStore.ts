@@ -12,41 +12,27 @@
  * «María» y «MARÍA  PÉREZ» son el mismo cliente y la deuda no se
  * parte en dos por un error de tipeo o de capitalización.
  *
- * Los clientes NO se sincronizan (aún): el directorio es local a este
- * teléfono. Los fiados SÍ viajan y su `clienteId` es solo un enlace
- * local; el nombre `cliente` del fiado sigue siendo la fuente de
- * verdad al mostrarlo en otro dispositivo.
+ * Los clientes SÍ se sincronizan (oleada 1, punto 2): viajan por nube
+ * y WiFi como el resto de tablas, con fusión por nombre normalizado
+ * en el motor (dos teléfonos que crearon «María» sin conexión acaban
+ * con UN cliente: sobrevive el id menor y los fiados se re-enlazan).
+ * Así el segundo teléfono ve teléfono, límite y notas, y el
+ * recordatorio por WhatsApp funciona igual que en el primero.
  */
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import type { Cliente, Fiado } from '../types';
 import { db } from '../db';
 import { genId } from '../utils/id';
-import { clean } from '../utils/persistencia';
+import { clean, P } from '../utils/persistencia';
 import { m, n } from '../utils/numero';
 import { ordenarPorFecha } from '../utils/fecha';
+import { claveNombreCliente, normalizarNombreCliente } from '../utils/clienteNombre';
 import { crearCargaPerezosa } from './cargaPerezosa';
 
-/**
- * Normaliza un nombre de cliente: quita espacios de más (también al
- * principio y al final) y deja la primera letra de cada palabra en
- * mayúscula y el resto en minúscula. Devuelve '' si no queda nada.
- */
-export function normalizarNombreCliente(nombre: string): string {
-  const limpio = String(nombre || '')
-    .trim()
-    .replace(/\s+/g, ' ');
-  if (!limpio) return '';
-  return limpio
-    .split(' ')
-    .map((palabra) => palabra.charAt(0).toLocaleUpperCase('es-ES') + palabra.slice(1).toLocaleLowerCase('es-ES'))
-    .join(' ');
-}
-
-/** Clave de igualdad entre nombres: el normalizado en minúsculas. */
-export function claveNombreCliente(nombre: string): string {
-  return normalizarNombreCliente(nombre).toLocaleLowerCase('es-ES');
-}
+// La normalización vive en utils/clienteNombre.ts (la comparte el
+// motor de sync); se re-exporta para los consumidores de siempre.
+export { claveNombreCliente, normalizarNombreCliente } from '../utils/clienteNombre';
 
 /**
  * ¿La venta fiada nueva supera el límite de crédito del cliente?
@@ -181,7 +167,7 @@ export const useClientesStore = defineStore('clientes', () => {
       notas: notas.trim() || undefined,
       creadoEn: Date.now(),
     });
-    await db.clientes.put(cliente);
+    await P(db.clientes, cliente);
     await cargarClientes();
     return cliente;
   }
@@ -220,7 +206,7 @@ export const useClientesStore = defineStore('clientes', () => {
       notas: datos.notas !== undefined ? datos.notas.trim() || undefined : actual.notas,
       limiteCredito: limite,
     });
-    await db.clientes.put(actualizado);
+    await P(db.clientes, actualizado);
     await cargarClientes();
     return actualizado;
   }
@@ -255,12 +241,12 @@ export const useClientesStore = defineStore('clientes', () => {
 
     let clientesCreados = 0;
     let fiadosLigados = 0;
-    await db.transaction('rw', [db.clientes, db.fiados], async () => {
+    await db.transaction('rw', [db.clientes, db.fiados, db.cambios], async () => {
       for (const { nombre, fiados: grupo } of porNombre.values()) {
         let cliente = await db.clientes.where('nombre').equals(nombre).first();
         if (!cliente) {
           cliente = { id: genId('c'), nombre, creadoEn: Date.now() };
-          await db.clientes.put(cliente);
+          await P(db.clientes, cliente);
           clientesCreados++;
         }
         for (const f of grupo) {

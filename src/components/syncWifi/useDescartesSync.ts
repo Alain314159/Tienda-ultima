@@ -15,6 +15,8 @@ export function useDescartesSync() {
   /** Paginación de descartes (W-P1): cursor del último ítem cargado. */
   const hayMasDescartes = ref(false);
   const invalidosDescartes = ref(0);
+  const rechazadosServidorDescartes = ref(0);
+  const fusionadosDescartes = ref(0);
   let ultimoIdDescartes: number | null = null;
 
   /** Lee los descartes que se pueden restaurar, paginados (W-P1). */
@@ -27,6 +29,8 @@ export function useDescartesSync() {
     descartes.value = pagina.items;
     hayMasDescartes.value = pagina.hayMas;
     invalidosDescartes.value = pagina.invalidos;
+    rechazadosServidorDescartes.value = pagina.rechazadosServidor;
+    fusionadosDescartes.value = pagina.fusionados;
     ultimoIdDescartes = pagina.ultimoId;
   }
 
@@ -37,8 +41,18 @@ export function useDescartesSync() {
     descartes.value = [...descartes.value, ...pagina.items];
     hayMasDescartes.value = pagina.hayMas;
     invalidosDescartes.value = pagina.invalidos;
+    rechazadosServidorDescartes.value = pagina.rechazadosServidor;
+    fusionadosDescartes.value = pagina.fusionados;
     ultimoIdDescartes = pagina.ultimoId;
   }
 
-  return { descartes, hayMasDescartes, invalidosDescartes, cargarDescartes, cargarMasDescartes };
+  return {
+    descartes,
+    hayMasDescartes,
+    invalidosDescartes,
+    rechazadosServidorDescartes,
+    fusionadosDescartes,
+    cargarDescartes,
+    cargarMasDescartes,
+  };
 }

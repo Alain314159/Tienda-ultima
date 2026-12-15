@@ -16,6 +16,7 @@ import {
   registrarFalloPin,
   registrarAciertoPin,
   PIN_MAX_INTENTOS,
+  esPinHasheado,
 } from '../services/pin';
 import { establecerClaveSesionPin } from '../services/claveRespaldo';
 
@@ -348,6 +349,12 @@ export const useUIStore = defineStore('ui', () => {
         const ok = await verificarPin(v, configStore.cfg.pin);
         if (ok) {
           registrarAciertoPin();
+          // Oleada 1, punto 7: si el PIN guardado aún era legacy en
+          // claro, migrarlo a hash ahora que se verificó (guardarCfg
+          // hashea antes de escribir): no queda en claro en IndexedDB.
+          if (configStore.cfg.pin && !esPinHasheado(configStore.cfg.pin)) {
+            void configStore.guardarCfg();
+          }
           // P2-C (1.11): el PIN acaba de escribirse y es la única vez que
           // está disponible en claro: derivar la clave de sesión del
           // autosave ahora (solo en memoria, nunca se persiste). Sin esto,

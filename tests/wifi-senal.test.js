@@ -280,9 +280,10 @@ describe('canal WebRTC', () => {
 describe('canalSenalWifi (Supabase Realtime Broadcast)', () => {
   it('crea un canal por sala y reenvía los mensajes en los dos sentidos', async () => {
     const cliente = clienteSupabaseFalso();
-    const senal = await canalSenalWifi('123456', cliente);
+    // Oleada 1, punto 4: el canal lleva el id de sala largo, no el código.
+    const senal = await canalSenalWifi('0123456789abcdef0123456789abcdef', cliente);
     expect(cliente.canales).toHaveLength(1);
-    expect(cliente.canales[0].nombre).toBe('tp-wifi-123456');
+    expect(cliente.canales[0].nombre).toBe('tp-wifi-sala-0123456789abcdef0123456789abcdef');
     // No recibe sus propios mensajes (self: false).
     expect(cliente.canales[0].opciones.config.broadcast.self).toBe(false);
 
@@ -301,6 +302,6 @@ describe('canalSenalWifi (Supabase Realtime Broadcast)', () => {
 
   it('si no se suscribe, lanza senal-no-disponible', async () => {
     const cliente = clienteSupabaseFalso('TIMED_OUT');
-    await expect(canalSenalWifi('123456', cliente)).rejects.toThrow('senal-no-disponible');
+    await expect(canalSenalWifi('0123456789abcdef0123456789abcdef', cliente)).rejects.toThrow('senal-no-disponible');
   });
 });

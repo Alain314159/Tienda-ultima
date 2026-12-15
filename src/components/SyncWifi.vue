@@ -17,10 +17,11 @@
  * se crea sola al entrar, con internet. El flujo de sync es el mismo;
  * solo cambian los textos y lo que se muestra al terminar.
  *
- * SEG-P1: el código de 6 dígitos es a la vez nombre de la sala pública y
- * secreto de emparejamiento (ver `canalSenalWifi` en nube.ts): si se
- * compartió por un canal inseguro, la vía por código no es segura y hay
- * que preferir el QR. La app lo avisa en las fases 'sala' y 'unirse'.
+ * Oleada 1, punto 4: el código de 6 dígitos ya no nombra la sala (la
+ * sala tiene un id largo y aleatorio que viaja cifrado por el canal de
+ * encuentro, ver `salaWifi.ts`). Aun así el código es el secreto de
+ * emparejamiento: si se compartió por un canal inseguro hay que
+ * preferir el QR. La app lo avisa en las fases 'sala' y 'unirse'.
  */
 import { ref, watch, onBeforeUnmount } from 'vue';
 import { DialogRoot, DialogPortal, DialogOverlay, DialogContent, DialogTitle, DialogDescription } from 'reka-ui';
@@ -32,11 +33,13 @@ import { toastMsg } from '../utils/toast';
 import { TOAST } from '../constants';
 import { esCodigoEnlace, limpiarCodigo } from '../sync/codigo';
 import { sincronizarPorCanal } from '../sync/enlace';
-import { canalSenalWifi } from '../sync/nube';
+import { canalEncuentroWifi, canalSenalWifi } from '../sync/nube';
 import { fallosAuth, fijarFallosAuth, limpiarFallosAuth, vidaSalaMs } from '../sync/fallosAuth';
 import {
   aceptarOferta,
   aceptarRespuesta,
+  anunciarSala,
+  buscarIdSala,
   cerrarEnlace,
   crearOferta,
   esperarUnionPorSenal,
@@ -90,7 +93,7 @@ const error = ref('');
 const codigoCreador = ref('');
 /** Código de emparejamiento que escribe quien se une. */
 const codigoEmparejamiento = ref('');
-/** Código de sala (6 dígitos) que escribe quien se une por código. Es el mismo que el de emparejamiento. */
+/** Código (6 dígitos) que escribe quien se une: abre el encuentro y es el de emparejamiento. */
 const codigoSala = ref('');
 /** Quien se une por código: ya se unió por la sala, no hay QR que mostrar. */
 const unionPorCodigo = ref(false);
@@ -108,7 +111,15 @@ const resultado = ref({ enviado: 0, aplicados: 0, descartes: 0, avisos: [] as st
 // useDescartesSync; el padre conserva fases y enlace WebRTC.
 /** La pausa de sync tras restaurar un respaldo también vale para WiFi (W-P2): se lee del store compartido. */
 const nube = useNubeStore();
-const { descartes, hayMasDescartes, invalidosDescartes, cargarDescartes, cargarMasDescartes } = useDescartesSync();
+const {
+  descartes,
+  hayMasDescartes,
+  invalidosDescartes,
+  rechazadosServidorDescartes,
+  fusionadosDescartes,
+  cargarDescartes,
+  cargarMasDescartes,
+} = useDescartesSync();
 const red = useRedTiendaStore();
 const video = ref<HTMLVideoElement | null>(null);
 const lienzo = ref<HTMLCanvasElement | null>(null);
@@ -214,9 +225,15 @@ async function esperarSala(): Promise<void> {
   const enlaceActual = enlace;
   if (!enlaceActual) return;
   let senal: SenalWifi | null = null;
+  let dejarDeAnunciar: (() => void) | null = null;
   try {
-    senal = await canalSenalWifi(codigoCreador.value);
+    // Oleada 1 punto 4: la sala se abre con su id largo y el código
+    // solo anuncia ese id cifrado en el canal de encuentro.
+    senal = await canalSenalWifi(enlaceActual.idSala);
+    const encuentro = await canalEncuentroWifi(codigoCreador.value);
+    dejarDeAnunciar = await anunciarSala(encuentro, codigoCreador.value, enlaceActual.idSala);
     if (actual !== intento) {
+      dejarDeAnunciar();
       senal.cerrar();
       return;
     }
@@ -225,7 +242,7 @@ async function esperarSala(): Promise<void> {
     await esperarUnionPorSenal(enlaceActual, senal, {
       abortar: abortSala.signal,
       esperaMs: vidaSalaMs(codigoCreador.value),
-    });
+    }).finally(() => dejarDeAnunciar?.());
     if (actual !== intento || !enlace) return;
     if (fase.value === 'sincronizando' || fase.value === 'listo') return;
     await conectar();
@@ -266,9 +283,9 @@ function iniciarUnionEmpleado(): void {
 }
 
 /**
- * Quien se une con el código de 6 dígitos que muestra el creador. El código
- * de la sala ES el código de emparejamiento: se usa también en el handshake
- * del canal, así que no hay que escribir otro.
+ * Quien se une con el código de 6 dígitos que muestra el creador. El
+ * código abre el canal de encuentro (donde el id de sala viaja cifrado)
+ * y es también el del handshake del canal: no hay que escribir otro.
  */
 async function conectarPorCodigo(): Promise<void> {
   const codigo = codigoSala.value.trim();
@@ -285,12 +302,16 @@ async function conectarPorCodigo(): Promise<void> {
   progreso.value = { fase: 'conectando', enviadas: 0, porEnviar: 0, recibidas: 0, porRecibir: 0 };
   let unido = false;
   try {
-    const senal = await canalSenalWifi(codigo);
+    // Oleada 1 punto 4: con el código se pide el anuncio cifrado del
+    // id de sala en el canal de encuentro; la sala se abre con ese id.
+    abortSala = new AbortController();
+    const encuentro = await canalEncuentroWifi(codigo);
+    const idSala = await buscarIdSala(encuentro, codigo, { abortar: abortSala.signal });
+    const senal = await canalSenalWifi(idSala);
     if (actual !== intento) {
       senal.cerrar();
       return;
     }
-    abortSala = new AbortController();
     enlace = await unirseASala(senal, { abortar: abortSala.signal });
     unido = true;
     await conectar();
@@ -784,6 +805,8 @@ onBeforeUnmount(() => {
             :descartes="descartes"
             :hay-mas="hayMasDescartes"
             :invalidos="invalidosDescartes"
+            :rechazados-servidor="rechazadosServidorDescartes"
+            :fusionados="fusionadosDescartes"
             @restaurado="cargarDescartes"
             @mas="cargarMasDescartes"
           />

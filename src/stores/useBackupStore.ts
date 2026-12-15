@@ -25,7 +25,7 @@ import { datosDeStores } from './exportar';
 import { derivarClave, aBase64, desdeBase64, leerArchivoRespaldo } from '../services/backup';
 import { BackupFolder } from '../services/backupFolder';
 import { Log } from '../services/logger';
-import { descifrarSobre, type SobreCifradoAutosave } from '../services/claveRespaldo';
+import { cifrarRespaldo, descifrarSobre, type SobreCifradoAutosave } from '../services/claveRespaldo';
 import type { Respaldo } from '../types';
 import {
   validarIteracionesKdf,
@@ -364,10 +364,17 @@ export const useBackupStore = defineStore('backup', () => {
     const d = _datosImport;
     if (!d) return toastMsg('No hay datos para importar', TOAST.WARN);
     try {
-      // Guardar estado actual como red de seguridad
+      // Guardar estado actual como red de seguridad. Oleada 1, punto 5:
+      // CIFRADO como el autosave (sobre v2 AES-256-GCM; clave de sesión
+      // del PIN con PBKDF2 600k si la hay, si no la del dispositivo).
+      // Antes quedaba en claro en IndexedDB. Si el cifrado falla NO se
+      // guarda en claro: se avisa en el log y la importación sigue (la
+      // red de seguridad es eso, una red; bloquear la importación por
+      // ella sería peor).
       try {
         const estadoActual = await datosDeStores();
-        await P(db.config, { key: 'preImportBackup', value: estadoActual, fecha: new Date().toISOString() });
+        const sobre = await cifrarRespaldo(JSON.stringify(estadoActual));
+        await P(db.config, { key: 'preImportBackup', value: sobre, fecha: new Date().toISOString() });
         preImportDisponible.value = true;
         preImportFecha.value = new Date().toISOString();
         console.log('✅ Pre-import backup guardado');
@@ -447,7 +454,13 @@ export const useBackupStore = defineStore('backup', () => {
           fmtFH(rec.fecha || '') +
           ')? Lo restaurado gana todos los conflictos y lo que ese respaldo no trae se borraría también en la nube y en el otro teléfono. Después de restaurar, la sincronización queda en pausa hasta que la reanudes desde «Nube y cuenta».',
         onOk: async () => {
-          await importarData(rec.value as Respaldo, importando);
+          // Oleada 1, punto 5: el valor puede ser el sobre cifrado
+          // nuevo o una copia vieja en claro; resolverDatosBackupAuto
+          // abre ambos (y pide el PIN si el sobre es de PIN y no hay
+          // clave de sesión). Si no se puede abrir, no se toca nada.
+          const datos = await resolverDatosBackupAuto(rec.value);
+          if (!datos) return;
+          await importarData(datos, importando);
           toastMsg('Datos restaurados');
         },
       });

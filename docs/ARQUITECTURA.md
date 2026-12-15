@@ -69,8 +69,9 @@ Rutas con hash history y lazy loading, una vista por ruta
 sistema de cuentas (`/turnos-empleados`, `/ventas/abonos`, `/equipo`,
 `/tienda-ahora`) solo se registran con la llave
 `CUENTAS_EMPLEADOS_ACTIVO` encendida; con la llave apagada (ADR-0015,
-el estado actual) no existen y caen al Dashboard, y
-`/ventas-conflicto` redirige al Dashboard:
+el estado actual) no existen y caen al Dashboard.
+`/ventas-conflicto` tiene vista propia registrada siempre (oleada 1,
+2026-12-15), también con la llave apagada, sin reactivar cuentas:
 
 | Ruta                | Vista                     | Sección                                                                         |
 | ------------------- | ------------------------- | ------------------------------------------------------------------------------- |
@@ -87,9 +88,9 @@ el estado actual) no existen y caen al Dashboard, y
 | `/clientes/:id`     | `ClientesView.vue`        | Detalle de un cliente                                                           |
 | `/equipo`           | `EquipoView.vue`          | Equipo: empleados, avisos, bloqueo y revocación (DORMIDA, ADR-0015)             |
 | `/tienda-ahora`     | `TiendaAhoraView.vue`     | La tienda ahora mismo con «Ventas en conflicto» (DORMIDA, ADR-0015)             |
-| `/ventas-conflicto` | —                         | Redirige a `/dashboard` con la llave apagada; a `/tienda-ahora` encendida       |
+| `/ventas-conflicto` | `VentasConflictoView.vue` | Ventas en conflicto (siempre registrada, oleada 1; no reactiva cuentas)         |
 
-La barra inferior muestra Inicio, Ventas, Compras e Inventario; el resto vive en `SheetMas.vue` (botón **Más**): Fiados, Clientes, Caja, Resúmenes, Compartir por WiFi, Nube y sincronización, Ajustes. La sección Productos ya no existe como ruta: su formulario, lista, búsqueda y filtros viven en Inventario (`InventarioView.vue`). La vieja ruta `/socios` redirige a `/caja`; las vistas de Gastos y Reportes desaparecieron en el Hito 3 (2026-12-06): los gastos, la merma y el arqueo viven en Caja (`CajaView.vue`, con `GastoForm.vue` y `MermaAjuste.vue`) y el cuadre y el Libro Diario en Resúmenes. La sección Reposición se eliminó por orden de Alain el 2026-12-07 (su ruta ya no existe). El sistema de cuentas jefe/empleados (ADR-0009 y ADR-0013: Equipo, «La tienda ahora mismo» con «Ventas en conflicto», Turnos y empleados, avisos del jefe, sesiones de empleado) quedó desactivado el 2026-12-14 con la llave `CUENTAS_EMPLEADOS_ACTIVO` en `src/features.ts` (ADR-0015): su código sigue en el repo, inalcanzable desde la UI, y la sincronización es con la cuenta de Google (Supabase) y por WiFi.
+La barra inferior muestra Inicio, Ventas, Compras e Inventario; el resto vive en `SheetMas.vue` (botón **Más**): Fiados, Clientes, Caja, Resúmenes, Compartir por WiFi, Nube y sincronización, Ajustes. La sección Productos ya no existe como ruta: su formulario, lista, búsqueda y filtros viven en Inventario (`InventarioView.vue`). La vieja ruta `/socios` redirige a `/caja`; las vistas de Gastos y Reportes desaparecieron en el Hito 3 (2026-12-06): los gastos, la merma y el arqueo viven en Caja (`CajaView.vue`, con `GastoForm.vue` y `MermaAjuste.vue`) y el cuadre y el Libro Diario en Resúmenes. La sección Reposición se eliminó por orden de Alain el 2026-12-07 (su ruta ya no existe). El sistema de cuentas jefe/empleados (ADR-0009 y ADR-0013: Equipo, «La tienda ahora mismo», Turnos y empleados, avisos del jefe, sesiones de empleado) quedó desactivado el 2026-12-14 con la llave `CUENTAS_EMPLEADOS_ACTIVO` en `src/features.ts` (ADR-0015): su código sigue en el repo, inalcanzable desde la UI, y la sincronización es con la cuenta de Google (Supabase) y por WiFi. «Ventas en conflicto» volvió a tener pantalla propia el 2026-12-15 (oleada 1) sin reactivar las cuentas.
 
 ## Stores principales
 

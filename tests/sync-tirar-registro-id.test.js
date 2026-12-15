@@ -14,7 +14,11 @@
  * servidor (`registro_id`, sin `id`) a través de un `rpc` falso, y la
  * vuelta real (`sincronizarNube` + `clienteNubeDe`) debe aplicarlas.
  */
-import { describe, it, expect, beforeEach, afterAll } from 'vitest';
+import { describe, it, expect, beforeEach, afterAll, vi } from 'vitest';
+
+// Escenario empleado (login online): llave de cuentas encendida (ADR-0015);
+// con la llave apagada las filas de equipo no se aplican (oleada 1).
+vi.mock('../src/features', () => ({ CUENTAS_EMPLEADOS_ACTIVO: true }));
 import 'fake-indexeddb/auto';
 import { TiendaProDB } from '../src/db';
 import { instalarSeguimiento } from '../src/sync/seguimiento';

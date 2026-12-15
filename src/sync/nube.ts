@@ -12,11 +12,13 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { App as CapApp } from '@capacitor/app';
-import { aplicarRemotas, obtenerCambiosDesde, obtenerPaginaEstadoCompleto } from './motor';
+import { aplicarRemotas, obtenerCambiosDesde, obtenerPaginaEstadoCompleto, CLAVE_EQUIPO_RESUBIDA } from './motor';
+import { CUENTAS_EMPLEADOS_ACTIVO } from '../features';
+import { nombreCanalEncuentro, nombreCanalSala } from './salaWifi';
 import type { ContextoSync, CursorEstadoCompleto, ResultadoAplicar } from './motor';
 import { CLAVE_PUBLICA_NUBE, ENLACE_DE_REGRESO, URL_NUBE } from './config';
 import { TABLAS_SINCRONIZABLES } from './tipos';
-import type { Cambio, FilaRemota, RegistroSync } from './tipos';
+import type { Cambio, Descarte, FilaRemota, RegistroSync } from './tipos';
 import type { SenalWifi } from './webrtc';
 import type { Venta } from '../types';
 import { Log } from '../services/logger';
@@ -38,9 +40,27 @@ export interface FilaNube extends FilaRemota {
   version: number;
 }
 
-/** Lo mínimo que se le pide a la nube; las pruebas usan una versión en memoria. */
+/** Una fila que el servidor rechazó al subir (migración 0006). */
+export interface FilaRechazada {
+  tabla: string;
+  id: string;
+  motivo: string;
+}
+
+/** Resultado de subir un lote: aceptadas + rechazadas con motivo. */
+export interface ResultadoEmpujar {
+  aceptadas: number;
+  rechazadas: FilaRechazada[];
+}
+
+/**
+ * Lo mínimo que se le pide a la nube; las pruebas usan una versión en
+ * memoria. `empujar` devuelve el detalle (aceptadas/rechazadas, oleada
+ * 1 punto 1); un número suelto se acepta por compatibilidad con
+ * clientes viejos y significa «aceptadas, sin detalle de rechazos».
+ */
 export interface ClienteNube {
-  empujar(filas: FilaRemota[]): Promise<number>;
+  empujar(filas: FilaRemota[]): Promise<ResultadoEmpujar | number>;
   tirar(desde: number, limite: number): Promise<FilaNube[]>;
 }
 
@@ -79,6 +99,10 @@ export function conTimeout<T>(promesa: PromiseLike<T>, ms: number, etiqueta: str
 
 export interface ResultadoNube {
   enviado: number;
+  /** Filas que el servidor rechazó en esta vuelta (no cuentan como enviadas). */
+  rechazados: number;
+  /** Filas en cuarentena tras esta vuelta (rechazadas sin subir aún). */
+  enCuarentena: number;
   aplicados: number;
   ignorados: number;
   descartes: number;
@@ -204,6 +228,72 @@ async function leerReanudacionEstadoCompleto(
   return { hasta, cursor };
 }
 
+// ============================================================
+// Filas rechazadas por el servidor: cuarentena acotada (oleada 1, punto 1)
+// ============================================================
+// Antes el cliente llamaba `sync_empujar`, avanzaba el cursor y contaba
+// como enviadas también las filas que el servidor había rechazado
+// (contenido inválido según la 0005 o tabla no permitida para el rol,
+// 0006): el dato quedaba solo en ese teléfono sin aviso y nunca se
+// reintentaba. Ahora se consume `sync_empujar_detalle`:
+//
+// - Lo rechazado NO cuenta como enviado y deja rastro en `descartes`
+//   (motivo 'rechazado-servidor', no restaurable: la fila sigue viva
+//   aquí, lo que falta es que suba) más un aviso visible.
+// - El cursor de subida avanza igual (si se quedara tras la fila mala,
+//   cada vuelta reenviaría todo lo posterior y la compactación se
+//   atascaría: bucle infinito ante una fila permanentemente inválida).
+//   En su lugar la fila entra en CUARENTENA (`syncMeta`): cada vuelta
+//   siguiente la reintenta explícitamente (con su versión actual: si
+//   el usuario la corrige, sube) hasta MAX_INTENTOS_CUARENTENA veces.
+// - Agotados los intentos queda en cuarentena visible (descartes +
+//   resumen de sync) y deja de reintentarse: no hay bucle, pero
+//   tampoco silencio. Si la fila cambia después, su nueva versión
+//   viaja por la vía incremental normal y, si el servidor la acepta,
+//   sale de la cuarentena sola.
+export const CLAVE_CUARENTENA = 'nube_cuarentena';
+export const MAX_INTENTOS_CUARENTENA = 3;
+
+export interface EntradaCuarentena {
+  tabla: string;
+  id: string;
+  motivo: string;
+  intentos: number;
+  /** Marca de la versión rechazada (para no duplicar el descarte). */
+  ts: number;
+  dispositivo: string;
+  desde: number;
+}
+
+type Cuarentena = Record<string, EntradaCuarentena>;
+const claveCuarentena = (tabla: string, id: string): string => tabla + '\u0000' + id;
+
+async function leerCuarentena(meta: { get(clave: string): Promise<RegistroSync | undefined> }): Promise<Cuarentena> {
+  const v = (await meta.get(CLAVE_CUARENTENA))?.value;
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return {};
+  const salida: Cuarentena = {};
+  for (const [k, e] of Object.entries(v as Record<string, unknown>)) {
+    const entrada = e as Partial<EntradaCuarentena> | null;
+    if (
+      entrada &&
+      typeof entrada.tabla === 'string' &&
+      typeof entrada.id === 'string' &&
+      typeof entrada.intentos === 'number'
+    ) {
+      salida[k] = {
+        tabla: entrada.tabla,
+        id: entrada.id,
+        motivo: typeof entrada.motivo === 'string' ? entrada.motivo : '',
+        intentos: entrada.intentos,
+        ts: typeof entrada.ts === 'number' ? entrada.ts : 0,
+        dispositivo: typeof entrada.dispositivo === 'string' ? entrada.dispositivo : '',
+        desde: typeof entrada.desde === 'number' ? entrada.desde : Date.now(),
+      };
+    }
+  }
+  return salida;
+}
+
 async function unaVueltaSinReintento(
   ctx: ContextoSync,
   cliente: ClienteNube,
@@ -212,8 +302,93 @@ async function unaVueltaSinReintento(
   const topeMs = timeoutMs ?? TIMEOUT_NUBE_MS;
   const cambios = ctx.db.table<Cambio, number>('cambios');
   const meta = ctx.db.table<RegistroSync, string>('syncMeta');
-  const res: ResultadoNube = { enviado: 0, aplicados: 0, ignorados: 0, descartes: 0, avisos: [], tablas: [] };
+  const res: ResultadoNube = {
+    enviado: 0,
+    rechazados: 0,
+    enCuarentena: 0,
+    aplicados: 0,
+    ignorados: 0,
+    descartes: 0,
+    avisos: [],
+    tablas: [],
+  };
   const tocadas = new Set<string>();
+  const cuarentena = await leerCuarentena(meta);
+  /** Filas ya intentadas en esta vuelta (no contar dos veces el intento). */
+  const intentadas = new Set<string>();
+
+  /**
+   * Sube un lote consumiendo el detalle: lo rechazado no cuenta como
+   * enviado, entra en cuarentena con rastro en descartes y aviso; lo
+   * aceptado que estaba en cuarentena sale de ella.
+   */
+  const empujarLote = async (filas: FilaRemota[]): Promise<void> => {
+    if (filas.length === 0) return;
+    // H-E5: cada empujar con su propio tope (el cliente real ya lo trae
+    // en `clienteNubeDe`, pero aquí se cubre también cualquier cliente
+    // inyectado: una petición colgada no puede matar la vuelta).
+    const bruto = await conTimeout(cliente.empujar(filas), topeMs, 'nube: empujar');
+    const detalle: ResultadoEmpujar = typeof bruto === 'number' ? { aceptadas: bruto, rechazadas: [] } : bruto;
+    const rechazadas = new Map<string, FilaRechazada>();
+    for (const r of detalle.rechazadas ?? []) {
+      if (r && typeof r.tabla === 'string' && typeof r.id === 'string') {
+        rechazadas.set(claveCuarentena(r.tabla, r.id), r);
+      }
+    }
+    for (const f of filas) {
+      const k = claveCuarentena(f.tabla, f.id);
+      intentadas.add(k);
+      const rechazo = rechazadas.get(k);
+      if (!rechazo) {
+        if (cuarentena[k]) delete cuarentena[k];
+        continue;
+      }
+      res.rechazados++;
+      const previa = cuarentena[k];
+      const intentos = (previa?.intentos ?? 0) + 1;
+      cuarentena[k] = {
+        tabla: f.tabla,
+        id: f.id,
+        motivo: rechazo.motivo || 'rechazada por el servidor',
+        intentos,
+        ts: f.ts,
+        dispositivo: f.dispositivo,
+        desde: previa?.desde ?? Date.now(),
+      };
+      // Rastro en descartes, una vez por versión rechazada (no en cada
+      // reintento de la misma versión: inundaría el listado).
+      if (!previa || previa.ts !== f.ts) {
+        await ctx.db.table<Descarte, number>('descartes').add({
+          tabla: f.tabla,
+          registroId: f.id,
+          ts: Date.now(),
+          origen: 'nube',
+          motivo: 'rechazado-servidor',
+          datos: { motivo: rechazo.motivo, fila: f },
+        });
+        res.descartes++;
+      }
+      if (intentos >= MAX_INTENTOS_CUARENTENA) {
+        res.avisos.push(
+          `Una fila de ${f.tabla} fue rechazada por el servidor ${intentos} veces (${rechazo.motivo}) y quedó en cuarentena sin subir: revísala en «Nube y sincronización».`
+        );
+      } else if (!previa) {
+        res.avisos.push(
+          `El servidor rechazó una fila de ${f.tabla} (${rechazo.motivo}): no se contó como enviada y se reintentará.`
+        );
+      }
+    }
+    res.enviado += filas.length - rechazadas.size;
+  };
+
+  // Oleada 1 punto 6: si las cuentas se reactivaron y quedaron filas de
+  // equipo sin viajar, la primera vuelta re-sube el estado completo
+  // (el cursor había avanzado sobre ellas mientras dormían).
+  if (CUENTAS_EMPLEADOS_ACTIVO && (await meta.get(CLAVE_EQUIPO_RESUBIDA))?.value) {
+    await meta.delete(CLAVE_ENVIADO);
+    await meta.delete(CLAVE_ESTADO_COMPLETO);
+    await meta.delete(CLAVE_EQUIPO_RESUBIDA);
+  }
 
   // 1. Subir. La primera vez va todo (también lo anterior al registro de cambios);
   //    después solo lo nuevo. Lo que llegó de la nube no vuelve a subir.
@@ -235,13 +410,7 @@ async function unaVueltaSinReintento(
       const hasta = reanudar.hasta;
       for (;;) {
         const pagina = await obtenerPaginaEstadoCompleto(ctx, cursor, LOTE_NUBE);
-        if (pagina.filas.length > 0) {
-          // H-E5: cada empujar con su propio tope (el cliente real ya lo
-          // trae en `clienteNubeDe`, pero aquí se cubre también cualquier
-          // cliente inyectado: una petición colgada no puede matar la vuelta).
-          await conTimeout(cliente.empujar(pagina.filas), topeMs, 'nube: empujar');
-          res.enviado += pagina.filas.length;
-        }
+        await empujarLote(pagina.filas);
         cursor = pagina.siguiente;
         if (!cursor) break;
         await meta.put({ clave: CLAVE_ESTADO_COMPLETO, value: { hasta, cursor } });
@@ -251,12 +420,47 @@ async function unaVueltaSinReintento(
     } else {
       const { filas, hasta } = await obtenerCambiosDesde(ctx, enviado, { sinOrigen: 'nube' });
       for (let i = 0; i < filas.length; i += LOTE_NUBE) {
-        await conTimeout(cliente.empujar(filas.slice(i, i + LOTE_NUBE)), topeMs, 'nube: empujar');
-        res.enviado += Math.min(LOTE_NUBE, filas.length - i);
+        await empujarLote(filas.slice(i, i + LOTE_NUBE));
       }
       await meta.put({ clave: CLAVE_ENVIADO, value: hasta });
     }
   }
+
+  // 1b. Reintento acotado de la cuarentena (oleada 1, punto 1): las
+  // filas rechazadas que no se intentaron ya en esta vuelta y aún no
+  // agotaron sus intentos se reenvían con su versión actual.
+  const reintentos: FilaRemota[] = [];
+  for (const entrada of Object.values(cuarentena)) {
+    const k = claveCuarentena(entrada.tabla, entrada.id);
+    if (intentadas.has(k) || entrada.intentos >= MAX_INTENTOS_CUARENTENA) continue;
+    const viva = (await ctx.db.table(entrada.tabla).get(entrada.id)) as Record<string, unknown> | undefined;
+    const ult = await ctx.seg.ultima(entrada.tabla, entrada.id);
+    reintentos.push(
+      viva
+        ? {
+            tabla: entrada.tabla,
+            id: entrada.id,
+            datos: viva,
+            borrado: false,
+            ts: ult?.tipo === 'put' ? ult.ts : entrada.ts,
+            dispositivo: ult?.tipo === 'put' ? ult.dispositivo : entrada.dispositivo,
+          }
+        : {
+            tabla: entrada.tabla,
+            id: entrada.id,
+            datos: null,
+            borrado: true,
+            ts: ult?.ts ?? entrada.ts,
+            dispositivo: ult?.dispositivo ?? entrada.dispositivo,
+          }
+    );
+  }
+  for (let i = 0; i < reintentos.length; i += LOTE_NUBE) {
+    await empujarLote(reintentos.slice(i, i + LOTE_NUBE));
+  }
+  res.enCuarentena = Object.keys(cuarentena).length;
+  if (res.enCuarentena > 0) await meta.put({ clave: CLAVE_CUARENTENA, value: cuarentena });
+  else await meta.delete(CLAVE_CUARENTENA);
 
   // 2. Bajar por ventanas hasta que no quede nada posterior al punto de lectura.
   const leido = (await meta.get(CLAVE_TIRADO))?.value;
@@ -280,7 +484,10 @@ async function unaVueltaSinReintento(
   // `cambios` crecía sin límite porque nadie llamaba a compactar().
   // Solo se compacta hasta el cursor de subida, nunca más allá: lo que aún
   // no se subió debe seguir ahí. Si compactar falla, la vuelta sigue siendo
-  // correcta; solo se deja constancia.
+  // correcta; solo se deja constancia. Las filas en cuarentena no
+  // dependen de `cambios` para reintentarse (la cuarentena guarda su
+  // marca y la fila viva se lee de su tabla), así que compactar no las
+  // pierde.
   try {
     const enviadoFinal = (await meta.get(CLAVE_ENVIADO))?.value;
     if (typeof enviadoFinal === 'number' && enviadoFinal > 0) {
@@ -373,9 +580,33 @@ export function clienteNubeDe(s: SupabaseClient, timeoutMs: number = TIMEOUT_NUB
   return {
     async empujar(filas) {
       // H-E5: el rpc sin tope se quedaba colgado para siempre.
-      const { data, error } = await conTimeout(s.rpc('sync_empujar', { filas }), timeoutMs, 'nube: empujar');
-      if (error) throw error;
-      return data ?? 0;
+      // Oleada 1 punto 1: se consume `sync_empujar_detalle` (migración
+      // 0006) para saber qué filas rechazó el servidor y por qué; antes
+      // se contaban como enviadas. Si el proyecto aún no tuviera la
+      // 0006 (función inexistente), se cae a `sync_empujar` y el
+      // detalle va vacío: comportamiento viejo, documentado, solo
+      // hasta aplicar la migración.
+      const { data, error } = await conTimeout(s.rpc('sync_empujar_detalle', { filas }), timeoutMs, 'nube: empujar');
+      if (error) {
+        const codigo = (error as { code?: string }).code ?? '';
+        const mensaje = (error as { message?: string }).message ?? '';
+        if (codigo === 'PGRST202' || codigo === '42883' || /sync_empujar_detalle/.test(mensaje)) {
+          Log.warn('nube: sync_empujar_detalle no existe en el servidor; se usa sync_empujar sin detalle', error);
+          const viejo = await conTimeout(s.rpc('sync_empujar', { filas }), timeoutMs, 'nube: empujar');
+          if (viejo.error) throw viejo.error;
+          return { aceptadas: viejo.data ?? 0, rechazadas: [] };
+        }
+        throw error;
+      }
+      const detalle = (data ?? {}) as { aceptadas?: unknown; rechazadas?: unknown };
+      return {
+        aceptadas: typeof detalle.aceptadas === 'number' ? detalle.aceptadas : 0,
+        rechazadas: Array.isArray(detalle.rechazadas)
+          ? (detalle.rechazadas as FilaRechazada[]).filter(
+              (r) => r && typeof r.tabla === 'string' && typeof r.id === 'string'
+            )
+          : [],
+      };
     },
     async tirar(desde, limite) {
       const { data, error } = await conTimeout(s.rpc('sync_tirar', { desde, limite }), timeoutMs, 'nube: tirar');
@@ -408,43 +639,43 @@ function sesionDe(s: SupabaseClient): Promise<SesionNube | null> {
 // ============================================================
 // Decisión: Broadcast y no una tabla. El intercambio de oferta/respuesta
 // es efímero (dura segundos) y no necesita guardarse: un canal Broadcast
-// por sala (`tp-wifi-<código>`) basta, no hace falta migración ni RLS, y
-// no se escribe nada en la base de datos. Por el canal solo viajan las
-// descripciones SDP; los datos de la tienda siguen yendo directos entre
-// los teléfonos por WebRTC, y el código de la sala es el mismo código de
-// emparejamiento de 6 dígitos (no hay otro código que dictar).
+// por sala basta, no hace falta migración ni RLS, y no se escribe nada
+// en la base de datos. Por el canal solo viajan las descripciones SDP;
+// los datos de la tienda siguen yendo directos entre los teléfonos por
+// WebRTC.
 //
-// SEG-P1 (riesgo conocido, documentado): el canal es público — se abre
-// solo con la clave publicable, sin autenticación — y el código de 6
-// dígitos ES a la vez el nombre del canal y el secreto de emparejamiento.
-// Quien conozca o adivine el código (900.000 valores, sala abierta 5 min)
-// puede, desde cualquier lugar de internet y sin estar en la misma WiFi,
-// hacerse pasar por creador o por invitado y quedarse con la conexión;
-// como conoce el código, el handshake `auth` del canal WebRTC también lo
-// supera. La mitigación que queda es el propio handshake (3 intentos,
-// comparación en tiempo constante, muerte del código) y que el código se
-// comparta solo en persona o por un canal de confianza. La vía segura es
-// el QR: el intercambio de SDP por QR no pasa por Broadcast y el código
-// de emparejamiento nunca viaja como nombre de canal. La separación
-// completa (id de sala largo y aleatorio + código solo como secreto de
-// emparejamiento) queda como trabajo futuro: exige cambiar cómo el que se
-// une conoce la sala (QR con el id, no 6 dígitos dictados).
-// Ver docs/SEGURIDAD.md, «Sincronización por WiFi (Broadcast)».
+// Oleada 1, punto 4 (cierra SEG-P1): el código de 6 dígitos ya NO es el
+// nombre del canal. La sala tiene un id largo y aleatorio (128 bits) y
+// su canal es `tp-wifi-sala-<id>`. Quien se une tecleando el código
+// entra primero al canal de encuentro `tp-wifi-encuentro-<huella del
+// código>`, donde el creador anuncia el id de sala CIFRADO con clave
+// derivada del código (PBKDF2-SHA256 600k + AES-256-GCM, salaWifi.ts):
+// capturar el anuncio no permite adivinar el código sin fuerza bruta
+// con 600k iteraciones por intento, y adivinarlo en línea exige entrar
+// canal a canal esperando respuesta (la sala vive 5 min y el anuncio
+// se sirve un número acotado de veces). El QR sigue sin internet y no
+// pasa por Broadcast. El handshake `auth` del canal WebRTC (3
+// intentos, muerte del código) sigue siendo obligatorio además.
+// Compatibilidad: una versión vieja busca la sala en `tp-wifi-<código>`
+// y no encontrará a una nueva por código (ni al revés); entre versiones
+// distintas el emparejamiento por código falla con «sala no
+// encontrada» y queda el QR, que no depende de la sala. Ver
+// docs/SEGURIDAD.md, «Sincronización por WiFi (Broadcast)».
 //
-// No hace falta haber entrado con Google: el canal se abre con la clave
-// publicable y el código de la sala es el secreto. Si Realtime está
-// desactivado en el proyecto o no hay internet, la suscripción falla y
-// la app avisa que se use el QR en su lugar (ver SyncWifi.vue).
-const EVENTOS_SENAL_WIFI = ['pide-oferta', 'oferta', 'respuesta'] as const;
+// No hace falta haber entrado con Google: los canales se abren con la
+// clave publicable. Si Realtime está desactivado en el proyecto o no
+// hay internet, la suscripción falla y la app avisa que se use el QR en
+// su lugar (ver SyncWifi.vue).
+const EVENTOS_SENAL_WIFI = ['pide-oferta', 'oferta', 'respuesta', 'pide-anuncio', 'anuncio'] as const;
 
 /**
- * Canal de señalización para una sala WiFi con el código dado. Lanza
- * `senal-no-disponible` si no se puede suscribir (sin internet, Realtime
- * desactivado…). El `clienteSupabase` opcional es solo para las pruebas.
+ * Canal Broadcast con ese nombre. Lanza `senal-no-disponible` si no se
+ * puede suscribir (sin internet, Realtime desactivado…). El
+ * `clienteSupabase` opcional es solo para las pruebas.
  */
-export async function canalSenalWifi(codigo: string, clienteSupabase?: SupabaseClient): Promise<SenalWifi> {
+async function canalBroadcast(nombre: string, clienteSupabase?: SupabaseClient): Promise<SenalWifi> {
   const s = clienteSupabase ?? (await supabase());
-  const canal = s.channel(`tp-wifi-${codigo}`, { config: { broadcast: { self: false } } });
+  const canal = s.channel(nombre, { config: { broadcast: { self: false } } });
   let receptor: ((evento: string, datos: Record<string, unknown>) => void) | null = null;
   for (const evento of EVENTOS_SENAL_WIFI) {
     canal.on('broadcast', { event: evento }, (mensaje) => {
@@ -475,6 +706,26 @@ export async function canalSenalWifi(codigo: string, clienteSupabase?: SupabaseC
       void canal.unsubscribe().catch(() => undefined);
     },
   };
+}
+
+/**
+ * Canal de la SALA WiFi (oleada 1, punto 4): el nombre lleva el id de
+ * sala largo y aleatorio (128 bits, `salaWifi.ts`), NO el código de 6
+ * dígitos. Quien no conoce el id no puede ni encontrar el canal.
+ */
+export async function canalSenalWifi(idSala: string, clienteSupabase?: SupabaseClient): Promise<SenalWifi> {
+  return canalBroadcast(nombreCanalSala(idSala), clienteSupabase);
+}
+
+/**
+ * Canal de ENCUENTRO (oleada 1, punto 4): por donde quien se une con
+ * el código de 6 dígitos pide el anuncio cifrado del id de sala. El
+ * nombre es la huella SHA-256 del código, no el código; el id viaja
+ * cifrado con clave derivada del código (PBKDF2 600k + AES-256-GCM,
+ * ver `salaWifi.ts` y `webrtc.ts`).
+ */
+export async function canalEncuentroWifi(codigo: string, clienteSupabase?: SupabaseClient): Promise<SenalWifi> {
+  return canalBroadcast(await nombreCanalEncuentro(codigo), clienteSupabase);
 }
 
 export async function sesionNube(): Promise<SesionNube | null> {

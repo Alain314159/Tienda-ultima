@@ -68,6 +68,10 @@ jobs:
         env:
           NODE_ENV: production
 
+      # Oleada 1, punto 7: el bundle que se publica no lleva token.
+      - name: Sin token de GitHub en el bundle
+        run: node scripts/verificar-sin-token-github.mjs dist
+
       - name: Setup Pages
         uses: actions/configure-pages@v5
 
@@ -219,6 +223,11 @@ jobs:
         run: CAPACITOR=1 npm run build
         env:
           NODE_ENV: production
+
+      # Oleada 1, punto 7: el bundle OTA que se publica no lleva token.
+      - name: Sin token de GitHub en el bundle OTA
+        if: steps.secretos.outputs.listo == 'true'
+        run: node scripts/verificar-sin-token-github.mjs dist
 
       - name: Empaquetar bundle OTA
         if: steps.secretos.outputs.listo == 'true'

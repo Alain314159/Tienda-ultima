@@ -45,8 +45,10 @@ ese archivo.
 - **Rutas:** `/equipo`, `/turnos-empleados`, `/tienda-ahora` y
   `/ventas/abonos` no se registran (caen al Dashboard por el
   catch-all, aunque se escriba la dirección a mano).
-  `/ventas-conflicto` redirige al Dashboard. El guard de modo
-  empleado no actúa.
+  `/ventas-conflicto` redirigía al Dashboard (desde la oleada 1,
+  2026-12-15, tiene vista propia registrada siempre para poder
+  resolver ventas en conflicto sin reactivar cuentas; ver la nota al
+  final). El guard de modo empleado no actúa.
 - **«Nube y sincronización»** (antes «Nube y cuenta»): solo entrar
   con Google y el estado de sincronización. Sin formulario «¿Eres
   empleado de una tienda?», sin entrada como empleado, sin correo y
@@ -96,6 +98,12 @@ ese archivo.
 ### Cómo retomarlo, paso a paso
 
 1. En `src/features.ts`, poner `CUENTAS_EMPLEADOS_ACTIVO = true`.
+   Antes de crear cuentas de empleado nuevas, volver a habilitar el
+   registro en Supabase («Allow new users to sign up»): quedó
+   desactivado el 2026-12-15 (oleada 1) y el alta de empleado usa
+   `signUp`. Con la llave encendida, la primera sincronización sube
+   el estado completo (marcador `equipo_resubida_pendiente`), porque
+   con la llave apagada las tablas de equipo no viajaban.
 2. En `.github/workflows/e2e.yml`, quitar el `if: false` del job
    `e2e-cuentas` (los specs jefe/empleado vuelven a correr).
 3. Correr la suite completa, el lint y el build; ajustar los tests
@@ -125,3 +133,15 @@ ese archivo.
   tests que lo cubren.
 - Si algún día se decide borrar el sistema en vez de retomarlo, el
   borrado es un trabajo aparte: este ADR solo lo duerme.
+
+## Nota oleada 1 (2026-12-15)
+
+Sin reactivar cuentas: «Ventas en conflicto» tiene ruta propia
+(`/ventas-conflicto`) registrada siempre, porque una venta marcada
+`sin-stock` puede nacer también entre los dos teléfonos del dueño y
+necesitaba salida (confirmar como fiado/encargo o anular). Las tablas
+de equipo (empleados, dispositivos, miembros, avisos) dejaron de
+viajar mientras la llave esté apagada, para que los `claveHash` no
+salgan del teléfono sin necesidad; al reactivar, la primera vuelta
+sube el estado completo. El registro de cuentas nuevas de Supabase
+quedó desactivado (ver paso 1 de «Cómo retomarlo»).

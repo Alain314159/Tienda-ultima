@@ -105,6 +105,7 @@ export const NOMBRES_TABLAS_DESCARTES: Record<string, string> = {
   auditorias: 'Auditorías',
   turnos: 'Turnos',
   fiados: 'Fiados',
+  clientes: 'Clientes',
 };
 
 /** Tamaño de página del listado de descartes (W-P1: antes `limit(30)` fijo). */
@@ -119,15 +120,22 @@ export interface PaginaDescartes {
   ultimoId: number | null;
   /** Descartes con motivo 'remoto-invalido': no se restauran (datos que nunca debieron aplicarse). */
   invalidos: number;
+  /** Filas rechazadas por el servidor al subir (oleada 1, punto 1): no se
+   * restauran (la fila sigue viva aquí; lo que falta es que suba). */
+  rechazadosServidor: number;
+  /** Clientes duplicados fusionados por nombre (oleada 1, punto 2): no se
+   * restauran (restaurar resucitaría el duplicado). */
+  fusionados: number;
 }
 
 /**
  * Lista los descartes paginados, los más nuevos primero (W-P1). Antes el
  * listado era `limit(30)`: a partir del descarte 31 no se veía nada. El
  * cursor es el id autoincremental (`++id`): estable aunque se restaure o
- * se borre un descarte entre páginas. Los 'remoto-invalido' no se listan
- * (no son restaurables) pero se cuentan, para que el aviso de W-E3 no
- * dependa de abrir el panel WiFi.
+ * se borre un descarte entre páginas. Los no restaurables
+ * ('remoto-invalido', 'rechazado-servidor', 'fusionado-cliente') no se
+ * listan pero se cuentan, para que su aviso no dependa de abrir el
+ * panel WiFi.
  */
 export async function listarDescartesPagina(
   opciones: { limite?: number; ultimoId?: number | null } = {}
@@ -138,12 +146,24 @@ export async function listarDescartesPagina(
     coleccion = db.descartes.where('id').below(opciones.ultimoId).reverse() as typeof coleccion;
   }
   // +1 para saber si hay más página sin otra consulta.
+  const NO_RESTAURABLES = new Set(['remoto-invalido', 'rechazado-servidor', 'fusionado-cliente']);
   const crudos = await coleccion
-    .filter((d) => d.motivo !== 'remoto-invalido')
+    .filter((d) => !NO_RESTAURABLES.has(d.motivo))
     .limit(limite + 1)
     .toArray();
   const hayMas = crudos.length > limite;
   const items = hayMas ? crudos.slice(0, limite) : crudos;
-  const invalidos = await db.descartes.filter((d) => d.motivo === 'remoto-invalido').count();
-  return { items, hayMas, ultimoId: items.length ? (items[items.length - 1].id as number) : null, invalidos };
+  const [invalidos, rechazadosServidor, fusionados] = await Promise.all([
+    db.descartes.filter((d) => d.motivo === 'remoto-invalido').count(),
+    db.descartes.filter((d) => d.motivo === 'rechazado-servidor').count(),
+    db.descartes.filter((d) => d.motivo === 'fusionado-cliente').count(),
+  ]);
+  return {
+    items,
+    hayMas,
+    ultimoId: items.length ? (items[items.length - 1].id as number) : null,
+    invalidos,
+    rechazadosServidor,
+    fusionados,
+  };
 }

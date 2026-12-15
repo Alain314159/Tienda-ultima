@@ -1,7 +1,8 @@
 <template>
-  <!-- 2026-12-10: «Ventas en conflicto» (Lote A8) unida a «La tienda
-       ahora mismo»: el bloque vive arriba de TiendaAhoraView y resuelve
-       las ventas en conflicto sin salir de esa sección. -->
+  <!-- «Ventas en conflicto» (Lote A8): vive en su vista propia
+       (/ventas-conflicto, oleada 1 punto 3, alcanzable también con las
+       cuentas desactivadas) y además arriba de TiendaAhoraView cuando
+       las cuentas están activas. -->
   <div id="ref-conflictos">
     <p v-if="cargando" class="muted">Revisando conflictos…</p>
     <p v-else-if="ventasStore.ventasEnConflicto.length === 0" class="muted">Sin ventas en conflicto.</p>
@@ -12,9 +13,9 @@
         Ventas en conflicto ({{ ventasStore.ventasEnConflicto.length }})
       </h2>
       <div class="info-box" style="margin-bottom: 0.6rem">
-        Solo el jefe ve este bloque. Cuando dos teléfonos venden la última unidad, la segunda venta no se borra: queda
-        aquí para que la confirmes como fiado o encargo, o la anules y devuelvas el dinero. Las ventas que llegaron
-        cuando su período ya estaba cerrado también caen aquí: se cuentan en el período actual al cerrarlo.
+        Cuando dos teléfonos venden la última unidad, la segunda venta no se borra: queda aquí para que la confirmes
+        como fiado o encargo, o la anules y devuelvas el dinero. Las ventas que llegaron cuando su período ya estaba
+        cerrado también caen aquí: se cuentan en el período actual al cerrarlo.
       </div>
 
       <div v-for="v in ventasStore.ventasEnConflicto" :key="v.id" class="conflicto">

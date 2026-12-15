@@ -30,8 +30,15 @@ import { db, seguimiento } from '../db';
 import { P } from '../utils/persistencia';
 import { online } from '../services/conectividad';
 import { contarVentasEnCola } from '../sync/nube';
-import { canalSenalWifi } from '../sync/nube';
-import { crearOferta, unirseASala, esperarUnionPorSenal, vigilarConexion } from '../sync/webrtc';
+import { canalEncuentroWifi, canalSenalWifi } from '../sync/nube';
+import {
+  anunciarSala,
+  buscarIdSala,
+  crearOferta,
+  unirseASala,
+  esperarUnionPorSenal,
+  vigilarConexion,
+} from '../sync/webrtc';
 import type { Canal } from '../sync/enlace';
 import {
   CanalPersistente,
@@ -215,14 +222,22 @@ export const useRedTiendaStore = defineStore('redTienda', () => {
       controladores.get(reg.remotoDispositivo)?.notificarCaida();
     };
     const soyJefe = (reg.rolLocal ?? (esJefe.value ? 'jefe' : 'empleado')) === 'jefe';
+    // Oleada 1 punto 4: el código de sala recordado (6 dígitos) ya no
+    // nombra el canal. Cada reapertura crea una sala con id largo nuevo
+    // y el jefe lo anuncia cifrado con ese código en el encuentro; el
+    // empleado lo descifra. El código recordado no cambia.
     if (soyJefe) {
       const enlace = await crearOferta();
-      const senal = await canalSenalWifi(reg.codigoSala);
+      const senal = await canalSenalWifi(enlace.idSala);
+      const encuentro = await canalEncuentroWifi(reg.codigoSala);
+      const dejarDeAnunciar = await anunciarSala(encuentro, reg.codigoSala, enlace.idSala);
       vigilarConexion(enlace.pc, alCaer);
-      await esperarUnionPorSenal(enlace, senal, { esperaMs: ESPERA_SALA_JEFE_MS });
+      await esperarUnionPorSenal(enlace, senal, { esperaMs: ESPERA_SALA_JEFE_MS }).finally(() => dejarDeAnunciar());
       return enlace.canal;
     }
-    const senal = await canalSenalWifi(reg.codigoSala);
+    const encuentro = await canalEncuentroWifi(reg.codigoSala);
+    const idSala = await buscarIdSala(encuentro, reg.codigoSala, { esperaMs: 60_000 });
+    const senal = await canalSenalWifi(idSala);
     const enlace = await unirseASala(senal, { esperaMs: 60_000 });
     vigilarConexion(enlace.pc, alCaer);
     return enlace.canal;

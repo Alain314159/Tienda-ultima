@@ -66,6 +66,11 @@ jobs:
         env:
           NODE_ENV: production
 
+      # Oleada 1, punto 7: assert de que ningún token de GitHub de
+      # .env.local (VITE_GITHUB_TOKEN, StatusPanel) entra en el bundle.
+      - name: Sin token de GitHub en el bundle
+        run: node scripts/verificar-sin-token-github.mjs dist
+
       # D-M3 (lote B1): auditoría de dependencias en cada run.
       # `npm audit` no corre en el sandbox de desarrollo (el registro
       # devuelve 403 policy_denied, D-E3): la verificación real de CVEs

@@ -53,7 +53,10 @@ describe('0003: análisis estático del SQL', () => {
     const check = listas.find((l) => l.length === 21);
     expect(check, 'el CHECK debe tener 21 valores').toBeDefined();
     expect(new Set(check).size).toBe(21);
-    for (const t of TABLAS_SINCRONIZABLES) expect(check).toContain(t);
+    // clientes entra en el CHECK recién en la 0007 (oleada 1): en la
+    // 0003 histórica todavía no viajaba.
+    for (const t of TABLAS_SINCRONIZABLES.filter((tabla) => tabla !== 'clientes')) expect(check).toContain(t);
+    expect(check).not.toContain('clientes');
     for (const t of TABLAS_PENDIENTES_A1) expect(check).toContain(t);
     // Sin extras: todo valor del CHECK es una tabla de la app o una de A1.
     for (const t of check) {
@@ -338,7 +341,8 @@ describe('0003: comportamiento (simulación de las reglas del SQL)', () => {
     expect(nube.empujar(JEFE, [fila('fiados', 'f1', 100)])).toBe(1);
     expect(nube.tirar(JEFE, 0).map((f) => f.tabla)).toContain('fiados');
     // El CHECK sigue existiendo: una tabla que no viaja se rechaza.
-    expect(() => nube.empujar(JEFE, [fila('clientes', 'c1', 100)])).toThrow('tabla-no-permitida');
+    // clientes sí viaja desde la 0007; config sigue sin viajar nunca.
+    expect(() => nube.empujar(JEFE, [fila('config', 'cfg', 100)])).toThrow('tabla-no-permitida');
   });
 
   it('el empleado con membresía empuja bajo el uid del DUEÑO, con su dispositivo como marca', () => {

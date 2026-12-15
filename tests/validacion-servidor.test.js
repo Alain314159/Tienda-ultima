@@ -67,15 +67,19 @@ function listasArray(sql) {
 }
 
 describe('0005: análisis estático del SQL', () => {
-  it('la especificación cubre las 21 tablas sincronizables (igual que el CHECK de la 0003)', () => {
+  it('la especificación cubre las tablas sincronizables (clientes va en la 0007)', () => {
     const tablasEspec = Object.keys(ESPEC).sort();
-    expect(tablasEspec).toEqual([...TABLAS_SINCRONIZABLES].sort());
-    // Y la misma lista está en el CHECK de la 0003: si el CHECK y la
-    // especificación discreparan, una tabla pasaría la validación y la
-    // tumbaría el CHECK (o al revés).
+    // Oleada 1, punto 2: clientes sincroniza y su validación de servidor
+    // vive en la migración 0007 (validar_cliente_contenido), no en la
+    // especificación de la 0005. Entre las dos cubren las 22 tablas.
+    expect([...tablasEspec, 'clientes'].sort()).toEqual([...TABLAS_SINCRONIZABLES].sort());
     const check0003 = listasArray(SQL_0003).find((l) => l.length === 21);
     expect(check0003, 'el CHECK de la 0003 debe tener 21 tablas').toBeDefined();
     expect([...check0003].sort()).toEqual(tablasEspec);
+    const SQL_0007 = readFileSync(join(RAIZ, 'supabase/migrations/0007_clientes_sincronizan.sql'), 'utf8');
+    const check0007 = listasArray(SQL_0007).find((l) => l.length === 22);
+    expect(check0007, 'el CHECK de la 0007 debe tener 22 tablas').toBeDefined();
+    expect([...check0007].sort()).toEqual([...TABLAS_SINCRONIZABLES].sort());
     // Cada tabla tiene al menos un campo de fecha o de monto (o nombre):
     // una entrada vacía sería una tabla sin validar.
     for (const [tabla, espec] of Object.entries(ESPEC)) {
@@ -691,7 +695,7 @@ const CASOS = [
   },
   { nombre: 'capital válido', fila: fila('capital', 'k1', { fecha: '2026-01-01', monto: 5000 }) },
   // Forma: tabla, id, marca, dispositivo, lápida, datos.
-  { nombre: 'tabla que no viaja (clientes)', fila: fila('clientes', 'c1', { nombre: 'Luis' }) },
+  // clientes SÍ viaja desde la oleada 1 (validación en la 0007, no en esta simulación de la 0005).
   { nombre: 'tabla que no viaja (config)', fila: fila('config', 'cfg', { modoEmpleado: false }) },
   { nombre: 'id vacío', fila: fila('productos', '', { nombre: 'Café', precio: 10 }) },
   { nombre: 'id numérico (no es texto)', fila: fila('productos', 123, { nombre: 'Café', precio: 10 }) },

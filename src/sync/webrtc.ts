@@ -15,6 +15,7 @@
  * completarse quien tiene las dos descripciones.
  */
 import { codificarCodigo, decodificarCodigo } from './codigo';
+import { cifrarAnuncioSala, descifrarAnuncioSala, generarIdSala } from './salaWifi';
 import type { Canal } from './enlace';
 
 export interface Enlace {
@@ -26,6 +27,11 @@ export interface Enlace {
    * el otro teléfono debe escribirlo para que se acepte la conexión (1.7).
    * Solo lo tiene quien crea; al unirse va vacío. */
   codigoEmparejamiento: string;
+  /** Id de sala largo y aleatorio (128 bits, oleada 1 punto 4): nombra el
+   * canal Broadcast de la sala. Solo lo tiene quien crea; quien se une lo
+   * aprende del anuncio cifrado del canal de encuentro (o no lo necesita,
+   * si se une por QR). El código de 6 dígitos ya no nombra ningún canal. */
+  idSala: string;
 }
 
 /**
@@ -133,6 +139,7 @@ export async function crearOferta(): Promise<Enlace> {
     canal,
     codigo: await codificarCodigo(pc.localDescription?.sdp ?? '', 'oferta'),
     codigoEmparejamiento: generarCodigoEmparejamiento(),
+    idSala: generarIdSala(),
   };
 }
 
@@ -154,6 +161,7 @@ export async function aceptarOferta(codigo: string): Promise<Enlace> {
       canal: canalDe(canalRemoto, pc),
       codigo: await codificarCodigo(pc.localDescription?.sdp ?? '', 'respuesta'),
       codigoEmparejamiento: '',
+      idSala: '',
     };
   } catch (e) {
     pc.close();
@@ -215,12 +223,10 @@ export function vigilarConexion(pc: RTCPeerConnection, alCaer: () => void): void
  * `oferta` (el creador responde con su SDP) y `respuesta` (quien se une
  * devuelve su SDP). Cada mensaje lleva `de` (quién lo envía) y, cuando va
  * dirigido a un solo teléfono, `para` (a quién va). La sala la identifica
- * el código de 6 dígitos: es el mismo código de emparejamiento, no otro.
- *
- * SEG-P1: el canal Broadcast es público y el código es a la vez nombre
- * de sala y secreto de emparejamiento (ver `canalSenalWifi`): quien lo
- * conozca puede hacer MITM desde internet. La vía segura es el QR, que
- * no pasa por Broadcast. Ver docs/SEGURIDAD.md.
+ * su id largo y aleatorio (oleada 1, punto 4): el código de 6 dígitos ya
+ * no nombra ningún canal; solo abre el canal de encuentro, donde el id
+ * de sala viaja cifrado con clave derivada del código (salaWifi.ts).
+ * El QR sigue sin pasar por Broadcast. Ver docs/SEGURIDAD.md.
  *
  * Por la señalización solo viajan las descripciones SDP (que no contienen
  * datos de la tienda); la sincronización en sí sigue yendo directa por
@@ -319,16 +325,16 @@ export async function esperarUnionPorSenal(
 }
 
 /**
- * Quien se une a una sala con el código de 6 dígitos: pide la oferta por la
- * señalización (reintentando cada `reintentoMs` por si el creador aún no
+ * Quien se une a una sala (ya conoce su id por el anuncio cifrado): pide
+ * la oferta por la señalización (reintentando cada `reintentoMs` por si el creador aún no
  * estaba escuchando), aplica la que va dirigida a él y devuelve el enlace
  * con su respuesta ya enviada. La respuesta se reenvía dos veces por si el
  * primer envío se perdió. Rechaza con `sala-no-encontrada` si en `esperaMs`
  * (por defecto 60 s) ningún creador responde: el código puede estar mal
  * escrito o el otro teléfono aún no creó la sala.
  *
- * La señalización (`senal`) ya identifica la sala: se crea con el código
- * (ver `canalSenalWifi` en nube.ts).
+ * La señalización (`senal`) ya identifica la sala: se crea con el id de
+ * sala (ver `canalSenalWifi` en nube.ts).
  */
 export async function unirseASala(senal: SenalWifi, opciones: OpcionesSenal = {}): Promise<Enlace> {
   const esperaMs = opciones.esperaMs ?? 60_000;
@@ -390,6 +396,96 @@ export async function unirseASala(senal: SenalWifi, opciones: OpcionesSenal = {}
         },
         (e: unknown) => terminar(errorDe(e))
       );
+    });
+  });
+}
+
+/** Anuncios del id de sala que sirve el creador antes de callar (oleada 1, punto 4). */
+export const MAX_ANUNCIOS_SALA = 10;
+
+/**
+ * El creador anuncia su id de sala en el canal de encuentro, cifrado
+ * con el código de 6 dígitos (ver salaWifi.ts). Responde a
+ * `pide-anuncio` como mucho MAX_ANUNCIOS_SALA veces: el anuncio no se
+ * sirve sin freno a quien esté probando códigos en línea. Devuelve
+ * cómo dejar de anunciar (cierra el canal de encuentro).
+ */
+export async function anunciarSala(
+  senalEncuentro: SenalWifi,
+  codigo: string,
+  idSala: string,
+  opciones: { maxAnuncios?: number } = {}
+): Promise<() => void> {
+  const anuncio = await cifrarAnuncioSala(idSala, codigo);
+  const maximo = opciones.maxAnuncios ?? MAX_ANUNCIOS_SALA;
+  let servidos = 0;
+  let cerrado = false;
+  senalEncuentro.alRecibir((evento, datos) => {
+    if (cerrado || evento !== 'pide-anuncio' || servidos >= maximo) return;
+    servidos++;
+    senalEncuentro.enviar('anuncio', { para: textoDe(datos, 'de') ?? '', anuncio });
+    if (servidos >= maximo) {
+      cerrado = true;
+      senalEncuentro.cerrar();
+    }
+  });
+  return () => {
+    if (cerrado) return;
+    cerrado = true;
+    senalEncuentro.cerrar();
+  };
+}
+
+/**
+ * Quien se une tecleando el código: pide el anuncio en el canal de
+ * encuentro y descifra el id de sala con el código. Rechaza con
+ * `sala-no-encontrada` si nadie anuncia en `esperaMs` (código mal
+ * escrito, sala caducada o versión vieja del otro teléfono, que busca
+ * la sala por el código y no anuncia nada) y con `cancelado` si se
+ * aborta. El canal de encuentro se cierra al terminar, salga bien o mal.
+ */
+export async function buscarIdSala(
+  senalEncuentro: SenalWifi,
+  codigo: string,
+  opciones: OpcionesSenal = {}
+): Promise<string> {
+  const esperaMs = opciones.esperaMs ?? 60_000;
+  const reintentoMs = opciones.reintentoMs ?? 5000;
+  const idUnion = idAleatorio();
+  return new Promise<string>((resolver, rechazar) => {
+    let terminado = false;
+    let temporizador: ReturnType<typeof setTimeout> | undefined = undefined;
+    let reintentos: ReturnType<typeof setInterval> | undefined = undefined;
+    const pedir = (): void => {
+      senalEncuentro.enviar('pide-anuncio', { de: idUnion });
+    };
+    const terminar = (e?: Error, idSala?: string): void => {
+      if (terminado) return;
+      terminado = true;
+      clearTimeout(temporizador);
+      clearInterval(reintentos);
+      senalEncuentro.cerrar();
+      if (e) rechazar(e);
+      else if (idSala) resolver(idSala);
+      else rechazar(new Error('sala-no-encontrada'));
+    };
+    const alAbortar = (): void => terminar(new Error('cancelado'));
+    if (opciones.abortar?.aborted) {
+      terminar(new Error('cancelado'));
+      return;
+    }
+    opciones.abortar?.addEventListener('abort', alAbortar, { once: true });
+    temporizador = setTimeout(() => terminar(new Error('sala-no-encontrada')), esperaMs);
+    reintentos = setInterval(pedir, reintentoMs);
+    pedir();
+    senalEncuentro.alRecibir((evento, datos) => {
+      if (terminado || evento !== 'anuncio') return;
+      if (textoDe(datos, 'para') !== idUnion) return;
+      void descifrarAnuncioSala(datos.anuncio, codigo).then((idSala) => {
+        // Anuncio que no abre con este código: no es nuestra sala (o es
+        // un anuncio ajeno en el mismo canal); se sigue esperando.
+        if (idSala) terminar(undefined, idSala);
+      });
     });
   });
 }
