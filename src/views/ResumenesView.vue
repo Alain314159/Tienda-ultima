@@ -372,6 +372,80 @@
       </div>
     </div>
 
+    <!-- COMPARAR DOS PERÍODOS LADO A LADO (oleada 2): dos rangos
+         elegidos a mano o con los atajos; mismas definiciones que el
+         cuadre (totalesRango de useCuadre). -->
+    <div class="card">
+      <h2 class="card-title">
+        <icon name="chart" :size="18" :color="sec === 'resumenes' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Comparar
+        dos períodos
+      </h2>
+      <div class="det" style="font-size: 0.78rem; color: var(--mut); margin-bottom: 0.6rem">
+        Elige el período A y el período B (atajo o fechas a mano) y mira ventas, costo, ganancia y gastos uno junto al
+        otro, con la diferencia de A contra B.
+      </div>
+      <div class="grid2">
+        <div>
+          <label class="fld-label" for="cmp-a-atajo">Período A</label>
+          <select id="cmp-a-atajo" v-model="cmpA.atajo" @change="aplicarAtajoComparacion(cmpA)">
+            <option value="hoy">Hoy</option>
+            <option value="semana">Últimos 7 días</option>
+            <option value="mes">Mes actual</option>
+            <option value="mes-ant">Mes anterior</option>
+            <option value="anio">Año actual</option>
+            <option value="manual">Fechas a mano</option>
+          </select>
+          <label class="fld-label" for="cmp-a-inicio">A desde</label>
+          <input id="cmp-a-inicio" v-model="cmpA.inicio" type="date" @input="cmpA.atajo = 'manual'" />
+          <label class="fld-label" for="cmp-a-fin">A hasta</label>
+          <input id="cmp-a-fin" v-model="cmpA.fin" type="date" @input="cmpA.atajo = 'manual'" />
+        </div>
+        <div>
+          <label class="fld-label" for="cmp-b-atajo">Período B</label>
+          <select id="cmp-b-atajo" v-model="cmpB.atajo" @change="aplicarAtajoComparacion(cmpB)">
+            <option value="hoy">Hoy</option>
+            <option value="semana">Últimos 7 días</option>
+            <option value="mes">Mes actual</option>
+            <option value="mes-ant">Mes anterior</option>
+            <option value="anio">Año actual</option>
+            <option value="manual">Fechas a mano</option>
+          </select>
+          <label class="fld-label" for="cmp-b-inicio">B desde</label>
+          <input id="cmp-b-inicio" v-model="cmpB.inicio" type="date" @input="cmpB.atajo = 'manual'" />
+          <label class="fld-label" for="cmp-b-fin">B hasta</label>
+          <input id="cmp-b-fin" v-model="cmpB.fin" type="date" @input="cmpB.atajo = 'manual'" />
+        </div>
+      </div>
+      <div v-if="!comparacion" class="empty" style="margin-top: 0.6rem">
+        Elige fechas válidas en los dos períodos (desde no puede ser después de hasta).
+      </div>
+      <div v-else style="overflow-x: auto; margin-top: 0.6rem">
+        <table class="cuadre-table">
+          <thead>
+            <tr>
+              <th>Concepto</th>
+              <th>A: {{ fmtFechaDia(cmpA.inicio) }} – {{ fmtFechaDia(cmpA.fin) }}</th>
+              <th>B: {{ fmtFechaDia(cmpB.inicio) }} – {{ fmtFechaDia(cmpB.fin) }}</th>
+              <th>Diferencia A − B</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="fila in comparacion" :key="fila.concepto">
+              <td>
+                <b>{{ fila.concepto }}</b>
+              </td>
+              <td>{{ fila.esCantidad ? fila.a : fmt(fila.a) }}</td>
+              <td>{{ fila.esCantidad ? fila.b : fmt(fila.b) }}</td>
+              <td :class="fila.diferencia >= 0 ? 'pos' : 'neg'">
+                {{ fila.esCantidad ? (fila.diferencia > 0 ? '+' : '') + fila.diferencia : fmt(fila.diferencia) }}
+                <span v-if="fila.pct !== null">({{ fmtVariacion(fila.pct) }})</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
     <!-- REPORTE DE ANULACIONES (#6, lote N1): ventas anuladas en el
          mismo período elegido arriba (Desde/Hasta), con el desglose por
          motivo. El desglose por empleado no existe aún: la venta no
@@ -441,7 +515,8 @@
       </h2>
       <div class="info-box" style="margin-bottom: 0.6rem">
         Contabilidad de partida doble generada automáticamente: cada operación produce un cargo y un abono por el mismo
-        monto.
+        monto. El libro arranca en el período del cuadre de arriba y lo sigue mientras no toques sus fechas; si las
+        cambias aquí, su filtro queda independiente del cuadre.
       </div>
       <button
         class="btn"
@@ -456,18 +531,29 @@
         <div class="grid2" style="margin-top: 0.7rem; margin-bottom: 0.5rem">
           <div>
             <label class="fld-label" for="libro-desde">Desde</label>
-            <input id="libro-desde" v-model="libro.filtroDesde" type="date" @change="refrescarLibro" />
+            <input id="libro-desde" v-model="libro.filtroDesde" type="date" @change="alCambiarFiltroLibro" />
           </div>
           <div>
             <label class="fld-label" for="libro-hasta">Hasta</label>
-            <input id="libro-hasta" v-model="libro.filtroHasta" type="date" @change="refrescarLibro" />
+            <input id="libro-hasta" v-model="libro.filtroHasta" type="date" @change="alCambiarFiltroLibro" />
           </div>
         </div>
-        <div v-if="libro.filtroDesde || libro.filtroHasta" class="det" style="margin-bottom: 0.5rem">
-          Mostrando del {{ fmtFechaDia(libro.filtroDesde) || 'inicio' }} al
-          {{ fmtFechaDia(libro.filtroHasta) || 'hoy' }} en la balanza y los últimos asientos (mismo período que el
-          cuadre de arriba).
-          <button class="link-btn" @click="limpiarFiltroLibro">Ver todo el historial</button>
+        <div class="det" style="margin-bottom: 0.5rem">
+          <template v-if="libro.filtroDesde || libro.filtroHasta">
+            Mostrando del {{ fmtFechaDia(libro.filtroDesde) || 'inicio' }} al
+            {{ fmtFechaDia(libro.filtroHasta) || 'hoy' }} en la balanza y los últimos asientos
+            <template v-if="libroSigueCuadre"
+              >(el mismo período que el cuadre de arriba; lo sigue al cambiarlo)</template
+            >
+            <template v-else>(período propio del libro, independiente del cuadre de arriba)</template>.
+          </template>
+          <template v-else>Mostrando todo el historial en la balanza y los últimos asientos.</template>
+          <button v-if="libro.filtroDesde || libro.filtroHasta" class="link-btn" @click="limpiarFiltroLibro">
+            Ver todo el historial
+          </button>
+          <button v-if="!libroSigueCuadre" class="link-btn" @click="seguirCuadreLibro">
+            Usar el período del cuadre
+          </button>
         </div>
 
         <div v-if="libro.asientos.length === 0" class="empty">
@@ -674,6 +760,8 @@ import { useLotesStore } from '../stores/useLotesStore';
 import { useFiadosStore } from '../stores/useFiadosStore';
 import { useVentasStore } from '../stores/useVentasStore';
 import { useCuadre } from '../composables/useCuadre';
+import { hoyLocal, fechaLocalHaceDias, inicioMesActual, inicioAnioActual, mesAnteriorRango } from '../utils/fecha';
+import { variacionPct, fmtVariacion } from '../services/comparacion';
 import { db } from '../db';
 import {
   balanzaDeComprobacion,
@@ -719,6 +807,7 @@ const {
   setPeriodoActual,
   generarReporte,
   regenerarCuadre,
+  totalesRango,
   generarPDFCuadre: generarPDFCuadreBase,
 } = useCuadre();
 
@@ -804,14 +893,77 @@ async function generarPDFCuadre() {
 const anulacionesAbierto = ref(false);
 const reporteAnulaciones = computed(() => ventasStore.reporteAnulaciones(rep.fechaInicio || '', rep.fechaFin || ''));
 
+// ===== COMPARAR DOS PERÍODOS (oleada 2) =====
+interface PeriodoComparacion {
+  atajo: string;
+  inicio: string;
+  fin: string;
+}
+// Por defecto: mes actual contra mes anterior (la comparación más pedida).
+const cmpA = reactive<PeriodoComparacion>({ atajo: 'mes', inicio: inicioMesActual(), fin: hoyLocal() });
+const cmpB = reactive<PeriodoComparacion>({
+  atajo: 'mes-ant',
+  inicio: mesAnteriorRango().inicio,
+  fin: mesAnteriorRango().fin,
+});
+
+function aplicarAtajoComparacion(p: PeriodoComparacion) {
+  if (p.atajo === 'hoy') {
+    p.inicio = p.fin = hoyLocal();
+  } else if (p.atajo === 'semana') {
+    p.inicio = fechaLocalHaceDias(7);
+    p.fin = hoyLocal();
+  } else if (p.atajo === 'mes') {
+    p.inicio = inicioMesActual();
+    p.fin = hoyLocal();
+  } else if (p.atajo === 'mes-ant') {
+    const rango = mesAnteriorRango();
+    p.inicio = rango.inicio;
+    p.fin = rango.fin;
+  } else if (p.atajo === 'anio') {
+    p.inicio = inicioAnioActual();
+    p.fin = hoyLocal();
+  }
+  // 'manual': las fechas quedan como están y se editan a mano.
+}
+
+const comparacion = computed(() => {
+  const a = totalesRango(cmpA.inicio, cmpA.fin);
+  const b = totalesRango(cmpB.inicio, cmpB.fin);
+  if (!a || !b) return null;
+  const fila = (concepto: string, va: number, vb: number, esCantidad = false) => ({
+    concepto,
+    a: va,
+    b: vb,
+    diferencia: m(va - vb),
+    pct: variacionPct(va, vb),
+    esCantidad,
+  });
+  return [
+    fila('Ventas', a.ventas, b.ventas),
+    fila('Nº de ventas', a.numVentas, b.numVentas, true),
+    fila('Costo de lo vendido', a.costo, b.costo),
+    fila('Ganancia bruta', a.bruta, b.bruta),
+    fila('Gastos', a.gastos, b.gastos),
+    fila('Mermas', a.mermas, b.mermas),
+    fila('Ganancia neta', a.ganancia, b.ganancia),
+  ];
+});
+
 // ===== LIBRO DIARIO =====
 const libroAbierto = ref(false);
 const cargandoLibro = ref(false);
-// El Libro Diario sigue el período del cuadre (2026-12-09, hallazgo 6):
-// al cambiar el período elegido arriba, el filtro del libro se pone en
-// ese mismo rango. `libroListo` evita que el watcher corra antes de que
-// los asientos estén cargados (el primer sync lo hace onMounted).
+// El Libro Diario arranca en el período del cuadre y lo sigue
+// (2026-12-09, hallazgo 6) MIENTRAS no se toquen sus fechas: tocarlas
+// (o «Ver todo el historial») lo desengancha y su filtro queda
+// independiente, como dice el texto de la tarjeta y el Manual
+// (oleada 2: antes el texto decía «mismo período que el cuadre»
+// aunque el filtro ya fuera otro, y el watcher pisaba el filtro
+// manual al cambiar el cuadre). «Usar el período del cuadre» lo
+// vuelve a enganchar. `libroListo` evita que el watcher corra antes
+// de que los asientos estén cargados (el primer sync lo hace onMounted).
 const libroListo = ref(false);
+const libroSigueCuadre = ref(true);
 const libro = reactive({
   asientos: [] as Asiento[],
   filtroDesde: '',
@@ -891,8 +1043,23 @@ function asientosEnFiltro(): Asiento[] {
 }
 
 function limpiarFiltroLibro() {
+  libroSigueCuadre.value = false;
   libro.filtroDesde = '';
   libro.filtroHasta = '';
+  refrescarLibro();
+}
+
+/** Tocar las fechas del libro lo desengancha del cuadre. */
+function alCambiarFiltroLibro() {
+  libroSigueCuadre.value = false;
+  refrescarLibro();
+}
+
+/** Volver a enganchar el libro al período del cuadre. */
+function seguirCuadreLibro() {
+  libroSigueCuadre.value = true;
+  libro.filtroDesde = rep.fechaInicio;
+  libro.filtroHasta = rep.fechaFin;
   refrescarLibro();
 }
 
@@ -904,7 +1071,7 @@ function limpiarFiltroLibro() {
 watch(
   () => [rep.fechaInicio, rep.fechaFin],
   () => {
-    if (!libroListo.value) return;
+    if (!libroListo.value || !libroSigueCuadre.value) return;
     if (libro.filtroDesde !== rep.fechaInicio || libro.filtroHasta !== rep.fechaFin) {
       libro.filtroDesde = rep.fechaInicio;
       libro.filtroHasta = rep.fechaFin;
@@ -991,8 +1158,10 @@ onMounted(async () => {
     // El Libro Diario arranca en el mismo período que el cuadre (2026-12-09,
     // hallazgo 6): sin esto mostraba todo el historial aunque el cuadre
     // fuera de otro período. A partir de aquí el watcher lo mantiene.
-    libro.filtroDesde = rep.fechaInicio;
-    libro.filtroHasta = rep.fechaFin;
+    if (libroSigueCuadre.value) {
+      libro.filtroDesde = rep.fechaInicio;
+      libro.filtroHasta = rep.fechaFin;
+    }
     refrescarLibro();
     libroListo.value = true;
   } catch (e) {

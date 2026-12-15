@@ -402,7 +402,7 @@ describe('concurrencia: compras revalidan contra la BD en la transacción', () =
     const ui = useUIStore();
 
     // El botón Anular existe (check reactivo: sin ventas)
-    const btnDel = wrapper.findAll('button').find((b) => b.attributes('aria-label') === 'Anular');
+    const btnDel = wrapper.findAll('button').find((b) => (b.attributes('aria-label') || '').startsWith('Anular'));
     expect(btnDel).toBeTruthy();
     await btnDel.trigger('click');
     await flushPromises();
@@ -441,7 +441,7 @@ describe('concurrencia: compras revalidan contra la BD en la transacción', () =
     const { wrapper, flushPromises } = await sembrarYMontar();
 
     // Abrir el formulario de edición (check reactivo: sin ventas)
-    const btnEdit = wrapper.findAll('button').find((b) => b.attributes('aria-label') === 'Editar');
+    const btnEdit = wrapper.findAll('button').find((b) => (b.attributes('aria-label') || '').startsWith('Editar'));
     expect(btnEdit).toBeTruthy();
     await btnEdit.trigger('click');
     await flushPromises();

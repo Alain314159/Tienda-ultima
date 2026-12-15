@@ -211,6 +211,9 @@ export const useProductosStore = defineStore('productos', () => {
       );
       if (dup) throw new Error('Ya existe un producto con ese nombre');
 
+      // Oleada 2: se devuelve el id guardado (nuevo o editado) para
+      // ofrecer «Registrar compra de este producto» / volver a Ventas.
+      let idGuardado = producto.editId || '';
       if (producto.editId) {
         // Edicion: preserva id y campos que el form no edita (fechaCreacion)
         const original = productos.value.find((x) => x.id === producto.editId);
@@ -232,8 +235,9 @@ export const useProductosStore = defineStore('productos', () => {
         });
       } else {
         // Alta: genera id (la tabla no usa autoincrement)
+        idGuardado = genId('p');
         await P(db.productos, {
-          id: genId('p'),
+          id: idGuardado,
           nombre: nombreNormalizado,
           precio: v.data.precio,
           stockMinimo: v.data.stockMin,
@@ -246,6 +250,7 @@ export const useProductosStore = defineStore('productos', () => {
         });
       }
       await cargarProductos();
+      return idGuardado;
     } catch (e) {
       console.error('Error guardando producto:', e);
       throw e;

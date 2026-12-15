@@ -164,7 +164,7 @@
           <button class="btn pri" @click="guardarProducto()" :disabled="guardandoProducto">
             {{ guardandoProducto ? 'Guardando…' : prodForm.editId ? 'Actualizar' : 'Guardar' }}
           </button>
-          <button class="btn ghost" style="margin-bottom: 0" @click="cerrarFormProducto()">Cancelar</button>
+          <button class="btn ghost" style="margin-bottom: 0" @click="pedirCerrarFormProducto()">Cancelar</button>
         </DialogContent>
       </DialogPortal>
     </DialogRoot>
@@ -338,19 +338,65 @@
             Acciones del producto: editar, marcar favorito, archivar o restaurar.
           </DialogDescription>
           <div class="sheet-grid" style="grid-template-columns: 1fr 1fr">
-            <button class="sheet-btn" @click="editarDesdeSheet()"><icon name="edit" :size="22"></icon>Editar</button>
-            <button class="sheet-btn" @click="favoritoDesdeSheet()">
+            <button
+              class="sheet-btn"
+              :aria-label="'Editar ' + (lpProducto?.nombre || 'producto')"
+              @click="editarDesdeSheet()"
+            >
+              <icon name="edit" :size="22"></icon>Editar
+            </button>
+            <button
+              class="sheet-btn"
+              :aria-label="
+                (lpProducto?.favorito ? 'Quitar favorito: ' : 'Marcar favorito: ') + (lpProducto?.nombre || 'producto')
+              "
+              @click="favoritoDesdeSheet()"
+            >
               <icon name="star" :size="22" color="#f59e0b"></icon
               >{{ lpProducto?.favorito ? 'Quitar favorito' : 'Favorito' }}
             </button>
-            <button v-if="lpProducto && !lpProducto.archivado" class="sheet-btn" @click="archivarDesdeSheet()">
+            <button
+              v-if="lpProducto && !lpProducto.archivado"
+              class="sheet-btn"
+              :aria-label="'Archivar ' + (lpProducto?.nombre || 'producto')"
+              @click="archivarDesdeSheet()"
+            >
               <icon name="trash" :size="22" color="var(--bad-d)"></icon>Archivar
             </button>
-            <button v-else class="sheet-btn" @click="restaurarDesdeSheet()">
+            <button
+              v-else
+              class="sheet-btn"
+              :aria-label="'Restaurar ' + (lpProducto?.nombre || 'producto')"
+              @click="restaurarDesdeSheet()"
+            >
               <icon name="refresh" :size="22" color="var(--ok-txt)"></icon>Restaurar
             </button>
           </div>
           <button class="btn ghost" style="margin-top: 0.85rem" @click="cerrarSheet()">Cerrar</button>
+        </DialogContent>
+      </DialogPortal>
+    </DialogRoot>
+
+    <!-- TRAS CREAR UN PRODUCTO (oleada 2): el producto nace SIN stock
+         (orden de Alain, no se toca); se ofrece registrar su compra
+         para darle stock y coste, y si se venía de Ventas (búsqueda
+         sin resultados) volver a la venta con el carrito como estaba. -->
+    <DialogRoot :open="!!productoCreado" @update:open="onOpenChangeProductoCreado">
+      <DialogPortal>
+        <DialogOverlay class="modal no-print" />
+        <DialogContent class="modal-box">
+          <DialogTitle as="div" class="modal-title">
+            <icon name="check" :size="20"></icon> Producto guardado
+          </DialogTitle>
+          <DialogDescription as="p" class="texto-09" style="color: var(--mut)">
+            «{{ productoCreado?.nombre }}» quedó creado sin stock. Registra una compra para darle stock y coste, o sigue
+            en Inventario.
+          </DialogDescription>
+          <button class="btn pri" @click="registrarCompraCreado()">Registrar compra de este producto</button>
+          <button v-if="origenCreacion === 'ventas'" class="btn ok" @click="volverAVentas()">Volver a la venta</button>
+          <button class="btn ghost" style="margin-bottom: 0" @click="productoCreado = null">
+            Seguir en Inventario
+          </button>
         </DialogContent>
       </DialogPortal>
     </DialogRoot>
@@ -425,6 +471,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue';
+import { useDialogoLocal } from '../composables/useDialogoLocal';
 import { useRoute, useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';
 import { n, m } from '../utils/numero';
@@ -448,6 +495,14 @@ import { toastMsg } from '../utils/toast';
 import { teclaActiva } from '../utils/teclado';
 
 const configStore = useConfigStore();
+// Router capturado en setup: useRouter() dentro de un handler de
+// click pierde el contexto de inyección y no navega (oleada 2).
+let router: ReturnType<typeof useRouter> | null = null;
+try {
+  router = useRouter();
+} catch {
+  router = null;
+}
 const ui = useUIStore();
 const productosStore = useProductosStore();
 const lotesStore = useLotesStore();
@@ -477,6 +532,9 @@ const { compartirExistencia, compartirPrecios, copiarPrecios } = useCompartir();
 
 // ===== FORMULARIO DE PRODUCTO (antes en ProductosView) =====
 const formVisible = ref(false);
+// Oleada 2: de dónde se venía al crear (Ventas/Compras) para ofrecer
+// volver tras guardar; lo pone la apertura profunda ?crear=1&origen=…
+const origenCreacion = ref<'' | 'ventas' | 'compras'>('');
 const prodForm = ref<{
   editId: string;
   nombre: string;
@@ -513,8 +571,16 @@ function resetProd() {
   };
 }
 
+// Foto del formulario al abrirlo: si al cerrar (atrás/Cancelar/Escape)
+// difiere, hay algo tecleado y se pide confirmación antes de perderlo.
+const formInicial = ref('');
+function marcarFormInicial() {
+  formInicial.value = JSON.stringify(prodForm.value);
+}
+
 function abrirCrearProducto() {
   resetProd();
+  marcarFormInicial();
   formVisible.value = true;
 }
 
@@ -543,10 +609,14 @@ onMounted(() => {
       abrirCrearProducto();
       const nombre = String(q.nombre || '').trim();
       if (nombre) prodForm.value.nombre = nombre.slice(0, 120);
+      marcarFormInicial();
+      // Oleada 2: de dónde se venía (Ventas/Compras, búsqueda sin
+      // resultados) para ofrecer volver tras guardar.
+      origenCreacion.value = q.origen === 'ventas' || q.origen === 'compras' ? q.origen : '';
       // La query ya se consumió: limpiarla evita que el formulario se
       // reabra si se vuelve a entrar por el historial del navegador.
       try {
-        void useRouter().replace({ name: 'inventario', query: {} });
+        void router?.replace({ name: 'inventario', query: {} });
       } catch {
         // Sin router: nada que limpiar.
       }
@@ -595,11 +665,70 @@ async function importarCSV(e: Event) {
 function cerrarFormProducto() {
   formVisible.value = false;
   resetProd();
+  marcarFormInicial();
+}
+
+/**
+ * Cerrar el formulario sin guardar (atrás de Android, Cancelar o
+ * Escape): si hay algo tecleado distinto de como se abrió, pide
+ * confirmación antes de descartarlo (oleada 2, punto 9; mismo
+ * criterio que el cobro). Sin cambios cierra directo.
+ */
+function pedirCerrarFormProducto() {
+  if (JSON.stringify(prodForm.value) !== formInicial.value) {
+    ui.confirmar({
+      titulo: 'Descartar producto',
+      msg: 'Ya escribiste datos del producto. Si sales ahora, se pierde lo tecleado. ¿Descartar el formulario?',
+      onOk: cerrarFormProducto,
+    });
+    return;
+  }
+  cerrarFormProducto();
 }
 
 /** R3 P1: reka-ui cierra con Escape/click fuera -> mismo camino que Cancelar. */
 function onOpenChangeFormProducto(open: boolean) {
-  if (!open) cerrarFormProducto();
+  if (!open) pedirCerrarFormProducto();
+}
+
+// Botón atrás de Android (oleada 2, punto 9): el formulario y la hoja
+// Editar/Archivar se registran en el UI store mientras están abiertos.
+useDialogoLocal('formulario-producto', formVisible, pedirCerrarFormProducto);
+
+// ===== TRAS CREAR UN PRODUCTO (oleada 2) =====
+const productoCreado = ref<{ id: string; nombre: string } | null>(null);
+const ofertaProductoAbierta = computed(() => !!productoCreado.value);
+useDialogoLocal('producto-creado', ofertaProductoAbierta, () => {
+  productoCreado.value = null;
+});
+
+function onOpenChangeProductoCreado(open: boolean) {
+  if (!open) productoCreado.value = null;
+}
+
+/** Ir a Compras con el producto recién creado ya seleccionado. */
+function registrarCompraCreado() {
+  const creado = productoCreado.value;
+  productoCreado.value = null;
+  if (!creado) return;
+  try {
+    void router?.push({
+      name: 'compras',
+      query: { producto: creado.id, ...(origenCreacion.value === 'ventas' ? { volver: 'ventas' } : {}) },
+    });
+  } catch {
+    // Sin router (tests): no se navega.
+  }
+}
+
+/** Volver a Ventas: el carrito sigue como estaba (vive en su store). */
+function volverAVentas() {
+  productoCreado.value = null;
+  try {
+    void router?.push({ name: 'ventas' });
+  } catch {
+    // Sin router (tests): no se navega.
+  }
 }
 
 /** R3 P1: reka-ui cierra el sheet de pulsación larga con Escape/click fuera. */
@@ -628,9 +757,17 @@ async function guardarProducto() {
   if (guardandoProducto.value) return;
   guardandoProducto.value = true;
   try {
-    await productosStore.guardarProducto(prodForm.value);
-    toastMsg(prodForm.value.editId ? 'Producto actualizado' : 'Producto guardado');
+    const esAlta = !prodForm.value.editId;
+    const nombreGuardado = prodForm.value.nombre;
+    const idGuardado = await productosStore.guardarProducto(prodForm.value);
+    toastMsg(esAlta ? 'Producto guardado' : 'Producto actualizado');
     cerrarFormProducto();
+    // Oleada 2: tras crear (no al editar) se ofrece registrar la
+    // compra del producto nuevo; nace sin stock y así se queda.
+    if (esAlta && idGuardado) {
+      const creado = productosStore.productos.find((x) => x.id === idGuardado);
+      productoCreado.value = { id: idGuardado, nombre: creado?.nombre || nombreGuardado };
+    }
   } catch (e) {
     toastMsg(e instanceof Error ? e.message : String(e), TOAST.BAD);
   } finally {
@@ -652,6 +789,7 @@ function editarProducto(id: string) {
     porPeso: p.porPeso === true,
     favorito: p.favorito === true,
   };
+  marcarFormInicial();
   formVisible.value = true;
 }
 
@@ -812,4 +950,9 @@ function restaurarDesdeSheet() {
   cerrarSheet();
   if (p) void restaurarProducto(p.id);
 }
+
+// Botón atrás de Android (oleada 2, punto 9): la hoja Editar/Archivar
+// también se registra (aquí, tras declarar lpProducto/cerrarSheet).
+const hojaProductoAbierta = computed(() => !!lpProducto.value);
+useDialogoLocal('hoja-producto', hojaProductoAbierta, cerrarSheet);
 </script>

@@ -264,7 +264,7 @@ describe('ComprasView: interruptor de costo total', () => {
     await cargarTodo();
 
     const w = await montar();
-    await w.find('button[aria-label="Editar"]').trigger('click');
+    await w.find('button[aria-label^="Editar"]').trigger('click');
     await flushPromises();
     expect(w.find('input[aria-label="Costo total"]').element.checked).toBe(false);
     expect(w.find('input[placeholder="Costo por unidad"]').element.value).toBe('2');

@@ -1,14 +1,16 @@
-# Manual de usuario — Tienda Pro v6.0.0
+# Manual de usuario — Tienda Pro
 
 > **Lector:** quien usa la app ·
 > **Tipo:** guía · **Versión de la app:** la vigente en `package.json` ·
-> **Última revisión:** 2026-12-14 (empleados y cuentas desactivados: sin Equipo, sin «La tienda ahora mismo» y sin Turnos y empleados; la sincronización es con la cuenta de Google y por WiFi) · **Estado:** vigente
+> **Última revisión:** 2026-12-15 (oleada 2: botón atrás cierra los diálogos locales, Caja con lo diario primero, comparar dos períodos en Resúmenes, abonar desde la ficha del cliente y oferta de registrar la compra al crear un producto) · **Estado:** vigente
 
 Guía de uso de la app, sección por sección. Todo funciona sin internet: los datos se guardan en el teléfono y la sincronización (nube o WiFi) es opcional. Los importes se muestran en la moneda configurada y las fechas se interpretan en la hora local del teléfono.
 
 La barra inferior tiene cuatro secciones fijas — **Inicio, Ventas, Compras, Inventario** — y el botón **Más**, que abre el resto, agrupado en tres grupos: **Tienda** (Fiados, Clientes), **Finanzas** (Caja, Resúmenes) y **Sincronización y ajustes** (Compartir por WiFi, Nube y sincronización, Ajustes).
 
 > **Consejo:** arriba de cada pantalla hay un icono de lupa para la búsqueda global (ver [Búsqueda global](#búsqueda-global)). El nombre de la tienda se cambia en **Ajustes**.
+>
+> **Botón atrás (Android):** cierra primero lo que tengas abierto (cobro, formulario de producto, opciones de un producto, abono de un fiado, escáner, ajustes…); si escribiste algo en un formulario, te pregunta antes de descartarlo, para que no pierdas lo tecleado. Desde la ficha de un cliente, atrás vuelve a la lista de clientes.
 
 ---
 
@@ -96,6 +98,10 @@ Cada fiado muestra cliente, fecha de la venta, total, lo abonado, el **saldo pen
 
 Un abono mayor que el saldo se rechaza (no se recorta en silencio). El cliente no se puede cambiar después de vender: el nombre queda como se escribió en la venta.
 
+### Directorio y ficha de cliente
+
+En **Más → Clientes** están solo las personas que deben o han debido (no cada comprador en efectivo). Toca un cliente para ver su ficha: cuánto debe, su historial de fiados, y sus datos (teléfono, notas y límite de crédito opcional). Desde la ficha puedes **Abonar** o **Saldar** cada fiado sin salir de ella, y recordarle la deuda por WhatsApp si tiene teléfono.
+
 ### Modo empleado
 
 Desactivado desde el 2026-12-14, junto con todo el sistema de empleados y cuentas: ya no aparece en la app ni se puede activar (ver [Empleados y cuentas (desactivado)](#empleados-y-cuentas-desactivado)).
@@ -106,7 +112,7 @@ Desactivado desde el 2026-12-14, junto con todo el sistema de empleados y cuenta
 
 ### Registrar una compra
 
-1. En **Compras** el formulario está arriba: busca el producto en el buscador y tócalo (debe existir en el catálogo; si no, créalo primero en **Inventario → Crear producto**).
+1. En **Compras** el formulario está arriba: busca el producto en el buscador y tócalo (debe existir en el catálogo; si no, créalo primero en **Inventario → Crear producto**). Las compras se pagan **solo en efectivo**, igual que las ventas y los gastos, y restan de la caja. Si llegas desde «Registrar compra de este producto» al crear un producto, ya viene seleccionado.
 2. Escribe la **cantidad** y el **costo unitario** de esta compra (mayor que 0, obligatorio). Si prefieres poner el costo total de todo, activa el interruptor **Costo total (no por unidad)**: la app calcula el costo por unidad (total ÷ cantidad) y lo muestra en el resumen; el total guardado es el que escribiste, exacto.
 3. Guarda con **Registrar compra**. La app crea automáticamente un **lote** con ese costo y esa cantidad, que queda disponible para vender.
 
@@ -129,7 +135,7 @@ Muestra el valor total del inventario, el stock real por producto y por lote, co
 
 ### Productos
 
-- **Crear un producto:** toca **Crear producto**, escribe el nombre, elige la **unidad de medida** (kg, lb, u, etc.) y el precio de venta. Mientras escribes, la app sugiere productos existentes parecidos («¿quisiste decir…?») para no duplicar; el nombre se guarda con la primera letra en mayúscula y el resto en minúscula. «Café» y «Cafe» son el mismo producto: si ya existe uno, el otro se rechaza como duplicado (las tildes no cuentan al comparar, pero el nombre guardado las conserva). Opcionalmente, un **código de barras** (EAN-13, UPC o Code128) para buscarlo rápido y para venderlo con el escáner de Ventas; el código también se ve en la lista, debajo del nombre.
+- **Crear un producto:** toca **Crear producto**, escribe el nombre, elige la **unidad de medida** (kg, lb, u, etc.) y el precio de venta. El producto nace **sin stock** (el formulario no pide stock ni coste): al guardarlo, la app ofrece **Registrar compra de este producto** para darle stock y coste en Compras; si venías de Ventas (búsqueda sin resultados), también ofrece **Volver a la venta** con el carrito como estaba, y si registras la compra desde ahí, al guardar vuelves a la venta con el producto ya en el carrito. Mientras escribes, la app sugiere productos existentes parecidos («¿quisiste decir…?») para no duplicar; el nombre se guarda con la primera letra en mayúscula y el resto en minúscula. «Café» y «Cafe» son el mismo producto: si ya existe uno, el otro se rechaza como duplicado (las tildes no cuentan al comparar, pero el nombre guardado las conserva). Opcionalmente, un **código de barras** (EAN-13, UPC o Code128) para buscarlo rápido y para venderlo con el escáner de Ventas; el código también se ve en la lista, debajo del nombre.
 - **Editar y archivar:** mantén pulsado un producto para abrir sus opciones: **Editar** (cambia nombre y precio de venta) o **Archivar**. Solo se puede archivar un producto **sin stock** (stock = 0). Los archivados se ven con **Ver archivados** y se restauran desde el mismo menú.
 - **Buscar y filtrar:** busca por nombre o código y filtra con los botones **Todos / Con existencia / Agotados / Stock bajo**. Los avisos de agotados y stock bajo del Inicio abren el Inventario con ese filtro ya aplicado. Si la búsqueda no da resultados, aparece **Crear «nombre buscado»**: abre el formulario con ese nombre ya escrito (igual que en Ventas).
 - **Stock bajo y agotado:** la lista marca los productos con poco stock o sin stock, y la app puede avisar con notificaciones (ver [Ajustes](#ajustes)).
@@ -150,9 +156,9 @@ Todo lo que entra o sale de la caja queda registrado automáticamente: ventas en
 
 El arqueo compara lo que **debería** haber en caja (saldo del sistema) con lo que **hay físicamente**.
 
-1. Ve a **Caja**, toca **Registrar arqueo** (tarjeta **Merma, gastos y arqueo**) y en la tarjeta **Arqueo de caja** toca de nuevo **Registrar arqueo** (o usa el botón **Registrar arqueo** de los Accesos rápidos del Inicio, que te lleva directo ahí).
+1. Ve a **Caja** y toca **Registrar arqueo** (tarjeta **Merma, gastos y arqueo**, la primera de la pantalla): se abre directo el formulario de arqueo (o usa el botón **Registrar arqueo** de los Accesos rápidos del Inicio, que te lleva directo ahí).
 2. Escribe el dinero real que contaste en la caja.
-3. La app calcula la diferencia: si falta dinero es un **faltante**, si sobra es un **sobrante**, y lo guarda con la fecha y una nota opcional.
+3. Toca **Registrar arqueo** dentro del formulario para guardarlo. La app calcula la diferencia: si falta dinero es un **faltante**, si sobra es un **sobrante**, y lo guarda con la fecha y una nota opcional.
 4. El arqueo no cambia el saldo del sistema: solo deja constancia de la diferencia para revisarla después.
 
 La app avisa con una notificación si llega la hora de arqueo y no hay arqueo registrado hoy.
@@ -161,7 +167,7 @@ La app avisa con una notificación si llega la hora de arqueo y no hay arqueo re
 
 **Ruta:** **Más → Caja**.
 
-Esta sección agrupa el capital de la tienda, los socios, los repartos, los gastos, la merma, el arqueo y el cierre de período.
+Esta sección agrupa el capital de la tienda, los socios, los repartos, los gastos, la merma, el arqueo y el cierre de período. Lo diario va primero: la tarjeta **Merma, gastos y arqueo** abre la pantalla, y el formulario de socio arranca colapsado si ya hay socios (toca **Mostrar formulario de socio** para desplegarlo; sin socios se muestra para crear el primero).
 
 ### Capital y retiros
 
@@ -173,7 +179,7 @@ Esta sección agrupa el capital de la tienda, los socios, los repartos, los gast
 
 ### Socios
 
-1. Toca **Nuevo socio**, escribe el nombre, el aporte inicial y el **porcentaje de participación**. La lista de socios tiene su propio buscador por nombre.
+1. En el formulario **Agregar socio** (si está colapsado, despliega con **Mostrar formulario de socio**), escribe el nombre, el aporte inicial y el **porcentaje de participación**. La lista de socios tiene su propio buscador por nombre.
 2. Los porcentajes de todos los socios activos deben sumar 100%: la app no deja guardar si la suma supera el 100%.
 3. El **aporte inicial no se cambia** al editar un socio; para poner más dinero se registra un aporte adicional.
 4. Un socio se puede **eliminar**; sus movimientos quedan en el historial.
@@ -213,11 +219,11 @@ Antes de cerrar el período, en Caja, tarjeta **Cerrar día**: arquea la caja y 
 
 **Ruta:** **Más → Resúmenes**.
 
-La pantalla tiene dos tarjetas: **Cuadre por período** y **Libro diario** (expandible).
+La pantalla tiene las tarjetas **Cuadre por período**, **Comparar dos períodos**, **Anulaciones del período** y **Libro diario** (expandible).
 
 ### Período
 
-Arriba, en la tarjeta de Cuadre por período, se elige el período del reporte: **Hoy, 7d, Mes, Mes ant, Año, Período actual** (desde la fecha de inicio del período hasta hoy) o cualquiera de los **períodos cerrados** anteriores. Ese período solo afecta al **Cuadre por período** (resumen, costo y ganancia, cuadre por producto y reparto entre socios). **Al cambiar de período el cuadre se regenera solo** (también al cambiar las fechas a mano); el botón **Actualizar cuadre** sigue ahí para regenerarlo cuando quieras. El **Libro diario tiene su propio filtro por período** (ver abajo): no depende del período elegido aquí.
+Arriba, en la tarjeta de Cuadre por período, se elige el período del reporte: **Hoy, 7d, Mes, Mes ant, Año, Período actual** (desde la fecha de inicio del período hasta hoy) o cualquiera de los **períodos cerrados** anteriores. Ese período afecta al **Cuadre por período** (resumen, costo y ganancia, cuadre por producto y reparto entre socios) y a las **Anulaciones del período**. **Al cambiar de período el cuadre se regenera solo** (también al cambiar las fechas a mano); no hay botón de actualizar. El **Libro diario** arranca en ese mismo período y lo sigue mientras no toques sus fechas; si las cambias, su filtro queda independiente (ver abajo).
 
 ### 1. Costo de lo vendido y Ganancia
 
@@ -230,9 +236,13 @@ Dos botones muestran los totales del período: **Costo de lo vendido** (COGS por
 - **Reparto entre socios:** cuánto le toca a cada socio de la ganancia neta del período elegido, según su porcentaje. La vista previa se etiqueta «Si se repartiera toda la ganancia neta…».
 - **Exportar PDF:** genera un PDF profesional con jsPDF: página 1 con el resumen financiero, la situación y el reparto de socios, y páginas siguientes con la tabla consolidada. Todas las páginas llevan pie.
 
-### 3. Libro diario
+### 3. Comparar dos períodos
 
-El Libro diario es expandible (botón **Ver Libro diario**). Al entrar, la app regenera los asientos antes de leerlos, así que un libro desactualizado se repara solo. **No depende del período elegido arriba**: tiene su propio filtro **Desde / Hasta**. Con el filtro puesto, la **balanza de comprobación** y los **últimos asientos** muestran solo ese período, y el **balance general** que se muestra es el acotado a ese período; sin filtro, el balance y el diagnóstico son de todo el historial (son una foto del momento, no un flujo). Sin filtro, carga todos los asientos desde el inicio y sus cifras son históricas. Lo que tiene es:
+En la tarjeta **Comparar dos períodos** eliges el **período A** y el **período B** con un atajo (Hoy, Últimos 7 días, Mes actual, Mes anterior, Año actual) o con fechas a mano, y ves lado a lado **ventas, número de ventas, costo de lo vendido, ganancia bruta, gastos, mermas y ganancia neta**, con la diferencia de A contra B y su porcentaje. Por defecto compara el mes actual contra el mes anterior. Las cifras usan las mismas definiciones que el cuadre.
+
+### 4. Libro diario
+
+El Libro diario es expandible (botón **Ver Libro diario**). Al entrar, la app regenera los asientos antes de leerlos, así que un libro desactualizado se repara solo. **Arranca en el período del cuadre de arriba y lo sigue** al cambiarlo, mientras no toques sus fechas **Desde / Hasta**: si las cambias (o tocas **Ver todo el historial**), el filtro del libro queda **independiente** del cuadre, y el texto de la tarjeta dice en qué estado está; con **Usar el período del cuadre** vuelve a seguirlo. Con el filtro puesto, la **balanza de comprobación** y los **últimos asientos** muestran solo ese período, y el **balance general** que se muestra es el acotado a ese período; sin filtro, el balance y el diagnóstico son de todo el historial (son una foto del momento, no un flujo). Sin filtro, carga todos los asientos desde el inicio y sus cifras son históricas. Lo que tiene es:
 
 - **Balanza de comprobación:** muestra si el libro diario está balanceado (debe = haber). Si aparece «Descuadre», algo no cuadra y hay que revisarlo. Con el filtro por período puesto, la balanza es solo de ese período.
 - **Balance general (estado de situación):** activos (caja, inventario y cuentas por cobrar), pasivo (pagos por fuera de caja: gastos que alguien pagó por fuera de la caja y la tienda se los debe) y patrimonio (capital aportado, resultado histórico y retiros de ganancia), con la identidad activo = pasivo + patrimonio.

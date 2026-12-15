@@ -6,6 +6,11 @@
         <icon name="bag" :size="18" :color="sec === 'compras' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Registrar
         compra
       </h2>
+      <!-- E8 cerrado (oleada 2): las compras son solo en efectivo,
+           igual que ventas y gastos; toda compra resta de caja. -->
+      <p class="texto-08" style="color: var(--mut); margin: 0 0 0.6rem">
+        Las compras se pagan solo en efectivo y restan de la caja.
+      </p>
       <div v-if="!compraForm.productoId">
         <div class="search">
           <label class="sr-only" for="busq-compra">Buscar producto para comprar</label>
@@ -166,10 +171,14 @@
           <div class="act-btns">
             <b class="neg">{{ fmt(c.total) }}</b>
             <template v-if="loteSinVentas(c.id) && !c.anulada">
-              <button class="icon-btn" @click="editarCompra(c.id)" aria-label="Editar">
+              <button class="icon-btn" @click="editarCompra(c.id)" :aria-label="'Editar compra de ' + c.productoNombre">
                 <icon name="edit" :size="15" :color="'var(--txt)'"></icon>
               </button>
-              <button class="icon-btn bad" @click="anularCompra(c.id)" aria-label="Anular">
+              <button
+                class="icon-btn bad"
+                @click="anularCompra(c.id)"
+                :aria-label="'Anular compra de ' + c.productoNombre"
+              >
                 <icon name="x" :size="15" color="var(--bad-d)"></icon>
               </button>
             </template>
@@ -266,6 +275,7 @@ import { useProductosStore } from '../stores/useProductosStore';
 import { useConfigStore } from '../stores/useConfigStore';
 import { useCajaStore } from '../stores/useCajaStore';
 import { useUIStore } from '../stores/useUIStore';
+import { useVentasStore } from '../stores/useVentasStore';
 import { useHistorial } from '../composables/useHistorial';
 import { recargarStoresRefs } from '../stores/recarga';
 import { compraCabeEnCaja, saldoCajaFresco } from '../services/saldoCaja';
@@ -280,23 +290,9 @@ const lotesStore = useLotesStore();
 const productosStore = useProductosStore();
 const cajaStore = useCajaStore();
 const configStore = useConfigStore();
+const ventasStore = useVentasStore();
 
 const sec = 'compras';
-// Carga perezosa (4.8): estas tablas ya vienen del arranque, así que esto
-// es un no-op; existe para que la vista no dependa del orden de carga.
-onMounted(() => {
-  void Promise.all([
-    comprasStore.asegurarCompras(),
-    productosStore.asegurarProductos(),
-    lotesStore.asegurarLotes(),
-    cajaStore.asegurarMovCaja(),
-  ]);
-});
-
-// ===== FORMULARIO DE COMPRA (local a la vista) =====
-const busqCompra = ref('');
-const focusCompra = ref(false);
-
 // E19: sin router (tests que montan la vista suelta) el botón de crear
 // no navega; el patrón es el mismo try/catch que CajaView (?abrir=).
 let router: ReturnType<typeof useRouter> | null = null;
@@ -305,12 +301,50 @@ try {
 } catch {
   router = null;
 }
+// Oleada 2: se venía de Ventas (crear producto desde la búsqueda sin
+// resultados → registrar su compra): al guardar se vuelve a la venta.
+const volverAVentasTrasCompra = ref(false);
+// Carga perezosa (4.8): estas tablas ya vienen del arranque, así que esto
+// es un no-op; existe para que la vista no dependa del orden de carga.
+onMounted(async () => {
+  await Promise.all([
+    comprasStore.asegurarCompras(),
+    productosStore.asegurarProductos(),
+    lotesStore.asegurarLotes(),
+    cajaStore.asegurarMovCaja(),
+  ]);
+  // Oleada 2: «Registrar compra de este producto» tras crearlo en
+  // Inventario llega con ?producto=<id> (y ?volver=ventas si se venía
+  // de una venta): el producto queda seleccionado y, al guardar la
+  // compra, se vuelve a Ventas con el producto en el carrito.
+  try {
+    // El router se captura en setup (abajo): useRoute() tras el await
+    // de arriba perdería el contexto de inyección.
+    const q = router?.currentRoute.value.query ?? {};
+    if (q.volver === 'ventas') volverAVentasTrasCompra.value = true;
+    const prod = typeof q.producto === 'string' ? productosStore.productos.find((x) => x.id === q.producto) : undefined;
+    if (prod) selCompra(prod);
+    if (q.producto || q.volver) {
+      try {
+        void router?.replace({ name: 'compras', query: {} });
+      } catch {
+        // Sin router: nada que limpiar.
+      }
+    }
+  } catch {
+    // Sin router (tests): sin preselección.
+  }
+});
+
+// ===== FORMULARIO DE COMPRA (local a la vista) =====
+const busqCompra = ref('');
+const focusCompra = ref(false);
 
 /** E19: el vacío de búsqueda lleva a Inventario con el formulario de
  *  crear producto y el nombre buscado ya escrito. */
 function irAInventarioCrear() {
   if (!router) return;
-  router.push({ name: 'inventario', query: { crear: '1', nombre: busqCompra.value || '' } });
+  router.push({ name: 'inventario', query: { crear: '1', nombre: busqCompra.value || '', origen: 'compras' } });
 }
 const compraForm = ref<{
   editId: string;
@@ -630,8 +664,21 @@ async function guardarCompra() {
       await recargarStoresRefs([{ tabla: 'compras', id: compraId }], 'compras', 'lotes', 'asientos').catch((e) =>
         console.warn('compra: no se pudieron regenerar los asientos (la compra ya está guardada)', e)
       );
+      const productoComprado = prodSel;
+      const esAlta = !f.editId;
       resetCompra();
       toastMsg(`Compra ${fmt(total)}`);
+      // Oleada 2: vuelta a la venta de la que se venía, con el
+      // producto recién comprado ya en el carrito (ahora sí hay stock).
+      if (esAlta && volverAVentasTrasCompra.value && productoComprado && router) {
+        volverAVentasTrasCompra.value = false;
+        try {
+          ventasStore.agregarCarrito(productoComprado);
+        } catch {
+          // Sin stock suficiente no se agrega; la venta sigue como estaba.
+        }
+        void router.push({ name: 'ventas' });
+      }
       try {
         if (window.Log) window.Log.evento('compra-guardada', { producto: f.nombre, cantidad: cant, costo, total });
       } catch {

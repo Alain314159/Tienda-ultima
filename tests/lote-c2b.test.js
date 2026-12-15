@@ -337,7 +337,7 @@ describe('M2: el costo de compra se guarda con m() (4 decimales)', () => {
     await cargarTodo();
 
     const w = await montar();
-    await w.find('button[aria-label="Editar"]').trigger('click');
+    await w.find('button[aria-label^="Editar"]').trigger('click');
     await flushPromises();
     await w.find('input[placeholder="Costo por unidad"]').setValue('3.123456');
     await flushPromises();

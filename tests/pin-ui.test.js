@@ -245,7 +245,7 @@ describe('PIN: anular compra', () => {
     activarPin();
 
     const w = await montar(ComprasView);
-    const btn = w.findAll('button').filter((b) => b.attributes('aria-label') === 'Anular');
+    const btn = w.findAll('button').filter((b) => (b.attributes('aria-label') || '').startsWith('Anular'));
     expect(btn.length).toBeGreaterThan(0);
     await btn[0].trigger('click');
     await flushPromises();
@@ -267,7 +267,7 @@ describe('PIN: anular compra', () => {
     activarPin();
 
     const w = await montar(ComprasView);
-    const btn = w.findAll('button').filter((b) => b.attributes('aria-label') === 'Anular');
+    const btn = w.findAll('button').filter((b) => (b.attributes('aria-label') || '').startsWith('Anular'));
     await btn[0].trigger('click');
     aceptarPin(PIN);
     await flushPromises();
@@ -316,7 +316,7 @@ describe('PIN: eliminar gasto', () => {
     activarPin();
 
     const w = await montar(CajaView);
-    const btn = w.findAll('button').filter((b) => b.attributes('aria-label') === 'Eliminar');
+    const btn = w.findAll('button').filter((b) => (b.attributes('aria-label') || '').startsWith('Eliminar'));
     expect(btn.length).toBeGreaterThan(0);
     await btn[0].trigger('click');
     await flushPromises();

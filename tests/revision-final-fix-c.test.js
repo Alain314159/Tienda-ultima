@@ -566,7 +566,7 @@ describe('R8: E19 en Compras y cuadre sin botón', () => {
     await btn.trigger('click');
     await flushPromises();
     expect(router.currentRoute.value.name).toBe('inventario');
-    expect(router.currentRoute.value.query).toEqual({ crear: '1', nombre: 'Zanahoria inexistente' });
+    expect(router.currentRoute.value.query).toEqual({ crear: '1', nombre: 'Zanahoria inexistente', origen: 'compras' });
     w.unmount();
   });
 

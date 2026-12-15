@@ -210,7 +210,12 @@
         <div v-for="(it, i) in ventasStore.carrito" :key="i" class="cart-item">
           <div class="cart-top">
             <div class="nm">{{ it.nombre }} <span v-if="it.ventaRapida" class="badge arch">Rápida</span></div>
-            <button class="del-btn" @click="quitarDelCarrito(i)" @click.stop aria-label="Quitar">
+            <button
+              class="del-btn"
+              @click="quitarDelCarrito(i)"
+              @click.stop
+              :aria-label="'Quitar ' + it.nombre + ' del carrito'"
+            >
               <icon name="x" :size="14" color="#fff"></icon>
             </button>
           </div>
@@ -224,7 +229,10 @@
                   type="button"
                   @click="ventasStore.cambiarCant(it, -1)"
                   @click.stop
-                  :aria-label="ventasStore.esPorPeso(it.productoId) ? 'Quitar media unidad' : 'Quitar una unidad'"
+                  :aria-label="
+                    (ventasStore.esPorPeso(it.productoId) ? 'Quitar media unidad de ' : 'Quitar una unidad de ') +
+                    it.nombre
+                  "
                 >
                   −
                 </button>
@@ -241,7 +249,10 @@
                   type="button"
                   @click="ventasStore.cambiarCant(it, 1)"
                   @click.stop
-                  :aria-label="ventasStore.esPorPeso(it.productoId) ? 'Agregar media unidad' : 'Agregar una unidad'"
+                  :aria-label="
+                    (ventasStore.esPorPeso(it.productoId) ? 'Agregar media unidad de ' : 'Agregar una unidad de ') +
+                    it.nombre
+                  "
                 >
                   +
                 </button>
@@ -891,6 +902,7 @@ import { errorCargaInicio } from '../stores/cargaInicio';
 import { useClientesStore, normalizarNombreCliente } from '../stores/useClientesStore';
 import { useHistorial } from '../composables/useHistorial';
 import { useEscanerCodigo } from '../composables/useEscanerCodigo';
+import { useDialogoLocal } from '../composables/useDialogoLocal';
 import PanelTurno from '../components/PanelTurno.vue';
 import { CUENTAS_EMPLEADOS_ACTIVO } from '../features';
 import CalculadoraBilletes from '../components/CalculadoraBilletes.vue';
@@ -1076,7 +1088,7 @@ const coincidenciasSinStock = computed(() => {
  *  crear producto y el nombre buscado ya escrito. */
 function irAInventarioCrear() {
   if (!router) return;
-  router.push({ name: 'inventario', query: { crear: '1', nombre: busqVenta.value || '' } });
+  router.push({ name: 'inventario', query: { crear: '1', nombre: busqVenta.value || '', origen: 'ventas' } });
 }
 
 /**
@@ -1220,6 +1232,10 @@ async function alCodigoEscaneado(codigo: string) {
 
 // Salir de Ventas con la cámara abierta la dejaría encendida.
 onUnmounted(() => escaner.detenerEscaner());
+
+// Botón atrás de Android (oleada 2, punto 9): atrás cierra el escáner
+// (y para la cámara) antes de navegar o minimizar.
+useDialogoLocal('escaner-ventas', escanerAbierto, cerrarEscaner);
 
 // ===== ANULACIONES (confirmación + PIN) =====
 function anularProductoEnVenta(ventaId: string, itemIndex: number) {

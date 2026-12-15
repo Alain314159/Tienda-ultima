@@ -62,6 +62,40 @@ export const useUIStore = defineStore('ui', () => {
   const cuentaAbierta = ref(false);
   const syncAbierto = ref(false);
 
+  // ===== DIÁLOGOS LOCALES DE VISTA (oleada 2, punto 9) =====
+  // Formulario de producto y hoja Editar/Archivar (Inventario), modal
+  // de abono (Fiados/ficha de cliente) y escáner (Ventas) viven como
+  // refs locales de su vista: el botón atrás de Android (main.ts) no
+  // los veía y saltaba al Dashboard o minimizaba, perdiendo lo
+  // tecleado. Cada vista registra aquí su diálogo mientras está
+  // abierto (useDialogoLocal) con la función que lo cierra —que pide
+  // confirmación si hay algo tecleado, como el cobro— y atrás cierra
+  // el de encima de la pila antes de navegar.
+  interface DialogoLocal {
+    id: string;
+    cerrar: () => void;
+  }
+  const dialogosLocales = ref<DialogoLocal[]>([]);
+  const hayDialogoLocal = computed(() => dialogosLocales.value.length > 0);
+
+  /** Registra un diálogo local abierto; devuelve la función para quitarlo. */
+  function registrarDialogoLocal(id: string, cerrar: () => void): () => void {
+    dialogosLocales.value = [...dialogosLocales.value.filter((d) => d.id !== id), { id, cerrar }];
+    return () => desregistrarDialogoLocal(id);
+  }
+
+  function desregistrarDialogoLocal(id: string) {
+    dialogosLocales.value = dialogosLocales.value.filter((d) => d.id !== id);
+  }
+
+  /** Cierra el diálogo local de encima (atrás de Android). true si había uno. */
+  function cerrarDialogoLocalSuperior(): boolean {
+    const superior = dialogosLocales.value[dialogosLocales.value.length - 1];
+    if (!superior) return false;
+    superior.cerrar();
+    return true;
+  }
+
   // ===== BÚSQUEDA Y FILTROS (C-P6, lote r15) =====
   // Estado de pantalla que vivía en los stores de datos (useVentasStore:
   // busqVenta/focusVenta/ventaExpandida; useProductosStore: busqProd/
@@ -153,7 +187,8 @@ export const useUIStore = defineStore('ui', () => {
       statusPanelAbierto.value ||
       umbralesAbierto.value ||
       cuentaAbierta.value ||
-      syncAbierto.value
+      syncAbierto.value ||
+      hayDialogoLocal.value
   );
 
   // Posición de scroll y ruta guardadas al bloquear, para restaurar la
@@ -217,6 +252,99 @@ export const useUIStore = defineStore('ui', () => {
       // Best-effort (P2-B, 4.6): el bloqueo de scroll es cosmético; si el
       // DOM no deja tocarlo, la app sigue funcionando.
     }
+  }
+
+  /**
+   * Botón atrás de Android (oleada 2, punto 9): cierra lo que haya
+   * abierto en orden de prioridad y dice a dónde navegar si no había
+   * nada que cerrar. La cadena vivía en main.ts sin tests (el
+   * listener de Capacitor no corre en la VM); aquí la lógica sí se
+   * prueba y main.ts solo navega/minimiza según el resultado.
+   * Prioridad: cobro > recibo > ajustes (umbrales > sección > cerrar)
+   * > más > retiro > aporte > confirm > prompt > compartir >
+   * búsqueda > backup > status > umbrales > cuenta > sync >
+   * diálogo local de vista > navegar.
+   * El confirm/prompt van ANTES que el diálogo local: si el diálogo
+   * pidió «¿descartar lo tecleado?», atrás cancela esa pregunta y el
+   * formulario sigue abierto con lo escrito.
+   * Desde la ficha de un cliente (/clientes/:id) atrás vuelve a la
+   * lista de clientes, no al Dashboard.
+   */
+  function manejarBotonAtras(
+    rutaNombre: string | null | undefined
+  ): 'cerrado' | 'clientes' | 'dashboard' | 'minimizar' {
+    if (cobroAbierto.value) {
+      cerrarCobro();
+      return 'cerrado';
+    }
+    if (reciboAbierto.value) {
+      reciboAbierto.value = false;
+      return 'cerrado';
+    }
+    if (ajustesAbierto.value) {
+      if (umbralesAbierto.value) {
+        umbralesAbierto.value = false;
+        return 'cerrado';
+      }
+      if (ajustesSeccion.value) {
+        ajustesSeccion.value = null;
+        return 'cerrado';
+      }
+      ajustesAbierto.value = false;
+      return 'cerrado';
+    }
+    if (masAbierto.value) {
+      masAbierto.value = false;
+      return 'cerrado';
+    }
+    if (retiroAbierto.value) {
+      retiroAbierto.value = false;
+      return 'cerrado';
+    }
+    if (aporteAbierto.value) {
+      aporteAbierto.value = false;
+      return 'cerrado';
+    }
+    if (confirm.activo) {
+      confirm.activo = false;
+      return 'cerrado';
+    }
+    if (prompt.activo) {
+      cancelPrompt();
+      return 'cerrado';
+    }
+    if (shareSheetAbierto.value) {
+      shareSheetAbierto.value = false;
+      return 'cerrado';
+    }
+    if (busquedaGlobalAbierta.value) {
+      busquedaGlobalAbierta.value = false;
+      return 'cerrado';
+    }
+    if (backupPanelAbierto.value) {
+      backupPanelAbierto.value = false;
+      return 'cerrado';
+    }
+    if (statusPanelAbierto.value) {
+      statusPanelAbierto.value = false;
+      return 'cerrado';
+    }
+    if (umbralesAbierto.value) {
+      umbralesAbierto.value = false;
+      return 'cerrado';
+    }
+    if (cuentaAbierta.value) {
+      cuentaAbierta.value = false;
+      return 'cerrado';
+    }
+    if (syncAbierto.value) {
+      syncAbierto.value = false;
+      return 'cerrado';
+    }
+    if (cerrarDialogoLocalSuperior()) return 'cerrado';
+    if (rutaNombre === 'clientes-detalle') return 'clientes';
+    if (rutaNombre && rutaNombre !== 'dashboard') return 'dashboard';
+    return 'minimizar';
   }
 
   // ===== API DE CONFIRMACIÓN =====
@@ -405,7 +533,12 @@ export const useUIStore = defineStore('ui', () => {
     confirm,
     prompt,
     hayModalAbierto,
+    hayDialogoLocal,
     // acciones
+    registrarDialogoLocal,
+    desregistrarDialogoLocal,
+    cerrarDialogoLocalSuperior,
+    manejarBotonAtras,
     cerrarCobro,
     confirmar,
     okConfirm,

@@ -33,6 +33,13 @@ async function montar() {
     global: { components: { Icon: AppIcon }, stubs: { teleport: true } },
   });
   await flushPromises();
+  // Oleada 2: con socios ya creados el formulario arranca colapsado;
+  // estos tests lo usan, así que se despliega como haría el usuario.
+  const mostrar = wrapper.findAll('button').filter((b) => b.text().includes('Mostrar formulario de socio'))[0];
+  if (mostrar) {
+    await mostrar.trigger('click');
+    await flushPromises();
+  }
   return wrapper;
 }
 
@@ -188,7 +195,7 @@ describe('CajaView: alta/edición de socios', () => {
     await cargarCapital();
 
     const w = await montar();
-    await w.find('button[aria-label="Editar"]').trigger('click');
+    await w.find('button[aria-label^="Editar"]').trigger('click');
     await flushPromises();
     expect(w.find('input[placeholder="Nombre del socio"]').element.value).toBe('Yuliet');
 
@@ -226,7 +233,7 @@ describe('CajaView: alta/edición de socios', () => {
     await cargarCapital();
 
     const w = await montar();
-    await w.find('button[aria-label="Eliminar"]').trigger('click');
+    await w.find('button[aria-label^="Eliminar"]').trigger('click');
     await flushPromises();
     // El mensaje explica que el aporte queda en el negocio
     expect(useUIStore().confirm.msg).toContain('500.00');
@@ -508,7 +515,7 @@ describe('CajaView: aportes sin asignar', () => {
     expect(errSpy).toHaveBeenCalledWith('Elige un socio primero', expect.anything());
 
     // Elegir y confirmar
-    await w.find('select').setValue('so1');
+    await w.find('#migrar-socio').setValue('so1');
     await clickBoton(w, 'Asignar a este socio');
     expect(useUIStore().confirm.msg).toContain('2 aportes');
     useUIStore().okConfirm();
@@ -537,7 +544,7 @@ describe('CajaView (HITO 3, P19): aporte inicial y suma de porcentajes', () => {
     await cargarCapital();
 
     const w = await montar();
-    await w.find('button[aria-label="Editar"]').trigger('click');
+    await w.find('button[aria-label^="Editar"]').trigger('click');
     await flushPromises();
 
     const aporteInput = w.find('input[placeholder="Aporte inicial"]');
@@ -571,7 +578,7 @@ describe('CajaView (HITO 3, P19): aporte inicial y suma de porcentajes', () => {
     await cargarCapital();
 
     const w = await montar();
-    const botonesEditar = w.findAll('button[aria-label="Editar"]');
+    const botonesEditar = w.findAll('button[aria-label^="Editar"]');
     await botonesEditar[1].trigger('click');
     await flushPromises();
     await w.find('input[placeholder="% participación"]').setValue('30');

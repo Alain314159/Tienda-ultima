@@ -236,7 +236,7 @@ describe('HITO 2: ResumenesView (Cuadre + Libro diario, movidos de Reportes)', (
 
     const titulos = w.findAll('.card > h2.card-title').map((h) => h.text().trim());
     // (#6, lote N1: la tarjeta de anulaciones va entre el cuadre y el libro)
-    expect(titulos).toEqual(['Cuadre por período', 'Anulaciones del período', 'Libro diario']);
+    expect(titulos).toEqual(['Cuadre por período', 'Comparar dos períodos', 'Anulaciones del período', 'Libro diario']);
     // El cuadre se genera solo al entrar (hoy, sin datos: ceros, no vacío)
     // R8: sin botón «Actualizar cuadre» (el cuadre se regenera solo).
     expect(w.text()).not.toContain('Actualizar cuadre');

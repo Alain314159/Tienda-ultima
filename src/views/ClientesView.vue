@@ -105,9 +105,16 @@
               {{ fmt(f.abonos[f.abonos.length - 1].monto) }}
             </div>
           </div>
-          <router-link class="link-btn" :to="{ name: 'fiados' }">Ver fiados</router-link>
+          <!-- Oleada 2: abonar/saldar desde la ficha, sin salir a Fiados. -->
+          <div v-if="saldoPendienteDe(f) > 0" style="display: flex; flex-direction: column; gap: 0.4rem">
+            <button class="link-btn" :aria-label="'Abonar al fiado de ' + f.cliente" @click="fiadoAbono = f">
+              Abonar
+            </button>
+            <button class="link-btn" :aria-label="'Saldar el fiado de ' + f.cliente" @click="saldar(f)">Saldar</button>
+          </div>
         </div>
       </div>
+      <AbonoFiadoModal :fiado="fiadoAbono" @cerrar="fiadoAbono = null" @registrado="trasAbono" />
     </template>
 
     <!-- LISTA DE CLIENTES -->
@@ -214,6 +221,10 @@ import { useClientesStore } from '../stores/useClientesStore';
 import { useFiadosStore, saldoPendienteDe, esFiadoVencido } from '../stores/useFiadosStore';
 import { useConfigStore } from '../stores/useConfigStore';
 import { useCompartir } from '../composables/useCompartir';
+import AbonoFiadoModal from '../components/AbonoFiadoModal.vue';
+import { useUIStore } from '../stores/useUIStore';
+import { useRecibo } from '../composables/useRecibo';
+import { ultimoAbonoDe } from '../stores/useFiadosStore';
 import { teclaActiva } from '../utils/teclado';
 import { plural, contienePlegado, plegarAcentos } from '../utils/texto';
 import { TOAST } from '../constants';
@@ -224,6 +235,8 @@ const clientesStore = useClientesStore();
 const fiadosStore = useFiadosStore();
 const configStore = useConfigStore();
 const { compartirPorWhatsApp } = useCompartir();
+const ui = useUIStore();
+const recibo = useRecibo();
 const route = useRoute();
 const router = useRouter();
 
@@ -302,6 +315,34 @@ function abrirFicha(id: string) {
 
 function volverLista() {
   void router.push({ name: 'clientes' });
+}
+
+// ===== ABONAR / SALDAR DESDE LA FICHA (oleada 2) =====
+const fiadoAbono = ref<Fiado | null>(null);
+
+/** Tras abonar, la ficha se refresca en el sitio (sin salir de ella). */
+async function trasAbono() {
+  await clientesStore.actualizarSaldos();
+  await cargarFichaDesdeRuta();
+}
+
+/** Saldar pide confirmación (es un cobro por el saldo completo). */
+function saldar(f: Fiado) {
+  ui.confirmar({
+    titulo: 'Saldar fiado',
+    msg: `¿Registrar el pago completo de ${f.cliente} (${fmt(saldoPendienteDe(f))})? El fiado quedará pagado y el dinero entrará a caja.`,
+    onOk: async () => {
+      try {
+        const actualizado = await fiadosStore.saldarFiado(f.id);
+        toastMsg('Fiado pagado: ' + f.cliente + ' ya no debe nada');
+        const abono = ultimoAbonoDe(actualizado);
+        if (abono) recibo.ofrecerReciboAbono(actualizado, abono);
+        await trasAbono();
+      } catch (e) {
+        toastMsg(mensajeErrorClaro(e), TOAST.BAD);
+      }
+    },
+  });
 }
 
 async function guardarEdicion() {

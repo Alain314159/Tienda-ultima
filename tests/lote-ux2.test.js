@@ -206,7 +206,7 @@ describe('E19: vacío de búsqueda con botón «Crear producto en Inventario»',
     await flushPromises();
     expect(mockPush).toHaveBeenCalledWith({
       name: 'inventario',
-      query: { crear: '1', nombre: 'fantasma' },
+      query: { crear: '1', nombre: 'fantasma', origen: 'ventas' },
     });
     w.unmount();
   });
@@ -238,7 +238,7 @@ describe('E19: vacío de búsqueda con botón «Crear producto en Inventario»',
     await flushPromises();
     expect(mockPush).toHaveBeenCalledWith({
       name: 'inventario',
-      query: { crear: '1', nombre: 'zzz' },
+      query: { crear: '1', nombre: 'zzz', origen: 'compras' },
     });
     w.unmount();
   });
@@ -374,7 +374,7 @@ describe('P20: estados vacíos con explicación + acción', () => {
     await useCapitalStore().cargarCapital();
     await useGastosStore().cargarGastos();
     const w = await montar(CajaView);
-    expect(w.text()).toContain('Sin socios registrados. Agrega el primero con el formulario de arriba.');
+    expect(w.text()).toContain('Sin socios registrados. Agrega el primero con el formulario de socio.');
     expect(w.text()).toContain('Aún no hay cierres de período.');
     expect(w.text()).toContain('Aún no hay movimientos en caja.');
     w.unmount();

@@ -195,15 +195,16 @@ describe('encabezados para TalkBack (5.6)', () => {
     // 'Por categoria (acumulado)' solo existe si hay gastos: se filtra
     // para que el orden no dependa del estado de la BD.
     const h2s = w.findAll('h2').map((h) => h.text());
+    // Oleada 2: lo diario (merma/gastos/arqueo) va primero, sobre socios.
     expect(h2s.filter((t) => t !== 'Por categoria (acumulado)')).toEqual([
-      'Agregar socio',
-      'Socios',
-      'Movimientos de dinero',
       'Merma, gastos y arqueo',
       'Merma / Ajuste',
       'Últimos ajustes',
       'Registrar gasto',
       'Arqueo de caja',
+      'Agregar socio',
+      'Socios',
+      'Movimientos de dinero',
       'Cerrar el día',
       'Historial de cierres',
       'Historial de movimientos',
@@ -225,6 +226,7 @@ describe('encabezados para TalkBack (5.6)', () => {
     // (#6, lote N1: la tarjeta de anulaciones va entre el cuadre y el libro)
     expect(w.findAll('h2').map((h) => h.text())).toEqual([
       'Cuadre por período',
+      'Comparar dos períodos',
       'Anulaciones del período',
       'Libro diario',
     ]);
@@ -411,10 +413,14 @@ describe('botón atrás cubre Nube y WiFi (5.4)', () => {
     expect(document.body.style.overflow).toBe('');
   });
 
-  it('main.ts cierra cuenta y sync antes de navegar o minimizar', () => {
-    expect(mainTs).toContain('if (ui.cuentaAbierta)');
-    expect(mainTs).toContain('if (ui.syncAbierto)');
-    expect(mainTs.indexOf('ui.cuentaAbierta')).toBeLessThan(mainTs.indexOf("router.push({ name: 'dashboard' })"));
-    expect(mainTs.indexOf('ui.syncAbierto')).toBeLessThan(mainTs.indexOf('CapApp.minimizeApp()'));
+  it('atrás cierra cuenta y sync antes de navegar o minimizar (cadena en el UI store, oleada 2)', () => {
+    // La cadena vive en useUIStore.manejarBotonAtras (con tests de
+    // comportamiento en oleada2-ventas-ux); main.ts solo la invoca.
+    expect(mainTs).toContain('manejarBotonAtras');
+    const uiStore = readFileSync(resolve(RAIZ, 'src', 'stores', 'useUIStore.ts'), 'utf8');
+    expect(uiStore).toContain('if (cuentaAbierta.value)');
+    expect(uiStore).toContain('if (syncAbierto.value)');
+    expect(uiStore.indexOf('cuentaAbierta.value')).toBeLessThan(uiStore.indexOf("return 'dashboard'"));
+    expect(uiStore.indexOf('syncAbierto.value')).toBeLessThan(uiStore.indexOf("return 'minimizar'"));
   });
 });

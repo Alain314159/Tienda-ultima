@@ -1524,11 +1524,12 @@ body > .modal-box {
 }
 
 /* ============================================ SWITCH ============================================ */
+/* Oleada 2: interruptor más cómodo de tocar (52×32, antes 46×26). */
 .switch {
   position: relative;
   display: inline-block;
-  width: 46px;
-  height: 26px;
+  width: 52px;
+  height: 32px;
   flex-shrink: 0;
 }
 .switch input {
@@ -1550,8 +1551,8 @@ body > .modal-box {
 .slider:before {
   content: '';
   position: absolute;
-  width: 20px;
-  height: 20px;
+  width: 26px;
+  height: 26px;
   left: 3px;
   top: 3px;
   background: #fff;
@@ -1616,7 +1617,9 @@ body > .modal-box {
   justify-content: center;
   padding: 0.5rem 0.75rem;
   color: var(--pri-txt);
-  font-size: 0.75rem;
+  /* Oleada 2: 14 px (antes 12) para que las acciones de fiados y
+     similares se lean sin esfuerzo; el alto táctil sigue en 44 px. */
+  font-size: 0.875rem;
   text-decoration: underline;
   cursor: pointer;
   padding: 0.25rem;

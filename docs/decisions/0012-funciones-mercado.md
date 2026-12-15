@@ -2,7 +2,7 @@
 
 > **Lector:** quien mantiene la app o su asistente de IA. ·
 > **Tipo:** explicación · **Versión de la app:** la vigente en `package.json` ·
-> **Última revisión:** 2026-12-09 (cierre de decisiones: solo efectivo desde 2026-12-09, ADR-0014) · **Estado:** aceptada (parcialmente implementada)
+> **Última revisión:** 2026-12-15 (oleada 2: E8 cerrado en docs y UI como compras solo en efectivo; I15 sigue pendiente de decisión concreta) · **Estado:** aceptada (parcialmente implementada)
 >
 > **Nota 2026-12-07:** la parte de devoluciones de este ADR quedó
 > retirada con ADR-0007: Alain ordenó eliminar la sección Devoluciones
@@ -101,10 +101,13 @@ de negocio: **sin perecederos; sí mayorista; solo efectivo**.
   borrador de pedido» que este documento daba por integrada NO
   existe en el código (cero ocurrencias de «reposición» en `src/`):
   Alain ordenó eliminar la sección Reposición el 2026-12-07.
-- **Mayorista: decisión sin código.** ADR-0012 dice «sí mayorista»,
-  pero no hay precios por tipo de cliente en la app («mayorista»
-  tiene cero ocurrencias en `src/` y en el Manual). Pendiente de
-  construir o de re-decidir.
+- **Mayorista: decisión sin código y sin mecánica decidida.**
+  ADR-0012 dice «sí mayorista», pero no hay precios por tipo de
+  cliente en la app («mayorista» tiene cero ocurrencias en `src/` y
+  en el Manual) ni está decidido si el precio mayorista sería por
+  tipo de cliente o por cantidad/umbral, ni cómo se aplicaría al
+  vender. La oleada 2 (2026-12-15) lo revisó y lo dejó pendiente de
+  decisión concreta de Alain en vez de inventar la mecánica.
 - Pendiente de verificar: integración del recibo digital (#4,
   worktree m3) y sincronización del directorio de clientes.
 - Para después (documentado, no implementado): etiquetas PDF con

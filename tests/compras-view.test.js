@@ -196,7 +196,7 @@ describe('ComprasView: registrar compra', () => {
     await cargarTodo();
 
     const w = await montar();
-    await w.find('button[aria-label="Editar"]').trigger('click');
+    await w.find('button[aria-label^="Editar"]').trigger('click');
     await flushPromises();
     // El formulario muestra las unidades base guardadas, no las cajas
     expect(w.find('input[placeholder="Cantidad"]').element.value).toBe('48');
@@ -332,7 +332,7 @@ describe('ComprasView: editar y eliminar', () => {
     await sembrarCompra();
 
     const w = await montar();
-    await w.find('button[aria-label="Editar"]').trigger('click');
+    await w.find('button[aria-label^="Editar"]').trigger('click');
     await flushPromises();
     expect(w.find('input[placeholder="Cantidad"]').element.value).toBe('10');
     expect(w.find('input[placeholder="Costo por unidad"]').element.value).toBe('2');
@@ -358,8 +358,8 @@ describe('ComprasView: editar y eliminar', () => {
     await sembrarCompra(3); // 3 unidades vendidas del lote
 
     const w = await montar();
-    expect(w.find('button[aria-label="Editar"]').exists()).toBe(false);
-    expect(w.find('button[aria-label="Anular"]').exists()).toBe(false);
+    expect(w.find('button[aria-label^="Editar"]').exists()).toBe(false);
+    expect(w.find('button[aria-label^="Anular"]').exists()).toBe(false);
     // El historial sigue mostrando la compra
     expect(w.text()).toContain('Aceite');
     w.unmount();
@@ -370,7 +370,7 @@ describe('ComprasView: editar y eliminar', () => {
     await sembrarCompra();
 
     const w = await montar();
-    await w.find('button[aria-label="Anular"]').trigger('click');
+    await w.find('button[aria-label^="Anular"]').trigger('click');
     await flushPromises();
     // FIX-A (R1 P-NUEVO): anular una compra también pide el motivo antes de la confirmación.
     const ui = useUIStore();
@@ -393,8 +393,8 @@ describe('ComprasView: editar y eliminar', () => {
     expect(useCajaStore().saldoCaja).toBe(1000);
     // La fila anulada se marca visualmente y ya no ofrece anular/editar
     expect(w.find('.item.anulada').exists()).toBe(true);
-    expect(w.find('button[aria-label="Anular"]').exists()).toBe(false);
-    expect(w.find('button[aria-label="Editar"]').exists()).toBe(false);
+    expect(w.find('button[aria-label^="Anular"]').exists()).toBe(false);
+    expect(w.find('button[aria-label^="Editar"]').exists()).toBe(false);
     w.unmount();
   });
 });

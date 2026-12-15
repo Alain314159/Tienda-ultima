@@ -2,7 +2,7 @@
 
 > **Lector:** quien mantiene la app o su asistente de IA ·
 > **Tipo:** explicación · **Versión de la app:** la vigente en `package.json` ·
-> **Última revisión:** 2026-12-15 (oleada 1 P1 datos/sync/seguridad HECHA, ver sección siguiente; antes: arreglos de contabilidad y resúmenes de la prueba en dos pestañas: falsos positivos de «Ventas en conflicto», fechas desplazadas un día, Libro Diario que no seguía el período, dos definiciones de ganancia en Inicio, recuento con anuladas y truncado de la línea de lote; comparación de dos períodos lado a lado anotada como pendiente) · **Estado:** vigente (roadmap de facto)
+> **Última revisión:** 2026-12-15 (oleada 2 Ventas/UX/a11y HECHA y oleada 1 P1 datos/sync/seguridad HECHA, ver secciones siguientes; antes: arreglos de contabilidad y resúmenes de la prueba en dos pestañas: falsos positivos de «Ventas en conflicto», fechas desplazadas un día, Libro Diario que no seguía el período, dos definiciones de ganancia en Inicio, recuento con anuladas y truncado de la línea de lote; comparación de dos períodos lado a lado anotada como pendiente) · **Estado:** vigente (roadmap de facto)
 
 Análisis del código en el commit `763d65e` (2026-11-27), revisando arquitectura,
 rendimiento, UX, seguridad y tests contra el código real. No es una lista de
@@ -112,6 +112,68 @@ ajustes en wifi-senal, validación-servidor y empleados-esquema):
 Pendiente honesto de esta oleada: la prueba en vivo en dos teléfonos
 reales (sala WiFi nueva por código, clientes y conflictos en pantalla)
 sigue sin hacerse desde la VM; queda en la checklist de `PRUEBAS.md`.
+
+## Oleada 2 — Ventas/UX/a11y y decisiones cerradas (2026-12-15): HECHO
+
+Auditoría del 2026-12-15 (ventas/UX); los puntos 9-11 quedaron hechos
+y con tests (`tests/oleada2-ventas-ux.test.js`, 17 tests, más ajustes
+en accesibilidad, navegación y socios):
+
+1. **Punto 9 — botón atrás de Android cubre los diálogos locales.** El
+   formulario de producto y la hoja Editar/Archivar (Inventario), el
+   modal de abono (Fiados y ficha de cliente, ahora componente
+   compartido `AbonoFiadoModal.vue`) y el escáner (Ventas) se
+   registran en el UI store mientras están abiertos
+   (`useDialogoLocal`); atrás cierra el de encima antes de navegar y,
+   si hay algo tecleado, pide confirmación antes de descartarlo (como
+   el cobro). La cadena de atrás vive en
+   `useUIStore.manejarBotonAtras` (con tests; `main.ts` solo navega o
+   minimiza) y desde la ficha de un cliente (`/clientes/:id`) atrás
+   vuelve a la lista de clientes.
+2. **Punto 10 — lo diario primero y fricción fuera.**
+    - Caja: la tarjeta Merma/gastos/arqueo (con sus formularios) va
+      sobre socios/reparto, y el formulario de socio arranca
+      colapsado si ya hay socios (desplegable con un toque; sin
+      socios se muestra para crear el primero; al editar se abre).
+    - Resúmenes: el Libro Diario arranca en el período del cuadre y
+      lo sigue mientras no se toquen sus fechas; tocarlas lo
+      desengancha (filtro independiente) y el texto de la tarjeta
+      dice en qué estado está, con botón «Usar el período del
+      cuadre» para re-engancharlo. Manual y tests dicen lo mismo.
+      Nueva tarjeta **Comparar dos períodos**: A y B con atajo
+      (Hoy/7 días/Mes/Mes anterior/Año) o fechas a mano, lado a lado
+      ventas, nº de ventas, costo, ganancia bruta, gastos, mermas y
+      ganancia neta con diferencia y %, usando la misma cabecera de
+      cálculo que el cuadre (`totalesRango` en `useCuadre.ts`).
+    - Abonar/Saldar desde la ficha del cliente sin salir de ella.
+    - Acciones de fiados (y `link-btn` en general) a 14 px, alto
+      táctil de 44 px intacto.
+    - Al crear un producto se ofrece «Registrar compra de este
+      producto» (Compras con el producto seleccionado); si se venía
+      de Ventas, también «Volver a la venta» con el carrito como
+      estaba, y al guardar esa compra se vuelve a Ventas con el
+      producto en el carrito. El producto sigue naciendo SIN stock.
+    - Etiquetas TalkBack con nombre en Editar/Eliminar/Quitar/
+      Anular/Abonar/Saldar (socios, gastos, compras, carrito, hoja de
+      producto, fiados y ficha). Interruptor de 46×26 a 52×32 px.
+    - Manual al día (título sin versión vieja, arqueo de un toque,
+      orden de Caja, comparar períodos, ficha de cliente).
+3. **Punto 11 — decisiones.** E8 CERRADO como «compras solo en efectivo»,
+    coherente con ventas y gastos (ADR-0012 ya lo resolvía así; la
+    tabla de disposición decía ABIERTO y la UI no lo decía: ahora
+    Compras lo dice y los docs coinciden). No se abre
+    transferencia/crédito en compras.
+    - **I15 mayorista/minorista: NO implementado, pendiente de
+      decisión concreta de Alain.** ADR-0012 solo registra el hecho
+      de negocio «sí mayorista»: no dice si el precio mayorista es
+      por tipo de cliente o por cantidad/umbral, ni qué campo llevaría
+      el producto, ni cómo se elige al vender. Inventarlo sería
+      decidir por él; queda documentado abajo.
+    - **Sin decisión, NO implementados** (no inventar decisión de
+      negocio): I2 flujo de caja, I5 conteo físico, I10 ventas en
+      espera, I11 fotos, I12 variantes, I13 fidelidad, I14
+      vencimiento de lotes, I18 pagos divididos y N10-N15. Siguen en
+      la tabla de disposición como pendientes de decisión de Alain.
 
 ## Estado de implementación
 
@@ -344,15 +406,10 @@ hace commit y push al final tras verificar).
   cobranza por WhatsApp, N3 venta por peso, N5 límite de crédito, N6
   motivo de anulación obligatorio + reporte, N7 favoritos y más
   vendidos, N8 recibo de abono y N9 conteo de billetes en el arqueo.
-- **Comparación de dos períodos lado a lado (pendiente, 2026-12-09):**
-  la prueba en dos pestañas pidió ver dos períodos a la vez en
-  Resúmenes; hoy solo se compara el período actual contra el anterior
-  en Inicio (`compararPeriodos`, `src/services/comparacion.ts`) y el
-  cuadre de Resúmenes es de UN solo período (`useCuadre.ts` guarda un
-  solo `rep`). Hacerlo exige un segundo cuadre en paralelo (doble
-  `rep.resultado` y doble cómputo) y es mejora aparte, no arreglo: no
-  se declara hecho. El Libro Diario ya sigue el período elegido
-  (hallazgo 6, mismo día).
+- **Comparación de dos períodos lado a lado: HECHO en la oleada 2
+  (2026-12-15)**, tarjeta en Resúmenes con dos rangos elegibles
+  (ver sección Oleada 2). Antes solo se comparaba el período actual
+  contra el anterior en Inicio (`compararPeriodos`).
   N1 (devoluciones) NO se integró: se eliminó la sección por orden
   de Alain el 2026-12-07 (ADR-0007 retirada) y devolver es anular
   con motivo «Devolución del cliente». N4 (sugerencia de reposición)
@@ -374,7 +431,7 @@ docs han decidido sobre ese ítem.
 
 | Ítem | Función | Disposición |
 | --- | --- | --- |
-| I1 | Directorio de clientes | HECHO (solo fiados; local-only, sin sincronizar) |
+| I1 | Directorio de clientes | HECHO (solo fiados; sincroniza desde la oleada 1, 2026-12-15) |
 | I2 | Informe de flujo de caja | PENDIENTE, sin decisión registrada |
 | I3 | Código de barras al vender | HECHO (desactivado por defecto; `@zxing/browser`) |
 | I4 | Recibo digital por venta | HECHO salvo verificación (worktree m3; `ReciboModal.vue` existe) |
@@ -388,7 +445,7 @@ docs han decidido sobre ese ítem.
 | I12 | Variantes (talla, color) | PENDIENTE, sin decisión registrada |
 | I13 | Fidelidad (puntos) | PENDIENTE, sin decisión registrada |
 | I14 | Vencimiento en los lotes | PENDIENTE, sin decisión registrada (`fechaVencimiento` solo existe en fiados, no en lotes) |
-| I15 | Precios mayorista / minorista | DECISIÓN REGISTRADA, NO IMPLEMENTADO (ADR-0012 dice «sí mayorista», pero «mayorista» tiene cero ocurrencias en `src/` y en el Manual) |
+| I15 | Precios mayorista / minorista | PENDIENTE DE DECISIÓN CONCRETA de Alain (ADR-0012 solo dice «sí mayorista», sin umbral ni tipo de cliente ni cómo se aplica al vender; oleada 2 lo dejó documentado sin inventar la mecánica) |
 | I16 | Comparar período | HECHO |
 | I17 | Informe de valoración de inventario | PARCIAL (el valor total se ve en Inventario; no hay informe de valoración dedicado) |
 | I18 | Pagos divididos | PENDIENTE, sin decisión registrada |
@@ -425,7 +482,7 @@ pasada de código, no de docs.
 | E5 Cuadre por producto pierde ventas sin `lotesUsados` | CERRADO (lote C2) |
 | E6 Cuadre muestra stock actual como si fuera del período | CERRADO (lote C2) |
 | E7 Gasto por transferencia/tarjeta contabilizado mal | CERRADO (lote FIX-A, `ad384f4`: `cuentaHaberGasto()` usa `metodoPago`; la UI deshabilita «Sale de caja» si no es efectivo) |
-| E8 Compras sin método de pago | **ABIERTO — pendiente de decisión de Alain** (cero ocurrencias de `metodoPago` en `ComprasView.vue` y `useComprasStore.ts`; toda compra sigue restando de caja. No se cierra como hecho: es decisión de negocio, no un olvido de docs) |
+| E8 Compras sin método de pago | CERRADO en la oleada 2 (2026-12-15) como «compras solo en efectivo», coherente con ventas/gastos y con ADR-0012: toda compra resta de caja y la UI de Compras lo dice; no hay transferencia ni crédito en compras |
 | E9 Socio con aporte no regenera el libro | CERRADO (Hito 2: el Libro Diario regenera al entrar) |
 | E10 Diferencia de arqueo fuera de la ganancia del período | CERRADO (`useCierresStore.ts`: la ganancia del período incluye sobrantes y ajustes de arqueo, lote C1/E10) |
 | E11 Compra acepta costo 0 | CERRADO (Hito 1b: costo obligatorio > 0) |

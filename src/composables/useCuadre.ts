@@ -225,28 +225,21 @@ export function useCuadre() {
     cuadreExpandido.value[id] = !cuadreExpandido.value[id];
   }
 
-  // ===== GENERACIÓN DEL CUADRE =====
-  function generarReporte() {
-    if (!rep.fechaInicio || !rep.fechaFin) return toastMsg('Selecciona fechas', TOAST.BAD);
-    // isoInicio/isoFin (período actual, períodos de cierre) son momentos EXACTOS
-    // (contrato del ciclo 9). Las fechas del input se parsean como días LOCALES:
-    // new Date('YYYY-MM-DD') es medianoche UTC y en Cuba desplazaba el rango
-    // 4-5 horas (el último día quedaba entero fuera del cuadre).
-    const i = rep.isoInicio ? new Date(rep.isoInicio) : diaLocal(rep.fechaInicio);
-    const f = rep.isoFin ? new Date(rep.isoFin) : diaLocal(rep.fechaFin, true);
-    if (i > f) return toastMsg('Fecha inicio > fin', TOAST.BAD);
-
-    // Límites pre-parseados una sola vez: antes cada filtro parseaba la
-    // fecha de cada registro (2 veces por filtro) y el inicio/fin por
-    // registro. El rango es arbitrario (no el período actual), así que no
-    // puede reutilizar los totales de período de los stores.
+  /**
+   * Cabecera del cuadre para un rango (ingresos, costo, ganancia,
+   * gastos, mermas): LA MISMA fórmula que usa generarReporte, para
+   * que la comparación de dos períodos (oleada 2) no tenga una
+   * segunda definición de ganancia que se desincronice.
+   * `esActual` solo vale para el período actual del cuadre (ventas
+   * tardías); los rangos de la comparación van por fecha, sin eso.
+   */
+  function cabeceraEnRango(i: Date, f: Date, esActual = false) {
     const enRango = crearEnPeriodo(i, f);
 
     // Lote A8: en el período ACTUAL, las ventas tardías (llegaron cuando
     // su período ya estaba cerrado) cuentan aquí: su dinero aún no se
     // contó en ningún período. En cualquier otro rango (hoy, mes, cierre
     // viejo, turno) solo cuenta lo que cae dentro del rango.
-    const esActual = rep.periodoActivo === 'actual';
     const iniPeriodo = configStore.cfg.periodoInicio;
     const vp = ventasStore.ventas.filter(
       (v) => !v.anulada && (enRango(v.fecha) || (esActual && esVentaTardiaSinContar(v, iniPeriodo)))
@@ -287,6 +280,53 @@ export function useCuadre() {
         .reduce((s, x) => s + (x.tipo === 'ingreso' ? n(x.monto) : -n(x.monto)), 0)
     );
     const neta = m(bruta - mermas - gastosTotal + totSobrantes + totAjustesArqueo);
+
+    return { vp, cp, gp, ing, cogs, bruta, mermas, gastosTotal, totSobrantes, totAjustesArqueo, neta };
+  }
+
+  /**
+   * Totales de un rango de días locales (YYYY-MM-DD) para comparar
+   * dos períodos lado a lado. null si faltan fechas o inicio > fin.
+   */
+  function totalesRango(fechaInicio: string, fechaFin: string) {
+    if (!fechaInicio || !fechaFin) return null;
+    const i = diaLocal(fechaInicio);
+    const f = diaLocal(fechaFin, true);
+    if (i > f) return null;
+    const c = cabeceraEnRango(i, f);
+    return {
+      ventas: c.ing,
+      numVentas: c.vp.length,
+      costo: c.cogs,
+      bruta: c.bruta,
+      gastos: c.gastosTotal,
+      mermas: c.mermas,
+      sobrantes: c.totSobrantes,
+      ajustesArqueo: c.totAjustesArqueo,
+      ganancia: c.neta,
+    };
+  }
+
+  // ===== GENERACIÓN DEL CUADRE =====
+  function generarReporte() {
+    if (!rep.fechaInicio || !rep.fechaFin) return toastMsg('Selecciona fechas', TOAST.BAD);
+    // isoInicio/isoFin (período actual, períodos de cierre) son momentos EXACTOS
+    // (contrato del ciclo 9). Las fechas del input se parsean como días LOCALES:
+    // new Date('YYYY-MM-DD') es medianoche UTC y en Cuba desplazaba el rango
+    // 4-5 horas (el último día quedaba entero fuera del cuadre).
+    const i = rep.isoInicio ? new Date(rep.isoInicio) : diaLocal(rep.fechaInicio);
+    const f = rep.isoFin ? new Date(rep.isoFin) : diaLocal(rep.fechaFin, true);
+    if (i > f) return toastMsg('Fecha inicio > fin', TOAST.BAD);
+
+    // Límites pre-parseados una sola vez: antes cada filtro parseaba la
+    // fecha de cada registro (2 veces por filtro) y el inicio/fin por
+    // registro. El rango es arbitrario (no el período actual), así que no
+    // puede reutilizar los totales de período de los stores.
+    const { vp, cp, ing, cogs, bruta, mermas, gastosTotal, totSobrantes, totAjustesArqueo, neta } = cabeceraEnRango(
+      i,
+      f,
+      rep.periodoActivo === 'actual'
+    );
 
     // Agrupar ventas por (producto, costo, precio)
     const ventasPorClave: Record<
@@ -670,6 +710,7 @@ export function useCuadre() {
     toggleCuadreProducto,
     generarReporte,
     regenerarCuadre,
+    totalesRango,
     generarPDFCuadre,
   };
 }

@@ -289,7 +289,7 @@ describe('GastoForm (en Caja): editar gasto', () => {
     await useCajaStore().cargarMovCaja();
 
     const w = await montar();
-    await w.find('button[aria-label="Editar"]').trigger('click');
+    await w.find('button[aria-label^="Editar"]').trigger('click');
     await flushPromises();
 
     // Prefill del formulario
@@ -328,7 +328,7 @@ describe('GastoForm (en Caja): editar gasto', () => {
     await useCajaStore().cargarMovCaja();
 
     const w = await montar();
-    await w.find('button[aria-label="Editar"]').trigger('click');
+    await w.find('button[aria-label^="Editar"]').trigger('click');
     await flushPromises();
     await llenarForm(w, { saleDeCaja: false });
     await clickGuardar(w, () => useCajaStore().movCaja.length === 0);
@@ -357,7 +357,7 @@ describe('GastoForm (en Caja): editar gasto', () => {
     await useGastosStore().cargarGastos();
 
     const w = await montar();
-    await w.find('button[aria-label="Editar"]').trigger('click');
+    await w.find('button[aria-label^="Editar"]').trigger('click');
     await flushPromises();
     await llenarForm(w, { saleDeCaja: true });
     await clickGuardar(w, () => useCajaStore().movCaja.length === 1);
@@ -386,7 +386,7 @@ describe('GastoForm (en Caja): editar gasto', () => {
     });
     await useGastosStore().cargarGastos();
     const w = await montar();
-    await w.find('button[aria-label="Editar"]').trigger('click');
+    await w.find('button[aria-label^="Editar"]').trigger('click');
     await flushPromises();
     await formGasto(w).find('button.btn.ghost').trigger('click');
     await flushPromises();
@@ -417,7 +417,7 @@ describe('GastoForm (en Caja): eliminar gasto', () => {
     await useCajaStore().cargarMovCaja();
 
     const w = await montar();
-    await w.find('button[aria-label="Eliminar"]').trigger('click');
+    await w.find('button[aria-label^="Eliminar"]').trigger('click');
     await flushPromises();
     useUIStore().okConfirm(); // ejecuta el onOk real
     await esperar(() => useGastosStore().gastos.length === 0);

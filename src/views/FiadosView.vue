@@ -94,18 +94,27 @@
             <div v-if="f.abonos.length" class="det">
               Último abono: {{ fmtFH(f.abonos[f.abonos.length - 1].fecha) }} ·
               {{ fmt(f.abonos[f.abonos.length - 1].monto) }}
-              <button class="link-btn" @click="verReciboUltimoAbono(f)">Recibo</button>
+              <button
+                class="link-btn"
+                :aria-label="'Ver recibo del último abono de ' + f.cliente"
+                @click="verReciboUltimoAbono(f)"
+              >
+                Recibo
+              </button>
             </div>
           </div>
           <div style="display: flex; flex-direction: column; gap: 0.4rem">
-            <button class="link-btn" @click="abrirAbono(f)">Abonar</button>
-            <button class="link-btn" @click="saldar(f)">Saldar</button>
+            <button class="link-btn" :aria-label="'Abonar al fiado de ' + f.cliente" @click="abrirAbono(f)">
+              Abonar
+            </button>
+            <button class="link-btn" :aria-label="'Saldar el fiado de ' + f.cliente" @click="saldar(f)">Saldar</button>
             <!-- Lote A6: el recordatorio por WhatsApp es del jefe: en la
                variante empleado no se ofrece. -->
             <button
               v-if="!esVarianteEmpleado"
               class="link-btn"
               :disabled="!telefonoDe(f)"
+              :aria-label="'Recordar por WhatsApp a ' + f.cliente"
               :title="telefonoDe(f) ? 'Recordar por WhatsApp' : 'Añade el teléfono en la ficha del cliente'"
               @click="recordarPorWhatsApp(f)"
             >
@@ -146,18 +155,27 @@
             <div v-if="f.abonos.length" class="det">
               Último abono: {{ fmtFH(f.abonos[f.abonos.length - 1].fecha) }} ·
               {{ fmt(f.abonos[f.abonos.length - 1].monto) }}
-              <button class="link-btn" @click="verReciboUltimoAbono(f)">Recibo</button>
+              <button
+                class="link-btn"
+                :aria-label="'Ver recibo del último abono de ' + f.cliente"
+                @click="verReciboUltimoAbono(f)"
+              >
+                Recibo
+              </button>
             </div>
           </div>
           <div style="display: flex; flex-direction: column; gap: 0.4rem">
-            <button class="link-btn" @click="abrirAbono(f)">Abonar</button>
-            <button class="link-btn" @click="saldar(f)">Saldar</button>
+            <button class="link-btn" :aria-label="'Abonar al fiado de ' + f.cliente" @click="abrirAbono(f)">
+              Abonar
+            </button>
+            <button class="link-btn" :aria-label="'Saldar el fiado de ' + f.cliente" @click="saldar(f)">Saldar</button>
             <!-- Lote A6: el recordatorio por WhatsApp es del jefe: en la
                variante empleado no se ofrece. -->
             <button
               v-if="!esVarianteEmpleado"
               class="link-btn"
               :disabled="!telefonoDe(f)"
+              :aria-label="'Recordar por WhatsApp a ' + f.cliente"
               :title="telefonoDe(f) ? 'Recordar por WhatsApp' : 'Añade el teléfono en la ficha del cliente'"
               @click="recordarPorWhatsApp(f)"
             >
@@ -193,7 +211,13 @@
             <div v-if="f.abonos.length" class="det">
               {{ f.abonos.length }} {{ plural(f.abonos.length, 'abono') }} · Último
               {{ fmtFH(f.abonos[f.abonos.length - 1].fecha) }}
-              <button class="link-btn" @click="verReciboUltimoAbono(f)">Recibo</button>
+              <button
+                class="link-btn"
+                :aria-label="'Ver recibo del último abono de ' + f.cliente"
+                @click="verReciboUltimoAbono(f)"
+              >
+                Recibo
+              </button>
             </div>
           </div>
           <span class="badge ok">PAGADO</span>
@@ -205,71 +229,13 @@
         </div>
       </div>
 
-      <!-- ==================== ABONO MODAL ==================== -->
-      <!-- R3 P1: diálogo reka-ui (trampa de foco, Escape y retorno de
-           foco): antes era un div casero con role manual. -->
-      <DialogRoot :open="abonoModal.abierto" @update:open="onOpenChangeAbono">
-        <DialogPortal>
-          <DialogOverlay class="modal no-print" />
-          <DialogContent class="modal-box">
-            <DialogTitle as="div" class="modal-title"><icon name="dollar" :size="20"></icon> Abonar fiado</DialogTitle>
-            <DialogDescription as="p" class="texto-09" style="color: var(--mut)">
-              {{ abonoModal.fiados?.cliente }} — debe
-              <b style="color: var(--pri-txt)">{{
-                abonoModal.fiados ? fmt(saldoPendienteDe(abonoModal.fiados)) : ''
-              }}</b>
-              de {{ abonoModal.fiados ? fmt(abonoModal.fiados.total) : '' }}
-            </DialogDescription>
-            <div style="margin-bottom: 0.5rem">
-              <label
-                for="abono-monto"
-                style="font-size: 0.75rem; color: var(--mut); font-weight: 700; display: block; margin-bottom: 0.25rem"
-                >Monto del abono</label
-              >
-              <input
-                id="abono-monto"
-                v-model="abonoModal.monto"
-                type="text"
-                inputmode="decimal"
-                placeholder="Monto (≤ saldo pendiente)"
-                autocomplete="off"
-                style="width: 100%"
-              />
-            </div>
-            <div style="margin-bottom: 0.5rem">
-              <label
-                for="abono-nota"
-                style="font-size: 0.75rem; color: var(--mut); font-weight: 700; display: block; margin-bottom: 0.25rem"
-                >Nota (opcional)</label
-              >
-              <input
-                id="abono-nota"
-                v-model="abonoModal.nota"
-                type="text"
-                maxlength="120"
-                placeholder="Nota (opcional)"
-                autocorrect="on"
-                autocapitalize="sentences"
-                style="width: 100%"
-              />
-            </div>
-            <p class="texto-08" style="color: var(--mut)">
-              El abono entra a caja como ingreso. Si abonas el saldo completo, el fiado queda pagado.
-            </p>
-            <button class="btn ok" @click="confirmarAbono" :disabled="guardandoAbono">
-              {{ guardandoAbono ? 'Guardando…' : 'Registrar abono' }}
-            </button>
-            <button class="btn ghost" style="margin-bottom: 0" @click="cerrarAbono">Cancelar</button>
-          </DialogContent>
-        </DialogPortal>
-      </DialogRoot>
+      <AbonoFiadoModal :fiado="fiadoAbono" @cerrar="fiadoAbono = null" />
     </template>
   </section>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue';
-import { n } from '../utils/numero';
 import { fmt, fmtFH } from '../utils/formato';
 import { generarTextoRecordatorioFiado } from '../utils/whatsapp';
 import type { Fiado } from '../types';
@@ -286,7 +252,7 @@ import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
 import { mensajeErrorClaro } from '../utils/errorClaro';
 import { plural } from '../utils/texto';
-import { DialogRoot, DialogPortal, DialogOverlay, DialogContent, DialogTitle, DialogDescription } from 'reka-ui';
+import AbonoFiadoModal from '../components/AbonoFiadoModal.vue';
 
 const ui = useUIStore();
 const fiadosStore = useFiadosStore();
@@ -360,53 +326,12 @@ function fmtFechaCorta(fecha?: string | null): string {
 }
 
 // ===== ABONO =====
-const abonoModal = ref<{ abierto: boolean; fiados: Fiado | null; monto: string; nota: string }>({
-  abierto: false,
-  fiados: null,
-  monto: '',
-  nota: '',
-});
-const guardandoAbono = ref(false);
+// El modal vive en AbonoFiadoModal (compartido con la ficha de
+// cliente, oleada 2): aquí solo se guarda qué fiado se está abonando.
+const fiadoAbono = ref<Fiado | null>(null);
 
 function abrirAbono(f: Fiado) {
-  abonoModal.value = { abierto: true, fiados: f, monto: '', nota: '' };
-}
-
-function cerrarAbono() {
-  abonoModal.value = { abierto: false, fiados: null, monto: '', nota: '' };
-}
-
-/** R3 P1: reka-ui cierra con Escape/click fuera -> mismo camino que Cancelar. */
-function onOpenChangeAbono(open: boolean) {
-  if (!open) cerrarAbono();
-}
-
-async function confirmarAbono() {
-  const f = abonoModal.value.fiados;
-  if (!f) return;
-  const monto = n(abonoModal.value.monto);
-  if (!isFinite(monto) || monto <= 0) {
-    toastMsg('Escribe un monto mayor que 0', TOAST.BAD);
-    return;
-  }
-  guardandoAbono.value = true;
-  try {
-    const actualizado = await fiadosStore.registrarAbono(f.id, monto, abonoModal.value.nota);
-    cerrarAbono();
-    toastMsg(
-      actualizado.estado === 'pagado'
-        ? 'Fiado pagado: ' + f.cliente + ' ya no debe nada'
-        : 'Abono registrado: ' + fmt(monto) + ' — quedan ' + fmt(saldoPendienteDe(actualizado))
-    );
-    // Recibo de abono (#8): con el ajuste de recibo activado se ofrece
-    // el comprobante del abono recién registrado.
-    const abono = ultimoAbonoDe(actualizado);
-    if (abono) recibo.ofrecerReciboAbono(actualizado, abono);
-  } catch (e) {
-    toastMsg(mensajeErrorClaro(e), TOAST.BAD);
-  } finally {
-    guardandoAbono.value = false;
-  }
+  fiadoAbono.value = f;
 }
 
 /** Saldar pide confirmación (es un cobro por el saldo completo). */

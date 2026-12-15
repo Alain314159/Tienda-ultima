@@ -95,94 +95,15 @@ if (esNativo()) {
   SplashScreen.hide().catch(() => {});
 
   CapApp.addListener('backButton', () => {
-    const ui = useUIStore();
-    // Prioridad: cobro > recibo > ajustes > mas > retiro > aporte > confirm > prompt >
-    // share > busqueda > backup > status > umbrales > cuenta > sync > navegar a inicio
-    if (ui.cobroAbierto) {
-      // P1-C: con algo tecleado (recibido/billetes) pide confirmación
-      // antes de descartar; sin nada, cierra directo como antes.
-      ui.cerrarCobro();
-      return;
-    }
-    if (ui.reciboAbierto) {
-      ui.reciboAbierto = false;
-      return;
-    }
-    if (ui.ajustesAbierto) {
-      // Dentro de Ajustes, atrás primero cierra el desplegable
-      // «Cuándo avisarme» y luego vuelve al menú de secciones; solo
-      // con el menú a la vista cierra Ajustes.
-      if (ui.umbralesAbierto) {
-        ui.umbralesAbierto = false;
-        return;
-      }
-      if (ui.ajustesSeccion) {
-        ui.ajustesSeccion = null;
-        return;
-      }
-      ui.ajustesAbierto = false;
-      return;
-    }
-    if (ui.masAbierto) {
-      ui.masAbierto = false;
-      return;
-    }
-    if (ui.retiroAbierto) {
-      ui.retiroAbierto = false;
-      return;
-    }
-    if (ui.aporteAbierto) {
-      ui.aporteAbierto = false;
-      return;
-    }
-    if (ui.confirm.activo) {
-      ui.confirm.activo = false;
-      return;
-    }
-    if (ui.prompt.activo) {
-      ui.prompt.activo = false;
-      return;
-    }
-    if (ui.shareSheetAbierto) {
-      ui.shareSheetAbierto = false;
-      return;
-    }
-    if (ui.busquedaGlobalAbierta) {
-      ui.busquedaGlobalAbierta = false;
-      return;
-    }
-    if (ui.backupPanelAbierto) {
-      ui.backupPanelAbierto = false;
-      return;
-    }
-    if (ui.statusPanelAbierto) {
-      ui.statusPanelAbierto = false;
-      return;
-    }
-    // P1-C: «Cuándo avisarme» estaba en hayModalAbierto (bloquea el
-    // scroll) pero no en esta cadena: atrás saltaba al dashboard o
-    // minimizaba con el panel abierto.
-    if (ui.umbralesAbierto) {
-      ui.umbralesAbierto = false;
-      return;
-    }
-    // 5.4: «Nube y cuenta» y «Compartir por WiFi» también se cierran con
-    // atrás (antes saltaban al dashboard o minimizaban la app). Viven en
-    // el store desde esta oleada para que este listener pueda verlos.
-    if (ui.cuentaAbierta) {
-      ui.cuentaAbierta = false;
-      return;
-    }
-    if (ui.syncAbierto) {
-      ui.syncAbierto = false;
-      return;
-    }
-    const ruta = router.currentRoute.value.name;
-    if (ruta && ruta !== 'dashboard') {
-      router.push({ name: 'dashboard' });
-      return;
-    }
-    CapApp.minimizeApp();
+    // La cadena de prioridad vive en el UI store (manejarBotonAtras,
+    // con tests): aquí solo se navega o minimiza según el resultado.
+    // Incluye los diálogos locales de vista (formulario de producto,
+    // hoja Editar/Archivar, modal de abono, escáner) y la ficha de
+    // cliente, que vuelve a la lista de clientes.
+    const destino = useUIStore().manejarBotonAtras(router.currentRoute.value.name as string | undefined);
+    if (destino === 'clientes') router.push({ name: 'clientes' });
+    else if (destino === 'dashboard') router.push({ name: 'dashboard' });
+    else if (destino === 'minimizar') CapApp.minimizeApp();
   });
 }
 
