@@ -65,12 +65,12 @@ Límites que hay que conocer:
 
 ## Qué datos salen del teléfono
 
-| Destino                  | Qué sale                                                                  | Cuándo                                      |
-| ------------------------ | ------------------------------------------------------------------------- | ------------------------------------------- |
+| Destino                  | Qué sale                                                                                                                            | Cuándo                                      |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
 | **Nube (Supabase)**      | Las tablas que viajan ahora: 18 con las cuentas desactivadas (las 4 de equipo no salen; ver [SINCRONIZACION.md](SINCRONIZACION.md)) | Solo si entras con tu cuenta y sincronizas  |
-| **Otro teléfono (WiFi)** | Las mismas tablas que viajan ahora                                        | Solo cuando tú inicias «Compartir por WiFi» |
-| **Archivo de respaldo**  | Todos los datos (formato v17)                                             | Solo cuando tú exportas                     |
-| **Google**               | Tu correo electrónico, solo para confirmar quién eres                     | Solo al entrar con Google                   |
+| **Otro teléfono (WiFi)** | Las mismas tablas que viajan ahora                                                                                                  | Solo cuando tú inicias «Compartir por WiFi» |
+| **Archivo de respaldo**  | Todos los datos (formato v17)                                                                                                       | Solo cuando tú exportas                     |
+| **Google**               | Tu correo electrónico, solo para confirmar quién eres                                                                               | Solo al entrar con Google                   |
 
 Lo que **nunca** sale del teléfono:
 
