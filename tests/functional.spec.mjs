@@ -164,6 +164,10 @@ const leerDB = (page, store, fn) => page.evaluate(async ({ store: nombreStore, f
     await page.fill('input[placeholder="Precio de venta"]', '8');
     await page.fill('input[placeholder="Stock mín."]', '3');
     await clickVisible(page, '.modal-box button:has-text("Guardar")');
+    // Oleada 2: tras crear, la app abre el diálogo «Producto guardado»
+    // (ofrece registrar su compra; nace sin stock). Se cierra como un
+    // usuario con «Seguir en Inventario» antes de seguir navegando.
+    await clickVisible(page, '.modal-box button:has-text("Seguir en Inventario")');
     await esperar(1500);
 
     const numProd = await leerDB(page, 'productos', arr => arr.length);

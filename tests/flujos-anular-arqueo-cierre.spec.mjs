@@ -140,6 +140,9 @@ const irACaja = async (page) => {
     await page.fill('input[placeholder="Precio de venta"]', '8');
     await page.fill('input[placeholder="Stock mín."]', '3');
     await clickVisible(page, '.modal-box button:has-text("Guardar")');
+    // Oleada 2: diálogo «Producto guardado» tras crear; se cierra con
+    // «Seguir en Inventario» como un usuario antes de navegar.
+    await clickVisible(page, '.modal-box button:has-text("Seguir en Inventario")');
     await esperar(1500);
     check('Producto creado en DB', (await leerDB(page, 'productos', (arr) => arr.length)) === 1);
 
@@ -300,6 +303,9 @@ const irACaja = async (page) => {
     await page.fill('input[placeholder="Nombre del producto"]', 'Basura Test');
     await page.fill('input[placeholder="Precio de venta"]', '1');
     await clickVisible(page, '.modal-box button:has-text("Guardar")');
+    // Oleada 2: diálogo «Producto guardado» tras crear; se cierra con
+    // «Seguir en Inventario» como un usuario antes de navegar.
+    await clickVisible(page, '.modal-box button:has-text("Seguir en Inventario")');
     await esperar(1500);
     check('Producto basura creado (2 productos)', (await leerDB(page, 'productos', (arr) => arr.length)) === 2);
 

@@ -146,6 +146,9 @@ try {
   await jefe.fill('input[placeholder="Nombre del producto"]', 'Café');
   await jefe.fill('input[placeholder="Precio de venta"]', '100');
   await clickVisible(jefe, 'button:has-text("Guardar")');
+  // Oleada 2: diálogo «Producto guardado» tras crear; se cierra con
+  // «Seguir en Inventario» como un usuario antes de navegar.
+  await clickVisible(jefe, '.modal-box button:has-text("Seguir en Inventario")');
   await esperar(1500);
   ok('jefe: producto Café creado', (await leerTabla(jefe, 'productos')).length === 1);
 

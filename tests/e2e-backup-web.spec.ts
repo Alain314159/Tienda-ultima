@@ -72,6 +72,9 @@ async function crearProducto(page: Page, nombre: string, precio: string) {
   await page.fill('input[placeholder="Nombre del producto"]', nombre);
   await page.fill('input[placeholder="Precio de venta"]', precio);
   await page.locator('.modal-box button:has-text("Guardar")').filter({ visible: true }).first().click();
+  // Oleada 2: diálogo «Producto guardado» tras crear; se cierra con
+  // «Seguir en Inventario» como un usuario antes de navegar.
+  await page.locator('.modal-box button:has-text("Seguir en Inventario")').filter({ visible: true }).first().click();
   // La app normaliza el nombre al guardar (primera en mayúscula, resto
   // en minúscula: «Cafe E2E» queda «Cafe e2e»).
   const esperado = nombre.charAt(0).toUpperCase() + nombre.slice(1).toLowerCase();

@@ -73,6 +73,9 @@ async function crearProducto(page: Page, nombre = 'Papa Test', precio = '8', esp
   await page.fill('input[placeholder="Precio de venta"]', precio);
   await page.fill('input[placeholder="Stock mín."]', '3');
   await page.locator('section:visible button:has-text("Guardar")').first().click();
+  // Oleada 2: diálogo «Producto guardado» tras crear; se cierra con
+  // «Seguir en Inventario» como un usuario antes de navegar.
+  await page.locator('.modal-box button:has-text("Seguir en Inventario")').filter({ visible: true }).first().click();
   await esperar(1500);
   expect(await leerDB(page, 'productos', (arr) => arr.length)).toBe(esperados);
 }
