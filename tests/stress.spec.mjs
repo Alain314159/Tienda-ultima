@@ -202,7 +202,11 @@ function medir(nombre, ms, umbral) {
       if (btnHoy) await btnHoy.click();
       await esperar(600);
     } catch { /* sin botón Hoy visible */ }
-    await page.click('section:visible button:has-text("Actualizar cuadre")', { timeout: 15000 });
+    // El botón «Actualizar cuadre» ya no existe (revisión final, FIX-C):
+    // el cuadre se regenera solo al cambiar el período. Se espera a que
+    // aparezca el cuadre regenerado en vez de clicar un botón muerto
+    // (mismo arreglo que functional.spec.mjs; sin él, el stress
+    // programado moría por timeout de locator, run 49436684995).
     await page.waitForSelector('text=Ganancia bruta', { timeout: UMBRALES.cuadre });
     const cuadreMs = Date.now() - tCuadre;
     medir('Cuadre completo generado', cuadreMs, UMBRALES.cuadre);

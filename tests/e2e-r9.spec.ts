@@ -221,7 +221,7 @@ test('REN-E2: exportar el PDF del cuadre funciona y canvg no se descarga', async
   const peticiones = vigilarPeticiones(page);
   await sembrarYRecargar(page);
   await irMas(page, 'Resúmenes');
-  await page.getByRole('button', { name: 'Actualizar cuadre' }).click();
+  // Sin botón «Actualizar cuadre» (FIX-C): el cuadre se regenera solo.
   await esperar(1500);
   const botonPdf = page.getByRole('button', { name: 'Exportar PDF' });
   await expect(botonPdf).toBeVisible({ timeout: 15000 });

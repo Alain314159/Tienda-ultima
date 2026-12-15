@@ -140,7 +140,8 @@ test.describe('lote r2 — H-E4 en el navegador', () => {
     // Inicio; con '#/resumenes' el router sí navega a Resúmenes.
     await page.goto(BASE_URL + '#/resumenes', { waitUntil: 'domcontentloaded' });
     await page.getByRole('button', { name: 'Hoy', exact: true }).click();
-    await page.getByRole('button', { name: 'Actualizar cuadre' }).click();
+    // Sin botón «Actualizar cuadre» (FIX-C): el cuadre se regenera solo
+    // al cambiar el período; la aserción de abajo ya espera el resultado.
     // Ingresos = 500 (mala, sin items) + 90 (buena).
     await expect(page.getByText('$590.00').first()).toBeVisible();
 

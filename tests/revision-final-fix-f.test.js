@@ -118,4 +118,17 @@ describe('FIX-F functional.spec: sin botón muerto', () => {
     expect(spec).not.toContain('has-text("Actualizar cuadre")');
     expect(spec).toContain("waitForSelector('text=Ganancia bruta'");
   });
+
+  it('ningún spec clica el botón muerto «Actualizar cuadre»', () => {
+    // El guardián solo cubría functional.spec.mjs y stress.spec.mjs
+    // quedó clicándolo: el E2E Matrix programado murió por timeout de
+    // locator (run 49436684995, 2026-12-14). lote-r2 y e2e-r9 tenían
+    // el mismo clic muerto vía getByRole.
+    for (const rel of ['tests/stress.spec.mjs', 'tests/e2e/lote-r2.spec.ts', 'tests/e2e-r9.spec.ts']) {
+      const spec = leer(rel);
+      expect(spec, rel).not.toContain('has-text("Actualizar cuadre")');
+      expect(spec, rel).not.toContain("name: 'Actualizar cuadre'");
+    }
+    expect(leer('tests/stress.spec.mjs')).toContain("waitForSelector('text=Ganancia bruta'");
+  });
 });
