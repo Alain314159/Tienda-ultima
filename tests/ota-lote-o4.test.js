@@ -217,7 +217,10 @@ describe('O4: piso nativo OTA', () => {
   });
 
   it('generarManifiestoArchivo usa el piso de package.json (7.0.0)', () => {
-    expect(PKG.version).toBe('7.1.0');
+    // La versión vigente no se fija aquí (sube en cada oleada: 7.2.0
+    // en la 4); lo que se vigila es que sea semver y que el manifiesto
+    // la tome de package.json, con el piso nativo fijo en 7.0.0.
+    expect(PKG.version).toMatch(/^\d+\.\d+\.\d+$/);
     expect(PKG.otaMinNativeVersion).toBe('7.0.0');
     const bytes = zipPrueba();
     const rutaZip = join(dirTmp, `bundle-${PKG.version}.zip`);
@@ -231,7 +234,7 @@ describe('O4: piso nativo OTA', () => {
     });
     const leido = JSON.parse(readFileSync(salida, 'utf8'));
     expect(leido).toEqual(manifiesto);
-    expect(leido.version).toBe('7.1.0');
+    expect(leido.version).toBe(PKG.version);
     expect(leido.minNativeVersion).toBe('7.0.0');
     expect(leido.minNativeVersionCode).toBe(70000);
     expect(validarManifiesto(leido)).toEqual(leido);
