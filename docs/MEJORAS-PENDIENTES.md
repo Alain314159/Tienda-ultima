@@ -2,7 +2,7 @@
 
 > **Lector:** quien mantiene la app o su asistente de IA ·
 > **Tipo:** explicación · **Versión de la app:** la vigente en `package.json` ·
-> **Última revisión:** 2026-12-15 (oleadas 1, 2 y 3 HECHAS — datos/sync/seguridad, Ventas/UX/a11y y Tests/CI/docs/release v7.1.0 —, ver secciones siguientes; antes: arreglos de contabilidad y resúmenes de la prueba en dos pestañas: falsos positivos de «Ventas en conflicto», fechas desplazadas un día, Libro Diario que no seguía el período, dos definiciones de ganancia en Inicio, recuento con anuladas y truncado de la línea de lote; comparación de dos períodos lado a lado anotada como pendiente) · **Estado:** vigente (roadmap de facto)
+> **Última revisión:** 2026-12-16 (oleada 4 HECHA — deuda grande: agregados de arranque, god components, CSP sin `unsafe-inline`, notificaciones programadas; cifrado completo de IndexedDB documentado sin implementar, ver sección oleada 4. Antes, oleadas 1, 2 y 3 HECHAS — datos/sync/seguridad, Ventas/UX/a11y y Tests/CI/docs/release v7.1.0 —, ver secciones siguientes; antes: arreglos de contabilidad y resúmenes de la prueba en dos pestañas: falsos positivos de «Ventas en conflicto», fechas desplazadas un día, Libro Diario que no seguía el período, dos definiciones de ganancia en Inicio, recuento con anuladas y truncado de la línea de lote; comparación de dos períodos lado a lado anotada como pendiente) · **Estado:** vigente (roadmap de facto)
 
 Análisis del código en el commit `763d65e` (2026-11-27), revisando arquitectura,
 rendimiento, UX, seguridad y tests contra el código real. No es una lista de
@@ -44,7 +44,9 @@ después lo que ahorra toques cada día, y al final lo interno.
 > (`com.tiendapro.tiendapro` frente a `com.tiendapro.app`) queda sin
 > efecto al eliminar el plugin.
 >
-> **Pendiente (no hecho en P0-5 ni en P1-D):** quitar `'unsafe-inline'` de
+> **HECHO en la oleada 4 (2026-12-16):** `'unsafe-inline'` fuera de
+> `style-src-attr` (ahora `'none'`); ver la sección oleada 4. La nota
+> original decía: **Pendiente (no hecho en P0-5 ni en P1-D):** quitar `'unsafe-inline'` de
 > `style-src-attr` en el CSP de `index.html`. Conteo re-medido en la
 > oleada 3 (2026-12-15; la auditoría decía 539 en 26 archivos):
 > **557 ocurrencias de `style="..."` en 30 archivos de `src/`**
@@ -133,49 +135,49 @@ en accesibilidad, navegación y socios):
    minimiza) y desde la ficha de un cliente (`/clientes/:id`) atrás
    vuelve a la lista de clientes.
 2. **Punto 10 — lo diario primero y fricción fuera.**
-    - Caja: la tarjeta Merma/gastos/arqueo (con sus formularios) va
-      sobre socios/reparto, y el formulario de socio arranca
-      colapsado si ya hay socios (desplegable con un toque; sin
-      socios se muestra para crear el primero; al editar se abre).
-    - Resúmenes: el Libro Diario arranca en el período del cuadre y
-      lo sigue mientras no se toquen sus fechas; tocarlas lo
-      desengancha (filtro independiente) y el texto de la tarjeta
-      dice en qué estado está, con botón «Usar el período del
-      cuadre» para re-engancharlo. Manual y tests dicen lo mismo.
-      Nueva tarjeta **Comparar dos períodos**: A y B con atajo
-      (Hoy/7 días/Mes/Mes anterior/Año) o fechas a mano, lado a lado
-      ventas, nº de ventas, costo, ganancia bruta, gastos, mermas y
-      ganancia neta con diferencia y %, usando la misma cabecera de
-      cálculo que el cuadre (`totalesRango` en `useCuadre.ts`).
-    - Abonar/Saldar desde la ficha del cliente sin salir de ella.
-    - Acciones de fiados (y `link-btn` en general) a 14 px, alto
-      táctil de 44 px intacto.
-    - Al crear un producto se ofrece «Registrar compra de este
-      producto» (Compras con el producto seleccionado); si se venía
-      de Ventas, también «Volver a la venta» con el carrito como
-      estaba, y al guardar esa compra se vuelve a Ventas con el
-      producto en el carrito. El producto sigue naciendo SIN stock.
-    - Etiquetas TalkBack con nombre en Editar/Eliminar/Quitar/
-      Anular/Abonar/Saldar (socios, gastos, compras, carrito, hoja de
-      producto, fiados y ficha). Interruptor de 46×26 a 52×32 px.
-    - Manual al día (título sin versión vieja, arqueo de un toque,
-      orden de Caja, comparar períodos, ficha de cliente).
+   - Caja: la tarjeta Merma/gastos/arqueo (con sus formularios) va
+     sobre socios/reparto, y el formulario de socio arranca
+     colapsado si ya hay socios (desplegable con un toque; sin
+     socios se muestra para crear el primero; al editar se abre).
+   - Resúmenes: el Libro Diario arranca en el período del cuadre y
+     lo sigue mientras no se toquen sus fechas; tocarlas lo
+     desengancha (filtro independiente) y el texto de la tarjeta
+     dice en qué estado está, con botón «Usar el período del
+     cuadre» para re-engancharlo. Manual y tests dicen lo mismo.
+     Nueva tarjeta **Comparar dos períodos**: A y B con atajo
+     (Hoy/7 días/Mes/Mes anterior/Año) o fechas a mano, lado a lado
+     ventas, nº de ventas, costo, ganancia bruta, gastos, mermas y
+     ganancia neta con diferencia y %, usando la misma cabecera de
+     cálculo que el cuadre (`totalesRango` en `useCuadre.ts`).
+   - Abonar/Saldar desde la ficha del cliente sin salir de ella.
+   - Acciones de fiados (y `link-btn` en general) a 14 px, alto
+     táctil de 44 px intacto.
+   - Al crear un producto se ofrece «Registrar compra de este
+     producto» (Compras con el producto seleccionado); si se venía
+     de Ventas, también «Volver a la venta» con el carrito como
+     estaba, y al guardar esa compra se vuelve a Ventas con el
+     producto en el carrito. El producto sigue naciendo SIN stock.
+   - Etiquetas TalkBack con nombre en Editar/Eliminar/Quitar/
+     Anular/Abonar/Saldar (socios, gastos, compras, carrito, hoja de
+     producto, fiados y ficha). Interruptor de 46×26 a 52×32 px.
+   - Manual al día (título sin versión vieja, arqueo de un toque,
+     orden de Caja, comparar períodos, ficha de cliente).
 3. **Punto 11 — decisiones.** E8 CERRADO como «compras solo en efectivo»,
-    coherente con ventas y gastos (ADR-0012 ya lo resolvía así; la
-    tabla de disposición decía ABIERTO y la UI no lo decía: ahora
-    Compras lo dice y los docs coinciden). No se abre
-    transferencia/crédito en compras.
-    - **I15 mayorista/minorista: NO implementado, pendiente de
-      decisión concreta de Alain.** ADR-0012 solo registra el hecho
-      de negocio «sí mayorista»: no dice si el precio mayorista es
-      por tipo de cliente o por cantidad/umbral, ni qué campo llevaría
-      el producto, ni cómo se elige al vender. Inventarlo sería
-      decidir por él; queda documentado abajo.
-    - **Sin decisión, NO implementados** (no inventar decisión de
-      negocio): I2 flujo de caja, I5 conteo físico, I10 ventas en
-      espera, I11 fotos, I12 variantes, I13 fidelidad, I14
-      vencimiento de lotes, I18 pagos divididos y N10-N15. Siguen en
-      la tabla de disposición como pendientes de decisión de Alain.
+   coherente con ventas y gastos (ADR-0012 ya lo resolvía así; la
+   tabla de disposición decía ABIERTO y la UI no lo decía: ahora
+   Compras lo dice y los docs coinciden). No se abre
+   transferencia/crédito en compras.
+   - **I15 mayorista/minorista: NO implementado, pendiente de
+     decisión concreta de Alain.** ADR-0012 solo registra el hecho
+     de negocio «sí mayorista»: no dice si el precio mayorista es
+     por tipo de cliente o por cantidad/umbral, ni qué campo llevaría
+     el producto, ni cómo se elige al vender. Inventarlo sería
+     decidir por él; queda documentado abajo.
+   - **Sin decisión, NO implementados** (no inventar decisión de
+     negocio): I2 flujo de caja, I5 conteo físico, I10 ventas en
+     espera, I11 fotos, I12 variantes, I13 fidelidad, I14
+     vencimiento de lotes, I18 pagos divididos y N10-N15. Siguen en
+     la tabla de disposición como pendientes de decisión de Alain.
 
 ## Oleada 3 — Tests/CI/docs/release (2026-12-15): HECHO
 
@@ -233,6 +235,94 @@ Pendiente honesto de esta oleada: la checklist de teléfono real
 entera (OTA recibida, PKCE+state, dos teléfonos, Realtime,
 notificaciones) sigue sin hacerse desde la VM; queda exacta en
 `PRUEBAS.md`.
+
+## Oleada 4 — Deuda grande (2026-12-16): HECHO (con un pendiente honesto)
+
+Última oleada de «Arregla todo», puntos 15-17. Versión **7.2.0**
+(versionCode 70200, piso nativo OTA 7.0.0 sin cambios; minor porque
+las notificaciones programadas son función visible nueva, no solo
+refactor):
+
+1. **Punto 15 — arranque con agregados Dexie.** `cargarInicioStores()`
+   ya no materializa las tablas de historial: carga enteras solo
+   `cfg`, `productos` y `lotes` (catálogo, que stock/FIFO y las
+   alertas leen fila a fila) y calcula el resto en streaming con
+   `each()` (`src/stores/agregadosArranque.ts`): ventas, compras,
+   gastos, ajustes, movCaja, capital, retiros, socios y cierres.
+   Los getters de cada store leen el agregado mientras su tabla no
+   esté cargada y vuelven al array completo —con idénticos totales—
+   cuando su vista la asegura. Medido en
+   `tests/oleada4-arranque-agregados.test.js` con 3.000 ventas
+   históricas y casos borde (anulada, transferencia, tardía
+   resuelta, conflicto, merma, sobrante, socio inactivo, retiros de
+   capital/ganancia, dos cierres): antes 3.021 filas materializadas
+   al arrancar, ahora **0** en las 9 tablas de historial, y totales
+   idénticos antes y después de cargar las tablas enteras (saldo de
+   caja, ganancia neta/disponible, series y top de gráficos,
+   conflictos). Honestidad: las recomendaciones/insights aseguran el
+   historial en idle tras el primer pintado, así que el historial
+   acaba en memoria si la app se queda abierta en Inicio; lo que ya
+   no hace es bloquear ni pesar en el arranque. La búsqueda global
+   asegura sus tablas al abrirse, no al arrancar.
+2. **Punto 16 — god components, types, styles, duplicación, código
+   dormido.** Extracciones sin cambio de comportamiento ni UI:
+   VentasView 1486→1178, CajaView 1350→1064, SyncWifi 1153→676,
+   ResumenesView 1173→939, AjustesModal 967→858, `sync/nube.ts`
+   1175→794, App.vue 871→725, useNubeStore 862→606, CuentaNube
+   845→756, InventarioView 958→871, useVentasStore 837→695
+   (composables en `views/ventas|caja|resumenes|inventario/`,
+   `components/syncWifi|cuentaNube|ajustes/`, `stores/nube|ventas/`,
+   `sync/tiposNube.ts` + `sync/cuarentenaNube.ts`,
+   `components/AvisosDatosApp.vue`). `types/index.ts` 893→15 líneas
+   re-exportando 7 módulos por dominio; `styles.css` 3406→11 líneas
+   de `@import` en el orden original (8 archivos por sección +
+   `utilidades.css`). `ETIQUETAS_METODO_PAGO` queda en una sola
+   definición canónica (`types/ventas.ts`, con `etiquetaMetodoPago`);
+   recibo y Ventas la consumen. Todos los stores migran a
+   `crearRegistroCargas`. Código dormido de empleados: el build
+   emitía los chunks `EquipoView`/`TiendaAhoraView`/
+   `TurnosEmpleadosView` (~25 KiB) y entraban en el precache; ahora
+   se excluyen con `globIgnores` en `vite.config.ts` sin borrar
+   código, y ADR-0015 tiene **fecha de caducidad 2027-06-30**
+   (reactivar, borrar o renovar con motivo; al reactivar hay que
+   quitar los `globIgnores`). Precache: 1747,98 KiB con los chunks
+   dormidos → **1723,60 KiB** (125 entradas), bajo el presupuesto de
+   1775 KiB sin tocarlo.
+3. **Punto 17 — CSP, cifrado, notificaciones.** CSP: los **546
+   atributos `style=` estáticos** (de los 557 medidos en la oleada 3)
+   viven ahora en 223 clases utilitarias deduplicadas
+   (`src/styles/utilidades.css`, especificidad triple para
+   reproducir la precedencia del inline sin `!important`); 4
+   dinámicos convertibles (girar chevron, atenuar archivado, mensaje
+   de respaldo) pasaron a clase condicional. Quedan **7 `:style`
+   calculados** (anchos %, `translateY` del pull-to-refresh,
+   `fontSize` de la vista previa, tamaño/color de icono): Vue los
+   aplica por CSSOM (`el.style`), que `style-src-attr` no gobierna,
+   así que la CSP lleva **`style-src-attr 'none'`** sin
+   `unsafe-inline`, verificado en el e2e de seguridad (sin
+   violaciones y con el estilo dinámico aplicado). Notificaciones:
+   **programación real** con LocalNotifications
+   (`src/services/notificacionesProgramadas.ts`): arqueo a su hora,
+   fiados a las 9:00 del vencimiento (o mañana si ya vencieron) y
+   stock bajo mañana 9:00, con IDs estables que se reprograman o
+   cancelan en cada chequeo y al desactivar; `POST_NOTIFICATIONS`
+   explícito en el manifiesto (el plugin ya fusiona también
+   `SCHEDULE_EXACT_ALARM` y `RECEIVE_BOOT_COMPLETED`). Tests con
+   mock en `tests/oleada4-notificaciones-programadas.test.js` (10).
+   **Cifrado completo de IndexedDB/Keystore: NO implementado**,
+   diseño y motivos en `SEGURIDAD.md` («Cifrado completo de
+   IndexedDB y clave en Keystore: diseño»): sin pantalla de bloqueo
+   la clave viajaría con los datos, el plugin de Keystore vigente
+   pide Capacitor 9 (la app va en 8.6), SQLCipher exigiría migrar
+   de Dexie a SQLite y no existe en web, y una migración de cifrado
+   interrumpida por un apagón podría dejar a Alain fuera de sus
+   datos. Recomendación registrada: Capacitor 9 → clave del autosave
+   y sesión a Keystore → decidir pantalla de bloqueo → entonces
+   `dexie-encrypted` con clave en Keystore y migración verificada.
+
+Pendiente honesto de esta oleada: el cifrado completo (arriba, con
+diseño) y la checklist de teléfono real, que suma la verificación de
+las notificaciones programadas con la app cerrada (`PRUEBAS.md`).
 
 ## Estado de implementación
 
@@ -488,41 +578,41 @@ un #2, un #5 y un #8 distintos): aquí se distinguen con prefijo
 revisión; «sin decisión registrada» significa que ni Alain ni los
 docs han decidido sobre ese ítem.
 
-| Ítem | Función | Disposición |
-| --- | --- | --- |
-| I1 | Directorio de clientes | HECHO (solo fiados; sincroniza desde la oleada 1, 2026-12-15) |
-| I2 | Informe de flujo de caja | PENDIENTE, sin decisión registrada |
-| I3 | Código de barras al vender | HECHO (desactivado por defecto; `@zxing/browser`) |
-| I4 | Recibo digital por venta | HECHO salvo verificación (worktree m3; `ReciboModal.vue` existe) |
-| I5 | Conteo físico de inventario | PENDIENTE, sin decisión registrada (la tabla `auditorias` existe desde v5, sin pantalla) |
-| I6 | Categorías de producto | SOLO DOCUMENTAR (decisión de Alain; §7.1) |
-| I7 | Importar/exportar CSV | HECHO (productos; `papaparse`) |
-| I8 | Compra a crédito / cuentas por pagar | NO HECHO (la tabla `pasivos` existe, sin pantalla ni asientos; Alain opera solo en efectivo) |
-| I9 | Venta rápida | HECHO |
-| I10 | Ventas en espera (apartados) | PENDIENTE, sin decisión registrada |
-| I11 | Fotos de producto | PENDIENTE, sin decisión registrada |
-| I12 | Variantes (talla, color) | PENDIENTE, sin decisión registrada |
-| I13 | Fidelidad (puntos) | PENDIENTE, sin decisión registrada |
-| I14 | Vencimiento en los lotes | PENDIENTE, sin decisión registrada (`fechaVencimiento` solo existe en fiados, no en lotes) |
-| I15 | Precios mayorista / minorista | PENDIENTE DE DECISIÓN CONCRETA de Alain (ADR-0012 solo dice «sí mayorista», sin umbral ni tipo de cliente ni cómo se aplica al vender; oleada 2 lo dejó documentado sin inventar la mecánica) |
-| I16 | Comparar período | HECHO |
-| I17 | Informe de valoración de inventario | PARCIAL (el valor total se ve en Inventario; no hay informe de valoración dedicado) |
-| I18 | Pagos divididos | PENDIENTE, sin decisión registrada |
-| N1 | Devoluciones de cliente | ELIMINADA por orden de Alain (2026-12-07; devolver = anular con motivo) |
-| N2 | Cobranza de fiados por WhatsApp | HECHO |
-| N3 | Venta por peso | HECHO |
-| N4 | Sugerencia de reposición | DESCARTADA por orden de Alain (2026-12-07; la sección Reposición se eliminó; cero ocurrencias de «reposición» en `src/`) |
-| N5 | Límite de crédito por cliente | HECHO |
-| N6 | Motivo de anulación + reporte | HECHO |
-| N7 | Más vendidos y favoritos | HECHO |
-| N8 | Recibo de abono | HECHO |
-| N9 | Conteo de billetes en el arqueo | HECHO |
-| N10 | Etiquetas de precio con código de barras (PDF) | PENDIENTE (documentado para después, ADR-0012) |
-| N11 | Notificaciones push | PENDIENTE (documentado; verificar primero que lleguen al teléfono desde Cuba) |
-| N12 | Órdenes de compra a proveedor | PENDIENTE (documentado para después) |
-| N13 | Combos / paquetes | PENDIENTE (documentado para después) |
-| N14 | Exportar ventas a CSV | PENDIENTE (documentado para después; el CSV actual es solo de productos) |
-| N15 | Bloqueo automático por inactividad | PENDIENTE (documentado para después) |
+| Ítem | Función                                        | Disposición                                                                                                                                                                                   |
+| ---- | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| I1   | Directorio de clientes                         | HECHO (solo fiados; sincroniza desde la oleada 1, 2026-12-15)                                                                                                                                 |
+| I2   | Informe de flujo de caja                       | PENDIENTE, sin decisión registrada                                                                                                                                                            |
+| I3   | Código de barras al vender                     | HECHO (desactivado por defecto; `@zxing/browser`)                                                                                                                                             |
+| I4   | Recibo digital por venta                       | HECHO salvo verificación (worktree m3; `ReciboModal.vue` existe)                                                                                                                              |
+| I5   | Conteo físico de inventario                    | PENDIENTE, sin decisión registrada (la tabla `auditorias` existe desde v5, sin pantalla)                                                                                                      |
+| I6   | Categorías de producto                         | SOLO DOCUMENTAR (decisión de Alain; §7.1)                                                                                                                                                     |
+| I7   | Importar/exportar CSV                          | HECHO (productos; `papaparse`)                                                                                                                                                                |
+| I8   | Compra a crédito / cuentas por pagar           | NO HECHO (la tabla `pasivos` existe, sin pantalla ni asientos; Alain opera solo en efectivo)                                                                                                  |
+| I9   | Venta rápida                                   | HECHO                                                                                                                                                                                         |
+| I10  | Ventas en espera (apartados)                   | PENDIENTE, sin decisión registrada                                                                                                                                                            |
+| I11  | Fotos de producto                              | PENDIENTE, sin decisión registrada                                                                                                                                                            |
+| I12  | Variantes (talla, color)                       | PENDIENTE, sin decisión registrada                                                                                                                                                            |
+| I13  | Fidelidad (puntos)                             | PENDIENTE, sin decisión registrada                                                                                                                                                            |
+| I14  | Vencimiento en los lotes                       | PENDIENTE, sin decisión registrada (`fechaVencimiento` solo existe en fiados, no en lotes)                                                                                                    |
+| I15  | Precios mayorista / minorista                  | PENDIENTE DE DECISIÓN CONCRETA de Alain (ADR-0012 solo dice «sí mayorista», sin umbral ni tipo de cliente ni cómo se aplica al vender; oleada 2 lo dejó documentado sin inventar la mecánica) |
+| I16  | Comparar período                               | HECHO                                                                                                                                                                                         |
+| I17  | Informe de valoración de inventario            | PARCIAL (el valor total se ve en Inventario; no hay informe de valoración dedicado)                                                                                                           |
+| I18  | Pagos divididos                                | PENDIENTE, sin decisión registrada                                                                                                                                                            |
+| N1   | Devoluciones de cliente                        | ELIMINADA por orden de Alain (2026-12-07; devolver = anular con motivo)                                                                                                                       |
+| N2   | Cobranza de fiados por WhatsApp                | HECHO                                                                                                                                                                                         |
+| N3   | Venta por peso                                 | HECHO                                                                                                                                                                                         |
+| N4   | Sugerencia de reposición                       | DESCARTADA por orden de Alain (2026-12-07; la sección Reposición se eliminó; cero ocurrencias de «reposición» en `src/`)                                                                      |
+| N5   | Límite de crédito por cliente                  | HECHO                                                                                                                                                                                         |
+| N6   | Motivo de anulación + reporte                  | HECHO                                                                                                                                                                                         |
+| N7   | Más vendidos y favoritos                       | HECHO                                                                                                                                                                                         |
+| N8   | Recibo de abono                                | HECHO                                                                                                                                                                                         |
+| N9   | Conteo de billetes en el arqueo                | HECHO                                                                                                                                                                                         |
+| N10  | Etiquetas de precio con código de barras (PDF) | PENDIENTE (documentado para después, ADR-0012)                                                                                                                                                |
+| N11  | Notificaciones push                            | PENDIENTE (documentado; verificar primero que lleguen al teléfono desde Cuba)                                                                                                                 |
+| N12  | Órdenes de compra a proveedor                  | PENDIENTE (documentado para después)                                                                                                                                                          |
+| N13  | Combos / paquetes                              | PENDIENTE (documentado para después)                                                                                                                                                          |
+| N14  | Exportar ventas a CSV                          | PENDIENTE (documentado para después; el CSV actual es solo de productos)                                                                                                                      |
+| N15  | Bloqueo automático por inactividad             | PENDIENTE (documentado para después)                                                                                                                                                          |
 
 ### Disposición de la auditoría 2026-12-06 (revisión final, 2026-12-08)
 
@@ -532,58 +622,58 @@ cada cosa; «sin verificar en esta pasada» significa que ni los docs
 ni una búsqueda dirigida en el código lo resolvieron y queda para una
 pasada de código, no de docs.
 
-| Hallazgo | Disposición |
-| --- | --- |
-| E1 Balance general sin Banco/Tarjeta | CERRADO (lote FIX-A, `ad384f4`: `balanceGeneral()` lee Banco y Tarjeta; verificado en `libroDiarioConsultas.ts:94-95`) |
-| E2 Retiro/reparto deja la caja en negativo | CERRADO (`useCapitalStore.ts` valida el monto contra `saldoCajaFresco()`) |
-| E3 Período cerrado modificable por detrás | CERRADO (lote C2) |
-| E4 Cuadre por turno ignora gastos/retiros/abonos | CERRADO (lote C2) |
-| E5 Cuadre por producto pierde ventas sin `lotesUsados` | CERRADO (lote C2) |
-| E6 Cuadre muestra stock actual como si fuera del período | CERRADO (lote C2) |
-| E7 Gasto por transferencia/tarjeta contabilizado mal | CERRADO (lote FIX-A, `ad384f4`: `cuentaHaberGasto()` usa `metodoPago`; la UI deshabilita «Sale de caja» si no es efectivo) |
-| E8 Compras sin método de pago | CERRADO en la oleada 2 (2026-12-15) como «compras solo en efectivo», coherente con ventas/gastos y con ADR-0012: toda compra resta de caja y la UI de Compras lo dice; no hay transferencia ni crédito en compras |
-| E9 Socio con aporte no regenera el libro | CERRADO (Hito 2: el Libro Diario regenera al entrar) |
-| E10 Diferencia de arqueo fuera de la ganancia del período | CERRADO (`useCierresStore.ts`: la ganancia del período incluye sobrantes y ajustes de arqueo, lote C1/E10) |
-| E11 Compra acepta costo 0 | CERRADO (Hito 1b: costo obligatorio > 0) |
-| E12 Retiros con signo invertido en el historial | CERRADO (Hito 3: signo negativo) |
-| E13 Badge de stock contradice el filtro «Stock bajo» | CERRADO (badge y filtro usan la misma regla `stockBajo`, `useProductosStore.ts:128`) |
-| E14 Barra inferior no marca la sección desde «Más» | CERRADO (el botón «Más» queda activo en Clientes, Equipo, «La tienda ahora mismo» y «Ventas en conflicto»; lote R3 P4) |
-| E15 Recomendaciones que parecen botones | CERRADO (lote UX-2) |
-| E16 Búsqueda global sin Compras ni Fiados | CERRADO (lote UX-1: `GlobalSearch.vue` indexa compras y fiados) |
-| E17 «Mostrar más» con contador y paginación compartidos | CERRADO (lote UX-1: paginación por grupo en `useHistorial.ts`) |
-| E18 Editar/archivar solo por pulsación larga, sin pista | CERRADO (lote UX-2: pista visible en Inventario) |
-| E19 Buscar un producto inexistente no ofrece crearlo | CERRADO (lote UX-2; confirmado con test en FIX-C) |
-| P1 Cierre no registra el «por cobrar» | CERRADO (Hito 3: «Disponible para retiro» se desglosa en cobrada vs. por cobrar) |
-| P2 Retiro individual sin socio | NO SE HACE (decisión de Alain: queda como está) |
-| P3 Reparto redondea y la suma difiere | CERRADO (Hito 3: el preview aplica el residuo y cuadra exacto) |
-| P4 Aporte de socio eliminado reaparece «sin asignar» | CERRADO (`useSociosStore.ts:220`: no reaparece) |
-| P5 Preview de reparto muestra la ganancia neta | Sin verificar en esta pasada (la vista de Reportes donde vivía desapareció en el Hito 3; no se localizó el preview equivalente en Resúmenes) |
-| P6 Compras se borran en duro | Sin verificar en esta pasada (por diseño la compra solo se borra si su lote no tiene ventas; el asiento se regenera desde la tabla) |
-| P7 `aplicarLotesEnBD` ignora un lote borrado | NO APLICA (decisión registrada) |
-| P8 Anulación de ítem no actualiza el estado del fiado | Sin verificar en esta pasada (anular la venta entera sí borra su fiado; la anulación parcial de ítem no se verificó) |
-| P9 Desempate FIFO no determinista | NO APLICA (decisión registrada) |
-| P10 `valorInventario` incluye lotes con stock negativo | Sin verificar en esta pasada |
-| P11 Abono con tolerancia de $0,01 | CERRADO (`useFiadosStore.ts:186-187`: el abono se limita al saldo pendiente; la caja nunca registra más de lo abonado) |
-| P12 Sin campo de descuento | CERRADO (el ítem de venta trae `descuento` y el helper `precioConDescuento`; la traza es el precio editado en el carrito) |
-| P13 «Pagos fuera de caja» como patrimonio | CERRADO (lote C3: se reclasifica a pasivo) |
-| P14 Capital inicial no viaja en la sync | CERRADO (Lote A11: el capital inicial viaja como una fila de la tabla `capital` — que ya se sincroniza — con id fijo `capital-inicial` y tipo `inicial`) |
-| P15 Pasivos sin pantalla ni asientos | NO HECHO por decisión (la tabla se queda por referencias ocultas; ver §1.11) |
-| P16 Manual vs. código (D1–D9) | CERRADO en esta pasada (D1, D3, D5, D8 y también D2, D7, D9 corregidas contra el código; D4 y D6 ya estaban cerradas) |
-| P17 Solapamientos y conteos | CERRADO (Hito 3: historial único) |
-| P18 Búsquedas desiguales entre vistas | CERRADO (Hito 3: buscadores del historial y de socios) |
-| P19 Etiquetas engañosas | CERRADO (Hito 3 + lote UX-2) |
-| P20 Confirmaciones que sobran, estados vacíos mudos | CERRADO (lote UX-2) |
-| P21 Coherencia visual y de texto | CERRADO (lote UX-2) |
-| M1 Dos fuentes de verdad de ganancia bruta | CERRADO (lote C2: invariante de ganancia) |
-| M2 Costo de compra sin redondear a 4 decimales | CERRADO (el costo se redondea con `m()` al guardar, `ComprasView.vue:371-388`) |
-| M3 Umbrales de stock casi-cero inconsistentes | CERRADO (umbral único `EPSILON_STOCK` en `utils/numero.ts`, usado en lotes y alertas) |
-| M4 Mermas (nits) | CERRADO (Hito 3: el historial de ajustes no muestra «- $0,00»; «Error de registro» cuenta como merma por decisión de negocio) |
-| M5 `gananciaItem` existe dos veces | CERRADO (lote C2: el store delega en el servicio FIFO) |
-| M6 `cajaFinal` del cierre no se usa | CERRADO (Hito 3: el Historial de Cierres muestra la caja al cerrar) |
-| M7 Cierre con turno abierto avisa pero no bloquea | CERRADO (lote C2: bloquea salvo confirmación explícita) |
-| M8 Libro sin asiento de cierre ni BG por período | CERRADO (Hito 2: balance acotado por período, sin asiento de cierre) |
-| M9 Cobertura del Libro (property test) | CERRADO (Hito 2: diagnóstico con filas Por cobrar y Banco/Tarjeta) |
-| M10 Acceso rápido a cobrar fiados; tope silencioso; tabla de 10 columnas | Sin verificar en esta pasada (la búsqueda global tiene topes por grupo, `GlobalSearch.vue:311-373`; no se verificó si avisa de que hay más ni el acceso rápido a cobrar fiados) |
+| Hallazgo                                                                 | Disposición                                                                                                                                                                                                       |
+| ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| E1 Balance general sin Banco/Tarjeta                                     | CERRADO (lote FIX-A, `ad384f4`: `balanceGeneral()` lee Banco y Tarjeta; verificado en `libroDiarioConsultas.ts:94-95`)                                                                                            |
+| E2 Retiro/reparto deja la caja en negativo                               | CERRADO (`useCapitalStore.ts` valida el monto contra `saldoCajaFresco()`)                                                                                                                                         |
+| E3 Período cerrado modificable por detrás                                | CERRADO (lote C2)                                                                                                                                                                                                 |
+| E4 Cuadre por turno ignora gastos/retiros/abonos                         | CERRADO (lote C2)                                                                                                                                                                                                 |
+| E5 Cuadre por producto pierde ventas sin `lotesUsados`                   | CERRADO (lote C2)                                                                                                                                                                                                 |
+| E6 Cuadre muestra stock actual como si fuera del período                 | CERRADO (lote C2)                                                                                                                                                                                                 |
+| E7 Gasto por transferencia/tarjeta contabilizado mal                     | CERRADO (lote FIX-A, `ad384f4`: `cuentaHaberGasto()` usa `metodoPago`; la UI deshabilita «Sale de caja» si no es efectivo)                                                                                        |
+| E8 Compras sin método de pago                                            | CERRADO en la oleada 2 (2026-12-15) como «compras solo en efectivo», coherente con ventas/gastos y con ADR-0012: toda compra resta de caja y la UI de Compras lo dice; no hay transferencia ni crédito en compras |
+| E9 Socio con aporte no regenera el libro                                 | CERRADO (Hito 2: el Libro Diario regenera al entrar)                                                                                                                                                              |
+| E10 Diferencia de arqueo fuera de la ganancia del período                | CERRADO (`useCierresStore.ts`: la ganancia del período incluye sobrantes y ajustes de arqueo, lote C1/E10)                                                                                                        |
+| E11 Compra acepta costo 0                                                | CERRADO (Hito 1b: costo obligatorio > 0)                                                                                                                                                                          |
+| E12 Retiros con signo invertido en el historial                          | CERRADO (Hito 3: signo negativo)                                                                                                                                                                                  |
+| E13 Badge de stock contradice el filtro «Stock bajo»                     | CERRADO (badge y filtro usan la misma regla `stockBajo`, `useProductosStore.ts:128`)                                                                                                                              |
+| E14 Barra inferior no marca la sección desde «Más»                       | CERRADO (el botón «Más» queda activo en Clientes, Equipo, «La tienda ahora mismo» y «Ventas en conflicto»; lote R3 P4)                                                                                            |
+| E15 Recomendaciones que parecen botones                                  | CERRADO (lote UX-2)                                                                                                                                                                                               |
+| E16 Búsqueda global sin Compras ni Fiados                                | CERRADO (lote UX-1: `GlobalSearch.vue` indexa compras y fiados)                                                                                                                                                   |
+| E17 «Mostrar más» con contador y paginación compartidos                  | CERRADO (lote UX-1: paginación por grupo en `useHistorial.ts`)                                                                                                                                                    |
+| E18 Editar/archivar solo por pulsación larga, sin pista                  | CERRADO (lote UX-2: pista visible en Inventario)                                                                                                                                                                  |
+| E19 Buscar un producto inexistente no ofrece crearlo                     | CERRADO (lote UX-2; confirmado con test en FIX-C)                                                                                                                                                                 |
+| P1 Cierre no registra el «por cobrar»                                    | CERRADO (Hito 3: «Disponible para retiro» se desglosa en cobrada vs. por cobrar)                                                                                                                                  |
+| P2 Retiro individual sin socio                                           | NO SE HACE (decisión de Alain: queda como está)                                                                                                                                                                   |
+| P3 Reparto redondea y la suma difiere                                    | CERRADO (Hito 3: el preview aplica el residuo y cuadra exacto)                                                                                                                                                    |
+| P4 Aporte de socio eliminado reaparece «sin asignar»                     | CERRADO (`useSociosStore.ts:220`: no reaparece)                                                                                                                                                                   |
+| P5 Preview de reparto muestra la ganancia neta                           | Sin verificar en esta pasada (la vista de Reportes donde vivía desapareció en el Hito 3; no se localizó el preview equivalente en Resúmenes)                                                                      |
+| P6 Compras se borran en duro                                             | Sin verificar en esta pasada (por diseño la compra solo se borra si su lote no tiene ventas; el asiento se regenera desde la tabla)                                                                               |
+| P7 `aplicarLotesEnBD` ignora un lote borrado                             | NO APLICA (decisión registrada)                                                                                                                                                                                   |
+| P8 Anulación de ítem no actualiza el estado del fiado                    | Sin verificar en esta pasada (anular la venta entera sí borra su fiado; la anulación parcial de ítem no se verificó)                                                                                              |
+| P9 Desempate FIFO no determinista                                        | NO APLICA (decisión registrada)                                                                                                                                                                                   |
+| P10 `valorInventario` incluye lotes con stock negativo                   | Sin verificar en esta pasada                                                                                                                                                                                      |
+| P11 Abono con tolerancia de $0,01                                        | CERRADO (`useFiadosStore.ts:186-187`: el abono se limita al saldo pendiente; la caja nunca registra más de lo abonado)                                                                                            |
+| P12 Sin campo de descuento                                               | CERRADO (el ítem de venta trae `descuento` y el helper `precioConDescuento`; la traza es el precio editado en el carrito)                                                                                         |
+| P13 «Pagos fuera de caja» como patrimonio                                | CERRADO (lote C3: se reclasifica a pasivo)                                                                                                                                                                        |
+| P14 Capital inicial no viaja en la sync                                  | CERRADO (Lote A11: el capital inicial viaja como una fila de la tabla `capital` — que ya se sincroniza — con id fijo `capital-inicial` y tipo `inicial`)                                                          |
+| P15 Pasivos sin pantalla ni asientos                                     | NO HECHO por decisión (la tabla se queda por referencias ocultas; ver §1.11)                                                                                                                                      |
+| P16 Manual vs. código (D1–D9)                                            | CERRADO en esta pasada (D1, D3, D5, D8 y también D2, D7, D9 corregidas contra el código; D4 y D6 ya estaban cerradas)                                                                                             |
+| P17 Solapamientos y conteos                                              | CERRADO (Hito 3: historial único)                                                                                                                                                                                 |
+| P18 Búsquedas desiguales entre vistas                                    | CERRADO (Hito 3: buscadores del historial y de socios)                                                                                                                                                            |
+| P19 Etiquetas engañosas                                                  | CERRADO (Hito 3 + lote UX-2)                                                                                                                                                                                      |
+| P20 Confirmaciones que sobran, estados vacíos mudos                      | CERRADO (lote UX-2)                                                                                                                                                                                               |
+| P21 Coherencia visual y de texto                                         | CERRADO (lote UX-2)                                                                                                                                                                                               |
+| M1 Dos fuentes de verdad de ganancia bruta                               | CERRADO (lote C2: invariante de ganancia)                                                                                                                                                                         |
+| M2 Costo de compra sin redondear a 4 decimales                           | CERRADO (el costo se redondea con `m()` al guardar, `ComprasView.vue:371-388`)                                                                                                                                    |
+| M3 Umbrales de stock casi-cero inconsistentes                            | CERRADO (umbral único `EPSILON_STOCK` en `utils/numero.ts`, usado en lotes y alertas)                                                                                                                             |
+| M4 Mermas (nits)                                                         | CERRADO (Hito 3: el historial de ajustes no muestra «- $0,00»; «Error de registro» cuenta como merma por decisión de negocio)                                                                                     |
+| M5 `gananciaItem` existe dos veces                                       | CERRADO (lote C2: el store delega en el servicio FIFO)                                                                                                                                                            |
+| M6 `cajaFinal` del cierre no se usa                                      | CERRADO (Hito 3: el Historial de Cierres muestra la caja al cerrar)                                                                                                                                               |
+| M7 Cierre con turno abierto avisa pero no bloquea                        | CERRADO (lote C2: bloquea salvo confirmación explícita)                                                                                                                                                           |
+| M8 Libro sin asiento de cierre ni BG por período                         | CERRADO (Hito 2: balance acotado por período, sin asiento de cierre)                                                                                                                                              |
+| M9 Cobertura del Libro (property test)                                   | CERRADO (Hito 2: diagnóstico con filas Por cobrar y Banco/Tarjeta)                                                                                                                                                |
+| M10 Acceso rápido a cobrar fiados; tope silencioso; tabla de 10 columnas | Sin verificar en esta pasada (la búsqueda global tiene topes por grupo, `GlobalSearch.vue:311-373`; no se verificó si avisa de que hay más ni el acceso rápido a cobrar fiados)                                   |
 
 **Cuentas y empleados (2026-12-07): CERRADO 2026-12-08 (Hito 4).**
 

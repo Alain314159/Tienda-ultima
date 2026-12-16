@@ -16,7 +16,24 @@ import { toastMsg, anunciarErrorCritico } from '../src/utils/toast';
 import { TOAST } from '../src/constants';
 
 const RAIZ = resolve(__dirname, '..');
-const leer = (rel) => readFileSync(resolve(RAIZ, rel), 'utf8');
+// Oleada 4: styles.css quedó en @import por sección; leerlo devuelve
+// el CSS completo concatenado en el orden de la cascada.
+const leer = (rel) =>
+  rel === 'src/styles.css'
+    ? [
+        'base',
+        'tarjetas',
+        'listas-nav',
+        'avisos-filas',
+        'ventas-inventario',
+        'cuadre-animaciones',
+        'historial-stock',
+        'onboarding-paneles',
+        'utilidades',
+      ]
+        .map((n) => readFileSync(resolve(RAIZ, 'src/styles/' + n + '.css'), 'utf8'))
+        .join('\n')
+    : readFileSync(resolve(RAIZ, rel), 'utf8');
 const styles = leer('src/styles.css');
 
 // ============================================================
@@ -198,7 +215,8 @@ describe('A-M3/A-M6/A-M8 templates', () => {
   });
 
   it('A-M6: botones A−/A+ con aria-label dinámico con el valor actual', () => {
-    const texto = leer('src/components/AjustesModal.vue');
+    // Oleada 4: Mi tienda/Pantalla vive en AjustesTiendaPantalla.vue.
+    const texto = leer('src/components/ajustes/AjustesTiendaPantalla.vue');
     expect(texto).toContain("aria-label=\"'Reducir tamaño de letra, actual ' + etiquetaEscala + '×'\"");
     expect(texto).toContain("aria-label=\"'Aumentar tamaño de letra, actual ' + etiquetaEscala + '×'\"");
     expect(texto).toContain('etiquetaEscala');

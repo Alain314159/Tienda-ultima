@@ -2,7 +2,7 @@
 
 > **Lector:** quien mantiene la app o su asistente de IA.
 > **Tipo:** explicación (C4 niveles 1–2) · **Versión de la app:** la vigente
-> en `package.json` · **Última revisión:** 2026-12-14 (empleados y cuentas desactivados con llave en el código, ADR-0015; rutas al día) · **Estado:** vigente
+> en `package.json` · **Última revisión:** 2026-12-16 (oleada 4: arranque con agregados Dexie, god components partidos, types/styles por dominio/sección, CSP sin `unsafe-inline`, notificaciones programadas; empleados dormidos con caducidad 2027-06-30 en ADR-0015) · **Estado:** vigente
 
 El detalle por módulo vive en `DESARROLLO.md`; este documento es el mapa
 general: qué piezas hay, cómo se relacionan y por dónde viaja un dato.
@@ -49,18 +49,18 @@ flowchart TB
 
 ## Estructura de `src/`
 
-| Carpeta / archivo        | Qué hay                                                                                                                                                                |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `App.vue`, `main.ts`     | Shell de la app, service worker, botón back nativo.                                                                                                                    |
-| `db.ts`                  | Dexie tipado (`TiendaProDB`, versiones 1–16). Ver `MODELO-DATOS.md`.                                                                                                   |
-| `stores/`                | Un store Pinia por responsabilidad (ventas, compras, caja, socios…).                                                                                                   |
-| `services/`              | Lógica de dominio: FIFO (`fifo.ts`), libro diario (`libroDiarioGeneracion/Consultas/Regeneracion.ts` + barril `libroDiario.ts`), alertas de stock (`alertasStock.ts`). |
-| `sync/`                  | Motor de sincronización, transportes (nube, WiFi), seguimiento de cambios, OTA.                                                                                        |
-| `views/`, `components/`  | Pantallas y componentes Vue.                                                                                                                                           |
-| `utils/`                 | Utilidades: formateo (`formato.ts`), vibración (`haptics.ts`, @capacitor/haptics), persistencia (`persistencia.ts`), números (`numero.ts`).                            |
-| `composables/`           | Arranque de la app (`useArranqueApp.ts`), gestos (`useGestos.ts`), descartes de sync (`syncWifi/useDescartesSync.ts`).                                                 |
-| `types/`, `constants.ts` | Interfaces de dominio y constantes globales.                                                                                                                           |
-| `features.ts`            | Llaves de funciones desactivadas en el código (`CUENTAS_EMPLEADOS_ACTIVO`, ADR-0015).                                                                                  |
+| Carpeta / archivo        | Qué hay                                                                                                                                                                                                                                  |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `App.vue`, `main.ts`     | Shell de la app, service worker, botón back nativo.                                                                                                                                                                                      |
+| `db.ts`                  | Dexie tipado (`TiendaProDB`, versiones 1–16). Ver `MODELO-DATOS.md`.                                                                                                                                                                     |
+| `stores/`                | Un store Pinia por responsabilidad (ventas, compras, caja, socios…). Arranque con agregados: `agregadosArranque.ts` calcula los totales del historial en streaming (`each()`) sin materializarlo; cada vista asegura su tabla al entrar. |
+| `services/`              | Lógica de dominio: FIFO (`fifo.ts`), libro diario (`libroDiarioGeneracion/Consultas/Regeneracion.ts` + barril `libroDiario.ts`), alertas de stock (`alertasStock.ts`).                                                                   |
+| `sync/`                  | Motor de sincronización, transportes (nube, WiFi), seguimiento de cambios, OTA.                                                                                                                                                          |
+| `views/`, `components/`  | Pantallas y componentes Vue.                                                                                                                                                                                                             |
+| `utils/`                 | Utilidades: formateo (`formato.ts`), vibración (`haptics.ts`, @capacitor/haptics), persistencia (`persistencia.ts`), números (`numero.ts`).                                                                                              |
+| `composables/`           | Arranque de la app (`useArranqueApp.ts`), gestos (`useGestos.ts`), descartes de sync (`syncWifi/useDescartesSync.ts`).                                                                                                                   |
+| `types/`, `constants.ts` | Interfaces de dominio partidas por área (`productos`, `ventas`, `compras-clientes`, `inventario`, `caja`, `socios`, `config`, `empleado`); `types/index.ts` re-exporta todo. Constantes globales.                                        |
+| `features.ts`            | Llaves de funciones desactivadas en el código (`CUENTAS_EMPLEADOS_ACTIVO`, ADR-0015).                                                                                                                                                    |
 
 ## Rutas y vistas
 
@@ -73,22 +73,22 @@ el estado actual) no existen y caen al Dashboard.
 `/ventas-conflicto` tiene vista propia registrada siempre (oleada 1,
 2026-12-15), también con la llave apagada, sin reactivar cuentas:
 
-| Ruta                | Vista                     | Sección                                                                         |
-| ------------------- | ------------------------- | ------------------------------------------------------------------------------- |
-| `/dashboard`        | `DashboardView.vue`       | Inicio                                                                          |
-| `/ventas`           | `VentasView.vue`          | Ventas                                                                          |
-| `/compras`          | `ComprasView.vue`         | Compras                                                                         |
-| `/inventario`       | `InventarioView.vue`      | Inventario, productos y lotes                                                   |
-| `/caja`             | `CajaView.vue`            | Socios, capital, repartos, gastos, merma, arqueo y cierres                      |
-| `/turnos-empleados` | `TurnosEmpleadosView.vue` | Turnos y modo empleado (DORMIDA: solo con la llave encendida, ADR-0015)         |
-| `/resumenes`        | `ResumenesView.vue`       | Resúmenes, cuadre por período y contabilidad                                    |
-| `/fiados`           | `FiadosView.vue`          | Ventas a crédito y abonos                                                       |
-| `/ventas/abonos`    | `FiadosView.vue`          | Cobro de abonos en variante empleado (DORMIDA, ADR-0015)                        |
-| `/clientes`         | `ClientesView.vue`        | Directorio de deudores (solo quienes deben o han debido)                        |
-| `/clientes/:id`     | `ClientesView.vue`        | Detalle de un cliente                                                           |
-| `/equipo`           | `EquipoView.vue`          | Equipo: empleados, avisos, bloqueo y revocación (DORMIDA, ADR-0015)             |
-| `/tienda-ahora`     | `TiendaAhoraView.vue`     | La tienda ahora mismo con «Ventas en conflicto» (DORMIDA, ADR-0015)             |
-| `/ventas-conflicto` | `VentasConflictoView.vue` | Ventas en conflicto (siempre registrada, oleada 1; no reactiva cuentas)         |
+| Ruta                | Vista                     | Sección                                                                 |
+| ------------------- | ------------------------- | ----------------------------------------------------------------------- |
+| `/dashboard`        | `DashboardView.vue`       | Inicio                                                                  |
+| `/ventas`           | `VentasView.vue`          | Ventas                                                                  |
+| `/compras`          | `ComprasView.vue`         | Compras                                                                 |
+| `/inventario`       | `InventarioView.vue`      | Inventario, productos y lotes                                           |
+| `/caja`             | `CajaView.vue`            | Socios, capital, repartos, gastos, merma, arqueo y cierres              |
+| `/turnos-empleados` | `TurnosEmpleadosView.vue` | Turnos y modo empleado (DORMIDA: solo con la llave encendida, ADR-0015) |
+| `/resumenes`        | `ResumenesView.vue`       | Resúmenes, cuadre por período y contabilidad                            |
+| `/fiados`           | `FiadosView.vue`          | Ventas a crédito y abonos                                               |
+| `/ventas/abonos`    | `FiadosView.vue`          | Cobro de abonos en variante empleado (DORMIDA, ADR-0015)                |
+| `/clientes`         | `ClientesView.vue`        | Directorio de deudores (solo quienes deben o han debido)                |
+| `/clientes/:id`     | `ClientesView.vue`        | Detalle de un cliente                                                   |
+| `/equipo`           | `EquipoView.vue`          | Equipo: empleados, avisos, bloqueo y revocación (DORMIDA, ADR-0015)     |
+| `/tienda-ahora`     | `TiendaAhoraView.vue`     | La tienda ahora mismo con «Ventas en conflicto» (DORMIDA, ADR-0015)     |
+| `/ventas-conflicto` | `VentasConflictoView.vue` | Ventas en conflicto (siempre registrada, oleada 1; no reactiva cuentas) |
 
 La barra inferior muestra Inicio, Ventas, Compras e Inventario; el resto vive en `SheetMas.vue` (botón **Más**): Fiados, Clientes, Caja, Resúmenes, Compartir por WiFi, Nube y sincronización, Ajustes. La sección Productos ya no existe como ruta: su formulario, lista, búsqueda y filtros viven en Inventario (`InventarioView.vue`). La vieja ruta `/socios` redirige a `/caja`; las vistas de Gastos y Reportes desaparecieron en el Hito 3 (2026-12-06): los gastos, la merma y el arqueo viven en Caja (`CajaView.vue`, con `GastoForm.vue` y `MermaAjuste.vue`) y el cuadre y el Libro Diario en Resúmenes. La sección Reposición se eliminó por orden de Alain el 2026-12-07 (su ruta ya no existe). El sistema de cuentas jefe/empleados (ADR-0009 y ADR-0013: Equipo, «La tienda ahora mismo», Turnos y empleados, avisos del jefe, sesiones de empleado) quedó desactivado el 2026-12-14 con la llave `CUENTAS_EMPLEADOS_ACTIVO` en `src/features.ts` (ADR-0015): su código sigue en el repo, inalcanzable desde la UI, y la sincronización es con la cuenta de Google (Supabase) y por WiFi. «Ventas en conflicto» volvió a tener pantalla propia el 2026-12-15 (oleada 1) sin reactivar las cuentas.
 
@@ -149,10 +149,19 @@ frío»); el resto se documenta aquí como «partir cuando se toque».
 | `utils/id.ts` (`clean`, `P`)                           | Persistencia en `utils/persistencia.ts`; `id.ts` solo genera IDs (con re-export temporal)                                                                                           |
 | `stores/cargaPerezosa.ts`                              | Registro genérico `crearRegistroCargas` (`store.cargas.<tabla>`, con `asegurar`/`cargado`/`cargar` por tabla)                                                                       |
 
+**Oleada 4 (2026-12-16):** los pendientes de partir de arriba se
+hicieron: VentasView, CajaView, SyncWifi, ResumenesView, AjustesModal,
+`sync/nube.ts`, App.vue, useNubeStore, CuentaNube, InventarioView y
+useVentasStore extrajeron composables/módulos (tamaños antes/después
+en `MEJORAS-PENDIENTES.md`, sección oleada 4); `styles.css` quedó en
+`@import` por sección con el orden original y `utilidades.css` al
+final (clases que sustituyeron a los `style=` estáticos, CSP sin
+`unsafe-inline`); todos los stores usan `crearRegistroCargas`. Los
+chunks del código dormido de empleados se excluyen del precache
+(`globIgnores` en `vite.config.ts`; quitarlos al reactivar, ver
+ADR-0015 con caducidad 2027-06-30).
+
 **Pendientes — partir cuando se toquen (no en frío):**
 
-- `useVentasStore` (810 líneas), `useCierresStore` (507): dividir cuando se les añada responsabilidad.
-- `src/styles.css` (3396 líneas): partir por sección cuando se toque el tema.
-- `sync/motor.ts` (643), `sync/nube.ts` (913), `insights.ts` (586), `App.vue` (839), `components/SyncWifi.vue` (1118): el resto de cada uno (máquina de fases y emparejamiento de SyncWifi, secciones de recomendaciones que comparten índices) se parte cuando se toque. (Conteos medidos con `wc -l` en la revisión final, 2026-12-08.)
+- `useCierresStore`, `sync/motor.ts`, `insights.ts`: dividir cuando se les añada responsabilidad.
 - `ReportesView.vue` ya no existe (disuelta en el Hito 3): su parte de C-M3 ya está hecha por otros.
-- Los otros 13 stores con carga perezosa plana conservan sus 3 miembros por tabla y migran al registro `cargas` cuando se toquen (solo capital/socios migraron en r16).

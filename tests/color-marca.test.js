@@ -24,7 +24,8 @@ describe('color de marca (C3)', () => {
   });
 
   it('el verde de marca es el de la app (styles.css)', () => {
-    const css = readFileSync(join(ROOT, 'src', 'styles.css'), 'utf8');
+    // Oleada 4: las variables viven en src/styles/base.css.
+    const css = readFileSync(join(ROOT, 'src', 'styles', 'base.css'), 'utf8');
     expect(css).toContain(VERDE_MARCA);
   });
 

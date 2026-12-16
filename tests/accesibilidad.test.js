@@ -57,7 +57,21 @@ vi.mock('vue-router', () => ({
 }));
 
 const RAIZ = resolve(__dirname, '..');
-const styles = readFileSync(resolve(RAIZ, 'src', 'styles.css'), 'utf8');
+// Oleada 4: styles.css quedó en @import por sección; se concatena
+// el CSS completo en el orden de la cascada.
+const styles = [
+  'base',
+  'tarjetas',
+  'listas-nav',
+  'avisos-filas',
+  'ventas-inventario',
+  'cuadre-animaciones',
+  'historial-stock',
+  'onboarding-paneles',
+  'utilidades',
+]
+  .map((n) => readFileSync(resolve(RAIZ, 'src', 'styles', n + '.css'), 'utf8'))
+  .join('\n');
 const mainTs = readFileSync(resolve(RAIZ, 'src', 'main.ts'), 'utf8');
 
 const TABLAS = [

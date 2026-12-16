@@ -67,7 +67,23 @@ import ClientesView from '../src/views/ClientesView.vue';
 import CajaView from '../src/views/CajaView.vue';
 import ComprasView from '../src/views/ComprasView.vue';
 
-const leer = (p) => readFileSync(resolve(__dirname, '..', p), 'utf8');
+// Oleada 4: styles.css quedó en @import por sección (ver accesibilidad-b13).
+const leer = (p) =>
+  p === 'src/styles.css'
+    ? [
+        'base',
+        'tarjetas',
+        'listas-nav',
+        'avisos-filas',
+        'ventas-inventario',
+        'cuadre-animaciones',
+        'historial-stock',
+        'onboarding-paneles',
+        'utilidades',
+      ]
+        .map((n) => readFileSync(resolve(__dirname, '..', 'src/styles/' + n + '.css'), 'utf8'))
+        .join('\n')
+    : readFileSync(resolve(__dirname, '..', p), 'utf8');
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ===== Contraste (mismo cálculo que accesibilidad-r11.test.js) =====
@@ -170,7 +186,8 @@ describe('R3 P2/P3/P10/P6/P7/P9: contraste, base y textos (fuente)', () => {
   });
 
   it('sin inglés visible ni Title Case en los textos tocados', () => {
-    const app = leer('src/App.vue');
+    // Oleada 4: los avisos de App viven en AvisosDatosApp.vue.
+    const app = leer('src/App.vue') + leer('src/components/AvisosDatosApp.vue');
     expect(app).toContain('Entendido');
     expect(app).not.toMatch(/>\s*OK\s*</);
     expect(app).toContain('Restaura desde un respaldo');

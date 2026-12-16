@@ -15,7 +15,23 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { existsSync } from 'node:fs';
 
-const leer = (rel) => readFileSync(rel, 'utf8');
+// Oleada 4: styles.css quedó en @import por sección (ver accesibilidad-b13).
+const leer = (rel) =>
+  rel === 'src/styles.css'
+    ? [
+        'base',
+        'tarjetas',
+        'listas-nav',
+        'avisos-filas',
+        'ventas-inventario',
+        'cuadre-animaciones',
+        'historial-stock',
+        'onboarding-paneles',
+        'utilidades',
+      ]
+        .map((n) => readFileSync('src/styles/' + n + '.css', 'utf8'))
+        .join('\n')
+    : readFileSync(rel, 'utf8');
 
 describe('FIX-F R5 P6/M2: index.html', () => {
   it('viewport con viewport-fit=cover y theme-color verde de marca', () => {
@@ -90,7 +106,8 @@ describe('FIX-F R3 resto: CSS vivo sin azul viejo', () => {
   it('Favoritos tiene pista visual del desplazamiento horizontal', () => {
     const ventas = leer('src/views/VentasView.vue');
     expect(ventas).toContain('data-sin-swipe');
-    expect(ventas).toContain('mask-image: linear-gradient(to right');
+    // Oleada 4: el mask era un style= y ahora vive en utilidades.css.
+    expect(leer('src/styles.css')).toContain('mask-image: linear-gradient(to right');
   });
 });
 

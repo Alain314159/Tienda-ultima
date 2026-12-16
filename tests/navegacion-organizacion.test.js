@@ -122,9 +122,10 @@ describe('DashboardView: accesos rápidos', () => {
     // LOTE UX-1 (M10a): quinto acceso, cobrar fiados.
     expect(textos).toEqual(['Nueva venta', 'Nueva compra', 'Nuevo gasto', 'Registrar arqueo', 'Cobrar fiados']);
 
-    // Altura táctil mínima 44px (2.75rem) en cada botón
+    // Altura táctil mínima 44px (2.75rem) en cada botón (oleada 4:
+    // el style= vive en la clase utilitaria u-86da0a8c).
     for (const b of fila.findAll('button')) {
-      expect(b.attributes('style')).toContain('min-height: 2.75rem');
+      expect(b.classes()).toContain('u-86da0a8c');
     }
 
     // Posición: después de las stats (.grid2) y antes del gráfico

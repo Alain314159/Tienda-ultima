@@ -72,7 +72,24 @@ import AjustesModal from '../src/components/AjustesModal.vue';
 import SyncWifi from '../src/components/SyncWifi.vue';
 
 const RAIZ = resolve(__dirname, '..');
-const leer = (rel) => readFileSync(resolve(RAIZ, rel), 'utf8');
+// Oleada 4: styles.css quedó en @import por sección; leerlo devuelve
+// el CSS completo concatenado en el orden de la cascada.
+const leer = (rel) =>
+  rel === 'src/styles.css'
+    ? [
+        'base',
+        'tarjetas',
+        'listas-nav',
+        'avisos-filas',
+        'ventas-inventario',
+        'cuadre-animaciones',
+        'historial-stock',
+        'onboarding-paneles',
+        'utilidades',
+      ]
+        .map((n) => readFileSync(resolve(RAIZ, 'src/styles/' + n + '.css'), 'utf8'))
+        .join('\n')
+    : readFileSync(resolve(RAIZ, rel), 'utf8');
 
 /** Sin navegador real no hay layout: color-contrast queda fuera (se
  *  verifica con cálculo WCAG) y region es de página completa; el mock
@@ -296,7 +313,7 @@ describe('A-P3: botones × con nombre accesible', () => {
       const texto = leer(rel);
       expect(texto, rel).toContain('aria-label="Cerrar"');
       // El × sin nombre se anunciaba "por"/"times": ya no hay botón × sin etiqueta.
-      expect(texto, rel).not.toMatch(/<button[^>]*>×<\/button>/);
+      expect(texto, rel).not.toMatch(/<button(?![^>]*aria-label)[^>]*>×<\/button>/);
     }
   });
 

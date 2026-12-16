@@ -212,7 +212,8 @@ describe('punto 9: diálogos locales reales', () => {
   });
 
   it('el escáner de Ventas se registra como diálogo local', () => {
-    const fuente = readFileSync(join(RAIZ, 'src/views/VentasView.vue'), 'utf8');
+    // Oleada 4: el carrito/escáner vive en useCarritoVentas.
+    const fuente = readFileSync(join(RAIZ, 'src/views/ventas/useCarritoVentas.ts'), 'utf8');
     expect(fuente).toContain("useDialogoLocal('escaner-ventas', escanerAbierto, cerrarEscaner)");
   });
 });
@@ -428,7 +429,20 @@ describe('punto 10: Resúmenes, comparar dos períodos y Libro Diario coherente'
 
 describe('punto 10: a11y (letra, interruptor, etiquetas con nombre)', () => {
   it('link-btn a 14 px con alto táctil de 44 px e interruptor 52×32', () => {
-    const css = readFileSync(join(RAIZ, 'src/styles.css'), 'utf8');
+    // Oleada 4: styles.css quedó en @import por sección.
+    const css = [
+      'base',
+      'tarjetas',
+      'listas-nav',
+      'avisos-filas',
+      'ventas-inventario',
+      'cuadre-animaciones',
+      'historial-stock',
+      'onboarding-paneles',
+      'utilidades',
+    ]
+      .map((n) => readFileSync(join(RAIZ, 'src/styles/' + n + '.css'), 'utf8'))
+      .join('\n');
     const linkBtn = css.match(/\.link-btn \{[^}]*font-size[^}]*\}/s)[0];
     expect(linkBtn).toContain('font-size: 0.875rem');
     expect(linkBtn).toContain('min-height: 2.75rem');

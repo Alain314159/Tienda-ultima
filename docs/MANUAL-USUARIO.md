@@ -2,7 +2,7 @@
 
 > **Lector:** quien usa la app ·
 > **Tipo:** guía · **Versión de la app:** la vigente en `package.json` ·
-> **Última revisión:** 2026-12-15 (oleada 3: versión 7.1.0; clientes que sincronizan entre teléfonos y pantalla de Ventas en conflicto. Antes, oleada 2: botón atrás cierra los diálogos locales, Caja con lo diario primero, comparar dos períodos en Resúmenes, abonar desde la ficha del cliente y oferta de registrar la compra al crear un producto) · **Estado:** vigente
+> **Última revisión:** 2026-12-16 (oleada 4: versión 7.2.0; notificaciones programadas que suenan con la app cerrada. Antes, oleada 3: versión 7.1.0; clientes que sincronizan entre teléfonos y pantalla de Ventas en conflicto. Antes, oleada 2: botón atrás cierra los diálogos locales, Caja con lo diario primero, comparar dos períodos en Resúmenes, abonar desde la ficha del cliente y oferta de registrar la compra al crear un producto) · **Estado:** vigente
 
 Guía de uso de la app, sección por sección. Todo funciona sin internet: los datos se guardan en el teléfono y la sincronización (nube o WiFi) es opcional. Los importes se muestran en la moneda configurada y las fechas se interpretan en la hora local del teléfono.
 
@@ -303,7 +303,7 @@ Ajustes es un menú corto de 6 filas: tocar una fila abre esa sección en su pro
 
 ### Notificaciones y avisos
 
-- **Activar notificaciones:** avisan de stock bajo, hora de arqueo, anomalías críticas, cierre pendiente y respaldo pendiente. Si el dispositivo no las soporta, la app lo avisa (en iPhone hay que instalar la app como PWA).
+- **Activar notificaciones:** avisan de stock bajo, hora de arqueo, anomalías críticas, cierre pendiente y respaldo pendiente. El arqueo, los fiados por vencer y el stock bajo quedan **programados en el teléfono** y suenan a su hora aunque la app esté cerrada; si registras el arqueo o cobras el fiado, el recordatorio se ajusta solo la próxima vez que abras la app. Si el dispositivo no las soporta, la app lo avisa (en iPhone hay que instalar la app como PWA).
 - **Hora de arqueo:** la app avisa con una notificación si llega esa hora y no hay arqueo registrado hoy.
 - **Probar notificación:** envía una notificación de prueba.
 - **Cuándo avisarme** (desplegable): 7 avisos, cada uno con su explicación — Cierre pendiente (30 días), Mermas por semana (3), Faltantes por mes (2), Sobrantes por mes (2), Días sin respaldo (7), Días sin movimiento (60) y Descuento que avisa (20 %: la app avisa, no bloquea el descuento).

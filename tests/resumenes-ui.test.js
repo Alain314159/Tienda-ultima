@@ -406,9 +406,9 @@ describe('ResumenesView: la línea del lote no se trunca (hallazgo 11)', () => {
     const lote = w.findAll('.det').find((el) => el.text().includes('Lote 1'));
     expect(lote).toBeTruthy();
     expect(lote.text()).toContain('stock 4 ($40.00)');
-    const estilo = lote.attributes('style') || '';
-    expect(estilo).toContain('min-width: 0');
-    expect(estilo).toContain('overflow-wrap: anywhere');
+    // Oleada 4: el style= vive en la clase utilitaria u-9c40b73e
+    // (min-width: 0 + overflow-wrap: anywhere en utilidades.css).
+    expect(lote.classes()).toContain('u-9c40b73e');
     w.unmount();
   });
 });

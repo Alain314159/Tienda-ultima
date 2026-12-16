@@ -71,7 +71,24 @@ import InventarioView from '../src/views/InventarioView.vue';
 import VentasView from '../src/views/VentasView.vue';
 
 const RAIZ = resolve(__dirname, '..');
-const leer = (rel) => readFileSync(resolve(RAIZ, rel), 'utf8');
+// Oleada 4: styles.css quedó en @import por sección; leerlo devuelve
+// el CSS completo concatenado en el orden de la cascada.
+const leer = (rel) =>
+  rel === 'src/styles.css'
+    ? [
+        'base',
+        'tarjetas',
+        'listas-nav',
+        'avisos-filas',
+        'ventas-inventario',
+        'cuadre-animaciones',
+        'historial-stock',
+        'onboarding-paneles',
+        'utilidades',
+      ]
+        .map((n) => readFileSync(resolve(RAIZ, 'src/styles/' + n + '.css'), 'utf8'))
+        .join('\n')
+    : readFileSync(resolve(RAIZ, rel), 'utf8');
 
 /** Contraste WCAG (mismo calculo que tests/accesibilidad.test.js). */
 function luminancia(hex) {
@@ -143,8 +160,12 @@ describe('A-E1: --bad-txt con contraste AA y textos en -txt', () => {
     expect(leer('src/components/StatusPanel.vue')).toContain('color: var(--ok-txt)');
     expect(leer('src/components/StatusPanel.vue')).toContain('color: var(--bad-txt)');
     expect(leer('src/components/StatusPanel.vue')).toContain('color: var(--warn-txt)');
-    expect(leer('src/components/BackupPanel.vue')).toContain('var(--bad-txt)');
-    expect(leer('src/components/BackupPanel.vue')).toContain('var(--ok-txt)');
+    // Oleada 4: el color del mensaje de BackupPanel vive en las
+    // clases msg-backup-error/ok de utilidades.css.
+    expect(leer('src/components/BackupPanel.vue')).toContain('msg-backup-error');
+    expect(leer('src/styles.css')).toContain('.msg-backup-error');
+    expect(leer('src/styles.css')).toContain('color: var(--bad-txt)');
+    expect(leer('src/styles.css')).toContain('color: var(--ok-txt)');
   });
 
   it('.link-btn.bad usa --bad-txt', () => {

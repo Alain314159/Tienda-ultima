@@ -2,7 +2,7 @@
 
 > **Lector:** quien mantiene la app o su asistente de IA ·
 > **Tipo:** referencia · **Versión de la app:** la vigente en
-> `package.json` (7.1.0) · **Última revisión:** 2026-12-15
+> `package.json` (7.2.0) · **Última revisión:** 2026-12-16
 
 Todos los cambios notables de este proyecto se documentan en este archivo.
 
@@ -11,6 +11,28 @@ y el versionado sigue [Semantic Versioning](https://semver.org/).
 La versión más reciente va primero. Fechas en ISO 8601 (`AAAA-MM-DD`).
 
 ## [Unreleased]
+
+## [7.2.0] - 2026-12-16
+
+Versión menor (no parche): la oleada 4 añade una función visible
+(notificaciones programadas con la app cerrada) además del refactor
+de deuda grande y el endurecimiento de la CSP; por semver eso es
+minor. El piso nativo OTA se queda en 7.0.0: un APK 7.0.0 sigue
+recibiendo este bundle por OTA, y el APK 7.2.0 (versionCode 70200)
+es para instalaciones nuevas.
+
+### Added
+
+- **Notificaciones nativas programadas (oleada 4):** arqueo a su hora, fiados a las 9:00 del vencimiento (o mañana si ya vencieron) y stock bajo mañana 9:00 se programan en el teléfono con LocalNotifications e IDs estables, y suenan con la app cerrada sin depender de push. Cada chequeo con la app abierta reprograma o cancela según el estado real; al desactivar las notificaciones se cancelan todas. `POST_NOTIFICATIONS` explícito en el manifiesto. Tests con mock en `tests/oleada4-notificaciones-programadas.test.js` (10 tests). Verificación en teléfono real pendiente (checklist en `docs/PRUEBAS.md`).
+
+### Changed
+
+- **Arranque con agregados Dexie (oleada 4):** al arrancar ya no se cargan enteras las tablas de historial (ventas, compras, gastos, ajustes, movimientos de caja, capital, retiros, socios, cierres): los totales se calculan en streaming y cada vista asegura su tabla al entrar, con totales idénticos. Medido con 3.000 ventas históricas: de 3.021 filas materializadas al arrancar a 0 en el historial (`tests/oleada4-arranque-agregados.test.js`). Las recomendaciones aseguran el historial en idle tras el primer pintado.
+- **God components partidos (oleada 4):** Ventas, Caja, SyncWifi, Resúmenes, Ajustes, nube, App, CuentaNube, Inventario y los stores de ventas/nube extraen composables y módulos sin cambio de comportamiento ni de UI; `types/` partido por dominio y `styles.css` por sección; una sola definición canónica de etiquetas de método de pago; todos los stores en el registro de cargas. Los chunks del código dormido de empleados salen del precache (1747,98 → 1723,60 KiB, presupuesto 1775 KiB intacto) y ADR-0015 gana fecha de caducidad (2027-06-30).
+
+### Fixed
+
+- **CSP sin `unsafe-inline` en estilos (oleada 4):** los 546 atributos `style=` estáticos viven en clases CSS deduplicadas y la CSP lleva `style-src-attr 'none'`; los 7 `:style` calculados que quedan los aplica Vue por CSSOM, que esa directiva no bloquea. El cifrado completo de IndexedDB/Keystore queda documentado con diseño y motivos en `docs/SEGURIDAD.md`, sin implementar: sin pantalla de bloqueo la clave viajaría con los datos y una migración interrumpida podría dejar la tienda ilegible.
 
 ## [7.1.0] - 2026-12-15
 

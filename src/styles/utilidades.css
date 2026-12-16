@@ -10,6 +10,9 @@
  * contra los `!important` existentes, igual que el inline). Este
  * archivo se importa el último en styles.css.
  *
+ * Excepción: los font-size de 0,7/0,72rem que traían algunos inline
+ * se subieron a 0,75rem (regla A-M1), así que esas clases ya no son
+ * el hash exacto de su contenido.
  * No editar a mano los nombres `u-…`: son el hash del contenido. Para
  * un estilo nuevo, usa una clase con nombre en la sección que toque.
  */
@@ -182,7 +185,7 @@
   font-size: 0.75rem;
 }
 .u-3921effe.u-3921effe.u-3921effe {
-  font-size: 0.7rem;
+  font-size: 0.75rem;
 }
 .u-39c5da7c.u-39c5da7c.u-39c5da7c {
   color: var(--pri-txt);
@@ -426,13 +429,13 @@
   background: linear-gradient(135deg, #7c3aed 0%, #5b21b6 100%);
 }
 .u-789734ee.u-789734ee.u-789734ee {
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   color: var(--mut);
   margin-top: 0.2rem;
   margin-bottom: 0.5rem;
 }
 .u-79610eb9.u-79610eb9.u-79610eb9 {
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   color: var(--mut);
   margin-top: 0.15rem;
 }
@@ -440,7 +443,7 @@
   margin-top: 0.25rem;
 }
 .u-7cb861a6.u-7cb861a6.u-7cb861a6 {
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   color: var(--mut);
   margin-top: 0.2rem;
 }
@@ -616,7 +619,7 @@
   padding: 0.3rem 0.5rem;
 }
 .u-a0f84cf6.u-a0f84cf6.u-a0f84cf6 {
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   color: var(--mut);
   margin-bottom: 0.3rem;
 }
@@ -800,7 +803,7 @@
   margin-bottom: 0.4rem;
 }
 .u-c0c6b991.u-c0c6b991.u-c0c6b991 {
-  font-size: 0.72rem;
+  font-size: 0.75rem;
 }
 .u-c104c68c.u-c104c68c.u-c104c68c {
   margin: 0.2rem 0 0.6rem;
