@@ -1,0 +1,110 @@
+/**
+ * Tipos de dominio: Gasto, movimiento de caja, asiento, arqueo y turno.
+ * Partido de types/index.ts en la oleada 4; index re-exporta todo.
+ */
+
+export interface Gasto {
+  id: string;
+  fecha: string;
+  categoria: string;
+  concepto: string;
+  monto: number;
+  nota?: string;
+  metodoPago: string;
+  saleDeCaja: boolean;
+  movId?: string | null;
+  migrado?: boolean;
+}
+
+export interface MovCaja {
+  id: string;
+  fecha: string;
+  tipo: 'ingreso' | 'egreso';
+  monto: number;
+  concepto: string;
+  nota?: string;
+  metodoPago?: string;
+}
+
+/** Tipo de evento de origen de un asiento del libro diario. */
+export type RefTipoAsiento =
+  | 'capitalInicial'
+  | 'aporteInicial'
+  | 'aporte'
+  | 'compra'
+  | 'venta'
+  | 'costo'
+  | 'gasto'
+  | 'retiro'
+  | 'ajusteCaja'
+  | 'merma'
+  | 'sobrante'
+  | 'abonoFiado';
+
+/** Partida del libro diario: cargo a cuentaDebe y abono a cuentaHaber. */
+export interface Asiento {
+  id: string;
+  fecha: string;
+  refTipo: RefTipoAsiento;
+  refId: string;
+  concepto: string;
+  cuentaDebe: string;
+  cuentaHaber: string;
+  monto: number;
+}
+
+export interface Arqueo {
+  id: string;
+  fecha: string;
+  /**
+   * Conteo de billetes por denominación (#9, mercado 2): cuántos
+   * billetes/monedas de cada valor se contaron en el arqueo. El total
+   * contado es la suma y se guarda en `cajaFisica`; el desglose queda
+   * para auditar el arqueo después. Ausente = arqueo con el total
+   * escrito a mano (como antes).
+   */
+  billetes?: Record<number, number>;
+  [key: string]: unknown;
+}
+
+/**
+ * Turno de venta: periodo de trabajo con apertura y cierre, pensado
+ * para cuando un empleado vende. El cierre guarda las ventas del turno,
+ * el efectivo esperado (inicial + ventas) y la diferencia contra el
+ * efectivo contado. El cierre de turno NO mueve caja ni genera asientos:
+ * es solo un registro, así el cierre de período no lo vuelve a contar
+ * (las ventas ya se cuentan una vez por fecha).
+ */
+export interface Turno {
+  id: string;
+  /** Momento de apertura del turno. */
+  fechaApertura: string;
+  /** Momento de cierre (solo si estado === 'cerrado'). */
+  fechaCierre?: string | null;
+  estado: 'abierto' | 'cerrado';
+  /** Quién vendió en el turno (opcional). */
+  vendedor?: string;
+  /** Efectivo en caja al abrir el turno. */
+  efectivoInicial: number;
+  /** Total de ventas del turno (al cerrar). */
+  ventas?: number;
+  numVentas?: number;
+  /** Efectivo esperado al cerrar: inicial + ventas del turno. */
+  efectivoEsperado?: number;
+  /** Efectivo contado al cerrar. */
+  efectivoContado?: number | null;
+  /** Contado − esperado (al cerrar). */
+  diferencia?: number;
+  nota?: string;
+  /**
+   * Desglose del efectivo esperado al cerrar (E4, lote C2): abonos de
+   * fiado, aportes, gastos de caja, retiros y movCaja genérico del turno.
+   * Solo se guarda al cerrar; los turnos viejos no los traen.
+   */
+  abonos?: number;
+  aportes?: number;
+  gastosCaja?: number;
+  retiros?: number;
+  movIngresos?: number;
+  movEgresos?: number;
+}

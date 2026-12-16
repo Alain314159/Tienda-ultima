@@ -1,0 +1,281 @@
+/* Cuadre, animaciones, impresión y anomalías. Partido de styles.css en la oleada 4; el orden de @import en styles.css es el orden original. */
+/* ============================================ CUADRE TABLE ============================================ */
+.cuadre-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.75rem;
+}
+
+.cuadre-table th {
+  padding: 0.5rem 0.4rem;
+  text-align: right;
+  border-bottom: 2px solid var(--brd-2);
+  background: var(--bg);
+  font-weight: 800;
+  white-space: nowrap;
+  text-transform: uppercase;
+  font-size: 0.75rem;
+  letter-spacing: 0.03em;
+  color: var(--mut);
+}
+
+.cuadre-table th:first-child {
+  text-align: left;
+}
+
+.cuadre-table td {
+  padding: 0.55rem 0.4rem;
+  text-align: right;
+  border-bottom: 1px solid var(--brd);
+  font-variant-numeric: tabular-nums;
+}
+
+.cuadre-table td:first-child {
+  text-align: left;
+}
+
+.cuadre-table tr.total-row {
+  background: var(--bg);
+  font-weight: 800;
+  border-top: 2px solid var(--txt);
+}
+
+.cuadre-table tr.total-row td {
+  padding: 0.7rem 0.4rem;
+  border-bottom: none;
+  font-size: 0.78rem;
+}
+
+/* ============================================ ANIMATIONS ============================================ */
+@keyframes slideUp {
+  from {
+    transform: translateY(100%);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+@keyframes popIn {
+  from {
+    transform: scale(0.94);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes fadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes pulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.3);
+    opacity: 0.7;
+  }
+}
+@keyframes flashHighlight {
+  0% {
+    background-color: rgba(251, 191, 36, 0.55);
+    box-shadow: 0 0 0 4px rgba(251, 191, 36, 0.4);
+  }
+  60% {
+    background-color: rgba(251, 191, 36, 0.2);
+    box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.2);
+  }
+  100% {
+    background-color: transparent;
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+
+.fade-up {
+  animation: fadeUp 0.3s ease-out;
+}
+
+/* ============================================ PRINT ============================================ */
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #fff;
+    color: #000;
+  }
+}
+
+/* ============================================ SHEET BUTTON ACTIVO ============================================ */
+.sheet-btn.activo {
+  background: rgba(47, 111, 237, 0.15);
+  color: var(--pri-txt);
+}
+
+/* ============================================ CUADRE: FILA PRODUCTO / SUB-FILA ============================================ */
+.cuadre-table tr.product-row {
+  background: rgba(47, 111, 237, 0.06);
+}
+.cuadre-table tr.product-row td {
+  font-weight: 700;
+}
+.cuadre-table tr.product-row:hover {
+  background: rgba(47, 111, 237, 0.12);
+}
+.cuadre-table tr.sub-row {
+  font-size: 0.75rem;
+  color: var(--mut);
+  background: rgba(47, 111, 237, 0.02);
+}
+.cuadre-table tr.sub-row td:first-child {
+  padding-left: 1.2rem;
+}
+.cuadre-table .det-cell {
+  text-align: left;
+}
+.cuadre-table tr.sub-row .det-cell {
+  color: var(--pri-txt);
+  font-weight: 600;
+}
+
+/* ============================================ NAV DOT ============================================ */
+.nav-dot {
+  position: absolute;
+  top: 8px;
+  right: calc(50% - 15px);
+  width: 8px;
+  height: 8px;
+  background: var(--bad);
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--card);
+  animation: pulse 1.8s infinite;
+}
+
+/* ============================================ CUADRE COLAPSABLE ============================================ */
+.cuadre-table tr.product-row {
+  cursor: pointer;
+}
+.cuadre-table .chev {
+  display: inline-flex;
+  transition: transform var(--tr);
+}
+.cuadre-table .chev.open {
+  transform: rotate(180deg);
+}
+
+.badge-lotes {
+  display: inline-block;
+  margin-left: 0.4rem;
+  padding: 0.15rem 0.5rem;
+  border-radius: 99px;
+  background: rgba(47, 111, 237, 0.15);
+  color: var(--pri-txt);
+  font-size: 0.75rem;
+  font-weight: 800;
+  vertical-align: middle;
+  letter-spacing: 0.02em;
+}
+
+.cuadre-table tr.sub-row td {
+  color: var(--mut);
+}
+.sub-lote-cell {
+  text-align: left !important;
+}
+.sub-arrow {
+  color: var(--pri-txt);
+  font-weight: 800;
+  margin-right: 0.3rem;
+}
+.sub-num {
+  font-weight: 700;
+  color: var(--pri-txt);
+  margin-right: 0.5rem;
+  font-size: 0.75rem;
+}
+.sub-fechas {
+  color: var(--mut);
+  font-size: 0.75rem;
+}
+.sub-sin-venta {
+  font-style: italic;
+  opacity: 0.7;
+}
+
+/* ============================================ ANOMALIAS ============================================ */
+.anomalia-item {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.anomalia-item .info {
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.anomalia-item .icon-btn {
+  flex-shrink: 0;
+  opacity: 0.45;
+  transition:
+    opacity var(--tr),
+    background var(--tr);
+}
+
+.anomalia-item .icon-btn:hover,
+.anomalia-item .icon-btn:active {
+  opacity: 1;
+}
+
+.highlight-flash {
+  animation: flashHighlight 3s ease-out;
+  border-radius: var(--r-sm);
+}
+
+/* ============================================ SAFE AREA ============================================ */
+@supports (padding: max(0px)) {
+  .header {
+    padding-top: max(0.95rem, env(safe-area-inset-top));
+  }
+  main {
+    padding-top: max(0.85rem, env(safe-area-inset-top));
+  }
+}
+
+/* ============================================ LOADING ============================================ */
+.loading-shimmer {
+  background: linear-gradient(90deg, var(--bg) 0%, var(--bg-2) 50%, var(--bg) 100%);
+  background-size: 200% 100%;
+  animation: shimmer 1.5s infinite;
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+

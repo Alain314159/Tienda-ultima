@@ -1,0 +1,332 @@
+/**
+ * Tipos de dominio: Carrito, venta, métodos de pago y reportes de anulaciones.
+ * Partido de types/index.ts en la oleada 4; index re-exporta todo.
+ */
+import type { LoteUsado, Producto } from './productos';
+import { n, m } from '../utils/numero';
+
+/** Item del carrito de venta en curso. */
+export interface ItemCarrito {
+  productoId: string;
+  nombre: string;
+  cant: number | string;
+  precio: number | string;
+  unidad?: string;
+  /**
+   * Venta rápida (#9): línea sin producto en el catálogo (nombre y
+   * precio libres). No tiene stock ni lotes: no toca el inventario.
+   * `costo` es el costo unitario escrito a mano (0 por defecto).
+   */
+  ventaRapida?: boolean;
+  costo?: number | string;
+  /**
+   * Descuento por unidad (P12, Lote A11): lo que se rebaja del precio de
+   * catálogo al cobrar. El precio que paga el cliente es
+   * `precioConDescuento(precio, descuento)`; el descuento nunca supera
+   * el precio (se limita al catálogo) ni es negativo (el cobro lo
+   * rechaza). Ausente (o 0) = sin descuento: la venta queda como antes.
+   * Todavía no hay UI que lo escriba: lo pone quien arma el carrito y
+   * `useCobro` lo aplica al vender.
+   */
+  descuento?: number | string;
+}
+
+/**
+ * Prefijo de los productoId de las líneas de venta rápida. Las líneas
+ * no tienen producto real: el id solo las distingue en el carrito y en
+ * el historial (el cuadre las agrupa en su fila «Venta rápida»).
+ */
+export const PREFIJO_VENTA_RAPIDA = 'rapida_';
+
+/** ¿Es el productoId de una línea de venta rápida? */
+export function esVentaRapidaId(productoId: string | undefined): boolean {
+  return typeof productoId === 'string' && productoId.startsWith(PREFIJO_VENTA_RAPIDA);
+}
+
+export interface ItemVenta {
+  productoId: string;
+  nombre: string;
+  cantidad: number;
+  unidad?: string;
+  /**
+   * Precio unitario cobrado (con el descuento ya aplicado, P12).
+   * Sin descuento es el precio de catálogo, como antes.
+   */
+  precio: number;
+  /**
+   * Precio de catálogo por unidad antes del descuento (P12, Lote A11).
+   * Solo se guarda cuando hubo descuento (`descuento` > 0): sin
+   * descuento la venta queda con la forma de siempre y no hay nada que
+   * reportar. El descuento de la línea es `precioOriginal − precio`.
+   */
+  precioOriginal?: number;
+  /**
+   * Descuento por unidad aplicado (P12): lo rebajado del precio de
+   * catálogo. `precio = precioOriginal − descuento` (limitado a ≥ 0).
+   * Solo se guarda cuando hubo descuento.
+   */
+  descuento?: number;
+  costo: number;
+  ganancia: number;
+  lotesUsados?: LoteUsado[];
+  anulado?: boolean;
+  /**
+   * Motivo de la anulación parcial (FIX-A, R1 P-NUEVO): obligatorio al
+   * anular el ítem; queda guardado aquí y alimenta el reporte de
+   * anulaciones como «anulación parcial». Sin motivo no se anula nada.
+   */
+  motivoAnulacion?: string;
+  /** Venta rápida (#9): línea sin producto en el catálogo. */
+  ventaRapida?: boolean;
+}
+
+/**
+ * Precio unitario que paga el cliente (P12): precio de catálogo menos
+ * descuento por unidad. El descuento se limita a [0, catálogo]: más
+ * descuento que precio es precio 0 (regalo), nunca negativo. Sin
+ * descuento devuelve el catálogo tal cual (redondeado a 4 decimales,
+ * como el resto del dinero).
+ */
+export function precioConDescuento(precioCatalogo: number | string, descuento?: number | string): number {
+  const cat = n(precioCatalogo);
+  const desc = Math.min(Math.max(n(descuento ?? 0), 0), Math.max(cat, 0));
+  return m(cat - desc);
+}
+
+/**
+ * Descuento por unidad guardado en un ítem de venta (P12, para
+ * reportes): `precioOriginal − precio` cuando hay catálogo guardado;
+ * si no, el `descuento` guardado (0 si no hubo). Nunca negativo.
+ */
+export function descuentoDeItemVenta(it: ItemVenta): number {
+  if (it.precioOriginal != null) return Math.max(0, m(n(it.precioOriginal) - n(it.precio)));
+  return Math.max(0, m(n(it.descuento ?? 0)));
+}
+
+/**
+ * Método de pago de una venta.
+ * - efectivo: entra a caja (saldoCaja y Libro Diario debitan Caja).
+ * - transferencia / tarjeta: SOLO DATOS VIEJOS. Desde el 2026-12-09
+ *   (cierre de decisiones reservadas, ADR-0014) la app es SOLO
+ *   EFECTIVO: el cobro solo ofrece efectivo y fiado, y el gasto solo
+ *   efectivo. Estos dos valores se conservan en el tipo, en el
+ *   esquema de validación y en la contabilidad para que las ventas y
+ *   gastos viejos (y sus respaldos) se sigan leyendo y cuadrando
+ *   igual; no se pueden crear nuevos. El Libro Diario debita la
+ *   cuenta correspondiente (Banco / Tarjeta) en esos registros viejos.
+ * - fiado: NO entra a caja; el Libro Diario debita Cuentas por cobrar y
+ *   el cobro crea el fiado con el cliente (ver useFiadosStore).
+ */
+export type MetodoPagoVenta = 'efectivo' | 'transferencia' | 'tarjeta' | 'fiado';
+
+/**
+ * C-P5 (lote r15): UNA sola lista canónica de métodos de pago. Antes
+ * había tres en dos archivos con distinta membresía (`METODOS_PAGO`
+ * con 'otro' en constants.ts para gastos, `METODOS_PAGO_VENTA_UI` con
+ * 'fiado' en constants.ts para el cobro, y `METODOS_PAGO_VENTA` aquí):
+ * añadir un método exigía tocar 3 listas. Ahora la lista vive aquí y
+ * cada contexto deriva la suya por filtro, con las etiquetas en un
+ * solo mapa. 'otro' solo existe para gastos (destino contable
+ * inequívoco en ventas: Caja / Banco / Tarjeta / Por cobrar); 'fiado'
+ * solo existe para ventas (un gasto no se puede pagar "a crédito").
+ */
+export type MetodoPago = MetodoPagoVenta | 'otro';
+
+/** Lista canónica: todos los métodos de pago que conoce la app. */
+export const METODOS_PAGO: MetodoPago[] = ['efectivo', 'transferencia', 'tarjeta', 'fiado', 'otro'];
+
+/** Etiquetas de UI de cada método de pago (un solo mapa). */
+export const ETIQUETAS_METODO_PAGO: Record<MetodoPago, string> = {
+  efectivo: 'Efectivo',
+  transferencia: 'Transferencia',
+  tarjeta: 'Tarjeta',
+  fiado: 'Fiado',
+  otro: 'Otro',
+};
+
+/** Opciones `{ value, label }` para un `<select>` a partir de métodos. */
+/**
+ * Etiqueta legible de un método de pago (canónica, oleada 4: antes
+ * había tres copias del mapa —aquí, en utils/recibo y en VentasView—).
+ * Método ausente o desconocido = «Efectivo», como las ventas viejas.
+ */
+export function etiquetaMetodoPago(metodo?: MetodoPago | string): string {
+  return ETIQUETAS_METODO_PAGO[metodo as MetodoPago] || 'Efectivo';
+}
+
+export function opcionesMetodoPago(metodos: readonly MetodoPago[]): { value: MetodoPago; label: string }[] {
+  // `met` y no `m`: `m` es el redondeo de dinero importado arriba.
+  return metodos.map((met) => ({ value: met, label: ETIQUETAS_METODO_PAGO[met] }));
+}
+
+/** Valores válidos de MetodoPagoVenta (para validar respaldos viejos). */
+export const METODOS_PAGO_VENTA: MetodoPagoVenta[] = METODOS_PAGO.filter(
+  (met): met is MetodoPagoVenta => met !== 'otro'
+);
+
+/**
+ * Opciones del selector de método de pago del cobro de ventas.
+ * SOLO EFECTIVO (decisión de Alain 2026-12-09, ADR-0014, resuelve
+ * E8): efectivo y fiado. Transferencia/tarjeta ya no se ofrecen;
+ * siguen en `METODOS_PAGO_VENTA` (validación de respaldos viejos) y
+ * en la contabilidad, pero no se pueden crear ventas nuevas con
+ * esos métodos.
+ */
+export const METODOS_PAGO_VENTA_UI = opcionesMetodoPago(['efectivo', 'fiado']);
+
+/**
+ * Opciones del selector de método de pago de gastos.
+ * SOLO EFECTIVO (decisión de Alain 2026-12-09, ADR-0014): un gasto
+ * siempre sale de caja. Los gastos viejos por transferencia/tarjeta/
+ * otro se siguen leyendo y editando con su método guardado, pero no
+ * se pueden crear nuevos.
+ */
+export const METODOS_PAGO_GASTO_UI = opcionesMetodoPago(['efectivo']);
+
+/**
+ * Método de pago efectivo de una venta, con compatibilidad hacia atrás:
+ * las ventas viejas (respaldos anteriores a esta oleada) no traen
+ * `metodoPago` y se tratan como efectivo, que era el único método que
+ * existía. Un valor desconocido (respaldo editado a mano) también cae
+ * a efectivo en lectura; la validación de importación lo rechaza.
+ */
+export function metodoPagoDeVenta(v: Venta): MetodoPagoVenta {
+  // `mp` y no `m`: `m` es el redondeo de dinero importado arriba.
+  const mp = (v as Venta).metodoPago;
+  return mp === 'transferencia' || mp === 'tarjeta' || mp === 'fiado' ? mp : 'efectivo';
+}
+
+/**
+ * Ítems de una venta, lectura defensiva (H-E4, lote r2): filas viejas o
+ * corruptas en IndexedDB pueden no traer `items` array (antes de que la
+ * validación de esquema lo exigiera) y `v.items.filter/map/length`
+ * reventaba el render de VentasView, el cuadre, los insights y el Libro
+ * en cada arranque. Sin `items` la venta vale por su total/ganancia, sin
+ * desglose por producto (ver `ventasEnCuarentena` en useVentasStore).
+ */
+export function itemsVenta(v: Venta | null | undefined): ItemVenta[] {
+  return v && Array.isArray(v.items) ? v.items : [];
+}
+
+export interface Venta {
+  id: string;
+  fecha: string;
+  items: ItemVenta[];
+  total: number;
+  ganancia: number;
+  anulada?: boolean;
+  fechaAnulacion?: string;
+  /**
+   * Motivo de la anulación (#6, lote N1): obligatorio al anular
+   * («cliente se arrepintió», «error de precio», «producto dañado»,
+   * «Devolución del cliente» — la devolución es una anulación con ese
+   * motivo desde que la sección Devoluciones se eliminó el 2026-12-07;
+   * ver MOTIVOS_ANULACION en useVentasStore). Las ventas anuladas
+   * antes de esta oleada no lo traen.
+   */
+  motivoAnulacion?: string;
+  metodoPago?: MetodoPagoVenta;
+  /**
+   * Quién vendió (Lote A1b, cuentas/empleados; diseño §11.2 pieza 2):
+   * nombre (o id) del empleado que cobró la venta. Es el mismo valor
+   * que `Turno.vendedor`.
+   *
+   * CONVENCIÓN (D10, PLAN-LOTES.md §5): las ventas viejas no traen
+   * `vendedor` y quedan como «jefe». No hay migración de datos: donde
+   * se lea, la ausencia = jefe (ver `vendedorDeVenta`). El jefe también
+   * puede estampar su propio nombre, pero nunca es obligatorio.
+   */
+  vendedor?: string;
+  /**
+   * Teléfono que cobró la venta (Lote A1b; diseño §11.2 pieza 2): el id
+   * de dispositivo, la misma marca que ya usan `cambios` y `FilaRemota`
+   * (`seguimiento.idDispositivo`, `DispositivoEquipo.id`). Sirve para
+   * auditar por teléfono y para revocar por dispositivo (Lote A10).
+   */
+  dispositivo?: string;
+  /**
+   * Conflicto de la venta (Lote A1b; diseño §4, Lote A8): solo lo pone
+   * el re-juego de conflictos, nunca el cobro. Ausente (o `null`) = sin
+   * conflicto. Valores exactos del diseño §4:
+   * - 'sin-stock': otra venta anterior se llevó el stock; la venta queda
+   *   en la lista «Ventas en conflicto» del jefe, que la confirma como
+   *   fiado/encargo o la anula con devolución.
+   * - 'fuera-periodo': venta tardía que cayó en un período ya cerrado;
+   *   se cuenta en el período siguiente.
+   */
+  estadoConflicto?: 'sin-stock' | 'fuera-periodo' | null;
+  /**
+   * Cómo resolvió el jefe el conflicto (lote A8): 'fiado' (queda como
+   * fiado del cliente) o 'encargo' (el cliente lo recoge/paga luego).
+   * Al ponerla, la venta deja de consumir stock en el re-juego.
+   */
+  resolucionConflicto?: 'fiado' | 'encargo' | null;
+  /** Fecha ISO en que el jefe resolvió el conflicto (lote A8). */
+  fechaResolucionConflicto?: string;
+  /**
+   * Id del cierre que ya contó esta venta tardía (FIX-A, R2 E1): una
+   * venta tardía se cuenta UNA sola vez. Sin esta marca, el cierre
+   * limpiaba solo `estadoConflicto` y la venta se volvía a contar en
+   * todos los cierres siguientes (el resolutor la volvía a marcar
+   * 'fuera-periodo' porque su fecha sigue siendo anterior al período
+   * actual). Con la marca, `esVentaTardiaSinContar` es false para
+   * siempre y el resolutor ya no la vuelve a marcar.
+   */
+  tardiaContadaEnCierre?: string | null;
+  /**
+   * Id del cierre que ya contó esta venta (2026-12-09, hallazgo 2 de la
+   * prueba en dos pestañas): el cierre marca TODAS las ventas que cuenta
+   * (dentro del rango y tardías), no solo las tardías. Sin esta marca, el
+   * resolutor veía la fecha anterior al nuevo `periodoInicio` y marcaba
+   * 'fuera-periodo' ventas que el cierre acababa de contar — y el cierre
+   * siguiente las volvía a contar (doble conteo). Con la marca, una venta
+   * contada no se vuelve a marcar ni a contar nunca.
+   */
+  contadaEnCierre?: string | null;
+  /**
+   * La venta se cobró con un precio anterior al cambio de catálogo: el
+   * precio del carrito quedó congelado al entrar el producto (lote A8,
+   * diseño §4.2). Solo informativo para el jefe.
+   */
+  precioAnterior?: boolean;
+}
+
+/**
+ * Quién vendió una venta (D10): la ausencia de `vendedor` = el jefe.
+ * Las ventas viejas (anteriores al Lote A1b) no traen el campo y no se
+ * migran; los resúmenes y las consultas por empleado usan este valor
+ * para no repartir ventas sin vendedor entre los empleados.
+ */
+export function vendedorDeVenta(v: Venta): string {
+  return v.vendedor ?? 'jefe';
+}
+
+/** Un producto entre los más vendidos, con sus cifras del período. */
+export interface MasVendido {
+  producto: Producto;
+  /** Cantidad total vendida (suma de ítems no anulados, sin anuladas). */
+  cantidadVendida: number;
+  /** Nº de ventas distintas en las que aparece. */
+  numVentas: number;
+}
+
+/** Anulaciones agrupadas por un motivo, para el reporte (#6). */
+export interface AnulacionesPorMotivo {
+  motivo: string;
+  cantidad: number;
+  total: number;
+}
+
+/** Reporte simple de anulaciones de un período (#6, lote N1). */
+export interface ReporteAnulaciones {
+  cantidad: number;
+  total: number;
+  porMotivo: AnulacionesPorMotivo[];
+  /**
+   * Anulaciones PARCIALES (FIX-A, R1 P-NUEVO): ítems anulados en ventas
+   * que siguen vigentes. Mismo desglose por motivo; el valor es
+   * precio × cantidad del ítem. Sin esto, una anulación parcial no
+   * dejaba rastro en ningún reporte.
+   */
+  parciales: { cantidad: number; total: number; porMotivo: AnulacionesPorMotivo[] };
+}

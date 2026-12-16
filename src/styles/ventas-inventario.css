@@ -1,0 +1,470 @@
+/* Carrito, alertas, inventario, ajustes, arqueo y cobro. Partido de styles.css en la oleada 4; el orden de @import en styles.css es el orden original. */
+/* ============================================ CART ============================================ */
+.cart-item {
+  background: var(--card-2);
+  border: 1px solid var(--brd);
+  border-radius: var(--r-md);
+  padding: 0.85rem;
+  margin-bottom: 0.55rem;
+  transition: border-color var(--tr);
+}
+
+.cart-item:focus-within {
+  border-color: var(--pri);
+  box-shadow: 0 0 0 3px rgba(47, 111, 237, 0.1);
+}
+
+.cart-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.4rem;
+}
+
+.cart-item .nm {
+  font-weight: 700;
+  font-size: 0.9rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.del-btn {
+  background: linear-gradient(135deg, #dc2626 0%, #991b1b 100%);
+  color: #fff;
+  border: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  box-shadow: 0 2px 6px rgba(239, 68, 68, 0.35);
+  transition: transform var(--tr);
+}
+
+.del-btn:active {
+  transform: scale(0.85);
+}
+
+.qty-input:focus-within {
+  border-color: var(--pri);
+}
+
+.total-box {
+  background: linear-gradient(135deg, rgba(34, 197, 94, 0.12) 0%, rgba(34, 197, 94, 0.06) 100%);
+  border: 1.5px solid var(--ok);
+  border-radius: var(--r-md);
+  padding: 0.85rem;
+  display: flex;
+  justify-content: space-between;
+  font-weight: 800;
+  color: var(--ok-txt);
+  margin: 0.7rem 0;
+  letter-spacing: -0.01em;
+  font-size: 1.05rem;
+}
+
+/* ============================================ ALERTS & INFO ============================================ */
+.alert-box {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.12) 0%, rgba(245, 158, 11, 0.05) 100%);
+  border-left: 4px solid var(--warn);
+  border-radius: var(--r-sm);
+  padding: 0.85rem 1rem;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--warn-txt);
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
+  margin-bottom: 0.85rem;
+  transition: transform var(--tr);
+}
+
+.alert-box:active {
+  transform: scale(0.98);
+}
+
+.info-box {
+  background: linear-gradient(135deg, rgba(47, 111, 237, 0.1) 0%, rgba(47, 111, 237, 0.04) 100%);
+  border-left: 4px solid var(--pri);
+  border-radius: var(--r-sm);
+  padding: 0.7rem 0.9rem;
+  font-size: 0.78rem;
+  color: var(--pri-d);
+  margin-bottom: 0.75rem;
+  line-height: 1.55;
+}
+
+[data-theme='dark'] .info-box {
+  color: var(--pri-l);
+}
+
+/* ============================================ QUICK ACCESS ============================================ */
+.quick-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.65rem;
+}
+
+.quick-btn {
+  background: var(--card);
+  border: 1.5px solid var(--brd);
+  border-radius: var(--r-md);
+  padding: 0.95rem 0.7rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 0.78rem;
+  color: var(--txt);
+  transition: all var(--tr);
+  letter-spacing: -0.01em;
+}
+
+.quick-btn svg {
+  padding: 0.5rem;
+  background: rgba(47, 111, 237, 0.1);
+  border-radius: 0.85rem;
+  box-sizing: content-box;
+  color: var(--pri-txt);
+  transition: transform var(--tr-bounce);
+}
+
+.quick-btn:active {
+  transform: scale(0.97);
+  border-color: var(--pri);
+  background: rgba(47, 111, 237, 0.04);
+}
+
+.quick-btn:active svg {
+  transform: scale(1.1);
+}
+
+/* ============================================ INVENTORY GROUPS ============================================ */
+.inv-group {
+  background: var(--card);
+  border-radius: var(--r-md);
+  box-shadow: var(--sh-sm);
+  margin-bottom: 0.7rem;
+  overflow: hidden;
+  border: 1px solid var(--brd);
+  transition: box-shadow var(--tr);
+}
+
+.inv-head-row {
+  display: flex;
+  align-items: stretch;
+}
+
+.inv-head-row .inv-head {
+  flex: 1;
+  min-width: 0;
+}
+
+/* A-E4: boton ⋯ por fila (abre Editar/Archivar por teclado). */
+.inv-mas-btn {
+  background: none;
+  border: none;
+  border-left: 1px solid var(--brd);
+  color: var(--mut);
+  font-size: 1.3rem;
+  line-height: 1;
+  padding: 0 0.9rem;
+  cursor: pointer;
+  min-width: 44px;
+}
+
+.inv-mas-btn:active {
+  background: var(--bg);
+}
+
+.inv-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1rem 1.1rem;
+  cursor: pointer;
+  gap: 0.5rem;
+  transition: background var(--tr);
+}
+
+.inv-head:active {
+  background: var(--bg);
+}
+.inv-head .nm {
+  font-weight: 800;
+  color: var(--txt);
+  letter-spacing: -0.01em;
+}
+.inv-lotes {
+  background: var(--bg);
+  padding: 0.7rem 0.9rem;
+}
+
+.inv-lote {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.75rem;
+  padding: 0.45rem 0.6rem;
+  background: var(--card);
+  border-radius: 0.55rem;
+  margin-bottom: 0.35rem;
+  gap: 0.4rem;
+  border-left: 3px solid var(--pri);
+}
+
+/* ============================================ ACTION BUTTONS ============================================ */
+.act-btns {
+  display: flex;
+  gap: 0.35rem;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.icon-btn {
+  background: var(--bg);
+  border: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 0.65rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all var(--tr);
+}
+
+.icon-btn:active {
+  transform: scale(0.9);
+}
+.icon-btn:hover {
+  background: var(--bg-2);
+}
+.icon-btn.bad {
+  background: rgba(239, 68, 68, 0.12);
+}
+.icon-btn.bad:hover {
+  background: rgba(239, 68, 68, 0.2);
+}
+.icon-btn.ok {
+  background: rgba(34, 197, 94, 0.12);
+}
+.icon-btn.ok:hover {
+  background: rgba(34, 197, 94, 0.2);
+}
+
+/* ============================================ SWITCH ============================================ */
+/* Oleada 2: interruptor más cómodo de tocar (52×32, antes 46×26). */
+.switch {
+  position: relative;
+  display: inline-block;
+  width: 52px;
+  height: 32px;
+  flex-shrink: 0;
+}
+.switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+  margin: 0;
+}
+
+.slider {
+  position: absolute;
+  inset: 0;
+  background: var(--brd-2);
+  border-radius: 99px;
+  transition: 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  cursor: pointer;
+}
+
+.slider:before {
+  content: '';
+  position: absolute;
+  width: 26px;
+  height: 26px;
+  left: 3px;
+  top: 3px;
+  background: #fff;
+  border-radius: 50%;
+  transition: 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+}
+
+.switch input:checked + .slider {
+  background: var(--pri);
+}
+.switch input:checked + .slider:before {
+  transform: translateX(20px);
+}
+
+/* ============================================ SETTINGS ============================================ */
+.set-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.65rem 0;
+  gap: 0.6rem;
+  border-bottom: 1px solid var(--brd);
+}
+
+.set-row:last-child {
+  border-bottom: none;
+}
+.set-row .lbl {
+  font-size: 0.88rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 600;
+  color: var(--txt-2);
+}
+
+.set-group {
+  font-weight: 800;
+  font-size: 0.75rem;
+  color: var(--mut);
+  text-transform: uppercase;
+  margin: 1rem 0 0.5rem;
+  letter-spacing: 0.08em;
+}
+
+.sheet-group {
+  font-weight: 800;
+  font-size: 0.75rem;
+  color: var(--mut);
+  text-transform: uppercase;
+  margin: 0.8rem 0 0.4rem;
+  letter-spacing: 0.06em;
+}
+
+.link-btn {
+  background: none;
+  border: none;
+  min-height: 2.75rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.5rem 0.75rem;
+  color: var(--pri-txt);
+  /* Oleada 2: 14 px (antes 12) para que las acciones de fiados y
+     similares se lean sin esfuerzo; el alto táctil sigue en 44 px. */
+  font-size: 0.875rem;
+  text-decoration: underline;
+  cursor: pointer;
+  padding: 0.25rem;
+  font-weight: 700;
+  font-family: inherit;
+}
+
+.link-btn:hover {
+  color: var(--pri-d);
+}
+.link-btn.bad {
+  color: var(--bad-txt);
+}
+
+/* ============================================ ARQUEO ============================================ */
+.arqueo-prev {
+  border-radius: var(--r-md);
+  padding: 0.85rem 0.95rem;
+  font-size: 0.82rem;
+  margin-bottom: 0.75rem;
+  font-weight: 700;
+  border-left: 4px solid;
+}
+
+.arqueo-prev.cuadre {
+  background: rgba(34, 197, 94, 0.1);
+  color: var(--ok-txt);
+  border-color: var(--ok);
+}
+.arqueo-prev.sobrante {
+  background: rgba(245, 158, 11, 0.1);
+  color: var(--warn-txt);
+  border-color: var(--warn);
+}
+.arqueo-prev.faltante {
+  background: rgba(239, 68, 68, 0.1);
+  color: var(--bad-d);
+  border-color: var(--bad);
+}
+[data-theme='dark'] .arqueo-prev.faltante {
+  color: #f87171;
+}
+
+/* ============================================ SALES ============================================ */
+.item.anulada {
+  opacity: 0.5;
+}
+.item.anulada .nm {
+  text-decoration: line-through;
+}
+
+/* ============================================ PRODUCT LOTES ============================================ */
+.prod-lotes {
+  background: var(--bg);
+  padding: 0.5rem 0.9rem 0.7rem;
+  border-radius: 0 0 var(--r-md) var(--r-md);
+  margin-top: -1px;
+  margin-bottom: 0.5rem;
+}
+
+.prod-wrap {
+  margin-bottom: 0.4rem;
+  position: relative;
+  z-index: 0;
+}
+
+.stock-line {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-top: 0.2rem;
+}
+
+.stock-num {
+  font-weight: 800;
+  font-size: 0.82rem;
+  color: var(--pri-txt);
+  font-variant-numeric: tabular-nums;
+}
+
+.chev {
+  transition: transform var(--tr);
+  display: inline-flex;
+}
+.chev.open {
+  transform: rotate(180deg);
+}
+
+/* ============================================ COBRO ============================================ */
+.cobro-modal {
+  font-size: 1.3rem;
+  font-weight: 800;
+  text-align: center;
+  margin: 0.7rem 0;
+  letter-spacing: -0.02em;
+}
+
+.cobro-vuelto {
+  font-size: 2.2rem;
+  font-weight: 800;
+  color: var(--ok-txt);
+  text-align: center;
+  margin: 0.6rem 0;
+  padding: 1.15rem;
+  background: linear-gradient(135deg, rgba(34, 197, 94, 0.12) 0%, rgba(34, 197, 94, 0.04) 100%);
+  border-radius: var(--r-md);
+  letter-spacing: -0.03em;
+  border: 2px solid rgba(34, 197, 94, 0.3);
+}
+

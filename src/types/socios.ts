@@ -1,0 +1,115 @@
+/**
+ * Tipos de dominio: Socio, capital, retiro, distribución y cierre.
+ * Partido de types/index.ts en la oleada 4; index re-exporta todo.
+ */
+
+export interface Socio {
+  id: string;
+  nombre: string;
+  porcentaje: number;
+  aporte: number;
+  fecha?: string | null;
+  activo?: boolean;
+}
+
+export interface MovCapital {
+  id: string;
+  fecha: string;
+  monto: number;
+  nota?: string;
+  socioId?: string | null;
+  /**
+   * Tipo de movimiento. 'inicial' marca la fila PORTADORA del capital
+   * inicial sincronizable (P14, Lote A11; id fijo ID_CAPITAL_INICIAL):
+   * es el capital inicial viajando en la tabla `capital` (que ya se
+   * sincroniza), NO un aporte. No se suma en aportes, ni en caja, ni en
+   * el libro como aporte, ni en el flujo de turnos (ver
+   * esCapitalInicial). Ausente = aporte normal, como antes.
+   */
+  tipo?: string;
+  /**
+   * Aporte conservado de un socio eliminado (ver eliminarSocio en
+   * useCapitalStore, lote C1/P4): el dinero sigue en el negocio, pero el
+   * socio ya no existe — no es un aporte "sin asignar" pendiente de
+   * migrar. `socioId` guarda el socio original.
+   */
+  socioEliminado?: boolean;
+}
+
+/**
+ * Id fijo de la fila portadora del capital inicial (P14, Lote A11):
+ * UNA sola fila en la tabla `capital` por tienda. El id fijo hace que
+ * los dos teléfonos escriban LA MISMA fila y el conflicto se resuelva
+ * por LWW como cualquier otra fila (el último cambio gana, el perdedor
+ * va a `descartes`).
+ */
+export const ID_CAPITAL_INICIAL = 'capital-inicial';
+
+/**
+ * ¿Es la fila portadora del capital inicial (P14)? No es un aporte: no
+ * se suma en aportes, caja, libro ni turnos. Se reconoce por `tipo` y,
+ * en defensa, por el id fijo (una fila con ese id sin tipo sería un
+ * resto corrupto que tampoco debe contarse como aporte).
+ */
+export function esCapitalInicial(x: MovCapital | null | undefined): boolean {
+  return !!x && (x.tipo === 'inicial' || x.id === ID_CAPITAL_INICIAL);
+}
+
+export interface Retiro {
+  id: string;
+  fecha: string;
+  monto: number;
+  concepto: string;
+  tipoRetiro?: string;
+  /** Socio al que se atribuye el retiro (FIX-A, R1 P2): opcional; sin
+   * socio el retiro no se atribuye a nadie (como antes). */
+  socioId?: string | null;
+  socios?: { socioId: string; nombre: string; monto: number }[];
+}
+
+export interface Distribucion {
+  id: string;
+  fecha: string;
+  socioId?: string;
+  socioNombre?: string;
+  montoTotal?: number;
+  monto: number;
+  porcentaje?: number;
+  concepto: string;
+  detalles?: { socioId: string; socioNombre: string; porcentaje: number; monto: number }[];
+}
+
+export interface Cierre {
+  id: string;
+  periodo: string;
+  fechaCierre?: string;
+  fecha?: string;
+  periodoInicio?: string;
+  periodoFin?: string;
+  ganancia: number;
+  totalVentas?: number;
+  cogs?: number;
+  gastos?: number;
+  mermas?: number;
+  numVentas?: number;
+  ventas?: number;
+  compras?: number;
+  gananciaBruta?: number;
+  valorInventario?: number;
+  cajaFinal?: number;
+  /**
+   * Sobrantes de inventario del período (valorados desde su lote origen,
+   * misma regla que el libro diario) y ajustes de arqueo (sobrantes de
+   * caja +, faltantes −). Ambos entran en `ganancia` (lote C1/E10: una
+   * sola regla, coherente con el balance general).
+   */
+  sobrantes?: number;
+  ajustesArqueo?: number;
+  /**
+   * Lo que deben los clientes por ventas fiadas al cerrar (lote C1/P1,
+   * solo dato: la vista del desglose vive en Resúmenes/Caja).
+   */
+  porCobrar?: number;
+  /** Nº de fiados pendientes al cerrar (el importe es `porCobrar`). */
+  fiadosPendientes?: number;
+}

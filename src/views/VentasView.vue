@@ -883,14 +883,13 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, nextTick, onMounted, onUnmounted, watch } from 'vue';
+import { ref, computed, nextTick, onMounted, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';
 import { n, m } from '../utils/numero';
 import { fmt, fmtCant, fmtFH } from '../utils/formato';
-import type { Producto, MetodoPagoVenta } from '../types';
-import { metodoPagoDeVenta, itemsVenta, METODOS_PAGO_VENTA_UI } from '../types';
-import { useVentasStore, MOTIVOS_ANULACION } from '../stores/useVentasStore';
+import { metodoPagoDeVenta, itemsVenta, METODOS_PAGO_VENTA_UI, etiquetaMetodoPago } from '../types';
+import { useVentasStore } from '../stores/useVentasStore';
 import { useProductosStore } from '../stores/useProductosStore';
 import { useConfigStore } from '../stores/useConfigStore';
 import { useEmpleadoStore } from '../stores/useEmpleadoStore';
@@ -900,20 +899,17 @@ import { useUIStore } from '../stores/useUIStore';
 import { useCobro } from '../composables/useCobro';
 import { errorCargaInicio } from '../stores/cargaInicio';
 import { useClientesStore, normalizarNombreCliente } from '../stores/useClientesStore';
-import { useHistorial } from '../composables/useHistorial';
-import { useEscanerCodigo } from '../composables/useEscanerCodigo';
-import { useDialogoLocal } from '../composables/useDialogoLocal';
 import PanelTurno from '../components/PanelTurno.vue';
+import { useHistorialVentas } from './ventas/useHistorialVentas';
+import { useCarritoVentas } from './ventas/useCarritoVentas';
+import { useAnulacionesVentas } from './ventas/useAnulacionesVentas';
 import { CUENTAS_EMPLEADOS_ACTIVO } from '../features';
 import CalculadoraBilletes from '../components/CalculadoraBilletes.vue';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
 import { mensajeErrorClaro } from '../utils/errorClaro';
-import { fechaEnPeriodoCerrado } from '../utils/periodo';
-import { contarVentasPrecioAnterior } from '../services/conflictos';
-import type { Venta } from '../types';
 import { teclaActiva } from '../utils/teclado';
-import { plural, contienePlegado, plegarAcentos } from '../utils/texto';
+import { plural } from '../utils/texto';
 import { DialogRoot, DialogPortal, DialogOverlay, DialogContent, DialogTitle, DialogDescription } from 'reka-ui';
 
 const router = useRouter();
@@ -930,7 +926,7 @@ const { carrito, listaVenta } = storeToRefs(ventasStore);
 const { busqVenta, focusVenta, ventaExpandida } = storeToRefs(ui);
 const { toggleExpandirVenta } = ui;
 const { gananciaItem, validarPrecio } = ventasStore;
-const { stock, buscarPorCodigo } = productosStore;
+const { stock } = productosStore;
 
 const sec = 'ventas';
 // Carga perezosa (4.8): estas tablas ya vienen del arranque, así que esto
@@ -985,340 +981,47 @@ async function marcarAvisoLeido(avisoId: string): Promise<void> {
   }
 }
 
-// ===== BÚSQUEDA DEL HISTORIAL (local a la vista) =====
-const busqHist = ref('');
-// H-E4 (lote r2): ocultar el aviso de ventas en cuarentena solo para esta
-// sesión (la cuarentena sigue en el store; el aviso vuelve al recargar).
-const avisoCuarentenaOculto = ref(false);
-const ventasFiltradas = computed(() => {
-  // R4 P1: la búsqueda del historial pliega acentos («cafe» = «Café»).
-  const query = plegarAcentos(busqHist.value).trim();
-  // REN-P5: la lista ya viene ordenada por fecha (desc) del store
-  // (`ventasStore.ventasOrdenadas`): el re-orden de aquí era el segundo
-  // sort de la misma lista en cada evaluación. Solo se aplica la
-  // búsqueda local del historial (NO la de `ventasFiltradas` del store,
-  // que filtra por la búsqueda del formulario de venta).
-  let list = ventasStore.ventasOrdenadas;
-  // P1-C: como el historial de compras (ComprasView): además del nombre
-  // del producto, buscar por fecha (dd/mm/aaaa hh:mm) y por total
-  // (monto con formato «$1,200.00» o número crudo «1200»).
-  if (query)
-    list = list.filter(
-      (v) =>
-        itemsVenta(v).some((i) => contienePlegado(i.nombre || '', query)) ||
-        contienePlegado(fmtFH(v.fecha), query) ||
-        contienePlegado(fmt(v.total), query) ||
-        String(v.total).includes(query)
-    );
-  return list;
-});
-
-// ===== HISTORIAL AGRUPADO POR PERIODOS =====
-const hist = useHistorial(() => ventasFiltradas.value);
-
-/** E3 (lote C2): solo se puede anular lo del período actual; lo cerrado no
- *  ofrece el botón (el store además lo rechaza). */
-function ventaEditable(v: Venta) {
-  return !fechaEnPeriodoCerrado(v.fecha, configStore.cfg.periodoInicio);
-}
-const ventasPorPeriodo = computed(() => hist.agruparActual());
-// Lote A8, diseño §4.2: ventas del período cobradas con un precio anterior
-// al cambio de catálogo (aviso discreto para el jefe, arriba del historial).
-const ventasPrecioAnterior = computed(() =>
-  contarVentasPrecioAnterior(ventasStore.ventas, configStore.cfg.periodoInicio)
-);
-// LOTE UX-1 (E17): paginación por grupo ('actual' es un grupo más).
-const histVentasMostrados = computed(() => hist.itemsMostradosGrupo(ventasPorPeriodo.value.actual, 'actual'));
-const histVentasHayMas = computed(() => hist.hayMasGrupo(ventasPorPeriodo.value.actual, 'actual'));
-const histVentasRestantes = computed(() => hist.restantesGrupo(ventasPorPeriodo.value.actual, 'actual'));
-const histItemsMostradosGrupo = (items: Venta[], grupoId: string) => hist.itemsMostradosGrupo(items, grupoId);
-const histHayMasGrupo = (items: Venta[], grupoId: string) => hist.hayMasGrupo(items, grupoId);
-const histRestantesGrupo = (items: Venta[], grupoId: string) => hist.restantesGrupo(items, grupoId);
-const histMostrarMasGrupo = (grupoId: string) => hist.mostrarMasGrupo(grupoId);
-const histMostrarMas = () => hist.mostrarMasGrupo('actual');
-const histToggle = (id: string) => hist.toggle(id);
-const histAbierto = (id: string) => hist.abierto(id);
-
-// ===== FAVORITOS Y MÁS VENDIDOS (#7, lote N1) =====
-/** Favoritos del jefe con stock para vender: la fila ★ de arriba. */
-const favoritosConStock = computed(() => productosStore.productosFavoritos.filter((p) => stock(p.id) > 0));
-
-// ===== VENTA RÁPIDA (#9) =====
-const ventaRapidaAbierta = ref(false);
-const ventaRapidaForm = ref({ nombre: '', precio: '', costo: '' });
-
-function agregarVentaRapida() {
-  try {
-    ventasStore.agregarVentaRapida(
-      ventaRapidaForm.value.nombre,
-      ventaRapidaForm.value.precio,
-      ventaRapidaForm.value.costo
-    );
-    ventaRapidaForm.value = { nombre: '', precio: '', costo: '' };
-    ventaRapidaAbierta.value = false;
-  } catch (e) {
-    toastMsg(e instanceof Error ? e.message : String(e), TOAST.BAD);
-  }
-}
-
-// ===== CARRITO =====
-const buscadorVentaRef = ref<HTMLInputElement | null>(null);
-
-/**
- * P20: productos que coinciden con la búsqueda pero NO tienen stock
- * (listaVenta los excluye). Si la lista está vacía y hay coincidencias
- * sin stock, el vacío es «Sin stock»; si no hay ni eso, es
- * «Sin coincidencias».
- */
-const coincidenciasSinStock = computed(() => {
-  const q = (busqVenta.value || '').toLowerCase().trim();
-  return productosStore.prodsActivos.filter((p) => {
-    if ((stock(p.id) || 0) > 0) return false;
-    if (!q) return true;
-    return (
-      (p.nombre || '').toLowerCase().includes(q) ||
-      String(p.codigo ?? '')
-        .toLowerCase()
-        .includes(q)
-    );
-  });
-});
-
-/** E19: el vacío de búsqueda lleva a Inventario con el formulario de
- *  crear producto y el nombre buscado ya escrito. */
-function irAInventarioCrear() {
-  if (!router) return;
-  router.push({ name: 'inventario', query: { crear: '1', nombre: busqVenta.value || '', origen: 'ventas' } });
-}
-
-/**
- * Añade un producto y CIERRA el buscador (petición del usuario 2026-12-01):
- * al seleccionar, agregarCarrito limpia el texto en useUIStore y colapsa
- * el desplegable; aquí se quita el foco del input para que también se
- * cierre el teclado.
- * Los errores de stock se muestran en lenguaje claro.
- * Devuelve false si no se pudo agregar (sin stock o stock máximo).
- */
-async function agregarAlCarrito(p: Producto): Promise<boolean> {
-  try {
-    ventasStore.agregarCarrito(p);
-  } catch (e) {
-    const msg = e instanceof Error ? e.message : String(e);
-    toastMsg(
-      msg === 'Sin stock'
-        ? 'No hay stock de "' + p.nombre + '"'
-        : msg === 'Stock máximo'
-          ? 'Ya agregaste todo el stock disponible de "' + p.nombre + '"'
-          : msg,
-      TOAST.BAD
-    );
-    return false;
-  }
-  // useUIStore ya limpió busqVenta y puso focusVenta en false; aquí solo se
-  // quita el foco del input para que el teclado se cierre también.
-  await nextTick();
-  buscadorVentaRef.value?.blur();
-  return true;
-}
-
-function agregarPrimero() {
-  if (listaVenta.value.length > 0) void agregarAlCarrito(listaVenta.value[0]);
-}
-
-/** P20: quitar UNA línea ya no pide confirmación (solo «Limpiar
- *  carrito» la pide). Quitar una línea es reversible en un toque
- *  (se vuelve a agregar desde el buscador); vaciar el carrito no. */
-function quitarDelCarrito(i: number) {
-  ventasStore.carrito.splice(i, 1);
-}
-
-/**
- * Vaciar el carrito pide confirmación (MEJORAS 2.3). Sin PIN: no es BD.
- * P1-C: el toast posterior ofrece «Deshacer» (un toque erróneo en OK no
- * se podía revertir). Se guarda una copia del carrito ANTES de limpiar
- * y se restaura tal cual; el watcher de App.vue la vuelve a persistir
- * en localStorage (carritoPro) como cualquier cambio del carrito.
- */
-function limpiarCarritoConfirmado() {
-  const nItems = ventasStore.carrito.length;
-  if (nItems === 0) return;
-  ui.confirmar({
-    titulo: 'Limpiar carrito',
-    msg: `¿Vaciar el carrito? Se quitarán ${nItems} ${plural(nItems, 'producto')} por un total de ${fmt(ventasStore.totalCarrito)}.`,
-    onOk: () => {
-      const copia = ventasStore.carrito.map((it) => ({ ...it }));
-      ventasStore.limpiarCarrito();
-      toastMsg('Carrito vaciado', TOAST.OK, 'Deshacer', () => {
-        ventasStore.carrito = copia;
-      });
-    },
-  });
-}
-
-// ===== ESCÁNER DE CÓDIGO DE BARRAS =====
-// Solo existe si el ajuste está activado (el botón lleva el mismo
-// v-if): con el ajuste apagado ni el botón ni la cámara aparecen.
-// El lector sigue corriendo tras cada lectura válida para escanear el
-// siguiente producto sin tocar nada; un código desconocido NO cierra
-// la venta: se avisa en el modal y se ofrece seguir escaneando.
-const escanerAbierto = ref(false);
-const videoEscaner = ref<HTMLVideoElement | null>(null);
-const errorEscaner = ref('');
-const mensajeEscaner = ref('');
-/** Último código agregado y cuándo: la misma etiqueta en pantalla se
- * vuelve a leer al reabrir la cámara y sumaría una unidad de más. */
-let ultimoCodigo = '';
-let ultimoCodigoEn = 0;
-
-const escaner = useEscanerCodigo({
-  video: videoEscaner,
-  estaEscaneando: () => escanerAbierto.value && !mensajeEscaner.value && !errorEscaner.value,
-  alDetectar: (codigo) => void alCodigoEscaneado(codigo),
-  alFalloCamara: (msg) => {
-    errorEscaner.value = msg;
-  },
-});
-
-async function abrirEscaner() {
-  errorEscaner.value = '';
-  mensajeEscaner.value = '';
-  escanerAbierto.value = true;
-  // El <video> se monta al abrir el modal: esperar al DOM antes de
-  // pedir la cámara (si no, el lector no tiene dónde mostrarla).
-  await nextTick();
-  await escaner.abrirEscaner();
-}
-
-function cerrarEscaner() {
-  escaner.detenerEscaner();
-  escanerAbierto.value = false;
-  errorEscaner.value = '';
-  mensajeEscaner.value = '';
-}
-
-/** R3 P1: reka-ui cierra con Escape/click fuera -> mismo camino que Cerrar (para la cámara). */
-function onOpenChangeEscaner(open: boolean) {
-  if (!open) cerrarEscaner();
-}
-
-async function reintentarEscaner() {
-  mensajeEscaner.value = '';
-  await nextTick();
-  await escaner.abrirEscaner();
-}
-
-async function alCodigoEscaneado(codigo: string) {
-  // Misma etiqueta en pantalla (relectura al reabrir la cámara): no
-  // sumar otra unidad; el lector ya se reabrió abajo.
-  if (codigo === ultimoCodigo && Date.now() - ultimoCodigoEn < 2000) {
-    await escaner.abrirEscaner();
-    return;
-  }
-  const p = buscarPorCodigo(codigo);
-  if (!p) {
-    // Código desconocido: avisar claro y NO romper la venta. El modal
-    // queda abierto con el mensaje y «Seguir escaneando» para reintentar.
-    mensajeEscaner.value =
-      'No hay ningún producto con el código ' + codigo + '. Créalo en Inventario o búscalo por nombre.';
-    toastMsg(mensajeEscaner.value, TOAST.BAD);
-    return;
-  }
-  ultimoCodigo = codigo;
-  ultimoCodigoEn = Date.now();
-  if (await agregarAlCarrito(p)) toastMsg('Agregado al carrito: ' + p.nombre);
-  // Seguir escaneando el siguiente producto sin tocar nada.
-  await escaner.abrirEscaner();
-}
-
-// Salir de Ventas con la cámara abierta la dejaría encendida.
-onUnmounted(() => escaner.detenerEscaner());
-
-// Botón atrás de Android (oleada 2, punto 9): atrás cierra el escáner
-// (y para la cámara) antes de navegar o minimizar.
-useDialogoLocal('escaner-ventas', escanerAbierto, cerrarEscaner);
-
-// ===== ANULACIONES (confirmación + PIN) =====
-function anularProductoEnVenta(ventaId: string, itemIndex: number) {
-  const v = ventasStore.ventas.find((x) => x.id === ventaId);
-  if (!v || v.anulada) return;
-  const item = itemsVenta(v)[itemIndex];
-  if (!item) return;
-  ui.pedirPin(() => {
-    void (async () => {
-      // FIX-A (R1 P-NUEVO): el MOTIVO es obligatorio también al anular
-      // un ítem, igual que al anular la venta completa: se pide en una
-      // línea y se guarda en el ítem; sin motivo no se anula.
-      let motivo: string | null = null;
-      while (motivo === null) {
-        const r = await ui.preguntar({
-          titulo: 'Motivo de la anulación',
-          msg: '¿Por qué se anula este producto? El motivo queda guardado en la venta y en el reporte de anulaciones. Toca un motivo o escribe otro.',
-          placeholder: 'Ej. producto dañado',
-          opciones: [...MOTIVOS_ANULACION],
-        });
-        if (r === null) return;
-        if (r.trim()) {
-          motivo = r.trim();
-        } else {
-          toastMsg('El motivo es obligatorio para anular el producto', TOAST.BAD);
-        }
-      }
-      ui.confirmar({
-        titulo: 'Anular producto',
-        msg: `¿Anular "${item.nombre}" (${fmtCant(item.cantidad)} × ${fmt(item.precio)}) de esta venta? Motivo: «${motivo}». Se restaura el stock y se ajusta el total.`,
-        onOk: async () => {
-          try {
-            await ventasStore.anularProductoEnVenta(ventaId, itemIndex, motivo);
-            toastMsg('Producto anulado');
-          } catch (e) {
-            toastMsg(mensajeErrorClaro(e), TOAST.BAD);
-          }
-        },
-      });
-    })();
-  });
-}
-
-function anularVenta(id: string) {
-  // Operación destructiva (restaura stock de TODOS los ítems y revierte el
-  // total): mismo PIN que la anulación por ítem — antes no lo pedía y era
-  // más fácil anular la venta completa que un solo ítem.
-  // #6 (lote N1): el MOTIVO es obligatorio — se pide en una línea y se
-  // guarda en la venta; sin motivo no se anula. Si se deja vacío se
-  // vuelve a pedir; cancelar el prompt cancela la anulación.
-  ui.pedirPin(() => {
-    void (async () => {
-      let motivo: string | null = null;
-      while (motivo === null) {
-        const r = await ui.preguntar({
-          titulo: 'Motivo de la anulación',
-          msg: '¿Por qué se anula esta venta? El motivo queda guardado en el historial y en el reporte de anulaciones. Toca un motivo o escribe otro.',
-          placeholder: 'Ej. cliente se arrepintió',
-          opciones: [...MOTIVOS_ANULACION],
-        });
-        if (r === null) return;
-        if (r.trim()) {
-          motivo = r.trim();
-        } else {
-          toastMsg('El motivo es obligatorio para anular la venta', TOAST.BAD);
-        }
-      }
-      ui.confirmar({
-        titulo: 'Anular venta',
-        msg: `¿Anular esta venta por completo? Motivo: «${motivo}». Se restaura el stock de todos sus productos.`,
-        onOk: async () => {
-          try {
-            await ventasStore.anularVenta(id, motivo);
-            toastMsg('Venta anulada');
-          } catch (e) {
-            toastMsg(mensajeErrorClaro(e), TOAST.BAD);
-          }
-        },
-      });
-    })();
-  });
-}
-
+const {
+  busqHist,
+  avisoCuarentenaOculto,
+  ventasFiltradas,
+  hist,
+  ventasPorPeriodo,
+  ventasPrecioAnterior,
+  histVentasMostrados,
+  histVentasHayMas,
+  histVentasRestantes,
+  histItemsMostradosGrupo,
+  histHayMasGrupo,
+  histRestantesGrupo,
+  histMostrarMasGrupo,
+  histMostrarMas,
+  histToggle,
+  histAbierto,
+  ventaEditable,
+} = useHistorialVentas();
+const {
+  favoritosConStock,
+  ventaRapidaAbierta,
+  ventaRapidaForm,
+  buscadorVentaRef,
+  coincidenciasSinStock,
+  escanerAbierto,
+  videoEscaner,
+  errorEscaner,
+  mensajeEscaner,
+  agregarVentaRapida,
+  irAInventarioCrear,
+  agregarAlCarrito,
+  agregarPrimero,
+  quitarDelCarrito,
+  limpiarCarritoConfirmado,
+  abrirEscaner,
+  cerrarEscaner,
+  onOpenChangeEscaner,
+  reintentarEscaner,
+} = useCarritoVentas();
+const { anularProductoEnVenta, anularVenta } = useAnulacionesVentas();
 // ===== COBRO =====
 // `denominaciones` y `sumarBillete` ya no se usan en esta vista (la
 // calculadora de billetes es el componente CalculadoraBilletes y suma
@@ -1472,15 +1175,4 @@ watch(
     if (abierto) busqCliente.value = '';
   }
 );
-
-/** Etiqueta legible del método de pago de una venta (historial y modal). */
-const ETIQUETAS_METODO_PAGO: Record<string, string> = {
-  efectivo: 'Efectivo',
-  transferencia: 'Transferencia',
-  tarjeta: 'Tarjeta',
-  fiado: 'Fiado',
-};
-function etiquetaMetodoPago(metodo?: MetodoPagoVenta | string): string {
-  return ETIQUETAS_METODO_PAGO[metodo || 'efectivo'] || 'Efectivo';
-}
 </script>

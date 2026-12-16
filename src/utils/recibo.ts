@@ -10,7 +10,7 @@
 import { n, m } from './numero';
 import { fmt, fmtCant, fmtFecha, fmtFH } from './formato';
 import type { Venta, MetodoPagoVenta } from '../types';
-import { metodoPagoDeVenta } from '../types';
+import { metodoPagoDeVenta, etiquetaMetodoPago } from '../types';
 
 /** Datos que necesita un recibo: la venta tal como quedó guardada. */
 export interface DatosReciboVenta {
@@ -70,16 +70,9 @@ export function esReciboAbono(d: DatosRecibo): d is DatosReciboAbono {
   return (d as DatosReciboAbono).tipo === 'abono';
 }
 
-const ETIQUETAS_METODO_PAGO: Record<MetodoPagoVenta, string> = {
-  efectivo: 'Efectivo',
-  transferencia: 'Transferencia',
-  tarjeta: 'Tarjeta',
-  fiado: 'Fiado',
-};
-
-/** Etiqueta legible del método de pago de una venta. */
+/** Etiqueta legible del método de pago de una venta (canónica en types). */
 export function etiquetaMetodoPagoRecibo(metodo?: MetodoPagoVenta | string): string {
-  return ETIQUETAS_METODO_PAGO[metodo as MetodoPagoVenta] || 'Efectivo';
+  return etiquetaMetodoPago(metodo);
 }
 
 /**

@@ -1,0 +1,130 @@
+/**
+ * Tipos de dominio: Compra, cliente y fiado.
+ * Partido de types/index.ts en la oleada 4; index re-exporta todo.
+ */
+
+export interface Compra {
+  id: string;
+  fecha: string;
+  productoId: string;
+  productoNombre?: string;
+  productoUnidad?: string;
+  cantidad: number;
+  costo: number;
+  total: number;
+  unidad?: string;
+  anulada?: boolean;
+  fechaAnulacion?: string;
+  /**
+   * Motivo de la anulación (FIX-A, R1 P-NUEVO): obligatorio al anular
+   * la compra, igual que en las ventas (motivoAnulacion de Venta).
+   */
+  motivoAnulacion?: string;
+}
+
+/**
+ * Cliente (directorio de deudores, falta #1 del análisis de mercado).
+ *
+ * SOLO se crean clientes que deben algo o han debido (fiados): NO hay
+ * cliente por cada comprador en efectivo. Un cliente = una persona que
+ * debe o ha debido. El nombre se guarda NORMALIZADO (primera letra de
+ * cada palabra en mayúscula, resto en minúscula, sin espacios de más):
+ * así «maría», «María» y «MARÍA PÉREZ» son el mismo cliente y la deuda
+ * no se parte en dos por un error de tipeo.
+ */
+export interface Cliente {
+  id: string;
+  /** Nombre normalizado (ver normalizarNombreCliente). */
+  nombre: string;
+  /** Teléfono (opcional). */
+  telefono?: string;
+  /** Notas (opcional). */
+  notas?: string;
+  /**
+   * Límite de crédito (falta #5 del segundo informe de mercado): tope
+   * de lo que el cliente puede deber en fiados. Vacío (o 0) = sin
+   * límite: la venta fiada pasa sin avisar. Con tope, al cobrar una
+   * venta fiada que lo supere la app avisa y el jefe decide si lo
+   * permite (confirmación explícita, con PIN si está activo).
+   */
+  limiteCredito?: number;
+  /** Creación (ms). */
+  creadoEn: number;
+}
+
+/** Abono parcial (o total) de un fiado. `movId` enlaza su ingreso en caja. */
+export interface AbonoFiado {
+  id: string;
+  fecha: string;
+  monto: number;
+  /** Id del movCaja espejo (ingreso en caja). Sin él el abono no entró a caja. */
+  movId?: string | null;
+  nota?: string;
+  /**
+   * Quién cobró el abono (Lote A1b; diseño §11.2 pieza 2): nombre (o id)
+   * del empleado. Ausente = el jefe (D10, igual que `Venta.vendedor`).
+   */
+  cobradoPor?: string;
+  /**
+   * Teléfono que cobró el abono (Lote A1b): id de dispositivo, la misma
+   * marca que `Venta.dispositivo` (`seguimiento.idDispositivo`).
+   */
+  dispositivo?: string;
+}
+
+/** Estado guardado de un fiado. 'vencido' NO se guarda: se deriva de
+ * fechaVencimiento + saldoPendiente > 0 (ver useFiadosStore). */
+export type EstadoFiado = 'pendiente' | 'pagado';
+
+/**
+ * Fiado (venta a crédito / por cobrar): un cliente debe el total de una
+ * venta y lo paga en abonos. El cliente queda ligado al directorio
+ * (`clienteId`); `cliente` guarda además el nombre para mostrarlo sin
+ * tener que resolver el cliente (los fiados viejos solo tienen el nombre).
+ *
+ * - `total` es el total de la venta; `abonado` es lo ya cobrado;
+ *   `saldoPendiente` = total − abonado (se guarda para poder filtrar y
+ *   sumar sin recalcular, y se valida en sync e importación).
+ * - La venta fiada NO entra a caja (solo el efectivo); cada abono SÍ
+ *   entra como movCaja de ingreso, con su asiento en el libro diario
+ *   (debe Caja, haber Cuentas por cobrar).
+ * - `abonos` guarda el historial dentro del propio registro: así el
+ *   fiado viaja completo por sync como una sola fila (como los ítems de
+ *   una venta) y su espejo de caja se identifica por movId.
+ */
+export interface Fiado {
+  id: string;
+  /** Venta que originó el fiado. */
+  ventaId: string;
+  /** Nombre del cliente, escrito al vender (obligatorio). */
+  cliente: string;
+  /**
+   * Cliente del directorio al que pertenece el fiado (falta #1).
+   * Los fiados viejos (anteriores al directorio) no lo traen: la
+   * migración los liga por nombre normalizado al cargar fiados.
+   */
+  clienteId?: string | null;
+  total: number;
+  abonado: number;
+  saldoPendiente: number;
+  /** Fecha de la venta (ISO). */
+  fechaVenta: string;
+  /** Fecha límite de pago (YYYY-MM-DD), opcional. */
+  fechaVencimiento?: string | null;
+  estado: EstadoFiado;
+  abonos: AbonoFiado[];
+  /** Última actualización (ms): solo informativa, el orden de sync lo da `cambios`. */
+  actualizadoEn?: number;
+  /**
+   * Quién cobró el abono (Lote A1b; diseño §11.2 pieza 2): nombre (o id)
+   * del empleado que cobró el último abono del fiado. Ausente = el jefe
+   * (D10, igual que `Venta.vendedor`). El detalle por abono vive en
+   * `AbonoFiado.cobradoPor`.
+   */
+  cobradoPor?: string;
+  /**
+   * Teléfono que cobró el último abono (Lote A1b): id de dispositivo, la
+   * misma marca que `Venta.dispositivo` (`seguimiento.idDispositivo`).
+   */
+  dispositivo?: string;
+}

@@ -1,0 +1,571 @@
+/* Historial paginado, stock, skeleton, splash y carrito final. Partido de styles.css en la oleada 4; el orden de @import en styles.css es el orden original. */
+/* ===== BALANCE GASTOS (rojo suave en vez de saturado) ===== */
+.balance.gastos-bal {
+  background: linear-gradient(135deg, #f87171 0%, #dc2626 100%);
+  box-shadow:
+    0 8px 24px -6px rgba(220, 38, 38, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+.balance.gastos-bal .val {
+  color: #fff;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+}
+
+/* ===== ICON-BTN.BAD mas visible ===== */
+.icon-btn.bad {
+  background: rgba(239, 68, 68, 0.15);
+}
+.icon-btn.bad svg {
+  stroke-width: 2.5;
+}
+
+/* ===== BOTONES DE PERIODO ACTIVO ===== */
+.btn.pri[style*='width:auto']::after {
+  display: none;
+}
+
+/* ===== CALCULADORA DE BILLETES ===== */
+.calc-billetes {
+  background: var(--bg);
+  border-radius: var(--r-md);
+  padding: 0.75rem;
+  margin-bottom: 0.75rem;
+  max-height: 45vh;
+  overflow-y: auto;
+  border: 1px solid var(--brd);
+}
+
+.denom-row {
+  display: grid;
+  grid-template-columns: 72px 70px 1fr;
+  gap: 0.5rem;
+  align-items: center;
+  margin-bottom: 0.45rem;
+}
+
+.denom-label {
+  font-weight: 800;
+  font-size: 0.82rem;
+  color: var(--txt-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.denom-row input {
+  margin: 0;
+  padding: 0.45rem 0.5rem;
+  font-size: 0.92rem;
+  text-align: center;
+  font-weight: 700;
+}
+
+.denom-sub {
+  font-weight: 800;
+  font-size: 0.82rem;
+  color: var(--pri-txt);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.calc-total {
+  border-top: 2px solid var(--brd-2);
+  padding-top: 0.6rem;
+  margin-top: 0.6rem;
+}
+
+.calc-total .row {
+  padding: 0.35rem 0;
+  font-size: 0.88rem;
+  border-bottom: 1px solid var(--brd);
+}
+
+/* ===== HISTORIAL PAGINADO POR PERIODOS ===== */
+.hist-grupo {
+  margin-bottom: 0.85rem;
+  border-radius: var(--r-md);
+  overflow: hidden;
+  border: 1px solid var(--brd);
+  background: var(--card);
+}
+.hist-grupo.hist-cerrado {
+  background: var(--bg);
+}
+
+.hist-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.65rem 0.9rem;
+  background: linear-gradient(135deg, rgba(47, 111, 237, 0.08) 0%, rgba(47, 111, 237, 0.03) 100%);
+  border-bottom: 1px solid var(--brd);
+  font-size: 0.8rem;
+}
+
+.hist-head.hist-head-click {
+  cursor: pointer;
+  transition: background var(--tr);
+}
+.hist-head.hist-head-click:active {
+  background: rgba(47, 111, 237, 0.15);
+}
+
+.hist-titulo {
+  font-weight: 800;
+  flex: 1;
+  color: var(--txt);
+  font-size: 0.82rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hist-count {
+  font-weight: 800;
+  font-size: 0.75rem;
+  color: var(--mut);
+  background: var(--bg);
+  padding: 0.15rem 0.5rem;
+  border-radius: 99px;
+  min-width: 2rem;
+  text-align: center;
+}
+
+.hist-mas {
+  padding: 0.55rem 0.9rem;
+  text-align: center;
+  border-top: 1px dashed var(--brd);
+  background: var(--card-2);
+}
+
+.hist-grupo.hist-cerrado .hist-head {
+  background: rgba(100, 116, 139, 0.08);
+}
+
+.compra-resumen {
+  background: linear-gradient(135deg, rgba(47, 111, 237, 0.08) 0%, rgba(47, 111, 237, 0.03) 100%);
+  border: 1px solid rgba(47, 111, 237, 0.2);
+  border-radius: var(--r-sm);
+  padding: 0.5rem 0.7rem;
+  margin: 0.4rem 0;
+}
+.compra-resumen .row {
+  border: none !important;
+  padding: 0.15rem 0;
+  font-size: 0.82rem;
+}
+.compra-resumen .row.total {
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: var(--pri-txt);
+  border-top: 1px solid var(--brd) !important;
+  padding-top: 0.3rem !important;
+}
+
+/* ===== ALERTA STOCK CON CHIPS ===== */
+.alert-box-stock {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 0.85rem;
+  flex-wrap: wrap;
+}
+.alert-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.65rem 1rem;
+  border-radius: var(--r-sm);
+  font-weight: 800;
+  font-size: 0.82rem;
+  cursor: pointer;
+  transition: transform var(--tr);
+  flex: 1;
+  justify-content: center;
+}
+.alert-chip:active {
+  transform: scale(0.97);
+}
+.alert-chip b {
+  font-size: 1.1rem;
+}
+.alert-chip.alert-out {
+  background: linear-gradient(135deg, #dc2626 0%, #991b1b 100%);
+  color: #fff;
+  box-shadow: var(--sh-bad);
+}
+.alert-chip.alert-low {
+  background: linear-gradient(135deg, #b45309 0%, #92400e 100%);
+  color: #fff;
+  box-shadow: var(--sh-warn);
+}
+
+/* ===== COLORES DE STOCK EN PRODUCTOS (solo badge, con fondo de tarjeta) ===== */
+.prod-wrap .item {
+  background: var(--card);
+}
+.prod-wrap.prod-out .item,
+.prod-wrap.prod-low .item,
+.prod-wrap.prod-ok .item,
+.prod-wrap.prod-arch .item {
+  border-left: 4px solid transparent;
+  background: var(--card);
+  background-image: none;
+}
+/* ===== IMPORT COMPARE ===== */
+.import-compare {
+  border: 1px solid var(--brd);
+  border-radius: var(--r-sm);
+  overflow: hidden;
+}
+.import-head,
+.import-row {
+  display: grid;
+  grid-template-columns: 1fr 70px 70px;
+  gap: 0.5rem;
+  padding: 0.5rem 0.8rem;
+  font-size: 0.82rem;
+  border-bottom: 1px solid var(--brd);
+  align-items: center;
+}
+.import-head {
+  background: var(--bg);
+  font-weight: 800;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  color: var(--mut);
+  letter-spacing: 0.03em;
+}
+.import-head span:not(:first-child),
+.import-row span:not(:first-child) {
+  text-align: right;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.import-row:last-child {
+  border-bottom: none;
+}
+.import-row.import-bad span:last-child {
+  color: var(--bad);
+}
+.import-row.import-ok span:last-child {
+  color: var(--ok);
+}
+
+/* ===== SKELETON ===== */
+.skeleton-wrap {
+  padding: 0.5rem 0;
+}
+.skeleton-line {
+  height: 1rem;
+  margin-bottom: 0.6rem;
+  border-radius: 0.5rem;
+  background: linear-gradient(90deg, var(--bg-2) 25%, var(--brd) 50%, var(--bg-2) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.5s infinite;
+}
+@keyframes shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+/* contain removido: causaba stacking */
+.balance,
+.stat {
+  contain: layout paint style;
+}
+html {
+  -webkit-overflow-scrolling: touch;
+}
+.val,
+.stock-num,
+.audit-dif,
+.denom-sub {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ===== ANIMACIONES SUAVES ===== */
+.fade-up {
+  animation: fadeUp 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+/* ===== TOAST CON ICONO ===== */
+.toast svg {
+  flex-shrink: 0;
+}
+.toast span {
+  flex: 1;
+}
+
+/* ===== MODO COMPACTO ===== */
+[data-compact='1'] main {
+  padding: 0.5rem 0.5rem 6rem;
+}
+[data-compact='1'] .card {
+  padding: 0.8rem;
+  margin-bottom: 0.55rem;
+}
+[data-compact='1'] .item {
+  padding: 0.55rem 0;
+}
+[data-compact='1'] .balance {
+  padding: 1rem;
+  margin-bottom: 0.55rem;
+}
+[data-compact='1'] .balance .val {
+  font-size: 1.6rem;
+}
+[data-compact='1'] .stat {
+  padding: 0.7rem 0.5rem;
+}
+[data-compact='1'] .stat .val {
+  font-size: 1.05rem;
+}
+[data-compact='1'] input,
+[data-compact='1'] select,
+[data-compact='1'] textarea {
+  padding: 0.6rem 0.75rem;
+  margin-bottom: 0.4rem;
+}
+[data-compact='1'] .btn {
+  padding: 0.7rem;
+  margin-bottom: 0.4rem;
+}
+[data-compact='1'] .card-title {
+  margin-bottom: 0.6rem;
+  font-size: 0.95rem;
+}
+[data-compact='1'] .row {
+  padding: 0.35rem 0;
+  font-size: 0.82rem;
+}
+[data-compact='1'] .grid2 {
+  gap: 0.4rem;
+}
+[data-compact='1'] .quick-grid {
+  gap: 0.4rem;
+}
+
+/* ===== SPLASH SCREEN ===== */
+.splash-screen {
+  position: fixed;
+  inset: 0;
+  /* R5 P6 + R3 resto (revisión final): el gradiente era azul (#3b82f6,
+     blanco sobre él 3,68:1, falla AA) y el color de marca es el verde
+     #15803d (mismo gradiente que el resto de la app). */
+  background: linear-gradient(135deg, #15803d 0%, #166534 100%);
+  z-index: 99999;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.2rem;
+  animation: splashFadeIn 0.3s ease;
+}
+.splash-screen.hide {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.4s;
+}
+@keyframes splashFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.splash-logo {
+  width: 88px;
+  height: 88px;
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(10px);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+  animation: splashPulse 2s ease-in-out infinite;
+}
+@keyframes splashPulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.06);
+  }
+}
+.splash-title {
+  color: #fff;
+  font-size: 1.4rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+}
+.splash-spinner {
+  width: 28px;
+  height: 28px;
+  border: 3px solid rgba(255, 255, 255, 0.25);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: spin 0.9s linear infinite;
+  margin-top: 0.5rem;
+}
+
+@keyframes slideDown {
+  from {
+    transform: translateY(-100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+/* ===== ANIMACIONES DE ENTRADA EN LISTAS ===== */
+.pull-indicator {
+  position: fixed;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--card);
+  color: var(--txt);
+  padding: 0.5rem 1rem;
+  border-radius: 0 0 1rem 1rem;
+  box-shadow: var(--sh-md);
+  z-index: 45;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  transition: transform 0.15s;
+  pointer-events: none;
+}
+.pull-spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--brd-2);
+  border-top-color: var(--pri-txt);
+  border-radius: 50%;
+}
+.pull-spinner.spin {
+  animation: spin 0.7s linear infinite;
+}
+
+/* ===== SAFE MODE ===== */
+/* A13: la cabecera (banner + header) es UN solo bloque sticky
+   (.cabecera-fija). El banner ya no es `position: fixed` ni el header
+   `sticky` por separado: así el banner nunca tapa los botones del header
+   al hacer scroll. z-index 50 como el header de antes: queda por debajo
+   de sheets (90/95) y modales (100/101). */
+.cabecera-fija {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+}
+.safe-mode-banner {
+  background: linear-gradient(135deg, #d97706 0%, #92400e 100%);
+  color: #fff;
+  padding: 0.6rem 0.9rem;
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  box-shadow: 0 4px 12px rgba(217, 119, 6, 0.4);
+  font-size: 0.85rem;
+}
+.safe-mode-banner .btn.ghost {
+  border-color: rgba(255, 255, 255, 0.5);
+  color: #fff;
+}
+
+/* ===== MULTI-TAB ===== */
+/* H-P3/H-P4 (lote r4): los avisos van EN FLUJO NORMAL, arriba del todo,
+   no fijos abajo. Antes eran `position: fixed; bottom: 6rem`: con DOS
+   avisos a la vez (p. ej. pérdida de datos + error de carga) ya se
+   tapaban entre sí, y con los tres de este lote el botón del banner de
+   en medio quedaba sin clic posible (lo vio el E2E del lote r4: el clic
+   en «Entendido» nunca llegaba porque el banner de encima se llevaba el
+   evento). El mismo fijo tapaba «Ver libro diario» en Resúmenes (fix
+   E2E de B3). En flujo se apilan en vertical, cada uno clicable, y
+   ningún botón de la pantalla queda cubierto. Se ven al cargar (la
+   página arranca arriba); si el usuario baja, el indicador de sync
+   sigue diciendo que hay un error. */
+.multi-tab-warn {
+  margin: 0.6rem 0.6rem 0;
+  background: linear-gradient(135deg, #dc2626 0%, #991b1b 100%);
+  color: #fff;
+  padding: 0.7rem 0.9rem;
+  border-radius: var(--r-sm);
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  box-shadow: 0 8px 24px rgba(220, 38, 38, 0.4);
+  font-size: 0.82rem;
+  animation: slideDown 0.3s ease;
+}
+.multi-tab-warn .btn.ghost {
+  border-color: rgba(255, 255, 255, 0.5);
+  color: #fff;
+}
+
+/* Variante CLARA (lote r4): los avisos de la región «Avisos de datos»
+   llevan fondo rosa pálido en línea (`rgba(239, 68, 68, 0.15)`), no el
+   degradado rojo de la clase: con el texto blanco heredado el contraste
+   era 1.32 (ilegible en tema claro; el `fixed` anterior solo lo
+   escondía de axe). En claro el texto es el del tema (`--txt`, oscuro
+   en claro) y el `<b>` sigue en `--bad-txt` (rojo oscuro legible sobre
+   el rosa); el botón fantasma también va oscuro. En tema oscuro el
+   fondo en línea cae sobre fondo oscuro y el texto claro sigue
+   contrastando. */
+.multi-tab-warn.aviso-claro {
+  color: var(--txt);
+}
+.multi-tab-warn.aviso-claro .btn.ghost {
+  color: var(--txt);
+  border-color: var(--brd);
+}
+
+/* ===== CARRITO: LAYOUT FINAL ===== */
+
+.cart-field label {
+  font-size: 0.75rem;
+  color: var(--mut);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding-left: 0.1rem;
+}
+
+/* ===== LINEA TOTAL DEL ITEM ===== */
+.cart-total-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.45rem;
+  font-size: 0.75rem;
+  color: var(--mut);
+  flex-wrap: wrap;
+}
+/* ===== CONTABILIDAD COLAPSABLE ===== */
+.contab-card {
+  padding: 1rem 1.15rem;
+}
+.contab-toggle {
+  cursor: pointer;
+  margin-bottom: 0;
+  user-select: none;
+  padding: 0.2rem 0;
+}
+.contab-card .contab-toggle + div[class] {
+  margin-top: 0.8rem;
+}
+.contab-card .chev {
+  display: inline-flex;
+  transition: transform var(--tr);
+  margin-left: auto;
+}
+.contab-card .chev.open {
+  transform: rotate(180deg);
+}
+

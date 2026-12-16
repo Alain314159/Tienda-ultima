@@ -1,0 +1,300 @@
+/* Balance, stats, badges, formularios y botones. Partido de styles.css en la oleada 4; el orden de @import en styles.css es el orden original. */
+/* ============================================ BALANCE CARDS ============================================ */
+.balance {
+  color: #fff;
+  border-radius: var(--r);
+  padding: 1.5rem 1.3rem;
+  text-align: center;
+  margin-bottom: 0.85rem;
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.balance::before {
+  content: '';
+  position: absolute;
+  top: -50%;
+  right: -30%;
+  width: 60%;
+  height: 200%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.15) 0%, transparent 70%);
+  pointer-events: none;
+  z-index: -1;
+}
+
+.balance.azul {
+  background: linear-gradient(135deg, #2563eb 0%, #1e40af 100%);
+  box-shadow:
+    0 8px 24px -6px rgba(47, 111, 237, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.15);
+}
+.balance.verde {
+  background: linear-gradient(135deg, #15803d 0%, #166534 100%);
+  box-shadow:
+    0 8px 24px -6px rgba(34, 197, 94, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.15);
+}
+.balance.morado {
+  background: linear-gradient(135deg, #7c3aed 0%, #6d28d9 100%);
+  box-shadow:
+    0 8px 24px -6px rgba(168, 85, 247, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.15);
+}
+.balance.neg {
+  background: linear-gradient(135deg, #dc2626 0%, #991b1b 100%);
+  box-shadow:
+    0 8px 24px -6px rgba(239, 68, 68, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.15);
+}
+
+.balance .lbl {
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  margin-bottom: 0.3rem;
+}
+
+.balance .val {
+  font-size: 2.1rem;
+  font-weight: 800;
+  margin: 0.15rem 0;
+  letter-spacing: -0.03em;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  font-variant-numeric: tabular-nums;
+}
+
+.balance .sub {
+  font-size: 0.75rem;
+  opacity: 0.88;
+  font-weight: 500;
+}
+
+/* ============================================ STATS GRID ============================================ */
+.grid2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.65rem;
+}
+
+.stat {
+  background: var(--card);
+  border-radius: var(--r-md);
+  padding: 1rem 0.7rem;
+  text-align: center;
+  box-shadow: var(--sh-sm);
+  border: 1px solid var(--brd);
+  transition:
+    transform var(--tr),
+    box-shadow var(--tr);
+}
+
+.stat:active {
+  transform: scale(0.98);
+}
+
+.stat .lbl {
+  font-size: 0.75rem;
+  color: var(--mut);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  margin-bottom: 0.35rem;
+}
+
+.stat .val {
+  font-size: 1.25rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Sub-línea de las stat cards: desglose de la Ganancia del Dashboard
+   (generada vs retirada). Solo visible cuando hay retiros. */
+.stat .stat-sub {
+  margin-top: 0.3rem;
+  font-size: 0.75rem;
+  color: var(--mut);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+}
+
+/* ============================================ BADGES ============================================ */
+.badge {
+  display: inline-block;
+  padding: 0.18rem 0.55rem;
+  border-radius: 99px;
+  font-size: 0.75rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: #fff;
+  flex-shrink: 0;
+  line-height: 1.4;
+}
+
+.badge.ok {
+  background: #15803d;
+  box-shadow: 0 2px 6px rgba(34, 197, 94, 0.3);
+}
+.badge.low {
+  background: #b45309;
+  box-shadow: 0 2px 6px rgba(245, 158, 11, 0.3);
+}
+.badge.out {
+  background: #b91c1c;
+  box-shadow: 0 2px 6px rgba(239, 68, 68, 0.3);
+}
+.badge.arch {
+  background: var(--mut);
+}
+/* En oscuro --mut es #94a3b8: blanco sobre él da 2,83:1. */
+[data-theme='dark'] .badge.arch {
+  background: #475569;
+}
+
+/* ============================================ FORMS ============================================ */
+input,
+select,
+textarea {
+  width: 100%;
+  padding: 0.8rem 0.95rem;
+  border: 1.5px solid var(--brd);
+  border-radius: var(--r-sm);
+  background: var(--card);
+  color: var(--txt);
+  font-size: 1.0667rem;
+  font-family: inherit;
+  outline: none;
+  transition:
+    border-color var(--tr),
+    box-shadow var(--tr),
+    background var(--tr);
+  margin-bottom: 0.55rem;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--pri);
+  box-shadow: 0 0 0 4px rgba(47, 111, 237, 0.14);
+  background: var(--card);
+}
+
+/* Etiqueta visible de campo de formulario (5.3): mismo estilo que ya
+   usaban las etiquetas sueltas de Ventas/Compras, ahora reutilizable. */
+.fld-label {
+  font-size: 0.75rem;
+  color: var(--mut);
+  font-weight: 700;
+  display: block;
+  margin-bottom: 0.25rem;
+}
+
+/* Etiqueta solo para lectores de pantalla (buscadores y campos cuyo
+   propósito ya explica el placeholder o el contexto visual). */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* A-P7: enlace "Saltar al contenido": fuera de la pantalla hasta que
+   recibe el foco con el teclado; entonces baja a la esquina superior. */
+.skip-link {
+  position: absolute;
+  left: 0.5rem;
+  top: -4rem;
+  z-index: 200;
+  padding: 0.6rem 1rem;
+  background: var(--pri);
+  color: #fff;
+  border-radius: 0.5rem;
+  font-weight: 700;
+  transition: top 0.15s;
+}
+.skip-link:focus {
+  top: 0.5rem;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--mut-2);
+}
+
+/* ============================================ BUTTONS ============================================ */
+.btn {
+  display: block;
+  width: 100%;
+  padding: 0.9rem;
+  border: none;
+  border-radius: var(--r-sm);
+  font-size: 0.93rem;
+  font-weight: 800;
+  font-family: inherit;
+  cursor: pointer;
+  transition:
+    transform var(--tr),
+    box-shadow var(--tr),
+    filter var(--tr);
+  text-align: center;
+  margin-bottom: 0.55rem;
+  letter-spacing: -0.01em;
+  position: relative;
+  overflow: hidden;
+}
+
+.btn:active {
+  transform: scale(0.97);
+  filter: brightness(0.95);
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.btn.pri {
+  background: linear-gradient(135deg, #2563eb 0%, #1e40af 100%);
+  color: #fff;
+  box-shadow: var(--sh-pri);
+}
+.btn.ok {
+  background: linear-gradient(135deg, #15803d 0%, #166534 100%);
+  color: #fff;
+  box-shadow: var(--sh-ok);
+}
+.btn.bad {
+  background: linear-gradient(135deg, #dc2626 0%, #991b1b 100%);
+  color: #fff;
+  box-shadow: var(--sh-bad);
+}
+.btn.warn {
+  background: linear-gradient(135deg, #b45309 0%, #92400e 100%);
+  color: #fff;
+  box-shadow: var(--sh-warn);
+}
+.btn.ghost {
+  background: transparent;
+  border: 1.5px solid var(--brd-2);
+  color: var(--txt);
+}
+.btn.ghost:active {
+  background: var(--bg-2);
+}
+

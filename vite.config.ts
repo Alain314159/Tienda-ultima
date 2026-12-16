@@ -155,6 +155,16 @@ export default defineConfig(({ mode }) => {
             // emparejamiento) y schemas SÍ se quedan: son la vía sin
             // internet para emparejar y para guardar, sin fallback.
             globIgnores: [
+              // Oleada 4: vistas dormidas de cuentas/empleados
+              // (ADR-0015, llave apagada): el bundler emite sus chunks
+              // aunque las rutas no se registren, pero no se
+              // precachean — nadie puede abrirlas. Al reactivar la
+              // llave hay que quitar estas líneas (ver ADR-0015).
+              'assets/EquipoView-*.js',
+              'assets/EquipoView-*.css',
+              'assets/TiendaAhoraView-*.js',
+              'assets/TiendaAhoraView-*.css',
+              'assets/TurnosEmpleadosView-*.js',
               'screenshots/*.png',
               'mockServiceWorker.js',
               'assets/jspdf.es.min-*.js',
