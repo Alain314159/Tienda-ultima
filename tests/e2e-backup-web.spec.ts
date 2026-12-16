@@ -92,9 +92,13 @@ async function abrirDatos(page: Page) {
   )
     return;
   await page.locator('button[aria-label="Ajustes"]').click();
+  // isVisible() no espera: sin esperar al modal, en CI rápido el menú
+  // aún no existía y se saltaba el clic. Esperar a menú o sección.
   const menu = page.locator('button[data-menu="datos"]');
-  if (await menu.isVisible({ timeout: 5000 }).catch(() => false)) await menu.click();
-  await expect(page.locator('[data-seccion="datos"]')).toBeVisible({ timeout: 10000 });
+  const seccion = page.locator('[data-seccion="datos"]');
+  await expect(menu.or(seccion)).toBeVisible({ timeout: 10000 });
+  if (await menu.isVisible().catch(() => false)) await menu.click();
+  await expect(seccion).toBeVisible({ timeout: 10000 });
 }
 
 async function confirmarModal(page: Page) {
@@ -202,7 +206,7 @@ test('respaldo web: Backup ahora → lista → restaurar el más reciente (halla
   const panel2 = page.locator('.modal-box', { hasText: 'Respaldo automático' });
   await expect(panel2).toBeVisible({ timeout: 10000 });
   await panel2.locator('button:has-text("Restaurar el más reciente")').click();
-  await expect(page.locator('.modal-box', { hasText: 'Restaurar backup' })).toBeVisible({ timeout: 10000 });
+  await expect(page.getByRole('alertdialog', { name: 'Restaurar backup' })).toBeVisible({ timeout: 10000 });
   await confirmarModal(page);
   await expect.poll(() => nombresProductos(page), { timeout: 30000 }).not.toContain('Miel e2e');
   await expect.poll(() => nombresProductos(page), { timeout: 30000 }).toContain('Cafe e2e');

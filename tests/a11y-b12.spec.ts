@@ -118,9 +118,10 @@ test('A-P7: skip link primero con Tab, visible al enfocarlo, y lleva el foco al 
   await expect
     .poll(() => page.evaluate(() => (document.activeElement as HTMLElement | null)?.className), { timeout: 5000 })
     .toBe('skip-link');
-  // Al enfocarlo baja a la esquina superior y se ve.
+  // Al enfocarlo baja a la esquina superior y se ve (con transición:
+  // hay que esperar a que termine de bajar, no medir a mitad).
+  await expect.poll(async () => (await link.boundingBox())?.y ?? -999, { timeout: 5000 }).toBeGreaterThanOrEqual(0);
   const despues = await link.boundingBox();
-  expect(despues!.y).toBeGreaterThanOrEqual(0);
   expect(despues!.y).toBeLessThan(100);
   // Enter mueve el foco al <main id="contenido"> (el href no cambia de
   // ruta: el router es hash y el clic va interceptado).
