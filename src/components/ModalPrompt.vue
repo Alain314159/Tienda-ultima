@@ -4,7 +4,7 @@
       <DialogOverlay class="modal no-print" />
       <DialogContent class="modal-box">
         <DialogTitle class="modal-title">{{ titulo }}</DialogTitle>
-        <DialogDescription as="p" style="margin-bottom: 0.8rem; font-size: 0.9rem">
+        <DialogDescription class="u-1e688bdc" as="p">
           {{ msg }}
         </DialogDescription>
         <!-- 5.3: etiqueta asociada + teclado numérico al pedir el PIN
@@ -26,19 +26,18 @@
         />
         <!-- Opciones sugeridas (preguntar({ opciones })): tocar una rellena
              el campo; el campo libre sigue existiendo y se puede editar. -->
-        <div v-if="opciones && opciones.length" style="display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.6rem">
+        <div class="u-90217a25" v-if="opciones && opciones.length">
           <button
             v-for="op in opciones"
             :key="op"
             type="button"
-            class="btn ghost"
-            style="padding: 0.3rem 0.6rem; font-size: 0.85rem"
+            class="btn ghost u-b61023eb"
             @click="$emit('update:value', op)"
           >
             {{ op }}
           </button>
         </div>
-        <div class="grid2" style="margin-top: 0.5rem">
+        <div class="grid2 u-fc215b96">
           <button class="btn ok" @click="$emit('ok', value)">Aceptar</button>
           <button class="btn ghost" @click="$emit('cancelar')">Cancelar</button>
         </div>

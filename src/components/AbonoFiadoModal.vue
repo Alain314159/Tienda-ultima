@@ -6,34 +6,27 @@
       <DialogOverlay class="modal no-print" />
       <DialogContent class="modal-box">
         <DialogTitle as="div" class="modal-title"><icon name="dollar" :size="20"></icon> Abonar fiado</DialogTitle>
-        <DialogDescription as="p" class="texto-09" style="color: var(--mut)">
+        <DialogDescription as="p" class="texto-09 u-42a53c7d">
           {{ fiado?.cliente }} — debe
-          <b style="color: var(--pri-txt)">{{ fiado ? fmt(saldoPendienteDe(fiado)) : '' }}</b>
+          <b class="u-39c5da7c">{{ fiado ? fmt(saldoPendienteDe(fiado)) : '' }}</b>
           de {{ fiado ? fmt(fiado.total) : '' }}
         </DialogDescription>
-        <div style="margin-bottom: 0.5rem">
-          <label
-            for="abono-monto"
-            style="font-size: 0.75rem; color: var(--mut); font-weight: 700; display: block; margin-bottom: 0.25rem"
-            >Monto del abono</label
-          >
+        <div class="u-4d1411da">
+          <label class="u-4f571e53" for="abono-monto">Monto del abono</label>
           <input
+            class="u-16000cc0"
             id="abono-monto"
             v-model="monto"
             type="text"
             inputmode="decimal"
             placeholder="Monto (≤ saldo pendiente)"
             autocomplete="off"
-            style="width: 100%"
           />
         </div>
-        <div style="margin-bottom: 0.5rem">
-          <label
-            for="abono-nota"
-            style="font-size: 0.75rem; color: var(--mut); font-weight: 700; display: block; margin-bottom: 0.25rem"
-            >Nota (opcional)</label
-          >
+        <div class="u-4d1411da">
+          <label class="u-4f571e53" for="abono-nota">Nota (opcional)</label>
           <input
+            class="u-16000cc0"
             id="abono-nota"
             v-model="nota"
             type="text"
@@ -41,16 +34,15 @@
             placeholder="Nota (opcional)"
             autocorrect="on"
             autocapitalize="sentences"
-            style="width: 100%"
           />
         </div>
-        <p class="texto-08" style="color: var(--mut)">
+        <p class="texto-08 u-42a53c7d">
           El abono entra a caja como ingreso. Si abonas el saldo completo, el fiado queda pagado.
         </p>
         <button class="btn ok" @click="confirmarAbono" :disabled="guardando">
           {{ guardando ? 'Guardando…' : 'Registrar abono' }}
         </button>
-        <button class="btn ghost" style="margin-bottom: 0" @click="pedirCerrar">Cancelar</button>
+        <button class="btn ghost u-50435ff2" @click="pedirCerrar">Cancelar</button>
       </DialogContent>
     </DialogPortal>
   </DialogRoot>

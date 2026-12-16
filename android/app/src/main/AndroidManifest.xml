@@ -56,4 +56,11 @@
 
     <!-- C4: la app vibra (navigator.vibrate); declararlo lo hace fiable. -->
     <uses-permission android:name="android.permission.VIBRATE" />
+
+    <!-- Oleada 4: notificaciones locales programadas (arqueo, fiados,
+         stock). El plugin @capacitor/local-notifications ya lo declara
+         en su manifiesto junto a SCHEDULE_EXACT_ALARM y
+         RECEIVE_BOOT_COMPLETED; se repite aquí para que quede visible
+         en el manifiesto de la app. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 </manifest>

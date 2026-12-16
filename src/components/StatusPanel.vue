@@ -4,21 +4,10 @@
   <DialogRoot :open="abierto" @update:open="onOpenChange">
     <DialogPortal>
       <DialogOverlay class="modal no-print" />
-      <DialogContent class="modal-box" style="max-width: 560px; max-height: 85vh; overflow-y: auto">
-        <DialogTitle
-          as="div"
-          class="modal-title"
-          style="display: flex; justify-content: space-between; align-items: center"
-        >
+      <DialogContent class="modal-box u-00c62f27">
+        <DialogTitle as="div" class="modal-title u-f120801a">
           <span><icon name="alert" :size="18" :color="'var(--mut)'"></icon> Actualizaciones de la app</span>
-          <button
-            class="link-btn"
-            aria-label="Cerrar"
-            @click="$emit('close')"
-            style="font-size: 1.2rem; padding: 0 0.5rem"
-          >
-            ×
-          </button>
+          <button class="link-btn u-69c97cb2" aria-label="Cerrar" @click="$emit('close')">×</button>
         </DialogTitle>
         <DialogDescription class="sr-only">
           Versión instalada, actualizaciones disponibles y estado de la sincronización y de GitHub.
@@ -42,45 +31,27 @@
           </div>
 
           <!-- El bundle nuevo no arrancó: el plugin volvió solo al APK. -->
-          <div
-            v-if="estadoOta.huboRollback"
-            class="info-box"
-            style="background: rgb(245 158 11 / 10%); border-color: var(--warn); margin-top: 0.6rem"
-          >
-            <b class="texto-08" style="color: var(--warn-txt)">
+          <div v-if="estadoOta.huboRollback" class="info-box u-358ed2b8">
+            <b class="texto-08 u-b3864f5b">
               La última actualización no arrancó y se volvió sola a la versión del APK.
             </b>
           </div>
 
           <!-- Último fallo OTA. -->
-          <div
-            v-if="estadoOta.ultimoError"
-            class="info-box"
-            style="background: rgb(239 68 68 / 10%); border-color: var(--bad); margin-top: 0.6rem"
-          >
-            <b class="texto-08" style="color: var(--bad-txt)">Error: {{ estadoOta.ultimoError.mensaje }}</b>
+          <div v-if="estadoOta.ultimoError" class="info-box u-5c6f77b7">
+            <b class="texto-08 u-015207d8">Error: {{ estadoOta.ultimoError.mensaje }}</b>
           </div>
 
           <!-- Actualización disponible. -->
-          <div v-if="manifiesto && estadoOta.disponible" class="info-box" style="margin-top: 0.6rem">
-            <div style="font-size: 0.75rem; color: var(--mut); margin-bottom: 0.3rem">HAY UNA ACTUALIZACIÓN</div>
-            <div class="texto-09" style="font-weight: 700; margin-bottom: 0.2rem">
-              Versión {{ manifiesto.version }} · {{ fmtMB(manifiesto.size) }}
-            </div>
-            <div v-if="manifiesto.notes" style="font-size: 0.75rem; color: var(--mut)">{{ manifiesto.notes }}</div>
+          <div v-if="manifiesto && estadoOta.disponible" class="info-box u-7f03210f">
+            <div class="u-dd6ea25d">HAY UNA ACTUALIZACIÓN</div>
+            <div class="texto-09 u-fb493956">Versión {{ manifiesto.version }} · {{ fmtMB(manifiesto.size) }}</div>
+            <div class="u-cad27741" v-if="manifiesto.notes">{{ manifiesto.notes }}</div>
           </div>
 
           <!-- Progreso de descarga. -->
-          <div v-if="estadoOta.descargando && estadoOta.progreso" style="margin-top: 0.6rem">
-            <div
-              style="
-                display: flex;
-                justify-content: space-between;
-                font-size: 0.75rem;
-                color: var(--mut);
-                margin-bottom: 0.3rem;
-              "
-            >
+          <div class="u-7f03210f" v-if="estadoOta.descargando && estadoOta.progreso">
+            <div class="u-411d2a92">
               <span>Descargando…</span>
               <span>
                 {{ porcentaje }}% · {{ fmtMB(estadoOta.progreso.descargado) }} /
@@ -91,26 +62,19 @@
               <div class="storage-bar-fill" :style="{ width: porcentaje + '%' }"></div>
             </div>
           </div>
-          <div
-            v-if="pausado && estadoOta.progreso && !estadoOta.descargando"
-            style="font-size: 0.75rem; color: var(--mut); margin-top: 0.6rem"
-          >
+          <div class="u-360552e9" v-if="pausado && estadoOta.progreso && !estadoOta.descargando">
             Descarga pausada en {{ porcentaje }}% ({{ fmtMB(estadoOta.progreso.descargado) }} de
             {{ fmtMB(estadoOta.progreso.total) }}). Se reanuda donde quedó.
           </div>
 
           <!-- Pregunta por datos móviles (una vez por versión). -->
-          <div
-            v-if="preguntarDatos && manifiesto"
-            class="info-box"
-            style="background: rgb(245 158 11 / 10%); border-color: var(--warn); margin-top: 0.6rem"
-          >
-            <div class="texto-09" style="font-weight: 700; margin-bottom: 0.2rem">Descargar con datos móviles</div>
-            <div style="font-size: 0.75rem; color: var(--mut); margin-bottom: 0.5rem">
+          <div v-if="preguntarDatos && manifiesto" class="info-box u-358ed2b8">
+            <div class="texto-09 u-fb493956">Descargar con datos móviles</div>
+            <div class="u-76206ec3">
               La actualización {{ manifiesto.version }} pesa {{ fmtMB(manifiesto.size) }}. Con WiFi descarga sola; con
               datos móviles se pregunta una vez.
             </div>
-            <div style="display: flex; gap: 0.5rem; flex-wrap: wrap">
+            <div class="u-9cdc00f8">
               <button class="btn" @click="descargar(true)" :disabled="ocupado">Sí, descargar</button>
               <button class="btn ghost" @click="rechazarDatos" :disabled="ocupado">No, ahora no</button>
             </div>
@@ -121,7 +85,7 @@
                era un control muerto que solo dejaba un mensaje diciendo
                que en web la app se actualiza al recargar; esa explicación
                queda en el texto de abajo, sin botón. -->
-          <div v-if="esNativoApp" style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.7rem">
+          <div class="u-54e4b8e2" v-if="esNativoApp">
             <button
               v-if="manifiesto && estadoOta.disponible && !estadoOta.descargando && !pausado"
               class="btn"
@@ -139,10 +103,10 @@
               Volver a la versión del APK
             </button>
           </div>
-          <div v-if="mensajeOta" style="font-size: 0.75rem; color: var(--mut); margin-top: 0.5rem">
+          <div class="u-60351281" v-if="mensajeOta">
             {{ mensajeOta }}
           </div>
-          <div v-if="!esNativoApp" style="font-size: 0.75rem; color: var(--mut); margin-top: 0.5rem">
+          <div class="u-60351281" v-if="!esNativoApp">
             Las actualizaciones OTA solo funcionan en la app instalada (APK). En el navegador la app se actualiza sola
             al recargar.
           </div>
@@ -163,58 +127,43 @@
                compilaciones del APK y de la demo web no lo incluyen,
                así que ahí esta sección siempre está deshabilitada.
                Sin token no se pide nada a api.github.com. -->
-          <div v-if="!ghDisponible" class="info-box" style="margin-bottom: 0.6rem">
-            <div style="font-size: 0.75rem; color: var(--mut)">
+          <div v-if="!ghDisponible" class="info-box u-88ed4cc0">
+            <div class="u-cad27741">
               La actividad de GitHub no está disponible en esta compilación: no se configuró token de GitHub al compilar
               la app. Las actualizaciones de la app no dependen de esto.
             </div>
           </div>
 
-          <div v-else-if="ghError" class="info-box" style="background: rgb(239 68 68 / 10%); border-color: var(--bad)">
-            <b class="texto-08" style="color: var(--bad-txt)">Error: {{ ghError }}</b>
+          <div v-else-if="ghError" class="info-box u-a76a2ebd">
+            <b class="texto-08 u-015207d8">Error: {{ ghError }}</b>
           </div>
 
           <div v-else>
             <!-- Ultimo commit -->
-            <div v-if="ghCommit" class="info-box" style="margin-bottom: 0.6rem">
-              <div style="font-size: 0.75rem; color: var(--mut); margin-bottom: 0.3rem">ULTIMO COMMIT</div>
-              <div class="texto-09" style="font-weight: 700; margin-bottom: 0.2rem">{{ ghCommit.msg }}</div>
-              <div style="font-size: 0.75rem; color: var(--mut)">{{ ghCommit.hash }} · {{ ghCommit.date }}</div>
+            <div v-if="ghCommit" class="info-box u-88ed4cc0">
+              <div class="u-dd6ea25d">ULTIMO COMMIT</div>
+              <div class="texto-09 u-fb493956">{{ ghCommit.msg }}</div>
+              <div class="u-cad27741">{{ ghCommit.hash }} · {{ ghCommit.date }}</div>
             </div>
 
             <!-- Workflows recientes -->
-            <div v-if="ghRuns.length" style="margin-bottom: 0.6rem">
-              <div style="font-size: 0.75rem; color: var(--mut); margin-bottom: 0.4rem">WORKFLOWS RECIENTES</div>
-              <div
-                v-for="r in ghRuns"
-                :key="r.id"
-                style="
-                  display: flex;
-                  justify-content: space-between;
-                  align-items: center;
-                  padding: 0.4rem 0.6rem;
-                  border: 1px solid var(--brd);
-                  border-radius: 8px;
-                  margin-bottom: 0.3rem;
-                  font-size: 0.75rem;
-                "
-              >
-                <div style="flex: 1; overflow: hidden">
-                  <div style="font-weight: 600; text-overflow: ellipsis; white-space: nowrap; overflow: hidden">
+            <div class="u-88ed4cc0" v-if="ghRuns.length">
+              <div class="u-5f736716">WORKFLOWS RECIENTES</div>
+              <div class="u-c85dc5b2" v-for="r in ghRuns" :key="r.id">
+                <div class="u-0732074f">
+                  <div class="u-f73e02f9">
                     {{ r.name }}
                   </div>
-                  <div style="color: var(--mut); font-size: 0.75rem">{{ r.date }}</div>
+                  <div class="u-54235c19">{{ r.date }}</div>
                 </div>
                 <span :class="'status-badge status-' + r.status">{{ r.statusLabel }}</span>
               </div>
             </div>
 
-            <div v-if="ghLoading" style="text-align: center; font-size: 0.75rem; color: var(--mut); padding: 0.5rem">
-              Cargando...
-            </div>
+            <div class="u-f92de257" v-if="ghLoading">Cargando...</div>
           </div>
 
-          <button v-if="ghDisponible" class="btn ghost" @click="cargarGitHub" :disabled="ghLoading" style="width: 100%">
+          <button v-if="ghDisponible" class="btn ghost u-16000cc0" @click="cargarGitHub" :disabled="ghLoading">
             {{ ghLoading ? 'Cargando...' : 'Refrescar GitHub' }}
           </button>
         </div>

@@ -4,7 +4,7 @@
 
     <div class="card">
       <h2 class="card-title"><icon name="users" :size="18"></icon> Equipo de la tienda</h2>
-      <div class="info-box" style="margin-bottom: 0.6rem">
+      <div class="info-box u-88ed4cc0">
         Solo el jefe ve esta pantalla. Aquí se crean los empleados (nombre + usuario y contraseña), se les entrega su
         invitación (código de 6 dígitos o QR) y se les revoca el acceso. El empleado vende con su usuario y su
         contraseña y nunca ve esta pantalla. Con internet, la cuenta del empleado en la nube se crea al crearlo (o
@@ -14,7 +14,7 @@
       </div>
 
       <!-- Añadir empleado -->
-      <h3 class="card-title" style="font-size: 0.95rem">Añadir empleado</h3>
+      <h3 class="card-title u-000a3510">Añadir empleado</h3>
       <div class="form-grid">
         <label class="lbl" for="eq-nombre">Nombre</label>
         <input id="eq-nombre" v-model="form.nombre" type="text" placeholder="Nombre del empleado" autocorrect="on" />
@@ -50,7 +50,7 @@
         </div>
       </div>
       <p v-if="errorForm" class="error-msg" role="alert">{{ errorForm }}</p>
-      <p class="muted" style="font-size: 0.72rem">
+      <p class="muted u-c0c6b991">
         La contraseña se guarda solo como hash y nunca se muestra. Dísela al empleado en persona: no se puede recuperar
         después, solo cambiarla. Con su usuario y su contraseña entra directo en su teléfono (con internet); sin
         internet entra si ya entró antes en ese teléfono. El usuario es único en toda la nube: si otra tienda ya lo usa,
@@ -85,18 +85,18 @@
           <span v-else class="badge badge-warn">Sin acceso</span>
           <span class="muted"> · {{ textoCamino(equipo.caminoDe(e.id)) }}</span>
           <span v-if="e.bloqueado" class="badge badge-danger">Bloqueado</span>
-          <div class="muted" style="font-size: 0.78rem">
+          <div class="muted u-ac4a3003">
             Último contacto: {{ formatearUltimoContacto(equipo.ultimoContactoDe(e.id)) }}
             <span v-if="credencialCaducada(e)" class="badge badge-danger">Credencial caducada</span>
             <span v-else-if="credencialPorCaducar(e)" class="badge badge-warn">Credencial por caducar</span>
           </div>
-          <div v-if="e.caducidadCredencial" class="muted" style="font-size: 0.78rem">
+          <div v-if="e.caducidadCredencial" class="muted u-ac4a3003">
             Credencial válida hasta {{ fechaCorta(e.caducidadCredencial) }} · {{ textoDuracionSesionEmpleado() }}
           </div>
-          <div v-else class="muted" style="font-size: 0.78rem">
+          <div v-else class="muted u-ac4a3003">
             Credencial válida: indefinida · {{ textoDuracionSesionEmpleado(true) }}
           </div>
-          <div v-if="e.bloqueado" class="muted" style="font-size: 0.78rem">
+          <div v-if="e.bloqueado" class="muted u-ac4a3003">
             Terminal bloqueado{{ e.bloqueadoEn ? ` el ${fechaCorta(e.bloqueadoEn)}` : '' }}: no puede vender ni cobrar
             abonos hasta que lo desbloquees.
           </div>
@@ -123,18 +123,18 @@
         </div>
         <!-- Enviar aviso (Lote A10, diseño §7.3): nota de una vía que el empleado ve en Ventas; la lectura vuelve como «visto». -->
         <div v-if="avisoPara === e.id" class="cambio-pin">
-          <p class="muted" style="font-size: 0.78rem">
+          <p class="muted u-ac4a3003">
             Aviso para {{ e.nombre }}: lo verá como tarjeta en Ventas hasta que lo marque como leído (máx.
             {{ AVISO_TEXTO_MAX }} caracteres).
           </p>
-          <div style="display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap">
+          <div class="u-9f35ffe4">
             <input
+              class="u-dc1cfae5"
               v-model="textoAviso"
               type="text"
               :maxlength="AVISO_TEXTO_MAX"
               placeholder="Ej.: Cierra a las 6"
               aria-label="Texto del aviso"
-              style="flex: 1; min-width: 12rem"
             />
             <button class="btn pri btn-inline" :disabled="enviandoAviso" @click="confirmarAviso(e.id)">Enviar</button>
             <button class="btn ghost btn-inline" @click="cancelarAviso">Cancelar</button>
@@ -142,9 +142,9 @@
           <p v-if="errorAviso" class="error-msg" role="alert">{{ errorAviso }}</p>
         </div>
         <!-- Avisos enviados a este empleado, con su acuse de lectura. -->
-        <div v-if="avisos.avisosDe(e.id).length > 0" class="cambio-pin" style="margin-top: 0.4rem">
-          <p class="muted" style="font-size: 0.78rem; margin-bottom: 0.3rem">Avisos enviados:</p>
-          <div v-for="a in avisos.avisosDe(e.id)" :key="a.id" class="muted" style="font-size: 0.78rem">
+        <div v-if="avisos.avisosDe(e.id).length > 0" class="cambio-pin u-3860e58b">
+          <p class="muted u-83e9b067">Avisos enviados:</p>
+          <div v-for="a in avisos.avisosDe(e.id)" :key="a.id" class="muted u-ac4a3003">
             «{{ a.texto }}» · {{ fechaCorta(a.fecha) }} ·
             <span v-if="a.leido" class="badge badge-ok">Visto{{ a.leidoEn ? ` ${fechaCorta(a.leidoEn)}` : '' }}</span>
             <span v-else class="badge badge-warn">Sin leer</span>
@@ -152,11 +152,11 @@
         </div>
         <!-- Cambio de PIN: revocar y volver a crear (diseño §2.1) -->
         <div v-if="cambioPinPara === e.id" class="cambio-pin">
-          <p class="muted" style="font-size: 0.78rem">
+          <p class="muted u-ac4a3003">
             Cambiar el PIN revoca a {{ e.nombre }} y lo crea de nuevo con el PIN nuevo (mismo nombre). El PIN viejo deja
             de funcionar en la siguiente sincronización.
           </p>
-          <div style="display: flex; gap: 0.4rem; align-items: center">
+          <div class="u-d93d58fa">
             <input
               v-model="pinNuevo"
               type="password"
@@ -174,14 +174,14 @@
         </div>
         <!-- Cambio de contraseña: misma fila, solo cambia el hash (D9 nuevo) -->
         <div v-if="cambioClavePara === e.id" class="cambio-pin">
-          <p class="muted" style="font-size: 0.78rem">
+          <p class="muted u-ac4a3003">
             La contraseña nueva es la que usará {{ e.nombre }} para entrar. La vieja deja de funcionar en cuanto su
             teléfono sincronice. El usuario (@{{ e.usuario }}) no cambia.
             <span v-if="equipo.caminoDe(e.id) === 'nube'">
               Como ya tiene cuenta en la nube, escribe también la actual: sin ella no se puede cambiar la de la nube.
             </span>
           </p>
-          <div style="display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap">
+          <div class="u-9f35ffe4">
             <input
               v-if="equipo.caminoDe(e.id) === 'nube'"
               v-model="claveActual"
@@ -206,12 +206,12 @@
         </div>
         <!-- Crear la cuenta en la nube (login directo, rediseño 2026-12-07): el empleado entra directo con su usuario y su contraseña. -->
         <div v-if="cuentaNubePara === e.id" class="cambio-pin">
-          <p class="muted" style="font-size: 0.78rem">
+          <p class="muted u-ac4a3003">
             Crea la cuenta de {{ e.nombre }} (@{{ e.usuario }}) en la nube y la une a tu tienda: entra directo en su
             teléfono con su usuario y su contraseña, sin WiFi previo. Escribe su contraseña (la que le diste al
             crearlo).
           </p>
-          <div style="display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap">
+          <div class="u-9f35ffe4">
             <input
               v-model="claveCuentaNube"
               type="text"
@@ -228,10 +228,10 @@
         </div>
         <!-- Dar acceso a un empleado creado antes de A5 (solo con PIN local) -->
         <div v-if="accesoPara === e.id" class="cambio-pin">
-          <p class="muted" style="font-size: 0.78rem">
+          <p class="muted u-ac4a3003">
             {{ e.nombre }} no tiene usuario ni contraseña todavía: dale un acceso para que pueda entrar en su teléfono.
           </p>
-          <div style="display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap">
+          <div class="u-9f35ffe4">
             <input
               v-model="accesoUsuario"
               type="text"
@@ -260,7 +260,7 @@
     <!-- Invitación: código + QR -->
     <div v-if="invitacionPara" class="card">
       <h2 class="card-title"><icon name="share" :size="18"></icon> Invitación de {{ nombreInvitacion }}</h2>
-      <p class="muted" style="font-size: 0.8rem">
+      <p class="muted u-0fedcf94">
         En el teléfono del empleado: «Nube y cuenta» → «Entrar como empleado» con su usuario
         <span v-if="usuarioInvitacion"
           >(<strong>@{{ usuarioInvitacion }}</strong
@@ -272,14 +272,14 @@
         cuenta por QR).
       </p>
       <div class="codigo-invitacion" aria-label="Código de invitación">{{ codigoInvitacion }}</div>
-      <div style="display: flex; gap: 0.4rem; flex-wrap: wrap; margin: 0.5rem 0">
+      <div class="u-eaba1c9f">
         <button class="btn ghost btn-inline" @click="copiarCodigo">Copiar código</button>
         <button class="btn ghost btn-inline" @click="regenerarCodigo">Generar código nuevo</button>
         <button class="btn ghost btn-inline" @click="invitacionPara = null">Cerrar</button>
       </div>
       <canvas ref="qrCanvas" width="320" height="320" aria-label="Código QR de invitación"></canvas>
       <p v-if="errorQr" class="error-msg" role="alert">{{ errorQr }}</p>
-      <div v-if="invitacionLocal" class="muted" style="font-size: 0.78rem">
+      <div v-if="invitacionLocal" class="muted u-ac4a3003">
         <span v-if="usuarioInvitacion"
           >Usuario: <strong>@{{ usuarioInvitacion }}</strong> · </span
         >La contraseña dísela en persona: no se muestra ni se puede recuperar, solo cambiarla.
@@ -294,7 +294,7 @@
       <div v-for="e in equipo.empleadosRevocados" :key="e.id" class="empleado-row">
         <div class="empleado-info">
           <strong>{{ e.nombre }}</strong>
-          <div class="muted" style="font-size: 0.78rem">
+          <div class="muted u-ac4a3003">
             Revocado el {{ e.fechaRevocacion ? fechaCorta(e.fechaRevocacion) : '—' }}
             <span v-if="equipo.revocacionPendienteDe(e.id)" class="badge badge-warn">
               Revocación pendiente de entrega
@@ -304,7 +304,7 @@
           </div>
         </div>
       </div>
-      <p class="muted" style="font-size: 0.78rem">
+      <p class="muted u-ac4a3003">
         «Pendiente de entrega» = su teléfono no se ha visto desde la revocación y aún no pudo recibirla. En cuanto
         sincronice, se bloquea solo y borra los datos del negocio.
       </p>

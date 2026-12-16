@@ -11,32 +11,17 @@
     class="no-print"
   >
     <!-- ALERTA DE PERDIDA DE DATOS -->
-    <div
-      v-if="alertaPerdidaDatos"
-      class="multi-tab-warn aviso-claro no-print"
-      style="background: rgb(239 68 68 / 15%); border: 1px solid var(--bad)"
-    >
-      <div style="flex: 1">
-        <b style="color: var(--bad-txt)">⚠ Tus datos parecen haberse perdido</b><br />
-        <span style="font-size: 0.75rem"
+    <div v-if="alertaPerdidaDatos" class="multi-tab-warn aviso-claro no-print u-b87a4bd5">
+      <div class="u-634a28be">
+        <b class="u-015207d8">⚠ Tus datos parecen haberse perdido</b><br />
+        <span class="u-de0c8012"
           >La app está configurada pero la base de datos está vacía. Restaura desde un respaldo.</span
         >
-        <div style="display: flex; gap: 0.4rem; margin-top: 0.5rem; flex-wrap: wrap">
-          <button
-            v-if="backup.ultimoBackup"
-            class="btn ok"
-            style="width: auto; margin: 0; padding: 0.4rem 0.7rem; font-size: 0.75rem"
-            @click="backup.restaurarBackupAuto"
-          >
+        <div class="u-4a46dc05">
+          <button v-if="backup.ultimoBackup" class="btn ok u-3dcdb356" @click="backup.restaurarBackupAuto">
             Restaurar backup local
           </button>
-          <button
-            class="btn ghost"
-            style="width: auto; margin: 0; padding: 0.4rem 0.7rem; font-size: 0.75rem"
-            @click="emit('descartar-perdida')"
-          >
-            Descartar
-          </button>
+          <button class="btn ghost u-3dcdb356" @click="emit('descartar-perdida')">Descartar</button>
         </div>
       </div>
     </div>
@@ -46,25 +31,15 @@
          inicio no se pudo leer y los totales en memoria son ceros o
          parciales. Solo «Reintentar» lo quita (cuando la carga tenga
          éxito). Mientras esté visible, arqueo y cobro están bloqueados. -->
-    <div
-      v-if="errorCargaInicio.length > 0"
-      class="multi-tab-warn aviso-claro no-print"
-      role="alert"
-      style="background: rgb(239 68 68 / 15%); border: 1px solid var(--bad)"
-    >
-      <div style="flex: 1">
-        <b style="color: var(--bad-txt)">⚠ No se pudieron cargar los datos</b><br />
-        <span style="font-size: 0.75rem"
+    <div v-if="errorCargaInicio.length > 0" class="multi-tab-warn aviso-claro no-print u-b87a4bd5" role="alert">
+      <div class="u-634a28be">
+        <b class="u-015207d8">⚠ No se pudieron cargar los datos</b><br />
+        <span class="u-de0c8012"
           >No se pudo leer la base de datos ({{ errorCargaInicio.join(', ') }}). Los totales pueden estar en cero: no
           vendas ni hagas arqueos hasta reintentarlo.</span
         >
-        <div style="display: flex; gap: 0.4rem; margin-top: 0.5rem; flex-wrap: wrap">
-          <button
-            class="btn ok"
-            style="width: auto; margin: 0; padding: 0.4rem 0.7rem; font-size: 0.75rem"
-            :disabled="reintentandoCarga"
-            @click="reintentarCargaInicio"
-          >
+        <div class="u-4a46dc05">
+          <button class="btn ok u-3dcdb356" :disabled="reintentandoCarga" @click="reintentarCargaInicio">
             {{ reintentandoCarga ? 'Reintentando…' : 'Reintentar' }}
           </button>
         </div>
@@ -76,26 +51,15 @@
          conexión. «Reintentar» recarga la app (el registro se reintenta
          al arrancar). En flujo normal, arriba del todo: un banner fijo
          abajo taparía botones (lección del fix E2E). -->
-    <div
-      v-if="falloSW"
-      class="multi-tab-warn aviso-claro no-print"
-      role="alert"
-      style="background: rgb(239 68 68 / 15%); border: 1px solid var(--bad)"
-    >
-      <div style="flex: 1">
-        <b style="color: var(--bad-txt)">⚠ El modo sin conexión no está disponible</b><br />
-        <span style="font-size: 0.75rem"
+    <div v-if="falloSW" class="multi-tab-warn aviso-claro no-print u-b87a4bd5" role="alert">
+      <div class="u-634a28be">
+        <b class="u-015207d8">⚠ El modo sin conexión no está disponible</b><br />
+        <span class="u-de0c8012"
           >El service worker no se pudo registrar: sin él, la app no abre sin internet. Revisa la conexión y
           reintenta.</span
         >
-        <div style="display: flex; gap: 0.4rem; margin-top: 0.5rem; flex-wrap: wrap">
-          <button
-            class="btn ok"
-            style="width: auto; margin: 0; padding: 0.4rem 0.7rem; font-size: 0.75rem"
-            @click="recargarApp"
-          >
-            Reintentar
-          </button>
+        <div class="u-4a46dc05">
+          <button class="btn ok u-3dcdb356" @click="recargarApp">Reintentar</button>
         </div>
       </div>
     </div>
@@ -104,25 +68,14 @@
     <!-- Esta pestaña no pudo abrir la base de datos porque otra (con una
          versión vieja) la tiene abierta. Descartable: la otra pestaña
          también avisa que recargue. -->
-    <div
-      v-if="bdBloqueada"
-      class="multi-tab-warn aviso-claro no-print"
-      role="alert"
-      style="background: rgb(239 68 68 / 15%); border: 1px solid var(--bad)"
-    >
-      <div style="flex: 1">
-        <b style="color: var(--bad-txt)">⚠ Cierra la otra pestaña o ventana de Tienda Pro</b><br />
-        <span style="font-size: 0.75rem"
+    <div v-if="bdBloqueada" class="multi-tab-warn aviso-claro no-print u-b87a4bd5" role="alert">
+      <div class="u-634a28be">
+        <b class="u-015207d8">⚠ Cierra la otra pestaña o ventana de Tienda Pro</b><br />
+        <span class="u-de0c8012"
           >Otra pestaña tiene la base de datos abierta y bloquea la actualización. Ciérrala y vuelve a intentarlo.</span
         >
-        <div style="display: flex; gap: 0.4rem; margin-top: 0.5rem; flex-wrap: wrap">
-          <button
-            class="btn ghost"
-            style="width: auto; margin: 0; padding: 0.4rem 0.7rem; font-size: 0.75rem"
-            @click="emit('descartar-bd-bloqueada')"
-          >
-            Entendido
-          </button>
+        <div class="u-4a46dc05">
+          <button class="btn ghost u-3dcdb356" @click="emit('descartar-bd-bloqueada')">Entendido</button>
         </div>
       </div>
     </div>
@@ -131,25 +84,12 @@
     <!-- Esta pestaña tiene código viejo y otra pide subir la versión de
          la base de datos. La conexión ya se cerró para no bloquear la
          actualización; «Recargar» trae el código nuevo. -->
-    <div
-      v-if="versionNuevaBD"
-      class="multi-tab-warn aviso-claro no-print"
-      role="alert"
-      style="background: rgb(239 68 68 / 15%); border: 1px solid var(--bad)"
-    >
-      <div style="flex: 1">
-        <b style="color: var(--bad-txt)">⚠ Hay una versión nueva de Tienda Pro</b><br />
-        <span style="font-size: 0.75rem"
-          >Esta pestaña tiene una versión vieja. Recarga para usar la versión nueva.</span
-        >
-        <div style="display: flex; gap: 0.4rem; margin-top: 0.5rem; flex-wrap: wrap">
-          <button
-            class="btn ok"
-            style="width: auto; margin: 0; padding: 0.4rem 0.7rem; font-size: 0.75rem"
-            @click="recargarApp"
-          >
-            Recargar ahora
-          </button>
+    <div v-if="versionNuevaBD" class="multi-tab-warn aviso-claro no-print u-b87a4bd5" role="alert">
+      <div class="u-634a28be">
+        <b class="u-015207d8">⚠ Hay una versión nueva de Tienda Pro</b><br />
+        <span class="u-de0c8012">Esta pestaña tiene una versión vieja. Recarga para usar la versión nueva.</span>
+        <div class="u-4a46dc05">
+          <button class="btn ok u-3dcdb356" @click="recargarApp">Recargar ahora</button>
         </div>
       </div>
     </div>

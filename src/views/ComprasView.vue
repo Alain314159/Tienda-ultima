@@ -8,9 +8,7 @@
       </h2>
       <!-- E8 cerrado (oleada 2): las compras son solo en efectivo,
            igual que ventas y gastos; toda compra resta de caja. -->
-      <p class="texto-08" style="color: var(--mut); margin: 0 0 0.6rem">
-        Las compras se pagan solo en efectivo y restan de la caja.
-      </p>
+      <p class="texto-08 u-cc6a190f">Las compras se pagan solo en efectivo y restan de la caja.</p>
       <div v-if="!compraForm.productoId">
         <div class="search">
           <label class="sr-only" for="busq-compra">Buscar producto para comprar</label>
@@ -41,14 +39,8 @@
           <!-- E19: el vacío de búsqueda lleva a crear el producto. -->
           <div v-if="listaCompra.length === 0" class="empty">
             Sin coincidencias
-            <div style="margin-top: 0.6rem">
-              <button
-                class="btn ghost"
-                style="width: auto; margin: 0; padding: 0.6rem 1rem"
-                @click="irAInventarioCrear"
-              >
-                Crear producto en Inventario
-              </button>
+            <div class="u-7f03210f">
+              <button class="btn ghost u-65dfb412" @click="irAInventarioCrear">Crear producto en Inventario</button>
             </div>
           </div>
           <!-- A-P1: mismo patrón que el selector de VentasView (role +
@@ -64,12 +56,12 @@
             @keydown="teclaActiva($event, () => selCompra(p))"
           >
             <span>{{ p.nombre }}</span>
-            <span style="color: var(--mut)">Stock {{ fmtCant(productosStore.stock(p.id)) }} {{ p.unidad || '' }}</span>
+            <span class="u-42a53c7d">Stock {{ fmtCant(productosStore.stock(p.id)) }} {{ p.unidad || '' }}</span>
           </div>
         </div>
       </div>
       <div v-if="compraForm.productoId">
-        <div class="row" style="border: none; padding: 0.2rem 0">
+        <div class="row u-22b7b30e">
           <span>Producto</span><b>{{ compraForm.nombre }}</b>
         </div>
 
@@ -107,11 +99,11 @@
         </div>
 
         <div v-if="n(compraForm.cantidad) > 0 && n(compraForm.costo) >= 0" class="compra-resumen">
-          <div class="row" style="border: none; padding: 0.2rem 0">
+          <div class="row u-22b7b30e">
             <span>Costo por unidad</span>
             <b>{{ fmt(compraCostoUnitarioFinal()) }}</b>
           </div>
-          <div class="row total" style="border: none; padding: 0.3rem 0">
+          <div class="row total u-dbaa9a47">
             <span>TOTAL</span>
             <b>{{ fmt(compraTotalFinal()) }}</b>
           </div>
@@ -186,9 +178,8 @@
                  (title al pasar el cursor y toast al tocarlo). -->
             <span
               v-else-if="!c.anulada"
-              class="lock"
+              class="lock u-74fa97c2"
               title="No se puede editar: el lote ya tiene ventas"
-              style="cursor: pointer"
               @click="toastMsg('No se puede editar: el lote ya tiene ventas')"
               ><icon name="lock" :size="15" :color="'var(--mut)'"></icon
             ></span>

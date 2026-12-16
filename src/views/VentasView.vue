@@ -4,14 +4,9 @@
     <!-- Lote A10: acceso revocado — el teléfono se bloquea solo al recibir
          la revocación y borra los datos del negocio. ADR-0015: con las
          cuentas desactivadas ninguna de estas tarjetas se muestra. -->
-    <div
-      v-if="CUENTAS_EMPLEADOS_ACTIVO && empleadoStore.revocado"
-      class="card"
-      role="alert"
-      style="border-left: 4px solid var(--bad-d)"
-    >
+    <div v-if="CUENTAS_EMPLEADOS_ACTIVO && empleadoStore.revocado" class="card u-53663b8b" role="alert">
       <h2 class="card-title">Tu acceso fue revocado</h2>
-      <p class="muted" style="font-size: 0.85rem">
+      <p class="muted u-ae1d0eae">
         El jefe te quitó el acceso a la tienda. Este teléfono ya no tiene los datos del negocio: se borraron al recibir
         la revocación. Si crees que es un error, habla con el jefe: tiene que crearte de nuevo.
       </p>
@@ -19,12 +14,11 @@
     <!-- Lote A10: terminal bloqueado por el jefe — temporal, no borra nada. -->
     <div
       v-else-if="CUENTAS_EMPLEADOS_ACTIVO && empleadoStore.bloqueado && empleadoStore.haySesionEmpleado"
-      class="card"
+      class="card u-41415797"
       role="alert"
-      style="border-left: 4px solid var(--warn)"
     >
       <h2 class="card-title">Terminal bloqueado por el jefe</h2>
-      <p class="muted" style="font-size: 0.85rem">
+      <p class="muted u-ae1d0eae">
         No puedes vender ni cobrar abonos hasta que el jefe te desbloquee. No se borró nada: al desbloquearlo sigues
         como estabas.
       </p>
@@ -38,11 +32,11 @@
         !empleadoStore.revocado
       "
     >
-      <div v-for="a in avisosSinLeer" :key="a.id" class="card" style="border-left: 4px solid var(--pri)">
-        <div style="display: flex; gap: 0.5rem; align-items: flex-start">
-          <div style="flex: 1">
+      <div v-for="a in avisosSinLeer" :key="a.id" class="card u-fb493ebf">
+        <div class="u-01eb660c">
+          <div class="u-634a28be">
             <b>Aviso del jefe</b>
-            <div style="margin-top: 0.2rem">{{ a.texto }}</div>
+            <div class="u-98bfe37e">{{ a.texto }}</div>
           </div>
           <button class="btn pri btn-inline" @click="marcarAvisoLeido(a.id)">Entendido</button>
         </div>
@@ -58,34 +52,17 @@
 
       <!-- FAVORITOS (#7, lote N1): los marca el jefe en Inventario
            (formulario o pulsación larga). Un toque los mete al carrito. -->
-      <div v-if="favoritosConStock.length" style="margin-bottom: 0.6rem">
-        <div class="det" style="font-size: 0.72rem; color: var(--mut); margin-bottom: 0.3rem">★ Favoritos</div>
+      <div class="u-88ed4cc0" v-if="favoritosConStock.length">
+        <div class="det u-a0f84cf6">★ Favoritos</div>
         <!-- R3 P11: data-sin-swipe: la fila desplaza en horizontal; el
              swipe de cambio de sección no debe robarle el gesto.
              La máscara desvanece el borde derecho: pista visual de que
              hay más favoritos a la derecha (revisión final, FIX-F). -->
-        <div
-          data-sin-swipe
-          style="
-            display: flex;
-            gap: 0.4rem;
-            overflow-x: auto;
-            padding-bottom: 0.2rem;
-            mask-image: linear-gradient(to right, #000 88%, transparent 100%);
-          "
-        >
+        <div class="u-b94a8680" data-sin-swipe>
           <button
             v-for="p in favoritosConStock"
             :key="'fav-' + p.id"
-            class="btn ghost"
-            style="
-              width: auto;
-              margin: 0;
-              min-height: 2.75rem;
-              padding: 0.6rem 0.8rem;
-              font-size: 0.78rem;
-              white-space: nowrap;
-            "
+            class="btn ghost u-64426b6f"
             @click="agregarAlCarrito(p)"
           >
             ★ {{ p.nombre }} · {{ fmt(p.precio) }}<span v-if="p.unidad">/{{ p.unidad }}</span>
@@ -110,9 +87,8 @@
       </div>
       <button
         v-if="cfg.escanerCodigoActivo"
-        class="btn ghost"
+        class="btn ghost u-64b2e1b7"
         data-accion="escanear-codigo"
-        style="margin-bottom: 0.2rem"
         @click="abrirEscaner"
       >
         <icon name="barcode" :size="16" :color="'var(--mut)'"></icon> Escanear código
@@ -135,10 +111,8 @@
              existencias). E19: en ambos casos se puede crear el producto. -->
         <div v-if="listaVenta.length === 0" class="empty">
           {{ coincidenciasSinStock.length ? 'Sin stock' : 'Sin coincidencias' }}
-          <div style="margin-top: 0.6rem">
-            <button class="btn ghost" style="width: auto; margin: 0; padding: 0.6rem 1rem" @click="irAInventarioCrear">
-              Crear producto en Inventario
-            </button>
+          <div class="u-7f03210f">
+            <button class="btn ghost u-65dfb412" @click="irAInventarioCrear">Crear producto en Inventario</button>
           </div>
         </div>
         <div
@@ -152,20 +126,18 @@
           @keydown="teclaActiva($event, () => agregarAlCarrito(p))"
         >
           <span>{{ p.nombre }}</span>
-          <span style="color: var(--mut); white-space: nowrap"
-            >Stock {{ fmtCant(stock(p.id)) }} {{ p.unidad || '' }} · {{ fmt(p.precio) }}</span
-          >
+          <span class="u-4c6d2f62">Stock {{ fmtCant(stock(p.id)) }} {{ p.unidad || '' }} · {{ fmt(p.precio) }}</span>
         </div>
       </div>
 
       <!-- VENTA RÁPIDA (#9): algo no catalogado, sin crear el producto.
            No toca stock ni lotes; sí entra al total y a la ganancia. -->
-      <div style="margin-top: 0.6rem">
+      <div class="u-7f03210f">
         <button class="link-btn" @click="ventaRapidaAbierta = !ventaRapidaAbierta" :aria-expanded="ventaRapidaAbierta">
           <icon name="zap" :size="14"></icon>
           {{ ventaRapidaAbierta ? 'Ocultar venta rápida' : 'Venta rápida (sin catalogar)' }}
         </button>
-        <div v-if="ventaRapidaAbierta" style="margin-top: 0.4rem">
+        <div class="u-3860e58b" v-if="ventaRapidaAbierta">
           <div class="grid2">
             <div>
               <label class="fld-label" for="vr-nombre">Nombre</label>
@@ -199,14 +171,14 @@
                 placeholder="0 si no aplica"
               />
             </div>
-            <div style="display: flex; align-items: flex-end">
-              <button class="btn pri" style="margin: 0" @click="agregarVentaRapida()">Agregar al carrito</button>
+            <div class="u-0874e721">
+              <button class="btn pri u-2a0ca835" @click="agregarVentaRapida()">Agregar al carrito</button>
             </div>
           </div>
         </div>
       </div>
 
-      <div v-if="ventasStore.carrito.length" style="margin-top: 0.2rem">
+      <div class="u-98bfe37e" v-if="ventasStore.carrito.length">
         <div v-for="(it, i) in ventasStore.carrito" :key="i" class="cart-item">
           <div class="cart-top">
             <div class="nm">{{ it.nombre }} <span v-if="it.ventaRapida" class="badge arch">Rápida</span></div>
@@ -257,11 +229,7 @@
                   +
                 </button>
               </div>
-              <div
-                v-if="ventasStore.esPorPeso(it.productoId)"
-                class="det"
-                style="font-size: 0.7rem; color: var(--mut); margin-top: 0.15rem"
-              >
+              <div v-if="ventasStore.esPorPeso(it.productoId)" class="det u-79610eb9">
                 Se vende por peso: escribe decimales (0.25, 0.5, 1.5). Los botones van de 0.5 en 0.5.
               </div>
             </div>
@@ -281,7 +249,7 @@
           <div class="cart-total-line">
             <span
               >{{ fmt(it.precio) }} × {{ fmtCant(it.cant) }} =
-              <b style="color: var(--pri-txt)">{{ fmt(ventasStore.subTotalItem(it)) }}</b></span
+              <b class="u-39c5da7c">{{ fmt(ventasStore.subTotalItem(it)) }}</b></span
             >
             <span class="pos">+{{ fmt(gananciaItem(it)) }}</span>
           </div>
@@ -299,13 +267,7 @@
           <icon name="trash" :size="14" :color="'var(--mut)'"></icon> Limpiar carrito
         </button>
       </div>
-      <div
-        v-if="!carrito.length && !focusVenta"
-        class="det"
-        style="text-align: center; font-size: 0.75rem; color: var(--mut); padding: 0.4rem 0"
-      >
-        Toca el buscador para agregar productos
-      </div>
+      <div v-if="!carrito.length && !focusVenta" class="det u-c15c7a5e">Toca el buscador para agregar productos</div>
     </div>
 
     <!-- MIS VENTAS DEL DÍA (Lote A6, Corrección 3): solo el empleado
@@ -326,12 +288,12 @@
         <icon name="list" :size="18" :color="sec === 'ventas' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Mis ventas de
         hoy ({{ misVentasHoy.length }})
       </h2>
-      <div class="det" style="margin-bottom: 0.5rem">
+      <div class="det u-4d1411da">
         Vendiste {{ misVentasHoy.length }} {{ plural(misVentasHoy.length, 'venta') }} hoy por {{ fmt(miTotalHoy) }}.
       </div>
       <div v-if="misVentasHoy.length === 0" class="empty">Aún no vendiste nada hoy.</div>
       <div v-for="v in misVentasHoy" :key="v.id" class="item">
-        <div class="info" style="flex: 1">
+        <div class="info u-634a28be">
           <!-- W5 (2026-12-09, §11): la fecha NO va en `.nm` (una línea
                con ellipsis la cortaba: «09/12/26 13:1»): el total va en
                `.nm` y la fecha, entera, en `.det`. -->
@@ -342,9 +304,7 @@
           </div>
         </div>
       </div>
-      <button class="btn ghost" style="margin-bottom: 0" @click="router.push({ name: 'ventas-abonos' })">
-        Cobrar abonos
-      </button>
+      <button class="btn ghost u-50435ff2" @click="router.push({ name: 'ventas-abonos' })">Cobrar abonos</button>
     </div>
 
     <!-- H-E4 (lote r2): ventas sin `items` en cuarentena — filas viejas o
@@ -353,13 +313,12 @@
          producto. El aviso se oculta solo para esta sesión. -->
     <div
       v-if="ventasStore.ventasEnCuarentena.length && !avisoCuarentenaOculto && !modoEmpleadoActivo"
-      class="card"
+      class="card u-41415797"
       role="alert"
-      style="border-left: 4px solid var(--warn)"
     >
-      <div style="display: flex; gap: 0.5rem; align-items: flex-start">
-        <div style="flex: 1">
-          <b style="color: var(--warn-txt)"
+      <div class="u-01eb660c">
+        <div class="u-634a28be">
+          <b class="u-b3864f5b"
             >⚠ {{ ventasStore.ventasEnCuarentena.length }}
             {{ plural(ventasStore.ventasEnCuarentena.length, 'venta') }} sin detalle de productos</b
           >
@@ -384,7 +343,7 @@
       </h2>
       <!-- Lote A8, diseño §4.2: aviso discreto cuando alguna venta del
            período se cobró con un precio anterior al cambio de catálogo. -->
-      <p v-if="ventasPrecioAnterior > 0" class="muted" style="margin: 0.2rem 0 0.6rem">
+      <p v-if="ventasPrecioAnterior > 0" class="muted u-c104c68c">
         {{ ventasPrecioAnterior }} venta{{ ventasPrecioAnterior === 1 ? '' : 's' }} cobrada{{
           ventasPrecioAnterior === 1 ? '' : 's'
         }}
@@ -434,14 +393,13 @@
           :id="'ref-' + v.id"
         >
           <div
-            class="info"
+            class="info u-6bdccd96"
             role="button"
             tabindex="0"
             :aria-expanded="ventaExpandida === v.id"
             :aria-label="'Ver detalle de la venta del ' + fmtFH(v.fecha)"
             @click="toggleExpandirVenta(v.id)"
             @keydown="teclaActiva($event, () => toggleExpandirVenta(v.id))"
-            style="cursor: pointer; flex: 1"
           >
             <div class="nm">
               {{
@@ -453,42 +411,32 @@
               }}
             </div>
             <div class="det">
-              {{ fmtFH(v.fecha) }} · <b style="color: var(--pri-txt)">{{ fmt(v.total) }}</b> ·
+              {{ fmtFH(v.fecha) }} · <b class="u-39c5da7c">{{ fmt(v.total) }}</b> ·
               <span class="pos">+{{ fmt(v.ganancia) }}</span>
               <span v-if="metodoPagoDeVenta(v) !== 'efectivo'"> · {{ etiquetaMetodoPago(v.metodoPago) }}</span>
               <span v-if="v.anulada && v.motivoAnulacion"> · Motivo: {{ v.motivoAnulacion }}</span>
             </div>
-            <div
-              v-if="ventaExpandida === v.id"
-              class="venta-items-expand"
-              style="margin-top: 0.4rem; padding: 0.4rem; background: rgb(0 0 0 / 5%); border-radius: 0.4rem"
-            >
+            <div v-if="ventaExpandida === v.id" class="venta-items-expand u-c8c2eb98">
               <div
                 v-for="(it, idx) in itemsVenta(v)"
                 :key="(it as unknown as Record<string, unknown>).id as PropertyKey"
-                style="
-                  display: flex;
-                  justify-content: space-between;
-                  padding: 0.2rem 0;
-                  border-bottom: 1px solid rgb(0 0 0 / 10%);
-                "
+                class="u-061309f4"
               >
                 <span
                   >{{ it.nombre }} × {{ fmtCant(it.cantidad)
                   }}<span v-if="it.anulado && it.motivoAnulacion"> · Motivo: {{ it.motivoAnulacion }}</span></span
                 >
-                <div style="display: flex; gap: 0.4rem; align-items: center">
+                <div class="u-d93d58fa">
                   <span>{{ fmt(it.precio * it.cantidad) }}</span>
                   <button
                     v-if="ventaEditable(v) && !v.anulada && !it.anulado"
-                    class="link-btn"
-                    style="font-size: 0.75rem; padding: 0.2rem 0.3rem"
+                    class="link-btn u-e7e92c4c"
                     @click.stop="anularProductoEnVenta(v.id, idx)"
                     :aria-label="'Quitar ' + it.nombre + ' de esta venta'"
                   >
                     Quitar
                   </button>
-                  <span v-if="it.anulado" class="badge arch" style="font-size: 0.75rem">ANULADO</span>
+                  <span v-if="it.anulado" class="badge arch u-de0c8012">ANULADO</span>
                 </div>
               </div>
             </div>
@@ -496,7 +444,7 @@
           <!-- W5 (2026-12-09, §9): UN solo botón «Anular» por venta, aquí
                en la fila (la venta completa). Anular UN producto del
                detalle se llama «Quitar», para no duplicar el botón. -->
-          <div style="display: flex; flex-direction: column; gap: 0.4rem">
+          <div class="u-3c03a7ed">
             <button v-if="ventaEditable(v) && !v.anulada" class="link-btn" @click="anularVenta(v.id)">Anular</button>
             <span v-else class="badge arch">ANULADA</span>
           </div>
@@ -545,14 +493,13 @@
             :id="'ref-' + v.id"
           >
             <div
-              class="info"
+              class="info u-6bdccd96"
               role="button"
               tabindex="0"
               :aria-expanded="ventaExpandida === v.id"
               :aria-label="'Ver detalle de la venta del ' + fmtFH(v.fecha)"
               @click="toggleExpandirVenta(v.id)"
               @keydown="teclaActiva($event, () => toggleExpandirVenta(v.id))"
-              style="cursor: pointer; flex: 1"
             >
               <div class="nm">
                 {{
@@ -564,42 +511,32 @@
                 }}
               </div>
               <div class="det">
-                {{ fmtFH(v.fecha) }} · <b style="color: var(--pri-txt)">{{ fmt(v.total) }}</b> ·
+                {{ fmtFH(v.fecha) }} · <b class="u-39c5da7c">{{ fmt(v.total) }}</b> ·
                 <span class="pos">+{{ fmt(v.ganancia) }}</span>
                 <span v-if="metodoPagoDeVenta(v) !== 'efectivo'"> · {{ etiquetaMetodoPago(v.metodoPago) }}</span>
                 <span v-if="v.anulada && v.motivoAnulacion"> · Motivo: {{ v.motivoAnulacion }}</span>
               </div>
-              <div
-                v-if="ventaExpandida === v.id"
-                class="venta-items-expand"
-                style="margin-top: 0.4rem; padding: 0.4rem; background: rgb(0 0 0 / 5%); border-radius: 0.4rem"
-              >
+              <div v-if="ventaExpandida === v.id" class="venta-items-expand u-c8c2eb98">
                 <div
                   v-for="(it, idx) in itemsVenta(v)"
                   :key="(it as unknown as Record<string, unknown>).id as PropertyKey"
-                  style="
-                    display: flex;
-                    justify-content: space-between;
-                    padding: 0.2rem 0;
-                    border-bottom: 1px solid rgb(0 0 0 / 10%);
-                  "
+                  class="u-061309f4"
                 >
                   <span
                     >{{ it.nombre }} × {{ fmtCant(it.cantidad)
                     }}<span v-if="it.anulado && it.motivoAnulacion"> · Motivo: {{ it.motivoAnulacion }}</span></span
                   >
-                  <div style="display: flex; gap: 0.4rem; align-items: center">
+                  <div class="u-d93d58fa">
                     <span>{{ fmt(it.precio * it.cantidad) }}</span>
                     <button
                       v-if="ventaEditable(v) && !v.anulada && !it.anulado"
-                      class="link-btn"
-                      style="font-size: 0.75rem; padding: 0.2rem 0.3rem"
+                      class="link-btn u-e7e92c4c"
                       @click.stop="anularProductoEnVenta(v.id, idx)"
                       :aria-label="'Quitar ' + it.nombre + ' de esta venta'"
                     >
                       Quitar
                     </button>
-                    <span v-if="it.anulado" class="badge arch" style="font-size: 0.75rem">ANULADO</span>
+                    <span v-if="it.anulado" class="badge arch u-de0c8012">ANULADO</span>
                   </div>
                 </div>
               </div>
@@ -630,52 +567,20 @@
           <DialogDescription class="sr-only"
             >Apunta la cámara al código de barras del producto para agregarlo a la venta.</DialogDescription
           >
-          <div
-            v-if="errorEscaner"
-            style="
-              background: rgb(220 38 38 / 10%);
-              border: 1px solid var(--bad);
-              color: var(--bad);
-              border-radius: 8px;
-              padding: 0.6rem;
-              margin: 0.5rem 0;
-              font-size: 0.78rem;
-              line-height: 1.5;
-            "
-          >
+          <div class="u-eadcdbf5" v-if="errorEscaner">
             {{ errorEscaner }}
           </div>
           <template v-else>
-            <video
-              ref="videoEscaner"
-              playsinline
-              muted
-              autoplay
-              style="width: 100%; border-radius: 8px; background: #000; aspect-ratio: 16 / 9; object-fit: cover"
-            ></video>
-            <div class="det" style="text-align: center; font-size: 0.75rem; color: var(--mut); padding: 0.4rem 0">
-              Apunta la cámara al código de barras del producto (EAN-13, UPC o Code128)
-            </div>
-            <div
-              v-if="mensajeEscaner"
-              style="
-                background: rgb(245 158 11 / 12%);
-                border: 1px solid var(--warn);
-                border-radius: 8px;
-                padding: 0.6rem;
-                margin: 0.5rem 0;
-                font-size: 0.78rem;
-                line-height: 1.5;
-                color: var(--warn-d);
-              "
-            >
+            <video class="u-4801924c" ref="videoEscaner" playsinline muted autoplay></video>
+            <div class="det u-c15c7a5e">Apunta la cámara al código de barras del producto (EAN-13, UPC o Code128)</div>
+            <div class="u-c8aab66a" v-if="mensajeEscaner">
               {{ mensajeEscaner }}
             </div>
           </template>
           <button v-if="mensajeEscaner && !errorEscaner" class="btn pri" @click="reintentarEscaner">
             Seguir escaneando
           </button>
-          <button class="btn ghost" style="margin-bottom: 0" @click="cerrarEscaner">Cerrar</button>
+          <button class="btn ghost u-50435ff2" @click="cerrarEscaner">Cerrar</button>
         </DialogContent>
       </DialogPortal>
     </DialogRoot>
@@ -703,17 +608,13 @@
              vencimiento de abajo. Las ventas viejas por
              transferencia/tarjeta se siguen mostrando con su método,
              pero ya no se pueden crear. -->
-          <div style="margin-bottom: 0.5rem">
-            <label
-              for="cobro-metodo"
-              style="font-size: 0.75rem; color: var(--mut); font-weight: 700; display: block; margin-bottom: 0.25rem"
-              >Método de pago</label
-            >
-            <select id="cobro-metodo" v-model="cobroModal.metodoPago" style="width: 100%">
+          <div class="u-4d1411da">
+            <label class="u-4f571e53" for="cobro-metodo">Método de pago</label>
+            <select class="u-16000cc0" id="cobro-metodo" v-model="cobroModal.metodoPago">
               <option v-for="mp in METODOS_PAGO_VENTA_UI" :key="mp.value" :value="mp.value">{{ mp.label }}</option>
             </select>
           </div>
-          <div v-if="cobroModal.metodoPago !== 'efectivo'" class="calc-total" style="margin-bottom: 0.5rem">
+          <div v-if="cobroModal.metodoPago !== 'efectivo'" class="calc-total u-4d1411da">
             <div class="row">
               <span>Pago por {{ etiquetaMetodoPago(cobroModal.metodoPago) }}</span
               ><b>No entra a caja</b>
@@ -729,17 +630,13 @@
              escrito sin más). Sin cliente elegido el botón Confirmar no
              procesa (lo valida confirmarPago). -->
           <template v-if="cobroModal.metodoPago === 'fiado'">
-            <div style="margin-bottom: 0.5rem">
-              <label
-                for="cobro-cliente"
-                style="font-size: 0.75rem; color: var(--mut); font-weight: 700; display: block; margin-bottom: 0.25rem"
-                >Cliente (obligatorio)</label
-              >
-              <div v-if="cobroModal.clienteId" class="calc-total" style="margin-bottom: 0.5rem">
+            <div class="u-4d1411da">
+              <label class="u-4f571e53" for="cobro-cliente">Cliente (obligatorio)</label>
+              <div v-if="cobroModal.clienteId" class="calc-total u-4d1411da">
                 <div class="row">
                   <span
                     >{{ cobroModal.clienteNombre }}
-                    <span v-if="clientesStore.saldoDe(cobroModal.clienteId) > 0" style="color: var(--mut)">
+                    <span class="u-42a53c7d" v-if="clientesStore.saldoDe(cobroModal.clienteId) > 0">
                       · debe {{ fmt(clientesStore.saldoDe(cobroModal.clienteId)) }}
                     </span></span
                   >
@@ -748,6 +645,7 @@
               </div>
               <template v-else>
                 <input
+                  class="u-16000cc0"
                   id="cobro-cliente"
                   v-model="busqCliente"
                   type="text"
@@ -755,19 +653,17 @@
                   placeholder="Buscar deudor por nombre..."
                   autocorrect="on"
                   autocapitalize="words"
-                  style="width: 100%"
                 />
-                <div v-if="clientesCoincidentes.length" style="margin-top: 0.25rem">
+                <div class="u-7c9f4eec" v-if="clientesCoincidentes.length">
                   <button
                     v-for="c in clientesCoincidentes"
                     :key="c.id"
                     type="button"
-                    class="link-btn"
-                    style="display: block; text-align: left; padding: 0.35rem 0"
+                    class="link-btn u-9e8a34cb"
                     @click="elegirClienteFiado(c.id)"
                   >
                     {{ c.nombre }}
-                    <span v-if="clientesStore.saldoDe(c.id) > 0" style="color: var(--mut)">
+                    <span class="u-42a53c7d" v-if="clientesStore.saldoDe(c.id) > 0">
                       · debe {{ fmt(clientesStore.saldoDe(c.id)) }}
                     </span>
                   </button>
@@ -775,28 +671,19 @@
                 <button
                   v-if="puedeCrearClienteFiado"
                   type="button"
-                  class="btn ghost"
-                  style="margin-top: 0.4rem; margin-bottom: 0"
+                  class="btn ghost u-27577309"
                   @click="crearClienteFiado"
                 >
                   + Crear deudor «{{ nombreClienteFiadoNormalizado }}»
                 </button>
-                <p
-                  v-else-if="busqCliente.trim() && !clientesCoincidentes.length"
-                  class="texto-08"
-                  style="color: var(--mut); margin: 0.3rem 0 0"
-                >
+                <p v-else-if="busqCliente.trim() && !clientesCoincidentes.length" class="texto-08 u-0d42f2bf">
                   Sin deudores con ese nombre: se creará al confirmar el pago.
                 </p>
               </template>
             </div>
-            <div style="margin-bottom: 0.5rem">
-              <label
-                for="cobro-vencimiento"
-                style="font-size: 0.75rem; color: var(--mut); font-weight: 700; display: block; margin-bottom: 0.25rem"
-                >Fecha de vencimiento (opcional)</label
-              >
-              <input id="cobro-vencimiento" v-model="cobroModal.fechaVencimiento" type="date" style="width: 100%" />
+            <div class="u-4d1411da">
+              <label class="u-4f571e53" for="cobro-vencimiento">Fecha de vencimiento (opcional)</label>
+              <input class="u-16000cc0" id="cobro-vencimiento" v-model="cobroModal.fechaVencimiento" type="date" />
             </div>
           </template>
 
@@ -806,41 +693,23 @@
              exacto, sin vuelto. Si se escribe un monto, se valida contra
              el total como antes. -->
           <template v-if="cobroModal.metodoPago === 'efectivo'">
-            <div style="margin-bottom: 0.5rem">
-              <label
-                for="cobro-recibido"
-                style="font-size: 0.75rem; color: var(--mut); font-weight: 700; display: block; margin-bottom: 0.25rem"
-                >Dinero recibido (opcional)</label
-              >
-              <div style="display: flex; gap: 0.4rem">
+            <div class="u-4d1411da">
+              <label class="u-4f571e53" for="cobro-recibido">Dinero recibido (opcional)</label>
+              <div class="u-8692c4a0">
                 <input
+                  class="u-8b4ab7f0"
                   id="cobro-recibido"
                   v-model="cobroModal.recibido"
                   type="text"
                   inputmode="decimal"
                   placeholder="Vacío = monto exacto"
                   autocomplete="off"
-                  style="flex: 1; min-width: 0"
                   @input="actualizarRecibido"
                 />
-                <button
-                  class="btn ghost"
-                  type="button"
-                  style="
-                    width: auto;
-                    margin: 0;
-                    min-height: 2.75rem;
-                    padding: 0.65rem 0.9rem;
-                    font-size: 0.75rem;
-                    white-space: nowrap;
-                  "
-                  @click="montoExacto"
-                >
-                  Monto exacto
-                </button>
+                <button class="btn ghost u-c712eccc" type="button" @click="montoExacto">Monto exacto</button>
               </div>
             </div>
-            <div class="calc-total" style="margin-bottom: 0.5rem">
+            <div class="calc-total u-4d1411da">
               <div v-if="cobroModal.falta > 0.01" class="row">
                 <span>Falta</span><b class="neg">{{ fmt(cobroModal.falta) }}</b>
               </div>
@@ -855,8 +724,7 @@
 
             <button
               v-if="cfg.calcBilletesActiva"
-              class="btn ghost texto-08"
-              style="margin-bottom: 0.5rem"
+              class="btn ghost texto-08 u-4d1411da"
               @click="cobroModal.calcAbierta = !cobroModal.calcAbierta"
             >
               <icon name="dollar" :size="14" :color="'var(--mut)'"></icon>
@@ -875,7 +743,7 @@
           <button class="btn ok" @click="confirmarPagoConClienteNuevo" :disabled="procesandoVenta">
             {{ procesandoVenta ? 'Procesando...' : 'Confirmar pago' }}
           </button>
-          <button class="btn ghost" style="margin-bottom: 0" @click="cerrarCobro">Cancelar</button>
+          <button class="btn ghost u-50435ff2" @click="cerrarCobro">Cancelar</button>
         </div>
       </div>
     </div>

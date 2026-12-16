@@ -5,46 +5,25 @@
       <div class="lbl"><icon name="package" :size="14" color="#fff"></icon> Valor del inventario</div>
       <div class="val">{{ fmt(valorInventario) }}</div>
       <div class="sub">{{ fmtCant(unidadesTotal) }} unidades · {{ lotesActivos.length }} lotes</div>
-      <div style="margin-top: 0.75rem; display: flex; gap: 0.4rem; justify-content: center; flex-wrap: wrap">
-        <button
-          @click="ui.shareSheetAbierto = true"
-          style="
-            background: rgb(255 255 255 / 22%);
-            border: none;
-            color: #fff;
-            border-radius: 99px;
-            min-height: 2.75rem;
-            padding: 0.65rem 1.1rem;
-            font-size: 0.78rem;
-            font-weight: 800;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            gap: 0.35rem;
-            letter-spacing: 0.02em;
-          "
-        >
+      <div class="u-ae08d35c">
+        <button class="u-c114fd6d" @click="ui.shareSheetAbierto = true">
           <icon name="share" :size="12" color="#fff"></icon> Compartir precios
         </button>
       </div>
     </div>
 
-    <div style="display: flex; gap: 0.5rem; margin-bottom: 0.8rem; flex-wrap: wrap">
-      <button class="btn pri" style="flex: 1 1 auto; margin: 0" @click="abrirCrearProducto()">
+    <div class="u-18383994">
+      <button class="btn pri u-83e2274a" @click="abrirCrearProducto()">
         <icon name="tag" :size="16" color="#fff"></icon> Crear producto
       </button>
       <!-- CSV (#7): exportar el catálogo e importar productos desde un archivo. -->
-      <button class="btn ghost" style="flex: 1 1 auto; width: auto; margin: 0" @click="exportarCSV">
-        Exportar CSV
-      </button>
-      <button class="btn ghost" style="flex: 1 1 auto; width: auto; margin: 0" @click="csvInputRef?.click()">
-        Importar CSV
-      </button>
+      <button class="btn ghost u-531f9f01" @click="exportarCSV">Exportar CSV</button>
+      <button class="btn ghost u-531f9f01" @click="csvInputRef?.click()">Importar CSV</button>
       <input
+        class="u-5790ffba"
         ref="csvInputRef"
         type="file"
         accept=".csv,text/csv"
-        style="display: none"
         aria-label="Elegir archivo CSV para importar"
         @change="importarCSV"
       />
@@ -108,6 +87,7 @@
           </div>
           <label class="fld-label" for="prod-unidad">Unidad (opcional)</label>
           <input
+            class="u-4d1411da"
             id="prod-unidad"
             v-model="prodForm.unidad"
             type="text"
@@ -115,13 +95,12 @@
             maxlength="20"
             autocorrect="on"
             autocapitalize="sentences"
-            style="margin-bottom: 0.5rem"
           />
 
           <!-- Venta por peso (#3, lote N1): cantidades fraccionarias (0.5 lb)
            a precio por unidad de peso. La unidad de arriba (lb/kg) es la
            unidad de peso y de stock. -->
-          <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; margin-bottom: 0.5rem">
+          <label class="u-23420132">
             <input id="prod-porpeso" v-model="prodForm.porPeso" type="checkbox" />
             Se vende por peso (cantidades con decimales, ej. 0.5 lb)
           </label>
@@ -129,13 +108,14 @@
           <!-- Favorito (#7, lote N1): aparece en la fila de favoritos de
            Ventas para venderlo con un toque. También se marca con la
            pulsación larga sobre el producto. -->
-          <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; margin-bottom: 0.5rem">
+          <label class="u-23420132">
             <input id="prod-favorito" v-model="prodForm.favorito" type="checkbox" />
             ★ Favorito (acceso rápido en Ventas)
           </label>
 
           <label class="fld-label" for="prod-codigo">Código de barras (opcional)</label>
           <input
+            class="u-4d1411da"
             id="prod-codigo"
             v-model="prodForm.codigo"
             type="text"
@@ -145,7 +125,6 @@
             autocorrect="off"
             autocapitalize="off"
             spellcheck="false"
-            style="margin-bottom: 0.5rem"
           />
 
           <label class="fld-label" for="prod-nota">Nota interna (opcional)</label>
@@ -157,14 +136,13 @@
             maxlength="500"
             autocorrect="on"
             autocapitalize="sentences"
-            class="texto-09"
-            style="resize: none; font-family: inherit"
+            class="texto-09 u-1f3353c0"
           ></textarea>
 
           <button class="btn pri" @click="guardarProducto()" :disabled="guardandoProducto">
             {{ guardandoProducto ? 'Guardando…' : prodForm.editId ? 'Actualizar' : 'Guardar' }}
           </button>
-          <button class="btn ghost" style="margin-bottom: 0" @click="pedirCerrarFormProducto()">Cancelar</button>
+          <button class="btn ghost u-50435ff2" @click="pedirCerrarFormProducto()">Cancelar</button>
         </DialogContent>
       </DialogPortal>
     </DialogRoot>
@@ -172,9 +150,7 @@
     <div class="card">
       <h2 class="card-title"><icon name="package" :size="18" color="var(--pri-txt)"></icon> Inventario por producto</h2>
       <!-- E18: pista visible de la pulsación larga (abre Editar/Archivar). -->
-      <div class="det" style="margin-bottom: 0.5rem">
-        Mantén pulsado un producto para editarlo o archivarlo, o pulsa ⋯ en su fila
-      </div>
+      <div class="det u-4d1411da">Mantén pulsado un producto para editarlo o archivarlo, o pulsa ⋯ en su fila</div>
       <div class="search">
         <label class="sr-only" for="busq-prod">Buscar producto</label>
         <input
@@ -186,8 +162,8 @@
           autocapitalize="sentences"
         />
       </div>
-      <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin: 0.6rem 0">
-        <div class="chart-toggle" role="group" aria-label="Filtrar por stock" style="flex-wrap: wrap">
+      <div class="u-4c4f7400">
+        <div class="chart-toggle u-8d25effd" role="group" aria-label="Filtrar por stock">
           <button :class="{ activo: filtroEfectivo === 'todos' }" @click="setFiltroStock('todos')">Todos</button>
           <button :class="{ activo: filtroEfectivo === 'con-existencia' }" @click="setFiltroStock('con-existencia')">
             Con existencia
@@ -197,18 +173,7 @@
           </button>
           <button :class="{ activo: filtroEfectivo === 'bajos' }" @click="setFiltroStock('bajos')">Stock bajo</button>
         </div>
-        <button
-          class="btn ghost"
-          style="
-            width: auto;
-            display: inline-block;
-            min-height: 2.75rem;
-            padding: 0.6rem 0.9rem;
-            font-size: 0.78rem;
-            margin: 0;
-          "
-          @click="mostrarArchivados = !mostrarArchivados"
-        >
+        <button class="btn ghost u-80759808" @click="mostrarArchivados = !mostrarArchivados">
           {{ mostrarArchivados ? 'Ocultar archivados' : 'Ver archivados' }}
         </button>
       </div>
@@ -224,8 +189,8 @@
              filtro activo no hay nombre que prellenar. El producto nace
              sin stock (así se queda por orden de Alain) y se le da
              stock y coste en Compras. -->
-        <div v-if="busqProd.trim()" style="margin-top: 0.6rem">
-          <button class="btn ghost" style="width: auto; margin: 0; padding: 0.6rem 1rem" @click="crearDesdeBusqueda">
+        <div class="u-7f03210f" v-if="busqProd.trim()">
+          <button class="btn ghost u-65dfb412" @click="crearDesdeBusqueda">
             Crear «{{ busqProd.trim().slice(0, 60) }}»
           </button>
         </div>
@@ -245,41 +210,22 @@
             @pointerleave="lpCancelar"
             @pointercancel="lpCancelar"
           >
-            <div :style="g.archivado ? 'opacity:.5' : ''">
+            <div :class="{ 'atenuado-mitad': g.archivado }">
               <div class="nm">
                 {{ g.nombre }}
-                <span v-if="g.favorito" style="color: #f59e0b" aria-label="Favorito">★</span>
-                <span
-                  v-if="g.porPeso"
-                  class="badge"
-                  style="font-size: 0.75rem; margin-left: 0.25rem"
-                  aria-label="Se vende por peso"
-                  >por peso</span
-                >
+                <span class="u-e5083745" v-if="g.favorito" aria-label="Favorito">★</span>
+                <span v-if="g.porPeso" class="badge u-b3fd380d" aria-label="Se vende por peso">por peso</span>
               </div>
-              <div v-if="g.codigo" class="det" style="font-size: 0.75rem; color: var(--mut); margin-top: 0.15rem">
-                Código: {{ g.codigo }}
-              </div>
-              <div
-                v-if="g.nota"
-                class="det"
-                style="font-size: 0.75rem; font-style: italic; color: var(--mut); margin-top: 0.15rem"
-              >
-                📝 {{ g.nota }}
-              </div>
+              <div v-if="g.codigo" class="det u-3be96231">Código: {{ g.codigo }}</div>
+              <div v-if="g.nota" class="det u-9a415539">📝 {{ g.nota }}</div>
               <div class="stock-line">
                 <span class="badge" :class="badgeStock(g)">{{ txtBadge(g) }}</span>
                 <span class="stock-num">Stock: {{ formatStock(g.id, g.stockTotal) }}</span>
-                <span style="color: var(--mut); font-size: 0.75rem">{{ fmt(g.precio) }}</span>
+                <span class="u-54235c19">{{ fmt(g.precio) }}</span>
               </div>
               <div class="det">Valor: {{ fmt(g.valorTotal) }}</div>
             </div>
-            <icon
-              name="chevron"
-              :size="18"
-              :color="'var(--mut)'"
-              :style="invExpandido[g.id] ? 'transform:rotate(180deg)' : ''"
-            ></icon>
+            <icon name="chevron" :size="18" :color="'var(--mut)'" :class="{ 'girado-180': invExpandido[g.id] }"></icon>
           </div>
           <!-- A-E4: boton por fila para abrir el sheet Editar/Archivar por
                teclado (y con un toque, sin pulsacion larga). Hermano del
@@ -295,9 +241,7 @@
           </button>
         </div>
         <div v-if="invExpandido[g.id]" class="inv-lotes">
-          <div v-if="g.lotes.length === 0" class="empty" style="padding: 0.6rem; font-size: 0.78rem">
-            Sin lotes activos (stock 0)
-          </div>
+          <div v-if="g.lotes.length === 0" class="empty u-81324c5e">Sin lotes activos (stock 0)</div>
           <div v-for="l in g.lotes" :key="l.id" class="inv-lote">
             <span
               >{{ fmtFH(l.fecha) }} · {{ fmtCant(n(l.cantidadInicial) - n(l.cantidadVendida)) }}/{{
@@ -309,11 +253,7 @@
               >@{{ fmt(l.costo) }} = <b>{{ fmt((n(l.cantidadInicial) - n(l.cantidadVendida)) * l.costo) }}</b></span
             >
           </div>
-          <div
-            v-if="g.lotes.length"
-            class="det"
-            style="font-size: 0.75rem; color: var(--mut); margin-top: 0.3rem; text-align: right"
-          >
+          <div v-if="g.lotes.length" class="det u-acd7eba8">
             Valor total: <b class="pos">{{ fmt(g.valorTotal) }}</b>
           </div>
         </div>
@@ -337,7 +277,7 @@
           <DialogDescription class="sr-only">
             Acciones del producto: editar, marcar favorito, archivar o restaurar.
           </DialogDescription>
-          <div class="sheet-grid" style="grid-template-columns: 1fr 1fr">
+          <div class="sheet-grid u-d43ad9f2">
             <button
               class="sheet-btn"
               :aria-label="'Editar ' + (lpProducto?.nombre || 'producto')"
@@ -372,7 +312,7 @@
               <icon name="refresh" :size="22" color="var(--ok-txt)"></icon>Restaurar
             </button>
           </div>
-          <button class="btn ghost" style="margin-top: 0.85rem" @click="cerrarSheet()">Cerrar</button>
+          <button class="btn ghost u-2b065528" @click="cerrarSheet()">Cerrar</button>
         </DialogContent>
       </DialogPortal>
     </DialogRoot>
@@ -388,15 +328,13 @@
           <DialogTitle as="div" class="modal-title">
             <icon name="check" :size="20"></icon> Producto guardado
           </DialogTitle>
-          <DialogDescription as="p" class="texto-09" style="color: var(--mut)">
+          <DialogDescription as="p" class="texto-09 u-42a53c7d">
             «{{ productoCreado?.nombre }}» quedó creado sin stock. Registra una compra para darle stock y coste, o sigue
             en Inventario.
           </DialogDescription>
           <button class="btn pri" @click="registrarCompraCreado()">Registrar compra de este producto</button>
           <button v-if="origenCreacion === 'ventas'" class="btn ok" @click="volverAVentas()">Volver a la venta</button>
-          <button class="btn ghost" style="margin-bottom: 0" @click="productoCreado = null">
-            Seguir en Inventario
-          </button>
+          <button class="btn ghost u-50435ff2" @click="productoCreado = null">Seguir en Inventario</button>
         </DialogContent>
       </DialogPortal>
     </DialogRoot>
@@ -409,60 +347,48 @@
         <DialogOverlay class="overlay no-print" />
         <DialogContent class="sheet no-print">
           <div class="handle"></div>
-          <DialogTitle as="div" class="sheet-group" style="margin-top: 0">Compartir precios</DialogTitle>
+          <DialogTitle as="div" class="sheet-group u-ec0f7ffa">Compartir precios</DialogTitle>
           <DialogDescription class="sr-only">
             Comparte la lista de precios por WhatsApp, cópiala al portapapeles o comparte solo la existencia.
           </DialogDescription>
-          <div class="sheet-grid" style="grid-template-columns: 1fr 1fr 1fr">
+          <div class="sheet-grid u-d5ec177e">
             <button
-              class="sheet-btn"
-              style="flex-direction: column; text-align: center; gap: 0.3rem"
+              class="sheet-btn u-0a4f20d0"
               @click="
                 ui.shareSheetAbierto = false;
                 compartirPrecios();
               "
             >
               <icon name="tag" :size="22"></icon>
-              <span style="font-size: 0.75rem">Compartir lista de precios</span>
+              <span class="u-de0c8012">Compartir lista de precios</span>
             </button>
             <button
-              class="sheet-btn"
-              style="flex-direction: column; text-align: center; gap: 0.3rem"
+              class="sheet-btn u-0a4f20d0"
               @click="
                 ui.shareSheetAbierto = false;
                 copiarPrecios();
               "
             >
               <icon name="file" :size="22"></icon>
-              <span style="font-size: 0.75rem">Copiar lista de precios</span>
+              <span class="u-de0c8012">Copiar lista de precios</span>
             </button>
             <button
-              class="sheet-btn"
-              style="flex-direction: column; text-align: center; gap: 0.3rem"
+              class="sheet-btn u-0a4f20d0"
               @click="
                 ui.shareSheetAbierto = false;
                 compartirExistencia();
               "
             >
               <icon name="package" :size="22"></icon>
-              <span style="font-size: 0.75rem">Compartir existencia</span>
+              <span class="u-de0c8012">Compartir existencia</span>
             </button>
           </div>
-          <div
-            style="
-              font-size: 0.75rem;
-              color: var(--mut);
-              text-align: center;
-              margin-top: 0.85rem;
-              line-height: 1.6;
-              padding: 0 0.5rem;
-            "
-          >
+          <div class="u-a84fcda2">
             <b>Compartir lista de precios:</b> lista con nombres y precios<br />
             <b>Copiar lista de precios:</b> lo mismo al portapapeles sin salir de la app<br />
             <b>Compartir existencia:</b> solo nombres y stock actual
           </div>
-          <button class="btn ghost" style="margin-top: 0.85rem" @click="ui.shareSheetAbierto = false">Cerrar</button>
+          <button class="btn ghost u-2b065528" @click="ui.shareSheetAbierto = false">Cerrar</button>
         </DialogContent>
       </DialogPortal>
     </DialogRoot>

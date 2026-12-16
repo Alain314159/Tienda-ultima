@@ -2,7 +2,7 @@
 
 > **Lector:** quien mantiene la app o su asistente de IA ·
 > **Tipo:** referencia · **Versión de la app:** la vigente en `package.json` ·
-> **Última revisión:** 2026-12-15 (oleada 1 P1: SEG-P1 cerrado — sala WiFi separada del código; clientes sincronizan, migración 0007 APLICADA; tablas de equipo dormidas no viajan con la llave apagada; `preImportBackup` cifrado; manifiesto OTA con origen y tamaño acotados y assert de CI sin token de GitHub; PIN legacy migra a hash al cargar; registro de cuentas nuevas de Supabase desactivado y verificado. Antes: migración 0005 APLICADA 2026-12-08; migración 0006 APLICADA Y VERIFICADA 2026-12-09, con keep-alive autenticado) · **Estado:** vigente
+> **Última revisión:** 2026-12-16 (oleada 4: CSP sin `unsafe-inline` en estilos, notificaciones nativas programadas, diseño de cifrado completo de IndexedDB/Keystore documentado sin implementar. Antes, oleada 1 P1: SEG-P1 cerrado — sala WiFi separada del código; clientes sincronizan, migración 0007 APLICADA; tablas de equipo dormidas no viajan con la llave apagada; `preImportBackup` cifrado; manifiesto OTA con origen y tamaño acotados y assert de CI sin token de GitHub; PIN legacy migra a hash al cargar; registro de cuentas nuevas de Supabase desactivado y verificado. Antes: migración 0005 APLICADA 2026-12-08; migración 0006 APLICADA Y VERIFICADA 2026-12-09, con keep-alive autenticado) · **Estado:** vigente
 
 ## Resumen
 
@@ -12,6 +12,8 @@
 - **Respaldos cifrados** con AES-256-GCM y contraseña elegida por ti.
 - **Respaldo automático cifrado:** el autosave, el `backupAuto` y la copia previa a importar (`preImportBackup`, desde la oleada 1) se guardan cifrados (AES-256-GCM) con tu PIN o con una clave del teléfono. Las copias viejas en claro se siguen pudiendo restaurar.
 - **Sincronización cifrada:** la nube usa HTTPS y la sesión de Google; el WiFi directo usa un canal WebRTC cifrado entre los dos teléfonos.
+- **CSP sin `unsafe-inline` en estilos** (oleada 4): los 546 atributos `style=` estáticos viven en clases CSS (`src/styles/utilidades.css`) y la CSP lleva `style-src-attr 'none'`; los 7 `:style` calculados que quedan (anchos %, `translateY`, tamaño de fuente, color de icono) los aplica Vue por CSSOM, que esa directiva no bloquea.
+- **Notificaciones programadas** (oleada 4): arqueo, fiados por vencer/vencidos y stock bajo se programan en el teléfono (LocalNotifications, IDs estables) y suenan con la app cerrada, sin push. Cada chequeo con la app abierta reprograma o cancela según el estado real; al desactivar las notificaciones se cancelan todas.
 - **Compartir archivos:** la app no comparte archivos con otras apps; el proveedor de archivos del sistema solo puede exponer la carpeta de respaldos (`Documents/backups/`), nunca el resto del almacenamiento.
 
 Los informes completos de auditoría están en [AUDITORIA-2026-10.md](AUDITORIA-2026-10.md) y [AUDITORIA-2026-11.md](AUDITORIA-2026-11.md).
@@ -267,6 +269,74 @@ La actualización OTA solo acepta manifiestos cuyo bundle cuelga del origen `htt
 ### Registro de cuentas nuevas en Supabase (oleada 1)
 
 El interruptor «Allow new users to sign up» del proyecto Supabase quedó **desactivado y verificado el 2026-12-15** (`disable_signup: true` en la configuración de Auth, leída de vuelta tras el cambio): nadie puede crear cuentas nuevas por su cuenta. Entrar con Google o con correo de una cuenta ya existente no se afecta. Si algún día se reactivan las cuentas de empleado (ADR-0015), hay que volver a habilitar el registro antes de crear cuentas de empleado nuevas, porque ese alta usa `signUp`.
+
+## Cifrado completo de IndexedDB y clave en Keystore: diseño (oleada 4, no implementado)
+
+Evaluado el 2026-12-16. **No se implementó**, y este es el diseño y el
+motivo exacto, para no presentarlo como hecho.
+
+### Qué protegería y qué no
+
+Hoy IndexedDB vive en el almacenamiento privado de la app: otra app no
+puede leerlo sin root, y Android cifra el almacenamiento del
+dispositivo cuando está bloqueado. El cifrado propio de la base de
+datos solo añade protección contra un volcado del almacenamiento
+privado (teléfono rooteado, copia forense, respaldo del sistema sin
+cifrar) y contra quien copie los archivos de la app. No protege
+contra el teléfono desbloqueado en la mano: la app no tiene pantalla
+de bloqueo al arrancar, así que la clave tendría que estar disponible
+sin que Alain escriba nada.
+
+### Opciones evaluadas
+
+1. **`dexie-encrypted`** (middleware de Dexie, v2.0.0, publicado por
+   última vez en 2026-03): cifra los valores al escribir y los
+   descifra al leer, transparente para el resto del código. Los
+   índices quedan en claro (fechas, ids y claves indexadas se ven).
+   La migración de una base existente exige reescribir cada fila con
+   el middleware activo y verificar ida y vuelta tabla a tabla; un
+   fallo a mitad deja filas mezcladas en claro y cifradas, y el
+   middleware sabe leer ambas solo si se configura así. La clave la
+   gestionamos nosotros.
+2. **SQLCipher vía plugin Capacitor** (`@capgo/capacitor-fast-sql`
+   con `encrypted: true`, o `@capacitor-community/sqlite`): cifra el
+   archivo SQLite entero con AES-256, índices incluidos. Pero la app
+   no usa SQLite: migrar de Dexie/IndexedDB a SQLite es reescribir la
+   capa de datos entera (22 tablas, índices, transacciones, sync,
+   respaldo), no un paso de cifrado. Además no existe en web: la PWA
+   seguiría en claro o con otra vía distinta.
+3. **Clave en Android Keystore** (`@capgo/capacitor-secure-storage`,
+   AES-256-GCM con clave de Keystore; la versión vigente es la 9.x
+   para Capacitor 9 y la app va en Capacitor 8.6): guarda secretos
+   pequeños, no la base de datos. Serviría para sacar de Preferences
+   la clave del teléfono del autosave y la sesión de la nube, que es
+   el paso previo sensato.
+
+### Por qué no ahora
+
+- Sin pantalla de bloqueo, la clave de la base de datos viviría en el
+  mismo teléfono y la app la leería sola al arrancar: contra el
+  volcado completo que se quiere evitar, clave y datos viajan juntos
+  salvo que la clave esté en Keystore (opción 3, bloqueada por la
+  versión de Capacitor) o derivada de un PIN que Alain escriba al
+  arrancar (PIN de 4 a 6 dígitos: 10.000–1.000.000 de combinaciones;
+  con PBKDF2 de 600.000 iteraciones se frena, pero un volcado se
+  ataca sin límite de intentos y un PIN corto cae).
+- El riesgo de dejar a Alain fuera de sus datos es real: una
+  migración de cifrado interrumpida por un apagón (frecuentes) o una
+  clave perdida deja la tienda ilegible, y la única recuperación es
+  el respaldo. Ese riesgo hoy pesa más que la ganancia, con el
+  autosave ya cifrado y la base en almacenamiento privado.
+- La vía segura exige antes: subir a Capacitor 9, meter la clave del
+  autosave y la sesión en Keystore, y decidir con Alain si quiere
+  pantalla de bloqueo al arrancar. Con eso, `dexie-encrypted` con
+  clave aleatoria guardada en Keystore es la opción recomendada:
+  migración fila a fila con copia previa cifrada, verificación de
+  totales antes/después (el contrato de
+  `tests/totales-arranque.test.js`) y vuelta atrás probada
+  desactivando el middleware.
+
+Queda en `MEJORAS-PENDIENTES.md` 1.11 con este diseño como referencia.
 
 ## Permisos
 

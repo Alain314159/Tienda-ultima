@@ -3,11 +3,11 @@
     <!-- Modo empleado: solo se puede vender; el resto de secciones queda
          oculto. El guard del router es el respaldo si se llega por otra vía. -->
     <button
+      class="u-a8a90353"
       v-if="!modoEmpleado"
       :class="{ activo: sec === 'dashboard' }"
       :aria-current="sec === 'dashboard' ? 'page' : undefined"
       @click="$emit('ir', 'dashboard')"
-      style="position: relative"
     >
       <icon name="home" :size="22" :color="sec === 'dashboard' ? 'var(--pri-txt)' : 'var(--mut)'"></icon>
       <span>Inicio</span>

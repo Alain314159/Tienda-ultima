@@ -11,7 +11,7 @@
          mostrar: las ventas de otros teléfonos no llegan a este. En
          local, las cifras de abajo son solo de ESTE teléfono. -->
     <div v-if="sinNube" class="card">
-      <div class="info-box" style="margin-bottom: 0">
+      <div class="info-box u-50435ff2">
         Modo local: sin cuenta en la nube no hay tiempo real. Aquí ves solo las ventas de este teléfono; las de tu
         equipo en sus teléfonos no llegan sin nube. Entra en Más → Nube y cuenta para verlas en vivo.
       </div>
@@ -29,8 +29,7 @@
       </div>
       <button
         v-if="nube.estadoTiempoReal === 'error'"
-        class="btn ghost"
-        style="margin-top: 0.6rem"
+        class="btn ghost u-7f03210f"
         @click="nube.reintentarTiempoReal()"
       >
         Reintentar
@@ -39,7 +38,7 @@
 
     <!-- Sin equipo: la vista explica para qué sirve y lleva a Equipo -->
     <div v-if="equipo.empleadosActivos.length === 0" class="card">
-      <div class="info-box" style="margin-bottom: 0.6rem">
+      <div class="info-box u-88ed4cc0">
         Aún no tienes empleados: aquí verás las ventas del día por empleado, quién está vendiendo y las alertas, en
         vivo, cuando tu equipo venda desde sus teléfonos. Crea tu primer empleado en Equipo.
       </div>
@@ -51,14 +50,14 @@
       <div class="grid2">
         <div class="stat">
           <div class="lbl"><icon name="trend" :size="13" :color="'var(--mut)'"></icon> Ventas hoy</div>
-          <div class="val" style="color: var(--pri-txt)">{{ fmt(resumen.ventasHoyTotal) }}</div>
+          <div class="val u-39c5da7c">{{ fmt(resumen.ventasHoyTotal) }}</div>
           <div class="stat-sub">{{ resumen.ventasHoyCantidad }} {{ plural(resumen.ventasHoyCantidad, 'venta') }}</div>
         </div>
         <div class="stat">
           <div class="lbl">
             <icon name="wallet" :size="13" :color="'var(--mut)'"></icon> Efectivo desde el último arqueo
           </div>
-          <div class="val" style="color: var(--pri-txt)">{{ fmt(resumen.efectivoDesdeArqueo) }}</div>
+          <div class="val u-39c5da7c">{{ fmt(resumen.efectivoDesdeArqueo) }}</div>
           <div v-if="resumen.ultimoArqueoFecha" class="stat-sub">
             Último arqueo {{ formatearUltimoContacto(resumen.ultimoArqueoFecha) }}
           </div>

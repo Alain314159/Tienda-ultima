@@ -23,7 +23,7 @@
         <button class="btn ghost" @click="guardarPdfRecibo">
           <icon name="download" :size="16" :color="mutColor"></icon> Guardar en PDF
         </button>
-        <button class="btn ghost" style="margin-bottom: 0" @click="cerrarRecibo">Cerrar</button>
+        <button class="btn ghost u-50435ff2" @click="cerrarRecibo">Cerrar</button>
       </DialogContent>
     </DialogPortal>
   </DialogRoot>

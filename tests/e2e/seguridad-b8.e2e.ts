@@ -33,7 +33,7 @@ test.describe('B8 — Seguridad en el navegador', () => {
     // El HTML compilado lleva la CSP nueva (como la verificó la revisión
     // para la CSP anterior: tiene que llegar al APK/PWA).
     const html = readFileSync('dist/index.html', 'utf8');
-    expect(html).toContain("style-src 'self'; style-src-attr 'unsafe-inline'");
+    expect(html).toContain("style-src 'self'; style-src-attr 'none'");
     expect(html).toContain("connect-src 'self' wss://*.supabase.co https://*.supabase.co");
     // Sin upgrade-insecure-requests en la CSP: se quitó el 2026-12-07 a
     // propósito (rompía el preview http de E2E; ver index.html). Se
@@ -55,8 +55,20 @@ test.describe('B8 — Seguridad en el navegador', () => {
     await expect(page.locator('#app')).not.toBeEmpty();
     // El meta CSP de la página es el mismo que el del build.
     const csp = await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content');
-    expect(csp).toContain("style-src-attr 'unsafe-inline'");
+    expect(csp).toContain("style-src-attr 'none'");
+    expect(csp).not.toContain('unsafe-inline');
     expect(csp).not.toContain('upgrade-insecure-requests');
+
+    // Oleada 4: sin unsafe-inline, los :style calculados de Vue (CSSOM)
+    // y las clases utilitarias que sustituyeron a los style= estáticos
+    // se siguen aplicando. El icono de la nav lleva width/height por
+    // :style; si style-src-attr 'none' lo bloqueara, no habría estilo.
+    const estiloIcono = await page.evaluate(() => {
+      const icono = document.querySelector('nav svg, nav [style]');
+      return icono ? getComputedStyle(icono).width : null;
+    });
+    expect(estiloIcono).not.toBeNull();
+    expect(estiloIcono).not.toBe('auto');
 
     // Navegar por las vistas principales: cualquier violación CSP saldría aquí.
     for (const vista of ['Inventario', 'Ventas', 'Compras', 'Más']) {

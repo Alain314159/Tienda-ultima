@@ -145,3 +145,22 @@ viajar mientras la llave esté apagada, para que los `claveHash` no
 salgan del teléfono sin necesidad; al reactivar, la primera vuelta
 sube el estado completo. El registro de cuentas nuevas de Supabase
 quedó desactivado (ver paso 1 de «Cómo retomarlo»).
+
+## Nota oleada 4 (2026-12-16): caducidad y precache
+
+El código dormido emite chunks propios en el build (`EquipoView`,
+`TiendaAhoraView`, `TurnosEmpleadosView`, unos 25 KiB entre JS y CSS)
+aunque sus rutas no se registran. Desde la oleada 4 esos chunks se
+excluyen del precache del service worker (`globIgnores` en
+`vite.config.ts`): siguen en `dist/` pero el teléfono no los descarga
+ni los guarda. Al reactivar la llave hay que quitar esas tres líneas
+de `globIgnores` (paso extra de «Cómo retomarlo»).
+
+**Fecha de caducidad: antes del 2027-06-30** hay que decidir qué pasa
+con este sistema: reactivarlo (con su ADR nuevo), o borrar el código
+dormido en un trabajo aparte, o renovar esta fecha con motivo escrito
+aquí. Pasada esa fecha sin decisión, el código dormido se considera
+deuda vencida y el borrado pasa a ser la opción por defecto. Motivo
+del plazo: medio año sin uso basta para saber si la tienda necesita
+empleados; más tiempo solo acumula mocks, tests con la llave encendida
+y superficie que mantener en cada refactor.

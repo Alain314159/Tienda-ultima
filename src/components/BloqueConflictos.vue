@@ -12,7 +12,7 @@
         <icon name="alert" :size="18"></icon>
         Ventas en conflicto ({{ ventasStore.ventasEnConflicto.length }})
       </h2>
-      <div class="info-box" style="margin-bottom: 0.6rem">
+      <div class="info-box u-88ed4cc0">
         Cuando dos teléfonos venden la última unidad, la segunda venta no se borra: queda aquí para que la confirmes
         como fiado o encargo, o la anules y devuelvas el dinero. Las ventas que llegaron cuando su período ya estaba
         cerrado también caen aquí: se cuentan en el período actual al cerrarlo.

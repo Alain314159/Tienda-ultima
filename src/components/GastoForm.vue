@@ -69,7 +69,7 @@
           <span class="slider"></span>
         </label>
       </div>
-      <div v-if="gastoForm.metodoPago !== 'efectivo'" class="det" style="font-size: 0.75rem; color: var(--mut)">
+      <div v-if="gastoForm.metodoPago !== 'efectivo'" class="det u-cad27741">
         Se paga por
         {{
           gastoForm.metodoPago === 'transferencia'

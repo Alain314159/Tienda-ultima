@@ -7,25 +7,19 @@
     <a class="skip-link" href="#contenido" @click.prevent="saltarAlContenido">Saltar al contenido</a>
     <!-- MULTI-TAB WARNING -->
     <div v-if="otraPestana" class="multi-tab-warn no-print">
-      <div style="flex: 1">
+      <div class="u-634a28be">
         <b>⚠ App abierta en otra pestaña</b><br />
-        <span v-if="CUENTAS_EMPLEADOS_ACTIVO" style="font-size: 0.75rem"
+        <span class="u-de0c8012" v-if="CUENTAS_EMPLEADOS_ACTIVO"
           >Tenerla abierta en dos lugares puede causar problemas. Jefe y empleado no pueden trabajar en dos pestañas del
           mismo navegador: la sesión es compartida y la segunda pestaña cambia la sesión de la primera. Usa otro
           navegador o otro teléfono para el empleado.</span
         >
-        <span v-else style="font-size: 0.75rem"
+        <span class="u-de0c8012" v-else
           >Tenerla abierta en dos lugares puede causar problemas: la sesión es compartida y la segunda pestaña cambia la
           sesión de la primera. Cierra una de las dos.</span
         >
       </div>
-      <button
-        class="btn ghost"
-        style="width: auto; margin: 0; padding: 0.4rem 0.7rem; font-size: 0.75rem"
-        @click="otraPestana = false"
-      >
-        Entendido
-      </button>
+      <button class="btn ghost u-3dcdb356" @click="otraPestana = false">Entendido</button>
     </div>
 
     <AvisosDatosApp
@@ -85,19 +79,11 @@
       </div>
       <!-- SAFE MODE BANNER -->
       <div v-if="safeMode" class="safe-mode-banner no-print">
-        <div style="flex: 1">
+        <div class="u-634a28be">
           <b>Modo seguro activado</b><br />
-          <span style="font-size: 0.75rem"
-            >La app falló al iniciar varias veces. Algunas funciones están deshabilitadas.</span
-          >
+          <span class="u-de0c8012">La app falló al iniciar varias veces. Algunas funciones están deshabilitadas.</span>
         </div>
-        <button
-          class="btn ghost"
-          style="width: auto; margin: 0; padding: 0.4rem 0.7rem; font-size: 0.75rem"
-          @click="salirSafeMode"
-        >
-          Reintentar
-        </button>
+        <button class="btn ghost u-3dcdb356" @click="salirSafeMode">Reintentar</button>
       </div>
 
       <!-- MODO EMPLEADO: solo se puede vender. Solo el dueño sale, con su PIN.
@@ -105,23 +91,17 @@
          se ofrece la salida. En sesión de empleado identificado (A6) la
          salida cierra SU sesión, sin PIN del jefe: es su propia sesión. -->
       <div v-if="modoEmpleadoEfectivo" class="safe-mode-banner no-print">
-        <div style="flex: 1">
+        <div class="u-634a28be">
           <b>{{ cfg.modoEmpleado ? 'Modo empleado — Solo ventas' : 'Sesión de empleado — Solo ventas' }}</b><br />
-          <span v-if="cfg.modoEmpleado" style="font-size: 0.75rem"
+          <span class="u-de0c8012" v-if="cfg.modoEmpleado"
             >El resto de la app está bloqueado. Solo el dueño puede salir con su PIN.</span
           >
-          <span v-else style="font-size: 0.75rem"
+          <span class="u-de0c8012" v-else
             >Vendiendo como {{ empleadoStore.empleadoActivo?.nombre ?? 'empleado' }}. El resto de la app está
             bloqueado.</span
           >
         </div>
-        <button
-          class="btn ghost"
-          style="width: auto; margin: 0; padding: 0.4rem 0.7rem; font-size: 0.75rem"
-          @click="salirModoEmpleado"
-        >
-          Salir
-        </button>
+        <button class="btn ghost u-3dcdb356" @click="salirModoEmpleado">Salir</button>
       </div>
 
       <!-- HEADER -->

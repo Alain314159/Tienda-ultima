@@ -42,7 +42,7 @@
     <div class="grid2">
       <div class="stat">
         <div class="lbl"><icon name="trend" :size="13" :color="'var(--mut)'"></icon> Ventas</div>
-        <div class="val" style="color: var(--pri-txt)">{{ fmt(ventasStore.ventasPeriodo) }}</div>
+        <div class="val u-39c5da7c">{{ fmt(ventasStore.ventasPeriodo) }}</div>
       </div>
       <div class="stat">
         <div class="lbl"><icon name="dollar" :size="13" :color="'var(--mut)'"></icon> Ganancia del período</div>
@@ -69,113 +69,38 @@
       </div>
       <div class="stat">
         <div class="lbl"><icon name="chart" :size="13" :color="'var(--mut)'"></icon> Margen (período)</div>
-        <div class="val" style="color: var(--pri-txt)">{{ cierresStore.margenPeriodo }}%</div>
+        <div class="val u-39c5da7c">{{ cierresStore.margenPeriodo }}%</div>
       </div>
     </div>
     <!-- P19: la etiqueta del período vive en la fila de estadísticas del
          período (no como título suelto). -->
-    <div class="det" style="text-align: center; margin-top: 0.35rem">
-      Período actual desde {{ fmtFecha(configStore.periodoInicio) }}
-    </div>
+    <div class="det u-2ceb2ba2">Período actual desde {{ fmtFecha(configStore.periodoInicio) }}</div>
 
     <!-- ACCESOS RÁPIDOS -->
-    <div class="det" style="margin-top: 0.8rem; margin-bottom: 0.35rem">Accesos rápidos</div>
-    <div class="quick-row" style="display: flex; flex-wrap: wrap; gap: 0.5rem">
-      <button
-        class="btn ghost texto-08"
-        style="
-          flex: 1 1 auto;
-          width: auto;
-          margin: 0;
-          min-height: 2.75rem;
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          gap: 0.35rem;
-          padding: 0.6rem 0.7rem;
-        "
-        @click="irSeccion('ventas')"
-      >
+    <div class="det u-0d0acbe7">Accesos rápidos</div>
+    <div class="quick-row u-d7ab3513">
+      <button class="btn ghost texto-08 u-86da0a8c" @click="irSeccion('ventas')">
         <icon name="cart" :size="16"></icon> Nueva venta
       </button>
-      <button
-        class="btn ghost texto-08"
-        style="
-          flex: 1 1 auto;
-          width: auto;
-          margin: 0;
-          min-height: 2.75rem;
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          gap: 0.35rem;
-          padding: 0.6rem 0.7rem;
-        "
-        @click="irSeccion('compras')"
-      >
+      <button class="btn ghost texto-08 u-86da0a8c" @click="irSeccion('compras')">
         <icon name="bag" :size="16"></icon> Nueva compra
       </button>
-      <button
-        class="btn ghost texto-08"
-        style="
-          flex: 1 1 auto;
-          width: auto;
-          margin: 0;
-          min-height: 2.75rem;
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          gap: 0.35rem;
-          padding: 0.6rem 0.7rem;
-        "
-        @click="router.push({ name: 'caja', query: { abrir: 'gasto' } })"
-      >
+      <button class="btn ghost texto-08 u-86da0a8c" @click="router.push({ name: 'caja', query: { abrir: 'gasto' } })">
         <icon name="dollar" :size="16"></icon> Nuevo gasto
       </button>
-      <button
-        class="btn ghost texto-08"
-        style="
-          flex: 1 1 auto;
-          width: auto;
-          margin: 0;
-          min-height: 2.75rem;
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          gap: 0.35rem;
-          padding: 0.6rem 0.7rem;
-        "
-        @click="router.push({ name: 'caja', query: { abrir: 'arqueo' } })"
-      >
+      <button class="btn ghost texto-08 u-86da0a8c" @click="router.push({ name: 'caja', query: { abrir: 'arqueo' } })">
         <icon name="wallet" :size="16"></icon> Registrar arqueo
       </button>
       <!-- M10a (LOTE UX-1): quinto acceso rápido, cobrar fiados. -->
-      <button
-        class="btn ghost texto-08"
-        style="
-          flex: 1 1 auto;
-          width: auto;
-          margin: 0;
-          min-height: 2.75rem;
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          gap: 0.35rem;
-          padding: 0.6rem 0.7rem;
-        "
-        @click="irSeccion('fiados')"
-      >
+      <button class="btn ghost texto-08 u-86da0a8c" @click="irSeccion('fiados')">
         <icon name="credit-card" :size="16"></icon> Cobrar fiados
       </button>
     </div>
 
     <!-- GRAFICO_CIRCULAR_V1 -->
-    <div ref="seccionGraficoVentas" class="card" style="margin-top: 0.8rem">
-      <h2
-        class="card-title"
-        style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem"
-      >
-        <span style="display: flex; align-items: center; gap: 0.55rem">
+    <div ref="seccionGraficoVentas" class="card u-f7513b63">
+      <h2 class="card-title u-fb4faf7a">
+        <span class="u-b410902c">
           <icon name="chart" :size="18" :color="sec === 'dashboard' ? 'var(--pri-txt)' : 'var(--mut)'"></icon>
           Ventas vs Ganancia
         </span>
@@ -237,11 +162,8 @@
 
     <!-- GRAFICO_PRODUCTOS_CIRCULAR -->
     <div ref="seccionGraficoProductos" class="card">
-      <h2
-        class="card-title"
-        style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem"
-      >
-        <span style="display: flex; align-items: center; gap: 0.55rem">
+      <h2 class="card-title u-fb4faf7a">
+        <span class="u-b410902c">
           <icon name="package" :size="18" :color="sec === 'dashboard' ? 'var(--pri-txt)' : 'var(--mut)'"></icon>
           Top productos
         </span>
@@ -262,12 +184,7 @@
           </button>
         </span>
       </h2>
-      <div
-        class="chart-toggle"
-        role="group"
-        aria-label="Criterio del top de productos"
-        style="display: flex; justify-content: center; margin-bottom: 0.5rem; background: transparent"
-      >
+      <div class="chart-toggle u-c528bb1a" role="group" aria-label="Criterio del top de productos">
         <button
           :class="{ activo: cfg.graficoProdTipo === 'vendidos' }"
           :aria-pressed="cfg.graficoProdTipo === 'vendidos'"
@@ -309,7 +226,7 @@
             </tr>
           </tbody>
         </table>
-        <p v-else class="det" style="margin: 0.4rem 0">Sin ventas en este periodo</p>
+        <p v-else class="det u-09a3f80d">Sin ventas en este periodo</p>
       </details>
     </div>
 
@@ -317,7 +234,7 @@
       <h2 class="card-title">
         <icon name="zap" :size="18" :color="'var(--warn-txt)'"></icon>
         Recomendaciones
-        <span v-if="recomendacionesUrgentes > 0" class="badge out" style="margin-left: auto"
+        <span v-if="recomendacionesUrgentes > 0" class="badge out u-7fd7ef73"
           >{{ recomendacionesUrgentes }} {{ plural(recomendacionesUrgentes, 'urgente') }}</span
         >
       </h2>
@@ -341,7 +258,7 @@
           <icon name="x" :size="12" :color="'var(--mut)'"></icon>
         </button>
       </div>
-      <div style="display: flex; justify-content: center; gap: 1rem; margin-top: 0.5rem; flex-wrap: wrap">
+      <div class="u-6bd4ed01">
         <button
           v-if="cfg.anomaliasDescartadas && cfg.anomaliasDescartadas.length"
           class="link-btn"

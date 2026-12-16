@@ -19,17 +19,17 @@
         arqueo
       </h2>
       <div class="grid2">
-        <button class="btn warn" style="margin: 0" @click="mermaAbierta = !mermaAbierta">
+        <button class="btn warn u-2a0ca835" @click="mermaAbierta = !mermaAbierta">
           <icon name="package" :size="16" color="#fff"></icon> Registrar merma
         </button>
-        <button class="btn warn" style="margin: 0" @click="gastoAbierto = !gastoAbierto">
+        <button class="btn warn u-2a0ca835" @click="gastoAbierto = !gastoAbierto">
           <icon name="dollar" :size="16" color="#fff"></icon> Registrar gasto
         </button>
       </div>
       <!-- R8: un solo botón que abre el formulario directo (antes el
            botón solo plegaba/desplegaba la sección y el formulario
            quedaba abajo, con otro botón «Registrar arqueo» dentro). -->
-      <button class="btn pri" style="margin-top: 0.5rem" @click="irAArqueo">
+      <button class="btn pri u-fc215b96" @click="irAArqueo">
         <icon name="wallet" :size="16" color="#fff"></icon> Registrar arqueo
       </button>
     </div>
@@ -50,7 +50,7 @@
         <span>Caja según sistema</span>
         <b>{{ fmt(cajaStore.saldoCaja) }}</b>
       </div>
-      <div class="grid2" style="margin-top: 0.4rem">
+      <div class="grid2 u-3860e58b">
         <div>
           <label class="fld-label" for="arqueo-fisico">Contado físico en caja</label>
           <input
@@ -80,21 +80,17 @@
            el total contado a mano. El total contado alimenta el campo
            de arriba; si se escribe el total a mano, el conteo se
            vacía (el desglose guardado tiene que sumar el total). -->
-      <button
-        class="btn ghost"
-        style="margin-top: 0.5rem; font-size: 0.8rem"
-        @click="conteoBilletesAbierto = !conteoBilletesAbierto"
-      >
+      <button class="btn ghost u-fdaa1e51" @click="conteoBilletesAbierto = !conteoBilletesAbierto">
         <icon name="dollar" :size="14" :color="'var(--mut)'"></icon>
         {{ conteoBilletesAbierto ? 'Ocultar' : 'Mostrar' }} conteo por billetes
       </button>
       <CalculadoraBilletes
+        class="u-fc215b96"
         v-if="conteoBilletesAbierto"
         v-model="billetesArqueo"
-        style="margin-top: 0.5rem"
         @cambio="alContarBilletes"
       />
-      <div v-if="arqueoDiff !== null" class="row" style="margin-top: 0.4rem">
+      <div v-if="arqueoDiff !== null" class="row u-3860e58b">
         <span>Diferencia (físico − sistema)</span>
         <b :class="Math.abs(arqueoDiff) < 0.01 ? 'pos' : 'neg'">
           {{
@@ -105,8 +101,7 @@
         </b>
       </div>
       <button
-        class="btn pri"
-        style="margin-top: 0.5rem"
+        class="btn pri u-fc215b96"
         @click="hacerArqueoUI"
         :disabled="guardandoArqueo || errorCargaInicio.length > 0"
       >
@@ -115,16 +110,16 @@
       <!-- H-E2 (lote r3): con la carga de inicio fallida el saldo del
            sistema es 0 o parcial y el arqueo queda bloqueado (el store
            también lo rechaza). -->
-      <div v-if="errorCargaInicio.length > 0" class="texto-08" style="color: var(--bad-txt); margin-top: 0.4rem">
+      <div v-if="errorCargaInicio.length > 0" class="texto-08 u-e6ac76ee">
         La carga de datos falló: reintenta desde el aviso de arriba antes de arquear.
       </div>
-      <div v-if="cajaStore.arqueosOrdenados.length" style="margin-top: 0.6rem">
-        <h3 class="card-title" style="margin-top: 0"><icon name="list" :size="16"></icon> Últimos arqueos</h3>
+      <div class="u-7f03210f" v-if="cajaStore.arqueosOrdenados.length">
+        <h3 class="card-title u-ec0f7ffa"><icon name="list" :size="16"></icon> Últimos arqueos</h3>
         <div v-for="a in cajaStore.arqueosOrdenados.slice(0, 5)" :key="a.id" class="item">
-          <div style="display: flex; justify-content: space-between; gap: 0.5rem; align-items: center">
+          <div class="u-bc650798">
             <div>
               <div class="det">{{ fmtFH(a.fecha) }} · sistema {{ fmt(a.cajaSistema) }}</div>
-              <div class="det" style="font-size: 0.75rem">
+              <div class="det u-de0c8012">
                 físico {{ fmt(a.cajaFisica) }}<span v-if="a.nota"> · {{ a.nota }}</span>
                 <span v-if="a.billetes"> · contado por billetes</span>
               </div>
@@ -192,13 +187,13 @@
         <!-- P19 (HITO 3): en edición el aporte inicial no se toca (es un
            hecho contable); el guard de guardarSocio sigue como red de
            seguridad por si el valor cambia por otro camino. -->
-        <div v-if="socioForm.editId" class="info-box" style="margin-bottom: 0.5rem">
+        <div v-if="socioForm.editId" class="info-box u-4d1411da">
           El aporte inicial no se cambia; registra un aporte adicional
         </div>
-        <div class="info-box" style="margin-bottom: 0.5rem">
+        <div class="info-box u-4d1411da">
           Suma actual: <b>{{ sumaPorcentajes }}%</b>
           <span v-if="Math.abs(sumaPorcentajes - 100) < 0.01"> ✓ Correcto</span>
-          <span v-else style="color: var(--warn-txt)"> (debe sumar 100%)</span>
+          <span class="u-b3864f5b" v-else> (debe sumar 100%)</span>
         </div>
         <button class="btn pri" @click="guardarSocio()">
           {{ socioForm.editId ? 'Actualizar' : 'Agregar socio' }}
@@ -212,13 +207,13 @@
       </h2>
       <!-- P18 (HITO 3): búsqueda de socios por nombre. -->
       <input
+        class="u-88ed4cc0"
         v-model="busqSocios"
         type="search"
         placeholder="Buscar socio por nombre"
         aria-label="Buscar socio por nombre"
         autocorrect="off"
         autocapitalize="off"
-        style="margin-bottom: 0.6rem"
       />
       <div v-if="socios.length === 0" class="empty">
         Sin socios registrados. Agrega el primero con el formulario de socio.
@@ -252,17 +247,15 @@
         <icon name="dollar" :size="18" :color="sec === 'caja' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Movimientos de
         dinero
       </h2>
-      <div class="texto-08" style="color: var(--mut); margin-bottom: 0.7rem">
+      <div class="texto-08 u-27d7299b">
         Disponible para retiro: <b class="pos">{{ fmt(capitalStore.gananciaDisponible) }}</b>
         <!-- P1 (HITO 3): desglose cobrada vs. por cobrar. Para períodos
              cerrados vale el `porCobrar` guardado en el cierre; para el
              período actual, el total vivo de fiados del período. -->
-        <span style="display: block; font-size: 0.75rem; margin-top: 0.15rem">
-          Cobrada {{ fmt(gananciaCobrada) }} · Por cobrar {{ fmt(porCobrarDisponible) }}
-        </span>
+        <span class="u-022863fc"> Cobrada {{ fmt(gananciaCobrada) }} · Por cobrar {{ fmt(porCobrarDisponible) }} </span>
       </div>
 
-      <div class="sheet-group" style="margin-top: 0">Repartir ganancia entre socios</div>
+      <div class="sheet-group u-ec0f7ffa">Repartir ganancia entre socios</div>
       <label class="fld-label" for="reparto-monto">Monto a repartir</label>
       <input
         id="reparto-monto"
@@ -282,50 +275,38 @@
         autocorrect="on"
         autocapitalize="sentences"
       />
-      <div v-if="repartoPreview.length" class="info-box" style="margin-bottom: 0.5rem">
-        <div
-          v-for="p in repartoPreview"
-          :key="p.socio.id"
-          style="display: flex; justify-content: space-between; padding: 0.15rem 0"
-        >
+      <div v-if="repartoPreview.length" class="info-box u-4d1411da">
+        <div class="u-619c685b" v-for="p in repartoPreview" :key="p.socio.id">
           <span>{{ p.socio.nombre }} ({{ n(p.socio.porcentaje).toFixed(2) }}%)</span>
           <b>{{ fmt(p.monto) }}</b>
         </div>
-        <div
-          style="
-            display: flex;
-            justify-content: space-between;
-            padding: 0.15rem 0;
-            border-top: 1px solid var(--brd);
-            margin-top: 0.2rem;
-          "
-        >
+        <div class="u-a192dd76">
           <span>Total a repartir</span>
           <b>{{ fmt(repartoPreviewTotal) }}</b>
         </div>
       </div>
       <button class="btn ok" @click="repartirGanancia()">Repartir</button>
 
-      <div class="sheet-group" style="margin-top: 1rem">Otros movimientos</div>
+      <div class="sheet-group u-a6cb65cc">Otros movimientos</div>
       <div class="grid2">
-        <button class="btn bad" style="margin: 0" @click="ui.retiroAbierto = true">
+        <button class="btn bad u-2a0ca835" @click="ui.retiroAbierto = true">
           <icon name="dollar" :size="16" color="#fff"></icon> Retirar
         </button>
-        <button class="btn ok" style="margin: 0" @click="ui.aporteAbierto = true">
+        <button class="btn ok u-2a0ca835" @click="ui.aporteAbierto = true">
           <icon name="plus" :size="16" color="#fff"></icon> Aportar
         </button>
       </div>
 
-      <div class="info-box" style="margin-top: 0.75rem; margin-bottom: 0; font-size: 0.75rem; line-height: 1.6">
+      <div class="info-box u-f62c1740">
         <b>Repartir:</b> divide la ganancia entre socios según su %.<br />
         <b>Retirar:</b> saca dinero para ti sin repartir.<br />
         <b>Aportar:</b> mete dinero extra a la tienda.
       </div>
     </div>
 
-    <div v-if="aportesSinSocio.length" class="card" style="border: 2px solid var(--warn)">
+    <div v-if="aportesSinSocio.length" class="card u-fcf7c3c9">
       <h2 class="card-title"><icon name="alert" :size="18" :color="'var(--warn-txt)'"></icon> Aportes sin asignar</h2>
-      <div class="info-box" style="background: rgb(217 119 6 / 10%); color: var(--warn-txt)">
+      <div class="info-box u-806e73b6">
         Tienes <b>{{ aportesSinSocio.length }}</b> {{ plural(aportesSinSocio.length, 'aporte') }} por
         <b>{{ fmt(aportesSinSocioTotal) }}</b> que no están asignados a ningún socio (son de antes de crear el módulo de
         socios).
@@ -343,7 +324,7 @@
         </select>
         <button class="btn warn" @click="asignarAportesViejos()">Asignar a este socio</button>
       </template>
-      <p v-else class="muted" style="font-size: 0.8rem; margin-top: 0.4rem">
+      <p v-else class="muted u-aa8ad442">
         No hay socios todavía: estos aportes quedan como capital general (sin socio). Cuando crees el primer socio en
         esta misma pantalla, podrás asignarlos desde aquí.
       </p>
@@ -361,14 +342,14 @@
       <h2 class="card-title">
         <icon name="calendar" :size="18" :color="sec === 'caja' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Cerrar el día
       </h2>
-      <p v-if="sinEmpleadosActivos" class="muted" style="font-size: 0.8rem">
+      <p v-if="sinEmpleadosActivos" class="muted u-0fedcf94">
         <template v-if="CUENTAS_EMPLEADOS_ACTIVO">
           No hay empleados: no hay cambios pendientes que pedir a nadie. Arquea la caja y cierra el período
           directamente.
         </template>
         <template v-else>Arquea la caja y cierra el período directamente.</template>
       </p>
-      <p v-else class="muted" style="font-size: 0.8rem">
+      <p v-else class="muted u-0fedcf94">
         Antes de cerrar el período: pide a cada teléfono de empleado sus cambios pendientes y revisa lo que vendió hoy
         cada uno. Si a alguien le falta algo, decides si esperar o cerrar con lo que hay (lo que llegue tarde cae en el
         período siguiente).
@@ -376,7 +357,7 @@
 
       <!-- Paso 1: pedir (solo con empleados: sin ellos no hay a quién pedir nada, W5). -->
       <template v-if="!sinEmpleadosActivos">
-        <h3 class="card-title" style="font-size: 0.9rem; margin-top: 0.6rem">1 · Pedir cambios pendientes</h3>
+        <h3 class="card-title u-975b4a11">1 · Pedir cambios pendientes</h3>
         <button class="btn pri" @click="pedirPendientesCierre()" :disabled="pidiendoPendientes">
           {{ pidiendoPendientes ? 'Pidiendo…' : 'Pedir cambios pendientes' }}
         </button>
@@ -385,22 +366,22 @@
       <!-- Paso 2: revisar (solo con empleados: el encabezado siempre se
            ve: el resumen aparece al pedir los cambios pendientes). -->
       <template v-if="!sinEmpleadosActivos">
-        <h3 class="card-title" style="font-size: 0.9rem; margin-top: 0.6rem">2 · Revisar lo de hoy</h3>
-        <div v-if="resumenCierre" style="margin-top: 0.6rem">
-          <div class="det" style="margin-bottom: 0.4rem">
+        <h3 class="card-title u-975b4a11">2 · Revisar lo de hoy</h3>
+        <div class="u-7f03210f" v-if="resumenCierre">
+          <div class="det u-5ffdc08a">
             Hoy: {{ resumenCierre.totalVentasHoy }} {{ plural(resumenCierre.totalVentasHoy, 'venta') }} de empleados por
             {{ fmt(resumenCierre.totalEfectivoHoy) }} en efectivo.
           </div>
           <div v-if="resumenCierre.filas.length === 0" class="empty">No hay empleados activos.</div>
           <div v-for="f in resumenCierre.filas" :key="f.empleadoId" class="item">
-            <div class="info" style="flex: 1">
+            <div class="info u-634a28be">
               <div class="nm">{{ f.nombre }}</div>
               <div class="det">
                 {{ f.ventasHoy }} {{ plural(f.ventasHoy, 'venta') }} hoy · efectivo {{ fmt(f.efectivoHoy) }} ·
                 {{ f.conectadoLocal ? 'en red local' : 'sin contacto local' }}
                 <span v-if="f.pendientes !== null"> · {{ f.pendientes }} sin sincronizar</span>
               </div>
-              <div v-if="f.estado !== 'al-dia'" class="det" style="color: var(--warn-txt)">
+              <div v-if="f.estado !== 'al-dia'" class="det u-b3864f5b">
                 {{ textoFaltaEmpleado(f) }}
               </div>
             </div>
@@ -408,26 +389,24 @@
             <span v-else-if="f.estado === 'pendiente'" class="badge badge-warn">Pendiente</span>
             <span v-else class="badge badge-warn">Sin contacto</span>
           </div>
-          <div v-if="resumenCierre.faltan.length > 0" style="margin-top: 0.5rem">
-            <p class="muted" style="font-size: 0.8rem">
+          <div class="u-fc215b96" v-if="resumenCierre.faltan.length > 0">
+            <p class="muted u-0fedcf94">
               Falta algo: puedes esperar a que llegue (vuelve a pedir) o cerrar con lo que hay. Las ventas que lleguen
               tarde caen en el período siguiente.
             </p>
           </div>
-          <div v-else style="margin-top: 0.5rem">
-            <p class="muted" style="font-size: 0.8rem">Todos al día: haz el arqueo y cierra el período.</p>
+          <div class="u-fc215b96" v-else>
+            <p class="muted u-0fedcf94">Todos al día: haz el arqueo y cierra el período.</p>
           </div>
         </div>
-        <p v-else class="muted" style="font-size: 0.8rem; margin-top: 0.6rem">
+        <p v-else class="muted u-879034fd">
           Aún no pediste los cambios: pulsa «Pedir cambios pendientes» arriba para ver lo que vendió hoy cada empleado.
         </p>
       </template>
 
       <!-- Paso 3 (2 sin empleados): arquear -->
-      <h3 class="card-title" style="font-size: 0.9rem; margin-top: 0.6rem">
-        {{ sinEmpleadosActivos ? '1' : '3' }} · Arquear la caja
-      </h3>
-      <div style="display: flex; gap: 0.4rem; flex-wrap: wrap">
+      <h3 class="card-title u-975b4a11">{{ sinEmpleadosActivos ? '1' : '3' }} · Arquear la caja</h3>
+      <div class="u-cdb5af2c">
         <button
           v-if="resumenCierre && resumenCierre.faltan.length > 0"
           class="btn ghost btn-inline"
@@ -442,34 +421,26 @@
       </div>
 
       <!-- Paso 4 (3 sin empleados): cerrar el período -->
-      <h3 class="card-title" style="font-size: 0.9rem; margin-top: 0.8rem">
-        {{ sinEmpleadosActivos ? '2' : '4' }} · Cerrar el período
-      </h3>
-      <div
-        v-if="cfg.turnosActivos && turnosStore.turnoAbierto"
-        class="info-box"
-        style="margin-bottom: 0.6rem; background: rgb(245 158 11 / 12%); border-color: var(--warn)"
-      >
+      <h3 class="card-title u-bf19e3e5">{{ sinEmpleadosActivos ? '2' : '4' }} · Cerrar el período</h3>
+      <div v-if="cfg.turnosActivos && turnosStore.turnoAbierto" class="info-box u-d9ba639b">
         Hay un turno abierto ({{ turnosStore.turnoAbierto.vendedor || 'sin nombre' }}): ciérralo antes para que su
         cuadre quede en el historial del período.
       </div>
-      <div class="info-box" style="margin-bottom: 0.6rem">
+      <div class="info-box u-88ed4cc0">
         Al cerrar, los contadores del inicio se reinician. El historial se conserva y la ganancia se acumula.
       </div>
-      <div class="texto-08" style="color: var(--mut); margin-bottom: 0.5rem">
-        Período actual: desde {{ fmtFecha(cfg.periodoInicio) }}
-      </div>
-      <div class="grid2" style="margin-bottom: 0.5rem">
+      <div class="texto-08 u-c8c3ae78">Período actual: desde {{ fmtFecha(cfg.periodoInicio) }}</div>
+      <div class="grid2 u-4d1411da">
         <div>
           <span class="det">Ventas</span>
-          <div style="font-weight: 800">{{ fmt(ventasStore.ventasPeriodo) }}</div>
+          <div class="u-209732a3">{{ fmt(ventasStore.ventasPeriodo) }}</div>
         </div>
         <div>
           <span class="det">Compras</span>
-          <div style="font-weight: 800" class="neg">{{ fmt(cierresStore.comprasPeriodo) }}</div>
+          <div class="neg u-209732a3">{{ fmt(cierresStore.comprasPeriodo) }}</div>
         </div>
       </div>
-      <div style="font-size: 0.9rem; font-weight: 800; margin-bottom: 0.6rem">
+      <div class="u-b194ff10">
         Ganancia:
         <span :class="gananciaNetaPeriodo >= 0 ? 'pos' : 'neg'">{{ fmt(cierresStore.gananciaNetaPeriodo) }}</span>
       </div>
@@ -486,17 +457,12 @@
         cierres
       </h2>
       <div v-if="cierres.length === 0" class="empty">Aún no hay cierres de período.</div>
-      <div
-        v-for="c in cierresStore.cierresOrdenados"
-        :key="c.id"
-        class="item"
-        style="flex-direction: column; align-items: stretch; gap: 0.3rem"
-      >
-        <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem">
+      <div v-for="c in cierresStore.cierresOrdenados" :key="c.id" class="item u-9bda1490">
+        <div class="u-d630cb23">
           <div class="nm">{{ c.periodo }}</div>
           <b :class="c.ganancia >= 0 ? 'pos' : 'neg'">{{ fmt(c.ganancia) }}</b>
         </div>
-        <div class="det" style="font-size: 0.75rem">
+        <div class="det u-de0c8012">
           Cerrado {{ fmtFecha(c.fechaCierre || c.fecha || '') }}
           <span v-if="c.numVentas !== undefined">
             · {{ c.numVentas }} {{ plural(c.numVentas, 'venta') }} (sin anuladas)</span
@@ -504,20 +470,17 @@
           <!-- M6 (HITO 3): la caja con la que se cerró el período. -->
           <span v-if="c.cajaFinal !== undefined"> · caja al cerrar: {{ fmt(c.cajaFinal) }}</span>
         </div>
-        <div
-          v-if="c.cogs !== undefined"
-          style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.2rem; font-size: 0.75rem; margin-top: 0.2rem"
-        >
-          <div style="color: var(--mut)">
+        <div class="u-e9e7d219" v-if="c.cogs !== undefined">
+          <div class="u-42a53c7d">
             Ventas: <b class="pos">{{ fmt(c.ventas) }}</b>
           </div>
-          <div style="color: var(--mut)">
+          <div class="u-42a53c7d">
             COGS: <b class="neg">-{{ fmt(c.cogs) }}</b>
           </div>
-          <div style="color: var(--mut)">
+          <div class="u-42a53c7d">
             Gastos: <b class="neg">-{{ fmt(c.gastos) }}</b>
           </div>
-          <div style="color: var(--mut)">
+          <div class="u-42a53c7d">
             Mermas: <b class="neg">-{{ fmt(c.mermas) }}</b>
           </div>
         </div>
@@ -535,16 +498,16 @@
         movimientos
       </h2>
       <input
+        class="u-4d1411da"
         v-model="busqHistorial"
         type="search"
         placeholder="Buscar en el historial (nombre, fecha, monto)"
         aria-label="Buscar en el historial"
         autocorrect="off"
         autocapitalize="off"
-        style="margin-bottom: 0.5rem"
       />
       <label class="fld-label" for="hist-tipo">Filtrar por tipo</label>
-      <select id="hist-tipo" v-model="filtroTipo" style="margin-bottom: 0.6rem">
+      <select class="u-88ed4cc0" id="hist-tipo" v-model="filtroTipo">
         <option>Todos</option>
         <option>Socio</option>
         <option>Aporte</option>
@@ -602,25 +565,23 @@
     <div v-if="ui.retiroAbierto" class="modal no-print">
       <div class="modal-box">
         <div class="modal-title"><icon name="dollar" :size="20"></icon> Retirar</div>
-        <div class="grid2" style="margin-bottom: 0.5rem">
+        <div class="grid2 u-4d1411da">
           <button
-            class="btn"
+            class="btn u-2a0ca835"
             :class="retiroForm.tipo === 'ganancia' ? 'pri' : 'ghost'"
-            style="margin: 0"
             @click="retiroForm.tipo = 'ganancia'"
           >
             Ganancia
           </button>
           <button
-            class="btn"
+            class="btn u-2a0ca835"
             :class="retiroForm.tipo === 'capital' ? 'pri' : 'ghost'"
-            style="margin: 0"
             @click="retiroForm.tipo = 'capital'"
           >
             Capital
           </button>
         </div>
-        <div class="texto-08" style="color: var(--mut); margin-bottom: 0.5rem">
+        <div class="texto-08 u-c8c3ae78">
           <template v-if="retiroForm.tipo === 'capital'">
             Capital disponible: <b class="pos">{{ fmt(capitalStore.capitalDisponible) }}</b>
           </template>

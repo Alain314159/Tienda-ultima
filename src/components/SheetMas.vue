@@ -89,14 +89,14 @@
 
         <div class="sheet-group">Sincronización y ajustes</div>
         <div class="sheet-grid">
-          <button class="sheet-btn" style="grid-column: 1/-1" @click="$emit('abrir-sync')">
+          <button class="sheet-btn u-c9d5f6b8" @click="$emit('abrir-sync')">
             <icon name="share" :size="22"></icon>Compartir por WiFi
           </button>
-          <button class="sheet-btn" style="grid-column: 1/-1" @click="$emit('abrir-cuenta')">
+          <button class="sheet-btn u-c9d5f6b8" @click="$emit('abrir-cuenta')">
             <icon name="cloud" :size="22"></icon
             >{{ CUENTAS_EMPLEADOS_ACTIVO ? 'Nube y cuenta' : 'Nube y sincronización' }}
           </button>
-          <button class="sheet-btn" style="grid-column: 1/-1" @click="$emit('abrir-ajustes')">
+          <button class="sheet-btn u-c9d5f6b8" @click="$emit('abrir-ajustes')">
             <icon name="settings" :size="22"></icon>Ajustes
           </button>
         </div>

@@ -4,71 +4,40 @@
   <DialogRoot :open="abierto" @update:open="onOpenChange">
     <DialogPortal>
       <DialogOverlay class="modal no-print" />
-      <DialogContent class="modal-box" style="max-width: 520px">
-        <DialogTitle
-          as="div"
-          class="modal-title"
-          style="display: flex; justify-content: space-between; align-items: center"
-        >
+      <DialogContent class="modal-box u-acb48b4e">
+        <DialogTitle as="div" class="modal-title u-f120801a">
           <span><icon name="package" :size="18" :color="mutColor"></icon> Respaldo automático</span>
-          <button
-            class="link-btn"
-            aria-label="Cerrar"
-            @click="$emit('close')"
-            style="font-size: 1.2rem; padding: 0 0.5rem"
-          >
-            ×
-          </button>
+          <button class="link-btn u-69c97cb2" aria-label="Cerrar" @click="$emit('close')">×</button>
         </DialogTitle>
         <DialogDescription class="sr-only">
           Crea respaldos cifrados de los datos de la tienda y restaura uno anterior.
         </DialogDescription>
 
         <!-- Estado -->
-        <div class="info-box" style="margin-bottom: 0.8rem">
-          <div style="display: flex; justify-content: space-between; margin-bottom: 0.3rem">
+        <div class="info-box u-a91504ef">
+          <div class="u-a6afc524">
             <span>Último backup</span>
             <b>{{ info.ultimo || 'Ninguno' }}</b>
           </div>
-          <div style="display: flex; justify-content: space-between; margin-bottom: 0.3rem">
+          <div class="u-a6afc524">
             <span>Archivos guardados</span>
             <b>{{ info.cantidad }}</b>
           </div>
-          <div style="display: flex; justify-content: space-between; margin-bottom: 0.3rem">
+          <div class="u-a6afc524">
             <span>Carpeta</span>
-            <b style="font-size: 0.75rem">{{ esNativo ? 'Documents/backups/' : 'Este navegador' }}</b>
+            <b class="u-de0c8012">{{ esNativo ? 'Documents/backups/' : 'Este navegador' }}</b>
           </div>
-          <div
-            v-if="esNativo"
-            style="
-              display: flex;
-              justify-content: space-between;
-              font-size: 0.75rem;
-              color: var(--mut);
-              margin-top: 0.4rem;
-              border-top: 1px solid var(--brd);
-              padding-top: 0.4rem;
-            "
-          >
+          <div class="u-4ddab819" v-if="esNativo">
             <span>Los archivos van cifrados: sin la clave de este teléfono (o tu PIN) no se pueden leer</span>
           </div>
-          <div
-            v-else
-            style="
-              font-size: 0.75rem;
-              color: var(--warn-txt);
-              margin-top: 0.4rem;
-              border-top: 1px solid var(--brd);
-              padding-top: 0.4rem;
-            "
-          >
+          <div class="u-89c88adb" v-else>
             ⚠ En web, los backups se guardan cifrados en este navegador (no se descargan solos). «Descargar» saca una
             copia en archivo para llevarla a otro teléfono.
           </div>
         </div>
 
         <!-- Botones -->
-        <div class="grid2" style="margin-bottom: 0.8rem">
+        <div class="grid2 u-a91504ef">
           <button class="btn pri" @click="hacerBackupAhora" :disabled="guardando">
             {{ guardando ? 'Guardando...' : 'Backup ahora' }}
           </button>
@@ -78,68 +47,31 @@
         </div>
 
         <!-- Lista -->
-        <div
-          style="
-            max-height: 200px;
-            overflow-y: auto;
-            border: 1px solid var(--brd);
-            border-radius: 8px;
-            margin-bottom: 0.8rem;
-          "
-        >
-          <div v-if="!archivos.length" class="texto-08" style="padding: 1rem; text-align: center; color: var(--mut)">
-            Sin backups todavía
-          </div>
-          <div
-            v-for="a in archivos"
-            :key="a.name"
-            style="
-              display: flex;
-              justify-content: space-between;
-              align-items: center;
-              padding: 0.5rem 0.7rem;
-              border-bottom: 1px solid var(--brd);
-              font-size: 0.78rem;
-            "
-          >
+        <div class="u-70cd50e2">
+          <div v-if="!archivos.length" class="texto-08 u-4a7e4aa2">Sin backups todavía</div>
+          <div class="u-9d019785" v-for="a in archivos" :key="a.name">
             <span>{{ a.name }}</span>
-            <span style="display: flex; gap: 0.4rem">
+            <span class="u-8692c4a0">
               <button
                 v-if="!esNativo"
-                class="link-btn"
+                class="link-btn u-de0c8012"
                 @click="descargarRespaldo(a.name)"
                 :disabled="restaurando"
-                style="font-size: 0.75rem"
               >
                 Descargar
               </button>
-              <button class="link-btn" @click="restaurar(a.name)" :disabled="restaurando" style="font-size: 0.75rem">
-                Restaurar
-              </button>
+              <button class="link-btn u-de0c8012" @click="restaurar(a.name)" :disabled="restaurando">Restaurar</button>
             </span>
           </div>
         </div>
 
         <!-- Restaurar último -->
-        <button
-          class="btn warn"
-          @click="restaurarUltimo"
-          :disabled="!archivos.length || restaurando"
-          style="width: 100%"
-        >
+        <button class="btn warn u-16000cc0" @click="restaurarUltimo" :disabled="!archivos.length || restaurando">
           {{ restaurando ? 'Restaurando...' : 'Restaurar el más reciente' }}
         </button>
 
         <!-- Mensajes -->
-        <div
-          v-if="msg"
-          :style="{
-            color: msgTipo === 'error' ? 'var(--bad-txt)' : 'var(--ok-txt)',
-            fontSize: '.78rem',
-            marginTop: '.6rem',
-            textAlign: 'center',
-          }"
-        >
+        <div v-if="msg" :class="['msg-backup', msgTipo === 'error' ? 'msg-backup-error' : 'msg-backup-ok']">
           {{ msg }}
         </div>
       </DialogContent>

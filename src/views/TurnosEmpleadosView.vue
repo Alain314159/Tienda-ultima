@@ -6,7 +6,7 @@
         <icon name="users" :size="18" :color="sec === 'turnos-empleados' ? '#2196F3' : mutColor"></icon> Turnos y
         empleados
       </h2>
-      <div class="info-box" style="margin-bottom: 0.6rem">
+      <div class="info-box u-88ed4cc0">
         El cuadre por turno está aparcado por decisión de Alain (2026-12-09): no se puede activar y ya no tiene
         interruptor aquí. Esta pantalla solo controla el modo empleado. Los dos interruptores vivían en Ajustes; se
         mudaron aquí (HITO 3) para no duplicarlos.
@@ -16,9 +16,9 @@
            pantalla. Se quitó: solo queda, para quien lo tuviera
            encendido de antes, el botón de apagarlo de abajo; los turnos
            ya cerrados se siguen consultando en Resúmenes. -->
-      <div v-if="cfg.turnosActivos" style="margin-bottom: 0.5rem">
+      <div class="u-4d1411da" v-if="cfg.turnosActivos">
         <button class="btn ghost" @click="apagarCuadrePorTurno">Apagar cuadre por turno</button>
-        <div style="font-size: 0.72rem; color: var(--mut); margin-top: 0.2rem">
+        <div class="u-7cb861a6">
           Lo tenías encendido de antes: apágalo aquí. Los turnos ya cerrados se siguen consultando en Resúmenes.
         </div>
       </div>
@@ -30,7 +30,7 @@
           <span class="slider"></span>
         </label>
       </div>
-      <div style="font-size: 0.72rem; color: var(--mut); margin-top: 0.2rem; margin-bottom: 0.5rem">
+      <div class="u-789734ee">
         Solo permite vender. Para salir hace falta el PIN del dueño. Necesitas tener el PIN activado para encenderlo.
       </div>
     </div>

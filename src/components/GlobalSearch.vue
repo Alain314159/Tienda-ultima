@@ -4,7 +4,7 @@
   <DialogRoot :open="abierto" @update:open="onOpenChange">
     <DialogPortal>
       <DialogOverlay class="modal no-print" />
-      <DialogContent class="modal-box" style="max-width: 520px">
+      <DialogContent class="modal-box u-acb48b4e">
         <DialogTitle as="div" class="modal-title"><icon name="search" :size="20"></icon> Buscar</DialogTitle>
         <DialogDescription class="sr-only"
           >Busca productos, ventas, compras, fiados, socios y gastos en toda la app.</DialogDescription
@@ -20,37 +20,23 @@
           autocapitalize="sentences"
           @keydown="teclaBusqueda"
         />
-        <div v-if="avisoBusqueda" class="det" style="color: var(--bad-txt); font-size: 0.78rem; padding: 0.4rem">
+        <div v-if="avisoBusqueda" class="det u-67bc5cfe">
           {{ avisoBusqueda }}
         </div>
-        <div v-if="!q" class="det" style="text-align: center; color: var(--mut); font-size: 0.78rem; padding: 0.4rem">
-          Escribe para buscar en toda la app · mínimo 2 caracteres
-        </div>
+        <div v-if="!q" class="det u-edad9150">Escribe para buscar en toda la app · mínimo 2 caracteres</div>
         <!-- M10b (LOTE UX-1): con 1 carácter no se busca (el mínimo es 2);
            antes caía en "Sin resultados" y parecía que no había nada. -->
-        <div
-          v-else-if="q.trim().length < 2"
-          class="det"
-          style="text-align: center; color: var(--mut); font-size: 0.78rem; padding: 0.4rem"
-        >
-          Escribe al menos 2 caracteres para buscar
-        </div>
-        <div v-else-if="resultados.length === 0" class="empty" style="padding: 1rem">Sin resultados</div>
+        <div v-else-if="q.trim().length < 2" class="det u-edad9150">Escribe al menos 2 caracteres para buscar</div>
+        <div v-else-if="resultados.length === 0" class="empty u-499aa755">Sin resultados</div>
         <div v-else>
           <!-- M10b (LOTE UX-1): conteo de resultados + atajo a Inventario. -->
-          <div class="det" style="font-size: 0.75rem; color: var(--mut); padding: 0.3rem 0">
-            {{ resultados.length }} {{ plural(resultados.length, 'resultado') }}
-          </div>
+          <div class="det u-bdd99069">{{ resultados.length }} {{ plural(resultados.length, 'resultado') }}</div>
           <!-- A-P1: listbox con opciones operables por teclado (antes solo
                @click): la opción lleva aria-selected (obligatorio en
                role="option") y Enter/Espacio navegan igual que el clic.
                R3 P5: ↑/↓ mueven la selección desde el input (teclaBusqueda)
                y aria-selected refleja la opción activa, no false fijo. -->
-          <div
-            style="max-height: 50vh; overflow-y: auto; margin-top: 0.4rem"
-            role="listbox"
-            aria-label="Resultados de búsqueda"
-          >
+          <div class="u-93fb7553" role="listbox" aria-label="Resultados de búsqueda">
             <div
               v-for="(r, i) in resultados"
               :key="i"
@@ -63,16 +49,14 @@
               @click="irResultado(r)"
               @keydown="teclaActiva($event, () => irResultado(r))"
             >
-              <div style="flex: 1; min-width: 0">
-                <div class="texto-09" style="font-weight: 700">{{ r.titulo }}</div>
-                <div class="det" style="font-size: 0.75rem; color: var(--mut)">{{ r.detalle }}</div>
+              <div class="u-8b4ab7f0">
+                <div class="texto-09 u-5db75d4d">{{ r.titulo }}</div>
+                <div class="det u-cad27741">{{ r.detalle }}</div>
               </div>
               <span class="badge arch">{{ r.tipo }}</span>
             </div>
           </div>
-          <button class="link-btn" style="margin-top: 0.4rem" @click="verTodosEnInventario">
-            Ver todos en Inventario
-          </button>
+          <button class="link-btn u-3860e58b" @click="verTodosEnInventario">Ver todos en Inventario</button>
         </div>
       </DialogContent>
     </DialogPortal>

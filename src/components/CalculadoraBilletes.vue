@@ -13,7 +13,7 @@
 -->
 <template>
   <div class="calc-billetes">
-    <div v-for="d in denominaciones" :key="d" class="denom-row" style="grid-template-columns: 72px 70px auto 1fr">
+    <div v-for="d in denominaciones" :key="d" class="denom-row u-128263a0">
       <span class="denom-label">{{ fmt(d) }}</span>
       <input
         type="number"
@@ -25,13 +25,7 @@
         placeholder="0"
         @input="alCambiar(d, ($event.target as HTMLInputElement).value)"
       />
-      <button
-        type="button"
-        class="link-btn"
-        style="font-size: 0.8rem; padding: 0.2rem 0.4rem"
-        :aria-label="'Sumar un billete de ' + fmt(d)"
-        @click="sumar(d)"
-      >
+      <button type="button" class="link-btn u-96049136" :aria-label="'Sumar un billete de ' + fmt(d)" @click="sumar(d)">
         +1
       </button>
       <span class="denom-sub">{{ fmt(d * (n(conteo[d]) || 0)) }}</span>

@@ -3,26 +3,16 @@
     <h1 class="view-title">{{ esVarianteEmpleado ? 'Cobrar abonos' : 'Fiados' }}</h1>
     <!-- Lote A10: en la variante empleado, un terminal bloqueado o
          revocado no cobra abonos: se muestra la pantalla y nada más. -->
-    <div
-      v-if="esVarianteEmpleado && empleadoStore.revocado"
-      class="card"
-      role="alert"
-      style="border-left: 4px solid var(--bad-d)"
-    >
+    <div v-if="esVarianteEmpleado && empleadoStore.revocado" class="card u-53663b8b" role="alert">
       <h2 class="card-title">Tu acceso fue revocado</h2>
-      <p class="muted" style="font-size: 0.85rem">
+      <p class="muted u-ae1d0eae">
         El jefe te quitó el acceso a la tienda. Este teléfono ya no tiene los datos del negocio: se borraron al recibir
         la revocación. Si crees que es un error, habla con el jefe: tiene que crearte de nuevo.
       </p>
     </div>
-    <div
-      v-else-if="esVarianteEmpleado && empleadoStore.bloqueado"
-      class="card"
-      role="alert"
-      style="border-left: 4px solid var(--warn)"
-    >
+    <div v-else-if="esVarianteEmpleado && empleadoStore.bloqueado" class="card u-41415797" role="alert">
       <h2 class="card-title">Terminal bloqueado por el jefe</h2>
-      <p class="muted" style="font-size: 0.85rem">
+      <p class="muted u-ae1d0eae">
         No puedes vender ni cobrar abonos hasta que el jefe te desbloquee. No se borró nada: al desbloquearlo sigues
         como estabas.
       </p>
@@ -44,9 +34,7 @@
           <span v-if="fiadosStore.fiadosVencidos.length"> · vencido por {{ fmt(fiadosStore.totalVencido) }}</span>
           · {{ fiadosStore.fiadosPagados.length }} {{ plural(fiadosStore.fiadosPagados.length, 'pagado') }}
         </div>
-        <router-link class="link-btn" :to="{ name: 'clientes' }" style="margin-top: 0.5rem; display: inline-block">
-          Ver directorio de clientes →
-        </router-link>
+        <router-link class="link-btn u-80b5afd8" :to="{ name: 'clientes' }"> Ver directorio de clientes → </router-link>
       </div>
 
       <div class="card">
@@ -73,12 +61,12 @@
           <icon name="alert" :size="18" color="var(--bad-d)"></icon> Vencidos ({{ vencidosFiltrados.length }})
         </h2>
         <div v-for="f in vencidosFiltrados" :key="f.id" class="item" :id="'ref-' + f.id">
-          <div class="info" style="flex: 1">
+          <div class="info u-634a28be">
             <div class="nm">
               <router-link
+                class="u-e741ab62"
                 v-if="f.clienteId"
                 :to="{ name: 'clientes-detalle', params: { id: f.clienteId } }"
-                style="color: inherit"
                 >{{ f.cliente }}</router-link
               >
               <span v-else>{{ f.cliente }}</span>
@@ -103,7 +91,7 @@
               </button>
             </div>
           </div>
-          <div style="display: flex; flex-direction: column; gap: 0.4rem">
+          <div class="u-3c03a7ed">
             <button class="link-btn" :aria-label="'Abonar al fiado de ' + f.cliente" @click="abrirAbono(f)">
               Abonar
             </button>
@@ -134,19 +122,19 @@
           Sin fiados pendientes. Los fiados se crean al cobrar una venta como fiado.
         </div>
         <div v-for="f in pendientesFiltrados" :key="f.id" class="item" :id="'ref-' + f.id">
-          <div class="info" style="flex: 1">
+          <div class="info u-634a28be">
             <div class="nm">
               <router-link
+                class="u-e741ab62"
                 v-if="f.clienteId"
                 :to="{ name: 'clientes-detalle', params: { id: f.clienteId } }"
-                style="color: inherit"
                 >{{ f.cliente }}</router-link
               >
               <span v-else>{{ f.cliente }}</span>
             </div>
             <div class="det">
               Venta {{ fmtFH(f.fechaVenta) }} · Total {{ fmt(f.total) }} · Abonado {{ fmt(f.abonado) }} ·
-              <b style="color: var(--pri-txt)">Debe {{ fmt(saldoPendienteDe(f)) }}</b>
+              <b class="u-39c5da7c">Debe {{ fmt(saldoPendienteDe(f)) }}</b>
             </div>
             <div v-if="f.fechaVencimiento" class="det">
               Vence el {{ fmtFechaCorta(f.fechaVencimiento) }}
@@ -164,7 +152,7 @@
               </button>
             </div>
           </div>
-          <div style="display: flex; flex-direction: column; gap: 0.4rem">
+          <div class="u-3c03a7ed">
             <button class="link-btn" :aria-label="'Abonar al fiado de ' + f.cliente" @click="abrirAbono(f)">
               Abonar
             </button>
@@ -194,12 +182,12 @@
           }})
         </h2>
         <div v-for="f in pagadosMostrados" :key="f.id" class="item" :id="'ref-' + f.id">
-          <div class="info" style="flex: 1">
+          <div class="info u-634a28be">
             <div class="nm">
               <router-link
+                class="u-e741ab62"
                 v-if="f.clienteId"
                 :to="{ name: 'clientes-detalle', params: { id: f.clienteId } }"
-                style="color: inherit"
                 >{{ f.cliente }}</router-link
               >
               <span v-else>{{ f.cliente }}</span>

@@ -30,6 +30,11 @@ import {
   notificarAgotado as notificarAgotadoServicio,
 } from '../services/alertasStock';
 import { inicioDiaLocal } from '../utils/fecha';
+import {
+  planificarRecordatorios,
+  programarRecordatorios,
+  cancelarRecordatorios,
+} from '../services/notificacionesProgramadas';
 
 export const useNotificacionesStore = defineStore('notificaciones', () => {
   const configStore = useConfigStore();
@@ -149,6 +154,7 @@ export const useNotificacionesStore = defineStore('notificaciones', () => {
   async function desactivarNotif() {
     configStore.cfg.notifActivo = false;
     await configStore.guardarCfg();
+    await cancelarRecordatorios();
     toastMsg('Notificaciones desactivadas');
   }
 
@@ -188,6 +194,9 @@ export const useNotificacionesStore = defineStore('notificaciones', () => {
     const ahora = new Date();
     const hoy = hoyLocal();
     let cambio = false;
+    let hayArqueoHoy = false;
+    let fiadosVencidos = 0;
+    let proximoVencimientoFiado: string | null = null;
 
     // 1. Stock bajo (C-M4: la regla vive en services/alertasStock).
     if (await avisarStockBajo(enviarNotif)) cambio = true;
@@ -204,7 +213,7 @@ export const useNotificacionesStore = defineStore('notificaciones', () => {
         // asegurarlos aquí, `hayArqueoHoy` sería falso siempre y el aviso
         // sonaría aunque el arqueo de hoy ya esté registrado.
         await cajaStore.asegurarArqueos();
-        const hayArqueoHoy = cajaStore.arqueos.some((a) => a.fecha && fechaLocal(a.fecha) === hoy);
+        hayArqueoHoy = cajaStore.arqueos.some((a) => a.fecha && fechaLocal(a.fecha) === hoy);
         if (!hayArqueoHoy && configStore.cfg.ultimaNotifArqueo !== hoy) {
           enviarNotif('Arqueo pendiente', 'No hay arqueo registrado hoy');
           configStore.cfg.ultimaNotifArqueo = hoy;
@@ -343,6 +352,19 @@ export const useNotificacionesStore = defineStore('notificaciones', () => {
         if (typeof v !== 'string' || !v) return false;
         return v.slice(0, 10) < hoy;
       });
+      fiadosVencidos = vencidos.length;
+      const futuros = fiados
+        .map((f) => f as Record<string, unknown>)
+        .filter(
+          (fi) =>
+            fi.estado === 'pendiente' &&
+            (typeof fi.saldoPendiente !== 'number' || fi.saldoPendiente > 0) &&
+            typeof fi.fechaVencimiento === 'string' &&
+            fi.fechaVencimiento.slice(0, 10) >= hoy
+        )
+        .map((fi) => (fi.fechaVencimiento as string).slice(0, 10))
+        .sort();
+      proximoVencimientoFiado = futuros[0] ?? null;
       if (vencidos.length > 0) {
         const avisado = (await db.config.get('ultimaNotifFiadoVencido'))?.value;
         if (avisado !== hoy) {
@@ -360,6 +382,22 @@ export const useNotificacionesStore = defineStore('notificaciones', () => {
     }
 
     if (cambio) await configStore.guardarCfg();
+
+    // 9. Recordatorios programados (oleada 4): con la app cerrada
+    // suenan arqueo/fiados/stock a su hora. Cada chequeo reprograma
+    // con IDs estables, así el plan siempre refleja el estado real.
+    await programarRecordatorios(
+      planificarRecordatorios(
+        {
+          horaArqueo: configStore.cfg.horaArqueo || '',
+          hayArqueoHoy,
+          fiadosVencidos,
+          proximoVencimientoFiado,
+          productosStockBajo: productosStore.productosAgotados.length + productosStore.productosBajoStock.length,
+        },
+        ahora
+      )
+    );
   }
 
   // ===== ALERTAS DE AGOTADOS (C-M4, lote r16) =====

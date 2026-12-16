@@ -7,7 +7,7 @@
     :options="chartOptions"
     :aria-label="resumen"
   />
-  <div v-else-if="canvasOk" class="empty" style="padding: 2rem 1rem">Sin ventas en este periodo</div>
+  <div v-else-if="canvasOk" class="empty u-62fabd55">Sin ventas en este periodo</div>
 </template>
 
 <script setup lang="ts">

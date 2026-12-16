@@ -4,7 +4,7 @@
       <AlertDialogOverlay class="modal no-print" />
       <AlertDialogContent class="modal-box">
         <AlertDialogTitle class="modal-title">{{ titulo }}</AlertDialogTitle>
-        <AlertDialogDescription as="p" style="margin-bottom: 1rem; font-size: 0.9rem; white-space: pre-line">
+        <AlertDialogDescription class="u-af738129" as="p">
           {{ msg }}
         </AlertDialogDescription>
         <div class="grid2">

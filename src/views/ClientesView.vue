@@ -4,38 +4,31 @@
     <template v-if="seleccionado">
       <div class="card">
         <button class="link-btn" @click="volverLista">← Volver a clientes</button>
-        <h2 class="card-title" style="margin-top: 0.5rem">
+        <h2 class="card-title u-fc215b96">
           <icon name="users" :size="18" :color="'var(--mut)'"></icon> {{ seleccionado.nombre }}
         </h2>
-        <div class="det" style="margin-bottom: 0.5rem">
+        <div class="det u-4d1411da">
           Debe ahora:
           <b :class="clientesStore.saldoDe(seleccionado.id) > 0 ? 'neg' : 'pos'">{{
             fmt(clientesStore.saldoDe(seleccionado.id))
           }}</b>
           · {{ fiadosCliente.length }} {{ plural(fiadosCliente.length, 'fiado') }} en total
         </div>
-        <div style="margin-bottom: 0.5rem">
-          <label
-            for="cliente-telefono"
-            style="font-size: 0.75rem; color: var(--mut); font-weight: 700; display: block; margin-bottom: 0.25rem"
-            >Teléfono (opcional)</label
-          >
+        <div class="u-4d1411da">
+          <label class="u-4f571e53" for="cliente-telefono">Teléfono (opcional)</label>
           <input
+            class="u-16000cc0"
             id="cliente-telefono"
             v-model="edicion.telefono"
             type="tel"
             maxlength="30"
             placeholder="Teléfono"
-            style="width: 100%"
           />
         </div>
-        <div style="margin-bottom: 0.5rem">
-          <label
-            for="cliente-notas"
-            style="font-size: 0.75rem; color: var(--mut); font-weight: 700; display: block; margin-bottom: 0.25rem"
-            >Notas (opcional)</label
-          >
+        <div class="u-4d1411da">
+          <label class="u-4f571e53" for="cliente-notas">Notas (opcional)</label>
           <input
+            class="u-16000cc0"
             id="cliente-notas"
             v-model="edicion.notas"
             type="text"
@@ -43,25 +36,20 @@
             placeholder="Notas"
             autocorrect="on"
             autocapitalize="sentences"
-            style="width: 100%"
           />
         </div>
-        <div style="margin-bottom: 0.5rem">
-          <label
-            for="cliente-limite"
-            style="font-size: 0.75rem; color: var(--mut); font-weight: 700; display: block; margin-bottom: 0.25rem"
-            >Límite de crédito (opcional)</label
-          >
+        <div class="u-4d1411da">
+          <label class="u-4f571e53" for="cliente-limite">Límite de crédito (opcional)</label>
           <input
+            class="u-16000cc0"
             id="cliente-limite"
             v-model="edicion.limiteCredito"
             type="text"
             inputmode="decimal"
             maxlength="12"
             placeholder="Vacío = sin límite"
-            style="width: 100%"
           />
-          <p style="font-size: 0.75rem; color: var(--mut); margin: 0.25rem 0 0">
+          <p class="u-3e0d30a7">
             Tope de lo que puede deber en fiados. Si una venta fiada lo supera, la app avisa y
             {{ CUENTAS_EMPLEADOS_ACTIVO ? 'el jefe decide' : 'tú decides' }} si la permite.
           </p>
@@ -89,7 +77,7 @@
         <h2 class="card-title"><icon name="list" :size="18" :color="'var(--mut)'"></icon> Historial de fiados</h2>
         <div v-if="fiadosCliente.length === 0" class="empty">Sin fiados registrados</div>
         <div v-for="f in fiadosCliente" :key="f.id" class="item">
-          <div class="info" style="flex: 1">
+          <div class="info u-634a28be">
             <div class="nm">
               Venta {{ fmtFH(f.fechaVenta) }} · Total {{ fmt(f.total) }} · Abonado {{ fmt(f.abonado) }} ·
               <b v-if="saldoPendienteDe(f) > 0" class="neg">Debe {{ fmt(saldoPendienteDe(f)) }}</b>
@@ -106,7 +94,7 @@
             </div>
           </div>
           <!-- Oleada 2: abonar/saldar desde la ficha, sin salir a Fiados. -->
-          <div v-if="saldoPendienteDe(f) > 0" style="display: flex; flex-direction: column; gap: 0.4rem">
+          <div class="u-3c03a7ed" v-if="saldoPendienteDe(f) > 0">
             <button class="link-btn" :aria-label="'Abonar al fiado de ' + f.cliente" @click="fiadoAbono = f">
               Abonar
             </button>
@@ -141,7 +129,7 @@
             autocapitalize="words"
           />
         </div>
-        <p class="texto-08" style="color: var(--mut); margin: 0.5rem 0 0">
+        <p class="texto-08 u-4b809045">
           Solo aparecen personas que deben algo o han debido: el directorio es solo para fiados, no para cada comprador
           en efectivo.
         </p>
@@ -158,15 +146,14 @@
         <div
           v-for="c in deudoresFiltrados"
           :key="c.id"
-          class="item"
+          class="item u-74fa97c2"
           role="button"
           tabindex="0"
           :aria-label="'Ver ficha de ' + c.nombre"
           @click="abrirFicha(c.id)"
           @keydown="teclaActiva($event, () => abrirFicha(c.id))"
-          style="cursor: pointer"
         >
-          <div class="info" style="flex: 1">
+          <div class="info u-634a28be">
             <div class="nm">{{ c.nombre }}</div>
             <div class="det">
               Debe <b class="neg">{{ fmt(clientesStore.saldoDe(c.id)) }}</b>
@@ -186,15 +173,14 @@
         <div
           v-for="c in sinDeudaFiltrados"
           :key="c.id"
-          class="item"
+          class="item u-74fa97c2"
           role="button"
           tabindex="0"
           :aria-label="'Ver ficha de ' + c.nombre"
           @click="abrirFicha(c.id)"
           @keydown="teclaActiva($event, () => abrirFicha(c.id))"
-          style="cursor: pointer"
         >
-          <div class="info" style="flex: 1">
+          <div class="info u-634a28be">
             <div class="nm">{{ c.nombre }}</div>
             <div class="det">
               <span class="pos">Al día</span>

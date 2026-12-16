@@ -37,67 +37,42 @@
           />
         </div>
       </div>
-      <div style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.35rem; margin-bottom: 0.5rem">
-        <button
-          class="btn"
-          :class="rep.periodoActivo === 'hoy' ? 'pri' : 'ghost'"
-          style="margin: 0; min-height: 2.75rem; padding: 0.8rem 0.2rem; font-size: 0.75rem"
-          @click="setHoy()"
-        >
+      <div class="u-e86cd8a6">
+        <button class="btn u-38cf420a" :class="rep.periodoActivo === 'hoy' ? 'pri' : 'ghost'" @click="setHoy()">
           Hoy
         </button>
-        <button
-          class="btn"
-          :class="rep.periodoActivo === 'semana' ? 'pri' : 'ghost'"
-          style="margin: 0; min-height: 2.75rem; padding: 0.8rem 0.2rem; font-size: 0.75rem"
-          @click="setSemana()"
-        >
+        <button class="btn u-38cf420a" :class="rep.periodoActivo === 'semana' ? 'pri' : 'ghost'" @click="setSemana()">
           7d
         </button>
-        <button
-          class="btn"
-          :class="rep.periodoActivo === 'mes' ? 'pri' : 'ghost'"
-          style="margin: 0; min-height: 2.75rem; padding: 0.8rem 0.2rem; font-size: 0.75rem"
-          @click="setMesActual()"
-        >
+        <button class="btn u-38cf420a" :class="rep.periodoActivo === 'mes' ? 'pri' : 'ghost'" @click="setMesActual()">
           Mes
         </button>
         <button
-          class="btn"
+          class="btn u-38cf420a"
           :class="rep.periodoActivo === 'mes-ant' ? 'pri' : 'ghost'"
-          style="margin: 0; min-height: 2.75rem; padding: 0.8rem 0.2rem; font-size: 0.75rem"
           @click="setMesAnterior()"
         >
           Mes ant
         </button>
-        <button
-          class="btn"
-          :class="rep.periodoActivo === 'anio' ? 'pri' : 'ghost'"
-          style="margin: 0; min-height: 2.75rem; padding: 0.8rem 0.2rem; font-size: 0.75rem"
-          @click="setAnio()"
-        >
+        <button class="btn u-38cf420a" :class="rep.periodoActivo === 'anio' ? 'pri' : 'ghost'" @click="setAnio()">
           Año
         </button>
       </div>
       <button
-        class="btn"
+        class="btn u-be4d938f"
         :class="rep.periodoActivo === 'actual' ? 'pri' : 'ghost'"
-        style="margin-bottom: 0.5rem; min-height: 2.75rem; font-size: 0.78rem"
         @click="setPeriodoActual()"
       >
         Período actual desde {{ fmtFecha(cfg.periodoInicio) }}
       </button>
-      <div v-if="cierresOrdenados.length" style="margin-bottom: 0.7rem">
-        <div class="det" style="font-size: 0.75rem; color: var(--mut); margin-bottom: 0.35rem">
-          Periodos cerrados anteriores:
-        </div>
-        <div style="display: flex; flex-wrap: wrap; gap: 0.4rem">
+      <div class="u-b9d16292" v-if="cierresOrdenados.length">
+        <div class="det u-29432b4c">Periodos cerrados anteriores:</div>
+        <div class="u-9c2ab64c">
           <button
             v-for="c in cierresOrdenados.slice(0, 6)"
             :key="c.id"
-            class="btn"
+            class="btn u-3efeec98"
             :class="rep.periodoActivo === c.id ? 'pri' : 'ghost'"
-            style="width: auto; min-height: 2.75rem; padding: 0.65rem 0.8rem; font-size: 0.75rem; margin: 0"
             @click="setPeriodoCierre(c)"
           >
             {{ c.periodo }}
@@ -109,58 +84,43 @@
            Sin botón manual. -->
 
       <!-- COSTO DE LO VENDIDO / GANANCIA, CON DESGLOSE -->
-      <div v-if="rep.resultado" style="margin-top: 1rem">
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem">
+      <div class="u-a6cb65cc" v-if="rep.resultado">
+        <div class="u-b3dc342a">
           <button
-            class="btn"
+            class="btn u-3e07073c"
             :class="costoAbierto ? 'pri' : 'ghost'"
-            style="min-height: 3.5rem; flex-direction: column; gap: 0.1rem"
             :aria-expanded="costoAbierto"
             @click="costoAbierto = !costoAbierto"
           >
-            <span style="font-size: 0.75rem">Costo de lo vendido</span>
-            <b style="font-size: 1rem">-{{ fmt(rep.resultado.cogs) }}</b>
+            <span class="u-de0c8012">Costo de lo vendido</span>
+            <b class="u-b407bc04">-{{ fmt(rep.resultado.cogs) }}</b>
           </button>
           <button
-            class="btn"
+            class="btn u-3e07073c"
             :class="gananciaAbierta ? 'pri' : 'ghost'"
-            style="min-height: 3.5rem; flex-direction: column; gap: 0.1rem"
             :aria-expanded="gananciaAbierta"
             @click="gananciaAbierta = !gananciaAbierta"
           >
-            <span style="font-size: 0.75rem">Ganancia</span>
-            <b style="font-size: 1rem" :class="rep.resultado.neta >= 0 ? 'pos' : 'neg'">{{
-              fmt(rep.resultado.neta)
-            }}</b>
+            <span class="u-de0c8012">Ganancia</span>
+            <b class="u-b407bc04" :class="rep.resultado.neta >= 0 ? 'pos' : 'neg'">{{ fmt(rep.resultado.neta) }}</b>
           </button>
         </div>
-        <div
-          v-if="porCobrarDelPeriodo !== null"
-          class="det"
-          style="font-size: 0.78rem; color: var(--mut); margin-top: 0.4rem"
-        >
+        <div v-if="porCobrarDelPeriodo !== null" class="det u-32446baf">
           De esta ganancia, {{ fmt(porCobrarDelPeriodo) }} aún por cobrar.
         </div>
 
         <!-- Selector del desglose: vale para el costo Y para la ganancia -->
-        <div
-          v-if="costoAbierto || gananciaAbierta"
-          style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.35rem; margin-top: 0.7rem"
-          role="group"
-          aria-label="Desglose por"
-        >
+        <div class="u-aff9220d" v-if="costoAbierto || gananciaAbierta" role="group" aria-label="Desglose por">
           <button
-            class="btn"
+            class="btn u-c1e3d508"
             :class="modoDesglose === 'ventas' ? 'pri' : 'ghost'"
-            style="margin: 0; min-height: 2.75rem; font-size: 0.78rem"
             @click="modoDesglose = 'ventas'"
           >
             Por ventas
           </button>
           <button
-            class="btn"
+            class="btn u-c1e3d508"
             :class="modoDesglose === 'productos' ? 'pri' : 'ghost'"
-            style="margin: 0; min-height: 2.75rem; font-size: 0.78rem"
             @click="modoDesglose = 'productos'"
           >
             Por productos
@@ -168,8 +128,8 @@
         </div>
 
         <!-- Desglose del COSTO -->
-        <div v-if="costoAbierto" style="margin-top: 0.6rem">
-          <h3 class="card-title" style="margin-top: 0">Costo de lo vendido</h3>
+        <div class="u-7f03210f" v-if="costoAbierto">
+          <h3 class="card-title u-ec0f7ffa">Costo de lo vendido</h3>
           <template v-if="modoDesglose === 'productos'">
             <div v-for="r in rep.resultado.cuadre" :key="'c-' + r.id" class="row">
               <span>{{ r.nombre }}</span>
@@ -190,8 +150,8 @@
         </div>
 
         <!-- Desglose de la GANANCIA -->
-        <div v-if="gananciaAbierta" style="margin-top: 0.6rem">
-          <h3 class="card-title" style="margin-top: 0">Ganancia</h3>
+        <div class="u-7f03210f" v-if="gananciaAbierta">
+          <h3 class="card-title u-ec0f7ffa">Ganancia</h3>
           <template v-if="modoDesglose === 'productos'">
             <div v-for="r in rep.resultado.cuadre" :key="'g-' + r.id" class="row">
               <span>{{ r.nombre }}</span>
@@ -210,8 +170,8 @@
       </div>
 
       <!-- Resumen del cuadre -->
-      <div v-if="rep.resultado" style="margin-top: 0.8rem">
-        <h3 class="card-title" style="margin-top: 0"><icon name="chart" :size="18"></icon> Resumen</h3>
+      <div class="u-f7513b63" v-if="rep.resultado">
+        <h3 class="card-title u-ec0f7ffa"><icon name="chart" :size="18"></icon> Resumen</h3>
         <div class="row">
           <span>Ingresos</span><b class="pos">{{ fmt(rep.resultado.ingresos) }}</b>
         </div>
@@ -242,14 +202,12 @@
             >{{ fmt(rep.resultado.neta) }} ({{ rep.resultado.margenN }}%)</span
           >
         </div>
-        <div class="det" style="font-size: 0.75rem; color: var(--mut); margin-top: 0.3rem">
-          Ventas realizadas: {{ rep.resultado.numVentas }} (sin anuladas)
-        </div>
+        <div class="det u-f1f461c8">Ventas realizadas: {{ rep.resultado.numVentas }} (sin anuladas)</div>
       </div>
 
       <!-- Cuadre por producto: cerrado por defecto, se expande al tocarlo
            (orden de Alain 2026-12-07); filtro solo con movimiento -->
-      <div v-if="rep.resultado && rep.resultado.cuadre" style="margin-top: 1rem">
+      <div class="u-a6cb65cc" v-if="rep.resultado && rep.resultado.cuadre">
         <button
           class="btn"
           :class="cuadreProductoAbierto ? 'pri' : 'ghost'"
@@ -261,44 +219,38 @@
         </button>
         <template v-if="cuadreProductoAbierto">
           <button
-            class="btn"
+            class="btn u-6dcd7c69"
             :class="soloConMovimiento ? 'pri' : 'ghost'"
-            style="margin-top: 0.6rem; min-height: 2.5rem; font-size: 0.78rem"
             :aria-pressed="soloConMovimiento"
             @click="soloConMovimiento = !soloConMovimiento"
           >
             {{ soloConMovimiento ? '✓ Solo con movimiento' : 'Mostrar todos los productos' }}
           </button>
-          <div v-if="!cuadreVisible.length" class="empty" style="margin-top: 0.6rem">
+          <div v-if="!cuadreVisible.length" class="empty u-7f03210f">
             {{ soloConMovimiento ? 'Sin productos con movimiento en el período.' : 'Sin productos en el período.' }}
           </div>
-          <div
-            v-for="r in cuadreVisible"
-            :key="r.id"
-            class="item"
-            style="flex-direction: column; align-items: stretch; gap: 0.25rem"
-          >
-            <div style="display: flex; justify-content: space-between; gap: 0.5rem; align-items: center">
+          <div v-for="r in cuadreVisible" :key="r.id" class="item u-0466be39">
+            <div class="u-bc650798">
               <b>{{ r.nombre }}</b>
               <b :class="r.ganancia >= 0 ? 'pos' : 'neg'">{{ fmt(r.ganancia) }}</b>
             </div>
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.15rem 0.6rem; font-size: 0.78rem">
-              <div style="color: var(--mut)">
+            <div class="u-e00cf3b6">
+              <div class="u-42a53c7d">
                 Compras: <b>{{ fmtCant(r.compras) }}</b> · costo c/u {{ fmt(r.costoCompra) }}
               </div>
-              <div style="color: var(--mut)">
+              <div class="u-42a53c7d">
                 Ventas: <b>{{ fmtCant(r.ventas) }}</b> · precio c/u {{ fmt(r.precioVenta) }}
               </div>
-              <div style="color: var(--mut)">
+              <div class="u-42a53c7d">
                 Ingresos: <b class="pos">{{ fmt(r.ingresos) }}</b>
               </div>
-              <div style="color: var(--mut)">
+              <div class="u-42a53c7d">
                 Costo: <b class="neg">{{ fmt(r.costo) }}</b>
               </div>
-              <div style="color: var(--mut)">
+              <div class="u-42a53c7d">
                 Stock actual: <b>{{ fmtCant(r.stockFinal) }}</b>
               </div>
-              <div style="color: var(--mut)">
+              <div class="u-42a53c7d">
                 Valor actual: <b>{{ fmt(r.valorInv) }}</b>
               </div>
             </div>
@@ -307,12 +259,7 @@
                  11: «stock 8 ($800.00» sin cerrar). min-width: 0 deja que
                  el ítem flex se estreche y overflow-wrap parte la línea
                  en vez de desbordarla. -->
-            <div
-              v-for="(sf, i) in r.subfilas"
-              :key="r.id + '_' + i"
-              class="det"
-              style="font-size: 0.75rem; min-width: 0; overflow-wrap: anywhere; white-space: normal"
-            >
+            <div v-for="(sf, i) in r.subfilas" :key="r.id + '_' + i" class="det u-9c40b73e">
               └ {{ sf.sinDesglose ? 'Sin desglose FIFO' : 'Lote ' + (i + 1) }} · {{ fmt(sf.costo)
               }}<span v-if="sf.precio !== null"> → {{ fmt(sf.precio) }}</span
               ><span v-else> · sin ventas</span>
@@ -323,13 +270,13 @@
               <span> · stock {{ fmtCant(sf.stockActual) }} ({{ fmt(sf.valorActual) }})</span>
             </div>
           </div>
-          <div class="row total" style="margin-top: 0.4rem">
+          <div class="row total u-3860e58b">
             <span>TOTAL</span>
             <span :class="rep.resultado.totales.ganancia >= 0 ? 'pos' : 'neg'">{{
               fmt(rep.resultado.totales.ganancia)
             }}</span>
           </div>
-          <div class="det" style="font-size: 0.75rem; color: var(--mut)">
+          <div class="det u-cad27741">
             Ingresos {{ fmt(rep.resultado.totales.ingresos) }} · Costo {{ fmt(rep.resultado.totales.costo) }} · Compras
             {{ fmtCant(rep.resultado.totales.compras) }} · Ventas
             {{ fmtCant(rep.resultado.totales.ventas) }}
@@ -338,7 +285,7 @@
               {{ fmt(rep.resultado.totales.valorInv) }}</span
             >
           </div>
-          <div v-if="rep.resultado.esHistorico" class="det" style="font-size: 0.75rem; margin-top: 0.4rem">
+          <div v-if="rep.resultado.esHistorico" class="det u-0dc79905">
             Stock actual (no del período): el stock y el valor por producto son los de hoy, no los del período.
             <span v-if="rep.resultado.valorInventarioCierre !== null">
               El valor del inventario del total es el guardado en el cierre ({{
@@ -349,16 +296,16 @@
           </div>
 
           <!-- Botón PDF -->
-          <button class="btn ok" style="margin-top: 0.8rem" @click="generarPDFCuadre()" :disabled="generandoPDF">
+          <button class="btn ok u-f7513b63" @click="generarPDFCuadre()" :disabled="generandoPDF">
             <icon name="file" :size="16" color="#fff"></icon>
             {{ generandoPDF ? 'Generando PDF…' : 'Exportar PDF' }}
           </button>
         </template>
 
         <!-- Reparto entre socios -->
-        <div v-if="sociosActivos.length" style="margin-top: 1.2rem">
+        <div class="u-6b6553ac" v-if="sociosActivos.length">
           <h3 class="card-title"><icon name="users" :size="18"></icon> Reparto entre socios (del período elegido)</h3>
-          <div class="info-box" style="margin-bottom: 0.5rem">
+          <div class="info-box u-4d1411da">
             Si se repartiera toda la ganancia neta… Ganancia neta del período elegido:
             <b>{{ fmt(rep.resultado.neta) }}</b>
           </div>
@@ -380,7 +327,7 @@
         <icon name="chart" :size="18" :color="sec === 'resumenes' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Comparar
         dos períodos
       </h2>
-      <div class="det" style="font-size: 0.78rem; color: var(--mut); margin-bottom: 0.6rem">
+      <div class="det u-4193ac45">
         Elige el período A y el período B (atajo o fechas a mano) y mira ventas, costo, ganancia y gastos uno junto al
         otro, con la diferencia de A contra B.
       </div>
@@ -416,10 +363,10 @@
           <input id="cmp-b-fin" v-model="cmpB.fin" type="date" @input="cmpB.atajo = 'manual'" />
         </div>
       </div>
-      <div v-if="!comparacion" class="empty" style="margin-top: 0.6rem">
+      <div v-if="!comparacion" class="empty u-7f03210f">
         Elige fechas válidas en los dos períodos (desde no puede ser después de hasta).
       </div>
-      <div v-else style="overflow-x: auto; margin-top: 0.6rem">
+      <div class="u-ca3c99f0" v-else>
         <table class="cuadre-table">
           <thead>
             <tr>
@@ -455,7 +402,7 @@
         <icon name="list" :size="18" :color="sec === 'resumenes' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Anulaciones
         del período
       </h2>
-      <div class="det" style="font-size: 0.78rem; color: var(--mut); margin-bottom: 0.5rem">
+      <div class="det u-e23341ee">
         Ventas anuladas del {{ fmtFechaDia(rep.fechaInicio) }} al {{ fmtFechaDia(rep.fechaFin) }} (las fechas del cuadre
         de arriba).
       </div>
@@ -470,25 +417,24 @@
       <template v-if="anulacionesAbierto">
         <div
           v-if="reporteAnulaciones.cantidad === 0 && reporteAnulaciones.parciales.cantidad === 0"
-          class="empty"
-          style="margin-top: 0.6rem"
+          class="empty u-7f03210f"
         >
           Sin anulaciones en este período.
         </div>
         <template v-else>
-          <div class="row" style="margin-top: 0.6rem">
+          <div class="row u-7f03210f">
             <span>Ventas anuladas</span><b>{{ reporteAnulaciones.cantidad }}</b>
           </div>
           <div class="row">
             <span>Total revertido</span><b class="neg">-{{ fmt(reporteAnulaciones.total) }}</b>
           </div>
-          <h3 class="card-title" style="margin-top: 0.8rem">Por motivo</h3>
+          <h3 class="card-title u-f7513b63">Por motivo</h3>
           <div v-for="pm in reporteAnulaciones.porMotivo" :key="pm.motivo" class="row">
             <span>{{ pm.motivo }} ({{ pm.cantidad }})</span>
             <b class="neg">-{{ fmt(pm.total) }}</b>
           </div>
           <template v-if="reporteAnulaciones.parciales.cantidad > 0">
-            <h3 class="card-title" style="margin-top: 0.8rem">Anulaciones parciales (ítems)</h3>
+            <h3 class="card-title u-f7513b63">Anulaciones parciales (ítems)</h3>
             <div class="row">
               <span>Ítems anulados</span><b>{{ reporteAnulaciones.parciales.cantidad }}</b>
             </div>
@@ -500,7 +446,7 @@
               <b class="neg">-{{ fmt(pm.total) }}</b>
             </div>
           </template>
-          <div class="det" style="font-size: 0.75rem; color: var(--mut); margin-top: 0.4rem">
+          <div class="det u-dcb90203">
             El motivo se pide al anular cada venta y queda guardado en su historial. Las anuladas antes de esta versión
             no tienen motivo y se agrupan como «Sin motivo».
           </div>
@@ -513,7 +459,7 @@
       <h2 class="card-title">
         <icon name="book" :size="18" :color="sec === 'resumenes' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Libro diario
       </h2>
-      <div class="info-box" style="margin-bottom: 0.6rem">
+      <div class="info-box u-88ed4cc0">
         Contabilidad de partida doble generada automáticamente: cada operación produce un cargo y un abono por el mismo
         monto. El libro arranca en el período del cuadre de arriba y lo sigue mientras no toques sus fechas; si las
         cambias aquí, su filtro queda independiente del cuadre.
@@ -528,7 +474,7 @@
       </button>
 
       <template v-if="libroAbierto">
-        <div class="grid2" style="margin-top: 0.7rem; margin-bottom: 0.5rem">
+        <div class="grid2 u-1184d0e8">
           <div>
             <label class="fld-label" for="libro-desde">Desde</label>
             <input id="libro-desde" v-model="libro.filtroDesde" type="date" @change="alCambiarFiltroLibro" />
@@ -538,7 +484,7 @@
             <input id="libro-hasta" v-model="libro.filtroHasta" type="date" @change="alCambiarFiltroLibro" />
           </div>
         </div>
-        <div class="det" style="margin-bottom: 0.5rem">
+        <div class="det u-4d1411da">
           <template v-if="libro.filtroDesde || libro.filtroHasta">
             Mostrando del {{ fmtFechaDia(libro.filtroDesde) || 'inicio' }} al
             {{ fmtFechaDia(libro.filtroHasta) || 'hoy' }} en la balanza y los últimos asientos
@@ -564,10 +510,8 @@
           <div v-if="libro.asientosFiltrados.length === 0" class="empty">Sin movimientos en ese período</div>
           <!-- Balanza de comprobación -->
           <div v-if="libro.asientosFiltrados.length > 0">
-            <h3 class="card-title" style="margin-top: 0">
-              <icon name="chart" :size="16"></icon> Balanza de comprobación
-            </h3>
-            <div style="overflow-x: auto">
+            <h3 class="card-title u-ec0f7ffa"><icon name="chart" :size="16"></icon> Balanza de comprobación</h3>
+            <div class="u-987eb2a7">
               <table class="cuadre-table">
                 <thead>
                   <tr>
@@ -602,15 +546,15 @@
           </div>
 
           <!-- Balance general (estado de situación) -->
-          <h3 class="card-title" style="margin-top: 0.8rem">
+          <h3 class="card-title u-f7513b63">
             <icon name="book" :size="16"></icon>
             Balance general (estado de situación){{ libro.filtroActivo ? ' — período filtrado' : '' }}
           </h3>
-          <div v-if="libro.filtroActivo" class="det" style="font-size: 0.75rem; margin-bottom: 0.4rem">
+          <div v-if="libro.filtroActivo" class="det u-c0a83f6a">
             Balance acotado al filtro (M8): solo los asientos entre las fechas elegidas; sin filtro es de todo el
             historial.
           </div>
-          <div style="overflow-x: auto">
+          <div class="u-987eb2a7">
             <table class="cuadre-table">
               <thead>
                 <tr>
@@ -687,14 +631,14 @@
               </tbody>
             </table>
           </div>
-          <div class="info-box" style="margin-top: 0.4rem">
+          <div class="info-box u-3860e58b">
             Ecuación contable: Activo = Pasivo + Patrimonio. El pasivo son los pagos por fuera de caja (gastos que
             alguien pagó por fuera de la caja: la tienda se lo debe a quien los pagó). El resultado integral incluye
             sobrantes de inventario y ajustes de arqueo.
           </div>
 
           <!-- Diagnóstico contable: el libro contra los saldos del sistema -->
-          <h3 class="card-title" style="margin-top: 0.8rem"><icon name="check" :size="16"></icon> Diagnóstico</h3>
+          <h3 class="card-title u-f7513b63"><icon name="check" :size="16"></icon> Diagnóstico</h3>
           <div class="row">
             <span>Caja según libro vs sistema</span>
             <b :class="libro.cajaOk ? 'pos' : 'neg'"
@@ -722,14 +666,12 @@
 
           <!-- Últimos asientos -->
           <div v-if="libro.ultimos.length > 0">
-            <h3 class="card-title" style="margin-top: 0.8rem"><icon name="list" :size="16"></icon> Últimos asientos</h3>
+            <h3 class="card-title u-f7513b63"><icon name="list" :size="16"></icon> Últimos asientos</h3>
             <div v-for="a in libro.ultimos" :key="a.id" class="item">
-              <div style="display: flex; justify-content: space-between; gap: 0.5rem; align-items: center">
+              <div class="u-bc650798">
                 <div>
                   <div class="nm">{{ a.concepto }}</div>
-                  <div class="det" style="font-size: 0.75rem">
-                    {{ fmtFecha(a.fecha) }} · {{ a.cuentaDebe }} ← {{ a.cuentaHaber }}
-                  </div>
+                  <div class="det u-de0c8012">{{ fmtFecha(a.fecha) }} · {{ a.cuentaDebe }} ← {{ a.cuentaHaber }}</div>
                 </div>
                 <b>{{ fmt(a.monto) }}</b>
               </div>
