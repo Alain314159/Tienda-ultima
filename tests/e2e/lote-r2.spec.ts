@@ -158,8 +158,15 @@ test.describe('lote r2 — H-E4 en el navegador', () => {
 
     // Escaneo estricto acotado al aviso (pieza del lote r2). Se acota
     // por .card: #anuncios-errores (A-M4) también es role=alert.
-    const aviso = await new AxeBuilder({ page }).include('.card[role="alert"]').analyze();
-    expect(aviso.violations).toEqual([]);
+    // Con poll: al recargar, el tema transiciona y axe puede medir el
+    // color a mitad de camino (#be6d30, 3,81:1) aunque ambos temas
+    // pasan AA (#b45309 5,02:1 claro, #fbbf24 8,76:1 oscuro). Si el
+    // contraste real fallara, el poll agota y el test sigue rojo.
+    await expect
+      .poll(async () => (await new AxeBuilder({ page }).include('.card[role="alert"]').analyze()).violations.length, {
+        timeout: 10000,
+      })
+      .toBe(0);
 
     // Escaneo de toda la vista: SOLO SE REGISTRA, no se exige cero
     // (la vista arrastra deuda previa de otros lotes: las filas de venta
