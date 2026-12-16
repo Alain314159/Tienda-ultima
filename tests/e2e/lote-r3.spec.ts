@@ -2,8 +2,9 @@
  * E2E del lote r3 (B3 — Robustez errores B) en Chromium real contra el
  * preview local (`npm run build` + `npx vite preview --port 4173`).
  *
- * H-E2: con IndexedDB degradada (el `getAll` de `ventas` roto, inyectado
- * con `addInitScript` como llegaría una BD corrupta) la app muestra el
+ * H-E2: con IndexedDB degradada (la lectura de `ventas` rota por
+ * `getAll` y por cursor, inyectado con `addInitScript` como llegaría
+ * una BD corrupta) la app muestra el
  * banner persistente no descartable con «Reintentar» en vez de un
  * dashboard en ceros sin aviso; arqueo y cobro quedan bloqueados; al
  * reintentar con la BD sana, el banner desaparece y los datos aparecen.
@@ -13,9 +14,15 @@
  *
  * La siembra se hace con IndexedDB cruda (sin pasar por la app), como
  * en el spec del lote r2. El fallo se inyecta parcheando
- * `IDBObjectStore.prototype.getAll` antes de que cargue la app: Dexie
- * convierte el lanzamiento síncrono en un rechazo de la promesa, así
- * que `cargarVentas` lo ve como un fallo de lectura real. El flag
+ * `IDBObjectStore.prototype.getAll` y `openCursor` antes de que cargue
+ * la app: Dexie convierte el lanzamiento síncrono en un rechazo de la
+ * promesa, así que la carga lo ve como un fallo de lectura real. Hay
+ * que romper las DOS vías porque desde la oleada 4 el arranque no
+ * materializa `ventas` con `getAll` (`toArray`): calcula agregados en
+ * streaming con cursor (`each()`), y solo las vistas (y el idle de
+ * recomendaciones) leen la tabla entera con `getAll`. Romper solo
+ * `getAll` ya no toca el arranque y el banner H-E2 no sale; romper
+ * solo el cursor dejaría la tabla legible para las vistas. El flag
  * `window.__r3falloVentas` permite «reparar» la BD antes de Reintentar.
  */
 import { test, expect } from '@playwright/test';
@@ -67,21 +74,35 @@ function vigilarErrores(page: Page) {
   return errores;
 }
 
-/** Inyecta el fallo de lectura de `ventas` antes de que cargue la app. */
+/**
+ * Inyecta el fallo de lectura de `ventas` antes de que cargue la app.
+ * Rompe `getAll` (lectura entera de las vistas) y `openCursor`
+ * (agregados de arranque en streaming, oleada 4): la tabla queda
+ * ilegible por cualquier vía, como una BD corrupta real.
+ */
 async function inyectarFalloVentas(page: Page) {
   await page.addInitScript(() => {
     window.__r3falloVentas = true;
-    const orig = IDBObjectStore.prototype.getAll;
-    IDBObjectStore.prototype.getAll = function (...args: Parameters<typeof orig>): ReturnType<typeof orig> {
+    const origGetAll = IDBObjectStore.prototype.getAll;
+    IDBObjectStore.prototype.getAll = function (...args: Parameters<typeof origGetAll>): ReturnType<typeof origGetAll> {
       if (window.__r3falloVentas && this.name === 'ventas') {
         throw new Error('IDB simulada: getAll de ventas roto');
       }
-      return orig.apply(this, args);
+      return origGetAll.apply(this, args);
+    };
+    const origOpenCursor = IDBObjectStore.prototype.openCursor;
+    IDBObjectStore.prototype.openCursor = function (
+      ...args: Parameters<typeof origOpenCursor>
+    ): ReturnType<typeof origOpenCursor> {
+      if (window.__r3falloVentas && this.name === 'ventas') {
+        throw new Error('IDB simulada: openCursor de ventas roto');
+      }
+      return origOpenCursor.apply(this, args);
     };
   });
 }
 
-/** «Repara» la BD: el próximo getAll de ventas vuelve a funcionar. */
+/** «Repara» la BD: la próxima lectura de ventas vuelve a funcionar. */
 async function repararVentas(page: Page) {
   await page.evaluate(() => {
     window.__r3falloVentas = false;
