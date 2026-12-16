@@ -18,6 +18,7 @@ import { useConfigStore } from './useConfigStore';
 import { useCierresStore } from './useCierresStore';
 import { saldoCajaFresco } from '../services/saldoCaja';
 import { crearRegistroCargas } from './cargaPerezosa';
+import { agregadoVigente } from './agregadosArranque';
 import { useSociosStore } from './useSociosStore';
 
 /**
@@ -53,6 +54,8 @@ export const useCapitalStore = defineStore('capital', () => {
   // La vieja registrarSocio/socioForm de aquí estaba sin usar y permitía
   // editar el aporte libremente (descuadraba la caja en silencio).
 
+  const cargas = crearRegistroCargas({ capital: cargarCapital, retiros: cargarRetiros });
+
   // ===== GETTERS =====
 
   /**
@@ -64,10 +67,14 @@ export const useCapitalStore = defineStore('capital', () => {
    * en `capitalInicial`): sumarla aquí duplicaría el capital inicial.
    */
   const aportesTotal = computed(() => {
-    const capitalSum = capital.value.filter((x) => !esCapitalInicial(x)).reduce((s, x) => s + n(x.monto), 0);
+    const capitalSum =
+      cargas.capital.cargado.value || capital.value.length > 0
+        ? capital.value.filter((x) => !esCapitalInicial(x)).reduce((s, x) => s + n(x.monto), 0)
+        : (agregadoVigente()?.capital.aportes ?? 0);
     // C-P2 (lote r14): el store de socios se resuelve aquí dentro, no
-    // en el setup (los aportes iniciales de los socios activos suman).
-    const sociosSum = useSociosStore().sociosActivos.reduce((s, x) => s + n(x.aporte), 0);
+    // en el setup (los aportes iniciales de los socios activos suman;
+    // sin socios en memoria, su agregado de arranque).
+    const sociosSum = useSociosStore().aportesActivosTotal;
     return m(capitalSum + sociosSum);
   });
 
@@ -80,6 +87,10 @@ export const useCapitalStore = defineStore('capital', () => {
    * UI y los tests que quieran el valor que viaja.
    */
   const capitalInicial = computed(() => {
+    if (!cargas.capital.cargado.value && capital.value.length === 0) {
+      const a = agregadoVigente();
+      if (a) return a.capital.inicialFila;
+    }
     const fila = capital.value.find((x) => esCapitalInicial(x));
     return m(n(fila?.monto));
   });
@@ -95,6 +106,10 @@ export const useCapitalStore = defineStore('capital', () => {
    * Total de retiros de capital
    */
   const retirosCapitalTotal = computed(() => {
+    if (!cargas.retiros.cargado.value && retiros.value.length === 0) {
+      const a = agregadoVigente();
+      if (a) return a.retiros.capital;
+    }
     return m(retiros.value.filter((r) => r.tipoRetiro === 'capital').reduce((s, x) => s + n(x.monto), 0));
   });
 
@@ -102,6 +117,10 @@ export const useCapitalStore = defineStore('capital', () => {
    * Total de retiros de ganancia
    */
   const retirosGananciaTotal = computed(() => {
+    if (!cargas.retiros.cargado.value && retiros.value.length === 0) {
+      const a = agregadoVigente();
+      if (a) return a.retiros.ganancia;
+    }
     return m(
       retiros.value.filter((r) => (r.tipoRetiro || 'ganancia') === 'ganancia').reduce((s, x) => s + n(x.monto), 0)
     );
@@ -111,6 +130,10 @@ export const useCapitalStore = defineStore('capital', () => {
    * Total de todos los retiros
    */
   const retirosTotal = computed(() => {
+    if (!cargas.retiros.cargado.value && retiros.value.length === 0) {
+      const a = agregadoVigente();
+      if (a) return a.retiros.total;
+    }
     return m(retiros.value.reduce((s, x) => s + n(x.monto), 0));
   });
 
@@ -126,7 +149,7 @@ export const useCapitalStore = defineStore('capital', () => {
    */
   const gananciasAcumuladas = computed(() => {
     const cierresStore = useCierresStore();
-    return m(cierresStore.cierres.reduce((s, c) => s + n(c.ganancia), 0) + cierresStore.gananciaNetaPeriodo);
+    return m(cierresStore.sumaGananciaCierres + cierresStore.gananciaNetaPeriodo);
   });
 
   /**
@@ -170,7 +193,6 @@ export const useCapitalStore = defineStore('capital', () => {
   // solo la carga si forma parte del conjunto de inicio (ver recarga.ts).
   // C-M9: registro `cargas` en vez de 3 miembros por tabla. Las tablas
   // de socios viven en useSociosStore (su propio `cargas`).
-  const cargas = crearRegistroCargas({ capital: cargarCapital, retiros: cargarRetiros });
 
   /**
    * Carga el capital desde IndexedDB

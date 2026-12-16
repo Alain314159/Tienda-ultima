@@ -10,7 +10,8 @@ import { db } from '../db';
 import { crearEnPeriodo, ordenarPorFecha } from '../utils/fecha';
 import { assertFechaEnPeriodoActual } from '../utils/periodo';
 import { useConfigStore } from './useConfigStore';
-import { crearCargaPerezosa } from './cargaPerezosa';
+import { crearRegistroCargas } from './cargaPerezosa';
+import { agregadoVigente, agregadosArranque } from './agregadosArranque';
 
 export const useAjustesStore = defineStore('ajustes', () => {
   // ===== STORES DEPENDIENTES =====
@@ -18,6 +19,8 @@ export const useAjustesStore = defineStore('ajustes', () => {
 
   // ===== ESTADO =====
   const ajustes = ref<Ajuste[]>([]);
+
+  const cargas = crearRegistroCargas({ ajustes: cargarAjustes });
 
   // ===== GETTERS =====
 
@@ -40,6 +43,11 @@ export const useAjustesStore = defineStore('ajustes', () => {
    * desde periodoInicio, valoradas a costoPerdida.
    */
   const mermasPeriodo = computed(() => {
+    if (!cargas.ajustes.cargado.value && ajustes.value.length === 0) {
+      const a = agregadoVigente(configStore.periodoInicio);
+      if (a) return a.ajustes.mermasPeriodo;
+      if (agregadosArranque.value) return 0;
+    }
     const enPeriodoActual = crearEnPeriodo(configStore.periodoInicio);
     return m(
       ajustes.value
@@ -52,7 +60,6 @@ export const useAjustesStore = defineStore('ajustes', () => {
 
   // Carga perezosa (4.8): la vista asegura la tabla al entrar; el arranque
   // solo la carga si forma parte del conjunto de inicio (ver recarga.ts).
-  const cargaAjustes = crearCargaPerezosa(cargarAjustes);
 
   /**
    * Carga los ajustes desde IndexedDB
@@ -60,7 +67,7 @@ export const useAjustesStore = defineStore('ajustes', () => {
   async function cargarAjustes() {
     try {
       ajustes.value = await db.ajustes.toArray();
-      cargaAjustes.marcarCargado();
+      cargas.ajustes.marcarCargado();
     } catch (e) {
       console.error('Error cargando ajustes:', e);
       throw e;
@@ -85,8 +92,9 @@ export const useAjustesStore = defineStore('ajustes', () => {
     mermasPeriodo,
     assertFechaEnPeriodo,
     cargarAjustes,
-    cargado: cargaAjustes.cargado,
-    asegurarAjustes: cargaAjustes.asegurar,
+    cargado: cargas.ajustes.cargado,
+    asegurarAjustes: cargas.ajustes.asegurar,
+    cargas,
   };
 });
 

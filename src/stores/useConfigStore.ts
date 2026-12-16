@@ -9,7 +9,7 @@ import { P } from '../utils/persistencia';
 import { db } from '../db';
 import { esPinHasheado, hashPin } from '../services/pin';
 import { inicioDiaLocal } from '../utils/fecha';
-import { crearCargaPerezosa } from './cargaPerezosa';
+import { crearRegistroCargas } from './cargaPerezosa';
 
 export const useConfigStore = defineStore('config', () => {
   // ===== ESTADO =====
@@ -92,6 +92,8 @@ export const useConfigStore = defineStore('config', () => {
     // Modo seguro
     safeMode: false,
   });
+
+  const cargas = crearRegistroCargas({ cfg: cargarCfg });
 
   // ===== GETTERS =====
   const tema = computed(() => cfg.value.tema);
@@ -180,7 +182,6 @@ export const useConfigStore = defineStore('config', () => {
 
   // Carga perezosa (4.8): la vista asegura la tabla al entrar; el arranque
   // solo la carga si forma parte del conjunto de inicio (ver recarga.ts).
-  const cargaCfg = crearCargaPerezosa(cargarCfg);
 
   /**
    * Carga la configuración desde IndexedDB. Migra en segundo plano
@@ -206,7 +207,7 @@ export const useConfigStore = defineStore('config', () => {
           void guardarCfg();
         }
       }
-      cargaCfg.marcarCargado();
+      cargas.cfg.marcarCargado();
     } catch (e) {
       console.error('Error cargando configuración:', e);
       throw e;
@@ -229,8 +230,9 @@ export const useConfigStore = defineStore('config', () => {
     cambiarEscalaFont,
     actualizarCfg,
     cargarCfg,
-    cargado: cargaCfg.cargado,
-    asegurarCfg: cargaCfg.asegurar,
+    cargado: cargas.cfg.cargado,
+    asegurarCfg: cargas.cfg.asegurar,
+    cargas,
   };
 });
 

@@ -20,7 +20,8 @@ import { assertFechaEnPeriodoActual } from '../utils/periodo';
 import { programarRegeneracionAsientos } from '../services/libroDiario';
 import { useConfigStore } from './useConfigStore';
 import { useLotesStore } from './useLotesStore';
-import { crearCargaPerezosa } from './cargaPerezosa';
+import { crearRegistroCargas } from './cargaPerezosa';
+import { agregadoVigente, agregadosArranque } from './agregadosArranque';
 
 export const useComprasStore = defineStore('compras', () => {
   // ===== STORES DEPENDIENTES =====
@@ -29,6 +30,8 @@ export const useComprasStore = defineStore('compras', () => {
 
   // ===== ESTADO =====
   const compras = ref<Compra[]>([]);
+
+  const cargas = crearRegistroCargas({ compras: cargarCompras });
 
   // ===== GETTERS =====
 
@@ -43,6 +46,11 @@ export const useComprasStore = defineStore('compras', () => {
    * Compras del período actual
    */
   const comprasPeriodo = computed(() => {
+    if (!cargas.compras.cargado.value && compras.value.length === 0) {
+      const a = agregadoVigente(configStore.periodoInicio);
+      if (a) return a.compras.periodo;
+      if (agregadosArranque.value) return 0;
+    }
     const enPeriodoActual = crearEnPeriodo(configStore.periodoInicio);
     return m(compras.value.filter((c) => !c.anulada && enPeriodoActual(c.fecha)).reduce((s, c) => s + n(c.total), 0));
   });
@@ -51,6 +59,10 @@ export const useComprasStore = defineStore('compras', () => {
    * Total de compras (todas)
    */
   const comprasTotal = computed(() => {
+    if (!cargas.compras.cargado.value && compras.value.length === 0) {
+      const a = agregadoVigente();
+      if (a) return a.compras.total;
+    }
     return m(compras.value.filter((c) => !c.anulada).reduce((s, c) => s + n(c.total), 0));
   });
 
@@ -58,7 +70,6 @@ export const useComprasStore = defineStore('compras', () => {
 
   // Carga perezosa (4.8): la vista asegura la tabla al entrar; el arranque
   // solo la carga si forma parte del conjunto de inicio (ver recarga.ts).
-  const cargaCompras = crearCargaPerezosa(cargarCompras);
 
   /**
    * Carga las compras desde IndexedDB
@@ -66,7 +77,7 @@ export const useComprasStore = defineStore('compras', () => {
   async function cargarCompras() {
     try {
       compras.value = await db.compras.toArray();
-      cargaCompras.marcarCargado();
+      cargas.compras.marcarCargado();
     } catch (e) {
       console.error('Error cargando compras:', e);
       throw e;
@@ -149,9 +160,10 @@ export const useComprasStore = defineStore('compras', () => {
     comprasPeriodo,
     comprasTotal,
     cargarCompras,
-    cargado: cargaCompras.cargado,
-    asegurarCompras: cargaCompras.asegurar,
+    cargado: cargas.compras.cargado,
+    asegurarCompras: cargas.compras.asegurar,
     anularCompra,
+    cargas,
   };
 });
 

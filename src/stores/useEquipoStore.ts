@@ -69,7 +69,7 @@ import {
   quitarCortePendiente,
   type CorteMembresiaPendiente,
 } from '../services/revocacion';
-import { crearCargaPerezosa } from './cargaPerezosa';
+import { crearRegistroCargas } from './cargaPerezosa';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { conTimeout, mensajeErrorEntrarCorreo, supabase } from '../sync/nube';
 import { TIMEOUT_ENTRAR_NUBE_MS, cambiarClaveEmpleadoNube, crearCuentaEmpleadoNube } from '../services/sesionEmpleado';
@@ -145,11 +145,11 @@ export const useEquipoStore = defineStore('equipo', () => {
    * no entró. Se reintentan tras cada sync correcta.
    */
   const cortesPendientes = ref<CorteMembresiaPendiente[]>(leerCortesPendientes());
+  const cargas = crearRegistroCargas({ equipo: cargarTodo });
 
   // `cargarTodo` es declaración de función (hoisted): puede ir después
   // de `cargaEquipo` sin problema; lo que no puede es usarse antes de
   // definirse la const (no-use-before-define).
-  const cargaEquipo = crearCargaPerezosa(cargarTodo);
 
   async function cargarTodo() {
     try {
@@ -157,7 +157,7 @@ export const useEquipoStore = defineStore('equipo', () => {
       empleados.value = e;
       dispositivos.value = d;
       miembros.value = m;
-      cargaEquipo.marcarCargado();
+      cargas.equipo.marcarCargado();
     } catch (err) {
       console.error('Error cargando equipo:', err);
     }
@@ -661,7 +661,7 @@ export const useEquipoStore = defineStore('equipo', () => {
     empleadosRevocados,
     solicitudesPendientes,
     cargarTodo,
-    cargaEquipo,
+    cargaEquipo: cargas.equipo,
     empleadoPorId,
     miembroDeEmpleado,
     invitacionDeEmpleado,
@@ -683,5 +683,6 @@ export const useEquipoStore = defineStore('equipo', () => {
     regenerarCodigoInvitacion,
     aprobarSolicitud,
     rechazarSolicitud,
+    cargas,
   };
 });

@@ -14,7 +14,7 @@ import { P } from '../utils/persistencia';
 import { db } from '../db';
 import { useLotesStore } from './useLotesStore';
 import { useUIStore } from './useUIStore';
-import { crearCargaPerezosa } from './cargaPerezosa';
+import { crearRegistroCargas } from './cargaPerezosa';
 // P2-A: SIN import estático de '../schemas/index' (Zod): el chunk
 // useVentasStore pesaba 112,90 KB porque Zod v4 clásico (~156 KB
 // renderizado, 77 % del chunk: core/schemas, classic/schemas,
@@ -34,6 +34,8 @@ export const useProductosStore = defineStore('productos', () => {
 
   // ===== STORES DEPENDIENTES =====
   const lotesStore = useLotesStore();
+
+  const cargas = crearRegistroCargas({ productos: cargarProductos });
 
   // ===== GETTERS =====
 
@@ -157,7 +159,6 @@ export const useProductosStore = defineStore('productos', () => {
 
   // Carga perezosa (4.8): la vista asegura la tabla al entrar; el arranque
   // solo la carga si forma parte del conjunto de inicio (ver recarga.ts).
-  const cargaProductos = crearCargaPerezosa(cargarProductos);
 
   /**
    * Carga los productos desde IndexedDB
@@ -165,7 +166,7 @@ export const useProductosStore = defineStore('productos', () => {
   async function cargarProductos() {
     try {
       productos.value = await db.productos.toArray();
-      cargaProductos.marcarCargado();
+      cargas.productos.marcarCargado();
     } catch (e) {
       console.error('Error cargando productos:', e);
       throw e;
@@ -282,10 +283,11 @@ export const useProductosStore = defineStore('productos', () => {
     txtBadge,
     buscarPorCodigo,
     cargarProductos,
-    cargado: cargaProductos.cargado,
-    asegurarProductos: cargaProductos.asegurar,
+    cargado: cargas.productos.cargado,
+    asegurarProductos: cargas.productos.asegurar,
     guardarProducto,
     toggleFavorito,
+    cargas,
   };
 });
 

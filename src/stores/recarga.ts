@@ -5,16 +5,14 @@
  *
  * Carga perezosa (4.8): hay dos conjuntos distintos y no deben confundirse.
  *
- * - ARRANQUE (`cargarInicioStores`): solo lo que el Dashboard necesita para
- *   sus totales, que se calculan sobre el historial completo en memoria:
- *   config, productos, lotes, ventas, compras, ajustes, gastos, movCaja,
- *   capital, retiros, socios y cierres. El saldo de caja es acumulativo
- *   (ventas/compras de todo el histórico), la ganancia disponible suma los
- *   cierres + la ganancia neta del período (ventas − gastos − mermas) y el
- *   stock/alertas leen productos + lotes: sin esas tablas el Dashboard
- *   mostraría ceros. Hacer perezosas ESTAS tablas exigiría reescribir los
- *   getters como agregados Dexie en vez de `toArray()` + reduce, y queda
- *   fuera de esta oleada (ver docs/MEJORAS-PENDIENTES.md 4.8).
+ * - ARRANQUE (`cargarInicioStores`, oleada 4): enteras solo config,
+ *   productos y lotes (catálogo + stock FIFO fila a fila). El historial
+ *   (ventas, compras, ajustes, gastos, movCaja, capital, retiros,
+ *   socios, cierres) NO se materializa: sus totales se calculan como
+ *   agregados Dexie en streaming (`agregadosArranque.ts`) y los getters
+ *   los leen mientras la tabla no esté cargada. El saldo de caja sigue
+ *   siendo acumulativo y la ganancia disponible suma cierres + neta del
+ *   período, con los mismos valores que con las tablas enteras.
  * - DIFERIDO: `arqueos` (solo Caja y el aviso de arqueo),
  *   `distribuciones` (solo CajaView) y `turnos` (solo Turnos y empleados y la
  *   barra de turno de Ventas) NO se cargan al arrancar: cada vista
@@ -38,6 +36,7 @@
  * import, así que la recarga repetida no re-evalúa nada.
  */
 import { errorCargaInicio } from './cargaInicio';
+import { calcularAgregadosArranque } from './agregadosArranque';
 import { regenerarAsientos, regenerarAsientosPorRefs } from '../services/libroDiario';
 import type { RefAfectado } from '../services/libroDiario';
 
@@ -267,8 +266,16 @@ export const TABLAS_INICIO = [
  * fallidas vuelven a intentarlo (su `cargado` sigue en falso).
  */
 export async function cargarInicioStores(): Promise<string[]> {
-  const resultados = await Promise.allSettled(TABLAS_INICIO.map((t) => asegurarStores(t)));
-  const fallidas = TABLAS_INICIO.filter((_, i) => resultados[i]?.status === 'rejected');
+  // Oleada 4 (punto 15): enteras solo cfg/productos/lotes; el historial
+  // (ventas, compras, gastos, ajustes, movCaja, capital, retiros,
+  // socios, cierres) se agrega en streaming sin materializarlo. Cada
+  // vista sigue asegurando su tabla entera al entrar.
+  const enteras = ['cfg', 'productos', 'lotes'] as const;
+  const resultados = await Promise.allSettled(enteras.map((t) => asegurarStores(t)));
+  const fallidas: string[] = enteras.filter((_, i) => resultados[i]?.status === 'rejected');
+  const { useConfigStore } = await import('./useConfigStore');
+  const { fallidas: fallidasAgregado } = await calcularAgregadosArranque(useConfigStore().periodoInicio);
+  fallidas.push(...fallidasAgregado);
   errorCargaInicio.value = fallidas;
   return fallidas;
 }

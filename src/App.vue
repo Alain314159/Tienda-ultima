@@ -280,7 +280,7 @@
           <button
             v-if="configStore.busquedaGlobalActiva !== false && !modoEmpleadoEfectivo"
             class="h-btn"
-            @click="ui.busquedaGlobalAbierta = true"
+            @click="abrirBusquedaGlobal"
             aria-label="Buscar"
           >
             <icon name="search" :size="18" color="#fff"></icon>
@@ -478,6 +478,7 @@ import { useSociosStore } from './stores/useSociosStore';
 import { useGastosStore } from './stores/useGastosStore';
 import { useFiadosStore } from './stores/useFiadosStore';
 import { useUIStore } from './stores/useUIStore';
+import { asegurarStores } from './stores/recarga';
 import { useInsightsStore } from './stores/useInsightsStore';
 import { useBackupStore } from './stores/useBackupStore';
 import { useNotificacionesStore } from './stores/useNotificacionesStore';
@@ -614,6 +615,13 @@ const { pullDist, refrescando, onTouchStart, onTouchMove, onTouchEnd } = useGest
 /** A-P7: el skip link lleva el foco al contenido principal. */
 function saltarAlContenido() {
   mainEl.value?.focus();
+}
+
+// Oleada 4: la búsqueda global indexa ventas/socios/gastos/compras;
+// se aseguran al abrirla (no al arrancar).
+function abrirBusquedaGlobal() {
+  ui.busquedaGlobalAbierta = true;
+  void asegurarStores('ventas', 'socios', 'gastos', 'compras').catch(() => undefined);
 }
 
 function ir(s: string, refId?: string) {

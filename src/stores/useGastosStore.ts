@@ -10,7 +10,8 @@ import { db } from '../db';
 import { crearEnPeriodo, ordenarPorFecha } from '../utils/fecha';
 import { assertFechaEnPeriodoActual } from '../utils/periodo';
 import { useConfigStore } from './useConfigStore';
-import { crearCargaPerezosa } from './cargaPerezosa';
+import { crearRegistroCargas } from './cargaPerezosa';
+import { agregadoVigente, agregadosArranque } from './agregadosArranque';
 
 export const useGastosStore = defineStore('gastos', () => {
   // ===== STORES DEPENDIENTES =====
@@ -18,6 +19,8 @@ export const useGastosStore = defineStore('gastos', () => {
 
   // ===== ESTADO =====
   const gastos = ref<Gasto[]>([]);
+
+  const cargas = crearRegistroCargas({ gastos: cargarGastos });
 
   // ===== GETTERS =====
 
@@ -35,6 +38,10 @@ export const useGastosStore = defineStore('gastos', () => {
    * Total de gastos acumulados
    */
   const gastosTotalAcumulado = computed(() => {
+    if (!cargas.gastos.cargado.value && gastos.value.length === 0) {
+      const a = agregadoVigente();
+      if (a) return a.gastos.total;
+    }
     return m(gastos.value.reduce((s, g) => s + n(g.monto), 0));
   });
 
@@ -42,6 +49,11 @@ export const useGastosStore = defineStore('gastos', () => {
    * Gastos del período actual
    */
   const gastosOpPeriodo = computed(() => {
+    if (!cargas.gastos.cargado.value && gastos.value.length === 0) {
+      const a = agregadoVigente(configStore.periodoInicio);
+      if (a) return a.gastos.periodo;
+      if (agregadosArranque.value) return 0;
+    }
     const enPeriodoActual = crearEnPeriodo(configStore.periodoInicio);
     return m(gastos.value.filter((g) => enPeriodoActual(g.fecha)).reduce((s, g) => s + n(g.monto), 0));
   });
@@ -50,6 +62,10 @@ export const useGastosStore = defineStore('gastos', () => {
    * Gastos por categoría
    */
   const gastosPorCategoria = computed(() => {
+    if (!cargas.gastos.cargado.value && gastos.value.length === 0) {
+      const a = agregadoVigente();
+      if (a) return a.gastos.porCategoria;
+    }
     const map: Record<string, number> = {};
     gastos.value.forEach((g) => {
       const c = g.categoria || 'Sin categoría';
@@ -65,7 +81,6 @@ export const useGastosStore = defineStore('gastos', () => {
 
   // Carga perezosa (4.8): la vista asegura la tabla al entrar; el arranque
   // solo la carga si forma parte del conjunto de inicio (ver recarga.ts).
-  const cargaGastos = crearCargaPerezosa(cargarGastos);
 
   /**
    * Carga los gastos desde IndexedDB
@@ -73,7 +88,7 @@ export const useGastosStore = defineStore('gastos', () => {
   async function cargarGastos() {
     try {
       gastos.value = await db.gastos.toArray();
-      cargaGastos.marcarCargado();
+      cargas.gastos.marcarCargado();
     } catch (e) {
       console.error('Error cargando gastos:', e);
       throw e;
@@ -126,9 +141,10 @@ export const useGastosStore = defineStore('gastos', () => {
     gastosPorCategoria,
     assertFechaEnPeriodo,
     cargarGastos,
-    cargado: cargaGastos.cargado,
-    asegurarGastos: cargaGastos.asegurar,
+    cargado: cargas.gastos.cargado,
+    asegurarGastos: cargas.gastos.asegurar,
     eliminarGasto,
+    cargas,
   };
 });
 

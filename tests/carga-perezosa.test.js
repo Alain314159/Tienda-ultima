@@ -96,7 +96,7 @@ beforeEach(async () => {
 });
 
 describe('cargarInicioStores (arranque)', () => {
-  it('carga el conjunto del Dashboard y deja fuera arqueos y distribuciones', async () => {
+  it('carga catálogo/lotes enteros, agrega el historial y deja fuera arqueos y distribuciones', async () => {
     await semillarBD();
     await cargarInicioStores();
 
@@ -107,8 +107,10 @@ describe('cargarInicioStores (arranque)', () => {
 
     expect(productos.productos).toHaveLength(1);
     expect(productos.cargado).toBe(true);
-    expect(ventas.ventas).toHaveLength(1);
-    expect(ventas.cargado).toBe(true);
+    // Oleada 4: ventas no se materializa; su total sale del agregado.
+    expect(ventas.ventas).toHaveLength(0);
+    expect(ventas.cargado).toBe(false);
+    expect(ventas.ventasTotal).toBeGreaterThan(0);
 
     // Diferidas: ni leídas (arrays vacíos) ni marcadas como cargadas.
     expect(caja.arqueos).toHaveLength(0);
@@ -117,9 +119,9 @@ describe('cargarInicioStores (arranque)', () => {
     // C-M9: Pinia desenvuelve el ref anidado del registro `cargas`:
     // el consumidor lee el booleano, sin `.value`.
     expect(socios.cargas.distribuciones.cargado).toBe(false);
-    // ...mientras sus compañeras de store sí vienen del arranque.
-    expect(socios.socios).toHaveLength(1);
-    expect(socios.cargas.socios.cargado).toBe(true);
+    // Socios tampoco se materializa al arrancar (agregado).
+    expect(socios.socios).toHaveLength(0);
+    expect(socios.cargas.socios.cargado).toBe(false);
   });
 
   it('es idempotente: la segunda llamada no re-lee la BD', async () => {

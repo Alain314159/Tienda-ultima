@@ -23,7 +23,7 @@ import { hoyLocal, ordenarPorFecha } from '../utils/fecha';
 import { regenerarAsientosPorRefs } from '../services/libroDiario';
 import { useCajaStore } from './useCajaStore';
 import { useClientesStore } from './useClientesStore';
-import { crearCargaPerezosa } from './cargaPerezosa';
+import { crearRegistroCargas } from './cargaPerezosa';
 
 /** Saldo pendiente derivado: total − abonado. */
 export function saldoPendienteDe(f: Fiado): number {
@@ -82,6 +82,8 @@ export const useFiadosStore = defineStore('fiados', () => {
   // ===== ESTADO =====
   const fiados = ref<Fiado[]>([]);
 
+  const cargas = crearRegistroCargas({ fiados: cargarFiados });
+
   // ===== GETTERS =====
 
   /** Fiados ordenados por fecha de venta (el más reciente primero). */
@@ -115,7 +117,6 @@ export const useFiadosStore = defineStore('fiados', () => {
   // FiadosView y el aviso de vencido); cada vista la asegura al entrar.
   // `datosDeStores()` lee directamente de Dexie (W-M2) y no necesita
   // asegurar la tabla antes de fotografiar.
-  const cargaFiados = crearCargaPerezosa(cargarFiados);
 
   /**
    * Carga los fiados desde IndexedDB y liga los viejos a su cliente
@@ -127,7 +128,7 @@ export const useFiadosStore = defineStore('fiados', () => {
   async function cargarFiados() {
     try {
       fiados.value = await db.fiados.toArray();
-      cargaFiados.marcarCargado();
+      cargas.fiados.marcarCargado();
       try {
         const mig = await useClientesStore().migrarDesdeFiados();
         if (mig.fiadosLigados > 0) {
@@ -264,11 +265,12 @@ export const useFiadosStore = defineStore('fiados', () => {
     totalVencido,
     fiadoDeVenta,
     cargarFiados,
-    fiadosCargado: cargaFiados.cargado,
-    asegurarFiados: cargaFiados.asegurar,
+    fiadosCargado: cargas.fiados.cargado,
+    asegurarFiados: cargas.fiados.asegurar,
     registrarAbono,
     saldarFiado,
     cargarTodo,
+    cargas,
   };
 });
 

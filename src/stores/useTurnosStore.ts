@@ -26,7 +26,7 @@ import { P } from '../utils/persistencia';
 import { db } from '../db';
 import { crearEnPeriodo, ordenarPorFecha } from '../utils/fecha';
 import { useVentasStore } from './useVentasStore';
-import { crearCargaPerezosa } from './cargaPerezosa';
+import { crearRegistroCargas } from './cargaPerezosa';
 
 // NOTA: gastos/fiados/capital/caja se instancian PEREZOSOS dentro de
 // calcularFlujoTurno, no en el setup: capital → cierres → caja → capital
@@ -63,6 +63,8 @@ export const useTurnosStore = defineStore('turnos', () => {
 
   // ===== ESTADO =====
   const turnos = ref<Turno[]>([]);
+
+  const cargas = crearRegistroCargas({ turnos: cargarTurnos });
 
   // ===== GETTERS =====
 
@@ -110,7 +112,6 @@ export const useTurnosStore = defineStore('turnos', () => {
 
   // Carga perezosa (4.8): `turnos` no se carga al arrancar (solo la usan
   // Reportes y la barra de turno de Ventas); cada vista la asegura al entrar.
-  const cargaTurnos = crearCargaPerezosa(cargarTurnos);
 
   /**
    * Carga los turnos desde IndexedDB
@@ -118,7 +119,7 @@ export const useTurnosStore = defineStore('turnos', () => {
   async function cargarTurnos() {
     try {
       turnos.value = await db.turnos.toArray();
-      cargaTurnos.marcarCargado();
+      cargas.turnos.marcarCargado();
     } catch (e) {
       console.error('Error cargando turnos:', e);
       throw e;
@@ -320,11 +321,12 @@ export const useTurnosStore = defineStore('turnos', () => {
     resumenAbierto,
     calcularFlujoTurno,
     cargarTurnos,
-    turnosCargado: cargaTurnos.cargado,
-    asegurarTurnos: cargaTurnos.asegurar,
+    turnosCargado: cargas.turnos.cargado,
+    asegurarTurnos: cargas.turnos.asegurar,
     abrirTurno,
     cerrarTurno,
     cargarTodo,
+    cargas,
   };
 });
 

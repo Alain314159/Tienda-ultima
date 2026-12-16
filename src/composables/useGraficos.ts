@@ -8,17 +8,10 @@
  */
 import { useConfigStore } from '../stores/useConfigStore';
 import { useVentasStore } from '../stores/useVentasStore';
+import { agregadoVigente, rangosGraficos } from '../stores/agregadosArranque';
 import { n } from '../utils/numero';
 import { fmt, fmtCant } from '../utils/formato';
-import {
-  momentoActual,
-  desplazarDias,
-  inicioDiaDe,
-  finDiaDe,
-  inicioMesRelativo,
-  finMesRelativo,
-  fechaMs,
-} from '../utils/fecha';
+import { momentoActual, desplazarDias, inicioDiaDe, inicioMesRelativo, fechaMs } from '../utils/fecha';
 
 export interface BucketVentas {
   ini: Date;
@@ -75,34 +68,23 @@ export function useGraficos() {
 
   /** Buckets de ventas/ganancia según vista (dia = 14 días, semana = 8, mes = 6). */
   function datosVentas(): BucketVentas[] {
-    const vista = configStore.cfg.graficoVista || 'mes';
-    const data: BucketVentas[] = [];
-    const now = momentoActual();
-
-    if (vista === 'dia') {
-      // Ultimos 14 dias
-      for (let i = 13; i >= 0; i--) {
-        const ini = inicioDiaDe(desplazarDias(now, -i));
-        const fin = finDiaDe(ini);
-        const label = ini.getDate() + '/' + (ini.getMonth() + 1);
-        data.push({ ini, fin, label, v: 0, g: 0, tipo: 'dia' });
-      }
-    } else if (vista === 'semana') {
-      for (let i = 7; i >= 0; i--) {
-        const fin = finDiaDe(desplazarDias(now, -i * 7));
-        const ini = inicioDiaDe(desplazarDias(fin, -6));
-        const label = ini.getDate() + '/' + (ini.getMonth() + 1);
-        data.push({ ini, fin, label, v: 0, g: 0, tipo: 'semana' });
-      }
-    } else {
-      for (let i = 5; i >= 0; i--) {
-        const ini = inicioMesRelativo(now, -i);
-        const fin = finMesRelativo(now, -i);
-        const label = ini.toLocaleDateString('es', { month: 'short' });
-        data.push({ ini, fin, label, v: 0, g: 0, tipo: 'mes' });
+    const vista = (configStore.cfg.graficoVista || 'mes') as 'dia' | 'semana' | 'mes';
+    const data = rangosGraficos(vista, momentoActual());
+    // Oleada 4: sin el historial en memoria, las series vienen del
+    // agregado de arranque (mismos buckets, calculados en streaming).
+    if (!ventasStore.cargado && ventasStore.ventas.length === 0) {
+      const a = agregadoVigente();
+      if (a) {
+        data.forEach((b, i) => {
+          const serie = a.ventas.series[vista][i];
+          if (serie) {
+            b.v = serie.v;
+            b.g = serie.g;
+          }
+        });
+        return data;
       }
     }
-
     // Límites pre-parseados a timestamp: cada venta se parsea una vez
     // con fechaMs (antes `new Date(v.fecha)` por registro, oleada 3).
     const limites = data.map((b) => ({ b, iniMs: b.ini.getTime(), finMs: b.fin.getTime() }));
@@ -125,7 +107,11 @@ export function useGraficos() {
     const periodo = configStore.cfg.graficoProdPeriodo || 'mes';
     const ini = periodo === 'semana' ? inicioDiaDe(desplazarDias(ahora, -6)) : inicioMesRelativo(ahora, 0);
     const iniMs = ini.getTime();
-    const tipo = configStore.cfg.graficoProdTipo || 'vendidos';
+    const tipo = (configStore.cfg.graficoProdTipo || 'vendidos') as 'vendidos' | 'margen';
+    if (!ventasStore.cargado && ventasStore.ventas.length === 0) {
+      const a = agregadoVigente();
+      if (a) return a.ventas.top[periodo === 'semana' ? 'semana' : 'mes'][tipo];
+    }
     const map: Record<string, ProductoTop> = {};
     ventasStore.ventas
       .filter((v) => !v.anulada && fechaMs(v.fecha) >= iniMs)

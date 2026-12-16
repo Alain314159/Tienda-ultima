@@ -578,8 +578,7 @@
           <div v-if="ui.ajustesSeccion === 'acerca'" data-seccion="acerca">
             <div style="font-size: 0.78rem; color: var(--mut); margin-bottom: 0.6rem">
               Versión 6.0 · Datos locales<br />
-              {{ productosStore.productos.length }} productos · {{ ventasStore.ventas.length }} ventas ·
-              {{ comprasStore.compras.length }} compras
+              {{ productosStore.productos.length }} productos · {{ conteoVentas }} ventas · {{ conteoCompras }} compras
             </div>
 
             <div class="set-row" style="padding-top: 0.6rem; border-top: 1px solid var(--brd); margin-top: 0.6rem">
@@ -683,6 +682,7 @@ import { useConfigStore } from '../stores/useConfigStore';
 import { useProductosStore } from '../stores/useProductosStore';
 import { useVentasStore } from '../stores/useVentasStore';
 import { useComprasStore } from '../stores/useComprasStore';
+import { agregadosArranque } from '../stores/agregadosArranque';
 import { useUIStore } from '../stores/useUIStore';
 import { useBackupStore } from '../stores/useBackupStore';
 import { useNotificacionesStore } from '../stores/useNotificacionesStore';
@@ -707,6 +707,18 @@ const notificaciones = useNotificacionesStore();
 const productosStore = useProductosStore();
 const ventasStore = useVentasStore();
 const comprasStore = useComprasStore();
+// Oleada 4: conteos del agregado de arranque mientras el historial no
+// esté en memoria (abrir Ajustes no debe cargar miles de ventas).
+const conteoVentas = computed(() =>
+  ventasStore.cargado
+    ? ventasStore.ventas.length
+    : (agregadosArranque.value?.conteos.ventas ?? ventasStore.ventas.length)
+);
+const conteoCompras = computed(() =>
+  comprasStore.cargado
+    ? comprasStore.compras.length
+    : (agregadosArranque.value?.conteos.compras ?? comprasStore.compras.length)
+);
 
 const cfg = configStore.cfg;
 

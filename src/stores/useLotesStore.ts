@@ -10,7 +10,7 @@ import { ordenarPorFecha } from '../utils/fecha';
 import { P } from '../utils/persistencia';
 import { db } from '../db';
 import { calcFIFO as _calcFIFOBase, compararLotesFIFO } from '../services/fifo';
-import { crearCargaPerezosa } from './cargaPerezosa';
+import { crearRegistroCargas } from './cargaPerezosa';
 
 /** Stock restante de un lote (cantidadInicial − cantidadVendida), a 4 decimales. */
 export function stockLote(l: Lote): number {
@@ -28,6 +28,8 @@ export function loteConStock(l: Lote): boolean {
 export const useLotesStore = defineStore('lotes', () => {
   // ===== ESTADO =====
   const lotes = ref<Lote[]>([]);
+
+  const cargas = crearRegistroCargas({ lotes: cargarLotes });
 
   // ===== GETTERS =====
 
@@ -140,7 +142,6 @@ export const useLotesStore = defineStore('lotes', () => {
 
   // Carga perezosa (4.8): la vista asegura la tabla al entrar; el arranque
   // solo la carga si forma parte del conjunto de inicio (ver recarga.ts).
-  const cargaLotes = crearCargaPerezosa(cargarLotes);
 
   /**
    * Carga los lotes desde IndexedDB
@@ -148,7 +149,7 @@ export const useLotesStore = defineStore('lotes', () => {
   async function cargarLotes() {
     try {
       lotes.value = await db.lotes.toArray();
-      cargaLotes.marcarCargado();
+      cargas.lotes.marcarCargado();
     } catch (e) {
       console.error('Error cargando lotes:', e);
       throw e;
@@ -254,11 +255,12 @@ export const useLotesStore = defineStore('lotes', () => {
     loteSinVentas,
     calcFIFO,
     cargarLotes,
-    cargado: cargaLotes.cargado,
-    asegurarLotes: cargaLotes.asegurar,
+    cargado: cargas.lotes.cargado,
+    asegurarLotes: cargas.lotes.asegurar,
     guardarLote,
     eliminarLote,
     actualizarLotesBatch,
+    cargas,
   };
 });
 

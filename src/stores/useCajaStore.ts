@@ -11,15 +11,14 @@ import { genId } from '../utils/id';
 import { P } from '../utils/persistencia';
 import { db } from '../db';
 import { crearEnPeriodo, ordenarPorFecha } from '../utils/fecha';
-import { saldoCajaDe } from '../services/saldoCaja';
 import { totalBilletes, limpiarConteo } from '../utils/billetes';
 import { regenerarAsientosPorRefs } from '../services/libroDiario';
 import { useVentasStore } from './useVentasStore';
 import { useCapitalStore } from './useCapitalStore';
-import { useSociosStore } from './useSociosStore';
 import { useConfigStore } from './useConfigStore';
 import { useComprasStore } from './useComprasStore';
-import { crearCargaPerezosa } from './cargaPerezosa';
+import { crearRegistroCargas } from './cargaPerezosa';
+import { agregadoVigente, agregadosArranque } from './agregadosArranque';
 import { cargaInicioFallida } from './cargaInicio';
 
 export const useCajaStore = defineStore('caja', () => {
@@ -34,22 +33,36 @@ export const useCajaStore = defineStore('caja', () => {
   const movCaja = ref<MovCaja[]>([]);
   const arqueos = ref<Arqueo[]>([]);
 
+  const cargas = crearRegistroCargas({ movCaja: cargarMovCaja, arqueos: cargarArqueos });
+
   // ===== GETTERS =====
 
   /**
    * Saldo actual de caja (ver `saldoCajaDe` para la fórmula: es un saldo
    * ACUMULATIVO, no un total de período).
    */
+  // Oleada 4: el saldo se compone de los totales de cada store, que a
+  // su vez leen el agregado de arranque mientras su tabla no esté en
+  // memoria. La fórmula es la de `saldoCajaDe` (ini + aportes +
+  // efectivo − compras − retiros + arqueos), componente a componente:
+  // aportesTotal ya es «capital sin la fila inicial + socios activos».
+  const netoMovCaja = computed(() =>
+    cargas.movCaja.cargado.value || movCaja.value.length > 0
+      ? m(
+          movCaja.value.filter((x) => x.tipo === 'ingreso').reduce((s, x) => s + n(x.monto), 0) -
+            movCaja.value.filter((x) => x.tipo === 'egreso').reduce((s, x) => s + n(x.monto), 0)
+        )
+      : (agregadoVigente()?.movCaja.neto ?? 0)
+  );
   const saldoCaja = computed(() =>
-    saldoCajaDe({
-      capitalInicial: n(useConfigStore().capitalInicial),
-      capital: useCapitalStore().capital,
-      socios: useSociosStore().socios,
-      ventas: useVentasStore().ventas,
-      compras: useComprasStore().compras,
-      retiros: useCapitalStore().retiros,
-      movCaja: movCaja.value,
-    })
+    m(
+      n(useConfigStore().capitalInicial) +
+        useCapitalStore().aportesTotal +
+        useVentasStore().ventasEfectivoTotal -
+        useComprasStore().comprasTotal -
+        useCapitalStore().retirosTotal +
+        netoMovCaja.value
+    )
   );
 
   /**
@@ -63,6 +76,11 @@ export const useCajaStore = defineStore('caja', () => {
    * quedan fuera, igual que en el libro.
    */
   const ajustesArqueoPeriodo = computed(() => {
+    if (!cargas.movCaja.cargado.value && movCaja.value.length === 0) {
+      const a = agregadoVigente(useConfigStore().periodoInicio);
+      if (a) return a.movCaja.ajustesArqueoPeriodo;
+      if (agregadosArranque.value) return 0;
+    }
     const enPeriodoActual = crearEnPeriodo(useConfigStore().periodoInicio);
     return m(
       movCaja.value
@@ -96,8 +114,6 @@ export const useCajaStore = defineStore('caja', () => {
 
   // Carga perezosa (4.8): la vista asegura la tabla al entrar; el arranque
   // solo la carga si forma parte del conjunto de inicio (ver recarga.ts).
-  const cargaMovCaja = crearCargaPerezosa(cargarMovCaja);
-  const cargaArqueos = crearCargaPerezosa(cargarArqueos);
 
   /**
    * Carga los movimientos de caja desde IndexedDB
@@ -105,7 +121,7 @@ export const useCajaStore = defineStore('caja', () => {
   async function cargarMovCaja() {
     try {
       movCaja.value = await db.movCaja.toArray();
-      cargaMovCaja.marcarCargado();
+      cargas.movCaja.marcarCargado();
     } catch (e) {
       console.error('Error cargando movimientos de caja:', e);
       throw e;
@@ -118,7 +134,7 @@ export const useCajaStore = defineStore('caja', () => {
   async function cargarArqueos() {
     try {
       arqueos.value = await db.arqueos.toArray();
-      cargaArqueos.marcarCargado();
+      cargas.arqueos.marcarCargado();
     } catch (e) {
       console.error('Error cargando arqueos:', e);
       throw e;
@@ -260,14 +276,15 @@ export const useCajaStore = defineStore('caja', () => {
     arqueosOrdenados,
     cajaNegativa,
     cargarMovCaja,
-    movCajaCargado: cargaMovCaja.cargado,
-    asegurarMovCaja: cargaMovCaja.asegurar,
+    movCajaCargado: cargas.movCaja.cargado,
+    asegurarMovCaja: cargas.movCaja.asegurar,
     cargarArqueos,
-    arqueosCargado: cargaArqueos.cargado,
-    asegurarArqueos: cargaArqueos.asegurar,
+    arqueosCargado: cargas.arqueos.cargado,
+    asegurarArqueos: cargas.arqueos.asegurar,
     registrarMovimiento,
     hacerArqueo,
     cargarTodo,
+    cargas,
   };
 });
 

@@ -20,6 +20,7 @@ import { db } from '../db';
 import { saldoCajaFresco } from '../services/saldoCaja';
 import { recargarStoresRefs } from './recarga';
 import { crearRegistroCargas } from './cargaPerezosa';
+import { agregadoVigente } from './agregadosArranque';
 import { useCapitalStore } from './useCapitalStore';
 
 /**
@@ -57,6 +58,8 @@ export const useSociosStore = defineStore('socios', () => {
   const socios = ref<Socio[]>([]);
   const distribuciones = ref<Distribucion[]>([]);
 
+  const cargas = crearRegistroCargas({ socios: cargarSocios, distribuciones: cargarDistribuciones });
+
   // ===== GETTERS =====
 
   /** Socios activos. */
@@ -72,7 +75,18 @@ export const useSociosStore = defineStore('socios', () => {
   });
 
   /** Suma de porcentajes de participación de socios activos. */
-  const sumaPorcentajes = computed(() => m(sociosActivos.value.reduce((acc, s) => acc + n(s.porcentaje), 0)));
+  const sumaPorcentajes = computed(() =>
+    cargas.socios.cargado.value || socios.value.length > 0
+      ? m(sociosActivos.value.reduce((acc, s) => acc + n(s.porcentaje), 0))
+      : (agregadoVigente()?.socios.sumaPorcentajes ?? 0)
+  );
+
+  /** Aportes de socios activos (agregado de arranque si socios no cargó). */
+  const aportesActivosTotal = computed(() =>
+    cargas.socios.cargado.value || socios.value.length > 0
+      ? m(sociosActivos.value.reduce((acc, s) => acc + n(s.aporte), 0))
+      : (agregadoVigente()?.socios.aportesActivos ?? 0)
+  );
 
   /** Total distribuido entre socios. */
   const totalDistribuido = computed(() => m(distribuciones.value.reduce((acc, d) => acc + n(d.monto), 0)));
@@ -82,7 +96,6 @@ export const useSociosStore = defineStore('socios', () => {
   // Carga perezosa (4.8): la vista asegura la tabla al entrar; el arranque
   // solo la carga si forma parte del conjunto de inicio (ver recarga.ts).
   // C-M9: registro `cargas` en vez de 3 miembros por tabla.
-  const cargas = crearRegistroCargas({ socios: cargarSocios, distribuciones: cargarDistribuciones });
 
   /**
    * Carga los socios desde IndexedDB
@@ -253,6 +266,7 @@ export const useSociosStore = defineStore('socios', () => {
     sociosOrdenados,
     sociosActivos,
     sumaPorcentajes,
+    aportesActivosTotal,
     totalDistribuido,
     cargas,
     cargarSocios,

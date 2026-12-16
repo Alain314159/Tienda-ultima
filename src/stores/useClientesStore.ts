@@ -28,7 +28,7 @@ import { clean, P } from '../utils/persistencia';
 import { m, n } from '../utils/numero';
 import { ordenarPorFecha } from '../utils/fecha';
 import { claveNombreCliente, normalizarNombreCliente } from '../utils/clienteNombre';
-import { crearCargaPerezosa } from './cargaPerezosa';
+import { crearRegistroCargas } from './cargaPerezosa';
 
 // La normalización vive en utils/clienteNombre.ts (la comparte el
 // motor de sync); se re-exporta para los consumidores de siempre.
@@ -59,6 +59,8 @@ export const useClientesStore = defineStore('clientes', () => {
   const clientes = ref<Cliente[]>([]);
   /** Saldo pendiente actual por clienteId (lo que debe ahora). */
   const saldos = ref<Record<string, number>>({});
+
+  const cargas = crearRegistroCargas({ clientes: cargarClientes });
 
   // ===== GETTERS =====
 
@@ -111,8 +113,6 @@ export const useClientesStore = defineStore('clientes', () => {
 
   // ===== ACCIONES =====
 
-  const cargaClientes = crearCargaPerezosa(cargarClientes);
-
   /** Carga los clientes desde IndexedDB. Los saldos NO se recalculan
    * aquí (sería una segunda lectura de `fiados` en serie): quien los
    * necesita llama a `actualizarSaldos()` (ClientesView al entrar, la
@@ -120,7 +120,7 @@ export const useClientesStore = defineStore('clientes', () => {
   async function cargarClientes() {
     try {
       clientes.value = await db.clientes.toArray();
-      cargaClientes.marcarCargado();
+      cargas.clientes.marcarCargado();
     } catch (e) {
       console.error('Error cargando clientes:', e);
       throw e;
@@ -289,8 +289,8 @@ export const useClientesStore = defineStore('clientes', () => {
     clientePorNombre,
     buscarClientes,
     cargarClientes,
-    clientesCargado: cargaClientes.cargado,
-    asegurarClientes: cargaClientes.asegurar,
+    clientesCargado: cargas.clientes.cargado,
+    asegurarClientes: cargas.clientes.asegurar,
     actualizarSaldos,
     crearCliente,
     obtenerOCrear,
@@ -298,6 +298,7 @@ export const useClientesStore = defineStore('clientes', () => {
     migrarDesdeFiados,
     fiadosDeCliente,
     cargarTodo,
+    cargas,
   };
 });
 

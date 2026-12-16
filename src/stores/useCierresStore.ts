@@ -22,7 +22,8 @@ import { inicioDiaLocal, crearEnPeriodo, fechaMs, ahoraISO } from '../utils/fech
 import { esVentaTardiaSinContar } from '../services/conflictos';
 import { compararPeriodos, type ComparacionPeriodo } from '../services/comparacion';
 import { resumenCierreDia, type PresenciaCierre, type ResumenCierreDia } from '../services/cierreDia';
-import { crearCargaPerezosa } from './cargaPerezosa';
+import { crearRegistroCargas } from './cargaPerezosa';
+import { agregadoVigente, agregadosArranque } from './agregadosArranque';
 
 /**
  * Ajustes de arqueo del período según useCajaStore, con el tipo de
@@ -50,6 +51,8 @@ export const useCierresStore = defineStore('cierres', () => {
   const cierres = ref<Cierre[]>([]);
   const _cerrando = ref(false);
 
+  const cargas = crearRegistroCargas({ cierres: cargarCierres });
+
   // ===== GETTERS =====
 
   /**
@@ -60,9 +63,23 @@ export const useCierresStore = defineStore('cierres', () => {
    */
   const sobrantesPeriodo = computed<number>(() => {
     const enPeriodoActual = crearEnPeriodo(useConfigStore().periodoInicio);
+    // Sin ajustes en memoria, el agregado trae los ids de sobrantes del
+    // período; la valoración sigue saliendo del lote origen (lotes sí
+    // se carga entero al arrancar).
+    const ajustesStore = useAjustesStore();
+    if (!ajustesStore.cargado && ajustesStore.ajustes.length === 0) {
+      const a = agregadoVigente(useConfigStore().periodoInicio);
+      if (!a) return agregadosArranque.value ? 0 : m(0);
+      return m(
+        a.ajustes.sobrantesPeriodoIds.reduce((s, id) => {
+          const lote = useLotesStore().lotes.find((l) => l.compraId === 'aj-' + id);
+          return s + (lote ? n(lote.cantidadInicial) * n(lote.costo) : 0);
+        }, 0)
+      );
+    }
     return m(
-      useAjustesStore()
-        .ajustes.filter((a) => n(a.cantidad) > 0 && enPeriodoActual(a.fecha))
+      ajustesStore.ajustes
+        .filter((a) => n(a.cantidad) > 0 && enPeriodoActual(a.fecha))
         .reduce((s, a) => {
           const lote = useLotesStore().lotes.find((l) => l.compraId === 'aj-' + a.id);
           return s + (lote ? n(lote.cantidadInicial) * n(lote.costo) : 0);
@@ -138,8 +155,19 @@ export const useCierresStore = defineStore('cierres', () => {
    * Último cierre
    */
   const ultimoCierre = computed(() => {
+    if (!cargas.cierres.cargado.value && cierres.value.length === 0) {
+      const a = agregadoVigente();
+      if (a) return a.cierres.ultimo;
+    }
     return cierresOrdenados.value[0] || null;
   });
+
+  /** Suma de ganancias de todos los cierres (agregado si no cargaron). */
+  const sumaGananciaCierres = computed<number>(() =>
+    cargas.cierres.cargado.value || cierres.value.length > 0
+      ? m(cierres.value.reduce((s, c) => s + n(c.ganancia), 0))
+      : (agregadoVigente()?.cierres.sumaGanancia ?? 0)
+  );
 
   /**
    * Comparación del período actual con el anterior (#16): ventas y
@@ -167,7 +195,6 @@ export const useCierresStore = defineStore('cierres', () => {
 
   // Carga perezosa (4.8): la vista asegura la tabla al entrar; el arranque
   // solo la carga si forma parte del conjunto de inicio (ver recarga.ts).
-  const cargaCierres = crearCargaPerezosa(cargarCierres);
 
   /**
    * Carga los cierres desde IndexedDB
@@ -176,7 +203,7 @@ export const useCierresStore = defineStore('cierres', () => {
     const configStore = useConfigStore();
     try {
       cierres.value = await db.cierres.toArray();
-      cargaCierres.marcarCargado();
+      cargas.cierres.marcarCargado();
     } catch (e) {
       console.error('Error cargando cierres:', e);
       throw e;
@@ -462,14 +489,16 @@ export const useCierresStore = defineStore('cierres', () => {
     margenPeriodo,
     cierresOrdenados,
     ultimoCierre,
+    sumaGananciaCierres,
     comparacionPeriodoAnterior,
     diasDesdeUltimoCierre,
     cargarCierres,
-    cargado: cargaCierres.cargado,
-    asegurarCierres: cargaCierres.asegurar,
+    cargado: cargas.cierres.cargado,
+    asegurarCierres: cargas.cierres.asegurar,
     cerrarPeriodo,
     pedirPendientesCierre,
     cargarTodo,
+    cargas,
   };
 });
 

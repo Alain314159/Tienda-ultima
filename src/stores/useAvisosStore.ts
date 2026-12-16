@@ -22,17 +22,16 @@ import {
   marcarAvisoLeido,
   validarTextoAviso,
 } from '../services/avisos';
-import { crearCargaPerezosa } from './cargaPerezosa';
+import { crearRegistroCargas } from './cargaPerezosa';
 
 export const useAvisosStore = defineStore('avisos', () => {
   const avisos = ref<Aviso[]>([]);
-
-  const cargaAvisos = crearCargaPerezosa(cargarAvisos);
+  const cargas = crearRegistroCargas({ avisos: cargarAvisos });
 
   async function cargarAvisos(): Promise<void> {
     try {
       avisos.value = await db.avisos.toArray();
-      cargaAvisos.marcarCargado();
+      cargas.avisos.marcarCargado();
     } catch (err) {
       console.error('Error cargando avisos:', err);
       throw err;
@@ -82,12 +81,13 @@ export const useAvisosStore = defineStore('avisos', () => {
 
   return {
     avisos,
-    cargaAvisos,
+    cargaAvisos: cargas.avisos,
     cargarAvisos,
     avisosDe,
     avisosSinLeerDe,
     tieneSinLeer,
     enviarAviso,
     marcarLeido,
+    cargas,
   };
 });

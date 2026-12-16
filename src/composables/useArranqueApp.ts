@@ -13,7 +13,8 @@ import { ref, type Ref } from 'vue';
 import { CUENTAS_EMPLEADOS_ACTIVO } from '../features';
 import { db, seguimiento } from '../db';
 import { reconciliarCambiosHuerfanos } from '../sync/reconciliador';
-import { cargarInicioStores } from '../stores/recarga';
+import { cargarInicioStores, asegurarStores } from '../stores/recarga';
+import { agregadosArranque } from '../stores/agregadosArranque';
 import { esErrorCuota } from '../services/backupFolder';
 import { Log } from '../services/logger';
 import { P, clean } from '../utils/persistencia';
@@ -155,7 +156,11 @@ export function useArranqueApp(deps: ArranqueAppDeps) {
    * banner de error de carga). */
   function detectarPerdidaDatos() {
     try {
-      const totalDatos = productosStore.productos.length + ventasStore.ventas.length + comprasStore.compras.length;
+      const conteos = agregadosArranque.value?.conteos;
+      const totalDatos =
+        productosStore.productos.length +
+        (ventasStore.cargado ? ventasStore.ventas.length : (conteos?.ventas ?? ventasStore.ventas.length)) +
+        (comprasStore.cargado ? comprasStore.compras.length : (conteos?.compras ?? comprasStore.compras.length));
       if (totalDatos === 0 && configStore.nombreTienda) {
         console.warn('⚠ POSIBLE PERDIDA DE DATOS: app configurada pero base vacia');
         setTimeout(() => {
@@ -346,6 +351,16 @@ export function useArranqueApp(deps: ArranqueAppDeps) {
       } catch (e) {
         Log.warn('App: reconciliador de cambios falló', e);
       }
+
+      // Oleada 4: las recomendaciones (insights) leen el historial
+      // fila a fila; se asegura en idle tras el primer pintado, sin
+      // bloquear el arranque (los totales ya salen de los agregados).
+      const idle = window.requestIdleCallback || ((cb: () => void) => setTimeout(cb, 200));
+      idle(() => {
+        void asegurarStores('ventas', 'compras', 'gastos', 'ajustes', 'movCaja', 'cierres').catch((e) =>
+          Log.warn('App: no se pudo asegurar el historial para recomendaciones', e)
+        );
+      });
 
       // DETECCION DE PERDIDA DE DATOS (H-E1): solo con la carga completa
       // (ver detectarPerdidaDatos).

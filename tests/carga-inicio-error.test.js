@@ -150,7 +150,8 @@ describe('H-E2: cargarX propaga el fallo', () => {
 
   it('cargarInicioStores recoge las tablas fallidas y las demás sí cargan', async () => {
     await semillarTienda();
-    const espia = vi.spyOn(db.ventas, 'toArray').mockRejectedValue(new Error('IDB corrupta'));
+    // Oleada 4: el historial se agrega en streaming (each), no toArray.
+    const espia = vi.spyOn(db.ventas, 'each').mockRejectedValue(new Error('IDB corrupta'));
 
     const fallidas = await cargarInicioStores();
 
@@ -165,7 +166,7 @@ describe('H-E2: cargarX propaga el fallo', () => {
 
   it('el reintento de cargarInicioStores solo re-lee las fallidas y limpia el error', async () => {
     await semillarTienda();
-    const espia = vi.spyOn(db.ventas, 'toArray').mockRejectedValue(new Error('IDB corrupta'));
+    const espia = vi.spyOn(db.ventas, 'each').mockRejectedValue(new Error('IDB corrupta'));
     await cargarInicioStores();
     expect(errorCargaInicio.value).toEqual(['ventas']);
     const lecturasProductos = vi.spyOn(db.productos, 'toArray');
@@ -175,8 +176,11 @@ describe('H-E2: cargarX propaga el fallo', () => {
 
     expect(fallidas).toEqual([]);
     expect(errorCargaInicio.value).toEqual([]);
-    expect(useVentasStore().cargado).toBe(true);
-    expect(useVentasStore().ventas).toHaveLength(1);
+    // Oleada 4: el reintento recalcula el agregado; ventas no se
+    // materializa (cargado sigue false) pero el total ya es el real.
+    expect(useVentasStore().cargado).toBe(false);
+    expect(useVentasStore().ventas).toHaveLength(0);
+    expect(useVentasStore().ventasTotal).toBe(200);
     // Productos ya estaba cargado: el reintento no lo re-lee.
     expect(lecturasProductos).not.toHaveBeenCalled();
   });
@@ -185,7 +189,7 @@ describe('H-E2: cargarX propaga el fallo', () => {
 describe('H-E2: arqueo y cobro bloqueados con la carga fallida', () => {
   it('hacerArqueo rechaza sin escribir nada mientras la carga falle', async () => {
     await semillarTienda();
-    vi.spyOn(db.ventas, 'toArray').mockRejectedValue(new Error('IDB corrupta'));
+    vi.spyOn(db.ventas, 'each').mockRejectedValue(new Error('IDB corrupta'));
     await cargarInicioStores();
     expect(errorCargaInicio.value).toEqual(['ventas']);
 
@@ -197,7 +201,7 @@ describe('H-E2: arqueo y cobro bloqueados con la carga fallida', () => {
 
   it('iniciarCobro no abre el modal y avisa mientras la carga falle', async () => {
     await semillarTienda();
-    vi.spyOn(db.ventas, 'toArray').mockRejectedValue(new Error('IDB corrupta'));
+    vi.spyOn(db.ventas, 'each').mockRejectedValue(new Error('IDB corrupta'));
     await cargarInicioStores();
 
     const ventas = useVentasStore();
@@ -215,7 +219,7 @@ describe('H-E2: arqueo y cobro bloqueados con la carga fallida', () => {
 
   it('procesarVenta no guarda nada mientras la carga falle', async () => {
     await semillarTienda();
-    vi.spyOn(db.ventas, 'toArray').mockRejectedValue(new Error('IDB corrupta'));
+    vi.spyOn(db.ventas, 'each').mockRejectedValue(new Error('IDB corrupta'));
     await cargarInicioStores();
 
     const ventas = useVentasStore();
@@ -264,7 +268,7 @@ describe('H-E1: detector de pérdida de datos (App.vue)', () => {
 
   it('con la carga fallida sale el banner de error (no el de pérdida de datos) y Reintentar lo quita', async () => {
     await db.config.put({ key: 'cfg', value: { nombre: 'Mi Tienda' } });
-    const espia = vi.spyOn(db.ventas, 'toArray').mockRejectedValue(new Error('IDB corrupta'));
+    const espia = vi.spyOn(db.ventas, 'each').mockRejectedValue(new Error('IDB corrupta'));
     const { app, contenedor, errores } = montarApp();
     try {
       await vi.waitFor(() => expect(contenedor.textContent).toContain('No se pudieron cargar los datos'), {
@@ -299,7 +303,7 @@ describe('H-E1: detector de pérdida de datos (App.vue)', () => {
       'carritoPro',
       JSON.stringify([{ productoId: 'p_1', nombre: 'Arroz', cant: 1, precio: 100, unidad: 'u' }])
     );
-    const espia = vi.spyOn(db.ventas, 'toArray').mockRejectedValue(new Error('IDB corrupta'));
+    const espia = vi.spyOn(db.ventas, 'each').mockRejectedValue(new Error('IDB corrupta'));
     const { app, contenedor, errores } = montarApp();
     try {
       await vi.waitFor(() => expect(contenedor.textContent).toContain('No se pudieron cargar los datos'), {

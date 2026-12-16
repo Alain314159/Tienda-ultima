@@ -27,7 +27,8 @@ import { useLotesStore } from './useLotesStore';
 import { useProductosStore } from './useProductosStore';
 import { useConfigStore } from './useConfigStore';
 import { useUIStore } from './useUIStore';
-import { crearCargaPerezosa } from './cargaPerezosa';
+import { crearRegistroCargas } from './cargaPerezosa';
+import { agregadoVigente, agregadosArranque } from './agregadosArranque';
 
 /**
  * Motivos sugeridos al anular una venta (chips del prompt, VentasView):
@@ -90,6 +91,8 @@ export const useVentasStore = defineStore('ventas', () => {
   // aquí (son estado de pantalla: useUIStore). Los getters los leen
   // perezosos con useUIStore() dentro, como ya hacen con lotes/config
   // (C-P2): el store nunca instancia otro store en el setup.
+
+  const cargas = crearRegistroCargas({ ventas: cargarVentas });
 
   // ===== GETTERS =====
 
@@ -164,6 +167,12 @@ export const useVentasStore = defineStore('ventas', () => {
    * Ordenadas por fecha (la más vieja primero: es la que más urge).
    */
   const ventasEnConflicto = computed(() => {
+    // Oleada 4: sin el historial en memoria, el badge lee las ventas en
+    // conflicto que el agregado de arranque retuvo (pocas filas).
+    if (!cargas.ventas.cargado.value && ventas.value.length === 0) {
+      const a = agregadoVigente();
+      if (a) return a.ventas.enConflicto;
+    }
     return ventas.value
       .filter((v) => !v.anulada && !!v.estadoConflicto)
       .sort((a, b) => (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : a.id < b.id ? -1 : 1));
@@ -173,6 +182,11 @@ export const useVentasStore = defineStore('ventas', () => {
    * Ventas del período actual
    */
   const ventasPeriodo = computed(() => {
+    if (!cargas.ventas.cargado.value && ventas.value.length === 0) {
+      const a = agregadoVigente(useConfigStore().periodoInicio);
+      if (a) return a.ventas.periodo;
+      if (agregadosArranque.value) return 0;
+    }
     return m(ventasPeriodoLista.value.reduce((s, v) => s + n(v.total), 0));
   });
 
@@ -183,6 +197,10 @@ export const useVentasStore = defineStore('ventas', () => {
    * NO es la base del saldo de caja: para eso está ventasEfectivoTotal.
    */
   const ventasTotal = computed(() => {
+    if (!cargas.ventas.cargado.value && ventas.value.length === 0) {
+      const a = agregadoVigente();
+      if (a) return a.ventas.total;
+    }
     return m(ventas.value.filter((v) => !v.anulada).reduce((s, v) => s + n(v.total), 0));
   });
 
@@ -193,6 +211,10 @@ export const useVentasStore = defineStore('ventas', () => {
    * efectivo (ver metodoPagoDeVenta).
    */
   const ventasEfectivoTotal = computed(() => {
+    if (!cargas.ventas.cargado.value && ventas.value.length === 0) {
+      const a = agregadoVigente();
+      if (a) return a.ventas.efectivoTotal;
+    }
     return ventasEfectivo(ventas.value);
   });
 
@@ -200,6 +222,11 @@ export const useVentasStore = defineStore('ventas', () => {
    * Ganancia bruta del período
    */
   const gananciaBrutaPeriodo = computed(() => {
+    if (!cargas.ventas.cargado.value && ventas.value.length === 0) {
+      const a = agregadoVigente(useConfigStore().periodoInicio);
+      if (a) return a.ventas.gananciaBrutaPeriodo;
+      if (agregadosArranque.value) return 0;
+    }
     return m(ventasPeriodoLista.value.reduce((s, v) => s + n(v.ganancia), 0));
   });
 
@@ -497,7 +524,6 @@ export const useVentasStore = defineStore('ventas', () => {
 
   // Carga perezosa (4.8): la vista asegura la tabla al entrar; el arranque
   // solo la carga si forma parte del conjunto de inicio (ver recarga.ts).
-  const cargaVentas = crearCargaPerezosa(cargarVentas);
 
   /**
    * Carga las ventas desde IndexedDB.
@@ -528,7 +554,7 @@ export const useVentasStore = defineStore('ventas', () => {
       }
       ventasEnCuarentena.value = malas;
       ventas.value = filas;
-      cargaVentas.marcarCargado();
+      cargas.ventas.marcarCargado();
     } catch (e) {
       console.error('Error cargando ventas:', e);
       throw e;
@@ -799,11 +825,12 @@ export const useVentasStore = defineStore('ventas', () => {
     validarPrecio,
     limpiarCarrito,
     cargarVentas,
-    cargado: cargaVentas.cargado,
-    asegurarVentas: cargaVentas.asegurar,
+    cargado: cargas.ventas.cargado,
+    asegurarVentas: cargas.ventas.asegurar,
     anularVenta,
     resolverConflicto,
     anularProductoEnVenta,
+    cargas,
   };
 });
 
