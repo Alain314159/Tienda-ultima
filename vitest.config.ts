@@ -26,14 +26,16 @@ export default defineConfig({
       include: ['src/**'],
       exclude: ['src/main.ts', 'src/env.d.ts', 'src/shims/**'],
       // Umbrales anti-regresion (trinquete): subir al mejorar la suite,
-      // nunca bajar. Actual (2026-12-08, 2426 tests — lote FIX-D): lineas
-      // 83.87 / funciones 79.37 / statements 81.64 / branches 74.23.
-      // Margen de ~1 punto para no cazarnos con flakes.
+      // nunca bajar. Medido en CI el 2026-12-15 (oleada 2, run
+      // 49669756834): lineas 84.8 / funciones 80.53 / statements 82.46 /
+      // branches 74.91. Oleada 3: branches 64 -> 72 y functions 75 -> 78
+      // (margen ~2.5-3 puntos para no cazarnos con flakes); lineas y
+      // statements se quedan.
       thresholds: {
         lines: 82,
-        functions: 75,
+        functions: 78,
         statements: 80,
-        branches: 64,
+        branches: 72,
       },
     },
   },

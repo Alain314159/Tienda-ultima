@@ -215,3 +215,67 @@ export function diaLocal(fecha: string, fin = false): Date {
   if (fin) d.setHours(23, 59, 59, 999);
   return d;
 }
+
+/**
+ * Aritmética de calendario local centralizada (oleada 3, punto 13):
+ * gráficos e insights construían sus límites con `new Date()` crudo
+ * repartido por el código (y parseaban `v.fecha` por registro). Estos
+ * helpers son el único sitio que construye fechas de calendario; los
+ * filtros comparan timestamps (`fechaMs`), no objetos Date.
+ * Todos devuelven copias nuevas: nunca mutan la fecha recibida.
+ */
+
+/** Instante actual como Date (para límites de calendario). */
+export function momentoActual(): Date {
+  return new Date();
+}
+
+/** Copia de `fecha` desplazada `dias` días de calendario (conserva la hora). */
+export function desplazarDias(fecha: Date, dias: number): Date {
+  const d = new Date(fecha);
+  d.setDate(d.getDate() + dias);
+  return d;
+}
+
+/** Medianoche local del día de `fecha` (copia). */
+export function inicioDiaDe(fecha: Date): Date {
+  const d = new Date(fecha);
+  d.setHours(0, 0, 0, 0);
+  return d;
+}
+
+/** Último instante del día local de `fecha`: 23:59:59.999 (copia). */
+export function finDiaDe(fecha: Date): Date {
+  const d = new Date(fecha);
+  d.setHours(23, 59, 59, 999);
+  return d;
+}
+
+/** Primer día (medianoche local) del mes de `fecha` desplazado `meses`. */
+export function inicioMesRelativo(fecha: Date, meses: number): Date {
+  return new Date(fecha.getFullYear(), fecha.getMonth() + meses, 1, 0, 0, 0, 0);
+}
+
+/**
+ * Último instante del mes de `fecha` desplazado `meses`.
+ * Con `conMilisegundos` (defecto) es 23:59:59.999; sin él, 23:59:59.000
+ * (el límite histórico de insights para el mes anterior).
+ */
+export function finMesRelativo(fecha: Date, meses: number, conMilisegundos = true): Date {
+  return new Date(fecha.getFullYear(), fecha.getMonth() + meses + 1, 0, 23, 59, 59, conMilisegundos ? 999 : 0);
+}
+
+/** Clave de día local (`toDateString`) de un timestamp: agrupa por día. */
+export function claveDiaLocal(ts: number): string {
+  return new Date(ts).toDateString();
+}
+
+/** Día de la semana local (0 = domingo) de un timestamp. */
+export function diaSemanaLocal(ts: number): number {
+  return new Date(ts).getDay();
+}
+
+/** Número de días del mes de `fecha` (calendario local). */
+export function diasEnMesDe(fecha: Date): number {
+  return new Date(fecha.getFullYear(), fecha.getMonth() + 1, 0).getDate();
+}

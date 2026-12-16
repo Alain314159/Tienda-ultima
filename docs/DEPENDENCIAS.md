@@ -2,7 +2,7 @@
 
 > **Lector:** quien mantiene la app o su asistente de IA ·
 > **Tipo:** referencia · **Versión de la app:** la vigente en `package.json` ·
-> **Última revisión:** 2026-12-07 · **Estado:** vigente
+> **Última revisión:** 2026-12-15 (oleada 3: runtime sin `^` y revisión de `npm audit` de CI) · **Estado:** vigente
 
 ## Regla de versionado (D-M2, lote B1, 2026-12-06)
 
@@ -40,6 +40,40 @@
   `npm audit` y `npm outdated` del CI y abrir lote de actualización
   para lo que sea aplicable (criterio D-M1: parches/minors seguros
   en lote; majors, en rama separada con pruebas).
+
+### Revisión 2026-12-15 (oleada 3)
+
+El aviso de `npm audit` en Quality (run 49669756834) eran **9
+vulnerabilidades (7 moderate, 1 high, 1 critical), todas en tooling
+transitivo** — ninguna dependencia de runtime de la app:
+
+- **Arreglado con actualización compatible** (solo `package-lock.json`):
+  `cross-spawn` 7.0.6 → **7.1.2** (critical, inyección de comandos en
+  Windows con archivos batch, GHSA-ghv9-86vm-4v8m y relacionadas; vía
+  eslint/@capacitor/cli/workbox), `minimatch` 11.0.9/11.0.10 →
+  **11.0.13**, `glob` 14.0.6 → **14.0.9**, `tar` 7.5.22 → **7.5.24**,
+  y de paso el lote de tooling `eslint` 10.16 → 10.17 y
+  `typescript-eslint` 8.74 → 8.76.
+- **Queda, documentado sin arreglo compatible:** `glob` 11.1.0
+  (workbox-build, vía vite-plugin-pwa) y 13.0.7 (js-beautify, vía
+  @vue/test-utils) con `minimatch` 10.2.6/5.1.9 (moderate: DoS y
+  bypass de patrones en build/tests, sobre archivos propios), y
+  `tar` 7.5.24 (high: extracción de archivos, vía @capacitor/cli).
+  El arreglo de glob/minimatch que propone npm es
+  `npm audit fix --force`, que **baja vite-plugin-pwa a 1.1.0**
+  (breaking, regresión de la PWA); el de tar es el major 8 (quita
+  callbacks/streams/`sync`) y @capacitor/cli sigue fijando `^7`.
+  Overrides forzados a majors que los padres no declaran serían
+  exactamente lo que D-M1 manda probar en rama separada. Riesgo
+  real hoy: bajo — es código de build/test en CI y en la máquina de
+  desarrollo, no viaja en el APK ni en la PWA, y no procesa entrada
+  de terceros. Se revisa en la próxima revisión mensual o cuando
+  workbox-build/js-beautify/@capacitor/cli suban sus rangos.
+- **D-M2 cumplida:** las 9 dependencias runtime que llevaban `^`
+  (@capawesome/capacitor-live-update, @zxing/browser, fflate, jsqr,
+  minisearch, papaparse, pinia, qrcode, vue-chartjs) quedan en
+  versión exacta, la misma que ya estaba instalada. Capacitor sigue
+  en `^8.x` (excepción documentada arriba).
 
 ## Constancias sin acción en el repo
 

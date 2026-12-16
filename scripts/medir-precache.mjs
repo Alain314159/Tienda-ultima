@@ -1,0 +1,96 @@
+#!/usr/bin/env node
+/**
+ * Presupuesto de precache PWA (oleada 3, punto 13).
+ *
+ * El precache creció de 988,79 KiB (2026-12-04, oleada P2-A) a
+ * ~1.926 KiB (2026-12-15) sin que nadie lo midiera en CI: cada vista
+ * lazy nueva se descarga en la primera instalación aunque no se
+ * ejecute al arrancar. Este script mide el precache REAL del build
+ * (las URLs de `precacheAndRoute` en dist/sw.js y el tamaño de cada
+ * archivo en dist/) y falla si supera el presupuesto.
+ *
+ * Presupuesto: medido el 2026-12-15 sobre el build de producción.
+ * Antes de la oleada 3: 1.926,10 KiB en 130 URLs únicas (las capturas
+ * del manifiesto, ~180 KiB, y el worker de MSW iban precacheados sin
+ * servir a la app offline; salieron con globIgnores). Después:
+ * 1.738,44 KiB en 127 entradas. Presupuesto = medido + margen pequeño
+ * (~2 %). Subirlo exige justificar qué entra nuevo en la primera
+ * instalación; bajarlo cuando el precache adelgace (trinquete).
+ *
+ * Uso: node scripts/medir-precache.mjs [dist]
+ * En CI corre tras el build en quality.yml (gate: si crece, rojo).
+ * Avisa (warning, sin fallar) al pasar del 99 % del presupuesto.
+ */
+import { readFileSync, statSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
+
+/** Presupuesto del precache en KiB (ver cabecera). */
+export const PRESUPUESTO_PRECACHE_KIB = 1775;
+
+/** URLs del manifiesto de precache embebido en el service worker. */
+export function extraerUrlsPrecache(swTexto) {
+  const urls = [];
+  const re = /\{url:"([^"]+)",revision:/g;
+  let m;
+  while ((m = re.exec(swTexto)) !== null) urls.push(m[1]);
+  // Sin duplicados: includeAssets + globPatterns metían dos veces los
+  // iconos/capturas; Workbox cachea por URL, así que el tamaño real
+  // que se descarga es el de las URLs únicas.
+  return [...new Set(urls)];
+}
+
+/**
+ * Mide el precache de un directorio dist: entradas y KiB totales.
+ * Lanza si falta sw.js, si el manifiesto está vacío o si alguna URL
+ * precacheada no existe en dist (eso sería un precache roto).
+ */
+export function medirPrecache(dirDist) {
+  const sw = readFileSync(join(dirDist, 'sw.js'), 'utf8');
+  const urls = extraerUrlsPrecache(sw);
+  if (urls.length === 0) throw new Error(`medir-precache: sin entradas de precache en ${join(dirDist, 'sw.js')}`);
+  let bytes = 0;
+  const detalle = [];
+  for (const url of urls) {
+    // Las URLs del manifiesto son relativas al scope (sin la base
+    // /Tienda-ultima/): el archivo vive tal cual bajo dist/.
+    const ruta = join(dirDist, url.replace(/^\//, ''));
+    const tam = statSync(ruta).size;
+    bytes += tam;
+    detalle.push({ url, kib: tam / 1024 });
+  }
+  detalle.sort((a, b) => b.kib - a.kib);
+  return { entradas: urls.length, kib: bytes / 1024, detalle };
+}
+
+export function evaluarPresupuesto(kib, presupuesto = PRESUPUESTO_PRECACHE_KIB) {
+  if (kib > presupuesto) return 'excede';
+  if (kib > presupuesto * 0.99) return 'aviso';
+  return 'ok';
+}
+
+const esEjecucionDirecta =
+  typeof process.argv[1] === 'string' && import.meta.url === pathToFileURL(process.argv[1]).href;
+if (esEjecucionDirecta) {
+  const dirDist = process.argv[2] ? join(process.cwd(), process.argv[2]) : join(RAIZ, 'dist');
+  const { entradas, kib, detalle } = medirPrecache(dirDist);
+  const estado = evaluarPresupuesto(kib);
+  console.log(
+    `precache: ${entradas} entradas, ${kib.toFixed(2)} KiB (presupuesto ${PRESUPUESTO_PRECACHE_KIB} KiB, ` +
+      `${((kib / PRESUPUESTO_PRECACHE_KIB) * 100).toFixed(1)} %)`
+  );
+  console.log('  mayores: ' + detalle.slice(0, 5).map((d) => `${d.url} ${d.kib.toFixed(1)} KiB`).join(' · '));
+  if (estado === 'excede') {
+    console.error(
+      `::error::El precache (${kib.toFixed(2)} KiB) supera el presupuesto (${PRESUPUESTO_PRECACHE_KIB} KiB). ` +
+        'Saca lo nuevo del precache (globIgnores + runtimeCaching en vite.config.ts) o sube el presupuesto ' +
+        'en scripts/medir-precache.mjs justificando qué entra en la primera instalación.'
+    );
+    process.exit(1);
+  }
+  if (estado === 'aviso') {
+    console.log(`::warning::El precache va por el ${((kib / PRESUPUESTO_PRECACHE_KIB) * 100).toFixed(1)} % del presupuesto.`);
+  }
+}

@@ -72,7 +72,7 @@ async function crearProducto(page: Page, nombre = 'Papa Test', precio = '8', esp
   await page.fill('input[placeholder="Nombre del producto"]', nombre);
   await page.fill('input[placeholder="Precio de venta"]', precio);
   await page.fill('input[placeholder="Stock mín."]', '3');
-  await page.locator('section:visible button:has-text("Guardar")').first().click();
+  await page.locator('.modal-box button:has-text("Guardar")').filter({ visible: true }).first().click();
   // Oleada 2: diálogo «Producto guardado» tras crear; se cierra con
   // «Seguir en Inventario» como un usuario antes de navegar.
   await page.locator('.modal-box button:has-text("Seguir en Inventario")').filter({ visible: true }).first().click();
@@ -80,7 +80,22 @@ async function crearProducto(page: Page, nombre = 'Papa Test', precio = '8', esp
   expect(await leerDB(page, 'productos', (arr) => arr.length)).toBe(esperados);
 }
 
+// W5: la compra no puede dejar la caja en negativo; sin aporte la app
+// la rechaza con toast (antes pedía confirmar). Se aporta como un usuario.
+async function aportar(page: Page, monto = '1000') {
+  await page.click('nav button:has-text("Más")');
+  await esperar(700);
+  await page.click('.sheet button:has-text("Caja")');
+  await esperar(1200);
+  await page.locator('section:visible button:has-text("Aportar")').first().click();
+  await esperar(600);
+  await page.fill('#aporte-monto', monto);
+  await page.locator('.modal-box button:has-text("Registrar aporte")').filter({ visible: true }).first().click();
+  await esperar(1200);
+}
+
 async function comprar(page: Page, cantidad = '5', costo = '20', buscar = 'Papa') {
+  await aportar(page);
   await page.click('nav button:has-text("Compras")');
   await esperar(1200);
   await page.fill('input[placeholder="Buscar producto..."]', buscar);
@@ -93,7 +108,6 @@ async function comprar(page: Page, cantidad = '5', costo = '20', buscar = 'Papa'
   await esperar(500);
   await page.locator('section:visible button:has-text("Registrar compra")').first().click();
   await esperar(800);
-  // Caja insuficiente (capital inicial 0): confirmar para continuar.
   const confirmar = page.locator('.modal-box button:has-text("Confirmar")').filter({ visible: true }).first();
   if (await confirmar.isVisible().catch(() => false)) {
     await confirmar.click();
@@ -111,6 +125,7 @@ test('C-P4 Compras: costo ∞ (el navegador lo vacía) y costo 0 se rechazan; la
   const errores = vigilarErrores(page);
   await abrirAppLimpia(page);
   await crearProducto(page);
+  await aportar(page);
 
   await page.click('nav button:has-text("Compras")');
   await esperar(1200);
@@ -196,7 +211,7 @@ test('C-P4 Socio: porcentaje 101 se rechaza; el socio válido se guarda', async 
   expect(errores).toEqual([]);
 });
 
-test('C-P5: el cobro ofrece fiado sin otro; el gasto ofrece otro sin fiado', async ({ page }) => {
+test('C-P5: solo efectivo (ADR-0014): el cobro ofrece efectivo y fiado; el gasto, solo efectivo', async ({ page }) => {
   const errores = vigilarErrores(page);
   await abrirAppLimpia(page);
   await crearProducto(page);
@@ -204,18 +219,18 @@ test('C-P5: el cobro ofrece fiado sin otro; el gasto ofrece otro sin fiado', asy
   // cobro directo (con costo 20 saldría antes el diálogo de pérdida).
   await comprar(page, '5', '4');
 
-  // Gasto: 'Otro' sí, 'Fiado' no.
+  // Gasto: solo efectivo (ADR-0014); ni transferencia/tarjeta ni fiado.
   await page.click('nav button:has-text("Más")');
   await esperar(700);
   await page.click('.sheet button:has-text("Caja")');
   await esperar(1200);
   await page.locator('.card:has-text("Merma, gastos y arqueo") button:has-text("Registrar gasto")').click();
   await esperar(600);
-  await expect(page.locator('#gasto-metodo option')).toHaveCount(4);
+  await expect(page.locator('#gasto-metodo option')).toHaveCount(1);
   const opcionesGasto = await page.locator('#gasto-metodo option').allTextContents();
-  expect(opcionesGasto).toEqual(['Efectivo', 'Transferencia', 'Tarjeta', 'Otro']);
+  expect(opcionesGasto).toEqual(['Efectivo']);
 
-  // Cobro: 'Fiado' sí, 'Otro' no.
+  // Cobro: efectivo y fiado; nada más.
   await page.click('nav button:has-text("Ventas")');
   await esperar(1200);
   await page.fill('input[placeholder="Buscar producto por nombre o código..."]', 'Papa');
@@ -224,9 +239,9 @@ test('C-P5: el cobro ofrece fiado sin otro; el gasto ofrece otro sin fiado', asy
   await esperar(800);
   await page.locator('section:visible button:has-text("Cobrar venta")').first().click();
   await esperar(1200);
-  await expect(page.locator('#cobro-metodo option')).toHaveCount(4);
+  await expect(page.locator('#cobro-metodo option')).toHaveCount(2);
   const opcionesCobro = await page.locator('#cobro-metodo option').allTextContents();
-  expect(opcionesCobro).toEqual(['Efectivo', 'Transferencia', 'Tarjeta', 'Fiado']);
+  expect(opcionesCobro).toEqual(['Efectivo', 'Fiado']);
   expect(errores).toEqual([]);
 });
 

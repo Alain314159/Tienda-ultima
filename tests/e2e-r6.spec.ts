@@ -45,6 +45,10 @@ test('W-P4: sin chart-vendor el dashboard avisa que los gráficos necesitan inte
   // `import()` del gráfico falla con el aviso en vez de con la caché.
   await page.context().route('**/chart-vendor-*.js', (route) => route.abort());
   await abrirApp(page);
+  // REND-96: cada gráfico solo se monta al acercarse al viewport;
+  // sin bajar, el de productos ni intenta cargar el vendor.
+  await page.getByRole('heading', { name: /Ventas vs Ganancia/ }).scrollIntoViewIfNeeded();
+  await page.getByRole('heading', { name: /Top productos/ }).scrollIntoViewIfNeeded();
   // Los dos gráficos (ventas y productos) avisan.
   await expect(page.getByText('Los gráficos necesitan internet la primera vez')).toHaveCount(2, { timeout: 20000 });
 

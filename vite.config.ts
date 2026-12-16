@@ -30,15 +30,12 @@ export default defineConfig(({ mode }) => {
       !isCapacitor &&
         VitePWA({
           registerType: 'autoUpdate',
-          includeAssets: [
-            'favicon.ico',
-            'apple-touch-icon.png',
-            'icons/icon-192.png',
-            'icons/icon-512.png',
-            'icons/icon-maskable-512.png',
-            'screenshots/inicio-540.png',
-            'screenshots/ventas-540.png',
-          ],
+          // Oleada 3: sin includeAssets — globPatterns ya precachea
+          // ico/png y la lista los metía DOS veces en el manifiesto.
+          // Las capturas del manifiesto y el worker de MSW quedan
+          // fuera del precache (globIgnores): son para la ficha de
+          // instalación y para un test E2E, no para la app offline.
+          includeAssets: [],
           manifest: {
             id: '/Tienda-ultima/',
             name: 'Tienda Pro',
@@ -158,6 +155,8 @@ export default defineConfig(({ mode }) => {
             // emparejamiento) y schemas SÍ se quedan: son la vía sin
             // internet para emparejar y para guardar, sin fallback.
             globIgnores: [
+              'screenshots/*.png',
+              'mockServiceWorker.js',
               'assets/jspdf.es.min-*.js',
               'assets/jspdf.plugin.autotable-*.js',
               'assets/html2canvas-*.js',

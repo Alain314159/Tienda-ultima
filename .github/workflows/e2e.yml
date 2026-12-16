@@ -8,6 +8,10 @@ name: E2E + Lighthouse
 #   códigos por QR leídos; arranca su propio servidor de desarrollo
 # - cuentas (job e2e-cuentas, R4 P13): A13 (verificación jefe/empleado con
 #   dos contextos) y A5 (entrada del empleado) contra el build de producción
+# - playwright-specs (oleada 3): las 12 specs .spec.ts/.e2e.ts de
+#   @playwright/test (63 tests, axe en navegador real incluido), que
+#   hasta la oleada 3 no corría ningún workflow. Job gateado como el
+#   resto: deploy.yml exige este workflow entero en verde.
 # - lighthouse: presupuesto de performance / accesibilidad / best-practices
 #
 # Estas pruebas cazan bugs que los tests unitarios no ven: el fix del
@@ -25,6 +29,9 @@ on:
       - 'tests/sync-enlace.spec.mjs'
       - 'tests/e2e-a13-verificacion.spec.mjs'
       - 'tests/e2e-a5-empleado.spec.mjs'
+      - 'tests/*.spec.ts'
+      - 'tests/e2e/**'
+      - 'playwright.config.ts'
       - 'tests/fixtures/**'
       - 'public/**'
       - 'index.html'
@@ -139,6 +146,54 @@ jobs:
         env:
           BASE_URL: http://localhost:4173/Tienda-ultima/
           CHROMIUM_PATH: ${{ env.CHROMIUM_PATH }}
+
+  # Oleada 3 (punto 12): specs de @playwright/test gateadas. Sin
+  # continue-on-error: si una spec se rompe, este job (y el deploy que
+  # lo necesita) se pone rojo. Chromium solo: firefox/webkit quedan en
+  # la Matrix semanal con smoke+funcional.
+  playwright-specs:
+    name: Playwright specs (63 tests, axe real)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build de producción
+        run: npm run build
+        env:
+          NODE_ENV: production
+
+      - name: Instalar Chromium de Playwright
+        run: npx playwright install chromium --with-deps
+
+      - name: Servir build (vite preview)
+        run: |
+          npx vite preview --port 4173 --strictPort &
+          sleep 3
+          curl -sf http://localhost:4173/Tienda-ultima/ > /dev/null
+
+      - name: Specs Playwright (12 archivos, axe en navegador real)
+        run: npx playwright test
+        env:
+          BASE_URL: http://localhost:4173/Tienda-ultima/
+
+      - name: Subir trazas si falla
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-specs-fallo
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7
 
   lighthouse:
     name: Lighthouse (performance / a11y / best-practices)

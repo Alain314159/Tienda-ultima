@@ -2,7 +2,7 @@
 
 > **Lector:** quien usa la app ·
 > **Tipo:** guía · **Versión de la app:** la vigente en `package.json` ·
-> **Última revisión:** 2026-12-15 (oleada 2: botón atrás cierra los diálogos locales, Caja con lo diario primero, comparar dos períodos en Resúmenes, abonar desde la ficha del cliente y oferta de registrar la compra al crear un producto) · **Estado:** vigente
+> **Última revisión:** 2026-12-15 (oleada 3: versión 7.1.0; clientes que sincronizan entre teléfonos y pantalla de Ventas en conflicto. Antes, oleada 2: botón atrás cierra los diálogos locales, Caja con lo diario primero, comparar dos períodos en Resúmenes, abonar desde la ficha del cliente y oferta de registrar la compra al crear un producto) · **Estado:** vigente
 
 Guía de uso de la app, sección por sección. Todo funciona sin internet: los datos se guardan en el teléfono y la sincronización (nube o WiFi) es opcional. Los importes se muestran en la moneda configurada y las fechas se interpretan en la hora local del teléfono.
 
@@ -74,7 +74,7 @@ El precio de un producto queda **congelado al entrar al carrito**: si el precio 
 
 **Ruta:** **Más → Fiados**.
 
-Un fiado es una venta que el cliente **debe**: se lleva la mercancía y paga después, en uno o varios abonos. No hay catálogo de clientes: el cliente es solo el nombre que se escribe en cada venta.
+Un fiado es una venta que el cliente **debe**: se lleva la mercancía y paga después, en uno o varios abonos. El cliente se escribe por nombre en cada venta y la app lo reúne en el directorio de **Clientes** (solo quienes deben o han debido).
 
 ### Vender fiado
 
@@ -100,7 +100,7 @@ Un abono mayor que el saldo se rechaza (no se recorta en silencio). El cliente n
 
 ### Directorio y ficha de cliente
 
-En **Más → Clientes** están solo las personas que deben o han debido (no cada comprador en efectivo). Toca un cliente para ver su ficha: cuánto debe, su historial de fiados, y sus datos (teléfono, notas y límite de crédito opcional). Desde la ficha puedes **Abonar** o **Saldar** cada fiado sin salir de ella, y recordarle la deuda por WhatsApp si tiene teléfono.
+En **Más → Clientes** están solo las personas que deben o han debido (no cada comprador en efectivo). Toca un cliente para ver su ficha: cuánto debe, su historial de fiados, y sus datos (teléfono, notas y límite de crédito opcional). Desde la ficha puedes **Abonar** o **Saldar** cada fiado sin salir de ella, y recordarle la deuda por WhatsApp si tiene teléfono. Los clientes **sincronizan entre tus teléfonos** (nube y WiFi): si el mismo cliente se creó en dos teléfonos, la app los fusiona por nombre y los fiados quedan enlazados a la ficha que sobrevive.
 
 ### Modo empleado
 
@@ -253,7 +253,9 @@ El Libro diario es expandible (botón **Ver Libro diario**). Al entrar, la app r
 
 ## Empleados y cuentas (desactivado)
 
-Desde el 2026-12-14 el sistema de empleados y cuentas está **desactivado**: no aparece en la app y no se puede activar desde Ajustes. Ya no hay sección **Equipo**, ni **Turnos y empleados**, ni **«La tienda ahora mismo»**, ni ventas en conflicto, ni avisos del jefe, ni entrada como empleado. La app es de un solo usuario.
+Desde el 2026-12-14 el sistema de empleados y cuentas está **desactivado**: no aparece en la app y no se puede activar desde Ajustes. Ya no hay sección **Equipo**, ni **Turnos y empleados**, ni **«La tienda ahora mismo»**, ni avisos del jefe, ni entrada como empleado. La app es de un solo usuario.
+
+**Ventas en conflicto sí sigue existiendo** (desde la oleada 1, 2026-12-15): si dos teléfonos tuyos venden la última unidad antes de sincronizar, ninguna venta se borra; la segunda queda marcada y en **Más** aparece **Ventas en conflicto** con el contador (solo se muestra cuando hay alguna). Ahí la confirmas como **fiado** o **encargo**, o la **anulas con devolución**.
 
 La sincronización sigue como antes de las cuentas:
 

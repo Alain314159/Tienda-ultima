@@ -1,7 +1,7 @@
 /**
  * E2E del lote r11 (B11 — Accesibilidad errores A-E1..A-E5) en Chromium
  * real contra el preview local (`npm run build` + preview en el puerto
- * que indique BASE_URL, p. ej. 4193).
+ * que indique BASE_URL, p. ej. 4173).
  *
  * Con teclado real (Tab/Escape/Enter) y axe-core sobre las zonas tocadas:
  * - A-E1: contraste de --bad-txt (se verifica por calculo en vitest; aqui
@@ -16,7 +16,7 @@ import { test, expect } from '@playwright/test';
 import type { Page, ConsoleMessage } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
-const BASE_URL = process.env.BASE_URL || 'http://localhost:4193/Tienda-ultima/';
+const BASE_URL = process.env.BASE_URL || 'http://localhost:4173/Tienda-ultima/';
 
 function vigilarErrores(page: Page) {
   const errores: string[] = [];
@@ -139,7 +139,7 @@ test('A-E3: SheetMas (Mas) con trampa de foco, Escape y retorno de foco', async 
   await botonMas.click();
   const dialogo = page.getByRole('dialog');
   await expect(dialogo).toBeVisible();
-  await expect(dialogo.getByText('Fiados')).toBeVisible();
+  await expect(dialogo.getByRole('button', { name: 'Fiados' })).toBeVisible();
   await tabNoEscapa(page);
   await axeSinViolaciones(page, '[role="dialog"]');
   await page.keyboard.press('Escape');
@@ -165,15 +165,15 @@ test('A-E3: busqueda global con trampa de foco y Escape', async ({ page }) => {
   expect(errores.filter((e) => !e.includes('Failed to load resource'))).toEqual([]);
 });
 
-test('A-E3: Nube y cuenta con trampa de foco y Escape', async ({ page }) => {
+test('A-E3: Nube y sincronización con trampa de foco y Escape', async ({ page }) => {
   const errores = vigilarErrores(page);
   await abrirApp(page);
   await page.locator('nav.nav button', { hasText: 'Más' }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
-  await page.getByRole('button', { name: 'Nube y cuenta' }).click();
+  await page.getByRole('button', { name: 'Nube y sincronización' }).click();
   const dialogo = page.getByRole('dialog');
   await expect(dialogo).toBeVisible();
-  await expect(dialogo.getByText('Nube y cuenta', { exact: true })).toBeVisible();
+  await expect(dialogo.getByText('Nube y sincronización', { exact: true })).toBeVisible();
   await tabNoEscapa(page);
   await page.keyboard.press('Escape');
   await expect(dialogo).toBeHidden();

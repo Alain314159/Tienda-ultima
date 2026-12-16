@@ -2,40 +2,56 @@
 
 > **Lector:** quien mantiene la app o su asistente de IA.
 > **Tipo:** guía · **Versión de la app:** la vigente en `package.json` ·
-> **Última revisión:** 2026-12-09 (prueba en dos pestañas 2026-12-09: dos pestañas no sirven como jefe + empleado; aviso de pérdida falso y cola local) · **Estado:** vigente
+> **Última revisión:** 2026-12-15 (oleada 3: specs Playwright gateadas
+> en CI, presupuesto de precache, OTA Cloudflare con piso nativo
+> 7.0.0, cuentas dormidas ADR-0015 y checklist exacta de teléfono
+> real) · **Estado:** vigente
 
 ## Suites
 
-| Suite                        | Comando                    | Qué cubre                                                                                                                                                                                                                              |
-| ---------------------------- | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Vitest (unitarios + montaje) | `npm test`                 | Base de datos, FIFO, cuadre, cobro, cierres, gastos, backup, importación, sync (motor, enlace, nube), insights y montaje de vistas. Con cobertura y umbrales: `npm run test:coverage` (la CI usa `--maxWorkers=2`; ver `quality.yml`). |
-| Smoke (Playwright)           | `npm run smoke:local`      | La app arranca y las vistas principales cargan, contra el preview local.                                                                                                                                                               |
-| Funcional (Playwright)       | `npm run functional:local` | Flujos completos en Chromium real (ventas, compras, cuadre…).                                                                                                                                                                          |
-| Todo                         | `npm run test:all`         | Vitest + smoke + funcional.                                                                                                                                                                                                            |
-| Sync WiFi real               | `npm run test:enlace`      | Abre el canal WebRTC entre dos páginas. En una VM el canal no abre (ICE queda en `checking`); solo se valida con dos teléfonos reales en la misma red.                                                                                 |
+| Suite | Comando | Qué cubre |
+| --- | --- | --- |
+| Vitest (unitarios + montaje) | `npm test` | Base de datos, FIFO, cuadre, cobro, cierres, gastos, backup, importación, sync (motor, enlace, nube), insights y montaje de vistas. Con cobertura y umbrales: `npm run test:coverage` (la CI usa `--maxWorkers=2`; ver `quality.yml`). |
+| Smoke (Chromium real) | `npm run smoke:local` | La app arranca y las vistas principales cargan sin errores de consola, contra el preview local. En CI: job `e2e` de `e2e.yml`. |
+| Funcional (Chromium real) | `npm run functional:local` | Flujo contable completo (producto → aporte → compra → venta → gasto → socio → caja → libro diario balanceado → cuadre) validando la DB. En CI: mismo job `e2e`. |
+| Specs Playwright | `npm run test:playwright` | Las 12 specs `.spec.ts`/`.e2e.ts` (63 tests) de `@playwright/test`, axe en navegador real incluido, contra el preview. Gateadas en CI desde la oleada 3 (job `playwright-specs` de `e2e.yml`, sin `continue-on-error`): si se rompen, el deploy se pone rojo. Necesitan el preview levantado (`npm run build` + `npm run preview`, o `BASE_URL` a otro puerto). |
+| Sync WiFi real | `npm run test:enlace` | Abre el canal WebRTC entre dos páginas pasando los códigos por QR leídos. En CI corre en el job `e2e`; la prueba con dos teléfonos reales sigue en la checklist de abajo. |
+| Stress | `node tests/stress.spec.mjs` | Dataset de tienda real (30 productos, 1.500 ventas, 200 gastos): arranque, historial, cuadre y libro diario con umbrales de tiempo. En CI: job `stress` de `e2e-matrix.yml` (semanal, lunes 06:00 UTC, y en PRs que tocan `src/`/tests). |
+| Matrix cross-browser | (solo CI) | Smoke + funcional en Chromium/Firefox/WebKit (`e2e-matrix.yml`, semanal y en PRs). No es gate de deploy: es alerta temprana. |
+| E2E cuentas A13 + A5 | `npm run test:e2e-cuentas` | Jefe/empleado con dos contextos. **Desactivado en CI** (`if: false` en `e2e.yml`) desde ADR-0015: prueba una UI dormida. Se reactiva quitando el `if: false` si las cuentas vuelven. |
+| Todo (local) | `npm run test:all` | Vitest + smoke + funcional (contra la demo; las variantes `:local` van contra el preview). |
 
 ## Calidad
 
-- `npm run lint` (ESLint, cero advertencias), `npm run lint:css` (Stylelint), `npm run typecheck` (`vue-tsc`, 0 errores), `npm run format:check` (Prettier). La CI (`quality.yml`) corre lint + typecheck + tests con cobertura + build.
+- `npm run lint` (ESLint, cero advertencias), `npm run lint:css` (Stylelint), `npm run typecheck` (`vue-tsc`, 0 errores), `npm run format:check` (Prettier). La CI (`quality.yml`) corre lint estricto + CSS + formato + typecheck + tests con cobertura y umbrales (trinquete: subir al mejorar, nunca bajar) + build + assert sin token de GitHub en el bundle + presupuesto de precache PWA (`node scripts/medir-precache.mjs dist`, gateado desde la oleada 3) + `npm audit`/`npm outdated` informativos (ver [DEPENDENCIAS.md](DEPENDENCIAS.md)).
+- El deploy (`deploy.yml`) exige `quality` + `e2e` en verde antes de publicar web, APK y OTA. El job de release solo corre en tags `v*`.
 - **Test de sincronía docs ↔ código:** `tests/docs-sync.test.js` comprueba que las rutas citadas existen, que la versión y las tablas de `MODELO-DATOS.md` coinciden con `src/db.ts`, que la versión de `package.json` coincide con `CHANGELOG.md` y que los scripts citados en `COMO-EMPEZAR.md` existen. Si cambia el código sin tocar la doc, este test falla.
 - **CI de docs:** `.github/workflows/docs.yml` comprueba enlaces internos, cabeceras y archivos huérfanos (`scripts/check-docs.mjs`) y el formato Markdown (`markdownlint-cli2`).
 
-## Checklist manual de PWA (en el teléfono real)
+## Actualizaciones: OTA y APK
 
-Ejecutar en cada versión, con la app instalada desde el APK o la demo:
+- **APK instalado (≥ 7.0.0): se actualiza solo por OTA** (Cloudflare Pages, `tienda-pro-ota.pages.dev`, manifiesto firmado RSA; ADR-0010). El piso nativo es **7.0.0 / versionCode 70000**: un APK anterior no recibe bundles y hay que reinstalar una vez. Ya no es cierto que «el APK no se actualiza solo».
+- **PWA:** se actualiza sola con el service worker al recargar (con internet).
+- **Instalación nueva:** APK firmado de la última GitHub Release (tag `v*`), instalando encima del anterior sin desinstalar para conservar los datos.
 
-1. **Instalar:** la app se instala y abre en modo standalone (sin barra del navegador).
-2. **Modo avión:** con el avión activado, la app abre y se puede vender, comprar y hacer el cuadre; los datos se guardan en local.
-3. **Recargar:** tras recargar en modo avión, los datos siguen ahí (IndexedDB).
-4. **Actualizar (PWA):** con internet, al recargar llega la última versión publicada (service worker). El APK no se actualiza solo: se reinstala desde GitHub Releases.
-5. **Exportar/importar:** exportar un respaldo (plano y cifrado) y restaurarlo en el mismo teléfono; los totales coinciden.
-6. **Sync:** abrir un turno en un teléfono y verlo en el otro (nube y WiFi).
+## Checklist exacta de teléfono real
 
-> **Pendiente:** la pasada completa de esta checklist en un teléfono real está pendiente (ver `MEJORAS-PENDIENTES.md`). La verificación automática (Vitest + Playwright) no la sustituye.
+Pendiente de ejecutar entera con Alain (desde la VM no se puede: hacen falta teléfonos Android reales, su cuenta de Google y la red de verdad). Ejecutar en cada versión que toque sync, OTA o notificaciones; anotar fecha y resultado de cada punto. La verificación automática (Vitest + Playwright + CI) no la sustituye.
 
-## Checklist A13: dos teléfonos reales (jefe + empleado)
+1. **OTA recibida:** con el APK anterior (≥ 7.0.0) instalado y datos dentro, abrir la app con internet y comprobar que llega el bundle nuevo (la versión en Ajustes → Acerca de Tienda Pro cambia a la publicada) sin perder datos y sin reinstalar. Repetir sin internet: la app abre igual con la versión que tenía.
+2. **Login Google PKCE + state:** «Nube y sincronización» → «Entrar con Google» desde el APK: abre el navegador, vuelve por `tiendapro://auth` y la sesión queda iniciada. Es la verificación pendiente de que Supabase preserva el `state` (fail-closed: si no llegara, el login se rechazaría y habría que revisar el flujo antes de aflojar nada).
+3. **Dos teléfonos por nube:** mismo Google en los dos; vender/fiar/abonar en uno y verlo en el otro tras sincronizar, incluidos **clientes** (teléfono, límite, notas) y una **venta en conflicto** resoluble desde su pantalla (`/ventas-conflicto`).
+4. **Dos teléfonos por WiFi/QR:** sin internet en ninguno, unir por QR (funciona entre versiones) y, con la misma versión en los dos, también por código de 6 dígitos (sala nueva de la oleada 1); los cambios pasan en ambos sentidos. Código entre versiones distintas debe fallar con «sala no encontrada», sin filtrar datos.
+5. **Realtime + aislamiento (migración 0004):** con los dos teléfonos en la app y la misma cuenta, un cambio en uno aparece en el otro sin tocar nada; y los 5 casos de aislamiento: otra cuenta no ve la tienda ajena por Realtime, ni por `sync_tirar`, ni puede empujar filas a la tienda ajena, ni unirse sin invitación, ni leer `sync_registros` directo.
+6. **Cambio de teléfono E2E:** exportar respaldo (cifrado) en el teléfono viejo, importar en el nuevo (o entrar con Google y bajar de la nube) y comprobar totales, fiados, clientes y saldo idénticos; el deshacer importación (`preImportBackup` cifrado) también.
+7. **Scroll pegado:** bajar y subir en Ventas e Inventario con listas largas: el encabezado no se queda pegado a mitad de pantalla ni tapa botones (regresión del rediseño 2026-12-06).
+8. **Notificaciones nativas/push:** activar notificaciones y provocar cada aviso (stock bajo, hora de arqueo, fiado vencido, respaldo pendiente): llega la notificación del sistema con la app cerrada y al tocarla abre la sección correcta. En la PWA instalada, lo mismo donde el navegador lo soporte.
+9. **Modo avión:** vender, comprar, fiar, abonar y hacer el cuadre sin conexión; al volver internet, todo sube y el otro teléfono lo recibe.
+10. **Exportar/importar en el mismo teléfono:** respaldo plano y cifrado, restaurar y totales coincidentes.
 
-**PENDIENTE** — hacen falta dos Android con la app instalada (APK) y Alain para hacerlo: desde la VM no se puede (el websocket de Realtime no conecta y el canal WebRTC local no abre en este entorno). No se afirma que el flujo completo funcione en vivo hasta pasarla.
+## Checklist A13: dos teléfonos reales (jefe + empleado) — solo si las cuentas se reactivan
+
+**Dormida desde ADR-0015 (2026-12-14):** empleados y cuentas están desactivados y esta checklist no aplica a la app actual. Se conserva para cuando se reactive el sistema (antes hay que re-habilitar «Allow new users to sign up» en Supabase y quitar el `if: false` del job `e2e-cuentas`). No se afirma que el flujo completo funcione en vivo hasta pasarla.
 
 Preparación: el jefe con cuenta (Google) y tienda creada; un producto con stock (p. ej. Café, 2 unidades, $100); el empleado creado en Equipo con usuario y contraseña.
 

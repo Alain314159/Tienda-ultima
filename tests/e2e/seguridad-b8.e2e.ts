@@ -35,7 +35,12 @@ test.describe('B8 — Seguridad en el navegador', () => {
     const html = readFileSync('dist/index.html', 'utf8');
     expect(html).toContain("style-src 'self'; style-src-attr 'unsafe-inline'");
     expect(html).toContain("connect-src 'self' wss://*.supabase.co https://*.supabase.co");
-    expect(html).toContain('upgrade-insecure-requests');
+    // Sin upgrade-insecure-requests en la CSP: se quitó el 2026-12-07 a
+    // propósito (rompía el preview http de E2E; ver index.html). Se
+    // mira el contenido del meta, no todo el HTML: el comentario de
+    // index.html menciona la directiva al explicar por qué no está.
+    const cspBuild = html.match(/http-equiv="Content-Security-Policy"\s+content="([^"]+)"/)?.[1] ?? '';
+    expect(cspBuild).not.toContain('upgrade-insecure-requests');
     expect(html).not.toContain("style-src 'self' 'unsafe-inline'");
     expect(html).not.toContain("connect-src 'self' ws: wss:");
 
@@ -51,7 +56,7 @@ test.describe('B8 — Seguridad en el navegador', () => {
     // El meta CSP de la página es el mismo que el del build.
     const csp = await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content');
     expect(csp).toContain("style-src-attr 'unsafe-inline'");
-    expect(csp).toContain('upgrade-insecure-requests');
+    expect(csp).not.toContain('upgrade-insecure-requests');
 
     // Navegar por las vistas principales: cualquier violación CSP saldría aquí.
     for (const vista of ['Inventario', 'Ventas', 'Compras', 'Más']) {

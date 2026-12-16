@@ -10,6 +10,15 @@ import { useConfigStore } from '../stores/useConfigStore';
 import { useVentasStore } from '../stores/useVentasStore';
 import { n } from '../utils/numero';
 import { fmt, fmtCant } from '../utils/formato';
+import {
+  momentoActual,
+  desplazarDias,
+  inicioDiaDe,
+  finDiaDe,
+  inicioMesRelativo,
+  finMesRelativo,
+  fechaMs,
+} from '../utils/fecha';
 
 export interface BucketVentas {
   ini: Date;
@@ -68,42 +77,40 @@ export function useGraficos() {
   function datosVentas(): BucketVentas[] {
     const vista = configStore.cfg.graficoVista || 'mes';
     const data: BucketVentas[] = [];
-    const now = new Date();
+    const now = momentoActual();
 
     if (vista === 'dia') {
       // Ultimos 14 dias
       for (let i = 13; i >= 0; i--) {
-        const ini = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i, 0, 0, 0, 0);
-        const fin = new Date(ini);
-        fin.setHours(23, 59, 59, 999);
+        const ini = inicioDiaDe(desplazarDias(now, -i));
+        const fin = finDiaDe(ini);
         const label = ini.getDate() + '/' + (ini.getMonth() + 1);
         data.push({ ini, fin, label, v: 0, g: 0, tipo: 'dia' });
       }
     } else if (vista === 'semana') {
       for (let i = 7; i >= 0; i--) {
-        const fin = new Date(now);
-        fin.setDate(now.getDate() - i * 7);
-        fin.setHours(23, 59, 59, 999);
-        const ini = new Date(fin);
-        ini.setDate(fin.getDate() - 6);
-        ini.setHours(0, 0, 0, 0);
+        const fin = finDiaDe(desplazarDias(now, -i * 7));
+        const ini = inicioDiaDe(desplazarDias(fin, -6));
         const label = ini.getDate() + '/' + (ini.getMonth() + 1);
         data.push({ ini, fin, label, v: 0, g: 0, tipo: 'semana' });
       }
     } else {
       for (let i = 5; i >= 0; i--) {
-        const ini = new Date(now.getFullYear(), now.getMonth() - i, 1, 0, 0, 0, 0);
-        const fin = new Date(now.getFullYear(), now.getMonth() - i + 1, 0, 23, 59, 59, 999);
+        const ini = inicioMesRelativo(now, -i);
+        const fin = finMesRelativo(now, -i);
         const label = ini.toLocaleDateString('es', { month: 'short' });
         data.push({ ini, fin, label, v: 0, g: 0, tipo: 'mes' });
       }
     }
 
+    // Límites pre-parseados a timestamp: cada venta se parsea una vez
+    // con fechaMs (antes `new Date(v.fecha)` por registro, oleada 3).
+    const limites = data.map((b) => ({ b, iniMs: b.ini.getTime(), finMs: b.fin.getTime() }));
     ventasStore.ventas
       .filter((x) => !x.anulada)
       .forEach((v) => {
-        const f = new Date(v.fecha);
-        const bucket = data.find((b) => f >= b.ini && f <= b.fin);
+        const f = fechaMs(v.fecha);
+        const bucket = limites.find((l) => f >= l.iniMs && f <= l.finMs)?.b;
         if (bucket) {
           bucket.v += n(v.total);
           bucket.g += n(v.ganancia);
@@ -114,20 +121,14 @@ export function useGraficos() {
 
   /** Top 6 productos del periodo (semana/mes) por cantidad o margen. */
   function topProductos(): ProductoTop[] {
-    const ahora = new Date();
+    const ahora = momentoActual();
     const periodo = configStore.cfg.graficoProdPeriodo || 'mes';
-    let ini;
-    if (periodo === 'semana') {
-      ini = new Date(ahora);
-      ini.setDate(ahora.getDate() - 6);
-      ini.setHours(0, 0, 0, 0);
-    } else {
-      ini = new Date(ahora.getFullYear(), ahora.getMonth(), 1);
-    }
+    const ini = periodo === 'semana' ? inicioDiaDe(desplazarDias(ahora, -6)) : inicioMesRelativo(ahora, 0);
+    const iniMs = ini.getTime();
     const tipo = configStore.cfg.graficoProdTipo || 'vendidos';
     const map: Record<string, ProductoTop> = {};
     ventasStore.ventas
-      .filter((v) => !v.anulada && new Date(v.fecha) >= ini)
+      .filter((v) => !v.anulada && fechaMs(v.fecha) >= iniMs)
       .forEach((v) => {
         v.items.forEach((it) => {
           if (!map[it.productoId]) {

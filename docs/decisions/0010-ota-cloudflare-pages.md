@@ -2,20 +2,21 @@
 
 > **Lector:** quien mantiene la app o su asistente de IA. ·
 > **Tipo:** explicación · **Versión de la app:** la vigente en `package.json` ·
-> **Última revisión:** 2026-12-08 (revisión final: cliente OTA O1–O3
-> integrado, 73 tests; O4 integrado en CI, proyecto y secretos
-> pendientes) ·
-> **Estado:** aceptada (parcialmente implementada: cliente y job CI sí,
-> publicación no)
+> **Última revisión:** 2026-12-15 (oleada 3: la OTA ya publica en
+> Cloudflare Pages; antes, 2026-12-08: cliente O1–O3 y job CI O4) ·
+> **Estado:** aceptada e implementada (publicando)
 
 Fecha: 2026-12-07
 
 ## Estado
 
-Aceptado. Parcialmente implementado: el cliente OTA (lotes O1–O3)
-y el job de CI (lote O4) están integrados; la publicación todavía no,
-porque faltan el proyecto de Cloudflare Pages y sus secretos. Ver
-«Estado de implementación» al final.
+Aceptado e implementado: el cliente OTA (lotes O1–O3), el job de CI
+(lote O4), el proyecto de Cloudflare Pages (`tienda-pro-ota`) y sus
+secretos están en su sitio y **la OTA publica** en cada push a main
+que pasa quality + e2e (verificado el 2026-12-14: manifiesto en
+`tienda-pro-ota.pages.dev/updates.json` con firma RSA verificada,
+piso nativo 7.0.0 / 70000, Dexie 17). Ver «Estado de
+implementación» al final.
 
 ## Contexto
 
@@ -23,10 +24,11 @@ La app tuvo OTA hasta el 2026-12-02 (Capgo + GitHub Pages). El
 2026-12-03 Alain ordenó eliminar Capgo por completo: Capgo no pudo
 verificar el pago y la facturación no se puede actualizar desde Cuba.
 Desde entonces la PWA se actualiza sola al recargar y el APK se
-reinstala a mano desde GitHub Releases; la OTA propia con Cloudflare
-Pages tiene el cliente construido (lotes O1–O3, 2026-12-07) y el job
-de CI integrado (lote O4, 2026-12-08), pero todavía no descarga
-ningún bundle: faltan el proyecto de Cloudflare Pages y sus secretos.
+reinstalaba a mano desde GitHub Releases, hasta que la OTA propia
+con Cloudflare Pages quedó completa: cliente (lotes O1–O3,
+2026-12-07), job de CI (lote O4, 2026-12-08) y publicación real
+desde el 2026-12-09/10 (v7.0.0 con el plugin nativo; los bundles
+siguientes llegan por OTA a cualquier APK ≥ 7.0.0).
 
 El 2026-12-06 Alain ordenó investigar y construir nosotros mismos un
 sistema de actualizaciones, GRATIS. El diseño
@@ -91,10 +93,15 @@ respondió a las 6 preguntas del diseño y quedó decidido lo de abajo.
   firmado → Cloudflare Pages, solo si quality y e2e pasaron; sin
   secretos termina en éxito avisando). Script
   `scripts/generar-manifiesto-ota.mjs` y
-  `tests/ota-lote-o4.test.js` (82 tests OTA en total). Tampoco
-  existen todavía el proyecto de Cloudflare Pages ni sus secretos
-  (dependen de Alain). **Sin proyecto ni secretos la OTA no
-  funciona: el cliente no tiene de dónde descargar.** Hasta
-  entonces, el APK se reinstala a mano (ver
-  [ACTUALIZACIONES.md](../ACTUALIZACIONES.md), «Activar la
-  publicación OTA»).
+  `tests/ota-lote-o4.test.js` (82 tests OTA en total).
+- **Publicación activa (2026-12-09/10):** proyecto Cloudflare Pages
+  `tienda-pro-ota` creado y secretos en GitHub; el job `ota` publica
+  bundle + manifiesto firmado en cada push a main en verde. La
+  v7.0.0 (2026-12-10, GitHub Release con APK firmado) estrenó el
+  plugin nativo y la OTA 7.0.2 llegó por esta vía el 2026-12-14
+  (manifiesto verificado: firma RSA, piso nativo 7.0.0/70000, Dexie
+  17). Endurecimiento de la oleada 1 (2026-12-15): el manifiesto
+  exige origen `tienda-pro-ota.pages.dev` y tamaño ≤ 25 MB, y CI
+  verifica que ningún token de GitHub entre en el bundle. Pendiente
+  honesto: confirmar en el teléfono de Alain que la OTA se recibe y
+  se aplica (checklist de [PRUEBAS.md](../PRUEBAS.md)).

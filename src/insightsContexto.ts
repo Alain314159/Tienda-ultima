@@ -6,6 +6,7 @@
  * día). Pura: solo mira la fecha/hora y los agregados que le pasan.
  */
 import type { Recomendacion } from './types';
+import { diasEnMesDe } from './utils/fecha';
 
 /** Datos que necesita el contexto temporal (ya agregados: no re-filtra ventas). */
 export interface ContextoData {
@@ -20,7 +21,7 @@ export function contextoDelMomento(ahora: Date, data: ContextoData): Recomendaci
   const dia = ahora.getDay();
   const hora = ahora.getHours();
   const diaMes = ahora.getDate();
-  const diasEnMes = new Date(ahora.getFullYear(), ahora.getMonth() + 1, 0).getDate();
+  const diasEnMes = diasEnMesDe(ahora);
   const { ventasHoy, totalHoy, diasSinCierre, formatMoney } = data;
 
   if (diaMes === 1 && hora <= 11) {

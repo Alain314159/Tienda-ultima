@@ -83,15 +83,19 @@ Lo que **nunca** sale del teléfono:
 ## Cuentas y sesiones
 
 - La app usa tu **cuenta de Tienda Pro** (Supabase Auth) para la
-  sincronización en la nube y el sistema de cuentas jefe/empleados
-  (ADR-0008, ADR-0009). Se entra con **Google o con correo y
-  contraseña**: el proveedor Email se habilitó con la confirmación
-  desactivada el 2026-12-07 (paso A0); la pantalla de correo en la
-  app es el Lote A2, en curso. El jefe crea las cuentas de los
-  empleados; no hay auto-registro.
+  sincronización en la nube. El sistema de cuentas jefe/empleados
+  (ADR-0008, ADR-0009) está **desactivado desde el 2026-12-14**
+  (ADR-0015): código dormido tras la llave
+  `CUENTAS_EMPLEADOS_ACTIVO`, sin superficie en la app, y sus 4
+  tablas de equipo no viajan en la sincronización mientras la llave
+  esté apagada. Se entra con **Google** (la vía de «Nube y
+  sincronización»); el proveedor Email existe en el proyecto desde
+  el 2026-12-07 pero su pantalla era del sistema de cuentas. No hay
+  auto-registro: el registro de cuentas nuevas de Supabase está
+  desactivado y verificado (ver abajo).
 - La sesión de Google usa el flujo estándar de OAuth 2.0 de Supabase: la app recibe un token de sesión y nunca ve tu contraseña de Google.
 - El acceso con Google usa el flujo **PKCE**: el regreso a la app trae solo un código de autorización (`?code=`), que la app intercambia por la sesión; ningún token viaja en la URL. Solo como fallback, si el proyecto devolviera el flujo implícito (tokens en la URL), esos tokens se aceptan únicamente si el regreso trae el mismo `state` anti-CSRF del flujo iniciado (un solo uso, 10 min). **Pendiente de verificar en teléfono real** que Supabase preserve ese `state` hasta `tiendapro://auth` y que el flujo PKCE funcione con Google.
-- Al **cerrar sesión** en **Nube y cuenta**, la sesión se cierra en ese teléfono; tus datos locales quedan intactos.
+- Al **cerrar sesión** en **Nube y sincronización**, la sesión se cierra en ese teléfono; tus datos locales quedan intactos (salvo que pidas borrarlos, con PIN).
 - El proyecto de Supabase acepta el inicio de sesión con Google y con
   correo y contraseña (desde el 2026-12-07).
 
@@ -217,8 +221,11 @@ proyecto real el 2026-12-09, con autorización total de Alain
   [SINCRONIZACION.md](SINCRONIZACION.md) («Keep-alive de GitHub»).
 - **R2 P4 — el rechazo ya no es silencioso:** nueva
   `sync_empujar_detalle`, que devuelve aceptadas + rechazadas con
-  tabla, id y motivo. `sync_empujar` sigue devolviendo el mismo entero:
-  la app no se toca. El cliente aún NO consume el detalle.
+  tabla, id y motivo. `sync_empujar` sigue devolviendo el mismo entero.
+  Desde la oleada 1 (2026-12-15) el cliente **sí consume el detalle**:
+  lo rechazado no cuenta como enviado, deja descarte
+  `rechazado-servidor` y entra en cuarentena visible con reintento
+  acotado a 3 intentos.
 - **R2 M7 — `borrado` como string "false":** documentado, NO
   normalizado. La app nunca lo produce (booleanos reales en
   `motor.ts`); solo llegaría por RPC hecha a mano. Servidor y cliente

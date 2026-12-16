@@ -2,7 +2,7 @@
  * E2E del lote B12 (A-P1..A-P7) en Chromium real contra el preview del
  * build (`npm run preview`). Teclado de verdad (Tab/Enter/Espacio),
  * axe-core sin exclusiones y datos sembrados en IndexedDB. Se corre con:
- * `BASE_URL=http://localhost:4194/Tienda-ultima/ npx playwright test
+ * `BASE_URL=http://localhost:4173/Tienda-ultima/ npx playwright test
  * tests/a11y-b12.spec.ts`.
  *
  * No toca la red ni Supabase: todo es UI local con la base del perfil
@@ -209,6 +209,9 @@ test('A-P2: canvas de los gráficos con aria-label (sin role-img-alt)', async ({
   await expect(ventas).toBeVisible({ timeout: 15_000 });
   const resumenVentas = await ventas.getAttribute('aria-label');
   expect(resumenVentas).toMatch(/^Gráfico de ventas \(últimos 6 meses\): total \$200\.00, ganancia \$100\.00/);
+  // REND-96: el gráfico de productos solo se monta al acercarse al
+  // viewport (IntersectionObserver): hay que bajar hasta su tarjeta.
+  await page.getByRole('heading', { name: /Top productos/ }).scrollIntoViewIfNeeded();
   const productos = page.locator('#chartProductos');
   await expect(productos).toBeVisible({ timeout: 15_000 });
   const resumenTop = await productos.getAttribute('aria-label');
@@ -219,6 +222,7 @@ test('A-P2: axe en el Dashboard sin violaciones (incluido role-img-alt)', async 
   await sembrar(page);
   await page.locator('.splash-screen').waitFor({ state: 'detached', timeout: 30_000 });
   await page.locator('#chartVentas').waitFor({ state: 'attached', timeout: 15_000 });
+  await page.getByRole('heading', { name: /Top productos/ }).scrollIntoViewIfNeeded();
   await page.locator('#chartProductos').waitFor({ state: 'attached', timeout: 15_000 });
   const results = await new AxeBuilder({ page }).analyze();
   // Sin exclusiones: B13 dejaba fuera role-img-alt a la espera de este
@@ -254,8 +258,8 @@ test('A-P3: los × de BackupPanel y StatusPanel tienen nombre accesible', async 
   await expect(cerrarBackup).toHaveText('×');
   await cerrarBackup.click();
   await expect(page.locator('.modal-box', { hasText: 'Último backup' })).toHaveCount(0);
-  // Al cerrar el panel se vuelve al menú de Ajustes (cerrar() resetea la sección).
-  await expect(page.locator('.modal-box button[data-menu="datos"]')).toBeVisible();
+  // Al cerrar el panel se vuelve a la sección Datos y seguridad.
+  await expect(page.locator('.modal-box [data-seccion="datos"]')).toBeVisible();
   await abrirAjustes(page, 'acerca');
   await page.locator('.modal-box button', { hasText: 'Abrir' }).click();
   // "Actividad en GitHub" solo existe en el StatusPanel.
@@ -266,8 +270,8 @@ test('A-P3: los × de BackupPanel y StatusPanel tienen nombre accesible', async 
   await expect(cerrarStatus).toHaveText('×');
   await cerrarStatus.click();
   await expect(page.locator('.modal-box', { hasText: 'Actividad en GitHub' })).toHaveCount(0);
-  // Al cerrar el panel se vuelve al menú de Ajustes (cerrar() resetea la sección).
-  await expect(page.locator('.modal-box button[data-menu="acerca"]')).toBeVisible();
+  // Al cerrar el panel se vuelve a la sección Acerca de Tienda Pro.
+  await expect(page.locator('.modal-box [data-seccion="acerca"]')).toBeVisible();
 });
 
 test('A-P6: el banner de actualización se opera con Tab + Enter', async ({ page }) => {

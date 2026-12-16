@@ -1,6 +1,6 @@
 /**
  * E2E del lote r3 (B3 — Robustez errores B) en Chromium real contra el
- * preview local (`npm run build` + `npx vite preview --port 4195`).
+ * preview local (`npm run build` + `npx vite preview --port 4173`).
  *
  * H-E2: con IndexedDB degradada (el `getAll` de `ventas` roto, inyectado
  * con `addInitScript` como llegaría una BD corrupta) la app muestra el
@@ -23,7 +23,7 @@ import type { Page, ConsoleMessage } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { readFileSync } from 'node:fs';
 
-const BASE_URL = process.env.BASE_URL || 'http://localhost:4195/Tienda-ultima/';
+const BASE_URL = process.env.BASE_URL || 'http://localhost:4173/Tienda-ultima/';
 // web-vitals v6 no expone ./dist/* en su `exports`, pero el iife existe en
 // el disco: se lee por ruta absoluta desde este spec (tests/e2e/).
 const WEB_VITALS_IIFE = readFileSync(

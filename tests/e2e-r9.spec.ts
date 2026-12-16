@@ -1,7 +1,7 @@
 /**
  * E2E del lote r9 (B9 — Rendimiento) en Chromium real contra el preview
- * local (`npm run build` + `npx vite preview --port 4197 --strictPort` +
- * `BASE_URL=http://localhost:4197/Tienda-ultima/ npx playwright test tests/e2e-r9.spec.ts`).
+ * local (`npm run build` + `npx vite preview --port 4173 --strictPort` +
+ * `BASE_URL=http://localhost:4173/Tienda-ultima/ npx playwright test tests/e2e-r9.spec.ts`).
  *
  * REN-E1/REN-E2: los gráficos del Dashboard cargan (chart-vendor llega
  * perezoso al montar el Dashboard, no en el arranque) y la exportación
@@ -18,7 +18,7 @@
 import { test, expect } from '@playwright/test';
 import type { Page, ConsoleMessage, Request } from '@playwright/test';
 
-const BASE_URL = process.env.BASE_URL || 'http://localhost:4197/Tienda-ultima/';
+const BASE_URL = process.env.BASE_URL || 'http://localhost:4173/Tienda-ultima/';
 const esperar = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function vigilarErrores(page: Page) {
@@ -222,7 +222,9 @@ test('REN-E2: exportar el PDF del cuadre funciona y canvg no se descarga', async
   await sembrarYRecargar(page);
   await irMas(page, 'Resúmenes');
   // Sin botón «Actualizar cuadre» (FIX-C): el cuadre se regenera solo.
-  await esperar(1500);
+  // El botón PDF vive dentro del cuadre por producto expandible.
+  await page.getByRole('button', { name: 'Ver cuadre por producto' }).click();
+  await esperar(500);
   const botonPdf = page.getByRole('button', { name: 'Exportar PDF' });
   await expect(botonPdf).toBeVisible({ timeout: 15000 });
   const descarga = page.waitForEvent('download', { timeout: 30000 });

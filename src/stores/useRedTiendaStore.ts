@@ -30,6 +30,11 @@ import { db, seguimiento } from '../db';
 import { P } from '../utils/persistencia';
 import { online } from '../services/conectividad';
 import { contarVentasEnCola } from '../sync/nube';
+// Oleada 3: estático — recarga ya estaba en el grafo inicial (varios
+// stores y vistas lo importan estático); el import() dinámico de
+// alDelta era inefectivo. recarga resuelve cada store con import()
+// dentro de sus funciones, así que no hay ciclo en tiempo de carga.
+import { recargarTodoStores } from './recarga';
 import { canalEncuentroWifi, canalSenalWifi } from '../sync/nube';
 import {
   anunciarSala,
@@ -317,7 +322,6 @@ export const useRedTiendaStore = defineStore('redTienda', () => {
       alDelta: async () => {
         // Lo que llegó por local ya está aplicado: recargar las vistas.
         try {
-          const { recargarTodoStores } = await import('./recarga');
           await recargarTodoStores();
         } catch {
           // Best-effort: el dato ya está en la base.

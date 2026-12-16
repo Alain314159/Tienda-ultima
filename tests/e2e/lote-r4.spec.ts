@@ -1,6 +1,6 @@
 /**
  * E2E del lote r4 (B4 — Robustez resto) en Chromium real contra el
- * preview local (`npm run build` + `npx vite preview --port 4196`).
+ * preview local (`npm run build` + `npx vite preview --port 4173`).
  *
  * - H-P3/H-P4: los avisos de SW fallido, BD bloqueada y versión nueva
  *   aparecen al disparar sus eventos; el escaneo axe va acotado a los
@@ -23,7 +23,7 @@ import { test, expect } from '@playwright/test';
 import type { Page, ConsoleMessage } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
-const BASE_URL = process.env.BASE_URL || 'http://localhost:4196/Tienda-ultima/';
+const BASE_URL = process.env.BASE_URL || 'http://localhost:4173/Tienda-ultima/';
 
 declare global {
   interface Window {

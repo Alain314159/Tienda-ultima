@@ -22,6 +22,10 @@ import type { Cambio, Descarte, FilaRemota, RegistroSync } from './tipos';
 import type { SenalWifi } from './webrtc';
 import type { Venta } from '../types';
 import { Log } from '../services/logger';
+// Oleada 3: estático — backupFolder ya estaba en el grafo inicial
+// (App.vue/autosave/useBackupStore lo importan estático), así que el
+// import() dinámico era inefectivo (warning INEFFECTIVE_DYNAMIC_IMPORT).
+import { BackupFolder } from '../services/backupFolder';
 import { reintentarConBackoff, esErrorTransitorio, esSesionInvalida, mensajeDe } from './reintentos';
 import type { OpcionesReintento } from './reintentos';
 // C-M3 (lote r16): los reintentos viven en reintentos.ts; se
@@ -1128,11 +1132,9 @@ export async function borrarDatosLocales(ctx: ContextoSync): Promise<void> {
  * Borra la carpeta de respaldos (Documents/backups/) del teléfono (P1-B).
  * Devuelve cuántos respaldos borró. Solo se llama cuando el usuario lo
  * pide explícitamente al cerrar sesión (con PIN, opción aparte); por
- * defecto no se borra ningún archivo. Import dinámico: la nube no arrastra
- * Filesystem en todos los tests que importan este módulo.
+ * defecto no se borra ningún archivo.
  */
 export async function borrarCarpetaRespaldos(): Promise<number> {
-  const { BackupFolder } = await import('../services/backupFolder');
   return BackupFolder.borrarTodo();
 }
 

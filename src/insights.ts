@@ -4,7 +4,17 @@
 
 import type { Ajuste, Compra, Config, Cierre, Gasto, Lote, MovCaja, Producto, Recomendacion, Venta } from './types';
 import { itemsVenta } from './types';
-import { fechaMs } from './utils/fecha';
+import {
+  fechaMs,
+  momentoActual,
+  desplazarDias,
+  inicioDiaDe,
+  inicioMesRelativo,
+  finMesRelativo,
+  claveDiaLocal,
+  diaSemanaLocal,
+  diasEnMesDe,
+} from './utils/fecha';
 import { EPSILON_STOCK, stockAgotado, stockBajo } from './utils/numero';
 import { contextoDelMomento } from './insightsContexto';
 
@@ -43,29 +53,24 @@ export function generarRecomendaciones(state: InsightsState): Recomendacion[] {
     stockDe,
   } = state;
 
-  const ahora = new Date();
-  const hace30d = new Date(ahora.getTime() - 30 * 86400000);
-  const hace90d = new Date(ahora.getTime() - 90 * 86400000);
-  const umbralSinMov = new Date(ahora.getTime() - Number(cfg.umbralSinMovimientoDias || 60) * 86400000);
-
-  const mesActual = { i: new Date(ahora.getFullYear(), ahora.getMonth(), 1), f: ahora };
-  const mesAnterior = {
-    i: new Date(ahora.getFullYear(), ahora.getMonth() - 1, 1),
-    f: new Date(ahora.getFullYear(), ahora.getMonth(), 0, 23, 59, 59),
-  };
+  // Límites de calendario desde utils/fecha (oleada 3): ningún
+  // `new Date()` crudo en insights; los filtros comparan timestamps.
+  const ahora = momentoActual();
+  const ahoraMs = ahora.getTime();
+  const hace30dMs = ahoraMs - 30 * 86400000;
+  const hace90dMs = ahoraMs - 90 * 86400000;
+  const umbralSinMovMs = ahoraMs - Number(cfg.umbralSinMovimientoDias || 60) * 86400000;
+  const mesActualIMs = inicioMesRelativo(ahora, 0).getTime();
+  const mesAnteriorIMs = inicioMesRelativo(ahora, -1).getTime();
+  // Sin milisegundos: el límite histórico del mes anterior es 23:59:59.000.
+  const mesAnteriorFMs = finMesRelativo(ahora, -1, false).getTime();
 
   // Índices pre-parseados (4.2/4.3): antes cada filtro hacía
-  // `new Date(v.fecha)` por registro — una venta se parseaba ~15 veces
+  // un parse de fecha por registro — una venta se parseaba ~15 veces
   // por ejecución — y `productos.find()` corría dentro de bucles.
   // Ahora cada fecha se parsea UNA vez y los productos van por Map.
   // También van pre-parseados ajustes, gastos y la fecha de anulación
   // (P2-B): los últimos `fechaMs()` dentro de filtros eran esos tres.
-  const hace30dMs = hace30d.getTime();
-  const hace90dMs = hace90d.getTime();
-  const umbralSinMovMs = umbralSinMov.getTime();
-  const mesActualIMs = mesActual.i.getTime();
-  const mesAnteriorIMs = mesAnterior.i.getTime();
-  const mesAnteriorFMs = mesAnterior.f.getTime();
   const ventasConTs = ventas.map((v) => ({
     v,
     ts: fechaMs(v.fecha),
@@ -98,7 +103,7 @@ export function generarRecomendaciones(state: InsightsState): Recomendacion[] {
   let ventasHoy = 0;
   let totalHoy = 0;
   for (const { v, ts } of ventasActivas) {
-    const key = new Date(ts).toDateString();
+    const key = claveDiaLocal(ts);
     diasConVenta.add(key);
     if (key === hoyKey) {
       ventasHoy++;
@@ -112,17 +117,13 @@ export function generarRecomendaciones(state: InsightsState): Recomendacion[] {
   const totalMesAnt = ventasMesAnt.reduce((s, v) => s + (v.total || 0), 0);
 
   // INSIGHTS_SEMANAL_V1 - Calculos semanales
-  const semanaActual = { i: new Date(ahora), f: new Date(ahora) };
-  semanaActual.i.setDate(ahora.getDate() - 6);
-  semanaActual.i.setHours(0, 0, 0, 0);
-  const semanaAnterior = { i: new Date(semanaActual.i), f: new Date(semanaActual.i) };
-  semanaAnterior.f.setMilliseconds(-1);
-  semanaAnterior.i.setDate(semanaAnterior.f.getDate() - 6);
-  semanaAnterior.i.setHours(0, 0, 0, 0);
+  const semanaActualIMs = inicioDiaDe(desplazarDias(ahora, -6)).getTime();
+  const semanaAnteriorFMs = semanaActualIMs - 1;
+  const semanaAnteriorIMs = inicioDiaDe(desplazarDias(ahora, -13)).getTime();
 
-  const ventasSemana = ventasActivas.filter((x) => x.ts >= semanaActual.i.getTime()).map((x) => x.v);
+  const ventasSemana = ventasActivas.filter((x) => x.ts >= semanaActualIMs).map((x) => x.v);
   const ventasSemanaAnt = ventasActivas
-    .filter((x) => x.ts >= semanaAnterior.i.getTime() && x.ts <= semanaAnterior.f.getTime())
+    .filter((x) => x.ts >= semanaAnteriorIMs && x.ts <= semanaAnteriorFMs)
     .map((x) => x.v);
   const totalSemana = ventasSemana.reduce((s, v) => s + (v.total || 0), 0);
   const totalSemanaAnt = ventasSemanaAnt.reduce((s, v) => s + (v.total || 0), 0);
@@ -356,9 +357,7 @@ export function generarRecomendaciones(state: InsightsState): Recomendacion[] {
 
   const ultimos7: boolean[] = [];
   for (let i = 0; i < 7; i++) {
-    const d = new Date(ahora);
-    d.setDate(ahora.getDate() - i);
-    ultimos7.push(diasConVenta.has(d.toDateString()));
+    ultimos7.push(diasConVenta.has(claveDiaLocal(desplazarDias(ahora, -i).getTime())));
   }
   let racha = 0;
   for (let i = 0; i < 7; i++) {
@@ -440,7 +439,7 @@ export function generarRecomendaciones(state: InsightsState): Recomendacion[] {
     // y el guard "< 7" dejaba la regla MUERTA (solo disparaba en el
     // instante exacto de la medianoche). Con fracción, "al ritmo actual"
     // proyecta de verdad el tramo restante de la ventana.
-    const diasPasados = Math.max(1, (ahora.getTime() - semanaActual.i.getTime()) / 86400000);
+    const diasPasados = Math.max(1, (ahoraMs - semanaActualIMs) / 86400000);
     if (diasPasados >= 3) {
       const promedio = totalSemana / diasPasados;
       const proyeccionSemana = promedio * 7;
@@ -497,7 +496,7 @@ export function generarRecomendaciones(state: InsightsState): Recomendacion[] {
   const porDia = [0, 0, 0, 0, 0, 0, 0];
   const ventas90 = ventasActivas.filter((x) => x.ts >= hace90dMs);
   ventas90.forEach(({ v, ts }) => {
-    porDia[new Date(ts).getDay()] += Number(v.total || 0);
+    porDia[diaSemanaLocal(ts)] += Number(v.total || 0);
   });
   const nombresDias = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
   const mejorDia = porDia.indexOf(Math.max(...porDia));
@@ -515,7 +514,7 @@ export function generarRecomendaciones(state: InsightsState): Recomendacion[] {
 
   if (totalMes > 0) {
     const diaDelMes = ahora.getDate();
-    const diasEnMes = new Date(ahora.getFullYear(), ahora.getMonth() + 1, 0).getDate();
+    const diasEnMes = diasEnMesDe(ahora);
     if (diaDelMes >= 5) {
       const proyeccion = (totalMes / diaDelMes) * diasEnMes;
       push({
@@ -532,7 +531,7 @@ export function generarRecomendaciones(state: InsightsState): Recomendacion[] {
 
   // Productos sin movimiento: lotes indexados por producto y ventas
   // recientes como conjunto de ids (antes: filter+reduce de lotes y
-  // ventas.some() por producto, con new Date() por registro).
+  // ventas.some() por producto, con un parse por registro).
   const vendidosDesdeUmbral = new Set<string>();
   for (const { v, ts } of ventasActivas) {
     if (ts < umbralSinMovMs) continue;

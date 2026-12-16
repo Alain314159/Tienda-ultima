@@ -2,7 +2,7 @@
 
 > **Lector:** quien mantiene la app o su asistente de IA ·
 > **Tipo:** explicación · **Versión de la app:** la vigente en `package.json` ·
-> **Última revisión:** 2026-12-15 (oleada 2 Ventas/UX/a11y HECHA y oleada 1 P1 datos/sync/seguridad HECHA, ver secciones siguientes; antes: arreglos de contabilidad y resúmenes de la prueba en dos pestañas: falsos positivos de «Ventas en conflicto», fechas desplazadas un día, Libro Diario que no seguía el período, dos definiciones de ganancia en Inicio, recuento con anuladas y truncado de la línea de lote; comparación de dos períodos lado a lado anotada como pendiente) · **Estado:** vigente (roadmap de facto)
+> **Última revisión:** 2026-12-15 (oleadas 1, 2 y 3 HECHAS — datos/sync/seguridad, Ventas/UX/a11y y Tests/CI/docs/release v7.1.0 —, ver secciones siguientes; antes: arreglos de contabilidad y resúmenes de la prueba en dos pestañas: falsos positivos de «Ventas en conflicto», fechas desplazadas un día, Libro Diario que no seguía el período, dos definiciones de ganancia en Inicio, recuento con anuladas y truncado de la línea de lote; comparación de dos períodos lado a lado anotada como pendiente) · **Estado:** vigente (roadmap de facto)
 
 Análisis del código en el commit `763d65e` (2026-11-27), revisando arquitectura,
 rendimiento, UX, seguridad y tests contra el código real. No es una lista de
@@ -45,15 +45,17 @@ después lo que ahorra toques cada día, y al final lo interno.
 > efecto al eliminar el plugin.
 >
 > **Pendiente (no hecho en P0-5 ni en P1-D):** quitar `'unsafe-inline'` de
-> `style-src` en el CSP de `index.html`. Conteo exacto medido en P1-D:
-> **283 ocurrencias de `style="..."` en línea en 21 archivos de `src/`**
-> (271 estáticas + 12 `:style=` dinámicas: `App.vue`, `AjustesModal.vue`,
-> `StatusPanel.vue`, `BackupPanel.vue`, `BottomNav.vue`, `GlobalSearch.vue`,
-> `ModalConfirm.vue`, `ModalPrompt.vue`, `PanelTurno.vue`, `SheetMas.vue`,
-> `SkeletonLoader.vue`, `SyncWifi.vue`, `AppIcon.vue`, `charts/ChartProductos.vue`
-> y casi todas las vistas). Quitarlo rompería todos esos estilos y exigiría
-> moverlos a clases CSS: queda pendiente por esfuerzo, no por olvido.
-> `https://api.capgo.app` sí se quitó de `connect-src` en P0-5.
+> `style-src-attr` en el CSP de `index.html`. Conteo re-medido en la
+> oleada 3 (2026-12-15; la auditoría decía 539 en 26 archivos):
+> **557 ocurrencias de `style="..."` en 30 archivos de `src/`**
+> (546 estáticas en 27 archivos + 11 `:style=` dinámicas; método:
+> regex `style="` sobre todo `src/`, las dinámicas son las que llevan
+> `:` delante). En P1-D eran 283 en 21: creció con la app. Quitarlo
+> rompería todos esos estilos y exigiría moverlos a clases CSS:
+> queda pendiente por esfuerzo, no por olvido. Impacto bajo: es
+> atributo de estilo, no script (`script-src 'self'` sin
+> `unsafe-inline`/`eval`). `https://api.capgo.app` sí se quitó de
+> `connect-src` en P0-5.
 >
 > **Nota 2026-12-07:** ya hay reemplazo OTA en implementación (OTA
 > autoalojada con Cloudflare Pages, ADR-0010): el plugin es
@@ -174,6 +176,63 @@ en accesibilidad, navegación y socios):
       espera, I11 fotos, I12 variantes, I13 fidelidad, I14
       vencimiento de lotes, I18 pagos divididos y N10-N15. Siguen en
       la tabla de disposición como pendientes de decisión de Alain.
+
+## Oleada 3 — Tests/CI/docs/release (2026-12-15): HECHO
+
+Auditoría del 2026-12-15 (tests/CI, rendimiento y seguridad); los
+puntos 12-14 quedaron hechos y la versión sube a **7.1.0**
+(versionCode 70100, piso nativo OTA 7.0.0 sin cambios; minor porque
+las oleadas 1-2 añaden funciones visibles, no solo arreglos):
+
+1. **Punto 12 — Playwright en CI y trinquete.** Las 12 specs
+   `.spec.ts`/`.e2e.ts` (63 tests, axe en navegador real) corren
+   gateadas en el job `playwright-specs` de `e2e.yml` (preview +
+   Chromium, sin `continue-on-error`; el deploy exige el workflow
+   entero). Specs caducas arregladas sin aflojar aserciones: puertos
+   por defecto unificados a 4173 y la CSP sin
+   `upgrade-insecure-requests` (quitado a propósito el 2026-12-07)
+   afirmada como ausente en `seguridad-b8`. Trinquete de cobertura
+   según lo medido en CI (líneas 84,8 / funciones 80,53 / statements
+   82,46 / branches 74,91): branches 64 → 72 y functions 75 → 78.
+   `npm audit` de Quality revisado: 9 vulnerabilidades, todas de
+   tooling transitivo; cross-spawn 7.0.6 → 7.1.2 (critical) y
+   minimatch/glob/tar actualizados dentro de rango; el resto
+   (glob/minimatch de workbox-build y js-beautify, tar 7.5.24 de
+   @capacitor/cli) documentado en `DEPENDENCIAS.md` sin arreglo
+   compatible (el `--force` bajaría vite-plugin-pwa a 1.1.0).
+2. **Punto 13 — precache con presupuesto, versiones exactas y
+   residuos.** Precache medido: 1.926,10 KiB (130 URLs únicas) →
+   **1.738,44 KiB (127)** tras sacar del precache las capturas del
+   manifiesto (~180 KiB) y el worker de MSW, y quitar el
+   `includeAssets` que duplicaba iconos/capturas en el manifiesto.
+   Presupuesto **1.775 KiB** medido en CI tras el build
+   (`scripts/medir-precache.mjs`, gate en `quality.yml`, aviso al
+   99 %). Las 9 dependencias runtime con `^` quedan en versión
+   exacta (D-M2; Capacitor sigue `^8.x`). Dynamic imports
+   inefectivos de `backupFolder` (en `nube.ts`) y `recarga` (en
+   `useRedTiendaStore.ts`) a estáticos — ya estaban en el grafo
+   inicial — y gráficos/insights sin `new Date()` crudo: límites de
+   calendario en `utils/fecha.ts` y filtros por timestamp
+   (`tests/oleada3-fechas.test.js`). Build sin warnings de dynamic
+   import.
+3. **Punto 14 — documentación y release.** Manual al día (clientes
+   que sincronizan, Ventas en conflicto visible solo si hay alguna,
+   Resúmenes con sus 4 tarjetas y sin «Actualizar cuadre»),
+   `PRUEBAS.md` reescrita (OTA Cloudflare piso 7.0.0, suites
+   Playwright/stress/Matrix, checklist A13 solo si las cuentas se
+   reactivan y checklist exacta de teléfono real: OTA recibida,
+   login Google PKCE+state, dos teléfonos nube/WiFi/QR, Realtime +
+   5 casos de aislamiento 0004, cambio de teléfono E2E, scroll
+   pegado, notificaciones nativas/push), `SEGURIDAD.md` (cuentas
+   dormidas, sala WiFi nueva, sign-up desactivado), ADR-0010 (la
+   OTA ya publica) y conteo CSP re-medido (557 `style="` en 30
+   archivos; ver nota de P0-5). Release **v7.1.0** con APK firmado
+   por el job existente (tag `v7.1.0`).
+
+Pendiente honesto de esta oleada: la checklist de teléfono real
+entera (OTA recibida, PKCE+state, dos teléfonos, Realtime,
+notificaciones) sigue sin hacerse desde la VM; queda exacta en
+`PRUEBAS.md`.
 
 ## Estado de implementación
 
@@ -1045,7 +1104,7 @@ oleada P2-C, autosave y backupAuto cifrados en reposo (1.11)`):** el
 - **Qué:** `recarga.ts` y `@capacitor/app` se importan dinámicamente y también
   estáticamente, así que esos imports no separan nada y solo añaden complejidad.
 - **Esfuerzo:** pequeño. **Impacto:** bajo.
-- **HECHO (oleada P2-A, 2026-12-04, commit «feat(pwa): oleada P2-A, bundle PWA y vendors bajo demanda»):** precache **2335,59 KiB (56 entradas) → 988,79 KiB (50 entradas)** (−57,7 %); 9 vendors bajo demanda fuera del precache con caché de runtime `vendor-bajo-demanda` (PDF, html2canvas, gráficos, canvg, Supabase, jsQR, QR, MiniSearch); el helper `__vite__preload` ya no arrastra jsPDF en el entry (se quitó la regla jspdf de `manualChunks`, ver la entrada P2-A arriba); `@capacitor/app` unificado a estático (warning `INEFFECTIVE_DYNAMIC_IMPORT` eliminado); html2canvas identificado como transitiva de `jspdf@4.2.1` para `doc.html()`, que la app no usa; chunk `useVentasStore` 112,90 KB → 26,46 KB (Zod perezoso en `guardarProducto`). **Pendiente de este punto:** el dynamic import inefectivo de `backupFolder.ts` (`nube.ts` dinámico frente a estático en `App.vue`/`BackupPanel`/`autosave`/`errorClaro`) y el de `recarga.ts` en `useCapitalStore.ts:318,346` siguen dando el warning en el build; son otra oleada.
+- **HECHO (oleada P2-A, 2026-12-04, commit «feat(pwa): oleada P2-A, bundle PWA y vendors bajo demanda»):** precache **2335,59 KiB (56 entradas) → 988,79 KiB (50 entradas)** (−57,7 %); 9 vendors bajo demanda fuera del precache con caché de runtime `vendor-bajo-demanda` (PDF, html2canvas, gráficos, canvg, Supabase, jsQR, QR, MiniSearch); el helper `__vite__preload` ya no arrastra jsPDF en el entry (se quitó la regla jspdf de `manualChunks`, ver la entrada P2-A arriba); `@capacitor/app` unificado a estático (warning `INEFFECTIVE_DYNAMIC_IMPORT` eliminado); html2canvas identificado como transitiva de `jspdf@4.2.1` para `doc.html()`, que la app no usa; chunk `useVentasStore` 112,90 KB → 26,46 KB (Zod perezoso en `guardarProducto`). **Cerrado en la oleada 3 (2026-12-15):** los dynamic imports inefectivos de `backupFolder.ts` (en `nube.ts`) y `recarga.ts` (en `useRedTiendaStore.ts`) pasaron a estáticos; el precache, que había vuelto a crecer a 1.926,10 KiB sin medir, quedó en 1.738,44 KiB con presupuesto de 1.775 KiB medido en CI (ver sección «Oleada 3»).
 
 ---
 

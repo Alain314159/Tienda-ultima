@@ -2,7 +2,7 @@
 
 > **Lector:** quien mantiene la app o su asistente de IA ·
 > **Tipo:** referencia · **Versión de la app:** la vigente en
-> `package.json` (7.0.2) · **Última revisión:** 2026-12-15
+> `package.json` (7.1.0) · **Última revisión:** 2026-12-15
 
 Todos los cambios notables de este proyecto se documentan en este archivo.
 
@@ -12,7 +12,18 @@ La versión más reciente va primero. Fechas en ISO 8601 (`AAAA-MM-DD`).
 
 ## [Unreleased]
 
+## [7.1.0] - 2026-12-15
+
+Versión menor (no parche): las oleadas 1-3 añaden funciones visibles
+(clientes que sincronizan, pantalla de ventas en conflicto, comparar
+dos períodos, abonar desde la ficha del cliente) además de arreglos;
+por semver eso es minor. El piso nativo OTA se queda en 7.0.0: un APK
+7.0.0 sigue recibiendo este bundle por OTA, y el APK 7.1.0
+(versionCode 70100) es para instalaciones nuevas.
+
 ### Added
+
+- **Oleada 3 (Tests/CI/docs/release, 2026-12-15):** las 12 specs de Playwright (63 tests, axe en navegador real) corren gateadas en CI (job `playwright-specs` de `e2e.yml`, sin `continue-on-error`); el trinquete de cobertura sube en branches/functions según lo medido; el precache PWA se mide en CI con presupuesto (1.926,10 → 1.738,44 KiB tras sacar las capturas del manifiesto y el worker de MSW, presupuesto 1.775 KiB en `scripts/medir-precache.mjs`); las 9 dependencias runtime con `^` quedan en versión exacta (D-M2, Capacitor sigue en `^8.x`); `npm audit` de CI revisado: cross-spawn 7.0.6 → 7.1.2, minimatch/glob/tar actualizados dentro de rango, y el resto (glob/minimatch de workbox-build y js-beautify, tar 7.5.24 de @capacitor/cli) documentado en `docs/DEPENDENCIAS.md` por ser solo tooling sin arreglo compatible; dynamic imports inefectivos de `backupFolder`/`recarga` a estáticos y gráficos/insights sin `new Date()` crudo (helpers en `utils/fecha.ts`); documentación al día (Manual, Pruebas con checklist exacta de teléfono real, Seguridad, ADR-0010, Mejoras pendientes). Release v7.1.0 con APK firmado.
 
 - **Oleada 2 (Ventas/UX/a11y, 2026-12-15):** el botón atrás de Android cierra los diálogos locales (formulario de producto, hoja Editar/Archivar, modal de abono, escáner) pidiendo confirmación si hay algo tecleado, y desde la ficha de un cliente vuelve a la lista. Caja pone lo diario primero (merma/gastos/arqueo sobre socios) con el formulario de socio colapsado si ya hay socios. Resúmenes gana **Comparar dos períodos** lado a lado (ventas, costo, ganancia y gastos con diferencia) y el Libro Diario arranca siguiendo al cuadre y queda independiente al tocar sus fechas, con el texto coherente en la tarjeta, el Manual y los tests. Se puede abonar/saldar desde la ficha del cliente sin salir; al crear un producto se ofrece registrar su compra (y volver a la venta si se venía de Ventas, con el carrito intacto; el producto sigue naciendo sin stock). Acciones de fiados a 14 px, etiquetas TalkBack con nombre e interruptor 52×32. E8 cerrado como «compras solo en efectivo» en docs y UI; I15 mayorista y el resto de funciones sin decisión quedan documentados pendientes de Alain, sin inventar mecánica. Tests en `tests/oleada2-ventas-ux.test.js` (17 tests).
 
