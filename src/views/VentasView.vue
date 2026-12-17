@@ -374,7 +374,7 @@
           <span class="hist-titulo">Período actual</span>
           <span class="hist-count">{{ ventasPorPeriodo.actual.length }}</span>
         </div>
-        <div
+        <HistorialVentaItem
           v-for="v in histVentasMostrados"
           :key="v.id"
           v-memo="[
@@ -382,78 +382,29 @@
             v.anulada,
             v.total,
             v.ganancia,
-            // sin esto v-memo congela la expansión: ventaExpandida cambia
-            // pero el item no se re-renderiza y el detalle es inalcanzable
             ventaExpandida === v.id,
             itemsVenta(v).filter((i) => i.anulado).length,
             v.motivoAnulacion,
           ]"
-          class="item"
-          :class="{ anulada: v.anulada }"
-          :id="'ref-' + v.id"
-        >
-          <div
-            class="info u-6bdccd96"
-            role="button"
-            tabindex="0"
-            :aria-expanded="ventaExpandida === v.id"
-            :aria-label="'Ver detalle de la venta del ' + fmtFH(v.fecha)"
-            @click="toggleExpandirVenta(v.id)"
-            @keydown="teclaActiva($event, () => toggleExpandirVenta(v.id))"
-          >
-            <div class="nm">
-              {{
-                itemsVenta(v).length > 1
-                  ? itemsVenta(v)[0].nombre + ' +' + (itemsVenta(v).length - 1) + ' más'
-                  : itemsVenta(v)
-                      .map((x) => x.nombre + ' ×' + fmtCant(x.cantidad))
-                      .join(', ')
-              }}
-            </div>
-            <div class="det">
-              {{ fmtFH(v.fecha) }} · <b class="u-39c5da7c">{{ fmt(v.total) }}</b> ·
-              <span class="pos">+{{ fmt(v.ganancia) }}</span>
-              <span v-if="metodoPagoDeVenta(v) !== 'efectivo'"> · {{ etiquetaMetodoPago(v.metodoPago) }}</span>
-              <span v-if="v.anulada && v.motivoAnulacion"> · Motivo: {{ v.motivoAnulacion }}</span>
-            </div>
-            <div v-if="ventaExpandida === v.id" class="venta-items-expand u-c8c2eb98">
-              <div
-                v-for="(it, idx) in itemsVenta(v)"
-                :key="(it as unknown as Record<string, unknown>).id as PropertyKey"
-                class="u-061309f4"
-              >
-                <span
-                  >{{ it.nombre }} × {{ fmtCant(it.cantidad)
-                  }}<span v-if="it.anulado && it.motivoAnulacion"> · Motivo: {{ it.motivoAnulacion }}</span></span
-                >
-                <div class="u-d93d58fa">
-                  <span>{{ fmt(it.precio * it.cantidad) }}</span>
-                  <button
-                    v-if="ventaEditable(v) && !v.anulada && !it.anulado"
-                    class="link-btn u-e7e92c4c"
-                    @click.stop="anularProductoEnVenta(v.id, idx)"
-                    :aria-label="'Quitar ' + it.nombre + ' de esta venta'"
-                  >
-                    Quitar
-                  </button>
-                  <span v-if="it.anulado" class="badge arch u-de0c8012">ANULADO</span>
-                </div>
-              </div>
-            </div>
-          </div>
-          <!-- W5 (2026-12-09, §9): UN solo botón «Anular» por venta, aquí
-               en la fila (la venta completa). Anular UN producto del
-               detalle se llama «Quitar», para no duplicar el botón. -->
-          <div class="u-3c03a7ed">
-            <button v-if="ventaEditable(v) && !v.anulada" class="link-btn" @click="anularVenta(v.id)">Anular</button>
-            <span v-else class="badge arch">ANULADA</span>
-          </div>
-        </div>
+          :venta="v"
+          :expandida="ventaExpandida === v.id"
+          :editable="ventaEditable(v)"
+          mostrar-anular
+          @toggle="toggleExpandirVenta(v.id)"
+          @anular="anularVenta(v.id)"
+          @quitar="anularProductoEnVenta(v.id, $event)"
+        />
         <div v-if="histVentasHayMas" class="hist-mas">
           <button class="link-btn" @click="histMostrarMas()">
             {{ hist.etiquetaMostrarMas(histVentasRestantes) }}
           </button>
         </div>
+      </div>
+
+      <div v-if="ventasStore.hayMasVentasVentana" class="hist-mas">
+        <button class="link-btn" @click="ventasStore.cargarMasVentasVentana()">
+          Mostrar ventas anteriores ({{ ventasStore.ventasVentana.length }} de {{ ventasStore.totalVentasBD }})
+        </button>
       </div>
 
       <div v-for="g in ventasPorPeriodo.cerrados" :key="g.cierre.id" class="hist-grupo hist-cerrado">
@@ -485,63 +436,15 @@
           </span>
         </div>
         <div v-if="histAbierto(g.cierre.id)">
-          <div
+          <HistorialVentaItem
             v-for="v in histItemsMostradosGrupo(g.items, g.cierre.id)"
             :key="v.id"
-            class="item"
-            :class="{ anulada: v.anulada }"
-            :id="'ref-' + v.id"
-          >
-            <div
-              class="info u-6bdccd96"
-              role="button"
-              tabindex="0"
-              :aria-expanded="ventaExpandida === v.id"
-              :aria-label="'Ver detalle de la venta del ' + fmtFH(v.fecha)"
-              @click="toggleExpandirVenta(v.id)"
-              @keydown="teclaActiva($event, () => toggleExpandirVenta(v.id))"
-            >
-              <div class="nm">
-                {{
-                  itemsVenta(v).length > 1
-                    ? itemsVenta(v)[0].nombre + ' +' + (itemsVenta(v).length - 1) + ' más'
-                    : itemsVenta(v)
-                        .map((x) => x.nombre + ' ×' + fmtCant(x.cantidad))
-                        .join(', ')
-                }}
-              </div>
-              <div class="det">
-                {{ fmtFH(v.fecha) }} · <b class="u-39c5da7c">{{ fmt(v.total) }}</b> ·
-                <span class="pos">+{{ fmt(v.ganancia) }}</span>
-                <span v-if="metodoPagoDeVenta(v) !== 'efectivo'"> · {{ etiquetaMetodoPago(v.metodoPago) }}</span>
-                <span v-if="v.anulada && v.motivoAnulacion"> · Motivo: {{ v.motivoAnulacion }}</span>
-              </div>
-              <div v-if="ventaExpandida === v.id" class="venta-items-expand u-c8c2eb98">
-                <div
-                  v-for="(it, idx) in itemsVenta(v)"
-                  :key="(it as unknown as Record<string, unknown>).id as PropertyKey"
-                  class="u-061309f4"
-                >
-                  <span
-                    >{{ it.nombre }} × {{ fmtCant(it.cantidad)
-                    }}<span v-if="it.anulado && it.motivoAnulacion"> · Motivo: {{ it.motivoAnulacion }}</span></span
-                  >
-                  <div class="u-d93d58fa">
-                    <span>{{ fmt(it.precio * it.cantidad) }}</span>
-                    <button
-                      v-if="ventaEditable(v) && !v.anulada && !it.anulado"
-                      class="link-btn u-e7e92c4c"
-                      @click.stop="anularProductoEnVenta(v.id, idx)"
-                      :aria-label="'Quitar ' + it.nombre + ' de esta venta'"
-                    >
-                      Quitar
-                    </button>
-                    <span v-if="it.anulado" class="badge arch u-de0c8012">ANULADO</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
+            :venta="v"
+            :expandida="ventaExpandida === v.id"
+            :editable="ventaEditable(v)"
+            @toggle="toggleExpandirVenta(v.id)"
+            @quitar="anularProductoEnVenta(v.id, $event)"
+          />
           <div v-if="histHayMasGrupo(g.items, g.cierre.id)" class="hist-mas">
             <button class="link-btn" @click="histMostrarMasGrupo(g.cierre.id)">
               {{ hist.etiquetaMostrarMas(histRestantesGrupo(g.items, g.cierre.id)) }}
@@ -756,7 +659,7 @@ import { useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';
 import { n, m } from '../utils/numero';
 import { fmt, fmtCant, fmtFH } from '../utils/formato';
-import { metodoPagoDeVenta, itemsVenta, METODOS_PAGO_VENTA_UI, etiquetaMetodoPago } from '../types';
+import { itemsVenta, METODOS_PAGO_VENTA_UI, etiquetaMetodoPago } from '../types';
 import { useVentasStore } from '../stores/useVentasStore';
 import { useProductosStore } from '../stores/useProductosStore';
 import { useConfigStore } from '../stores/useConfigStore';
@@ -768,6 +671,7 @@ import { useCobro } from '../composables/useCobro';
 import { errorCargaInicio } from '../stores/cargaInicio';
 import { useClientesStore, normalizarNombreCliente } from '../stores/useClientesStore';
 import PanelTurno from '../components/PanelTurno.vue';
+import HistorialVentaItem from '../components/HistorialVentaItem.vue';
 import { useHistorialVentas } from './ventas/useHistorialVentas';
 import { useCarritoVentas } from './ventas/useCarritoVentas';
 import { useAnulacionesVentas } from './ventas/useAnulacionesVentas';
@@ -801,7 +705,7 @@ const sec = 'ventas';
 // es un no-op; existe para que la vista no dependa del orden de carga.
 onMounted(() => {
   void Promise.all([
-    ventasStore.asegurarVentas(),
+    ventasStore.cargarVentanaVentas(),
     productosStore.asegurarProductos(),
     clientesStore.asegurarClientes(),
     // Lote A10: los avisos del jefe para este empleado.

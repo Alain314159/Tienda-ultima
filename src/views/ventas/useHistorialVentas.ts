@@ -31,7 +31,7 @@ export function useHistorialVentas() {
     // sort de la misma lista en cada evaluación. Solo se aplica la
     // búsqueda local del historial (NO la de `ventasFiltradas` del store,
     // que filtra por la búsqueda del formulario de venta).
-    let list = ventasStore.ventasOrdenadas;
+    let list = ventasStore.cargado ? ventasStore.ventasOrdenadas : ventasStore.ventasVentana;
     // P1-C: como el historial de compras (ComprasView): además del nombre
     // del producto, buscar por fecha (dd/mm/aaaa hh:mm) y por total
     // (monto con formato «$1,200.00» o número crudo «1200»).
@@ -58,7 +58,9 @@ export function useHistorialVentas() {
   // Lote A8, diseño §4.2: ventas del período cobradas con un precio anterior
   // al cambio de catálogo (aviso discreto para el jefe, arriba del historial).
   const ventasPrecioAnterior = computed(() =>
-    contarVentasPrecioAnterior(ventasStore.ventas, configStore.cfg.periodoInicio)
+    ventasStore.cargado
+      ? contarVentasPrecioAnterior(ventasStore.ventas, configStore.cfg.periodoInicio)
+      : ventasStore.ventasPrecioAnteriorAgg
   );
   // LOTE UX-1 (E17): paginación por grupo ('actual' es un grupo más).
   const histVentasMostrados = computed(() => hist.itemsMostradosGrupo(ventasPorPeriodo.value.actual, 'actual'));

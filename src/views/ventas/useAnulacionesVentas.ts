@@ -15,7 +15,8 @@ export function useAnulacionesVentas() {
   const ventasStore = useVentasStore();
 
   function anularProductoEnVenta(ventaId: string, itemIndex: number) {
-    const v = ventasStore.ventas.find((x) => x.id === ventaId);
+    const v =
+      ventasStore.ventas.find((x) => x.id === ventaId) || ventasStore.ventasVentana.find((x) => x.id === ventaId);
     if (!v || v.anulada) return;
     const item = itemsVenta(v)[itemIndex];
     if (!item) return;
