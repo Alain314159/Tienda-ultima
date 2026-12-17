@@ -537,6 +537,10 @@ export const useVentasStore = defineStore('ventas', () => {
       }
       await P(db.ventas, {
         ...vDB,
+        // Auditoría 19: si la venta era en efectivo, su total ya sumó
+        // a caja; al pasar a fiado debe salir de ventasEfectivo o el
+        // abono duplicaría el ingreso.
+        ...(resolucion === 'fiado' ? { metodoPago: 'fiado' as const } : {}),
         estadoConflicto: null,
         resolucionConflicto: resolucion,
         fechaResolucionConflicto: ahora,

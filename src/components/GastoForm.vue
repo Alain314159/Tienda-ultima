@@ -124,6 +124,8 @@ import { METODOS_PAGO_GASTO_UI, ETIQUETAS_METODO_PAGO } from '../types';
 import type { MetodoPago } from '../types';
 import { gastoSchema, validar } from '../schemas/index';
 import { toastMsg } from '../utils/toast';
+import { saldoCajaFresco } from '../services/saldoCaja';
+import { n, m } from '../utils/numero';
 
 defineOptions({ name: 'GastoForm' });
 
@@ -259,44 +261,57 @@ async function guardarGasto() {
       gastoId = o.id;
       movIdAntes = o.movId || null;
       movIdDespues = o.movId || null;
-      await db.transaction('rw', db.gastos, db.movCaja, db.cambios, async () => {
-        let movId: string | null = o.movId || null;
-        if (saleDeCaja && movId) {
-          await P(db.movCaja, {
-            id: movId,
+      await db.transaction(
+        'rw',
+        [db.gastos, db.movCaja, db.cambios, db.ventas, db.compras, db.capital, db.socios, db.retiros, db.config],
+        async () => {
+          // Auditoría 26: gasto de caja no puede dejarla negativa
+          // (mismo criterio que compra/retiro), saldo fresco en tx.
+          if (saleDeCaja) {
+            const oTx = await db.gastos.get(o.id);
+            const viejo = oTx?.movId ? n((await db.movCaja.get(oTx.movId))?.monto) : 0;
+            const disponible = m((await saldoCajaFresco(n(configStore.capitalInicial))) + viejo);
+            if (monto > disponible + 0.01)
+              throw new Error('No hay suficiente en caja: el gasto es ' + fmt(monto) + ' y hay ' + fmt(disponible));
+          }
+          let movId: string | null = o.movId || null;
+          if (saleDeCaja && movId) {
+            await P(db.movCaja, {
+              id: movId,
+              fecha: fechaISO,
+              tipo: 'egreso',
+              monto,
+              concepto: 'Gasto: ' + categoria + ' - ' + concepto,
+              nota: f.nota || '',
+            });
+          } else if (saleDeCaja && !movId) {
+            movId = genId('mc');
+            await P(db.movCaja, {
+              id: movId,
+              fecha: fechaISO,
+              tipo: 'egreso',
+              monto,
+              concepto: 'Gasto: ' + categoria + ' - ' + concepto,
+              nota: f.nota || '',
+            });
+          } else if (!saleDeCaja && movId) {
+            await db.movCaja.delete(movId);
+            movId = null;
+          }
+          movIdDespues = movId;
+          await P(db.gastos, {
+            id: o.id,
             fecha: fechaISO,
-            tipo: 'egreso',
+            categoria,
+            concepto,
             monto,
-            concepto: 'Gasto: ' + categoria + ' - ' + concepto,
             nota: f.nota || '',
+            metodoPago: f.metodoPago,
+            saleDeCaja,
+            movId,
           });
-        } else if (saleDeCaja && !movId) {
-          movId = genId('mc');
-          await P(db.movCaja, {
-            id: movId,
-            fecha: fechaISO,
-            tipo: 'egreso',
-            monto,
-            concepto: 'Gasto: ' + categoria + ' - ' + concepto,
-            nota: f.nota || '',
-          });
-        } else if (!saleDeCaja && movId) {
-          await db.movCaja.delete(movId);
-          movId = null;
         }
-        movIdDespues = movId;
-        await P(db.gastos, {
-          id: o.id,
-          fecha: fechaISO,
-          categoria,
-          concepto,
-          monto,
-          nota: f.nota || '',
-          metodoPago: f.metodoPago,
-          saleDeCaja,
-          movId,
-        });
-      });
+      );
       toastMsg('Gasto actualizado');
     } else {
       // E3 (lote C2): un gasto con fecha en período cerrado se rechaza.
@@ -304,30 +319,39 @@ async function guardarGasto() {
       const id = genId('g');
       gastoId = id;
       let movId: string | null = null;
-      await db.transaction('rw', db.gastos, db.movCaja, db.cambios, async () => {
-        if (saleDeCaja) {
-          movId = genId('mc');
-          await P(db.movCaja, {
-            id: movId,
+      await db.transaction(
+        'rw',
+        [db.gastos, db.movCaja, db.cambios, db.ventas, db.compras, db.capital, db.socios, db.retiros, db.config],
+        async () => {
+          if (saleDeCaja) {
+            const disponible = await saldoCajaFresco(n(configStore.capitalInicial));
+            if (monto > disponible + 0.01)
+              throw new Error('No hay suficiente en caja: el gasto es ' + fmt(monto) + ' y hay ' + fmt(disponible));
+          }
+          if (saleDeCaja) {
+            movId = genId('mc');
+            await P(db.movCaja, {
+              id: movId,
+              fecha: fechaISO,
+              tipo: 'egreso',
+              monto,
+              concepto: 'Gasto: ' + categoria + ' - ' + concepto,
+              nota: f.nota || '',
+            });
+          }
+          await P(db.gastos, {
+            id,
             fecha: fechaISO,
-            tipo: 'egreso',
+            categoria,
+            concepto,
             monto,
-            concepto: 'Gasto: ' + categoria + ' - ' + concepto,
             nota: f.nota || '',
+            metodoPago: f.metodoPago,
+            saleDeCaja,
+            movId,
           });
         }
-        await P(db.gastos, {
-          id,
-          fecha: fechaISO,
-          categoria,
-          concepto,
-          monto,
-          nota: f.nota || '',
-          metodoPago: f.metodoPago,
-          saleDeCaja,
-          movId,
-        });
-      });
+      );
       movIdDespues = movId;
       toastMsg(`Gasto registrado: ${fmt(monto)}`);
     }

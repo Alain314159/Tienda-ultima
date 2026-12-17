@@ -17,6 +17,7 @@ import { programarRegeneracionAsientos } from '../services/libroDiario';
 import { useConfigStore } from './useConfigStore';
 import { useCierresStore } from './useCierresStore';
 import { saldoCajaFresco } from '../services/saldoCaja';
+import { gananciasAcumuladasFrescas, capitalTotalFresco } from '../services/ganancias';
 import { crearRegistroCargas } from './cargaPerezosa';
 import { agregadoVigente } from './agregadosArranque';
 import { useSociosStore } from './useSociosStore';
@@ -361,7 +362,20 @@ export const useCapitalStore = defineStore('capital', () => {
     const retiroId = genId('r');
     await db.transaction(
       'rw',
-      [db.retiros, db.cambios, db.ventas, db.compras, db.capital, db.socios, db.movCaja, db.config],
+      [
+        db.retiros,
+        db.cambios,
+        db.ventas,
+        db.compras,
+        db.capital,
+        db.socios,
+        db.movCaja,
+        db.config,
+        db.cierres,
+        db.gastos,
+        db.ajustes,
+        db.lotes,
+      ],
       async () => {
         // Retiros FRESCOS: lo que la otra pestaña retiró después del snapshot
         const frescos = await db.retiros.toArray();
@@ -372,7 +386,11 @@ export const useCapitalStore = defineStore('capital', () => {
             )
             .reduce((s, r) => s + n(r.monto), 0)
         );
-        const acumulado = tipo === 'capital' ? capitalTotal.value : gananciasAcumuladas.value;
+        // Auditoría 23: acumulado fresco, no snapshot reactivo.
+        const acumulado =
+          tipo === 'capital'
+            ? await capitalTotalFresco(useConfigStore().capitalInicial)
+            : await gananciasAcumuladasFrescas(useConfigStore().periodoInicio);
         const disponibleReal = m(acumulado - yaRetirado);
         if (monto > disponibleReal + 0.01) throw new Error(`Máximo ${m(disponibleReal)}`);
 

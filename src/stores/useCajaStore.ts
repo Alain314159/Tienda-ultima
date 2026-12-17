@@ -20,6 +20,7 @@ import { useComprasStore } from './useComprasStore';
 import { crearRegistroCargas } from './cargaPerezosa';
 import { agregadoVigente, agregadosArranque } from './agregadosArranque';
 import { cargaInicioFallida } from './cargaInicio';
+import { saldoCajaFresco } from '../services/saldoCaja';
 
 export const useCajaStore = defineStore('caja', () => {
   // ===== STORES DEPENDIENTES =====
@@ -195,7 +196,7 @@ export const useCajaStore = defineStore('caja', () => {
         throw new Error('No se pudo cargar la caja: reintenta la carga desde el aviso de arriba antes de arquear.');
       }
       // isFinite: valores ∞ en el conteo físico corromperían caja/arqueos
-      if (!isFinite(n(cajaFisica)) || !isFinite(n(faltanteSobrante))) {
+      if (!isFinite(n(cajaFisica)) || !isFinite(n(faltanteSobrante)) || n(cajaFisica) < 0) {
         throw new Error('Valores de arqueo inválidos');
       }
       // El desglose tiene que sumar el total contado: un conteo que no
@@ -213,42 +214,50 @@ export const useCajaStore = defineStore('caja', () => {
           );
         }
       }
-      const arqueo: Arqueo = {
-        id: genId('arq'),
-        fecha: new Date().toISOString(),
-        cajaSistema: n(saldoCaja.value),
-        cajaFisica: n(cajaFisica),
-        faltanteSobrante: n(faltanteSobrante),
-        nota,
-        ...(billetesLimpios && Object.keys(billetesLimpios).length > 0 ? { billetes: billetesLimpios } : {}),
-      };
-
-      // Movimiento de ajuste por la diferencia (mismo contenido que
-      // registrarMovimiento con metodoPago 'efectivo', su valor por defecto)
-      const diferencia = n(faltanteSobrante);
-      const ajuste: MovCaja | null =
-        Math.abs(diferencia) > 0.01
-          ? {
-              id: genId('mc'),
-              fecha: new Date().toISOString(),
-              tipo: diferencia > 0 ? 'ingreso' : 'egreso',
-              monto: Math.abs(diferencia),
-              concepto: `Ajuste por arqueo: ${nota || 'Diferencia de caja'}`,
-              metodoPago: 'efectivo',
-            }
-          : null;
-
-      await db.transaction('rw', [db.arqueos, db.movCaja, db.cambios], async () => {
-        await P(db.arqueos, arqueo);
-        if (ajuste) await P(db.movCaja, ajuste);
-      });
+      // Auditoría 22: la diferencia se recalcula contra el saldo
+      // FRESCO dentro de la transacción; el parámetro
+      // faltanteSobrante (congelado al abrir la confirmación) ya no
+      // manda. Así cajaSistema + diferencia = cajaFisica siempre.
+      let arqueo!: Arqueo;
+      let ajuste: MovCaja | null = null;
+      await db.transaction(
+        'rw',
+        [db.arqueos, db.movCaja, db.cambios, db.ventas, db.compras, db.capital, db.socios, db.retiros, db.config],
+        async () => {
+          const sistema = await saldoCajaFresco(n(useConfigStore().capitalInicial));
+          const diferencia = m(n(cajaFisica) - sistema);
+          arqueo = {
+            id: genId('arq'),
+            fecha: new Date().toISOString(),
+            cajaSistema: sistema,
+            cajaFisica: n(cajaFisica),
+            faltanteSobrante: diferencia,
+            nota,
+            ...(billetesLimpios && Object.keys(billetesLimpios).length > 0 ? { billetes: billetesLimpios } : {}),
+          };
+          ajuste =
+            Math.abs(diferencia) > 0.01
+              ? {
+                  id: genId('mc'),
+                  fecha: new Date().toISOString(),
+                  tipo: diferencia > 0 ? 'ingreso' : 'egreso',
+                  monto: Math.abs(diferencia),
+                  concepto: `Ajuste por arqueo: ${nota || 'Diferencia de caja'}`,
+                  metodoPago: 'efectivo',
+                }
+              : null;
+          await P(db.arqueos, arqueo);
+          if (ajuste) await P(db.movCaja, ajuste);
+        }
+      );
 
       await cargarArqueos();
       await cargarMovCaja();
       // El ajuste de arqueo entra al libro diario: solo su asiento (P2-B,
       // 4.4). Sin diferencia no hay movimiento: nada que regenerar.
-      if (ajuste)
-        regenerarAsientosPorRefs([{ tabla: 'movCaja', id: ajuste.id }]).catch((e) =>
+      const ajusteFinal = ajuste as MovCaja | null;
+      if (ajusteFinal)
+        regenerarAsientosPorRefs([{ tabla: 'movCaja', id: ajusteFinal.id }]).catch((e) =>
           console.warn('regenerar asientos', e)
         );
 

@@ -16,7 +16,6 @@ import { mount, flushPromises } from '@vue/test-utils';
 import { toast } from 'vue-sonner';
 
 import { db } from '../src/db';
-import { m } from '../src/utils/numero';
 import { useProductosStore } from '../src/stores/useProductosStore';
 import { useLotesStore } from '../src/stores/useLotesStore';
 import { useComprasStore } from '../src/stores/useComprasStore';
@@ -175,12 +174,12 @@ describe('ComprasView: interruptor de costo total', () => {
 
     const c = (await db.compras.toArray())[0];
     expect(c.cantidad).toBe(3);
-    expect(c.costo).toBe(m(1000 / 3));
+    expect(c.costo).toBe(1000 / 3); // auditoría 25: precisión completa
     // El total guardado es el que se escribió, exacto: nunca
     // cantidad × costo unitario redondeado (3 × 333.33 = 999.99)
     expect(c.total).toBe(1000);
     const l = (await db.lotes.toArray())[0];
-    expect(l.costo).toBe(m(1000 / 3));
+    expect(l.costo).toBe(1000 / 3);
     // La caja descuenta el total exacto, no el recalculado
     expect(useCajaStore().saldoCaja).toBe(0);
     w.unmount();

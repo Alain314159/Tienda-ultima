@@ -419,6 +419,20 @@ export const useCierresStore = defineStore('cierres', () => {
       const nuevoInicio = f;
       await configStore.asegurarPinHasheado();
       await db.transaction('rw', [db.cierres, db.config, db.cambios, db.ventas], async () => {
+        // Auditoría 20: revalidar DENTRO de la transacción (las tx de
+        // otra pestaña se serializan): si el período ya avanzó o ya
+        // hay un cierre solapado, esta pestaña llega tarde.
+        const cfgDB = (await db.config.get('cfg'))?.value as { periodoInicio?: string } | undefined;
+        if (cfgDB?.periodoInicio && cfgDB.periodoInicio !== ini)
+          throw new Error('El período ya fue cerrado en otra pestaña o dispositivo.');
+        const cierresTx = await db.cierres.toArray();
+        const solapaTx = cierresTx.some((c) => {
+          const cIni = fechaMs(c.periodoInicio || c.fecha || '');
+          const cFin = fechaMs(c.periodoFin || c.fecha || '');
+          return Boolean(cIni && cFin && cIni <= fMs && cFin > iniMs);
+        });
+        if (solapaTx)
+          throw new Error('Ya existe un cierre que cubre parte de este período. Sincroniza antes de cerrar de nuevo.');
         await P(db.cierres, cierre);
         await configStore.guardarCfgEnTx({ ...configStore.cfg, periodoInicio: nuevoInicio });
         // Lote A8 + FIX-A: las ventas tardías contadas en este cierre

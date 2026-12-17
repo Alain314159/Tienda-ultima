@@ -128,7 +128,7 @@ describe('hacerArqueo atómico', () => {
 
   it('arqueo sin diferencia: el fallo en movCaja no existe y el arqueo solo se guarda', async () => {
     const caja = useCajaStore();
-    const arqueo = await caja.hacerArqueo(100, 0);
+    const arqueo = await caja.hacerArqueo(0, 0); // auditoría 22: diff se recalcula fresco
     expect(arqueo.faltanteSobrante).toBe(0);
     expect(await db.arqueos.count()).toBe(1);
     expect(await db.movCaja.count()).toBe(0);

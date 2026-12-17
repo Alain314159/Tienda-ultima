@@ -18,10 +18,11 @@ import { genId } from '../utils/id';
 import { P, clean } from '../utils/persistencia';
 import { db } from '../db';
 import { saldoCajaFresco } from '../services/saldoCaja';
+import { gananciasAcumuladasFrescas } from '../services/ganancias';
+import { useConfigStore } from './useConfigStore';
 import { recargarStoresRefs } from './recarga';
 import { crearRegistroCargas } from './cargaPerezosa';
 import { agregadoVigente } from './agregadosArranque';
-import { useCapitalStore } from './useCapitalStore';
 
 /**
  * Montos de un reparto entre socios (P3, HITO 3): cada socio recibe
@@ -145,10 +146,23 @@ export const useSociosStore = defineStore('socios', () => {
     // en el setup. OJO: fuera del store, Pinia desenvuelve los computed:
     // `gananciasAcumuladas` ya es el número, no un ComputedRef (en
     // useCapitalStore era `.value` porque allí era el ref local).
-    const gananciasAcumuladas = useCapitalStore().gananciasAcumuladas;
     await db.transaction(
       'rw',
-      [db.distribuciones, db.retiros, db.socios, db.cambios, db.ventas, db.compras, db.capital, db.movCaja, db.config],
+      [
+        db.distribuciones,
+        db.retiros,
+        db.socios,
+        db.cambios,
+        db.ventas,
+        db.compras,
+        db.capital,
+        db.movCaja,
+        db.config,
+        db.cierres,
+        db.gastos,
+        db.ajustes,
+        db.lotes,
+      ],
       async () => {
         // Socios FRESCOS: otra pestaña pudo editar porcentajes/activo
         const sociosFrescos = (await db.socios.toArray()).filter((s) => s && s.activo !== false);
@@ -161,7 +175,8 @@ export const useSociosStore = defineStore('socios', () => {
         const yaRetirado = m(
           frescos.filter((r) => (r.tipoRetiro || 'ganancia') === 'ganancia').reduce((s, r) => s + n(r.monto), 0)
         );
-        const disponibleReal = m(gananciasAcumuladas - yaRetirado);
+        // Auditoría 23: acumulado fresco dentro de la transacción.
+        const disponibleReal = m((await gananciasAcumuladasFrescas(useConfigStore().periodoInicio)) - yaRetirado);
         if (monto > disponibleReal + 0.01) throw new Error(`Máximo ${m(disponibleReal)}`);
 
         // E2: el reparto también saca efectivo del cajón: no puede
@@ -216,14 +231,17 @@ export const useSociosStore = defineStore('socios', () => {
    * movimiento de capital con nota explicativa: la caja no cambia.
    */
   async function eliminarSocio(id: string) {
-    const s = socios.value.find((x) => x.id === id);
-    if (!s) throw new Error('Socio no encontrado');
-    const aporte = n(s.aporte);
-    // El id del aporte conservado se decide antes de la transacción: lo
-    // necesita la regeneración incremental del libro (P2-B, 4.4).
-    const aporteConservadoId = genId('k');
+    // Auditoría 24: releer dentro de la transacción; id determinista
+    // del aporte conservado para que una doble eliminación no duplique.
+    const aporteConservadoId = 'k-cons-' + id;
+    let aporte = 0;
     await db.transaction('rw', db.socios, db.capital, db.cambios, async () => {
-      if (aporte > 0)
+      const s = await db.socios.get(id);
+      if (!s) throw new Error('Socio no encontrado');
+      // Socio inactivo: su aporte no suma a caja, conservarlo crearía
+      // dinero fantasma.
+      aporte = s.activo !== false ? n(s.aporte) : 0;
+      if (aporte > 0 && !(await db.capital.get(aporteConservadoId)))
         await P(db.capital, {
           id: aporteConservadoId,
           fecha: new Date().toISOString(),

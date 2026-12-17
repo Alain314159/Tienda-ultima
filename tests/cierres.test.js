@@ -177,6 +177,9 @@ describe('getters de cierres conectados', () => {
     await useCierresStore().cerrarPeriodo();
 
     expect(caja.saldoCaja).toBe(290);
+    // Auditoría 22: el arqueo recalcula contra BD fresca; sembrar en
+    // BD las compras que semillar() solo puso en el store.
+    await db.compras.bulkPut(JSON.parse(JSON.stringify(useComprasStore().compras)));
     // El dueño cuenta $290 físico: el arqueo no debe registrar ajuste
     const arqueo = await caja.hacerArqueo(290, 0);
     expect(arqueo.cajaSistema).toBe(290);

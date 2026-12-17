@@ -270,6 +270,7 @@ import { useVentasStore } from '../stores/useVentasStore';
 import { useHistorial } from '../composables/useHistorial';
 import { recargarStoresRefs } from '../stores/recarga';
 import { compraCabeEnCaja, saldoCajaFresco } from '../services/saldoCaja';
+import { assertFechaEnPeriodoActual } from '../utils/periodo';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
 import { teclaActiva } from '../utils/teclado';
@@ -535,7 +536,10 @@ async function guardarCompra() {
     // costo unitario, nunca en el total (p. ej. 1000 ÷ 3 → unidad 333.3333
     // y total 1000).
     total = m(costoIngresado);
-    costo = m(total / cant);
+    // Auditoría 25: costo unitario con precisión completa (sin m()):
+    // redondearlo a 4 decimales hacía que el COGS total difiriera del
+    // total pagado (1,50/10000 → 0,0002 → COGS 2,00).
+    costo = total / cant;
   } else {
     // M2 (lote C2b): el costo se guarda con m() (4 decimales) igual que
     // el resto de importes — antes iba crudo y un costo como 2.123456
@@ -567,6 +571,11 @@ async function guardarCompra() {
               throw new Error(
                 'Esta compra ya no existe: pudo eliminarse en otro dispositivo. Vuelve a cargar la lista.'
               );
+            // Auditoría 21: compra de período cerrado o anulada no se
+            // edita (anularla ya estaba bloqueado; editarla no).
+            if (c.anulada) throw new Error('Esta compra está anulada: no se puede editar');
+            const cfgTx = (await db.config.get('cfg'))?.value as { periodoInicio?: string } | undefined;
+            assertFechaEnPeriodoActual(c.fecha, cfgTx?.periodoInicio || configStore.periodoInicio);
             const l = await db.lotes.where('compraId').equals(f.editId).first();
             if (l && n(l.cantidadVendida) > 0)
               throw new Error('Este lote ya tiene ventas registradas, por eso no se puede editar la compra');
