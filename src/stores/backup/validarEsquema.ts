@@ -35,7 +35,11 @@ export type TablaDatos =
   | 'auditorias'
   | 'turnos'
   | 'fiados'
-  | 'clientes';
+  | 'clientes'
+  | 'empleados'
+  | 'dispositivos'
+  | 'miembros'
+  | 'avisos';
 
 /** Valida el esquema de un archivo de respaldo. */
 export function validarEsquema(d: Respaldo) {
@@ -77,6 +81,10 @@ export function validarEsquema(d: Respaldo) {
     'turnos',
     'fiados',
     'clientes',
+    'empleados',
+    'dispositivos',
+    'miembros',
+    'avisos',
   ];
   tablas.forEach((t) => {
     if (d[t] !== undefined && !Array.isArray(d[t])) errores.push('"' + t + '" no es un array');
@@ -409,6 +417,81 @@ export function validarEsquema(d: Respaldo) {
       errores.push(total + ' registro(s) de "' + tabla + '": ' + motivo);
     }
   });
+
+
+  // --- Integridad referencial entre tablas (auditoría #7): una FK
+  // obligatoria que apunta a un id inexistente en el respaldo deja
+  // huérfanos que descuadran stock/libro. Si la tabla destino NO viene
+  // en el archivo se avisa (importar la dejará vacía y el aviso de
+  // tablas ausentes ya lo nombra); si viene, la FK debe resolver.
+  // Excepciones documentadas: venta rápida (sin producto), capital de
+  // socio eliminado (socioId histórico) y enlaces opcionales nulos.
+  {
+    const idsDe = (tabla: TablaDatos): Set<unknown> | null =>
+      Array.isArray(d[tabla])
+        ? new Set((d[tabla] as unknown as Record<string, unknown>[]).map((x) => x && x.id))
+        : null;
+    const fk = (
+      origen: TablaDatos,
+      destino: TablaDatos,
+      refs: (fila: Record<string, unknown>) => unknown[]
+    ) => {
+      if (!Array.isArray(d[origen])) return;
+      const ids = idsDe(destino);
+      let huerfanos = 0;
+      for (const fila of d[origen] as unknown as Record<string, unknown>[]) {
+        if (!fila || typeof fila !== 'object') continue;
+        for (const ref of refs(fila)) {
+          if (ref === undefined || ref === null || ref === '') continue;
+          if (ids && !ids.has(ref)) huerfanos++;
+        }
+      }
+      if (huerfanos > 0)
+        errores.push(
+          huerfanos + ' referencia(s) huérfana(s) en "' + origen + '" hacia "' + destino + '" (id inexistente)'
+        );
+    };
+    fk('lotes', 'productos', (f) => [f.productoId]);
+    fk('lotes', 'compras', (f) => [f.compraId]);
+    fk('compras', 'productos', (f) => [f.productoId]);
+    fk('ajustes', 'productos', (f) => [f.productoId]);
+    fk('fiados', 'ventas', (f) => [f.ventaId]);
+    fk('fiados', 'clientes', (f) => [f.clienteId]);
+    fk('capital', 'socios', (f) => (f.socioEliminado ? [] : [f.socioId]));
+    fk('retiros', 'socios', (f) => [
+      f.socioId,
+      ...(Array.isArray(f.socios) ? (f.socios as Record<string, unknown>[]).map((s) => s && s.socioId) : []),
+    ]);
+    fk('distribuciones', 'socios', (f) => [
+      f.socioId,
+      ...(Array.isArray(f.detalles) ? (f.detalles as Record<string, unknown>[]).map((s) => s && s.socioId) : []),
+    ]);
+    fk('dispositivos', 'empleados', (f) => [f.empleadoId]);
+    fk('miembros', 'empleados', (f) => [f.empleadoId]);
+    fk('avisos', 'empleados', (f) => [f.destinatarioEmpleadoId]);
+    // Ítems de venta: producto (salvo venta rápida) y lotes usados.
+    if (Array.isArray(d.ventas)) {
+      const idsProd = idsDe('productos');
+      const idsLotes = idsDe('lotes');
+      let prodHuerfanos = 0;
+      let loteHuerfanos = 0;
+      for (const v of d.ventas) {
+        if (!v || !Array.isArray(v.items)) continue;
+        for (const i of v.items as unknown as Record<string, unknown>[]) {
+          if (!i) continue;
+          const rapida = i.ventaRapida || String(i.productoId || '').startsWith('rapida_');
+          if (!rapida && i.productoId && idsProd && !idsProd.has(i.productoId)) prodHuerfanos++;
+          if (Array.isArray(i.lotesUsados))
+            for (const lu of i.lotesUsados as Record<string, unknown>[])
+              if (lu && lu.loteId && idsLotes && !idsLotes.has(lu.loteId)) loteHuerfanos++;
+        }
+      }
+      if (prodHuerfanos > 0)
+        errores.push(prodHuerfanos + ' ítem(s) de venta con producto inexistente en el respaldo');
+      if (loteHuerfanos > 0)
+        errores.push(loteHuerfanos + ' lote(s) usado(s) en ventas inexistente(s) en el respaldo');
+    }
+  }
 
   const json = JSON.stringify(d);
   if (json.length > 50 * 1024 * 1024) errores.push('Archivo demasiado grande (>50MB)');

@@ -8,6 +8,7 @@ import type { Compra, Cliente, Fiado } from './compras-clientes';
 import type { Lote, Ajuste } from './inventario';
 import type { Gasto, MovCaja, Arqueo, Turno } from './caja';
 import type { Socio, MovCapital, Retiro, Distribucion, Cierre } from './socios';
+import type { Empleado, DispositivoEquipo, Miembro, Aviso } from './empleado';
 
 export interface Config {
   nombre: string;
@@ -92,6 +93,11 @@ export interface Respaldo {
   turnos?: Turno[];
   fiados?: Fiado[];
   clientes?: Cliente[];
+  /** Equipo (v15), empleados SIN hashes de PIN/clave (auditoría #6). */
+  empleados?: Empleado[];
+  dispositivos?: DispositivoEquipo[];
+  miembros?: Miembro[];
+  avisos?: Aviso[];
   cifrado?: boolean;
   salt?: string;
   iv?: string;

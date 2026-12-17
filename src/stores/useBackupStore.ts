@@ -15,7 +15,7 @@ import { computed, ref } from 'vue';
 import { fmtFH } from '../utils/formato';
 import { hoyLocal } from '../utils/fecha';
 import { P } from '../utils/persistencia';
-import { db } from '../db';
+import { db, seguimiento } from '../db';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
 import { mensajeErrorClaro } from '../utils/errorClaro';
@@ -56,6 +56,26 @@ export {
 };
 export { sanearCfgImportada } from './backup/sanearCfg';
 export { validarEsquema } from './backup/validarEsquema';
+
+
+/**
+ * Borra TODAS las tablas Dexie del esquema vigente (auditoría #4) y las
+ * claves locales de carrito/venta en curso. Sin registrar cambios: no
+ * deben nacer lápidas de un borrado total local.
+ */
+export async function borrarTodosLosDatos(): Promise<void> {
+  try {
+    for (const k of ['carritoPro', 'ventaEnCursoPro', 'autosave_pendiente']) localStorage.removeItem(k);
+  } catch {
+    /* sin localStorage */
+  }
+  const tables = db.tables.map((t) => t.name);
+  await seguimiento.sinRegistrar(() =>
+    db.transaction('rw', tables, async () => {
+      for (const t of tables) await db.table(t).clear();
+    })
+  );
+}
 
 export const useBackupStore = defineStore('backup', () => {
   const configStore = useConfigStore();
@@ -485,29 +505,7 @@ export const useBackupStore = defineStore('backup', () => {
           }).then(async (v) => {
             if (v !== 'BORRAR') return toastMsg('Cancelado', TOAST.WARN);
             try {
-              const tables = [
-                'productos',
-                'lotes',
-                'ventas',
-                'compras',
-                'ajustes',
-                'arqueos',
-                'movCaja',
-                'cierres',
-                'capital',
-                'retiros',
-                'socios',
-                'distribuciones',
-                'gastos',
-                'asientos',
-                'pasivos',
-                'turnos',
-                'fiados',
-              ];
-              await db.transaction('rw', tables.concat(['config', 'cambios']), async () => {
-                for (const t of tables) await db.table(t).clear();
-                await db.config.clear();
-              });
+              await borrarTodosLosDatos();
               toastMsg('Todos los datos eliminados');
               setTimeout(() => location.reload(), 1200);
             } catch (e) {

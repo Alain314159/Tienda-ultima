@@ -24,6 +24,7 @@ import { validarFilaRemota } from './validacionRemota';
 // re-exporta para que los consumidores (tests, empleados) no cambien.
 export { validarFilaRemota, TS_FUTURO_NUEVO_MS, TS_FUTURO_RECONCILIADO_MS } from './validacionRemota';
 import { resolverConflictosStock } from '../services/conflictos';
+import { purgarDescartes } from './descartes';
 
 export interface ContextoSync {
   db: Dexie;
@@ -843,6 +844,14 @@ export async function aplicarRemotas(
     }
   }
 
+  // Retención de descartes (auditoría #8): best-effort, no tumba la sync.
+  if (res.descartes > 0) {
+    try {
+      await purgarDescartes(db);
+    } catch {
+      /* la purga se reintenta en la próxima sync con descartes */
+    }
+  }
   res.tablas = [...tocadas];
   return res;
 }

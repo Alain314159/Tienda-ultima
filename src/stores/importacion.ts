@@ -37,6 +37,13 @@ const TABLAS_DATOS = [
   'auditorias',
   'turnos',
   'fiados',
+  // Auditoría #5/#6: clientes y equipo también se borran al importar
+  // si la clave falta; deben nombrarse en el aviso previo.
+  'clientes',
+  'empleados',
+  'dispositivos',
+  'miembros',
+  'avisos',
 ] as const;
 
 export function tablasAusentes(d: Record<string, unknown> | undefined | null): string[] {
