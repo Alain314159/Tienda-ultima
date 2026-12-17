@@ -247,7 +247,6 @@ jobs:
         run: |
           printf '%s' "${{ secrets.OTA_SIGNING_PRIVATE_KEY }}" > ota-private.pem
           openssl dgst -sha256 -sign ota-private.pem "ota-dist/bundle-${VERSION}.zip" | base64 -w0 > firma.txt
-          rm -f ota-private.pem
           test -s firma.txt || { echo "::error::La firma RSA salió vacía"; exit 1; }
           echo "Firma RSA generada ($(wc -c < firma.txt) caracteres base64)."
 
@@ -258,9 +257,10 @@ jobs:
             --zip "ota-dist/bundle-${VERSION}.zip" \
             --firma "$(cat firma.txt)" \
             --salida ota-dist/updates.json \
+            --clave-privada ota-private.pem \
             --notas "Tienda Pro ${VERSION}"
           cat ota-dist/updates.json
-          rm -f firma.txt
+          rm -f firma.txt ota-private.pem
 
       - name: Publicar en Cloudflare Pages (solo)
         if: steps.secretos.outputs.listo == 'true'

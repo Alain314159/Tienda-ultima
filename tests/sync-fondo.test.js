@@ -143,17 +143,25 @@ describe('sync de fondo', () => {
       esperaPrimeraVueltaMs: 0,
       verificarConectividad: async () => true,
     });
-    await vi.waitFor(() => expect(cliente.empujar).toHaveBeenCalled(), { timeout: 5000 });
-    // `empujar` se llama a mitad de la vuelta; `ultimaSync` se marca al
-    // final (tras tirar + recargar): esperar a que la vuelta complete,
-    // no solo a que empiece, o el test es una carrera bajo carga.
-    await vi.waitFor(() => expect(nube.ultimaSync).toBeTruthy(), { timeout: 5000 });
+    await vi.waitFor(() => expect(cliente.empujar).toHaveBeenCalled(), { timeout: 10000 });
+    // `empujar` se llama a mitad de la vuelta y `ultimaSync` se marca
+    // antes de las comprobaciones post-sync (imports dinámicos de los
+    // stores de empleado/equipo): la cadena de fondo no programa la
+    // siguiente vuelta hasta que la primera termina ENTERA. Esperar a
+    // la segunda vuelta (su `tirar`) demuestra que la cadena cicla y
+    // deja los imports calientes; si no, bajo carga la primera vuelta
+    // puede tardar más que el waitFor y el test falla sin que la sync
+    // de fondo esté rota.
+    await vi.waitFor(() => expect(nube.ultimaSync).toBeTruthy(), { timeout: 10000 });
+    await vi.waitFor(() => expect(cliente.tirar.mock.calls.length).toBeGreaterThanOrEqual(2), {
+      timeout: 10000,
+    });
 
     const llamadasTrasArranque = cliente.empujar.mock.calls.length;
     // Un cambio nuevo después del arranque: la siguiente vuelta lo sube.
     await db.productos.put({ id: 'p2', nombre: 'Dos' });
     await vi.waitFor(() => expect(cliente.empujar.mock.calls.length).toBeGreaterThan(llamadasTrasArranque), {
-      timeout: 5000,
+      timeout: 10000,
     });
     nube.detenerSyncFondo();
     const llamadasAlParar = cliente.empujar.mock.calls.length;
@@ -165,7 +173,9 @@ describe('sync de fondo', () => {
     const t0 = Date.now();
     await vi.waitFor(() => expect(Date.now() - t0).toBeGreaterThanOrEqual(300), { timeout: 5000 });
     expect(cliente.empujar.mock.calls.length).toBe(llamadasAlParar);
-  });
+    // Margen propio: los waitFor de arriba ya suman más que el
+    // testTimeout global (15 s) bajo carga.
+  }, 30000);
 
   it('sin sesión no sincroniza: intenta restaurar y, si no hay, se queda quieto', async () => {
     const nube = useNubeStore();

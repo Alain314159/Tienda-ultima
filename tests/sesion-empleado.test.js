@@ -316,7 +316,7 @@ describe('entrarEmpleadoNube (login directo, cliente falso)', () => {
 });
 
 describe('crearCuentaEmpleadoNube (la crea el jefe, clientes falsos)', () => {
-  function clienteAltaFalso({ signUp, signIn, getUser, updateUser }) {
+  function clienteAltaFalso({ signUp, signIn, getUser, updateUser, rpc }) {
     return {
       auth: {
         signUp: vi.fn(signUp),
@@ -325,11 +325,18 @@ describe('crearCuentaEmpleadoNube (la crea el jefe, clientes falsos)', () => {
         updateUser: vi.fn(updateUser ?? (async () => ({ data: {}, error: null }))),
         signOut: vi.fn(async () => ({})),
       },
+      // Consentimiento de membresía (#27): la cuenta del empleado, con
+      // su sesión secundaria, consiente unirse a la tienda del jefe.
+      rpc: vi.fn(rpc ?? (async () => ({ data: null, error: null }))),
     };
   }
 
   function clientePrincipalFalso({ rpc }) {
-    return { auth: {}, rpc: vi.fn(rpc) };
+    return {
+      // El jefe: su uid es la tienda a la que el empleado consiente unirse.
+      auth: { getUser: vi.fn(async () => ({ data: { user: { id: 'uid_jefe' } }, error: null })) },
+      rpc: vi.fn(rpc),
+    };
   }
 
   const getUserOk = async () => ({ data: { user: { id: 'uid_ana' } }, error: null });
@@ -350,6 +357,8 @@ describe('crearCuentaEmpleadoNube (la crea el jefe, clientes falsos)', () => {
     expect(r).toEqual({ correo: 'ana@empleados.tienda', authUserId: 'uid_ana' });
     expect(alta.auth.signUp).toHaveBeenCalledWith({ email: 'ana@empleados.tienda', password: 'secreta1' });
     expect(alta.auth.signInWithPassword).not.toHaveBeenCalled();
+    // Primero el empleado consiente (su sesión) y después el jefe lo añade.
+    expect(alta.rpc).toHaveBeenCalledWith('consentir_membresia', { tienda: 'uid_jefe' });
     expect(principal.rpc).toHaveBeenCalledWith('agregar_miembro', { miembro: 'uid_ana' });
     // La sesión del cliente secundario se cierra siempre.
     expect(alta.auth.signOut).toHaveBeenCalled();
