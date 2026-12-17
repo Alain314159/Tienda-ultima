@@ -36,6 +36,11 @@ const TABLAS_IMPORT: TablaDatos[] = [
   'turnos',
   'fiados',
   'clientes',
+  // Equipo v15 (auditoría #6): se reemplaza, no se mezcla con el anterior.
+  'empleados',
+  'dispositivos',
+  'miembros',
+  'avisos',
 ];
 
 /**

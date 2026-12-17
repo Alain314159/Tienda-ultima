@@ -14,6 +14,7 @@
  * era idéntica a la restaurada, no hay nada que conservar.
  */
 import { toRaw } from 'vue';
+import type Dexie from 'dexie';
 import { db } from '../db';
 import type { Descarte } from './tipos';
 
@@ -166,4 +167,31 @@ export async function listarDescartesPagina(
     rechazadosServidor,
     fusionados,
   };
+}
+
+/** Retención de descartes (auditoría #8): sin purga crecían sin límite. */
+export const DESCARTES_MAX_EDAD_DIAS = 90;
+export const DESCARTES_MAX_CANTIDAD = 500;
+
+/**
+ * Purga descartes viejos (>90 días) y, si aún quedan más de 500, los más
+ * antiguos hasta el tope. Los recientes se conservan siempre. Devuelve
+ * cuántos se borraron. Best-effort para el llamador: no debe tumbar sync.
+ */
+export async function purgarDescartes(
+  base: Dexie = db,
+  opciones: { ahora?: number; maxEdadDias?: number; maxCantidad?: number } = {}
+): Promise<number> {
+  const ahora = opciones.ahora ?? Date.now();
+  const corte = ahora - (opciones.maxEdadDias ?? DESCARTES_MAX_EDAD_DIAS) * 24 * 60 * 60 * 1000;
+  const tabla = base.table<Descarte, number>('descartes');
+  let borrados = await tabla.where('ts').below(corte).delete();
+  const total = await tabla.count();
+  const max = opciones.maxCantidad ?? DESCARTES_MAX_CANTIDAD;
+  if (total > max) {
+    const sobran = await tabla.orderBy('ts').limit(total - max).primaryKeys();
+    await tabla.bulkDelete(sobran);
+    borrados += sobran.length;
+  }
+  return borrados;
 }
