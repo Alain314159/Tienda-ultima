@@ -189,7 +189,10 @@ export async function purgarDescartes(
   const total = await tabla.count();
   const max = opciones.maxCantidad ?? DESCARTES_MAX_CANTIDAD;
   if (total > max) {
-    const sobran = await tabla.orderBy('ts').limit(total - max).primaryKeys();
+    const sobran = await tabla
+      .orderBy('ts')
+      .limit(total - max)
+      .primaryKeys();
     await tabla.bulkDelete(sobran);
     borrados += sobran.length;
   }

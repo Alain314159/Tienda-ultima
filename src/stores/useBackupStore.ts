@@ -57,7 +57,6 @@ export {
 export { sanearCfgImportada } from './backup/sanearCfg';
 export { validarEsquema } from './backup/validarEsquema';
 
-
 /**
  * Borra TODAS las tablas Dexie del esquema vigente (auditoría #4) y las
  * claves locales de carrito/venta en curso. Sin registrar cambios: no

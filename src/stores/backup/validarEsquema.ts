@@ -418,7 +418,6 @@ export function validarEsquema(d: Respaldo) {
     }
   });
 
-
   // --- Integridad referencial entre tablas (auditoría #7): una FK
   // obligatoria que apunta a un id inexistente en el respaldo deja
   // huérfanos que descuadran stock/libro. Si la tabla destino NO viene
@@ -431,11 +430,7 @@ export function validarEsquema(d: Respaldo) {
       Array.isArray(d[tabla])
         ? new Set((d[tabla] as unknown as Record<string, unknown>[]).map((x) => x && x.id))
         : null;
-    const fk = (
-      origen: TablaDatos,
-      destino: TablaDatos,
-      refs: (fila: Record<string, unknown>) => unknown[]
-    ) => {
+    const fk = (origen: TablaDatos, destino: TablaDatos, refs: (fila: Record<string, unknown>) => unknown[]) => {
       if (!Array.isArray(d[origen])) return;
       const ids = idsDe(destino);
       let huerfanos = 0;
@@ -486,10 +481,8 @@ export function validarEsquema(d: Respaldo) {
               if (lu && lu.loteId && idsLotes && !idsLotes.has(lu.loteId)) loteHuerfanos++;
         }
       }
-      if (prodHuerfanos > 0)
-        errores.push(prodHuerfanos + ' ítem(s) de venta con producto inexistente en el respaldo');
-      if (loteHuerfanos > 0)
-        errores.push(loteHuerfanos + ' lote(s) usado(s) en ventas inexistente(s) en el respaldo');
+      if (prodHuerfanos > 0) errores.push(prodHuerfanos + ' ítem(s) de venta con producto inexistente en el respaldo');
+      if (loteHuerfanos > 0) errores.push(loteHuerfanos + ' lote(s) usado(s) en ventas inexistente(s) en el respaldo');
     }
   }
 

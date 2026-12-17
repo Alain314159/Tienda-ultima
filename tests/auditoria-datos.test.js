@@ -24,7 +24,14 @@ describe('#4 borrar todo', () => {
     await db.empleados.put({ id: 'e1', nombre: 'Ana', pinHash: 'x' });
     await db.auditorias.put({ id: 'a1' });
     await db.cambios.add({ tabla: 'ventas', registroId: 'v1', tipo: 'delete', ts: 1, dispositivo: 'd', propagar: 1 });
-    await db.descartes.add({ tabla: 'ventas', registroId: 'v1', ts: 1, origen: 'local', motivo: 'reemplazado', datos: {} });
+    await db.descartes.add({
+      tabla: 'ventas',
+      registroId: 'v1',
+      ts: 1,
+      origen: 'local',
+      motivo: 'reemplazado',
+      datos: {},
+    });
     await db.syncMeta.put({ clave: 'cursor', value: 9 });
     await db.config.put({ key: 'cfg', value: { nombre: 'X' } });
     await borrarTodosLosDatos();
@@ -64,10 +71,29 @@ describe('#7 integridad referencial', () => {
   const base = {
     version: 17,
     productos: [{ id: 'p1', nombre: 'Ron' }],
-    ventas: [{ id: 'v1', fecha: '2026-12-01', items: [{ productoId: 'p1', nombre: 'Ron', cantidad: 1, precio: 10, costo: 5, ganancia: 5 }] }],
+    ventas: [
+      {
+        id: 'v1',
+        fecha: '2026-12-01',
+        items: [{ productoId: 'p1', nombre: 'Ron', cantidad: 1, precio: 10, costo: 5, ganancia: 5 }],
+      },
+    ],
     lotes: [{ id: 'l1', productoId: 'p1', cantidadInicial: 5, cantidadVendida: 0, costo: 5, fecha: '2026-12-01' }],
     clientes: [{ id: 'c1', nombre: 'María' }],
-    fiados: [{ id: 'f1', ventaId: 'v1', cliente: 'María', clienteId: 'c1', total: 10, abonado: 0, saldoPendiente: 10, fechaVenta: '2026-12-01', estado: 'pendiente', abonos: [] }],
+    fiados: [
+      {
+        id: 'f1',
+        ventaId: 'v1',
+        cliente: 'María',
+        clienteId: 'c1',
+        total: 10,
+        abonado: 0,
+        saldoPendiente: 10,
+        fechaVenta: '2026-12-01',
+        estado: 'pendiente',
+        abonos: [],
+      },
+    ],
   };
   it('acepta respaldo íntegro y venta rápida sin producto', () => {
     expect(validarEsquema(base).ok).toBe(true);
@@ -78,10 +104,18 @@ describe('#7 integridad referencial', () => {
   });
   it('rechaza FK huérfanas', () => {
     for (const mutar of [
-      (d) => { d.lotes[0].productoId = 'no-existe'; },
-      (d) => { d.fiados[0].ventaId = 'no-existe'; },
-      (d) => { d.fiados[0].clienteId = 'no-existe'; },
-      (d) => { d.ventas[0].items[0].productoId = 'no-existe'; },
+      (d) => {
+        d.lotes[0].productoId = 'no-existe';
+      },
+      (d) => {
+        d.fiados[0].ventaId = 'no-existe';
+      },
+      (d) => {
+        d.fiados[0].clienteId = 'no-existe';
+      },
+      (d) => {
+        d.ventas[0].items[0].productoId = 'no-existe';
+      },
     ]) {
       const d = structuredClone(base);
       mutar(d);
@@ -97,7 +131,14 @@ describe('#8 purga de descartes', () => {
     const ahora = Date.now();
     const dia = 24 * 60 * 60 * 1000;
     await db.descartes.bulkAdd([
-      { tabla: 'ventas', registroId: 'viejo', ts: ahora - 100 * dia, origen: 'local', motivo: 'reemplazado', datos: {} },
+      {
+        tabla: 'ventas',
+        registroId: 'viejo',
+        ts: ahora - 100 * dia,
+        origen: 'local',
+        motivo: 'reemplazado',
+        datos: {},
+      },
       { tabla: 'ventas', registroId: 'nuevo1', ts: ahora - dia, origen: 'local', motivo: 'reemplazado', datos: {} },
       { tabla: 'ventas', registroId: 'nuevo2', ts: ahora, origen: 'local', motivo: 'reemplazado', datos: {} },
     ]);
