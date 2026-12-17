@@ -174,8 +174,7 @@ export default defineConfig(({ mode }) => {
               'assets/supabase-vendor-*.js',
               'assets/purify.es-*.js',
               'assets/chart-vendor-*.js',
-              'assets/esm-wNALX1j8.js',
-              'assets/esm-Ca3AVOhw.js',
+              'assets/zxing-vendor-*.js',
             ],
             // W-M1: sin regla de Google Fonts: la app usa pila de fuentes
             // del sistema (src/styles.css) y la CSP (`font-src 'self'
@@ -208,11 +207,12 @@ export default defineConfig(({ mode }) => {
                 // (ver globIgnores): solo se usa al escanear, con
                 // import() dinámico. La primera vez necesita internet;
                 // después queda en esta caché y funciona offline.
-                // StaleWhileRevalidate (no CacheFirst): los nombres de
-                // estos chunks no llevan hash de contenido, así que una
-                // versión nueva de la librería debe poder refrescar la
-                // caché en segundo plano.
-                urlPattern: /\/assets\/(esm-wNALX1j8|esm-Ca3AVOhw)\.js$/,
+                // Auditoria #18: chunk con nombre estable zxing-vendor
+                // (manualChunks) + hash de contenido; antes se excluian
+                // dos hashes escritos a mano que dejaban de aplicar en
+                // silencio al cambiar la libreria. StaleWhileRevalidate
+                // refresca en segundo plano tras actualizar.
+                urlPattern: /\/assets\/zxing-vendor-[^/]+\.js$/,
                 handler: 'StaleWhileRevalidate',
                 options: {
                   cacheName: 'vendor-bajo-demanda',
@@ -263,7 +263,7 @@ export default defineConfig(({ mode }) => {
         resolveDependencies(_filename, deps) {
           return deps.filter(
             (d) =>
-              !/(jspdf|html2canvas|canvg-vendor|chart-vendor|supabase-vendor|jsqr-vendor|qr-vendor|search-vendor)/.test(
+              !/(jspdf|html2canvas|canvg-vendor|chart-vendor|supabase-vendor|jsqr-vendor|qr-vendor|search-vendor|zxing-vendor)/.test(
                 d
               )
           );
@@ -315,6 +315,7 @@ export default defineConfig(({ mode }) => {
               if (id.includes('jsqr')) return 'jsqr-vendor';
               if (id.includes('/qrcode/')) return 'qr-vendor';
               if (id.includes('minisearch')) return 'search-vendor';
+              if (id.includes('@zxing/')) return 'zxing-vendor';
             }
           },
         },
