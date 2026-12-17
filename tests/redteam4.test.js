@@ -87,6 +87,16 @@ function respaldoSano() {
         saleDeCaja: true,
       },
     ],
+    pasivos: [],
+    auditorias: [],
+    turnos: [],
+    fiados: [],
+    // Auditoría #5/#6: clientes y equipo viajan en el respaldo completo.
+    clientes: [],
+    empleados: [],
+    dispositivos: [],
+    miembros: [],
+    avisos: [],
   };
 }
 
@@ -375,14 +385,22 @@ describe('red-team 4: pins de inmunidad', () => {
 
   it('#43 validarEsquema con 20k productos termina en tiempo razonable', () => {
     const d = respaldoSano();
-    d.productos = Array.from({ length: 20000 }, (_, i) => ({
-      id: 'px' + i,
-      nombre: 'Producto ' + i,
-      precio: 5,
-    }));
+    // Se CONSERVAN p1/p2: lote, compra e ítem de venta referencian p1 y
+    // la integridad referencial (auditoría #7) rechaza huérfanos; sustituir
+    // la tabla entera dejaba esas FK colgando y ok=false sin ser un
+    // problema de rendimiento.
+    d.productos = [
+      ...d.productos,
+      ...Array.from({ length: 20000 }, (_, i) => ({
+        id: 'px' + i,
+        nombre: 'Producto ' + i,
+        precio: 5,
+      })),
+    ];
     const t0 = Date.now();
     const v = useBackupStore().validarEsquema(d);
     const ms = Date.now() - t0;
+    expect(v.errores).toEqual([]);
     expect(v.ok).toBe(true);
     expect(ms).toBeLessThan(5000);
   });

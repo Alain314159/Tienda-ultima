@@ -95,6 +95,14 @@ function respaldoSano() {
     auditorias: [],
     turnos: [],
     fiados: [],
+    // Auditoría #5/#6: clientes y equipo viajan en el respaldo completo;
+    // sin estas claves tablasAusentes las reporta (y al importar se
+    // borrarían), así que el fixture «completo» debe traerlas.
+    clientes: [],
+    empleados: [],
+    dispositivos: [],
+    miembros: [],
+    avisos: [],
   };
 }
 
