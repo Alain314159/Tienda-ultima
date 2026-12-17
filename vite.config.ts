@@ -1,8 +1,24 @@
 import { defineConfig } from 'vite';
+import type { Plugin } from 'vite';
 import vue from '@vitejs/plugin-vue';
 import { VitePWA } from 'vite-plugin-pwa';
 import { checker } from 'vite-plugin-checker';
 import { visualizer } from 'rollup-plugin-visualizer';
+
+// Solo en desarrollo (`apply: 'serve'`): Vite inyecta los CSS como
+// elementos <style> en línea (styles.css, vue-sonner, SFC con scoped),
+// y la CSP de index.html (`style-src 'self'`, pensada para el build,
+// donde los CSS son archivos) los bloquea: la app de desarrollo se
+// quedaba sin estilos y con errores CSP en consola (lote B5). En dev
+// se añade 'unsafe-inline' a style-src; el build no se toca y sigue
+// sin unsafe-inline (lo vigila tests/e2e/seguridad-b8.e2e.ts).
+const cspEstilosDev: Plugin = {
+  name: 'csp-estilos-dev',
+  apply: 'serve',
+  transformIndexHtml(html) {
+    return html.replace("style-src 'self';", "style-src 'self' 'unsafe-inline';");
+  },
+};
 
 export default defineConfig(({ mode }) => {
   const isCapacitor = process.env.CAPACITOR === '1' || mode === 'capacitor';
@@ -17,6 +33,7 @@ export default defineConfig(({ mode }) => {
       : {},
     base: isCapacitor ? './' : '/Tienda-ultima/',
     plugins: [
+      cspEstilosDev,
       vue(),
       !isCapacitor &&
         process.env.NODE_ENV !== 'production' &&

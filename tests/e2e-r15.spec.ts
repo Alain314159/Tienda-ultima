@@ -164,11 +164,12 @@ test('C-P4 Compras: costo ∞ (el navegador lo vacía) y costo 0 se rechazan; la
 test('C-P4 Gasto: monto ∞ (el navegador lo vacía) se rechaza; el gasto válido se guarda', async ({ page }) => {
   const errores = vigilarErrores(page);
   await abrirAppLimpia(page);
+  // Auditoría 26: un gasto que sale de caja no puede dejarla negativa
+  // (mismo criterio que compra/retiro). Sin saldo, el gasto válido de
+  // $50 se rechaza con «No hay suficiente en caja», así que se aporta
+  // primero como un usuario (aportar deja la vista en Caja).
+  await aportar(page);
 
-  await page.click('nav button:has-text("Más")');
-  await esperar(700);
-  await page.click('.sheet button:has-text("Caja")');
-  await esperar(1200);
   await page.locator('.card:has-text("Merma, gastos y arqueo") button:has-text("Registrar gasto")').click();
   await esperar(600);
 

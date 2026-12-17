@@ -25,6 +25,14 @@
     nada los exigía — `npm ls braces uuid` y el grep en el lock daban
     vacío. Si algún CVE futuro vuelve a exigir un override, se
     documenta aquí qué lo exige antes de añadirlo.
+  - Override `tar: ^8.0.2` (2026-12-17): @capacitor/cli 8.x fija
+    `tar ^7.5.3` y `tar <=8.0.1` salió **high** en `npm audit`
+    (extracción de archivos, GHSA-25mm-r35j-6hgm y relacionadas),
+    tumbando el gate `npm audit --audit-level=high` de CI. El CLI
+    solo usa `tar.extract({file, cwd})` (util/template.js y
+    util/spm.js), API estable en tar 8, así que el override no
+    rompe `cap sync`. Se retira cuando @capacitor/cli declare
+    tar ^8 o se migre a Capacitor 9 (D-E2).
 
 ## Vigilancia de vulnerabilidades (D-M3 / D-E3)
 
