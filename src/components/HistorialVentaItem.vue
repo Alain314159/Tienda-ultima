@@ -1,0 +1,83 @@
+<template>
+  <!-- Ítem del historial de ventas (#15 auditoría: extraído de
+       VentasView, donde el bloque estaba duplicado para período actual
+       y períodos cerrados). Sin cambio de comportamiento. -->
+  <div class="item" :class="{ anulada: venta.anulada }" :id="'ref-' + venta.id">
+    <div
+      class="info u-6bdccd96"
+      role="button"
+      tabindex="0"
+      :aria-expanded="expandida"
+      :aria-label="'Ver detalle de la venta del ' + fmtFH(venta.fecha)"
+      @click="emit('toggle')"
+      @keydown="teclaActiva($event, () => emit('toggle'))"
+    >
+      <div class="nm">
+        {{
+          itemsVenta(venta).length > 1
+            ? itemsVenta(venta)[0].nombre + ' +' + (itemsVenta(venta).length - 1) + ' más'
+            : itemsVenta(venta)
+                .map((x) => x.nombre + ' ×' + fmtCant(x.cantidad))
+                .join(', ')
+        }}
+      </div>
+      <div class="det">
+        {{ fmtFH(venta.fecha) }} · <b class="u-39c5da7c">{{ fmt(venta.total) }}</b> ·
+        <span class="pos">+{{ fmt(venta.ganancia) }}</span>
+        <span v-if="metodoPagoDeVenta(venta) !== 'efectivo'"> · {{ etiquetaMetodoPago(venta.metodoPago) }}</span>
+        <span v-if="venta.anulada && venta.motivoAnulacion"> · Motivo: {{ venta.motivoAnulacion }}</span>
+      </div>
+      <div v-if="expandida" class="venta-items-expand u-c8c2eb98">
+        <div
+          v-for="(it, idx) in itemsVenta(venta)"
+          :key="(it as unknown as Record<string, unknown>).id as PropertyKey"
+          class="u-061309f4"
+        >
+          <span
+            >{{ it.nombre }} × {{ fmtCant(it.cantidad)
+            }}<span v-if="it.anulado && it.motivoAnulacion"> · Motivo: {{ it.motivoAnulacion }}</span></span
+          >
+          <div class="u-d93d58fa">
+            <span>{{ fmt(it.precio * it.cantidad) }}</span>
+            <button
+              v-if="editable && !venta.anulada && !it.anulado"
+              class="link-btn u-e7e92c4c"
+              @click.stop="emit('quitar', idx)"
+              :aria-label="'Quitar ' + it.nombre + ' de esta venta'"
+            >
+              Quitar
+            </button>
+            <span v-if="it.anulado" class="badge arch u-de0c8012">ANULADO</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <!-- W5 (2026-12-09, §9): UN solo botón «Anular» por venta, en la fila
+         (la venta completa); anular un producto se llama «Quitar». Solo
+         en el período actual (`mostrarAnular`). -->
+    <div v-if="mostrarAnular" class="u-3c03a7ed">
+      <button v-if="editable && !venta.anulada" class="link-btn" @click="emit('anular')">Anular</button>
+      <span v-else class="badge arch">ANULADA</span>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { fmt, fmtCant, fmtFH } from '../utils/formato';
+import { metodoPagoDeVenta, itemsVenta, etiquetaMetodoPago } from '../types';
+import type { Venta } from '../types';
+import { teclaActiva } from '../utils/teclado';
+
+defineProps<{
+  venta: Venta;
+  expandida: boolean;
+  editable: boolean;
+  mostrarAnular?: boolean;
+}>();
+
+const emit = defineEmits<{
+  toggle: [];
+  anular: [];
+  quitar: [idx: number];
+}>();
+</script>

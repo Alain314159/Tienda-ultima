@@ -10,7 +10,7 @@ import { ventasEfectivo } from '../services/saldoCaja';
 import { n, m, q } from '../utils/numero';
 import { P } from '../utils/persistencia';
 import { db } from '../db';
-import { fechaLocal, ordenarPorFecha } from '../utils/fecha';
+import { crearEnPeriodo, fechaLocal, ordenarPorFecha } from '../utils/fecha';
 import { assertFechaEnPeriodoActual } from '../utils/periodo';
 import { contienePlegado, plegarAcentos } from '../utils/texto';
 import { cuentaEnPeriodoActual } from '../services/conflictos';
@@ -86,6 +86,17 @@ export const useVentasStore = defineStore('ventas', () => {
    * reescribe (cuarentena, no reparación silenciosa).
    */
   const ventasEnCuarentena = ref<Venta[]>([]);
+  // #17 auditoría: ventana del historial. Abrir Ventas ya no materializa
+  // toda la tabla: se retienen solo las N más recientes (consulta por
+  // índice fecha) y el resto se agrega en streaming sin retener filas
+  // (masVendidos, cuarentena, precio anterior). `ventas` completo solo
+  // se carga cuando una vista lo asegura (Caja, Resúmenes, insights).
+  const LIMITE_VENTANA = 200;
+  const ventasVentana = ref<Venta[]>([]);
+  const limiteVentana = ref(LIMITE_VENTANA);
+  const totalVentasBD = ref(0);
+  const aggMasVendidos = ref<Map<string, { cantidad: number; veces: number; nombre: string }> | null>(null);
+  const ventasPrecioAnteriorAgg = ref(0);
   const carrito = ref<ItemCarrito[]>([]);
   // C-P6 (lote r15): busqVenta/focusVenta/ventaExpandida ya NO viven
   // aquí (son estado de pantalla: useUIStore). Los getters los leen
@@ -93,6 +104,9 @@ export const useVentasStore = defineStore('ventas', () => {
   // (C-P2): el store nunca instancia otro store en el setup.
 
   const cargas = crearRegistroCargas({ ventas: cargarVentas });
+  const hayMasVentasVentana = computed(
+    () => !cargas.ventas.cargado.value && ventasVentana.value.length < totalVentasBD.value
+  );
 
   // ===== GETTERS =====
 
@@ -259,6 +273,19 @@ export const useVentasStore = defineStore('ventas', () => {
    * vender con un toque. Una sola pasada por las ventas (O(V·I)).
    */
   const masVendidos = computed<MasVendido[]>(() => {
+    // Con ventana (sin tabla completa) el agregado en streaming de
+    // cargarVentanaVentas da el mismo top sin retener el historial.
+    if (!cargas.ventas.cargado.value && aggMasVendidos.value) {
+      const stockMap0 = useLotesStore().stockMap;
+      const lista0: MasVendido[] = [];
+      for (const [productoId, acc] of aggMasVendidos.value) {
+        const producto = useProductosStore().prodsActivos.find((p) => p.id === productoId);
+        if (!producto || (stockMap0[productoId] || 0) <= 0) continue;
+        lista0.push({ producto, cantidadVendida: acc.cantidad, numVentas: acc.veces });
+      }
+      lista0.sort((a, b) => b.cantidadVendida - a.cantidadVendida || b.numVentas - a.numVentas);
+      return lista0.slice(0, 8);
+    }
     const porProd = new Map<string, { cantidad: number; veces: number; nombre: string }>();
     for (const v of ventas.value) {
       if (v.anulada) continue;
@@ -412,11 +439,81 @@ export const useVentasStore = defineStore('ventas', () => {
       }
       ventasEnCuarentena.value = malas;
       ventas.value = filas;
+      totalVentasBD.value = filas.length;
+      ventasVentana.value = ordenarPorFecha(filas, (a) => a.fecha).slice(0, limiteVentana.value);
+      aggMasVendidos.value = null;
       cargas.ventas.marcarCargado();
     } catch (e) {
       console.error('Error cargando ventas:', e);
       throw e;
     }
+  }
+
+  /** Sanea items en memoria (H-E4) y devuelve si estaba en cuarentena. */
+  function sanearVenta(v: Venta): boolean {
+    if (Array.isArray(v.items)) return false;
+    v.items = [];
+    return true;
+  }
+
+  /**
+   * Ventana del historial (#17): retiene solo las `limite` ventas más
+   * recientes por índice de fecha. El resto de la tabla se recorre en
+   * streaming (`each`, una fila cada vez) solo para agregados que la
+   * vista necesita sin retener filas: masVendidos, cuarentena y
+   * precio-anterior del período. No marca la tabla como cargada: los
+   * totales siguen saliendo de los agregados de arranque y quien
+   * necesite el historial completo asegura la tabla como antes.
+   */
+  async function cargarVentanaVentas(limite = limiteVentana.value) {
+    limiteVentana.value = limite;
+    if (cargas.ventas.cargado.value) {
+      ventasVentana.value = ventasOrdenadas.value.slice(0, limite);
+      totalVentasBD.value = ventas.value.length;
+      return;
+    }
+    const filas = await db.ventas.orderBy('fecha').reverse().limit(limite).toArray();
+    for (const v of filas) sanearVenta(v);
+    const malas: Venta[] = [];
+    const porProd = new Map<string, { cantidad: number; veces: number; nombre: string }>();
+    const periodoInicio = useConfigStore().periodoInicio;
+    let total = 0;
+    let precioAnterior = 0;
+    await db.ventas.each((v) => {
+      total += 1;
+      if (!Array.isArray(v.items)) malas.push({ ...v, items: [] });
+      if (v.anulada) return;
+      if (v.precioAnterior && crearEnPeriodo(periodoInicio ?? 0)(v.fecha)) precioAnterior += 1;
+      for (const it of v.items || []) {
+        if (it.anulado || it.ventaRapida) continue;
+        const acc = porProd.get(it.productoId) || { cantidad: 0, veces: 0, nombre: it.nombre };
+        acc.cantidad = q(acc.cantidad + n(it.cantidad));
+        acc.veces += 1;
+        acc.nombre = it.nombre;
+        porProd.set(it.productoId, acc);
+      }
+    });
+    ventasVentana.value = filas;
+    totalVentasBD.value = total;
+    ventasEnCuarentena.value = malas;
+    aggMasVendidos.value = porProd;
+    ventasPrecioAnteriorAgg.value = precioAnterior;
+  }
+
+  /** Amplía la ventana del historial en un bloque más. */
+  async function cargarMasVentasVentana() {
+    await cargarVentanaVentas(limiteVentana.value + LIMITE_VENTANA);
+  }
+
+  /** Busca en tabla completa o en ventana (anular desde el historial). */
+  function buscarVenta(id: string): Venta | undefined {
+    return ventas.value.find((x) => x.id === id) || ventasVentana.value.find((x) => x.id === id);
+  }
+
+  /** Tras mutar: recarga completa solo si ya estaba cargada; si no, ventana. */
+  async function recargarVentasTrasCambio() {
+    if (cargas.ventas.cargado.value) await cargarVentas();
+    else await cargarVentanaVentas();
   }
 
   /**
@@ -432,7 +529,7 @@ export const useVentasStore = defineStore('ventas', () => {
   async function anularVenta(id: string, motivo?: string, opciones?: { permitirPeriodoCerrado?: boolean }) {
     const configStore = useConfigStore();
     const lotesStore = useLotesStore();
-    const v = ventas.value.find((x) => x.id === id);
+    const v = buscarVenta(id);
     if (!v || v.anulada) return;
     const motivoLimpio = (motivo || '').trim();
     if (!motivoLimpio) throw new Error('Escribe el motivo de la anulación');
@@ -488,7 +585,7 @@ export const useVentasStore = defineStore('ventas', () => {
         await aplicarLotesEnBD(usos, -1);
       });
 
-      await cargarVentas();
+      await recargarVentasTrasCambio();
       await lotesStore.cargarLotes();
       // Si la venta era fiada sin abonos, su fiado se borró en la
       // transacción: dejar el store de fiados al día.
@@ -498,7 +595,7 @@ export const useVentasStore = defineStore('ventas', () => {
     } catch (e) {
       // La transacción revirtió la BD, pero el flag optimista del guard
       // anti doble-tap quedó puesto: resincronizar desde la BD
-      await Promise.allSettled([cargarVentas(), lotesStore.cargarLotes()]);
+      await Promise.allSettled([recargarVentasTrasCambio(), lotesStore.cargarLotes()]);
       console.error('Error anulando venta:', e);
       throw e;
     }
@@ -515,7 +612,7 @@ export const useVentasStore = defineStore('ventas', () => {
    * nunca vuelve a marcar una venta resuelta.
    */
   async function resolverConflicto(id: string, resolucion: 'fiado' | 'encargo', cliente?: string) {
-    const v = ventas.value.find((x) => x.id === id);
+    const v = buscarVenta(id);
     if (!v || v.anulada) return;
     if (!v.estadoConflicto) return;
     let clienteLimpio = '';
@@ -545,7 +642,7 @@ export const useVentasStore = defineStore('ventas', () => {
     });
     // Dejar los stores al día: la venta sale de la lista de conflictos y
     // el fiado aparece en Fiados sin recargar la vista.
-    await cargarVentas();
+    await recargarVentasTrasCambio();
     if (resolucion === 'fiado') {
       await recargarStores('fiados').catch((e) => console.warn('recargar fiados', e));
     }
@@ -563,7 +660,7 @@ export const useVentasStore = defineStore('ventas', () => {
   async function anularProductoEnVenta(ventaId: string, itemIndex: number, motivo?: string) {
     const configStore = useConfigStore();
     const lotesStore = useLotesStore();
-    const v = ventas.value.find((x) => x.id === ventaId);
+    const v = buscarVenta(ventaId);
     if (!v || v.anulada) return;
     const motivoLimpio = (motivo || '').trim();
     if (!motivoLimpio) throw new Error('Escribe el motivo de la anulación');
@@ -635,7 +732,7 @@ export const useVentasStore = defineStore('ventas', () => {
         }
       });
 
-      await cargarVentas();
+      await recargarVentasTrasCambio();
       await lotesStore.cargarLotes();
       await recargarStores('fiados').catch((e) => console.warn('recargar fiados', e));
       // La anulación parcial cambia totales y COGS: regenerar solo sus asientos (P2-B, 4.4)
@@ -644,7 +741,7 @@ export const useVentasStore = defineStore('ventas', () => {
       );
     } catch (e) {
       // Ídem anularVenta: resync si la transacción revirtió
-      await Promise.allSettled([cargarVentas(), lotesStore.cargarLotes()]);
+      await Promise.allSettled([recargarVentasTrasCambio(), lotesStore.cargarLotes()]);
       console.error('Error anulando producto:', e);
       throw e;
     }
@@ -683,6 +780,12 @@ export const useVentasStore = defineStore('ventas', () => {
     validarPrecio,
     limpiarCarrito,
     cargarVentas,
+    ventasVentana,
+    hayMasVentasVentana,
+    totalVentasBD,
+    ventasPrecioAnteriorAgg,
+    cargarVentanaVentas,
+    cargarMasVentasVentana,
     cargado: cargas.ventas.cargado,
     asegurarVentas: cargas.ventas.asegurar,
     anularVenta,
