@@ -306,6 +306,11 @@ describe('H-E5: timeout en la sync de nube', () => {
 describe('H-P1: GastoForm rechaza fecha futura', () => {
   async function montarCaja() {
     useConfigStore().cfg.periodoInicio = '2026-01-01T00:00:00.000Z';
+    // Auditoría 26: un gasto que sale de caja no puede dejarla negativa
+    // (mismo criterio que compra/retiro). El gasto del test es de 100 y
+    // sale de caja por defecto: sin saldo se rechaza aunque la fecha sea
+    // hoy, así que la caja se siembra con 1000.
+    useConfigStore().cfg.capitalInicial = 1000;
     const wrapper = mount(CajaView, {
       global: { components: { Icon: AppIcon }, stubs: { teleport: true } },
     });

@@ -253,10 +253,16 @@ describe('useCajaStore', () => {
   });
 
   it('hacerArqueo registra arqueo + ajuste si hay diferencia', async () => {
+    // Auditoría 22: la diferencia se recalcula como cajaFisica menos el
+    // saldo fresco (el parámetro ya no manda: con caja en 0, contar 1000
+    // es un sobrante de +1000, no un faltante de -50). Para un faltante
+    // de -50 contando 1000, el sistema tiene que tener 1050.
+    useConfigStore().cfg.capitalInicial = 1050;
     const s = useCajaStore();
     await s.hacerArqueo(1000, -50, 'Faltante');
 
     expect(s.arqueos.length).toBe(1);
+    expect(s.arqueos[0].cajaSistema).toBe(1050);
     expect(s.arqueos[0].cajaFisica).toBe(1000);
     expect(s.arqueos[0].faltanteSobrante).toBe(-50);
     // diferencia != 0 => movimiento de ajuste egreso

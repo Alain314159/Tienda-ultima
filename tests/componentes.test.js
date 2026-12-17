@@ -180,9 +180,10 @@ describe('VentasView.vue (regresión v-memo expansión)', () => {
       anulada: false,
     };
     ventasStore.ventas = [venta];
-    // La venta vive también en la BD, no solo en memoria: VentasView recarga
-    // las ventas y los productos desde IndexedDB al montar (asegurarVentas /
-    // asegurarProductos) y esa recarga pisa la siembra en memoria. Antes el
+    // La venta vive también en la BD, no solo en memoria: VentasView carga
+    // la ventana del historial y los productos desde IndexedDB al montar
+    // (cargarVentanaVentas / asegurarProductos) y esa recarga pisa la
+    // siembra en memoria. Antes el
     // test ganaba la carrera porque la BD estaba fría; con la limpieza global
     // de tests/setup.js (P1-D) la BD ya está abierta y la recarga llega antes
     // de la aserción. Sembrar en BD deja el test autocontenido.
@@ -191,7 +192,10 @@ describe('VentasView.vue (regresión v-memo expansión)', () => {
     await db.config.put({ key: 'cfg', value: { periodoInicio: configStore.cfg.periodoInicio } });
 
     const wrapper = mount(VentasView, { global: { stubs: { teleport: true } } });
-    await flushPromises();
+    // #17: el historial ya no sale de `ventas` en memoria sino de la
+    // ventana que se carga async desde la BD al montar; un solo
+    // flushPromises no basta para esa lectura (orderBy + each).
+    await vi.waitFor(() => expect(wrapper.findAll('.item .info').length).toBeGreaterThan(0), { timeout: 5000 });
 
     // El detalle NO está renderizado antes del clic (v-if)
     expect(wrapper.find('.venta-items-expand').exists()).toBe(false);

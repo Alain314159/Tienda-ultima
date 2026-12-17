@@ -90,6 +90,10 @@ describe('hacerArqueo con diferencia', () => {
         anulada: false,
       },
     ];
+    // Auditoría 22: hacerArqueo recalcula contra el saldo FRESCO de la
+    // BD (no el snapshot en memoria), así que la venta tiene que vivir
+    // también en IndexedDB, como en la app real.
+    await db.ventas.put(JSON.parse(JSON.stringify(ventas.ventas[0]))); // sin proxy de Pinia: IndexedDB no lo clona
     const caja = useCajaStore();
     expect(caja.saldoCaja).toBe(190);
 

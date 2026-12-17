@@ -493,6 +493,10 @@ export const useVentasStore = defineStore('ventas', () => {
         porProd.set(it.productoId, acc);
       }
     });
+    // Invariante de la ventana: sin tabla cargada, `ventas` (completo)
+    // va vacío — los getters solo usan los agregados si está vacío y el
+    // resync tras un fallo no debe dejar filas sucias en memoria.
+    ventas.value = [];
     ventasVentana.value = filas;
     totalVentasBD.value = total;
     ventasEnCuarentena.value = malas;
