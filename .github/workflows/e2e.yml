@@ -26,6 +26,9 @@ on:
       - 'src/**'
       - 'tests/smoke.spec.mjs'
       - 'tests/functional.spec.mjs'
+      - 'tests/flujos-anular-arqueo-cierre.spec.mjs'
+      - 'tests/e2e-b5/**'
+      - 'tests/playwright-b5.config.mjs'
       - 'tests/sync-enlace.spec.mjs'
       - 'tests/e2e-a13-verificacion.spec.mjs'
       - 'tests/e2e-a5-empleado.spec.mjs'
@@ -40,16 +43,19 @@ on:
       - 'vite.config.ts'
       - '.github/workflows/e2e.yml'
 
+permissions:
+  contents: read
+
 jobs:
   e2e:
     name: E2E smoke + funcional (Chromium móvil)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Setup Node 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
           cache: 'npm'
@@ -85,6 +91,24 @@ jobs:
           BASE_URL: http://localhost:4173/Tienda-ultima/
           CHROMIUM_PATH: ${{ env.CHROMIUM_PATH }}
 
+      # Auditoria #11: flujos criticos de dinero (anular venta, arqueo,
+      # cierre, restaurar respaldo) gateados en CI, no solo en local.
+      - name: Flujos de dinero (anular, arqueo, cierre, respaldo)
+        run: node tests/flujos-anular-arqueo-cierre.spec.mjs
+        env:
+          BASE_URL: http://localhost:4173/Tienda-ultima/
+          CHROMIUM_PATH: ${{ env.CHROMIUM_PATH }}
+
+      # Auditoria #11: dos pestanas (B5). Necesita preview + dev server.
+      - name: Dos pestanas (B5, cierre remoto y offline)
+        run: |
+          npx vite --port 5173 --strictPort &
+          for i in $(seq 1 30); do curl -sf http://localhost:5173/ > /dev/null && break; sleep 1; done
+          npx playwright test --config tests/playwright-b5.config.mjs
+        env:
+          BASE_URL: http://localhost:4173/Tienda-ultima/
+          DEV_URL: http://localhost:5173/
+
       - name: Prueba del enlace por WiFi (WebRTC real, dos dispositivos)
         run: npm run test:enlace
         env:
@@ -92,7 +116,7 @@ jobs:
 
       - name: Subir capturas si falla
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: e2e-capturas-fallo
           path: '*.png'
@@ -114,10 +138,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Setup Node 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
           cache: 'npm'
@@ -156,10 +180,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Setup Node 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
           cache: 'npm'
@@ -188,7 +212,7 @@ jobs:
 
       - name: Subir trazas si falla
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: playwright-specs-fallo
           path: test-results/
@@ -200,10 +224,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Setup Node 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
           cache: 'npm'
@@ -233,7 +257,7 @@ jobs:
       - name: Auditoría Lighthouse (mediana de 3 corridas, con umbrales)
         run: |
           for i in 1 2 3; do
-            npx --yes lighthouse@12 http://localhost:4173/Tienda-ultima/ \
+            npx --yes lighthouse@12.8.2 http://localhost:4173/Tienda-ultima/ \
               --chrome-flags="--headless=new --no-sandbox --disable-gpu --disable-dev-shm-usage" \
               --only-categories=performance,accessibility,best-practices \
               --output=json --output-path=/tmp/lh-$i.json --quiet
@@ -260,7 +284,7 @@ jobs:
 
       - name: Subir reportes Lighthouse
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: lighthouse-reporte
           path: /tmp/lh-*.json

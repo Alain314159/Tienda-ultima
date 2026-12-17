@@ -3,16 +3,19 @@ name: Quality gates
 on:
   workflow_call:
 
+permissions:
+  contents: read
+
 jobs:
   quality:
     name: Lint + Typecheck + Tests + Build
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Setup Node 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
           cache: 'npm'
@@ -86,7 +89,13 @@ jobs:
       # código 1 cuando hay paquetes desactualizados; por eso tampoco
       # bloquea: su salida se revisa en la revisión periódica
       # (ver docs/DEPENDENCIAS.md).
-      - name: Auditoria de dependencias (npm audit, informativo)
+      # Auditoria #12: high/critical BLOQUEA (no llega a produccion un
+      # CVE grave conocido); moderate queda informativo para revision
+      # periodica sin frenar entregas por ruido transitivo.
+      - name: Auditoria de dependencias (npm audit high, bloqueante)
+        run: npm audit --audit-level=high
+
+      - name: Auditoria de dependencias (npm audit moderate, informativo)
         run: npm audit --audit-level=moderate
         continue-on-error: true
 
