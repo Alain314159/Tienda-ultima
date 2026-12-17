@@ -108,6 +108,7 @@ const MANIFIESTO = {
   minNativeVersionCode: 60000,
   dexieSchemaVersion: 16,
   publishedAt: '2026-12-07T12:00:00.000Z',
+  manifestSignature: 'firma-manifiesto',
   notes: 'Correcciones',
 };
 

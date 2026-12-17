@@ -465,6 +465,28 @@ export const useNubeStore = defineStore('nube', () => {
   ): Promise<boolean> {
     const origen = opciones.origen ?? 'manual';
     if (sincronizando.value || !sesionCorreo.value) return false;
+    // Fail-closed (#27): si esta cuenta es miembro de OTRA tienda y no
+    // hay sesión de empleado legítima en este teléfono, sincronizar
+    // subiría los datos de esta tienda bajo el uid ajeno. Antes solo
+    // se avisaba; ahora la vuelta no corre hasta salir de esa tienda
+    // o entrar con otra cuenta. Con sesión de empleado activa, ser
+    // miembro es lo normal y la sync sigue.
+    if (!opciones.cliente) await comprobarMiembroOtraTienda();
+    if (miembroOtraTienda.value) {
+      let hayEmpleado = false;
+      try {
+        const { useEmpleadoStore } = await import('./useEmpleadoStore');
+        hayEmpleado = useEmpleadoStore().haySesionEmpleado;
+      } catch {
+        hayEmpleado = false;
+      }
+      if (!hayEmpleado) {
+        marcarError(
+          'Esta cuenta pertenece a otra tienda: la sincronización está bloqueada para no mezclar datos. Sal de esa tienda o entra con otra cuenta desde «Nube y cuenta».'
+        );
+        return false;
+      }
+    }
     marcarInicio();
     try {
       const cliente = opciones.cliente ?? clienteNubeDe(await supabase());

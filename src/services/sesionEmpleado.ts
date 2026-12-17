@@ -640,6 +640,25 @@ export async function crearCuentaEmpleadoNube(
       throw new Error('No se pudo leer la cuenta creada. Inténtalo de nuevo.');
     }
     const authUserId = usuarioAuth.user.id;
+    // Consentimiento (#27, migración 0008): la propia cuenta del
+    // empleado, con SU sesión (cliente secundario), consiente ser
+    // agregada a la tienda del jefe. Sin esto, agregar_miembro rechaza
+    // con 'requiere-consentimiento': conocer el uuid ya no basta para
+    // secuestrar una cuenta vacía.
+    const { data: usuarioPrincipal, error: errorPrincipal } = await principal.auth.getUser();
+    if (errorPrincipal || !usuarioPrincipal?.user?.id) {
+      throw new Error('No se pudo leer la cuenta del jefe. Inténtalo de nuevo.');
+    }
+    const rConsentir = await conTimeout(
+      alta.rpc('consentir_membresia', { tienda: usuarioPrincipal.user.id }),
+      TIMEOUT_ENTRAR_NUBE_MS,
+      'empleado: consentir membresía'
+    );
+    if (rConsentir.error) {
+      if (esErrorTransitorio(rConsentir.error))
+        throw errorConCodigo('Sin conexión con la nube. Revisa la conexión e inténtalo de nuevo.', 'sin-conexion');
+      throw new Error(mensajeErrorEntrarCorreo(rConsentir.error));
+    }
     // La membresía: el jefe añade la cuenta a SU tienda.
     let rMiembro: Awaited<ReturnType<SupabaseClient['rpc']>>;
     try {

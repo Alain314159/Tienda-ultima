@@ -280,6 +280,32 @@ export interface ManifiestoOta {
   dexieSchemaVersion: number;
   publishedAt: string;
   notes?: string;
+  /**
+   * Firma RSA-SHA256 (base64) del manifiesto canónico (#28): ata
+   * version/bundleId/sha256/size/pisos a la clave privada. Sin ella,
+   * quien controle el host podía re-servir un bundle viejo firmado
+   * con una versión falsa (replay/downgrade encubierto).
+   */
+  manifestSignature: string;
+}
+
+/**
+ * Texto canónico que firma el manifiesto (#28). Debe coincidir byte a
+ * byte con scripts/generar-manifiesto-ota.mjs.
+ */
+export function manifiestoCanonico(m: Omit<ManifiestoOta, 'manifestSignature' | 'notes'>): string {
+  return [
+    'tienda-pro-ota-manifiesto-v1',
+    m.version,
+    m.bundleId,
+    m.url,
+    m.sha256.toLowerCase(),
+    String(m.size),
+    m.minNativeVersion,
+    String(m.minNativeVersionCode),
+    String(m.dexieSchemaVersion),
+    m.publishedAt,
+  ].join('\n');
 }
 
 /** Tipo de conexión (`@capacitor/network`). */
@@ -394,6 +420,10 @@ export function validarManifiesto(datos: unknown): ManifiestoOta | null {
   const esTexto = (v: unknown): v is string => typeof v === 'string' && v.length > 0;
   const esSemver = (v: unknown) => typeof v === 'string' && /^\d+\.\d+\.\d+$/.test(v);
   if (!esSemver(m.version) || !esTexto(m.bundleId) || !esTexto(m.url)) return null;
+  // #28: bundleId es la versión y la URL es exactamente su bundle;
+  // nada de rutas con ids arbitrarios antes de verificar.
+  if (m.bundleId !== m.version) return null;
+  if (!esTexto(m.manifestSignature)) return null;
   if (!esTexto(m.sha256) || !/^[0-9a-f]{64}$/i.test(m.sha256)) return null;
   if (!esTexto(m.signature)) return null;
   if (typeof m.size !== 'number' || !Number.isFinite(m.size) || m.size <= 0 || m.size > TAMANO_MAX_BUNDLE_OTA) {
@@ -406,7 +436,9 @@ export function validarManifiesto(datos: unknown): ManifiestoOta | null {
   if (m.notes !== undefined && typeof m.notes !== 'string') return null;
   try {
     // Oleada 1, punto 7: solo https y solo el origen OTA propio.
-    if (new URL(m.url).origin !== ORIGEN_OTA) return null;
+    const u = new URL(m.url);
+    if (u.origin !== ORIGEN_OTA) return null;
+    if (u.pathname !== `/bundle-${m.version}.zip` || u.search || u.hash) return null;
   } catch {
     return null;
   }
@@ -422,6 +454,7 @@ export function validarManifiesto(datos: unknown): ManifiestoOta | null {
     dexieSchemaVersion: m.dexieSchemaVersion as number,
     publishedAt: m.publishedAt as string,
     notes: m.notes as string | undefined,
+    manifestSignature: m.manifestSignature as string,
   };
 }
 
@@ -455,7 +488,9 @@ export async function versionInstalada(): Promise<{ version: string; versionCode
  * No lanza: cualquier fallo se devuelve como `motivo`.
  * Con `forzar: true` ignora el intervalo de 6 h entre comprobaciones.
  */
-export async function comprobarActualizacion(opciones: { forzar?: boolean } = {}): Promise<ComprobacionOta> {
+export async function comprobarActualizacion(
+  opciones: { forzar?: boolean; clavePublicaPem?: string } = {}
+): Promise<ComprobacionOta> {
   if (!esNativo()) return { disponible: false, motivo: 'web' };
   const conexion = await tipoConexion();
   if (conexion === 'none') return { disponible: false, motivo: 'sin-internet', tipoConexion: conexion };
@@ -489,6 +524,11 @@ export async function comprobarActualizacion(opciones: { forzar?: boolean } = {}
     return { disponible: false, motivo: 'red', tipoConexion: conexion };
   }
   if (!manifiesto) return { disponible: false, motivo: 'manifiesto-invalido', tipoConexion: conexion };
+  // #28: sin firma de manifiesto válida no hay actualización, aunque
+  // el zip viejo que apunte lleve firma válida de bundle.
+  if (!(await verificarManifiesto(manifiesto, opciones.clavePublicaPem))) {
+    return { disponible: false, motivo: 'manifiesto-invalido', tipoConexion: conexion };
+  }
 
   const instalada = await versionInstalada();
   if (!instalada) return { disponible: false, motivo: 'sin-version', tipoConexion: conexion };
@@ -693,6 +733,35 @@ export async function verificarZip(
 }
 
 /**
+ * Verifica la firma del manifiesto (#28) con la clave pública OTA.
+ * Nunca lanza. `clavePublicaPem` solo para tests.
+ */
+export async function verificarManifiesto(
+  manifiesto: ManifiestoOta,
+  clavePublicaPem: string = CLAVE_PUBLICA_OTA
+): Promise<boolean> {
+  try {
+    const der = pemADer(clavePublicaPem);
+    if (!der) return false;
+    const clave = await crypto.subtle.importKey(
+      'spki',
+      der as BufferSource,
+      { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
+      false,
+      ['verify']
+    );
+    const firma = base64ABytes(manifiesto.manifestSignature);
+    const datos = new TextEncoder().encode(manifiestoCanonico(manifiesto));
+    const ok = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', clave, firma as BufferSource, datos as BufferSource);
+    if (!ok) Log.warn('ota: firma del manifiesto no válida');
+    return ok;
+  } catch (e) {
+    Log.warn('ota: verificación del manifiesto falló', e);
+    return false;
+  }
+}
+
+/**
  * Instala un zip verificado como bundle del plugin:
  * descomprime (fflate), escribe cada archivo en
  * `_capacitor_live_update_bundles/<bundleId>/` (Directory.Data, que es
@@ -754,6 +823,9 @@ export async function descargarActualizacion(
   if (!esNativo()) return { ok: false, motivo: 'web' };
   if (descargaEnCurso) return { ok: false, motivo: 'en-curso' };
   if (!validarManifiesto(manifiesto)) return { ok: false, motivo: 'manifiesto-invalido' };
+  if (!(await verificarManifiesto(manifiesto, opciones.clavePublicaPem))) {
+    return { ok: false, motivo: 'manifiesto-invalido' };
+  }
 
   const conexion = await tipoConexion();
   if (conexion === 'cellular' && !opciones.permitirDatos) {
@@ -986,7 +1058,7 @@ export async function comprobarEnSegundoPlano(
 ): Promise<void> {
   try {
     if (!esNativo()) return;
-    const c = await comprobarActualizacion();
+    const c = await comprobarActualizacion({ clavePublicaPem: opciones.clavePublicaPem });
     if (!c.disponible || !c.manifiesto) return;
     if (c.tipoConexion !== 'wifi') return;
     await descargarActualizacion(c.manifiesto, { clavePublicaPem: opciones.clavePublicaPem });

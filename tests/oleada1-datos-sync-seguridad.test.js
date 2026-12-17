@@ -358,6 +358,7 @@ describe('punto 7: OTA, PIN legacy y assert de CI', () => {
     minNativeVersionCode: 70000,
     dexieSchemaVersion: 17,
     publishedAt: '2026-12-15T00:00:00.000Z',
+    manifestSignature: 'firma-manifiesto',
   };
 
   it('validarManifiesto exige origen OTA y tope de tamaño', () => {

@@ -51,6 +51,11 @@ function firmar(bytes) {
 }
 
 let dirTmp;
+function rutaClavePrueba() {
+  const ruta = join(dirTmp, 'clave-prueba.pem');
+  writeFileSync(ruta, parPrueba.privateKey.export({ type: 'pkcs8', format: 'pem' }));
+  return ruta;
+}
 function zipPrueba() {
   return zipSync({
     'index.html': strToU8('<html><body>Tienda Pro 6.0.0</body></html>'),
@@ -106,6 +111,7 @@ describe('O4: generarManifiesto', () => {
       urlBase: URL_BASE_OTA,
       zipRuta: rutaZip,
       firmaBase64: firmar(bytes),
+      clavePrivadaPem: parPrueba.privateKey.export({ type: 'pkcs8', format: 'pem' }),
       notas: 'Lote O4 de prueba',
     });
     expect(manifiesto.version).toBe(PKG.version);
@@ -136,6 +142,7 @@ describe('O4: generarManifiesto', () => {
       urlBase: URL_BASE_OTA,
       zipRuta: rutaZip,
       firmaBase64: firmar(bytes),
+      clavePrivadaPem: parPrueba.privateKey.export({ type: 'pkcs8', format: 'pem' }),
     });
     expect(manifiesto).not.toHaveProperty('notes');
     expect(validarManifiesto(manifiesto)).toEqual(manifiesto);
@@ -150,6 +157,7 @@ describe('O4: generarManifiesto', () => {
       urlBase: URL_BASE_OTA,
       zipRuta: rutaZip,
       firmaBase64: firmar(bytes),
+      clavePrivadaPem: parPrueba.privateKey.export({ type: 'pkcs8', format: 'pem' }),
     };
     expect(() => generarManifiesto({ ...base, version: '6.0' })).toThrow('semver');
     expect(() => generarManifiesto({ ...base, firmaBase64: '' })).toThrow('firma');
@@ -177,6 +185,7 @@ describe('O4: piso nativo OTA', () => {
         urlBase: URL_BASE_OTA,
         zipRuta: rutaZip,
         firmaBase64: firmar(bytes),
+        clavePrivadaPem: parPrueba.privateKey.export({ type: 'pkcs8', format: 'pem' }),
       },
     };
   }
@@ -231,6 +240,7 @@ describe('O4: piso nativo OTA', () => {
       firma: firmar(bytes),
       salida,
       notas: 'Piso OTA de prueba',
+      clavePrivadaRuta: rutaClavePrueba(),
     });
     const leido = JSON.parse(readFileSync(salida, 'utf8'));
     expect(leido).toEqual(manifiesto);
@@ -252,6 +262,7 @@ describe('O4: generarManifiestoArchivo (extremo a extremo)', () => {
       firma: firmar(bytes),
       salida,
       notas: 'Publicación de prueba O4',
+      clavePrivadaRuta: rutaClavePrueba(),
     });
     const leido = JSON.parse(readFileSync(salida, 'utf8'));
     expect(leido).toEqual(manifiesto);

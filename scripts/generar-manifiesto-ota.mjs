@@ -40,7 +40,7 @@
  *     --salida ota-dist/updates.json \
  *     [--notas "texto"] [--url-base https://tienda-pro-ota.pages.dev]
  */
-import { createHash } from 'node:crypto';
+import { createHash, sign as firmarCripto } from 'node:crypto';
 import { readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -77,6 +77,25 @@ export function sha256DeArchivo(ruta) {
  * No toca el disco (salvo leer el zip para el hash y el tamaño): la
  * escritura la hace `generarManifiestoArchivo`.
  */
+/**
+ * Texto canónico firmado del manifiesto (#28). Debe coincidir byte a
+ * byte con manifiestoCanonico() en src/sync/ota.ts.
+ */
+export function manifiestoCanonico(m) {
+  return [
+    'tienda-pro-ota-manifiesto-v1',
+    m.version,
+    m.bundleId,
+    m.url,
+    m.sha256.toLowerCase(),
+    String(m.size),
+    m.minNativeVersion,
+    String(m.minNativeVersionCode),
+    String(m.dexieSchemaVersion),
+    m.publishedAt,
+  ].join('\n');
+}
+
 export function generarManifiesto(opciones) {
   const { version, versionCode, dexieSchemaVersion, urlBase, zipRuta, firmaBase64, notas } = opciones;
   if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error(`generar-manifiesto-ota: versión no semver x.y.z: "${version}"`);
@@ -106,11 +125,24 @@ export function generarManifiesto(opciones) {
     publishedAt: new Date().toISOString(),
   };
   if (notas && notas.trim() !== '') manifiesto.notes = notas.trim();
+  // #28: firma del manifiesto canónico con la misma clave privada que
+  // firma el zip. Sin clave no hay manifiesto: publicar uno sin firmar
+  // dejaría la app sin actualización (lo rechaza) o, peor, reabriría
+  // el replay de bundles viejos con versión falsa.
+  const clavePrivadaPem = opciones.clavePrivadaPem;
+  if (!clavePrivadaPem || typeof clavePrivadaPem !== 'string' || clavePrivadaPem.trim() === '') {
+    throw new Error('generar-manifiesto-ota: falta la clave privada para firmar el manifiesto (--clave-privada)');
+  }
+  manifiesto.manifestSignature = firmarCripto(
+    'sha256',
+    Buffer.from(manifiestoCanonico(manifiesto), 'utf8'),
+    clavePrivadaPem
+  ).toString('base64');
   return manifiesto;
 }
 
 /** Genera el manifiesto y lo escribe en `salida`. Devuelve el manifiesto. */
-export function generarManifiestoArchivo({ zip, firma, salida, notas, urlBase = URL_BASE_OTA }) {
+export function generarManifiestoArchivo({ zip, firma, salida, notas, urlBase = URL_BASE_OTA, clavePrivadaRuta }) {
   const pkg = JSON.parse(readFileSync(join(RAIZ, 'package.json'), 'utf8'));
   const version = pkg.version;
   const versionCode = versionCodeDe(version);
@@ -119,7 +151,9 @@ export function generarManifiestoArchivo({ zip, firma, salida, notas, urlBase = 
   const minNativeVersion = typeof pkg.otaMinNativeVersion === 'string' && pkg.otaMinNativeVersion.trim() !== '' ? pkg.otaMinNativeVersion.trim() : version;
   const minNativeVersionCode = versionCodeDe(minNativeVersion);
   const dexieSchemaVersion = versionEsquemaMaxima(readFileSync(join(RAIZ, 'src', 'db.ts'), 'utf8'));
-  const manifiesto = generarManifiesto({ version, versionCode, minNativeVersion, minNativeVersionCode, dexieSchemaVersion, urlBase, zipRuta: zip, firmaBase64: firma, notas });
+  if (!clavePrivadaRuta) throw new Error('generar-manifiesto-ota: falta --clave-privada <ruta.pem>');
+  const clavePrivadaPem = readFileSync(clavePrivadaRuta, 'utf8');
+  const manifiesto = generarManifiesto({ version, versionCode, minNativeVersion, minNativeVersionCode, dexieSchemaVersion, urlBase, zipRuta: zip, firmaBase64: firma, notas, clavePrivadaPem });
   writeFileSync(salida, `${JSON.stringify(manifiesto, null, 2)}\n`, 'utf8');
   console.log(`generar-manifiesto-ota: ${salida} (versión ${version}, bundle ${manifiesto.bundleId}, piso nativo ${minNativeVersion}, ${manifiesto.size} bytes, sha256 ${manifiesto.sha256.slice(0, 12)}…, esquema Dexie ${dexieSchemaVersion})`);
   return manifiesto;
@@ -143,5 +177,6 @@ if (esEjecucionDirecta) {
     salida: leerArg('--salida', argv),
     notas: argv.includes('--notas') ? leerArg('--notas', argv) : undefined,
     urlBase: argv.includes('--url-base') ? leerArg('--url-base', argv) : URL_BASE_OTA,
+    clavePrivadaRuta: leerArg('--clave-privada', argv),
   });
 }
