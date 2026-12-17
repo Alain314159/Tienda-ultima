@@ -39,7 +39,10 @@ vi.mock('../src/features', () => ({ CUENTAS_EMPLEADOS_ACTIVO: true }));
 
 /** Cliente falso para los RPC de membresía (`agregar_miembro`, `revocar_miembro`). */
 function clientePrincipalFalso({ rpc }) {
-  return { auth: {}, rpc: vi.fn(rpc) };
+  return {
+    auth: { getUser: vi.fn(async () => ({ data: { user: { id: 'uid_jefe' } }, error: null })) },
+    rpc: vi.fn(rpc),
+  };
 }
 
 const rpcOk = async () => ({ data: null, error: null });
@@ -495,6 +498,7 @@ describe('useEquipoStore: crear cuenta en la nube (login directo 2026-12-07)', (
         updateUser: vi.fn(async () => ({ data: {}, error: null })),
         signOut: vi.fn(async () => ({})),
       },
+      rpc: vi.fn(async () => ({ data: null, error: null })),
     };
   }
 

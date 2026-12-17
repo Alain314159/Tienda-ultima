@@ -167,6 +167,7 @@ import {
   sha256Hex,
   tipoConexion,
   validarManifiesto,
+  manifiestoCanonico,
   verificarZip,
   versionInstalada,
   volverVersionApk,
@@ -215,8 +216,17 @@ async function fetchFalso(url, opciones = {}) {
   return respuesta(206, trozo);
 }
 
+function firmarManifiesto(m) {
+  m.manifestSignature = firmarCripto(
+    'sha256',
+    Buffer.from(manifiestoCanonico(m), 'utf8'),
+    parPrueba.privateKey
+  ).toString('base64');
+  return m;
+}
+
 function manifiestoBase(zipBytes) {
-  return {
+  const m = {
     version: '6.1.0',
     bundleId: '6.1.0',
     url: 'https://tienda-pro-ota.pages.dev/bundle-6.1.0.zip',
@@ -229,6 +239,12 @@ function manifiestoBase(zipBytes) {
     publishedAt: '2026-12-07T12:00:00.000Z',
     notes: 'Prueba',
   };
+  m.manifestSignature = firmarCripto(
+    'sha256',
+    Buffer.from(manifiestoCanonico(m), 'utf8'),
+    parPrueba.privateKey
+  ).toString('base64');
+  return m;
 }
 
 let zipBytes;
@@ -323,17 +339,20 @@ describe('O2: tipoConexion', () => {
 describe('O2: comprobarActualizacion', () => {
   it('en web no comprueba nada', async () => {
     mocks.nativo = false;
-    expect(await comprobarActualizacion()).toMatchObject({ disponible: false, motivo: 'web' });
+    expect(await comprobarActualizacion({ clavePublicaPem: CLAVE_PUBLICA_TEST })).toMatchObject({
+      disponible: false,
+      motivo: 'web',
+    });
   });
 
   it('sin internet no pide el manifiesto', async () => {
     mocks.conexion = 'none';
-    const c = await comprobarActualizacion();
+    const c = await comprobarActualizacion({ clavePublicaPem: CLAVE_PUBLICA_TEST });
     expect(c).toMatchObject({ disponible: false, motivo: 'sin-internet' });
   });
 
   it('encuentra la 6.1.0 cuando la instalada es la 6.0.0 del APK', async () => {
-    const c = await comprobarActualizacion();
+    const c = await comprobarActualizacion({ clavePublicaPem: CLAVE_PUBLICA_TEST });
     expect(c.disponible).toBe(true);
     expect(c.manifiesto?.version).toBe('6.1.0');
     expect(c.tipoConexion).toBe('wifi');
@@ -344,50 +363,69 @@ describe('O2: comprobarActualizacion', () => {
 
   it('no ofrece nada si la instalada ya es la del manifiesto', async () => {
     mocks.LiveUpdate.getVersionName.mockResolvedValue({ versionName: '6.1.0' });
-    const c = await comprobarActualizacion();
+    const c = await comprobarActualizacion({ clavePublicaPem: CLAVE_PUBLICA_TEST });
     expect(c).toMatchObject({ disponible: false, motivo: 'actualizado' });
   });
 
   it('compara contra el bundle OTA en uso, no contra el APK', async () => {
     mocks.LiveUpdate.getCurrentBundle.mockResolvedValue({ bundleId: '6.1.0' });
-    const c = await comprobarActualizacion();
+    const c = await comprobarActualizacion({ clavePublicaPem: CLAVE_PUBLICA_TEST });
     expect(c).toMatchObject({ disponible: false, motivo: 'actualizado' });
-    servidor.manifiesto = { ...manifiesto, version: '6.2.0', bundleId: '6.2.0' };
-    const c2 = await comprobarActualizacion({ forzar: true });
+    servidor.manifiesto = firmarManifiesto({
+      ...manifiesto,
+      version: '6.2.0',
+      bundleId: '6.2.0',
+      url: 'https://tienda-pro-ota.pages.dev/bundle-6.2.0.zip',
+    });
+    const c2 = await comprobarActualizacion({ forzar: true, clavePublicaPem: CLAVE_PUBLICA_TEST });
     expect(c2.disponible).toBe(true);
     expect(c2.manifiesto?.version).toBe('6.2.0');
   });
 
   it('REGLA DURA: si el bundle sube el esquema Dexie, no se ofrece (hace falta APK)', async () => {
-    servidor.manifiesto = { ...manifiesto, dexieSchemaVersion: 18 };
-    const c = await comprobarActualizacion();
+    servidor.manifiesto = firmarManifiesto({ ...manifiesto, dexieSchemaVersion: 18 });
+    const c = await comprobarActualizacion({ clavePublicaPem: CLAVE_PUBLICA_TEST });
     expect(c).toMatchObject({ disponible: false, motivo: 'esquema-nuevo' });
   });
 
   it('si el APK es demasiado viejo para el bundle, no se ofrece (hace falta APK)', async () => {
-    servidor.manifiesto = { ...manifiesto, minNativeVersionCode: 70000 };
-    const c = await comprobarActualizacion();
+    servidor.manifiesto = firmarManifiesto({ ...manifiesto, minNativeVersionCode: 70000 });
+    const c = await comprobarActualizacion({ clavePublicaPem: CLAVE_PUBLICA_TEST });
     expect(c).toMatchObject({ disponible: false, motivo: 'apk-viejo' });
   });
 
   it('manifiesto inválido o red caída se devuelven como motivo, no lanzan', async () => {
     servidor.manifiesto = { version: '6.1' };
-    expect(await comprobarActualizacion()).toMatchObject({ disponible: false, motivo: 'manifiesto-invalido' });
+    expect(await comprobarActualizacion({ clavePublicaPem: CLAVE_PUBLICA_TEST })).toMatchObject({
+      disponible: false,
+      motivo: 'manifiesto-invalido',
+    });
     servidor.manifiesto = manifiesto;
     servidor.errorManifiesto = 'red';
-    expect(await comprobarActualizacion({ forzar: true })).toMatchObject({ disponible: false, motivo: 'red' });
+    expect(await comprobarActualizacion({ forzar: true, clavePublicaPem: CLAVE_PUBLICA_TEST })).toMatchObject({
+      disponible: false,
+      motivo: 'red',
+    });
     servidor.errorManifiesto = 'http404';
-    expect(await comprobarActualizacion({ forzar: true })).toMatchObject({ disponible: false, motivo: 'red' });
+    expect(await comprobarActualizacion({ forzar: true, clavePublicaPem: CLAVE_PUBLICA_TEST })).toMatchObject({
+      disponible: false,
+      motivo: 'red',
+    });
   });
 
   it('dentro de las 6 h no vuelve a pedir el manifiesto (usa lo guardado)', async () => {
-    const c1 = await comprobarActualizacion();
+    const c1 = await comprobarActualizacion({ clavePublicaPem: CLAVE_PUBLICA_TEST });
     expect(c1.disponible).toBe(true);
-    servidor.manifiesto = { ...manifiesto, version: '9.9.9', bundleId: '9.9.9' };
-    const c2 = await comprobarActualizacion();
+    servidor.manifiesto = firmarManifiesto({
+      ...manifiesto,
+      version: '9.9.9',
+      bundleId: '9.9.9',
+      url: 'https://tienda-pro-ota.pages.dev/bundle-9.9.9.zip',
+    });
+    const c2 = await comprobarActualizacion({ clavePublicaPem: CLAVE_PUBLICA_TEST });
     expect(c2).toMatchObject({ disponible: true, motivo: 'reciente' });
     expect(c2.manifiesto?.version).toBe('6.1.0');
-    const c3 = await comprobarActualizacion({ forzar: true });
+    const c3 = await comprobarActualizacion({ forzar: true, clavePublicaPem: CLAVE_PUBLICA_TEST });
     expect(c3.manifiesto?.version).toBe('9.9.9');
   });
 });
@@ -534,14 +572,19 @@ describe('O2: descargarActualizacion', () => {
     await rechazarDescargaDatos('6.2.0');
     expect(await fueRechazadoDatos('6.2.0')).toBe(true);
     expect(await fueRechazadoDatos('6.1.0')).toBe(false);
-    const m2 = { ...manifiesto, version: '6.2.0', bundleId: '6.2.0' };
+    const m2 = firmarManifiesto({
+      ...manifiesto,
+      version: '6.2.0',
+      bundleId: '6.2.0',
+      url: 'https://tienda-pro-ota.pages.dev/bundle-6.2.0.zip',
+    });
     const r3 = await descargarActualizacion(m2, { clavePublicaPem: CLAVE_PUBLICA_TEST });
     expect(r3).toMatchObject({ ok: false, motivo: 'rechazado-datos' });
     expect(JSON.parse(mocks.store.get(CLAVE_RECHAZADO_OTA))).toContain('6.2.0');
   });
 
   it('si la verificación falla, borra el zip y el estado y registra el error', async () => {
-    const malo = { ...manifiesto, sha256: '0'.repeat(64) };
+    const malo = firmarManifiesto({ ...manifiesto, sha256: '0'.repeat(64) });
     const r = await descargarActualizacion(malo, { clavePublicaPem: CLAVE_PUBLICA_TEST });
     expect(r).toMatchObject({ ok: false, motivo: 'verificacion' });
     expect(mocks.cache.has('ota-parcial-6.1.0.zip')).toBe(false);
@@ -553,12 +596,12 @@ describe('O2: descargarActualizacion', () => {
 
   it('si el zip no trae index.html, no se instala (motivo instalacion)', async () => {
     const zipSinIndex = zipSync({ 'assets/app.js': strToU8('x') });
-    const m = {
+    const m = firmarManifiesto({
       ...manifiesto,
       sha256: sha256Node(zipSinIndex),
       signature: firmarZip(zipSinIndex),
       size: zipSinIndex.length,
-    };
+    });
     servidor.zip = zipSinIndex;
     const r = await descargarActualizacion(m, { clavePublicaPem: CLAVE_PUBLICA_TEST });
     expect(r).toMatchObject({ ok: false, motivo: 'instalacion' });
@@ -625,14 +668,14 @@ describe('O2: comprobarEnSegundoPlano', () => {
 
   it('con datos móviles solo la deja marcada, no descarga', async () => {
     mocks.conexion = 'cellular';
-    await comprobarEnSegundoPlano();
+    await comprobarEnSegundoPlano({ clavePublicaPem: CLAVE_PUBLICA_TEST });
     expect(mocks.LiveUpdate.setNextBundle).not.toHaveBeenCalled();
     expect(estadoOta.value.disponible).toBe(true);
   });
 
   it('sin actualización no hace nada', async () => {
     mocks.LiveUpdate.getVersionName.mockResolvedValue({ versionName: '6.1.0' });
-    await comprobarEnSegundoPlano();
+    await comprobarEnSegundoPlano({ clavePublicaPem: CLAVE_PUBLICA_TEST });
     expect(mocks.LiveUpdate.setNextBundle).not.toHaveBeenCalled();
     expect(estadoOta.value.disponible).toBe(false);
   });
@@ -655,7 +698,7 @@ describe('O2: versionInstalada', () => {
 });
 
 describe('O2: main.ts comprueba en segundo plano al arrancar en nativo', () => {
-  it('importa y llama a comprobarEnSegundoPlano() tras marcarAppLista()', () => {
+  it('importa y llama a comprobarEnSegundoPlano({ clavePublicaPem: CLAVE_PUBLICA_TEST }) tras marcarAppLista()', () => {
     const main = readFileSync(join(RAIZ, 'src', 'main.ts'), 'utf8');
     expect(main).toContain('comprobarEnSegundoPlano');
     const idxLista = main.indexOf('marcarAppLista();');
@@ -665,7 +708,7 @@ describe('O2: main.ts comprueba en segundo plano al arrancar en nativo', () => {
   });
 
   it('el manifiesto y el estado se guardan para Ajustes (lote O3)', async () => {
-    await comprobarActualizacion();
+    await comprobarActualizacion({ clavePublicaPem: CLAVE_PUBLICA_TEST });
     expect(mocks.store.has(CLAVE_MANIFIESTO_OTA)).toBe(true);
     expect(mocks.store.has(CLAVE_ESTADO_OTA)).toBe(true);
   });
