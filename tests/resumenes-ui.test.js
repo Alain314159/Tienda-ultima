@@ -309,16 +309,13 @@ describe('ResumenesView: cuadre apilado y reparto (M10c, P5, P17)', () => {
     w.unmount();
   });
 
-  it('P5/P17: el reparto dice «Si se repartiera toda la ganancia neta… (del período elegido)»', async () => {
+  it('sin socios (ADR-0016): no hay bloque de reparto aunque haya filas viejas', async () => {
     await sembrarVentaHoy();
     useSociosStore().socios = [{ id: 's1', nombre: 'Ana', porcentaje: 50, aporte: 0, activo: true }];
     const w = await montar();
     const txt = w.text();
-    expect(txt).toContain('Reparto entre socios (del período elegido)');
-    expect(txt).toContain('Si se repartiera toda la ganancia neta');
-    expect(txt).toContain('Ganancia neta del período elegido: $30.00');
-    expect(txt).toContain('Ana (50.00%)');
-    expect(txt).toContain('$15.00');
+    expect(txt).not.toContain('Reparto entre socios');
+    expect(txt).not.toContain('Si se repartiera toda la ganancia neta');
     w.unmount();
   });
 });

@@ -301,21 +301,6 @@
             {{ generandoPDF ? 'Generando PDF…' : 'Exportar PDF' }}
           </button>
         </template>
-
-        <!-- Reparto entre socios -->
-        <div class="u-6b6553ac" v-if="sociosActivos.length">
-          <h3 class="card-title"><icon name="users" :size="18"></icon> Reparto entre socios (del período elegido)</h3>
-          <div class="info-box u-4d1411da">
-            Si se repartiera toda la ganancia neta… Ganancia neta del período elegido:
-            <b>{{ fmt(rep.resultado.neta) }}</b>
-          </div>
-          <div v-for="s in sociosActivos" :key="s.id" class="row">
-            <span>{{ s.nombre }} ({{ n(s.porcentaje).toFixed(2) }}%)</span>
-            <b :class="(rep.resultado.neta * n(s.porcentaje)) / 100 >= 0 ? 'pos' : 'neg'">
-              {{ fmt((rep.resultado.neta * n(s.porcentaje)) / 100) }}
-            </b>
-          </div>
-        </div>
       </div>
     </div>
 
@@ -695,7 +680,6 @@ import { useConfigStore } from '../stores/useConfigStore';
 import { useCierresStore } from '../stores/useCierresStore';
 import { useTurnosStore } from '../stores/useTurnosStore';
 import type { Turno, Venta } from '../types';
-import { useSociosStore } from '../stores/useSociosStore';
 import { useFiadosStore } from '../stores/useFiadosStore';
 import { useVentasStore } from '../stores/useVentasStore';
 import { useCuadre } from '../composables/useCuadre';
@@ -708,7 +692,6 @@ import { regenerarAsientos } from '../services/libroDiario';
 const configStore = useConfigStore();
 const cierresStore = useCierresStore();
 const turnosStore = useTurnosStore();
-const sociosStore = useSociosStore();
 const fiadosStore = useFiadosStore();
 const ventasStore = useVentasStore();
 const route = useRoute();
@@ -718,9 +701,6 @@ const cfg = configStore.cfg;
 
 // ===== CIERRES (selector de período) =====
 const cierresOrdenados = computed(() => cierresStore.cierresOrdenados);
-
-// ===== SOCIOS (para el reparto) =====
-const sociosActivos = computed(() => sociosStore.sociosActivos);
 
 // ===== CUADRE POR PERÍODO =====
 const {

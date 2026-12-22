@@ -400,8 +400,9 @@ describe('W5: aportes sin socio — sin desplegable muerto', () => {
     return w;
   }
 
-  it('sin socios no se muestra «Elegir socio…»: el aporte queda como capital general', async () => {
-    // Aporte viejo sin socio (no es capital inicial ni conservado).
+  it('sin socios: el dinero metido viejo se ve en el historial, sin tarjeta de asignación', async () => {
+    // ADR-0016: fuera la tarjeta «Aportes sin asignar» y su selector de
+    // socio; la fila vieja sigue en el historial como movimiento del dueño.
     await db.capital.put({
       id: 'cap1',
       monto: 2000,
@@ -414,12 +415,10 @@ describe('W5: aportes sin socio — sin desplegable muerto', () => {
       .catch(() => undefined);
 
     const w = await montarCaja();
-    await esperar(() => w.text().includes('Aportes sin asignar'));
-    expect(w.text()).toContain('Aportes sin asignar');
-    expect(w.text()).toContain('$2,000.00');
+    await esperar(() => w.text().includes('Movimiento del dueño'));
+    expect(w.text()).not.toContain('Aportes sin asignar');
     expect(w.find('#migrar-socio').exists()).toBe(false);
-    expect(w.text()).toContain('No hay socios todavía');
-    expect(w.text()).toContain('capital general');
+    expect(w.text()).toContain('$2,000.00');
     w.unmount();
   });
 });

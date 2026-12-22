@@ -4,7 +4,7 @@
  *    producto, hoja Editar/Archivar, modal de abono, escáner) sin
  *    perder lo tecleado; ficha de cliente vuelve a la lista.
  * 10. Caja lo diario primero (merma/gastos/arqueo sobre socios) y
- *    formulario de socio colapsado si ya hay socios; Resúmenes:
+ *    Caja sin bloque de socios (ADR-0016); Resúmenes:
  *    Libro Diario arranca siguiendo al cuadre y queda independiente
  *    al tocar sus fechas (texto coherente) + comparar dos períodos
  *    lado a lado; abonar desde la ficha sin salir; acciones de
@@ -293,7 +293,7 @@ describe('punto 10: abonar desde la ficha de cliente sin salir', () => {
 });
 
 describe('punto 10: Caja lo diario primero', () => {
-  it('merma/gastos/arqueo van sobre socios y el formulario de socio arranca colapsado si ya hay socios', async () => {
+  it('merma/gastos/arqueo van primero y no hay bloque de socios (ADR-0016)', async () => {
     await db.socios.put({
       id: 's1',
       nombre: 'Ana',
@@ -308,27 +308,14 @@ describe('punto 10: Caja lo diario primero', () => {
     await pausa(50);
     await flushPromises();
     const h2s = w.findAll('h2').map((h) => h.text().trim());
-    expect(h2s.indexOf('Merma, gastos y arqueo')).toBeLessThan(h2s.findIndex((t) => t.includes('Agregar socio')));
-    expect(h2s.indexOf('Merma, gastos y arqueo')).toBeLessThan(h2s.indexOf('Socios'));
-    // Colapsado: sin inputs del formulario hasta mostrarlo.
+    expect(h2s.indexOf('Merma, gastos y arqueo')).toBeLessThan(h2s.indexOf('Movimiento del dueño'));
+    // Aunque haya una fila vieja de socio, no hay formulario ni lista.
     expect(w.find('#socio-nombre').exists()).toBe(false);
-    await botonConTexto(w, 'Mostrar formulario de socio').trigger('click');
-    await flushPromises();
-    expect(w.find('#socio-nombre').exists()).toBe(true);
-    // Etiquetas TalkBack con nombre.
-    expect(w.find('[aria-label="Editar socio Ana"]').exists()).toBe(true);
-    expect(w.find('[aria-label="Eliminar socio Ana"]').exists()).toBe(true);
-    w.unmount();
-  });
-
-  it('sin socios el formulario se muestra desplegado', async () => {
-    const w = montar(CajaView);
-    await flushPromises();
-    expect(w.find('#socio-nombre').exists()).toBe(true);
+    expect(w.text()).not.toContain('Agregar socio');
+    expect(w.find('[aria-label="Editar socio Ana"]').exists()).toBe(false);
     w.unmount();
   });
 });
-
 describe('punto 10: Resúmenes, comparar dos períodos y Libro Diario coherente', () => {
   async function sembrarVentasYGastos() {
     const venta = (id, fecha, total, costo) => ({
@@ -465,3 +452,4 @@ describe('punto 10: a11y (letra, interruptor, etiquetas con nombre)', () => {
     }
   });
 });
+

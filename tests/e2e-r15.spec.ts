@@ -87,10 +87,10 @@ async function aportar(page: Page, monto = '1000') {
   await esperar(700);
   await page.click('.sheet button:has-text("Caja")');
   await esperar(1200);
-  await page.locator('section:visible button:has-text("Aportar")').first().click();
+  await page.locator('section:visible button:has-text("Meter dinero")').first().click();
   await esperar(600);
-  await page.fill('#aporte-monto', monto);
-  await page.locator('.modal-box button:has-text("Registrar aporte")').filter({ visible: true }).first().click();
+  await page.fill('#meter-monto', monto);
+  await page.locator('.modal-box button:has-text("Meter dinero")').filter({ visible: true }).first().click();
   await esperar(1200);
 }
 
@@ -189,7 +189,7 @@ test('C-P4 Gasto: monto ∞ (el navegador lo vacía) se rechaza; el gasto válid
   expect(errores).toEqual([]);
 });
 
-test('C-P4 Socio: porcentaje 101 se rechaza; el socio válido se guarda', async ({ page }) => {
+test('Sin socios (ADR-0016): Caja no crea socios y ofrece meter/sacar dinero', async ({ page }) => {
   const errores = vigilarErrores(page);
   await abrirAppLimpia(page);
 
@@ -198,17 +198,11 @@ test('C-P4 Socio: porcentaje 101 se rechaza; el socio válido se guarda', async 
   await page.click('.sheet button:has-text("Caja")');
   await esperar(1200);
 
-  await page.fill('#socio-nombre', 'Ana');
-  await page.fill('#socio-porcentaje', '101');
-  await page.fill('#socio-aporte', '1000');
-  await page.locator('button.btn.pri:has-text("Agregar socio")').click();
-  await toastCon(page, 'Porcentaje entre 0 y 100');
+  await expect(page.locator('section:visible')).toContainText('Movimiento del dueño');
+  await expect(page.locator('section:visible button:has-text("Meter dinero")').first()).toBeVisible();
+  await expect(page.locator('section:visible button:has-text("Sacar dinero")').first()).toBeVisible();
+  await expect(page.locator('#socio-nombre')).toHaveCount(0);
   expect(await leerDB(page, 'socios', (arr) => arr.length)).toBe(0);
-
-  await page.fill('#socio-porcentaje', '50');
-  await page.locator('button.btn.pri:has-text("Agregar socio")').click();
-  await esperar(1200);
-  expect(await leerDB(page, 'socios', (arr) => arr.length)).toBe(1);
   expect(errores).toEqual([]);
 });
 

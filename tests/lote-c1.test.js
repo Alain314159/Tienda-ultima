@@ -2,8 +2,8 @@
  * Tests del LOTE DE CORRECCIÓN C1 (dinero / socios / cierre):
  * - E2: retiro/reparto no pueden dejar la caja en negativo (validación
  *   contra saldoCaja con datos frescos dentro de la transacción).
- * - E9 (parte 1): crear un socio con aporte inicial regenera su asiento
- *   del libro diario (aporteInicial:<id>).
+ * - E9 (parte 1): una fila de socio con aporte inicial (de otro
+ *   teléfono, ADR-0016) regenera su asiento (aporteInicial:<id>).
  * - E10: una sola regla de ganancia — arqueos y sobrantes entran en
  *   gananciaNetaPeriodo y en el cierre, coherente con el balance general.
  * - P1 (parte de datos): el cierre guarda porCobrar/fiadosPendientes.
@@ -15,11 +15,10 @@
  * seguridad en Resúmenes), P1 parte de vista ("de esta ganancia, $X aún
  * por cobrar" en Resúmenes/Caja).
  */
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 import 'fake-indexeddb/auto';
 import { createPinia, setActivePinia } from 'pinia';
 import { mount, flushPromises } from '@vue/test-utils';
-import { toast } from 'vue-sonner';
 
 import { db } from '../src/db';
 import { useCapitalStore, esAporteSinAsignar } from '../src/stores/useCapitalStore';
@@ -73,13 +72,6 @@ async function esperar(cond, ms = 10000) {
   return cond();
 }
 
-async function montarSocios() {
-  const w = mount(CajaView, {
-    global: { components: { Icon: AppIcon }, stubs: { teleport: true } },
-  });
-  await flushPromises();
-  return w;
-}
 
 // ===========================================================================
 // E2: retiro/reparto contra la caja
@@ -192,41 +184,27 @@ describe('E2: el reparto no puede dejar la caja en negativo', () => {
 // ===========================================================================
 // E9 (parte 1): crear socio regenera su asiento
 // ===========================================================================
-describe('E9: crear socio con aporte inicial regenera el libro', () => {
-  it('el asiento aporteInicial aparece en cuanto se crea el socio', async () => {
-    vi.spyOn(toast, 'success').mockImplementation(() => {});
+describe('E9: socio que llega de otro teléfono regenera el libro', () => {
+  it('el asiento aporteInicial aparece al aplicar la fila del socio', async () => {
+    // ADR-0016: ya no se crean socios en la superficie, pero una fila de
+    // socio de un teléfono en la versión anterior sigue contando y su
+    // asiento se regenera igual (compatibilidad).
     const config = useConfigStore();
     config.cfg.periodoInicio = PERIODO_INI;
     config.cfg.capitalInicial = 1000;
     await db.config.put({ key: 'cfg', value: { capitalInicial: 1000, periodoInicio: PERIODO_INI } });
-    const capital = useCapitalStore();
-    const socios = useSociosStore();
-    await Promise.all([
-      capital.cargarCapital(),
-      socios.cargarSocios(),
-      socios.cargarDistribuciones(),
-      capital.cargarRetiros(),
-    ]);
+    await db.socios.put({
+      id: 'so1', nombre: 'Yuliet', porcentaje: 50, aporte: 500,
+      fecha: '2026-09-02T10:00:00.000Z', activo: true,
+    });
+    const { recargarStoresRefs } = await import('../src/stores/recarga');
+    await recargarStoresRefs([{ tabla: 'socios', id: 'so1' }], 'socios', 'asientos');
 
-    const w = await montarSocios();
-    await w.find('input[placeholder="Nombre del socio"]').setValue('Yuliet');
-    await w.find('input[placeholder="% participación"]').setValue('50');
-    await w.find('input[placeholder="Aporte inicial"]').setValue('500');
-    await w
-      .findAll('button')
-      .filter((b) => b.text().includes('Agregar socio'))[0]
-      .trigger('click');
-
-    await esperar(() => useSociosStore().socios.length === 1);
-    const socio = (await db.socios.toArray())[0];
-    expect(socio.aporte).toBe(500);
-
-    await esperar(async () => (await db.asientos.toArray()).some((a) => a.id === 'aporteInicial:' + socio.id));
-    const asiento = (await db.asientos.toArray()).find((a) => a.id === 'aporteInicial:' + socio.id);
+    await esperar(async () => (await db.asientos.toArray()).some((a) => a.id === 'aporteInicial:so1'));
+    const asiento = (await db.asientos.toArray()).find((a) => a.id === 'aporteInicial:so1');
     expect(asiento.monto).toBe(500);
     expect(asiento.cuentaDebe).toBe('Caja');
     expect(asiento.cuentaHaber).toBe('Capital');
-    w.unmount();
   });
 });
 

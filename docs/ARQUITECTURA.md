@@ -79,7 +79,7 @@ el estado actual) no existen y caen al Dashboard.
 | `/ventas`           | `VentasView.vue`          | Ventas                                                                  |
 | `/compras`          | `ComprasView.vue`         | Compras                                                                 |
 | `/inventario`       | `InventarioView.vue`      | Inventario, productos y lotes                                           |
-| `/caja`             | `CajaView.vue`            | Socios, capital, repartos, gastos, merma, arqueo y cierres              |
+| `/caja`             | `CajaView.vue`            | Movimiento del dueño, gastos, merma, arqueo y cierres (ADR-0016)        |
 | `/turnos-empleados` | `TurnosEmpleadosView.vue` | Turnos y modo empleado (DORMIDA: solo con la llave encendida, ADR-0015) |
 | `/resumenes`        | `ResumenesView.vue`       | Resúmenes, cuadre por período y contabilidad                            |
 | `/fiados`           | `FiadosView.vue`          | Ventas a crédito y abonos                                               |
@@ -102,8 +102,8 @@ La barra inferior muestra Inicio, Ventas, Compras e Inventario; el resto vive en
 | `useComprasStore`                     | Compras y creación de lotes                                                                        |
 | `useAjustesStore`                     | Mermas y sobrantes                                                                                 |
 | `useCajaStore`                        | Movimientos de caja y arqueos                                                                      |
-| `useCapitalStore`                     | Capital y retiros (los socios y repartos viven en `useSociosStore` desde el lote r16)              |
-| `useSociosStore`                      | Socios y repartos (lote r16: partido de `useCapitalStore`)                                         |
+| `useCapitalStore`                     | Movimiento del dueño: meter/sacar dinero (por dentro, capital y retiros)                           |
+| `useSociosStore`                      | Modelo de socios y repartos, solo compatibilidad (ADR-0016)                                        |
 | `useGastosStore`                      | Gastos operativos                                                                                  |
 | `useCierresStore`                     | Cierres de período y cifras del período                                                            |
 | `useBackupStore`                      | Exportar/importar, autosave, restaurar                                                             |
@@ -143,7 +143,7 @@ frío»); el resto se documenta aquí como «partir cuando se toque».
 | `insights.ts` (690)                                    | Contexto temporal en `insightsContexto.ts`                                                                                                                                          |
 | `App.vue` (1026)                                       | Arranque en `composables/useArranqueApp.ts`                                                                                                                                         |
 | `components/SyncWifi.vue` (994)                        | Descartes paginados en `components/syncWifi/useDescartesSync.ts`                                                                                                                    |
-| `stores/useCapitalStore.ts` (645)                      | Socios y repartos en `stores/useSociosStore.ts`                                                                                                                                     |
+| `stores/useCapitalStore.ts`                            | Movimiento del dueño; socios en `stores/useSociosStore.ts` (compatibilidad, ADR-0016)                                                                                               |
 | `stores/useNotificacionesStore.ts` (476)               | Alertas de stock en `services/alertasStock.ts`                                                                                                                                      |
 | `utils/formato.ts` (`vib`, dos formateadores de fecha) | Vibración en `utils/haptics.ts` (@capacitor/haptics); fechas unificadas en `fmtFecha(iso, estilo)`                                                                                  |
 | `utils/id.ts` (`clean`, `P`)                           | Persistencia en `utils/persistencia.ts`; `id.ts` solo genera IDs (con re-export temporal)                                                                                           |

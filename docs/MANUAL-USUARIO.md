@@ -116,7 +116,7 @@ Desactivado desde el 2026-12-14, junto con todo el sistema de empleados y cuenta
 2. Escribe la **cantidad** y el **costo unitario** de esta compra (mayor que 0, obligatorio). Si prefieres poner el costo total de todo, activa el interruptor **Costo total (no por unidad)**: la app calcula el costo por unidad (total ÷ cantidad) y lo muestra en el resumen; el total guardado es el que escribiste, exacto. El formulario muestra también el **precio de venta** actual del producto: con **Modificar precio de venta** puedes cambiarlo ahí mismo (se guarda al tocar **Guardar precio**, sin perder la cantidad ni el costo que ya escribiste).
 3. Guarda con **Registrar compra**. La app crea automáticamente un **lote** con ese costo y esa cantidad, que queda disponible para vender.
 
-> **La compra no puede dejar la caja en negativo** (mismo criterio que el retiro): si el total supera el efectivo en caja, la app la bloquea y dice cuánto hay; haz primero un aporte en **Caja** y vuelve a intentarlo. No hay compras a crédito: una compra es siempre un pago en efectivo al contado. Al editar una compra, el tope cuenta el total viejo como devuelto (la compra vieja se sustituye, no se suma).
+> **La compra no puede dejar la caja en negativo** (mismo criterio que el retiro): si el total supera el efectivo en caja, la app la bloquea y dice cuánto hay; mete primero dinero en **Caja** y vuelve a intentarlo. No hay compras a crédito: una compra es siempre un pago en efectivo al contado. Al editar una compra, el tope cuenta el total viejo como devuelto (la compra vieja se sustituye, no se suma).
 
 Cada compra genera un lote nuevo, aunque sea del mismo producto: así cada lote conserva su costo real y el FIFO funciona.
 
@@ -150,7 +150,7 @@ La caja vive en el **Inicio** (saldo) y en **Caja** (arqueos y movimientos).
 
 ### Movimientos de caja
 
-Todo lo que entra o sale de la caja queda registrado automáticamente: ventas en efectivo, gastos pagados en efectivo, aportes y retiros de capital y repartos a socios. Cada movimiento guarda fecha, tipo, monto, concepto y método de pago. Si el saldo baja de cero, la app muestra una **alerta de caja negativa**. Los movimientos no tienen una lista propia visible: se ven reflejados en el saldo de caja, en el arqueo y en los asientos del Libro diario.
+Todo lo que entra o sale de la caja queda registrado automáticamente: ventas en efectivo, gastos pagados en efectivo y el dinero que el dueño mete o saca. Cada movimiento guarda fecha, tipo, monto, concepto y método de pago. Si el saldo baja de cero, la app muestra una **alerta de caja negativa**. Los movimientos no tienen una lista propia visible: se ven reflejados en el saldo de caja, en el arqueo y en los asientos del Libro diario.
 
 ### Arqueo
 
@@ -167,28 +167,14 @@ La app avisa con una notificación si llega la hora de arqueo y no hay arqueo re
 
 **Ruta:** **Más → Caja**.
 
-Esta sección agrupa el capital de la tienda, los socios, los repartos, los gastos, la merma, el arqueo y el cierre de período. Lo diario va primero: la tarjeta **Merma, gastos y arqueo** abre la pantalla, y el formulario de socio arranca colapsado si ya hay socios (toca **Mostrar formulario de socio** para desplegarlo; sin socios se muestra para crear el primero).
+Esta sección agrupa el movimiento del dueño, los gastos, la merma, el arqueo y el cierre de período. Lo diario va primero: la tarjeta **Merma, gastos y arqueo** abre la pantalla. La tienda es de una sola persona, sin socios (decisión del 2026-12-22): no hay bloque de socios ni reparto.
 
-### Capital y retiros
+### Movimiento del dueño
 
-- **Aporte:** dinero que entra como capital de la tienda (inversión inicial o aportes posteriores). Se puede asociar a un socio.
-- **Retiro:** sacar dinero de la tienda. Hay dos tipos:
-  - **Retiro de ganancia:** saca de la ganancia disponible (la acumulada menos lo ya retirado, no solo la del período).
-  - **Retiro de capital:** saca del capital aportado.
-- La pantalla muestra el **capital disponible** y la **ganancia disponible** para retirar, desglosada en **cobrada** y **por cobrar** (lo que aún deben los clientes por ventas fiadas).
-
-### Socios
-
-1. En el formulario **Agregar socio** (si está colapsado, despliega con **Mostrar formulario de socio**), escribe el nombre, el aporte inicial y el **porcentaje de participación**. La lista de socios tiene su propio buscador por nombre.
-2. Los porcentajes de todos los socios activos deben sumar 100%: la app no deja guardar si la suma supera el 100%.
-3. El **aporte inicial no se cambia** al editar un socio; para poner más dinero se registra un aporte adicional.
-4. Un socio se puede **eliminar**; sus movimientos quedan en el historial.
-
-### Reparto de ganancia
-
-1. Escribe el **monto a repartir** y un concepto (por ejemplo, «Reparto mensual»).
-2. La app muestra en vivo cuánto le toca a cada socio según su porcentaje; el total cuadra exacto con el monto a repartir.
-3. Toca **Repartir**. El reparto se registra como distribución, genera un retiro por cada socio y descuenta el dinero de la caja.
+- **Meter dinero:** dinero tuyo que entra a la tienda (para empezar o para reforzar la caja). Escribe el monto y una nota opcional.
+- **Sacar dinero:** dinero que sale de la caja para ti. Escribe el monto y un concepto (obligatorio). No hay que elegir de dónde sale: la app lo descuenta primero de la ganancia y después del dinero metido, por dentro.
+- La pantalla muestra **Puedes sacar ahora**: lo que puedes sacar sin dejar la caja en negativo, y lo **por cobrar a clientes** (lo que aún deben por ventas fiadas). Si hay PIN activo, sacar dinero lo pide.
+- Los movimientos viejos de socios y repartos, si los hubiera de una versión anterior, siguen en el historial con su monto de siempre; no se pierde ninguno.
 
 ### Gastos y merma
 
@@ -200,7 +186,7 @@ Los gastos afectan a la **ganancia neta** del período. La pantalla muestra el t
 
 ### Historial único
 
-Un solo **Historial** cronológico agrupa socios, aportes, retiros, repartos y gastos, con una insignia de tipo en cada fila (los retiros se muestran con signo negativo, como salida). Tiene **buscador** (por nombre, fecha o monto) y **filtro por tipo**. Desde ahí se puede editar o eliminar un gasto.
+Un solo **Historial** cronológico agrupa los movimientos del dueño (meter y sacar dinero, incluidos los viejos de socios y repartos) y los gastos, con una insignia de tipo en cada fila (sacar dinero se muestra con signo negativo, como salida). Tiene **buscador** (por nombre, fecha o monto) y **filtro por tipo** (Todos, Movimiento del dueño, Gasto). Desde ahí se puede editar o eliminar un gasto.
 
 ### Cerrar período
 
@@ -223,7 +209,7 @@ La pantalla tiene las tarjetas **Cuadre por período**, **Comparar dos períodos
 
 ### Período
 
-Arriba, en la tarjeta de Cuadre por período, se elige el período del reporte: **Hoy, 7d, Mes, Mes ant, Año, Período actual** (desde la fecha de inicio del período hasta hoy) o cualquiera de los **períodos cerrados** anteriores. Ese período afecta al **Cuadre por período** (resumen, costo y ganancia, cuadre por producto y reparto entre socios) y a las **Anulaciones del período**. **Al cambiar de período el cuadre se regenera solo** (también al cambiar las fechas a mano); no hay botón de actualizar. El **Libro diario** arranca en ese mismo período y lo sigue mientras no toques sus fechas; si las cambias, su filtro queda independiente (ver abajo).
+Arriba, en la tarjeta de Cuadre por período, se elige el período del reporte: **Hoy, 7d, Mes, Mes ant, Año, Período actual** (desde la fecha de inicio del período hasta hoy) o cualquiera de los **períodos cerrados** anteriores. Ese período afecta al **Cuadre por período** (resumen, costo y ganancia y cuadre por producto) y a las **Anulaciones del período**. **Al cambiar de período el cuadre se regenera solo** (también al cambiar las fechas a mano); no hay botón de actualizar. El **Libro diario** arranca en ese mismo período y lo sigue mientras no toques sus fechas; si las cambias, su filtro queda independiente (ver abajo).
 
 ### 1. Costo de lo vendido y Ganancia
 
@@ -233,8 +219,7 @@ Dos botones muestran los totales del período: **Costo de lo vendido** (COGS por
 
 - **Resumen:** el estado de resultados del período: ingresos, costos (COGS), ganancia bruta (con su margen), mermas, gastos operativos y ganancia neta (con su margen), además del número de ventas realizadas. (No hay un apartado aparte llamado «Estado de resultados»: estas son sus cifras, aquí en el Cuadre.)
 - **Cuadre por producto:** vista apilada con lo vendido de cada producto, **con desglose por costo y precio** (subfilas por lote, también cuando hay un solo lote), para ver de dónde sale cada cifra.
-- **Reparto entre socios:** cuánto le toca a cada socio de la ganancia neta del período elegido, según su porcentaje. La vista previa se etiqueta «Si se repartiera toda la ganancia neta…».
-- **Exportar PDF:** genera un PDF profesional con jsPDF: página 1 con el resumen financiero, la situación y el reparto de socios, y páginas siguientes con la tabla consolidada. Todas las páginas llevan pie.
+- **Exportar PDF:** genera un PDF profesional con jsPDF: página 1 con el resumen financiero y la situación (dinero metido y sacado por el dueño, y lo que puede sacar), y páginas siguientes con la tabla consolidada. Todas las páginas llevan pie.
 
 ### 3. Comparar dos períodos
 
@@ -245,8 +230,8 @@ En la tarjeta **Comparar dos períodos** eliges el **período A** y el **períod
 El Libro diario es expandible (botón **Ver Libro diario**). Al entrar, la app regenera los asientos antes de leerlos, así que un libro desactualizado se repara solo. **Arranca en el período del cuadre de arriba y lo sigue** al cambiarlo, mientras no toques sus fechas **Desde / Hasta**: si las cambias (o tocas **Ver todo el historial**), el filtro del libro queda **independiente** del cuadre, y el texto de la tarjeta dice en qué estado está; con **Usar el período del cuadre** vuelve a seguirlo. Con el filtro puesto, la **balanza de comprobación** y los **últimos asientos** muestran solo ese período, y el **balance general** que se muestra es el acotado a ese período; sin filtro, el balance y el diagnóstico son de todo el historial (son una foto del momento, no un flujo). Sin filtro, carga todos los asientos desde el inicio y sus cifras son históricas. Lo que tiene es:
 
 - **Balanza de comprobación:** muestra si el libro diario está balanceado (debe = haber). Si aparece «Descuadre», algo no cuadra y hay que revisarlo. Con el filtro por período puesto, la balanza es solo de ese período.
-- **Balance general (estado de situación):** activos (caja, inventario y cuentas por cobrar), pasivo (pagos por fuera de caja: gastos que alguien pagó por fuera de la caja y la tienda se los debe) y patrimonio (capital aportado, resultado histórico y retiros de ganancia), con la identidad activo = pasivo + patrimonio.
-- **Libro diario:** asientos automáticos de partida doble por cada movimiento (cada venta, compra, gasto, aporte o retiro genera su asiento). Los asientos **no se editan a mano**: se reconstruyen desde los datos. **Últimos asientos** muestra los 30 más recientes (del período filtrado, si hay filtro).
+- **Balance general (estado de situación):** activos (caja, inventario y cuentas por cobrar), pasivo (pagos por fuera de caja: gastos que alguien pagó por fuera de la caja y la tienda se los debe) y patrimonio (dinero metido por el dueño, resultado histórico y dinero sacado), con la identidad activo = pasivo + patrimonio.
+- **Libro diario:** asientos automáticos de partida doble por cada movimiento (cada venta, compra, gasto o movimiento del dueño genera su asiento). Los asientos **no se editan a mano**: se reconstruyen desde los datos. **Últimos asientos** muestra los 30 más recientes (del período filtrado, si hay filtro).
 - **Diagnóstico:** compara la caja, el inventario, el resultado neto y lo por cobrar según el libro con los saldos del sistema (incluye «Por cobrar (libro) vs suma de saldoPendiente de fiados»).
 
 > **Lo que el Libro diario no tiene:** no hay apartados de «Estado de resultados» (sus cifras están en el Resumen del Cuadre por período, arriba), ni de «Flujo de caja» (no existe ese reporte: las entradas y salidas de efectivo solo se ven reflejadas en el saldo de caja, el arqueo y los asientos), ni de «Cuentas por pagar» (la base guarda una tabla de pasivos con acreedor, monto y vencimiento, y la app avisa si una deuda vence, pero no hay ninguna pantalla para ver, crear o pagar deudas; el único pasivo del balance general son los pagos por fuera de caja).
@@ -318,7 +303,7 @@ Ajustes es un menú corto de 6 filas: tocar una fila abre esa sección en su pro
 
 Última fila del menú, separada del resto y en rojo:
 
-- **Borrar todos los datos:** elimina permanentemente productos, ventas, compras, gastos, socios, asientos, pasivos, etc. No se puede deshacer (ver [RESPALDOS.md](RESPALDOS.md)). El proceso no cambia: si hay PIN, lo pide primero; luego pide confirmar; luego hay que escribir BORRAR.
+- **Borrar todos los datos:** elimina permanentemente productos, ventas, compras, gastos, movimientos del dueño, asientos, pasivos, etc. No se puede deshacer (ver [RESPALDOS.md](RESPALDOS.md)). El proceso no cambia: si hay PIN, lo pide primero; luego pide confirmar; luego hay que escribir BORRAR.
 
 Si otra pestaña de Tienda Pro está abierta, aparece un banner arriba del menú de Ajustes para cerrarla y evitar conflictos de datos: la sesión es compartida entre pestañas, así que conviene cerrar una de las dos.
 

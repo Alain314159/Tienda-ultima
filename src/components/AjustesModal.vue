@@ -83,8 +83,8 @@
               <icon name="trash" :size="16" color="#fff"></icon> Borrar todos los datos
             </button>
             <div class="u-a633f5e7">
-              Elimina permanentemente productos, ventas, compras, gastos, socios, asientos, pasivos, etc. No se puede
-              deshacer.
+              Elimina permanentemente productos, ventas, compras, gastos, movimientos del dueño, asientos, pasivos, etc.
+              No se puede deshacer.
             </div>
           </div>
 

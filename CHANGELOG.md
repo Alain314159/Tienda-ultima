@@ -12,6 +12,10 @@ La versión más reciente va primero. Fechas en ISO 8601 (`AAAA-MM-DD`).
 
 ## [Unreleased]
 
+### Changed
+
+- **Sin socios: un solo «movimiento del dueño» (2026-12-22, ADR-0016):** decisión de Alain (la tienda es solo suya). Fuera el bloque de socios/reparto y todo selector de socio de Caja, Resúmenes, el PDF del cuadre y la búsqueda global. Meter dinero y sacar dinero sin elegir ganancia o capital, con «Puedes sacar ahora» en Caja e Inicio. El modelo no cambia (tablas `socios`/`distribuciones`/`capital`/`retiros`, sync, respaldos y libro diario igual): ningún movimiento viejo se pierde ni cambia de total, y un teléfono en la versión anterior durante la OTA sigue entendiendo las filas. Tests: `tests/sin-socios-movimiento-dueno.test.js` (totales con datos viejos antes/después y compatibilidad) y `tests/caja-movimiento-dueno.test.js` (antes `socios-ui`).
+
 ### Added
 
 - **Compras sin fricción (2026-12-22):** si la búsqueda de Compras no encuentra el producto, el vacío ofrece **Crear «nombre buscado»**: abre el formulario de producto existente con el nombre precargado (nace sin stock ni coste, regla intacta) y al guardarlo el flujo continúa solo a la compra de ese producto, sin diálogo intermedio. Además, el formulario de compra muestra el **precio de venta** actual y permite modificarlo ahí mismo (**Modificar precio de venta** → **Guardar precio**) por la misma vía que Inventario (`guardarProducto`: validación y sync), sin perder la cantidad ni el costo tecleados. Tests: `tests/compras-crear-y-precio.test.js` y E2E `tests/compras-crear-y-precio.spec.ts`.

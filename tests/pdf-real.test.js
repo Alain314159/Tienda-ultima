@@ -107,13 +107,12 @@ function ctxBase() {
     nombreTienda: 'La Bodega',
     saldoCaja: 500,
     valorInventario: 300,
-    capitalTotal: 700,
+    dineroMetido: 700,
     gananciasAcumuladas: 120,
-    gananciaDisponible: 60,
+    puedesSacar: 60,
     patrimonioTotal: 720,
-    retirosAcumulados: 100,
+    dineroSacado: 100,
     gastosFueraCaja: 40,
-    socios: [],
   };
 }
 

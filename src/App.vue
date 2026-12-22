@@ -309,7 +309,6 @@ import { useProductosStore } from './stores/useProductosStore';
 import { useVentasStore } from './stores/useVentasStore';
 import { useComprasStore } from './stores/useComprasStore';
 import { useCajaStore } from './stores/useCajaStore';
-import { useSociosStore } from './stores/useSociosStore';
 import { useGastosStore } from './stores/useGastosStore';
 import { useFiadosStore } from './stores/useFiadosStore';
 import { useUIStore } from './stores/useUIStore';
@@ -349,7 +348,6 @@ const productosStore = useProductosStore();
 const ventasStore = useVentasStore();
 const comprasStore = useComprasStore();
 const cajaStore = useCajaStore();
-const sociosStore = useSociosStore();
 const gastosStore = useGastosStore();
 const fiadosStore = useFiadosStore();
 const insights = useInsightsStore();
@@ -366,7 +364,6 @@ const cfg = configStore.cfg;
 const estadoBusqueda = computed(() => ({
   productos: productosStore.productos,
   ventas: ventasStore.ventas,
-  socios: sociosStore.socios,
   gastos: gastosStore.gastos,
   compras: comprasStore.compras,
   fiados: fiadosStore.fiados,
@@ -451,11 +448,11 @@ function saltarAlContenido() {
   mainEl.value?.focus();
 }
 
-// Oleada 4: la búsqueda global indexa ventas/socios/gastos/compras;
-// se aseguran al abrirla (no al arrancar).
+// La búsqueda global indexa ventas/gastos/compras (ADR-0016: sin
+// socios en la superficie); se aseguran al abrirla (no al arrancar).
 function abrirBusquedaGlobal() {
   ui.busquedaGlobalAbierta = true;
-  void asegurarStores('ventas', 'socios', 'gastos', 'compras').catch(() => undefined);
+  void asegurarStores('ventas', 'gastos', 'compras').catch(() => undefined);
 }
 
 function ir(s: string, refId?: string) {

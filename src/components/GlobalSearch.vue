@@ -7,13 +7,13 @@
       <DialogContent class="modal-box u-acb48b4e">
         <DialogTitle as="div" class="modal-title"><icon name="search" :size="20"></icon> Buscar</DialogTitle>
         <DialogDescription class="sr-only"
-          >Busca productos, ventas, compras, fiados, socios y gastos en toda la app.</DialogDescription
+          >Busca productos, ventas, compras, fiados y gastos en toda la app.</DialogDescription
         >
         <input
           ref="input"
           v-model="q"
           type="text"
-          placeholder="Productos, ventas, compras, fiados, socios..."
+          placeholder="Productos, ventas, compras, fiados..."
           aria-label="Buscar en toda la app"
           autofocus
           autocorrect="on"
@@ -86,11 +86,6 @@ interface Venta {
   items: ItemVenta[];
   total: number;
 }
-interface Socio {
-  id: string;
-  nombre: string;
-  porcentaje: number;
-}
 interface Gasto {
   id: string;
   concepto?: string;
@@ -114,7 +109,6 @@ interface Fiado {
 interface EstadoBusqueda {
   productos?: Producto[];
   ventas?: Venta[];
-  socios?: Socio[];
   gastos?: Gasto[];
   compras?: Compra[];
   fiados?: Fiado[];
@@ -221,13 +215,6 @@ const idxVentas = computed(() => {
   return ms;
 });
 
-const idxSocios = computed(() => {
-  const ms = crearIndice(['nombre']);
-  if (!ms) return null;
-  ms.addAll((st.value.socios || []).map((s) => ({ id: s.id, nombre: String(s.nombre || '') })));
-  return ms;
-});
-
 const idxGastos = computed(() => {
   const ms = crearIndice(['concepto', 'categoria']);
   if (!ms) return null;
@@ -241,8 +228,7 @@ const idxGastos = computed(() => {
   return ms;
 });
 
-// E16 (LOTE UX-1): la búsqueda global también indexa compras y fiados
-// (antes solo productos, ventas, socios y gastos).
+// E16 (LOTE UX-1): la búsqueda global también indexa compras y fiados.
 const idxCompras = computed(() => {
   const ms = crearIndice(['productoNombre']);
   if (!ms) return null;
@@ -325,24 +311,6 @@ const resultados = computed(() => {
         detalle: s.formatMoney ? s.formatMoney(v.total) : String(v.total),
         sec: 'ventas',
         refId: v.id,
-      });
-    });
-
-  idsEncontrados(
-    idxSocios.value,
-    (s.socios || []).map((x) => ({ id: x.id, texto: String(x.nombre || '') })),
-    query
-  )
-    .slice(0, 3)
-    .forEach((id) => {
-      const socio = (s.socios || []).find((x) => x.id === id);
-      if (!socio) return;
-      out.push({
-        tipo: 'socio',
-        titulo: socio.nombre,
-        detalle: socio.porcentaje + '%',
-        sec: 'caja',
-        refId: socio.id,
       });
     });
 

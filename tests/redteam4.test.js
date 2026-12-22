@@ -28,7 +28,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import 'fake-indexeddb/auto';
 import { createPinia, setActivePinia } from 'pinia';
-import { mount, flushPromises } from '@vue/test-utils';
 
 import { db } from '../src/db';
 import { m } from '../src/utils/numero';
@@ -39,7 +38,6 @@ import { useCierresStore } from '../src/stores/useCierresStore';
 import { useConfigStore } from '../src/stores/useConfigStore';
 import { useVentasStore } from '../src/stores/useVentasStore';
 import { useUIStore } from '../src/stores/useUIStore';
-import CajaView from '../src/views/CajaView.vue';
 
 beforeEach(async () => {
   setActivePinia(createPinia());
@@ -190,25 +188,15 @@ describe('red-team 4: reparto contra snapshot viejo (#16)', () => {
       tipoRetiro: 'ganancia',
     });
 
-    const wrapper = mount(CajaView, { global: { stubs: { teleport: true } } });
-    const inputs = wrapper.findAll('input');
-    const monto = inputs.find((i) => i.attributes('placeholder') === 'Monto a repartir');
-    const concepto = inputs.find((i) => i.attributes('placeholder') === 'Concepto (ej: Reparto mensual)');
-    await monto.setValue('800');
-    await concepto.setValue('ataque');
-    await wrapper
-      .findAll('button')
-      .find((b) => b.text() === 'Repartir')
-      .trigger('click');
-    await flushPromises();
-    await new Promise((r) => setTimeout(r, 50));
+    // ADR-0016: el reparto ya no está en la superficie; se prueba el
+    // modelo (un teléfono en la versión anterior sí puede repartir).
+    await expect(useSociosStore().registrarReparto(800, 'ataque')).rejects.toThrow('Máximo');
 
     // El reparto atacante NO se materializa: disponible real = 100
     const dists = await db.distribuciones.toArray();
     expect(dists.filter((d) => d.concepto === 'ataque').length).toBe(0);
     const retiros = await db.retiros.toArray();
     expect(retiros.filter((r) => r.concepto === 'Reparto a socios: ataque').length).toBe(0);
-    wrapper.unmount();
   });
 
   it('el reparto usa porcentajes FRESCOS de los socios', async () => {
@@ -219,16 +207,7 @@ describe('red-team 4: reparto contra snapshot viejo (#16)', () => {
     await db.socios.put({ id: 'sB', nombre: 'Beto', porcentaje: 40, aporte: 100, activo: true });
     await db.socios.put({ id: 'sA', nombre: 'Ana', porcentaje: 60, aporte: 100, activo: true });
 
-    const wrapper = mount(CajaView, { global: { stubs: { teleport: true } } });
-    const inputs = wrapper.findAll('input');
-    await inputs.find((i) => i.attributes('placeholder') === 'Monto a repartir').setValue('200');
-    await inputs.find((i) => i.attributes('placeholder') === 'Concepto (ej: Reparto mensual)').setValue('fresco');
-    await wrapper
-      .findAll('button')
-      .find((b) => b.text() === 'Repartir')
-      .trigger('click');
-    await flushPromises();
-    await new Promise((r) => setTimeout(r, 50));
+    await useSociosStore().registrarReparto(200, 'fresco');
 
     // El reparto respeta los porcentajes reales (60/40), no el snapshot
     const dists = await db.distribuciones.toArray();
@@ -237,7 +216,6 @@ describe('red-team 4: reparto contra snapshot viejo (#16)', () => {
     const beto = dists.find((d) => d.socioId === 'sB');
     expect(ana.monto).toBe(120); // 60% de 200
     expect(beto.monto).toBe(80); // 40% de 200
-    wrapper.unmount();
   });
 
   it('porcentajes que ya no suman 100 en la BD se rechazan dentro de la transacción', async () => {
@@ -245,20 +223,10 @@ describe('red-team 4: reparto contra snapshot viejo (#16)', () => {
     // "OTRA PESTAÑA" dejó los porcentajes en 50+70=120 (snapshot dice 100)
     await db.socios.put({ id: 'sB', nombre: 'Beto', porcentaje: 70, aporte: 100, activo: true });
 
-    const wrapper = mount(CajaView, { global: { stubs: { teleport: true } } });
-    const inputs = wrapper.findAll('input');
-    await inputs.find((i) => i.attributes('placeholder') === 'Monto a repartir').setValue('200');
-    await inputs.find((i) => i.attributes('placeholder') === 'Concepto (ej: Reparto mensual)').setValue('roto');
-    await wrapper
-      .findAll('button')
-      .find((b) => b.text() === 'Repartir')
-      .trigger('click');
-    await flushPromises();
-    await new Promise((r) => setTimeout(r, 50));
+    await expect(useSociosStore().registrarReparto(200, 'roto')).rejects.toThrow('deben sumar 100%');
 
     const dists = await db.distribuciones.toArray();
     expect(dists.filter((d) => d.concepto === 'roto').length).toBe(0);
-    wrapper.unmount();
   });
 });
 

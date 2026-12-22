@@ -181,10 +181,10 @@ const leerDB = (page, store, fn) => page.evaluate(async ({ store: nombreStore, f
     await esperar(700);
     await page.click('.sheet button:has-text("Caja")');
     await esperar(1200);
-    await clickVisible(page, 'section:visible button:has-text("Aportar")');
+    await clickVisible(page, 'section:visible button:has-text("Meter dinero")');
     await esperar(600);
-    await page.fill('#aporte-monto', '1000');
-    await clickVisible(page, '.modal-box button:has-text("Registrar aporte")');
+    await page.fill('#meter-monto', '1000');
+    await clickVisible(page, '.modal-box button:has-text("Meter dinero")');
     await esperar(1500);
 
     const aporteData = await leerDB(page, 'capital', arr => arr.reduce((s, x) => s + (x.monto || 0), 0));
@@ -312,24 +312,18 @@ const leerDB = (page, store, fn) => page.evaluate(async ({ store: nombreStore, f
     check('Asiento de costo', (libro.tipos.costo || 0) >= 1);
     check('Asiento de gasto', (libro.tipos.gasto || 0) >= 1);
 
-    // ============ SOCIO ============
-    // HITO 3: los socios viven en Caja.
-    console.log('\n▶️  TEST: Crear socio 100%');
+    // ============ SIN SOCIOS (ADR-0016) ============
+    console.log('\n▶️  TEST: Caja sin bloque de socios, con movimiento del dueño');
     await page.click('nav button:has-text("Más")');
     await esperar(700);
     await page.click('.sheet button:has-text("Caja")');
     await esperar(1200);
 
-    await page.fill('input[placeholder="Nombre del socio"]', 'Socio Test');
-    await page.fill('input[placeholder="% participación"]', '100');
-    await page.fill('input[placeholder="Aporte inicial"]', '0');
-    await clickVisible(page, 'section:visible button:has-text("Agregar socio")');
-    await esperar(800);
-    await autoConfirmarModal(page, 'Confirmar');
-    await esperar(1200);
-
+    const textoCaja = await page.locator('section:visible').first().innerText();
+    check('Sin bloque de socios en Caja', !textoCaja.includes('Agregar socio'));
+    check('Movimiento del dueño visible', textoCaja.includes('Movimiento del dueño'));
     const sociosCount = await leerDB(page, 'socios', arr => arr.length);
-    check('1 socio creado', sociosCount === 1, 'count=' + sociosCount);
+    check('0 socios creados', sociosCount === 0, 'count=' + sociosCount);
 
     // ============ SALDO EN CAJA ============
     console.log('\n▶️  TEST: Saldo en caja');

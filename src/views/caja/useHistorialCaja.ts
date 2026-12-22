@@ -1,7 +1,14 @@
 /**
- * Historial único de CajaView (oleada 4: extraído de la vista, sin
- * cambio de comportamiento): socios, capital, retiros, distribuciones
- * y gastos en una sola línea cronológica buscable.
+ * Historial único de CajaView: movimientos del dueño y gastos en una
+ * sola línea cronológica buscable.
+ *
+ * ADR-0016 (sin socios, 2026-12-22): la superficie muestra UN solo
+ * concepto, «movimiento del dueño». Por dentro las filas viejas siguen
+ * en sus tablas (socios, capital, retiros, distribuciones) y aquí se
+ * leen TODAS, con el mismo monto y el mismo signo que antes: ningún
+ * movimiento viejo desaparece ni cambia el total del historial. El
+ * nombre guardado en una fila vieja se conserva en el detalle (es el
+ * registro histórico, no un selector ni un bloque de socios).
  */
 import { ref, computed } from 'vue';
 import { n } from '../../utils/numero';
@@ -18,7 +25,7 @@ export function useHistorialCaja() {
   const gastosStore = useGastosStore();
 
   // ===== HISTORIAL ÚNICO (HITO 3, P17/P18/E12) =====
-  type TipoHistorial = 'Socio' | 'Aporte' | 'Retiro' | 'Reparto' | 'Gasto';
+  type TipoHistorial = 'Movimiento del dueño' | 'Gasto';
   interface ItemHistorial {
     id: string;
     tipo: TipoHistorial;
@@ -39,10 +46,10 @@ export function useHistorialCaja() {
     for (const s of sociosStore.socios) {
       items.push({
         id: 'socio-' + s.id,
-        tipo: 'Socio',
+        tipo: 'Movimiento del dueño',
         fecha: s.fecha || '',
-        titulo: s.nombre || 'Socio',
-        detalle: 'Socio agregado · aporte inicial',
+        titulo: 'Metió dinero',
+        detalle: (s.nombre ? s.nombre + ' · ' : '') + 'dinero inicial',
         monto: n(s.aporte),
         signo: '+',
         refId: s.id,
@@ -52,10 +59,10 @@ export function useHistorialCaja() {
       const socio = x.socioId ? sociosStore.socios.find((s) => s.id === x.socioId) : undefined;
       items.push({
         id: 'aporte-' + x.id,
-        tipo: 'Aporte',
+        tipo: 'Movimiento del dueño',
         fecha: x.fecha,
-        titulo: 'Aporte' + (socio ? ' · ' + socio.nombre : ''),
-        detalle: x.nota || 'Aporte de capital',
+        titulo: 'Metió dinero',
+        detalle: x.nota || (socio ? socio.nombre : 'Dinero metido en la tienda'),
         monto: n(x.monto),
         signo: '+',
         refId: x.id,
@@ -64,12 +71,12 @@ export function useHistorialCaja() {
     for (const r of capitalStore.retiros) {
       items.push({
         id: 'retiro-' + r.id,
-        tipo: 'Retiro',
+        tipo: 'Movimiento del dueño',
         fecha: r.fecha,
-        titulo: 'Retiro' + (r.tipoRetiro === 'capital' ? ' (capital)' : ' (ganancia)'),
+        titulo: 'Sacó dinero',
         detalle: r.concepto || '',
         monto: n(r.monto),
-        // E12: el retiro es una salida: signo negativo, no ingreso positivo.
+        // E12: sacar dinero es una salida: signo negativo, no ingreso positivo.
         signo: '-',
         refId: r.id,
       });
@@ -77,10 +84,13 @@ export function useHistorialCaja() {
     for (const d of sociosStore.distribuciones) {
       items.push({
         id: 'reparto-' + d.id,
-        tipo: 'Reparto',
+        tipo: 'Movimiento del dueño',
         fecha: d.fecha,
-        titulo: d.socioNombre || 'Socio',
-        detalle: 'Reparto · ' + (d.concepto || ''),
+        // Fila histórica de un reparto viejo: se conserva tal cual
+        // (monto y signo + de siempre; la salida de caja es su retiro
+        // espejo, que también está en este historial).
+        titulo: 'Dinero repartido antes',
+        detalle: [d.socioNombre, d.concepto].filter(Boolean).join(' · '),
         monto: n(d.monto),
         signo: '+',
         refId: d.id,

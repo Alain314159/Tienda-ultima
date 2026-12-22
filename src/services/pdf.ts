@@ -12,29 +12,32 @@ import {
   type DatosRecibo,
   type DatosReciboAbono,
 } from '../utils/recibo';
-import { metodoPagoDeVenta, type ResultadoCuadre, type Socio } from '../types';
+import { metodoPagoDeVenta, type ResultadoCuadre } from '../types';
 import { esNativo } from './platform';
 import { Filesystem, Directory } from '@capacitor/filesystem';
 
-/** Contexto financiero de la tienda que necesita el PDF (portada y reparto). */
+/**
+ * Contexto financiero de la tienda que necesita el PDF. ADR-0016 (sin
+ * socios): un solo concepto de dueño — dinero metido, dinero sacado y
+ * lo que puede sacar — sin tabla de reparto.
+ */
 interface ContextoPDF {
   nombreTienda: string;
   saldoCaja: number;
   valorInventario: number;
-  capitalTotal: number;
+  dineroMetido: number;
   gananciasAcumuladas: number;
-  gananciaDisponible: number;
+  puedesSacar: number;
   patrimonioTotal: number;
-  retirosAcumulados: number;
+  dineroSacado: number;
   gastosFueraCaja: number;
-  socios: Socio[];
 }
 
 /**
  * @param {object} r resultado del cuadre (rep.resultado)
  * @param {object} ctx contexto financiero: nombreTienda, saldoCaja, valorInventario,
- *   capitalTotal, gananciasAcumuladas, gananciaDisponible, patrimonioTotal
- *   (capital + ganancias - retiros), retirosAcumulados, gastosFueraCaja, socios
+ *   dineroMetido, gananciasAcumuladas, puedesSacar, patrimonioTotal
+ *   (dinero metido + ganancias - dinero sacado), dineroSacado, gastosFueraCaja
  * @returns {Promise<string|null>} destino del archivo en nativo
  *   ('Documentos/cuadre-….pdf') o null en web (descarga del navegador)
  */
@@ -110,11 +113,11 @@ export async function generarPDFCuadre(r: ResultadoCuadre, ctx: ContextoPDF): Pr
       ['Caja', fmt(ctx.saldoCaja)],
       ['Valor del inventario', fmt(ctx.valorInventario)],
       ['ACTIVOS TOTALES', fmt(ctx.saldoCaja + ctx.valorInventario)],
-      ['Capital aportado', fmt(ctx.capitalTotal)],
+      ['Dinero metido por el dueño', fmt(ctx.dineroMetido)],
       ['Ganancias acumuladas', fmt(ctx.gananciasAcumuladas)],
-      ['Retiros acumulados', '- ' + fmt(ctx.retirosAcumulados)],
+      ['Dinero sacado por el dueño', '- ' + fmt(ctx.dineroSacado)],
       ['PATRIMONIO NETO', fmt(ctx.patrimonioTotal)],
-      ['Disponible para retiro', fmt(ctx.gananciaDisponible)],
+      ['Puedes sacar', fmt(ctx.puedesSacar)],
       ['Gastos pagados fuera de caja', '- ' + fmt(ctx.gastosFueraCaja)],
     ],
     theme: 'grid',
@@ -131,44 +134,6 @@ export async function generarPDFCuadre(r: ResultadoCuadre, ctx: ContextoPDF): Pr
       }
     },
   });
-
-  // --- Reparto entre socios (abajo a la izquierda) ---
-  if (ctx.socios && ctx.socios.length > 0) {
-    const y = ((doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? 38) + 8;
-    doc.setFontSize(12);
-    doc.setFont('helvetica', 'bold');
-    doc.setTextColor(30, 41, 59);
-    doc.text('Reparto entre socios', 14, y);
-
-    const socioRows = ctx.socios.map((sc) => [
-      sc.nombre,
-      n(sc.porcentaje).toFixed(2) + '%',
-      fmt((r.neta * n(sc.porcentaje)) / 100),
-    ]);
-    socioRows.push(['TOTAL', '100.00%', fmt(r.neta)]);
-
-    autoTable(doc, {
-      startY: y + 3,
-      head: [['Socio', '% Participacion', 'Monto a recibir']],
-      body: socioRows,
-      theme: 'grid',
-      headStyles: { fillColor: [124, 58, 237], textColor: 255, fontStyle: 'bold', fontSize: 10 },
-      styles: { fontSize: 10, cellPadding: 3 },
-      margin: { left: 14, right: 158 },
-      columnStyles: {
-        0: { cellWidth: 55 },
-        1: { cellWidth: 32, halign: 'center' },
-        2: { cellWidth: 38, halign: 'right' },
-      },
-      didParseCell: (data) => {
-        if (data.section !== 'body') return;
-        if ((data.row.raw as string[])[0] === 'TOTAL') {
-          data.cell.styles.fontStyle = 'bold';
-          data.cell.styles.fillColor = [240, 235, 255];
-        }
-      },
-    });
-  }
 
   // ============ PÁGINA 2+: TABLA POR PRODUCTO ============
   // R4 E1: la página 2 es apaisada (297×210), no vertical: PW/PH de la

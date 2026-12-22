@@ -1,14 +1,13 @@
 <template>
   <section v-if="sec === 'caja'" class="fade-up">
     <h1 class="view-title">Caja</h1>
-    <!-- C-P7 (lote r15): SkeletonLoader cableado aquí: antes era un
-         «Cargando repartos…» de texto; el componente ya existía y solo
-         lo montaban sus tests. -->
-    <SkeletonLoader v-if="cargandoDistribuciones" :rows="3" />
+    <SkeletonLoader v-if="cargandoCaja" :rows="3" />
+    <!-- ADR-0016 (sin socios): la cabecera es el dinero de la tienda y
+         lo que el dueño puede sacar ahora, sin bloque de socios. -->
     <div class="balance morado">
-      <div class="lbl"><icon name="users" :size="14" color="#fff"></icon> Socios activos</div>
-      <div class="val">{{ sociosActivos.length }}</div>
-      <div class="sub">Repartido: {{ fmt(totalDistribuido) }} · {{ sumaPorcentajes }}% en total</div>
+      <div class="lbl"><icon name="wallet" :size="14" color="#fff"></icon> En caja</div>
+      <div class="val">{{ fmt(cajaStore.saldoCaja) }}</div>
+      <div class="sub">Puedes sacar ahora: {{ fmt(puedesSacarAhora) }}</div>
     </div>
     <!-- MERMA, GASTOS Y ARQUEO (HITO 3): los tres formularios se abren
          con su botón; Gastos ya no tiene vista propia y la merma vive
@@ -132,202 +131,32 @@
       </div>
     </div>
 
+    <!-- ADR-0016 (sin socios): un solo concepto, «movimiento del
+         dueño». Meter dinero y sacar dinero, sin reparto entre socios
+         ni selectores. -->
     <div class="card">
       <h2 class="card-title">
-        <icon name="plus" :size="18" :color="sec === 'caja' ? 'var(--pri-txt)' : 'var(--mut)'"></icon>
-        {{ socioForm.editId ? 'Editar' : 'Agregar' }} socio
-      </h2>
-      <!-- Oleada 2: con socios ya creados el formulario arranca
-           colapsado (lo diario de Caja va primero); sin socios se
-           muestra desplegado para crear el primero. -->
-      <button
-        v-if="socios.length && !socioForm.editId"
-        class="btn ghost"
-        :aria-expanded="socioFormAbierto"
-        @click="socioFormAbierto = !socioFormAbierto"
-      >
-        {{ socioFormAbierto ? 'Ocultar formulario de socio' : 'Mostrar formulario de socio' }}
-      </button>
-      <template v-if="socioFormVisible">
-        <label class="fld-label" for="socio-nombre">Nombre del socio</label>
-        <input
-          id="socio-nombre"
-          v-model="socioForm.nombre"
-          type="text"
-          maxlength="80"
-          placeholder="Nombre del socio"
-          autocorrect="on"
-          autocapitalize="sentences"
-        />
-        <div class="grid2">
-          <div>
-            <label class="fld-label" for="socio-porcentaje">% de participación</label>
-            <input
-              id="socio-porcentaje"
-              v-model="socioForm.porcentaje"
-              type="number"
-              inputmode="decimal"
-              step="0.01"
-              placeholder="% participación"
-            />
-          </div>
-          <div>
-            <label class="fld-label" for="socio-aporte">Aporte inicial</label>
-            <input
-              id="socio-aporte"
-              v-model="socioForm.aporte"
-              type="number"
-              inputmode="decimal"
-              step="0.01"
-              placeholder="Aporte inicial"
-              :disabled="!!socioForm.editId"
-            />
-          </div>
-        </div>
-        <!-- P19 (HITO 3): en edición el aporte inicial no se toca (es un
-           hecho contable); el guard de guardarSocio sigue como red de
-           seguridad por si el valor cambia por otro camino. -->
-        <div v-if="socioForm.editId" class="info-box u-4d1411da">
-          El aporte inicial no se cambia; registra un aporte adicional
-        </div>
-        <div class="info-box u-4d1411da">
-          Suma actual: <b>{{ sumaPorcentajes }}%</b>
-          <span v-if="Math.abs(sumaPorcentajes - 100) < 0.01"> ✓ Correcto</span>
-          <span class="u-b3864f5b" v-else> (debe sumar 100%)</span>
-        </div>
-        <button class="btn pri" @click="guardarSocio()">
-          {{ socioForm.editId ? 'Actualizar' : 'Agregar socio' }}
-        </button>
-        <button v-if="socioForm.editId" class="btn ghost" @click="resetSocio()">Cancelar</button>
-      </template>
-    </div>
-    <div class="card">
-      <h2 class="card-title">
-        <icon name="users" :size="18" :color="sec === 'caja' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Socios
-      </h2>
-      <!-- P18 (HITO 3): búsqueda de socios por nombre. -->
-      <input
-        class="u-88ed4cc0"
-        v-model="busqSocios"
-        type="search"
-        placeholder="Buscar socio por nombre"
-        aria-label="Buscar socio por nombre"
-        autocorrect="off"
-        autocapitalize="off"
-      />
-      <div v-if="socios.length === 0" class="empty">
-        Sin socios registrados. Agrega el primero con el formulario de socio.
-      </div>
-      <div v-else-if="sociosFiltrados.length === 0" class="empty">Sin socios que coincidan con la búsqueda</div>
-      <div v-for="s in sociosMostrados" :key="s.id" class="item" :id="'ref-' + s.id">
-        <div class="info">
-          <div class="nm">{{ s.nombre }}</div>
-          <div class="det">
-            {{ n(s.porcentaje).toFixed(2) }}% · Aporte inicial {{ fmt(s.aporte) }} · Aportes extra
-            {{ fmt(totalAportesSocio(s.id)) }} · Recibido {{ fmt(totalPorSocio(s.id)) }}
-          </div>
-        </div>
-        <div class="act-btns">
-          <button class="icon-btn" @click="editarSocio(s.id)" :aria-label="'Editar socio ' + s.nombre">
-            <icon name="edit" :size="15" :color="'var(--txt)'"></icon>
-          </button>
-          <button class="icon-btn bad" @click="eliminarSocio(s.id)" :aria-label="'Eliminar socio ' + s.nombre">
-            <icon name="trash" :size="15" color="var(--bad-d)"></icon>
-          </button>
-        </div>
-      </div>
-      <div v-if="sociosHayMas" class="hist-mas">
-        <button class="link-btn" @click="pagSocios.mostrarMas()">
-          {{ pagSocios.etiquetaMostrarMas(sociosRestantes) }}
-        </button>
-      </div>
-    </div>
-    <div class="card">
-      <h2 class="card-title">
-        <icon name="dollar" :size="18" :color="sec === 'caja' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Movimientos de
-        dinero
+        <icon name="dollar" :size="18" :color="sec === 'caja' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Movimiento del
+        dueño
       </h2>
       <div class="texto-08 u-27d7299b">
-        Disponible para retiro: <b class="pos">{{ fmt(capitalStore.gananciaDisponible) }}</b>
-        <!-- P1 (HITO 3): desglose cobrada vs. por cobrar. Para períodos
-             cerrados vale el `porCobrar` guardado en el cierre; para el
-             período actual, el total vivo de fiados del período. -->
-        <span class="u-022863fc"> Cobrada {{ fmt(gananciaCobrada) }} · Por cobrar {{ fmt(porCobrarDisponible) }} </span>
+        Puedes sacar ahora: <b class="pos">{{ fmt(puedesSacarAhora) }}</b>
+        <span class="u-022863fc">
+          En caja {{ fmt(cajaStore.saldoCaja) }} · Por cobrar a clientes {{ fmt(porCobrarDisponible) }}
+        </span>
       </div>
-
-      <div class="sheet-group u-ec0f7ffa">Repartir ganancia entre socios</div>
-      <label class="fld-label" for="reparto-monto">Monto a repartir</label>
-      <input
-        id="reparto-monto"
-        v-model="repartoForm.monto"
-        type="number"
-        inputmode="decimal"
-        step="0.01"
-        placeholder="Monto a repartir"
-      />
-      <label class="fld-label" for="reparto-concepto">Concepto</label>
-      <input
-        id="reparto-concepto"
-        v-model="repartoForm.concepto"
-        type="text"
-        maxlength="120"
-        placeholder="Concepto (ej: Reparto mensual)"
-        autocorrect="on"
-        autocapitalize="sentences"
-      />
-      <div v-if="repartoPreview.length" class="info-box u-4d1411da">
-        <div class="u-619c685b" v-for="p in repartoPreview" :key="p.socio.id">
-          <span>{{ p.socio.nombre }} ({{ n(p.socio.porcentaje).toFixed(2) }}%)</span>
-          <b>{{ fmt(p.monto) }}</b>
-        </div>
-        <div class="u-a192dd76">
-          <span>Total a repartir</span>
-          <b>{{ fmt(repartoPreviewTotal) }}</b>
-        </div>
-      </div>
-      <button class="btn ok" @click="repartirGanancia()">Repartir</button>
-
-      <div class="sheet-group u-a6cb65cc">Otros movimientos</div>
       <div class="grid2">
         <button class="btn bad u-2a0ca835" @click="ui.retiroAbierto = true">
-          <icon name="dollar" :size="16" color="#fff"></icon> Retirar
+          <icon name="dollar" :size="16" color="#fff"></icon> Sacar dinero
         </button>
         <button class="btn ok u-2a0ca835" @click="ui.aporteAbierto = true">
-          <icon name="plus" :size="16" color="#fff"></icon> Aportar
+          <icon name="plus" :size="16" color="#fff"></icon> Meter dinero
         </button>
       </div>
-
       <div class="info-box u-f62c1740">
-        <b>Repartir:</b> divide la ganancia entre socios según su %.<br />
-        <b>Retirar:</b> saca dinero para ti sin repartir.<br />
-        <b>Aportar:</b> mete dinero extra a la tienda.
+        <b>Sacar dinero:</b> sale de la caja para ti.<br />
+        <b>Meter dinero:</b> entra dinero tuyo a la tienda.
       </div>
-    </div>
-
-    <div v-if="aportesSinSocio.length" class="card u-fcf7c3c9">
-      <h2 class="card-title"><icon name="alert" :size="18" :color="'var(--warn-txt)'"></icon> Aportes sin asignar</h2>
-      <div class="info-box u-806e73b6">
-        Tienes <b>{{ aportesSinSocio.length }}</b> {{ plural(aportesSinSocio.length, 'aporte') }} por
-        <b>{{ fmt(aportesSinSocioTotal) }}</b> que no están asignados a ningún socio (son de antes de crear el módulo de
-        socios).
-      </div>
-      <!-- W5 (2026-12-09): sin socios el desplegable «Elegir socio…» era
-           un control muerto (solo tenía esa opción y el botón siempre
-           fallaba con «Elige un socio primero»). Sin socios no se muestra
-           el desplegable: el aporte queda como capital general (sin socio)
-           y la asignación aparece sola cuando se cree el primer socio. -->
-      <template v-if="sociosActivos.length">
-        <label class="fld-label" for="migrar-socio">Socio al que se asignan los aportes</label>
-        <select id="migrar-socio" v-model="migrarSocioId">
-          <option value="">Elegir socio...</option>
-          <option v-for="s in sociosActivos" :key="s.id" :value="s.id">{{ s.nombre }}</option>
-        </select>
-        <button class="btn warn" @click="asignarAportesViejos()">Asignar a este socio</button>
-      </template>
-      <p v-else class="muted u-aa8ad442">
-        No hay socios todavía: estos aportes quedan como capital general (sin socio). Cuando crees el primer socio en
-        esta misma pantalla, podrás asignarlos desde aquí.
-      </p>
     </div>
 
     <!-- Cerrar día (Lote A10, diseño §7.4 + R8 revisión final): UN solo
@@ -487,11 +316,10 @@
       </div>
     </div>
 
-    <!-- HISTORIAL ÚNICO (HITO 3, P17): un solo historial cronológico
-         con socios, aportes, retiros, repartos y gastos, con insignia
-         de tipo, filtro por tipo y búsqueda (P18, patrón de Ventas:
-         nombre + fecha + monto). Los retiros van con signo negativo
-         (E12), como salida de caja. -->
+    <!-- HISTORIAL ÚNICO: movimientos del dueño (incluidos los viejos
+         de socios/repartos, con su monto y signo de siempre) y gastos,
+         con filtro por tipo y búsqueda. Sacar dinero va con signo
+         negativo, como salida de caja. -->
     <div class="card">
       <h2 class="card-title">
         <icon name="list" :size="18" :color="sec === 'caja' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Historial de
@@ -509,10 +337,7 @@
       <label class="fld-label" for="hist-tipo">Filtrar por tipo</label>
       <select class="u-88ed4cc0" id="hist-tipo" v-model="filtroTipo">
         <option>Todos</option>
-        <option>Socio</option>
-        <option>Aporte</option>
-        <option>Retiro</option>
-        <option>Reparto</option>
+        <option>Movimiento del dueño</option>
         <option>Gasto</option>
       </select>
       <div v-if="historialFiltrado.length === 0" class="empty">
@@ -561,93 +386,62 @@
       </div>
     </div>
 
-    <!-- ==================== RETIRO MODAL ==================== -->
+    <!-- ==================== SACAR DINERO ==================== -->
     <div v-if="ui.retiroAbierto" class="modal no-print">
       <div class="modal-box">
-        <div class="modal-title"><icon name="dollar" :size="20"></icon> Retirar</div>
-        <div class="grid2 u-4d1411da">
-          <button
-            class="btn u-2a0ca835"
-            :class="retiroForm.tipo === 'ganancia' ? 'pri' : 'ghost'"
-            @click="retiroForm.tipo = 'ganancia'"
-          >
-            Ganancia
-          </button>
-          <button
-            class="btn u-2a0ca835"
-            :class="retiroForm.tipo === 'capital' ? 'pri' : 'ghost'"
-            @click="retiroForm.tipo = 'capital'"
-          >
-            Capital
-          </button>
-        </div>
+        <div class="modal-title"><icon name="dollar" :size="20"></icon> Sacar dinero</div>
         <div class="texto-08 u-c8c3ae78">
-          <template v-if="retiroForm.tipo === 'capital'">
-            Capital disponible: <b class="pos">{{ fmt(capitalStore.capitalDisponible) }}</b>
-          </template>
-          <template v-else>
-            Ganancia disponible: <b class="pos">{{ fmt(capitalStore.gananciaDisponible) }}</b>
-          </template>
+          Puedes sacar ahora: <b class="pos">{{ fmt(puedesSacarAhora) }}</b>
         </div>
-        <label class="fld-label" for="retiro-monto">Monto a retirar</label>
+        <label class="fld-label" for="sacar-monto">Monto a sacar</label>
         <input
-          id="retiro-monto"
-          v-model="retiroForm.monto"
+          id="sacar-monto"
+          v-model="sacarForm.monto"
           type="number"
           inputmode="decimal"
           step="0.01"
-          placeholder="Monto a retirar"
+          placeholder="Monto a sacar"
         />
-        <label class="fld-label" for="retiro-concepto">Concepto (obligatorio)</label>
+        <label class="fld-label" for="sacar-concepto">Concepto (obligatorio)</label>
         <input
-          id="retiro-concepto"
-          v-model="retiroForm.concepto"
+          id="sacar-concepto"
+          v-model="sacarForm.concepto"
           type="text"
           placeholder="Concepto (obligatorio)"
           autocorrect="on"
           autocapitalize="sentences"
         />
-        <label class="fld-label" for="retiro-socio">Socio (opcional)</label>
-        <select id="retiro-socio" v-model="retiroForm.socioId">
-          <option value="">Sin socio (no se atribuye a nadie)</option>
-          <option v-for="s in sociosActivos" :key="s.id" :value="s.id">{{ s.nombre }}</option>
-        </select>
         <div class="grid2">
-          <button class="btn bad" @click="registrarRetiro">Retirar</button>
+          <button class="btn bad" @click="sacarDinero">Sacar dinero</button>
           <button class="btn ghost" @click="ui.retiroAbierto = false">Cancelar</button>
         </div>
       </div>
     </div>
 
-    <!-- ==================== APORTE MODAL ==================== -->
+    <!-- ==================== METER DINERO ==================== -->
     <div v-if="ui.aporteAbierto" class="modal no-print">
       <div class="modal-box">
-        <div class="modal-title"><icon name="plus" :size="20"></icon> Aportar capital</div>
-        <label class="fld-label" for="aporte-monto">Monto del aporte</label>
+        <div class="modal-title"><icon name="plus" :size="20"></icon> Meter dinero</div>
+        <label class="fld-label" for="meter-monto">Monto a meter</label>
         <input
-          id="aporte-monto"
-          v-model="aporteForm.monto"
+          id="meter-monto"
+          v-model="meterForm.monto"
           type="number"
           inputmode="decimal"
           step="0.01"
-          placeholder="Monto del aporte"
+          placeholder="Monto a meter"
         />
-        <label class="fld-label" for="aporte-nota">Nota (opcional)</label>
+        <label class="fld-label" for="meter-nota">Nota (opcional)</label>
         <input
-          id="aporte-nota"
-          v-model="aporteForm.nota"
+          id="meter-nota"
+          v-model="meterForm.nota"
           type="text"
           placeholder="Nota (opcional)"
           autocorrect="on"
           autocapitalize="sentences"
         />
-        <label class="fld-label" for="aporte-socio">Socio</label>
-        <select id="aporte-socio" v-model="aporteForm.socioId">
-          <option value="">Sin asignar (capital general)</option>
-          <option v-for="s in sociosActivos" :key="s.id" :value="s.id">{{ s.nombre }}</option>
-        </select>
         <div class="grid2">
-          <button class="btn ok" @click="registrarAporte">Registrar aporte</button>
+          <button class="btn ok" @click="meterDinero">Meter dinero</button>
           <button class="btn ghost" @click="ui.aporteAbierto = false">Cancelar</button>
         </div>
       </div>
@@ -661,9 +455,7 @@ import { CUENTAS_EMPLEADOS_ACTIVO } from '../features';
 import { useRoute } from 'vue-router';
 import { n, m } from '../utils/numero';
 import { fmt, fmtFH, fmtFecha } from '../utils/formato';
-import { clean } from '../utils/persistencia';
-import { db } from '../db';
-import { useCapitalStore, esAporteSinAsignar } from '../stores/useCapitalStore';
+import { useCapitalStore } from '../stores/useCapitalStore';
 import { useSociosStore } from '../stores/useSociosStore';
 import { useConfigStore } from '../stores/useConfigStore';
 import { useUIStore } from '../stores/useUIStore';
@@ -674,16 +466,14 @@ import { useVentasStore } from '../stores/useVentasStore';
 import { useTurnosStore } from '../stores/useTurnosStore';
 import { useGastosStore } from '../stores/useGastosStore';
 import { useFiadosStore } from '../stores/useFiadosStore';
-import { recargarStores } from '../stores/recarga';
 import { errorCargaInicio } from '../stores/cargaInicio';
-import { usePaginacion } from '../composables/usePaginacion';
 import { textoFaltaEmpleado, type ResumenCierreDia } from '../services/cierreDia';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
 import { comportamientoScroll } from '../utils/navegacion';
 import { plural } from '../utils/texto';
 import MermaAjuste from '../components/MermaAjuste.vue';
-import { useSociosCaja } from './caja/useSociosCaja';
+import { useMovimientoDuenoCaja } from './caja/useMovimientoDuenoCaja';
 import { useHistorialCaja } from './caja/useHistorialCaja';
 import GastoForm from '../components/GastoForm.vue';
 import SkeletonLoader from '../components/SkeletonLoader.vue';
@@ -693,6 +483,8 @@ import { conteoVacio, limpiarConteo, type ConteoBilletes } from '../utils/billet
 const configStore = useConfigStore();
 const ui = useUIStore();
 const capitalStore = useCapitalStore();
+// ADR-0016: sin superficie de socios; el store solo asegura las
+// tablas viejas (socios/distribuciones) que el historial sigue leyendo.
 const sociosStore = useSociosStore();
 const cajaStore = useCajaStore();
 const cierresStore = useCierresStore();
@@ -715,20 +507,18 @@ try {
 }
 
 // ===== MERMA / GASTO / ARQUEO (formularios plegables) =====
-// Oleada 2: formulario de socio colapsable (ver FORMULARIO DE SOCIO).
-const socioForm = ref({ editId: '', nombre: '', porcentaje: '', aporte: '' });
-const socioFormAbierto = ref(true);
 const mermaAbierta = ref(false);
 const gastoAbierto = ref(false);
 const arqueoAbierto = ref(false);
 const gastoFormRef = ref<InstanceType<typeof GastoForm> | null>(null);
 
-// Carga perezosa (4.8): `distribuciones` no se carga al arrancar (solo esta
-// vista la usa); el resto de tablas de capital sí vienen del arranque, pero
-// se aseguran igual para que la vista no dependa del orden de carga.
-const cargandoDistribuciones = ref(false);
+// Carga perezosa (4.8): las tablas viejas de socios/distribuciones no se
+// cargan al arrancar (solo esta vista las lee, para el historial); el
+// resto de tablas de capital sí vienen del arranque, pero se aseguran
+// igual para que la vista no dependa del orden de carga.
+const cargandoCaja = ref(false);
 onMounted(async () => {
-  cargandoDistribuciones.value = true;
+  cargandoCaja.value = true;
   try {
     await Promise.all([
       capitalStore.cargas.capital.asegurar(),
@@ -747,10 +537,8 @@ onMounted(async () => {
       equipoStore.cargaEquipo.asegurar(),
     ]);
   } finally {
-    cargandoDistribuciones.value = false;
+    cargandoCaja.value = false;
   }
-  // Oleada 2: con socios ya creados, su formulario arranca colapsado.
-  if (sociosStore.socios.length > 0 && !socioForm.value.editId) socioFormAbierto.value = false;
   if (abrirQuery === 'gasto') gastoAbierto.value = true;
   else if (abrirQuery === 'arqueo') arqueoAbierto.value = true;
   else if (abrirQuery === 'merma') mermaAbierta.value = true;
@@ -760,32 +548,6 @@ onMounted(async () => {
   }
 });
 
-// ===== GETTERS =====
-const socios = computed(() => sociosStore.socios);
-const sociosActivos = computed(() => sociosStore.sociosActivos);
-const sumaPorcentajes = computed(() => sociosStore.sumaPorcentajes);
-const totalDistribuido = computed(() => sociosStore.totalDistribuido);
-
-// P18 (HITO 3): búsqueda de socios por nombre.
-const busqSocios = ref('');
-const sociosFiltrados = computed(() => {
-  const q = busqSocios.value.toLowerCase().trim();
-  if (!q) return socios.value;
-  return socios.value.filter((s) => (s.nombre || '').toLowerCase().includes(q));
-});
-
-// REN-P6: los socios también se paginan 20/pág + "Mostrar más" (mismo
-// patrón que los historiales). Hoy son pocos, pero la lista crece con el
-// negocio y antes no tenía límite. Las listas largas que citaba la
-// revisión (`movPatrimonio`, `distribucionesOrdenadas` de la vieja
-// SociosView) ya no existen como tales: el rediseño las fundió en el
-// historial único de caja, que YA pagina con `histUnico` (20/pág +
-// "Mostrar más" en `historialMostrado`).
-const pagSocios = usePaginacion();
-const sociosMostrados = computed(() => pagSocios.itemsMostrados(sociosFiltrados.value));
-const sociosHayMas = computed(() => pagSocios.hayMas(sociosFiltrados.value));
-const sociosRestantes = computed(() => pagSocios.restantes(sociosFiltrados.value));
-
 // P1 (HITO 3): lo que aún deben los clientes, desglosado de la ganancia
 // disponible. FIX-A (R1 E-NUEVO-3): es el total VIVO de fiados
 // pendientes (totalPorCobrar), no la foto guardada en los cierres más
@@ -794,82 +556,13 @@ const sociosRestantes = computed(() => pagSocios.restantes(sociosFiltrados.value
 // cobrar» no bajaba nunca. Los fiados saldados ya no son pendientes,
 // así que el total vivo es exactamente lo que deben los clientes hoy.
 const porCobrarDisponible = computed(() => fiadosStore.totalPorCobrar);
-const gananciaCobrada = computed(() => m(Math.max(0, capitalStore.gananciaDisponible - porCobrarDisponible.value)));
+const { sacarForm, meterForm, sacarDinero, meterDinero, editarGastoHistorial, eliminarGastoHistorial } =
+  useMovimientoDuenoCaja({ gastoAbierto, gastoFormRef });
 
-function totalAportesSocio(sid: string) {
-  return m(capitalStore.capital.filter((x) => x.socioId === sid).reduce((s, x) => s + n(x.monto), 0));
-}
-
-function totalPorSocio(sid: string) {
-  // FIX-A (R1 P2): lo recibido por un socio son sus distribuciones MÁS
-  // sus retiros individuales con socioId (antes los retiros no se
-  // atribuían a nadie y no aparecían aquí).
-  return m(
-    sociosStore.distribuciones.filter((d) => d.socioId === sid).reduce((s, x) => s + n(x.monto), 0) +
-      capitalStore.totalRetiradoPorSocio(sid)
-  );
-}
-
-// Aportes sin socio (previos al modulo de socios). Los aportes
-// conservados de socios eliminados NO entran aquí (lote C1/P4: ver
-// esAporteSinAsignar en useCapitalStore).
-const aportesSinSocio = computed(() => capitalStore.capital.filter((x) => esAporteSinAsignar(x)));
-const aportesSinSocioTotal = computed(() => m(aportesSinSocio.value.reduce((s, x) => s + n(x.monto), 0)));
-const migrarSocioId = ref('');
-
-function asignarAportesViejos() {
-  const sid = migrarSocioId.value;
-  if (!sid) return toastMsg('Elige un socio primero', TOAST.BAD);
-  const sinAsignar = aportesSinSocio.value;
-  if (!sinAsignar.length) return toastMsg('No hay aportes sin asignar', TOAST.WARN);
-  const socio = sociosStore.socios.find((x) => x.id === sid);
-  if (!socio) return;
-  const total = aportesSinSocioTotal.value;
-  ui.confirmar({
-    titulo: 'Asignar aportes',
-    msg:
-      'Asignar ' +
-      sinAsignar.length +
-      ' ' +
-      plural(sinAsignar.length, 'aporte') +
-      ' por ' +
-      fmt(total) +
-      ' a ' +
-      socio.nombre +
-      '?',
-    onOk: async () => {
-      try {
-        const actualizados = sinAsignar.map((x) => ({ ...x, socioId: sid }));
-        // Las entradas en `cambios` nacen en la misma transacción que las
-        // filas (P1-1): sin `cambios` en el alcance, la asignación no viajaría.
-        await db.transaction('rw', db.capital, db.cambios, () => db.capital.bulkPut(actualizados.map((x) => clean(x))));
-        await recargarStores('capital');
-        migrarSocioId.value = '';
-        toastMsg(`Asignados ${actualizados.length} aportes`);
-      } catch (e) {
-        toastMsg('Error: ' + (e instanceof Error ? e.message : String(e)), TOAST.BAD);
-      }
-    },
-  });
-}
-
-const {
-  socioFormVisible,
-  repartoForm,
-  repartoPreview,
-  repartoPreviewTotal,
-  retiroForm,
-  aporteForm,
-  resetSocio,
-  guardarSocio,
-  editarSocio,
-  eliminarSocio,
-  repartirGanancia,
-  registrarRetiro,
-  registrarAporte,
-  editarGastoHistorial,
-  eliminarGastoHistorial,
-} = useSociosCaja({ socioForm, socioFormAbierto, gastoAbierto, gastoFormRef });
+// ADR-0016: lo que el dueño puede sacar AHORA es el menor entre su
+// disponible total (ganancia + capital por dentro) y el efectivo que
+// hay en caja: sacar no puede dejar la caja en negativo.
+const puedesSacarAhora = computed(() => m(Math.max(0, Math.min(capitalStore.disponibleDueno, cajaStore.saldoCaja))));
 // ===== CIERRES (movido de Reportes en el HITO 3) =====
 const cierres = computed(() => cierresStore.cierres);
 const gananciaNetaPeriodo = computed(() => cierresStore.gananciaNetaPeriodo);
