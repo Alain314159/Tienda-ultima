@@ -107,13 +107,13 @@ describe('aviso de arqueo pendiente', () => {
   });
 });
 
-describe('aviso de respaldo pendiente: título y cuerpo', () => {
-  it('backup de hace 10 días: avisa con los días en el cuerpo', async () => {
-    await db.config.put({ key: 'backupAuto', value: { version: 11 }, fecha: haceDias(10) });
+describe('aviso de copia fuera pendiente: título y cuerpo', () => {
+  it('copia fuera de hace 10 días: avisa con los días en el cuerpo', async () => {
+    useConfigStore().cfg.ultimoExportCompartido = haceDias(10);
     await useNotificacionesStore().chequearNotificaciones();
     expect(avisos()).toContainEqual([
-      'Respaldo pendiente',
-      'Llevas 10 días sin respaldo: exporta o sincroniza con la nube',
+      'Copia fuera del teléfono pendiente',
+      'llevas 10 días sin copia fuera del teléfono: comparte un respaldo (Ajustes → Datos y seguridad) o sincroniza con la nube. La copia automática vive en este teléfono y no te salva si lo pierdes.',
     ]);
   });
 });

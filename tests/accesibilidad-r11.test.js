@@ -253,7 +253,7 @@ describe('A-E2: AjustesModal con etiqueta en cada campo', () => {
       ['aj-umbral-mermas', 'Mermas por semana'],
       ['aj-umbral-faltantes', 'Faltantes por mes'],
       ['aj-umbral-sobrantes', 'Sobrantes por mes'],
-      ['aj-umbral-backup', 'Días sin respaldo'],
+      ['aj-umbral-backup', 'Días sin copia fuera'],
       ['aj-umbral-sin-mov', 'Días sin movimiento'],
       ['aj-umbral-descuento', 'Descuento que avisa'],
     ]) {

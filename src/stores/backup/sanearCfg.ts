@@ -46,6 +46,8 @@ const CFG_BOOLEANO = [
 const CFG_FECHA_ISO = [
   'periodoInicio',
   'ultimoExport',
+  'ultimoExportCompartido',
+  'ultimaComprobacionRespaldo',
   'ultimaNotifStock',
   'ultimaNotifArqueo',
   'ultimaNotifCriticas',

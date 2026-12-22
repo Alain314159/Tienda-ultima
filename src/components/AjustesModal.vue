@@ -159,13 +159,50 @@
               </button>
             </div>
             <div class="u-a633f5e7">
-              El respaldo sin cifrar lo puede leer cualquiera con el archivo. El cifrado pide una contraseña y es el
+              Al exportar se guarda el archivo y se abre la hoja de compartir para sacarlo del teléfono (WhatsApp,
+              correo o Drive a ti mismo): esa es tu <b>copia fuera</b>. El respaldo sin cifrar lo puede leer cualquiera
+              con el archivo y pide tu PIN si lo tienes activo; el cifrado pide una contraseña dos veces y es el
               recomendado si el archivo va a salir del teléfono.
             </div>
             <button class="btn ghost" @click="backup.triggerImport" :disabled="backup.exportando || backup.importando">
               <icon name="upload" :size="16" :color="'var(--mut)'"></icon>
               {{ backup.importando ? 'Importando…' : 'Importar datos' }}
             </button>
+            <button
+              class="btn ghost"
+              data-accion="comprobar-respaldo"
+              @click="backup.triggerComprobar"
+              :disabled="backup.exportando || backup.importando || backup.comprobando"
+            >
+              <icon name="check" :size="16" :color="'var(--mut)'"></icon>
+              {{ backup.comprobando ? 'Comprobando…' : 'Comprobar un respaldo' }}
+            </button>
+            <div class="u-a633f5e7">
+              Comprueba que un archivo de respaldo abre con su contraseña y dice qué contiene y de cuándo es, sin
+              restaurar ni tocar tus datos.
+              <template v-if="cfg.ultimaComprobacionRespaldo">
+                Última comprobación válida: {{ fmtFH(cfg.ultimaComprobacionRespaldo) }}.
+              </template>
+            </div>
+            <div class="info-box u-a91504ef" v-if="backup.comprobacion" data-comprobacion>
+              <div>
+                <b>Respaldo válido</b> · {{ backup.comprobacion.nombreArchivo }}
+                {{ backup.comprobacion.cifrado ? '(cifrado, abrió con su contraseña)' : '(sin cifrar)' }}
+              </div>
+              <div>
+                Tienda: {{ backup.comprobacion.tiendaArchivo }} · Fecha del respaldo:
+                {{ backup.comprobacion.fechaArchivo ? fmtFH(backup.comprobacion.fechaArchivo) : 'sin fecha' }}
+              </div>
+              <div>
+                {{
+                  backup.comprobacion.conteos
+                    .filter((c) => c.cantidad > 0)
+                    .map((c) => c.cantidad + ' ' + c.etiqueta.toLowerCase())
+                    .join(' · ') || 'Sin registros'
+                }}
+              </div>
+              <div>No se restauró nada: tus datos siguen como estaban.</div>
+            </div>
             <!-- Input oculto VISUALMENTE pero renderizado (no `display:
                none`): algunos navegadores/entornos no abren el selector
                de archivos desde un input sin renderizar aunque el clic
@@ -185,6 +222,15 @@
               tabindex="-1"
               @change="backup.onImportFile"
             />
+            <input
+              class="u-a7f56f7b"
+              type="file"
+              id="compFile"
+              accept=".json,.gz,application/json,application/gzip"
+              aria-label="Elegir archivo de respaldo para comprobar"
+              tabindex="-1"
+              @change="backup.onComprobarFile"
+            />
 
             <div class="set-row u-1d001e37">
               <span class="lbl"><icon name="package" :size="18"></icon> Respaldo automático</span>
@@ -202,11 +248,28 @@
                 Ver respaldos
               </button>
             </div>
+            <div class="u-a633f5e7" data-copia-en-telefono>
+              <b>Copia en este teléfono:</b>
+              {{ backup.ultimoRespaldo ? fmtFH(backup.ultimoRespaldo.fecha) : 'ninguna todavía' }}. Es el respaldo
+              automático, cifrado con tu PIN cuando lo has introducido en esta sesión y si no con una clave guardada
+              solo en este teléfono. Te protege de un error de datos, pero <b>no</b> si pierdes, rompes o te roban el
+              teléfono.
+            </div>
+            <div class="u-a633f5e7" data-copia-fuera>
+              <b>Copia fuera:</b>
+              <template v-if="backup.copiaFuera.fecha">
+                {{ fmtFH(backup.copiaFuera.fecha) }}
+                {{ backup.copiaFuera.via === 'nube' ? '(sincronización con la nube)' : '(respaldo compartido)' }}. Es la
+                que te salva si el teléfono desaparece.
+              </template>
+              <template v-else>
+                ninguna todavía. Exporta un respaldo y compártelo fuera del teléfono, o sincroniza con la nube: sin
+                copia fuera, perder el teléfono es perder la tienda.
+              </template>
+            </div>
             <div class="u-a633f5e7">
-              Último respaldo:
-              {{ backup.ultimoRespaldo ? fmtFH(backup.ultimoRespaldo.fecha) : 'ninguno todavía' }}. El respaldo
-              automático se guarda <b>cifrado</b>: con tu PIN cuando lo has introducido en esta sesión, y si no, con una
-              clave guardada solo en este teléfono. Los respaldos viejos sin cifrar se siguen pudiendo restaurar.
+              La nube es un <b>espejo</b>, no un respaldo con historial: si borras o cambias algo aquí, en la siguiente
+              sincronización también se borra o cambia allí. El respaldo con fecha es el archivo exportado.
             </div>
           </div>
 
@@ -378,7 +441,7 @@
               </div>
               <div class="aviso-ayuda">Avisar si hay más de {{ cfg.umbralSobrantesMes }} sobrantes en un mes.</div>
               <div class="set-row">
-                <label class="lbl" for="aj-umbral-backup">Días sin respaldo</label>
+                <label class="lbl" for="aj-umbral-backup">Días sin copia fuera</label>
                 <input
                   class="u-a08fa415"
                   id="aj-umbral-backup"
@@ -389,7 +452,10 @@
                   @change="guardarCfg"
                 />
               </div>
-              <div class="aviso-ayuda">Avisar si llevas más de {{ cfg.umbralBackupDias }} días sin respaldo.</div>
+              <div class="aviso-ayuda">
+                Avisar si llevas más de {{ cfg.umbralBackupDias }} días sin copia fuera del teléfono (sync reciente o
+                respaldo compartido).
+              </div>
               <div class="set-row">
                 <label class="lbl" for="aj-umbral-sin-mov">Días sin movimiento</label>
                 <input

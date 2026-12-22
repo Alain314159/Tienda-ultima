@@ -6,7 +6,7 @@
       <DialogOverlay class="modal no-print" />
       <DialogContent class="modal-box u-acb48b4e">
         <DialogTitle as="div" class="modal-title u-f120801a">
-          <span><icon name="package" :size="18" :color="mutColor"></icon> Respaldo automático</span>
+          <span><icon name="package" :size="18" :color="mutColor"></icon> Copia en este teléfono</span>
           <button class="link-btn u-69c97cb2" aria-label="Cerrar" @click="$emit('close')">×</button>
         </DialogTitle>
         <DialogDescription class="sr-only">
@@ -28,11 +28,14 @@
             <b class="u-de0c8012">{{ esNativo ? 'Documents/backups/' : 'Este navegador' }}</b>
           </div>
           <div class="u-4ddab819" v-if="esNativo">
-            <span>Los archivos van cifrados: sin la clave de este teléfono (o tu PIN) no se pueden leer</span>
+            <span>
+              Estas copias viven en este teléfono: te protegen de un error de datos, no de perder el teléfono. Para
+              copia fuera, exporta un respaldo y compártelo (Ajustes → Datos y seguridad) o sincroniza con la nube.
+            </span>
           </div>
           <div class="u-89c88adb" v-else>
-            ⚠ En web, los backups se guardan cifrados en este navegador (no se descargan solos). «Descargar» saca una
-            copia en archivo para llevarla a otro teléfono.
+            ⚠ En web, estas copias se guardan cifradas en este navegador (no se descargan solas): son copia en este
+            teléfono, no copia fuera. «Descargar» saca una copia en archivo para llevarla a otro teléfono.
           </div>
         </div>
 
@@ -50,7 +53,10 @@
         <div class="u-70cd50e2">
           <div v-if="!archivos.length" class="texto-08 u-4a7e4aa2">Sin backups todavía</div>
           <div class="u-9d019785" v-for="a in archivos" :key="a.name">
-            <span>{{ a.name }}</span>
+            <span>
+              {{ fechaLegible(a) }}<br />
+              <small>{{ etiquetas[a.name] || 'Copia en este teléfono' }}</small>
+            </span>
             <span class="u-8692c4a0">
               <button
                 v-if="!esNativo"
@@ -88,6 +94,8 @@ import { esNativo as esNativoFn } from '../services/platform';
 import { descargar as descargarArchivo } from '../stores/backup/entregarArchivo';
 import { datosDeStores } from '../stores/exportar';
 import { useUIStore } from '../stores/useUIStore';
+import { etiquetaCopiaEnTelefono } from '../stores/backup/copiaFuera';
+import { fmtFH } from '../utils/formato';
 
 defineOptions({ name: 'BackupPanel' });
 
@@ -106,7 +114,9 @@ function onOpenChange(open: boolean) {
 }
 
 const info = ref<{ cantidad: number; ultimo: string | null }>({ cantidad: 0, ultimo: null });
-const archivos = ref<{ name: string }[]>([]);
+const archivos = ref<{ name: string; fecha?: string }[]>([]);
+/** Etiqueta por archivo (tipo de clave): se rellena leyendo cada sobre sin descifrarlo. */
+const etiquetas = ref<Record<string, string>>({});
 const cargando = ref(false);
 const guardando = ref(false);
 const restaurando = ref(false);
@@ -125,12 +135,39 @@ async function cargarLista() {
   try {
     info.value = await BackupFolder.info();
     archivos.value = await BackupFolder.listar();
+    void cargarEtiquetas();
   } catch (e) {
     msg.value = 'Error cargando lista: ' + (e instanceof Error ? e.message : String(e));
     msgTipo.value = 'error';
   } finally {
     cargando.value = false;
   }
+}
+
+/** Fecha legible: la guardada en web o la del nombre `backup-AAAA-MM-DD-HHMM`. */
+function fechaLegible(a: { name: string; fecha?: string }): string {
+  if (a.fecha) return fmtFH(a.fecha);
+  const m = a.name.match(/(\d{4}-\d{2}-\d{2})-(\d{2})(\d{2})/);
+  if (m) return fmtFH(`${m[1]}T${m[2]}:${m[3]}:00`);
+  return a.name;
+}
+
+/**
+ * Etiqueta honesta por copia (Z4-09): todas son copia en este
+ * teléfono; lo que cambia es con qué se abren (PIN portable o clave
+ * que muere con la instalación). Se lee el sobre sin descifrar; si un
+ * archivo no se puede leer, queda la etiqueta genérica.
+ */
+async function cargarEtiquetas() {
+  const nuevas: Record<string, string> = {};
+  for (const a of archivos.value) {
+    try {
+      nuevas[a.name] = etiquetaCopiaEnTelefono(await BackupFolder.leerCrudo(a.name));
+    } catch {
+      nuevas[a.name] = 'Copia en este teléfono';
+    }
+  }
+  etiquetas.value = nuevas;
 }
 
 async function hacerBackupAhora() {
@@ -176,6 +213,12 @@ async function descargarRespaldo(nombre: string) {
 }
 
 async function restaurar(nombre: string) {
+  // Restaurar reemplaza todos los datos: PIN si está activo (Z4-07),
+  // antes de confirmar. Sin PIN, pedirPin ejecuta directo.
+  ui.pedirPin(() => confirmarRestaurar(nombre));
+}
+
+function confirmarRestaurar(nombre: string) {
   // confirm() nativo bloquea el hilo, no existe en WebView de Capacitor y
   // es incompatible con tests/E2E — usar el modal propio de la app
   ui.confirmar({

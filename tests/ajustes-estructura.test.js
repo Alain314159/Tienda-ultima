@@ -85,7 +85,10 @@ const AVISOS = [
   ['Mermas por semana', 'Avisar si hay más de 3 mermas en una semana.'],
   ['Faltantes por mes', 'Avisar si hay más de 2 faltantes en un mes.'],
   ['Sobrantes por mes', 'Avisar si hay más de 2 sobrantes en un mes.'],
-  ['Días sin respaldo', 'Avisar si llevas más de 7 días sin respaldo.'],
+  [
+    'Días sin copia fuera',
+    'Avisar si llevas más de 7 días sin copia fuera del teléfono (sync reciente o respaldo compartido).',
+  ],
   ['Días sin movimiento', 'Avisar por productos que llevan más de 60 días sin venderse.'],
   ['Descuento que avisa', 'Avisar si en una venta el descuento pasa de 20 %.'],
 ];
@@ -220,7 +223,9 @@ describe('AjustesModal: menú de 6 secciones + Borrar aparte', () => {
   it('el respaldo automático es una sola fila: último respaldo + Ver respaldos (sin restaurar duplicado)', async () => {
     const w = montarAjustes();
     const sec = await irA(w, 'datos');
-    expect(sec.text()).toContain('Último respaldo:');
+    expect(sec.text()).toContain('Copia en este teléfono:');
+    expect(sec.text()).toContain('Copia fuera:');
+    expect(sec.text()).toContain('Comprobar un respaldo');
     expect(sec.text()).not.toContain('Restaurar backup automático');
     expect(sec.text()).not.toContain('Último backup auto');
     expect(w.text().match(/Respaldo automático/g)).toHaveLength(1);
