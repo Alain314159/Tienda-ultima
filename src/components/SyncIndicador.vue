@@ -31,7 +31,7 @@
  *   los cambios se guardan solo en este teléfono; no hay cola que se
  *   vacíe porque no hay a dónde mandar nada.
  */
-import { computed } from 'vue';
+import { computed, onBeforeUnmount, onMounted, watch } from 'vue';
 import { useNubeStore } from '../stores/useNubeStore';
 import { useRedTiendaStore } from '../stores/useRedTiendaStore';
 import { useEmpleadoStore } from '../stores/useEmpleadoStore';
@@ -42,11 +42,37 @@ import { online as conectividadOnline } from '../services/conectividad';
 import { CUENTAS_EMPLEADOS_ACTIVO } from '../features';
 
 const props = defineProps({ online: { type: Boolean, default: true } });
+
 const emit = defineEmits(['abrir-cuenta']);
 
 const nube = useNubeStore();
 const red = useRedTiendaStore();
 const empleado = useEmpleadoStore();
+
+// Badge persistente (Z4-10): filas en cuarentena o descartes sin
+// revisar. Antes solo se veían abriendo el panel de sync; una fila que
+// no sube puede llevar semanas invisible creyendo que la nube lo tiene
+// todo. Se refresca al montar, cada 30 s y tras cada vuelta de sync
+// (cambia el resumen); tocar el indicador abre «Nube y sincronización»,
+// donde se revisan.
+const pendientesRevision = computed(() => nube.pendientesRevision.totalParaBadge);
+let temporizador: ReturnType<typeof setInterval> | null = null;
+async function refrescarPendientes() {
+  // Una sola vía de conteo: el motor (useNubeStore). Aquí solo se pide
+  // el refresco; el número sale de `totalParaBadge`, sin doble conteo.
+  await nube.actualizarPendientesRevision();
+}
+onMounted(() => {
+  void refrescarPendientes();
+  temporizador = setInterval(() => void refrescarPendientes(), 30000);
+});
+onBeforeUnmount(() => {
+  if (temporizador) clearInterval(temporizador);
+});
+watch(
+  () => nube.ultimoResumen,
+  () => void refrescarPendientes()
+);
 
 /**
  * ¿Hay a dónde mandar los cambios? Nube (sesión iniciada), red local
@@ -134,16 +160,26 @@ const estado = computed(() => {
     :aria-label="
       'Sincronización: ' +
       estado.aria +
-      (CUENTAS_EMPLEADOS_ACTIVO ? '. Abrir cuenta nube.' : '. Abrir nube y sincronización.')
+      (pendientesRevision > 0
+        ? `. ${pendientesRevision} ${pendientesRevision === 1 ? 'fila pendiente' : 'filas pendientes'} de revisión sin subir o sin decidir.`
+        : '') +
+      (CUENTAS_EMPLEADOS_ACTIVO ? ' Abrir cuenta nube.' : ' Abrir nube y sincronización.')
     "
     @click="emit('abrir-cuenta')"
   >
     <span class="sync-dot" aria-hidden="true"></span>
     <span class="sync-txt">{{ estado.texto }}</span>
+    <span v-if="pendientesRevision > 0" class="badge out sync-badge" data-pendientes-revision aria-hidden="true">
+      {{ pendientesRevision }}
+    </span>
   </button>
 </template>
 
 <style scoped>
+.sync-badge {
+  margin-left: 0.3rem;
+}
+
 /* Estado neutro de aviso (sin conexión / sin sync reciente / reconectando):
  * ámbar, sin la alarma del rojo (.sync-off de styles.css, solo para error). */
 .sync-warn {

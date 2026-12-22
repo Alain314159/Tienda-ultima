@@ -161,7 +161,7 @@ test('respaldo web: importar un export real reemplaza los datos (hallazgo 4)', a
   // de cerrar Ajustes: esperar a que se cierre antes de reabrirlo.
   await expect(page.locator('[data-seccion="datos"]')).toHaveCount(0, { timeout: 15000 });
   await abrirDatos(page);
-  await expect(page.locator('[data-seccion="datos"]', { hasText: 'Último respaldo:' })).toBeVisible();
+  await expect(page.locator('[data-seccion="datos"]', { hasText: 'Copia en este teléfono:' })).toBeVisible();
   expect(await page.locator('[data-seccion="datos"]').innerText()).not.toContain('ninguno todavía');
 
   expect(errores).toEqual([]);
@@ -177,7 +177,7 @@ test('respaldo web: Backup ahora → lista → restaurar el más reciente (halla
   await crearProducto(page, 'Cafe e2e', '160');
   await abrirDatos(page);
   await page.locator('.modal-box button:has-text("Ver respaldos")').filter({ visible: true }).first().click();
-  const panel = page.locator('.modal-box', { hasText: 'Respaldo automático' });
+  const panel = page.locator('.modal-box', { hasText: 'Copia en este teléfono' });
   await expect(panel).toBeVisible({ timeout: 10000 });
 
   // «Backup ahora»: se crea Y aparece en la lista (antes la lista se
@@ -203,7 +203,7 @@ test('respaldo web: Backup ahora → lista → restaurar el más reciente (halla
   await crearProducto(page, 'Miel e2e', '50');
   await abrirDatos(page);
   await page.locator('.modal-box button:has-text("Ver respaldos")').filter({ visible: true }).first().click();
-  const panel2 = page.locator('.modal-box', { hasText: 'Respaldo automático' });
+  const panel2 = page.locator('.modal-box', { hasText: 'Copia en este teléfono' });
   await expect(panel2).toBeVisible({ timeout: 10000 });
   await panel2.locator('button:has-text("Restaurar el más reciente")').click();
   await expect(page.getByRole('alertdialog', { name: 'Restaurar backup' })).toBeVisible({ timeout: 10000 });

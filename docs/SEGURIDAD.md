@@ -14,7 +14,7 @@
 - **Sincronización cifrada:** la nube usa HTTPS y la sesión de Google; el WiFi directo usa un canal WebRTC cifrado entre los dos teléfonos.
 - **CSP sin `unsafe-inline` en estilos** (oleada 4): los 546 atributos `style=` estáticos viven en clases CSS (`src/styles/utilidades.css`) y la CSP lleva `style-src-attr 'none'`; los 7 `:style` calculados que quedan (anchos %, `translateY`, tamaño de fuente, color de icono) los aplica Vue por CSSOM, que esa directiva no bloquea.
 - **Notificaciones programadas** (oleada 4): arqueo, fiados por vencer/vencidos y stock bajo se programan en el teléfono (LocalNotifications, IDs estables) y suenan con la app cerrada, sin push. Cada chequeo con la app abierta reprograma o cancela según el estado real; al desactivar las notificaciones se cancelan todas.
-- **Compartir archivos:** la app no comparte archivos con otras apps; el proveedor de archivos del sistema solo puede exponer la carpeta de respaldos (`Documents/backups/`), nunca el resto del almacenamiento.
+- **Compartir archivos:** la app solo comparte cuando tú exportas un respaldo: se abre la hoja de compartir del sistema con ese archivo para que lo envíes fuera del teléfono. Nada se comparte solo ni en segundo plano.
 
 Los informes completos de auditoría están en [AUDITORIA-2026-10.md](AUDITORIA-2026-10.md) y [AUDITORIA-2026-11.md](AUDITORIA-2026-11.md).
 
@@ -23,14 +23,14 @@ Los informes completos de auditoría están en [AUDITORIA-2026-10.md](AUDITORIA-
 Contra qué protege la app, y contra qué no:
 
 - **Pérdida o robo del teléfono:** los datos quedan en el dispositivo; el PIN protege las operaciones sensibles dentro de la app, pero no cifra la base de datos local. Quien tenga el teléfono desbloqueado puede abrir la app. El respaldo cifrado es la única copia que viaja protegida por contraseña. Los archivos del autosave (`Documents/backups/`) sí van cifrados: quien copie solo esa carpeta no puede leerlos.
-- **Borrado del navegador / desinstalación:** se pierde todo lo local si no hay respaldo (ver [MODELO-DATOS.md](MODELO-DATOS.md)). La app avisa si pasan más de 7 días sin copia fuera del teléfono (sincronización reciente o export compartido fuera).
+- **Borrado del navegador / desinstalación:** se pierde todo lo local si no hay respaldo (ver [MODELO-DATOS.md](MODELO-DATOS.md)). La app avisa si pasan más de 7 días sin copia fuera del teléfono (sincronización reciente o respaldo exportado y compartido); la copia automática local no apaga ese aviso porque vive en el mismo teléfono.
 - **Respaldo malicioso importado:** al importar, la app valida que el archivo sea un respaldo de esta app (estructura y, si es cifrado, integridad AES-GCM) antes de reemplazar los datos; un archivo alterado no se abre. Aun así, un respaldo solo debe importarse si viene de un teléfono propio.
 - **Datos con código (XSS):** los nombres y notas que escribe el usuario se muestran como texto, nunca como HTML ejecutable (la app no usa `v-html` con datos del usuario). Un nombre de producto malicioso no puede ejecutar código.
 - **Qué NO protege:** la app no protege contra alguien con acceso físico al teléfono desbloqueado, ni contra la pérdida de la contraseña del respaldo cifrado (no hay recuperación).
 
 ## PIN de seguridad
 
-El PIN protege las operaciones sensibles (por ejemplo, borrar todos los datos o restaurar respaldos).
+El PIN protege las operaciones sensibles: borrar todos los datos, exportar el respaldo sin cifrar, importar o restaurar un respaldo, anular ventas/compras/gastos y retiros/repartos, entre otras. Es un freno contra toques accidentales y curiosos con el teléfono desbloqueado; no sustituye el bloqueo del teléfono ni cifra la base de datos local.
 
 - Se activa en **Más → Ajustes → Datos y seguridad → PIN operaciones sensibles** y es un PIN de **4 a 6 dígitos**.
 - Con el PIN activo, **cerrar el período** lo pide antes de confirmar, y **cambiar o desactivar el propio PIN** pide el PIN actual (crear el primero no: aún no hay PIN que pedir). Cancelar ese prompt no cambia nada.

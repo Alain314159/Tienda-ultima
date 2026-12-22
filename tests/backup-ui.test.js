@@ -129,7 +129,8 @@ describe('BackupPanel', () => {
     expect(w.text()).toContain('Sin backups todavía');
     // Hallazgo 3 (prueba dos pestañas 2026-12-09): en web ya no se
     // descargan solos; se guardan cifrados en este navegador.
-    expect(w.text()).toContain('se guardan cifrados en este navegador');
+    expect(w.text()).toContain('se guardan cifradas en este navegador');
+    expect(w.text()).toContain('copia en este teléfono, no copia fuera');
     expect(w.text()).toContain('Este navegador');
     expect(w.find('.btn.warn').attributes('disabled')).toBeDefined();
     w.unmount();
@@ -138,8 +139,8 @@ describe('BackupPanel', () => {
   it('en nativo avisa que los archivos van cifrados', async () => {
     mockEsNativo = true;
     const w = await montar();
-    expect(w.text()).toContain('Los archivos van cifrados');
-    expect(w.text()).not.toContain('se guardan cifrados en este navegador');
+    expect(w.text()).toContain('Estas copias viven en este teléfono');
+    expect(w.text()).not.toContain('se guardan cifradas en este navegador');
     w.unmount();
   });
 

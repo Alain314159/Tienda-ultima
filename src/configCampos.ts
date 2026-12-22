@@ -119,6 +119,12 @@ export const CAMPOS_CFG: readonly DefinicionCampoCfg[] = [
   { clave: 'safeMode', tipo: 'booleano', defecto: false },
   // Marcas de última vez (opcionales: nacen ausentes)
   { clave: 'ultimoExport', tipo: 'fecha' },
+  // Marca de ESTE teléfono: la copia fuera vive en db.config (motor,
+  // services/copiaFuera). En cfg solo queda el campo histórico; no se
+  // importa ni viaja en el respaldo: importar un archivo no puede
+  // fingir que este teléfono ya tiene copia fuera.
+  { clave: 'ultimoExportCompartido', tipo: 'fecha', importable: false, nuncaEnRespaldo: true },
+  { clave: 'ultimaComprobacionRespaldo', tipo: 'fecha' },
   { clave: 'ultimoBackupAuto', tipo: 'numero', minNumero: 0 },
   { clave: 'ultimaNotifStock', tipo: 'fecha' },
   { clave: 'ultimaNotifArqueo', tipo: 'fecha' },

@@ -244,15 +244,15 @@ export const useNotificacionesStore = defineStore('notificaciones', () => {
       cambio = true;
     }
 
-    // 5. Respaldo pendiente: más días que umbralBackupDias (def. 7) sin
-    // COPIA FUERA del teléfono. Solo apaga el recordatorio una copia
-    // fuera de verdad: sincronización reciente con la nube o export
-    // compartido fuera (ver services/copiaFuera). Antes valía también
-    // el snapshot local `backupAuto` (corre cada 2 h en el mismo
-    // teléfono) y el export a Documents: con usar la app el aviso no
-    // saltaba nunca y perder el teléfono quedaba sin empujón.
-    // Como el resto de avisos del store: como mucho una vez al día
-    // (marca en cfg.ultimaNotifRespaldo) y solo si hay datos que perder.
+    // 5. Copia fuera pendiente: más días que umbralBackupDias (def. 7)
+    // sin copia FUERA del teléfono. Solo la apaga una copia fuera de
+    // verdad: sincronización reciente con la nube o export compartido
+    // fuera (ver services/copiaFuera, única vía). La copia automática
+    // local y el export solo guardado en el teléfono NO la apagan:
+    // viven en el mismo teléfono y no salvan si se pierde; antes el
+    // aviso no saltaba nunca porque el respaldo automático corre cada
+    // 2 h. Como el resto de avisos: como mucho una vez al día (marca
+    // en cfg.ultimaNotifRespaldo) y solo si hay datos que perder.
     const umbralRespaldo = n(configStore.cfg.umbralBackupDias || 7);
     let copiaFuera: EstadoCopiaFuera | null = null;
     try {
@@ -263,12 +263,11 @@ export const useNotificacionesStore = defineStore('notificaciones', () => {
     const hayDatos = productosStore.productos.length > 0;
     if (hayDatos && copiaFuera?.recordatorioVencido && configStore.cfg.ultimaNotifRespaldo !== hoy) {
       const textoDias =
-        copiaFuera.diasSinCopiaFuera === null ? 'nunca has tenido' : copiaFuera.diasSinCopiaFuera + ' días sin';
+        copiaFuera.diasSinCopiaFuera === null ? 'nunca has tenido' : 'llevas ' + copiaFuera.diasSinCopiaFuera + ' días sin';
       enviarNotif(
-        'Respaldo pendiente',
-        'Llevas ' +
-          textoDias +
-          ' copia fuera del teléfono: sincroniza con la nube o exporta un respaldo y compártelo fuera'
+        'Copia fuera del teléfono pendiente',
+        textoDias +
+          ' copia fuera del teléfono: comparte un respaldo (Ajustes → Datos y seguridad) o sincroniza con la nube. La copia automática vive en este teléfono y no te salva si lo pierdes.'
       );
       configStore.cfg.ultimaNotifRespaldo = hoy;
       cambio = true;

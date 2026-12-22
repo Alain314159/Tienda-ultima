@@ -13,7 +13,6 @@
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import { fmtFH } from '../utils/formato';
-import { hoyLocal } from '../utils/fecha';
 import { P } from '../utils/persistencia';
 import { db, seguimiento } from '../db';
 import { TOAST } from '../constants';
@@ -37,7 +36,13 @@ import {
   MIN_ITERACIONES_RESPALDO,
   MAX_ITERACIONES_RESPALDO,
 } from './backup/validacionKdf';
-import { entregarArchivoTexto, descargar } from './backup/entregarArchivo';
+import { entregarArchivoRespaldo, descargar, type ResultadoEntregaRespaldo } from './backup/entregarArchivo';
+import {
+  nombreArchivoExport,
+  verificarSobreExport,
+  resumirRespaldo,
+  type ResumenRespaldo,
+} from './backup/copiaFuera';
 import { validarEsquema } from './backup/validarEsquema';
 import { importarData } from './backup/importar';
 import { backupAuto, iniciarBackupInterval, detenerBackupInterval, resolverDatosBackupAuto } from './backup/backupAuto';
@@ -107,6 +112,9 @@ export const useBackupStore = defineStore('backup', () => {
     return null;
   });
 
+  /** Resultado de «Comprobar un respaldo» (sin restaurar, Z4-03). */
+  const comprobacion = ref<(ResumenRespaldo & { nombreArchivo: string; cifrado: boolean }) | null>(null);
+  const comprobando = ref(false);
   /**
    * Refresca `ultimoBackupCarpeta` desde la carpeta y, si el respaldo
    * de la carpeta es más reciente que el snapshot `backupAuto`, apunta
@@ -147,6 +155,11 @@ export const useBackupStore = defineStore('backup', () => {
 
   async function actualizarUltimoRespaldo() {
     try {
+      await actualizarEstadoCopiaFuera();
+    } catch {
+      /* sin marca legible: se conserva el último estado conocido */
+    }
+    try {
       const info = await BackupFolder.info();
       ultimoBackupCarpeta.value = info.fechaUltimo ? { fecha: info.fechaUltimo } : null;
       if (info.ultimo && info.fechaUltimo && (!ultimoBackup.value || info.fechaUltimo > ultimoBackup.value.fecha)) {
@@ -184,17 +197,65 @@ export const useBackupStore = defineStore('backup', () => {
   let _datosImport: Respaldo | null = null;
 
   // ===== EXPORTAR =====
-  /** Exporta un respaldo JSON plano. Devuelve una promesa para que la UI pueda mostrar el estado de carga. */
-  async function exportar() {
+  /**
+   * Registra un export entregado y avisa con honestidad dónde quedó:
+   * guardado en el teléfono no es copia fuera; solo el compartir
+   * completado registra la copia fuera por el gancho del motor
+   * (`registrarExportCompartido`, Z4-02), que es lo que apaga el
+   * recordatorio junto a la sync reciente. Una sola vía: la marca vive
+   * en db.config, no en cfg.
+   */
+  async function registrarExport(resultado: ResultadoEntregaRespaldo, cifrado: boolean) {
+    const ahora = new Date().toISOString();
+    configStore.cfg.ultimoExport = ahora;
+    configStore.guardarCfg();
+    if (resultado.compartido) await registrarExportCompartido();
+    const que = cifrado ? 'Respaldo cifrado' : 'Respaldo';
+    if (resultado.compartido) {
+      toastMsg(que + ' compartido: ya tienes copia fuera del teléfono');
+    } else if (resultado.cancelado) {
+      toastMsg(
+        que +
+          ' guardado' +
+          (resultado.destino ? ' en ' + resultado.destino : '') +
+          ', pero no se compartió: sigue solo en este teléfono',
+        TOAST.WARN
+      );
+    } else {
+      toastMsg(
+        que +
+          (resultado.destino ? ' guardado en ' + resultado.destino : ' descargado') +
+          '. Para tener copia fuera, compártelo o sincroniza con la nube',
+        TOAST.WARN
+      );
+    }
+  }
+
+  /**
+   * Exporta un respaldo JSON plano: guarda y abre la hoja de compartir.
+   * En plano lo puede leer cualquiera con el archivo, así que si hay PIN
+   * activo se pide antes (Z4-07); sin PIN, `pedirPin` ejecuta directo.
+   * La promesa se resuelve al terminar el export; si el PIN se cancela
+   * no se exporta nada.
+   */
+  function exportar(): Promise<void> {
+    return new Promise((resolve) => {
+      ui.pedirPin(() => {
+        void exportarPlano().finally(resolve);
+      });
+    });
+  }
+
+  async function exportarPlano() {
     if (exportando.value) return;
     exportando.value = true;
     try {
       const d = await datosDeStores();
-      const destino = await entregarArchivoTexto(JSON.stringify(d, null, 2), 'respaldo-tienda-' + hoyLocal() + '.json');
-      toastMsg(destino ? 'Respaldo guardado en ' + destino : 'Respaldo descargado');
-      // Solo cuenta si el export terminó bien (antes se marcaba al lanzar).
-      configStore.cfg.ultimoExport = new Date().toISOString();
-      configStore.guardarCfg();
+      const resultado = await entregarArchivoRespaldo(
+        JSON.stringify(d, null, 2),
+        nombreArchivoExport('respaldo-tienda')
+      );
+      await registrarExport(resultado, false);
     } catch (e) {
       toastMsg('Error exportando: ' + (e instanceof Error ? e.message : String(e)), TOAST.BAD);
     } finally {
@@ -206,11 +267,23 @@ export const useBackupStore = defineStore('backup', () => {
     if (exportando.value) return;
     const pass = await ui.preguntar({
       titulo: 'Contraseña de cifrado',
-      msg: 'Se guardara el respaldo cifrado con AES-256. Guarda la contraseña: si la pierdes, no se puede recuperar.',
+      msg: 'Se guardará el respaldo cifrado con AES-256 y se abrirá la hoja de compartir para sacarlo del teléfono. Guarda la contraseña: si la pierdes, no se puede recuperar.',
       placeholder: 'Contraseña (min 6 caracteres)',
       type: 'password',
     });
-    if (!pass || pass.length < 6) return toastMsg('Contrasena muy corta (min 6)', TOAST.BAD);
+    if (!pass || pass.length < 6) return toastMsg('Contraseña muy corta (min 6)', TOAST.BAD);
+    // Pedida dos veces (Z4-03): un carácter cambiado al teclear dejaba
+    // un respaldo que nunca abriría, descubierto el día del desastre.
+    const pass2 = await ui.preguntar({
+      titulo: 'Repite la contraseña',
+      msg: 'Escríbela otra vez igual para confirmar que quedó bien tecleada.',
+      placeholder: 'Repite la contraseña',
+      type: 'password',
+    });
+    if (pass2 === null || pass2 === undefined || pass2 === '') return toastMsg('Cancelado', TOAST.WARN);
+    if (pass2 !== pass) {
+      return toastMsg('Las contraseñas no coinciden. No se exportó nada: inténtalo otra vez.', TOAST.BAD);
+    }
     exportando.value = true;
     try {
       const data = await datosDeStores();
@@ -225,19 +298,23 @@ export const useBackupStore = defineStore('backup', () => {
       const cipher = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, json);
       const out = {
         version: 2,
-        cifrado: true,
+        cifrado: true as const,
         kdf: { algo: 'PBKDF2-SHA256', iter: ITER },
         salt: aBase64(salt),
         iv: aBase64(iv),
         // Base64 por trozos: el spread ...bytes desbordaba la pila con >64KB
         data: aBase64(new Uint8Array(cipher)),
       };
-      const destino = await entregarArchivoTexto(JSON.stringify(out), 'respaldo-cifrado-' + hoyLocal() + '.json');
-      toastMsg(destino ? 'Respaldo cifrado guardado en ' + destino : 'Respaldo cifrado descargado');
-      // Un export cifrado también es un respaldo manual: cuenta para el
-      // recordatorio de backups igual que el export plano.
-      configStore.cfg.ultimoExport = new Date().toISOString();
-      configStore.guardarCfg();
+      // Sobre verificado en memoria ANTES de entregar (Z4-03): se
+      // descifra con la contraseña tecleada y se valida el esquema; si
+      // no abre o no valida, no se guarda ni se comparte nada.
+      const verificado = await verificarSobreExport(out, pass);
+      const esperado = resumirRespaldo(data as unknown as Respaldo).total;
+      if (resumirRespaldo(verificado).total !== esperado) {
+        throw new Error('El respaldo generado no pasó la verificación de conteos. No se entregó nada.');
+      }
+      const resultado = await entregarArchivoRespaldo(JSON.stringify(out), nombreArchivoExport('respaldo-cifrado'));
+      await registrarExport(resultado, true);
     } catch (e) {
       toastMsg('Error cifrado: ' + (e instanceof Error ? e.message : String(e)), TOAST.BAD);
     } finally {
@@ -246,16 +323,138 @@ export const useBackupStore = defineStore('backup', () => {
   }
 
   // ===== IMPORTAR =====
-  function triggerImport() {
-    const el = document.getElementById('impFile') as HTMLInputElement | null;
+  function abrirSelectorArchivo(id: string) {
+    const el = document.getElementById(id) as HTMLInputElement | null;
     if (el) {
       el.click();
     } else {
       // Sin input no hay selector que abrir: avisar en el log en vez de
-      // fallar en silencio (el usuario vería «nada pasa» al pulsar
-      // «Importar datos» sin más pista).
-      Log.warn('BackupStore: triggerImport sin input #impFile en el DOM');
+      // fallar en silencio (el usuario vería «nada pasa» al pulsar el
+      // botón sin más pista).
+      Log.warn('BackupStore: sin input #' + id + ' en el DOM');
     }
+  }
+
+  /**
+   * Importar reemplaza TODOS los datos: si hay PIN activo se pide antes
+   * de abrir el selector (Z4-07); sin PIN, `pedirPin` ejecuta directo.
+   */
+  function triggerImport() {
+    ui.pedirPin(() => abrirSelectorArchivo('impFile'));
+  }
+
+  /**
+   * «Comprobar un respaldo» no toca datos, así que no pide PIN: solo
+   * abre el selector y valida el archivo elegido (Z4-03).
+   */
+  function triggerComprobar() {
+    abrirSelectorArchivo('compFile');
+  }
+
+  /**
+   * Lee un archivo de respaldo y lo descifra si hace falta, pidiendo la
+   * contraseña con el límite de intentos de siempre. Lo comparten
+   * importar y «Comprobar un respaldo»: comprobar valida exactamente
+   * igual que importar, pero sin tocar datos. Devuelve null si ya se
+   * avisó del problema (cancelado, contraseña mala, sobre ilegible).
+   */
+  async function leerYDescifrarRespaldo(
+    file: File
+  ): Promise<{ datos: Record<string, unknown>; cifrado: boolean } | null> {
+    // Acepta JSON plano, .json.gz y los .json que son gzip por dentro
+    // (export de versiones pre-migración) — detección por magic bytes
+    let d = (await leerArchivoRespaldo(file)) as Record<string, unknown>;
+    const cifrado = d.cifrado === true;
+    // Si esta cifrado, pedir contrasena (con límite de intentos).
+    // Sobre de clave de dispositivo (autosave de este teléfono): se
+    // descifra solo, sin pedir nada; en otro teléfono no se abre.
+    if (d.cifrado === true) {
+      const tipoSobre = (d.kdf as { tipo?: string } | undefined)?.tipo;
+      if (tipoSobre === 'dispositivo') {
+        try {
+          d = JSON.parse(await descifrarSobre(d as unknown as SobreCifradoAutosave));
+        } catch (errInterno) {
+          toastMsg(errInterno instanceof Error ? errInterno.message : 'No se pudo descifrar el respaldo', TOAST.BAD);
+          return null;
+        }
+      } else {
+        // Las iteraciones las declara el archivo: sin mínimo, `iter: 1`
+        // haría trivial la fuerza bruta (1.9). v1 usaba 100k y no lo
+        // declaraba; v2+ lo declara.
+        const iter = (d.kdf as { iter?: number } | undefined)?.iter ?? 100000;
+        const iterOk = validarIteracionesKdf(iter);
+        if (!iterOk.ok) {
+          toastMsg(iterOk.error, TOAST.BAD);
+          return null;
+        }
+        const puede = puedeIntentarClave();
+        if (!puede.ok) {
+          toastMsg(
+            'Demasiados intentos con la contraseña. Espera ' +
+              Math.ceil(puede.esperaMs / 1000) +
+              ' s antes de probar otra vez.',
+            TOAST.BAD
+          );
+          return null;
+        }
+        let descifrado: Record<string, unknown> | null = null;
+        // Hasta 5 intentos por archivo: cada fallo avisa cuántos quedan y
+        // al 5.º se bloquea con espera creciente (1, 2, 4… min, tope
+        // 15 min). El contador persiste en localStorage y sobrevive a
+        // recargar la app y a elegir el archivo de nuevo (SEG-P3).
+        // Cancelar no cuenta como intento.
+        for (;;) {
+          const pass = await ui.preguntar({
+            titulo: 'Respaldo cifrado',
+            // Un autosave cifrado con el PIN se abre con el PIN (no con
+            // una contraseña de export): decirlo evita que el usuario
+            // pruebe contraseñas que nunca existieron.
+            msg:
+              tipoSobre === 'pin'
+                ? 'Este respaldo se cifró con el PIN. Ingrésalo.'
+                : 'Este respaldo esta protegido. Ingresa la contrasena.',
+            placeholder: tipoSobre === 'pin' ? 'PIN' : 'Contrasena',
+            type: 'password',
+          });
+          if (!pass) {
+            toastMsg('Cancelado', TOAST.WARN);
+            return null;
+          }
+          try {
+            const salt = desdeBase64(String(d.salt));
+            const iv = desdeBase64(String(d.iv));
+            const cipher = desdeBase64(String(d.data));
+            const key = await derivarClave(pass, salt, iter);
+            const json = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, cipher);
+            descifrado = JSON.parse(new TextDecoder().decode(json));
+            reiniciarIntentosClave();
+            break;
+          } catch {
+            registrarClaveFallida();
+            const restantes = intentosClaveRestantes();
+            if (restantes <= 0) {
+              // La espera crece con cada fallo tras el 5.º (SEG-P3):
+              // se dice la real, no «1 minuto» fijo.
+              const esperaMs = puedeIntentarClave().esperaMs;
+              const espera =
+                esperaMs >= 60_000 ? `${Math.ceil(esperaMs / 60_000)} min` : `${Math.ceil(esperaMs / 1000)} s`;
+              toastMsg(
+                `Contrasena incorrecta. Demasiados intentos: espera ${espera} antes de probar otra vez.`,
+                TOAST.BAD
+              );
+              return null;
+            }
+            toastMsg(`Contrasena incorrecta (quedan ${restantes} intentos)`, TOAST.BAD);
+          }
+        }
+        if (!descifrado) {
+          toastMsg('No se pudo descifrar el respaldo', TOAST.BAD);
+          return null;
+        }
+        d = descifrado;
+      }
+    }
+    return { datos: d, cifrado };
   }
 
   function onImportFile(e: Event) {
@@ -270,89 +469,9 @@ export const useBackupStore = defineStore('backup', () => {
     importando.value = true;
     void (async () => {
       try {
-        // Acepta JSON plano, .json.gz y los .json que son gzip por dentro
-        // (export de versiones pre-migración) — detección por magic bytes
-        let d = (await leerArchivoRespaldo(file)) as Record<string, unknown>;
-        // Si esta cifrado, pedir contrasena (con límite de intentos).
-        // Sobre de clave de dispositivo (autosave de este teléfono): se
-        // descifra solo, sin pedir nada; en otro teléfono no se abre.
-        if (d.cifrado === true) {
-          const tipoSobre = (d.kdf as { tipo?: string } | undefined)?.tipo;
-          if (tipoSobre === 'dispositivo') {
-            try {
-              d = JSON.parse(await descifrarSobre(d as unknown as SobreCifradoAutosave));
-            } catch (errInterno) {
-              return toastMsg(
-                errInterno instanceof Error ? errInterno.message : 'No se pudo descifrar el respaldo',
-                TOAST.BAD
-              );
-            }
-          } else {
-            // Las iteraciones las declara el archivo: sin mínimo, `iter: 1`
-            // haría trivial la fuerza bruta (1.9). v1 usaba 100k y no lo
-            // declaraba; v2+ lo declara.
-            const iter = (d.kdf as { iter?: number } | undefined)?.iter ?? 100000;
-            const iterOk = validarIteracionesKdf(iter);
-            if (!iterOk.ok) return toastMsg(iterOk.error, TOAST.BAD);
-            const puede = puedeIntentarClave();
-            if (!puede.ok) {
-              return toastMsg(
-                'Demasiados intentos con la contraseña. Espera ' +
-                  Math.ceil(puede.esperaMs / 1000) +
-                  ' s antes de probar otra vez.',
-                TOAST.BAD
-              );
-            }
-            let descifrado: Record<string, unknown> | null = null;
-            // Hasta 5 intentos por archivo: cada fallo avisa cuántos quedan y
-            // al 5.º se bloquea con espera creciente (1, 2, 4… min, tope
-            // 15 min). El contador persiste en localStorage y sobrevive a
-            // recargar la app y a elegir el archivo de nuevo (SEG-P3).
-            // Cancelar no cuenta como intento.
-            for (;;) {
-              const pass = await ui.preguntar({
-                titulo: 'Respaldo cifrado',
-                // Un autosave cifrado con el PIN se abre con el PIN (no con
-                // una contraseña de export): decirlo evita que el usuario
-                // pruebe contraseñas que nunca existieron.
-                msg:
-                  tipoSobre === 'pin'
-                    ? 'Este respaldo se cifró con el PIN. Ingrésalo.'
-                    : 'Este respaldo esta protegido. Ingresa la contrasena.',
-                placeholder: tipoSobre === 'pin' ? 'PIN' : 'Contrasena',
-                type: 'password',
-              });
-              if (!pass) return toastMsg('Cancelado', TOAST.WARN);
-              try {
-                const salt = desdeBase64(String(d.salt));
-                const iv = desdeBase64(String(d.iv));
-                const cipher = desdeBase64(String(d.data));
-                const key = await derivarClave(pass, salt, iter);
-                const json = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, cipher);
-                descifrado = JSON.parse(new TextDecoder().decode(json));
-                reiniciarIntentosClave();
-                break;
-              } catch {
-                registrarClaveFallida();
-                const restantes = intentosClaveRestantes();
-                if (restantes <= 0) {
-                  // La espera crece con cada fallo tras el 5.º (SEG-P3):
-                  // se dice la real, no «1 minuto» fijo.
-                  const esperaMs = puedeIntentarClave().esperaMs;
-                  const espera =
-                    esperaMs >= 60_000 ? `${Math.ceil(esperaMs / 60_000)} min` : `${Math.ceil(esperaMs / 1000)} s`;
-                  return toastMsg(
-                    `Contrasena incorrecta. Demasiados intentos: espera ${espera} antes de probar otra vez.`,
-                    TOAST.BAD
-                  );
-                }
-                toastMsg(`Contrasena incorrecta (quedan ${restantes} intentos)`, TOAST.BAD);
-              }
-            }
-            if (!descifrado) return toastMsg('No se pudo descifrar el respaldo', TOAST.BAD);
-            d = descifrado;
-          }
-        }
+        const leido = await leerYDescifrarRespaldo(file);
+        if (!leido) return;
+        const d = leido.datos;
         if (!d.productos && !d.ventas) throw new Error('Archivo invalido');
         // Validación profunda ANTES de la preview: un archivo editado a mano
         // con negativos/strings/fechas hostiles ni siquiera se ofrece a
@@ -411,6 +530,48 @@ export const useBackupStore = defineStore('backup', () => {
     })();
   }
 
+  /**
+   * «Comprobar un respaldo» (Z4-03): elige un archivo, lo descifra con
+   * su contraseña si la tiene, valida el esquema y dice qué contiene y
+   * de cuándo es, SIN tocar ningún dato ni preparar una importación.
+   * Es la forma de saber que la copia fuera abre antes del día en que
+   * haga falta. Si valida, se registra la fecha de la comprobación.
+   */
+  function onComprobarFile(e: Event) {
+    const file = (e.target as HTMLInputElement).files?.[0];
+    (e.target as HTMLInputElement).value = '';
+    if (!file || comprobando.value) return;
+    comprobando.value = true;
+    comprobacion.value = null;
+    void (async () => {
+      try {
+        const leido = await leerYDescifrarRespaldo(file);
+        if (!leido) return;
+        const d = leido.datos;
+        if (!d.productos && !d.ventas) throw new Error('Archivo invalido: no parece un respaldo de Tienda Pro');
+        const val = validarEsquema(d as unknown as Respaldo);
+        if (!val.ok) {
+          return toastMsg(
+            'Ese respaldo NO es válido:\n· ' + val.errores.join('\n· ') + '\nNo se tocó ningún dato.',
+            TOAST.BAD
+          );
+        }
+        comprobacion.value = {
+          ...resumirRespaldo(d as unknown as Respaldo),
+          nombreArchivo: file.name,
+          cifrado: leido.cifrado,
+        };
+        configStore.cfg.ultimaComprobacionRespaldo = new Date().toISOString();
+        configStore.guardarCfg();
+        toastMsg('Respaldo válido: abre y contiene datos. No se restauró nada.');
+      } catch (err) {
+        toastMsg(mensajeErrorClaro(err), TOAST.BAD);
+      } finally {
+        comprobando.value = false;
+      }
+    })();
+  }
+
   async function ejecutarImport() {
     // Usa el objeto YA parseado (y descifrado) de la previsualización:
     // re-leer el archivo aquí rompía los respaldos cifrados (el sobre no
@@ -464,6 +625,12 @@ export const useBackupStore = defineStore('backup', () => {
 
   function restaurarBackupAuto() {
     if (!ultimoBackup.value) return;
+    // Restaurar reemplaza todos los datos: PIN si está activo (Z4-07).
+    ui.pedirPin(() => confirmarRestaurarBackupAuto());
+  }
+
+  function confirmarRestaurarBackupAuto() {
+    if (!ultimoBackup.value) return;
     ui.confirmar({
       titulo: 'Restaurar backup',
       msg:
@@ -501,26 +668,32 @@ export const useBackupStore = defineStore('backup', () => {
     try {
       const rec = await db.config.get('preImportBackup');
       if (!rec || !rec.value) return toastMsg('No hay respaldo previo', TOAST.WARN);
-      ui.confirmar({
-        titulo: 'Deshacer importación',
-        msg:
-          '¿Restaurar los datos de antes de la última importación (' +
-          fmtFH(rec.fecha || '') +
-          ')? Lo restaurado gana todos los conflictos y lo que ese respaldo no trae se borraría también en la nube y en el otro teléfono. Después de restaurar, la sincronización queda en pausa hasta que la reanudes desde «Nube y cuenta».',
-        onOk: async () => {
-          // Oleada 1, punto 5: el valor puede ser el sobre cifrado
-          // nuevo o una copia vieja en claro; resolverDatosBackupAuto
-          // abre ambos (y pide el PIN si el sobre es de PIN y no hay
-          // clave de sesión). Si no se puede abrir, no se toca nada.
-          const datos = await resolverDatosBackupAuto(rec.value);
-          if (!datos) return;
-          await importarData(datos, importando);
-          toastMsg('Datos restaurados');
-        },
-      });
+      // Deshacer la importación también reemplaza todos los datos: PIN
+      // si está activo (Z4-07), antes de la confirmación.
+      ui.pedirPin(() => confirmarRestaurarPreImport(rec));
     } catch (e) {
       toastMsg(mensajeErrorClaro(e), TOAST.BAD);
     }
+  }
+
+  function confirmarRestaurarPreImport(rec: { value: unknown; fecha?: string }) {
+    ui.confirmar({
+      titulo: 'Deshacer importación',
+      msg:
+        '¿Restaurar los datos de antes de la última importación (' +
+        fmtFH(rec.fecha || '') +
+        ')? Lo restaurado gana todos los conflictos y lo que ese respaldo no trae se borraría también en la nube y en el otro teléfono. Después de restaurar, la sincronización queda en pausa hasta que la reanudes desde «Nube y cuenta».',
+      onOk: async () => {
+        // Oleada 1, punto 5: el valor puede ser el sobre cifrado
+        // nuevo o una copia vieja en claro; resolverDatosBackupAuto
+        // abre ambos (y pide el PIN si el sobre es de PIN y no hay
+        // clave de sesión). Si no se puede abrir, no se toca nada.
+        const datos = await resolverDatosBackupAuto(rec.value);
+        if (!datos) return;
+        await importarData(datos, importando);
+        toastMsg('Datos restaurados');
+      },
+    });
   }
 
   // ===== ZONA PELIGROSA =====
@@ -554,6 +727,8 @@ export const useBackupStore = defineStore('backup', () => {
   return {
     ultimoBackup,
     ultimoRespaldo,
+    comprobacion,
+    comprobando,
     actualizarUltimoRespaldo,
     estadoCopiaFuera,
     actualizarEstadoCopiaFuera,
@@ -567,7 +742,9 @@ export const useBackupStore = defineStore('backup', () => {
     exportar,
     exportarCifrado,
     triggerImport,
+    triggerComprobar,
     onImportFile,
+    onComprobarFile,
     ejecutarImport,
     importarData: (d: Respaldo) => importarData(d, importando),
     validarEsquema,

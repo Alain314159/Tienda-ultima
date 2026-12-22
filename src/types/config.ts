@@ -60,6 +60,11 @@ export interface Config {
   graficoProdTipo: string;
   safeMode: boolean;
   ultimoExport?: string;
+  /** Último export cuyo compartir se completó: copia FUERA del teléfono
+   * (Z4-02). Un export solo guardado en el teléfono no lo escribe. */
+  ultimoExportCompartido?: string;
+  /** Última vez que «Comprobar un respaldo» validó un archivo (Z4-03). */
+  ultimaComprobacionRespaldo?: string;
   ultimoBackupAuto?: number;
   ultimaNotifStock?: string;
   ultimaNotifArqueo?: string;

@@ -14,7 +14,7 @@ Un respaldo es una copia de todos los datos de la tienda que puedes guardar fuer
 | **Autosave**          | Solo, cada 10 escrituras, al salir de la app y al arrancar   | Carpeta local de respaldos del teléfono, **cifrada** (copia en este teléfono)                               |
 | **Snapshot local**    | Solo, cada 2 horas y al arrancar, si hubo cambios           | Dentro de la propia base de datos de la app, **cifrado** (copia en este teléfono)                           |
 | **Sincronización**    | Sola cada 45 s con sesión e internet                        | Nube (copia fuera, espejo sin historial)                                                                   |
-| **Exportar respaldo** | Cuando tú lo pides, en Ajustes → Datos y seguridad          | Archivo `.json`; solo es copia fuera si lo compartes fuera del teléfono                                     |
+| **Exportar respaldo** | Cuando tú lo pides, en Ajustes → Datos y seguridad          | Archivo `.json` que se guarda y se abre la hoja de compartir para sacarlo del teléfono; eliges **Cifrado (recomendado)** o **Sin cifrar**. Solo es copia fuera si el compartir se completa |
 
 La app avisa si pasan más de 7 días (configurable en Ajustes) sin **copia fuera** —sincronización reciente o export compartido—, siempre que haya datos que perder. La copia local automática no apaga ese aviso: se hace sola en el mismo teléfono y no protege contra perderlo.
 
@@ -33,16 +33,24 @@ El autosave guarda una copia local sin que tengas que hacer nada:
 
 ### Restaurar el último backup automático
 
-En **Ajustes → Datos y seguridad → Respaldo automático**, toca **Ver respaldos** y elige un archivo con **Restaurar** (o **Restaurar el más reciente**). La app restaura esa copia. Es la forma más rápida de recuperar los datos si algo salió mal y no tienes un archivo exportado.
+En **Ajustes → Datos y seguridad → Respaldo automático**, toca **Ver respaldos** y elige una copia con **Restaurar** (o **Restaurar el más reciente**). Cada copia de la lista dice con qué se abre: con tu PIN (portable) o solo en este teléfono (su clave muere si desinstalas la app). Restaurar pide tu PIN si lo tienes activo. Es la forma más rápida de recuperar los datos si algo salió mal y no tienes un archivo exportado.
 
 ## Exportar un respaldo
 
 En **Ajustes → Datos y seguridad**, toca **Exportar respaldo** y elige cómo:
 
-- **Cifrado (recomendado):** genera un archivo `.json` cifrado con **AES-256-GCM**; la clave se deriva de la contraseña que elijas con **PBKDF2 de 600.000 iteraciones**. Es la opción recomendada si el archivo va a salir del teléfono (correo, nube, memoria USB). Sin la contraseña no se puede abrir: **si la olvidas, el respaldo no se puede recuperar**.
-- **Sin cifrar:** genera un archivo `.json` en texto plano con todos los datos. Guárdalo en un lugar seguro (otra carpeta del teléfono, una nube personal, un correo a ti mismo). Cualquiera que tenga ese archivo puede leer tus datos: no lo compartas.
+- **Cifrado (recomendado):** genera un archivo `.json` cifrado con **AES-256-GCM**; la clave se deriva de la contraseña que elijas con **PBKDF2 de 600.000 iteraciones**. La contraseña se pide **dos veces** y, antes de entregar el archivo, la app **verifica en memoria que el respaldo abre con esa contraseña**: nunca entrega un respaldo que no abre. Es la opción recomendada si el archivo va a salir del teléfono (correo, nube, memoria USB). Sin la contraseña no se puede abrir: **si la olvidas, el respaldo no se puede recuperar**.
+- **Sin cifrar:** genera un archivo `.json` en texto plano con todos los datos. Como cualquiera con el archivo puede leerlo, si tienes PIN activo la app lo pide antes de exportar en plano.
 
-En Android, la exportación guarda el archivo en `Documents/`; en web, lo descarga. Guardado ahí sigue siendo copia en este teléfono: para que sea copia fuera, compártelo fuera (WhatsApp, correo o Drive a ti mismo) o sincroniza con la nube.
+Al exportar, el archivo se guarda (en Android, en `Documents/`) **y se abre la hoja de compartir** del sistema para enviarlo fuera del teléfono (WhatsApp, correo o Drive a ti mismo). Solo si el compartir se completa cuenta como copia fuera y apaga el recordatorio; si lo cancelas, el archivo queda guardado pero sigue solo en este teléfono y la app te lo dice. El nombre del archivo lleva fecha y hora (`respaldo-cifrado-2026-12-22-153045.json`), así exportar dos veces el mismo día no pisa la copia anterior. En web se descarga el archivo y, si el navegador permite compartir archivos, también se abre la hoja de compartir.
+
+## Comprobar un respaldo sin restaurar
+
+En **Ajustes → Datos y seguridad → Comprobar un respaldo** puedes elegir un archivo y la app lo abre (pide la contraseña si está cifrado), valida que sea un respaldo íntegro y te dice qué contiene y de cuándo es, **sin restaurar ni tocar tus datos**. Es la forma de saber que tu copia fuera abre antes del día en que haga falta. La app recuerda la fecha de la última comprobación válida.
+
+## La nube es un espejo, no un respaldo con historial
+
+La sincronización con la nube sirve como copia fuera si sincronizó hace poco, pero es un **espejo** de este teléfono: si borras o cambias algo aquí, en la siguiente sincronización también se borra o cambia allí y en el otro teléfono. No guarda versiones anteriores a las que volver. El respaldo con fecha para volver atrás es el archivo exportado.
 
 ## Qué incluye un respaldo
 
@@ -58,7 +66,7 @@ Lo que **no** incluye (y por qué):
 
 ## Importar un respaldo
 
-1. En **Ajustes → Datos y seguridad**, toca **Importar datos** y elige el archivo.
+1. En **Ajustes → Datos y seguridad**, toca **Importar datos** (si tienes PIN activo, la app lo pide antes, porque importar reemplaza todos los datos) y elige el archivo.
 2. La app lee el archivo y muestra una **vista previa**: qué trae el respaldo y qué datos hay ahora, para que compares antes de aceptar.
 3. Si el respaldo es cifrado, te pide la **contraseña**.
 4. Al confirmar, la app guarda primero una **copia de seguridad de tus datos actuales** (por si te arrepientes) y luego sustituye los datos por los del respaldo.
