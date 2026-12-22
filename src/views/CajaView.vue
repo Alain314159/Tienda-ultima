@@ -286,7 +286,7 @@
         cierres
       </h2>
       <div v-if="cierres.length === 0" class="empty">Aún no hay cierres de período.</div>
-      <div v-for="c in cierresStore.cierresOrdenados" :key="c.id" class="item u-9bda1490">
+      <div v-for="c in cierresMostrados" :key="c.id" class="item u-9bda1490">
         <div class="u-d630cb23">
           <div class="nm">{{ c.periodo }}</div>
           <b :class="c.ganancia >= 0 ? 'pos' : 'neg'">{{ fmt(c.ganancia) }}</b>
@@ -313,6 +313,11 @@
             Mermas: <b class="neg">-{{ fmt(c.mermas) }}</b>
           </div>
         </div>
+      </div>
+      <div v-if="cierresHayMas" class="hist-mas">
+        <button class="link-btn" @click="pagCierres.mostrarMas()">
+          {{ pagCierres.etiquetaMostrarMas(cierresRestantes) }}
+        </button>
       </div>
     </div>
 

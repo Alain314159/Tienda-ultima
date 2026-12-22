@@ -23,6 +23,8 @@ La fuente de verdad de la versión es también `package.json`.
 | `preview` | Sirve el build como en GitHub Pages. |
 | `test` / `test:watch` / `test:coverage` | Vitest: suite completa / en watch / con cobertura. |
 | `test:all` | Vitest + smoke + funcional. |
+| `bench` | Benches de rendimiento `tests/*.bench.*` (Vitest bench; uno solo con `npm run bench -- tests/<archivo>.bench.js`). No es gate de CI. |
+| `medir:precache` | Mide el precache PWA del `dist/` contra el presupuesto (gate en CI). |
 | `smoke` / `functional` | Playwright contra la demo (`BASE_URL`) o contra preview local (`smoke:local`, `functional:local`). |
 | `test:enlace` | Prueba real de sync WiFi entre dos páginas (necesita dos dispositivos; en VM el canal WebRTC no abre). |
 | `lint` / `lint:fix` | ESLint en `src/` (cero advertencias). |

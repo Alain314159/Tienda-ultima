@@ -131,14 +131,19 @@
         <div class="u-7f03210f" v-if="costoAbierto">
           <h3 class="card-title u-ec0f7ffa">Costo de lo vendido</h3>
           <template v-if="modoDesglose === 'productos'">
-            <div v-for="r in rep.resultado.cuadre" :key="'c-' + r.id" class="row">
+            <div v-for="r in cuadreDesgloseMostrados" :key="'c-' + r.id" class="row">
               <span>{{ r.nombre }}</span>
               <b class="neg">-{{ fmt(r.costo) }}</b>
             </div>
             <div v-if="!rep.resultado.cuadre.length" class="empty">Sin ventas en el período</div>
+            <div v-if="desgloseProductosHayMas" class="hist-mas">
+              <button class="link-btn" @click="pagDesgloseProductos.mostrarMas()">
+                {{ pagDesgloseProductos.etiquetaMostrarMas(desgloseProductosRestantes) }}
+              </button>
+            </div>
           </template>
           <template v-else>
-            <div v-for="v in ventasEnRango" :key="'cv-' + v.id" class="row">
+            <div v-for="v in ventasDesgloseMostradas" :key="'cv-' + v.id" class="row">
               <span
                 >{{ fmtFecha(v.fecha) }} · {{ v.items.filter((i) => !i.anulado).length }}
                 {{ plural(v.items.filter((i) => !i.anulado).length, 'artículo') }}</span
@@ -146,6 +151,11 @@
               <b class="neg">-{{ fmt(costoVenta(v)) }}</b>
             </div>
             <div v-if="!ventasEnRango.length" class="empty">Sin ventas en el período</div>
+            <div v-if="desgloseVentasHayMas" class="hist-mas">
+              <button class="link-btn" @click="pagDesgloseVentas.mostrarMas()">
+                {{ pagDesgloseVentas.etiquetaMostrarMas(desgloseVentasRestantes) }}
+              </button>
+            </div>
           </template>
         </div>
 
@@ -153,18 +163,28 @@
         <div class="u-7f03210f" v-if="gananciaAbierta">
           <h3 class="card-title u-ec0f7ffa">Ganancia</h3>
           <template v-if="modoDesglose === 'productos'">
-            <div v-for="r in rep.resultado.cuadre" :key="'g-' + r.id" class="row">
+            <div v-for="r in cuadreDesgloseMostrados" :key="'g-' + r.id" class="row">
               <span>{{ r.nombre }}</span>
               <b :class="r.ganancia >= 0 ? 'pos' : 'neg'">{{ fmt(r.ganancia) }}</b>
             </div>
             <div v-if="!rep.resultado.cuadre.length" class="empty">Sin ventas en el período</div>
+            <div v-if="desgloseProductosHayMas" class="hist-mas">
+              <button class="link-btn" @click="pagDesgloseProductos.mostrarMas()">
+                {{ pagDesgloseProductos.etiquetaMostrarMas(desgloseProductosRestantes) }}
+              </button>
+            </div>
           </template>
           <template v-else>
-            <div v-for="v in ventasEnRango" :key="'gv-' + v.id" class="row">
+            <div v-for="v in ventasDesgloseMostradas" :key="'gv-' + v.id" class="row">
               <span>{{ fmtFecha(v.fecha) }} · {{ fmt(v.total) }}</span>
               <b :class="gananciaVenta(v) >= 0 ? 'pos' : 'neg'">{{ fmt(gananciaVenta(v)) }}</b>
             </div>
             <div v-if="!ventasEnRango.length" class="empty">Sin ventas en el período</div>
+            <div v-if="desgloseVentasHayMas" class="hist-mas">
+              <button class="link-btn" @click="pagDesgloseVentas.mostrarMas()">
+                {{ pagDesgloseVentas.etiquetaMostrarMas(desgloseVentasRestantes) }}
+              </button>
+            </div>
           </template>
         </div>
       </div>
@@ -229,7 +249,7 @@
           <div v-if="!cuadreVisible.length" class="empty u-7f03210f">
             {{ soloConMovimiento ? 'Sin productos con movimiento en el período.' : 'Sin productos en el período.' }}
           </div>
-          <div v-for="r in cuadreVisible" :key="r.id" class="item u-0466be39">
+          <div v-for="r in cuadreMostrado" :key="r.id" class="item u-0466be39">
             <div class="u-bc650798">
               <b>{{ r.nombre }}</b>
               <b :class="r.ganancia >= 0 ? 'pos' : 'neg'">{{ fmt(r.ganancia) }}</b>
@@ -269,6 +289,11 @@
               <span v-if="sf.ganancia"> · ganancia {{ fmt(sf.ganancia) }}</span>
               <span> · stock {{ fmtCant(sf.stockActual) }} ({{ fmt(sf.valorActual) }})</span>
             </div>
+          </div>
+          <div v-if="cuadreHayMas" class="hist-mas">
+            <button class="link-btn" @click="pagCuadre.mostrarMas()">
+              {{ pagCuadre.etiquetaMostrarMas(cuadreRestantes) }}
+            </button>
           </div>
           <div class="row total u-3860e58b">
             <span>TOTAL</span>
@@ -678,7 +703,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onMounted, ref } from 'vue';
+import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { n, m } from '../utils/numero';
 import { fmt, fmtCant, fmtFecha } from '../utils/formato';
@@ -691,6 +716,7 @@ import type { Turno, Venta } from '../types';
 import { useFiadosStore } from '../stores/useFiadosStore';
 import { useVentasStore } from '../stores/useVentasStore';
 import { useCuadre } from '../composables/useCuadre';
+import { usePaginacion } from '../composables/usePaginacion';
 import { useCompararPeriodos } from './resumenes/useCompararPeriodos';
 import { useLibroDiarioResumen } from './resumenes/useLibroDiarioResumen';
 // Async: ni el componente ni Chart.js entran al abrir Resúmenes; solo
@@ -748,6 +774,32 @@ const cuadreVisible = computed(() => {
   const c = rep.resultado?.cuadre ?? [];
   if (!soloConMovimiento.value) return c;
   return c.filter((r) => n(r.compras) > 0 || n(r.ventas) > 0);
+});
+
+// SIMPLIFICAR 16 (2026-12-22): las listas que crecen con el período
+// (desglose por productos, desglose por ventas y cuadre por producto)
+// paginan 20/pág + «Mostrar más» con usePaginacion, como el resto de
+// historiales. El desglose de costo y el de ganancia muestran las
+// mismas filas: comparten paginador y el botón de cualquiera de los
+// dos avanza ambos. Al cambiar período, modo o filtro se vuelve a la
+// primera página. Los totales no se tocan: se calculan sobre la
+// lista entera, no sobre lo mostrado.
+const pagDesgloseProductos = usePaginacion();
+const cuadreDesgloseMostrados = computed(() => pagDesgloseProductos.itemsMostrados(rep.resultado?.cuadre ?? []));
+const desgloseProductosHayMas = computed(() => pagDesgloseProductos.hayMas(rep.resultado?.cuadre ?? []));
+const desgloseProductosRestantes = computed(() => pagDesgloseProductos.restantes(rep.resultado?.cuadre ?? []));
+const pagDesgloseVentas = usePaginacion();
+const ventasDesgloseMostradas = computed(() => pagDesgloseVentas.itemsMostrados(ventasEnRango.value));
+const desgloseVentasHayMas = computed(() => pagDesgloseVentas.hayMas(ventasEnRango.value));
+const desgloseVentasRestantes = computed(() => pagDesgloseVentas.restantes(ventasEnRango.value));
+const pagCuadre = usePaginacion();
+const cuadreMostrado = computed(() => pagCuadre.itemsMostrados(cuadreVisible.value));
+const cuadreHayMas = computed(() => pagCuadre.hayMas(cuadreVisible.value));
+const cuadreRestantes = computed(() => pagCuadre.restantes(cuadreVisible.value));
+watch([modoDesglose, soloConMovimiento, () => rep.fechaInicio, () => rep.fechaFin], () => {
+  pagDesgloseProductos.reset();
+  pagDesgloseVentas.reset();
+  pagCuadre.reset();
 });
 
 /** Costo total (FIFO) de una venta: suma de it.costo, sin anulados. */

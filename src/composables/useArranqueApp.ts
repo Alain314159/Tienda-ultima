@@ -56,6 +56,29 @@ export interface ArranqueAppDeps {
   safeMode: Ref<boolean>;
 }
 
+/**
+ * Programa trabajo de arranque para un momento idle, tras el primer
+ * pintado (SIMPLIFICAR 16, 2026-12-22): `requestIdleCallback` con
+ * timeout de 5 s para que no se pierda en un teléfono ocupado, y
+ * `setTimeout` de respaldo donde no exista (Safari viejo). No bloquea
+ * ni el splash ni el primer pintado; el callback puede ser async y
+ * sus errores los trata quien lo programa.
+ */
+export function programarTrasPrimerPintado(cb: () => void | Promise<void>): void {
+  if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
+    window.requestIdleCallback(
+      () => {
+        void cb();
+      },
+      { timeout: 5000 }
+    );
+  } else {
+    setTimeout(() => {
+      void cb();
+    }, 200);
+  }
+}
+
 export function useArranqueApp(deps: ArranqueAppDeps) {
   const {
     configStore,
@@ -366,22 +389,43 @@ export function useArranqueApp(deps: ArranqueAppDeps) {
       // solo con la carga completa (ver restaurarCarrito).
       if (fallosCarga.length === 0) restaurarCarrito();
 
-      // Backup auto local al arrancar (si pasaron >2h)
-      const b = await db.config.get('backupAuto');
-      if (b) backup.ultimoBackup = b as { fecha: string; value: unknown };
-      const ahora = Date.now();
-      if (!cfg.ultimoBackupAuto || ahora - cfg.ultimoBackupAuto > 7200000) {
-        await backup.backupAuto();
-        cfg.ultimoBackupAuto = ahora;
-        await configStore.guardarCfg();
-        const b2 = await db.config.get('backupAuto');
-        if (b2) backup.ultimoBackup = b2 as { fecha: string; value: unknown };
-      }
-      // El «Último respaldo» que muestran Ajustes y el panel es el más
-      // reciente entre el snapshot y la carpeta: refrescar la carpeta al
-      // arrancar para que no contradiga al snapshot (hallazgo 3, prueba
-      // en dos pestañas 2026-12-09).
-      await backup.actualizarUltimoRespaldo();
+      // Backup auto local al arrancar (si pasaron >2h), en idle tras el
+      // primer pintado (SIMPLIFICAR 16): antes se esperaba aquí, con el
+      // splash aún puesto, serializando y cifrando toda la tienda en
+      // el camino crítico del arranque. Ahora se programa y el
+      // arranque sigue; el snapshot se hace igual (timeout de 5 s en
+      // programarTrasPrimerPintado) y el intervalo de fondo no cambia.
+      // Un fallo ya no tumba el arranque con «Error al cargar datos»:
+      // se registra, y el de cuota conserva su aviso específico.
+      programarTrasPrimerPintado(async () => {
+        try {
+          const b = await db.config.get('backupAuto');
+          if (b) backup.ultimoBackup = b as { fecha: string; value: unknown };
+          const ahora = Date.now();
+          if (!cfg.ultimoBackupAuto || ahora - cfg.ultimoBackupAuto > 7200000) {
+            await backup.backupAuto();
+            cfg.ultimoBackupAuto = ahora;
+            await configStore.guardarCfg();
+            const b2 = await db.config.get('backupAuto');
+            if (b2) backup.ultimoBackup = b2 as { fecha: string; value: unknown };
+          }
+          // El «Último respaldo» que muestran Ajustes y el panel es el más
+          // reciente entre el snapshot y la carpeta: refrescar la carpeta al
+          // arrancar para que no contradiga al snapshot (hallazgo 3, prueba
+          // en dos pestañas 2026-12-09).
+          await backup.actualizarUltimoRespaldo();
+        } catch (e) {
+          if (esErrorCuota(e)) {
+            Log.error('App: backup de arranque sin espacio en el teléfono', e);
+            toastMsg(
+              'Queda poco espacio en el teléfono: exporta un respaldo y libera espacio antes de seguir.',
+              TOAST.BAD
+            );
+          } else {
+            Log.warn('App: backup de arranque en idle falló (se reintenta en el intervalo de fondo)', e);
+          }
+        }
+      });
 
       // B13: migrar gastos viejos
       await migrarGastosViejos();

@@ -152,6 +152,20 @@ export default defineConfig(({ mode }) => {
               'mockServiceWorker.js',
               'assets/supabase-vendor-*.js',
               'assets/chart-vendor-*.js',
+              // SIMPLIFICAR 16 (2026-12-22): OTA fuera del precache web.
+              // `sync/ota.ts` solo actúa en el APK (main.ts lo importa
+              // dinámico tras `esNativo()`); en web solo lo arrastra el
+              // panel de estado, que se abre a mano. Sin precache, la
+              // primera apertura del panel sin internet no carga el
+              // chunk; tras la primera con internet queda en la caché
+              // runtime de abajo. En el APK no hay service worker: el
+              // chunk viaja en el bundle igual que antes.
+              'assets/ota-*.js',
+              // SIMPLIFICAR 16: CSV (PapaParse) con import dinámico en
+              // InventarioView: exportar/importar productos es ocasional,
+              // no diario. Mismo patrón que PDF/gráficos: primera vez
+              // con internet (la vista avisa), después caché runtime.
+              'assets/csv-*.js',
             ],
             // W-M1: sin regla de Google Fonts: la app usa pila de fuentes
             // del sistema (src/styles.css) y la CSP (`font-src 'self'
@@ -163,8 +177,9 @@ export default defineConfig(({ mode }) => {
                 // nombres llevan hash de contenido; al cambiar el código
                 // cambia el nombre y la entrada vieja caduca sola
                 // (maxEntries/maxAgeSeconds). Búsqueda, jsQR y QR van en
-                // el precache; gráficos y Supabase, aquí.
-                urlPattern: /\/assets\/(supabase-vendor|chart-vendor)-[^/]+\.js$/,
+                // el precache; gráficos, Supabase, OTA y CSV, aquí
+                // (fuera del precache web, ADR-0017 y SIMPLIFICAR 16).
+                urlPattern: /\/assets\/(supabase-vendor|chart-vendor|ota|csv)-[^/]+\.js$/,
                 handler: 'CacheFirst',
                 options: {
                   cacheName: 'vendor-bajo-demanda',
@@ -211,7 +226,7 @@ export default defineConfig(({ mode }) => {
       // esos enlaces y se descargue en cada arranque.
       modulePreload: {
         resolveDependencies(_filename, deps) {
-          return deps.filter((d) => !/(chart-vendor|supabase-vendor|jsqr-vendor|qr-vendor|search-vendor)/.test(d));
+          return deps.filter((d) => !/(chart-vendor|supabase-vendor|jsqr-vendor|qr-vendor|search-vendor|ota-|csv-)/.test(d));
         },
       },
       rollupOptions: {
