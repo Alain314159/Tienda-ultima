@@ -22,6 +22,7 @@ import {
   type SobreCifradoAutosave,
 } from '../../services/claveRespaldo';
 import type { Respaldo } from '../../types';
+import { TABLAS_RESPALDABLES } from '../../tablasDatos';
 
 let _backupFallos = 0;
 let _backupIntervalTimer: ReturnType<typeof setInterval> | null = null;
@@ -88,31 +89,11 @@ export async function resolverDatosBackupAuto(valor: unknown): Promise<Respaldo 
   }
 }
 
-/** Tablas de datos de un respaldo (sin cfg ni asientos: los asientos no se exportan). */
-export const TABLAS_DATOS_RESPALDO: (keyof Respaldo)[] = [
-  'productos',
-  'lotes',
-  'ventas',
-  'compras',
-  'ajustes',
-  'arqueos',
-  'movCaja',
-  'cierres',
-  'capital',
-  'retiros',
-  'socios',
-  'distribuciones',
-  'gastos',
-  'pasivos',
-  'auditorias',
-  'turnos',
-  'fiados',
-  'clientes',
-  'empleados',
-  'dispositivos',
-  'miembros',
-  'avisos',
-];
+/**
+ * Tablas de datos de un respaldo (sin cfg ni asientos: los asientos no
+ * se exportan). Deriva de la lista única (`src/tablasDatos.ts`).
+ */
+export const TABLAS_DATOS_RESPALDO: readonly (keyof Respaldo)[] = TABLAS_RESPALDABLES;
 
 /**
  * ¿El respaldo trae TODAS las tablas de datos vacías? (H-P2 / nota B3)

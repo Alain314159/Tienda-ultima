@@ -9,6 +9,7 @@ import { useComprasStore } from './useComprasStore';
 import { useGastosStore } from './useGastosStore';
 import { useSociosStore } from './useSociosStore';
 import type { Respaldo } from '../types';
+import { TABLAS_RESPALDABLES } from '../tablasDatos';
 
 /**
  * Tablas de DATOS cuyo borrado duele: si la CLAVE no viene en el respaldo
@@ -18,33 +19,12 @@ import type { Respaldo } from '../types';
  * Ojo: un `[]` explícito es una decisión ("no traigo ventas"), una clave
  * ausente suele ser un archivo recortado sin darse cuenta — por eso solo
  * cuentan las ausentes.
+ *
+ * La lista deriva de la única (`src/tablasDatos.ts`, respaldables):
+ * clientes y equipo incluidos, porque también se borran al importar si
+ * la clave falta y deben nombrarse en el aviso previo.
  */
-const TABLAS_DATOS = [
-  'productos',
-  'lotes',
-  'ventas',
-  'compras',
-  'ajustes',
-  'arqueos',
-  'movCaja',
-  'cierres',
-  'capital',
-  'retiros',
-  'socios',
-  'distribuciones',
-  'gastos',
-  'pasivos',
-  'auditorias',
-  'turnos',
-  'fiados',
-  // Auditoría #5/#6: clientes y equipo también se borran al importar
-  // si la clave falta; deben nombrarse en el aviso previo.
-  'clientes',
-  'empleados',
-  'dispositivos',
-  'miembros',
-  'avisos',
-] as const;
+const TABLAS_DATOS: readonly string[] = TABLAS_RESPALDABLES;
 
 export function tablasAusentes(d: Record<string, unknown> | undefined | null): string[] {
   if (!d || typeof d !== 'object') return [];
@@ -65,20 +45,18 @@ export function usarStores() {
 
 /** Construye la estructura de previsualización de importación. */
 export function crearPreview(d: Respaldo, actuales: ReturnType<typeof usarStores>) {
-  const campos: {
-    key:
-      | 'productos'
-      | 'lotes'
-      | 'ventas'
-      | 'compras'
-      | 'gastos'
-      | 'socios'
-      | 'asientos'
-      | 'pasivos'
-      | 'auditorias'
-      | 'fiados';
-    label: string;
-  }[] = [
+  type ClavePreview =
+    | 'productos'
+    | 'lotes'
+    | 'ventas'
+    | 'compras'
+    | 'gastos'
+    | 'socios'
+    | 'asientos'
+    | 'pasivos'
+    | 'auditorias'
+    | 'fiados';
+  const todos: { key: ClavePreview; label: string }[] = [
     { key: 'productos', label: 'Productos' },
     { key: 'lotes', label: 'Lotes' },
     { key: 'ventas', label: 'Ventas' },
@@ -90,6 +68,13 @@ export function crearPreview(d: Respaldo, actuales: ReturnType<typeof usarStores
     { key: 'auditorias', label: 'Auditorías' },
     { key: 'fiados', label: 'Fiados' },
   ];
+  // Solo tablas respaldables (lista única): si una se retira del
+  // respaldo marcándola en `src/tablasDatos.ts`, deja de contarse en la
+  // vista previa aunque un respaldo viejo la traiga. `asientos` se
+  // queda: siempre viaja como [] y su conteo es informativo.
+  const campos = todos.filter(
+    (c) => c.key === 'asientos' || (TABLAS_RESPALDABLES as readonly string[]).includes(c.key)
+  );
   const nuevos: Record<string, number> = {};
   campos.forEach((c) => {
     nuevos[c.key] = (d[c.key] || []).length;

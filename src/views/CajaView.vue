@@ -925,11 +925,16 @@ function irAArqueo(): void {
 const cerrandoPeriodo = ref(false);
 
 function cerrarPeriodo() {
-  // Acción irreversible (reinicia contadores del período): confirmar como
-  // el resto de operaciones destructivas de la app. M7 (lote C2): con un
-  // turno abierto el diálogo lo dice explícito —ese «sí» ES la
-  // confirmación que el store exige (turnoAbiertoConfirmado)— y sin
-  // turno no se pasa el flag.
+  // Acción irreversible (reinicia contadores del período): PIN si está
+  // activo (como el resto de operaciones sensibles; sin PIN activo
+  // pedirPin ejecuta directo) y confirmar. M7 (lote C2): con un turno
+  // abierto el diálogo lo dice explícito —ese «sí» ES la confirmación
+  // que el store exige (turnoAbiertoConfirmado)— y sin turno no se pasa
+  // el flag.
+  ui.pedirPin(() => confirmarCerrarPeriodo());
+}
+
+function confirmarCerrarPeriodo() {
   const turnoAbierto = turnosStore.turnoAbierto;
   const msgTurno = turnoAbierto
     ? '\n\n⚠ Hay un turno abierto (' +

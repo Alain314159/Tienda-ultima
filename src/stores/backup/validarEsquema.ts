@@ -8,38 +8,20 @@
  * UI. El store sigue exponiendo `validarEsquema` como método para que las
  * vistas y los tests no cambien.
  */
-import { n } from '../../utils/numero';
 import { METODOS_PAGO_VENTA } from '../../types';
 import type { Respaldo } from '../../types';
 import { sanearCfgImportada } from './sanearCfg';
 import { VERSION_RESPALDO } from '../../db';
 import { validarFilaRemota } from '../../sync/motor';
+import { ES_SYNC } from '../../sync/tipos';
+import { TABLAS_RESPALDABLES, type TablaRespaldable } from '../../tablasDatos';
 
-/** Tablas de datos incluidas en un respaldo. Asientos NO viaja: se reconstruye
- * localmente desde las tablas de origen (ver exportar.ts). */
-export type TablaDatos =
-  | 'productos'
-  | 'lotes'
-  | 'ventas'
-  | 'compras'
-  | 'ajustes'
-  | 'arqueos'
-  | 'movCaja'
-  | 'cierres'
-  | 'capital'
-  | 'retiros'
-  | 'socios'
-  | 'distribuciones'
-  | 'gastos'
-  | 'pasivos'
-  | 'auditorias'
-  | 'turnos'
-  | 'fiados'
-  | 'clientes'
-  | 'empleados'
-  | 'dispositivos'
-  | 'miembros'
-  | 'avisos';
+/**
+ * Tablas de datos incluidas en un respaldo. Deriva de la lista única
+ * (`src/tablasDatos.ts`, respaldables). Asientos NO viaja: se
+ * reconstruye localmente desde las tablas de origen (ver exportar.ts).
+ */
+export type TablaDatos = TablaRespaldable;
 
 /** Valida el esquema de un archivo de respaldo. */
 export function validarEsquema(d: Respaldo) {
@@ -62,30 +44,7 @@ export function validarEsquema(d: Respaldo) {
     const { avisos: avisosCfg } = sanearCfgImportada(d.cfg);
     avisos.push(...avisosCfg);
   }
-  const tablas: TablaDatos[] = [
-    'productos',
-    'lotes',
-    'ventas',
-    'compras',
-    'ajustes',
-    'arqueos',
-    'movCaja',
-    'cierres',
-    'capital',
-    'retiros',
-    'socios',
-    'distribuciones',
-    'gastos',
-    'pasivos',
-    'auditorias',
-    'turnos',
-    'fiados',
-    'clientes',
-    'empleados',
-    'dispositivos',
-    'miembros',
-    'avisos',
-  ];
+  const tablas: readonly TablaDatos[] = TABLAS_RESPALDABLES;
   tablas.forEach((t) => {
     if (d[t] !== undefined && !Array.isArray(d[t])) errores.push('"' + t + '" no es un array');
   });
@@ -138,126 +97,13 @@ export function validarEsquema(d: Respaldo) {
     if (lotesMalos.length > 0) avisos.push(lotesMalos.length + ' lote(s) sin cantidadInicial/costo');
   }
 
-  // ===== Ronda 3 red-team: respaldo editado a mano / datos hostiles =====
-  // La vía UI bloquea todo esto (schemas + isFinite + formularios), pero un
-  // archivo editado a mano lo colaba por el import y corrompía la
-  // contabilidad EN SILENCIO (ganancias infladas, caja negativa, vistas
-  // muertas). La integridad se protege RUIDOSO: se rechaza el archivo y se
-  // dice exactamente qué trae.
-
-  /** true si el valor es un número finito NEGATIVO (undefined/null → false). */
-  const esNegativo = (x: unknown) => isFinite(n(x)) && n(x) < 0;
-  /** true si hay fecha presente pero no parsea ('' o 'garbage' → true). */
-  const fechaMala = (x: unknown) =>
-    x !== undefined && x !== null && isNaN(new Date(x as string | number | Date).getTime());
-  /**
-   * true si la fecha parsea pero está fuera del rango plausible de la app
-   * (#7/#28 red-team): una venta del año 9999 o un lote de 1969 pasaban la
-   * validación (solo se miraba NaN) y quedaban mal agrupadas PARA SIEMPRE:
-   * inflan el período actual, que ya nunca cierra. 2000–2100 cubre con
-   * holgura la vida real del negocio (app creada en 2025).
-   */
-  const fechaExtrema = (x: unknown) => {
-    if (x === undefined || x === null || x === '') return false;
-    const t = new Date(x as string | number | Date).getTime();
-    if (isNaN(t)) return false; // ya lo reporta fechaMala
-    const anio = new Date(t).getUTCFullYear();
-    return anio < 2000 || anio > 2100;
-  };
-  /** Registros con campo fecha inválido en una tabla (0 si la tabla no viene). */
-  const conFechaMala = (tabla: TablaDatos, campo = 'fecha') => {
-    const arr = d[tabla];
-    if (!Array.isArray(arr)) return 0;
-    return arr.filter((x) => x && typeof x === 'object' && fechaMala((x as Record<string, unknown>)[campo])).length;
-  };
-  const pushFecha = (tabla: TablaDatos, total: number, campo = 'fecha') => {
-    if (total > 0) errores.push(total + ' registro(s) de "' + tabla + '" con ' + campo + ' inválida');
-  };
-  /** Registros con campo fecha fuera del rango 2000–2100 en una tabla. */
-  const conFechaExtrema = (tabla: TablaDatos, campo = 'fecha') => {
-    const arr = d[tabla];
-    if (!Array.isArray(arr)) return 0;
-    return arr.filter((x) => x && typeof x === 'object' && fechaExtrema((x as Record<string, unknown>)[campo])).length;
-  };
-  const pushFechaExtrema = (tabla: TablaDatos, total: number, campo = 'fecha') => {
-    if (total > 0)
-      errores.push(total + ' registro(s) de "' + tabla + '" con ' + campo + ' fuera de rango (año <2000 o >2100)');
-  };
-
-  // --- Montos NEGATIVOS (contable) ---
-  // Ventas y lotes NO van aquí: los cubre el check compartido con sync
-  // (ver el bloque W-P7 al final), que además comprueba la coherencia
-  // total = Σ precio×cantidad y cantidadVendida ≤ cantidadInicial.
-  if (Array.isArray(d.compras)) {
-    const malas = d.compras.filter((c) => c && (esNegativo(c.cantidad) || esNegativo(c.costo) || esNegativo(c.total)));
-    if (malas.length > 0) errores.push(malas.length + ' compra(s) con cantidad/costo/total negativos');
-  }
-  if (Array.isArray(d.gastos)) {
-    const malos = d.gastos.filter((g) => g && esNegativo(g.monto));
-    if (malos.length > 0) errores.push(malos.length + ' gasto(s) con monto negativo');
-  }
-  if (Array.isArray(d.socios)) {
-    const malos = d.socios.filter(
-      (s) => s && (esNegativo(s.aporte) || esNegativo(s.porcentaje) || n(s.porcentaje) > 100)
-    );
-    if (malos.length > 0) errores.push(malos.length + ' socio(s) con aporte/porcentaje inválidos');
-  }
-  const montosCapital = ['capital', 'retiros', 'distribuciones'] as TablaDatos[];
-  montosCapital.forEach((t) => {
-    if (!Array.isArray(d[t])) return;
-    const malos = (d[t] as Record<string, unknown>[]).filter((x) => x && esNegativo(x.monto));
-    if (malos.length > 0) errores.push(malos.length + ' registro(s) de "' + t + '" con monto negativo');
-  });
-  // NOTA: ajuste.cantidad negativo es LEGÍTIMO (merma −/sobrante +).
-
-  // --- FIADOS (por cobrar): montos ≥ 0, cliente obligatorio, saldo =
-  // total − abonado, abonado ≤ total y suma de abonos = abonado. Un
-  // fiado incoherente aquí descuadraría el libro (Por cobrar) y la caja
-  // (sus abonos son ingresos) al restaurar.
-  if (Array.isArray(d.fiados)) {
-    const malos = d.fiados.filter(
-      (f) => f && (esNegativo(f.total) || esNegativo(f.abonado) || esNegativo(f.saldoPendiente))
-    );
-    if (malos.length > 0) errores.push(malos.length + ' fiado(s) con total/abonado/saldo negativos');
-    const sinCliente = d.fiados.filter((f) => f && !String(f.cliente || '').trim());
-    if (sinCliente.length > 0) errores.push(sinCliente.length + ' fiado(s) sin cliente');
-    const incoherentes = d.fiados.filter(
-      (f) =>
-        f &&
-        isFinite(n(f.total)) &&
-        isFinite(n(f.abonado)) &&
-        isFinite(n(f.saldoPendiente)) &&
-        Math.abs(n(f.saldoPendiente) - (n(f.total) - n(f.abonado))) > 0.01
-    );
-    if (incoherentes.length > 0)
-      errores.push(incoherentes.length + ' fiado(s) con saldo incoherente (saldo ≠ total − abonado)');
-    const sobreAbonados = d.fiados.filter(
-      (f) => f && isFinite(n(f.total)) && isFinite(n(f.abonado)) && n(f.abonado) > n(f.total) + 0.01
-    );
-    if (sobreAbonados.length > 0) errores.push(sobreAbonados.length + ' fiado(s) con abonado mayor que el total');
-    const abonosMalos = d.fiados.filter(
-      (f) =>
-        f &&
-        Array.isArray(f.abonos) &&
-        f.abonos.some((a) => a && (esNegativo(a.monto) || !isFinite(n(a.monto)) || fechaMala(a.fecha)))
-    );
-    if (abonosMalos.length > 0) errores.push(abonosMalos.length + ' fiado(s) con abonos inválidos (monto/fecha)');
-    const sumaMal = d.fiados.filter(
-      (f) =>
-        f &&
-        Array.isArray(f.abonos) &&
-        isFinite(n(f.abonado)) &&
-        Math.abs(f.abonos.reduce((s, a) => s + n(a ? a.monto : 0), 0) - n(f.abonado)) > 0.01
-    );
-    if (sumaMal.length > 0) errores.push(sumaMal.length + ' fiado(s) con suma de abonos distinta de abonado');
-  }
-
-  // --- CLIENTES (directorio de deudores): nombre obligatorio. Un
-  // cliente sin nombre no se puede buscar ni ligar a sus fiados.
-  if (Array.isArray(d.clientes)) {
-    const sinNombre = d.clientes.filter((c) => c && !String(c.nombre || '').trim());
-    if (sinNombre.length > 0) errores.push(sinNombre.length + ' cliente(s) sin nombre');
-  }
+  // ===== Lo que el validador compartido NO cubre =====
+  // Montos, fechas (inválidas y fuera de rango 2000–2100), coherencias
+  // entre campos y nombres presentes los valida `validarFilaRemota`
+  // (abajo, para TODAS las tablas respaldables que también sincronizan):
+  // antes este archivo repetía esas reglas tabla a tabla y las dos
+  // copias podían divergir. Aquí quedan solo los checks propios del
+  // respaldo, que el compartido no puede hacer fila a fila.
 
   // --- DEVOLUCIONES (sección eliminada 2026-12-07): un respaldo viejo
   // puede traer la tabla `devoluciones`, pero ya no se restaura (la
@@ -273,127 +119,61 @@ export function validarEsquema(d: Respaldo) {
     );
   }
 
-  // --- Strings OBLIGATORIAS (sin ellas revientan sorts/búsquedas/render) ---
+  // --- Nombre AUSENTE en productos/socios: el compartido solo rechaza
+  // el nombre vacío si el campo viene (`nombreObligatorio`); sin nombre
+  // se rompen sorts/búsquedas/render, así que aquí se exige que venga.
   const sinNombreProductos = Array.isArray(d.productos)
     ? d.productos.filter((p) => !p || !String(p.nombre || '').trim())
     : [];
   if (sinNombreProductos.length > 0) errores.push(sinNombreProductos.length + ' producto(s) sin nombre');
   const sinNombreSocios = Array.isArray(d.socios) ? d.socios.filter((s) => !s || !String(s.nombre || '').trim()) : [];
   if (sinNombreSocios.length > 0) errores.push(sinNombreSocios.length + ' socio(s) sin nombre');
-  if (Array.isArray(d.ventas)) {
-    const sinNombreItems = d.ventas.filter(
-      (v) => v && Array.isArray(v.items) && v.items.some((i) => i && !String(i.nombre || '').trim())
-    );
-    if (sinNombreItems.length > 0) errores.push(sinNombreItems.length + ' venta(s) con ítems sin nombre');
-  }
   if (Array.isArray(d.productos)) {
     const codigosMalos = d.productos.filter((p) => p && p.codigo !== undefined && typeof p.codigo !== 'string');
     if (codigosMalos.length > 0) errores.push(codigosMalos.length + ' producto(s) con código no-string');
   }
 
-  // --- FECHAS inválidas (agrupación/períodos dependen de ellas) ---
+  // --- Venta SIN fecha: el compartido trata la fecha ausente como
+  // campo opcional (en sync puede no venir), pero una venta del
+  // respaldo sin fecha queda mal agrupada para siempre.
   if (Array.isArray(d.ventas)) {
     const sinFecha = d.ventas.filter((v) => v && (v.fecha === undefined || v.fecha === null || String(v.fecha) === ''));
     if (sinFecha.length > 0) errores.push(sinFecha.length + ' venta(s) sin fecha');
-    pushFecha('ventas', conFechaMala('ventas'));
-  }
-  (
-    [
-      'compras',
-      'gastos',
-      'lotes',
-      'ajustes',
-      'movCaja',
-      'capital',
-      'retiros',
-      'socios',
-      'distribuciones',
-      'arqueos',
-      'pasivos',
-      'fiados',
-    ] as TablaDatos[]
-  ).forEach((t) => pushFecha(t, conFechaMala(t)));
-  // Fiados: su fecha de vencimiento también es fecha (opcional).
-  if (Array.isArray(d.fiados)) {
-    const vencMalos = d.fiados.filter(
-      (f) => f && fechaMala((f as unknown as Record<string, unknown>).fechaVencimiento)
-    );
-    if (vencMalos.length > 0) errores.push(vencMalos.length + ' fiado(s) con fechaVencimiento inválida');
-  }
-  // Auditorías: su fecha es fechaInicio, no fecha.
-  if (Array.isArray(d.auditorias)) {
-    const malas = d.auditorias.filter(
-      (a) => a && typeof a === 'object' && fechaMala((a as Record<string, unknown>).fechaInicio)
-    );
-    if (malas.length > 0) errores.push(malas.length + ' registro(s) de "auditorias" con fechaInicio inválida');
-  }
-  // Fechas extremas: mismo recorrido que las inválidas
-  if (Array.isArray(d.ventas)) pushFechaExtrema('ventas', conFechaExtrema('ventas'));
-  (
-    [
-      'compras',
-      'gastos',
-      'lotes',
-      'ajustes',
-      'movCaja',
-      'capital',
-      'retiros',
-      'socios',
-      'distribuciones',
-      'arqueos',
-      'pasivos',
-      'fiados',
-    ] as TablaDatos[]
-  ).forEach((t) => pushFechaExtrema(t, conFechaExtrema(t)));
-  if (Array.isArray(d.auditorias)) {
-    const extremos = d.auditorias.filter(
-      (a) => a && typeof a === 'object' && fechaExtrema((a as Record<string, unknown>).fechaInicio)
-    );
-    if (extremos.length > 0)
-      errores.push(extremos.length + ' registro(s) de "auditorias" con fechaInicio fuera de rango (año <2000 o >2100)');
-  }
-  if (Array.isArray(d.cierres)) {
-    const malos = d.cierres.filter(
-      (c) =>
-        c && (fechaMala(c.fechaCierre) || fechaMala(c.periodoInicio) || fechaMala(c.periodoFin) || fechaMala(c.fecha))
-    );
-    if (malos.length > 0) errores.push(malos.length + ' cierre(s) con fechas inválidas');
-    const extremos = d.cierres.filter(
-      (c) =>
-        c &&
-        (fechaExtrema(c.fechaCierre) ||
-          fechaExtrema(c.periodoInicio) ||
-          fechaExtrema(c.periodoFin) ||
-          fechaExtrema(c.fecha))
-    );
-    if (extremos.length > 0) errores.push(extremos.length + ' cierre(s) con fechas fuera de rango (año <2000 o >2100)');
   }
 
-  // --- W-P7: checks compartidos con sync (validarFilaRemota) ---
-  // movCaja, arqueos, turnos y cierres no tenían control de montos ni
-  // coherencias en el respaldo, y ventas/lotes no comprobaban el total ni
-  // cantidadVendida > cantidadInicial. En vez de duplicar las reglas, se
-  // reutiliza la misma validación que aplica el motor de sync a cada fila
-  // remota: la fila del respaldo se envuelve como fila remota (ts 0 y
-  // dispositivo 'respaldo': el respaldo no trae marcas de sync, así que el
-  // check de futuro no aplica). Los motivos se agrupan por (tabla, motivo)
-  // para no repetir el mismo error por cada fila.
-  // Motivos que los checks locales de arriba YA reportan (con otro texto):
-  // se ignoran aquí para no duplicar el error.
-  const MOTIVOS_YA_CUBIERTOS: Record<string, Set<string>> = {
-    ventas: new Set(['fecha inválida en "fecha"', 'ítem de venta sin nombre']),
-    lotes: new Set(['fecha inválida en "fecha"']),
-    movCaja: new Set(['fecha inválida en "fecha"']),
-    arqueos: new Set(['fecha inválida en "fecha"']),
-    cierres: new Set([
-      'fecha inválida en "fechaCierre"',
-      'fecha inválida en "periodoInicio"',
-      'fecha inválida en "periodoFin"',
-      'fecha inválida en "fecha"',
-    ]),
-    turnos: new Set(),
-  };
-  (['movCaja', 'arqueos', 'turnos', 'cierres', 'lotes', 'ventas'] as TablaDatos[]).forEach((tabla) => {
+  // --- Fecha presente pero VACÍA (''): el compartido la trata como
+  // ausente (en sync hay fechas opcionales que viajan vacías), pero en
+  // un respaldo una fecha principal vacía es un archivo editado a mano
+  // y siempre se rechazó. Se mira cualquier campo `fecha*` (y
+  // vencimiento/período) con valor ''.
+  tablas.forEach((t) => {
+    if (!Array.isArray(d[t])) return;
+    const vacias = (d[t] as unknown as Record<string, unknown>[]).filter(
+      (x) =>
+        x &&
+        typeof x === 'object' &&
+        Object.entries(x).some(
+          ([campo, valor]) =>
+            valor === '' && (campo.startsWith('fecha') || campo === 'vencimiento' || campo.startsWith('periodo'))
+        )
+    );
+    if (vacias.length > 0) errores.push(vacias.length + ' registro(s) de "' + t + '" con fecha vacía');
+  });
+
+  // --- Checks compartidos con sync (validarFilaRemota), TODAS las
+  // tablas respaldables que también sincronizan ---
+  // En vez de duplicar las reglas (montos negativos, fechas, total =
+  // Σ precio×cantidad, saldo de fiado, coherencias de cierre/turno/
+  // arqueo…), se reutiliza la misma validación que aplica el motor de
+  // sync a cada fila remota: la fila del respaldo se envuelve como fila
+  // remota (ts 0 y dispositivo 'respaldo': el respaldo no trae marcas de
+  // sync, así que el check de futuro no aplica). Los motivos se agrupan
+  // por (tabla, motivo) para no repetir el mismo error por cada fila.
+  // Una tabla respaldable pero NO sincronizable (marca en
+  // `src/tablasDatos.ts`) queda fuera: el compartido la rechazaría como
+  // «tabla no sincronizable» sin mirar su contenido.
+  tablas.forEach((tabla) => {
+    if (!ES_SYNC.has(tabla)) return;
     const arr = d[tabla];
     if (!Array.isArray(arr)) return;
     const porMotivo = new Map<string, number>();
@@ -410,7 +190,7 @@ export function validarEsquema(d: Respaldo) {
         borrado: false,
         datos: fila,
       });
-      if (!motivo || MOTIVOS_YA_CUBIERTOS[tabla]?.has(motivo)) continue;
+      if (!motivo) continue;
       porMotivo.set(motivo, (porMotivo.get(motivo) ?? 0) + 1);
     }
     for (const [motivo, total] of porMotivo) {
@@ -431,6 +211,10 @@ export function validarEsquema(d: Respaldo) {
         ? new Set((d[tabla] as unknown as Record<string, unknown>[]).map((x) => x && x.id))
         : null;
     const fk = (origen: TablaDatos, destino: TablaDatos, refs: (fila: Record<string, unknown>) => unknown[]) => {
+      // Tabla retirada del respaldo (marca en `src/tablasDatos.ts`): un
+      // respaldo viejo puede traerla, pero no se restaura y sus
+      // referencias no deben rechazar la importación.
+      if (!tablas.includes(origen) || !tablas.includes(destino)) return;
       if (!Array.isArray(d[origen])) return;
       const ids = idsDe(destino);
       let huerfanos = 0;
@@ -465,7 +249,7 @@ export function validarEsquema(d: Respaldo) {
     fk('miembros', 'empleados', (f) => [f.empleadoId]);
     fk('avisos', 'empleados', (f) => [f.destinatarioEmpleadoId]);
     // Ítems de venta: producto (salvo venta rápida) y lotes usados.
-    if (Array.isArray(d.ventas)) {
+    if (Array.isArray(d.ventas) && tablas.includes('ventas')) {
       const idsProd = idsDe('productos');
       const idsLotes = idsDe('lotes');
       let prodHuerfanos = 0;

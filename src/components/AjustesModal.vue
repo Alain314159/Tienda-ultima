@@ -506,7 +506,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch, onMounted } from 'vue';
+import { computed, ref, watch, onMounted, nextTick } from 'vue';
 import { CUENTAS_EMPLEADOS_ACTIVO } from '../features';
 import { DialogRoot, DialogPortal, DialogOverlay, DialogContent, DialogTitle, DialogDescription } from 'reka-ui';
 import { esNativo } from '../services/platform';
@@ -612,20 +612,47 @@ async function guardarPinNuevo() {
     pinNuevo.value = '';
     return toastMsg(valido.error, TOAST.BAD);
   }
-  cfg.pin = v;
   pinNuevo.value = '';
-  // P2-C (1.11): el PIN está en claro solo en este momento: derivar la
-  // clave de sesión del autosave ahora (solo en memoria). Los autosaves
-  // que se escriban a partir de aquí salen cifrados con el PIN; los
-  // anteriores siguen abriéndose con el PIN que tenían.
-  void establecerClaveSesionPin(v);
-  await configStore.guardarCfg(); // hashea antes de persistir
+  const aplicar = async () => {
+    cfg.pin = v;
+    // P2-C (1.11): el PIN está en claro solo en este momento: derivar la
+    // clave de sesión del autosave ahora (solo en memoria). Los autosaves
+    // que se escriban a partir de aquí salen cifrados con el PIN; los
+    // anteriores siguen abriéndose con el PIN que tenían.
+    void establecerClaveSesionPin(v);
+    await configStore.guardarCfg(); // hashea antes de persistir
+  };
+  // Cambiar un PIN ya configurado pide el PIN ACTUAL (si no, quien tenga
+  // el teléfono desbloqueado podría poner el suyo y quedarse con las
+  // operaciones sensibles). Crear el primero no: aún no hay PIN que
+  // pedir. Cancelar el prompt no cambia nada.
+  if (cfg.pin) ui.pedirPin(() => void aplicar());
+  else await aplicar();
 }
 
 // Al desactivar el PIN, la clave de sesión derivada de él deja de usarse
 // para los autosaves nuevos (pasan a la clave del dispositivo). Los
 // autosaves viejos cifrados con el PIN se siguen abriendo con ese PIN.
 function cambiarPinActivo() {
+  // Desactivar un PIN ya configurado pide el PIN ACTUAL: el interruptor
+  // ya cambió por el v-model, así que se revierte antes de pedirlo
+  // (pedirPin solo pregunta con el PIN activo) y solo se apaga si el
+  // PIN verifica; cancelar lo deja activo. Activarlo, o desactivarlo
+  // sin PIN configurado, no pide nada.
+  if (!cfg.pinActivo && cfg.pin) {
+    // La reversión va en el siguiente tick: revertir en el mismo tick
+    // que el v-model deja el interruptor visualmente apagado (Vue no
+    // repinta un valor que no cambió entre renders).
+    void nextTick(() => {
+      cfg.pinActivo = true;
+      ui.pedirPin(() => {
+        cfg.pinActivo = false;
+        olvidarClaveSesionPin();
+        guardarCfg();
+      });
+    });
+    return;
+  }
   guardarCfg();
   if (!cfg.pinActivo) olvidarClaveSesionPin();
 }

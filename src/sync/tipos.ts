@@ -4,61 +4,25 @@
  */
 
 import { CUENTAS_EMPLEADOS_ACTIVO } from '../features';
+import { TABLAS_SINCRONIZABLES, TABLAS_EQUIPO, type TablaSincronizable } from '../tablasDatos';
+
+export { TABLAS_SINCRONIZABLES, TABLAS_EQUIPO, type TablaSincronizable };
 
 /**
- * Tablas de datos que viajan entre dispositivos. `asientos` no viaja: el libro
- * diario se reconstruye en cada teléfono a partir de sus tablas fuente.
- * Tampoco viaja `config` (ajustes y PIN del teléfono).
+ * La lista de tablas que viajan vive en `src/tablasDatos.ts` (lista
+ * única, con `sincronizable`/`respaldable` por tabla) y se re-exporta
+ * aquí para los consumidores de sync. `asientos` no viaja: el libro
+ * diario se reconstruye en cada teléfono a partir de sus tablas
+ * fuente. Tampoco viaja `config` (ajustes y PIN del teléfono).
  *
- * v15 (Lote A1a, sistema de cuentas / equipo): viajan también `empleados`,
- * `dispositivos`, `miembros` y `avisos` (D7). Los PIN de empleado viajan
- * como hash PBKDF2 (nunca en claro); el PIN del jefe no viaja nunca.
- *
- * Oleada 1 (2026-12-15), punto 2: `clientes` VIAJA (antes era directorio
- * local y el fiado llegaba al segundo teléfono sin teléfono, límite ni
- * notas). El motor fusiona por nombre normalizado al aplicar.
- *
- * Oleada 1, punto 6: con las cuentas desactivadas (ADR-0015) las 4
- * tablas de equipo NO viajan (ver TABLAS_EQUIPO y `viajaAhora`): sus
+ * Oleada 1, punto 6: con las cuentas desactivadas (ADR-0015) las
+ * tablas de equipo NO viajan (ver `TABLAS_EQUIPO` y `viajaAhora`): sus
  * `claveHash` no tienen por qué salir del teléfono mientras el sistema
  * duerme. El seguimiento local las sigue registrando en `cambios`.
  */
-export const TABLAS_SINCRONIZABLES = [
-  'productos',
-  'lotes',
-  'ventas',
-  'compras',
-  'ajustes',
-  'arqueos',
-  'movCaja',
-  'cierres',
-  'capital',
-  'retiros',
-  'socios',
-  'distribuciones',
-  'gastos',
-  'pasivos',
-  'auditorias',
-  'turnos',
-  'fiados',
-  'clientes',
-  'empleados',
-  'dispositivos',
-  'miembros',
-  'avisos',
-] as const;
-
-export type TablaSincronizable = (typeof TABLAS_SINCRONIZABLES)[number];
 
 /** Conjunto para comprobar rápido si una tabla viaja. */
 export const ES_SYNC: ReadonlySet<string> = new Set<string>(TABLAS_SINCRONIZABLES);
-
-/**
- * Tablas del sistema de cuentas jefe/empleados (ADR-0009/0013). Con la
- * llave apagada (ADR-0015) no salen del teléfono ni se aplican si
- * llegan de otro: exposición innecesaria de hashes de terceros.
- */
-export const TABLAS_EQUIPO: ReadonlySet<string> = new Set(['empleados', 'dispositivos', 'miembros', 'avisos']);
 
 /**
  * ¿Viaja esta tabla AHORA, con la llave de cuentas como está? Es la

@@ -15,7 +15,7 @@ import { useEscanerCodigo } from '../../composables/useEscanerCodigo';
 import { useDialogoLocal } from '../../composables/useDialogoLocal';
 import { TOAST } from '../../constants';
 import { toastMsg } from '../../utils/toast';
-import { plural } from '../../utils/texto';
+import { plural, plegarAcentos } from '../../utils/texto';
 
 export function useCarritoVentas() {
   const router = useRouter();
@@ -58,16 +58,13 @@ export function useCarritoVentas() {
    * «Sin coincidencias».
    */
   const coincidenciasSinStock = computed(() => {
-    const q = (busqVenta.value || '').toLowerCase().trim();
+    // Acentos plegados, igual que la lista de venta: «cafe» encuentra
+    // Café agotado (antes decía «Sin coincidencias» habiéndolo).
+    const q = plegarAcentos(busqVenta.value || '').trim();
     return productosStore.prodsActivos.filter((p) => {
       if ((stock(p.id) || 0) > 0) return false;
       if (!q) return true;
-      return (
-        (p.nombre || '').toLowerCase().includes(q) ||
-        String(p.codigo ?? '')
-          .toLowerCase()
-          .includes(q)
-      );
+      return plegarAcentos(p.nombre || '').includes(q) || plegarAcentos(String(p.codigo ?? '')).includes(q);
     });
   });
 

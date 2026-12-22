@@ -204,7 +204,7 @@ Un solo **Historial** cronológico agrupa socios, aportes, retiros, repartos y g
 
 ### Cerrar período
 
-1. En Caja, tarjeta **Cerrar período**, toca **Cerrar período y empezar nuevo**.
+1. En Caja, tarjeta **Cerrar período**, toca **Cerrar período y empezar nuevo**. Si tienes el PIN activo, la app lo pide antes de confirmar.
 2. La app calcula el resumen completo del período (ventas, compras, gastos, mermas, ganancia) y lo guarda como **cierre**.
 3. El período actual se reinicia: la fecha de inicio pasa a ser hoy y las cifras del dashboard empiezan desde cero.
 4. Los cierres quedan guardados y se pueden consultar en la tarjeta **Historial de cierres** (que muestra también la caja que había al cerrar) y eligiendo ese período en el Cuadre por período (en Resúmenes).
@@ -289,7 +289,7 @@ Ajustes es un menú corto de 6 filas: tocar una fila abre esa sección en su pro
 
 ### Datos y seguridad
 
-- **PIN operaciones sensibles:** actívalo y pon un PIN de **4 a 6 dígitos** para proteger las operaciones sensibles (ver [SEGURIDAD.md](SEGURIDAD.md)). Si ya hay un PIN, la app muestra «PIN configurado ✓»; escribir uno nuevo lo cambia y dejar el campo vacío lo conserva.
+- **PIN operaciones sensibles:** actívalo y pon un PIN de **4 a 6 dígitos** para proteger las operaciones sensibles (ver [SEGURIDAD.md](SEGURIDAD.md)). Si ya hay un PIN, la app muestra «PIN configurado ✓»; escribir uno nuevo lo cambia (pide el PIN actual antes) y dejar el campo vacío lo conserva. Desactivar el PIN también pide el PIN actual.
 - **Exportar respaldo:** un solo botón que pregunta cómo: **Cifrado (recomendado)** o **Sin cifrar** (ver [RESPALDOS.md](RESPALDOS.md)).
 - **Importar datos:** restaura un respaldo desde un archivo.
 - **Respaldo automático:** muestra la fecha del último respaldo y el botón **Ver respaldos** para ver y configurar el autosave.

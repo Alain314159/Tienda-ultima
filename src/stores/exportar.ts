@@ -4,6 +4,8 @@
  */
 import { db, VERSION_RESPALDO } from '../db';
 import { clean } from '../utils/persistencia';
+import { TABLAS_RESPALDABLES } from '../tablasDatos';
+import { CLAVES_CFG_NUNCA_EN_RESPALDO } from '../configCampos';
 
 /**
  * Construye el objeto de datos completo leyendo directamente de Dexie
@@ -41,61 +43,30 @@ import { clean } from '../utils/persistencia';
  * desde el estado restaurado.
  */
 export async function datosDeStores() {
-  const [
-    cfgRec,
-    productos,
-    lotes,
-    ventas,
-    compras,
-    ajustes,
-    arqueos,
-    movCaja,
-    cierres,
-    capital,
-    retiros,
-    socios,
-    distribuciones,
-    gastos,
-    pasivos,
-    auditorias,
-    turnos,
-    fiados,
-    clientes,
-    empleadosCrudos,
-    dispositivos,
-    miembros,
-    avisos,
-  ] = await Promise.all([
+  // Las tablas salen de la lista única (`src/tablasDatos.ts`,
+  // respaldables): añadir o retirar una tabla del respaldo es cambiar
+  // su marca allí, no tocar este archivo.
+  const [cfgRec, ...filasPorTabla] = await Promise.all([
     db.config.get('cfg'),
-    db.productos.toArray(),
-    db.lotes.toArray(),
-    db.ventas.toArray(),
-    db.compras.toArray(),
-    db.ajustes.toArray(),
-    db.arqueos.toArray(),
-    db.movCaja.toArray(),
-    db.cierres.toArray(),
-    db.capital.toArray(),
-    db.retiros.toArray(),
-    db.socios.toArray(),
-    db.distribuciones.toArray(),
-    db.gastos.toArray(),
-    db.pasivos.toArray(),
-    db.auditorias.toArray(),
-    db.turnos.toArray(),
-    db.fiados.toArray(),
-    db.clientes.toArray(),
-    db.empleados.toArray(),
-    db.dispositivos.toArray(),
-    db.miembros.toArray(),
-    db.avisos.toArray(),
+    ...TABLAS_RESPALDABLES.map((t) => db.table(t).toArray()),
   ]);
+  const datos: Record<string, unknown> = {};
+  TABLAS_RESPALDABLES.forEach((t, i) => {
+    datos[t] = filasPorTabla[i];
+  });
   // Equipo (auditoría #6): viaja SIN hashes de PIN/clave, igual que el
   // PIN de la cfg. Al restaurar quedan «sin PIN» y el jefe lo reasigna;
   // un archivo perdido no expone hashes para fuerza bruta offline.
-  const empleados = empleadosCrudos.map((e) => ({ ...e, pinHash: '', claveHash: null }));
+  if (Array.isArray(datos.empleados)) {
+    datos.empleados = (datos.empleados as Record<string, unknown>[]).map((e) => ({
+      ...e,
+      pinHash: '',
+      claveHash: null,
+    }));
+  }
 
-  // El PIN NUNCA viaja en un respaldo: ni el hash ni el flag. Un respaldo
+  // El PIN NUNCA viaja en un respaldo: ni el hash ni el flag (las claves
+  // marcadas `nuncaEnRespaldo` en `src/configCampos.ts`). Un respaldo
   // importado jamás cambia el PIN del teléfono que lo recibe (1.2), y un
   // archivo plano perdido no expone ni siquiera el hash para fuerza bruta
   // offline (1.11). El export cifrado tampoco lo necesita: al importar, el
@@ -103,8 +74,8 @@ export async function datosDeStores() {
   // La cfg en Dexie puede no existir aún (primera apertura antes de que
   // App.vue la persista): en ese caso el respaldo lleva cfg vacía, que
   // importarData trata como «sin cambios de config».
-  const cfgGuardada = (cfgRec?.value ?? {}) as Record<string, unknown>;
-  const { pin: _pin, pinActivo: _pinActivo, ...cfgSinPin } = cfgGuardada;
+  const cfgSinPin: Record<string, unknown> = { ...((cfgRec?.value ?? {}) as Record<string, unknown>) };
+  for (const clave of CLAVES_CFG_NUNCA_EN_RESPALDO) delete cfgSinPin[clave];
 
   return clean({
     // Versión del esquema Dexie que describe este respaldo (VERSION_RESPALDO,
@@ -114,28 +85,7 @@ export async function datosDeStores() {
     version: VERSION_RESPALDO,
     fecha: new Date().toISOString(),
     cfg: cfgSinPin,
-    productos,
-    lotes,
-    ventas,
-    compras,
-    ajustes,
-    arqueos,
-    movCaja,
-    cierres,
-    capital,
-    retiros,
-    socios,
-    distribuciones,
-    gastos,
+    ...datos,
     asientos: [],
-    pasivos,
-    auditorias,
-    turnos,
-    fiados,
-    clientes,
-    empleados,
-    dispositivos,
-    miembros,
-    avisos,
   });
 }

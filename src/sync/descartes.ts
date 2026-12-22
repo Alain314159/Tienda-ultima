@@ -17,6 +17,7 @@ import { toRaw } from 'vue';
 import type Dexie from 'dexie';
 import { db } from '../db';
 import type { Descarte } from './tipos';
+import { ETIQUETAS_TABLAS } from '../tablasDatos';
 
 /** JSON estable (claves ordenadas) para comparar dos versiones sin que el orden de claves dé falsos distintos. */
 function estable(v: unknown): string {
@@ -83,31 +84,11 @@ export async function restaurarDescarte(d: Descarte): Promise<{ conservado: bool
 }
 
 /**
- * Nombre legible por tabla para el listado de descartes (W-P1). Antes
- * vivía solo en SyncDescartes.vue y le faltaban `turnos` y `fiados`, que
- * caían al nombre crudo de la tabla. Ahora es compartido: lo usan el
- * panel WiFi y «Nube y cuenta».
+ * Nombre legible por tabla para el listado de descartes (W-P1). Sale de
+ * la lista única de tablas (`src/tablasDatos.ts`): antes vivía aquí a
+ * mano y le faltaban tablas, que caían al nombre crudo.
  */
-export const NOMBRES_TABLAS_DESCARTES: Record<string, string> = {
-  productos: 'Productos',
-  lotes: 'Lotes',
-  ventas: 'Ventas',
-  compras: 'Compras',
-  ajustes: 'Ajustes de stock',
-  arqueos: 'Arqueos',
-  movCaja: 'Movimientos de caja',
-  cierres: 'Cierres de caja',
-  capital: 'Aportes de capital',
-  retiros: 'Retiros',
-  socios: 'Socios',
-  distribuciones: 'Distribuciones',
-  gastos: 'Gastos',
-  pasivos: 'Deudas',
-  auditorias: 'Auditorías',
-  turnos: 'Turnos',
-  fiados: 'Fiados',
-  clientes: 'Clientes',
-};
+export const NOMBRES_TABLAS_DESCARTES: Record<string, string> = ETIQUETAS_TABLAS;
 
 /** Tamaño de página del listado de descartes (W-P1: antes `limit(30)` fijo). */
 export const PAGINA_DESCARTES = 20;

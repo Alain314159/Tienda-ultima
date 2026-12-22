@@ -16,32 +16,15 @@ import { useNubeStore, CLAVE_SYNC_PAUSADA } from '../useNubeStore';
 import type { Respaldo } from '../../types';
 import { validarEsquema, type TablaDatos } from './validarEsquema';
 import { sanearCfgImportada } from './sanearCfg';
+import { TABLAS_RESPALDABLES } from '../../tablasDatos';
 
-const TABLAS_IMPORT: TablaDatos[] = [
-  'productos',
-  'lotes',
-  'ventas',
-  'compras',
-  'ajustes',
-  'arqueos',
-  'movCaja',
-  'cierres',
-  'capital',
-  'retiros',
-  'socios',
-  'distribuciones',
-  'gastos',
-  'pasivos',
-  'auditorias',
-  'turnos',
-  'fiados',
-  'clientes',
-  // Equipo v15 (auditoría #6): se reemplaza, no se mezcla con el anterior.
-  'empleados',
-  'dispositivos',
-  'miembros',
-  'avisos',
-];
+/**
+ * Tablas que se reemplazan al importar (equipo incluido: se reemplaza,
+ * no se mezcla con el anterior). Deriva de la lista única
+ * (`src/tablasDatos.ts`): una tabla marcada no respaldable no se toca
+ * al importar, aunque un respaldo viejo la traiga.
+ */
+const TABLAS_IMPORT: readonly TablaDatos[] = TABLAS_RESPALDABLES;
 
 /**
  * Pausa la sync de fondo tras restaurar un respaldo (P1-B): lo restaurado
@@ -79,7 +62,7 @@ export async function importarData(d: Respaldo, importando: Ref<boolean>) {
   // de un archivo, del backup automático o de deshacer la importación.
   importando.value = true;
   try {
-    const tables: TablaDatos[] = TABLAS_IMPORT;
+    const tables: readonly TablaDatos[] = TABLAS_IMPORT;
     // Snapshot TODO-O-NADA (H-P2): antes se tomaba tabla a tabla con un
     // try/catch por tabla que solo avisaba («No pude tomar snapshot») y
     // seguía: si fallaba a mitad, el rollback hacía `clear()` +

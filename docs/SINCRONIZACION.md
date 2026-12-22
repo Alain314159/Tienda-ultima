@@ -112,6 +112,8 @@ Una fila con contenido inválido se SALTA (no se guarda) y deja rastro en el reg
 
 **Estado: la migración está APLICADA Y VERIFICADA (2026-12-08: 8/10 PASS, 0 FAIL, 2 SKIP de Realtime en vivo).** El servidor ya valida el contenido: una fila inválida se salta en el push y no se guarda (ver «Filas remotas inválidas» abajo). La limpieza posterior se verificó: 0 filas y 0 usuarios de prueba.
 
+**Espejo congelado (2026-12-22):** no se añaden reglas nuevas a este espejo SQL salvo que protejan de corrupción entre los teléfonos del dueño; la validación que manda es la del cliente y una divergencia nueva se acepta y se anota. Política completa en [migraciones/README.md](migraciones/README.md).
+
 **Verificación (sin tocar el proyecto real):** `tests/validacion-servidor.test.js` (análisis estático del SQL + simulación en JS de la regla + batería de equivalencia contra `validarFilaRemota`: mismo veredicto y mismo motivo en cada caso) y `tests/validacion-servidor-verificacion-local.sql` (ejecuta las migraciones 0001–0005 en un Postgres local vacío). La verificación real se hizo el 2026-12-08 con autorización explícita de Alain (`tests/validacion-servidor-verificacion-real.mjs`, con usuarios de prueba que se borraron después): empuja filas válidas e inválidas y re-ejecuta los 5 casos de aislamiento de la 0004 para probar que la 0005 no rompió la 0003 ni la 0004. Resultado: 8/10 PASS, 0 FAIL, 2 SKIP (Realtime en vivo).
 
 ### Migración 0006 (revisión final, APLICADA Y VERIFICADA 2026-12-09)

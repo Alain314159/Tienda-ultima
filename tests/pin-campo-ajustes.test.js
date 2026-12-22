@@ -170,14 +170,25 @@ describe('AjustesModal: campo PIN nunca expone ni corrompe el hash', () => {
     inp = inputPin(w);
     await inp.setValue('2222');
     await inp.trigger('change');
-    await esperarHash(cfgStore);
+    await flushPromises();
+    // Cambiar un PIN ya configurado pide el PIN actual (1111)
+    const ui = useUIStore();
+    expect(ui.prompt.activo).toBe(true);
+    ui.prompt.value = '1111';
+    ui.okPrompt();
+    // esperarHash no basta: el PIN anterior ya era hash. Esperar a que
+    // el guardado sea el del PIN nuevo (verificación + hash, PBKDF2).
+    const fin = Date.now() + 30000;
+    while (Date.now() < fin && !(await verificarPin('2222', cfgStore.cfg.pin))) {
+      await new Promise((r) => setTimeout(r, 50));
+    }
 
     expect(await verificarPin('2222', cfgStore.cfg.pin)).toBe(true);
     expect(await verificarPin('1111', cfgStore.cfg.pin)).toBe(false);
     w.unmount();
   }, 60000);
 
-  it('desactivar el toggle no pide ni corrompe el PIN', async () => {
+  it('desactivar el toggle pide el PIN actual y no corrompe el PIN', async () => {
     const cfgStore = useConfigStore();
     await cfgStore.cargarCfg();
     cfgStore.cfg.pinActivo = true;
@@ -194,6 +205,18 @@ describe('AjustesModal: campo PIN nunca expone ni corrompe el hash', () => {
       .find((c) => c.element.closest('.set-row')?.textContent?.includes('PIN'));
     await sw.setValue(false);
     await flushPromises();
+
+    // Desactivar pide el PIN actual: sin verificarlo sigue activo
+    const ui = useUIStore();
+    expect(ui.prompt.activo).toBe(true);
+    expect(cfgStore.cfg.pinActivo).toBe(true);
+    ui.prompt.value = '1234';
+    ui.okPrompt();
+    // La verificación es PBKDF2: esperar a que el PIN se desactive
+    const fin = Date.now() + 30000;
+    while (Date.now() < fin && cfgStore.cfg.pinActivo) {
+      await new Promise((r) => setTimeout(r, 50));
+    }
 
     expect(cfgStore.cfg.pinActivo).toBe(false);
     // el hash se conserva: reactivar debe revivir el mismo PIN
