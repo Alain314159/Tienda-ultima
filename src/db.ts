@@ -32,6 +32,8 @@ export interface RegistroConfig {
   value: unknown;
   fecha?: string;
   nombre?: string;
+  /** Hash estable del contenido (dedup del snapshot `backupAuto`). */
+  hash?: string;
 }
 
 /**

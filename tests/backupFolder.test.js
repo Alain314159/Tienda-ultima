@@ -74,7 +74,7 @@ describe('BackupFolder (web)', () => {
 
     const nombre = await BackupFolder.guardar(datos, null);
 
-    expect(nombre).toMatch(/^backup-\d{4}-\d{2}-\d{2}-\d{4}\.json\.gz$/);
+    expect(nombre).toMatch(/^backup-\d{4}-\d{2}-\d{2}-\d{6}\.json\.gz$/); // con segundos: no se pisan en el mismo minuto
     // Regresión hallazgo 3 (prueba dos pestañas 2026-12-09): antes el
     // guardado web era solo una descarga y la lista quedaba vacía.
     // Ahora no se descarga nada (el autosave dispara `guardar` cada 10

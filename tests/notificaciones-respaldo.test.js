@@ -1,7 +1,8 @@
 /**
  * Tests del recordatorio de backups (useNotificacionesStore, chequeo 5):
- * más de umbralBackupDias (def. 7) sin respaldo válido — backup local
- * automático, export manual o sync correcta con la nube — avisa una vez
+ * más de umbralBackupDias (def. 7) sin COPIA FUERA del teléfono — solo
+ * cuenta la sync correcta con la nube o el export compartido fuera; la
+ * copia local y el export a Documents no apagan el aviso — avisa una vez
  * al día y solo si hay datos que perder.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
@@ -60,34 +61,41 @@ describe('recordatorio de backups', () => {
     expect(titulos()).not.toContain('Respaldo pendiente');
   });
 
-  it('backup automático local reciente: no avisa', async () => {
+  it('backup automático local reciente NO apaga el aviso: vive en el mismo teléfono', async () => {
     await db.config.put({ key: 'backupAuto', value: { version: 10 }, fecha: new Date().toISOString() });
-    const s = useNotificacionesStore();
-    await s.chequearNotificaciones();
-    expect(titulos()).not.toContain('Respaldo pendiente');
-  });
-
-  it('backup automático de hace 10 días: avisa', async () => {
-    await db.config.put({ key: 'backupAuto', value: { version: 10 }, fecha: haceDias(10) });
     const s = useNotificacionesStore();
     await s.chequearNotificaciones();
     expect(titulos()).toContain('Respaldo pendiente');
   });
 
-  it('export manual reciente compensa un backup automático viejo', async () => {
-    await db.config.put({ key: 'backupAuto', value: { version: 10 }, fecha: haceDias(30) });
+  it('export a Documents reciente tampoco apaga el aviso (sigue en el teléfono)', async () => {
     useConfigStore().cfg.ultimoExport = new Date().toISOString();
+    const s = useNotificacionesStore();
+    await s.chequearNotificaciones();
+    expect(titulos()).toContain('Respaldo pendiente');
+  });
+
+  it('export compartido fuera reciente sí apaga el aviso', async () => {
+    await db.config.put({ key: 'ultimoExportCompartido', value: new Date().toISOString() });
     const s = useNotificacionesStore();
     await s.chequearNotificaciones();
     expect(titulos()).not.toContain('Respaldo pendiente');
   });
 
-  it('sync correcta con la nube reciente también vale como respaldo', async () => {
+  it('sync correcta con la nube reciente vale como copia fuera', async () => {
     await db.config.put({ key: 'backupAuto', value: { version: 10 }, fecha: haceDias(30) });
     await db.config.put({ key: 'ultimaSyncNube', value: new Date().toISOString() });
     const s = useNotificacionesStore();
     await s.chequearNotificaciones();
     expect(titulos()).not.toContain('Respaldo pendiente');
+  });
+
+  it('sync de hace 10 días: avisa aunque la copia local sea de hoy', async () => {
+    await db.config.put({ key: 'backupAuto', value: { version: 10 }, fecha: new Date().toISOString() });
+    await db.config.put({ key: 'ultimaSyncNube', value: haceDias(10) });
+    const s = useNotificacionesStore();
+    await s.chequearNotificaciones();
+    expect(titulos()).toContain('Respaldo pendiente');
   });
 
   it('sin datos en la app: no avisa aunque nunca haya respaldo', async () => {
@@ -105,9 +113,9 @@ describe('recordatorio de backups', () => {
   });
 
   it('respeta umbralBackupDias configurado', async () => {
-    // Umbral de 3 días: un backup de hace 4 días ya avisa
+    // Umbral de 3 días: una copia fuera de hace 4 días ya avisa
     useConfigStore().cfg.umbralBackupDias = 3;
-    await db.config.put({ key: 'backupAuto', value: { version: 10 }, fecha: haceDias(4) });
+    await db.config.put({ key: 'ultimaSyncNube', value: haceDias(4) });
     const s = useNotificacionesStore();
     await s.chequearNotificaciones();
     expect(titulos()).toContain('Respaldo pendiente');

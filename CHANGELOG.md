@@ -12,6 +12,10 @@ La versión más reciente va primero. Fechas en ISO 8601 (`AAAA-MM-DD`).
 
 ## [Unreleased]
 
+### Fixed
+
+- **Motor de respaldo (2026-12-22):** el autosave «cada 10 operaciones» estaba muerto en producción (se suscribía a un evento de un addon no instalado); ahora cuenta las escrituras reales desde los ganchos de seguimiento (pérdida máxima: menos de 10 escrituras de fila desde el último guardado). La guarda anti-vacío mira el nombre real de la tienda (`cfg.nombre`, no el legacy siempre vacío) y protege las dos copias locales; el dedup usa el hash estable (sin la fecha del snapshot) también al salir de la app y en el snapshot de cada 2 horas; la carpeta rota por niveles hoy/ayer/semana/mes con tope de 30 en vez de las 30 últimas seguidas. El recordatorio de 7 días solo lo apaga la **copia fuera del teléfono** (sincronización reciente o export compartido fuera), ya no la copia local automática; el estado de copia fuera y el conteo de cuarentena/descartes sin revisar quedan expuestos para la UI (`useBackupStore.estadoCopiaFuera`, `useNubeStore.pendientesRevision`). Tests: `tests/respaldo-motor-autosave.test.js` y `tests/respaldo-motor-estado.test.js`.
+
 ### Added
 
 - **Compras sin fricción (2026-12-22):** si la búsqueda de Compras no encuentra el producto, el vacío ofrece **Crear «nombre buscado»**: abre el formulario de producto existente con el nombre precargado (nace sin stock ni coste, regla intacta) y al guardarlo el flujo continúa solo a la compra de ese producto, sin diálogo intermedio. Además, el formulario de compra muestra el **precio de venta** actual y permite modificarlo ahí mismo (**Modificar precio de venta** → **Guardar precio**) por la misma vía que Inventario (`guardarProducto`: validación y sync), sin perder la cantidad ni el costo tecleados. Tests: `tests/compras-crear-y-precio.test.js` y E2E `tests/compras-crear-y-precio.spec.ts`.

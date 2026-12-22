@@ -7,7 +7,98 @@ import { db } from '../db';
 import { P } from '../utils/persistencia';
 
 const CARPETA = 'backups';
+/** Tope duro de copias en la carpeta; la retención por niveles decide cuáles. */
 const MAX_BACKUPS = 30;
+
+/**
+ * Fecha de una copia: en web la trae la entrada (`fecha` ISO); en nativo
+ * se lee del nombre (`backup-AAAA-MM-DD-HHMM[SS].json.gz`, los viejos sin
+ * segundos también valen). Nombre sin fecha reconocible → null.
+ */
+export function fechaDeBackup(a: ArchivoBackup): Date | null {
+  if (a.fecha) {
+    const f = new Date(a.fecha);
+    if (!Number.isNaN(f.getTime())) return f;
+  }
+  const m = /^backup-(\d{4})-(\d{2})-(\d{2})-(\d{2})(\d{2})(\d{2})?\.json\.gz$/.exec(a.name);
+  if (!m) return null;
+  const f = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] ?? 0));
+  return Number.isNaN(f.getTime()) ? null : f;
+}
+
+function inicioDiaLocal(f: Date): number {
+  return new Date(f.getFullYear(), f.getMonth(), f.getDate()).getTime();
+}
+
+/**
+ * Retención por niveles (hoy / ayer / semana / mes), en vez de «las 30
+ * últimas seguidas» — que podían ser todas de hoy y dejar sin copia
+ * anterior a una corrupción descubierta a la semana.
+ *
+ * Anclada a la copia más reciente (no al reloj: si la app estuvo meses
+ * sin abrir, rotar no borra el historial de golpe; el ancla avanza con
+ * cada copia nueva):
+ *  - Hoy: hasta 5 (deshacer un error de hoy sin perder la mañana).
+ *  - Ayer: hasta 2.
+ *  - Últimos 7 días: la última de cada día.
+ *  - Últimas 4 semanas: la última de cada semana.
+ *  - Últimos 12 meses: la última de cada mes.
+ *  - Más viejo: se borra. Sin fecha reconocible: se conserva (no se
+ *    borra lo que no se sabe datar), salvo presión del tope.
+ * Y siempre el tope duro `max` (30): si los niveles conservan más, se
+ * quedan las más recientes (las sin fecha salen primero).
+ */
+export function seleccionarRetencion(
+  archivos: ArchivoBackup[],
+  max: number = MAX_BACKUPS
+): { conservar: string[]; borrar: string[] } {
+  const conFecha = archivos.map((a) => ({ name: a.name, fecha: fechaDeBackup(a) }));
+  const ordenados = [...conFecha].sort((x, y) => {
+    const fx = x.fecha?.getTime() ?? -Infinity;
+    const fy = y.fecha?.getTime() ?? -Infinity;
+    if (fy !== fx) return fy - fx;
+    return y.name.localeCompare(x.name);
+  });
+  const ancla = ordenados.find((a) => a.fecha)?.fecha ?? new Date();
+  const anclaDia = inicioDiaLocal(ancla);
+  const conservar = new Set<string>();
+  const cupos = new Map<string, number>();
+  const tomar = (clave: string, cupo: number): boolean => {
+    const usados = cupos.get(clave) ?? 0;
+    if (usados >= cupo) return false;
+    cupos.set(clave, usados + 1);
+    return true;
+  };
+  for (const a of ordenados) {
+    if (!a.fecha) {
+      conservar.add(a.name);
+      continue;
+    }
+    const dias = Math.max(0, Math.round((anclaDia - inicioDiaLocal(a.fecha)) / 86400000));
+    let queda = false;
+    if (dias === 0) queda = tomar('hoy', 5);
+    else if (dias === 1) queda = tomar('ayer', 2);
+    else if (dias < 7) queda = tomar('dia-' + dias, 1);
+    else if (dias < 35) queda = tomar('semana-' + Math.floor(dias / 7), 1);
+    else {
+      const meses = (ancla.getFullYear() - a.fecha.getFullYear()) * 12 + (ancla.getMonth() - a.fecha.getMonth());
+      if (meses <= 12) queda = tomar('mes-' + a.fecha.getFullYear() + '-' + a.fecha.getMonth(), 1);
+    }
+    if (queda) conservar.add(a.name);
+  }
+  // Tope duro: las más recientes primero (ordenados ya va así; las sin
+  // fecha quedan al final y salen antes que cualquier copia datada).
+  const listaConservar: string[] = [];
+  for (const a of ordenados) {
+    if (!conservar.has(a.name)) continue;
+    if (listaConservar.length < max) listaConservar.push(a.name);
+  }
+  const setConservar = new Set(listaConservar);
+  return {
+    conservar: listaConservar,
+    borrar: archivos.map((a) => a.name).filter((n) => !setConservar.has(n)),
+  };
+}
 
 /**
  * En web no hay carpeta persistente (antes `guardar` solo descargaba el
@@ -105,8 +196,13 @@ export const BackupFolder = {
   // contraseña de Ajustes, o «Descargar» la entrada desde el panel.
   async guardar(datos: unknown, nombrePersonalizado: string | null = null) {
     const fecha = new Date();
-    const iso = fecha.toISOString().slice(0, 10);
-    const hora = String(fecha.getHours()).padStart(2, '0') + String(fecha.getMinutes()).padStart(2, '0');
+    // Fecha y hora LOCALES con segundos: antes la fecha era UTC y la hora
+    // local con resolución de minuto, así que dos guardados en el mismo
+    // minuto se pisaban (con el contador cada 10 escrituras eso pasa de
+    // verdad) y cerca de medianoche el nombre decía otro día.
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const iso = `${fecha.getFullYear()}-${pad(fecha.getMonth() + 1)}-${pad(fecha.getDate())}`;
+    const hora = pad(fecha.getHours()) + pad(fecha.getMinutes()) + pad(fecha.getSeconds());
     const nombre = nombrePersonalizado || `backup-${iso}-${hora}.json.gz`;
 
     const json = JSON.stringify(datos);
@@ -126,8 +222,16 @@ export const BackupFolder = {
       // botón «Descargar» de cada entrada y el export de Ajustes.
       const lista = await leerListaWeb();
       const entrada: EntradaBackupWeb = { nombre, fecha: new Date().toISOString(), sobre };
-      const actualizada = [entrada, ...lista.filter((e) => e.nombre !== nombre)].slice(0, MAX_BACKUPS);
-      await guardarListaWeb(actualizada);
+      const candidatas = [entrada, ...lista.filter((e) => e.nombre !== nombre)];
+      // Retención por niveles también al guardar (no solo en `rotar`):
+      // cortar a «las 30 últimas» aquí expulsaría la copia del mes antes
+      // de que `rotar` pudiera conservarla.
+      const { conservar } = seleccionarRetencion(
+        candidatas.map((e) => ({ name: e.nombre, fecha: e.fecha })),
+        MAX_BACKUPS
+      );
+      const setConservar = new Set(conservar);
+      await guardarListaWeb(candidatas.filter((e) => setConservar.has(e.nombre)));
       return nombre;
     }
 
@@ -340,9 +444,16 @@ export const BackupFolder = {
     return borrados;
   },
 
+  /**
+   * Aplica la retención por niveles (hoy/ayer/semana/mes, ver
+   * `seleccionarRetencion`) con tope duro `max`. Devuelve cuántas copias
+   * borró. Antes conservaba las `max` últimas seguidas: 30 copias podían
+   * ser todas de hoy.
+   */
   async rotar(max = MAX_BACKUPS) {
     const archivos = await this.listar();
-    const sobrantes = archivos.slice(max);
+    const { borrar } = seleccionarRetencion(archivos, max);
+    const sobrantes = borrar.map((name) => ({ name }));
     for (const a of sobrantes) {
       await this.eliminar(a.name);
     }

@@ -2,26 +2,32 @@
 
 > **Lector:** quien usa la app ·
 > **Tipo:** guía · **Versión de la app:** la vigente en `package.json` ·
-> **Última revisión:** 2026-12-04 · **Estado:** vigente
+> **Última revisión:** 2026-12-22 · **Estado:** vigente
 
-Un respaldo es una copia de todos los datos de la tienda que puedes guardar fuera de la app y restaurar después. Hay tres mecanismos, de más automático a más manual:
+Un respaldo es una copia de todos los datos de la tienda que puedes guardar fuera de la app y restaurar después. Hay dos conceptos que no hay que mezclar:
+
+- **Copia en este teléfono:** automática (autosave a carpeta y snapshot local). Protege contra un error de datos o una base corrupta, pero **no** si pierdes, te roban o se rompe el teléfono: vive en el mismo sitio que los datos.
+- **Copia fuera del teléfono:** la sincronización reciente con la nube o un export compartido fuera (WhatsApp, correo o Drive a ti mismo). Es la única que salva si el teléfono desaparece. La nube es un espejo, no un historial: si borras algo aquí, se borra allí en la siguiente sincronización; el respaldo con fecha es el export.
 
 | Mecanismo             | Cuándo se hace                                              | Dónde queda                                                                                                |
 | --------------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| **Autosave**          | Solo, cada 10 operaciones, al salir de la app y al arrancar | Carpeta local de respaldos del teléfono, **cifrada**                                                       |
-| **Exportar respaldo** | Cuando tú lo pides, en Ajustes → Datos y seguridad          | Archivo `.json` que tú guardas donde quieras; al tocarlo eliges **Cifrado (recomendado)** o **Sin cifrar** |
+| **Autosave**          | Solo, cada 10 escrituras, al salir de la app y al arrancar   | Carpeta local de respaldos del teléfono, **cifrada** (copia en este teléfono)                               |
+| **Snapshot local**    | Solo, cada 2 horas y al arrancar, si hubo cambios           | Dentro de la propia base de datos de la app, **cifrado** (copia en este teléfono)                           |
+| **Sincronización**    | Sola cada 45 s con sesión e internet                        | Nube (copia fuera, espejo sin historial)                                                                   |
+| **Exportar respaldo** | Cuando tú lo pides, en Ajustes → Datos y seguridad          | Archivo `.json`; solo es copia fuera si lo compartes fuera del teléfono                                     |
 
-Además, la app avisa si pasan más de 7 días (configurable en Ajustes) sin respaldo, exportación o sincronización, siempre que haya datos que perder.
+La app avisa si pasan más de 7 días (configurable en Ajustes) sin **copia fuera** —sincronización reciente o export compartido—, siempre que haya datos que perder. La copia local automática no apaga ese aviso: se hace sola en el mismo teléfono y no protege contra perderlo.
 
 ## Autosave (respaldo automático)
 
 El autosave guarda una copia local sin que tengas que hacer nada:
 
-- Se dispara **cada 10 operaciones** (ventas, compras, gastos…), **al salir de la app** o pasar a segundo plano, y **al arrancar** si hubo cambios desde el último respaldo.
-- **El guardado al salir es best-effort, no garantizado:** el navegador no espera trabajo asíncrono al cerrar la página y el sistema puede suspender la app en fondo antes de que termine la escritura. Al salir, la app deja una marca síncrona de «respaldo pendiente» y lo completa al arrancar (`verificarAlArrancar`). La pérdida máxima es las últimas <10 operaciones si el apagón llega justo al salir; el disparo de cada 10 operaciones es el que protege de verdad.
-- Solo guarda si los datos **cambiaron** desde el último autosave (compara un hash del contenido), para no gastar batería ni almacenamiento.
-- Guarda las copias en una carpeta local y **rota hasta 30**: cuando hay más de 30, borra las más antiguas.
-- En Android, el autosave usa la carpeta `Documents/backups/` (visible desde el explorador de archivos); en web, descarga el archivo.
+- Se dispara **cada 10 escrituras** de datos (una venta escribe varias filas —venta, lotes, movimiento de caja—, así que normalmente dispara antes de 10 operaciones de negocio), **al salir de la app** o pasar a segundo plano, y **al arrancar** si hubo cambios desde el último respaldo.
+- **Pérdida máxima real:** si el teléfono muere sin aviso (apagón, rotura) con la app en primer plano, se pierde lo escrito desde el último guardado completado: menos de 10 escrituras de fila, más las que entren mientras un guardado está en curso (quedan contadas para el siguiente disparo). **El guardado al salir es best-effort, no garantizado:** el navegador no espera trabajo asíncrono al cerrar la página y el sistema puede suspender la app en fondo antes de que termine la escritura. Al salir, la app deja una marca síncrona de «respaldo pendiente» y lo completa al arrancar (`verificarAlArrancar`); el disparo cada 10 escrituras es el que protege de verdad durante el día.
+- Solo guarda si los datos **cambiaron** desde el último autosave (compara un hash estable del contenido, sin contar la fecha del snapshot), para no gastar batería ni almacenamiento ni llenar la carpeta de copias idénticas. Lo mismo hace el snapshot local de cada 2 horas.
+- Si un snapshot saliera **vacío con la tienda ya configurada** (síntoma de pérdida de datos), ninguna de las dos copias locales lo guarda encima de la anterior: la última copia buena se conserva.
+- Guarda las copias en una carpeta local con **retención por niveles** y tope de 30: hasta 5 de hoy, 2 de ayer, la última de cada día de la última semana, la última de cada semana del último mes y la última de cada mes del último año. Así 30 copias de hoy no expulsan la de la semana pasada ni la del mes pasado.
+- En Android, el autosave usa la carpeta `Documents/backups/` (visible desde el explorador de archivos); en web, la lista vive en el almacenamiento del navegador y cada copia se puede descargar desde el panel.
 - **Las copias van cifradas (AES-256-GCM):** quien copie la carpeta no puede leerlas. La clave sale de tu PIN cuando lo has introducido en esta sesión, y si no, de una clave guardada solo en este teléfono (ver [SEGURIDAD.md](SEGURIDAD.md), «Respaldo automático cifrado»). Los respaldos viejos sin cifrar se siguen pudiendo restaurar.
 - Un autosave cifrado con el PIN solo se abre con ese PIN: si cambiaste el PIN, el autosave viejo pide el PIN anterior. Un autosave cifrado con la clave del teléfono solo se abre en ese teléfono: para cambiar de teléfono, usa el export (plano o cifrado con contraseña), no el autosave.
 
@@ -36,7 +42,7 @@ En **Ajustes → Datos y seguridad**, toca **Exportar respaldo** y elige cómo:
 - **Cifrado (recomendado):** genera un archivo `.json` cifrado con **AES-256-GCM**; la clave se deriva de la contraseña que elijas con **PBKDF2 de 600.000 iteraciones**. Es la opción recomendada si el archivo va a salir del teléfono (correo, nube, memoria USB). Sin la contraseña no se puede abrir: **si la olvidas, el respaldo no se puede recuperar**.
 - **Sin cifrar:** genera un archivo `.json` en texto plano con todos los datos. Guárdalo en un lugar seguro (otra carpeta del teléfono, una nube personal, un correo a ti mismo). Cualquiera que tenga ese archivo puede leer tus datos: no lo compartas.
 
-En Android, la exportación usa el diálogo de compartir/guardar del sistema; en web, descarga el archivo.
+En Android, la exportación guarda el archivo en `Documents/`; en web, lo descarga. Guardado ahí sigue siendo copia en este teléfono: para que sea copia fuera, compártelo fuera (WhatsApp, correo o Drive a ti mismo) o sincroniza con la nube.
 
 ## Qué incluye un respaldo
 

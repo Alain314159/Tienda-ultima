@@ -39,11 +39,11 @@ beforeEach(async () => {
   });
   const config = useConfigStore();
   config.cfg.notifActivo = true;
-  // Un producto con stock para que no salte el aviso de stock bajo, y un
-  // respaldo reciente para que no salte el de respaldo.
+  // Un producto con stock para que no salte el aviso de stock bajo. El
+  // aviso de respaldo solo lo apaga la copia fuera (sync/export
+  // compartido): cada test pone su ultimaSyncNube.
   useProductosStore().productos = [{ id: 'p1', nombre: 'Café', precio: 10, stockMinimo: 0 }];
   await db.lotes.put({ id: 'l1', productoId: 'p1', cantidadInicial: 100, cantidadVendida: 0, costo: 5 });
-  await db.config.put({ key: 'backupAuto', value: { version: 10 }, fecha: new Date().toISOString() });
 });
 
 afterEach(() => {

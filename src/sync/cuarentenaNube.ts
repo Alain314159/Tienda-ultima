@@ -96,10 +96,18 @@ export interface EntradaCuarentena {
   desde: number;
 }
 
-type Cuarentena = Record<string, EntradaCuarentena>;
+export type Cuarentena = Record<string, EntradaCuarentena>;
 const claveCuarentena = (tabla: string, id: string): string => tabla + '\u0000' + id;
 
-async function leerCuarentena(meta: { get(clave: string): Promise<RegistroSync | undefined> }): Promise<Cuarentena> {
+/**
+ * Lee la cuarentena persistida en `syncMeta` (saneada: entradas con forma
+ * inválida se descartan). Exportada para el estado de pendientes de
+ * revisión (`sync/estadoRevision.ts`): el badge persistente cuenta las
+ * mismas entradas que el motor reintenta, sin duplicar el parseo.
+ */
+export async function leerCuarentena(meta: {
+  get(clave: string): Promise<RegistroSync | undefined>;
+}): Promise<Cuarentena> {
   const v = (await meta.get(CLAVE_CUARENTENA))?.value;
   if (!v || typeof v !== 'object' || Array.isArray(v)) return {};
   const salida: Cuarentena = {};

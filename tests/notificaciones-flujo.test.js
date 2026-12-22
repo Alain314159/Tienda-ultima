@@ -46,9 +46,9 @@ beforeEach(async () => {
   // Un producto con stock y sin mínimo para que no salte el aviso de stock
   useProductosStore().productos = [{ id: 'p1', nombre: 'Café', precio: 10, stockMinimo: 0 }];
   await db.lotes.put({ id: 'l1', productoId: 'p1', cantidadInicial: 100, cantidadVendida: 0, costo: 5 });
-  // Respaldo reciente para que no salte el aviso de respaldo salvo que el
-  // test lo quiera: cada test lo quita o lo envejece a propósito.
-  await db.config.put({ key: 'backupAuto', value: { version: 11 }, fecha: new Date().toISOString() });
+  // Copia fuera reciente (sync) para que no salte el aviso de respaldo
+  // salvo que el test lo quiera: cada test la quita o la envejece.
+  await db.config.put({ key: 'ultimaSyncNube', value: new Date().toISOString() });
 });
 
 afterEach(() => {
@@ -108,12 +108,12 @@ describe('aviso de arqueo pendiente', () => {
 });
 
 describe('aviso de respaldo pendiente: título y cuerpo', () => {
-  it('backup de hace 10 días: avisa con los días en el cuerpo', async () => {
-    await db.config.put({ key: 'backupAuto', value: { version: 11 }, fecha: haceDias(10) });
+  it('copia fuera de hace 10 días: avisa con los días en el cuerpo', async () => {
+    await db.config.put({ key: 'ultimaSyncNube', value: haceDias(10) });
     await useNotificacionesStore().chequearNotificaciones();
     expect(avisos()).toContainEqual([
       'Respaldo pendiente',
-      'Llevas 10 días sin respaldo: exporta o sincroniza con la nube',
+      'Llevas 10 días sin copia fuera del teléfono: sincroniza con la nube o exporta un respaldo y compártelo fuera',
     ]);
   });
 });

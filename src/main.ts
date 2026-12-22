@@ -11,7 +11,7 @@ import { StatusBar, Style } from '@capacitor/status-bar';
 import { SplashScreen } from '@capacitor/splash-screen';
 import { Autosave } from './services/autosave';
 import { Log } from './services/logger';
-import { db } from './db';
+import { seguimiento } from './db';
 import { datosDeStores } from './stores/exportar';
 import { useUIStore } from './stores/useUIStore';
 
@@ -110,17 +110,21 @@ if (esNativo()) {
 // ============================================================
 // AUTOSAVE
 // ============================================================
+// El contador «cada 10 operaciones» se alimenta de los ganchos de
+// escritura que ya existen (seguimiento de cambios): una notificación
+// por fila escrita en una tabla sincronizable. Antes esto se suscribía
+// a `db.on('changes')`, evento del addon dexie-observable que NO está
+// instalado: la suscripción lanzaba, el catch lo tragaba y el contador
+// nunca se movía en producción (solo guardaba al arrancar y al salir).
+// La suscripción es inmediata (no espera al init diferido): las
+// escrituras de los primeros 1,5 s también cuentan, y si el contador
+// llega a 10 antes del init, el guardado se completa en cuanto init
+// deja `getData` listo y llega la siguiente escritura.
+seguimiento.suscribirEscrituras(() => Autosave.notificarOperacion());
 setTimeout(async () => {
   try {
     await Autosave.init({ getData: datosDeStores });
     await Autosave.verificarAlArrancar();
-    (db as unknown as { on: (ev: string, cb: (changes: { type: number }[]) => void) => void }).on(
-      'changes',
-      (changes) => {
-        const hayEscritura = changes.some((ch) => ch.type === 1 || ch.type === 2 || ch.type === 3);
-        if (hayEscritura) Autosave.notificarOperacion();
-      }
-    );
   } catch (e) {
     console.warn('[Autosave] init fallo:', e);
   }

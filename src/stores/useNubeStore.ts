@@ -38,6 +38,13 @@ import type { ClienteNube, SesionNube } from '../sync/nube';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { recargarTodoStores } from './recarga';
 import { crearSyncFondo } from './nube/syncFondo';
+import {
+  leerEstadoPendientesRevision,
+  SIN_PENDIENTES_REVISION,
+  type EstadoPendientesRevision,
+} from '../sync/estadoRevision';
+
+export type { EstadoPendientesRevision } from '../sync/estadoRevision';
 export {
   INTERVALO_FONDO_MS,
   ESPERA_PRIMERA_VUELTA_MS,
@@ -103,6 +110,15 @@ export const useNubeStore = defineStore('nube', () => {
    * y el contador se quedaría viejo justo cuando más importa.
    */
   const ventasEnCola = ref(0);
+  /**
+   * Pendientes de revisión de sync (cuarentena + descartes sin revisar):
+   * el conteo para el badge persistente. Antes solo se veía abriendo el
+   * panel; ahora el estado vive aquí y la UI lo pinta donde toque
+   * (badge solo si `totalParaBadge > 0`). Se refresca al arrancar
+   * (`cargarUltimaSync`), tras cada vuelta de sync y bajo demanda con
+   * `actualizarPendientesRevision()` (p. ej. tras restaurar un descarte).
+   */
+  const pendientesRevision = ref<EstadoPendientesRevision>({ ...SIN_PENDIENTES_REVISION });
   const ultimoError = ref<string | null>(null);
   const ultimoResumen = ref('');
   /**
@@ -235,6 +251,7 @@ export const useNubeStore = defineStore('nube', () => {
       Log.warn('nube: no se pudo leer la última sync guardada', e);
     }
     await actualizarVentasEnCola();
+    await actualizarPendientesRevision();
   }
 
   /** Recuenta las ventas en cola (best-effort: si falla, se queda el valor viejo). */
@@ -243,6 +260,15 @@ export const useNubeStore = defineStore('nube', () => {
       ventasEnCola.value = await contarVentasEnCola({ db, seg: seguimiento });
     } catch (e) {
       Log.warn('nube: no se pudo contar las ventas en cola', e);
+    }
+  }
+
+  /** Relee cuarentena + descartes sin revisar (best-effort, como ventasEnCola). */
+  async function actualizarPendientesRevision(): Promise<void> {
+    try {
+      pendientesRevision.value = await leerEstadoPendientesRevision();
+    } catch (e) {
+      Log.warn('nube: no se pudieron contar los pendientes de revisión', e);
     }
   }
 
@@ -504,6 +530,7 @@ export const useNubeStore = defineStore('nube', () => {
       await comprobarEstadoEmpleadoTrasSync();
       await reintentarCortesMembresia();
       await actualizarVentasEnCola();
+      await actualizarPendientesRevision();
       // W-P3: con la vuelta ya hecha y conexión confirmada, medir el reloj.
       void medirRelojSiToca();
       ultimoResumen.value = `${r.enviado} enviados · ${r.aplicados} recibidos${r.rechazados ? ` · ${r.rechazados} rechazados por el servidor (en cuarentena: ${r.enCuarentena})` : ''}${r.descartes ? ` · ${r.descartes} guardados en versiones que perdieron` : ''}${r.avisos.length ? ` · ${r.avisos.length} ${r.avisos.length === 1 ? 'aviso' : 'avisos'} de sincronización` : ''}`;
@@ -519,6 +546,7 @@ export const useNubeStore = defineStore('nube', () => {
       marcarError(msg);
       Log.error('nube: vuelta de sync fallida', e);
       await actualizarVentasEnCola();
+      await actualizarPendientesRevision();
       // 3.2: si la vuelta de fondo falla, el aviso no puede quedarse solo
       // dentro del panel (que está cerrado): toast visible con reintento.
       // P1-B: UNA sola vez hasta que vuelva a haber éxito. Antes avisaba
@@ -596,6 +624,8 @@ export const useNubeStore = defineStore('nube', () => {
     ultimaSync,
     ventasEnCola,
     actualizarVentasEnCola,
+    pendientesRevision,
+    actualizarPendientesRevision,
     ultimoError,
     ultimoResumen,
     syncPausada,
