@@ -33,6 +33,15 @@
     util/spm.js), API estable en tar 8, así que el override no
     rompe `cap sync`. Se retira cuando @capacitor/cli declare
     tar ^8 o se migre a Capacitor 9 (D-E2).
+  - Override `plist: ^5.0.1` (2026-12-22): @capacitor/cli 8.x y
+    simple-plist fijan `plist ^3.x` y `plist <5.0.1` salió **high**
+    en `npm audit` (recursión sin control en el parser binario,
+    GHSA-rwwr-mcmf-whxp), tumbando el gate
+    `npm audit --audit-level=high` de CI. `parse`/`build` mantienen
+    la API en plist 5 y Node 24 carga el ESM con `require`
+    (verificado: simple-plist lee/escribe y `cap --version` OK).
+    Se retira cuando @capacitor/cli declare plist ^5 o se migre a
+    Capacitor 9 (D-E2).
 
 ## Vigilancia de vulnerabilidades (D-M3 / D-E3)
 
