@@ -35,6 +35,7 @@ import {
   programarRecordatorios,
   cancelarRecordatorios,
 } from '../services/notificacionesProgramadas';
+import { leerEstadoCopiaFuera, type EstadoCopiaFuera } from '../services/copiaFuera';
 
 export const useNotificacionesStore = defineStore('notificaciones', () => {
   const configStore = useConfigStore();
@@ -244,33 +245,31 @@ export const useNotificacionesStore = defineStore('notificaciones', () => {
     }
 
     // 5. Respaldo pendiente: más días que umbralBackupDias (def. 7) sin
-    // respaldo válido. Vale el backup local automático (db.config
-    // 'backupAuto', con su fecha), un export manual (cfg.ultimoExport)
-    // o una sincronización correcta con la nube ('ultimaSyncNube').
+    // COPIA FUERA del teléfono. Solo apaga el recordatorio una copia
+    // fuera de verdad: sincronización reciente con la nube o export
+    // compartido fuera (ver services/copiaFuera). Antes valía también
+    // el snapshot local `backupAuto` (corre cada 2 h en el mismo
+    // teléfono) y el export a Documents: con usar la app el aviso no
+    // saltaba nunca y perder el teléfono quedaba sin empujón.
     // Como el resto de avisos del store: como mucho una vez al día
     // (marca en cfg.ultimaNotifRespaldo) y solo si hay datos que perder.
     const umbralRespaldo = n(configStore.cfg.umbralBackupDias || 7);
-    let ultimaFechaRespaldo: number | null = null;
+    let copiaFuera: EstadoCopiaFuera | null = null;
     try {
-      const recBackup = await db.config.get('backupAuto');
-      const recSync = await db.config.get('ultimaSyncNube');
-      const fechas = [
-        recBackup?.fecha,
-        typeof recSync?.value === 'string' ? recSync.value : null,
-        configStore.cfg.ultimoExport,
-      ]
-        .map((f) => (f ? new Date(f as string).getTime() : NaN))
-        .filter((t) => !isNaN(t));
-      if (fechas.length) ultimaFechaRespaldo = Math.max(...fechas);
+      copiaFuera = await leerEstadoCopiaFuera({ ahora: ahora.getTime(), umbralDias: umbralRespaldo });
     } catch (e) {
-      console.warn('chequearNotificaciones: no se pudo leer la fecha del último respaldo', e);
+      console.warn('chequearNotificaciones: no se pudo leer el estado de copia fuera', e);
     }
-    const diasSinRespaldo =
-      ultimaFechaRespaldo === null ? Infinity : Math.floor((ahora.getTime() - ultimaFechaRespaldo) / 86400000);
     const hayDatos = productosStore.productos.length > 0;
-    if (hayDatos && diasSinRespaldo > umbralRespaldo && configStore.cfg.ultimaNotifRespaldo !== hoy) {
-      const textoDias = ultimaFechaRespaldo === null ? 'nunca' : diasSinRespaldo + ' días';
-      enviarNotif('Respaldo pendiente', 'Llevas ' + textoDias + ' sin respaldo: exporta o sincroniza con la nube');
+    if (hayDatos && copiaFuera?.recordatorioVencido && configStore.cfg.ultimaNotifRespaldo !== hoy) {
+      const textoDias =
+        copiaFuera.diasSinCopiaFuera === null ? 'nunca has tenido' : copiaFuera.diasSinCopiaFuera + ' días sin';
+      enviarNotif(
+        'Respaldo pendiente',
+        'Llevas ' +
+          textoDias +
+          ' copia fuera del teléfono: sincroniza con la nube o exporta un respaldo y compártelo fuera'
+      );
       configStore.cfg.ultimaNotifRespaldo = hoy;
       cambio = true;
     }

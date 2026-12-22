@@ -56,9 +56,18 @@ beforeEach(async () => {
 
 describe('Autosave atómico y con aviso', () => {
   it('un guardado pedido mientras otro está en curso NO se descarta: se reintenta', async () => {
-    // El primer guardado tarda 60 ms; el segundo llega mientras tanto.
+    // El primer guardado tarda 60 ms; el segundo llega mientras tanto y
+    // los datos cambian durante el guardado: el reintento pendiente debe
+    // guardar la versión nueva (si no hubiera cambios, el dedup lo
+    // saltaría y no duplicaría la copia).
     mocks.backup.guardar.mockImplementationOnce(
-      () => new Promise((res) => setTimeout(() => res('backup-lento.json.gz'), 60))
+      () =>
+        new Promise((res) =>
+          setTimeout(() => {
+            datos = { version: 2 };
+            res('backup-lento.json.gz');
+          }, 60)
+        )
     );
     const antes = mocks.backup.guardar.mock.calls.length;
     const p1 = Autosave._forzarGuardado('primero');
@@ -69,6 +78,7 @@ describe('Autosave atómico y con aviso', () => {
   });
 
   it('si el guardado falla por falta de espacio avisa claro (no solo console)', async () => {
+    datos = { version: 3 }; // cambios nuevos: sin ellos el dedup ni lo intenta
     const e = new Error('QuotaExceededError');
     e.name = 'QuotaExceededError';
     mocks.fallarProximaCon(e);
@@ -82,6 +92,7 @@ describe('Autosave atómico y con aviso', () => {
   });
 
   it('si el guardado falla por otro motivo queda en el log y avisa', async () => {
+    datos = { version: 4 };
     const spyLog = vi.spyOn(Log, 'error').mockImplementation(() => {});
     mocks.fallarProximaCon(new Error('disco roto'));
     // El aviso de fallo está limitado a 1/hora y el test anterior ya avisó:

@@ -32,7 +32,8 @@ function respaldoVacio(nombreTienda) {
   return {
     version: 16,
     fecha: new Date().toISOString(),
-    cfg: nombreTienda ? { nombreTienda } : {},
+    // El nombre REAL es cfg.nombre; el legacy nombreTienda va vacío como en producción.
+    cfg: nombreTienda ? { nombre: nombreTienda, nombreTienda: '' } : {},
     productos: [],
     lotes: [],
     ventas: [],
@@ -92,6 +93,22 @@ describe('backupAuto no pisa un buen respaldo con un snapshot vacío', () => {
     const rec = await db.config.get('backupAuto');
     expect(rec).toBeDefined();
     expect(rec.value).toContain('sobre:');
+  });
+
+  it('sin cambios entre ticks no reescribe el snapshot (dedup por hash estable)', async () => {
+    const conDatos = respaldoVacio('Mi Tienda');
+    conDatos.productos = [{ id: 'p1', nombre: 'Aceite' }];
+    vi.mocked(datosDeStores).mockResolvedValue(conDatos);
+    await backupAuto();
+    const primero = await db.config.get('backupAuto');
+    expect(primero.hash).toBeTruthy();
+    // Envejecer la fecha a mano: si el segundo tick reescribiera, la
+    // fecha volvería a hoy aunque el contenido sea el mismo (la `fecha`
+    // del snapshot cambia en cada llamada y no debe contar como cambio).
+    await db.config.put({ ...primero, fecha: '2026-01-01T00:00:00.000Z' });
+    vi.mocked(datosDeStores).mockResolvedValue({ ...conDatos, fecha: new Date().toISOString() });
+    await backupAuto();
+    expect((await db.config.get('backupAuto')).fecha).toBe('2026-01-01T00:00:00.000Z');
   });
 
   it('tienda SIN configurar + snapshot vacío: guarda (nada que proteger)', async () => {

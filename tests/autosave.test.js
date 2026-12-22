@@ -74,16 +74,21 @@ describe('Autosave (secuencia acumulativa)', () => {
     expect(info.contadorActual).toBe(0); // reseteado tras guardar
   });
 
-  it('el guardado forzado ignora el hash (semántica de emergencia: app oculta)', async () => {
+  it('el guardado forzado sin cambios NO duplica la copia (dedup también al salir)', async () => {
     await Autosave._forzarGuardado('test-forzado');
-    expect(mocks.cuenta()).toBe(3); // fuerza = guarda aunque el hash coincida
+    expect(mocks.cuenta()).toBe(2); // mismo contenido: no escribe otra copia idéntica
   });
 
   it('guardado forzado con cambios persiste', async () => {
     datos = { version: 3 };
     await Autosave._forzarGuardado('page-hidden');
-    expect(mocks.cuenta()).toBe(4);
+    expect(mocks.cuenta()).toBe(3);
     expect(mocks.ultimoGuardado()).toEqual({ version: 3 });
+  });
+
+  it('solo el manual duplica a propósito aunque no haya cambios', async () => {
+    await Autosave.forzarBackupManual();
+    expect(mocks.cuenta()).toBe(4);
   });
 
   it('info() refleja el trinquete de operaciones', async () => {

@@ -1,12 +1,25 @@
 import { BackupFolder, esErrorCuota } from './backupFolder';
 import { Storage } from './storage';
-import { hashContenido } from './hash';
+import { hashRespaldoEstable } from './hash';
+import { snapshotVacioPeligroso } from './respaldoVacio';
 import { esNativo } from './platform';
 import { App as CapApp } from '@capacitor/app';
 import { Log } from './logger';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
 
+/**
+ * Escrituras de fila en tablas sincronizables entre guardados. El
+ * contador lo alimenta `seguimiento.suscribirEscrituras` (ver main.ts):
+ * una venta escribe varias filas (venta, lotes, movimiento de caja…),
+ * así que el disparo llega como mucho a las 10 escrituras de fila desde
+ * el último guardado, normalmente antes de 10 operaciones de negocio.
+ * Pérdida máxima real si el teléfono muere sin aviso: las escrituras
+ * posteriores al último guardado completado, menos de 10 filas (más las
+ * que entren mientras un guardado está en curso, que quedan contadas
+ * para el siguiente disparo). El guardado al salir es best-effort y la
+ * marca de pendiente lo completa al arrancar.
+ */
 const OPS_PARA_BACKUP = 10;
 const KEY_HASH = 'autosave_ultimoHash';
 const KEY_ULTIMO = 'autosave_ultimaFecha';
@@ -49,6 +62,7 @@ function limpiarPendiente(): void {
 const AVISO_FALLO_CADA_MS = 60 * 60 * 1000;
 
 let _contadorOps = 0;
+let _disparoProgramado = false;
 let _ultimoHash: string | null = null;
 let _initDone = false;
 let _guardando = false;
@@ -99,9 +113,20 @@ export const Autosave = {
 
   notificarOperacion() {
     _contadorOps++;
-    if (_contadorOps >= OPS_PARA_BACKUP) {
-      this._guardarSiCambio('contador-' + _contadorOps);
-    }
+    if (_contadorOps < OPS_PARA_BACKUP || _disparoProgramado) return;
+    // El disparo se difiere un tick: la notificación llega DENTRO del
+    // gancho de Dexie, con la transacción de escritura aún abierta, y
+    // leer el snapshot desde ese contexto se encola tras la transacción
+    // (en fake-indexeddb se quedaba colgado; en el navegador sería una
+    // espera innecesaria dentro de la venta). Fuera de la transacción el
+    // snapshot lee el estado ya confirmado, incluida la fila que disparó.
+    _disparoProgramado = true;
+    setTimeout(() => {
+      _disparoProgramado = false;
+      if (_contadorOps >= OPS_PARA_BACKUP) {
+        void this._guardarSiCambio('contador-' + _contadorOps);
+      }
+    }, 0);
   },
 
   async _forzarGuardado(motivo: string) {
@@ -111,7 +136,12 @@ export const Autosave = {
       _pendiente = true;
       return;
     }
-    await this._guardarSiCambio(motivo, true);
+    // «Forzar» es guardar AHORA si hay cambios (salida de la app, fondo),
+    // no duplicar la misma copia: el dedup por hash estable también
+    // aplica aquí. Antes el forzado ni miraba el hash y cada paso a
+    // segundo plano escribía una copia idéntica, llenando la rotación.
+    // El único que duplica a propósito es `forzarBackupManual`.
+    await this._guardarSiCambio(motivo, false);
   },
 
   async _guardarSiCambio(motivo: string, forzar = false) {
@@ -121,27 +151,49 @@ export const Autosave = {
     }
     if (!_getDataFn) return;
     _guardando = true;
+    // Operaciones que este guardado cubre: las que entren MIENTRAS guarda
+    // quedan contadas para el siguiente disparo (antes el contador se
+    // ponía a 0 al terminar y esas escrituras se perdían del conteo).
+    const opsCubiertas = _contadorOps;
+    let completado = false;
     try {
       // datosDeStores es async (las tablas se leen de IndexedDB):
       // sin await, JSON.stringify recibiría la Promise y el autosave
       // guardaría '{}' con el hash siempre igual.
       const data = await _getDataFn();
-      const json = JSON.stringify(data);
-      const hash = await hashContenido(json);
+      // Guarda anti-vacío (la misma del snapshot local): un snapshot con
+      // todas las tablas vacías y la tienda configurada huele a pérdida
+      // de datos; no debe entrar en la carpeta ni empujar fuera de la
+      // retención a la última copia buena. El hash NO se actualiza: al
+      // arrancar se vuelve a intentar y queda constancia en el log.
+      if (snapshotVacioPeligroso(data)) {
+        Log.warn('Autosave: snapshot vacío con tienda configurada; no se guarda en la carpeta (' + motivo + ')');
+        _contadorOps = Math.max(0, _contadorOps - opsCubiertas);
+        limpiarPendiente();
+        completado = true;
+        return;
+      }
+      // Hash ESTABLE: excluye `fecha` (nueva en cada snapshot) y
+      // `cfg.ultimoBackupAuto`. Con el hash del JSON completo el dedup
+      // nunca acertaba y cada arranque/fondo escribía copia nueva.
+      const hash = await hashRespaldoEstable(data as Record<string, unknown>);
 
       if (!forzar && hash === _ultimoHash) {
         // Sin cambios no hay nada que guardar: tampoco queda pendiente.
+        _contadorOps = Math.max(0, _contadorOps - opsCubiertas);
         limpiarPendiente();
+        completado = true;
         return; // sin cambios, no gastar I/O
       }
 
       const nombre = await BackupFolder.guardar(data);
       await BackupFolder.rotar(30);
       _ultimoHash = hash;
-      _contadorOps = 0;
+      _contadorOps = Math.max(0, _contadorOps - opsCubiertas);
       await Storage.set(KEY_HASH, hash);
       await Storage.set(KEY_ULTIMO, new Date().toISOString());
       limpiarPendiente();
+      completado = true;
       console.log(`[Autosave] Backup "${nombre}" (${motivo})`);
     } catch (e) {
       // 1.4: antes el fallo solo quedaba en console.error y el usuario se
@@ -169,7 +221,13 @@ export const Autosave = {
       _guardando = false;
       if (_pendiente) {
         _pendiente = false;
-        await this._guardarSiCambio('reintento-pendiente', true);
+        await this._guardarSiCambio('reintento-pendiente', false);
+      } else if (completado && _contadorOps >= OPS_PARA_BACKUP) {
+        // Entraron 10+ escrituras mientras se guardaba: el siguiente
+        // guardado no espera a que llegue otra operación. Solo tras un
+        // guardado completado: tras un fallo reintentar aquí en bucle
+        // martillaría el disco; el próximo disparo lo reintenta.
+        await this._guardarSiCambio('contador-' + _contadorOps, false);
       }
     }
   },
@@ -177,8 +235,9 @@ export const Autosave = {
   // Llamar al arrancar la app: si hay cambios desde el ultimo backup, guardar.
   // W-P10: si la salida anterior dejó la marca «pendiente», el guardado al
   // salir no terminó: se completa aquí (el hash difiere del último guardado
-  // y _guardarSiCambio lo escribe). La pérdida máxima sigue siendo las
-  // últimas <10 operaciones si el apagón llega justo al salir.
+  // y _guardarSiCambio lo escribe). La pérdida máxima real es la de
+  // OPS_PARA_BACKUP: menos de 10 escrituras de fila desde el último
+  // guardado completado, si el teléfono muere sin pasar por fondo.
   async verificarAlArrancar() {
     if (hayPendienteAlSalir()) {
       Log.warn('Autosave: la salida anterior dejó un respaldo pendiente; se completa al arrancar');

@@ -84,4 +84,4 @@ en `CHANGELOG.md` con su migración.
 Si se borran los datos del navegador o se desinstala la app **sin
 respaldo**, se pierde todo: no hay copia en ningún servidor. Con un
 respaldo exportado (ver `RESPALDOS.md`) se restaura todo. La app avisa
-si pasan más de 7 días sin respaldo, exportación o sincronización.
+si pasan más de 7 días sin copia fuera del teléfono (sincronización reciente o export compartido fuera).

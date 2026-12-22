@@ -23,7 +23,7 @@ Los informes completos de auditoría están en [AUDITORIA-2026-10.md](AUDITORIA-
 Contra qué protege la app, y contra qué no:
 
 - **Pérdida o robo del teléfono:** los datos quedan en el dispositivo; el PIN protege las operaciones sensibles dentro de la app, pero no cifra la base de datos local. Quien tenga el teléfono desbloqueado puede abrir la app. El respaldo cifrado es la única copia que viaja protegida por contraseña. Los archivos del autosave (`Documents/backups/`) sí van cifrados: quien copie solo esa carpeta no puede leerlos.
-- **Borrado del navegador / desinstalación:** se pierde todo lo local si no hay respaldo (ver [MODELO-DATOS.md](MODELO-DATOS.md)). La app avisa si pasan más de 7 días sin respaldo, exportación o sincronización.
+- **Borrado del navegador / desinstalación:** se pierde todo lo local si no hay respaldo (ver [MODELO-DATOS.md](MODELO-DATOS.md)). La app avisa si pasan más de 7 días sin copia fuera del teléfono (sincronización reciente o export compartido fuera).
 - **Respaldo malicioso importado:** al importar, la app valida que el archivo sea un respaldo de esta app (estructura y, si es cifrado, integridad AES-GCM) antes de reemplazar los datos; un archivo alterado no se abre. Aun así, un respaldo solo debe importarse si viene de un teléfono propio.
 - **Datos con código (XSS):** los nombres y notas que escribe el usuario se muestran como texto, nunca como HTML ejecutable (la app no usa `v-html` con datos del usuario). Un nombre de producto malicioso no puede ejecutar código.
 - **Qué NO protege:** la app no protege contra alguien con acceso físico al teléfono desbloqueado, ni contra la pérdida de la contraseña del respaldo cifrado (no hay recuperación).
@@ -50,7 +50,7 @@ El respaldo cifrado usa **AES-256-GCM** (cifrado autenticado: si el archivo se a
 
 ## Respaldo automático cifrado
 
-El autosave (carpeta `Documents/backups/`, hasta 30 copias) y el `backupAuto` de la app se guardan cifrados con **AES-256-GCM** en un sobre v2, el mismo formato del export cifrado. Los respaldos viejos sin cifrar se siguen pudiendo restaurar.
+El autosave (carpeta `Documents/backups/`, retención por niveles hoy/ayer/semana/mes con tope de 30 copias) y el `backupAuto` de la app se guardan cifrados con **AES-256-GCM** en un sobre v2, el mismo formato del export cifrado. Los respaldos viejos sin cifrar se siguen pudiendo restaurar.
 
 De dónde sale la clave (`src/services/claveRespaldo.ts`):
 

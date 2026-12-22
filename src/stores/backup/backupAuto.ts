@@ -22,7 +22,12 @@ import {
   type SobreCifradoAutosave,
 } from '../../services/claveRespaldo';
 import type { Respaldo } from '../../types';
-import { TABLAS_RESPALDABLES } from '../../tablasDatos';
+import { hashRespaldoEstable } from '../../services/hash';
+import { snapshotVacioPeligroso } from '../../services/respaldoVacio';
+
+// La guarda anti-vacío vive en services/respaldoVacio (la comparte el
+// autosave a carpeta); se re-exporta para no romper importadores.
+export { TABLAS_DATOS_RESPALDO, respaldoSinDatos, tiendaConfigurada } from '../../services/respaldoVacio';
 
 let _backupFallos = 0;
 let _backupIntervalTimer: ReturnType<typeof setInterval> | null = null;
@@ -90,26 +95,6 @@ export async function resolverDatosBackupAuto(valor: unknown): Promise<Respaldo 
 }
 
 /**
- * Tablas de datos de un respaldo (sin cfg ni asientos: los asientos no
- * se exportan). Deriva de la lista única (`src/tablasDatos.ts`).
- */
-export const TABLAS_DATOS_RESPALDO: readonly (keyof Respaldo)[] = TABLAS_RESPALDABLES;
-
-/**
- * ¿El respaldo trae TODAS las tablas de datos vacías? (H-P2 / nota B3)
- * Un respaldo vacío es legítimo en una tienda recién creada, pero si la
- * tienda ya tiene nombre configurado y antes tenía datos, un snapshot
- * vacío huele a pérdida de datos (el detector H-E1): guardarlo encima
- * del último respaldo bueno borraría la única copia que queda.
- */
-export function respaldoSinDatos(data: Respaldo): boolean {
-  return TABLAS_DATOS_RESPALDO.every((t) => {
-    const v = data[t];
-    return !Array.isArray(v) || v.length === 0;
-  });
-}
-
-/**
  * Guarda el respaldo automático en IndexedDB, CIFRADO (sobre v2, ver
  * `src/services/claveRespaldo.ts`). Si el cifrado falla, NO se guarda
  * en claro: se registra el fallo como antes y el próximo disparo lo
@@ -120,24 +105,34 @@ export async function backupAuto() {
   const t0 = performance.now();
   try {
     const data = await datosDeStores();
-    // B3 (nota para B4): NO sobrescribir un buen respaldo con un snapshot
-    // vacío si la tienda está configurada (tiene nombre): las tablas de
-    // datos vacías con `config` superviviente son el síntoma de pérdida
-    // de datos del H-E1, y el respaldo automático es la última copia
-    // buena. Se deja constancia y el próximo tick lo reintenta.
-    if (
-      respaldoSinDatos(data as unknown as Respaldo) &&
-      typeof data.cfg?.nombreTienda === 'string' &&
-      data.cfg.nombreTienda.trim() !== ''
-    ) {
+    // Guarda anti-vacío: NO sobrescribir un buen respaldo con un snapshot
+    // vacío si la tienda está configurada: las tablas de datos vacías con
+    // `config` superviviente son el síntoma de pérdida de datos del
+    // H-E1, y el respaldo automático es la última copia buena. La guarda
+    // mira el nombre REAL (`cfg.nombre`): antes miraba el legacy
+    // `cfg.nombreTienda`, siempre vacío, y nunca disparaba. Se deja
+    // constancia y el próximo tick lo reintenta.
+    if (snapshotVacioPeligroso(data)) {
       Log.warn('backupAuto: snapshot vacío con tienda configurada; no se sobrescribe el respaldo anterior');
       return;
     }
     const tJson = performance.now();
     const json = JSON.stringify(data);
     const jsonMs = Math.round(performance.now() - tJson);
+    // Dedup por hash estable (excluye `fecha` y `cfg.ultimoBackupAuto`):
+    // sin cambios desde el último snapshot no se vuelve a cifrar ni a
+    // escribir cada 2 h, y la `fecha` guardada sigue siendo la del
+    // snapshot real que hay dentro.
+    const hash = await hashRespaldoEstable(data as unknown as Record<string, unknown>);
+    const previo = await db.config.get('backupAuto');
+    if (previo?.hash === hash && previo.value) {
+      _ultimoJsonChars = json.length;
+      _ultimaDuracionMs = Math.round(performance.now() - t0);
+      Log.info('backupAuto: sin cambios desde el último snapshot; no se reescribe');
+      return;
+    }
     const sobre = await cifrarRespaldo(json);
-    await P(db.config, { key: 'backupAuto', value: sobre, fecha: new Date().toISOString() });
+    await P(db.config, { key: 'backupAuto', value: sobre, fecha: new Date().toISOString(), hash });
     const duracionMs = Math.round(performance.now() - t0);
     _ultimoJsonChars = json.length;
     _ultimaDuracionMs = duracionMs;

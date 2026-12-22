@@ -78,6 +78,20 @@ export interface Seguimiento {
   corregirReloj(desfaseMs: number): void;
   /** Ejecuta `fn` sin registrar cambios (se aplican filas que ya vienen de otro sitio). */
   sinRegistrar<T>(fn: () => Promise<T>): Promise<T>;
+  /**
+   * Suscribe un oyente a las escrituras de negocio: se llama una vez por
+   * fila creada/modificada/borrada en una tabla sincronizable, dentro del
+   * gancho de Dexie (antes de que la transacción confirme: si la
+   * transacción se deshace, el aviso ya salió; para contar operaciones
+   * eso solo adelanta el próximo respaldo, no lo retrasa). También avisa
+   * de las filas aplicadas de otro sitio (`sinRegistrar`): el dato local
+   * cambió igual y la copia local debe enterarse. Devuelve la función
+   * para desuscribir. Lo usa el autosave («cada 10 operaciones»): antes
+   * se suscribía a `db.on('changes')`, evento del addon dexie-observable
+   * que no está instalado, y el contador nunca se movía en producción.
+   * Un oyente que lanza no rompe la escritura: se registra y se sigue.
+   */
+  suscribirEscrituras(cb: () => void): () => void;
   /** Última entrada (propia o aplicada) de una fila, si existe. */
   ultima(tabla: string, registroId: string): Promise<Cambio | undefined>;
   /** Últimas entradas de varias filas de la misma tabla, en una sola consulta. */
@@ -100,6 +114,8 @@ export function instalarSeguimiento(db: Dexie, opciones: { dispositivo?: string 
   let saltando = 0;
   // Rescates aparte usados desde que se instaló el seguimiento (ver registrar).
   let rescates = 0;
+  // Oyentes de escrituras (autosave): ver `suscribirEscrituras`.
+  const oyentesEscritura = new Set<() => void>();
 
   /**
    * Desfase del reloj local respecto al del jefe (ms), fijado por
@@ -134,6 +150,17 @@ export function instalarSeguimiento(db: Dexie, opciones: { dispositivo?: string 
   }
 
   function registrar(trans: Transaction, tabla: string, registroId: string, tipo: TipoCambio): void {
+    // Aviso a los oyentes ANTES del corte de `saltando`: aplicar filas de
+    // otro teléfono también cambia el dato local y la copia local debe
+    // contar esas escrituras. El aviso va protegido: un oyente roto no
+    // puede tumbar la escritura de negocio que lo disparó.
+    for (const cb of oyentesEscritura) {
+      try {
+        cb();
+      } catch (e) {
+        Log.warn('sync: un oyente de escrituras falló', e);
+      }
+    }
     if (saltando > 0) return;
     const entrada: Cambio = { tabla, registroId, tipo, ts: ahora(), dispositivo: idDispositivo, propagar: 1 };
 
@@ -207,6 +234,12 @@ export function instalarSeguimiento(db: Dexie, opciones: { dispositivo?: string 
       } finally {
         saltando--;
       }
+    },
+    suscribirEscrituras(cb: () => void): () => void {
+      oyentesEscritura.add(cb);
+      return () => {
+        oyentesEscritura.delete(cb);
+      };
     },
     async ultima(tabla: string, registroId: string): Promise<Cambio | undefined> {
       return cambios().where('[tabla+registroId]').equals([tabla, registroId]).last();
