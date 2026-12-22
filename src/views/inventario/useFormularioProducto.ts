@@ -69,6 +69,12 @@ export function useFormularioProducto() {
   }
 
   function abrirCrearProducto() {
+    // Alta normal (o desde la búsqueda de Inventario): sin origen. La
+    // apertura profunda desde Ventas/Compras pone el suyo DESPUÉS de
+    // llamar aquí; sin este reset, cancelar un alta venida de Compras
+    // dejaba el origen puesto y el siguiente alta normal saltaba sola
+    // a Compras al guardar (2026-12-22).
+    origenCreacion.value = '';
     resetProd();
     marcarFormInicial();
     formVisible.value = true;

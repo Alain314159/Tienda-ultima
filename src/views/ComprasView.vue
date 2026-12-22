@@ -36,11 +36,15 @@
               ×
             </button>
           </div>
-          <!-- E19: el vacío de búsqueda lleva a crear el producto. -->
+          <!-- E19 + 2026-12-22: el vacío de búsqueda lleva a crear el
+               producto con el nombre buscado ya escrito; al guardarlo
+               se vuelve solo a esta compra (origen=compras). -->
           <div v-if="listaCompra.length === 0" class="empty">
             Sin coincidencias
             <div class="u-7f03210f">
-              <button class="btn ghost u-65dfb412" @click="irAInventarioCrear">Crear producto en Inventario</button>
+              <button class="btn ghost u-65dfb412" @click="irAInventarioCrear">
+                {{ busqCompra.trim() ? 'Crear «' + busqCompra.trim().slice(0, 60) + '»' : 'Crear producto' }}
+              </button>
             </div>
           </div>
           <!-- A-P1: mismo patrón que el selector de VentasView (role +
@@ -63,6 +67,38 @@
       <div v-if="compraForm.productoId">
         <div class="row u-22b7b30e">
           <span>Producto</span><b>{{ compraForm.nombre }}</b>
+        </div>
+
+        <!-- 2026-12-22: precio de venta visible y modificable sin salir
+             de la compra; guardar el precio no toca cantidad ni costo. -->
+        <div v-if="productoCompra" class="row u-22b7b30e">
+          <span>Precio de venta</span><b>{{ fmt(productoCompra.precio) }}</b>
+        </div>
+        <button
+          v-if="productoCompra && !editandoPrecioVenta"
+          type="button"
+          class="link-btn"
+          @click="abrirEditarPrecioVenta"
+        >
+          Modificar precio de venta
+        </button>
+        <div v-if="productoCompra && editandoPrecioVenta">
+          <label class="fld-label" for="compra-precio-venta">Nuevo precio de venta</label>
+          <input
+            id="compra-precio-venta"
+            v-model="precioVentaNuevo"
+            type="number"
+            inputmode="decimal"
+            step="0.01"
+            placeholder="Precio de venta"
+            @keyup.enter="guardarPrecioVenta"
+          />
+          <button type="button" class="btn ok" :disabled="guardandoPrecioVenta" @click="guardarPrecioVenta">
+            {{ guardandoPrecioVenta ? 'Guardando…' : 'Guardar precio' }}
+          </button>
+          <button type="button" class="link-btn" @click="editandoPrecioVenta = false">
+            Cancelar edición de precio
+          </button>
         </div>
 
         <div class="set-row">
@@ -367,6 +403,11 @@ const listaCompra = computed(() => {
   return out;
 });
 
+const productoCompra = computed(() => productosStore.productos.find((p) => p.id === compraForm.value.productoId));
+const editandoPrecioVenta = ref(false);
+const precioVentaNuevo = ref('');
+const guardandoPrecioVenta = ref(false);
+
 function selCompra(p: Producto) {
   compraForm.value = {
     editId: '',
@@ -376,6 +417,7 @@ function selCompra(p: Producto) {
     costo: '',
     costoTotal: false,
   };
+  editandoPrecioVenta.value = false;
   busqCompra.value = '';
   focusCompra.value = false;
 }
@@ -389,6 +431,50 @@ function resetCompra() {
     costo: '',
     costoTotal: false,
   };
+  editandoPrecioVenta.value = false;
+}
+
+// ===== PRECIO DE VENTA DESDE LA COMPRA (2026-12-22) =====
+// El producto seleccionado, leído del store: tras guardar un precio
+// nuevo la fila muestra el valor guardado sin recargar la vista.
+
+function abrirEditarPrecioVenta() {
+  if (!productoCompra.value) return;
+  precioVentaNuevo.value = String(productoCompra.value.precio);
+  editandoPrecioVenta.value = true;
+}
+
+/**
+ * Guarda el precio por la MISMA vía que Inventario
+ * (productosStore.guardarProducto con editId: valida con
+ * productoSchema —precio finito y > 0— y escribe con P(), que
+ * registra el cambio para sync). Se pasan todos los campos del
+ * producto para no borrar ninguno; compraForm (cantidad y costo
+ * tecleados) no se toca.
+ */
+async function guardarPrecioVenta() {
+  const p = productoCompra.value;
+  if (!p || guardandoPrecioVenta.value) return;
+  guardandoPrecioVenta.value = true;
+  try {
+    await productosStore.guardarProducto({
+      editId: p.id,
+      nombre: p.nombre,
+      precio: precioVentaNuevo.value,
+      stockMin: p.stockMinimo ?? 5,
+      unidad: p.unidad || '',
+      nota: p.nota || '',
+      codigo: p.codigo || '',
+      porPeso: p.porPeso === true,
+      favorito: p.favorito === true,
+    });
+    editandoPrecioVenta.value = false;
+    toastMsg('Precio de venta actualizado');
+  } catch (e) {
+    toastMsg(e instanceof Error ? e.message : String(e), TOAST.BAD);
+  } finally {
+    guardandoPrecioVenta.value = false;
+  }
 }
 
 // Cantidad y costo se registran directos en unidades base (sin empaques)
@@ -456,6 +542,7 @@ function editarCompra(id: string) {
     costoTotal: false,
     unidad: c?.unidad || '',
   };
+  editandoPrecioVenta.value = false;
   window.scrollTo(0, 0);
 }
 

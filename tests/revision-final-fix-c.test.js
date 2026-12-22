@@ -558,7 +558,7 @@ describe('R8: CajaView — arqueo directo y asistente «Cerrar el día»', () =>
 
 // ================= R8: Compras E19 + Resúmenes =================
 describe('R8: E19 en Compras y cuadre sin botón', () => {
-  it('búsqueda sin resultados ofrece crear el producto en Inventario y navega con el nombre', async () => {
+  it('búsqueda sin resultados ofrece crear el producto con el nombre buscado y navega con él', async () => {
     const router = createRouter({
       history: createMemoryHistory(),
       routes: [
@@ -578,7 +578,7 @@ describe('R8: E19 en Compras y cuadre sin botón', () => {
     await input.trigger('focus');
     await input.setValue('Zanahoria inexistente');
     await flushPromises();
-    const btn = w.findAll('button').find((b) => b.text().includes('Crear producto en Inventario'));
+    const btn = w.findAll('button').find((b) => b.text().includes('Crear «Zanahoria inexistente»'));
     expect(btn.exists()).toBe(true);
     await btn.trigger('click');
     await flushPromises();

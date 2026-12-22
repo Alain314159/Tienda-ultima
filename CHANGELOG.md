@@ -12,6 +12,10 @@ La versión más reciente va primero. Fechas en ISO 8601 (`AAAA-MM-DD`).
 
 ## [Unreleased]
 
+### Added
+
+- **Compras sin fricción (2026-12-22):** si la búsqueda de Compras no encuentra el producto, el vacío ofrece **Crear «nombre buscado»**: abre el formulario de producto existente con el nombre precargado (nace sin stock ni coste, regla intacta) y al guardarlo el flujo continúa solo a la compra de ese producto, sin diálogo intermedio. Además, el formulario de compra muestra el **precio de venta** actual y permite modificarlo ahí mismo (**Modificar precio de venta** → **Guardar precio**) por la misma vía que Inventario (`guardarProducto`: validación y sync), sin perder la cantidad ni el costo tecleados. Tests: `tests/compras-crear-y-precio.test.js` y E2E `tests/compras-crear-y-precio.spec.ts`.
+
 ## [7.2.0] - 2026-12-16
 
 Versión menor (no parche): la oleada 4 añade una función visible

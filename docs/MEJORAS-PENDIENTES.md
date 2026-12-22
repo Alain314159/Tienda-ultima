@@ -2,7 +2,7 @@
 
 > **Lector:** quien mantiene la app o su asistente de IA ·
 > **Tipo:** explicación · **Versión de la app:** la vigente en `package.json` ·
-> **Última revisión:** 2026-12-16 (oleada 4 HECHA — deuda grande: agregados de arranque, god components, CSP sin `unsafe-inline`, notificaciones programadas; cifrado completo de IndexedDB documentado sin implementar, ver sección oleada 4. Antes, oleadas 1, 2 y 3 HECHAS — datos/sync/seguridad, Ventas/UX/a11y y Tests/CI/docs/release v7.1.0 —, ver secciones siguientes; antes: arreglos de contabilidad y resúmenes de la prueba en dos pestañas: falsos positivos de «Ventas en conflicto», fechas desplazadas un día, Libro Diario que no seguía el período, dos definiciones de ganancia en Inicio, recuento con anuladas y truncado de la línea de lote; comparación de dos períodos lado a lado anotada como pendiente) · **Estado:** vigente (roadmap de facto)
+> **Última revisión:** 2026-12-22 (Compras: crear desde la búsqueda y precio de venta editable en la compra, ver sección siguiente. Antes, 2026-12-16, oleada 4 HECHA — deuda grande: agregados de arranque, god components, CSP sin `unsafe-inline`, notificaciones programadas; cifrado completo de IndexedDB documentado sin implementar, ver sección oleada 4. Antes, oleadas 1, 2 y 3 HECHAS — datos/sync/seguridad, Ventas/UX/a11y y Tests/CI/docs/release v7.1.0 —, ver secciones siguientes; antes: arreglos de contabilidad y resúmenes de la prueba en dos pestañas: falsos positivos de «Ventas en conflicto», fechas desplazadas un día, Libro Diario que no seguía el período, dos definiciones de ganancia en Inicio, recuento con anuladas y truncado de la línea de lote; comparación de dos períodos lado a lado anotada como pendiente) · **Estado:** vigente (roadmap de facto)
 
 Análisis del código en el commit `763d65e` (2026-11-27), revisando arquitectura,
 rendimiento, UX, seguridad y tests contra el código real. No es una lista de
@@ -64,6 +64,35 @@ después lo que ahorra toques cada día, y al final lo interno.
 > `@capawesome/capacitor-live-update`, con firma RSA desde el día
 > uno y descarga con pausa/reanudación. La v7.0.0 exige reinstalar el
 > APK una vez.
+
+## Compras: crear desde la búsqueda y precio de venta (2026-12-22): HECHO
+
+Petición de Alain (la app «como demasiado» para una sola persona;
+estas dos fricciones diarias fuera, sin quitar funciones):
+
+1. **Crear el producto si la búsqueda de Compras no lo encuentra.**
+   El vacío de búsqueda ofrece **Crear «nombre buscado»** (antes
+   «Crear producto en Inventario»): abre el formulario existente con
+   el nombre precargado, el producto nace **SIN stock ni coste**
+   (regla intacta) y al guardar el flujo continúa solo a la compra
+   de ese producto (`origen=compras` en `InventarioView.guardarProducto`,
+   sin el diálogo de oferta; desde Ventas y desde Inventario la
+   oferta sigue como estaba).
+2. **Modificar el precio de venta desde la compra.** El formulario
+   cantidad/costo muestra el precio de venta actual y el botón
+   **Modificar precio de venta** abre un editor en el sitio; guardar
+   va por la misma vía que Inventario
+   (`useProductosStore.guardarProducto` con `editId`:
+   `productoSchema` —precio finito y > 0— y escritura con `P()`, con
+   su entrada en `cambios` para sync), conservando el resto de
+   campos del producto y sin tocar la cantidad ni el costo
+   tecleados.
+
+Tests: `tests/compras-crear-y-precio.test.js` (flujo A completo
+Compras→crear→compra con lote; flujo B guardar/inválido/cancelar con
+cantidad y costo intactos y entrada en `cambios`) y
+`tests/compras-crear-y-precio.spec.ts` (ambos flujos en Chromium
+contra el preview). Manual al día (sección Compras e Inventario).
 
 ## Oleada 1 P1 — datos/sync/seguridad (2026-12-15): HECHO
 

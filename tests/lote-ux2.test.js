@@ -232,7 +232,8 @@ describe('E19: vacío de búsqueda con botón «Crear producto en Inventario»',
     await input.setValue('zzz');
     await flushPromises();
     expect(w.text()).toContain('Sin coincidencias');
-    const btn = w.findAll('button').filter((b) => b.text().includes('Crear producto en Inventario'));
+    // 2026-12-22: en Compras el botón lleva el nombre buscado.
+    const btn = w.findAll('button').filter((b) => b.text().includes('Crear «zzz»'));
     expect(btn.length).toBe(1);
     await btn[0].trigger('click');
     await flushPromises();

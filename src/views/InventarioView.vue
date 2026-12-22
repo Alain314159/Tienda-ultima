@@ -546,18 +546,22 @@ function onOpenChangeProductoCreado(open: boolean) {
 }
 
 /** Ir a Compras con el producto recién creado ya seleccionado. */
-function registrarCompraCreado() {
-  const creado = productoCreado.value;
-  productoCreado.value = null;
-  if (!creado) return;
+function irACompraDeCreado(id: string) {
   try {
     void router?.push({
       name: 'compras',
-      query: { producto: creado.id, ...(origenCreacion.value === 'ventas' ? { volver: 'ventas' } : {}) },
+      query: { producto: id, ...(origenCreacion.value === 'ventas' ? { volver: 'ventas' } : {}) },
     });
   } catch {
     // Sin router (tests): no se navega.
   }
+}
+
+function registrarCompraCreado() {
+  const creado = productoCreado.value;
+  productoCreado.value = null;
+  if (!creado) return;
+  irACompraDeCreado(creado.id);
 }
 
 /** Volver a Ventas: el carrito sigue como estaba (vive en su store). */
@@ -601,6 +605,14 @@ async function guardarProducto() {
     const idGuardado = await productosStore.guardarProducto(prodForm.value);
     toastMsg(esAlta ? 'Producto guardado' : 'Producto actualizado');
     cerrarFormProducto();
+    // 2026-12-22: si se venía de Compras (búsqueda sin resultados), el
+    // flujo continúa solo a la compra del producto recién creado, sin
+    // diálogo intermedio. Sin router se cae a la oferta de abajo.
+    if (esAlta && idGuardado && origenCreacion.value === 'compras' && router) {
+      origenCreacion.value = '';
+      irACompraDeCreado(idGuardado);
+      return;
+    }
     // Oleada 2: tras crear (no al editar) se ofrece registrar la
     // compra del producto nuevo; nace sin stock y así se queda.
     if (esAlta && idGuardado) {
