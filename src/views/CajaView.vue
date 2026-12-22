@@ -983,42 +983,38 @@ const arqueoDiff = computed(() => {
   return m(f - cajaStore.saldoCaja);
 });
 
-function hacerArqueoUI() {
+/**
+ * Registrar el arqueo sin confirmación intermedia (recorte 2026-12-22,
+ * QUITAR 2): la diferencia ya se muestra en vivo junto al formulario
+ * («Cuadra ✓» / «Sobra …» / «Falta …», `arqueoDiff`) y el monto lo
+ * teclea el propio usuario antes de tocar «Registrar arqueo»; el
+ * diálogo solo repetía esa misma diferencia. `guardandoArqueo` sigue
+ * bloqueando el doble toque mientras se guarda.
+ */
+async function hacerArqueoUI() {
   const f = n(arqueoForm.value.fisico);
   if (arqueoForm.value.fisico.trim() === '' || isNaN(f) || !isFinite(f) || f < 0) {
     return toastMsg('Ingresa el efectivo contado', TOAST.BAD);
   }
+  if (guardandoArqueo.value) return;
   const diff = m(f - cajaStore.saldoCaja);
-  const msg =
-    Math.abs(diff) < 0.01
-      ? 'El conteo cuadra con el saldo del sistema (' + fmt(cajaStore.saldoCaja) + ').'
-      : diff > 0
-        ? 'El conteo SOBRA ' + fmt(diff) + ' respecto al sistema. Se registrará como ingreso.'
-        : 'El conteo FALTA ' + fmt(Math.abs(diff)) + ' respecto al sistema. Se registrará como egreso.';
-  ui.confirmar({
-    titulo: 'Registrar arqueo',
-    msg: msg + '\n\n¿Confirmar?',
-    onOk: async () => {
-      if (guardandoArqueo.value) return;
-      guardandoArqueo.value = true;
-      try {
-        await cajaStore.hacerArqueo(
-          f,
-          diff,
-          arqueoForm.value.nota.trim(),
-          conteoVacio(billetesArqueo.value) ? undefined : limpiarConteo(billetesArqueo.value)
-        );
-        arqueoForm.value = { fisico: '', nota: '' };
-        billetesArqueo.value = {};
-        conteoBilletesAbierto.value = false;
-        toastMsg('Arqueo registrado');
-      } catch (e) {
-        toastMsg(e instanceof Error ? e.message : String(e), TOAST.BAD);
-      } finally {
-        guardandoArqueo.value = false;
-      }
-    },
-  });
+  guardandoArqueo.value = true;
+  try {
+    await cajaStore.hacerArqueo(
+      f,
+      diff,
+      arqueoForm.value.nota.trim(),
+      conteoVacio(billetesArqueo.value) ? undefined : limpiarConteo(billetesArqueo.value)
+    );
+    arqueoForm.value = { fisico: '', nota: '' };
+    billetesArqueo.value = {};
+    conteoBilletesAbierto.value = false;
+    toastMsg('Arqueo registrado');
+  } catch (e) {
+    toastMsg(e instanceof Error ? e.message : String(e), TOAST.BAD);
+  } finally {
+    guardandoArqueo.value = false;
+  }
 }
 
 const { busqHistorial, filtroTipo, historialFiltrado, histUnico, historialMostrado } = useHistorialCaja();

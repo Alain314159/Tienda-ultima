@@ -103,8 +103,6 @@ export const TABLAS_DATOS_RESPALDO: (keyof Respaldo)[] = [
   'socios',
   'distribuciones',
   'gastos',
-  'pasivos',
-  'auditorias',
   'turnos',
   'fiados',
   'clientes',

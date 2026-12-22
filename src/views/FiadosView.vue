@@ -322,7 +322,14 @@ function abrirAbono(f: Fiado) {
   fiadoAbono.value = f;
 }
 
-/** Saldar pide confirmación (es un cobro por el saldo completo). */
+/** Saldar pide confirmación y se queda (revisado en el recorte
+ * 2026-12-22, QUITAR 2): a diferencia del arqueo (monto tecleado y
+ * diferencia en vivo) o de compartir precios (sin dinero), aquí un
+ * solo toque en «Saldar» —sin monto en el botón, junto a «Abonar»—
+ * registraría el cobro completo y metería ese dinero en caja, y hoy
+ * un abono no se puede anular ni corregir: un toque accidental
+ * inflaría la caja y daría por pagada una deuda no cobrada. La
+ * confirmación muestra cliente y monto exacto antes de mover dinero. */
 function saldar(f: Fiado) {
   ui.confirmar({
     titulo: 'Saldar fiado',

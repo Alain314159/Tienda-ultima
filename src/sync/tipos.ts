@@ -22,6 +22,12 @@ import { CUENTAS_EMPLEADOS_ACTIVO } from '../features';
  * tablas de equipo NO viajan (ver TABLAS_EQUIPO y `viajaAhora`): sus
  * `claveHash` no tienen por qué salir del teléfono mientras el sistema
  * duerme. El seguimiento local las sigue registrando en `cambios`.
+ *
+ * Recorte sin decisión (2026-12-22, QUITAR 1): `pasivos` y `auditorias`
+ * salen de sync/validación/respaldo. Ningún flujo las escribe; las
+ * tablas Dexie se conservan (filas locales viejas intactas, reversible
+ * si se decide conteo físico) y una fila remota de esas tablas que
+ * llegue de una versión vieja se ignora como no sincronizable.
  */
 export const TABLAS_SINCRONIZABLES = [
   'productos',
@@ -37,8 +43,6 @@ export const TABLAS_SINCRONIZABLES = [
   'socios',
   'distribuciones',
   'gastos',
-  'pasivos',
-  'auditorias',
   'turnos',
   'fiados',
   'clientes',

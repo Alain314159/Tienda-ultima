@@ -121,8 +121,6 @@ const ESPEC_TABLAS: Record<string, EspecTabla> = {
   socios: { fechas: ['fecha'], noNeg: ['aporte'], porcentajes: ['porcentaje'], nombreObligatorio: true },
   distribuciones: { fechas: ['fecha'], noNeg: ['monto', 'montoTotal'], porcentajes: ['porcentaje'] },
   gastos: { fechas: ['fecha'], noNeg: ['monto'] },
-  pasivos: { fechas: ['fecha', 'vencimiento'], noNeg: ['monto'] },
-  auditorias: { fechas: ['fechaInicio', 'fecha'] },
   fiados: {
     fechas: ['fechaVenta', 'fechaVencimiento'],
     noNeg: ['total', 'abonado', 'saldoPendiente'],

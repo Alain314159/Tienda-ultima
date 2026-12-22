@@ -365,10 +365,10 @@ describe('R1 E7: gasto no efectivo no toca la caja', () => {
       .map((o) => o.element.value);
     expect(opciones).toEqual(['efectivo', 'transferencia']);
     expect(form.find('#gasto-metodo').element.value).toBe('transferencia');
-    // El interruptor sigue apagado y deshabilitado.
-    const check = form.find('input[type="checkbox"]');
-    expect(check.attributes('disabled')).toBeDefined();
-    expect(check.element.checked).toBe(false);
+    // Sin interruptor «Sale de caja» ni texto de transferencia
+    // (QUITAR 2, 2026-12-22): el saleDeCaja histórico se conserva solo.
+    expect(form.find('input[type="checkbox"]').exists()).toBe(false);
+    expect(form.text()).not.toContain('Se paga por');
     // Guardar: conserva el método y NO crea espejo en movCaja.
     await form.find('input[placeholder^="Concepto"]').setValue('Internet editado');
     await form.find('button.btn.warn').trigger('click');

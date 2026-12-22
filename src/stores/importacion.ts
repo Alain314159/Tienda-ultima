@@ -33,8 +33,6 @@ const TABLAS_DATOS = [
   'socios',
   'distribuciones',
   'gastos',
-  'pasivos',
-  'auditorias',
   'turnos',
   'fiados',
   // Auditoría #5/#6: clientes y equipo también se borran al importar
@@ -66,17 +64,7 @@ export function usarStores() {
 /** Construye la estructura de previsualización de importación. */
 export function crearPreview(d: Respaldo, actuales: ReturnType<typeof usarStores>) {
   const campos: {
-    key:
-      | 'productos'
-      | 'lotes'
-      | 'ventas'
-      | 'compras'
-      | 'gastos'
-      | 'socios'
-      | 'asientos'
-      | 'pasivos'
-      | 'auditorias'
-      | 'fiados';
+    key: 'productos' | 'lotes' | 'ventas' | 'compras' | 'gastos' | 'socios' | 'asientos' | 'fiados';
     label: string;
   }[] = [
     { key: 'productos', label: 'Productos' },
@@ -86,8 +74,6 @@ export function crearPreview(d: Respaldo, actuales: ReturnType<typeof usarStores
     { key: 'gastos', label: 'Gastos' },
     { key: 'socios', label: 'Socios' },
     { key: 'asientos', label: 'Asientos' },
-    { key: 'pasivos', label: 'Pasivos' },
-    { key: 'auditorias', label: 'Auditorías' },
     { key: 'fiados', label: 'Fiados' },
   ];
   const nuevos: Record<string, number> = {};

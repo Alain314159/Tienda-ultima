@@ -247,7 +247,7 @@ const irACaja = async (page) => {
     await page.fill('#arqueo-nota', 'Prueba E2E');
     await esperar(500);
     await clickVisible(page, '#ref-arqueo button:has-text("Registrar arqueo")');
-    await autoConfirmarModal(page, 'Confirmar');
+    // Sin confirmación intermedia (QUITAR 2, 2026-12-22): registra directo.
     await esperar(1500);
     const arqueoData = await leerDB(page, 'arqueos', (arr) => arr[0]);
     check('Arqueo registrado', !!arqueoData, JSON.stringify(arqueoData));

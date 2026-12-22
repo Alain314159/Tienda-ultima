@@ -122,7 +122,7 @@ export const Autosave = {
     if (!_getDataFn) return;
     _guardando = true;
     try {
-      // datosDeStores es async (pasivos/auditorías se leen de IndexedDB):
+      // datosDeStores es async (las tablas se leen de IndexedDB):
       // sin await, JSON.stringify recibiría la Promise y el autosave
       // guardaría '{}' con el hash siempre igual.
       const data = await _getDataFn();

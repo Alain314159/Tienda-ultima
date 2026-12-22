@@ -17,6 +17,9 @@ import type { Respaldo } from '../../types';
 import { validarEsquema, type TablaDatos } from './validarEsquema';
 import { sanearCfgImportada } from './sanearCfg';
 
+// pasivos/auditorias fuera (recorte 2026-12-22): un respaldo viejo que
+// las traiga se ignora (aviso en validarEsquema) y las filas locales de
+// esas tablas NO se borran al importar un respaldo nuevo sin ellas.
 const TABLAS_IMPORT: TablaDatos[] = [
   'productos',
   'lotes',
@@ -31,8 +34,6 @@ const TABLAS_IMPORT: TablaDatos[] = [
   'socios',
   'distribuciones',
   'gastos',
-  'pasivos',
-  'auditorias',
   'turnos',
   'fiados',
   'clientes',

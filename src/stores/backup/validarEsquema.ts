@@ -31,8 +31,6 @@ export type TablaDatos =
   | 'socios'
   | 'distribuciones'
   | 'gastos'
-  | 'pasivos'
-  | 'auditorias'
   | 'turnos'
   | 'fiados'
   | 'clientes'
@@ -76,8 +74,6 @@ export function validarEsquema(d: Respaldo) {
     'socios',
     'distribuciones',
     'gastos',
-    'pasivos',
-    'auditorias',
     'turnos',
     'fiados',
     'clientes',
@@ -91,7 +87,7 @@ export function validarEsquema(d: Respaldo) {
   });
   tablas.forEach((t) => {
     if (!Array.isArray(d[t])) return;
-    // unknown[] (pasivos/auditorias) no tiene .id en el tipo: leer como registro
+    // Leer cada fila como registro genérico para comprobar su id.
     const arr = d[t] as unknown as Record<string, unknown>[];
     const sinId = arr.filter((x) => !x || typeof x !== 'object' || !x.id);
     if (sinId.length > 0) errores.push('"' + t + '": ' + sinId.length + ' item(s) sin id');
@@ -264,6 +260,25 @@ export function validarEsquema(d: Respaldo) {
   // tabla no existe desde la v17 y la devolución hoy es una anulación
   // con motivo «Devolución del cliente»). No es un error: solo se
   // avisa para que el que restaura sepa que esos registros se pierden.
+  // --- PASIVOS/AUDITORIAS (recorte 2026-12-22, QUITAR 1): fuera de
+  // sync/validación/respaldo; ningún flujo las escribe. Un respaldo
+  // viejo puede traerlas: no es error y no se restauran (las tablas
+  // Dexie se conservan y las filas locales no se tocan al importar).
+  // Solo se avisa, igual que con devoluciones. Un valor que no sea
+  // array también se ignora: importar no debe romper por una clave
+  // muerta.
+  for (const tablaMuerta of ['pasivos', 'auditorias'] as const) {
+    const filasViejas = (d as unknown as Record<string, unknown>)[tablaMuerta];
+    if (Array.isArray(filasViejas) && filasViejas.length > 0) {
+      avisos.push(
+        'El respaldo trae ' +
+          filasViejas.length +
+          ' registro(s) de "' +
+          tablaMuerta +
+          '": ya no se restauran (tabla sin uso; las filas locales se conservan)'
+      );
+    }
+  }
   const devolucionesViejas = (d as unknown as Record<string, unknown>).devoluciones;
   if (Array.isArray(devolucionesViejas) && devolucionesViejas.length > 0) {
     avisos.push(
@@ -309,7 +324,6 @@ export function validarEsquema(d: Respaldo) {
       'socios',
       'distribuciones',
       'arqueos',
-      'pasivos',
       'fiados',
     ] as TablaDatos[]
   ).forEach((t) => pushFecha(t, conFechaMala(t)));
@@ -319,13 +333,6 @@ export function validarEsquema(d: Respaldo) {
       (f) => f && fechaMala((f as unknown as Record<string, unknown>).fechaVencimiento)
     );
     if (vencMalos.length > 0) errores.push(vencMalos.length + ' fiado(s) con fechaVencimiento inválida');
-  }
-  // Auditorías: su fecha es fechaInicio, no fecha.
-  if (Array.isArray(d.auditorias)) {
-    const malas = d.auditorias.filter(
-      (a) => a && typeof a === 'object' && fechaMala((a as Record<string, unknown>).fechaInicio)
-    );
-    if (malas.length > 0) errores.push(malas.length + ' registro(s) de "auditorias" con fechaInicio inválida');
   }
   // Fechas extremas: mismo recorrido que las inválidas
   if (Array.isArray(d.ventas)) pushFechaExtrema('ventas', conFechaExtrema('ventas'));
@@ -341,17 +348,9 @@ export function validarEsquema(d: Respaldo) {
       'socios',
       'distribuciones',
       'arqueos',
-      'pasivos',
       'fiados',
     ] as TablaDatos[]
   ).forEach((t) => pushFechaExtrema(t, conFechaExtrema(t)));
-  if (Array.isArray(d.auditorias)) {
-    const extremos = d.auditorias.filter(
-      (a) => a && typeof a === 'object' && fechaExtrema((a as Record<string, unknown>).fechaInicio)
-    );
-    if (extremos.length > 0)
-      errores.push(extremos.length + ' registro(s) de "auditorias" con fechaInicio fuera de rango (año <2000 o >2100)');
-  }
   if (Array.isArray(d.cierres)) {
     const malos = d.cierres.filter(
       (c) =>

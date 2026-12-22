@@ -102,8 +102,6 @@ export const NOMBRES_TABLAS_DESCARTES: Record<string, string> = {
   socios: 'Socios',
   distribuciones: 'Distribuciones',
   gastos: 'Gastos',
-  pasivos: 'Deudas',
-  auditorias: 'Auditorías',
   turnos: 'Turnos',
   fiados: 'Fiados',
   clientes: 'Clientes',

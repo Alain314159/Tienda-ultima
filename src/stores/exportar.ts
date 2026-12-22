@@ -28,6 +28,12 @@ import { clean } from '../utils/persistencia';
  * gastos, capital...) al recargar los stores, así que un respaldo no
  * necesita guardarlos y no puede quedar inconsistente con ellos.
  *
+ * NOTA — pasivos y auditorias NO se exportan (recorte 2026-12-22,
+ * QUITAR 1): ningún flujo las escribe. Las tablas Dexie se conservan y
+ * un respaldo viejo que las traiga se importa sin romper: esas claves
+ * se ignoran con aviso (validarEsquema) y las filas locales que ya
+ * existan no se tocan al importar.
+ *
  * NOTA — cambios y descartes (tablas de sync) TAMPOCO viajan: son el
  * registro de transporte, no datos del usuario. Sus entradas se
  * interpretan contra los cursores por dispositivo de syncMeta (que no
@@ -56,8 +62,6 @@ export async function datosDeStores() {
     socios,
     distribuciones,
     gastos,
-    pasivos,
-    auditorias,
     turnos,
     fiados,
     clientes,
@@ -80,8 +84,6 @@ export async function datosDeStores() {
     db.socios.toArray(),
     db.distribuciones.toArray(),
     db.gastos.toArray(),
-    db.pasivos.toArray(),
-    db.auditorias.toArray(),
     db.turnos.toArray(),
     db.fiados.toArray(),
     db.clientes.toArray(),
@@ -128,8 +130,6 @@ export async function datosDeStores() {
     distribuciones,
     gastos,
     asientos: [],
-    pasivos,
-    auditorias,
     turnos,
     fiados,
     clientes,

@@ -12,6 +12,10 @@ La versión más reciente va primero. Fechas en ISO 8601 (`AAAA-MM-DD`).
 
 ## [Unreleased]
 
+### Removed
+
+- **Recortes sin decisión QUITAR 1 y 2 (2026-12-22):** `pasivos` y `auditorias` salen de sync, validación remota y respaldo (exportar/importar/validar); las tablas Dexie se conservan con sus filas locales, un respaldo viejo que las traiga se importa sin romper (se ignoran con aviso y no se borran las filas locales) y el cursor de estado completo se versiona (v2) para que un cursor guardado con los índices anteriores reinicie en vez de saltarse tablas. Fuera también la confirmación redundante del arqueo (la diferencia ya se ve en vivo), la de compartir precios (el selector del sistema ya confirma), el botón «+ Crear deudor» (el deudor se crea al confirmar el pago), el interruptor «Sale de caja» y el texto de transferencia del gasto (solo efectivo; al editar un gasto viejo se conserva su `saleDeCaja` histórico). La confirmación de **saldar** un fiado se queda: un toque accidental registraría el cobro completo en caja sin deshacer. «Versión 6.0» falsa en Acerca de pasa a la versión real de `package.json`.
+
 ### Added
 
 - **Compras sin fricción (2026-12-22):** si la búsqueda de Compras no encuentra el producto, el vacío ofrece **Crear «nombre buscado»**: abre el formulario de producto existente con el nombre precargado (nace sin stock ni coste, regla intacta) y al guardarlo el flujo continúa solo a la compra de ese producto, sin diálogo intermedio. Además, el formulario de compra muestra el **precio de venta** actual y permite modificarlo ahí mismo (**Modificar precio de venta** → **Guardar precio**) por la misma vía que Inventario (`guardarProducto`: validación y sync), sin perder la cantidad ni el costo tecleados. Tests: `tests/compras-crear-y-precio.test.js` y E2E `tests/compras-crear-y-precio.spec.ts`.

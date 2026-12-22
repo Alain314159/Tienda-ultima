@@ -428,7 +428,7 @@
           <!-- 6. ACERCA DE TIENDA PRO -->
           <div v-if="ui.ajustesSeccion === 'acerca'" data-seccion="acerca">
             <div class="u-4193ac45">
-              Versión 6.0 · Datos locales<br />
+              Versión {{ versionApp }} · Datos locales<br />
               {{ productosStore.productos.length }} productos · {{ conteoVentas }} ventas · {{ conteoCompras }} compras
             </div>
 
@@ -527,6 +527,9 @@ import { toastMsg } from '../utils/toast';
 import { teclaActiva } from '../utils/teclado';
 import AjustesTiendaPantalla from './ajustes/AjustesTiendaPantalla.vue';
 import { TOAST } from '../constants';
+// Versión real desde package.json (recorte 2026-12-22): antes Acerca de
+// decía «Versión 6.0» a mano y quedó falsa al subir a 7.2.0.
+import { version as versionApp } from '../../package.json';
 
 defineOptions({ name: 'AjustesModal' });
 
