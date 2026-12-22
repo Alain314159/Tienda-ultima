@@ -36,6 +36,7 @@ jobs:
   matrix:
     name: E2E ${{ matrix.browser }} (móvil)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -97,6 +98,7 @@ jobs:
   stress:
     name: Stress (1500 ventas, umbrales de tiempo)
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4

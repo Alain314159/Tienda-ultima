@@ -409,7 +409,6 @@ import { useLotesStore, loteConStock } from '../stores/useLotesStore';
 import { usePaginacion } from '../composables/usePaginacion';
 import { useUIStore } from '../stores/useUIStore';
 import { useCompartir } from '../composables/useCompartir';
-import { generarCSVProductos, importarProductosCSV } from '../services/csv';
 import { entregarArchivoTexto } from '../stores/backup/entregarArchivo';
 import { recargarStores } from '../stores/recarga';
 import { sugerirNombres } from '../utils/nombre';
@@ -466,12 +465,30 @@ const {
   crearDesdeBusqueda,
 } = useFormularioProducto();
 // ===== CSV (#7): EXPORTAR / IMPORTAR PRODUCTOS =====
+// SIMPLIFICAR 16 (2026-12-22): `services/csv` (PapaParse) se importa
+// dinámico al usarlo, no al abrir Inventario: es ocasional y su chunk
+// va fuera del precache web (vite.config.ts). Primera vez con
+// internet; después queda en la caché runtime y funciona offline.
+// Mismo patrón y aviso que el PDF de Resúmenes.
 const csvInputRef = ref<HTMLInputElement | null>(null);
 
+const MSG_CSV_SIN_CARGAR =
+  'No se pudo cargar el CSV: revisa la conexión y reintenta (la primera vez necesita internet)';
+
+function esFalloCargaCsv(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err);
+  return /failed to fetch|dynamically imported|loading chunk|networkerror|failed to load/i.test(msg);
+}
+
 async function exportarCSV() {
-  const csv = generarCSVProductos(productosStore.productos, lotesStore.lotes);
-  const ruta = await entregarArchivoTexto(csv, 'productos-tienda-pro.csv', 'text/csv');
-  toastMsg(ruta ? 'CSV guardado en ' + ruta : 'CSV descargado');
+  try {
+    const { generarCSVProductos } = await import('../services/csv');
+    const csv = generarCSVProductos(productosStore.productos, lotesStore.lotes);
+    const ruta = await entregarArchivoTexto(csv, 'productos-tienda-pro.csv', 'text/csv');
+    toastMsg(ruta ? 'CSV guardado en ' + ruta : 'CSV descargado');
+  } catch (err) {
+    toastMsg(esFalloCargaCsv(err) ? MSG_CSV_SIN_CARGAR : err instanceof Error ? err.message : String(err), TOAST.BAD);
+  }
 }
 
 async function importarCSV(e: Event) {
@@ -481,6 +498,7 @@ async function importarCSV(e: Event) {
   if (!archivo) return;
   try {
     const texto = await archivo.text();
+    const { importarProductosCSV } = await import('../services/csv');
     const resultado = await importarProductosCSV(texto);
     await recargarStores('productos', 'lotes');
     const detalle = resultado.errores
@@ -497,7 +515,7 @@ async function importarCSV(e: Event) {
       resultado.creados > 0 ? TOAST.OK : TOAST.BAD
     );
   } catch (err) {
-    toastMsg(err instanceof Error ? err.message : String(err), TOAST.BAD);
+    toastMsg(esFalloCargaCsv(err) ? MSG_CSV_SIN_CARGAR : err instanceof Error ? err.message : String(err), TOAST.BAD);
   }
 }
 

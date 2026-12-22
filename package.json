@@ -38,7 +38,8 @@
     "test:enlace": "node tests/sync-enlace.spec.mjs",
     "test:e2e-cuentas": "node tests/e2e-a13-verificacion.spec.mjs && node tests/e2e-a5-empleado.spec.mjs",
     "test:playwright": "playwright test",
-    "medir:precache": "node scripts/medir-precache.mjs dist"
+    "medir:precache": "node scripts/medir-precache.mjs dist",
+    "bench": "vitest bench --run"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.2",

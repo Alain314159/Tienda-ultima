@@ -76,7 +76,7 @@
       <div class="card">
         <h2 class="card-title"><icon name="list" :size="18" :color="'var(--mut)'"></icon> Historial de fiados</h2>
         <div v-if="fiadosCliente.length === 0" class="empty">Sin fiados registrados</div>
-        <div v-for="f in fiadosCliente" :key="f.id" class="item">
+        <div v-for="f in fiadosClienteMostrados" :key="f.id" class="item">
           <div class="info u-634a28be">
             <div class="nm">
               Venta {{ fmtFH(f.fechaVenta) }} · Total {{ fmt(f.total) }} · Abonado {{ fmt(f.abonado) }} ·
@@ -100,6 +100,11 @@
             </button>
             <button class="link-btn" :aria-label="'Saldar el fiado de ' + f.cliente" @click="saldar(f)">Saldar</button>
           </div>
+        </div>
+        <div v-if="fiadosClienteHayMas" class="hist-mas">
+          <button class="link-btn" @click="pagFiadosCliente.mostrarMas()">
+            {{ pagFiadosCliente.etiquetaMostrarMas(fiadosClienteRestantes) }}
+          </button>
         </div>
       </div>
       <AbonoFiadoModal :fiado="fiadoAbono" @cerrar="fiadoAbono = null" @registrado="trasAbono" />
@@ -144,7 +149,7 @@
         <!-- R3 E1: la fila es operable por teclado (role + tabindex +
              teclaActiva), como en Inventario/Ventas: antes solo @click. -->
         <div
-          v-for="c in deudoresFiltrados"
+          v-for="c in deudoresMostrados"
           :key="c.id"
           class="item u-74fa97c2"
           role="button"
@@ -163,6 +168,11 @@
           </div>
           <span class="link-btn">Ver ficha →</span>
         </div>
+        <div v-if="deudoresHayMas" class="hist-mas">
+          <button class="link-btn" @click="pagDeudores.mostrarMas()">
+            {{ pagDeudores.etiquetaMostrarMas(deudoresRestantes) }}
+          </button>
+        </div>
       </div>
 
       <!-- YA NO DEBEN -->
@@ -171,7 +181,7 @@
           <icon name="check" :size="18" :color="'var(--mut)'"></icon> Ya no deben ({{ sinDeudaFiltrados.length }})
         </h2>
         <div
-          v-for="c in sinDeudaFiltrados"
+          v-for="c in sinDeudaMostrados"
           :key="c.id"
           class="item u-74fa97c2"
           role="button"
@@ -189,6 +199,11 @@
             <div v-if="c.notas" class="det">{{ c.notas }}</div>
           </div>
           <span class="link-btn">Ver ficha →</span>
+        </div>
+        <div v-if="sinDeudaHayMas" class="hist-mas">
+          <button class="link-btn" @click="pagSinDeuda.mostrarMas()">
+            {{ pagSinDeuda.etiquetaMostrarMas(sinDeudaRestantes) }}
+          </button>
         </div>
       </div>
     </template>
@@ -210,6 +225,7 @@ import { useCompartir } from '../composables/useCompartir';
 import AbonoFiadoModal from '../components/AbonoFiadoModal.vue';
 import { useUIStore } from '../stores/useUIStore';
 import { useRecibo } from '../composables/useRecibo';
+import { usePaginacion } from '../composables/usePaginacion';
 import { ultimoAbonoDe } from '../stores/useFiadosStore';
 import { teclaActiva } from '../utils/teclado';
 import { plural, contienePlegado, plegarAcentos } from '../utils/texto';
@@ -246,6 +262,21 @@ onMounted(async () => {
 const busq = ref('');
 const deudoresFiltrados = computed(() => filtrar(clientesStore.deudores));
 const sinDeudaFiltrados = computed(() => filtrar(clientesStore.sinDeuda));
+// SIMPLIFICAR 16 (2026-12-22): paginación 20/pág + «Mostrar más»
+// (usePaginacion, mismo patrón que Fiados/Inventario) en las listas
+// que crecen sin tope. Al buscar se vuelve a la primera página.
+const pagDeudores = usePaginacion();
+const deudoresMostrados = computed(() => pagDeudores.itemsMostrados(deudoresFiltrados.value));
+const deudoresHayMas = computed(() => pagDeudores.hayMas(deudoresFiltrados.value));
+const deudoresRestantes = computed(() => pagDeudores.restantes(deudoresFiltrados.value));
+const pagSinDeuda = usePaginacion();
+const sinDeudaMostrados = computed(() => pagSinDeuda.itemsMostrados(sinDeudaFiltrados.value));
+const sinDeudaHayMas = computed(() => pagSinDeuda.hayMas(sinDeudaFiltrados.value));
+const sinDeudaRestantes = computed(() => pagSinDeuda.restantes(sinDeudaFiltrados.value));
+watch(busq, () => {
+  pagDeudores.reset();
+  pagSinDeuda.reset();
+});
 function filtrar(lista: Cliente[]): Cliente[] {
   // R4 P1: la búsqueda pliega acentos («cafe» encuentra «Café»).
   const q = plegarAcentos(busq.value).trim();
@@ -266,6 +297,13 @@ function fmtFechaCorta(fecha?: string | null): string {
 // ===== FICHA DE CLIENTE =====
 const seleccionado = ref<Cliente | null>(null);
 const fiadosCliente = ref<Fiado[]>([]);
+// SIMPLIFICAR 16: historial de fiados de la ficha paginado igual;
+// al cambiar de cliente se vuelve a la primera página.
+const pagFiadosCliente = usePaginacion();
+const fiadosClienteMostrados = computed(() => pagFiadosCliente.itemsMostrados(fiadosCliente.value));
+const fiadosClienteHayMas = computed(() => pagFiadosCliente.hayMas(fiadosCliente.value));
+const fiadosClienteRestantes = computed(() => pagFiadosCliente.restantes(fiadosCliente.value));
+watch(idActual, () => pagFiadosCliente.reset());
 const edicion = ref({ telefono: '', notas: '', limiteCredito: '' });
 const guardandoEdicion = ref(false);
 

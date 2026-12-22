@@ -118,14 +118,21 @@ export const useVentasStore = defineStore('ventas', () => {
     const busq = plegarAcentos(useUIStore().busqVenta).trim();
     const stockMap = useLotesStore().stockMap;
 
-    return useProductosStore().prodsActivos.filter((p) => {
-      if ((stockMap[p.id] || 0) <= 0) return false;
+    // SIMPLIFICAR 16 (2026-12-22): capada a 20 como `listaCompra` de
+    // ComprasView. Sin tope, abrir el buscador con cientos de productos
+    // con stock renderizaba todos los nodos del desplegable; con tope
+    // se corta también el filtrado al llegar a 20. Para ver otro
+    // producto se escribe más búsqueda, igual que en Compras.
+    const out: ReturnType<typeof useProductosStore>['prodsActivos'] = [];
+    for (const p of useProductosStore().prodsActivos) {
+      if ((stockMap[p.id] || 0) <= 0) continue;
       // Render defensivo: nombre/codigo corruptos (inyeccion BD) no deben
       // matar la vista — se comparan como cadena vacia
-      if (busq && !(contienePlegado(p.nombre || '', busq) || contienePlegado(String(p.codigo ?? ''), busq)))
-        return false;
-      return true;
-    });
+      if (busq && !(contienePlegado(p.nombre || '', busq) || contienePlegado(String(p.codigo ?? ''), busq))) continue;
+      out.push(p);
+      if (out.length >= 20) break;
+    }
+    return out;
   });
 
   /**

@@ -192,6 +192,20 @@ export default defineConfig(({ mode }) => {
               'assets/purify.es-*.js',
               'assets/chart-vendor-*.js',
               'assets/zxing-vendor-*.js',
+              // SIMPLIFICAR 16 (2026-12-22): OTA fuera del precache web.
+              // `sync/ota.ts` solo actúa en el APK (main.ts lo importa
+              // dinámico tras `esNativo()`); en web solo lo arrastra el
+              // panel de estado, que se abre a mano. Sin precache, la
+              // primera apertura del panel sin internet no carga el
+              // chunk; tras la primera con internet queda en la caché
+              // runtime de abajo. En el APK no hay service worker: el
+              // chunk viaja en el bundle igual que antes.
+              'assets/ota-*.js',
+              // SIMPLIFICAR 16: CSV (PapaParse) con import dinámico en
+              // InventarioView: exportar/importar productos es ocasional,
+              // no diario. Mismo patrón que PDF/gráficos: primera vez
+              // con internet (la vista avisa), después caché runtime.
+              'assets/csv-*.js',
             ],
             // W-M1: sin regla de Google Fonts: la app usa pila de fuentes
             // del sistema (src/styles.css) y la CSP (`font-src 'self'
@@ -208,7 +222,7 @@ export default defineConfig(({ mode }) => {
                 // globIgnores); REN-P1: purify también, por si algún día
                 // se usa doc.html().
                 urlPattern:
-                  /\/assets\/(jspdf\.es\.min|jspdf\.plugin\.autotable|html2canvas|canvg-vendor|supabase-vendor|purify\.es|chart-vendor)-[^/]+\.js$/,
+                  /\/assets\/(jspdf\.es\.min|jspdf\.plugin\.autotable|html2canvas|canvg-vendor|supabase-vendor|purify\.es|chart-vendor|ota|csv)-[^/]+\.js$/,
                 handler: 'CacheFirst',
                 options: {
                   cacheName: 'vendor-bajo-demanda',
@@ -280,7 +294,7 @@ export default defineConfig(({ mode }) => {
         resolveDependencies(_filename, deps) {
           return deps.filter(
             (d) =>
-              !/(jspdf|html2canvas|canvg-vendor|chart-vendor|supabase-vendor|jsqr-vendor|qr-vendor|search-vendor|zxing-vendor)/.test(
+              !/(jspdf|html2canvas|canvg-vendor|chart-vendor|supabase-vendor|jsqr-vendor|qr-vendor|search-vendor|zxing-vendor|ota-|csv-)/.test(
                 d
               )
           );

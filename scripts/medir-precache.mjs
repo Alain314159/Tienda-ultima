@@ -17,6 +17,12 @@
  * (~2 %). Subirlo exige justificar qué entra nuevo en la primera
  * instalación; bajarlo cuando el precache adelgace (trinquete).
  *
+ * Trinquete 2026-12-22 (SIMPLIFICAR 16): iconos PNG optimizados
+ * (paleta 256), OTA y CSV/PapaParse fuera del precache web. Build
+ * real antes/después: 1.733,67 KiB (126 entradas) → 1.627,42 KiB
+ * (126), −106,25 KiB (−6,1 %). Presupuesto bajado en la misma
+ * proporción: 1.775 × 1.627,42 / 1.733,67 ≈ 1.666 KiB.
+ *
  * Uso: node scripts/medir-precache.mjs [dist]
  * En CI corre tras el build en quality.yml (gate: si crece, rojo).
  * Avisa (warning, sin fallar) al pasar del 99 % del presupuesto.
@@ -28,7 +34,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 /** Presupuesto del precache en KiB (ver cabecera). */
-export const PRESUPUESTO_PRECACHE_KIB = 1775;
+export const PRESUPUESTO_PRECACHE_KIB = 1666;
 
 /** URLs del manifiesto de precache embebido en el service worker. */
 export function extraerUrlsPrecache(swTexto) {

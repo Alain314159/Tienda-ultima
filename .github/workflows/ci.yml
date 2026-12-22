@@ -2,6 +2,10 @@ name: CI
 
 # Quality gates para PRs. Los pushes a las ramas de entrega los cubre
 # deploy.yml (pipeline completo: gates → build web + Pages → APK firmado).
+# Este es el ÚNICO disparo del E2E en PR: e2e.yml ya no tiene trigger
+# pull_request propio (antes corría dos veces por PR). Los
+# timeout-minutes viven en los jobs que ejecutan (quality.yml/e2e.yml);
+# un job que llama a un workflow reutilizable no los admite.
 on:
   pull_request:
 

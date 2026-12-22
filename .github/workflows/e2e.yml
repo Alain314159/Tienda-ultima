@@ -19,30 +19,11 @@ name: E2E + Lighthouse
 # así.
 
 on:
+  # Sin trigger pull_request propio: en PR lo llama ci.yml (y en push a
+  # main, deploy.yml). Con trigger propio, cada PR corría el E2E dos
+  # veces (una por ci.yml y otra por este archivo) sin gate extra.
   workflow_call:
   workflow_dispatch:
-  pull_request:
-    paths:
-      - 'src/**'
-      - 'tests/smoke.spec.mjs'
-      - 'tests/functional.spec.mjs'
-      - 'tests/flujos-anular-arqueo-cierre.spec.mjs'
-      - 'tests/e2e-b5/**'
-      - 'tests/playwright-b5.config.mjs'
-      - 'tests/sync-enlace.spec.mjs'
-      - 'tests/e2e-a13-verificacion.spec.mjs'
-      - 'tests/e2e-a5-empleado.spec.mjs'
-      - 'tests/*.spec.ts'
-      - 'tests/e2e/**'
-      - 'playwright.config.ts'
-      - 'tests/fixtures/**'
-      - 'public/**'
-      - 'index.html'
-      - 'package.json'
-      - 'package-lock.json'
-      - 'vite.config.ts'
-      - '.github/workflows/e2e.yml'
-
 permissions:
   contents: read
 
@@ -50,6 +31,7 @@ jobs:
   e2e:
     name: E2E smoke + funcional (Chromium móvil)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -136,6 +118,7 @@ jobs:
     # reactivarlo al retomar el sistema, quitar este `if: false`.
     if: false
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -178,6 +161,7 @@ jobs:
   playwright-specs:
     name: Playwright specs (63 tests, axe real)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -222,6 +206,7 @@ jobs:
   lighthouse:
     name: Lighthouse (performance / a11y / best-practices)
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4

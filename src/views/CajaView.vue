@@ -457,7 +457,7 @@
         cierres
       </h2>
       <div v-if="cierres.length === 0" class="empty">Aún no hay cierres de período.</div>
-      <div v-for="c in cierresStore.cierresOrdenados" :key="c.id" class="item u-9bda1490">
+      <div v-for="c in cierresMostrados" :key="c.id" class="item u-9bda1490">
         <div class="u-d630cb23">
           <div class="nm">{{ c.periodo }}</div>
           <b :class="c.ganancia >= 0 ? 'pos' : 'neg'">{{ fmt(c.ganancia) }}</b>
@@ -484,6 +484,11 @@
             Mermas: <b class="neg">-{{ fmt(c.mermas) }}</b>
           </div>
         </div>
+      </div>
+      <div v-if="cierresHayMas" class="hist-mas">
+        <button class="link-btn" @click="pagCierres.mostrarMas()">
+          {{ pagCierres.etiquetaMostrarMas(cierresRestantes) }}
+        </button>
       </div>
     </div>
 
@@ -785,6 +790,14 @@ const pagSocios = usePaginacion();
 const sociosMostrados = computed(() => pagSocios.itemsMostrados(sociosFiltrados.value));
 const sociosHayMas = computed(() => pagSocios.hayMas(sociosFiltrados.value));
 const sociosRestantes = computed(() => pagSocios.restantes(sociosFiltrados.value));
+
+// SIMPLIFICAR 16 (2026-12-22): el historial de cierres también pagina
+// con el mismo paginador (crece un cierre por período, sin tope, y
+// renderizaba todos). Socios e historial de movimientos ya paginaban.
+const pagCierres = usePaginacion();
+const cierresMostrados = computed(() => pagCierres.itemsMostrados(cierresStore.cierresOrdenados));
+const cierresHayMas = computed(() => pagCierres.hayMas(cierresStore.cierresOrdenados));
+const cierresRestantes = computed(() => pagCierres.restantes(cierresStore.cierresOrdenados));
 
 // P1 (HITO 3): lo que aún deben los clientes, desglosado de la ganancia
 // disponible. FIX-A (R1 E-NUEVO-3): es el total VIVO de fiados

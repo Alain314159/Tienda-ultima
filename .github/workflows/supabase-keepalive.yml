@@ -29,6 +29,7 @@ permissions: {}
 jobs:
   ping:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Peticiones a la nube
         env:
@@ -60,6 +61,7 @@ jobs:
     needs: ping
     if: github.event_name == 'schedule' || inputs.forzar_renovacion
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: write
     steps:

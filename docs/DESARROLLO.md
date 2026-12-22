@@ -89,13 +89,13 @@ Workflows en `.github/workflows/`:
 | Workflow                 | Qué hace                                                                                                                                            |
 | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `quality.yml`            | Gates de calidad: `npm ci`, lint, typecheck, tests con cobertura, build (Node 22)                                                                   |
-| `e2e.yml`                | E2E con Playwright + Lighthouse                                                                                                                     |
+| `e2e.yml`                | E2E con Playwright + Lighthouse (sin trigger propio de PR: lo llaman `ci.yml` en PR y `deploy.yml` en push; así corre una vez por PR)                |
 | `e2e-matrix.yml`         | Matriz de E2E                                                                                                                                       |
 | `ci.yml`                 | CI en PRs: quality + E2E                                                                                                                            |
 | `deploy.yml`             | **Tests, Build & Deploy**: en cada push a `main`, quality → e2e → build web (Node 24) → GitHub Pages → APK firmado (artifact `tiendapro-release-…`) |
 | `supabase-keepalive.yml` | Mantiene despierto el proyecto de Supabase (programado)                                                                                             |
 
-El despliegue web publica en GitHub Pages con base `/Tienda-ultima/` (`https://alain314159.github.io/Tienda-ultima/`). El APK se firma con el keystore de los _secrets_ de GitHub Actions y se verifica con `apksigner` antes de publicarlo.
+Todo job que ejecuta lleva `timeout-minutes`. El despliegue web publica en GitHub Pages con base `/Tienda-ultima/` (`https://alain314159.github.io/Tienda-ultima/`). El APK se firma con el keystore de los _secrets_ de GitHub Actions y se verifica con `apksigner` antes de publicarlo.
 
 ## Actualizaciones
 

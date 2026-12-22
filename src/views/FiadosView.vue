@@ -60,7 +60,7 @@
         <h2 class="card-title">
           <icon name="alert" :size="18" color="var(--bad-d)"></icon> Vencidos ({{ vencidosFiltrados.length }})
         </h2>
-        <div v-for="f in vencidosFiltrados" :key="f.id" class="item" :id="'ref-' + f.id">
+        <div v-for="f in vencidosMostrados" :key="f.id" class="item" :id="'ref-' + f.id">
           <div class="info u-634a28be">
             <div class="nm">
               <router-link
@@ -110,6 +110,11 @@
             </button>
           </div>
         </div>
+        <div v-if="vencidosHayMas" class="hist-mas">
+          <button class="link-btn" @click="pagVencidos.mostrarMas()">
+            {{ pagVencidos.etiquetaMostrarMas(vencidosRestantes) }}
+          </button>
+        </div>
       </div>
 
       <!-- PENDIENTES -->
@@ -121,7 +126,7 @@
         <div v-if="pendientesFiltrados.length === 0" class="empty">
           Sin fiados pendientes. Los fiados se crean al cobrar una venta como fiado.
         </div>
-        <div v-for="f in pendientesFiltrados" :key="f.id" class="item" :id="'ref-' + f.id">
+        <div v-for="f in pendientesMostrados" :key="f.id" class="item" :id="'ref-' + f.id">
           <div class="info u-634a28be">
             <div class="nm">
               <router-link
@@ -170,6 +175,11 @@
               Recordar por WhatsApp
             </button>
           </div>
+        </div>
+        <div v-if="pendientesHayMas" class="hist-mas">
+          <button class="link-btn" @click="pagPendientes.mostrarMas()">
+            {{ pagPendientes.etiquetaMostrarMas(pendientesRestantes) }}
+          </button>
         </div>
       </div>
 
@@ -223,7 +233,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, watch } from 'vue';
 import { fmt, fmtFH } from '../utils/formato';
 import { generarTextoRecordatorioFiado } from '../utils/whatsapp';
 import type { Fiado } from '../types';
@@ -304,6 +314,23 @@ const pagPagados = usePaginacion();
 const pagadosMostrados = computed(() => pagPagados.itemsMostrados(pagadosFiltrados.value));
 const pagadosHayMas = computed(() => pagPagados.hayMas(pagadosFiltrados.value));
 const pagadosRestantes = computed(() => pagPagados.restantes(pagadosFiltrados.value));
+
+// SIMPLIFICAR 16 (2026-12-22): vencidos y pendientes con el mismo
+// paginador que pagados (antes renderizaban la lista entera). Al
+// buscar se vuelve a la primera página en las tres listas.
+const pagVencidos = usePaginacion();
+const vencidosMostrados = computed(() => pagVencidos.itemsMostrados(vencidosFiltrados.value));
+const vencidosHayMas = computed(() => pagVencidos.hayMas(vencidosFiltrados.value));
+const vencidosRestantes = computed(() => pagVencidos.restantes(vencidosFiltrados.value));
+const pagPendientes = usePaginacion();
+const pendientesMostrados = computed(() => pagPendientes.itemsMostrados(pendientesFiltrados.value));
+const pendientesHayMas = computed(() => pagPendientes.hayMas(pendientesFiltrados.value));
+const pendientesRestantes = computed(() => pagPendientes.restantes(pendientesFiltrados.value));
+watch(busq, () => {
+  pagVencidos.reset();
+  pagPendientes.reset();
+  pagPagados.reset();
+});
 
 /** Fecha corta dd/mm/aaaa a partir de ISO o YYYY-MM-DD. */
 function fmtFechaCorta(fecha?: string | null): string {
