@@ -5,20 +5,20 @@
       <div class="lbl"><icon name="package" :size="14" color="#fff"></icon> Valor del inventario</div>
       <div class="val">{{ fmt(valorInventario) }}</div>
       <div class="sub">{{ fmtCant(unidadesTotal) }} unidades · {{ lotesActivos.length }} lotes</div>
-      <div class="u-ae08d35c">
-        <button class="u-c114fd6d" @click="ui.shareSheetAbierto = true">
-          <icon name="share" :size="12" color="#fff"></icon> Compartir precios
-        </button>
-      </div>
     </div>
 
     <div class="u-18383994">
       <button class="btn pri u-83e2274a" @click="abrirCrearProducto()">
         <icon name="tag" :size="16" color="#fff"></icon> Crear producto
       </button>
-      <!-- CSV (#7): exportar el catálogo e importar productos desde un archivo. -->
-      <button class="btn ghost u-531f9f01" @click="exportarCSV">Exportar CSV</button>
-      <button class="btn ghost u-531f9f01" @click="csvInputRef?.click()">Importar CSV</button>
+      <!-- Lo diario delante (2026-12-22): CSV y compartir precios son
+           ocasionales y viven en este menú plegado, no junto a Crear. -->
+      <details class="u-531f9f01">
+        <summary>Más acciones</summary>
+        <button class="btn ghost" @click="ui.shareSheetAbierto = true">Compartir precios</button>
+        <button class="btn ghost" @click="exportarCSV">Exportar CSV</button>
+        <button class="btn ghost" @click="csvInputRef?.click()">Importar CSV</button>
+      </details>
       <input
         class="u-5790ffba"
         ref="csvInputRef"
@@ -27,6 +27,13 @@
         aria-label="Elegir archivo CSV para importar"
         @change="importarCSV"
       />
+    </div>
+
+    <!-- Ajuste de stock desde Inventario (2026-12-22): el mismo
+         formulario de Caja, con el producto de la fila ya elegido. -->
+    <div v-if="ajusteProductoId">
+      <MermaAjuste :producto-id-inicial="ajusteProductoId" />
+      <button class="btn ghost" @click="ajusteProductoId = ''">Cerrar ajuste de stock</button>
     </div>
 
     <!-- FORMULARIO DE PRODUCTO (antes en ProductosView): modal centrado
@@ -61,83 +68,82 @@
               {{ s }}
             </button>
           </div>
-          <div class="grid2">
-            <div>
-              <label class="fld-label" for="prod-precio">Precio de venta</label>
-              <input
-                id="prod-precio"
-                v-model="prodForm.precio"
-                type="number"
-                inputmode="decimal"
-                step="0.01"
-                placeholder="Precio de venta"
-              />
-            </div>
-            <div>
-              <label class="fld-label" for="prod-stockmin">Stock mínimo</label>
-              <input
-                id="prod-stockmin"
-                v-model="prodForm.stockMin"
-                type="number"
-                inputmode="decimal"
-                step="0.1"
-                placeholder="Stock mín."
-              />
-            </div>
-          </div>
-          <label class="fld-label" for="prod-unidad">Unidad (opcional)</label>
+          <label class="fld-label" for="prod-precio">Precio de venta</label>
           <input
-            class="u-4d1411da"
-            id="prod-unidad"
-            v-model="prodForm.unidad"
-            type="text"
-            placeholder="Unidad (opcional: und, kg, lt...)"
-            maxlength="20"
-            autocorrect="on"
-            autocapitalize="sentences"
+            id="prod-precio"
+            v-model="prodForm.precio"
+            type="number"
+            inputmode="decimal"
+            step="0.01"
+            placeholder="Precio de venta"
           />
-
-          <!-- Venta por peso (#3, lote N1): cantidades fraccionarias (0.5 lb)
-           a precio por unidad de peso. La unidad de arriba (lb/kg) es la
-           unidad de peso y de stock. -->
-          <label class="u-23420132">
-            <input id="prod-porpeso" v-model="prodForm.porPeso" type="checkbox" />
-            Se vende por peso (cantidades con decimales, ej. 0.5 lb)
-          </label>
-
           <!-- Favorito (#7, lote N1): aparece en la fila de favoritos de
-           Ventas para venderlo con un toque. También se marca con la
-           pulsación larga sobre el producto. -->
+               Ventas para venderlo con un toque. También se marca con la
+               pulsación larga sobre el producto. -->
           <label class="u-23420132">
             <input id="prod-favorito" v-model="prodForm.favorito" type="checkbox" />
             ★ Favorito (acceso rápido en Ventas)
           </label>
+          <!-- Crear corto (2026-12-22): nombre + precio + favorito; el
+               resto queda plegado. Al editar se abre para verlo todo.
+               Nace sin stock: no se pide stock ni coste. -->
+          <details class="u-4d1411da" :open="!!prodForm.editId">
+            <summary>Más datos (opcional)</summary>
+            <label class="fld-label" for="prod-stockmin">Stock mínimo</label>
+            <input
+              id="prod-stockmin"
+              v-model="prodForm.stockMin"
+              type="number"
+              inputmode="decimal"
+              step="0.1"
+              placeholder="Stock mín."
+            />
+            <label class="fld-label" for="prod-unidad">Unidad (opcional)</label>
+            <input
+              class="u-4d1411da"
+              id="prod-unidad"
+              v-model="prodForm.unidad"
+              type="text"
+              placeholder="Unidad (opcional: und, kg, lt...)"
+              maxlength="20"
+              autocorrect="on"
+              autocapitalize="sentences"
+            />
 
-          <label class="fld-label" for="prod-codigo">Código de barras (opcional)</label>
-          <input
-            class="u-4d1411da"
-            id="prod-codigo"
-            v-model="prodForm.codigo"
-            type="text"
-            inputmode="text"
-            placeholder="EAN-13, UPC o Code128 (opcional)"
-            maxlength="50"
-            autocorrect="off"
-            autocapitalize="off"
-            spellcheck="false"
-          />
+            <!-- Venta por peso (#3, lote N1): cantidades fraccionarias (0.5 lb)
+           a precio por unidad de peso. La unidad de arriba (lb/kg) es la
+           unidad de peso y de stock. -->
+            <label class="u-23420132">
+              <input id="prod-porpeso" v-model="prodForm.porPeso" type="checkbox" />
+              Se vende por peso (cantidades con decimales, ej. 0.5 lb)
+            </label>
 
-          <label class="fld-label" for="prod-nota">Nota interna (opcional)</label>
-          <textarea
-            id="prod-nota"
-            v-model="prodForm.nota"
-            placeholder="Nota interna (opcional)"
-            rows="2"
-            maxlength="500"
-            autocorrect="on"
-            autocapitalize="sentences"
-            class="texto-09 u-1f3353c0"
-          ></textarea>
+            <label class="fld-label" for="prod-codigo">Código de barras (opcional)</label>
+            <input
+              class="u-4d1411da"
+              id="prod-codigo"
+              v-model="prodForm.codigo"
+              type="text"
+              inputmode="text"
+              placeholder="EAN-13, UPC o Code128 (opcional)"
+              maxlength="50"
+              autocorrect="off"
+              autocapitalize="off"
+              spellcheck="false"
+            />
+
+            <label class="fld-label" for="prod-nota">Nota interna (opcional)</label>
+            <textarea
+              id="prod-nota"
+              v-model="prodForm.nota"
+              placeholder="Nota interna (opcional)"
+              rows="2"
+              maxlength="500"
+              autocorrect="on"
+              autocapitalize="sentences"
+              class="texto-09 u-1f3353c0"
+            ></textarea>
+          </details>
 
           <button class="btn pri" @click="guardarProducto()" :disabled="guardandoProducto">
             {{ guardandoProducto ? 'Guardando…' : prodForm.editId ? 'Actualizar' : 'Guardar' }}
@@ -256,6 +262,18 @@
           <div v-if="g.lotes.length" class="det u-acd7eba8">
             Valor total: <b class="pos">{{ fmt(g.valorTotal) }}</b>
           </div>
+          <!-- Precio editable en un campo (2026-12-22), sin abrir el
+               formulario completo: guarda por la misma vía que Editar. -->
+          <label class="fld-label" :for="'precio-' + g.id">Precio de venta</label>
+          <input
+            :id="'precio-' + g.id"
+            v-model="precioEditado[g.id]"
+            type="number"
+            inputmode="decimal"
+            step="0.01"
+            :placeholder="String(g.precio)"
+          />
+          <button type="button" class="btn ok" @click="guardarPrecioFila(g)">Guardar precio</button>
         </div>
       </div>
     </div>
@@ -275,7 +293,7 @@
           <div class="handle"></div>
           <DialogTitle as="div" class="sheet-group">{{ lpProducto?.nombre }}</DialogTitle>
           <DialogDescription class="sr-only">
-            Acciones del producto: editar, marcar favorito, archivar o restaurar.
+            Acciones del producto: editar, marcar favorito, ajustar stock, archivar o restaurar.
           </DialogDescription>
           <div class="sheet-grid u-d43ad9f2">
             <button
@@ -294,6 +312,13 @@
             >
               <icon name="star" :size="22" color="#f59e0b"></icon
               >{{ lpProducto?.favorito ? 'Quitar favorito' : 'Favorito' }}
+            </button>
+            <button
+              class="sheet-btn"
+              :aria-label="'Ajustar stock de ' + (lpProducto?.nombre || 'producto')"
+              @click="ajustarDesdeSheet()"
+            >
+              <icon name="package" :size="22"></icon>Ajustar stock
             </button>
             <button
               v-if="lpProducto && !lpProducto.archivado"
@@ -418,6 +443,7 @@ import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
 import { teclaActiva } from '../utils/teclado';
 import { useFormularioProducto } from './inventario/useFormularioProducto';
+import MermaAjuste from '../components/MermaAjuste.vue';
 
 // Router capturado en setup: useRouter() dentro de un handler de
 // click pierde el contexto de inyección y no navega (oleada 2).
@@ -623,12 +649,14 @@ async function guardarProducto() {
     const idGuardado = await productosStore.guardarProducto(prodForm.value);
     toastMsg(esAlta ? 'Producto guardado' : 'Producto actualizado');
     cerrarFormProducto();
-    // 2026-12-22: si se venía de Compras (búsqueda sin resultados), el
-    // flujo continúa solo a la compra del producto recién creado, sin
-    // diálogo intermedio. Sin router se cae a la oferta de abajo.
-    if (esAlta && idGuardado && origenCreacion.value === 'compras' && router) {
-      origenCreacion.value = '';
+    // 2026-12-22: si se venía de Compras o de Ventas (búsqueda sin
+    // resultados), el flujo continúa solo a la compra del producto
+    // recién creado, sin diálogo intermedio (desde Ventas, al guardar
+    // la compra se vuelve a la venta con el producto en el carrito).
+    // Sin router se cae a la oferta de abajo.
+    if (esAlta && idGuardado && (origenCreacion.value === 'compras' || origenCreacion.value === 'ventas') && router) {
       irACompraDeCreado(idGuardado);
+      origenCreacion.value = '';
       return;
     }
     // Oleada 2: tras crear (no al editar) se ofrece registrar la
@@ -787,6 +815,41 @@ function clickGrupo(g: (typeof invAgrupado.value)[number]) {
 function cerrarSheet() {
   lpProducto.value = null;
   lpDisparado = false;
+}
+
+const ajusteProductoId = ref('');
+const precioEditado = ref<Record<string, string>>({});
+
+function ajustarDesdeSheet() {
+  const p = lpProducto.value;
+  cerrarSheet();
+  if (p) ajusteProductoId.value = p.id;
+}
+
+/** Guarda el precio tecleado en la fila por la misma vía que el
+ *  formulario completo (validación precio > 0 y sync). */
+async function guardarPrecioFila(g: (typeof invAgrupado.value)[number]) {
+  const nuevo = precioEditado.value[g.id];
+  if (nuevo === undefined || nuevo === '') return toastMsg('Escribe el precio nuevo', TOAST.BAD);
+  const p = productosStore.productos.find((x) => x.id === g.id);
+  if (!p) return;
+  try {
+    await productosStore.guardarProducto({
+      editId: p.id,
+      nombre: p.nombre,
+      precio: nuevo,
+      stockMin: p.stockMinimo ?? 5,
+      unidad: p.unidad || '',
+      nota: p.nota || '',
+      codigo: p.codigo || '',
+      porPeso: p.porPeso === true,
+      favorito: p.favorito === true,
+    });
+    delete precioEditado.value[g.id];
+    toastMsg('Precio de venta actualizado');
+  } catch (e) {
+    toastMsg(e instanceof Error ? e.message : String(e), TOAST.BAD);
+  }
 }
 
 function editarDesdeSheet() {

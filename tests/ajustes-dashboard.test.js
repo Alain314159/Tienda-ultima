@@ -105,8 +105,8 @@ describe('AjustesModal: secciones', () => {
     expect(filas[2]).toContain('Datos y seguridad');
     expect(filas[3]).toContain('Ventas e inventario');
     expect(filas[4]).toContain('Notificaciones y avisos');
-    expect(filas[5]).toContain('Acerca de Tienda Pro');
-    expect(w.text()).toContain('Borrar todos los datos');
+    expect(filas[5]).toContain('Mantenimiento');
+    expect(w.text()).not.toContain('Borrar todos los datos');
     w.unmount();
   });
 
@@ -204,6 +204,7 @@ describe('AjustesModal: secciones', () => {
 
   it('Borrar todos los datos dispara borrarTodo (confirm visible)', async () => {
     const w = montarAjustes();
+    await irA(w, 'mantenimiento');
     const btn = w.findAll('button').filter((b) => b.text().includes('Borrar todos los datos'));
     expect(btn.length).toBe(1);
     await btn[0].trigger('click');

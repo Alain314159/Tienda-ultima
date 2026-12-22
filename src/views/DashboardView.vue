@@ -7,6 +7,53 @@
       <div class="sub">Inventario: {{ fmt(lotesStore.valorInventario) }}</div>
     </div>
 
+    <!-- Puerta del dinero inicial (2026-12-22): primer arranque o caja
+         a 0 sin movimientos. Entra como movimiento del dueño (aporte
+         sin socio, la vía existente); sin socios y sin mecánica nueva. -->
+    <div v-if="mostrarPuertaDinero" class="card">
+      <h2 class="card-title">
+        <icon name="wallet" :size="18" color="var(--pri-txt)"></icon> ¿Con cuánto dinero empiezas?
+      </h2>
+      <label class="fld-label" for="dinero-inicial">Dinero en caja al empezar</label>
+      <input
+        id="dinero-inicial"
+        v-model="dineroInicial"
+        type="number"
+        inputmode="decimal"
+        step="0.01"
+        placeholder="Monto"
+      />
+      <button class="btn pri" :disabled="guardandoDineroInicial" @click="guardarDineroInicial">
+        {{ guardandoDineroInicial ? 'Guardando…' : 'Empezar con este dinero' }}
+      </button>
+      <button class="btn ghost" @click="puertaDineroDescartada = true">Empezar sin dinero</button>
+    </div>
+
+    <!-- Resumen de HOY (2026-12-22): el día sin cerrar nada. -->
+    <div class="card">
+      <h2 class="card-title"><icon name="calendar" :size="18" color="var(--pri-txt)"></icon> Hoy</h2>
+      <div class="row">
+        <span>Ventas de hoy</span>
+        <b>{{ fmt(resumenHoy.ventasMonto) }} ({{ resumenHoy.ventasNum }})</b>
+      </div>
+      <div class="row">
+        <span>Gastos de hoy</span>
+        <b class="neg">{{ fmt(resumenHoy.gastosMonto) }}</b>
+      </div>
+      <div class="row">
+        <span>Abonos cobrados hoy</span>
+        <b class="pos">{{ fmt(resumenHoy.abonosMonto) }}</b>
+      </div>
+      <div class="row">
+        <span>Fiados que vencen hoy</span>
+        <b>{{ resumenHoy.fiadosVencenHoyNum }} ({{ fmt(resumenHoy.fiadosVencenHoyMonto) }})</b>
+      </div>
+      <div class="row">
+        <span>Arqueo de hoy</span>
+        <b>{{ resumenHoy.arqueoHecho ? 'Hecho' : 'Sin hacer' }}</b>
+      </div>
+    </div>
+
     <div
       v-if="productosStore.productosBajoStock.length || productosStore.productosAgotados.length"
       class="alert-box-stock"
@@ -103,14 +150,24 @@
          El resumen de HOY lo pone otra zona en este mismo archivo:
          este recorte no toca esa sección. -->
 
-    <div class="card rec-card" v-if="recomendaciones.length">
+    <div class="card rec-card" v-if="recomendaciones.length || fiadosVencidosNum > 0">
       <h2 class="card-title">
         <icon name="zap" :size="18" :color="'var(--warn-txt)'"></icon>
-        Recomendaciones
+        Avisos
         <span v-if="recomendacionesUrgentes > 0" class="badge out u-7fd7ef73"
           >{{ recomendacionesUrgentes }} {{ plural(recomendacionesUrgentes, 'urgente') }}</span
         >
       </h2>
+      <div v-if="fiadosVencidosNum > 0" class="rec-row rec-urgente" @click="irSeccion('fiados')">
+        <div class="rec-body">
+          <div class="rec-title">
+            {{ fiadosVencidosNum }} {{ plural(fiadosVencidosNum, 'fiado') }} vencido{{
+              fiadosVencidosNum === 1 ? '' : 's'
+            }}
+          </div>
+          <div class="rec-detail">Por cobrar vencido: {{ fmt(fiadosStore.totalVencido) }}</div>
+        </div>
+      </div>
       <!-- E15: la recomendación sin destino (sec null) NO es un botón:
            sin cursor pointer, sin hover de botón y sin acción de clic. -->
       <div
@@ -146,7 +203,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
 import { fmt, fmtFecha } from '../utils/formato';
 import type { Recomendacion } from '../types';
@@ -159,6 +216,12 @@ import { useCierresStore } from '../stores/useCierresStore';
 import { useCapitalStore } from '../stores/useCapitalStore';
 import { useUIStore } from '../stores/useUIStore';
 import { useInsightsStore } from '../stores/useInsightsStore';
+import { useGastosStore } from '../stores/useGastosStore';
+import { useFiadosStore, saldoPendienteDe } from '../stores/useFiadosStore';
+import { useComprasStore } from '../stores/useComprasStore';
+import { hoyLocal, fechaLocal } from '../utils/fecha';
+import { n, m } from '../utils/numero';
+import { TOAST } from '../constants';
 import { teclaActiva } from '../utils/teclado';
 import { plural } from '../utils/texto';
 import { ir } from '../utils/navegacion';
@@ -174,13 +237,103 @@ const cierresStore = useCierresStore();
 const capitalStore = useCapitalStore();
 const ui = useUIStore();
 const insights = useInsightsStore();
+const gastosStore = useGastosStore();
+const fiadosStore = useFiadosStore();
+const comprasStore = useComprasStore();
 
 const sec = 'dashboard';
 const cfg = configStore.cfg;
+onMounted(() => {
+  // Resumen de hoy y puerta del dinero inicial leen filas de hoy: se
+  // aseguran las tablas (los agregados de arranque no traen el día).
+  // Sin gráficos en Inicio (ADR-0017): Chart.js no carga aquí.
+  void Promise.all([
+    ventasStore.asegurarVentas(),
+    gastosStore.asegurarGastos(),
+    fiadosStore.asegurarFiados(),
+    comprasStore.asegurarCompras(),
+    cajaStore.asegurarMovCaja(),
+    cajaStore.asegurarArqueos(),
+    capitalStore.cargas.capital.asegurar(),
+    capitalStore.cargas.retiros.asegurar(),
+  ]).catch(() => undefined);
+});
 
-// ===== RECOMENDACIONES =====
-const recomendaciones = computed(() => insights.recomendaciones);
-const recomendacionesUrgentes = computed(() => insights.recomendacionesUrgentes);
+// ===== AVISOS (2026-12-22) =====
+// En Inicio solo avisan stock bajo/agotado, fiados vencidos (fila
+// propia de arriba) y caja sin cerrar; el resto de recomendaciones
+// no se muestra aquí.
+const CLAVES_AVISO_INICIO = ['revisa-inventario', 'cierre-pendiente', 'caja-negativa'];
+const recomendaciones = computed(() =>
+  insights.recomendaciones.filter(
+    (r) => CLAVES_AVISO_INICIO.includes(r.clave || '') || (r.clave || '').startsWith('stock-neg-')
+  )
+);
+const recomendacionesUrgentes = computed(() => recomendaciones.value.filter((r) => r.nivel === 'urgente').length);
+const fiadosVencidosNum = computed(() => fiadosStore.fiadosVencidos.length);
+
+// ===== RESUMEN DE HOY =====
+const resumenHoy = computed(() => {
+  const hoy = hoyLocal();
+  const esHoy = (fecha?: string) => !!fecha && fechaLocal(fecha) === hoy;
+  const ventasHoy = ventasStore.ventas.filter((v) => !v.anulada && esHoy(v.fecha));
+  const vencenHoy = fiadosStore.fiados.filter(
+    (f) => f.estado === 'pendiente' && saldoPendienteDe(f) > 0 && (f.fechaVencimiento || '').slice(0, 10) === hoy
+  );
+  return {
+    ventasMonto: m(ventasHoy.reduce((sum, v) => sum + n(v.total), 0)),
+    ventasNum: ventasHoy.length,
+    gastosMonto: m(gastosStore.gastos.filter((g) => esHoy(g.fecha)).reduce((sum, g) => sum + n(g.monto), 0)),
+    abonosMonto: m(
+      fiadosStore.fiados.reduce(
+        (sum, f) => sum + (f.abonos || []).filter((a) => esHoy(a.fecha)).reduce((s2, a) => s2 + n(a.monto), 0),
+        0
+      )
+    ),
+    fiadosVencenHoyNum: vencenHoy.length,
+    fiadosVencenHoyMonto: m(vencenHoy.reduce((sum, f) => sum + saldoPendienteDe(f), 0)),
+    arqueoHecho: cajaStore.arqueos.some((a) => esHoy(a.fecha)),
+  };
+});
+
+// ===== PUERTA DEL DINERO INICIAL =====
+const puertaDineroDescartada = ref(false);
+const dineroInicial = ref('');
+const guardandoDineroInicial = ref(false);
+const sinMovimientos = computed(
+  () =>
+    ventasStore.cargado &&
+    comprasStore.cargado &&
+    gastosStore.cargado &&
+    cajaStore.movCajaCargado &&
+    capitalStore.cargas.capital.cargado &&
+    capitalStore.cargas.retiros.cargado &&
+    ventasStore.ventas.length === 0 &&
+    comprasStore.compras.length === 0 &&
+    gastosStore.gastos.length === 0 &&
+    cajaStore.movCaja.length === 0 &&
+    capitalStore.capital.length === 0 &&
+    capitalStore.retiros.length === 0 &&
+    n(configStore.capitalInicial) === 0
+);
+const mostrarPuertaDinero = computed(
+  () => !puertaDineroDescartada.value && sinMovimientos.value && Math.abs(cajaStore.saldoCaja) < 0.01
+);
+async function guardarDineroInicial() {
+  const monto = n(dineroInicial.value);
+  if (!isFinite(monto) || monto <= 0) return toastMsg('Escribe cuánto dinero tienes en caja', TOAST.BAD);
+  if (guardandoDineroInicial.value) return;
+  guardandoDineroInicial.value = true;
+  try {
+    await capitalStore.registrarAporte({ monto, nota: 'Dinero inicial' });
+    puertaDineroDescartada.value = true;
+    toastMsg('Dinero inicial registrado: ' + fmt(monto));
+  } catch (e) {
+    toastMsg(e instanceof Error ? e.message : String(e), TOAST.BAD);
+  } finally {
+    guardandoDineroInicial.value = false;
+  }
+}
 
 function colorNivel(nivel: Recomendacion['nivel']) {
   if (nivel === 'urgente') return 'var(--bad-d)';

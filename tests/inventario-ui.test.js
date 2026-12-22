@@ -173,7 +173,10 @@ describe('InventarioView: resumen y agrupación', () => {
   it('share sheet: se abre desde el botón y se cierra', async () => {
     await sembrarInventarioBase();
     const w = await montar();
-    await w.find('button').trigger('click'); // Compartir precios (primer botón)
+    await w
+      .findAll('button')
+      .filter((b) => b.text().includes('Compartir precios'))[0]
+      .trigger('click'); // en el menú «Más acciones»
     await flushPromises();
     expect(useUIStore().shareSheetAbierto).toBe(true);
     expect(w.text()).toContain('Compartir precios');

@@ -469,11 +469,24 @@
              vencimiento de abajo. Las ventas viejas por
              transferencia/tarjeta se siguen mostrando con su método,
              pero ya no se pueden crear. -->
+          <!-- Fiado segmentado (2026-12-22): dos botones en vez de un
+               desplegable de dos opciones. -->
           <div class="u-4d1411da">
-            <label class="u-4f571e53" for="cobro-metodo">Método de pago</label>
-            <select class="u-16000cc0" id="cobro-metodo" v-model="cobroModal.metodoPago">
-              <option v-for="mp in METODOS_PAGO_VENTA_UI" :key="mp.value" :value="mp.value">{{ mp.label }}</option>
-            </select>
+            <span class="u-4f571e53" id="cobro-metodo-label">Método de pago</span>
+            <div class="grid2" role="group" aria-labelledby="cobro-metodo-label">
+              <button
+                v-for="mp in METODOS_PAGO_VENTA_UI"
+                :key="mp.value"
+                type="button"
+                class="btn u-2a0ca835"
+                :class="cobroModal.metodoPago === mp.value ? 'pri' : 'ghost'"
+                :aria-pressed="cobroModal.metodoPago === mp.value"
+                :data-metodo="mp.value"
+                @click="cobroModal.metodoPago = mp.value as 'efectivo' | 'fiado'"
+              >
+                {{ mp.label }}
+              </button>
+            </div>
           </div>
           <div v-if="cobroModal.metodoPago !== 'efectivo'" class="calc-total u-4d1411da">
             <div class="row">
@@ -538,10 +551,11 @@
                 </p>
               </template>
             </div>
-            <div class="u-4d1411da">
-              <label class="u-4f571e53" for="cobro-vencimiento">Fecha de vencimiento (opcional)</label>
+            <details class="u-4d1411da" :open="!!cobroModal.fechaVencimiento">
+              <summary>Fecha de vencimiento (opcional)</summary>
+              <label class="u-4f571e53" for="cobro-vencimiento">Vence el</label>
               <input class="u-16000cc0" id="cobro-vencimiento" v-model="cobroModal.fechaVencimiento" type="date" />
-            </div>
+            </details>
           </template>
 
           <!-- Dinero recibido y calculadora: solo tienen sentido en efectivo.

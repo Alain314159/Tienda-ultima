@@ -5,19 +5,11 @@
         <icon name="plus" :size="18" color="var(--pri-txt)"></icon>
         {{ gastoForm.editId ? 'Editar' : 'Registrar' }} gasto
       </h2>
-      <div class="grid2">
-        <div>
-          <label class="fld-label" for="gasto-fecha">Fecha</label>
-          <input id="gasto-fecha" v-model="gastoForm.fecha" type="date" :min="fechaMinGasto" />
-        </div>
-        <div>
-          <label class="fld-label" for="gasto-categoria">Categoría</label>
-          <select id="gasto-categoria" v-model="gastoForm.categoria">
-            <option value="">Categoría...</option>
-            <option v-for="c in CATEGORIAS_GASTO" :key="c" :value="c">{{ c }}</option>
-          </select>
-        </div>
-      </div>
+      <!-- Gasto corto (2026-12-22): concepto + monto + Registrar. La
+           categoría es opcional (sin elegir se guarda «Otros»), la fecha
+           y la nota quedan plegadas en «Más datos» y el método/sale de
+           caja solo se muestran al editar un gasto viejo no efectivo,
+           para conservar su dato sin ofrecerlo en gastos nuevos. -->
       <label class="fld-label" for="gasto-concepto">Concepto</label>
       <input
         id="gasto-concepto"
@@ -28,41 +20,41 @@
         autocorrect="on"
         autocapitalize="sentences"
       />
-      <div class="grid2">
-        <div>
-          <label class="fld-label" for="gasto-monto">Monto</label>
-          <input
-            id="gasto-monto"
-            v-model="gastoForm.monto"
-            type="number"
-            inputmode="decimal"
-            step="0.01"
-            placeholder="Monto"
-          />
-        </div>
-        <div>
-          <label class="fld-label" for="gasto-metodo">Método de pago</label>
-          <select id="gasto-metodo" v-model="gastoForm.metodoPago">
-            <option v-for="mp in opcionesMetodoGasto" :key="mp.value" :value="mp.value">{{ mp.label }}</option>
-          </select>
-        </div>
-      </div>
-      <label class="fld-label" for="gasto-nota">Nota (opcional)</label>
+      <label class="fld-label" for="gasto-monto">Monto</label>
       <input
-        id="gasto-nota"
-        v-model="gastoForm.nota"
-        type="text"
-        maxlength="300"
-        placeholder="Nota (opcional)"
-        autocorrect="on"
-        autocapitalize="sentences"
+        id="gasto-monto"
+        v-model="gastoForm.monto"
+        type="number"
+        inputmode="decimal"
+        step="0.01"
+        placeholder="Monto"
       />
-      <!-- Sin interruptor «Sale de caja» ni texto de transferencia
-           (recorte 2026-12-22, QUITAR 2): solo efectivo (ADR-0014) y
-           un gasto nuevo siempre sale de caja. Al editar un gasto
-           viejo se conserva su saleDeCaja guardado (ver editarGasto),
-           así un gasto histórico pagado fuera de caja no pasa a
-           descontar la caja por editarle el concepto. -->
+      <details class="u-4d1411da" :open="!!gastoForm.editId">
+        <summary>Más datos (opcional)</summary>
+        <label class="fld-label" for="gasto-categoria">Categoría (opcional)</label>
+        <select id="gasto-categoria" v-model="gastoForm.categoria">
+          <option value="">Sin categoría (se guarda como Otros)</option>
+          <option v-for="c in CATEGORIAS_GASTO" :key="c" :value="c">{{ c }}</option>
+        </select>
+        <label class="fld-label" for="gasto-fecha">Fecha</label>
+        <input id="gasto-fecha" v-model="gastoForm.fecha" type="date" :min="fechaMinGasto" />
+        <label class="fld-label" for="gasto-nota">Nota (opcional)</label>
+        <input
+          id="gasto-nota"
+          v-model="gastoForm.nota"
+          type="text"
+          maxlength="300"
+          placeholder="Nota (opcional)"
+          autocorrect="on"
+          autocapitalize="sentences"
+        />
+        <!-- Sin interruptor «Sale de caja» ni texto de transferencia
+             (recorte 2026-12-22, QUITAR 2): solo efectivo y un gasto
+             nuevo siempre sale de caja. Al editar un gasto viejo se
+             conserva su saleDeCaja guardado (ver editarGasto), así un
+             gasto histórico pagado fuera de caja no pasa a descontar
+             la caja por editarle el concepto. -->
+      </details>
       <button class="btn warn" @click="guardarGasto()" :disabled="guardandoGasto">
         {{ guardandoGasto ? 'Guardando…' : gastoForm.editId ? 'Actualizar' : 'Registrar gasto' }}
       </button>
@@ -104,8 +96,6 @@ import { useConfigStore } from '../stores/useConfigStore';
 import { useUIStore } from '../stores/useUIStore';
 import { recargarStoresRefs } from '../stores/recarga';
 import { TOAST, CATEGORIAS_GASTO } from '../constants';
-import { METODOS_PAGO_GASTO_UI, ETIQUETAS_METODO_PAGO } from '../types';
-import type { MetodoPago } from '../types';
 import { gastoSchema, validar } from '../schemas/index';
 import { toastMsg } from '../utils/toast';
 import { saldoCajaFresco } from '../services/saldoCaja';
@@ -166,15 +156,6 @@ function resetGasto() {
 // transferencia/tarjeta/otro, ese método se sigue mostrando (si no,
 // el selector quedaría en blanco) y se conserva al guardar, pero no
 // se puede elegir otro método distinto de efectivo.
-const opcionesMetodoGasto = computed(() => {
-  const actual = gastoForm.value.metodoPago;
-  if (actual === 'efectivo' || !(actual in ETIQUETAS_METODO_PAGO)) return METODOS_PAGO_GASTO_UI;
-  return [
-    ...METODOS_PAGO_GASTO_UI,
-    { value: actual as MetodoPago, label: ETIQUETAS_METODO_PAGO[actual as MetodoPago] },
-  ];
-});
-
 // E7 (FIX-A): un gasto por transferencia/tarjeta/otro NO sale de caja.
 // Sin interruptor en la plantilla (recorte 2026-12-22), el estado
 // `saleDeCaja` solo se conserva al editar un gasto viejo; si el método
@@ -197,7 +178,7 @@ async function guardarGasto() {
   // mismo). El trim sigue aquí: es normalización del input, no
   // validación (el schema no recorta categoría/concepto).
   const v = validar(gastoSchema, {
-    categoria: (f.categoria || '').trim(),
+    categoria: (f.categoria || '').trim() || 'Otros',
     concepto: (f.concepto || '').trim(),
     monto: f.monto,
   });
@@ -382,6 +363,25 @@ function editarGasto(id: string) {
   window.scrollTo(0, 0);
 }
 
+/** Repetir gasto (2026-12-22): precarga el formulario editable con los
+ *  datos del gasto elegido, fecha de hoy y sin editId: al registrar se
+ *  crea un gasto nuevo por la misma escritura de siempre. */
+function repetirGasto(id: string) {
+  const g = gastosStore.gastos.find((x) => x.id === id);
+  if (!g) return;
+  gastoForm.value = {
+    editId: '',
+    fecha: hoyLocal(),
+    categoria: g.categoria || '',
+    concepto: g.concepto || '',
+    monto: String(g.monto || ''),
+    nota: g.nota || '',
+    metodoPago: 'efectivo',
+    saleDeCaja: true,
+  };
+  window.scrollTo(0, 0);
+}
+
 function eliminarGasto(id: string) {
   const g = gastosStore.gastos.find((x) => x.id === id);
   if (!g) return;
@@ -424,5 +424,5 @@ function eliminarGasto(id: string) {
 const gastosPorCategoria = computed(() => gastosStore.gastosPorCategoria);
 
 /** Editar/eliminar se disparan desde el historial único de Caja. */
-defineExpose({ editarGasto, eliminarGasto });
+defineExpose({ editarGasto, eliminarGasto, repetirGasto });
 </script>

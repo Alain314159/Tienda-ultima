@@ -35,6 +35,10 @@ La versión más reciente va primero. Fechas en ISO 8601 (`AAAA-MM-DD`).
 
 - **Compras sin fricción (2026-12-22):** si la búsqueda de Compras no encuentra el producto, el vacío ofrece **Crear «nombre buscado»**: abre el formulario de producto existente con el nombre precargado (nace sin stock ni coste, regla intacta) y al guardarlo el flujo continúa solo a la compra de ese producto, sin diálogo intermedio. Además, el formulario de compra muestra el **precio de venta** actual y permite modificarlo ahí mismo (**Modificar precio de venta** → **Guardar precio**) por la misma vía que Inventario (`guardarProducto`: validación y sync), sin perder la cantidad ni el costo tecleados. Tests: `tests/compras-crear-y-precio.test.js` y E2E `tests/compras-crear-y-precio.spec.ts`.
 
+### Changed
+
+- **UX de una persona (2026-12-22):** gasto corto (concepto + monto, categoría opcional que queda Otros, fecha/nota plegadas, el gasto nuevo siempre sale de caja; editar gastos viejos conserva su método); merma/ajuste con buscador como Compras, Quitar/Añadir con motivo por defecto, sin motivo «Vencimiento», confirmación de una frase y acceso desde la fila de Inventario; crear producto corto (nombre + precio + favorito, resto plegado, nace sin stock) y desde Ventas también directo a la compra sin diálogo intermedio; Inventario con CSV y Compartir precios en «Más acciones» y precio editable en un campo de la fila; Ajustes con Mantenimiento al fondo (conteos, almacenamiento, actualizaciones, Borrar datos) y Borrar fuera del menú principal; Inicio con resumen de Hoy (ventas, gastos, abonos, fiados que vencen hoy y arqueo) y avisos solo de stock, fiados vencidos y caja sin cerrar; repetir compra y repetir gasto precargados y editables; puerta «¿Con cuánto dinero empiezas?» con caja a 0 sin movimientos y «Meter dinero ahora» en el bloqueo de compra, por la vía del aporte del dueño sin socios; cobro con botones Efectivo/Fiado y vencimiento plegado. Tests: `tests/ux-sin-decision.test.js` (10).
+
 ## [7.2.0] - 2026-12-16
 
 Versión menor (no parche): la oleada 4 añade una función visible

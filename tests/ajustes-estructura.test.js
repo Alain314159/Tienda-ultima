@@ -93,7 +93,7 @@ const AVISOS = [
   ['Descuento que avisa', 'Avisar si en una venta el descuento pasa de 20 %.'],
 ];
 
-describe('AjustesModal: menú de 6 secciones + Borrar aparte', () => {
+describe('AjustesModal: menú de 6 secciones, Mantenimiento al fondo', () => {
   it('el menú muestra las 6 filas en orden, con su línea de qué hay dentro', () => {
     const w = montarAjustes();
     // 6 filas de sección + Borrar todos los datos al final (fila aparte)
@@ -109,9 +109,10 @@ describe('AjustesModal: menú de 6 secciones + Borrar aparte', () => {
     expect(filas[3]).toContain('Calculadora de billetes, recibo y stock mínimo');
     expect(filas[4]).toContain('Notificaciones y avisos');
     expect(filas[4]).toContain('Avisos de stock, arqueo, cierre y respaldo');
-    expect(filas[5]).toContain('Acerca de Tienda Pro');
-    expect(filas[5]).toContain('Versión, datos y almacenamiento');
-    expect(w.find('[data-accion="borrar-todo"]').exists()).toBe(true);
+    expect(filas[5]).toContain('Mantenimiento');
+    expect(filas[5]).toContain('Acerca de, almacenamiento, actualizaciones y borrar datos');
+    // Borrar ya no vive en el menú principal: está dentro de Mantenimiento
+    expect(w.find('[data-accion="borrar-todo"]').exists()).toBe(false);
     // Sin abrir ninguna sección no se ve ningún control de dentro
     expect(w.text()).not.toContain('Nombre de tienda');
     expect(w.text()).not.toContain('Así se ve el texto con este tamaño');
@@ -121,7 +122,7 @@ describe('AjustesModal: menú de 6 secciones + Borrar aparte', () => {
 
   it('cada fila abre su sección y Volver regresa al menú', async () => {
     const w = montarAjustes();
-    for (const sec of ['tienda', 'pantalla', 'datos', 'ventas', 'notificaciones', 'acerca']) {
+    for (const sec of ['tienda', 'pantalla', 'datos', 'ventas', 'notificaciones', 'mantenimiento']) {
       await irA(w, sec);
       expect(w.findAll('.ajustes-menu-row').length).toBe(0);
       const volver = w.find('.ajustes-volver');
@@ -276,12 +277,13 @@ describe('AjustesModal: menú de 6 secciones + Borrar aparte', () => {
     w.unmount();
   });
 
-  it('Acerca de Tienda Pro contiene versión, conteos, almacenamiento y actualizaciones', async () => {
+  it('Mantenimiento contiene conteos, almacenamiento, actualizaciones y Borrar', async () => {
     const w = montarAjustes();
-    const sec = await irA(w, 'acerca');
+    const sec = await irA(w, 'mantenimiento');
     // Versión real desde package.json (antes «Versión 6.0» a mano, falsa).
     const { version } = await import('../package.json');
     expect(sec.text()).toContain('Versión ' + version);
+    expect(sec.text()).not.toContain('Versión 6.0');
     expect(sec.text()).toContain('Datos locales');
     expect(sec.text()).toContain('productos');
     expect(sec.text()).toContain('ventas');
@@ -304,17 +306,15 @@ describe('AjustesModal: menú de 6 secciones + Borrar aparte', () => {
     expect(src).not.toContain('cfg.modoEmpleado');
   });
 
-  it('Borrar todos los datos es la última fila del menú, separada y en rojo (sin mayúsculas)', () => {
+  it('Borrar todos los datos vive dentro de Mantenimiento, no en el menú', async () => {
     const w = montarAjustes();
-    const btn = w.find('[data-accion="borrar-todo"]');
+    expect(w.find('[data-accion="borrar-todo"]').exists()).toBe(false);
+    const sec = await irA(w, 'mantenimiento');
+    const btn = sec.find('[data-accion="borrar-todo"]');
     expect(btn.exists()).toBe(true);
     expect(btn.text()).toContain('Borrar todos los datos');
     expect(w.text()).not.toContain('Borrar TODOS los datos');
     expect(w.text()).not.toContain('Zona peligrosa');
-    // Es el último control del menú: después solo queda Cerrar
-    const botones = w.findAll('button').map((b) => b.text().trim());
-    expect(botones[botones.length - 1]).toBe('Cerrar');
-    expect(botones[botones.length - 2]).toContain('Borrar todos los datos');
     w.unmount();
   });
 

@@ -61,16 +61,41 @@ async function sembrarInventarioBase() {
 }
 
 async function llenarAjuste(w, { productoId, cantidad, motivo, costoSobrante } = {}) {
-  if (productoId !== undefined) await w.find('select').setValue(productoId);
-  if (cantidad !== undefined) await w.find('input[placeholder="- merma / + sobrante"]').setValue(cantidad);
-  if (motivo !== undefined) await w.findAll('select')[1].setValue(motivo);
-  if (costoSobrante !== undefined && w.find('input[placeholder="Costo unit. del sobrante"]').exists()) {
-    await w.find('input[placeholder="Costo unit. del sobrante"]').setValue(costoSobrante);
+  if (productoId) {
+    const prod = await db.productos.get(productoId);
+    const buscador = w.find('#busq-ajuste');
+    if (buscador.exists()) {
+      await buscador.setValue(prod?.nombre || '');
+      await buscador.trigger('click');
+      await flushPromises();
+      const item = w.findAll('.drop-item').filter((d) => d.text().includes(prod?.nombre || ''))[0];
+      if (item) await item.trigger('click');
+      await flushPromises();
+    }
+  } else if (productoId === '') {
+    const cambiar = w.findAll('button').filter((b) => b.text().trim() === 'Cambiar')[0];
+    if (cambiar) await cambiar.trigger('click');
+    await flushPromises();
+  }
+  if (cantidad !== undefined) {
+    const esSobrante = String(cantidad).trim().startsWith('+') || Number(cantidad) > 0;
+    const tipoBtn = w
+      .findAll('button')
+      .filter((b) => b.text().includes(esSobrante ? 'Añadir (sobrante)' : 'Quitar (merma)'))[0];
+    if (tipoBtn) await tipoBtn.trigger('click');
+    await w.find('#ajuste-cantidad').setValue(String(cantidad).replace(/^[+-]/, ''));
+  }
+  if (motivo) await w.find('#ajuste-motivo').setValue(motivo);
+  if (costoSobrante !== undefined && w.find('#ajuste-costo').exists()) {
+    await w.find('#ajuste-costo').setValue(costoSobrante);
   }
 }
 
 async function clickAjuste(w) {
-  await w.find('button.btn.warn').trigger('click');
+  await w
+    .findAll('button')
+    .filter((b) => b.text().includes('Registrar ajuste'))[0]
+    .trigger('click');
   await new Promise((r) => setTimeout(r, 150));
   await flushPromises();
   // Desde MEJORAS 2.4 «Registrar ajuste» no escribe directo: abre una
@@ -141,7 +166,7 @@ describe('MermaAjuste: merma', () => {
     expect((await db.lotes.get('lA')).cantidadVendida).toBe(5);
     expect(useLotesStore().stock('p1')).toBe(15);
     // Formulario reseteado
-    expect(w.find('select').element.value).toBe('');
+    expect(w.find('#busq-ajuste').exists()).toBe(true); // formulario reseteado: vuelve el buscador
     w.unmount();
   });
 
@@ -150,7 +175,7 @@ describe('MermaAjuste: merma', () => {
     await sembrarInventarioBase();
 
     const w = await montar();
-    await llenarAjuste(w, { productoId: 'p1', cantidad: '-12', motivo: 'vencimiento' });
+    await llenarAjuste(w, { productoId: 'p1', cantidad: '-12', motivo: 'merma' });
     await clickAjuste(w);
 
     await esperar(() => useAjustesStore().ajustes.length === 1);
@@ -180,7 +205,7 @@ describe('MermaAjuste: merma', () => {
     w.unmount();
   });
 
-  it('validaciones: producto, cantidad 0/Infinity, motivo', async () => {
+  it('validaciones: producto, cantidad 0/Infinity', async () => {
     const errSpy = vi.spyOn(toast, 'error').mockImplementation(() => {});
     await sembrarInventarioBase();
 
@@ -192,9 +217,8 @@ describe('MermaAjuste: merma', () => {
     await clickAjuste(w);
     await llenarAjuste(w, { productoId: 'p1', cantidad: '1e999', motivo: 'robo' }); // Infinity
     await clickAjuste(w);
-    await llenarAjuste(w, { productoId: 'p1', cantidad: '-5', motivo: '' }); // sin motivo
-    await clickAjuste(w);
-    expect(errSpy).toHaveBeenCalledTimes(4);
+    // sin motivo ya no es error: hay motivo por defecto (2026-12-22)
+    expect(errSpy).toHaveBeenCalledTimes(3);
     expect(await db.ajustes.count()).toBe(0);
     w.unmount();
   });

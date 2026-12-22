@@ -368,6 +368,14 @@
           <b :class="it.signo === '-' ? 'neg' : 'pos'">{{ it.signo }}{{ fmt(it.monto) }}</b>
           <button
             v-if="it.gastoId"
+            class="link-btn"
+            @click="repetirGastoHistorial(it.gastoId)"
+            :aria-label="'Repetir gasto: ' + it.titulo"
+          >
+            Repetir
+          </button>
+          <button
+            v-if="it.gastoId"
             class="icon-btn"
             @click="editarGastoHistorial(it.gastoId)"
             :aria-label="'Editar gasto: ' + it.titulo"
@@ -738,6 +746,12 @@ async function hacerArqueoUI() {
   } finally {
     guardandoArqueo.value = false;
   }
+}
+
+/** Repetir gasto (2026-12-22): abre el formulario precargado editable. */
+function repetirGastoHistorial(id: string) {
+  gastoAbierto.value = true;
+  void nextTick(() => gastoFormRef.value?.repetirGasto(id));
 }
 
 const { busqHistorial, filtroTipo, historialFiltrado, histUnico, historialMostrado } = useHistorialCaja();

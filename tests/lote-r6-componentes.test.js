@@ -183,7 +183,7 @@ describe('W-P6: «Instalar app» en Ajustes', () => {
   it('sin evento beforeinstallprompt el botón no aparece; con él, sí', async () => {
     const ui = useUIStore();
     ui.ajustesAbierto = true;
-    ui.ajustesSeccion = 'acerca';
+    ui.ajustesSeccion = 'mantenimiento';
     const sinEvento = montar(AjustesModal);
     await flushPromises();
     expect(sinEvento.text()).not.toMatch(/Instalar app/);

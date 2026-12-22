@@ -308,7 +308,7 @@ describe('W5: fiar a un nombre nuevo se crea al confirmar la venta', () => {
     // Fiado + nombre nuevo escrito en el propio diálogo: sin botón
     // «+ Crear deudor» (QUITAR 2, 2026-12-22), solo el aviso de que se
     // creará al confirmar.
-    await w.find('#cobro-metodo').setValue('fiado');
+    await w.find('[data-metodo="fiado"]').trigger('click');
     await flushPromises();
     await w.find('#cobro-cliente').setValue('Pedro Nuevo');
     await flushPromises();
@@ -341,7 +341,7 @@ describe('W5: fiar a un nombre nuevo se crea al confirmar la venta', () => {
     const w = await montarVentas();
     await agregarAlCarrito(w, 'aceite');
     await clickBoton(w, 'Cobrar venta');
-    await w.find('#cobro-metodo').setValue('fiado');
+    await w.find('[data-metodo="fiado"]').trigger('click');
     await flushPromises();
     await w.find('#cobro-cliente').setValue('maría prueba');
     await flushPromises();
@@ -378,7 +378,7 @@ describe('W5 §11: el gasto de hoy se guarda con la hora real (no a las 12:00)',
 
     const form = w.find('#ref-gasto');
     await form.find('input[type="date"]').setValue(hoyLocal());
-    await form.findAll('select')[0].setValue('Luz');
+    await form.find('#gasto-categoria').setValue('Luz');
     await form.find('input[placeholder^="Concepto"]').setValue('Recibo de luz');
     await form.find('input[placeholder="Monto"]').setValue('120');
     await form.find('button.btn.warn').trigger('click');

@@ -85,7 +85,7 @@ corre el pipeline completo y el job `release` de
 4. **Instalar encima del anterior, sin desinstalar.** Los datos locales
    no se pierden al reinstalar encima, porque viven en la base de datos
    local de la app.
-5. Comprobar que la versión que muestra la app (Ajustes → Acerca de
+5. Comprobar que la versión que muestra la app (Ajustes → Mantenimiento
    Tienda Pro) es la nueva, y que los datos (ventas, inventario, caja)
    siguen ahí.
 

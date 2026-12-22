@@ -234,8 +234,8 @@ test('C-P5: solo efectivo (ADR-0014): el cobro ofrece efectivo y fiado; el gasto
   await esperar(800);
   await page.locator('section:visible button:has-text("Cobrar venta")').first().click();
   await esperar(1200);
-  await expect(page.locator('#cobro-metodo option')).toHaveCount(2);
-  const opcionesCobro = await page.locator('#cobro-metodo option').allTextContents();
+  await expect(page.locator('[data-metodo]')).toHaveCount(2);
+  const opcionesCobro = await page.locator('[data-metodo]').allTextContents();
   expect(opcionesCobro).toEqual(['Efectivo', 'Fiado']);
   expect(errores).toEqual([]);
 });

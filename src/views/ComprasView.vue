@@ -149,6 +149,24 @@
           {{ guardandoCompra ? 'Guardando…' : compraForm.editId ? 'Actualizar' : 'Registrar compra' }}
         </button>
         <button class="btn ghost" @click="resetCompra()">Cancelar</button>
+        <!-- Bloqueo por caja (2026-12-22): meter dinero aquí mismo, como
+             movimiento del dueño (aporte sin socio), sin salir de la
+             compra ni perder lo tecleado. -->
+        <div v-if="bloqueoCaja" class="info-box u-4d1411da">
+          No hay suficiente en caja: cuesta {{ fmt(bloqueoCaja.total) }} y hay {{ fmt(bloqueoCaja.disponible) }}.
+          <label class="fld-label" for="meter-dinero-monto">Dinero a meter</label>
+          <input
+            id="meter-dinero-monto"
+            v-model="meterDineroMonto"
+            type="number"
+            inputmode="decimal"
+            step="0.01"
+            placeholder="Monto"
+          />
+          <button type="button" class="btn ok" :disabled="metiendoDinero" @click="meterDineroAhora">
+            {{ metiendoDinero ? 'Metiendo…' : 'Meter dinero ahora' }}
+          </button>
+        </div>
       </div>
     </div>
 
@@ -198,6 +216,14 @@
           </div>
           <div class="act-btns">
             <b class="neg">{{ fmt(c.total) }}</b>
+            <button
+              v-if="!c.anulada"
+              class="link-btn"
+              @click="repetirCompra(c.id)"
+              :aria-label="'Repetir compra de ' + c.productoNombre"
+            >
+              Repetir
+            </button>
             <template v-if="loteSinVentas(c.id) && !c.anulada">
               <button class="icon-btn" @click="editarCompra(c.id)" :aria-label="'Editar compra de ' + c.productoNombre">
                 <icon name="edit" :size="15" :color="'var(--txt)'"></icon>
@@ -273,6 +299,14 @@
               </div>
             </div>
             <b class="neg">{{ fmt(c.total) }}</b>
+            <button
+              v-if="!c.anulada"
+              class="link-btn"
+              @click="repetirCompra(c.id)"
+              :aria-label="'Repetir compra de ' + c.productoNombre"
+            >
+              Repetir
+            </button>
           </div>
           <div v-if="hist.hayMasGrupo(g.items, g.cierre.id)" class="hist-mas">
             <button class="link-btn" @click="hist.mostrarMasGrupo(g.cierre.id)">
@@ -303,6 +337,7 @@ import { useConfigStore } from '../stores/useConfigStore';
 import { useCajaStore } from '../stores/useCajaStore';
 import { useUIStore } from '../stores/useUIStore';
 import { useVentasStore } from '../stores/useVentasStore';
+import { useCapitalStore } from '../stores/useCapitalStore';
 import { useHistorial } from '../composables/useHistorial';
 import { recargarStoresRefs } from '../stores/recarga';
 import { compraCabeEnCaja, saldoCajaFresco } from '../services/saldoCaja';
@@ -319,6 +354,7 @@ const productosStore = useProductosStore();
 const cajaStore = useCajaStore();
 const configStore = useConfigStore();
 const ventasStore = useVentasStore();
+const capitalStore = useCapitalStore();
 
 const sec = 'compras';
 // E19: sin router (tests que montan la vista suelta) el botón de crear
@@ -526,6 +562,51 @@ const histComprasRestantes = computed(() => hist.restantesGrupo(comprasPorPeriod
 function loteSinVentas(cid: string) {
   const l = lotesStore.lotes.find((x) => x.compraId === cid);
   return l ? n(l.cantidadVendida) === 0 : true;
+}
+
+const bloqueoCaja = ref<{ total: number; disponible: number } | null>(null);
+const meterDineroMonto = ref('');
+const metiendoDinero = ref(false);
+
+/** Repetir compra (2026-12-22): precarga el formulario editable con
+ *  producto, cantidad y costo de la compra elegida, sin editId: al
+ *  registrar se crea una compra nueva con fecha de hoy. */
+function repetirCompra(id: string) {
+  const c = comprasStore.compras.find((x) => x.id === id);
+  if (!c || c.anulada) return;
+  const prod = productosStore.productos.find((x) => x.id === c.productoId);
+  if (!prod || prod.archivado) return toastMsg('Ese producto ya no está activo', TOAST.BAD);
+  compraForm.value = {
+    editId: '',
+    productoId: c.productoId,
+    nombre: prod.nombre,
+    cantidad: String(c.cantidad || ''),
+    costo: String(c.costo || ''),
+    costoTotal: false,
+    unidad: c.unidad || prod.unidad || '',
+  };
+  editandoPrecioVenta.value = false;
+  bloqueoCaja.value = null;
+  window.scrollTo(0, 0);
+}
+
+/** «Meter dinero ahora»: aporte del dueño sin socio (vía existente);
+ *  la compra tecleada queda intacta para registrarla después. */
+async function meterDineroAhora() {
+  const monto = n(meterDineroMonto.value);
+  if (!isFinite(monto) || monto <= 0) return toastMsg('Escribe cuánto dinero vas a meter', TOAST.BAD);
+  if (metiendoDinero.value) return;
+  metiendoDinero.value = true;
+  try {
+    await capitalStore.registrarAporte({ monto, nota: 'Dinero metido por el dueño' });
+    bloqueoCaja.value = null;
+    meterDineroMonto.value = '';
+    toastMsg('Dinero metido en caja: ' + fmt(monto) + '. Ya puedes registrar la compra.');
+  } catch (e) {
+    toastMsg(e instanceof Error ? e.message : String(e), TOAST.BAD);
+  } finally {
+    metiendoDinero.value = false;
+  }
 }
 
 function editarCompra(id: string) {
@@ -804,15 +885,18 @@ async function guardarCompra() {
   }
   const disponible = m(cajaFresca + totalAnterior);
   if (!compraCabeEnCaja(total, disponible)) {
+    bloqueoCaja.value = { total, disponible };
+    meterDineroMonto.value = String(m(total - disponible));
     return toastMsg(
       'No hay suficiente en caja: cuesta ' +
         fmt(total) +
         ' y hay ' +
         fmt(disponible) +
-        '. Haz primero un aporte en Caja y vuelve a intentarlo.',
+        '. Mete dinero con el botón de abajo y vuelve a intentarlo.',
       TOAST.BAD
     );
   }
+  bloqueoCaja.value = null;
   await ejecutar();
 }
 </script>

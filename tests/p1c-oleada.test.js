@@ -415,11 +415,33 @@ describe('MermaAjuste: costo 0 exige confirmación explícita', () => {
   }
 
   async function llenar(w, { productoId, cantidad, motivo, costoSobrante } = {}) {
-    if (productoId !== undefined) await w.find('select').setValue(productoId);
-    if (cantidad !== undefined) await w.find('input[placeholder="- merma / + sobrante"]').setValue(cantidad);
-    if (motivo !== undefined) await w.findAll('select')[1].setValue(motivo);
-    if (costoSobrante !== undefined && w.find('input[placeholder="Costo unit. del sobrante"]').exists()) {
-      await w.find('input[placeholder="Costo unit. del sobrante"]').setValue(costoSobrante);
+    if (productoId) {
+      const prod = await db.productos.get(productoId);
+      const buscador = w.find('#busq-ajuste');
+      if (buscador.exists()) {
+        await buscador.setValue(prod?.nombre || '');
+        await buscador.trigger('click');
+        await flushPromises();
+        const item = w.findAll('.drop-item').filter((d) => d.text().includes(prod?.nombre || ''))[0];
+        if (item) await item.trigger('click');
+        await flushPromises();
+      }
+    } else if (productoId === '') {
+      const cambiar = w.findAll('button').filter((b) => b.text().trim() === 'Cambiar')[0];
+      if (cambiar) await cambiar.trigger('click');
+      await flushPromises();
+    }
+    if (cantidad !== undefined) {
+      const esSobrante = String(cantidad).trim().startsWith('+') || Number(cantidad) > 0;
+      const tipoBtn = w
+        .findAll('button')
+        .filter((b) => b.text().includes(esSobrante ? 'Añadir (sobrante)' : 'Quitar (merma)'))[0];
+      if (tipoBtn) await tipoBtn.trigger('click');
+      await w.find('#ajuste-cantidad').setValue(String(cantidad).replace(/^[+-]/, ''));
+    }
+    if (motivo) await w.find('#ajuste-motivo').setValue(motivo);
+    if (costoSobrante !== undefined && w.find('#ajuste-costo').exists()) {
+      await w.find('#ajuste-costo').setValue(costoSobrante);
     }
   }
 
@@ -430,12 +452,15 @@ describe('MermaAjuste: costo 0 exige confirmación explícita', () => {
     await useAjustesStore().cargarAjustes();
     const w = await montar();
     await llenar(w, { productoId: 'p1', cantidad: '+2', motivo: 'sobrante', costoSobrante: '' });
-    await w.find('button.btn.warn').trigger('click');
+    await w
+      .findAll('button')
+      .filter((b) => b.text().includes('Registrar ajuste'))[0]
+      .trigger('click');
     await flushPromises();
     const ui = useUIStore();
     expect(ui.confirm.activo).toBe(true);
     expect(ui.confirm.titulo).toBe('Confirmar ajuste con costo 0');
-    expect(ui.confirm.msg).toContain('Costo 0');
+    expect(ui.confirm.msg).toContain('sin costo');
     ui.confirm.activo = false;
     w.unmount();
   });
@@ -455,12 +480,15 @@ describe('MermaAjuste: costo 0 exige confirmación explícita', () => {
     await useAjustesStore().cargarAjustes();
     const w = await montar();
     await llenar(w, { productoId: 'p1', cantidad: '-1', motivo: 'merma' });
-    await w.find('button.btn.warn').trigger('click');
+    await w
+      .findAll('button')
+      .filter((b) => b.text().includes('Registrar ajuste'))[0]
+      .trigger('click');
     await flushPromises();
     const ui = useUIStore();
     expect(ui.confirm.activo).toBe(true);
     expect(ui.confirm.titulo).toBe('Confirmar ajuste con costo 0');
-    expect(ui.confirm.msg).toContain('Pérdida $0');
+    expect(ui.confirm.msg).toContain('pérdida de');
     ui.confirm.activo = false;
     w.unmount();
   });
@@ -472,12 +500,15 @@ describe('MermaAjuste: costo 0 exige confirmación explícita', () => {
     await useAjustesStore().cargarAjustes();
     const w = await montar();
     await llenar(w, { productoId: 'p1', cantidad: '+2', motivo: 'sobrante', costoSobrante: '10' });
-    await w.find('button.btn.warn').trigger('click');
+    await w
+      .findAll('button')
+      .filter((b) => b.text().includes('Registrar ajuste'))[0]
+      .trigger('click');
     await flushPromises();
     const ui = useUIStore();
     expect(ui.confirm.activo).toBe(true);
     expect(ui.confirm.titulo).toBe('Confirmar ajuste de inventario');
-    expect(ui.confirm.msg).not.toContain('Costo 0');
+    expect(ui.confirm.msg).not.toContain('sin costo');
     ui.confirm.activo = false;
     w.unmount();
   });
