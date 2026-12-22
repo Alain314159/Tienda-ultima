@@ -167,10 +167,16 @@ describe('UI: MermaAjuste no escribe con el período cerrado', () => {
     });
     await flushPromises();
 
-    await wrapper.find('select').setValue('p1');
-    await wrapper.find('input[placeholder="- merma / + sobrante"]').setValue('-2');
-    await wrapper.findAll('select')[1].setValue('merma');
-    await wrapper.find('button.btn.warn').trigger('click');
+    await wrapper.find('#busq-ajuste').setValue('Aceite');
+    await wrapper.find('#busq-ajuste').trigger('click');
+    await flushPromises();
+    await wrapper.find('.drop-item').trigger('click');
+    await wrapper.find('#ajuste-cantidad').setValue('2');
+    await wrapper.find('#ajuste-motivo').setValue('merma');
+    await wrapper
+      .findAll('button')
+      .filter((b) => b.text().includes('Registrar ajuste'))[0]
+      .trigger('click');
     await flushPromises();
 
     expect(await db.ajustes.count()).toBe(0);

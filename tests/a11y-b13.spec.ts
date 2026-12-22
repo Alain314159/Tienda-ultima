@@ -61,7 +61,7 @@ test('Ajustes Pantalla: aria-label dinámico de A−/A+', async ({ page }) => {
   expect(despues).toMatch(/^Aumentar tamaño de letra, actual [\d,]+×$/);
 });
 
-test('live region assertiva anuncia un error real (gasto sin categoría)', async ({ page }) => {
+test('live region assertiva anuncia un error real (gasto sin concepto)', async ({ page }) => {
   await page.locator('nav button:has-text("Más")').click();
   await page.locator('.sheet button:has-text("Caja")').click();
   await expect(page).toHaveURL(/#\/caja/);
@@ -70,7 +70,7 @@ test('live region assertiva anuncia un error real (gasto sin categoría)', async
   await expect(enviar).toBeVisible();
   await enviar.click();
   // El error llega a la live region assertiva propia (A-M4), no solo al toast polite.
-  await expect(page.locator('#anuncios-errores')).toHaveText(/Categoría obligatoria/);
+  await expect(page.locator('#anuncios-errores')).toHaveText(/Concepto obligatorio/);
   const attrs = await page.locator('#anuncios-errores').evaluate((el) => ({
     live: el.getAttribute('aria-live'),
     role: el.getAttribute('role'),

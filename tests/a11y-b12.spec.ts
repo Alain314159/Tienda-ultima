@@ -261,7 +261,7 @@ test('A-P3: los × de BackupPanel y StatusPanel tienen nombre accesible', async 
   await expect(page.locator('.modal-box', { hasText: 'Último backup' })).toHaveCount(0);
   // Al cerrar el panel se vuelve a la sección Datos y seguridad.
   await expect(page.locator('.modal-box [data-seccion="datos"]')).toBeVisible();
-  await abrirAjustes(page, 'acerca');
+  await abrirAjustes(page, 'mantenimiento');
   await page.locator('.modal-box button', { hasText: 'Abrir' }).click();
   // "Actividad en GitHub" solo existe en el StatusPanel.
   const status = page.locator('.modal-box', { hasText: 'Actividad en GitHub' });
@@ -271,8 +271,8 @@ test('A-P3: los × de BackupPanel y StatusPanel tienen nombre accesible', async 
   await expect(cerrarStatus).toHaveText('×');
   await cerrarStatus.click();
   await expect(page.locator('.modal-box', { hasText: 'Actividad en GitHub' })).toHaveCount(0);
-  // Al cerrar el panel se vuelve a la sección Acerca de Tienda Pro.
-  await expect(page.locator('.modal-box [data-seccion="acerca"]')).toBeVisible();
+  // Al cerrar el panel se vuelve a la sección Mantenimiento.
+  await expect(page.locator('.modal-box [data-seccion="mantenimiento"]')).toBeVisible();
 });
 
 test('A-P6: el banner de actualización se opera con Tab + Enter', async ({ page }) => {

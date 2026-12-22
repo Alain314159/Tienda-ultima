@@ -5,19 +5,11 @@
         <icon name="plus" :size="18" color="var(--pri-txt)"></icon>
         {{ gastoForm.editId ? 'Editar' : 'Registrar' }} gasto
       </h2>
-      <div class="grid2">
-        <div>
-          <label class="fld-label" for="gasto-fecha">Fecha</label>
-          <input id="gasto-fecha" v-model="gastoForm.fecha" type="date" :min="fechaMinGasto" />
-        </div>
-        <div>
-          <label class="fld-label" for="gasto-categoria">Categoría</label>
-          <select id="gasto-categoria" v-model="gastoForm.categoria">
-            <option value="">Categoría...</option>
-            <option v-for="c in CATEGORIAS_GASTO" :key="c" :value="c">{{ c }}</option>
-          </select>
-        </div>
-      </div>
+      <!-- Gasto corto (2026-12-22): concepto + monto + Registrar. La
+           categoría es opcional (sin elegir se guarda «Otros»), la fecha
+           y la nota quedan plegadas en «Más datos» y el método/sale de
+           caja solo se muestran al editar un gasto viejo no efectivo,
+           para conservar su dato sin ofrecerlo en gastos nuevos. -->
       <label class="fld-label" for="gasto-concepto">Concepto</label>
       <input
         id="gasto-concepto"
@@ -28,57 +20,58 @@
         autocorrect="on"
         autocapitalize="sentences"
       />
-      <div class="grid2">
-        <div>
-          <label class="fld-label" for="gasto-monto">Monto</label>
-          <input
-            id="gasto-monto"
-            v-model="gastoForm.monto"
-            type="number"
-            inputmode="decimal"
-            step="0.01"
-            placeholder="Monto"
-          />
-        </div>
-        <div>
+      <label class="fld-label" for="gasto-monto">Monto</label>
+      <input
+        id="gasto-monto"
+        v-model="gastoForm.monto"
+        type="number"
+        inputmode="decimal"
+        step="0.01"
+        placeholder="Monto"
+      />
+      <details class="u-4d1411da" :open="!!gastoForm.editId">
+        <summary>Más datos (opcional)</summary>
+        <label class="fld-label" for="gasto-categoria">Categoría (opcional)</label>
+        <select id="gasto-categoria" v-model="gastoForm.categoria">
+          <option value="">Sin categoría (se guarda como Otros)</option>
+          <option v-for="c in CATEGORIAS_GASTO" :key="c" :value="c">{{ c }}</option>
+        </select>
+        <label class="fld-label" for="gasto-fecha">Fecha</label>
+        <input id="gasto-fecha" v-model="gastoForm.fecha" type="date" :min="fechaMinGasto" />
+        <label class="fld-label" for="gasto-nota">Nota (opcional)</label>
+        <input
+          id="gasto-nota"
+          v-model="gastoForm.nota"
+          type="text"
+          maxlength="300"
+          placeholder="Nota (opcional)"
+          autocorrect="on"
+          autocapitalize="sentences"
+        />
+        <template v-if="gastoForm.editId && gastoForm.metodoPago !== 'efectivo'">
           <label class="fld-label" for="gasto-metodo">Método de pago</label>
           <select id="gasto-metodo" v-model="gastoForm.metodoPago">
             <option v-for="mp in opcionesMetodoGasto" :key="mp.value" :value="mp.value">{{ mp.label }}</option>
           </select>
+          <div class="det u-cad27741">
+            Se paga por
+            {{
+              gastoForm.metodoPago === 'transferencia'
+                ? 'transferencia'
+                : gastoForm.metodoPago === 'tarjeta'
+                  ? 'tarjeta'
+                  : 'otra vía'
+            }}: no sale de la caja.
+          </div>
+        </template>
+        <div v-else-if="gastoForm.editId" class="set-row">
+          <span class="lbl"><icon name="wallet" :size="18"></icon> Sale de caja</span>
+          <label class="switch">
+            <input type="checkbox" v-model="gastoForm.saleDeCaja" aria-label="Sale de caja" />
+            <span class="slider"></span>
+          </label>
         </div>
-      </div>
-      <label class="fld-label" for="gasto-nota">Nota (opcional)</label>
-      <input
-        id="gasto-nota"
-        v-model="gastoForm.nota"
-        type="text"
-        maxlength="300"
-        placeholder="Nota (opcional)"
-        autocorrect="on"
-        autocapitalize="sentences"
-      />
-      <div class="set-row">
-        <span class="lbl"><icon name="wallet" :size="18"></icon> Sale de caja</span>
-        <label class="switch">
-          <input
-            type="checkbox"
-            v-model="gastoForm.saleDeCaja"
-            :disabled="gastoForm.metodoPago !== 'efectivo'"
-            aria-label="Sale de caja"
-          />
-          <span class="slider"></span>
-        </label>
-      </div>
-      <div v-if="gastoForm.metodoPago !== 'efectivo'" class="det u-cad27741">
-        Se paga por
-        {{
-          gastoForm.metodoPago === 'transferencia'
-            ? 'transferencia'
-            : gastoForm.metodoPago === 'tarjeta'
-              ? 'tarjeta'
-              : 'otra vía'
-        }}: no sale de la caja.
-      </div>
+      </details>
       <button class="btn warn" @click="guardarGasto()" :disabled="guardandoGasto">
         {{ guardandoGasto ? 'Guardando…' : gastoForm.editId ? 'Actualizar' : 'Registrar gasto' }}
       </button>
@@ -213,7 +206,7 @@ async function guardarGasto() {
   // mismo). El trim sigue aquí: es normalización del input, no
   // validación (el schema no recorta categoría/concepto).
   const v = validar(gastoSchema, {
-    categoria: (f.categoria || '').trim(),
+    categoria: (f.categoria || '').trim() || 'Otros',
     concepto: (f.concepto || '').trim(),
     monto: f.monto,
   });
@@ -396,6 +389,25 @@ function editarGasto(id: string) {
   window.scrollTo(0, 0);
 }
 
+/** Repetir gasto (2026-12-22): precarga el formulario editable con los
+ *  datos del gasto elegido, fecha de hoy y sin editId: al registrar se
+ *  crea un gasto nuevo por la misma escritura de siempre. */
+function repetirGasto(id: string) {
+  const g = gastosStore.gastos.find((x) => x.id === id);
+  if (!g) return;
+  gastoForm.value = {
+    editId: '',
+    fecha: hoyLocal(),
+    categoria: g.categoria || '',
+    concepto: g.concepto || '',
+    monto: String(g.monto || ''),
+    nota: g.nota || '',
+    metodoPago: 'efectivo',
+    saleDeCaja: true,
+  };
+  window.scrollTo(0, 0);
+}
+
 function eliminarGasto(id: string) {
   const g = gastosStore.gastos.find((x) => x.id === id);
   if (!g) return;
@@ -438,5 +450,5 @@ function eliminarGasto(id: string) {
 const gastosPorCategoria = computed(() => gastosStore.gastosPorCategoria);
 
 /** Editar/eliminar se disparan desde el historial único de Caja. */
-defineExpose({ editarGasto, eliminarGasto });
+defineExpose({ editarGasto, eliminarGasto, repetirGasto });
 </script>

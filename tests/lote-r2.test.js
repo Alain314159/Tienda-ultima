@@ -411,16 +411,41 @@ describe('H-E3: MermaAjuste con regeneración fallida', () => {
   }
 
   async function llenarAjuste(w, { productoId, cantidad, motivo, costoSobrante } = {}) {
-    if (productoId !== undefined) await w.find('select').setValue(productoId);
-    if (cantidad !== undefined) await w.find('input[placeholder="- merma / + sobrante"]').setValue(cantidad);
-    if (motivo !== undefined) await w.findAll('select')[1].setValue(motivo);
-    if (costoSobrante !== undefined && w.find('input[placeholder="Costo unit. del sobrante"]').exists()) {
-      await w.find('input[placeholder="Costo unit. del sobrante"]').setValue(costoSobrante);
+    if (productoId) {
+      const prod = await db.productos.get(productoId);
+      const buscador = w.find('#busq-ajuste');
+      if (buscador.exists()) {
+        await buscador.setValue(prod?.nombre || '');
+        await buscador.trigger('click');
+        await flushPromises();
+        const item = w.findAll('.drop-item').filter((d) => d.text().includes(prod?.nombre || ''))[0];
+        if (item) await item.trigger('click');
+        await flushPromises();
+      }
+    } else if (productoId === '') {
+      const cambiar = w.findAll('button').filter((b) => b.text().trim() === 'Cambiar')[0];
+      if (cambiar) await cambiar.trigger('click');
+      await flushPromises();
+    }
+    if (cantidad !== undefined) {
+      const esSobrante = String(cantidad).trim().startsWith('+') || Number(cantidad) > 0;
+      const tipoBtn = w
+        .findAll('button')
+        .filter((b) => b.text().includes(esSobrante ? 'Añadir (sobrante)' : 'Quitar (merma)'))[0];
+      if (tipoBtn) await tipoBtn.trigger('click');
+      await w.find('#ajuste-cantidad').setValue(String(cantidad).replace(/^[+-]/, ''));
+    }
+    if (motivo) await w.find('#ajuste-motivo').setValue(motivo);
+    if (costoSobrante !== undefined && w.find('#ajuste-costo').exists()) {
+      await w.find('#ajuste-costo').setValue(costoSobrante);
     }
   }
 
   async function clickAjuste(w) {
-    await w.find('button.btn.warn').trigger('click');
+    await w
+      .findAll('button')
+      .filter((b) => b.text().includes('Registrar ajuste'))[0]
+      .trigger('click');
     await new Promise((r) => setTimeout(r, 150));
     await flushPromises();
     const ui = useUIStore();
@@ -443,7 +468,7 @@ describe('H-E3: MermaAjuste con regeneración fallida', () => {
     expect(ajustesDb[0].costoPerdida).toBe(5);
     // Sin doble consumo FIFO: 5, no 10.
     expect((await db.lotes.get('lA')).cantidadVendida).toBe(5);
-    expect(w.find('select').element.value).toBe('');
+    expect(w.find('#busq-ajuste').exists()).toBe(true);
     expect(toastMsg).toHaveBeenCalledWith('Merma registrada · pérdida $5.00');
     expect(toastMsg.mock.calls.some((c) => c[1] === TOAST.BAD)).toBe(false);
     expect(warnSpy).toHaveBeenCalled();

@@ -2,7 +2,7 @@
 
 > **Lector:** quien usa la app ·
 > **Tipo:** guía · **Versión de la app:** la vigente en `package.json` ·
-> **Última revisión:** 2026-12-22 (Compras: crear el producto si la búsqueda no lo encuentra y modificar el precio de venta desde la compra. Antes, 2026-12-16, oleada 4: versión 7.2.0; notificaciones programadas que suenan con la app cerrada. Antes, oleada 3: versión 7.1.0; clientes que sincronizan entre teléfonos y pantalla de Ventas en conflicto. Antes, oleada 2: botón atrás cierra los diálogos locales, Caja con lo diario primero, comparar dos períodos en Resúmenes, abonar desde la ficha del cliente y oferta de registrar la compra al crear un producto) · **Estado:** vigente
+> **Última revisión:** 2026-12-22 (UX de una persona: gasto y producto cortos, merma con buscador, Hoy en Inicio, repetir compra/gasto, dinero inicial, fiado con botones y Ajustes con Mantenimiento al fondo. Antes el mismo día, Compras: crear el producto si la búsqueda no lo encuentra y modificar el precio de venta desde la compra. Antes, 2026-12-16, oleada 4: versión 7.2.0; notificaciones programadas que suenan con la app cerrada. Antes, oleada 3: versión 7.1.0; clientes que sincronizan entre teléfonos y pantalla de Ventas en conflicto. Antes, oleada 2: botón atrás cierra los diálogos locales, Caja con lo diario primero, comparar dos períodos en Resúmenes, abonar desde la ficha del cliente y oferta de registrar la compra al crear un producto) · **Estado:** vigente
 
 Guía de uso de la app, sección por sección. Todo funciona sin internet: los datos se guardan en el teléfono y la sincronización (nube o WiFi) es opcional. Los importes se muestran en la moneda configurada y las fechas se interpretan en la hora local del teléfono.
 
@@ -25,8 +25,9 @@ Es la primera pantalla al abrir la app. Muestra el estado del negocio: el saldo 
 - **Accesos rápidos:** justo debajo de las cuatro estadísticas, cuatro botones para lo más usado: **Nueva venta**, **Nueva compra**, **Nuevo gasto** y **Registrar arqueo**. Este último abre **Caja** y baja directo a la tarjeta **Arqueo de caja**.
 - **Gráfico de ventas vs ganancia:** por defecto, los últimos 6 meses (vista **Mes**); se puede cambiar a **Días** (últimos 14 días) o **Semana** (últimas 8 semanas).
 - **Top productos:** los 6 primeros de la última semana (**7d**) o del mes en curso (**Mes**), por cantidad vendida (**Más vendidos**) o por ganancia (**Más margen**). No es el período actual: es la última semana o el mes en curso.
-- **Anomalías:** avisos con nivel (urgente / atención / oportunidad / info) cuando algo no cuadra — por ejemplo, muchos días sin cerrar el período, ventas con descuento alto o productos sin movimiento. Cada anomalía se puede descartar; las descartadas se pueden restaurar.
-- **Recomendaciones:** sugerencias concretas (por ejemplo, cerrar el período para acumular la ganancia).
+- **Hoy:** ventas de hoy (importe y número), gastos de hoy, abonos cobrados hoy, fiados que vencen hoy y si el arqueo de hoy está hecho o sin hacer, sin cerrar nada.
+- **Avisos:** en Inicio solo avisan el stock bajo o agotado, los fiados vencidos y la caja sin cerrar.
+- **¿Con cuánto dinero empiezas?:** si la caja está a 0 y todavía no hay movimientos, Inicio lo pregunta; el dinero entra como movimiento del dueño. También puedes empezar sin dinero.
 
 El período actual se reinicia al hacer un **cierre de período** (ver [Caja](#caja)).
 
@@ -40,7 +41,7 @@ El período actual se reinicia al hacer un **cierre de período** (ver [Caja](#c
 2. Toca el producto para añadirlo al carrito; al seleccionarlo la búsqueda se cierra sola. Para añadir otro producto, toca el buscador de nuevo. Ajusta la cantidad con los botones **+** / **−** o tocando la cantidad. **Limpiar carrito** pide confirmación y después ofrece **Deshacer** por si lo tocaste por error.
 3. Cada línea del carrito trae su precio en un campo visible: toca el precio y escribe el nuevo (por ejemplo, para aplicar un descuento puntual).
 4. Revisa el total y toca **Cobrar**.
-5. En el cobro, elige el método de pago (**efectivo o fiado**; solo efectivo desde el 2026-12-09). Solo el **efectivo** entra a la caja. El **fiado** tampoco entra a caja: es una venta a crédito (ver **Fiados**, abajo) y en el Libro diario debita **Cuentas por cobrar**. Las ventas viejas por transferencia o tarjeta se siguen viendo con su método, pero ya no se pueden crear: en el Libro diario debitaban su cuenta (**Banco (transferencias)** o **Tarjeta**) en vez de Caja.
+5. En el cobro, toca el botón **Efectivo** o **Fiado** (solo efectivo desde el 2026-12-09). Solo el **efectivo** entra a la caja. El **fiado** tampoco entra a caja: es una venta a crédito (ver **Fiados**, abajo) y en el Libro diario debita **Cuentas por cobrar**. Las ventas viejas por transferencia o tarjeta se siguen viendo con su método, pero ya no se pueden crear: en el Libro diario debitaban su cuenta (**Banco (transferencias)** o **Tarjeta**) en vez de Caja.
 6. El **dinero recibido es opcional**: si lo dejas vacío, la venta se registra como pago exacto, sin vuelto. Si escribes cuánto te entregó el cliente, la app calcula el vuelto y te avisa si falta dinero. Si el cliente paga en efectivo, usa la **calculadora de billetes**: escribe cuántos billetes o monedas de cada denominación te entrega (1, 5, 10, 20, 50, 100, 200, 500, 1000, 2000 y 5000) y la app calcula el total recibido y el **vuelto**. La calculadora se puede activar o desactivar en **Ajustes → Ventas e inventario** (Calculadora de billetes al cobrar); viene apagada por defecto.
 7. Confirma el pago. La venta queda registrada y el stock se descuenta de inmediato. Si el **recibo digital por venta** está activado en **Ajustes → Ventas e inventario**, al terminar la venta se ofrece el recibo: lo puedes **compartir por WhatsApp** (o copiar el texto si el teléfono no soporta compartir) o **guardarlo en PDF**.
 
@@ -80,7 +81,7 @@ Un fiado es una venta que el cliente **debe**: se lleva la mercancía y paga des
 
 1. Haz la venta normal (carrito, **Cobrar**).
 2. En el cobro, elige el método **Fiado**.
-3. Escribe el **nombre del cliente (obligatorio)** y, si quieres, una **fecha de vencimiento** (opcional). Sin cliente la venta no se confirma.
+3. Escribe el **nombre del cliente (obligatorio)** y, si quieres, despliega **Fecha de vencimiento (opcional)** y ponla. Sin cliente la venta no se confirma.
 4. Confirma. La venta queda registrada (total, ganancia y stock, igual que las demás), pero **no suma al saldo de caja** hasta que el cliente pague. En el Libro diario debita **Cuentas por cobrar** y acredita **Ingresos por ventas**.
 
 ### Ver fiados y abonar
@@ -116,7 +117,7 @@ Desactivado desde el 2026-12-14, junto con todo el sistema de empleados y cuenta
 2. Escribe la **cantidad** y el **costo unitario** de esta compra (mayor que 0, obligatorio). Si prefieres poner el costo total de todo, activa el interruptor **Costo total (no por unidad)**: la app calcula el costo por unidad (total ÷ cantidad) y lo muestra en el resumen; el total guardado es el que escribiste, exacto. El formulario muestra también el **precio de venta** actual del producto: con **Modificar precio de venta** puedes cambiarlo ahí mismo (se guarda al tocar **Guardar precio**, sin perder la cantidad ni el costo que ya escribiste).
 3. Guarda con **Registrar compra**. La app crea automáticamente un **lote** con ese costo y esa cantidad, que queda disponible para vender.
 
-> **La compra no puede dejar la caja en negativo** (mismo criterio que el retiro): si el total supera el efectivo en caja, la app la bloquea y dice cuánto hay; haz primero un aporte en **Caja** y vuelve a intentarlo. No hay compras a crédito: una compra es siempre un pago en efectivo al contado. Al editar una compra, el tope cuenta el total viejo como devuelto (la compra vieja se sustituye, no se suma).
+> **La compra no puede dejar la caja en negativo** (mismo criterio que el retiro): si el total supera el efectivo en caja, la app la bloquea y dice cuánto hay; toca **Meter dinero ahora** en el propio aviso (el monto que falta viene escrito), mete el dinero y vuelve a registrar la compra sin perder lo tecleado. No hay compras a crédito: una compra es siempre un pago en efectivo al contado. Al editar una compra, el tope cuenta el total viejo como devuelto (la compra vieja se sustituye, no se suma).
 
 Cada compra genera un lote nuevo, aunque sea del mismo producto: así cada lote conserva su costo real y el FIFO funciona.
 
@@ -125,7 +126,7 @@ Cada compra genera un lote nuevo, aunque sea del mismo producto: así cada lote 
 - **Editar:** toca el lápiz de la compra. Puedes cambiar cantidad y costo mientras el lote no tenga ventas. Si el lote ya se vendió en parte, la app no deja editar lo que afectaría a esas ventas.
 - **Eliminar:** toca el icono de papelera. Solo se puede eliminar una compra **si su lote no tiene ninguna venta**. Si el lote ya tiene ventas, la app lo rechaza con el mensaje «El lote ya tiene ventas: no se puede eliminar la compra».
 
-El historial de compras muestra todas las compras con su fecha, producto, cantidad y costo.
+El historial de compras muestra todas las compras con su fecha, producto, cantidad y costo. Cada compra no anulada trae **Repetir**: abre el formulario precargado con su producto, cantidad y costo, editable, para registrarla de nuevo con fecha de hoy.
 
 ## Inventario
 
@@ -135,14 +136,14 @@ Muestra el valor total del inventario, el stock real por producto y por lote, co
 
 ### Productos
 
-- **Crear un producto:** toca **Crear producto**, escribe el nombre, elige la **unidad de medida** (kg, lb, u, etc.) y el precio de venta. El producto nace **sin stock** (el formulario no pide stock ni coste): al guardarlo, la app ofrece **Registrar compra de este producto** para darle stock y coste en Compras (si venías de Compras, porque la búsqueda no lo encontró, vas directo a esa compra sin paso intermedio); si venías de Ventas (búsqueda sin resultados), también ofrece **Volver a la venta** con el carrito como estaba, y si registras la compra desde ahí, al guardar vuelves a la venta con el producto ya en el carrito. Mientras escribes, la app sugiere productos existentes parecidos («¿quisiste decir…?») para no duplicar; el nombre se guarda con la primera letra en mayúscula y el resto en minúscula. «Café» y «Cafe» son el mismo producto: si ya existe uno, el otro se rechaza como duplicado (las tildes no cuentan al comparar, pero el nombre guardado las conserva). Opcionalmente, un **código de barras** (EAN-13, UPC o Code128) para buscarlo rápido y para venderlo con el escáner de Ventas; el código también se ve en la lista, debajo del nombre.
-- **Editar y archivar:** mantén pulsado un producto para abrir sus opciones: **Editar** (cambia nombre y precio de venta) o **Archivar**. Solo se puede archivar un producto **sin stock** (stock = 0). Los archivados se ven con **Ver archivados** y se restauran desde el mismo menú.
+- **Crear un producto:** toca **Crear producto** y escribe solo el **nombre**, el **precio de venta** y si es **favorito**; el resto (stock mínimo, unidad, venta por peso, código y nota) queda plegado en **Más datos (opcional)**. El producto nace **sin stock** (el formulario no pide stock ni coste): al guardarlo, la app ofrece **Registrar compra de este producto** para darle stock y coste en Compras; si venías de Compras o de Ventas porque la búsqueda no lo encontró, vas directo a esa compra sin paso intermedio, y desde Ventas, al guardar la compra, vuelves a la venta con el producto ya en el carrito. Mientras escribes, la app sugiere productos existentes parecidos («¿quisiste decir…?») para no duplicar; el nombre se guarda con la primera letra en mayúscula y el resto en minúscula. «Café» y «Cafe» son el mismo producto: si ya existe uno, el otro se rechaza como duplicado (las tildes no cuentan al comparar, pero el nombre guardado las conserva). Opcionalmente, un **código de barras** (EAN-13, UPC o Code128) para buscarlo rápido y para venderlo con el escáner de Ventas; el código también se ve en la lista, debajo del nombre.
+- **Editar y archivar:** mantén pulsado un producto (o toca **⋯** en su fila) para abrir sus opciones: **Editar**, **Favorito**, **Ajustar stock** (merma o sobrante de ese producto, sin salir de Inventario) o **Archivar**. Al desplegar un producto también puedes cambiar su **precio de venta** en un solo campo con **Guardar precio**. Solo se puede archivar un producto **sin stock** (stock = 0). Los archivados se ven con **Ver archivados** y se restauran desde el mismo menú.
 - **Buscar y filtrar:** busca por nombre o código y filtra con los botones **Todos / Con existencia / Agotados / Stock bajo**. Los avisos de agotados y stock bajo del Inicio abren el Inventario con ese filtro ya aplicado. Si la búsqueda no da resultados, aparece **Crear «nombre buscado»**: abre el formulario con ese nombre ya escrito (igual que en Ventas).
 - **Stock bajo y agotado:** la lista marca los productos con poco stock o sin stock, y la app puede avisar con notificaciones (ver [Ajustes](#ajustes)).
 
 > Un producto sin stock no se puede vender: en Ventas no aparece en la lista.
 >
-> La Merma / Ajuste y su historial «Últimos ajustes» salieron del Inventario y viven en **Caja** (botones «Registrar merma» y «Registrar gasto», uno al lado del otro).
+> La Merma / Ajuste y su historial «Últimos ajustes» viven en **Caja** (botones «Registrar merma» y «Registrar gasto») y también se abren desde la fila de cada producto en Inventario (**⋯ → Ajustar stock**). **Compartir precios** y exportar/importar **CSV** están en el menú plegado **Más acciones**, junto a Crear producto.
 
 ## Caja y arqueos
 
@@ -192,15 +193,15 @@ Esta sección agrupa el capital de la tienda, los socios, los repartos, los gast
 
 ### Gastos y merma
 
-1. Toca **Registrar gasto** (junto a **Registrar merma**) y escribe la categoría, el concepto y el monto. El método de pago es **solo efectivo** (desde el 2026-12-09): el gasto **descuenta de la caja** automáticamente. Las categorías son: Luz, Agua, Alquiler, Internet, Transporte, Publicidad, Mantenimiento, Limpieza u Otros.
-2. Toca **Registrar merma** para registrar una merma o un sobrante de inventario. Los sobrantes con costo 0 no muestran pérdida en el historial.
+1. Toca **Registrar gasto** (junto a **Registrar merma**), escribe el **concepto** y el **monto** y toca **Registrar gasto**. La categoría es opcional (sin elegir queda **Otros**) y la fecha y la nota están plegadas en **Más datos (opcional)**. El método de pago es **solo efectivo** (desde el 2026-12-09): el gasto **descuenta de la caja** automáticamente. Las categorías son: Luz, Agua, Alquiler, Internet, Transporte, Publicidad, Mantenimiento, Limpieza u Otros.
+2. Toca **Registrar merma**, busca el producto en el buscador (como en Compras), elige **Quitar (merma)** o **Añadir (sobrante)**, escribe la cantidad y confirma: la confirmación es una sola frase con la pérdida o el costo. El motivo viene puesto según el lado y se puede cambiar; no hay motivo «Vencimiento» porque no se venden perecederos. Los sobrantes con costo 0 no muestran pérdida en el historial.
 3. Toca **Registrar arqueo** para abrir el formulario de arqueo (ver [Caja y arqueos](#caja-y-arqueos)).
 
 Los gastos afectan a la **ganancia neta** del período. La pantalla muestra el total por categoría **acumulado (todo el historial, no solo el período)**.
 
 ### Historial único
 
-Un solo **Historial** cronológico agrupa socios, aportes, retiros, repartos y gastos, con una insignia de tipo en cada fila (los retiros se muestran con signo negativo, como salida). Tiene **buscador** (por nombre, fecha o monto) y **filtro por tipo**. Desde ahí se puede editar o eliminar un gasto.
+Un solo **Historial** cronológico agrupa socios, aportes, retiros, repartos y gastos, con una insignia de tipo en cada fila (los retiros se muestran con signo negativo, como salida). Tiene **buscador** (por nombre, fecha o monto) y **filtro por tipo**. Desde ahí se puede **Repetir** un gasto (formulario precargado y editable, con fecha de hoy), editarlo o eliminarlo.
 
 ### Cerrar período
 
@@ -272,7 +273,7 @@ El icono de lupa (arriba de cada pantalla) abre la búsqueda en **toda la app**:
 
 **Ruta:** **Más → Ajustes**.
 
-Ajustes es un menú corto de 6 filas: tocar una fila abre esa sección en su propia pantalla, con su botón de volver. (El rediseño de 2026-12-06 hablaba de «7 secciones» contando «Borrar todos los datos», pero eso no es una sección: es un botón aparte, en rojo, debajo del menú; ver [Borrar todos los datos](#borrar-todos-los-datos).) En este orden:
+Ajustes es un menú corto de 6 filas: tocar una fila abre esa sección en su propia pantalla, con su botón de volver. Lo de la tienda va delante y **Mantenimiento** queda al fondo, con Acerca de, el almacenamiento, las actualizaciones y **Borrar todos los datos** (que ya no está en el menú principal; ver [Mantenimiento](#mantenimiento)). En este orden:
 
 ### Mi tienda
 
@@ -308,15 +309,14 @@ Ajustes es un menú corto de 6 filas: tocar una fila abre esa sección en su pro
 - **Probar notificación:** envía una notificación de prueba.
 - **Cuándo avisarme** (desplegable): 7 avisos, cada uno con su explicación — Cierre pendiente (30 días), Mermas por semana (3), Faltantes por mes (2), Sobrantes por mes (2), Días sin respaldo (7), Días sin movimiento (60) y Descuento que avisa (20 %: la app avisa, no bloquea el descuento).
 
-### Acerca de Tienda Pro
+### Mantenimiento
 
-- **Versión 6.0 · Datos locales**, con los conteos de productos, ventas y compras.
+Al fondo del menú de Ajustes:
+
+- **Datos locales**, con los conteos de productos, ventas y compras.
 - **Almacenamiento local:** uso de disco (cuánto llevas usado de la cuota), porcentaje y si el almacenamiento es persistente; en web, si no es persistente, hay un botón para solicitarlo.
 - **Actualizaciones de la app:** botón **Abrir**. Muestra la actividad en GitHub (ver [ACTUALIZACIONES.md](ACTUALIZACIONES.md)).
-
-### Borrar todos los datos
-
-Última fila del menú, separada del resto y en rojo:
+- **Instalar app**, cuando el navegador lo ofrece.
 
 - **Borrar todos los datos:** elimina permanentemente productos, ventas, compras, gastos, socios, asientos, pasivos, etc. No se puede deshacer (ver [RESPALDOS.md](RESPALDOS.md)). El proceso no cambia: si hay PIN, lo pide primero; luego pide confirmar; luego hay que escribir BORRAR.
 

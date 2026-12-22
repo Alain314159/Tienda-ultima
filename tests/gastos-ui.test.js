@@ -54,12 +54,14 @@ const formGasto = (w) => w.find('#ref-gasto');
 async function llenarForm(w, o = {}) {
   const f = formGasto(w);
   if (o.fecha !== undefined) await f.find('input[type="date"]').setValue(o.fecha);
-  if (o.categoria !== undefined) await f.findAll('select')[0].setValue(o.categoria);
+  if (o.categoria !== undefined) await f.find('#gasto-categoria').setValue(o.categoria);
   if (o.concepto !== undefined) await f.find('input[placeholder^="Concepto"]').setValue(o.concepto);
   if (o.monto !== undefined) await f.find('input[placeholder="Monto"]').setValue(o.monto);
   if (o.nota !== undefined) await f.find('input[placeholder^="Nota"]').setValue(o.nota);
-  if (o.metodoPago !== undefined) await f.findAll('select')[1].setValue(o.metodoPago);
-  if (o.saleDeCaja !== undefined) await f.find('input[type="checkbox"]').setValue(o.saleDeCaja);
+  if (o.metodoPago !== undefined && f.find('#gasto-metodo').exists())
+    await f.find('#gasto-metodo').setValue(o.metodoPago);
+  if (o.saleDeCaja !== undefined && f.find('input[type="checkbox"]').exists())
+    await f.find('input[type="checkbox"]').setValue(o.saleDeCaja);
 }
 
 /**
@@ -173,16 +175,16 @@ describe('GastoForm (en Caja): validación del formulario real', () => {
     w.unmount();
   });
 
-  it('categoría y concepto obligatorios', async () => {
+  it('concepto obligatorio; la categoría es opcional y queda Otros', async () => {
     const w = await montar();
     const errSpy = vi.spyOn(toast, 'error').mockImplementation(() => {});
-    await llenarForm(w, { concepto: 'Luz', monto: '10' }); // sin categoria
-    await clickGuardar(w);
-    // (el early-return NO limpia el formulario: hay que vaciar a mano)
     await llenarForm(w, { categoria: 'Luz', concepto: '', monto: '10' }); // sin concepto
     await clickGuardar(w);
-    expect(errSpy).toHaveBeenCalledTimes(2);
+    expect(errSpy).toHaveBeenCalledTimes(1);
     expect(await db.gastos.count()).toBe(0);
+    await llenarForm(w, { categoria: '', concepto: 'Bolsas', monto: '10' }); // sin categoría
+    await clickGuardar(w, () => useGastosStore().gastos.length === 1);
+    expect((await db.gastos.toArray())[0].categoria).toBe('Otros');
     w.unmount();
   });
 });
@@ -236,23 +238,17 @@ describe('GastoForm (en Caja): registrar gasto', () => {
     w.unmount();
   });
 
-  it('sin saleDeCaja NO crea espejo (gasto administrativo)', async () => {
+  it('gasto nuevo siempre sale de caja (sin interruptor en el formulario corto)', async () => {
     vi.spyOn(toast, 'success').mockImplementation(() => {});
     const w = await montar();
-    await llenarForm(w, {
-      categoria: 'Otros',
-      concepto: 'Onat',
-      monto: '200',
-      saleDeCaja: false,
-    });
+    expect(formGasto(w).find('input[type="checkbox"]').exists()).toBe(false);
+    await llenarForm(w, { categoria: 'Otros', concepto: 'Onat', monto: '200' });
     await clickGuardar(w, () => useGastosStore().gastos.length === 1);
-
     const gastos = await db.gastos.toArray();
-    expect(gastos.length).toBe(1);
-    expect(gastos[0].saleDeCaja).toBe(false);
-    expect(gastos[0].movId).toBeNull();
-    expect(await db.movCaja.count()).toBe(0);
-    expect(useCajaStore().saldoCaja).toBe(1000); // caja intacta
+    expect(gastos[0].saleDeCaja).toBe(true);
+    expect(gastos[0].movId).toBeTruthy();
+    expect(await db.movCaja.count()).toBe(1);
+    expect(useCajaStore().saldoCaja).toBe(800);
     w.unmount();
   });
 

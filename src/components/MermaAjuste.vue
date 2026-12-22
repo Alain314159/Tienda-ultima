@@ -2,40 +2,102 @@
   <div>
     <div class="card">
       <h2 class="card-title"><icon name="alert" :size="18" color="var(--pri-txt)"></icon> Merma / Ajuste</h2>
-      <label class="fld-label" for="ajuste-producto">Producto</label>
-      <select id="ajuste-producto" v-model="ajusteForm.productoId">
-        <option value="">Seleccionar producto...</option>
-        <option v-for="p in prodsActivos" :key="p.id" :value="p.id">
-          {{ p.nombre }} (Stock: {{ fmtCant(productosStore.stock(p.id)) }} {{ p.unidad || '' }})
-        </option>
-      </select>
+      <!-- Buscador como en Compras (2026-12-22): escribir y tocar el
+           producto, en vez de un desplegable con todo el catálogo. -->
+      <div v-if="!ajusteForm.productoId">
+        <div class="search">
+          <label class="sr-only" for="busq-ajuste">Buscar producto para ajustar</label>
+          <input
+            id="busq-ajuste"
+            v-model="busqAjuste"
+            type="text"
+            placeholder="Buscar producto..."
+            autocorrect="on"
+            autocapitalize="sentences"
+            @focus="focusAjuste = true"
+            @click="focusAjuste = true"
+          />
+        </div>
+        <div v-if="focusAjuste" class="drop-static">
+          <div class="drop-head">
+            <span>{{ listaAjuste.length }} {{ plural(listaAjuste.length, 'resultado') }}</span>
+            <button
+              @click="
+                focusAjuste = false;
+                busqAjuste = '';
+              "
+              aria-label="Cerrar"
+            >
+              ×
+            </button>
+          </div>
+          <div v-if="listaAjuste.length === 0" class="empty">Sin coincidencias</div>
+          <div
+            v-for="p in listaAjuste"
+            :key="p.id"
+            class="drop-item"
+            role="button"
+            tabindex="0"
+            :aria-label="'Seleccionar ' + p.nombre + ' para ajustar'"
+            @click="selAjuste(p)"
+            @keydown="teclaActiva($event, () => selAjuste(p))"
+          >
+            <span>{{ p.nombre }}</span>
+            <span class="u-42a53c7d">Stock {{ fmtCant(productosStore.stock(p.id)) }} {{ p.unidad || '' }}</span>
+          </div>
+        </div>
+      </div>
+      <div v-else class="row u-22b7b30e">
+        <span>Producto</span>
+        <b>{{ productoAjuste?.nombre }} (Stock: {{ fmtCant(productosStore.stock(ajusteForm.productoId)) }})</b>
+        <button type="button" class="link-btn" @click="quitarProductoAjuste">Cambiar</button>
+      </div>
+      <div class="grid2">
+        <button
+          type="button"
+          class="btn u-2a0ca835"
+          :class="tipoAjuste === 'quitar' ? 'warn' : 'ghost'"
+          :aria-pressed="tipoAjuste === 'quitar'"
+          @click="setTipoAjuste('quitar')"
+        >
+          Quitar (merma)
+        </button>
+        <button
+          type="button"
+          class="btn u-2a0ca835"
+          :class="tipoAjuste === 'anadir' ? 'ok' : 'ghost'"
+          :aria-pressed="tipoAjuste === 'anadir'"
+          @click="setTipoAjuste('anadir')"
+        >
+          Añadir (sobrante)
+        </button>
+      </div>
       <div class="grid2">
         <div>
-          <label class="fld-label" for="ajuste-cantidad">Cantidad (− merma / + sobrante)</label>
+          <label class="fld-label" for="ajuste-cantidad">Cantidad</label>
           <input
             id="ajuste-cantidad"
             v-model="ajusteForm.cantidad"
             type="number"
             inputmode="decimal"
             step="0.001"
-            placeholder="- merma / + sobrante"
+            min="0"
+            placeholder="Cantidad"
           />
         </div>
         <div>
           <label class="fld-label" for="ajuste-motivo">Motivo</label>
           <select id="ajuste-motivo" v-model="ajusteForm.motivo">
-            <option value="">Motivo...</option>
             <option value="merma">Merma / Daño</option>
-            <option value="vencimiento">Vencimiento</option>
             <option value="robo">Robo / Pérdida</option>
             <option value="error">Error de registro</option>
             <option value="sobrante">Sobrante en conteo</option>
           </select>
         </div>
       </div>
-      <label v-if="n(ajusteForm.cantidad) > 0" class="fld-label" for="ajuste-costo">Costo unitario del sobrante</label>
+      <label v-if="tipoAjuste === 'anadir'" class="fld-label" for="ajuste-costo">Costo unitario del sobrante</label>
       <input
-        v-if="n(ajusteForm.cantidad) > 0"
+        v-if="tipoAjuste === 'anadir'"
         id="ajuste-costo"
         v-model="ajusteForm.costoSobrante"
         type="number"
@@ -82,8 +144,8 @@
  * (formulario, confirmación previa con vista FIFO, transacción y
  * resincronización de stores).
  */
-import { ref, computed, onMounted } from 'vue';
-import { n, m } from '../utils/numero';
+import { ref, computed, onMounted, watch } from 'vue';
+import { n } from '../utils/numero';
 import { fmt, fmtCant, fmtFH } from '../utils/formato';
 import { genId } from '../utils/id';
 import { P } from '../utils/persistencia';
@@ -97,8 +159,15 @@ import { recargarStores, recargarStoresRefs } from '../stores/recarga';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
 import { Log } from '../services/logger';
+import { plural, contienePlegado, plegarAcentos } from '../utils/texto';
+import { teclaActiva } from '../utils/teclado';
+import type { Producto } from '../types';
 
 defineOptions({ name: 'MermaAjuste' });
+
+/** Acceso desde Inventario (2026-12-22): la fila del producto abre este
+ *  ajuste con el producto ya elegido. En Caja va sin prop. */
+const props = defineProps<{ productoIdInicial?: string }>();
 
 const ui = useUIStore();
 const productosStore = useProductosStore();
@@ -113,12 +182,54 @@ onMounted(() => {
 const prodsActivos = computed(() => productosStore.prodsActivos);
 
 // ===== MERMA / AJUSTE =====
-const ajusteForm = ref({ productoId: '', cantidad: '', motivo: '', costoSobrante: '' });
+const ajusteForm = ref({ productoId: '', cantidad: '', motivo: 'merma', costoSobrante: '' });
+const tipoAjuste = ref<'quitar' | 'anadir'>('quitar');
+const busqAjuste = ref('');
+const focusAjuste = ref(false);
+
+const listaAjuste = computed(() => {
+  const q = plegarAcentos(busqAjuste.value).trim();
+  const out: Producto[] = [];
+  for (const p of prodsActivos.value) {
+    if (q && !(contienePlegado(p.nombre || '', q) || contienePlegado(String(p.codigo ?? ''), q))) continue;
+    out.push(p);
+    if (out.length >= 20) break;
+  }
+  return out;
+});
+const productoAjuste = computed(() => productosStore.productos.find((p) => p.id === ajusteForm.value.productoId));
+
+function selAjuste(p: Producto) {
+  ajusteForm.value.productoId = p.id;
+  busqAjuste.value = '';
+  focusAjuste.value = false;
+}
+function quitarProductoAjuste() {
+  ajusteForm.value.productoId = '';
+}
+/** Quitar/Añadir pone el signo y el motivo por defecto de cada lado;
+ *  si el motivo era el por defecto del otro lado, se cambia con él. */
+function setTipoAjuste(tipo: 'quitar' | 'anadir') {
+  tipoAjuste.value = tipo;
+  if (tipo === 'anadir' && ajusteForm.value.motivo === 'merma') ajusteForm.value.motivo = 'sobrante';
+  if (tipo === 'quitar' && ajusteForm.value.motivo === 'sobrante') ajusteForm.value.motivo = 'merma';
+}
+/** Cantidad con signo según Quitar/Añadir (la escritura no cambia). */
+function cantidadConSigno(): number {
+  const magnitud = Math.abs(n(ajusteForm.value.cantidad));
+  return tipoAjuste.value === 'quitar' ? -magnitud : magnitud;
+}
+watch(
+  () => props.productoIdInicial,
+  (id) => {
+    if (id) ajusteForm.value.productoId = id;
+  },
+  { immediate: true }
+);
 const guardandoAjuste = ref(false);
 
 const MOTIVOS_AJUSTE: Record<string, string> = {
   merma: 'Merma / Daño',
-  vencimiento: 'Vencimiento',
   robo: 'Robo / Pérdida',
   error: 'Error de registro',
   sobrante: 'Sobrante en conteo',
@@ -131,7 +242,7 @@ const MOTIVOS_AJUSTE: Record<string, string> = {
  */
 async function registrarAjuste() {
   const f = ajusteForm.value;
-  const cant = n(f.cantidad);
+  const cant = cantidadConSigno();
   // E3 (lote C2): el ajuste se fecha "ahora"; si "ahora" cae en un período
   // cerrado (período avanzado o reloj), no se ofrece ni la confirmación.
   try {
@@ -143,7 +254,7 @@ async function registrarAjuste() {
   // isFinite: "1e999" creaba un lote con cantidadInicial = ∞ crudo → stock
   // infinito vendible (merma negativa ya estaba protegida por el clamp)
   if (!isFinite(cant) || cant === 0) return toastMsg('Cantidad no puede ser 0 (ni infinita)', TOAST.BAD);
-  if (!f.motivo) return toastMsg('Selecciona motivo', TOAST.BAD);
+  if (!f.motivo) f.motivo = tipoAjuste.value === 'anadir' ? 'sobrante' : 'merma';
   const prod = productosStore.productos.find((p) => p.id === f.productoId);
   if (cant < 0 && Math.abs(cant) > productosStore.stock(f.productoId))
     return toastMsg(
@@ -152,75 +263,50 @@ async function registrarAjuste() {
     );
 
   const motivoTxt = MOTIVOS_AJUSTE[f.motivo] || f.motivo;
+  // Confirmación en una frase (2026-12-22): sin el detalle FIFO lote a
+  // lote; la pérdida/costo sigue en la frase, y el costo 0 también,
+  // para que el «sí» siga siendo consciente.
   let detalle = '';
-  // P1-C: costo 0 (sobrante con costo 0, o merma cuya pérdida FIFO es 0
-  // porque los lotes consumidos no tenían costo): exige confirmación
-  // explícita con título propio (ver abajo).
   let costoCero = false;
   if (cant < 0) {
-    // Vista previa FIFO: qué lotes se consumen (se recalcula dentro de la
-    // transacción; aquí solo es para mostrarlo antes de confirmar).
     const res = lotesStore.calcFIFO(f.productoId, Math.abs(cant));
     if (res.error) return toastMsg(res.error, TOAST.BAD);
-    const lineas = res.lotesUsados.map((u) => {
-      const lote = lotesStore.lotes.find((l) => l.id === u.loteId);
-      return (
-        '• Lote del ' +
-        fmtFH(lote?.fecha || '') +
-        ': ' +
-        fmtCant(u.cantidad) +
-        ' und @ ' +
-        fmt(u.costo) +
-        ' = ' +
-        fmt(m(u.cantidad * u.costo))
-      );
-    });
+    costoCero = res.costoTotal === 0;
     detalle =
       'Se descontarán ' +
       fmtCant(Math.abs(cant)) +
-      ' und de "' +
+      ' und de «' +
       (prod?.nombre || '') +
-      '" (' +
+      '» (' +
       motivoTxt +
-      '), con una pérdida de ' +
+      ') con una pérdida de ' +
       fmt(res.costoTotal) +
-      '.\n\nLotes que se consumen (FIFO):\n' +
-      lineas.join('\n');
-    // Merma con pérdida 0: los lotes consumidos entraron con costo 0
-    // (sobrantes sin costo); que el usuario lo vea antes de confirmar.
-    if (res.costoTotal === 0) {
-      costoCero = true;
-      detalle += '\n\n⚠ Pérdida $0: los lotes consumidos no tenían costo.';
-    }
+      (costoCero ? ' porque los lotes consumidos no tenían costo' : '') +
+      '; ¿registrar este ajuste?';
   } else {
     const cs = n(f.costoSobrante);
     if (!isFinite(cs) || cs < 0) return toastMsg('Costo inválido', TOAST.BAD);
-    // P1-C: costo 0 NO se rechaza (n('') = 0 y hay sobrantes reales sin
-    // costo), pero exige confirmación explícita: el lote entra gratis y
-    // al venderlo toda la venta contará como ganancia.
+    costoCero = cs === 0;
     detalle =
       'Se agregarán ' +
       fmtCant(cant) +
-      ' und de "' +
+      ' und de «' +
       (prod?.nombre || '') +
-      '" (' +
+      '» (' +
       motivoTxt +
-      ') como sobrante, con costo unitario ' +
+      ') con costo unitario ' +
       fmt(cs) +
-      ' (se crea un lote nuevo).' +
-      (cs === 0
-        ? '\n\n⚠ Costo 0: el sobrante entra al inventario SIN costo. Cuando se venda, el total contará como ganancia.'
-        : '');
+      (costoCero ? ', sin costo, así que al venderlo todo contará como ganancia' : '') +
+      '; ¿registrar este ajuste?';
   }
 
   // Título propio cuando hay costo 0: que el «sí» sea consciente, no
   // un OK rutinario. El sobrante con costo 0 NO se rechaza (n('') = 0 y
   // hay sobrantes reales sin costo): entra gratis y al venderlo toda la
   // venta contará como ganancia.
-  if (cant > 0 && n(f.costoSobrante) === 0) costoCero = true;
   ui.confirmar({
     titulo: costoCero ? 'Confirmar ajuste con costo 0' : 'Confirmar ajuste de inventario',
-    msg: detalle + '\n\n¿Registrar este ajuste?',
+    msg: detalle,
     onOk: () => void ejecutarAjuste(),
   });
 }
@@ -230,7 +316,8 @@ async function ejecutarAjuste() {
   guardandoAjuste.value = true;
   try {
     await registrarAjusteEnBD();
-    ajusteForm.value = { productoId: '', cantidad: '', motivo: '', costoSobrante: '' };
+    ajusteForm.value = { productoId: '', cantidad: '', motivo: 'merma', costoSobrante: '' };
+    tipoAjuste.value = 'quitar';
   } catch (e) {
     toastMsg(e instanceof Error ? e.message : String(e), TOAST.BAD);
   } finally {
@@ -243,7 +330,7 @@ async function registrarAjusteEnBD() {
   // la confirmación y la transacción; ejecutarAjuste muestra el error.
   ajustesStore.assertFechaEnPeriodo(new Date().toISOString());
   const f = ajusteForm.value;
-  const cant = n(f.cantidad);
+  const cant = cantidadConSigno();
   const prod = productosStore.productos.find((p) => p.id === f.productoId);
   if (cant < 0) {
     // Recalcular FIFO aquí (el stock pudo cambiar mientras el usuario

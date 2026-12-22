@@ -10,7 +10,7 @@
         <DialogDescription class="sr-only">
           Ajustes de la tienda: mi tienda, pantalla, datos y seguridad, ventas e inventario y más.
         </DialogDescription>
-        <!-- ==================== MENÚ (6 secciones + Borrar todos los datos, que es una acción aparte, no una sección: W5 2026-12-09) ==================== -->
+        <!-- ==================== MENÚ (2026-12-22: lo de la tienda delante; Mantenimiento al fondo con Acerca de, almacenamiento, actualizaciones y Borrar datos, que ya no vive en el menú principal) ==================== -->
         <template v-if="!ui.ajustesSeccion">
           <DialogTitle as="div" class="modal-title"><icon name="settings" :size="20"></icon> Ajustes</DialogTitle>
 
@@ -69,24 +69,14 @@
             <span class="ajustes-menu-flecha">›</span>
           </button>
 
-          <button class="ajustes-menu-row" data-menu="acerca" @click="ui.ajustesSeccion = 'acerca'">
+          <button class="ajustes-menu-row" data-menu="mantenimiento" @click="ui.ajustesSeccion = 'mantenimiento'">
             <icon name="info" :size="20"></icon>
             <span class="ajustes-menu-txt">
-              <b>Acerca de Tienda Pro</b>
-              <small>Versión, datos y almacenamiento</small>
+              <b>Mantenimiento</b>
+              <small>Acerca de, almacenamiento, actualizaciones y borrar datos</small>
             </span>
             <span class="ajustes-menu-flecha">›</span>
           </button>
-
-          <div class="ajustes-borrar">
-            <button class="btn bad" data-accion="borrar-todo" @click="backup.borrarTodo()">
-              <icon name="trash" :size="16" color="#fff"></icon> Borrar todos los datos
-            </button>
-            <div class="u-a633f5e7">
-              Elimina permanentemente productos, ventas, compras, gastos, socios, asientos, pasivos, etc. No se puede
-              deshacer.
-            </div>
-          </div>
 
           <button class="btn ghost u-f7513b63" @click="cerrar">Cerrar</button>
         </template>
@@ -425,10 +415,10 @@
             </div>
           </div>
 
-          <!-- 6. ACERCA DE TIENDA PRO -->
-          <div v-if="ui.ajustesSeccion === 'acerca'" data-seccion="acerca">
+          <!-- 6. MANTENIMIENTO (antes Acerca de; Borrar datos vive aquí al fondo) -->
+          <div v-if="ui.ajustesSeccion === 'mantenimiento'" data-seccion="mantenimiento">
             <div class="u-4193ac45">
-              Versión 6.0 · Datos locales<br />
+              Datos locales<br />
               {{ productosStore.productos.length }} productos · {{ conteoVentas }} ventas · {{ conteoCompras }} compras
             </div>
 
@@ -498,6 +488,16 @@
               <button class="btn ghost u-3dcdb356" @click="instalar">Instalar</button>
             </div>
             <div class="u-a633f5e7">Último cambio y workflows de GitHub.</div>
+
+            <div class="ajustes-borrar">
+              <button class="btn bad" data-accion="borrar-todo" @click="backup.borrarTodo()">
+                <icon name="trash" :size="16" color="#fff"></icon> Borrar todos los datos
+              </button>
+              <div class="u-a633f5e7">
+                Elimina permanentemente productos, ventas, compras, gastos, socios, asientos, pasivos, etc. No se puede
+                deshacer.
+              </div>
+            </div>
           </div>
         </template>
       </DialogContent>
@@ -567,7 +567,7 @@ const TITULOS_SECCION: Record<string, string> = {
   datos: 'Datos y seguridad',
   ventas: 'Ventas e inventario',
   notificaciones: 'Notificaciones y avisos',
-  acerca: 'Acerca de Tienda Pro',
+  mantenimiento: 'Mantenimiento',
 };
 const tituloSeccion = computed(() => TITULOS_SECCION[ui.ajustesSeccion ?? ''] ?? 'Ajustes');
 
@@ -589,7 +589,7 @@ function onOpenChange(open: boolean) {
 /** W-P6: muestra el diálogo de instalación del navegador. */
 async function instalar(): Promise<void> {
   const aceptado = await instalarApp();
-  toastMsg(aceptado ? 'Instalando Tienda Pro…' : 'Puedes instalarla cuando quieras desde Ajustes → Acerca');
+  toastMsg(aceptado ? 'Instalando Tienda Pro…' : 'Puedes instalarla cuando quieras desde Ajustes → Mantenimiento');
 }
 
 function exportarElegido(cifrado: boolean) {
