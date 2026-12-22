@@ -228,7 +228,6 @@ describe('C-P4: el camino real (DOM) valida con los schemas', () => {
     expect(w.text()).toContain('Movimiento del dueño');
     w.unmount();
 
-    const { socioSchema, validar } = await import('../src/schemas/index');
     expect(validar(socioSchema, { nombre: 'Ana', porcentaje: '101', aporte: '1000' }).ok).toBe(false);
     expect(validar(socioSchema, { nombre: 'Ana', porcentaje: '50', aporte: '1000' }).ok).toBe(true);
   });

@@ -258,7 +258,7 @@ describe('respaldo/export incluye clientes', () => {
 
     const sinNombre = { ...datos, clientes: [{ ...maria, nombre: '  ' }] };
     expect(validarEsquema(sinNombre).ok).toBe(false);
-    expect(validarEsquema(sinNombre).errores.join(' ')).toMatch(/sin nombre/);
+    expect(validarEsquema(sinNombre).errores.join(' ')).toMatch(/nombre vacío/);
   });
 });
 

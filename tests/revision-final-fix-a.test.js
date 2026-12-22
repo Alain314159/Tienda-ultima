@@ -319,11 +319,10 @@ describe('R1 E7: gasto no efectivo no toca la caja', () => {
       .trigger('click');
     await flushPromises();
     const form = wrapper.find('#ref-gasto');
-    const opciones = form
-      .find('#gasto-metodo')
-      .findAll('option')
-      .map((o) => o.element.value);
-    expect(opciones).toEqual(['efectivo']);
+    // Sin selector de método (solo efectivo; recorte/UX 2026-12-22):
+    // transferencia/tarjeta no se pueden elegir porque no se ofrecen.
+    expect(form.find('#gasto-metodo').exists()).toBe(false);
+    expect(form.text()).not.toContain('transferencia');
     wrapper.unmount();
   });
 
@@ -357,14 +356,9 @@ describe('R1 E7: gasto no efectivo no toca la caja', () => {
     gastoForm.vm.editarGasto('g1');
     await flushPromises();
     const form = wrapper.find('#ref-gasto');
-    // Su método se sigue mostrando (si no, el selector quedaría en
-    // blanco), pero no se puede elegir otro distinto de efectivo.
-    const opciones = form
-      .find('#gasto-metodo')
-      .findAll('option')
-      .map((o) => o.element.value);
-    expect(opciones).toEqual(['efectivo', 'transferencia']);
-    expect(form.find('#gasto-metodo').element.value).toBe('transferencia');
+    // Sin selector de método ni texto de transferencia (QUITAR 2): el
+    // método histórico se conserva en los datos, no se ofrece cambiarlo.
+    expect(form.find('#gasto-metodo').exists()).toBe(false);
     // Sin interruptor «Sale de caja» ni texto de transferencia
     // (QUITAR 2, 2026-12-22): el saleDeCaja histórico se conserva solo.
     expect(form.find('input[type="checkbox"]').exists()).toBe(false);

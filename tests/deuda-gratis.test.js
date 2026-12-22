@@ -238,8 +238,6 @@ describe('validación de respaldo podada: lo inválido sigue rechazado', () => {
       (d) => (d.fiados = [{ id: 'f1', cliente: '', total: 100, abonado: 0, saldoPendiente: 100, abonos: [] }]),
     ],
     ['cliente sin nombre', (d) => (d.clientes = [{ id: 'cl1', nombre: '' }])],
-    ['pasivo con monto negativo', (d) => (d.pasivos = [{ id: 'pa1', monto: -10, fecha: d.fecha }])],
-    ['auditoría con fechaInicio basura', (d) => (d.auditorias = [{ id: 'a1', fechaInicio: 'garbage' }])],
     [
       'distribución incoherente',
       (d) =>

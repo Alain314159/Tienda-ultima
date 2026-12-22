@@ -71,6 +71,9 @@ async function crearProducto(page: Page, nombre = 'Papa Test', precio = '8', esp
   await esperar(700);
   await page.fill('input[placeholder="Nombre del producto"]', nombre);
   await page.fill('input[placeholder="Precio de venta"]', precio);
+  // Producto corto (UX 2026-12-22): el stock mínimo vive plegado.
+  await page.locator('.modal-box summary:has-text("Más datos")').first().click();
+  await esperar(300);
   await page.fill('input[placeholder="Stock mín."]', '3');
   await page.locator('.modal-box button:has-text("Guardar")').filter({ visible: true }).first().click();
   // Oleada 2: diálogo «Producto guardado» tras crear; se cierra con
@@ -173,6 +176,9 @@ test('C-P4 Gasto: monto ∞ (el navegador lo vacía) se rechaza; el gasto válid
   await page.locator('.card:has-text("Merma, gastos y arqueo") button:has-text("Registrar gasto")').click();
   await esperar(600);
 
+  // Gasto corto (UX 2026-12-22): la categoría vive plegada en «Más datos».
+  await page.locator('#ref-gasto summary:has-text("Más datos")').click();
+  await esperar(300);
   await page.selectOption('#ref-gasto select', 'Luz');
   await page.fill('#ref-gasto input[placeholder*="Concepto"]', 'Recibo prueba');
   // Igual que en Compras: Chromium vacía '1e999' en el input number.
@@ -221,9 +227,9 @@ test('C-P5: solo efectivo (ADR-0014): el cobro ofrece efectivo y fiado; el gasto
   await esperar(1200);
   await page.locator('.card:has-text("Merma, gastos y arqueo") button:has-text("Registrar gasto")').click();
   await esperar(600);
-  await expect(page.locator('#gasto-metodo option')).toHaveCount(1);
-  const opcionesGasto = await page.locator('#gasto-metodo option').allTextContents();
-  expect(opcionesGasto).toEqual(['Efectivo']);
+  // Sin selector de método: solo efectivo y no se ofrece otro
+  // (recorte/UX 2026-12-22).
+  await expect(page.locator('#gasto-metodo')).toHaveCount(0);
 
   // Cobro: efectivo y fiado; nada más.
   await page.click('nav button:has-text("Ventas")');

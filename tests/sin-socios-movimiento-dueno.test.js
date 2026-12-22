@@ -260,11 +260,11 @@ describe('sin socios: totales con datos viejos, antes y después', () => {
     const { historialUnico, filtroTipo, historialFiltrado } = useHistorialCaja();
     const items = historialUnico.value;
     expect(items).toHaveLength(13);
-    expect(items.reduce((s, it) => s + (it.signo === '-' ? -it.monto : it.monto), 0)).toBe(2999);
-    expect(new Set(items.map((it) => it.tipo))).toEqual(new Set(['Movimiento del dueño', 'Gasto']));
+    expect(items.reduce((s, fila) => s + (fila.signo === '-' ? -fila.monto : fila.monto), 0)).toBe(2999);
+    expect(new Set(items.map((fila) => fila.tipo))).toEqual(new Set(['Movimiento del dueño', 'Gasto']));
     // El registro histórico conserva el nombre guardado en el detalle.
-    expect(items.some((it) => it.detalle.includes('Ana'))).toBe(true);
-    expect(items.filter((it) => it.titulo === 'Dinero repartido antes')).toHaveLength(2);
+    expect(items.some((fila) => fila.detalle.includes('Ana'))).toBe(true);
+    expect(items.filter((fila) => fila.titulo === 'Dinero repartido antes')).toHaveLength(2);
     filtroTipo.value = 'Movimiento del dueño';
     expect(historialFiltrado.value).toHaveLength(12);
     filtroTipo.value = 'Gasto';

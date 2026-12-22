@@ -41,10 +41,9 @@ const CAMPOS_TEXTO = [
   ['src/views/InventarioView.vue', 'busq-prod'],
   ['src/components/GastoForm.vue', 'gasto-concepto'],
   ['src/components/GastoForm.vue', 'gasto-nota'],
-  ['src/views/CajaView.vue', 'socio-nombre'],
-  ['src/views/CajaView.vue', 'reparto-concepto'],
-  ['src/views/CajaView.vue', 'retiro-concepto'],
-  ['src/views/CajaView.vue', 'aporte-nota'],
+  // Sin socios (ADR-0016): movimiento del dueño, meter/sacar.
+  ['src/views/CajaView.vue', 'sacar-concepto'],
+  ['src/views/CajaView.vue', 'meter-nota'],
   ['src/views/CajaView.vue', 'arqueo-nota'],
   ['src/components/PanelTurno.vue', 'turno-vendedor'],
   ['src/components/PanelTurno.vue', 'turno-nota'],

@@ -18,7 +18,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import 'fake-indexeddb/auto';
 import { createPinia, setActivePinia } from 'pinia';
-import { mount, flushPromises } from '@vue/test-utils';
+import { flushPromises } from '@vue/test-utils';
 
 import { db } from '../src/db';
 import { useCapitalStore, esAporteSinAsignar } from '../src/stores/useCapitalStore';
@@ -32,8 +32,6 @@ import { useAjustesStore } from '../src/stores/useAjustesStore';
 import { useLotesStore } from '../src/stores/useLotesStore';
 import { useConfigStore } from '../src/stores/useConfigStore';
 import { balanceGeneral, generarAsientos, regenerarAsientos } from '../src/services/libroDiario';
-import AppIcon from '../src/components/AppIcon.vue';
-import CajaView from '../src/views/CajaView.vue';
 
 const HACE = (dias) => new Date(Date.now() - dias * 86400000).toISOString();
 const INI = new Date(Date.now() - 30 * 86400000).toISOString();
@@ -71,7 +69,6 @@ async function esperar(cond, ms = 10000) {
   }
   return cond();
 }
-
 
 // ===========================================================================
 // E2: retiro/reparto contra la caja
@@ -194,8 +191,12 @@ describe('E9: socio que llega de otro teléfono regenera el libro', () => {
     config.cfg.capitalInicial = 1000;
     await db.config.put({ key: 'cfg', value: { capitalInicial: 1000, periodoInicio: PERIODO_INI } });
     await db.socios.put({
-      id: 'so1', nombre: 'Yuliet', porcentaje: 50, aporte: 500,
-      fecha: '2026-09-02T10:00:00.000Z', activo: true,
+      id: 'so1',
+      nombre: 'Yuliet',
+      porcentaje: 50,
+      aporte: 500,
+      fecha: '2026-09-02T10:00:00.000Z',
+      activo: true,
     });
     const { recargarStoresRefs } = await import('../src/stores/recarga');
     await recargarStoresRefs([{ tabla: 'socios', id: 'so1' }], 'socios', 'asientos');

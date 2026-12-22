@@ -187,8 +187,13 @@ test('respaldo web: Backup ahora → lista → restaurar el más reciente (halla
   const creado = panel.locator('text=Backup creado:');
   await expect(creado).toBeVisible({ timeout: 15000 });
   const nombreCreado = (await creado.innerText()).replace('Backup creado:', '').trim();
-  expect(nombreCreado).toMatch(/^backup-\d{4}-\d{2}-\d{2}-\d{4}\.json\.gz$/);
-  await expect(panel.locator('span:text-is("' + nombreCreado + '")')).toBeVisible({ timeout: 15000 });
+  expect(nombreCreado).toMatch(/^backup-\d{4}-\d{2}-\d{2}-\d{6}\.json\.gz$/);
+  // La lista muestra fecha + etiqueta honesta (Z4-09), no el nombre de
+  // archivo; el nombre sí aparece en «Último backup».
+  await expect(panel.locator('text=' + nombreCreado).first()).toBeVisible({ timeout: 15000 });
+  await expect(panel.locator('small', { hasText: 'Copia en este teléfono' }).first()).toBeVisible({
+    timeout: 15000,
+  });
   await expect(panel.locator('text=Sin backups todavía')).toHaveCount(0);
   await expect(panel.locator('button:has-text("Restaurar el más reciente")')).toBeEnabled();
   // La copia en archivo sigue siendo posible desde cada entrada.

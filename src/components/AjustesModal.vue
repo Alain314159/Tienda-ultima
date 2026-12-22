@@ -249,8 +249,8 @@
               <b>Copia fuera:</b>
               <template v-if="backup.estadoCopiaFuera?.ultimaCopiaFuera">
                 {{ fmtFH(backup.estadoCopiaFuera.ultimaCopiaFuera) }}
-                {{ backup.estadoCopiaFuera.via === 'sync' ? '(sincronización con la nube)' : '(respaldo compartido)' }}. Es la
-                que te salva si el teléfono desaparece.
+                {{ backup.estadoCopiaFuera.via === 'sync' ? '(sincronización con la nube)' : '(respaldo compartido)' }}.
+                Es la que te salva si el teléfono desaparece.
               </template>
               <template v-else>
                 ninguna todavía. Exporta un respaldo y compártelo fuera del teléfono, o sincroniza con la nube: sin

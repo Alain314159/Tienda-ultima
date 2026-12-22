@@ -276,7 +276,9 @@ export const useNotificacionesStore = defineStore('notificaciones', () => {
     const hayDatos = productosStore.productos.length > 0;
     if (hayDatos && copiaFuera?.recordatorioVencido && configStore.cfg.ultimaNotifRespaldo !== hoy) {
       const textoDias =
-        copiaFuera.diasSinCopiaFuera === null ? 'nunca has tenido' : 'llevas ' + copiaFuera.diasSinCopiaFuera + ' días sin';
+        copiaFuera.diasSinCopiaFuera === null
+          ? 'nunca has tenido'
+          : 'llevas ' + copiaFuera.diasSinCopiaFuera + ' días sin';
       enviarNotif(
         'Copia fuera del teléfono pendiente',
         textoDias +

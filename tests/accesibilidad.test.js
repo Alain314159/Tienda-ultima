@@ -238,6 +238,7 @@ describe('encabezados para TalkBack (5.6)', () => {
     // (#6, lote N1: la tarjeta de anulaciones va entre el cuadre y el libro)
     expect(w.findAll('h2').map((h) => h.text())).toEqual([
       'Cuadre por período',
+      'Gráficos',
       'Comparar dos períodos',
       'Anulaciones del período',
       // Dormir superficie (2026-12-22): libro tras diagnóstico colapsado.

@@ -118,7 +118,9 @@ describe('datosDeStores() - exportacion', () => {
     expect(Array.isArray(data.productos)).toBe(true);
     expect(Array.isArray(data.ventas)).toBe(true);
     expect(Array.isArray(data.gastos)).toBe(true);
-    expect(Array.isArray(data.pasivos)).toBe(true);
+    // pasivos/auditorias fuera del respaldo (recorte 2026-12-22).
+    expect('pasivos' in data).toBe(false);
+    expect('auditorias' in data).toBe(false);
     expect(Array.isArray(data.turnos)).toBe(true);
     expect(Array.isArray(data.fiados)).toBe(true);
     expect(data.fecha).toBeTruthy();

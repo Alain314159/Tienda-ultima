@@ -37,6 +37,12 @@
  * en 126 entradas → 1.683,40 KiB en 124 (−50,27 KiB). Presupuesto
  * bajado en trinquete a medido + ~2 %.
  *
+ * Trinquete final integrado 2026-12-22 (todas las zonas sin decisión
+ * juntas: escáner/PDF/gráficos, SIMPLIFICAR 16, dormir, socios, UX):
+ * build integrado 1.438,01 KiB en 122 entradas (desde 1.733,67).
+ * Presupuesto = medido + ~40 KiB = 1.478 KiB. QR/jsQR de sync siguen
+ * precacheados; fuera empleados dormidos, OTA web, CSV, ZXing y PDF.
+ *
  * Uso: node scripts/medir-precache.mjs [dist]
  * En CI corre tras el build en quality.yml (gate: si crece, rojo).
  * Avisa (warning, sin fallar) al pasar del 99 % del presupuesto.
@@ -48,7 +54,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 /** Presupuesto del precache en KiB (ver cabecera). */
-export const PRESUPUESTO_PRECACHE_KIB = 1634;
+export const PRESUPUESTO_PRECACHE_KIB = 1478;
 
 /** URLs del manifiesto de precache embebido en el service worker. */
 export function extraerUrlsPrecache(swTexto) {

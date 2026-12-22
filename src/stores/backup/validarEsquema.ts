@@ -44,6 +44,13 @@ export function validarEsquema(d: Respaldo) {
     const { avisos: avisosCfg } = sanearCfgImportada(d.cfg);
     avisos.push(...avisosCfg);
   }
+  // Respaldo viejo con tablas retiradas (recorte 2026-12-22): se acepta
+  // y se avisa; ya no se restauran ni se validan (aunque traigan basura).
+  for (const retirada of ['pasivos', 'auditorias'] as const) {
+    if (retirada in d) {
+      avisos.push('"' + retirada + '" ya no se restauran: se ignoran al importar');
+    }
+  }
   const tablas: readonly TablaDatos[] = TABLAS_RESPALDABLES;
   tablas.forEach((t) => {
     if (d[t] !== undefined && !Array.isArray(d[t])) errores.push('"' + t + '" no es un array');

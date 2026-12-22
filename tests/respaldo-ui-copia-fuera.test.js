@@ -205,7 +205,7 @@ describe('exportar comparte y registra la copia fuera (Z4-02)', () => {
     expect(archivo.name).toMatch(/^respaldo-tienda-\d{4}-\d{2}-\d{2}-\d{6}\.json$/);
     // La marca vive en db.config (motor), no en cfg.
     expect((await db.config.get('ultimoExportCompartido'))?.value).toBeTruthy();
-    expect(await db.config.get('ultimoExportCompartido')).toBeUndefined();
+    expect(useConfigStore().cfg.ultimoExportCompartido).toBeUndefined();
     expect(backup.estadoCopiaFuera.via).toBe('export-compartido');
   });
 

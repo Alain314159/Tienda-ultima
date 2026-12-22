@@ -464,6 +464,8 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, nextTick } from 'vue';
+import { db } from '../db';
+import { usePaginacion } from '../composables/usePaginacion';
 import { CUENTAS_EMPLEADOS_ACTIVO } from '../features';
 import { useRoute } from 'vue-router';
 import { n, m } from '../utils/numero';
@@ -574,6 +576,14 @@ onMounted(async () => {
     document.getElementById('ref-' + abrirQuery)?.scrollIntoView({ behavior: comportamientoScroll(), block: 'center' });
   }
 });
+
+// SIMPLIFICAR 16 (2026-12-22): el historial de cierres pagina con el
+// mismo paginador (crece un cierre por período, sin tope, y
+// renderizaba todos).
+const pagCierres = usePaginacion();
+const cierresMostrados = computed(() => pagCierres.itemsMostrados(cierresStore.cierresOrdenados));
+const cierresHayMas = computed(() => pagCierres.hayMas(cierresStore.cierresOrdenados));
+const cierresRestantes = computed(() => pagCierres.restantes(cierresStore.cierresOrdenados));
 
 // P1 (HITO 3): lo que aún deben los clientes, desglosado de la ganancia
 // disponible. FIX-A (R1 E-NUEVO-3): es el total VIVO de fiados

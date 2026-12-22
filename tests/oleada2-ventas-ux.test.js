@@ -454,4 +454,3 @@ describe('punto 10: a11y (letra, interruptor, etiquetas con nombre)', () => {
     }
   });
 });
-

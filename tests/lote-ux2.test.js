@@ -136,7 +136,7 @@ describe('E15: recomendaciones sin destino no parecen botones', () => {
     const insights = useInsightsStore();
     insights.recomendaciones = [
       {
-        clave: 'ctx-lunes',
+        clave: 'caja-negativa',
         nivel: 'info',
         icono: 'zap',
         titulo: 'Buena semana',
@@ -144,7 +144,7 @@ describe('E15: recomendaciones sin destino no parecen botones', () => {
         sec: null,
       },
       {
-        clave: 'stock-bajo',
+        clave: 'revisa-inventario',
         nivel: 'atencion',
         icono: 'alert',
         titulo: 'Revisa inventario',
@@ -503,7 +503,7 @@ describe('P21: sentence case, tildes y abreviaturas', () => {
     await flushPromises();
     expect(w.text()).toContain('Categoría');
     expect(w.text()).not.toContain('Categoria');
-    expect(w.find('#gasto-categoria option[value=""]').text()).toBe('Categoría...');
+    expect(w.find('#gasto-categoria option[value=""]').text()).toBe('Sin categoría (se guarda como Otros)');
     w.unmount();
   });
 });

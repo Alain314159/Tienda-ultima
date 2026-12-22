@@ -60,7 +60,12 @@ describe('0003: análisis estático del SQL', () => {
     for (const t of TABLAS_PENDIENTES_A1) expect(check).toContain(t);
     // Sin extras: todo valor del CHECK es una tabla de la app o una de A1.
     for (const t of check) {
-      expect(TABLAS_SINCRONIZABLES.includes(t) || TABLAS_PENDIENTES_A1.includes(t)).toBe(true);
+      // pasivos/auditorias: históricas en el CHECK; ya no sincronizan
+      // desde el cliente (recorte 2026-12-22) pero el servidor las
+      // sigue aceptando de un teléfono viejo en OTA.
+      expect(
+        TABLAS_SINCRONIZABLES.includes(t) || TABLAS_PENDIENTES_A1.includes(t) || ['pasivos', 'auditorias'].includes(t)
+      ).toBe(true);
     }
   });
 

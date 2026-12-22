@@ -442,13 +442,13 @@ describe('respaldo/export incluye fiados', () => {
 
     const malo = { ...datos, fiados: [{ ...fiado, saldoPendiente: 99 }] };
     expect(validarEsquema(malo).ok).toBe(false);
-    expect(validarEsquema(malo).errores.join(' ')).toMatch(/saldo incoherente/);
+    expect(validarEsquema(malo).errores.join(' ')).toMatch(/saldo pendiente incoherente/);
 
     const sinCliente = { ...datos, fiados: [{ ...fiado, cliente: '' }] };
-    expect(validarEsquema(sinCliente).errores.join(' ')).toMatch(/sin cliente/);
+    expect(validarEsquema(sinCliente).errores.join(' ')).toMatch(/cliente vacío/);
 
     const sobreAbonado = { ...datos, fiados: [{ ...fiado, abonado: 40, saldoPendiente: -10 }] };
-    expect(validarEsquema(sobreAbonado).errores.join(' ')).toMatch(/abonado mayor/);
+    expect(validarEsquema(sobreAbonado).errores.join(' ')).toMatch(/monto inválido/);
   });
 });
 

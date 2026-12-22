@@ -200,7 +200,7 @@ describe('R3 P2/P3/P10/P6/P7/P9: contraste, base y textos (fuente)', () => {
     expect(leer('src/views/VentasView.vue')).not.toContain('Total a Pagar');
     expect(leer('src/components/MermaAjuste.vue')).toContain('Registrar ajuste');
     expect(leer('src/components/MermaAjuste.vue')).not.toContain('Registrar Ajuste');
-    expect(leer('src/views/CajaView.vue')).toContain('Correcto');
+    expect(leer('src/views/CajaView.vue')).toContain('Cuadra ✓');
   });
 
   it('sin «(s)» en los textos visibles de las vistas tocadas', () => {
