@@ -21,7 +21,7 @@ El **tema (claro/oscuro)** se cambia con el botón del **encabezado** (arriba, j
 
 ### ¿Dónde está la sección de Nube o la de Compartir por WiFi?
 
-En el botón **Más** de la barra inferior, en el grupo **Sincronización y ajustes**: «Nube y cuenta» y «Compartir por WiFi». Al abrirlas, la hoja de «Más» se cierra sola y el panel queda a la vista.
+La nube se abre tocando el **indicador de sincronización de la cabecera** («Nube y sincronización»). Dentro de ese panel está **Pasar a otro teléfono sin internet**, con el botón **Compartir por WiFi**.
 
 ### Hice una venta y no aparece en el historial
 

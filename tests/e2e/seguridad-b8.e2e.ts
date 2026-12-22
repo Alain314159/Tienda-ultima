@@ -99,8 +99,10 @@ test.describe('B8 — Seguridad en el navegador', () => {
   test('SEG-P1: el aviso de canal inseguro se ve al crear la sala y al unirse', async ({ page }) => {
     await page.goto('./');
     await expect(page.locator('#app')).not.toBeEmpty();
-    await page.click('nav button:has-text("Más")', { timeout: 10_000 });
-    await page.click('.sheet button:has-text("Compartir por WiFi")', { timeout: 10_000 });
+    // Dormir superficie (2026-12-22): el WiFi vive dentro de «Nube y
+    // sincronización», que se abre desde el indicador de la cabecera.
+    await page.click('.sync-ind', { timeout: 10_000 });
+    await page.click('button:has-text("Compartir por WiFi")', { timeout: 10_000 });
 
     // Creador: fase 'sala' con el código y el aviso.
     await page.click('button:has-text("Este teléfono crea el enlace")', { timeout: 10_000 });
@@ -109,8 +111,8 @@ test.describe('B8 — Seguridad en el navegador', () => {
     await page.click('button[aria-label="Cerrar"]', { timeout: 10_000 });
 
     // Quien se une: fase 'unirse' con su aviso.
-    await page.click('nav button:has-text("Más")', { timeout: 10_000 });
-    await page.click('.sheet button:has-text("Compartir por WiFi")', { timeout: 10_000 });
+    await page.click('.sync-ind', { timeout: 10_000 });
+    await page.click('button:has-text("Compartir por WiFi")', { timeout: 10_000 });
     await page.click('button:has-text("Este teléfono se une")', { timeout: 10_000 });
     await expect(page.locator('text=mejor escanea el código QR')).toBeVisible({ timeout: 10_000 });
   });

@@ -18,7 +18,7 @@ import { n, m } from '../utils/numero';
 import { genId } from '../utils/id';
 import { db, seguimiento } from '../db';
 import { firmaAbono } from '../services/modoEmpleado';
-import { useEmpleadoStore } from '../stores/useEmpleadoStore';
+import { cargarStoresEmpleados, empleadoSiCargado } from './empleadosDormidos';
 import { hoyLocal, ordenarPorFecha } from '../utils/fecha';
 import { regenerarAsientosPorRefs } from '../services/libroDiario';
 import { useCajaStore } from './useCajaStore';
@@ -170,7 +170,12 @@ export const useFiadosStore = defineStore('fiados', () => {
     // jefe no estampa cobradoPor (ausencia = jefe, D10) pero SÍ el
     // dispositivo. Se decide ANTES de la transacción: dentro no se lee
     // ningún store.
-    const empleadoStore = useEmpleadoStore();
+    // Dormir de verdad (ADR-0015): sin import estático del store de
+    // empleados; con la llave encendida se espera a que el store
+    // dormido cargue para firmar con el empleado, y con la llave
+    // apagada cargar no importa nada y el reposo firma como jefe.
+    await cargarStoresEmpleados();
+    const empleadoStore = empleadoSiCargado();
     const firma = firmaAbono(
       empleadoStore.haySesionEmpleado ? empleadoStore.empleadoActivo : null,
       seguimiento.idDispositivo

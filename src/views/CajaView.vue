@@ -466,9 +466,13 @@ import { useConfigStore } from '../stores/useConfigStore';
 import { useUIStore } from '../stores/useUIStore';
 import { useCajaStore } from '../stores/useCajaStore';
 import { useCierresStore } from '../stores/useCierresStore';
-import { useEquipoStore } from '../stores/useEquipoStore';
+import {
+  cargarStoresEmpleados,
+  cargarTurnosDormido,
+  useEquipoDormido,
+  useTurnosDormido,
+} from '../stores/empleadosDormidos';
 import { useVentasStore } from '../stores/useVentasStore';
-import { useTurnosStore } from '../stores/useTurnosStore';
 import { useGastosStore } from '../stores/useGastosStore';
 import { useFiadosStore } from '../stores/useFiadosStore';
 import { errorCargaInicio } from '../stores/cargaInicio';
@@ -493,9 +497,12 @@ const capitalStore = useCapitalStore();
 const sociosStore = useSociosStore();
 const cajaStore = useCajaStore();
 const cierresStore = useCierresStore();
-const equipoStore = useEquipoStore();
+// Dormir de verdad (ADR-0015): equipo y turnos no se importan
+// estáticamente; llegan por import() dinámico solo si hacen falta
+// (llave encendida, o turnos activos para el aviso de turno abierto).
+const equipoStore = useEquipoDormido();
 const ventasStore = useVentasStore();
-const turnosStore = useTurnosStore();
+const turnosStore = useTurnosDormido();
 const gastosStore = useGastosStore();
 const fiadosStore = useFiadosStore();
 
@@ -536,10 +543,17 @@ onMounted(async () => {
       cajaStore.asegurarArqueos(),
       cajaStore.asegurarMovCaja(),
       ventasStore.asegurarVentas(),
-      turnosStore.asegurarTurnos(),
+      // Dormir de verdad: los turnos solo se cargan si el aviso de
+      // turno abierto puede verse (turnos activos o llave encendida).
+      CUENTAS_EMPLEADOS_ACTIVO || cfg.turnosActivos
+        ? cargarTurnosDormido().then(() => turnosStore.value.asegurarTurnos())
+        : Promise.resolve(),
       // W5: el asistente de cierre necesita saber si hay empleados
       // activos (sin ellos, los pasos 1-2 no tienen a quién pedir nada).
-      equipoStore.cargaEquipo.asegurar(),
+      // Con la llave apagada el cierre es de usuario único: no se carga.
+      CUENTAS_EMPLEADOS_ACTIVO
+        ? cargarStoresEmpleados().then(() => equipoStore.value.cargaEquipo.asegurar())
+        : Promise.resolve(),
     ]);
   } finally {
     cargandoCaja.value = false;
@@ -594,7 +608,9 @@ const pidiendoPendientes = ref(false);
  */
 // ADR-0015: con las cuentas desactivadas el cierre es siempre el de
 // usuario único (arquear → cerrar), haya o no empleados creados antes.
-const sinEmpleadosActivos = computed(() => !CUENTAS_EMPLEADOS_ACTIVO || equipoStore.empleadosActivos.length === 0);
+const sinEmpleadosActivos = computed(
+  () => !CUENTAS_EMPLEADOS_ACTIVO || equipoStore.value.empleadosActivos.length === 0
+);
 
 async function pedirPendientesCierre(): Promise<void> {
   if (pidiendoPendientes.value) return;
@@ -625,15 +641,19 @@ const cerrandoPeriodo = ref(false);
 function cerrarPeriodo() {
   // Acción irreversible (reinicia contadores del período): PIN si está
   // activo (como el resto de operaciones sensibles; sin PIN activo
-  // pedirPin ejecuta directo) y confirmar. M7 (lote C2): con un turno
-  // abierto el diálogo lo dice explícito —ese «sí» ES la confirmación
-  // que el store exige (turnoAbiertoConfirmado)— y sin turno no se pasa
-  // el flag.
-  ui.pedirPin(() => confirmarCerrarPeriodo());
+  // pedirPin ejecuta directo) y confirmar.
+  ui.pedirPin(() => void confirmarCerrarPeriodo());
 }
 
-function confirmarCerrarPeriodo() {
-  const turnoAbierto = turnosStore.turnoAbierto;
+async function confirmarCerrarPeriodo() {
+  // M7 (lote C2): con un turno abierto el diálogo lo dice explícito
+  // —ese «sí» ES la confirmación que el store exige
+  // (turnoAbiertoConfirmado)— y sin turno no se pasa el flag. El store
+  // de turnos puede estar dormido sin cargar (llave apagada y turnos
+  // inactivos): la guarda se lee de la tabla, que es la verdad y
+  // además es fresca si otra pestaña abrió un turno.
+  const turnoAbierto =
+    turnosStore.value.turnoAbierto ?? (await db.turnos.where('estado').equals('abierto').first()) ?? null;
   const msgTurno = turnoAbierto
     ? '\n\n⚠ Hay un turno abierto (' +
       (turnoAbierto.vendedor || 'sin nombre') +

@@ -381,9 +381,9 @@ const leerDB = (page, store, fn) => page.evaluate(async ({ store: nombreStore, f
     // ============ BALANCE GENERAL ============
     console.log('\n▶️  TEST: Balance general (estado de situacion)');
     // Red de seguridad: si el aviso de datos volvió a aparecer, se
-    // descarta antes de clicar (su banner fijo tapa «Ver libro diario»).
+    // descarta antes de clicar (su banner fijo tapa «Ver diagnóstico»).
     await cerrarAvisoDatos(page);
-    await clickVisible(page, 'section:visible button:has-text("Ver libro diario")');
+    await clickVisible(page, 'section:visible button:has-text("Ver diagnóstico")');
     await esperar(1200);
     const bgActivo = await page.$('text=TOTAL ACTIVO');
     check('Balance general renderizado', bgActivo);

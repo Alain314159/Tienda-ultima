@@ -167,7 +167,18 @@
     />
 
     <SyncWifi v-if="ui.syncAbierto" :abierto="ui.syncAbierto" @cerrar="ui.syncAbierto = false" />
-    <CuentaNube v-if="ui.cuentaAbierta" :abierto="ui.cuentaAbierta" @cerrar="ui.cuentaAbierta = false" />
+    <!-- Dormir superficie (2026-12-22): el WiFi se abre desde dentro
+         de «Nube y sincronización» («Pasar a otro teléfono sin
+         internet»); la nube, desde el indicador de la cabecera. -->
+    <CuentaNube
+      v-if="ui.cuentaAbierta"
+      :abierto="ui.cuentaAbierta"
+      @cerrar="ui.cuentaAbierta = false"
+      @abrir-sync="
+        ui.cuentaAbierta = false;
+        ui.syncAbierto = true;
+      "
+    />
 
     <!-- MORE MENU SHEET -->
     <SheetMas
@@ -177,14 +188,6 @@
       :conflictos="ventasStore.ventasEnConflicto.length"
       @cerrar="ui.masAbierto = false"
       @ir="ir"
-      @abrir-sync="
-        ui.masAbierto = false;
-        ui.syncAbierto = true;
-      "
-      @abrir-cuenta="
-        ui.masAbierto = false;
-        ui.cuentaAbierta = true;
-      "
       @abrir-ajustes="
         ui.masAbierto = false;
         ui.ajustesAbierto = true;
@@ -317,7 +320,7 @@ import { useInsightsStore } from './stores/useInsightsStore';
 import { useBackupStore } from './stores/useBackupStore';
 import { useNotificacionesStore } from './stores/useNotificacionesStore';
 import { useNubeStore } from './stores/useNubeStore';
-import { useEmpleadoStore } from './stores/useEmpleadoStore';
+import { cargarStoresEmpleados, useEmpleadoDormido } from './stores/empleadosDormidos';
 import { esModoEmpleadoActivo } from './services/modoEmpleado';
 import { useRedTiendaStore } from './stores/useRedTiendaStore';
 import { P } from './utils/persistencia';
@@ -385,12 +388,16 @@ useTitle(computed(() => tituloSeccion(String(router.currentRoute.value.name || '
  * pantallas de empleado ni le piden equipo. Es lo que oculta el resto
  * de la app (búsqueda, Ajustes, BottomNav) y muestra el banner.
  */
-const empleadoStore = useEmpleadoStore();
+// Dormir de verdad (ADR-0015): el store de empleados no se importa
+// estáticamente; con la llave encendida se carga por import() dinámico
+// y el computed pasa del sustituto en reposo al store real.
+const empleadoStore = useEmpleadoDormido();
+if (CUENTAS_EMPLEADOS_ACTIVO) void cargarStoresEmpleados();
 // ADR-0015: con las cuentas desactivadas el modo empleado nunca está
 // activo (ni el interruptor legado guardado ni una sesión vieja): la
 // app es de un solo usuario y no se muestra nada de empleados.
 const modoEmpleadoEfectivo = computed(
-  () => CUENTAS_EMPLEADOS_ACTIVO && esModoEmpleadoActivo(cfg.modoEmpleado, empleadoStore.haySesionEmpleado)
+  () => CUENTAS_EMPLEADOS_ACTIVO && esModoEmpleadoActivo(cfg.modoEmpleado, empleadoStore.value.haySesionEmpleado)
 );
 const anomaliasCriticas = computed(() => insights.recomendacionesUrgentes);
 
@@ -479,8 +486,8 @@ function toggleTema() {
  * con PIN del jefe sigue siendo solo para el modo legado).
  */
 function salirModoEmpleado() {
-  if (empleadoStore.haySesionEmpleado && !cfg.modoEmpleado) {
-    void empleadoStore.cerrarSesion();
+  if (empleadoStore.value.haySesionEmpleado && !cfg.modoEmpleado) {
+    void empleadoStore.value.cerrarSesion();
     toastMsg('Sesión de empleado cerrada', TOAST.OK);
     return;
   }
@@ -532,7 +539,7 @@ watch(
 // app también se cierra a Ventas: su sesión es modo empleado aunque el
 // interruptor legado siga apagado.
 watch(
-  () => empleadoStore.haySesionEmpleado,
+  () => empleadoStore.value.haySesionEmpleado,
   (v) => {
     if (!v || !CUENTAS_EMPLEADOS_ACTIVO) return;
     alEntrarModoEmpleado();

@@ -329,6 +329,8 @@ describe('useNotificacionesStore: envío y permisos', () => {
     // @ts-expect-error quitar el soporte
     delete window.Notification;
     try {
+      // Encendidas: apagadas, enviarNotif ni lo intenta (2026-12-22).
+      useConfigStore().cfg.notifActivo = true;
       const s = useNotificacionesStore();
       const r = await s.enviarNotif('T', 'C');
       expect(r).toEqual({ ok: false, motivo: 'sin-soporte' });
@@ -346,6 +348,8 @@ describe('useNotificacionesStore: envío y permisos', () => {
     // Sin serviceWorker en happy-dom → fallback a constructor
     vi.stubGlobal('navigator', { ...navigator, serviceWorker: undefined });
 
+    // Encendidas: apagadas, enviarNotif ni lo intenta (2026-12-22).
+    useConfigStore().cfg.notifActivo = true;
     const s = useNotificacionesStore();
     const r = await s.enviarNotif('Titulo', 'Cuerpo');
     expect(r.ok).toBe(true);
@@ -359,6 +363,8 @@ describe('useNotificacionesStore: envío y permisos', () => {
     const ctor = vi.fn();
     window.Notification = Object.assign(ctor, { permission: 'denied', requestPermission: vi.fn() });
 
+    // Encendidas: apagadas, enviarNotif ni lo intenta (2026-12-22).
+    useConfigStore().cfg.notifActivo = true;
     const s = useNotificacionesStore();
     const r = await s.enviarNotif('T', 'C');
     expect(r).toEqual({ ok: false, motivo: 'sin-permiso' });

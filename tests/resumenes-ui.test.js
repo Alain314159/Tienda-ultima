@@ -214,7 +214,7 @@ describe('ResumenesView: Libro diario expandible (E9, M8, M9)', () => {
     await esperar(() => true);
     expect(await db.asientos.count()).toBeGreaterThan(0);
 
-    await botonCon(w, 'Ver libro diario').trigger('click');
+    await botonCon(w, 'Ver diagnóstico').trigger('click');
     await flushPromises();
     const txt = w.text();
     expect(txt).toContain('Balanza de comprobación');
@@ -254,7 +254,7 @@ describe('ResumenesView: Libro diario expandible (E9, M8, M9)', () => {
       concepto: 'Abono de fiado: Ana',
     });
     const w = await montar();
-    await botonCon(w, 'Ver libro diario').trigger('click');
+    await botonCon(w, 'Ver diagnóstico').trigger('click');
     await flushPromises();
     const fila = w.findAll('.row').filter((r) => r.text().includes('Por cobrar (libro)'));
     expect(fila.length).toBe(1);
@@ -267,7 +267,7 @@ describe('ResumenesView: Libro diario expandible (E9, M8, M9)', () => {
   it('M8: con filtro, el balance general es el del período filtrado', async () => {
     await sembrarVentaHoy();
     const w = await montar();
-    await botonCon(w, 'Ver libro diario').trigger('click');
+    await botonCon(w, 'Ver diagnóstico').trigger('click');
     await flushPromises();
     expect(w.text()).toContain('Balance general (estado de situación)');
     // 2026-12-09 (hallazgo 6): al entrar, el libro ya sigue el período
@@ -369,7 +369,7 @@ describe('ResumenesView: el Libro Diario sigue el período elegido (hallazgo 6)'
   it('al entrar arranca en el período del cuadre; al cambiar a «Mes ant.» filtra a ese mes', async () => {
     await sembrarVentaHoy();
     const w = await montar();
-    await botonCon(w, 'Ver libro diario').trigger('click');
+    await botonCon(w, 'Ver diagnóstico').trigger('click');
     await flushPromises();
 
     // Al entrar, el filtro del libro es el período del cuadre (hoy).

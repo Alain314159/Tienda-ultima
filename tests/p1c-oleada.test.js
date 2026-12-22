@@ -555,7 +555,7 @@ describe('ResumenesView: Libro diario filtrable por período (HITO 2: movido de 
     // El Libro diario es expandible (HITO 2)
     await w
       .findAll('button')
-      .filter((b) => b.text().includes('Ver libro diario'))[0]
+      .filter((b) => b.text().includes('Ver diagnóstico'))[0]
       .trigger('click');
     await flushPromises();
     return w;

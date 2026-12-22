@@ -138,16 +138,34 @@ export default defineConfig(({ mode }) => {
             // autotable con sus arrastres (html2canvas, canvg, purify):
             // ya no hay chunks que excluir por ellos.
             globIgnores: [
-              // Oleada 4: vistas dormidas de cuentas/empleados
-              // (ADR-0015, llave apagada): el bundler emite sus chunks
-              // aunque las rutas no se registren, pero no se
-              // precachean — nadie puede abrirlas. Al reactivar la
-              // llave hay que quitar estas líneas (ver ADR-0015).
+              // Oleada 4 + dormir de verdad (2026-12-22): todo el
+              // sistema de cuentas/empleados dormido (ADR-0015, llave
+              // apagada) fuera del precache. Las vistas ya salían en
+              // la oleada 4; ahora también los stores y servicios,
+              // porque el código vivo ya no los importa
+              // estáticamente: solo llegan por import() dinámico tras
+              // la llave (src/stores/empleadosDormidos.ts) y quedan en
+              // la caché runtime 'empleados-dormidos' de abajo tras la
+              // primera descarga. Con la llave apagada el teléfono no
+              // los descarga ni los guarda. Al reactivar la llave hay
+              // que quitar estas líneas (ver ADR-0015).
               'assets/EquipoView-*.js',
               'assets/EquipoView-*.css',
               'assets/TiendaAhoraView-*.js',
               'assets/TiendaAhoraView-*.css',
               'assets/TurnosEmpleadosView-*.js',
+              'assets/TurnosEmpleadosView-*.css',
+              'assets/PanelTurno-*.js',
+              'assets/PanelTurno-*.css',
+              'assets/useEmpleadoStore-*.js',
+              'assets/useEquipoStore-*.js',
+              'assets/useTurnosStore-*.js',
+              'assets/useAvisosStore-*.js',
+              'assets/sesionEmpleado-*.js',
+              'assets/empleados-*.js',
+              'assets/revocacion-*.js',
+              'assets/tiendaAhora-*.js',
+              'assets/avisos-*.js',
               'screenshots/*.png',
               'mockServiceWorker.js',
               'assets/supabase-vendor-*.js',
@@ -173,6 +191,26 @@ export default defineConfig(({ mode }) => {
             // fuente remota, así que la regla estaba muerta.
             runtimeCaching: [
               {
+                // Dormir de verdad (ADR-0015): chunks de
+                // empleados/cuentas fuera del precache (globIgnores).
+                // Solo se piden con la llave encendida (o el nombre de
+                // un vendedor en «Ventas en conflicto», o turnos
+                // activos): CacheFirst con hash de contenido, igual
+                // que los vendors bajo demanda, para que tras la
+                // primera descarga funcionen sin internet.
+                urlPattern:
+                  /\/assets\/(EquipoView|TiendaAhoraView|TurnosEmpleadosView|PanelTurno|useEmpleadoStore|useEquipoStore|useTurnosStore|useAvisosStore|sesionEmpleado|empleados|revocacion|tiendaAhora|avisos)-[^/]+\.(js|css)$/,
+                handler: 'CacheFirst',
+                options: {
+                  cacheName: 'empleados-dormidos',
+                  expiration: {
+                    maxEntries: 32,
+                    maxAgeSeconds: 60 * 60 * 24 * 30,
+                  },
+                  cacheableResponse: { statuses: [0, 200] },
+                },
+              },
+              {
                 // Vendors bajo demanda: CacheFirst es seguro porque los
                 // nombres llevan hash de contenido; al cambiar el código
                 // cambia el nombre y la entrada vieja caduca sola
@@ -180,6 +218,7 @@ export default defineConfig(({ mode }) => {
                 // el precache; gráficos, Supabase, OTA y CSV, aquí
                 // (fuera del precache web, ADR-0017 y SIMPLIFICAR 16).
                 urlPattern: /\/assets\/(supabase-vendor|chart-vendor|ota|csv)-[^/]+\.js$/,
+
                 handler: 'CacheFirst',
                 options: {
                   cacheName: 'vendor-bajo-demanda',
@@ -226,7 +265,12 @@ export default defineConfig(({ mode }) => {
       // esos enlaces y se descargue en cada arranque.
       modulePreload: {
         resolveDependencies(_filename, deps) {
-          return deps.filter((d) => !/(chart-vendor|supabase-vendor|jsqr-vendor|qr-vendor|search-vendor|ota-|csv-)/.test(d));
+          return deps.filter(
+            (d) =>
+              !/(chart-vendor|supabase-vendor|jsqr-vendor|qr-vendor|search-vendor|ota-|csv-|EquipoView|TiendaAhoraView|TurnosEmpleadosView|PanelTurno|useEmpleadoStore|useEquipoStore|useTurnosStore|useAvisosStore|sesionEmpleado|empleados|revocacion|tiendaAhora|avisos)/.test(
+                d
+              )
+          );
         },
       },
       rollupOptions: {

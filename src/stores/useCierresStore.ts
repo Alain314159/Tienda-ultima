@@ -16,7 +16,6 @@ import { useConfigStore } from './useConfigStore';
 import { useComprasStore } from './useComprasStore';
 import { useAjustesStore } from './useAjustesStore';
 import { useCajaStore } from './useCajaStore';
-import { useTurnosStore } from './useTurnosStore';
 import { diasEntre, fmtFecha } from '../utils/formato';
 import { inicioDiaLocal, crearEnPeriodo, fechaMs, ahoraISO } from '../utils/fecha';
 import { esVentaTardiaSinContar } from '../services/conflictos';
@@ -263,8 +262,12 @@ export const useCierresStore = defineStore('cierres', () => {
     const lotesStore = useLotesStore();
 
     try {
-      // M7: lazy como useCajaStore arriba (mismo ciclo de stores).
-      const turnoAbierto = useTurnosStore().turnoAbierto;
+      // M7: turno abierto como guarda del cierre. Se lee de la tabla
+      // (dormir de verdad, ADR-0015: el store de turnos es un chunk
+      // dormido fuera del precache y cerrar el período no puede
+      // depender de descargarlo; la tabla además es la verdad fresca
+      // si otra pestaña abrió el turno).
+      const turnoAbierto = (await db.turnos.where('estado').equals('abierto').first()) ?? null;
       if (turnoAbierto && !opciones?.turnoAbiertoConfirmado) {
         throw new Error(
           'Hay un turno abierto (' +

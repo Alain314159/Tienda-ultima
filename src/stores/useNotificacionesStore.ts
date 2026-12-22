@@ -52,6 +52,16 @@ export const useNotificacionesStore = defineStore('notificaciones', () => {
 
   // ===== ENVÍO =====
   async function enviarNotif(titulo: string, cuerpo: string) {
+    // Dormir superficie (2026-12-22): puerta única. Con las
+    // notificaciones apagadas no se programa ni se envía nada, aunque
+    // el permiso del sistema siga concedido de cuando estuvieron
+    // encendidas. Antes `chequearAgotados` (tras cada venta) llegaba
+    // aquí sin mirar `notifActivo` y programaba la notificación de
+    // producto agotado igual. `pedirPermisoNotif` pone `notifActivo`
+    // en true ANTES de su notificación de «activadas», así que ese
+    // aviso sigue saliendo; el permiso solo se pide desde el
+    // interruptor de Ajustes.
+    if (!configStore.cfg.notifActivo) return { ok: false, motivo: 'desactivadas' };
     try {
       // NATIVO: usar LocalNotifications
       if (esNativo()) {
@@ -160,6 +170,9 @@ export const useNotificacionesStore = defineStore('notificaciones', () => {
   }
 
   async function probarNotif() {
+    if (!configStore.cfg.notifActivo) {
+      return toastMsg('Primero activa las notificaciones', TOAST.WARN);
+    }
     if (esNativo()) {
       const perm = await LocalNotifications.checkPermissions();
       if (perm.display !== 'granted') {

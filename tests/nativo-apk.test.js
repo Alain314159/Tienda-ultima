@@ -28,9 +28,13 @@ vi.mock('@capacitor/local-notifications', () => ({
 }));
 
 import { useNotificacionesStore } from '../src/stores/useNotificacionesStore';
+import { useConfigStore } from '../src/stores/useConfigStore';
 
 beforeEach(() => {
   setActivePinia(createPinia());
+  // Dormir superficie (2026-12-22): con las notificaciones apagadas
+  // enviarNotif no envía nada; estos tests prueban el envío encendido.
+  useConfigStore().cfg.notifActivo = true;
   capState.nativo = false;
   mockCheckPerms.mockReset().mockResolvedValue({ display: 'granted' });
   mockRequestPerms.mockReset().mockResolvedValue({ display: 'granted' });

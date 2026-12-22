@@ -39,7 +39,8 @@
     "test:e2e-cuentas": "node tests/e2e-a13-verificacion.spec.mjs && node tests/e2e-a5-empleado.spec.mjs",
     "test:playwright": "playwright test",
     "medir:precache": "node scripts/medir-precache.mjs dist",
-    "bench": "vitest bench --run"
+    "bench": "vitest bench --run",
+    "test:empleados": "TIENDA_TEST_EMPLEADOS=1 vitest run"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.2",

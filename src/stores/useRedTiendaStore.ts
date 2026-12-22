@@ -54,8 +54,7 @@ import {
 } from '../sync/canalPersistente';
 import type { EmparejamientoRecordado, EstadoCanal, Latido, RolCanal } from '../sync/canalPersistente';
 import { useNubeStore } from './useNubeStore';
-import { useEmpleadoStore } from './useEmpleadoStore';
-import { useEquipoStore } from './useEquipoStore';
+import { empleadoSiCargado } from './empleadosDormidos';
 import { CUENTAS_EMPLEADOS_ACTIVO } from '../features';
 
 export type CaminoTienda = 'local' | 'nube' | 'offline';
@@ -177,9 +176,11 @@ export const useRedTiendaStore = defineStore('redTienda', () => {
       hayEquipo.value = false;
       return false;
     }
-    // Imports estáticos (arriba), no dinámicos: el `import()` perezoso de
-    // estos stores se cuelga en Vitest cuando el módulo aún no está
-    // cargado (cadena con date-fns); en la app no hay ciclo que lo impida.
+    // Dormir de verdad (ADR-0015): estos stores dormidos se piden por
+    // import() dinámico solo con la llave encendida (esta función ya
+    // salió arriba con la llave apagada); la red WiFi entre teléfonos
+    // del dueño no los descarga ni los precachea.
+    const { useEmpleadoStore } = await import('./useEmpleadoStore');
     const emp = useEmpleadoStore();
     try {
       await emp.cargarSesion();
@@ -194,6 +195,7 @@ export const useRedTiendaStore = defineStore('redTienda', () => {
       // Sin sesión de empleado: puede ser el jefe.
     }
     try {
+      const { useEquipoStore } = await import('./useEquipoStore');
       const eq = useEquipoStore();
       await eq.cargarTodo();
       hayEquipo.value = eq.empleadosActivos.length > 0;
@@ -330,7 +332,7 @@ export const useRedTiendaStore = defineStore('redTienda', () => {
         // Lo que llegó puede ser un bloqueo o una revocación para este
         // teléfono (Lote A10): se comprueba el estado del empleado.
         try {
-          await useEmpleadoStore().comprobarEstadoTrasSync();
+          await empleadoSiCargado().comprobarEstadoTrasSync();
         } catch {
           // Best-effort: la próxima vuelta lo revisa.
         }

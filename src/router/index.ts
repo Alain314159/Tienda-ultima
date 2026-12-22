@@ -1,6 +1,6 @@
 import { createRouter, createWebHashHistory } from 'vue-router';
 import { useConfigStore } from '../stores/useConfigStore';
-import { useEmpleadoStore } from '../stores/useEmpleadoStore';
+import { cargarEmpleadoDormido, empleadoSiCargado } from '../stores/empleadosDormidos';
 import { useUIStore } from '../stores/useUIStore';
 import { dismissToasts } from '../utils/toast';
 import { esModoEmpleadoActivo, rutaPermitidaEnModoEmpleado } from '../services/modoEmpleado';
@@ -123,17 +123,28 @@ const router = createRouter({
  * de Fiados. El try/catch cubre el arranque sin Pinia activa: sin
  * config, no bloquea.
  */
-router.beforeEach((to) => {
+router.beforeEach(async (to) => {
   // ADR-0015: con las cuentas desactivadas no hay modo empleado que
   // guardar: la app es de un solo usuario y ninguna ruta se bloquea
-  // (las de empleados ni siquiera están registradas).
+  // (las de empleados ni siquiera están registradas). Dormir de
+  // verdad: el store de empleados tampoco se importa estáticamente.
+  // Con la llave encendida el guard solo espera a que cargue por
+  // import() dinámico cuando la decisión depende de la sesión: en
+  // modo legado (interruptor) todo lo que no sea Ventas ni
+  // ventas/abonos va a Ventas haya o no sesión, y Ventas siempre se
+  // abre, así que esos caminos no descargan el chunk dormido.
   if (!CUENTAS_EMPLEADOS_ACTIVO) return;
   try {
     const nombre = String(to.name);
     const config = useConfigStore();
+    if (nombre === 'ventas') return;
+    if (config.cfg.modoEmpleado && nombre !== 'ventas-abonos') {
+      return { name: 'ventas' };
+    }
+    await cargarEmpleadoDormido();
     let hayEmpleado = false;
     try {
-      hayEmpleado = useEmpleadoStore().haySesionEmpleado;
+      hayEmpleado = empleadoSiCargado().haySesionEmpleado;
     } catch {
       hayEmpleado = false;
     }
@@ -143,7 +154,7 @@ router.beforeEach((to) => {
     // esa rama deja pasar al empleado con sesión y nunca llegaría aquí.
     let sinAcceso = false;
     try {
-      const emp = useEmpleadoStore();
+      const emp = empleadoSiCargado();
       sinAcceso = emp.bloqueado || emp.revocado;
     } catch {
       sinAcceso = false;

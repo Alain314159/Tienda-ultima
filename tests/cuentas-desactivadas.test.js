@@ -85,10 +85,15 @@ describe('ADR-0015: navegación sin empleados', () => {
     expect(texto).not.toContain('La tienda ahora mismo');
     expect(texto).not.toContain('Turnos y empleados');
     expect(texto).not.toContain('Nube y cuenta');
-    expect(texto).toContain('Nube y sincronización');
+    // Dormir superficie (2026-12-22): Clientes, Nube y WiFi fuera de
+    // «Más» (Clientes desde Fiados; la nube desde el indicador de la
+    // cabecera; el WiFi dentro de «Nube y sincronización»).
+    expect(texto).not.toContain('Clientes');
+    expect(texto).not.toContain('Nube y sincronización');
+    expect(texto).not.toContain('Compartir por WiFi');
     expect(texto).toContain('Fiados');
     expect(texto).toContain('Caja');
-    expect(texto).toContain('Compartir por WiFi');
+    expect(texto).toContain('Resúmenes');
     expect(texto).toContain('Ajustes');
     w.unmount();
   });

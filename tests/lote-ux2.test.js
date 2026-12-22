@@ -392,7 +392,7 @@ describe('P20: estados vacíos con explicación + acción', () => {
     const w = await montar(ResumenesView);
     await new Promise((r) => setTimeout(r, 200));
     await flushPromises();
-    const btn = w.findAll('button').filter((b) => b.text().includes('Ver libro diario'));
+    const btn = w.findAll('button').filter((b) => b.text().includes('Ver diagnóstico'));
     expect(btn.length).toBe(1);
     await btn[0].trigger('click');
     await flushPromises();
@@ -469,7 +469,7 @@ describe('P21: sentence case, tildes y abreviaturas', () => {
     expect(txt).not.toContain('Cuadre por Período');
     expect(txt).toContain('Libro diario');
     expect(txt).not.toContain('Libro Diario');
-    expect(txt).toContain('Ver libro diario');
+    expect(txt).toContain('Ver diagnóstico');
     expect(txt).not.toContain('Ver Libro Diario');
     expect(txt).toContain('Período actual desde');
     expect(txt).not.toContain('Periodo actual');

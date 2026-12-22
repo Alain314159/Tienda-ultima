@@ -473,15 +473,21 @@
       </template>
     </div>
 
-    <!-- LIBRO DIARIO (PARTIDA DOBLE), EXPANDIBLE -->
+    <!-- DIAGNÓSTICO CONTABLE COLAPSADO (dormir superficie,
+         2026-12-22): el libro diario (partida doble), la balanza y
+         los asientos viven tras este diagnóstico, fuera de la vista
+         diaria de Resúmenes. La generación del libro no cambia: sigue
+         detectando descuadres igual que antes. -->
     <div class="card">
       <h2 class="card-title">
-        <icon name="book" :size="18" :color="sec === 'resumenes' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Libro diario
+        <icon name="book" :size="18" :color="sec === 'resumenes' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Diagnóstico
+        contable
       </h2>
       <div class="info-box u-88ed4cc0">
-        Contabilidad de partida doble generada automáticamente: cada operación produce un cargo y un abono por el mismo
-        monto. El libro arranca en el período del cuadre de arriba y lo sigue mientras no toques sus fechas; si las
-        cambias aquí, su filtro queda independiente del cuadre.
+        Libro diario de partida doble generado automáticamente (cada operación produce un cargo y un abono por el mismo
+        monto), con su balanza de comprobación y los últimos asientos. Sirve para diagnosticar descuadres; en el día a
+        día no hace falta abrirlo. El libro arranca en el período del cuadre de arriba y lo sigue mientras no toques sus
+        fechas; si las cambias aquí, su filtro queda independiente del cuadre.
       </div>
       <button
         class="btn"
@@ -489,7 +495,7 @@
         :aria-expanded="libroAbierto"
         @click="libroAbierto = !libroAbierto"
       >
-        {{ libroAbierto ? 'Ocultar libro diario' : 'Ver libro diario' }}
+        {{ libroAbierto ? 'Ocultar diagnóstico' : 'Ver diagnóstico' }}
       </button>
 
       <template v-if="libroAbierto">
@@ -656,8 +662,8 @@
             sobrantes de inventario y ajustes de arqueo.
           </div>
 
-          <!-- Diagnóstico contable: el libro contra los saldos del sistema -->
-          <h3 class="card-title u-f7513b63"><icon name="check" :size="16"></icon> Diagnóstico</h3>
+          <!-- El libro contra los saldos del sistema -->
+          <h3 class="card-title u-f7513b63"><icon name="check" :size="16"></icon> Libro contra saldos del sistema</h3>
           <div class="row">
             <span>Caja según libro vs sistema</span>
             <b :class="libro.cajaOk ? 'pos' : 'neg'"
@@ -711,7 +717,7 @@ import { plural } from '../utils/texto';
 import { toastMsg } from '../utils/toast';
 import { useConfigStore } from '../stores/useConfigStore';
 import { useCierresStore } from '../stores/useCierresStore';
-import { useTurnosStore } from '../stores/useTurnosStore';
+import { cargarTurnosDormido, useTurnosDormido } from '../stores/empleadosDormidos';
 import type { Turno, Venta } from '../types';
 import { useFiadosStore } from '../stores/useFiadosStore';
 import { useVentasStore } from '../stores/useVentasStore';
@@ -728,7 +734,9 @@ import { regenerarAsientos } from '../services/libroDiario';
 
 const configStore = useConfigStore();
 const cierresStore = useCierresStore();
-const turnosStore = useTurnosStore();
+// Dormir de verdad (ADR-0015): el store de turnos solo se carga si
+// llega el cuadre enlazado de un turno (?turno=); sin eso, reposo.
+const turnosStore = useTurnosDormido();
 const fiadosStore = useFiadosStore();
 const ventasStore = useVentasStore();
 const route = useRoute();
@@ -865,7 +873,9 @@ onMounted(async () => {
     await Promise.all([
       fiadosStore.asegurarFiados(),
       cierresStore.asegurarCierres(),
-      turnosStore.asegurarTurnos(),
+      typeof route.query.turno === 'string'
+        ? cargarTurnosDormido().then(() => turnosStore.value.asegurarTurnos())
+        : Promise.resolve(),
       ventasStore.asegurarVentas(),
     ]);
     libro.asientos = filas.sort((a, b) => (a.fecha < b.fecha ? -1 : 1));
@@ -874,7 +884,7 @@ onMounted(async () => {
     // empleados (PanelTurno → «Ver cuadre del turno»).
     const turnoId = route.query.turno;
     const turno: Turno | undefined =
-      typeof turnoId === 'string' ? turnosStore.turnos.find((t) => t.id === turnoId) : undefined;
+      typeof turnoId === 'string' ? turnosStore.value.turnos.find((t) => t.id === turnoId) : undefined;
     if (turno) {
       setPeriodoTurno(turno);
       generarReporte();

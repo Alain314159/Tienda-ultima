@@ -608,7 +608,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, nextTick, onMounted, watch } from 'vue';
+import { ref, computed, defineAsyncComponent, nextTick, onMounted, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';
 import { n, m } from '../utils/numero';
@@ -617,14 +617,15 @@ import { itemsVenta, METODOS_PAGO_VENTA_UI, etiquetaMetodoPago } from '../types'
 import { useVentasStore } from '../stores/useVentasStore';
 import { useProductosStore } from '../stores/useProductosStore';
 import { useConfigStore } from '../stores/useConfigStore';
-import { useEmpleadoStore } from '../stores/useEmpleadoStore';
-import { useAvisosStore } from '../stores/useAvisosStore';
+import { cargarStoresEmpleados, useAvisosDormido, useEmpleadoDormido } from '../stores/empleadosDormidos';
 import { esModoEmpleadoActivo } from '../services/modoEmpleado';
 import { useUIStore } from '../stores/useUIStore';
 import { useCobro } from '../composables/useCobro';
 import { errorCargaInicio } from '../stores/cargaInicio';
 import { useClientesStore, normalizarNombreCliente } from '../stores/useClientesStore';
-import PanelTurno from '../components/PanelTurno.vue';
+// Dormir de verdad (ADR-0015): PanelTurno solo existe con la llave
+// encendida en modo empleado; su chunk no va en el precache.
+const PanelTurno = defineAsyncComponent(() => import('../components/PanelTurno.vue'));
 import HistorialVentaItem from '../components/HistorialVentaItem.vue';
 import { useHistorialVentas } from './ventas/useHistorialVentas';
 import { useCarritoVentas } from './ventas/useCarritoVentas';
@@ -643,7 +644,7 @@ const ui = useUIStore();
 const ventasStore = useVentasStore();
 const productosStore = useProductosStore();
 const clientesStore = useClientesStore();
-const avisosStore = useAvisosStore();
+const avisosStore = useAvisosDormido();
 
 const { carrito, listaVenta } = storeToRefs(ventasStore);
 // C-P6 (lote r15): la búsqueda y la expansión viven en useUIStore
@@ -662,7 +663,11 @@ onMounted(() => {
     productosStore.asegurarProductos(),
     clientesStore.asegurarClientes(),
     // Lote A10: los avisos del jefe para este empleado.
-    avisosStore.cargaAvisos.asegurar(),
+    // Dormir de verdad: los avisos del jefe solo existen con la llave
+    // encendida; se espera a que el store dormido cargue para asegurarlos.
+    CUENTAS_EMPLEADOS_ACTIVO
+      ? cargarStoresEmpleados().then(() => avisosStore.value.cargaAvisos.asegurar())
+      : Promise.resolve(),
   ]);
 });
 const cfg = configStore.cfg;
@@ -673,15 +678,18 @@ const cfg = configStore.cfg;
 // ventas de otros ni totales de la tienda) y cobra abonos desde aquí
 // (sub-ruta `ventas/abonos`, D6). En modo legado no hay identidad: no
 // hay «mis ventas» que mostrar (como antes, sin historial).
-const empleadoStore = useEmpleadoStore();
+// Dormir de verdad (ADR-0015): sin import estático del store de
+// empleados; con la llave encendida llega por import() dinámico.
+const empleadoStore = useEmpleadoDormido();
+if (CUENTAS_EMPLEADOS_ACTIVO) void cargarStoresEmpleados();
 // ADR-0015: con las cuentas desactivadas el modo empleado nunca está
 // activo (el interruptor legado guardado se ignora).
 const modoEmpleadoActivo = computed(
-  () => CUENTAS_EMPLEADOS_ACTIVO && esModoEmpleadoActivo(cfg.modoEmpleado, empleadoStore.haySesionEmpleado)
+  () => CUENTAS_EMPLEADOS_ACTIVO && esModoEmpleadoActivo(cfg.modoEmpleado, empleadoStore.value.haySesionEmpleado)
 );
 const misVentasHoy = computed(() => {
-  const e = empleadoStore.empleadoActivo;
-  if (!empleadoStore.haySesionEmpleado || !e) return [];
+  const e = empleadoStore.value.empleadoActivo;
+  if (!empleadoStore.value.haySesionEmpleado || !e) return [];
   return ventasStore.ventasDelDiaDeEmpleado(e.id);
 });
 /** Total de MIS ventas de hoy (no de la tienda): lo único que el empleado ve sumado. */
@@ -692,15 +700,15 @@ const miTotalHoy = computed(() => m(misVentasHoy.value.reduce((s, v) => s + n(v.
  * tarjeta en Ventas hasta marcarlos como leídos.
  */
 const avisosSinLeer = computed(() => {
-  const e = empleadoStore.empleadoActivo;
-  if (!empleadoStore.haySesionEmpleado || !e) return [];
-  return avisosStore.avisosSinLeerDe(e.id);
+  const e = empleadoStore.value.empleadoActivo;
+  if (!empleadoStore.value.haySesionEmpleado || !e) return [];
+  return avisosStore.value.avisosSinLeerDe(e.id);
 });
 
 /** Marca un aviso como leído (acuse para el jefe: lo ve como «visto»). */
 async function marcarAvisoLeido(avisoId: string): Promise<void> {
   try {
-    await avisosStore.marcarLeido(avisoId);
+    await avisosStore.value.marcarLeido(avisoId);
   } catch (e) {
     toastMsg(e instanceof Error ? e.message : 'No se pudo marcar el aviso como leído', TOAST.WARN);
   }

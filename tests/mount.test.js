@@ -113,62 +113,51 @@ describe('Montaje de la app', () => {
 });
 
 // ============================================================
-// SHEET MÁS: abrir Nube y WiFi debe cerrar el sheet
-// (antes el sheet quedaba abierto con z-index 95 por encima de los
-// paneles, z-index 90, y tapaba "Nube y cuenta" y "Compartir por WiFi")
+// NUBE Y WIFI: la nube se abre desde el indicador de la cabecera y
+// el WiFi desde dentro de «Nube y sincronización» (dormir
+// superficie, 2026-12-22: antes ambos vivían en el sheet «Más» y el
+// sheet quedaba abierto tapando los paneles).
 // ============================================================
-describe('Sheet Más cierra al abrir Nube y WiFi', () => {
-  async function abrirSheet(contenedor) {
+describe('Nube desde la cabecera y WiFi desde la nube', () => {
+  async function esperarTexto(contenedor, texto) {
     const { nextTick } = await import('vue');
-    const mas = [...contenedor.querySelectorAll('nav button')].find((b) => b.textContent.trim().includes('Más'));
-    expect(mas).toBeTruthy();
-    mas.click();
-    await nextTick();
-    // El sheet puede tardar un instante en montarse (Dialog reka-ui);
-    // se espera a que esté en el DOM en vez de exigirlo a los 50 ms
-    // (bajo carga, la espera fija fallaba de forma intermitente).
-    const fin = Date.now() + 2000;
-    while (!contenedor.querySelector('.sheet') && Date.now() < fin) {
-      await new Promise((r) => setTimeout(r, 50));
-      await nextTick();
-    }
-    expect(contenedor.querySelector('.sheet')).toBeTruthy();
-  }
-
-  async function abrirDesdeSheet(contenedor, textoBoton, textoPanel) {
-    const { nextTick } = await import('vue');
-    await abrirSheet(contenedor);
-    const btn = [...contenedor.querySelectorAll('.sheet-btn')].find((b) => b.textContent.includes(textoBoton));
-    expect(btn).toBeTruthy();
-    btn.click();
-    await nextTick();
-    await new Promise((r) => setTimeout(r, 50));
-    // El sheet ya no debe tapar nada
-    expect(contenedor.querySelector('.sheet')).toBeNull();
-    // El panel pedido debe estar visible. REND-96: CuentaNube y SyncWifi
-    // son componentes asíncronos (defineAsyncComponent): el panel puede
-    // tardar un instante en aparecer tras el clic, así que se espera a
-    // que el texto esté en el DOM en vez de exigirlo a los 50 ms.
+    // CuentaNube y SyncWifi son componentes asíncronos
+    // (defineAsyncComponent): el panel puede tardar un instante en
+    // aparecer tras el clic, así que se espera a que el texto esté en
+    // el DOM en vez de exigirlo a los 50 ms.
     const fin = Date.now() + 3000;
-    while (!contenedor.innerHTML.includes(textoPanel) && Date.now() < fin) {
+    while (!contenedor.innerHTML.includes(texto) && Date.now() < fin) {
       await new Promise((r) => setTimeout(r, 50));
       await nextTick();
     }
-    expect(contenedor.innerHTML).toContain(textoPanel);
+    expect(contenedor.innerHTML).toContain(texto);
   }
 
-  it('Nube y sincronización cierra el sheet y muestra su panel', async () => {
+  it('el indicador de la cabecera abre «Nube y sincronización»', async () => {
     const { app, contenedor, errores } = await montarApp();
-    await abrirDesdeSheet(contenedor, 'Nube y sincronización', 'Nube y sincronización');
+    const indicador = contenedor.querySelector('.sync-ind');
+    expect(indicador).toBeTruthy();
+    indicador.click();
+    await esperarTexto(contenedor, 'Nube y sincronización');
+    // Dentro vive el WiFi, ya sin entrada propia en «Más» (el panel
+    // es asíncrono: se espera su sección, no solo el título).
+    await esperarTexto(contenedor, 'Pasar a otro teléfono sin internet');
     const graves = errores.filter((e) => e.includes('Vue warn') || e.includes('ERROR_HANDLER'));
     expect(graves).toEqual([]);
     app.unmount();
     contenedor.remove();
   });
 
-  it('Compartir por WiFi cierra el sheet y muestra su panel', async () => {
+  it('«Compartir por WiFi» dentro de la nube abre su panel y cierra la nube', async () => {
     const { app, contenedor, errores } = await montarApp();
-    await abrirDesdeSheet(contenedor, 'Compartir por WiFi', 'Compartir por WiFi');
+    contenedor.querySelector('.sync-ind').click();
+    await esperarTexto(contenedor, 'Compartir por WiFi');
+    const btn = [...contenedor.querySelectorAll('button')].find((b) =>
+      b.textContent.trim().startsWith('Compartir por WiFi')
+    );
+    expect(btn).toBeTruthy();
+    btn.click();
+    await esperarTexto(contenedor, 'Este teléfono crea el enlace');
     const graves = errores.filter((e) => e.includes('Vue warn') || e.includes('ERROR_HANDLER'));
     expect(graves).toEqual([]);
     app.unmount();
