@@ -6,64 +6,13 @@
  * - Ofrecer tras el abono respeta el ajuste de recibo (apagado por
  *   defecto = no se ofrece); ver el recibo desde FiadosView no pasa
  *   por el ajuste (el jefe lo pidió explícitamente).
- * - PDF del recibo de abono (jsPDF/autoTable mockeados, como pdf.test.js).
+ * - Sin PDF (retirado 2026-12-22): el recibo se comparte o se copia.
  * - ultimoAbonoDe: el último abono, o undefined si no hay abonos.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import 'fake-indexeddb/auto';
 import { createPinia, setActivePinia } from 'pinia';
 
-const pdfState = vi.hoisted(() => ({ instancias: [], tablas: [] }));
-const capState = vi.hoisted(() => ({ nativo: false, escritas: [] }));
-
-vi.mock('@capacitor/core', () => ({
-  Capacitor: {
-    isNativePlatform: () => capState.nativo,
-    getPlatform: () => (capState.nativo ? 'android' : 'web'),
-  },
-}));
-vi.mock('@capacitor/filesystem', () => ({
-  Filesystem: {
-    writeFile: vi.fn(async (opts) => {
-      capState.escritas.push(opts);
-      return {};
-    }),
-  },
-  Directory: { Documents: 'DOCUMENTS' },
-}));
-vi.mock('jspdf', () => ({
-  jsPDF: class {
-    constructor() {
-      this.textos = [];
-      pdfState.instancias.push(this);
-    }
-    internal = {
-      pageSize: { getWidth: () => 595.28, getHeight: () => 841.89 },
-      getNumberOfPages: () => 1,
-    };
-    setFillColor() {}
-    rect() {}
-    setTextColor() {}
-    setFontSize() {}
-    setFont() {}
-    text(str) {
-      this.textos.push(String(str));
-    }
-    save(nombre) {
-      this.savedName = nombre;
-    }
-    output(type) {
-      if (type === 'datauristring') return 'data:application/pdf;base64,JVBERi0xLjQK';
-      return '';
-    }
-  },
-}));
-vi.mock('jspdf-autotable', () => ({
-  default: (doc, opts) => {
-    doc.lastAutoTable = { finalY: 120 };
-    pdfState.tablas.push(opts);
-  },
-}));
 vi.mock('../src/utils/toast', () => ({ toastMsg: vi.fn() }));
 
 import { generarTextoRecibo, generarTextoReciboAbono, esReciboAbono } from '../src/utils/recibo';
@@ -71,7 +20,6 @@ import { useConfigStore } from '../src/stores/useConfigStore';
 import { useUIStore } from '../src/stores/useUIStore';
 import { useRecibo } from '../src/composables/useRecibo';
 import { ultimoAbonoDe } from '../src/stores/useFiadosStore';
-import { generarPDFRecibo } from '../src/services/pdf';
 
 function fiadoBase(sobre = {}) {
   return {
@@ -114,10 +62,6 @@ function datosAbono(f) {
 beforeEach(() => {
   setActivePinia(createPinia());
   vi.clearAllMocks();
-  pdfState.instancias = [];
-  pdfState.tablas = [];
-  capState.nativo = false;
-  capState.escritas = [];
 });
 
 describe('generarTextoReciboAbono', () => {
@@ -212,29 +156,5 @@ describe('useRecibo: ofrecer y mostrar recibo de abono', () => {
     expect(useUIStore().reciboAbierto).toBe(true);
     expect(textoRecibo.value).toContain('Abono: $1,000.00');
     expect(textoRecibo.value).toContain('Queda por pagar: $500.00');
-  });
-});
-
-describe('generarPDFRecibo de abono', () => {
-  it('genera el PDF con portada de abono y tabla de detalle', async () => {
-    await generarPDFRecibo(datosAbono(fiadoBase()));
-    expect(pdfState.instancias).toHaveLength(1);
-    const doc = pdfState.instancias[0];
-    expect(doc.textos).toContain('Tienda Pro');
-    expect(doc.textos).toContain('Recibo de abono');
-    expect(doc.savedName).toMatch(/^recibo-abono-20261207\d+\.pdf$/);
-    const tabla = pdfState.tablas[0];
-    const cuerpo = tabla.body.map((fila) => fila.join(': ')).join('\n');
-    expect(cuerpo).toContain('Cliente: María');
-    expect(cuerpo).toContain('Abono: $500.00');
-    expect(cuerpo).toContain('Queda por pagar: $500.00');
-  });
-
-  it('en nativo escribe en Documentos/ en vez de descargar', async () => {
-    capState.nativo = true;
-    const destino = await generarPDFRecibo(datosAbono(fiadoBase()));
-    expect(destino).toMatch(/^Documentos\/recibo-abono-/);
-    expect(capState.escritas).toHaveLength(1);
-    expect(capState.escritas[0].directory).toBe('DOCUMENTS');
   });
 });

@@ -5,7 +5,7 @@
  * datos) arman el texto del recibo para compartir por WhatsApp y el
  * detalle del pago (recibido / vuelto / falta). No dependen de stores
  * ni del DOM: el texto es el mismo que se muestra en el modal, se
- * comparte y se guarda en PDF.
+ * comparte o se copia como texto.
  */
 import { n, m } from './numero';
 import { fmt, fmtCant, fmtFecha, fmtFH } from './formato';

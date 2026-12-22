@@ -8,7 +8,7 @@
 
 - **Runtime (dependencias de la app): versión exacta.** Sin `^`.
   Vue, vue-router, reka-ui, @lucide/vue, @supabase/supabase-js, chart.js,
-  dexie, zod, jspdf… El lockfile ya controla el drift, pero la versión
+  dexie, zod, chart.js… El lockfile ya controla el drift, pero la versión
   exacta en `package.json` deja claro qué versión corre la app y evita
   que un `npm install`/`npm update` distraído suba un minor de runtime
   sin revisión.
@@ -87,7 +87,7 @@ transitivo** — ninguna dependencia de runtime de la app:
   de terceros. Se revisa en la próxima revisión mensual o cuando
   workbox-build/js-beautify/@capacitor/cli suban sus rangos.
 - **D-M2 cumplida:** las 9 dependencias runtime que llevaban `^`
-  (@capawesome/capacitor-live-update, @zxing/browser, fflate, jsqr,
+  (@capawesome/capacitor-live-update, fflate, jsqr,
   minisearch, papaparse, pinia, qrcode, vue-chartjs) quedan en
   versión exacta, la misma que ya estaba instalada. Capacitor sigue
   en `^8.x` (excepción documentada arriba).
@@ -95,7 +95,7 @@ transitivo** — ninguna dependencia de runtime de la app:
 ## Constancias sin acción en el repo
 
 - **D-P8:** 11 tecnologías (reka-ui, vue-router, vitest, chart.js /
-  vue-chartjs, minisearch, @vueuse/core, jspdf / jspdf-autotable,
+  vue-chartjs, minisearch, @vueuse/core,
   qrcode / jsqr, vue-sonner, @lucide/vue, eslint / prettier /
   stylelint) no tienen skill propia; su revisión se hizo contra la
   documentación oficial. No requiere acción; solo se deja constancia.

@@ -146,6 +146,12 @@ describe('sanearCfgImportada', () => {
     expect(avisos.length).toBeGreaterThanOrEqual(10);
   });
 
+  it('cfg viejo con escanerCodigoActivo se tolera sin aviso (escáner retirado)', () => {
+    const { cfg, avisos } = sanearCfgImportada({ nombre: 'Mi Tienda', escanerCodigoActivo: true });
+    expect(cfg).toEqual({ nombre: 'Mi Tienda' });
+    expect(avisos).toEqual([]);
+  });
+
   it('cfg que no es un objeto devuelve vacío sin romper', () => {
     expect(sanearCfgImportada(null).cfg).toEqual({});
     expect(sanearCfgImportada('texto').cfg).toEqual({});

@@ -1,5 +1,5 @@
 /**
- * Composable de datos para los gráficos del dashboard.
+ * Composable de datos para los gráficos de Resúmenes (bajo demanda).
  *
  * Puro: sin DOM ni instancias de Chart.js. La presentación vive en
  * `components/charts/ChartVentas.vue` y `ChartProductos.vue` (vue-chartjs
@@ -32,7 +32,7 @@ export interface ProductoTop {
 
 /** Resumen textual del gráfico de ventas (A-P2): nombre accesible del
  *  canvas — vue-chartjs pone role="img" sin aria-label si no se le pasa
- *  (axe: role-img-alt) — y texto del <details> del Dashboard. Pura. */
+ *  (axe: role-img-alt) — y texto del <details> de Resúmenes. Pura. */
 export function resumenVentas(buckets: BucketVentas[]): string {
   if (buckets.length === 0) return 'Gráfico de ventas: sin datos en este período.';
   const total = buckets.reduce((a, b) => a + n(b.v), 0);

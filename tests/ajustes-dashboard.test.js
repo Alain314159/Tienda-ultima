@@ -1,7 +1,8 @@
 /**
  * Cobertura profunda de las áreas saltadas de la UI — ronda navegador:
- * AjustesModal (la configuración entera), DashboardView (chips, gráficos,
- * anomalías) y useNotificacionesStore (web + nativo con mocks).
+ * AjustesModal (la configuración entera), DashboardView (chips y
+ * avisos; sin gráficos desde 2026-12-22), GraficosResumenes (los
+ * gráficos, en Resúmenes bajo demanda) y useNotificacionesStore.
  *
  * Todo por el DOM real, como el dueño: sin snapshots, conducta observable.
  */
@@ -36,6 +37,7 @@ vi.mock('reka-ui', () => {
 });
 import AjustesModal from '../src/components/AjustesModal.vue';
 import DashboardView from '../src/views/DashboardView.vue';
+import GraficosResumenes from '../src/views/resumenes/GraficosResumenes.vue';
 
 // DashboardView navega con useRouter/ir: mock mínimo de vue-router
 vi.mock('vue-router', () => ({
@@ -216,7 +218,7 @@ describe('AjustesModal: secciones', () => {
 });
 
 // ============================================================
-// DASHBOARDVIEW — chips, gráficos y anomalías
+// DASHBOARDVIEW — chips y avisos (sin gráficos)
 // ============================================================
 describe('DashboardView', () => {
   async function sembrar() {
@@ -256,27 +258,25 @@ describe('DashboardView', () => {
     w.unmount();
   });
 
-  it('botones de vista del gráfico cambian graficoVista (Días/Semana/Mes)', async () => {
+  it('Inicio no muestra gráficos (viven en Resúmenes bajo demanda)', async () => {
     await sembrar();
     const w = montarVista(DashboardView, 'dashboard');
     await flushPromises();
+    expect(w.text()).not.toContain('Ventas vs Ganancia');
+    expect(w.text()).not.toContain('Top productos');
+    w.unmount();
+  });
 
-    // REND-96: los gráficos montan perezosos (al entrar en vista, con la
-    // maquetación asentada): esperar a que el botón exista antes de
-    // pincharlo, en vez de exigirlo tras el primer flush.
-    // R4 M14: antes era esperar() casero de 3 s; ahora vi.waitFor.
-    await vi.waitFor(() => expect(w.findAll('button').filter((b) => b.text().trim() === 'Semana').length).toBe(1), {
-      timeout: 3000,
-    });
+  it('botones de vista del gráfico cambian graficoVista (Días/Semana/Mes)', async () => {
+    await sembrar();
+    const w = montarVista(GraficosResumenes, 'resumenes');
+    await flushPromises();
     const btnSemana = w.findAll('button').filter((b) => b.text().trim() === 'Semana');
+    expect(btnSemana.length).toBe(1);
     await btnSemana[0].trigger('click');
     await flushPromises();
-    // 2026-12-10: lectura fresca del store (ver test 7d/Mes): la
-    // referencia capturada antes del clic puede quedar obsoleta.
     expect(useConfigStore().cfg.graficoVista).toBe('semana');
-
     const btnMes = w.findAll('button').filter((b) => b.text().trim() === 'Mes');
-    // El primer Mes es del gráfico principal (el segundo de productos)
     await btnMes[0].trigger('click');
     await flushPromises();
     expect(useConfigStore().cfg.graficoVista).toBe('mes');
@@ -285,21 +285,12 @@ describe('DashboardView', () => {
 
   it('7d/Mes cambia el período del gráfico de productos', async () => {
     await sembrar();
-    const w = montarVista(DashboardView, 'dashboard');
+    const w = montarVista(GraficosResumenes, 'resumenes');
     await flushPromises();
-
-    // REND-96: igual que arriba — el gráfico de productos monta perezoso.
-    // R4 M14: antes era esperar() casero de 3 s; ahora vi.waitFor.
-    await vi.waitFor(() => expect(w.findAll('button').filter((b) => b.text().trim() === '7d').length).toBe(1), {
-      timeout: 3000,
-    });
     const btn7d = w.findAll('button').filter((b) => b.text().trim() === '7d');
+    expect(btn7d.length).toBe(1);
     await btn7d[0].trigger('click');
     await flushPromises();
-    // 2026-12-10: leer el store AQUÍ, no una referencia capturada antes
-    // del clic: la instancia del store puede quedar obsoleta entre
-    // montajes (Pinia R1008: la referencia vieja no ve los cambios) y el
-    // test era flaky también en main sin ningún cambio (3/3 en rojo).
     expect(useConfigStore().cfg.graficoProdPeriodo).toBe('semana');
     w.unmount();
   });

@@ -95,138 +95,13 @@
       </button>
     </div>
 
-    <!-- GRAFICO_CIRCULAR_V1 -->
-    <div ref="seccionGraficoVentas" class="card u-f7513b63">
-      <h2 class="card-title u-fb4faf7a">
-        <span class="u-b410902c">
-          <icon name="chart" :size="18" :color="sec === 'dashboard' ? 'var(--pri-txt)' : 'var(--mut)'"></icon>
-          Ventas vs Ganancia
-        </span>
-        <!-- A-P2: el toggle indica el activo solo con la clase .activo;
-             el lector de pantalla necesita aria-pressed. -->
-        <span class="chart-toggle" role="group" aria-label="Período del gráfico de ventas">
-          <button
-            :class="{ activo: cfg.graficoVista === 'dia' }"
-            :aria-pressed="cfg.graficoVista === 'dia'"
-            @click="setGraficoVista('dia')"
-          >
-            Días
-          </button>
-          <button
-            :class="{ activo: cfg.graficoVista === 'semana' }"
-            :aria-pressed="cfg.graficoVista === 'semana'"
-            @click="setGraficoVista('semana')"
-          >
-            Semana
-          </button>
-          <button
-            :class="{ activo: cfg.graficoVista === 'mes' }"
-            :aria-pressed="cfg.graficoVista === 'mes'"
-            @click="setGraficoVista('mes')"
-          >
-            Mes
-          </button>
-        </span>
-      </h2>
-      <div class="chart-wrap">
-        <ChartVentas v-if="verGraficoVentas" :dark="isDark" />
-        <GraficoAviso v-else />
-      </div>
-      <!-- A-P2: alternativa textual completa del gráfico (el aria-label
-           del canvas es solo el resumen). -->
-      <details class="chart-datos">
-        <summary>Ver datos en tabla</summary>
-        <table>
-          <caption class="sr-only">
-            Ventas y ganancia por período
-          </caption>
-          <thead>
-            <tr>
-              <th scope="col">Período</th>
-              <th scope="col">Ventas</th>
-              <th scope="col">Ganancia</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="b in bucketsVentas" :key="b.label + b.ini.toISOString()">
-              <th scope="row">{{ b.label }}</th>
-              <td>{{ fmt(b.v) }}</td>
-              <td>{{ fmt(b.g) }}</td>
-            </tr>
-          </tbody>
-        </table>
-      </details>
-    </div>
-
-    <!-- GRAFICO_PRODUCTOS_CIRCULAR -->
-    <div ref="seccionGraficoProductos" class="card">
-      <h2 class="card-title u-fb4faf7a">
-        <span class="u-b410902c">
-          <icon name="package" :size="18" :color="sec === 'dashboard' ? 'var(--pri-txt)' : 'var(--mut)'"></icon>
-          Top productos
-        </span>
-        <span class="chart-toggle" role="group" aria-label="Período del top de productos">
-          <button
-            :class="{ activo: cfg.graficoProdPeriodo === 'semana' }"
-            :aria-pressed="cfg.graficoProdPeriodo === 'semana'"
-            @click="setGraficoProdPeriodo('semana')"
-          >
-            7d
-          </button>
-          <button
-            :class="{ activo: cfg.graficoProdPeriodo === 'mes' }"
-            :aria-pressed="cfg.graficoProdPeriodo === 'mes'"
-            @click="setGraficoProdPeriodo('mes')"
-          >
-            Mes
-          </button>
-        </span>
-      </h2>
-      <div class="chart-toggle u-c528bb1a" role="group" aria-label="Criterio del top de productos">
-        <button
-          :class="{ activo: cfg.graficoProdTipo === 'vendidos' }"
-          :aria-pressed="cfg.graficoProdTipo === 'vendidos'"
-          @click="setGraficoProdTipo('vendidos')"
-        >
-          Más vendidos
-        </button>
-        <button
-          :class="{ activo: cfg.graficoProdTipo === 'margen' }"
-          :aria-pressed="cfg.graficoProdTipo === 'margen'"
-          @click="setGraficoProdTipo('margen')"
-        >
-          Más margen
-        </button>
-      </div>
-      <div class="chart-wrap">
-        <ChartProductos v-if="verGraficoProductos" :dark="isDark" />
-        <GraficoAviso v-else />
-      </div>
-      <!-- A-P2: alternativa textual completa del gráfico. -->
-      <details class="chart-datos">
-        <summary>Ver datos en tabla</summary>
-        <table v-if="itemsTop.length">
-          <caption class="sr-only">
-            Top de productos
-          </caption>
-          <thead>
-            <tr>
-              <th scope="col">Producto</th>
-              <th scope="col">Vendidos</th>
-              <th scope="col">Ganancia</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="it in itemsTop" :key="it.id">
-              <th scope="row">{{ it.nombre }}</th>
-              <td>{{ fmtCant(it.cantidad) }} u</td>
-              <td>{{ fmt(it.ganancia) }}</td>
-            </tr>
-          </tbody>
-        </table>
-        <p v-else class="det u-09a3f80d">Sin ventas en este periodo</p>
-      </details>
-    </div>
+    <!-- Sin gráficos en Inicio (decisión por delegación de Alain,
+         2026-12-22): viven en Resúmenes, bajo demanda («Ver gráficos»),
+         para que Chart.js no cargue en el arranque diario. Aquí solo
+         quedan los avisos útiles: stock bajo/agotado (arriba),
+         fiados vencidos y caja sin cerrar (recomendaciones, abajo).
+         El resumen de HOY lo pone otra zona en este mismo archivo:
+         este recorte no toca esa sección. -->
 
     <div class="card rec-card" v-if="recomendaciones.length">
       <h2 class="card-title">
@@ -271,9 +146,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue';
+import { computed } from 'vue';
 import { useRouter } from 'vue-router';
-import { fmt, fmtFecha, fmtCant } from '../utils/formato';
+import { fmt, fmtFecha } from '../utils/formato';
 import type { Recomendacion } from '../types';
 import { useConfigStore } from '../stores/useConfigStore';
 import { useProductosStore } from '../stores/useProductosStore';
@@ -284,7 +159,6 @@ import { useCierresStore } from '../stores/useCierresStore';
 import { useCapitalStore } from '../stores/useCapitalStore';
 import { useUIStore } from '../stores/useUIStore';
 import { useInsightsStore } from '../stores/useInsightsStore';
-import { useGraficos } from '../composables/useGraficos';
 import { teclaActiva } from '../utils/teclado';
 import { plural } from '../utils/texto';
 import { ir } from '../utils/navegacion';
@@ -303,148 +177,6 @@ const insights = useInsightsStore();
 
 const sec = 'dashboard';
 const cfg = configStore.cfg;
-const isDark = computed(() => configStore.tema === 'dark');
-
-// ===== GRÁFICOS (vue-chartjs declarativo, chunks diferidos) =====
-// W-P4: el vendor de gráficos no está en el precache y la primera vez sin
-// internet la importación dinámica falla. Antes el gráfico quedaba en
-// blanco sin mensaje (defineAsyncComponent sin errorComponent); ahora hay
-// aviso claro, con el mismo patrón del PDF («la primera vez necesita
-// internet»). Los componentes de aviso viven en charts/graficoAviso.ts.
-import { GraficoAviso } from '../components/charts/graficoAviso';
-const ChartVentas = defineAsyncComponent({
-  loader: () => import('../components/charts/ChartVentas.vue'),
-  loadingComponent: GraficoAviso,
-  errorComponent: GraficoAviso,
-  delay: 200,
-  timeout: 30000,
-});
-const ChartProductos = defineAsyncComponent({
-  loader: () => import('../components/charts/ChartProductos.vue'),
-  loadingComponent: GraficoAviso,
-  errorComponent: GraficoAviso,
-  delay: 200,
-  timeout: 30000,
-});
-
-// REND-96: los gráficos están debajo del pliegue en móvil y su vendor
-// (chart.js, ~167 KB) competía con el primer pintado: se descargaba y
-// evaluaba nada más montar el Dashboard aunque nadie lo viera todavía.
-// Ahora cada gráfico solo se monta cuando su tarjeta se acerca al
-// viewport (IntersectionObserver con 200 px de margen). Sin
-// IntersectionObserver (WebView vieja) se muestran directo. El aviso
-// «Cargando gráficos…» es el mismo que ya se veía mientras cargaba el
-// chunk, y el .chart-wrap tiene altura fija (220 px), así que no hay
-// salto de layout al aparecer el gráfico. La tabla de datos del
-// <details> sigue disponible sin esperar al gráfico.
-const verGraficoVentas = ref(false);
-const verGraficoProductos = ref(false);
-const seccionGraficoVentas = ref<HTMLElement | null>(null);
-const seccionGraficoProductos = ref<HTMLElement | null>(null);
-// REND-96: el observador solo arranca cuando los datos del Dashboard ya
-// están cargados. La maquetación se mueve durante la carga inicial (las
-// tarjetas de arriba crecen al llegar los datos): si el observador
-// arranca al montar, la tarjeta del gráfico puede estar transitoriamente
-// en vista y el vendor se descargaría en el arranque igualmente. El tope
-// de 10 s cubre una carga fallida: el gráfico no puede quedarse sin
-// cargar porque un store no marcó `cargado`.
-const datosListos = computed(() => ventasStore.cargado && productosStore.cargado && cajaStore.movCajaCargado);
-let observadorGraficosIniciado = false;
-let estabilidadProgramada = false;
-function esperarLayoutEstableYObservar(): void {
-  if (estabilidadProgramada) return;
-  estabilidadProgramada = true;
-  // La tarjeta se mueve mientras Vue re-renderiza con los datos (las
-  // tarjetas de arriba crecen): sondear su posición hasta que no se
-  // mueva en 3 sondeos seguidos (1,5 s). Solo entonces el observador
-  // evalúa la posición final y no una transitoria (antes de llegar los
-  // datos la tarjeta está quieta pero arriba, en vista).
-  let ultimaTop: number | null = null;
-  let estables = 0;
-  const sondeo = window.setInterval(() => {
-    const el = seccionGraficoVentas.value;
-    if (!el) {
-      window.clearInterval(sondeo);
-      iniciarObservadorGraficos();
-      return;
-    }
-    const top = el.getBoundingClientRect().top;
-    if (ultimaTop !== null && top === ultimaTop) {
-      estables += 1;
-      if (estables >= 3) {
-        window.clearInterval(sondeo);
-        iniciarObservadorGraficos();
-      }
-    } else {
-      estables = 0;
-    }
-    ultimaTop = top;
-  }, 500);
-  // Tope: si la maquetación no se asienta en 8 s, observar igualmente
-  // (el gráfico no puede quedarse sin cargar por una animación).
-  window.setTimeout(() => {
-    window.clearInterval(sondeo);
-    iniciarObservadorGraficos();
-  }, 8000);
-}
-function iniciarObservadorGraficos(): void {
-  if (observadorGraficosIniciado) return;
-  observadorGraficosIniciado = true;
-  if (typeof IntersectionObserver === 'undefined') {
-    verGraficoVentas.value = true;
-    verGraficoProductos.value = true;
-    return;
-  }
-  const io = new IntersectionObserver(
-    (entradas) => {
-      for (const e of entradas) {
-        if (!e.isIntersecting) continue;
-        const el = e.target as HTMLElement;
-        const topAlEntrar = el.getBoundingClientRect().top;
-        // La maquetación aún se mueve tras la carga inicial: la tarjeta
-        // puede estar transitoriamente en vista mientras las de arriba
-        // crecen. Confirmar 1,2 s después que sigue en vista y en la
-        // misma posición antes de descargar el vendor; si se movió, se
-        // sigue observando y se reintentará al entrar de verdad.
-        window.setTimeout(() => {
-          const rect = el.getBoundingClientRect();
-          const sigueEnVista = rect.top < window.innerHeight && rect.bottom > 0;
-          if (rect.top !== topAlEntrar || !sigueEnVista) return;
-          if (el === seccionGraficoVentas.value) {
-            verGraficoVentas.value = true;
-            io.unobserve(el);
-          }
-          if (el === seccionGraficoProductos.value) {
-            verGraficoProductos.value = true;
-            io.unobserve(el);
-          }
-        }, 1200);
-      }
-    },
-    // rootMargin 0 (sin pre-carga): con 200 px la primera tarjeta ya
-    // entraba en el margen en móvil y el vendor se descargaba en el
-    // arranque igualmente. El aviso «Cargando gráficos…» cubre el
-    // instante entre entrar en vista y pintar el gráfico.
-    { rootMargin: '0px' }
-  );
-  if (seccionGraficoVentas.value) io.observe(seccionGraficoVentas.value);
-  if (seccionGraficoProductos.value) io.observe(seccionGraficoProductos.value);
-}
-onMounted(() => {
-  window.setTimeout(() => esperarLayoutEstableYObservar(), 10000);
-  watch(
-    datosListos,
-    (listo) => {
-      if (listo) esperarLayoutEstableYObservar();
-    },
-    { immediate: true }
-  );
-});
-const { datosVentas, topProductos, setGraficoVista, setGraficoProdTipo, setGraficoProdPeriodo } = useGraficos();
-
-// A-P2: los mismos datos de los gráficos, para la tabla del <details>.
-const bucketsVentas = computed(() => datosVentas());
-const itemsTop = computed(() => topProductos());
 
 // ===== RECOMENDACIONES =====
 const recomendaciones = computed(() => insights.recomendaciones);

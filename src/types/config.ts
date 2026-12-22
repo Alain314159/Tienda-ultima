@@ -25,13 +25,13 @@ export interface Config {
    * Apagado por defecto: con el interruptor apagado la venta termina
    * como antes y no se ofrece ningún recibo. Al activarlo (Ajustes →
    * Ventas e inventario) al terminar una venta se ofrece el recibo
-   * para compartir por WhatsApp o guardar en PDF.
+   * para compartir por WhatsApp o copiar como texto.
    */
   reciboActivo: boolean;
-  /** Escáner de código de barras en Ventas (falta #3 del análisis de
-   * mercado): apagado por defecto; con el interruptor apagado el botón
-   * de escanear no aparece y la librería ZXing no se carga. */
-  escanerCodigoActivo: boolean;
+  // Sin escáner de código de barras (decisión de Alain, 2026-12-22:
+  // no lo usa). Un cfg viejo con `escanerCodigoActivo` se tolera al
+  // importar respaldos/sync: el campo se ignora, no rompe nada (ver
+  // sanearCfg). El campo `codigo` del producto se queda como dato.
   /** Cuadre por turno (apertura/cierre de turnos de venta). Apagado por defecto. */
   turnosActivos: boolean;
   /** Modo empleado: solo permite vender; se sale con el PIN del dueño. Apagado por defecto. */

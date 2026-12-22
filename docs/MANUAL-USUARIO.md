@@ -10,7 +10,7 @@ La barra inferior tiene cuatro secciones fijas — **Inicio, Ventas, Compras, In
 
 > **Consejo:** arriba de cada pantalla hay un icono de lupa para la búsqueda global (ver [Búsqueda global](#búsqueda-global)). El nombre de la tienda se cambia en **Ajustes**.
 >
-> **Botón atrás (Android):** cierra primero lo que tengas abierto (cobro, formulario de producto, opciones de un producto, abono de un fiado, escáner, ajustes…); si escribiste algo en un formulario, te pregunta antes de descartarlo, para que no pierdas lo tecleado. Desde la ficha de un cliente, atrás vuelve a la lista de clientes.
+> **Botón atrás (Android):** cierra primero lo que tengas abierto (cobro, formulario de producto, opciones de un producto, abono de un fiado, ajustes…); si escribiste algo en un formulario, te pregunta antes de descartarlo, para que no pierdas lo tecleado. Desde la ficha de un cliente, atrás vuelve a la lista de clientes.
 
 ---
 
@@ -23,10 +23,7 @@ Es la primera pantalla al abrir la app. Muestra el estado del negocio: el saldo 
 - **Ventas, Compras y Margen (período).**
 - **Ganancia:** ganancia disponible (acumulada menos retirada). Si ya retiraste ganancia, debajo aparece el desglose «Generada: … · Retirada: …».
 - **Accesos rápidos:** justo debajo de las cuatro estadísticas, cuatro botones para lo más usado: **Nueva venta**, **Nueva compra**, **Nuevo gasto** y **Registrar arqueo**. Este último abre **Caja** y baja directo a la tarjeta **Arqueo de caja**.
-- **Gráfico de ventas vs ganancia:** por defecto, los últimos 6 meses (vista **Mes**); se puede cambiar a **Días** (últimos 14 días) o **Semana** (últimas 8 semanas).
-- **Top productos:** los 6 primeros de la última semana (**7d**) o del mes en curso (**Mes**), por cantidad vendida (**Más vendidos**) o por ganancia (**Más margen**). No es el período actual: es la última semana o el mes en curso.
-- **Anomalías:** avisos con nivel (urgente / atención / oportunidad / info) cuando algo no cuadra — por ejemplo, muchos días sin cerrar el período, ventas con descuento alto o productos sin movimiento. Cada anomalía se puede descartar; las descartadas se pueden restaurar.
-- **Recomendaciones:** sugerencias concretas (por ejemplo, cerrar el período para acumular la ganancia).
+- **Avisos útiles:** solo tres — stock bajo o agotado, fiados vencidos y caja sin cerrar (muchos días sin cerrar el período). Cada aviso se puede descartar; los descartados se pueden restaurar. Los gráficos ya no están en Inicio: viven en **Resúmenes → Ver gráficos**, bajo demanda.
 
 El período actual se reinicia al hacer un **cierre de período** (ver [Caja](#caja)).
 
@@ -36,13 +33,13 @@ El período actual se reinicia al hacer un **cierre de período** (ver [Caja](#c
 
 ### Hacer una venta
 
-1. Busca el producto por nombre o código en el buscador de arriba. Si el escáner está activado (Ajustes → Ventas e inventario → Escanear código de barras al vender), también puedes tocar **Escanear código** y apuntar la cámara al código de barras del producto (EAN-13, UPC o Code128): entra directo al carrito y puedes seguir escaneando el siguiente sin tocar nada. Si el código no está en el catálogo, la app avisa y la venta sigue normal: créalo en Inventario o búscalo por nombre.
+1. Busca el producto por nombre o código en el buscador de arriba y tócalo para añadirlo al carrito.
 2. Toca el producto para añadirlo al carrito; al seleccionarlo la búsqueda se cierra sola. Para añadir otro producto, toca el buscador de nuevo. Ajusta la cantidad con los botones **+** / **−** o tocando la cantidad. **Limpiar carrito** pide confirmación y después ofrece **Deshacer** por si lo tocaste por error.
 3. Cada línea del carrito trae su precio en un campo visible: toca el precio y escribe el nuevo (por ejemplo, para aplicar un descuento puntual).
 4. Revisa el total y toca **Cobrar**.
 5. En el cobro, elige el método de pago (**efectivo o fiado**; solo efectivo desde el 2026-12-09). Solo el **efectivo** entra a la caja. El **fiado** tampoco entra a caja: es una venta a crédito (ver **Fiados**, abajo) y en el Libro diario debita **Cuentas por cobrar**. Las ventas viejas por transferencia o tarjeta se siguen viendo con su método, pero ya no se pueden crear: en el Libro diario debitaban su cuenta (**Banco (transferencias)** o **Tarjeta**) en vez de Caja.
 6. El **dinero recibido es opcional**: si lo dejas vacío, la venta se registra como pago exacto, sin vuelto. Si escribes cuánto te entregó el cliente, la app calcula el vuelto y te avisa si falta dinero. Si el cliente paga en efectivo, usa la **calculadora de billetes**: escribe cuántos billetes o monedas de cada denominación te entrega (1, 5, 10, 20, 50, 100, 200, 500, 1000, 2000 y 5000) y la app calcula el total recibido y el **vuelto**. La calculadora se puede activar o desactivar en **Ajustes → Ventas e inventario** (Calculadora de billetes al cobrar); viene apagada por defecto.
-7. Confirma el pago. La venta queda registrada y el stock se descuenta de inmediato. Si el **recibo digital por venta** está activado en **Ajustes → Ventas e inventario**, al terminar la venta se ofrece el recibo: lo puedes **compartir por WhatsApp** (o copiar el texto si el teléfono no soporta compartir) o **guardarlo en PDF**.
+7. Confirma el pago. La venta queda registrada y el stock se descuenta de inmediato. Si el **recibo digital por venta** está activado en **Ajustes → Ventas e inventario**, al terminar la venta se ofrece el recibo: lo puedes **compartir por WhatsApp** o **copiar el texto**.
 
 ### Costo real por FIFO
 
@@ -135,7 +132,7 @@ Muestra el valor total del inventario, el stock real por producto y por lote, co
 
 ### Productos
 
-- **Crear un producto:** toca **Crear producto**, escribe el nombre, elige la **unidad de medida** (kg, lb, u, etc.) y el precio de venta. El producto nace **sin stock** (el formulario no pide stock ni coste): al guardarlo, la app ofrece **Registrar compra de este producto** para darle stock y coste en Compras (si venías de Compras, porque la búsqueda no lo encontró, vas directo a esa compra sin paso intermedio); si venías de Ventas (búsqueda sin resultados), también ofrece **Volver a la venta** con el carrito como estaba, y si registras la compra desde ahí, al guardar vuelves a la venta con el producto ya en el carrito. Mientras escribes, la app sugiere productos existentes parecidos («¿quisiste decir…?») para no duplicar; el nombre se guarda con la primera letra en mayúscula y el resto en minúscula. «Café» y «Cafe» son el mismo producto: si ya existe uno, el otro se rechaza como duplicado (las tildes no cuentan al comparar, pero el nombre guardado las conserva). Opcionalmente, un **código de barras** (EAN-13, UPC o Code128) para buscarlo rápido y para venderlo con el escáner de Ventas; el código también se ve en la lista, debajo del nombre.
+- **Crear un producto:** toca **Crear producto**, escribe el nombre, elige la **unidad de medida** (kg, lb, u, etc.) y el precio de venta. El producto nace **sin stock** (el formulario no pide stock ni coste): al guardarlo, la app ofrece **Registrar compra de este producto** para darle stock y coste en Compras (si venías de Compras, porque la búsqueda no lo encontró, vas directo a esa compra sin paso intermedio); si venías de Ventas (búsqueda sin resultados), también ofrece **Volver a la venta** con el carrito como estaba, y si registras la compra desde ahí, al guardar vuelves a la venta con el producto ya en el carrito. Mientras escribes, la app sugiere productos existentes parecidos («¿quisiste decir…?») para no duplicar; el nombre se guarda con la primera letra en mayúscula y el resto en minúscula. «Café» y «Cafe» son el mismo producto: si ya existe uno, el otro se rechaza como duplicado (las tildes no cuentan al comparar, pero el nombre guardado las conserva). Opcionalmente, un **código** (por ejemplo el de barras) para buscarlo rápido tecleándolo en el buscador; el código también se ve en la lista, debajo del nombre y va en el CSV.
 - **Editar y archivar:** mantén pulsado un producto para abrir sus opciones: **Editar** (cambia nombre y precio de venta) o **Archivar**. Solo se puede archivar un producto **sin stock** (stock = 0). Los archivados se ven con **Ver archivados** y se restauran desde el mismo menú.
 - **Buscar y filtrar:** busca por nombre o código y filtra con los botones **Todos / Con existencia / Agotados / Stock bajo**. Los avisos de agotados y stock bajo del Inicio abren el Inventario con ese filtro ya aplicado. Si la búsqueda no da resultados, aparece **Crear «nombre buscado»**: abre el formulario con ese nombre ya escrito (igual que en Ventas).
 - **Stock bajo y agotado:** la lista marca los productos con poco stock o sin stock, y la app puede avisar con notificaciones (ver [Ajustes](#ajustes)).
@@ -219,7 +216,7 @@ Dos botones muestran los totales del período: **Costo de lo vendido** (COGS por
 
 - **Resumen:** el estado de resultados del período: ingresos, costos (COGS), ganancia bruta (con su margen), mermas, gastos operativos y ganancia neta (con su margen), además del número de ventas realizadas. (No hay un apartado aparte llamado «Estado de resultados»: estas son sus cifras, aquí en el Cuadre.)
 - **Cuadre por producto:** vista apilada con lo vendido de cada producto, **con desglose por costo y precio** (subfilas por lote, también cuando hay un solo lote), para ver de dónde sale cada cifra.
-- **Exportar PDF:** genera un PDF profesional con jsPDF: página 1 con el resumen financiero y la situación (dinero metido y sacado por el dueño, y lo que puede sacar), y páginas siguientes con la tabla consolidada. Todas las páginas llevan pie.
+- **Gráficos (bajo demanda):** botón **Ver gráficos** — ventas vs ganancia (Días/Semana/Mes) y top productos (7d/Mes, más vendidos o más margen), con tabla de datos. Solo cargan al tocar el botón.
 
 ### 3. Comparar dos períodos
 
@@ -282,8 +279,7 @@ Ajustes es un menú corto de 6 filas: tocar una fila abre esa sección en su pro
 ### Ventas e inventario
 
 - **Calculadora de billetes al cobrar:** muestra el panel de denominaciones (1, 5, 10, 20, 50…) para contar el efectivo al cobrar.
-- **Recibo digital por venta:** al terminar una venta, ofrece un recibo con la tienda, la fecha, los productos con cantidad y precio, el total, el método de pago y el vuelto (si lo hay), para compartirlo por WhatsApp o guardarlo en PDF. Viene **apagado por defecto**: con el interruptor apagado la venta termina como antes y no se ofrece ningún recibo.
-- **Escanear código de barras al vender:** muestra el botón **Escanear código** en Ventas para meter el producto al carrito con la cámara (EAN-13, UPC o Code128). Viene **apagado** por defecto; al activarlo, la librería de lectura solo se carga al abrir el escáner. Necesita el código guardado en cada producto (Inventario → Editar producto → Código de barras). En el APK la cámara funciona directo; en la web (PWA) necesita HTTPS y permiso de cámara.
+- **Recibo digital por venta:** al terminar una venta, ofrece un recibo con la tienda, la fecha, los productos con cantidad y precio, el total, el método de pago y el vuelto (si lo hay), para compartirlo por WhatsApp o copiarlo como texto. Viene **apagado por defecto**: con el interruptor apagado la venta termina como antes y no se ofrece ningún recibo.
 - **Stock mínimo por defecto:** el número que se pone solo al crear un producto nuevo.
 
 ### Notificaciones y avisos

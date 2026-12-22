@@ -2,14 +2,14 @@
  * Composable del recibo digital por venta (falta 4 del análisis de
  * mercado). Orquesta: ofrecer el recibo al terminar una venta (solo
  * si el ajuste está activado), compartirlo por la API del sistema
- * (con copia al portapapeles si no hay compartir) y guardarlo en PDF.
+ * (con copia al portapapeles si no hay compartir). Sin PDF
+ * (decisión por delegación, 2026-12-22).
  * El texto lo arma src/utils/recibo.ts (puro y testeable); aquí solo
  * vive la interacción con el sistema.
  */
 import { computed } from 'vue';
 import type { Venta, Fiado, AbonoFiado } from '../types';
 import { generarTextoRecibo, type DatosRecibo, type DatosReciboAbono, esReciboAbono } from '../utils/recibo';
-import { generarPDFRecibo } from '../services/pdf';
 import { saldoPendienteDe } from '../stores/useFiadosStore';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
@@ -132,21 +132,6 @@ export function useRecibo() {
     }
   }
 
-  /**
-   * Guarda el recibo en PDF (mismo patrón que el PDF del cuadre:
-   * jsPDF + autoTable; en el APK va a Documentos, en web descarga).
-   */
-  async function guardarPdfRecibo() {
-    const datos = ui.reciboDatos;
-    if (!datos) return;
-    try {
-      const destino = await generarPDFRecibo(datos);
-      toastMsg(destino ? 'Recibo guardado en ' + destino : 'Recibo guardado en PDF');
-    } catch {
-      toastMsg('No se pudo guardar el recibo en PDF', TOAST.BAD);
-    }
-  }
-
   return {
     textoRecibo,
     ofrecerRecibo,
@@ -155,6 +140,5 @@ export function useRecibo() {
     cerrarRecibo,
     compartirRecibo,
     copiarRecibo,
-    guardarPdfRecibo,
   };
 }

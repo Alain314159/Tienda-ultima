@@ -1,7 +1,8 @@
 /**
  * Composable de cuadre por período: estado del formulario de
- * fechas, generación del cuadre (ventas/compras/stock por producto
- * y lote) y exportación a PDF.
+ * fechas y generación del cuadre (ventas/compras/stock por producto
+ * y lote). Sin exportación PDF (decisión por delegación, 2026-12-22;
+ * el CSV de productos se queda en Inventario).
  */
 import { ref, reactive, computed } from 'vue';
 import { n, m, q, EPSILON_STOCK } from '../utils/numero';
@@ -26,11 +27,9 @@ import { useGastosStore } from '../stores/useGastosStore';
 import { useLotesStore } from '../stores/useLotesStore';
 import { useProductosStore } from '../stores/useProductosStore';
 import { useCajaStore } from '../stores/useCajaStore';
-import { useCapitalStore } from '../stores/useCapitalStore';
 import { useCierresStore } from '../stores/useCierresStore';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
-import { generarPDFCuadre as exportarPDF } from '../services/pdf';
 import { esVentaTardiaSinContar } from '../services/conflictos';
 
 export function useCuadre() {
@@ -42,7 +41,6 @@ export function useCuadre() {
   const lotesStore = useLotesStore();
   const productosStore = useProductosStore();
   const cajaStore = useCajaStore();
-  const capitalStore = useCapitalStore();
   const cierresStore = useCierresStore();
 
   const rep = reactive<{
@@ -672,27 +670,6 @@ export function useCuadre() {
     };
   }
 
-  async function generarPDFCuadre() {
-    if (!rep.resultado) return;
-    const destino = await exportarPDF(rep.resultado, {
-      nombreTienda: configStore.cfg.nombre || 'Tienda Pro',
-      saldoCaja: cajaStore.saldoCaja,
-      valorInventario: lotesStore.valorInventario,
-      dineroMetido: capitalStore.capitalTotal,
-      gananciasAcumuladas: capitalStore.gananciasAcumuladas,
-      puedesSacar: capitalStore.disponibleDueno,
-      // Patrimonio neto contable: dinero metido + ganancias - dinero sacado
-      patrimonioTotal: capitalStore.capitalTotal + capitalStore.gananciasAcumuladas - capitalStore.retirosTotal,
-      dineroSacado: capitalStore.retirosTotal,
-      // Gastos pagados con dinero fuera del cajón (transferencia, bolsillo):
-      // explica la diferencia entre activos (caja + inventario) y patrimonio neto
-      gastosFueraCaja: m(gastosStore.gastos.filter((g) => g.saleDeCaja === false).reduce((s, g) => s + n(g.monto), 0)),
-    });
-    // En nativo el PDF se escribe en Documentos/ (la descarga blob del
-    // WebView no funciona); en web el navegador lo descarga.
-    toastMsg(destino ? 'PDF guardado en ' + destino : 'PDF generado');
-  }
-
   return {
     rep,
     cuadreExpandido,
@@ -709,6 +686,5 @@ export function useCuadre() {
     generarReporte,
     regenerarCuadre,
     totalesRango,
-    generarPDFCuadre,
   };
 }

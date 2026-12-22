@@ -55,7 +55,7 @@
             <icon name="dollar" :size="20"></icon>
             <span class="ajustes-menu-txt">
               <b>Ventas e inventario</b>
-              <small>Calculadora de billetes, escáner de código y stock mínimo</small>
+              <small>Calculadora de billetes, recibo y stock mínimo</small>
             </span>
             <span class="ajustes-menu-flecha">›</span>
           </button>
@@ -303,26 +303,9 @@
                 <span class="slider"></span>
               </label>
             </div>
-            <div class="set-row">
-              <span class="lbl"><icon name="barcode" :size="18"></icon> Escanear código de barras al vender</span>
-              <label class="switch">
-                <input
-                  type="checkbox"
-                  v-model="cfg.escanerCodigoActivo"
-                  aria-label="Escanear código de barras al vender"
-                  @change="guardarCfg"
-                />
-                <span class="slider"></span>
-              </label>
-            </div>
             <div class="u-bdfb3808">
               Al terminar una venta, ofrece un recibo con los productos, el total, el método de pago y el vuelto, para
-              compartirlo por WhatsApp o guardarlo en PDF. Viene apagado por defecto.
-            </div>
-            <div class="u-bdfb3808">
-              Muestra el botón <b>Escanear código</b> en Ventas: apunta la cámara al código de barras del producto
-              (EAN-13, UPC o Code128) y entra directo al carrito. Viene apagado por defecto; cada producto necesita su
-              código guardado (Inventario → Editar producto → Código de barras).
+              compartirlo por WhatsApp o copiarlo como texto. Viene apagado por defecto.
             </div>
 
             <div class="set-row">

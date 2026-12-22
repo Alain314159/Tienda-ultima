@@ -85,14 +85,6 @@
           @keyup.enter="agregarPrimero"
         />
       </div>
-      <button
-        v-if="cfg.escanerCodigoActivo"
-        class="btn ghost u-64b2e1b7"
-        data-accion="escanear-codigo"
-        @click="abrirEscaner"
-      >
-        <icon name="barcode" :size="16" :color="'var(--mut)'"></icon> Escanear código
-      </button>
       <div v-if="focusVenta" class="drop-static">
         <div class="drop-head">
           <span>{{ listaVenta.length }} {{ plural(listaVenta.length, 'resultado') }}</span>
@@ -454,40 +446,6 @@
       </div>
     </div>
 
-    <!-- ==================== ESCÁNER DE CÓDIGO DE BARRAS ==================== -->
-    <!-- Solo si el ajuste está activado (Ajustes → Ventas e inventario).
-         ZXing se carga al abrirlo (import dinámico en useEscanerCodigo):
-         con el ajuste apagado la librería no pesa en el arranque.
-         R3 P1: diálogo reka-ui (trampa de foco, Escape y retorno de
-         foco): antes era un div casero con role manual. -->
-    <DialogRoot :open="escanerAbierto" @update:open="onOpenChangeEscaner">
-      <DialogPortal>
-        <DialogOverlay class="modal no-print" />
-        <DialogContent class="modal-box">
-          <DialogTitle as="div" class="modal-title"
-            ><icon name="barcode" :size="20"></icon> Escanear código</DialogTitle
-          >
-          <DialogDescription class="sr-only"
-            >Apunta la cámara al código de barras del producto para agregarlo a la venta.</DialogDescription
-          >
-          <div class="u-eadcdbf5" v-if="errorEscaner">
-            {{ errorEscaner }}
-          </div>
-          <template v-else>
-            <video class="u-4801924c" ref="videoEscaner" playsinline muted autoplay></video>
-            <div class="det u-c15c7a5e">Apunta la cámara al código de barras del producto (EAN-13, UPC o Code128)</div>
-            <div class="u-c8aab66a" v-if="mensajeEscaner">
-              {{ mensajeEscaner }}
-            </div>
-          </template>
-          <button v-if="mensajeEscaner && !errorEscaner" class="btn pri" @click="reintentarEscaner">
-            Seguir escaneando
-          </button>
-          <button class="btn ghost u-50435ff2" @click="cerrarEscaner">Cerrar</button>
-        </DialogContent>
-      </DialogPortal>
-    </DialogRoot>
-
     <!-- ==================== COBRO MODAL ==================== -->
     <!-- P1-C: diálogo accesible (role="dialog", aria-modal) con pie fijo:
          el contenido hace scroll dentro (.cobro-scroll) y Confirmar Pago
@@ -678,7 +636,6 @@ import { toastMsg } from '../utils/toast';
 import { mensajeErrorClaro } from '../utils/errorClaro';
 import { teclaActiva } from '../utils/teclado';
 import { plural } from '../utils/texto';
-import { DialogRoot, DialogPortal, DialogOverlay, DialogContent, DialogTitle, DialogDescription } from 'reka-ui';
 
 const router = useRouter();
 const configStore = useConfigStore();
@@ -774,20 +731,12 @@ const {
   ventaRapidaForm,
   buscadorVentaRef,
   coincidenciasSinStock,
-  escanerAbierto,
-  videoEscaner,
-  errorEscaner,
-  mensajeEscaner,
   agregarVentaRapida,
   irAInventarioCrear,
   agregarAlCarrito,
   agregarPrimero,
   quitarDelCarrito,
   limpiarCarritoConfirmado,
-  abrirEscaner,
-  cerrarEscaner,
-  onOpenChangeEscaner,
-  reintentarEscaner,
 } = useCarritoVentas();
 const { anularProductoEnVenta, anularVenta } = useAnulacionesVentas();
 // ===== COBRO =====

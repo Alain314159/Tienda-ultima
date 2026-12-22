@@ -123,54 +123,20 @@ export default defineConfig(({ mode }) => {
           },
           workbox: {
             globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
-            // P2-A: vendors bajo demanda FUERA del precache. Se descargan
-            // la primera vez que se usan (PDF, gráficos, nube) y quedan en
-            // la caché 'vendor-bajo-demanda' de abajo, así que después
-            // funcionan offline. Antes el precache era de 2335,59 KiB
-            // (56 entradas); sin estos 9 chunks baja a ~989 KiB: la primera
-            // carga offline solo necesita lo diario (ventas, cobro,
-            // inventario).
-            // W-P4: tres de esos vendors SÍ van en el precache (búsqueda,
-            // jsQR y QR): la búsqueda es de uso diario y pesa 18 KB, y el
-            // QR es LA vía de emparejamiento sin internet — si no está en
-            // caché la primera vez offline, dos teléfonos no se pueden
-            // emparejar. Juntos suman ~282 KB. Gráficos (207 KB) y PDF
-            // (404 KB) siguen fuera y avisan con el patrón del PDF («la
-            // primera vez necesita internet», ver DashboardView y
-            // ResumenesView).
-            // REN-E1 (lote r9): chart-vendor YA NO va en el precache.
-            // W-P4 (2) lo metió porque un helper diminuto (`__defProp`,
-            // campos `#privados` de la clase de toasts) quedó dentro de
-            // chart-vendor y varios chunks de arranque lo importaban
-            // estático — sin él la app ni montaba. B6 lo resolvió de raíz
-            // (target es2022: los campos de clase son nativos) y hoy
-            // ningún chunk del arranque importa chart-vendor (verificado
-            // con scripts/verificar-rendimiento-r9.mjs): solo lo piden
-            // los gráficos, por import() dinámico. El aviso de
-            // DashboardView («la primera vez necesita internet») cubre el
-            // primer uso offline, y la regla runtimeCaching de abajo lo
-            // cachea tras la primera descarga. El PDF (404 KB) no se pide
-            // en el arranque, así que sigue fuera.
-            // REN-P1 (lote r9): purify.es-* también sale del precache:
-            // DOMPurify solo es alcanzable por el import() dinámico de
-            // jsPDF para doc.html(), que la app no usa (grep en src/ =
-            // 0): 31,83 KB muertos en cada primera instalación. Si algún
-            // día se usara doc.html(), el import() lo trae de red y la
-            // regla runtimeCaching lo cachea.
-            // REN-P1 (valoración de schemas-*): schemas-* SE QUEDA en el
-            // precache a propósito. Zod solo se importa dinámicamente al
-            // guardar un producto, pero guardar es acción diaria y
-            // guardarProducto NO tiene fallback si el import() falla
-            // offline: sin precache, el primer guardado offline tras
-            // instalar fallaría. 84,5 KB que sí se usan.
-            // REND-96: ZXing (lector de códigos, 345 + 26 KB) también sale
-            // del precache: solo se usa al escanear, con import() dinámico
-            // en useEscanerCodigo.ts, y el escáner avisa si es la primera
-            // vez sin internet (mismo patrón que gráficos/PDF). Después de
-            // la primera vez queda en la caché 'vendor-bajo-demanda' de
-            // abajo y funciona offline. qr-vendor/jsqr-vendor (QR de
-            // emparejamiento) y schemas SÍ se quedan: son la vía sin
-            // internet para emparejar y para guardar, sin fallback.
+            // Vendors bajo demanda FUERA del precache: se descargan la
+            // primera vez que se usan (gráficos de Resúmenes, nube) y
+            // quedan en la caché 'vendor-bajo-demanda' de abajo.
+            // Búsqueda, jsQR y QR SÍ van en el precache: búsqueda de uso
+            // diario y QR como vía de emparejamiento sin internet (no
+            // tocar: el QR/jsQR de sync se queda precacheado).
+            // chart-vendor fuera (REN-E1): ningún chunk del arranque lo
+            // importa; solo lo piden los gráficos de Resúmenes al tocar
+            // «Ver gráficos» (import() dinámico), con aviso de primera
+            // vez sin internet. schemas-* se queda: guardar un producto
+            // offline no tiene fallback si Zod no está en caché.
+            // 2026-12-22: fuera ZXing (escáner, no se usa) y jsPDF/
+            // autotable con sus arrastres (html2canvas, canvg, purify):
+            // ya no hay chunks que excluir por ellos.
             globIgnores: [
               // Oleada 4: vistas dormidas de cuentas/empleados
               // (ADR-0015, llave apagada): el bundler emite sus chunks
@@ -184,14 +150,8 @@ export default defineConfig(({ mode }) => {
               'assets/TurnosEmpleadosView-*.js',
               'screenshots/*.png',
               'mockServiceWorker.js',
-              'assets/jspdf.es.min-*.js',
-              'assets/jspdf.plugin.autotable-*.js',
-              'assets/html2canvas-*.js',
-              'assets/canvg-vendor-*.js',
               'assets/supabase-vendor-*.js',
-              'assets/purify.es-*.js',
               'assets/chart-vendor-*.js',
-              'assets/zxing-vendor-*.js',
             ],
             // W-M1: sin regla de Google Fonts: la app usa pila de fuentes
             // del sistema (src/styles.css) y la CSP (`font-src 'self'
@@ -199,38 +159,13 @@ export default defineConfig(({ mode }) => {
             // fuente remota, así que la regla estaba muerta.
             runtimeCaching: [
               {
-                // Vendors bajo demanda (P2-A + W-P4 + REN-E1/REN-P1): CacheFirst es seguro
-                // porque los nombres llevan hash de contenido; al
-                // cambiar el código cambia el nombre y la entrada vieja
-                // caduca sola (maxEntries/maxAgeSeconds). W-P4: búsqueda,
-                // jsQR y QR ya no están aquí: van en el precache. REN-E1:
-                // los gráficos vuelven aquí (fuera del precache, ver
-                // globIgnores); REN-P1: purify también, por si algún día
-                // se usa doc.html().
-                urlPattern:
-                  /\/assets\/(jspdf\.es\.min|jspdf\.plugin\.autotable|html2canvas|canvg-vendor|supabase-vendor|purify\.es|chart-vendor)-[^/]+\.js$/,
+                // Vendors bajo demanda: CacheFirst es seguro porque los
+                // nombres llevan hash de contenido; al cambiar el código
+                // cambia el nombre y la entrada vieja caduca sola
+                // (maxEntries/maxAgeSeconds). Búsqueda, jsQR y QR van en
+                // el precache; gráficos y Supabase, aquí.
+                urlPattern: /\/assets\/(supabase-vendor|chart-vendor)-[^/]+\.js$/,
                 handler: 'CacheFirst',
-                options: {
-                  cacheName: 'vendor-bajo-demanda',
-                  expiration: {
-                    maxEntries: 16,
-                    maxAgeSeconds: 60 * 60 * 24 * 30,
-                  },
-                  cacheableResponse: { statuses: [0, 200] },
-                },
-              },
-              {
-                // REND-96: ZXing (lector de códigos) fuera del precache
-                // (ver globIgnores): solo se usa al escanear, con
-                // import() dinámico. La primera vez necesita internet;
-                // después queda en esta caché y funciona offline.
-                // Auditoria #18: chunk con nombre estable zxing-vendor
-                // (manualChunks) + hash de contenido; antes se excluian
-                // dos hashes escritos a mano que dejaban de aplicar en
-                // silencio al cambiar la libreria. StaleWhileRevalidate
-                // refresca en segundo plano tras actualizar.
-                urlPattern: /\/assets\/zxing-vendor-[^/]+\.js$/,
-                handler: 'StaleWhileRevalidate',
                 options: {
                   cacheName: 'vendor-bajo-demanda',
                   expiration: {
@@ -271,68 +206,30 @@ export default defineConfig(({ mode }) => {
           drop_debugger: true,
         },
       },
-      // El bundler emite <link rel=modulepreload> para dependencias del entry.
-      // P2-A: el filtro evita que un vendor bajo demanda se cuele en esos
-      // enlaces (antes, con la regla jspdf en manualChunks, el helper
-      // __vite__preload vivía en pdf-vendor y el entry lo importaba
-      // estático: 435 KB en cada arranque; ver manualChunks).
+      // El bundler emite <link rel=modulepreload> para dependencias del
+      // entry; el filtro evita que un vendor bajo demanda se cuele en
+      // esos enlaces y se descargue en cada arranque.
       modulePreload: {
         resolveDependencies(_filename, deps) {
-          return deps.filter(
-            (d) =>
-              !/(jspdf|html2canvas|canvg-vendor|chart-vendor|supabase-vendor|jsqr-vendor|qr-vendor|search-vendor|zxing-vendor)/.test(
-                d
-              )
-          );
+          return deps.filter((d) => !/(chart-vendor|supabase-vendor|jsqr-vendor|qr-vendor|search-vendor)/.test(d));
         },
       },
       rollupOptions: {
         output: {
           manualChunks(id) {
             if (id.includes('node_modules')) {
-              // REN-E1 / REN-E2 (lote r9): regla PREVIA y explícita para
-              // los helpers compartidos de @babel/runtime (typeof,
-              // defineProperty, toPrimitive, toPropertyKey,
-              // asyncToGenerator, slicedToArray…). Los usan a la vez
-              // canvg y jsPDF: sin regla propia, Rolldown los metía
-              // dentro de canvg-vendor y el chunk de jsPDF los importaba
-              // estático desde ahí — cada exportación a PDF descargaba
-              // canvg entero (152 KB) solo por un helper de ~100 bytes.
-              // Es el mismo patrón que REN-E1 pedía para chart-vendor
-              // (allí el helper era __defProp; B6 lo resolvió con el
-              // target es2022, pero la regla explícita evita que otro
-              // helper compartido vuelva a caer dentro de un vendor).
-              // Con su propio chunk diminuto ('babel-helpers') ningún
-              // vendor arrastra a otro: canvg solo llega por el import()
-              // dinámico del plugin SVG de jsPDF, que la app no usa.
-              if (id.includes('@babel/runtime')) return 'babel-helpers';
               if (id.includes('/vue/') || id.includes('/@vue/') || id.includes('/pinia/')) return 'vue-vendor';
               if (id.includes('chart.js')) return 'chart-vendor';
-              // P2-A: SIN regla para jspdf a propósito. Con
-              // `id.includes('jspdf') → 'pdf-vendor'`, Rolldown metía
-              // el helper virtual \0vite/preload-helper.js dentro de
-              // pdf-vendor y el entry lo importaba estáticamente:
-              // jsPDF entero (435 KB) se descargaba en cada arranque
-              // solo por ese helper de ~3 KB (manualChunks no lo mueve;
-              // comprobado en P2-A). Sin la regla, jspdf queda en sus
-              // chunks propios (jspdf.es.min-*.js +
-              // jspdf.plugin.autotable-*.js) y el helper en su chunk
-              // diminuto preload-helper-*.js. Ambos chunks de jspdf
-              // siguen fuera del precache (ver globIgnores).
               if (id.includes('dexie')) return 'db-vendor';
-              // P2-A: vendors bajo demanda, con nombre estable para
-              // poder excluirlos del precache (globIgnores) y
-              // cachearlos en runtime. Solo se descargan al usarlos:
-              // Supabase al sincronizar, canvg/html2canvas solo si
-              // jsPDF renderiza SVG/HTML (hoy nunca: ver pdf.ts),
-              // jsQR/qrcode al escanear o dibujar un QR, MiniSearch
-              // al abrir la búsqueda global.
+              // Vendors con nombre estable para excluirlos del
+              // precache (globIgnores) o cachearlos en runtime:
+              // Supabase al sincronizar, jsQR/qrcode al escanear o
+              // dibujar el QR de emparejamiento, MiniSearch en la
+              // búsqueda global.
               if (id.includes('@supabase/')) return 'supabase-vendor';
-              if (id.includes('canvg')) return 'canvg-vendor';
               if (id.includes('jsqr')) return 'jsqr-vendor';
               if (id.includes('/qrcode/')) return 'qr-vendor';
               if (id.includes('minisearch')) return 'search-vendor';
-              if (id.includes('@zxing/')) return 'zxing-vendor';
             }
           },
         },

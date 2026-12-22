@@ -294,14 +294,23 @@
             </span>
             <span v-else>En los totales no se incluyen.</span>
           </div>
-
-          <!-- Botón PDF -->
-          <button class="btn ok u-f7513b63" @click="generarPDFCuadre()" :disabled="generandoPDF">
-            <icon name="file" :size="16" color="#fff"></icon>
-            {{ generandoPDF ? 'Generando PDF…' : 'Exportar PDF' }}
-          </button>
         </template>
       </div>
+    </div>
+
+    <!-- GRÁFICOS BAJO DEMANDA: fuera de Inicio (2026-12-22); Chart.js
+         solo carga al tocar «Ver gráficos». -->
+    <div class="card">
+      <h2 class="card-title"><icon name="chart" :size="18" :color="'var(--pri-txt)'"></icon> Gráficos</h2>
+      <button
+        class="btn"
+        :class="graficosAbiertos ? 'pri' : 'ghost'"
+        :aria-expanded="graficosAbiertos"
+        @click="graficosAbiertos = !graficosAbiertos"
+      >
+        {{ graficosAbiertos ? 'Ocultar gráficos' : 'Ver gráficos' }}
+      </button>
+      <GraficosResumenes v-if="graficosAbiertos" />
     </div>
 
     <!-- COMPARAR DOS PERÍODOS LADO A LADO (oleada 2): dos rangos
@@ -669,12 +678,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, defineAsyncComponent, onMounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import { n, m } from '../utils/numero';
 import { fmt, fmtCant, fmtFecha } from '../utils/formato';
 import { plural } from '../utils/texto';
-import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
 import { useConfigStore } from '../stores/useConfigStore';
 import { useCierresStore } from '../stores/useCierresStore';
@@ -685,6 +693,9 @@ import { useVentasStore } from '../stores/useVentasStore';
 import { useCuadre } from '../composables/useCuadre';
 import { useCompararPeriodos } from './resumenes/useCompararPeriodos';
 import { useLibroDiarioResumen } from './resumenes/useLibroDiarioResumen';
+// Async: ni el componente ni Chart.js entran al abrir Resúmenes; solo
+// al tocar «Ver gráficos» (v-if de arriba).
+const GraficosResumenes = defineAsyncComponent(() => import('./resumenes/GraficosResumenes.vue'));
 import { fmtVariacion } from '../services/comparacion';
 import { db } from '../db';
 import { regenerarAsientos } from '../services/libroDiario';
@@ -717,12 +728,12 @@ const {
   generarReporte,
   regenerarCuadre,
   totalesRango,
-  generarPDFCuadre: generarPDFCuadreBase,
 } = useCuadre();
 
 // ===== COSTO / GANANCIA CON DESGLOSE =====
 // Un solo selector «Por ventas / Por productos» cambia el desglose de
 // AMBOS botones (costo y ganancia).
+const graficosAbiertos = ref(false);
 const costoAbierto = ref(false);
 const gananciaAbierta = ref(false);
 const modoDesglose = ref<'ventas' | 'productos'>('productos');
@@ -758,10 +769,6 @@ const porCobrarDelPeriodo = computed<number | null>(() => {
   return fiadosStore.totalPorCobrar;
 });
 
-/** Estado de carga del PDF: el botón muestra «Generando PDF…» y se
- * deshabilita mientras jsPDF trabaja. */
-const generandoPDF = ref(false);
-
 /**
  * Fecha 'YYYY-MM-DD' en formato dd/mm/aa SIN pasar por `new Date()`
  * (2026-12-09, hallazgo 5 de la prueba en dos pestañas): `fmtFecha`
@@ -778,24 +785,6 @@ function fmtFechaDia(dia: string, estilo: 'corto' | 'largo' = 'corto'): string {
   const anio = partes[1];
   return estilo === 'largo' ? `${partes[3]}/${partes[2]}/${anio}` : `${partes[3]}/${partes[2]}/${anio.slice(2)}`;
 }
-async function generarPDFCuadre() {
-  if (generandoPDF.value) return;
-  generandoPDF.value = true;
-  try {
-    await generarPDFCuadreBase();
-  } catch (e) {
-    const msg = e instanceof Error ? e.message : String(e);
-    toastMsg(
-      /failed to fetch|dynamically imported|loading chunk|networkerror|failed to load/i.test(msg)
-        ? 'No se pudo cargar el generador de PDF: revisa la conexión y reintenta (la primera vez necesita internet)'
-        : msg,
-      TOAST.BAD
-    );
-  } finally {
-    generandoPDF.value = false;
-  }
-}
-
 // ===== REPORTE DE ANULACIONES (#6, lote N1) =====
 // Mismo período que el cuadre (rep.fechaInicio / rep.fechaFin): al
 // cambiar las fechas el reporte se recalcula solo (computed).

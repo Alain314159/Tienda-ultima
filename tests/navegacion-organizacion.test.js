@@ -111,7 +111,7 @@ describe('SheetMas: grupos renombrados', () => {
 });
 
 describe('DashboardView: accesos rápidos', () => {
-  it('tiene los 5 accesos, en orden, debajo de las stats y encima del gráfico', async () => {
+  it('tiene los 5 accesos, en orden, debajo de las stats y sin gráficos en Inicio', async () => {
     const w = montar(DashboardView);
     await flushPromises();
 
@@ -128,10 +128,12 @@ describe('DashboardView: accesos rápidos', () => {
       expect(b.classes()).toContain('u-86da0a8c');
     }
 
-    // Posición: después de las stats (.grid2) y antes del gráfico
+    // Posición: después de las stats (.grid2). Sin gráficos en Inicio
+    // (2026-12-22: viven en Resúmenes bajo demanda).
     const html = w.html();
     expect(html.indexOf('quick-row')).toBeGreaterThan(html.indexOf('grid2'));
-    expect(html.indexOf('quick-row')).toBeLessThan(html.indexOf('Ventas vs Ganancia'));
+    expect(html).not.toContain('Ventas vs Ganancia');
+    expect(html).not.toContain('Top productos');
     w.unmount();
   });
 
@@ -236,8 +238,15 @@ describe('HITO 2: ResumenesView (Cuadre + Libro diario, movidos de Reportes)', (
     await flushPromises();
 
     const titulos = w.findAll('.card > h2.card-title').map((h) => h.text().trim());
-    // (#6, lote N1: la tarjeta de anulaciones va entre el cuadre y el libro)
-    expect(titulos).toEqual(['Cuadre por período', 'Comparar dos períodos', 'Anulaciones del período', 'Libro diario']);
+    // (#6, lote N1: anulaciones entre el cuadre y el libro; 2026-12-22:
+    // Gráficos bajo demanda tras el cuadre, fuera de Inicio)
+    expect(titulos).toEqual([
+      'Cuadre por período',
+      'Gráficos',
+      'Comparar dos períodos',
+      'Anulaciones del período',
+      'Libro diario',
+    ]);
     // El cuadre se genera solo al entrar (hoy, sin datos: ceros, no vacío)
     // R8: sin botón «Actualizar cuadre» (el cuadre se regenera solo).
     expect(w.text()).not.toContain('Actualizar cuadre');

@@ -77,6 +77,10 @@ export function sanearCfgImportada(cfg: unknown): { cfg: Partial<Config>; avisos
   }
   for (const [clave, valor] of Object.entries(entrada)) {
     if (clave === 'pin' || clave === 'pinActivo') continue;
+    // Campo retirado (escáner de código de barras, fuera el 2026-12-22,
+    // ADR-0017): un respaldo viejo puede traerlo; se ignora en silencio,
+    // sin aviso ni rotura.
+    if (clave === 'escanerCodigoActivo') continue;
     const campo = CAMPO_CFG_POR_CLAVE.get(clave);
     // Desconocido o no importable (p. ej. `modoEmpleado`, estado del
     // dispositivo): se ignora con aviso, como antes.

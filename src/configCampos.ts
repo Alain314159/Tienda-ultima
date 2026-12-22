@@ -75,9 +75,9 @@ export const CAMPOS_CFG: readonly DefinicionCampoCfg[] = [
   { clave: 'calcBilletesActiva', tipo: 'booleano', defecto: false },
   // Recibo digital por venta: apagado por defecto (decisión de Alain).
   { clave: 'reciboActivo', tipo: 'booleano', defecto: false },
-  // Escáner de código de barras en Ventas: apagado por defecto; con el
-  // interruptor apagado el botón no aparece y ZXing no se carga.
-  { clave: 'escanerCodigoActivo', tipo: 'booleano', defecto: false },
+  // Sin escáner de código de barras (ADR-0017): `escanerCodigoActivo`
+  // ya no es un campo; un cfg viejo que lo traiga se ignora en silencio
+  // al importar (ver sanearCfg).
   { clave: 'turnosActivos', tipo: 'booleano', defecto: false },
   { clave: 'modoEmpleado', tipo: 'booleano', defecto: false, importable: false },
   // Notificaciones

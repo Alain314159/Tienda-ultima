@@ -110,7 +110,7 @@ describe('lista única de campos cfg', () => {
       else expect(cfg, campo.clave).not.toHaveProperty(campo.clave);
     }
     expect(cfg.reciboActivo).toBe(false);
-    expect(cfg.escanerCodigoActivo).toBe(false);
+    expect(cfg).not.toHaveProperty('escanerCodigoActivo'); // escáner retirado (ADR-0017)
   });
 
   it('todo campo importable pasa el saneado con un valor válido (sin «desconocido»)', () => {
@@ -132,7 +132,7 @@ describe('lista única de campos cfg', () => {
     }
   });
 
-  it('ida y vuelta: reciboActivo y escanerCodigoActivo sobreviven exportar → importar', async () => {
+  it('ida y vuelta: reciboActivo sobrevive exportar → importar y escanerCodigoActivo viejo se ignora', async () => {
     const config = useConfigStore();
     await config.cargarCfg();
     config.cfg.reciboActivo = true;
@@ -142,7 +142,6 @@ describe('lista única de campos cfg', () => {
 
     const exportado = await datosDeStores();
     expect(exportado.cfg.reciboActivo).toBe(true);
-    expect(exportado.cfg.escanerCodigoActivo).toBe(true);
     expect(exportado.cfg).not.toHaveProperty('pin');
     expect(exportado.cfg).not.toHaveProperty('pinActivo');
 
@@ -152,10 +151,11 @@ describe('lista única de campos cfg', () => {
     await useBackupStore().importarData(exportado);
 
     expect(config.cfg.reciboActivo).toBe(true);
-    expect(config.cfg.escanerCodigoActivo).toBe(true);
+    // El campo retirado no resucita al importar (se ignora en silencio).
+    expect(config.cfg.escanerCodigoActivo).not.toBe(true);
     const guardado = await db.config.get('cfg');
     expect(guardado.value.reciboActivo).toBe(true);
-    expect(guardado.value.escanerCodigoActivo).toBe(true);
+    expect(guardado.value.escanerCodigoActivo).not.toBe(true);
   });
 });
 
