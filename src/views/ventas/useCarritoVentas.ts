@@ -1,9 +1,9 @@
 /**
- * Carrito, venta rápida, favoritos y escáner de VentasView (oleada 4:
+ * Carrito, venta rápida y favoritos de VentasView (oleada 4:
  * extraído de la vista, sin cambio de comportamiento). El buscador se
  * cierra al seleccionar un producto, como pidió Alain.
  */
-import { ref, computed, nextTick, onUnmounted } from 'vue';
+import { ref, computed, nextTick } from 'vue';
 import { useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';
 import { fmt } from '../../utils/formato';
@@ -11,8 +11,6 @@ import type { Producto } from '../../types';
 import { useVentasStore } from '../../stores/useVentasStore';
 import { useProductosStore } from '../../stores/useProductosStore';
 import { useUIStore } from '../../stores/useUIStore';
-import { useEscanerCodigo } from '../../composables/useEscanerCodigo';
-import { useDialogoLocal } from '../../composables/useDialogoLocal';
 import { TOAST } from '../../constants';
 import { toastMsg } from '../../utils/toast';
 import { plural } from '../../utils/texto';
@@ -24,7 +22,7 @@ export function useCarritoVentas() {
   const productosStore = useProductosStore();
   const { listaVenta } = storeToRefs(ventasStore);
   const { busqVenta } = storeToRefs(ui);
-  const { stock, buscarPorCodigo } = productosStore;
+  const { stock } = productosStore;
 
   // ===== FAVORITOS Y MÁS VENDIDOS (#7, lote N1) =====
   /** Favoritos del jefe con stock para vender: la fila ★ de arriba. */
@@ -142,88 +140,6 @@ export function useCarritoVentas() {
     });
   }
 
-  // ===== ESCÁNER DE CÓDIGO DE BARRAS =====
-  // Solo existe si el ajuste está activado (el botón lleva el mismo
-  // v-if): con el ajuste apagado ni el botón ni la cámara aparecen.
-  // El lector sigue corriendo tras cada lectura válida para escanear el
-  // siguiente producto sin tocar nada; un código desconocido NO cierra
-  // la venta: se avisa en el modal y se ofrece seguir escaneando.
-  const escanerAbierto = ref(false);
-  const videoEscaner = ref<HTMLVideoElement | null>(null);
-  const errorEscaner = ref('');
-  const mensajeEscaner = ref('');
-  /** Último código agregado y cuándo: la misma etiqueta en pantalla se
-   * vuelve a leer al reabrir la cámara y sumaría una unidad de más. */
-  let ultimoCodigo = '';
-  let ultimoCodigoEn = 0;
-
-  const escaner = useEscanerCodigo({
-    video: videoEscaner,
-    estaEscaneando: () => escanerAbierto.value && !mensajeEscaner.value && !errorEscaner.value,
-    alDetectar: (codigo) => void alCodigoEscaneado(codigo),
-    alFalloCamara: (msg) => {
-      errorEscaner.value = msg;
-    },
-  });
-
-  async function abrirEscaner() {
-    errorEscaner.value = '';
-    mensajeEscaner.value = '';
-    escanerAbierto.value = true;
-    // El <video> se monta al abrir el modal: esperar al DOM antes de
-    // pedir la cámara (si no, el lector no tiene dónde mostrarla).
-    await nextTick();
-    await escaner.abrirEscaner();
-  }
-
-  function cerrarEscaner() {
-    escaner.detenerEscaner();
-    escanerAbierto.value = false;
-    errorEscaner.value = '';
-    mensajeEscaner.value = '';
-  }
-
-  /** R3 P1: reka-ui cierra con Escape/click fuera -> mismo camino que Cerrar (para la cámara). */
-  function onOpenChangeEscaner(open: boolean) {
-    if (!open) cerrarEscaner();
-  }
-
-  async function reintentarEscaner() {
-    mensajeEscaner.value = '';
-    await nextTick();
-    await escaner.abrirEscaner();
-  }
-
-  async function alCodigoEscaneado(codigo: string) {
-    // Misma etiqueta en pantalla (relectura al reabrir la cámara): no
-    // sumar otra unidad; el lector ya se reabrió abajo.
-    if (codigo === ultimoCodigo && Date.now() - ultimoCodigoEn < 2000) {
-      await escaner.abrirEscaner();
-      return;
-    }
-    const p = buscarPorCodigo(codigo);
-    if (!p) {
-      // Código desconocido: avisar claro y NO romper la venta. El modal
-      // queda abierto con el mensaje y «Seguir escaneando» para reintentar.
-      mensajeEscaner.value =
-        'No hay ningún producto con el código ' + codigo + '. Créalo en Inventario o búscalo por nombre.';
-      toastMsg(mensajeEscaner.value, TOAST.BAD);
-      return;
-    }
-    ultimoCodigo = codigo;
-    ultimoCodigoEn = Date.now();
-    if (await agregarAlCarrito(p)) toastMsg('Agregado al carrito: ' + p.nombre);
-    // Seguir escaneando el siguiente producto sin tocar nada.
-    await escaner.abrirEscaner();
-  }
-
-  // Salir de Ventas con la cámara abierta la dejaría encendida.
-  onUnmounted(() => escaner.detenerEscaner());
-
-  // Botón atrás de Android (oleada 2, punto 9): atrás cierra el escáner
-  // (y para la cámara) antes de navegar o minimizar.
-  useDialogoLocal('escaner-ventas', escanerAbierto, cerrarEscaner);
-
   // ===== ANULACIONES (confirmación + PIN) =====
 
   return {
@@ -232,20 +148,11 @@ export function useCarritoVentas() {
     ventaRapidaForm,
     buscadorVentaRef,
     coincidenciasSinStock,
-    escanerAbierto,
-    videoEscaner,
-    errorEscaner,
-    mensajeEscaner,
     agregarVentaRapida,
     irAInventarioCrear,
     agregarAlCarrito,
     agregarPrimero,
     quitarDelCarrito,
     limpiarCarritoConfirmado,
-    abrirEscaner,
-    cerrarEscaner,
-    onOpenChangeEscaner,
-    reintentarEscaner,
-    alCodigoEscaneado,
   };
 }

@@ -109,7 +109,7 @@ La barra inferior muestra Inicio, Ventas, Compras e Inventario; el resto vive en
 | `useBackupStore`                      | Exportar/importar, autosave, restaurar                                                             |
 | `useNubeStore`                        | Estado de sync en la nube (`al-dia`, `sincronizando`, `error`, `sin-sesion`, `sin-sincronizar`)    |
 | `useNotificacionesStore`              | Envío push, permisos y timers; las alertas de stock viven en `services/alertasStock.ts` (lote r16) |
-| `useInsightsStore`                    | Recomendaciones y anomalías del dashboard                                                          |
+| `useInsightsStore`                    | Avisos útiles de Inicio: stock bajo, fiados vencidos, caja sin cerrar (ADR-0016)                   |
 | `useUIStore`                          | Modales, confirm/prompt, PIN                                                                       |
 
 ## Flujo de un dato, de punta a punta

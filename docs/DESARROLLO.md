@@ -22,7 +22,6 @@ general de arquitectura está en [ARQUITECTURA.md](ARQUITECTURA.md).
 | UI            | reka-ui (modales accesibles), vue-sonner (toasts), @lucide/vue (iconos), Chart.js + vue-chartjs                                                                                                                                                                                                                                                                                 |
 | Validación    | Zod (`src/schemas/`)                                                                                                                                                                                                                                                                                                                                                            |
 | Búsqueda      | MiniSearch (carga diferida, tolerante a errores de tipeo)                                                                                                                                                                                                                                                                                                                       |
-| PDF           | jsPDF + jspdf-autotable                                                                                                                                                                                                                                                                                                                                                         |
 | PWA           | vite-plugin-pwa (Service Worker)                                                                                                                                                                                                                                                                                                                                                |
 | Nube          | @supabase/supabase-js (Auth con Google y con correo/contraseña, y las funciones RPC de sync)                                                                                                                                                                                                                                                                                    |
 | WiFi          | WebRTC sin STUN/TURN (`iceServers: []`), QR con `qrcode`/`jsqr`, códigos en Base45                                                                                                                                                                                                                                                                                              |
@@ -49,14 +48,14 @@ Tienda-ultima/
 │   ├── db.ts            # Dexie tipado (TiendaProDB, versiones 1–17)
 │   ├── types/           # Interfaces de dominio (Producto, Venta, ...)
 │   ├── constants.ts     # Constantes (categorías de gasto, métodos de pago, ...)
-│   ├── insights.ts      # Motor de recomendaciones y anomalías
+│   ├── insights.ts      # Avisos útiles de Inicio (stock, fiados vencidos, cierre)
 │   ├── router/          # 14 rutas con lazy loading (hash history)
 │   ├── sync/            # Motor de sincronización + transportes
 │   ├── stores/          # Pinia: un store por responsabilidad
 │   ├── composables/     # useCobro, useCuadre, useGestos, useGraficos, ...
 │   ├── components/      # AjustesModal, BottomNav, SheetMas, SyncWifi, ...
 │   ├── views/           # 12 vistas (una por ruta; /clientes/:id reutiliza ClientesView)
-│   ├── services/        # fifo, backup, pin, pdf, libroDiario, autosave, ...
+│   ├── services/        # fifo, backup, pin, csv, libroDiario, autosave, ...
 │   ├── utils/           # fecha, formato, numero, id, toast, ...
 │   └── styles.css
 ├── supabase/migrations/ # 0001_sync_nube.sql (tabla sync_registros + RPC), 0002_sync_turnos.sql, 0003_miembros_tienda.sql, 0004_tiempo_real.sql, 0005_validacion_servidor.sql

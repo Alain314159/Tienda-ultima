@@ -3,9 +3,10 @@
  *
  * Camina el grafo de imports ESTÁTICOS desde el entry `index-*.js` y
  * comprueba que ningún chunk del arranque importe los vendors bajo
- * demanda (chart-vendor, canvg-vendor, supabase-vendor, jspdf). Además
- * comprueba que el precache del SW no incluya los chunks muertos o
- * perezosos (purify, schemas, chart-vendor, canvg-vendor, ZXing).
+ * demanda (chart-vendor, supabase-vendor). Además comprueba que el
+ * precache del SW no incluya los chunks perezosos (chart-vendor) y que
+ * los chunks retirados el 2026-12-22 (ZXing, jsPDF y arrastres) ya no
+ * existan en dist.
  *
  * Uso: `npm run build` y luego `node scripts/verificar-rendimiento-r9.mjs`
  * Sale con código 1 si alguna comprobación falla.
@@ -16,22 +17,14 @@ import { join } from 'node:path';
 const DIST = new URL('../dist/', import.meta.url).pathname;
 const ASSETS = join(DIST, 'assets');
 
-const VENDORS_ARRANQUE = ['chart-vendor', 'canvg-vendor', 'supabase-vendor', 'jspdf'];
+const VENDORS_ARRANQUE = ['chart-vendor', 'supabase-vendor'];
 // REN-P1: schemas-* NO está aquí a propósito: guardar un producto es
 // acción diaria sin fallback si el import() dinámico de Zod falla
 // offline, así que schemas sigue precacheado (ver vite.config.ts).
-// REND-96: ZXing (lector de códigos) TAMPOCO va en el precache: solo se
-// usa al escanear, con import() dinámico, y el escáner avisa si es la
-// primera vez sin internet. Los nombres son los chunks de Rolldown para
-// @zxing/library y @zxing/browser; si cambian, actualizar aquí y en
-// vite.config.ts (globIgnores + runtimeCaching).
-const PRECACHE_PROHIBIDOS = [
-  'purify.es-',
-  'chart-vendor-',
-  'canvg-vendor-',
-  'esm-wNALX1j8.js',
-  'esm-Ca3AVOhw.js',
-];
+const PRECACHE_PROHIBIDOS = ['chart-vendor-'];
+// Retirados el 2026-12-22 (escáner ZXing y PDF jsPDF/autotable con
+// html2canvas/canvg/purify): ningún chunk suyo debe volver a dist.
+const CHUNKS_RETIRADOS = ['zxing', 'jspdf', 'html2canvas', 'canvg', 'purify'];
 
 let fallos = 0;
 function comprobar(ok, mensaje) {
@@ -79,17 +72,12 @@ for (const vendor of VENDORS_ARRANQUE) {
   );
 }
 
-// El chunk de jspdf NO debe importar canvg estático (REN-E2): canvg solo
-// llega por el import() dinámico del plugin SVG de jsPDF, que la app no usa.
-const jspdf = archivos.find((f) => f.startsWith('jspdf.es.min-'));
-if (jspdf) {
-  const deps = importsEstaticos(jspdf);
+for (const retirado of CHUNKS_RETIRADOS) {
+  const presentes = archivos.filter((c) => c.toLowerCase().includes(retirado));
   comprobar(
-    ![...deps].some((d) => d.startsWith('canvg-vendor-')),
-    'jspdf.es.min no importa canvg-vendor estático (deps: ' + [...deps].join(', ') + ')'
+    presentes.length === 0,
+    'sin chunk retirado ' + retirado + (presentes.length ? ' (presentes: ' + presentes.join(', ') + ')' : '')
   );
-} else {
-  comprobar(false, 'no se encontró el chunk jspdf.es.min-*.js');
 }
 
 // Precache del SW.

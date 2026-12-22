@@ -9,7 +9,7 @@
           <icon name="receipt" :size="20"></icon> {{ esAbono ? 'Recibo de abono' : 'Recibo de venta' }}
         </DialogTitle>
         <DialogDescription class="sr-only">
-          Recibo listo para compartir por WhatsApp, copiar como texto o guardar en PDF.
+          Recibo listo para compartir por WhatsApp o copiar como texto.
         </DialogDescription>
 
         <pre class="recibo-texto">{{ textoRecibo }}</pre>
@@ -19,9 +19,6 @@
         </button>
         <button class="btn ghost" @click="copiarRecibo">
           <icon name="file" :size="16" :color="mutColor"></icon> Copiar texto
-        </button>
-        <button class="btn ghost" @click="guardarPdfRecibo">
-          <icon name="download" :size="16" :color="mutColor"></icon> Guardar en PDF
         </button>
         <button class="btn ghost u-50435ff2" @click="cerrarRecibo">Cerrar</button>
       </DialogContent>
@@ -41,7 +38,7 @@ defineOptions({ name: 'ReciboModal' });
 
 const configStore = useConfigStore();
 const ui = useUIStore();
-const { textoRecibo, cerrarRecibo, compartirRecibo, copiarRecibo, guardarPdfRecibo } = useRecibo();
+const { textoRecibo, cerrarRecibo, compartirRecibo, copiarRecibo } = useRecibo();
 
 /** R3 P1: reka-ui cierra con Escape/click fuera -> mismo camino que Cerrar. */
 function onOpenChange(open: boolean) {

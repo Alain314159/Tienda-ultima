@@ -13,7 +13,7 @@ import { ref, type Ref } from 'vue';
 import { CUENTAS_EMPLEADOS_ACTIVO } from '../features';
 import { db, seguimiento } from '../db';
 import { reconciliarCambiosHuerfanos } from '../sync/reconciliador';
-import { cargarInicioStores, asegurarStores } from '../stores/recarga';
+import { cargarInicioStores } from '../stores/recarga';
 import { agregadosArranque } from '../stores/agregadosArranque';
 import { esErrorCuota } from '../services/backupFolder';
 import { Log } from '../services/logger';
@@ -352,15 +352,11 @@ export function useArranqueApp(deps: ArranqueAppDeps) {
         Log.warn('App: reconciliador de cambios falló', e);
       }
 
-      // Oleada 4: las recomendaciones (insights) leen el historial
-      // fila a fila; se asegura en idle tras el primer pintado, sin
-      // bloquear el arranque (los totales ya salen de los agregados).
-      const idle = window.requestIdleCallback || ((cb: () => void) => setTimeout(cb, 200));
-      idle(() => {
-        void asegurarStores('ventas', 'compras', 'gastos', 'ajustes', 'movCaja', 'cierres').catch((e) =>
-          Log.warn('App: no se pudo asegurar el historial para recomendaciones', e)
-        );
-      });
+      // Sin materializar el historial para los avisos de Inicio
+      // (2026-12-22): stock, fiados vencidos y último cierre salen de
+      // datos ya cargados o del agregado de arranque. Antes aquí se
+      // aseguraban ventas/compras/gastos/ajustes/movCaja/cierres
+      // enteros en idle en cada arranque solo para las recomendaciones.
 
       // DETECCION DE PERDIDA DE DATOS (H-E1): solo con la carga completa
       // (ver detectarPerdidaDatos).

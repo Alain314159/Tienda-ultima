@@ -3,7 +3,7 @@
  * Cubre: contenido del recibo a partir de una venta, formato del texto
  * a compartir (WhatsApp), detalle del pago (recibido / vuelto / falta),
  * ajuste por defecto APAGADO y que con el ajuste apagado no se ofrece
- * ningún recibo. El PDF se prueba en pdf.test.js (mocks de jsPDF).
+ * ningún recibo. Sin PDF desde 2026-12-22: compartir o copiar texto.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import 'fake-indexeddb/auto';

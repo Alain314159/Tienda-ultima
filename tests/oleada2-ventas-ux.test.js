@@ -1,7 +1,7 @@
 /**
  * Oleada 2 (Ventas/UX/a11y y decisiones cerradas), 2026-12-15:
  * 9. Botón atrás de Android cubre diálogos locales (formulario de
- *    producto, hoja Editar/Archivar, modal de abono, escáner) sin
+ *    producto, hoja Editar/Archivar, modal de abono) sin
  *    perder lo tecleado; ficha de cliente vuelve a la lista.
  * 10. Caja lo diario primero (merma/gastos/arqueo sobre socios) y
  *    formulario de socio colapsado si ya hay socios; Resúmenes:
@@ -211,10 +211,12 @@ describe('punto 9: diálogos locales reales', () => {
     expect(fuente).toContain('router = useRouter()');
   });
 
-  it('el escáner de Ventas se registra como diálogo local', () => {
-    // Oleada 4: el carrito/escáner vive en useCarritoVentas.
+  it('sin escáner de código de barras en Ventas (retirado 2026-12-22)', () => {
     const fuente = readFileSync(join(RAIZ, 'src/views/ventas/useCarritoVentas.ts'), 'utf8');
-    expect(fuente).toContain("useDialogoLocal('escaner-ventas', escanerAbierto, cerrarEscaner)");
+    const vista = readFileSync(join(RAIZ, 'src/views/VentasView.vue'), 'utf8');
+    expect(fuente).not.toContain('useEscanerCodigo');
+    expect(vista).not.toContain('escaner-codigo');
+    expect(vista).not.toContain('Escanear código');
   });
 });
 

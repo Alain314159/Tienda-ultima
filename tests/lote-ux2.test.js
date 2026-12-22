@@ -479,13 +479,12 @@ describe('P21: sentence case, tildes y abreviaturas', () => {
     w.unmount();
   });
 
-  it('Dashboard: «Margen (período)» y abreviatura «7d» (no «Sem»)', async () => {
+  it('Dashboard: «Margen (período)»; el «7d» de gráficos vive en Resúmenes', async () => {
     const w = await montar(DashboardView);
     expect(w.text()).toContain('Margen (período)');
-    const btn7d = w.findAll('button').filter((b) => b.text().trim() === '7d');
-    expect(btn7d.length).toBe(1);
-    const btnSem = w.findAll('button').filter((b) => b.text().trim() === 'Sem');
-    expect(btnSem.length).toBe(0);
+    // Sin gráficos en Inicio (2026-12-22): ni 7d ni Sem aquí.
+    expect(w.findAll('button').filter((b) => b.text().trim() === '7d').length).toBe(0);
+    expect(w.findAll('button').filter((b) => b.text().trim() === 'Sem').length).toBe(0);
     w.unmount();
   });
 

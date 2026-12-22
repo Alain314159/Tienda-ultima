@@ -3,10 +3,10 @@
  * local (`npm run build` + `npx vite preview --port 4173 --strictPort` +
  * `BASE_URL=http://localhost:4173/Tienda-ultima/ npx playwright test tests/e2e-r9.spec.ts`).
  *
- * REN-E1/REN-E2: los gráficos del Dashboard cargan (chart-vendor llega
- * perezoso al montar el Dashboard, no en el arranque) y la exportación
- * PDF del cuadre funciona sin que canvg se descargue nunca; jspdf solo
- * se pide al exportar, nunca antes.
+ * REN-E1: Inicio no carga gráficos (2026-12-22: viven en Resúmenes
+ * bajo demanda; chart-vendor solo llega al tocar «Ver gráficos»).
+ * Sin PDF ni escáner (retirados 2026-12-22): ningún chunk jspdf/zxing
+ * se pide en toda la sesión.
  * REN-P2: sin sesión guardada no hay petición a supabase.co ni descarga
  * de supabase-vendor en los primeros segundos (la primera vuelta de
  * fondo espera ~30 s y no restaura sesión al arrancar).
@@ -143,23 +143,28 @@ async function irMas(page: Page, nombre: string) {
   await esperar(1200);
 }
 
-test('REN-E1/REN-P2: gráficos cargan perezosos; sin sesión no hay supabase ni jspdf al arrancar', async ({ page }) => {
+test('REN-E1/REN-P2: sin gráficos en Inicio; chart-vendor solo al pedirlos en Resúmenes', async ({ page }) => {
   const errores = vigilarErrores(page);
   const peticiones = vigilarPeticiones(page);
   await page.goto(BASE_URL, { waitUntil: 'domcontentloaded' });
   await expect(page.locator('header.header')).toBeVisible({ timeout: 20000 });
-  // El Dashboard monta los gráficos con defineAsyncComponent y solo al
-  // entrar en vista (REND-96): en móvil la tarjeta está bajo el pliegue,
-  // así que hay que desplazar hasta ella para que chart-vendor llegue
-  // (perezoso, no en el entry).
-  await page.locator('.chart-wrap').first().scrollIntoViewIfNeeded();
-  await expect(page.locator('.chart-wrap canvas').first()).toBeVisible({ timeout: 30000 });
-  const urls = peticiones.map((p) => p.url);
-  expect(urls.some((u) => u.includes('chart-vendor'))).toBe(true);
-  expect(urls.some((u) => u.includes('canvg-vendor'))).toBe(false);
+  await esperar(2000);
+  // Inicio diario sin gráficos: ni tarjetas ni vendor descargado.
+  await expect(page.locator('.chart-wrap')).toHaveCount(0);
+  let urls = peticiones.map((p) => p.url);
+  expect(urls.some((u) => u.includes('chart-vendor'))).toBe(false);
   expect(urls.some((u) => u.includes('supabase-vendor'))).toBe(false);
   expect(urls.some((u) => u.includes('supabase.co'))).toBe(false);
+  // En Resúmenes, bajo demanda: al tocar «Ver gráficos» llega el vendor.
+  await irMas(page, 'Resúmenes');
+  urls = peticiones.map((p) => p.url);
+  expect(urls.some((u) => u.includes('chart-vendor'))).toBe(false);
+  await page.getByRole('button', { name: 'Ver gráficos' }).click();
+  await expect(page.locator('.chart-wrap canvas').first()).toBeVisible({ timeout: 30000 });
+  urls = peticiones.map((p) => p.url);
+  expect(urls.some((u) => u.includes('chart-vendor'))).toBe(true);
   expect(urls.some((u) => u.includes('jspdf'))).toBe(false);
+  expect(urls.some((u) => u.includes('zxing'))).toBe(false);
   expect(errores).toEqual([]);
 });
 
@@ -216,26 +221,20 @@ test('REN-P6: Socios pagina 20/pág + «Mostrar más (1 restantes)»', async ({ 
   expect(errores).toEqual([]);
 });
 
-test('REN-E2: exportar el PDF del cuadre funciona y canvg no se descarga', async ({ page }) => {
+test('sin PDF ni escáner: Resúmenes sin «Exportar PDF» y Ventas sin «Escanear código»', async ({ page }) => {
   const errores = vigilarErrores(page);
   const peticiones = vigilarPeticiones(page);
   await sembrarYRecargar(page);
   await irMas(page, 'Resúmenes');
-  // Sin botón «Actualizar cuadre» (FIX-C): el cuadre se regenera solo.
-  // El botón PDF vive dentro del cuadre por producto expandible.
   await page.getByRole('button', { name: 'Ver cuadre por producto' }).click();
   await esperar(500);
-  const botonPdf = page.getByRole('button', { name: 'Exportar PDF' });
-  await expect(botonPdf).toBeVisible({ timeout: 15000 });
-  const descarga = page.waitForEvent('download', { timeout: 30000 });
-  await botonPdf.click();
-  const archivo = await descarga;
-  expect(archivo.suggestedFilename()).toMatch(/\.pdf$/i);
-  const ruta = await archivo.path();
-  expect(ruta).toBeTruthy();
-  // jspdf llegó solo al exportar; canvg no se pidió en toda la sesión.
+  await expect(page.getByRole('button', { name: 'Exportar PDF' })).toHaveCount(0);
+  await page.locator('nav.nav button', { hasText: 'Ventas' }).click();
+  await esperar(1000);
+  await expect(page.getByRole('button', { name: 'Escanear código' })).toHaveCount(0);
   const urls = peticiones.map((p) => p.url);
-  expect(urls.some((u) => u.includes('jspdf'))).toBe(true);
-  expect(urls.some((u) => u.includes('canvg-vendor'))).toBe(false);
+  expect(urls.some((u) => u.includes('jspdf'))).toBe(false);
+  expect(urls.some((u) => u.includes('zxing'))).toBe(false);
+  expect(urls.some((u) => u.includes('canvg'))).toBe(false);
   expect(errores).toEqual([]);
 });

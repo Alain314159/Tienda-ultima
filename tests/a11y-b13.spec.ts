@@ -80,6 +80,9 @@ test('live region assertiva anuncia un error real (gasto sin categoría)', async
 });
 
 test('objetivos táctiles ~44 px (chart-toggle y font-scale-btn)', async ({ page }) => {
+  // Gráficos en Resúmenes bajo demanda (2026-12-22).
+  await page.goto('./#/resumenes', { waitUntil: 'domcontentloaded' });
+  await page.getByRole('button', { name: 'Ver gráficos' }).click();
   const toggle = page.locator('.chart-toggle button').first();
   await expect(toggle).toBeVisible();
   const cajaToggle = await toggle.boundingBox();
@@ -122,12 +125,8 @@ test('axe: Dashboard sin violaciones', async ({ page }) => {
   // landmarks (falso positivo "region" preexistente).
   await page.locator('.splash-screen').waitFor({ state: 'detached', timeout: 30_000 });
   const results = await new AxeBuilder({ page }).analyze();
-  // Excluida "role-img-alt": preexistente en base (verificado en
-  // 5f6872c). Chart.js pone role="img" al <canvas id="chartVentas"> sin
-  // nombre accesible; los archivos src/components/charts/Chart*.vue no
-  // son de este lote (A-M1..A-M10 no cubren el gráfico) y no se tocan.
-  // Queda documentado para el coordinador (posible B11/B12 o
-  // seguimiento): el canvas necesita aria-label o texto alternativo.
+  // Excluida "role-img-alt" por historial del lote; Inicio ya no tiene
+  // gráficos (2026-12-22) y los canvas de Resúmenes llevan aria-label.
   const resto = results.violations.filter((v) => v.id !== 'role-img-alt');
   expect(resto).toEqual([]);
 });

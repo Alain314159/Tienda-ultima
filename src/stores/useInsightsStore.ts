@@ -8,15 +8,10 @@ import { computed, ref } from 'vue';
 import { watchDebounced } from '@vueuse/core';
 import { generarRecomendaciones } from '../insights';
 import type { Recomendacion } from '../types';
-import { fmt, fmtCant } from '../utils/formato';
+import { fmt } from '../utils/formato';
 import { useConfigStore } from './useConfigStore';
 import { useProductosStore } from './useProductosStore';
-import { useLotesStore } from './useLotesStore';
-import { useVentasStore } from './useVentasStore';
-import { useComprasStore } from './useComprasStore';
-import { useAjustesStore } from './useAjustesStore';
-import { useGastosStore } from './useGastosStore';
-import { useCajaStore } from './useCajaStore';
+import { useFiadosStore } from './useFiadosStore';
 import { useCierresStore } from './useCierresStore';
 
 /**
@@ -50,32 +45,27 @@ export const INSIGHTS_MAX_WAIT_MS = 1000;
 export const useInsightsStore = defineStore('insights', () => {
   const configStore = useConfigStore();
   const productosStore = useProductosStore();
-  const lotesStore = useLotesStore();
-  const ventasStore = useVentasStore();
-  const comprasStore = useComprasStore();
-  const ajustesStore = useAjustesStore();
-  const gastosStore = useGastosStore();
-  const cajaStore = useCajaStore();
+  const fiadosStore = useFiadosStore();
   const cierresStore = useCierresStore();
 
   // El cálculo puro, sin cambios: mismo motor, mismo filtro de
   // descartadas y mismo corte a 8 que tenía el computed.
   function calcularRecomendaciones(): Recomendacion[] {
     try {
+      // Solo los tres avisos útiles (2026-12-22): productos/stock ya
+      // cargados, fiados vencidos agregados y último cierre (agregado
+      // de arranque si los cierres aún no cargaron). Nada de historial.
+      const ultimo = cierresStore.ultimoCierre;
       const list = generarRecomendaciones({
-        ventas: ventasStore.ventas,
-        compras: comprasStore.compras,
-        gastos: gastosStore.gastos,
-        ajustes: ajustesStore.ajustes,
         productos: productosStore.productos,
-        lotes: lotesStore.lotes,
-        cierres: cierresStore.cierres,
-        movCaja: cajaStore.movCaja,
-        saldoCaja: cajaStore.saldoCaja,
+        stockDe: (pid) => productosStore.stock(pid),
+        fiadosVencidos: {
+          cantidad: fiadosStore.fiadosVencidos.length,
+          total: fiadosStore.totalVencido,
+        },
+        ultimoCierreFecha: ultimo ? ultimo.fechaCierre || ultimo.fecha || null : null,
         cfg: configStore.cfg,
         formatMoney: fmt,
-        formatNum: fmtCant,
-        stockDe: (pid) => productosStore.stock(pid),
       });
       const descartadas = configStore.cfg.anomaliasDescartadas || [];
       return list.filter((r) => !descartadas.includes(r.clave)).slice(0, 8);
@@ -97,15 +87,14 @@ export const useInsightsStore = defineStore('insights', () => {
   // corre una sola vez por ventana, en el callback.
   watchDebounced(
     () => [
-      ventasStore.ventas,
-      comprasStore.compras,
-      gastosStore.gastos,
-      ajustesStore.ajustes,
       productosStore.productos,
-      lotesStore.lotes,
+      // El stock vive en lotes: sin esto, una compra que repone un
+      // agotado no apagaría el aviso hasta tocar otra cosa.
+      productosStore.productosBajoStock,
+      productosStore.productosAgotados,
+      fiadosStore.fiados,
       cierresStore.cierres,
-      cajaStore.movCaja,
-      cajaStore.saldoCaja,
+      cierresStore.ultimoCierre,
       configStore.cfg,
     ],
     () => {

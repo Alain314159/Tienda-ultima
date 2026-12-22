@@ -96,26 +96,12 @@ function ventaSinItems(id = 'v-mala', total = 500, ganancia = 100) {
 
 function estadoInsightsBase(over = {}) {
   return {
-    ventas: [],
-    compras: [],
-    gastos: [],
-    ajustes: [],
     productos: [],
-    lotes: [],
-    cierres: [],
-    movCaja: [],
-    saldoCaja: 0,
-    cfg: {
-      periodoInicio: '2026-09-01T00:00:00.000Z',
-      umbralDiasCierre: 999,
-      umbralFaltantesMes: 3,
-      umbralSobrantesMes: 3,
-      umbralDescuentoPct: 20,
-      umbralSinMovimientoDias: 60,
-    },
-    formatMoney: (x) => '$' + x,
-    formatNum: (x) => String(x),
     stockDe: () => 0,
+    fiadosVencidos: { cantidad: 0, total: 0 },
+    ultimoCierreFecha: '2026-10-01T12:00:00.000Z',
+    cfg: { periodoInicio: '2026-09-01T00:00:00.000Z', umbralDiasCierre: 999 },
+    formatMoney: (x) => '$' + x,
     ...over,
   };
 }
@@ -281,10 +267,12 @@ describe('H-E4: insights con venta sin items', () => {
       ganancia: 30,
       anulada: false,
     };
-    const recs = generarRecomendaciones(estadoInsightsBase({ ventas: [venta] }));
+    // El motor recortado (2026-12-22) ni siquiera recibe ventas: una
+    // venta mala no puede tumbar los avisos de Inicio.
+    const recs = generarRecomendaciones(estadoInsightsBase());
     expect(Array.isArray(recs)).toBe(true);
-    // Sin items no hay ventas bajo costo ni descuentos que señalar.
-    expect(recs.map((r) => r.clave).join(' ')).not.toMatch(/bajo-costo|descuentos/);
+    expect(recs).toEqual([]);
+    void venta;
   });
 });
 

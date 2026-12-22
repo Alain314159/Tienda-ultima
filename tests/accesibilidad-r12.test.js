@@ -289,8 +289,8 @@ describe('A-P2: gráficos y toggles en el código fuente', () => {
     expect(leer('src/components/charts/ChartProductos.vue')).toContain('resumenTopProductos');
   });
 
-  it('los 7 toggles del Dashboard llevan aria-pressed y los grupos role=group', () => {
-    const dash = leer('src/views/DashboardView.vue');
+  it('los 7 toggles de gráficos (Resúmenes) llevan aria-pressed y los grupos role=group', () => {
+    const dash = leer('src/views/resumenes/GraficosResumenes.vue');
     expect(dash.match(/:aria-pressed="/g)?.length).toBe(7);
     expect(dash.match(/role="group"/g)?.length).toBe(3);
     expect(dash).toContain('aria-label="Período del gráfico de ventas"');
@@ -299,7 +299,7 @@ describe('A-P2: gráficos y toggles en el código fuente', () => {
   });
 
   it('cada gráfico tiene su tabla de datos en <details>', () => {
-    const dash = leer('src/views/DashboardView.vue');
+    const dash = leer('src/views/resumenes/GraficosResumenes.vue');
     expect(dash.match(/<details class="chart-datos">/g)?.length).toBe(2);
     expect(dash).toContain('<summary>Ver datos en tabla</summary>');
     expect(dash).toContain('Ventas y ganancia por período');
@@ -435,13 +435,13 @@ describe('A-P5 (hallazgo de la verificación): los switches de Ajustes tienen no
       await w.find('.ajustes-volver').trigger('click');
       await flushPromises();
     }
-    // Los 5 que iban sin nombre + el que ya lo tenía (código de barras).
+    // Los que iban sin nombre (el escáner se retiró el 2026-12-22).
     expect(esperados).toContain('Búsqueda global');
     expect(esperados).toContain('PIN operaciones sensibles');
     expect(esperados).toContain('Calculadora de billetes al cobrar');
     expect(esperados).toContain('Recibo digital por venta');
     expect(esperados).toContain('Activar notificaciones');
-    expect(esperados).toContain('Escanear código de barras al vender');
+    expect(esperados).not.toContain('Escanear código de barras al vender');
     w.unmount();
   });
 });

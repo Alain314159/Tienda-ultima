@@ -98,10 +98,11 @@ export const useProductosStore = defineStore('productos', () => {
   });
 
   /**
-   * Busca un producto activo por su código de barras exacto (sin
-   * espacios, sin distinguir mayúsculas). Lo usa el escáner de Ventas:
-   * un código que no está en el catálogo devuelve undefined y la venta
-   * sigue normal (la vista avisa). Los archivados no se venden.
+   * Busca un producto activo por su código exacto (sin espacios, sin
+   * distinguir mayúsculas). El campo `codigo` se queda como dato del
+   * producto (buscable también desde el buscador de Ventas) aunque el
+   * escáner de cámara se retiró el 2026-12-22. Los archivados no se
+   * venden.
    */
   function buscarPorCodigo(codigo: string): Producto | undefined {
     const c = (codigo || '').trim().toLowerCase();

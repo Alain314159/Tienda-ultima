@@ -2,9 +2,9 @@
 
 > **Lector:** quien mantiene la app o su asistente de IA ·
 > **Tipo:** referencia · **Versión de la app:** la vigente en `package.json` ·
-> **Última revisión:** 2026-12-08 (revisión final: escáner con
-> `@zxing/browser` — no con plugin de Capacitor —, `@capacitor/haptics`
-> en el inventario y OTA cliente integrada) · **Estado:** vigente
+> **Última revisión:** 2026-12-22 (sin escáner de código de barras ni
+> PDF, ADR-0016; el QR de emparejamiento sigue con `jsqr`/`qrcode`)
+> · **Estado:** vigente
 
 La app es una PWA (Vue 3 + Vite) que en Android corre dentro de
 Capacitor 8. La web se prueba en el navegador; los usuarios la usan
@@ -22,15 +22,14 @@ Todos en la línea 8.x (Capacitor 8.6.2). Capacitor 9 sigue aparcado
 módulos que los usan; `@capacitor/browser` y `@capacitor/share` se
 cargan con `import()` dinámico solo cuando se usan (`src/sync/nube.ts`
 y `src/composables/useCompartir.ts`), para no pesar en el arranque.
-El escáner de código de barras NO es un plugin de Capacitor: es la
-librería web `@zxing/browser` (+ `@zxing/library`), cargada también
-con `import()` dinámico en `src/composables/useEscanerCodigo.ts`.
+Sin escáner de código de barras (ADR-0016): la cámara solo se usa
+para leer el QR de emparejamiento WiFi (`jsqr`, librería web).
 
 | Plugin                           | Versión | Para qué                                                 | Dónde se usa                                                                                                                             |
 | -------------------------------- | ------- | -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | `@capacitor/app`                 | ^8.1.2  | Botón atrás, suspensión, enlace profundo de OAuth        | `src/main.ts` (backButton), `src/sync/nube.ts` (`appUrlOpen` → `tiendapro://auth`), `src/services/autosave.ts`, `src/services/logger.ts` |
 | `@capacitor/browser`             | ^8.0.5  | Abrir el navegador del sistema para el acceso con Google | `src/sync/nube.ts`                                                                                                                       |
-| `@capacitor/filesystem`          | ^8.1.5  | Archivos: logs, PDF, respaldo, entrega de archivos       | `src/services/logger.ts`, `src/services/pdf.ts`, `src/services/backupFolder.ts`, `src/stores/backup/entregarArchivo.ts`                  |
+| `@capacitor/filesystem`          | ^8.1.5  | Archivos: logs, respaldo, entrega de archivos            | `src/services/logger.ts`, `src/services/backupFolder.ts`, `src/stores/backup/entregarArchivo.ts`                                         |
 | `@capacitor/haptics`             | 8.0.2   | Vibración (`Haptics.vibrate`)                            | `src/utils/haptics.ts` (la vibración de `utils/formato.ts` delega aquí en nativo; en web, `navigator.vibrate`)                           |
 | `@capacitor/local-notifications` | ^8.3.1  | Notificaciones locales (avisos de la tienda)             | `src/stores/useNotificacionesStore.ts`                                                                                                   |
 | `@capacitor/network`             | ^8.0.1  | Estado real de la red (WiFi/datos/sin conexión)          | `src/services/conectividad.ts` (C1), `src/sync/conectividad.ts` (latido)                                                                 |
@@ -42,9 +41,8 @@ con `import()` dinámico en `src/composables/useEscanerCodigo.ts`.
 Plugins que NO se usan (no instalar): `@capgo/capacitor-updater`
 (eliminado 2026-12-03, decisión contra Capgo),
 `@capawesome-team/capacitor-barcode-scanner` (de pago) y
-`@capacitor/barcode-scanner` (no existe como plugin oficial usado
-aquí): el escaneo de código de barras usa `@zxing/browser` +
-`@zxing/library` (librerías web, no plugins nativos).
+`@capacitor/barcode-scanner`: no hay escáner de código de barras
+(ADR-0016).
 
 ## Configuración
 

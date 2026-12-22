@@ -80,6 +80,10 @@ export function sanearCfgImportada(cfg: unknown): { cfg: Partial<Config>; avisos
   const fechaValida = (v: unknown): v is string => typeof v === 'string' && !isNaN(new Date(v).getTime());
   for (const [clave, valor] of Object.entries(entrada)) {
     if (clave === 'pin' || clave === 'pinActivo') continue;
+    // Campo retirado (escáner de código de barras, fuera el 2026-12-22):
+    // un respaldo viejo puede traerlo; se ignora en silencio, sin aviso
+    // ni rotura. La lista única de campos cfg la arregla otra zona.
+    if (clave === 'escanerCodigoActivo') continue;
     if (clave in CFG_TEXTO) {
       if (typeof valor === 'string' && valor.length <= CFG_TEXTO[clave]) {
         (limpia as Record<string, unknown>)[clave] = valor;

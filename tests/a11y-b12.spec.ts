@@ -174,6 +174,9 @@ test('A-P1: GlobalSearch con listbox/option, navegable con Tab + Enter', async (
 test('A-P2: toggles con aria-pressed y tablas de datos en <details>', async ({ page }) => {
   await sembrar(page);
   await page.locator('.splash-screen').waitFor({ state: 'detached', timeout: 30_000 });
+  // Gráficos en Resúmenes bajo demanda (2026-12-22), no en Inicio.
+  await page.goto('./#/resumenes', { waitUntil: 'domcontentloaded' });
+  await page.getByRole('button', { name: 'Ver gráficos' }).click();
   await page.locator('#chartVentas').waitFor({ state: 'attached', timeout: 15_000 });
   const grupoVentas = page.getByRole('group', { name: 'Período del gráfico de ventas' });
   const dias = grupoVentas.getByRole('button', { name: 'Días' });
@@ -206,12 +209,12 @@ test('A-P2: toggles con aria-pressed y tablas de datos en <details>', async ({ p
 test('A-P2: canvas de los gráficos con aria-label (sin role-img-alt)', async ({ page }) => {
   await sembrar(page);
   await page.locator('.splash-screen').waitFor({ state: 'detached', timeout: 30_000 });
+  await page.goto('./#/resumenes', { waitUntil: 'domcontentloaded' });
+  await page.getByRole('button', { name: 'Ver gráficos' }).click();
   const ventas = page.locator('#chartVentas');
   await expect(ventas).toBeVisible({ timeout: 15_000 });
   const resumenVentas = await ventas.getAttribute('aria-label');
   expect(resumenVentas).toMatch(/^Gráfico de ventas \(últimos 6 meses\): total \$200\.00, ganancia \$100\.00/);
-  // REND-96: el gráfico de productos solo se monta al acercarse al
-  // viewport (IntersectionObserver): hay que bajar hasta su tarjeta.
   await page.getByRole('heading', { name: /Top productos/ }).scrollIntoViewIfNeeded();
   const productos = page.locator('#chartProductos');
   await expect(productos).toBeVisible({ timeout: 15_000 });
@@ -219,9 +222,11 @@ test('A-P2: canvas de los gráficos con aria-label (sin role-img-alt)', async ({
   expect(resumenTop).toContain('Top productos por cantidad vendida: 1. Refresco E2E (2 u).');
 });
 
-test('A-P2: axe en el Dashboard sin violaciones (incluido role-img-alt)', async ({ page }) => {
+test('A-P2: axe en Resúmenes con gráficos sin violaciones (incluido role-img-alt)', async ({ page }) => {
   await sembrar(page);
   await page.locator('.splash-screen').waitFor({ state: 'detached', timeout: 30_000 });
+  await page.goto('./#/resumenes', { waitUntil: 'domcontentloaded' });
+  await page.getByRole('button', { name: 'Ver gráficos' }).click();
   await page.locator('#chartVentas').waitFor({ state: 'attached', timeout: 15_000 });
   await page.getByRole('heading', { name: /Top productos/ }).scrollIntoViewIfNeeded();
   await page.locator('#chartProductos').waitFor({ state: 'attached', timeout: 15_000 });

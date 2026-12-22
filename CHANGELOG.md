@@ -12,6 +12,10 @@ La versión más reciente va primero. Fechas en ISO 8601 (`AAAA-MM-DD`).
 
 ## [Unreleased]
 
+### Removed
+
+- **Escáner, PDF y gráficos de Inicio (2026-12-22, ADR-0016):** Alain no usa el escáner de código de barras: fuera ZXing, ajuste, botón y diálogo (el campo `codigo` del producto se queda como dato y un cfg viejo con `escanerCodigoActivo` se tolera al importar). Por delegación de Alain, Muse decidió: fuera la exportación PDF entera (cuadre y recibo; jsPDF/autotable y arrastres fuera, el CSV se queda y el recibo se comparte o se copia) y gráficos fuera de Inicio a **Resúmenes → Ver gráficos** bajo demanda (Chart.js no carga en el arranque). Inicio solo avisa stock bajo, fiados vencidos y caja sin cerrar, sin materializar el historial en cada arranque. Precache medido: 1.733,67 → 1.592,59 KiB; presupuesto CI 1775 → 1634 KiB.
+
 ### Added
 
 - **Compras sin fricción (2026-12-22):** si la búsqueda de Compras no encuentra el producto, el vacío ofrece **Crear «nombre buscado»**: abre el formulario de producto existente con el nombre precargado (nace sin stock ni coste, regla intacta) y al guardarlo el flujo continúa solo a la compra de ese producto, sin diálogo intermedio. Además, el formulario de compra muestra el **precio de venta** actual y permite modificarlo ahí mismo (**Modificar precio de venta** → **Guardar precio**) por la misma vía que Inventario (`guardarProducto`: validación y sync), sin perder la cantidad ni el costo tecleados. Tests: `tests/compras-crear-y-precio.test.js` y E2E `tests/compras-crear-y-precio.spec.ts`.

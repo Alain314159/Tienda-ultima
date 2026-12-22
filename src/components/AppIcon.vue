@@ -68,7 +68,6 @@ import {
   Phone,
   MessageCircle,
   Receipt,
-  Barcode,
   Star,
   type LucideIcon,
 } from '@lucide/vue';
@@ -129,7 +128,6 @@ const ICONOS: Record<string, LucideIcon> = {
   phone: Phone,
   'message-circle': MessageCircle,
   receipt: Receipt,
-  barcode: Barcode,
   star: Star,
 };
 
