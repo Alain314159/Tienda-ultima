@@ -57,10 +57,8 @@
           {{ fmt(cierresStore.gananciaNetaPeriodo) }}
         </div>
         <div class="stat-sub">
-          Disponible: {{ fmt(capitalStore.gananciaDisponible) }}
-          <template v-if="capitalStore.retirosGananciaTotal > 0">
-            · Retirada: {{ fmt(capitalStore.retirosGananciaTotal) }}
-          </template>
+          Puedes sacar: {{ fmt(capitalStore.disponibleDueno) }}
+          <template v-if="capitalStore.retirosTotal > 0"> · Sacado: {{ fmt(capitalStore.retirosTotal) }} </template>
         </div>
       </div>
       <div class="stat">

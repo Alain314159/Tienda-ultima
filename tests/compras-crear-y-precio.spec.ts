@@ -59,10 +59,10 @@ async function aportar(page: Page, monto = '1000') {
   await esperar(700);
   await page.click('.sheet button:has-text("Caja")');
   await esperar(1200);
-  await page.locator('section:visible button:has-text("Aportar")').first().click();
+  await page.locator('section:visible button:has-text("Meter dinero")').first().click();
   await esperar(600);
-  await page.fill('#aporte-monto', monto);
-  await page.locator('.modal-box button:has-text("Registrar aporte")').filter({ visible: true }).first().click();
+  await page.fill('#meter-monto', monto);
+  await page.locator('.modal-box button:has-text("Meter dinero")').filter({ visible: true }).first().click();
   await esperar(1200);
 }
 

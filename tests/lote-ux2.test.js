@@ -371,11 +371,12 @@ describe('P20: estados vacíos con explicación + acción', () => {
     w.unmount();
   });
 
-  it('Caja: socios, cierres y movimientos vacíos explican', async () => {
+  it('Caja: cierres y movimientos vacíos explican, sin bloque de socios', async () => {
     await useCapitalStore().cargarCapital();
     await useGastosStore().cargarGastos();
     const w = await montar(CajaView);
-    expect(w.text()).toContain('Sin socios registrados. Agrega el primero con el formulario de socio.');
+    expect(w.text()).not.toContain('Sin socios registrados');
+    expect(w.text()).toContain('Movimiento del dueño');
     expect(w.text()).toContain('Aún no hay cierres de período.');
     expect(w.text()).toContain('Aún no hay movimientos en caja.');
     w.unmount();
@@ -443,23 +444,19 @@ describe('P21: sentence case, tildes y abreviaturas', () => {
     await useCapitalStore().cargarCapital();
     const w = await montar(CajaView);
     const txt = w.text();
-    expect(txt).toContain('Agregar socio');
-    expect(txt).not.toContain('Agregar Socio');
+    expect(txt).toContain('Movimiento del dueño');
+    expect(txt).not.toContain('Agregar socio');
     expect(txt).toContain('Arqueo de caja');
     expect(txt).not.toContain('Arqueo de Caja');
     expect(txt).toContain('Cerrar período');
     expect(txt).not.toContain('Cerrar Período');
     expect(txt).toContain('Historial de cierres');
     expect(txt).not.toContain('Historial de Cierres');
-    // Tildes: placeholder de participación.
-    expect(w.find('input[placeholder="% participación"]').exists()).toBe(true);
-    // Modal de aporte: sentence case.
+    // Modal de meter dinero: sentence case.
     useUIStore().aporteAbierto = true;
     await flushPromises();
-    expect(w.text()).toContain('Aportar capital');
-    expect(w.text()).toContain('Registrar aporte');
-    expect(w.text()).not.toContain('Aportar Capital');
-    expect(w.text()).not.toContain('Registrar Aporte');
+    expect(w.text()).toContain('Meter dinero');
+    expect(w.text()).not.toContain('Meter Dinero');
     w.unmount();
   });
 

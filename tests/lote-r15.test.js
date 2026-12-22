@@ -37,7 +37,6 @@ import { useLotesStore } from '../src/stores/useLotesStore';
 import { useComprasStore } from '../src/stores/useComprasStore';
 import { useVentasStore } from '../src/stores/useVentasStore';
 import { useCapitalStore } from '../src/stores/useCapitalStore';
-import { useSociosStore } from '../src/stores/useSociosStore';
 import { useTurnosStore } from '../src/stores/useTurnosStore';
 import { useGastosStore } from '../src/stores/useGastosStore';
 import { useCajaStore } from '../src/stores/useCajaStore';
@@ -220,30 +219,18 @@ describe('C-P4: el camino real (DOM) valida con los schemas', () => {
     w.unmount();
   });
 
-  it('CajaView (socio): porcentaje 101 se rechaza y el socio válido se guarda', async () => {
-    const errSpy = vi.spyOn(toast, 'error').mockImplementation(() => {});
-    await useSociosStore().cargarSocios();
+  it('sin socios en Caja: no hay formulario de socio y socioSchema sigue validando el modelo', async () => {
+    // ADR-0016: la superficie ya no crea socios; el schema queda para
+    // validar filas del modelo (compatibilidad con la versión anterior).
     const w = await montarCaja();
-    await w.find('#socio-nombre').setValue('Ana');
-    await w.find('#socio-porcentaje').setValue('101');
-    await w.find('#socio-aporte').setValue('1000');
-    await w
-      .findAll('button.btn.pri')
-      .filter((b) => b.text().includes('Agregar socio'))[0]
-      .trigger('click');
-    await flushPromises();
-    expect(errSpy).toHaveBeenLastCalledWith('Porcentaje entre 0 y 100', expect.anything());
-    expect(await db.socios.count()).toBe(0);
-
-    await w.find('#socio-porcentaje').setValue('50');
-    await w
-      .findAll('button.btn.pri')
-      .filter((b) => b.text().includes('Agregar socio'))[0]
-      .trigger('click');
-    await flushPromises();
-    expect(await db.socios.count()).toBe(1);
-    expect((await db.socios.toArray())[0].nombre).toBe('Ana');
+    expect(w.find('#socio-nombre').exists()).toBe(false);
+    expect(w.text()).not.toContain('Agregar socio');
+    expect(w.text()).toContain('Movimiento del dueño');
     w.unmount();
+
+    const { socioSchema, validar } = await import('../src/schemas/index');
+    expect(validar(socioSchema, { nombre: 'Ana', porcentaje: '101', aporte: '1000' }).ok).toBe(false);
+    expect(validar(socioSchema, { nombre: 'Ana', porcentaje: '50', aporte: '1000' }).ok).toBe(true);
   });
 
   it('registrarRetiro/registrarAporte validan con retiroSchema por parámetros', async () => {
@@ -442,7 +429,7 @@ describe('C-P7: el código muerto ya no existe', () => {
   it('SkeletonLoader está cableado en CajaView (ya no solo en tests)', () => {
     const src = leerSrc('src/views/CajaView.vue');
     expect(src).toContain("import SkeletonLoader from '../components/SkeletonLoader.vue'");
-    expect(src).toContain('<SkeletonLoader v-if="cargandoDistribuciones"');
+    expect(src).toContain('<SkeletonLoader v-if="cargandoCaja"');
     expect(src).not.toContain('>Cargando repartos…</div>');
   });
 });

@@ -42,7 +42,6 @@ function estadoBase() {
       { id: 'v1', items: [{ nombre: 'Coca Cola 2L' }, { nombre: 'Pan de molde' }], total: 250 },
       { id: 'v2', items: [{ nombre: 'Leche entera' }], total: 90, anulada: true },
     ],
-    socios: [{ id: 's1', nombre: 'Maria Lopez', porcentaje: 50 }],
     gastos: [{ id: 'g1', concepto: 'Pago electricidad', categoria: 'Servicios', monto: 1200 }],
     stockDe: () => 12,
     formatMoney: (v) => '$' + Number(v).toFixed(2),
@@ -138,14 +137,13 @@ describe('GlobalSearch.vue', () => {
     expect(w.find('input').element.value).toBe('');
   });
 
-  it('gastos y socios también son encontrables', async () => {
+  it('los gastos también son encontrables', async () => {
     const w = montarBusqueda(true);
     await escribir(w, 'electricidad');
     expect(w.text()).toContain('Servicios: Pago electricidad');
-
+    // Sin socios en la búsqueda (ADR-0016): ningún resultado de socio.
     await escribir(w, 'maria');
-    expect(w.text()).toContain('Maria Lopez');
-    expect(w.text()).toContain('50%');
+    expect(w.text()).not.toContain('Maria Lopez');
   });
 
   // A-E3 (lote r11): GlobalSearch es un Dialog de reka-ui; el cierre por

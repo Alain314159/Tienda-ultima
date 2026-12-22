@@ -337,8 +337,8 @@ describe('PIN: eliminar gasto', () => {
 // ============================================================
 // RETIRO DE SOCIO (antes: SIN PIN — bug; el reparto SÍ lo pedía)
 // ============================================================
-describe('PIN: retiro de socio', () => {
-  it('con PIN activo, retirar pide el PIN antes de registrar', async () => {
+describe('PIN: sacar dinero', () => {
+  it('con PIN activo, sacar dinero pide el PIN antes de registrar', async () => {
     await db.socios.put({ id: 'so1', nombre: 'Yuliet', porcentaje: 100, aporte: 0, activo: true });
     await db.capital.put({ id: 'cap1', tipo: 'aporte', monto: 1000, fecha: '2026-10-01T10:00:00.000Z' });
     await db.ventas.put({
@@ -367,14 +367,14 @@ describe('PIN: retiro de socio', () => {
     ui.retiroAbierto = true;
     await flushPromises();
 
-    // C-P6 (lote r15): el formulario de retiro vive local en CajaView:
-    // se llena por el DOM, como lo haría el dueño.
-    await w.find('#retiro-monto').setValue('100');
-    await w.find('#retiro-concepto').setValue('gastos casa');
+    // El formulario de sacar dinero vive local en CajaView: se llena
+    // por el DOM, como lo haría el dueño.
+    await w.find('#sacar-monto').setValue('100');
+    await w.find('#sacar-concepto').setValue('gastos casa');
     await flushPromises();
 
-    // El botón Retirar DENTRO del modal (el otro solo lo abre)
-    const btnRetirar = w.findAll('.modal button').filter((b) => b.text().trim() === 'Retirar');
+    // El botón Sacar dinero DENTRO del modal (el otro solo lo abre)
+    const btnRetirar = w.findAll('.modal button').filter((b) => b.text().trim() === 'Sacar dinero');
     expect(btnRetirar.length).toBe(1);
     await btnRetirar[0].trigger('click');
     await flushPromises();

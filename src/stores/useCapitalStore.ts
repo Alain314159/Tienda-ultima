@@ -36,6 +36,34 @@ export function esAporteSinAsignar(x: MovCapital): boolean {
   return !(x.nota || '').startsWith('Aporte conservado');
 }
 
+/**
+ * ADR-0016 (sin socios, 2026-12-22): en la superficie hay UN solo
+ * concepto, «movimiento del dueño» (meter dinero / sacar dinero). Por
+ * dentro el modelo NO cambia: una salida se sigue guardando en la tabla
+ * `retiros` con los `tipoRetiro` de siempre ('ganancia' / 'capital'),
+ * porque otro teléfono en la versión anterior durante la OTA, un
+ * respaldo viejo y el libro diario ya entienden esos dos valores — un
+ * tipo nuevo ('dueno') quedaría fuera de sus sumatorios de disponible.
+ *
+ * Esta función decide el reparto interno de una salida: primero de la
+ * ganancia disponible y el resto del capital disponible. El tope es la
+ * suma de ambos (el patrimonio que queda del dueño): con pérdida
+ * (ganancia negativa) la salida sale del capital, y con capital ya
+ * retirado de más (datos viejos) sale de la ganancia, pero nunca por
+ * encima de la suma. Devuelve null si el monto supera ese tope.
+ */
+export function dividirSalidaDueno(
+  monto: number,
+  gananciaDisponible: number,
+  capitalDisponible: number
+): { deGanancia: number; deCapital: number; disponible: number } | null {
+  const disponible = m(Math.max(0, n(gananciaDisponible) + n(capitalDisponible)));
+  if (n(monto) > disponible + 0.01) return null;
+  const deGanancia = m(Math.min(n(monto), Math.max(0, n(gananciaDisponible)), disponible));
+  const deCapital = m(n(monto) - deGanancia);
+  return { deGanancia, deCapital, disponible };
+}
+
 export const useCapitalStore = defineStore('capital', () => {
   // ===== STORES DEPENDIENTES =====
   // C-P2 (lote r14): NINGÚN store se instancia en el setup. Cada getter
@@ -159,6 +187,15 @@ export const useCapitalStore = defineStore('capital', () => {
   const gananciaDisponible = computed(() => {
     return m(gananciasAcumuladas.value - retirosGananciaTotal.value);
   });
+
+  /**
+   * ADR-0016: lo que el dueño puede sacar en total (ganancia disponible
+   * + capital disponible, sin bajar de 0). Es el único «disponible» que
+   * muestra la superficie; el desglose interno sigue existiendo para el
+   * modelo y para dividir la salida (ver dividirSalidaDueno). El límite
+   * físico sigue siendo el efectivo en caja, que se valida al registrar.
+   */
+  const disponibleDueno = computed(() => m(Math.max(0, gananciaDisponible.value + capitalDisponible.value)));
 
   /**
    * Movimientos de patrimonio (aportes + retiros). P14: la fila
@@ -422,6 +459,94 @@ export const useCapitalStore = defineStore('capital', () => {
   }
 
   /**
+   * ADR-0016: «sacar dinero» del dueño, sin elegir ganancia o capital.
+   *
+   * Escribe UNA fila en `retiros` (o dos si la salida cruza de la
+   * ganancia al capital) con los `tipoRetiro` de siempre y `socioId`
+   * nulo, en una sola transacción: un teléfono en la versión anterior
+   * que reciba estas filas por sync las suma igual que un retiro de
+   * ganancia/capital hecho allí, y el libro diario genera los mismos
+   * asientos. La validación autoritativa (disponible total y efectivo
+   * en caja) se hace con datos FRESCOS dentro de la transacción, igual
+   * que registrarRetiro (#16/E2): otra pestaña no puede colar un
+   * sobregiro entre el pre-check y la escritura.
+   */
+  async function registrarSalidaDueno(datos: { monto?: string | number; concepto?: string } = {}) {
+    const { retiroSchema, validar } = await import('../schemas/index');
+    const v = validar(retiroSchema, { monto: datos.monto, concepto: datos.concepto ?? '' });
+    if (!v.ok) throw new Error(v.error);
+    const monto = v.data.monto;
+    const concepto = (v.data.concepto || '').trim();
+    if (!concepto) throw new Error('Concepto obligatorio');
+
+    if (monto > disponibleDueno.value + 0.01) throw new Error(`Máximo ${m(disponibleDueno.value)}`);
+    const cajaFrescaAntes = await saldoCajaFresco();
+    if (monto > cajaFrescaAntes + 0.01) throw new Error(`Caja insuficiente: hay ${m(cajaFrescaAntes)}`);
+
+    const ids: string[] = [];
+    await db.transaction(
+      'rw',
+      [
+        db.retiros,
+        db.cambios,
+        db.ventas,
+        db.compras,
+        db.capital,
+        db.socios,
+        db.movCaja,
+        db.config,
+        db.cierres,
+        db.gastos,
+        db.ajustes,
+        db.lotes,
+      ],
+      async () => {
+        const frescos = await db.retiros.toArray();
+        const retiradoGanancia = m(
+          frescos.filter((r) => (r.tipoRetiro || 'ganancia') === 'ganancia').reduce((s, r) => s + n(r.monto), 0)
+        );
+        const retiradoCapital = m(
+          frescos.filter((r) => r.tipoRetiro === 'capital').reduce((s, r) => s + n(r.monto), 0)
+        );
+        const gananciaDisp = m((await gananciasAcumuladasFrescas(useConfigStore().periodoInicio)) - retiradoGanancia);
+        const capitalDisp = m((await capitalTotalFresco(useConfigStore().capitalInicial)) - retiradoCapital);
+        const division = dividirSalidaDueno(monto, gananciaDisp, capitalDisp);
+        if (!division) throw new Error(`Máximo ${m(Math.max(0, gananciaDisp + capitalDisp))}`);
+
+        const cajaFresca = await saldoCajaFresco();
+        if (monto > cajaFresca + 0.01) throw new Error(`Caja insuficiente: hay ${m(cajaFresca)}`);
+
+        const fecha = new Date().toISOString();
+        if (division.deGanancia > 0) {
+          const id = genId('r');
+          ids.push(id);
+          await P(db.retiros, {
+            id,
+            fecha,
+            monto: division.deGanancia,
+            concepto,
+            tipoRetiro: 'ganancia',
+            socioId: null,
+          });
+        }
+        if (division.deCapital > 0) {
+          const id = genId('r');
+          ids.push(id);
+          await P(db.retiros, { id, fecha, monto: division.deCapital, concepto, tipoRetiro: 'capital', socioId: null });
+        }
+      }
+    );
+
+    await cargarRetiros();
+    for (const id of ids) {
+      programarRegeneracionAsientos(250, [{ tabla: 'retiros', id }]).catch((e) =>
+        console.warn('regenerar asientos', e)
+      );
+    }
+    return { exito: true, filas: ids.length };
+  }
+
+  /**
    * Registra un aporte
    */
   async function registrarAporte(datos: { monto?: string | number; nota?: string; socioId?: string } = {}) {
@@ -482,12 +607,14 @@ export const useCapitalStore = defineStore('capital', () => {
     capitalDisponible,
     gananciasAcumuladas,
     gananciaDisponible,
+    disponibleDueno,
     movPatrimonio,
     cargas,
     cargarCapital,
     cargarRetiros,
     totalRetiradoPorSocio,
     registrarRetiro,
+    registrarSalidaDueno,
     registrarAporte,
     cargarTodo,
   };

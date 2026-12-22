@@ -4,7 +4,7 @@
 > **Versión de la app:** la vigente en `package.json` (6.0.0) ·
 > **Última revisión:** 2026-12-08
 
-Aplicación web progresiva (PWA) para gestión completa de tienda: ventas, compras, inventario por lotes, caja, patrimonio, socios, contabilidad y resúmenes. Funciona **offline-first** con datos locales (IndexedDB) y **con backend propio (Supabase)**: sincronización en la nube con tiempo real y por WiFi directo entre teléfonos. Se puede instalar como app en el celular (APK Android).
+Aplicación web progresiva (PWA) para gestión completa de tienda: ventas, compras, inventario por lotes, caja, movimiento del dueño, contabilidad y resúmenes. Funciona **offline-first** con datos locales (IndexedDB) y **con backend propio (Supabase)**: sincronización en la nube con tiempo real y por WiFi directo entre teléfonos. Se puede instalar como app en el celular (APK Android).
 
 **Demo:** <https://alain314159.github.io/Tienda-ultima/>
 
@@ -14,7 +14,7 @@ Aplicación web progresiva (PWA) para gestión completa de tienda: ventas, compr
 
 - **Ventas** con costo real por FIFO (lotes con costos distintos), cobro con vuelto y anulación con restauración de stock.
 - **Compras e inventario** por lotes, con alertas de stock bajo y mermas.
-- **Caja** con arqueos, **patrimonio** con capital y retiros, **socios** con reparto proporcional de ganancia.
+- **Caja** con arqueos y **movimiento del dueño** (meter y sacar dinero; sin socios, ADR-0016).
 - **Contabilidad completa:** balance con partida doble, estado de resultados, libro diario, balanza de comprobación, cierres y resúmenes en PDF.
 - **Cuadre por turno** (desactivado) y **modo empleado** (solo Ventas, salida con PIN del dueño). **Equipo:** el jefe crea empleados con usuario y contraseña y el empleado entra directo en su teléfono, con internet o sin ella si ya entró antes.
 - **Sincronización:** en la nube (Supabase, con Google o con correo y contraseña, tiempo real) o por WiFi directo entre dos teléfonos.

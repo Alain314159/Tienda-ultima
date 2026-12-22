@@ -7,8 +7,9 @@
  * la neta del período actual ($60): dos cifras distintas con el mismo
  * nombre. Contrato nuevo: el titular es la ganancia NETA DEL PERÍODO
  * ACTUAL — la misma que la comparación y que el cuadre de Resúmenes — y
- * lo que le queda al dueño sigue visible como «Disponible» en el
- * subtítulo, con lo retirado si lo hay. Retirar mueve el Disponible, no
+ * lo que el dueño puede sacar sigue visible como «Puedes sacar» en el
+ * subtítulo (ADR-0016: un solo concepto), con lo sacado si lo hay.
+ * Sacar mueve el «Puedes sacar», no
  * el titular del período.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
@@ -95,12 +96,12 @@ describe('Dashboard: el card Ganancia es la neta del período actual', () => {
     const card = cardGanancia(w);
     expect(card).toBeTruthy();
     expect(card.find('.val').text()).toBe('$40.00');
-    // Lo acumulado sigue visible como Disponible (100 del cierre + 40 del período).
-    expect(card.find('.stat-sub').text()).toContain('Disponible: $140.00');
+    // Lo acumulado sigue visible como «Puedes sacar» (100 del cierre + 40 del período).
+    expect(card.find('.stat-sub').text()).toContain('Puedes sacar: $140.00');
     w.unmount();
   });
 
-  it('tras retirar, el titular NO baja: baja el Disponible y aparece lo retirado', async () => {
+  it('tras sacar, el titular NO baja: baja el «Puedes sacar» y aparece lo sacado', async () => {
     await sembrarCierreAnterior(100);
     await sembrarVentaHoy();
     await db.retiros.put({
@@ -123,8 +124,8 @@ describe('Dashboard: el card Ganancia es la neta del período actual', () => {
 
     const sub = card.find('.stat-sub');
     expect(sub.exists()).toBe(true);
-    expect(sub.text()).toContain('Disponible: $80.00');
-    expect(sub.text()).toContain('Retirada: $60.00');
+    expect(sub.text()).toContain('Puedes sacar: $80.00');
+    expect(sub.text()).toContain('Sacado: $60.00');
     w.unmount();
   });
 
@@ -136,11 +137,11 @@ describe('Dashboard: el card Ganancia es la neta del período actual', () => {
 
     const card = cardGanancia(w);
     expect(card.find('.val').text()).toBe('$0.00');
-    expect(card.find('.stat-sub').text()).toContain('Disponible: $100.00');
+    expect(card.find('.stat-sub').text()).toContain('Puedes sacar: $100.00');
     w.unmount();
   });
 
-  it('los retiros de CAPITAL no tocan el Disponible mostrado', async () => {
+  it('sacar del dinero metido también baja el «Puedes sacar» (un solo concepto)', async () => {
     await sembrarCierreAnterior(100);
     await sembrarVentaHoy();
     await db.retiros.put({
@@ -157,8 +158,9 @@ describe('Dashboard: el card Ganancia es la neta del período actual', () => {
 
     const card = cardGanancia(w);
     expect(card.find('.val').text()).toBe('$40.00');
-    expect(card.find('.stat-sub').text()).toContain('Disponible: $140.00');
-    expect(card.find('.stat-sub').text()).not.toContain('Retirada');
+    // Ganancia disponible 140 y capital disponible -50: puede sacar 90.
+    expect(card.find('.stat-sub').text()).toContain('Puedes sacar: $90.00');
+    expect(card.find('.stat-sub').text()).toContain('Sacado: $50.00');
     w.unmount();
   });
 });

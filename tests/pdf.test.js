@@ -1,7 +1,7 @@
 /**
  * Tests del generador de PDF del cuadre (services/pdf.ts):
  * jsPDF/autoTable mockeados para verificar la ORQUESTACIÓN (responsabilidad
- * del módulo): portada, resumen, situación financiera, reparto entre socios,
+ * del módulo): portada, resumen, situación financiera (sin reparto, ADR-0016),
  * página apaisada de detalle, footers con numeración y nombre de archivo.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
@@ -147,18 +147,17 @@ function resultadoBase() {
   };
 }
 
-function ctxBase(socios = []) {
+function ctxBase() {
   return {
     nombreTienda: 'La Bodega',
     saldoCaja: 500,
     valorInventario: 300,
-    capitalTotal: 700,
+    dineroMetido: 700,
     gananciasAcumuladas: 120,
-    gananciaDisponible: 60,
-    patrimonioTotal: 720, // capital 700 + ganancias 120 - retiros 100
-    retirosAcumulados: 100,
+    puedesSacar: 60,
+    patrimonioTotal: 720, // dinero metido 700 + ganancias 120 - sacado 100
+    dineroSacado: 100,
     gastosFueraCaja: 40,
-    socios,
   };
 }
 
@@ -177,7 +176,7 @@ describe('generarPDFCuadre', () => {
     const doc = pdfState.instancias[0];
     expect(doc.savedName).toBe('cuadre-2026-10-01-2026-10-14.pdf');
 
-    // Sin socios: resumen + situación en página 1, detalle en página 2
+    // Resumen + situación en página 1, detalle en página 2 (sin reparto, ADR-0016)
     expect(pdfState.tablas).toHaveLength(3);
 
     // Tabla 1: resumen con los 6 conceptos y márgenes
@@ -200,16 +199,16 @@ describe('generarPDFCuadre', () => {
       'Caja',
       'Valor del inventario',
       'ACTIVOS TOTALES',
-      'Capital aportado',
+      'Dinero metido por el dueño',
       'Ganancias acumuladas',
-      'Retiros acumulados',
+      'Dinero sacado por el dueño',
       'PATRIMONIO NETO',
-      'Disponible para retiro',
+      'Puedes sacar',
       'Gastos pagados fuera de caja',
     ]);
     expect(situacion.body[2][1]).toBe('$800.00'); // caja + inventario
-    expect(situacion.body[6][1]).toBe('$720.00'); // capital + ganancias - retiros
-    expect(situacion.body[5][1]).toBe('- $100.00'); // retiros con signo
+    expect(situacion.body[6][1]).toBe('$720.00'); // metido + ganancias - sacado
+    expect(situacion.body[5][1]).toBe('- $100.00'); // sacado con signo
     expect(situacion.body[8][1]).toBe('- $40.00'); // gastos fuera de caja
 
     // Portada: nombre de tienda y período
@@ -217,23 +216,11 @@ describe('generarPDFCuadre', () => {
     expect(doc.textos.some((t) => t.includes('2026-10-01 al 2026-10-14'))).toBe(true);
   });
 
-  it('con socios activos añade la tabla de reparto con fila TOTAL', async () => {
-    // El filtrado por activo lo hace useCuadre antes de llamar al PDF:
-    // aquí entra solo lo que el renderer debe pintar.
-    const socios = [
-      { nombre: 'Ana', porcentaje: 60 },
-      { nombre: 'Beto', porcentaje: 40 },
-    ];
-    await generarPDFCuadre(resultadoBase(), ctxBase(socios));
-
-    expect(pdfState.tablas).toHaveLength(4); // resumen + situación + reparto + detalle
-    const reparto = pdfState.tablas[2];
-    expect(reparto.head).toEqual([['Socio', '% Participacion', 'Monto a recibir']]);
-    expect(reparto.body).toEqual([
-      ['Ana', '60.00%', '$120.00'], // 200 * 60%
-      ['Beto', '40.00%', '$80.00'],
-      ['TOTAL', '100.00%', '$200.00'],
-    ]);
+  it('sin tabla de reparto entre socios (ADR-0016)', async () => {
+    await generarPDFCuadre(resultadoBase(), ctxBase());
+    expect(pdfState.tablas).toHaveLength(3); // resumen + situación + detalle
+    const textos = pdfState.instancias[0].textos.join(' ');
+    expect(textos).not.toContain('Reparto entre socios');
   });
 
   it('la página de detalle por producto es apaisada y termina en fila TOTAL', async () => {

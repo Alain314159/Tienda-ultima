@@ -150,10 +150,10 @@ const irACaja = async (page) => {
     // caja en negativo; sin efectivo no hay compra.
     console.log('\n▶️  TEST: Aporte de $50 para poder comprar');
     await irACaja(page);
-    await clickVisible(page, 'section:visible button:has-text("Aportar")');
+    await clickVisible(page, 'section:visible button:has-text("Meter dinero")');
     await esperar(600);
-    await page.fill('#aporte-monto', '50');
-    await clickVisible(page, '.modal-box button:has-text("Registrar aporte")');
+    await page.fill('#meter-monto', '50');
+    await clickVisible(page, '.modal-box button:has-text("Meter dinero")');
     await esperar(1500);
     check('Aporte registrado ($50)', igual(await leerDB(page, 'capital', (arr) => arr.reduce((s, x) => s + (x.monto || 0), 0)), 50));
 

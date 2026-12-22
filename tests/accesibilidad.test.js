@@ -209,16 +209,14 @@ describe('encabezados para TalkBack (5.6)', () => {
     // 'Por categoria (acumulado)' solo existe si hay gastos: se filtra
     // para que el orden no dependa del estado de la BD.
     const h2s = w.findAll('h2').map((h) => h.text());
-    // Oleada 2: lo diario (merma/gastos/arqueo) va primero, sobre socios.
+    // Lo diario (merma/gastos/arqueo) va primero; sin socios (ADR-0016).
     expect(h2s.filter((t) => t !== 'Por categoria (acumulado)')).toEqual([
       'Merma, gastos y arqueo',
       'Merma / Ajuste',
       'Últimos ajustes',
       'Registrar gasto',
       'Arqueo de caja',
-      'Agregar socio',
-      'Socios',
-      'Movimientos de dinero',
+      'Movimiento del dueño',
       'Cerrar el día',
       'Historial de cierres',
       'Historial de movimientos',
