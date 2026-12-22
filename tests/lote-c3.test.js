@@ -153,10 +153,10 @@ describe('P15: la tabla `pasivos` se queda (no se elimina en este lote)', () => 
     setActivePinia(createPinia());
   });
 
-  it('pasivos existe en el esquema vigente y se sincroniza', () => {
+  it('pasivos existe en el esquema vigente pero ya no se sincroniza (QUITAR 1, 2026-12-22)', () => {
     const vigente = Math.max(...Object.keys(ESQUEMAS_POR_VERSION).map(Number));
     expect(ESQUEMAS_POR_VERSION[vigente]).toHaveProperty('pasivos');
-    expect(TABLAS_SINCRONIZABLES).toContain('pasivos');
+    expect(TABLAS_SINCRONIZABLES).not.toContain('pasivos');
   });
 
   it('regenerar el libro ignora las filas de pasivos: no generan asientos', async () => {
@@ -164,8 +164,8 @@ describe('P15: la tabla `pasivos` se queda (no se elimina en este lote)', () => 
     await regenerarAsientos();
     const sinPasivos = (await db.asientos.toArray()).map((a) => a.id).sort();
 
-    // Una deuda (solo puede llegar por restauración de un respaldo: ningún
-    // flujo de la app escribe en db.pasivos) no debe tocar el libro.
+    // Una deuda local vieja (ningún flujo de la app escribe en
+    // db.pasivos) no debe tocar el libro.
     await db.pasivos.put({
       id: 'pas_1',
       fecha: HACE(1),

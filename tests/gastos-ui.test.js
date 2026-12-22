@@ -59,7 +59,6 @@ async function llenarForm(w, o = {}) {
   if (o.monto !== undefined) await f.find('input[placeholder="Monto"]').setValue(o.monto);
   if (o.nota !== undefined) await f.find('input[placeholder^="Nota"]').setValue(o.nota);
   if (o.metodoPago !== undefined) await f.findAll('select')[1].setValue(o.metodoPago);
-  if (o.saleDeCaja !== undefined) await f.find('input[type="checkbox"]').setValue(o.saleDeCaja);
 }
 
 /**
@@ -191,7 +190,7 @@ describe('GastoForm (en Caja): validación del formulario real', () => {
 // REGISTRAR — happy path con espejo contable
 // ============================================================
 describe('GastoForm (en Caja): registrar gasto', () => {
-  it('saleDeCaja crea el espejo movCaja y resta del saldo de caja', async () => {
+  it('gasto nuevo en efectivo siempre sale de caja: crea el espejo movCaja y resta del saldo', async () => {
     const okSpy = vi.spyOn(toast, 'success').mockImplementation(() => {});
     const w = await montar();
     await llenarForm(w, {
@@ -201,7 +200,6 @@ describe('GastoForm (en Caja): registrar gasto', () => {
       monto: '85.5',
       nota: 'octubre',
       metodoPago: 'efectivo',
-      saleDeCaja: true,
     });
     await clickGuardar(w, () => useGastosStore().gastos.length === 1);
 
@@ -236,30 +234,34 @@ describe('GastoForm (en Caja): registrar gasto', () => {
     w.unmount();
   });
 
-  it('sin saleDeCaja NO crea espejo (gasto administrativo)', async () => {
+  it('sin interruptor «Sale de caja» ni texto de transferencia: el gasto nuevo descuenta de caja (QUITAR 2)', async () => {
     vi.spyOn(toast, 'success').mockImplementation(() => {});
     const w = await montar();
+    // El formulario ya no ofrece apagar la salida de caja ni menciona
+    // transferencia: solo efectivo y siempre sale de caja.
+    expect(formGasto(w).find('input[type="checkbox"]').exists()).toBe(false);
+    expect(formGasto(w).text()).not.toContain('Sale de caja');
+    expect(formGasto(w).text()).not.toContain('Se paga por');
     await llenarForm(w, {
       categoria: 'Otros',
       concepto: 'Onat',
       monto: '200',
-      saleDeCaja: false,
     });
     await clickGuardar(w, () => useGastosStore().gastos.length === 1);
 
     const gastos = await db.gastos.toArray();
     expect(gastos.length).toBe(1);
-    expect(gastos[0].saleDeCaja).toBe(false);
-    expect(gastos[0].movId).toBeNull();
-    expect(await db.movCaja.count()).toBe(0);
-    expect(useCajaStore().saldoCaja).toBe(1000); // caja intacta
+    expect(gastos[0].saleDeCaja).toBe(true);
+    expect(gastos[0].movId).toBeTruthy();
+    expect(await db.movCaja.count()).toBe(1);
+    expect(useCajaStore().saldoCaja).toBe(800); // 1000 − 200
     w.unmount();
   });
 
   it('gasto del período actual suma a gastosOpPeriodo y al acumulado', async () => {
     vi.spyOn(toast, 'success').mockImplementation(() => {});
     const w = await montar();
-    await llenarForm(w, { categoria: 'Luz', concepto: 'Luz', monto: '30', saleDeCaja: false });
+    await llenarForm(w, { categoria: 'Luz', concepto: 'Luz', monto: '30' });
     await clickGuardar(w, () => useGastosStore().gastos.length === 1);
     const s = useGastosStore();
     expect(s.gastosOpPeriodo).toBe(30);
@@ -311,7 +313,7 @@ describe('GastoForm (en Caja): editar gasto', () => {
     w.unmount();
   });
 
-  it('desactivar saleDeCaja borra el espejo (la caja recupera el dinero)', async () => {
+  it('editar un gasto que salía de caja conserva el espejo (sin interruptor que lo apague)', async () => {
     vi.spyOn(toast, 'success').mockImplementation(() => {});
     await sembrarGasto({
       id: 'g1',
@@ -330,18 +332,18 @@ describe('GastoForm (en Caja): editar gasto', () => {
     const w = await montar();
     await w.find('button[aria-label^="Editar"]').trigger('click');
     await flushPromises();
-    await llenarForm(w, { saleDeCaja: false });
-    await clickGuardar(w, () => useCajaStore().movCaja.length === 0);
+    await llenarForm(w, { concepto: 'Luz octubre' });
+    await clickGuardar(w, () => useGastosStore().gastos[0]?.concepto === 'Luz octubre');
 
     const g = await db.gastos.get('g1');
-    expect(g.saleDeCaja).toBe(false);
-    expect(g.movId).toBeNull();
-    expect(await db.movCaja.count()).toBe(0);
-    expect(useCajaStore().saldoCaja).toBe(1000);
+    expect(g.saleDeCaja).toBe(true);
+    expect(g.movId).toBe('mc1');
+    expect(await db.movCaja.count()).toBe(1);
+    expect(useCajaStore().saldoCaja).toBe(950);
     w.unmount();
   });
 
-  it('activar saleDeCaja cuando no tenía crea el espejo por primera vez', async () => {
+  it('editar un gasto viejo pagado fuera de caja conserva saleDeCaja=false y no crea espejo', async () => {
     vi.spyOn(toast, 'success').mockImplementation(() => {});
     await sembrarGasto({
       id: 'g1',
@@ -359,16 +361,14 @@ describe('GastoForm (en Caja): editar gasto', () => {
     const w = await montar();
     await w.find('button[aria-label^="Editar"]').trigger('click');
     await flushPromises();
-    await llenarForm(w, { saleDeCaja: true });
-    await clickGuardar(w, () => useCajaStore().movCaja.length === 1);
+    await llenarForm(w, { concepto: 'Onat octubre' });
+    await clickGuardar(w, () => useGastosStore().gastos[0]?.concepto === 'Onat octubre');
 
     const g = await db.gastos.get('g1');
-    expect(g.saleDeCaja).toBe(true);
-    expect(g.movId).toBeTruthy();
-    const movs = await db.movCaja.toArray();
-    expect(movs.length).toBe(1);
-    expect(movs[0].monto).toBe(200);
-    expect(useCajaStore().saldoCaja).toBe(800);
+    expect(g.saleDeCaja).toBe(false);
+    expect(g.movId).toBeNull();
+    expect(await db.movCaja.count()).toBe(0);
+    expect(useCajaStore().saldoCaja).toBe(1000); // caja intacta
     w.unmount();
   });
 

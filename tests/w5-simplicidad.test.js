@@ -305,12 +305,15 @@ describe('W5: fiar a un nombre nuevo se crea al confirmar la venta', () => {
     await clickBoton(w, 'Cobrar venta');
     expect(w.text()).toContain('Total a pagar');
 
-    // Fiado + nombre nuevo escrito en el propio diálogo (sin pulsar
-    // «+ Crear deudor» antes).
+    // Fiado + nombre nuevo escrito en el propio diálogo: sin botón
+    // «+ Crear deudor» (QUITAR 2, 2026-12-22), solo el aviso de que se
+    // creará al confirmar.
     await w.find('#cobro-metodo').setValue('fiado');
     await flushPromises();
     await w.find('#cobro-cliente').setValue('Pedro Nuevo');
     await flushPromises();
+    expect(w.text()).not.toContain('+ Crear deudor');
+    expect(w.text()).toContain('se creará al confirmar el pago');
     await clickBoton(w, 'Confirmar pago');
 
     await esperar(() => useVentasStore().ventas.length === 1);

@@ -57,28 +57,12 @@
         autocorrect="on"
         autocapitalize="sentences"
       />
-      <div class="set-row">
-        <span class="lbl"><icon name="wallet" :size="18"></icon> Sale de caja</span>
-        <label class="switch">
-          <input
-            type="checkbox"
-            v-model="gastoForm.saleDeCaja"
-            :disabled="gastoForm.metodoPago !== 'efectivo'"
-            aria-label="Sale de caja"
-          />
-          <span class="slider"></span>
-        </label>
-      </div>
-      <div v-if="gastoForm.metodoPago !== 'efectivo'" class="det u-cad27741">
-        Se paga por
-        {{
-          gastoForm.metodoPago === 'transferencia'
-            ? 'transferencia'
-            : gastoForm.metodoPago === 'tarjeta'
-              ? 'tarjeta'
-              : 'otra vía'
-        }}: no sale de la caja.
-      </div>
+      <!-- Sin interruptor «Sale de caja» ni texto de transferencia
+           (recorte 2026-12-22, QUITAR 2): solo efectivo (ADR-0014) y
+           un gasto nuevo siempre sale de caja. Al editar un gasto
+           viejo se conserva su saleDeCaja guardado (ver editarGasto),
+           así un gasto histórico pagado fuera de caja no pasa a
+           descontar la caja por editarle el concepto. -->
       <button class="btn warn" @click="guardarGasto()" :disabled="guardandoGasto">
         {{ guardandoGasto ? 'Guardando…' : gastoForm.editId ? 'Actualizar' : 'Registrar gasto' }}
       </button>
@@ -191,10 +175,10 @@ const opcionesMetodoGasto = computed(() => {
   ];
 });
 
-// E7 (FIX-A): un gasto por transferencia/tarjeta/otro NO sale de caja:
-// al elegir otro método que no sea efectivo, el interruptor se apaga
-// solo (y queda deshabilitado en la plantilla). Sin esto, el gasto
-// descontaba la caja aunque el dinero saliera del banco o la tarjeta.
+// E7 (FIX-A): un gasto por transferencia/tarjeta/otro NO sale de caja.
+// Sin interruptor en la plantilla (recorte 2026-12-22), el estado
+// `saleDeCaja` solo se conserva al editar un gasto viejo; si el método
+// no es efectivo, se fuerza a false como antes.
 watch(
   () => gastoForm.value.metodoPago,
   (mp) => {
@@ -227,10 +211,11 @@ async function guardarGasto() {
   if (f.fecha && f.fecha > hoyLocal()) return toastMsg('La fecha no puede ser futura', TOAST.BAD);
   if (guardandoGasto.value) return;
   guardandoGasto.value = true;
-  // E7 (FIX-A): defensa en profundidad — aunque el interruptor llegara
+  // E7 (FIX-A): defensa en profundidad — aunque `saleDeCaja` llegara
   // encendido con un método que no es efectivo (dato viejo editado), el
-  // gasto no crea espejo en caja ni se guarda con saleDeCaja true.
-  const saleDeCaja = f.metodoPago === 'efectivo' && f.saleDeCaja;
+  // gasto no crea espejo en caja ni se guarda con saleDeCaja true. Un
+  // gasto NUEVO en efectivo siempre sale de caja (sin interruptor).
+  const saleDeCaja = f.metodoPago === 'efectivo' && (f.editId ? f.saleDeCaja : true);
   // Ids del gasto y de su movCaja espejo (si lo tiene): los necesita la
   // regeneración incremental del libro (P2-B, 4.4). Se rellenan en ambas
   // ramas (editar/crear) antes de recargar.
@@ -389,8 +374,9 @@ function editarGasto(id: string) {
     nota: g.nota || '',
     metodoPago: g.metodoPago || 'efectivo',
     // E7 (FIX-A): un gasto viejo con método no efectivo y saleDeCaja true
-    // (dato inconsistente anterior al arreglo) se edita con el
-    // interruptor apagado, como un gasto nuevo del mismo método.
+    // (dato inconsistente anterior al arreglo) se edita con saleDeCaja
+    // apagado. Un gasto viejo en efectivo pagado fuera de caja
+    // (saleDeCaja false) lo conserva: editarlo no lo mete en caja.
     saleDeCaja: g.saleDeCaja !== false && (g.metodoPago || 'efectivo') === 'efectivo',
   };
   window.scrollTo(0, 0);

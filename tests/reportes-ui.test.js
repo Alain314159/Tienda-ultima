@@ -109,21 +109,19 @@ describe('CajaView: arqueo de caja', () => {
     w.unmount();
   });
 
-  it('conteo con SOBRA: confirmación explícita → arqueo + ingreso en movCaja', async () => {
+  it('conteo con SOBRA: registra directo sin confirmación (QUITAR 2) → arqueo + ingreso en movCaja', async () => {
     vi.spyOn(toast, 'success').mockImplementation(() => {});
     const w = await montar();
     await abrirArqueo(w);
     await w.find('input[placeholder="Contado físico en caja"]').setValue('1200');
     await flushPromises();
-    // Diferencia en vivo (la UI dice "Sobra", el confirmatorio "SOBRA")
+    // Diferencia en vivo junto al formulario: por eso ya no hay
+    // confirmación intermedia que la repita (QUITAR 2, 2026-12-22).
     expect(w.text()).toContain('Sobra');
     expect(w.text()).toContain('$200.00');
 
     await clickSubmitArqueo(w);
-    const ui = useUIStore();
-    expect(ui.confirm.titulo).toBe('Registrar arqueo');
-    expect(ui.confirm.msg).toContain('SOBRA $200.00');
-    ui.okConfirm();
+    expect(useUIStore().confirm.activo).toBe(false);
     await esperar(() => (useCajaStore().arqueos || []).length === 1);
 
     const arq = (await db.arqueos.toArray())[0];
@@ -152,8 +150,7 @@ describe('CajaView: arqueo de caja', () => {
     expect(w.text()).toContain('$50.00');
 
     await clickSubmitArqueo(w);
-    expect(useUIStore().confirm.msg).toContain('FALTA $50.00');
-    useUIStore().okConfirm();
+    expect(useUIStore().confirm.activo).toBe(false);
     await esperar(() => (useCajaStore().arqueos || []).length === 1);
 
     expect((await db.movCaja.toArray())[0].tipo).toBe('egreso');
@@ -170,8 +167,7 @@ describe('CajaView: arqueo de caja', () => {
     expect(w.text()).toContain('Cuadra');
 
     await clickSubmitArqueo(w);
-    expect(useUIStore().confirm.msg).toContain('cuadra');
-    useUIStore().okConfirm();
+    expect(useUIStore().confirm.activo).toBe(false);
     await esperar(() => (useCajaStore().arqueos || []).length === 1);
     expect(await db.movCaja.count()).toBe(0);
     expect(useCajaStore().saldoCaja).toBe(1000);

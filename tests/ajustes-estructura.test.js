@@ -274,7 +274,9 @@ describe('AjustesModal: menú de 6 secciones + Borrar aparte', () => {
   it('Acerca de Tienda Pro contiene versión, conteos, almacenamiento y actualizaciones', async () => {
     const w = montarAjustes();
     const sec = await irA(w, 'acerca');
-    expect(sec.text()).toContain('Versión 6.0');
+    // Versión real desde package.json (antes «Versión 6.0» a mano, falsa).
+    const { version } = await import('../package.json');
+    expect(sec.text()).toContain('Versión ' + version);
     expect(sec.text()).toContain('Datos locales');
     expect(sec.text()).toContain('productos');
     expect(sec.text()).toContain('ventas');

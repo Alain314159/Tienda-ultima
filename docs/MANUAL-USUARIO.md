@@ -94,7 +94,7 @@ La pantalla **Fiados** muestra arriba el **total por cobrar** (suma de saldos pe
 Cada fiado muestra cliente, fecha de la venta, total, lo abonado, el **saldo pendiente** y el vencimiento, si lo tiene. Para cobrar:
 
 - **Abonar:** escribe el monto (mayor que 0 y **no mayor que el saldo pendiente**) y confirma. El abono **entra a caja como ingreso** y baja el saldo pendiente. En el Libro diario debita **Caja** y acredita **Cuentas por cobrar**.
-- **Saldar:** cobra el saldo restante completo de una vez; el fiado queda **pagado**.
+- **Saldar:** cobra el saldo restante completo de una vez; el fiado queda **pagado**. Pide confirmación con el cliente y el monto exacto, porque un toque accidental registraría un cobro completo sin deshacer.
 
 Un abono mayor que el saldo se rechaza (no se recorta en silencio). El cliente no se puede cambiar después de vender: el nombre queda como se escribió en la venta.
 
@@ -158,7 +158,7 @@ El arqueo compara lo que **debería** haber en caja (saldo del sistema) con lo q
 
 1. Ve a **Caja** y toca **Registrar arqueo** (tarjeta **Merma, gastos y arqueo**, la primera de la pantalla): se abre directo el formulario de arqueo (o usa el botón **Registrar arqueo** de los Accesos rápidos del Inicio, que te lleva directo ahí).
 2. Escribe el dinero real que contaste en la caja.
-3. Toca **Registrar arqueo** dentro del formulario para guardarlo. La app calcula la diferencia: si falta dinero es un **faltante**, si sobra es un **sobrante**, y lo guarda con la fecha y una nota opcional.
+3. La diferencia se muestra **en vivo** mientras escribes el contado (**Cuadra ✓**, **Sobra …** o **Falta …**). Toca **Registrar arqueo** dentro del formulario para guardarlo directamente, sin confirmación intermedia: si falta dinero es un **faltante**, si sobra es un **sobrante**, y lo guarda con la fecha y una nota opcional.
 4. El arqueo no cambia el saldo del sistema: solo deja constancia de la diferencia para revisarla después.
 
 La app avisa con una notificación si llega la hora de arqueo y no hay arqueo registrado hoy.
@@ -192,7 +192,7 @@ Esta sección agrupa el capital de la tienda, los socios, los repartos, los gast
 
 ### Gastos y merma
 
-1. Toca **Registrar gasto** (junto a **Registrar merma**) y escribe la categoría, el concepto y el monto. El método de pago es **solo efectivo** (desde el 2026-12-09): el gasto **descuenta de la caja** automáticamente. Las categorías son: Luz, Agua, Alquiler, Internet, Transporte, Publicidad, Mantenimiento, Limpieza u Otros.
+1. Toca **Registrar gasto** (junto a **Registrar merma**) y escribe la categoría, el concepto y el monto. El método de pago es **solo efectivo** (desde el 2026-12-09) y un gasto nuevo **siempre sale de la caja** (sin interruptor «Sale de caja» desde el 2026-12-22): descuenta automáticamente. Al editar un gasto viejo pagado fuera de caja se conserva ese dato histórico. Las categorías son: Luz, Agua, Alquiler, Internet, Transporte, Publicidad, Mantenimiento, Limpieza u Otros.
 2. Toca **Registrar merma** para registrar una merma o un sobrante de inventario. Los sobrantes con costo 0 no muestran pérdida en el historial.
 3. Toca **Registrar arqueo** para abrir el formulario de arqueo (ver [Caja y arqueos](#caja-y-arqueos)).
 
@@ -310,7 +310,7 @@ Ajustes es un menú corto de 6 filas: tocar una fila abre esa sección en su pro
 
 ### Acerca de Tienda Pro
 
-- **Versión 6.0 · Datos locales**, con los conteos de productos, ventas y compras.
+- **Versión** (la real de la app, tomada de `package.json`) **· Datos locales**, con los conteos de productos, ventas y compras.
 - **Almacenamiento local:** uso de disco (cuánto llevas usado de la cuota), porcentaje y si el almacenamiento es persistente; en web, si no es persistente, hay un botón para solicitarlo.
 - **Actualizaciones de la app:** botón **Abrir**. Muestra la actividad en GitHub (ver [ACTUALIZACIONES.md](ACTUALIZACIONES.md)).
 

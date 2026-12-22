@@ -46,6 +46,9 @@ async function leerReanudacionEstadoCompleto(
     hasta > maximo ||
     !cursor ||
     typeof cursor !== 'object' ||
+    // v2 (2026-12-22): sin versión, el índice de tabla es de la lista
+    // anterior a quitar pasivos/auditorias y apuntaría a otra tabla.
+    cursor.v !== 2 ||
     !Number.isInteger(cursor.tabla) ||
     cursor.tabla < 0 ||
     cursor.tabla > TABLAS_SINCRONIZABLES.length ||

@@ -43,7 +43,7 @@ En Android, la exportación usa el diálogo de compartir/guardar del sistema; en
 El formato de respaldo es la **versión 17** e incluye:
 
 - Configuración de la app (`cfg`): nombre de la tienda, tema, umbrales, etc.
-- **Todas las tablas de datos:** productos, lotes, ventas, compras, ajustes, arqueos, movCaja, cierres, capital, retiros, socios, distribuciones, gastos, **pasivos**, **auditorías**, turnos, fiados y clientes.
+- **Todas las tablas de datos:** productos, lotes, ventas, compras, ajustes, arqueos, movCaja, cierres, capital, retiros, socios, distribuciones, gastos, turnos, fiados y clientes. (`pasivos` y `auditorias` salieron del respaldo el 2026-12-22: ningún flujo las escribe; un respaldo viejo que las traiga se importa sin romper, esas claves se ignoran con aviso y las filas locales de esas tablas no se tocan.)
 - Los **asientos** del libro diario se exportan vacíos a propósito: al restaurar, la app los **reconstruye** desde las tablas fuente y quedan igual que antes.
 
 Lo que **no** incluye (y por qué):

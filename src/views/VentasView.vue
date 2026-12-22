@@ -528,10 +528,10 @@
              tiene sentido) y el vencimiento es opcional. El cliente se
              elige del directorio de deudores (lista con buscador) o se
              escribe su nombre nuevo: el deudor se crea AL CONFIRMAR la
-             venta (W5, 2026-12-09: antes había que crearlo antes con el
-             botón «+ Crear deudor» y Confirmar rechazaba el nombre
-             escrito sin más). Sin cliente elegido el botón Confirmar no
-             procesa (lo valida confirmarPago). -->
+             venta (W5, 2026-12-09; el botón «+ Crear deudor» salió en
+             el recorte 2026-12-22 por redundante). Sin cliente elegido
+             ni nombre escrito, Confirmar no procesa (lo valida
+             confirmarPago). -->
           <template v-if="cobroModal.metodoPago === 'fiado'">
             <div class="u-4d1411da">
               <label class="u-4f571e53" for="cobro-cliente">Cliente (obligatorio)</label>
@@ -571,16 +571,12 @@
                     </span>
                   </button>
                 </div>
-                <button
-                  v-if="puedeCrearClienteFiado"
-                  type="button"
-                  class="btn ghost u-27577309"
-                  @click="crearClienteFiado"
-                >
-                  + Crear deudor «{{ nombreClienteFiadoNormalizado }}»
-                </button>
-                <p v-else-if="busqCliente.trim() && !clientesCoincidentes.length" class="texto-08 u-0d42f2bf">
-                  Sin deudores con ese nombre: se creará al confirmar el pago.
+                <!-- Sin botón «+ Crear deudor» (recorte 2026-12-22,
+                     QUITAR 2): el deudor nuevo se crea al confirmar el
+                     pago (confirmarPagoConClienteNuevo), así que el
+                     botón era un paso redundante. Solo queda el aviso. -->
+                <p v-if="deudorNuevoAlConfirmar" class="texto-08 u-0d42f2bf">
+                  Sin deudores con ese nombre: «{{ nombreClienteFiadoNormalizado }}» se creará al confirmar el pago.
                 </p>
               </template>
             </div>
@@ -882,8 +878,9 @@ const clientesCoincidentes = computed(() => {
 });
 /** Nombre normalizado de lo escrito en el buscador (para crear el deudor). */
 const nombreClienteFiadoNormalizado = computed(() => normalizarNombreCliente(busqCliente.value));
-/** ¿Se puede crear un deudor nuevo con lo escrito? Solo si no existe ya uno con ese nombre. */
-const puedeCrearClienteFiado = computed(
+/** ¿Lo escrito es un deudor nuevo? Solo si no existe ya uno con ese
+ * nombre; en ese caso se crea al confirmar el pago (sin botón previo). */
+const deudorNuevoAlConfirmar = computed(
   () =>
     nombreClienteFiadoNormalizado.value !== '' && !clientesStore.clientePorNombre(nombreClienteFiadoNormalizado.value)
 );
@@ -894,17 +891,6 @@ function elegirClienteFiado(id: string) {
   cobroModal.clienteId = c.id;
   cobroModal.clienteNombre = c.nombre;
   busqCliente.value = '';
-}
-
-async function crearClienteFiado() {
-  const nombre = nombreClienteFiadoNormalizado.value;
-  if (!nombre) return;
-  try {
-    const c = await clientesStore.obtenerOCrear(nombre);
-    elegirClienteFiado(c.id);
-  } catch (e) {
-    toastMsg(mensajeErrorClaro(e), TOAST.BAD);
-  }
 }
 
 /**

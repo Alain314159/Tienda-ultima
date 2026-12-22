@@ -88,8 +88,9 @@ export interface Respaldo {
   distribuciones: Distribucion[];
   gastos: Gasto[];
   asientos: unknown[];
-  pasivos: unknown[];
-  auditorias: unknown[];
+  /** Solo respaldos viejos (recorte 2026-12-22): ya no se exportan ni se restauran; al importar se ignoran con aviso. */
+  pasivos?: unknown[];
+  auditorias?: unknown[];
   turnos?: Turno[];
   fiados?: Fiado[];
   clientes?: Cliente[];

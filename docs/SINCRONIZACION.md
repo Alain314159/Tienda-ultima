@@ -15,7 +15,9 @@ Las dos vías usan el mismo motor: cada cambio se registra con su fecha (`ts`) y
 
 ## Qué se sincroniza
 
-Viajan **22 tablas**: productos, lotes, ventas, compras, ajustes, arqueos, movCaja, cierres, capital, retiros, socios, distribuciones, gastos, pasivos, auditorías, turnos, fiados, clientes, empleados, dispositivos, miembros y avisos.
+Viajan **20 tablas**: productos, lotes, ventas, compras, ajustes, arqueos, movCaja, cierres, capital, retiros, socios, distribuciones, gastos, turnos, fiados, clientes, empleados, dispositivos, miembros y avisos.
+
+`pasivos` y `auditorias` salieron de sync el 2026-12-22 (recorte QUITAR 1): ningún flujo las escribe. Las tablas Dexie se conservan con sus filas locales (reversible si se decide conteo físico); una fila de esas tablas que llegue de una versión vieja se ignora como no sincronizable. El servidor no cambia: sus migraciones aplicadas siguen aceptándolas, así un teléfono con la versión anterior no recibe rechazos durante la transición.
 
 Los **clientes** (directorio de deudores) sincronizan desde la oleada 1 (2026-12-15, migración 0007 aplicada): nombre normalizado, teléfono, notas y límite de crédito llegan al segundo teléfono junto con sus fiados, así el recordatorio de WhatsApp funciona igual en los dos. Si dos teléfonos crearon «María» sin conexión con ids distintos, al sincronizar se **fusionan en una sola**: sobrevive el id menor (determinista en ambos teléfonos), los campos salen de la versión más nueva rellenando huecos con la otra, los fiados del perdedor se re-enlazan al superviviente y el perdedor queda en `descartes` con motivo `fusionado-cliente` (no restaurable: restaurarlo resucitaría el duplicado). El esquema Dexie no cambió (clientes ya existía desde v14; sigue v17).
 
@@ -37,6 +39,7 @@ Antes de cerrar el período, el jefe pide a cada teléfono de empleado sus cambi
 
 - **Asientos (libro diario):** no se sincronizan porque cada teléfono los **reconstruye** desde ventas, compras, gastos y demás. El resultado es el mismo en todos los dispositivos.
 - **Configuración (config):** nombre de la tienda, tema, PIN, umbrales y demás ajustes son **por teléfono** y no se copian. El PIN nunca sale del teléfono que lo tiene.
+- **Pasivos y auditorías:** tablas locales sin uso desde el recorte 2026-12-22; no viajan ni se validan.
 - **Registro de transporte (cambios, descartes, syncMeta):** son el registro interno de qué se envió y qué se recibió; no son datos del usuario.
 
 ## Resolución de conflictos

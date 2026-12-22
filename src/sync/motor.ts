@@ -143,6 +143,16 @@ export async function obtenerEstadoCompleto(ctx: ContextoSync): Promise<FilaRemo
  * confirmada y retoma ahí si la vuelta se interrumpe.
  */
 export interface CursorEstadoCompleto {
+  /**
+   * Versión del formato del cursor. La v2 (2026-12-22) nace al salir
+   * `pasivos`/`auditorias` de TABLAS_SINCRONIZABLES: `tabla` es un
+   * índice en esa lista y quitar dos entradas desplaza los índices
+   * siguientes, así que un cursor guardado por una versión anterior
+   * (sin `v`) apuntaría a otra tabla y se saltaría filas en silencio.
+   * Sin `v: 2` el cursor se descarta y el estado completo empieza de
+   * cero (reenviar es idempotente).
+   */
+  v: 2;
   /** Índice en TABLAS_SINCRONIZABLES de la tabla en curso. */
   tabla: number;
   /** Último id enviado de esa tabla (exclusivo); null al empezar la tabla. */
@@ -162,6 +172,7 @@ export interface PaginaEstadoCompleto {
 /** ¿Es un cursor de estado completo con forma válida? Si no, empezar de cero antes que saltarse filas en silencio. */
 function cursorValido(c: CursorEstadoCompleto): boolean {
   return (
+    c.v === 2 &&
     Number.isInteger(c.tabla) &&
     c.tabla >= 0 &&
     c.tabla <= TABLAS_SINCRONIZABLES.length &&
@@ -193,7 +204,9 @@ export async function obtenerPaginaEstadoCompleto(
   const { db, seg } = ctx;
   const lote = Math.max(1, Math.floor(tamLote) || 500);
   let cur: CursorEstadoCompleto =
-    cursor && cursorValido(cursor) ? { ...cursor } : { tabla: 0, ultimoId: null, lapidas: false, ultimoCambioId: 0 };
+    cursor && cursorValido(cursor)
+      ? { ...cursor }
+      : { v: 2, tabla: 0, ultimoId: null, lapidas: false, ultimoCambioId: 0 };
   const filas: FilaRemota[] = [];
 
   while (filas.length < lote) {
@@ -205,8 +218,8 @@ export async function obtenerPaginaEstadoCompleto(
         if ((await db.table(tabla).count()) > 0) await marcarEquipoPendiente(db);
         cur =
           cur.tabla + 1 >= TABLAS_SINCRONIZABLES.length
-            ? { tabla: cur.tabla, ultimoId: null, lapidas: true, ultimoCambioId: 0 }
-            : { tabla: cur.tabla + 1, ultimoId: null, lapidas: false, ultimoCambioId: 0 };
+            ? { v: 2, tabla: cur.tabla, ultimoId: null, lapidas: true, ultimoCambioId: 0 }
+            : { v: 2, tabla: cur.tabla + 1, ultimoId: null, lapidas: false, ultimoCambioId: 0 };
         continue;
       }
       const restantes = lote - filas.length;
@@ -237,8 +250,8 @@ export async function obtenerPaginaEstadoCompleto(
         // Tabla agotada: a la siguiente (o a las lápidas).
         cur =
           cur.tabla + 1 >= TABLAS_SINCRONIZABLES.length
-            ? { tabla: cur.tabla, ultimoId: null, lapidas: true, ultimoCambioId: 0 }
-            : { tabla: cur.tabla + 1, ultimoId: null, lapidas: false, ultimoCambioId: 0 };
+            ? { v: 2, tabla: cur.tabla, ultimoId: null, lapidas: true, ultimoCambioId: 0 }
+            : { v: 2, tabla: cur.tabla + 1, ultimoId: null, lapidas: false, ultimoCambioId: 0 };
       }
       continue;
     }

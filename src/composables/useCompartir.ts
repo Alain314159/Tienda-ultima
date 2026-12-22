@@ -7,7 +7,6 @@ import { fmt, fmtCant, fmtFecha } from '../utils/formato';
 import { urlWhatsApp } from '../utils/whatsapp';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
-import { useUIStore } from '../stores/useUIStore';
 import { useConfigStore } from '../stores/useConfigStore';
 import { useProductosStore } from '../stores/useProductosStore';
 
@@ -25,7 +24,6 @@ function esCancelacionCompartir(e: unknown): boolean {
 }
 
 export function useCompartir() {
-  const ui = useUIStore();
   const configStore = useConfigStore();
   const productosStore = useProductosStore();
 
@@ -101,32 +99,28 @@ export function useCompartir() {
     const texto = generarTextoPrecios();
     if (!texto) return toastMsg('No hay productos para compartir', TOAST.WARN);
 
-    // Preview antes de compartir
-    ui.confirmar({
-      titulo: 'Compartir precios',
-      msg: 'Se compartira la lista de precios de ' + productosStore.prodsActivos.length + ' producto(s). ¿Continuar?',
-      onOk: async () => {
+    // Sin confirmación intermedia (recorte 2026-12-22, QUITAR 2): no
+    // mueve dinero ni datos y el propio selector de compartir del
+    // sistema ya es el paso de confirmación (se puede cancelar ahí).
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: 'Lista de precios', text: texto });
+        toastMsg('Compartido');
+      } else {
+        await navigator.clipboard.writeText(texto);
+        toastMsg('Copiado al portapapeles');
+      }
+    } catch (e) {
+      if (!(e instanceof Error) || e.name !== 'AbortError') {
+        // Fallback a clipboard
         try {
-          if (navigator.share) {
-            await navigator.share({ title: 'Lista de precios', text: texto });
-            toastMsg('Compartido');
-          } else {
-            await navigator.clipboard.writeText(texto);
-            toastMsg('Copiado al portapapeles');
-          }
-        } catch (e) {
-          if (!(e instanceof Error) || e.name !== 'AbortError') {
-            // Fallback a clipboard
-            try {
-              await navigator.clipboard.writeText(texto);
-              toastMsg('Copiado al portapapeles');
-            } catch {
-              toastMsg('No se pudo compartir', TOAST.BAD);
-            }
-          }
+          await navigator.clipboard.writeText(texto);
+          toastMsg('Copiado al portapapeles');
+        } catch {
+          toastMsg('No se pudo compartir', TOAST.BAD);
         }
-      },
-    });
+      }
+    }
   }
 
   async function copiarPrecios() {
