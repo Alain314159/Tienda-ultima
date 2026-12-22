@@ -12,6 +12,10 @@ La versión más reciente va primero. Fechas en ISO 8601 (`AAAA-MM-DD`).
 
 ## [Unreleased]
 
+### Changed
+
+- **Dormir superficie (2026-12-22):** el sistema de empleados/cuentas dormido (ADR-0015, fecha de caducidad 2027-06-30 intacta) sale de verdad del teléfono y de CI sin borrar código ni backend: el código vivo ya no lo importa estáticamente (puerta `src/stores/empleadosDormidos.ts` con import() dinámico tras la llave), sus chunks no se precachean y la suite solo-empleados corre aparte con `npm run test:empleados` (la cobertura por defecto mide solo código vivo, umbrales intactos). En la superficie diaria: **Clientes** sale de **Más** (ficha y directorio desde Fiados; fiados/clientes enteros), **Nube/WiFi** salen de **Más** (nube desde el indicador de la cabecera; WiFi dentro de **Nube y sincronización** como **Pasar a otro teléfono sin internet**; mecánica de sync, realtime y fondo de 45 s intactos), el **libro diario** queda tras el **Diagnóstico contable** colapsado en Resúmenes (generación intacta) y las notificaciones apagadas ya no programan el aviso de producto agotado. Tests: `tests/dormir-superficie.test.js`.
+
 ### Added
 
 - **Compras sin fricción (2026-12-22):** si la búsqueda de Compras no encuentra el producto, el vacío ofrece **Crear «nombre buscado»**: abre el formulario de producto existente con el nombre precargado (nace sin stock ni coste, regla intacta) y al guardarlo el flujo continúa solo a la compra de ese producto, sin diálogo intermedio. Además, el formulario de compra muestra el **precio de venta** actual y permite modificarlo ahí mismo (**Modificar precio de venta** → **Guardar precio**) por la misma vía que Inventario (`guardarProducto`: validación y sync), sin perder la cantidad ni el costo tecleados. Tests: `tests/compras-crear-y-precio.test.js` y E2E `tests/compras-crear-y-precio.spec.ts`.

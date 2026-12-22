@@ -109,6 +109,10 @@ ese archivo.
 3. Correr la suite completa, el lint y el build; ajustar los tests
    que afirman el estado oculto (están pensados para la llave
    apagada: con la llave encendida deben actualizarse o invertirse).
+   Volver a meter la suite solo-empleados en la suite por defecto
+   (quitar `TESTS_EMPLEADOS_DORMIDOS` de `vitest.config.ts` y el
+   denominador dormido de cobertura) y quitar los `globIgnores` de
+   chunks dormidos en `vite.config.ts` (nota 2026-12-22).
 4. Revisar `docs/MANUAL-USUARIO.md` y `docs/ARQUITECTURA.md` para
    volver a describir Equipo, cuentas y «La tienda ahora mismo»
    como funciones visibles, y escribir un ADR nuevo que sustituya a
@@ -164,3 +168,40 @@ deuda vencida y el borrado pasa a ser la opción por defecto. Motivo
 del plazo: medio año sin uso basta para saber si la tienda necesita
 empleados; más tiempo solo acumula mocks, tests con la llave encendida
 y superficie que mantener en cada refactor.
+
+## Nota dormir de verdad (2026-12-22)
+
+Alain decidió que los empleados tal vez vuelvan en el futuro: se
+duerme de verdad, sin borrar código ni backend, y la fecha de
+caducidad de arriba (antes del 2027-06-30) se mantiene.
+
+- **Fuera del teléfono:** el código vivo (App, router, Ventas,
+  Fiados, Caja, Resúmenes, indicador de sync, «Nube y
+  sincronización», cobro, abonos, red WiFi) ya no importa
+  estáticamente los stores de empleado/equipo/turnos/avisos. La
+  puerta es `src/stores/empleadosDormidos.ts`: con la llave apagada
+  nadie pide la carga y la app lee un sustituto en reposo («sin
+  sesión, sin equipo, sin turno»); con la llave encendida cada
+  pantalla pide el import() dinámico y el store real sustituye al
+  reposo. Los chunks dormidos (vistas, PanelTurno, stores y
+  servicios) salen del precache (`globIgnores` en `vite.config.ts`)
+  y quedan en la caché runtime `empleados-dormidos` tras la primera
+  descarga. La guarda de «turno abierto» al cerrar el período se lee
+  de la tabla Dexie, para no depender de descargar el chunk dormido.
+- **Fuera de CI:** la suite solo-empleados (18 archivos que prueban
+  solo este sistema con la llave encendida) ya no corre en la suite
+  por defecto; se corre con `npm run test:empleados`. Los archivos
+  que mockean la llave pero protegen caminos vivos (sync de fondo,
+  tiempo real, canal WiFi, validación, conflictos) siguen en la
+  suite por defecto. La cobertura por defecto excluye el código
+  dormido del denominador y mide el código vivo con los umbrales de
+  siempre, sin bajarlos.
+- **Superficie diaria:** Clientes sale del menú «Más» (la ficha y el
+  directorio se abren desde Fiados; fiados y clientes quedan
+  enteros), Nube y WiFi salen de «Más» en prominencia (la nube desde
+  el indicador de la cabecera; el WiFi dentro de «Nube y
+  sincronización» como «Pasar a otro teléfono sin internet», sin
+  tocar la mecánica de sync, el tiempo real ni el fondo de 45 s), el
+  libro diario queda tras el «Diagnóstico contable» colapsado en
+  Resúmenes sin tocar su generación, y las notificaciones apagadas
+  ya no programan el aviso de producto agotado.

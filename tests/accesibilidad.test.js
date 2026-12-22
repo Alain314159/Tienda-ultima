@@ -242,11 +242,12 @@ describe('encabezados para TalkBack (5.6)', () => {
       'Cuadre por período',
       'Comparar dos períodos',
       'Anulaciones del período',
-      'Libro diario',
+      // Dormir superficie (2026-12-22): libro tras diagnóstico colapsado.
+      'Diagnóstico contable',
     ]);
     await w
       .findAll('button')
-      .filter((b) => b.text().includes('Ver libro diario'))[0]
+      .filter((b) => b.text().includes('Ver diagnóstico'))[0]
       .trigger('click');
     await flushPromises();
     // «Cuadre por producto» ya no es un h3: es un botón que expande la
@@ -257,7 +258,7 @@ describe('encabezados para TalkBack (5.6)', () => {
       'Resumen',
       'Balanza de comprobación',
       'Balance general (estado de situación) — período filtrado',
-      'Diagnóstico',
+      'Libro contra saldos del sistema',
       'Últimos asientos',
     ]);
     w.unmount();

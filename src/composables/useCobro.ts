@@ -11,7 +11,7 @@ import { genId } from '../utils/id';
 import { P } from '../utils/persistencia';
 import { db, seguimiento } from '../db';
 import { firmaVenta } from '../services/modoEmpleado';
-import { useEmpleadoStore } from '../stores/useEmpleadoStore';
+import { cargarStoresEmpleados, empleadoSiCargado } from '../stores/empleadosDormidos';
 import { aplicarLotesEnBD } from '../services/fifo';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
@@ -401,7 +401,12 @@ export function useCobro() {
       // pero SÍ el dispositivo (sin él la cola de sync no sabría qué
       // ventas son de este teléfono en la primera subida). La firma se
       // decide ANTES de la transacción: dentro no se lee ningún store.
-      const empleadoStore = useEmpleadoStore();
+      // Dormir de verdad (ADR-0015): sin import estático del store de
+      // empleados; con la llave encendida se espera a que el store
+      // dormido cargue para firmar con el empleado, y con la llave
+      // apagada cargar no importa nada y el reposo firma como jefe.
+      await cargarStoresEmpleados();
+      const empleadoStore = empleadoSiCargado();
       const firma = firmaVenta(
         empleadoStore.haySesionEmpleado ? empleadoStore.empleadoActivo : null,
         seguimiento.idDispositivo

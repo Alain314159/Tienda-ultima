@@ -4,7 +4,7 @@
  *
  * - H-P3/H-P4: los avisos de SW fallido, BD bloqueada y versión nueva
  *   aparecen al disparar sus eventos; el escaneo axe va acotado a los
- *   banners; y con los tres visibles, «Ver libro diario» (Resúmenes)
+ *   banners; y con los tres visibles, «Ver diagnóstico» (Resúmenes)
  *   sigue siendo clicable — la lección del fix E2E (el banner fijo
  *   «Avisos de datos» tapaba ese botón).
  * - H-P1: gasto con fecha futura se rechaza en el navegador (toast y
@@ -130,7 +130,7 @@ const BANNER_BLOQUEADA = 'Cierra la otra pestaña o ventana de Tienda Pro';
 const BANNER_VERSION = 'Hay una versión nueva de Tienda Pro';
 
 test.describe('lote r4 — H-P3/H-P4 en el navegador', () => {
-  test('los tres avisos aparecen, pasan axe y no tapan «Ver libro diario»', async ({ page }) => {
+  test('los tres avisos aparecen, pasan axe y no tapan «Ver diagnóstico»', async ({ page }) => {
     const errores = vigilarErrores(page);
     await page.goto(BASE_URL, { waitUntil: 'domcontentloaded' });
     await expect(page.locator('nav button:has-text("Ventas")').first()).toBeVisible();
@@ -156,13 +156,13 @@ test.describe('lote r4 — H-P3/H-P4 en el navegador', () => {
     await expect(page.getByText(BANNER_BLOQUEADA)).toBeHidden();
     await expect(page.getByText(BANNER_SW)).toBeVisible();
 
-    // Lección del fix E2E: con los avisos visibles, «Ver libro diario»
+    // Lección del fix E2E: con los avisos visibles, «Ver diagnóstico»
     // tiene que seguir siendo clicable (los banners van en flujo normal,
     // arriba del todo, no fijos abajo).
     await page.goto(BASE_URL + '#/resumenes', { waitUntil: 'domcontentloaded' });
     await expect(page.getByText(BANNER_SW)).toBeVisible();
-    await page.getByRole('button', { name: 'Ver libro diario', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Ocultar libro diario', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Ver diagnóstico', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Ocultar diagnóstico', exact: true })).toBeVisible();
 
     expect(errores).toEqual([]);
   });

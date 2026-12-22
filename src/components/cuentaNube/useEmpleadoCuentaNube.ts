@@ -4,13 +4,16 @@
  * Login directo con usuario + contraseña (ADR-0013).
  */
 import { ref } from 'vue';
-import { useEmpleadoStore } from '../../stores/useEmpleadoStore';
+import { cargarStoresEmpleados, empleadoSiCargado } from '../../stores/empleadosDormidos';
 import { useNubeStore } from '../../stores/useNubeStore';
 import { toastMsg } from '../../utils/toast';
 import { Log } from '../../services/logger';
 
 export function useEmpleadoCuentaNube() {
-  const empleado = useEmpleadoStore();
+  // Dormir de verdad (ADR-0015): el store real se pide por import()
+  // dinámico al entrar como empleado (esta pantalla solo existe con
+  // la llave encendida); hasta entonces no se descarga nada dormido.
+  const empleado = () => empleadoSiCargado();
   const nube = useNubeStore();
 
   const empUsuario = ref('');
@@ -31,9 +34,10 @@ export function useEmpleadoCuentaNube() {
     empOcupado.value = true;
     empAviso.value = '';
     try {
-      await empleado.iniciarSesion(empUsuario.value, empClave.value);
+      await cargarStoresEmpleados();
+      await empleado().iniciarSesion(empUsuario.value, empClave.value);
       empClave.value = '';
-      toastMsg(`Sesión de empleado: ${empleado.empleadoActivo?.nombre ?? ''}`);
+      toastMsg(`Sesión de empleado: ${empleado().empleadoActivo?.nombre ?? ''}`);
     } catch (e) {
       empAviso.value = e instanceof Error ? e.message : 'No se pudo entrar. Inténtalo de nuevo.';
       Log.error('CuentaNube: entrar como empleado falló', e);
@@ -51,16 +55,17 @@ export function useEmpleadoCuentaNube() {
    */
   async function entrarNubeEmpleado(): Promise<void> {
     if (empOcupado.value) return;
-    const usuario = empleado.empleadoActivo?.usuario;
+    const usuario = empleado().empleadoActivo?.usuario;
     if (!usuario) return;
     empOcupado.value = true;
     empAviso.value = '';
     try {
-      await empleado.iniciarSesion(usuario, empClaveNube.value);
+      await cargarStoresEmpleados();
+      await empleado().iniciarSesion(usuario, empClaveNube.value);
       empClaveNube.value = '';
       // El login pudo caer al local (contraseña de la nube distinta o
       // cuenta aún no creada): no decir «lista» si no fue por nube.
-      if (empleado.entradaPorNube) {
+      if (empleado().entradaPorNube) {
         toastMsg('Cuenta en la nube lista');
         // La membresía baja con la próxima vuelta: se fuerza una para que
         // el vínculo se vea ya como vinculado.
@@ -79,7 +84,7 @@ export function useEmpleadoCuentaNube() {
 
   /** Cierra la sesión del empleado: la local y la de nube (ver `cerrarSesion`). */
   function salirEmpleado(): void {
-    void empleado.cerrarSesion();
+    void empleado().cerrarSesion();
     toastMsg('Sesión de empleado cerrada');
   }
 

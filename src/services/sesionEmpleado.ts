@@ -78,31 +78,13 @@ export function finDelDiaMs(ahoraMs: number = Date.now()): number {
 }
 
 /**
- * Texto único sobre cuánto dura qué (W5, 2026-12-09, §11: «Nube y
- * cuenta» decía «el día» y Equipo «7 días» y parecían contradecirse).
- * Son DOS cosas distintas y las dos son verdad:
- * - LA SESIÓN dura EL DÍA: hasta la medianoche local; al día siguiente
- *   hay que volver a entrar.
- * - LA CREDENCIAL (el permiso para entrar sin internet) vale 7 DÍAS
- *   y se renueva sola al entrar y tras cada sincronización; con
- *   credencial INDEFINIDA no caduca nunca (`indefinida: true`).
- * Lo usan «Nube y cuenta» y Equipo con el mismo texto, para no volver
- * a divergir.
+ * `sesionVigente`, `textoDuracionSesionEmpleado` y `textoVinculo`
+ * viven en `modoEmpleado.ts` (reglas puras): el código vivo que solo
+ * necesita esas reglas no arrastra este servicio dormido al bundle de
+ * arranque (ADR-0015, dormir de verdad). Se reexportan para que los
+ * consumidores dormidos y los tests sigan importándolas desde aquí.
  */
-export function textoDuracionSesionEmpleado(indefinida = false): string {
-  return (
-    'La sesión del empleado dura el día (hasta medianoche: al día siguiente hay que volver a entrar). ' +
-    (indefinida
-      ? 'La credencial para entrar sin internet no caduca.'
-      : 'La credencial para entrar sin internet vale 7 días y se renueva sola al entrar y tras cada sincronización.')
-  );
-}
-
-/** ¿Sigue vigente esta sesión? Sin sesión o caducada = no vigente. */
-export function sesionVigente(sesion: SesionEmpleadoLocal | null, ahoraMs: number = Date.now()): boolean {
-  if (!sesion) return false;
-  return sesion.expiraMs > ahoraMs && sesion.inicioMs <= ahoraMs;
-}
+export { sesionVigente, textoDuracionSesionEmpleado, textoVinculo } from './modoEmpleado';
 
 function leerSesionLocal(): SesionEmpleadoLocal | null {
   try {
@@ -349,15 +331,6 @@ export function vinculoCuentaDe(empleado: Empleado | null, miembro: Miembro | un
   if (miembro?.authUserId) return 'vinculada';
   if (empleado?.usuario) return 'pendiente';
   return 'sin-cuenta';
-}
-
-/** Texto corto del vínculo para «Nube y cuenta». */
-export function textoVinculo(vinculo: VinculoCuenta): string {
-  return vinculo === 'vinculada'
-    ? 'Cuenta vinculada'
-    : vinculo === 'pendiente'
-      ? 'Cuenta pendiente de vincular'
-      : 'Sin cuenta';
 }
 
 /** El `cliente` de las funciones de nube de este archivo es el cliente Supabase entero: en los tests se pasa uno falso (solo `auth`/`rpc`) y en la app el real. */

@@ -172,16 +172,34 @@ export default defineConfig(({ mode }) => {
             // emparejamiento) y schemas SÍ se quedan: son la vía sin
             // internet para emparejar y para guardar, sin fallback.
             globIgnores: [
-              // Oleada 4: vistas dormidas de cuentas/empleados
-              // (ADR-0015, llave apagada): el bundler emite sus chunks
-              // aunque las rutas no se registren, pero no se
-              // precachean — nadie puede abrirlas. Al reactivar la
-              // llave hay que quitar estas líneas (ver ADR-0015).
+              // Oleada 4 + dormir de verdad (2026-12-22): todo el
+              // sistema de cuentas/empleados dormido (ADR-0015, llave
+              // apagada) fuera del precache. Las vistas ya salían en
+              // la oleada 4; ahora también los stores y servicios,
+              // porque el código vivo ya no los importa
+              // estáticamente: solo llegan por import() dinámico tras
+              // la llave (src/stores/empleadosDormidos.ts) y quedan en
+              // la caché runtime 'empleados-dormidos' de abajo tras la
+              // primera descarga. Con la llave apagada el teléfono no
+              // los descarga ni los guarda. Al reactivar la llave hay
+              // que quitar estas líneas (ver ADR-0015).
               'assets/EquipoView-*.js',
               'assets/EquipoView-*.css',
               'assets/TiendaAhoraView-*.js',
               'assets/TiendaAhoraView-*.css',
               'assets/TurnosEmpleadosView-*.js',
+              'assets/TurnosEmpleadosView-*.css',
+              'assets/PanelTurno-*.js',
+              'assets/PanelTurno-*.css',
+              'assets/useEmpleadoStore-*.js',
+              'assets/useEquipoStore-*.js',
+              'assets/useTurnosStore-*.js',
+              'assets/useAvisosStore-*.js',
+              'assets/sesionEmpleado-*.js',
+              'assets/empleados-*.js',
+              'assets/revocacion-*.js',
+              'assets/tiendaAhora-*.js',
+              'assets/avisos-*.js',
               'screenshots/*.png',
               'mockServiceWorker.js',
               'assets/jspdf.es.min-*.js',
@@ -198,6 +216,26 @@ export default defineConfig(({ mode }) => {
             // data:` en index.html) bloquearía igualmente cualquier
             // fuente remota, así que la regla estaba muerta.
             runtimeCaching: [
+              {
+                // Dormir de verdad (ADR-0015): chunks de
+                // empleados/cuentas fuera del precache (globIgnores).
+                // Solo se piden con la llave encendida (o el nombre de
+                // un vendedor en «Ventas en conflicto», o turnos
+                // activos): CacheFirst con hash de contenido, igual
+                // que los vendors bajo demanda, para que tras la
+                // primera descarga funcionen sin internet.
+                urlPattern:
+                  /\/assets\/(EquipoView|TiendaAhoraView|TurnosEmpleadosView|PanelTurno|useEmpleadoStore|useEquipoStore|useTurnosStore|useAvisosStore|sesionEmpleado|empleados|revocacion|tiendaAhora|avisos)-[^/]+\.(js|css)$/,
+                handler: 'CacheFirst',
+                options: {
+                  cacheName: 'empleados-dormidos',
+                  expiration: {
+                    maxEntries: 32,
+                    maxAgeSeconds: 60 * 60 * 24 * 30,
+                  },
+                  cacheableResponse: { statuses: [0, 200] },
+                },
+              },
               {
                 // Vendors bajo demanda (P2-A + W-P4 + REN-E1/REN-P1): CacheFirst es seguro
                 // porque los nombres llevan hash de contenido; al
@@ -280,7 +318,7 @@ export default defineConfig(({ mode }) => {
         resolveDependencies(_filename, deps) {
           return deps.filter(
             (d) =>
-              !/(jspdf|html2canvas|canvg-vendor|chart-vendor|supabase-vendor|jsqr-vendor|qr-vendor|search-vendor|zxing-vendor)/.test(
+              !/(jspdf|html2canvas|canvg-vendor|chart-vendor|supabase-vendor|jsqr-vendor|qr-vendor|search-vendor|zxing-vendor|EquipoView|TiendaAhoraView|TurnosEmpleadosView|PanelTurno|useEmpleadoStore|useEquipoStore|useTurnosStore|useAvisosStore|sesionEmpleado|empleados|revocacion|tiendaAhora|avisos)/.test(
                 d
               )
           );

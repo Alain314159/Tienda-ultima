@@ -334,10 +334,12 @@ describe('R3 P4/M4: BottomNav «Más» y sheet Más', () => {
     });
     await flushPromises();
     const iconos = w.findAllComponents(AppIcon).map((c) => c.props('name'));
-    expect(iconos).toContain('contact');
+    // Dormir superficie (2026-12-22): Clientes sale de «Más» (ficha
+    // desde Fiados) y la nube se abre desde el indicador de cabecera.
+    expect(iconos).not.toContain('contact');
+    expect(iconos).not.toContain('cloud');
     expect(iconos).toContain('user-cog');
     expect(iconos).toContain('calendar-clock');
-    expect(iconos).toContain('cloud');
     expect(iconos).toContain('activity');
     expect(iconos).not.toContain('refresh');
     expect(w.text()).toContain('La tienda ahora mismo');
@@ -509,9 +511,13 @@ describe('R8: CajaView — arqueo directo y asistente «Cerrar el día»', () =>
     // saltan: ver el test siguiente.
     await db.empleados.put({ id: 'e1', nombre: 'Ana', activo: true });
     const w = montarCaja();
-    await flushPromises();
-    await esperar(100);
-    await flushPromises();
+    // Dormir de verdad (2026-12-22): el equipo se carga por import()
+    // dinámico; se espera a que el asistente lo refleje en vez de un
+    // tiempo fijo.
+    await vi.waitFor(() => expect(w.text()).toContain('1 · Pedir cambios pendientes'), {
+      timeout: 10000,
+      interval: 50,
+    });
     const txt = w.text();
     expect(txt).toContain('Cerrar el día');
     expect(txt).toContain('1 · Pedir cambios pendientes');

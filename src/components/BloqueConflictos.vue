@@ -48,7 +48,7 @@
 import { onMounted, ref } from 'vue';
 import { db } from '../db';
 import { useVentasStore, MOTIVOS_ANULACION } from '../stores/useVentasStore';
-import { useEquipoStore } from '../stores/useEquipoStore';
+import { cargarEquipoDormido, useEquipoDormido } from '../stores/empleadosDormidos';
 import { useUIStore } from '../stores/useUIStore';
 import { resolverConflictosStock } from '../services/conflictos';
 import { fmt, fmtFH } from '../utils/formato';
@@ -59,7 +59,9 @@ import { itemsVenta, vendedorDeVenta } from '../types';
 import type { Venta } from '../types';
 
 const ventasStore = useVentasStore();
-const equipo = useEquipoStore();
+// Dormir de verdad (ADR-0015): el equipo solo se carga si un
+// conflicto lo vendió un empleado y hay que mostrar su nombre.
+const equipo = useEquipoDormido();
 const ui = useUIStore();
 const cargando = ref(true);
 
@@ -69,6 +71,10 @@ onMounted(async () => {
     // Re-juego al entrar: el stock pudo cambiar desde la última sincronización.
     await resolverConflictosStock(db);
     await ventasStore.cargarVentas();
+    if (ventasStore.ventasEnConflicto.some((v) => vendedorDeVenta(v) !== 'jefe')) {
+      await cargarEquipoDormido();
+      await equipo.value.cargaEquipo.asegurar();
+    }
   } catch (e) {
     console.warn('bloque-conflictos: no se pudo revisar', e);
   } finally {
@@ -79,7 +85,7 @@ onMounted(async () => {
 function nombreVendedor(v: Venta): string {
   const id = vendedorDeVenta(v);
   if (id === 'jefe') return 'Jefe';
-  return equipo.empleadoPorId(id)?.nombre ?? 'Empleado';
+  return equipo.value.empleadoPorId(id)?.nombre ?? 'Empleado';
 }
 
 function resumenItems(v: Venta): string {

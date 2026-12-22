@@ -34,7 +34,7 @@
 import { computed } from 'vue';
 import { useNubeStore } from '../stores/useNubeStore';
 import { useRedTiendaStore } from '../stores/useRedTiendaStore';
-import { useEmpleadoStore } from '../stores/useEmpleadoStore';
+import { cargarStoresEmpleados, useEmpleadoDormido } from '../stores/empleadosDormidos';
 // C1: la conectividad real (plugin nativo en Android, useOnline en web).
 // «Sin conexión» si CUALQUIERA de las dos fuentes dice que no hay:
 // en Android manda el plugin nativo, en web ambas coinciden.
@@ -46,7 +46,10 @@ const emit = defineEmits(['abrir-cuenta']);
 
 const nube = useNubeStore();
 const red = useRedTiendaStore();
-const empleado = useEmpleadoStore();
+// Dormir de verdad (ADR-0015): sin import estático del store de
+// empleados; con la llave encendida llega por import() dinámico.
+const empleado = useEmpleadoDormido();
+if (CUENTAS_EMPLEADOS_ACTIVO) void cargarStoresEmpleados();
 
 /**
  * ¿Hay a dónde mandar los cambios? Nube (sesión iniciada), red local
@@ -60,7 +63,7 @@ const empleado = useEmpleadoStore();
  * nube, la primera subida manda todo lo local.
  */
 const hayDestinoSync = computed(
-  () => !!nube.sesionCorreo || red.hayEquipo || (CUENTAS_EMPLEADOS_ACTIVO && empleado.haySesionEmpleado)
+  () => !!nube.sesionCorreo || red.hayEquipo || (CUENTAS_EMPLEADOS_ACTIVO && empleado.value.haySesionEmpleado)
 );
 
 const estado = computed(() => {

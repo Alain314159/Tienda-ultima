@@ -229,7 +229,7 @@ import { generarTextoRecordatorioFiado } from '../utils/whatsapp';
 import type { Fiado } from '../types';
 import { useFiadosStore, saldoPendienteDe, esFiadoVencido, ultimoAbonoDe } from '../stores/useFiadosStore';
 import { useClientesStore } from '../stores/useClientesStore';
-import { useEmpleadoStore } from '../stores/useEmpleadoStore';
+import { cargarStoresEmpleados, useEmpleadoDormido } from '../stores/empleadosDormidos';
 import { CUENTAS_EMPLEADOS_ACTIVO } from '../features';
 import { useConfigStore } from '../stores/useConfigStore';
 import { useUIStore } from '../stores/useUIStore';
@@ -265,14 +265,17 @@ const props = defineProps({
 // ADR-0015: con las cuentas desactivadas la variante empleado no
 // existe (la ruta /ventas/abonos ni se registra).
 const esVarianteEmpleado = computed(() => CUENTAS_EMPLEADOS_ACTIVO && props.varianteEmpleado);
-const empleadoStore = useEmpleadoStore();
+// Dormir de verdad (ADR-0015): sin import estático del store de
+// empleados; con la llave encendida llega por import() dinámico.
+const empleadoStore = useEmpleadoDormido();
+if (CUENTAS_EMPLEADOS_ACTIVO) void cargarStoresEmpleados();
 /**
  * ¿El empleado de esta variante no puede cobrar abonos? (Lote A10).
  * Solo aplica en la variante empleado: el jefe en `fiados` nunca está
  * bloqueado ni revocado.
  */
 const empleadoSinAcceso = computed(
-  () => esVarianteEmpleado.value && (empleadoStore.bloqueado || empleadoStore.revocado)
+  () => esVarianteEmpleado.value && (empleadoStore.value.bloqueado || empleadoStore.value.revocado)
 );
 // Carga perezosa (4.8): `fiados` no se carga al arrancar; la vista la
 // asegura al entrar. Los clientes también (el teléfono del recordatorio

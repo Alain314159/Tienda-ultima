@@ -9,8 +9,8 @@
         <DialogDescription class="sr-only">
           {{
             CUENTAS_EMPLEADOS_ACTIVO
-              ? 'Fiados, clientes, equipo, caja, resúmenes, turnos y empleados, la tienda ahora mismo, compartir por WiFi, nube y cuenta y ajustes.'
-              : 'Fiados, clientes, caja, resúmenes, compartir por WiFi, nube y sincronización y ajustes.'
+              ? 'Fiados, equipo, caja, resúmenes, turnos y empleados, la tienda ahora mismo y ajustes.'
+              : 'Fiados, caja, resúmenes y ajustes.'
           }}
         </DialogDescription>
         <div class="handle"></div>
@@ -20,11 +20,11 @@
           <button class="sheet-btn" :class="{ activo: sec === 'fiados' }" @click="$emit('ir', 'fiados')">
             <icon name="credit-card" :size="22"></icon>Fiados
           </button>
-          <!-- R3 M4: cada entrada con su icono: antes «users» se repetía
-               en Clientes, Equipo y Turnos y «refresh» en Nube y cuenta. -->
-          <button class="sheet-btn" :class="{ activo: sec === 'clientes' }" @click="$emit('ir', 'clientes')">
-            <icon name="contact" :size="22"></icon>Clientes
-          </button>
+          <!-- Dormir superficie (2026-12-22): Clientes fuera de «Más».
+               La ficha y el directorio se abren desde Fiados («Ver
+               directorio de clientes» y el nombre de cada deudor), que
+               es donde se mira quién debe; la ruta /clientes sigue
+               existiendo y los fiados/clientes quedan enteros. -->
           <!-- Lote A4: Equipo, solo el jefe (el guard bloquea /equipo en modo empleado).
                ADR-0015: oculto con las cuentas desactivadas. -->
           <button
@@ -87,15 +87,14 @@
           </button>
         </div>
 
-        <div class="sheet-group">Sincronización y ajustes</div>
+        <!-- Dormir superficie (2026-12-22): Nube y WiFi fuera de
+             «Más» en prominencia, sin tocar la mecánica de sync. La
+             nube se abre desde el indicador de la cabecera (ya
+             existía) y el WiFi vive dentro de «Nube y
+             sincronización» como «Pasar a otro teléfono sin
+             internet». -->
+        <div class="sheet-group">Ajustes</div>
         <div class="sheet-grid">
-          <button class="sheet-btn u-c9d5f6b8" @click="$emit('abrir-sync')">
-            <icon name="share" :size="22"></icon>Compartir por WiFi
-          </button>
-          <button class="sheet-btn u-c9d5f6b8" @click="$emit('abrir-cuenta')">
-            <icon name="cloud" :size="22"></icon
-            >{{ CUENTAS_EMPLEADOS_ACTIVO ? 'Nube y cuenta' : 'Nube y sincronización' }}
-          </button>
           <button class="sheet-btn u-c9d5f6b8" @click="$emit('abrir-ajustes')">
             <icon name="settings" :size="22"></icon>Ajustes
           </button>
@@ -119,7 +118,7 @@ defineProps({
   conflictos: { type: Number, default: 0 },
 });
 
-const emit = defineEmits(['cerrar', 'ir', 'abrir-ajustes', 'abrir-sync', 'abrir-cuenta']);
+const emit = defineEmits(['cerrar', 'ir', 'abrir-ajustes']);
 
 /** A-E3: reka-ui cierra con Escape/click fuera -> lo tratamos como cerrar. */
 function onOpenChange(open: boolean) {

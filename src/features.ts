@@ -20,9 +20,15 @@
  *   cuentas.
  *
  * El código de empleados y cuentas NO se borró: stores, servicios,
- * vistas y sync siguen en el repo, solo inalcanzables desde la UI,
- * y sus tests siguen corriendo con la llave encendida (mock). Para
- * retomarlo: poner esta constante en `true` y seguir la guía de
- * ADR-0015 (reactivar también el job e2e de cuentas en CI).
+ * vistas y sync siguen en el repo, solo inalcanzables desde la UI.
+ * Dormir de verdad (2026-12-22): el código vivo tampoco lo importa
+ * estáticamente — llega por import() dinámico tras esta llave desde
+ * `src/stores/empleadosDormidos.ts` — así que sus chunks no van en el
+ * bundle de arranque ni en el precache, y la suite solo-empleados
+ * corre aparte (`npm run test:empleados`, fuera de la suite por
+ * defecto y de CI). Para retomarlo: poner esta constante en `true`
+ * y seguir la guía de ADR-0015 (quitar los `globIgnores` dormidos de
+ * vite.config.ts, volver a meter la suite dormida en la suite por
+ * defecto y reactivar el job e2e de cuentas en CI).
  */
 export const CUENTAS_EMPLEADOS_ACTIVO = false;

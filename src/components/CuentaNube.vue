@@ -33,14 +33,14 @@ import { useRouter } from 'vue-router';
 import { DialogRoot, DialogPortal, DialogOverlay, DialogContent, DialogTitle, DialogDescription } from 'reka-ui';
 import { db, seguimiento } from '../db';
 import { recargarTodoStores } from '../stores/recarga';
-import { useEmpleadoStore } from '../stores/useEmpleadoStore';
+import { cargarStoresEmpleados, useEmpleadoDormido } from '../stores/empleadosDormidos';
 import { useNubeStore } from '../stores/useNubeStore';
 import { useRedTiendaStore } from '../stores/useRedTiendaStore';
 import { useUIStore } from '../stores/useUIStore';
 import { toastMsg } from '../utils/toast';
 import { TOAST } from '../constants';
 import { Log } from '../services/logger';
-import { textoVinculo, textoDuracionSesionEmpleado } from '../services/sesionEmpleado';
+import { textoVinculo, textoDuracionSesionEmpleado } from '../services/modoEmpleado';
 import { alVolverDeGoogle, salirDeNube, sesionNube, entrarConGoogle, googleListo } from '../sync/nube';
 import SyncDescartes from './syncWifi/SyncDescartes.vue';
 import { useDescartesSync } from './syncWifi/useDescartesSync';
@@ -50,7 +50,7 @@ import { CUENTAS_EMPLEADOS_ACTIVO } from '../features';
 defineOptions({ name: 'CuentaNube' });
 
 const props = defineProps({ abierto: Boolean });
-const emit = defineEmits(['cerrar']);
+const emit = defineEmits(['cerrar', 'abrir-sync']);
 
 /** A-E3: reka-ui cierra con Escape/click fuera -> lo tratamos como cerrar. */
 function onOpenChange(open: boolean) {
@@ -64,7 +64,12 @@ const nube = useNubeStore();
 const ui = useUIStore();
 const router = useRouter();
 /** Sesión local del empleado (Lote A5): usuario + contraseña, sin internet vale. */
-const empleado = useEmpleadoStore();
+// Dormir de verdad (ADR-0015): sin import estático del store de
+// empleados; con la llave encendida llega por import() dinámico y el
+// formulario de empleado aparece cuando el store real sustituye al
+// reposo.
+const empleado = useEmpleadoDormido();
+if (CUENTAS_EMPLEADOS_ACTIVO) void cargarStoresEmpleados();
 /**
  * ¿Hay a dónde mandar los cambios? (misma regla que SyncIndicador:
  * sesión de nube, equipo emparejado o sesión de empleado activa, cuyo
@@ -73,7 +78,7 @@ const empleado = useEmpleadoStore();
  */
 const red = useRedTiendaStore();
 const hayDestinoSync = computed(
-  () => !!nube.sesionCorreo || red.hayEquipo || (CUENTAS_EMPLEADOS_ACTIVO && empleado.haySesionEmpleado)
+  () => !!nube.sesionCorreo || red.hayEquipo || (CUENTAS_EMPLEADOS_ACTIVO && empleado.value.haySesionEmpleado)
 );
 const { empUsuario, empClave, empClaveNube, empOcupado, empAviso, entrarEmpleado, entrarNubeEmpleado, salirEmpleado } =
   useEmpleadoCuentaNube();
@@ -265,7 +270,8 @@ onMounted(async () => {
   await cargarDescartes();
   // Sesión local del empleado (Lote A5): se restaura al abrir el panel
   // para no mostrar «sin sesión» con una sesión del día guardada.
-  await empleado.cargarSesion();
+  await cargarStoresEmpleados();
+  await empleado.value.cargarSesion();
   // App.vue ya restaura la sesión al arrancar; si el panel se abre antes
   // de que termine (o la sesión quedó pendiente por falta de red), se
   // intenta aquí para no mostrar «Sin sesión» con una sesión guardada.
@@ -570,6 +576,19 @@ onBeforeUnmount(() => {
             Cancelar
           </button>
         </template>
+
+        <!-- Dormir superficie (2026-12-22): el WiFi ya no tiene
+             entrada propia en «Más»; vive aquí, dentro de la
+             sincronización, sin tocar su mecánica. -->
+        <section aria-label="Pasar a otro teléfono sin internet">
+          <p class="nube-texto">
+            <strong>Pasar a otro teléfono sin internet.</strong> Comparte los datos por WiFi local con otro teléfono,
+            sin pasar por la nube.
+          </p>
+          <button class="nube-boton nube-secundario" type="button" @click="$emit('abrir-sync')">
+            Compartir por WiFi
+          </button>
+        </section>
 
         <!-- W-P1: versiones que perdieron en la sync (nube o WiFi), con restaurar. -->
         <section

@@ -404,8 +404,8 @@ describe('punto 10: Resúmenes, comparar dos períodos y Libro Diario coherente'
     const w = montar(ResumenesView, {
       global: { components: { Icon: AppIcon }, stubs: { teleport: true }, plugins: [router] },
     });
-    await esperar(() => w.text().includes('Ver libro diario'));
-    await botonConTexto(w, 'Ver libro diario').trigger('click');
+    await esperar(() => w.text().includes('Ver diagnóstico'));
+    await botonConTexto(w, 'Ver diagnóstico').trigger('click');
     await esperar(() => w.text().includes('lo sigue al cambiarlo'));
     expect(w.text()).toContain('lo sigue al cambiarlo');
     const desdeAntes = w.find('#libro-desde').element.value;

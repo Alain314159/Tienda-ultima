@@ -71,10 +71,11 @@ function montar(componente, props = {}) {
 }
 
 describe('SheetMas: grupos renombrados', () => {
-  it('muestra Tienda, Finanzas y Sincronización y ajustes (sin los nombres viejos)', async () => {
+  it('muestra Tienda, Finanzas y Ajustes (sin los nombres viejos)', async () => {
     const w = montar(SheetMas, { abierto: true, sec: 'dashboard' });
     const grupos = w.findAll('.sheet-group').map((g) => g.text().trim());
-    expect(grupos).toEqual(['Tienda', 'Finanzas', 'Sincronización y ajustes']);
+    // Dormir superficie (2026-12-22): Nube/WiFi fuera de «Más».
+    expect(grupos).toEqual(['Tienda', 'Finanzas', 'Ajustes']);
     expect(w.text()).not.toContain('Operaciones');
     expect(w.text()).not.toContain('Finanzas y reportes');
     w.unmount();
@@ -100,10 +101,12 @@ describe('SheetMas: grupos renombrados', () => {
     expect(w.text()).not.toContain('Turnos y empleados');
     await porTexto('Resúmenes').trigger('click');
     expect(w.emitted('ir')).toContainEqual(['resumenes']);
-    await porTexto('Compartir por WiFi').trigger('click');
-    expect(w.emitted('abrir-sync')).toHaveLength(1);
-    await porTexto('Nube y sincronización').trigger('click');
-    expect(w.emitted('abrir-cuenta')).toHaveLength(1);
+    // Dormir superficie (2026-12-22): sin Clientes, Nube ni WiFi en
+    // «Más» (Clientes desde Fiados; nube desde la cabecera; WiFi
+    // dentro de «Nube y sincronización»).
+    expect(w.text()).not.toContain('Clientes');
+    expect(w.text()).not.toContain('Compartir por WiFi');
+    expect(w.text()).not.toContain('Nube y sincronización');
     await porTexto('Ajustes').trigger('click');
     expect(w.emitted('abrir-ajustes')).toHaveLength(1);
     w.unmount();
@@ -237,7 +240,14 @@ describe('HITO 2: ResumenesView (Cuadre + Libro diario, movidos de Reportes)', (
 
     const titulos = w.findAll('.card > h2.card-title').map((h) => h.text().trim());
     // (#6, lote N1: la tarjeta de anulaciones va entre el cuadre y el libro)
-    expect(titulos).toEqual(['Cuadre por período', 'Comparar dos períodos', 'Anulaciones del período', 'Libro diario']);
+    // Dormir superficie (2026-12-22): el libro diario vive tras el
+    // «Diagnóstico contable» colapsado.
+    expect(titulos).toEqual([
+      'Cuadre por período',
+      'Comparar dos períodos',
+      'Anulaciones del período',
+      'Diagnóstico contable',
+    ]);
     // El cuadre se genera solo al entrar (hoy, sin datos: ceros, no vacío)
     // R8: sin botón «Actualizar cuadre» (el cuadre se regenera solo).
     expect(w.text()).not.toContain('Actualizar cuadre');

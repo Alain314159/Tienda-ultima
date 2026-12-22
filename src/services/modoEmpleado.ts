@@ -13,8 +13,7 @@
  */
 import { esEmpleadoActivo } from '../types/empleado';
 import type { Empleado } from '../types/empleado';
-import type { SesionEmpleadoLocal } from './sesionEmpleado';
-import { sesionVigente } from './sesionEmpleado';
+import type { SesionEmpleadoLocal, VinculoCuenta } from './sesionEmpleado';
 import { vendedorDeVenta } from '../types';
 import type { Venta } from '../types';
 import { fechaLocal, hoyLocal } from '../utils/fecha';
@@ -35,6 +34,53 @@ export interface IdentidadEmpleadoActivo {
 export function identidadEmpleado(empleado: Empleado | null | undefined): IdentidadEmpleadoActivo | null {
   if (!empleado) return null;
   return { id: empleado.id, nombre: empleado.nombre, usuario: empleado.usuario ?? null };
+}
+
+/**
+ * ¿Sigue vigente esta sesión? Sin sesión o caducada = no vigente.
+ * Vive aquí (reglas puras) y no en `sesionEmpleado.ts` para que el
+ * código vivo que solo necesita la regla no arrastre el servicio de
+ * sesión entero al bundle de arranque (dormir de verdad, ADR-0015);
+ * `sesionEmpleado.ts` la reexporta para sus consumidores dormidos.
+ */
+export function sesionVigente(
+  sesion: Pick<SesionEmpleadoLocal, 'inicioMs' | 'expiraMs'> | null,
+  ahoraMs: number = Date.now()
+): boolean {
+  if (!sesion) return false;
+  return sesion.expiraMs > ahoraMs && sesion.inicioMs <= ahoraMs;
+}
+
+/**
+ * Texto único sobre cuánto dura qué (W5, 2026-12-09, §11: «Nube y
+ * cuenta» decía «el día» y Equipo «7 días» y parecían contradecirse).
+ * Son DOS cosas distintas y las dos son verdad:
+ * - LA SESIÓN dura EL DÍA: hasta la medianoche local; al día siguiente
+ *   hay que volver a entrar.
+ * - LA CREDENCIAL (el permiso para entrar sin internet) vale 7 DÍAS
+ *   y se renueva sola al entrar y tras cada sincronización; con
+ *   credencial INDEFINIDA no caduca nunca (`indefinida: true`).
+ * Lo usan «Nube y sincronización» y Equipo con el mismo texto, para
+ * no volver a divergir. Vive aquí por lo mismo que `sesionVigente`:
+ * «Nube y sincronización» es pantalla viva y no debe arrastrar el
+ * servicio de sesión dormido.
+ */
+export function textoDuracionSesionEmpleado(indefinida = false): string {
+  return (
+    'La sesión del empleado dura el día (hasta medianoche: al día siguiente hay que volver a entrar). ' +
+    (indefinida
+      ? 'La credencial para entrar sin internet no caduca.'
+      : 'La credencial para entrar sin internet vale 7 días y se renueva sola al entrar y tras cada sincronización.')
+  );
+}
+
+/** Texto corto del vínculo para «Nube y sincronización». */
+export function textoVinculo(vinculo: VinculoCuenta): string {
+  return vinculo === 'vinculada'
+    ? 'Cuenta vinculada'
+    : vinculo === 'pendiente'
+      ? 'Cuenta pendiente de vincular'
+      : 'Sin cuenta';
 }
 
 /** ¿La sesión local del empleado sigue vigente (dentro del día)? */

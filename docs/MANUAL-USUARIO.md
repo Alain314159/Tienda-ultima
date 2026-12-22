@@ -6,7 +6,7 @@
 
 Guía de uso de la app, sección por sección. Todo funciona sin internet: los datos se guardan en el teléfono y la sincronización (nube o WiFi) es opcional. Los importes se muestran en la moneda configurada y las fechas se interpretan en la hora local del teléfono.
 
-La barra inferior tiene cuatro secciones fijas — **Inicio, Ventas, Compras, Inventario** — y el botón **Más**, que abre el resto, agrupado en tres grupos: **Tienda** (Fiados, Clientes), **Finanzas** (Caja, Resúmenes) y **Sincronización y ajustes** (Compartir por WiFi, Nube y sincronización, Ajustes).
+La barra inferior tiene cuatro secciones fijas — **Inicio, Ventas, Compras, Inventario** — y el botón **Más**, que abre el resto, agrupado en tres grupos: **Tienda** (Fiados), **Finanzas** (Caja, Resúmenes) y **Ajustes**. Los **Clientes** se abren desde **Fiados** (directorio y ficha de cada deudor). La **nube** se abre tocando el indicador de sincronización de la cabecera, y dentro de **Nube y sincronización** está **Pasar a otro teléfono sin internet** (Compartir por WiFi).
 
 > **Consejo:** arriba de cada pantalla hay un icono de lupa para la búsqueda global (ver [Búsqueda global](#búsqueda-global)). El nombre de la tienda se cambia en **Ajustes**.
 >
@@ -100,7 +100,7 @@ Un abono mayor que el saldo se rechaza (no se recorta en silencio). El cliente n
 
 ### Directorio y ficha de cliente
 
-En **Más → Clientes** están solo las personas que deben o han debido (no cada comprador en efectivo). Toca un cliente para ver su ficha: cuánto debe, su historial de fiados, y sus datos (teléfono, notas y límite de crédito opcional). Desde la ficha puedes **Abonar** o **Saldar** cada fiado sin salir de ella, y recordarle la deuda por WhatsApp si tiene teléfono. Los clientes **sincronizan entre tus teléfonos** (nube y WiFi): si el mismo cliente se creó en dos teléfonos, la app los fusiona por nombre y los fiados quedan enlazados a la ficha que sobrevive.
+En **Más → Fiados → Ver directorio de clientes** están solo las personas que deben o han debido (no cada comprador en efectivo). Toca un cliente para ver su ficha: cuánto debe, su historial de fiados, y sus datos (teléfono, notas y límite de crédito opcional). Desde la ficha puedes **Abonar** o **Saldar** cada fiado sin salir de ella, y recordarle la deuda por WhatsApp si tiene teléfono. Los clientes **sincronizan entre tus teléfonos** (nube y WiFi): si el mismo cliente se creó en dos teléfonos, la app los fusiona por nombre y los fiados quedan enlazados a la ficha que sobrevive.
 
 ### Modo empleado
 
@@ -219,7 +219,7 @@ Antes de cerrar el período, en Caja, tarjeta **Cerrar día**: arquea la caja y 
 
 **Ruta:** **Más → Resúmenes**.
 
-La pantalla tiene las tarjetas **Cuadre por período**, **Comparar dos períodos**, **Anulaciones del período** y **Libro diario** (expandible).
+La pantalla tiene las tarjetas **Cuadre por período**, **Comparar dos períodos**, **Anulaciones del período** y **Diagnóstico contable** (colapsado: dentro vive el libro diario).
 
 ### Período
 
@@ -240,9 +240,9 @@ Dos botones muestran los totales del período: **Costo de lo vendido** (COGS por
 
 En la tarjeta **Comparar dos períodos** eliges el **período A** y el **período B** con un atajo (Hoy, Últimos 7 días, Mes actual, Mes anterior, Año actual) o con fechas a mano, y ves lado a lado **ventas, número de ventas, costo de lo vendido, ganancia bruta, gastos, mermas y ganancia neta**, con la diferencia de A contra B y su porcentaje. Por defecto compara el mes actual contra el mes anterior. Las cifras usan las mismas definiciones que el cuadre.
 
-### 4. Libro diario
+### 4. Diagnóstico contable (libro diario)
 
-El Libro diario es expandible (botón **Ver Libro diario**). Al entrar, la app regenera los asientos antes de leerlos, así que un libro desactualizado se repara solo. **Arranca en el período del cuadre de arriba y lo sigue** al cambiarlo, mientras no toques sus fechas **Desde / Hasta**: si las cambias (o tocas **Ver todo el historial**), el filtro del libro queda **independiente** del cuadre, y el texto de la tarjeta dice en qué estado está; con **Usar el período del cuadre** vuelve a seguirlo. Con el filtro puesto, la **balanza de comprobación** y los **últimos asientos** muestran solo ese período, y el **balance general** que se muestra es el acotado a ese período; sin filtro, el balance y el diagnóstico son de todo el historial (son una foto del momento, no un flujo). Sin filtro, carga todos los asientos desde el inicio y sus cifras son históricas. Lo que tiene es:
+El libro diario vive tras el **Diagnóstico contable** colapsado (botón **Ver diagnóstico**): es para diagnosticar descuadres, no para el día a día. Al entrar, la app regenera los asientos antes de leerlos, así que un libro desactualizado se repara solo. **Arranca en el período del cuadre de arriba y lo sigue** al cambiarlo, mientras no toques sus fechas **Desde / Hasta**: si las cambias (o tocas **Ver todo el historial**), el filtro del libro queda **independiente** del cuadre, y el texto de la tarjeta dice en qué estado está; con **Usar el período del cuadre** vuelve a seguirlo. Con el filtro puesto, la **balanza de comprobación** y los **últimos asientos** muestran solo ese período, y el **balance general** que se muestra es el acotado a ese período; sin filtro, el balance y el diagnóstico son de todo el historial (son una foto del momento, no un flujo). Sin filtro, carga todos los asientos desde el inicio y sus cifras son históricas. Lo que tiene es:
 
 - **Balanza de comprobación:** muestra si el libro diario está balanceado (debe = haber). Si aparece «Descuadre», algo no cuadra y hay que revisarlo. Con el filtro por período puesto, la balanza es solo de ese período.
 - **Balance general (estado de situación):** activos (caja, inventario y cuentas por cobrar), pasivo (pagos por fuera de caja: gastos que alguien pagó por fuera de la caja y la tienda se los debe) y patrimonio (capital aportado, resultado histórico y retiros de ganancia), con la identidad activo = pasivo + patrimonio.
@@ -259,8 +259,8 @@ Desde el 2026-12-14 el sistema de empleados y cuentas está **desactivado**: no 
 
 La sincronización sigue como antes de las cuentas:
 
-- **Nube y sincronización** (en **Más**): entras con tu **cuenta de Google** y los datos se guardan en la nube (Supabase), iguales en todos tus teléfonos. Ahí también se ve el estado de la sincronización.
-- **Compartir por WiFi** (en **Más**): une dos teléfonos tuyos en la misma red WiFi y pasa los cambios de uno a otro, sin internet.
+- **Nube y sincronización** (tocando el indicador de sincronización de la cabecera): entras con tu **cuenta de Google** y los datos se guardan en la nube (Supabase), iguales en todos tus teléfonos. Ahí también se ve el estado de la sincronización.
+- **Pasar a otro teléfono sin internet** (dentro de **Nube y sincronización**, botón **Compartir por WiFi**): une dos teléfonos tuyos en la misma red WiFi y pasa los cambios de uno a otro, sin internet.
 
 El código del sistema de empleados no se borró: quedó dormido por si se quiere retomar. El detalle técnico (dónde está la llave y cómo reactivarlo paso a paso) está en [ADR-0015](decisions/0015-desactivar-cuentas-empleados.md).
 
