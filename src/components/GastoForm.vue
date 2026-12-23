@@ -59,8 +59,33 @@
              gasto histórico pagado fuera de caja no pasa a descontar
              la caja por editarle el concepto. -->
       </details>
+      <!-- Gasto de bolsillo (oleada 2, frente 18): modo explícito por
+           gasto, con banda visible; no es un interruptor que se queda
+           encendido. Se apaga al registrar o cancelar. -->
+      <div v-if="deBolsillo" class="info-box">
+        Sale de tu bolsillo, no de la caja. Se anota como dinero que pusiste en la tienda.
+        <button v-if="!gastoForm.editId" class="link-btn" @click="deBolsillo = false">Cambiar a caja</button>
+      </div>
+      <div v-if="gastoForm.editId" class="texto-08">
+        Si cambias el monto o el concepto, quedará registrado el cambio (antes y después) en el gasto.
+        <label class="fld-label" for="gasto-motivo-correccion">Motivo de la corrección</label>
+        <input id="gasto-motivo-correccion" v-model="motivoCorreccion" type="text" maxlength="200" />
+      </div>
+      <!-- Caja insuficiente: salida guiada sin perder lo tecleado. -->
+      <div v-if="panelSinCaja" class="info-box" role="alert">
+        En caja hay {{ fmt(panelSinCaja.disponible) }} y el gasto es {{ fmt(panelSinCaja.monto) }}.
+        <div class="grid2">
+          <button class="btn warn" @click="guardarGasto('bolsillo')" :disabled="guardandoGasto">
+            Lo pagué de mi bolsillo
+          </button>
+          <button class="btn ghost" @click="pedirMeterDinero">Meter dinero en caja</button>
+        </div>
+      </div>
       <button class="btn warn" @click="guardarGasto()" :disabled="guardandoGasto">
         {{ guardandoGasto ? 'Guardando…' : gastoForm.editId ? 'Actualizar' : 'Registrar gasto' }}
+      </button>
+      <button v-if="!gastoForm.editId && !deBolsillo && !panelSinCaja" class="link-btn" @click="deBolsillo = true">
+        Lo pagué de mi bolsillo
       </button>
       <button v-if="gastoForm.editId" class="btn ghost" @click="resetGasto()">Cancelar</button>
     </div>
@@ -112,6 +137,21 @@ const configStore = useConfigStore();
 const ui = useUIStore();
 const gastosStore = useGastosStore();
 
+/** Caja insuficiente: CajaView abre «Meter dinero» con el faltante. */
+const emit = defineEmits<{ meterDinero: [faltante: number] }>();
+
+/** Modo bolsillo de ESTE gasto (frente 18): aporte vinculado + gasto. */
+const deBolsillo = ref(false);
+/** Panel de caja insuficiente con lo tecleado intacto. */
+const panelSinCaja = ref<{ disponible: number; monto: number } | null>(null);
+/** Motivo preseleccionado de la corrección al editar. */
+const motivoCorreccion = ref('Error al teclear');
+
+function pedirMeterDinero() {
+  if (!panelSinCaja.value) return;
+  emit('meterDinero', m(panelSinCaja.value.monto - panelSinCaja.value.disponible));
+}
+
 // Carga perezosa (4.8): estas tablas ya vienen del arranque, así que esto
 // es un no-op; existe para que el componente no dependa del orden de carga.
 onMounted(() => {
@@ -154,6 +194,9 @@ watch(
 );
 
 function resetGasto() {
+  deBolsillo.value = false;
+  panelSinCaja.value = null;
+  motivoCorreccion.value = 'Error al teclear';
   gastoForm.value = {
     editId: '',
     fecha: hoyLocal(),
@@ -184,7 +227,8 @@ watch(
 
 const guardandoGasto = ref(false);
 
-async function guardarGasto() {
+async function guardarGasto(modo?: 'bolsillo') {
+  if (modo === 'bolsillo') deBolsillo.value = true;
   const f = gastoForm.value;
   // C-P4 (lote r15): la validación de campos vive en gastoSchema: la
   // vista ya no valida a mano. Los mensajes del schema son los mismos
@@ -218,6 +262,9 @@ async function guardarGasto() {
   let gastoId: string | null = null;
   let movIdAntes: string | null = null;
   let movIdDespues: string | null = null;
+  let aporteIdDespues: string | null = null;
+  let creadoFoto: { id: string; monto: number; concepto: string; fecha: string } | null = null;
+  let habiaDuplicadoHoy = false;
   try {
     // H-P1: `fechaISO` se calcula DENTRO del try: una fecha inválida
     // hacía `toISOString()` lanzar `RangeError` sin toast (antes del
@@ -246,9 +293,23 @@ async function guardarGasto() {
         'rw',
         [db.gastos, db.movCaja, db.cambios, db.ventas, db.compras, db.capital, db.socios, db.retiros, db.config],
         async () => {
-          // Auditoría 26: gasto de caja no puede dejarla negativa
-          // (mismo criterio que compra/retiro), saldo fresco en tx.
-          if (saleDeCaja) {
+          const oFresco = await db.gastos.get(o.id);
+          if (!oFresco) throw new Error('Ese gasto ya no existe: pudo borrarse en otro teléfono.');
+          const aporteId = oFresco.aporteId || null;
+          aporteIdDespues = aporteId;
+          // Bolsillo: el aporte cubre el gasto, no hay saldo que
+          // validar; el aporte se ajusta al nuevo monto/concepto en
+          // la misma transacción.
+          if (aporteId) {
+            await P(db.capital, {
+              id: aporteId,
+              fecha: fechaISO,
+              monto,
+              nota: 'Puso de su bolsillo para gasto: ' + concepto,
+              socioId: null,
+              gastoId: o.id,
+            });
+          } else if (saleDeCaja) {
             const oTx = await db.gastos.get(o.id);
             const viejo = oTx?.movId ? n((await db.movCaja.get(oTx.movId))?.monto) : 0;
             const disponible = m((await saldoCajaFresco(n(configStore.capitalInicial))) + viejo);
@@ -280,7 +341,32 @@ async function guardarGasto() {
             movId = null;
           }
           movIdDespues = movId;
+          // Rastro de corrección (frente 18): antes/después si cambió
+          // monto, concepto, categoría o fecha. El efecto ya va en la
+          // fila y su espejo; esto dice qué cambió y por qué.
+          const correcciones = [...(oFresco.correcciones || [])];
+          if (
+            n(oFresco.monto) !== monto ||
+            (oFresco.concepto || '') !== concepto ||
+            (oFresco.categoria || '') !== categoria ||
+            oFresco.fecha !== fechaISO
+          ) {
+            correcciones.push({
+              id: genId('corr'),
+              fecha: new Date().toISOString(),
+              motivo: (motivoCorreccion.value || '').trim() || 'Error al teclear',
+              antesMonto: n(oFresco.monto),
+              despuesMonto: monto,
+              antesConcepto: oFresco.concepto || '',
+              despuesConcepto: concepto,
+              antesCategoria: oFresco.categoria || '',
+              despuesCategoria: categoria,
+              antesFecha: oFresco.fecha,
+              despuesFecha: fechaISO,
+            });
+          }
           await P(db.gastos, {
+            ...oFresco,
             id: o.id,
             fecha: fechaISO,
             categoria,
@@ -290,13 +376,38 @@ async function guardarGasto() {
             metodoPago: f.metodoPago,
             saleDeCaja,
             movId,
+            correcciones,
           });
         }
       );
-      toastMsg('Gasto actualizado');
     } else {
       // E3 (lote C2): un gasto con fecha en período cerrado se rechaza.
       gastosStore.assertFechaEnPeriodo(fechaISO);
+      // Caja insuficiente sin bolsillo: panel guiado, sin perder lo
+      // tecleado y sin toast muerto (frente 18 paquete B).
+      if (saleDeCaja && !deBolsillo.value) {
+        const disponiblePre = await saldoCajaFresco(n(configStore.capitalInicial));
+        if (monto > disponiblePre + 0.01) {
+          panelSinCaja.value = { disponible: disponiblePre, monto };
+          return;
+        }
+      }
+      panelSinCaja.value = null;
+      // Aviso de duplicado del mismo día (no bloquea: ida y vuelta
+      // en transporte es legítimo).
+      const normalizar = (t: string) =>
+        t
+          .toLowerCase()
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .replace(/\s+/g, ' ')
+          .trim();
+      habiaDuplicadoHoy = gastosStore.gastos.some(
+        (g) =>
+          fechaLocal(g.fecha) === fechaLocal(fechaISO) &&
+          n(g.monto) === monto &&
+          normalizar(g.concepto || '') === normalizar(concepto)
+      );
       const id = genId('g');
       gastoId = id;
       let movId: string | null = null;
@@ -304,10 +415,24 @@ async function guardarGasto() {
         'rw',
         [db.gastos, db.movCaja, db.cambios, db.ventas, db.compras, db.capital, db.socios, db.retiros, db.config],
         async () => {
-          if (saleDeCaja) {
+          if (saleDeCaja && !deBolsillo.value) {
             const disponible = await saldoCajaFresco(n(configStore.capitalInicial));
             if (monto > disponible + 0.01)
               throw new Error('No hay suficiente en caja: el gasto es ' + fmt(monto) + ' y hay ' + fmt(disponible));
+          }
+          // Bolsillo: aporte vinculado en la misma transacción. Id
+          // determinista desde el gasto: editar/borrar/deshacer lo
+          // encuentran siempre y dos teléfonos no lo duplican.
+          if (deBolsillo.value) {
+            aporteIdDespues = 'k-gasto-' + id;
+            await P(db.capital, {
+              id: aporteIdDespues,
+              fecha: fechaISO,
+              monto,
+              nota: 'Puso de su bolsillo para gasto: ' + concepto,
+              socioId: null,
+              gastoId: id,
+            });
           }
           if (saleDeCaja) {
             movId = genId('mc');
@@ -330,31 +455,90 @@ async function guardarGasto() {
             metodoPago: f.metodoPago,
             saleDeCaja,
             movId,
+            aporteId: aporteIdDespues,
           });
         }
       );
       movIdDespues = movId;
-      toastMsg(`Gasto registrado: ${fmt(monto)}`);
+      creadoFoto = { id, monto, concepto, fecha: fechaISO };
     }
+    const eraEdicion = !!f.editId;
     resetGasto();
     // Solo los asientos del gasto y de su espejo (P2-B, 4.4): si el espejo
-    // cambió (se creó o se borró al editar), van los dos movIds.
+    // cambió (se creó o se borró al editar), van los dos movIds. El
+    // aporte de bolsillo también regenera su asiento.
     await recargarStoresRefs(
       [
         ...(gastoId ? [{ tabla: 'gastos' as const, id: gastoId, movId: movIdAntes ?? undefined }] : []),
         ...(movIdAntes ? [{ tabla: 'movCaja' as const, id: movIdAntes }] : []),
         ...(movIdDespues && movIdDespues !== movIdAntes ? [{ tabla: 'movCaja' as const, id: movIdDespues }] : []),
+        ...(aporteIdDespues ? [{ tabla: 'capital' as const, id: aporteIdDespues }] : []),
       ],
       'gastos',
       'movCaja',
+      'capital',
       'asientos'
     );
+    if (eraEdicion) {
+      toastMsg('Gasto actualizado');
+    } else if (creadoFoto) {
+      const foto = creadoFoto;
+      toastMsg(
+        'Gasto registrado: ' + fmt(foto.monto) + (habiaDuplicadoHoy ? '. Hoy ya había otro igual.' : ''),
+        TOAST.OK,
+        'Deshacer',
+        () => void deshacerGastoCreado(foto)
+      );
+    }
   } catch (e) {
     // E3 (lote C2): el guard del store rechaza fechas de períodos
     // cerrados; antes no había catch y el error se perdía sin avisar.
     mostrarError(e, { contexto: 'No se pudo guardar el gasto' });
   } finally {
     guardandoGasto.value = false;
+  }
+}
+
+/**
+ * Deshacer el gasto recién creado (frente 18): solo actúa si la fila
+ * sigue intacta tal como se registró; si ya cambió en otra pestaña o
+ * teléfono, no borra nada y avisa. Borra gasto + espejo + aporte de
+ * bolsillo en una transacción, sin PIN (lo acaba de crear él).
+ */
+async function deshacerGastoCreado(foto: { id: string; monto: number; concepto: string; fecha: string }) {
+  try {
+    let movId: string | null = null;
+    let aporteId: string | null = null;
+    let intacto = false;
+    await db.transaction('rw', [db.gastos, db.movCaja, db.capital, db.cambios], async () => {
+      const g = await db.gastos.get(foto.id);
+      if (!g) return;
+      if (n(g.monto) !== foto.monto || (g.concepto || '') !== foto.concepto || g.fecha !== foto.fecha) return;
+      intacto = true;
+      movId = g.movId || null;
+      aporteId = g.aporteId || null;
+      await db.gastos.delete(g.id);
+      if (movId) await db.movCaja.delete(movId);
+      if (aporteId) await db.capital.delete(aporteId);
+    });
+    if (!intacto) {
+      toastMsg('Ese gasto ya cambió; revísalo en el historial', TOAST.WARN);
+      return;
+    }
+    await recargarStoresRefs(
+      [
+        { tabla: 'gastos' as const, id: foto.id, movId: movId ?? undefined },
+        ...(movId ? [{ tabla: 'movCaja' as const, id: movId }] : []),
+        ...(aporteId ? [{ tabla: 'capital' as const, id: aporteId }] : []),
+      ],
+      'gastos',
+      'movCaja',
+      'capital',
+      'asientos'
+    );
+    toastMsg('Gasto deshecho');
+  } catch (e) {
+    mostrarError(e, { contexto: 'No se pudo deshacer el gasto' });
   }
 }
 
@@ -375,6 +559,9 @@ function editarGasto(id: string) {
     // (saleDeCaja false) lo conserva: editarlo no lo mete en caja.
     saleDeCaja: g.saleDeCaja !== false && (g.metodoPago || 'efectivo') === 'efectivo',
   };
+  deBolsillo.value = !!g.aporteId;
+  panelSinCaja.value = null;
+  motivoCorreccion.value = 'Error al teclear';
   window.scrollTo(0, 0);
 }
 
@@ -398,7 +585,14 @@ function repetirGasto(id: string) {
   // fuera de caja) al repetirlo pasa a efectivo y sale de caja, porque
   // los gastos nuevos son solo en efectivo. Se avisa para que no
   // descuadre la caja sin que el usuario lo sepa.
-  if ((g.metodoPago || 'efectivo') !== 'efectivo' || g.saleDeCaja === false) {
+  deBolsillo.value = false;
+  panelSinCaja.value = null;
+  if (g.aporteId) {
+    toastMsg(
+      'El gasto original lo pagaste de tu bolsillo; al repetirlo saldrá de la caja. Si también es de tu bolsillo, toca «Lo pagué de mi bolsillo» antes de registrar.',
+      TOAST.WARN
+    );
+  } else if ((g.metodoPago || 'efectivo') !== 'efectivo' || g.saleDeCaja === false) {
     toastMsg(
       'El gasto original no salió de caja en efectivo; al repetirlo quedará en efectivo y sí saldrá de caja. Revísalo antes de registrar.',
       TOAST.WARN
@@ -424,9 +618,14 @@ function eliminarGasto(id: string) {
       titulo: 'Eliminar gasto',
       msg: 'Eliminar "' + g.concepto + '" por ' + fmt(g.monto) + '?',
       onOk: async () => {
-        await db.transaction('rw', db.gastos, db.movCaja, db.cambios, async () => {
+        await db.transaction('rw', [db.gastos, db.movCaja, db.capital, db.cambios], async () => {
+          const fresco = await db.gastos.get(id);
           await db.gastos.delete(id);
-          if (g.movId) await db.movCaja.delete(g.movId);
+          const movId = fresco?.movId || g.movId;
+          if (movId) await db.movCaja.delete(movId);
+          // Bolsillo: el aporte vinculado muere con el gasto, sin
+          // dejar capital huérfano.
+          if (fresco?.aporteId) await db.capital.delete(fresco.aporteId);
         });
         // Solo los asientos del gasto y de su espejo (P2-B, 4.4). El movId
         // va como pista: el gasto ya no existe y sin él la incremental no
@@ -435,9 +634,11 @@ function eliminarGasto(id: string) {
           [
             { tabla: 'gastos' as const, id, movId: g.movId ?? undefined },
             ...(g.movId ? [{ tabla: 'movCaja' as const, id: g.movId }] : []),
+            ...(g.aporteId ? [{ tabla: 'capital' as const, id: g.aporteId }] : []),
           ],
           'gastos',
           'movCaja',
+          'capital',
           'asientos'
         );
         toastMsg('Gasto eliminado');
