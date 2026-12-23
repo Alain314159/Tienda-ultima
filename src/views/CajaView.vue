@@ -114,22 +114,66 @@
       </div>
       <div class="u-7f03210f" v-if="cajaStore.arqueosOrdenados.length">
         <h3 class="card-title u-ec0f7ffa"><icon name="list" :size="16"></icon> Últimos arqueos</h3>
-        <div v-for="a in cajaStore.arqueosOrdenados.slice(0, 5)" :key="a.id" class="item">
+        <!-- Salida a errores §3.3/§5.3: cada arqueo se puede corregir
+             desde aquí y la lista ya no se corta en 5 sin salida:
+             «Ver más» deja llegar a un arqueo viejo. -->
+        <div v-for="a in cajaStore.arqueosOrdenados.slice(0, arqueosVisibles)" :key="a.id" class="item">
           <div class="u-bc650798">
             <div>
-              <div class="det">{{ fmtFH(a.fecha) }} · sistema {{ fmt(a.cajaSistema) }}</div>
+              <div class="det">
+                {{ fmtFH(a.fecha) }} · sistema {{ fmt(a.cajaSistema) }}
+                <span v-if="a.anulado" class="badge arch">Anulado</span>
+              </div>
               <div class="det u-de0c8012">
-                físico {{ fmt(a.cajaFisica) }}<span v-if="a.nota"> · {{ a.nota }}</span>
+                físico {{ fmt(fisicaArqueo(a)) }}<span v-if="a.nota"> · {{ a.nota }}</span>
                 <span v-if="a.billetes"> · contado por billetes</span>
               </div>
+              <div v-for="c in a.correcciones || []" :key="c.id" class="det u-de0c8012">
+                {{ textoRastroArqueo(c) }}
+              </div>
             </div>
-            <b :class="Math.abs(n(a.faltanteSobrante)) < 0.01 ? 'pos' : 'neg'">{{
-              Math.abs(n(a.faltanteSobrante)) < 0.01 ? '✓' : fmt(a.faltanteSobrante)
-            }}</b>
+            <div class="act-btns">
+              <b :class="Math.abs(n(a.faltanteSobrante)) < 0.01 ? 'pos' : 'neg'">{{
+                Math.abs(n(a.faltanteSobrante)) < 0.01 ? '✓' : fmt(a.faltanteSobrante)
+              }}</b>
+              <button
+                class="link-btn"
+                :aria-label="'Corregir arqueo del ' + fmtFH(a.fecha)"
+                @click="abrirCorregirArqueo(a)"
+              >
+                Corregir
+              </button>
+            </div>
           </div>
+        </div>
+        <div v-if="cajaStore.arqueosOrdenados.length > arqueosVisibles" class="hist-mas">
+          <button class="link-btn" @click="arqueosVisibles += 10">
+            Ver más ({{ cajaStore.arqueosOrdenados.length - arqueosVisibles }} restantes)
+          </button>
         </div>
       </div>
     </div>
+
+    <!-- Corregir un arqueo (salida a errores §3.3): un solo diálogo
+         compartido, contado precargado, «Error al teclear»
+         preseleccionado, «Anular» secundario (vuelve a lo que el
+         sistema esperaba) y PIN solo si está activo, al guardar. -->
+    <CorregirRegistroModal
+      v-if="arqueoCorrigiendo"
+      v-model:abierto="corregirArqueoAbierto"
+      :clave="arqueoCorrigiendo.id"
+      titulo="Corregir arqueo"
+      :contexto="contextoCorregirArqueo(arqueoCorrigiendo)"
+      :aviso="avisoBilletesArqueo(arqueoCorrigiendo)"
+      etiqueta-valor="Efectivo contado correcto"
+      :valor-actual="fisicaArqueo(arqueoCorrigiendo)"
+      :motivo-extra="motivosCorreccion('arqueo')[1]"
+      texto-anular="Anular este arqueo"
+      :valor-anulado="n(arqueoCorrigiendo.cajaSistema)"
+      texto-valor-invalido="Escribe cuánto efectivo hay, 0 o más"
+      :resumen="resumenArqueoEnDialogo"
+      :guardar="guardarCorreccionArqueo"
+    />
 
     <!-- ADR-0016 (sin socios): un solo concepto, «movimiento del
          dueño». Meter dinero y sacar dinero, sin reparto entre socios
@@ -495,6 +539,16 @@ import MermaAjuste from '../components/MermaAjuste.vue';
 import { useMovimientoDuenoCaja } from './caja/useMovimientoDuenoCaja';
 import { useHistorialCaja } from './caja/useHistorialCaja';
 import GastoForm from '../components/GastoForm.vue';
+import CorregirRegistroModal from '../components/CorregirRegistroModal.vue';
+import { motivosCorreccion, type DatosCorreccionRegistro } from '../types/correcciones';
+import type { Arqueo } from '../types';
+import {
+  fisicaArqueo,
+  contextoCorregirArqueo,
+  avisoBilletesArqueo,
+  resumenCorregirArqueo,
+  textoRastroArqueo,
+} from './caja/corregirArqueo';
 import SkeletonLoader from '../components/SkeletonLoader.vue';
 import CalculadoraBilletes from '../components/CalculadoraBilletes.vue';
 import { conteoVacio, limpiarConteo, type ConteoBilletes } from '../utils/billetes';
@@ -707,6 +761,43 @@ async function confirmarCerrarPeriodo() {
 // ===== ARQUEO DE CAJA (movido de Reportes en el HITO 3) =====
 const arqueoForm = ref({ fisico: '', nota: '' });
 const guardandoArqueo = ref(false);
+// Últimos arqueos: 5 de entrada y «Ver más» de 10 en 10, para que un
+// arqueo viejo también tenga superficie donde corregirlo (§5.3).
+const arqueosVisibles = ref(5);
+// Corregir arqueo: arqueo elegido y si el diálogo compartido se ve.
+const arqueoCorrigiendo = ref<Arqueo | null>(null);
+const corregirArqueoAbierto = ref(false);
+
+function abrirCorregirArqueo(a: Arqueo) {
+  arqueoCorrigiendo.value = a;
+  corregirArqueoAbierto.value = true;
+}
+
+/** Resumen vivo del diálogo: una frase simple, con aviso si la caja
+ * quedaría negativa o si el arqueo es de un período ya cerrado. */
+function resumenArqueoEnDialogo(valor: number, anulando: boolean): string {
+  if (!arqueoCorrigiendo.value) return '';
+  return resumenCorregirArqueo(arqueoCorrigiendo.value, valor, anulando, cajaStore.saldoCaja, cfg.periodoInicio || '');
+}
+
+/**
+ * Guarda la corrección (el PIN, si está activo, ya lo pidió el
+ * diálogo al tocar Guardar). Sin confirmación extra: el resumen ya
+ * dijo qué iba a pasar. Teclear a mano lo que el sistema esperaba
+ * llega con `anulando: false` y el store lo trata como anulación
+ * porque manda el valor.
+ */
+async function guardarCorreccionArqueo(datos: DatosCorreccionRegistro): Promise<void> {
+  if (!arqueoCorrigiendo.value) return;
+  const r = await cajaStore.corregirArqueo(arqueoCorrigiendo.value.id, datos.valor, datos.motivo);
+  if (r.yaEstaba) {
+    toastMsg('Ese arqueo ya estaba así: no hubo nada que corregir');
+  } else if (r.arqueo.anulado) {
+    toastMsg('Arqueo anulado: la caja quedó en ' + fmt(cajaStore.saldoCaja));
+  } else {
+    toastMsg('Arqueo corregido: la caja quedó en ' + fmt(cajaStore.saldoCaja));
+  }
+}
 // #9 (mercado 2): conteo por denominación del efectivo físico, con la
 // misma calculadora de billetes del cobro.
 const conteoBilletesAbierto = ref(false);

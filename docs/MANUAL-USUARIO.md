@@ -157,9 +157,11 @@ El arqueo compara lo que **debería** haber en caja (saldo del sistema) con lo q
 1. Ve a **Caja** y toca **Registrar arqueo** (tarjeta **Merma, gastos y arqueo**, la primera de la pantalla): se abre directo el formulario de arqueo (o usa el botón **Registrar arqueo** de los Accesos rápidos del Inicio, que te lleva directo ahí).
 2. Escribe el dinero real que contaste en la caja.
 3. La diferencia se muestra **en vivo** mientras escribes el contado (**Cuadra ✓**, **Sobra …** o **Falta …**). Toca **Registrar arqueo** dentro del formulario para guardarlo directamente, sin confirmación intermedia: si falta dinero es un **faltante**, si sobra es un **sobrante**, y lo guarda con la fecha y una nota opcional.
-4. El arqueo no cambia el saldo del sistema: solo deja constancia de la diferencia para revisarla después.
+4. La diferencia queda registrada como ajuste de caja: la caja pasa a decir lo que contaste, y el sobrante o faltante cuenta en la ganancia del período.
 
 La app avisa con una notificación si llega la hora de arqueo y no hay arqueo registrado hoy.
+
+**Corregir un arqueo.** Si tecleaste mal el contado o contaste mal, no hace falta hacer otro arqueo: en **Caja → Registrar arqueo → Últimos arqueos** (con **Ver más** llegas a los viejos) toca **Corregir** en ese arqueo. El diálogo trae el contado precargado: escribe el bueno, deja el motivo **Error al teclear** (o elige otro) y lee la frase de resumen («La caja bajará … y quedará en …») antes de tocar **Guardar corrección**. Si el arqueo no debió existir, toca **Anular este arqueo** en el mismo diálogo: la caja vuelve a lo que el sistema esperaba, como si la diferencia no hubiera existido; un arqueo anulado se revive corrigiéndolo y escribiendo otro contado. Si tienes PIN activo, se pide al guardar. La corrección se registra hoy aunque el arqueo sea de un período ya cerrado (el cierre viejo no se reescribe), y bajo el arqueo queda la línea de qué era y qué quedó. Si la caja quedaría negativa porque ese dinero ya se usó, el resumen te avisa y aun así puedes guardar.
 
 ## Caja
 
