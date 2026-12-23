@@ -14,6 +14,10 @@ La barra inferior tiene cuatro secciones fijas — **Inicio, Ventas, Fiados, Inv
 
 ---
 
+## Ventas
+
+En **Ventas**, el carrito muestra primero lo último que añadiste: cada producto nuevo entra arriba y, si vuelves a añadir uno que ya está, su línea sube al frente con la cantidad sumada. La venta rápida también entra primero. Si una línea tiene el precio rebajado y vuelves a añadir ese producto, nace otra línea a precio normal arriba y la rebajada queda como estaba. El total y las cantidades no cambian por el orden, y si la app se cierra con el carrito a medias, al volver se restaura con el mismo orden.
+
 ## Inicio (dashboard)
 
 Es la primera pantalla al abrir la app y muestra solo **hoy**, en filas compactas. Las cifras del período (ventas, compras, margen, ganancia del período) viven en **Resúmenes** y **Caja**.

@@ -97,7 +97,8 @@ describe('venta por peso (#3)', () => {
     expect(ventas.carrito[0].unidad).toBe('lb');
 
     ventas.agregarCarrito(prods.productos.find((p) => p.id === 'p_leche'));
-    expect(ventas.carrito[1].cant).toBe('1');
+    // Reciente primero: la leche recién añadida va arriba.
+    expect(ventas.carrito[0].cant).toBe('1');
   });
 
   it('cambiarCant va de 0.5 en 0.5 por peso (mínimo 0.5) y de 1 en 1 si no', async () => {
@@ -107,8 +108,8 @@ describe('venta por peso (#3)', () => {
     const prods = useProductosStore();
     ventas.agregarCarrito(prods.productos.find((p) => p.id === 'p_arroz'));
     ventas.agregarCarrito(prods.productos.find((p) => p.id === 'p_leche'));
-    const arroz = ventas.carrito[0];
-    const leche = ventas.carrito[1];
+    const arroz = ventas.carrito.find((it) => it.productoId === 'p_arroz');
+    const leche = ventas.carrito.find((it) => it.productoId === 'p_leche');
 
     ventas.cambiarCant(arroz, 1);
     expect(arroz.cant).toBe('1');

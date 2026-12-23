@@ -73,6 +73,19 @@ export function crearAccionesCarrito(deps: DepsCarrito) {
     toastMsg('Se juntaron las dos líneas de ' + it.nombre + ' a ' + fmt(cobradoDe(it)));
   }
 
+  /**
+   * Reciente primero (Alain 2026-12-23): lo último añadido se ve
+   * arriba en Ventas, sin buscarlo al final de un carrito largo.
+   * El orden del arreglo ES el orden visible y el persistido
+   * (carritoPro), así que subir la línea aquí basta: total,
+   * cantidades y rebajas no dependen del orden (suma y clamp por
+   * suma), y al restaurar tras un apagón se conserva tal cual.
+   */
+  function subirPrimero(it: ItemCarrito) {
+    if (carrito.value[0] === it) return;
+    carrito.value = [it, ...carrito.value.filter((i) => i !== it)];
+  }
+
   // ===== ACCIONES DE CARRITO =====
 
   /**
@@ -89,7 +102,7 @@ export function crearAccionesCarrito(deps: DepsCarrito) {
     if (!isFinite(pr) || pr <= 0) throw new Error('El precio debe ser mayor que 0');
     const co = costo === undefined || costo === '' ? 0 : n(costo);
     if (!isFinite(co) || co < 0) throw new Error('El costo debe ser mayor o igual que 0');
-    carrito.value.push({
+    carrito.value.unshift({
       productoId: PREFIJO_VENTA_RAPIDA + genId('r'),
       nombre: nombreLimpio,
       precio: String(m(pr)),
@@ -122,13 +135,15 @@ export function crearAccionesCarrito(deps: DepsCarrito) {
     }
     if (ex) {
       ex.cant = String(q(Math.min(n(ex.cant) + paso, n(ex.cant) + (s - suma))));
+      // Re-añadir también sube primero: es lo último tocado.
+      subirPrimero(ex);
     } else {
       // Precio único por producto (sin escalones por cantidad).
       // Por peso la primera línea es media unidad (0.5 lb/kg): vender
       // 1 lb entera de entrada no es lo habitual; el +/− y el campo
       // dejan ajustar a cualquier decimal. La foto `precioNormal`
       // queda sembrada junto al precio cobrado.
-      carrito.value.push({
+      carrito.value.unshift({
         productoId: p.id,
         nombre: p.nombre,
         precio: String(normal),

@@ -122,13 +122,14 @@ describe('carrito: identidad producto+precio y clamps con aviso', () => {
     ventas.carrito[0].precio = '450';
     ventas.agregarCarrito(p);
     expect(ventas.carrito).toHaveLength(2);
-    expect(ventas.carrito[0]).toMatchObject({ precio: '450', precioNormal: '500', cant: '1' });
-    expect(ventas.carrito[1]).toMatchObject({ precio: '500', precioNormal: '500', cant: '1' });
+    // Reciente primero: la línea normal nueva va arriba, la rebajada debajo.
+    expect(ventas.carrito[0]).toMatchObject({ precio: '500', precioNormal: '500', cant: '1' });
+    expect(ventas.carrito[1]).toMatchObject({ precio: '450', precioNormal: '500', cant: '1' });
     expect(ventas.totalCarrito).toBe(950);
     // Re-añadir suma a la línea normal, no a la rebajada
     ventas.agregarCarrito(p);
-    expect(ventas.carrito[0].cant).toBe('1');
-    expect(ventas.carrito[1].cant).toBe('2');
+    expect(ventas.carrito[0].cant).toBe('2');
+    expect(ventas.carrito[1].cant).toBe('1');
   });
 
   it('clamp por suma: dos líneas no prometen el mismo stock', async () => {
@@ -138,18 +139,18 @@ describe('carrito: identidad producto+precio y clamps con aviso', () => {
     ventas.agregarCarrito(p);
     ventas.carrito[0].precio = '450';
     ventas.carrito[0].cant = '2';
-    ventas.agregarCarrito(p); // línea normal con 1 (queda 1 de stock)
-    expect(ventas.carrito[1].cant).toBe('1');
+    ventas.agregarCarrito(p); // línea normal con 1 (queda 1 de stock), arriba por reciente
+    expect(ventas.carrito[0].cant).toBe('1');
     expect(() => ventas.agregarCarrito(p)).toThrow(/Stock máximo/);
     // Teclear por encima topa con aviso, no en silencio
-    ventas.carrito[1].cant = '9';
-    ventas.validarCant(ventas.carrito[1]);
-    expect(ventas.carrito[1].cant).toBe('1');
+    ventas.carrito[0].cant = '9';
+    ventas.validarCant(ventas.carrito[0]);
+    expect(ventas.carrito[0].cant).toBe('1');
     expect(toastMsg).toHaveBeenCalledWith(expect.stringContaining('Solo hay 3 de Café: dejé 1'), TOAST.WARN);
     // El botón + también topa con aviso
     vi.clearAllMocks();
-    ventas.cambiarCant(ventas.carrito[0], 1);
-    expect(ventas.carrito[0].cant).toBe('2');
+    ventas.cambiarCant(ventas.carrito[1], 1);
+    expect(ventas.carrito[1].cant).toBe('2');
     expect(toastMsg).toHaveBeenCalledWith(expect.stringContaining('Solo hay 3'), TOAST.WARN);
   });
 
@@ -159,14 +160,15 @@ describe('carrito: identidad producto+precio y clamps con aviso', () => {
     const p = useProductosStore().productos[0];
     ventas.agregarCarrito(p);
     ventas.carrito[0].precio = '450';
-    ventas.agregarCarrito(p); // línea normal
+    ventas.agregarCarrito(p); // línea normal, arriba por reciente
     // Vaciar el campo de la rebajada no borra el mayorista
-    ventas.carrito[0].precio = '';
-    ventas.validarPrecio(ventas.carrito[0], '450');
-    expect(ventas.carrito[0].precio).toBe('450');
+    const rebajada = ventas.carrito.find((it) => it.precio === '450');
+    rebajada.precio = '';
+    ventas.validarPrecio(rebajada, '450');
+    expect(rebajada.precio).toBe('450');
     expect(ventas.carrito).toHaveLength(2);
     // Volver a normal junta con la línea normal (suma cantidades)
-    ventas.volverAPrecioNormal(ventas.carrito[0]);
+    ventas.volverAPrecioNormal(rebajada);
     expect(ventas.carrito).toHaveLength(1);
     expect(ventas.carrito[0]).toMatchObject({ precio: '500', cant: '2' });
     expect(toastMsg).toHaveBeenCalledWith(expect.stringContaining('Se juntaron las dos líneas de Café'));
