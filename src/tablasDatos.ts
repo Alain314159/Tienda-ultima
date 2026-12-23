@@ -97,6 +97,9 @@ export const TABLAS_RESPALDABLES: readonly TablaRespaldable[] = TABLAS_DATOS.fil
   (t): t is Extract<Definicion, { respaldable: true }> => t.respaldable
 ).map((t) => t.nombre);
 
+/** Tablas retiradas del respaldo: sus filas locales no viajan (ver exportar.ts). */
+export const TABLAS_NO_RESPALDABLES = TABLAS_DATOS.filter((t) => !t.respaldable);
+
 /** Tablas del sistema de cuentas jefe/empleados. */
 export const TABLAS_EQUIPO: ReadonlySet<string> = new Set(
   TABLAS_DATOS.filter((t) => 'equipo' in t && t.equipo).map((t) => t.nombre)

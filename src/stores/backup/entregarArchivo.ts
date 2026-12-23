@@ -4,11 +4,20 @@
  * Extraído de `useBackupStore.ts` (oleada P2-D): sin Pinia ni estado.
  *
  * Zona RESPALDO-UI (Z4-02): exportar ya no deja el archivo solo en el
- * teléfono. `entregarArchivoRespaldo` guarda como siempre (Documents/
- * en nativo, descarga en web) Y abre la hoja de compartir del sistema
- * para que la copia salga del teléfono (WhatsApp/correo/Drive a uno
- * mismo). Solo si el compartir se completa sin cancelar se devuelve
- * `compartido: true`, que es lo que el store registra como copia fuera.
+ * teléfono. `entregarArchivoRespaldo` guarda (en nativo, en
+ * Documents/backups/; en web, descarga) Y abre la hoja de compartir
+ * del sistema para que la copia salga del teléfono (WhatsApp/correo/
+ * Drive a uno mismo). La subcarpeta no es un capricho: el FileProvider
+ * de Android (`file_paths.xml`, SEG-M1) solo expone Documents/backups/,
+ * así que un export en la raíz de Documents/ no se podía compartir
+ * (la URI quedaba fuera de las rutas concedidas y Share fallaba en el
+ * teléfono). El export es `.json` (no `.json.gz`): `BackupFolder.listar`
+ * lo filtra fuera, así que ni se lista como copia automática ni la
+ * rotación lo borra.
+ * Compartir sin cancelar devuelve `compartido: true`, pero eso solo
+ * dice que la hoja se completó, no que el archivo quedara guardado
+ * fuera: el store lo deja «pendiente de confirmar» hasta que el
+ * usuario confirma que lo guardó fuera (ver useBackupStore).
  * Cancelar la hoja no es un error: el archivo queda guardado y no se
  * registra copia fuera.
  */
@@ -39,29 +48,35 @@ export function descargar(blob: Blob, name: string) {
 export async function entregarArchivoTexto(
   contenido: string,
   nombre: string,
-  tipo = 'application/json'
+  tipo = 'application/json',
+  subcarpeta = ''
 ): Promise<string | null> {
   if (!esNativo()) {
     descargar(new Blob([contenido], { type: tipo }), nombre);
     return null;
   }
+  const ruta = subcarpeta ? `${subcarpeta}/${nombre}` : nombre;
   const b64 = aBase64(new TextEncoder().encode(contenido));
   await Filesystem.writeFile({
-    path: nombre,
+    path: ruta,
     data: b64,
     directory: Directory.Documents,
     recursive: true,
   });
-  return 'Documentos/' + nombre;
+  return 'Documentos/' + ruta;
 }
+
+/** Subcarpeta de Documents/ expuesta por el FileProvider (file_paths.xml). */
+export const SUBCARPETA_COMPARTIR = 'backups';
 
 export interface ResultadoEntregaRespaldo {
   /** Ruta en el teléfono (nativo) o null si fue descarga web. */
   destino: string | null;
   /**
-   * true solo si la hoja de compartir se completó sin cancelar. Es la
-   * única señal de que la copia salió del teléfono; guardar en
-   * Documents/ o descargar en el mismo teléfono no cuenta.
+   * true solo si la hoja de compartir se completó sin cancelar. NO
+   * prueba que el archivo quedara guardado fuera (pudo ir a una app
+   * del mismo teléfono o no guardarse): quien llama debe pedir la
+   * confirmación del usuario antes de registrar copia fuera.
    */
   compartido: boolean;
   /** El usuario canceló la hoja de compartir (el archivo sí quedó guardado). */
@@ -80,17 +95,21 @@ function esCancelacion(e: unknown): boolean {
  * Guarda el respaldo y abre la hoja de compartir, en ese orden: si el
  * compartir falla o se cancela, la copia guardada en el teléfono ya
  * existe y no se pierde nada. Nunca lanza por el compartir (solo por
- * el guardado): el resultado dice si salió del teléfono o no.
+ * el guardado). En nativo el archivo va a Documents/backups/, la
+ * única ruta que el FileProvider expone para compartir.
  */
 export async function entregarArchivoRespaldo(
   contenido: string,
   nombre: string,
   tipo = 'application/json'
 ): Promise<ResultadoEntregaRespaldo> {
-  const destino = await entregarArchivoTexto(contenido, nombre, tipo);
+  const destino = await entregarArchivoTexto(contenido, nombre, tipo, SUBCARPETA_COMPARTIR);
   try {
     if (esNativo()) {
-      const { uri } = await Filesystem.getUri({ path: nombre, directory: Directory.Documents });
+      const { uri } = await Filesystem.getUri({
+        path: `${SUBCARPETA_COMPARTIR}/${nombre}`,
+        directory: Directory.Documents,
+      });
       const { Share } = await import('@capacitor/share');
       await Share.share({
         title: 'Respaldo de Tienda Pro',

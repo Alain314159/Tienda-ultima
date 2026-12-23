@@ -275,6 +275,11 @@ export const BackupFolder = {
         path: CARPETA,
         directory: Directory.Documents,
       });
+      // Solo copias automáticas (`.json.gz`): los exports compartibles
+      // (`respaldo-*.json`) viven en esta misma carpeta porque es la
+      // única que el FileProvider expone, y quedan excluidos a
+      // propósito: ni se listan como copia automática ni la rotación
+      // (que borra desde esta lista) puede llevárselos.
       return (r.files || []).filter((f) => f.name.endsWith('.json.gz')).sort((a, b) => b.name.localeCompare(a.name));
     } catch (e) {
       Log.warn('BackupFolder: no se pudo listar la carpeta de respaldos', e);
@@ -393,8 +398,11 @@ export const BackupFolder = {
    * borrar no impide borrar los demás. La carpeta en sí se intenta
    * quitar al final (rmdir si el plugin lo ofrece); si queda vacía no
    * pasa nada: el próximo respaldo la vuelve a crear.
-   * No toca las exportaciones sueltas en Documents/ (respaldo-tienda-*.json,
-   * cuadre-*.pdf) ni los logs: solo la carpeta `backups/`.
+   * No toca las exportaciones (respaldo-*.json, que desde el arreglo
+   * del compartir viven en esta misma carpeta por el FileProvider)
+   * ni los logs: solo las copias automáticas `.json.gz` y los `.tmp`.
+   * La carpeta solo se quita si queda vacía; si queda un export
+   * dentro, se conserva con él.
    */
   async borrarTodo() {
     if (!esNativo()) {
@@ -434,9 +442,16 @@ export const BackupFolder = {
       // Sin carpeta no hay nada que limpiar.
     }
     try {
-      const fs = Filesystem as unknown as { rmdir?: (o: unknown) => Promise<void> };
-      if (typeof fs.rmdir === 'function') {
-        await fs.rmdir({ path: CARPETA, directory: Directory.Documents, recursive: true });
+      // Solo quitar la carpeta si quedó vacía de verdad: un rmdir
+      // recursivo se llevaría también los exports `.json` que viven
+      // aquí para poder compartirse, y borrar las copias automáticas
+      // no debe borrar el archivo que el usuario exportó.
+      const resto = await Filesystem.readdir({ path: CARPETA, directory: Directory.Documents });
+      if ((resto.files || []).length === 0) {
+        const fs = Filesystem as unknown as { rmdir?: (o: unknown) => Promise<void> };
+        if (typeof fs.rmdir === 'function') {
+          await fs.rmdir({ path: CARPETA, directory: Directory.Documents, recursive: false });
+        }
       }
     } catch {
       // La carpeta vacía no molesta: se vuelve a crear al guardar.

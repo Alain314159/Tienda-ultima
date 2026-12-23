@@ -150,8 +150,9 @@
             </div>
             <div class="u-a633f5e7">
               Al exportar se guarda el archivo y se abre la hoja de compartir para sacarlo del teléfono (WhatsApp,
-              correo o Drive a ti mismo): esa es tu <b>copia fuera</b>. El respaldo sin cifrar lo puede leer cualquiera
-              con el archivo y pide tu PIN si lo tienes activo; el cifrado pide una contraseña dos veces y es el
+              correo o Drive a ti mismo). Compartirlo no basta: la app te pedirá confirmar que quedó guardado fuera, y
+              solo entonces cuenta como <b>copia fuera</b>. El respaldo sin cifrar lo puede leer cualquiera con el
+              archivo; ambos piden tu PIN si lo tienes activo, y el cifrado pide además una contraseña dos veces: es el
               recomendado si el archivo va a salir del teléfono.
             </div>
             <button class="btn ghost" @click="backup.triggerImport" :disabled="backup.exportando || backup.importando">
@@ -255,6 +256,19 @@
               <template v-else>
                 ninguna todavía. Exporta un respaldo y compártelo fuera del teléfono, o sincroniza con la nube: sin
                 copia fuera, perder el teléfono es perder la tienda.
+              </template>
+              <template v-if="backup.estadoCopiaFuera?.exportCompartidoPendiente">
+                <br />
+                <b>Compartido, pendiente de guardar fuera</b>
+                ({{ fmtFH(backup.estadoCopiaFuera.exportCompartidoPendiente) }}): todavía no cuenta como copia fuera. Si
+                el archivo quedó guardado fuera del teléfono, confírmalo; si no, descártalo y vuelve a exportar.
+                <br />
+                <button class="btn ghost" data-confirmar-copia-fuera @click="backup.confirmarCopiaFueraPendiente">
+                  Sí, quedó guardado fuera
+                </button>
+                <button class="btn ghost" data-descartar-copia-fuera @click="backup.descartarCopiaFueraPendiente">
+                  No quedó fuera
+                </button>
               </template>
             </div>
             <div class="u-a633f5e7">

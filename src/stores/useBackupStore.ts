@@ -20,7 +20,7 @@ import { toastMsg } from '../utils/toast';
 import { mensajeErrorClaro } from '../utils/errorClaro';
 import { useConfigStore } from './useConfigStore';
 import { useUIStore } from './useUIStore';
-import { datosDeStores } from './exportar';
+import { avisoFilasLocalesNoRespaldables, datosDeStores } from './exportar';
 import { derivarClave, aBase64, desdeBase64, leerArchivoRespaldo } from '../services/backup';
 import { BackupFolder } from '../services/backupFolder';
 import { Log } from '../services/logger';
@@ -42,8 +42,11 @@ import { validarEsquema } from './backup/validarEsquema';
 import { importarData } from './backup/importar';
 import { backupAuto, iniciarBackupInterval, detenerBackupInterval, resolverDatosBackupAuto } from './backup/backupAuto';
 import {
+  confirmarExportCompartidoPendiente,
+  descartarExportCompartidoPendiente,
   leerEstadoCopiaFuera,
   registrarExportCompartido as registrarExportCompartidoPersistido,
+  registrarExportCompartidoPendiente,
   type EstadoCopiaFuera,
 } from '../services/copiaFuera';
 
@@ -120,13 +123,14 @@ export const useBackupStore = defineStore('backup', () => {
    * conserva el snapshot como último respaldo conocido.
    */
   /**
-   * Estado de la «copia fuera del teléfono» (sync reciente o export
-   * compartido): lo que salva si se pierde el teléfono. Es DISTINTO de
-   * `ultimoRespaldo`, que es la copia en este teléfono (snapshot local o
-   * carpeta). Contrato para la zona UI: mostrar los dos conceptos por
-   * separado y refrescar este con `actualizarEstadoCopiaFuera()` al
-   * abrir Ajustes; tras compartir un export fuera, llamar a
-   * `registrarExportCompartido()`. Null hasta la primera lectura.
+   * Estado de la «copia fuera del teléfono» (sync completa reciente o
+   * export compartido confirmado fuera): lo que salva si se pierde el
+   * teléfono. Es DISTINTO de `ultimoRespaldo`, que es la copia en
+   * este teléfono (snapshot local o carpeta). Contrato para la zona
+   * UI: mostrar los dos conceptos por separado, refrescar este con
+   * `actualizarEstadoCopiaFuera()` al abrir Ajustes y mostrar el
+   * pendiente (`exportCompartidoPendiente`) hasta que el usuario
+   * confirme o descarte. Null hasta la primera lectura.
    */
   const estadoCopiaFuera = ref<EstadoCopiaFuera | null>(null);
 
@@ -139,12 +143,28 @@ export const useBackupStore = defineStore('backup', () => {
 
   /**
    * Gancho para la zona UI de exportar/compartir: registrar que el
-   * export salió del teléfono (hoja de compartir completada). Guardar en
-   * Documents/ o descargar en el mismo teléfono NO debe llamarlo: eso
-   * sigue siendo copia en este teléfono y no apaga el recordatorio.
+   * export quedó guardado fuera del teléfono. Solo con la
+   * confirmación explícita del usuario: que la hoja de compartir se
+   * completara no prueba la salida, y guardar en Documents/ o
+   * descargar en el mismo teléfono sigue siendo copia en este
+   * teléfono y no apaga el recordatorio.
    */
   async function registrarExportCompartido(): Promise<EstadoCopiaFuera> {
     await registrarExportCompartidoPersistido();
+    return actualizarEstadoCopiaFuera();
+  }
+
+  /** El usuario confirma que el compartido pendiente quedó guardado fuera. */
+  async function confirmarCopiaFueraPendiente(): Promise<EstadoCopiaFuera> {
+    await confirmarExportCompartidoPendiente();
+    const estado = await actualizarEstadoCopiaFuera();
+    toastMsg('Copia fuera registrada: el respaldo quedó guardado fuera del teléfono');
+    return estado;
+  }
+
+  /** El usuario dice que el compartido no quedó fuera: se descarta el pendiente. */
+  async function descartarCopiaFueraPendiente(): Promise<EstadoCopiaFuera> {
+    await descartarExportCompartidoPendiente();
     return actualizarEstadoCopiaFuera();
   }
 
@@ -194,20 +214,37 @@ export const useBackupStore = defineStore('backup', () => {
   // ===== EXPORTAR =====
   /**
    * Registra un export entregado y avisa con honestidad dónde quedó:
-   * guardado en el teléfono no es copia fuera; solo el compartir
-   * completado registra la copia fuera por el gancho del motor
-   * (`registrarExportCompartido`, Z4-02), que es lo que apaga el
-   * recordatorio junto a la sync reciente. Una sola vía: la marca vive
-   * en db.config, no en cfg.
+   * guardado en el teléfono no es copia fuera, y compartir tampoco
+   * lo prueba (la hoja pudo ir a una app del mismo teléfono): el
+   * compartido queda «pendiente de guardar fuera» y solo la
+   * confirmación explícita del usuario registra la copia fuera y
+   * apaga el recordatorio. Una sola vía: la marca vive en
+   * db.config, no en cfg. Si hay filas locales en tablas retiradas
+   * del respaldo (pasivos/auditorias), se avisa de que no viajan.
    */
   async function registrarExport(resultado: ResultadoEntregaRespaldo, cifrado: boolean) {
     const ahora = new Date().toISOString();
     configStore.cfg.ultimoExport = ahora;
     configStore.guardarCfg();
-    if (resultado.compartido) await registrarExportCompartido();
     const que = cifrado ? 'Respaldo cifrado' : 'Respaldo';
     if (resultado.compartido) {
-      toastMsg(que + ' compartido: ya tienes copia fuera del teléfono');
+      await registrarExportCompartidoPendiente(ahora);
+      await actualizarEstadoCopiaFuera();
+      toastMsg(
+        que + ' compartido, pendiente de guardar fuera: confirma que quedó guardado fuera del teléfono',
+        TOAST.WARN
+      );
+      ui.confirmar({
+        titulo: '¿Quedó guardado fuera del teléfono?',
+        msg:
+          'Compartiste el respaldo, pero la app no puede saber si el archivo llegó a guardarse fuera ' +
+          '(WhatsApp, correo o Drive a ti mismo). Si quedó guardado fuera, confirma y se registra como ' +
+          'copia fuera. Si no, cierra este aviso: el recordatorio seguirá activo y podrás confirmarlo ' +
+          'después desde Ajustes → Datos y seguridad.',
+        onOk: () => {
+          void confirmarCopiaFueraPendiente();
+        },
+      });
     } else if (resultado.cancelado) {
       toastMsg(
         que +
@@ -223,6 +260,12 @@ export const useBackupStore = defineStore('backup', () => {
           '. Para tener copia fuera, compártelo o sincroniza con la nube',
         TOAST.WARN
       );
+    }
+    try {
+      const avisoRetiradas = await avisoFilasLocalesNoRespaldables();
+      if (avisoRetiradas) toastMsg(avisoRetiradas, TOAST.WARN);
+    } catch (e) {
+      Log.warn('BackupStore: no se pudo comprobar las filas locales no respaldables', e);
     }
   }
 
@@ -258,7 +301,21 @@ export const useBackupStore = defineStore('backup', () => {
     }
   }
 
-  async function exportarCifrado() {
+  /**
+   * Export cifrado: si hay PIN activo se pide ANTES de la contraseña,
+   * mismo patrón que el export plano (antes el cifrado saltaba el PIN
+   * y cualquiera con el teléfono desbloqueado sacaba el respaldo con
+   * una contraseña suya). Sin PIN, `pedirPin` ejecuta directo.
+   */
+  function exportarCifrado(): Promise<void> {
+    return new Promise((resolve) => {
+      ui.pedirPin(() => {
+        void exportarCifradoConPin().finally(resolve);
+      });
+    });
+  }
+
+  async function exportarCifradoConPin() {
     if (exportando.value) return;
     const pass = await ui.preguntar({
       titulo: 'Contraseña de cifrado',
@@ -728,6 +785,8 @@ export const useBackupStore = defineStore('backup', () => {
     estadoCopiaFuera,
     actualizarEstadoCopiaFuera,
     registrarExportCompartido,
+    confirmarCopiaFueraPendiente,
+    descartarCopiaFueraPendiente,
     importPreview,
     preImportDisponible,
     preImportFecha,

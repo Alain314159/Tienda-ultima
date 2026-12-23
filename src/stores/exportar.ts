@@ -4,7 +4,7 @@
  */
 import { db, VERSION_RESPALDO } from '../db';
 import { clean } from '../utils/persistencia';
-import { TABLAS_RESPALDABLES } from '../tablasDatos';
+import { TABLAS_NO_RESPALDABLES, TABLAS_RESPALDABLES } from '../tablasDatos';
 import { CLAVES_CFG_NUNCA_EN_RESPALDO } from '../configCampos';
 
 /**
@@ -88,4 +88,32 @@ export async function datosDeStores() {
     ...datos,
     asientos: [],
   });
+}
+
+/**
+ * Aviso honesto al exportar (P2-5): las tablas retiradas del respaldo
+ * (`pasivos`/`auditorias`, fuera de sync y de respaldo desde el
+ * 2026-12-22) pueden tener filas locales viejas que NO van en el
+ * archivo ni se sincronizan: si se pierde el teléfono, se pierden.
+ * Antes el export salía en silencio y el usuario creía que todo
+ * viajaba. Devuelve el texto del aviso, o null si no hay filas.
+ * No reintroduce sync ni respaldo de esas tablas: solo avisa.
+ * (El aviso de deuda vencida sigue leyendo `pasivos` local a
+ * propósito: es un recordatorio sobre datos de este teléfono, no
+ * una promesa de que viajen.)
+ */
+export async function avisoFilasLocalesNoRespaldables(): Promise<string | null> {
+  const conteos = await Promise.all(
+    TABLAS_NO_RESPALDABLES.map(async (t) => ({
+      etiqueta: t.etiqueta.toLowerCase(),
+      n: await db.table(t.nombre).count(),
+    }))
+  );
+  const conFilas = conteos.filter((c) => c.n > 0);
+  if (!conFilas.length) return null;
+  const detalle = conFilas.map((c) => `${c.n} ${c.etiqueta}`).join(' y ');
+  return (
+    `Ojo: tienes ${detalle} guardadas solo en este teléfono: no van en el respaldo ` +
+    'ni se sincronizan con la nube. Si pierdes el teléfono, esas filas se pierden.'
+  );
 }

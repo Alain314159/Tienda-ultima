@@ -6,9 +6,14 @@
  *  1. Sincronización reciente con la nube (`ultimaSyncNube`, la marca que
  *     deja cada vuelta correcta de sync).
  *  2. Export compartido fuera del teléfono (hoja de compartir del sistema:
- *     WhatsApp/correo/Drive a uno mismo). La UI de exportar/compartir es de
- *     otra zona: cuando la hoja de compartir termine bien, esa zona llama
- *     a `registrarExportCompartido()` y el estado queda registrado aquí.
+ *     WhatsApp/correo/Drive a uno mismo). Que la hoja se complete NO
+ *     prueba que el archivo quedara guardado fuera (pudo ir a una app
+ *     del mismo teléfono o no guardarse): al compartir se registra
+ *     solo como PENDIENTE (`registrarExportCompartidoPendiente`) y la
+ *     copia fuera se registra cuando el usuario confirma que lo
+ *     guardó fuera (`confirmarExportCompartidoPendiente`). Mientras
+ *     tanto el recordatorio sigue activo: afirmar la salida sin
+ *     saberla era falsa seguridad.
  *
  * Lo que NO cuenta como copia fuera (a propósito):
  *  - El snapshot local `backupAuto` ni el autosave a carpeta: viven en el
@@ -20,8 +25,9 @@
  *
  * Contrato para la zona UI (Ajustes): mostrar «copia en este teléfono»
  * (store de backup, `ultimoRespaldo`) y «copia fuera» (este módulo, vía
- * `useBackupStore.estadoCopiaFuera`) como dos cosas distintas, y llamar a
- * `useBackupStore.registrarExportCompartido()` solo tras compartir bien.
+ * `useBackupStore.estadoCopiaFuera`) como dos cosas distintas; tras
+ * compartir, mostrar «compartido, pendiente de guardar fuera» y solo
+ * registrar la copia fuera con la confirmación del usuario.
  */
 import { db } from '../db';
 import { P } from '../utils/persistencia';
@@ -30,6 +36,8 @@ import { P } from '../utils/persistencia';
 export const CLAVE_ULTIMA_SYNC_NUBE = 'ultimaSyncNube';
 /** Clave en `db.config` del último export compartido fuera del teléfono. */
 export const CLAVE_ULTIMO_EXPORT_COMPARTIDO = 'ultimoExportCompartido';
+/** Clave del export compartido aún sin confirmar que quedó guardado fuera. */
+export const CLAVE_EXPORT_COMPARTIDO_PENDIENTE = 'exportCompartidoPendiente';
 /** Umbral por defecto del recordatorio (días), el mismo de `cfg.umbralBackupDias`. */
 export const UMBRAL_COPIA_FUERA_DIAS = 7;
 
@@ -42,8 +50,14 @@ export interface EstadoCopiaFuera {
   via: ViaCopiaFuera | null;
   /** Fecha ISO de la última sync correcta, o null. */
   ultimaSync: string | null;
-  /** Fecha ISO del último export compartido, o null. */
+  /** Fecha ISO del último export compartido CONFIRMADO fuera, o null. */
   ultimoExportCompartido: string | null;
+  /**
+   * Fecha ISO de un export compartido pendiente de confirmar que
+   * quedó guardado fuera, o null. No cuenta como copia fuera ni
+   * apaga el recordatorio hasta que el usuario lo confirma.
+   */
+  exportCompartidoPendiente: string | null;
   /** Días enteros desde la última copia fuera; null si nunca hubo. */
   diasSinCopiaFuera: number | null;
   /** True si toca recordar: nunca hubo copia fuera o pasaron más días que el umbral. */
@@ -64,7 +78,7 @@ function fechaValida(v: unknown): string | null {
 export function estadoCopiaFueraDe(
   ultimaSync: string | null,
   ultimoExportCompartido: string | null,
-  opciones: { ahora?: number; umbralDias?: number } = {}
+  opciones: { ahora?: number; umbralDias?: number; exportCompartidoPendiente?: string | null } = {}
 ): EstadoCopiaFuera {
   const ahora = opciones.ahora ?? Date.now();
   const umbral = opciones.umbralDias ?? UMBRAL_COPIA_FUERA_DIAS;
@@ -93,6 +107,7 @@ export function estadoCopiaFueraDe(
     via,
     ultimaSync: sync,
     ultimoExportCompartido: compartido,
+    exportCompartidoPendiente: fechaValida(opciones.exportCompartidoPendiente ?? null),
     diasSinCopiaFuera: dias,
     recordatorioVencido: dias === null || dias > umbral,
   };
@@ -102,25 +117,59 @@ export function estadoCopiaFueraDe(
 export async function leerEstadoCopiaFuera(
   opciones: { ahora?: number; umbralDias?: number } = {}
 ): Promise<EstadoCopiaFuera> {
-  const [recSync, recCompartido] = await Promise.all([
+  const [recSync, recCompartido, recPendiente] = await Promise.all([
     db.config.get(CLAVE_ULTIMA_SYNC_NUBE),
     db.config.get(CLAVE_ULTIMO_EXPORT_COMPARTIDO),
+    db.config.get(CLAVE_EXPORT_COMPARTIDO_PENDIENTE),
   ]);
   return estadoCopiaFueraDe(
     typeof recSync?.value === 'string' ? recSync.value : null,
     typeof recCompartido?.value === 'string' ? recCompartido.value : null,
-    opciones
+    {
+      ...opciones,
+      exportCompartidoPendiente: typeof recPendiente?.value === 'string' ? recPendiente.value : null,
+    }
   );
 }
 
 /**
- * Gancho para la zona UI: registrar que un export salió del teléfono por
- * la hoja de compartir (o cualquier vía que lo deje fuera de verdad).
- * Llamarlo SOLO cuando compartir terminó bien; guardar en `Documents/` o
- * descargar en el mismo teléfono NO es copia fuera y no debe llamarlo.
+ * Gancho para la zona UI: registrar que un export quedó guardado fuera
+ * del teléfono. Llamarlo SOLO con la confirmación explícita del
+ * usuario de que lo guardó fuera; que la hoja de compartir se
+ * completara no basta, y guardar en `Documents/` o descargar en el
+ * mismo teléfono NO es copia fuera. Limpia el pendiente si lo había.
  * Devuelve la fecha registrada.
  */
 export async function registrarExportCompartido(fechaISO: string = new Date().toISOString()): Promise<string> {
   await P(db.config, { key: CLAVE_ULTIMO_EXPORT_COMPARTIDO, value: fechaISO });
+  await db.config.delete(CLAVE_EXPORT_COMPARTIDO_PENDIENTE).catch(() => undefined);
   return fechaISO;
+}
+
+/**
+ * La hoja de compartir se completó: queda «compartido, pendiente de
+ * guardar fuera». No es copia fuera todavía y no apaga el
+ * recordatorio; solo deja la marca para pedir la confirmación (al
+ * momento o después desde Ajustes). Devuelve la fecha registrada.
+ */
+export async function registrarExportCompartidoPendiente(fechaISO: string = new Date().toISOString()): Promise<string> {
+  await P(db.config, { key: CLAVE_EXPORT_COMPARTIDO_PENDIENTE, value: fechaISO });
+  return fechaISO;
+}
+
+/**
+ * El usuario confirma que el export compartido quedó guardado fuera:
+ * pasa a copia fuera con la fecha en que se compartió (no la de la
+ * confirmación: la edad de la copia es la del archivo). Sin pendiente
+ * registrado se registra ahora, porque la confirmación es del usuario.
+ */
+export async function confirmarExportCompartidoPendiente(): Promise<string> {
+  const rec = await db.config.get(CLAVE_EXPORT_COMPARTIDO_PENDIENTE);
+  const fecha = fechaValida(typeof rec?.value === 'string' ? rec.value : null) ?? new Date().toISOString();
+  return registrarExportCompartido(fecha);
+}
+
+/** El usuario dice que no quedó fuera: se descarta el pendiente. */
+export async function descartarExportCompartidoPendiente(): Promise<void> {
+  await db.config.delete(CLAVE_EXPORT_COMPARTIDO_PENDIENTE);
 }

@@ -195,7 +195,7 @@ describe('pendientes de revisión para el badge (Z4-10)', () => {
 });
 
 describe('exportar comparte y registra la copia fuera (Z4-02)', () => {
-  it('compartir completado: registra ultimoExportCompartido', async () => {
+  it('compartir completado: queda pendiente y solo al confirmar se registra la copia fuera', async () => {
     navigator.canShare = () => true;
     navigator.share = vi.fn().mockResolvedValue(undefined);
     const backup = useBackupStore();
@@ -203,7 +203,13 @@ describe('exportar comparte y registra la copia fuera (Z4-02)', () => {
     expect(navigator.share).toHaveBeenCalledTimes(1);
     const archivo = navigator.share.mock.calls[0][0].files[0];
     expect(archivo.name).toMatch(/^respaldo-tienda-\d{4}-\d{2}-\d{2}-\d{6}\.json$/);
+    // Compartir no prueba la salida: pendiente sí, copia fuera todavía no.
+    expect(await db.config.get('ultimoExportCompartido')).toBeUndefined();
+    expect((await db.config.get('exportCompartidoPendiente'))?.value).toBeTruthy();
+    expect(backup.estadoCopiaFuera.ultimaCopiaFuera).toBeNull();
+    // El usuario confirma que quedó guardado fuera: ahora sí se registra.
     // La marca vive en db.config (motor), no en cfg.
+    await backup.confirmarCopiaFueraPendiente();
     expect((await db.config.get('ultimoExportCompartido'))?.value).toBeTruthy();
     expect(useConfigStore().cfg.ultimoExportCompartido).toBeUndefined();
     expect(backup.estadoCopiaFuera.via).toBe('export-compartido');

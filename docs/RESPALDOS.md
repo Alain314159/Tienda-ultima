@@ -7,16 +7,16 @@
 Un respaldo es una copia de todos los datos de la tienda que puedes guardar fuera de la app y restaurar después. Hay dos conceptos que no hay que mezclar:
 
 - **Copia en este teléfono:** automática (autosave a carpeta y snapshot local). Protege contra un error de datos o una base corrupta, pero **no** si pierdes, te roban o se rompe el teléfono: vive en el mismo sitio que los datos.
-- **Copia fuera del teléfono:** la sincronización reciente con la nube o un export compartido fuera (WhatsApp, correo o Drive a ti mismo). Es la única que salva si el teléfono desaparece. La nube es un espejo, no un historial: si borras algo aquí, se borra allí en la siguiente sincronización; el respaldo con fecha es el export.
+- **Copia fuera del teléfono:** la sincronización reciente y completa con la nube o un export compartido fuera (WhatsApp, correo o Drive a ti mismo) que confirmaste que quedó guardado fuera. Es la única que salva si el teléfono desaparece. La nube es un espejo, no un historial: si borras algo aquí, se borra allí en la siguiente sincronización; el respaldo con fecha es el export.
 
 | Mecanismo             | Cuándo se hace                                              | Dónde queda                                                                                                |
 | --------------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | **Autosave**          | Solo, cada 10 escrituras, al salir de la app y al arrancar   | Carpeta local de respaldos del teléfono, **cifrada** (copia en este teléfono)                               |
 | **Snapshot local**    | Solo, cada 2 horas y al arrancar, si hubo cambios           | Dentro de la propia base de datos de la app, **cifrado** (copia en este teléfono)                           |
 | **Sincronización**    | Sola cada 45 s con sesión e internet                        | Nube (copia fuera, espejo sin historial)                                                                   |
-| **Exportar respaldo** | Cuando tú lo pides, en Ajustes → Datos y seguridad          | Archivo `.json` que se guarda y se abre la hoja de compartir para sacarlo del teléfono; eliges **Cifrado (recomendado)** o **Sin cifrar**. Solo es copia fuera si el compartir se completa |
+| **Exportar respaldo** | Cuando tú lo pides, en Ajustes → Datos y seguridad          | Archivo `.json` que se guarda y se abre la hoja de compartir para sacarlo del teléfono; eliges **Cifrado (recomendado)** o **Sin cifrar**. Solo es copia fuera cuando confirmas que quedó guardado fuera del teléfono |
 
-La app avisa si pasan más de 7 días (configurable en Ajustes) sin **copia fuera** —sincronización reciente o export compartido—, siempre que haya datos que perder. La copia local automática no apaga ese aviso: se hace sola en el mismo teléfono y no protege contra perderlo.
+La app avisa si pasan más de 7 días (configurable en Ajustes) sin **copia fuera** —sincronización reciente y completa (una vuelta con filas rechazadas o en cuarentena es parcial y no cuenta) o export compartido confirmado—, siempre que haya datos que perder. La copia local automática no apaga ese aviso: se hace sola en el mismo teléfono y no protege contra perderlo.
 
 ## Autosave (respaldo automático)
 
@@ -40,9 +40,9 @@ En **Ajustes → Datos y seguridad → Respaldo automático**, toca **Ver respal
 En **Ajustes → Datos y seguridad**, toca **Exportar respaldo** y elige cómo:
 
 - **Cifrado (recomendado):** genera un archivo `.json` cifrado con **AES-256-GCM**; la clave se deriva de la contraseña que elijas con **PBKDF2 de 600.000 iteraciones**. La contraseña se pide **dos veces** y, antes de entregar el archivo, la app **verifica en memoria que el respaldo abre con esa contraseña**: nunca entrega un respaldo que no abre. Es la opción recomendada si el archivo va a salir del teléfono (correo, nube, memoria USB). Sin la contraseña no se puede abrir: **si la olvidas, el respaldo no se puede recuperar**.
-- **Sin cifrar:** genera un archivo `.json` en texto plano con todos los datos. Como cualquiera con el archivo puede leerlo, si tienes PIN activo la app lo pide antes de exportar en plano.
+- **Sin cifrar:** genera un archivo `.json` en texto plano con todos los datos. Como cualquiera con el archivo puede leerlo, si tienes PIN activo la app lo pide antes de exportar. El PIN también se pide antes del export cifrado (antes de la contraseña).
 
-Al exportar, el archivo se guarda (en Android, en `Documents/`) **y se abre la hoja de compartir** del sistema para enviarlo fuera del teléfono (WhatsApp, correo o Drive a ti mismo). Solo si el compartir se completa cuenta como copia fuera y apaga el recordatorio; si lo cancelas, el archivo queda guardado pero sigue solo en este teléfono y la app te lo dice. El nombre del archivo lleva fecha y hora (`respaldo-cifrado-2026-12-22-153045.json`), así exportar dos veces el mismo día no pisa la copia anterior. En web se descarga el archivo y, si el navegador permite compartir archivos, también se abre la hoja de compartir.
+Al exportar, el archivo se guarda (en Android, en `Documents/backups/`, la carpeta que el sistema deja compartir) **y se abre la hoja de compartir** del sistema para enviarlo fuera del teléfono (WhatsApp, correo o Drive a ti mismo). Compartirlo no basta para contar como copia fuera: la app no puede saber si el archivo quedó guardado fuera, así que te pide confirmarlo; hasta que confirmas queda «compartido, pendiente de guardar fuera» en Ajustes y el recordatorio sigue activo. Si cancelas el compartir, el archivo queda guardado pero sigue solo en este teléfono y la app te lo dice. El nombre del archivo lleva fecha y hora (`respaldo-cifrado-2026-12-22-153045.json`), así exportar dos veces el mismo día no pisa la copia anterior. En web se descarga el archivo y, si el navegador permite compartir archivos, también se abre la hoja de compartir.
 
 ## Comprobar un respaldo sin restaurar
 
@@ -57,7 +57,7 @@ La sincronización con la nube sirve como copia fuera si sincronizó hace poco, 
 El formato de respaldo es la **versión 17** e incluye:
 
 - Configuración de la app (`cfg`): nombre de la tienda, tema, umbrales, etc.
-- **Todas las tablas de datos:** productos, lotes, ventas, compras, ajustes, arqueos, movCaja, cierres, capital, retiros, socios, distribuciones, gastos, turnos, fiados y clientes. (`pasivos` y `auditorias` salieron del respaldo el 2026-12-22: ningún flujo las escribe; un respaldo viejo que las traiga se importa sin romper, esas claves se ignoran con aviso y las filas locales de esas tablas no se tocan.)
+- **Todas las tablas de datos:** productos, lotes, ventas, compras, ajustes, arqueos, movCaja, cierres, capital, retiros, socios, distribuciones, gastos, turnos, fiados y clientes. (`pasivos` y `auditorias` salieron del respaldo el 2026-12-22: ningún flujo las escribe; un respaldo viejo que las traiga se importa sin romper, esas claves se ignoran con aviso y las filas locales de esas tablas no se tocan. Si este teléfono tiene filas viejas de esas tablas, al exportar la app avisa de que no van en el respaldo ni se sincronizan: viven solo en este teléfono. El aviso de deuda vencida sigue leyendo esas filas locales, porque es un recordatorio sobre este teléfono, no una promesa de que viajen.)
 - Los **asientos** del libro diario se exportan vacíos a propósito: al restaurar, la app los **reconstruye** desde las tablas fuente y quedan igual que antes.
 
 Lo que **no** incluye (y por qué):

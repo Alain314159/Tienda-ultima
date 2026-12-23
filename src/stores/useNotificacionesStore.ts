@@ -323,7 +323,10 @@ export const useNotificacionesStore = defineStore('notificaciones', () => {
 
     // 7. Deuda vencida (3.7): pasivos con vencimiento pasado y no pagados.
     // Como el resto: como mucho una vez al día (marca en db.config
-    // 'ultimaNotifDeudaVencida').
+    // 'ultimaNotifDeudaVencida'). Se queda leyendo la tabla LOCAL a
+    // propósito (P2-5): `pasivos` salió de sync/respaldo, pero sus
+    // filas viejas siguen en este teléfono y el aviso es sobre ellas;
+    // al exportar se avisa de que no viajan (ver exportar.ts).
     try {
       const pasivos = await db.table('pasivos').toArray();
       const vencidas = pasivos.filter((p) => {
