@@ -41,6 +41,10 @@ import { useComprasStore } from '../src/stores/useComprasStore';
 import { useClientesStore } from '../src/stores/useClientesStore';
 import { useCierresStore } from '../src/stores/useCierresStore';
 import { useUIStore } from '../src/stores/useUIStore';
+import { useCobro } from '../src/composables/useCobro';
+import { useVentasStore } from '../src/stores/useVentasStore';
+import { useProductosStore } from '../src/stores/useProductosStore';
+import { useLotesStore } from '../src/stores/useLotesStore';
 import { saldoCajaFresco } from '../src/services/saldoCaja';
 import { detectarHuerfanosTraspaso } from '../src/services/traspasoGanancia';
 import { patrimonioDesdeDatos } from '../src/services/patrimonioHoy';
@@ -574,5 +578,116 @@ describe('P1-5 teléfono viejo OTA antes de deshacer/elegir cierre', () => {
     expect(useUIStore().confirm.msg).toContain('actualiza la app en los dos teléfonos');
     expect(useUIStore().confirm.msg).toContain('versión anterior no entiende');
     w.unmount();
+  });
+});
+
+describe('P2-2 deshacer fusión de clientes', () => {
+  async function sembrarFiado(id, clienteId, cliente, total) {
+    await db.fiados.put({
+      id,
+      clienteId,
+      cliente,
+      ventaId: 'v-' + id,
+      fechaVenta: FECHA,
+      total,
+      abonado: 0,
+      saldoPendiente: total,
+      estado: 'pendiente',
+      abonos: [],
+    });
+  }
+
+  it('conserva teléfono, notas y límite editados después de unir', async () => {
+    await db.clientes.bulkPut([
+      { id: 'c-maria', nombre: 'Maria', telefono: '111', notas: 'vieja', limiteCredito: 500, creadoEn: 1 },
+      { id: 'c-maria2', nombre: 'María', telefono: '222', creadoEn: 2 },
+    ]);
+    await sembrarFiado('f1', 'c-maria', 'Maria', 100);
+    await sembrarFiado('f2', 'c-maria2', 'María', 200);
+    const clientes = useClientesStore();
+    await clientes.cargarClientes();
+    await clientes.unirClientes('c-maria', 'c-maria2');
+    const fusionado = await db.clientes.get('c-maria');
+    await db.clientes.put({ ...fusionado, telefono: '999', notas: 'nueva', limiteCredito: 900 });
+    await clientes.deshacerUnionClientes();
+    const superviviente = await db.clientes.get('c-maria');
+    expect(superviviente.nombre).toBe('Maria');
+    expect(superviviente.telefono).toBe('999');
+    expect(superviviente.notas).toBe('nueva');
+    expect(superviviente.limiteCredito).toBe(900);
+    expect((await db.clientes.get('c-maria2')).nombre).toBe('María');
+    expect((await db.fiados.get('f1')).clienteId).toBe('c-maria');
+    expect((await db.fiados.get('f2')).clienteId).toBe('c-maria2');
+  });
+
+  it('grupo de 3 confirmado de una vez: deshacer devuelve los 3 y sus fiados', async () => {
+    await db.clientes.bulkPut([
+      { id: 'c1', nombre: 'Maria', creadoEn: 1 },
+      { id: 'c2', nombre: 'María', creadoEn: 2 },
+      { id: 'c3', nombre: 'MARIA', creadoEn: 3 },
+    ]);
+    await sembrarFiado('f1', 'c1', 'Maria', 100);
+    await sembrarFiado('f2', 'c2', 'María', 200);
+    await sembrarFiado('f3', 'c3', 'MARIA', 300);
+    const clientes = useClientesStore();
+    await clientes.cargarClientes();
+    await clientes.unirClientes('c1', 'c2', 'fusion-grupo-1');
+    await clientes.unirClientes('c1', 'c3', 'fusion-grupo-1');
+    expect(await db.clientes.count()).toBe(1);
+    await clientes.deshacerUnionClientes();
+    expect(await db.clientes.count()).toBe(3);
+    expect((await db.fiados.get('f1')).clienteId).toBe('c1');
+    expect((await db.fiados.get('f2')).clienteId).toBe('c2');
+    expect((await db.fiados.get('f3')).clienteId).toBe('c3');
+  });
+});
+
+describe('P2-3 cobro con clienteId perdedor de una fusión', () => {
+  it('el fiado cae en el superviviente (cadena de alias) y el perdedor no resucita', async () => {
+    await db.productos.put({ id: 'p1', nombre: 'Café', precio: 100, archivado: false });
+    await db.lotes.put({
+      id: 'l1',
+      productoId: 'p1',
+      cantidadInicial: 10,
+      cantidadVendida: 0,
+      costo: 60,
+      fecha: new Date().toISOString(),
+    });
+    await db.clientes.put({ id: 'c-final', nombre: 'María', creadoEn: 1 });
+    // Cadena: c-perdedor -> c-medio -> c-final.
+    await db.descartes.bulkAdd([
+      {
+        tabla: 'clientes',
+        registroId: 'c-perdedor',
+        ts: 1,
+        origen: 'local',
+        motivo: 'fusionado-cliente',
+        datos: { fusionadoEn: 'c-medio' },
+      },
+      {
+        tabla: 'clientes',
+        registroId: 'c-medio',
+        ts: 2,
+        origen: 'local',
+        motivo: 'fusionado-cliente',
+        datos: { fusionadoEn: 'c-final' },
+      },
+    ]);
+    await useProductosStore().cargarProductos();
+    await useLotesStore().cargarLotes();
+    await useClientesStore().cargarClientes();
+    useVentasStore().carrito = [{ productoId: 'p1', nombre: 'Café', cant: 1, precio: 100, unidad: 'u' }];
+    const cobro = useCobro();
+    cobro.iniciarCobro();
+    cobro.cobroModal.metodoPago = 'fiado';
+    cobro.cobroModal.clienteId = 'c-perdedor';
+    cobro.cobroModal.clienteNombre = 'Maria';
+    cobro.confirmarPago();
+    await vi.waitFor(async () => expect(await db.fiados.count()).toBe(1));
+    const fiado = (await db.fiados.toArray())[0];
+    expect(fiado.clienteId).toBe('c-final');
+    expect(fiado.cliente).toBe('María');
+    expect(await db.clientes.get('c-perdedor')).toBeUndefined();
+    expect(await db.clientes.count()).toBe(1);
   });
 });

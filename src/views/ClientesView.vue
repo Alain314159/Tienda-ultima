@@ -170,8 +170,7 @@
           :disabled="uniendo"
           @click="deshacerUnion"
         >
-          Deshacer la última unión ({{ clientesStore.ultimaFusionDeshacible.rastro.perdedor.nombre }} vuelve a ser
-          cliente aparte)
+          Deshacer la última unión (cada cliente vuelve a ser aparte, con sus fiados)
         </button>
       </div>
 
@@ -267,6 +266,7 @@ import { plural, contienePlegado, plegarAcentos } from '../utils/texto';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
 import { mensajeErrorClaro } from '../utils/errorClaro';
+import { genId } from '../utils/id';
 
 const clientesStore = useClientesStore();
 const ui = useUIStore();
@@ -431,8 +431,11 @@ function confirmarUnion(grupo: Cliente[]) {
           uniendo.value = true;
           try {
             const superviviente = grupo[0] as Cliente;
+            // Un solo grupo (P2-2): deshacer devuelve a todos, no
+            // solo al último unido.
+            const grupoFusionId = genId('fusion');
             for (const perdedor of grupo.slice(1)) {
-              await clientesStore.unirClientes(superviviente.id, perdedor.id);
+              await clientesStore.unirClientes(superviviente.id, perdedor.id, grupoFusionId);
             }
             toastMsg('Clientes unidos: ahora es un solo cliente y debe ' + fmt(juntas) + ' en total.');
           } catch (e) {

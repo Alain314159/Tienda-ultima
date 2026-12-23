@@ -21,7 +21,7 @@ import { precioConDescuento } from '../types';
 import { useUIStore } from '../stores/useUIStore';
 import { useVentasStore } from '../stores/useVentasStore';
 import { useLotesStore } from '../stores/useLotesStore';
-import { useClientesStore, superaLimiteCredito } from '../stores/useClientesStore';
+import { useClientesStore, superaLimiteCredito, resolverClienteFusionado } from '../stores/useClientesStore';
 import { useFiadosStore } from '../stores/useFiadosStore';
 import { claveNombreCliente, claveNombreExactaCliente, normalizarNombreCliente } from '../utils/clienteNombre';
 import { useRecibo } from './useRecibo';
@@ -633,86 +633,95 @@ export function useCobro() {
       let guardadaTrasTimeout = false;
       await conWatchdogVerificado(
         'venta',
-        db.transaction('rw', [db.ventas, db.lotes, db.fiados, db.movCaja, db.clientes, db.cambios], async () => {
-          if (esFiado) {
-            // Resolver/crear el cliente contra la BD fresca.
-            let cliente: import('../types').Cliente | undefined;
-            if (cobroModal.clienteId) {
-              cliente = await db.clientes.get(cobroModal.clienteId);
-              if (!cliente) {
-                cliente = {
-                  id: cobroModal.clienteId,
-                  nombre: normalizarNombreCliente(cobroModal.clienteNombre) || cobroModal.clienteNombre.trim(),
-                  creadoEn: Date.now(),
-                };
-                await db.clientes.put(cliente);
-              }
-            } else {
-              const nombreNuevo = normalizarNombreCliente(cobroModal.clienteNuevoNombre || cobroModal.clienteNombre);
-              if (!nombreNuevo) throw new Error('Elige el cliente de la lista o escribe su nombre para vender fiado');
-              const clave = claveNombreCliente(nombreNuevo);
-              const exacta = claveNombreExactaCliente(nombreNuevo);
-              const candidatos = (await db.clientes.toArray()).filter((c) => claveNombreCliente(c.nombre) === clave);
-              cliente =
-                candidatos.find((c) => claveNombreExactaCliente(c.nombre) === exacta) ||
-                candidatos.sort((a, b) => (a.id < b.id ? -1 : 1))[0];
-              if (!cliente) {
-                cliente = { id: genId('c'), nombre: nombreNuevo, creadoEn: Date.now() };
-                await db.clientes.put(cliente);
-              } else if (cliente.limiteCredito && cliente.limiteCredito > 0) {
-                // Existía ya (otra pestaña/teléfono): su límite manda
-                // igual que si se hubiera elegido de la lista, sobre lo
-                // que fía (la falta en el parcial, el total si no).
-                const fiadosCliente = await db.fiados.where('clienteId').equals(cliente.id).toArray();
-                const saldo = m(fiadosCliente.reduce((sum, f) => sum + m(n(f.total) - n(f.abonado)), 0));
-                const montoFiado = esParcial ? faltaReal : tot;
-                if (superaLimiteCredito(saldo, montoFiado, cliente.limiteCredito).excede) {
-                  throw new Error(
-                    cliente.nombre +
-                      ' ya está en el directorio y esta venta supera su límite de crédito. Elígela de la lista para decidir si se permite.'
-                  );
+        db.transaction(
+          'rw',
+          [db.ventas, db.lotes, db.fiados, db.movCaja, db.clientes, db.cambios, db.descartes],
+          async () => {
+            if (esFiado) {
+              // Resolver/crear el cliente contra la BD fresca.
+              let cliente: import('../types').Cliente | undefined;
+              if (cobroModal.clienteId) {
+                cliente = await db.clientes.get(cobroModal.clienteId);
+                // P2-3: el cliente elegido pudo unirse a otro mientras
+                // el modal estaba abierto (u otro teléfono lo unió y la
+                // lista quedó vieja). Resucitarlo con su id partiría la
+                // deuda: el fiado cae en el superviviente del alias.
+                if (!cliente) cliente = await resolverClienteFusionado(cobroModal.clienteId);
+                if (!cliente) {
+                  cliente = {
+                    id: cobroModal.clienteId,
+                    nombre: normalizarNombreCliente(cobroModal.clienteNombre) || cobroModal.clienteNombre.trim(),
+                    creadoEn: Date.now(),
+                  };
+                  await db.clientes.put(cliente);
+                }
+              } else {
+                const nombreNuevo = normalizarNombreCliente(cobroModal.clienteNuevoNombre || cobroModal.clienteNombre);
+                if (!nombreNuevo) throw new Error('Elige el cliente de la lista o escribe su nombre para vender fiado');
+                const clave = claveNombreCliente(nombreNuevo);
+                const exacta = claveNombreExactaCliente(nombreNuevo);
+                const candidatos = (await db.clientes.toArray()).filter((c) => claveNombreCliente(c.nombre) === clave);
+                cliente =
+                  candidatos.find((c) => claveNombreExactaCliente(c.nombre) === exacta) ||
+                  candidatos.sort((a, b) => (a.id < b.id ? -1 : 1))[0];
+                if (!cliente) {
+                  cliente = { id: genId('c'), nombre: nombreNuevo, creadoEn: Date.now() };
+                  await db.clientes.put(cliente);
+                } else if (cliente.limiteCredito && cliente.limiteCredito > 0) {
+                  // Existía ya (otra pestaña/teléfono): su límite manda
+                  // igual que si se hubiera elegido de la lista, sobre lo
+                  // que fía (la falta en el parcial, el total si no).
+                  const fiadosCliente = await db.fiados.where('clienteId').equals(cliente.id).toArray();
+                  const saldo = m(fiadosCliente.reduce((sum, f) => sum + m(n(f.total) - n(f.abonado)), 0));
+                  const montoFiado = esParcial ? faltaReal : tot;
+                  if (superaLimiteCredito(saldo, montoFiado, cliente.limiteCredito).excede) {
+                    throw new Error(
+                      cliente.nombre +
+                        ' ya está en el directorio y esta venta supera su límite de crédito. Elígela de la lista para decidir si se permite.'
+                    );
+                  }
                 }
               }
+              clienteResuelto = { id: cliente.id, nombre: cliente.nombre };
+              fiadoGuardado = nuevoFiado(
+                venta,
+                cliente.nombre,
+                cobroModal.fechaVencimiento || null,
+                cliente.id,
+                esParcial
+                  ? {
+                      monto: pagoInicial,
+                      movId: movIdInicial,
+                      cobradoPor: firma.vendedor,
+                      dispositivo: firma.dispositivo,
+                    }
+                  : null
+              );
             }
-            clienteResuelto = { id: cliente.id, nombre: cliente.nombre };
-            fiadoGuardado = nuevoFiado(
-              venta,
-              cliente.nombre,
-              cobroModal.fechaVencimiento || null,
-              cliente.id,
-              esParcial
-                ? {
-                    monto: pagoInicial,
-                    movId: movIdInicial,
-                    cobradoPor: firma.vendedor,
-                    dispositivo: firma.dispositivo,
-                  }
-                : null
-            );
+            await P(db.ventas, venta);
+            // Consumo de lotes leyendo estado FRESCO de la BD + validación de
+            // sobreventa (aborta la transacción): antes se leía del store
+            // reactivo y el bulkPut del objeto entero pisaba ventas de otra
+            // pestaña (last-writer-wins → stock corrupto en silencio)
+            await aplicarLotesEnBD(todos, 1);
+            // Put directo (no P()): dentro de esta transacción el gancho de
+            // seguimiento registra el cambio porque `cambios` está en el
+            // alcance; P() abriría su propia transacción y Dexie la
+            // rechazaría como sub-transacción fuera de alcance.
+            if (fiadoGuardado) await db.fiados.put(fiadoGuardado);
+            if (esParcial && fiadoGuardado) {
+              await db.movCaja.put({
+                id: movIdInicial,
+                fecha: venta.fecha,
+                registradaEn: venta.fecha,
+                tipo: 'ingreso' as const,
+                monto: pagoInicial,
+                concepto: 'Abono de fiado: ' + fiadoGuardado.cliente,
+                metodoPago: 'efectivo',
+              });
+            }
           }
-          await P(db.ventas, venta);
-          // Consumo de lotes leyendo estado FRESCO de la BD + validación de
-          // sobreventa (aborta la transacción): antes se leía del store
-          // reactivo y el bulkPut del objeto entero pisaba ventas de otra
-          // pestaña (last-writer-wins → stock corrupto en silencio)
-          await aplicarLotesEnBD(todos, 1);
-          // Put directo (no P()): dentro de esta transacción el gancho de
-          // seguimiento registra el cambio porque `cambios` está en el
-          // alcance; P() abriría su propia transacción y Dexie la
-          // rechazaría como sub-transacción fuera de alcance.
-          if (fiadoGuardado) await db.fiados.put(fiadoGuardado);
-          if (esParcial && fiadoGuardado) {
-            await db.movCaja.put({
-              id: movIdInicial,
-              fecha: venta.fecha,
-              registradaEn: venta.fecha,
-              tipo: 'ingreso' as const,
-              monto: pagoInicial,
-              concepto: 'Abono de fiado: ' + fiadoGuardado.cliente,
-              metodoPago: 'efectivo',
-            });
-          }
-        }),
+        ),
         async () => {
           const guardada = (await db.ventas.get(venta.id)) != null;
           if (guardada) guardadaTrasTimeout = true;

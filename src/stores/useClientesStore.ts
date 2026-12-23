@@ -49,6 +49,8 @@ export interface PropuestaFusionClientes {
 /** Rastro guardado en `descartes` al unir dos clientes a mano. */
 export interface RastroFusionClientes {
   fusionadoEn: string;
+  /** Grupo confirmado de una vez (3+ clientes, P2-2): deshacer deshace todo el grupo. */
+  grupoFusionId?: string;
   supervivienteAntes: Cliente;
   perdedor: Cliente;
   fiadosMovidos: string[];
@@ -73,6 +75,53 @@ export function superaLimiteCredito(
   const tope = n(limite);
   if (!isFinite(tope) || tope <= 0) return { excede: false, nuevoSaldo };
   return { excede: nuevoSaldo > tope + 0.01, nuevoSaldo };
+}
+
+/**
+ * Resultado esperado de unir dos clientes (misma regla en unir y en
+ * deshacer): nombre con más tildes; teléfono/notas rellenan huecos;
+ * límite el menor si los dos tienen; creadoEn el más viejo.
+ */
+function fusionEsperada(superviviente: Cliente, perdedor: Cliente): Cliente {
+  const limites = [superviviente.limiteCredito, perdedor.limiteCredito].filter(
+    (v): v is number => typeof v === 'number' && v > 0
+  );
+  return clean({
+    ...superviviente,
+    nombre: nombreVisibleFusionClientes(superviviente.nombre, perdedor.nombre),
+    telefono: superviviente.telefono || perdedor.telefono,
+    notas: superviviente.notas || perdedor.notas,
+    limiteCredito: limites.length ? Math.min(...limites) : undefined,
+    creadoEn: Math.min(superviviente.creadoEn || Date.now(), perdedor.creadoEn || Date.now()),
+  });
+}
+
+/**
+ * Alias de fusión (P2-3): si `clienteId` era el perdedor de una
+ * unión, devuelve el superviviente siguiendo la cadena de rastros
+ * `fusionado-cliente` en `descartes` (A→B→C). Sin rastro o con ciclo
+ * devuelve undefined y quien llama decide (crear, como antes). Debe
+ * llamarse dentro de una transacción que incluya clientes+descartes
+ * cuando se usa en el cobro, para que alias y fiado sean atómicos.
+ */
+export async function resolverClienteFusionado(clienteId: string): Promise<Cliente | undefined> {
+  const visitados = new Set<string>();
+  let actualId = clienteId;
+  for (let salto = 0; salto < 20; salto++) {
+    if (visitados.has(actualId)) return undefined;
+    visitados.add(actualId);
+    const rastros = await db.descartes.where('tabla').equals('clientes').toArray();
+    const rastro = rastros
+      .filter((d) => d.registroId === actualId && d.motivo === 'fusionado-cliente')
+      .sort((a, b) => (b.id || 0) - (a.id || 0))[0];
+    const datos = (rastro?.datos || {}) as Record<string, unknown>;
+    const destino = typeof datos.fusionadoEn === 'string' ? datos.fusionadoEn : '';
+    if (!destino) return undefined;
+    const superviviente = await db.clientes.get(destino);
+    if (superviviente) return superviviente;
+    actualId = destino;
+  }
+  return undefined;
 }
 
 export const useClientesStore = defineStore('clientes', () => {
@@ -365,7 +414,7 @@ export const useClientesStore = defineStore('clientes', () => {
    * hay dos distintos gana el superviviente y el otro queda en el
    * rastro); límite el menor si los dos tienen (tope prudente).
    */
-  async function unirClientes(supervivienteId: string, perdedorId: string): Promise<Cliente> {
+  async function unirClientes(supervivienteId: string, perdedorId: string, grupoFusionId?: string): Promise<Cliente> {
     if (supervivienteId === perdedorId) throw new Error('Elige dos clientes distintos para unir');
     let resultado: Cliente | null = null;
     await db.transaction('rw', [db.clientes, db.fiados, db.cambios, db.descartes], async () => {
@@ -375,22 +424,13 @@ export const useClientesStore = defineStore('clientes', () => {
       if (claveNombreCliente(superviviente.nombre) !== claveNombreCliente(perdedor.nombre)) {
         throw new Error('Esos nombres no son el mismo con distinta tilde: no se unen desde aquí.');
       }
-      const nombre = nombreVisibleFusionClientes(superviviente.nombre, perdedor.nombre);
-      const limites = [superviviente.limiteCredito, perdedor.limiteCredito].filter(
-        (v): v is number => typeof v === 'number' && v > 0
-      );
-      const fusionado: Cliente = clean({
-        ...superviviente,
-        nombre,
-        telefono: superviviente.telefono || perdedor.telefono,
-        notas: superviviente.notas || perdedor.notas,
-        limiteCredito: limites.length ? Math.min(...limites) : undefined,
-        creadoEn: Math.min(superviviente.creadoEn || Date.now(), perdedor.creadoEn || Date.now()),
-      });
+      const fusionado = fusionEsperada(superviviente, perdedor);
+      const nombre = fusionado.nombre;
       const fiadosPerdedor = await db.fiados.where('clienteId').equals(perdedorId).toArray();
       const fiadosSuperviviente = await db.fiados.where('clienteId').equals(supervivienteId).toArray();
       const rastro: RastroFusionClientes = {
         fusionadoEn: supervivienteId,
+        ...(grupoFusionId ? { grupoFusionId } : {}),
         supervivienteAntes: superviviente,
         perdedor,
         fiadosMovidos: fiadosPerdedor.map((f) => f.id),
@@ -423,35 +463,69 @@ export const useClientesStore = defineStore('clientes', () => {
   }
 
   /**
-   * Deshace la última unión manual: restaura al perdedor y al
-   * superviviente tal como estaban y devuelve cada fiado a su cliente.
-   * Viaja por sync como puts normales. Si el perdedor volvió a existir
-   * (otra creación con su id), no se pisa nada: se avisa.
+   * Deshace la última unión manual (o el grupo entero si se confirmó
+   * de una vez, P2-2): restaura a cada perdedor, devuelve cada fiado
+   * a su cliente y restaura al superviviente conservando los campos
+   * editados después de unir. Viaja por sync como puts normales. Si
+   * un perdedor volvió a existir, no se pisa nada: se avisa.
    */
   async function deshacerUnionClientes(): Promise<void> {
-    const fusion = ultimaFusionDeshacible.value;
-    if (!fusion) throw new Error('No hay ninguna unión que deshacer');
-    const { descarteId, rastro } = fusion;
     await db.transaction('rw', [db.clientes, db.fiados, db.cambios, db.descartes], async () => {
-      const perdedorActual = await db.clientes.get(rastro.perdedor.id);
-      if (perdedorActual) {
-        throw new Error('Ese cliente volvió a existir: no se deshace la unión para no pisar datos.');
-      }
-      await P(db.clientes, rastro.supervivienteAntes);
-      await P(db.clientes, rastro.perdedor);
-      for (const id of rastro.fiadosMovidos) {
-        const f = await db.fiados.get(id);
-        if (f && f.clienteId === rastro.fusionadoEn) {
-          await db.fiados.put({ ...f, clienteId: rastro.perdedor.id, cliente: rastro.perdedor.nombre });
+      // Rastro fresco dentro de la transacción (el reactivo puede
+      // estar viejo si otra pestaña unió/deshizo entremedias).
+      const descartes = await db.descartes.where('tabla').equals('clientes').toArray();
+      const conRastro = descartes
+        .filter((d) => {
+          const datos = d.datos as Partial<RastroFusionClientes> | null;
+          return d.motivo === 'fusionado-cliente' && !!datos?.perdedor && !!datos?.supervivienteAntes;
+        })
+        .sort((a, b) => (b.id || 0) - (a.id || 0));
+      const ultimo = conRastro[0];
+      if (!ultimo) throw new Error('No hay ninguna unión que deshacer');
+      const grupoId = (ultimo.datos as RastroFusionClientes).grupoFusionId;
+      // Grupo confirmado de una vez (3+, P2-2): se deshace entero, en
+      // orden inverso, en esta misma transacción. Rastros viejos sin
+      // grupo se deshacen de uno en uno, como antes.
+      const aDeshacer = grupoId
+        ? conRastro.filter((d) => (d.datos as RastroFusionClientes).grupoFusionId === grupoId)
+        : [ultimo];
+      for (const descarte of aDeshacer) {
+        const rastro = descarte.datos as RastroFusionClientes;
+        const perdedorActual = await db.clientes.get(rastro.perdedor.id);
+        if (perdedorActual) {
+          throw new Error('Ese cliente volvió a existir: no se deshace la unión para no pisar datos.');
         }
-      }
-      for (const id of rastro.fiadosSuperviviente) {
-        const f = await db.fiados.get(id);
-        if (f && f.clienteId === rastro.fusionadoEn) {
-          await db.fiados.put({ ...f, cliente: rastro.supervivienteAntes.nombre });
+        // Conservar lo editado DESPUÉS de unir (P2-2): si un campo del
+        // superviviente ya no vale lo que dejó la fusión, es una
+        // edición posterior y se queda; si vale lo mismo, vuelve el
+        // valor de antes de unir.
+        const actual = await db.clientes.get(rastro.fusionadoEn);
+        const esperado = fusionEsperada(rastro.supervivienteAntes, rastro.perdedor);
+        const restaurado: Cliente = { ...rastro.supervivienteAntes };
+        if (actual) {
+          for (const campo of ['nombre', 'telefono', 'notas', 'limiteCredito'] as const) {
+            if (actual[campo] !== esperado[campo]) {
+              if (actual[campo] === undefined) delete restaurado[campo];
+              else restaurado[campo] = actual[campo] as never;
+            }
+          }
         }
+        await P(db.clientes, clean(restaurado));
+        await P(db.clientes, rastro.perdedor);
+        for (const id of rastro.fiadosMovidos) {
+          const f = await db.fiados.get(id);
+          if (f && f.clienteId === rastro.fusionadoEn) {
+            await db.fiados.put({ ...f, clienteId: rastro.perdedor.id, cliente: rastro.perdedor.nombre });
+          }
+        }
+        for (const id of rastro.fiadosSuperviviente) {
+          const f = await db.fiados.get(id);
+          if (f && f.clienteId === rastro.fusionadoEn) {
+            await db.fiados.put({ ...f, cliente: restaurado.nombre });
+          }
+        }
+        if (descarte.id != null) await db.descartes.delete(descarte.id);
       }
-      await db.descartes.delete(descarteId);
     });
     await cargarClientes();
     await actualizarSaldos();
