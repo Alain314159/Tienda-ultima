@@ -13,6 +13,12 @@
  *     balanza consistente, idempotencia, invarianza a permutaciones,
  *     exclusión de anulados, y la ecuación fundamental:
  *     Caja del libro === Caja recalculada independiente de los datos fuente.
+ *
+ * Semilla fija (20261223) y nada de Math.random: el contraejemplo que
+ * imprime fast-check (seed + path) reproduce tal cual. La corrida
+ * semanal rota la semilla con FC_SEED sin tocar código. Las leyes de
+ * secuencias y de cruce entre subsistemas viven en
+ * tests/leyes-conservacion.test.js.
  */
 import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';
@@ -115,15 +121,19 @@ const datosLibroArb = fc
     movCaja: unicos(movCajaArb, 6),
     ajustes: unicos(mermaArb, 6),
     lotes: fc.constant([]),
+    // Índices del espejo gasto↔movCaja como arbitrary: con Math.random
+    // la semilla impresa no reproducía el contraejemplo.
+    semillaEspejos: fc.array(fc.nat(100000), { minLength: 8, maxLength: 8 }),
   })
   .map((d) => {
+    const { semillaEspejos, ...datos } = d;
     // Espejos movCaja con el contrato real de producción (GastoForm en Caja):
     // solo gastos con monto > 0 pagados de caja, tipo 'egreso' y mismo monto.
     // El espejo muere con el gasto (eliminarGasto lo borra en la misma tx).
-    const movCaja = d.movCaja.map((mv) => ({ ...mv }));
-    const gastos = d.gastos.map((g) => {
-      if (n(g.monto) > 0 && g.saleDeCaja !== false && d.movCaja.length > 0) {
-        const espejo = d.movCaja[Math.floor(Math.random() * d.movCaja.length)];
+    const movCaja = datos.movCaja.map((mv) => ({ ...mv }));
+    const gastos = datos.gastos.map((g, i) => {
+      if (n(g.monto) > 0 && g.saleDeCaja !== false && datos.movCaja.length > 0) {
+        const espejo = datos.movCaja[semillaEspejos[i % semillaEspejos.length] % datos.movCaja.length];
         return { ...g, movId: espejo.id };
       }
       const sinMov = { ...g };
@@ -132,14 +142,14 @@ const datosLibroArb = fc
     });
     // Los espejos referenciados se alinean con su gasto (monto/tipo reales)
     const idsGasto = new Set(gastos.filter((g) => g.movId).map((g) => g.movId));
-    for (const mov of d.movCaja) {
+    for (const mov of datos.movCaja) {
       if (idsGasto.has(mov.id)) {
         const g = gastos.find((x) => x.movId === mov.id);
         mov.tipo = 'egreso';
         mov.monto = g.monto;
       }
     }
-    return { ...d, gastos, movCaja };
+    return { ...datos, gastos, movCaja };
   });
 
 /** Recalcula la caja esperada INDEPENDIENTEMENTE del generador del libro.
@@ -183,6 +193,8 @@ const saldoDe = (filas, cuenta) => {
 };
 
 const numRuns = 200;
+const SEMILLA = Number(process.env.FC_SEED) || 20261223;
+const opciones = (runs = numRuns) => ({ seed: SEMILLA, numRuns: runs });
 
 // ===== 1. Aritmética de dinero =====
 
@@ -192,7 +204,7 @@ describe('property: aritmética de dinero (utils/numero)', () => {
       fc.property(fc.double({ min: -1e11, max: 1e11, noNaN: true }), (x) => {
         return m(m(x)) === m(x);
       }),
-      { numRuns }
+      opciones()
     );
   });
 
@@ -202,7 +214,7 @@ describe('property: aritmética de dinero (utils/numero)', () => {
         const r = m(x);
         return isFinite(r) && Math.abs(r - x) <= 5e-5 + Math.abs(x) * Number.EPSILON * 2;
       }),
-      { numRuns }
+      opciones()
     );
   });
 
@@ -211,7 +223,7 @@ describe('property: aritmética de dinero (utils/numero)', () => {
       fc.property(fc.double({ min: 0, max: 1e9, noNaN: true }), (x) => {
         return m(-x) === -m(x) || Object.is(m(-x), -m(x));
       }),
-      { numRuns }
+      opciones()
     );
   });
 
@@ -222,7 +234,7 @@ describe('property: aritmética de dinero (utils/numero)', () => {
         const sumaRedondeada = xs.reduce((s, x) => m(s + m(x)), 0);
         return Math.abs(sumaRedondeada - sumaExacta) <= 1e-4 * xs.length + 1e-9;
       }),
-      { numRuns }
+      opciones()
     );
   });
 
@@ -236,7 +248,7 @@ describe('property: aritmética de dinero (utils/numero)', () => {
         expect(n(undefined)).toBe(0);
         return true;
       }),
-      { numRuns: 100 }
+      opciones(100)
     );
   });
 });
@@ -281,7 +293,7 @@ describe('property: FIFO (services/fifo)', () => {
         const tomado = r.lotesUsados.reduce((s, u) => s + n(u.cantidad), 0);
         return r.error === null && Math.abs(tomado - cantPedida) < 1e-9;
       }),
-      { numRuns }
+      opciones()
     );
   });
 
@@ -300,7 +312,7 @@ describe('property: FIFO (services/fifo)', () => {
           Math.abs(r.costoUnitario * cant2 - r.costoTotal) <= cant2 * 5e-5 + 1e-6
         );
       }),
-      { numRuns }
+      opciones()
     );
   });
 
@@ -320,7 +332,7 @@ describe('property: FIFO (services/fifo)', () => {
         }
         return true;
       }),
-      { numRuns }
+      opciones()
     );
   });
 
@@ -333,7 +345,7 @@ describe('property: FIFO (services/fifo)', () => {
         const r = calcFIFO('p_1', Math.min(cant, stock), ajenos);
         return r.error === 'No hay stock suficiente de este producto' && r.costoTotal === 0;
       }),
-      { numRuns: 100 }
+      opciones(100)
     );
   });
 
@@ -351,7 +363,7 @@ describe('property: FIFO (services/fifo)', () => {
         }
         return true;
       }),
-      { numRuns }
+      opciones()
     );
   });
 });
@@ -368,7 +380,7 @@ describe('property: libro diario de partida doble (services/libroDiario)', () =>
         const totalHaber = filas.reduce((s, f) => s + f.haber, 0);
         return Math.abs(totalDebe - totalHaber) < 1e-6 && Math.abs(sumaDebe(asientos) - totalDebe) < 1e-6;
       }),
-      { numRuns }
+      opciones()
     );
   });
 
@@ -383,7 +395,7 @@ describe('property: libro diario de partida doble (services/libroDiario)', () =>
         }
         return true;
       }),
-      { numRuns }
+      opciones()
     );
   });
 
@@ -396,7 +408,7 @@ describe('property: libro diario de partida doble (services/libroDiario)', () =>
         }
         return true;
       }),
-      { numRuns }
+      opciones()
     );
   });
 
@@ -407,7 +419,7 @@ describe('property: libro diario de partida doble (services/libroDiario)', () =>
         const cajaLibro = saldoDe(filas, CUENTAS.CAJA);
         return Math.abs(cajaLibro - cajaEsperada(d)) < 1e-6;
       }),
-      { numRuns }
+      opciones()
     );
   });
 
@@ -424,7 +436,7 @@ describe('property: libro diario de partida doble (services/libroDiario)', () =>
           Math.abs(bg.totalActivo - (bg.totalPasivo + bg.totalPatrimonio)) < 1e-6
         );
       }),
-      { numRuns }
+      opciones()
     );
   });
 
@@ -448,7 +460,7 @@ describe('property: libro diario de partida doble (services/libroDiario)', () =>
           Math.abs(res.mermas - esperado.mermas) < 1e-6
         );
       }),
-      { numRuns }
+      opciones()
     );
   });
 
@@ -459,35 +471,34 @@ describe('property: libro diario de partida doble (services/libroDiario)', () =>
         const b = generarAsientos(JSON.parse(JSON.stringify(d)));
         return JSON.stringify(a) === JSON.stringify(b);
       }),
-      { numRuns: 100 }
+      opciones(100)
     );
   });
 
   it('invarianza a permutaciones: el orden de los registros fuente no altera el libro', () => {
     fc.assert(
-      fc.property(datosLibroArb, (d) => {
-        const shuffle = (xs) => {
-          const c = [...xs];
-          for (let i = c.length - 1; i > 0; i--) {
-            const j = Math.floor(Math.random() * (i + 1));
-            [c[i], c[j]] = [c[j], c[i]];
-          }
-          return c;
-        };
+      // Permutación derivada de claves generadas (sin Math.random):
+      // la semilla impresa reproduce la misma permutación.
+      fc.property(datosLibroArb, fc.array(fc.nat(100000), { minLength: 64, maxLength: 64 }), (d, claves) => {
+        const permutar = (xs, desplazamiento) =>
+          xs
+            .map((x, i) => ({ x, clave: claves[(desplazamiento + i) % claves.length], i }))
+            .sort((a, b) => a.clave - b.clave || a.i - b.i)
+            .map((e) => e.x);
         const a = generarAsientos(d).map((x) => x.id);
         const b = generarAsientos({
           ...d,
-          ventas: shuffle(d.ventas),
-          compras: shuffle(d.compras),
-          gastos: shuffle(d.gastos),
-          capital: shuffle(d.capital),
-          retiros: shuffle(d.retiros),
-          movCaja: shuffle(d.movCaja),
-          ajustes: shuffle(d.ajustes),
+          ventas: permutar(d.ventas, 0),
+          compras: permutar(d.compras, 7),
+          gastos: permutar(d.gastos, 13),
+          capital: permutar(d.capital, 19),
+          retiros: permutar(d.retiros, 23),
+          movCaja: permutar(d.movCaja, 29),
+          ajustes: permutar(d.ajustes, 31),
         }).map((x) => x.id);
         return JSON.stringify([...a].sort()) === JSON.stringify([...b].sort());
       }),
-      { numRuns: 100 }
+      opciones(100)
     );
   });
 
@@ -509,7 +520,7 @@ describe('property: libro diario de partida doble (services/libroDiario)', () =>
         const b = generarAsientos(d2).map((x) => x.id);
         return JSON.stringify(a) === JSON.stringify(b);
       }),
-      { numRuns: 100 }
+      opciones(100)
     );
   });
 
@@ -527,7 +538,7 @@ describe('property: libro diario de partida doble (services/libroDiario)', () =>
         const despues = generarAsientos(d2).length;
         return despues === antes + 1; // exactamente un asiento más (costo 0 → no genera partida)
       }),
-      { numRuns: 100 }
+      opciones(100)
     );
   });
 });
