@@ -292,7 +292,8 @@ const irACaja = async (page) => {
     console.log('\n▶️  TEST: Cerrar período');
     await irACaja(page);
     await clickVisible(page, 'button:has-text("Cerrar Período y Empezar Nuevo")');
-    await autoConfirmarModal(page, 'Confirmar');
+    // Oleada 2 cierre: el botón de confirmar dice la acción, no «Confirmar».
+    await autoConfirmarModal(page, 'Cerrar período');
     await esperar(2000);
     const cierre = await leerDB(page, 'cierres', (arr) => arr[0]);
     check('Cierre registrado', !!cierre, JSON.stringify(cierre));

@@ -114,7 +114,11 @@ async function comprar(page: Page, cantidad = '5', costo = '20', buscar = 'Papa'
   await esperar(500);
   await page.locator('section:visible button:has-text("Registrar compra")').first().click();
   await esperar(800);
-  const confirmar = page.locator('.modal-box button:has-text("Confirmar")').filter({ visible: true }).first();
+  // Oleada 2 compras: costo >= precio pide «Comprar igual», no «Confirmar».
+  const confirmar = page
+    .locator('.modal-box button')
+    .filter({ hasText: /Comprar igual|Confirmar/, visible: true })
+    .first();
   if (await confirmar.isVisible().catch(() => false)) {
     await confirmar.click();
     await esperar(1500);
@@ -160,7 +164,11 @@ test('C-P4 Compras: costo ∞ (el navegador lo vacía) y costo 0 se rechazan; la
   await page.fill('input[placeholder="Costo por unidad"]', '20');
   await page.locator('section:visible button:has-text("Registrar compra")').first().click();
   await esperar(800);
-  const confirmar = page.locator('.modal-box button:has-text("Confirmar")').filter({ visible: true }).first();
+  // Oleada 2 compras: costo >= precio pide «Comprar igual», no «Confirmar».
+  const confirmar = page
+    .locator('.modal-box button')
+    .filter({ hasText: /Comprar igual|Confirmar/, visible: true })
+    .first();
   if (await confirmar.isVisible().catch(() => false)) {
     await confirmar.click();
     await esperar(1500);

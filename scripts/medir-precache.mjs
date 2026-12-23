@@ -98,8 +98,8 @@
  * oleada 2 lo re-mide con todas las zonas juntas).
  *
  * Integración oleada 2 2026-12-23 (capital+compras+fiado+cierre,
- * versión 7.4.0): build integrado 1.609,88 KiB en 124 entradas
- * (+81,20 sobre la base ea8f74d, 1.528,68; los presupuestos de zona
+ * versión 7.4.0): build integrado 1.609,86 KiB en 124 entradas
+ * (+81,18 sobre la base ea8f74d, 1.528,68; los presupuestos de zona
  * eran 1.546 compras y 1.556 cierre). Lo que entra es superficie
  * diaria que debe funcionar sin internet: dejar ganancia en la
  * tienda y tarjeta Tu tienda hoy con corregir movimiento del dueño,
