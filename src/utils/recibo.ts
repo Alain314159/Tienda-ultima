@@ -81,14 +81,18 @@ export function etiquetaMetodoPagoRecibo(metodo?: MetodoPagoVenta | string): str
  * Fuera del efectivo no hay dinero contado: todo en 0.
  */
 export function detallePago(d: DatosReciboVenta): { recibido: number; vuelto: number; falta: number } {
-  const recibido = metodoPagoDeVenta(d.venta) === 'efectivo' ? n(d.recibido) : 0;
+  // En el fiado parcial el recibido es el pago inicial: hay recibido y
+  // falta (= lo que debe), nunca vuelto. En fiado del total no se pasa
+  // recibido y todo queda en 0, como antes.
+  const metodo = metodoPagoDeVenta(d.venta);
+  const recibido = metodo === 'efectivo' || metodo === 'fiado' ? n(d.recibido) : 0;
   // Sin monto recibido (0 o ausente) el cobro fue exacto: no hay vuelto
   // ni falta que mostrar. Un 0 NO es «el cliente no pagó nada».
   if (recibido <= 0) return { recibido: 0, vuelto: 0, falta: 0 };
   const diff = m(recibido - n(d.venta.total));
   return {
     recibido,
-    vuelto: diff > 0.01 ? diff : 0,
+    vuelto: metodo === 'efectivo' && diff > 0.01 ? diff : 0,
     falta: diff < -0.01 ? Math.abs(diff) : 0,
   };
 }
@@ -142,7 +146,7 @@ export function generarTextoRecibo(d: DatosRecibo): string {
   if (metodo === 'fiado' && (d.cliente || '').trim()) lineas.push('Cliente: ' + d.cliente!.trim());
   if (recibido > 0) lineas.push('Recibido: ' + fmt(recibido));
   if (vuelto > 0) lineas.push('Vuelto: ' + fmt(vuelto));
-  if (falta > 0) lineas.push('Falta: ' + fmt(falta));
+  if (falta > 0) lineas.push((metodo === 'fiado' ? 'Debe: ' : 'Falta: ') + fmt(falta));
 
   lineas.push('');
   lineas.push('¡Gracias por su compra!');

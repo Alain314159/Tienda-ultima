@@ -546,13 +546,21 @@
                 :class="cobroModal.metodoPago === mp.value ? 'pri' : 'ghost'"
                 :aria-pressed="cobroModal.metodoPago === mp.value"
                 :data-metodo="mp.value"
-                @click="cobroModal.metodoPago = mp.value as 'efectivo' | 'fiado'"
+                @click="elegirMetodoPago(mp.value as 'efectivo' | 'fiado')"
               >
                 {{ mp.label }}
               </button>
             </div>
           </div>
-          <div v-if="cobroModal.metodoPago !== 'efectivo'" class="calc-total u-4d1411da">
+          <!-- Parcial: la frase fija sustituye al banner «No entra a
+               caja», que aquí sería falso (el pago inicial sí entra). -->
+          <div v-if="cobroModal.metodoPago === 'fiado' && cobroModal.fiarLoQueFalta" class="calc-total u-4d1411da">
+            <div class="row">
+              <span>Pagó {{ fmt(n(cobroModal.recibido)) }} ahora · fía {{ fmt(cobroModal.falta) }}</span>
+              <button type="button" class="link-btn" @click="fiarTodoElTotal">Fiar todo el total</button>
+            </div>
+          </div>
+          <div v-else-if="cobroModal.metodoPago !== 'efectivo'" class="calc-total u-4d1411da">
             <div class="row">
               <span>Pago por {{ etiquetaMetodoPago(cobroModal.metodoPago) }}</span
               ><b>No entra a caja</b>
@@ -589,7 +597,8 @@
                   type="text"
                   maxlength="80"
                   placeholder="Buscar deudor por nombre..."
-                  autocorrect="on"
+                  autocomplete="off"
+                  autocorrect="off"
                   autocapitalize="words"
                 />
                 <div class="u-7c9f4eec" v-if="clientesCoincidentes.length">
@@ -681,6 +690,17 @@
               </div>
               <div v-else class="row"><span>Pago</span><b class="pos">Exacto ✓</b></div>
             </div>
+            <!-- Fiar solo lo que falta (frente 46): un toque pasa a
+                 elegir cliente; el pago inicial entra a caja como abono
+                 enlazado y la deuda nace solo por la falta. -->
+            <button
+              v-if="cobroModal.falta > 0.01 && n(cobroModal.recibido) > 0"
+              type="button"
+              class="btn ghost u-4d1411da"
+              @click="fiarLoQueFalta"
+            >
+              Fiar los {{ fmt(cobroModal.falta) }} que faltan
+            </button>
 
             <button
               v-if="cfg.calcBilletesActiva"
@@ -737,9 +757,7 @@ import { useCarritoVentas } from './ventas/useCarritoVentas';
 import { useAnulacionesVentas } from './ventas/useAnulacionesVentas';
 import { CUENTAS_EMPLEADOS_ACTIVO } from '../features';
 import CalculadoraBilletes from '../components/CalculadoraBilletes.vue';
-import { TOAST } from '../constants';
-import { toastMsg } from '../utils/toast';
-import { mensajeErrorClaro, mostrarError } from '../utils/errorClaro';
+import { mostrarError } from '../utils/errorClaro';
 import { teclaActiva } from '../utils/teclado';
 import { plural } from '../utils/texto';
 
@@ -905,6 +923,9 @@ const {
   calcBilletes,
   teclearRecibido,
   elegirChipRecibido,
+  elegirMetodoPago,
+  fiarLoQueFalta,
+  fiarTodoElTotal,
   confirmarPago,
   cerrarCobro,
 } = useCobro();
@@ -947,6 +968,12 @@ watch(
     // Al elegir fiado, el foco va al cliente (obligatorio): es el primer
     // campo que hay que llenar antes de confirmar.
     if (metodo === 'fiado' && ui.cobroAbierto) {
+      // Saldos cargados al fiar (arranque frío: sin esto el picker no
+      // sugiere deudores ni dice «debe X»).
+      void clientesStore
+        .asegurarClientes()
+        .then(() => clientesStore.actualizarSaldos())
+        .catch((e) => console.warn('saldos de clientes al fiar', e));
       void nextTick(() => {
         (document.getElementById('cobro-cliente') as HTMLInputElement | null)?.focus();
       });
@@ -1009,27 +1036,28 @@ function elegirClienteFiado(id: string) {
   if (!c) return;
   cobroModal.clienteId = c.id;
   cobroModal.clienteNombre = c.nombre;
+  cobroModal.clienteNuevoNombre = '';
   busqCliente.value = '';
 }
 
 /**
- * Confirmar el pago creando el deudor si hace falta (W5, 2026-12-09):
- * en fiado, si no hay cliente elegido pero hay un nombre escrito, el
- * nombre se resuelve al confirmar — si ya existe un deudor con ese
- * nombre se elige (sin duplicar la deuda), si no, se crea — y luego se
- * sigue con `confirmarPago` como siempre. Sin nombre escrito, el
- * `confirmarPago` de siempre rechaza con su aviso.
+ * Confirmar el pago con deudor nuevo (oleada 2): el cliente NO se crea
+ * aquí. Si lo escrito ya existe (también con otra tilde: «Maria» con
+ * «María» en el directorio) se elige ese, con su límite; si es nuevo,
+ * el nombre viaja en el modal y el cliente nace dentro de la
+ * transacción de la venta. Abandonar el modal o cancelar el límite ya
+ * no deja clientes huérfanos.
  */
-async function confirmarPagoConClienteNuevo() {
+function confirmarPagoConClienteNuevo() {
   if (cobroModal.metodoPago === 'fiado' && !cobroModal.clienteId) {
     const nombre = nombreClienteFiadoNormalizado.value;
     if (nombre) {
-      try {
-        const c = await clientesStore.obtenerOCrear(nombre);
-        elegirClienteFiado(c.id);
-      } catch (e) {
-        toastMsg(mensajeErrorClaro(e), TOAST.BAD);
-        return;
+      const existente = clientesStore.clientePorNombre(nombre);
+      if (existente) {
+        elegirClienteFiado(existente.id);
+      } else {
+        cobroModal.clienteNuevoNombre = nombre;
+        cobroModal.clienteNombre = nombre;
       }
     }
   }
@@ -1039,6 +1067,7 @@ async function confirmarPagoConClienteNuevo() {
 function quitarClienteFiado() {
   cobroModal.clienteId = '';
   cobroModal.clienteNombre = '';
+  cobroModal.clienteNuevoNombre = '';
   busqCliente.value = '';
   void nextTick(() => {
     (document.getElementById('cobro-cliente') as HTMLInputElement | null)?.focus();

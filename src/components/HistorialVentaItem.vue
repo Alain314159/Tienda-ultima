@@ -24,7 +24,14 @@
       <div class="det">
         {{ fmtFH(venta.fecha) }} · <b class="u-39c5da7c">{{ fmt(venta.total) }}</b> ·
         <span class="pos">+{{ fmt(venta.ganancia) }}</span>
-        <span v-if="metodoPagoDeVenta(venta) !== 'efectivo'"> · {{ etiquetaMetodoPago(venta.metodoPago) }}</span>
+        <span v-if="metodoPagoDeVenta(venta) !== 'efectivo'">
+          ·
+          {{
+            metodoPagoDeVenta(venta) === 'fiado' && venta.recibido != null && venta.recibido > 0
+              ? 'Fiado ' + fmt(Math.max(venta.total - venta.recibido, 0)) + ' de ' + fmt(venta.total)
+              : etiquetaMetodoPago(venta.metodoPago)
+          }}</span
+        >
         <span v-if="venta.anulada && venta.motivoAnulacion"> · Motivo: {{ venta.motivoAnulacion }}</span>
       </div>
       <div v-if="expandida && (venta.vuelto != null || venta.recibido != null)" class="det">

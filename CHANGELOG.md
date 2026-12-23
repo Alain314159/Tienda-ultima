@@ -12,6 +12,10 @@ La versión más reciente va primero. Fechas en ISO 8601 (`AAAA-MM-DD`).
 
 ## [Unreleased]
 
+### Added
+
+- **Fiado-cliente oleada 2 (2026-12-23, frentes 46/48/21):** en el cobro en efectivo, si falta dinero aparece **Fiar los $X que faltan**: pagó una parte ahora y fía solo la falta (frase «Pagó $X ahora · fía $Y» en cobro, aviso, recibo e historial «Fiado $Y de $total»), con el pago inicial como abono enlazado por `movId` a su espejo de caja en la misma transacción que venta, fiado y cliente — caja, libro, saldo del cliente, stock y sync cuadran; el límite de crédito mira la falta, no el total, y **Deshacer** corrige el abono inicial a 0 antes de anular. El abono admite **fecha retroactiva** plegada («Fecha: hoy» / «Fue otro día») con guardas en texto llano (no futura, no antes de la venta, no en período cerrado; el día del cierre cuenta en el período actual con aviso; aviso si ya hubo arqueo) y doble fecha `registradaEn` en abono y espejo. «Maria» y «María» ya no parten la deuda al crear/fiar (clave que pliega vocales y protege la ñ; el cliente nuevo nace dentro de la transacción de la venta, sin huérfanos); las variantes históricas o llegadas por sync **no se fusionan a ciegas**: Clientes las propone con sus deudas («¿Es la misma persona?») y la unión confirmada es reversible con rastro que viaja por sync y alias para fiados tardíos. Sin migración: campos opcionales; respaldo viejo importa y el nuevo conserva `registradaEn`. Tests: `tests/oleada2-fiado-cliente.test.js` (20) y cobro parcial verificado en navegador. No probado en teléfono real.
+
 ## [7.3.0] - 2026-12-23
 
 ### Added

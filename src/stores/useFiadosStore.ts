@@ -23,10 +23,12 @@ import { firmaAbono } from '../services/modoEmpleado';
 import { empleadoParaFirmar } from './empleadosDormidos';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
-import { hoyLocal, ordenarPorFecha } from '../utils/fecha';
+import { fechaLocal, fechaMs, fechaValida, hoyLocal, ordenarPorFecha } from '../utils/fecha';
+import { claveNombreCliente } from '../utils/clienteNombre';
 import { regenerarAsientosPorRefs } from '../services/libroDiario';
 import { useCajaStore } from './useCajaStore';
 import { useClientesStore } from './useClientesStore';
+import { useConfigStore } from './useConfigStore';
 import { crearRegistroCargas } from './cargaPerezosa';
 
 /** Saldo pendiente derivado: total − abonado. */
@@ -41,11 +43,79 @@ export function saldoPendienteDe(f: Fiado): number {
  * aún no tiene comprobante.
  */
 export function ultimoAbonoDe(f: Fiado): AbonoFiado | undefined {
-  const abonos = f.abonos || [];
-  for (let i = abonos.length - 1; i >= 0; i--) {
-    if (!abonos[i].anulado && n(abonos[i].monto) > 0) return abonos[i];
+  // Por fecha del HECHO (un abono retroactivo registrado hoy no es el
+  // «último» si pagó ayer y ya había uno de hoy); desempate por
+  // registradaEn y luego por orden en el arreglo. No se reordena el
+  // arreglo: viaja entero por sync (LWW del fiado).
+  const vivos = (f.abonos || []).map((a, i) => ({ a, i })).filter(({ a }) => !a.anulado && n(a.monto) > 0);
+  vivos.sort(
+    (x, y) =>
+      fechaMs(x.a.fecha) - fechaMs(y.a.fecha) ||
+      fechaMs(x.a.registradaEn || x.a.fecha) - fechaMs(y.a.registradaEn || y.a.fecha) ||
+      x.i - y.i
+  );
+  return vivos.length ? vivos[vivos.length - 1]?.a : undefined;
+}
+
+/**
+ * Abono recién registrado (el de este toque): manda `registradaEn`,
+ * no la fecha del hecho. Es el del toast/recibo tras registrar,
+ * también si fue retroactivo.
+ */
+export function abonoRecienRegistradoDe(f: Fiado): AbonoFiado | undefined {
+  const vivos = (f.abonos || []).map((a, i) => ({ a, i })).filter(({ a }) => !a.anulado && n(a.monto) > 0);
+  vivos.sort((x, y) => fechaMs(x.a.registradaEn || x.a.fecha) - fechaMs(y.a.registradaEn || y.a.fecha) || x.i - y.i);
+  return vivos.length ? vivos[vivos.length - 1]?.a : undefined;
+}
+
+/** Fecha del hecho + registro resueltos para un abono (doble fecha). */
+export interface FechaAbonoResuelta {
+  /** Cuándo pagó (hoy = hora real; día pasado = mediodía local). */
+  fecha: string;
+  /** Cuándo se registra: siempre ahora. */
+  registradaEn: string;
+  /** El día elegido fue el del cierre: cuenta en el período actual. */
+  avisoPeriodoActual: boolean;
+}
+
+/**
+ * Guardas de la fecha retroactiva del abono (frente 48), función pura:
+ * no futura, no anterior a la venta y no en un período cerrado. El
+ * período cerrado es un INSTANTE: si el día elegido es el día en que
+ * cerró y el mediodía cae antes del cierre, la hora se fija justo
+ * después del cierre (mismo día visible, cuenta en el período actual)
+ * y se avisa; un día anterior se rechaza con salida en texto llano.
+ */
+export function resolverFechaAbono(
+  diaElegido: string | null | undefined,
+  opciones: { ahora?: string; periodoInicio?: string | null; fechaVenta?: string | null } = {}
+): FechaAbonoResuelta {
+  const ahora = opciones.ahora || new Date().toISOString();
+  const hoy = fechaLocal(ahora);
+  const dia = (diaElegido || '').trim().slice(0, 10);
+  if (!dia || dia === hoy) return { fecha: ahora, registradaEn: ahora, avisoPeriodoActual: false };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dia) || !fechaValida(dia)) {
+    throw new Error('Esa fecha no es válida. Revisa el día.');
   }
-  return undefined;
+  if (dia > hoy) throw new Error('Esa fecha todavía no ha llegado. Revisa el día.');
+  if (opciones.fechaVenta && dia < fechaLocal(opciones.fechaVenta)) {
+    throw new Error('Ese abono es de antes de la venta. Revisa el día.');
+  }
+  const mediodia = new Date(dia + 'T12:00:00');
+  const periodoInicio = opciones.periodoInicio || '';
+  if (periodoInicio && fechaValida(periodoInicio)) {
+    if (dia < fechaLocal(periodoInicio)) {
+      throw new Error('Ese día ya está cerrado. Regístralo con fecha de hoy o deshaz el último cierre.');
+    }
+    if (mediodia.getTime() < fechaMs(periodoInicio)) {
+      return {
+        fecha: new Date(fechaMs(periodoInicio) + 1).toISOString(),
+        registradaEn: ahora,
+        avisoPeriodoActual: true,
+      };
+    }
+  }
+  return { fecha: mediodia.toISOString(), registradaEn: ahora, avisoPeriodoActual: false };
 }
 
 /**
@@ -65,7 +135,7 @@ export function deudaTotalCliente(
   referencia: { clienteId?: string | null; cliente: string },
   excluirId?: string
 ): number {
-  const nombre = (referencia.cliente || '').trim().toLowerCase();
+  const nombre = claveNombreCliente(referencia.cliente || '');
   let total = 0;
   for (const f of fiados) {
     if (excluirId && f.id === excluirId) continue;
@@ -74,7 +144,7 @@ export function deudaTotalCliente(
     if (saldo <= 0) continue;
     const mismo = referencia.clienteId
       ? referencia.clienteId === f.clienteId
-      : (f.cliente || '').trim().toLowerCase() === nombre;
+      : claveNombreCliente(f.cliente || '') === nombre;
     if (mismo) total += saldo;
   }
   return m(total);
@@ -234,21 +304,50 @@ export function nuevoFiado(
   venta: Venta,
   cliente: string,
   fechaVencimiento?: string | null,
-  clienteId?: string | null
+  clienteId?: string | null,
+  /**
+   * Pago inicial del fiado parcial («fiar lo que falta», frente 46):
+   * pagó una parte en efectivo al comprar. El abono nace enlazado por
+   * `movId` a su espejo de caja (lo crea useCobro en la misma
+   * transacción) con fecha EXACTA de la venta: sin enlace, el libro
+   * contaría el efectivo dos veces y caja/libro se separarían.
+   */
+  pagoInicial?: { monto: number; movId: string; cobradoPor?: string; dispositivo?: string } | null
 ): Fiado {
+  const total = m(n(venta.total));
+  const inicial = pagoInicial ? m(Math.min(Math.max(n(pagoInicial.monto), 0), total)) : 0;
+  const abonos: AbonoFiado[] =
+    pagoInicial && inicial > 0
+      ? [
+          {
+            id: genId('ab'),
+            fecha: venta.fecha,
+            registradaEn: venta.fecha,
+            monto: inicial,
+            movId: pagoInicial.movId,
+            nota: 'Pagó al comprar',
+            ...(pagoInicial.cobradoPor ? { cobradoPor: pagoInicial.cobradoPor } : {}),
+            ...(pagoInicial.dispositivo ? { dispositivo: pagoInicial.dispositivo } : {}),
+          },
+        ]
+      : [];
+  const resto = m(total - inicial);
+  const saldado = resto <= 0.01 && inicial > 0;
   return {
     id: genId('f'),
     ventaId: venta.id,
     cliente: cliente.trim(),
     clienteId: clienteId || null,
-    total: m(n(venta.total)),
-    abonado: 0,
-    saldoPendiente: m(n(venta.total)),
+    total,
+    abonado: saldado ? total : inicial,
+    saldoPendiente: saldado ? 0 : resto,
     fechaVenta: venta.fecha,
     fechaVencimiento: fechaVencimiento ? fechaVencimiento.slice(0, 10) : null,
-    estado: 'pendiente',
-    abonos: [],
+    estado: saldado ? 'pagado' : 'pendiente',
+    abonos,
     actualizadoEn: Date.now(),
+    ...(pagoInicial?.cobradoPor ? { cobradoPor: pagoInicial.cobradoPor } : {}),
+    ...(pagoInicial?.dispositivo ? { dispositivo: pagoInicial.dispositivo } : {}),
   };
 }
 
@@ -347,9 +446,20 @@ export const useFiadosStore = defineStore('fiados', () => {
    * saldado. La caja NUNCA registra más de lo que se abona: el movCaja
    * espejo y el abono llevan el monto limitado, no el original.
    *
+   * Fecha retroactiva (oleada 2, frente 48): `opciones.fecha` es el día
+   * que pagó ('YYYY-MM-DD'); sin ella o hoy, la hora real. Las guardas
+   * (no futura, no antes de la venta, no en período cerrado) se
+   * comprueban DENTRO de la transacción con el fiado y la config
+   * frescos. `registradaEn` = ahora siempre, en abono y espejo.
+   *
    * ATÓMICO: fiado + movCaja + cambios en una sola transacción Dexie.
    */
-  async function registrarAbono(fiadosId: string, monto: number, nota = ''): Promise<Fiado> {
+  async function registrarAbono(
+    fiadosId: string,
+    monto: number,
+    nota = '',
+    opciones: { fecha?: string | null } = {}
+  ): Promise<Fiado> {
     const montoNum = n(monto);
     if (!isFinite(montoNum) || montoNum <= 0) {
       throw new Error('El abono debe ser mayor que 0');
@@ -375,7 +485,8 @@ export const useFiadosStore = defineStore('fiados', () => {
       seguimiento.idDispositivo
     );
 
-    await db.transaction('rw', [db.fiados, db.movCaja, db.cambios], async () => {
+    const periodoInicioMemoria = useConfigStore().periodoInicio;
+    await db.transaction('rw', [db.fiados, db.movCaja, db.cambios, db.config], async () => {
       // Lectura FRESCA: el saldo pudo cambiar en otra pestaña (abono
       // simultáneo) y validar contra el objeto reactivo permitiría
       // cobrar dos veces el mismo saldo.
@@ -383,13 +494,23 @@ export const useFiadosStore = defineStore('fiados', () => {
       if (!f) throw new Error('El fiado no existe');
       const saldo = saldoPendienteDe(f);
       if (f.estado === 'pagado' || saldo <= 0) throw new Error('El fiado ya está pagado');
+      // Guardas de fecha con config fresca (el período pudo cerrarse
+      // con el modal abierto); sin fila de config, la de memoria.
+      const cfgRow = await db.config.get('cfg');
+      const cfgValue = cfgRow?.value as { periodoInicio?: string } | undefined;
+      const fechaAbono = resolverFechaAbono(opciones.fecha, {
+        ahora,
+        periodoInicio: cfgValue?.periodoInicio || periodoInicioMemoria,
+        fechaVenta: f.fechaVenta,
+      });
       // P11: limitar al saldo pendiente (antes se rechazaba > saldo + 0,01
       // y dentro de la tolerancia la caja registraba el monto completo).
       const montoEfectivo = m(Math.min(montoNum, saldo));
 
       const mov = {
         id: movId,
-        fecha: ahora,
+        fecha: fechaAbono.fecha,
+        registradaEn: fechaAbono.registradaEn,
         tipo: 'ingreso' as const,
         monto: montoEfectivo,
         concepto: 'Abono de fiado: ' + f.cliente,
@@ -397,7 +518,8 @@ export const useFiadosStore = defineStore('fiados', () => {
       };
       const abono: AbonoFiado = {
         id: genId('ab'),
-        fecha: ahora,
+        fecha: fechaAbono.fecha,
+        registradaEn: fechaAbono.registradaEn,
         monto: montoEfectivo,
         movId,
         nota: nota.trim() || undefined,
@@ -552,6 +674,7 @@ export const useFiadosStore = defineStore('fiados', () => {
         ...(movExistente || {}),
         id: movId,
         fecha: movExistente?.fecha || abono.fecha || ahora,
+        registradaEn: movExistente?.registradaEn || abono.registradaEn || abono.fecha || ahora,
         tipo: 'ingreso',
         monto: nuevo,
         concepto: movExistente?.concepto || 'Abono de fiado: ' + f.cliente,

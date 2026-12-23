@@ -99,7 +99,7 @@ const ESPEC_TABLAS: Record<string, EspecTabla> = {
   // en la coherencia de abajo (W-P7): cada conteo >= 0 y la suma tiene que
   // ser el total contado, como exige hacerArqueo al guardar.
   arqueos: { fechas: ['fecha'], noNeg: ['cajaSistema', 'cajaFisica'], finitos: ['faltanteSobrante'] },
-  movCaja: { fechas: ['fecha'], noNeg: ['monto'] },
+  movCaja: { fechas: ['fecha', 'registradaEn'], noNeg: ['monto'] },
   cierres: {
     fechas: ['fechaCierre', 'periodoInicio', 'periodoFin', 'fecha'],
     noNeg: [
@@ -399,6 +399,9 @@ export function validarFilaRemota(f: FilaRemota, opciones: { reconciliada?: bool
         const ab = a as Record<string, unknown>;
         if (!esNoNegativo(ab.monto)) return 'abono de fiado con monto inválido';
         if (!fechaEnRango(ab.fecha)) return 'abono de fiado con fecha inválida';
+        // Doble fecha (oleada 2): registradaEn opcional (copias viejas
+        // no lo traen), pero si viene tiene que ser una fecha válida.
+        if (!fechaEnRango(ab.registradaEn)) return 'abono de fiado con fecha de registro inválida';
         const mAb = num(ab.monto);
         if (mAb !== null) suma += mAb;
       }

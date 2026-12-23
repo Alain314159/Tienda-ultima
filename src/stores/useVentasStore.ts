@@ -8,6 +8,7 @@ import type { Venta, ItemCarrito, MasVendido, ReporteAnulaciones } from '../type
 import { itemsVenta, precioConDescuento } from '../types';
 import { ventasEfectivo } from '../services/saldoCaja';
 import { n, m, q } from '../utils/numero';
+import { fmt } from '../utils/formato';
 import { P } from '../utils/persistencia';
 import { db } from '../db';
 import { crearEnPeriodo, fechaLocal, ordenarPorFecha } from '../utils/fecha';
@@ -602,7 +603,11 @@ export const useVentasStore = defineStore('ventas', () => {
         const fiado = await db.fiados.where('ventaId').equals(id).first();
         if (fiado) {
           if (n(fiado.abonado) > 0) {
-            throw new Error('No se puede anular una venta fiada con abonos: ya se cobró parte');
+            throw new Error(
+              'No se puede anular todavía: ya se cobraron ' +
+                fmt(n(fiado.abonado)) +
+                ' en abonos de esta venta. Primero corrige o anula ese abono en Fiados (el dinero vuelve a deber) y después anula la venta.'
+            );
           }
           await db.fiados.delete(fiado.id);
         }

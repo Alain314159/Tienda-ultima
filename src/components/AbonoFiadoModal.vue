@@ -51,6 +51,25 @@
             autocapitalize="sentences"
           />
         </div>
+        <!-- Fecha plegada (oleada 2, frente 48): hoy por defecto, sin
+             toques extra; «Fue otro día» despliega el selector. -->
+        <div class="u-4d1411da">
+          <span class="u-4f571e53">Fecha: {{ etiquetaFechaAbono }}</span>
+          <button type="button" class="link-btn" @click="fechaAbierta = !fechaAbierta">
+            {{ fechaAbierta ? 'Ocultar fecha' : 'Fue otro día' }}
+          </button>
+          <template v-if="fechaAbierta">
+            <label class="u-4f571e53" for="abono-fecha">Día en que pagó</label>
+            <input
+              class="u-16000cc0"
+              id="abono-fecha"
+              v-model="fechaAbono"
+              type="date"
+              :min="fechaMinAbono"
+              :max="hoyLocal()"
+            />
+          </template>
+        </div>
         <p v-if="avisoPlausibilidad" class="texto-08 aviso-plausibilidad" role="alert">
           {{ avisoPlausibilidad }}
         </p>
@@ -75,10 +94,14 @@ import type { Fiado } from '../types';
 import {
   useFiadosStore,
   saldoPendienteDe,
-  ultimoAbonoDe,
+  abonoRecienRegistradoDe,
   avisoPlausibilidadAbono,
   deudaTotalCliente,
+  resolverFechaAbono,
 } from '../stores/useFiadosStore';
+import { useConfigStore } from '../stores/useConfigStore';
+import { db } from '../db';
+import { fechaLocal, fechaLocalHaceDias, hoyLocal } from '../utils/fecha';
 import { useSaldarFiado } from '../composables/useSaldarFiado';
 import { useUIStore } from '../stores/useUIStore';
 import { useRecibo } from '../composables/useRecibo';
@@ -99,6 +122,7 @@ const emit = defineEmits<{
 }>();
 
 const ui = useUIStore();
+const configStore = useConfigStore();
 const fiadosStore = useFiadosStore();
 const recibo = useRecibo();
 const { registrarDeshacerSiPagado } = useSaldarFiado();
@@ -106,6 +130,18 @@ const { registrarDeshacerSiPagado } = useSaldarFiado();
 const monto = ref('');
 const nota = ref('');
 const guardando = ref(false);
+/** Día en que pagó ('' = hoy). Plegado tras «Fue otro día». */
+const fechaAbono = ref('');
+const fechaAbierta = ref(false);
+const arqueoConfirmado = ref(false);
+
+/** El selector no ofrece días de períodos cerrados (la guarda del store manda). */
+const fechaMinAbono = computed(() => fechaLocal(configStore.cfg.periodoInicio));
+const etiquetaFechaAbono = computed(() => {
+  if (!fechaAbono.value || fechaAbono.value === hoyLocal()) return 'hoy';
+  if (fechaAbono.value === fechaLocalHaceDias(1)) return 'ayer';
+  return fechaAbono.value;
+});
 
 // Al abrir con otro fiado, el formulario arranca vacío.
 watch(
@@ -113,6 +149,9 @@ watch(
   () => {
     monto.value = props.montoInicial != null && props.montoInicial > 0 ? String(props.montoInicial) : '';
     nota.value = '';
+    fechaAbono.value = '';
+    fechaAbierta.value = false;
+    arqueoConfirmado.value = false;
   }
 );
 
@@ -134,7 +173,7 @@ const avisoPlausibilidad = computed(() => {
 useDialogoLocal('abono-fiado', abierto, pedirCerrar);
 
 function pedirCerrar() {
-  if (monto.value.trim() || nota.value.trim()) {
+  if (monto.value.trim() || nota.value.trim() || fechaAbono.value) {
     ui.confirmar({
       titulo: 'Descartar abono',
       msg: 'Ya escribiste datos del abono. Si sales ahora, se pierde lo tecleado. ¿Descartar el abono?',
@@ -158,29 +197,87 @@ async function confirmarAbono() {
     toastMsg('Escribe un monto mayor que 0', TOAST.BAD);
     return;
   }
+  // Guardas de fecha en texto llano antes de guardar (el store las
+  // repite dentro de la transacción con datos frescos).
+  let avisoPeriodoActual = false;
+  let fechaHecho = '';
+  try {
+    const resuelta = resolverFechaAbono(fechaAbono.value || null, {
+      periodoInicio: configStore.cfg.periodoInicio,
+      fechaVenta: f.fechaVenta,
+    });
+    avisoPeriodoActual = resuelta.avisoPeriodoActual;
+    fechaHecho = resuelta.fecha;
+  } catch (e) {
+    toastMsg(mensajeErrorClaro(e), TOAST.BAD);
+    return;
+  }
+  // Arqueo ya hecho (frente 48): si pagó antes del último arqueo y ese
+  // dinero ya estaba en caja al arquear, el ajuste de esa noche quedó
+  // de más. Se avisa y se registra sin tocar el arqueo si Alain lo
+  // confirma; nunca se ofrece «con fecha de hoy» como arreglo, porque
+  // el saldo de caja ignora la fecha y el descuadre seguiría vivo.
+  if (fechaAbono.value && fechaAbono.value < hoyLocal() && !arqueoConfirmado.value) {
+    try {
+      const arqueos = await db.arqueos.toArray();
+      const ultimoArqueo = arqueos
+        .map((a) => a.fecha)
+        .filter(Boolean)
+        .sort()
+        .pop();
+      if (ultimoArqueo && fechaHecho < ultimoArqueo) {
+        ui.confirmar({
+          titulo: '⚠ Ya arqueaste la caja después de ese día',
+          msg:
+            'Este abono es de ' +
+            etiquetaFechaAbono.value +
+            ' y después arqueaste la caja. Si este dinero ya estaba en la caja al arquear, el ajuste de esa noche quedó de más y habrá que corregirlo en el arqueo.\n\n¿Registrar el abono sin tocar el arqueo?',
+          onOk: () => {
+            arqueoConfirmado.value = true;
+            void confirmarAbono();
+          },
+        });
+        return;
+      }
+    } catch (e) {
+      console.warn('arqueo al abonar con fecha pasada', e);
+    }
+  }
   guardando.value = true;
   try {
-    const actualizado = await fiadosStore.registrarAbono(f.id, montoNum, nota.value);
+    const actualizado = await fiadosStore.registrarAbono(f.id, montoNum, nota.value, {
+      fecha: fechaAbono.value || null,
+    });
     emit('cerrar');
     emit('registrado', actualizado);
     // El toast dice el monto REGISTRADO, no el tecleado: si tecleó más
     // que el saldo, a caja entró solo el saldo (defecto vecino §5.2).
-    const abono = ultimoAbonoDe(actualizado);
+    // El abono de este toque se busca por registradaEn: si fue
+    // retroactivo, el «último» por fecha del hecho sería otro.
+    const abono = abonoRecienRegistradoDe(actualizado);
     const registrado = abono ? abono.monto : Math.min(montoNum, saldoPendienteDe(f));
+    // La confirmación nombra el día: es lo que evita registrarlo dos
+    // veces por «no lo vi» cuando el abono fue de otro día.
+    const esRetroactivo = !!fechaAbono.value && fechaAbono.value < hoyLocal();
+    const textoDia = esRetroactivo ? 'Abono de ' + etiquetaFechaAbono.value + ' registrado: ' : 'Abono registrado: ';
+    const textoPeriodo = avisoPeriodoActual ? ' Ese día cerraste el período: contará en el período actual.' : '';
     if (actualizado.estado === 'pagado') {
       // Abono por el total = saldar: mismo camino, barra Deshacer
       // durable con la deuda total restante (#21) y [Recibo] en la
       // barra, sin toast «ya no debe nada» si le queda otra deuda.
       await registrarDeshacerSiPagado(actualizado);
+      if (esRetroactivo || avisoPeriodoActual) toastMsg(textoDia + fmt(registrado) + '.' + textoPeriodo);
     } else {
       const quedanFiado = saldoPendienteDe(actualizado);
       const quedanTotal = deudaTotalCliente(fiadosStore.fiados, actualizado);
       toastMsg(
-        'Abono registrado: ' +
+        textoDia +
           fmt(registrado) +
           ' — quedan ' +
           fmt(quedanFiado) +
-          (quedanTotal > quedanFiado ? ' de este fiado; en total debe ' + fmt(quedanTotal) : '')
+          (quedanTotal > quedanFiado ? ' de este fiado; en total debe ' + fmt(quedanTotal) : '') +
+          '.' +
+          textoPeriodo
       );
       // Recibo de abono (#8): con el ajuste de recibo activado se ofrece
       // el comprobante del abono recién registrado.
