@@ -25,12 +25,16 @@
  * los IDs y agendar solo fiados apagaría arqueo y stock en silencio.
  *
  * IDs estables: reprogramar sustituye el recordatorio anterior del
- * mismo tipo en vez de acumular duplicados. Sin `allowWhileIdle`:
- * Android puede agrupar el aviso unos minutos, a cambio de no pedir
- * el permiso de alarmas exactas. El plugin declara
- * POST_NOTIFICATIONS, SCHEDULE_EXACT_ALARM y RECEIVE_BOOT_COMPLETED
- * en su manifiesto (se fusiona con el de la app), así que los
- * recordatorios sobreviven a un reinicio del teléfono.
+ * mismo tipo en vez de acumular duplicados. Sin `allowWhileIdle` y
+ * con `isExactNotification: false` (robustez 2026-12-23): el plugin
+ * programa alarma EXACTA por defecto y en Android 12+ eso abre la
+ * pantalla de ajustes «Alarmas y recordatorios» pidiendo el permiso;
+ * estos avisos (9:00, hora de arqueo) no necesitan exactitud de
+ * segundo, Android puede agruparlos unos minutos. El permiso
+ * SCHEDULE_EXACT_ALARM que declara el plugin se retira en el
+ * manifiesto de la app (tools:node="remove"); POST_NOTIFICATIONS y
+ * RECEIVE_BOOT_COMPLETED se quedan, así que los recordatorios
+ * sobreviven a un reinicio del teléfono.
  */
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { esNativo } from './platform';
@@ -244,6 +248,7 @@ export async function programarRecordatorios(plan: RecordatorioProgramado[]): Pr
           title: r.title,
           body: r.body,
           schedule: { at: r.at },
+          isExactNotification: false,
           smallIcon: 'ic_stat_notif',
           iconColor: '#2196F3',
           ...(r.extra ? { extra: r.extra } : {}),

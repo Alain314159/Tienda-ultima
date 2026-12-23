@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <application
         android:allowBackup="false"
@@ -59,8 +60,16 @@
 
     <!-- Oleada 4: notificaciones locales programadas (arqueo, fiados,
          stock). El plugin @capacitor/local-notifications ya lo declara
-         en su manifiesto junto a SCHEDULE_EXACT_ALARM y
-         RECEIVE_BOOT_COMPLETED; se repite aquí para que quede visible
-         en el manifiesto de la app. -->
+         en su manifiesto junto a RECEIVE_BOOT_COMPLETED; se repite aquí
+         para que quede visible en el manifiesto de la app. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!-- Robustez 2026-12-23: sin alarma exacta. El plugin declara
+         SCHEDULE_EXACT_ALARM y programa exacto por defecto, lo que en
+         Android 12+ (14+ denegado por defecto) abre ajustes pidiendo
+         el permiso. Los avisos van con isExactNotification:false y el
+         permiso se retira de la fusión de manifiestos. -->
+    <uses-permission
+        android:name="android.permission.SCHEDULE_EXACT_ALARM"
+        tools:node="remove" />
 </manifest>
