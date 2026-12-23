@@ -96,8 +96,10 @@ describe('Dashboard: el card Ganancia es la neta del período actual', () => {
     const card = cardGanancia(w);
     expect(card).toBeTruthy();
     expect(card.find('.val').text()).toBe('$40.00');
-    // Lo acumulado sigue visible como «Puedes sacar» (100 del cierre + 40 del período).
-    expect(card.find('.stat-sub').text()).toContain('Puedes sacar: $140.00');
+    // #3: «Puedes sacar ahora» es el efectivo en caja (la venta de hoy,
+    // $100); los $40 restantes de lo acumulado no están en efectivo.
+    expect(card.find('.stat-sub').text()).toContain('Puedes sacar ahora: $100.00');
+    expect(card.find('.stat-sub').text()).toContain('No está en efectivo: $40.00');
     w.unmount();
   });
 
@@ -124,7 +126,7 @@ describe('Dashboard: el card Ganancia es la neta del período actual', () => {
 
     const sub = card.find('.stat-sub');
     expect(sub.exists()).toBe(true);
-    expect(sub.text()).toContain('Puedes sacar: $80.00');
+    expect(sub.text()).toContain('Puedes sacar ahora: $40.00'); // caja: 100 de la venta − 60 sacados
     expect(sub.text()).toContain('Sacado: $60.00');
     w.unmount();
   });
@@ -137,7 +139,8 @@ describe('Dashboard: el card Ganancia es la neta del período actual', () => {
 
     const card = cardGanancia(w);
     expect(card.find('.val').text()).toBe('$0.00');
-    expect(card.find('.stat-sub').text()).toContain('Puedes sacar: $100.00');
+    expect(card.find('.stat-sub').text()).toContain('Puedes sacar ahora: $0.00'); // ganancia sin efectivo en caja
+    expect(card.find('.stat-sub').text()).toContain('No está en efectivo: $100.00');
     w.unmount();
   });
 
@@ -158,8 +161,8 @@ describe('Dashboard: el card Ganancia es la neta del período actual', () => {
 
     const card = cardGanancia(w);
     expect(card.find('.val').text()).toBe('$40.00');
-    // Ganancia disponible 140 y capital disponible -50: puede sacar 90.
-    expect(card.find('.stat-sub').text()).toContain('Puedes sacar: $90.00');
+    // Disponible total 90, pero en caja quedan 50 (100 − 50 sacados).
+    expect(card.find('.stat-sub').text()).toContain('Puedes sacar ahora: $50.00');
     expect(card.find('.stat-sub').text()).toContain('Sacado: $50.00');
     w.unmount();
   });

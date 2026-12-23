@@ -176,7 +176,7 @@ describe('modelo de socios (compatibilidad): reparto de ganancia', () => {
 
   it('validaciones del reparto: monto, disponible y porcentajes', async () => {
     await expect(useSociosStore().registrarReparto(0, 'x')).rejects.toThrow('Monto inválido');
-    await expect(useSociosStore().registrarReparto(5000, 'x')).rejects.toThrow('Máximo');
+    await expect(useSociosStore().registrarReparto(5000, 'x')).rejects.toThrow(/Solo puedes sacar ahora/);
     expect(await db.distribuciones.count()).toBe(0);
 
     // Porcentajes que no suman 100
@@ -239,7 +239,8 @@ describe('CajaView: sacar y meter dinero', () => {
     await w.find('input[placeholder="Concepto (obligatorio)"]').setValue('Gasto personal');
     await w.find('input[placeholder="Monto a sacar"]').setValue('5000');
     await w.find('.modal .btn.bad').trigger('click');
-    await flushPromises();
+    // El máximo se valida contra la caja fresca (asíncrono).
+    await esperar(() => errSpy.mock.calls.length === 2);
     expect(errSpy).toHaveBeenCalledTimes(2);
     expect(await db.retiros.count()).toBe(0);
 

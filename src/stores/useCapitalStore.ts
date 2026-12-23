@@ -17,6 +17,7 @@ import { programarRegeneracionAsientos } from '../services/libroDiario';
 import { useConfigStore } from './useConfigStore';
 import { useCierresStore } from './useCierresStore';
 import { saldoCajaFresco } from '../services/saldoCaja';
+import { mensajeMaximoSacar, puedesSacarAhora } from '../services/puedesSacar';
 import { gananciasAcumuladasFrescas, capitalTotalFresco } from '../services/ganancias';
 import { crearRegistroCargas } from './cargaPerezosa';
 import { agregadoVigente } from './agregadosArranque';
@@ -389,10 +390,10 @@ export const useCapitalStore = defineStore('capital', () => {
     if (!concepto) throw new Error('Concepto obligatorio');
 
     const max = tipo === 'capital' ? capitalDisponible.value : gananciaDisponible.value;
-    if (monto > max + 0.01) throw new Error(`Máximo ${m(max)}`);
-    // E2 (pre-check UX con datos frescos de la BD; la autoritativa va en la tx)
+    // #3/#28: el máximo que se anuncia nunca supera el efectivo real.
     const cajaFrescaAntes = await saldoCajaFresco();
-    if (monto > cajaFrescaAntes + 0.01) throw new Error(`Caja insuficiente: hay ${m(cajaFrescaAntes)}`);
+    if (monto > puedesSacarAhora(max, cajaFrescaAntes) + 0.01)
+      throw new Error(mensajeMaximoSacar(max, cajaFrescaAntes));
 
     // El id se decide antes de la transacción: lo necesita la
     // regeneración incremental del libro (P2-B, 4.4).
@@ -429,12 +430,11 @@ export const useCapitalStore = defineStore('capital', () => {
             ? await capitalTotalFresco(useConfigStore().capitalInicial)
             : await gananciasAcumuladasFrescas(useConfigStore().periodoInicio);
         const disponibleReal = m(acumulado - yaRetirado);
-        if (monto > disponibleReal + 0.01) throw new Error(`Máximo ${m(disponibleReal)}`);
-
         // E2: la caja es el límite físico del retiro — con datos FRESCOS
         // (otra pestaña pudo vender/comprar/retirar después del snapshot).
         const cajaFresca = await saldoCajaFresco();
-        if (monto > cajaFresca + 0.01) throw new Error(`Caja insuficiente: hay ${m(cajaFresca)}`);
+        if (monto > puedesSacarAhora(disponibleReal, cajaFresca) + 0.01)
+          throw new Error(mensajeMaximoSacar(disponibleReal, cajaFresca));
 
         await P(db.retiros, {
           id: retiroId,
@@ -479,9 +479,10 @@ export const useCapitalStore = defineStore('capital', () => {
     const concepto = (v.data.concepto || '').trim();
     if (!concepto) throw new Error('Concepto obligatorio');
 
-    if (monto > disponibleDueno.value + 0.01) throw new Error(`Máximo ${m(disponibleDueno.value)}`);
+    // #3/#28: el máximo que se anuncia nunca supera el efectivo real.
     const cajaFrescaAntes = await saldoCajaFresco();
-    if (monto > cajaFrescaAntes + 0.01) throw new Error(`Caja insuficiente: hay ${m(cajaFrescaAntes)}`);
+    if (monto > puedesSacarAhora(disponibleDueno.value, cajaFrescaAntes) + 0.01)
+      throw new Error(mensajeMaximoSacar(disponibleDueno.value, cajaFrescaAntes));
 
     const ids: string[] = [];
     await db.transaction(
@@ -510,11 +511,10 @@ export const useCapitalStore = defineStore('capital', () => {
         );
         const gananciaDisp = m((await gananciasAcumuladasFrescas(useConfigStore().periodoInicio)) - retiradoGanancia);
         const capitalDisp = m((await capitalTotalFresco(useConfigStore().capitalInicial)) - retiradoCapital);
-        const division = dividirSalidaDueno(monto, gananciaDisp, capitalDisp);
-        if (!division) throw new Error(`Máximo ${m(Math.max(0, gananciaDisp + capitalDisp))}`);
-
         const cajaFresca = await saldoCajaFresco();
-        if (monto > cajaFresca + 0.01) throw new Error(`Caja insuficiente: hay ${m(cajaFresca)}`);
+        const division = dividirSalidaDueno(monto, gananciaDisp, capitalDisp);
+        if (!division || monto > puedesSacarAhora(division.disponible, cajaFresca) + 0.01)
+          throw new Error(mensajeMaximoSacar(Math.max(0, gananciaDisp + capitalDisp), cajaFresca));
 
         const fecha = new Date().toISOString();
         if (division.deGanancia > 0) {

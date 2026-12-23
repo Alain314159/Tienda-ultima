@@ -18,6 +18,7 @@ import { genId } from '../utils/id';
 import { P, clean } from '../utils/persistencia';
 import { db } from '../db';
 import { saldoCajaFresco } from '../services/saldoCaja';
+import { mensajeMaximoSacar, puedesSacarAhora } from '../services/puedesSacar';
 import { gananciasAcumuladasFrescas } from '../services/ganancias';
 import { useConfigStore } from './useConfigStore';
 import { recargarStoresRefs } from './recarga';
@@ -177,12 +178,12 @@ export const useSociosStore = defineStore('socios', () => {
         );
         // Auditoría 23: acumulado fresco dentro de la transacción.
         const disponibleReal = m((await gananciasAcumuladasFrescas(useConfigStore().periodoInicio)) - yaRetirado);
-        if (monto > disponibleReal + 0.01) throw new Error(`Máximo ${m(disponibleReal)}`);
-
         // E2: el reparto también saca efectivo del cajón: no puede
         // superar la caja real (datos FRESCOS dentro de la transacción).
+        // #3/#28: el máximo anunciado nunca supera ese efectivo.
         const cajaFresca = await saldoCajaFresco();
-        if (monto > cajaFresca + 0.01) throw new Error(`Caja insuficiente: hay ${m(cajaFresca)}`);
+        if (monto > puedesSacarAhora(disponibleReal, cajaFresca) + 0.01)
+          throw new Error(mensajeMaximoSacar(disponibleReal, cajaFresca));
 
         const montos = calcularMontosReparto(monto, sociosFrescos);
         const dists = sociosFrescos.map((s, i) => {

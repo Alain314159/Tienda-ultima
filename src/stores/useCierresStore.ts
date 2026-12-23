@@ -22,6 +22,7 @@ import { esVentaTardiaSinContar } from '../services/conflictos';
 import { compararPeriodos, type ComparacionPeriodo } from '../services/comparacion';
 import { resumenCierreDia, type PresenciaCierre, type ResumenCierreDia } from '../services/cierreDia';
 import { crearRegistroCargas } from './cargaPerezosa';
+import { cargaInicioFallida } from './cargaInicio';
 import { agregadoVigente, agregadosArranque } from './agregadosArranque';
 
 /**
@@ -262,6 +263,33 @@ export const useCierresStore = defineStore('cierres', () => {
     const lotesStore = useLotesStore();
 
     try {
+      // Frente 17 (pieza 1): no congelar números incompletos. Si la
+      // carga de inicio falló, la memoria puede estar vacía o parcial;
+      // y antes de filtrar memoria se aseguran todas las tablas que el
+      // snapshot lee. Si asegurar rechaza, no se cierra.
+      if (cargaInicioFallida()) {
+        throw new Error(
+          'No se pudo cargar todo: reintenta la carga desde el aviso de arriba antes de cerrar el período, para no congelar números incompletos.'
+        );
+      }
+      // Solo se asegura lo que está vacío en memoria: si ya hay filas,
+      // la tabla cargó (cargar marca y trae todo); asegurar de nuevo
+      // recargaría desde la BD y pisaría lo que otra vía ya puso en
+      // memoria. Vacío puede ser «aún sin cargar»: eso sí se asegura.
+      const cajaStorePre = useCajaStore();
+      const asegurarSiVacio = (filas: number, asegurar: () => Promise<void>) =>
+        filas > 0 ? Promise.resolve() : asegurar();
+      await Promise.all([
+        asegurarSiVacio(ventasStore.ventas.length, ventasStore.asegurarVentas),
+        asegurarSiVacio(comprasStore.compras.length, comprasStore.asegurarCompras),
+        asegurarSiVacio(gastosStore.gastos.length, gastosStore.asegurarGastos),
+        asegurarSiVacio(ajustesStore.ajustes.length, ajustesStore.asegurarAjustes),
+        asegurarSiVacio(lotesStore.lotes.length, lotesStore.asegurarLotes),
+        asegurarSiVacio(cajaStorePre.movCaja.length, cajaStorePre.asegurarMovCaja),
+        // Cierres no se asegura aquí: el solape se lee fresco de la BD
+        // más abajo y cargarCierres normaliza/avanza periodoInicio.
+      ]);
+
       // M7: turno abierto como guarda del cierre. Se lee de la tabla
       // (dormir de verdad, ADR-0015: el store de turnos es un chunk
       // dormido fuera del precache y cerrar el período no puede
@@ -520,7 +548,7 @@ export const useCierresStore = defineStore('cierres', () => {
 });
 
 /**
- * Cierre de día (Lote A10, diseño §7.4): pide a cada teléfono de
+ * Preparación del cierre de período con empleados (Lote A10): pide a cada teléfono de
  * empleado sus cambios pendientes (por la red local y por la nube),
  * espera a que lleguen y devuelve el resumen por empleado (ventas y
  * efectivo de hoy, último contacto, ventas sin sincronizar). El jefe
