@@ -198,7 +198,8 @@ test('REN-P5: el historial de Ventas muestra la más reciente primero', async ({
 test('REN-P6: Fiados pagados pagina 20/pág + «Mostrar más (1 restantes)»', async ({ page }) => {
   const errores = vigilarErrores(page);
   await sembrarYRecargar(page);
-  await irMas(page, 'Fiados');
+  await page.locator('nav.nav button', { hasText: 'Fiados' }).click();
+  await esperar(1200);
   const tarjeta = page.locator('div.card', { has: page.locator('h2', { hasText: 'Pagados' }) });
   await expect(tarjeta.locator('h2')).toContainText('Pagados (21)');
   await expect(tarjeta.locator('.item')).toHaveCount(20);

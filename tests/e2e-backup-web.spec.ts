@@ -130,7 +130,7 @@ test('respaldo web: importar un export real reemplaza los datos (hallazgo 4)', a
   await abrirDatos(page);
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tienda-e2e-'));
   const rutaRespaldo = path.join(tmp, 'respaldo-e2e.json');
-  await page.locator('.modal-box button:has-text("Exportar respaldo")').filter({ visible: true }).first().click();
+  await page.locator('.modal-box button:has-text("Sacar una copia fuera del teléfono")').filter({ visible: true }).first().click();
   const descarga = page.waitForEvent('download', { timeout: 15000 });
   await page.locator('.modal-box button:has-text("Sin cifrar")').filter({ visible: true }).first().click();
   await (await descarga).saveAs(rutaRespaldo);
@@ -167,7 +167,7 @@ test('respaldo web: importar un export real reemplaza los datos (hallazgo 4)', a
   expect(errores).toEqual([]);
 });
 
-test('respaldo web: Backup ahora → lista → restaurar el más reciente (hallazgo 3)', async ({ page }) => {
+test('respaldo web: Guardar copia ahora → lista → restaurar el más reciente (hallazgo 3)', async ({ page }) => {
   const errores: string[] = [];
   page.on('pageerror', (err: Error) => errores.push('pageerror: ' + err.message));
 
@@ -183,10 +183,10 @@ test('respaldo web: Backup ahora → lista → restaurar el más reciente (halla
   // «Backup ahora»: se crea Y aparece en la lista (antes la lista se
   // quedaba en «Sin backups todavía»). El nombre del creado sale en el
   // mensaje: esa misma fila debe existir en la lista.
-  await panel.locator('button:has-text("Backup ahora")').click();
-  const creado = panel.locator('text=Backup creado:');
+  await panel.locator('button:has-text("Guardar copia ahora")').click();
+  const creado = panel.locator('text=Copia guardada en este teléfono:');
   await expect(creado).toBeVisible({ timeout: 15000 });
-  const nombreCreado = (await creado.innerText()).replace('Backup creado:', '').trim();
+  const nombreCreado = (await creado.innerText()).replace('Copia guardada en este teléfono:', '').trim();
   expect(nombreCreado).toMatch(/^backup-\d{4}-\d{2}-\d{2}-\d{6}\.json\.gz$/);
   // La lista muestra fecha + etiqueta honesta (Z4-09), no el nombre de
   // archivo; el nombre sí aparece en «Último backup».
@@ -194,7 +194,7 @@ test('respaldo web: Backup ahora → lista → restaurar el más reciente (halla
   await expect(panel.locator('small', { hasText: 'Copia en este teléfono' }).first()).toBeVisible({
     timeout: 15000,
   });
-  await expect(panel.locator('text=Sin backups todavía')).toHaveCount(0);
+  await expect(panel.locator('text=Sin copias todavía')).toHaveCount(0);
   await expect(panel.locator('button:has-text("Restaurar el más reciente")')).toBeEnabled();
   // La copia en archivo sigue siendo posible desde cada entrada.
   const descarga = page.waitForEvent('download', { timeout: 15000 });
@@ -211,11 +211,11 @@ test('respaldo web: Backup ahora → lista → restaurar el más reciente (halla
   const panel2 = page.locator('.modal-box', { hasText: 'Copia en este teléfono' });
   await expect(panel2).toBeVisible({ timeout: 10000 });
   await panel2.locator('button:has-text("Restaurar el más reciente")').click();
-  await expect(page.getByRole('alertdialog', { name: 'Restaurar backup' })).toBeVisible({ timeout: 10000 });
+  await expect(page.getByRole('alertdialog', { name: 'Restaurar copia de este teléfono' })).toBeVisible({ timeout: 10000 });
   await confirmarModal(page);
   await expect.poll(() => nombresProductos(page), { timeout: 30000 }).not.toContain('Miel e2e');
   await expect.poll(() => nombresProductos(page), { timeout: 30000 }).toContain('Cafe e2e');
-  await expect(panel2.locator('text=restaurado correctamente')).toBeVisible({ timeout: 15000 });
+  await expect(panel2.locator('text=Copia restaurada')).toBeVisible({ timeout: 15000 });
 
   // Ajustes y el panel dicen lo mismo: hay respaldo, no «ninguno».
   await panel2.locator('button[aria-label="Cerrar"]').click();

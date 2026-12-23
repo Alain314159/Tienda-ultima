@@ -199,7 +199,10 @@ const leerDB = (page, store, fn) => page.evaluate(async ({ store: nombreStore, f
 
     // ============ COMPRA ============
     console.log('\n▶️  TEST: Registrar compra de 10 a $5');
-    await page.click('nav button:has-text("Compras")');
+    // Oleada 1: Compras vive en la hoja Más, no en la barra inferior.
+    await page.click('nav button:has-text("Más")');
+    await esperar(700);
+    await page.click('.sheet button:has-text("Compras")');
     await esperar(1200);
 
     await page.fill('input[placeholder="Buscar producto..."]', 'Papa');

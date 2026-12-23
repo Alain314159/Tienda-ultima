@@ -221,6 +221,7 @@ async function ejecutarDeshacer() {
   position: fixed;
   left: 0.6rem;
   right: 0.6rem;
+
   /* Sobre la navegación inferior fija (.nav: bottom 0.6rem, ~4.2rem). */
   bottom: calc(5.1rem + env(safe-area-inset-bottom));
   z-index: 60;
@@ -231,18 +232,21 @@ async function ejecutarDeshacer() {
   border-radius: 1rem;
   background: var(--card);
   border: 1px solid var(--brd);
-  box-shadow: 0 8px 28px rgba(15, 23, 42, 0.22);
+  box-shadow: 0 8px 28px rgb(15 23 42 / 22%);
 }
+
 .barra-deshacer-texto {
   flex: 1;
   min-width: 0;
   font-weight: 700;
 }
+
 .barra-deshacer-limite {
   font-weight: 400;
   font-size: 0.8rem;
   color: var(--mut);
 }
+
 .barra-deshacer-btn {
   min-height: 48px;
   min-width: 48px;
@@ -254,10 +258,12 @@ async function ejecutarDeshacer() {
   font-weight: 700;
   cursor: pointer;
 }
+
 .barra-deshacer-btn.ghost {
   background: transparent;
   color: var(--pri-txt, var(--pri));
 }
+
 .barra-deshacer-btn:disabled {
   opacity: 0.6;
 }

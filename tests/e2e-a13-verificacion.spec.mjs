@@ -166,7 +166,10 @@ try {
   ok('jefe: aporte de $1000 registrado', (await leerTabla(jefe, 'capital')).reduce((s, x) => s + (x.monto || 0), 0) === 1000);
 
   // Compras → 2 unidades a $50 (stock para vender).
-  await jefe.click('nav button:has-text("Compras")');
+  // Oleada 1: Compras vive en la hoja Más, no en la barra inferior.
+  await jefe.click('nav button:has-text("Más")');
+  await esperar(700);
+  await jefe.click('.sheet button:has-text("Compras")');
   await esperar(1200);
   await jefe.fill('input[placeholder="Buscar producto..."]', 'Café');
   await esperar(1000);

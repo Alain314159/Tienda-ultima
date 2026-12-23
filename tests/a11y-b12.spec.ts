@@ -255,15 +255,15 @@ test('A-P5: "Cuándo avisarme" se abre con Enter y el modal pasa axe', async ({ 
 test('A-P3: los × de BackupPanel y StatusPanel tienen nombre accesible', async ({ page }) => {
   await abrirAjustes(page, 'datos');
   await page.locator('.modal-box button', { hasText: 'Ver respaldos' }).click();
-  // "Último backup" solo existe en el BackupPanel (Ajustes también
+  // "Última copia en este teléfono" solo existe en el BackupPanel (Ajustes también
   // menciona "Respaldo automático" en su fila de datos).
-  const backup = page.locator('.modal-box', { hasText: 'Último backup' });
+  const backup = page.locator('.modal-box', { hasText: 'Última copia en este teléfono' });
   await expect(backup).toBeVisible();
   const cerrarBackup = backup.locator('button[aria-label="Cerrar"]');
   await expect(cerrarBackup).toBeVisible();
   await expect(cerrarBackup).toHaveText('×');
   await cerrarBackup.click();
-  await expect(page.locator('.modal-box', { hasText: 'Último backup' })).toHaveCount(0);
+  await expect(page.locator('.modal-box', { hasText: 'Última copia en este teléfono' })).toHaveCount(0);
   // Al cerrar el panel se vuelve a la sección Datos y seguridad.
   await expect(page.locator('.modal-box [data-seccion="datos"]')).toBeVisible();
   await abrirAjustes(page, 'mantenimiento');

@@ -99,7 +99,10 @@ async function aportar(page: Page, monto = '1000') {
 
 async function comprar(page: Page, cantidad = '5', costo = '20', buscar = 'Papa') {
   await aportar(page);
-  await page.click('nav button:has-text("Compras")');
+  // Oleada 1: Compras vive en la hoja Más, no en la barra inferior.
+  await page.click('nav button:has-text("Más")');
+  await esperar(700);
+  await page.click('.sheet button:has-text("Compras")');
   await esperar(1200);
   await page.fill('input[placeholder="Buscar producto..."]', buscar);
   await esperar(1000);
@@ -130,7 +133,10 @@ test('C-P4 Compras: costo ∞ (el navegador lo vacía) y costo 0 se rechazan; la
   await crearProducto(page);
   await aportar(page);
 
-  await page.click('nav button:has-text("Compras")');
+  // Oleada 1: Compras vive en la hoja Más, no en la barra inferior.
+  await page.click('nav button:has-text("Más")');
+  await esperar(700);
+  await page.click('.sheet button:has-text("Compras")');
   await esperar(1200);
   await page.fill('input[placeholder="Buscar producto..."]', 'Papa');
   await esperar(1000);

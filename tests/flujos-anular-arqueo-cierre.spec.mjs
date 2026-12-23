@@ -164,7 +164,10 @@ const irACaja = async (page) => {
     check('Aporte registrado ($50)', igual(await leerDB(page, 'capital', (arr) => arr.reduce((s, x) => s + (x.monto || 0), 0)), 50));
 
     console.log('\n▶️  TEST: Registrar compra de 10 a $5');
-    await page.click('nav button:has-text("Compras")');
+    // Oleada 1: Compras vive en la hoja Más, no en la barra inferior.
+    await page.click('nav button:has-text("Más")');
+    await esperar(700);
+    await page.click('.sheet button:has-text("Compras")');
     await esperar(1200);
     await page.fill('input[placeholder="Buscar producto..."]', 'Papa');
     await esperar(1000);
@@ -220,7 +223,7 @@ const irACaja = async (page) => {
     // W4 (2026-12-09): exportar es en dos pasos — «Exportar respaldo»
     // abre el selector y «Sin cifrar» descarga el JSON plano.
     const respaldoPath = path.join(os.tmpdir(), 'respaldo-e2e-' + Date.now() + '.json');
-    await clickVisible(page, 'button:has-text("Exportar respaldo")');
+    await clickVisible(page, 'button:has-text("Sacar una copia fuera del teléfono")');
     await esperar(600);
     const downloadPromise = page.waitForEvent('download', { timeout: 15000 });
     await clickVisible(page, 'button:has-text("Sin cifrar")');

@@ -321,11 +321,14 @@ test.describe('lote r3 — H-E2 en el navegador', () => {
 });
 
 test.describe('lote r3 — H-E1 en el navegador', () => {
-  test('nombre configurado y tablas vacías: banner de pérdida de datos; con datos, no sale', async ({ page }) => {
+  test('evidencia de que hubo datos y tablas vacías: banner de pérdida; con datos, no sale', async ({ page }) => {
     const errores = vigilarErrores(page);
     await page.goto(BASE_URL, { waitUntil: 'domcontentloaded' });
     await expect(page.locator('nav button:has-text("Ventas")').first()).toBeVisible();
     await sembrarConfigNombre(page);
+    // Oleada 1 (extra 6): el nombre ya no es evidencia; el banner solo
+    // sale con el marcador «hubo datos» que deja un arranque con datos.
+    await page.evaluate(() => localStorage.setItem('tiendaProHuboDatos', JSON.stringify({ huboDatos: true })));
     await page.reload({ waitUntil: 'domcontentloaded' });
 
     await expect(page.getByText(BANNER_PERDIDA)).toBeVisible();

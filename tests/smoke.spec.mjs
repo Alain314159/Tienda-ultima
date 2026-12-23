@@ -89,8 +89,17 @@ const esperar = (ms) => new Promise(r => setTimeout(r, ms));
     await esperar(800);
     console.log('  ✅ Seccion Ventas');
 
-    grabar('Navegar a Compras');
-    await page.click('nav button:has-text("Compras")');
+    // Oleada 1: la barra es Inicio/Ventas/Fiados/Inventario/Más;
+    // Compras vive primera en la hoja Más.
+    grabar('Navegar a Fiados');
+    await page.click('nav button:has-text("Fiados")');
+    await esperar(800);
+    console.log('  ✅ Seccion Fiados');
+
+    grabar('Navegar a Compras desde Mas');
+    await page.click('nav button:has-text("Más")');
+    await esperar(700);
+    await page.click('.sheet button:has-text("Compras")');
     await esperar(800);
     console.log('  ✅ Seccion Compras');
 

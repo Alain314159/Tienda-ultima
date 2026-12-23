@@ -71,7 +71,10 @@ test('A) Compras: buscar sin resultado → crear → compra completada', async (
   await abrirAppLimpia(page);
   await aportar(page);
 
-  await page.click('nav button:has-text("Compras")');
+  // Oleada 1: Compras vive en la hoja Más, no en la barra inferior.
+  await page.click('nav button:has-text("Más")');
+  await esperar(700);
+  await page.click('.sheet button:has-text("Compras")');
   await esperar(1200);
   await page.fill('input[placeholder="Buscar producto..."]', 'Yogur natural');
   await expect(page.getByText('Sin coincidencias')).toBeVisible();
@@ -119,7 +122,10 @@ test('B) Compras: cambiar el precio de venta sin perder cantidad ni costo', asyn
   await esperar(1000);
   await aportar(page);
 
-  await page.click('nav button:has-text("Compras")');
+  // Oleada 1: Compras vive en la hoja Más, no en la barra inferior.
+  await page.click('nav button:has-text("Más")');
+  await esperar(700);
+  await page.click('.sheet button:has-text("Compras")');
   await esperar(1200);
   await page.fill('input[placeholder="Buscar producto..."]', 'Aceite');
   await esperar(800);

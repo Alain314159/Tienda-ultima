@@ -71,7 +71,7 @@ test.describe('B8 — Seguridad en el navegador', () => {
     expect(estiloIcono).not.toBe('auto');
 
     // Navegar por las vistas principales: cualquier violación CSP saldría aquí.
-    for (const vista of ['Inventario', 'Ventas', 'Compras', 'Más']) {
+    for (const vista of ['Inventario', 'Ventas', 'Fiados', 'Más']) {
       await page.click(`nav button:has-text("${vista}")`, { timeout: 10_000 });
       await page.waitForTimeout(500);
     }

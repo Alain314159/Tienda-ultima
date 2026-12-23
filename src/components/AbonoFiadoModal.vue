@@ -200,6 +200,7 @@ async function confirmarAbono() {
   gap: 0.5rem;
   margin-bottom: 0.5rem;
 }
+
 .aviso-plausibilidad {
   color: var(--warn-txt);
   font-weight: 700;

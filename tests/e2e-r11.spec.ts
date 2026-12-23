@@ -139,7 +139,7 @@ test('A-E3: SheetMas (Mas) con trampa de foco, Escape y retorno de foco', async 
   await botonMas.click();
   const dialogo = page.getByRole('dialog');
   await expect(dialogo).toBeVisible();
-  await expect(dialogo.getByRole('button', { name: 'Fiados' })).toBeVisible();
+  await expect(dialogo.getByRole('button', { name: 'Compras' })).toBeVisible();
   await tabNoEscapa(page);
   await axeSinViolaciones(page, '[role="dialog"]');
   await page.keyboard.press('Escape');
