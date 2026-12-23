@@ -260,11 +260,15 @@ describe('sin socios: totales con datos viejos, antes y después', () => {
     const { historialUnico, filtroTipo, historialFiltrado } = useHistorialCaja();
     const items = historialUnico.value;
     expect(items).toHaveLength(13);
-    expect(items.reduce((s, fila) => s + (fila.signo === '-' ? -fila.monto : fila.monto), 0)).toBe(2999);
+    // Oleada 2: el reparto viejo va con signo neutro (ya salió como
+    // Sacó dinero): la suma con signo ya no lo cuenta dos veces.
+    expect(
+      items.reduce((s, fila) => s + (fila.signo === '-' ? -fila.monto : fila.signo === '+' ? fila.monto : 0), 0)
+    ).toBe(2799);
     expect(new Set(items.map((fila) => fila.tipo))).toEqual(new Set(['Movimiento del dueño', 'Gasto']));
     // El registro histórico conserva el nombre guardado en el detalle.
     expect(items.some((fila) => fila.detalle.includes('Ana'))).toBe(true);
-    expect(items.filter((fila) => fila.titulo === 'Dinero repartido antes')).toHaveLength(2);
+    expect(items.filter((fila) => fila.titulo === 'Reparto viejo (ya salió como Sacó dinero)')).toHaveLength(2);
     filtroTipo.value = 'Movimiento del dueño';
     expect(historialFiltrado.value).toHaveLength(12);
     filtroTipo.value = 'Gasto';

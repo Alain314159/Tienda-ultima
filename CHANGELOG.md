@@ -12,6 +12,10 @@ La versión más reciente va primero. Fechas en ISO 8601 (`AAAA-MM-DD`).
 
 ## [Unreleased]
 
+### Added
+
+- **Capital oleada 2 (2026-12-23, frentes 05/06/19/22):** tercer movimiento del dueño **Dejar ganancia en la tienda** (monto manual que decide Alain cada vez, atajos Todo/Mitad, frase de efecto, Deshacer; par enlazado con tipos de siempre sin guarda de efectivo, compatible con el teléfono viejo en OTA; medio par llegado por sync se detecta en Caja, capa «puedes sacar» y se repara de un toque). Tarjeta **Tu tienda hoy** en Caja desde el balance general de todo el historial (mercancía a costo, nunca a precio de venta; dos bloques que suman lo mismo) con acceso desde Inicio. **Corregir** aporte, retiro (la salida que cruza ganancia→capital se corrige atómicamente como un movimiento) y ganancia dejada desde el historial, con rastro antes/después+motivo como abono/ajuste/arqueo, anular sin borrar en duro, guard anti-doble-toque, aviso de cero de más al meter y PIN solo si está activo al guardar. Resúmenes honestos: botón **Ganancia neta**, desglose **Ganancia bruta** con puente que suma a la neta, la deuda se nombra como deuda total (no «de esta ganancia») y el producto archivado vendido en el rango aparece marcado para que el desglose sume la cabecera. Sin migración ni SQL. Tests: `tests/capital-oleada2.test.js` (18). No probado en teléfono real.
+
 ## [7.3.0] - 2026-12-23
 
 ### Added

@@ -316,6 +316,39 @@ describe('generarReporte', () => {
     expect(p2.valorInv).toBe(21);
   });
 
+  it('archivado sin stock pero vendido en el rango: entra marcado y el desglose suma la cabecera (frente 22)', () => {
+    semillarDatos();
+    const ventasStore = useVentasStore();
+    ventasStore.ventas = [
+      ...ventasStore.ventas,
+      {
+        id: 'v_3',
+        fecha: AHORA(),
+        items: [
+          { productoId: 'p_3', nombre: 'Prod C', cantidad: 2, precio: 3, costo: 4, ganancia: 2, lotesUsados: [] },
+        ],
+        total: 6,
+        ganancia: 2,
+        anulada: false,
+      },
+    ];
+    const { rep, setHoy, generarReporte } = useCuadre();
+    setHoy();
+    generarReporte();
+    const p3 = rep.resultado.cuadre.find((x) => x.id === 'p_3');
+    expect(p3).toBeTruthy();
+    expect(p3.archivado).toBe(true);
+    expect(p3.ganancia).toBe(2);
+    expect(p3.stockFinal).toBe(0);
+    // TOTAL por producto = cabecera en ingresos/costo/ganancia bruta.
+    expect(rep.resultado.totales.ingresos).toBe(rep.resultado.ingresos);
+    expect(rep.resultado.totales.costo).toBe(rep.resultado.cogs);
+    expect(rep.resultado.totales.ganancia).toBe(rep.resultado.bruta);
+    // Puente bruta → neta suma exacto.
+    const r = rep.resultado;
+    expect(r.bruta - r.mermas - r.gastos + r.sobrantes + r.ajustesArqueo).toBe(r.neta);
+  });
+
   it('totales agregados de todas las filas', () => {
     semillarDatos();
     const { rep, setHoy, generarReporte } = useCuadre();
