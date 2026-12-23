@@ -194,11 +194,33 @@
         Buscando en todo el inventario, también los agotados.
       </div>
       <div v-if="invAgrupado.length === 0" class="empty">
-        {{
-          busqProd || filtroEfectivo !== 'con-existencia'
-            ? 'Sin productos que coincidan con la búsqueda o el filtro.'
-            : 'Aún no hay productos. Crea el primero con el botón de arriba.'
-        }}
+        <!-- Vacío veraz (ronda 2): con todo agotado y «Con existencia»
+             puesto no se dice «aún no hay productos» — sí hay, están
+             agotados — y se ofrece verlos. «Aún no hay» solo cuando
+             de verdad no hay ningún producto activo. -->
+        <template v-if="busqProd.trim()">Sin productos que coincidan con la búsqueda o el filtro.</template>
+        <template v-else-if="filtroEfectivo === 'con-existencia' && productosAgotados.length > 0">
+          No hay productos con existencia: tienes {{ productosAgotados.length }}
+          {{ productosAgotados.length === 1 ? 'producto agotado' : 'productos agotados' }}.
+          <div class="u-7f03210f">
+            <button class="btn ghost u-65dfb412" @click="setFiltroStock('agotados')">Ver los agotados</button>
+          </div>
+        </template>
+        <template v-else-if="productosStore.prodsActivos.length === 0 && productosStore.productos.length > 0">
+          Solo hay productos archivados.
+          <div class="u-7f03210f">
+            <button class="btn ghost u-65dfb412" @click="mostrarArchivados = true">Ver archivados</button>
+          </div>
+        </template>
+        <template v-else-if="productosStore.prodsActivos.length === 0">
+          Aún no hay productos. Crea el primero con el botón de arriba.
+        </template>
+        <template v-else>
+          Sin productos que coincidan con la búsqueda o el filtro.
+          <div class="u-7f03210f">
+            <button class="btn ghost u-65dfb412" @click="setFiltroStock('todos')">Ver todos</button>
+          </div>
+        </template>
         <!-- W5 (2026-12-09): crear desde la búsqueda sin resultados,
              igual que en Ventas (E19): abre el formulario con el nombre
              ya escrito. Solo cuando hay texto buscado: con solo un
@@ -365,11 +387,11 @@
           </DialogTitle>
           <DialogDescription as="p" class="texto-09 u-42a53c7d">
             «{{ productoCreado?.nombre }}» quedó creado sin stock. Registra una compra para darle stock y coste, o sigue
-            en Inventario.
+            en Inventario: ahí lo verás en la lista (filtro «Todos») aunque aún no tenga existencia.
           </DialogDescription>
           <button class="btn pri" @click="registrarCompraCreado()">Registrar compra de este producto</button>
           <button v-if="origenCreacion === 'ventas'" class="btn ok" @click="volverAVentas()">Volver a la venta</button>
-          <button class="btn ghost u-50435ff2" @click="productoCreado = null">Seguir en Inventario</button>
+          <button class="btn ghost u-50435ff2" @click="seguirEnInventario()">Seguir en Inventario</button>
         </DialogContent>
       </DialogPortal>
     </DialogRoot>
@@ -608,11 +630,22 @@ useDialogoLocal('formulario-producto', formVisible, pedirCerrarFormProducto);
 const productoCreado = ref<{ id: string; nombre: string } | null>(null);
 const ofertaProductoAbierta = computed(() => !!productoCreado.value);
 useDialogoLocal('producto-creado', ofertaProductoAbierta, () => {
-  productoCreado.value = null;
+  seguirEnInventario();
 });
 
 function onOpenChangeProductoCreado(open: boolean) {
-  if (!open) productoCreado.value = null;
+  if (!open) seguirEnInventario();
+}
+
+/**
+ * Seguir en Inventario tras crear (ronda 2): el producto nace sin
+ * stock y con «Con existencia» puesto quedaba invisible, como si no
+ * se hubiera creado. Al seguir, el filtro pasa a «Todos» y el recién
+ * creado se ve en la lista.
+ */
+function seguirEnInventario() {
+  productoCreado.value = null;
+  ui.setFiltroStock('todos');
 }
 
 /** Ir a Compras con el producto recién creado ya seleccionado. */
@@ -745,6 +778,7 @@ async function restaurarProducto(id: string) {
 // un recién creado no parece una creación fallida.
 const invExpandido = ref<Record<string, boolean>>({});
 const filtroEfectivo = computed(() => filtroStock.value ?? 'con-existencia');
+const productosAgotados = computed(() => productosStore.productosAgotados);
 const invAgrupado = computed(() => {
   // REN-P3: N+1 eliminado. Antes, por producto, 3 escaneos completos de
   // todos los lotes (`lotesDeProducto` + `stock` + `valorLotesProducto`,
