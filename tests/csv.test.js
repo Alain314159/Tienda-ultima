@@ -223,7 +223,7 @@ describe('CSV robustez: anti-fórmula y errores de parseo', () => {
     expect(csv).not.toMatch(/(^|,)=/m);
   });
 
-  it('reimportar lo exportado no renombra: el \' anti-fórmula se quita', () => {
+  it("reimportar lo exportado no renombra: el ' anti-fórmula se quita", () => {
     const csv = generarCSVProductos(
       [{ id: 'p1', nombre: '=SUM(A1:A9)', precio: 10, codigo: '@cmd', archivado: false }],
       []

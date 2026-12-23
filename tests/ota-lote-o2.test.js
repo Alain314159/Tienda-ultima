@@ -666,9 +666,9 @@ describe('O2: instalarBundle', () => {
     const { validarEntradasZipOta, MAX_EXPANDIDO_ARCHIVO_OTA, MAX_EXPANDIDO_TOTAL_OTA } =
       await import('../src/sync/ota');
     expect(validarEntradasZipOta([{ name: 'index.html', originalSize: 100 }])).toBeNull();
-    expect(
-      validarEntradasZipOta([{ name: 'grande.bin', originalSize: MAX_EXPANDIDO_ARCHIVO_OTA + 1 }])
-    ).toMatch(/demasiado grande/);
+    expect(validarEntradasZipOta([{ name: 'grande.bin', originalSize: MAX_EXPANDIDO_ARCHIVO_OTA + 1 }])).toMatch(
+      /demasiado grande/
+    );
     const tercio = Math.floor(MAX_EXPANDIDO_TOTAL_OTA / 3) + 1;
     expect(
       validarEntradasZipOta([

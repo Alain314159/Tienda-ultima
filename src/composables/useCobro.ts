@@ -538,7 +538,8 @@ export function useCobro() {
         // Sin foto (carrito viejo) se compara lo cobrado, como antes.
         precioAnterior = ventasStore.carrito.some((it) => {
           if (it.ventaRapida || !precioFresco.has(it.productoId)) return false;
-          const referencia = it.precioNormal != null && it.precioNormal !== '' ? m(nDinero(it.precioNormal)) : nDinero(it.precio);
+          const referencia =
+            it.precioNormal != null && it.precioNormal !== '' ? m(nDinero(it.precioNormal)) : nDinero(it.precio);
           return precioFresco.get(it.productoId) !== referencia;
         });
       } catch (e) {
