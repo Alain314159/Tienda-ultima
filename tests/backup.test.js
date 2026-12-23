@@ -187,7 +187,7 @@ describe('importarData', () => {
         productos: [{ id: 'p_nuevo', nombre: 'Nuevo' }],
         ventas: [{ id: 'v_1', fecha: new Date().toISOString(), items: [] }],
       })
-    ).rejects.toThrow('rollback');
+    ).rejects.toThrow('Tus datos quedaron como estaban');
     expect(spy).toHaveBeenCalled();
     // El snapshot pre-import se restauró: el producto original sigue y el nuevo no entró
     expect(await db.productos.get('p_real')).toBeTruthy();

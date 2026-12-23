@@ -367,7 +367,7 @@ describe('VentasView: deshacer limpiar carrito', () => {
 // 4. Modal de cobro como diálogo accesible
 // ============================================================
 describe('VentasView: modal de cobro accesible', () => {
-  it('role=dialog, aria-modal, pie fijo y autofocus en Dinero recibido', async () => {
+  it('role=dialog, aria-modal, pie fijo y foco en el diálogo (teclado solo al tocar recibido)', async () => {
     await db.productos.put({ id: 'p1', nombre: 'Pan', precio: 25, archivado: false, stockMinimo: 5 });
     await db.lotes.put({
       id: 'l1',
@@ -398,7 +398,10 @@ describe('VentasView: modal de cobro accesible', () => {
     const pie = w.find('.cobro-pie');
     expect(pie.exists()).toBe(true);
     expect(pie.text()).toContain('Confirmar pago');
-    expect(document.activeElement?.id).toBe('cobro-recibido');
+    // Oleada 1 ventas: el foco va al diálogo, no al campo (el teclado
+    // solo sale al tocar «Dinero recibido»; los chips son el camino).
+    expect(document.activeElement?.classList.contains('cobro-box')).toBe(true);
+    expect(document.activeElement?.id).not.toBe('cobro-recibido');
     w.unmount();
     document.body.innerHTML = '';
   });

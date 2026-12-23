@@ -462,7 +462,7 @@ describe('R1 P7: eliminarLote revalida en la transacción; aplicarLotesEnBD lanz
 
   it('aplicarLotesEnBD lanza si el lote ya no existe (la venta revierte)', async () => {
     await expect(aplicarLotesEnBD([{ loteId: 'l_borrado', cantidad: 1, costo: 10 }], 1)).rejects.toThrow(
-      'ya no existe'
+      'La mercancía cambió mientras se procesaba'
     );
   });
 });

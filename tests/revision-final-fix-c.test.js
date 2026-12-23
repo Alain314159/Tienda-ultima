@@ -190,7 +190,7 @@ describe('R3 P2/P3/P10/P6/P7/P9: contraste, base y textos (fuente)', () => {
     const app = leer('src/App.vue') + leer('src/components/AvisosDatosApp.vue');
     expect(app).toContain('Entendido');
     expect(app).not.toMatch(/>\s*OK\s*</);
-    expect(app).toContain('Restaura desde un respaldo');
+    expect(app).toContain('Restaura una copia de seguridad');
     expect(app).not.toContain('desde un backup');
     expect(app).toContain('falló');
     expect(app).toContain('están deshabilitadas');
@@ -514,16 +514,18 @@ describe('R8: CajaView — arqueo directo y asistente «Cerrar el día»', () =>
     // Dormir de verdad (2026-12-22): el equipo se carga por import()
     // dinámico; se espera a que el asistente lo refleje en vez de un
     // tiempo fijo.
-    await vi.waitFor(() => expect(w.text()).toContain('1 · Pedir cambios pendientes'), {
+    await vi.waitFor(() => expect(w.text()).toContain('Pedir cambios pendientes'), {
       timeout: 10000,
       interval: 50,
     });
     const txt = w.text();
+    // Oleada 1 caja: día y período separados; pedir/revisar empleados
+    // prepara solo el cierre de período.
     expect(txt).toContain('Cerrar el día');
-    expect(txt).toContain('1 · Pedir cambios pendientes');
-    expect(txt).toContain('2 · Revisar lo de hoy');
-    expect(txt).toContain('3 · Arquear la caja');
-    expect(txt).toContain('4 · Cerrar el período');
+    expect(txt).toContain('no cierra el período');
+    expect(txt).toContain('Pedir cambios pendientes');
+    expect(txt).toContain('Revisar lo de hoy');
+    expect(txt).toContain('Cerrar el período');
     expect(txt).toContain('Cerrar período y empezar nuevo');
     expect(txt).toContain('Historial de movimientos');
     expect(txt).not.toContain('Cerrar día');
@@ -538,8 +540,7 @@ describe('R8: CajaView — arqueo directo y asistente «Cerrar el día»', () =>
     const txt = w.text();
     expect(txt).toContain('Cerrar el día');
     expect(txt).not.toContain('Pedir cambios pendientes');
-    expect(txt).toContain('1 · Arquear la caja');
-    expect(txt).toContain('2 · Cerrar el período');
+    expect(txt).toContain('Cerrar el período');
     expect(txt).toContain('Cerrar período y empezar nuevo');
     w.unmount();
   });

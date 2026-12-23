@@ -218,6 +218,7 @@ describe('encabezados para TalkBack (5.6)', () => {
       'Arqueo de caja',
       'Movimiento del dueño',
       'Cerrar el día',
+      'Cerrar el período',
       'Historial de cierres',
       'Historial de movimientos',
     ]);

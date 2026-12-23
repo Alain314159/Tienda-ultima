@@ -439,10 +439,12 @@ describe('W5: cierre de día sin empleados — sin teatro de 4 pasos', () => {
     const w = await montarCaja();
     await esperar(() => w.text().includes('Cerrar el día'));
     expect(w.text()).not.toContain('Pedir cambios pendientes');
-    expect(w.text()).toContain('No hay empleados: no hay cambios pendientes que pedir a nadie.');
-    expect(w.text()).toContain('1 · Arquear la caja');
-    expect(w.text()).toContain('2 · Cerrar el período');
-    expect(w.text()).not.toContain('3 · Arquear la caja');
+    // Oleada 1 caja: cerrar el día y cerrar el período son tarjetas
+    // separadas, sin asistente numerado.
+    expect(w.text()).toContain('Cerrar el día');
+    expect(w.text()).toContain('no cierra el período');
+    expect(w.text()).toContain('Cerrar el período');
+    expect(w.text()).not.toContain('1 · Arquear la caja');
     expect(w.text()).not.toContain('4 · Cerrar el período');
     w.unmount();
   });

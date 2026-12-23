@@ -271,6 +271,8 @@ describe('PIN donde faltaba', () => {
     await flushPromises();
     const ui = useUIStore();
     const boton = () => w.findAll('button').filter((b) => b.text().includes('Cerrar período y empezar nuevo'))[0];
+    // Oleada 1 caja: mientras carga, el botón dice «Cargando tus números…».
+    await esperar(() => !!boton());
 
     await boton().trigger('click');
     await flushPromises();
@@ -307,10 +309,15 @@ describe('PIN donde faltaba', () => {
     const config = activarPin();
     const w = await montarAjustes();
     const ui = useUIStore();
-    const inp = w.findAll('input').find((i) => i.attributes('type') === 'password');
-    await inp.setValue('5678');
-    await inp.trigger('change');
-    await flushPromises();
+    // Oleada 1 ajustes (#44): PIN nuevo + repetición + botón Guardar;
+    // nada se guarda al perder el foco.
+    const teclearNuevo = async () => {
+      await w.find('#aj-pin-nuevo').setValue('5678');
+      await w.find('#aj-pin-repite').setValue('5678');
+      await w.find('[data-accion="guardar-pin"]').trigger('click');
+      await flushPromises();
+    };
+    await teclearNuevo();
 
     expect(ui.prompt.activo).toBe(true);
     expect(config.cfg.pin).toBe(PIN);
@@ -318,9 +325,7 @@ describe('PIN donde faltaba', () => {
     await flushPromises();
     expect(config.cfg.pin).toBe(PIN);
 
-    await inp.setValue('5678');
-    await inp.trigger('change');
-    await flushPromises();
+    await teclearNuevo();
     ui.prompt.value = PIN;
     ui.okPrompt();
     expect(await esperar(() => config.cfg.pin !== PIN)).toBe(true);

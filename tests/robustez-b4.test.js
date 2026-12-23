@@ -245,7 +245,7 @@ describe('H-P2: importarData aborta si el snapshot falla', () => {
     // Ensuciar para probar que el aborto no borra ni restaura nada.
     await db.productos.put({ id: 'p-basura', nombre: 'Basura', precio: 1 });
     const espia = vi.spyOn(db.table('ventas'), 'toArray').mockRejectedValue(new Error('IDB rota'));
-    await expect(useBackupStore().importarData(respaldo)).rejects.toThrow(/snapshot.*ventas/i);
+    await expect(useBackupStore().importarData(respaldo)).rejects.toThrow(/No se pudo preparar la importación/);
     espia.mockRestore();
     // Nada cambió: la basura sigue y los datos originales también.
     expect(await db.productos.get('p-basura')).toBeDefined();

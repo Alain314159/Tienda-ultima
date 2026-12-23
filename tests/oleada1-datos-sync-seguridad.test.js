@@ -112,7 +112,7 @@ describe('punto 1: filas rechazadas por el servidor', () => {
     expect(r1.enviado).toBe(1); // solo el bueno: el rechazado NO cuenta
     expect(r1.rechazados).toBe(1);
     expect(r1.enCuarentena).toBe(1);
-    expect(r1.avisos.join(' ')).toContain('rechazó');
+    expect(r1.avisos.join(' ')).toContain('no subió a la nube');
     const descartes = await A.descartes.toArray();
     expect(descartes.some((d) => d.motivo === 'rechazado-servidor' && d.registroId === 'p-malo')).toBe(true);
     const cuarentena = (await A.syncMeta.get(CLAVE_CUARENTENA))?.value;
@@ -123,7 +123,7 @@ describe('punto 1: filas rechazadas por el servidor', () => {
     expect(r2.rechazados).toBe(1);
     expect(Object.values((await A.syncMeta.get(CLAVE_CUARENTENA)).value)[0].intentos).toBe(2);
     const r3 = await sincronizarNube(ctxA, nube.cliente);
-    expect(r3.avisos.join(' ')).toContain('cuarentena');
+    expect(r3.avisos.join(' ')).toContain('no ha subido a la nube después de 3 intentos');
     expect(Object.values((await A.syncMeta.get(CLAVE_CUARENTENA)).value)[0].intentos).toBe(MAX_INTENTOS_CUARENTENA);
 
     // …y agotados los intentos deja de reintentar: sin bucle infinito.

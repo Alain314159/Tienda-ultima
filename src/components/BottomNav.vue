@@ -53,6 +53,7 @@
     <button
       v-if="!modoEmpleado"
       :class="{ activo: masSeccionActiva }"
+      :aria-current="masSeccionActiva ? 'page' : undefined"
       :aria-expanded="masActivo"
       aria-haspopup="true"
       :aria-label="conflictos > 0 ? 'Más opciones, ' + conflictos + ' ventas en conflicto' : 'Más opciones'"

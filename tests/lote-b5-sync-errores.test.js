@@ -99,7 +99,7 @@ describe('W-E2: consumo de lote perdido por LWW avisa', () => {
     expect((await A.lotes.get('l1')).cantidadVendida).toBe(4);
     expect(res.avisos).toHaveLength(1);
     expect(res.avisos[0]).toMatch(/registra 4 vendidos, pero las ventas suman 7/);
-    expect(res.avisos[0]).toMatch(/sobrevalorado/);
+    expect(res.avisos[0]).toMatch(/sobrevalorada/);
   });
 
   it('no avisa cuando cantidadVendida sí cubre el consumo', async () => {

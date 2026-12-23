@@ -90,7 +90,7 @@ describe('concurrencia: aplicarLotesEnBD', () => {
         ],
         1
       )
-    ).rejects.toThrow('ya no existe');
+    ).rejects.toThrow('La mercancía cambió mientras se procesaba');
     // El lote que sí existía queda intacto: el error aborta antes de tocarlo
     const l = await db.lotes.get('l1');
     expect(n(l.cantidadVendida)).toBe(0);

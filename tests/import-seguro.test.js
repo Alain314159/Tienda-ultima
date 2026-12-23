@@ -203,7 +203,7 @@ describe('validarIteracionesKdf (mínimo PBKDF2 al importar)', () => {
     for (const iter of [1, 1000, 99999]) {
       const r = validarIteracionesKdf(iter);
       expect(r.ok).toBe(false);
-      expect(r.error).toMatch(/débiles|mínimo/);
+      expect(r.error).toMatch(/protección demasiado débil/);
     }
   });
 

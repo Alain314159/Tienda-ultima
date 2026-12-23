@@ -502,7 +502,9 @@ describe('A-E5: BottomNav con aria-current y colores -txt', () => {
     for (const [sec, etiqueta] of [
       ['dashboard', 'Inicio'],
       ['ventas', 'Ventas'],
-      ['compras', 'Compras'],
+      ['fiados', 'Fiados'],
+      // Oleada 1: Compras vive en Más; el aria-current va en «Más».
+      ['compras', 'Más'],
       ['inventario', 'Inventario'],
     ]) {
       const w = mount(BottomNav, { props: { sec, masActivo: false, anomaliasCriticas: 0 } });

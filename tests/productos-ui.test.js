@@ -276,7 +276,7 @@ describe('InventarioView: crear producto', () => {
     await abrirForm(w);
     await llenarForm(w, { nombre: 'YOGUR', precio: '25' });
     await clickGuardar(w);
-    expect(errSpy).toHaveBeenCalledWith('Ya existe un producto con ese nombre', expect.anything());
+    expect(errSpy).toHaveBeenCalledWith('No se pudo guardar el producto: ya existe un producto con ese nombre.', expect.anything());
     expect(await db.productos.count()).toBe(1);
 
     // Editarse a sí mismo manteniendo el nombre: permitido
@@ -463,7 +463,7 @@ describe('InventarioView: lista y filtros', () => {
     const w = await montar();
     await w.find('.inv-head').trigger('click');
     await flushPromises();
-    expect(w.text()).toContain('Sin lotes activos (stock 0)');
+    expect(w.text()).toContain('Sin mercancía comprada (stock 0)');
     w.unmount();
   });
 });

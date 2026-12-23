@@ -312,7 +312,7 @@ describe('AjustesModal: menú de 6 secciones, Mantenimiento al fondo', () => {
     const sec = await irA(w, 'mantenimiento');
     const btn = sec.find('[data-accion="borrar-todo"]');
     expect(btn.exists()).toBe(true);
-    expect(btn.text()).toContain('Borrar todos los datos');
+    expect(btn.text()).toContain('Borrar todo de este teléfono');
     expect(w.text()).not.toContain('Borrar TODOS los datos');
     expect(w.text()).not.toContain('Zona peligrosa');
     w.unmount();

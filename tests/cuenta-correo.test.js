@@ -362,8 +362,8 @@ describe('CuentaNube: entrar con correo', () => {
     await w.find('section[aria-label="Entrar con correo y clave"] input[type="password"]').setValue('mala');
     await clickBoton('Entrar con correo');
 
-    await esperar(() => w.text().includes('Correo o clave incorrectos'));
-    expect(w.text()).toContain('Correo o clave incorrectos');
+    await esperar(() => w.text().includes('correo o clave incorrectos'));
+    expect(w.text()).toContain('No se pudo entrar: correo o clave incorrectos.');
     expect(useNubeStore().sesionCorreo).toBeNull();
   });
 
