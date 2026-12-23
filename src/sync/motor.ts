@@ -19,10 +19,15 @@ import { ES_SYNC, TABLAS_SINCRONIZABLES, viajaAhora } from './tipos';
 import { claveNombreCliente, claveNombreExactaCliente, normalizarNombreCliente } from '../utils/clienteNombre';
 import type { Cambio, Descarte, FilaRemota } from './tipos';
 import type { Seguimiento } from './seguimiento';
-import { validarFilaRemota } from './validacionRemota';
+import { parsearFilaRemota, TS_FUTURO_NUEVO_MS, TS_FUTURO_RECONCILIADO_MS } from './validacionRemota';
 // C-M3 (lote r16): la validación vive en validacionRemota.ts; se
 // re-exporta para que los consumidores (tests, empleados) no cambien.
-export { validarFilaRemota, TS_FUTURO_NUEVO_MS, TS_FUTURO_RECONCILIADO_MS } from './validacionRemota';
+export {
+  validarFilaRemota,
+  parsearFilaRemota,
+  TS_FUTURO_NUEVO_MS,
+  TS_FUTURO_RECONCILIADO_MS,
+} from './validacionRemota';
 import { resolverConflictosStock } from '../services/conflictos';
 import { purgarDescartes } from './descartes';
 
@@ -103,9 +108,26 @@ function anotada(f: FilaRemota, tipo: Cambio['tipo'], origen: string): Cambio {
 }
 
 function esValida(f: FilaRemota): boolean {
+  if (!f || typeof f !== 'object') return false;
   if (!ES_SYNC.has(f.tabla) || typeof f.id !== 'string' || !f.id) return false;
   if (f.borrado) return true;
   return typeof f.ts === 'number' && !!f.datos && typeof f.datos === 'object';
+}
+
+/**
+ * Datos de un descarte por fila inválida, acotados: una fila gigante
+ * no se copia entera a `descartes` (quedaría duplicada para siempre);
+ * se guarda motivo + extracto truncado.
+ */
+function datosDescarteInvalido(motivo: string, cruda: unknown): Record<string, unknown> {
+  let texto: string;
+  try {
+    texto = JSON.stringify(cruda) ?? 'null';
+  } catch {
+    texto = String(cruda);
+  }
+  if (texto.length <= 8000) return { motivo, fila: cruda };
+  return { motivo, extracto: texto.slice(0, 8000), truncado: true };
 }
 
 // ============================================================
@@ -657,11 +679,28 @@ async function reconciliarConversionesGasto(
 /** Aplica filas remotas con la regla de conflicto. Ver cabecera del archivo. */
 export async function aplicarRemotas(
   ctx: ContextoSync,
-  filas: FilaRemota[],
+  filas: readonly unknown[],
   origen: string
 ): Promise<ResultadoAplicar> {
   const { db, seg } = ctx;
   const res: ResultadoAplicar = { aplicados: 0, ignorados: 0, descartes: 0, invalidos: 0, avisos: [], tablas: [] };
+  // Puertas (tanda 1): parse-una-vez por fila ANTES de la transacción.
+  // Una fila corrupta (incluso `null`, que antes tumbaba el lote entero
+  // al leer `.tabla`) va a cuarentena y el resto entra; lo que no viaja
+  // (tabla retirada o equipo dormido) se ignora como antes, sin descarte.
+  // El futuro se comprueba dentro, cuando se sabe si es reconciliada.
+  const parseadas: FilaRemota[] = [];
+  const invalidas: { tabla: string; id: string; motivo: string; cruda: unknown }[] = [];
+  for (const cruda of filas) {
+    const tablaCruda = cruda && typeof cruda === 'object' ? (cruda as Record<string, unknown>).tabla : undefined;
+    if (typeof tablaCruda === 'string' && !viajaAhora(tablaCruda)) {
+      res.ignorados++;
+      continue;
+    }
+    const r = parsearFilaRemota(cruda, { omitirFuturo: true });
+    if (r.ok) parseadas.push(r.fila);
+    else invalidas.push({ tabla: r.tabla ?? 'desconocida', id: r.id ?? 'sin-id', motivo: r.motivo, cruda });
+  }
   const tocadas = new Set<string>();
   const cambios = db.table<Cambio, number>('cambios');
   const descartes = db.table<Descarte, number>('descartes');
@@ -678,8 +717,20 @@ export async function aplicarRemotas(
       // Solo se precargan las filas válidas: una fila de una tabla que no
       // viaja no tiene almacén en esta transacción y su bulkGet la rompería
       // (el bucle las sigue contando como ignoradas, como antes).
+      for (const inv of invalidas) {
+        await descartes.add({
+          tabla: inv.tabla,
+          registroId: inv.id,
+          ts: Date.now(),
+          origen,
+          motivo: 'remoto-invalido',
+          datos: datosDescarteInvalido(inv.motivo, inv.cruda),
+        });
+        res.descartes++;
+        res.invalidos++;
+      }
       const porTabla = new Map<string, FilaRemota[]>();
-      for (const f of filas) {
+      for (const f of parseadas) {
         if (!esValida(f)) continue;
         const lista = porTabla.get(f.tabla);
         if (lista) lista.push(f);
@@ -866,37 +917,22 @@ export async function aplicarRemotas(
         return true;
       };
 
-      for (const f of filas) {
-        if (!esValida(f)) {
-          res.ignorados++;
-          continue;
-        }
-        // Oleada 1 punto 6: con las cuentas desactivadas, lo de equipo
-        // que llegue de otro teléfono (o de la nube) no se aplica: el
-        // sistema duerme y sus hashes no entran tampoco.
-        if (!viajaAhora(f.tabla)) {
-          res.ignorados++;
-          continue;
-        }
-        // Contenido hostil o corrupto: no se aplica; se guarda en
-        // `descartes` con motivo 'remoto-invalido' para que quede rastro
-        // (1.8). No se ofrece para restaurar desde la UI. W-E3: el
-        // descarte dispara además un aviso visible (ver el final de esta
-        // función): antes era silencioso y la media operación pasaba
-        // desapercibida.
-        // W-P3: una fila cuya marca ya está registrada aquí con ese mismo
-        // `ts` es reconciliada (ts de fecha propia) y conserva la
-        // tolerancia de 24 h; un cambio nuevo solo admite 5 min a futuro.
+      for (const f of parseadas) {
+        // Contenido hostil o corrupto ya cayó en el parseo del lote
+        // (cuarentena arriba). Aquí solo queda el futuro (W-P3): una
+        // fila cuya marca ya está registrada aquí con ese mismo `ts` es
+        // reconciliada (ts de fecha propia) y conserva la tolerancia de
+        // 24 h; un cambio nuevo solo admite 5 min a futuro.
         const ultPrevia = ultimas.get(clave(f.tabla, f.id));
-        const motivoInvalido = validarFilaRemota(f, { reconciliada: ultPrevia?.ts === f.ts });
-        if (motivoInvalido) {
+        const futuroMaxMs = ultPrevia?.ts === f.ts ? TS_FUTURO_RECONCILIADO_MS : TS_FUTURO_NUEVO_MS;
+        if (f.ts > Date.now() + futuroMaxMs) {
           await descartes.add({
             tabla: f.tabla,
             registroId: f.id,
             ts: Date.now(),
             origen,
             motivo: 'remoto-invalido',
-            datos: { motivo: motivoInvalido, fila: f },
+            datos: datosDescarteInvalido('marca temporal en el futuro', f),
           });
           res.descartes++;
           res.invalidos++;
@@ -1013,7 +1049,7 @@ export async function aplicarRemotas(
       // se escanea si el lote tocó compras/retiros —un duplicado solo
       // nace cuando llega una fila destino— o si el lote viene vacío
       // (reconciliación explícita de un estado ya fusionado).
-      if (filas.length === 0 || filas.some((f) => f.tabla === 'compras' || f.tabla === 'retiros')) {
+      if (filas.length === 0 || parseadas.some((f) => f.tabla === 'compras' || f.tabla === 'retiros')) {
         await reconciliarConversionesGasto(db, seg, cambios, descartes, res, tocadas, origen);
       }
 

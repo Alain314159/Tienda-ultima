@@ -73,7 +73,7 @@ describe('motor: marca remota futura', () => {
     const futuro = Date.now() + 4 * 60 * 1000;
     const res = await aplicarRemotas(
       ctxB,
-      [{ tabla: 'productos', id: 'p1', ts: futuro, dispositivo: 'dev_aaa', datos: { id: 'p1', nombre: 'Uno' } }],
+      [{ tabla: 'productos', id: 'p1', ts: futuro, dispositivo: 'dev_aaa', datos: { id: 'p1', nombre: 'Uno', precio: 10 } }],
       'wifi'
     );
     expect(res.aplicados).toBe(1);

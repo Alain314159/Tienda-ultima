@@ -116,7 +116,7 @@ describe('red-team: carrito neutraliza precios y cantidades infinitas', () => {
     const ventas = useVentasStore();
 
     await db.productos.put({ id: 'p1', nombre: 'Leche', precio: 3.5, archivado: false });
-    await db.lotes.put({ id: 'l1', productoId: 'p1', cantidadInicial: 100, cantidadVendida: 0, costo: 2 });
+    await db.lotes.put({ id: 'l1', productoId: 'p1', cantidadInicial: 100, cantidadVendida: 0, costo: 2, fecha: '2026-12-01' });
     await lotes.cargarLotes();
     await productos.cargarProductos();
 
@@ -137,7 +137,7 @@ describe('red-team: carrito neutraliza precios y cantidades infinitas', () => {
     const ventas = useVentasStore();
 
     await db.productos.put({ id: 'p1', nombre: 'Leche', precio: 3.5, archivado: false });
-    await db.lotes.put({ id: 'l1', productoId: 'p1', cantidadInicial: 100, cantidadVendida: 0, costo: 2 });
+    await db.lotes.put({ id: 'l1', productoId: 'p1', cantidadInicial: 100, cantidadVendida: 0, costo: 2, fecha: '2026-12-01' });
     await lotes.cargarLotes();
     await productos.cargarProductos();
 
@@ -164,7 +164,7 @@ describe('red-team: carrito neutraliza precios y cantidades infinitas', () => {
         { min: 12, precio: 85 }, // válido en la versión vieja
       ],
     });
-    await db.lotes.put({ id: 'l1', productoId: 'p9', cantidadInicial: 100, cantidadVendida: 0, costo: 50 });
+    await db.lotes.put({ id: 'l1', productoId: 'p9', cantidadInicial: 100, cantidadVendida: 0, costo: 50, fecha: '2026-12-01' });
     await productos.cargarProductos();
     await lotes.cargarLotes();
     // El carrito toma el precio único, sea cual sea la cantidad
@@ -184,7 +184,7 @@ describe('red-team: carrito neutraliza precios y cantidades infinitas', () => {
 describe('red-team: anulaciones idempotentes ante doble-tap', () => {
   async function sembrarVenta() {
     await db.productos.put({ id: 'p1', nombre: 'Leche', precio: 10, archivado: false });
-    await db.lotes.put({ id: 'l1', productoId: 'p1', cantidadInicial: 100, cantidadVendida: 0, costo: 5 });
+    await db.lotes.put({ id: 'l1', productoId: 'p1', cantidadInicial: 100, cantidadVendida: 0, costo: 5, fecha: '2026-12-01' });
     const venta = {
       id: 'v1',
       fecha: new Date().toISOString(),
@@ -204,7 +204,7 @@ describe('red-team: anulaciones idempotentes ante doble-tap', () => {
       anulada: false,
     };
     await db.ventas.put(venta);
-    await db.lotes.put({ id: 'l1', productoId: 'p1', cantidadInicial: 100, cantidadVendida: 3, costo: 5 });
+    await db.lotes.put({ id: 'l1', productoId: 'p1', cantidadInicial: 100, cantidadVendida: 3, costo: 5, fecha: '2026-12-01' });
     return venta;
   }
 
@@ -316,7 +316,7 @@ describe('red-team: validarEsquema bloquea respaldos corruptos', () => {
     const b = useBackupStore();
     // No debe lanzar 'items invalidos' (puede lanzar otra cosa o funcionar)
     try {
-      await b.importarData({ productos: [{ id: 'p1', nombre: 'X' }], ventas: [{ id: 'v1', items: [] }] });
+      await b.importarData({ productos: [{ id: 'p1', nombre: 'X', precio: 10 }], ventas: [{ id: 'v1', items: [] }] });
     } catch (e) {
       expect(String(e.message)).not.toContain('items invalidos');
     }
@@ -359,7 +359,7 @@ describe('red-team: FIFO ante lote con costo Infinity inyectado en la BD', () =>
   it('una venta sobre lote con costo ∞ no produce ganancia NaN cruda en el item', async () => {
     const lotes = useLotesStore();
     await db.productos.put({ id: 'p1', nombre: 'Leche', precio: 10, archivado: false });
-    await db.lotes.put({ id: 'l1', productoId: 'p1', cantidadInicial: 100, cantidadVendida: 0, costo: Infinity });
+    await db.lotes.put({ id: 'l1', productoId: 'p1', cantidadInicial: 100, cantidadVendida: 0, costo: Infinity, fecha: '2026-12-01' });
     await lotes.cargarLotes();
 
     const r = lotes.calcFIFO('p1', 2);

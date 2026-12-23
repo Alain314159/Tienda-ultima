@@ -55,9 +55,9 @@ describe('ganaRemoto / mismoContenido', () => {
 
 describe('motor de sincronización', () => {
   it('el estado completo lleva lo anterior al seguimiento con marca 0, lo seguido con su marca y las lápidas', async () => {
-    await ctxA.seg.sinRegistrar(() => A.productos.put({ id: 'p_vieja', nombre: 'Vieja' }));
-    await A.productos.put({ id: 'p_nueva', nombre: 'Nueva' });
-    await A.productos.put({ id: 'p_borrada', nombre: 'Borrada' });
+    await ctxA.seg.sinRegistrar(() => A.productos.put({ id: 'p_vieja', nombre: 'Vieja', precio: 10 }));
+    await A.productos.put({ id: 'p_nueva', nombre: 'Nueva', precio: 10 });
+    await A.productos.put({ id: 'p_borrada', nombre: 'Borrada', precio: 10 });
     await A.productos.delete('p_borrada');
     const filas = await obtenerEstadoCompleto(ctxA);
     const porId = Object.fromEntries(filas.map((f) => [f.id, f]));
@@ -68,8 +68,8 @@ describe('motor de sincronización', () => {
   });
 
   it('primera unión: el dispositivo vacío recibe todo y no lo devuelve', async () => {
-    await A.productos.put({ id: 'p1', nombre: 'Uno' });
-    await A.ventas.put({ id: 'v1', fecha: '2026-11-24', items: [], total: 0, ganancia: 0 });
+    await A.productos.put({ id: 'p1', nombre: 'Uno', precio: 10 });
+    await A.ventas.put({ id: 'v1', fecha: '2026-11-24', items: [{ nombre: 'Uno', precio: 0, cantidad: 1, costo: 0, ganancia: 0 }], total: 0, ganancia: 0 });
     const res = await aplicarRemotas(ctxB, await obtenerEstadoCompleto(ctxA), 'prueba');
     expect(res).toMatchObject({ aplicados: 2, descartes: 0 });
     expect((await B.productos.get('p1')).nombre).toBe('Uno');
@@ -83,8 +83,8 @@ describe('motor de sincronización', () => {
   });
 
   it('una copia antigua (marca 0) nunca pisa un cambio real', async () => {
-    await B.productos.put({ id: 'p1', nombre: 'Nueva' });
-    await ctxA.seg.sinRegistrar(() => A.productos.put({ id: 'p1', nombre: 'Vieja' }));
+    await B.productos.put({ id: 'p1', nombre: 'Nueva', precio: 10 });
+    await ctxA.seg.sinRegistrar(() => A.productos.put({ id: 'p1', nombre: 'Vieja', precio: 10 }));
     const haciaB = await aplicarRemotas(ctxB, await obtenerEstadoCompleto(ctxA), 'prueba');
     expect(haciaB).toMatchObject({ aplicados: 0, descartes: 0 });
     expect((await B.productos.get('p1')).nombre).toBe('Nueva');
@@ -98,9 +98,9 @@ describe('motor de sincronización', () => {
   });
 
   it('gana el cambio más nuevo y el perdedor queda guardado', async () => {
-    await A.productos.put({ id: 'p1', nombre: 'De A' });
+    await A.productos.put({ id: 'p1', nombre: 'De A', precio: 10 });
     await pausa();
-    await B.productos.put({ id: 'p1', nombre: 'De B' });
+    await B.productos.put({ id: 'p1', nombre: 'De B', precio: 10 });
     const enB = await aplicarRemotas(ctxB, (await obtenerCambiosDesde(ctxA, 0)).filas, 'wifi');
     expect(enB).toMatchObject({ aplicados: 0, descartes: 0 });
     expect((await B.productos.get('p1')).nombre).toBe('De B');
@@ -111,7 +111,7 @@ describe('motor de sincronización', () => {
   });
 
   it('un borrado solo se aplica si es más nuevo que el último cambio local', async () => {
-    await A.productos.put({ id: 'p1', nombre: 'Uno' });
+    await A.productos.put({ id: 'p1', nombre: 'Uno', precio: 10 });
     await aplicarRemotas(ctxB, (await obtenerCambiosDesde(ctxA, 0)).filas, 'wifi');
     await A.productos.delete('p1');
     const res = await aplicarRemotas(ctxB, (await obtenerCambiosDesde(ctxA, 0)).filas, 'wifi');
@@ -120,8 +120,8 @@ describe('motor de sincronización', () => {
     expect((await B.descartes.toArray())[0].motivo).toBe('borrado-remoto');
 
     // Un borrado viejo no pisa una edición local hecha después.
-    await B.productos.put({ id: 'p2', nombre: 'Dos' });
-    await A.productos.put({ id: 'p2', nombre: 'Dos' });
+    await B.productos.put({ id: 'p2', nombre: 'Dos', precio: 10 });
+    await A.productos.put({ id: 'p2', nombre: 'Dos', precio: 10 });
     await pausa();
     await A.productos.delete('p2');
     await pausa();
@@ -148,10 +148,10 @@ describe('motor de sincronización', () => {
   });
 
   it('el envío incremental devuelve solo lo posterior al cursor y repetir no cambia nada', async () => {
-    await B.productos.put({ id: 'a', nombre: 'A' });
+    await B.productos.put({ id: 'a', nombre: 'A', precio: 10 });
     const c1 = await obtenerCambiosDesde(ctxB, 0);
     expect(c1.filas.map((f) => f.id)).toEqual(['a']);
-    await B.productos.put({ id: 'b', nombre: 'B' });
+    await B.productos.put({ id: 'b', nombre: 'B', precio: 10 });
     const c2 = await obtenerCambiosDesde(ctxB, c1.hasta);
     expect(c2.filas.map((f) => f.id)).toEqual(['b']);
     expect(c2.hasta).toBeGreaterThan(c1.hasta);
@@ -162,8 +162,8 @@ describe('motor de sincronización', () => {
   });
 
   it('filas idénticas no generan descartes y las tablas que no viajan se ignoran', async () => {
-    await A.productos.put({ id: 'x', nombre: 'Igual' });
-    await ctxB.seg.sinRegistrar(() => B.productos.put({ id: 'x', nombre: 'Igual' }));
+    await A.productos.put({ id: 'x', nombre: 'Igual', precio: 10 });
+    await ctxB.seg.sinRegistrar(() => B.productos.put({ id: 'x', nombre: 'Igual', precio: 10 }));
     const res = await aplicarRemotas(ctxB, await obtenerEstadoCompleto(ctxA), 'wifi');
     expect(res).toMatchObject({ aplicados: 0, descartes: 0 });
     const ajena = await aplicarRemotas(
@@ -175,7 +175,7 @@ describe('motor de sincronización', () => {
   });
 
   it('varios ciclos en ambos sentidos convergen', async () => {
-    await A.productos.put({ id: 'r', nombre: 'v1' });
+    await A.productos.put({ id: 'r', nombre: 'v1', precio: 10 });
     await aplicarRemotas(ctxB, (await obtenerCambiosDesde(ctxA, 0)).filas, 'wifi');
     await pausa();
     await B.productos.update('r', { nombre: 'v2' });
@@ -203,14 +203,14 @@ describe('motor de sincronización', () => {
     // aplicarla (seguimiento.ver).
     const futuro = Date.now() + 86_400_000;
     ctxB.seg.ver(futuro - 1);
-    await B.productos.put({ id: 'f1', nombre: 'Antes' });
+    await B.productos.put({ id: 'f1', nombre: 'Antes', precio: 10 });
     const res = await aplicarRemotas(
       ctxB,
       [
         {
           tabla: 'productos',
           id: 'f1',
-          datos: { nombre: 'Remoto' },
+          datos: { nombre: 'Remoto', precio: 10 },
           borrado: false,
           ts: futuro,
           dispositivo: 'dev_zzzz',

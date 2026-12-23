@@ -229,21 +229,21 @@ describe('W-P3: reloj local contra servidor', () => {
   });
 
   it('un cambio nuevo con el reloj 6 min adelantado se rechaza', () => {
-    const f = fila('gastos', 'g1', { fecha: '2026-12-07', monto: 10 }, { ts: Date.now() + 6 * 60 * 1000 });
+    const f = fila('gastos', 'g1', { fecha: '2026-12-07', categoria: 'otros', concepto: 'Gasto', monto: 10 }, { ts: Date.now() + 6 * 60 * 1000 });
     expect(validarFilaRemota(f)).toBe('marca temporal en el futuro');
   });
 
   it('un cambio nuevo con el reloj 4 min adelantado se acepta', () => {
-    const f = fila('gastos', 'g1', { fecha: '2026-12-07', monto: 10 }, { ts: Date.now() + 4 * 60 * 1000 });
+    const f = fila('gastos', 'g1', { fecha: '2026-12-07', categoria: 'otros', concepto: 'Gasto', monto: 10 }, { ts: Date.now() + 4 * 60 * 1000 });
     expect(validarFilaRemota(f)).toBe(null);
   });
 
   it('una fila reconciliada (ts de fecha propia) admite hasta 24 h', () => {
     const ts = Date.now() + 12 * 60 * 60 * 1000;
-    const f = fila('gastos', 'g1', { fecha: '2026-12-07', monto: 10 }, { ts });
+    const f = fila('gastos', 'g1', { fecha: '2026-12-07', categoria: 'otros', concepto: 'Gasto', monto: 10 }, { ts });
     expect(validarFilaRemota(f)).toBe('marca temporal en el futuro');
     expect(validarFilaRemota(f, { reconciliada: true })).toBe(null);
-    const muyLejos = fila('gastos', 'g1', { fecha: '2026-12-07', monto: 10 }, { ts: Date.now() + 25 * 60 * 60 * 1000 });
+    const muyLejos = fila('gastos', 'g1', { fecha: '2026-12-07', categoria: 'otros', concepto: 'Gasto', monto: 10 }, { ts: Date.now() + 25 * 60 * 60 * 1000 });
     expect(validarFilaRemota(muyLejos, { reconciliada: true })).toBe('marca temporal en el futuro');
   });
 
@@ -422,10 +422,10 @@ describe('W-P6: instalación de la app', () => {
 });
 
 describe('W-P7: validarEsquema reutiliza validarFilaRemota', () => {
-  const base = { productos: [{ id: 'p1', nombre: 'X' }] };
+  const base = { productos: [{ id: 'p1', nombre: 'X', precio: 10 }] };
 
   it('rechaza movCaja con monto negativo', () => {
-    const r = validarEsquema({ ...base, movCaja: [{ id: 'm1', fecha: '2026-12-07', monto: -5 }] });
+    const r = validarEsquema({ ...base, movCaja: [{ id: 'm1', fecha: '2026-12-07', tipo: 'salida', concepto: 'X', monto: -5 }] });
     expect(r.ok).toBe(false);
     expect(r.errores.join(' ')).toMatch(/movCaja/);
   });
@@ -556,7 +556,7 @@ describe('W-P7: validarEsquema reutiliza validarFilaRemota', () => {
     expect(venta.errores.join(' ')).toMatch(/total incoherente/);
     const lote = validarEsquema({
       ...base,
-      lotes: [{ id: 'l1', fecha: '2026-12-07', cantidadInicial: 10, cantidadVendida: 11, costo: 5 }],
+      lotes: [{ id: 'l1', productoId: 'p1', fecha: '2026-12-07', cantidadInicial: 10, cantidadVendida: 11, costo: 5 }],
     });
     expect(lote.ok).toBe(false);
     expect(lote.errores.join(' ')).toMatch(/cantidad vendida mayor/);
@@ -572,7 +572,7 @@ describe('W-P7: validarEsquema reutiliza validarFilaRemota', () => {
           items: [{ nombre: 'Arroz', precio: 100, cantidad: 2, costo: 80 }],
         },
       ],
-      lotes: [{ id: 'l1', fecha: '2026-12-07', cantidadInicial: 10, cantidadVendida: 4, costo: 5 }],
+      lotes: [{ id: 'l1', productoId: 'p1', fecha: '2026-12-07', cantidadInicial: 10, cantidadVendida: 4, costo: 5 }],
     });
     expect(bueno.ok).toBe(true);
   });
@@ -584,12 +584,12 @@ describe('W-P8: respaldo de versión futura', () => {
   });
 
   it('rechaza versión futura y acepta la actual', () => {
-    const futuro = validarEsquema({ productos: [{ id: 'p1', nombre: 'X' }], version: 18 });
+    const futuro = validarEsquema({ productos: [{ id: 'p1', nombre: 'X', precio: 10 }], version: 18 });
     expect(futuro.ok).toBe(false);
     expect(futuro.errores.join(' ')).toMatch(/versión futura/);
     expect(futuro.errores.join(' ')).toMatch(/v18/);
-    expect(validarEsquema({ productos: [{ id: 'p1', nombre: 'X' }], version: 17 }).ok).toBe(true);
-    expect(validarEsquema({ productos: [{ id: 'p1', nombre: 'X' }], version: 16 }).ok).toBe(true);
+    expect(validarEsquema({ productos: [{ id: 'p1', nombre: 'X', precio: 10 }], version: 17 }).ok).toBe(true);
+    expect(validarEsquema({ productos: [{ id: 'p1', nombre: 'X', precio: 10 }], version: 16 }).ok).toBe(true);
   });
 
   it('RESPALDOS.md dice v17 (y SEGURIDAD.md también)', () => {

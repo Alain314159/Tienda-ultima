@@ -126,7 +126,10 @@ export async function importarData(d: Respaldo, importando: Ref<boolean>) {
       await db.transaction('rw', [...tables, 'config', 'cambios'], async () => {
         for (const t of tables) {
           await db.table(t).clear();
-          if (Array.isArray(d[t])) await db.table(t).bulkPut(clean(d[t]));
+          // Puertas: se guarda el dato PARSEADO por la frontera
+          // (normalizado, desconocidas preservadas), no el crudo.
+          const filas = v.datosParseados?.[t] ?? d[t];
+          if (Array.isArray(filas)) await db.table(t).bulkPut(clean(filas));
         }
         if (d.cfg) await P(db.config, { key: 'cfg', value: cfgFinal });
         // El pendiente de deshacer un saldar es local y de su época:

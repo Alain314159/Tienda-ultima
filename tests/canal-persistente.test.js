@@ -260,7 +260,7 @@ describe('canal persistente entre dos teléfonos', () => {
     try {
       expect(await esperar(() => jefe.estado === 'conectado' && empleado.estado === 'conectado')).toBe(true);
       // Sin empuje manual: la escritura local dispara el envío sola.
-      await B.productos.put({ id: 'p9', nombre: 'Frijoles' });
+      await B.productos.put({ id: 'p9', nombre: 'Frijoles', precio: 10 });
       expect(await esperar(() => A.productos.get('p9').then((p) => !!p), 2000)).toBe(true);
     } finally {
       jefe.detener();
@@ -276,7 +276,7 @@ describe('canal persistente entre dos teléfonos', () => {
     empleado.iniciar();
     try {
       expect(await esperar(() => jefe.estado === 'conectado' && empleado.estado === 'conectado')).toBe(true);
-      await A.productos.put({ id: 'p5', nombre: 'Azúcar' });
+      await A.productos.put({ id: 'p5', nombre: 'Azúcar', precio: 10 });
       // El producto está en A (jefe): el empuje sale del jefe.
       await jefe.empujarCambiosPendientes();
       expect(await esperar(() => B.productos.get('p5').then((p) => !!p))).toBe(true);
@@ -298,7 +298,7 @@ describe('canal persistente entre dos teléfonos', () => {
       expect(await esperar(() => jefe.estado === 'conectado' && empleado.estado === 'conectado')).toBe(true);
       par.a.enviar('esto-no-es-json');
       par.a.enviar(JSON.stringify({ t: 'mensaje-que-no-existe' }));
-      await B.productos.put({ id: 'p7', nombre: 'Café' });
+      await B.productos.put({ id: 'p7', nombre: 'Café', precio: 10 });
       expect(await esperar(() => A.productos.get('p7').then((p) => !!p), 2000)).toBe(true);
       expect(jefe.estado).toBe('conectado');
     } finally {

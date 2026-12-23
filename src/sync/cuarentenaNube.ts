@@ -9,6 +9,7 @@ import { TABLAS_SINCRONIZABLES } from './tipos';
 import type { Cambio, Descarte, FilaRemota, RegistroSync } from './tipos';
 import { Log } from '../services/logger';
 import { ETIQUETAS_TABLAS } from '../tablasDatos';
+import { parsearCursor } from '../schemas/frontera';
 import {
   CLAVE_ENVIADO,
   CLAVE_TIRADO,
@@ -39,11 +40,10 @@ async function leerReanudacionEstadoCompleto(
   maximo: number
 ): Promise<ReanudacionEstadoCompleto> {
   const guardado = (await meta.get(CLAVE_ESTADO_COMPLETO))?.value as { hasta?: unknown; cursor?: unknown } | undefined;
-  const hasta = guardado?.hasta;
+  const hasta = parsearCursor(guardado?.hasta);
   const cursor = guardado?.cursor as CursorEstadoCompleto | undefined;
   if (
-    typeof hasta !== 'number' ||
-    hasta < 0 ||
+    hasta === null ||
     hasta > maximo ||
     !cursor ||
     typeof cursor !== 'object' ||
@@ -55,8 +55,7 @@ async function leerReanudacionEstadoCompleto(
     cursor.tabla > TABLAS_SINCRONIZABLES.length ||
     (cursor.ultimoId !== null && typeof cursor.ultimoId !== 'string') ||
     typeof cursor.lapidas !== 'boolean' ||
-    typeof cursor.ultimoCambioId !== 'number' ||
-    cursor.ultimoCambioId < 0
+    parsearCursor(cursor.ultimoCambioId) === null
   ) {
     return { hasta: maximo, cursor: null };
   }
@@ -309,10 +308,14 @@ export async function unaVueltaSinReintento(
   else await meta.delete(CLAVE_CUARENTENA);
 
   // 2. Bajar por ventanas hasta que no quede nada posterior al punto de lectura.
+  // Puertas (tanda 1): el cursor guardado y cada `version` se validan.
+  // Antes un `version` ausente dejaba `desde = NaN` guardado y la
+  // siguiente bajada pedía `desde: NaN` sin bajar nunca más en silencio.
   const leido = (await meta.get(CLAVE_TIRADO))?.value;
-  let desde = typeof leido === 'number' ? leido : 0;
+  let desde = parsearCursor(leido) ?? 0;
   for (;;) {
     const traidas = await conTimeout(cliente.tirar(desde, LOTE_NUBE), topeMs, 'nube: tirar');
+    if (!Array.isArray(traidas)) throw new Error('nube: respuesta de bajada inválida (no es una lista)');
     if (traidas.length === 0) break;
     const r: ResultadoAplicar = await aplicarRemotas(ctx, traidas, 'nube');
     res.aplicados += r.aplicados;
@@ -320,7 +323,19 @@ export async function unaVueltaSinReintento(
     res.descartes += r.descartes;
     res.avisos.push(...r.avisos);
     for (const tabla of r.tablas) tocadas.add(tabla);
-    desde = Math.max(...traidas.map((f) => f.version));
+    const versiones = traidas
+      .map((f) => parsearCursor(f && typeof f === 'object' ? (f as { version?: unknown }).version : undefined))
+      .filter((v): v is number => v !== null);
+    const nuevoDesde = versiones.length ? Math.max(...versiones) : null;
+    if (nuevoDesde === null || nuevoDesde <= desde) {
+      // Ventana sin cursor válido o sin avance: lo aplicado queda, pero
+      // no se guarda basura ni se repite la misma ventana en bucle. Si
+      // era la última ventana parcial se termina; si venía llena, es un
+      // servidor roto y se dice en voz alta para reintentar después.
+      if (traidas.length < LOTE_NUBE) break;
+      throw new Error('nube: cursor de bajada inválido (version ausente o sin avance)');
+    }
+    desde = nuevoDesde;
     await meta.put({ clave: CLAVE_TIRADO, value: desde });
     if (traidas.length < LOTE_NUBE) break;
   }
@@ -335,8 +350,8 @@ export async function unaVueltaSinReintento(
   // marca y la fila viva se lee de su tabla), así que compactar no las
   // pierde.
   try {
-    const enviadoFinal = (await meta.get(CLAVE_ENVIADO))?.value;
-    if (typeof enviadoFinal === 'number' && enviadoFinal > 0) {
+    const enviadoFinal = parsearCursor((await meta.get(CLAVE_ENVIADO))?.value);
+    if (enviadoFinal !== null && enviadoFinal > 0) {
       await ctx.seg.compactar(enviadoFinal);
     }
   } catch (e) {

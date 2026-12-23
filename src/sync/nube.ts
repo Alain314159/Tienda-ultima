@@ -243,8 +243,20 @@ export function clienteNubeDe(s: SupabaseClient, timeoutMs: number = TIMEOUT_NUB
       // dispositivo podía descargar nada. Se conserva el resto de
       // campos, incluido `version` (cursor de bajada). Si la fila ya
       // trae `id`, se respeta.
-      const filas = Array.isArray(data) ? (data as Array<Record<string, unknown>>) : [];
-      return filas.map((f) => ({ ...f, id: f.registro_id ?? f.id })) as FilaNube[];
+      if (!Array.isArray(data)) throw new Error('nube: respuesta de bajada inválida (no es una lista)');
+      const filas = data as unknown[];
+      // Una fila no-objeto no se descarta aquí en silencio: pasa tal
+      // cual y el motor la manda a cuarentena contándola, sin tumbar
+      // el resto de la ventana. El cursor lo valida quien baja
+      // (cuarentenaNube): un `version` ausente ya no deja NaN guardado.
+      return filas.map((f) =>
+        f && typeof f === 'object' && !Array.isArray(f)
+          ? {
+              ...(f as Record<string, unknown>),
+              id: (f as Record<string, unknown>).registro_id ?? (f as Record<string, unknown>).id,
+            }
+          : f
+      ) as FilaNube[];
     },
   };
 }

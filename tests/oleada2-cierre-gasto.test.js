@@ -418,7 +418,7 @@ describe('«No era gasto» a dinero que sacó el dueño', () => {
 
 describe('«No era gasto» a mercancía en tienda', () => {
   it('entra compra+lote, stock sube, caja no cambia y ganancia sube', async () => {
-    await db.productos.put({ id: 'p1', nombre: 'Arroz', unidad: 'lb' });
+    await db.productos.put({ id: 'p1', nombre: 'Arroz', unidad: 'lb', precio: 10 });
     await sembrarGasto({
       id: 'g1',
       fecha: HACE(1),
@@ -448,7 +448,7 @@ describe('«No era gasto» a mercancía en tienda', () => {
   });
 
   it('costo unitario sin perder céntimos: 1000 ÷ 3', async () => {
-    await db.productos.put({ id: 'p1', nombre: 'X' });
+    await db.productos.put({ id: 'p1', nombre: 'X', precio: 10 });
     await sembrarGasto({
       id: 'g1',
       fecha: HACE(1),
@@ -466,7 +466,7 @@ describe('«No era gasto» a mercancía en tienda', () => {
   });
 
   it('gasto cambiado desde que se abrió la hoja aborta sin tocar nada', async () => {
-    await db.productos.put({ id: 'p1', nombre: 'X' });
+    await db.productos.put({ id: 'p1', nombre: 'X', precio: 10 });
     const fechaGasto = HACE(1);
     await sembrarGasto({
       id: 'g1',
@@ -653,10 +653,10 @@ describe('sync de los campos nuevos', () => {
         })
       )
     ).toBeNull();
-    expect(validarFilaRemota(fila('cierres', 'c1', { deshechoEn: 'no-es-fecha' }))).toMatch(/fecha inválida/);
+    expect(validarFilaRemota(fila('cierres', 'c1', { periodo: 'x', ganancia: 0, deshechoEn: 'no-es-fecha' }))).toMatch(/fecha inválida/);
     expect(
-      validarFilaRemota(fila('gastos', 'g1', { fecha: HACE(1), monto: 10, aporteId: 'k-gasto-g1', correcciones: [] }))
+      validarFilaRemota(fila('gastos', 'g1', { fecha: HACE(1), categoria: 'otros', concepto: 'Gasto', monto: 10, aporteId: 'k-gasto-g1', correcciones: [] }))
     ).toBeNull();
-    expect(validarFilaRemota(fila('gastos', 'g1', { fecha: HACE(1), monto: 10, aporteId: 42 }))).toMatch(/aporteId/);
+    expect(validarFilaRemota(fila('gastos', 'g1', { fecha: HACE(1), categoria: 'otros', concepto: 'Gasto', monto: 10, aporteId: 42 }))).toMatch(/aporteId/);
   });
 });

@@ -135,7 +135,7 @@ describe('sync de fondo', () => {
     const nube = useNubeStore();
     nube.setSesion('dueño@example.com');
     const cliente = clienteFalsoNube();
-    await db.productos.put({ id: 'p1', nombre: 'Uno' });
+    await db.productos.put({ id: 'p1', nombre: 'Uno', precio: 10 });
 
     nube.iniciarSyncFondo({
       cliente,
@@ -159,7 +159,7 @@ describe('sync de fondo', () => {
 
     const llamadasTrasArranque = cliente.empujar.mock.calls.length;
     // Un cambio nuevo después del arranque: la siguiente vuelta lo sube.
-    await db.productos.put({ id: 'p2', nombre: 'Dos' });
+    await db.productos.put({ id: 'p2', nombre: 'Dos', precio: 10 });
     await vi.waitFor(() => expect(cliente.empujar.mock.calls.length).toBeGreaterThan(llamadasTrasArranque), {
       timeout: 10000,
     });
@@ -208,7 +208,7 @@ describe('sync de fondo', () => {
   it('si la vuelta de fondo falla, hay toast visible con reintento', async () => {
     const nube = useNubeStore();
     nube.setSesion('dueño@example.com');
-    await db.productos.put({ id: 'p1', nombre: 'Uno' });
+    await db.productos.put({ id: 'p1', nombre: 'Uno', precio: 10 });
     const cliente = clienteFalsoNube();
     cliente.empujar.mockRejectedValue({ status: 401, message: 'JWT invalid' });
     const ok = await nube.sincronizarAhora({ origen: 'fondo', cliente });
@@ -225,7 +225,7 @@ describe('sync de fondo', () => {
   it('el reintento manual desde el indicador sigue existiendo (sin toast duplicado)', async () => {
     const nube = useNubeStore();
     nube.setSesion('dueño@example.com');
-    await db.productos.put({ id: 'p1', nombre: 'Uno' });
+    await db.productos.put({ id: 'p1', nombre: 'Uno', precio: 10 });
     const cliente = clienteFalsoNube();
     cliente.empujar.mockRejectedValueOnce({ status: 401, message: 'JWT invalid' });
     expect(await nube.sincronizarAhora({ origen: 'manual', cliente })).toBe(false);
@@ -240,7 +240,7 @@ describe('sync de fondo', () => {
   it('la vuelta de fondo fallida avisa una sola vez hasta que vuelva a haber éxito (P1-B)', async () => {
     const nube = useNubeStore();
     nube.setSesion('dueño@example.com');
-    await db.productos.put({ id: 'p1', nombre: 'Uno' });
+    await db.productos.put({ id: 'p1', nombre: 'Uno', precio: 10 });
     const cliente = clienteFalsoNube();
     cliente.empujar.mockRejectedValue({ status: 401, message: 'JWT invalid' });
     expect(await nube.sincronizarAhora({ origen: 'fondo', cliente })).toBe(false);
@@ -251,7 +251,7 @@ describe('sync de fondo', () => {
     expect(await nube.sincronizarAhora({ origen: 'fondo', cliente })).toBe(true);
     cliente.empujar.mockRejectedValue({ status: 401, message: 'JWT invalid' });
     // Un cambio nuevo para que la vuelta tenga algo que subir (y fallar).
-    await db.productos.put({ id: 'p2', nombre: 'Dos' });
+    await db.productos.put({ id: 'p2', nombre: 'Dos', precio: 10 });
     expect(await nube.sincronizarAhora({ origen: 'fondo', cliente })).toBe(false);
     expect(toastMsg).toHaveBeenCalledTimes(2);
   });
@@ -259,7 +259,7 @@ describe('sync de fondo', () => {
   it('tras un fallo la siguiente vuelta se espacia (P1-B): 45 s → 5 min', async () => {
     const nube = useNubeStore();
     nube.setSesion('dueño@example.com');
-    await db.productos.put({ id: 'p1', nombre: 'Uno' });
+    await db.productos.put({ id: 'p1', nombre: 'Uno', precio: 10 });
     const cliente = clienteFalsoNube();
     cliente.empujar.mockRejectedValue({ status: 401, message: 'JWT invalid' });
     nube.iniciarSyncFondo({
@@ -285,7 +285,7 @@ describe('sync de fondo', () => {
     // vivía de los productos que dejaba el test anterior en la BD; con la
     // limpieza global de tests/setup.js (P1-D) cada test arranca con la base
     // vacía, así que siembra su propia fila.
-    await db.productos.put({ id: 'p1', nombre: 'Uno' });
+    await db.productos.put({ id: 'p1', nombre: 'Uno', precio: 10 });
     const cliente = clienteFalsoNube();
     nube.iniciarSyncFondo({
       cliente,
@@ -311,7 +311,7 @@ describe('vuelta de nube: backoff y compactar', () => {
   });
 
   it('error transitorio: reintenta y completa la vuelta', async () => {
-    await D.productos.put({ id: 'p1', nombre: 'Uno' });
+    await D.productos.put({ id: 'p1', nombre: 'Uno', precio: 10 });
     const cliente = clienteFalsoNube(2); // falla 2 veces, a la 3ª va
     const r = await sincronizarNube(ctx, cliente);
     expect(r.enviado).toBe(1);
@@ -322,7 +322,7 @@ describe('vuelta de nube: backoff y compactar', () => {
   }, 15000);
 
   it('error no transitorio: no reintenta', async () => {
-    await D.productos.put({ id: 'p1', nombre: 'Uno' });
+    await D.productos.put({ id: 'p1', nombre: 'Uno', precio: 10 });
     const cliente = clienteFalsoNube();
     cliente.empujar.mockRejectedValue({ status: 401, message: 'JWT invalid' });
     await expect(sincronizarNube(ctx, cliente)).rejects.toMatchObject({ status: 401 });
@@ -333,7 +333,7 @@ describe('vuelta de nube: backoff y compactar', () => {
   });
 
   it('tras una sync correcta la tabla cambios queda compactada', async () => {
-    await D.productos.put({ id: 'p1', nombre: 'Uno' });
+    await D.productos.put({ id: 'p1', nombre: 'Uno', precio: 10 });
     await D.productos.update('p1', { nombre: 'Dos' });
     await D.productos.update('p1', { nombre: 'Tres' });
     await D.productos.update('p1', { nombre: 'Cuatro' });
@@ -360,7 +360,7 @@ describe('motor: precarga por lotes', () => {
   });
 
   it('dos filas remotas para la misma fila en un lote: gana la más nueva', async () => {
-    await D.productos.put({ id: 'p1', nombre: 'Viejo' });
+    await D.productos.put({ id: 'p1', nombre: 'Viejo', precio: 10 });
     const base = Date.now();
     const r = await aplicarRemotas(
       ctx,
@@ -368,7 +368,7 @@ describe('motor: precarga por lotes', () => {
         {
           tabla: 'productos',
           id: 'p1',
-          datos: { nombre: 'Medio' },
+          datos: { nombre: 'Medio', precio: 10 },
           borrado: false,
           ts: base + 10,
           dispositivo: 'dev_x',
@@ -376,7 +376,7 @@ describe('motor: precarga por lotes', () => {
         {
           tabla: 'productos',
           id: 'p1',
-          datos: { nombre: 'Nuevo' },
+          datos: { nombre: 'Nuevo', precio: 10 },
           borrado: false,
           ts: base + 20,
           dispositivo: 'dev_x',
@@ -396,7 +396,7 @@ describe('motor: precarga por lotes', () => {
     const filas = Array.from({ length: 50 }, (_, i) => ({
       tabla: 'productos',
       id: 'p' + i,
-      datos: { nombre: 'Prod ' + i },
+      datos: { nombre: 'Prod ' + i, precio: 10 },
       borrado: false,
       ts: base + i,
       dispositivo: 'dev_x',

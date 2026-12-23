@@ -36,6 +36,22 @@ export const Storage = {
     }
   },
 
+  /**
+   * Como `getJSON` pero parseando con la frontera del llamante
+   * (Preferences/localStorage es entrada no confiable tras una OTA o
+   * una corrupción): si el parseo rechaza, devuelve null y el llamante
+   * usa su defecto, nunca el objeto crudo casteado.
+   */
+  async getJSONValidado<T>(key: string, parsear: (v: unknown) => T | null): Promise<T | null> {
+    const crudo = await this.getJSON(key);
+    if (crudo === null) return null;
+    try {
+      return parsear(crudo);
+    } catch {
+      return null;
+    }
+  },
+
   async setJSON(key: string, value: unknown) {
     await this.set(key, JSON.stringify(value));
   },

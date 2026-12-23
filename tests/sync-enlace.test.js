@@ -60,9 +60,9 @@ afterAll(async () => {
 
 describe('sincronización por canal', () => {
   it('primer enlace: el vacío recibe todo y guarda hasta dónde le enviaron', async () => {
-    await A.productos.put({ id: 'p1', nombre: 'Uno' });
-    await A.productos.put({ id: 'p2', nombre: 'Dos' });
-    await A.ventas.put({ id: 'v1', fecha: '2026-11-24', items: [], total: 0, ganancia: 0 });
+    await A.productos.put({ id: 'p1', nombre: 'Uno', precio: 10 });
+    await A.productos.put({ id: 'p2', nombre: 'Dos', precio: 10 });
+    await A.ventas.put({ id: 'v1', fecha: '2026-11-24', items: [{ nombre: 'Uno', precio: 0, cantidad: 1, costo: 0 }], total: 0, ganancia: 0 });
     const { ra, rb } = await enlazar();
     expect(rb.aplicados).toBe(3);
     expect(rb.enviado).toBe(0);
@@ -77,9 +77,9 @@ describe('sincronización por canal', () => {
   });
 
   it('segundo enlace: solo viaja lo nuevo, en lotes confirmados', async () => {
-    await A.productos.put({ id: 'p1', nombre: 'Uno' });
+    await A.productos.put({ id: 'p1', nombre: 'Uno', precio: 10 });
     await enlazar({ filasPorLote: 2 });
-    await B.productos.put({ id: 'p3', nombre: 'Tres' });
+    await B.productos.put({ id: 'p3', nombre: 'Tres', precio: 10 });
     await B.productos.update('p1', { nombre: 'Uno editado' });
     const { ra, rb } = await enlazar({ filasPorLote: 2 });
     expect(rb.enviado).toBe(2);
@@ -93,13 +93,13 @@ describe('sincronización por canal', () => {
   });
 
   it('el punto guardado sirve en los dos sentidos', async () => {
-    await A.productos.put({ id: 'p1', nombre: 'Uno' });
+    await A.productos.put({ id: 'p1', nombre: 'Uno', precio: 10 });
     await enlazar();
-    await B.productos.put({ id: 'p3', nombre: 'Tres' });
+    await B.productos.put({ id: 'p3', nombre: 'Tres', precio: 10 });
     const primera = await enlazar();
     expect(primera.rb.enviado).toBe(1);
     expect(primera.ra.enviado).toBe(0);
-    await A.productos.put({ id: 'p9', nombre: 'Nueve' });
+    await A.productos.put({ id: 'p9', nombre: 'Nueve', precio: 10 });
     const segunda = await enlazar();
     expect(segunda.ra.enviado).toBe(1);
     expect(segunda.rb.enviado).toBe(0);
@@ -107,8 +107,8 @@ describe('sincronización por canal', () => {
   });
 
   it('lo que llegó del otro no se le devuelve', async () => {
-    await A.productos.put({ id: 'p1', nombre: 'Uno' });
-    await A.productos.put({ id: 'p2', nombre: 'Dos' });
+    await A.productos.put({ id: 'p1', nombre: 'Uno', precio: 10 });
+    await A.productos.put({ id: 'p2', nombre: 'Dos', precio: 10 });
     await enlazar();
     // B edita una de las dos filas que recibió: solo eso viaja de vuelta.
     await B.productos.update('p1', { nombre: 'Uno editado en B' });
@@ -118,14 +118,14 @@ describe('sincronización por canal', () => {
   });
 
   it('viajan por lotes sin perder ni repetir filas', async () => {
-    await A.productos.bulkPut(Array.from({ length: 25 }, (_, i) => ({ id: `p${i}`, nombre: `P${i}` })));
+    await A.productos.bulkPut(Array.from({ length: 25 }, (_, i) => ({ id: `p${i}`, nombre: `P${i}`, precio: 10 })));
     const { rb } = await enlazar({ filasPorLote: 4 });
     expect(rb.aplicados).toBe(25);
     expect(await B.productos.count()).toBe(25);
   });
 
   it('lo que llegó de un tercer dispositivo sigue hasta el otro teléfono', async () => {
-    await A.productos.put({ id: 'p1', nombre: 'Uno' });
+    await A.productos.put({ id: 'p1', nombre: 'Uno', precio: 10 });
     await enlazar();
     await aplicarRemotas(
       ctxA,
@@ -133,7 +133,7 @@ describe('sincronización por canal', () => {
         {
           tabla: 'productos',
           id: 'de_c',
-          datos: { nombre: 'De C' },
+          datos: { nombre: 'De C', precio: 10 },
           borrado: false,
           ts: Date.now() + 5000,
           dispositivo: 'dev_ccc',
@@ -147,9 +147,9 @@ describe('sincronización por canal', () => {
   });
 
   it('un conflicto deja la versión perdedora guardada en descartes y gana la más nueva', async () => {
-    await A.productos.put({ id: 'p1', nombre: 'De A' });
+    await A.productos.put({ id: 'p1', nombre: 'De A', precio: 10 });
     await new Promise((r) => setTimeout(r, 5));
-    await B.productos.put({ id: 'p1', nombre: 'De B' });
+    await B.productos.put({ id: 'p1', nombre: 'De B', precio: 10 });
     const { ra, rb } = await enlazar();
     expect(ra.descartes + rb.descartes).toBe(1);
     // B escribió después: su versión es la más nueva.
@@ -159,8 +159,8 @@ describe('sincronización por canal', () => {
   });
 
   it('avisa del progreso de envío y recepción', async () => {
-    await A.productos.put({ id: 'p1', nombre: 'Uno' });
-    await A.productos.put({ id: 'p2', nombre: 'Dos' });
+    await A.productos.put({ id: 'p1', nombre: 'Uno', precio: 10 });
+    await A.productos.put({ id: 'p2', nombre: 'Dos', precio: 10 });
     const vistos = [];
     const { a, b } = parDeCanales();
     await Promise.all([
