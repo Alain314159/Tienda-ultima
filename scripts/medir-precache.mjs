@@ -119,6 +119,14 @@
  * fuera del precache web. Presupuesto 1.612 → 1.627 KiB
  * (medido + ~2,7 KiB, el margen de siempre).
  *
+ * Revisión oleada 2 ronda 2 2026-12-23 (núcleo): build 1.629,46 KiB
+ * en 124 entradas (+3,68 sobre el HEAD aff88fa, 1.625,78). Lo que
+ * entra es corrección de superficie diaria offline: corregir retiro
+ * dentro de su saco con sacos netos de pérdida, aviso de actualizado
+ * en el primer upgrade, salida de sesión pendiente sin red e
+ * inventario agotado/recién creado veraz. Presupuesto 1.627 → 1.632
+ * KiB (medido + ~2,5 KiB, el margen de siempre).
+ *
  * Uso: node scripts/medir-precache.mjs [dist]
  * En CI corre tras el build en quality.yml (gate: si crece, rojo).
  * Avisa (warning, sin fallar) al pasar del 99 % del presupuesto.
@@ -130,7 +138,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 /** Presupuesto del precache en KiB (ver cabecera). */
-export const PRESUPUESTO_PRECACHE_KIB = 1627;
+export const PRESUPUESTO_PRECACHE_KIB = 1632;
 
 /** URLs del manifiesto de precache embebido en el service worker. */
 export function extraerUrlsPrecache(swTexto) {
