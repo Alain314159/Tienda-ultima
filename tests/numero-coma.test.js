@@ -96,7 +96,13 @@ describe('abonar y corregir con coma guarda el monto correcto', () => {
   beforeEach(async () => {
     setActivePinia(createPinia());
     document.body.innerHTML = '';
-    await Promise.all([db.fiados.clear(), db.movCaja.clear(), db.ventas.clear(), db.productos.clear(), db.cambios.clear()]);
+    await Promise.all([
+      db.fiados.clear(),
+      db.movCaja.clear(),
+      db.ventas.clear(),
+      db.productos.clear(),
+      db.cambios.clear(),
+    ]);
   });
 
   it('abono tecleado «1,50» entra como 1.50, no como 1', async () => {

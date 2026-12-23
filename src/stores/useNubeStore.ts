@@ -54,13 +54,7 @@ export {
 } from './nube/syncFondo';
 
 export type EstadoSync =
-  | 'al-dia'
-  | 'sincronizando'
-  | 'error'
-  | 'sin-sesion'
-  | 'sin-sincronizar'
-  | 'sesion-pendiente'
-  | 'en-pausa';
+  'al-dia' | 'sincronizando' | 'error' | 'sin-sesion' | 'sin-sincronizar' | 'sesion-pendiente' | 'en-pausa';
 
 /**
  * Sin una sync correcta en este tiempo, el indicador marca "sin sincronizar".

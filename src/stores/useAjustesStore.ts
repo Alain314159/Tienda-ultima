@@ -565,7 +565,7 @@ export const useAjustesStore = defineStore('ajustes', () => {
     // Best-effort: el ajuste ya está guardado; si la regeneración de
     // asientos falla, el reintento no debe consumir el FIFO otra vez.
     await recargarStoresRefs([{ tabla: 'ajustes', id: ajuste.id }], 'ajustes', 'lotes', 'asientos').catch((e) =>
-      Log.warn('ajuste: no se pudieron regenerar los asientos (el ajuste ya está guardado)', e)
+      console.warn('ajuste: no se pudieron regenerar los asientos (el ajuste ya está guardado)', e)
     );
     return { ajuste, costoPerdida };
   }
@@ -709,7 +709,7 @@ export const useAjustesStore = defineStore('ajustes', () => {
     const r = resultado as unknown as ResultadoCorregirAjuste;
     if (!r.sinCambio) {
       await recargarStoresRefs(refs, 'ajustes', 'lotes', 'asientos').catch((e) =>
-        Log.warn('corregir ajuste: no se pudieron regenerar los asientos (la corrección ya está guardada)', e)
+        console.warn('corregir ajuste: no se pudieron regenerar los asientos (la corrección ya está guardada)', e)
       );
     }
     return r;

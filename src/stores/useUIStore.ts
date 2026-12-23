@@ -167,7 +167,17 @@ export const useUIStore = defineStore('ui', () => {
     /** Teclado explícito del prompt (frente 1): pin|clave|texto|nombre|confirmar. */
     modo: string;
     onOk: ((v: string) => void) | null;
-  }>({ activo: false, titulo: '', msg: '', placeholder: '', type: 'text', value: '', opciones: [], modo: 'texto', onOk: null });
+  }>({
+    activo: false,
+    titulo: '',
+    msg: '',
+    placeholder: '',
+    type: 'text',
+    value: '',
+    opciones: [],
+    modo: 'texto',
+    onOk: null,
+  });
 
   // ===== SCROLL LOCK =====
   // Todos los paneles/modales que tapan la pantalla (5.4): también
