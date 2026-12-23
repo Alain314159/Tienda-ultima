@@ -127,6 +127,13 @@
  * inventario agotado/recién creado veraz. Presupuesto 1.627 → 1.632
  * KiB (medido + ~2,5 KiB, el margen de siempre).
  *
+ * Integración final oleada 2 2026-12-23 (merge tono profesional +
+ * carrito reciente primero): build 1.630,47 KiB en 124 entradas
+ * (+1,01 sobre ronda 2; solo textos y el orden del carrito, sin
+ * superficie nueva). Presupuesto mínimo entero que pasa:
+ * 1.632 → 1.631 KiB (medido + ~0,5 KiB; cualquier crecimiento
+ * nuevo exige justificar qué entra, como siempre).
+ *
  * Uso: node scripts/medir-precache.mjs [dist]
  * En CI corre tras el build en quality.yml (gate: si crece, rojo).
  * Avisa (warning, sin fallar) al pasar del 99 % del presupuesto.
@@ -138,7 +145,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 /** Presupuesto del precache en KiB (ver cabecera). */
-export const PRESUPUESTO_PRECACHE_KIB = 1632;
+export const PRESUPUESTO_PRECACHE_KIB = 1631;
 
 /** URLs del manifiesto de precache embebido en el service worker. */
 export function extraerUrlsPrecache(swTexto) {
