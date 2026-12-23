@@ -209,6 +209,8 @@ Es una acción distinta de cerrar el día, en su propia tarjeta **Cerrar el per�
 
 Si cerraste por error, en **Historial de cierres** el último cierre lleva **Deshacer este cierre**: el período se reabre y los movimientos que ya hiciste en el período nuevo se quedan. Si dos teléfonos cerraron el mismo período, ninguno de los dos cierres suma hasta que elijas **Quedarme con este** en uno (el otro queda descartado a la vista): la ganancia nunca se suma dos veces.
 
+**Antes de deshacer un cierre o de elegir entre dos cierres, actualiza la app en los dos teléfonos.** Un teléfono con una versión anterior no entiende que un cierre quedó deshecho o descartado: puede seguir contándolo en su ganancia y traerlo de vuelta al sincronizar. La app no puede saber qué versión tiene el otro teléfono, por eso el aviso aparece en el diálogo de confirmación y la actualización es cosa tuya.
+
 > Cerrar el período no borra nada: ventas, compras y demás siguen en el historial. Solo marca el punto desde el que se cuentan las cifras del período actual. Si hay un turno abierto, la app avisa para que lo cierres antes y su cuadre quede en el historial del período.
 
 ## Resúmenes

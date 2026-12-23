@@ -40,6 +40,7 @@ import { useCapitalStore } from '../src/stores/useCapitalStore';
 import { useComprasStore } from '../src/stores/useComprasStore';
 import { useClientesStore } from '../src/stores/useClientesStore';
 import { useCierresStore } from '../src/stores/useCierresStore';
+import { useUIStore } from '../src/stores/useUIStore';
 import { saldoCajaFresco } from '../src/services/saldoCaja';
 import { detectarHuerfanosTraspaso } from '../src/services/traspasoGanancia';
 import { patrimonioDesdeDatos } from '../src/services/patrimonioHoy';
@@ -544,5 +545,34 @@ describe('P1-2 «No era gasto» en dos teléfonos', () => {
     await expect(reclasificarGastoARetiro('g1')).rejects.toThrow(/No se puede cambiar/);
     expect(await db.gastos.get('g1')).toBeTruthy();
     expect(await db.retiros.toArray()).toHaveLength(0);
+  });
+});
+
+describe('P1-5 teléfono viejo OTA antes de deshacer/elegir cierre', () => {
+  it('el diálogo de deshacer cierre avisa de actualizar la app en los dos teléfonos', async () => {
+    await db.cierres.put({
+      id: 'c1',
+      periodo: 'Octubre',
+      periodoInicio: PERIODO_INI,
+      periodoFin: FECHA,
+      fecha: FECHA,
+      fechaCierre: FECHA,
+      ventas: 100,
+      numVentas: 1,
+      cogs: 0,
+      gananciaBruta: 100,
+      gastos: 0,
+      mermas: 0,
+      ganancia: 100,
+    });
+    const w = mount(CajaView, { global: { components: { Icon: AppIcon }, stubs: { teleport: true } } });
+    await flushPromises();
+    const boton = () => w.findAll('button').filter((b) => b.text().trim() === 'Deshacer este cierre')[0];
+    await vi.waitFor(() => expect(boton()).toBeTruthy());
+    await boton().trigger('click');
+    await vi.waitFor(() => expect(useUIStore().confirm.activo).toBe(true));
+    expect(useUIStore().confirm.msg).toContain('actualiza la app en los dos teléfonos');
+    expect(useUIStore().confirm.msg).toContain('versión anterior no entiende');
+    w.unmount();
   });
 });

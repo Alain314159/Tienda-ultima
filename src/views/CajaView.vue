@@ -1211,6 +1211,16 @@ function meterDineroParaGasto(faltante: number) {
 
 // ===== DESHACER ÚLTIMO CIERRE / SOLAPE (oleada 2, frente 17) =====
 const deshaciendoCierre = ref(false);
+// P1-5 (revisión oleada 2): no hay señal fiable de la versión del
+// otro teléfono (DispositivoEquipo.versionApp nunca se escribe y el
+// sync no lleva versión), así que no se finge un gate automático.
+// Lo que sí se hace: avisar antes de confirmar, en los dos diálogos,
+// de que un teléfono con la versión anterior no entiende el cierre
+// deshecho/descartado y puede seguir contándolo o resucitarlo al
+// sincronizar. El reconciliador de medio par ya cubre el aporte
+// huérfano que eso puede dejar.
+const AVISO_OTA_CIERRE =
+  ' Antes de hacerlo, actualiza la app en los dos teléfonos: uno con la versión anterior no entiende este cambio y puede seguir contando el cierre o traerlo de vuelta al sincronizar.';
 function esCierreEnConflicto(id: string): boolean {
   return cierresStore.cierresEnConflictoSolape.some((c) => c.id === id);
 }
@@ -1237,7 +1247,8 @@ function deshacerCierre(c: Cierre) {
         '? El período se abre otra vez y podrás corregir y volver a cerrar. La ganancia de ese cierre (' +
         fmt(c.ganancia) +
         ') deja de contar como cerrada y vuelve al período abierto; lo que ya sacaste no cambia.' +
-        avisoMovimientos,
+        avisoMovimientos +
+        AVISO_OTA_CIERRE,
       textoOk: 'Sí, deshacer',
       onOk: async () => {
         if (deshaciendoCierre.value) return;
@@ -1265,7 +1276,8 @@ function elegirCierre(c: Cierre) {
         fmt(c.ventas) +
         ', ganancia ' +
         fmt(c.ganancia) +
-        '). El otro queda guardado como descartado y no cuenta. Así la ganancia no se suma dos veces.',
+        '). El otro queda guardado como descartado y no cuenta. Así la ganancia no se suma dos veces.' +
+        AVISO_OTA_CIERRE,
       textoOk: 'Sí, este',
       onOk: async () => {
         if (deshaciendoCierre.value) return;
