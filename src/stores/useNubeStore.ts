@@ -182,6 +182,7 @@ export const useNubeStore = defineStore('nube', () => {
     sesionCorreo,
     medirRelojSiToca,
     restaurarSesion,
+    marcarSesionPendiente,
     sincronizarAhora,
     estadoTiempoReal,
     ultimoEventoTiempoReal,
@@ -537,6 +538,18 @@ export const useNubeStore = defineStore('nube', () => {
    * o 'invalida' (Supabase dice que el refresh token no vale: hay que
    * volver a entrar con Google). Solo 'invalida' avisa al usuario.
    */
+  /**
+   * Sin red o sin latido con sesión guardada (ronda 2): el estado deja
+   * de ser «Comprobando sesión…» y pasa a sesión pendiente
+   * («Reconectando…»). La sesión guardada no se toca ni se cierra; la
+   * próxima vuelta con conexión la restaura y limpia el pendiente
+   * (`setSesion`). En el panel, pendiente ya muestra «Entrar» como
+   * salida, así que nada queda oculto para siempre.
+   */
+  function marcarSesionPendiente() {
+    if (!sesionCorreo.value && haySesionNubeGuardada()) sesionPendiente.value = true;
+  }
+
   async function restaurarSesion(
     clienteSupabase?: SupabaseClient
   ): Promise<'ok' | 'sin-sesion' | 'transitorio' | 'invalida'> {
@@ -743,6 +756,7 @@ export const useNubeStore = defineStore('nube', () => {
     marcarExito,
     marcarError,
     restaurarSesion,
+    marcarSesionPendiente,
     sincronizarAhora,
     sincronizarPorCamino,
     pausarSyncFondo,

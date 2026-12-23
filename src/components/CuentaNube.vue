@@ -51,7 +51,11 @@ import { fmtUltimaSync } from '../utils/formato';
 
 defineOptions({ name: 'CuentaNube' });
 
-const props = defineProps({ abierto: Boolean });
+const props = defineProps({
+  abierto: Boolean,
+  /** Solo tests: espera antes de ofrecer «Entrar» si la sesión tarda. */
+  esperaComprobacionMs: { type: Number, default: 8000 },
+});
 const emit = defineEmits(['cerrar', 'abrir-sync']);
 
 /** A-E3: reka-ui cierra con Escape/click fuera -> lo tratamos como cerrar. */
@@ -86,6 +90,30 @@ const hayDestinoSync = computed(
 const { empUsuario, empClave, empClaveNube, empOcupado, empAviso, entrarEmpleado, entrarNubeEmpleado, salirEmpleado } =
   useEmpleadoCuentaNube();
 const sesion = computed(() => (nube.sesionCorreo ? { correo: nube.sesionCorreo } : null));
+/**
+ * Salida si «Comprobando sesión…» tarda (ronda 2): pasados unos
+ * segundos el panel ofrece «Entrar» igual, para que una comprobación
+ * colgada (sin red, latido que no vuelve) no oculte la entrada para
+ * siempre. La sesión guardada no se borra por entrar de nuevo.
+ */
+const comprobacionTardo = ref(false);
+let temporizadorComprobacion: ReturnType<typeof setTimeout> | undefined;
+watch(
+  () => nube.estado,
+  (estado) => {
+    if (temporizadorComprobacion) clearTimeout(temporizadorComprobacion);
+    temporizadorComprobacion = undefined;
+    if (estado === 'comprobando-sesion') {
+      comprobacionTardo.value = false;
+      temporizadorComprobacion = setTimeout(() => {
+        comprobacionTardo.value = true;
+      }, props.esperaComprobacionMs);
+    } else {
+      comprobacionTardo.value = false;
+    }
+  },
+  { immediate: true }
+);
 const ocupado = ref(false);
 const aviso = ref('');
 /** Entrada por correo (Lote A2): la clave se borra de la memoria al entrar. */
@@ -307,6 +335,7 @@ onMounted(async () => {
 });
 
 onBeforeUnmount(() => {
+  if (temporizadorComprobacion) clearTimeout(temporizadorComprobacion);
   document.removeEventListener('visibilitychange', alCambiarVisibilidad);
   quitarEnlace?.();
 });
@@ -422,10 +451,16 @@ onBeforeUnmount(() => {
         <!-- ADR-0015: sin cuentas, la entrada es solo con Google (la
              cuenta de Google de siempre) y el estado de sincronización. -->
         <section v-if="!sesion && nube.estado === 'comprobando-sesion'" aria-label="Comprobando sesión">
-          <p class="det">Comprobando sesión…</p>
+          <p class="det">
+            {{
+              comprobacionTardo
+                ? 'Esto está tardando, puede que no haya conexión. Puedes esperar o entrar de nuevo aquí abajo; tu sesión guardada no se borra.'
+                : 'Comprobando sesión…'
+            }}
+          </p>
         </section>
         <section
-          v-if="!CUENTAS_EMPLEADOS_ACTIVO && !sesion && nube.estado !== 'comprobando-sesion'"
+          v-if="!CUENTAS_EMPLEADOS_ACTIVO && !sesion && (nube.estado !== 'comprobando-sesion' || comprobacionTardo)"
           aria-label="Entrar con Google"
         >
           <p class="nube-texto">
@@ -436,7 +471,7 @@ onBeforeUnmount(() => {
         </section>
 
         <section
-          v-if="CUENTAS_EMPLEADOS_ACTIVO && !sesion && nube.estado !== 'comprobando-sesion'"
+          v-if="CUENTAS_EMPLEADOS_ACTIVO && !sesion && (nube.estado !== 'comprobando-sesion' || comprobacionTardo)"
           aria-label="Entrar con correo y clave"
         >
           <p class="nube-texto">

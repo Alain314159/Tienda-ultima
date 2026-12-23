@@ -86,6 +86,8 @@ export interface DepsSyncFondo {
   sesionCorreo: Ref<string | null>;
   medirRelojSiToca: (clienteSupabase?: SupabaseClient) => Promise<void>;
   restaurarSesion: (clienteSupabase?: SupabaseClient) => Promise<string>;
+  /** Sin red/latido con sesión guardada: resolver «comprobando» a pendiente. */
+  marcarSesionPendiente?: () => void;
   sincronizarAhora: (opciones: { origen: 'fondo' | 'manual'; cliente?: ClienteNube }) => Promise<boolean>;
   estadoTiempoReal: Ref<EstadoTiempoReal>;
   ultimoEventoTiempoReal: Ref<string | null>;
@@ -98,6 +100,7 @@ export function crearSyncFondo(deps: DepsSyncFondo) {
     sesionCorreo,
     medirRelojSiToca,
     restaurarSesion,
+    marcarSesionPendiente,
     sincronizarAhora,
     estadoTiempoReal,
     ultimoEventoTiempoReal,
@@ -160,7 +163,14 @@ export function crearSyncFondo(deps: DepsSyncFondo) {
       // un entorno sin acceso a Supabase eso es una petición fallida
       // visible (el smoke la cuenta como error).
       if (!sesionCorreo.value && !haySesionNubeGuardada()) return 'sin-nada';
-      if (typeof navigator !== 'undefined' && navigator.onLine === false) return 'sin-nada';
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        // Ronda 2: sin red no se deja «Comprobando sesión…» infinito:
+        // con sesión guardada el estado pasa a pendiente
+        // («Reconectando…», con salida en el panel) hasta que una
+        // vuelta con red la restaure de verdad.
+        if (!sesionCorreo.value) marcarSesionPendiente?.();
+        return 'sin-nada';
+      }
       // W-M3: confirmar conectividad REAL (red del sistema + latido
       // `sync_latido` a Supabase) antes de la vuelta. Un portal cautivo
       // o una ruta sin salida reportan `online=true` y antes la vuelta
@@ -173,6 +183,9 @@ export function crearSyncFondo(deps: DepsSyncFondo) {
         (() => hayConectividadReal({ clienteSupabase: clienteSupabaseFondo }));
       if (!(await verificar())) {
         Log.warn('nube: sin conexión real (latido): la vuelta de fondo espera al próximo tick');
+        // Igual que sin red: el latido fallido resuelve el
+        // «Comprobando sesión…» a pendiente, no lo deja colgado.
+        if (!sesionCorreo.value) marcarSesionPendiente?.();
         return 'sin-nada';
       }
       // W-P3: hay conexión real: medir el desfase del reloj (tope 30 min).
