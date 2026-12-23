@@ -3,6 +3,16 @@
  * Fuente única de verdad para todos los cálculos FIFO
  */
 import { n, m, q } from '../utils/numero';
+import {
+  cantidadDesde,
+  costoUnitarioDesdeGuardado,
+  importeGuardado,
+  ok,
+  err,
+  type Cantidad,
+  type PesosGuardados,
+  type Result,
+} from '../utils/dinero';
 import { ordenarPorFecha, fechaMs } from '../utils/fecha';
 import { clean } from '../utils/persistencia';
 import { db } from '../db';
@@ -53,8 +63,8 @@ export function calcFIFO(productoId: string, cantidad: number, lotes: Lote[]): R
   // como si el cálculo hubiera ido bien. Los llamadores ya validan antes
   // (useCobro, MermaAjuste), así que esto es defensa en profundidad: que
   // ningún camino futuro trate «cero unidades» como una venta válida.
-  const cant = n(cantidad);
-  if (!Number.isFinite(cant) || cant <= 0) {
+  const cant: Cantidad = cantidadDesde(cantidad);
+  if (!Number.isFinite(n(cantidad)) || cant <= 0) {
     return { costoTotal: 0, costoUnitario: 0, lotesUsados: [], error: 'Cantidad inválida: debe ser mayor que 0' };
   }
 
@@ -70,19 +80,21 @@ export function calcFIFO(productoId: string, cantidad: number, lotes: Lote[]): R
     return { costoTotal: 0, costoUnitario: 0, lotesUsados: [], error: 'No hay stock suficiente de este producto' };
   }
 
-  let cantidadRestante = n(cantidad);
-  let costoTotal = 0;
+  let cantidadRestante: Cantidad = cant;
+  let costoTotal: PesosGuardados = 0 as PesosGuardados;
   const lotesUsados: LoteUsado[] = [];
 
   for (const lote of lotesDisponibles) {
     if (cantidadRestante <= 0) break;
 
-    const stockDisponible = q(n(lote.cantidadInicial) - n(lote.cantidadVendida));
-    const cantidadATomar = Math.min(stockDisponible, cantidadRestante);
+    const stockDisponible: Cantidad = cantidadDesde(n(lote.cantidadInicial) - n(lote.cantidadVendida));
+    const cantidadATomar = cantidadDesde(Math.min(stockDisponible, cantidadRestante));
 
     if (cantidadATomar > 0) {
-      const costoLote = n(lote.costo) * cantidadATomar;
-      costoTotal = m(costoTotal + costoLote);
+      // Importe a 4 decimales como siempre (precisión histórica del
+      // COGS); el redondeo a centavos solo ocurre al liquidar.
+      const costoLote = importeGuardado(costoUnitarioDesdeGuardado(lote.costo), cantidadATomar);
+      costoTotal = m(costoTotal + costoLote) as PesosGuardados;
 
       lotesUsados.push({
         loteId: lote.id,
@@ -90,7 +102,7 @@ export function calcFIFO(productoId: string, cantidad: number, lotes: Lote[]): R
         costo: n(lote.costo),
       });
 
-      cantidadRestante = q(cantidadRestante - cantidadATomar);
+      cantidadRestante = cantidadDesde(cantidadRestante - cantidadATomar);
     }
   }
 
@@ -103,7 +115,7 @@ export function calcFIFO(productoId: string, cantidad: number, lotes: Lote[]): R
     };
   }
 
-  const costoUnitario = costoTotal / n(cantidad);
+  const costoUnitario = costoTotal / cant;
 
   return {
     costoTotal: m(costoTotal),
@@ -111,6 +123,17 @@ export function calcFIFO(productoId: string, cantidad: number, lotes: Lote[]): R
     lotesUsados,
     error: null,
   };
+}
+
+/**
+ * El mismo FIFO con el error como valor (Result del núcleo de
+ * dinero): quien calcula ganancia ya no «ignora» un `error` string,
+ * lo trata en el switch. `calcFIFO` conserva su forma histórica
+ * para el resto de consumidores.
+ */
+export function calcFIFOResultado(productoId: string, cantidad: number, lotes: Lote[]): Result<ResultadoFIFO> {
+  const r = calcFIFO(productoId, cantidad, lotes);
+  return r.error ? err({ codigo: 'monto-invalido', mensaje: r.error }) : ok(r);
 }
 
 /**
@@ -123,9 +146,11 @@ export function gananciaItem(item: ItemCarrito, lotes: Lote[]): number {
   // con descuento), no sobre el catálogo.
   const precioCobrado = precioConDescuento(item.precio, item.descuento);
   if (item.ventaRapida) return m(precioCobrado * n(item.cant) - n(item.costo || 0) * n(item.cant));
-  const f = calcFIFO(item.productoId, n(item.cant), lotes);
-  if (f.error) return 0;
-  return m(precioCobrado * n(item.cant) - f.costoTotal);
+  const f = calcFIFOResultado(item.productoId, n(item.cant), lotes);
+  // Sin stock suficiente la ganancia de la línea es 0 (como siempre):
+  // el error va como valor y aquí se decide, no se traga un string.
+  if (!f.ok) return 0;
+  return m(precioCobrado * n(item.cant) - f.valor.costoTotal);
 }
 
 /**
@@ -157,10 +182,10 @@ export function gananciasCarrito(items: ItemCarrito[], lotes: Lote[]): number[] 
   return items.map((item) => {
     const precioCobrado = precioConDescuento(item.precio, item.descuento);
     if (item.ventaRapida) return m(precioCobrado * n(item.cant) - n(item.costo || 0) * n(item.cant));
-    const f = calcFIFO(item.productoId, n(item.cant), simulados);
-    if (f.error) return 0;
-    consumirSimulado(simulados, f.lotesUsados);
-    return m(precioCobrado * n(item.cant) - f.costoTotal);
+    const f = calcFIFOResultado(item.productoId, n(item.cant), simulados);
+    if (!f.ok) return 0;
+    consumirSimulado(simulados, f.valor.lotesUsados);
+    return m(precioCobrado * n(item.cant) - f.valor.costoTotal);
   });
 }
 

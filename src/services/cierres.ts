@@ -18,12 +18,22 @@
  * sin crear ciclos entre stores.
  */
 import type { Cierre } from '../types';
+import { clasificarCierre, inalcanzable } from '../types';
 import { n, m } from '../utils/numero';
 import { fechaMs } from '../utils/fecha';
 
 /** ¿El cierre sigue vigente (ni deshecho ni descartado por solape)? */
 export function esCierreVigente(c: Cierre): boolean {
-  return !c.deshechoEn && !c.descartadoPorSolape;
+  const clasificado = clasificarCierre(c);
+  switch (clasificado.clase) {
+    case 'vigente':
+      return true;
+    case 'deshecho':
+    case 'descartado':
+      return false;
+    default:
+      return inalcanzable(clasificado);
+  }
 }
 
 /** Rango [inicio, fin] en ms de un cierre, o null si no trae instantes. */

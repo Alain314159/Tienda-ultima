@@ -27,6 +27,7 @@ import type {
 } from '../types';
 import { metodoPagoDeVenta, itemsVenta, esCapitalInicial } from '../types';
 import { n, m } from '../utils/numero';
+import { EPSILON_DINERO } from '../utils/dinero';
 
 /** Nombres de las cuentas del plan contable simplificado de la tienda. */
 export const CUENTAS = {
@@ -582,7 +583,9 @@ export function generarAsientos(d: DatosLibro, opts?: { fechaRef?: string }): As
         p.retiros.find((r) => (r.correcciones || []).length > 0) ??
         p.capital.find((x) => (x.correcciones || []).length > 0);
       const filaRastro =
-        candidataRastro && Math.abs(m(netoRastro(candidataRastro) ?? -1) - comun) <= 0.01 ? candidataRastro : undefined;
+        candidataRastro && Math.abs(m(netoRastro(candidataRastro) ?? -1) - comun) <= EPSILON_DINERO
+          ? candidataRastro
+          : undefined;
       const fecha = p.retiros[0]?.fecha || p.capital[0]?.fecha || fechaRef;
       if (comun > 0 || (filaRastro && (filaRastro.correcciones || []).length > 0)) {
         out.push(

@@ -173,7 +173,9 @@ export const stockBajo = (s: unknown, stockMinimo: unknown): boolean => {
   return x > EPSILON_STOCK && x <= stockMinEfectivo(stockMinimo);
 };
 
-function redondear(v: unknown, decimales: number): number {
+/** Redondeo canónico a N decimales (half-away-from-zero). Lo usa el
+ * núcleo de dinero para liquidar a centavos con UN solo redondeo. */
+export function redondearA(v: unknown, decimales: number): number {
   const x = n(v);
   if (!isFinite(x)) return 0;
   const factor = 10 ** decimales;
@@ -199,10 +201,10 @@ function redondear(v: unknown, decimales: number): number {
 
 /**
  * Redondeo canónico a 4 decimales (dinero y cantidades comparten el
- * mismo: half-away-from-zero, ver `redondear`). Si algún día deben
+ * mismo: half-away-from-zero, ver `redondearA`). Si algún día deben
  * divergir, se separa `q()` aquí sin tocar los consumidores (C-M11).
  */
-export const m = (v: unknown): number => redondear(v, 4);
+export const m = (v: unknown): number => redondearA(v, 4);
 
 /** Alias de `m()` para cantidades (kg, gr, litros): mismo redondeo. */
 export const q = m;

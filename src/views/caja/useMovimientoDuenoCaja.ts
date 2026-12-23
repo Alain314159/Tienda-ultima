@@ -24,6 +24,7 @@ import { toastMsg } from '../../utils/toast';
 import { TOAST } from '../../constants';
 import { fmt } from '../../utils/formato';
 import { n, m, nDinero } from '../../utils/numero';
+import { EPSILON_DINERO } from '../../utils/dinero';
 import { comportamientoScroll } from '../../utils/navegacion';
 import type { DatosCorreccionRegistro } from '../../types/correcciones';
 import type { CorregibleDueno } from './useHistorialCaja';
@@ -59,7 +60,7 @@ export function fraseDejarGanancia(datos: {
 }): string {
   const monto = m(n(datos.monto));
   if (!(monto > 0)) return 'Escribe el monto de ganancia que quieres capitalizar.';
-  if (monto > n(datos.gananciaDisponible) + 0.01) {
+  if (monto > n(datos.gananciaDisponible) + EPSILON_DINERO) {
     return (
       'El monto máximo a capitalizar es ' +
       fmt(Math.max(0, n(datos.gananciaDisponible))) +
@@ -268,7 +269,7 @@ export function useMovimientoDuenoCaja(deps: {
             fmt(cajaStore.saldoCaja) +
             ': no se mueve efectivo.';
     }
-    if (cajaDespues < -0.01) {
+    if (cajaDespues < -EPSILON_DINERO) {
       return (
         'No es posible: el efectivo en caja es ' +
         fmt(Math.max(0, cajaStore.saldoCaja)) +
@@ -292,7 +293,7 @@ export function useMovimientoDuenoCaja(deps: {
     if (!item) return null;
     if (item.tipo === 'dejar-ganancia') {
       const maximo = m(capitalStore.gananciaDisponible + item.monto);
-      return valor > maximo + 0.01
+      return valor > maximo + EPSILON_DINERO
         ? 'El monto máximo a capitalizar es ' + fmt(Math.max(0, maximo)) + ', equivalente a la ganancia disponible.'
         : null;
     }
@@ -300,7 +301,7 @@ export function useMovimientoDuenoCaja(deps: {
       item.tipo === 'meter'
         ? m(cajaStore.saldoCaja + (valor - item.monto))
         : m(cajaStore.saldoCaja + item.monto - valor);
-    if (cajaDespues < -0.01)
+    if (cajaDespues < -EPSILON_DINERO)
       return (
         'No es posible: el efectivo en caja es ' +
         fmt(Math.max(0, cajaStore.saldoCaja)) +
@@ -320,7 +321,7 @@ export function useMovimientoDuenoCaja(deps: {
         );
         const enSaco = esCapital ? sacosExcl.inversion : sacosExcl.ganancia;
         const maximo = m(Math.min(enSaco, Math.max(0, cajaStore.saldoCaja + item.monto)));
-        if (valor > maximo + 0.01) {
+        if (valor > maximo + EPSILON_DINERO) {
           return (
             'El monto supera ' +
             (esCapital ? 'la inversión' : 'la ganancia disponible') +

@@ -6,6 +6,7 @@
  */
 import { ref, reactive, watch } from 'vue';
 import { m } from '../../utils/numero';
+import { EPSILON_DINERO } from '../../utils/dinero';
 import { useCapitalStore } from '../../stores/useCapitalStore';
 import { useCajaStore } from '../../stores/useCajaStore';
 import { useLotesStore } from '../../stores/useLotesStore';
@@ -168,7 +169,7 @@ export function useLibroDiarioResumen(rep: ReturnType<typeof useCuadre>['rep']) 
     const bal = libro.balanza;
     libro.totalDebe = m(bal.reduce((s, f) => s + f.debe, 0));
     libro.totalHaber = m(bal.reduce((s, f) => s + f.haber, 0));
-    libro.balanceado = Math.abs(libro.totalDebe - libro.totalHaber) < 0.01;
+    libro.balanceado = Math.abs(libro.totalDebe - libro.totalHaber) < EPSILON_DINERO;
 
     // Balance general (estado de situación): identidad Σdeudores = Σacreedores
     libro.bg = balanceGeneral(libro.asientos);
@@ -178,11 +179,11 @@ export function useLibroDiarioResumen(rep: ReturnType<typeof useCuadre>['rep']) 
     // Diagnóstico: saldos del libro contra los cálculos del sistema
     libro.cajaLibro = saldoDe(CUENTAS.CAJA);
     libro.cajaSistema = cajaStore.saldoCaja;
-    libro.cajaOk = Math.abs(libro.cajaLibro - libro.cajaSistema) < 0.01;
+    libro.cajaOk = Math.abs(libro.cajaLibro - libro.cajaSistema) < EPSILON_DINERO;
 
     libro.invLibro = saldoDe(CUENTAS.INVENTARIO);
     libro.invSistema = lotesStore.valorInventario;
-    libro.invOk = Math.abs(libro.invLibro - libro.invSistema) < 0.01;
+    libro.invOk = Math.abs(libro.invLibro - libro.invSistema) < EPSILON_DINERO;
 
     // Resultado neto histórico según el libro: la MISMA regla que
     // balanceGeneral().resultado (ingresos + sobrantes − costo − gastos
@@ -191,13 +192,13 @@ export function useLibroDiarioResumen(rep: ReturnType<typeof useCuadre>['rep']) 
     // gananciasAcumuladas: la referencia correcta es el BG.
     libro.resultado = libro.bg.resultado;
     libro.acumuladas = capitalStore.gananciasAcumuladas;
-    libro.resOk = Math.abs(libro.resultado - libro.acumuladas) < 0.01;
+    libro.resOk = Math.abs(libro.resultado - libro.acumuladas) < EPSILON_DINERO;
 
     // M9: por cobrar del libro contra la suma de saldoPendiente de los
     // fiados pendientes (misma definición que totalPorCobrar).
     libro.porCobrarLibro = saldoDe(CUENTAS.POR_COBRAR);
     libro.porCobrarFiados = fiadosStore.totalPorCobrar;
-    libro.porCobrarOk = Math.abs(libro.porCobrarLibro - libro.porCobrarFiados) < 0.01;
+    libro.porCobrarOk = Math.abs(libro.porCobrarLibro - libro.porCobrarFiados) < EPSILON_DINERO;
 
     libro.ultimos = libro.asientosFiltrados.slice(-30).reverse();
   }

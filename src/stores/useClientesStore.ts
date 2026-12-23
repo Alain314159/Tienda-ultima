@@ -26,6 +26,7 @@ import { db } from '../db';
 import { genId } from '../utils/id';
 import { clean, P } from '../utils/persistencia';
 import { m, n } from '../utils/numero';
+import { EPSILON_DINERO } from '../utils/dinero';
 import { ordenarPorFecha } from '../utils/fecha';
 import {
   claveNombreCliente,
@@ -74,7 +75,7 @@ export function superaLimiteCredito(
   const nuevoSaldo = m(n(saldoPendiente) + n(montoVenta));
   const tope = n(limite);
   if (!isFinite(tope) || tope <= 0) return { excede: false, nuevoSaldo };
-  return { excede: nuevoSaldo > tope + 0.01, nuevoSaldo };
+  return { excede: nuevoSaldo > tope + EPSILON_DINERO, nuevoSaldo };
 }
 
 /**

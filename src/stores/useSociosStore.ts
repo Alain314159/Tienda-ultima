@@ -14,6 +14,7 @@ import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import type { Socio, Distribucion } from '../types';
 import { n, m } from '../utils/numero';
+import { EPSILON_DINERO } from '../utils/dinero';
 import { genId } from '../utils/id';
 import { P, clean } from '../utils/persistencia';
 import { db } from '../db';
@@ -182,7 +183,7 @@ export const useSociosStore = defineStore('socios', () => {
         // superar la caja real (datos FRESCOS dentro de la transacción).
         // #3/#28: el máximo anunciado nunca supera ese efectivo.
         const cajaFresca = await saldoCajaFresco();
-        if (monto > puedesSacarAhora(disponibleReal, cajaFresca) + 0.01)
+        if (monto > puedesSacarAhora(disponibleReal, cajaFresca) + EPSILON_DINERO)
           throw new Error(mensajeMaximoSacar(disponibleReal, cajaFresca));
 
         const montos = calcularMontosReparto(monto, sociosFrescos);

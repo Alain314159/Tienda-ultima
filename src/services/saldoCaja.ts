@@ -5,7 +5,8 @@
  * transacción) sin crear un ciclo entre stores).
  */
 import type { MovCapital, Socio, Venta, Compra, Retiro, MovCaja } from '../types';
-import { metodoPagoDeVenta, esCapitalInicial } from '../types';
+import { esCapitalInicial, clasificarVenta, inalcanzable } from '../types';
+import { excedeConTolerancia } from '../utils/dinero';
 import { n, m } from '../utils/numero';
 import { db } from '../db';
 
@@ -30,7 +31,21 @@ export interface DatosCaja {
  * cuentan como efectivo (ver metodoPagoDeVenta).
  */
 export function ventasEfectivo(ventas: Venta[]): number {
-  return m(ventas.filter((v) => !v.anulada && metodoPagoDeVenta(v) === 'efectivo').reduce((s, v) => s + n(v.total), 0));
+  // Unión discriminada: una anulada no tiene método que sumar; si
+  // mañana hay una clase nueva, el `never` rompe aquí hasta tratarla.
+  return m(
+    ventas.reduce((s, v) => {
+      const c = clasificarVenta(v);
+      switch (c.clase) {
+        case 'anulada':
+          return s;
+        case 'vigente':
+          return c.metodo === 'efectivo' ? s + n(v.total) : s;
+        default:
+          return inalcanzable(c);
+      }
+    }, 0)
+  );
 }
 
 /**
@@ -80,7 +95,7 @@ export function saldoCajaDe(d: DatosCaja): number {
  * sustituye, no se suma): quien llama suma el total anterior.
  */
 export function compraCabeEnCaja(total: number, saldoCaja: number): boolean {
-  return n(total) <= n(saldoCaja) + 0.01;
+  return !excedeConTolerancia(n(total), n(saldoCaja));
 }
 
 /**

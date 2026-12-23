@@ -8,6 +8,7 @@
  * comparte o se copia como texto.
  */
 import { n, m } from './numero';
+import { EPSILON_DINERO } from './dinero';
 import { fmt, fmtCant, fmtFecha, fmtFH } from './formato';
 import type { Venta, MetodoPagoVenta } from '../types';
 import { metodoPagoDeVenta, etiquetaMetodoPago } from '../types';
@@ -92,8 +93,8 @@ export function detallePago(d: DatosReciboVenta): { recibido: number; vuelto: nu
   const diff = m(recibido - n(d.venta.total));
   return {
     recibido,
-    vuelto: metodo === 'efectivo' && diff > 0.01 ? diff : 0,
-    falta: diff < -0.01 ? Math.abs(diff) : 0,
+    vuelto: metodo === 'efectivo' && diff > EPSILON_DINERO ? diff : 0,
+    falta: diff < -EPSILON_DINERO ? Math.abs(diff) : 0,
   };
 }
 
@@ -187,6 +188,6 @@ export function generarTextoReciboAbono(a: DatosAbonoRecibo, nombreTienda: strin
   lineas.push('Queda por pagar: ' + fmt(a.saldoRestante));
   if ((a.nota || '').trim()) lineas.push('Nota: ' + a.nota!.trim());
   lineas.push('');
-  lineas.push(a.saldoRestante > 0.01 ? '¡Gracias por su pago!' : '¡Fiado pagado, gracias!');
+  lineas.push(a.saldoRestante > EPSILON_DINERO ? '¡Gracias por su pago!' : '¡Fiado pagado, gracias!');
   return lineas.join('\n');
 }

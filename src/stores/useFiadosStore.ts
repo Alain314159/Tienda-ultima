@@ -14,6 +14,8 @@
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import type { Fiado, AbonoFiado, MovCaja, Venta } from '../types';
+import { clasificarFiado, inalcanzable } from '../types';
+import { pesosGuardados, restoSaldado, validarMonto, type PesosGuardados } from '../utils/dinero';
 import { MOTIVO_CORRECCION_MAX, MOTIVO_CORRECCION_PRESELECCIONADO } from '../types/correcciones';
 import { n, m } from '../utils/numero';
 import { fmt } from '../utils/formato';
@@ -32,8 +34,8 @@ import { useConfigStore } from './useConfigStore';
 import { crearRegistroCargas } from './cargaPerezosa';
 
 /** Saldo pendiente derivado: total − abonado. */
-export function saldoPendienteDe(f: Fiado): number {
-  return m(n(f.total) - n(f.abonado));
+export function saldoPendienteDe(f: Fiado): PesosGuardados {
+  return pesosGuardados(m(n(f.total) - n(f.abonado)));
 }
 
 /**
@@ -145,9 +147,20 @@ export function deudaTotalCliente(
   let total = 0;
   for (const f of fiados) {
     if (excluirId && f.id === excluirId) continue;
-    if (f.estado !== 'pendiente') continue;
-    const saldo = saldoPendienteDe(f);
-    if (saldo <= 0) continue;
+    // Clasificado al leer: saldado no debe (saldo literal 0) y un
+    // inconsistente no suma deuda inventada; solo pendiente suma.
+    const clasificado = clasificarFiado(f);
+    let saldo: number;
+    switch (clasificado.clase) {
+      case 'pendiente':
+        saldo = clasificado.saldo;
+        break;
+      case 'saldado':
+      case 'inconsistente':
+        continue;
+      default:
+        inalcanzable(clasificado);
+    }
     const mismo = referencia.clienteId
       ? referencia.clienteId === f.clienteId
       : claveNombreCliente(f.cliente || '') === nombre;
@@ -202,7 +215,7 @@ export function resumenCorreccionAbono(
   const valor = m(n(valorNuevo));
   const otros = (f.abonos || []).filter((a) => a.id !== abono.id).reduce((s, a) => s + n(a.monto), 0);
   const resto = m(n(f.total) - otros - valor);
-  const deuda = resto <= 0.01 ? 0 : resto;
+  const deuda = restoSaldado(resto) ? 0 : resto;
   const deltaCaja = m(valor - n(montoEnCajaAntes));
   const parteCaja =
     deltaCaja > 0.005
@@ -296,7 +309,16 @@ export interface ResultadoCorreccionAbono {
  * recordatorio de notificaciones, así nunca queda desactualizado.
  */
 export function esFiadoVencido(f: Fiado, hoy = hoyLocal()): boolean {
-  if (f.estado !== 'pendiente' || saldoPendienteDe(f) <= 0) return false;
+  const clasificado = clasificarFiado(f);
+  switch (clasificado.clase) {
+    case 'pendiente':
+      break;
+    case 'saldado':
+    case 'inconsistente':
+      return false;
+    default:
+      inalcanzable(clasificado);
+  }
   const v = typeof f.fechaVencimiento === 'string' ? f.fechaVencimiento.slice(0, 10) : '';
   return v !== '' && v < hoy;
 }
@@ -338,7 +360,7 @@ export function nuevoFiado(
         ]
       : [];
   const resto = m(total - inicial);
-  const saldado = resto <= 0.01 && inicial > 0;
+  const saldado = restoSaldado(resto) && inicial > 0;
   return {
     id: genId('f'),
     ventaId: venta.id,
@@ -466,10 +488,9 @@ export const useFiadosStore = defineStore('fiados', () => {
     nota = '',
     opciones: { fecha?: string | null } = {}
   ): Promise<Fiado> {
+    const montoValido = validarMonto(monto, { mensaje: 'El abono debe ser mayor que 0' });
+    if (!montoValido.ok) throw new Error(montoValido.error.mensaje);
     const montoNum = n(monto);
-    if (!isFinite(montoNum) || montoNum <= 0) {
-      throw new Error('El abono debe ser mayor que 0');
-    }
     const ahora = new Date().toISOString();
     const movId = genId('mc');
     let actualizado: Fiado | null = null;
@@ -535,7 +556,7 @@ export const useFiadosStore = defineStore('fiados', () => {
 
       // Resto ≤ 0,01 se salda: evita saldos fantasma de $0,001 por redondeo.
       const resto = m(n(f.total) - (n(f.abonado) + montoEfectivo));
-      const saldado = resto <= 0.01;
+      const saldado = restoSaldado(resto);
       actualizado = {
         ...f,
         abonado: saldado ? m(n(f.total)) : m(n(f.abonado) + montoEfectivo),
@@ -596,10 +617,9 @@ export const useFiadosStore = defineStore('fiados', () => {
     montoNuevo: number,
     motivo: string
   ): Promise<ResultadoCorreccionAbono> {
+    const montoValido = validarMonto(montoNuevo, { permitirCero: true, mensaje: 'Escribe un monto de 0 o más' });
+    if (!montoValido.ok) throw new Error(montoValido.error.mensaje);
     const nuevo = m(n(montoNuevo));
-    if (!isFinite(n(montoNuevo)) || nuevo < 0) {
-      throw new Error('Escribe un monto de 0 o más');
-    }
     const motivoFinal = (motivo || '').trim().slice(0, MOTIVO_CORRECCION_MAX) || MOTIVO_CORRECCION_PRESELECCIONADO;
     const ahora = new Date().toISOString();
     let resultado: ResultadoCorreccionAbono | null = null;
@@ -667,7 +687,7 @@ export const useFiadosStore = defineStore('fiados', () => {
       // Misma regla que al registrar: resto ≤ 0,01 salda (pagado puede
       // volver a pendiente/vencido al corregir a menos, y al revés).
       const resto = m(n(f.total) - sumaAbonos);
-      const saldado = resto <= 0.01;
+      const saldado = restoSaldado(resto);
       const actualizado: Fiado = {
         ...f,
         abonado: saldado ? m(n(f.total)) : sumaAbonos,
