@@ -124,6 +124,13 @@ const TABLAS_FUENTE_LIBRO: ReadonlySet<string> = new Set([
  * `movId` solo vale para gastos: id del movCaja espejo si se conoce. Sin
  * él, un gasto borrado obliga al fallback a completa (su espejo podría
  * necesitar volver a ser ajuste de caja y no se sabría cuál es).
+ *
+ * Tras corregir (salida a errores), cada pieza regenera con refs:
+ * abono → fiados (el fiado) + movCaja (su espejo); ajuste → ajustes
+ * (el original y, en período cerrado, también el compensatorio
+ * `corr-<id>`) + lotes tocados; arqueo → movCaja (el compensatorio
+ * `mc-corr-arq-<id>`). La incremental borra por refId los asientos de
+ * fiados/ajustes, así que ningún compensatorio viejo queda huérfano.
  */
 export interface RefAfectado {
   tabla: TablaFuenteLibro;
@@ -220,6 +227,18 @@ async function regenerarPorRefsTx(refs: RefAfectado[]): Promise<number | null> {
       const fila = <T>(tabla: string, id: string): T | undefined => filas.get(tabla + '\u0000' + id) as T | undefined;
 
       const idsBorrar = new Set<string>();
+      // Salida a errores §2.4: un registro corregido genera asientos
+      // compensatorios (reversión + nuevo) cuyos ids no se pueden
+      // enumerar desde la fila actual si el rastro cambió (p. ej. una
+      // fila que llega por sync con menos correcciones). Para fiados
+      // y ajustes se borra TODO asiento con ese refId y refTipo de la
+      // pieza (índice refId existente) antes de regenerar desde la
+      // fila: ningún compensatorio viejo sobrevive. El filtro por
+      // refTipo evita tocar asientos de otra pieza con el mismo refId.
+      const borrarPorRefId = async (refId: string, refTipos: string[]) => {
+        const previos = await db.asientos.where('refId').equals(refId).toArray();
+        for (const a of previos) if (refTipos.includes(a.refTipo)) idsBorrar.add(a.id);
+      };
       const nuevosPorId = new Map<string, Asiento>();
       const poner = (asientos: Asiento[]) => {
         for (const a of asientos) nuevosPorId.set(a.id, a);
@@ -331,6 +350,7 @@ async function regenerarPorRefsTx(refs: RefAfectado[]): Promise<number | null> {
             // cuáles borrar (mismo criterio que el gasto sin movId).
             if (!f) return null;
             for (const ab of f.abonos || []) idsBorrar.add('abonoFiado:' + r.id + ':' + ab.id);
+            await borrarPorRefId(r.id, ['abonoFiado']);
             poner(generar({ ...snapshotVacio(0), fiados: [f] }));
             break;
           }
@@ -338,6 +358,7 @@ async function regenerarPorRefsTx(refs: RefAfectado[]): Promise<number | null> {
             const a = fila<Ajuste>('ajustes', r.id);
             idsBorrar.add('merma:' + r.id);
             idsBorrar.add('sobrante:' + r.id);
+            await borrarPorRefId(r.id, ['merma', 'sobrante']);
             if (a) {
               // El sobrante se valora desde su lote origen (compraId 'aj-<id>').
               const lote = await db.lotes
@@ -356,6 +377,7 @@ async function regenerarPorRefsTx(refs: RefAfectado[]): Promise<number | null> {
               const ajusteId = l.compraId.slice(3);
               idsBorrar.add('merma:' + ajusteId);
               idsBorrar.add('sobrante:' + ajusteId);
+              await borrarPorRefId(ajusteId, ['merma', 'sobrante']);
               const a = (await db.table('ajustes').get(ajusteId)) as Ajuste | undefined;
               if (a) poner(generar({ ...snapshotVacio(0), ajustes: [a], lotes: [l] }));
             }
