@@ -109,6 +109,16 @@
  * gasto». Nada dormido ni bajo demanda nuevo. Presupuesto
  * 1.556 → 1.612 KiB (medido + ~2,1 KiB, el margen de siempre).
  *
+ * Revisión oleada 2 + actualizaciones visibles 2026-12-23: build
+ * 1.624,25 KiB en 124 entradas (+14,39 sobre el integrado 7.4.0).
+ * Lo que entra es corrección de superficie diaria que debe funcionar
+ * sin internet (reconciliación de conversiones al sincronizar,
+ * corregir por totales con duplicados, componente de solapes, alias
+ * de cliente en el cobro, medio par en patrimonio/libro) y la fila
+ * Actualizaciones con el aviso de actualizado; el chunk OTA sigue
+ * fuera del precache web. Presupuesto 1.612 → 1.627 KiB
+ * (medido + ~2,7 KiB, el margen de siempre).
+ *
  * Uso: node scripts/medir-precache.mjs [dist]
  * En CI corre tras el build en quality.yml (gate: si crece, rojo).
  * Avisa (warning, sin fallar) al pasar del 99 % del presupuesto.
@@ -120,7 +130,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 /** Presupuesto del precache en KiB (ver cabecera). */
-export const PRESUPUESTO_PRECACHE_KIB = 1612;
+export const PRESUPUESTO_PRECACHE_KIB = 1627;
 
 /** URLs del manifiesto de precache embebido en el service worker. */
 export function extraerUrlsPrecache(swTexto) {
