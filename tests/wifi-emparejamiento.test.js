@@ -115,7 +115,7 @@ describe('límite de intentos de emparejamiento (P1-B)', () => {
   });
 
   it('el código correcto al segundo intento funciona (flujo feliz intacto)', async () => {
-    await A.productos.put({ id: 'p1', nombre: 'Uno' });
+    await A.productos.put({ id: 'p1', nombre: 'Uno', precio: 10 });
     const { a, b } = parDeCanales();
     const demoras = [];
     const sesionCreador = sincronizarPorCanal(ctxA, a, {
@@ -142,7 +142,7 @@ describe('límite de intentos de emparejamiento (P1-B)', () => {
 
 describe('sincronizarPorCanal con autenticación', () => {
   it('con el código correcto la sync funciona igual que antes', async () => {
-    await A.productos.put({ id: 'p1', nombre: 'Uno' });
+    await A.productos.put({ id: 'p1', nombre: 'Uno', precio: 10 });
     const { a, b } = parDeCanales();
     const codigo = '123456';
     const [ra, rb] = await Promise.all([
@@ -155,7 +155,7 @@ describe('sincronizarPorCanal con autenticación', () => {
   });
 
   it('con el código incorrecto no viaja ningún dato y la sesión falla', async () => {
-    await A.productos.put({ id: 'p1', nombre: 'Uno' });
+    await A.productos.put({ id: 'p1', nombre: 'Uno', precio: 10 });
     const { a, b } = parDeCanales();
     await expect(
       Promise.all([
@@ -171,7 +171,7 @@ describe('sincronizarPorCanal con autenticación', () => {
   });
 
   it('si un lado no se autentica, el otro no le envía nada', async () => {
-    await A.productos.put({ id: 'p1', nombre: 'Uno' });
+    await A.productos.put({ id: 'p1', nombre: 'Uno', precio: 10 });
     const { a, b } = parDeCanales();
     // B (sin auth) saluda directamente; A (creador) lo ignora hasta autenticar
     // y la sesión muere por tiempo agotado sin intercambiar datos.

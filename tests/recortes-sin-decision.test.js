@@ -63,7 +63,7 @@ describe('QUITAR 1: pasivos/auditorias fuera de sync', () => {
   });
 
   it('el estado completo no las incluye aunque haya filas locales', async () => {
-    await A.productos.put({ id: 'p1', nombre: 'Café' });
+    await A.productos.put({ id: 'p1', nombre: 'Café', precio: 10 });
     await A.pasivos.put({ id: 'pas_1', fecha: '2026-10-01', acreedor: 'X', monto: 10, pagado: false });
     await A.auditorias.put({ id: 'aud_1', fechaInicio: '2026-10-02', estado: 'completada' });
     const completo = await obtenerEstadoCompleto(ctxA);
@@ -115,7 +115,7 @@ describe('QUITAR 1: pasivos/auditorias fuera de sync', () => {
   });
 
   it('un cursor guardado sin versión (índices viejos) reinicia el estado completo', async () => {
-    await A.productos.put({ id: 'p1', nombre: 'Café' });
+    await A.productos.put({ id: 'p1', nombre: 'Café', precio: 10 });
     await A.fiados.put({
       id: 'f1',
       cliente: 'María',
@@ -154,7 +154,7 @@ describe('QUITAR 1: pasivos/auditorias fuera del respaldo', () => {
 
   it('validarEsquema acepta un respaldo viejo que las trae, con aviso, incluso con basura', () => {
     const viejo = {
-      productos: [{ id: 'p1', nombre: 'Café' }],
+      productos: [{ id: 'p1', nombre: 'Café', precio: 10 }],
       ventas: [],
       pasivos: [{ sinId: true }, { id: 'pas_1', fecha: 'basura', monto: -5 }],
       auditorias: 'no-es-un-array',
@@ -170,7 +170,7 @@ describe('QUITAR 1: pasivos/auditorias fuera del respaldo', () => {
     await db.auditorias.put({ id: 'aud_local', fechaInicio: '2026-10-02', estado: 'local' });
     const b = useBackupStore();
     await b.importarData({
-      productos: [{ id: 'p1', nombre: 'Café' }],
+      productos: [{ id: 'p1', nombre: 'Café', precio: 10 }],
       ventas: [],
       pasivos: [{ id: 'pas_viejo', fecha: '2026-09-01', acreedor: 'Viejo', monto: 99, pagado: false }],
       auditorias: [{ id: 'aud_vieja', fechaInicio: '2026-09-02', estado: 'vieja' }],
@@ -186,7 +186,7 @@ describe('QUITAR 1: pasivos/auditorias fuera del respaldo', () => {
   it('importar un respaldo nuevo sin las claves tampoco borra las filas locales', async () => {
     await db.pasivos.put({ id: 'pas_local', fecha: '2026-10-01', acreedor: 'Local', monto: 1, pagado: false });
     const b = useBackupStore();
-    await b.importarData({ productos: [{ id: 'p1', nombre: 'Café' }], ventas: [] });
+    await b.importarData({ productos: [{ id: 'p1', nombre: 'Café', precio: 10 }], ventas: [] });
     expect((await db.pasivos.get('pas_local'))?.acreedor).toBe('Local');
   });
 });

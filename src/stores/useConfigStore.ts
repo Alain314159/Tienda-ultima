@@ -9,6 +9,7 @@ import { P } from '../utils/persistencia';
 import { db } from '../db';
 import { esPinHasheado, hashPin } from '../services/pin';
 import { crearCfgPorDefecto } from '../configCampos';
+import { sanearCfgGuardada } from './backup/sanearCfg';
 import { crearRegistroCargas } from './cargaPerezosa';
 
 export const useConfigStore = defineStore('config', () => {
@@ -101,7 +102,9 @@ export const useConfigStore = defineStore('config', () => {
    * Actualiza la configuración
    */
   function actualizarCfg(nuevosValores: Partial<Config>) {
-    Object.assign(cfg.value, nuevosValores);
+    // Puertas: ni siquiera la actualización interna asigna sin sanear;
+    // un valor corrupto de un llamante no contamina la cfg viva.
+    Object.assign(cfg.value, sanearCfgGuardada(nuevosValores).cfg);
     guardarCfg();
   }
 
@@ -122,7 +125,12 @@ export const useConfigStore = defineStore('config', () => {
       // escritura antigua o truncada) contamine cfg con claves basura.
       const v = configGuardada?.value;
       if (v && typeof v === 'object' && !Array.isArray(v)) {
-        Object.assign(cfg.value, v);
+        // Puertas (tanda 1): la cfg guardada se parsea campo a campo
+        // como la importada. Antes era `Object.assign` tal cual: un
+        // `fontScale: {}`, un `pinActivo: 'false'` truthy o un
+        // `periodoInicio: 'basura'` entraban vivos. Lo desconocido
+        // seguro se preserva (versión futura); lo inválido, al defecto.
+        Object.assign(cfg.value, sanearCfgGuardada(v).cfg);
         // #44: pinActivo persistido sin PIN (interruptor encendido antes
         // de teclear, versiones anteriores) es un candado sin llave: se
         // apaga al cargar y la próxima escritura lo deja así en disco.

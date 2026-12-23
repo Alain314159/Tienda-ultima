@@ -59,10 +59,10 @@ afterAll(async () => {
 describe('sync WiFi compacta cambios al terminar', () => {
   it('tras una sync exitosa solo queda la última entrada por fila enviada', async () => {
     // 3 escrituras del mismo producto + 1 de otro: 4 entradas en `cambios`.
-    await A.productos.put({ id: 'p1', nombre: 'Uno' });
-    await A.productos.put({ id: 'p1', nombre: 'Uno v2' });
-    await A.productos.put({ id: 'p1', nombre: 'Uno v3' });
-    await A.productos.put({ id: 'p2', nombre: 'Dos' });
+    await A.productos.put({ id: 'p1', nombre: 'Uno', precio: 10 });
+    await A.productos.put({ id: 'p1', nombre: 'Uno v2', precio: 10 });
+    await A.productos.put({ id: 'p1', nombre: 'Uno v3', precio: 10 });
+    await A.productos.put({ id: 'p2', nombre: 'Dos', precio: 10 });
     expect(await A.cambios.count()).toBe(4);
 
     const { ra, rb } = await enlazar();
@@ -78,7 +78,7 @@ describe('sync WiFi compacta cambios al terminar', () => {
   });
 
   it('una sync sin nada nuevo no borra el último cambio de cada fila', async () => {
-    await A.productos.put({ id: 'p1', nombre: 'Uno' });
+    await A.productos.put({ id: 'p1', nombre: 'Uno', precio: 10 });
     await enlazar();
     expect(await A.cambios.count()).toBe(1);
 
@@ -90,10 +90,10 @@ describe('sync WiFi compacta cambios al terminar', () => {
   });
 
   it('una sync fallida no compacta: lo no enviado sigue en `cambios`', async () => {
-    await A.productos.put({ id: 'p1', nombre: 'Uno' });
-    await A.productos.put({ id: 'p1', nombre: 'Uno v2' });
-    await A.productos.put({ id: 'p1', nombre: 'Uno v3' });
-    await A.productos.put({ id: 'p2', nombre: 'Dos' });
+    await A.productos.put({ id: 'p1', nombre: 'Uno', precio: 10 });
+    await A.productos.put({ id: 'p1', nombre: 'Uno v2', precio: 10 });
+    await A.productos.put({ id: 'p1', nombre: 'Uno v3', precio: 10 });
+    await A.productos.put({ id: 'p2', nombre: 'Dos', precio: 10 });
     expect(await A.cambios.count()).toBe(4);
 
     // Enlace mudo: el otro teléfono nunca responde y la sesión se corta

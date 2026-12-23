@@ -43,7 +43,7 @@ function respaldoValido() {
     cfg: { nombre: 'Tienda de prueba' },
     productos: [{ id: 'p1', nombre: 'Café', precio: 100, stockMinimo: 1 }],
     lotes: [],
-    ventas: [],
+    ventas: [{ id: 'v1', fecha: '2026-12-20', items: [{ nombre: 'Café', precio: 50, cantidad: 1, costo: 50, ganancia: 0 }], total: 50, ganancia: 0 }],
     compras: [],
     ajustes: [],
     arqueos: [],
@@ -57,8 +57,8 @@ function respaldoValido() {
     asientos: [],
     pasivos: [],
     auditorias: [],
-    fiados: [{ id: 'f1', cliente: 'Ana', clienteId: 'c1', total: 50, abonado: 0, saldoPendiente: 50, abonos: [] }],
-    clientes: [{ id: 'c1', nombre: 'Ana' }],
+    fiados: [{ id: 'f1', ventaId: 'v1', cliente: 'Ana', clienteId: 'c1', total: 50, abonado: 0, saldoPendiente: 50, fechaVenta: '2026-12-20', estado: 'pendiente', abonos: [] }],
+    clientes: [{ id: 'c1', nombre: 'Ana', creadoEn: 1700000000000 }],
   };
 }
 
@@ -149,7 +149,7 @@ describe('sobre verificado en memoria antes de entregar (Z4-03)', () => {
     const sobre = await sobreCifrado(respaldoValido(), 'secreto123');
     const datos = await verificarSobreExport(sobre, 'secreto123');
     expect(datos.productos).toHaveLength(1);
-    expect(resumirRespaldo(datos).total).toBe(3);
+    expect(resumirRespaldo(datos).total).toBe(4);
   });
 
   it('contraseña distinta o sobre corrupto: lanza y no se entrega nada', async () => {

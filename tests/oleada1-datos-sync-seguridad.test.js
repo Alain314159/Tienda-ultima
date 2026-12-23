@@ -160,6 +160,8 @@ describe('punto 2: clientes sincronizan con fusión por nombre', () => {
     });
     await A.fiados.put({
       id: 'f-1',
+      ventaId: 'v-1',
+      estado: 'pendiente',
       cliente: 'María Pérez',
       clienteId: 'c-1',
       total: 1000,
@@ -182,6 +184,8 @@ describe('punto 2: clientes sincronizan con fusión por nombre', () => {
     await A.clientes.put({ id: 'c-aaa', nombre: 'María', telefono: '111', creadoEn: 1700000000000 });
     await A.fiados.put({
       id: 'f-a',
+      ventaId: 'v-a',
+      estado: 'pendiente',
       cliente: 'María',
       clienteId: 'c-aaa',
       total: 100,
@@ -200,6 +204,8 @@ describe('punto 2: clientes sincronizan con fusión por nombre', () => {
     });
     await B.fiados.put({
       id: 'f-b',
+      ventaId: 'v-b',
+      estado: 'pendiente',
       cliente: 'María',
       clienteId: 'c-bbb',
       total: 200,
@@ -240,7 +246,7 @@ describe('punto 6: tablas de equipo dormidas no viajan', () => {
     expect(tablasQueViajanAhora()).not.toContain('empleados');
     expect(tablasQueViajanAhora(true)).toContain('empleados');
 
-    await A.empleados.put({ id: 'e-1', nombre: 'Empleado', claveHash: 'pbkdf2$600000$sal$hash', activo: true });
+    await A.empleados.put({ id: 'e-1', nombre: 'Empleado', pinHash: '', claveHash: 'pbkdf2$600000$sal$hash', activo: true });
     await A.productos.put({ id: 'p-1', nombre: 'Arroz', precio: 10 });
     const estado = await obtenerEstadoCompleto(ctxA);
     expect(estado.some((f) => f.tabla === 'empleados')).toBe(false);
@@ -334,7 +340,7 @@ describe('punto 3: ventas en conflicto con pantalla propia', () => {
 describe('punto 5: preImportBackup cifrado', () => {
   it('el sobre no lleva el texto en claro y se abre; la copia vieja en claro se sigue leyendo', async () => {
     setActivePinia(createPinia());
-    const datos = { version: 17, productos: [{ id: 'p1', nombre: 'Secreto' }], ventas: [] };
+    const datos = { version: 17, productos: [{ id: 'p1', nombre: 'Secreto', precio: 10 }], ventas: [] };
     const sobre = await cifrarRespaldo(JSON.stringify(datos));
     expect(esSobreCifrado(sobre)).toBe(true);
     expect(JSON.stringify(sobre)).not.toContain('Secreto');

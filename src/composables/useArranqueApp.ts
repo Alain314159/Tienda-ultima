@@ -26,6 +26,7 @@ import { toastMsg } from '../utils/toast';
 import { debeAvisarPerdidaDatos, descartarAvisoPerdidaDatos, registrarQueHayDatos } from '../utils/avisoPerdidaDatos';
 import { TOAST } from '../constants';
 import type { useConfigStore } from '../stores/useConfigStore';
+import { sanearCfgGuardada } from '../stores/backup/sanearCfg';
 import type { useProductosStore } from '../stores/useProductosStore';
 import type { useVentasStore } from '../stores/useVentasStore';
 import type { useComprasStore } from '../stores/useComprasStore';
@@ -403,7 +404,7 @@ export function useArranqueApp(deps: ArranqueAppDeps) {
       // huérfanas las referencias ya capturadas de configStore.cfg.
       // El guard evita contaminar cfg si el valor quedó corrupto en la BD.
       const cv = c?.value;
-      if (cv && typeof cv === 'object' && !Array.isArray(cv)) Object.assign(configStore.cfg, cv);
+      if (cv && typeof cv === 'object' && !Array.isArray(cv)) Object.assign(configStore.cfg, sanearCfgGuardada(cv).cfg);
       else if (!c) await configStore.guardarCfg();
       try {
         document.documentElement.setAttribute('data-theme', cfg.tema);

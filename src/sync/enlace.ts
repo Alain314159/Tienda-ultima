@@ -17,6 +17,7 @@
 import type { Cambio, FilaRemota, RegistroSync } from './tipos';
 import { aplicarRemotas, contarEstadoCompleto, iterarEstadoCompleto, obtenerCambiosDesde } from './motor';
 import type { ContextoSync } from './motor';
+import { parsearCursor, parsearMensajeEnlace } from '../schemas/frontera';
 
 export interface Canal {
   /** Se resuelve cuando el canal puede enviar y recibir. */
@@ -259,7 +260,9 @@ export async function sincronizarPorCanal(
     async function pedir(): Promise<void> {
       if (!remoto) return;
       const guardado = await meta.get(cursorDe(remoto.dispositivo));
-      enviar({ t: 'pide', desde: typeof guardado?.value === 'number' ? guardado.value : -1 });
+      // Cursor guardado corrupto (NaN/texto): se pide todo, no se
+      // propaga un cursor que el otro lado no puede interpretar.
+      enviar({ t: 'pide', desde: parsearCursor(guardado?.value) ?? -1 });
     }
 
     /** Envía un lote y espera su ack (o falla si la confirmación no coincide). */
@@ -313,7 +316,19 @@ export async function sincronizarPorCanal(
 
     async function procesar(texto: string): Promise<void> {
       if (terminado) return;
-      const m = JSON.parse(texto) as Mensaje;
+      // Puertas (tanda 1): el sobre se parsea una vez. Antes era
+      // `JSON.parse(texto) as Mensaje`: un `null` tumbaba la sesión,
+      // `filas: [null]` tumbaba el lote entero y un `hasta: 'x'` se
+      // guardaba como cursor. Ahora: tipo desconocido se ignora
+      // (teléfono más nuevo), sobre conocido malformado antes de
+      // autenticar se ignora y tras autenticar corta con motivo; las
+      // filas del lote las parsea el motor fila a fila (cuarentena).
+      const sobre = parsearMensajeEnlace(texto);
+      if (!sobre.ok) {
+        if (sobre.conocido && autenticado) fallar(new Error(sobre.motivo));
+        return;
+      }
+      const m = sobre.mensaje as Mensaje;
       // Antes de autenticar solo valen los mensajes del handshake; lo demás
       // se ignora (un cliente viejo sin código se queda esperando hasta el
       // tiempo agotado, sin recibir ni enviar datos).

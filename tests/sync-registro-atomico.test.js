@@ -119,7 +119,7 @@ describe('reconciliador de huérfanas', () => {
         anulada: false,
       })
     );
-    await seg.sinRegistrar(() => C.productos.put({ id: 'p_huerfana', nombre: 'Azúcar' }));
+    await seg.sinRegistrar(() => C.productos.put({ id: 'p_huerfana', nombre: 'Azúcar', precio: 10 }));
     // Con entrada propia: no se toca.
     await P(C.gastos, {
       id: 'g_con_entrada',
@@ -204,13 +204,14 @@ describe('importar registra cambios', () => {
       version: 11,
       fecha: '2026-11-27T12:00:00.000Z',
       cfg: {},
-      productos: [{ id: 'p1', nombre: 'Arroz' }],
+      productos: [{ id: 'p1', nombre: 'Arroz', precio: 10 }],
       ventas: [
         {
           id: 'v1',
           fecha: '2026-11-27T12:00:00.000Z',
-          items: [{ nombre: 'Arroz', precio: 10, cantidad: 1, costo: 5 }],
+          items: [{ nombre: 'Arroz', precio: 10, cantidad: 1, costo: 5, ganancia: 5 }],
           total: 10,
+          ganancia: 5,
         },
       ],
       lotes: [],

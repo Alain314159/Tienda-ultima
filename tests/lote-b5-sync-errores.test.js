@@ -170,7 +170,7 @@ describe('W-E3: descarte por remoto inválido avisa', () => {
   });
 
   it('una vuelta sin filas inválidas no avisa', async () => {
-    await A.productos.put({ id: 'p1', nombre: 'Uno' });
+    await A.productos.put({ id: 'p1', nombre: 'Uno', precio: 10 });
     const res = await aplicarRemotas(ctxB, await obtenerEstadoCompleto(ctxA), 'prueba');
     expect(res.aplicados).toBe(1);
     expect(res.invalidos).toBe(0);

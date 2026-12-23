@@ -315,7 +315,7 @@ describe('round-trip exportarCifrado → onImportFile', () => {
     await Promise.all(db.tables.map((t) => t.clear()));
     // datos vivos en la BD (algo en cada tabla clave)
     await db.productos.put({ id: 'p1', nombre: 'Aceite', precio: 350, stockMinimo: 2 });
-    await db.lotes.put({ id: 'l1', productoId: 'p1', cantidadInicial: 10, cantidadVendida: 1, costo: 300 });
+    await db.lotes.put({ id: 'l1', productoId: 'p1', cantidadInicial: 10, cantidadVendida: 1, costo: 300, fecha: '2026-12-01' });
     await db.ventas.put({
       id: 'v1',
       fecha: new Date('2026-10-16T10:00:00Z').toISOString(),

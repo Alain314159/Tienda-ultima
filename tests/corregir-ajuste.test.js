@@ -253,7 +253,7 @@ describe('corregir ajuste: período actual', () => {
     await sembrarBase();
     const aj = await registrar(10, 2); // stock 30
     const loteAj = await loteDe(aj.id);
-    await db.lotes.put({ ...loteAj, cantidadVendida: 6 }); // se vendieron 6 del sobrante
+    await db.lotes.put({ ...loteAj, cantidadVendida: 6, fecha: '2026-12-01' }); // se vendieron 6 del sobrante
     await cargarTodo();
     expect(stock()).toBe(24);
 
@@ -322,7 +322,7 @@ describe('corregir ajuste: período actual', () => {
     await sembrarBase();
     const aj = await registrar(10, 2); // stock 30
     const loteAj = await loteDe(aj.id);
-    await db.lotes.put({ ...loteAj, cantidadVendida: 8 });
+    await db.lotes.put({ ...loteAj, cantidadVendida: 8, fecha: '2026-12-01' });
     await cargarTodo();
     expect(stock()).toBe(22);
     await corregir(aj.id, 0); // quita 10: 2 de su lote + 8 FIFO
@@ -348,7 +348,7 @@ describe('corregir ajuste: período actual', () => {
 
   it('merma vieja sin lotesUsados: devolver crea lote a costo promedio y la pérdida no cae a cero', async () => {
     await sembrarBase();
-    await db.lotes.put({ ...(await lote('lA')), cantidadVendida: 6 });
+    await db.lotes.put({ ...(await lote('lA')), cantidadVendida: 6, fecha: '2026-12-01' });
     await db.ajustes.put({
       id: 'aj-viejo',
       fecha: hace(1),
@@ -854,7 +854,7 @@ describe('corregir ajuste: casos borde', () => {
     await sembrarBase();
     const aj = await registrar(10, 2); // stock 30
     const loteAj = await loteDe(aj.id);
-    await db.lotes.put({ ...loteAj, cantidadVendida: 8 });
+    await db.lotes.put({ ...loteAj, cantidadVendida: 8, fecha: '2026-12-01' });
     await cargarTodo();
     await cerrarSobre(aj, 20);
     expect(stock()).toBe(22);

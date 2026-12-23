@@ -61,6 +61,7 @@ import type { ContextoSync } from './motor';
 import type { FilaRemota } from './tipos';
 import { cursorDe } from './enlace';
 import type { Canal } from './enlace';
+import { parsearCursor, parsearMensajeCanal } from '../schemas/frontera';
 
 export type EstadoCanal = 'apagado' | 'conectando' | 'conectado' | 'reconectando' | 'sin-red';
 export type RolCanal = 'jefe' | 'empleado';
@@ -184,13 +185,20 @@ export function retrasoReintento(intento: number, baseMs = 1000, maxMs = 30_000)
 }
 
 function esRegistro(v: unknown): v is EmparejamientoRecordado {
-  if (!v || typeof v !== 'object') return false;
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return false;
   const r = v as Record<string, unknown>;
+  const textoOk = (x: unknown, max: number) => x === undefined || (typeof x === 'string' && x.length <= max);
   return (
     typeof r.remotoDispositivo === 'string' &&
     r.remotoDispositivo.length > 0 &&
+    r.remotoDispositivo.length <= 256 &&
     typeof r.remotoNombre === 'string' &&
-    (r.rolRemoto === 'jefe' || r.rolRemoto === 'empleado')
+    r.remotoNombre.length <= 300 &&
+    (r.rolRemoto === 'jefe' || r.rolRemoto === 'empleado') &&
+    textoOk(r.empleadoId, 256) &&
+    textoOk(r.codigoSala, 32) &&
+    textoOk(r.ultimoContacto, 64) &&
+    (r.rolLocal === undefined || r.rolLocal === 'jefe' || r.rolLocal === 'empleado')
   );
 }
 
@@ -246,11 +254,10 @@ type MensajeCanal =
   | { t: 'delta'; de: string; filas: FilaRemota[]; hasta: number }
   | { t: 'delta-ack'; hasta: number };
 
-function esMensaje(v: unknown): v is MensajeCanal {
-  if (!v || typeof v !== 'object') return false;
-  const m = v as Record<string, unknown>;
-  return m.t === 'latido' || m.t === 'pedir' || m.t === 'delta' || m.t === 'delta-ack';
-}
+// El sobre se parsea con la frontera compartida (`parsearMensajeCanal`):
+// tipos, rangos y topes por mensaje; lo malformado se ignora sin tocar
+// cursor ni aplicar filas a medias. Las filas del delta las parsea el
+// motor fila a fila (cuarentena sin tumbar el lote).
 
 /** Canal WebRTC que vive abierto y se reabre solo (diseño §3.2, pieza 3). */
 export class CanalPersistente {
@@ -528,13 +535,9 @@ export class CanalPersistente {
 
   private async alRecibir(texto: string): Promise<void> {
     if (this.estado !== 'conectado' && this.estado !== 'conectando') return;
-    let m: unknown;
-    try {
-      m = JSON.parse(texto) as unknown;
-    } catch {
-      return;
-    }
-    if (!esMensaje(m)) return;
+    const sobre = parsearMensajeCanal(texto);
+    if (!sobre.ok) return;
+    const m = sobre.mensaje as MensajeCanal;
     switch (m.t) {
       case 'latido': {
         const primero = !this.remoto || this.remoto.dispositivo !== m.dispositivo;
@@ -595,7 +598,7 @@ export class CanalPersistente {
   private async cursorPara(dispositivoRemoto: string): Promise<number> {
     try {
       const guardado = await this.opciones.ctx.db.table('syncMeta').get(cursorDe(dispositivoRemoto));
-      return typeof guardado?.value === 'number' ? guardado.value : -1;
+      return parsearCursor(guardado?.value) ?? -1;
     } catch {
       return -1;
     }

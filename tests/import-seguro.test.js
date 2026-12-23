@@ -68,13 +68,14 @@ const respaldoMinimo = (cfg) => ({
   version: 11,
   fecha: '2026-11-27T12:00:00.000Z',
   cfg,
-  productos: [{ id: 'p1', nombre: 'Arroz' }],
+  productos: [{ id: 'p1', nombre: 'Arroz', precio: 10 }],
   ventas: [
     {
       id: 'v1',
       fecha: '2026-11-27T12:00:00.000Z',
       items: [{ nombre: 'Arroz', precio: 10, cantidad: 1, costo: 5 }],
       total: 10,
+      ganancia: 5,
     },
   ],
   lotes: [],

@@ -40,6 +40,7 @@ function filasServidor() {
       borrado: false,
       datos: {
         nombre: 'muse',
+        pinHash: '',
         usuario: 'muse',
         activo: true,
         caducidadCredencial: '2026-12-17T00:00:00.000Z',
@@ -55,7 +56,7 @@ function filasServidor() {
       dispositivo: 'dev_jefe',
       ts: TS,
       borrado: false,
-      datos: { nombre: 'Uno' },
+      datos: { nombre: 'Uno', precio: 10 },
       version: 2,
       actualizado_en: '2026-12-10T20:00:00.000Z',
     },
@@ -110,6 +111,7 @@ describe('sync_tirar devuelve registro_id (no id)', () => {
     expect(traidas[0].ts).toBe(TS);
     expect(traidas[0].datos).toEqual({
       nombre: 'muse',
+      pinHash: '',
       usuario: 'muse',
       activo: true,
       caducidadCredencial: '2026-12-17T00:00:00.000Z',
