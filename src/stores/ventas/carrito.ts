@@ -9,7 +9,7 @@ import { PREFIJO_VENTA_RAPIDA, precioConDescuento } from '../../types';
 import { fmt, fmtCant } from '../../utils/formato';
 import { TOAST } from '../../constants';
 import { toastMsg } from '../../utils/toast';
-import { n, m, q } from '../../utils/numero';
+import { n, m, q, nDinero } from '../../utils/numero';
 import { genId } from '../../utils/id';
 import { useProductosStore } from '../useProductosStore';
 import { useUIStore } from '../useUIStore';
@@ -98,9 +98,9 @@ export function crearAccionesCarrito(deps: DepsCarrito) {
     const nombreLimpio = (nombre || '').trim();
     if (!nombreLimpio) throw new Error('Escribe el nombre de lo que vendes');
     if (nombreLimpio.length > 120) throw new Error('El nombre es demasiado largo (máx. 120 caracteres)');
-    const pr = n(precio);
+    const pr = nDinero(precio);
     if (!isFinite(pr) || pr <= 0) throw new Error('El precio debe ser mayor que 0');
-    const co = costo === undefined || costo === '' ? 0 : n(costo);
+    const co = costo === undefined || costo === '' ? 0 : nDinero(costo);
     if (!isFinite(co) || co < 0) throw new Error('El costo debe ser mayor o igual que 0');
     carrito.value.unshift({
       productoId: PREFIJO_VENTA_RAPIDA + genId('r'),
@@ -123,7 +123,7 @@ export function crearAccionesCarrito(deps: DepsCarrito) {
     }
 
     const paso = pasoCant(p.id);
-    const normal = m(n(p.precio));
+    const normal = m(nDinero(p.precio));
     // Identidad de línea = producto + precio cobrado (oleada 1,
     // ventas 5): re-añadir suma solo a la línea que cobra el precio
     // normal; si la existente está rebajada (o con recargo) nace una
@@ -240,12 +240,12 @@ export function crearAccionesCarrito(deps: DepsCarrito) {
    * precio iguala al de otra línea del producto, se juntan.
    */
   function validarPrecio(it: ItemCarrito, previo?: string) {
-    const val = n(it.precio);
+    const val = nDinero(it.precio);
     // Infinity pasaba los dos checks (no es NaN, no es ≤ 0) y la venta se
     // guardaba con precio ∞ crudo + total $0 (m() satura a 0): mercancía
     // saliendo sin registrar el dinero
     if (isNaN(val) || !isFinite(val) || val <= 0) {
-      const antes = previo != null && previo !== '' ? n(previo) : NaN;
+      const antes = previo != null && previo !== '' ? nDinero(previo) : NaN;
       if (isFinite(antes) && antes > 0) {
         it.precio = String(m(antes));
       } else if (it.ventaRapida) {
@@ -253,12 +253,14 @@ export function crearAccionesCarrito(deps: DepsCarrito) {
         // se deja en 0 y el cobro lo rechaza con mensaje claro.
         it.precio = '0';
         return;
-      } else if (it.precioNormal != null && n(it.precioNormal) > 0) {
-        it.precio = String(m(n(it.precioNormal)));
+      } else if (it.precioNormal != null && nDinero(it.precioNormal) > 0) {
+        it.precio = String(m(nDinero(it.precioNormal)));
       } else {
         const prod = useProductosStore().productos.find((x) => x.id === it.productoId);
-        it.precio = String(prod ? n(prod.precio) : 0);
+        it.precio = String(prod ? nDinero(prod.precio) : 0);
       }
+    } else {
+      it.precio = String(m(val));
     }
     fusionarSiDuplicada(it);
   }
@@ -266,7 +268,7 @@ export function crearAccionesCarrito(deps: DepsCarrito) {
   /** «Volver a $normal» en 1 toque: pone la foto y junta si duplica. */
   function volverAPrecioNormal(it: ItemCarrito) {
     if (it.ventaRapida || it.precioNormal == null) return;
-    it.precio = String(m(n(it.precioNormal)));
+    it.precio = String(m(nDinero(it.precioNormal)));
     fusionarSiDuplicada(it);
   }
 

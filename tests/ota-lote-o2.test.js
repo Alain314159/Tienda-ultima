@@ -643,6 +643,42 @@ describe('O2: instalarBundle', () => {
     expect(await instalarBundle('6.1.0', zip)).toBe(false);
     expect(mocks.LiveUpdate.setNextBundle).not.toHaveBeenCalled();
   });
+
+  it('rechaza rutas ../ y absolutas sin escribir nada (zip-slip)', async () => {
+    for (const ruta of ['../evil.js', 'assets/../../evil.js', '/evil.js', 'C:/evil.js', 'assets\\evil.js']) {
+      mocks.data.clear();
+      const zip = zipSync({ 'index.html': strToU8('x'), [ruta]: strToU8('evil') });
+      expect(await instalarBundle('6.1.0', zip)).toBe(false);
+      expect(mocks.data.size).toBe(0);
+      expect(mocks.LiveUpdate.setNextBundle).not.toHaveBeenCalled();
+    }
+  });
+
+  it('rechaza un zip con demasiadas entradas sin escribir nada', async () => {
+    const entradas = { 'index.html': strToU8('x') };
+    for (let i = 0; i < 2001; i++) entradas['assets/f' + i + '.js'] = strToU8('x');
+    expect(await instalarBundle('6.1.0', zipSync(entradas))).toBe(false);
+    expect(mocks.data.size).toBe(0);
+    expect(mocks.LiveUpdate.setNextBundle).not.toHaveBeenCalled();
+  });
+
+  it('validarEntradasZipOta corta expandido por archivo y total', async () => {
+    const { validarEntradasZipOta, MAX_EXPANDIDO_ARCHIVO_OTA, MAX_EXPANDIDO_TOTAL_OTA } =
+      await import('../src/sync/ota');
+    expect(validarEntradasZipOta([{ name: 'index.html', originalSize: 100 }])).toBeNull();
+    expect(validarEntradasZipOta([{ name: 'grande.bin', originalSize: MAX_EXPANDIDO_ARCHIVO_OTA + 1 }])).toMatch(
+      /demasiado grande/
+    );
+    const tercio = Math.floor(MAX_EXPANDIDO_TOTAL_OTA / 3) + 1;
+    expect(
+      validarEntradasZipOta([
+        { name: 'a.bin', originalSize: tercio },
+        { name: 'b.bin', originalSize: tercio },
+        { name: 'c.bin', originalSize: tercio },
+      ])
+    ).toMatch(/expande demasiado/);
+    expect(validarEntradasZipOta([{ name: '../x', originalSize: 1 }])).toMatch(/ruta insegura/);
+  });
 });
 
 describe('O2: volverVersionApk', () => {

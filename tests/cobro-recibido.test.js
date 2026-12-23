@@ -208,3 +208,14 @@ describe('atajos de la calculadora de billetes', () => {
     expect(cobroModal.sobra).toBe(0);
   });
 });
+
+describe('recibido con miles tecleados (robustez: nDinero)', () => {
+  it('«10,000» recibido vale 10000, no 10', async () => {
+    const { cobroModal, actualizarRecibido } = useCobro();
+    cobroModal.total = 500;
+    cobroModal.recibido = '10,000';
+    actualizarRecibido();
+    expect(cobroModal.falta).toBe(0);
+    expect(cobroModal.sobra).toBe(9500);
+  });
+});

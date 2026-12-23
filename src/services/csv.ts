@@ -98,7 +98,20 @@ export function generarCSVProductos(productos: Producto[], lotes: Lote[]): strin
       p.codigo || '',
     ]);
   }
-  return Papa.unparse(filas, { newline: '\r\n' }) + '\r\n';
+  // escapeFormulae (robustez 2026-12-23): un nombre/código que empieza
+  // por = + - @ (o tabulador) se antepone con ' para que Excel no lo
+  // ejecute como fórmula al abrir el CSV (inyección de fórmulas). Al
+  // reimportar, parsearCSVProductos quita ese ' (ver desescaparFormula).
+  return Papa.unparse(filas, { newline: '\r\n', escapeFormulae: true }) + '\r\n';
+}
+
+/**
+ * Quita el ' que `escapeFormulae` antepone a un campo que empieza por
+ * = + - @ o tabulador, para que exportar y reimportar no renombre el
+ * producto («=SUM(A1)» vuelve como «=SUM(A1)», no como «'=SUM(A1)»).
+ */
+function desescaparFormula(texto: string): string {
+  return /^'[=+\-@\t\r]/.test(texto) ? texto.slice(1) : texto;
 }
 
 // ===== LECTURA =====
@@ -141,6 +154,17 @@ export function parsearCSVProductos(texto: string): ResultadoParseoCSV {
   const lineas = parsed.data || [];
   if (lineas.length === 0) throw new Error(ERROR_CSV_ARCHIVO_VACIO);
 
+  // Errores de parseo de PapaParse (robustez 2026-12-23): antes nunca
+  // se leían y una comilla sin cerrar se reportaba como «faltan
+  // columnas» o colaba media fila. Una fila con error de parseo no se
+  // importa y se reporta con su línea física; si el error cae en la
+  // cabecera, el archivo entero es inválido.
+  const filasConErrorParseo = new Set<number>();
+  for (const e of parsed.errors || []) {
+    if (typeof e.row === 'number') filasConErrorParseo.add(e.row);
+  }
+  if (filasConErrorParseo.has(0)) throw new Error(ERROR_CSV_SIN_CABECERA);
+
   const columnas = (lineas[0] || []).map((c) => (c || '').trim().toLowerCase());
   const idxNombre = columnas.indexOf('nombre');
   const idxPrecio = columnas.indexOf('precio');
@@ -166,15 +190,19 @@ export function parsearCSVProductos(texto: string): ResultadoParseoCSV {
     // Línea vacía (una sola columna vacía: el salto final del archivo
     // también llega así): se salta, pero ya contó como línea física.
     if (campos.length <= 1 && (campos[0] ?? '').trim() === '') continue;
+    if (filasConErrorParseo.has(i)) {
+      errores.push({ linea: lineaNum, mensaje: 'Comillas mal cerradas en esta fila' });
+      continue;
+    }
     if (campos.length < columnas.length) {
       errores.push({ linea: lineaNum, mensaje: 'Faltan columnas (se esperaban ' + columnas.length + ')' });
       continue;
     }
-    const nombre = (campos[idxNombre] || '').trim();
+    const nombre = desescaparFormula((campos[idxNombre] || '').trim());
     const precioTxt = (campos[idxPrecio] || '').trim();
     const costoTxt = idxCosto === -1 ? '' : (campos[idxCosto] || '').trim();
     const stockTxt = idxStock === -1 ? '' : (campos[idxStock] || '').trim();
-    const codigoTxt = idxCodigo === -1 ? '' : (campos[idxCodigo] || '').trim();
+    const codigoTxt = idxCodigo === -1 ? '' : desescaparFormula((campos[idxCodigo] || '').trim());
 
     if (!nombre) {
       errores.push({ linea: lineaNum, mensaje: 'Nombre vacío' });

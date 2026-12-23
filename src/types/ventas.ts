@@ -3,7 +3,7 @@
  * Partido de types/index.ts en la oleada 4; index re-exporta todo.
  */
 import type { LoteUsado, Producto } from './productos';
-import { n, m } from '../utils/numero';
+import { n, m, nDinero } from '../utils/numero';
 
 /** Item del carrito de venta en curso. */
 export interface ItemCarrito {
@@ -101,8 +101,8 @@ export interface ItemVenta {
  * como el resto del dinero).
  */
 export function precioConDescuento(precioCatalogo: number | string, descuento?: number | string): number {
-  const cat = n(precioCatalogo);
-  const desc = Math.min(Math.max(n(descuento ?? 0), 0), Math.max(cat, 0));
+  const cat = nDinero(precioCatalogo);
+  const desc = Math.min(Math.max(nDinero(descuento ?? 0), 0), Math.max(cat, 0));
   return m(cat - desc);
 }
 

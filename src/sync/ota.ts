@@ -1120,22 +1120,147 @@ export async function verificarManifiesto(
 }
 
 /**
+ * Límites del zip OTA al descomprimir (robustez 2026-12-23): el bundle
+ * real ronda 1–2 MB expandido y unas decenas de archivos; estos topes
+ * dejan crecer de sobra y cortan una zip-bomb (un zip firmado pero
+ * corrupto/hostil que expande a GB y agota memoria/disco del teléfono)
+ * ANTES de descomprimir la entrada que los supera, vía el `filter` de
+ * fflate, que ve nombre y tamaño original sin expandir nada.
+ */
+export const MAX_ENTRADAS_ZIP_OTA = 2000;
+export const MAX_EXPANDIDO_ARCHIVO_OTA = 32 * 1024 * 1024;
+export const MAX_EXPANDIDO_TOTAL_OTA = 64 * 1024 * 1024;
+
+/** Entrada del zip tal como la anuncia su cabecera (sin descomprimir). */
+export interface EntradaZipOta {
+  name: string;
+  originalSize: number;
+}
+
+/**
+ * Ruta de entrada segura para escribir bajo la carpeta del bundle:
+ * relativa, sin segmentos `..`/`.`/vacíos, sin barra invertida ni
+ * unidad Windows ni NUL. Un `../` en el zip escribiría fuera de la
+ * carpeta del bundle (zip-slip).
+ */
+export function esRutaSeguraZipOta(nombre: string): boolean {
+  if (!nombre || nombre.includes('\\') || nombre.includes('\0')) return false;
+  if (nombre.startsWith('/') || /^[a-zA-Z]:/.test(nombre)) return false;
+  const cuerpo = nombre.endsWith('/') ? nombre.slice(0, -1) : nombre;
+  if (!cuerpo) return false;
+  return cuerpo.split('/').every((seg) => seg !== '' && seg !== '.' && seg !== '..');
+}
+
+/**
+ * Valida el conjunto de entradas anunciado por el zip. Devuelve el
+ * motivo del rechazo o `null` si todo cabe. Pura, para probarla sin
+ * fabricar una zip-bomb de verdad.
+ */
+export function validarEntradasZipOta(entradas: EntradaZipOta[]): string | null {
+  if (entradas.length > MAX_ENTRADAS_ZIP_OTA) {
+    return `demasiadas entradas (${entradas.length} > ${MAX_ENTRADAS_ZIP_OTA})`;
+  }
+  const vistas = new Set<string>();
+  let total = 0;
+  for (const e of entradas) {
+    if (!esRutaSeguraZipOta(e.name)) return `ruta insegura en el zip: ${e.name}`;
+    if (vistas.has(e.name)) return `entrada duplicada en el zip: ${e.name}`;
+    vistas.add(e.name);
+    if (!Number.isFinite(e.originalSize) || e.originalSize < 0) {
+      return `tamaño inválido en el zip: ${e.name}`;
+    }
+    if (e.originalSize > MAX_EXPANDIDO_ARCHIVO_OTA) {
+      return `archivo demasiado grande al expandir: ${e.name} (${e.originalSize} bytes)`;
+    }
+    total += e.originalSize;
+    if (total > MAX_EXPANDIDO_TOTAL_OTA) {
+      return `el zip expande demasiado en total (${total} bytes)`;
+    }
+  }
+  return null;
+}
+
+/**
  * Instala un zip verificado como bundle del plugin:
  * descomprime (fflate), escribe cada archivo en
  * `_capacitor_live_update_bundles/<bundleId>/` (Directory.Data, que es
  * `getFilesDir()` en Android, el mismo sitio que usa el plugin),
  * comprueba que `index.html` quede en la raíz y marca el bundle para
  * el próximo arranque (`setNextBundle`). Nunca lanza.
+ *
+ * Nada se escribe hasta validar el zip entero (límites de expandido,
+ * nº de entradas y rutas, ver `validarEntradasZipOta`): un zip
+ * rechazado no deja instalación parcial. Si una escritura falla a
+ * mitad, se intenta borrar la carpeta del bundle a medias.
  */
 export async function instalarBundle(bundleId: string, zipBytes: Uint8Array): Promise<boolean> {
+  let limpiarParcial: (() => Promise<void>) | null = null;
   try {
+    if (!esRutaSeguraZipOta(bundleId) || bundleId.includes('/')) {
+      Log.warn('ota: bundleId inseguro, no se instala', { bundleId });
+      return false;
+    }
     const { Filesystem, Directory } = await import('@capacitor/filesystem');
-    const archivos = unzipSync(zipBytes);
-    const nombres = Object.keys(archivos).filter((n) => !n.endsWith('/') && !n.startsWith('__MACOSX/'));
+    // El filter de fflate ve cada entrada (nombre + tamaño original)
+    // antes de descomprimirla: en cuanto una supera un límite o trae
+    // ruta insegura se marca el rechazo y no se expande nada más.
+    // Incremental (no revalidar la lista entera por entrada: un zip
+    // con millones de entradas convertiría la defensa en el ataque).
+    let rechazo: string | null = null;
+    let cuenta = 0;
+    let totalAnunciado = 0;
+    const vistas = new Set<string>();
+    const archivos = unzipSync(zipBytes, {
+      filter: (f) => {
+        if (rechazo) return false;
+        cuenta++;
+        if (cuenta > MAX_ENTRADAS_ZIP_OTA) rechazo = `demasiadas entradas (> ${MAX_ENTRADAS_ZIP_OTA})`;
+        else if (!esRutaSeguraZipOta(f.name)) rechazo = `ruta insegura en el zip: ${f.name}`;
+        else if (vistas.has(f.name)) rechazo = `entrada duplicada en el zip: ${f.name}`;
+        else if (!Number.isFinite(f.originalSize) || f.originalSize < 0)
+          rechazo = `tamaño inválido en el zip: ${f.name}`;
+        else if (f.originalSize > MAX_EXPANDIDO_ARCHIVO_OTA)
+          rechazo = `archivo demasiado grande al expandir: ${f.name} (${f.originalSize} bytes)`;
+        else {
+          totalAnunciado += f.originalSize;
+          if (totalAnunciado > MAX_EXPANDIDO_TOTAL_OTA)
+            rechazo = `el zip expande demasiado en total (${totalAnunciado} bytes)`;
+        }
+        vistas.add(f.name);
+        if (rechazo) return false;
+        // Directorios y basura de macOS no se escriben: ni expandirlos.
+        return !f.name.endsWith('/') && !f.name.startsWith('__MACOSX/');
+      },
+    });
+    if (rechazo) {
+      Log.warn('ota: zip rechazado sin instalar nada', { motivo: rechazo });
+      return false;
+    }
+    const nombres = Object.keys(archivos);
+    // La cabecera pudo mentir: lo expandido de verdad también tiene
+    // que caber en los límites antes de escribir el primer archivo.
+    const rechazoReal = validarEntradasZipOta(
+      nombres.map((nombre) => ({ name: nombre, originalSize: archivos[nombre].length }))
+    );
+    if (rechazoReal) {
+      Log.warn('ota: zip rechazado sin instalar nada', { motivo: rechazoReal });
+      return false;
+    }
     if (!nombres.includes('index.html')) {
       Log.warn('ota: el zip no trae index.html en la raíz');
       return false;
     }
+    limpiarParcial = async () => {
+      try {
+        await Filesystem.rmdir({
+          path: `${DIR_BUNDLES_OTA}/${bundleId}`,
+          directory: Directory.Data,
+          recursive: true,
+        });
+      } catch {
+        // Best-effort: sin setNextBundle el parcial nunca arranca.
+      }
+    };
     for (const nombre of nombres) {
       await Filesystem.writeFile({
         path: `${DIR_BUNDLES_OTA}/${bundleId}/${nombre}`,
@@ -1151,6 +1276,7 @@ export async function instalarBundle(bundleId: string, zipBytes: Uint8Array): Pr
     Log.info('ota: bundle instalado para el próximo arranque', { bundleId });
     return true;
   } catch (e) {
+    if (limpiarParcial) await limpiarParcial();
     Log.warn('ota: instalación del bundle falló', e);
     return false;
   }
