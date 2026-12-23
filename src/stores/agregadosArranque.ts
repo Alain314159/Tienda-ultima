@@ -44,6 +44,7 @@ import {
   finMesRelativo,
 } from '../utils/fecha';
 import { cuentaEnPeriodoActual } from '../services/conflictos';
+import { sumaGananciaCierresDe, ultimoCierreVigente } from '../services/cierres';
 import type { BucketVentas, ProductoTop } from '../composables/useGraficos';
 
 export interface AgregadosArranque {
@@ -309,18 +310,18 @@ export async function calcularAgregadosArranque(
   a.socios.aportesActivos = m(a.socios.aportesActivos);
   a.socios.sumaPorcentajes = m(a.socios.sumaPorcentajes);
 
+  // Cierres es una fila por período: se retienen para aplicar la
+  // regla de qué suma (oleada 2: fuera deshechos, descartados y
+  // solapados sin elegir; último = último vigente).
+  const cierresArranque: Cierre[] = [];
   await intentar('cierres', () =>
     db.cierres.each((c) => {
       contar('cierres');
-      a.cierres.sumaGanancia += n(c.ganancia);
-      const ts = fechaMs(c.fecha || c.fechaCierre || '');
-      const tsUltimo = a.cierres.ultimo
-        ? fechaMs(a.cierres.ultimo.fecha || a.cierres.ultimo.fechaCierre || '')
-        : -Infinity;
-      if (!a.cierres.ultimo || ts > tsUltimo) a.cierres.ultimo = c;
+      cierresArranque.push(c);
     })
   );
-  a.cierres.sumaGanancia = m(a.cierres.sumaGanancia);
+  a.cierres.sumaGanancia = sumaGananciaCierresDe(cierresArranque);
+  a.cierres.ultimo = ultimoCierreVigente(cierresArranque);
 
   agregadosArranque.value = a;
   return { agregados: a, fallidas };

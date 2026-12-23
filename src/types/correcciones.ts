@@ -58,6 +58,29 @@ export interface CorreccionAjuste {
 }
 
 /**
+ * Corrección de un gasto (oleada 2, frente 18): antes/después de
+ * monto y concepto (y categoría/fecha si cambiaron) al editarlo en el
+ * período abierto. El efecto en caja/ganancia/libro va en la misma
+ * fila y su espejo, ya corregidos; esto es solo el rastro de qué
+ * cambió, cuándo y por qué. En período cerrado el gasto no se edita
+ * (guardas de siempre): no hay corrección compensatoria de gasto.
+ */
+export interface CorreccionGasto {
+  id: string;
+  /** ISO del momento de corregir (no la fecha del gasto). */
+  fecha: string;
+  motivo: string;
+  antesMonto: number;
+  despuesMonto: number;
+  antesConcepto: string;
+  despuesConcepto: string;
+  antesCategoria?: string;
+  despuesCategoria?: string;
+  antesFecha?: string;
+  despuesFecha?: string;
+}
+
+/**
  * Corrección de un arqueo. Anular = `despuesFisica` igual al
  * `cajaSistema` original y `despuesDiferencia` 0.
  * `billetesAntes` guarda el conteo por denominación que se quitó de

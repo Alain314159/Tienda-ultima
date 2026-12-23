@@ -21,6 +21,14 @@ export interface Compra {
    * la compra, igual que en las ventas (motivoAnulacion de Venta).
    */
   motivoAnulacion?: string;
+  /**
+   * Rastro de «No era gasto» (oleada 2, frente 18): esta compra nació
+   * al corregir un gasto que en realidad era mercancía aún en la
+   * tienda. El gasto se borró en la misma transacción. Ausente =
+   * compra normal.
+   */
+  origenGastoId?: string | null;
+  origenGastoConcepto?: string;
 }
 
 /**
