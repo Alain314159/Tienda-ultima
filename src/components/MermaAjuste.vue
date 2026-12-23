@@ -113,21 +113,58 @@
 
     <div class="card">
       <h2 class="card-title"><icon name="alert" :size="18" color="var(--pri-txt)"></icon> Últimos ajustes</h2>
-      <div v-if="ajustesRecientes.length === 0" class="empty">Sin ajustes</div>
-      <div v-for="a in ajustesRecientes" :key="a.id" class="item">
+      <div v-if="ajustesVisibles.length === 0" class="empty">Sin ajustes</div>
+      <div v-for="a in ajustesVisibles" :key="a.id" class="item ajuste-item">
         <div class="info">
-          <div class="nm">{{ a.productoNombre }}</div>
+          <div class="nm" :class="{ 'ajuste-anulado': efectivo(a).cantidad === 0 && a.anulado }">
+            {{ a.productoNombre }}
+            <span v-if="a.anulado && efectivo(a).cantidad === 0" class="ajuste-tag">Anulado</span>
+          </div>
           <div class="det">{{ fmtFH(a.fecha) }} · {{ a.motivo }}</div>
+          <div v-for="c in a.correcciones || []" :key="c.id" class="det ajuste-rastro">
+            Corregido el {{ fmtFecha(c.fecha) }}: era {{ describirCantidad(c.antesCantidad) }}, quedó
+            {{ describirCantidad(c.despuesCantidad) }} · {{ c.motivo }}
+          </div>
         </div>
-        <div class="act-btns">
-          <b :class="a.cantidad > 0 ? 'pos' : 'neg'">{{ a.cantidad > 0 ? '+' : '' }}{{ fmtCant(a.cantidad) }}</b>
-          <!-- M4a (HITO 3): el sobrante no muestra "- $0,00" (su
-               costoPerdida es 0 por definición); la merma sí muestra su
-               pérdida aunque sea $0, porque ahí el 0 es información. -->
-          <b v-if="!(a.cantidad > 0 && n(a.costoPerdida) === 0)" class="neg">-{{ fmt(a.costoPerdida) }}</b>
+        <div class="act-btns ajuste-acciones">
+          <b :class="efectivo(a).cantidad > 0 ? 'pos' : 'neg'">
+            {{ efectivo(a).cantidad > 0 ? '+' : '' }}{{ fmtCant(efectivo(a).cantidad) }}
+          </b>
+          <!-- M4a (HITO 3): el sobrante sin costo no muestra "- $0,00";
+               la merma sí muestra su pérdida aunque sea $0, porque ahí
+               el 0 es información. El sobrante con costo muestra el
+               valor que entró. -->
+          <b v-if="efectivo(a).cantidad < 0" class="neg">-{{ fmt(efectivo(a).valor) }}</b>
+          <b v-else-if="efectivo(a).cantidad > 0 && efectivo(a).valor > 0" class="pos">
+            +{{ fmt(efectivo(a).valor) }}
+          </b>
+          <button type="button" class="btn ghost ajuste-corregir" @click="abrirCorregir(a)">Corregir</button>
         </div>
       </div>
+      <button v-if="hayMasAjustes" type="button" class="btn ghost" @click="verMasAjustes">Ver más</button>
     </div>
+
+    <CorregirRegistroModal
+      v-model:abierto="modalCorregirAbierto"
+      :clave="seleccionado?.id || ''"
+      titulo="Corregir ajuste"
+      :contexto="contextoCorregir"
+      :aviso="avisoCorregir"
+      etiqueta-valor="Cantidad correcta"
+      :valor-actual="efectivoSeleccionado.cantidad"
+      con-signo
+      etiqueta-quitar="Quitar (merma)"
+      etiqueta-anadir="Añadir (sobrante)"
+      :costo-unitario-actual="costoSeleccionado"
+      etiqueta-costo="Costo por unidad"
+      motivo-extra="Conteo equivocado"
+      texto-anular="Anular este ajuste"
+      :valor-anulado="0"
+      texto-valor-invalido="Escribe la cantidad correcta, 0 o más."
+      :resumen="resumenCorregir"
+      :bloqueo="bloqueoCorregir"
+      :guardar="guardarCorregir"
+    />
   </div>
 </template>
 
@@ -140,28 +177,28 @@
  * HITO 1 y su código quedó intacto hasta que Alain decidió el destino.
  * NO mover a Gastos.
  *
- * Código trasladado tal cual desde src/views/InventarioView.vue
- * (formulario, confirmación previa con vista FIFO, transacción y
- * resincronización de stores).
+ * Salida a errores (2026-12-23 §3.2): la escritura vive en
+ * useAjustesStore (registrarAjuste/corregirAjuste); aquí quedan el
+ * formulario con su confirmación en una frase y el historial con
+ * botón visible «Corregir», rastro de correcciones y «Ver más».
+ * Corregir abre el diálogo compartido con la cantidad con signo
+ * precargada; el PIN, si está activo, lo pide el diálogo al guardar.
  */
 import { ref, computed, onMounted, watch } from 'vue';
-import { n } from '../utils/numero';
-import { fmt, fmtCant, fmtFH } from '../utils/formato';
-import { genId } from '../utils/id';
-import { P } from '../utils/persistencia';
-import { db } from '../db';
-import { aplicarLotesEnBD } from '../services/fifo';
+import { n, m, q } from '../utils/numero';
+import { fmt, fmtCant, fmtFH, fmtFecha } from '../utils/formato';
 import { useProductosStore } from '../stores/useProductosStore';
 import { useLotesStore } from '../stores/useLotesStore';
-import { useAjustesStore } from '../stores/useAjustesStore';
+import { useAjustesStore, efectivoAjuste, costoUnitarioAjuste } from '../stores/useAjustesStore';
+import { useConfigStore } from '../stores/useConfigStore';
 import { useUIStore } from '../stores/useUIStore';
-import { recargarStores, recargarStoresRefs } from '../stores/recarga';
+import { fechaEnPeriodoCerrado } from '../utils/periodo';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
-import { Log } from '../services/logger';
 import { plural, contienePlegado, plegarAcentos } from '../utils/texto';
 import { teclaActiva } from '../utils/teclado';
-import type { Producto } from '../types';
+import CorregirRegistroModal from './CorregirRegistroModal.vue';
+import type { Ajuste, DatosCorreccionRegistro, Producto } from '../types';
 
 defineOptions({ name: 'MermaAjuste' });
 
@@ -170,6 +207,7 @@ defineOptions({ name: 'MermaAjuste' });
 const props = defineProps<{ productoIdInicial?: string }>();
 
 const ui = useUIStore();
+const configStore = useConfigStore();
 const productosStore = useProductosStore();
 const lotesStore = useLotesStore();
 const ajustesStore = useAjustesStore();
@@ -188,10 +226,10 @@ const busqAjuste = ref('');
 const focusAjuste = ref(false);
 
 const listaAjuste = computed(() => {
-  const q = plegarAcentos(busqAjuste.value).trim();
+  const qBusq = plegarAcentos(busqAjuste.value).trim();
   const out: Producto[] = [];
   for (const p of prodsActivos.value) {
-    if (q && !(contienePlegado(p.nombre || '', q) || contienePlegado(String(p.codigo ?? ''), q))) continue;
+    if (qBusq && !(contienePlegado(p.nombre || '', qBusq) || contienePlegado(String(p.codigo ?? ''), qBusq))) continue;
     out.push(p);
     if (out.length >= 20) break;
   }
@@ -237,8 +275,9 @@ const MOTIVOS_AJUSTE: Record<string, string> = {
 
 /**
  * Registra el ajuste PREVIA confirmación (MEJORAS 2.4): muestra cantidad,
- * motivo y qué lotes se consumen antes de escribir en BD, porque una
- * cantidad o motivo equivocado borra stock y valor real sin barrera.
+ * motivo y la pérdida/costo antes de escribir, porque una cantidad o
+ * motivo equivocado borra stock y valor real sin barrera. La escritura
+ * la hace el store revalidando fresco.
  */
 async function registrarAjuste() {
   const f = ajusteForm.value;
@@ -302,8 +341,8 @@ async function registrarAjuste() {
 
   // Título propio cuando hay costo 0: que el «sí» sea consciente, no
   // un OK rutinario. El sobrante con costo 0 NO se rechaza (n('') = 0 y
-  // hay sobrantes reales sin costo): entra gratis y al venderlo toda la
-  // venta contará como ganancia.
+  // hay sobrantes reales sin costo): entra gratis y al venderlo todo
+  // contará como ganancia.
   ui.confirmar({
     titulo: costoCero ? 'Confirmar ajuste con costo 0' : 'Confirmar ajuste de inventario',
     msg: detalle,
@@ -315,7 +354,18 @@ async function ejecutarAjuste() {
   if (guardandoAjuste.value) return;
   guardandoAjuste.value = true;
   try {
-    await registrarAjusteEnBD();
+    const f = ajusteForm.value;
+    const cant = cantidadConSigno();
+    const prod = productosStore.productos.find((p) => p.id === f.productoId);
+    const r = await ajustesStore.registrarAjuste({
+      productoId: f.productoId,
+      productoNombre: prod?.nombre || '',
+      productoUnidad: prod?.unidad || '',
+      cantidad: cant,
+      motivo: f.motivo,
+      costoUnitario: cant > 0 ? n(f.costoSobrante) : null,
+    });
+    toastMsg(cant < 0 ? 'Merma registrada · pérdida ' + fmt(r.costoPerdida) : 'Sobrante registrado');
     ajusteForm.value = { productoId: '', cantidad: '', motivo: 'merma', costoSobrante: '' };
     tipoAjuste.value = 'quitar';
   } catch (e) {
@@ -325,90 +375,192 @@ async function ejecutarAjuste() {
   }
 }
 
-async function registrarAjusteEnBD() {
-  // E3 (lote C2): barrera en la escritura — el período pudo avanzar entre
-  // la confirmación y la transacción; ejecutarAjuste muestra el error.
-  ajustesStore.assertFechaEnPeriodo(new Date().toISOString());
-  const f = ajusteForm.value;
-  const cant = cantidadConSigno();
-  const prod = productosStore.productos.find((p) => p.id === f.productoId);
-  if (cant < 0) {
-    // Recalcular FIFO aquí (el stock pudo cambiar mientras el usuario
-    // leía la confirmación); la transacción valida la sobreventa.
-    const res = lotesStore.calcFIFO(f.productoId, Math.abs(cant));
-    if (res.error) throw new Error(res.error);
-    const aj = {
-      id: genId('a'),
-      fecha: new Date().toISOString(),
-      productoId: f.productoId,
-      productoNombre: prod?.nombre || '',
-      cantidad: cant,
-      motivo: f.motivo,
-      costoPerdida: res.costoTotal,
-      lotesUsados: res.lotesUsados,
-    };
-    await db
-      .transaction('rw', db.ajustes, db.lotes, db.cambios, async () => {
-        await P(db.ajustes, aj);
-        // Consumo con lectura FRESCA de la BD + validación de sobreventa
-        // (antes: lote reactivo obsoleto → bulkPut pisaba ventas de otra
-        // pestaña; una venta entre el check y la transacción pasaba de largo)
-        await aplicarLotesEnBD(res.lotesUsados, 1);
-      })
-      .catch(async (e) => {
-        // La BD revirtió: resincronizar por si el store quedó desfasado.
-        // H-P5: el `.catch(() => {})` mudo no dejaba rastro en el log
-        // persistido si la resincronización fallaba tras un ajuste fallido.
-        await recargarStores('lotes').catch((err) => Log.warn('merma: resync de lotes tras fallo', err));
-        throw e;
-      });
-    // H-E3 (lote r2): best-effort — la merma YA está guardada y el stock
-    // YA se consumió; si la regeneración falla, el reintento no debe
-    // consumir el FIFO otra vez. Mismo patrón que registrarAbono.
-    await recargarStoresRefs([{ tabla: 'ajustes', id: aj.id }], 'ajustes', 'lotes', 'asientos').catch((e) =>
-      console.warn('merma: no se pudieron regenerar los asientos (la merma ya está guardada)', e)
-    );
-    toastMsg('Merma registrada · pérdida ' + fmt(res.costoTotal));
-  } else {
-    const cs = n(f.costoSobrante);
-    if (!isFinite(cs) || cs < 0) throw new Error('Costo inválido: debe ser 0 o mayor');
-    const aj = {
-      id: genId('a'),
-      fecha: new Date().toISOString(),
-      productoId: f.productoId,
-      productoNombre: prod?.nombre || '',
-      cantidad: cant,
-      motivo: f.motivo,
-      costoPerdida: 0,
-    };
-    const lote = {
-      id: genId('l'),
-      compraId: 'aj-' + aj.id,
-      productoId: f.productoId,
-      productoNombre: prod?.nombre || '',
-      productoUnidad: prod?.unidad || '',
-      cantidadInicial: cant,
-      cantidadVendida: 0,
-      costo: cs,
-      fecha: aj.fecha,
-    };
-    await db.transaction('rw', db.ajustes, db.lotes, db.cambios, async () => {
-      await P(db.ajustes, aj);
-      await P(db.lotes, lote);
-    });
-    // H-E3 (lote r2): best-effort, ídem la merma de arriba.
-    await recargarStoresRefs(
-      [
-        { tabla: 'ajustes', id: aj.id },
-        { tabla: 'lotes', id: lote.id },
-      ],
-      'ajustes',
-      'lotes',
-      'asientos'
-    ).catch((e) => console.warn('sobrante: no se pudieron regenerar los asientos (el sobrante ya está guardado)', e));
-    toastMsg('Sobrante registrado');
-  }
+// ===== HISTORIAL + CORREGIR =====
+
+/** Cantidad y valor efectivos de un ajuste (tras sus correcciones). */
+function efectivo(a: Ajuste): { cantidad: number; valor: number } {
+  return efectivoAjuste(a, ajustesStore.ajustes, lotesStore.lotes);
 }
 
-const ajustesRecientes = computed(() => ajustesStore.ajustesRecientes);
+/** «quitar 10» / «añadir 4» / «anulado», para rastro y contexto. */
+function describirCantidad(cantidad: number): string {
+  if (cantidad < 0) return 'quitar ' + fmtCant(Math.abs(cantidad));
+  if (cantidad > 0) return 'añadir ' + fmtCant(cantidad);
+  return 'anulado';
+}
+
+const limiteAjustes = ref(20);
+const ajustesVisibles = computed(() => ajustesStore.ajustesOrdenados.slice(0, limiteAjustes.value));
+const hayMasAjustes = computed(() => ajustesStore.ajustesOrdenados.length > limiteAjustes.value);
+function verMasAjustes() {
+  limiteAjustes.value += 20;
+}
+
+const seleccionado = ref<Ajuste | null>(null);
+const modalCorregirAbierto = ref(false);
+
+function abrirCorregir(a: Ajuste) {
+  seleccionado.value = a;
+  modalCorregirAbierto.value = true;
+}
+
+const efectivoSeleccionado = computed(() =>
+  seleccionado.value ? efectivo(seleccionado.value) : { cantidad: 0, valor: 0 }
+);
+const costoSeleccionado = computed(() =>
+  seleccionado.value ? costoUnitarioAjuste(seleccionado.value, ajustesStore.ajustes, lotesStore.lotes) : null
+);
+const contextoCorregir = computed(() => {
+  const a = seleccionado.value;
+  if (!a) return '';
+  return (
+    a.productoNombre +
+    ' · ' +
+    fmtFH(a.fecha) +
+    ' · registrado ' +
+    describirCantidad(efectivoSeleccionado.value.cantidad)
+  );
+});
+const avisoCorregir = computed(() => {
+  const a = seleccionado.value;
+  if (!a) return '';
+  return fechaEnPeriodoCerrado(a.fecha, configStore.periodoInicio)
+    ? 'Ese ajuste es de un período ya cerrado: la corrección se registra hoy.'
+    : '';
+});
+
+/** Valor estimado tras corregir, para la frase de resumen. */
+function valorEstimado(valor: number, costoUnitario: number | null): number {
+  const a = seleccionado.value;
+  const antes = efectivoSeleccionado.value;
+  if (!a || valor === 0) return 0;
+  if (valor > 0) return m(valor * n(costoUnitario));
+  if (antes.cantidad < 0 && antes.cantidad !== 0) {
+    return m((antes.valor * Math.abs(valor)) / Math.abs(antes.cantidad));
+  }
+  const res = lotesStore.calcFIFO(a.productoId, Math.abs(valor));
+  return res.error ? 0 : res.costoTotal;
+}
+
+/** Resumen en una frase simple, vivo mientras teclea (diseño §3.2). */
+function resumenCorregir(valor: number, anulando: boolean, costoUnitario: number | null): string {
+  const a = seleccionado.value;
+  if (!a) return '';
+  const antes = efectivoSeleccionado.value;
+  const stockAhora = productosStore.stock(a.productoId);
+  const stockQuedara = q(stockAhora + (valor - antes.cantidad));
+  const existencia =
+    'la existencia de ' +
+    a.productoNombre +
+    ' quedará en ' +
+    fmtCant(stockQuedara) +
+    ' (ahora ' +
+    fmtCant(stockAhora) +
+    ')';
+  if (anulando || valor === 0) {
+    return 'El ajuste quedará anulado: ' + existencia + '.';
+  }
+  const valorNuevo = valorEstimado(valor, costoUnitario);
+  const sube = valorNuevo > antes.valor;
+  const baja = valorNuevo < antes.valor;
+  let fraseValor: string;
+  if (valor < 0) {
+    fraseValor =
+      'la pérdida registrada ' +
+      (baja ? 'bajará' : sube ? 'subirá' : 'quedará') +
+      ' de ' +
+      fmt(antes.cantidad < 0 ? antes.valor : 0) +
+      ' a ' +
+      fmt(valorNuevo);
+  } else {
+    fraseValor =
+      'el valor que entró ' +
+      (baja ? 'bajará' : sube ? 'subirá' : 'quedará') +
+      ' de ' +
+      fmt(antes.cantidad > 0 ? antes.valor : 0) +
+      ' a ' +
+      fmt(valorNuevo) +
+      (n(costoUnitario) === 0 ? ', sin costo: al venderlo todo contará como ganancia' : '');
+  }
+  return (
+    'La existencia de ' +
+    a.productoNombre +
+    ' quedará en ' +
+    fmtCant(stockQuedara) +
+    ' (ahora ' +
+    fmtCant(stockAhora) +
+    ') y ' +
+    fraseValor +
+    '.'
+  );
+}
+
+/** Bloqueo simple con salida si quitaría más existencia de la que hay. */
+function bloqueoCorregir(valor: number): string | null {
+  const a = seleccionado.value;
+  if (!a) return null;
+  const antes = efectivoSeleccionado.value;
+  const delta = q(valor - antes.cantidad);
+  const quedan = productosStore.stock(a.productoId);
+  if (delta < 0 && Math.abs(delta) > quedan + 1e-9) {
+    return (
+      'Solo quedan ' +
+      fmtCant(Math.max(0, quedan)) +
+      ' en existencia de ' +
+      a.productoNombre +
+      ' y esta corrección quitaría ' +
+      fmtCant(Math.abs(delta)) +
+      '. Si parte ya se vendió, corrige solo hasta ' +
+      fmtCant(Math.max(0, quedan)) +
+      ' o revisa la existencia primero.'
+    );
+  }
+  return null;
+}
+
+async function guardarCorregir(datos: DatosCorreccionRegistro): Promise<void> {
+  const a = seleccionado.value;
+  if (!a) throw new Error('Ese ajuste ya no existe. Revisa el historial e inténtalo de nuevo.');
+  const r = await ajustesStore.corregirAjuste(a.id, datos.valor, datos.costoUnitario, datos.motivo);
+  if (r.sinCambio) {
+    toastMsg('Es el mismo valor: no hay nada que corregir');
+  } else if (r.despuesCantidad === 0) {
+    toastMsg('Ajuste anulado: la existencia de ' + a.productoNombre + ' quedó en ' + fmtCant(r.stockDespues));
+  } else {
+    toastMsg('Ajuste corregido: la existencia de ' + a.productoNombre + ' quedó en ' + fmtCant(r.stockDespues));
+  }
+}
 </script>
+
+<style scoped>
+.ajuste-item {
+  align-items: flex-start;
+}
+
+.ajuste-anulado {
+  text-decoration: line-through;
+}
+
+.ajuste-tag {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--bad-txt);
+  text-decoration: none;
+}
+
+.ajuste-rastro {
+  margin-top: 0.15rem;
+}
+
+.ajuste-acciones {
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.35rem;
+}
+
+.ajuste-corregir {
+  width: auto;
+  margin-bottom: 0;
+  padding: 0.45rem 0.8rem;
+}
+</style>
