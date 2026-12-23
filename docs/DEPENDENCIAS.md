@@ -42,6 +42,34 @@
     (verificado: simple-plist lee/escribe y `cap --version` OK).
     Se retira cuando @capacitor/cli declare plist ^5 o se migre a
     Capacitor 9 (D-E2).
+  - Overrides `htmlparser2: ^12.0.0`, `glob: ^14.0.9`,
+    `minimatch: ^11.0.13` y `semver: ^7.8.6` (2026-12-22):
+    `domutils <=4.0.2` salió **high** en `npm audit` (seis avisos
+    de CPU/pila con documentos muy anidados, GHSA-42h4-gpjh-8xhf y
+    relacionadas, sin fix en la línea 3.x) vía
+    stylelint-config-standard-vue > postcss-html >
+    `htmlparser2 ^9.1.0` > `domutils ^3.1.0`, tumbando el gate
+    `npm audit --audit-level=high` de CI. htmlparser2 12 declara
+    `domutils ^4.0.2` y el lock resuelve **domutils 4.1.2** (fuera
+    del rango vulnerable); postcss-html solo usa `Parser`
+    (callbacks, `startIndex`/`endIndex`, `parseComplete`) y
+    `Tokenizer`, API que htmlparser2 12 mantiene (verificado:
+    `npm run lint:css` en verde sobre todos los `.vue`/`.css`).
+    En el mismo run, `glob` 11.1.0/13.0.7, `minimatch`
+    5.1.9/10.2.6 y `semver` 6.3.1/7.8.5 salían **moderate** vía
+    workbox-build (vite-plugin-pwa), js-beautify (@vue/test-utils),
+    editorconfig, filelist y @babel; el arreglo que proponía npm
+    era bajar vite-plugin-pwa a 1.1.0 (breaking). Los overrides
+    dejan **glob 14.0.9** (> 14.0.5), **minimatch 11.0.22**
+    (> 11.0.7) y **semver 7.8.6** (> 7.8.5): los consumidores
+    usan `globSync`/`hasMagic` (workbox-build, js-beautify),
+    `match`/`Minimatch`/`escape` (filelist, editorconfig) y
+    `valid`/`satisfies` (babel, eslint-plugin-vue), estables en
+    esas versiones (verificado con build de producción y lint).
+    Todo es tooling de build/test: no viaja en el APK ni en la
+    PWA. Se retiran cuando postcss-html declare htmlparser2 ^12
+    y workbox-build/js-beautify/@babel declaren rangos ya
+    parcheados de glob/minimatch/semver.
 
 ## Vigilancia de vulnerabilidades (D-M3 / D-E3)
 

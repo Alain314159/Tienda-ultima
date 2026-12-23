@@ -117,9 +117,13 @@
   },
   "overrides": {
     "tar": "^8.0.2",
-    "plist": "^5.0.1"
+    "plist": "^5.0.1",
+    "htmlparser2": "^12.0.0",
+    "glob": "^14.0.9",
+    "minimatch": "^11.0.13",
+    "semver": "^7.8.6"
   },
-  "versionado": "Regla D-M2 (ver docs/DEPENDENCIAS.md): dependencias de runtime con version exacta; tooling con ^. TypeScript se queda en 6.x y Capacitor en 8.x (D-E1/D-E2 aparcados). Override tar ^8.0.2: @capacitor/cli fija ^7.5.3 y tar <=8.0.1 es high en npm audit (2026-12-17); el CLI solo usa tar.extract, API estable en 8. Override plist ^5.0.1: @capacitor/cli y simple-plist fijan ^3.x y plist <5.0.1 es high en npm audit (GHSA-rwwr-mcmf-whxp, 2026-12-22); parse/build mantienen la API y Node 24 carga el ESM con require.",
+  "versionado": "Regla D-M2 (ver docs/DEPENDENCIAS.md): dependencias de runtime con version exacta; tooling con ^. TypeScript se queda en 6.x y Capacitor en 8.x (D-E1/D-E2 aparcados). Override tar ^8.0.2: @capacitor/cli fija ^7.5.3 y tar <=8.0.1 es high en npm audit (2026-12-17); el CLI solo usa tar.extract, API estable en 8. Override plist ^5.0.1: @capacitor/cli y simple-plist fijan ^3.x y plist <5.0.1 es high en npm audit (GHSA-rwwr-mcmf-whxp, 2026-12-22); parse/build mantienen la API y Node 24 carga el ESM con require. Overrides htmlparser2 ^12.0.0, glob ^14.0.9, minimatch ^11.0.13 y semver ^7.8.6 (2026-12-22): domutils <=4.0.2 high (GHSA-42h4-gpjh-8xhf y relacionadas) vía postcss-html>htmlparser2 ^9 de stylelint-config-standard-vue, y glob/minimatch/semver moderate vía workbox-build/js-beautify/babel; ver docs/DEPENDENCIAS.md.",
   "lint-staged": {
     "*.{ts,vue}": [
       "eslint --fix --quiet",
