@@ -188,6 +188,10 @@
         <span class="u-022863fc">
           En caja {{ fmt(cajaStore.saldoCaja) }} · Por cobrar a clientes {{ fmt(porCobrarDisponible) }}
         </span>
+        <span v-if="noEnEfectivo > 0" class="u-022863fc">
+          Tienes {{ fmt(noEnEfectivo) }} más en la tienda, pero no está en efectivo en el cajón (mercancía o por
+          cobrar): no se puede sacar hasta que entre a caja.
+        </span>
       </div>
       <div class="grid2">
         <button class="btn bad u-2a0ca835" @click="ui.retiroAbierto = true">
@@ -203,43 +207,79 @@
       </div>
     </div>
 
-    <!-- Cerrar día (Lote A10, diseño §7.4 + R8 revisión final): UN solo
-         asistente «Cerrar el día» (pedir → revisar → arquear → cerrar)
-         en vez de dos tarjetas separadas. Las reglas NO cambian: se
-         piden los cambios pendientes, se decide con lo que hay (las
-         ventas tardías caen en el período siguiente) y el cierre del
-         período sigue pidiendo su confirmación. W5: sin empleados
-         activos los pasos de pedir/revisar se saltan (no hay a quién
-         pedir nada) y quedan solo arquear → cerrar. -->
-    <div class="card">
+    <!-- CERRAR EL DÍA (oleada 1, frentes 16/17): contar la caja, ver
+         el resumen de hoy y el estado de la copia fuera. NO cierra el
+         período ni congela la ganancia: eso es la tarjeta siguiente,
+         con su propia guarda. Antes esta tarjeta decía «Cerrar el
+         día» y cerraba el período. -->
+    <div class="card" id="ref-cerrar-dia">
       <h2 class="card-title">
         <icon name="calendar" :size="18" :color="sec === 'caja' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Cerrar el día
       </h2>
-      <p v-if="sinEmpleadosActivos" class="muted u-0fedcf94">
-        <template v-if="CUENTAS_EMPLEADOS_ACTIVO">
-          No hay empleados: no hay cambios pendientes que pedir a nadie. Arquea la caja y cierra el período
-          directamente.
-        </template>
-        <template v-else>Arquea la caja y cierra el período directamente.</template>
+      <p class="muted u-0fedcf94">
+        Cuenta el efectivo del cajón y mira cómo fue hoy. Esto <b>no cierra el período</b> ni congela la ganancia.
       </p>
-      <p v-else class="muted u-0fedcf94">
-        Antes de cerrar el período: pide a cada teléfono de empleado sus cambios pendientes y revisa lo que vendió hoy
-        cada uno. Si a alguien le falta algo, decides si esperar o cerrar con lo que hay (lo que llegue tarde cae en el
-        período siguiente).
+      <div v-if="arqueoHoy" class="info-box u-88ed4cc0">
+        <b>Día cerrado ✓</b> — contaste la caja hoy a las {{ horaArqueoHoy }}: {{ fmt(fisicaArqueo(arqueoHoy)) }} ({{
+          textoDiferenciaArqueoHoy
+        }}). Si vendes después, vuelve a contar al final.
+      </div>
+      <div v-else class="info-box u-88ed4cc0">
+        Sin arquear hoy.<template v-if="ultimoArqueo">
+          Último arqueo: {{ fmtFH(ultimoArqueo.fecha) }} ({{ textoDiferencia(ultimoArqueo) }}).</template
+        >
+      </div>
+      <div class="row">
+        <span>Ventas de hoy</span>
+        <b>{{ fmt(resumenHoyCaja.ventasMonto) }} ({{ resumenHoyCaja.ventasNum }})</b>
+      </div>
+      <div class="row">
+        <span>Gastos de hoy</span>
+        <b class="neg">{{ fmt(resumenHoyCaja.gastosMonto) }}</b>
+      </div>
+      <div class="row">
+        <span>Abonos cobrados hoy</span>
+        <b class="pos">{{ fmt(resumenHoyCaja.abonosMonto) }}</b>
+      </div>
+      <div class="row">
+        <span>Te deben (fiados)</span>
+        <b>{{ fmt(porCobrarDisponible) }}</b>
+      </div>
+      <div class="row">
+        <span>En caja</span>
+        <b>{{ fmt(cajaStore.saldoCaja) }}</b>
+      </div>
+      <div class="row">
+        <span>Copia fuera del teléfono</span>
+        <b>{{ textoCopiaFuera }}</b>
+      </div>
+      <div class="grid2 u-fc215b96">
+        <button class="btn pri u-2a0ca835" @click="irAArqueo">
+          <icon name="wallet" :size="16" color="#fff"></icon> Contar la caja
+        </button>
+        <button v-if="arqueoHoy" class="btn ghost u-2a0ca835" @click="irAArqueo">Corregir el conteo</button>
+      </div>
+    </div>
+
+    <!-- CERRAR EL PERÍODO: acción distinta de cerrar el día, con su
+         guarda (PIN si está activo + confirmación con las cifras que
+         se congelan). Los pasos de pedir/revisar cambios de empleados
+         (dormidos, ADR-0015) preparan ESTE cierre, no el del día. -->
+    <div class="card">
+      <h2 class="card-title">
+        <icon name="calendar" :size="18" :color="sec === 'caja' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Cerrar el
+        período
+      </h2>
+      <p class="muted u-0fedcf94">
+        Pone los contadores en cero y guarda la ganancia del período. El día se cierra arriba, sin tocar esto.
       </p>
 
-      <!-- Paso 1: pedir (solo con empleados: sin ellos no hay a quién pedir nada, W5). -->
       <template v-if="!sinEmpleadosActivos">
-        <h3 class="card-title u-975b4a11">1 · Pedir cambios pendientes</h3>
+        <h3 class="card-title u-975b4a11">Pedir cambios pendientes</h3>
         <button class="btn pri" @click="pedirPendientesCierre()" :disabled="pidiendoPendientes">
           {{ pidiendoPendientes ? 'Pidiendo…' : 'Pedir cambios pendientes' }}
         </button>
-      </template>
-
-      <!-- Paso 2: revisar (solo con empleados: el encabezado siempre se
-           ve: el resumen aparece al pedir los cambios pendientes). -->
-      <template v-if="!sinEmpleadosActivos">
-        <h3 class="card-title u-975b4a11">2 · Revisar lo de hoy</h3>
+        <h3 class="card-title u-975b4a11">Revisar lo de hoy</h3>
         <div class="u-7f03210f" v-if="resumenCierre">
           <div class="det u-5ffdc08a">
             Hoy: {{ resumenCierre.totalVentasHoy }} {{ plural(resumenCierre.totalVentasHoy, 'venta') }} de empleados por
@@ -269,32 +309,22 @@
             </p>
           </div>
           <div class="u-fc215b96" v-else>
-            <p class="muted u-0fedcf94">Todos al día: haz el arqueo y cierra el período.</p>
+            <p class="muted u-0fedcf94">Todos al día.</p>
           </div>
+          <button
+            v-if="resumenCierre.faltan.length > 0"
+            class="btn ghost btn-inline"
+            @click="pedirPendientesCierre()"
+            :disabled="pidiendoPendientes"
+          >
+            Volver a pedir
+          </button>
         </div>
         <p v-else class="muted u-879034fd">
           Aún no pediste los cambios: pulsa «Pedir cambios pendientes» arriba para ver lo que vendió hoy cada empleado.
         </p>
       </template>
 
-      <!-- Paso 3 (2 sin empleados): arquear -->
-      <h3 class="card-title u-975b4a11">{{ sinEmpleadosActivos ? '1' : '3' }} · Arquear la caja</h3>
-      <div class="u-cdb5af2c">
-        <button
-          v-if="resumenCierre && resumenCierre.faltan.length > 0"
-          class="btn ghost btn-inline"
-          @click="pedirPendientesCierre()"
-          :disabled="pidiendoPendientes"
-        >
-          Volver a pedir
-        </button>
-        <button class="btn pri btn-inline" @click="irAArqueo">
-          {{ resumenCierre && resumenCierre.faltan.length > 0 ? 'Arqueo y cierre con lo que hay' : 'Ir al arqueo' }}
-        </button>
-      </div>
-
-      <!-- Paso 4 (3 sin empleados): cerrar el período -->
-      <h3 class="card-title u-bf19e3e5">{{ sinEmpleadosActivos ? '2' : '4' }} · Cerrar el período</h3>
       <div v-if="cfg.turnosActivos && turnosStore.turnoAbierto" class="info-box u-d9ba639b">
         Hay un turno abierto ({{ turnosStore.turnoAbierto.vendedor || 'sin nombre' }}): ciérralo antes para que su
         cuadre quede en el historial del período.
@@ -317,10 +347,21 @@
         Ganancia:
         <span :class="gananciaNetaPeriodo >= 0 ? 'pos' : 'neg'">{{ fmt(cierresStore.gananciaNetaPeriodo) }}</span>
       </div>
-      <button class="btn warn" @click="cerrarPeriodo()" :disabled="cerrandoPeriodo">
+      <div class="texto-08 u-c8c3ae78">
+        En caja {{ fmt(cajaStore.saldoCaja) }} · Te deben {{ fmt(porCobrarDisponible) }}
+      </div>
+      <button
+        class="btn warn"
+        @click="cerrarPeriodo()"
+        :disabled="cerrandoPeriodo || cargandoCaja || errorCargaInicio.length > 0"
+      >
         <icon name="calendar" :size="16" color="#fff"></icon>
-        {{ cerrandoPeriodo ? 'Cerrando…' : 'Cerrar período y empezar nuevo' }}
+        {{ cargandoCaja ? 'Cargando tus números…' : cerrandoPeriodo ? 'Cerrando…' : 'Cerrar período y empezar nuevo' }}
       </button>
+      <div v-if="errorCargaInicio.length > 0" class="texto-08 u-e6ac76ee">
+        No se pudo cargar todo. Reintenta la carga desde el aviso de arriba antes de cerrar el período, para no congelar
+        números incompletos.
+      </div>
     </div>
 
     <!-- Historial de Cierres (movido de Reportes en el HITO 3) -->
@@ -448,7 +489,11 @@
       <div class="modal-box">
         <div class="modal-title"><icon name="dollar" :size="20"></icon> Sacar dinero</div>
         <div class="texto-08 u-c8c3ae78">
-          Puedes sacar ahora: <b class="pos">{{ fmt(puedesSacarAhora) }}</b>
+          Puedes sacar ahora: <b class="pos">{{ fmt(puedesSacarAhora) }}</b> (el efectivo que hay en caja)<span
+            v-if="noEnEfectivo > 0"
+          >
+            · {{ fmt(noEnEfectivo) }} más no está en efectivo (mercancía o por cobrar)</span
+          >
         </div>
         <label class="fld-label" for="sacar-monto">Monto a sacar</label>
         <input
@@ -552,6 +597,9 @@ import {
 import SkeletonLoader from '../components/SkeletonLoader.vue';
 import CalculadoraBilletes from '../components/CalculadoraBilletes.vue';
 import { conteoVacio, limpiarConteo, type ConteoBilletes } from '../utils/billetes';
+import { hoyLocal, fechaLocal } from '../utils/fecha';
+import { leerEstadoCopiaFuera, type EstadoCopiaFuera } from '../services/copiaFuera';
+import { puedesSacarAhora as puedesSacarCuenta, noEstaEnEfectivo } from '../services/puedesSacar';
 
 const configStore = useConfigStore();
 const ui = useUIStore();
@@ -630,6 +678,7 @@ onMounted(async () => {
   } finally {
     cargandoCaja.value = false;
   }
+  void cargarCopiaFuera();
   if (abrirQuery === 'gasto') gastoAbierto.value = true;
   else if (abrirQuery === 'arqueo') arqueoAbierto.value = true;
   else if (abrirQuery === 'merma') mermaAbierta.value = true;
@@ -661,33 +710,79 @@ const { sacarForm, meterForm, sacarDinero, meterDinero, editarGastoHistorial, el
 // ADR-0016: lo que el dueño puede sacar AHORA es el menor entre su
 // disponible total (ganancia + capital por dentro) y el efectivo que
 // hay en caja: sacar no puede dejar la caja en negativo.
-const puedesSacarAhora = computed(() => m(Math.max(0, Math.min(capitalStore.disponibleDueno, cajaStore.saldoCaja))));
+const puedesSacarAhora = computed(() => puedesSacarCuenta(capitalStore.disponibleDueno, cajaStore.saldoCaja));
+const noEnEfectivo = computed(() => noEstaEnEfectivo(capitalStore.disponibleDueno, cajaStore.saldoCaja));
+
+// ===== CERRAR EL DÍA (oleada 1): resumen de hoy, arqueo de hoy y copia
+// fuera. Solo lee: cerrar el día no toca el período ni la ganancia. =====
+const resumenHoyCaja = computed(() => {
+  const hoy = hoyLocal();
+  const esHoy = (fecha?: string) => !!fecha && fechaLocal(fecha) === hoy;
+  const ventasHoy = ventasStore.ventas.filter((v) => !v.anulada && esHoy(v.fecha));
+  return {
+    ventasMonto: m(ventasHoy.reduce((sum, v) => sum + n(v.total), 0)),
+    ventasNum: ventasHoy.length,
+    gastosMonto: m(gastosStore.gastos.filter((g) => esHoy(g.fecha)).reduce((sum, g) => sum + n(g.monto), 0)),
+    abonosMonto: m(
+      fiadosStore.fiados.reduce(
+        (sum, f) => sum + (f.abonos || []).filter((a) => esHoy(a.fecha)).reduce((s2, a) => s2 + n(a.monto), 0),
+        0
+      )
+    ),
+  };
+});
+const ultimoArqueo = computed(() => cajaStore.arqueosOrdenados.find((a) => !a.anulado) ?? null);
+const arqueoHoy = computed(() => {
+  const hoy = hoyLocal();
+  return cajaStore.arqueosOrdenados.find((a) => !a.anulado && fechaLocal(a.fecha) === hoy) ?? null;
+});
+const horaArqueoHoy = computed(() =>
+  arqueoHoy.value ? new Date(arqueoHoy.value.fecha).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''
+);
+function textoDiferencia(a: Arqueo): string {
+  const d = n(a.faltanteSobrante);
+  if (Math.abs(d) < 0.01) return 'cuadraba ✓';
+  return (d > 0 ? 'sobraron ' : 'faltaron ') + fmt(Math.abs(d));
+}
+const textoDiferenciaArqueoHoy = computed(() => (arqueoHoy.value ? textoDiferencia(arqueoHoy.value) : ''));
+
+const estadoCopiaFuera = ref<EstadoCopiaFuera | null>(null);
+async function cargarCopiaFuera(): Promise<void> {
+  try {
+    estadoCopiaFuera.value = await leerEstadoCopiaFuera({ umbralDias: cfg.umbralBackupDias || 7 });
+  } catch {
+    estadoCopiaFuera.value = null;
+  }
+}
+const textoCopiaFuera = computed(() => {
+  const e = estadoCopiaFuera.value;
+  if (!e) return 'sin comprobar';
+  if (e.exportCompartidoPendiente) return 'pendiente de confirmar que quedó fuera';
+  if (!e.ultimaCopiaFuera) return 'pendiente: nunca salió una copia';
+  if (e.recordatorioVencido) return 'pendiente: última hace ' + e.diasSinCopiaFuera + ' días';
+  return 'al día (' + fmtFH(e.ultimaCopiaFuera) + ')';
+});
 // ===== CIERRES (movido de Reportes en el HITO 3) =====
 const cierres = computed(() => cierresStore.cierres);
 const gananciaNetaPeriodo = computed(() => cierresStore.gananciaNetaPeriodo);
 
 /**
- * Cierre de día (Lote A10, diseño §7.4 + R8 revisión final): pide a cada
- * empleado sus cambios pendientes y muestra el resumen por empleado. El
- * jefe decide si esperar o cerrar con lo que hay (las ventas tardías
- * caen en el período siguiente); el arqueo y el cierre del período son
- * los pasos 3 y 4 del mismo asistente «Cerrar el día» (1 y 2 sin
- * empleados activos, W5: los pasos de pedir/revisar se saltan).
+ * Preparación del cierre de PERÍODO con empleados (Lote A10): pide a
+ * cada empleado sus cambios pendientes y muestra el resumen por
+ * empleado. El jefe decide si esperar o cerrar con lo que hay (las
+ * ventas tardías caen en el período siguiente). Cerrar el DÍA es otra
+ * cosa (arqueo + resumen de hoy + copia fuera) y no pasa por aquí.
  */
 const resumenCierre = ref<ResumenCierreDia | null>(null);
 const pidiendoPendientes = ref(false);
 
 /**
  * W5 (2026-12-09): en modo local SIN empleados activos no hay a quién
- * pedirle cambios pendientes: los pasos 1-2 del asistente eran teatro
- * (el botón quedaba en «Pidiendo…» ~9 s y volvía sin decir nada, aunque
- * el paso 2 ya dijera «No hay empleados activos»). Con este flag la
- * vista salta esos pasos y va directo al arqueo y al cierre; con
- * empleados, el flujo no cambia. Solo presentación: la lógica de cierre
- * con empleados (`pedirPendientesCierre`) no se toca.
+ * pedirle cambios pendientes: pedirlos era teatro. Con este flag la
+ * tarjeta de período no muestra esos pasos; con empleados, el flujo
+ * no cambia. Solo presentación.
  */
-// ADR-0015: con las cuentas desactivadas el cierre es siempre el de
-// usuario único (arquear → cerrar), haya o no empleados creados antes.
+// ADR-0015: con las cuentas desactivadas no hay empleados que pedir.
 const sinEmpleadosActivos = computed(
   () => !CUENTAS_EMPLEADOS_ACTIVO || equipoStore.value.empleadosActivos.length === 0
 );
@@ -708,7 +803,7 @@ async function pedirPendientesCierre(): Promise<void> {
   }
 }
 
-/** Abre el arqueo y baja hasta él (paso 3 del cierre de día). */
+/** Abre el arqueo y baja hasta él (contar la caja al cerrar el día). */
 function irAArqueo(): void {
   arqueoAbierto.value = true;
   void nextTick(() => {
@@ -739,10 +834,26 @@ async function confirmarCerrarPeriodo() {
       (turnoAbierto.vendedor || 'sin nombre') +
       '): su cuadre quedará fuera del historial de este período. Ciérralo primero si quieres que entre.'
     : '';
+  const msgArqueo = arqueoHoy.value
+    ? '\n\nCaja contada hoy a las ' +
+      horaArqueoHoy.value +
+      ': ' +
+      fmt(fisicaArqueo(arqueoHoy.value)) +
+      ' (' +
+      textoDiferenciaArqueoHoy.value +
+      ').'
+    : '\n\nNo has contado la caja hoy. Si falta dinero y lo descubres después, la diferencia caerá en la ganancia del período nuevo. Puedes cancelar y contar la caja primero en «Cerrar el día».';
   ui.confirmar({
     titulo: 'Cerrar período',
     msg:
-      'Se acumulará la ganancia del período y los contadores empezarán de cero. El historial se conserva. ¿Continuar?' +
+      'Vas a cerrar el período desde el ' +
+      fmtFecha(cfg.periodoInicio) +
+      '. Ventas: ' +
+      fmt(ventasStore.ventasPeriodo) +
+      ' · Ganancia: ' +
+      fmt(cierresStore.gananciaNetaPeriodo) +
+      '. Se acumulará la ganancia y los contadores empezarán de cero; el historial se conserva. Cerrar el día no hace esto. ¿Continuar?' +
+      msgArqueo +
       msgTurno,
     onOk: async () => {
       if (cerrandoPeriodo.value) return;
@@ -849,7 +960,11 @@ async function hacerArqueoUI() {
     arqueoForm.value = { fisico: '', nota: '' };
     billetesArqueo.value = {};
     conteoBilletesAbierto.value = false;
-    toastMsg('Arqueo registrado');
+    void cargarCopiaFuera();
+    toastMsg('Arqueo guardado. Cerrar el día no cierra el período.');
+    void nextTick(() => {
+      document.getElementById('ref-cerrar-dia')?.scrollIntoView({ behavior: comportamientoScroll(), block: 'start' });
+    });
   } catch (e) {
     toastMsg(e instanceof Error ? e.message : String(e), TOAST.BAD);
   } finally {

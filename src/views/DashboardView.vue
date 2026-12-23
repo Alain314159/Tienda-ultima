@@ -103,8 +103,13 @@
         <div class="val pos" :class="{ neg: cierresStore.gananciaNetaPeriodo < 0 }">
           {{ fmt(cierresStore.gananciaNetaPeriodo) }}
         </div>
+        <!-- #3: «puedes sacar» es efectivo real, nunca patrimonio con
+             mercancía/fiados dentro; el resto se nombra aparte. -->
         <div class="stat-sub">
-          Puedes sacar: {{ fmt(capitalStore.disponibleDueno) }}
+          Puedes sacar ahora: {{ fmt(puedesSacar) }}
+          <template v-if="noEnEfectivo > 0">
+            · No está en efectivo: {{ fmt(noEnEfectivo) }} (mercancía o por cobrar)</template
+          >
           <template v-if="capitalStore.retirosTotal > 0"> · Sacado: {{ fmt(capitalStore.retirosTotal) }} </template>
         </div>
       </div>
@@ -226,6 +231,7 @@ import { teclaActiva } from '../utils/teclado';
 import { plural } from '../utils/texto';
 import { ir } from '../utils/navegacion';
 import { toastMsg } from '../utils/toast';
+import { puedesSacarAhora, noEstaEnEfectivo } from '../services/puedesSacar';
 
 const router = useRouter();
 const configStore = useConfigStore();
@@ -242,6 +248,8 @@ const fiadosStore = useFiadosStore();
 const comprasStore = useComprasStore();
 
 const sec = 'dashboard';
+const puedesSacar = computed(() => puedesSacarAhora(capitalStore.disponibleDueno, cajaStore.saldoCaja));
+const noEnEfectivo = computed(() => noEstaEnEfectivo(capitalStore.disponibleDueno, cajaStore.saldoCaja));
 const cfg = configStore.cfg;
 onMounted(() => {
   // Resumen de hoy y puerta del dinero inicial leen filas de hoy: se

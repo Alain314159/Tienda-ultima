@@ -1,5 +1,5 @@
 /**
- * Cierre de día (Lote A10, diseño §7.4): resumen puro por empleado.
+ * Preparación del cierre de período con empleados (Lote A10): resumen puro por empleado. Cerrar el día (oleada 1) es arqueo + resumen de hoy + copia fuera, y no pasa por aquí.
  *
  * Antes de cerrar el período, el jefe pide a cada teléfono de empleado
  * sus cambios pendientes y ve, empleado por empleado: ventas de hoy,

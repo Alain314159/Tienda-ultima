@@ -145,7 +145,7 @@ describe('red-team 4: retiro contra snapshot viejo (#16)', () => {
     // Esta pestaña intenta retirar 800 contra el snapshot viejo:
     // disponible REAL = 1000 - 900 = 100 → debe RECHAZAR
     await expect(capital.registrarRetiro({ monto: '800', concepto: 'ataque', tipo: 'ganancia' })).rejects.toThrow(
-      /[Mm][áa]ximo/
+      /Solo puedes sacar ahora/
     );
 
     // Y la BD no registra el retiro atacante
@@ -190,7 +190,7 @@ describe('red-team 4: reparto contra snapshot viejo (#16)', () => {
 
     // ADR-0016: el reparto ya no está en la superficie; se prueba el
     // modelo (un teléfono en la versión anterior sí puede repartir).
-    await expect(useSociosStore().registrarReparto(800, 'ataque')).rejects.toThrow('Máximo');
+    await expect(useSociosStore().registrarReparto(800, 'ataque')).rejects.toThrow(/Solo puedes sacar ahora/);
 
     // El reparto atacante NO se materializa: disponible real = 100
     const dists = await db.distribuciones.toArray();

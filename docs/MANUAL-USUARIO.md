@@ -173,7 +173,7 @@ Esta sección agrupa el movimiento del dueño, los gastos, la merma, el arqueo y
 
 - **Meter dinero:** dinero tuyo que entra a la tienda (para empezar o para reforzar la caja). Escribe el monto y una nota opcional.
 - **Sacar dinero:** dinero que sale de la caja para ti. Escribe el monto y un concepto (obligatorio). No hay que elegir de dónde sale: la app lo descuenta primero de la ganancia y después del dinero metido, por dentro.
-- La pantalla muestra **Puedes sacar ahora**: lo que puedes sacar sin dejar la caja en negativo, y lo **por cobrar a clientes** (lo que aún deben por ventas fiadas). Si hay PIN activo, sacar dinero lo pide.
+- La pantalla muestra **Puedes sacar ahora**: el efectivo real que hay en caja y es tuyo para sacar, nunca más que el cajón. Lo que tienes en la tienda pero **no está en efectivo** (mercancía o fiados por cobrar) se nombra aparte: no se puede sacar hasta que entre a caja. También se ve lo **por cobrar a clientes**. Si intentas sacar más, el aviso dice el máximo real en efectivo. Si hay PIN activo, sacar dinero lo pide.
 - Los movimientos viejos de socios y repartos, si los hubiera de una versión anterior, siguen en el historial con su monto de siempre; no se pierde ninguno.
 
 ### Gastos y merma
@@ -188,18 +188,20 @@ Los gastos afectan a la **ganancia neta** del período. La pantalla muestra el t
 
 Un solo **Historial** cronológico agrupa los movimientos del dueño (meter y sacar dinero, incluidos los viejos de socios y repartos) y los gastos, con una insignia de tipo en cada fila (sacar dinero se muestra con signo negativo, como salida). Tiene **buscador** (por nombre, fecha o monto) y **filtro por tipo** (Todos, Movimiento del dueño, Gasto). Desde ahí se puede **Repetir** un gasto (formulario precargado y editable, con fecha de hoy), editarlo o eliminarlo.
 
+### Cerrar el día
+
+En Caja, tarjeta **Cerrar el día**: cuenta el efectivo del cajón (**Contar la caja**), mira el resumen de hoy (ventas, gastos, abonos, lo que te deben y lo que hay en caja) y el estado de la **copia fuera del teléfono** (al día o pendiente). Cerrar el día **no cierra el período ni congela la ganancia**: es lo de cada noche. Si contaste mal, **Corregir el conteo** lleva a corregir ese arqueo.
+
 ### Cerrar período
 
-1. En Caja, tarjeta **Cerrar período**, toca **Cerrar período y empezar nuevo**. Si tienes el PIN activo, la app lo pide antes de confirmar.
+Es una acción distinta de cerrar el día, en su propia tarjeta **Cerrar el período**.
+
+1. Toca **Cerrar período y empezar nuevo**. Si tienes el PIN activo, la app lo pide antes de confirmar, y el diálogo repite las cifras que se van a guardar (ventas y ganancia) y si contaste la caja hoy. Mientras los números cargan, o si la carga falló, el botón queda deshabilitado para no congelar cifras incompletas.
 2. La app calcula el resumen completo del período (ventas, compras, gastos, mermas, ganancia) y lo guarda como **cierre**.
 3. El período actual se reinicia: la fecha de inicio pasa a ser hoy y las cifras del dashboard empiezan desde cero.
 4. Los cierres quedan guardados y se pueden consultar en la tarjeta **Historial de cierres** (que muestra también la caja que había al cerrar) y eligiendo ese período en el Cuadre por período (en Resúmenes).
 
 > Cerrar el período no borra nada: ventas, compras y demás siguen en el historial. Solo marca el punto desde el que se cuentan las cifras del período actual. Si hay un turno abierto, la app avisa para que lo cierres antes y su cuadre quede en el historial del período.
-
-### Cerrar día
-
-Antes de cerrar el período, en Caja, tarjeta **Cerrar día**: arquea la caja y cierra el período directamente. (El paso de pedir cambios pendientes a los teléfonos de los empleados quedó desactivado con el sistema de cuentas el 2026-12-14; ver [Empleados y cuentas (desactivado)](#empleados-y-cuentas-desactivado).)
 
 ## Resúmenes
 
