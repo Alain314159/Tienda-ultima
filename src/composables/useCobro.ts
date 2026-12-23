@@ -5,6 +5,7 @@
  */
 import { ref, reactive, watch, nextTick } from 'vue';
 import { n, m } from '../utils/numero';
+import { EPSILON_DINERO } from '../utils/dinero';
 import { fmt } from '../utils/formato';
 import { mensajeErrorClaro } from '../utils/errorClaro';
 import { genId } from '../utils/id';
@@ -233,7 +234,7 @@ export function useCobro() {
       if (it.ventaRapida) {
         const ingreso = precioCobrado * n(it.cant);
         const costo = n(it.costo || 0) * n(it.cant);
-        if (ingreso < costo - 0.01) {
+        if (ingreso < costo - EPSILON_DINERO) {
           conPerdida.push({ nombre: it.nombre, ingreso, costo, perdida: costo - ingreso });
         }
         continue;
@@ -242,7 +243,7 @@ export function useCobro() {
       if (f.error) continue;
       consumirSimulado(lotesSimulados, f.lotesUsados);
       const ingreso = precioCobrado * n(it.cant);
-      if (ingreso < f.costoTotal - 0.01) {
+      if (ingreso < f.costoTotal - EPSILON_DINERO) {
         conPerdida.push({ nombre: it.nombre, ingreso, costo: f.costoTotal, perdida: f.costoTotal - ingreso });
       }
     }
@@ -375,7 +376,7 @@ export function useCobro() {
    */
   function fiarLoQueFalta() {
     actualizarRecibido();
-    if (!(n(cobroModal.recibido) > 0) || cobroModal.falta <= 0.01) return;
+    if (!(n(cobroModal.recibido) > 0) || cobroModal.falta <= EPSILON_DINERO) return;
     cobroModal.fiarLoQueFalta = true;
     cobroModal.metodoPago = 'fiado';
   }
@@ -604,9 +605,15 @@ export function useCobro() {
       const recibidoTecleado = n(cobroModal.recibido);
       const faltaReal = m(tot - recibidoTecleado);
       const esParcial =
-        cobroModal.metodoPago === 'fiado' && cobroModal.fiarLoQueFalta && recibidoTecleado > 0 && faltaReal > 0.01;
+        cobroModal.metodoPago === 'fiado' &&
+        cobroModal.fiarLoQueFalta &&
+        recibidoTecleado > 0 &&
+        faltaReal > EPSILON_DINERO;
       const metodoVenta: MetodoPagoVenta =
-        cobroModal.metodoPago === 'fiado' && cobroModal.fiarLoQueFalta && recibidoTecleado > 0 && faltaReal <= 0.01
+        cobroModal.metodoPago === 'fiado' &&
+        cobroModal.fiarLoQueFalta &&
+        recibidoTecleado > 0 &&
+        faltaReal <= EPSILON_DINERO
           ? 'efectivo'
           : cobroModal.metodoPago;
       const esFiado = metodoVenta === 'fiado';
@@ -989,7 +996,7 @@ export function useCobro() {
     if (cobroModal.metodoPago === 'fiado') {
       // Parcial ya cubierto (sumó un billete volviendo atrás): es
       // efectivo con vuelto, nunca un fiado de falta negativa.
-      if (cobroModal.fiarLoQueFalta && n(cobroModal.recibido) > 0 && faltaContra(cobroModal.total) <= 0.01) {
+      if (cobroModal.fiarLoQueFalta && n(cobroModal.recibido) > 0 && faltaContra(cobroModal.total) <= EPSILON_DINERO) {
         cobroModal.metodoPago = 'efectivo';
         cobroModal.fiarLoQueFalta = false;
         void procesarVenta();
@@ -1063,7 +1070,7 @@ export function useCobro() {
       return;
     }
     const falta = m(cobroModal.total - recibido);
-    if (falta > 0.01) {
+    if (falta > EPSILON_DINERO) {
       ui.confirmar({
         titulo: '⚠ Falta dinero',
         msg:

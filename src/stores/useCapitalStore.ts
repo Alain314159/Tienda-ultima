@@ -9,6 +9,7 @@ import { ref, computed } from 'vue';
 import type { MovCapital, Retiro } from '../types';
 import { esCapitalInicial, ID_CAPITAL_INICIAL } from '../types';
 import { n, m } from '../utils/numero';
+import { EPSILON_DINERO } from '../utils/dinero';
 import { ordenarPorFecha } from '../utils/fecha';
 import { genId } from '../utils/id';
 import { P } from '../utils/persistencia';
@@ -71,7 +72,7 @@ export function dividirSalidaDueno(
   capitalDisponible: number
 ): { deGanancia: number; deCapital: number; disponible: number } | null {
   const disponible = m(Math.max(0, n(gananciaDisponible) + n(capitalDisponible)));
-  if (n(monto) > disponible + 0.01) return null;
+  if (n(monto) > disponible + EPSILON_DINERO) return null;
   const deGanancia = m(Math.min(n(monto), Math.max(0, n(gananciaDisponible)), disponible));
   const deCapital = m(n(monto) - deGanancia);
   return { deGanancia, deCapital, disponible };
@@ -467,7 +468,7 @@ export const useCapitalStore = defineStore('capital', () => {
     const max = tipo === 'capital' ? capitalDisponible.value : gananciaDisponible.value;
     // #3/#28: el máximo que se anuncia nunca supera el efectivo real.
     const cajaFrescaAntes = await saldoCajaFresco();
-    if (monto > puedesSacarAhora(max, cajaFrescaAntes) + 0.01)
+    if (monto > puedesSacarAhora(max, cajaFrescaAntes) + EPSILON_DINERO)
       throw new Error(mensajeMaximoSacar(max, cajaFrescaAntes));
 
     // El id se decide antes de la transacción: lo necesita la
@@ -509,7 +510,7 @@ export const useCapitalStore = defineStore('capital', () => {
         // E2: la caja es el límite físico del retiro — con datos FRESCOS
         // (otra pestaña pudo vender/comprar/retirar después del snapshot).
         const cajaFresca = await saldoCajaFresco();
-        if (monto > puedesSacarAhora(disponibleReal, cajaFresca) + 0.01)
+        if (monto > puedesSacarAhora(disponibleReal, cajaFresca) + EPSILON_DINERO)
           throw new Error(mensajeMaximoSacar(disponibleReal, cajaFresca));
 
         await P(db.retiros, {
@@ -573,7 +574,7 @@ export const useCapitalStore = defineStore('capital', () => {
       saco === 'inversion' && perdida > 0
         ? ' Hay ' + fmt(perdida) + ' de pérdida registrada: la inversión disponible es menor que el importe aportado.'
         : '';
-    if (monto > maximoAhora + 0.01)
+    if (monto > maximoAhora + EPSILON_DINERO)
       throw new Error(
         'El retiro máximo de ' +
           nombreSaco +
@@ -613,7 +614,7 @@ export const useCapitalStore = defineStore('capital', () => {
         const dispSaco = saco === 'ganancia' ? sacosFrescos.ganancia : sacosFrescos.inversion;
         const cajaFresca = await saldoCajaFresco();
         const maximoFresco = m(Math.min(dispSaco, Math.max(0, cajaFresca)));
-        if (monto > maximoFresco + 0.01)
+        if (monto > maximoFresco + EPSILON_DINERO)
           throw new Error(
             'El retiro máximo de ' +
               nombreSaco +
@@ -757,7 +758,7 @@ export const useCapitalStore = defineStore('capital', () => {
     let gananciaDespues = 0;
     await db.transaction('rw', TABLAS_DINERO_DUENO(), async () => {
       const { gananciaDisp } = await disponiblesFrescosExcluyendo(new Set());
-      if (monto > gananciaDisp + 0.01) {
+      if (monto > gananciaDisp + EPSILON_DINERO) {
         throw new Error(
           'El monto máximo a capitalizar es ' +
             fmt(Math.max(0, gananciaDisp)) +
@@ -834,10 +835,10 @@ export const useCapitalStore = defineStore('capital', () => {
       const enRetiros = m(rets.reduce((s, x) => s + n(x.monto), 0));
       const antes = m(Math.max(enCapital, enRetiros));
       resultado.antesMonto = antes;
-      const completo = Math.abs(enCapital - enRetiros) <= 0.01;
+      const completo = Math.abs(enCapital - enRetiros) <= EPSILON_DINERO;
       if (nuevo === antes && completo) return; // doble toque / mismo valor
       const { gananciaDisp } = await disponiblesFrescosExcluyendo(new Set(rets.map((r) => r.id)));
-      if (nuevo > gananciaDisp + 0.01) {
+      if (nuevo > gananciaDisp + EPSILON_DINERO) {
         throw new Error(
           'El monto máximo a capitalizar es ' +
             fmt(Math.max(0, gananciaDisp)) +
@@ -941,7 +942,7 @@ export const useCapitalStore = defineStore('capital', () => {
     // duplicado se anula, sin inventar capital.
     if (modo === 'completar' && enCapital > 0 && enRetiros > 0 && enCapital !== enRetiros) {
       const { gananciaDisp } = await disponiblesFrescosExcluyendo(new Set(rets0.map((r) => r.id)));
-      if (destino > gananciaDisp + 0.01) destino = Math.min(enCapital, enRetiros);
+      if (destino > gananciaDisp + EPSILON_DINERO) destino = Math.min(enCapital, enRetiros);
     }
     return corregirDejarGanancia(
       traspasoId,
@@ -987,7 +988,7 @@ export const useCapitalStore = defineStore('capital', () => {
         // tuyo) en negativo en silencio: se bloquea con la salida.
         const cajaFresca = await saldoCajaFresco();
         const cajaDespues = m(cajaFresca + (nuevo - antes));
-        if (cajaDespues < -0.01) {
+        if (cajaDespues < -EPSILON_DINERO) {
           throw new Error(
             'No es posible: el efectivo en caja es ' +
               fmt(Math.max(0, cajaFresca)) +
@@ -997,7 +998,7 @@ export const useCapitalStore = defineStore('capital', () => {
           );
         }
         const { gananciaDisp, capitalDisp } = await disponiblesFrescosExcluyendo(new Set());
-        if (m(gananciaDisp + capitalDisp + (nuevo - antes)) < -0.01) {
+        if (m(gananciaDisp + capitalDisp + (nuevo - antes)) < -EPSILON_DINERO) {
           throw new Error('No es posible: ese importe ya salió de la tienda en mercancía o retiros.');
         }
         const corregida: MovCapital = {
@@ -1047,7 +1048,7 @@ export const useCapitalStore = defineStore('capital', () => {
         const sacosExcl = sacosDueno(gananciaDisp, capitalDisp);
         const enSaco = tipoSaco === 'capital' ? sacosExcl.inversion : sacosExcl.ganancia;
         const maximo = m(Math.min(enSaco, efectivoParaEste));
-        if (nuevo > maximo + 0.01) {
+        if (nuevo > maximo + EPSILON_DINERO) {
           const nombreSaco = tipoSaco === 'capital' ? 'la inversión' : 'la ganancia disponible';
           throw new Error(
             'El monto supera ' +
@@ -1069,7 +1070,7 @@ export const useCapitalStore = defineStore('capital', () => {
         destinoPorTipo = tipoSaco === 'capital' ? { ganancia: 0, capital: nuevo } : { ganancia: nuevo, capital: 0 };
       } else {
         const division = dividirSalidaDueno(nuevo, gananciaDisp, capitalDisp);
-        if (!division || nuevo > efectivoParaEste + 0.01) {
+        if (!division || nuevo > efectivoParaEste + EPSILON_DINERO) {
           throw new Error(
             'No es posible: el efectivo en caja es ' +
               fmt(Math.max(0, cajaFresca)) +

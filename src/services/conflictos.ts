@@ -33,6 +33,7 @@
  * `P()` (cambios registrados, así las marcas se sincronizan).
  */
 import type Dexie from 'dexie';
+import { EPSILON_DINERO } from '../utils/dinero';
 import type { Table } from 'dexie';
 import type { Ajuste, Cierre, Lote, Venta } from '../types';
 import { rejugarStock } from './fifo';
@@ -159,7 +160,7 @@ export function cierreReconciliaConVentas(rango: RangoCierre, candidatas: Venta[
   if (rango.numVentas === null || rango.ventasTotal === null) return false;
   if (candidatas.length !== rango.numVentas) return false;
   const suma = candidatas.reduce((s, v) => s + (Number(v.total) || 0), 0);
-  return Math.abs(suma - rango.ventasTotal) < 0.01;
+  return Math.abs(suma - rango.ventasTotal) < EPSILON_DINERO;
 }
 
 /**

@@ -12,6 +12,7 @@ import {
   type CorreccionArqueo,
 } from '../types/correcciones';
 import { n, m } from '../utils/numero';
+import { EPSILON_DINERO } from '../utils/dinero';
 import { fmt, fmtFecha } from '../utils/formato';
 import { genId } from '../utils/id';
 import { P } from '../utils/persistencia';
@@ -151,7 +152,8 @@ export function prepararCorreccionArqueo(
       : antesDiferencia;
   // Si la diferencia original no creó movimiento (≤ 0,01 y sin
   // movId), nunca entró en caja: el original efectivo es 0.
-  const diferenciaOriginalEfectiva = Math.abs(diferenciaOriginal) <= 0.01 && !arqueo.movId ? 0 : diferenciaOriginal;
+  const diferenciaOriginalEfectiva =
+    Math.abs(diferenciaOriginal) <= EPSILON_DINERO && !arqueo.movId ? 0 : diferenciaOriginal;
   const motivoFinal = (motivo || '').trim().slice(0, MOTIVO_CORRECCION_MAX) || MOTIVO_CORRECCION_PRESELECCIONADO;
   const idActual = idMovCorreccionArqueo(arqueo.id, contexto.periodoInicio);
   const existentes = (contexto.compensatorios || []).filter((x) => esCompensatorioArqueo(x, arqueo.id));
@@ -396,7 +398,7 @@ export const useCajaStore = defineStore('caja', () => {
       const billetesLimpios = billetes ? limpiarConteo(billetes) : undefined;
       if (billetesLimpios && Object.keys(billetesLimpios).length > 0) {
         const totalContado = totalBilletes(billetesLimpios);
-        if (Math.abs(totalContado - n(cajaFisica)) > 0.01) {
+        if (Math.abs(totalContado - n(cajaFisica)) > EPSILON_DINERO) {
           throw new Error(
             'El conteo por billetes suma ' +
               fmt(totalContado) +
@@ -419,7 +421,7 @@ export const useCajaStore = defineStore('caja', () => {
           const sistema = await saldoCajaFresco(n(useConfigStore().capitalInicial));
           const diferencia = m(n(cajaFisica) - sistema);
           ajuste =
-            Math.abs(diferencia) > 0.01
+            Math.abs(diferencia) > EPSILON_DINERO
               ? {
                   id: genId('mc'),
                   fecha: new Date().toISOString(),

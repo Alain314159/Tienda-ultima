@@ -4,6 +4,7 @@
  */
 import type { LoteUsado, Producto } from './productos';
 import { n, m } from '../utils/numero';
+import { EPSILON_DINERO } from '../utils/dinero';
 
 /** Item del carrito de venta en curso. */
 export interface ItemCarrito {
@@ -139,7 +140,7 @@ export interface EstadoPrecioLinea {
  */
 export function estadoPrecioLinea(it: ItemCarrito, umbralDescuentoPct: number, ganancia: number): EstadoPrecioLinea {
   const cobrado = precioConDescuento(it.precio, it.descuento);
-  const bajoCosto = ganancia < -0.01;
+  const bajoCosto = ganancia < -EPSILON_DINERO;
   if (it.ventaRapida || it.precioNormal == null || it.precioNormal === '') {
     return { tipo: 'normal', normal: cobrado, cobrado, pct: 0, rebajaGrande: false, bajoCosto };
   }
