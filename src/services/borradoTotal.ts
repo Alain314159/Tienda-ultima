@@ -108,7 +108,13 @@ export const CLAVES_LOCALES_BORRADO = [
 ] as const;
 
 /** Prefijos de claves propias con sufijo variable (logs, bloqueos por usuario). */
-export const PREFIJOS_LOCALES_BORRADO = ['log_', 'tp-empleado-bloqueo:'] as const;
+export const PREFIJOS_LOCALES_BORRADO = [
+  'log_',
+  'tp-empleado-bloqueo:',
+  // Diario de intención (tanda 4): intenciones de la tienda borrada
+  // no deben reconciliarse contra la tienda nueva.
+  'intencionPro:',
+] as const;
 
 /** Claves que abren las copias conservadas: solo caen si las copias caen. */
 const CLAVES_DE_COPIAS = ['autosave_clave_dispositivo', 'autosave_salt_pin'] as const;

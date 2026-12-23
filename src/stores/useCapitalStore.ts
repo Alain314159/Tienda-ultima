@@ -21,6 +21,7 @@ import { saldoCajaFresco } from '../services/saldoCaja';
 import { mensajeMaximoSacar, puedesSacarAhora } from '../services/puedesSacar';
 import { gananciasAcumuladasFrescas, capitalTotalFresco } from '../services/ganancias';
 import { crearRegistroCargas } from './cargaPerezosa';
+import { claveIntencion, huellaDe, limpiarIntencion, prepararIntencion } from '../services/diarioIntencion';
 import { agregadoVigente } from './agregadosArranque';
 import { useSociosStore } from './useSociosStore';
 import { fmt } from '../utils/formato';
@@ -465,66 +466,95 @@ export const useCapitalStore = defineStore('capital', () => {
 
     if (!concepto) throw new Error('Concepto obligatorio');
 
+    // Idempotencia fuerte (tanda 4, patrón del cobro): intención
+    // persistida antes de cualquier chequeo de disponible — tras un
+    // apagón que sí guardó, el disponible ya bajó y el pre-check
+    // rechazaría el reintento como si no cupiera, o peor, un segundo
+    // retiro igual cabría y duplicaría la salida de dinero.
+    const clave = claveIntencion('retiro');
+    const huella = huellaDe(['retiro', monto, concepto, tipo, datos.socioId || null]);
+    const { id: retiroId, reutilizada } = prepararIntencion({
+      clave,
+      tipo: 'retiro',
+      huella,
+      resumen: 'el retiro de ' + fmt(monto),
+      prefijoId: 'r',
+    });
+    if (reutilizada && (await db.retiros.get(retiroId))) {
+      limpiarIntencion(clave, retiroId);
+      await cargarRetiros();
+      return { exito: true, tipo, yaEstaba: true };
+    }
+
     const max = tipo === 'capital' ? capitalDisponible.value : gananciaDisponible.value;
     // #3/#28: el máximo que se anuncia nunca supera el efectivo real.
     const cajaFrescaAntes = await saldoCajaFresco();
-    if (monto > puedesSacarAhora(max, cajaFrescaAntes) + EPSILON_DINERO)
+    if (monto > puedesSacarAhora(max, cajaFrescaAntes) + EPSILON_DINERO) {
+      limpiarIntencion(clave, retiroId);
       throw new Error(mensajeMaximoSacar(max, cajaFrescaAntes));
+    }
 
-    // El id se decide antes de la transacción: lo necesita la
+    // El id ya se decidió en la intención (arriba): lo necesita la
     // regeneración incremental del libro (P2-B, 4.4).
-    const retiroId = genId('r');
-    await db.transaction(
-      'rw',
-      [
-        db.retiros,
-        db.cambios,
-        db.ventas,
-        db.compras,
-        db.capital,
-        db.socios,
-        db.movCaja,
-        db.config,
-        db.cierres,
-        db.gastos,
-        db.ajustes,
-        db.lotes,
-      ],
-      async () => {
-        // Retiros FRESCOS: lo que la otra pestaña retiró después del snapshot
-        const frescos = await db.retiros.toArray();
-        const yaRetirado = m(
-          frescos
-            .filter((r) =>
-              tipo === 'capital' ? r.tipoRetiro === 'capital' : (r.tipoRetiro || 'ganancia') === 'ganancia'
-            )
-            .reduce((s, r) => s + n(r.monto), 0)
-        );
-        // Auditoría 23: acumulado fresco, no snapshot reactivo.
-        const acumulado =
-          tipo === 'capital'
-            ? await capitalTotalFresco(useConfigStore().capitalInicial)
-            : await gananciasAcumuladasFrescas(useConfigStore().periodoInicio);
-        const fantasma = tipo === 'capital' ? fantasmaTraspaso(await db.capital.toArray(), frescos) : 0;
-        const disponibleReal = m(acumulado - yaRetirado - fantasma);
-        // E2: la caja es el límite físico del retiro — con datos FRESCOS
-        // (otra pestaña pudo vender/comprar/retirar después del snapshot).
-        const cajaFresca = await saldoCajaFresco();
-        if (monto > puedesSacarAhora(disponibleReal, cajaFresca) + EPSILON_DINERO)
-          throw new Error(mensajeMaximoSacar(disponibleReal, cajaFresca));
+    try {
+      await db.transaction(
+        'rw',
+        [
+          db.retiros,
+          db.cambios,
+          db.ventas,
+          db.compras,
+          db.capital,
+          db.socios,
+          db.movCaja,
+          db.config,
+          db.cierres,
+          db.gastos,
+          db.ajustes,
+          db.lotes,
+        ],
+        async () => {
+          // Retiros FRESCOS: lo que la otra pestaña retiró después del snapshot
+          const frescos = await db.retiros.toArray();
+          const yaRetirado = m(
+            frescos
+              .filter((r) =>
+                tipo === 'capital' ? r.tipoRetiro === 'capital' : (r.tipoRetiro || 'ganancia') === 'ganancia'
+              )
+              .reduce((s, r) => s + n(r.monto), 0)
+          );
+          // Auditoría 23: acumulado fresco, no snapshot reactivo.
+          const acumulado =
+            tipo === 'capital'
+              ? await capitalTotalFresco(useConfigStore().capitalInicial)
+              : await gananciasAcumuladasFrescas(useConfigStore().periodoInicio);
+          const fantasma = tipo === 'capital' ? fantasmaTraspaso(await db.capital.toArray(), frescos) : 0;
+          const disponibleReal = m(acumulado - yaRetirado - fantasma);
+          // E2: la caja es el límite físico del retiro — con datos FRESCOS
+          // (otra pestaña pudo vender/comprar/retirar después del snapshot).
+          const cajaFresca = await saldoCajaFresco();
+          if (monto > puedesSacarAhora(disponibleReal, cajaFresca) + EPSILON_DINERO)
+            throw new Error(mensajeMaximoSacar(disponibleReal, cajaFresca));
 
-        await P(db.retiros, {
-          id: retiroId,
-          fecha: new Date().toISOString(),
-          monto,
-          concepto,
-          tipoRetiro: tipo,
-          socioId: datos.socioId || null,
-        });
-      }
-    );
+          await P(db.retiros, {
+            id: retiroId,
+            fecha: new Date().toISOString(),
+            monto,
+            concepto,
+            tipoRetiro: tipo,
+            socioId: datos.socioId || null,
+          });
+        }
+      );
+    } catch (e) {
+      // Revirtió entera o el pre-check interno rechazó: no quedó
+      // retiro y el error se muestra; la intención no sobrevive.
+      limpiarIntencion(clave, retiroId);
+      throw e;
+    }
 
     await cargarRetiros();
+    limpiarIntencion(clave, retiroId);
     // Los retiros entran al libro diario: solo su asiento (P2-B, 4.4)
     programarRegeneracionAsientos(250, [{ tabla: 'retiros', id: retiroId }]).catch((e) =>
       console.warn('regenerar asientos', e)
@@ -564,6 +594,26 @@ export const useCapitalStore = defineStore('capital', () => {
     if (datos.saco !== 'ganancia' && datos.saco !== 'inversion')
       throw new Error('Elige si retiras ganancias o inversión');
     const saco = datos.saco;
+    // Idempotencia fuerte (tanda 4): misma intención que el retiro,
+    // antes del pre-check de máximo; el grupo deriva del id.
+    const clave = claveIntencion('retiro');
+    const huella = huellaDe(['salida-dueno', monto, concepto, saco]);
+    const { id, reutilizada } = prepararIntencion({
+      clave,
+      tipo: 'retiro',
+      huella,
+      resumen: 'el retiro de ' + fmt(monto),
+      prefijoId: 'r',
+    });
+    const grupoId = 'grp-' + id;
+    if (reutilizada) {
+      const yaGuardado = await db.retiros.get(id);
+      if (yaGuardado) {
+        limpiarIntencion(clave, id);
+        await cargarRetiros();
+        return { exito: true, filas: 1, grupoId: yaGuardado.grupoId || grupoId, ids: [id], saco, yaEstaba: true };
+      }
+    }
     const nombreSaco = saco === 'ganancia' ? 'la ganancia disponible' : 'la inversión';
     const maximoSaco = saco === 'ganancia' ? gananciaSinRetirar.value : inversionDisponible.value;
     const cajaFrescaAntes = await saldoCajaFresco();
@@ -574,7 +624,8 @@ export const useCapitalStore = defineStore('capital', () => {
       saco === 'inversion' && perdida > 0
         ? ' Hay ' + fmt(perdida) + ' de pérdida registrada: la inversión disponible es menor que el importe aportado.'
         : '';
-    if (monto > maximoAhora + EPSILON_DINERO)
+    if (monto > maximoAhora + EPSILON_DINERO) {
+      limpiarIntencion(clave, id);
       throw new Error(
         'El retiro máximo de ' +
           nombreSaco +
@@ -587,59 +638,64 @@ export const useCapitalStore = defineStore('capital', () => {
           '. El importe en mercancía o cuentas por cobrar aún no es efectivo.' +
           frasePerdida(perdidaInversion.value)
       );
+    }
 
-    const grupoId = genId('grp');
-    const id = genId('r');
-    await db.transaction(
-      'rw',
-      [
-        db.retiros,
-        db.cambios,
-        db.ventas,
-        db.compras,
-        db.capital,
-        db.socios,
-        db.movCaja,
-        db.config,
-        db.cierres,
-        db.gastos,
-        db.ajustes,
-        db.lotes,
-      ],
-      async () => {
-        const { gananciaDisp, capitalDisp } = await disponiblesFrescosExcluyendo(new Set());
-        // Saco neto fresco: la pérdida también manda dentro de la
-        // transacción, no solo en el pre-check reactivo.
-        const sacosFrescos = sacosDueno(gananciaDisp, capitalDisp);
-        const dispSaco = saco === 'ganancia' ? sacosFrescos.ganancia : sacosFrescos.inversion;
-        const cajaFresca = await saldoCajaFresco();
-        const maximoFresco = m(Math.min(dispSaco, Math.max(0, cajaFresca)));
-        if (monto > maximoFresco + EPSILON_DINERO)
-          throw new Error(
-            'El retiro máximo de ' +
-              nombreSaco +
-              ' es ' +
-              fmt(maximoFresco) +
-              '. Saldo disponible: ' +
-              fmt(m(dispSaco)) +
-              '. Efectivo en caja: ' +
-              fmt(Math.max(0, cajaFresca)) +
-              '. El importe en mercancía o cuentas por cobrar aún no es efectivo.' +
-              frasePerdida(sacosFrescos.perdida)
-          );
-        await P(db.retiros, {
-          id,
-          fecha: new Date().toISOString(),
-          monto,
-          concepto,
-          tipoRetiro: saco === 'ganancia' ? 'ganancia' : 'capital',
-          socioId: null,
-          grupoId,
-        });
-      }
-    );
+    try {
+      await db.transaction(
+        'rw',
+        [
+          db.retiros,
+          db.cambios,
+          db.ventas,
+          db.compras,
+          db.capital,
+          db.socios,
+          db.movCaja,
+          db.config,
+          db.cierres,
+          db.gastos,
+          db.ajustes,
+          db.lotes,
+        ],
+        async () => {
+          const { gananciaDisp, capitalDisp } = await disponiblesFrescosExcluyendo(new Set());
+          // Saco neto fresco: la pérdida también manda dentro de la
+          // transacción, no solo en el pre-check reactivo.
+          const sacosFrescos = sacosDueno(gananciaDisp, capitalDisp);
+          const dispSaco = saco === 'ganancia' ? sacosFrescos.ganancia : sacosFrescos.inversion;
+          const cajaFresca = await saldoCajaFresco();
+          const maximoFresco = m(Math.min(dispSaco, Math.max(0, cajaFresca)));
+          if (monto > maximoFresco + EPSILON_DINERO)
+            throw new Error(
+              'El retiro máximo de ' +
+                nombreSaco +
+                ' es ' +
+                fmt(maximoFresco) +
+                '. Saldo disponible: ' +
+                fmt(m(dispSaco)) +
+                '. Efectivo en caja: ' +
+                fmt(Math.max(0, cajaFresca)) +
+                '. El importe en mercancía o cuentas por cobrar aún no es efectivo.' +
+                frasePerdida(sacosFrescos.perdida)
+            );
+          await P(db.retiros, {
+            id,
+            fecha: new Date().toISOString(),
+            monto,
+            concepto,
+            tipoRetiro: saco === 'ganancia' ? 'ganancia' : 'capital',
+            socioId: null,
+            grupoId,
+          });
+        }
+      );
+    } catch (e) {
+      limpiarIntencion(clave, id);
+      throw e;
+    }
 
     await cargarRetiros();
+    limpiarIntencion(clave, id);
     programarRegeneracionAsientos(250, [{ tabla: 'retiros', id }]).catch((e) => console.warn('regenerar asientos', e));
     return { exito: true, filas: 1, grupoId, ids: [id], saco };
   }

@@ -33,6 +33,19 @@ import { nuevoFiado } from '../stores/useFiadosStore';
 import { DENOMINACIONES } from '../utils/billetes';
 import { hoyLocal } from '../utils/fecha';
 import { Log } from '../services/logger';
+import {
+  CLAVE_VENTA_EN_CURSO,
+  huellaCarrito,
+  leerIntencion,
+  guardarIntencion,
+  limpiarIntencion,
+  idMovInicialDeVenta,
+} from '../services/diarioIntencion';
+
+// La clave y la huella viven en el diario de intención (tanda 4): el
+// cobro fue el patrón original y compra/abono/gasto/arqueo/retiro lo
+// generalizan desde ahí. Se re-exportan para no romper importadores.
+export { CLAVE_VENTA_EN_CURSO, huellaCarrito };
 
 // P1-C: monedas de 1 y 5 (antes empezaba en 10). El campo «Dinero
 // recibido» sigue siendo el campo libre: cualquier monto no tiene que
@@ -45,15 +58,17 @@ import { Log } from '../services/logger';
 // el conteo por denominación del arqueo (#9, mercado 2).
 
 /**
- * Venta en curso (idempotencia del cobro, P0-2+3): el id de la venta que
- * se está procesando se persiste en localStorage ANTES de tocar la BD.
- * Si el cobro falla tras el timeout y el usuario reintenta, se reutiliza
- * el MISMO id (mismo carrito) y antes de procesar se comprueba si esa
- * venta ya quedó guardada: así un reintento nunca crea una segunda venta.
- * Se limpia al confirmar éxito o al confirmar que ya estaba guardada;
- * en fracaso definitivo se CONSERVA para que el reintento reutilice el id.
+ * Venta en curso (idempotencia del cobro, P0-2+3; diario de intención
+ * en la tanda 4): el id de la venta que se está procesando se
+ * persiste en localStorage ANTES de tocar la BD, con la huella del
+ * carrito. Si el cobro falla tras el timeout y el usuario reintenta,
+ * se reutiliza el MISMO id y antes de procesar se comprueba si esa
+ * venta ya quedó guardada: así un reintento nunca crea una segunda
+ * venta. Se limpia al confirmar éxito o al confirmar que ya estaba
+ * guardada; en fracaso definitivo se CONSERVA para que el reintento
+ * reutilice el id, y si hay apagón la reconciliación de arranque la
+ * resuelve (ver services/diarioIntencion).
  */
-export const CLAVE_VENTA_EN_CURSO = 'ventaEnCursoPro';
 
 /**
  * Decisión al deshacer un cobro parcial «fiar lo que falta» (P2-5).
@@ -76,41 +91,6 @@ export function decisionDeshacerParcial(
   if (vivos.length === 1 && vivos[0]?.movId === movIdInicial) return 'corregir-inicial';
   if (vivos.length === 0 && abonos.some((a) => a.movId === movIdInicial)) return 'ya-corregido';
   return 'bloqueado';
-}
-
-/** Huella del contenido del carrito: dos cobros con la misma huella son la misma venta. */
-export function huellaCarrito(
-  items: {
-    productoId: string;
-    cant: number | string;
-    precio: number | string;
-    descuento?: number | string;
-    unidad?: string;
-  }[]
-): string {
-  // P12: el descuento forma parte de la huella — el mismo carrito con
-  // otro descuento es otra venta (otro total) y no debe reutilizar el id
-  // de la anterior.
-  return JSON.stringify(
-    items.map((it) => [it.productoId, n(it.cant), nDinero(it.precio), nDinero(it.descuento ?? 0), it.unidad || ''])
-  );
-}
-
-interface VentaEnCurso {
-  id: string;
-  huella: string;
-}
-
-function leerVentaEnCurso(): VentaEnCurso | null {
-  try {
-    const raw = localStorage.getItem(CLAVE_VENTA_EN_CURSO);
-    if (!raw) return null;
-    const v = JSON.parse(raw) as VentaEnCurso;
-    if (!v || typeof v.id !== 'string' || typeof v.huella !== 'string') return null;
-    return v;
-  } catch {
-    return null;
-  }
 }
 
 export function useCobro() {
@@ -554,15 +534,19 @@ export function useCobro() {
       // anterior sí terminó aunque el watchdog no lo confirmara), NO se
       // vuelve a procesar: se cierra el flujo como éxito.
       const huella = huellaCarrito(ventasStore.carrito);
-      const enCurso = leerVentaEnCurso();
+      const enCurso = leerIntencion(CLAVE_VENTA_EN_CURSO);
       const ventaId = enCurso && enCurso.huella === huella ? enCurso.id : genId('v');
-      try {
-        localStorage.setItem(CLAVE_VENTA_EN_CURSO, JSON.stringify({ id: ventaId, huella }));
-      } catch (e) {
-        // Sin la marca de venta en curso se pierde la idempotencia ante un
-        // reintento (1.3): que quede rastro, aunque el cobro sigue.
-        console.warn('cobro: no se pudo guardar la venta en curso', e);
-      }
+      // Diario de intención (tanda 4): ts + resumen para que la
+      // reconciliación de arranque resuelva un apagón a mitad de
+      // cobro. Campos opcionales: un teléfono en la versión anterior
+      // lee id/huella e ignora el resto.
+      guardarIntencion(CLAVE_VENTA_EN_CURSO, {
+        tipo: 'venta',
+        id: ventaId,
+        huella,
+        ts: Date.now(),
+        resumen: 'la venta de ' + fmt(tot),
+      });
       let yaGuardada = false;
       try {
         yaGuardada = (await db.ventas.get(ventaId)) != null;
@@ -570,7 +554,7 @@ export function useCobro() {
         console.warn('No se pudo comprobar si la venta ya estaba guardada; se sigue con el cobro.', e);
       }
       if (yaGuardada) {
-        localStorage.removeItem(CLAVE_VENTA_EN_CURSO);
+        limpiarIntencion(CLAVE_VENTA_EN_CURSO, ventaId);
         ventasStore.carrito = [];
         localStorage.removeItem('carritoPro');
         ui.cobroAbierto = false;
@@ -656,7 +640,10 @@ export function useCobro() {
       // (resuelto por clave plegada contra la BD fresca: «Maria» con
       // «María» ya en el directorio es María, sin duplicar la deuda),
       // así abandonar el modal no deja huérfanos.
-      const movIdInicial = esParcial ? genId('mc') : '';
+      // Ids espejo derivados del id de venta (tanda 4): re-ejecutar
+      // este cobro escribe el mismo fiado/abono inicial/espejo, nunca
+      // gemelos. El fiado y el abono inicial los deriva nuevoFiado.
+      const movIdInicial = esParcial ? idMovInicialDeVenta(ventaId) : '';
       let fiadoGuardado: import('../types').Fiado | null = null as import('../types').Fiado | null;
       let clienteResuelto: { id: string; nombre: string } | null = null as { id: string; nombre: string } | null;
 
@@ -803,7 +790,7 @@ export function useCobro() {
       }
 
       // Venta confirmada: ya no hay venta en curso que reintentar.
-      localStorage.removeItem(CLAVE_VENTA_EN_CURSO);
+      limpiarIntencion(CLAVE_VENTA_EN_CURSO, ventaId);
 
       // Liberar la UI de inmediato (evita "Procesando..." si una
       // notificacion se queda colgada por red lenta o SW no listo)
