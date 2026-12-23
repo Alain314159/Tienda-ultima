@@ -101,9 +101,8 @@ if (esNativo()) {
     // hoja Editar/Archivar, modal de abono, escáner) y la ficha de
     // cliente, que vuelve a la lista de clientes.
     const destino = useUIStore().manejarBotonAtras(router.currentRoute.value.name as string | undefined);
-    if (destino === 'clientes') router.push({ name: 'clientes' });
-    else if (destino === 'dashboard') router.push({ name: 'dashboard' });
-    else if (destino === 'minimizar') CapApp.minimizeApp();
+    if (destino === 'minimizar') CapApp.minimizeApp();
+    else if (destino !== 'cerrado') void router.replace({ name: destino });
   });
 }
 

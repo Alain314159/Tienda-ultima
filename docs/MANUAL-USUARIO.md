@@ -2,15 +2,15 @@
 
 > **Lector:** quien usa la app ·
 > **Tipo:** guía · **Versión de la app:** la vigente en `package.json` ·
-> **Última revisión:** 2026-12-22 (UX de una persona: gasto y producto cortos, merma con buscador, Hoy en Inicio, repetir compra/gasto, dinero inicial, fiado con botones y Ajustes con Mantenimiento al fondo. Antes el mismo día, Compras: crear el producto si la búsqueda no lo encuentra y modificar el precio de venta desde la compra. Antes, 2026-12-16, oleada 4: versión 7.2.0; notificaciones programadas que suenan con la app cerrada. Antes, oleada 3: versión 7.1.0; clientes que sincronizan entre teléfonos y pantalla de Ventas en conflicto. Antes, oleada 2: botón atrás cierra los diálogos locales, Caja con lo diario primero, comparar dos períodos en Resúmenes, abonar desde la ficha del cliente y oferta de registrar la compra al crear un producto) · **Estado:** vigente
+> **Última revisión:** 2026-12-23 (navegación: Fiados en la barra con contador de vencidos, Compras y Clientes primeras en Más, atrás vuelve a la sección anterior y la app abre donde estabas el mismo día. Antes, 2026-12-22, UX de una persona: gasto y producto cortos, merma con buscador, Hoy en Inicio, repetir compra/gasto, dinero inicial, fiado con botones y Ajustes con Mantenimiento al fondo. Antes el mismo día, Compras: crear el producto si la búsqueda no lo encuentra y modificar el precio de venta desde la compra. Antes, 2026-12-16, oleada 4: versión 7.2.0; notificaciones programadas que suenan con la app cerrada. Antes, oleada 3: versión 7.1.0; clientes que sincronizan entre teléfonos y pantalla de Ventas en conflicto. Antes, oleada 2: botón atrás cierra los diálogos locales, Caja con lo diario primero, comparar dos períodos en Resúmenes, abonar desde la ficha del cliente y oferta de registrar la compra al crear un producto) · **Estado:** vigente
 
 Guía de uso de la app, sección por sección. Todo funciona sin internet: los datos se guardan en el teléfono y la sincronización (nube o WiFi) es opcional. Los importes se muestran en la moneda configurada y las fechas se interpretan en la hora local del teléfono.
 
-La barra inferior tiene cuatro secciones fijas — **Inicio, Ventas, Compras, Inventario** — y el botón **Más**, que abre el resto, agrupado en tres grupos: **Tienda** (Fiados), **Finanzas** (Caja, Resúmenes) y **Ajustes**. Los **Clientes** se abren desde **Fiados** (directorio y ficha de cada deudor). La **nube** se abre tocando el indicador de sincronización de la cabecera, y dentro de **Nube y sincronización** está **Pasar a otro teléfono sin internet** (Compartir por WiFi).
+La barra inferior tiene cuatro secciones fijas — **Inicio, Ventas, Fiados, Inventario** — y el botón **Más**, que abre el resto, agrupado en tres grupos: **Tienda** (Compras, Clientes), **Finanzas** (Caja, Resúmenes) y **Ajustes**. Sobre **Fiados** aparece un contador rojo con los fiados vencidos (hasta «9+»); si no hay contador, no hay vencidos. Sobre **Más** aparece el contador de ventas en conflicto cuando hay alguna. Tocar la sección en la que ya estás sube al principio de la lista. Al abrir la app el mismo día vuelves a la sección donde estabas; en un día nuevo abre en **Inicio**, y si quedó un carrito a medias abre en **Ventas**. La **nube** se abre tocando el indicador de sincronización de la cabecera, y dentro de **Nube y sincronización** está **Pasar a otro teléfono sin internet** (Compartir por WiFi).
 
 > **Consejo:** arriba de cada pantalla hay un icono de lupa para la búsqueda global (ver [Búsqueda global](#búsqueda-global)). El nombre de la tienda se cambia en **Ajustes**.
 >
-> **Botón atrás (Android):** cierra primero lo que tengas abierto (cobro, formulario de producto, opciones de un producto, abono de un fiado, ajustes…); si escribiste algo en un formulario, te pregunta antes de descartarlo, para que no pierdas lo tecleado. Desde la ficha de un cliente, atrás vuelve a la lista de clientes.
+> **Botón atrás (Android):** cierra primero lo que tengas abierto (cobro, formulario de producto, opciones de un producto, abono de un fiado, ajustes…); si escribiste algo en un formulario, te pregunta antes de descartarlo, para que no pierdas lo tecleado, y atrás cancela esa pregunta sin perder lo escrito. Sin nada abierto, atrás vuelve a la sección anterior (no siempre a Inicio); en Inicio, minimiza la app. Desde la ficha de un cliente, atrás vuelve a la lista de clientes.
 
 ---
 
@@ -71,7 +71,7 @@ El precio de un producto queda **congelado al entrar al carrito**: si el precio 
 
 ## Fiados (ventas a crédito)
 
-**Ruta:** **Más → Fiados**.
+**Ruta:** barra inferior → **Fiados**.
 
 Un fiado es una venta que el cliente **debe**: se lleva la mercancía y paga después, en uno o varios abonos. El cliente se escribe por nombre en cada venta y la app lo reúne en el directorio de **Clientes** (solo quienes deben o han debido).
 
@@ -98,7 +98,7 @@ Cada fiado muestra cliente, fecha de la venta, total, lo abonado, el **saldo pen
 
 ### Directorio y ficha de cliente
 
-En **Más → Fiados → Ver directorio de clientes** están solo las personas que deben o han debido (no cada comprador en efectivo). Toca un cliente para ver su ficha: cuánto debe, su historial de fiados, y sus datos (teléfono, notas y límite de crédito opcional). Desde la ficha puedes **Abonar** o **Saldar** cada fiado sin salir de ella, y recordarle la deuda por WhatsApp si tiene teléfono. Los clientes **sincronizan entre tus teléfonos** (nube y WiFi): si el mismo cliente se creó en dos teléfonos, la app los fusiona por nombre y los fiados quedan enlazados a la ficha que sobrevive.
+En **Fiados → Ver directorio de clientes** (también **Más → Clientes**) están solo las personas que deben o han debido (no cada comprador en efectivo). Toca un cliente para ver su ficha: cuánto debe, su historial de fiados, y sus datos (teléfono, notas y límite de crédito opcional). Desde la ficha puedes **Abonar** o **Saldar** cada fiado sin salir de ella, y recordarle la deuda por WhatsApp si tiene teléfono. Los clientes **sincronizan entre tus teléfonos** (nube y WiFi): si el mismo cliente se creó en dos teléfonos, la app los fusiona por nombre y los fiados quedan enlazados a la ficha que sobrevive.
 
 ### Modo empleado
 
@@ -106,7 +106,7 @@ Desactivado desde el 2026-12-14, junto con todo el sistema de empleados y cuenta
 
 ## Compras
 
-**Ruta:** barra inferior → **Compras**.
+**Ruta:** **Más → Compras**.
 
 ### Registrar una compra
 

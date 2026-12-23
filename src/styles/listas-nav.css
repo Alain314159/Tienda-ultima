@@ -118,6 +118,26 @@
   transform: scale(1.1);
 }
 
+/* Badge numérico de la barra (oleada 1): fiados vencidos sobre Fiados
+   y ventas en conflicto sobre Más, con tope «9+» en el componente.
+   Sin badge no hay nada que atender: la barra limpia es la señal. */
+.nav button .nav-badge {
+  position: absolute;
+  top: 2px;
+  right: calc(50% - 24px);
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 99px;
+  background: var(--bad);
+  color: #fff;
+  font-size: 0.68rem;
+  font-weight: 800;
+  line-height: 18px;
+  text-align: center;
+  box-shadow: 0 0 0 2px var(--card);
+}
+
 /* ============================================ OVERLAY & SHEET ============================================ */
 .overlay {
   position: fixed;

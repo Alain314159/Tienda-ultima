@@ -49,6 +49,13 @@ export interface ArranqueAppDeps {
   /** Red local persistente (Lote A7): el arranque abre el canal si hay equipo. */
   red: ReturnType<typeof useRedTiendaStore>;
   avisarSiPocoEspacio: () => Promise<boolean>;
+  /**
+   * Navegación de arranque (oleada 1): se llama una vez restaurado el
+   * carrito (también tras un reintento de carga con éxito) con si quedó
+   * carrito a medias. App.vue decide la sección inicial; si la carga de
+   * inicio falla no se llama (sin carrito conocido no se redirige).
+   */
+  alRestaurarCarrito?: (hayCarrito: boolean) => void;
   cargando: Ref<boolean>;
   splashVisible: Ref<boolean>;
   otraPestana: Ref<boolean>;
@@ -93,6 +100,7 @@ export function useArranqueApp(deps: ArranqueAppDeps) {
     nube,
     red,
     avisarSiPocoEspacio,
+    alRestaurarCarrito,
     cargando,
     splashVisible,
     otraPestana,
@@ -263,6 +271,16 @@ export function useArranqueApp(deps: ArranqueAppDeps) {
     }
   }
 
+  /** Avisa a App.vue de que el carrito ya se restauró (navegación de
+   * arranque, oleada 1). Un fallo del callback no tumba el arranque. */
+  function avisarCarritoRestaurado() {
+    try {
+      alRestaurarCarrito?.(ventasStore.carrito.length > 0);
+    } catch (e) {
+      Log.warn('App: la navegación de arranque falló', e);
+    }
+  }
+
   // ===== REINTENTO DE CARGA DE INICIO (H-E2) =====
   const reintentandoCarga = ref(false);
   /** Reintenta la carga de inicio tras un fallo (botón del banner). Las
@@ -278,6 +296,7 @@ export function useArranqueApp(deps: ArranqueAppDeps) {
       if (fallos.length === 0) {
         detectarPerdidaDatos();
         restaurarCarrito();
+        avisarCarritoRestaurado();
         toastMsg('Datos cargados', TOAST.OK);
       }
     } finally {
@@ -386,8 +405,14 @@ export function useArranqueApp(deps: ArranqueAppDeps) {
       if (fallosCarga.length === 0) detectarPerdidaDatos();
 
       // Restaurar carrito persistido (por si cerro la app a media venta):
-      // solo con la carga completa (ver restaurarCarrito).
-      if (fallosCarga.length === 0) restaurarCarrito();
+      // solo con la carga completa (ver restaurarCarrito). Después se
+      // avisa para la navegación de arranque: con carrito a medias se
+      // abre en Ventas, el mismo día donde estabas y en día nuevo en
+      // Inicio (la decisión y sus excepciones viven en App.vue).
+      if (fallosCarga.length === 0) {
+        restaurarCarrito();
+        avisarCarritoRestaurado();
+      }
 
       // Backup auto local al arrancar (si pasaron >2h), en idle tras el
       // primer pintado (SIMPLIFICAR 16): antes se esperaba aquí, con el

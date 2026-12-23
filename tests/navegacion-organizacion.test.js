@@ -38,8 +38,9 @@ vi.mock('reka-ui', () => {
 
 // DashboardView/CajaView navegan con useRouter/ir: mock con push espiable
 const mockPush = vi.fn();
+const mockReplace = vi.fn();
 vi.mock('vue-router', () => ({
-  useRouter: () => ({ push: mockPush, replace: vi.fn(), currentRoute: { value: { name: 'dashboard' } } }),
+  useRouter: () => ({ push: mockPush, replace: mockReplace, currentRoute: { value: { name: 'dashboard' } } }),
   useRoute: () => ({ hash: '', query: {} }),
 }));
 
@@ -47,6 +48,7 @@ beforeEach(async () => {
   setActivePinia(createPinia());
   vi.restoreAllMocks();
   mockPush.mockClear();
+  mockReplace.mockClear();
   localStorage.clear();
   await Promise.all([
     db.productos.clear(),
@@ -101,10 +103,13 @@ describe('SheetMas: grupos renombrados', () => {
     expect(w.text()).not.toContain('Turnos y empleados');
     await porTexto('Resúmenes').trigger('click');
     expect(w.emitted('ir')).toContainEqual(['resumenes']);
-    // Dormir superficie (2026-12-22): sin Clientes, Nube ni WiFi en
-    // «Más» (Clientes desde Fiados; nube desde la cabecera; WiFi
-    // dentro de «Nube y sincronización»).
-    expect(w.text()).not.toContain('Clientes');
+    // Dormir superficie (2026-12-22): sin Nube ni WiFi en «Más» (nube
+    // desde la cabecera; WiFi dentro de «Nube y sincronización»).
+    // Oleada 1 (navegación): Compras y Clientes primeras en la hoja y
+    // Fiados en la barra inferior, fuera de la hoja.
+    expect(w.text()).toContain('Compras');
+    expect(w.text()).toContain('Clientes');
+    expect(w.findAll('.sheet-btn').map((b) => b.text().trim())).not.toContain('Fiados');
     expect(w.text()).not.toContain('Compartir por WiFi');
     expect(w.text()).not.toContain('Nube y sincronización');
     await porTexto('Ajustes').trigger('click');
@@ -147,9 +152,10 @@ describe('DashboardView: accesos rápidos', () => {
     const botones = fila.findAll('button');
 
     await botones[0].trigger('click');
-    expect(mockPush).toHaveBeenCalledWith({ name: 'ventas' });
+    // Oleada 1: entre secciones se navega con replace (pila de atrás propia).
+    expect(mockReplace).toHaveBeenCalledWith({ name: 'ventas' });
     await botones[1].trigger('click');
-    expect(mockPush).toHaveBeenCalledWith({ name: 'compras' });
+    expect(mockReplace).toHaveBeenCalledWith({ name: 'compras' });
     await botones[2].trigger('click');
     // HITO 3: Gastos ya no tiene vista propia; el acceso abre Caja con
     // el formulario de gasto ya abierto.
@@ -160,7 +166,7 @@ describe('DashboardView: accesos rápidos', () => {
     expect(mockPush).toHaveBeenCalledWith({ name: 'caja', query: { abrir: 'arqueo' } });
     await botones[4].trigger('click');
     // LOTE UX-1 (M10a): el quinto acceso va a Fiados a cobrar.
-    expect(mockPush).toHaveBeenCalledWith({ name: 'fiados' });
+    expect(mockReplace).toHaveBeenCalledWith({ name: 'fiados' });
     w.unmount();
   });
 });
@@ -312,7 +318,7 @@ describe('HITO 1: la ruta /productos ya no existe', () => {
     expect(chip.exists()).toBe(true);
     await chip.trigger('click');
     expect(useUIStore().filtroStock).toBe('agotados');
-    expect(mockPush).toHaveBeenCalledWith({ name: 'inventario' });
+    expect(mockReplace).toHaveBeenCalledWith({ name: 'inventario' });
     w.unmount();
   });
 });

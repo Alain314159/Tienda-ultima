@@ -298,7 +298,7 @@ html {
 
 /* ===== MODO COMPACTO ===== */
 [data-compact='1'] main {
-  padding: 0.5rem 0.5rem 6rem;
+  padding: 0.5rem 0.5rem calc(6rem + env(safe-area-inset-bottom));
 }
 [data-compact='1'] .card {
   padding: 0.8rem;

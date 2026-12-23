@@ -127,6 +127,11 @@ html {
      y todo lo demás escala igual (rem); los iconos de AppIcon dividen
      por 16 para no crecer. */
   font-size: calc(16px * var(--font-scale));
+  /* Oleada 1 (#13): ningún botón ni campo enfocado queda bajo la barra
+     inferior al desplazarlo a la vista (foco de teclado, scrollIntoView):
+     el área útil de scroll termina por encima de la barra flotante y
+     del área segura del teléfono. */
+  scroll-padding-bottom: calc(6.75rem + env(safe-area-inset-bottom));
 }
 
 /* A-M10: el texto de la app se puede seleccionar y copiar (totales,
@@ -311,7 +316,9 @@ button,
 
 /* ============================================ LAYOUT ============================================ */
 main {
-  padding: 0.85rem 0.8rem 6.5rem;
+  /* El hueco inferior deja sitio a la barra flotante más el área segura:
+     el último botón de cada pantalla se puede tocar entero (#13). */
+  padding: 0.85rem 0.8rem calc(6.5rem + env(safe-area-inset-bottom));
   max-width: 42rem;
   margin: 0 auto;
   touch-action: pan-y;

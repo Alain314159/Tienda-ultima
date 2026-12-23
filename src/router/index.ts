@@ -5,6 +5,7 @@ import { useUIStore } from '../stores/useUIStore';
 import { dismissToasts } from '../utils/toast';
 import { esModoEmpleadoActivo, rutaPermitidaEnModoEmpleado } from '../services/modoEmpleado';
 import { CUENTAS_EMPLEADOS_ACTIVO } from '../features';
+import { guardarUltimaSeccion } from '../utils/navegacion';
 
 /**
  * Rutas de la app.
@@ -184,9 +185,16 @@ router.beforeEach(async (to) => {
  * `actualizarScrollLock` solo limpia cuando no hay ningún modal abierto;
  * si lo hay, el bloqueo se mantiene.
  */
-router.afterEach(() => {
+router.afterEach((to) => {
   try {
-    useUIStore().actualizarScrollLock();
+    const ui = useUIStore();
+    // Navegación (oleada 1): cada llegada a una sección de primer nivel
+    // se apila para el botón atrás y se guarda con el día de hoy para
+    // «abrir donde estabas». La llegada que provoca el propio atrás no
+    // se re-apila (lo suprime el UI store una vez).
+    ui.registrarSeccion(to.name as string | undefined);
+    guardarUltimaSeccion(to.name as string | undefined);
+    ui.actualizarScrollLock();
   } catch {
     // Best-effort: la navegación no depende del bloqueo de scroll.
   }

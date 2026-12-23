@@ -3,10 +3,10 @@
  * persona», DORMIR 1/3/4/5/7): comportamiento de lo que cambió, con
  * la llave real apagada.
  *
- * - «Más» sin Clientes, sin Nube y sin WiFi (Clientes desde Fiados;
- *   la nube desde el indicador de la cabecera; el WiFi dentro de
- *   «Nube y sincronización» como «Pasar a otro teléfono sin
- *   internet»).
+ * - «Más» sin Nube y sin WiFi (la nube desde el indicador de la
+ *   cabecera; el WiFi dentro de «Nube y sincronización» como «Pasar a
+ *   otro teléfono sin internet»). Oleada 1 (navegación) movió Fiados a
+ *   la barra inferior y devolvió Compras y Clientes a la hoja Más.
  * - La puerta de stores dormidos con la llave apagada: cargar no
  *   importa nada y el reposo es «sin sesión, sin equipo, sin turno»,
  *   así que la firma de venta/abono sigue siendo la del jefe.
@@ -85,11 +85,12 @@ afterEach(() => {
   else window.Notification = origNotification;
 });
 
-describe('«Más» sin Clientes, Nube ni WiFi', () => {
-  it('solo Fiados, Caja, Resúmenes y Ajustes; Ajustes sigue emitiendo', async () => {
+describe('«Más» sin Nube ni WiFi (oleada 1: Compras y Clientes primeras, Fiados en la barra)', () => {
+  it('Compras, Clientes, Caja, Resúmenes y Ajustes; Ajustes sigue emitiendo', async () => {
     const w = montar(SheetMas, { abierto: true, sec: 'dashboard' });
     const botones = w.findAll('.sheet-btn').map((b) => b.text().trim());
-    expect(botones).toEqual(['Fiados', 'Caja', 'Resúmenes', 'Ajustes']);
+    expect(botones).toEqual(['Compras', 'Clientes', 'Caja', 'Resúmenes', 'Ajustes']);
+    expect(botones).not.toContain('Fiados');
     const ajustes = w.findAll('.sheet-btn').find((b) => b.text().includes('Ajustes'));
     await ajustes.trigger('click');
     expect(w.emitted('abrir-ajustes')).toHaveLength(1);
@@ -99,7 +100,7 @@ describe('«Más» sin Clientes, Nube ni WiFi', () => {
   it('con conflictos aparece «Ventas en conflicto» y nada más cambia', () => {
     const w = montar(SheetMas, { abierto: true, sec: 'dashboard', conflictos: 2 });
     expect(w.text()).toContain('Ventas en conflicto');
-    expect(w.text()).not.toContain('Clientes');
+    expect(w.text()).toContain('Clientes');
     w.unmount();
   });
 });
