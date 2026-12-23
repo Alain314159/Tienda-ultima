@@ -53,6 +53,13 @@
  * corregir un error tecleado es parte del uso normal offline, así
  * que no sale del precache. Presupuesto = medido + ~40 KiB = 1.520.
  *
+ * Trinquete revisión 2026-12-23: la revisión independiente midió
+ * 1.481,31 KiB y pidió bajar el presupuesto a ~1.490 para no dejar
+ * ~39 KiB de colchón que la próxima zona reabsorba sin justificar.
+ * Con los arreglos de la revisión el build mide 1.487,51 KiB en 126
+ * entradas: presupuesto 1.520 → 1.490 KiB (margen ~2,5 KiB; subirlo
+ * exige justificar qué entra nuevo, como siempre).
+ *
  * Uso: node scripts/medir-precache.mjs [dist]
  * En CI corre tras el build en quality.yml (gate: si crece, rojo).
  * Avisa (warning, sin fallar) al pasar del 99 % del presupuesto.
@@ -64,7 +71,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 /** Presupuesto del precache en KiB (ver cabecera). */
-export const PRESUPUESTO_PRECACHE_KIB = 1520;
+export const PRESUPUESTO_PRECACHE_KIB = 1490;
 
 /** URLs del manifiesto de precache embebido en el service worker. */
 export function extraerUrlsPrecache(swTexto) {
