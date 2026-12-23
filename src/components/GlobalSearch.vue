@@ -69,6 +69,7 @@ import { refDebounced } from '@vueuse/core';
 import { DialogRoot, DialogPortal, DialogOverlay, DialogContent, DialogTitle, DialogDescription } from 'reka-ui';
 import { teclaActiva } from '../utils/teclado';
 import { plural, plegarAcentos, contienePlegado } from '../utils/texto';
+import { prepararIndice, buscarEnIndice } from '../utils/buscarProductos';
 
 defineOptions({ name: 'GlobalSearch' });
 
@@ -78,6 +79,7 @@ interface ItemVenta {
 interface Producto {
   id: string;
   nombre: string;
+  codigo?: string;
   archivado?: boolean;
 }
 interface Venta {
@@ -195,14 +197,12 @@ const OPCIONES = {
 };
 
 // ===== Índices MiniSearch (se reconstruyen solo cuando cambia la data) =====
-const idxProductos = computed(() => {
-  const ms = crearIndice(['nombre']);
-  if (!ms) return null;
-  ms.addAll(
-    (st.value.productos || []).filter((p) => !p.archivado).map((p) => ({ id: p.id, nombre: String(p.nombre || '') }))
-  );
-  return ms;
-});
+// Frente 14: los productos se buscan con la regla única (nombre +
+// código, número+unidad, orden por exactitud), igual que en Ventas;
+// MiniSearch se queda para ventas/gastos/compras/fiados. Así
+// «aceite 1l» da lo mismo aquí que en el diario y no depende de que
+// el chunk de MiniSearch haya cargado.
+const idxProductos = computed(() => prepararIndice(st.value.productos || []));
 
 const idxVentas = computed(() => {
   const ms = crearIndice(['nombres']);
@@ -273,23 +273,15 @@ const resultados = computed(() => {
   const s = st.value;
   const out: { tipo: string; titulo: string; detalle: string; sec: string; refId: string }[] = [];
 
-  idsEncontrados(
-    idxProductos.value,
-    (s.productos || []).filter((p) => !p.archivado).map((p) => ({ id: p.id, texto: String(p.nombre || '') })),
-    query
-  )
-    .slice(0, 5)
-    .forEach((id) => {
-      const p = (s.productos || []).find((x) => x.id === id);
-      if (!p) return;
-      out.push({
-        tipo: 'producto',
-        titulo: p.nombre,
-        detalle: 'Stock ' + (s.stockDe ? s.stockDe(p.id) : 0),
-        sec: 'inventario',
-        refId: p.id,
-      });
+  buscarEnIndice(idxProductos.value, qDebounced.value, { limite: 5 }).resultados.forEach((p) => {
+    out.push({
+      tipo: 'producto',
+      titulo: p.nombre,
+      detalle: 'Stock ' + (s.stockDe ? s.stockDe(p.id) : 0) + (p.codigo ? ' · Código ' + p.codigo : ''),
+      sec: 'inventario',
+      refId: p.id,
     });
+  });
 
   idsEncontrados(
     idxVentas.value,

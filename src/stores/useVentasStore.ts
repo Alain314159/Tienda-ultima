@@ -12,7 +12,7 @@ import { P } from '../utils/persistencia';
 import { db } from '../db';
 import { crearEnPeriodo, fechaLocal, ordenarPorFecha } from '../utils/fecha';
 import { assertFechaEnPeriodoActual } from '../utils/periodo';
-import { contienePlegado, plegarAcentos } from '../utils/texto';
+import { buscarEnIndice, idsRecientes } from '../utils/buscarProductos';
 import { cuentaEnPeriodoActual } from '../services/conflictos';
 import { nuevoFiado } from './useFiadosStore';
 import { programarRegeneracionAsientos } from '../services/libroDiario';
@@ -111,29 +111,44 @@ export const useVentasStore = defineStore('ventas', () => {
   // ===== GETTERS =====
 
   /**
-   * Lista de productos para venta (con stock)
+   * Recientes para el buscador sin escribir (frente 14): productos de
+   * las ventas más recientes primero, derivados del historial que ya
+   * existe (ventana de 200 o tabla completa si está cargada). No se
+   * guarda ningún historial de búsquedas.
    */
-  const listaVenta = computed(() => {
-    // R4 P1: la búsqueda pliega acentos («cafe» encuentra «Café»).
-    const busq = plegarAcentos(useUIStore().busqVenta).trim();
-    const stockMap = useLotesStore().stockMap;
-
-    // SIMPLIFICAR 16 (2026-12-22): capada a 20 como `listaCompra` de
-    // ComprasView. Sin tope, abrir el buscador con cientos de productos
-    // con stock renderizaba todos los nodos del desplegable; con tope
-    // se corta también el filtrado al llegar a 20. Para ver otro
-    // producto se escribe más búsqueda, igual que en Compras.
-    const out: ReturnType<typeof useProductosStore>['prodsActivos'] = [];
-    for (const p of useProductosStore().prodsActivos) {
-      if ((stockMap[p.id] || 0) <= 0) continue;
-      // Render defensivo: nombre/codigo corruptos (inyeccion BD) no deben
-      // matar la vista — se comparan como cadena vacia
-      if (busq && !(contienePlegado(p.nombre || '', busq) || contienePlegado(String(p.codigo ?? ''), busq))) continue;
-      out.push(p);
-      if (out.length >= 20) break;
-    }
-    return out;
+  const recientesVenta = computed(() => {
+    const fuente = ventas.value.length ? ventas.value : ventasVentana.value;
+    const ordenadas = ordenarPorFecha(
+      fuente.filter((v) => !v.anulada),
+      (v) => v.fecha
+    );
+    return idsRecientes(
+      ordenadas.map((v) =>
+        itemsVenta(v)
+          .filter((it) => !it.anulado && !it.ventaRapida)
+          .map((it) => it.productoId)
+      )
+    ).slice(0, 50);
   });
+
+  /**
+   * Búsqueda de Ventas con la regla única (frente 14): vendibles
+   * ordenados por exactitud (sin texto: recientes primero), agotados
+   * que coinciden aparte con nombre, total real y ganador de Enter.
+   * Qué se puede vender no cambia: vendible sigue siendo stock > 0.
+   */
+  const busquedaVenta = computed(() => {
+    const stockMap = useLotesStore().stockMap;
+    return buscarEnIndice(useProductosStore().indiceBusqueda, useUIStore().busqVenta, {
+      limite: 20,
+      limiteAgotados: 5,
+      stockDe: (p) => stockMap[p.id] || 0,
+      recientesIds: recientesVenta.value,
+    });
+  });
+
+  /** Lista de productos para venta (con stock), tope 20. */
+  const listaVenta = computed(() => busquedaVenta.value.resultados);
 
   /**
    * Total del carrito (P12): lo que paga el cliente — precio con
@@ -768,6 +783,7 @@ export const useVentasStore = defineStore('ventas', () => {
     ventasEnCuarentena,
     carrito,
     listaVenta,
+    busquedaVenta,
     ventasOrdenadas,
     ventasFiltradas,
     ventasDeEmpleado,

@@ -87,7 +87,7 @@
       </div>
       <div v-if="focusVenta" class="drop-static">
         <div class="drop-head">
-          <span>{{ listaVenta.length }} {{ plural(listaVenta.length, 'resultado') }}</span>
+          <span>{{ textoContadorVenta }}</span>
           <button
             @click="
               focusVenta = false;
@@ -98,19 +98,32 @@
             ×
           </button>
         </div>
-        <!-- P20: «Sin coincidencias» (nada coincide con la búsqueda) no es
-             lo mismo que «Sin stock» (el producto existe pero no hay
-             existencias). E19: en ambos casos se puede crear el producto. -->
-        <div v-if="listaVenta.length === 0" class="empty">
+        <!-- Frente 14: sin vendibles pero con el exacto agotado se nombra
+             (««Café» está agotado») y la acción principal es registrar su
+             compra, no crear un duplicado; crear queda secundario. Sin
+             coincidencias de verdad: crear, como antes (E19). -->
+        <div v-if="listaVenta.length === 0 && !busquedaVenta.exactoAgotado" class="empty">
           {{ coincidenciasSinStock.length ? 'Sin stock' : 'Sin coincidencias' }}
           <div class="u-7f03210f">
             <button class="btn ghost u-65dfb412" @click="irAInventarioCrear">Crear producto en Inventario</button>
           </div>
         </div>
+        <div v-if="listaVenta.length === 0 && busquedaVenta.exactoAgotado" class="empty">
+          «{{ busquedaVenta.exactoAgotado.nombre }}» está agotado
+          <div class="u-7f03210f">
+            <button class="btn pri u-65dfb412" @click="registrarCompraAgotado(busquedaVenta.exactoAgotado)">
+              Registrar compra
+            </button>
+            <button class="btn ghost u-65dfb412" @click="irAInventarioCrear">Crear otro producto</button>
+          </div>
+        </div>
+        <!-- Frente 14: Enter en empate no añade a ciegas. -->
+        <div v-if="avisoEnterAmbiguo" class="det" role="status">Hay varios parecidos: toca el que quieres</div>
         <div
           v-for="p in ventasStore.listaVenta"
           :key="p.id"
           class="drop-item"
+          :class="{ seleccionado: p.id === resaltadoEnterId }"
           role="button"
           tabindex="0"
           :aria-label="'Agregar ' + p.nombre + ' al carrito'"
@@ -120,6 +133,20 @@
           <span>{{ p.nombre }}</span>
           <span class="u-4c6d2f62">Stock {{ fmtCant(stock(p.id)) }} {{ p.unidad || '' }} · {{ fmt(p.precio) }}</span>
         </div>
+        <!-- Frente 14: agotados que coinciden, nombrados también cuando
+             hay vendibles (antes el exacto agotado era invisible). -->
+        <template
+          v-if="busqVenta.trim() && coincidenciasSinStock.length && (listaVenta.length || !busquedaVenta.exactoAgotado)"
+        >
+          <div class="drop-head"><span>Agotados</span></div>
+          <div v-for="p in coincidenciasSinStock" :key="'agotado-' + p.id" class="drop-item">
+            <span>{{ p.nombre }} · Sin stock</span>
+            <button class="btn ghost btn-inline" @click="registrarCompraAgotado(p)">Registrar compra</button>
+          </div>
+          <div v-if="busquedaVenta.totalAgotados > coincidenciasSinStock.length" class="det">
+            y {{ busquedaVenta.totalAgotados - coincidenciasSinStock.length }} más
+          </div>
+        </template>
       </div>
 
       <!-- VENTA RÁPIDA (#9): algo no catalogado, sin crear el producto.
@@ -760,6 +787,10 @@ const {
   ventaRapidaForm,
   buscadorVentaRef,
   coincidenciasSinStock,
+  busquedaVenta,
+  avisoEnterAmbiguo,
+  resaltadoEnterId,
+  registrarCompraAgotado,
   agregarVentaRapida,
   irAInventarioCrear,
   agregarAlCarrito,
@@ -768,6 +799,14 @@ const {
   limpiarCarritoConfirmado,
 } = useCarritoVentas();
 const { anularProductoEnVenta, anularVenta } = useAnulacionesVentas();
+/** Contador real (frente 14): «20 de 37 resultados» si hay más de los que caben. */
+const textoContadorVenta = computed(() => {
+  const total = busquedaVenta.value.total;
+  const mostrados = listaVenta.value.length;
+  return total > mostrados
+    ? mostrados + ' de ' + total + ' ' + plural(total, 'resultado')
+    : total + ' ' + plural(total, 'resultado');
+});
 // ===== COBRO =====
 // `denominaciones` y `sumarBillete` ya no se usan en esta vista (la
 // calculadora de billetes es el componente CalculadoraBilletes y suma

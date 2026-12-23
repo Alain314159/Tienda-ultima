@@ -743,36 +743,37 @@ const invAgrupado = computed(() => {
   const porProducto = lotesStore.lotesPorProducto;
   const stocks = lotesStore.stockMap;
   const valores = lotesStore.valorMap;
-  return (
-    productosStore.productosFiltrados
-      .map((p) => {
-        const lts = (porProducto[p.id] ?? []).filter(loteConStock);
-        return {
-          id: p.id,
-          nombre: p.nombre,
-          unidad: p.unidad,
-          precio: p.precio,
-          nota: p.nota,
-          codigo: p.codigo,
-          archivado: p.archivado,
-          porPeso: p.porPeso === true,
-          favorito: p.favorito === true,
-          stockMinimo: p.stockMinimo,
-          stockTotal: m(stocks[p.id] ?? 0),
-          valorTotal: valores[p.id] ?? 0,
-          lotes: lts,
-        };
-      })
-      // (nombre || ''): producto inyectado sin nombre mataba el sort (y con el
-      // errorHandler global de main.ts, pantalla en blanco SILENCIOSA)
-      .sort((a, b) => (a.nombre || '').localeCompare(b.nombre || ''))
-  );
+  // Sin sort propio (frente 14): `productosFiltrados` ya viene en
+  // orden de la regla única — alfabético sin texto, por exactitud
+  // con texto. Reordenar aquí alfabéticamente enterraría el exacto.
+  return productosStore.productosFiltrados.map((p) => {
+    const lts = (porProducto[p.id] ?? []).filter(loteConStock);
+    return {
+      id: p.id,
+      nombre: p.nombre,
+      unidad: p.unidad,
+      precio: p.precio,
+      nota: p.nota,
+      codigo: p.codigo,
+      archivado: p.archivado,
+      porPeso: p.porPeso === true,
+      favorito: p.favorito === true,
+      stockMinimo: p.stockMinimo,
+      stockTotal: m(stocks[p.id] ?? 0),
+      valorTotal: valores[p.id] ?? 0,
+      lotes: lts,
+    };
+  });
 });
 
 // REN-P6: paginación 20/pág + "Mostrar más", mismo patrón que los
 // historiales (`useHistorial`). Sin ella, cientos de productos
 // renderizaban todos sus nodos a la vez.
 const pagInv = usePaginacion();
+// Frente 14: al cambiar el texto buscado la paginación vuelve a la
+// primera página (si no, el exacto podía quedar en una página ya
+// pasada y parecer que no existe).
+watch(busqProd, () => pagInv.reset());
 const invMostrado = computed(() => pagInv.itemsMostrados(invAgrupado.value));
 const invHayMas = computed(() => pagInv.hayMas(invAgrupado.value));
 const invRestantes = computed(() => pagInv.restantes(invAgrupado.value));

@@ -3,7 +3,7 @@
  * extraído de la vista, sin cambio de comportamiento). El buscador se
  * cierra al seleccionar un producto, como pidió Alain.
  */
-import { ref, computed, nextTick } from 'vue';
+import { ref, computed, nextTick, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';
 import { fmt } from '../../utils/formato';
@@ -13,7 +13,7 @@ import { useProductosStore } from '../../stores/useProductosStore';
 import { useUIStore } from '../../stores/useUIStore';
 import { TOAST } from '../../constants';
 import { toastMsg } from '../../utils/toast';
-import { plural, plegarAcentos } from '../../utils/texto';
+import { plural } from '../../utils/texto';
 
 export function useCarritoVentas() {
   const router = useRouter();
@@ -50,21 +50,32 @@ export function useCarritoVentas() {
   const buscadorVentaRef = ref<HTMLInputElement | null>(null);
 
   /**
-   * P20: productos que coinciden con la búsqueda pero NO tienen stock
-   * (listaVenta los excluye). Si la lista está vacía y hay coincidencias
-   * sin stock, el vacío es «Sin stock»; si no hay ni eso, es
-   * «Sin coincidencias».
+   * Agotados que coinciden con la búsqueda (frente 14): salen de la
+   * misma llamada que da los vendibles (`busquedaVenta`), ya no hay
+   * una segunda pasada que re-pliegue el catálogo por pulsación.
+   * `coincidenciasSinStock` se conserva como nombre para la vista.
    */
-  const coincidenciasSinStock = computed(() => {
-    // Acentos plegados, igual que la lista de venta: «cafe» encuentra
-    // Café agotado (antes decía «Sin coincidencias» habiéndolo).
-    const q = plegarAcentos(busqVenta.value || '').trim();
-    return productosStore.prodsActivos.filter((p) => {
-      if ((stock(p.id) || 0) > 0) return false;
-      if (!q) return true;
-      return plegarAcentos(p.nombre || '').includes(q) || plegarAcentos(String(p.codigo ?? '')).includes(q);
-    });
+  const busquedaVenta = computed(() => ventasStore.busquedaVenta);
+  const coincidenciasSinStock = computed(() => busquedaVenta.value.agotados);
+
+  /** Enter ambiguo (frente 14): aviso en pantalla y fila resaltada. */
+  const avisoEnterAmbiguo = ref(false);
+  const resaltadoEnterId = ref('');
+  watch(busqVenta, () => {
+    avisoEnterAmbiguo.value = false;
+    resaltadoEnterId.value = '';
   });
+
+  /**
+   * «Registrar compra» de un agotado (frente 14): ruta ya existente,
+   * Compras preselecciona por `?producto=` y al guardar vuelve a
+   * Ventas con el producto en el carrito (`?volver=ventas`). El
+   * carrito y el texto buscado se conservan porque viven en stores.
+   */
+  function registrarCompraAgotado(p: Producto) {
+    if (!router) return;
+    router.push({ name: 'compras', query: { producto: p.id, volver: 'ventas' } });
+  }
 
   /** E19: el vacío de búsqueda lleva a Inventario con el formulario de
    *  crear producto y el nombre buscado ya escrito. */
@@ -103,8 +114,23 @@ export function useCarritoVentas() {
     return true;
   }
 
+  /**
+   * Enter (frente 14): añade solo si hay ganador claro (único,
+   * exacto único o nivel estrictamente mejor). En empate no añade
+   * a ciegas: resalta la primera fila y avisa; un toque añade.
+   * Sin texto tampoco añade (antes metía el primero creado).
+   */
   function agregarPrimero() {
-    if (listaVenta.value.length > 0) void agregarAlCarrito(listaVenta.value[0]);
+    const ganadorId = busquedaVenta.value.ganadorEnterId;
+    if (ganadorId) {
+      const ganador = listaVenta.value.find((p) => p.id === ganadorId);
+      if (ganador) void agregarAlCarrito(ganador);
+      return;
+    }
+    if (busqVenta.value.trim() && listaVenta.value.length > 1) {
+      avisoEnterAmbiguo.value = true;
+      resaltadoEnterId.value = listaVenta.value[0].id;
+    }
   }
 
   /** P20: quitar UNA línea ya no pide confirmación (solo «Limpiar
@@ -145,6 +171,10 @@ export function useCarritoVentas() {
     ventaRapidaForm,
     buscadorVentaRef,
     coincidenciasSinStock,
+    busquedaVenta,
+    avisoEnterAmbiguo,
+    resaltadoEnterId,
+    registrarCompraAgotado,
     agregarVentaRapida,
     irAInventarioCrear,
     agregarAlCarrito,
