@@ -28,6 +28,7 @@ import { borrarTodoDelTelefono, limpiarTodasLasTablas } from '../services/borrad
 import { haySesionNubeGuardada } from '../sync/nube';
 import { fmtUltimaSync } from '../utils/formato';
 import { Log } from '../services/logger';
+import { purgarIntenciones } from '../services/diarioIntencion';
 import { cifrarRespaldo, descifrarSobre, type SobreCifradoAutosave } from '../services/claveRespaldo';
 import type { Respaldo } from '../types';
 import {
@@ -78,6 +79,8 @@ export type { EstadoCopiaFuera } from '../services/copiaFuera';
 export async function borrarTodosLosDatos(): Promise<void> {
   try {
     for (const k of ['carritoPro', 'ventaEnCursoPro', 'autosave_pendiente']) localStorage.removeItem(k);
+    // Diario de intención (tanda 4): otra tienda, otro diario.
+    purgarIntenciones();
     olvidarQueHuboDatos();
   } catch {
     /* sin localStorage */

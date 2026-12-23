@@ -27,6 +27,14 @@ import { crearRegistroCargas } from './cargaPerezosa';
 import { agregadoVigente, agregadosArranque } from './agregadosArranque';
 import { cargaInicioFallida } from './cargaInicio';
 import { saldoCajaFresco } from '../services/saldoCaja';
+import {
+  claveIntencion,
+  huellaDe,
+  limpiarIntencion,
+  prepararIntencion,
+  idMovDeArqueo,
+  verificarEspejo,
+} from '../services/diarioIntencion';
 
 /** Resultado de corregir un arqueo (salida a errores §3.3). */
 export interface ResultadoCorreccionArqueo {
@@ -406,58 +414,92 @@ export const useCajaStore = defineStore('caja', () => {
           );
         }
       }
+      // Idempotencia fuerte (tanda 4, patrón del cobro): intención
+      // persistida antes de la transacción con la huella del conteo
+      // (físico + nota + billetes) y ajuste derivado del id del
+      // arqueo. Reintentar tras un apagón que sí guardó devuelve el
+      // arqueo guardado en vez de crear otro con diferencia ~0 (y
+      // sin duplicar el ajuste de caja).
+      const clave = claveIntencion('arqueo');
+      const huella = huellaDe([m(n(cajaFisica)), nota.trim(), billetesLimpios || null]);
+      const { id: arqueoId, reutilizada } = prepararIntencion({
+        clave,
+        tipo: 'arqueo',
+        huella,
+        resumen: 'el arqueo de ' + fmt(n(cajaFisica)),
+        prefijoId: 'arq',
+      });
+      if (reutilizada) {
+        const yaGuardado = await db.arqueos.get(arqueoId);
+        if (yaGuardado) {
+          limpiarIntencion(clave, arqueoId);
+          await cargarArqueos();
+          await cargarMovCaja();
+          return yaGuardado;
+        }
+      }
       // Auditoría 22: la diferencia se recalcula contra el saldo
       // FRESCO dentro de la transacción; el parámetro
       // faltanteSobrante (congelado al abrir la confirmación) ya no
       // manda. Así cajaSistema + diferencia = cajaFisica siempre.
       let arqueo!: Arqueo;
       let ajuste: MovCaja | null = null;
-      await db.transaction(
-        'rw',
-        [db.arqueos, db.movCaja, db.cambios, db.ventas, db.compras, db.capital, db.socios, db.retiros, db.config],
-        async () => {
-          const sistema = await saldoCajaFresco(n(useConfigStore().capitalInicial));
-          const diferencia = m(n(cajaFisica) - sistema);
-          ajuste =
-            Math.abs(diferencia) > 0.01
-              ? {
-                  id: genId('mc'),
-                  fecha: new Date().toISOString(),
-                  tipo: diferencia > 0 ? 'ingreso' : 'egreso',
-                  monto: Math.abs(diferencia),
-                  concepto: `Ajuste por arqueo: ${nota || 'Diferencia de caja'}`,
-                  metodoPago: 'efectivo',
-                }
-              : null;
-          arqueo = {
-            id: genId('arq'),
-            fecha: new Date().toISOString(),
-            cajaSistema: sistema,
-            cajaFisica: n(cajaFisica),
-            faltanteSobrante: diferencia,
-            nota,
-            // Salida a errores §5.4: el arqueo guarda el id de su
-            // movimiento (antes el enlace era solo el prefijo del
-            // concepto y la fecha parecida). Sin diferencia no hay
-            // movimiento y el campo queda ausente.
-            ...(ajuste ? { movId: ajuste.id } : {}),
-            ...(billetesLimpios && Object.keys(billetesLimpios).length > 0 ? { billetes: billetesLimpios } : {}),
-          };
-          await P(db.arqueos, arqueo);
-          if (ajuste) await P(db.movCaja, ajuste);
-        }
-      );
+      try {
+        await db.transaction(
+          'rw',
+          [db.arqueos, db.movCaja, db.cambios, db.ventas, db.compras, db.capital, db.socios, db.retiros, db.config],
+          async () => {
+            const sistema = await saldoCajaFresco(n(useConfigStore().capitalInicial));
+            const diferencia = m(n(cajaFisica) - sistema);
+            ajuste =
+              Math.abs(diferencia) > 0.01
+                ? {
+                    id: idMovDeArqueo(arqueoId),
+                    fecha: new Date().toISOString(),
+                    tipo: diferencia > 0 ? 'ingreso' : 'egreso',
+                    monto: Math.abs(diferencia),
+                    concepto: `Ajuste por arqueo: ${nota || 'Diferencia de caja'}`,
+                    metodoPago: 'efectivo',
+                  }
+                : null;
+            arqueo = {
+              id: arqueoId,
+              fecha: new Date().toISOString(),
+              cajaSistema: sistema,
+              cajaFisica: n(cajaFisica),
+              faltanteSobrante: diferencia,
+              nota,
+              // Salida a errores §5.4: el arqueo guarda el id de su
+              // movimiento (antes el enlace era solo el prefijo del
+              // concepto y la fecha parecida). Sin diferencia no hay
+              // movimiento y el campo queda ausente.
+              ...(ajuste ? { movId: ajuste.id } : {}),
+              ...(billetesLimpios && Object.keys(billetesLimpios).length > 0 ? { billetes: billetesLimpios } : {}),
+            };
+            await P(db.arqueos, arqueo);
+            if (ajuste) await P(db.movCaja, ajuste);
+          }
+        );
+      } catch (e) {
+        // Revirtió entera: no quedó arqueo; la intención no debe
+        // sobrevivir a avisar al arrancar. Solo el apagón la deja viva.
+        limpiarIntencion(clave, arqueoId);
+        throw e;
+      }
 
       await cargarArqueos();
       await cargarMovCaja();
       // El ajuste de arqueo entra al libro diario: solo su asiento (P2-B,
       // 4.4). Sin diferencia no hay movimiento: nada que regenerar.
       const ajusteFinal = ajuste as MovCaja | null;
-      if (ajusteFinal)
+      if (ajusteFinal) {
         regenerarAsientosPorRefs([{ tabla: 'movCaja', id: ajusteFinal.id }]).catch((e) =>
           console.warn('regenerar asientos', e)
         );
-
+        // Invariante barato, sin bloquear: el ajuste lleva la diferencia.
+        void verificarEspejo('movCaja', ajusteFinal.id, ajusteFinal.monto);
+      }
+      limpiarIntencion(clave, arqueoId);
       return arqueo;
     } catch (e) {
       console.error('Error haciendo arqueo:', e);

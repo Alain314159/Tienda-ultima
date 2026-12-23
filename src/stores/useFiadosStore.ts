@@ -30,6 +30,17 @@ import { useCajaStore } from './useCajaStore';
 import { useClientesStore } from './useClientesStore';
 import { useConfigStore } from './useConfigStore';
 import { crearRegistroCargas } from './cargaPerezosa';
+import {
+  claveIntencion,
+  huellaDe,
+  leerIntencion,
+  limpiarIntencion,
+  prepararIntencion,
+  idFiadoDeVenta,
+  idAbonoInicialDeVenta,
+  idMovDeAbono,
+  verificarEspejo,
+} from '../services/diarioIntencion';
 
 /** Saldo pendiente derivado: total − abonado. */
 export function saldoPendienteDe(f: Fiado): number {
@@ -326,7 +337,7 @@ export function nuevoFiado(
     pagoInicial && inicial > 0
       ? [
           {
-            id: genId('ab'),
+            id: idAbonoInicialDeVenta(venta.id),
             fecha: venta.fecha,
             registradaEn: venta.fecha,
             monto: inicial,
@@ -340,7 +351,10 @@ export function nuevoFiado(
   const resto = m(total - inicial);
   const saldado = resto <= 0.01 && inicial > 0;
   return {
-    id: genId('f'),
+    // Id derivado de la venta (tanda 4): una venta tiene un solo
+    // fiado; re-ejecutar el cobro (o recrear el fiado de la misma
+    // venta) escribe la misma fila, nunca un fiado gemelo.
+    id: idFiadoDeVenta(venta.id),
     ventaId: venta.id,
     cliente: cliente.trim(),
     clienteId: clienteId || null,
@@ -379,6 +393,10 @@ export const useFiadosStore = defineStore('fiados', () => {
   // toque espera al primero y devuelve el mismo resultado, en vez de
   // registrar otro abono o enseñar «ya está pagado».
   const saldandoEnCurso = new Map<string, Promise<Fiado>>();
+  // Doble toque en registrar abono (tanda 4): dos llamadas simultáneas
+  // con la misma huella comparten promesa; sin esto ambas leerían el
+  // diario vacío, nacerían dos ids y se abonarían dos veces.
+  const abonosEnCurso = new Map<string, Promise<Fiado>>();
 
   const cargas = crearRegistroCargas({ fiados: cargarFiados });
 
@@ -459,6 +477,16 @@ export const useFiadosStore = defineStore('fiados', () => {
    * frescos. `registradaEn` = ahora siempre, en abono y espejo.
    *
    * ATÓMICO: fiado + movCaja + cambios en una sola transacción Dexie.
+   *
+   * Idempotencia fuerte (tanda 4, patrón del cobro): la intención
+   * (id del abono + huella fiado/monto/nota/día) se persiste en el
+   * diario ANTES de la transacción y el espejo de caja deriva del
+   * id del abono. Un reintento tras apagón/timeout con la misma
+   * huella reutiliza el id: si el abono ya quedó guardado se
+   * devuelve el fiado sin abonar de nuevo; si no quedó, se registra
+   * con ese mismo id. La intención se limpia al final, tras las
+   * recargas: si algo falla después del commit, el reintento cae en
+   * «ya estaba guardado» en vez de duplicar.
    */
   async function registrarAbono(
     fiadosId: string,
@@ -466,13 +494,55 @@ export const useFiadosStore = defineStore('fiados', () => {
     nota = '',
     opciones: { fecha?: string | null } = {}
   ): Promise<Fiado> {
+    const huella = huellaDe([fiadosId, m(n(monto)), nota.trim(), (opciones.fecha || '').slice(0, 10)]);
+    const claveEnCurso = claveIntencion('abono', fiadosId) + '|' + huella;
+    const enCurso = abonosEnCurso.get(claveEnCurso);
+    if (enCurso) return enCurso;
+    const promesa = ejecutarAbono(fiadosId, monto, nota, opciones, huella);
+    abonosEnCurso.set(claveEnCurso, promesa);
+    try {
+      return await promesa;
+    } finally {
+      abonosEnCurso.delete(claveEnCurso);
+    }
+  }
+
+  async function ejecutarAbono(
+    fiadosId: string,
+    monto: number,
+    nota: string,
+    opciones: { fecha?: string | null },
+    huella: string
+  ): Promise<Fiado> {
     const montoNum = n(monto);
     if (!isFinite(montoNum) || montoNum <= 0) {
       throw new Error('El abono debe ser mayor que 0');
     }
+    const clave = claveIntencion('abono', fiadosId);
+    const clienteConocido = fiados.value.find((f) => f.id === fiadosId)?.cliente;
+    const { id: abonoId, reutilizada } = prepararIntencion({
+      clave,
+      tipo: 'abono',
+      huella,
+      resumen: 'el abono de ' + fmt(montoNum) + (clienteConocido ? ' a ' + clienteConocido : ''),
+      prefijoId: 'ab',
+      extra: { fiadoId: fiadosId },
+    });
+    const movId = idMovDeAbono(abonoId);
+    if (reutilizada) {
+      // Reintento: si el intento anterior sí guardó el abono (apagón
+      // o timeout tras el commit), no se abona de nuevo.
+      const f = await db.fiados.get(fiadosId);
+      if (f && (f.abonos || []).some((a) => a.id === abonoId)) {
+        limpiarIntencion(clave, abonoId);
+        await cargarFiados();
+        await useCajaStore().cargarMovCaja();
+        return f;
+      }
+    }
     const ahora = new Date().toISOString();
-    const movId = genId('mc');
     let actualizado: Fiado | null = null;
+    let montoEfectivoFinal = 0;
     // Lote A6: cada abono lleva quién lo cobró y desde qué teléfono.
     // El empleado identificado estampa su id (`cobradoPor`) y el
     // dispositivo, en el abono y a nivel de fiado (último abono); el
@@ -492,67 +562,77 @@ export const useFiadosStore = defineStore('fiados', () => {
     );
 
     const periodoInicioMemoria = useConfigStore().periodoInicio;
-    await db.transaction('rw', [db.fiados, db.movCaja, db.cambios, db.config], async () => {
-      // Lectura FRESCA: el saldo pudo cambiar en otra pestaña (abono
-      // simultáneo) y validar contra el objeto reactivo permitiría
-      // cobrar dos veces el mismo saldo.
-      const f = await db.fiados.get(fiadosId);
-      if (!f) throw new Error('El fiado no existe');
-      const saldo = saldoPendienteDe(f);
-      if (f.estado === 'pagado' || saldo <= 0) throw new Error('El fiado ya está pagado');
-      // Guardas de fecha con config fresca (el período pudo cerrarse
-      // con el modal abierto); sin fila de config, la de memoria.
-      const cfgRow = await db.config.get('cfg');
-      const cfgValue = cfgRow?.value as { periodoInicio?: string } | undefined;
-      const fechaAbono = resolverFechaAbono(opciones.fecha, {
-        ahora,
-        periodoInicio: cfgValue?.periodoInicio || periodoInicioMemoria,
-        fechaVenta: f.fechaVenta,
+    try {
+      await db.transaction('rw', [db.fiados, db.movCaja, db.cambios, db.config], async () => {
+        // Lectura FRESCA: el saldo pudo cambiar en otra pestaña (abono
+        // simultáneo) y validar contra el objeto reactivo permitiría
+        // cobrar dos veces el mismo saldo.
+        const f = await db.fiados.get(fiadosId);
+        if (!f) throw new Error('El fiado no existe');
+        const saldo = saldoPendienteDe(f);
+        if (f.estado === 'pagado' || saldo <= 0) throw new Error('El fiado ya está pagado');
+        // Guardas de fecha con config fresca (el período pudo cerrarse
+        // con el modal abierto); sin fila de config, la de memoria.
+        const cfgRow = await db.config.get('cfg');
+        const cfgValue = cfgRow?.value as { periodoInicio?: string } | undefined;
+        const fechaAbono = resolverFechaAbono(opciones.fecha, {
+          ahora,
+          periodoInicio: cfgValue?.periodoInicio || periodoInicioMemoria,
+          fechaVenta: f.fechaVenta,
+        });
+        // P11: limitar al saldo pendiente (antes se rechazaba > saldo + 0,01
+        // y dentro de la tolerancia la caja registraba el monto completo).
+        const montoEfectivo = m(Math.min(montoNum, saldo));
+        montoEfectivoFinal = montoEfectivo;
+
+        const mov = {
+          id: movId,
+          fecha: fechaAbono.fecha,
+          registradaEn: fechaAbono.registradaEn,
+          tipo: 'ingreso' as const,
+          monto: montoEfectivo,
+          concepto: 'Abono de fiado: ' + f.cliente,
+          metodoPago: 'efectivo',
+        };
+        const abono: AbonoFiado = {
+          id: abonoId,
+          fecha: fechaAbono.fecha,
+          registradaEn: fechaAbono.registradaEn,
+          monto: montoEfectivo,
+          movId,
+          nota: nota.trim() || undefined,
+          ...(firma.cobradoPor ? { cobradoPor: firma.cobradoPor } : {}),
+          dispositivo: firma.dispositivo,
+        };
+
+        // Resto ≤ 0,01 se salda: evita saldos fantasma de $0,001 por redondeo.
+        const resto = m(n(f.total) - (n(f.abonado) + montoEfectivo));
+        const saldado = resto <= 0.01;
+        actualizado = {
+          ...f,
+          abonado: saldado ? m(n(f.total)) : m(n(f.abonado) + montoEfectivo),
+          saldoPendiente: saldado ? 0 : resto,
+          estado: saldado ? 'pagado' : 'pendiente',
+          abonos: [...(f.abonos || []), abono],
+          actualizadoEn: Date.now(),
+        };
+        // Nivel de fiado = quién cobró el ÚLTIMO abono: si lo cobró el
+        // jefe, el campo vuelve a ausente (no se queda el empleado del
+        // abono anterior).
+        if (firma.cobradoPor) actualizado.cobradoPor = firma.cobradoPor;
+        else delete actualizado.cobradoPor;
+        actualizado.dispositivo = firma.dispositivo;
+        await db.fiados.put(actualizado);
+        await db.movCaja.put(mov);
       });
-      // P11: limitar al saldo pendiente (antes se rechazaba > saldo + 0,01
-      // y dentro de la tolerancia la caja registraba el monto completo).
-      const montoEfectivo = m(Math.min(montoNum, saldo));
-
-      const mov = {
-        id: movId,
-        fecha: fechaAbono.fecha,
-        registradaEn: fechaAbono.registradaEn,
-        tipo: 'ingreso' as const,
-        monto: montoEfectivo,
-        concepto: 'Abono de fiado: ' + f.cliente,
-        metodoPago: 'efectivo',
-      };
-      const abono: AbonoFiado = {
-        id: genId('ab'),
-        fecha: fechaAbono.fecha,
-        registradaEn: fechaAbono.registradaEn,
-        monto: montoEfectivo,
-        movId,
-        nota: nota.trim() || undefined,
-        ...(firma.cobradoPor ? { cobradoPor: firma.cobradoPor } : {}),
-        dispositivo: firma.dispositivo,
-      };
-
-      // Resto ≤ 0,01 se salda: evita saldos fantasma de $0,001 por redondeo.
-      const resto = m(n(f.total) - (n(f.abonado) + montoEfectivo));
-      const saldado = resto <= 0.01;
-      actualizado = {
-        ...f,
-        abonado: saldado ? m(n(f.total)) : m(n(f.abonado) + montoEfectivo),
-        saldoPendiente: saldado ? 0 : resto,
-        estado: saldado ? 'pagado' : 'pendiente',
-        abonos: [...(f.abonos || []), abono],
-        actualizadoEn: Date.now(),
-      };
-      // Nivel de fiado = quién cobró el ÚLTIMO abono: si lo cobró el
-      // jefe, el campo vuelve a ausente (no se queda el empleado del
-      // abono anterior).
-      if (firma.cobradoPor) actualizado.cobradoPor = firma.cobradoPor;
-      else delete actualizado.cobradoPor;
-      actualizado.dispositivo = firma.dispositivo;
-      await db.fiados.put(actualizado);
-      await db.movCaja.put(mov);
-    });
+    } catch (e) {
+      // La transacción revirtió entera: el abono NO quedó guardado y
+      // el error ya se le muestra al usuario, así que la intención
+      // no debe sobrevivir a avisar al arrancar que «quedó sin
+      // terminar». Solo un apagón (sin catch) la deja viva.
+      limpiarIntencion(clave, abonoId);
+      throw e;
+    }
 
     if (!actualizado) throw new Error('No se pudo registrar el abono');
     if (firmaSinSaber) {
@@ -569,6 +649,9 @@ export const useFiadosStore = defineStore('fiados', () => {
       { tabla: 'movCaja', id: movId },
     ]).catch((e) => console.warn('regenerar asientos', e));
     reprogramarAvisosTrasCobro();
+    // Invariante barato, sin bloquear: el espejo lleva el monto del abono.
+    void verificarEspejo('movCaja', movId, montoEfectivoFinal);
+    limpiarIntencion(clave, abonoId);
     return actualizado;
   }
 
@@ -730,6 +813,21 @@ export const useFiadosStore = defineStore('fiados', () => {
     const enCurso = saldandoEnCurso.get(fiadosId);
     if (enCurso) return enCurso;
     const promesa = (async () => {
+      // Reintento tras apagón (tanda 4): si el saldar anterior sí
+      // guardó su abono, el saldo ya es 0 y registrarAbono(0)
+      // lanzaría «debe ser mayor que 0» como si hubiera fallado.
+      // La intención viva con su abono ya en el fiado = ya saldado.
+      const clave = claveIntencion('abono', fiadosId);
+      const intencion = leerIntencion(clave);
+      if (intencion) {
+        const fresco = await db.fiados.get(fiadosId);
+        if (fresco && (fresco.abonos || []).some((a) => a.id === intencion.id)) {
+          limpiarIntencion(clave, intencion.id);
+          await cargarFiados();
+          await useCajaStore().cargarMovCaja();
+          return fresco;
+        }
+      }
       const f = fiados.value.find((x) => x.id === fiadosId) || (await db.fiados.get(fiadosId));
       if (!f) throw new Error('El fiado no existe');
       return registrarAbono(fiadosId, saldoPendienteDe(f), nota);

@@ -395,7 +395,6 @@ import { useRouter } from 'vue-router';
 import { n, m } from '../utils/numero';
 import { fmt, fmtCant, fmtFecha, fmtFH } from '../utils/formato';
 import { fechaLocal, fechaLocalHaceDias, hoyLocal } from '../utils/fecha';
-import { genId } from '../utils/id';
 import { P } from '../utils/persistencia';
 import { db } from '../db';
 import type { Compra, Producto } from '../types';
@@ -412,6 +411,15 @@ import { useCapitalStore } from '../stores/useCapitalStore';
 import { useHistorial } from '../composables/useHistorial';
 import { recargarStoresRefs } from '../stores/recarga';
 import { compraCabeEnCaja, saldoCajaFresco } from '../services/saldoCaja';
+import {
+  claveIntencion,
+  huellaDe,
+  leerIntencion,
+  limpiarIntencion,
+  prepararIntencion,
+  idLoteDeCompra,
+  verificarEspejo,
+} from '../services/diarioIntencion';
 import { ajustarAporteCompraOrigen, aporteDeCompraOrigen } from '../services/aporteOrigenGasto';
 import { assertFechaEnPeriodoActual } from '../utils/periodo';
 import { TOAST } from '../constants';
@@ -1160,13 +1168,48 @@ async function guardarCompra() {
   const prodSel = productosStore.productos.find((p) => p.id === f.productoId);
   const unidadProd = prodSel ? prodSel.unidad || '' : '';
 
+  // Idempotencia fuerte (tanda 4, patrón del cobro): huella del alta
+  // (producto/cantidad/costo/total/día). Si un intento anterior con
+  // la misma huella ya guardó la compra (apagón tras confirmar), se
+  // dice y no se registra otra — antes de los chequeos de margen y
+  // caja, que tras el guardado darían un bloqueo engañoso. Aquí solo
+  // se LEE el diario: la intención se persiste en ejecutar(), cuando
+  // ya pasaron las confirmaciones.
+  const diaCompra = fechaResuelta && !('error' in fechaResuelta) ? fechaLocal(fechaResuelta.fecha) : hoyLocal();
+  const huellaCompra = huellaDe([f.productoId, cant, costo, total, diaCompra]);
+  if (!f.editId) {
+    const previa = leerIntencion(claveIntencion('compra'));
+    if (previa && previa.huella === huellaCompra && (await db.compras.get(previa.id))) {
+      limpiarIntencion(claveIntencion('compra'), previa.id);
+      resetCompra();
+      return toastMsg('Esa compra ya estaba registrada: no se duplicó');
+    }
+  }
+
   const ejecutar = async () => {
     if (guardandoCompra.value) return;
     guardandoCompra.value = true;
     // El id de la compra (nuevo o editado): lo necesita la regeneración
-    // incremental del libro (P2-B, 4.4).
-    const compraId = f.editId || genId('c');
+    // incremental del libro (P2-B, 4.4). En el alta nace de la
+    // intención persistida (tanda 4): un reintento con la misma
+    // huella reutiliza el id y no duplica compra ni stock.
+    const intencionCompra = f.editId
+      ? null
+      : prepararIntencion({
+          clave: claveIntencion('compra'),
+          tipo: 'compra',
+          huella: huellaCompra,
+          resumen: 'la compra de ' + (f.nombre || 'mercancía') + ' por ' + fmt(total),
+          prefijoId: 'c',
+        });
+    const compraId = f.editId || (intencionCompra as { id: string }).id;
     try {
+      if (intencionCompra?.reutilizada && (await db.compras.get(compraId))) {
+        limpiarIntencion(claveIntencion('compra'), compraId);
+        resetCompra();
+        toastMsg('Esa compra ya estaba registrada: no se duplicó');
+        return;
+      }
       if (f.editId) {
         await db.transaction(
           'rw',
@@ -1249,7 +1292,9 @@ async function guardarCompra() {
           anulada: false,
         };
         const lote = {
-          id: genId('l'),
+          // Derivado de la compra (tanda 4): re-ejecutar el alta
+          // escribe el mismo lote, nunca stock gemelo.
+          id: idLoteDeCompra(compra.id),
           compraId: compra.id,
           productoId: f.productoId,
           productoNombre: f.nombre,
@@ -1298,6 +1343,11 @@ async function guardarCompra() {
       await recargarStoresRefs([{ tabla: 'compras', id: compraId }], 'compras', 'lotes', 'capital', 'asientos').catch(
         (e) => console.warn('compra: no se pudieron regenerar los asientos (la compra ya está guardada)', e)
       );
+      if (intencionCompra) {
+        // Invariante barato, sin bloquear: el lote de la compra existe.
+        void verificarEspejo('lotes', idLoteDeCompra(compraId));
+        limpiarIntencion(claveIntencion('compra'), compraId);
+      }
       const productoComprado = prodSel;
       const esAlta = !f.editId;
       const textoDia = textoFechaCompra.value;
@@ -1324,6 +1374,13 @@ async function guardarCompra() {
         // Best-effort (P2-B, 4.6): el evento de log no puede romper el guardado.
       }
     } catch (e) {
+      // Si la compra no quedó guardada (la transacción revirtió o un
+      // chequeo la rechazó), la intención no debe sobrevivir a avisar
+      // al arrancar; si sí quedó, se conserva para que el reintento
+      // caiga en «ya estaba registrada».
+      if (intencionCompra && !(await db.compras.get(compraId).catch(() => undefined))) {
+        limpiarIntencion(claveIntencion('compra'), compraId);
+      }
       mostrarError(e, { contexto: 'No se pudo registrar la compra' });
       try {
         if (window.Log) window.Log.evento('compra-error', { mensaje: textoError(e) });

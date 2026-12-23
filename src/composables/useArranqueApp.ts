@@ -13,6 +13,7 @@ import { ref, type Ref } from 'vue';
 import { CUENTAS_EMPLEADOS_ACTIVO } from '../features';
 import { db, seguimiento } from '../db';
 import { reconciliarCambiosHuerfanos } from '../sync/reconciliador';
+import { reconciliarIntenciones } from '../services/diarioIntencion';
 import { cargarInicioStores } from '../stores/recarga';
 import { agregadosArranque } from '../stores/agregadosArranque';
 import { esErrorCuota } from '../services/backupFolder';
@@ -448,6 +449,32 @@ export function useArranqueApp(deps: ArranqueAppDeps) {
         if (rec.recuperadas > 0) Log.warn('App: reconciliador recuperó filas huérfanas', rec.porTabla);
       } catch (e) {
         Log.warn('App: reconciliador de cambios falló', e);
+      }
+
+      // Diario de intención (tanda 4): un apagón a mitad de venta,
+      // abono, compra, gasto, arqueo o retiro deja la intención
+      // persistida. Aquí se resuelve ANTES de restaurar el carrito
+      // (una venta que sí quedó guardada retira su carrito para no
+      // cobrarla otra vez) y antes de que arranque la sync. Lo que
+      // quedó guardado solo necesitaba limpieza; lo que no quedó se
+      // descarta sin registrar a ciegas y se avisa en una frase.
+      try {
+        const diario = await reconciliarIntenciones();
+        if (diario.completadas.length > 0) {
+          const lista = diario.completadas.map((i) => i.resumen).join(', ');
+          Log.info('App: diario de intención completó la limpieza de ' + lista);
+          toastMsg('Quedó guardado antes del cierre: ' + lista + '. No se duplicó.');
+        }
+        if (diario.descartadas.length > 0) {
+          const lista = diario.descartadas.map((i) => i.resumen).join(', ');
+          Log.warn('App: diario de intención descartó sin registrar ' + lista);
+          toastMsg(
+            'Quedó sin terminar: ' + lista + '. No se registró; vuelve a hacerlo si aún lo quieres.',
+            TOAST.WARN
+          );
+        }
+      } catch (e) {
+        Log.warn('App: reconciliación del diario de intención falló', e);
       }
 
       // Sin materializar el historial para los avisos de Inicio
