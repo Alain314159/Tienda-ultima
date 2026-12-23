@@ -278,7 +278,8 @@ const esVarianteEmpleado = computed(() => CUENTAS_EMPLEADOS_ACTIVO && props.vari
 // Dormir de verdad (ADR-0015): sin import estático del store de
 // empleados; con la llave encendida llega por import() dinámico.
 const empleadoStore = useEmpleadoDormido();
-if (CUENTAS_EMPLEADOS_ACTIVO) void cargarStoresEmpleados();
+if (CUENTAS_EMPLEADOS_ACTIVO)
+  void cargarStoresEmpleados().catch((e) => console.warn('no cargó el chunk de empleados', e));
 /**
  * ¿El empleado de esta variante no puede cobrar abonos? (Lote A10).
  * Solo aplica en la variante empleado: el jefe en `fiados` nunca está

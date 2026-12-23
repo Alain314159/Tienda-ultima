@@ -197,6 +197,35 @@ function sincronizarPinia(): void {
 }
 
 /**
+ * Cachea la promesa de carga SOLO si resuelve: si el chunk falla
+ * (sin internet la primera vez, un despliegue a medias…), la promesa
+ * rechazada se descarta para que la próxima llamada reintente de
+ * verdad. Antes la rechazada quedaba cacheada y todo lo que esperaba
+ * la carga (cobro, abono, Caja, Resúmenes) fallaba para siempre en
+ * esa sesión, aunque volviera la conexión.
+ */
+function cargarConReintento(
+  leer: () => Promise<void> | null,
+  guardar: (p: Promise<void> | null) => void,
+  cargar: () => Promise<void>
+): Promise<void> {
+  const existente = leer();
+  if (existente) return existente;
+  let base: Promise<void>;
+  try {
+    base = cargar();
+  } catch (e) {
+    base = Promise.reject(e);
+  }
+  const promesa: Promise<void> = base.catch((e: unknown) => {
+    if (leer() === promesa) guardar(null);
+    throw e;
+  });
+  guardar(promesa);
+  return promesa;
+}
+
+/**
  * Carga los tres stores dormidos (solo con la llave encendida; con la
  * llave apagada resuelve sin importar nada). Idempotente: las
  * pantallas vivas lo piden en su setup y comparten la misma promesa.
@@ -204,18 +233,23 @@ function sincronizarPinia(): void {
 export function cargarStoresEmpleados(): Promise<void> {
   if (!CUENTAS_EMPLEADOS_ACTIVO) return Promise.resolve();
   sincronizarPinia();
-  cargaEmpleados ??= (async () => {
-    const [empleado, equipo, avisos] = await Promise.all([
-      import('./useEmpleadoStore'),
-      import('./useEquipoStore'),
-      import('./useAvisosStore'),
-    ]);
-    empleadoReal.value = empleado.useEmpleadoStore();
-    equipoReal.value = equipo.useEquipoStore();
-    avisosReal.value = avisos.useAvisosStore();
-    await cargarTurnosDormido();
-  })();
-  return cargaEmpleados;
+  return cargarConReintento(
+    () => cargaEmpleados,
+    (p) => {
+      cargaEmpleados = p;
+    },
+    async () => {
+      const [empleado, equipo, avisos] = await Promise.all([
+        import('./useEmpleadoStore'),
+        import('./useEquipoStore'),
+        import('./useAvisosStore'),
+      ]);
+      empleadoReal.value = empleado.useEmpleadoStore();
+      equipoReal.value = equipo.useEquipoStore();
+      avisosReal.value = avisos.useAvisosStore();
+      await cargarTurnosDormido();
+    }
+  );
 }
 
 /**
@@ -226,11 +260,16 @@ export function cargarStoresEmpleados(): Promise<void> {
 export function cargarEmpleadoDormido(): Promise<void> {
   if (!CUENTAS_EMPLEADOS_ACTIVO) return Promise.resolve();
   sincronizarPinia();
-  cargaEmpleado ??= (async () => {
-    const empleado = await import('./useEmpleadoStore');
-    empleadoReal.value = empleado.useEmpleadoStore();
-  })();
-  return cargaEmpleado;
+  return cargarConReintento(
+    () => cargaEmpleado,
+    (p) => {
+      cargaEmpleado = p;
+    },
+    async () => {
+      const empleado = await import('./useEmpleadoStore');
+      empleadoReal.value = empleado.useEmpleadoStore();
+    }
+  );
 }
 
 /**
@@ -241,11 +280,16 @@ export function cargarEmpleadoDormido(): Promise<void> {
  */
 export function cargarEquipoDormido(): Promise<void> {
   sincronizarPinia();
-  cargaEquipo ??= (async () => {
-    const equipo = await import('./useEquipoStore');
-    equipoReal.value = equipo.useEquipoStore();
-  })();
-  return cargaEquipo;
+  return cargarConReintento(
+    () => cargaEquipo,
+    (p) => {
+      cargaEquipo = p;
+    },
+    async () => {
+      const equipo = await import('./useEquipoStore');
+      equipoReal.value = equipo.useEquipoStore();
+    }
+  );
 }
 
 /**
@@ -256,9 +300,32 @@ export function cargarEquipoDormido(): Promise<void> {
  */
 export function cargarTurnosDormido(): Promise<void> {
   sincronizarPinia();
-  cargaTurnos ??= (async () => {
-    const turnos = await import('./useTurnosStore');
-    turnosReal.value = turnos.useTurnosStore();
-  })();
-  return cargaTurnos;
+  return cargarConReintento(
+    () => cargaTurnos,
+    (p) => {
+      cargaTurnos = p;
+    },
+    async () => {
+      const turnos = await import('./useTurnosStore');
+      turnosReal.value = turnos.useTurnosStore();
+    }
+  );
+}
+
+/**
+ * Firma de venta/abono best-effort: si el chunk dormido no carga
+ * (sin internet la primera vez), cobrar NO se cae: se firma como
+ * jefe (el reposo, sin vendedor) y `firmaSinSaber` avisa a quien
+ * llama para que lo diga, porque pudo ser un empleado. Si el store
+ * real ya estaba cargado de antes, la firma es la suya y no hay
+ * aviso aunque otra parte de la carga falle.
+ */
+export async function empleadoParaFirmar(): Promise<{ empleado: EmpleadoStore; firmaSinSaber: boolean }> {
+  try {
+    await cargarStoresEmpleados();
+    return { empleado: empleadoSiCargado(), firmaSinSaber: false };
+  } catch (e) {
+    console.warn('empleados dormidos: no cargó el chunk para firmar; se firma como jefe', e);
+    return { empleado: empleadoSiCargado(), firmaSinSaber: empleadoReal.value === null };
+  }
 }

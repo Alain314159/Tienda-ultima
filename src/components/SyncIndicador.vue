@@ -50,7 +50,8 @@ const red = useRedTiendaStore();
 // Dormir de verdad (ADR-0015): sin import estático del store de
 // empleados; con la llave encendida llega por import() dinámico.
 const empleado = useEmpleadoDormido();
-if (CUENTAS_EMPLEADOS_ACTIVO) void cargarStoresEmpleados();
+if (CUENTAS_EMPLEADOS_ACTIVO)
+  void cargarStoresEmpleados().catch((e) => console.warn('no cargó el chunk de empleados', e));
 
 // Badge persistente (Z4-10): filas en cuarentena o descartes sin
 // revisar. Antes solo se veían abriendo el panel de sync; una fila que

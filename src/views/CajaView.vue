@@ -555,14 +555,22 @@ onMounted(async () => {
       ventasStore.asegurarVentas(),
       // Dormir de verdad: los turnos solo se cargan si el aviso de
       // turno abierto puede verse (turnos activos o llave encendida).
+      // Best-effort: si el chunk de turnos no carga (sin internet la
+      // primera vez), el aviso de turno abierto no se muestra, pero
+      // el resto de Caja carga igual; el rechazo no aborta el
+      // Promise.all ni lo que sigue en onMounted.
       CUENTAS_EMPLEADOS_ACTIVO || cfg.turnosActivos
-        ? cargarTurnosDormido().then(() => turnosStore.value.asegurarTurnos())
+        ? cargarTurnosDormido()
+            .then(() => turnosStore.value.asegurarTurnos())
+            .catch((e) => console.warn('caja: no cargó el chunk de turnos', e))
         : Promise.resolve(),
       // W5: el asistente de cierre necesita saber si hay empleados
       // activos (sin ellos, los pasos 1-2 no tienen a quién pedir nada).
       // Con la llave apagada el cierre es de usuario único: no se carga.
       CUENTAS_EMPLEADOS_ACTIVO
-        ? cargarStoresEmpleados().then(() => equipoStore.value.cargaEquipo.asegurar())
+        ? cargarStoresEmpleados()
+            .then(() => equipoStore.value.cargaEquipo.asegurar())
+            .catch((e) => console.warn('caja: no cargó el chunk de empleados', e))
         : Promise.resolve(),
     ]);
   } finally {

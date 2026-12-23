@@ -680,7 +680,9 @@ onMounted(() => {
     // Dormir de verdad: los avisos del jefe solo existen con la llave
     // encendida; se espera a que el store dormido cargue para asegurarlos.
     CUENTAS_EMPLEADOS_ACTIVO
-      ? cargarStoresEmpleados().then(() => avisosStore.value.cargaAvisos.asegurar())
+      ? cargarStoresEmpleados()
+          .then(() => avisosStore.value.cargaAvisos.asegurar())
+          .catch((e) => console.warn('ventas: no cargó el chunk de empleados', e))
       : Promise.resolve(),
   ]);
 });
@@ -695,7 +697,8 @@ const cfg = configStore.cfg;
 // Dormir de verdad (ADR-0015): sin import estático del store de
 // empleados; con la llave encendida llega por import() dinámico.
 const empleadoStore = useEmpleadoDormido();
-if (CUENTAS_EMPLEADOS_ACTIVO) void cargarStoresEmpleados();
+if (CUENTAS_EMPLEADOS_ACTIVO)
+  void cargarStoresEmpleados().catch((e) => console.warn('no cargó el chunk de empleados', e));
 // ADR-0015: con las cuentas desactivadas el modo empleado nunca está
 // activo (el interruptor legado guardado se ignora).
 const modoEmpleadoActivo = computed(

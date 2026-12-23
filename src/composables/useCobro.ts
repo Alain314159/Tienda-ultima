@@ -11,7 +11,7 @@ import { genId } from '../utils/id';
 import { P } from '../utils/persistencia';
 import { db, seguimiento } from '../db';
 import { firmaVenta } from '../services/modoEmpleado';
-import { cargarStoresEmpleados, empleadoSiCargado } from '../stores/empleadosDormidos';
+import { empleadoParaFirmar } from '../stores/empleadosDormidos';
 import { aplicarLotesEnBD } from '../services/fifo';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
@@ -405,8 +405,9 @@ export function useCobro() {
       // empleados; con la llave encendida se espera a que el store
       // dormido cargue para firmar con el empleado, y con la llave
       // apagada cargar no importa nada y el reposo firma como jefe.
-      await cargarStoresEmpleados();
-      const empleadoStore = empleadoSiCargado();
+      // Best-effort: si el chunk no carga, la venta NO se cae; se
+      // firma como jefe y se avisa tras el éxito.
+      const { empleado: empleadoStore, firmaSinSaber } = await empleadoParaFirmar();
       const firma = firmaVenta(
         empleadoStore.haySesionEmpleado ? empleadoStore.empleadoActivo : null,
         seguimiento.idDispositivo
@@ -502,6 +503,12 @@ export function useCobro() {
       // con el ajuste apagado ofrecerRecibo no hace nada y la venta
       // termina como antes. El recibido sale del modal de cobro (0 =
       // pago exacto) y el cliente, del fiado.
+      if (firmaSinSaber) {
+        toastMsg(
+          'No se pudo cargar quién cobra (¿sin internet?): la venta quedó firmada como jefe. Si la cobró un empleado, no quedó a su nombre.',
+          TOAST.WARN
+        );
+      }
       recibo.ofrecerRecibo(venta, n(cobroModal.recibido), esFiado ? cobroModal.clienteNombre.trim() : undefined);
       try {
         if (window.Log)

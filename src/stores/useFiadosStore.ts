@@ -18,7 +18,9 @@ import { n, m } from '../utils/numero';
 import { genId } from '../utils/id';
 import { db, seguimiento } from '../db';
 import { firmaAbono } from '../services/modoEmpleado';
-import { cargarStoresEmpleados, empleadoSiCargado } from './empleadosDormidos';
+import { empleadoParaFirmar } from './empleadosDormidos';
+import { TOAST } from '../constants';
+import { toastMsg } from '../utils/toast';
 import { hoyLocal, ordenarPorFecha } from '../utils/fecha';
 import { regenerarAsientosPorRefs } from '../services/libroDiario';
 import { useCajaStore } from './useCajaStore';
@@ -174,8 +176,9 @@ export const useFiadosStore = defineStore('fiados', () => {
     // empleados; con la llave encendida se espera a que el store
     // dormido cargue para firmar con el empleado, y con la llave
     // apagada cargar no importa nada y el reposo firma como jefe.
-    await cargarStoresEmpleados();
-    const empleadoStore = empleadoSiCargado();
+    // Best-effort: si el chunk no carga, el abono NO se cae; se firma
+    // como jefe y se avisa tras registrarlo.
+    const { empleado: empleadoStore, firmaSinSaber } = await empleadoParaFirmar();
     const firma = firmaAbono(
       empleadoStore.haySesionEmpleado ? empleadoStore.empleadoActivo : null,
       seguimiento.idDispositivo
@@ -233,6 +236,12 @@ export const useFiadosStore = defineStore('fiados', () => {
     });
 
     if (!actualizado) throw new Error('No se pudo registrar el abono');
+    if (firmaSinSaber) {
+      toastMsg(
+        'No se pudo cargar quién cobra (¿sin internet?): el abono quedó firmado como jefe. Si lo cobró un empleado, no quedó a su nombre.',
+        TOAST.WARN
+      );
+    }
     await cargarFiados();
     await useCajaStore().cargarMovCaja();
     // Solo los asientos del abono (fiado + su espejo de caja).

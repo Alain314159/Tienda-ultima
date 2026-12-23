@@ -873,8 +873,14 @@ onMounted(async () => {
     await Promise.all([
       fiadosStore.asegurarFiados(),
       cierresStore.asegurarCierres(),
+      // Best-effort: si el chunk de turnos no carga, el cuadre por
+      // turno enlazado no se genera, pero el libro y el resto de
+      // Resúmenes cargan igual (antes el rechazo caía en el catch
+      // general y el libro quedaba sin cargar).
       typeof route.query.turno === 'string'
-        ? cargarTurnosDormido().then(() => turnosStore.value.asegurarTurnos())
+        ? cargarTurnosDormido()
+            .then(() => turnosStore.value.asegurarTurnos())
+            .catch((e) => console.warn('resúmenes: no cargó el chunk de turnos', e))
         : Promise.resolve(),
       ventasStore.asegurarVentas(),
     ]);
