@@ -25,9 +25,10 @@ import { crearRegistroCargas } from './cargaPerezosa';
 import { cargaInicioFallida } from './cargaInicio';
 import { agregadoVigente, agregadosArranque } from './agregadosArranque';
 import {
-  cierresSolapan,
   esCierreVigente,
   idsCierresEnConflictoSolape,
+  componenteSolape,
+  avancePeriodoSinHueco,
   rangoMsCierre,
   sumaGananciaCierresDe,
   ultimoCierreVigente,
@@ -276,16 +277,13 @@ export const useCierresStore = defineStore('cierres', () => {
     const deshechos = cierres.value.filter((c) => c.deshechoEn);
     const descartados = cierres.value.filter((c) => c.descartadoPorSolape && !c.deshechoEn);
 
-    let maxFinVigente: { ms: number; iso: string } | null = null;
-    for (const c of vigentes) {
-      const finIso = c.periodoFin || c.fecha || '';
-      const finMs = fechaMs(finIso);
-      if (finMs && (!maxFinVigente || finMs > maxFinVigente.ms)) maxFinVigente = { ms: finMs, iso: finIso };
-    }
-
     let nuevoInicioIso = inicioIso;
-    if (maxFinVigente && maxFinVigente.ms > inicioMs) {
-      nuevoInicioIso = maxFinVigente.iso;
+    // P2-4: avanzar solo por cierres contiguos desde el inicio
+    // actual; saltar al fin más lejano cruzaba huecos sin cerrar y su
+    // ganancia dejaba de contar en ningún sitio.
+    const avance = avancePeriodoSinHueco(vigentes, inicioMs);
+    if (avance && avance.ms > inicioMs) {
+      nuevoInicioIso = avance.iso;
     } else {
       // Retroceso solo si el inicio actual ES el fin de un deshecho:
       // es la evidencia de que este teléfono avanzó por ese cierre.
@@ -295,8 +293,11 @@ export const useCierresStore = defineStore('cierres', () => {
       const hayVigentePosterior = vigentes.some((c) => fechaMs(c.periodoFin || c.fecha || '') >= inicioMs);
       if (deshechoQueAvanzó && !hayVigentePosterior && deshechoQueAvanzó.periodoInicio) {
         const iniDeshechoMs = fechaMs(deshechoQueAvanzó.periodoInicio);
+        const avanceTrasDeshacer = avancePeriodoSinHueco(vigentes, iniDeshechoMs);
         nuevoInicioIso =
-          maxFinVigente && maxFinVigente.ms > iniDeshechoMs ? maxFinVigente.iso : deshechoQueAvanzó.periodoInicio;
+          avanceTrasDeshacer && avanceTrasDeshacer.ms > iniDeshechoMs
+            ? avanceTrasDeshacer.iso
+            : deshechoQueAvanzó.periodoInicio;
       }
     }
     const nuevoInicioMs = fechaMs(nuevoInicioIso);
@@ -873,7 +874,9 @@ export const useCierresStore = defineStore('cierres', () => {
         const ganador = cierresDB.find((c) => c.id === ganadorId);
         if (!ganador || !esCierreVigente(ganador))
           throw new Error('Ese cierre ya no está vigente. Vuelve a cargar el historial.');
-        const perdedores = cierresDB.filter((c) => esCierreVigente(c) && cierresSolapan(c, ganador));
+        // P2-4: toda la componente conexa, no solo los vecinos
+        // directos del ganador (cadena A-B-C: elegir A descarta B y C).
+        const perdedores = componenteSolape(cierresDB, ganador.id).filter((c) => c.id !== ganador.id);
         if (perdedores.length === 0)
           throw new Error('Ese cierre ya no está en conflicto: ya se eligió con cuál quedarse.');
         for (const p of perdedores) await P(db.cierres, { ...p, descartadoPorSolape: ganador.id });
@@ -900,14 +903,12 @@ export const useCierresStore = defineStore('cierres', () => {
           });
         }
         const vigentesTras = cierresDB.filter((c) => esCierreVigente(c) && !idsPerdedores.has(c.id));
-        let maxFin: { ms: number; iso: string } | null = null;
-        for (const c of vigentesTras) {
-          const finIso = c.periodoFin || c.fecha || '';
-          const finMs = fechaMs(finIso);
-          if (finMs && (!maxFin || finMs > maxFin.ms)) maxFin = { ms: finMs, iso: finIso };
-        }
-        if (maxFin) {
-          nuevoInicio = maxFin.iso;
+        // P2-4: el período avanza desde el inicio del ganador solo
+        // por cierres contiguos; un cierre posterior tras un hueco
+        // no hace saltar el hueco (su ganancia sigue abierta).
+        const avance = rango ? avancePeriodoSinHueco(vigentesTras, rango.iniMs) : null;
+        if (avance) {
+          nuevoInicio = avance.iso;
           await configStore.guardarCfgEnTx({ ...configStore.cfg, periodoInicio: nuevoInicio });
         }
       });

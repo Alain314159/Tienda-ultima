@@ -93,3 +93,58 @@ export function ultimoCierreVigente(cierres: Cierre[]): Cierre | null {
   }
   return ultimo;
 }
+
+/**
+ * Componente conexa de solapes de un cierre entre los vigentes
+ * (P2-4): A solapa B y B solapa C aunque A y C no se toquen; elegir
+ * A tiene que descartar B y C, porque C cubre tiempo que solo
+ * «cerraba» a través de B. Devolver solo los vecinos directos
+ * dejaba C vigente y el período saltaba el hueco entre A y C.
+ */
+export function componenteSolape(cierres: Cierre[], id: string): Cierre[] {
+  const vigentes = cierres.filter(esCierreVigente);
+  const semilla = vigentes.find((c) => c.id === id);
+  if (!semilla) return [];
+  const dentro = new Map<string, Cierre>([[semilla.id, semilla]]);
+  let crecio = true;
+  while (crecio) {
+    crecio = false;
+    for (const c of vigentes) {
+      if (dentro.has(c.id)) continue;
+      for (const d of dentro.values()) {
+        if (cierresSolapan(c, d)) {
+          dentro.set(c.id, c);
+          crecio = true;
+          break;
+        }
+      }
+    }
+  }
+  return [...dentro.values()];
+}
+
+/**
+ * Hasta dónde puede avanzar `periodoInicio` desde `inicioMs` siguiendo
+ * cierres vigentes contiguos, sin saltar un hueco (P2-4): un cierre
+ * solo empuja el inicio si su rango cubre el punto alcanzado
+ * (ini <= alcanzado < fin). Si el siguiente cierre empieza después
+ * del punto alcanzado, ese hueco sigue siendo período abierto y su
+ * ganancia no se pierde. Devuelve null si no avanza nada.
+ */
+export function avancePeriodoSinHueco(cierres: Cierre[], inicioMs: number): { ms: number; iso: string } | null {
+  let alcanzado = inicioMs;
+  let avance: { ms: number; iso: string } | null = null;
+  for (;;) {
+    let mejor: { ms: number; iso: string } | null = null;
+    for (const c of cierres) {
+      if (!esCierreVigente(c)) continue;
+      const rango = rangoMsCierre(c);
+      if (!rango || rango.iniMs > alcanzado || rango.finMs <= alcanzado) continue;
+      if (!mejor || rango.finMs > mejor.ms) mejor = { ms: rango.finMs, iso: c.periodoFin || c.fecha || '' };
+    }
+    if (!mejor) break;
+    alcanzado = mejor.ms;
+    avance = mejor;
+  }
+  return avance;
+}

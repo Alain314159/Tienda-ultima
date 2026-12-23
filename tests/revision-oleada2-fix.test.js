@@ -691,3 +691,49 @@ describe('P2-3 cobro con clienteId perdedor de una fusión', () => {
     expect(await db.clientes.count()).toBe(1);
   });
 });
+
+describe('P2-4 cadena de solapes de cierres', () => {
+  const dia = (d) => `2026-10-${String(d).padStart(2, '0')}T00:00:00.000Z`;
+  function cierre(id, ini, fin, ganancia) {
+    return {
+      id,
+      periodo: id,
+      periodoInicio: dia(ini),
+      periodoFin: dia(fin),
+      fecha: dia(fin),
+      fechaCierre: dia(fin),
+      ventas: ganancia,
+      numVentas: 1,
+      cogs: 0,
+      gananciaBruta: ganancia,
+      gastos: 0,
+      mermas: 0,
+      ganancia,
+    };
+  }
+
+  it('A[1,10] B[9,20] C[19,30]: elegir A descarta B y C y el período queda en el fin de A', async () => {
+    await preparar();
+    await db.config.put({ key: 'cfg', value: { capitalInicial: 0, periodoInicio: dia(30) } });
+    useConfigStore().cfg.periodoInicio = dia(30);
+    await db.cierres.bulkPut([cierre('cA', 1, 10, 100), cierre('cB', 9, 20, 200), cierre('cC', 19, 30, 300)]);
+    const cierres = useCierresStore();
+    await cierres.cargarCierres();
+    await cierres.elegirCierreSolape('cA');
+    expect((await db.cierres.get('cB')).descartadoPorSolape).toBe('cA');
+    expect((await db.cierres.get('cC')).descartadoPorSolape).toBe('cA');
+    expect(cierres.sumaGananciaCierres).toBe(100);
+    expect(useConfigStore().cfg.periodoInicio).toBe(dia(10));
+  });
+
+  it('reconciliar no salta un hueco: cierre vigente tras el hueco no avanza el período', async () => {
+    await preparar();
+    await db.config.put({ key: 'cfg', value: { capitalInicial: 0, periodoInicio: dia(1) } });
+    useConfigStore().cfg.periodoInicio = dia(1);
+    // Hueco 10-19 sin cerrar; el cierre de 19-30 no debe taparlo.
+    await db.cierres.bulkPut([cierre('cA', 1, 10, 100), cierre('cC', 19, 30, 300)]);
+    const cierres = useCierresStore();
+    await cierres.cargarCierres();
+    expect(useConfigStore().cfg.periodoInicio).toBe(dia(10));
+  });
+});
