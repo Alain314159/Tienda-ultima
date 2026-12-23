@@ -468,7 +468,10 @@ export const useUIStore = defineStore('ui', () => {
    */
   function pedirPin(cb: () => void) {
     const configStore = useConfigStore();
-    if (!configStore.cfg.pinActivo) {
+    // #44: pinActivo sin PIN guardado (estado heredado del interruptor
+    // que se encendía antes de teclear) no puede pedir un PIN que no
+    // existe: bloquearía exportar/restaurar/borrar para siempre.
+    if (!configStore.cfg.pinActivo || !configStore.cfg.pin) {
       cb();
       return;
     }

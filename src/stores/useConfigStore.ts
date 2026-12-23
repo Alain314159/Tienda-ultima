@@ -123,6 +123,10 @@ export const useConfigStore = defineStore('config', () => {
       const v = configGuardada?.value;
       if (v && typeof v === 'object' && !Array.isArray(v)) {
         Object.assign(cfg.value, v);
+        // #44: pinActivo persistido sin PIN (interruptor encendido antes
+        // de teclear, versiones anteriores) es un candado sin llave: se
+        // apaga al cargar y la próxima escritura lo deja así en disco.
+        if (cfg.value.pinActivo && !cfg.value.pin) cfg.value.pinActivo = false;
         // Migración one-shot: PIN legacy en claro -> hash PBKDF2 (no
         // bloquea el arranque). Oleada 1, punto 7: también si el PIN
         // está desactivado — en claro no debe quedar en IndexedDB en

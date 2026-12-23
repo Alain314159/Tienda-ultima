@@ -97,31 +97,60 @@
             <div class="set-row">
               <span class="lbl"><icon name="lock" :size="18"></icon> PIN operaciones sensibles</span>
               <label class="switch">
+                <!-- #44: el interruptor NO se enciende antes de teclear:
+                     refleja solo un PIN guardado y activo. Encenderlo sin
+                     PIN abre el formulario; se enciende al guardar. -->
                 <input
                   type="checkbox"
-                  v-model="cfg.pinActivo"
+                  :checked="interruptorPin"
                   aria-label="PIN operaciones sensibles"
                   @change="cambiarPinActivo"
                 />
                 <span class="slider"></span>
               </label>
             </div>
-            <div class="u-55ef62a4" v-if="cfg.pinActivo">
+            <div class="u-55ef62a4" v-if="formularioPinVisible">
               <!-- Nunca bindear cfg.pin directo: ahí vive el HASH pbkdf2 (83 chars).
-                 El campo es solo para escribir un PIN NUEVO; vacío = conservar el
-                 actual. Antes: el hash colaba al input (maxlength=6 lo hacía
-                 ineditable y editarlo a medias corrompía el PIN guardado). -->
-              <label class="u-afb8544d" for="aj-pin-nuevo">PIN nuevo</label>
+                 Los campos son solo para escribir un PIN NUEVO dos veces;
+                 nada se guarda al perder el foco (#44: un error de dedo
+                 dejaba un PIN desconocido). -->
+              <label class="u-afb8544d" for="aj-pin-nuevo">PIN nuevo (4 a 6 dígitos)</label>
               <input
                 id="aj-pin-nuevo"
                 v-model="pinNuevo"
                 type="password"
-                :placeholder="pinGuardado ? 'Nuevo PIN (vacío = sin cambio)' : 'PIN (4 a 6 dígitos)'"
+                :placeholder="pinGuardado ? 'Nuevo PIN' : 'PIN (4 a 6 dígitos)'"
                 maxlength="6"
                 inputmode="numeric"
-                @change="guardarPinNuevo"
+                autocomplete="new-password"
               />
+              <label class="u-afb8544d" for="aj-pin-repite">Repite el PIN</label>
+              <input
+                id="aj-pin-repite"
+                v-model="pinRepite"
+                type="password"
+                placeholder="Repite el PIN"
+                maxlength="6"
+                inputmode="numeric"
+                autocomplete="new-password"
+              />
+              <div class="u-385e992d" v-if="errorPin" role="alert">{{ errorPin }}</div>
+              <button class="btn pri" type="button" data-accion="guardar-pin" @click="guardarPinNuevo">
+                Guardar PIN
+              </button>
+              <button
+                v-if="!pinGuardado"
+                class="btn ghost"
+                type="button"
+                data-accion="cancelar-pin"
+                @click="cancelarCrearPin"
+              >
+                Cancelar
+              </button>
               <div class="u-385e992d" v-if="pinGuardado">PIN configurado ✓</div>
+              <div class="u-a633f5e7">
+                Este PIN protege exportar, restaurar y borrar. Anótalo en un papel guardado fuera del teléfono.
+              </div>
             </div>
 
             <button
@@ -664,63 +693,127 @@ function exportarElegido(cifrado: boolean) {
   else void backup.exportar();
 }
 
-// ===== PIN: el input escribe un PIN NUEVO, nunca el hash guardado =====
+// ===== PIN: nuevo + repetición + botón (#44) =====
+// Antes: un solo campo que guardaba al perder el foco y un interruptor
+// que se encendía (y se persistía) antes de teclear nada: un error de
+// dedo dejaba un PIN desconocido, o pinActivo sin PIN, y exportar /
+// restaurar / borrar quedaban bloqueados sin salida. Ahora:
+// - Sin PIN guardado, encender el interruptor solo abre el formulario;
+//   el interruptor sigue apagado y nada se persiste hasta «Guardar PIN»
+//   con los dos campos iguales. Cancelar cierra sin tocar nada.
+// - Cambiar un PIN guardado pide el actual (como antes) y también
+//   exige repetir el nuevo.
+// - Desactivar pide el actual (como antes).
 const pinNuevo = ref('');
+const pinRepite = ref('');
+const errorPin = ref('');
+const creandoPin = ref(false);
 const pinGuardado = computed(() => Boolean(cfg.pin));
+/** El interruptor solo refleja un PIN guardado Y activo. */
+const interruptorPin = computed(() => Boolean(cfg.pinActivo && cfg.pin));
+const formularioPinVisible = computed(
+  () => creandoPin.value || interruptorPin.value || Boolean(cfg.pinActivo && !cfg.pin)
+);
+
+function limpiarFormularioPin() {
+  pinNuevo.value = '';
+  pinRepite.value = '';
+  errorPin.value = '';
+}
+
+function cancelarCrearPin() {
+  creandoPin.value = false;
+  limpiarFormularioPin();
+  // Estado heredado pinActivo sin PIN: apagarlo de verdad al cancelar,
+  // para que no quede un candado sin llave persistido.
+  if (cfg.pinActivo && !cfg.pin) {
+    cfg.pinActivo = false;
+    guardarCfg();
+  }
+}
+
 async function guardarPinNuevo() {
   const v = pinNuevo.value.trim();
-  // vacío = conservar el PIN actual (no tocar cfg.pin)
-  if (!v) return;
-  // Longitud mínima (4 dígitos, solo números): antes se aceptaba cualquier
-  // cadena de hasta 6 caracteres aunque el placeholder dijera «4 dígitos».
   const valido = validarPinNuevo(v);
   if (!valido.ok) {
-    pinNuevo.value = '';
+    errorPin.value = valido.error;
     return toastMsg(valido.error, TOAST.BAD);
   }
-  pinNuevo.value = '';
+  if (v !== pinRepite.value.trim()) {
+    // No se guarda nada: el PIN anterior (si lo hay) sigue valiendo y
+    // el interruptor no se mueve. Se limpia la repetición para teclearla
+    // otra vez mirando el primer campo.
+    pinRepite.value = '';
+    errorPin.value = 'Los dos PIN no coinciden. Escríbelo otra vez.';
+    return toastMsg(errorPin.value, TOAST.BAD);
+  }
   const aplicar = async () => {
     cfg.pin = v;
+    cfg.pinActivo = true;
+    creandoPin.value = false;
+    limpiarFormularioPin();
     // P2-C (1.11): el PIN está en claro solo en este momento: derivar la
     // clave de sesión del autosave ahora (solo en memoria). Los autosaves
     // que se escriban a partir de aquí salen cifrados con el PIN; los
     // anteriores siguen abriéndose con el PIN que tenían.
     void establecerClaveSesionPin(v);
     await configStore.guardarCfg(); // hashea antes de persistir
+    toastMsg('PIN guardado');
   };
   // Cambiar un PIN ya configurado pide el PIN ACTUAL (si no, quien tenga
   // el teléfono desbloqueado podría poner el suyo y quedarse con las
   // operaciones sensibles). Crear el primero no: aún no hay PIN que
-  // pedir. Cancelar el prompt no cambia nada.
-  if (cfg.pin) ui.pedirPin(() => void aplicar());
+  // pedir. Cancelar el prompt no cambia nada (los campos quedan).
+  if (cfg.pin && cfg.pinActivo) ui.pedirPin(() => void aplicar());
   else await aplicar();
 }
 
 // Al desactivar el PIN, la clave de sesión derivada de él deja de usarse
 // para los autosaves nuevos (pasan a la clave del dispositivo). Los
 // autosaves viejos cifrados con el PIN se siguen abriendo con ese PIN.
-function cambiarPinActivo() {
-  // Desactivar un PIN ya configurado pide el PIN ACTUAL: el interruptor
-  // ya cambió por el v-model, así que se revierte antes de pedirlo
-  // (pedirPin solo pregunta con el PIN activo) y solo se apaga si el
-  // PIN verifica; cancelar lo deja activo. Activarlo, o desactivarlo
-  // sin PIN configurado, no pide nada.
-  if (!cfg.pinActivo && cfg.pin) {
-    // La reversión va en el siguiente tick: revertir en el mismo tick
-    // que el v-model deja el interruptor visualmente apagado (Vue no
-    // repinta un valor que no cambió entre renders).
-    void nextTick(() => {
+function cambiarPinActivo(evento: Event) {
+  const interruptor = evento.target as HTMLInputElement;
+  const quiereEncender = interruptor.checked;
+  // El DOM ya cambió su checked al tocarlo y Vue no lo repinta si el
+  // valor atado no cambió entre renders (apagado -> apagado al abrir el
+  // formulario, encendido -> encendido al pedir el PIN para apagar):
+  // se fuerza al valor real en el siguiente tick.
+  void nextTick(() => {
+    interruptor.checked = interruptorPin.value;
+  });
+  if (quiereEncender) {
+    if (cfg.pin) {
+      // Reactivar un PIN ya guardado: revive el mismo (como antes).
       cfg.pinActivo = true;
+      guardarCfg();
+    } else if (creandoPin.value) {
+      // Segundo toque con el formulario abierto y el interruptor aún
+      // apagado = cancelar la creación sin guardar nada.
+      cancelarCrearPin();
+    } else {
+      // Solo abrir el formulario: ni pinActivo ni persistencia todavía.
+      creandoPin.value = true;
+      limpiarFormularioPin();
+    }
+    return;
+  }
+  // Apagar: con PIN guardado y activo pide el actual; el interruptor
+  // está atado a interruptorPin, así que sin verificar sigue encendido
+  // en el siguiente repintado. Cancelar lo deja activo.
+  if (cfg.pin && cfg.pinActivo) {
+    void nextTick(() => {
       ui.pedirPin(() => {
         cfg.pinActivo = false;
         olvidarClaveSesionPin();
+        limpiarFormularioPin();
         guardarCfg();
       });
     });
     return;
   }
+  cfg.pinActivo = false;
+  olvidarClaveSesionPin();
   guardarCfg();
-  if (!cfg.pinActivo) olvidarClaveSesionPin();
 }
 
 const esNativoApp = computed(() => esNativo());
@@ -750,6 +843,10 @@ watch(
       // última sección visitada.
       ui.ajustesSeccion = null;
       elegirExportar.value = false;
+      // #44: cerrar a mitad de crear el PIN no guarda nada ni deja el
+      // formulario (con el PIN tecleado) esperando a la próxima vez.
+      creandoPin.value = false;
+      limpiarFormularioPin();
     }
   }
 );
