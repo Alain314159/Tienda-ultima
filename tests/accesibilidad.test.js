@@ -316,6 +316,7 @@ describe('formularios con etiqueta asociada (5.3)', () => {
       msg: 'Ingresa tu PIN',
       placeholder: '••••',
       type: 'password',
+      modo: 'pin',
       value: '',
     });
     const input = w.find('input');
@@ -333,6 +334,7 @@ describe('formularios con etiqueta asociada (5.3)', () => {
       msg: 'Guarda la contraseña',
       placeholder: 'Contraseña',
       type: 'password',
+      modo: 'clave',
       value: '',
     });
     expect(w.find('input').attributes('inputmode')).toBeUndefined();
