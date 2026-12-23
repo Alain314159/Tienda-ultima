@@ -16,7 +16,7 @@
  */
 import type Dexie from 'dexie';
 import { ES_SYNC, TABLAS_SINCRONIZABLES, viajaAhora } from './tipos';
-import { claveNombreCliente, normalizarNombreCliente } from '../utils/clienteNombre';
+import { claveNombreCliente, claveNombreExactaCliente, normalizarNombreCliente } from '../utils/clienteNombre';
 import type { Cambio, Descarte, FilaRemota } from './tipos';
 import type { Seguimiento } from './seguimiento';
 import { validarFilaRemota } from './validacionRemota';
@@ -562,14 +562,29 @@ export async function aplicarRemotas(
         const remoto = conDatos(f);
         const nombreNorm = normalizarNombreCliente(String(remoto.nombre ?? ''));
         if (!nombreNorm) return false;
-        const claveNombre = claveNombreCliente(nombreNorm);
         const todos = await cargarClientesCache();
+        // Fusión automática SOLO con el nombre exacto normalizado
+        // (oleada 2): «Maria» de un teléfono y «María» del otro podrían
+        // ser dos personas, así que la variante de tilde no se fusiona
+        // a ciegas al sincronizar — queda como propuesta visible en
+        // Clientes para que Alain confirme si es la misma persona.
+        const claveExacta = claveNombreExactaCliente(nombreNorm);
         const duplicados = todos.filter(
-          (c) => String(c.id) !== f.id && claveNombreCliente(String(c.nombre ?? '')) === claveNombre
+          (c) => String(c.id) !== f.id && claveNombreExactaCliente(String(c.nombre ?? '')) === claveExacta
         );
         if (duplicados.length === 0) {
-          // Sin duplicado: camino genérico, pero el nombre se guarda
-          // normalizado (invariante del directorio) venga como venga.
+          const clavePlegada = claveNombreCliente(nombreNorm);
+          const variante = todos.find(
+            (c) => String(c.id) !== f.id && claveNombreCliente(String(c.nombre ?? '')) === clavePlegada
+          );
+          const yaExiste = todos.some((c) => String(c.id) === f.id);
+          if (variante && !yaExiste) {
+            res.avisos.push(
+              `«${nombreNorm}» y «${String(variante.nombre)}» solo difieren en una tilde: no se unieron solos. Si es la misma persona, únelos en Clientes.`
+            );
+          }
+          // Sin duplicado exacto: camino genérico, pero el nombre se
+          // guarda normalizado (invariante del directorio).
           if (remoto.nombre !== nombreNorm) f.datos = { ...(f.datos as Record<string, unknown>), nombre: nombreNorm };
           return false;
         }
@@ -657,7 +672,9 @@ export async function aplicarRemotas(
               ts: Date.now(),
               origen,
               motivo: 'fusionado-cliente',
-              datos: filaPerdedora,
+              // fusionadoEn: alias para un fiado tardío que aún apunte
+              // al perdedor (otro teléfono sin conexión le fió).
+              datos: { ...filaPerdedora, fusionadoEn: supervivienteId },
             });
             res.descartes++;
           }
@@ -738,6 +755,33 @@ export async function aplicarRemotas(
         // LWW no cambia), solo se limita lo que se adopta.
         seg.ver(Math.min(f.ts, Date.now()));
         if (f.tabla === 'clientes' && !f.borrado && (await fusionarCliente(f))) continue;
+        // Alias de fusión (oleada 2): un fiado tardío puede apuntar a
+        // un cliente ya unido a otro (el otro teléfono le fió sin
+        // conexión). Si ese cliente ya no existe pero hay rastro de
+        // unión, el fiado cae en el superviviente: la deuda se ve en
+        // el directorio en vez de quedar huérfana.
+        if (f.tabla === 'fiados' && !f.borrado && f.datos && typeof f.datos === 'object') {
+          const datosFiado = f.datos as Record<string, unknown>;
+          const clienteId = typeof datosFiado.clienteId === 'string' ? datosFiado.clienteId : '';
+          if (clienteId && !(await db.table('clientes').get(clienteId))) {
+            const rastros = await descartes.where('tabla').equals('clientes').toArray();
+            const rastro = rastros
+              .filter((d) => d.registroId === clienteId && d.motivo === 'fusionado-cliente')
+              .sort((a, b) => (b.id || 0) - (a.id || 0))[0];
+            const datosRastro = (rastro?.datos || {}) as Record<string, unknown>;
+            const supervivienteId = typeof datosRastro.fusionadoEn === 'string' ? datosRastro.fusionadoEn : '';
+            const superviviente = supervivienteId
+              ? ((await db.table('clientes').get(supervivienteId)) as Record<string, unknown> | undefined)
+              : undefined;
+            if (superviviente) {
+              f.datos = {
+                ...datosFiado,
+                clienteId: supervivienteId,
+                cliente: String(superviviente.nombre ?? datosFiado.cliente ?? ''),
+              };
+            }
+          }
+        }
         const tabla = db.table(f.tabla);
         const local = locales.get(clave(f.tabla, f.id));
         // `ultPrevia` ya se leyó arriba para la validación (W-P3); es la
