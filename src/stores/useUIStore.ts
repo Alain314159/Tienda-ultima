@@ -164,8 +164,10 @@ export const useUIStore = defineStore('ui', () => {
     /** Opciones sugeridas (chips que rellenan el campo al tocarlas):
      * vacías = prompt libre de siempre. Las pone preguntar(). */
     opciones: string[];
+    /** Teclado explícito del prompt (frente 1): pin|clave|texto|nombre|confirmar. */
+    modo: string;
     onOk: ((v: string) => void) | null;
-  }>({ activo: false, titulo: '', msg: '', placeholder: '', type: 'text', value: '', opciones: [], onOk: null });
+  }>({ activo: false, titulo: '', msg: '', placeholder: '', type: 'text', value: '', opciones: [], modo: 'texto', onOk: null });
 
   // ===== SCROLL LOCK =====
   // Todos los paneles/modales que tapan la pantalla (5.4): también
@@ -394,10 +396,12 @@ export const useUIStore = defineStore('ui', () => {
   /**
    * Abre un prompt y devuelve una Promise que resuelve con el valor
    * ingresado (o null si se cancela).
-   * @param {{ titulo: string, msg?: string, placeholder?: string, type?: string, opciones?: string[] }} opts
+   * @param {{ titulo: string, msg?: string, placeholder?: string, type?: string, opciones?: string[], modo?: string }} opts
    *   `opciones`: sugerencias que se muestran como chips y rellenan el
    *   campo al tocarlas (el campo libre sigue existiendo: el usuario
    *   puede escribir otra cosa o editar la sugerida).
+   *   `modo`: teclado explícito (pin|clave|texto|nombre|confirmar);
+   *   nunca se infiere del título ni de type=password (frente 1).
    * @returns {Promise<string|null>}
    */
   function preguntar(
@@ -408,6 +412,7 @@ export const useUIStore = defineStore('ui', () => {
       type?: string;
       value?: string;
       opciones?: string[];
+      modo?: 'pin' | 'clave' | 'texto' | 'nombre' | 'confirmar';
     } = {}
   ): Promise<string | null> {
     return new Promise((resolve) => {
@@ -420,6 +425,7 @@ export const useUIStore = defineStore('ui', () => {
         type: opts.type || 'text',
         value: opts.value || '',
         opciones: opts.opciones ? [...opts.opciones] : [],
+        modo: opts.modo || 'texto',
         onOk: (v: string) => {
           resolverPregunta = null;
           resolve(v ?? null);
@@ -473,6 +479,7 @@ export const useUIStore = defineStore('ui', () => {
       type: 'password',
       value: '',
       opciones: [],
+      modo: 'pin',
       onOk: async (v: string) => {
         const ok = await verificarPin(v, configStore.cfg.pin);
         if (ok) {

@@ -7,9 +7,10 @@
         <DialogDescription class="u-1e688bdc" as="p">
           {{ msg }}
         </DialogDescription>
-        <!-- 5.3: etiqueta asociada + teclado numérico al pedir el PIN
-             (inputmode numeric) y autocomplete current-password para que el
-             gestor de contraseñas pueda rellenarlo. -->
+        <!-- Frente 1: el teclado lo decide el modo explícito que pide
+             quien pregunta (pin|clave|texto|nombre|confirmar), nunca el
+             título ni el type=password: inferir numérico desde password
+             bloquearía la contraseña de cifrado libre. -->
         <label class="fld-label" for="modal-prompt-input">{{ titulo }}</label>
         <input
           id="modal-prompt-input"
@@ -17,10 +18,11 @@
           @input="$emit('update:value', ($event.target as HTMLInputElement).value)"
           :type="type || 'text'"
           :placeholder="placeholder"
-          :inputmode="esPin ? 'numeric' : undefined"
+          :inputmode="modo === 'pin' ? 'numeric' : undefined"
           :autocomplete="type === 'password' ? 'current-password' : undefined"
-          :autocorrect="esPin || type === 'password' ? 'off' : 'on'"
-          :autocapitalize="esPin || type === 'password' ? 'off' : 'sentences'"
+          :autocorrect="modo === 'texto' || modo === 'nombre' ? 'on' : 'off'"
+          :autocapitalize="capitalizacion"
+          :spellcheck="modo === 'confirmar' ? 'false' : undefined"
           @keyup.enter="$emit('ok', value)"
           autofocus
         />
@@ -58,13 +60,18 @@ const props = defineProps({
   type: { type: String, default: 'text' },
   value: { type: String, default: '' },
   opciones: { type: Array as PropType<string[]>, default: () => [] },
+  /** Teclado explícito: pin|clave|texto|nombre|confirmar (frente 1). */
+  modo: { type: String, default: 'texto' },
 });
 
 const emit = defineEmits(['update:value', 'ok', 'cancelar']);
 
-/** El PIN es el único prompt con este título (lo pone pedirPin en
- * useUIStore): solo a él le toca el teclado numérico. */
-const esPin = computed(() => props.titulo === 'PIN de seguridad');
+const capitalizacion = computed(() => {
+  if (props.modo === 'confirmar') return 'characters';
+  if (props.modo === 'nombre') return 'words';
+  if (props.modo === 'texto') return 'sentences';
+  return 'off'; // pin y clave
+});
 
 function onOpenChange(open: boolean) {
   if (!open) emit('cancelar');

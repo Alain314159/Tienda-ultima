@@ -220,6 +220,7 @@
       :type="ui.prompt.type"
       :value="ui.prompt.value"
       :opciones="ui.prompt.opciones"
+      :modo="ui.prompt.modo"
       @update:value="ui.prompt.value = $event"
       @ok="ui.okPrompt"
       @cancelar="ui.cancelPrompt"

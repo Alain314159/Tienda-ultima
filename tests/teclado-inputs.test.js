@@ -78,8 +78,12 @@ describe('teclado: campos de texto con sugerencias y autocorrector', () => {
   });
 
   it('el prompt genérico no bloquea sugerencias en modo texto', () => {
+    // Frente 1: el teclado lo decide el modo explícito, nunca el título
+    // ni type=password (inferir numérico bloquearía la contraseña de
+    // cifrado). En modo texto/nombre el autocorrector va encendido.
     const contenido = readFileSync(join(RAIZ, 'src/components/ModalPrompt.vue'), 'utf8');
-    expect(contenido).not.toContain(`'off'"`);
+    expect(contenido).not.toContain('PIN de seguridad');
+    expect(contenido).toContain(`modo === 'texto' || modo === 'nombre' ? 'on' : 'off'`);
     expect(contenido).toContain('current-password');
   });
 });
@@ -116,7 +120,7 @@ describe('teclado: campos numéricos con inputmode', () => {
 
   it('el PIN lleva inputmode numérico', () => {
     const contenido = readFileSync(join(RAIZ, 'src/components/ModalPrompt.vue'), 'utf8');
-    expect(contenido).toContain(`:inputmode="esPin ? 'numeric' : undefined"`);
+    expect(contenido).toContain(`:inputmode="modo === 'pin' ? 'numeric' : undefined"`);
     const ajustes = readFileSync(join(RAIZ, 'src/components/AjustesModal.vue'), 'utf8');
     expect(ajustes).toContain('inputmode="numeric"');
   });

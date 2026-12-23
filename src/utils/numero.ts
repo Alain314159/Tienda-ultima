@@ -15,8 +15,41 @@
  * grandes (donde sumar Number.EPSILON fijo no tiene efecto).
  */
 
+/**
+ * Normaliza lo tecleado/pegado antes de parsear (frente 1): la coma
+ * decimal no puede truncar dinero en silencio (`parseFloat('1,50')`
+ * vale 1). Regla de miles:
+ * - coma sin punto → decimal («1,50» → 1.5);
+ * - punto y coma → manda el último separador, el otro es miles
+ *   («1,234.56» y «1.234,56» → 1234.56; pegar lo que pinta fmt vale);
+ * - solo puntos o solo comas repetidos → miles («1.234.567» →
+ *   1234567); un solo separador es decimal, como siempre.
+ * Solo se mira el primer token numérico, igual que parseFloat.
+ */
+function normalizarDecimal(texto: string): string {
+  const limpio = texto.trim();
+  // Notación científica: se deja a parseFloat tal cual, como siempre.
+  if (/^[+-]?(?:\d+\.?\d*|\.\d+)[eE][+-]?\d+/.test(limpio)) return texto;
+  const token = limpio.match(/^[+-]?(?:\d[\d.,]*|[.,]\d+)/)?.[0];
+  if (!token) return texto;
+  const signo = token.startsWith('-') ? '-' : '';
+  const cuerpo = token.replace(/^[+-]/, '').replace(/[.,]+$/, '');
+  const puntos = (cuerpo.match(/\./g) || []).length;
+  const comas = (cuerpo.match(/,/g) || []).length;
+  if (puntos && comas) {
+    const decimal = cuerpo.lastIndexOf('.') > cuerpo.lastIndexOf(',') ? '.' : ',';
+    const miles = decimal === '.' ? ',' : '.';
+    return signo + cuerpo.split(miles).join('').replace(decimal, '.');
+  }
+  if (comas === 1) return signo + cuerpo.replace(',', '.');
+  if (comas > 1) return signo + cuerpo.split(',').join('');
+  if (puntos > 1) return signo + cuerpo.split('.').join('');
+  return signo + cuerpo;
+}
+
 export const n = (v: unknown): number => {
-  const x = parseFloat(String(v));
+  if (typeof v === 'number') return isNaN(v) ? 0 : v;
+  const x = parseFloat(normalizarDecimal(String(v)));
   return isNaN(x) ? 0 : x;
 };
 

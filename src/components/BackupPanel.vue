@@ -242,6 +242,7 @@ function confirmarRestaurar(nombre: string) {
               msg: 'Este backup se cifró con tu PIN. Ingrésalo para restaurarlo.',
               placeholder: 'PIN',
               type: 'password',
+              modo: 'pin',
             });
             if (!pin) throw new Error('Cancelado');
             data = await BackupFolder.leer(nombre, { pin });

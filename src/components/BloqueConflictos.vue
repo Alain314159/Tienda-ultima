@@ -118,6 +118,7 @@ function confirmarFiado(v: Venta) {
         titulo: 'Confirmar como fiado',
         msg: '¿A nombre de quién queda el fiado? La venta deja de contar como falta de stock y el cliente queda debiendo.',
         placeholder: 'Nombre del cliente',
+        modo: 'nombre',
       });
       if (r === null) return;
       if (r.trim()) {

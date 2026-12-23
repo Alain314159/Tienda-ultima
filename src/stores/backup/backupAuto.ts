@@ -77,6 +77,7 @@ export async function resolverDatosBackupAuto(valor: unknown): Promise<Respaldo 
         msg: 'Este backup automático se cifró con tu PIN. Ingrésalo para restaurarlo.',
         placeholder: 'PIN',
         type: 'password',
+        modo: 'pin',
       });
       if (!pin) {
         toastMsg('Cancelado', TOAST.WARN);

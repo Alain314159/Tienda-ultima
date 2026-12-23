@@ -322,6 +322,7 @@ export const useBackupStore = defineStore('backup', () => {
       msg: 'Se guardará el respaldo cifrado con AES-256 y se abrirá la hoja de compartir para sacarlo del teléfono. Guarda la contraseña: si la pierdes, no se puede recuperar.',
       placeholder: 'Contraseña (min 6 caracteres)',
       type: 'password',
+      modo: 'clave',
     });
     if (!pass || pass.length < 6) return toastMsg('Contraseña muy corta (min 6)', TOAST.BAD);
     // Pedida dos veces (Z4-03): un carácter cambiado al teclear dejaba
@@ -331,6 +332,7 @@ export const useBackupStore = defineStore('backup', () => {
       msg: 'Escríbela otra vez igual para confirmar que quedó bien tecleada.',
       placeholder: 'Repite la contraseña',
       type: 'password',
+      modo: 'clave',
     });
     if (pass2 === null || pass2 === undefined || pass2 === '') return toastMsg('Cancelado', TOAST.WARN);
     if (pass2 !== pass) {
@@ -467,6 +469,7 @@ export const useBackupStore = defineStore('backup', () => {
                 : 'Este respaldo esta protegido. Ingresa la contrasena.',
             placeholder: tipoSobre === 'pin' ? 'PIN' : 'Contrasena',
             type: 'password',
+            modo: tipoSobre === 'pin' ? 'pin' : 'clave',
           });
           if (!pass) {
             toastMsg('Cancelado', TOAST.WARN);
@@ -761,6 +764,7 @@ export const useBackupStore = defineStore('backup', () => {
             titulo: 'Confirmación final',
             msg: 'Escribe BORRAR (en mayusculas) para confirmar:',
             placeholder: 'BORRAR',
+            modo: 'confirmar',
           }).then(async (v) => {
             if (v !== 'BORRAR') return toastMsg('Cancelado', TOAST.WARN);
             try {
