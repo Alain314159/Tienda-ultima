@@ -1,0 +1,48 @@
+# Dependabot agrupado mensual (robustez 2026-12-23, tanda 0).
+#
+# Antes no había Dependabot ni Renovate: las actualizaciones se
+# descubrían a mano con `npm outdated` en CI. Agrupado y mensual a
+# propósito: un solo PR al mes por ecosistema en vez de un goteo de
+# PRs que nadie revisa. Los PRs de Dependabot pasan por ci.yml
+# (quality + e2e) como cualquier otro; nada se fusiona solo.
+#
+# Las versiones de runtime van exactas y el tooling con ^ (regla
+# D-M2, docs/DEPENDENCIAS.md): Dependabot propone, la revisión
+# decide. TypeScript se queda en 6.x y Capacitor en 8.x (D-E1/D-E2
+# aparcados), por eso los saltos mayores de esos paquetes se ignoran
+# hasta que la decisión se reabra.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 3
+    groups:
+      dependencias-runtime:
+        dependency-type: production
+        update-types:
+          - minor
+          - patch
+      dependencias-desarrollo:
+        dependency-type: development
+        update-types:
+          - minor
+          - patch
+    ignore:
+      - dependency-name: typescript
+        update-types:
+          - version-update:semver-major
+      - dependency-name: '@capacitor/*'
+        update-types:
+          - version-update:semver-major
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 2
+    groups:
+      acciones:
+        patterns:
+          - '*'

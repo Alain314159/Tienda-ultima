@@ -1,0 +1,112 @@
+{
+  "src/components/GastoForm.vue": {
+    "tienda/no-escritura-dexie-directa": {
+      "count": 14
+    }
+  },
+  "src/components/GlobalSearch.vue": {
+    "tienda/no-as-unknown-as": {
+      "count": 2
+    }
+  },
+  "src/components/syncWifi/useEscanerQr.ts": {
+    "tienda/no-as-unknown-as": {
+      "count": 1
+    }
+  },
+  "src/db.ts": {
+    "tienda/no-as-unknown-as": {
+      "count": 1
+    }
+  },
+  "src/main.ts": {
+    "tienda/no-as-unknown-as": {
+      "count": 1
+    }
+  },
+  "src/services/backup.ts": {
+    "tienda/no-as-unknown-as": {
+      "count": 1
+    }
+  },
+  "src/services/backupFolder.ts": {
+    "tienda/no-as-unknown-as": {
+      "count": 1
+    }
+  },
+  "src/services/conflictos.ts": {
+    "tienda/no-as-unknown-as": {
+      "count": 1
+    }
+  },
+  "src/services/csv.ts": {
+    "tienda/no-as-unknown-as": {
+      "count": 1
+    }
+  },
+  "src/stores/backup/backupAuto.ts": {
+    "tienda/no-as-unknown-as": {
+      "count": 1
+    }
+  },
+  "src/stores/backup/copiaFuera.ts": {
+    "tienda/no-as-unknown-as": {
+      "count": 1
+    }
+  },
+  "src/stores/backup/validarEsquema.ts": {
+    "tienda/no-as-unknown-as": {
+      "count": 10
+    }
+  },
+  "src/stores/empleadosDormidos.ts": {
+    "tienda/no-as-unknown-as": {
+      "count": 4
+    }
+  },
+  "src/stores/useAjustesStore.ts": {
+    "tienda/no-as-unknown-as": {
+      "count": 1
+    }
+  },
+  "src/stores/useBackupStore.ts": {
+    "tienda/no-as-unknown-as": {
+      "count": 8
+    }
+  },
+  "src/stores/useComprasStore.ts": {
+    "tienda/no-as-unknown-as": {
+      "count": 1
+    }
+  },
+  "src/sync/canalPersistente.ts": {
+    "tienda/no-as-unknown-as": {
+      "count": 3
+    }
+  },
+  "src/sync/codigo.ts": {
+    "tienda/no-as-unknown-as": {
+      "count": 2
+    }
+  },
+  "src/sync/ota.ts": {
+    "tienda/no-as-unknown-as": {
+      "count": 1
+    }
+  },
+  "src/utils/persistencia.ts": {
+    "tienda/no-as-unknown-as": {
+      "count": 1
+    }
+  },
+  "src/views/ComprasView.vue": {
+    "tienda/no-escritura-dexie-directa": {
+      "count": 4
+    }
+  },
+  "src/views/InventarioView.vue": {
+    "tienda/no-escritura-dexie-directa": {
+      "count": 2
+    }
+  }
+}
