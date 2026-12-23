@@ -2,7 +2,7 @@
  * Tipos de dominio: Gasto, movimiento de caja, asiento, arqueo y turno.
  * Partido de types/index.ts en la oleada 4; index re-exporta todo.
  */
-import type { CorreccionArqueo } from './correcciones';
+import type { CorreccionArqueo, CorreccionGasto } from './correcciones';
 
 export interface Gasto {
   id: string;
@@ -15,6 +15,22 @@ export interface Gasto {
   saleDeCaja: boolean;
   movId?: string | null;
   migrado?: boolean;
+  /**
+   * Gasto pagado de bolsillo (oleada 2, frente 18): id del aporte en
+   * `capital` que puso el dueño para cubrirlo. El gasto sale de caja
+   * como siempre y el aporte la repone: caja neta cero, capital sube
+   * y ganancia baja en el mismo monto. Editar el monto ajusta el
+   * aporte y borrar/deshacer el gasto borra los dos, en una sola
+   * transacción. Ausente = gasto de caja normal (o viejo fuera de
+   * caja, que se conserva tal cual al editar).
+   */
+  aporteId?: string | null;
+  /**
+   * Rastro de correcciones de monto/concepto (frente 18). Ausente =
+   * nunca corregido. Viaja en la fila por sync y respaldo; una
+   * versión vieja lo ignora y los totales ya van corregidos.
+   */
+  correcciones?: CorreccionGasto[];
 }
 
 export interface MovCaja {

@@ -207,7 +207,13 @@ export async function resolverConflictosStock(db: Dexie): Promise<ResumenConflic
   const lotes = (await db.table('lotes').toArray()) as Lote[];
   const ajustes = (await db.table('ajustes').toArray()) as Ajuste[];
   const cierres = (await db.table('cierres').toArray()) as Cierre[];
-  const rangos = cierres.map(rangoCierre).filter((r): r is RangoCierre => r !== null);
+  // Oleada 2: un cierre deshecho o descartado por solape no es
+  // evidencia de que una venta ya se contó: su período se reabrió o
+  // lo representa el cierre elegido. Solo los vigentes dan rango.
+  const rangos = cierres
+    .filter((c) => !c.deshechoEn && !c.descartadoPorSolape)
+    .map(rangoCierre)
+    .filter((r): r is RangoCierre => r !== null);
   // `db.table()` devuelve la clave como IndexableType; las ventas usan
   // id string: el cast es para `P()`, que exige `Table<T, string>`.
   const tablaVentas = db.table('ventas') as unknown as Table<Venta, string>;

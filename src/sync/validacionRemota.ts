@@ -101,7 +101,7 @@ const ESPEC_TABLAS: Record<string, EspecTabla> = {
   arqueos: { fechas: ['fecha'], noNeg: ['cajaSistema', 'cajaFisica'], finitos: ['faltanteSobrante'] },
   movCaja: { fechas: ['fecha', 'registradaEn'], noNeg: ['monto'] },
   cierres: {
-    fechas: ['fechaCierre', 'periodoInicio', 'periodoFin', 'fecha'],
+    fechas: ['fechaCierre', 'periodoInicio', 'periodoFin', 'fecha', 'deshechoEn'],
     noNeg: [
       'totalVentas',
       'cogs',
@@ -332,6 +332,22 @@ export function validarFilaRemota(f: FilaRemota, opciones: { reconciliada?: bool
     const inicio = fechaMs(datos.periodoInicio);
     const fin = fechaMs(datos.periodoFin);
     if (inicio !== null && fin !== null && fin < inicio) return 'periodoFin anterior a periodoInicio';
+    // Oleada 2: marcas de deshecho/descartado. Si vienen con un tipo
+    // raro, la fila no se acepta: un deshecho ilegible dejaría el
+    // período del otro teléfono avanzado sin cierre que sume.
+    for (const campo of ['descartadoPorSolape', 'deshechoMotivo']) {
+      const v = datos[campo];
+      if (v !== undefined && v !== null && typeof v !== 'string') return `${campo} inválido en cierre`;
+    }
+  }
+  if (f.tabla === 'gastos') {
+    // Oleada 2: aporte vinculado de bolsillo y rastro de correcciones.
+    const aporteId = datos.aporteId;
+    if (aporteId !== undefined && aporteId !== null && typeof aporteId !== 'string')
+      return 'aporteId inválido en gasto';
+    if (datos.correcciones !== undefined && datos.correcciones !== null && !Array.isArray(datos.correcciones)) {
+      return 'correcciones inválidas en gasto';
+    }
   }
   if (f.tabla === 'arqueos') {
     // Billetes (W-P7): el conteo por denominación tiene que sumar el total

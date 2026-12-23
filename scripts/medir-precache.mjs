@@ -87,6 +87,16 @@
  * del costo ya vendido en el store; todo offline y sin código
  * dormido. Presupuesto 1.530 → 1.546 KiB (medido + ~2,8 KiB).
  *
+ * Oleada 2 cierre-gasto 2026-12-23 (deshacer último cierre, solape
+ * de cierres, gasto de bolsillo y «No era gasto»): build de la zona
+ * 1.553,13 KiB en 124 entradas (+25,52 sobre el integrado oleada 1).
+ * Lo nuevo es superficie diaria de Caja que debe funcionar sin
+ * internet tras un apagón: deshacer/elegir cierre en el historial,
+ * hoja «No era gasto», banda de bolsillo y la foto fresca del cierre.
+ * Nada dormido ni bajo demanda. Presupuesto 1.530 → 1.556 KiB
+ * (medido + ~2,5 KiB, el margen de siempre; la integración de la
+ * oleada 2 lo re-mide con todas las zonas juntas).
+ *
  * Uso: node scripts/medir-precache.mjs [dist]
  * En CI corre tras el build en quality.yml (gate: si crece, rojo).
  * Avisa (warning, sin fallar) al pasar del 99 % del presupuesto.
@@ -99,6 +109,8 @@ const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 /** Presupuesto del precache en KiB (ver cabecera). */
 export const PRESUPUESTO_PRECACHE_KIB = 1546;
+ *
+export const PRESUPUESTO_PRECACHE_KIB = 1556;
 
 /** URLs del manifiesto de precache embebido en el service worker. */
 export function extraerUrlsPrecache(swTexto) {

@@ -24,6 +24,14 @@ import { resumenCierreDia, type PresenciaCierre, type ResumenCierreDia } from '.
 import { crearRegistroCargas } from './cargaPerezosa';
 import { cargaInicioFallida } from './cargaInicio';
 import { agregadoVigente, agregadosArranque } from './agregadosArranque';
+import {
+  cierresSolapan,
+  esCierreVigente,
+  idsCierresEnConflictoSolape,
+  rangoMsCierre,
+  sumaGananciaCierresDe,
+  ultimoCierreVigente,
+} from '../services/cierres';
 
 /**
  * Ajustes de arqueo del período según useCajaStore, con el tipo de
@@ -152,20 +160,34 @@ export const useCierresStore = defineStore('cierres', () => {
   });
 
   /**
-   * Último cierre
+   * Último cierre VIGENTE (oleada 2): un cierre deshecho o descartado
+   * por solape no es el último, su período no está cerrado por él.
    */
   const ultimoCierre = computed(() => {
     if (!cargas.cierres.cargado.value && cierres.value.length === 0) {
       const a = agregadoVigente();
       if (a) return a.cierres.ultimo;
     }
-    return cierresOrdenados.value[0] || null;
+    return ultimoCierreVigente(cierres.value);
   });
 
-  /** Suma de ganancias de todos los cierres (agregado si no cargaron). */
+  /**
+   * Cierres vigentes en conflicto de solape (dos teléfonos cerraron el
+   * mismo período): ninguno suma hasta que el dueño elige uno.
+   */
+  const cierresEnConflictoSolape = computed<Cierre[]>(() => {
+    const ids = idsCierresEnConflictoSolape(cierres.value);
+    return cierresOrdenados.value.filter((c) => ids.has(c.id));
+  });
+
+  /**
+   * Suma de ganancias de los cierres que cuentan (agregado si no
+   * cargaron): fuera deshechos, descartados y solapados sin elegir,
+   * para que la ganancia nunca se duplique (services/cierres.ts).
+   */
   const sumaGananciaCierres = computed<number>(() =>
     cargas.cierres.cargado.value || cierres.value.length > 0
-      ? m(cierres.value.reduce((s, c) => s + n(c.ganancia), 0))
+      ? sumaGananciaCierresDe(cierres.value)
       : (agregadoVigente()?.cierres.sumaGanancia ?? 0)
   );
 
@@ -220,24 +242,128 @@ export const useCierresStore = defineStore('cierres', () => {
         void configStore.guardarCfg();
       }
     } else if (cierres.value.length > 0) {
-      // W-E1: al recibir un cierre remoto, el período local debe avanzar
-      // con él. Antes solo se avanzaba al cerrar en este teléfono, así
-      // que el otro seguía contando el mismo período abierto y la
-      // ganancia se duplicaba (cierre recibido + período aún abierto).
-      // Se avanza a max(periodoInicio, periodoFin del último cierre):
-      // un cierre propio ya dejó periodoInicio en su periodoFin, así
-      // que en ese caso no cambia nada. Corre al cargar (tras cada
-      // sincronización los stores se recargan) y en el arranque.
-      const inicioMs = fechaMs(configStore.cfg.periodoInicio);
-      let maxFin: { ms: number; iso: string } | null = null;
-      for (const c of cierres.value) {
-        const finIso = c.periodoFin || c.fecha || '';
-        const finMs = fechaMs(finIso);
-        if (finMs && (!maxFin || finMs > maxFin.ms)) maxFin = { ms: finMs, iso: finIso };
+      await reconciliarPeriodoConCierres();
+    }
+  }
+
+  /**
+   * Deja `periodoInicio` y los sellos de ventas coherentes con los
+   * cierres que hay en la BD (propios o llegados por sync/respaldo).
+   * Corre al cargar cierres: tras cada sincronización los stores se
+   * recargan y en el arranque. Idempotente: aplicarla dos veces no
+   * cambia nada la segunda.
+   *
+   * - W-E1: un cierre vigente remoto avanza el período local a su fin
+   *   (antes el otro teléfono seguía contando el mismo período abierto
+   *   y la ganancia se duplicaba).
+   * - Deshecho remoto (oleada 2): si el período local había avanzado
+   *   justo hasta el fin de un cierre que ahora viene deshecho y no
+   *   hay un cierre vigente posterior que lo sostenga, el período
+   *   retrocede a donde empezaba ese cierre y se limpian sus sellos
+   *   (las tardías que contó vuelven a estar pendientes). Si aquí ya
+   *   se cerró otro período encima, no se retrocede nada: el deshecho
+   *   simplemente deja de sumar y la salida es deshacer en orden.
+   * - Descartado por solape remoto: las ventas selladas por el
+   *   perdedor pasan al ganador si caen en su rango; si no, quedan sin
+   *   sello y cuentan en el período abierto (o como tardías).
+   */
+  async function reconciliarPeriodoConCierres() {
+    const configStore = useConfigStore();
+    const inicioIso = configStore.cfg.periodoInicio;
+    const inicioMs = fechaMs(inicioIso);
+    if (!inicioMs) return;
+    const vigentes = cierres.value.filter(esCierreVigente);
+    const deshechos = cierres.value.filter((c) => c.deshechoEn);
+    const descartados = cierres.value.filter((c) => c.descartadoPorSolape && !c.deshechoEn);
+
+    let maxFinVigente: { ms: number; iso: string } | null = null;
+    for (const c of vigentes) {
+      const finIso = c.periodoFin || c.fecha || '';
+      const finMs = fechaMs(finIso);
+      if (finMs && (!maxFinVigente || finMs > maxFinVigente.ms)) maxFinVigente = { ms: finMs, iso: finIso };
+    }
+
+    let nuevoInicioIso = inicioIso;
+    if (maxFinVigente && maxFinVigente.ms > inicioMs) {
+      nuevoInicioIso = maxFinVigente.iso;
+    } else {
+      // Retroceso solo si el inicio actual ES el fin de un deshecho:
+      // es la evidencia de que este teléfono avanzó por ese cierre.
+      const deshechoQueAvanzó = deshechos
+        .filter((c) => fechaMs(c.periodoFin || c.fecha || '') === inicioMs)
+        .sort((a, b) => fechaMs(b.periodoInicio || '') - fechaMs(a.periodoInicio || ''))[0];
+      const hayVigentePosterior = vigentes.some((c) => fechaMs(c.periodoFin || c.fecha || '') >= inicioMs);
+      if (deshechoQueAvanzó && !hayVigentePosterior && deshechoQueAvanzó.periodoInicio) {
+        const iniDeshechoMs = fechaMs(deshechoQueAvanzó.periodoInicio);
+        nuevoInicioIso =
+          maxFinVigente && maxFinVigente.ms > iniDeshechoMs ? maxFinVigente.iso : deshechoQueAvanzó.periodoInicio;
       }
-      if (maxFin && inicioMs && maxFin.ms > inicioMs) {
-        configStore.actualizarCfg({ periodoInicio: maxFin.iso });
+    }
+    const nuevoInicioMs = fechaMs(nuevoInicioIso);
+
+    // Sellos a limpiar/reestampar. Solo se leen ventas si hay algún
+    // deshecho o descartado: el camino normal no paga la lectura.
+    const idsDeshechos = new Set(deshechos.map((c) => c.id));
+    const ganadorPorDescartado = new Map(descartados.map((c) => [c.id, c.descartadoPorSolape as string]));
+    const ventasATocar: { id: string; cambios: Record<string, unknown> }[] = [];
+    if (idsDeshechos.size > 0 || ganadorPorDescartado.size > 0) {
+      const ventas = await db.ventas.toArray();
+      for (const v of ventas) {
+        const sello = v.contadaEnCierre || v.tardiaContadaEnCierre || null;
+        if (!sello) continue;
+        if (idsDeshechos.has(sello)) {
+          const eraTardia = v.tardiaContadaEnCierre === sello;
+          ventasATocar.push({
+            id: v.id,
+            cambios: {
+              contadaEnCierre: v.contadaEnCierre === sello ? null : v.contadaEnCierre,
+              tardiaContadaEnCierre: eraTardia ? null : v.tardiaContadaEnCierre,
+              // La tardía vuelve a estar pendiente si su fecha sigue
+              // en historia cerrada; si el período reabierto ya la
+              // incluye por fecha, cuenta normal sin marca.
+              estadoConflicto:
+                eraTardia && !v.resolucionConflicto && fechaMs(v.fecha) < nuevoInicioMs
+                  ? 'fuera-periodo'
+                  : v.estadoConflicto,
+            },
+          });
+        } else if (ganadorPorDescartado.has(sello)) {
+          const ganador = cierres.value.find((c) => c.id === ganadorPorDescartado.get(sello));
+          const rango = ganador ? rangoMsCierre(ganador) : null;
+          const fMs = fechaMs(v.fecha);
+          const enGanador = Boolean(rango && fMs >= rango.iniMs && fMs <= rango.finMs);
+          ventasATocar.push({
+            id: v.id,
+            cambios: enGanador
+              ? {
+                  contadaEnCierre: ganador?.id,
+                  tardiaContadaEnCierre: v.tardiaContadaEnCierre === sello ? ganador?.id : v.tardiaContadaEnCierre,
+                }
+              : {
+                  contadaEnCierre: v.contadaEnCierre === sello ? null : v.contadaEnCierre,
+                  tardiaContadaEnCierre: v.tardiaContadaEnCierre === sello ? null : v.tardiaContadaEnCierre,
+                  estadoConflicto: !v.resolucionConflicto && fMs < nuevoInicioMs ? 'fuera-periodo' : v.estadoConflicto,
+                },
+          });
+        }
       }
+    }
+
+    if (nuevoInicioIso === inicioIso && ventasATocar.length === 0) return;
+    await configStore.asegurarPinHasheado();
+    await db.transaction('rw', [db.ventas, db.config, db.cambios], async () => {
+      for (const t of ventasATocar) {
+        const v = await db.ventas.get(t.id);
+        if (v) await P(db.ventas, { ...v, ...t.cambios });
+      }
+      if (nuevoInicioIso !== inicioIso) {
+        await configStore.guardarCfgEnTx({ ...configStore.cfg, periodoInicio: nuevoInicioIso });
+      }
+    });
+    if (nuevoInicioIso !== inicioIso) configStore.cfg.periodoInicio = nuevoInicioIso;
+    if (ventasATocar.length > 0) {
+      const ventasStore = useVentasStore();
+      if (ventasStore.cargado) await ventasStore.cargarVentas();
     }
   }
 
@@ -249,7 +375,139 @@ export const useCierresStore = defineStore('cierres', () => {
    * salvo confirmación explícita (`turnoAbiertoConfirmado`). La vista ya
    * avisaba con un cartel, pero el store no frenaba nada.
    */
-  async function cerrarPeriodo(opciones?: { turnoAbiertoConfirmado?: boolean }) {
+  /**
+   * Deja en memoria TODAS las tablas que lee el snapshot, frescas de
+   * la BD (frente 17 pieza 1, reforzado en oleada 2): si la tabla ya
+   * cargó alguna vez se RELEE, porque otra pestaña o una sync pudo
+   * escribir después y cerrar desde memoria vieja congelaría una
+   * ganancia parcial en silencio. Solo se respeta la memoria sin
+   * releer cuando la tabla nunca cargó y ya trae filas (datos puestos
+   * por otra vía en esta sesión; releerlos desde una BD que aún no los
+   * tiene los perdería). Si la carga de inicio falló o una relectura
+   * rechaza, no se cierra.
+   */
+  async function asegurarDatosCierre() {
+    if (cargaInicioFallida()) {
+      throw new Error(
+        'No se pudo cargar todo: reintenta la carga desde el aviso de arriba antes de cerrar el período, para no congelar números incompletos.'
+      );
+    }
+    const ventasStore = useVentasStore();
+    const comprasStore = useComprasStore();
+    const gastosStore = useGastosStore();
+    const ajustesStore = useAjustesStore();
+    const lotesStore = useLotesStore();
+    const cajaStore = useCajaStore();
+    const releer = (cargado: boolean, filas: number, cargar: () => Promise<void>) =>
+      cargado || filas === 0 ? cargar() : Promise.resolve();
+    await Promise.all([
+      releer(ventasStore.cargado, ventasStore.ventas.length, ventasStore.cargarVentas),
+      releer(comprasStore.cargado, comprasStore.compras.length, comprasStore.cargarCompras),
+      releer(gastosStore.cargado, gastosStore.gastos.length, gastosStore.cargarGastos),
+      releer(ajustesStore.cargado, ajustesStore.ajustes.length, ajustesStore.cargarAjustes),
+      releer(lotesStore.cargado, lotesStore.lotes.length, lotesStore.cargarLotes),
+      releer(cajaStore.movCajaCargado, cajaStore.movCaja.length, cajaStore.cargarMovCaja),
+    ]);
+    // Capital/retiros/socios alimentan cajaFinal: misma relectura,
+    // perezosa para no crear el ciclo capital → cierres → capital.
+    const { useCapitalStore } = await import('./useCapitalStore');
+    const { useSociosStore } = await import('./useSociosStore');
+    const capitalStore = useCapitalStore();
+    const sociosStore = useSociosStore();
+    await Promise.all([
+      releer(capitalStore.cargas.capital.cargado, capitalStore.capital.length, capitalStore.cargarCapital),
+      releer(capitalStore.cargas.retiros.cargado, capitalStore.retiros.length, capitalStore.cargarRetiros),
+      releer(sociosStore.cargas.socios.cargado, sociosStore.socios.length, sociosStore.cargarSocios),
+    ]);
+  }
+
+  /** Cifras que se congelarían al cerrar ahora (para el diálogo). */
+  interface FotoCierre {
+    periodoInicio: string;
+    ventas: number;
+    numVentas: number;
+    compras: number;
+    cogs: number;
+    gananciaBruta: number;
+    gastos: number;
+    mermas: number;
+    sobrantes: number;
+    ajustesArqueo: number;
+    ganancia: number;
+  }
+
+  /**
+   * Calcula la foto del cierre desde la memoria ya asegurada. La usa
+   * el diálogo de confirmación (prepararCierre) y el cierre mismo:
+   * las cifras que el dueño confirma son las que se congelan, y si
+   * algo se mueve entre el diálogo y el toque final, cerrarPeriodo
+   * lo detecta contra esta foto y avisa en vez de congelar otra cosa.
+   */
+  function calcularFotoCierre(ini: string, f: string): FotoCierre & { ventasRangoIds: string[] } {
+    const ventasStore = useVentasStore();
+    const comprasStore = useComprasStore();
+    const gastosStore = useGastosStore();
+    const ajustesStore = useAjustesStore();
+    const lotesStore = useLotesStore();
+    const cajaStore = useCajaStore();
+    const enRango = crearEnPeriodo(ini, f);
+    // Lote A8: las ventas tardías cuentan en ESTE cierre aunque su
+    // fecha sea anterior a `ini` (ver esVentaTardiaSinContar).
+    const ventasRango = ventasStore.ventas.filter(
+      (v) => !v.anulada && (enRango(v.fecha) || esVentaTardiaSinContar(v, ini))
+    );
+    const comprasRango = comprasStore.compras.filter((c) => !c.anulada && enRango(c.fecha));
+    const gastosRango = gastosStore.gastos.filter((g) => enRango(g.fecha));
+    const mermasRango = ajustesStore.ajustes.filter((a) => a.cantidad < 0 && enRango(a.fecha));
+    const totVentas = m(ventasRango.reduce((s, v) => s + n(v.total), 0));
+    // it.costo es el costo TOTAL de la línea; ítems anulados fuera.
+    const cogs = m(
+      ventasRango.reduce((s, v) => s + v.items.reduce((ss, it) => ss + (it.anulado ? 0 : n(it.costo)), 0), 0)
+    );
+    const bruta = m(totVentas - cogs);
+    const totGastos = m(gastosRango.reduce((s, g) => s + n(g.monto), 0));
+    const totMermas = m(mermasRango.reduce((s, a) => s + n(a.costoPerdida), 0));
+    const sobrantesRango = ajustesStore.ajustes.filter((a) => n(a.cantidad) > 0 && enRango(a.fecha));
+    const totSobrantes = m(
+      sobrantesRango.reduce((s, a) => {
+        const lote = lotesStore.lotes.find((l) => l.compraId === 'aj-' + a.id);
+        return s + (lote ? n(lote.cantidadInicial) * n(lote.costo) : 0);
+      }, 0)
+    );
+    const totAjustesArqueo = m(
+      cajaStore.movCaja
+        .filter((x) => enRango(x.fecha) && (x.concepto || '').startsWith('Ajuste por arqueo'))
+        .reduce((s, x) => s + (x.tipo === 'ingreso' ? n(x.monto) : -n(x.monto)), 0)
+    );
+    return {
+      periodoInicio: ini,
+      ventas: totVentas,
+      numVentas: ventasRango.length,
+      compras: m(comprasRango.reduce((s, c) => s + n(c.total), 0)),
+      cogs,
+      gananciaBruta: bruta,
+      gastos: totGastos,
+      mermas: totMermas,
+      sobrantes: totSobrantes,
+      ajustesArqueo: totAjustesArqueo,
+      ganancia: m(bruta - totGastos - totMermas + totSobrantes + totAjustesArqueo),
+      ventasRangoIds: ventasRango.map((v) => v.id),
+    };
+  }
+
+  /**
+   * Foto previa del cierre con datos frescos, para mostrar las cifras
+   * exactas en el diálogo de confirmación. No escribe nada.
+   */
+  async function prepararCierre(): Promise<FotoCierre> {
+    await asegurarDatosCierre();
+    const ini = useConfigStore().periodoInicio;
+    if (!fechaMs(ini)) throw new Error('periodoInicio inválido');
+    const { ventasRangoIds: _ids, ...foto } = calcularFotoCierre(ini, ahoraISO());
+    return foto;
+  }
+
+  async function cerrarPeriodo(opciones?: { turnoAbiertoConfirmado?: boolean; fotoEsperada?: FotoCierre }) {
     if (_cerrando.value) return;
 
     _cerrando.value = true;
@@ -257,38 +515,10 @@ export const useCierresStore = defineStore('cierres', () => {
     // C-P2: stores dependientes, perezosos al inicio de la acción.
     const configStore = useConfigStore();
     const ventasStore = useVentasStore();
-    const comprasStore = useComprasStore();
-    const gastosStore = useGastosStore();
-    const ajustesStore = useAjustesStore();
     const lotesStore = useLotesStore();
 
     try {
-      // Frente 17 (pieza 1): no congelar números incompletos. Si la
-      // carga de inicio falló, la memoria puede estar vacía o parcial;
-      // y antes de filtrar memoria se aseguran todas las tablas que el
-      // snapshot lee. Si asegurar rechaza, no se cierra.
-      if (cargaInicioFallida()) {
-        throw new Error(
-          'No se pudo cargar todo: reintenta la carga desde el aviso de arriba antes de cerrar el período, para no congelar números incompletos.'
-        );
-      }
-      // Solo se asegura lo que está vacío en memoria: si ya hay filas,
-      // la tabla cargó (cargar marca y trae todo); asegurar de nuevo
-      // recargaría desde la BD y pisaría lo que otra vía ya puso en
-      // memoria. Vacío puede ser «aún sin cargar»: eso sí se asegura.
-      const cajaStorePre = useCajaStore();
-      const asegurarSiVacio = (filas: number, asegurar: () => Promise<void>) =>
-        filas > 0 ? Promise.resolve() : asegurar();
-      await Promise.all([
-        asegurarSiVacio(ventasStore.ventas.length, ventasStore.asegurarVentas),
-        asegurarSiVacio(comprasStore.compras.length, comprasStore.asegurarCompras),
-        asegurarSiVacio(gastosStore.gastos.length, gastosStore.asegurarGastos),
-        asegurarSiVacio(ajustesStore.ajustes.length, ajustesStore.asegurarAjustes),
-        asegurarSiVacio(lotesStore.lotes.length, lotesStore.asegurarLotes),
-        asegurarSiVacio(cajaStorePre.movCaja.length, cajaStorePre.asegurarMovCaja),
-        // Cierres no se asegura aquí: el solape se lee fresco de la BD
-        // más abajo y cargarCierres normaliza/avanza periodoInicio.
-      ]);
+      await asegurarDatosCierre();
 
       // M7: turno abierto como guarda del cierre. Se lee de la tabla
       // (dormir de verdad, ADR-0015: el store de turnos es un chunk
@@ -317,17 +547,16 @@ export const useCierresStore = defineStore('cierres', () => {
       if (!fechaMs(ini)) throw new Error('periodoInicio inválido');
       const f = ahoraISO();
 
-      // W-E1: rechazar si ya existe un cierre cuyo rango solape
-      // [periodoInicio, ahora]. Sin esto, el teléfono B cerraba el mismo
-      // período que A ya cerró (su periodoInicio no había avanzado) y el
-      // doble conteo quedaba permanente en ambos. Se lee fresco de la BD
-      // (como fiadosDB más abajo): el store puede no tener los cierres
-      // remotos cargados. Un cierre que termina justo en periodoInicio es
-      // el período anterior, no un solape.
+      // W-E1 + oleada 2: rechazar si ya existe un cierre VIGENTE cuyo
+      // rango solape [periodoInicio, ahora]. Sin esto, el teléfono B
+      // cerraba el mismo período que A ya cerró y el doble conteo
+      // quedaba permanente. Un cierre deshecho o descartado NO bloquea:
+      // re-cerrar el período reabierto es justo su salida. Se lee
+      // fresco de la BD: el store puede no tener los cierres remotos.
       const cierresDB = await db.cierres.toArray();
       const iniMs = fechaMs(ini);
       const fMs = fechaMs(f);
-      const solapa = cierresDB.some((c) => {
+      const solapa = cierresDB.filter(esCierreVigente).some((c) => {
         const cIni = fechaMs(c.periodoInicio || c.fecha || '');
         const cFin = fechaMs(c.periodoFin || c.fecha || '');
         return Boolean(cIni && cFin && cIni <= fMs && cFin > iniMs);
@@ -337,53 +566,36 @@ export const useCierresStore = defineStore('cierres', () => {
           'Ya existe un cierre que cubre parte de este período. Sincroniza para actualizar el período antes de cerrar de nuevo.'
         );
       }
+      if (idsCierresEnConflictoSolape(cierresDB).size > 0) {
+        throw new Error(
+          'Hay dos cierres del mismo tiempo, uno de cada teléfono. Elige primero con cuál te quedas en el historial de cierres y después cierra este período.'
+        );
+      }
 
-      // Filtrar datos del período (límites pre-parseados una sola vez)
-      const enRango = crearEnPeriodo(ini, f);
-      // Lote A8: las ventas tardías cuentan en ESTE cierre aunque su fecha
-      // sea anterior a `ini`: llegaron cuando su período ya estaba cerrado
-      // y su dinero aún no se contó en ningún período (ver
-      // `esVentaTardiaSinContar`). Una sola vez: el cierre limpia la marca
-      // (ver la transacción atómica más abajo).
-      const ventasRango = ventasStore.ventas.filter(
-        (v) => !v.anulada && (enRango(v.fecha) || esVentaTardiaSinContar(v, ini))
-      );
-      const comprasRango = comprasStore.compras.filter((c) => !c.anulada && enRango(c.fecha));
-      const gastosRango = gastosStore.gastos.filter((g) => enRango(g.fecha));
-      const mermasRango = ajustesStore.ajustes.filter((a) => a.cantidad < 0 && enRango(a.fecha));
-
-      // Calcular totales
-      const totVentas = m(ventasRango.reduce((s, v) => s + n(v.total), 0));
-      // it.costo es el costo TOTAL de la línea (así lo guarda useCobro y lo
-      // lee useCuadre): no se multiplica por cantidad otra vez.
-      // Los ítems anulados se revierten en lotes: excluidos del COGS (idem libro diario)
-      const cogs = m(
-        ventasRango.reduce((s, v) => s + v.items.reduce((ss, it) => ss + (it.anulado ? 0 : n(it.costo)), 0), 0)
-      );
-      const bruta = m(totVentas - cogs);
-      const totGastos = m(gastosRango.reduce((s, g) => s + n(g.monto), 0));
-      const totMermas = m(mermasRango.reduce((s, a) => s + n(a.costoPerdida), 0));
-      // E10: sobrantes de inventario (valorados desde su lote origen,
-      // igual que el libro diario) y ajustes de arqueo (sobrante de caja
-      // +, faltante −) entran en la ganancia del período.
-      const sobrantesRango = ajustesStore.ajustes.filter((a) => n(a.cantidad) > 0 && enRango(a.fecha));
-      const totSobrantes = m(
-        sobrantesRango.reduce((s, a) => {
-          const lote = lotesStore.lotes.find((l) => l.compraId === 'aj-' + a.id);
-          return s + (lote ? n(lote.cantidadInicial) * n(lote.costo) : 0);
-        }, 0)
-      );
-      const cajaStore = useCajaStore();
-      const totAjustesArqueo = m(
-        cajaStore.movCaja
-          .filter((x) => enRango(x.fecha) && (x.concepto || '').startsWith('Ajuste por arqueo'))
-          .reduce((s, x) => s + (x.tipo === 'ingreso' ? n(x.monto) : -n(x.monto)), 0)
-      );
-      const gananciaNeta = m(bruta - totGastos - totMermas + totSobrantes + totAjustesArqueo);
-
-      const totCompras = m(comprasRango.reduce((s, c) => s + n(c.total), 0));
-      // Lazy para evitar el ciclo de stores (ver nota arriba)
-      const cajaFinal = cajaStore.saldoCaja;
+      // La foto sale de la memoria recién releída de la BD. Si el
+      // diálogo mostró una foto y algo se movió desde entonces (una
+      // venta en otro teléfono, un gasto), no se congela otra cifra
+      // en silencio: se avisa y se vuelve a mirar.
+      const foto = calcularFotoCierre(ini, f);
+      const esperada = opciones?.fotoEsperada;
+      if (
+        esperada &&
+        (esperada.periodoInicio !== ini ||
+          esperada.ventas !== foto.ventas ||
+          esperada.numVentas !== foto.numVentas ||
+          esperada.gastos !== foto.gastos ||
+          esperada.compras !== foto.compras ||
+          esperada.mermas !== foto.mermas ||
+          esperada.sobrantes !== foto.sobrantes ||
+          esperada.ajustesArqueo !== foto.ajustesArqueo ||
+          esperada.ganancia !== foto.ganancia)
+      ) {
+        throw new Error(
+          'Los números cambiaron desde que viste el resumen (llegó un movimiento nuevo). No se cerró nada: vuelve a tocar «Cerrar período» para ver las cifras nuevas.'
+        );
+      }
+      const ventasRango = ventasStore.ventas.filter((v) => foto.ventasRangoIds.includes(v.id));
+      const cajaFinal = useCajaStore().saldoCaja;
 
       // P1 (parte de datos): lo que deben los clientes al cerrar. Se lee
       // fresco de la BD (la vista de fiados es perezosa y el store puede
@@ -400,16 +612,16 @@ export const useCierresStore = defineStore('cierres', () => {
         periodoInicio: ini,
         periodoFin: f,
         fecha: f,
-        ventas: totVentas,
-        numVentas: ventasRango.length,
-        compras: totCompras,
-        cogs,
-        gananciaBruta: bruta,
-        gastos: totGastos,
-        mermas: totMermas,
-        sobrantes: totSobrantes,
-        ajustesArqueo: totAjustesArqueo,
-        ganancia: gananciaNeta,
+        ventas: foto.ventas,
+        numVentas: foto.numVentas,
+        compras: foto.compras,
+        cogs: foto.cogs,
+        gananciaBruta: foto.gananciaBruta,
+        gastos: foto.gastos,
+        mermas: foto.mermas,
+        sobrantes: foto.sobrantes,
+        ajustesArqueo: foto.ajustesArqueo,
+        ganancia: foto.ganancia,
         porCobrar,
         fiadosPendientes: fiadosPend.length,
         valorInventario: lotesStore.valorInventario,
@@ -457,7 +669,7 @@ export const useCierresStore = defineStore('cierres', () => {
         if (cfgDB?.periodoInicio && cfgDB.periodoInicio !== ini)
           throw new Error('El período ya fue cerrado en otra pestaña o dispositivo.');
         const cierresTx = await db.cierres.toArray();
-        const solapaTx = cierresTx.some((c) => {
+        const solapaTx = cierresTx.filter(esCierreVigente).some((c) => {
           const cIni = fechaMs(c.periodoInicio || c.fecha || '');
           const cFin = fechaMs(c.periodoFin || c.fecha || '');
           return Boolean(cIni && cFin && cIni <= fMs && cFin > iniMs);
@@ -515,6 +727,200 @@ export const useCierresStore = defineStore('cierres', () => {
     }
   }
 
+  const _deshaciendo = ref(false);
+
+  /**
+   * Cuántos movimientos hay ya en el período nuevo (después del fin
+   * del último cierre vigente). Solo para avisar en el diálogo de
+   * deshacer: esos movimientos no se borran ni se mueven, pasan a ser
+   * del período reabierto.
+   */
+  async function movimientosTrasUltimoCierre(): Promise<number> {
+    const ultimo = ultimoCierreVigente(await db.cierres.toArray());
+    const finMs = ultimo ? fechaMs(ultimo.periodoFin || ultimo.fecha || '') : 0;
+    if (!finMs) return 0;
+    const [ventas, gastos, compras, retiros, capital] = await Promise.all([
+      db.ventas.toArray(),
+      db.gastos.toArray(),
+      db.compras.toArray(),
+      db.retiros.toArray(),
+      db.capital.toArray(),
+    ]);
+    const tras = (fecha?: string) => fechaMs(fecha || '') > finMs;
+    return (
+      ventas.filter((v) => !v.anulada && tras(v.fecha)).length +
+      gastos.filter((g) => tras(g.fecha)).length +
+      compras.filter((c) => !c.anulada && tras(c.fecha)).length +
+      retiros.filter((r) => tras(r.fecha)).length +
+      capital.filter((x) => tras(x.fecha)).length
+    );
+  }
+
+  /**
+   * Deshace el ÚLTIMO cierre vigente (oleada 2, frente 17 pieza 4).
+   *
+   * No borra la fila: la marca `deshechoEn` y ese put viaja por sync,
+   * que es la lápida que el otro teléfono necesita para retroceder su
+   * período y limpiar los mismos sellos (config no viaja). En una sola
+   * transacción: marca, sellos de ventas limpiados (las tardías que
+   * ese cierre contó vuelven a estar pendientes si su fecha sigue en
+   * historia cerrada) y `periodoInicio` de vuelta a donde empezaba.
+   * Los movimientos ya hechos en el período nuevo se quedan donde
+   * están: pasan a ser del período reabierto, sin tocarlos. Los
+   * retiros ya hechos contra esa ganancia no bloquean (el dinero ya
+   * salió); la ganancia disponible puede quedar negativa y se muestra
+   * así, sin recortar a cero.
+   *
+   * Guardas, en llano: solo el último vigente (si hay uno posterior,
+   * se deshace primero ese, en orden); si el último está en conflicto
+   * de solape, primero se elige con cuál quedarse; doble toque no
+   * deshace dos veces.
+   */
+  async function deshacerUltimoCierre(cierreId: string, motivo = 'Me equivoqué al cerrar') {
+    if (_deshaciendo.value) return undefined;
+    _deshaciendo.value = true;
+    const configStore = useConfigStore();
+    try {
+      await configStore.asegurarPinHasheado();
+      let deshecho: Cierre | null = null;
+      await db.transaction(
+        'rw',
+        [db.cierres, db.config, db.cambios, db.ventas, db.gastos, db.compras, db.retiros, db.capital],
+        async () => {
+          const cierresDB = await db.cierres.toArray();
+          const objetivo = cierresDB.find((c) => c.id === cierreId);
+          if (!objetivo) throw new Error('Ese cierre ya no existe. Vuelve a cargar el historial.');
+          if (objetivo.deshechoEn) throw new Error('Ese cierre ya está deshecho: el período ya está abierto.');
+          if (objetivo.descartadoPorSolape)
+            throw new Error(
+              'Ese cierre quedó descartado porque era el mismo período que otro. No hay nada que deshacer ahí.'
+            );
+          if (idsCierresEnConflictoSolape(cierresDB).has(objetivo.id))
+            throw new Error(
+              'Hay dos cierres del mismo tiempo, uno de cada teléfono. Elige primero con cuál te quedas y después podrás deshacerlo si hace falta.'
+            );
+          const finObjetivoMs = fechaMs(objetivo.periodoFin || objetivo.fecha || '');
+          const posterior = cierresDB
+            .filter((c) => esCierreVigente(c) && c.id !== objetivo.id)
+            .filter((c) => fechaMs(c.periodoFin || c.fecha || '') > finObjetivoMs)
+            .sort((a, b) => fechaMs(a.periodoFin || a.fecha || '') - fechaMs(b.periodoFin || b.fecha || ''))[0];
+          if (posterior)
+            throw new Error(
+              'Solo se puede deshacer el último cierre. Después de este ya cerraste otro período: deshaz primero ese cierre, en orden, y luego este.'
+            );
+          if (!objetivo.periodoInicio || !fechaMs(objetivo.periodoInicio))
+            throw new Error(
+              'Ese cierre es muy viejo y no guarda dónde empezaba su período, así que no se puede deshacer sin arriesgar los números.'
+            );
+          const cfgDB = (await db.config.get('cfg'))?.value as { periodoInicio?: string } | undefined;
+          const inicioActualMs = fechaMs(cfgDB?.periodoInicio || configStore.cfg.periodoInicio);
+          if (inicioActualMs > finObjetivoMs)
+            throw new Error(
+              'El período de ahora empezó después de este cierre y ya tiene su propio camino. Deshacer este cierre mezclaría los dos períodos, así que no se deshace.'
+            );
+
+          deshecho = { ...objetivo, deshechoEn: ahoraISO(), deshechoMotivo: motivo };
+          await P(db.cierres, deshecho);
+          const iniMs = fechaMs(objetivo.periodoInicio);
+          const ventas = await db.ventas.toArray();
+          for (const v of ventas) {
+            const sello = v.contadaEnCierre || v.tardiaContadaEnCierre || null;
+            if (sello !== objetivo.id) continue;
+            const eraTardia = v.tardiaContadaEnCierre === objetivo.id;
+            await P(db.ventas, {
+              ...v,
+              contadaEnCierre: v.contadaEnCierre === objetivo.id ? null : v.contadaEnCierre,
+              tardiaContadaEnCierre: eraTardia ? null : v.tardiaContadaEnCierre,
+              estadoConflicto:
+                eraTardia && !v.resolucionConflicto && fechaMs(v.fecha) < iniMs ? 'fuera-periodo' : v.estadoConflicto,
+            });
+          }
+          if (inicioActualMs >= iniMs) {
+            await configStore.guardarCfgEnTx({ ...configStore.cfg, periodoInicio: objetivo.periodoInicio });
+          }
+        }
+      );
+      const resultado = deshecho as Cierre | null;
+      if (resultado?.periodoInicio && fechaMs(configStore.cfg.periodoInicio) >= fechaMs(resultado.periodoInicio)) {
+        configStore.cfg.periodoInicio = resultado.periodoInicio;
+      }
+      await cargarCierres();
+      const ventasStore = useVentasStore();
+      if (ventasStore.cargado) await ventasStore.cargarVentas();
+      return resultado as Cierre;
+    } finally {
+      _deshaciendo.value = false;
+    }
+  }
+
+  /**
+   * Elige con qué cierre quedarse cuando dos teléfonos cerraron el
+   * mismo período (frente 17 pieza 3). El perdedor queda marcado
+   * `descartadoPorSolape` (visible, sin sumar, y la marca viaja); las
+   * ventas que solo contó el perdedor quedan sin sello y cuentan en
+   * el período abierto, y `periodoInicio` pasa al fin del ganador (o
+   * de un cierre vigente posterior, si lo hay).
+   */
+  async function elegirCierreSolape(ganadorId: string) {
+    if (_deshaciendo.value) return undefined;
+    _deshaciendo.value = true;
+    const configStore = useConfigStore();
+    try {
+      await configStore.asegurarPinHasheado();
+      let nuevoInicio = '';
+      await db.transaction('rw', [db.cierres, db.config, db.cambios, db.ventas], async () => {
+        const cierresDB = await db.cierres.toArray();
+        const ganador = cierresDB.find((c) => c.id === ganadorId);
+        if (!ganador || !esCierreVigente(ganador))
+          throw new Error('Ese cierre ya no está vigente. Vuelve a cargar el historial.');
+        const perdedores = cierresDB.filter((c) => esCierreVigente(c) && cierresSolapan(c, ganador));
+        if (perdedores.length === 0)
+          throw new Error('Ese cierre ya no está en conflicto: ya se eligió con cuál quedarse.');
+        for (const p of perdedores) await P(db.cierres, { ...p, descartadoPorSolape: ganador.id });
+        const idsPerdedores = new Set(perdedores.map((p) => p.id));
+        const rango = rangoMsCierre(ganador);
+        const ventas = await db.ventas.toArray();
+        for (const v of ventas) {
+          const sello = v.contadaEnCierre || v.tardiaContadaEnCierre || null;
+          if (!sello || !idsPerdedores.has(sello)) continue;
+          const fMs = fechaMs(v.fecha);
+          const enGanador = Boolean(rango && fMs >= rango.iniMs && fMs <= rango.finMs);
+          await P(db.ventas, {
+            ...v,
+            contadaEnCierre: enGanador ? ganador.id : v.contadaEnCierre === sello ? null : v.contadaEnCierre,
+            tardiaContadaEnCierre: enGanador
+              ? v.tardiaContadaEnCierre === sello
+                ? ganador.id
+                : v.tardiaContadaEnCierre
+              : v.tardiaContadaEnCierre === sello
+                ? null
+                : v.tardiaContadaEnCierre,
+            estadoConflicto:
+              !enGanador && !v.resolucionConflicto && rango && fMs < rango.finMs ? 'fuera-periodo' : v.estadoConflicto,
+          });
+        }
+        const vigentesTras = cierresDB.filter((c) => esCierreVigente(c) && !idsPerdedores.has(c.id));
+        let maxFin: { ms: number; iso: string } | null = null;
+        for (const c of vigentesTras) {
+          const finIso = c.periodoFin || c.fecha || '';
+          const finMs = fechaMs(finIso);
+          if (finMs && (!maxFin || finMs > maxFin.ms)) maxFin = { ms: finMs, iso: finIso };
+        }
+        if (maxFin) {
+          nuevoInicio = maxFin.iso;
+          await configStore.guardarCfgEnTx({ ...configStore.cfg, periodoInicio: nuevoInicio });
+        }
+      });
+      if (nuevoInicio) configStore.cfg.periodoInicio = nuevoInicio;
+      await cargarCierres();
+      const ventasStore = useVentasStore();
+      if (ventasStore.cargado) await ventasStore.cargarVentas();
+      return true;
+    } finally {
+      _deshaciendo.value = false;
+    }
+  }
+
   /**
    * Carga todos los datos de cierres
    */
@@ -534,13 +940,19 @@ export const useCierresStore = defineStore('cierres', () => {
     margenPeriodo,
     cierresOrdenados,
     ultimoCierre,
+    cierresEnConflictoSolape,
     sumaGananciaCierres,
     comparacionPeriodoAnterior,
     diasDesdeUltimoCierre,
     cargarCierres,
     cargado: cargas.cierres.cargado,
     asegurarCierres: cargas.cierres.asegurar,
+    prepararCierre,
     cerrarPeriodo,
+    deshacerUltimoCierre,
+    elegirCierreSolape,
+    movimientosTrasUltimoCierre,
+    _deshaciendo,
     pedirPendientesCierre,
     cargarTodo,
     cargas,

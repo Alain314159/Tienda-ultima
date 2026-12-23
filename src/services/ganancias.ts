@@ -15,6 +15,7 @@ import { db } from '../db';
 import { n, m } from '../utils/numero';
 import { crearEnPeriodo } from '../utils/fecha';
 import { cuentaEnPeriodoActual } from './conflictos';
+import { sumaGananciaCierresDe } from './cierres';
 import { esCapitalInicial } from '../types';
 
 async function cfgFresca(): Promise<{ periodoInicio?: string; capitalInicial?: number }> {
@@ -33,7 +34,9 @@ export async function gananciasAcumuladasFrescas(periodoInicioMemoria?: string):
     db.lotes.toArray(),
     db.movCaja.toArray(),
   ]);
-  const sumaCierres = cierres.reduce((s, c) => s + n(c.ganancia), 0);
+  // Oleada 2: fuera deshechos, descartados y solapados sin elegir,
+  // la misma regla que sumaGananciaCierres del store.
+  const sumaCierres = sumaGananciaCierresDe(cierres);
   const bruta = ventas.filter((v) => cuentaEnPeriodoActual(v, ini || null)).reduce((s, v) => s + n(v.ganancia), 0);
   const totGastos = gastos.filter((g) => enPeriodo(g.fecha)).reduce((s, g) => s + n(g.monto), 0);
   const mermas = ajustes

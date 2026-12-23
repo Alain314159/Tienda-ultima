@@ -781,7 +781,12 @@ const sec = 'resumenes';
 const cfg = configStore.cfg;
 
 // ===== CIERRES (selector de período) =====
-const cierresOrdenados = computed(() => cierresStore.cierresOrdenados);
+// Solo cierres vigentes: un deshecho reabrió su período y un
+// descartado era el mismo período que el elegido; ofrecerlos como
+// «período cerrado» mostraría una ganancia que ya no cuenta.
+const cierresOrdenados = computed(() =>
+  cierresStore.cierresOrdenados.filter((c) => !c.deshechoEn && !c.descartadoPorSolape)
+);
 
 // ===== CUADRE POR PERÍODO =====
 const {

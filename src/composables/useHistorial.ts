@@ -47,11 +47,13 @@ export function useHistorial<T extends { id: string; fecha: string }>(getItems: 
   function agrupar(items: T[], keyFecha: 'fecha' = 'fecha') {
     // Límites de cada cierre pre-parseados una sola vez (antes se hacía
     // new Date() por registro y por cierre dentro del bucle).
-    const cierresProc = cierresStore.cierres.map((c) => ({
-      cierre: c,
-      ci: fechaMs(c.periodoInicio || c.fechaCierre || ''),
-      cf: fechaMs(c.periodoFin || c.fechaCierre || ''),
-    }));
+    const cierresProc = cierresStore.cierres
+      .filter((c) => !c.deshechoEn && !c.descartadoPorSolape)
+      .map((c) => ({
+        cierre: c,
+        ci: fechaMs(c.periodoInicio || c.fechaCierre || ''),
+        cf: fechaMs(c.periodoFin || c.fechaCierre || ''),
+      }));
     const ini = configStore.cfg.periodoInicio;
     const actual: T[] = [];
     const cerradosMap: Record<string, { cierre: Cierre; items: T[] }> = {};

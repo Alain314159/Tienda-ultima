@@ -40,7 +40,7 @@
       <MermaAjuste />
     </div>
 
-    <GastoForm v-show="gastoAbierto" ref="gastoFormRef" />
+    <GastoForm v-show="gastoAbierto" ref="gastoFormRef" @meter-dinero="meterDineroParaGasto" />
 
     <!-- ARQUEO DE CAJA (movido de Reportes en el HITO 3: la notificación
          diaria existía pero la UI se perdió al eliminar la vista Caja) -->
@@ -413,6 +413,18 @@
           <!-- M6 (HITO 3): la caja con la que se cerró el período. -->
           <span v-if="c.cajaFinal !== undefined"> · caja al cerrar: {{ fmt(c.cajaFinal) }}</span>
         </div>
+        <div v-if="c.deshechoEn" class="det">Deshecho el {{ fmtFecha(c.deshechoEn) }}: este cierre ya no cuenta.</div>
+        <div v-else-if="c.descartadoPorSolape" class="det">
+          Descartado: era el mismo período que el cierre elegido. No cuenta.
+        </div>
+        <div v-else-if="esCierreEnConflicto(c.id)" class="det">
+          Hay dos cierres del mismo tiempo, uno de cada teléfono. Mientras no elijas, ninguno de los dos cuenta en tu
+          ganancia disponible.
+          <button class="link-btn" @click="elegirCierre(c)" :disabled="deshaciendoCierre">Quedarme con este</button>
+        </div>
+        <button v-if="puedeDeshacerCierre(c)" class="link-btn" @click="deshacerCierre(c)" :disabled="deshaciendoCierre">
+          Deshacer este cierre
+        </button>
         <div class="u-e9e7d219" v-if="c.cogs !== undefined">
           <div class="u-42a53c7d">
             Ventas: <b class="pos">{{ fmt(c.ventas) }}</b>
@@ -491,6 +503,14 @@
             Corregir
           </button>
           <button
+            v-if="it.gastoId && it.gastoCorregible"
+            class="link-btn"
+            @click="abrirNoEraGasto(it.gastoId)"
+            :aria-label="'No era gasto: ' + it.titulo"
+          >
+            No era gasto
+          </button>
+          <button
             v-if="it.gastoId"
             class="link-btn"
             @click="repetirGastoHistorial(it.gastoId)"
@@ -520,6 +540,66 @@
         <button class="link-btn" @click="histUnico.mostrarMas()">
           {{ histUnico.etiquetaMostrarMas(histUnico.restantes(historialFiltrado)) }}
         </button>
+      </div>
+    </div>
+
+    <!-- ==================== NO ERA GASTO ==================== -->
+    <div v-if="noEraGasto" class="modal no-print">
+      <div class="modal-box">
+        <div class="modal-title">No era gasto</div>
+        <p class="texto-08">
+          «{{ noEraGasto.gasto.concepto }}» · {{ fmt(noEraGasto.gasto.monto) }}. ¿Qué era en realidad?
+        </p>
+        <template v-if="noEraGasto.paso === 'opciones'">
+          <button class="btn warn" @click="noEraGasto.paso = 'mercancia-pregunta'">Era mercancía para vender</button>
+          <button class="btn warn" @click="noEraGasto.paso = 'retiro'">Saqué dinero para mí</button>
+        </template>
+        <template v-else-if="noEraGasto.paso === 'retiro'">
+          <p class="texto-08">{{ textoConfirmarRetiroGasto }}</p>
+          <div class="grid2">
+            <button class="btn warn" @click="confirmarNoEraGastoRetiro" :disabled="guardandoNoEraGasto">
+              Sí, cambiar
+            </button>
+            <button class="btn ghost" @click="noEraGasto = null">Cancelar</button>
+          </div>
+        </template>
+        <template v-else-if="noEraGasto.paso === 'mercancia-pregunta'">
+          <p class="texto-08">¿Todavía tienes esa mercancía en la tienda?</p>
+          <div class="grid2">
+            <button class="btn warn" @click="noEraGasto.paso = 'mercancia'">Sí, está en la tienda</button>
+            <button class="btn ghost" @click="noEraGasto.paso = 'vendida'">Ya se vendió</button>
+          </div>
+        </template>
+        <template v-else-if="noEraGasto.paso === 'vendida'">
+          <p class="texto-08">
+            Si ya se vendió, no lo cambio aquí para no inventar mercancía que no tienes. El gasto queda anotado y tu
+            ganancia ya restó ese dinero una vez.
+          </p>
+          <button class="btn ghost" @click="noEraGasto = null">Entendido</button>
+        </template>
+        <template v-else>
+          <label class="fld-label" for="noera-buscar">Producto</label>
+          <input id="noera-buscar" v-model="noEraGasto.busq" type="search" placeholder="Buscar producto" />
+          <label class="fld-label" for="noera-producto">Mercancía que entró</label>
+          <select id="noera-producto" v-model="noEraGasto.productoId">
+            <option value="">Elige el producto</option>
+            <option v-for="prod in productosNoEraGasto" :key="prod.id" :value="prod.id">{{ prod.nombre }}</option>
+          </select>
+          <label class="fld-label" for="noera-cantidad">Cantidad que entró</label>
+          <input id="noera-cantidad" v-model="noEraGasto.cantidad" type="number" inputmode="decimal" step="any" />
+          <p class="texto-08" v-if="noEraGasto.productoId && Number(noEraGasto.cantidad) > 0">
+            Se quita el gasto de {{ fmt(noEraGasto.gasto.monto) }} y entra como compra de {{ nombreProductoNoEra }}. El
+            stock sube {{ noEraGasto.cantidad }}. La caja no cambia. Tu ganancia sube
+            {{ fmt(noEraGasto.gasto.monto) }} ahora y ese costo se restará cuando vendas.
+          </p>
+          <div class="grid2">
+            <button class="btn warn" @click="confirmarNoEraGastoCompra" :disabled="guardandoNoEraGasto">
+              Sí, cambiar
+            </button>
+            <button class="btn ghost" @click="noEraGasto = null">Cancelar</button>
+          </div>
+        </template>
+        <button v-if="noEraGasto.paso === 'opciones'" class="btn ghost" @click="noEraGasto = null">Cancelar</button>
       </div>
     </div>
 
@@ -679,6 +759,10 @@ import {
 import { useVentasStore } from '../stores/useVentasStore';
 import { useGastosStore } from '../stores/useGastosStore';
 import { useFiadosStore } from '../stores/useFiadosStore';
+import { useProductosStore } from '../stores/useProductosStore';
+import { recargarStoresRefs } from '../stores/recarga';
+import { reclasificarGastoACompra, reclasificarGastoARetiro } from '../services/reclasificarGasto';
+import type { Cierre, Gasto } from '../types';
 import { errorCargaInicio } from '../stores/cargaInicio';
 import { textoFaltaEmpleado, type ResumenCierreDia } from '../services/cierreDia';
 import { TOAST } from '../constants';
@@ -723,6 +807,7 @@ const ventasStore = useVentasStore();
 const turnosStore = useTurnosDormido();
 const gastosStore = useGastosStore();
 const fiadosStore = useFiadosStore();
+const productosStore = useProductosStore();
 
 const sec = 'caja';
 const cfg = configStore.cfg;
@@ -969,23 +1054,37 @@ async function confirmarCerrarPeriodo() {
       textoDiferenciaArqueoHoy.value +
       ').'
     : '\n\nNo has contado la caja hoy. Si falta dinero y lo descubres después, la diferencia caerá en la ganancia del período nuevo. Puedes cancelar y contar la caja primero en «Cerrar el día».';
+  // Foto fresca con datos releídos de la BD: las cifras del diálogo
+  // son las que se congelan; si algo se mueve antes del toque final,
+  // el store avisa y no cierra otra cifra en silencio.
+  let foto;
+  try {
+    foto = await cierresStore.prepararCierre();
+  } catch (e) {
+    mostrarError(e, { contexto: 'No se pudo preparar el cierre' });
+    return;
+  }
   ui.confirmar({
     titulo: 'Cerrar período',
     msg:
       'Vas a cerrar el período desde el ' +
       fmtFecha(cfg.periodoInicio) +
       '. Ventas: ' +
-      fmt(ventasStore.ventasPeriodo) +
+      fmt(foto.ventas) +
+      ' · Gastos: ' +
+      fmt(foto.gastos) +
       ' · Ganancia: ' +
-      fmt(cierresStore.gananciaNetaPeriodo) +
-      '. Se acumulará la ganancia y los contadores empezarán de cero; el historial se conserva. Cerrar el día no hace esto. ¿Continuar?' +
+      fmt(foto.ganancia) +
+      '. Después de cerrar, lo de este período ya no se puede cambiar (solo deshacer este último cierre). Si llega algo tarde de otro teléfono, cuenta en el período nuevo. Cerrar el día no hace esto. ¿Continuar?' +
       msgArqueo +
       msgTurno,
+    textoOk: 'Cerrar período',
     onOk: async () => {
       if (cerrandoPeriodo.value) return;
       cerrandoPeriodo.value = true;
       try {
-        await cierresStore.cerrarPeriodo({ turnoAbiertoConfirmado: !!turnoAbierto });
+        await cierresStore.cerrarPeriodo({ turnoAbiertoConfirmado: !!turnoAbierto, fotoEsperada: foto });
+        toastMsg('Período cerrado. Si te equivocaste, puedes deshacer este cierre en el historial.');
       } catch (e) {
         mostrarError(e, { contexto: 'No se pudo cerrar el período' });
       } finally {
@@ -1102,6 +1201,200 @@ async function hacerArqueoUI() {
 function repetirGastoHistorial(id: string) {
   gastoAbierto.value = true;
   void nextTick(() => gastoFormRef.value?.repetirGasto(id));
+}
+
+/** Gasto mayor que la caja: abrir «Meter dinero» con el faltante. */
+function meterDineroParaGasto(faltante: number) {
+  meterForm.value.monto = String(faltante);
+  ui.aporteAbierto = true;
+}
+
+// ===== DESHACER ÚLTIMO CIERRE / SOLAPE (oleada 2, frente 17) =====
+const deshaciendoCierre = ref(false);
+function esCierreEnConflicto(id: string): boolean {
+  return cierresStore.cierresEnConflictoSolape.some((c) => c.id === id);
+}
+function puedeDeshacerCierre(c: Cierre): boolean {
+  return (
+    !c.deshechoEn && !c.descartadoPorSolape && !esCierreEnConflicto(c.id) && cierresStore.ultimoCierre?.id === c.id
+  );
+}
+function deshacerCierre(c: Cierre) {
+  ui.pedirPin(async () => {
+    const movimientos = await cierresStore.movimientosTrasUltimoCierre().catch(() => 0);
+    const avisoMovimientos =
+      movimientos > 0
+        ? ' Ya hay ' +
+          movimientos +
+          (movimientos === 1 ? ' movimiento' : ' movimientos') +
+          ' en el período nuevo: se quedan donde están y pasan a ser de este período reabierto, no se borra nada.'
+        : '';
+    ui.confirmar({
+      titulo: 'Deshacer este cierre',
+      msg:
+        '¿Deshacer el cierre del ' +
+        fmtFecha(c.fechaCierre || c.fecha || '') +
+        '? El período se abre otra vez y podrás corregir y volver a cerrar. La ganancia de ese cierre (' +
+        fmt(c.ganancia) +
+        ') deja de contar como cerrada y vuelve al período abierto; lo que ya sacaste no cambia.' +
+        avisoMovimientos,
+      textoOk: 'Sí, deshacer',
+      onOk: async () => {
+        if (deshaciendoCierre.value) return;
+        deshaciendoCierre.value = true;
+        try {
+          await cierresStore.deshacerUltimoCierre(c.id);
+          toastMsg('Cierre deshecho. El período está abierto otra vez.');
+        } catch (e) {
+          mostrarError(e, { contexto: 'No se pudo deshacer el cierre' });
+        } finally {
+          deshaciendoCierre.value = false;
+        }
+      },
+    });
+  });
+}
+function elegirCierre(c: Cierre) {
+  ui.pedirPin(() => {
+    ui.confirmar({
+      titulo: 'Quedarme con este cierre',
+      msg:
+        'Te quedas con el cierre del ' +
+        fmtFecha(c.fechaCierre || c.fecha || '') +
+        ' (ventas ' +
+        fmt(c.ventas) +
+        ', ganancia ' +
+        fmt(c.ganancia) +
+        '). El otro queda guardado como descartado y no cuenta. Así la ganancia no se suma dos veces.',
+      textoOk: 'Sí, este',
+      onOk: async () => {
+        if (deshaciendoCierre.value) return;
+        deshaciendoCierre.value = true;
+        try {
+          await cierresStore.elegirCierreSolape(c.id);
+          toastMsg('Listo: ese cierre es el que cuenta.');
+        } catch (e) {
+          mostrarError(e, { contexto: 'No se pudo elegir el cierre' });
+        } finally {
+          deshaciendoCierre.value = false;
+        }
+      },
+    });
+  });
+}
+
+// ===== NO ERA GASTO (oleada 2, frente 18) =====
+interface EstadoNoEraGasto {
+  gasto: Gasto;
+  paso: 'opciones' | 'retiro' | 'mercancia-pregunta' | 'mercancia' | 'vendida';
+  productoId: string;
+  cantidad: string;
+  busq: string;
+}
+const noEraGasto = ref<EstadoNoEraGasto | null>(null);
+const guardandoNoEraGasto = ref(false);
+const productosNoEraGasto = computed(() => {
+  const q = (noEraGasto.value?.busq || '').toLowerCase().trim();
+  return productosStore.productos
+    .filter((prod) => !prod.archivado)
+    .filter((prod) => !q || prod.nombre.toLowerCase().includes(q))
+    .slice(0, 50);
+});
+const nombreProductoNoEra = computed(
+  () => productosStore.productos.find((prod) => prod.id === noEraGasto.value?.productoId)?.nombre || ''
+);
+const textoConfirmarRetiroGasto = computed(() => {
+  const g = noEraGasto.value?.gasto;
+  if (!g) return '';
+  if (g.aporteId || g.saleDeCaja === false)
+    return (
+      'Ese dinero salió de tu bolsillo y no tocó la tienda. Se quita el gasto de ' +
+      fmt(g.monto) +
+      ' y la caja no cambia. Tu ganancia sube ' +
+      fmt(g.monto) +
+      '.'
+    );
+  return (
+    'Se quita el gasto de ' +
+    fmt(g.monto) +
+    ' y queda como dinero que sacaste. La caja no cambia. Tu ganancia sube ' +
+    fmt(g.monto) +
+    '.'
+  );
+});
+function abrirNoEraGasto(id: string) {
+  const g = gastosStore.gastos.find((x) => x.id === id);
+  if (!g) return;
+  // PIN si está activo, igual que eliminar; la confirmación de la
+  // hoja es la única otra barrera.
+  ui.pedirPin(() => {
+    void productosStore.asegurarProductos().catch(() => undefined);
+    noEraGasto.value = { gasto: { ...g }, paso: 'opciones', productoId: '', cantidad: '', busq: '' };
+  });
+}
+async function confirmarNoEraGastoRetiro() {
+  const estado = noEraGasto.value;
+  if (!estado || guardandoNoEraGasto.value) return;
+  guardandoNoEraGasto.value = true;
+  try {
+    const g = estado.gasto;
+    const r = await reclasificarGastoARetiro(g.id, { monto: g.monto, concepto: g.concepto, fecha: g.fecha });
+    await recargarStoresRefs(
+      [
+        { tabla: 'gastos' as const, id: g.id, movId: r.movId ?? undefined },
+        ...(r.movId ? [{ tabla: 'movCaja' as const, id: r.movId }] : []),
+        ...r.retiroIds.map((id) => ({ tabla: 'retiros' as const, id })),
+        ...(r.aporteId ? [{ tabla: 'capital' as const, id: r.aporteId }] : []),
+      ],
+      'gastos',
+      'movCaja',
+      'retiros',
+      'capital',
+      'asientos'
+    );
+    noEraGasto.value = null;
+    toastMsg(r.sinRetiro ? 'Gasto quitado: ese dinero no tocó la tienda.' : 'Listo: quedó como dinero que sacaste.');
+  } catch (e) {
+    mostrarError(e, { contexto: 'No se pudo cambiar el gasto' });
+  } finally {
+    guardandoNoEraGasto.value = false;
+  }
+}
+async function confirmarNoEraGastoCompra() {
+  const estado = noEraGasto.value;
+  if (!estado || guardandoNoEraGasto.value) return;
+  if (!estado.productoId) return toastMsg('Elige el producto que entró', TOAST.BAD);
+  const cantidad = Number(estado.cantidad);
+  if (!isFinite(cantidad) || cantidad <= 0) return toastMsg('Escribe cuánta mercancía entró', TOAST.BAD);
+  guardandoNoEraGasto.value = true;
+  try {
+    const g = estado.gasto;
+    const r = await reclasificarGastoACompra(
+      g.id,
+      { productoId: estado.productoId, cantidad },
+      { monto: g.monto, concepto: g.concepto, fecha: g.fecha }
+    );
+    await recargarStoresRefs(
+      [
+        { tabla: 'gastos' as const, id: g.id, movId: r.movId ?? undefined },
+        ...(r.movId ? [{ tabla: 'movCaja' as const, id: r.movId }] : []),
+        { tabla: 'compras' as const, id: r.compraId },
+        ...(r.aporteId ? [{ tabla: 'capital' as const, id: r.aporteId }] : []),
+      ],
+      'gastos',
+      'movCaja',
+      'compras',
+      'lotes',
+      'capital',
+      'asientos'
+    );
+    noEraGasto.value = null;
+    toastMsg('Listo: entró como compra de ' + r.productoNombre + '.');
+  } catch (e) {
+    mostrarError(e, { contexto: 'No se pudo cambiar el gasto' });
+  } finally {
+    guardandoNoEraGasto.value = false;
+  }
 }
 
 const { busqHistorial, filtroTipo, historialFiltrado, histUnico, historialMostrado } = useHistorialCaja();

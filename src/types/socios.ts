@@ -20,6 +20,14 @@ export interface MovCapital {
   nota?: string;
   socioId?: string | null;
   /**
+   * Aporte vinculado a un gasto pagado de bolsillo (oleada 2, frente
+   * 18): id del gasto que este dinero cubrió. El gasto lleva el enlace
+   * de vuelta en `Gasto.aporteId`; editar/borrar el gasto ajusta o
+   * borra este aporte en la misma transacción, para que no quede
+   * capital huérfano. Ausente = aporte normal de siempre.
+   */
+  gastoId?: string | null;
+  /**
    * Tipo de movimiento. 'inicial' marca la fila PORTADORA del capital
    * inicial sincronizable (P14, Lote A11; id fijo ID_CAPITAL_INICIAL):
    * es el capital inicial viajando en la tabla `capital` (que ya se
@@ -91,6 +99,13 @@ export interface Retiro {
   correcciones?: CorreccionMovDueno[];
   /** Anulado al corregir a 0: la fila queda (nada se borra en duro), monto 0. */
   anulado?: boolean;
+   * Rastro de «No era gasto» (oleada 2, frente 18): este retiro nació
+   * al corregir un gasto que en realidad era dinero que sacó el dueño.
+   * El gasto se borró en la misma transacción; aquí queda de dónde
+   * vino. Ausente = retiro normal.
+   */
+  origenGastoId?: string | null;
+  origenGastoConcepto?: string;
 }
 
 export interface Distribucion {
@@ -138,4 +153,22 @@ export interface Cierre {
   porCobrar?: number;
   /** Nº de fiados pendientes al cerrar (el importe es `porCobrar`). */
   fiadosPendientes?: number;
+  /**
+   * Deshacer el último cierre (oleada 2, frente 17 pieza 4): instante
+   * en que se deshizo. La fila NO se borra: es el rastro en el
+   * historial y la lápida que viaja por sync para que el otro
+   * teléfono retroceda su período y limpie los mismos sellos. Un
+   * cierre con `deshechoEn` no suma en la ganancia cerrada (ver
+   * services/cierres.ts). Ausente = cierre vigente.
+   */
+  deshechoEn?: string | null;
+  /** Motivo elegido al deshacer (preseleccionado «Me equivoqué»). */
+  deshechoMotivo?: string;
+  /**
+   * Solape de cierres (frente 17 pieza 3): id del cierre con el que el
+   * dueño se quedó cuando dos teléfonos cerraron el mismo período.
+   * Este quedó descartado: se conserva visible en el historial, no
+   * suma y la marca viaja por sync. Ausente = no descartado.
+   */
+  descartadoPorSolape?: string | null;
 }

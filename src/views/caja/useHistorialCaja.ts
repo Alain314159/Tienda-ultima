@@ -66,11 +66,14 @@ function textoRastro(
   }
   return partes.join(' · ');
 }
+import { useConfigStore } from '../../stores/useConfigStore';
+import { fechaEnPeriodoCerrado } from '../../utils/periodo';
 
 export function useHistorialCaja() {
   const capitalStore = useCapitalStore();
   const sociosStore = useSociosStore();
   const gastosStore = useGastosStore();
+  const configStore = useConfigStore();
 
   type TipoHistorial = 'Movimiento del dueño' | 'Gasto';
   interface ItemHistorial {
@@ -82,6 +85,8 @@ export function useHistorialCaja() {
     monto: number;
     signo: '+' | '-' | '=';
     gastoId?: string;
+    /** Gasto del período abierto: se puede corregir / «No era gasto». */
+    gastoCorregible?: boolean;
     refId: string;
     corregible?: CorregibleDueno;
     avisoViejo?: string;
@@ -285,10 +290,14 @@ export function useHistorialCaja() {
         tipo: 'Gasto',
         fecha: g.fecha,
         titulo: (g.categoria || 'Gasto') + ' · ' + (g.concepto || ''),
-        detalle: (g.saleDeCaja ? 'Caja' : 'Fuera de caja') + (g.nota ? ' · ' + g.nota : ''),
+        detalle:
+          (g.aporteId ? 'De tu bolsillo' : g.saleDeCaja ? 'Caja' : 'Fuera de caja') +
+          (g.correcciones?.length ? ' · corregido' : '') +
+          (g.nota ? ' · ' + g.nota : ''),
         monto: n(g.monto),
         signo: '-',
         gastoId: g.id,
+        gastoCorregible: !fechaEnPeriodoCerrado(g.fecha, configStore.periodoInicio),
         refId: g.id,
       });
     }

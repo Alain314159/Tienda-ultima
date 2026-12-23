@@ -110,16 +110,21 @@ export const useGastosStore = defineStore('gastos', () => {
    */
   async function eliminarGasto(gastoId: string) {
     try {
-      const gasto = gastos.value.find((x) => x.id === gastoId);
+      const gasto = gastos.value.find((x) => x.id === gastoId) ?? (await db.gastos.get(gastoId));
       // E3 (lote C2): borrar un gasto de un período cerrado también es
       // reescribir historia cerrada.
       if (gasto) assertFechaEnPeriodo(gasto.fecha);
       // El espejo en movCaja debe morir con el gasto: si sobrevive, saldoCaja
       // lo sigue restando mientras el libro diario lo excluye (movIdsDeGastos
       // solo contiene gastos vivos) → descuadre permanente libro vs sistema.
-      await db.transaction('rw', db.gastos, db.movCaja, db.cambios, async () => {
+      // Oleada 2: el aporte de bolsillo vinculado muere también, sin
+      // dejar capital huérfano.
+      await db.transaction('rw', [db.gastos, db.movCaja, db.capital, db.cambios], async () => {
+        const fresco = await db.gastos.get(gastoId);
         await db.gastos.delete(gastoId);
-        if (gasto?.movId) await db.movCaja.delete(gasto.movId);
+        const movId = fresco?.movId || gasto?.movId;
+        if (movId) await db.movCaja.delete(movId);
+        if (fresco?.aporteId) await db.capital.delete(fresco.aporteId);
       });
       await cargarGastos();
     } catch (e) {
