@@ -551,7 +551,11 @@
                 </p>
               </template>
             </div>
-            <details class="u-4d1411da" :open="vencimientoAbierto" @toggle="vencimientoAbierto = ($event.target as HTMLDetailsElement).open">
+            <details
+              class="u-4d1411da"
+              :open="vencimientoAbierto"
+              @toggle="vencimientoAbierto = ($event.target as HTMLDetailsElement).open"
+            >
               <summary>Fecha de vencimiento (opcional)</summary>
               <label class="u-4f571e53" for="cobro-vencimiento">Vence el</label>
               <input class="u-16000cc0" id="cobro-vencimiento" v-model="cobroModal.fechaVencimiento" type="date" />

@@ -29,7 +29,11 @@
         step="0.01"
         placeholder="Monto"
       />
-      <details class="u-4d1411da" :open="masDatosAbierto" @toggle="masDatosAbierto = ($event.target as HTMLDetailsElement).open">
+      <details
+        class="u-4d1411da"
+        :open="masDatosAbierto"
+        @toggle="masDatosAbierto = ($event.target as HTMLDetailsElement).open"
+      >
         <summary>Más datos (opcional)</summary>
         <label class="fld-label" for="gasto-categoria">Categoría (opcional)</label>
         <select id="gasto-categoria" v-model="gastoForm.categoria">

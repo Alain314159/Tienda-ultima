@@ -87,7 +87,11 @@
           <!-- Crear corto (2026-12-22): nombre + precio + favorito; el
                resto queda plegado. Al editar se abre para verlo todo.
                Nace sin stock: no se pide stock ni coste. -->
-          <details class="u-4d1411da" :open="masDatosAbierto" @toggle="masDatosAbierto = ($event.target as HTMLDetailsElement).open">
+          <details
+            class="u-4d1411da"
+            :open="masDatosAbierto"
+            @toggle="masDatosAbierto = ($event.target as HTMLDetailsElement).open"
+          >
             <summary>Más datos (opcional)</summary>
             <label class="fld-label" for="prod-stockmin">Stock mínimo</label>
             <input

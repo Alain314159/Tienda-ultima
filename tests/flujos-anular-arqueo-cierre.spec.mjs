@@ -138,6 +138,12 @@ const irACaja = async (page) => {
     await esperar(700);
     await page.fill('input[placeholder="Nombre del producto"]', 'Papa Test');
     await page.fill('input[placeholder="Precio de venta"]', '8');
+    // Crear corto (2026-12-22): stock mínimo plegado en «Más datos».
+    await page.evaluate(() => {
+      const d = document.querySelector('.modal-box details');
+      if (d && !d.open) d.querySelector('summary')?.click();
+    });
+    await page.waitForSelector('input[placeholder="Stock mín."]', { state: 'visible', timeout: 10000 });
     await page.fill('input[placeholder="Stock mín."]', '3');
     await clickVisible(page, '.modal-box button:has-text("Guardar")');
     // Oleada 2: diálogo «Producto guardado» tras crear; se cierra con
