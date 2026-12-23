@@ -164,8 +164,11 @@ const leerDB = (page, store, fn) => page.evaluate(async ({ store: nombreStore, f
     await page.fill('input[placeholder="Precio de venta"]', '8');
     // Crear corto (2026-12-22): el stock mínimo vive plegado en
     // «Más datos (opcional)»; se abre como haría un usuario.
-    await page.click('.modal-box summary:has-text("Más datos")');
-    await esperar(300);
+    await page.evaluate(() => {
+      const d = document.querySelector('.modal-box details');
+      if (d && !d.open) d.querySelector('summary')?.click();
+    });
+    await page.waitForSelector('input[placeholder="Stock mín."]', { state: 'visible', timeout: 10000 });
     await page.fill('input[placeholder="Stock mín."]', '3');
     await clickVisible(page, '.modal-box button:has-text("Guardar")');
     // Oleada 2: tras crear, la app abre el diálogo «Producto guardado»
@@ -281,8 +284,11 @@ const leerDB = (page, store, fn) => page.evaluate(async ({ store: nombreStore, f
 
     // Gasto corto (2026-12-22): la categoría vive plegada en
     // «Más datos (opcional)» dentro de #ref-gasto.
-    await page.click('#ref-gasto summary:has-text("Más datos")');
-    await esperar(300);
+    await page.evaluate(() => {
+      const d = document.querySelector('#ref-gasto details');
+      if (d && !d.open) d.querySelector('summary')?.click();
+    });
+    await page.waitForSelector('#ref-gasto select', { state: 'visible', timeout: 10000 });
     const selectCat = await page.$('#ref-gasto select');
     if (selectCat) await selectCat.selectOption('Luz');
     await page.fill('#ref-gasto input[placeholder*="Concepto"]', 'Recibo prueba');
