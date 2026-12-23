@@ -168,9 +168,9 @@ test('A-E3: busqueda global con trampa de foco y Escape', async ({ page }) => {
 test('A-E3: Nube y sincronización con trampa de foco y Escape', async ({ page }) => {
   const errores = vigilarErrores(page);
   await abrirApp(page);
-  await page.locator('nav.nav button', { hasText: 'Más' }).click();
-  await expect(page.getByRole('dialog')).toBeVisible();
-  await page.getByRole('button', { name: 'Nube y sincronización' }).click();
+  // Dormir superficie (2026-12-22): la nube se abre desde el
+  // indicador de sincronización de la cabecera, no desde «Más».
+  await page.getByRole('button', { name: /Abrir nube y sincronización/ }).click();
   const dialogo = page.getByRole('dialog');
   await expect(dialogo).toBeVisible();
   await expect(dialogo.getByText('Nube y sincronización', { exact: true })).toBeVisible();
@@ -183,7 +183,9 @@ test('A-E3: Nube y sincronización con trampa de foco y Escape', async ({ page }
 test('A-E3: Compartir por WiFi con trampa de foco y Escape', async ({ page }) => {
   const errores = vigilarErrores(page);
   await abrirApp(page);
-  await page.locator('nav.nav button', { hasText: 'Más' }).click();
+  // Dormir superficie (2026-12-22): WiFi vive dentro de «Nube y
+  // sincronización» (indicador de la cabecera > Compartir por WiFi).
+  await page.getByRole('button', { name: /Abrir nube y sincronización/ }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.getByRole('button', { name: 'Compartir por WiFi' }).click();
   const dialogo = page.getByRole('dialog');

@@ -2,7 +2,7 @@
  * E2E del lote r6 (B6 — Sync problemas) en Chromium real contra el preview
  * local (`npm run preview` + `npx playwright test tests/e2e-r6.spec.ts`).
  *
- * - W-P4: sin el vendor de gráficos, el dashboard muestra el aviso «la
+ * - W-P4: sin el vendor de gráficos, Resúmenes (Ver gráficos) muestra el aviso «la
  *   primera vez necesita internet» (errorComponent de defineAsyncComponent);
  *   sin el vendor de búsqueda, la búsqueda global avisa lo mismo. Los
  *   vendors se bloquean con `context.route` (no `page.route`: las
@@ -38,15 +38,20 @@ async function abrirApp(page: Page) {
   await expect(page.locator('header.header')).toBeVisible({ timeout: 20000 });
 }
 
-test('W-P4: sin chart-vendor el dashboard avisa que los gráficos necesitan internet', async ({ page }) => {
+test('W-P4: sin chart-vendor Resúmenes avisa que los gráficos necesitan internet', async ({ page }) => {
   const errores = vigilarErrores(page);
   // El vendor va precacheado (W-P4): para forzar el fallo se bloquea
   // ANTES de entrar, así la instalación del SW tampoco lo cachea y el
   // `import()` del gráfico falla con el aviso en vez de con la caché.
   await page.context().route('**/chart-vendor-*.js', (route) => route.abort());
   await abrirApp(page);
-  // REND-96: cada gráfico solo se monta al acercarse al viewport;
-  // sin bajar, el de productos ni intenta cargar el vendor.
+  // Gráficos bajo demanda (2026-12-22): ya no están en Inicio; viven
+  // en Resúmenes tras «Ver gráficos», que es lo que monta los dos
+  // gráficos e intenta cargar el vendor bloqueado.
+  await page.locator('nav.nav button', { hasText: 'Más' }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.getByRole('button', { name: 'Resúmenes', exact: true }).click();
+  await page.getByRole('button', { name: 'Ver gráficos' }).click();
   await page.getByRole('heading', { name: /Ventas vs Ganancia/ }).scrollIntoViewIfNeeded();
   await page.getByRole('heading', { name: /Top productos/ }).scrollIntoViewIfNeeded();
   // Los dos gráficos (ventas y productos) avisan.
@@ -119,6 +124,8 @@ test('W-P6: con beforeinstallprompt, Ajustes muestra «Instalar app»', async ({
     window.dispatchEvent(e);
   });
   await page.locator('header button[aria-label="Ajustes"]').click();
-  await page.getByText('Acerca de Tienda Pro').first().click();
+  // Ajustes (2026-12-22): «Instalar app» vive en Mantenimiento (antes
+  // «Acerca de Tienda Pro», que ya no es sección del menú).
+  await page.locator('.modal-box button[data-menu="mantenimiento"]').click();
   await expect(page.getByText('Instalar app')).toBeVisible({ timeout: 10000 });
 });

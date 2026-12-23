@@ -179,6 +179,9 @@ test.describe('lote r4 — H-P1/H-M5: rechazos de fecha en el navegador', () => 
 
     await page.getByRole('button', { name: 'Registrar gasto' }).first().click();
     await expect(page.locator('#ref-gasto')).toBeVisible();
+    // Gasto corto (2026-12-22): fecha y categoría viven plegadas en
+    // «Más datos (opcional)»; se abre como haría un usuario.
+    await page.locator('#ref-gasto summary', { hasText: 'Más datos' }).click();
     await page.locator('#gasto-fecha').fill(mananaISO());
     await page.locator('#gasto-categoria').selectOption('Luz');
     await page.locator('#gasto-concepto').fill('Luz de mañana');

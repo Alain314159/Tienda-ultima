@@ -300,8 +300,12 @@ test('A-P6: el banner de actualización se opera con Tab + Enter', async ({ page
 });
 
 test('A-P4: SyncWifi abierto sin violaciones de axe', async ({ page }) => {
-  await page.locator('nav button:has-text("Más")').click();
-  await page.locator('.sheet button:has-text("Compartir por WiFi")').click();
+  // Dormir superficie (2026-12-22): WiFi ya no está en «Más»; se abre
+  // desde el indicador de la cabecera > «Nube y sincronización» >
+  // «Compartir por WiFi» («Pasar a otro teléfono sin internet»).
+  await page.getByRole('button', { name: /Abrir nube y sincronización/ }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.getByRole('button', { name: 'Compartir por WiFi' }).click();
   const panel = page.locator('.sync-panel');
   await expect(panel).toBeVisible();
   await expect(panel).toContainText('Compartir por WiFi');

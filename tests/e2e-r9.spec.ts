@@ -12,8 +12,10 @@
  * fondo espera ~30 s y no restaura sesión al arrancar).
  * REN-P5: el historial de Ventas muestra la más reciente primero
  * (orden único del store, sin re-orden en la vista).
- * REN-P6: Inventario (25 productos), Fiados pagados (21) y Socios (21)
- * muestran 20 y un «Mostrar más (N restantes)» que revela el resto.
+ * REN-P6: Inventario (25 productos), Fiados pagados (21) y el
+ * historial de movimientos de Caja (21 movimientos del dueño; sin
+ * socios desde ADR-0016) muestran 20 y un «Mostrar más (N
+ * restantes)» que revela el resto.
  */
 import { test, expect } from '@playwright/test';
 import type { Page, ConsoleMessage, Request } from '@playwright/test';
@@ -51,7 +53,8 @@ async function sembrarYRecargar(page: Page) {
   await expect(page.locator('header.header')).toBeVisible({ timeout: 20000 });
   // Siembra directa en Dexie (la app ya creó la BD al arrancar): 25
   // productos con 1 lote cada uno (stock 8, valor 800), 3 ventas
-  // desordenadas por fecha, 21 fiados pagados y 21 socios.
+  // desordenadas por fecha, 21 fiados pagados y 21 movimientos del
+  // dueño (capital; ADR-0016: ya no hay socios).
   await page.evaluate(async () => {
     const abrir = () =>
       new Promise<IDBDatabase>((resolve, reject) => {
@@ -116,19 +119,17 @@ async function sembrarYRecargar(page: Page) {
       estado: 'pagado',
       abonos: [],
     }));
-    const socios = Array.from({ length: 21 }, (_, i) => ({
-      id: 's' + (i + 1),
-      nombre: 'Socio ' + String(i + 1).padStart(2, '0'),
-      porcentaje: 10,
-      aporte: 1000,
-      fecha: '2026-12-01',
-      activo: true,
+    const movimientos = Array.from({ length: 21 }, (_, i) => ({
+      id: 'cap' + (i + 1),
+      monto: 1000,
+      nota: 'Movimiento ' + String(i + 1).padStart(2, '0'),
+      fecha: '2026-12-01T10:00:00.000Z',
     }));
     await poner(db, 'productos', productos);
     await poner(db, 'lotes', lotes);
     await poner(db, 'ventas', ventas);
     await poner(db, 'fiados', fiados);
-    await poner(db, 'socios', socios);
+    await poner(db, 'capital', movimientos);
     db.close();
   });
   await page.reload({ waitUntil: 'domcontentloaded' });
@@ -208,16 +209,18 @@ test('REN-P6: Fiados pagados pagina 20/pág + «Mostrar más (1 restantes)»', a
   expect(errores).toEqual([]);
 });
 
-test('REN-P6: Socios pagina 20/pág + «Mostrar más (1 restantes)»', async ({ page }) => {
+test('REN-P6: historial de movimientos pagina 20/pág + «Mostrar más (1 restantes)»', async ({ page }) => {
   const errores = vigilarErrores(page);
   await sembrarYRecargar(page);
   await irMas(page, 'Caja');
-  const tarjeta = page.locator('div.card', { has: page.locator('h2', { hasText: 'Socios' }) });
-  await expect(tarjeta.locator('.item[id^="ref-s"]')).toHaveCount(20);
+  // ADR-0016 (sin socios): el equivalente paginado es el historial
+  // único de movimientos del dueño en Caja.
+  const tarjeta = page.locator('div.card', { has: page.locator('h2', { hasText: 'Historial de movimientos' }) });
+  await expect(tarjeta.locator('.item[id^="ref-cap"]')).toHaveCount(20);
   const botonMas = tarjeta.locator('.hist-mas button', { hasText: 'Mostrar más (1 restantes)' });
   await expect(botonMas).toBeVisible();
   await botonMas.click();
-  await expect(tarjeta.locator('.item[id^="ref-s"]')).toHaveCount(21);
+  await expect(tarjeta.locator('.item[id^="ref-cap"]')).toHaveCount(21);
   expect(errores).toEqual([]);
 });
 
