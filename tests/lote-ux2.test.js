@@ -17,7 +17,6 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import 'fake-indexeddb/auto';
 import { createPinia, setActivePinia } from 'pinia';
 import { mount, flushPromises } from '@vue/test-utils';
-import { toast } from 'vue-sonner';
 
 const mockPush = vi.hoisted(() => vi.fn());
 const mockReplace = vi.hoisted(() => vi.fn());
@@ -306,8 +305,7 @@ describe('P19: etiquetas', () => {
     w.unmount();
   });
 
-  it('Compras: el candado del lote con ventas tiene title y toast con el motivo', async () => {
-    vi.spyOn(toast, 'success').mockImplementation(() => {});
+  it('Compras: el lote con ventas no se edita ni anula; ofrece Corregir costo (oleada 2)', async () => {
     await sembrarProducto({ id: 'p1', nombre: 'Aceite', precio: 200 });
     await db.compras.put({
       id: 'c1',
@@ -322,12 +320,13 @@ describe('P19: etiquetas', () => {
     await sembrarLote({ id: 'l1', productoId: 'p1', compraId: 'c1', cantidadInicial: 10, cantidadVendida: 3 });
     await cargarCompras();
     const w = await montar(ComprasView);
-    const candado = w.find('.lock');
-    expect(candado.exists()).toBe(true);
-    expect(candado.attributes('title')).toBe('No se puede editar: esta compra ya tiene ventas');
-    await candado.trigger('click');
-    await flushPromises();
-    expect(toast.success).toHaveBeenCalledWith('No se puede editar: esta compra ya tiene ventas', expect.anything());
+    // Sin candado mudo: editar/anular desaparecen y queda la vía
+    // guiada de corregir solo el costo total ya vendido.
+    expect(w.find('[aria-label="Editar compra de Aceite"]').exists()).toBe(false);
+    expect(w.find('[aria-label="Anular compra de Aceite"]').exists()).toBe(false);
+    const corregir = w.find('[aria-label="Corregir costo de la compra de Aceite"]');
+    expect(corregir.exists()).toBe(true);
+    expect(corregir.text()).toContain('Corregir costo');
     w.unmount();
   });
 });

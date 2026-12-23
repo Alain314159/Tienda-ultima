@@ -207,11 +207,11 @@ describe('CajaView: cierre de período', () => {
     const btnCerrar = w.findAll('button').filter((b) => b.text().includes('Cerrar período'));
     expect(btnCerrar.length).toBeGreaterThan(0);
     await btnCerrar[0].trigger('click');
-    await flushPromises();
-
     const ui = useUIStore();
+    // Oleada 2 cierre: el diálogo espera la foto fresca de la BD.
+    await esperar(() => ui.confirm.activo);
     expect(ui.confirm.titulo).toBe('Cerrar período');
-    expect(ui.confirm.msg).toContain('ganancia del período');
+    expect(ui.confirm.msg).toContain('Ganancia:');
     ui.okConfirm();
     await esperar(() => useCierresStore().cierres.length === 1);
 

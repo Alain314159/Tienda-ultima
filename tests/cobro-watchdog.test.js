@@ -195,7 +195,21 @@ describe('idempotencia por id de venta persistido (P0-2+3)', () => {
     // Las dos llamadas salen a la vez (doble toque): la segunda ve
     // procesandoVenta en true y se ignora. recargarStores también usa
     // db.transaction, así que solo cuentan las transacciones sobre ventas.
-    const txVentas = db.transaction.mock.calls.filter((c) => c.includes(db.ventas));
+    // Oleada 2 fiado: la transacción de la venta va en forma de array
+    // e incluye clientes/movCaja (abono inicial); otras transacciones
+    // de recarga también tocan ventas, así que se filtra por la firma
+    // exacta de la venta, no solo por la tabla ventas.
+    const txVentas = db.transaction.mock.calls.filter((c) =>
+      c.some(
+        (a) =>
+          Array.isArray(a) &&
+          a.includes(db.ventas) &&
+          a.includes(db.lotes) &&
+          a.includes(db.fiados) &&
+          a.includes(db.movCaja) &&
+          a.includes(db.clientes)
+      )
+    );
     expect(txVentas).toHaveLength(1);
     expect(await db.ventas.count()).toBe(1);
   });

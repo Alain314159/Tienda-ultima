@@ -597,8 +597,7 @@
                   type="text"
                   maxlength="80"
                   placeholder="Buscar deudor por nombre..."
-                  autocomplete="off"
-                  autocorrect="off"
+                  autocorrect="on"
                   autocapitalize="words"
                 />
                 <div class="u-7c9f4eec" v-if="clientesCoincidentes.length">

@@ -286,8 +286,8 @@ describe('PIN donde faltaba', () => {
     await flushPromises();
     ui.prompt.value = PIN;
     ui.okPrompt();
-    await flushPromises();
-    expect(ui.confirm.activo).toBe(true);
+    // Oleada 2 cierre: el diálogo espera la foto fresca de la BD.
+    expect(await esperar(() => ui.confirm.activo)).toBe(true);
     expect(ui.confirm.titulo).toContain('Cerrar período');
     ui.okConfirm();
     expect(await esperar(async () => (await db.cierres.count()) === 1)).toBe(true);
