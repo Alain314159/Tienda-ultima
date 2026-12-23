@@ -418,9 +418,25 @@ describe('A2: confirmarBundleCuandoSirva', () => {
     expect(estadoOta.value.salud).toBe('fallo');
   });
 
-  it('tope interno sin señal: ready igual y salud sin-confirmar (lento no es roto)', async () => {
+  it('P2-6: tope interno SIN señal alguna: NO se confirma (bundle que ni montó)', async () => {
     const nunca = () => new Promise(() => {});
     const r = await confirmarBundleCuandoSirva({ esperarArranque: nunca, precargarVentas: nunca, timeoutMs: 20 });
+    expect(r).toMatchObject({ confirmado: false, motivo: 'sin-confirmar' });
+    expect(mocks.LiveUpdate.ready).not.toHaveBeenCalled();
+    expect(estadoOta.value.salud).toBe('sin-confirmar');
+  });
+
+  it('P2-6: tope con señal parcial (Ventas cargó, arranque lento): sí se confirma', async () => {
+    const nunca = () => new Promise(() => {});
+    const r = await confirmarBundleCuandoSirva({ esperarArranque: nunca, precargarVentas: ventasOk, timeoutMs: 20 });
+    expect(r).toMatchObject({ confirmado: true, motivo: 'sin-confirmar' });
+    expect(mocks.LiveUpdate.ready).toHaveBeenCalledTimes(1);
+    expect(estadoOta.value.salud).toBe('sin-confirmar');
+  });
+
+  it('P2-6: tope con señal parcial (arranque útil, Ventas lento): sí se confirma', async () => {
+    const nunca = () => new Promise(() => {});
+    const r = await confirmarBundleCuandoSirva({ esperarArranque: senal([]), precargarVentas: nunca, timeoutMs: 20 });
     expect(r).toMatchObject({ confirmado: true, motivo: 'sin-confirmar' });
     expect(mocks.LiveUpdate.ready).toHaveBeenCalledTimes(1);
     expect(estadoOta.value.salud).toBe('sin-confirmar');

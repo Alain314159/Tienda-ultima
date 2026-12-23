@@ -324,12 +324,28 @@ describe('borrarDatosLocales: el borrado real', () => {
     });
     await db.config.put({ key: 'pinActivo', value: true });
     await db.config.put({ key: 'preImportBackup', value: 'respaldo-viejo' });
+    await db.config.put({ key: 'backupAuto', value: { cifrado: true } });
 
     await borrarDatosLocales({ db, seg: seguimiento });
 
     expect(await db.productos.count()).toBe(0);
     expect(await db.ventas.count()).toBe(0);
     expect(await db.config.get('pinActivo')).toEqual({ key: 'pinActivo', value: true });
+    // P1-3: sin elección expresa las copias se conservan, como promete
+    // el texto de la pantalla («NO se borran con los datos locales»).
+    expect(await db.config.get('preImportBackup')).toEqual({ key: 'preImportBackup', value: 'respaldo-viejo' });
+    expect(await db.config.get('backupAuto')).toBeDefined();
+  });
+
+  it('P1-3: con borrarRespaldos expreso sí caen preImportBackup y backupAuto', async () => {
+    await db.config.put({ key: 'pinActivo', value: true });
+    await db.config.put({ key: 'preImportBackup', value: 'respaldo-viejo' });
+    await db.config.put({ key: 'backupAuto', value: { cifrado: true } });
+
+    await borrarDatosLocales({ db, seg: seguimiento }, { borrarRespaldos: true });
+
     expect(await db.config.get('preImportBackup')).toBeUndefined();
+    expect(await db.config.get('backupAuto')).toBeUndefined();
+    expect(await db.config.get('pinActivo')).toEqual({ key: 'pinActivo', value: true });
   });
 });

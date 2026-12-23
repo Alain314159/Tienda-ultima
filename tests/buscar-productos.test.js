@@ -236,6 +236,43 @@ describe('agotados partidos con stockDe (Ventas) y sin partir (Compras/Ajuste)',
     expect(r.exactoAgotado?.id).toBe('cafe');
   });
 
+  it('P1-1: exacto agotado bloquea Enter aunque haya un parcial con stock (nunca vende otro)', () => {
+    // Caso del revisor: «cafe» con «Café» agotado y «Café con leche»
+    // con stock metía el de leche al pulsar Enter.
+    const r = buscar(catalogo, 'cafe', { stockDe });
+    expect(ids(r.resultados)).toEqual(['cafe-leche']);
+    expect(r.exactoAgotado?.id).toBe('cafe');
+    expect(r.ganadorEnterId).toBeNull();
+    expect(r.enterBloqueadoPorAgotado).toBe(true);
+  });
+
+  it('P1-1: exacto agotado también bloquea si el vendible empata en nivel exacto', () => {
+    const r = buscar(
+      [
+        { id: 'agotado', nombre: 'Café' },
+        { id: 'vendible', nombre: 'Cafe' },
+      ],
+      'cafe',
+      { stockDe: (p) => (p.id === 'vendible' ? 2 : 0) }
+    );
+    expect(r.ganadorEnterId).toBeNull();
+    expect(r.enterBloqueadoPorAgotado).toBe(true);
+  });
+
+  it('P1-1: un vendible estrictamente más exacto (código) sí gana al nombre exacto agotado', () => {
+    const r = buscar(
+      [
+        { id: 'agotado', nombre: 'Cafe' },
+        { id: 'codigo', nombre: 'Té verde', codigo: 'cafe' },
+      ],
+      'cafe',
+      { stockDe: (p) => (p.id === 'codigo' ? 2 : 0) }
+    );
+    expect(r.exactoAgotado?.id).toBe('agotado');
+    expect(r.ganadorEnterId).toBe('codigo');
+    expect(r.enterBloqueadoPorAgotado).toBe(false);
+  });
+
   it('sin stockDe el agotado sigue en la lista principal (Compras/Ajuste)', () => {
     const r = buscar(catalogo, 'cafe');
     expect(ids(r.resultados)).toEqual(['cafe', 'cafe-leche']);

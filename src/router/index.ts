@@ -5,7 +5,7 @@ import { useUIStore } from '../stores/useUIStore';
 import { dismissToasts } from '../utils/toast';
 import { esModoEmpleadoActivo, rutaPermitidaEnModoEmpleado } from '../services/modoEmpleado';
 import { CUENTAS_EMPLEADOS_ACTIVO } from '../features';
-import { guardarUltimaSeccion } from '../utils/navegacion';
+import { guardarUltimaSeccionTrasArranque } from '../utils/navegacion';
 
 /**
  * Rutas de la app.
@@ -191,9 +191,12 @@ router.afterEach((to) => {
     // Navegación (oleada 1): cada llegada a una sección de primer nivel
     // se apila para el botón atrás y se guarda con el día de hoy para
     // «abrir donde estabas». La llegada que provoca el propio atrás no
-    // se re-apila (lo suprime el UI store una vez).
+    // se re-apila (lo suprime el UI store una vez). El guardado espera
+    // a que App aplique la navegación de arranque (P2-4): la primera
+    // llegada en frío es el redirect a Inicio y pisaría la sección
+    // guardada del mismo día antes de leerla.
     ui.registrarSeccion(to.name as string | undefined);
-    guardarUltimaSeccion(to.name as string | undefined);
+    guardarUltimaSeccionTrasArranque(to.name as string | undefined);
     ui.actualizarScrollLock();
   } catch {
     // Best-effort: la navegación no depende del bloqueo de scroll.

@@ -37,7 +37,10 @@
  * - `ganadorEnterId`: el primero solo si es el único resultado, o
  *   su nivel es 0/1 y único en ese nivel, o su nivel es
  *   estrictamente mejor que el del segundo. En empate, `null`:
- *   Enter no añade a ciegas.
+ *   Enter no añade a ciegas. Y si el exacto buscado está agotado
+ *   con nivel igual o mejor que el del ganador con stock, tampoco
+ *   hay ganador: Enter avisa «está agotado», nunca vende otro
+ *   producto en su lugar (revisión oleada 1, P1-1).
  *
  * Sin texto no se busca: mandan los recientes que pase la pantalla
  * (`recientesIds`, derivados de ventas/compras/ajustes que ya
@@ -94,6 +97,13 @@ export interface ResultadoBusqueda<P extends ProductoBuscable> {
   ganadorEnterId: string | null;
   /** Primer agotado exacto (código o nombre), para ««X» está agotado». */
   exactoAgotado: P | null;
+  /**
+   * Enter no debe añadir nada porque lo exacto buscado está agotado
+   * (nivel igual o mejor que el mejor vendible, o no hay vendible):
+   * la pantalla avisa «está agotado» en vez de vender otro producto
+   * o de decir que hay varios parecidos.
+   */
+  enterBloqueadoPorAgotado: boolean;
 }
 
 interface EntradaIndice<P extends ProductoBuscable> {
@@ -281,7 +291,15 @@ export function buscarEnIndice<P extends ProductoBuscable>(
   if (palabrasConsulta.length === 0 && typeof consulta === 'string' && consulta.trim()) {
     // Solo signos («---»): hay texto pero nada buscable; no es el
     // estado sin escribir, así que no salen los recientes.
-    return { resultados: [], agotados: [], total: 0, totalAgotados: 0, ganadorEnterId: null, exactoAgotado: null };
+    return {
+      resultados: [],
+      agotados: [],
+      total: 0,
+      totalAgotados: 0,
+      ganadorEnterId: null,
+      exactoAgotado: null,
+      enterBloqueadoPorAgotado: false,
+    };
   }
 
   if (palabrasConsulta.length === 0) {
@@ -308,6 +326,7 @@ export function buscarEnIndice<P extends ProductoBuscable>(
       totalAgotados: 0,
       ganadorEnterId: null,
       exactoAgotado: null,
+      enterBloqueadoPorAgotado: false,
     };
   }
 
@@ -334,6 +353,16 @@ export function buscarEnIndice<P extends ProductoBuscable>(
 
   const exacto = sinStock.find((c) => c.nivel <= 1);
 
+  // P1-1 (revisión oleada 1): si lo exacto buscado está agotado con
+  // nivel igual o mejor que el mejor vendible, Enter no puede vender
+  // otro producto en su lugar («cafe» con «Café» agotado y «Café con
+  // leche» con stock metía el de leche). Sin vendible también bloquea
+  // (aviso de agotado). Solo un vendible estrictamente más exacto
+  // (p. ej. código exacto nivel 0 frente a nombre exacto agotado
+  // nivel 1) sigue ganando.
+  const enterBloqueadoPorAgotado = !!exacto && (conStock.length === 0 || exacto.nivel <= conStock[0].nivel);
+  if (enterBloqueadoPorAgotado) ganadorEnterId = null;
+
   return {
     resultados: cortar(
       conStock.map((c) => c.entrada.producto),
@@ -349,5 +378,6 @@ export function buscarEnIndice<P extends ProductoBuscable>(
     totalAgotados: sinStock.length,
     ganadorEnterId,
     exactoAgotado: exacto ? exacto.entrada.producto : null,
+    enterBloqueadoPorAgotado,
   };
 }

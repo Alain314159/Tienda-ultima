@@ -119,7 +119,13 @@ async function refrescar(esReofrecida: boolean) {
     visible.value = false;
     return;
   }
-  pendiente.value = p;
+  // P3 (revisión oleada 1): la deuda restante se recalcula al
+  // mostrar, no se fía de la foto guardada al saldar: entre el
+  // saldar y reabrir la app el cliente pudo abonar otra deuda (o
+  // nacer una nueva) y el texto mentiría («aún debe $200» debiendo
+  // $50). Se lee de la BD fresca, como la validación.
+  const fiadosAhora = await db.fiados.toArray().catch(() => null);
+  pendiente.value = fiadosAhora && fiado ? { ...p, deudaRestante: deudaTotalCliente(fiadosAhora, fiado) } : p;
   reofrecida.value = esReofrecida;
   visible.value = true;
   programarOcultado();

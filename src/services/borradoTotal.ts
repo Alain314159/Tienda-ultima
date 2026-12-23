@@ -100,6 +100,11 @@ export const CLAVES_LOCALES_BORRADO = [
   'equipo_resubida_pendiente',
   'avisoEspacioFecha',
   'tp_dispositivo',
+  // P2-5 (revisión oleada 1): el marcador «hubo datos» también cae,
+  // o al recargar tras el borrado intencional salta el aviso de
+  // «tus datos parecen haberse perdido». En la purga cubre también
+  // el camino reanudado tras apagón (terminarBorradoPendiente).
+  'tiendaProHuboDatos',
 ] as const;
 
 /** Prefijos de claves propias con sufijo variable (logs, bloqueos por usuario). */
@@ -128,20 +133,28 @@ function purgarClavesLocales(conservarCopias: boolean): void {
  * Vacía TODAS las tablas Dexie del esquema vigente en una transacción,
  * sin registrar cambios. `conservar` rescata entradas de `db.config`
  * (las copias web/snapshot cuando se elige conservarlas).
+ *
+ * P1-2 (revisión oleada 1): el rescate (leer, vaciar y re-insertar)
+ * va DENTRO de la misma transacción. Antes se re-insertaba fuera:
+ * un apagón entre el `clear()` y el re-`put` perdía las copias que
+ * se había elegido conservar, sin dejar rastro. Dentro, la
+ * transacción de IndexedDB es atómica: o queda todo vaciado con las
+ * copias de vuelta, o no se toca nada y la bandera reanudable
+ * repite el borrado al arrancar.
  */
 export async function limpiarTodasLasTablas(conservar: string[] = []): Promise<void> {
-  const rescatadas: RegistroConfig[] = [];
-  for (const key of conservar) {
-    const rec = await db.config.get(key);
-    if (rec) rescatadas.push(rec);
-  }
   const tables = db.tables.map((t) => t.name);
   await seguimiento.sinRegistrar(() =>
     db.transaction('rw', tables, async () => {
+      const rescatadas: RegistroConfig[] = [];
+      for (const key of conservar) {
+        const rec = await db.config.get(key);
+        if (rec) rescatadas.push(rec);
+      }
       for (const t of tables) await db.table(t).clear();
+      if (rescatadas.length) await db.config.bulkPut(rescatadas);
     })
   );
-  for (const rec of rescatadas) await db.config.put(rec);
 }
 
 export interface OpcionesBorradoTotal {

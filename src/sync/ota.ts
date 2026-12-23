@@ -307,10 +307,13 @@ export interface ResultadoConfirmacionBundle {
  *    al vencer su timeout y bloquea esa versión.
  *  - Fallos idénticos a los previos -> se confirma igual: no es culpa
  *    del bundle y revertir no arregla los datos.
- *  - Tope interno de 7 s sin señal ni fallo definido -> `ready()` y
- *    `salud: 'sin-confirmar'`. Lento no es roto: castigar un bundle
- *    bueno porque el teléfono tarda lo revertiría y bloquearía,
- *    dejando el teléfono atrapado en la versión vieja.
+ *  - Tope interno de 7 s con señal PARCIAL (llegó el arranque útil o
+ *    cargó Ventas, pero no lo otro) -> `ready()` y
+ *    `salud: 'sin-confirmar'`: lento con prueba de vida no es roto.
+ *  - Tope interno de 7 s SIN señal alguna (ni arranque útil ni
+ *    Ventas) -> NO se llama `ready()` (P2-6, revisión oleada 1,
+ *    decisión del coordinador): un bundle que ni montó no se
+ *    confirma; el plugin revierte al vencer su timeout.
  */
 export async function confirmarBundleCuandoSirva(
   opciones: {
@@ -395,6 +398,20 @@ export async function confirmarBundleCuandoSirva(
     await guardarEstadoOta();
     Log.warn('ota: bundle no confirmado (fallo definido al arrancar)', { motivoFallo, arranque });
     return { confirmado: false, motivo: motivoFallo, arranqueMs };
+  }
+
+  // P2-6: al tope sin señal alguna de arranque útil (ni la señal ni
+  // el chunk de Ventas) no se confirma el bundle: puede que ni haya
+  // montado. Con señal parcial sí (lento con prueba de vida).
+  if (llegoAlTope && !arranque && !ventasOk) {
+    estadoOtaRef.value = {
+      ...estadoOtaRef.value,
+      salud: 'sin-confirmar',
+      ultimoArranqueMs: arranqueMs,
+    };
+    await guardarEstadoOta();
+    Log.warn('ota: bundle no confirmado (tope sin señal alguna de arranque útil)');
+    return { confirmado: false, motivo: 'sin-confirmar', arranqueMs };
   }
 
   const sinConfirmar = llegoAlTope;

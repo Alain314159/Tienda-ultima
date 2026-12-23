@@ -17,6 +17,7 @@ import { flushPromises } from '@vue/test-utils';
 import { db } from '../src/db';
 import {
   borrarTodoDelTelefono,
+  limpiarTodasLasTablas,
   terminarBorradoPendiente,
   borradoPendiente,
   estaBorrandoTodo,
@@ -25,6 +26,7 @@ import {
 import { useBackupStore } from '../src/stores/useBackupStore';
 import { useUIStore } from '../src/stores/useUIStore';
 import { useNubeStore } from '../src/stores/useNubeStore';
+import { debeAvisarPerdidaDatos, registrarQueHayDatos } from '../src/utils/avisoPerdidaDatos';
 
 async function sembrar() {
   await db.productos.put({ id: 'p1', nombre: 'Aceite', precio: 200, archivado: false, stockMinimo: 5 });
@@ -98,6 +100,35 @@ describe('borrarTodoDelTelefono', () => {
     expect(localStorage.getItem('autosave_clave_dispositivo')).toBeNull();
     expect(localStorage.getItem('autosave_salt_pin')).toBeNull();
     expect(await db.productos.count()).toBe(0);
+  });
+
+  it('P1-2: un fallo entre vaciar y re-insertar no pierde las copias conservadas (misma transacción)', async () => {
+    await sembrar();
+    // Apagón simulado en el peor punto: la re-inserción de las copias
+    // rescatadas falla tras el vaciado. Fuera de transacción las
+    // copias se perdían; dentro, todo se revierte y nada se pierde.
+    const bulkPut = vi.spyOn(db.config, 'bulkPut').mockRejectedValueOnce(new Error('apagón simulado'));
+    await expect(limpiarTodasLasTablas(['backupsWeb', 'backupAuto'])).rejects.toThrow('apagón simulado');
+    bulkPut.mockRestore();
+    expect((await db.config.get('backupsWeb'))?.value).toHaveLength(1);
+    expect(await db.config.get('backupAuto')).toBeDefined();
+    // La reversión es total: ni siquiera los datos se vaciaron a medias.
+    expect(await db.productos.count()).toBe(1);
+    // Y el reintento (bandera reanudable) completa el borrado con copias.
+    await limpiarTodasLasTablas(['backupsWeb', 'backupAuto']);
+    expect(await db.productos.count()).toBe(0);
+    expect((await db.config.get('backupsWeb'))?.value).toHaveLength(1);
+    expect(await db.config.get('backupAuto')).toBeDefined();
+  });
+
+  it('P2-5: borrar todo y recargar no avisa «datos perdidos» (marcador purgado)', async () => {
+    await sembrar();
+    registrarQueHayDatos();
+    expect(debeAvisarPerdidaDatos()).toBe(true);
+    await borrarTodoDelTelefono({ sinSignOutRemoto: true });
+    expect(localStorage.getItem('tiendaProHuboDatos')).toBeNull();
+    // Lo que ve el arranque tras la recarga: tienda vacía sin evidencia.
+    expect(debeAvisarPerdidaDatos()).toBe(false);
   });
 
   it('sin red: un signOut que lanza no impide borrar', async () => {

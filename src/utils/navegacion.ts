@@ -43,6 +43,35 @@ interface UltimaSeccion {
   dia: string;
 }
 
+/**
+ * Puerta del guardado (P2-4, revisión oleada 1): en frío (APK con
+ * hash vacío) la primera navegación cae en Inicio por el redirect
+ * `/` → `/dashboard`, y el `afterEach` del router guardaba
+ * «dashboard hoy» ANTES de que App aplicara la navegación de
+ * arranque, pisando la sección guardada del mismo día: «abrir donde
+ * estabas» nunca abría donde estabas. Por eso el router no guarda
+ * nada hasta que App marca el arranque aplicado
+ * (`marcarArranqueNavegacionAplicado`, al decidir destino: donde
+ * estabas / Inicio / Ventas por carrito / ruta explícita).
+ */
+let arranqueNavegacionAplicado = false;
+
+/** App ya decidió la sección de arranque: desde aquí sí se guarda. */
+export function marcarArranqueNavegacionAplicado(): void {
+  arranqueNavegacionAplicado = true;
+}
+
+/** Solo tests: simula un arranque en frío nuevo. */
+export function restablecerArranqueNavegacion(): void {
+  arranqueNavegacionAplicado = false;
+}
+
+/** Guarda solo si el arranque ya se aplicó (lo que llama el router). */
+export function guardarUltimaSeccionTrasArranque(nombre: string | null | undefined, dia: string = hoyLocal()): void {
+  if (!arranqueNavegacionAplicado) return;
+  guardarUltimaSeccion(nombre, dia);
+}
+
 /** Guarda la sección actual con el día de hoy (best-effort: sin localStorage no pasa nada). */
 export function guardarUltimaSeccion(nombre: string | null | undefined, dia: string = hoyLocal()): void {
   const seccion = seccionPrimerNivel(nombre);

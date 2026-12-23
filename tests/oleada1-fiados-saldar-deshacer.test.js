@@ -52,7 +52,11 @@ import { useCajaStore } from '../src/stores/useCajaStore';
 import { useConfigStore } from '../src/stores/useConfigStore';
 import { useSaldarFiado } from '../src/composables/useSaldarFiado';
 import { leerDeshacerPendiente, validarDeshacerPendiente, VENTANA_DESHACER_MS } from '../src/services/deshacerSaldar';
-import { planificarRecordatorios, cuerpoFiadoVencido } from '../src/services/notificacionesProgramadas';
+import {
+  planificarRecordatorios,
+  cuerpoFiadoVencido,
+  programadoFiadoYaSonoHoy,
+} from '../src/services/notificacionesProgramadas';
 import { useNotificacionesStore } from '../src/stores/useNotificacionesStore';
 
 const AYER = () => new Date(Date.now() - 86400000).toISOString().slice(0, 10);
@@ -255,6 +259,35 @@ describe('varias deudas del mismo cliente (#21)', () => {
     expect(frase).not.toContain('ya no deberá nada');
   });
 
+  it('P3: deudaTotalCliente no suma un fiado sin clienteId a un cliente con id por nombre', async () => {
+    const a = await semillarFiado({ total: 100 });
+    await semillarFiado({ total: 50 });
+    await semillarFiado({ clienteId: null, total: 200 });
+    await semillarFiado({ clienteId: 'c_otro_juan', total: 400 });
+    await useFiadosStore().cargarFiados();
+    const fiados = useFiadosStore().fiados;
+    // Con id manda el id: ni el sin ligar ni el homónimo con otro id.
+    expect(deudaTotalCliente(fiados, a)).toBe(150);
+    // Sin id en la referencia (fiado viejo) se sigue casando por nombre.
+    expect(deudaTotalCliente(fiados, { cliente: 'Juan' })).toBe(750);
+  });
+
+  it('P3: la barra recalcula la deuda restante al mostrar, no usa la foto del saldar', async () => {
+    const a = await semillarFiado({ total: 100 });
+    const b = await semillarFiado({ total: 200 });
+    await useFiadosStore().cargarFiados();
+    await useSaldarFiado().saldarConDeshacer(a.id);
+    expect((await leerDeshacerPendiente()).deudaRestante).toBe(200);
+    // Antes de reabrir/mostrar, el otro fiado baja a $50 (abono fuera
+    // de esta sesión): la barra debe decir $50, no los $200 guardados.
+    const bEnDb = await db.fiados.get(b.id);
+    await db.fiados.put({ ...bEnDb, abonado: 150, saldoPendiente: 50 });
+    const barra = mount(BarraDeshacer, { global: { components: { Icon: AppIcon } } });
+    await vi.waitFor(() => expect(barra.text()).toContain('Aún debe $50.00 en total'));
+    expect(barra.text()).not.toContain('$200.00');
+    barra.unmount();
+  });
+
   it('saldar uno de dos fiados: la barra dice que aún debe el otro', async () => {
     const a = await semillarFiado({ total: 100 });
     await semillarFiado({ total: 200 });
@@ -314,7 +347,7 @@ describe('aviso de vencido directo al abono', () => {
         fiadosVencidos: 2,
         totalVencido: 400,
         fiadoVencidoId: 'f_viejo',
-        proximoVencimientoFiado: '2026-12-25',
+        proximoVencimientoFiado: '2026-12-27',
         totalProximo: 100,
         fiadosProximos: 1,
         fiadoProximoId: 'f_prox',
@@ -330,8 +363,45 @@ describe('aviso de vencido directo al abono', () => {
     expect(vencidos[0].extra).toEqual({ destino: 'fiados-vencidos', fiadoId: 'f_viejo' });
     expect(vencidos[0].body).toContain('Por cobrar: $400.00');
     const proximo = plan.find((r) => r.title === 'Fiado por vencer');
-    expect(proximo.at).toEqual(new Date('2026-12-25T09:00:00'));
+    expect(proximo.at).toEqual(new Date('2026-12-27T09:00:00'));
     expect(proximo.extra.fiadoId).toBe('f_prox');
+  });
+
+  it('P3: un aviso de fiados por mañana (por vencer no duplica al de vencidos)', () => {
+    const ahora = new Date('2026-12-23T15:00:00');
+    const plan = planificarRecordatorios(
+      {
+        horaArqueo: '',
+        hayArqueoHoy: false,
+        fiadosVencidos: 2,
+        totalVencido: 400,
+        fiadoVencidoId: 'f_viejo',
+        // Vence el 25: esa mañana ya suena el aviso de vencidos.
+        proximoVencimientoFiado: '2026-12-25',
+        totalProximo: 100,
+        fiadosProximos: 1,
+        fiadoProximoId: 'f_prox',
+        productosStockBajo: 0,
+        yaAvisadoHoy: true,
+      },
+      ahora
+    );
+    const mananas = plan.filter((r) => r.title.includes('Fiado')).map((r) => r.at.toDateString());
+    expect(new Set(mananas).size).toBe(mananas.length);
+    expect(plan.some((r) => r.title === 'Fiado por vencer')).toBe(false);
+    expect(plan.filter((r) => r.title === 'Fiado vencido')).toHaveLength(3);
+  });
+
+  it('P3: el programado ya sonado cubre los 3 días de su serie, no solo el primero', () => {
+    const aLas10 = new Date('2026-12-25T10:00:00');
+    // Serie que empezó el 23: el 25 a las 10:00 ya sonó el de hoy.
+    expect(programadoFiadoYaSonoHoy('2026-12-23', '2026-12-25', aLas10)).toBe(true);
+    expect(programadoFiadoYaSonoHoy('2026-12-23', '2026-12-24', new Date('2026-12-24T10:00:00'))).toBe(true);
+    // Antes de las 9:00 aún no sonó; al 4.º día la serie ya acabó.
+    expect(programadoFiadoYaSonoHoy('2026-12-23', '2026-12-25', new Date('2026-12-25T08:00:00'))).toBe(false);
+    expect(programadoFiadoYaSonoHoy('2026-12-23', '2026-12-26', new Date('2026-12-26T10:00:00'))).toBe(false);
+    expect(programadoFiadoYaSonoHoy(null, '2026-12-25', aLas10)).toBe(false);
+    expect(programadoFiadoYaSonoHoy('roto', '2026-12-25', aLas10)).toBe(false);
   });
 
   it('vence hoy tras las 9:00: mañana suena como vencido, no se descarta', () => {

@@ -27,6 +27,7 @@ vi.mock('reka-ui', () => {
 });
 
 import { db } from '../src/db';
+import { toastMsg } from '../src/utils/toast';
 import { useVentasStore } from '../src/stores/useVentasStore';
 import { useLotesStore } from '../src/stores/useLotesStore';
 import { useProductosStore } from '../src/stores/useProductosStore';
@@ -224,6 +225,26 @@ describe('VentasView: Agotados nombrada, contador y Enter ambiguo', () => {
     expect(wrapper.text()).toContain('«Café» está agotado');
     expect(wrapper.text()).toContain('Registrar compra');
     expect(wrapper.text()).toContain('Crear «cafe» como producto nuevo');
+    wrapper.unmount();
+  });
+
+  it('P1-1: Enter con exacto agotado avisa «está agotado» y no mete el parcial con stock', async () => {
+    await sembrar(
+      [
+        { id: 'cafe', nombre: 'Café' },
+        { id: 'cafe-leche', nombre: 'Café con leche' },
+      ],
+      { 'cafe-leche': 2 }
+    );
+    const { wrapper } = await montarVentas();
+    const ventas = useVentasStore();
+    const input = wrapper.find('#busq-venta');
+    await input.setValue('cafe');
+    await input.trigger('click');
+    await input.trigger('keyup.enter');
+    await flushPromises();
+    expect(ventas.carrito).toHaveLength(0);
+    expect(toastMsg).toHaveBeenCalledWith('«Café» está agotado', 'warn');
     wrapper.unmount();
   });
 

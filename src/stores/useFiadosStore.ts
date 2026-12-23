@@ -52,10 +52,13 @@ export function ultimoAbonoDe(f: Fiado): AbonoFiado | undefined {
  * Deuda TOTAL de un cliente: suma de saldos de TODOS sus fiados
  * pendientes (#21 pruebas web: con varias deudas del mismo cliente,
  * los avisos decían «debe $100» debiendo $300 y «ya no debe nada»
- * debiendo $100 porque miraban un solo fiado). Casa por `clienteId`
- * cuando los dos lo tienen; si a alguno le falta (fiado viejo sin
- * ligar), casa por nombre normalizado. `excluirId` deja fuera un
- * fiado concreto (p. ej. el que se está corrigiendo).
+ * debiendo $100 porque miraban un solo fiado). Si la referencia tiene
+ * `clienteId`, solo casan fiados con ese mismo `clienteId`: un fiado
+ * viejo sin ligar que comparte nombre NO se suma a un cliente con id
+ * (P3 revisión oleada 1: puede ser otra persona con el mismo nombre).
+ * Solo si a la referencia le falta `clienteId` se casa por nombre
+ * normalizado. `excluirId` deja fuera un fiado concreto (p. ej. el
+ * que se está corrigiendo).
  */
 export function deudaTotalCliente(
   fiados: Fiado[],
@@ -69,10 +72,9 @@ export function deudaTotalCliente(
     if (f.estado !== 'pendiente') continue;
     const saldo = saldoPendienteDe(f);
     if (saldo <= 0) continue;
-    const mismo =
-      referencia.clienteId && f.clienteId
-        ? referencia.clienteId === f.clienteId
-        : (f.cliente || '').trim().toLowerCase() === nombre;
+    const mismo = referencia.clienteId
+      ? referencia.clienteId === f.clienteId
+      : (f.cliente || '').trim().toLowerCase() === nombre;
     if (mismo) total += saldo;
   }
   return m(total);

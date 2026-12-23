@@ -288,7 +288,9 @@ export const useEmpleadoStore = defineStore('empleado', () => {
       } catch (err) {
         Log.warn('empleado: no se pudo cerrar la sesión de nube al revocar', err);
       }
-      await borrarDatosLocales(ctx);
+      // Revocación: elección expresa de borrar también las copias
+      // (P1-3: sin esta opción los respaldos en config se conservan).
+      await borrarDatosLocales(ctx, { borrarRespaldos: true });
       // La carpeta de respaldos y la clave del dispositivo no son
       // «datos locales» de `borrarDatosLocales`: se borran aquí, en la
       // revocación, para que en el teléfono no quede ninguna copia del

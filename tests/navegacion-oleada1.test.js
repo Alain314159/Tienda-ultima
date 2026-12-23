@@ -24,6 +24,9 @@ import { useUIStore } from '../src/stores/useUIStore';
 import {
   seccionPrimerNivel,
   guardarUltimaSeccion,
+  guardarUltimaSeccionTrasArranque,
+  marcarArranqueNavegacionAplicado,
+  restablecerArranqueNavegacion,
   leerUltimaSeccion,
   seccionDeArranque,
   ir,
@@ -61,6 +64,48 @@ describe('arranque: donde estabas / día nuevo / carrito', () => {
     expect(leerUltimaSeccion()).toEqual({ seccion: 'compras', dia: '2026-12-23' });
     localStorage.setItem('tienda:ultima-seccion:v1', '{roto');
     expect(leerUltimaSeccion()).toBeNull();
+  });
+
+  it('P2-4: arranque en frío APK (hash vacío) no pisa la sección guardada antes de decidir', () => {
+    // Secuencia real en frío: hash vacío -> redirect '/' -> dashboard
+    // -> afterEach intenta guardar «dashboard hoy» -> App decide con
+    // seccionDeArranque. Antes ese guardado pisaba «fiados hoy» y
+    // abría en Inicio; ahora no guarda hasta aplicar el arranque.
+    const arranqueFrio = (dia, hayCarrito) => {
+      restablecerArranqueNavegacion();
+      guardarUltimaSeccionTrasArranque('dashboard', dia); // afterEach del redirect inicial
+      const destino = seccionDeArranque({ hayCarrito, dia });
+      marcarArranqueNavegacionAplicado();
+      guardarUltimaSeccion(destino, dia);
+      return destino;
+    };
+
+    // Mismo día: abre donde estabas.
+    guardarUltimaSeccion('fiados', '2026-12-23');
+    expect(arranqueFrio('2026-12-23', false)).toBe('fiados');
+    expect(leerUltimaSeccion()).toEqual({ seccion: 'fiados', dia: '2026-12-23' });
+
+    // Día nuevo: abre en Inicio (y queda guardado como hoy).
+    expect(arranqueFrio('2026-12-24', false)).toBe('dashboard');
+    expect(leerUltimaSeccion()).toEqual({ seccion: 'dashboard', dia: '2026-12-24' });
+
+    // Carrito a medias: Ventas, también en día nuevo.
+    guardarUltimaSeccion('inventario', '2026-12-24');
+    expect(arranqueFrio('2026-12-25', true)).toBe('ventas');
+    expect(leerUltimaSeccion()).toEqual({ seccion: 'ventas', dia: '2026-12-25' });
+
+    // Tras aplicar el arranque, el router vuelve a guardar con normalidad.
+    guardarUltimaSeccionTrasArranque('compras', '2026-12-25');
+    expect(leerUltimaSeccion()).toEqual({ seccion: 'compras', dia: '2026-12-25' });
+    restablecerArranqueNavegacion();
+  });
+
+  it('P2-4: el router guarda tras el arranque y App marca el arranque aplicado', () => {
+    const router = readFileSync(join(RAIZ, 'src/router/index.ts'), 'utf8');
+    expect(router).toContain('guardarUltimaSeccionTrasArranque(to.name');
+    expect(router).not.toContain('guardarUltimaSeccion(to.name');
+    const app = readFileSync(join(RAIZ, 'src/App.vue'), 'utf8');
+    expect(app).toContain('marcarArranqueNavegacionAplicado()');
   });
 
   it('seccionPrimerNivel normaliza ventas-abonos y rechaza detalle/desconocida', () => {

@@ -36,6 +36,7 @@ import {
   programarRecordatorios,
   cancelarRecordatorios,
   cuerpoFiadoVencido,
+  programadoFiadoYaSonoHoy,
   ID_NOTIF_FIADO_INMEDIATO,
   ID_NOTIF_FIADOS,
   type DatosRecordatorios,
@@ -463,8 +464,9 @@ export const useNotificacionesStore = defineStore('notificaciones', () => {
           hora9.setHours(9, 0, 0, 0);
           if (esNativo() && ahora < hora9) {
             // El programado de hoy a las 9:00 es el aviso de hoy.
-          } else if (esNativo() && planHoy === hoy && ahora >= hora9) {
-            // El programado ya sonó esta mañana: no repetir.
+          } else if (esNativo() && programadoFiadoYaSonoHoy(typeof planHoy === 'string' ? planHoy : null, hoy, ahora)) {
+            // El programado ya sonó esta mañana (cualquier día de su
+            // serie de 3, P3): no repetir el aviso la misma mañana.
             await P(db.config, { key: 'ultimaNotifFiadoVencido', value: hoy });
             yaAvisadoFiadoHoy = true;
           } else {

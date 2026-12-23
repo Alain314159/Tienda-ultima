@@ -106,6 +106,30 @@ export function cuerpoFiadoVencido(cantidad: number, total?: number): string {
   return conteo + porCobrar + ' Toca para cobrar.';
 }
 
+/**
+ * ¿El aviso programado de vencidos ya sonó esta mañana? La marca
+ * guarda el PRIMER día de la serie de 3 mañanas (9:00): si hoy cae
+ * dentro de esa serie y ya pasaron las 9:00, el programado de hoy ya
+ * sonó y el inmediato no debe repetirlo la misma mañana (P3 revisión
+ * oleada 1: antes solo se comparaba el primer día, así que el 2.º y
+ * 3.º día el inmediato duplicaba al programado).
+ */
+export function programadoFiadoYaSonoHoy(
+  primerDiaProgramado: string | null | undefined,
+  hoy: string,
+  ahora: Date
+): boolean {
+  if (typeof primerDiaProgramado !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(primerDiaProgramado)) return false;
+  const hora9 = new Date(ahora);
+  hora9.setHours(9, 0, 0, 0);
+  if (ahora < hora9) return false;
+  const inicio = new Date(primerDiaProgramado + 'T00:00:00').getTime();
+  const diaHoy = new Date(hoy + 'T00:00:00').getTime();
+  if (!Number.isFinite(inicio) || !Number.isFinite(diaHoy)) return false;
+  const dias = Math.round((diaHoy - inicio) / 86400000);
+  return dias >= 0 && dias <= 2;
+}
+
 function aLas(base: Date, hh: number, mm: number): Date {
   const d = new Date(base);
   d.setHours(hh, mm, 0, 0);
@@ -130,6 +154,7 @@ export function planificarRecordatorios(datos: DatosRecordatorios, ahora: Date):
     });
   }
 
+  const mananasVencidos = new Set<string>();
   if (datos.fiadosVencidos > 0) {
     // Hasta 3 mañanas a las 9:00 y luego se calla. Si el inmediato ya
     // salió hoy (o ya pasaron las 9:00), la primera es mañana: un
@@ -138,11 +163,13 @@ export function planificarRecordatorios(datos: DatosRecordatorios, ahora: Date):
     const primerDia = !datos.yaAvisadoHoy && ahora < hoy9 ? 0 : 1;
     const ids = [ID_NOTIF_FIADOS, ID_NOTIF_FIADOS_2, ID_NOTIF_FIADOS_3];
     for (let i = 0; i < ids.length; i++) {
+      const at = aLas(new Date(ahora.getTime() + (primerDia + i) * 86400000), 9, 0);
+      mananasVencidos.add(at.toDateString());
       plan.push({
         id: ids[i],
         title: 'Fiado vencido',
         body: cuerpoFiadoVencido(datos.fiadosVencidos, datos.totalVencido),
-        at: aLas(new Date(ahora.getTime() + (primerDia + i) * 86400000), 9, 0),
+        at,
         extra: { destino: 'fiados-vencidos', ...(datos.fiadoVencidoId ? { fiadoId: datos.fiadoVencidoId } : {}) },
       });
     }
@@ -151,7 +178,14 @@ export function planificarRecordatorios(datos: DatosRecordatorios, ahora: Date):
   if (datos.proximoVencimientoFiado) {
     const at = aLas(new Date(datos.proximoVencimientoFiado + 'T00:00:00'), 9, 0);
     const cantidad = datos.fiadosProximos && datos.fiadosProximos > 0 ? datos.fiadosProximos : 1;
-    if (at > ahora) {
+    // P3 (revisión oleada 1): un aviso de fiados por mañana. Si esa
+    // mañana ya suena el de vencidos a las 9:00, el de «por vencer»
+    // (o el vencido convertido de mañana) no se duplica: el aviso
+    // de vencidos ya lleva a Fiados a cobrar.
+    const atEfectivo = at > ahora ? at : aLas(new Date(ahora.getTime() + 86400000), 9, 0);
+    if (mananasVencidos.has(atEfectivo.toDateString())) {
+      // Misma mañana que un aviso de vencidos: no duplicar.
+    } else if (at > ahora) {
       plan.push({
         id: ID_NOTIF_FIADO_PROXIMO,
         title: 'Fiado por vencer',

@@ -735,16 +735,27 @@ export function verificarRegresoGoogle(
 
 /**
  * Borra los datos locales de la tienda (tablas de datos, registro de
- * cambios, descartes y cursores de sync, más los respaldos guardados en
- * config). La configuración (nombre, tema, PIN…) se conserva: el teléfono
- * sigue protegido por su PIN y no queda abierto sin más.
+ * cambios, descartes y cursores de sync). La configuración (nombre,
+ * tema, PIN…) se conserva: el teléfono sigue protegido por su PIN y
+ * no queda abierto sin más.
+ *
+ * Los respaldos guardados en config (`preImportBackup`, `backupAuto`)
+ * solo caen con `borrarRespaldos: true` (P1-3, revisión oleada 1):
+ * el texto de la pantalla promete que las copias automáticas NO se
+ * borran con los datos locales salvo que se marque la casilla, y
+ * antes se borraban siempre, sin elección.
  */
-export async function borrarDatosLocales(ctx: ContextoSync): Promise<void> {
+export async function borrarDatosLocales(
+  ctx: ContextoSync,
+  opciones: { borrarRespaldos?: boolean } = {}
+): Promise<void> {
   const tablas = [...TABLAS_SINCRONIZABLES, 'asientos', 'cambios', 'descartes', 'syncMeta'];
   await ctx.db.transaction('rw', tablas, async () => {
     for (const t of tablas) await ctx.db.table(t).clear();
   });
-  await ctx.db.table('config').bulkDelete(['preImportBackup', 'backupAuto']);
+  if (opciones.borrarRespaldos) {
+    await ctx.db.table('config').bulkDelete(['preImportBackup', 'backupAuto']);
+  }
 }
 
 /**
@@ -773,9 +784,10 @@ export async function borrarCarpetaRespaldos(): Promise<number> {
  * teléfono y se mezcla con la siguiente cuenta (1.10).
  *
  * Con `borrarRespaldos: true` además borra la carpeta de respaldos
- * (Documents/backups/). Es una opción aparte y explícita (P1-B): por
- * defecto los archivos NO se borran, solo la base de datos. Los
- * respaldos sueltos en Documents/ y los logs no se tocan nunca.
+ * (Documents/backups/) y los respaldos guardados en config. Es una
+ * opción aparte y explícita (P1-B/P1-3): por defecto ninguna copia
+ * se borra, solo la base de datos. Los respaldos sueltos en
+ * Documents/ y los logs no se tocan nunca.
  */
 export async function salirDeNube(
   ctx: ContextoSync,
@@ -802,6 +814,6 @@ export async function salirDeNube(
   const meta = ctx.db.table<RegistroSync, string>('syncMeta');
   await meta.delete(CLAVE_TIRADO);
   await meta.delete(CLAVE_ENVIADO);
-  if (opciones.borrarDatosLocales) await borrarDatosLocales(ctx);
+  if (opciones.borrarDatosLocales) await borrarDatosLocales(ctx, { borrarRespaldos: opciones.borrarRespaldos });
   if (opciones.borrarRespaldos) await borrarCarpetaRespaldos();
 }

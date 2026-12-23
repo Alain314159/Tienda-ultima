@@ -343,7 +343,12 @@ import { useStorageInfo } from './composables/useStorageInfo';
 import { Log } from './services/logger';
 import { aplicarActualizacion } from './services/actualizacion';
 import { iniciarCapturaInstalacion } from './services/instalacion';
-import { ir as irA, seccionDeArranque } from './utils/navegacion';
+import {
+  ir as irA,
+  seccionDeArranque,
+  marcarArranqueNavegacionAplicado,
+  guardarUltimaSeccion,
+} from './utils/navegacion';
 import { tituloSeccion } from './utils/titulo';
 /** R3 M5 + R5 P7: una sola instancia de `useOnline` en toda la app, la
  *  del servicio de conectividad (que además cubre el plugin nativo en
@@ -473,16 +478,23 @@ watch(sec, (nueva, anterior) => {
 function aplicarArranqueNavegacion(hayCarrito: boolean) {
   if (arranqueNavAplicado) return;
   arranqueNavAplicado = true;
+  // P2-4: hasta aquí el router no guardaba la última sección (la
+  // primera llegada en frío es el redirect a Inicio y pisaba la
+  // guardada del mismo día). Al decidir, se abre la puerta y se
+  // guarda dónde se queda de verdad.
+  marcarArranqueNavegacionAplicado();
   if (modoEmpleadoEfectivo.value) {
     ui.limpiarPilaModoEmpleado();
     return;
   }
   if (rutaExplicitaInicial || usuarioNavegoDuranteArranque) {
     ui.inicializarPila(sec.value);
+    guardarUltimaSeccion(sec.value);
     return;
   }
   const destino = seccionDeArranque({ hayCarrito });
   ui.inicializarPila(destino);
+  guardarUltimaSeccion(destino);
   if (destino !== sec.value) {
     void router.replace({ name: destino }).catch((e: unknown) => {
       console.warn('App: no se pudo abrir en la sección de arranque', destino, e);

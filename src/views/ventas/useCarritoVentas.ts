@@ -131,12 +131,19 @@ export function useCarritoVentas() {
    * exacto único o nivel estrictamente mejor). En empate no añade
    * a ciegas: resalta la primera fila y avisa; un toque añade.
    * Sin texto tampoco añade (antes metía el primero creado).
+   * Si lo exacto buscado está agotado (P1-1), Enter avisa «está
+   * agotado» y nunca mete otro producto en su lugar.
    */
   function agregarPrimero() {
-    const ganadorId = busquedaVenta.value.ganadorEnterId;
+    const busqueda = busquedaVenta.value;
+    const ganadorId = busqueda.ganadorEnterId;
     if (ganadorId) {
       const ganador = listaVenta.value.find((p) => p.id === ganadorId);
       if (ganador) void agregarAlCarrito(ganador);
+      return;
+    }
+    if (busqueda.enterBloqueadoPorAgotado && busqueda.exactoAgotado) {
+      toastMsg('«' + busqueda.exactoAgotado.nombre + '» está agotado', TOAST.WARN);
       return;
     }
     if (busqVenta.value.trim() && listaVenta.value.length > 1) {
