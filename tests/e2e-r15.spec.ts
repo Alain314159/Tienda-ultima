@@ -285,7 +285,7 @@ test('C-P6: la búsqueda de Ventas filtra por useUIStore y el chip del Dashboard
   // agotados abre Inventario con el filtro puesto.
   await page.click('nav button:has-text("Inicio")');
   await esperar(1200);
-  const chip = page.locator('.alert-chip.alert-out');
+  const chip = page.locator('.fila-alerta-stock button').first();
   await expect(chip).toBeVisible();
   await chip.click();
   await esperar(1200);

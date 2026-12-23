@@ -136,9 +136,14 @@ describe('InventarioView: resumen y agrupación', () => {
     expect(w.text()).toContain('25 unidades');
     expect(w.text()).toContain('3 lotes');
 
-    // Grupos del inventario: productos con stock 0 YA NO se ocultan por
-    // defecto (HITO 1: un recién creado parecía una creación fallida y se
-    // duplicaba). Solo los archivados quedan fuera.
+    // Al entrar manda «Con existencia» (Alain 2026-12-23): el vacío
+    // queda fuera hasta tocar Todos; archivados fuera siempre.
+    expect(w.findAll('.inv-group').length).toBe(1);
+    await w
+      .findAll('.chart-toggle button')
+      .filter((b) => b.text() === 'Todos')[0]
+      .trigger('click');
+    await flushPromises();
     const grupos = w.findAll('.inv-group');
     expect(grupos.length).toBe(2);
     expect(grupos[0].text()).toContain('Aceite');

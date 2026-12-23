@@ -351,6 +351,14 @@ describe('formularios con etiqueta asociada (5.3)', () => {
 describe('botones críticos con nombre accesible (5.2)', () => {
   it('quitar del carrito, editar/eliminar y descartar tienen aria-label', async () => {
     await db.productos.put({ id: 'p1', nombre: 'Pan', precio: 25, archivado: false, stockMinimo: 5 });
+    await db.lotes.put({
+      id: 'l1',
+      productoId: 'p1',
+      cantidadInicial: 10,
+      cantidadVendida: 0,
+      costo: 10,
+      fecha: new Date().toISOString(),
+    });
     await useProductosStore().cargarProductos();
     useVentasStore().carrito = [{ productoId: 'p1', nombre: 'Pan', cant: 1, precio: '25', unidad: 'und' }];
 

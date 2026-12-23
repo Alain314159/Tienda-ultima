@@ -170,6 +170,14 @@ describe('punto 9: diálogos locales reales', () => {
 
   it('formulario sin cambios: atrás lo cierra directo; la hoja Editar/Archivar también', async () => {
     await db.productos.put({ id: 'p1', nombre: 'Arroz', precio: 100, stockMinimo: 5, archivado: false });
+    await db.lotes.put({
+      id: 'l1',
+      productoId: 'p1',
+      cantidadInicial: 10,
+      cantidadVendida: 0,
+      costo: 60,
+      fecha: new Date().toISOString(),
+    });
     await useProductosStore().cargarProductos();
     await useLotesStore().cargarLotes();
     const w = montar(InventarioView);
