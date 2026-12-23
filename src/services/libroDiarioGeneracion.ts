@@ -7,7 +7,22 @@
  * `libroDiarioRegeneracion.ts`; `libroDiario.ts` re-exporta las tres
  * para que los consumidores no cambien.
  */
-import type { Venta, Compra, Gasto, MovCapital, Retiro, MovCaja, Ajuste, Lote, Socio, Asiento, Fiado } from '../types';
+import type {
+  Venta,
+  Compra,
+  Gasto,
+  MovCapital,
+  Retiro,
+  MovCaja,
+  Ajuste,
+  Lote,
+  Socio,
+  Asiento,
+  Fiado,
+  AbonoFiado,
+  CorreccionAbono,
+  CorreccionAjuste,
+} from '../types';
 import { metodoPagoDeVenta, itemsVenta, esCapitalInicial } from '../types';
 import { n, m } from '../utils/numero';
 
@@ -69,6 +84,207 @@ export function cuentaHaberGasto(g: Gasto): string {
       return CUENTAS.FUERA_CAJA;
   }
 }
+// ============================================================
+// Correcciones (salida a errores §2.4): asiento original + reversión
+// + asiento nuevo fechado en la corrección, desde el rastro
+// `correcciones[]` embebido en la fila. Solo abono y ajuste corregido
+// EN SU FILA: el arqueo y el ajuste de período cerrado ya compensan
+// con un movimiento/fila fechado hoy, cuyo asiento sale por las vías
+// normales (7) y (8) sin tocar nada aquí. Neto = valor corregido,
+// cuentas correctas y rastro visible en el libro.
+// ============================================================
+
+/** Correcciones aprovechables del rastro (defensa ante filas viejas o
+ * importadas con el campo corrupto: lo que no es objeto se ignora y
+ * la fila asienta por su valor vigente, como antes de esta corrida). */
+function correccionesDe<T extends { id: string; fecha: string; motivo: string }>(lista: T[] | undefined): T[] {
+  if (!Array.isArray(lista)) return [];
+  return lista.filter((c) => c !== null && typeof c === 'object');
+}
+
+/** Id de una corrección para formar el id de asiento; sin id (rastro
+ * corrupto) se usa su posición, determinista entre regeneraciones. */
+function idCorreccion(c: { id: string }, indice: number): string {
+  return typeof c.id === 'string' && c.id ? c.id : 'sin-id-' + indice;
+}
+
+/** Fecha de una corrección; sin fecha válida, la del registro. */
+function fechaCorreccion(c: { fecha: string }, fechaRegistro: string): string {
+  return typeof c.fecha === 'string' && c.fecha ? c.fecha : fechaRegistro;
+}
+
+/** Concepto de reversión/nuevo: «Corrección de abono: María · Error al teclear». */
+function conceptoCorreccion(pieza: string, quien: string, motivo: string): string {
+  const motivoLimpio = typeof motivo === 'string' ? motivo.trim() : '';
+  return 'Corrección de ' + pieza + ': ' + quien + (motivoLimpio ? ' · ' + motivoLimpio : '');
+}
+
+/**
+ * Asientos de un abono: sin correcciones, el de siempre (monto
+ * vigente, fecha del abono). Con correcciones, el original con el
+ * `antesMonto` de la primera y, por cada corrección, reversión del
+ * antes y asiento del después fechados en la corrección. Anulado
+ * (después 0): neto 0 con el rastro completo.
+ */
+function asientosAbono(f: Fiado, ab: AbonoFiado): Asiento[] {
+  const cliente = f.cliente || 'sin nombre';
+  const base = { refTipo: 'abonoFiado' as const, refId: f.id };
+  const correcciones = correccionesDe<CorreccionAbono>(ab.correcciones);
+  if (correcciones.length === 0) {
+    if (n(ab.monto) <= 0) return [];
+    return [
+      {
+        ...base,
+        id: 'abonoFiado:' + f.id + ':' + ab.id,
+        fecha: ab.fecha,
+        concepto: 'Abono de fiado: ' + cliente,
+        cuentaDebe: CUENTAS.CAJA,
+        cuentaHaber: CUENTAS.POR_COBRAR,
+        monto: m(n(ab.monto)),
+      },
+    ];
+  }
+  const out: Asiento[] = [];
+  const original = n(correcciones[0].antesMonto);
+  if (original > 0) {
+    out.push({
+      ...base,
+      id: 'abonoFiado:' + f.id + ':' + ab.id,
+      fecha: ab.fecha,
+      concepto: 'Abono de fiado: ' + cliente,
+      cuentaDebe: CUENTAS.CAJA,
+      cuentaHaber: CUENTAS.POR_COBRAR,
+      monto: m(original),
+    });
+  }
+  correcciones.forEach((c, i) => {
+    const fecha = fechaCorreccion(c, ab.fecha);
+    const concepto = conceptoCorreccion('abono', cliente, c.motivo);
+    const prefijo = 'abonoFiadoCorr:' + f.id + ':' + ab.id + ':' + idCorreccion(c, i);
+    if (n(c.antesMonto) > 0) {
+      out.push({
+        ...base,
+        id: prefijo + ':rev',
+        fecha,
+        concepto,
+        cuentaDebe: CUENTAS.POR_COBRAR,
+        cuentaHaber: CUENTAS.CAJA,
+        monto: m(n(c.antesMonto)),
+      });
+    }
+    if (n(c.despuesMonto) > 0) {
+      out.push({
+        ...base,
+        id: prefijo + ':nuevo',
+        fecha,
+        concepto,
+        cuentaDebe: CUENTAS.CAJA,
+        cuentaHaber: CUENTAS.POR_COBRAR,
+        monto: m(n(c.despuesMonto)),
+      });
+    }
+  });
+  return out;
+}
+
+/** Qué asiento le toca a un ajuste según signo y valor; null si no
+ * asienta (cantidad 0, o valor 0 como una merma sin costo). */
+interface SpecAjuste {
+  tipo: 'merma' | 'sobrante';
+  cuentaDebe: string;
+  cuentaHaber: string;
+  monto: number;
+}
+
+function specAjuste(cantidad: number, valor: number): SpecAjuste | null {
+  if (cantidad < 0 && valor > 0) {
+    return { tipo: 'merma', cuentaDebe: CUENTAS.MERMAS, cuentaHaber: CUENTAS.INVENTARIO, monto: m(valor) };
+  }
+  if (cantidad > 0 && valor > 0) {
+    return { tipo: 'sobrante', cuentaDebe: CUENTAS.INVENTARIO, cuentaHaber: CUENTAS.SOBRANTES, monto: m(valor) };
+  }
+  return null;
+}
+
+/**
+ * Asientos de un ajuste. `valorVigente` es el valor con el que asienta
+ * sin correcciones (costoPerdida en merma, lote `aj-` en sobrante).
+ * Con correcciones manda el rastro (`antesValor`/`despuesValor`),
+ * porque el lote ya refleja el después: original según el antes de la
+ * primera, y por cada corrección en su fila reversión del antes y
+ * asiento del después (puede cambiar de merma a sobrante si se
+ * invirtió el signo; si el después es 0, solo reversión).
+ * Una corrección con `compensatorioId` (período cerrado) NO emite
+ * reversión ni nuevo: su efecto ya va en la fila compensatoria
+ * fechada hoy, que asienta por esta misma función como ajuste normal.
+ */
+function asientosAjuste(a: Ajuste, valorVigente: number): Asiento[] {
+  const correcciones = correccionesDe<CorreccionAjuste>(a.correcciones);
+  if (correcciones.length === 0) {
+    const spec = specAjuste(n(a.cantidad), valorVigente);
+    if (!spec) return [];
+    return [
+      {
+        id: spec.tipo + ':' + a.id,
+        fecha: a.fecha,
+        refTipo: spec.tipo,
+        refId: a.id,
+        concepto: (spec.tipo === 'merma' ? 'Merma: ' : 'Sobrante: ') + (a.motivo || a.productoNombre),
+        cuentaDebe: spec.cuentaDebe,
+        cuentaHaber: spec.cuentaHaber,
+        monto: spec.monto,
+      },
+    ];
+  }
+  const out: Asiento[] = [];
+  const primera = correcciones[0];
+  const specOriginal = specAjuste(n(primera.antesCantidad), n(primera.antesValor));
+  if (specOriginal) {
+    out.push({
+      id: specOriginal.tipo + ':' + a.id,
+      fecha: a.fecha,
+      refTipo: specOriginal.tipo,
+      refId: a.id,
+      concepto: (specOriginal.tipo === 'merma' ? 'Merma: ' : 'Sobrante: ') + (a.motivo || a.productoNombre),
+      cuentaDebe: specOriginal.cuentaDebe,
+      cuentaHaber: specOriginal.cuentaHaber,
+      monto: specOriginal.monto,
+    });
+  }
+  correcciones.forEach((c, i) => {
+    if (c.compensatorioId) return; // período cerrado: compensa la fila corr-<id>
+    const fecha = fechaCorreccion(c, a.fecha);
+    const concepto = conceptoCorreccion('ajuste', a.productoNombre || a.productoId, c.motivo);
+    const specAntes = specAjuste(n(c.antesCantidad), n(c.antesValor));
+    if (specAntes) {
+      out.push({
+        id: specAntes.tipo + 'Corr:' + a.id + ':' + idCorreccion(c, i) + ':rev',
+        fecha,
+        refTipo: specAntes.tipo,
+        refId: a.id,
+        concepto,
+        cuentaDebe: specAntes.cuentaHaber,
+        cuentaHaber: specAntes.cuentaDebe,
+        monto: specAntes.monto,
+      });
+    }
+    const specDespues = specAjuste(n(c.despuesCantidad), n(c.despuesValor));
+    if (specDespues) {
+      out.push({
+        id: specDespues.tipo + 'Corr:' + a.id + ':' + idCorreccion(c, i) + ':nuevo',
+        fecha,
+        refTipo: specDespues.tipo,
+        refId: a.id,
+        concepto,
+        cuentaDebe: specDespues.cuentaDebe,
+        cuentaHaber: specDespues.cuentaHaber,
+        monto: specDespues.monto,
+      });
+    }
+  });
+  return out;
+}
+
 export interface DatosLibro {
   capitalInicial: number | string;
   ventas: Venta[];
@@ -280,35 +496,15 @@ export function generarAsientos(d: DatosLibro, opts?: { fechaRef?: string }): As
   // 8) Ajustes de inventario: mermas (salida) y sobrantes (entrada).
   //    El sobrante crea un lote con compraId 'aj-<idAjuste>': se valora desde
   //    ese lote porque costoPerdida se guarda en 0 para las entradas.
+  //    Corregido en su fila: original + reversión + nuevo desde el
+  //    rastro (asientosAjuste); la fila compensatoria de período
+  //    cerrado asienta aquí como un ajuste normal fechado hoy.
   const lotesPorOrigen = new Map(d.lotes.filter((l) => l.compraId).map((l) => [l.compraId as string, l]));
   for (const a of d.ajustes) {
-    if (n(a.cantidad) < 0 && n(a.costoPerdida) > 0) {
-      out.push({
-        id: 'merma:' + a.id,
-        fecha: a.fecha,
-        refTipo: 'merma',
-        refId: a.id,
-        concepto: 'Merma: ' + (a.motivo || a.productoNombre),
-        cuentaDebe: CUENTAS.MERMAS,
-        cuentaHaber: CUENTAS.INVENTARIO,
-        monto: m(n(a.costoPerdida)),
-      });
-    } else if (n(a.cantidad) > 0) {
-      const loteAj = lotesPorOrigen.get('aj-' + a.id);
-      const valor = loteAj ? n(loteAj.cantidadInicial) * n(loteAj.costo) : 0;
-      if (valor > 0) {
-        out.push({
-          id: 'sobrante:' + a.id,
-          fecha: a.fecha,
-          refTipo: 'sobrante',
-          refId: a.id,
-          concepto: 'Sobrante: ' + (a.motivo || a.productoNombre),
-          cuentaDebe: CUENTAS.INVENTARIO,
-          cuentaHaber: CUENTAS.SOBRANTES,
-          monto: m(valor),
-        });
-      }
-    }
+    const loteAj = lotesPorOrigen.get('aj-' + a.id);
+    const valorVigente =
+      n(a.cantidad) < 0 ? n(a.costoPerdida) : loteAj ? n(loteAj.cantidadInicial) * n(loteAj.costo) : 0;
+    out.push(...asientosAjuste(a, valorVigente));
   }
 
   // 9) Abonos de fiados: el cliente paga (parte de) lo que debía. El
@@ -316,19 +512,11 @@ export function generarAsientos(d: DatosLibro, opts?: { fechaRef?: string }): As
   //    deuda baja: debe Caja, haber Cuentas por cobrar. La venta fiada
   //    ya debitó Por cobrar en (4); sin este asiento el cobro nunca se
   //    reflejaría en el libro y Por cobrar crecería para siempre.
+  //    Corregido: original + reversión + nuevo desde el rastro
+  //    (asientosAbono), neto = monto vigente.
   for (const f of d.fiados || []) {
     for (const ab of f.abonos || []) {
-      if (n(ab.monto) <= 0) continue;
-      out.push({
-        id: 'abonoFiado:' + f.id + ':' + ab.id,
-        fecha: ab.fecha,
-        refTipo: 'abonoFiado',
-        refId: f.id,
-        concepto: 'Abono de fiado: ' + (f.cliente || 'sin nombre'),
-        cuentaDebe: CUENTAS.CAJA,
-        cuentaHaber: CUENTAS.POR_COBRAR,
-        monto: m(n(ab.monto)),
-      });
+      out.push(...asientosAbono(f, ab));
     }
   }
 

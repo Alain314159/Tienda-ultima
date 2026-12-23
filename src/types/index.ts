@@ -6,6 +6,7 @@
  * inventario, caja, socios, config). Este índice re-exporta todo para
  * que los imports existentes (`from '../types'`) no cambien.
  */
+export * from './correcciones';
 export * from './productos';
 export * from './ventas';
 export * from './compras-clientes';

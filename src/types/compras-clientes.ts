@@ -2,6 +2,7 @@
  * Tipos de dominio: Compra, cliente y fiado.
  * Partido de types/index.ts en la oleada 4; index re-exporta todo.
  */
+import type { CorreccionAbono } from './correcciones';
 
 export interface Compra {
   id: string;
@@ -70,6 +71,19 @@ export interface AbonoFiado {
    * marca que `Venta.dispositivo` (`seguimiento.idDispositivo`).
    */
   dispositivo?: string;
+  /**
+   * Rastro de correcciones (salida a errores): cada vez que el monto
+   * se corrigió, antes/después/motivo/fecha. Ausente = nunca
+   * corregido. El monto vigente es `monto`; el libro diario emite
+   * asiento original + reversión + nuevo desde este rastro.
+   */
+  correcciones?: CorreccionAbono[];
+  /**
+   * true si la corrección lo dejó en 0 (anulado). Sigue en el
+   * historial, tachado, y se puede revivir escribiendo un monto.
+   * Ausente = no anulado (los abonos viejos no lo traen).
+   */
+  anulado?: boolean;
 }
 
 /** Estado guardado de un fiado. 'vencido' NO se guarda: se deriva de

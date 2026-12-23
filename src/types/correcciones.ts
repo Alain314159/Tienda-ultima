@@ -1,0 +1,156 @@
+/**
+ * Rastro de corrección compartido por abono, ajuste/merma y arqueo
+ * (salida a errores, diseño 2026-12-23 §2.1 y §4 «compartido»).
+ *
+ * Mecanismo: corregir en la misma fila dejando `correcciones[]`
+ * embebido (antes, después, motivo, fecha), sin migración Dexie, sin
+ * tabla nueva y sin tocar el espejo SQL. Ausente = nunca corregido,
+ * así que un respaldo viejo importa igual y un respaldo nuevo importa
+ * incluso en la versión anterior (los totales ya van corregidos en la
+ * fila y el rastro viaja como campo ignorado).
+ *
+ * Este módulo es de la zona compartida: las tres piezas (abono,
+ * ajuste, arqueo) importan estos tipos y NO los redefinen. Los campos
+ * opcionales en cada registro viven junto a su tipo
+ * (`AbonoFiado.correcciones/anulado`, `Ajuste.correcciones/anulado/
+ * corrigeA`, `Arqueo.correcciones/anulado/movId`) y ya están puestos
+ * por la zona compartida para que el libro diario compile contra
+ * ellos; cada zona solo escribe su acción de store y su superficie.
+ */
+
+/** Pieza corregible. Solo para textos (chips) y para nombrar la zona. */
+export type PiezaCorregible = 'abono' | 'ajuste' | 'arqueo';
+
+/** Corrección de un abono de fiado. `despuesMonto` 0 = abono anulado. */
+export interface CorreccionAbono {
+  /** genId('corr'). Único dentro del abono; forma el id de asiento. */
+  id: string;
+  /** ISO del momento de corregir (no la fecha original del abono). */
+  fecha: string;
+  /** Chip elegido o texto libre, ≤ 200 (ver MOTIVO_CORRECCION_MAX). */
+  motivo: string;
+  antesMonto: number;
+  despuesMonto: number;
+}
+
+/**
+ * Corrección de un ajuste/merma.
+ * - `antesCantidad`/`despuesCantidad` con signo (− quita, + añade);
+ *   `despuesCantidad` 0 = ajuste anulado.
+ * - `antesValor`/`despuesValor`: `costoPerdida` si era merma; valor
+ *   del lote si era sobrante. El libro diario valora desde aquí, no
+ *   desde el lote (que ya refleja el después).
+ * - `compensatorioId` solo en período cerrado: la fila `corr-<id>`
+ *   fechada hoy que lleva el efecto. Cuando está presente, el libro
+ *   NO emite reversión+nuevo para esta corrección (el asiento sale de
+ *   la fila compensatoria); sin él, la corrección fue en la misma
+ *   fila y el libro emite original + reversión + nuevo.
+ */
+export interface CorreccionAjuste {
+  id: string;
+  fecha: string;
+  motivo: string;
+  antesCantidad: number;
+  despuesCantidad: number;
+  antesValor: number;
+  despuesValor: number;
+  compensatorioId?: string;
+}
+
+/**
+ * Corrección de un arqueo. Anular = `despuesFisica` igual al
+ * `cajaSistema` original y `despuesDiferencia` 0.
+ * `billetesAntes` guarda el conteo por denominación que se quitó de
+ * la fila al corregir el total (si se quedara, la validación
+ * billetes = cajaFisica rechazaría la fila en sync y respaldo).
+ */
+export interface CorreccionArqueo {
+  id: string;
+  fecha: string;
+  motivo: string;
+  antesFisica: number;
+  despuesFisica: number;
+  antesDiferencia: number;
+  despuesDiferencia: number;
+  billetesAntes?: Record<number, number>;
+}
+
+/** Cualquier corrección del rastro, sea de la pieza que sea. */
+export type CorreccionRegistro = CorreccionAbono | CorreccionAjuste | CorreccionArqueo;
+
+/**
+ * Datos que entrega `CorregirRegistroModal` a la acción de guardar de
+ * cada pieza. `valor` ya viene con signo en ajuste (− quita, + añade)
+ * y sin signo en abono/arqueo. `anulando` es true solo si se tocó el
+ * botón «Anular» del diálogo (escribir a mano el valor de anulación
+ * llega con `anulando: false` y el mismo `valor`; cada store trata
+ * ese valor como anulación donde el diseño lo pide: monto 0 en abono
+ * y cantidad 0 en ajuste).
+ */
+export interface DatosCorreccionRegistro {
+  valor: number;
+  motivo: string;
+  anulando: boolean;
+  /** Solo ajuste en «Añadir» con costo precargado; si no, null. */
+  costoUnitario: number | null;
+}
+
+/** Chip preseleccionado en el diálogo de corregir (criterio de facilidad). */
+export const MOTIVO_CORRECCION_PRESELECCIONADO = 'Error al teclear';
+
+/** Largo máximo del motivo guardado en el rastro (como anular venta). */
+export const MOTIVO_CORRECCION_MAX = 200;
+
+/**
+ * Chips de motivo por pieza, en orden de pantalla y sin «Otro» (el
+ * diálogo lo añade al final y enfoca el texto libre). El primero va
+ * preseleccionado.
+ */
+export function motivosCorreccion(pieza: PiezaCorregible): string[] {
+  const segundo = pieza === 'abono' ? 'Cliente se arrepintió' : 'Conteo equivocado';
+  return [MOTIVO_CORRECCION_PRESELECCIONADO, segundo];
+}
+
+/**
+ * Motivo que se guarda: el texto libre si se escribió algo; si no, el
+ * chip elegido. Recortado a MOTIVO_CORRECCION_MAX. Nunca vacío: sin
+ * texto ni chip cae en el preseleccionado.
+ */
+export function motivoCorreccionFinal(chip: string, textoLibre: string): string {
+  const texto = (textoLibre || '').trim();
+  const elegido = texto || (chip || '').trim() || MOTIVO_CORRECCION_PRESELECCIONADO;
+  return elegido.slice(0, MOTIVO_CORRECCION_MAX);
+}
+
+// ============================================================
+// Ids deterministas de lo compensatorio (diseño §0.5)
+// ============================================================
+// Si los dos teléfonos corrigen lo mismo a la vez, la fila
+// compensatoria es la misma y gana una sola versión por LWW: no hay
+// doble reversión. Corregir dos veces reutiliza la misma fila
+// recalculando el delta contra el original. Las tres zonas usan
+// estos helpers y no escriben los prefijos a mano.
+
+/** movCaja compensatorio de corregir un arqueo: `mc-corr-arq-<arqueoId>`. */
+export function idMovCorreccionArqueo(arqueoId: string): string {
+  return 'mc-corr-arq-' + arqueoId;
+}
+
+/** Ajuste compensatorio de período cerrado: `corr-<ajusteId>`. */
+export function idAjusteCompensatorio(ajusteId: string): string {
+  return 'corr-' + ajusteId;
+}
+
+/** Lote del ajuste compensatorio cuando devuelve existencia: `lote-corr-<ajusteId>`. */
+export function idLoteCompensatorio(ajusteId: string): string {
+  return 'lote-corr-' + ajusteId;
+}
+
+/**
+ * `compraId` del lote compensatorio: `aj-corr-<ajusteId>`. Con ese
+ * valor el libro diario lo valora solo, porque busca el lote
+ * `aj-<id del ajuste compensatorio>` y ese id es `corr-<ajusteId>`.
+ */
+export function compraIdLoteCompensatorio(ajusteId: string): string {
+  return 'aj-corr-' + ajusteId;
+}

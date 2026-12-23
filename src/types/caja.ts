@@ -2,6 +2,7 @@
  * Tipos de dominio: Gasto, movimiento de caja, asiento, arqueo y turno.
  * Partido de types/index.ts en la oleada 4; index re-exporta todo.
  */
+import type { CorreccionArqueo } from './correcciones';
 
 export interface Gasto {
   id: string;
@@ -56,14 +57,40 @@ export interface Asiento {
 export interface Arqueo {
   id: string;
   fecha: string;
+  /** Saldo que decía el sistema al contar. Opcional en el tipo por
+   * filas viejas/importadas; los arqueos reales siempre lo traen. */
+  cajaSistema?: number;
+  /** Efectivo contado. Si trae `billetes`, su suma debe ser esto. */
+  cajaFisica?: number;
+  /** cajaFisica − cajaSistema (sobrante +, faltante −). */
+  faltanteSobrante?: number;
+  nota?: string;
   /**
    * Conteo de billetes por denominación (#9, mercado 2): cuántos
    * billetes/monedas de cada valor se contaron en el arqueo. El total
    * contado es la suma y se guarda en `cajaFisica`; el desglose queda
    * para auditar el arqueo después. Ausente = arqueo con el total
-   * escrito a mano (como antes).
+   * escrito a mano (como antes). Al corregir el total, el conteo se
+   * quita de aquí y queda en `billetesAntes` del rastro.
    */
   billetes?: Record<number, number>;
+  /**
+   * Id del movCaja de ajuste que creó este arqueo (salida a errores
+   * §5.4: antes el enlace era solo el prefijo del concepto). Solo lo
+   * traen los arqueos registrados desde esa corrida; los viejos se
+   * corrigen igual porque el compensatorio no necesita el original.
+   * Ausente también si el arqueo cuadró y no hubo movimiento.
+   */
+  movId?: string | null;
+  /**
+   * Rastro de correcciones (salida a errores): antes/después del
+   * contado y de la diferencia, motivo y fecha por corrección.
+   * Ausente = nunca corregido. El efecto en caja va en el movimiento
+   * compensatorio `mc-corr-arq-<id>` fechado el día de corregir.
+   */
+  correcciones?: CorreccionArqueo[];
+  /** true si se anuló (diferencia llevada a 0). Ausente = no anulado. */
+  anulado?: boolean;
   [key: string]: unknown;
 }
 
