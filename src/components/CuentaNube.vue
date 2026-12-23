@@ -69,7 +69,8 @@ const router = useRouter();
 // formulario de empleado aparece cuando el store real sustituye al
 // reposo.
 const empleado = useEmpleadoDormido();
-if (CUENTAS_EMPLEADOS_ACTIVO) void cargarStoresEmpleados();
+if (CUENTAS_EMPLEADOS_ACTIVO)
+  void cargarStoresEmpleados().catch((e) => console.warn('no cargó el chunk de empleados', e));
 /**
  * ¿Hay a dónde mandar los cambios? (misma regla que SyncIndicador:
  * sesión de nube, equipo emparejado o sesión de empleado activa, cuyo
@@ -111,6 +112,13 @@ async function reanudar(): Promise<void> {
 }
 
 const textoUltima = computed(() => (ultima.value ? ultima.value.toLocaleTimeString() : 'aún no'));
+/** Vuelta parcial más reciente que la completa: se dice, no se disfraza de completa. */
+const textoParcial = computed(() => {
+  const parcial = nube.ultimaSyncParcial;
+  if (!parcial) return '';
+  if (nube.ultimaSync && nube.ultimaSync >= parcial) return '';
+  return new Date(parcial).toLocaleTimeString();
+});
 
 // Descartes (W-P1): mismo composable que SyncWifi (oleada 4: antes
 // esta paginación estaba duplicada aquí).
@@ -270,7 +278,9 @@ onMounted(async () => {
   await cargarDescartes();
   // Sesión local del empleado (Lote A5): se restaura al abrir el panel
   // para no mostrar «sin sesión» con una sesión del día guardada.
-  await cargarStoresEmpleados();
+  // Best-effort: si el chunk no carga, el panel sigue (sin sesión de
+  // empleado que restaurar) en vez de abortar el resto del onMounted.
+  await cargarStoresEmpleados().catch((e) => console.warn('cuenta nube: no cargó el chunk de empleados', e));
   await empleado.value.cargarSesion();
   // App.vue ya restaura la sesión al arrancar; si el panel se abre antes
   // de que termine (o la sesión quedó pendiente por falta de red), se
@@ -449,7 +459,13 @@ onBeforeUnmount(() => {
           <p class="nube-texto">
             Sesión iniciada como <strong>{{ sesion.correo ?? 'usuario de Google' }}</strong>.
           </p>
-          <p class="nube-texto">La sincronización es automática. Última: {{ textoUltima }}.</p>
+          <p class="nube-texto">
+            La sincronización es automática. Última completa: {{ textoUltima }}.
+            <template v-if="textoParcial">
+              La de las {{ textoParcial }} fue parcial (filas rechazadas o en cuarentena): no cuenta como copia fuera
+              completa hasta que suba todo.
+            </template>
+          </p>
           <p class="nube-texto">
             La nube es un <strong>espejo</strong> de este teléfono, no un respaldo con historial: si borras o cambias
             algo aquí, en la siguiente sincronización también se borra o cambia allí y en el otro teléfono. Sirve como

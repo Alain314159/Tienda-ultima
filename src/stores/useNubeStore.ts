@@ -100,7 +100,15 @@ export const useNubeStore = defineStore('nube', () => {
   /** Elección «Crear mi tienda / Unirme a una tienda» (D11) con la sesión actual. */
   const eleccionTienda = ref<EleccionTienda | null>(null);
   const sincronizando = ref(false);
+  /** Última vuelta COMPLETA (sin rechazados ni cuarentena): es la marca de copia fuera. */
   const ultimaSync = ref<string | null>(null);
+  /**
+   * Última vuelta PARCIAL: terminó, pero con filas rechazadas o en
+   * cuarentena que no subieron. No cuenta como copia fuera completa
+   * ni actualiza `ultimaSyncNube`; se guarda aparte para poder decir
+   * «sincronizó a medias» sin mentir en Ajustes ni en el recordatorio.
+   */
+  const ultimaSyncParcial = ref<string | null>(null);
   /**
    * Ventas de este teléfono que aún no subieron a la nube (Lote A5,
    * requisito de Alain 2026-12-07: «N ventas en cola, se pasarán solas»).
@@ -229,6 +237,8 @@ export const useNubeStore = defineStore('nube', () => {
     try {
       const rec = await db.config.get('ultimaSyncNube');
       if (rec && typeof rec.value === 'string') ultimaSync.value = rec.value;
+      const recParcial = await db.config.get('ultimaSyncParcialNube');
+      if (recParcial && typeof recParcial.value === 'string') ultimaSyncParcial.value = recParcial.value;
       const pausa = await db.config.get(CLAVE_SYNC_PAUSADA);
       syncPausada.value = pausa?.value === true;
       const eleccion = await db.config.get(CLAVE_ELECCION_TIENDA);
@@ -425,16 +435,29 @@ export const useNubeStore = defineStore('nube', () => {
     sincronizando.value = true;
   }
 
-  async function marcarExito() {
+  /**
+   * Cierra una vuelta que terminó sin lanzar. Con `parcial` (hubo
+   * rechazados o filas en cuarentena) NO se actualiza la marca de
+   * copia fuera (`ultimaSync`/`ultimaSyncNube`): parte de los datos
+   * no subió y decir «copia fuera reciente» sería falso. Se deja la
+   * marca parcial aparte y el badge de pendientes sigue contando la
+   * cuarentena. La vuelta en sí no es un error: no se marca error.
+   */
+  async function marcarExito(opciones: { parcial?: boolean } = {}) {
     const ahora = new Date().toISOString();
-    ultimaSync.value = ahora;
     ultimoError.value = null;
     sincronizando.value = false;
-    // Una vuelta correcta rearma el aviso de fondo (P1-B): el próximo
-    // fallo vuelve a avisar una vez.
+    // Una vuelta que termina rearma el aviso de fondo (P1-B): el
+    // próximo fallo vuelve a avisar una vez.
     avisoFondoMostrado = false;
     try {
-      await P(db.config, { key: 'ultimaSyncNube', value: ahora });
+      if (opciones.parcial) {
+        ultimaSyncParcial.value = ahora;
+        await P(db.config, { key: 'ultimaSyncParcialNube', value: ahora });
+      } else {
+        ultimaSync.value = ahora;
+        await P(db.config, { key: 'ultimaSyncNube', value: ahora });
+      }
     } catch (e) {
       Log.warn('nube: no se pudo persistir la última sync', e);
     }
@@ -518,7 +541,10 @@ export const useNubeStore = defineStore('nube', () => {
       const cliente = opciones.cliente ?? clienteNubeDe(await supabase());
       const r = await sincronizarNube({ db, seg: seguimiento }, cliente);
       if (r.tablas.length) await recargarTodoStores();
-      await marcarExito();
+      // Vuelta parcial: rechazados/cuarentena = datos que no subieron.
+      // No cuenta como copia fuera completa (ver marcarExito).
+      const parcial = r.rechazados > 0 || r.enCuarentena > 0;
+      await marcarExito({ parcial });
       // La membresía del empleado pudo llegar en esta vuelta: si el
       // vínculo pasó a 'vinculada', hay que re-subir lo de antes de la
       // aprobación (la subida cambia de tienda; ver `refrescarVinculo`).
@@ -533,7 +559,7 @@ export const useNubeStore = defineStore('nube', () => {
       await actualizarPendientesRevision();
       // W-P3: con la vuelta ya hecha y conexión confirmada, medir el reloj.
       void medirRelojSiToca();
-      ultimoResumen.value = `${r.enviado} enviados · ${r.aplicados} recibidos${r.rechazados ? ` · ${r.rechazados} rechazados por el servidor (en cuarentena: ${r.enCuarentena})` : ''}${r.descartes ? ` · ${r.descartes} guardados en versiones que perdieron` : ''}${r.avisos.length ? ` · ${r.avisos.length} ${r.avisos.length === 1 ? 'aviso' : 'avisos'} de sincronización` : ''}`;
+      ultimoResumen.value = `${r.enviado} enviados · ${r.aplicados} recibidos${r.rechazados ? ` · ${r.rechazados} rechazados por el servidor (en cuarentena: ${r.enCuarentena})` : ''}${r.descartes ? ` · ${r.descartes} guardados en versiones que perdieron` : ''}${r.avisos.length ? ` · ${r.avisos.length} ${r.avisos.length === 1 ? 'aviso' : 'avisos'} de sincronización` : ''}${parcial ? ' · copia en la nube incompleta: no cuenta como copia fuera completa hasta que suba todo' : ''}`;
       // W-E2/W-E3: los avisos del motor no pueden quedarse solo en el
       // resumen del panel (que está cerrado): toast visible con el
       // primero, como el aviso de fallo de fondo de arriba.
@@ -622,6 +648,7 @@ export const useNubeStore = defineStore('nube', () => {
     entrarConCorreo,
     sincronizando,
     ultimaSync,
+    ultimaSyncParcial,
     ventasEnCola,
     actualizarVentasEnCola,
     pendientesRevision,
