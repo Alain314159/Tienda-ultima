@@ -90,6 +90,7 @@
  * incremental del libro diario.
  */
 import { ref, computed, watch, onMounted } from 'vue';
+import { mostrarError } from '../utils/errorClaro';
 import { hoyLocal, fechaLocal } from '../utils/fecha';
 import { fmt } from '../utils/formato';
 import { genId } from '../utils/id';
@@ -351,7 +352,7 @@ async function guardarGasto() {
   } catch (e) {
     // E3 (lote C2): el guard del store rechaza fechas de períodos
     // cerrados; antes no había catch y el error se perdía sin avisar.
-    toastMsg(e instanceof Error ? e.message : String(e), TOAST.BAD);
+    mostrarError(e, { contexto: 'No se pudo guardar el gasto' });
   } finally {
     guardandoGasto.value = false;
   }
@@ -414,7 +415,8 @@ function eliminarGasto(id: string) {
   try {
     gastosStore.assertFechaEnPeriodo(g.fecha);
   } catch (e) {
-    return toastMsg(e instanceof Error ? e.message : String(e), TOAST.BAD);
+    mostrarError(e, { contexto: 'No se pudo borrar el gasto' });
+    return;
   }
   // Destructiva (borra el gasto y su movimiento de caja): requiere PIN
   ui.pedirPin(() => {

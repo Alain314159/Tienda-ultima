@@ -130,7 +130,7 @@
               @click="elegirExportar = !elegirExportar"
             >
               <icon name="download" :size="16" color="#fff"></icon>
-              {{ backup.exportando ? 'Exportando…' : 'Exportar respaldo' }}
+              {{ backup.exportando ? 'Exportando…' : 'Sacar una copia fuera del teléfono' }}
             </button>
             <div class="u-d15c969e" v-if="elegirExportar">
               <button
@@ -166,7 +166,7 @@
               :disabled="backup.exportando || backup.importando || backup.comprobando"
             >
               <icon name="check" :size="16" :color="'var(--mut)'"></icon>
-              {{ backup.comprobando ? 'Comprobando…' : 'Comprobar un respaldo' }}
+              {{ backup.comprobando ? 'Comprobando…' : 'Comprobar una copia' }}
             </button>
             <div class="u-a633f5e7">
               Comprueba que un archivo de respaldo abre con su contraseña y dice qué contiene y de cuándo es, sin
@@ -505,7 +505,7 @@
               <div class="u-b372d39f">
                 <span class="u-54235c19"> {{ storageInfo.porcentaje }}% usado </span>
                 <span :class="'storage-badge ' + (storagePersistente ? 'ok' : 'warn')">
-                  {{ storagePersistente ? '✓ Persistente' : '⚠ Best-effort' }}
+                  {{ storagePersistente ? '✓ Persistente' : '⚠ Sin garantía' }}
                 </span>
               </div>
               <div class="u-ad88f8d7">
@@ -513,12 +513,12 @@
                   Almacenamiento persistente por defecto. Android no borra los datos de apps instaladas.
                 </span>
                 <span v-else-if="storagePersistente">
-                  El navegador no borrara tus datos automaticamente. La sincronización en la nube y el backup local
-                  siguen siendo tu red de seguridad.
+                  El navegador no borrará tus datos automáticamente. La sincronización en la nube y la copia en este
+                  teléfono siguen siendo tu red de seguridad.
                 </span>
                 <span v-else>
                   ⚠ El navegador puede borrar los datos si el dispositivo se queda sin espacio o no abres la app por
-                  mucho tiempo. <b>Activa la sincronización en la nube</b> para tener un respaldo fuera del dispositivo.
+                  mucho tiempo. <b>Activa la sincronización en la nube</b> para tener una copia fuera de este teléfono.
                 </span>
               </div>
               <button

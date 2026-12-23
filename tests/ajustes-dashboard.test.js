@@ -179,7 +179,7 @@ describe('AjustesModal: secciones', () => {
     const spyCifrado = vi.spyOn(backup, 'exportarCifrado').mockResolvedValue(undefined);
     await irA(w, 'datos');
 
-    const btnExportar = w.findAll('button').filter((b) => b.text().includes('Exportar respaldo'));
+    const btnExportar = w.findAll('button').filter((b) => b.text().includes('Sacar una copia fuera del teléfono'));
     expect(btnExportar).toHaveLength(1);
     await btnExportar[0].trigger('click');
     await flushPromises();

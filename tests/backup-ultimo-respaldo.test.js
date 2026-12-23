@@ -16,6 +16,7 @@ const mockInfo = vi.fn();
 const mockLeerCrudo = vi.fn();
 
 vi.mock('../src/services/backupFolder', () => ({
+  esErrorCuota: () => false,
   BackupFolder: {
     info: (...a) => mockInfo(...a),
     leerCrudo: (...a) => mockLeerCrudo(...a),

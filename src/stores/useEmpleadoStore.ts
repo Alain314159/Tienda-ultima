@@ -20,6 +20,7 @@
  * cuenta no está en ninguna tienda.
  */
 import { defineStore } from 'pinia';
+import { textoError } from '../utils/errorClaro';
 import { computed, ref } from 'vue';
 import type { Empleado } from '../types/empleado';
 import { credencialCaducada, empleadoBloqueado } from '../types/empleado';
@@ -472,7 +473,7 @@ export const useEmpleadoStore = defineStore('empleado', () => {
           // El resto de fallos de nube (sin internet, credenciales)
           // caen al login local.
           if (esErrorDefinitivoNube(e)) {
-            error.value = e instanceof Error ? e.message : 'Tu cuenta no está unida a ninguna tienda.';
+            error.value = textoError(e, { contexto: 'Tu cuenta no está unida a ninguna tienda' });
             // Fallo definitivo: la sesión de nube ya es la de esta
             // cuenta (el `signIn` entró) y `setSesion` ya la registró,
             // así que hay que cerrarla: si no, el teléfono seguiría

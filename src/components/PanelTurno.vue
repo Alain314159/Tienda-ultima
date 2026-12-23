@@ -166,6 +166,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
+import { mostrarError } from '../utils/errorClaro';
 import { n, m } from '../utils/numero';
 import { fmt, fmtFH } from '../utils/formato';
 import { TOAST } from '../constants';
@@ -217,7 +218,7 @@ async function abrirTurnoUI() {
     aperturaForm.value = { inicial: '', vendedor: '' };
     toastMsg('Turno abierto');
   } catch (e) {
-    toastMsg(e instanceof Error ? e.message : String(e), TOAST.BAD);
+    mostrarError(e, { contexto: 'No se pudo abrir el turno' });
   } finally {
     procesando.value = false;
   }
@@ -248,7 +249,7 @@ function cerrarTurnoUI() {
         cierreForm.value = { contado: '', nota: '' };
         toastMsg('Turno cerrado');
       } catch (e) {
-        toastMsg(e instanceof Error ? e.message : String(e), TOAST.BAD);
+        mostrarError(e, { contexto: 'No se pudo cerrar el turno' });
       } finally {
         procesando.value = false;
       }

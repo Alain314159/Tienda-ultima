@@ -105,8 +105,9 @@ afterEach(() => {
 
 describe('Aviso de pérdida: no sale por la carrera entre pestañas', () => {
   it('datos creados por otra pestaña DESPUÉS de cargar esta → sin aviso', async () => {
-    // Solo la config (tienda con nombre), sin datos: al arrancar, los
-    // stores quedan vacíos y el detector programa el aviso a 1,2 s.
+    // Evidencia de que hubo datos (#6) y stores vacíos al arrancar:
+    // el detector programa el aviso a 1,2 s.
+    localStorage.setItem('tiendaProHuboDatos', JSON.stringify({ huboDatos: true }));
     await db.config.put({ key: 'cfg', value: { nombre: 'Mi Tienda' } });
     const { app, contenedor, errores } = montarApp();
     try {

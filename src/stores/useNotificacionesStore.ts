@@ -5,6 +5,7 @@
  * anomalías críticas y cierre pendiente.
  */
 import { defineStore } from 'pinia';
+import { mostrarError } from '../utils/errorClaro';
 import { computed } from 'vue';
 import { esNativo } from '../services/platform';
 import { LocalNotifications } from '@capacitor/local-notifications';
@@ -133,7 +134,7 @@ export const useNotificacionesStore = defineStore('notificaciones', () => {
           toastMsg('Permiso denegado', TOAST.BAD);
         }
       } catch (e) {
-        toastMsg('Error: ' + (e instanceof Error ? e.message : String(e)), TOAST.BAD);
+        mostrarError(e, { contexto: 'No se pudieron activar las notificaciones' });
       }
       return;
     }
@@ -158,7 +159,7 @@ export const useNotificacionesStore = defineStore('notificaciones', () => {
         toastMsg('Permiso denegado', TOAST.BAD);
       }
     } catch (e) {
-      toastMsg('Error: ' + (e instanceof Error ? e.message : String(e)), TOAST.BAD);
+      mostrarError(e, { contexto: 'No se pudieron activar las notificaciones' });
     }
   }
 

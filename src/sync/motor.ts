@@ -495,7 +495,7 @@ async function avisarConsumosSinCubrir(db: Dexie, ventasAplicadas: FilaRemota[],
     if (!isFinite(vendida) || usado <= vendida + 1e-6) return;
     const nombre = typeof lote.productoNombre === 'string' && lote.productoNombre ? lote.productoNombre : id;
     avisos.push(
-      `El lote de ${nombre} registra ${vendida} vendidos, pero las ventas suman ${usado}: el stock puede estar sobrevalorado por ventas hechas sin sincronizar en otro teléfono.`
+      `La mercancía de ${nombre} registra ${vendida} vendidos, pero las ventas suman ${usado}: la existencia puede estar sobrevalorada por ventas hechas sin sincronizar en otro teléfono.`
     );
   });
 }

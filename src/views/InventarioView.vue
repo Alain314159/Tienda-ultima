@@ -251,7 +251,7 @@
           </button>
         </div>
         <div v-if="invExpandido[g.id]" class="inv-lotes">
-          <div v-if="g.lotes.length === 0" class="empty u-81324c5e">Sin lotes activos (stock 0)</div>
+          <div v-if="g.lotes.length === 0" class="empty u-81324c5e">Sin mercancía comprada (stock 0)</div>
           <div v-for="l in g.lotes" :key="l.id" class="inv-lote">
             <span
               >{{ fmtFH(l.fecha) }} · {{ fmtCant(n(l.cantidadInicial) - n(l.cantidadVendida)) }}/{{
@@ -426,6 +426,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue';
+import { mostrarError } from '../utils/errorClaro';
 import { useDialogoLocal } from '../composables/useDialogoLocal';
 import { useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';
@@ -512,6 +513,8 @@ const MSG_CSV_SIN_CARGAR =
   'No se pudo cargar el CSV: revisa la conexión y reintenta (la primera vez necesita internet)';
 
 function esFalloCargaCsv(err: unknown): boolean {
+  // Detección interna sobre el mensaje crudo (no es superficie): con el
+  // texto ya traducido el patrón en inglés nunca casaría.
   const msg = err instanceof Error ? err.message : String(err);
   return /failed to fetch|dynamically imported|loading chunk|networkerror|failed to load/i.test(msg);
 }
@@ -523,7 +526,8 @@ async function exportarCSV() {
     const ruta = await entregarArchivoTexto(csv, 'productos-tienda-pro.csv', 'text/csv');
     toastMsg(ruta ? 'CSV guardado en ' + ruta : 'CSV descargado');
   } catch (err) {
-    toastMsg(esFalloCargaCsv(err) ? MSG_CSV_SIN_CARGAR : err instanceof Error ? err.message : String(err), TOAST.BAD);
+    if (esFalloCargaCsv(err)) toastMsg(MSG_CSV_SIN_CARGAR, TOAST.BAD);
+    else mostrarError(err);
   }
 }
 
@@ -551,7 +555,8 @@ async function importarCSV(e: Event) {
       resultado.creados > 0 ? TOAST.OK : TOAST.BAD
     );
   } catch (err) {
-    toastMsg(esFalloCargaCsv(err) ? MSG_CSV_SIN_CARGAR : err instanceof Error ? err.message : String(err), TOAST.BAD);
+    if (esFalloCargaCsv(err)) toastMsg(MSG_CSV_SIN_CARGAR, TOAST.BAD);
+    else mostrarError(err);
   }
 }
 
@@ -676,7 +681,7 @@ async function guardarProducto() {
       productoCreado.value = { id: idGuardado, nombre: creado?.nombre || nombreGuardado };
     }
   } catch (e) {
-    toastMsg(e instanceof Error ? e.message : String(e), TOAST.BAD);
+    mostrarError(e, { contexto: 'No se pudo guardar el producto' });
   } finally {
     guardandoProducto.value = false;
   }
@@ -858,7 +863,7 @@ async function guardarPrecioFila(g: (typeof invAgrupado.value)[number]) {
     delete precioEditado.value[g.id];
     toastMsg('Precio de venta actualizado');
   } catch (e) {
-    toastMsg(e instanceof Error ? e.message : String(e), TOAST.BAD);
+    mostrarError(e, { contexto: 'No se pudo actualizar el precio de venta' });
   }
 }
 
@@ -877,7 +882,7 @@ async function favoritoDesdeSheet() {
     await productosStore.toggleFavorito(p.id);
     toastMsg(p.favorito ? 'Quitado de favoritos' : 'Marcado como favorito');
   } catch (e) {
-    toastMsg(e instanceof Error ? e.message : String(e), TOAST.BAD);
+    mostrarError(e, { contexto: 'No se pudo cambiar el favorito' });
   }
 }
 

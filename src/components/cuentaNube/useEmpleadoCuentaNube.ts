@@ -4,6 +4,7 @@
  * Login directo con usuario + contraseña (ADR-0013).
  */
 import { ref } from 'vue';
+import { textoError } from '../../utils/errorClaro';
 import { cargarStoresEmpleados, empleadoSiCargado } from '../../stores/empleadosDormidos';
 import { useNubeStore } from '../../stores/useNubeStore';
 import { toastMsg } from '../../utils/toast';
@@ -39,7 +40,7 @@ export function useEmpleadoCuentaNube() {
       empClave.value = '';
       toastMsg(`Sesión de empleado: ${empleado().empleadoActivo?.nombre ?? ''}`);
     } catch (e) {
-      empAviso.value = e instanceof Error ? e.message : 'No se pudo entrar. Inténtalo de nuevo.';
+      empAviso.value = textoError(e, { contexto: 'No se pudo entrar' });
       Log.error('CuentaNube: entrar como empleado falló', e);
     } finally {
       empOcupado.value = false;
@@ -75,7 +76,7 @@ export function useEmpleadoCuentaNube() {
           'No se pudo entrar en la nube con esa contraseña: pídele al jefe que cree tu cuenta en Equipo o que actualice tu contraseña en la nube.';
       }
     } catch (e) {
-      empAviso.value = e instanceof Error ? e.message : 'No se pudo entrar en la nube. Inténtalo de nuevo.';
+      empAviso.value = textoError(e, { contexto: 'No se pudo entrar en la nube' });
       Log.error('CuentaNube: entrar en la nube como empleado falló', e);
     } finally {
       empOcupado.value = false;

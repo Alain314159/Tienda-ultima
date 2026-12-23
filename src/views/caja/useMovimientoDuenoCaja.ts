@@ -7,10 +7,10 @@
  * la versión anterior y un respaldo viejo entienden las filas igual.
  */
 import { ref, nextTick, type Ref } from 'vue';
+import { mostrarError } from '../../utils/errorClaro';
 import type GastoForm from '../../components/GastoForm.vue';
 import { useCapitalStore } from '../../stores/useCapitalStore';
 import { useUIStore } from '../../stores/useUIStore';
-import { TOAST } from '../../constants';
 import { toastMsg } from '../../utils/toast';
 import { comportamientoScroll } from '../../utils/navegacion';
 
@@ -37,7 +37,7 @@ export function useMovimientoDuenoCaja(deps: {
         ui.retiroAbierto = false;
         toastMsg('Dinero sacado');
       } catch (e) {
-        toastMsg(e instanceof Error ? e.message : String(e), TOAST.BAD);
+        mostrarError(e, { contexto: 'No se pudo sacar el dinero' });
       }
     });
   }
@@ -52,7 +52,7 @@ export function useMovimientoDuenoCaja(deps: {
       ui.aporteAbierto = false;
       toastMsg('Dinero metido');
     } catch (e) {
-      toastMsg(e instanceof Error ? e.message : String(e), TOAST.BAD);
+      mostrarError(e, { contexto: 'No se pudo meter el dinero' });
     }
   }
 

@@ -4,6 +4,7 @@
  * cierra al seleccionar un producto, como pidió Alain.
  */
 import { ref, computed, nextTick } from 'vue';
+import { mostrarError, textoError } from '../../utils/errorClaro';
 import { useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';
 import { fmt } from '../../utils/formato';
@@ -42,7 +43,7 @@ export function useCarritoVentas() {
       ventaRapidaForm.value = { nombre: '', precio: '', costo: '' };
       ventaRapidaAbierta.value = false;
     } catch (e) {
-      toastMsg(e instanceof Error ? e.message : String(e), TOAST.BAD);
+      mostrarError(e, { contexto: 'No se pudo registrar la venta rápida' });
     }
   }
 
@@ -85,7 +86,7 @@ export function useCarritoVentas() {
     try {
       ventasStore.agregarCarrito(p);
     } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
+      const msg = textoError(e);
       toastMsg(
         msg === 'Sin stock'
           ? 'No hay stock de "' + p.nombre + '"'

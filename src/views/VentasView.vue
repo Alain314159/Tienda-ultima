@@ -652,7 +652,7 @@ import { CUENTAS_EMPLEADOS_ACTIVO } from '../features';
 import CalculadoraBilletes from '../components/CalculadoraBilletes.vue';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
-import { mensajeErrorClaro } from '../utils/errorClaro';
+import { mensajeErrorClaro, mostrarError } from '../utils/errorClaro';
 import { teclaActiva } from '../utils/teclado';
 import { plural } from '../utils/texto';
 
@@ -731,7 +731,7 @@ async function marcarAvisoLeido(avisoId: string): Promise<void> {
   try {
     await avisosStore.value.marcarLeido(avisoId);
   } catch (e) {
-    toastMsg(e instanceof Error ? e.message : 'No se pudo marcar el aviso como leído', TOAST.WARN);
+    mostrarError(e, { contexto: 'No se pudo marcar el aviso como leído' });
   }
 }
 

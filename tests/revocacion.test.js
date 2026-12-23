@@ -26,6 +26,7 @@ import { BackupFolder } from '../src/services/backupFolder';
 // importa es que `aplicarRevocacion` la borre (R6 P3).
 vi.mock('../src/services/backupFolder', () => ({
   BackupFolder: { borrarTodo: vi.fn(async () => 3) },
+  esErrorCuota: () => false,
 }));
 import {
   CLAVE_CORTES_PENDIENTES,

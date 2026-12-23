@@ -197,7 +197,7 @@ describe('AjustesModal: menú de 6 secciones, Mantenimiento al fondo', () => {
     // HITO 3: el interruptor de Modo empleado vive en la sección
     // "Turnos y empleados" (Menú Más), no en Ajustes.
     expect(sec.text()).not.toContain('Modo empleado');
-    expect(sec.text()).toContain('Exportar respaldo');
+    expect(sec.text()).toContain('Sacar una copia fuera del teléfono');
     expect(sec.text()).not.toContain('Exportar respaldo (JSON)');
     expect(sec.text()).not.toContain('Exportar respaldo cifrado');
     expect(sec.text()).toContain('Importar datos');
@@ -209,7 +209,7 @@ describe('AjustesModal: menú de 6 secciones, Mantenimiento al fondo', () => {
   it('Exportar respaldo pregunta cómo: cifrado (recomendado) o sin cifrar', async () => {
     const w = montarAjustes();
     await irA(w, 'datos');
-    const btn = w.findAll('button').filter((b) => b.text().includes('Exportar respaldo'));
+    const btn = w.findAll('button').filter((b) => b.text().includes('Sacar una copia fuera del teléfono'));
     expect(btn).toHaveLength(1);
     // Antes de tocarlo no se ven las opciones
     expect(w.text()).not.toContain('Cifrado (recomendado)');
@@ -226,7 +226,7 @@ describe('AjustesModal: menú de 6 secciones, Mantenimiento al fondo', () => {
     const sec = await irA(w, 'datos');
     expect(sec.text()).toContain('Copia en este teléfono:');
     expect(sec.text()).toContain('Copia fuera:');
-    expect(sec.text()).toContain('Comprobar un respaldo');
+    expect(sec.text()).toContain('Comprobar una copia');
     expect(sec.text()).not.toContain('Restaurar backup automático');
     expect(sec.text()).not.toContain('Último backup auto');
     expect(w.text().match(/Respaldo automático/g)).toHaveLength(1);

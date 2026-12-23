@@ -256,9 +256,9 @@ describe('ResumenesView: Libro diario expandible (E9, M8, M9)', () => {
     const w = await montar();
     await botonCon(w, 'Ver diagnóstico').trigger('click');
     await flushPromises();
-    const fila = w.findAll('.row').filter((r) => r.text().includes('Por cobrar (libro)'));
+    const fila = w.findAll('.row').filter((r) => r.text().includes('Por cobrar según las cuentas'));
     expect(fila.length).toBe(1);
-    expect(fila[0].text()).toContain('Por cobrar (libro) vs suma de saldoPendiente de fiados');
+    expect(fila[0].text()).toContain('Por cobrar según las cuentas vs lo que falta por cobrar de los fiados');
     expect(fila[0].text()).toContain('$35.00');
     expect(fila[0].text()).toContain('✓');
     w.unmount();

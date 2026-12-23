@@ -17,7 +17,8 @@ import { P } from '../utils/persistencia';
 import { db, seguimiento } from '../db';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
-import { mensajeErrorClaro } from '../utils/errorClaro';
+import { mensajeErrorClaro, mostrarError } from '../utils/errorClaro';
+import { olvidarQueHuboDatos } from '../utils/avisoPerdidaDatos';
 import { useConfigStore } from './useConfigStore';
 import { useUIStore } from './useUIStore';
 import { avisoFilasLocalesNoRespaldables, datosDeStores } from './exportar';
@@ -74,6 +75,7 @@ export type { EstadoCopiaFuera } from '../services/copiaFuera';
 export async function borrarTodosLosDatos(): Promise<void> {
   try {
     for (const k of ['carritoPro', 'ventaEnCursoPro', 'autosave_pendiente']) localStorage.removeItem(k);
+    olvidarQueHuboDatos();
   } catch {
     /* sin localStorage */
   }
@@ -295,7 +297,7 @@ export const useBackupStore = defineStore('backup', () => {
       );
       await registrarExport(resultado, false);
     } catch (e) {
-      toastMsg('Error exportando: ' + (e instanceof Error ? e.message : String(e)), TOAST.BAD);
+      mostrarError(e, { contexto: 'No se pudo sacar la copia fuera del teléfono' });
     } finally {
       exportando.value = false;
     }
@@ -319,7 +321,7 @@ export const useBackupStore = defineStore('backup', () => {
     if (exportando.value) return;
     const pass = await ui.preguntar({
       titulo: 'Contraseña de cifrado',
-      msg: 'Se guardará el respaldo cifrado con AES-256 y se abrirá la hoja de compartir para sacarlo del teléfono. Guarda la contraseña: si la pierdes, no se puede recuperar.',
+      msg: 'Se guardará la copia protegida con contraseña y se abrirá la hoja de compartir para sacarla del teléfono. Guarda la contraseña: si la pierdes, no se puede recuperar.',
       placeholder: 'Contraseña (min 6 caracteres)',
       type: 'password',
       modo: 'clave',
@@ -370,7 +372,7 @@ export const useBackupStore = defineStore('backup', () => {
       const resultado = await entregarArchivoRespaldo(JSON.stringify(out), nombreArchivoExport('respaldo-cifrado'));
       await registrarExport(resultado, true);
     } catch (e) {
-      toastMsg('Error cifrado: ' + (e instanceof Error ? e.message : String(e)), TOAST.BAD);
+      mostrarError(e, { contexto: 'No se pudo sacar la copia protegida fuera del teléfono' });
     } finally {
       exportando.value = false;
     }
@@ -428,7 +430,7 @@ export const useBackupStore = defineStore('backup', () => {
         try {
           d = JSON.parse(await descifrarSobre(d as unknown as SobreCifradoAutosave));
         } catch (errInterno) {
-          toastMsg(errInterno instanceof Error ? errInterno.message : 'No se pudo descifrar el respaldo', TOAST.BAD);
+          mostrarError(errInterno, { contexto: 'No se pudo abrir la copia' });
           return null;
         }
       } else {
@@ -467,7 +469,7 @@ export const useBackupStore = defineStore('backup', () => {
               tipoSobre === 'pin'
                 ? 'Este respaldo se cifró con el PIN. Ingrésalo.'
                 : 'Este respaldo esta protegido. Ingresa la contrasena.',
-            placeholder: tipoSobre === 'pin' ? 'PIN' : 'Contrasena',
+            placeholder: tipoSobre === 'pin' ? 'PIN' : 'Contraseña',
             type: 'password',
             modo: tipoSobre === 'pin' ? 'pin' : 'clave',
           });
@@ -494,12 +496,12 @@ export const useBackupStore = defineStore('backup', () => {
               const espera =
                 esperaMs >= 60_000 ? `${Math.ceil(esperaMs / 60_000)} min` : `${Math.ceil(esperaMs / 1000)} s`;
               toastMsg(
-                `Contrasena incorrecta. Demasiados intentos: espera ${espera} antes de probar otra vez.`,
+                `Contraseña incorrecta. Demasiados intentos: espera ${espera} antes de probar otra vez.`,
                 TOAST.BAD
               );
               return null;
             }
-            toastMsg(`Contrasena incorrecta (quedan ${restantes} intentos)`, TOAST.BAD);
+            toastMsg(`Contraseña incorrecta (quedan ${restantes} intentos)`, TOAST.BAD);
           }
         }
         if (!descifrado) {
@@ -532,7 +534,11 @@ export const useBackupStore = defineStore('backup', () => {
         // con negativos/strings/fechas hostiles ni siquiera se ofrece a
         // importar (antes el modal salía y el rechazo llegaba al confirmar)
         const val = validarEsquema(d as unknown as Respaldo);
-        if (!val.ok) return toastMsg('Archivo con datos invalidos:\n· ' + val.errores.join('\n· '), TOAST.BAD);
+        if (!val.ok)
+          return toastMsg(
+            'Ese archivo no sirve como copia: está dañado o fue editado. Prueba con otra copia. Tus datos actuales no se tocaron.',
+            TOAST.BAD
+          );
         if (val.avisos && val.avisos.length) console.warn('Import con avisos:', val.avisos);
         _datosImport = d as unknown as Respaldo;
 
@@ -607,7 +613,7 @@ export const useBackupStore = defineStore('backup', () => {
         const val = validarEsquema(d as unknown as Respaldo);
         if (!val.ok) {
           return toastMsg(
-            'Ese respaldo NO es válido:\n· ' + val.errores.join('\n· ') + '\nNo se tocó ningún dato.',
+            'Ese archivo no sirve como copia: está dañado o fue editado. Prueba con otra copia. Tus datos actuales no se tocaron.',
             TOAST.BAD
           );
         }
@@ -672,9 +678,9 @@ export const useBackupStore = defineStore('backup', () => {
   async function onRestoreBackup(data: Respaldo) {
     try {
       await importarData(data, importando);
-      toastMsg('Backup restaurado. La sincronización quedó en pausa hasta que la reanudes desde «Nube y cuenta».');
+      toastMsg('Copia restaurada. La sincronización quedó en pausa hasta que la reanudes desde «Nube y cuenta».');
     } catch (e) {
-      toastMsg('Error restaurando: ' + (e instanceof Error ? e.message : String(e)), TOAST.BAD);
+      mostrarError(e, { contexto: 'No se pudo restaurar la copia' });
     }
   }
 
@@ -687,18 +693,18 @@ export const useBackupStore = defineStore('backup', () => {
   function confirmarRestaurarBackupAuto() {
     if (!ultimoBackup.value) return;
     ui.confirmar({
-      titulo: 'Restaurar backup',
+      titulo: 'Restaurar la copia de este teléfono',
       msg:
-        '¿Reemplazar los datos con el backup automático del ' +
+        '¿Reemplazar los datos con la copia automática de este teléfono del ' +
         fmtFH(ultimoBackup.value?.fecha || '') +
-        '? Lo restaurado gana todos los conflictos y lo que el backup no trae se borraría también en la nube y en el otro teléfono. Después de restaurar, la sincronización queda en pausa hasta que la reanudes desde «Nube y cuenta».',
+        '? Lo restaurado gana todos los conflictos y lo que la copia no trae se borraría también en la nube y en el otro teléfono. Después de restaurar, la sincronización queda en pausa hasta que la reanudes desde «Nube y cuenta».',
       onOk: async () => {
         if (!ultimoBackup.value) return;
         const datos = await resolverDatosBackupAuto(ultimoBackup.value.value);
         if (!datos) return;
         await importarData(datos, importando);
         ui.ajustesAbierto = false;
-        toastMsg('Backup restaurado. La sincronización quedó en pausa hasta que la reanudes desde «Nube y cuenta».');
+        toastMsg('Copia restaurada. La sincronización quedó en pausa hasta que la reanudes desde «Nube y cuenta».');
       },
     });
   }

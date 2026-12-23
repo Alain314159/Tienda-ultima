@@ -21,6 +21,7 @@ import { P, clean } from '../utils/persistencia';
 import { genId } from '../utils/id';
 import { n } from '../utils/numero';
 import { toastMsg } from '../utils/toast';
+import { debeAvisarPerdidaDatos, descartarAvisoPerdidaDatos, registrarQueHayDatos } from '../utils/avisoPerdidaDatos';
 import { TOAST } from '../constants';
 import type { useConfigStore } from '../stores/useConfigStore';
 import type { useProductosStore } from '../stores/useProductosStore';
@@ -161,13 +162,16 @@ export function useArranqueApp(deps: ArranqueAppDeps) {
     }
   }
 
-  // ===== DETECCIÓN DE PÉRDIDA DE DATOS (H-E1) =====
-  /** H-E1 (lote r3): la condición lee el nombre REAL (`cfg.nombre`, vía el
-   * computed `nombreTienda`), no el campo legacy `cfg.nombreTienda` que
-   * nadie escribe y que dejaba el detector muerto. Solo se evalúa con la
-   * carga de inicio completa: con la carga fallida, las tablas vacías no
-   * dicen nada (podría ser solo un fallo de lectura) y el banner que toca
-   * es el de error de carga, no este.
+  // ===== DETECCIÓN DE PÉRDIDA DE DATOS (H-E1, #6) =====
+  /** Solo se evalúa con la carga de inicio completa: con la carga
+   * fallida, las tablas vacías no dicen nada (podría ser solo un fallo
+   * de lectura) y el banner que toca es el de error de carga.
+   *
+   * #6: el nombre ya NO es evidencia de que hubo datos (el defecto es
+   * «Tienda Pro», así que un perfil nuevo avisaba igual). El aviso solo
+   * sale si el marcador de `avisoPerdidaDatos` dice que antes hubo
+   * datos y el usuario no lo descartó ya. Si ahora hay datos, se deja
+   * la evidencia para el futuro y se limpia un descarte viejo.
    *
    * Carrera entre pestañas (prueba 2026-12-09, punto 1): una segunda
    * pestaña abierta ANTES de crear los datos carga los stores vacíos y
@@ -184,8 +188,13 @@ export function useArranqueApp(deps: ArranqueAppDeps) {
         productosStore.productos.length +
         (ventasStore.cargado ? ventasStore.ventas.length : (conteos?.ventas ?? ventasStore.ventas.length)) +
         (comprasStore.cargado ? comprasStore.compras.length : (conteos?.compras ?? comprasStore.compras.length));
-      if (totalDatos === 0 && configStore.nombreTienda) {
-        console.warn('⚠ POSIBLE PERDIDA DE DATOS: app configurada pero base vacia');
+      if (totalDatos > 0) {
+        registrarQueHayDatos();
+        alertaPerdidaDatos.value = false;
+        return;
+      }
+      if (debeAvisarPerdidaDatos()) {
+        console.warn('⚠ POSIBLE PERDIDA DE DATOS: hubo datos y la base está vacía');
         setTimeout(() => {
           void verificarPerdidaDatosAntesDeAvisar();
         }, 1200);
@@ -197,7 +206,8 @@ export function useArranqueApp(deps: ArranqueAppDeps) {
 
   /** Relectura fresca de la BD antes de mostrar el aviso de pérdida:
    * solo avisa si la base SIGUE vacía. Los datos que otra pestaña creó
-   * después de cargar esta (o que esta cargó mal) cancelan el aviso. */
+   * después de cargar esta (o que esta cargó mal) cancelan el aviso y
+   * dejan la evidencia de que hay datos. */
   async function verificarPerdidaDatosAntesDeAvisar(): Promise<void> {
     try {
       const [productos, ventas, compras] = await Promise.all([
@@ -205,14 +215,24 @@ export function useArranqueApp(deps: ArranqueAppDeps) {
         db.ventas.count(),
         db.compras.count(),
       ]);
-      if (productos + ventas + compras > 0) return;
-      if (!configStore.nombreTienda) return;
+      if (productos + ventas + compras > 0) {
+        registrarQueHayDatos();
+        alertaPerdidaDatos.value = false;
+        return;
+      }
+      if (!debeAvisarPerdidaDatos()) return;
       alertaPerdidaDatos.value = true;
     } catch (e) {
       // Sin lectura no hay veredicto: no afirmar una pérdida que no se
       // pudo comprobar (ver detectarPerdidaDatos).
       Log.warn('App: no se pudo verificar la pérdida de datos antes de avisar', e);
     }
+  }
+
+  /** «Descartar» del aviso: se apaga ahora y persiste entre recargas. */
+  function descartarPerdidaDatos() {
+    descartarAvisoPerdidaDatos();
+    alertaPerdidaDatos.value = false;
   }
 
   // ===== RESTAURAR CARRITO =====
@@ -514,5 +534,5 @@ export function useArranqueApp(deps: ArranqueAppDeps) {
     }
   }
 
-  return { inicializar, reintentarCargaInicio, reintentandoCarga, cerrarCanal };
+  return { inicializar, reintentarCargaInicio, reintentandoCarga, cerrarCanal, descartarPerdidaDatos };
 }

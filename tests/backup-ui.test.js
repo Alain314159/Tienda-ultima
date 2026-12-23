@@ -51,6 +51,7 @@ vi.mock('reka-ui', () => {
 });
 
 vi.mock('../src/services/backupFolder', () => ({
+  esErrorCuota: (e) => e?.name === 'QuotaExceededError',
   BackupFolder: {
     info: (...a) => mockInfo(...a),
     listar: (...a) => mockListar(...a),
@@ -126,7 +127,7 @@ describe('BackupPanel', () => {
     const w = await montar();
     expect(w.text()).toContain('2026-10-14 08:00');
     expect(w.text()).toContain('3');
-    expect(w.text()).toContain('Sin backups todavía');
+    expect(w.text()).toContain('Sin copias todavía');
     // Hallazgo 3 (prueba dos pestañas 2026-12-09): en web ya no se
     // descargan solos; se guardan cifrados en este navegador.
     expect(w.text()).toContain('se guardan cifradas en este navegador');
@@ -156,7 +157,7 @@ describe('BackupPanel', () => {
     expect(datos).toHaveProperty('productos');
     expect(datos).toHaveProperty('ventas');
     expect(mockRotar).toHaveBeenCalledWith(30);
-    expect(w.text()).toContain('Backup creado: backup-nuevo.json.gz');
+    expect(w.text()).toContain('Copia guardada en este teléfono: backup-nuevo.json.gz');
     expect(w.text()).toContain('backup-nuevo.json.gz');
     w.unmount();
   });
@@ -182,7 +183,7 @@ describe('BackupPanel', () => {
       r.readAsText(blob);
     });
     expect(JSON.parse(texto)).toEqual({ version: 2, cifrado: true });
-    expect(w.text()).toContain('Respaldo descargado: backup-2026-10-14.json');
+    expect(w.text()).toContain('Copia fuera del teléfono descargada: backup-2026-10-14.json');
     w.unmount();
   });
 
@@ -205,7 +206,7 @@ describe('BackupPanel', () => {
     await flushPromises();
 
     const ui = useUIStore();
-    expect(ui.confirm.titulo).toBe('Restaurar backup');
+    expect(ui.confirm.titulo).toBe('Restaurar copia de este teléfono');
     expect(ui.confirm.msg).toContain('TODOS los datos');
     expect(mockLeer).not.toHaveBeenCalled();
 
@@ -213,7 +214,7 @@ describe('BackupPanel', () => {
     await flushPromises();
     expect(mockLeer).toHaveBeenCalledWith('backup-2026-10-14.json.gz');
     expect(w.emitted('restore')[0]).toEqual([RESPALDO_MIN]);
-    expect(w.text()).toContain('restaurado correctamente');
+    expect(w.text()).toContain('Copia restaurada');
     w.unmount();
   });
 
@@ -240,7 +241,7 @@ describe('BackupPanel', () => {
     await flushPromises();
     useUIStore().okConfirm();
     await flushPromises();
-    expect(w.text()).toContain('Error: corrupto');
+    expect(w.text()).toContain('No se pudo restaurar la copia: corrupto.');
     expect(w.emitted('restore')).toBeUndefined();
     w.unmount();
   });
@@ -248,7 +249,7 @@ describe('BackupPanel', () => {
   it('error cargando lista: mensaje de error visible', async () => {
     mockInfo.mockRejectedValue(new Error('sin permisos'));
     const w = await montar();
-    expect(w.text()).toContain('Error cargando lista: sin permisos');
+    expect(w.text()).toContain('No se pudo cargar la lista de copias de este teléfono: sin permisos.');
     w.unmount();
   });
 
@@ -305,7 +306,7 @@ describe('useBackupStore: restauraciones y safety net', () => {
     s.ultimoBackup = { fecha: '2026-10-14T08:00:00.000Z', value: RESPALDO_MIN };
     s.restaurarBackupAuto();
     const ui = useUIStore();
-    expect(ui.confirm.titulo).toBe('Restaurar backup');
+    expect(ui.confirm.titulo).toBe('Restaurar la copia de este teléfono');
     expect(ui.confirm.msg).toContain('14/10/26');
     ui.ajustesAbierto = true;
     ui.okConfirm();

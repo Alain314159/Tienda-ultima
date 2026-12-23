@@ -544,11 +544,7 @@ export function useCobro() {
       // de 15s...», «QuotaExceededError») no dice nada al usuario.
       toastMsg(mensajeErrorClaro(e), TOAST.BAD);
       try {
-        if (window.Log)
-          window.Log.evento('venta-error', {
-            mensaje: e instanceof Error ? e.message : String(e),
-            stack: e instanceof Error ? e.stack && e.stack.split('\n').slice(0, 3).join(' | ') : undefined,
-          });
+        if (window.Log) window.Log.evento('venta-error', { mensaje: mensajeErrorClaro(e) });
       } catch {
         // Best-effort (P2-B, 4.6): el evento de log no puede romper el cobro.
       }
