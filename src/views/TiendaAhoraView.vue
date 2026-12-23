@@ -172,7 +172,7 @@ const resumen = computed(() =>
  * conexión · Nunca» aunque estén vendiendo). Las ventas de hoy y las
  * alertas siguen siendo datos locales reales de este teléfono.
  */
-const sinNube = computed(() => !nube.sesionCorreo);
+const sinNube = computed(() => !nube.sesionCorreo && nube.sesionComprobada);
 
 function textoCaminoTienda(camino: CaminoTienda): string {
   return camino === 'local' ? 'Por WiFi' : camino === 'nube' ? 'Por nube' : 'Sin conexión';

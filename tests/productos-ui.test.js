@@ -62,6 +62,10 @@ async function montar() {
     global: { components: { Icon: AppIcon }, stubs: { teleport: true } },
   });
   await flushPromises();
+  // Estos tests miran la lista completa: tras entrar (defecto «Con
+  // existencia») se pone Todos, salvo filtro puesto desde fuera.
+  if (useUIStore().filtroStock === 'con-existencia') useUIStore().setFiltroStock('todos');
+  await flushPromises();
   await abrirForm(wrapper);
   return wrapper;
 }
@@ -354,7 +358,7 @@ describe('InventarioView: lista y filtros', () => {
     w.unmount();
   });
 
-  it('filtro Todos es el por defecto y NO oculta los de stock 0', async () => {
+  it('al entrar manda Con existencia y Todos muestra también los de stock 0', async () => {
     await sembrarProducto({ id: 'p1', nombre: 'Con stock', precio: 20 });
     await sembrarProducto({ id: 'p2', nombre: 'Agotado', precio: 20 });
     await sembrarLote({ id: 'l1', productoId: 'p1', cantidadInicial: 10 });
@@ -394,7 +398,7 @@ describe('InventarioView: lista y filtros', () => {
     await sembrarProducto({ id: 'p2', nombre: 'Agotado', precio: 20 });
     await sembrarLote({ id: 'l1', productoId: 'p1', cantidadInicial: 10 });
 
-    useUIStore().setFiltroStock('agotados');
+    useUIStore().setFiltroStock('agotados', true);
     const w = await montar();
     expect(w.findAll('.inv-group').length).toBe(1);
     expect(w.text()).toContain('Agotado');
@@ -415,7 +419,7 @@ describe('InventarioView: lista y filtros', () => {
     await sembrarLote({ id: 'l1', productoId: 'p1', cantidadInicial: 4 });
     await sembrarLote({ id: 'l2', productoId: 'p2', cantidadInicial: 50 });
 
-    useUIStore().setFiltroStock('bajos');
+    useUIStore().setFiltroStock('bajos', true);
     const w = await montar();
     expect(w.findAll('.inv-group').length).toBe(1);
     expect(w.text()).toContain('Al limite');
@@ -689,7 +693,8 @@ describe('useProductosStore: precio único y formatStock', () => {
     expect(s.productosFiltrados.map((p) => p.id)).toEqual(['p1']);
     useUIStore().setFiltroStock('todos');
     expect(s.productosFiltrados.map((p) => p.id).sort()).toEqual(['p1', 'p2']);
+    // Limpiar vuelve a «Con existencia», el defecto (Alain 2026-12-23).
     useUIStore().limpiarFiltroStock();
-    expect(s.productosFiltrados.map((p) => p.id).sort()).toEqual(['p1', 'p2']);
+    expect(s.productosFiltrados.map((p) => p.id)).toEqual(['p1']);
   });
 });

@@ -190,9 +190,12 @@
           {{ mostrarArchivados ? 'Ocultar archivados' : 'Ver archivados' }}
         </button>
       </div>
+      <div v-if="busqProd.trim() && filtroEfectivo !== 'todos'" class="det">
+        Buscando en todo el inventario, también los agotados.
+      </div>
       <div v-if="invAgrupado.length === 0" class="empty">
         {{
-          busqProd || filtroEfectivo !== 'todos'
+          busqProd || filtroEfectivo !== 'con-existencia'
             ? 'Sin productos que coincidan con la búsqueda o el filtro.'
             : 'Aún no hay productos. Crea el primero con el botón de arriba.'
         }}
@@ -473,6 +476,10 @@ const sec = 'inventario';
 // Carga perezosa (4.8): estas tablas ya vienen del arranque, así que esto
 // es un no-op; existe para que la vista no dependa del orden de carga.
 onMounted(() => {
+  // Al entrar, «Con existencia» por defecto (Alain 2026-12-23), salvo
+  // que la alerta de Inicio haya puesto agotados/bajos para esta vez.
+  if (ui.filtroStockDesdeFuera) ui.filtroStockDesdeFuera = false;
+  else ui.setFiltroStock('con-existencia');
   void Promise.all([productosStore.asegurarProductos(), lotesStore.asegurarLotes()]);
 });
 
@@ -737,7 +744,7 @@ async function restaurarProducto(id: string) {
 // productos con stock 0 NO se ocultan por defecto (filtro 'todos'), así
 // un recién creado no parece una creación fallida.
 const invExpandido = ref<Record<string, boolean>>({});
-const filtroEfectivo = computed(() => filtroStock.value ?? 'todos');
+const filtroEfectivo = computed(() => filtroStock.value ?? 'con-existencia');
 const invAgrupado = computed(() => {
   // REN-P3: N+1 eliminado. Antes, por producto, 3 escaneos completos de
   // todos los lotes (`lotesDeProducto` + `stock` + `valorLotesProducto`,

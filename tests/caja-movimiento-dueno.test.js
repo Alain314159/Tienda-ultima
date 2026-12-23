@@ -191,8 +191,8 @@ describe('modelo de socios (compatibilidad): reparto de ganancia', () => {
     config.cfg.pin = '1234';
 
     const w = await montar();
-    await clickBoton(w, 'Sacar dinero');
-    await w.find('input[placeholder="Monto a sacar"]').setValue('100');
+    await clickBoton(w, 'Retirar ganancias');
+    await w.find('input[placeholder="Monto a retirar"]').setValue('100');
     await w.find('input[placeholder="Concepto (obligatorio)"]').setValue('para mí');
     await w.find('.modal .btn.bad').trigger('click');
     await flushPromises();
@@ -221,24 +221,24 @@ describe('CajaView: sacar y meter dinero', () => {
     vi.spyOn(toast, 'success').mockImplementation(() => {});
     const errSpy = vi.spyOn(toast, 'error').mockImplementation(() => {});
     const w = await montar();
-    await clickBoton(w, 'Sacar dinero');
+    await clickBoton(w, 'Retirar ganancias');
 
     // Sin selector ganancia/capital ni de socio: un solo disponible.
-    expect(w.text()).toContain('Puedes sacar ahora');
+    expect(w.text()).toContain('Máximo hoy');
     expect(w.find('.modal select').exists()).toBe(false);
 
     // Sin concepto: rechazado (el botón confirmar vive DENTRO del modal:
     // el que abre el modal también dice "Retirar" y hay que desambiguar)
-    await w.find('input[placeholder="Monto a sacar"]').setValue('100');
+    await w.find('input[placeholder="Monto a retirar"]').setValue('100');
     await w.find('.modal .btn.bad').trigger('click');
     await flushPromises();
     // Oleada 1 textos: el error sale por el contrato (qué pasó + causa).
-    expect(errSpy).toHaveBeenCalledWith('No se pudo sacar el dinero: concepto obligatorio.', expect.anything());
+    expect(errSpy).toHaveBeenCalledWith('No se pudo retirar: concepto obligatorio.', expect.anything());
     expect(await db.retiros.count()).toBe(0);
 
     // Excede lo que puede sacar: rechazado
     await w.find('input[placeholder="Concepto (obligatorio)"]').setValue('Gasto personal');
-    await w.find('input[placeholder="Monto a sacar"]').setValue('5000');
+    await w.find('input[placeholder="Monto a retirar"]').setValue('5000');
     await w.find('.modal .btn.bad').trigger('click');
     // El máximo se valida contra la caja fresca (asíncrono).
     await esperar(() => errSpy.mock.calls.length === 2);
@@ -246,7 +246,7 @@ describe('CajaView: sacar y meter dinero', () => {
     expect(await db.retiros.count()).toBe(0);
 
     // Monto válido
-    await w.find('input[placeholder="Monto a sacar"]').setValue('300');
+    await w.find('input[placeholder="Monto a retirar"]').setValue('300');
     await w.find('.modal .btn.bad').trigger('click');
     await esperar(() => useCapitalStore().retiros.length === 1);
 
@@ -260,28 +260,27 @@ describe('CajaView: sacar y meter dinero', () => {
     w.unmount();
   });
 
-  it('sacar más que la ganancia sale también del dinero metido, sin elegir', async () => {
-    vi.spyOn(toast, 'success').mockImplementation(() => {});
+  it('retirar más que la ganancia se rechaza: no sale de la inversión', async () => {
+    const errSpy = vi.spyOn(toast, 'error').mockImplementation(() => {});
     const w = await montar();
-    await clickBoton(w, 'Sacar dinero');
-    await w.find('input[placeholder="Monto a sacar"]').setValue('1200');
+    await clickBoton(w, 'Retirar ganancias');
+    await w.find('input[placeholder="Monto a retirar"]').setValue('1200');
     await w.find('input[placeholder="Concepto (obligatorio)"]').setValue('para mí');
     await w.find('.modal .btn.bad').trigger('click');
-    await esperar(() => useCapitalStore().retiros.length === 2);
-    const porTipo = Object.fromEntries((await db.retiros.toArray()).map((r) => [r.tipoRetiro, r.monto]));
-    expect(porTipo).toEqual({ ganancia: 1000, capital: 200 });
+    await esperar(() => errSpy.mock.calls.length >= 1);
+    expect(await db.retiros.count()).toBe(0);
     w.unmount();
   });
 
   it('meter dinero no pide socio y queda sin asignar', async () => {
     vi.spyOn(toast, 'success').mockImplementation(() => {});
     const w = await montar();
-    await clickBoton(w, 'Meter dinero');
+    await clickBoton(w, 'Añadir inversión');
 
-    await w.find('input[placeholder="Monto a meter"]').setValue('250');
+    await w.find('input[placeholder="Monto a añadir"]').setValue('250');
     await w.find('.modal input[placeholder="Nota (opcional)"]').setValue('inyección extra');
     expect(w.find('.modal select').exists()).toBe(false);
-    await clickEnModal(w, 'Meter dinero');
+    await clickEnModal(w, 'Añadir inversión');
     await esperar(() => useCapitalStore().capital.length === 1);
 
     const cap = (await db.capital.toArray())[0];
@@ -295,9 +294,9 @@ describe('CajaView: sacar y meter dinero', () => {
   it('meter con monto Infinity rechazado sin escribir', async () => {
     const errSpy = vi.spyOn(toast, 'error').mockImplementation(() => {});
     const w = await montar();
-    await clickBoton(w, 'Meter dinero');
-    await w.find('input[placeholder="Monto a meter"]').setValue('1e999');
-    await clickEnModal(w, 'Meter dinero');
+    await clickBoton(w, 'Añadir inversión');
+    await w.find('input[placeholder="Monto a añadir"]').setValue('1e999');
+    await clickEnModal(w, 'Añadir inversión');
     expect(errSpy).toHaveBeenCalled();
     expect(await db.capital.count()).toBe(0);
     expect(useUIStore().aporteAbierto).toBe(true); // modal sigue abierto
@@ -306,13 +305,13 @@ describe('CajaView: sacar y meter dinero', () => {
 
   it('cancelar sacar y meter no escribe nada', async () => {
     const w = await montar();
-    await clickBoton(w, 'Sacar dinero');
-    await w.find('input[placeholder="Monto a sacar"]').setValue('100');
+    await clickBoton(w, 'Retirar ganancias');
+    await w.find('input[placeholder="Monto a retirar"]').setValue('100');
     await clickEnModal(w, 'Cancelar');
     expect(useUIStore().retiroAbierto).toBe(false);
 
-    await clickBoton(w, 'Meter dinero');
-    await w.find('input[placeholder="Monto a meter"]').setValue('100');
+    await clickBoton(w, 'Añadir inversión');
+    await w.find('input[placeholder="Monto a añadir"]').setValue('100');
     await clickEnModal(w, 'Cancelar');
     expect(useUIStore().aporteAbierto).toBe(false);
     expect(await db.retiros.count()).toBe(0);
@@ -347,7 +346,7 @@ describe('CajaView: puedes sacar ahora y por cobrar', () => {
     await esperar(() => w.text().includes('Por cobrar a clientes'));
     // Disponible del dueño 2000 (ganancia 1000 + dinero metido 1000) y
     // en caja 2000: puede sacar 2000; deben 300 los clientes.
-    expect(w.text()).toContain('Puedes sacar ahora: $2,000.00');
+    expect(w.text()).toContain('Inversión: $1,000.00 · Ganancia sin retirar: $1,000.00');
     expect(w.text()).toContain('Por cobrar a clientes $300.00');
     w.unmount();
   });
@@ -473,8 +472,8 @@ describe('CajaView (HITO 3, P17/E12): historial único', () => {
     // signos de siempre para las filas viejas.
     expect(w.text()).toContain('Movimiento del dueño');
     expect(w.text()).toContain('Gasto');
-    expect(w.text()).toContain('Metió dinero');
-    expect(w.text()).toContain('Sacó dinero');
+    expect(w.text()).toContain('Añadió inversión');
+    expect(w.text()).toContain('Retiró');
     expect(w.text()).toContain('Reparto viejo (ya salió como Sacó dinero)');
     // E12: sacar dinero va en negativo (como salida), no como ingreso.
     expect(w.text()).toContain('-$300.00');

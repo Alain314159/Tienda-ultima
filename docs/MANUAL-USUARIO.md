@@ -16,157 +16,14 @@ La barra inferior tiene cuatro secciones fijas — **Inicio, Ventas, Fiados, Inv
 
 ## Inicio (dashboard)
 
-Es la primera pantalla al abrir la app. Muestra el estado del negocio: el saldo de caja y el valor de inventario son los actuales, y las ventas, compras y margen son del período actual (desde la fecha de inicio del período hasta hoy; esa fecha solo avanza cuando haces un cierre de período, no hay un ajuste para cambiarla a mano). La **Ganancia** es la excepción: no es la del período, sino la **ganancia disponible** — la ganancia acumulada de siempre menos lo ya retirado (ver [Caja](#caja)).
+Es la primera pantalla al abrir la app y muestra solo **hoy**, en filas compactas. Las cifras del período (ventas, compras, margen, ganancia del período) viven en **Resúmenes** y **Caja**.
 
-- **Efectivo en Caja:** saldo actual de la caja.
-- **Valor de inventario:** lo que valen las existencias a costo.
-- **Ventas, Compras y Margen (período).**
-- **Ganancia:** ganancia disponible (acumulada menos retirada). Si ya retiraste ganancia, debajo aparece el desglose «Generada: … · Retirada: …».
-- **Accesos rápidos:** justo debajo de las cuatro estadísticas, cuatro botones para lo más usado: **Nueva venta**, **Nueva compra**, **Nuevo gasto** y **Registrar arqueo**. Este último abre **Caja** y baja directo a la tarjeta **Arqueo de caja**.
-- **Hoy:** ventas de hoy (importe y número), gastos de hoy, abonos cobrados hoy, fiados que vencen hoy y si el arqueo de hoy está hecho o sin hacer, sin cerrar nada.
-- **Avisos útiles:** solo tres — stock bajo o agotado, fiados vencidos y caja sin cerrar (muchos días sin cerrar el período). Cada aviso se puede descartar; los descartados se pueden restaurar. Los gráficos ya no están en Inicio: viven en **Resúmenes → Ver gráficos**, bajo demanda.
-- **¿Con cuánto dinero empiezas?:** si la caja está a 0 y todavía no hay movimientos, Inicio lo pregunta; el dinero entra como movimiento del dueño. También puedes empezar sin dinero.
-
-El período actual se reinicia al hacer un **cierre de período** (ver [Caja](#caja)).
-
-## Ventas
-
-**Ruta:** barra inferior → **Ventas**.
-
-### Hacer una venta
-
-1. Busca el producto por nombre o código en el buscador de arriba y tócalo para añadirlo al carrito. La búsqueda es la misma en Ventas, Compras, Ajuste, Inventario y la lupa global: sin tildes vale («cafe» encuentra «Café»), por varias palabras en cualquier orden y con tamaño pegado o separado («aceite 1l» encuentra «Aceite vegetal 1 L»). El resultado más exacto va primero y el contador dice la verdad («20 de 37 resultados»). Sin escribir, primero salen los productos recientes. Si el producto existe pero está **sin stock**, aparece con su nombre en la sección **Agotados**: tócalo (o toca **Registrar compra**) y vas directo a registrar la compra de ese producto; al guardar vuelves a Ventas con el producto ya en el carrito. No hace falta crear otro producto igual (debajo sigue la opción de crear uno nuevo por si no era ese). Con Enter solo se añade si hay un ganador claro; si hay varios parecidos, la app te pide tocar el que quieres. Si pides más cantidad de la que hay, la cantidad se topa en el stock y la app te lo dice («Solo hay 3 de Café: dejé 3»).
-2. Toca el producto para añadirlo al carrito; al seleccionarlo la búsqueda se cierra sola. Para añadir otro producto, toca el buscador de nuevo. Ajusta la cantidad con los botones **+** / **−** o tocando la cantidad. **Limpiar carrito** pide confirmación y después ofrece **Deshacer** por si lo tocaste por error.
-3. Cada línea del carrito trae su precio en un campo visible: toca el precio y escribe el nuevo (por ejemplo, para venderle más barato a un mayorista). Si el precio difiere del normal, la línea lo dice («Normal $500 · cobras $450 (−10 %)») con botón **Volver a $500** para deshacerlo en un toque; si la rebaja pasa el porcentaje de **Ajustes → Descuento que avisa** o vendes bajo costo, la línea avisa en el momento (no bloquea). La rebaja queda registrada como descuento en la venta. Si añades otra vez un producto que ya está rebajado en el carrito, la unidad nueva entra a precio normal en su propia línea: la rebaja no se hereda sola.
-4. Revisa el total y toca **Cobrar**: el total y el botón quedan fijos sobre la barra inferior, sin bajar la pantalla aunque el carrito sea largo.
-5. En el cobro, toca el botón **Efectivo** o **Fiado** (solo efectivo desde el 2026-12-09). Solo el **efectivo** entra a la caja. El **fiado** tampoco entra a caja: es una venta a crédito (ver **Fiados**, abajo) y en el Libro diario debita **Cuentas por cobrar**. Las ventas viejas por transferencia o tarjeta se siguen viendo con su método, pero ya no se pueden crear: en el Libro diario debitaban su cuenta (**Banco (transferencias)** o **Tarjeta**) en vez de Caja.
-6. Si el cliente paga una parte y **falta dinero**, aparece **Fiar los $X que faltan**: pagó una parte ahora y fía solo la falta (la frase «Pagó $X ahora · fía $Y» queda en el aviso, el recibo y el historial). Lo pagado entra a caja como abono inicial y el resto queda como fiado del cliente que escribas; el límite de crédito, si lo hay, mira solo la falta. El **Deshacer** del aviso también deshace ese abono inicial.
-7. El **dinero recibido es opcional**: si lo dejas vacío, la venta se registra como pago exacto, sin vuelto. Los botones **Exacto** y los montos redondos (por ejemplo **$800**, **$1.000**) rellenan el recibido en un toque y muestran el vuelto; confirmar sigue siendo tu toque. El teclado solo sale si tocas el campo para escribir otro monto. Si escribes cuánto te entregó el cliente, la app calcula el vuelto y te avisa si falta dinero. Al confirmar, el aviso final dice el vuelto («Venta exitosa: $730 · Vuelto $270») y trae **Deshacer** por si te equivocaste: anula esa venta (con PIN si lo tienes activo) y el carrito vuelve como estaba, salvo que ya hayas empezado otra venta. Si el recibo digital está activado, el **Deshacer venta** va dentro del recibo. Si el cliente paga en efectivo, usa la **calculadora de billetes**: escribe cuántos billetes o monedas de cada denominación te entrega (1, 5, 10, 20, 50, 100, 200, 500, 1000, 2000 y 5000) y la app calcula el total recibido y el **vuelto**. La calculadora se puede activar o desactivar en **Ajustes → Ventas e inventario** (Calculadora de billetes al cobrar); viene apagada por defecto.
-8. Confirma el pago. La venta queda registrada y el stock se descuenta de inmediato. Si el **recibo digital por venta** está activado en **Ajustes → Ventas e inventario**, al terminar la venta se ofrece el recibo: lo puedes **compartir por WhatsApp** o **copiar el texto**.
-
-### Costo real por FIFO
-
-Cada venta descuenta del **lote más antiguo con stock disponible** (First In, First Out). Si compraste el mismo producto a dos precios distintos, la venta usa primero el lote barato y la ganancia se calcula con el costo real de cada lote. Ejemplo:
-
-```text
-Compra 1: 10 kg a $5  (lote A)
-Compra 2: 10 kg a $8  (lote B)
-
-Venta: 15 kg a $12
-→ 10 kg del lote A ($50) + 5 kg del lote B ($40)
-→ Costo total: $90 · Ingreso: $180 · Ganancia: $90
-```
-
-La ganancia de cada venta se ve en el historial de ventas.
-
-### Anular una venta
-
-- En el historial, cada venta tiene el botón **Anular**: se abre **un solo diálogo** con el motivo ya elegido («Error de registro»; puedes tocar otro o escribir el tuyo) y una frase de lo que pasará. Al guardar, si tienes PIN activo se pide ahí; sin PIN anula directo. La venta queda marcada como anulada y **el stock vuelve** a los lotes de los que salió.
-- También se puede anular **un solo producto** de una venta (botón junto al ítem), con el mismo diálogo único: se devuelve solo esa cantidad al stock y se recalcula el total.
-- Las ventas anuladas no cuentan en ventas ni en ganancia, pero quedan en el historial para consulta.
-- **Venta fiada:** si la venta era fiada y aún no tiene abonos, anularla **borra también su fiado** (el cliente ya no debe nada). Si ya tiene abonos cobrados, **no se puede anular**: el dinero ya entró a caja y habría que devolverlo primero. Anular un solo producto de una venta fiada **ajusta el total del fiado** (y su saldo) al total que queda, salvo que lo abonado supere ese total.
-
-### Precio congelado en el carrito
-
-El precio de un producto queda **congelado al entrar al carrito**: si el precio del catálogo cambia mientras vendes (por ejemplo, porque otro teléfono tuyo sincronizó un precio nuevo), cobras el precio anterior (el que tenía el producto al entrar). Arriba del historial hay un aviso discreto con cuántas ventas del período se cobraron con precio anterior («N ventas cobradas con precio anterior al cambio de catálogo»).
-
-## Fiados (ventas a crédito)
-
-**Ruta:** barra inferior → **Fiados**.
-
-Un fiado es una venta que el cliente **debe**: se lleva la mercancía y paga después, en uno o varios abonos. El cliente se escribe por nombre en cada venta y la app lo reúne en el directorio de **Clientes** (solo quienes deben o han debido).
-
-### Vender fiado
-
-1. Haz la venta normal (carrito, **Cobrar**).
-2. En el cobro, elige el método **Fiado**.
-3. Escribe el **nombre del cliente (obligatorio)** y, si quieres, despliega **Fecha de vencimiento (opcional)** y ponla. Sin cliente la venta no se confirma.
-4. Confirma. La venta queda registrada (total, ganancia y stock, igual que las demás), pero **no suma al saldo de caja** hasta que el cliente pague. En el Libro diario debita **Cuentas por cobrar** y acredita **Ingresos por ventas**.
-
-### Ver fiados y abonar
-
-La pantalla **Fiados** muestra arriba el **total por cobrar** (suma de saldos pendientes) y cuántos hay vencidos y pagados. Abajo, tres listas:
-
-- **Vencidos:** pendientes cuya fecha de vencimiento ya pasó y con saldo mayor que 0. La app avisa **una vez al día** si hay fiados vencidos (a las 9:00, hasta 3 días seguidos si no abres la app), con cuántos son y cuánto hay por cobrar, sin el nombre de ningún cliente en la pantalla bloqueada. Tocar el aviso —o la fila de vencidos de **Inicio**— abre directo el **abono del vencido más antiguo con el monto ya puesto**. Si saldas el fiado, el aviso programado se cancela al momento: no suena falso a la mañana siguiente.
-- **Pendientes:** los que aún deben (sin vencer).
-- **Pagados:** historial de fiados ya saldados.
-
-Cada fiado muestra cliente, fecha de la venta, total, lo abonado, el **saldo pendiente** y el vencimiento, si lo tiene. Para cobrar:
-
-- **Abonar:** escribe el monto (mayor que 0) y confirma; los botones **Todo** y **Mitad** ponen el monto sin teclear. Si el cliente tiene varias deudas, el diálogo y los avisos dicen también **cuánto debe en total**, no solo de este fiado. El abono **entra a caja como ingreso** y baja el saldo pendiente. En el Libro diario debita **Caja** y acredita **Cuentas por cobrar**. Si escribes **más de lo que el cliente debe**, la app te avisa antes de guardar cuánto se registrará (solo el saldo, y el fiado queda pagado) por si tecleaste un cero de más.
-- **Saldar $X:** cobra el saldo restante completo en **un toque, sin diálogo** (el botón dice el monto); el fiado queda **pagado** y abajo aparece una barra con **Deshacer** y **Recibo**. Puedes deshacer durante **10 minutos** (la barra dice hasta qué hora), aunque cambies de pantalla o se cierre la app y la reabras dentro de ese rato; deshacer deja el fiado debiendo lo mismo de antes y saca el dinero de caja, con su rastro en **Ver abonos**. Pasados los 10 minutos, la corrección sigue en **Ver abonos → Corregir**. Si al cliente le queda otra deuda, la barra lo dice («aún debe $X en total»), nunca «ya no debe nada» debiendo.
-- **Abono de otro día:** en el diálogo de abonar, **Fecha: hoy** está plegada; con **Fue otro día** el abono cuenta en ese día (nunca futuro, ni antes de la venta, ni en un período ya cerrado; si ese día ya contaste la caja, la app avisa). El historial dice además cuándo lo registraste.
-- **Corregir un abono:** toca **Ver abonos** en el fiado (también desde la ficha del cliente) y luego **Corregir** en el abono equivocado. Escribe el monto bueno encima del que viene puesto, deja el motivo («Error al teclear» ya viene elegido) y guarda: la app te dice en una frase cuánto volverá a deber el cliente y cuánto subirá o bajará la caja. **Anular este abono** lo deja en cero, y un abono anulado se puede revivir escribiendo un monto. Queda el rastro de cada corrección bajo el abono, y un fiado pagado puede volver a pendiente si corriges a menos.
-
-### Directorio y ficha de cliente
-
-En **Fiados → Ver directorio de clientes** (también **Más → Clientes**) están solo las personas que deben o han debido (no cada comprador en efectivo). Toca un cliente para ver su ficha: cuánto debe, su historial de fiados, y sus datos (teléfono, notas y límite de crédito opcional). Desde la ficha puedes **Abonar** o **Saldar** cada fiado sin salir de ella, y recordarle la deuda por WhatsApp si tiene teléfono. Los clientes **sincronizan entre tus teléfonos** (nube y WiFi): si el mismo cliente se creó en dos teléfonos, la app los fusiona por nombre y los fiados quedan enlazados a la ficha que sobrevive. «Maria» y «María» son la misma persona al fiar (la deuda no se parte por la tilde; la ñ sí distingue). Si ya había dos fichas parecidas de antes, **Clientes** te las propone («¿Es la misma persona?») con la deuda de cada una: nada se une sin tu sí, y la unión se puede deshacer.
-
-### Modo empleado
-
-Desactivado desde el 2026-12-14, junto con todo el sistema de empleados y cuentas: ya no aparece en la app ni se puede activar (ver [Empleados y cuentas (desactivado)](#empleados-y-cuentas-desactivado)).
-
-## Compras
-
-**Ruta:** **Más → Compras**.
-
-### Registrar una compra
-
-1. En **Compras** el formulario está arriba: busca el producto en el buscador y tócalo. Si no está en el catálogo, toca **Crear «nombre buscado»**: se abre el formulario de producto con ese nombre ya escrito (el producto nace **sin stock** y el formulario no pide stock ni coste) y, al guardarlo, vuelves solo a esta compra con el producto ya seleccionado para escribir cantidad y costo. Las compras se pagan **solo en efectivo**, igual que las ventas y los gastos, y restan de la caja. Si llegas desde «Registrar compra de este producto» al crear un producto en Inventario, también ya viene seleccionado.
-2. Al elegir el producto se **precarga su última compra** (cantidad y costo, editables): la línea «Última compra: … Revisa cantidad y costo.» dice de dónde salieron y nada se guarda hasta registrar. Escribe o corrige la **cantidad** y el **costo unitario** (mayor que 0, obligatorio); el resumen dice en vivo la **ganancia por unidad**, y si el costo es mayor o igual que el precio de venta avisa y al registrar pide confirmación (no bloquea: puedes seguir, o modificar el precio ahí mismo sin perder lo tecleado). Si prefieres poner el costo total de todo, activa el interruptor **Costo total (no por unidad)**: la app calcula el costo por unidad (total ÷ cantidad) y el total guardado es el que escribiste, exacto; si ya habías tecleado un valor, te pregunta «¿Es el costo de cada uno o el total?» con los dos totales para no reinterpretarlo. El formulario muestra también el **precio de venta** actual del producto: con **Modificar precio de venta** puedes cambiarlo ahí mismo (se guarda al tocar **Guardar precio**, sin perder la cantidad ni el costo que ya escribiste).
-3. La fecha viene plegada como **Fecha: hoy**; con **Fue otro día** la compra cuenta en ese día (nunca futuro ni en un período ya cerrado; el historial dice «registrado hoy»). Guarda con **Registrar compra**. La app crea automáticamente un **lote** con ese costo y esa cantidad, que queda disponible para vender.
-
-> **La compra no puede dejar la caja en negativo** (mismo criterio que el retiro): si el total supera el efectivo en caja, la app la bloquea y dice cuánto hay; toca **Meter dinero ahora** en el propio aviso (el monto que falta viene escrito), mete el dinero y vuelve a registrar la compra sin perder lo tecleado. No hay compras a crédito: una compra es siempre un pago en efectivo al contado. Al editar una compra, el tope cuenta el total viejo como devuelto (la compra vieja se sustituye, no se suma).
-
-Cada compra genera un lote nuevo, aunque sea del mismo producto: así cada lote conserva su costo real y el FIFO funciona.
-
-### Editar o eliminar una compra
-
-- **Editar:** toca el lápiz de la compra. Puedes cambiar cantidad y costo mientras el lote no tenga ventas.
-- **Corregir costo:** si el lote ya se vendió y el costo estaba mal tecleado, en el historial toca **Corregir costo**: un diálogo con el costo total bueno, el motivo ya elegido y una frase de lo que pasará (la cantidad y el stock no se tocan; la ganancia de lo ya vendido se ajusta y queda el rastro). Si la compra es de un período ya cerrado, no se ofrece.
-- **Eliminar:** toca el icono de papelera. Solo se puede eliminar una compra **si su lote no tiene ninguna venta**. Si el lote ya tiene ventas, la app lo rechaza con el mensaje «El lote ya tiene ventas: no se puede eliminar la compra».
-
-El historial de compras muestra todas las compras con su fecha, producto, cantidad y costo. Cada compra no anulada trae **Repetir**: abre el formulario precargado con su producto, cantidad y costo, editable, para registrarla de nuevo con fecha de hoy.
-
-## Inventario
-
-**Ruta:** barra inferior → **Inventario**.
-
-Muestra el valor total del inventario, el stock real por producto y por lote, con el costo de cada lote. La lista incluye también los productos con stock 0 (un producto recién creado ya no parece una creación fallida).
-
-### Productos
-
-- **Crear un producto:** toca **Crear producto** y escribe solo el **nombre**, el **precio de venta** y si es **favorito**; el resto (stock mínimo, unidad, venta por peso, código y nota) queda plegado en **Más datos (opcional)**. El producto nace **sin stock** (el formulario no pide stock ni coste): al guardarlo, la app ofrece **Registrar compra de este producto** para darle stock y coste en Compras; si venías de Compras o de Ventas porque la búsqueda no lo encontró, vas directo a esa compra sin paso intermedio, y desde Ventas, al guardar la compra, vuelves a la venta con el producto ya en el carrito. Mientras escribes, la app sugiere productos existentes parecidos («¿quisiste decir…?») para no duplicar; el nombre se guarda con la primera letra en mayúscula y el resto en minúscula. «Café» y «Cafe» son el mismo producto: si ya existe uno, el otro se rechaza como duplicado (las tildes no cuentan al comparar, pero el nombre guardado las conserva). Opcionalmente, un **código** (por ejemplo el de barras) para buscarlo rápido tecleándolo en el buscador; el código también se ve en la lista, debajo del nombre y va en el CSV.
-- **Editar y archivar:** mantén pulsado un producto (o toca **⋯** en su fila) para abrir sus opciones: **Editar**, **Favorito**, **Ajustar stock** (merma o sobrante de ese producto, sin salir de Inventario) o **Archivar**. Al desplegar un producto también puedes cambiar su **precio de venta** en un solo campo con **Guardar precio**. Solo se puede archivar un producto **sin stock** (stock = 0). Los archivados se ven con **Ver archivados** y se restauran desde el mismo menú.
-- **Buscar y filtrar:** busca por nombre o código con la misma regla que en Ventas (sin tildes, varias palabras, «aceite 1l»; con texto el más exacto primero, sin texto alfabético) y filtra con los botones **Todos / Con existencia / Agotados / Stock bajo**. Los avisos de agotados y stock bajo del Inicio abren el Inventario con ese filtro ya aplicado. Si la búsqueda no da resultados, aparece **Crear «nombre buscado»**: abre el formulario con ese nombre ya escrito (igual que en Ventas).
-- **Stock bajo y agotado:** la lista marca los productos con poco stock o sin stock, y la app puede avisar con notificaciones (ver [Ajustes](#ajustes)).
-
-> Un producto sin stock no se puede vender: en Ventas no aparece entre los vendibles, pero si lo buscas sale nombrado en la sección **Agotados** con **Registrar compra**.
->
-> La Merma / Ajuste y su historial «Últimos ajustes» viven en **Caja** (botones «Registrar merma» y «Registrar gasto») y también se abren desde la fila de cada producto en Inventario (**⋯ → Ajustar stock**). **Compartir precios** y exportar/importar **CSV** están en el menú plegado **Más acciones**, junto a Crear producto.
-
-## Caja y arqueos
-
-La caja vive en el **Inicio** (saldo) y en **Caja** (arqueos y movimientos).
-
-### Movimientos de caja
-
-Todo lo que entra o sale de la caja queda registrado automáticamente: ventas en efectivo, gastos pagados en efectivo y el dinero que el dueño mete o saca. Cada movimiento guarda fecha, tipo, monto, concepto y método de pago. Si el saldo baja de cero, la app muestra una **alerta de caja negativa**. Los movimientos no tienen una lista propia visible: se ven reflejados en el saldo de caja, en el arqueo y en los asientos del Libro diario.
-
-### Arqueo
-
-El arqueo compara lo que **debería** haber en caja (saldo del sistema) con lo que **hay físicamente**.
-
-1. Ve a **Caja** y toca **Registrar arqueo** (tarjeta **Merma, gastos y arqueo**, la primera de la pantalla): se abre directo el formulario de arqueo (o usa el botón **Registrar arqueo** de los Accesos rápidos del Inicio, que te lleva directo ahí).
-2. Escribe el dinero real que contaste en la caja.
-3. La diferencia se muestra **en vivo** mientras escribes el contado (**Cuadra ✓**, **Sobra …** o **Falta …**). Toca **Registrar arqueo** dentro del formulario para guardarlo directamente, sin confirmación intermedia: si falta dinero es un **faltante**, si sobra es un **sobrante**, y lo guarda con la fecha y una nota opcional.
-4. La diferencia queda registrada como ajuste de caja: la caja pasa a decir lo que contaste, y el sobrante o faltante cuenta en la ganancia del período.
-
-La app avisa con una notificación si llega la hora de arqueo y no hay arqueo registrado hoy.
-
-**Corregir un arqueo.** Si tecleaste mal el contado o contaste mal, no hace falta hacer otro arqueo: en **Caja → Registrar arqueo → Últimos arqueos** (con **Ver más** llegas a los viejos) toca **Corregir** en ese arqueo. El diálogo trae el contado precargado: escribe el bueno, deja el motivo **Error al teclear** (o elige otro) y lee la frase de resumen («La caja bajará … y quedará en …») antes de tocar **Guardar corrección**. Si el arqueo no debió existir, toca **Anular este arqueo** en el mismo diálogo: la caja vuelve a lo que el sistema esperaba, como si la diferencia no hubiera existido; un arqueo anulado se revive corrigiéndolo y escribiendo otro contado. Si tienes PIN activo, se pide al guardar. La corrección se registra hoy aunque el arqueo sea de un período ya cerrado (el cierre viejo no se reescribe), y bajo el arqueo queda la línea de qué era y qué quedó. Si la caja quedaría negativa porque ese dinero ya se usó, el resumen te avisa y aun así puedes guardar.
-
-## Caja
+- **Inversión / Ganancia sin retirar:** línea azul tocable con los dos sacos; lleva a Caja.
+- **Hoy:** vendido hoy (importe y número), ganancia de hoy (ventas de hoy menos costo y gastos de hoy), caja ahora, fiados que vencen hoy y si el arqueo de hoy está hecho o sin hacer, sin cerrar nada.
+- **Agotados / bajos:** fila discreta con el conteo; tocarla abre Inventario con ese filtro.
+- **Accesos rápidos:** **Nueva venta**, **Nueva compra**, **Nuevo gasto**, **Registrar arqueo** y **Cobrar fiados**.
+- **Avisos útiles:** solo tres — stock bajo o agotado, fiados vencidos y caja sin cerrar. Los gráficos viven en **Resúmenes → Ver gráficos**, bajo demanda.
+- **¿Con cuánto dinero empiezas?:** si la caja está a 0 y todavía no hay movimientos, Inicio lo pregunta; el dinero entra como inversión. También puedes empezar sin dinero.
 
 **Ruta:** **Más → Caja**.
 
@@ -174,12 +31,12 @@ Esta sección agrupa el movimiento del dueño, los gastos, la merma, el arqueo y
 
 ### Movimiento del dueño
 
-- **Meter dinero:** dinero tuyo que entra a la tienda (para empezar o para reforzar la caja). Escribe el monto y una nota opcional.
-- **Sacar dinero:** dinero que sale de la caja para ti. Escribe el monto y un concepto (obligatorio). No hay que elegir de dónde sale: la app lo descuenta primero de la ganancia y después del dinero metido, por dentro.
-- **Dejar ganancia en la tienda:** la ganancia que decides no sacar y que pase a ser dinero de la tienda (monto que escribes tú cada vez, con atajos **Todo**/**Mitad** y **Deshacer** en el aviso). No mueve efectivo: cambia de bolsillo, de «ganancia por sacar» a dinero metido.
+- **Añadir inversión:** dinero tuyo que entra a la tienda (para empezar o para reforzar la caja). Escribe el monto y una nota opcional.
+- **Retirar ganancias / Retirar inversión:** dos sacos separados, nunca mezclados. Cada uno tiene su máximo (ganancia sin retirar / inversión puesta) y además solo se puede retirar el efectivo que hay en caja: lo que está en mercancía o por cobrar todavía no es efectivo. El diálogo dice cuánto queda de cada saco y lleva **Retirar el máximo**. Concepto obligatorio; PIN si está activo.
+- **Dejar ganancia en la tienda:** la ganancia que decides no retirar y que pasa a ser inversión (monto que escribes tú cada vez, con atajos **Todo**/**Mitad** y **Deshacer** en el aviso). No mueve efectivo: cambia de saco, de ganancia sin retirar a inversión.
 - **Tu tienda hoy:** tarjeta en Caja (con acceso desde Inicio) con lo que vale la tienda hoy de todo el historial: efectivo, mercancía **a costo** (nunca a precio de venta) y lo por cobrar, en dos bloques que suman lo mismo.
 - **Corregir un movimiento:** en el historial, meter/sacar/dejar ganancia tienen **Corregir**: escribe el monto bueno encima del que viene puesto, deja el motivo y guarda; la frase de resumen dice cómo quedará la caja. Anular lo deja en cero sin borrarlo, y queda el rastro de antes y después.
-- La pantalla muestra **Puedes sacar ahora**: el efectivo real que hay en caja y es tuyo para sacar, nunca más que el cajón. Lo que tienes en la tienda pero **no está en efectivo** (mercancía o fiados por cobrar) se nombra aparte: no se puede sacar hasta que entre a caja. También se ve lo **por cobrar a clientes**. Si intentas sacar más, el aviso dice el máximo real en efectivo. Si hay PIN activo, sacar dinero lo pide.
+- La pantalla muestra los dos sacos (**Inversión puesta** y **Ganancia sin retirar**), el efectivo en caja y lo **por cobrar a clientes**. Si intentas retirar más que el saco o que el efectivo, el aviso dice el máximo real de hoy.
 - Los movimientos viejos de socios y repartos, si los hubiera de una versión anterior, siguen en el historial con su monto de siempre; no se pierde ninguno.
 
 ### Gastos y merma
@@ -188,7 +45,7 @@ Esta sección agrupa el movimiento del dueño, los gastos, la merma, el arqueo y
 2. Toca **Registrar merma**, busca el producto en el buscador (como en Compras), elige **Quitar (merma)** o **Añadir (sobrante)**, escribe la cantidad y confirma: la confirmación es una sola frase con la pérdida o el costo. El motivo viene puesto según el lado y se puede cambiar; no hay motivo «Vencimiento» porque no se venden perecederos. Los sobrantes con costo 0 no muestran pérdida en el historial. Si te equivocas al teclear un ajuste, en **Últimos ajustes** (con **Ver más** para los viejos) cada ajuste tiene botón **Corregir**: escribe la cantidad buena, revisa la frase de cómo quedará la existencia y guarda; también puedes **Anular este ajuste** en el mismo diálogo, y un ajuste anulado se revive escribiendo una cantidad. Si el ajuste es de un período ya cerrado, la corrección se registra hoy sin reescribir el cierre.
 3. Toca **Registrar arqueo** para abrir el formulario de arqueo (ver [Caja y arqueos](#caja-y-arqueos)).
 
-Si el gasto lo pagaste **de tu bolsillo** y no de la caja, toca **Lo pagué de mi bolsillo**: se anota como dinero que pusiste en la tienda y el gasto a la vez, y la caja no se mueve (si el gasto supera lo que hay en caja, la app te lo propone en el propio formulario, o **Meter dinero** con el faltante, sin perder lo tecleado). Un gasto del período abierto se puede **corregir** (monto o concepto, con rastro) desde el historial, y si en realidad **no era gasto** toca **No era gasto**: «Saqué dinero para mí» lo convierte en salida del dueño, y «Era mercancía para vender» lo entra como compra si sigue en la tienda. Los gastos afectan a la **ganancia neta** del período. La pantalla muestra el total por categoría **acumulado (todo el historial, no solo el período)**.
+Si el gasto lo pagaste **de tu bolsillo** y no de la caja, toca **Lo pagué de mi bolsillo**: se anota como dinero que pusiste en la tienda y el gasto a la vez, y la caja no se mueve (si el gasto supera lo que hay en caja, la app te lo propone en el propio formulario, o **Añadir inversión** con el faltante, sin perder lo tecleado). Un gasto del período abierto se puede **corregir** (monto o concepto, con rastro) desde el historial, y si en realidad **no era gasto** toca **No era gasto**: «Saqué dinero para mí» lo convierte en salida del dueño, y «Era mercancía para vender» lo entra como compra si sigue en la tienda. Los gastos afectan a la **ganancia neta** del período. La pantalla muestra el total por categoría **acumulado (todo el historial, no solo el período)**.
 
 ### Historial único
 
@@ -315,7 +172,7 @@ Ajustes es un menú corto de 6 filas: tocar una fila abre esa sección en su pro
 
 Si otra pestaña de Tienda Pro está abierta, aparece un banner arriba del menú de Ajustes para cerrarla y evitar conflictos de datos: la sesión es compartida entre pestañas, así que conviene cerrar una de las dos.
 
-Sin sesión de nube, el indicador del header dice **«Sin nube»**: los cambios se guardan solo en este teléfono. No hay cola de sincronización que se vacíe porque no hay a dónde mandar nada; en cuanto entres con tu cuenta de Google en **Nube y sincronización**, la primera sincronización manda todo lo guardado.
+Al abrir con sesión guardada, el indicador dice **«Comprobando sesión…»** hasta restaurarla sola; **«Sin sesión»** solo sale cuando está comprobado que no hay sesión guardada. Sin sesión de nube, el indicador del header dice **«Sin nube»**: los cambios se guardan solo en este teléfono. No hay cola de sincronización que se vacíe porque no hay a dónde mandar nada; en cuanto entres con tu cuenta de Google en **Nube y sincronización**, la primera sincronización manda todo lo guardado.
 
 ### Actualizaciones de la app
 

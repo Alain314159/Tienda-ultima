@@ -88,6 +88,41 @@ export function useMovimientoDuenoCaja(deps: {
   const cajaStore = useCajaStore();
 
   const sacarForm = ref({ monto: '', concepto: '' });
+  /** Saco elegido al retirar: ganancias o inversión, nunca mezclado. */
+  const sacarSaco = ref<'ganancia' | 'inversion'>('ganancia');
+  const maximoSacarSaco = computed(() =>
+    m(
+      Math.min(
+        sacarSaco.value === 'ganancia' ? capitalStore.gananciaSinRetirar : capitalStore.inversionDisponible,
+        Math.max(0, cajaStore.saldoCaja)
+      )
+    )
+  );
+  const fraseSacar = computed(() => {
+    const monto = nDinero(sacarForm.value.monto);
+    const ganancia = capitalStore.gananciaSinRetirar;
+    const inversion = capitalStore.inversionDisponible;
+    const quedaGanancia = sacarSaco.value === 'ganancia' ? m(ganancia - monto) : ganancia;
+    const quedaInversion = sacarSaco.value === 'inversion' ? m(inversion - monto) : inversion;
+    let frase =
+      'Tras retirar quedan: ganancia sin retirar ' +
+      fmt(Math.max(0, quedaGanancia)) +
+      ' · inversión ' +
+      fmt(Math.max(0, quedaInversion)) +
+      '.';
+    const enSaco = sacarSaco.value === 'ganancia' ? ganancia : inversion;
+    if (enSaco > Math.max(0, cajaStore.saldoCaja)) {
+      frase +=
+        ' Hoy solo puedes sacar ' +
+        fmt(maximoSacarSaco.value) +
+        ' en efectivo; el resto de ese saco está en mercancía o por cobrar, no en el cajón.';
+    }
+    return frase;
+  });
+  function abrirRetirar(saco: 'ganancia' | 'inversion') {
+    sacarSaco.value = saco;
+    ui.retiroAbierto = true;
+  }
   const meterForm = ref({ monto: '', nota: '' });
   const dejarForm = ref({ monto: '', nota: '' });
   const dejarAbierto = ref(false);
@@ -112,12 +147,12 @@ export function useMovimientoDuenoCaja(deps: {
       if (guardandoDueno.value) return;
       guardandoDueno.value = true;
       try {
-        await capitalStore.registrarSalidaDueno({ ...sacarForm.value });
+        await capitalStore.registrarSalidaDueno({ ...sacarForm.value, saco: sacarSaco.value });
         sacarForm.value = { monto: '', concepto: '' };
         ui.retiroAbierto = false;
-        toastMsg('Dinero sacado');
+        toastMsg(sacarSaco.value === 'ganancia' ? 'Ganancias retiradas' : 'Inversión retirada');
       } catch (e) {
-        mostrarError(e, { contexto: 'No se pudo sacar el dinero' });
+        mostrarError(e, { contexto: 'No se pudo retirar' });
       } finally {
         guardandoDueno.value = false;
       }
@@ -149,7 +184,7 @@ export function useMovimientoDuenoCaja(deps: {
     );
     if (aviso) {
       ui.confirmar({
-        titulo: 'Meter dinero',
+        titulo: 'Añadir inversión',
         msg: aviso,
         onOk: () => void meterDineroConfirmado(),
       });
@@ -304,6 +339,10 @@ export function useMovimientoDuenoCaja(deps: {
 
   return {
     sacarForm,
+    sacarSaco,
+    maximoSacarSaco,
+    fraseSacar,
+    abrirRetirar,
     meterForm,
     dejarForm,
     dejarAbierto,

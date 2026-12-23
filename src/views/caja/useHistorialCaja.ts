@@ -102,7 +102,7 @@ export function useHistorialCaja() {
         id: 'socio-' + s.id,
         tipo: 'Movimiento del dueño',
         fecha: s.fecha || '',
-        titulo: 'Metió dinero',
+        titulo: 'Añadió inversión',
         detalle:
           (s.nombre ? s.nombre + ' · ' : '') + 'dinero inicial' + (s.activo === false ? ' (socio ya no activo)' : ''),
         monto: n(s.aporte),
@@ -167,8 +167,8 @@ export function useHistorialCaja() {
         titulo: inicial
           ? 'Dinero inicial de la tienda'
           : x.anulado || n(x.monto) === 0
-            ? 'Metió dinero (anulado)'
-            : 'Metió dinero',
+            ? 'Añadió inversión (anulado)'
+            : 'Añadió inversión',
         detalle: [
           x.nota || (socio ? socio.nombre : 'Dinero metido en la tienda'),
           socio && socio.activo === false ? '(socio ya no activo)' : '',
@@ -188,8 +188,8 @@ export function useHistorialCaja() {
                 tipo: 'meter',
                 ids: [x.id],
                 monto: n(x.monto),
-                titulo: 'Corregir dinero que metiste',
-                detalle: x.nota || 'Dinero metido en la tienda',
+                titulo: 'Corregir inversión añadida',
+                detalle: x.nota || 'Inversión añadida a la tienda',
                 fecha: x.fecha,
               }
             : undefined,
@@ -238,7 +238,14 @@ export function useHistorialCaja() {
         id: 'retiro-' + filas.map((r) => r.id).join('-'),
         tipo: 'Movimiento del dueño',
         fecha: filas[0].fecha,
-        titulo: monto === 0 ? 'Sacó dinero (anulado)' : 'Sacó dinero',
+        titulo:
+          monto === 0
+            ? 'Retiro anulado'
+            : filas.every((r) => (r.tipoRetiro || 'ganancia') === 'ganancia')
+              ? 'Retiró ganancias'
+              : filas.every((r) => r.tipoRetiro === 'capital')
+                ? 'Retiró inversión'
+                : 'Sacó dinero (ganancia e inversión, de antes)',
         detalle: [
           filas[0].concepto || '',
           socio && socio.activo === false ? '(socio ya no activo)' : '',
@@ -256,7 +263,7 @@ export function useHistorialCaja() {
               tipo: 'sacar',
               ids: filas.map((r) => r.id),
               monto,
-              titulo: 'Corregir dinero que sacaste',
+              titulo: 'Corregir retiro',
               detalle: filas[0].concepto || 'Dinero sacado',
               fecha: filas[0].fecha,
             }

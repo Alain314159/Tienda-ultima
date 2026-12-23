@@ -113,7 +113,12 @@ export const useUIStore = defineStore('ui', () => {
   const focusVenta = ref(false);
   const ventaExpandida = ref<string | null>(null);
   const busqProd = ref('');
-  const filtroStock = ref<'todos' | 'con-existencia' | 'agotados' | 'bajos' | null>(null);
+  // Por defecto «Con existencia» (pedido de Alain 2026-12-23): al entrar
+  // a Inventario se ve lo que hay para vender; agotados/bajos/todos a
+  // un toque. Buscar ignora el filtro (ver productosFiltrados).
+  const filtroStock = ref<'todos' | 'con-existencia' | 'agotados' | 'bajos' | null>('con-existencia');
+  /** El filtro lo puso otra vista (alerta de Inicio) para esta entrada. */
+  const filtroStockDesdeFuera = ref(false);
   const mostrarArchivados = ref(false);
 
   /** Actualiza la búsqueda del buscador de Ventas. */
@@ -138,13 +143,15 @@ export const useUIStore = defineStore('ui', () => {
   }
 
   /** Activa el filtro de stock ('todos' | 'con-existencia' | 'agotados' | 'bajos' | null). */
-  function setFiltroStock(filtro: string) {
+  function setFiltroStock(filtro: string, desdeFuera = false) {
     filtroStock.value = (filtro || null) as 'todos' | 'con-existencia' | 'agotados' | 'bajos' | null;
+    filtroStockDesdeFuera.value = desdeFuera;
   }
 
   /** Limpia el filtro de stock. */
   function limpiarFiltroStock() {
-    filtroStock.value = null;
+    filtroStock.value = 'con-existencia';
+    filtroStockDesdeFuera.value = false;
   }
 
   /** Toggle para mostrar/ocultar productos archivados. */
@@ -670,6 +677,7 @@ export const useUIStore = defineStore('ui', () => {
     ventaExpandida,
     busqProd,
     filtroStock,
+    filtroStockDesdeFuera,
     mostrarArchivados,
     confirm,
     prompt,

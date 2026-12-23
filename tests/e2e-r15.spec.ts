@@ -90,10 +90,10 @@ async function aportar(page: Page, monto = '1000') {
   await esperar(700);
   await page.click('.sheet button:has-text("Caja")');
   await esperar(1200);
-  await page.locator('section:visible button:has-text("Meter dinero")').first().click();
+  await page.locator('section:visible button:has-text("Añadir inversión")').first().click();
   await esperar(600);
   await page.fill('#meter-monto', monto);
-  await page.locator('.modal-box button:has-text("Meter dinero")').filter({ visible: true }).first().click();
+  await page.locator('.modal-box button:has-text("Añadir inversión")').filter({ visible: true }).first().click();
   await esperar(1200);
 }
 
@@ -219,8 +219,8 @@ test('Sin socios (ADR-0016): Caja no crea socios y ofrece meter/sacar dinero', a
   await esperar(1200);
 
   await expect(page.locator('section:visible')).toContainText('Movimiento del dueño');
-  await expect(page.locator('section:visible button:has-text("Meter dinero")').first()).toBeVisible();
-  await expect(page.locator('section:visible button:has-text("Sacar dinero")').first()).toBeVisible();
+  await expect(page.locator('section:visible button:has-text("Añadir inversión")').first()).toBeVisible();
+  await expect(page.locator('section:visible button:has-text("Retirar ganancias")').first()).toBeVisible();
   await expect(page.locator('#socio-nombre')).toHaveCount(0);
   expect(await leerDB(page, 'socios', (arr) => arr.length)).toBe(0);
   expect(errores).toEqual([]);

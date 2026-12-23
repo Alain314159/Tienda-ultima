@@ -291,10 +291,11 @@ describe('sin socios: totales con datos viejos, antes y después', () => {
     expect(w.find('#retiro-socio').exists()).toBe(false);
     expect(w.find('#aporte-socio').exists()).toBe(false);
     expect(w.find('#migrar-socio').exists()).toBe(false);
-    expect(texto).toContain('Meter dinero');
-    expect(texto).toContain('Sacar dinero');
+    expect(texto).toContain('Añadir inversión');
+    expect(texto).toContain('Retirar ganancias');
+    expect(texto).toContain('Retirar inversión');
     // Puedes sacar ahora = menor entre disponible (2400) y caja (2350).
-    expect(texto).toContain('Puedes sacar ahora: $2,350.00');
+    expect(texto).toContain('Inversión: $2,170.00 · Ganancia sin retirar: $230.00');
     w.unmount();
   });
 });
@@ -305,12 +306,12 @@ describe('sin socios: meter y sacar dinero', () => {
     await sembrarDatosViejos();
     const w = mount(CajaView, { global: { components: { Icon: AppIcon }, stubs: { teleport: true } } });
     await flushPromises();
-    const meter = w.findAll('button').filter((b) => b.text().includes('Meter dinero'))[0];
+    const meter = w.findAll('button').filter((b) => b.text().includes('Añadir inversión'))[0];
     await meter.trigger('click');
     await flushPromises();
     await w.find('#meter-monto').setValue('100');
     await w.find('#meter-nota').setValue('de mi bolsillo');
-    const confirmar = w.findAll('.modal button').filter((b) => b.text().trim() === 'Meter dinero')[0];
+    const confirmar = w.findAll('.modal button').filter((b) => b.text().trim() === 'Añadir inversión')[0];
     await confirmar.trigger('click');
     await esperar(() => useCapitalStore().aportesTotal === 1350);
 
@@ -323,19 +324,18 @@ describe('sin socios: meter y sacar dinero', () => {
     w.unmount();
   });
 
-  it('sacar cruzando ganancia y capital escribe dos filas de siempre, atómicas', async () => {
+  it('retirar inversión no toca la ganancia: una sola fila de capital', async () => {
     await sembrarDatosViejos();
     const capital = useCapitalStore();
-    // Disponible: ganancia 230 + capital 2170. Sacar 300 = 230 + 70.
-    const r = await capital.registrarSalidaDueno({ monto: 300, concepto: 'para mí' });
-    expect(r.filas).toBe(2);
+    // Sacos: ganancia 230 + inversión 2170. Retirar 300 de inversión.
+    const r = await capital.registrarSalidaDueno({ monto: 300, concepto: 'para mí', saco: 'inversion' });
+    expect(r.filas).toBe(1);
     const nuevas = (await db.retiros.toArray()).filter((x) => x.concepto === 'para mí');
-    expect(nuevas).toHaveLength(2);
-    const porTipo = Object.fromEntries(nuevas.map((x) => [x.tipoRetiro, x.monto]));
-    expect(porTipo).toEqual({ ganancia: 230, capital: 70 });
-    expect(nuevas.every((x) => (x.socioId ?? null) === null)).toBe(true);
-    expect(capital.retirosTotal).toBe(700);
-    expect(capital.disponibleDueno).toBe(2100);
+    expect(nuevas).toHaveLength(1);
+    expect(nuevas[0].tipoRetiro).toBe('capital');
+    expect(nuevas[0].monto).toBe(300);
+    expect(capital.gananciaSinRetirar).toBe(230);
+    expect(capital.inversionDisponible).toBe(1870);
     expect(await saldoCajaFresco()).toBe(2050);
     // Ninguna fila vieja se tocó.
     expect(await db.socios.count()).toBe(3);
@@ -350,28 +350,37 @@ describe('sin socios: meter y sacar dinero', () => {
     const capital = useCapitalStore();
     // Ganancia disponible -100, capital disponible 500: puede sacar 400.
     expect(capital.disponibleDueno).toBe(400);
-    await expect(capital.registrarSalidaDueno({ monto: 401, concepto: 'x' })).rejects.toThrow(
-      /Solo puedes sacar ahora \$400\.00/
+    // De ganancia no hay nada (pérdida); de inversión hay 500.
+    await expect(capital.registrarSalidaDueno({ monto: 1, concepto: 'x', saco: 'ganancia' })).rejects.toThrow(
+      /Solo puedes retirar \$0\.00/
     );
     expect(await db.retiros.count()).toBe(0);
-    const r = await capital.registrarSalidaDueno({ monto: 400, concepto: 'todo lo mío' });
+    const r = await capital.registrarSalidaDueno({ monto: 400, concepto: 'todo lo mío', saco: 'inversion' });
     expect(r.filas).toBe(1);
     const fila = (await db.retiros.toArray())[0];
     expect(fila.tipoRetiro).toBe('capital');
     expect(fila.monto).toBe(400);
-    expect(capital.disponibleDueno).toBe(0);
+    expect(capital.inversionDisponible).toBe(100);
   });
 
   it('sacar más que el efectivo en caja se rechaza sin escribir', async () => {
     await sembrarDatosViejos();
     const capital = useCapitalStore();
     // Disponible 2400 pero en caja hay 2350.
-    await expect(capital.registrarSalidaDueno({ monto: 2400, concepto: 'x' })).rejects.toThrow(
-      /Solo puedes sacar ahora \$2,350\.00/
+    // Inversión 2170 pero en caja 2350: el saco manda.
+    await expect(capital.registrarSalidaDueno({ monto: 2400, concepto: 'x', saco: 'inversion' })).rejects.toThrow(
+      /Solo puedes retirar \$2,170\.00/
     );
     expect(await db.retiros.count()).toBe(3);
-    await expect(capital.registrarSalidaDueno({ monto: 10, concepto: '' })).rejects.toThrow('Concepto obligatorio');
-    await expect(capital.registrarSalidaDueno({ monto: '1e999', concepto: 'x' })).rejects.toThrow('Monto inválido');
+    await expect(capital.registrarSalidaDueno({ monto: 10, concepto: '', saco: 'ganancia' })).rejects.toThrow(
+      'Concepto obligatorio'
+    );
+    await expect(capital.registrarSalidaDueno({ monto: '1e999', concepto: 'x', saco: 'ganancia' })).rejects.toThrow(
+      'Monto inválido'
+    );
+    await expect(capital.registrarSalidaDueno({ monto: 10, concepto: 'x' })).rejects.toThrow(
+      'Elige si retiras ganancias o inversión'
+    );
   });
 
   it('dividirSalidaDueno: casos borde', () => {

@@ -19,7 +19,9 @@
  *   reciente (más de un día) o aún ninguna.
  * - Reconectando… (ámbar): la sesión no se pudo comprobar (sin red al
  *   arrancar); se reintenta sola, sin cerrar la sesión.
- * - Sin sesión (gris): no hay cuenta de Google conectada.
+ * - Comprobando sesión… (gris): hay sesión guardada y se está
+ *   restaurando; nunca «Sin sesión» falso en ese rato.
+ * - Sin sesión (gris): comprobado que no hay cuenta conectada.
  * - N en cola (ámbar, Lote A5): hay ventas de este teléfono sin subir;
  *   manda sobre «Sin conexión» / «Al día» / «Sin sesión» porque el que
  *   vende sin internet tiene que ver que sus ventas están esperando
@@ -161,6 +163,13 @@ const estadoBase = computed(() => {
       return { clave: 'error', texto: 'Error de sync', clase: 'off', aria: 'Error de sync' };
     case 'sin-sincronizar':
       return { clave: 'sin-sincronizar', texto: 'Sin sincronizar', clase: 'warn', aria: 'Sin sincronizar' };
+    case 'comprobando-sesion':
+      return {
+        clave: 'comprobando-sesion',
+        texto: 'Comprobando sesión…',
+        clase: 'idle',
+        aria: 'Comprobando sesión',
+      };
     case 'sesion-pendiente':
       return { clave: 'sesion-pendiente', texto: 'Reconectando…', clase: 'warn', aria: 'Reconectando' };
     default:

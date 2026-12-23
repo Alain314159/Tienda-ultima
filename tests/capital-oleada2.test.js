@@ -322,7 +322,7 @@ describe('medios pares por sync (frente 05, condición que manda)', () => {
     expect(capital.fantasmaDejado).toBe(600);
     // Sin capa serían 1000 ganancia + 600 capital fantasma.
     expect(capital.disponibleDueno).toBe(1000);
-    await expect(capital.registrarSalidaDueno({ monto: 1600, concepto: 'todo' })).rejects.toThrow();
+    await expect(capital.registrarSalidaDueno({ monto: 1600, concepto: 'todo', saco: 'ganancia' })).rejects.toThrow();
 
     await capital.repararTraspasoHuerfano('trasp-huerfano', 'completar');
     expect(capital.huerfanosTraspaso).toHaveLength(0);
@@ -359,12 +359,32 @@ describe('corregir movimiento del dueño (frente 19)', () => {
     await db.config.put({ key: 'cfg', value: { capitalInicial: 1000, periodoInicio: PERIODO_INI } });
     await sembrarVenta({ total: 200, ganancia: 200 });
     const capital = await cargarCapital();
-    const salida = await capital.registrarSalidaDueno({ monto: 300, concepto: 'para la casa' });
-    expect(salida.filas).toBe(2);
+    // Salida vieja con grupo (antes de los sacos): 200 ganancia + 100 capital.
+    await db.retiros.bulkPut([
+      {
+        id: 'r-vieja-g',
+        fecha: '2026-10-05T10:00:00.000Z',
+        monto: 200,
+        concepto: 'para la casa',
+        tipoRetiro: 'ganancia',
+        socioId: null,
+        grupoId: 'grp-viejo',
+      },
+      {
+        id: 'r-vieja-c',
+        fecha: '2026-10-05T10:00:00.000Z',
+        monto: 100,
+        concepto: 'para la casa',
+        tipoRetiro: 'capital',
+        socioId: null,
+        grupoId: 'grp-viejo',
+      },
+    ]);
+    await capital.cargarRetiros();
     expect(await saldoCajaFresco()).toBe(900);
 
     const { historialUnico } = useHistorialCaja();
-    const item = historialUnico.value.find((x) => x.titulo === 'Sacó dinero');
+    const item = historialUnico.value.find((x) => x.titulo.includes('ganancia e inversión'));
     expect(item.monto).toBe(300);
     expect(item.corregible.ids).toHaveLength(2);
 
@@ -429,7 +449,7 @@ describe('corregir movimiento del dueño (frente 19)', () => {
     config.cfg.capitalInicial = 500;
     await db.config.put({ key: 'cfg', value: { capitalInicial: 500, periodoInicio: PERIODO_INI } });
     const capital = await cargarCapital();
-    const salida = await capital.registrarSalidaDueno({ monto: 400, concepto: 'para mí' });
+    const salida = await capital.registrarSalidaDueno({ monto: 400, concepto: 'para mí', saco: 'inversion' });
     // Sin excluir el grupo, 500 > disponible 100 y rechazaría; excluyendo cabe justo.
     const r = await capital.corregirMovimientoDueno({
       tipo: 'sacar',
@@ -488,7 +508,9 @@ describe('corregir movimiento del dueño (frente 19)', () => {
     ]);
     await cargarCapital();
     const { historialUnico } = useHistorialCaja();
-    const salidas = historialUnico.value.filter((x) => x.titulo === 'Sacó dinero');
+    const salidas = historialUnico.value.filter(
+      (x) => x.titulo.startsWith('Retiró') || x.titulo.startsWith('Sacó dinero')
+    );
     expect(salidas.map((x) => x.monto).sort((a, b) => a - b)).toEqual([10, 20, 30, 200]);
     expect(salidas.filter((x) => x.avisoViejo)).toHaveLength(3);
   });

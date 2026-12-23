@@ -156,6 +156,8 @@ describe('Inventario: productosFiltrados con la misma regla', () => {
     const productos = useProductosStore();
     const ui = useUIStore();
 
+    // Buscar ignora el filtro por defecto «Con existencia»: el exacto
+    // agotado aparece igual (Alain 2026-12-23).
     ui.busqProd = 'arroz';
     expect(productos.productosFiltrados.map((p) => p.id)).toEqual(['exacto', 'negro']);
 
@@ -163,11 +165,12 @@ describe('Inventario: productosFiltrados con la misma regla', () => {
     expect(productos.productosFiltrados.map((p) => p.id)).toEqual(['exacto', 'negro', 'arch']);
     ui.mostrarArchivados = false;
 
+    // Sin buscar manda el defecto «Con existencia»: solo el que tiene.
     ui.busqProd = '';
-    expect(productos.productosFiltrados.map((p) => p.id)).toEqual(['ajo', 'exacto', 'negro']);
-
-    ui.filtroStock = 'con-existencia';
     expect(productos.productosFiltrados.map((p) => p.id)).toEqual(['negro']);
+
+    ui.filtroStock = 'todos';
+    expect(productos.productosFiltrados.map((p) => p.id)).toEqual(['ajo', 'exacto', 'negro']);
   });
 });
 

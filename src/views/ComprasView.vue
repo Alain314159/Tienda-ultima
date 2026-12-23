@@ -210,7 +210,7 @@
             placeholder="Monto"
           />
           <button type="button" class="btn ok" :disabled="metiendoDinero" @click="meterDineroAhora">
-            {{ metiendoDinero ? 'Metiendo…' : 'Meter dinero ahora' }}
+            {{ metiendoDinero ? 'Metiendo…' : 'Añadir inversión ahora' }}
           </button>
         </div>
       </div>

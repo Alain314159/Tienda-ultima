@@ -384,13 +384,16 @@ describe('C-P6: búsqueda/filtros/formularios fuera de los stores de datos', () 
     expect(prods.productosFiltrados.map((p) => p.id)).toEqual(['p2']);
     ui.setFiltroStock('con-existencia');
     expect(prods.productosFiltrados.map((p) => p.id)).toEqual(['p1']);
+    // Limpiar vuelve al defecto «Con existencia» (Alain 2026-12-23).
     ui.limpiarFiltroStock();
-    expect(prods.productosFiltrados.map((p) => p.id).sort()).toEqual(['p1', 'p2']);
+    expect(ui.filtroStock).toBe('con-existencia');
+    expect(prods.productosFiltrados.map((p) => p.id)).toEqual(['p1']);
 
+    // Buscar encuentra también el agotado aunque el filtro lo oculte.
     ui.setBusqProd('b');
     expect(prods.productosFiltrados.map((p) => p.id)).toEqual(['p2']);
     ui.setBusqProd('');
-    expect(prods.productosFiltrados).toHaveLength(2);
+    expect(prods.productosFiltrados).toHaveLength(1);
   });
 });
 

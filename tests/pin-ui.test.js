@@ -380,7 +380,7 @@ describe('PIN: sacar dinero', () => {
     await flushPromises();
 
     // El botón Sacar dinero DENTRO del modal (el otro solo lo abre)
-    const btnRetirar = w.findAll('.modal button').filter((b) => b.text().trim() === 'Sacar dinero');
+    const btnRetirar = w.findAll('.modal button').filter((b) => b.text().trim() === 'Retirar ganancias');
     expect(btnRetirar.length).toBe(1);
     await btnRetirar[0].trigger('click');
     await flushPromises();

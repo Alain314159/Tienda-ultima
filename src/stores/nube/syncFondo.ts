@@ -27,6 +27,15 @@ export const INTERVALO_FONDO_MS = 45 * 1000;
 export const ESPERA_PRIMERA_VUELTA_MS = 30 * 1000;
 
 /**
+ * Con sesión guardada, la primera vuelta espera solo ~3 s (bug de
+ * Alain 2026-12-23): la sesión se restaura sola nada más abrir, sin
+ * tocar el indicador, y el coste de importar Supabase cae tras el
+ * primer pintado igual. Sin sesión guardada no hay nada que restaurar
+ * y se mantiene la espera larga de REN-P2.
+ */
+export const ESPERA_PRIMERA_VUELTA_CON_SESION_MS = 3 * 1000;
+
+/**
  * Ritmo de la sync de fondo tras una vuelta fallida (P1-B): 5 minutos en
  * vez de 45 s. Con internet intermitente, reintentar cada 45 s solo gasta
  * datos y batería; al recuperar, la primera vuelta correcta vuelve al
@@ -229,7 +238,11 @@ export function crearSyncFondo(deps: DepsSyncFondo) {
     intervaloBaseMs = opciones.intervaloMs ?? INTERVALO_FONDO_MS;
     intervaloFalloMs = opciones.intervaloFalloMs ?? INTERVALO_FONDO_FALLO_MS;
     const gen = ++generacion;
-    programarSiguiente(opciones.esperaPrimeraVueltaMs ?? ESPERA_PRIMERA_VUELTA_MS, gen);
+    programarSiguiente(
+      opciones.esperaPrimeraVueltaMs ??
+        (haySesionNubeGuardada() ? ESPERA_PRIMERA_VUELTA_CON_SESION_MS : ESPERA_PRIMERA_VUELTA_MS),
+      gen
+    );
   }
 
   function detenerSyncFondo(): void {

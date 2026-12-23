@@ -238,6 +238,15 @@ export const useCapitalStore = defineStore('capital', () => {
   );
 
   /**
+   * Dos sacos separados (Alain 2026-12-23): inversión puesta neta y
+   * ganancia sin retirar. Nunca un saco único en la superficie: cada
+   * retiro elige su saco y tiene su máximo propio. El fantasma de un
+   * medio par no es inversión sacable.
+   */
+  const inversionDisponible = computed(() => m(Math.max(0, capitalDisponible.value - fantasmaDejado.value)));
+  const gananciaSinRetirar = computed(() => m(Math.max(0, gananciaDisponible.value)));
+
+  /**
    * Movimientos de patrimonio (aportes + retiros). P14: la fila
    * portadora del capital inicial no es un movimiento: no aparece aquí
    * (el capital inicial se muestra en su sitio, no como un aporte).
@@ -499,7 +508,7 @@ export const useCapitalStore = defineStore('capital', () => {
   }
 
   /**
-   * ADR-0016: «sacar dinero» del dueño, sin elegir ganancia o capital.
+   * Retirar del dueño eligiendo saco: ganancias o inversión (2026-12-23).
    *
    * Escribe UNA fila en `retiros` (o dos si la salida cruza de la
    * ganancia al capital) con los `tipoRetiro` de siempre y `socioId`
@@ -511,23 +520,41 @@ export const useCapitalStore = defineStore('capital', () => {
    * que registrarRetiro (#16/E2): otra pestaña no puede colar un
    * sobregiro entre el pre-check y la escritura.
    */
-  async function registrarSalidaDueno(datos: { monto?: string | number; concepto?: string } = {}) {
+  async function registrarSalidaDueno(
+    datos: { monto?: string | number; concepto?: string; saco?: 'ganancia' | 'inversion' } = {}
+  ) {
     const { retiroSchema, validar } = await import('../schemas/index');
     const v = validar(retiroSchema, { monto: datos.monto, concepto: datos.concepto ?? '' });
     if (!v.ok) throw new Error(v.error);
     const monto = v.data.monto;
     const concepto = (v.data.concepto || '').trim();
     if (!concepto) throw new Error('Concepto obligatorio');
-
-    // #3/#28: el máximo que se anuncia nunca supera el efectivo real.
+    // Dos sacos (Alain 2026-12-23): la salida nueva elige explícito
+    // «Retirar ganancias» o «Retirar inversión». Sin división
+    // automática ganancia→capital: eso solo queda para corregir
+    // salidas viejas con grupo.
+    if (datos.saco !== 'ganancia' && datos.saco !== 'inversion')
+      throw new Error('Elige si retiras ganancias o inversión');
+    const saco = datos.saco;
+    const nombreSaco = saco === 'ganancia' ? 'ganancia sin retirar' : 'inversión puesta';
+    const maximoSaco = saco === 'ganancia' ? gananciaSinRetirar.value : inversionDisponible.value;
     const cajaFrescaAntes = await saldoCajaFresco();
-    if (monto > puedesSacarAhora(disponibleDueno.value, cajaFrescaAntes) + 0.01)
-      throw new Error(mensajeMaximoSacar(disponibleDueno.value, cajaFrescaAntes));
+    const maximoAhora = m(Math.min(maximoSaco, Math.max(0, cajaFrescaAntes)));
+    if (monto > maximoAhora + 0.01)
+      throw new Error(
+        'Solo puedes retirar ' +
+          fmt(maximoAhora) +
+          ' de tu ' +
+          nombreSaco +
+          ' ahora: tienes ' +
+          fmt(maximoSaco) +
+          ' en ese saco y ' +
+          fmt(Math.max(0, cajaFrescaAntes)) +
+          ' en efectivo en caja. Lo que está en mercancía o por cobrar no es efectivo todavía.'
+      );
 
-    const ids: string[] = [];
-    // Oleada 2: la salida lleva grupo para corregirla como UN
-    // movimiento aunque cruce ganancia→capital en 2 filas.
     const grupoId = genId('grp');
+    const id = genId('r');
     await db.transaction(
       'rw',
       [
@@ -545,59 +572,37 @@ export const useCapitalStore = defineStore('capital', () => {
         db.lotes,
       ],
       async () => {
-        const frescos = await db.retiros.toArray();
-        const retiradoGanancia = m(
-          frescos.filter((r) => (r.tipoRetiro || 'ganancia') === 'ganancia').reduce((s, r) => s + n(r.monto), 0)
-        );
-        const retiradoCapital = m(
-          frescos.filter((r) => r.tipoRetiro === 'capital').reduce((s, r) => s + n(r.monto), 0)
-        );
-        const gananciaDisp = m((await gananciasAcumuladasFrescas(useConfigStore().periodoInicio)) - retiradoGanancia);
-        // Medio par solo-aporte infla el capital: no es sacable.
-        const fantasma = fantasmaTraspaso(await db.capital.toArray(), frescos);
-        const capitalDisp = m((await capitalTotalFresco(useConfigStore().capitalInicial)) - retiradoCapital - fantasma);
+        const { gananciaDisp, capitalDisp } = await disponiblesFrescosExcluyendo(new Set());
+        const dispSaco = saco === 'ganancia' ? Math.max(0, gananciaDisp) : Math.max(0, capitalDisp);
         const cajaFresca = await saldoCajaFresco();
-        const division = dividirSalidaDueno(monto, gananciaDisp, capitalDisp);
-        if (!division || monto > puedesSacarAhora(division.disponible, cajaFresca) + 0.01)
-          throw new Error(mensajeMaximoSacar(Math.max(0, gananciaDisp + capitalDisp), cajaFresca));
-
-        const fecha = new Date().toISOString();
-        if (division.deGanancia > 0) {
-          const id = genId('r');
-          ids.push(id);
-          await P(db.retiros, {
-            id,
-            fecha,
-            monto: division.deGanancia,
-            concepto,
-            tipoRetiro: 'ganancia',
-            socioId: null,
-            grupoId,
-          });
-        }
-        if (division.deCapital > 0) {
-          const id = genId('r');
-          ids.push(id);
-          await P(db.retiros, {
-            id,
-            fecha,
-            monto: division.deCapital,
-            concepto,
-            tipoRetiro: 'capital',
-            socioId: null,
-            grupoId,
-          });
-        }
+        const maximoFresco = m(Math.min(dispSaco, Math.max(0, cajaFresca)));
+        if (monto > maximoFresco + 0.01)
+          throw new Error(
+            'Solo puedes retirar ' +
+              fmt(maximoFresco) +
+              ' de tu ' +
+              nombreSaco +
+              ' ahora: tienes ' +
+              fmt(m(dispSaco)) +
+              ' en ese saco y ' +
+              fmt(Math.max(0, cajaFresca)) +
+              ' en efectivo en caja. Lo que está en mercancía o por cobrar no es efectivo todavía.'
+          );
+        await P(db.retiros, {
+          id,
+          fecha: new Date().toISOString(),
+          monto,
+          concepto,
+          tipoRetiro: saco === 'ganancia' ? 'ganancia' : 'capital',
+          socioId: null,
+          grupoId,
+        });
       }
     );
 
     await cargarRetiros();
-    for (const id of ids) {
-      programarRegeneracionAsientos(250, [{ tabla: 'retiros', id }]).catch((e) =>
-        console.warn('regenerar asientos', e)
-      );
-    }
-    return { exito: true, filas: ids.length, grupoId, ids };
+    programarRegeneracionAsientos(250, [{ tabla: 'retiros', id }]).catch((e) => console.warn('regenerar asientos', e));
+    return { exito: true, filas: 1, grupoId, ids: [id], saco };
   }
 
   /**
@@ -1097,6 +1102,8 @@ export const useCapitalStore = defineStore('capital', () => {
     capitalDisponible,
     gananciasAcumuladas,
     gananciaDisponible,
+    inversionDisponible,
+    gananciaSinRetirar,
     disponibleDueno,
     movPatrimonio,
     cargas,

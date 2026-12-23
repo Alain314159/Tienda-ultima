@@ -105,6 +105,9 @@
             <b class="u-b407bc04" :class="rep.resultado.neta >= 0 ? 'pos' : 'neg'">{{ fmt(rep.resultado.neta) }}</b>
           </button>
         </div>
+        <button class="btn ghost" @click="router.push({ name: 'caja', query: { abrir: 'retirar-ganancias' } })">
+          Retirar ganancias
+        </button>
         <!-- Frente 22 (135): la deuda es total viva (o la foto al
              cerrar), no «de esta ganancia»: la frase dice qué es. -->
         <div v-if="deudaTotalMostrada && deudaTotalMostrada.monto > 0" class="det u-32446baf">
@@ -746,7 +749,7 @@
 
 <script setup lang="ts">
 import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { n, m } from '../utils/numero';
 import { fmt, fmtCant, fmtFecha } from '../utils/formato';
 import { plural } from '../utils/texto';
@@ -768,6 +771,7 @@ import { fmtVariacion } from '../services/comparacion';
 import { db } from '../db';
 import { regenerarAsientos } from '../services/libroDiario';
 
+const router = useRouter();
 const configStore = useConfigStore();
 const cierresStore = useCierresStore();
 // Dormir de verdad (ADR-0015): el store de turnos solo se carga si

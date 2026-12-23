@@ -7,7 +7,10 @@
     <div class="balance morado">
       <div class="lbl"><icon name="wallet" :size="14" color="#fff"></icon> En caja</div>
       <div class="val">{{ fmt(cajaStore.saldoCaja) }}</div>
-      <div class="sub">Puedes sacar ahora: {{ fmt(puedesSacarAhora) }}</div>
+      <div class="sub">
+        Inversión: {{ fmt(capitalStore.inversionDisponible) }} · Ganancia sin retirar:
+        {{ fmt(capitalStore.gananciaSinRetirar) }}
+      </div>
     </div>
     <!-- Oleada 2 (frente 06): cuánto vale la tienda, en lenguaje llano,
          junto a meter/sacar que es la decisión que informa. -->
@@ -186,15 +189,15 @@
         <icon name="dollar" :size="18" :color="sec === 'caja' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Movimiento del
         dueño
       </h2>
+      <div class="row">
+        <span>Inversión puesta</span><b>{{ fmt(capitalStore.inversionDisponible) }}</b>
+      </div>
+      <div class="row">
+        <span>Ganancia sin retirar</span><b class="pos">{{ fmt(capitalStore.gananciaSinRetirar) }}</b>
+      </div>
       <div class="texto-08 u-27d7299b">
-        Puedes sacar ahora: <b class="pos">{{ fmt(puedesSacarAhora) }}</b>
-        <span class="u-022863fc">
-          En caja {{ fmt(cajaStore.saldoCaja) }} · Por cobrar a clientes {{ fmt(porCobrarDisponible) }}
-        </span>
-        <span v-if="noEnEfectivo > 0" class="u-022863fc">
-          Tienes {{ fmt(noEnEfectivo) }} más en la tienda, pero no está en efectivo en el cajón (mercancía o por
-          cobrar): no se puede sacar hasta que entre a caja.
-        </span>
+        En caja {{ fmt(cajaStore.saldoCaja) }} · Por cobrar a clientes {{ fmt(porCobrarDisponible) }}. Solo se puede
+        retirar el efectivo que hay en el cajón; lo que está en mercancía o por cobrar todavía no es efectivo.
       </div>
       <!-- Medio par de ganancia dejada llegado por sync (frente 05):
            aviso llano + reparación de un toque, nunca en silencio. -->
@@ -218,20 +221,22 @@
         </div>
       </div>
       <div class="grid2">
-        <button class="btn bad u-2a0ca835" @click="ui.retiroAbierto = true">
-          <icon name="dollar" :size="16" color="#fff"></icon> Sacar dinero
+        <button class="btn bad u-2a0ca835" @click="abrirRetirar('ganancia')">
+          <icon name="dollar" :size="16" color="#fff"></icon> Retirar ganancias
         </button>
-        <button class="btn ok u-2a0ca835" @click="ui.aporteAbierto = true">
-          <icon name="plus" :size="16" color="#fff"></icon> Meter dinero
-        </button>
+        <button class="btn ghost u-2a0ca835" @click="abrirRetirar('inversion')">Retirar inversión</button>
       </div>
+      <button class="btn ok u-fc215b96" @click="ui.aporteAbierto = true">
+        <icon name="plus" :size="16" color="#fff"></icon> Añadir inversión
+      </button>
       <button v-if="gananciaParaDejar > 0" class="btn pri u-fc215b96" @click="dejarAbierto = true">
         <icon name="wallet" :size="16" color="#fff"></icon> Dejar ganancia en la tienda
       </button>
       <div v-else class="texto-08 u-27d7299b">Todavía no hay ganancia para dejar en la tienda.</div>
       <div class="info-box u-f62c1740">
-        <b>Sacar dinero:</b> sale de la caja para ti.<br />
-        <b>Meter dinero:</b> entra dinero tuyo a la tienda.<br />
+        <b>Retirar ganancias:</b> sale para ti solo de la ganancia sin retirar.<br />
+        <b>Retirar inversión:</b> sale para ti solo de lo que pusiste.<br />
+        <b>Añadir inversión:</b> entra dinero tuyo a la tienda.<br />
         <b>Dejar ganancia en la tienda:</b> tu ganancia se queda trabajando aquí, sin mover efectivo.
       </div>
     </div>
@@ -603,26 +608,51 @@
       </div>
     </div>
 
-    <!-- ==================== SACAR DINERO ==================== -->
+    <!-- ==================== RETIRAR (GANANCIAS O INVERSIÓN) ==================== -->
     <div v-if="ui.retiroAbierto" class="modal no-print">
       <div class="modal-box">
-        <div class="modal-title"><icon name="dollar" :size="20"></icon> Sacar dinero</div>
-        <div class="texto-08 u-c8c3ae78">
-          Puedes sacar ahora: <b class="pos">{{ fmt(puedesSacarAhora) }}</b> (el efectivo que hay en caja)<span
-            v-if="noEnEfectivo > 0"
-          >
-            · {{ fmt(noEnEfectivo) }} más no está en efectivo (mercancía o por cobrar)</span
-          >
+        <div class="modal-title">
+          <icon name="dollar" :size="20"></icon>
+          {{ sacarSaco === 'ganancia' ? 'Retirar ganancias' : 'Retirar inversión' }}
         </div>
-        <label class="fld-label" for="sacar-monto">Monto a sacar</label>
+        <div class="grid2" role="group" aria-label="Qué retiras">
+          <button
+            class="btn"
+            :class="sacarSaco === 'ganancia' ? 'pri' : 'ghost'"
+            :aria-pressed="sacarSaco === 'ganancia'"
+            @click="sacarSaco = 'ganancia'"
+          >
+            Ganancias
+          </button>
+          <button
+            class="btn"
+            :class="sacarSaco === 'inversion' ? 'pri' : 'ghost'"
+            :aria-pressed="sacarSaco === 'inversion'"
+            @click="sacarSaco = 'inversion'"
+          >
+            Inversión
+          </button>
+        </div>
+        <div class="texto-08 u-c8c3ae78">
+          {{
+            sacarSaco === 'ganancia'
+              ? 'Ganancia sin retirar: ' + fmt(capitalStore.gananciaSinRetirar)
+              : 'Inversión puesta: ' + fmt(capitalStore.inversionDisponible)
+          }}
+          · En caja {{ fmt(cajaStore.saldoCaja) }} · Máximo hoy: <b class="pos">{{ fmt(maximoSacarSaco) }}</b>
+        </div>
+        <label class="fld-label" for="sacar-monto">Monto a retirar</label>
         <input
           id="sacar-monto"
           v-model="sacarForm.monto"
           type="number"
           inputmode="decimal"
           step="0.01"
-          placeholder="Monto a sacar"
+          placeholder="Monto a retirar"
         />
+        <button class="btn ghost" @click="sacarForm.monto = String(maximoSacarSaco)">
+          Retirar el máximo ({{ fmt(maximoSacarSaco) }})
+        </button>
         <label class="fld-label" for="sacar-concepto">Concepto (obligatorio)</label>
         <input
           id="sacar-concepto"
@@ -632,27 +662,28 @@
           autocorrect="on"
           autocapitalize="sentences"
         />
+        <p class="texto-08" aria-live="polite">{{ fraseSacar }}</p>
         <div class="grid2">
           <button class="btn bad" :disabled="guardandoDueno" @click="sacarDinero">
-            {{ guardandoDueno ? 'Guardando…' : 'Sacar dinero' }}
+            {{ guardandoDueno ? 'Guardando…' : sacarSaco === 'ganancia' ? 'Retirar ganancias' : 'Retirar inversión' }}
           </button>
           <button class="btn ghost" :disabled="guardandoDueno" @click="ui.retiroAbierto = false">Cancelar</button>
         </div>
       </div>
     </div>
 
-    <!-- ==================== METER DINERO ==================== -->
+    <!-- ==================== AÑADIR INVERSIÓN ==================== -->
     <div v-if="ui.aporteAbierto" class="modal no-print">
       <div class="modal-box">
-        <div class="modal-title"><icon name="plus" :size="20"></icon> Meter dinero</div>
-        <label class="fld-label" for="meter-monto">Monto a meter</label>
+        <div class="modal-title"><icon name="plus" :size="20"></icon> Añadir inversión</div>
+        <label class="fld-label" for="meter-monto">Monto a añadir</label>
         <input
           id="meter-monto"
           v-model="meterForm.monto"
           type="number"
           inputmode="decimal"
           step="0.01"
-          placeholder="Monto a meter"
+          placeholder="Monto a añadir"
         />
         <label class="fld-label" for="meter-nota">Nota (opcional)</label>
         <input
@@ -665,7 +696,7 @@
         />
         <div class="grid2">
           <button class="btn ok" :disabled="guardandoDueno" @click="meterDinero">
-            {{ guardandoDueno ? 'Guardando…' : 'Meter dinero' }}
+            {{ guardandoDueno ? 'Guardando…' : 'Añadir inversión' }}
           </button>
           <button class="btn ghost" :disabled="guardandoDueno" @click="ui.aporteAbierto = false">Cancelar</button>
         </div>
@@ -789,7 +820,6 @@ import CalculadoraBilletes from '../components/CalculadoraBilletes.vue';
 import { conteoVacio, limpiarConteo, type ConteoBilletes } from '../utils/billetes';
 import { hoyLocal, fechaLocal } from '../utils/fecha';
 import { leerEstadoCopiaFuera, type EstadoCopiaFuera } from '../services/copiaFuera';
-import { puedesSacarAhora as puedesSacarCuenta, noEstaEnEfectivo } from '../services/puedesSacar';
 
 const configStore = useConfigStore();
 const ui = useUIStore();
@@ -831,6 +861,33 @@ const gastoFormRef = ref<InstanceType<typeof GastoForm> | null>(null);
 // cargan al arrancar (solo esta vista las lee, para el historial); el
 // resto de tablas de capital sí vienen del arranque, pero se aseguran
 // igual para que la vista no dependa del orden de carga.
+const {
+  sacarForm,
+  sacarSaco,
+  maximoSacarSaco,
+  fraseSacar,
+  abrirRetirar,
+  meterForm,
+  dejarForm,
+  dejarAbierto,
+  guardandoDueno,
+  gananciaParaDejar,
+  fraseDejar,
+  atajoDejar,
+  sacarDinero,
+  meterDinero,
+  dejarGanancia,
+  corrigiendoDueno,
+  corregirDuenoAbierto,
+  abrirCorregirDueno,
+  resumenCorregirDueno,
+  bloqueoCorregirDueno,
+  guardarCorreccionDueno,
+  repararHuerfano,
+  editarGastoHistorial,
+  eliminarGastoHistorial,
+} = useMovimientoDuenoCaja({ gastoAbierto, gastoFormRef });
+
 const cargandoCaja = ref(false);
 onMounted(async () => {
   cargandoCaja.value = true;
@@ -873,6 +930,8 @@ onMounted(async () => {
   if (abrirQuery === 'gasto') gastoAbierto.value = true;
   else if (abrirQuery === 'arqueo') arqueoAbierto.value = true;
   else if (abrirQuery === 'merma') mermaAbierta.value = true;
+  else if (abrirQuery === 'retirar-ganancias') abrirRetirar('ganancia');
+  else if (abrirQuery === 'retirar-inversion') abrirRetirar('inversion');
   if (abrirQuery) {
     await nextTick();
     document.getElementById('ref-' + abrirQuery)?.scrollIntoView({ behavior: comportamientoScroll(), block: 'center' });
@@ -895,34 +954,10 @@ const cierresRestantes = computed(() => pagCierres.restantes(cierresStore.cierre
 // cobrar» no bajaba nunca. Los fiados saldados ya no son pendientes,
 // así que el total vivo es exactamente lo que deben los clientes hoy.
 const porCobrarDisponible = computed(() => fiadosStore.totalPorCobrar);
-const {
-  sacarForm,
-  meterForm,
-  dejarForm,
-  dejarAbierto,
-  guardandoDueno,
-  gananciaParaDejar,
-  fraseDejar,
-  atajoDejar,
-  sacarDinero,
-  meterDinero,
-  dejarGanancia,
-  corrigiendoDueno,
-  corregirDuenoAbierto,
-  abrirCorregirDueno,
-  resumenCorregirDueno,
-  bloqueoCorregirDueno,
-  guardarCorreccionDueno,
-  repararHuerfano,
-  editarGastoHistorial,
-  eliminarGastoHistorial,
-} = useMovimientoDuenoCaja({ gastoAbierto, gastoFormRef });
 
 // ADR-0016: lo que el dueño puede sacar AHORA es el menor entre su
 // disponible total (ganancia + capital por dentro) y el efectivo que
 // hay en caja: sacar no puede dejar la caja en negativo.
-const puedesSacarAhora = computed(() => puedesSacarCuenta(capitalStore.disponibleDueno, cajaStore.saldoCaja));
-const noEnEfectivo = computed(() => noEstaEnEfectivo(capitalStore.disponibleDueno, cajaStore.saldoCaja));
 
 // ===== CERRAR EL DÍA (oleada 1): resumen de hoy, arqueo de hoy y copia
 // fuera. Solo lee: cerrar el día no toca el período ni la ganancia. =====

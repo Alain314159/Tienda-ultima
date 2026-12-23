@@ -181,6 +181,7 @@ describe('2. merma/ajuste con buscador', () => {
 
 describe('3+4. producto corto e Inventario diario', () => {
   it('crear pide nombre/precio/favorito con el resto plegado y nace sin stock', async () => {
+    await db.lotes.put({ id: 'l1', productoId: 'p1', cantidadInicial: 5, cantidadVendida: 0, costo: 60, fecha: new Date().toISOString() });
     await useProductosStore().cargarProductos();
     await useLotesStore().cargarLotes();
     const w = montar(InventarioView);
@@ -210,6 +211,7 @@ describe('3+4. producto corto e Inventario diario', () => {
       archivado: false,
       stockMinimo: 1,
     });
+    await db.lotes.put({ id: 'l-aceite', productoId: 'p1', cantidadInicial: 5, cantidadVendida: 0, costo: 60, fecha: new Date().toISOString() });
     await useProductosStore().cargarProductos();
     await useLotesStore().cargarLotes();
     const w = montar(InventarioView);
@@ -240,7 +242,7 @@ describe('5. Ajustes: Mantenimiento al fondo', () => {
     await flushPromises();
     expect(w.find('[data-accion="borrar-todo"]').exists()).toBe(true);
     expect(w.text()).toContain('Almacenamiento local');
-    expect(w.text()).toContain('Actualizaciones de la app');
+    expect(w.text()).toContain('Actualizaciones');
     w.unmount();
   });
 });
@@ -263,10 +265,10 @@ describe('6+8. Inicio: hoy y puerta de dinero', () => {
       abonos: [{ id: 'ab1', fecha: hoy, monto: 40 }],
     });
     const w = montar(DashboardView);
-    await esperar(() => w.text().includes('Ventas de hoy') && w.text().includes('200'));
+    await esperar(() => w.text().includes('Vendido hoy') && w.text().includes('200'));
     const t = w.text();
-    expect(t).toContain('Gastos de hoy');
-    expect(t).toContain('Abonos cobrados hoy');
+    expect(t).toContain('Ganancia de hoy');
+    expect(t).toContain('Caja ahora');
     expect(t).toContain('Fiados que vencen hoy');
     expect(t).toContain('Arqueo de hoy');
     expect(t).toContain('Sin hacer');
@@ -319,9 +321,9 @@ describe('7+8. Compras: repetir y meter dinero', () => {
     expect(w.find('#compra-cantidad').element.value).toBe('2');
     expect(w.find('#compra-costo').element.value).toBe('50');
     await boton(w, 'Registrar compra').trigger('click');
-    await esperar(() => w.text().includes('Meter dinero ahora'));
+    await esperar(() => w.text().includes('Añadir inversión ahora'));
     expect(w.find('#meter-dinero-monto').element.value).toBe('200'); // cuesta 100 y la caja está en -100 por la compra sembrada
-    await boton(w, 'Meter dinero ahora').trigger('click');
+    await boton(w, 'Añadir inversión ahora').trigger('click');
     await esperar(() => useCapitalStore().capital.length === 1);
     expect(w.find('#compra-cantidad').element.value).toBe('2');
     await boton(w, 'Registrar compra').trigger('click');

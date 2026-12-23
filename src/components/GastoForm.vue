@@ -78,7 +78,7 @@
           <button class="btn warn" @click="guardarGasto('bolsillo')" :disabled="guardandoGasto">
             Lo pagué de mi bolsillo
           </button>
-          <button class="btn ghost" @click="pedirMeterDinero">Meter dinero en caja</button>
+          <button class="btn ghost" @click="pedirMeterDinero">Añadir inversión en caja</button>
         </div>
       </div>
       <button class="btn warn" @click="guardarGasto()" :disabled="guardandoGasto">

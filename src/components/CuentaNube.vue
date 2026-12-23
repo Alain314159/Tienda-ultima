@@ -421,7 +421,13 @@ onBeforeUnmount(() => {
 
         <!-- ADR-0015: sin cuentas, la entrada es solo con Google (la
              cuenta de Google de siempre) y el estado de sincronización. -->
-        <section v-if="!CUENTAS_EMPLEADOS_ACTIVO && !sesion" aria-label="Entrar con Google">
+        <section v-if="!sesion && nube.estado === 'comprobando-sesion'" aria-label="Comprobando sesión">
+          <p class="det">Comprobando sesión…</p>
+        </section>
+        <section
+          v-if="!CUENTAS_EMPLEADOS_ACTIVO && !sesion && nube.estado !== 'comprobando-sesion'"
+          aria-label="Entrar con Google"
+        >
           <p class="nube-texto">
             Entra con tu cuenta de Google para guardar una copia en la nube y tener los mismos datos en todos tus
             teléfonos. Lo que ya está en este teléfono no se pierde: se une con lo de la cuenta.
@@ -429,7 +435,10 @@ onBeforeUnmount(() => {
           <button class="nube-boton" type="button" :disabled="ocupado" @click="entrar">Entrar con Google</button>
         </section>
 
-        <section v-if="CUENTAS_EMPLEADOS_ACTIVO && !sesion" aria-label="Entrar con correo y clave">
+        <section
+          v-if="CUENTAS_EMPLEADOS_ACTIVO && !sesion && nube.estado !== 'comprobando-sesion'"
+          aria-label="Entrar con correo y clave"
+        >
           <p class="nube-texto">
             Entra con tu correo y tu clave para guardar una copia en la nube y tener los mismos datos en todos tus
             teléfonos. Lo que ya está en este teléfono no se pierde: se une con lo de la cuenta.

@@ -28,6 +28,7 @@ import {
   conTimeout,
   contarVentasEnCola,
   entrarConCorreo as entrarConCorreoNube,
+  haySesionNubeGuardada,
   restaurarSesionNube,
   sincronizarNube,
   supabase,
@@ -55,7 +56,14 @@ export {
 } from './nube/syncFondo';
 
 export type EstadoSync =
-  'al-dia' | 'sincronizando' | 'error' | 'sin-sesion' | 'sin-sincronizar' | 'sesion-pendiente' | 'en-pausa';
+  | 'al-dia'
+  | 'sincronizando'
+  | 'error'
+  | 'sin-sesion'
+  | 'sin-sincronizar'
+  | 'sesion-pendiente'
+  | 'en-pausa'
+  | 'comprobando-sesion';
 
 /**
  * Sin una sync correcta en este tiempo, el indicador marca "sin sincronizar".
@@ -93,6 +101,17 @@ export const CLAVE_METODO_SESION = 'metodoSesionNube';
 
 export const useNubeStore = defineStore('nube', () => {
   const sesionCorreo = ref<string | null>(null);
+  /**
+   * ¿Ya se comprobó si hay sesión guardada? Arranca en true solo si NO
+   * hay sesión guardada en el teléfono (lectura local, sin red): sin
+   * nada guardado, «Sin sesión» es verdad desde el primer pintado. Con
+   * sesión guardada arranca en false y el estado es
+   * 'comprobando-sesion' hasta que `restaurarSesion`/`setSesion` la
+   * resuelven: nunca «Sin sesión» falso mientras se restaura (bug de
+   * Alain 2026-12-23: el indicador decía «Sin sesión» hasta tocarlo,
+   * porque la restauración esperaba a la primera vuelta de fondo).
+   */
+  const sesionComprobada = ref(!haySesionNubeGuardada());
   /** La sesión no se pudo comprobar (sin red): no es «sin sesión», se reintenta. */
   const sesionPendiente = ref(false);
   /** Cómo se entró a esta sesión: 'google' o 'correo' (null = sin sesión). */
@@ -249,7 +268,7 @@ export const useNubeStore = defineStore('nube', () => {
     if (sincronizando.value) return 'sincronizando';
     if (ultimoError.value) return 'error';
     if (sesionPendiente.value) return 'sesion-pendiente';
-    if (!sesionCorreo.value) return 'sin-sesion';
+    if (!sesionCorreo.value) return sesionComprobada.value ? 'sin-sesion' : 'comprobando-sesion';
     if (!ultimaSync.value) return 'sin-sincronizar';
     return ahoraMs.value - new Date(ultimaSync.value).getTime() > UMBRAL_SIN_SYNC_MS ? 'sin-sincronizar' : 'al-dia';
   });
@@ -427,6 +446,7 @@ export const useNubeStore = defineStore('nube', () => {
    * arrancar, los cursores son de esa misma cuenta y valen.
    */
   function setSesion(correo: string | null, metodo?: MetodoSesionNube) {
+    sesionComprobada.value = true;
     const anterior = sesionCorreo.value;
     sesionCorreo.value = correo;
     if (correo && anterior && correo !== anterior) {
@@ -693,6 +713,7 @@ export const useNubeStore = defineStore('nube', () => {
 
   return {
     sesionCorreo,
+    sesionComprobada,
     sesionPendiente,
     sesionMetodo,
     puedeCrearTienda,

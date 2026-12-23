@@ -547,9 +547,10 @@ export function useArranqueApp(deps: ArranqueAppDeps) {
 
       // Sesión de nube (REN-P2, lote r9): al arrancar NO se restaura la
       // sesión ni se importa el cliente de Supabase (226 KB): eso lo hace
-      // la primera vuelta de fondo (~30 s después, ver
-      // ESPERA_PRIMERA_VUELTA_MS en useNubeStore), que restaura la sesión
-      // si hace falta antes de sincronizar. Si el refresh falla por falta
+      // la primera vuelta de fondo (con sesión guardada ~3 s después,
+      // sin ella ~30 s; ver syncFondo), que restaura la sesión si hace
+      // falta antes de sincronizar. Mientras tanto el indicador dice
+      // «Comprobando sesión…», nunca «Sin sesión» falso. Si el refresh falla por falta
       // de red, la sesión queda pendiente y la sync de fondo la reintenta;
       // solo se avisa si Supabase dice que la sesión es inválida (eso lo
       // hace el propio store). Si el usuario abre «Nube y cuenta» antes de

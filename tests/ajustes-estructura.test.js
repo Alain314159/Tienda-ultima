@@ -290,7 +290,7 @@ describe('AjustesModal: menú de 6 secciones, Mantenimiento al fondo', () => {
     expect(sec.text()).toContain('compras');
     expect(sec.text()).toContain('Almacenamiento local');
     expect(sec.text()).toContain('Uso de disco');
-    expect(sec.text()).toContain('Actualizaciones de la app');
+    expect(sec.text()).toContain('Actualizaciones');
     w.unmount();
   });
 

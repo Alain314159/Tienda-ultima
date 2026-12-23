@@ -262,14 +262,11 @@ describe('E19: vacío de búsqueda con botón «Crear producto en Inventario»',
 // P19: etiquetas
 // ============================================================
 describe('P19: etiquetas', () => {
-  it('Dashboard: «Período actual desde …» vive bajo la fila de estadísticas, no en la tarjeta de saldo', async () => {
+  it('Dashboard: solo hoy, sin etiqueta ni tarjetas del período', async () => {
     const w = await montar(DashboardView);
-    const html = w.html();
-    expect(w.text()).toContain('Período actual desde');
-    expect(w.text()).not.toContain('· Desde');
-    // Orden: estadísticas (.grid2) → etiqueta → accesos rápidos.
-    expect(html.indexOf('Período actual desde')).toBeGreaterThan(html.indexOf('grid2'));
-    expect(html.indexOf('Período actual desde')).toBeLessThan(html.indexOf('Accesos rápidos'));
+    expect(w.text()).not.toContain('Período actual desde');
+    expect(w.text()).toContain('Vendido hoy');
+    expect(w.text()).toContain('Inversión:');
     w.unmount();
   });
 
@@ -458,7 +455,7 @@ describe('P21: sentence case, tildes y abreviaturas', () => {
     // Modal de meter dinero: sentence case.
     useUIStore().aporteAbierto = true;
     await flushPromises();
-    expect(w.text()).toContain('Meter dinero');
+    expect(w.text()).toContain('Añadir inversión');
     expect(w.text()).not.toContain('Meter Dinero');
     w.unmount();
   });
@@ -479,9 +476,9 @@ describe('P21: sentence case, tildes y abreviaturas', () => {
     w.unmount();
   });
 
-  it('Dashboard: «Margen (período)»; el «7d» de gráficos vive en Resúmenes', async () => {
+  it('Dashboard: sin margen del período; el «7d» de gráficos vive en Resúmenes', async () => {
     const w = await montar(DashboardView);
-    expect(w.text()).toContain('Margen (período)');
+    expect(w.text()).not.toContain('Margen (período)');
     // Sin gráficos en Inicio (2026-12-22): ni 7d ni Sem aquí.
     expect(w.findAll('button').filter((b) => b.text().trim() === '7d').length).toBe(0);
     expect(w.findAll('button').filter((b) => b.text().trim() === 'Sem').length).toBe(0);

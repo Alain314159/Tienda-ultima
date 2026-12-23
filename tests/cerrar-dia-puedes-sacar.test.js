@@ -106,8 +106,8 @@ describe('sacar dinero: el máximo nunca supera el efectivo real', () => {
     const capital = useCapitalStore();
     expect(capital.disponibleDueno).toBe(1500);
     expect(await saldoCajaFresco()).toBe(0);
-    await expect(capital.registrarSalidaDueno({ monto: 1, concepto: 'x' })).rejects.toThrow(
-      /Solo puedes sacar ahora \$0\.00/
+    await expect(capital.registrarSalidaDueno({ monto: 1, concepto: 'x', saco: 'inversion' })).rejects.toThrow(
+      /Solo puedes retirar \$0\.00/
     );
     expect(await db.retiros.count()).toBe(0);
   });
@@ -118,14 +118,14 @@ describe('sacar dinero: el máximo nunca supera el efectivo real', () => {
     await cargar();
     const capital = useCapitalStore();
     expect(await saldoCajaFresco()).toBe(450);
-    await expect(capital.registrarSalidaDueno({ monto: 9999, concepto: 'x' })).rejects.toThrow(
-      /Solo puedes sacar ahora \$450\.00/
+    await expect(capital.registrarSalidaDueno({ monto: 9999, concepto: 'x', saco: 'inversion' })).rejects.toThrow(
+      /Solo puedes retirar \$450\.00/
     );
-    await expect(capital.registrarSalidaDueno({ monto: 451, concepto: 'x' })).rejects.toThrow(
-      /Solo puedes sacar ahora \$450\.00/
+    await expect(capital.registrarSalidaDueno({ monto: 451, concepto: 'x', saco: 'inversion' })).rejects.toThrow(
+      /Solo puedes retirar \$450\.00/
     );
     expect(await db.retiros.count()).toBe(0);
-    await capital.registrarSalidaDueno({ monto: 450, concepto: 'todo el efectivo' });
+    await capital.registrarSalidaDueno({ monto: 450, concepto: 'todo el efectivo', saco: 'inversion' });
     expect(await saldoCajaFresco()).toBe(0);
   });
 });
@@ -186,8 +186,8 @@ describe('cerrar el día no toca período ni ganancia', () => {
     expect(texto).toContain('Ventas de hoy');
     expect(texto).not.toContain('Arquea la caja y cierra el período directamente');
     // #3 en Caja: patrimonio 1500 en mercancía, caja 0 → puedes sacar 0.
-    expect(texto).toContain('Puedes sacar ahora: $0.00');
-    expect(texto).toContain('no está en efectivo en el cajón');
+    expect(texto).toContain('Inversión: $1,500.00 · Ganancia sin retirar: $0.00');
+    expect(texto).toContain('todavía no es efectivo');
     w.unmount();
   });
 });

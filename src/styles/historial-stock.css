@@ -160,6 +160,16 @@
   padding-top: 0.3rem !important;
 }
 
+/* Fila discreta de stock en Inicio (Alain 2026-12-23): enlaces
+ * pequeños, no bloques rojos enormes. */
+.fila-alerta-stock {
+  display: flex;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin: 0 0 0.85rem;
+  font-size: 0.85rem;
+}
+
 /* ===== ALERTA STOCK CON CHIPS ===== */
 .alert-box-stock {
   display: flex;

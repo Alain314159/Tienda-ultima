@@ -65,13 +65,15 @@ export const useProductosStore = defineStore('productos', () => {
     const filtroStock = ui.filtroStock;
     // Regla única de búsqueda (frente 14): con texto, orden por
     // exactitud; sin texto, alfabético. Sin corte: Inventario pagina.
-    // NO ocultar productos con stock 0: un producto recién creado (antes de
-    // su primera compra) parecía "alta fallida" y llevaba a re-agregarlo y
-    // duplicarlo. El filtro explícito 'agotados' existe para ese uso.
+    // Con texto buscado el filtro de stock NO esconde nada (pedido de
+    // Alain 2026-12-23): buscar un agotado con «Con existencia» puesto
+    // lo encuentra igual, nunca un «sin resultados» falso. El filtro
+    // manda solo en la lista sin buscar.
     return buscarEnIndice(indiceBusqueda.value, ui.busqProd, {
       limite: Infinity,
       incluirArchivados: ui.mostrarArchivados,
       filtro: (p) => {
+        if (ui.busqProd.trim()) return true;
         if (filtroStock === 'con-existencia' && stockAgotado(stockMap[p.id] || 0)) return false;
         if (filtroStock === 'agotados' && !stockAgotado(stockMap[p.id] || 0)) return false;
         if (filtroStock === 'bajos' && !stockBajo(stockMap[p.id] || 0, p.stockMinimo)) return false;
