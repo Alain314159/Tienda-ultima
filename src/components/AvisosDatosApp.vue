@@ -15,11 +15,12 @@
       <div class="u-634a28be">
         <b class="u-015207d8">⚠ Tus datos parecen haberse perdido</b><br />
         <span class="u-de0c8012"
-          >La app está configurada pero la base de datos está vacía. Restaura desde un respaldo.</span
+          >Antes había datos en este teléfono y ahora no aparece ninguno. Restaura una copia de seguridad si tienes
+          una.</span
         >
         <div class="u-4a46dc05">
           <button v-if="backup.ultimoBackup" class="btn ok u-3dcdb356" @click="backup.restaurarBackupAuto">
-            Restaurar backup local
+            Restaurar la copia de este teléfono
           </button>
           <button class="btn ghost u-3dcdb356" @click="emit('descartar-perdida')">Descartar</button>
         </div>
@@ -35,7 +36,7 @@
       <div class="u-634a28be">
         <b class="u-015207d8">⚠ No se pudieron cargar los datos</b><br />
         <span class="u-de0c8012"
-          >No se pudo leer la base de datos ({{ errorCargaInicio.join(', ') }}). Los totales pueden estar en cero: no
+          >No se pudieron leer tus datos ({{ errorCargaInicio.join(', ') }}). Los totales pueden estar en cero: no
           vendas ni hagas arqueos hasta reintentarlo.</span
         >
         <div class="u-4a46dc05">
@@ -55,8 +56,7 @@
       <div class="u-634a28be">
         <b class="u-015207d8">⚠ El modo sin conexión no está disponible</b><br />
         <span class="u-de0c8012"
-          >El service worker no se pudo registrar: sin él, la app no abre sin internet. Revisa la conexión y
-          reintenta.</span
+          >Sin esto, la app no abre sin internet en este teléfono. Revisa la conexión y reintenta.</span
         >
         <div class="u-4a46dc05">
           <button class="btn ok u-3dcdb356" @click="recargarApp">Reintentar</button>
@@ -72,7 +72,7 @@
       <div class="u-634a28be">
         <b class="u-015207d8">⚠ Cierra la otra pestaña o ventana de Tienda Pro</b><br />
         <span class="u-de0c8012"
-          >Otra pestaña tiene la base de datos abierta y bloquea la actualización. Ciérrala y vuelve a intentarlo.</span
+          >Otra pestaña tiene tus datos abiertos y bloquea la actualización. Ciérrala y vuelve a intentarlo.</span
         >
         <div class="u-4a46dc05">
           <button class="btn ghost u-3dcdb356" @click="emit('descartar-bd-bloqueada')">Entendido</button>

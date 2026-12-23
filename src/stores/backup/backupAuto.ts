@@ -8,6 +8,7 @@
  * `resolverDatosBackupAuto` como métodos.
  */
 import { db } from '../../db';
+import { mostrarError } from '../../utils/errorClaro';
 import { P } from '../../utils/persistencia';
 import { toastMsg } from '../../utils/toast';
 import { TOAST } from '../../constants';
@@ -74,8 +75,8 @@ export async function resolverDatosBackupAuto(valor: unknown): Promise<Respaldo 
   } catch (e) {
     if (e instanceof ErrorClaveRespaldo && e.codigo === 'PIN_REQUERIDO') {
       const pin = await ui.preguntar({
-        titulo: 'Respaldo cifrado con PIN',
-        msg: 'Este backup automático se cifró con tu PIN. Ingrésalo para restaurarlo.',
+        titulo: 'Copia protegida con PIN',
+        msg: 'Esta copia automática se protegió con tu PIN. Ingrésalo para restaurarla.',
         placeholder: 'PIN',
         type: 'password',
         modo: 'pin',
@@ -87,11 +88,11 @@ export async function resolverDatosBackupAuto(valor: unknown): Promise<Respaldo 
       try {
         return JSON.parse(await descifrarSobre(valor as SobreCifradoAutosave, pin)) as Respaldo;
       } catch (e2) {
-        toastMsg(e2 instanceof Error ? e2.message : 'No se pudo descifrar el respaldo', TOAST.BAD);
+        mostrarError(e2, { contexto: 'No se pudo abrir la copia de este teléfono' });
         return null;
       }
     }
-    toastMsg(e instanceof Error ? e.message : 'No se pudo descifrar el respaldo', TOAST.BAD);
+    mostrarError(e, { contexto: 'No se pudo abrir la copia de este teléfono' });
     return null;
   }
 }

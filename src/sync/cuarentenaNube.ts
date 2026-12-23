@@ -8,6 +8,7 @@ import { CUENTAS_EMPLEADOS_ACTIVO } from '../features';
 import { TABLAS_SINCRONIZABLES } from './tipos';
 import type { Cambio, Descarte, FilaRemota, RegistroSync } from './tipos';
 import { Log } from '../services/logger';
+import { ETIQUETAS_TABLAS } from '../tablasDatos';
 import {
   CLAVE_ENVIADO,
   CLAVE_TIRADO,
@@ -211,12 +212,15 @@ export async function unaVueltaSinReintento(
         res.descartes++;
       }
       if (intentos >= MAX_INTENTOS_CUARENTENA) {
+        // El motivo crudo del servidor queda en el rastro de descartes,
+        // no en la superficie: el aviso dice qué no subió, dónde sigue
+        // y dónde mirarlo (frente 41).
         res.avisos.push(
-          `Una fila de ${f.tabla} fue rechazada por el servidor ${intentos} veces (${rechazo.motivo}) y quedó en cuarentena sin subir: revísala en «Nube y sincronización».`
+          `Algo de ${ETIQUETAS_TABLAS[f.tabla] ?? 'tus datos'} no ha subido a la nube después de ${intentos} intentos. Sigue en este teléfono; la nube no lo tiene. Míralo en «Nube y sincronización».`
         );
       } else if (!previa) {
         res.avisos.push(
-          `El servidor rechazó una fila de ${f.tabla} (${rechazo.motivo}): no se contó como enviada y se reintentará.`
+          `Algo de ${ETIQUETAS_TABLAS[f.tabla] ?? 'tus datos'} no subió a la nube. Sigue guardado en este teléfono y se reintentará solo.`
         );
       }
     }

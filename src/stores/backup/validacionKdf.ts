@@ -18,16 +18,16 @@ export const MAX_ITERACIONES_RESPALDO = 2_000_000;
 /** ¿Son aceptables las iteraciones PBKDF2 que declara el archivo? */
 export function validarIteracionesKdf(iter: unknown): { ok: true } | { ok: false; error: string } {
   if (typeof iter !== 'number' || !Number.isFinite(iter) || !Number.isInteger(iter)) {
-    return { ok: false, error: 'El respaldo no declara iteraciones PBKDF2 válidas' };
+    return { ok: false, error: 'Ese archivo trae una protección que la app no acepta. Prueba con otra copia.' };
   }
   if (iter < MIN_ITERACIONES_RESPALDO) {
     return {
       ok: false,
-      error: `Respaldo con parámetros de cifrado débiles (${iter} iteraciones; mínimo ${MIN_ITERACIONES_RESPALDO})`,
+      error: 'Ese archivo trae una protección demasiado débil y la app no lo acepta. Prueba con otra copia.',
     };
   }
   if (iter > MAX_ITERACIONES_RESPALDO) {
-    return { ok: false, error: `Respaldo con iteraciones PBKDF2 excesivas (${iter})` };
+    return { ok: false, error: 'Ese archivo trae una protección que la app no acepta. Prueba con otra copia.' };
   }
   return { ok: true };
 }

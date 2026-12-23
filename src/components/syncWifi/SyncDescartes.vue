@@ -47,9 +47,8 @@ async function restaurar(d: Descarte): Promise<void> {
       que no se {{ invalidos === 1 ? 'puede' : 'pueden' }} restaurar (datos que nunca debieron aplicarse).
     </p>
     <p v-if="rechazadosServidor" class="sync-paso sync-aviso">
-      El servidor rechazó {{ rechazadosServidor }}
-      {{ rechazadosServidor === 1 ? 'fila al subirla' : 'filas al subirlas' }}: siguen en este teléfono, en cuarentena
-      con reintento acotado, y no cuentan como enviadas hasta que el servidor las acepte.
+      La nube no aceptó {{ rechazadosServidor }} {{ rechazadosServidor === 1 ? 'cosa' : 'cosas' }} al subir: siguen
+      guardadas en este teléfono y no cuentan como copia fuera hasta que suban.
     </p>
     <p v-if="fusionados" class="sync-paso">
       Se fusionaron {{ fusionados }} {{ fusionados === 1 ? 'cliente duplicado' : 'clientes duplicados' }} (el mismo

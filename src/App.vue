@@ -30,7 +30,7 @@
       :reintentando-carga="reintentandoCarga"
       :reintentar-carga-inicio="reintentarCargaInicio"
       :recargar-app="recargarApp"
-      @descartar-perdida="alertaPerdidaDatos = false"
+      @descartar-perdida="descartarPerdidaDatos"
       @descartar-bd-bloqueada="bdBloqueada = false"
     />
 
@@ -493,7 +493,7 @@ function aplicarArranqueNavegacion(hayCarrito: boolean) {
 // ===== ARRANQUE (C-M3, lote r16) =====
 // La inicialización vive en useArranqueApp; aquí solo se cablea con
 // los stores y el estado del shell que necesita.
-const { inicializar, reintentarCargaInicio, reintentandoCarga, cerrarCanal } = useArranqueApp({
+const { inicializar, reintentarCargaInicio, reintentandoCarga, cerrarCanal, descartarPerdidaDatos } = useArranqueApp({
   configStore,
   productosStore,
   ventasStore,

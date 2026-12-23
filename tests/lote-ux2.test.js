@@ -324,10 +324,10 @@ describe('P19: etiquetas', () => {
     const w = await montar(ComprasView);
     const candado = w.find('.lock');
     expect(candado.exists()).toBe(true);
-    expect(candado.attributes('title')).toBe('No se puede editar: el lote ya tiene ventas');
+    expect(candado.attributes('title')).toBe('No se puede editar: esta compra ya tiene ventas');
     await candado.trigger('click');
     await flushPromises();
-    expect(toast.success).toHaveBeenCalledWith('No se puede editar: el lote ya tiene ventas', expect.anything());
+    expect(toast.success).toHaveBeenCalledWith('No se puede editar: esta compra ya tiene ventas', expect.anything());
     w.unmount();
   });
 });

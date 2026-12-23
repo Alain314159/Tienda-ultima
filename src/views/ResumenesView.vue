@@ -66,7 +66,7 @@
         Período actual desde {{ fmtFecha(cfg.periodoInicio) }}
       </button>
       <div class="u-b9d16292" v-if="cierresOrdenados.length">
-        <div class="det u-29432b4c">Periodos cerrados anteriores:</div>
+        <div class="det u-29432b4c">Períodos cerrados anteriores:</div>
         <div class="u-9c2ab64c">
           <button
             v-for="c in cierresOrdenados.slice(0, 6)"
@@ -196,7 +196,7 @@
           <span>Ingresos</span><b class="pos">{{ fmt(rep.resultado.ingresos) }}</b>
         </div>
         <div class="row">
-          <span>Costos (COGS)</span><b class="neg">-{{ fmt(rep.resultado.cogs) }}</b>
+          <span>Costo de lo vendido</span><b class="neg">-{{ fmt(rep.resultado.cogs) }}</b>
         </div>
         <div class="row">
           <span>Ganancia bruta</span><b>{{ fmt(rep.resultado.bruta) }} ({{ rep.resultado.margenB }}%)</b>
@@ -579,8 +579,7 @@
             Balance general (estado de situación){{ libro.filtroActivo ? ' — período filtrado' : '' }}
           </h3>
           <div v-if="libro.filtroActivo" class="det u-c0a83f6a">
-            Balance acotado al filtro (M8): solo los asientos entre las fechas elegidas; sin filtro es de todo el
-            historial.
+            Solo incluye los movimientos entre las fechas elegidas; sin filtro, todo el historial.
           </div>
           <div class="u-987eb2a7">
             <table class="cuadre-table">
@@ -612,7 +611,7 @@
                   <td></td>
                 </tr>
                 <tr>
-                  <td>Inventario (FIFO)</td>
+                  <td>Valor de la mercancía que queda</td>
                   <td>{{ fmt(libro.bgMostrado.inventario) }}</td>
                   <td>Resultado histórico integral</td>
                   <td>{{ fmt(libro.bgMostrado.resultado) }}</td>
@@ -686,7 +685,7 @@
             >
           </div>
           <div class="row">
-            <span>Por cobrar (libro) vs suma de saldoPendiente de fiados</span>
+            <span>Por cobrar según las cuentas vs lo que falta por cobrar de los fiados</span>
             <b :class="libro.porCobrarOk ? 'pos' : 'neg'"
               >{{ fmt(libro.porCobrarLibro) }} {{ libro.porCobrarOk ? '✓' : '≠ ' + fmt(libro.porCobrarFiados) }}</b
             >

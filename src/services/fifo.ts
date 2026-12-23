@@ -200,7 +200,7 @@ export async function aplicarLotesEnBD(usos: LoteUsado[], signo: 1 | -1): Promis
     // no existe y dejar el COGS sin su lote.
     if (!l) {
       throw new Error(
-        'El lote cambió mientras se procesaba la operación (un lote usado por esta venta ya no existe). Revisa la existencia e inténtalo de nuevo.'
+        'La mercancía cambió mientras se procesaba la operación. Revisa la existencia e inténtalo de nuevo.'
       );
     }
     let nueva = q(n(l.cantidadVendida) + delta[ids[i]]);

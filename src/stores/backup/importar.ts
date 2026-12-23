@@ -108,14 +108,10 @@ export async function importarData(d: Respaldo, importando: Ref<boolean>) {
     for (const t of tables) {
       try {
         respaldo[t] = await db.table(t).toArray();
-      } catch (e) {
+      } catch {
         if (!pausaPrevia) await levantarPausaImportacion();
-        throw new Error(
-          'No se pudo tomar el snapshot de "' +
-            t +
-            '" para el rollback; importación abortada sin tocar los datos: ' +
-            (e instanceof Error ? e.message : String(e))
-        );
+        // Antes de tocar nada: se puede afirmar que no se tocó.
+        throw new Error('No se pudo preparar la importación. Tus datos quedaron como estaban.');
       }
     }
 
@@ -140,7 +136,11 @@ export async function importarData(d: Respaldo, importando: Ref<boolean>) {
       });
       // Object.assign IN-PLACE (no spread): mantener vivas las referencias capturadas
       if (d.cfg) Object.assign(configStore.cfg, cfgSaneada);
-    } catch (err) {
+    } catch {
+      // Dos estados que no se funden (frente 41): volver atrás bien
+      // («quedaron como estaban») frente a no poder volver atrás
+      // («revisa tus datos»). El detalle técnico no va a superficie.
+      let volvioAtras = false;
       try {
         await db.transaction('rw', [...tables, 'cambios'], async () => {
           for (const t of tables) {
@@ -148,15 +148,18 @@ export async function importarData(d: Respaldo, importando: Ref<boolean>) {
             if (respaldo[t] && respaldo[t].length) await db.table(t).bulkPut(respaldo[t]);
           }
         });
-        // Datos de antes otra vez: la pausa de la importación ya
-        // no protege nada y se levanta sin disparar una vuelta.
-        if (!pausaPrevia) await levantarPausaImportacion();
-        throw new Error(
-          'Fallo la importacion (rollback aplicado): ' + (err instanceof Error ? err.message : String(err))
-        );
+        volvioAtras = true;
       } catch {
-        throw new Error('Fallo la importacion Y el rollback: ' + (err instanceof Error ? err.message : String(err)));
+        volvioAtras = false;
       }
+      // Datos de antes otra vez (o intento hecho): la pausa de la
+      // importación ya no protege nada y se levanta sin disparar una vuelta.
+      if (!pausaPrevia) await levantarPausaImportacion();
+      throw new Error(
+        volvioAtras
+          ? 'No se pudo importar la copia. Tus datos quedaron como estaban.'
+          : 'No se pudo importar la copia ni volver atrás. Revisa tus datos y, si falta algo, restaura la copia anterior.'
+      );
     }
     // La cfg ya se fusionó (saneada, sin PIN) dentro de la transacción.
     await recargarTodoStores();

@@ -29,6 +29,7 @@
  * del teléfono sin más barrera.
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { textoError } from '../utils/errorClaro';
 import { useRouter } from 'vue-router';
 import { DialogRoot, DialogPortal, DialogOverlay, DialogContent, DialogTitle, DialogDescription } from 'reka-ui';
 import { db, seguimiento } from '../db';
@@ -195,7 +196,7 @@ async function entrarCorreo(): Promise<void> {
     toastMsg('Sesión iniciada con correo');
     void nube.sincronizarAhora({ origen: 'manual' });
   } catch (e) {
-    aviso.value = e instanceof Error ? e.message : 'No se pudo entrar. Inténtalo de nuevo.';
+    aviso.value = textoError(e, { contexto: 'No se pudo entrar' });
     Log.error('CuentaNube: entrar con correo falló', e);
   } finally {
     ocupado.value = false;
@@ -208,7 +209,7 @@ async function elegirTienda(opcion: 'crear' | 'unirme' | null): Promise<void> {
   try {
     await nube.elegirTienda(opcion);
   } catch (e) {
-    aviso.value = e instanceof Error ? e.message : 'No se pudo guardar la elección.';
+    aviso.value = textoError(e, { contexto: 'No se pudo guardar la elección' });
   }
 }
 

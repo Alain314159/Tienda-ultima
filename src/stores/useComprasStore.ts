@@ -119,13 +119,14 @@ export const useComprasStore = defineStore('compras', () => {
         // Lectura FRESCA de la BD: la compra pudo cambiar en otra pestaña
         // (anulación) y escribir el objeto obsoleto pisaba esos cambios.
         const cDB = await db.compras.get(id);
-        if (!cDB || cDB.anulada) throw new Error('La compra ya está anulada');
+        if (!cDB || cDB.anulada) throw new Error('La compra ya está anulada.');
         // E3 (lote C2): re-chequeo con el registro FRESCO — el período
         // pudo avanzar (otro cierre) entre el guard de arriba y la
         // transacción; el check reactivo no basta.
         assertFechaEnPeriodoActual(cDB.fecha, configStore.periodoInicio);
         const l = await db.lotes.where('compraId').equals(id).first();
-        if (l && n(l.cantidadVendida) > 0) throw new Error('No se puede anular: el lote ya tiene ventas registradas');
+        if (l && n(l.cantidadVendida) > 0)
+          throw new Error('No se puede anular: esta compra ya tiene ventas registradas.');
         await P(db.compras, {
           ...cDB,
           anulada: true,

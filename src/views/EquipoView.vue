@@ -314,6 +314,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
+import { mostrarError, textoError } from '../utils/errorClaro';
 import { useRouter } from 'vue-router';
 import { ir } from '../utils/navegacion';
 import { useEquipoStore } from '../stores/useEquipoStore';
@@ -425,7 +426,7 @@ async function crear() {
           );
         } else {
           toastMsg(
-            `Empleado ${empleado.nombre} creado solo en este teléfono: no se pudo crear su cuenta en la nube (${e instanceof Error ? e.message : 'error'})`,
+            `Empleado ${empleado.nombre} creado solo en este teléfono: no se pudo crear su cuenta en la nube. ${textoError(e)}`,
             TOAST.WARN
           );
         }
@@ -435,7 +436,7 @@ async function crear() {
     }
     invitacionPara.value = empleado.id;
   } catch (e) {
-    errorForm.value = e instanceof Error ? e.message : 'No se pudo crear el empleado';
+    errorForm.value = textoError(e, { contexto: 'No se pudo crear el empleado' });
   } finally {
     creando.value = false;
   }
@@ -527,7 +528,7 @@ async function confirmarAviso(empleadoId: string) {
     toastMsg('Aviso enviado', TOAST.OK);
     cancelarAviso();
   } catch (e) {
-    errorAviso.value = e instanceof Error ? e.message : 'No se pudo enviar el aviso';
+    errorAviso.value = textoError(e, { contexto: 'No se pudo enviar el aviso' });
   } finally {
     enviandoAviso.value = false;
   }
@@ -554,7 +555,7 @@ async function confirmarCambioPin(id: string) {
     cancelarCambioPin();
     invitacionPara.value = nuevo.id;
   } catch (e) {
-    errorPin.value = e instanceof Error ? e.message : 'No se pudo cambiar el PIN';
+    errorPin.value = textoError(e, { contexto: 'No se pudo cambiar el PIN' });
   } finally {
     cambiandoPin.value = false;
   }
@@ -582,7 +583,7 @@ async function confirmarCambioClave(id: string) {
     toastMsg('Contraseña cambiada: dísela al empleado en persona', TOAST.OK);
     cancelarCambioClave();
   } catch (e) {
-    errorClave.value = e instanceof Error ? e.message : 'No se pudo cambiar la contraseña';
+    errorClave.value = textoError(e, { contexto: 'No se pudo cambiar la contraseña' });
   } finally {
     cambiandoClave.value = false;
   }
@@ -609,7 +610,7 @@ async function confirmarCrearCuentaNube(id: string) {
     toastMsg('Cuenta en la nube creada: el empleado ya puede entrar directo en su teléfono', TOAST.OK);
     cancelarCrearCuentaNube();
   } catch (e) {
-    errorCuentaNube.value = e instanceof Error ? e.message : 'No se pudo crear la cuenta en la nube';
+    errorCuentaNube.value = textoError(e, { contexto: 'No se pudo crear la cuenta en la nube' });
   } finally {
     creandoCuentaNube.value = false;
   }
@@ -652,7 +653,7 @@ async function confirmarAsignarAcceso(id: string) {
           );
         } else {
           toastMsg(
-            `Acceso creado solo en este teléfono: no se pudo crear su cuenta en la nube (${e instanceof Error ? e.message : 'error'})`,
+            `Acceso creado solo en este teléfono: no se pudo crear su cuenta en la nube. ${textoError(e)}`,
             TOAST.WARN
           );
         }
@@ -663,7 +664,7 @@ async function confirmarAsignarAcceso(id: string) {
     cancelarAsignarAcceso();
     invitacionPara.value = id;
   } catch (e) {
-    errorAcceso.value = e instanceof Error ? e.message : 'No se pudo crear el acceso';
+    errorAcceso.value = textoError(e, { contexto: 'No se pudo crear el acceso' });
   } finally {
     asignandoAcceso.value = false;
   }
@@ -714,7 +715,7 @@ function regenerarCodigo() {
     equipo.regenerarCodigoInvitacion(invitacionPara.value);
     toastMsg('Código nuevo generado (el viejo ya no vale)', TOAST.OK);
   } catch (e) {
-    toastMsg(e instanceof Error ? e.message : 'No se pudo generar el código', TOAST.BAD);
+    mostrarError(e, { contexto: 'No se pudo generar el código' });
   }
 }
 </script>

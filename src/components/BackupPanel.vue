@@ -10,13 +10,13 @@
           <button class="link-btn u-69c97cb2" aria-label="Cerrar" @click="$emit('close')">×</button>
         </DialogTitle>
         <DialogDescription class="sr-only">
-          Crea respaldos cifrados de los datos de la tienda y restaura uno anterior.
+          Crea copias de seguridad en este teléfono y restaura una anterior.
         </DialogDescription>
 
         <!-- Estado -->
         <div class="info-box u-a91504ef">
           <div class="u-a6afc524">
-            <span>Último backup</span>
+            <span>Última copia en este teléfono</span>
             <b>{{ info.ultimo || 'Ninguno' }}</b>
           </div>
           <div class="u-a6afc524">
@@ -42,7 +42,7 @@
         <!-- Botones -->
         <div class="grid2 u-a91504ef">
           <button class="btn pri" @click="hacerBackupAhora" :disabled="guardando">
-            {{ guardando ? 'Guardando...' : 'Backup ahora' }}
+            {{ guardando ? 'Guardando...' : 'Guardar copia ahora' }}
           </button>
           <button class="btn ghost" @click="cargarLista" :disabled="cargando">
             {{ cargando ? 'Cargando...' : 'Refrescar lista' }}
@@ -51,7 +51,7 @@
 
         <!-- Lista -->
         <div class="u-70cd50e2">
-          <div v-if="!archivos.length" class="texto-08 u-4a7e4aa2">Sin backups todavía</div>
+          <div v-if="!archivos.length" class="texto-08 u-4a7e4aa2">Sin copias todavía</div>
           <div class="u-9d019785" v-for="a in archivos" :key="a.name">
             <span>
               {{ fechaLegible(a) }}<br />
@@ -87,6 +87,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue';
+import { textoError } from '../utils/errorClaro';
 import { DialogRoot, DialogPortal, DialogOverlay, DialogContent, DialogTitle, DialogDescription } from 'reka-ui';
 import { BackupFolder } from '../services/backupFolder';
 import { ErrorClaveRespaldo } from '../services/claveRespaldo';
@@ -137,7 +138,7 @@ async function cargarLista() {
     archivos.value = await BackupFolder.listar();
     void cargarEtiquetas();
   } catch (e) {
-    msg.value = 'Error cargando lista: ' + (e instanceof Error ? e.message : String(e));
+    msg.value = textoError(e, { contexto: 'No se pudo cargar la lista de copias de este teléfono' });
     msgTipo.value = 'error';
   } finally {
     cargando.value = false;
@@ -177,11 +178,11 @@ async function hacerBackupAhora() {
     const data = await datosDeStores();
     const nombre = await BackupFolder.guardar(data, null);
     await BackupFolder.rotar(30);
-    msg.value = 'Backup creado: ' + nombre;
+    msg.value = 'Copia guardada en este teléfono: ' + nombre;
     msgTipo.value = 'ok';
     await cargarLista();
   } catch (e) {
-    msg.value = 'Error: ' + (e instanceof Error ? e.message : String(e));
+    msg.value = textoError(e, { contexto: 'No se pudo guardar la copia en este teléfono' });
     msgTipo.value = 'error';
   } finally {
     guardando.value = false;
@@ -204,10 +205,10 @@ async function descargarRespaldo(nombre: string) {
     const crudo = await BackupFolder.leerCrudo(nombre);
     if (!crudo) throw new Error('No se pudo leer el archivo');
     descargarArchivo(new Blob([JSON.stringify(crudo)], { type: 'application/json' }), nombre.replace('.gz', ''));
-    msg.value = 'Respaldo descargado: ' + nombre.replace('.gz', '');
+    msg.value = 'Copia fuera del teléfono descargada: ' + nombre.replace('.gz', '');
     msgTipo.value = 'ok';
   } catch (e) {
-    msg.value = 'Error: ' + (e instanceof Error ? e.message : String(e));
+    msg.value = textoError(e, { contexto: 'No se pudo descargar la copia' });
     msgTipo.value = 'error';
   }
 }
@@ -222,8 +223,8 @@ function confirmarRestaurar(nombre: string) {
   // confirm() nativo bloquea el hilo, no existe en WebView de Capacitor y
   // es incompatible con tests/E2E — usar el modal propio de la app
   ui.confirmar({
-    titulo: 'Restaurar backup',
-    msg: `¿Restaurar el backup "${nombre}"?\nSe reemplazarán TODOS los datos actuales.`,
+    titulo: 'Restaurar copia de este teléfono',
+    msg: `¿Restaurar la copia "${nombre}"?\nSe reemplazarán TODOS los datos actuales.`,
     onOk: async () => {
       restaurando.value = true;
       msg.value = '';
@@ -238,8 +239,8 @@ function confirmarRestaurar(nombre: string) {
           // lanza y el archivo sigue en la lista.
           if (e instanceof ErrorClaveRespaldo && e.codigo === 'PIN_REQUERIDO') {
             const pin = await ui.preguntar({
-              titulo: 'Respaldo cifrado con PIN',
-              msg: 'Este backup se cifró con tu PIN. Ingrésalo para restaurarlo.',
+              titulo: 'Copia protegida con PIN',
+              msg: 'Esta copia se protegió con tu PIN. Ingrésalo para restaurarla.',
               placeholder: 'PIN',
               type: 'password',
               modo: 'pin',
@@ -252,10 +253,10 @@ function confirmarRestaurar(nombre: string) {
         }
         if (!data) throw new Error('No se pudo leer el archivo');
         emit('restore', data);
-        msg.value = 'Backup restaurado correctamente';
+        msg.value = 'Copia restaurada';
         msgTipo.value = 'ok';
       } catch (e) {
-        msg.value = 'Error: ' + (e instanceof Error ? e.message : String(e));
+        msg.value = textoError(e, { contexto: 'No se pudo restaurar la copia' });
         msgTipo.value = 'error';
       } finally {
         restaurando.value = false;

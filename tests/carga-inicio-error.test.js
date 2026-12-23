@@ -13,12 +13,12 @@
  *   y corren la detección de pérdida de datos y el carrito (que el
  *   primer arranque saltó para no borrar el carrito guardado).
  *
- * H-E1: el detector de pérdida de datos lee el nombre real
- * (`configStore.nombreTienda`, que lee `cfg.nombre`), no el campo
- * legacy `cfg.nombreTienda` que nadie escribe. Con nombre configurado
- * y las tres tablas vacías, `alertaPerdidaDatos` se dispara; con datos
- * no se dispara; con la carga fallida no se dispara (ese caso lo cubre
- * el banner de error de carga).
+ * H-E1/#6: el detector de pérdida de datos solo avisa con EVIDENCIA
+ * de que antes hubo datos (marcador localStorage), no por el nombre
+ * (el defecto «Tienda Pro» hacía saltar el aviso en un perfil nuevo).
+ * Con evidencia y las tres tablas vacías se dispara; sin evidencia
+ * (perfil nuevo), con datos o con la carga fallida no se dispara;
+ * «Descartar» persiste entre recargas.
  *
  * Montaje de App.vue: mismo patrón que tests/mount.test.js (stubs de
  * reka-ui, logger/autosave mockeados, router real). Los estados
@@ -235,7 +235,8 @@ describe('H-E2: arqueo y cobro bloqueados con la carga fallida', () => {
 });
 
 describe('H-E1: detector de pérdida de datos (App.vue)', () => {
-  it('nombreTienda configurado y 3 tablas vacías → alerta de pérdida de datos', async () => {
+  it('hubo datos (marcador) y 3 tablas vacías → alerta de pérdida de datos', async () => {
+    localStorage.setItem('tiendaProHuboDatos', JSON.stringify({ huboDatos: true }));
     await db.config.put({ key: 'cfg', value: { nombre: 'Mi Tienda' } });
     const { app, contenedor, errores } = montarApp();
     try {
@@ -250,7 +251,36 @@ describe('H-E1: detector de pérdida de datos (App.vue)', () => {
     }
   });
 
-  it('con datos no se dispara la alerta aunque el nombre esté configurado', async () => {
+  it('perfil nuevo sin evidencia no avisa, ni con nombre puesto (#6)', async () => {
+    await db.config.put({ key: 'cfg', value: { nombre: 'Mi Tienda' } });
+    const { app, contenedor, errores } = montarApp();
+    try {
+      await vi.waitFor(() => expect(contenedor.textContent).toContain('Mi Tienda'), { timeout: 8000 });
+      await new Promise((r) => setTimeout(r, 2500));
+      expect(contenedor.textContent).not.toContain('Tus datos parecen haberse perdido');
+      expect(errores).toEqual([]);
+    } finally {
+      app.unmount();
+      contenedor.remove();
+    }
+  });
+
+  it('Descartar persiste: con el descarte guardado no vuelve a avisar (#6)', async () => {
+    localStorage.setItem('tiendaProHuboDatos', JSON.stringify({ huboDatos: true, descartado: true }));
+    await db.config.put({ key: 'cfg', value: { nombre: 'Mi Tienda' } });
+    const { app, contenedor, errores } = montarApp();
+    try {
+      await vi.waitFor(() => expect(contenedor.textContent).toContain('Mi Tienda'), { timeout: 8000 });
+      await new Promise((r) => setTimeout(r, 2500));
+      expect(contenedor.textContent).not.toContain('Tus datos parecen haberse perdido');
+      expect(errores).toEqual([]);
+    } finally {
+      app.unmount();
+      contenedor.remove();
+    }
+  });
+
+  it('con datos no se dispara la alerta y queda la evidencia para el futuro', async () => {
     await semillarTienda();
     const { app, contenedor, errores } = montarApp();
     try {
@@ -267,6 +297,7 @@ describe('H-E1: detector de pérdida de datos (App.vue)', () => {
   });
 
   it('con la carga fallida sale el banner de error (no el de pérdida de datos) y Reintentar lo quita', async () => {
+    localStorage.setItem('tiendaProHuboDatos', JSON.stringify({ huboDatos: true }));
     await db.config.put({ key: 'cfg', value: { nombre: 'Mi Tienda' } });
     const espia = vi.spyOn(db.ventas, 'each').mockRejectedValue(new Error('IDB corrupta'));
     const { app, contenedor, errores } = montarApp();
@@ -280,7 +311,7 @@ describe('H-E1: detector de pérdida de datos (App.vue)', () => {
       expect(contenedor.textContent).not.toContain('Tus datos parecen haberse perdido');
 
       // Reintentar con la BD sana: el banner de error desaparece y, como
-      // la BD está vacía y configurada, aparece el de pérdida de datos.
+      // la BD está vacía y hubo datos, aparece el de pérdida de datos.
       espia.mockRestore();
       botonReintentar(contenedor).click();
       await vi.waitFor(() => expect(contenedor.textContent).not.toContain('No se pudieron cargar los datos'), {

@@ -209,6 +209,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
+import { mostrarError } from '../utils/errorClaro';
 import { useRouter } from 'vue-router';
 import { fmt, fmtFecha } from '../utils/formato';
 import type { Recomendacion } from '../types';
@@ -350,7 +351,7 @@ async function guardarDineroInicial() {
     puertaDineroDescartada.value = true;
     toastMsg('Dinero inicial registrado: ' + fmt(monto));
   } catch (e) {
-    toastMsg(e instanceof Error ? e.message : String(e), TOAST.BAD);
+    mostrarError(e, { contexto: 'No se pudo registrar el dinero inicial' });
   } finally {
     guardandoDineroInicial.value = false;
   }

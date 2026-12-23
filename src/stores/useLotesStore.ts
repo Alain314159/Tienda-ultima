@@ -182,7 +182,7 @@ export const useLotesStore = defineStore('lotes', () => {
   async function eliminarLote(loteId: string) {
     try {
       if (!loteSinVentas(loteId)) {
-        throw new Error('No se puede eliminar: el lote tiene ventas registradas');
+        throw new Error('No se puede eliminar: esta mercancía ya tiene ventas registradas.');
       }
 
       // La lápida del borrado nace en la misma transacción que el borrado
@@ -192,7 +192,7 @@ export const useLotesStore = defineStore('lotes', () => {
         const fresco = await db.lotes.get(loteId);
         if (!fresco) return; // ya lo borró otra pestaña: nada que hacer
         if (n(fresco.cantidadVendida) > 0) {
-          throw new Error('No se puede eliminar: el lote tiene ventas registradas');
+          throw new Error('No se puede eliminar: esta mercancía ya tiene ventas registradas.');
         }
         await db.lotes.delete(loteId);
       });

@@ -241,8 +241,8 @@
             <span
               v-else-if="!c.anulada"
               class="lock u-74fa97c2"
-              title="No se puede editar: el lote ya tiene ventas"
-              @click="toastMsg('No se puede editar: el lote ya tiene ventas')"
+              title="No se puede editar: esta compra ya tiene ventas"
+              @click="toastMsg('No se puede editar: esta compra ya tiene ventas')"
               ><icon name="lock" :size="15" :color="'var(--mut)'"></icon
             ></span>
             <span v-else class="lock">ANULADA</span>
@@ -321,6 +321,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue';
+import { mostrarError, textoError } from '../utils/errorClaro';
 import { useRouter } from 'vue-router';
 import { n, m } from '../utils/numero';
 import { fmt, fmtCant, fmtFH } from '../utils/formato';
@@ -518,7 +519,7 @@ async function guardarPrecioVenta() {
     editandoPrecioVenta.value = false;
     toastMsg('Precio de venta actualizado');
   } catch (e) {
-    toastMsg(e instanceof Error ? e.message : String(e), TOAST.BAD);
+    mostrarError(e, { contexto: 'No se pudo actualizar el precio de venta' });
   } finally {
     guardandoPrecioVenta.value = false;
   }
@@ -614,7 +615,7 @@ async function meterDineroAhora() {
     meterDineroMonto.value = '';
     toastMsg('Dinero metido en caja: ' + fmt(monto) + '. Ya puedes registrar la compra.');
   } catch (e) {
-    toastMsg(e instanceof Error ? e.message : String(e), TOAST.BAD);
+    mostrarError(e, { contexto: 'No se pudo meter el dinero en caja' });
   } finally {
     metiendoDinero.value = false;
   }
@@ -671,13 +672,13 @@ function anularCompra(id: string) {
           (c?.productoNombre || '') +
           '? Motivo: «' +
           motivo +
-          '». Se revierte el lote y el asiento.',
+          '». La mercancía de esta compra sale del inventario y las cuentas se ajustan.',
         onOk: async () => {
           try {
             await comprasStore.anularCompra(id, motivo);
             toastMsg('Compra anulada');
           } catch (e) {
-            toastMsg(e instanceof Error ? e.message : String(e), TOAST.BAD);
+            mostrarError(e, { contexto: 'No se pudo anular la compra' });
           }
         },
       });
@@ -757,7 +758,7 @@ async function guardarCompra() {
             assertFechaEnPeriodoActual(c.fecha, cfgTx?.periodoInicio || configStore.periodoInicio);
             const l = await db.lotes.where('compraId').equals(f.editId).first();
             if (l && n(l.cantidadVendida) > 0)
-              throw new Error('Este lote ya tiene ventas registradas, por eso no se puede editar la compra');
+              throw new Error('Esta compra ya tiene ventas registradas, por eso no se puede editar.');
             // (b) 2026-12-09: validación autoritativa DENTRO de la
             // transacción, con saldo fresco: otra pestaña pudo gastar
             // después del pre-chequeo. El total viejo se devuelve (la
@@ -864,9 +865,9 @@ async function guardarCompra() {
         // Best-effort (P2-B, 4.6): el evento de log no puede romper el guardado.
       }
     } catch (e) {
-      toastMsg(e instanceof Error ? e.message : String(e), TOAST.BAD);
+      mostrarError(e, { contexto: 'No se pudo registrar la compra' });
       try {
-        if (window.Log) window.Log.evento('compra-error', { mensaje: e instanceof Error ? e.message : String(e) });
+        if (window.Log) window.Log.evento('compra-error', { mensaje: textoError(e) });
       } catch {
         // Best-effort (P2-B, 4.6): el evento de log no puede romper el manejo del error.
       }

@@ -135,7 +135,7 @@ describe('importarData: restauración completa', () => {
 });
 
 describe('onRestoreBackup: de punta a punta', () => {
-  it('restaura los datos y muestra «Backup restaurado»', async () => {
+  it('restaura los datos y muestra «Copia restaurada»', async () => {
     await sembrarDatos();
     const respaldo = await datosDeStores();
     await db.ventas.delete('v1');
@@ -146,7 +146,7 @@ describe('onRestoreBackup: de punta a punta', () => {
 
     expect(useVentasStore().ventas).toHaveLength(1);
     expect(useVentasStore().ventas[0].id).toBe('v1');
-    expect(toast.success).toHaveBeenCalledWith(expect.stringContaining('Backup restaurado'), expect.anything());
+    expect(toast.success).toHaveBeenCalledWith(expect.stringContaining('Copia restaurada'), expect.anything());
   });
 
   it('con un archivo inválido no borra nada y avisa del error', async () => {
@@ -158,7 +158,7 @@ describe('onRestoreBackup: de punta a punta', () => {
     expect(useVentasStore().ventas).toHaveLength(1);
     expect(await db.productos.toArray()).toHaveLength(1);
     expect(toast.error).toHaveBeenCalled();
-    expect(toast.success).not.toHaveBeenCalledWith(expect.stringContaining('Backup restaurado'), expect.anything());
+    expect(toast.success).not.toHaveBeenCalledWith(expect.stringContaining('Copia restaurada'), expect.anything());
   });
 });
 

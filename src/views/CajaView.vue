@@ -389,7 +389,7 @@
             Ventas: <b class="pos">{{ fmt(c.ventas) }}</b>
           </div>
           <div class="u-42a53c7d">
-            COGS: <b class="neg">-{{ fmt(c.cogs) }}</b>
+            Costo de lo vendido: <b class="neg">-{{ fmt(c.cogs) }}</b>
           </div>
           <div class="u-42a53c7d">
             Gastos: <b class="neg">-{{ fmt(c.gastos) }}</b>
@@ -553,6 +553,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, nextTick } from 'vue';
+import { mostrarError } from '../utils/errorClaro';
 import { db } from '../db';
 import { usePaginacion } from '../composables/usePaginacion';
 import { CUENTAS_EMPLEADOS_ACTIVO } from '../features';
@@ -797,7 +798,7 @@ async function pedirPendientesCierre(): Promise<void> {
     // paso 2, para que el botón no parezca no haber hecho nada.
     if (resumenCierre.value.filas.length === 0) toastMsg('No hay empleados activos', TOAST.OK);
   } catch (e) {
-    toastMsg(e instanceof Error ? e.message : 'No se pudo pedir los cambios pendientes', TOAST.BAD);
+    mostrarError(e, { contexto: 'No se pudo pedir los cambios pendientes' });
   } finally {
     pidiendoPendientes.value = false;
   }
@@ -861,7 +862,7 @@ async function confirmarCerrarPeriodo() {
       try {
         await cierresStore.cerrarPeriodo({ turnoAbiertoConfirmado: !!turnoAbierto });
       } catch (e) {
-        toastMsg(e instanceof Error ? e.message : String(e), TOAST.BAD);
+        mostrarError(e, { contexto: 'No se pudo cerrar el período' });
       } finally {
         cerrandoPeriodo.value = false;
       }
@@ -966,7 +967,7 @@ async function hacerArqueoUI() {
       document.getElementById('ref-cerrar-dia')?.scrollIntoView({ behavior: comportamientoScroll(), block: 'start' });
     });
   } catch (e) {
-    toastMsg(e instanceof Error ? e.message : String(e), TOAST.BAD);
+    mostrarError(e, { contexto: 'No se pudo registrar el arqueo' });
   } finally {
     guardandoArqueo.value = false;
   }

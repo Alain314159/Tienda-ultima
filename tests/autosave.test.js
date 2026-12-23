@@ -31,7 +31,7 @@ const mocks = vi.hoisted(() => {
 });
 
 vi.mock('../src/services/platform', () => ({ esNativo: () => false }));
-vi.mock('../src/services/backupFolder', () => ({ BackupFolder: mocks.backup }));
+vi.mock('../src/services/backupFolder', () => ({ BackupFolder: mocks.backup, esErrorCuota: () => false }));
 vi.mock('@capacitor/app', () => ({ App: { addListener: mocks.addListener } }));
 
 import { Autosave } from '../src/services/autosave';

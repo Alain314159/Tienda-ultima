@@ -140,8 +140,8 @@
                Sin token no se pide nada a api.github.com. -->
           <div v-if="!ghDisponible" class="info-box u-88ed4cc0">
             <div class="u-cad27741">
-              La actividad de GitHub no está disponible en esta compilación: no se configuró token de GitHub al compilar
-              la app. Las actualizaciones de la app no dependen de esto.
+              La actividad de GitHub no está disponible en esta compilación. Las actualizaciones de la app no dependen
+              de esto.
             </div>
           </div>
 
@@ -152,14 +152,14 @@
           <div v-else>
             <!-- Ultimo commit -->
             <div v-if="ghCommit" class="info-box u-88ed4cc0">
-              <div class="u-dd6ea25d">ULTIMO COMMIT</div>
+              <div class="u-dd6ea25d">ÚLTIMO CAMBIO</div>
               <div class="texto-09 u-fb493956">{{ ghCommit.msg }}</div>
               <div class="u-cad27741">{{ ghCommit.hash }} · {{ ghCommit.date }}</div>
             </div>
 
             <!-- Workflows recientes -->
             <div class="u-88ed4cc0" v-if="ghRuns.length">
-              <div class="u-5f736716">WORKFLOWS RECIENTES</div>
+              <div class="u-5f736716">COMPROBACIONES RECIENTES</div>
               <div class="u-c85dc5b2" v-for="r in ghRuns" :key="r.id">
                 <div class="u-0732074f">
                   <div class="u-f73e02f9">
@@ -190,6 +190,7 @@
 
 <script setup lang="ts">
 import { computed, ref, onMounted } from 'vue';
+import { textoError } from '../utils/errorClaro';
 import { DialogRoot, DialogPortal, DialogOverlay, DialogContent, DialogTitle, DialogDescription } from 'reka-ui';
 import { useUIStore } from '../stores/useUIStore';
 import { toastMsg } from '../utils/toast';
@@ -480,7 +481,7 @@ async function cargarGitHub() {
       statusLabel: labelDeRun(r),
     }));
   } catch (e) {
-    ghError.value = e instanceof Error ? e.message : String(e);
+    ghError.value = textoError(e, { contexto: 'No se pudo consultar el estado de las actualizaciones' });
   } finally {
     ghLoading.value = false;
   }

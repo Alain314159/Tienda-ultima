@@ -185,6 +185,7 @@
  * precargada; el PIN, si está activo, lo pide el diálogo al guardar.
  */
 import { ref, computed, onMounted, watch } from 'vue';
+import { mostrarError } from '../utils/errorClaro';
 import { n, nDinero, m, q } from '../utils/numero';
 import { fmt, fmtCant, fmtFH, fmtFecha } from '../utils/formato';
 import { useProductosStore } from '../stores/useProductosStore';
@@ -296,7 +297,8 @@ async function registrarAjuste() {
   try {
     ajustesStore.assertFechaEnPeriodo(new Date().toISOString());
   } catch (e) {
-    return toastMsg(e instanceof Error ? e.message : String(e), TOAST.BAD);
+    mostrarError(e, { contexto: 'No se pudo registrar el ajuste' });
+    return;
   }
   if (!f.productoId) return toastMsg('Selecciona producto', TOAST.BAD);
   // isFinite: "1e999" creaba un lote con cantidadInicial = ∞ crudo → stock
@@ -378,7 +380,7 @@ async function ejecutarAjuste() {
     ajusteForm.value = { productoId: '', cantidad: '', motivo: 'merma', costoSobrante: '' };
     tipoAjuste.value = 'quitar';
   } catch (e) {
-    toastMsg(e instanceof Error ? e.message : String(e), TOAST.BAD);
+    mostrarError(e, { contexto: 'No se pudo registrar el ajuste' });
   } finally {
     guardandoAjuste.value = false;
   }
