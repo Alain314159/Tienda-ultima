@@ -346,7 +346,9 @@ describe('sin socios: meter y sacar dinero', () => {
     const capital = useCapitalStore();
     // Ganancia disponible -100, capital disponible 500: puede sacar 400.
     expect(capital.disponibleDueno).toBe(400);
-    await expect(capital.registrarSalidaDueno({ monto: 401, concepto: 'x' })).rejects.toThrow(/Solo puedes sacar ahora \$400\.00/);
+    await expect(capital.registrarSalidaDueno({ monto: 401, concepto: 'x' })).rejects.toThrow(
+      /Solo puedes sacar ahora \$400\.00/
+    );
     expect(await db.retiros.count()).toBe(0);
     const r = await capital.registrarSalidaDueno({ monto: 400, concepto: 'todo lo mío' });
     expect(r.filas).toBe(1);
@@ -360,7 +362,9 @@ describe('sin socios: meter y sacar dinero', () => {
     await sembrarDatosViejos();
     const capital = useCapitalStore();
     // Disponible 2400 pero en caja hay 2350.
-    await expect(capital.registrarSalidaDueno({ monto: 2400, concepto: 'x' })).rejects.toThrow(/Solo puedes sacar ahora \$2,350\.00/);
+    await expect(capital.registrarSalidaDueno({ monto: 2400, concepto: 'x' })).rejects.toThrow(
+      /Solo puedes sacar ahora \$2,350\.00/
+    );
     expect(await db.retiros.count()).toBe(3);
     await expect(capital.registrarSalidaDueno({ monto: 10, concepto: '' })).rejects.toThrow('Concepto obligatorio');
     await expect(capital.registrarSalidaDueno({ monto: '1e999', concepto: 'x' })).rejects.toThrow('Monto inválido');

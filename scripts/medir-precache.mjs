@@ -67,6 +67,18 @@
  * el plan de avisos con destino; superficie diaria offline, no sale
  * del precache. Presupuesto 1.490 → 1.497 KiB (margen ~2,7 KiB).
  *
+ * Integración oleada 1 2026-12-23 (nav+ventas+fiados+búsqueda+caja+
+ * ajustes/sync/OTA+textos, versión 7.3.0): build integrado
+ * 1.527,61 KiB en 124 entradas (+40,10 sobre el medido de main,
+ * 1.487,51; el presupuesto intermedio de fiados era 1.497). Lo que
+ * entra es superficie diaria que debe funcionar sin internet: barra
+ * con Fiados y badges, cobro fijo/chips/precio visible, barra
+ * Deshacer durable, regla única de búsqueda en las pantallas
+ * diarias, cerrar el día/puedes sacar, fecha de última sync,
+ * borrado total honesto, guarda/confirmación OTA y contrato de
+ * error sin jerga. Nada dormido ni bajo demanda nuevo. Presupuesto
+ * 1.497 → 1.530 KiB (medido + ~2,4 KiB, el margen de siempre).
+ *
  * Uso: node scripts/medir-precache.mjs [dist]
  * En CI corre tras el build en quality.yml (gate: si crece, rojo).
  * Avisa (warning, sin fallar) al pasar del 99 % del presupuesto.
@@ -78,7 +90,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 /** Presupuesto del precache en KiB (ver cabecera). */
-export const PRESUPUESTO_PRECACHE_KIB = 1497;
+export const PRESUPUESTO_PRECACHE_KIB = 1530;
 
 /** URLs del manifiesto de precache embebido en el service worker. */
 export function extraerUrlsPrecache(swTexto) {
