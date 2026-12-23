@@ -443,7 +443,7 @@ export function generarAsientos(d: DatosLibro, opts?: { fechaRef?: string }): As
   // en el libro (Debe Caja / Haber Capital dos veces por lo mismo).
   for (const x of d.capital) {
     if (esCapitalInicial(x)) continue;
-    // Oleada 2: la mitad capital del par «dejar ganancia» asienta en
+    // Oleada 2: la mitad capital del par de capitalización asienta en
     // (6b) como traspaso sin Caja, no como aporte con efectivo.
     if (x.traspasoId) continue;
     out.push(
@@ -457,7 +457,7 @@ export function generarAsientos(d: DatosLibro, opts?: { fechaRef?: string }): As
         cuentaHaber: CUENTAS.CAPITAL,
         montoVigente: n(x.monto),
         correcciones: x.correcciones,
-        pieza: 'dinero metido',
+        pieza: 'inversión añadida',
       })
     );
   }
@@ -541,12 +541,12 @@ export function generarAsientos(d: DatosLibro, opts?: { fechaRef?: string }): As
         cuentaHaber: CUENTAS.CAJA,
         montoVigente: n(r.monto),
         correcciones: r.correcciones,
-        pieza: 'dinero sacado',
+        pieza: 'retiro',
       })
     );
   }
 
-  // 6b) «Dejar ganancia en la tienda» (oleada 2, frente 05): UN
+  // 6b) «Capitalizar ganancias» (oleada 2, frente 05): UN
   // asiento Debe Retiros de ganancia / Haber Capital por el par, sin
   // tocar Caja (no se mueve efectivo). Si sync dejó medio par, la
   // parte común asienta como traspaso y el exceso como aporte/retiro
@@ -591,12 +591,12 @@ export function generarAsientos(d: DatosLibro, opts?: { fechaRef?: string }): As
             refTipo: 'traspasoGanancia',
             refId: traspasoId,
             fecha,
-            concepto: 'Ganancia dejada en la tienda',
+            concepto: 'Ganancias capitalizadas',
             cuentaDebe: CUENTAS.RETIROS_GANANCIA,
             cuentaHaber: CUENTAS.CAPITAL,
             montoVigente: comun,
             correcciones: filaRastro?.correcciones,
-            pieza: 'ganancia dejada en la tienda',
+            pieza: 'capitalización de ganancias',
           })
         );
       }
@@ -607,7 +607,7 @@ export function generarAsientos(d: DatosLibro, opts?: { fechaRef?: string }): As
           fecha: p.capital[0].fecha,
           refTipo: 'aporte',
           refId: p.capital[0].id,
-          concepto: 'Aporte de capital: Ganancia dejada en la tienda (mitad sin pareja)',
+          concepto: 'Aporte de capital: ganancias capitalizadas (registro incompleto)',
           cuentaDebe: CUENTAS.CAJA,
           cuentaHaber: CUENTAS.CAPITAL,
           monto: excesoCapital,
@@ -620,7 +620,7 @@ export function generarAsientos(d: DatosLibro, opts?: { fechaRef?: string }): As
           fecha: p.retiros[0].fecha,
           refTipo: 'retiro',
           refId: p.retiros[0].id,
-          concepto: 'Retiro: Ganancia dejada en la tienda (mitad sin pareja)',
+          concepto: 'Retiro: ganancias capitalizadas (registro incompleto)',
           cuentaDebe: CUENTAS.RETIROS_GANANCIA,
           cuentaHaber: CUENTAS.CAJA,
           monto: excesoRetiro,

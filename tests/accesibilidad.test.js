@@ -209,10 +209,10 @@ describe('encabezados para TalkBack (5.6)', () => {
     // 'Por categoria (acumulado)' solo existe si hay gastos: se filtra
     // para que el orden no dependa del estado de la BD.
     const h2s = w.findAll('h2').map((h) => h.text());
-    // Tu tienda hoy (oleada 2 capital) abre; lo diario va después;
+    // Valor estimado de la tienda (oleada 2 capital) abre; lo diario va después;
     // sin socios (ADR-0016).
     expect(h2s.filter((t) => t !== 'Por categoria (acumulado)')).toEqual([
-      'Tu tienda hoy',
+      'Valor estimado de la tienda',
       'Merma, gastos y arqueo',
       'Merma / Ajuste',
       'Últimos ajustes',

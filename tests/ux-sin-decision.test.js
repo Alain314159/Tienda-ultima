@@ -265,10 +265,10 @@ describe('6+8. Inicio: hoy y puerta de dinero', () => {
       abonos: [{ id: 'ab1', fecha: hoy, monto: 40 }],
     });
     const w = montar(DashboardView);
-    await esperar(() => w.text().includes('Vendido hoy') && w.text().includes('200'));
+    await esperar(() => w.text().includes('Ventas de hoy') && w.text().includes('200'));
     const t = w.text();
     expect(t).toContain('Ganancia de hoy');
-    expect(t).toContain('Caja ahora');
+    expect(t).toContain('Efectivo en caja');
     expect(t).toContain('Fiados que vencen hoy');
     expect(t).toContain('Arqueo de hoy');
     expect(t).toContain('Sin hacer');
@@ -278,9 +278,9 @@ describe('6+8. Inicio: hoy y puerta de dinero', () => {
   it('caja a 0 sin movimientos pregunta con cuánto empieza y lo registra como aporte del dueño', async () => {
     useConfigStore().cfg.capitalInicial = 0;
     const w = montar(DashboardView);
-    await esperar(() => w.text().includes('¿Con cuánto dinero empiezas?'));
+    await esperar(() => w.text().includes('Efectivo inicial en caja'));
     await w.find('#dinero-inicial').setValue('500');
-    await boton(w, 'Empezar con este dinero').trigger('click');
+    await boton(w, 'Registrar efectivo inicial').trigger('click');
     await esperar(() => useCapitalStore().capital.length === 1);
     const aporte = useCapitalStore().capital[0];
     expect(aporte.monto).toBe(500);

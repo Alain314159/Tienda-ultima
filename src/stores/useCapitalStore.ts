@@ -51,7 +51,7 @@ export function esAporteSinAsignar(x: MovCapital): boolean {
 
 /**
  * ADR-0016 (sin socios, 2026-12-22): en la superficie hay UN solo
- * concepto, «movimiento del dueño» (meter dinero / sacar dinero). Por
+ * concepto, «movimiento del dueño» (añadir inversión / retirar). Por
  * dentro el modelo NO cambia: una salida se sigue guardando en la tabla
  * `retiros` con los `tipoRetiro` de siempre ('ganancia' / 'capital'),
  * porque otro teléfono en la versión anterior durante la OTA, un
@@ -231,7 +231,7 @@ export const useCapitalStore = defineStore('capital', () => {
    * físico sigue siendo el efectivo en caja, que se valida al registrar.
    */
   /**
-   * Medios pares de «dejar ganancia» llegados por sync (frente 05):
+   * Medios pares de capitalización llegados por sync (frente 05):
    * aviso + reparación guiada en Caja. Solo con filas cargadas; el
    * detector corre al abrir Caja (asegura capital/retiros) y tras
    * cada recarga de esas tablas.
@@ -260,17 +260,17 @@ export const useCapitalStore = defineStore('capital', () => {
   );
 
   /**
-   * Dos sacos separados (Alain 2026-12-23): inversión puesta neta y
-   * ganancia sin retirar. Nunca un saco único en la superficie: cada
+   * Dos saldos separados (Alain 2026-12-23): inversión neta y
+   * ganancia disponible. Nunca un saco único en la superficie: cada
    * retiro elige su saco y tiene su máximo propio. El fantasma de un
    * medio par no es inversión sacable.
    */
   const sacos = computed(() => sacosDueno(gananciaDisponible.value, capitalDisponible.value - fantasmaDejado.value));
   const inversionDisponible = computed(() => sacos.value.inversion);
   const gananciaSinRetirar = computed(() => sacos.value.ganancia);
-  /** Inversión puesta neta de retiros, antes de descontar la pérdida. */
+  /** Inversión registrada neta de retiros, antes de descontar la pérdida. */
   const inversionPuesta = computed(() => m(Math.max(0, capitalDisponible.value - fantasmaDejado.value)));
-  /** Pérdida que ya se comió parte de la inversión puesta. */
+  /** Pérdida que ya redujo parte de la inversión registrada. */
   const perdidaInversion = computed(() => sacos.value.perdida);
 
   /**
@@ -563,27 +563,27 @@ export const useCapitalStore = defineStore('capital', () => {
     if (datos.saco !== 'ganancia' && datos.saco !== 'inversion')
       throw new Error('Elige si retiras ganancias o inversión');
     const saco = datos.saco;
-    const nombreSaco = saco === 'ganancia' ? 'ganancia sin retirar' : 'inversión que te queda';
+    const nombreSaco = saco === 'ganancia' ? 'la ganancia disponible' : 'la inversión';
     const maximoSaco = saco === 'ganancia' ? gananciaSinRetirar.value : inversionDisponible.value;
     const cajaFrescaAntes = await saldoCajaFresco();
     const maximoAhora = m(Math.min(maximoSaco, Math.max(0, cajaFrescaAntes)));
-    // Con pérdida, el error lo dice: la inversión puesta ya no vale
+    // Con pérdida, el error lo dice: la inversión registrada ya no vale
     // entera y el saco es lo puesto menos la pérdida (ronda 2).
     const frasePerdida = (perdida: number) =>
       saco === 'inversion' && perdida > 0
-        ? ' Hay ' + fmt(perdida) + ' de pérdida: por eso tu inversión que queda es menos de lo que pusiste.'
+        ? ' Hay ' + fmt(perdida) + ' de pérdida registrada: la inversión disponible es menor que el importe aportado.'
         : '';
     if (monto > maximoAhora + 0.01)
       throw new Error(
-        'Solo puedes retirar ' +
-          fmt(maximoAhora) +
-          ' de tu ' +
+        'El retiro máximo de ' +
           nombreSaco +
-          ' ahora: tienes ' +
+          ' es ' +
+          fmt(maximoAhora) +
+          '. Saldo disponible: ' +
           fmt(maximoSaco) +
-          ' en ese saco y ' +
+          '. Efectivo en caja: ' +
           fmt(Math.max(0, cajaFrescaAntes)) +
-          ' en efectivo en caja. Lo que está en mercancía o por cobrar no es efectivo todavía.' +
+          '. El importe en mercancía o cuentas por cobrar aún no es efectivo.' +
           frasePerdida(perdidaInversion.value)
       );
 
@@ -615,15 +615,15 @@ export const useCapitalStore = defineStore('capital', () => {
         const maximoFresco = m(Math.min(dispSaco, Math.max(0, cajaFresca)));
         if (monto > maximoFresco + 0.01)
           throw new Error(
-            'Solo puedes retirar ' +
-              fmt(maximoFresco) +
-              ' de tu ' +
+            'El retiro máximo de ' +
               nombreSaco +
-              ' ahora: tienes ' +
+              ' es ' +
+              fmt(maximoFresco) +
+              '. Saldo disponible: ' +
               fmt(m(dispSaco)) +
-              ' en ese saco y ' +
+              '. Efectivo en caja: ' +
               fmt(Math.max(0, cajaFresca)) +
-              ' en efectivo en caja. Lo que está en mercancía o por cobrar no es efectivo todavía.' +
+              '. El importe en mercancía o cuentas por cobrar aún no es efectivo.' +
               frasePerdida(sacosFrescos.perdida)
           );
         await P(db.retiros, {
@@ -677,7 +677,7 @@ export const useCapitalStore = defineStore('capital', () => {
   }
 
   // ============================================================
-  // OLEADA 2 (capital): dejar ganancia, corregir movimiento del
+  // OLEADA 2 (capital): capitalizar ganancias, corregir movimiento del
   // dueño y reparar medios pares. Todo en transacción con datos
   // frescos, rastro antes/después+motivo como abono/ajuste/arqueo,
   // nada se borra en duro (anular = monto 0 + `anulado`).
@@ -737,7 +737,7 @@ export const useCapitalStore = defineStore('capital', () => {
   }
 
   /**
-   * «Dejar ganancia en la tienda» (frente 05): monto manual que
+   * «Capitalizar ganancias» (frente 05): monto manual que
    * decide Alain cada vez, un solo movimiento. Por dentro, par
    * enlazado con tipos de siempre en UNA transacción y SIN guarda de
    * efectivo (no se mueve un billete: la ganancia puede estar en
@@ -759,9 +759,9 @@ export const useCapitalStore = defineStore('capital', () => {
       const { gananciaDisp } = await disponiblesFrescosExcluyendo(new Set());
       if (monto > gananciaDisp + 0.01) {
         throw new Error(
-          'Solo puedes dejar ' +
+          'El monto máximo a capitalizar es ' +
             fmt(Math.max(0, gananciaDisp)) +
-            ' de ganancia en la tienda: es la ganancia que tienes sin sacar. Escribe ese monto o menos.'
+            ', equivalente a la ganancia disponible. Escribe ese monto o uno menor.'
         );
       }
       gananciaDespues = m(gananciaDisp - monto);
@@ -839,9 +839,9 @@ export const useCapitalStore = defineStore('capital', () => {
       const { gananciaDisp } = await disponiblesFrescosExcluyendo(new Set(rets.map((r) => r.id)));
       if (nuevo > gananciaDisp + 0.01) {
         throw new Error(
-          'Solo puedes dejar ' +
+          'El monto máximo a capitalizar es ' +
             fmt(Math.max(0, gananciaDisp)) +
-            ' de ganancia en la tienda: es la ganancia que tienes sin sacar. Escribe ese monto o menos.'
+            ', equivalente a la ganancia disponible. Escribe ese monto o uno menor.'
         );
       }
       const totales = { antesTotal: antes, despuesTotal: nuevo };
@@ -917,9 +917,9 @@ export const useCapitalStore = defineStore('capital', () => {
     return resultado;
   }
 
-  /** Deshacer «dejar ganancia»: anula el par como unidad (rastro incluido). */
+  /** Deshacer la capitalización: anula el par como unidad (rastro incluido). */
   async function deshacerDejarGanancia(traspasoId: string) {
-    return corregirDejarGanancia(traspasoId, 0, 'Deshacer: ganancia dejada en la tienda');
+    return corregirDejarGanancia(traspasoId, 0, 'Deshacer capitalización de ganancias');
   }
 
   /**
@@ -947,8 +947,8 @@ export const useCapitalStore = defineStore('capital', () => {
       traspasoId,
       destino,
       modo === 'completar'
-        ? 'Completar ganancia dejada en la tienda que quedó a medias'
-        : 'Deshacer ganancia dejada a medias'
+        ? 'Completar capitalización de ganancias incompleta'
+        : 'Deshacer capitalización de ganancias incompleta'
     );
   }
 
@@ -977,7 +977,7 @@ export const useCapitalStore = defineStore('capital', () => {
         if (!x) throw new Error('Ese movimiento ya no está. Revisa el historial e inténtalo de nuevo.');
         if (x.gastoId)
           throw new Error(
-            'Ese dinero lo pusiste de tu bolsillo para un gasto o una compra: no se corrige como dinero metido. Edita el gasto o la compra que lo creó y este aporte se ajusta solo.'
+            'Ese importe se aportó con fondos personales para un gasto o una compra y no se corrige como inversión añadida. Edita el gasto o la compra que lo creó; el aporte se ajustará automáticamente.'
           );
         if (esCapitalInicial(x) || x.socioId || x.traspasoId) throw new Error('Ese dinero no se corrige desde aquí.');
         const antes = m(n(x.monto));
@@ -989,16 +989,16 @@ export const useCapitalStore = defineStore('capital', () => {
         const cajaDespues = m(cajaFresca + (nuevo - antes));
         if (cajaDespues < -0.01) {
           throw new Error(
-            'No cabe: en caja hay ' +
+            'No es posible: el efectivo en caja es ' +
               fmt(Math.max(0, cajaFresca)) +
-              ' y ese dinero ya se gastó o se sacó. Lo menos que puede quedar este dinero metido es ' +
+              ' y ese importe ya se gastó o se retiró. El monto mínimo de esta inversión es ' +
               fmt(Math.max(0, m(antes - cajaFresca))) +
               '.'
           );
         }
         const { gananciaDisp, capitalDisp } = await disponiblesFrescosExcluyendo(new Set());
         if (m(gananciaDisp + capitalDisp + (nuevo - antes)) < -0.01) {
-          throw new Error('No cabe: ese dinero ya salió de la tienda en mercancía o en lo que sacaste.');
+          throw new Error('No es posible: ese importe ya salió de la tienda en mercancía o retiros.');
         }
         const corregida: MovCapital = {
           ...x,
@@ -1048,21 +1048,21 @@ export const useCapitalStore = defineStore('capital', () => {
         const enSaco = tipoSaco === 'capital' ? sacosExcl.inversion : sacosExcl.ganancia;
         const maximo = m(Math.min(enSaco, efectivoParaEste));
         if (nuevo > maximo + 0.01) {
-          const nombreSaco = tipoSaco === 'capital' ? 'inversión que te queda' : 'ganancia sin retirar';
+          const nombreSaco = tipoSaco === 'capital' ? 'la inversión' : 'la ganancia disponible';
           throw new Error(
-            'No cabe en tu ' +
+            'El monto supera ' +
               nombreSaco +
-              ': ese retiro salió solo de ese saco y solo puedes corregirlo hasta ' +
+              ': este retiro se cargó solo a ese saldo y puede corregirse hasta un máximo de ' +
               fmt(maximo) +
-              '. En ese saco hay ' +
+              '. Saldo disponible contando este retiro: ' +
               fmt(enSaco) +
-              ' contando este retiro y en efectivo hay ' +
+              '. Efectivo en caja disponible para este retiro: ' +
               fmt(efectivoParaEste) +
-              ' para este retiro. Escribe ese monto o menos.' +
+              '. Escribe ese monto o uno menor.' +
               (tipoSaco === 'capital' && sacosExcl.perdida > 0
                 ? ' Hay ' +
                   fmt(sacosExcl.perdida) +
-                  ' de pérdida: por eso tu inversión que queda es menos de lo que pusiste.'
+                  ' de pérdida registrada: la inversión disponible es menor que el importe aportado.'
                 : '')
           );
         }
@@ -1071,9 +1071,9 @@ export const useCapitalStore = defineStore('capital', () => {
         const division = dividirSalidaDueno(nuevo, gananciaDisp, capitalDisp);
         if (!division || nuevo > efectivoParaEste + 0.01) {
           throw new Error(
-            'No cabe: en caja hay ' +
+            'No es posible: el efectivo en caja es ' +
               fmt(Math.max(0, cajaFresca)) +
-              ' y lo tuyo en la tienda es ' +
+              ' y el saldo disponible para retirar es ' +
               fmt(Math.max(0, m(gananciaDisp + capitalDisp))) +
               '. Escribe un monto menor.'
           );

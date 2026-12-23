@@ -1,33 +1,33 @@
 /**
- * «Puedes sacar ahora» (oleada 1, pruebas web #3/#28): lo que el dueño
- * puede sacar HOY nunca supera el efectivo real del cajón.
+ * Retiro máximo (oleada 1, pruebas web #3/#28): lo que el dueño
+ * puede retirar hoy nunca supera el efectivo real en caja.
  *
  * `disponibleDueno` (ganancia + capital que quedan) es patrimonio: parte
  * puede estar en mercancía o en fiados por cobrar, y eso no se puede
- * sacar hasta que entre a caja. Antes Inicio mostraba ese patrimonio
- * como «Puedes sacar» ($1,500 con la caja a $0) y al sacar el error
+ * retirar hasta que se convierta en efectivo. Antes Inicio mostraba ese
+ * patrimonio como retirable ($1,500 con la caja a $0) y al retirar el error
  * decía «Máximo 1170» con $450 en caja: la cifra mentía. Aquí vive la
- * única cuenta que usan Inicio, Caja y el error al sacar, para que las
+ * única cuenta que usan Inicio, Caja y el error al retirar, para que las
  * tres digan lo mismo.
  */
 import { n, m } from '../utils/numero';
 import { fmt } from '../utils/formato';
 
-/** Lo que se puede sacar ahora: el menor entre lo tuyo y el efectivo. */
+/** Retiro máximo: el menor entre el saldo disponible y el efectivo. */
 export function puedesSacarAhora(disponibleDueno: number, efectivoEnCaja: number): number {
   return m(Math.max(0, Math.min(n(disponibleDueno), n(efectivoEnCaja))));
 }
 
 /**
- * Lo tuyo que NO está en efectivo en el cajón (está en mercancía o por
- * cobrar): se nombra aparte, nunca como dinero para sacar.
+ * Saldo que no está en efectivo en caja (está en mercancía o cuentas
+ * por cobrar): se nombra aparte, nunca como importe retirable.
  */
 export function noEstaEnEfectivo(disponibleDueno: number, efectivoEnCaja: number): number {
   return m(Math.max(0, n(disponibleDueno) - puedesSacarAhora(disponibleDueno, efectivoEnCaja)));
 }
 
 /**
- * Mensaje al intentar sacar más de lo que se puede: el máximo que se
+ * Mensaje al intentar retirar más de lo posible: el máximo que se
  * anuncia es siempre el efectivo real (o lo tuyo, si es menos), nunca
  * el patrimonio con mercancía y fiados dentro.
  */
@@ -36,19 +36,18 @@ export function mensajeMaximoSacar(disponibleDueno: number, efectivoEnCaja: numb
   const resto = noEstaEnEfectivo(disponibleDueno, efectivoEnCaja);
   if (resto > 0) {
     return (
-      'Solo puedes sacar ahora ' +
+      'El retiro máximo es ' +
       fmt(maximo) +
-      ': es el efectivo que hay en caja. Tienes ' +
+      ', equivalente al efectivo en caja. Hay ' +
       fmt(resto) +
-      ' más en la tienda, pero no está en efectivo en el cajón (está en mercancía o por cobrar) ' +
-      'y no se puede sacar hasta que entre a caja.'
+      ' adicionales en la tienda en mercancía o cuentas por cobrar; podrán retirarse cuando se conviertan en efectivo.'
     );
   }
   return (
-    'Solo puedes sacar ahora ' +
+    'El retiro máximo es ' +
     fmt(maximo) +
-    ': es lo que queda tuyo para sacar (ganancia y dinero metido). En caja hay ' +
+    ': es el saldo disponible para retirar (ganancia disponible e inversión). El efectivo en caja es ' +
     fmt(Math.max(0, n(efectivoEnCaja))) +
-    ' en efectivo.'
+    '.'
   );
 }

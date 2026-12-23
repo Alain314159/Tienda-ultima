@@ -518,10 +518,10 @@ describe('gasto de bolsillo y corrección con rastro (superficie Caja)', () => {
     await f.find('#gasto-monto').setValue('100');
     await f
       .findAll('button')
-      .filter((b) => b.text().includes('Lo pagué de mi bolsillo'))[0]
+      .filter((b) => b.text().includes('Pagado con fondos personales'))[0]
       .trigger('click');
     await flushPromises();
-    expect(f.text()).toContain('Sale de tu bolsillo');
+    expect(f.text()).toContain('Se pagará con fondos personales');
     await f
       .findAll('button')
       .filter((b) => b.text().trim() === 'Registrar gasto')
@@ -581,11 +581,11 @@ describe('gasto de bolsillo y corrección con rastro (superficie Caja)', () => {
       .at(-1)
       .trigger('click');
     await flushPromises();
-    expect(f.text()).toContain('En caja hay');
+    expect(f.text()).toContain('El efectivo en caja es');
     expect(await db.gastos.count()).toBe(0);
     await f
       .findAll('button')
-      .filter((b) => b.text().includes('Lo pagué de mi bolsillo'))
+      .filter((b) => b.text().includes('Pagado con fondos personales'))
       .at(-1)
       .trigger('click');
     expect(await esperar(() => useGastosStore().gastos.length === 1)).toBe(true);
@@ -612,10 +612,10 @@ describe('gasto de bolsillo y corrección con rastro (superficie Caja)', () => {
     await flushPromises();
     await w
       .findAll('button')
-      .filter((b) => b.text().includes('Saqué dinero para mí'))[0]
+      .filter((b) => b.text().includes('Fue un retiro personal'))[0]
       .trigger('click');
     await flushPromises();
-    expect(w.text()).toContain('La caja no cambia');
+    expect(w.text()).toContain('El efectivo en caja no cambia');
     await w
       .findAll('button')
       .filter((b) => b.text().trim() === 'Sí, cambiar')[0]

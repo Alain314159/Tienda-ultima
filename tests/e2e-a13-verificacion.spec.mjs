@@ -158,10 +158,10 @@ try {
   await esperar(700);
   await jefe.click('.sheet button:has-text("Caja")');
   await esperar(1200);
-  await clickVisible(jefe, 'section:visible button:has-text("Meter dinero")');
+  await clickVisible(jefe, 'section:visible button:has-text("Añadir inversión")');
   await esperar(600);
   await jefe.fill('#meter-monto', '1000');
-  await clickVisible(jefe, '.modal-box button:has-text("Meter dinero")');
+  await clickVisible(jefe, '.modal-box button:has-text("Añadir inversión")');
   await esperar(1500);
   ok('jefe: aporte de $1000 registrado', (await leerTabla(jefe, 'capital')).reduce((s, x) => s + (x.monto || 0), 0) === 1000);
 

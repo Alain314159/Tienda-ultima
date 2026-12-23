@@ -190,7 +190,7 @@ describe('dejar ganancia en la tienda (frente 05)', () => {
   it('más que la ganancia disponible rechaza sin escribir ninguna fila', async () => {
     await sembrarVenta({ total: 100, ganancia: 100 });
     const capital = await cargarCapital();
-    await expect(capital.dejarGananciaEnTienda({ monto: 101 })).rejects.toThrow(/Solo puedes dejar/);
+    await expect(capital.dejarGananciaEnTienda({ monto: 101 })).rejects.toThrow(/El monto máximo a capitalizar es/);
     expect(await db.capital.count()).toBe(0);
     expect(await db.retiros.count()).toBe(0);
   });
@@ -257,9 +257,10 @@ describe('dejar ganancia en la tienda (frente 05)', () => {
   });
 
   it('frase de efecto y aviso de cero de más', () => {
-    const frase = fraseDejarGanancia({ monto: 5000, gananciaDisponible: 5000, dineroTienda: 300, saldoCaja: 300 });
-    expect(frase).toContain('no se mueve efectivo');
-    expect(frase).toContain('mercancía o por cobrar');
+    const frase = fraseDejarGanancia({ monto: 5000, gananciaDisponible: 5000, inversion: 300, saldoCaja: 300 });
+    expect(frase).toContain('El efectivo en caja no cambia');
+    expect(frase).toContain('la inversión aumentará a $5,300.00');
+    expect(frase).toContain('mercancía o cuentas por cobrar');
     expect(avisoCeroDeMasMeter(100000, 100, 100, true)).toContain('cero de más');
     expect(avisoCeroDeMasMeter(100000, 0, 0, false)).toBeNull();
     expect(avisoCeroDeMasMeter(500, 100, 100, true)).toBeNull();
@@ -384,7 +385,7 @@ describe('corregir movimiento del dueño (frente 19)', () => {
     expect(await saldoCajaFresco()).toBe(900);
 
     const { historialUnico } = useHistorialCaja();
-    const item = historialUnico.value.find((x) => x.titulo.includes('ganancia e inversión'));
+    const item = historialUnico.value.find((x) => x.titulo.includes('ganancias e inversión'));
     expect(item.monto).toBe(300);
     expect(item.corregible.ids).toHaveLength(2);
 
@@ -460,7 +461,7 @@ describe('corregir movimiento del dueño (frente 19)', () => {
     expect(r.cambiado).toBe(true);
     await expect(
       capital.corregirMovimientoDueno({ tipo: 'sacar', ids: salida.ids, montoNuevo: 501, motivo: 'x' })
-    ).rejects.toThrow(/No cabe/);
+    ).rejects.toThrow(/El monto supera la inversión.*máximo de \$500\.00/);
   });
 
   it('salida vieja sin grupo: pareja exacta se agrupa; ambigua no se fusiona', async () => {
@@ -508,9 +509,7 @@ describe('corregir movimiento del dueño (frente 19)', () => {
     ]);
     await cargarCapital();
     const { historialUnico } = useHistorialCaja();
-    const salidas = historialUnico.value.filter(
-      (x) => x.titulo.startsWith('Retiró') || x.titulo.startsWith('Sacó dinero')
-    );
+    const salidas = historialUnico.value.filter((x) => x.titulo.startsWith('Retiró'));
     expect(salidas.map((x) => x.monto).sort((a, b) => a - b)).toEqual([10, 20, 30, 200]);
     expect(salidas.filter((x) => x.avisoViejo)).toHaveLength(3);
   });
@@ -532,7 +531,7 @@ describe('corregir movimiento del dueño (frente 19)', () => {
     const aporte = (await db.capital.toArray())[0];
     await expect(
       capital.corregirMovimientoDueno({ tipo: 'meter', ids: [aporte.id], montoNuevo: 0, motivo: 'Error al teclear' })
-    ).rejects.toThrow(/No cabe/);
+    ).rejects.toThrow(/No es posible/);
     expect((await db.capital.get(aporte.id)).monto).toBe(500);
 
     const r = await capital.corregirMovimientoDueno({
@@ -721,20 +720,20 @@ describe('superficie Caja', () => {
     await cargarCapital();
     const w = mount(CajaView, { global: { components: { Icon: AppIcon }, stubs: { teleport: true } } });
     await flushPromises();
-    await vi.waitFor(() => expect(w.text()).toContain('Tu tienda hoy'));
-    expect(w.text()).toContain('Dejar ganancia en la tienda');
-    const boton = w.findAll('button').filter((x) => x.text().includes('Dejar ganancia en la tienda'))[0];
+    await vi.waitFor(() => expect(w.text()).toContain('Valor estimado de la tienda'));
+    expect(w.text()).toContain('Capitalizar ganancias');
+    const boton = w.findAll('button').filter((x) => x.text().includes('Capitalizar ganancias'))[0];
     await boton.trigger('click');
     await flushPromises();
-    expect(w.text()).toContain('Ganancia que puedes dejar');
+    expect(w.text()).toContain('Ganancia disponible para capitalizar');
     await w.find('#dejar-monto').setValue('400');
     await flushPromises();
-    expect(w.text()).toContain('no se mueve efectivo');
-    const confirmar = w.findAll('.modal button').filter((x) => x.text().trim() === 'Dejar en la tienda')[0];
+    expect(w.text()).toContain('El efectivo en caja no cambia');
+    const confirmar = w.findAll('.modal button').filter((x) => x.text().trim() === 'Capitalizar ganancias')[0];
     await confirmar.trigger('click');
     await vi.waitFor(async () => expect(await db.retiros.count()).toBe(1));
     await flushPromises();
-    expect(w.text()).toContain('Dejó ganancia en la tienda');
+    expect(w.text()).toContain('Capitalizó ganancias');
     expect(w.findAll('button').some((x) => x.text().trim() === 'Corregir')).toBe(true);
     w.unmount();
   });

@@ -235,7 +235,7 @@ describe('P1-1 duplicados de sync en par y salida', () => {
     await capital.cargarRetiros();
     await expect(
       capital.corregirMovimientoDueno({ tipo: 'sacar', ids: ['r-solo'], montoNuevo: 700, motivo: 'x' })
-    ).rejects.toThrow(/No cabe en tu ganancia sin retirar/);
+    ).rejects.toThrow(/El monto supera la ganancia disponible/);
     // Ganancia en su saco contando este retiro: 1000 - 400 (traspaso) = 600.
     expect(await db.retiros.get('r-grupo-grp-solo-capital')).toBeUndefined();
     expect((await db.retiros.get('r-solo')).monto).toBe(100);

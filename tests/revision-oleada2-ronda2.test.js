@@ -145,7 +145,7 @@ describe('P1 corregir retiro dentro de su saco', () => {
     const salida = await capital.registrarSalidaDueno({ monto: 200, concepto: 'para la casa', saco: 'ganancia' });
     await expect(
       capital.corregirMovimientoDueno({ tipo: 'sacar', ids: salida.ids, montoNuevo: 500, motivo: 'x' })
-    ).rejects.toThrow(/No cabe en tu ganancia sin retirar.*solo puedes corregirlo hasta \$300\.00/);
+    ).rejects.toThrow(/El monto supera la ganancia disponible.*máximo de \$300\.00/);
     const filas = await db.retiros.toArray();
     expect(filas).toHaveLength(1);
     expect(filas[0]).toMatchObject({ tipoRetiro: 'ganancia', monto: 200 });
@@ -161,7 +161,7 @@ describe('P1 corregir retiro dentro de su saco', () => {
     const salida = await capital.registrarSalidaDueno({ monto: 300, concepto: 'lo que hay', saco: 'inversion' });
     await expect(
       capital.corregirMovimientoDueno({ tipo: 'sacar', ids: salida.ids, montoNuevo: 400, motivo: 'x' })
-    ).rejects.toThrow(/No cabe en tu inversión que te queda.*hasta \$300\.00/);
+    ).rejects.toThrow(/El monto supera la inversión.*máximo de \$300\.00/);
     expect((await db.retiros.toArray())[0].monto).toBe(300);
   });
 });
@@ -195,7 +195,7 @@ describe('P3 saco inversión con pérdida', () => {
     expect(capital.gananciaSinRetirar).toBe(0);
 
     await expect(capital.registrarSalidaDueno({ monto: 801, concepto: 'x', saco: 'inversion' })).rejects.toThrow(
-      /Solo puedes retirar \$800\.00.*\$200\.00 de pérdida/
+      /El retiro máximo de la inversión es \$800\.00.*\$200\.00 de pérdida registrada/
     );
     expect(await db.retiros.count()).toBe(0);
 

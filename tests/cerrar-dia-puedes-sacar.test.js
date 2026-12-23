@@ -74,21 +74,21 @@ describe('puedesSacarAhora (#3/#28)', () => {
     expect(puedesSacarAhora(1500, 0)).toBe(0);
     expect(noEstaEnEfectivo(1500, 0)).toBe(1500);
     const msg = mensajeMaximoSacar(1500, 0);
-    expect(msg).toContain('Solo puedes sacar ahora $0.00');
-    expect(msg).toContain('no está en efectivo');
+    expect(msg).toContain('El retiro máximo es $0.00');
+    expect(msg).toContain('podrán retirarse cuando se conviertan en efectivo');
     expect(msg).not.toContain('Máximo');
   });
 
   it('el máximo es el efectivo real, no el patrimonio (#28: 1170 vs 450)', () => {
     expect(puedesSacarAhora(1170, 450)).toBe(450);
     expect(noEstaEnEfectivo(1170, 450)).toBe(720);
-    expect(mensajeMaximoSacar(1170, 450)).toContain('Solo puedes sacar ahora $450.00');
+    expect(mensajeMaximoSacar(1170, 450)).toContain('El retiro máximo es $450.00');
   });
 
   it('si lo tuyo es menos que la caja, el máximo es lo tuyo y no hay resto', () => {
     expect(puedesSacarAhora(400, 650)).toBe(400);
     expect(noEstaEnEfectivo(400, 650)).toBe(0);
-    expect(mensajeMaximoSacar(400, 650)).toContain('Solo puedes sacar ahora $400.00');
+    expect(mensajeMaximoSacar(400, 650)).toContain('El retiro máximo es $400.00');
   });
 
   it('caja negativa o disponible negativo: nunca un máximo negativo', () => {
@@ -107,7 +107,7 @@ describe('sacar dinero: el máximo nunca supera el efectivo real', () => {
     expect(capital.disponibleDueno).toBe(1500);
     expect(await saldoCajaFresco()).toBe(0);
     await expect(capital.registrarSalidaDueno({ monto: 1, concepto: 'x', saco: 'inversion' })).rejects.toThrow(
-      /Solo puedes retirar \$0\.00/
+      /El retiro máximo de la (?:inversión|ganancia disponible) es \$0\.00/
     );
     expect(await db.retiros.count()).toBe(0);
   });
@@ -119,10 +119,10 @@ describe('sacar dinero: el máximo nunca supera el efectivo real', () => {
     const capital = useCapitalStore();
     expect(await saldoCajaFresco()).toBe(450);
     await expect(capital.registrarSalidaDueno({ monto: 9999, concepto: 'x', saco: 'inversion' })).rejects.toThrow(
-      /Solo puedes retirar \$450\.00/
+      /El retiro máximo de la (?:inversión|ganancia disponible) es \$450\.00/
     );
     await expect(capital.registrarSalidaDueno({ monto: 451, concepto: 'x', saco: 'inversion' })).rejects.toThrow(
-      /Solo puedes retirar \$450\.00/
+      /El retiro máximo de la (?:inversión|ganancia disponible) es \$450\.00/
     );
     expect(await db.retiros.count()).toBe(0);
     await capital.registrarSalidaDueno({ monto: 450, concepto: 'todo el efectivo', saco: 'inversion' });
@@ -181,13 +181,13 @@ describe('cerrar el día no toca período ni ganancia', () => {
     const texto = w.text();
     expect(texto).toContain('no cierra el período');
     expect(texto).toContain('Cerrar el período');
-    expect(texto).toContain('Contar la caja');
+    expect(texto).toContain('Registrar arqueo');
     expect(texto).toContain('Copia fuera del teléfono');
     expect(texto).toContain('Ventas de hoy');
     expect(texto).not.toContain('Arquea la caja y cierra el período directamente');
     // #3 en Caja: patrimonio 1500 en mercancía, caja 0 → puedes sacar 0.
-    expect(texto).toContain('Inversión: $1,500.00 · Ganancia sin retirar: $0.00');
-    expect(texto).toContain('todavía no es efectivo');
+    expect(texto).toContain('Inversión: $1,500.00 · Ganancia disponible: $0.00');
+    expect(texto).toContain('aún no son efectivo');
     w.unmount();
   });
 });

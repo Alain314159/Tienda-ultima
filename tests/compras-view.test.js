@@ -223,7 +223,7 @@ describe('ComprasView: registrar compra', () => {
 
     // Sin diálogo de confirmación: bloqueo directo con el motivo.
     expect(useUIStore().confirm.activo).toBe(false);
-    expect(errSpy).toHaveBeenCalledWith(expect.stringContaining('No hay suficiente en caja'), expect.anything());
+    expect(errSpy).toHaveBeenCalledWith(expect.stringContaining('Efectivo en caja insuficiente'), expect.anything());
     expect(errSpy).toHaveBeenCalledWith(expect.stringContaining('$1,200.00'), expect.anything());
     expect(await db.compras.count()).toBe(0);
     // La caja NO queda en negativo: sigue en $1000.
@@ -256,7 +256,7 @@ describe('ComprasView: registrar compra', () => {
     await clickGuardar(w);
 
     // $500 cabe en el snapshot viejo ($1000) pero NO en la caja real ($100).
-    expect(errSpy).toHaveBeenCalledWith(expect.stringContaining('No hay suficiente en caja'), expect.anything());
+    expect(errSpy).toHaveBeenCalledWith(expect.stringContaining('Efectivo en caja insuficiente'), expect.anything());
     expect(await db.compras.count()).toBe(1); // solo la compra de la otra pestaña
     w.unmount();
   });

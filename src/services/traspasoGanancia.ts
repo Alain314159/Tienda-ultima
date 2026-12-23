@@ -1,5 +1,5 @@
 /**
- * «Dejar ganancia en la tienda» (oleada 2, frente 05): par enlazado
+ * «Capitalizar ganancias» (oleada 2, frente 05): par enlazado
  * con tipos de siempre — fila en `retiros` (tipoRetiro 'ganancia') +
  * fila en `capital`, mismo `traspasoId`, mismo monto y fecha. El
  * teléfono viejo suma el par tal cual (caja neta cero, ganancia baja,
@@ -9,13 +9,13 @@
  * descarte restaurado de una sola fila, deshacer que llega a medias):
  * solo el aporte crea dinero fantasma sacable y solo el retiro esconde
  * dinero. Este módulo puro detecta esos huérfanos para avisar, capar
- * «puedes sacar» y reparar guiado; no escribe nada.
+ * el retiro máximo y reparar guiado; no escribe nada.
  */
 import type { MovCapital, Retiro } from '../types';
 import { n, m } from '../utils/numero';
 
 /** Concepto/nota de las dos filas del par (lo que ve el teléfono viejo). */
-export const CONCEPTO_TRASPASO = 'Ganancia dejada en la tienda';
+export const CONCEPTO_TRASPASO = 'Ganancias capitalizadas';
 
 export interface HuerfanoTraspaso {
   traspasoId: string;
@@ -83,7 +83,7 @@ export function detectarHuerfanosTraspaso(capital: MovCapital[], retiros: Retiro
 
 /**
  * Dinero fantasma sacable: lo que los medios pares solo-aporte
- * inflaron el capital (y la caja). «Puedes sacar» se capa restando
+ * inflaron el capital (y la caja). El retiro máximo se limita restando
  * esto hasta reparar; un huérfano solo-retiro no crea dinero.
  */
 export function fantasmaTraspaso(capital: MovCapital[], retiros: Retiro[]): number {
