@@ -452,7 +452,16 @@ export function useCuadre() {
       // REN-P3: `stockMap[p.id]` en vez de `stock(p.id)`: el filtro corría
       // por producto y `stock()` escanea todos los lotes. El épsilon es la
       // regla única de «casi cero» (M3): polvo ≤ 0,001 no es existencia.
-      .filter((p) => !p.archivado || (lotesStore.stockMap[p.id] ?? 0) > EPSILON_STOCK)
+      // Frente 22 (139): el archivado vendido en el rango no desaparece
+      // del desglose (la cabecera sí lo cuenta): entra si tuvo venta o
+      // compra en el rango, marcado «(archivado)». Sin movimiento, fuera.
+      .filter(
+        (p) =>
+          !p.archivado ||
+          (lotesStore.stockMap[p.id] ?? 0) > EPSILON_STOCK ||
+          clavesVentasPorProd.has(p.id) ||
+          comprasTotalesPorProd.has(p.id)
+      )
       .map((p) => {
         const prodId = p.id;
         const claves = new Set<string>(clavesVentasPorProd.get(prodId) ?? []);
@@ -532,6 +541,7 @@ export function useCuadre() {
         return {
           id: p.id,
           nombre: p.nombre,
+          archivado: !!p.archivado,
           compras: comprasProdCant,
           costoCompra: comprasProdCant > 0 ? m(comprasProdTotal / comprasProdCant) : 0,
           ventas: ventasProdCant,
@@ -598,6 +608,7 @@ export function useCuadre() {
         cuadre.push({
           id: 'venta-rapida',
           nombre: 'Venta rápida (sin catalogar)',
+          archivado: false,
           compras: 0,
           costoCompra: 0,
           ventas: cantRapida,
