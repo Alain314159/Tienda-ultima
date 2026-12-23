@@ -308,7 +308,7 @@ Ajustes es un menú corto de 6 filas: tocar una fila abre esa sección en su pro
 
 - **Versión** (la real de la app, tomada de `package.json`) **· Datos locales**, con los conteos de productos, ventas y compras.
 - **Almacenamiento local:** uso de disco (cuánto llevas usado de la cuota), porcentaje y si el almacenamiento es persistente; en web, si no es persistente, hay un botón para solicitarlo.
-- **Actualizaciones de la app:** botón **Abrir**. Muestra la actividad en GitHub (ver [ACTUALIZACIONES.md](ACTUALIZACIONES.md)).
+- **Actualizaciones:** dice la versión que tienes puesta y si estás al día o hay una nueva, cuándo se comprobó por última vez y lleva el botón **Buscar** ahí mismo (y **Descargar** si hay una nueva). **Ver detalles** abre el panel completo.
 - **Instalar app**, cuando el navegador lo ofrece.
 
 - **Borrar todo de este teléfono:** borra la tienda de este teléfono y cierra la sesión de la nube aquí. Antes de borrar, la app dice qué pasa con la nube (no se borra: si vuelves a entrar, vuelve a bajar) y con las copias automáticas (se conservan salvo que elijas borrarlas). Si hay PIN, lo pide primero; luego hay que escribir BORRAR. No se puede deshacer (ver [RESPALDOS.md](RESPALDOS.md)).
@@ -319,12 +319,18 @@ Sin sesión de nube, el indicador del header dice **«Sin nube»**: los cambios 
 
 ### Actualizaciones de la app
 
-La PWA (web) se actualiza sola al recargar: el service worker trae la
-última versión publicada. En el APK, las actualizaciones llegan por
-OTA y se aplican al cerrar y abrir la app (con WiFi descargan solas;
-con datos móviles preguntan una vez por versión); el panel muestra la
-versión instalada, la última comprobación y cuánto tardó el último
-arranque. Los cambios nativos siguen exigiendo descargar el APK nuevo
+En **Ajustes → Mantenimiento → Actualizaciones** ves la versión que
+tienes puesta y si estás al día o hay una nueva, cuándo se comprobó
+por última vez (hoy, ayer o la fecha, con hora) y puedes tocar
+**Buscar** sin salir de Ajustes; si hay una nueva, ahí mismo la
+descargas. Cuando una actualización se aplica, al abrir la app sale
+un aviso **«Actualizado a la versión X»** una sola vez: se queda hasta
+que tocas **Entendido**. La PWA (web) se actualiza sola al recargar:
+el service worker trae la última versión publicada, y la fila lo dice
+tal cual. En el APK, las actualizaciones llegan por OTA y se aplican
+al cerrar y abrir la app (con WiFi descargan solas; con datos móviles
+preguntan una vez por versión); el panel de detalles muestra además
+cuánto tardó el último arranque. Los cambios nativos siguen exigiendo descargar el APK nuevo
 desde GitHub Releases e instalarlo encima del anterior (los datos
 locales no se pierden). Detalle completo en
 [ACTUALIZACIONES.md](ACTUALIZACIONES.md).

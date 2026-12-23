@@ -1,0 +1,150 @@
+/**
+ * Añadido oleada 2: actualizaciones visibles en Ajustes.
+ * Superficie de los tres estados (al día, hay nueva, recién
+ * actualizado) + última comprobación con fecha simple, y la decisión
+ * pura del aviso de una sola vez. El motor OTA se mockea como en
+ * tests/ota-lote-o3.test.js (estado reactivo controlable).
+ */
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { mount, flushPromises } from '@vue/test-utils';
+
+const mocks = vi.hoisted(() => ({
+  nativo: true,
+  estadoOta: null,
+  cargarEstadoOta: vi.fn(async () => {}),
+  comprobarActualizacion: vi.fn(),
+  descargarActualizacion: vi.fn(),
+  manifiestoGuardado: vi.fn(async () => null),
+  rechazarDescargaDatos: vi.fn(async () => {}),
+}));
+
+vi.mock('../src/sync/ota', async (importOriginal) => {
+  const real = await importOriginal();
+  const { ref } = await import('vue');
+  const estadoOta = ref({
+    disponible: false,
+    versionDisponible: null,
+    descargando: false,
+    ultimaComprobacion: null,
+    avisoActualizadoPendiente: null,
+    versionVista: null,
+  });
+  mocks.estadoOta = estadoOta;
+  return {
+    ...real,
+    estadoOta,
+    cargarEstadoOta: mocks.cargarEstadoOta,
+    comprobarActualizacion: mocks.comprobarActualizacion,
+    descargarActualizacion: mocks.descargarActualizacion,
+    manifiestoGuardado: mocks.manifiestoGuardado,
+    rechazarDescargaDatos: mocks.rechazarDescargaDatos,
+  };
+});
+
+vi.mock('../src/services/platform', () => ({
+  esNativo: () => mocks.nativo,
+  plataforma: () => (mocks.nativo ? 'android' : 'web'),
+}));
+
+import FilaActualizaciones from '../src/components/FilaActualizaciones.vue';
+import AvisoActualizado from '../src/components/AvisoActualizado.vue';
+import AppIcon from '../src/components/AppIcon.vue';
+import { decisionAvisoActualizado } from '../src/sync/ota';
+import { version as versionApp } from '../package.json';
+
+function montarFila() {
+  return mount(FilaActualizaciones, {
+    global: { components: { Icon: AppIcon }, stubs: { teleport: true } },
+  });
+}
+
+beforeEach(() => {
+  mocks.nativo = true;
+  mocks.estadoOta.value = {
+    disponible: false,
+    versionDisponible: null,
+    descargando: false,
+    ultimaComprobacion: null,
+    avisoActualizadoPendiente: null,
+    versionVista: null,
+  };
+  mocks.manifiestoGuardado.mockResolvedValue(null);
+  mocks.comprobarActualizacion.mockReset();
+});
+
+describe('fila Actualizaciones en Ajustes', () => {
+  it('al día: versión puesta, «al día», última comprobación hoy con hora y Buscar ahí mismo', async () => {
+    const hoy = new Date();
+    hoy.setHours(9, 5, 0, 0);
+    mocks.estadoOta.value.ultimaComprobacion = hoy.toISOString();
+    mocks.comprobarActualizacion.mockResolvedValue({ disponible: false, motivo: 'actualizado' });
+    const w = montarFila();
+    await flushPromises();
+    expect(w.text()).toContain(`Versión ${versionApp} · al día`);
+    expect(w.text()).toContain('Última comprobación: hoy 09:05');
+    const buscar = w.findAll('button').filter((b) => b.text().trim() === 'Buscar')[0];
+    expect(buscar).toBeTruthy();
+    await buscar.trigger('click');
+    await flushPromises();
+    expect(mocks.comprobarActualizacion).toHaveBeenCalledWith({ forzar: true });
+    expect(w.text()).toContain('Ya tienes la última versión.');
+    w.unmount();
+  });
+
+  it('hay una nueva: lo dice con su versión y ofrece descargarla sin salir', async () => {
+    mocks.estadoOta.value.disponible = true;
+    mocks.estadoOta.value.versionDisponible = '7.5.0';
+    mocks.estadoOta.value.ultimaComprobacion = new Date(Date.now() - 86400000).toISOString();
+    mocks.manifiestoGuardado.mockResolvedValue({ version: '7.5.0', bundleId: '7.5.0', size: 1000 });
+    const w = montarFila();
+    await flushPromises();
+    expect(w.text()).toContain(`Versión ${versionApp} · hay una nueva: 7.5.0`);
+    expect(w.text()).toContain('Última comprobación: ayer');
+    expect(w.findAll('button').some((b) => b.text().includes('Descargar la versión 7.5.0'))).toBe(true);
+    w.unmount();
+  });
+
+  it('sin comprobar todavía y en web dice la verdad simple', async () => {
+    const w = montarFila();
+    await flushPromises();
+    expect(w.text()).toContain('sin comprobar todavía');
+    expect(w.text()).toContain('Última comprobación: nunca');
+    w.unmount();
+
+    mocks.nativo = false;
+    const web = montarFila();
+    await flushPromises();
+    expect(web.text()).toContain('en el navegador se actualiza sola al recargar');
+    expect(web.findAll('button').some((b) => b.text().trim() === 'Buscar')).toBe(false);
+    web.unmount();
+  });
+});
+
+describe('aviso «Actualizado a la versión X» una sola vez', () => {
+  it('superficie: se ve claro y Entendido lo cierra', async () => {
+    const w = mount(AvisoActualizado, { props: { version: '7.5.0' } });
+    expect(w.text()).toContain('Actualizado a la versión 7.5.0');
+    await w.find('button').trigger('click');
+    expect(w.emitted('entendido')).toHaveLength(1);
+    const sin = mount(AvisoActualizado, { props: { version: null } });
+    expect(sin.text()).toBe('');
+  });
+
+  it('decisión: primera vez no avisa, mayor avisa, pendiente se conserva, rollback no avisa', () => {
+    expect(decisionAvisoActualizado(null, null, '7.4.0')).toEqual({
+      versionVista: '7.4.0',
+      avisoActualizadoPendiente: null,
+    });
+    expect(decisionAvisoActualizado('7.4.0', null, '7.5.0')).toEqual({
+      versionVista: '7.4.0',
+      avisoActualizadoPendiente: '7.5.0',
+    });
+    // Sin verlo y reabrir con la misma versión: sigue pendiente.
+    expect(decisionAvisoActualizado('7.4.0', '7.5.0', '7.5.0').avisoActualizadoPendiente).toBe('7.5.0');
+    // Rollback a una menor: se registra y no se anuncia.
+    expect(decisionAvisoActualizado('7.5.0', '7.5.0', '7.4.0')).toEqual({
+      versionVista: '7.4.0',
+      avisoActualizadoPendiente: null,
+    });
+  });
+});

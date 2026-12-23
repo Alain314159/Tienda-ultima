@@ -149,6 +149,14 @@ export interface EstadoOta {
    * mismas tablas, no es culpa suya y se confirma igual (A2).
    */
   saludPrevia: { version: string; fallosCarga: string[] } | null;
+  /** Última versión cuyo aviso «Actualizado a la versión X» ya se vio. */
+  versionVista: string | null;
+  /**
+   * Versión recién aplicada cuyo aviso aún no se ha visto: se muestra
+   * una sola vez al abrir y queda guardado hasta tocar «Entendido»
+   * (añadido oleada 2: saber en la app si se actualizó).
+   */
+  avisoActualizadoPendiente: string | null;
 }
 
 const estadoInicial: EstadoOta = {
@@ -167,6 +175,8 @@ const estadoInicial: EstadoOta = {
   salud: null,
   ultimosFallosCarga: [],
   saludPrevia: null,
+  versionVista: null,
+  avisoActualizadoPendiente: null,
 };
 
 const estadoOtaRef = ref<EstadoOta>({ ...estadoInicial });
@@ -193,6 +203,69 @@ export async function cargarEstadoOta(): Promise<EstadoOta> {
     Log.warn('ota: no se pudo cargar el estado guardado', e);
   }
   return estadoOtaRef.value;
+}
+
+/**
+ * Decisión pura del aviso «Actualizado a la versión X» (una sola vez):
+ * - Primera vez (sin versión vista): se registra y no se avisa
+ *   (instalación nueva no es una actualización).
+ * - Versión mayor que la vista: queda el aviso pendiente de esa
+ *   versión (si ya había uno sin ver, manda la más nueva).
+ * - Misma versión: el pendiente que hubiera se conserva hasta verlo.
+ * - Versión menor (rollback al APK): se registra y no se avisa.
+ */
+export function decisionAvisoActualizado(
+  versionVista: string | null,
+  avisoPendiente: string | null,
+  versionActual: string
+): { versionVista: string | null; avisoActualizadoPendiente: string | null } {
+  if (!versionVista) return { versionVista: versionActual, avisoActualizadoPendiente: null };
+  let cmp = 0;
+  try {
+    cmp = compararVersiones(versionActual, versionVista);
+  } catch {
+    return { versionVista, avisoActualizadoPendiente: avisoPendiente };
+  }
+  if (cmp > 0) return { versionVista, avisoActualizadoPendiente: versionActual };
+  if (cmp < 0) return { versionVista: versionActual, avisoActualizadoPendiente: null };
+  return { versionVista, avisoActualizadoPendiente: avisoPendiente };
+}
+
+/**
+ * Registra la versión con la que arrancó la app (tras confirmar el
+ * bundle). Si es mayor que la última vista, deja el aviso
+ * «Actualizado a la versión X» pendiente y persistente hasta que se
+ * toque «Entendido». Devuelve la versión a anunciar, si la hay.
+ */
+export async function registrarVersionAlArrancar(versionActual: string): Promise<string | null> {
+  await cargarEstadoOta();
+  const decision = decisionAvisoActualizado(
+    estadoOtaRef.value.versionVista,
+    estadoOtaRef.value.avisoActualizadoPendiente,
+    versionActual
+  );
+  estadoOtaRef.value = { ...estadoOtaRef.value, ...decision };
+  try {
+    await Storage.setJSON(CLAVE_ESTADO_OTA, estadoOtaRef.value);
+  } catch (e) {
+    Log.warn('ota: no se pudo guardar el aviso de actualizado', e);
+  }
+  return decision.avisoActualizadoPendiente;
+}
+
+/** Marca el aviso de actualizado como visto: no vuelve a salir. */
+export async function marcarAvisoActualizadoVisto(): Promise<void> {
+  const pendiente = estadoOtaRef.value.avisoActualizadoPendiente;
+  estadoOtaRef.value = {
+    ...estadoOtaRef.value,
+    versionVista: pendiente ?? estadoOtaRef.value.versionVista,
+    avisoActualizadoPendiente: null,
+  };
+  try {
+    await Storage.setJSON(CLAVE_ESTADO_OTA, estadoOtaRef.value);
+  } catch (e) {
+    Log.warn('ota: no se pudo guardar el aviso de actualizado visto', e);
+  }
 }
 
 /**

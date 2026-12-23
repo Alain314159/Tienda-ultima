@@ -560,19 +560,14 @@
               </button>
             </div>
 
-            <div class="set-row">
-              <span class="lbl"><icon name="file" :size="18"></icon> Actualizaciones de la app</span>
-              <!-- A-P3: igual que Ver respaldos (ver arriba). -->
-              <button
-                class="btn ghost u-3dcdb356"
-                @click="
-                  ui.ajustesAbierto = false;
-                  ui.statusPanelAbierto = true;
-                "
-              >
-                Abrir
-              </button>
-            </div>
+            <!-- Añadido oleada 2: versión puesta, última comprobación
+                 y Buscar sin saltar de panel. -->
+            <FilaActualizaciones
+              @detalles="
+                ui.ajustesAbierto = false;
+                ui.statusPanelAbierto = true;
+              "
+            />
 
             <!-- W-P6: instalar la app (solo cuando el navegador ofrece el
                prompt; en la app nativa o ya instalada no hay nada que hacer). -->
@@ -622,6 +617,7 @@ import { puedeInstalar, instalarApp, correInstalada } from '../services/instalac
 import { toastMsg } from '../utils/toast';
 import { teclaActiva } from '../utils/teclado';
 import AjustesTiendaPantalla from './ajustes/AjustesTiendaPantalla.vue';
+import FilaActualizaciones from './FilaActualizaciones.vue';
 import { TOAST } from '../constants';
 // Versión real desde package.json (recorte 2026-12-22): antes Acerca de
 // decía «Versión 6.0» a mano y quedó falsa al subir a 7.2.0.

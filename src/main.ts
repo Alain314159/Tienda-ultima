@@ -14,6 +14,7 @@ import { Log } from './services/logger';
 import { seguimiento } from './db';
 import { datosDeStores } from './stores/exportar';
 import { useUIStore } from './stores/useUIStore';
+import { version as versionApp } from '../package.json';
 
 // Logger: captura console, errores globales y eventos
 Log.init().catch((e) => console.warn('Log init fallo:', e));
@@ -80,8 +81,12 @@ if (esNativo()) {
   // revierte. La comprobación en segundo plano arranca tras la
   // decisión, para no competir por CPU/red con el arranque.
   void import('./sync/ota')
-    .then(async ({ confirmarBundleCuandoSirva, comprobarEnSegundoPlano }) => {
+    .then(async ({ confirmarBundleCuandoSirva, comprobarEnSegundoPlano, registrarVersionAlArrancar }) => {
       await confirmarBundleCuandoSirva();
+      // Aviso «Actualizado a la versión X» una sola vez (añadido
+      // oleada 2): se registra tras confirmar el bundle, para no
+      // anunciar una actualización que luego revierte.
+      await registrarVersionAlArrancar(versionApp).catch(() => null);
       comprobarEnSegundoPlano();
     })
     .catch(() => {});

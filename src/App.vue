@@ -72,6 +72,7 @@
     <div class="cabecera-fija no-print">
       <!-- BANNER DE ACTUALIZACIÓN (R3 E4): dentro del bloque sticky,
            en flujo: empuja la cabecera sin taparla. -->
+      <AvisoActualizado :version="avisoVersionActualizada" @entendido="marcarAvisoActualizado" />
       <div v-if="hayUpdate" class="banner upd no-print" role="group" aria-label="Nueva versión disponible">
         <span>Nueva versión disponible</span>
         <button type="button" class="banner-btn" @click="aplicarUpdate">Actualizar ahora</button>
@@ -301,6 +302,8 @@ import BottomNav from './components/BottomNav.vue';
 import BarraDeshacer from './components/BarraDeshacer.vue';
 import { escucharToqueRecordatorio } from './services/notificacionesProgramadas';
 import SyncIndicador from './components/SyncIndicador.vue';
+import AvisoActualizado from './components/AvisoActualizado.vue';
+import { esNativo } from './services/platform';
 // REND-96: los paneles y modales que solo se abren bajo demanda se
 // cargan perezosos (defineAsyncComponent + v-if en el template): antes
 // vivían en el entry junto con reka-ui/Dialog y pesaban en cada arranque
@@ -528,6 +531,17 @@ const { inicializar, reintentarCargaInicio, reintentandoCarga, cerrarCanal, desc
 
 // ===== RESTO DEL ESTADO DEL SHELL =====
 const hayUpdate = ref(false);
+/** Aviso «Actualizado a la versión X» de una sola vez (añadido oleada 2). */
+const avisoVersionActualizada = ref<string | null>(null);
+async function marcarAvisoActualizado() {
+  avisoVersionActualizada.value = null;
+  try {
+    const ota = await import('./sync/ota');
+    await ota.marcarAvisoActualizadoVisto();
+  } catch {
+    /* el pendiente sigue guardado y volverá a salir: mejor que perderlo */
+  }
+}
 /** H-P3: el service worker no se registró → sin offline (aviso persistente). */
 const falloSW = ref(false);
 /** H-P4: otra pestaña bloquea la apertura de la BD con la versión nueva. */
@@ -768,6 +782,24 @@ const _onVisibility = () => {
 
 onMounted(() => {
   inicializar();
+
+  // Aviso de actualizado (solo app instalada): el estado OTA es
+  // reactivo; main.ts registra la versión tras confirmar el bundle y
+  // aquí se refleja en cuanto quede el aviso pendiente.
+  if (esNativo()) {
+    void import('./sync/ota')
+      .then(async (ota) => {
+        await ota.cargarEstadoOta();
+        watch(
+          () => ota.estadoOta.value.avisoActualizadoPendiente,
+          (v) => {
+            avisoVersionActualizada.value = v;
+          },
+          { immediate: true }
+        );
+      })
+      .catch(() => {});
+  }
 
   // W-P6: capturar `beforeinstallprompt` desde el arranque (hay que
   // escucharlo antes de que el navegador decida mostrar su propio prompt).

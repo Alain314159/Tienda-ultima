@@ -12,6 +12,10 @@ La versión más reciente va primero. Fechas en ISO 8601 (`AAAA-MM-DD`).
 
 ## [Unreleased]
 
+### Added
+
+- **Actualizaciones visibles en Ajustes (añadido oleada 2, 2026-12-23):** la fila **Actualizaciones** de Ajustes → Mantenimiento dice la versión puesta y si está al día o hay una nueva, la última comprobación con fecha simple (hoy/ayer/fecha con hora) y lleva **Buscar** (y **Descargar** si hay una nueva) sin saltar de panel; en web dice que se actualiza sola al recargar. Tras aplicar una OTA, al abrir sale **«Actualizado a la versión X»** una sola vez, persistente hasta tocar **Entendido**. Reutiliza el motor OTA existente. Tests: `tests/actualizaciones-ajustes.test.js`. No probado en teléfono real.
+
 ## [7.4.0] - 2026-12-23
 
 ### Added
