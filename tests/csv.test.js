@@ -203,3 +203,42 @@ describe('parsearCSVProductos: líneas físicas con líneas vacías (R4 P5)', ()
     expect(() => parsearCSVProductos('nombre,precio\n\n\n')).toThrow(/no trae productos/);
   });
 });
+
+describe('CSV robustez: anti-fórmula y errores de parseo', () => {
+  it('exportar escapa nombres/códigos que Excel ejecutaría como fórmula', () => {
+    const csv = generarCSVProductos(
+      [
+        { id: 'p1', nombre: '=SUM(A1:A9)', precio: 10, codigo: '@cmd', archivado: false },
+        { id: 'p2', nombre: '+Aceite', precio: 10, codigo: '-123', archivado: false },
+        { id: 'p3', nombre: 'Arroz', precio: 10, codigo: '7501', archivado: false },
+      ],
+      []
+    );
+    expect(csv).toContain("'=SUM(A1:A9)");
+    expect(csv).toContain("'@cmd");
+    expect(csv).toContain("'+Aceite");
+    expect(csv).toContain("'-123");
+    expect(csv).toContain('Arroz,10,0,0,7501');
+    // Ninguna celda empieza por = sin el ' delante.
+    expect(csv).not.toMatch(/(^|,)=/m);
+  });
+
+  it('reimportar lo exportado no renombra: el \' anti-fórmula se quita', () => {
+    const csv = generarCSVProductos(
+      [{ id: 'p1', nombre: '=SUM(A1:A9)', precio: 10, codigo: '@cmd', archivado: false }],
+      []
+    );
+    const r = parsearCSVProductos(csv);
+    expect(r.errores).toEqual([]);
+    expect(r.filas[0].nombre).toBe('=SUM(A1:A9)');
+    expect(r.filas[0].codigo).toBe('@cmd');
+  });
+
+  it('comilla sin cerrar: la fila se reporta con su línea y no se importa', () => {
+    const r = parsearCSVProductos('nombre,precio\nAceite,100\n"Yogur,25\n');
+    expect(r.filas.map((f) => f.nombre)).toEqual(['Aceite']);
+    expect(r.errores).toHaveLength(1);
+    expect(r.errores[0].linea).toBe(3);
+    expect(r.errores[0].mensaje).toMatch(/Comillas mal cerradas/);
+  });
+});
