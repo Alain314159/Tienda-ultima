@@ -44,7 +44,7 @@ async function montar(componente) {
 
 async function esperar(cond, ms = 3000) {
   const fin = Date.now() + ms;
-  while (!cond() && Date.now() < fin) {
+  while (!(await cond()) && Date.now() < fin) {
     await new Promise((r) => setTimeout(r, 25));
     await flushPromises();
   }
@@ -412,7 +412,7 @@ describe('PIN: borrar todos los datos', () => {
     expect(await db.productos.count()).toBe(1);
   });
 
-  it('con PIN correcto siguen las dobles confirmaciones (⚠ BORRAR TODO → escribir BORRAR)', async () => {
+  it('con PIN correcto siguen las dobles confirmaciones (consecuencias → escribir BORRAR)', async () => {
     await db.productos.put({ id: 'p1', nombre: 'X', precio: 1, archivado: false, stockMinimo: 0 });
     activarPin();
 
@@ -423,7 +423,7 @@ describe('PIN: borrar todos los datos', () => {
 
     const ui = useUIStore();
     expect(ui.confirm.activo).toBe(true);
-    expect(ui.confirm.titulo).toContain('BORRAR TODO');
+    expect(ui.confirm.titulo).toContain('Borrar todo de este teléfono');
     ui.okConfirm();
     await flushPromises();
 

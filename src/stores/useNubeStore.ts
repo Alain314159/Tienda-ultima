@@ -38,6 +38,7 @@ import type { ClienteNube, SesionNube } from '../sync/nube';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { recargarTodoStores } from './recarga';
 import { crearSyncFondo } from './nube/syncFondo';
+import { estaBorrandoTodo } from '../services/borradoTotal';
 import {
   leerEstadoPendientesRevision,
   SIN_PENDIENTES_REVISION,
@@ -250,9 +251,7 @@ export const useNubeStore = defineStore('nube', () => {
     if (sesionPendiente.value) return 'sesion-pendiente';
     if (!sesionCorreo.value) return 'sin-sesion';
     if (!ultimaSync.value) return 'sin-sincronizar';
-    return ahoraMs.value - new Date(ultimaSync.value).getTime() > UMBRAL_SIN_SYNC_MS
-      ? 'sin-sincronizar'
-      : 'al-dia';
+    return ahoraMs.value - new Date(ultimaSync.value).getTime() > UMBRAL_SIN_SYNC_MS ? 'sin-sincronizar' : 'al-dia';
   });
 
   /** Lee la última sync persistida (al arrancar, antes de la primera vuelta). */
@@ -564,6 +563,9 @@ export const useNubeStore = defineStore('nube', () => {
     // corre ninguna vuelta de ningún origen; reanudar es la única salida.
     // No es un error: no se marca ultimoError ni se avisa de conexión.
     if (syncPausada.value) return false;
+    // Pieza 13: borrando todo (o borrado pendiente tras apagón) no corre
+    // ninguna vuelta: repoblaría lo que se está borrando.
+    if (estaBorrandoTodo()) return false;
     if (sincronizando.value || !sesionCorreo.value) return false;
     // Fail-closed (#27): si esta cuenta es miembro de OTRA tienda y no
     // hay sesión de empleado legítima en este teléfono, sincronizar

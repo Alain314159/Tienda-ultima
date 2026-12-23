@@ -464,8 +464,8 @@ onBeforeUnmount(() => {
           <p class="nube-texto">
             La sincronización es automática. Última copia completa: {{ textoUltima }}.
             <template v-if="textoParcial">
-              Copia incompleta: {{ textoParcial }}, faltó subir algo; no cuenta como copia fuera completa hasta que
-              suba todo.
+              Copia incompleta: {{ textoParcial }}, faltó subir algo; no cuenta como copia fuera completa hasta que suba
+              todo.
             </template>
           </p>
           <p class="nube-texto">
@@ -577,11 +577,13 @@ onBeforeUnmount(() => {
           </p>
           <p class="nube-texto">
             Si borras los datos locales, este teléfono quedará vacío y la próxima cuenta descargará solo lo suyo desde
-            la nube. Si los conservas, seguirán en este teléfono y se mezclarán con la siguiente cuenta.
+            la nube. Tu tienda en la nube NO se borra: si vuelves a entrar con tu cuenta, volverá a bajar. Si los
+            conservas, seguirán en este teléfono y se mezclarán con la siguiente cuenta.
           </p>
           <p class="nube-texto">
-            Los respaldos exportados en Documents/backups/ NO se borran con los datos locales. Si quieres borrarlos
-            también, marca la casilla: pide el PIN igual que borrar los datos.
+            Las copias automáticas guardadas en este teléfono NO se borran con los datos locales, ni los archivos que ya
+            sacaste del teléfono. Si quieres borrar también las copias automáticas, marca la casilla: pide el PIN igual
+            que borrar los datos.
           </p>
           <label class="nube-opcion">
             <input v-model="borrarRespaldos" type="checkbox" />

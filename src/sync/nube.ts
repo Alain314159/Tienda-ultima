@@ -784,7 +784,20 @@ export async function salirDeNube(
 ): Promise<void> {
   const s = clienteSupabase ?? (await supabase());
   const { error } = await s.auth.signOut();
-  if (error) throw error;
+  if (error && !opciones.borrarDatosLocales) throw error;
+  if (error) {
+    // Pieza 13: borrando datos, un signOut sin red no puede impedir el
+    // borrado local (frente 26: depender de la red dejaría sin poder
+    // borrar nada sin conexión). La sesión local se purga aquí mismo;
+    // la del servidor caduca sola y la tienda en la nube no se toca.
+    Log.warn('nube: signOut falló al salir borrando; se cierra la sesión local igual', error);
+    try {
+      localStorage.removeItem(CLAVE_SESION_NUBE);
+      localStorage.removeItem(CLAVE_SESION_ALTA_EMPLEADO);
+    } catch {
+      /* sin localStorage */
+    }
+  }
   // La próxima cuenta que entre en este teléfono recibe todo lo suyo desde el principio.
   const meta = ctx.db.table<RegistroSync, string>('syncMeta');
   await meta.delete(CLAVE_TIRADO);

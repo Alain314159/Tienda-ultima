@@ -87,7 +87,7 @@ const MESES_CORTOS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 's
  * Sin fecha o fecha corrupta → '' (quien llama decide el «aún no»).
  */
 export function fmtUltimaSync(
-  iso: string | Date | null | undefined,
+  iso: string | number | Date | null | undefined,
   ahora: Date | number = new Date()
 ): string {
   if (!iso) return '';

@@ -206,7 +206,10 @@
       :activo="ui.confirm.activo"
       :titulo="ui.confirm.titulo"
       :msg="ui.confirm.msg"
+      :texto-ok="ui.confirm.textoOk"
+      :texto-extra="ui.confirm.textoExtra"
       @ok="ui.okConfirm"
+      @extra="ui.extraConfirm"
       @cancelar="ui.confirm.activo = false"
     />
 

@@ -289,8 +289,9 @@
               <template v-if="backup.estadoCopiaFuera?.exportCompartidoPendiente">
                 <br />
                 <b>Compartido, pendiente de guardar fuera</b>
-                ({{ fmtUltimaSync(backup.estadoCopiaFuera.exportCompartidoPendiente) }}): todavía no cuenta como copia fuera. Si
-                el archivo quedó guardado fuera del teléfono, confírmalo; si no, descártalo y vuelve a exportar.
+                ({{ fmtUltimaSync(backup.estadoCopiaFuera.exportCompartidoPendiente) }}): todavía no cuenta como copia
+                fuera. Si el archivo quedó guardado fuera del teléfono, confírmalo; si no, descártalo y vuelve a
+                exportar.
                 <br />
                 <button class="btn ghost" data-confirmar-copia-fuera @click="backup.confirmarCopiaFueraPendiente">
                   Sí, quedó guardado fuera
@@ -582,12 +583,15 @@
             <div class="u-a633f5e7">Último cambio y workflows de GitHub.</div>
 
             <div class="ajustes-borrar">
+              <div class="set-row">
+                <span class="lbl"><icon name="trash" :size="18"></icon> Borrar</span>
+              </div>
               <button class="btn bad" data-accion="borrar-todo" @click="backup.borrarTodo()">
-                <icon name="trash" :size="16" color="#fff"></icon> Borrar todos los datos
+                <icon name="trash" :size="16" color="#fff"></icon> Borrar todo de este teléfono
               </button>
               <div class="u-a633f5e7">
-                Elimina permanentemente productos, ventas, compras, gastos, socios, asientos, pasivos, etc. No se puede
-                deshacer.
+                Borra la tienda de este teléfono y cierra la sesión de la nube aquí. Te diremos qué pasa con la nube y
+                con las copias antes de borrar. No se puede deshacer.
               </div>
             </div>
           </div>

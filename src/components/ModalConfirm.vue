@@ -8,9 +8,12 @@
           {{ msg }}
         </AlertDialogDescription>
         <div class="grid2">
-          <button class="btn ok" @click="$emit('ok')">Confirmar</button>
+          <button class="btn ok" @click="$emit('ok')">{{ textoOk }}</button>
           <button class="btn ghost" @click="$emit('cancelar')">Cancelar</button>
         </div>
+        <button v-if="textoExtra" class="btn bad" data-confirm-extra @click="$emit('extra')">
+          {{ textoExtra }}
+        </button>
       </AlertDialogContent>
     </AlertDialogPortal>
   </AlertDialogRoot>
@@ -30,9 +33,11 @@ defineProps({
   activo: Boolean,
   titulo: { type: String, default: '' },
   msg: { type: String, default: '' },
+  textoOk: { type: String, default: 'Confirmar' },
+  textoExtra: { type: String, default: '' },
 });
 
-const emit = defineEmits(['ok', 'cancelar']);
+const emit = defineEmits(['ok', 'cancelar', 'extra']);
 
 // reka-ui cierra el dialogo con Escape/click-fuera -> lo tratamos como cancelar
 function onOpenChange(open: boolean) {

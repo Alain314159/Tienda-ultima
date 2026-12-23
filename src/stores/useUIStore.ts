@@ -148,11 +148,24 @@ export const useUIStore = defineStore('ui', () => {
   }
 
   // ===== DIÁLOGOS =====
-  const confirm = reactive<{ activo: boolean; titulo: string; msg: string; onOk: (() => void) | null }>({
+  const confirm = reactive<{
+    activo: boolean;
+    titulo: string;
+    msg: string;
+    onOk: (() => void) | null;
+    /** Texto del botón principal (por defecto «Confirmar»). */
+    textoOk: string;
+    /** Botón extra opcional (p. ej. borrar también las copias, pieza 13). */
+    textoExtra: string;
+    onExtra: (() => void) | null;
+  }>({
     activo: false,
     titulo: '',
     msg: '',
     onOk: null,
+    textoOk: 'Confirmar',
+    textoExtra: '',
+    onExtra: null,
   });
   const prompt = reactive<{
     activo: boolean;
@@ -383,12 +396,33 @@ export const useUIStore = defineStore('ui', () => {
    * Abre el diálogo de confirmación.
    * @param {{ titulo: string, msg: string, onOk: Function }} opts
    */
-  function confirmar(opts: { titulo?: string; msg?: string; onOk?: () => void }) {
-    Object.assign(confirm, { activo: true, titulo: opts.titulo || '', msg: opts.msg || '', onOk: opts.onOk || null });
+  function confirmar(opts: {
+    titulo?: string;
+    msg?: string;
+    onOk?: () => void;
+    textoOk?: string;
+    textoExtra?: string;
+    onExtra?: () => void;
+  }) {
+    Object.assign(confirm, {
+      activo: true,
+      titulo: opts.titulo || '',
+      msg: opts.msg || '',
+      onOk: opts.onOk || null,
+      textoOk: opts.textoOk || 'Confirmar',
+      textoExtra: opts.textoExtra || '',
+      onExtra: opts.onExtra || null,
+    });
   }
 
   function okConfirm() {
     const cb = confirm.onOk;
+    confirm.activo = false;
+    if (cb) cb();
+  }
+
+  function extraConfirm() {
+    const cb = confirm.onExtra;
     confirm.activo = false;
     if (cb) cb();
   }
@@ -562,6 +596,7 @@ export const useUIStore = defineStore('ui', () => {
     cerrarCobro,
     confirmar,
     okConfirm,
+    extraConfirm,
     preguntar,
     okPrompt,
     cancelPrompt,

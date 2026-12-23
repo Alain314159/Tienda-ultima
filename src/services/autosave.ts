@@ -1,4 +1,5 @@
 import { BackupFolder, esErrorCuota } from './backupFolder';
+import { estaBorrandoTodo } from './borradoTotal';
 import { Storage } from './storage';
 import { hashRespaldoEstable } from './hash';
 import { snapshotVacioPeligroso } from './respaldoVacio';
@@ -145,6 +146,8 @@ export const Autosave = {
   },
 
   async _guardarSiCambio(motivo: string, forzar = false) {
+    // Pieza 13: borrando todo no se guarda una copia de lo borrado.
+    if (estaBorrandoTodo()) return;
     if (_guardando) {
       _pendiente = true;
       return;

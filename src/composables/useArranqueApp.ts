@@ -16,6 +16,7 @@ import { reconciliarCambiosHuerfanos } from '../sync/reconciliador';
 import { cargarInicioStores } from '../stores/recarga';
 import { agregadosArranque } from '../stores/agregadosArranque';
 import { esErrorCuota } from '../services/backupFolder';
+import { terminarBorradoPendiente } from '../services/borradoTotal';
 import { Log } from '../services/logger';
 import { P, clean } from '../utils/persistencia';
 import { genId } from '../utils/id';
@@ -103,6 +104,8 @@ export function useArranqueApp(deps: ArranqueAppDeps) {
   const cfg = configStore.cfg;
 
   let _tabId: string | null = null;
+  /** Borrado total pendiente que no se pudo terminar: no arrancar sync. */
+  let borradoSinTerminar = false;
   let _bc: BroadcastChannel | null = null;
 
   // ===== B13: MIGRAR GASTOS VIEJOS DE movCaja A LA TABLA gastos =====
@@ -288,6 +291,19 @@ export function useArranqueApp(deps: ArranqueAppDeps) {
   // ===== INICIALIZACIÓN =====
   async function inicializar() {
     const t0 = performance.now();
+    // Pieza 13: un borrado total a medias (apagón) se termina ANTES de
+    // cargar datos, respaldar o sincronizar; si no, la sesión que
+    // quedara repoblaría la tienda que se estaba borrando. Si no se
+    // puede terminar, la sync no arranca en esta sesión.
+    try {
+      if (await terminarBorradoPendiente()) {
+        Log.info('App: borrado total pendiente terminado al arrancar');
+      }
+    } catch (e) {
+      borradoSinTerminar = true;
+      Log.error('App: no se pudo terminar el borrado pendiente', e);
+      toastMsg('Quedó un borrado sin terminar. Cierra y abre la app para completarlo.', TOAST.BAD);
+    }
     // Deteccion multi-pestana
     try {
       _tabId = genId('tab');
@@ -452,8 +468,9 @@ export function useArranqueApp(deps: ArranqueAppDeps) {
       // Cargar info pre-import
       await backup.cargarPreImportInfo();
 
-      // Timers de fondo
-      backup.iniciarBackupInterval();
+      // Timers de fondo (con un borrado sin terminar no se respalda ni
+      // se sincroniza nada: primero hay que completar el borrado)
+      if (!borradoSinTerminar) backup.iniciarBackupInterval();
       notificaciones.iniciarChequeos();
 
       // Sesión de nube (REN-P2, lote r9): al arrancar NO se restaura la
@@ -470,13 +487,13 @@ export function useArranqueApp(deps: ArranqueAppDeps) {
       // indicador de última sync lo necesita desde el primer pintado.
       try {
         await nube.cargarUltimaSync();
-        nube.iniciarSyncFondo();
+        if (!borradoSinTerminar) nube.iniciarSyncFondo();
         // A9b: tiempo real (Realtime sobre sync_registros): se habilita
         // aquí; la suscripción arranca sola cuando haya sesión (la
         // primera vuelta de fondo la restaura ~30 s después, o el usuario
         // entra antes desde «Nube y cuenta»). La sync de fondo queda de
         // respaldo: sin tiempo real la app sigue al día, solo más tarde.
-        nube.iniciarTiempoReal();
+        if (!borradoSinTerminar) nube.iniciarTiempoReal();
       } catch (e) {
         Log.error('App: no se pudo arrancar la sync de fondo', e);
       }
@@ -486,7 +503,7 @@ export function useArranqueApp(deps: ArranqueAppDeps) {
       // empleados (modo solo) no hace nada: ni canal ni indicador de equipo.
       // ADR-0015: con las cuentas desactivadas ni se intenta (el canal
       // jefe/empleado queda dormido; compartir por WiFi a mano sigue).
-      if (CUENTAS_EMPLEADOS_ACTIVO) {
+      if (CUENTAS_EMPLEADOS_ACTIVO && !borradoSinTerminar) {
         try {
           await red.iniciar();
         } catch (e) {

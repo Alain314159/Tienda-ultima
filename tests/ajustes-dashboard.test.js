@@ -138,7 +138,7 @@ describe('AjustesModal: secciones', () => {
     w.unmount();
   });
 
-  it('activar el PIN muestra el input de 4-6 dígitos; guardarCfg persiste', async () => {
+  it('activar el PIN sin PIN guardado abre el formulario sin encender el interruptor (extra #44)', async () => {
     const w = montarAjustes();
     const config = useConfigStore();
     config.cfg.pinActivo = false;
@@ -152,8 +152,11 @@ describe('AjustesModal: secciones', () => {
 
     await sw.setValue(true);
     await flushPromises();
-    expect(config.cfg.pinActivo).toBe(true);
-    // El input del PIN aparece
+    // Extra #44: nada se activa ni se persiste hasta teclear dos veces
+    // y guardar; un error de dedo no deja un PIN desconocido.
+    expect(config.cfg.pinActivo).toBe(false);
+    expect(sw.element.checked).toBe(false);
+    // El formulario del PIN aparece (nuevo + repetición)
     const inputPin = w.find('input[type="password"]');
     expect(inputPin.exists()).toBe(true);
     expect(inputPin.attributes('maxlength')).toBe('6');
@@ -202,17 +205,17 @@ describe('AjustesModal: secciones', () => {
     w.unmount();
   });
 
-  it('Borrar todos los datos dispara borrarTodo (confirm visible)', async () => {
+  it('Borrar todo de este teléfono dispara borrarTodo (confirm visible)', async () => {
     const w = montarAjustes();
     await irA(w, 'mantenimiento');
-    const btn = w.findAll('button').filter((b) => b.text().includes('Borrar todos los datos'));
+    const btn = w.findAll('button').filter((b) => b.text().includes('Borrar todo de este teléfono'));
     expect(btn.length).toBe(1);
     await btn[0].trigger('click');
     await flushPromises();
 
     const ui = useUIStore();
     expect(ui.confirm.activo).toBe(true);
-    expect(ui.confirm.titulo).toContain('BORRAR TODO');
+    expect(ui.confirm.titulo).toContain('Borrar todo de este teléfono');
     ui.confirm.activo = false;
     w.unmount();
   });

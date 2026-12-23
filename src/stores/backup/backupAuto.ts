@@ -24,6 +24,7 @@ import {
 import type { Respaldo } from '../../types';
 import { hashRespaldoEstable } from '../../services/hash';
 import { snapshotVacioPeligroso } from '../../services/respaldoVacio';
+import { estaBorrandoTodo } from '../../services/borradoTotal';
 
 // La guarda anti-vacío vive en services/respaldoVacio (la comparte el
 // autosave a carpeta); se re-exporta para no romper importadores.
@@ -103,6 +104,8 @@ export async function resolverDatosBackupAuto(valor: unknown): Promise<Respaldo 
  * restaurar (`resolverDatosBackupAuto`).
  */
 export async function backupAuto() {
+  // Pieza 13: borrando todo no se crea una copia nueva de lo borrado.
+  if (estaBorrandoTodo()) return;
   const t0 = performance.now();
   try {
     const data = await datosDeStores();
