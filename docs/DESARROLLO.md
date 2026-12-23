@@ -88,7 +88,7 @@ Workflows en `.github/workflows/`:
 | Workflow                 | Qué hace                                                                                                                                            |
 | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `quality.yml`            | Gates de calidad: `npm ci`, lint, typecheck, tests con cobertura, build (Node 22)                                                                   |
-| `e2e.yml`                | E2E con Playwright + Lighthouse (sin trigger propio de PR: lo llaman `ci.yml` en PR y `deploy.yml` en push; así corre una vez por PR)                |
+| `e2e.yml`                | E2E con Playwright + Lighthouse (sin trigger propio de PR: lo llaman `ci.yml` en PR y `deploy.yml` en push; así corre una vez por PR)               |
 | `e2e-matrix.yml`         | Matriz de E2E                                                                                                                                       |
 | `ci.yml`                 | CI en PRs: quality + E2E                                                                                                                            |
 | `deploy.yml`             | **Tests, Build & Deploy**: en cada push a `main`, quality → e2e → build web (Node 24) → GitHub Pages → APK firmado (artifact `tiendapro-release-…`) |
