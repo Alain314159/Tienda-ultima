@@ -4,7 +4,7 @@
  * Instanciado por VentasView.
  */
 import { ref, reactive, watch, nextTick } from 'vue';
-import { n, m } from '../utils/numero';
+import { n, m, nDinero, parsearNumeroTexto } from '../utils/numero';
 import { fmt } from '../utils/formato';
 import { mensajeErrorClaro } from '../utils/errorClaro';
 import { genId } from '../utils/id';
@@ -91,7 +91,7 @@ export function huellaCarrito(
   // otro descuento es otra venta (otro total) y no debe reutilizar el id
   // de la anterior.
   return JSON.stringify(
-    items.map((it) => [it.productoId, n(it.cant), n(it.precio), n(it.descuento ?? 0), it.unidad || ''])
+    items.map((it) => [it.productoId, n(it.cant), nDinero(it.precio), nDinero(it.descuento ?? 0), it.unidad || ''])
   );
 }
 
@@ -232,7 +232,7 @@ export function useCobro() {
       // Venta rápida: sin FIFO — el costo es el escrito a mano.
       if (it.ventaRapida) {
         const ingreso = precioCobrado * n(it.cant);
-        const costo = n(it.costo || 0) * n(it.cant);
+        const costo = nDinero(it.costo || 0) * n(it.cant);
         if (ingreso < costo - 0.01) {
           conPerdida.push({ nombre: it.nombre, ingreso, costo, perdida: costo - ingreso });
         }
@@ -286,7 +286,7 @@ export function useCobro() {
 
   /** Recalcula falta/sobra contra el total a partir del dinero recibido. */
   function actualizarRecibido() {
-    const recibido = n(cobroModal.recibido);
+    const recibido = nDinero(cobroModal.recibido);
     // Vacío/0 = pago exacto (misma semántica que confirmarPago): no
     // hay «falta» que mostrar, aunque el campo se haya tecleado antes.
     if (!(recibido > 0)) {
@@ -375,7 +375,7 @@ export function useCobro() {
    */
   function fiarLoQueFalta() {
     actualizarRecibido();
-    if (!(n(cobroModal.recibido) > 0) || cobroModal.falta <= 0.01) return;
+    if (!(nDinero(cobroModal.recibido) > 0) || cobroModal.falta <= 0.01) return;
     cobroModal.fiarLoQueFalta = true;
     cobroModal.metodoPago = 'fiado';
   }
@@ -392,7 +392,7 @@ export function useCobro() {
 
   /** Falta recalculada contra un total dado (nunca congelada al tocar). */
   function faltaContra(total: number): number {
-    const recibido = n(cobroModal.recibido);
+    const recibido = nDinero(cobroModal.recibido);
     if (!(recibido > 0)) return 0;
     return m(total - recibido);
   }
@@ -431,15 +431,17 @@ export function useCobro() {
       // precio ∞ / negativo aquí corrompía la contabilidad
       for (const it of ventasStore.carrito) {
         const c = n(it.cant);
-        const pr = n(it.precio);
+        const pr = nDinero(it.precio);
         if (!isFinite(c) || c <= 0)
           throw new Error('La cantidad de "' + it.nombre + '" no es válida: debe ser mayor que 0');
         if (!isFinite(pr) || pr <= 0)
           throw new Error('El precio de "' + it.nombre + '" no es válido: debe ser mayor que 0');
         // P12: el descuento es por unidad, finito y >= 0. n() traga
-        // basura a 0, así que se valida con Number() directo: un
-        // descuento no numérico o negativo es error de datos, no 0.
-        const descRaw = it.descuento == null || it.descuento === '' ? 0 : Number(it.descuento);
+        // basura a 0, así que se valida con parseo estricto de dinero
+        // («1,000» = 1000): un descuento no numérico o negativo es
+        // error de datos, no 0.
+        const descRaw =
+          it.descuento == null || it.descuento === '' ? 0 : parsearNumeroTexto(String(it.descuento), true);
         if (!isFinite(descRaw) || descRaw < 0)
           throw new Error('El descuento de "' + it.nombre + '" no es válido: debe ser 0 o mayor');
       }
@@ -453,17 +455,18 @@ export function useCobro() {
       const lotesSimulados = simularLotes(lotesStore.lotes);
       for (const it of ventasStore.carrito) {
         const c = n(it.cant);
-        const prCat = n(it.precio);
+        const prCat = nDinero(it.precio);
         // `it.precio` es lo cobrado (la UI edita ese campo y nadie
         // escribe `it.descuento`): el descuento se DERIVA solo aquí,
         // al guardar, contra la foto `precioNormal` de cuando entró
         // la línea (oleada 1, ventas 5). Derivarlo en el carrito
         // cobraría y fiaría de menos en silencio (doble descuento).
-        const descRaw = it.descuento == null || it.descuento === '' ? 0 : Number(it.descuento);
+        const descRaw =
+          it.descuento == null || it.descuento === '' ? 0 : parsearNumeroTexto(String(it.descuento), true);
         const pr = precioConDescuento(prCat, descRaw);
         let conDescuento: { precioOriginal?: number; descuento?: number } = {};
         if (!it.ventaRapida && it.precioNormal != null && it.precioNormal !== '') {
-          const normal = m(n(it.precioNormal));
+          const normal = m(nDinero(it.precioNormal));
           if (normal > 0 && pr < normal) {
             conDescuento = { precioOriginal: normal, descuento: m(normal - pr) };
           } else if (normal > 0 && pr > normal) {
@@ -481,7 +484,7 @@ export function useCobro() {
         // Venta rápida (#9): sin FIFO ni lotes — el costo es el escrito
         // a mano (0 por defecto) y no se descuenta stock de nada.
         if (it.ventaRapida) {
-          const costoTotal = m(n(it.costo || 0) * c);
+          const costoTotal = m(nDinero(it.costo || 0) * c);
           const sub = pr * c;
           items.push({
             productoId: it.productoId,
@@ -528,14 +531,14 @@ export function useCobro() {
       try {
         const ids = [...new Set(ventasStore.carrito.filter((it) => !it.ventaRapida).map((it) => it.productoId))];
         const frescos = ids.length > 0 ? await db.productos.bulkGet(ids) : [];
-        const precioFresco = new Map(frescos.filter((p) => p).map((p) => [p!.id, n(p!.precio)]));
+        const precioFresco = new Map(frescos.filter((p) => p).map((p) => [p!.id, nDinero(p!.precio)]));
         // Contra la FOTO normal, no contra lo cobrado: una rebaja
         // mayorista deliberada ya no marca «precio anterior» falso;
         // marca solo si el catálogo cambió con el carrito abierto.
         // Sin foto (carrito viejo) se compara lo cobrado, como antes.
         precioAnterior = ventasStore.carrito.some((it) => {
           if (it.ventaRapida || !precioFresco.has(it.productoId)) return false;
-          const referencia = it.precioNormal != null && it.precioNormal !== '' ? m(n(it.precioNormal)) : n(it.precio);
+          const referencia = it.precioNormal != null && it.precioNormal !== '' ? m(nDinero(it.precioNormal)) : nDinero(it.precio);
           return precioFresco.get(it.productoId) !== referencia;
         });
       } catch (e) {
@@ -601,7 +604,7 @@ export function useCobro() {
       // el botón. Si el recibido ya cubre (sumó un billete volviendo
       // atrás), es venta en efectivo normal con vuelto: cambio y fiado
       // nunca a la vez. Si no pagó nada, fiado del total como siempre.
-      const recibidoTecleado = n(cobroModal.recibido);
+      const recibidoTecleado = nDinero(cobroModal.recibido);
       const faltaReal = m(tot - recibidoTecleado);
       const esParcial =
         cobroModal.metodoPago === 'fiado' && cobroModal.fiarLoQueFalta && recibidoTecleado > 0 && faltaReal > 0.01;
@@ -874,7 +877,7 @@ export function useCobro() {
       // Nunca los dos.
       const conRecibo = recibo.ofrecerRecibo(
         venta,
-        esParcial ? pagoInicial : n(cobroModal.recibido),
+        esParcial ? pagoInicial : nDinero(cobroModal.recibido),
         esFiado ? cobroModal.clienteNombre.trim() : undefined
       );
       ui.deshacerVentaRecibo = conRecibo ? deshacerCobro : null;
@@ -989,7 +992,7 @@ export function useCobro() {
     if (cobroModal.metodoPago === 'fiado') {
       // Parcial ya cubierto (sumó un billete volviendo atrás): es
       // efectivo con vuelto, nunca un fiado de falta negativa.
-      if (cobroModal.fiarLoQueFalta && n(cobroModal.recibido) > 0 && faltaContra(cobroModal.total) <= 0.01) {
+      if (cobroModal.fiarLoQueFalta && nDinero(cobroModal.recibido) > 0 && faltaContra(cobroModal.total) <= 0.01) {
         cobroModal.metodoPago = 'efectivo';
         cobroModal.fiarLoQueFalta = false;
         void procesarVenta();
@@ -1016,7 +1019,7 @@ export function useCobro() {
       // al confirmar; el límite mira la falta, no el total (quien paga
       // $700 de $1000 debe $300 y no necesita PIN por un límite de $500).
       const montoFiado =
-        cobroModal.fiarLoQueFalta && n(cobroModal.recibido) > 0
+        cobroModal.fiarLoQueFalta && nDinero(cobroModal.recibido) > 0
           ? Math.max(faltaContra(cobroModal.total), 0)
           : cobroModal.total;
       if (!cobroModal.clienteId) {
@@ -1056,7 +1059,7 @@ export function useCobro() {
       })();
       return;
     }
-    const recibido = n(cobroModal.recibido);
+    const recibido = nDinero(cobroModal.recibido);
     if (!isFinite(recibido) || recibido <= 0) {
       // Sin monto recibido: pago exacto, sin vuelto.
       void procesarVenta();
