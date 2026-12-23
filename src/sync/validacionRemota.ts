@@ -90,9 +90,9 @@ interface EspecTabla {
 
 const ESPEC_TABLAS: Record<string, EspecTabla> = {
   productos: { fechas: ['fechaCreacion'], noNeg: ['precio', 'stockMinimo', 'stockMin'], nombreObligatorio: true },
-  lotes: { fechas: ['fecha'], noNeg: ['cantidadInicial', 'cantidadVendida', 'costo'] },
+  lotes: { fechas: ['fecha', 'registradaEn'], noNeg: ['cantidadInicial', 'cantidadVendida', 'costo'] },
   ventas: { fechas: ['fecha', 'fechaAnulacion'], noNeg: ['total', 'recibido', 'vuelto'], finitos: ['ganancia'] },
-  compras: { fechas: ['fecha', 'fechaAnulacion'], noNeg: ['cantidad', 'costo', 'total'] },
+  compras: { fechas: ['fecha', 'fechaAnulacion', 'registradaEn'], noNeg: ['cantidad', 'costo', 'total'] },
   ajustes: { fechas: ['fecha'], finitos: ['cantidad'], noNeg: ['costoPerdida'] },
   // `cajaFisica`/`cajaSistema` no pueden ser negativos; `faltanteSobrante`
   // sí (es la diferencia: faltante − / sobrante +). `billetes` se comprueba
@@ -285,6 +285,18 @@ export function validarFilaRemota(f: FilaRemota, opciones: { reconciliada?: bool
     }
   }
   if (f.tabla === 'compras') {
+    // Rastro de corrección del costo (oleada 2): si viaja, tiene que
+    // ser una lista de antes/después numéricos; un rastro roto no
+    // puede entrar y luego pintarse como historia falsa.
+    if (datos.correcciones !== undefined && datos.correcciones !== null) {
+      if (!Array.isArray(datos.correcciones)) return 'correcciones de compra inválidas';
+      for (const corr of datos.correcciones as unknown[]) {
+        if (!corr || typeof corr !== 'object') return 'corrección de compra inválida';
+        const c = corr as Record<string, unknown>;
+        if (!esNoNegativo(c.antesTotal) || !esNoNegativo(c.despuesTotal)) return 'corrección de compra inválida';
+        if (c.motivo !== undefined && typeof c.motivo !== 'string') return 'corrección de compra inválida';
+      }
+    }
     const total = num(datos.total);
     const cantidad = num(datos.cantidad);
     const costo = num(datos.costo);

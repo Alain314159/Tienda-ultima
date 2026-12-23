@@ -12,6 +12,10 @@ La versión más reciente va primero. Fechas en ISO 8601 (`AAAA-MM-DD`).
 
 ## [Unreleased]
 
+### Added
+
+- **Compras oleada 2 (2026-12-23, frentes 13/48):** al elegir un producto se precarga su última compra (cantidad y costo editables, línea «Última compra: … Revisa cantidad y costo.», foco en cantidad seleccionada; nada se escribe hasta Registrar) y el resumen dice la ganancia por unidad en vivo. Si el costo es mayor o igual que el precio de venta avisa en vivo y al registrar pide confirmación sin bloquear (cancelar conserva lo tecleado y deja a mano modificar el precio). Alternar **Costo total** tras teclear ya no reinterpreta el valor: pregunta «¿Es el costo de cada uno o el total?» con los dos totales, y Repetir/Editar una compra de total no exacto (1000 entre 3, 1,50 entre 10000) reabre en modo total con el total exacto, sin perder centavos al guardar sin tocar. **Fecha: hoy** plegada con «Fue otro día»: compra retroactiva a mediodía local con doble fecha (hecho y `registradaEn`, historial «registrado hoy»), nunca futura, día cerrado rechazado con salida a fecha de hoy, día del cierre cuenta en el período actual, aviso si ya hubo arqueo y sin bloqueo por la caja de hoy (aviso de saldo negativo). Una compra ya vendida se corrige guiada desde el historial (**Corregir costo**, un diálogo, motivo preseleccionado, frase de consecuencias, PIN solo si activo): solo el costo total, la cantidad no se toca, el stock no cambia y ganancia/mermas se ajustan por lo atribuido al lote con rastro `correcciones[]`; período cerrado o desglose incompleto quedan fuera con motivo. Sin migración ni SQL: campos opcionales, respaldo viejo importa y el nuevo en la versión anterior con totales correctos. Tests: `tests/compras-oleada2.test.js` (18). No probado en teléfono real.
+
 ## [7.3.0] - 2026-12-23
 
 ### Added

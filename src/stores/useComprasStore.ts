@@ -156,7 +156,6 @@ export const useComprasStore = defineStore('compras', () => {
     }
   }
 
-
   /**
    * Corrige el COSTO TOTAL de una compra cuyo lote ya tiene ventas
    * (oleada 2 compras, corrección guiada). La cantidad no se toca:
@@ -222,7 +221,9 @@ export const useComprasStore = defineStore('compras', () => {
       const vendida = n(lote.cantidadVendida);
       if (vendida <= 0) throw new Error('Esta compra aún no tiene ventas: corrígela con Editar.');
       if (Math.abs(n(lote.cantidadInicial) - n(c.cantidad)) > 0.0001)
-        throw new Error('La cantidad del lote no cuadra con la compra: revisa el inventario antes de corregir el costo.');
+        throw new Error(
+          'La cantidad del lote no cuadra con la compra: revisa el inventario antes de corregir el costo.'
+        );
       const cantidad = n(c.cantidad);
       if (cantidad <= 0) throw new Error('La cantidad de esta compra no es válida: no se puede corregir el costo.');
       const antesTotal = m(n(c.total));
@@ -307,7 +308,8 @@ export const useComprasStore = defineStore('compras', () => {
               .reduce((s, u) => s + n(u.cantidad) * (costoNuevo - n(u.costo)), 0)
           );
           const costoItem = m(n(it.costo) + deltaItem);
-          if (costoItem < -0.0001) throw new Error('El costo corregido dejaría una venta con costo negativo: revisa el total.');
+          if (costoItem < -0.0001)
+            throw new Error('El costo corregido dejaría una venta con costo negativo: revisa el total.');
           return {
             ...it,
             costo: Math.max(0, costoItem),
@@ -326,9 +328,7 @@ export const useComprasStore = defineStore('compras', () => {
         await P(db.ajustes, {
           ...ajuste,
           costoPerdida: Math.max(0, m(n(ajuste.costoPerdida) + deltaCosto)),
-          lotesUsados: (ajuste.lotesUsados || []).map((u) =>
-            u.loteId === lote.id ? { ...u, costo: costoNuevo } : u
-          ),
+          lotesUsados: (ajuste.lotesUsados || []).map((u) => (u.loteId === lote.id ? { ...u, costo: costoNuevo } : u)),
         });
         refs.push({ tabla: 'ajustes', id: ajuste.id });
       }

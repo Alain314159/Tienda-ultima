@@ -123,7 +123,7 @@ describe('ComprasView: interruptor de costo total', () => {
 
   it('encendido con división exacta: 1000 ÷ 4 = 250 por unidad, total 1000', async () => {
     vi.spyOn(toast, 'success').mockImplementation(() => {});
-    await db.productos.put({ id: 'p1', nombre: 'Aceite', precio: 200, unidad: 'und', archivado: false });
+    await db.productos.put({ id: 'p1', nombre: 'Aceite', precio: 600, unidad: 'und', archivado: false });
     await cargarTodo();
 
     const w = await montar();
@@ -155,7 +155,7 @@ describe('ComprasView: interruptor de costo total', () => {
 
   it('encendido con división no exacta: 1000 ÷ 3 → unidad m(1000/3), total exactamente 1000', async () => {
     vi.spyOn(toast, 'success').mockImplementation(() => {});
-    await db.productos.put({ id: 'p1', nombre: 'Aceite', precio: 200, unidad: 'und', archivado: false });
+    await db.productos.put({ id: 'p1', nombre: 'Aceite', precio: 600, unidad: 'und', archivado: false });
     await cargarTodo();
 
     const w = await montar();
