@@ -79,6 +79,14 @@
  * error sin jerga. Nada dormido ni bajo demanda nuevo. Presupuesto
  * 1.497 → 1.530 KiB (medido + ~2,4 KiB, el margen de siempre).
  *
+ * Oleada 2 compras 2026-12-23 (frentes 13/48 + corregir compra
+ * vendida): build 1.543,17 KiB en 124 entradas (+14,49 sobre la
+ * base ea8f74d, 1.528,68). Lo que entra es la pantalla diaria de
+ * Compras: precarga con procedencia, pregunta del interruptor,
+ * margen en vivo, fecha retroactiva con guardas y la corrección
+ * del costo ya vendido en el store; todo offline y sin código
+ * dormido. Presupuesto 1.530 → 1.546 KiB (medido + ~2,8 KiB).
+ *
  * Uso: node scripts/medir-precache.mjs [dist]
  * En CI corre tras el build en quality.yml (gate: si crece, rojo).
  * Avisa (warning, sin fallar) al pasar del 99 % del presupuesto.
@@ -90,7 +98,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 /** Presupuesto del precache en KiB (ver cabecera). */
-export const PRESUPUESTO_PRECACHE_KIB = 1530;
+export const PRESUPUESTO_PRECACHE_KIB = 1546;
 
 /** URLs del manifiesto de precache embebido en el service worker. */
 export function extraerUrlsPrecache(swTexto) {
