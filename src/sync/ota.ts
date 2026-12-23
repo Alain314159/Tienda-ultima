@@ -207,8 +207,13 @@ export async function cargarEstadoOta(): Promise<EstadoOta> {
 
 /**
  * Decisión pura del aviso «Actualizado a la versión X» (una sola vez):
- * - Primera vez (sin versión vista): se registra y no se avisa
- *   (instalación nueva no es una actualización).
+ * - Instalación nueva (sin versión vista ni versión buena previa):
+ *   se registra y no se avisa (no es una actualización).
+ * - Primer arranque con esta función tras actualizar (ronda 2): el
+ *   estado viejo no trae `versionVista`, pero sí `ultimoBueno` (p.
+ *   ej. 7.3.0); esa es la versión vista de hecho y arrancar en una
+ *   mayor (7.4.0) SÍ avisa una vez. Sin esto, el primer upgrade que
+ *   trae el aviso era justo el que no avisaba.
  * - Versión mayor que la vista: queda el aviso pendiente de esa
  *   versión (si ya había uno sin ver, manda la más nueva).
  * - Misma versión: el pendiente que hubiera se conserva hasta verlo.
@@ -217,9 +222,13 @@ export async function cargarEstadoOta(): Promise<EstadoOta> {
 export function decisionAvisoActualizado(
   versionVista: string | null,
   avisoPendiente: string | null,
-  versionActual: string
+  versionActual: string,
+  ultimoBuenoPrevio: string | null = null
 ): { versionVista: string | null; avisoActualizadoPendiente: string | null } {
-  if (!versionVista) return { versionVista: versionActual, avisoActualizadoPendiente: null };
+  if (!versionVista) {
+    if (!ultimoBuenoPrevio) return { versionVista: versionActual, avisoActualizadoPendiente: null };
+    versionVista = ultimoBuenoPrevio;
+  }
   let cmp = 0;
   try {
     cmp = compararVersiones(versionActual, versionVista);
@@ -242,7 +251,8 @@ export async function registrarVersionAlArrancar(versionActual: string): Promise
   const decision = decisionAvisoActualizado(
     estadoOtaRef.value.versionVista,
     estadoOtaRef.value.avisoActualizadoPendiente,
-    versionActual
+    versionActual,
+    estadoOtaRef.value.ultimoBueno
   );
   estadoOtaRef.value = { ...estadoOtaRef.value, ...decision };
   try {
@@ -500,8 +510,23 @@ export async function confirmarBundleCuandoSirva(
     return { confirmado: false, motivo: 'ready-fallo', arranqueMs };
   }
   const instalada = await versionInstalada().catch(() => null);
+  // Aviso de actualizado (ronda 2): se decide con el estado PREVIO,
+  // antes de pisar `ultimoBueno` con la versión nueva. Si se decidiera
+  // después (registrarVersionAlArrancar en main.ts), el estado viejo
+  // sin `versionVista` ya parecería «esta versión ya era la buena» y
+  // el primer upgrade (7.3.0 -> 7.4.0) no avisaría nunca.
+  const versionConfirmada = instalada?.version ?? resultado.bundleActual;
+  const decisionAviso = versionConfirmada
+    ? decisionAvisoActualizado(
+        estadoOtaRef.value.versionVista,
+        estadoOtaRef.value.avisoActualizadoPendiente,
+        versionConfirmada,
+        estadoOtaRef.value.ultimoBueno
+      )
+    : null;
   estadoOtaRef.value = {
     ...estadoOtaRef.value,
+    ...(decisionAviso ?? {}),
     salud: sinConfirmar ? 'sin-confirmar' : 'ok',
     ultimoBueno: resultado.bundleActual ?? instalada?.version ?? estadoOtaRef.value.ultimoBueno,
     ultimoArranqueMs: arranqueMs,
