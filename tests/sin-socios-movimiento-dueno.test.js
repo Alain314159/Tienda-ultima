@@ -350,7 +350,10 @@ describe('sin socios: meter y sacar dinero', () => {
     const capital = useCapitalStore();
     // Ganancia disponible -100, capital disponible 500: puede sacar 400.
     expect(capital.disponibleDueno).toBe(400);
-    // De ganancia no hay nada (pérdida); de inversión hay 500.
+    expect(capital.inversionDisponible).toBe(400);
+    // De ganancia no hay nada (pérdida); de inversión quedan 400
+    // (500 puestos menos 100 de pérdida, ronda 2: el saco no promete
+    // los 500 enteros).
     await expect(capital.registrarSalidaDueno({ monto: 1, concepto: 'x', saco: 'ganancia' })).rejects.toThrow(
       /Solo puedes retirar \$0\.00/
     );
@@ -360,7 +363,8 @@ describe('sin socios: meter y sacar dinero', () => {
     const fila = (await db.retiros.toArray())[0];
     expect(fila.tipoRetiro).toBe('capital');
     expect(fila.monto).toBe(400);
-    expect(capital.inversionDisponible).toBe(100);
+    expect(capital.perdidaInversion).toBe(100);
+    expect(capital.inversionDisponible).toBe(0);
   });
 
   it('sacar más que el efectivo en caja se rechaza sin escribir', async () => {

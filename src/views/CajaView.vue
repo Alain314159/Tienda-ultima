@@ -192,6 +192,10 @@
       <div class="row">
         <span>Inversión puesta</span><b>{{ fmt(capitalStore.inversionDisponible) }}</b>
       </div>
+      <div v-if="capitalStore.perdidaInversion > 0" class="texto-08 u-27d7299b">
+        Pusiste {{ fmt(capitalStore.inversionPuesta) }} y hay {{ fmt(capitalStore.perdidaInversion) }} de pérdida: la
+        inversión puesta de arriba ya es lo puesto menos esa pérdida.
+      </div>
       <div class="row">
         <span>Ganancia sin retirar</span><b class="pos">{{ fmt(capitalStore.gananciaSinRetirar) }}</b>
       </div>
@@ -235,7 +239,7 @@
       <div v-else class="texto-08 u-27d7299b">Todavía no hay ganancia para dejar en la tienda.</div>
       <div class="info-box u-f62c1740">
         <b>Retirar ganancias:</b> sale para ti solo de la ganancia sin retirar.<br />
-        <b>Retirar inversión:</b> sale para ti solo de lo que pusiste.<br />
+        <b>Retirar inversión:</b> sale para ti solo de lo que pusiste (menos las pérdidas, si las hay).<br />
         <b>Añadir inversión:</b> entra dinero tuyo a la tienda.<br />
         <b>Dejar ganancia en la tienda:</b> tu ganancia se queda trabajando aquí, sin mover efectivo.
       </div>

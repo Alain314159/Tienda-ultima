@@ -17,7 +17,7 @@
 import { ref, computed, nextTick, type Ref } from 'vue';
 import { mostrarError } from '../../utils/errorClaro';
 import type GastoForm from '../../components/GastoForm.vue';
-import { useCapitalStore } from '../../stores/useCapitalStore';
+import { sacosDueno, useCapitalStore } from '../../stores/useCapitalStore';
 import { useCajaStore } from '../../stores/useCajaStore';
 import { useUIStore } from '../../stores/useUIStore';
 import { toastMsg } from '../../utils/toast';
@@ -111,6 +111,14 @@ export function useMovimientoDuenoCaja(deps: {
       fmt(Math.max(0, quedaInversion)) +
       '.';
     const enSaco = sacarSaco.value === 'ganancia' ? ganancia : inversion;
+    if (sacarSaco.value === 'inversion' && capitalStore.perdidaInversion > 0) {
+      frase +=
+        ' Pusiste ' +
+        fmt(capitalStore.inversionPuesta) +
+        ' y hay ' +
+        fmt(capitalStore.perdidaInversion) +
+        ' de pérdida: tu inversión que queda ya es lo puesto menos esa pérdida.';
+    }
     if (enSaco > Math.max(0, cajaStore.saldoCaja)) {
       frase +=
         ' Hoy solo puedes sacar ' +
@@ -284,9 +292,37 @@ export function useMovimientoDuenoCaja(deps: {
       item.tipo === 'meter'
         ? m(cajaStore.saldoCaja + (valor - item.monto))
         : m(cajaStore.saldoCaja + item.monto - valor);
-    return cajaDespues < -0.01
-      ? 'No cabe: en caja hay ' + fmt(Math.max(0, cajaStore.saldoCaja)) + '; ese dinero ya se gastó o se sacó.'
-      : null;
+    if (cajaDespues < -0.01)
+      return 'No cabe: en caja hay ' + fmt(Math.max(0, cajaStore.saldoCaja)) + '; ese dinero ya se gastó o se sacó.';
+    // Retiro de un solo saco: el diálogo bloquea con el mismo tope
+    // que el store (saco excluyendo este retiro y efectivo), para
+    // no ofrecer guardar un monto que va a rebotar (ronda 2).
+    if (item.tipo === 'sacar') {
+      const filas = capitalStore.retiros.filter((r) => item.ids.includes(r.id));
+      const tipos = new Set(filas.map((r) => r.tipoRetiro || 'ganancia'));
+      if (filas.length > 0 && tipos.size === 1) {
+        const esCapital = tipos.has('capital');
+        const sacosExcl = sacosDueno(
+          capitalStore.gananciaDisponible + (esCapital ? 0 : item.monto),
+          capitalStore.capitalDisponible - capitalStore.fantasmaDejado + (esCapital ? item.monto : 0)
+        );
+        const enSaco = esCapital ? sacosExcl.inversion : sacosExcl.ganancia;
+        const maximo = m(Math.min(enSaco, Math.max(0, cajaStore.saldoCaja + item.monto)));
+        if (valor > maximo + 0.01) {
+          return (
+            'No cabe en tu ' +
+            (esCapital ? 'inversión que te queda' : 'ganancia sin retirar') +
+            ': ese retiro salió solo de ese saco y solo puedes corregirlo hasta ' +
+            fmt(maximo) +
+            '. Escribe ese monto o menos.' +
+            (esCapital && sacosExcl.perdida > 0
+              ? ' Hay ' + fmt(sacosExcl.perdida) + ' de pérdida: por eso queda menos de lo que pusiste.'
+              : '')
+          );
+        }
+      }
+    }
+    return null;
   }
 
   async function guardarCorreccionDueno(datos: DatosCorreccionRegistro): Promise<void> {

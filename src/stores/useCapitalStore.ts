@@ -77,6 +77,28 @@ export function dividirSalidaDueno(
   return { deGanancia, deCapital, disponible };
 }
 
+/**
+ * Dos sacos netos (revisión oleada 2, ronda 2): la pérdida come
+ * primero la inversión y un capital ya retirado de más come la
+ * ganancia, para que ningún saco prometa patrimonio que no queda.
+ * `inversionBase` es capital disponible ya sin el fantasma de un
+ * medio par. Ejemplo: inversión puesta 1000 y gasto/pérdida 200 ->
+ * ganancia -200, inversión que queda 800 (no 1000): el total de los
+ * dos sacos es el patrimonio sacable, nunca más.
+ */
+export function sacosDueno(
+  gananciaDisponible: number,
+  inversionBase: number
+): { ganancia: number; inversion: number; perdida: number } {
+  const ganancia = n(gananciaDisponible);
+  const base = n(inversionBase);
+  return {
+    ganancia: m(Math.max(0, ganancia + Math.min(0, base))),
+    inversion: m(Math.max(0, base + Math.min(0, ganancia))),
+    perdida: m(ganancia < 0 ? Math.min(Math.max(0, base), -ganancia) : 0),
+  };
+}
+
 export const useCapitalStore = defineStore('capital', () => {
   // ===== STORES DEPENDIENTES =====
   // C-P2 (lote r14): NINGÚN store se instancia en el setup. Cada getter
@@ -243,8 +265,13 @@ export const useCapitalStore = defineStore('capital', () => {
    * retiro elige su saco y tiene su máximo propio. El fantasma de un
    * medio par no es inversión sacable.
    */
-  const inversionDisponible = computed(() => m(Math.max(0, capitalDisponible.value - fantasmaDejado.value)));
-  const gananciaSinRetirar = computed(() => m(Math.max(0, gananciaDisponible.value)));
+  const sacos = computed(() => sacosDueno(gananciaDisponible.value, capitalDisponible.value - fantasmaDejado.value));
+  const inversionDisponible = computed(() => sacos.value.inversion);
+  const gananciaSinRetirar = computed(() => sacos.value.ganancia);
+  /** Inversión puesta neta de retiros, antes de descontar la pérdida. */
+  const inversionPuesta = computed(() => m(Math.max(0, capitalDisponible.value - fantasmaDejado.value)));
+  /** Pérdida que ya se comió parte de la inversión puesta. */
+  const perdidaInversion = computed(() => sacos.value.perdida);
 
   /**
    * Movimientos de patrimonio (aportes + retiros). P14: la fila
@@ -536,10 +563,16 @@ export const useCapitalStore = defineStore('capital', () => {
     if (datos.saco !== 'ganancia' && datos.saco !== 'inversion')
       throw new Error('Elige si retiras ganancias o inversión');
     const saco = datos.saco;
-    const nombreSaco = saco === 'ganancia' ? 'ganancia sin retirar' : 'inversión puesta';
+    const nombreSaco = saco === 'ganancia' ? 'ganancia sin retirar' : 'inversión que te queda';
     const maximoSaco = saco === 'ganancia' ? gananciaSinRetirar.value : inversionDisponible.value;
     const cajaFrescaAntes = await saldoCajaFresco();
     const maximoAhora = m(Math.min(maximoSaco, Math.max(0, cajaFrescaAntes)));
+    // Con pérdida, el error lo dice: la inversión puesta ya no vale
+    // entera y el saco es lo puesto menos la pérdida (ronda 2).
+    const frasePerdida = (perdida: number) =>
+      saco === 'inversion' && perdida > 0
+        ? ' Hay ' + fmt(perdida) + ' de pérdida: por eso tu inversión que queda es menos de lo que pusiste.'
+        : '';
     if (monto > maximoAhora + 0.01)
       throw new Error(
         'Solo puedes retirar ' +
@@ -550,7 +583,8 @@ export const useCapitalStore = defineStore('capital', () => {
           fmt(maximoSaco) +
           ' en ese saco y ' +
           fmt(Math.max(0, cajaFrescaAntes)) +
-          ' en efectivo en caja. Lo que está en mercancía o por cobrar no es efectivo todavía.'
+          ' en efectivo en caja. Lo que está en mercancía o por cobrar no es efectivo todavía.' +
+          frasePerdida(perdidaInversion.value)
       );
 
     const grupoId = genId('grp');
@@ -573,7 +607,10 @@ export const useCapitalStore = defineStore('capital', () => {
       ],
       async () => {
         const { gananciaDisp, capitalDisp } = await disponiblesFrescosExcluyendo(new Set());
-        const dispSaco = saco === 'ganancia' ? Math.max(0, gananciaDisp) : Math.max(0, capitalDisp);
+        // Saco neto fresco: la pérdida también manda dentro de la
+        // transacción, no solo en el pre-check reactivo.
+        const sacosFrescos = sacosDueno(gananciaDisp, capitalDisp);
+        const dispSaco = saco === 'ganancia' ? sacosFrescos.ganancia : sacosFrescos.inversion;
         const cajaFresca = await saldoCajaFresco();
         const maximoFresco = m(Math.min(dispSaco, Math.max(0, cajaFresca)));
         if (monto > maximoFresco + 0.01)
@@ -586,7 +623,8 @@ export const useCapitalStore = defineStore('capital', () => {
               fmt(m(dispSaco)) +
               ' en ese saco y ' +
               fmt(Math.max(0, cajaFresca)) +
-              ' en efectivo en caja. Lo que está en mercancía o por cobrar no es efectivo todavía.'
+              ' en efectivo en caja. Lo que está en mercancía o por cobrar no es efectivo todavía.' +
+              frasePerdida(sacosFrescos.perdida)
           );
         await P(db.retiros, {
           id,
@@ -987,28 +1025,60 @@ export const useCapitalStore = defineStore('capital', () => {
       if (filas.some((r) => r.socioId || r.traspasoId)) throw new Error('Ese dinero no se corrige desde aquí.');
       const antes = m(filas.reduce((s, r) => s + n(r.monto), 0));
       resultado.antesMonto = antes;
+      // Guardar sin cambiar = no-op sin rastro (ronda 2): aunque el
+      // reparto viejo no sea el que saldría hoy, no se re-divide ni
+      // se toca ninguna fila por guardar el mismo monto.
+      if (nuevo === antes) return;
       const { gananciaDisp, capitalDisp } = await disponiblesFrescosExcluyendo(new Set(filas.map((r) => r.id)));
-      const division = dividirSalidaDueno(nuevo, gananciaDisp, capitalDisp);
-      // Doble toque / mismo valor: no-op solo si el reparto por tipo
-      // ya es el destino. Con duplicados de sync el total puede ser
-      // el mismo y el reparto estar mal (300+200+200 corrigiendo a
-      // 700 con división 500/200): eso sí se corrige.
-      if (nuevo === antes) {
-        if (!division) return;
-        const porTipo = (tipo: 'ganancia' | 'capital') =>
-          m(filas.filter((r) => (r.tipoRetiro || 'ganancia') === tipo).reduce((s, r) => s + n(r.monto), 0));
-        if (porTipo('ganancia') === division.deGanancia && porTipo('capital') === division.deCapital) return;
-      }
       const cajaFresca = await saldoCajaFresco();
-      const cajaDespues = m(cajaFresca + antes - nuevo);
-      if (!division || cajaDespues < -0.01) {
-        throw new Error(
-          'No cabe: en caja hay ' +
-            fmt(Math.max(0, cajaFresca)) +
-            ' y lo tuyo en la tienda es ' +
-            fmt(Math.max(0, m(gananciaDisp + capitalDisp))) +
-            '. Escribe un monto menor.'
-        );
+      // Efectivo que puede respaldar este retiro: lo que hay en caja
+      // más lo que este retiro ya sacó (al corregirlo, vuelve).
+      const efectivoParaEste = m(Math.max(0, cajaFresca + antes));
+      // Saco original (ronda 2): un retiro de un solo saco se corrige
+      // DENTRO de ese saco; nunca se re-divide ganancia primero ni
+      // se crea capital/ganancia al corregir. El reparto
+      // ganancia→capital solo queda para grupos viejos ya mixtos
+      // (filas de los dos tipos, aunque una mitad esté anulada).
+      const tiposPresentes = new Set(filas.map((r) => r.tipoRetiro || 'ganancia'));
+      const esMixto = tiposPresentes.has('ganancia') && tiposPresentes.has('capital');
+      let destinoPorTipo: Record<'ganancia' | 'capital', number>;
+      if (!esMixto) {
+        const tipoSaco = tiposPresentes.has('capital') ? 'capital' : 'ganancia';
+        const sacosExcl = sacosDueno(gananciaDisp, capitalDisp);
+        const enSaco = tipoSaco === 'capital' ? sacosExcl.inversion : sacosExcl.ganancia;
+        const maximo = m(Math.min(enSaco, efectivoParaEste));
+        if (nuevo > maximo + 0.01) {
+          const nombreSaco = tipoSaco === 'capital' ? 'inversión que te queda' : 'ganancia sin retirar';
+          throw new Error(
+            'No cabe en tu ' +
+              nombreSaco +
+              ': ese retiro salió solo de ese saco y solo puedes corregirlo hasta ' +
+              fmt(maximo) +
+              '. En ese saco hay ' +
+              fmt(enSaco) +
+              ' contando este retiro y en efectivo hay ' +
+              fmt(efectivoParaEste) +
+              ' para este retiro. Escribe ese monto o menos.' +
+              (tipoSaco === 'capital' && sacosExcl.perdida > 0
+                ? ' Hay ' +
+                  fmt(sacosExcl.perdida) +
+                  ' de pérdida: por eso tu inversión que queda es menos de lo que pusiste.'
+                : '')
+          );
+        }
+        destinoPorTipo = tipoSaco === 'capital' ? { ganancia: 0, capital: nuevo } : { ganancia: nuevo, capital: 0 };
+      } else {
+        const division = dividirSalidaDueno(nuevo, gananciaDisp, capitalDisp);
+        if (!division || nuevo > efectivoParaEste + 0.01) {
+          throw new Error(
+            'No cabe: en caja hay ' +
+              fmt(Math.max(0, cajaFresca)) +
+              ' y lo tuyo en la tienda es ' +
+              fmt(Math.max(0, m(gananciaDisp + capitalDisp))) +
+              '. Escribe un monto menor.'
+          );
+        }
+        destinoPorTipo = { ganancia: division.deGanancia, capital: division.deCapital };
       }
       const totales = { antesTotal: antes, despuesTotal: nuevo };
       // Grupo determinista desde la primera fila si la salida vieja
@@ -1017,10 +1087,6 @@ export const useCapitalStore = defineStore('capital', () => {
       const grupoId = filas.find((r) => r.grupoId)?.grupoId || 'grp-' + filas[0].id;
       const fecha = filas[0].fecha;
       const concepto = filas[0].concepto;
-      const destinoPorTipo: Record<'ganancia' | 'capital', number> = {
-        ganancia: division.deGanancia,
-        capital: division.deCapital,
-      };
       for (const tipo of ['ganancia', 'capital'] as const) {
         const destino = destinoPorTipo[tipo];
         const delTipo = filas.filter((r) => (r.tipoRetiro || 'ganancia') === tipo);
@@ -1047,8 +1113,9 @@ export const useCapitalStore = defineStore('capital', () => {
             refs.push({ tabla: 'retiros', id: existente.id });
           }
         } else if (destino > 0) {
-          // La corrección cruza a la otra mitad: fila nueva con el
-          // mismo grupo, fecha y concepto; rastro desde 0. Id
+          // Solo un grupo viejo ya mixto puede necesitar la otra
+          // mitad (un saco solo nunca crea fila del otro): fila nueva
+          // con el mismo grupo, fecha y concepto; rastro desde 0. Id
           // determinista (grupoId+tipo): los dos teléfonos crean la
           // misma fila y no se duplica la mitad al sincronizar.
           const id = 'r-grupo-' + grupoId + '-' + tipo;
@@ -1103,6 +1170,8 @@ export const useCapitalStore = defineStore('capital', () => {
     gananciasAcumuladas,
     gananciaDisponible,
     inversionDisponible,
+    inversionPuesta,
+    perdidaInversion,
     gananciaSinRetirar,
     disponibleDueno,
     movPatrimonio,

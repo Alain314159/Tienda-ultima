@@ -205,7 +205,7 @@ describe('P1-1 duplicados de sync en par y salida', () => {
     expect(rets.filter((x) => x.anulado)).toHaveLength(1);
   });
 
-  it('la fila creada al completar/corregir lleva id determinista (traspasoId+tipo, grupoId+tipo)', async () => {
+  it('la fila creada al completar lleva id determinista y corregir un saco solo no crea el otro', async () => {
     await sembrarVenta({ total: 1000, ganancia: 1000 });
     await db.capital.put({
       id: 'k-h',
@@ -219,7 +219,9 @@ describe('P1-1 duplicados de sync en par y salida', () => {
     await capital.repararTraspasoHuerfano('trasp-h', 'completar');
     expect(await db.retiros.get('r-trasp-trasp-h')).toMatchObject({ monto: 400, traspasoId: 'trasp-h' });
 
-    // Salida solo de ganancia que al corregir cruza a capital.
+    // Ronda 2: salida solo de ganancia NO cruza a capital al
+    // corregir; si el nuevo monto pasa su saco, rechaza y no crea
+    // ninguna fila de capital.
     await preparar({ capitalInicial: 500 });
     await db.retiros.put({
       id: 'r-solo',
@@ -231,9 +233,12 @@ describe('P1-1 duplicados de sync en par y salida', () => {
       grupoId: 'grp-solo',
     });
     await capital.cargarRetiros();
-    await capital.corregirMovimientoDueno({ tipo: 'sacar', ids: ['r-solo'], montoNuevo: 700, motivo: 'x' });
-    // Ganancia disponible: 1000 - 400 (traspaso) = 600; capital: 500+400=900.
-    expect(await db.retiros.get('r-grupo-grp-solo-capital')).toMatchObject({ monto: 100, grupoId: 'grp-solo' });
+    await expect(
+      capital.corregirMovimientoDueno({ tipo: 'sacar', ids: ['r-solo'], montoNuevo: 700, motivo: 'x' })
+    ).rejects.toThrow(/No cabe en tu ganancia sin retirar/);
+    // Ganancia en su saco contando este retiro: 1000 - 400 (traspaso) = 600.
+    expect(await db.retiros.get('r-grupo-grp-solo-capital')).toBeUndefined();
+    expect((await db.retiros.get('r-solo')).monto).toBe(100);
   });
 });
 

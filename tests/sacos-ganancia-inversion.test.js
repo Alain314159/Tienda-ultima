@@ -68,7 +68,7 @@ describe('sacos ganancia / inversión', () => {
       /Solo puedes retirar \$300\.00 de tu ganancia sin retirar/
     );
     await expect(capital.registrarSalidaDueno({ monto: 1001, concepto: 'x', saco: 'inversion' })).rejects.toThrow(
-      /Solo puedes retirar \$1,000\.00 de tu inversión puesta/
+      /Solo puedes retirar \$1,000\.00 de tu inversión que te queda/
     );
     expect(await db.retiros.count()).toBe(0);
   });
