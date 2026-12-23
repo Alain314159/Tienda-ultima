@@ -86,14 +86,14 @@ Un fiado es una venta que el cliente **debe**: se lleva la mercancía y paga des
 
 La pantalla **Fiados** muestra arriba el **total por cobrar** (suma de saldos pendientes) y cuántos hay vencidos y pagados. Abajo, tres listas:
 
-- **Vencidos:** pendientes cuya fecha de vencimiento ya pasó y con saldo mayor que 0. La app además avisa **una vez al día** si hay fiados vencidos (igual que avisa de las deudas vencidas).
+- **Vencidos:** pendientes cuya fecha de vencimiento ya pasó y con saldo mayor que 0. La app avisa **una vez al día** si hay fiados vencidos (a las 9:00, hasta 3 días seguidos si no abres la app), con cuántos son y cuánto hay por cobrar, sin el nombre de ningún cliente en la pantalla bloqueada. Tocar el aviso —o la fila de vencidos de **Inicio**— abre directo el **abono del vencido más antiguo con el monto ya puesto**. Si saldas el fiado, el aviso programado se cancela al momento: no suena falso a la mañana siguiente.
 - **Pendientes:** los que aún deben (sin vencer).
 - **Pagados:** historial de fiados ya saldados.
 
 Cada fiado muestra cliente, fecha de la venta, total, lo abonado, el **saldo pendiente** y el vencimiento, si lo tiene. Para cobrar:
 
-- **Abonar:** escribe el monto (mayor que 0) y confirma. El abono **entra a caja como ingreso** y baja el saldo pendiente. En el Libro diario debita **Caja** y acredita **Cuentas por cobrar**. Si escribes **más de lo que el cliente debe**, la app te avisa antes de guardar cuánto se registrará (solo el saldo, y el fiado queda pagado) por si tecleaste un cero de más.
-- **Saldar:** cobra el saldo restante completo de una vez; el fiado queda **pagado**. Pide confirmación con el cliente y el monto exacto.
+- **Abonar:** escribe el monto (mayor que 0) y confirma; los botones **Todo** y **Mitad** ponen el monto sin teclear. Si el cliente tiene varias deudas, el diálogo y los avisos dicen también **cuánto debe en total**, no solo de este fiado. El abono **entra a caja como ingreso** y baja el saldo pendiente. En el Libro diario debita **Caja** y acredita **Cuentas por cobrar**. Si escribes **más de lo que el cliente debe**, la app te avisa antes de guardar cuánto se registrará (solo el saldo, y el fiado queda pagado) por si tecleaste un cero de más.
+- **Saldar $X:** cobra el saldo restante completo en **un toque, sin diálogo** (el botón dice el monto); el fiado queda **pagado** y abajo aparece una barra con **Deshacer** y **Recibo**. Puedes deshacer durante **10 minutos** (la barra dice hasta qué hora), aunque cambies de pantalla o se cierre la app y la reabras dentro de ese rato; deshacer deja el fiado debiendo lo mismo de antes y saca el dinero de caja, con su rastro en **Ver abonos**. Pasados los 10 minutos, la corrección sigue en **Ver abonos → Corregir**. Si al cliente le queda otra deuda, la barra lo dice («aún debe $X en total»), nunca «ya no debe nada» debiendo.
 - **Corregir un abono:** toca **Ver abonos** en el fiado (también desde la ficha del cliente) y luego **Corregir** en el abono equivocado. Escribe el monto bueno encima del que viene puesto, deja el motivo («Error al teclear» ya viene elegido) y guarda: la app te dice en una frase cuánto volverá a deber el cliente y cuánto subirá o bajará la caja. **Anular este abono** lo deja en cero, y un abono anulado se puede revivir escribiendo un monto. Queda el rastro de cada corrección bajo el abono, y un fiado pagado puede volver a pendiente si corriges a menos.
 
 ### Directorio y ficha de cliente
@@ -287,7 +287,7 @@ Ajustes es un menú corto de 6 filas: tocar una fila abre esa sección en su pro
 
 ### Notificaciones y avisos
 
-- **Activar notificaciones:** avisan de stock bajo, hora de arqueo, anomalías críticas, cierre pendiente y respaldo pendiente. El arqueo, los fiados por vencer y el stock bajo quedan **programados en el teléfono** y suenan a su hora aunque la app esté cerrada; si registras el arqueo o cobras el fiado, el recordatorio se ajusta solo la próxima vez que abras la app. Si el dispositivo no las soporta, la app lo avisa (en iPhone hay que instalar la app como PWA).
+- **Activar notificaciones:** avisan de stock bajo, hora de arqueo, anomalías críticas, cierre pendiente y respaldo pendiente. El arqueo, los fiados por vencer y el stock bajo quedan **programados en el teléfono** y suenan a su hora aunque la app esté cerrada; si registras el arqueo o cobras el fiado, el recordatorio se ajusta **al momento** (saldar el único vencido cancela su aviso de las 9:00). Si el dispositivo no las soporta, la app lo avisa (en iPhone hay que instalar la app como PWA).
 - **Hora de arqueo:** la app avisa con una notificación si llega esa hora y no hay arqueo registrado hoy.
 - **Probar notificación:** envía una notificación de prueba.
 - **Cuándo avisarme** (desplegable): 7 avisos, cada uno con su explicación — Cierre pendiente (30 días), Mermas por semana (3), Faltantes por mes (2), Sobrantes por mes (2), Días sin respaldo (7), Días sin movimiento (60) y Descuento que avisa (20 %: la app avisa, no bloquea el descuento).

@@ -94,7 +94,14 @@
             <button class="link-btn" :aria-label="'Abonar al fiado de ' + f.cliente" @click="fiadoAbono = f">
               Abonar
             </button>
-            <button class="link-btn" :aria-label="'Saldar el fiado de ' + f.cliente" @click="saldar(f)">Saldar</button>
+            <button
+              class="link-btn"
+              :aria-label="'Saldar el fiado de ' + f.cliente + ' por ' + fmt(saldoPendienteDe(f))"
+              :disabled="saldandoId === f.id"
+              @click="saldar(f)"
+            >
+              Saldar {{ fmt(saldoPendienteDe(f)) }}
+            </button>
           </div>
         </div>
         <div v-if="fiadosClienteHayMas" class="hist-mas">
@@ -220,10 +227,8 @@ import { useConfigStore } from '../stores/useConfigStore';
 import { useCompartir } from '../composables/useCompartir';
 import AbonoFiadoModal from '../components/AbonoFiadoModal.vue';
 import ListaAbonosFiado from '../components/ListaAbonosFiado.vue';
-import { useUIStore } from '../stores/useUIStore';
-import { useRecibo } from '../composables/useRecibo';
+import { useSaldarFiado } from '../composables/useSaldarFiado';
 import { usePaginacion } from '../composables/usePaginacion';
-import { ultimoAbonoDe } from '../stores/useFiadosStore';
 import { teclaActiva } from '../utils/teclado';
 import { plural, contienePlegado, plegarAcentos } from '../utils/texto';
 import { TOAST } from '../constants';
@@ -234,8 +239,7 @@ const clientesStore = useClientesStore();
 const fiadosStore = useFiadosStore();
 const configStore = useConfigStore();
 const { compartirPorWhatsApp } = useCompartir();
-const ui = useUIStore();
-const recibo = useRecibo();
+const { saldarConDeshacer } = useSaldarFiado();
 const route = useRoute();
 const router = useRouter();
 
@@ -353,23 +357,23 @@ async function trasAbono() {
   await cargarFichaDesdeRuta();
 }
 
-/** Saldar pide confirmación (es un cobro por el saldo completo). */
-function saldar(f: Fiado) {
-  ui.confirmar({
-    titulo: 'Saldar fiado',
-    msg: `¿Registrar el pago completo de ${f.cliente} (${fmt(saldoPendienteDe(f))})? El fiado quedará pagado y el dinero entrará a caja.`,
-    onOk: async () => {
-      try {
-        const actualizado = await fiadosStore.saldarFiado(f.id);
-        toastMsg('Fiado pagado: ' + f.cliente + ' ya no debe nada');
-        const abono = ultimoAbonoDe(actualizado);
-        if (abono) recibo.ofrecerReciboAbono(actualizado, abono);
-        await trasAbono();
-      } catch (e) {
-        toastMsg(mensajeErrorClaro(e), TOAST.BAD);
-      }
-    },
-  });
+/**
+ * Saldar en 1 toque, sin diálogo (oleada 1): el botón dice el monto
+ * y la vuelta atrás es la barra Deshacer durable global. Doble toque
+ * no duplica (botón deshabilitado + guarda en el store).
+ */
+const saldandoId = ref<string | null>(null);
+async function saldar(f: Fiado) {
+  if (saldandoId.value) return;
+  saldandoId.value = f.id;
+  try {
+    await saldarConDeshacer(f.id);
+    await trasAbono();
+  } catch (e) {
+    toastMsg(mensajeErrorClaro(e), TOAST.BAD);
+  } finally {
+    saldandoId.value = null;
+  }
 }
 
 async function guardarEdicion() {

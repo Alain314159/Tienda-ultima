@@ -85,7 +85,14 @@
             <button class="link-btn" :aria-label="'Abonar al fiado de ' + f.cliente" @click="abrirAbono(f)">
               Abonar
             </button>
-            <button class="link-btn" :aria-label="'Saldar el fiado de ' + f.cliente" @click="saldar(f)">Saldar</button>
+            <button
+              class="link-btn"
+              :aria-label="'Saldar el fiado de ' + f.cliente + ' por ' + fmt(saldoPendienteDe(f))"
+              :disabled="saldandoId === f.id"
+              @click="saldar(f)"
+            >
+              Saldar {{ fmt(saldoPendienteDe(f)) }}
+            </button>
             <!-- Lote A6: el recordatorio por WhatsApp es del jefe: en la
                variante empleado no se ofrece. -->
             <button
@@ -141,7 +148,14 @@
             <button class="link-btn" :aria-label="'Abonar al fiado de ' + f.cliente" @click="abrirAbono(f)">
               Abonar
             </button>
-            <button class="link-btn" :aria-label="'Saldar el fiado de ' + f.cliente" @click="saldar(f)">Saldar</button>
+            <button
+              class="link-btn"
+              :aria-label="'Saldar el fiado de ' + f.cliente + ' por ' + fmt(saldoPendienteDe(f))"
+              :disabled="saldandoId === f.id"
+              @click="saldar(f)"
+            >
+              Saldar {{ fmt(saldoPendienteDe(f)) }}
+            </button>
             <!-- Lote A6: el recordatorio por WhatsApp es del jefe: en la
                variante empleado no se ofrece. -->
             <button
@@ -197,24 +211,24 @@
         </div>
       </div>
 
-      <AbonoFiadoModal :fiado="fiadoAbono" @cerrar="fiadoAbono = null" />
+      <AbonoFiadoModal :fiado="fiadoAbono" :monto-inicial="montoInicialAbono" @cerrar="cerrarAbono" />
     </template>
   </section>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import { fmt, fmtFH } from '../utils/formato';
 import { generarTextoRecordatorioFiado } from '../utils/whatsapp';
 import type { Fiado } from '../types';
-import { useFiadosStore, saldoPendienteDe, esFiadoVencido, ultimoAbonoDe } from '../stores/useFiadosStore';
+import { useFiadosStore, saldoPendienteDe, esFiadoVencido, deudaTotalCliente } from '../stores/useFiadosStore';
 import { useClientesStore } from '../stores/useClientesStore';
 import { cargarStoresEmpleados, useEmpleadoDormido } from '../stores/empleadosDormidos';
 import { CUENTAS_EMPLEADOS_ACTIVO } from '../features';
 import { useConfigStore } from '../stores/useConfigStore';
-import { useUIStore } from '../stores/useUIStore';
 import { useCompartir } from '../composables/useCompartir';
-import { useRecibo } from '../composables/useRecibo';
+import { useSaldarFiado } from '../composables/useSaldarFiado';
 import { usePaginacion } from '../composables/usePaginacion';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
@@ -223,12 +237,13 @@ import { plural } from '../utils/texto';
 import AbonoFiadoModal from '../components/AbonoFiadoModal.vue';
 import ListaAbonosFiado from '../components/ListaAbonosFiado.vue';
 
-const ui = useUIStore();
 const fiadosStore = useFiadosStore();
 const clientesStore = useClientesStore();
 const configStore = useConfigStore();
 const { compartirPorWhatsApp } = useCompartir();
-const recibo = useRecibo();
+const { saldarConDeshacer } = useSaldarFiado();
+const route = useRoute();
+const router = useRouter();
 
 const sec = 'fiados';
 /**
@@ -262,9 +277,9 @@ const empleadoSinAcceso = computed(
 // Carga perezosa (4.8): `fiados` no se carga al arrancar; la vista la
 // asegura al entrar. Los clientes también (el teléfono del recordatorio
 // de WhatsApp sale de la ficha del cliente).
-onMounted(() => {
-  void fiadosStore.asegurarFiados();
-  void clientesStore.asegurarClientes();
+onMounted(async () => {
+  await Promise.all([fiadosStore.asegurarFiados(), clientesStore.asegurarClientes()]).catch(() => undefined);
+  abrirAbonoDesdeAviso();
 });
 
 // ===== BÚSQUEDA POR CLIENTE (local a la vista) =====
@@ -319,36 +334,57 @@ function fmtFechaCorta(fecha?: string | null): string {
 // El modal vive en AbonoFiadoModal (compartido con la ficha de
 // cliente, oleada 2): aquí solo se guarda qué fiado se está abonando.
 const fiadoAbono = ref<Fiado | null>(null);
+const montoInicialAbono = ref<number | null>(null);
 
-function abrirAbono(f: Fiado) {
+function abrirAbono(f: Fiado, montoInicial: number | null = null) {
+  montoInicialAbono.value = montoInicial;
   fiadoAbono.value = f;
 }
 
-/** Saldar pide confirmación y se queda (revisado en el recorte
- * 2026-12-22, QUITAR 2): a diferencia del arqueo (monto tecleado y
- * diferencia en vivo) o de compartir precios (sin dinero), aquí un
- * solo toque en «Saldar» —sin monto en el botón, junto a «Abonar»—
- * registraría el cobro completo y metería ese dinero en caja, y hoy
- * un abono no se puede anular ni corregir: un toque accidental
- * inflaría la caja y daría por pagada una deuda no cobrada. La
- * confirmación muestra cliente y monto exacto antes de mover dinero. */
-function saldar(f: Fiado) {
-  ui.confirmar({
-    titulo: 'Saldar fiado',
-    msg: `¿Registrar el pago completo de ${f.cliente} (${fmt(saldoPendienteDe(f))})? El fiado quedará pagado y el dinero entrará a caja.`,
-    onOk: async () => {
-      try {
-        const actualizado = await fiadosStore.saldarFiado(f.id);
-        toastMsg('Fiado pagado: ' + f.cliente + ' ya no debe nada');
-        // Saldar es un abono por el saldo completo: también deja su
-        // recibo de abono (mismo ajuste que el abono parcial).
-        const abono = ultimoAbonoDe(actualizado);
-        if (abono) recibo.ofrecerReciboAbono(actualizado, abono);
-      } catch (e) {
-        toastMsg(mensajeErrorClaro(e), TOAST.BAD);
-      }
-    },
-  });
+function cerrarAbono() {
+  fiadoAbono.value = null;
+  montoInicialAbono.value = null;
+}
+
+/**
+ * Aviso de fiado vencido (notificación o fila de Inicio): llega como
+ * `fiados?abono=<id>` y abre directo el abono de ese fiado con el
+ * saldo ya puesto (frente 20: del aviso al cobro sin navegar ni
+ * teclear). Si ese fiado ya se saldó entretanto, no abre nada.
+ */
+function abrirAbonoDesdeAviso() {
+  // Sin router (montaje en tests) no hay aviso que abrir.
+  const id = route?.query?.abono;
+  if (typeof id !== 'string' || !id) return;
+  const f = fiadosStore.fiados.find((x) => x.id === id);
+  // La query se limpia al abrir: recargar no reabre el modal solo.
+  void router?.replace({ name: 'fiados', query: {} });
+  if (f && f.estado === 'pendiente' && saldoPendienteDe(f) > 0) {
+    abrirAbono(f, saldoPendienteDe(f));
+  }
+}
+watch(
+  () => route?.query?.abono,
+  () => abrirAbonoDesdeAviso()
+);
+
+/**
+ * Saldar en 1 toque, sin diálogo (oleada 1): el botón dice el monto
+ * («Saldar $X») y la vuelta atrás es la barra Deshacer durable
+ * (10 min, sobrevive a navegar y a un apagón corto). Doble toque no
+ * duplica: botón deshabilitado en curso + guarda en el store.
+ */
+const saldandoId = ref<string | null>(null);
+async function saldar(f: Fiado) {
+  if (saldandoId.value) return;
+  saldandoId.value = f.id;
+  try {
+    await saldarConDeshacer(f.id);
+  } catch (e) {
+    toastMsg(mensajeErrorClaro(e), TOAST.BAD);
+  } finally {
+    saldandoId.value = null;
+  }
 }
 
 // ===== RECORDATORIO POR WHATSAPP (#2) =====
@@ -374,7 +410,9 @@ async function recordarPorWhatsApp(f: Fiado) {
   const texto = generarTextoRecordatorioFiado({
     nombreTienda: configStore.cfg.nombre || 'Tienda Pro',
     cliente: f.cliente,
-    saldo: saldoPendienteDe(f),
+    // Deuda TOTAL del cliente (#21): recordarle solo este fiado
+    // infravaloraba lo que debe si tiene varias deudas.
+    saldo: deudaTotalCliente(fiadosStore.fiados, f) || saldoPendienteDe(f),
     fechaVenta: f.fechaVenta,
     fechaVencimiento: f.fechaVencimiento,
   });

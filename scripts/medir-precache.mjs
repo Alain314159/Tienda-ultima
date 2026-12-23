@@ -60,6 +60,13 @@
  * entradas: presupuesto 1.520 → 1.490 KiB (margen ~2,5 KiB; subirlo
  * exige justificar qué entra nuevo, como siempre).
  *
+ * Oleada 1 fiados 2026-12-23 (saldar 1 toque + deshacer durable +
+ * aviso al abono): build 1.494,06 KiB en 122 entradas (+6,55 sobre el
+ * medido de main). Lo nuevo es la barra Deshacer global en el entry
+ * (debe reofrecerse al arrancar, también sin red tras un apagón) y
+ * el plan de avisos con destino; superficie diaria offline, no sale
+ * del precache. Presupuesto 1.490 → 1.497 KiB (margen ~2,7 KiB).
+ *
  * Uso: node scripts/medir-precache.mjs [dist]
  * En CI corre tras el build en quality.yml (gate: si crece, rojo).
  * Avisa (warning, sin fallar) al pasar del 99 % del presupuesto.
@@ -71,7 +78,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 /** Presupuesto del precache en KiB (ver cabecera). */
-export const PRESUPUESTO_PRECACHE_KIB = 1490;
+export const PRESUPUESTO_PRECACHE_KIB = 1497;
 
 /** URLs del manifiesto de precache embebido en el service worker. */
 export function extraerUrlsPrecache(swTexto) {

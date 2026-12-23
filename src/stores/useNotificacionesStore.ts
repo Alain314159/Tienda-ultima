@@ -8,7 +8,7 @@ import { defineStore } from 'pinia';
 import { computed } from 'vue';
 import { esNativo } from '../services/platform';
 import { LocalNotifications } from '@capacitor/local-notifications';
-import { n } from '../utils/numero';
+import { n, m } from '../utils/numero';
 import { hoyLocal, fechaLocal } from '../utils/fecha';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
@@ -34,6 +34,11 @@ import {
   planificarRecordatorios,
   programarRecordatorios,
   cancelarRecordatorios,
+  cuerpoFiadoVencido,
+  ID_NOTIF_FIADO_INMEDIATO,
+  ID_NOTIF_FIADOS,
+  type DatosRecordatorios,
+  type ExtraRecordatorio,
 } from '../services/notificacionesProgramadas';
 import { leerEstadoCopiaFuera, type EstadoCopiaFuera } from '../services/copiaFuera';
 
@@ -51,7 +56,7 @@ export const useNotificacionesStore = defineStore('notificaciones', () => {
   });
 
   // ===== ENVÍO =====
-  async function enviarNotif(titulo: string, cuerpo: string) {
+  async function enviarNotif(titulo: string, cuerpo: string, extra?: ExtraRecordatorio) {
     // Dormir superficie (2026-12-22): puerta única. Con las
     // notificaciones apagadas no se programa ni se envía nada, aunque
     // el permiso del sistema siga concedido de cuando estuvieron
@@ -70,12 +75,15 @@ export const useNotificacionesStore = defineStore('notificaciones', () => {
         await LocalNotifications.schedule({
           notifications: [
             {
-              id: Math.floor(Math.random() * 100000),
+              // El aviso de fiado lleva ID estable propio (fuera de los
+              // programados): tocarlo abre el abono vía `extra`.
+              id: extra ? ID_NOTIF_FIADO_INMEDIATO : Math.floor(Math.random() * 100000),
               title: titulo,
               body: cuerpo,
               schedule: { at: new Date(Date.now() + 100) },
               smallIcon: 'ic_stat_notif',
               iconColor: '#2196F3',
+              ...(extra ? { extra } : {}),
             },
           ],
         });
@@ -199,6 +207,90 @@ export const useNotificacionesStore = defineStore('notificaciones', () => {
     }
   }
 
+  // ===== PLAN DE RECORDATORIOS (frente 20) =====
+  /** Datos de fiados para el plan, leídos de la BD con saldo derivado
+   *  (total − abonado, no el campo guardado que puede venir viejo). */
+  async function leerDatosFiados(hoy: string) {
+    const fiados = await db.fiados.toArray();
+    const pendientes = fiados
+      .map((f) => ({ f, saldo: m(n(f.total) - n(f.abonado)) }))
+      .filter(({ f, saldo }) => f.estado === 'pendiente' && saldo > 0);
+    const conFecha = pendientes.filter(
+      ({ f }) => typeof f.fechaVencimiento === 'string' && f.fechaVencimiento.slice(0, 10) !== ''
+    );
+    const porVencimiento = [...conFecha].sort((a, b) => {
+      const fa = (a.f.fechaVencimiento as string).slice(0, 10);
+      const fb = (b.f.fechaVencimiento as string).slice(0, 10);
+      return fa === fb ? String(a.f.fechaVenta).localeCompare(String(b.f.fechaVenta)) : fa.localeCompare(fb);
+    });
+    const vencidos = porVencimiento.filter(({ f }) => (f.fechaVencimiento as string).slice(0, 10) < hoy);
+    const futuros = porVencimiento.filter(({ f }) => (f.fechaVencimiento as string).slice(0, 10) >= hoy);
+    const proximaFecha = futuros.length ? (futuros[0].f.fechaVencimiento as string).slice(0, 10) : null;
+    const proximos = proximaFecha
+      ? futuros.filter(({ f }) => (f.fechaVencimiento as string).slice(0, 10) === proximaFecha)
+      : [];
+    return {
+      fiadosVencidos: vencidos.length,
+      totalVencido: m(vencidos.reduce((s, x) => s + x.saldo, 0)),
+      fiadoVencidoId: vencidos.length ? vencidos[0].f.id : null,
+      proximoVencimientoFiado: proximaFecha,
+      totalProximo: m(proximos.reduce((s, x) => s + x.saldo, 0)),
+      fiadosProximos: proximos.length,
+      fiadoProximoId: proximos.length ? proximos[0].f.id : null,
+    };
+  }
+
+  /**
+   * Rehace el plan COMPLETO (arqueo + fiados + stock) desde la BD y lo
+   * programa. Nunca un plan parcial: `programarRecordatorios` cancela
+   * los IDs estables y agenda lo recibido, así que reprogramar «solo
+   * fiados» apagaría arqueo y stock en silencio. Guarda la fecha del
+   * primer aviso de vencidos programado para no duplicar esa mañana
+   * con el aviso inmediato.
+   */
+  async function aplicarPlanRecordatorios(ahora: Date, yaAvisadoHoy: boolean) {
+    const hoy = hoyLocal();
+    const datosFiados = await leerDatosFiados(hoy);
+    const arqueos = await db.arqueos.toArray().catch(() => []);
+    const hayArqueoHoy = arqueos.some((a) => a.fecha && fechaLocal(a.fecha) === hoy);
+    const datos: DatosRecordatorios = {
+      horaArqueo: configStore.cfg.horaArqueo || '',
+      hayArqueoHoy,
+      ...datosFiados,
+      yaAvisadoHoy,
+      productosStockBajo: productosStore.productosAgotados.length + productosStore.productosBajoStock.length,
+    };
+    const plan = planificarRecordatorios(datos, ahora);
+    await programarRecordatorios(plan);
+    const primeroVencidos = plan.find((r) => r.id === ID_NOTIF_FIADOS);
+    try {
+      if (primeroVencidos) {
+        await P(db.config, { key: 'planNotifFiadoVencido', value: fechaLocal(primeroVencidos.at) });
+      } else {
+        await db.config.delete('planNotifFiadoVencido');
+      }
+    } catch {
+      /* la marca es anti-duplicado, no dinero: si falla, el aviso puede repetirse una mañana */
+    }
+    return plan;
+  }
+
+  /**
+   * Reprograma tras cobrar/corregir un fiado (lo llama useFiadosStore
+   * fire-and-forget): saldar el único vencido cancela su aviso de las
+   * 9:00 al momento, sin esperar al chequeo de 5 min ni a reabrir.
+   * Con las notificaciones apagadas, cancela lo que quedara.
+   */
+  async function reprogramarRecordatorios() {
+    if (!configStore.cfg.notifActivo) {
+      await cancelarRecordatorios();
+      await db.config.delete('planNotifFiadoVencido').catch(() => undefined);
+      return [];
+    }
+    const avisado = (await db.config.get('ultimaNotifFiadoVencido').catch(() => undefined))?.value;
+    return aplicarPlanRecordatorios(new Date(), avisado === hoyLocal());
+  }
+
   // ===== CHEQUEOS PERIÓDICOS =====
   async function chequearNotificaciones() {
     if (!configStore.cfg.notifActivo) return;
@@ -209,8 +301,7 @@ export const useNotificacionesStore = defineStore('notificaciones', () => {
     const hoy = hoyLocal();
     let cambio = false;
     let hayArqueoHoy = false;
-    let fiadosVencidos = 0;
-    let proximoVencimientoFiado: string | null = null;
+    let yaAvisadoFiadoHoy = false;
 
     // 1. Stock bajo (C-M4: la regla vive en services/alertasStock).
     if (await avisarStockBajo(enviarNotif)) cambio = true;
@@ -352,45 +443,37 @@ export const useNotificacionesStore = defineStore('notificaciones', () => {
       Log.warn('chequearNotificaciones: no se pudieron comprobar las deudas vencidas', e);
     }
 
-    // 8. Fiado vencido: clientes con fecha de vencimiento pasada y saldo
-    // pendiente. Mismo criterio que la deuda vencida (7): como mucho una
-    // vez al día (marca en db.config 'ultimaNotifFiadoVencido'), solo con
-    // la app abierta — sin notificar con la app cerrada, como los demás.
+    // 8. Fiado vencido: aviso inmediato con la app abierta, como
+    // mucho una vez al día (marca 'ultimaNotifFiadoVencido'), con
+    // conteo + total y SIN nombre de cliente (pantalla bloqueada).
+    // El toque lleva directo al abono del vencido más antiguo.
+    // Anti-duplicado de mañana (frente 20): en nativo antes de las
+    // 9:00 no sale el inmediato (el programado de las 9:00 cubre) y
+    // si el programado de hoy ya sonó (marca 'planNotifFiadoVencido')
+    // el inmediato no lo repite.
     try {
-      const fiados = await db.table('fiados').toArray();
-      const vencidos = fiados.filter((f) => {
-        const fi = f as Record<string, unknown>;
-        if (fi.estado !== 'pendiente') return false;
-        // Sin saldo guardado (fila vieja) se cuenta como pendiente.
-        const saldo = typeof fi.saldoPendiente === 'number' ? fi.saldoPendiente : 1;
-        if (saldo <= 0) return false;
-        const v = fi.fechaVencimiento;
-        if (typeof v !== 'string' || !v) return false;
-        return v.slice(0, 10) < hoy;
-      });
-      fiadosVencidos = vencidos.length;
-      const futuros = fiados
-        .map((f) => f as Record<string, unknown>)
-        .filter(
-          (fi) =>
-            fi.estado === 'pendiente' &&
-            (typeof fi.saldoPendiente !== 'number' || fi.saldoPendiente > 0) &&
-            typeof fi.fechaVencimiento === 'string' &&
-            fi.fechaVencimiento.slice(0, 10) >= hoy
-        )
-        .map((fi) => (fi.fechaVencimiento as string).slice(0, 10))
-        .sort();
-      proximoVencimientoFiado = futuros[0] ?? null;
-      if (vencidos.length > 0) {
+      const datosFiados = await leerDatosFiados(hoy);
+      if (datosFiados.fiadosVencidos > 0) {
         const avisado = (await db.config.get('ultimaNotifFiadoVencido'))?.value;
-        if (avisado !== hoy) {
-          enviarNotif(
-            'Fiado vencido',
-            vencidos.length === 1
-              ? 'Tienes 1 fiado con el vencimiento pasado'
-              : 'Tienes ' + vencidos.length + ' fiados con el vencimiento pasado'
-          );
-          await P(db.config, { key: 'ultimaNotifFiadoVencido', value: hoy });
+        yaAvisadoFiadoHoy = avisado === hoy;
+        if (!yaAvisadoFiadoHoy) {
+          const planHoy = (await db.config.get('planNotifFiadoVencido'))?.value;
+          const hora9 = new Date(ahora);
+          hora9.setHours(9, 0, 0, 0);
+          if (esNativo() && ahora < hora9) {
+            // El programado de hoy a las 9:00 es el aviso de hoy.
+          } else if (esNativo() && planHoy === hoy && ahora >= hora9) {
+            // El programado ya sonó esta mañana: no repetir.
+            await P(db.config, { key: 'ultimaNotifFiadoVencido', value: hoy });
+            yaAvisadoFiadoHoy = true;
+          } else {
+            enviarNotif('Fiado vencido', cuerpoFiadoVencido(datosFiados.fiadosVencidos, datosFiados.totalVencido), {
+              destino: 'fiados-vencidos',
+              ...(datosFiados.fiadoVencidoId ? { fiadoId: datosFiados.fiadoVencidoId } : {}),
+            });
+            await P(db.config, { key: 'ultimaNotifFiadoVencido', value: hoy });
+            yaAvisadoFiadoHoy = true;
+          }
         }
       }
     } catch (e) {
@@ -399,21 +482,9 @@ export const useNotificacionesStore = defineStore('notificaciones', () => {
 
     if (cambio) await configStore.guardarCfg();
 
-    // 9. Recordatorios programados (oleada 4): con la app cerrada
-    // suenan arqueo/fiados/stock a su hora. Cada chequeo reprograma
-    // con IDs estables, así el plan siempre refleja el estado real.
-    await programarRecordatorios(
-      planificarRecordatorios(
-        {
-          horaArqueo: configStore.cfg.horaArqueo || '',
-          hayArqueoHoy,
-          fiadosVencidos,
-          proximoVencimientoFiado,
-          productosStockBajo: productosStore.productosAgotados.length + productosStore.productosBajoStock.length,
-        },
-        ahora
-      )
-    );
+    // 9. Recordatorios programados: plan completo desde la BD (el
+    // mismo que se rehace tras cobrar), IDs estables.
+    await aplicarPlanRecordatorios(ahora, yaAvisadoFiadoHoy);
   }
 
   // ===== ALERTAS DE AGOTADOS (C-M4, lote r16) =====
@@ -454,6 +525,7 @@ export const useNotificacionesStore = defineStore('notificaciones', () => {
     desactivarNotif,
     probarNotif,
     chequearNotificaciones,
+    reprogramarRecordatorios,
     chequearAgotados,
     notificarAgotado,
     iniciarChequeos,

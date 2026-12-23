@@ -49,6 +49,47 @@ export function ultimoAbonoDe(f: Fiado): AbonoFiado | undefined {
 }
 
 /**
+ * Deuda TOTAL de un cliente: suma de saldos de TODOS sus fiados
+ * pendientes (#21 pruebas web: con varias deudas del mismo cliente,
+ * los avisos decían «debe $100» debiendo $300 y «ya no debe nada»
+ * debiendo $100 porque miraban un solo fiado). Casa por `clienteId`
+ * cuando los dos lo tienen; si a alguno le falta (fiado viejo sin
+ * ligar), casa por nombre normalizado. `excluirId` deja fuera un
+ * fiado concreto (p. ej. el que se está corrigiendo).
+ */
+export function deudaTotalCliente(
+  fiados: Fiado[],
+  referencia: { clienteId?: string | null; cliente: string },
+  excluirId?: string
+): number {
+  const nombre = (referencia.cliente || '').trim().toLowerCase();
+  let total = 0;
+  for (const f of fiados) {
+    if (excluirId && f.id === excluirId) continue;
+    if (f.estado !== 'pendiente') continue;
+    const saldo = saldoPendienteDe(f);
+    if (saldo <= 0) continue;
+    const mismo =
+      referencia.clienteId && f.clienteId
+        ? referencia.clienteId === f.clienteId
+        : (f.cliente || '').trim().toLowerCase() === nombre;
+    if (mismo) total += saldo;
+  }
+  return m(total);
+}
+
+/**
+ * Frase tras saldar un fiado, sin mentir con varias deudas (#21):
+ * solo dice «ya no debe nada» si la deuda total del cliente es 0.
+ */
+export function textoTrasSaldar(cliente: string, monto: number, deudaRestante: number): string {
+  if (m(n(deudaRestante)) > 0) {
+    return 'Saldado ' + fmt(monto) + '. ' + cliente + ' aún debe ' + fmt(deudaRestante) + ' en total.';
+  }
+  return 'Saldado. ' + cliente + ' ya no debe nada.';
+}
+
+/**
  * Tope de un abono al corregirlo: lo máximo que puede quedar sin que
  * el cliente haya pagado más de lo que debe (total − los demás
  * abonos). Nunca por debajo del monto actual: si un dato viejo ya
@@ -74,7 +115,10 @@ export function resumenCorreccionAbono(
   abono: AbonoFiado,
   valorNuevo: number,
   saldoCajaActual: number,
-  montoEnCajaAntes: number = n(abono.monto)
+  montoEnCajaAntes: number = n(abono.monto),
+  /** Deuda del cliente en OTROS fiados (#21): sin esto, «ya no deberá
+   *  nada» mentía cuando le quedaba otra deuda. */
+  deudaOtrosFiados: number = 0
 ): string {
   const antes = m(n(abono.monto));
   const valor = m(n(valorNuevo));
@@ -88,20 +132,43 @@ export function resumenCorreccionAbono(
       : deltaCaja < -0.005
         ? 'la caja bajará ' + fmt(-deltaCaja)
         : 'la caja no cambiará';
+  const otrosTotal = m(Math.max(n(deudaOtrosFiados), 0));
   let parteDeuda: string;
   if (valor === 0) {
-    parteDeuda = 'El abono quedará anulado: ' + f.cliente + ' volverá a deber ' + fmt(deuda);
+    parteDeuda =
+      'El abono quedará anulado: ' +
+      f.cliente +
+      ' volverá a deber ' +
+      fmt(deuda) +
+      (otrosTotal > 0 ? ' de este fiado (' + fmt(m(deuda + otrosTotal)) + ' en total)' : '');
   } else if (antes === 0) {
     parteDeuda =
       'El abono volverá a contar: ' +
       f.cliente +
-      (deuda === 0 ? ' ya no deberá nada' : ' quedará debiendo ' + fmt(deuda));
+      (deuda === 0
+        ? otrosTotal > 0
+          ? ' no deberá nada de este fiado, pero seguirá debiendo ' + fmt(otrosTotal) + ' en total'
+          : ' ya no deberá nada'
+        : ' quedará debiendo ' +
+          fmt(deuda) +
+          (otrosTotal > 0 ? ' de este fiado (' + fmt(m(deuda + otrosTotal)) + ' en total)' : ''));
   } else if (deuda === 0) {
-    parteDeuda = f.cliente + ' ya no deberá nada';
+    parteDeuda =
+      otrosTotal > 0
+        ? 'Este fiado quedará pagado, pero ' + f.cliente + ' seguirá debiendo ' + fmt(otrosTotal) + ' en total'
+        : f.cliente + ' ya no deberá nada';
   } else if (valor < antes) {
-    parteDeuda = f.cliente + ' volverá a deber ' + fmt(deuda);
+    parteDeuda =
+      f.cliente +
+      ' volverá a deber ' +
+      fmt(deuda) +
+      (otrosTotal > 0 ? ' de este fiado (' + fmt(m(deuda + otrosTotal)) + ' en total)' : '');
   } else {
-    parteDeuda = f.cliente + ' quedará debiendo ' + fmt(deuda);
+    parteDeuda =
+      f.cliente +
+      ' quedará debiendo ' +
+      fmt(deuda) +
+      (otrosTotal > 0 ? ' de este fiado (' + fmt(m(deuda + otrosTotal)) + ' en total)' : '');
   }
   let frase = parteDeuda + ' y ' + parteCaja;
   const cajaDespues = m(n(saldoCajaActual) + deltaCaja);
@@ -183,9 +250,28 @@ export function nuevoFiado(
   };
 }
 
+/**
+ * Tras cobrar (abonar/saldar) o corregir un abono, el plan de avisos
+ * se rehace al momento con el plan COMPLETO (arqueo + fiados + stock):
+ * saldar el único vencido de noche ya no deja un aviso falso a las
+ * 9:00 (frente 20), y deshacer el saldar lo vuelve a programar.
+ * Fire-and-forget tras confirmar la transacción: un fallo de
+ * notificaciones jamás tumba un cobro ya hecho. Import dinámico para
+ * no crear ciclo ni cargar el store de avisos en el arranque.
+ */
+function reprogramarAvisosTrasCobro() {
+  void import('./useNotificacionesStore')
+    .then(({ useNotificacionesStore }) => useNotificacionesStore().reprogramarRecordatorios())
+    .catch((e) => console.warn('reprogramar avisos tras cobro', e));
+}
+
 export const useFiadosStore = defineStore('fiados', () => {
   // ===== ESTADO =====
   const fiados = ref<Fiado[]>([]);
+  // Doble toque en «Saldar $X» (1 toque, sin diálogo): el segundo
+  // toque espera al primero y devuelve el mismo resultado, en vez de
+  // registrar otro abono o enseñar «ya está pagado».
+  const saldandoEnCurso = new Map<string, Promise<Fiado>>();
 
   const cargas = crearRegistroCargas({ fiados: cargarFiados });
 
@@ -352,6 +438,7 @@ export const useFiadosStore = defineStore('fiados', () => {
       { tabla: 'fiados', id: fiadosId },
       { tabla: 'movCaja', id: movId },
     ]).catch((e) => console.warn('regenerar asientos', e));
+    reprogramarAvisosTrasCobro();
     return actualizado;
   }
 
@@ -497,16 +584,31 @@ export const useFiadosStore = defineStore('fiados', () => {
       { tabla: 'fiados', id: fiadosId },
       { tabla: 'movCaja', id: movIdFinal },
     ]).catch((e) => console.warn('regenerar asientos', e));
+    // Corregir/deshacer también mueve el aviso: si el fiado vuelve a
+    // deber y está vencido, el recordatorio vuelve a programarse.
+    reprogramarAvisosTrasCobro();
     return res;
   }
 
   /**
-   * Salda un fiado: abona el saldo restante completo.
+   * Salda un fiado: abona el saldo restante completo. Doble toque:
+   * las llamadas simultáneas al mismo fiado comparten la promesa en
+   * curso (un solo abono, un solo ingreso en caja).
    */
   async function saldarFiado(fiadosId: string, nota = ''): Promise<Fiado> {
-    const f = fiados.value.find((x) => x.id === fiadosId) || (await db.fiados.get(fiadosId));
-    if (!f) throw new Error('El fiado no existe');
-    return registrarAbono(fiadosId, saldoPendienteDe(f), nota);
+    const enCurso = saldandoEnCurso.get(fiadosId);
+    if (enCurso) return enCurso;
+    const promesa = (async () => {
+      const f = fiados.value.find((x) => x.id === fiadosId) || (await db.fiados.get(fiadosId));
+      if (!f) throw new Error('El fiado no existe');
+      return registrarAbono(fiadosId, saldoPendienteDe(f), nota);
+    })();
+    saldandoEnCurso.set(fiadosId, promesa);
+    try {
+      return await promesa;
+    } finally {
+      saldandoEnCurso.delete(fiadosId);
+    }
   }
 
   /**
