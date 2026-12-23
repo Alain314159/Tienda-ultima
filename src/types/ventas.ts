@@ -25,10 +25,21 @@ export interface ItemCarrito {
    * `precioConDescuento(precio, descuento)`; el descuento nunca supera
    * el precio (se limita al catálogo) ni es negativo (el cobro lo
    * rechaza). Ausente (o 0) = sin descuento: la venta queda como antes.
-   * Todavía no hay UI que lo escriba: lo pone quien arma el carrito y
+   * La UI no lo escribe (editar el precio escribe `precio`, lo
+   * cobrado): solo lo pone quien arma el carrito por código y
    * `useCobro` lo aplica al vender.
    */
   descuento?: number | string;
+  /**
+   * Foto del precio normal (catálogo) al agregar la línea (oleada 1,
+   * ventas 5): `precio` es SIEMPRE lo cobrado (editable, mayorista
+   * incluido) y nadie escribe `descuento` desde la UI; el descuento
+   * se deriva solo al guardar la venta comparando lo cobrado contra
+   * esta foto. Ausente en venta rápida (no hay normal) y en carritos
+   * viejos restaurados (no se inventa rebaja contra el catálogo
+   * fresco). Solo vive en el carrito local: no se sincroniza.
+   */
+  precioNormal?: number | string;
 }
 
 /**
@@ -54,10 +65,12 @@ export interface ItemVenta {
    */
   precio: number;
   /**
-   * Precio de catálogo por unidad antes del descuento (P12, Lote A11).
-   * Solo se guarda cuando hubo descuento (`descuento` > 0): sin
-   * descuento la venta queda con la forma de siempre y no hay nada que
-   * reportar. El descuento de la línea es `precioOriginal − precio`.
+   * Precio normal por unidad (foto al agregar, oleada 1 ventas 5).
+   * Se guarda cuando lo cobrado difirió del normal en cualquier
+   * dirección: rebaja (con `descuento` > 0) o recargo (sin
+   * `descuento`, nunca negativo). Sin diferencia la venta queda con
+   * la forma de siempre. El descuento es `precioOriginal − precio`
+   * cuando es positivo.
    */
   precioOriginal?: number;
   /**
@@ -101,6 +114,45 @@ export function precioConDescuento(precioCatalogo: number | string, descuento?: 
 export function descuentoDeItemVenta(it: ItemVenta): number {
   if (it.precioOriginal != null) return Math.max(0, m(n(it.precioOriginal) - n(it.precio)));
   return Math.max(0, m(n(it.descuento ?? 0)));
+}
+
+/** Estado del precio de una línea del carrito frente a su foto normal. */
+export interface EstadoPrecioLinea {
+  tipo: 'normal' | 'rebaja' | 'recargo';
+  /** Precio normal (foto); en venta rápida o sin foto = lo cobrado. */
+  normal: number;
+  /** Lo que paga el cliente por unidad. */
+  cobrado: number;
+  /** % de rebaja sobre el normal (0 si no hay rebaja). */
+  pct: number;
+  /** Rebaja que pasa el umbral de Ajustes (estricto; umbral 0 = cualquier rebaja). */
+  rebajaGrande: boolean;
+  /** La línea pierde dinero (ganancia < 0): manda sobre rebajaGrande. */
+  bajoCosto: boolean;
+}
+
+/**
+ * Estado puro de la línea para el chip «Normal · cobras · Volver» y
+ * los avisos en línea (oleada 1, ventas 5). Sin foto (venta rápida o
+ * carrito viejo) no se afirma nada: tipo 'normal', sin chip ni aviso
+ * de rebaja; bajo costo sí se dice (sale de la ganancia, no del chip).
+ */
+export function estadoPrecioLinea(it: ItemCarrito, umbralDescuentoPct: number, ganancia: number): EstadoPrecioLinea {
+  const cobrado = precioConDescuento(it.precio, it.descuento);
+  const bajoCosto = ganancia < -0.01;
+  if (it.ventaRapida || it.precioNormal == null || it.precioNormal === '') {
+    return { tipo: 'normal', normal: cobrado, cobrado, pct: 0, rebajaGrande: false, bajoCosto };
+  }
+  const normal = m(n(it.precioNormal));
+  if (!(normal > 0) || cobrado === normal) {
+    return { tipo: 'normal', normal, cobrado, pct: 0, rebajaGrande: false, bajoCosto };
+  }
+  if (cobrado > normal) {
+    return { tipo: 'recargo', normal, cobrado, pct: 0, rebajaGrande: false, bajoCosto };
+  }
+  const pct = m(((normal - cobrado) / normal) * 100);
+  const umbral = Number.isFinite(n(umbralDescuentoPct)) ? n(umbralDescuentoPct) : 0;
+  return { tipo: 'rebaja', normal, cobrado, pct, rebajaGrande: pct > umbral, bajoCosto };
 }
 
 /**
@@ -283,6 +335,17 @@ export interface Venta {
    * contada no se vuelve a marcar ni a contar nunca.
    */
   contadaEnCierre?: string | null;
+  /**
+   * Dinero que entregó el cliente y vuelto dado (oleada 1, ventas 3):
+   * solo se guardan cuando hubo recibido tecleado o chip y difirió
+   * del total. Pago exacto (vacío, chip «Exacto» o monto exacto
+   * tecleado) = campos AUSENTES, igual que las ventas viejas: nadie
+   * debe leer un 0 como dato. Si faltó dinero y se confirmó igual,
+   * va `recibido` sin `vuelto` (nunca un vuelto negativo). La caja
+   * suma `total`, no lo recibido.
+   */
+  recibido?: number;
+  vuelto?: number;
   /**
    * La venta se cobró con un precio anterior al cambio de catálogo: el
    * precio del carrito quedó congelado al entrar el producto (lote A8,

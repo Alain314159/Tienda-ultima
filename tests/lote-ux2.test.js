@@ -198,10 +198,12 @@ describe('E19: vacío de búsqueda con botón «Crear producto en Inventario»',
     await input.trigger('focus');
     await input.setValue('fantasma');
     await flushPromises();
-    // P20: el producto existe pero sin stock → «Sin stock», no «Sin coincidencias».
-    expect(w.text()).toContain('Sin stock');
+    // Oleada 1: existe sin stock → fila con nombre + Registrar compra,
+    // y Crear sigue debajo (ya no es el único camino).
+    expect(w.text()).toContain('Existe, pero sin stock');
+    expect(w.text()).toContain('Sin stock · Registrar compra');
     expect(w.text()).not.toContain('Sin coincidencias');
-    const btn = w.findAll('button').filter((b) => b.text().includes('Crear producto en Inventario'));
+    const btn = w.findAll('button').filter((b) => b.text().includes('como producto nuevo'));
     expect(btn.length).toBe(1);
     await btn[0].trigger('click');
     await flushPromises();

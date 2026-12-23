@@ -20,6 +20,14 @@
         <button class="btn ghost" @click="copiarRecibo">
           <icon name="file" :size="16" :color="mutColor"></icon> Copiar texto
         </button>
+        <button
+          v-if="ui.deshacerVentaRecibo && !esAbono"
+          class="btn ghost"
+          :disabled="deshaciendo"
+          @click="deshacerVenta"
+        >
+          Deshacer venta
+        </button>
         <button class="btn ghost u-50435ff2" @click="cerrarRecibo">Cerrar</button>
       </DialogContent>
     </DialogPortal>
@@ -27,7 +35,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { DialogRoot, DialogPortal, DialogOverlay, DialogContent, DialogTitle, DialogDescription } from 'reka-ui';
 import { useConfigStore } from '../stores/useConfigStore';
 import { useUIStore } from '../stores/useUIStore';
@@ -43,6 +51,20 @@ const { textoRecibo, cerrarRecibo, compartirRecibo, copiarRecibo } = useRecibo()
 /** R3 P1: reka-ui cierra con Escape/click fuera -> mismo camino que Cerrar. */
 function onOpenChange(open: boolean) {
   if (!open) cerrarRecibo();
+}
+
+const deshaciendo = ref(false);
+/** Deshacer el cobro recién hecho desde el recibo (oleada 1): mismas
+ * guardas que el toast (PIN si activo, carrito solo si vacío). */
+function deshacerVenta() {
+  if (deshaciendo.value || !ui.deshacerVentaRecibo) return;
+  deshaciendo.value = true;
+  ui.deshacerVentaRecibo();
+  // Si el PIN se cancela, el botón vuelve: la guarda real contra el
+  // doble toque vive en useCobro (prompt activo / ya deshaciendo).
+  setTimeout(() => {
+    deshaciendo.value = false;
+  }, 800);
 }
 
 /** El recibo que se muestra es de un abono (no de una venta). */

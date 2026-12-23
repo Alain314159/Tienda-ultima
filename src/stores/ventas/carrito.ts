@@ -5,7 +5,10 @@
  */
 import type { Ref } from 'vue';
 import type { ItemCarrito, Producto } from '../../types';
-import { PREFIJO_VENTA_RAPIDA } from '../../types';
+import { PREFIJO_VENTA_RAPIDA, precioConDescuento } from '../../types';
+import { fmt, fmtCant } from '../../utils/formato';
+import { TOAST } from '../../constants';
+import { toastMsg } from '../../utils/toast';
 import { n, m, q } from '../../utils/numero';
 import { genId } from '../../utils/id';
 import { useProductosStore } from '../useProductosStore';
@@ -20,6 +23,55 @@ export interface DepsCarrito {
 
 export function crearAccionesCarrito(deps: DepsCarrito) {
   const { carrito, esPorPeso, pasoCant, PASO_PESO } = deps;
+
+  /** Lo que paga el cliente por unidad en esta línea (identidad de línea). */
+  function cobradoDe(it: ItemCarrito): number {
+    return precioConDescuento(it.precio, it.descuento);
+  }
+
+  /** Suma de cantidades del producto en el carrito (todas sus líneas). */
+  function sumaEnCarrito(productoId: string, excepto?: ItemCarrito): number {
+    return q(
+      carrito.value
+        .filter((i) => i.productoId === productoId && !i.ventaRapida && i !== excepto)
+        .reduce((sum, i) => sum + n(i.cant), 0)
+    );
+  }
+
+  /**
+   * Máximo que puede llevar ESTA línea (oleada 1, ventas 5/#5): el
+   * stock menos lo que ya llevan las demás líneas del mismo producto
+   * (clamp por suma, no por línea: dos líneas no pueden prometer el
+   * mismo stock dos veces).
+   */
+  function cantidadMaximaLinea(it: ItemCarrito): number {
+    if (it.ventaRapida) return Infinity;
+    const stock = useProductosStore().stock(it.productoId);
+    return q(Math.max(0, stock - sumaEnCarrito(it.productoId, it)));
+  }
+
+  /** Aviso visible cuando la cantidad topa con el stock (nunca recorte silencioso). */
+  function avisarTopeStock(it: ItemCarrito, dejada: number) {
+    const stock = useProductosStore().stock(it.productoId);
+    toastMsg('Solo hay ' + fmtCant(stock) + ' de ' + it.nombre + ': dejé ' + fmtCant(dejada), TOAST.WARN);
+  }
+
+  /**
+   * Si otra línea del mismo producto ya cobra lo mismo que esta, se
+   * juntan en una (suma de cantidades) con aviso: nunca quedan dos
+   * líneas idénticas (producto + precio) ni se juntan precios
+   * distintos en silencio.
+   */
+  function fusionarSiDuplicada(it: ItemCarrito) {
+    if (it.ventaRapida) return;
+    const otra = carrito.value.find(
+      (i) => i !== it && !i.ventaRapida && i.productoId === it.productoId && cobradoDe(i) === cobradoDe(it)
+    );
+    if (!otra) return;
+    it.cant = String(q(n(it.cant) + n(otra.cant)));
+    carrito.value = carrito.value.filter((i) => i !== otra);
+    toastMsg('Se juntaron las dos líneas de ' + it.nombre + ' a ' + fmt(cobradoDe(it)));
+  }
 
   // ===== ACCIONES DE CARRITO =====
 
@@ -57,24 +109,31 @@ export function crearAccionesCarrito(deps: DepsCarrito) {
       throw new Error('Sin stock');
     }
 
-    const ex = carrito.value.find((i) => i.productoId === p.id);
     const paso = pasoCant(p.id);
+    const normal = m(n(p.precio));
+    // Identidad de línea = producto + precio cobrado (oleada 1,
+    // ventas 5): re-añadir suma solo a la línea que cobra el precio
+    // normal; si la existente está rebajada (o con recargo) nace una
+    // línea nueva a precio normal, sin heredar la rebaja en silencio.
+    const ex = carrito.value.find((i) => i.productoId === p.id && !i.ventaRapida && cobradoDe(i) === normal);
+    const suma = sumaEnCarrito(p.id);
+    if (suma >= s) {
+      throw new Error('Stock máximo');
+    }
     if (ex) {
-      if (n(ex.cant) < s) {
-        ex.cant = String(q(Math.min(n(ex.cant) + paso, s)));
-      } else {
-        throw new Error('Stock máximo');
-      }
+      ex.cant = String(q(Math.min(n(ex.cant) + paso, n(ex.cant) + (s - suma))));
     } else {
       // Precio único por producto (sin escalones por cantidad).
       // Por peso la primera línea es media unidad (0.5 lb/kg): vender
       // 1 lb entera de entrada no es lo habitual; el +/− y el campo
-      // dejan ajustar a cualquier decimal.
+      // dejan ajustar a cualquier decimal. La foto `precioNormal`
+      // queda sembrada junto al precio cobrado.
       carrito.value.push({
         productoId: p.id,
         nombre: p.nombre,
-        precio: String(n(p.precio)),
-        cant: String(paso),
+        precio: String(normal),
+        precioNormal: String(normal),
+        cant: String(q(Math.min(paso, s - suma))),
         // Sin unidad la clave no se pone: con exactOptionalPropertyTypes
         // (C-M8, lote r14) asignar `unidad: undefined` explícito no vale
         // para un `unidad?: string`; leer it.unidad da undefined igual.
@@ -104,9 +163,12 @@ export function crearAccionesCarrito(deps: DepsCarrito) {
     if (val < paso) val = paso;
 
     if (!it.ventaRapida) {
-      const stock = useProductosStore().stock(it.productoId);
-      if (val > stock) {
-        val = q(stock);
+      const max = cantidadMaximaLinea(it);
+      if (val > max) {
+        // Topa con aviso, nunca en silencio (oleada 1, #5). Si el
+        // máximo ni llega al paso, la línea se queda como está.
+        val = max >= paso ? q(max) : q(n(it.cant));
+        avisarTopeStock(it, val);
       }
     }
 
@@ -143,27 +205,54 @@ export function crearAccionesCarrito(deps: DepsCarrito) {
     }
 
     if (it.ventaRapida) return;
-    const stock = useProductosStore().stock(it.productoId);
-    if (val > stock) {
-      it.cant = String(q(stock));
+    // Clamp por suma con aviso (oleada 1, #5): teclear por encima del
+    // stock deja el máximo de la línea y lo dice; el total de la
+    // vista y de la hoja de cobro se recalcula en vivo del carrito.
+    const max = cantidadMaximaLinea(it);
+    if (val > max) {
+      const dejada = max > 0 ? q(max) : q(n(it.cant));
+      it.cant = String(dejada);
+      avisarTopeStock(it, dejada);
     }
   }
-  function validarPrecio(it: ItemCarrito) {
+
+  /**
+   * Valida el precio cobrado al salir del campo. Vacío o inválido
+   * restaura el precio que tenía antes de tocarlo (`previo`, lo
+   * guarda la vista al enfocar): un toque malo no borra un precio
+   * mayorista legítimo. Sin previo válido vuelve a la foto normal
+   * (o al catálogo en carritos viejos sin foto). Al final, si el
+   * precio iguala al de otra línea del producto, se juntan.
+   */
+  function validarPrecio(it: ItemCarrito, previo?: string) {
     const val = n(it.precio);
     // Infinity pasaba los dos checks (no es NaN, no es ≤ 0) y la venta se
     // guardaba con precio ∞ crudo + total $0 (m() satura a 0): mercancía
     // saliendo sin registrar el dinero
     if (isNaN(val) || !isFinite(val) || val <= 0) {
-      // Venta rápida: no hay producto base al que volver; se deja en 0 y
-      // el cobro lo rechaza con mensaje claro antes de procesar.
-      if (it.ventaRapida) {
+      const antes = previo != null && previo !== '' ? n(previo) : NaN;
+      if (isFinite(antes) && antes > 0) {
+        it.precio = String(m(antes));
+      } else if (it.ventaRapida) {
+        // Venta rápida sin previo: no hay producto base al que volver;
+        // se deja en 0 y el cobro lo rechaza con mensaje claro.
         it.precio = '0';
         return;
+      } else if (it.precioNormal != null && n(it.precioNormal) > 0) {
+        it.precio = String(m(n(it.precioNormal)));
+      } else {
+        const prod = useProductosStore().productos.find((x) => x.id === it.productoId);
+        it.precio = String(prod ? n(prod.precio) : 0);
       }
-      // Precio único por producto: vuelve al precio base del producto
-      const prod = useProductosStore().productos.find((x) => x.id === it.productoId);
-      it.precio = String(prod ? n(prod.precio) : 0);
     }
+    fusionarSiDuplicada(it);
+  }
+
+  /** «Volver a $normal» en 1 toque: pone la foto y junta si duplica. */
+  function volverAPrecioNormal(it: ItemCarrito) {
+    if (it.ventaRapida || it.precioNormal == null) return;
+    it.precio = String(m(n(it.precioNormal)));
+    fusionarSiDuplicada(it);
   }
 
   /**
@@ -180,6 +269,9 @@ export function crearAccionesCarrito(deps: DepsCarrito) {
     actualizarCantidadInput,
     validarCant,
     validarPrecio,
+    volverAPrecioNormal,
+    cantidadMaximaLinea,
+    sumaEnCarrito,
     limpiarCarrito,
   };
 }

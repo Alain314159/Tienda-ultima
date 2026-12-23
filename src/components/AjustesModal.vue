@@ -473,7 +473,7 @@
               </div>
               <div class="aviso-ayuda">
                 Avisar si en una venta el descuento pasa de {{ cfg.umbralDescuentoPct }} %. La app no bloquea el
-                descuento, solo avisa.
+                descuento, solo avisa en la línea del carrito. Con 0 avisa siempre que haya rebaja.
               </div>
             </div>
           </div>

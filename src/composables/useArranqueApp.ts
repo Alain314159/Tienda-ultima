@@ -244,10 +244,22 @@ export function useArranqueApp(deps: ArranqueAppDeps) {
           const descartados = parsed.length - validos.length;
           if (validos.length > 0) {
             ventasStore.carrito = validos;
+            // Oleada 1, ventas 5: tras un apagón, avisar si alguna
+            // línea quedó con precio cambiado (el chip también lo
+            // marca en la línea): no venderle el mayorista a otro.
+            const conPrecioCambiado = validos.filter(
+              (it) =>
+                it &&
+                it.precioNormal != null &&
+                Number(it.precioNormal) > 0 &&
+                Number(it.precio) !== Number(it.precioNormal)
+            ).length;
             toastMsg(
               'Carrito restaurado (' +
                 validos.length +
-                ' ítem(s))' +
+                ' ítem(s)' +
+                (conPrecioCambiado > 0 ? ', ' + conPrecioCambiado + ' con precio cambiado' : '') +
+                ')' +
                 (descartados > 0
                   ? '; ' + descartados + ' ya no ' + (descartados === 1 ? 'tenía' : 'tenían') + ' stock'
                   : '')

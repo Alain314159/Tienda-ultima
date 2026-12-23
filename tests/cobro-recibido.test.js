@@ -140,7 +140,7 @@ describe('confirmarPago con recibido OPCIONAL: vacío = pago exacto', () => {
 });
 
 describe('atajos de la calculadora de billetes', () => {
-  it('montoExacto pone recibido = total y deja falta/sobra en 0', async () => {
+  it('montoExacto deja el recibido vacío (= exacto, oleada 1) y falta/sobra en 0', async () => {
     const { cobroModal, montoExacto, actualizarRecibido } = useCobro();
     cobroModal.total = 250;
     cobroModal.recibido = '100';
@@ -149,7 +149,8 @@ describe('atajos de la calculadora de billetes', () => {
 
     montoExacto();
 
-    expect(cobroModal.recibido).toBe('250');
+    expect(cobroModal.recibido).toBe('');
+    expect(cobroModal.chipRecibido).toBe('exacto');
     expect(cobroModal.falta).toBe(0);
     expect(cobroModal.sobra).toBe(0);
   });

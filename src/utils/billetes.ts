@@ -43,3 +43,29 @@ export function limpiarConteo(conteo: ConteoBilletes | null | undefined): Record
   }
   return out;
 }
+
+/**
+ * Chips de «con cuánto paga» del cobro en efectivo (oleada 1, ventas
+ * 3): hasta 3 montos redondos MAYORES que el total, enteros y
+ * ordenados, para rellenar el recibido en 1 toque (nunca
+ * autoconfirman). Algoritmo cerrado del frente 11: redondo cercano +
+ * techos a 100/500/1000/2000/5000 según magnitud + las dos primeras
+ * denominaciones que pasan el total. Total ≤ 0 o no finito = [].
+ * Ejemplos: 730→800/1000/2000 · 95→100/200/500 · 1000→1500/2000/5000.
+ */
+export function sugerenciasRecibido(total: number): number[] {
+  const t = n(total);
+  if (!Number.isFinite(t) || t <= 0) return [];
+  const techoEstricto = (paso: number) => Math.floor(t / paso) * paso + paso;
+  if (t < 50) return DENOMINACIONES.filter((d) => d > t).slice(0, 3);
+  const bolsa: number[] = [techoEstricto(t < 500 ? 50 : 500)];
+  // El techo a 100 solo hasta 999: desde 1000 daría chips pegados al
+  // total (1000→1100) en vez de billetes reales (1000→1500/2000/5000).
+  if (t >= 100 && t < 1000) bolsa.push(techoEstricto(100));
+  bolsa.push(techoEstricto(500));
+  if (t >= 100) bolsa.push(techoEstricto(1000));
+  if (t >= 1000) bolsa.push(techoEstricto(2000));
+  if (t >= 2000) bolsa.push(techoEstricto(5000));
+  bolsa.push(...DENOMINACIONES.filter((d) => d > t).slice(0, 2));
+  return [...new Set(bolsa.filter((v) => v > t))].sort((a, b) => a - b).slice(0, 3);
+}

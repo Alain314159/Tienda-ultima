@@ -16,7 +16,7 @@ import { contienePlegado, plegarAcentos } from '../utils/texto';
 import { cuentaEnPeriodoActual } from '../services/conflictos';
 import { nuevoFiado } from './useFiadosStore';
 import { programarRegeneracionAsientos } from '../services/libroDiario';
-import { aplicarLotesEnBD, gananciaItem as gananciaItemFIFO } from '../services/fifo';
+import { aplicarLotesEnBD, gananciasCarrito } from '../services/fifo';
 import {
   ventasDeEmpleado as filtrarVentasPorVendedor,
   ventasDelDiaDe as filtrarVentasDelDia,
@@ -151,15 +151,20 @@ export const useVentasStore = defineStore('ventas', () => {
    * verdad). Antes había dos definiciones idénticas —esta y la de
    * services/fifo.ts— que podían divergir en silencio.
    */
-  function gananciaItem(it: ItemCarrito) {
-    return gananciaItemFIFO(it, useLotesStore().lotes);
+  function gananciaItem(it: ItemCarrito, indice?: number) {
+    // FIFO secuencial entre líneas (oleada 1, ventas 5): la ganancia
+    // de una línea depende de lo que consumieron las anteriores del
+    // mismo producto; sin índice se busca la línea en el carrito.
+    const i = indice ?? carrito.value.indexOf(it);
+    if (i < 0) return gananciasCarrito([it], useLotesStore().lotes)[0] ?? 0;
+    return gananciasCarrito(carrito.value, useLotesStore().lotes)[i] ?? 0;
   }
 
   /**
    * Ganancia total del carrito
    */
   const gananciaCarrito = computed(() => {
-    return m(carrito.value.reduce((s, it) => s + gananciaItem(it), 0));
+    return m(gananciasCarrito(carrito.value, useLotesStore().lotes).reduce((s, g) => s + g, 0));
   });
 
   /**
@@ -409,6 +414,9 @@ export const useVentasStore = defineStore('ventas', () => {
     actualizarCantidadInput,
     validarCant,
     validarPrecio,
+    volverAPrecioNormal,
+    cantidadMaximaLinea,
+    sumaEnCarrito,
     limpiarCarrito,
   } = crearAccionesCarrito({ carrito, esPorPeso, pasoCant, PASO_PESO });
 
@@ -793,6 +801,9 @@ export const useVentasStore = defineStore('ventas', () => {
     actualizarCantidadInput,
     validarCant,
     validarPrecio,
+    volverAPrecioNormal,
+    cantidadMaximaLinea,
+    sumaEnCarrito,
     limpiarCarrito,
     cargarVentas,
     ventasVentana,

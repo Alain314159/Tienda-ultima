@@ -113,7 +113,13 @@ describe('P12: descuento por ítem en la venta', () => {
     expect(v.items[0].lotesUsados).toEqual([{ loteId: 'l_1', cantidad: 2, costo: 10 }]);
     const lote = await db.lotes.get('l_1');
     expect(lote.cantidadVendida).toBe(2);
-    expect(toastMsg).toHaveBeenCalledWith('Venta exitosa: $20.00');
+    expect(toastMsg).toHaveBeenCalledWith(
+      'Venta exitosa: $20.00',
+      expect.anything(),
+      'Deshacer',
+      expect.any(Function),
+      8000
+    );
   });
 
   it('sin descuento la venta queda con la forma de siempre', async () => {
