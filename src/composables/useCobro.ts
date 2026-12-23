@@ -66,7 +66,7 @@ export const CLAVE_VENTA_EN_CURSO = 'ventaEnCursoPro';
  * - 'bloqueado': hay abonos vivos que no son (solo) el inicial.
  */
 export function decisionDeshacerParcial(
-  fiado: { abonos?: { movId?: string; monto?: number; anulado?: boolean }[] } | null | undefined,
+  fiado: { abonos?: { movId?: string | null; monto?: number; anulado?: boolean }[] } | null | undefined,
   movIdInicial: string
 ): 'corregir-inicial' | 'ya-corregido' | 'bloqueado' {
   if (!fiado) return 'bloqueado';
