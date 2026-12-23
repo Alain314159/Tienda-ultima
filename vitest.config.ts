@@ -45,6 +45,12 @@ const TESTS_EMPLEADOS_DORMIDOS = [
  * inflaba con tests dormidos. Los umbrales NO bajan: la cobertura que
  * se exige es la del código vivo. Al correr `test:empleados` la
  * cobertura no se mide (sin --coverage).
+ *
+ * Ojo: `src/services/cierreDia.ts` y `src/components/cuentaNube/**`
+ * NO están en la lista aunque suenan a dormidos: cierreDia lo usa el
+ * cierre vivo de Caja (useCierresStore) y el composable de cuenta
+ * nube se instancia en el panel vivo; excluirlos escondía código
+ * vivo del denominador (revisión P3, 2026-12-22).
  */
 const SRC_EMPLEADOS_DORMIDO = [
   'src/stores/useEmpleadoStore.ts',
@@ -56,9 +62,7 @@ const SRC_EMPLEADOS_DORMIDO = [
   'src/services/revocacion.ts',
   'src/services/tiendaAhora.ts',
   'src/services/avisos.ts',
-  'src/services/cierreDia.ts',
   'src/components/PanelTurno.vue',
-  'src/components/cuentaNube/**',
   'src/views/EquipoView.vue',
   'src/views/TiendaAhoraView.vue',
   'src/views/TurnosEmpleadosView.vue',
@@ -90,6 +94,9 @@ export default defineConfig({
     // primero hay que aislar ese estado (mocks por archivo, sin singletons).
     coverage: {
       provider: 'v8',
+      // Informe aunque algún test falle: sin esto, un flake de timeout
+      // en la suite completa deja la cobertura sin medir.
+      reportOnFailure: true,
       reporter: ['text', 'html', 'lcov'],
       reportsDirectory: './coverage',
       include: ['src/**'],
