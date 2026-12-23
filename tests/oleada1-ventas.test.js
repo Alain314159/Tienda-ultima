@@ -162,7 +162,7 @@ describe('carrito: identidad producto+precio y clamps con aviso', () => {
     ventas.carrito[0].precio = '450';
     ventas.agregarCarrito(p); // línea normal, arriba por reciente
     // Vaciar el campo de la rebajada no borra el mayorista
-    const rebajada = ventas.carrito.find((it) => it.precio === '450');
+    const rebajada = ventas.carrito.find((linea) => linea.precio === '450');
     rebajada.precio = '';
     ventas.validarPrecio(rebajada, '450');
     expect(rebajada.precio).toBe('450');

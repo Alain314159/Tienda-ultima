@@ -68,7 +68,7 @@ describe('agregarVentaRapida', () => {
     ventas.agregarVentaRapida('Reparación', 200, 80);
     ventas.agregarVentaRapida('Propina', 30);
     // Reciente primero: la línea de Reparación ya no es la [0].
-    ventas.carrito.find((it) => it.nombre === 'Reparación').cant = '2';
+    ventas.carrito.find((linea) => linea.nombre === 'Reparación').cant = '2';
 
     expect(ventas.totalCarrito).toBe(430);
     // (200−80)×2 + 30 = 270

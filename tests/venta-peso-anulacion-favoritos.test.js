@@ -108,8 +108,8 @@ describe('venta por peso (#3)', () => {
     const prods = useProductosStore();
     ventas.agregarCarrito(prods.productos.find((p) => p.id === 'p_arroz'));
     ventas.agregarCarrito(prods.productos.find((p) => p.id === 'p_leche'));
-    const arroz = ventas.carrito.find((it) => it.productoId === 'p_arroz');
-    const leche = ventas.carrito.find((it) => it.productoId === 'p_leche');
+    const arroz = ventas.carrito.find((linea) => linea.productoId === 'p_arroz');
+    const leche = ventas.carrito.find((linea) => linea.productoId === 'p_leche');
 
     ventas.cambiarCant(arroz, 1);
     expect(arroz.cant).toBe('1');

@@ -37,7 +37,7 @@ async function semillar() {
   return Object.fromEntries(useProductosStore().productos.map((p) => [p.nombre, p]));
 }
 
-const nombres = (ventas) => ventas.carrito.map((it) => it.nombre);
+const nombres = (ventas) => ventas.carrito.map((linea) => linea.nombre);
 
 beforeEach(async () => {
   vi.clearAllMocks();
@@ -107,7 +107,7 @@ describe('carrito reciente primero', () => {
     // Lo que App.vue guarda en carritoPro y useArranqueApp restaura.
     localStorage.setItem('carritoPro', JSON.stringify(ventas.carrito));
     const restaurado = JSON.parse(localStorage.getItem('carritoPro'));
-    expect(restaurado.map((it) => it.nombre)).toEqual(['A', 'C', 'B']);
+    expect(restaurado.map((linea) => linea.nombre)).toEqual(['A', 'C', 'B']);
     expect(restaurado[0].cant).toBe('2');
 
     ventas.carrito = restaurado;
