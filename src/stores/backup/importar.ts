@@ -133,6 +133,10 @@ export async function importarData(d: Respaldo, importando: Ref<boolean>) {
           if (Array.isArray(d[t])) await db.table(t).bulkPut(clean(d[t]));
         }
         if (d.cfg) await P(db.config, { key: 'cfg', value: cfgFinal });
+        // El pendiente de deshacer un saldar es local y de su época:
+        // restaurar una copia jamás lo reofrece (frente 43).
+        await db.config.delete('deshacerPendiente');
+        await db.config.delete('planNotifFiadoVencido');
       });
       // Object.assign IN-PLACE (no spread): mantener vivas las referencias capturadas
       if (d.cfg) Object.assign(configStore.cfg, cfgSaneada);

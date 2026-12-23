@@ -251,6 +251,11 @@
       "
     />
 
+    <!-- BARRA DESHACER DE SALDAR (oleada 1): global y durable, fuera
+         del Toaster y de dismissToasts() del router: sobrevive a
+         navegar y se reofrece al reabrir dentro de su ventana. -->
+    <BarraDeshacer v-if="!modoEmpleadoEfectivo" />
+
     <!-- TOAST -->
     <Toaster position="top-center" :duration="3000" :visible-toasts="3" rich-colors close-button />
     <!-- A-M4: live region propia para errores críticos (assertiva). El
@@ -290,6 +295,8 @@ import 'vue-sonner/style.css';
 
 import { fmt } from './utils/formato';
 import BottomNav from './components/BottomNav.vue';
+import BarraDeshacer from './components/BarraDeshacer.vue';
+import { escucharToqueRecordatorio } from './services/notificacionesProgramadas';
 import SyncIndicador from './components/SyncIndicador.vue';
 // REND-96: los paneles y modales que solo se abren bajo demanda se
 // cargan perezosos (defineAsyncComponent + v-if en el template): antes
@@ -422,6 +429,20 @@ const modoEmpleadoEfectivo = computed(
   () => CUENTAS_EMPLEADOS_ACTIVO && esModoEmpleadoActivo(cfg.modoEmpleado, empleadoStore.value.haySesionEmpleado)
 );
 const anomaliasCriticas = computed(() => insights.recomendacionesUrgentes);
+
+// ===== TOQUE EN AVISO DE FIADO VENCIDO (oleada 1, frente 20) =====
+// El aviso lleva directo al abono: Fiados abre el modal del vencido
+// más antiguo con el monto ya puesto. Se registra en el setup (antes
+// de montar/restaurar sección) para no perder el toque en frío. En
+// modo empleado el destino se ignora: no se le abre Fiados por la
+// puerta de atrás.
+let dejarDeEscucharToque: (() => void) | null = null;
+void escucharToqueRecordatorio((extra) => {
+  if (extra.destino !== 'fiados-vencidos' || modoEmpleadoEfectivo.value) return;
+  void router.push({ name: 'fiados', query: extra.fiadoId ? { abono: extra.fiadoId } : {} });
+}).then((quitar) => {
+  dejarDeEscucharToque = quitar;
+});
 
 // ===== ESTADO DEL SHELL (antes del arranque: el composable los recibe) =====
 const cargando = ref(true);
@@ -758,6 +779,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('pagehide', _flushPendientes);
   document.removeEventListener('visibilitychange', _onVisibility);
   cerrarCanal();
+  dejarDeEscucharToque?.();
   backup.detenerBackupInterval();
   notificaciones.detenerChequeos();
   nube.detenerSyncFondo();

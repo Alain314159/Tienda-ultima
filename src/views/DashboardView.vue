@@ -158,7 +158,7 @@
           >{{ recomendacionesUrgentes }} {{ plural(recomendacionesUrgentes, 'urgente') }}</span
         >
       </h2>
-      <div v-if="fiadosVencidosNum > 0" class="rec-row rec-urgente" @click="irSeccion('fiados')">
+      <div v-if="fiadosVencidosNum > 0" class="rec-row rec-urgente" @click="abrirAbonoVencido">
         <div class="rec-body">
           <div class="rec-title">
             {{ fiadosVencidosNum }} {{ plural(fiadosVencidosNum, 'fiado') }} vencido{{
@@ -271,6 +271,19 @@ const recomendaciones = computed(() =>
 );
 const recomendacionesUrgentes = computed(() => recomendaciones.value.filter((r) => r.nivel === 'urgente').length);
 const fiadosVencidosNum = computed(() => fiadosStore.fiadosVencidos.length);
+/**
+ * La fila de vencidos lleva directo al abono del vencido más antiguo
+ * con el monto puesto (mismo destino que el aviso, frente 20), no a
+ * Fiados genérico a buscarlo.
+ */
+function abrirAbonoVencido() {
+  const vencidos = [...fiadosStore.fiadosVencidos].sort((a, b) =>
+    String(a.fechaVencimiento || '').localeCompare(String(b.fechaVencimiento || ''))
+  );
+  const primero = vencidos[0];
+  if (primero) void router.push({ name: 'fiados', query: { abono: primero.id } });
+  else irSeccion('fiados');
+}
 
 // ===== RESUMEN DE HOY =====
 const resumenHoy = computed(() => {

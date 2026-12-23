@@ -29,6 +29,9 @@ import {
   ID_NOTIF_ARQUEO,
   ID_NOTIF_FIADOS,
   ID_NOTIF_STOCK,
+  ID_NOTIF_FIADO_PROXIMO,
+  ID_NOTIF_FIADOS_2,
+  ID_NOTIF_FIADOS_3,
 } from '../src/services/notificacionesProgramadas';
 
 const base = {
@@ -67,11 +70,14 @@ describe('planificarRecordatorios', () => {
     expect(pasada[0].at).toEqual(new Date('2026-12-17T08:00:00'));
   });
 
-  it('fiados vencidos: mañana 9:00 con el conteo', () => {
-    const plan = planificarRecordatorios({ ...base, fiadosVencidos: 3 }, ahora);
+  it('fiados vencidos: 3 mañanas 9:00 con conteo y total, sin nombre', () => {
+    const plan = planificarRecordatorios({ ...base, fiadosVencidos: 3, totalVencido: 900 }, ahora);
+    expect(plan).toHaveLength(3);
     expect(plan[0].id).toBe(ID_NOTIF_FIADOS);
-    expect(plan[0].body).toContain('3 fiados');
+    expect(plan[0].body).toContain('3 fiados vencidos');
+    expect(plan[0].body).toContain('Por cobrar: $900.00');
     expect(plan[0].at).toEqual(new Date('2026-12-17T09:00:00'));
+    expect(plan[2].at).toEqual(new Date('2026-12-19T09:00:00'));
   });
 
   it('fiado por vencer: 9:00 del día de vencimiento', () => {
@@ -92,7 +98,14 @@ describe('programarRecordatorios / cancelarRecordatorios', () => {
     const plan = planificarRecordatorios({ ...base, horaArqueo: '18:30', productosStockBajo: 1 }, ahora);
     expect(await programarRecordatorios(plan)).toBe(true);
     expect(cancel).toHaveBeenCalledWith({
-      notifications: [{ id: ID_NOTIF_ARQUEO }, { id: ID_NOTIF_FIADOS }, { id: ID_NOTIF_STOCK }],
+      notifications: [
+        { id: ID_NOTIF_ARQUEO },
+        { id: ID_NOTIF_FIADOS },
+        { id: ID_NOTIF_STOCK },
+        { id: ID_NOTIF_FIADO_PROXIMO },
+        { id: ID_NOTIF_FIADOS_2 },
+        { id: ID_NOTIF_FIADOS_3 },
+      ],
     });
     const programadas = schedule.mock.calls[0][0].notifications;
     expect(programadas.map((n) => n.id)).toEqual([ID_NOTIF_ARQUEO, ID_NOTIF_STOCK]);

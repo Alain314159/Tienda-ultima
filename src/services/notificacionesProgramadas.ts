@@ -7,11 +7,22 @@
  *
  * - Arqueo: a la hora configurada (`cfg.horaArqueo`) del próximo día
  *   sin arqueo registrado.
- * - Fiados: a las 9:00 del día de vencimiento más cercano (o mañana
- *   a las 9:00 si ya hay vencidos con saldo).
+ * - Fiados vencidos: a las 9:00 de los próximos 3 días (tope: si le
+ *   pagan fuera de la app sin registrarlo, a los 3 días se calla).
+ *   El cuerpo lleva conteo y total por cobrar, NUNCA el nombre del
+ *   cliente (pantalla bloqueada), y el toque lleva directo al abono
+ *   del vencido más antiguo con el monto puesto (`extra`).
+ * - Fiado por vencer: a las 9:00 del día de vencimiento más cercano;
+ *   coexiste con los vencidos (antes un else-if los hacía excluyentes)
+ *   y si vence hoy ya pasadas las 9:00, mañana suena como vencido.
  * - Stock bajo: mañana a las 9:00 si hoy hay productos bajo el umbral
  *   (no se puede saber el stock futuro; cada chequeo con la app
  *   abierta reprograma o cancela según el estado real).
+ *
+ * Tras abonar/saldar/corregir, el plan COMPLETO se rehace al momento
+ * (`reprogramarRecordatorios`): saldar el único vencido de noche ya
+ * no deja un aviso falso a las 9:00. Nunca un plan parcial: cancelar
+ * los IDs y agendar solo fiados apagaría arqueo y stock en silencio.
  *
  * IDs estables: reprogramar sustituye el recordatorio anterior del
  * mismo tipo en vez de acumular duplicados. Sin `allowWhileIdle`:
@@ -24,17 +35,42 @@
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { esNativo } from './platform';
 import { Log } from './logger';
+import { fmt } from '../utils/formato';
+import { n } from '../utils/numero';
 
 export const ID_NOTIF_ARQUEO = 910001;
 export const ID_NOTIF_FIADOS = 910002;
 export const ID_NOTIF_STOCK = 910003;
-export const IDS_NOTIF_PROGRAMADAS = [ID_NOTIF_ARQUEO, ID_NOTIF_FIADOS, ID_NOTIF_STOCK];
+/** Próximo vencimiento: ID propio para coexistir con los vencidos. */
+export const ID_NOTIF_FIADO_PROXIMO = 910004;
+/** Repeticiones del aviso de vencidos (días 2 y 3, tope explícito). */
+export const ID_NOTIF_FIADOS_2 = 910005;
+export const ID_NOTIF_FIADOS_3 = 910006;
+/** Aviso inmediato de fiado vencido (app abierta). Fuera de
+ *  IDS_NOTIF_PROGRAMADAS: reprogramar no debe cancelarlo antes de
+ *  que suene (el chequeo lo envía y luego reprograma el plan). */
+export const ID_NOTIF_FIADO_INMEDIATO = 910007;
+export const IDS_NOTIF_PROGRAMADAS = [
+  ID_NOTIF_ARQUEO,
+  ID_NOTIF_FIADOS,
+  ID_NOTIF_STOCK,
+  ID_NOTIF_FIADO_PROXIMO,
+  ID_NOTIF_FIADOS_2,
+  ID_NOTIF_FIADOS_3,
+];
+
+/** Destino al tocar el aviso: Fiados con el abono de ese fiado abierto. */
+export interface ExtraRecordatorio {
+  destino: 'fiados-vencidos';
+  fiadoId?: string;
+}
 
 export interface RecordatorioProgramado {
   id: number;
   title: string;
   body: string;
   at: Date;
+  extra?: ExtraRecordatorio;
 }
 
 export interface DatosRecordatorios {
@@ -48,6 +84,26 @@ export interface DatosRecordatorios {
   proximoVencimientoFiado: string | null;
   /** Productos bajo el umbral de stock. */
   productosStockBajo: number;
+  /** Total por cobrar de los vencidos (para el cuerpo, sin nombres). */
+  totalVencido?: number;
+  /** Total por cobrar que vence en la fecha próxima. */
+  totalProximo?: number;
+  /** Cuántos fiados vencen en la fecha próxima. */
+  fiadosProximos?: number;
+  /** El aviso inmediato de vencidos ya salió hoy: el programado
+   *  empieza mañana (un aviso por mañana, sin duplicado). */
+  yaAvisadoHoy?: boolean;
+  /** Vencido más antiguo: el toque abre su abono con el monto puesto. */
+  fiadoVencidoId?: string | null;
+  /** Fiado del próximo vencimiento (el más antiguo de esa fecha). */
+  fiadoProximoId?: string | null;
+}
+
+/** Cuerpo del aviso de vencidos: conteo + total, sin nombre de cliente. */
+export function cuerpoFiadoVencido(cantidad: number, total?: number): string {
+  const conteo = cantidad === 1 ? 'Tienes 1 fiado vencido.' : 'Tienes ' + cantidad + ' fiados vencidos.';
+  const porCobrar = total && n(total) > 0 ? ' Por cobrar: ' + fmt(total) + '.' : '';
+  return conteo + porCobrar + ' Toca para cobrar.';
 }
 
 function aLas(base: Date, hh: number, mm: number): Date {
@@ -75,23 +131,46 @@ export function planificarRecordatorios(datos: DatosRecordatorios, ahora: Date):
   }
 
   if (datos.fiadosVencidos > 0) {
-    plan.push({
-      id: ID_NOTIF_FIADOS,
-      title: 'Fiado vencido',
-      body:
-        datos.fiadosVencidos === 1
-          ? 'Tienes 1 fiado con el vencimiento pasado'
-          : 'Tienes ' + datos.fiadosVencidos + ' fiados con el vencimiento pasado',
-      at: aLas(new Date(ahora.getTime() + 86400000), 9, 0),
-    });
-  } else if (datos.proximoVencimientoFiado) {
+    // Hasta 3 mañanas a las 9:00 y luego se calla. Si el inmediato ya
+    // salió hoy (o ya pasaron las 9:00), la primera es mañana: un
+    // aviso por mañana, sin duplicado programado+inmediato.
+    const hoy9 = aLas(ahora, 9, 0);
+    const primerDia = !datos.yaAvisadoHoy && ahora < hoy9 ? 0 : 1;
+    const ids = [ID_NOTIF_FIADOS, ID_NOTIF_FIADOS_2, ID_NOTIF_FIADOS_3];
+    for (let i = 0; i < ids.length; i++) {
+      plan.push({
+        id: ids[i],
+        title: 'Fiado vencido',
+        body: cuerpoFiadoVencido(datos.fiadosVencidos, datos.totalVencido),
+        at: aLas(new Date(ahora.getTime() + (primerDia + i) * 86400000), 9, 0),
+        extra: { destino: 'fiados-vencidos', ...(datos.fiadoVencidoId ? { fiadoId: datos.fiadoVencidoId } : {}) },
+      });
+    }
+  }
+
+  if (datos.proximoVencimientoFiado) {
     const at = aLas(new Date(datos.proximoVencimientoFiado + 'T00:00:00'), 9, 0);
+    const cantidad = datos.fiadosProximos && datos.fiadosProximos > 0 ? datos.fiadosProximos : 1;
     if (at > ahora) {
       plan.push({
-        id: ID_NOTIF_FIADOS,
+        id: ID_NOTIF_FIADO_PROXIMO,
         title: 'Fiado por vencer',
-        body: 'Hoy vence un fiado pendiente de cobro',
+        body:
+          (cantidad === 1 ? 'Hoy vence un fiado.' : 'Hoy vencen ' + cantidad + ' fiados.') +
+          (datos.totalProximo && n(datos.totalProximo) > 0 ? ' Por cobrar: ' + fmt(datos.totalProximo) + '.' : '') +
+          ' Toca para verlo.',
         at,
+        extra: { destino: 'fiados-vencidos', ...(datos.fiadoProximoId ? { fiadoId: datos.fiadoProximoId } : {}) },
+      });
+    } else {
+      // Vence hoy y las 9:00 ya pasaron (p. ej. creado esta tarde):
+      // mañana a las 9:00 suena ya como vencido, no se descarta.
+      plan.push({
+        id: ID_NOTIF_FIADO_PROXIMO,
+        title: 'Fiado vencido',
+        body: cuerpoFiadoVencido(cantidad, datos.totalProximo),
+        at: aLas(new Date(ahora.getTime() + 86400000), 9, 0),
+        extra: { destino: 'fiados-vencidos', ...(datos.fiadoProximoId ? { fiadoId: datos.fiadoProximoId } : {}) },
       });
     }
   }
@@ -133,6 +212,7 @@ export async function programarRecordatorios(plan: RecordatorioProgramado[]): Pr
           schedule: { at: r.at },
           smallIcon: 'ic_stat_notif',
           iconColor: '#2196F3',
+          ...(r.extra ? { extra: r.extra } : {}),
         })),
       });
     }
@@ -152,5 +232,28 @@ export async function cancelarRecordatorios(): Promise<void> {
     });
   } catch (e) {
     Log.warn('notificacionesProgramadas: no se pudieron cancelar', e);
+  }
+}
+
+/**
+ * Escucha el toque en un aviso programado/inmediato y entrega su
+ * `extra` (destino). Solo nativo; en web devuelve null. Devuelve la
+ * función para dejar de escuchar. Registrarlo pronto en el arranque
+ * (App.vue, en el setup) para no perder el toque con la app cerrada.
+ * CI verde no prueba el toque en frío en el teléfono real.
+ */
+export async function escucharToqueRecordatorio(cb: (extra: ExtraRecordatorio) => void): Promise<(() => void) | null> {
+  if (!esNativo()) return null;
+  try {
+    const handle = await LocalNotifications.addListener('localNotificationActionPerformed', (accion) => {
+      const extra = accion?.notification?.extra as ExtraRecordatorio | undefined;
+      if (extra && extra.destino === 'fiados-vencidos') cb(extra);
+    });
+    return () => {
+      void handle.remove().catch(() => undefined);
+    };
+  } catch (e) {
+    Log.warn('notificacionesProgramadas: no se pudo escuchar el toque', e);
+    return null;
   }
 }

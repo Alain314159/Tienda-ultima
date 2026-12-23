@@ -68,7 +68,7 @@ const pausa = () => new Promise((r) => setTimeout(r, 5));
 /** Espera real (fake-indexeddb va por macrotareas: flushPromises no basta). */
 async function esperar(condicion, intentos = 100) {
   for (let i = 0; i < intentos; i++) {
-    if (condicion()) return;
+    if (await condicion()) return;
     await pausa();
     await flushPromises();
   }
@@ -622,7 +622,7 @@ describe('corregirAbono: sync entre dos bases y respaldo', () => {
   });
 });
 
-describe('plausibilidad al abonar y toast con el monto registrado', () => {
+describe('plausibilidad al abonar y monto registrado', () => {
   it('avisa solo si teclea más que el saldo; saldar exacto no avisa', () => {
     expect(avisoPlausibilidadAbono(9000, 900, 'María')).toContain('debe $900.00');
     expect(avisoPlausibilidadAbono(9000, 900, 'María')).toContain('se registrarán $900.00');
@@ -632,7 +632,7 @@ describe('plausibilidad al abonar y toast con el monto registrado', () => {
     expect(avisoPlausibilidadAbono(0, 900, 'María')).toBeNull();
   });
 
-  it('el modal avisa en vivo y el toast dice el monto registrado, no el tecleado', async () => {
+  it('el modal avisa en vivo y la barra Deshacer lleva el monto registrado, no el tecleado', async () => {
     const fiado = await semillar({
       abonos: [{ id: 'ab1', fecha: F_ABONO, monto: 100, movId: 'mc1' }],
     });
@@ -646,12 +646,14 @@ describe('plausibilidad al abonar y toast con el monto registrado', () => {
 
     const boton = w.findAll('button').find((b) => b.text() === 'Registrar abono');
     await boton.trigger('click');
-    await esperar(() => toastMsg.mock.calls.length > 0);
-    // A caja entraron 900 (el saldo), no 9000; el toast lo dice así.
+    // Abono por el total = saldar (oleada 1): no hay toast, la barra
+    // Deshacer durable lleva el monto REGISTRADO (900, el saldo).
+    await esperar(async () => !!(await db.config.get('deshacerPendiente'))?.value);
     expect(await cajaBD()).toBe(1000);
     expect((await fiadoBD()).estado).toBe('pagado');
+    const pendiente = (await db.config.get('deshacerPendiente')).value;
+    expect(pendiente.monto).toBe(900);
     const toast = toastMsg.mock.calls.map((c) => c[0]).join(' | ');
-    expect(toast).toContain('Abono registrado: $900.00');
     expect(toast).not.toContain('9,000');
     w.unmount();
   });

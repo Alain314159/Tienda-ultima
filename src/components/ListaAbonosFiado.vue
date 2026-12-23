@@ -94,6 +94,7 @@ import {
   saldoPendienteDe,
   maximoCorreccionAbono,
   resumenCorreccionAbono,
+  deudaTotalCliente,
 } from '../stores/useFiadosStore';
 import { useCajaStore } from '../stores/useCajaStore';
 import { useConfigStore } from '../stores/useConfigStore';
@@ -153,7 +154,10 @@ const textoMaximoCorregir = computed(
 function resumenCorregir(valor: number): string {
   const a = abonoCorrigiendo.value;
   if (!a) return '';
-  return resumenCorreccionAbono(props.fiado, a, valor, saldoCajaAlAbrir.value, montoEnCajaAntes.value);
+  // Deuda en otros fiados (#21): el resumen no dice «ya no deberá
+  // nada» si al cliente le queda otra deuda.
+  const deudaOtros = deudaTotalCliente(fiadosStore.fiados, props.fiado, props.fiado.id);
+  return resumenCorreccionAbono(props.fiado, a, valor, saldoCajaAlAbrir.value, montoEnCajaAntes.value, deudaOtros);
 }
 
 async function abrirCorregir(a: AbonoFiado) {
@@ -181,12 +185,35 @@ async function guardarCorreccion(datos: DatosCorreccionRegistro): Promise<void> 
   if (!a) return;
   const res = await fiadosStore.corregirAbono(props.fiado.id, a.id, datos.valor, datos.motivo);
   const saldo = saldoPendienteDe(res.fiado);
+  // Deuda total tras corregir (#21): nunca «ya no debe nada» debiendo
+  // otro fiado, y el total manda sobre el saldo de este fiado solo.
+  const deudaTotal = deudaTotalCliente(fiadosStore.fiados, res.fiado);
   if (datos.valor === 0) {
-    toastMsg('Abono anulado: ' + props.fiado.cliente + ' vuelve a deber ' + fmt(saldo));
+    toastMsg(
+      'Abono anulado: ' +
+        props.fiado.cliente +
+        ' vuelve a deber ' +
+        fmt(saldo) +
+        (deudaTotal > saldo ? ' de este fiado (' + fmt(deudaTotal) + ' en total)' : '')
+    );
   } else if (res.fiado.estado === 'pagado') {
-    toastMsg('Abono corregido: ' + props.fiado.cliente + ' ya no debe nada');
+    toastMsg(
+      deudaTotal > 0
+        ? 'Abono corregido: este fiado quedó pagado, pero ' +
+            props.fiado.cliente +
+            ' aún debe ' +
+            fmt(deudaTotal) +
+            ' en total'
+        : 'Abono corregido: ' + props.fiado.cliente + ' ya no debe nada'
+    );
   } else {
-    toastMsg('Abono corregido: ' + props.fiado.cliente + ' queda debiendo ' + fmt(saldo));
+    toastMsg(
+      'Abono corregido: ' +
+        props.fiado.cliente +
+        ' queda debiendo ' +
+        fmt(saldo) +
+        (deudaTotal > saldo ? ' de este fiado (' + fmt(deudaTotal) + ' en total)' : '')
+    );
   }
   emit('corregido', res.fiado);
 }
