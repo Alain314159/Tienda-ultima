@@ -3,6 +3,147 @@ import vuePrettier from '@vue/eslint-config-prettier';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
+/**
+ * Reglas anti-recaída propias (robustez 2026-12-23, tanda 0).
+ *
+ * Son reglas locales porque `no-restricted-syntax` mezclaría las tres
+ * prohibiciones en un solo contador y el baseline no distinguiría una
+ * recaída de otra. Cada mensaje dice la alternativa, no solo el veto.
+ *
+ * Baseline: las violaciones que ya existían al activarlas viven en
+ * `eslint-suppressions.json` (supresiones masivas de ESLint, por
+ * archivo y regla). Una violación NUEVA por encima del baseline pone
+ * el lint en rojo; al eliminar violaciones viejas, podar el baseline
+ * con `npm run lint:podar-baseline` para que el trinquete baje.
+ */
+const METODOS_ESCRITURA_DEXIE = new Set([
+  'put',
+  'add',
+  'bulkPut',
+  'bulkAdd',
+  'update',
+  'delete',
+  'bulkDelete',
+  'clear',
+  'modify',
+]);
+
+/** Nombre de la propiedad de un MemberExpression no calculado, o null. */
+function nombrePropiedad(nodo) {
+  if (!nodo || nodo.type !== 'MemberExpression' || nodo.computed) return null;
+  return nodo.property.type === 'Identifier' ? nodo.property.name : null;
+}
+
+/** ¿La cadena `db.tabla.where(...).modify()` / `db.table('x').put()` nace en `db`? */
+function naceEnDb(nodo) {
+  let actual = nodo;
+  while (actual) {
+    if (actual.type === 'Identifier') return actual.name === 'db';
+    if (actual.type === 'MemberExpression') actual = actual.object;
+    else if (actual.type === 'CallExpression') actual = actual.callee;
+    else return false;
+  }
+  return false;
+}
+
+const pluginTienda = {
+  rules: {
+    'no-parse-float': {
+      meta: {
+        type: 'problem',
+        docs: {
+          description: 'Prohíbe parseFloat fuera de los parsers sancionados de dinero/número.',
+        },
+        schema: [],
+        messages: {
+          prohibido:
+            'parseFloat trunca en la coma decimal (parseFloat("1,50") es 1) y acepta basura tras el número. ' +
+            'Para dinero usa nDinero() y para cantidades n(), ambos de src/utils/numero.ts.',
+        },
+      },
+      create(context) {
+        return {
+          CallExpression(node) {
+            const callee = node.callee;
+            const esGlobal = callee.type === 'Identifier' && callee.name === 'parseFloat';
+            const esMetodo = nombrePropiedad(callee) === 'parseFloat';
+            if (esGlobal || esMetodo) context.report({ node, messageId: 'prohibido' });
+          },
+        };
+      },
+    },
+    'no-as-unknown-as': {
+      meta: {
+        type: 'problem',
+        docs: {
+          description: 'Prohíbe casts nuevos `as unknown as` por encima del baseline.',
+        },
+        schema: [],
+        messages: {
+          prohibido:
+            'Cast `as unknown as` nuevo: apaga el chequeo de tipos justo donde un dato puede venir mal. ' +
+            'Valida en la frontera (esquema/guard de tipo) o corrige el tipo de origen; si es inevitable, ' +
+            'justifícalo y actualiza el baseline en el mismo cambio.',
+        },
+      },
+      create(context) {
+        return {
+          TSAsExpression(node) {
+            const interior = node.expression;
+            if (interior.type !== 'TSAsExpression') return;
+            const tipo = interior.typeAnnotation;
+            const esUnknown =
+              tipo.type === 'TSUnknownKeyword' ||
+              (tipo.type === 'TSTypeReference' &&
+                tipo.typeName.type === 'Identifier' &&
+                tipo.typeName.name === 'unknown');
+            if (esUnknown) context.report({ node, messageId: 'prohibido' });
+          },
+        };
+      },
+    },
+    'no-escritura-dexie-directa': {
+      meta: {
+        type: 'problem',
+        docs: {
+          description: 'Prohíbe escrituras Dexie directas desde vistas y componentes.',
+        },
+        schema: [],
+        messages: {
+          prohibido:
+            'Escritura Dexie directa desde la pantalla: se salta el store dueño de la tabla (invariantes, ' +
+            'espejos de caja/libro y seguimiento de sync viven ahí). Añade o usa la acción del store ' +
+            'correspondiente en src/stores/ y llámala desde aquí. Las lecturas directas sí están permitidas.',
+        },
+      },
+      create(context) {
+        return {
+          CallExpression(node) {
+            const callee = node.callee;
+            // db.tabla.put/add/... y db.tabla.where(...).modify/delete
+            const metodo = nombrePropiedad(callee);
+            if (metodo && METODOS_ESCRITURA_DEXIE.has(metodo) && naceEnDb(callee.object)) {
+              context.report({ node, messageId: 'prohibido' });
+              return;
+            }
+            // P(db.tabla, fila): el helper de persistencia escribiendo la tabla.
+            const primerArg = node.arguments[0];
+            if (
+              callee.type === 'Identifier' &&
+              callee.name === 'P' &&
+              primerArg &&
+              primerArg.type === 'MemberExpression' &&
+              naceEnDb(primerArg)
+            ) {
+              context.report({ node, messageId: 'prohibido' });
+            }
+          },
+        };
+      },
+    },
+  },
+};
+
 export default [
   {
     ignores: [
@@ -105,4 +246,31 @@ export default [
     },
   },
   vuePrettier,
+  {
+    // Anti-recaída en todo el código de la app. Los únicos parseFloat
+    // legítimos son los parsers sancionados (numero.ts) y el formateo
+    // de solo lectura (formato.ts); el resto pasa por n()/nDinero().
+    files: ['src/**/*.{ts,vue}'],
+    plugins: { tienda: pluginTienda },
+    rules: {
+      'tienda/no-parse-float': 'error',
+      'tienda/no-as-unknown-as': 'error',
+    },
+  },
+  {
+    files: ['src/utils/numero.ts', 'src/utils/formato.ts'],
+    rules: {
+      'tienda/no-parse-float': 'off',
+    },
+  },
+  {
+    // Las pantallas leen de Dexie si lo necesitan, pero escriben a
+    // través del store dueño. Baseline 2026-12-23: 20 escrituras en
+    // ComprasView, InventarioView y GastoForm (eslint-suppressions.json).
+    files: ['src/views/**/*.{ts,vue}', 'src/components/**/*.{ts,vue}'],
+    plugins: { tienda: pluginTienda },
+    rules: {
+      'tienda/no-escritura-dexie-directa': 'error',
+    },
+  },
 ];

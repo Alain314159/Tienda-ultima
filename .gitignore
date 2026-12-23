@@ -17,3 +17,5 @@ bundle-report.html
 android/app/tienda-pro-release.keystore
 
 test-results/
+.stryker-tmp/
+reports/
