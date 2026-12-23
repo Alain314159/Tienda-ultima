@@ -92,10 +92,9 @@ La pantalla **Fiados** muestra arriba el **total por cobrar** (suma de saldos pe
 
 Cada fiado muestra cliente, fecha de la venta, total, lo abonado, el **saldo pendiente** y el vencimiento, si lo tiene. Para cobrar:
 
-- **Abonar:** escribe el monto (mayor que 0 y **no mayor que el saldo pendiente**) y confirma. El abono **entra a caja como ingreso** y baja el saldo pendiente. En el Libro diario debita **Caja** y acredita **Cuentas por cobrar**.
-- **Saldar:** cobra el saldo restante completo de una vez; el fiado queda **pagado**. Pide confirmación con el cliente y el monto exacto, porque un toque accidental registraría un cobro completo sin deshacer.
-
-Un abono mayor que el saldo se rechaza (no se recorta en silencio). El cliente no se puede cambiar después de vender: el nombre queda como se escribió en la venta.
+- **Abonar:** escribe el monto (mayor que 0) y confirma. El abono **entra a caja como ingreso** y baja el saldo pendiente. En el Libro diario debita **Caja** y acredita **Cuentas por cobrar**. Si escribes **más de lo que el cliente debe**, la app te avisa antes de guardar cuánto se registrará (solo el saldo, y el fiado queda pagado) por si tecleaste un cero de más.
+- **Saldar:** cobra el saldo restante completo de una vez; el fiado queda **pagado**. Pide confirmación con el cliente y el monto exacto.
+- **Corregir un abono:** toca **Ver abonos** en el fiado (también desde la ficha del cliente) y luego **Corregir** en el abono equivocado. Escribe el monto bueno encima del que viene puesto, deja el motivo («Error al teclear» ya viene elegido) y guarda: la app te dice en una frase cuánto volverá a deber el cliente y cuánto subirá o bajará la caja. **Anular este abono** lo deja en cero, y un abono anulado se puede revivir escribiendo un monto. Queda el rastro de cada corrección bajo el abono, y un fiado pagado puede volver a pendiente si corriges a menos.
 
 ### Directorio y ficha de cliente
 

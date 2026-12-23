@@ -36,6 +36,9 @@
             autocapitalize="sentences"
           />
         </div>
+        <p v-if="avisoPlausibilidad" class="texto-08 aviso-plausibilidad" role="alert">
+          {{ avisoPlausibilidad }}
+        </p>
         <p class="texto-08 u-42a53c7d">
           El abono entra a caja como ingreso. Si abonas el saldo completo, el fiado queda pagado.
         </p>
@@ -54,7 +57,7 @@ import { DialogRoot, DialogPortal, DialogOverlay, DialogContent, DialogTitle, Di
 import { n } from '../utils/numero';
 import { fmt } from '../utils/formato';
 import type { Fiado } from '../types';
-import { useFiadosStore, saldoPendienteDe, ultimoAbonoDe } from '../stores/useFiadosStore';
+import { useFiadosStore, saldoPendienteDe, ultimoAbonoDe, avisoPlausibilidadAbono } from '../stores/useFiadosStore';
 import { useUIStore } from '../stores/useUIStore';
 import { useRecibo } from '../composables/useRecibo';
 import { useDialogoLocal } from '../composables/useDialogoLocal';
@@ -87,6 +90,15 @@ watch(
 );
 
 const abierto = computed(() => !!props.fiado);
+
+// Plausibilidad (salida a errores §3.1): teclear más de lo que debe
+// avisa aquí mismo, antes de guardar (antes se limitaba en silencio
+// al saldo). Saldar exacto no avisa y guardar sigue disponible.
+const avisoPlausibilidad = computed(() => {
+  const f = props.fiado;
+  if (!f || !monto.value.trim()) return null;
+  return avisoPlausibilidadAbono(n(monto.value), saldoPendienteDe(f), f.cliente);
+});
 // Botón atrás de Android (oleada 2, punto 9): cierra este modal antes
 // de navegar; con monto/nota tecleados pide confirmación.
 useDialogoLocal('abono-fiado', abierto, pedirCerrar);
@@ -121,14 +133,17 @@ async function confirmarAbono() {
     const actualizado = await fiadosStore.registrarAbono(f.id, montoNum, nota.value);
     emit('cerrar');
     emit('registrado', actualizado);
+    // El toast dice el monto REGISTRADO, no el tecleado: si tecleó más
+    // que el saldo, a caja entró solo el saldo (defecto vecino §5.2).
+    const abono = ultimoAbonoDe(actualizado);
+    const registrado = abono ? abono.monto : Math.min(montoNum, saldoPendienteDe(f));
     toastMsg(
       actualizado.estado === 'pagado'
-        ? 'Fiado pagado: ' + f.cliente + ' ya no debe nada'
-        : 'Abono registrado: ' + fmt(montoNum) + ' — quedan ' + fmt(saldoPendienteDe(actualizado))
+        ? 'Abono registrado: ' + fmt(registrado) + ' — Fiado pagado: ' + f.cliente + ' ya no debe nada'
+        : 'Abono registrado: ' + fmt(registrado) + ' — quedan ' + fmt(saldoPendienteDe(actualizado))
     );
     // Recibo de abono (#8): con el ajuste de recibo activado se ofrece
     // el comprobante del abono recién registrado.
-    const abono = ultimoAbonoDe(actualizado);
     if (abono) recibo.ofrecerReciboAbono(actualizado, abono);
   } catch (e) {
     toastMsg(mensajeErrorClaro(e), TOAST.BAD);
@@ -137,3 +152,10 @@ async function confirmarAbono() {
   }
 }
 </script>
+
+<style scoped>
+.aviso-plausibilidad {
+  color: var(--warn-txt);
+  font-weight: 700;
+}
+</style>

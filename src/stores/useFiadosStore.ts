@@ -13,8 +13,10 @@
  */
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
-import type { Fiado, AbonoFiado, Venta } from '../types';
+import type { Fiado, AbonoFiado, MovCaja, Venta } from '../types';
+import { MOTIVO_CORRECCION_MAX, MOTIVO_CORRECCION_PRESELECCIONADO } from '../types/correcciones';
 import { n, m } from '../utils/numero';
+import { fmt } from '../utils/formato';
 import { genId } from '../utils/id';
 import { db, seguimiento } from '../db';
 import { firmaAbono } from '../services/modoEmpleado';
@@ -33,12 +35,113 @@ export function saldoPendienteDe(f: Fiado): number {
 }
 
 /**
- * Último abono de un fiado (el más reciente, para su recibo). Sin
- * abonos devuelve undefined: el fiado aún no tiene comprobante.
+ * Último abono de un fiado (el más reciente, para su recibo). Salta
+ * los anulados (salida a errores §5.6): el recibo nunca sale de un
+ * abono que quedó en 0. Sin abonos vivos devuelve undefined: el fiado
+ * aún no tiene comprobante.
  */
 export function ultimoAbonoDe(f: Fiado): AbonoFiado | undefined {
   const abonos = f.abonos || [];
-  return abonos.length ? abonos[abonos.length - 1] : undefined;
+  for (let i = abonos.length - 1; i >= 0; i--) {
+    if (!abonos[i].anulado && n(abonos[i].monto) > 0) return abonos[i];
+  }
+  return undefined;
+}
+
+/**
+ * Tope de un abono al corregirlo: lo máximo que puede quedar sin que
+ * el cliente haya pagado más de lo que debe (total − los demás
+ * abonos). Nunca por debajo del monto actual: si un dato viejo ya
+ * supera el total, corregir hacia abajo siempre se puede.
+ */
+export function maximoCorreccionAbono(f: Fiado, abonoId: string): number {
+  const abonos = f.abonos || [];
+  const actual = abonos.find((a) => a.id === abonoId);
+  const otros = abonos.filter((a) => a.id !== abonoId).reduce((s, a) => s + n(a.monto), 0);
+  return m(Math.max(n(f.total) - otros, actual ? n(actual.monto) : 0, 0));
+}
+
+/**
+ * Resumen en una frase simple de corregir un abono (salida a errores
+ * §3.1): cuánto volverá a deber el cliente y cuánto subirá o bajará
+ * la caja. Si la caja quedaría negativa se avisa en la misma frase
+ * (se permite guardar: bloquear dejaría el error sin salida).
+ * `montoEnCajaAntes` es lo que el espejo de caja tiene hoy (normalmente
+ * el monto del abono; 0 si un abono viejo no tenía espejo).
+ */
+export function resumenCorreccionAbono(
+  f: Fiado,
+  abono: AbonoFiado,
+  valorNuevo: number,
+  saldoCajaActual: number,
+  montoEnCajaAntes: number = n(abono.monto)
+): string {
+  const antes = m(n(abono.monto));
+  const valor = m(n(valorNuevo));
+  const otros = (f.abonos || []).filter((a) => a.id !== abono.id).reduce((s, a) => s + n(a.monto), 0);
+  const resto = m(n(f.total) - otros - valor);
+  const deuda = resto <= 0.01 ? 0 : resto;
+  const deltaCaja = m(valor - n(montoEnCajaAntes));
+  const parteCaja =
+    deltaCaja > 0.005
+      ? 'la caja subirá ' + fmt(deltaCaja)
+      : deltaCaja < -0.005
+        ? 'la caja bajará ' + fmt(-deltaCaja)
+        : 'la caja no cambiará';
+  let parteDeuda: string;
+  if (valor === 0) {
+    parteDeuda = 'El abono quedará anulado: ' + f.cliente + ' volverá a deber ' + fmt(deuda);
+  } else if (antes === 0) {
+    parteDeuda =
+      'El abono volverá a contar: ' +
+      f.cliente +
+      (deuda === 0 ? ' ya no deberá nada' : ' quedará debiendo ' + fmt(deuda));
+  } else if (deuda === 0) {
+    parteDeuda = f.cliente + ' ya no deberá nada';
+  } else if (valor < antes) {
+    parteDeuda = f.cliente + ' volverá a deber ' + fmt(deuda);
+  } else {
+    parteDeuda = f.cliente + ' quedará debiendo ' + fmt(deuda);
+  }
+  let frase = parteDeuda + ' y ' + parteCaja;
+  const cajaDespues = m(n(saldoCajaActual) + deltaCaja);
+  if (cajaDespues < -0.005) {
+    frase += '; ojo: la caja quedará en ' + fmt(cajaDespues) + ' porque ese dinero ya se usó';
+  }
+  return frase;
+}
+
+/**
+ * Aviso de plausibilidad al abonar (salida a errores §3.1): si se
+ * teclea más de lo que el cliente debe, antes se limitaba en silencio
+ * al saldo. Ahora el modal lo dice antes de guardar, sin bloquear
+ * saldar exacto (monto = saldo no avisa: es el caso normal).
+ * Devuelve la frase o null si no hay nada que avisar.
+ */
+export function avisoPlausibilidadAbono(montoTecleado: number, saldo: number, cliente: string): string | null {
+  const tecleado = n(montoTecleado);
+  const debe = m(n(saldo));
+  if (!isFinite(tecleado) || tecleado <= debe + 0.005 || debe <= 0) return null;
+  return (
+    cliente +
+    ' debe ' +
+    fmt(debe) +
+    '. Si guardas ' +
+    fmt(tecleado) +
+    ', se registrarán ' +
+    fmt(debe) +
+    ' y el fiado quedará pagado. Revisa si tecleaste un cero de más.'
+  );
+}
+
+/** Resultado de corregir un abono (para el toast y los tests). */
+export interface ResultadoCorreccionAbono {
+  fiado: Fiado;
+  abono: AbonoFiado;
+  antesMonto: number;
+  despuesMonto: number;
+  /** false = no-op (doble toque / mismo valor): no se escribió rastro. */
+  cambiado: boolean;
 }
 
 /**
@@ -253,6 +356,151 @@ export const useFiadosStore = defineStore('fiados', () => {
   }
 
   /**
+   * Corrige el monto de un abono en su sitio (salida a errores §3.1):
+   * el abono queda con el monto bueno dentro del fiado, su espejo de
+   * caja (mismo `movId`) lleva el mismo monto y el rastro
+   * `correcciones[]` guarda antes/después/motivo/fecha. Anular es
+   * corregir a 0 (queda `anulado`, neto 0) y un anulado revive
+   * escribiendo un monto. No hay guarda de período: un abono de un
+   * período cerrado se corrige igual (no toca la ganancia, solo caja
+   * y lo que debe el cliente; la foto del cierre viejo no se reescribe).
+   * La caja puede quedar negativa al revertir: se permite (el aviso va
+   * en el resumen del diálogo), nunca en silencio ni bloqueando.
+   *
+   * ATÓMICO: fiado + movCaja + cambios en una sola transacción, con
+   * relectura fresca y escrituras adyacentes fiado→espejo (así, si los
+   * dos teléfonos corrigen lo mismo a la vez, el ganador por LWW es el
+   * mismo en las dos filas y no hay doble reversión). Doble toque: si
+   * el valor ya es el destino, no-op sin rastro nuevo.
+   */
+  async function corregirAbono(
+    fiadosId: string,
+    abonoId: string,
+    montoNuevo: number,
+    motivo: string
+  ): Promise<ResultadoCorreccionAbono> {
+    const nuevo = m(n(montoNuevo));
+    if (!isFinite(n(montoNuevo)) || nuevo < 0) {
+      throw new Error('Escribe un monto de 0 o más');
+    }
+    const motivoFinal = (motivo || '').trim().slice(0, MOTIVO_CORRECCION_MAX) || MOTIVO_CORRECCION_PRESELECCIONADO;
+    const ahora = new Date().toISOString();
+    let resultado: ResultadoCorreccionAbono | null = null;
+    let movIdFinal = '';
+    let escribio = false;
+
+    await db.transaction('rw', [db.fiados, db.movCaja, db.cambios], async () => {
+      const f = await db.fiados.get(fiadosId);
+      if (!f) throw new Error('Ese fiado ya no está. Revisa la lista e inténtalo de nuevo.');
+      const abonos = f.abonos || [];
+      const indice = abonos.findIndex((a) => a.id === abonoId);
+      if (indice < 0) throw new Error('Ese abono ya no está. Revisa la lista e inténtalo de nuevo.');
+      const abono = abonos[indice];
+      const antes = m(n(abono.monto));
+
+      // Tope: corregir hacia arriba no puede hacer que el cliente haya
+      // pagado más de lo que debe. Hacia abajo siempre se puede.
+      const otros = abonos.filter((a) => a.id !== abonoId).reduce((s, a) => s + n(a.monto), 0);
+      const tope = m(n(f.total) - otros);
+      if (nuevo > tope + 0.0001 && nuevo > antes) {
+        throw new Error(
+          'Lo máximo que puede quedar este abono es ' +
+            fmt(Math.max(tope, 0)) +
+            ', porque el resto ya está pagado. Escribe ese monto o menos.'
+        );
+      }
+
+      // Espejo de caja: mismo movId; si el abono viejo no lo tenía (o
+      // el movimiento no existe) se crea ahora y queda enlazado.
+      const movId = abono.movId || genId('mc');
+      movIdFinal = movId;
+      const movExistente: MovCaja | undefined = abono.movId ? await db.movCaja.get(abono.movId) : undefined;
+      const espejoOk =
+        !!movExistente && movExistente.tipo === 'ingreso' && m(n(movExistente.monto)) === antes && !!abono.movId;
+
+      if (nuevo === antes && espejoOk) {
+        // Doble toque / mismo valor: no-op, sin rastro nuevo.
+        resultado = { fiado: f, abono, antesMonto: antes, despuesMonto: nuevo, cambiado: false };
+        return;
+      }
+
+      const abonoCorregido: AbonoFiado = {
+        ...abono,
+        monto: nuevo,
+        movId,
+        correcciones:
+          nuevo === antes
+            ? abono.correcciones
+            : [
+                ...(abono.correcciones || []),
+                {
+                  id: genId('corr'),
+                  fecha: ahora,
+                  motivo: motivoFinal,
+                  antesMonto: antes,
+                  despuesMonto: nuevo,
+                },
+              ],
+      };
+      if (nuevo === 0) abonoCorregido.anulado = true;
+      else delete abonoCorregido.anulado;
+
+      const abonosNuevos = abonos.map((a, i) => (i === indice ? abonoCorregido : a));
+      const sumaAbonos = m(abonosNuevos.reduce((s, a) => s + n(a.monto), 0));
+      // Misma regla que al registrar: resto ≤ 0,01 salda (pagado puede
+      // volver a pendiente/vencido al corregir a menos, y al revés).
+      const resto = m(n(f.total) - sumaAbonos);
+      const saldado = resto <= 0.01;
+      const actualizado: Fiado = {
+        ...f,
+        abonado: saldado ? m(n(f.total)) : sumaAbonos,
+        saldoPendiente: saldado ? 0 : resto,
+        estado: saldado ? 'pagado' : 'pendiente',
+        abonos: abonosNuevos,
+        actualizadoEn: Date.now(),
+      };
+      const mov: MovCaja = {
+        ...(movExistente || {}),
+        id: movId,
+        fecha: movExistente?.fecha || abono.fecha || ahora,
+        tipo: 'ingreso',
+        monto: nuevo,
+        concepto: movExistente?.concepto || 'Abono de fiado: ' + f.cliente,
+        metodoPago: movExistente?.metodoPago || 'efectivo',
+      };
+      // Adyacentes fiado→espejo: mismo orden de marcas para el LWW.
+      await db.fiados.put(actualizado);
+      await db.movCaja.put(mov);
+      escribio = true;
+      resultado = {
+        fiado: actualizado,
+        abono: abonoCorregido,
+        antesMonto: antes,
+        despuesMonto: nuevo,
+        cambiado: nuevo !== antes,
+      };
+    });
+
+    if (!resultado) throw new Error('No se pudo corregir el abono');
+    const res: ResultadoCorreccionAbono = resultado;
+    // No-op puro (doble toque): nada que recargar ni regenerar. Si
+    // solo se reparó el espejo de un abono viejo, sí se refresca.
+    if (!escribio) return res;
+    await cargarFiados();
+    await useCajaStore().cargarMovCaja();
+    await useClientesStore()
+      .actualizarSaldos()
+      .catch((e) => console.warn('saldos de clientes tras corregir abono', e));
+    // Libro diario: original + reversión + nuevo desde el rastro
+    // (regeneración por refs; el espejo sigue sin asiento propio).
+    await regenerarAsientosPorRefs([
+      { tabla: 'fiados', id: fiadosId },
+      { tabla: 'movCaja', id: movIdFinal },
+    ]).catch((e) => console.warn('regenerar asientos', e));
+    return res;
+  }
+
+  /**
    * Salda un fiado: abona el saldo restante completo.
    */
   async function saldarFiado(fiadosId: string, nota = ''): Promise<Fiado> {
@@ -282,6 +530,7 @@ export const useFiadosStore = defineStore('fiados', () => {
     fiadosCargado: cargas.fiados.cargado,
     asegurarFiados: cargas.fiados.asegurar,
     registrarAbono,
+    corregirAbono,
     saldarFiado,
     cargarTodo,
     cargas,
