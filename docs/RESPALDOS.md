@@ -2,7 +2,7 @@
 
 > **Lector:** quien usa la app ·
 > **Tipo:** guía · **Versión de la app:** la vigente en `package.json` ·
-> **Última revisión:** 2026-12-22 · **Estado:** vigente
+> **Última revisión:** 2026-12-23 · **Estado:** vigente
 
 Un respaldo es una copia de todos los datos de la tienda que puedes guardar fuera de la app y restaurar después. Hay dos conceptos que no hay que mezclar:
 
@@ -89,6 +89,29 @@ El importador valida el esquema del archivo antes de tocar tus datos y rechaza a
 
 > Los archivos del autosave (`Documents/backups/`) del teléfono viejo **no** sirven para el cambio: van cifrados con la clave de ese teléfono y en el nuevo no se abren. Usa siempre el export.
 
-## Borrar todos los datos
+## Borrar todo de este teléfono
 
-En **Ajustes**, el botón **Borrar todos los datos** (última fila, en rojo) elimina todos los datos locales de la app. Es irreversible salvo que tengas un respaldo exportado. La app pide el PIN si lo hay, luego confirmación y luego escribir BORRAR.
+En **Ajustes → Mantenimiento → Borrar**, el botón **Borrar todo de
+este teléfono** borra la tienda de este teléfono: productos, ventas,
+compras, gastos, fiados y ajustes. No se puede deshacer. La app pide
+el PIN si lo hay, luego dice las consecuencias según lo que haya de
+verdad, y al final hay que escribir BORRAR.
+
+Qué pasa con lo demás, dicho antes de borrar:
+
+- **La nube:** la sesión se cierra en este teléfono y la tienda no
+  vuelve a bajar sola. Pero la tienda **en la nube no se borra**: si
+  vuelves a entrar con tu cuenta, volverá a bajar. Sin conexión
+  también se puede borrar (el cierre en el servidor se intenta en
+  segundo plano y no bloquea).
+- **Las copias automáticas** guardadas en este teléfono: se
+  **conservan por defecto** (pueden ser la única copia) y solo se
+  borran si eliges «Borrar también esas copias». Si se conservan,
+  también quedan la clave del dispositivo y la sal del PIN, sin las
+  que no se podrían abrir.
+- **Los archivos que ya sacaste** del teléfono (exportados o
+  compartidos fuera) no se tocan nunca desde aquí.
+
+Si se va la luz a mitad del borrado, al abrir la app otra vez el
+borrado se termina antes de sincronizar nada: no queda una tienda a
+medias que la nube repueble.

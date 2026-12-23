@@ -2,7 +2,7 @@
 
 > **Lector:** quien mantiene la app o su asistente de IA ·
 > **Tipo:** guía · **Versión de la app:** la vigente en `package.json` ·
-> **Última revisión:** 2026-12-09 · **Estado:** vigente
+> **Última revisión:** 2026-12-23 · **Estado:** vigente
 
 **Capgo está eliminado por completo desde el 2026-12-03 (oleada P0-5,
 decisión del 2026-12-01).** No queda dependencia
@@ -16,9 +16,7 @@ inicializa solo en el APK (`src/main.ts`), con el plugin
 `@capawesome/capacitor-live-update` (MIT, Capacitor 8) en modo
 autoalojado, firma RSA desde el día uno, descarga con
 pausa/reanudación, pregunta antes de usar datos móviles y aplicación
-al próximo arranque. Tests en `tests/ota-lote-o1.test.js`,
-`tests/ota-lote-o2.test.js`, `tests/ota-lote-o3.test.js` y
-`tests/ota-lote-o4.test.js` (82 tests). **El lado servidor (lote O4)
+al próximo arranque. Tests en `tests/ota-lote-o1.test.js` a `tests/ota-lote-o5.test.js`. **El lado servidor (lote O4)
 también está integrado en CI** (revisión final FIX-H): el job `ota`
 de `.github/workflows/deploy.yml` construye el bundle Capacitor, lo
 firma con RSA y publica `bundle-<versión>.zip` + `updates.json` SOLO
@@ -139,6 +137,53 @@ cuando sube `package.json` (v7.0.0 al final, cuando todo esté listo).
 
 ## Cómo publicar una actualización
 
+- **Regla de versión (oleada 1, pieza 14):** cada lote publicable sube
+  la versión en `package.json` a mano antes de publicar. El teléfono
+  solo acepta una versión mayor que la instalada: publicar arreglos
+  con la misma versión no llega a nadie. La guarda de publicación
+  (`scripts/verificar-publicacion-ota.mjs`, paso del job `ota` tras el
+  build y antes de empaquetar) lo exige: descarga el `updates.json`
+  vivo con cache-bust y compara versión + hash de contenido del
+  `dist` (árbol ordenado ruta/tamaño/sha256; el sha del zip no sirve
+  porque `zip` mete fechas). Vivo menor → publica; misma versión y
+  mismo contenido → no republica y el job queda verde; misma versión
+  con contenido distinto (o manifiesto vivo viejo sin hash) → el job
+  `ota` **falla** con «El contenido cambió pero la versión sigue en
+  X.Y.Z: sube la versión en package.json antes de publicar»; vivo
+  mayor → falla (nunca degradar); sin manifiesto vivo (404) →
+  publica; error de red o manifiesto inválido → no publica y el job
+  `ota` falla (quality/e2e no se afectan). Es script/CI: se verifica
+  con `tests/ota-lote-o5.test.js` (manifiesto vivo simulado) y con el
+  propio job `ota` en CI contra el manifiesto vivo.
+- **Doble firma del manifiesto:** `contenidoSha256` viaja firmado con
+  `manifestSignatureV2` (canónico v2) y se mantiene la
+  `manifestSignature` canónica v1 intacta para los teléfonos viejos,
+  que ignoran los campos nuevos. El cliente nuevo exige la v2 si el
+  hash viene; un manifiesto viejo solo con v1 sigue válido. Cambiar
+  el canónico v1 dejaría al teléfono viejo sin actualizar: prohibido.
+- **Confirmación de arranque útil:** el bundle nuevo ya no se confirma
+  tras montar. `confirmarBundleCuandoSirva()` espera la señal de
+  arranque útil (carga de inicio terminada) y la precarga del chunk
+  de Ventas; solo entonces llama a `ready()` y guarda `ultimoBueno` y
+  `ultimoArranqueMs` (el panel muestra «Último arranque: X,X s»). Un
+  fallo definido (Ventas no carga o tablas que no fallaban antes,
+  según la huella `saludPrevia` guardada al instalar) no confirma y
+  el plugin revierte; fallos idénticos a los previos confirman igual.
+  Tope interno de 7 s (el `readyTimeout` nativo sigue en 10 s): si no
+  hay señal ni fallo definido se confirma igual y queda
+  `salud: 'sin-confirmar'` con aviso en el panel — lento no es roto, y
+  revertir/bloquear un bundle bueno por tardar dejaría el teléfono
+  atrapado en la versión vieja.
+- **Rechecks de descarga:** descargar revalida versión mayor que la
+  instalada y pisos antes de gastar datos, y la reanudación exige el
+  mismo `sha256` del parcial; si cambió, se descarta y se empieza de
+  cero.
+- **Queda para el próximo APK** (config nativa, no llega por OTA):
+  `captureInput`, conservar el último bundle bueno
+  (`autoDeleteBundles: false` + poda a máximo 2), `readyTimeout` de
+  30 s (a decidir con el `ultimoArranqueMs` medido) y «volver a la
+  anterior». Hasta entonces el rollback cae a la versión del APK y el
+  panel lo dice así, que es lo verdadero.
 - **Versión de desarrollo:** solo hacer **push a `main`**. No se sube
   nada a mano ni se toca ningún panel. El workflow corre, en orden:
   quality + e2e → build web y deploy a GitHub Pages → APK release
