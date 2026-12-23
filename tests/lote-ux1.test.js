@@ -18,8 +18,9 @@ import { mount, flushPromises } from '@vue/test-utils';
 import { ref } from 'vue';
 
 const mockPush = vi.hoisted(() => vi.fn());
+const mockReplace = vi.hoisted(() => vi.fn());
 vi.mock('vue-router', () => ({
-  useRouter: () => ({ push: mockPush, replace: vi.fn(), currentRoute: { value: { name: 'dashboard' } } }),
+  useRouter: () => ({ push: mockPush, replace: mockReplace, currentRoute: { value: { name: 'dashboard' } } }),
   useRoute: () => ({ hash: '', query: {} }),
 }));
 
@@ -58,6 +59,7 @@ import TurnosEmpleadosView from '../src/views/TurnosEmpleadosView.vue';
 beforeEach(async () => {
   setActivePinia(createPinia());
   mockPush.mockClear();
+  mockReplace.mockClear();
   localStorage.clear();
   await Promise.all([
     db.productos.clear(),
@@ -97,7 +99,8 @@ async function esperar(cond, ms = 5000) {
 
 describe('E14: BottomNav marca "Más" desde las secciones del menú Más', () => {
   // ADR-0015: turnos-empleados ya no es sección (cuentas desactivadas).
-  it.each(['caja', 'resumenes', 'fiados', 'clientes'])('sec=%s marca Más como activo con el sheet cerrado', (sec) => {
+  // Oleada 1: Fiados salió a la barra y Compras entró en la hoja.
+  it.each(['caja', 'resumenes', 'compras', 'clientes'])('sec=%s marca Más como activo con el sheet cerrado', (sec) => {
     const w = montar(BottomNav, { sec, masActivo: false });
     const botones = w.findAll('button');
     const mas = botones.filter((b) => b.text().trim() === 'Más')[0];
@@ -105,8 +108,8 @@ describe('E14: BottomNav marca "Más" desde las secciones del menú Más', () =>
     w.unmount();
   });
 
-  it('en Inicio/Ventas/Compras/Inventario, Más no queda marcado si el sheet está cerrado', () => {
-    for (const sec of ['dashboard', 'ventas', 'compras', 'inventario']) {
+  it('en Inicio/Ventas/Fiados/Inventario, Más no queda marcado si el sheet está cerrado', () => {
+    for (const sec of ['dashboard', 'ventas', 'fiados', 'inventario']) {
       const w = montar(BottomNav, { sec, masActivo: false });
       const mas = w.findAll('button').filter((b) => b.text().trim() === 'Más')[0];
       expect(mas.classes()).not.toContain('activo');
@@ -279,7 +282,8 @@ describe('M10a: acceso rápido a cobrar fiados en el Inicio', () => {
     const textos = fila.findAll('button').map((b) => b.text().trim());
     expect(textos).toEqual(['Nueva venta', 'Nueva compra', 'Nuevo gasto', 'Registrar arqueo', 'Cobrar fiados']);
     await fila.findAll('button')[4].trigger('click');
-    expect(mockPush).toHaveBeenCalledWith({ name: 'fiados' });
+    // Oleada 1: entre secciones se navega con replace.
+    expect(mockReplace).toHaveBeenCalledWith({ name: 'fiados' });
     w.unmount();
   });
 });

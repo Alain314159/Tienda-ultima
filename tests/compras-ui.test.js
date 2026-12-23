@@ -92,25 +92,28 @@ describe('toastMsg (wrapper de vue-sonner)', () => {
 });
 
 describe('ir (navegación con highlight)', () => {
-  it('empuja la ruta si es distinta y resalta el elemento ref-', async () => {
+  it('navega con replace entre secciones y resalta el elemento ref-', async () => {
     vi.useFakeTimers();
     const { ir } = await import('../src/utils/navegacion');
     const push = vi.fn();
-    const router = { currentRoute: { value: { name: 'inicio' } }, push };
+    const replace = vi.fn(async () => {});
+    const router = { currentRoute: { value: { name: 'inicio' } }, push, replace };
     const el = document.createElement('div');
     el.id = 'ref-stock';
     document.body.appendChild(el);
 
     ir(router, 'caja', 'stock');
-    expect(push).toHaveBeenCalledWith({ name: 'caja' });
+    // Oleada 1: entre secciones de primer nivel, replace (no push).
+    expect(replace).toHaveBeenCalledWith({ name: 'caja' });
+    expect(push).not.toHaveBeenCalled();
     vi.advanceTimersByTime(400);
     expect(el.classList.contains('highlight-flash')).toBe(true);
     vi.advanceTimersByTime(3000);
     expect(el.classList.contains('highlight-flash')).toBe(false);
 
-    // misma ruta: no vuelve a empujar
-    ir({ currentRoute: { value: { name: 'inicio' } }, push }, 'inicio');
-    expect(push).toHaveBeenCalledTimes(1);
+    // misma ruta: no vuelve a navegar
+    ir({ currentRoute: { value: { name: 'inicio' } }, push, replace }, 'inicio');
+    expect(replace).toHaveBeenCalledTimes(1);
     vi.useRealTimers();
   });
 });

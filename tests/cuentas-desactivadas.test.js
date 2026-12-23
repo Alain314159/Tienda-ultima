@@ -85,13 +85,15 @@ describe('ADR-0015: navegación sin empleados', () => {
     expect(texto).not.toContain('La tienda ahora mismo');
     expect(texto).not.toContain('Turnos y empleados');
     expect(texto).not.toContain('Nube y cuenta');
-    // Dormir superficie (2026-12-22): Clientes, Nube y WiFi fuera de
-    // «Más» (Clientes desde Fiados; la nube desde el indicador de la
-    // cabecera; el WiFi dentro de «Nube y sincronización»).
-    expect(texto).not.toContain('Clientes');
+    // Dormir superficie (2026-12-22): Nube y WiFi fuera de «Más» (la
+    // nube desde el indicador de la cabecera; el WiFi dentro de «Nube
+    // y sincronización»). Oleada 1 (navegación): Compras y Clientes
+    // primeras en la hoja; Fiados vive en la barra, no en la hoja.
+    expect(texto).toContain('Compras');
+    expect(texto).toContain('Clientes');
     expect(texto).not.toContain('Nube y sincronización');
     expect(texto).not.toContain('Compartir por WiFi');
-    expect(texto).toContain('Fiados');
+    expect(w.findAll('.sheet-btn').map((b) => b.text().trim())).not.toContain('Fiados');
     expect(texto).toContain('Caja');
     expect(texto).toContain('Resúmenes');
     expect(texto).toContain('Ajustes');

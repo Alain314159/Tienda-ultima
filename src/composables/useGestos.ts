@@ -19,8 +19,10 @@ import { useUIStore } from '../stores/useUIStore';
 import { recargarTodoStores } from '../stores/recarga';
 import { toastMsg } from '../utils/toast';
 
-// Secciones navegables con swipe horizontal
-const SECCIONES_SWIPE = ['dashboard', 'ventas', 'compras', 'inventario'];
+// Secciones navegables con swipe horizontal: el orden de la barra
+// inferior (oleada 1: Fiados dentro, Compras en Más). Desde destinos
+// de Más (Compras, Caja, Resúmenes, Clientes) el swipe no hace nada.
+export const SECCIONES_SWIPE = ['dashboard', 'ventas', 'fiados', 'inventario'];
 
 /**
  * @param router router de la app
@@ -63,15 +65,24 @@ export function useGestos(router: Router, secActual: () => string, target: Ref<H
   });
 
   function _gestoBloqueado() {
+    // Toda capa abierta bloquea el gesto (frente 25, pieza D): la lista
+    // dice la verdad, no solo las capas que el overlay tapaba en la práctica.
     return (
       ui.ajustesAbierto ||
       ui.masAbierto ||
       ui.cobroAbierto ||
+      ui.reciboAbierto ||
       ui.confirm.activo ||
       ui.prompt.activo ||
       ui.retiroAbierto ||
       ui.aporteAbierto ||
-      ui.shareSheetAbierto
+      ui.shareSheetAbierto ||
+      ui.busquedaGlobalAbierta ||
+      ui.backupPanelAbierto ||
+      ui.statusPanelAbierto ||
+      ui.cuentaAbierta ||
+      ui.syncAbierto ||
+      ui.hayDialogoLocal
     );
   }
 
@@ -132,13 +143,13 @@ export function useGestos(router: Router, secActual: () => string, target: Ref<H
   function irSeccionSiguiente() {
     const idx = SECCIONES_SWIPE.indexOf(secActual());
     if (idx < 0 || idx >= SECCIONES_SWIPE.length - 1) return;
-    router.push({ name: SECCIONES_SWIPE[idx + 1] });
+    void router.replace({ name: SECCIONES_SWIPE[idx + 1] });
   }
 
   function irSeccionAnterior() {
     const idx = SECCIONES_SWIPE.indexOf(secActual());
     if (idx <= 0) return;
-    router.push({ name: SECCIONES_SWIPE[idx - 1] });
+    void router.replace({ name: SECCIONES_SWIPE[idx - 1] });
   }
 
   return {

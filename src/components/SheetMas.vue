@@ -9,22 +9,29 @@
         <DialogDescription class="sr-only">
           {{
             CUENTAS_EMPLEADOS_ACTIVO
-              ? 'Fiados, equipo, caja, resúmenes, turnos y empleados, la tienda ahora mismo y ajustes.'
-              : 'Fiados, caja, resúmenes y ajustes.'
+              ? 'Compras, clientes, equipo, caja, resúmenes, turnos y empleados, la tienda ahora mismo y ajustes.'
+              : 'Compras, clientes, caja, resúmenes y ajustes.'
           }}
         </DialogDescription>
         <div class="handle"></div>
 
         <div class="sheet-group">Tienda</div>
         <div class="sheet-grid">
-          <button class="sheet-btn" :class="{ activo: sec === 'fiados' }" @click="$emit('ir', 'fiados')">
-            <icon name="credit-card" :size="22"></icon>Fiados
+          <!-- Oleada 1 (frente 25, pieza D): Fiados subió a la barra
+               inferior (duplicarlo aquí confunde) y Compras, que salió
+               de la barra, es la primera de la hoja: 2 toques, no
+               escondida. Clientes vuelve a la hoja (2 toques; el enlace
+               desde Fiados se queda). -->
+          <button class="sheet-btn" :class="{ activo: sec === 'compras' }" @click="$emit('ir', 'compras')">
+            <icon name="bag" :size="22"></icon>Compras
           </button>
-          <!-- Dormir superficie (2026-12-22): Clientes fuera de «Más».
-               La ficha y el directorio se abren desde Fiados («Ver
-               directorio de clientes» y el nombre de cada deudor), que
-               es donde se mira quién debe; la ruta /clientes sigue
-               existiendo y los fiados/clientes quedan enteros. -->
+          <button
+            class="sheet-btn"
+            :class="{ activo: sec === 'clientes' || sec === 'clientes-detalle' }"
+            @click="$emit('ir', 'clientes')"
+          >
+            <icon name="users" :size="22"></icon>Clientes
+          </button>
           <!-- Lote A4: Equipo, solo el jefe (el guard bloquea /equipo en modo empleado).
                ADR-0015: oculto con las cuentas desactivadas. -->
           <button

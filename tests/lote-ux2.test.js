@@ -164,7 +164,8 @@ describe('E15: recomendaciones sin destino no parecen botones', () => {
 
     await filas[1].trigger('click');
     await flushPromises();
-    expect(mockPush).toHaveBeenCalledWith({ name: 'ventas' });
+    // Oleada 1: entre secciones se navega con replace (pila de atrás propia).
+    expect(mockReplace).toHaveBeenCalledWith({ name: 'ventas' });
     w.unmount();
   });
 });

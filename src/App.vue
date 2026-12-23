@@ -161,6 +161,8 @@
       :sec="sec"
       :mas-activo="ui.masAbierto"
       :anomalias-criticas="anomaliasCriticas"
+      :fiados-vencidos="fiadosStore.fiadosVencidos.length"
+      :conflictos="ventasStore.ventasEnConflicto.length"
       :modo-empleado="modoEmpleadoEfectivo"
       @ir="ir"
       @toggle-mas="ui.masAbierto = !ui.masAbierto"
@@ -331,7 +333,7 @@ import { useStorageInfo } from './composables/useStorageInfo';
 import { Log } from './services/logger';
 import { aplicarActualizacion } from './services/actualizacion';
 import { iniciarCapturaInstalacion } from './services/instalacion';
-import { ir as irA } from './utils/navegacion';
+import { ir as irA, seccionDeArranque } from './utils/navegacion';
 import { tituloSeccion } from './utils/titulo';
 /** R3 M5 + R5 P7: una sola instancia de `useOnline` en toda la app, la
  *  del servicio de conectividad (que además cubre el plugin nativo en
@@ -428,6 +430,42 @@ const otraPestana = ref(false);
 const alertaPerdidaDatos = ref(false);
 const safeMode = ref(false);
 
+// ===== NAVEGACIÓN DE ARRANQUE (oleada 1, frente 25) =====
+// Al abrir: carrito a medias → Ventas; mismo día → donde estabas; día
+// nuevo → Inicio (utils/navegacion.seccionDeArranque). Se decide tras
+// restaurar el carrito (callback de useArranqueApp), nunca antes: sin
+// saber si hay venta a medias no se puede elegir. Una ruta explícita
+// al abrir (enlace profundo, atajo del manifiesto «Nueva Venta») se
+// respeta tal cual, y si el usuario ya navegó mientras cargaba tampoco
+// se le mueve de sitio: en ambos casos solo se fija la pila del botón
+// atrás con la sección actual.
+const hashInicial = typeof window !== 'undefined' ? window.location.hash.replace(/^#/, '') : '';
+const rutaExplicitaInicial = hashInicial !== '' && hashInicial !== '/' && hashInicial !== '/dashboard';
+let arranqueNavAplicado = false;
+let usuarioNavegoDuranteArranque = false;
+watch(sec, (nueva, anterior) => {
+  if (!arranqueNavAplicado && anterior && nueva !== anterior) usuarioNavegoDuranteArranque = true;
+});
+function aplicarArranqueNavegacion(hayCarrito: boolean) {
+  if (arranqueNavAplicado) return;
+  arranqueNavAplicado = true;
+  if (modoEmpleadoEfectivo.value) {
+    ui.limpiarPilaModoEmpleado();
+    return;
+  }
+  if (rutaExplicitaInicial || usuarioNavegoDuranteArranque) {
+    ui.inicializarPila(sec.value);
+    return;
+  }
+  const destino = seccionDeArranque({ hayCarrito });
+  ui.inicializarPila(destino);
+  if (destino !== sec.value) {
+    void router.replace({ name: destino }).catch((e: unknown) => {
+      console.warn('App: no se pudo abrir en la sección de arranque', destino, e);
+    });
+  }
+}
+
 // ===== ARRANQUE (C-M3, lote r16) =====
 // La inicialización vive en useArranqueApp; aquí solo se cablea con
 // los stores y el estado del shell que necesita.
@@ -444,6 +482,7 @@ const { inicializar, reintentarCargaInicio, reintentandoCarga, cerrarCanal } = u
   nube,
   red,
   avisarSiPocoEspacio,
+  alRestaurarCarrito: aplicarArranqueNavegacion,
   cargando,
   splashVisible,
   otraPestana,
@@ -508,11 +547,14 @@ function toggleTema() {
 function salirModoEmpleado() {
   if (empleadoStore.value.haySesionEmpleado && !cfg.modoEmpleado) {
     void empleadoStore.value.cerrarSesion();
+    // De vuelta el jefe: atrás desde Ventas vuelve a Inicio, no minimiza.
+    ui.inicializarPila('ventas');
     toastMsg('Sesión de empleado cerrada', TOAST.OK);
     return;
   }
   ui.pedirPin(() => {
     configStore.actualizarCfg({ modoEmpleado: false });
+    ui.inicializarPila('ventas');
     toastMsg('Modo empleado desactivado', TOAST.OK);
   });
 }
@@ -543,7 +585,10 @@ function alEntrarModoEmpleado() {
   ui.backupPanelAbierto = false;
   ui.statusPanelAbierto = false;
   ui.busquedaGlobalAbierta = false;
-  if (router.currentRoute.value.name !== 'ventas') router.push({ name: 'ventas' });
+  // La pila del botón atrás se limpia a Ventas: ahí atrás minimiza, no
+  // vuelve a las secciones del jefe que el empleado no puede ver.
+  ui.limpiarPilaModoEmpleado();
+  if (router.currentRoute.value.name !== 'ventas') void router.replace({ name: 'ventas' });
 }
 watch(
   () => cfg.modoEmpleado,

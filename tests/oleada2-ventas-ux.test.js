@@ -135,7 +135,13 @@ describe('punto 9: botón atrás (manejarBotonAtras)', () => {
   it('desde la ficha de cliente vuelve a la lista; en Dashboard minimiza', () => {
     const ui = useUIStore();
     expect(ui.manejarBotonAtras('clientes-detalle')).toBe('clientes');
+    // Oleada 1 (navegación): atrás sigue la pila de secciones. Sin pila
+    // registrada (arranque directo en Ventas) sigue volviendo a Inicio,
+    // y con la pila Ventas → Fiados atrás vuelve a Ventas, no a Inicio.
     expect(ui.manejarBotonAtras('ventas')).toBe('dashboard');
+    ui.registrarSeccion('ventas');
+    ui.registrarSeccion('fiados');
+    expect(ui.manejarBotonAtras('fiados')).toBe('ventas');
     expect(ui.manejarBotonAtras('dashboard')).toBe('minimizar');
   });
 });

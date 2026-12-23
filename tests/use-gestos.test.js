@@ -23,7 +23,8 @@ const recargarMock = vi.mocked(recargarTodoStores);
 const toastMock = vi.mocked(toastMsg);
 
 let seccion = 'dashboard';
-const router = { push: vi.fn() };
+// Oleada 1: el swipe navega con replace entre secciones de la barra.
+const router = { push: vi.fn(), replace: vi.fn(async () => {}) };
 
 function crearGestos() {
   const main = document.createElement('main');
@@ -56,13 +57,17 @@ beforeEach(() => {
 });
 
 describe('navegación entre secciones', () => {
-  it('siguiente avanza en orden dashboard → ventas → compras → inventario', () => {
+  it('siguiente avanza en orden dashboard → ventas → fiados → inventario', () => {
     const { g } = crearGestos();
     g.irSeccionSiguiente();
-    expect(router.push).toHaveBeenCalledWith({ name: 'ventas' });
+    expect(router.replace).toHaveBeenCalledWith({ name: 'ventas' });
+    seccion = 'fiados';
+    g.irSeccionSiguiente();
+    expect(router.replace).toHaveBeenCalledWith({ name: 'inventario' });
+    // Compras vive en Más: desde ahí el swipe no navega.
     seccion = 'compras';
     g.irSeccionSiguiente();
-    expect(router.push).toHaveBeenCalledWith({ name: 'inventario' });
+    expect(router.replace).toHaveBeenCalledTimes(2);
   });
 
   it('siguiente no hace nada en la última sección ni fuera del orden', () => {
@@ -71,34 +76,34 @@ describe('navegación entre secciones', () => {
     g.irSeccionSiguiente();
     seccion = 'resumenes';
     g.irSeccionSiguiente();
-    expect(router.push).not.toHaveBeenCalled();
+    expect(router.replace).not.toHaveBeenCalled();
   });
 
   it('anterior retrocede y no hace nada en la primera ni fuera del orden', () => {
     const { g } = crearGestos();
     seccion = 'ventas';
     g.irSeccionAnterior();
-    expect(router.push).toHaveBeenCalledWith({ name: 'dashboard' });
+    expect(router.replace).toHaveBeenCalledWith({ name: 'dashboard' });
     seccion = 'dashboard';
     g.irSeccionAnterior();
     seccion = 'resumenes';
     g.irSeccionAnterior();
-    expect(router.push).toHaveBeenCalledTimes(1);
+    expect(router.replace).toHaveBeenCalledTimes(1);
   });
 
   it('swipe a la izquierda avanza y a la derecha retrocede', () => {
     const { main } = crearGestos();
     swipe(main, 200, 110); // 90 px a la izquierda
-    expect(router.push).toHaveBeenCalledWith({ name: 'ventas' });
+    expect(router.replace).toHaveBeenCalledWith({ name: 'ventas' });
     seccion = 'ventas';
     swipe(main, 100, 190); // 90 px a la derecha
-    expect(router.push).toHaveBeenCalledWith({ name: 'dashboard' });
+    expect(router.replace).toHaveBeenCalledWith({ name: 'dashboard' });
   });
 
   it('swipe corto (< 80 px) no navega', () => {
     const { main } = crearGestos();
     swipe(main, 200, 150);
-    expect(router.push).not.toHaveBeenCalled();
+    expect(router.replace).not.toHaveBeenCalled();
   });
 
   it('R3 P11: el swipe que empieza dentro de [data-sin-swipe] (Favoritos) no cambia de sección', () => {
@@ -110,10 +115,10 @@ describe('navegación entre secciones', () => {
     main.appendChild(fila);
     // El gesto arranca en el botón dentro de la fila con scroll horizontal.
     swipe(boton, 200, 110);
-    expect(router.push).not.toHaveBeenCalled();
+    expect(router.replace).not.toHaveBeenCalled();
     // El mismo gesto fuera de la fila sí navega.
     swipe(main, 200, 110);
-    expect(router.push).toHaveBeenCalledWith({ name: 'ventas' });
+    expect(router.replace).toHaveBeenCalledWith({ name: 'ventas' });
   });
 });
 

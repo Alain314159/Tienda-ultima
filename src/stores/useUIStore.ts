@@ -19,6 +19,7 @@ import {
   esPinHasheado,
 } from '../services/pin';
 import { establecerClaveSesionPin } from '../services/claveRespaldo';
+import { seccionPrimerNivel } from '../utils/navegacion';
 
 /** Texto legible de una espera en ms («45 s» / «2 min»). */
 function textoEspera(ms: number): string {
@@ -266,25 +267,93 @@ export const useUIStore = defineStore('ui', () => {
     }
   }
 
+  // ===== PILA DE SECCIONES (frente 25, pieza B) =====
+  // Atrás vuelve a la sección anterior, no siempre a Inicio: pila en
+  // memoria, máximo 5, sin duplicados seguidos y solo rutas de primer
+  // nivel. Arranca en ['dashboard'] (o ['dashboard', inicial] si la app
+  // abre en otra sección) para que atrás siempre tenga Inicio debajo y
+  // luego minimice. No se persiste: tras un apagón manda «abrir donde
+  // estabas» (utils/navegacion), no una pila vieja.
+  const pilaSecciones = ref<string[]>(['dashboard']);
+  // La navegación que provoca el propio botón atrás no se re-apila
+  // (router.afterEach registra cada llegada): se suprime una vez.
+  let suprimirRegistro: string | null = null;
+
+  /** Registra la llegada a una sección (router.afterEach). */
+  function registrarSeccion(nombre: string | null | undefined) {
+    const seccion = seccionPrimerNivel(nombre);
+    if (!seccion) return;
+    if (suprimirRegistro === seccion) {
+      suprimirRegistro = null;
+      return;
+    }
+    suprimirRegistro = null;
+    const pila = pilaSecciones.value;
+    if (pila[pila.length - 1] === seccion) return;
+    // Sin duplicados en la pila: volver a una sección ya visitada la
+    // mueve arriba (atrás no debe pasear por el mismo sitio dos veces).
+    const sinDuplicado = pila.filter((x) => x !== seccion);
+    sinDuplicado.push(seccion);
+    // Tope 5 conservando Inicio en el fondo (salida básica de la app).
+    pilaSecciones.value =
+      sinDuplicado.length > 5
+        ? ['dashboard', ...sinDuplicado.filter((x) => x !== 'dashboard').slice(-4)]
+        : sinDuplicado;
+  }
+
+  /** Fija la pila al arrancar (sección inicial) o al entrar en modo empleado. */
+  function inicializarPila(seccionInicial: string | null | undefined) {
+    const seccion = seccionPrimerNivel(seccionInicial);
+    pilaSecciones.value = !seccion || seccion === 'dashboard' ? ['dashboard'] : ['dashboard', seccion];
+    suprimirRegistro = null;
+  }
+
+  /** Modo empleado (dormido, ADR-0015): la pila se limpia a Ventas y atrás minimiza ahí. */
+  function limpiarPilaModoEmpleado() {
+    pilaSecciones.value = ['ventas'];
+    suprimirRegistro = null;
+  }
+
   /**
-   * Botón atrás de Android (oleada 2, punto 9): cierra lo que haya
-   * abierto en orden de prioridad y dice a dónde navegar si no había
-   * nada que cerrar. La cadena vivía en main.ts sin tests (el
-   * listener de Capacitor no corre en la VM); aquí la lógica sí se
-   * prueba y main.ts solo navega/minimiza según el resultado.
-   * Prioridad: cobro > recibo > ajustes (umbrales > sección > cerrar)
-   * > más > retiro > aporte > confirm > prompt > compartir >
-   * búsqueda > backup > status > umbrales > cuenta > sync >
-   * diálogo local de vista > navegar.
-   * El confirm/prompt van ANTES que el diálogo local: si el diálogo
-   * pidió «¿descartar lo tecleado?», atrás cancela esa pregunta y el
-   * formulario sigue abierto con lo escrito.
-   * Desde la ficha de un cliente (/clientes/:id) atrás vuelve a la
-   * lista de clientes, no al Dashboard.
+   * Botón atrás de Android (oleada 2, punto 9; frente 25 piezas A+B):
+   * cierra lo que haya abierto en orden de prioridad y dice a dónde
+   * navegar si no había nada que cerrar. La cadena vivía en main.ts sin
+   * tests (el listener de Capacitor no corre en la VM); aquí la lógica
+   * sí se prueba y main.ts solo navega/minimiza según el resultado.
+   *
+   * Prioridad: prompt > confirm > cobro > recibo > ajustes (umbrales >
+   * sección > cerrar) > más > retiro > aporte > compartir > búsqueda >
+   * backup > status > umbrales > cuenta > sync > diálogo local de
+   * vista > sección anterior de la pila > minimizar.
+   *
+   * Invariante (pieza A): confirm y prompt son siempre la capa visual
+   * superior (últimos en el DOM de App.vue, sobre cobro, recibo y
+   * Ajustes) y ningún modal se abre encima de un confirm/prompt activo;
+   * quien necesite abrir algo tras una pregunta lo hace en el onOk.
+   * Por eso van a la cabeza: con «Descartar cobro» abierto, atrás
+   * cancela el aviso y el cobro sigue con lo tecleado (antes reabría el
+   * aviso en bucle y solo el botón Cancelar visible escapaba). Igual el
+   * PIN sobre Ajustes y el «¿descartar lo tecleado?» sobre un diálogo
+   * local: atrás cancela la pregunta y lo de debajo sigue abierto.
+   *
+   * Sin capas: desde la ficha de un cliente (/clientes/:id) atrás
+   * vuelve a la lista de clientes sin tocar la pila; en una sección de
+   * primer nivel desapila y vuelve a la anterior; en Inicio (o fuera de
+   * la pila, ruta profunda) minimiza / vuelve a Inicio como antes.
+   * Invariante: atrás nunca minimiza con una capa abierta y nunca deja
+   * de minimizar en Inicio sin capas.
+   *
+   * Devuelve 'cerrado' | 'minimizar' | nombre de la sección destino.
    */
-  function manejarBotonAtras(
-    rutaNombre: string | null | undefined
-  ): 'cerrado' | 'clientes' | 'dashboard' | 'minimizar' {
+  function manejarBotonAtras(rutaNombre: string | null | undefined): string {
+    if (prompt.activo) {
+      cancelPrompt();
+      return 'cerrado';
+    }
+    if (confirm.activo) {
+      confirm.activo = false;
+      return 'cerrado';
+    }
     if (cobroAbierto.value) {
       cerrarCobro();
       return 'cerrado';
@@ -317,14 +386,6 @@ export const useUIStore = defineStore('ui', () => {
       aporteAbierto.value = false;
       return 'cerrado';
     }
-    if (confirm.activo) {
-      confirm.activo = false;
-      return 'cerrado';
-    }
-    if (prompt.activo) {
-      cancelPrompt();
-      return 'cerrado';
-    }
     if (shareSheetAbierto.value) {
       shareSheetAbierto.value = false;
       return 'cerrado';
@@ -354,9 +415,29 @@ export const useUIStore = defineStore('ui', () => {
       return 'cerrado';
     }
     if (cerrarDialogoLocalSuperior()) return 'cerrado';
-    if (rutaNombre === 'clientes-detalle') return 'clientes';
-    if (rutaNombre && rutaNombre !== 'dashboard') return 'dashboard';
-    return 'minimizar';
+    if (rutaNombre === 'clientes-detalle') {
+      suprimirRegistro = 'clientes';
+      return 'clientes';
+    }
+    const seccion = seccionPrimerNivel(rutaNombre);
+    if (!seccion || seccion === 'dashboard') {
+      // En Inicio minimiza; en ruta profunda desconocida, a Inicio.
+      if (seccion === 'dashboard') pilaSecciones.value = ['dashboard'];
+      return seccion === 'dashboard' ? 'minimizar' : 'dashboard';
+    }
+    const pila = pilaSecciones.value;
+    if (pila[pila.length - 1] === seccion && pila.length > 1) {
+      pilaSecciones.value = pila.slice(0, -1);
+      const destino = pilaSecciones.value[pilaSecciones.value.length - 1];
+      suprimirRegistro = destino;
+      return destino;
+    }
+    if (pila.length === 1 && pila[0] === seccion) return 'minimizar';
+    // Sección fuera de la pila (enlace profundo sin registrar): a Inicio,
+    // con la pila limpia para que el siguiente atrás minimice.
+    pilaSecciones.value = ['dashboard'];
+    suprimirRegistro = 'dashboard';
+    return 'dashboard';
   }
 
   // ===== API DE CONFIRMACIÓN =====
@@ -551,11 +632,15 @@ export const useUIStore = defineStore('ui', () => {
     prompt,
     hayModalAbierto,
     hayDialogoLocal,
+    pilaSecciones,
     // acciones
     registrarDialogoLocal,
     desregistrarDialogoLocal,
     cerrarDialogoLocalSuperior,
     manejarBotonAtras,
+    registrarSeccion,
+    inicializarPila,
+    limpiarPilaModoEmpleado,
     cerrarCobro,
     confirmar,
     okConfirm,
