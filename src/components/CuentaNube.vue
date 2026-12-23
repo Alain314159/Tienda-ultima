@@ -559,7 +559,9 @@ onBeforeUnmount(() => {
               Reanudar sincronización
             </button>
           </template>
-          <button class="nube-boton" type="button" :disabled="ocupado" @click="sincronizar">
+          <!-- Frente 29: en pausa tras restaurar no hay «Sincronizar
+               ahora» que valga; la única salida es reanudar (arriba). -->
+          <button v-if="!nube.syncPausada" class="nube-boton" type="button" :disabled="ocupado" @click="sincronizar">
             {{ ocupado ? 'Sincronizando…' : 'Sincronizar ahora' }}
           </button>
           <button class="nube-boton nube-secundario" type="button" :disabled="ocupado" @click="pedirSalir">

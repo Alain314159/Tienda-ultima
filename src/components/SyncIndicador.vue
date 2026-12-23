@@ -127,7 +127,13 @@ const estado = computed(() => {
   // internet tiene que ver que sus ventas están esperando, no que todo
   // está al día. Solo «Sincronizando…» y el error real mandan más.
   // Solo con destino: sin nube ni equipo no hay nada que las pase.
-  if (hayDestinoSync.value && nube.ventasEnCola > 0 && nube.estado !== 'sincronizando' && nube.estado !== 'error') {
+  if (
+    hayDestinoSync.value &&
+    nube.ventasEnCola > 0 &&
+    nube.estado !== 'sincronizando' &&
+    nube.estado !== 'error' &&
+    nube.estado !== 'en-pausa'
+  ) {
     const n = nube.ventasEnCola;
     return {
       clave: 'en-cola',
@@ -139,6 +145,13 @@ const estado = computed(() => {
   if (!props.online || !conectividadOnline.value)
     return { clave: 'sin-conexion', texto: 'Sin conexión', clase: 'warn', aria: 'Sin conexión' };
   switch (nube.estado) {
+    case 'en-pausa':
+      return {
+        clave: 'en-pausa',
+        texto: 'En pausa',
+        clase: 'warn',
+        aria: 'En pausa desde que restauraste una copia: nada se sube ni se baja',
+      };
     case 'al-dia':
       return { clave: 'al-dia', texto: 'Al día', clase: 'ok', aria: 'Al día' };
     case 'sincronizando':

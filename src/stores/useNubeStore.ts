@@ -53,7 +53,14 @@ export {
   type OpcionesIniciarTiempoReal,
 } from './nube/syncFondo';
 
-export type EstadoSync = 'al-dia' | 'sincronizando' | 'error' | 'sin-sesion' | 'sin-sincronizar' | 'sesion-pendiente';
+export type EstadoSync =
+  | 'al-dia'
+  | 'sincronizando'
+  | 'error'
+  | 'sin-sesion'
+  | 'sin-sincronizar'
+  | 'sesion-pendiente'
+  | 'en-pausa';
 
 /**
  * Sin una sync correcta en este tiempo, el indicador marca "sin sincronizar".
@@ -224,6 +231,10 @@ export const useNubeStore = defineStore('nube', () => {
   }
 
   const estado = computed<EstadoSync>(() => {
+    // Frente 29: la pausa tras restaurar manda sobre todo lo demás —
+    // decir «Al día» o «Error» con la sync pausada es mentir sobre si
+    // lo restaurado está fuera de este teléfono.
+    if (syncPausada.value) return 'en-pausa';
     if (sincronizando.value) return 'sincronizando';
     if (ultimoError.value) return 'error';
     if (sesionPendiente.value) return 'sesion-pendiente';
@@ -513,6 +524,14 @@ export const useNubeStore = defineStore('nube', () => {
     opciones: { origen?: 'fondo' | 'manual'; cliente?: ClienteNube } = {}
   ): Promise<boolean> {
     const origen = opciones.origen ?? 'manual';
+    // Frente 29 (crítica): guarda de pausa DENTRO de la única puerta.
+    // Antes solo la sync de fondo la comprobaba y abrir el panel (vuelta
+    // al montar, volver a primer plano, botón manual, login) saltaba la
+    // pausa tras restaurar: la nube espejo se mezclaba con lo restaurado
+    // o borraba fuera lo que la copia no traía. Con la pausa activa no
+    // corre ninguna vuelta de ningún origen; reanudar es la única salida.
+    // No es un error: no se marca ultimoError ni se avisa de conexión.
+    if (syncPausada.value) return false;
     if (sincronizando.value || !sesionCorreo.value) return false;
     // Fail-closed (#27): si esta cuenta es miembro de OTRA tienda y no
     // hay sesión de empleado legítima en este teléfono, sincronizar
