@@ -2,7 +2,7 @@
 
 > **Lector:** quien mantiene la app o su asistente de IA ·
 > **Tipo:** referencia · **Versión de la app:** la vigente en
-> `package.json` (7.2.0) · **Última revisión:** 2026-12-23
+> `package.json` (7.3.0) · **Última revisión:** 2026-12-23
 
 Todos los cambios notables de este proyecto se documentan en este archivo.
 
@@ -11,6 +11,8 @@ y el versionado sigue [Semantic Versioning](https://semver.org/).
 La versión más reciente va primero. Fechas en ISO 8601 (`AAAA-MM-DD`).
 
 ## [Unreleased]
+
+## [7.3.0] - 2026-12-23
 
 ### Fixed
 
