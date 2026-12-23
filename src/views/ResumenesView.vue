@@ -385,7 +385,10 @@
       <div v-if="!comparacion" class="empty u-7f03210f">
         Elige fechas válidas en los dos períodos (desde no puede ser después de hasta).
       </div>
-      <div class="u-ca3c99f0" v-else>
+      <!-- A-P2 (axe scrollable-region-focusable): la tabla comparativa
+           se desplaza en horizontal y sin tabindex el teclado no
+           puede desplazarla; region con nombre para el lector. -->
+      <div class="u-ca3c99f0" v-else tabindex="0" role="region" aria-label="Tabla de comparación de dos períodos">
         <table class="cuadre-table">
           <thead>
             <tr>
