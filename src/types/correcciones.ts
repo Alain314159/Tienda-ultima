@@ -143,11 +143,7 @@ export interface CorreccionCompra {
 
 /** Cualquier corrección del rastro, sea de la pieza que sea. */
 export type CorreccionRegistro =
-  | CorreccionAbono
-  | CorreccionAjuste
-  | CorreccionArqueo
-  | CorreccionMovDueno
-  | CorreccionCompra;
+  CorreccionAbono | CorreccionAjuste | CorreccionArqueo | CorreccionMovDueno | CorreccionCompra;
 
 /**
  * Datos que entrega `CorregirRegistroModal` a la acción de guardar de
