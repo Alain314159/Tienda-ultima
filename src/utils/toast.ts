@@ -71,7 +71,8 @@ export function toastMsg(
   msg: string,
   type: string = TOAST.OK,
   accionTxt: string = '',
-  accionFn: (() => void) | null = null
+  accionFn: (() => void) | null = null,
+  duracionMs?: number
 ) {
   vib(type === TOAST.OK ? 20 : 40);
   const tipo = type === TOAST.BAD ? 'error' : type === TOAST.WARN ? 'warning' : 'success';
@@ -79,7 +80,7 @@ export function toastMsg(
   const opts: { duration: number; action?: { label: string; onClick: () => void } } = {
     // Con acción (p. ej. reintentar) el usuario necesita leerla: nunca
     // menos de 5 s aunque el tipo sea de éxito.
-    duration: accionTxt ? Math.max(base, 5000) : base,
+    duration: duracionMs ?? (accionTxt ? Math.max(base, 5000) : base),
   };
   if (accionTxt && accionFn) opts.action = { label: accionTxt, onClick: () => accionFn() };
   toast[tipo](msg, opts);

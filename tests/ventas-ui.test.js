@@ -143,7 +143,7 @@ describe('VentasView: carrito', () => {
     w.unmount();
   });
 
-  it('sin stock no aparece en el dropdown ("Sin stock")', async () => {
+  it('sin stock aparece con nombre y Registrar compra en el dropdown (oleada 1)', async () => {
     await sembrarProducto({ id: 'p1', nombre: 'Fantasma', precio: 10 });
     await sembrarLote({ id: 'l1', productoId: 'p1', cantidadInicial: 5, cantidadVendida: 5 });
     await cargarTodo();
@@ -153,8 +153,9 @@ describe('VentasView: carrito', () => {
     await input.trigger('focus');
     await input.setValue('fantasma');
     await flushPromises();
-    expect(w.text()).toContain('Sin stock');
-    expect(w.findAll('.drop-item').length).toBe(0);
+    expect(w.text()).toContain('Existe, pero sin stock');
+    expect(w.text()).toContain('Sin stock · Registrar compra');
+    expect(w.findAll('.sin-stock-item').length).toBe(1);
     w.unmount();
   });
 
@@ -307,8 +308,8 @@ describe('VentasView: cobro', () => {
     expect(w.text()).toContain('1,400.00');
 
     // Desde MEJORAS 2.2 hay que indicar el dinero recibido antes de
-    // confirmar el pago: «Monto exacto» lo pone igual al total.
-    await clickBoton(w, 'Monto exacto');
+    // confirmar el pago: el chip «Exacto» deja el recibido vacío.
+    await clickBoton(w, 'Exacto');
     await clickBoton(w, 'Confirmar pago');
     // Esperar al estado FINAL del flujo, no solo a que la venta
     // exista: el carrito se limpia y el modal se cierra DESPUÉS de
@@ -379,7 +380,7 @@ describe('VentasView: cobro', () => {
     expect(useUIStore().cobroAbierto).toBe(true);
 
     // Dinero recibido (2.2): sin él «Confirmar pago» no vende.
-    await clickBoton(w, 'Monto exacto');
+    await clickBoton(w, 'Exacto');
     await clickBoton(w, 'Confirmar pago');
     await esperar(() => useVentasStore().ventas.length === 1);
     const v = (await db.ventas.toArray())[0];
@@ -533,15 +534,15 @@ describe('VentasView: historial y anulaciones', () => {
     const btn = w.findAll('button').filter((b) => b.text().trim() === 'Anular')[0];
     await btn.trigger('click');
     await flushPromises();
-    // La anulación pide el motivo (#6, lote N1) antes de la confirmación
+    // Oleada 1: 1 solo diálogo con motivo preseleccionado
     const ui = useUIStore();
     expect(ui.prompt.activo).toBe(true);
-    expect(ui.prompt.titulo).toBe('Motivo de la anulación');
+    expect(ui.prompt.titulo).toBe('Anular venta');
+    expect(ui.prompt.value).toBe('Error de registro');
     ui.prompt.value = 'cliente se arrepintió';
     ui.okPrompt();
     await flushPromises();
-    expect(ui.confirm.titulo).toBe('Anular venta');
-    useUIStore().okConfirm();
+    expect(ui.confirm.activo).toBe(false);
     // Esperar también el stock (cargarLotes va después de cargarVentas:
     // esperar solo la venta deja el store de lotes obsoleto)
     await esperar(() => useLotesStore().stock('p1') === 10);
@@ -603,17 +604,15 @@ describe('VentasView: historial y anulaciones', () => {
     await btnAnularItem.trigger('click');
     await flushPromises();
 
-    // FIX-A (R1 P-NUEVO): anular un ítem también pide el motivo antes de la confirmación.
+    // Oleada 1: 1 solo diálogo con motivo preseleccionado
     const ui = useUIStore();
     expect(ui.prompt.activo).toBe(true);
-    expect(ui.prompt.titulo).toBe('Motivo de la anulación');
+    expect(ui.prompt.titulo).toBe('Anular producto');
+    expect(ui.prompt.value).toBe('Error de registro');
     ui.prompt.value = 'producto dañado';
     ui.okPrompt();
     await flushPromises();
-
-    // PIN inactivo → directo a confirmación
-    expect(useUIStore().confirm.titulo).toBe('Anular producto');
-    useUIStore().okConfirm();
+    expect(ui.confirm.activo).toBe(false);
     await esperar(() => useVentasStore().ventas[0]?.total === 400);
 
     const v = await db.ventas.get('v1');

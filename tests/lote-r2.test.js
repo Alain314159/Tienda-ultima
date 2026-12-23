@@ -305,7 +305,13 @@ describe('H-E3: useCobro con regeneración fallida', () => {
     expect((await db.lotes.get('l_1')).cantidadVendida).toBe(6);
     // Éxito aunque la regeneración falló: nada de toast de error, carrito
     // limpio y clave de idempotencia limpiada (no hay reintento que duplique).
-    expect(toastMsg).toHaveBeenCalledWith('Venta exitosa: $90.00');
+    expect(toastMsg).toHaveBeenCalledWith(
+      'Venta exitosa: $90.00',
+      expect.anything(),
+      'Deshacer',
+      expect.any(Function),
+      8000
+    );
     expect(toastMsg.mock.calls.some((c) => c[1] === TOAST.BAD)).toBe(false);
     expect(ventas.carrito).toHaveLength(0);
     expect(localStorage.getItem(CLAVE_VENTA_EN_CURSO)).toBeNull();

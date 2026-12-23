@@ -91,7 +91,7 @@ interface EspecTabla {
 const ESPEC_TABLAS: Record<string, EspecTabla> = {
   productos: { fechas: ['fechaCreacion'], noNeg: ['precio', 'stockMinimo', 'stockMin'], nombreObligatorio: true },
   lotes: { fechas: ['fecha'], noNeg: ['cantidadInicial', 'cantidadVendida', 'costo'] },
-  ventas: { fechas: ['fecha', 'fechaAnulacion'], noNeg: ['total'], finitos: ['ganancia'] },
+  ventas: { fechas: ['fecha', 'fechaAnulacion'], noNeg: ['total', 'recibido', 'vuelto'], finitos: ['ganancia'] },
   compras: { fechas: ['fecha', 'fechaAnulacion'], noNeg: ['cantidad', 'costo', 'total'] },
   ajustes: { fechas: ['fecha'], finitos: ['cantidad'], noNeg: ['costoPerdida'] },
   // `cajaFisica`/`cajaSistema` no pueden ser negativos; `faltanteSobrante`

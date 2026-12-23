@@ -140,7 +140,7 @@ describe('PIN: anular venta completa', () => {
     await cargarTodo();
   }
 
-  it('con PIN activo, anular la venta completa pide el PIN (antes bypass)', async () => {
+  it('con PIN activo, anular abre 1 diálogo con motivo preseleccionado y el PIN va al guardar (oleada 1)', async () => {
     await sembrarVenta();
     activarPin();
 
@@ -149,40 +149,42 @@ describe('PIN: anular venta completa', () => {
     await flushPromises();
 
     const ui = useUIStore();
+    // Un solo diálogo: motivo ya elegido, sin PIN todavía ni confirmación aparte
+    expect(ui.prompt.activo).toBe(true);
+    expect(ui.prompt.titulo).toBe('Anular venta');
+    expect(ui.prompt.value).toBe('Error de registro');
+    expect(ui.prompt.type).not.toBe('password');
+    expect(ui.confirm.activo).toBe(false);
+    expect((await db.ventas.get('v1')).anulada).toBeUndefined();
+    // Al guardar ese diálogo se pide el PIN
+    aceptarPin('Error de registro');
+    await flushPromises();
     expect(ui.prompt.activo).toBe(true);
     expect(ui.prompt.type).toBe('password');
-    // La confirmación de anulación NO llegó sin el PIN
-    expect(ui.confirm.activo).toBe(false);
     expect((await db.ventas.get('v1')).anulada).toBeUndefined();
     w.unmount();
   });
 
-  it('PIN incorrecto no anula; PIN correcto abre la confirmación y anula', async () => {
+  it('PIN incorrecto no anula; PIN correcto al guardar anula (1 diálogo, oleada 1)', async () => {
     await sembrarVenta();
     activarPin();
 
     const w = await montar(VentasView);
     await clickBoton(w, 'Anular');
+    await flushPromises();
+    aceptarPin('cliente se arrepintió');
+    await flushPromises();
     aceptarPin('0000');
     await flushPromises();
-    // Sigue sin confirmación y sin anulación
     expect(useUIStore().confirm.activo).toBe(false);
     expect((await db.ventas.get('v1')).anulada).toBeUndefined();
 
     // Segunda oportunidad con el PIN correcto
     await clickBoton(w, 'Anular');
-    aceptarPin(PIN);
     await flushPromises();
-    const ui = useUIStore();
-    // PIN correcto: antes de la confirmación pide el motivo (#6, lote N1)
-    expect(ui.prompt.activo).toBe(true);
-    expect(ui.prompt.titulo).toBe('Motivo de la anulación');
     aceptarPin('cliente se arrepintió');
     await flushPromises();
-    expect(ui.confirm.activo).toBe(true);
-    expect(ui.confirm.titulo).toBe('Anular venta');
-
-    ui.okConfirm();
+    aceptarPin(PIN);
     await esperar(() => db.ventas.get('v1').then((v) => v?.anulada === true));
     expect((await db.ventas.get('v1')).anulada).toBe(true);
     // El stock se restauró: 10 - 3 + 3 = 10 disponibles
@@ -190,7 +192,7 @@ describe('PIN: anular venta completa', () => {
     w.unmount();
   });
 
-  it('sin PIN activo la anulación va directa a la confirmación (UX intacta)', async () => {
+  it('sin PIN activo, 1 diálogo con motivo preseleccionado anula directo (oleada 1)', async () => {
     await sembrarVenta();
 
     const w = await montar(VentasView);
@@ -198,16 +200,20 @@ describe('PIN: anular venta completa', () => {
     await flushPromises();
 
     const ui = useUIStore();
-    // Sin PIN, la anulación pide el motivo (#6, lote N1) antes de confirmar
     expect(ui.prompt.activo).toBe(true);
-    expect(ui.prompt.titulo).toBe('Motivo de la anulación');
-    aceptarPin('cliente se arrepintió');
+    expect(ui.prompt.titulo).toBe('Anular venta');
+    expect(ui.prompt.value).toBe('Error de registro');
+    // Cancelar el único diálogo no anula nada
+    ui.cancelPrompt();
     await flushPromises();
-    expect(ui.prompt.activo).toBe(false);
-    expect(ui.confirm.activo).toBe(true);
-    if (ui.cancelConfirm) ui.cancelConfirm();
-    else ui.confirm.activo = false;
     expect((await db.ventas.get('v1')).anulada).toBeUndefined();
+    // Guardar con el motivo preseleccionado anula sin más diálogos
+    await clickBoton(w, 'Anular');
+    await flushPromises();
+    aceptarPin(ui.prompt.value);
+    await esperar(() => db.ventas.get('v1').then((v) => v?.anulada === true));
+    expect((await db.ventas.get('v1')).motivoAnulacion).toBe('Error de registro');
+    expect(ui.confirm.activo).toBe(false);
     w.unmount();
   });
 });

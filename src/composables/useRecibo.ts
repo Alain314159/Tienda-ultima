@@ -44,6 +44,7 @@ export function useRecibo() {
   function cerrarRecibo() {
     ui.reciboAbierto = false;
     ui.reciboDatos = null;
+    ui.deshacerVentaRecibo = null;
   }
 
   /**

@@ -129,6 +129,42 @@ export function gananciaItem(item: ItemCarrito, lotes: Lote[]): number {
 }
 
 /**
+ * Copia simulada de lotes para consumir en secuencia (oleada 1,
+ * ventas 5): el mismo producto puede ir en dos líneas a distinto
+ * precio y cada línea debe consumir los lotes que la anterior dejó,
+ * no los mismos otra vez. La primera línea se lleva los más viejos.
+ * Invariante: costo total de las líneas = calcFIFO(producto, suma).
+ */
+export function simularLotes(lotes: Lote[]): Lote[] {
+  return lotes.map((l) => ({ ...l }));
+}
+
+/** Marca como vendidos en la copia simulada los lotes que usó una línea. */
+export function consumirSimulado(simulados: Lote[], usados: LoteUsado[]): void {
+  for (const u of usados) {
+    const lote = simulados.find((l) => l.id === u.loteId);
+    if (lote) lote.cantidadVendida = q(n(lote.cantidadVendida) + n(u.cantidad));
+  }
+}
+
+/**
+ * Ganancia de cada línea del carrito en orden, con FIFO secuencial
+ * entre líneas del mismo producto (ver simularLotes). Línea sin
+ * stock suficiente en la simulación: ganancia 0, como gananciaItem.
+ */
+export function gananciasCarrito(items: ItemCarrito[], lotes: Lote[]): number[] {
+  const simulados = simularLotes(lotes);
+  return items.map((item) => {
+    const precioCobrado = precioConDescuento(item.precio, item.descuento);
+    if (item.ventaRapida) return m(precioCobrado * n(item.cant) - n(item.costo || 0) * n(item.cant));
+    const f = calcFIFO(item.productoId, n(item.cant), simulados);
+    if (f.error) return 0;
+    consumirSimulado(simulados, f.lotesUsados);
+    return m(precioCobrado * n(item.cant) - f.costoTotal);
+  });
+}
+
+/**
  * Aplica consumo/restauración de lotes contra la BD leyendo el estado FRESCO
  * dentro de la transacción Dexie en curso.
  *
@@ -181,7 +217,15 @@ export async function aplicarLotesEnBD(usos: LoteUsado[], signo: 1 | -1): Promis
   if (cambios.length > 0) await db.lotes.bulkPut(cambios.map((l) => clean(l)));
 }
 
-export default { calcFIFO, gananciaItem, aplicarLotesEnBD, rejugarStock };
+export default {
+  calcFIFO,
+  gananciaItem,
+  gananciasCarrito,
+  simularLotes,
+  consumirSimulado,
+  aplicarLotesEnBD,
+  rejugarStock,
+};
 
 /**
  * Re-juego de stock (lote A8, diseño §4.1): re-asigna TODAS las ventas a

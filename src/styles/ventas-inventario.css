@@ -467,3 +467,67 @@
   letter-spacing: -0.03em;
   border: 2px solid rgba(34, 197, 94, 0.3);
 }
+
+/* Oleada 1, ventas 3/5/6: Cobrar fijo, chip de precio cambiado,
+   chips de recibido y sin stock en el buscador. */
+.cobrar-fijo {
+  position: sticky;
+  bottom: calc(4.9rem + env(safe-area-inset-bottom));
+  z-index: 40;
+  background: var(--card);
+  padding-bottom: 0.35rem;
+}
+
+.cobrar-fijo .total-box {
+  margin-top: 0.35rem;
+}
+
+.precio-cambiado {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  font-size: 0.82rem;
+  font-weight: 700;
+  margin-top: 0.35rem;
+}
+
+.aviso-rebaja-grande {
+  color: var(--warn-txt);
+  font-weight: 700;
+  margin-top: 0.25rem;
+}
+
+.aviso-bajo-costo {
+  color: var(--bad);
+  font-weight: 700;
+  margin-top: 0.25rem;
+}
+
+.todo-el-stock {
+  font-weight: 700;
+  margin-top: 0.25rem;
+}
+
+.chips-recibido {
+  display: flex;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+  margin-top: 0.55rem;
+}
+
+.chip-recibido {
+  flex: 1 1 auto;
+  min-height: 2.75rem;
+  min-width: 4.25rem;
+}
+
+.sin-stock-item .sin-stock-det {
+  display: block;
+}
+
+.sin-stock-mas,
+.sin-stock-crear {
+  padding: 0.55rem 0.85rem;
+}

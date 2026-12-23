@@ -27,6 +27,10 @@
         <span v-if="metodoPagoDeVenta(venta) !== 'efectivo'"> · {{ etiquetaMetodoPago(venta.metodoPago) }}</span>
         <span v-if="venta.anulada && venta.motivoAnulacion"> · Motivo: {{ venta.motivoAnulacion }}</span>
       </div>
+      <div v-if="expandida && (venta.vuelto != null || venta.recibido != null)" class="det">
+        <template v-if="venta.recibido != null">Recibido {{ fmt(venta.recibido) }}</template>
+        <template v-if="venta.vuelto != null"> · Vuelto {{ fmt(venta.vuelto) }}</template>
+      </div>
       <div v-if="expandida" class="venta-items-expand u-c8c2eb98">
         <div
           v-for="(it, idx) in itemsVenta(venta)"

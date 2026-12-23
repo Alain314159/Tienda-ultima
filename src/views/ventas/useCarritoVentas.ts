@@ -50,21 +50,46 @@ export function useCarritoVentas() {
   const buscadorVentaRef = ref<HTMLInputElement | null>(null);
 
   /**
-   * P20: productos que coinciden con la búsqueda pero NO tienen stock
-   * (listaVenta los excluye). Si la lista está vacía y hay coincidencias
-   * sin stock, el vacío es «Sin stock»; si no hay ni eso, es
-   * «Sin coincidencias».
+   * Sin stock visible con nombre (oleada 1, ventas 6): productos que
+   * coinciden con la búsqueda pero NO tienen stock (listaVenta los
+   * excluye). Antes solo se decía «Sin stock» y se ofrecía crear
+   * otro: nombre exacto rebotaba «Ya existe» y parcial creaba un
+   * duplicado en plena venta. Ahora cada fila lleva a Registrar
+   * compra de ESE producto y vuelve a Ventas (ruta ya existente).
+   * Exige texto tecleado (con búsqueda vacía serían todos los sin
+   * stock y taparían la venta), máximo 5, orden: exacta plegada,
+   * empieza-por, favorito, alfabético.
    */
   const coincidenciasSinStock = computed(() => {
-    // Acentos plegados, igual que la lista de venta: «cafe» encuentra
-    // Café agotado (antes decía «Sin coincidencias» habiéndolo).
     const q = plegarAcentos(busqVenta.value || '').trim();
-    return productosStore.prodsActivos.filter((p) => {
-      if ((stock(p.id) || 0) > 0) return false;
-      if (!q) return true;
-      return plegarAcentos(p.nombre || '').includes(q) || plegarAcentos(String(p.codigo ?? '')).includes(q);
-    });
+    if (!q) return [];
+    const rango = (p: Producto) => {
+      const nombre = plegarAcentos(p.nombre || '').trim();
+      if (nombre === q) return 0;
+      if (nombre.startsWith(q)) return 1;
+      return 2;
+    };
+    return productosStore.prodsActivos
+      .filter((p) => {
+        if ((stock(p.id) || 0) > 0) return false;
+        return plegarAcentos(p.nombre || '').includes(q) || plegarAcentos(String(p.codigo ?? '')).includes(q);
+      })
+      .sort(
+        (a, b) =>
+          rango(a) - rango(b) ||
+          Number(!!b.favorito) - Number(!!a.favorito) ||
+          (a.nombre || '').localeCompare(b.nombre || '')
+      );
   });
+  /** Las 5 filas que se pintan; el resto se resume en «Y N más». */
+  const sinStockMostrados = computed(() => coincidenciasSinStock.value.slice(0, 5));
+  const sinStockRestantes = computed(() => Math.max(0, coincidenciasSinStock.value.length - 5));
+
+  /** Registrar compra del producto sin stock y volver a la venta. */
+  function registrarCompraSinStock(p: Producto) {
+    if (!router) return;
+    router.push({ name: 'compras', query: { producto: p.id, volver: 'ventas' } });
+  }
 
   /** E19: el vacío de búsqueda lleva a Inventario con el formulario de
    *  crear producto y el nombre buscado ya escrito. */
@@ -145,6 +170,9 @@ export function useCarritoVentas() {
     ventaRapidaForm,
     buscadorVentaRef,
     coincidenciasSinStock,
+    sinStockMostrados,
+    sinStockRestantes,
+    registrarCompraSinStock,
     agregarVentaRapida,
     irAInventarioCrear,
     agregarAlCarrito,

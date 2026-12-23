@@ -98,11 +98,13 @@
             ×
           </button>
         </div>
-        <!-- P20: «Sin coincidencias» (nada coincide con la búsqueda) no es
-             lo mismo que «Sin stock» (el producto existe pero no hay
-             existencias). E19: en ambos casos se puede crear el producto. -->
-        <div v-if="listaVenta.length === 0" class="empty">
-          {{ coincidenciasSinStock.length ? 'Sin stock' : 'Sin coincidencias' }}
+        <!-- Oleada 1, ventas 6: el sin stock se ve con nombre y se
+             toca para Registrar compra de ESE producto (antes solo
+             decía «Sin stock» y ofrecía crear otro: duplicado o
+             callejón «Ya existe» en plena venta). Crear sigue visible
+             debajo: la coincidencia puede no ser lo buscado. -->
+        <div v-if="listaVenta.length === 0 && sinStockMostrados.length === 0" class="empty">
+          Sin coincidencias
           <div class="u-7f03210f">
             <button class="btn ghost u-65dfb412" @click="irAInventarioCrear">Crear producto en Inventario</button>
           </div>
@@ -120,6 +122,33 @@
           <span>{{ p.nombre }}</span>
           <span class="u-4c6d2f62">Stock {{ fmtCant(stock(p.id)) }} {{ p.unidad || '' }} · {{ fmt(p.precio) }}</span>
         </div>
+        <template v-if="sinStockMostrados.length">
+          <div class="drop-head">Existe, pero sin stock</div>
+          <div
+            v-for="p in sinStockMostrados"
+            :key="'sin-stock-' + p.id"
+            class="drop-item sin-stock-item"
+            role="button"
+            tabindex="0"
+            :aria-label="'Registrar compra de ' + p.nombre"
+            @click.stop="registrarCompraSinStock(p)"
+            @keydown="teclaActiva($event, () => registrarCompraSinStock(p))"
+          >
+            <span>
+              {{ p.nombre }}
+              <span class="det sin-stock-det">Sin stock · Registrar compra ›</span>
+            </span>
+            <span class="u-4c6d2f62">{{ fmt(p.precio) }}</span>
+          </div>
+          <div v-if="sinStockRestantes > 0" class="det sin-stock-mas">
+            Y {{ sinStockRestantes }} más. Sigue escribiendo para afinar.
+          </div>
+          <div class="u-7f03210f sin-stock-crear">
+            <button class="btn ghost u-65dfb412" @click="irAInventarioCrear">
+              Crear «{{ busqVenta.trim() }}» como producto nuevo
+            </button>
+          </div>
+        </template>
       </div>
 
       <!-- VENTA RÁPIDA (#9): algo no catalogado, sin crear el producto.
@@ -204,13 +233,14 @@
                   :id="'cant-' + i"
                   :value="it.cant"
                   type="text"
-                  inputmode="decimal"
+                  :inputmode="ventasStore.esPorPeso(it.productoId) ? 'decimal' : 'numeric'"
                   :placeholder="ventasStore.esPorPeso(it.productoId) ? 'Ej. 0.5' : ''"
                   @input="ventasStore.actualizarCantidadInput(it, ($event.target as HTMLInputElement).value)"
                   @blur="ventasStore.validarCant(it)"
                 />
                 <button
                   type="button"
+                  :disabled="todoElStock(it)"
                   @click="ventasStore.cambiarCant(it, 1)"
                   @click.stop
                   :aria-label="
@@ -224,6 +254,7 @@
               <div v-if="ventasStore.esPorPeso(it.productoId)" class="det u-79610eb9">
                 Se vende por peso: escribe decimales (0.25, 0.5, 1.5). Los botones van de 0.5 en 0.5.
               </div>
+              <div v-if="todoElStock(it)" class="det todo-el-stock">Todo el stock</div>
             </div>
             <div class="cart-field">
               <label :for="'precio-' + i">Precio</label>
@@ -234,27 +265,53 @@
                 type="text"
                 inputmode="decimal"
                 @input="it.precio = ($event.target as HTMLInputElement).value"
-                @blur="validarPrecio(it)"
+                @focus="enfocarPrecio(it, $event)"
+                @blur="validarPrecio(it, precioPrevio)"
               />
             </div>
           </div>
           <div class="cart-total-line">
             <span
-              >{{ fmt(it.precio) }} × {{ fmtCant(it.cant) }} =
+              >{{ fmt(estadosLineas[i].cobrado) }} × {{ fmtCant(it.cant) }} =
               <b class="u-39c5da7c">{{ fmt(ventasStore.subTotalItem(it)) }}</b></span
             >
-            <span class="pos">+{{ fmt(gananciaItem(it)) }}</span>
+            <span :class="estadosLineas[i].ganancia < 0 ? 'neg' : 'pos'">{{
+              estadosLineas[i].ganancia < 0 ? fmt(estadosLineas[i].ganancia) : '+' + fmt(estadosLineas[i].ganancia)
+            }}</span>
+          </div>
+          <!-- Oleada 1, ventas 5: precio cambiado visible con vuelta
+               en 1 toque; aviso de rebaja grande o bajo costo en la
+               misma línea, sin diálogo ni bloqueo. -->
+          <div v-if="estadosLineas[i].tipo !== 'normal'" class="precio-cambiado">
+            <span>
+              Normal {{ fmt(estadosLineas[i].normal) }} · cobras {{ fmt(estadosLineas[i].cobrado) }}
+              <template v-if="estadosLineas[i].tipo === 'rebaja'">(−{{ fmtPct(estadosLineas[i].pct) }} %)</template>
+              <template v-else>(+{{ fmt(estadosLineas[i].cobrado - estadosLineas[i].normal) }})</template>
+            </span>
+            <button type="button" class="link-btn" @click="ventasStore.volverAPrecioNormal(it)">
+              Volver a {{ fmt(estadosLineas[i].normal) }}
+            </button>
+          </div>
+          <div v-if="estadosLineas[i].bajoCosto" class="det aviso-bajo-costo">
+            Bajo costo: pierdes {{ fmt(-estadosLineas[i].ganancia) }} en esta línea.
+          </div>
+          <div v-else-if="estadosLineas[i].rebajaGrande" class="det aviso-rebaja-grande">
+            Rebaja grande: −{{ fmtPct(estadosLineas[i].pct) }} %. Revisa el precio.
           </div>
         </div>
-        <div class="total-box">
-          <span>TOTAL {{ fmt(ventasStore.totalCarrito) }}</span>
-          <span>Gan. {{ fmt(ventasStore.gananciaCarrito) }}</span>
+        <!-- Oleada 1, ventas 3: total + Cobrar fijos sobre la barra
+             inferior, sin scroll aunque el carrito sea largo. -->
+        <div class="cobrar-fijo">
+          <div class="total-box">
+            <span>TOTAL {{ fmt(ventasStore.totalCarrito) }}</span>
+            <span>Gan. {{ fmt(ventasStore.gananciaCarrito) }}</span>
+          </div>
+          <!-- H-E2 (lote r3): con la carga de inicio fallida el cobro queda
+               bloqueado (el composable también lo rechaza). -->
+          <button class="btn ok" @click="iniciarCobro()" :disabled="procesandoVenta || errorCargaInicio.length > 0">
+            {{ procesandoVenta ? 'Procesando...' : 'Cobrar venta' }}
+          </button>
         </div>
-        <!-- H-E2 (lote r3): con la carga de inicio fallida el cobro queda
-             bloqueado (el composable también lo rechaza). -->
-        <button class="btn ok" @click="iniciarCobro()" :disabled="procesandoVenta || errorCargaInicio.length > 0">
-          {{ procesandoVenta ? 'Procesando...' : 'Cobrar venta' }}
-        </button>
         <button class="btn ghost" @click="limpiarCarritoConfirmado()">
           <icon name="trash" :size="14" :color="'var(--mut)'"></icon> Limpiar carrito
         </button>
@@ -377,6 +434,8 @@
             ventaExpandida === v.id,
             itemsVenta(v).filter((i) => i.anulado).length,
             v.motivoAnulacion,
+            v.recibido,
+            v.vuelto,
           ]"
           :venta="v"
           :expandida="ventaExpandida === v.id"
@@ -457,6 +516,7 @@
         role="dialog"
         aria-modal="true"
         aria-label="Cobrar venta"
+        tabindex="-1"
         @keydown="atraparTabCobro"
       >
         <div class="cobro-scroll">
@@ -570,18 +630,39 @@
           <template v-if="cobroModal.metodoPago === 'efectivo'">
             <div class="u-4d1411da">
               <label class="u-4f571e53" for="cobro-recibido">Dinero recibido (opcional)</label>
-              <div class="u-8692c4a0">
-                <input
-                  class="u-8b4ab7f0"
-                  id="cobro-recibido"
-                  v-model="cobroModal.recibido"
-                  type="text"
-                  inputmode="decimal"
-                  placeholder="Vacío = monto exacto"
-                  autocomplete="off"
-                  @input="actualizarRecibido"
-                />
-                <button class="btn ghost u-c712eccc" type="button" @click="montoExacto">Monto exacto</button>
+              <input
+                class="u-8b4ab7f0"
+                id="cobro-recibido"
+                v-model="cobroModal.recibido"
+                type="text"
+                inputmode="decimal"
+                placeholder="Vacío = monto exacto"
+                autocomplete="off"
+                @input="teclearRecibido"
+              />
+              <!-- Oleada 1, ventas 3: chips de «con cuánto paga» en 1
+                   toque (nunca autoconfirman; re-tocar desmarca). -->
+              <div class="chips-recibido" role="group" aria-label="Con cuánto paga">
+                <button
+                  type="button"
+                  class="btn chip-recibido"
+                  :class="cobroModal.chipRecibido === 'exacto' ? 'pri' : 'ghost'"
+                  :aria-pressed="cobroModal.chipRecibido === 'exacto'"
+                  @click="elegirChipRecibido('exacto')"
+                >
+                  Exacto
+                </button>
+                <button
+                  v-for="chip in chipsRecibido"
+                  :key="chip"
+                  type="button"
+                  class="btn chip-recibido"
+                  :class="cobroModal.chipRecibido === chip ? 'pri' : 'ghost'"
+                  :aria-pressed="cobroModal.chipRecibido === chip"
+                  @click="elegirChipRecibido(chip)"
+                >
+                  ${{ fmtCant(chip) }}
+                </button>
               </div>
             </div>
             <div class="calc-total u-4d1411da">
@@ -631,7 +712,9 @@ import { useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';
 import { n, m } from '../utils/numero';
 import { fmt, fmtCant, fmtFH } from '../utils/formato';
-import { itemsVenta, METODOS_PAGO_VENTA_UI, etiquetaMetodoPago } from '../types';
+import { itemsVenta, METODOS_PAGO_VENTA_UI, etiquetaMetodoPago, estadoPrecioLinea } from '../types';
+import type { ItemCarrito } from '../types';
+import { sugerenciasRecibido } from '../utils/billetes';
 import { useVentasStore } from '../stores/useVentasStore';
 import { useProductosStore } from '../stores/useProductosStore';
 import { useConfigStore } from '../stores/useConfigStore';
@@ -691,6 +774,31 @@ onMounted(() => {
   ]);
 });
 const cfg = configStore.cfg;
+
+// ===== LÍNEAS DEL CARRITO (oleada 1, ventas 5/#5) =====
+/** Estado de precio + ganancia secuencial de cada línea, en orden. */
+const estadosLineas = computed(() =>
+  ventasStore.carrito.map((it, i) => {
+    const ganancia = gananciaItem(it, i);
+    return { ...estadoPrecioLinea(it, cfg.umbralDescuentoPct, ganancia), ganancia };
+  })
+);
+/** % sin decimales si es entero (10 %), con uno si no (12.5 %). */
+function fmtPct(pct: number): string {
+  return Number.isInteger(pct) ? String(pct) : pct.toFixed(1);
+}
+/** ¿Ya está todo el stock en el carrito? El + se apaga y se dice. */
+function todoElStock(it: ItemCarrito): boolean {
+  if (it.ventaRapida) return false;
+  const disponible = stock(it.productoId);
+  return disponible > 0 && ventasStore.sumaEnCarrito(it.productoId) >= disponible;
+}
+/** Precio antes de tocar el campo: vacío/inválido al salir lo restaura. */
+const precioPrevio = ref('');
+function enfocarPrecio(it: ItemCarrito, e: FocusEvent) {
+  precioPrevio.value = String(it.precio);
+  (e.target as HTMLInputElement).select();
+}
 
 // ===== MODO EMPLEADO V2 (Lote A6, Corrección 3) =====
 // El modo efectivo es el legado (sin identidad) o la sesión de un
@@ -759,7 +867,9 @@ const {
   ventaRapidaAbierta,
   ventaRapidaForm,
   buscadorVentaRef,
-  coincidenciasSinStock,
+  sinStockMostrados,
+  sinStockRestantes,
+  registrarCompraSinStock,
   agregarVentaRapida,
   irAInventarioCrear,
   agregarAlCarrito,
@@ -778,18 +888,22 @@ const {
   procesandoVenta,
   iniciarCobro,
   calcBilletes,
-  actualizarRecibido,
-  montoExacto,
+  teclearRecibido,
+  elegirChipRecibido,
   confirmarPago,
   cerrarCobro,
 } = useCobro();
+/** Chips de «con cuánto paga» según el total vivo de la hoja. */
+const chipsRecibido = computed(() => sugerenciasRecibido(cobroModal.total));
 
 /**
- * P1-C: modal de cobro como diálogo accesible.
- * - Autofocus en «Dinero recibido» al abrir el cobro y al volver a
- *   efectivo (solo cuando el método es efectivo: en transferencia o
- *   tarjeta ese campo no existe).
- * - Focus trap: el Tab no se escapa del diálogo mientras está abierto.
+ * Modal de cobro como diálogo accesible (oleada 1, ventas 3): el
+ * teclado solo sale cuando hace falta. Al abrir en efectivo y al
+ * volver a efectivo el foco va al contenedor del diálogo
+ * (tabindex="-1": el trap y Escape siguen funcionando), NO a
+ * «recibido» ni a «Confirmar pago» (Enter confirmaría por
+ * accidente). Con los chips, teclear es el caso raro: el teclado
+ * aparece al tocar «recibido». En fiado se enfoca el cliente.
  */
 const cobroModalRef = ref<HTMLElement | null>(null);
 // Vencimiento plegado con estado propio (ver InventarioView).
@@ -800,22 +914,21 @@ watch(
     if (fecha) vencimientoAbierto.value = true;
   }
 );
-function enfocarRecibido() {
-  if (cobroModal.metodoPago !== 'efectivo') return;
+function enfocarDialogoCobro() {
   void nextTick(() => {
-    (document.getElementById('cobro-recibido') as HTMLInputElement | null)?.focus();
+    cobroModalRef.value?.focus();
   });
 }
 watch(
   () => ui.cobroAbierto,
   (abierto) => {
-    if (abierto) enfocarRecibido();
+    if (abierto && cobroModal.metodoPago === 'efectivo') enfocarDialogoCobro();
   }
 );
 watch(
   () => cobroModal.metodoPago,
   (metodo) => {
-    if (metodo === 'efectivo' && ui.cobroAbierto) enfocarRecibido();
+    if (metodo === 'efectivo' && ui.cobroAbierto) enfocarDialogoCobro();
     // Al elegir fiado, el foco va al cliente (obligatorio): es el primer
     // campo que hay que llenar antes de confirmar.
     if (metodo === 'fiado' && ui.cobroAbierto) {
@@ -843,6 +956,11 @@ function atraparTabCobro(e: KeyboardEvent) {
   const primero = focos[0];
   const ultimo = focos[focos.length - 1];
   const activo = document.activeElement as HTMLElement | null;
+  if (activo === box) {
+    e.preventDefault();
+    (e.shiftKey ? ultimo : primero).focus();
+    return;
+  }
   if (e.shiftKey && activo === primero) {
     e.preventDefault();
     ultimo.focus();

@@ -12,7 +12,7 @@ import { P } from '../utils/persistencia';
 import { db, seguimiento } from '../db';
 import { firmaVenta } from '../services/modoEmpleado';
 import { empleadoParaFirmar } from '../stores/empleadosDormidos';
-import { aplicarLotesEnBD } from '../services/fifo';
+import { aplicarLotesEnBD, calcFIFO, simularLotes, consumirSimulado } from '../services/fifo';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
 import { conWatchdogVerificado, type OpcionesWatchdogVerificado } from '../utils/watchdog';
@@ -115,6 +115,9 @@ export function useCobro() {
     clienteId: '',
     clienteNombre: '',
     fechaVencimiento: '',
+    /** Chip de «con cuánto paga» activo (oleada 1, ventas 3):
+     * 'exacto', el monto del chip, o null si se tecleó a mano. */
+    chipRecibido: null as 'exacto' | number | null,
   });
   const denominaciones = DENOMINACIONES;
   const procesandoVenta = ref(false);
@@ -127,6 +130,18 @@ export function useCobro() {
     () => [cobroModal.recibido, cobroModal.totalContado],
     () => {
       ui.cobroConDatos = cobroModal.recibido.trim() !== '' || cobroModal.totalContado > 0;
+    }
+  );
+  // Total vivo en la hoja de cobro (oleada 1, #5): si el carrito
+  // cambia con el cobro abierto (cantidad topada, otra pestaña), el
+  // total y falta/sobra se recalculan del carrito, nunca queda el
+  // total viejo de cuando se abrió.
+  watch(
+    () => ventasStore.totalCarrito,
+    (total) => {
+      if (!ui.cobroAbierto) return;
+      cobroModal.total = total;
+      actualizarRecibido();
     }
   );
   /** A-E3: elemento que tenia el foco al abrir el cobro (el boton
@@ -169,6 +184,9 @@ export function useCobro() {
 
     // Detectar ventas con perdida
     const conPerdida: { nombre: string; ingreso: number; costo: number; perdida: number }[] = [];
+    // FIFO secuencial entre líneas del mismo producto (oleada 1):
+    // cada línea consume la copia simulada que dejó la anterior.
+    const lotesSimulados = simularLotes(lotesStore.lotes);
     for (const it of ventasStore.carrito) {
       // P12: la pérdida se mide contra lo que paga el cliente (precio
       // con descuento), no contra el catálogo.
@@ -182,8 +200,9 @@ export function useCobro() {
         }
         continue;
       }
-      const f = lotesStore.calcFIFO(it.productoId, n(it.cant));
+      const f = calcFIFO(it.productoId, n(it.cant), lotesSimulados);
       if (f.error) continue;
+      consumirSimulado(lotesSimulados, f.lotesUsados);
       const ingreso = precioCobrado * n(it.cant);
       if (ingreso < f.costoTotal - 0.01) {
         conPerdida.push({ nombre: it.nombre, ingreso, costo: f.costoTotal, perdida: f.costoTotal - ingreso });
@@ -202,6 +221,7 @@ export function useCobro() {
       cobroModal.clienteId = '';
       cobroModal.clienteNombre = '';
       cobroModal.fechaVencimiento = '';
+      cobroModal.chipRecibido = null;
       ui.cobroAbierto = true;
     };
 
@@ -227,9 +247,40 @@ export function useCobro() {
   /** Recalcula falta/sobra contra el total a partir del dinero recibido. */
   function actualizarRecibido() {
     const recibido = n(cobroModal.recibido);
+    // Vacío/0 = pago exacto (misma semántica que confirmarPago): no
+    // hay «falta» que mostrar, aunque el campo se haya tecleado antes.
+    if (!(recibido > 0)) {
+      cobroModal.falta = 0;
+      cobroModal.sobra = 0;
+      return;
+    }
     const diff = m(recibido - cobroModal.total);
     cobroModal.falta = diff < 0 ? Math.abs(diff) : 0;
     cobroModal.sobra = diff > 0 ? diff : 0;
+  }
+
+  /** Tecleo manual en «recibido»: desmarca cualquier chip activo. */
+  function teclearRecibido() {
+    cobroModal.chipRecibido = null;
+    actualizarRecibido();
+  }
+
+  /**
+   * Chip de «con cuánto paga» (oleada 1, ventas 3): rellena el
+   * recibido y muestra el vuelto en vivo; NUNCA autoconfirma.
+   * Tocar el chip activo otra vez lo desmarca y vuelve a vacío
+   * (= exacto). «Exacto» deja el campo vacío: vacío ya es exacto y
+   * no nace un «recibido = total» ambiguo que se guardaría.
+   */
+  function elegirChipRecibido(chip: 'exacto' | number) {
+    if (cobroModal.chipRecibido === chip) {
+      cobroModal.chipRecibido = null;
+      cobroModal.recibido = '';
+    } else {
+      cobroModal.chipRecibido = chip;
+      cobroModal.recibido = chip === 'exacto' ? '' : String(chip);
+    }
+    actualizarRecibido();
   }
 
   function calcBilletes() {
@@ -237,6 +288,7 @@ export function useCobro() {
     cobroModal.totalContado = m(contado);
     // El conteo alimenta el campo de recibido: es el mismo dinero.
     cobroModal.recibido = String(contado);
+    cobroModal.chipRecibido = null;
     actualizarRecibido();
   }
 
@@ -246,10 +298,16 @@ export function useCobro() {
     calcBilletes();
   }
 
-  /** Atajo (MEJORAS 2.5): el cliente paga el monto exacto, sin vuelto. */
+  /** Atajo: pago exacto = campo vacío (oleada 1: exacto no se guarda). */
   function montoExacto() {
-    cobroModal.recibido = String(cobroModal.total);
-    actualizarRecibido();
+    elegirChipRecibido('exacto');
+    if (cobroModal.chipRecibido === null) {
+      // Ya estaba en Exacto y el re-toque lo desmarcó: este atajo
+      // siempre deja exacto, no alterna.
+      cobroModal.chipRecibido = 'exacto';
+      cobroModal.recibido = '';
+      actualizarRecibido();
+    }
   }
 
   async function procesarVenta(timeoutMs = 15000, opcionesVerificacion: OpcionesWatchdogVerificado = {}) {
@@ -259,6 +317,16 @@ export function useCobro() {
     // la misma venta dos veces.
     if (procesandoVenta.value) return;
     procesandoVenta.value = true;
+    // Copia para «Deshacer» el cobro recién hecho (oleada 1, ventas
+    // 3): se toma ANTES de vaciar el carrito y solo se restaura si
+    // al deshacer el carrito sigue vacío (nunca se pisa el siguiente).
+    const copiaCarrito = ventasStore.carrito.map((it) => ({ ...it }));
+    const copiaCobro = {
+      metodoPago: cobroModal.metodoPago,
+      clienteId: cobroModal.clienteId,
+      clienteNombre: cobroModal.clienteNombre,
+      fechaVencimiento: cobroModal.fechaVencimiento,
+    };
     try {
       // H-E2 (lote r3): defensa en profundidad — el modal pudo abrirse
       // antes de que la carga fallara; el cobro nunca opera sobre datos
@@ -289,18 +357,37 @@ export function useCobro() {
       let tot = 0;
       let gan = 0;
       const todos: import('../types').LoteUsado[] = [];
+      // FIFO secuencial (oleada 1, ventas 5): dos líneas del mismo
+      // producto a distinto precio consumen lotes en orden, sin
+      // contar los mismos lotes viejos dos veces.
+      const lotesSimulados = simularLotes(lotesStore.lotes);
       for (const it of ventasStore.carrito) {
         const c = n(it.cant);
         const prCat = n(it.precio);
-        // P12: el cliente paga el catálogo menos el descuento por
-        // unidad (limitado al catálogo: nunca negativo). El FIFO no se
-        // toca: el costo depende de la cantidad, no del precio cobrado.
+        // `it.precio` es lo cobrado (la UI edita ese campo y nadie
+        // escribe `it.descuento`): el descuento se DERIVA solo aquí,
+        // al guardar, contra la foto `precioNormal` de cuando entró
+        // la línea (oleada 1, ventas 5). Derivarlo en el carrito
+        // cobraría y fiaría de menos en silencio (doble descuento).
         const descRaw = it.descuento == null || it.descuento === '' ? 0 : Number(it.descuento);
-        const descuentoUnitario = m(Math.min(Math.max(descRaw, 0), prCat));
         const pr = precioConDescuento(prCat, descRaw);
-        // Solo se guarda el catálogo cuando hubo descuento: sin él la
-        // venta queda con la forma de siempre.
-        const conDescuento = descuentoUnitario > 0 ? { precioOriginal: prCat, descuento: descuentoUnitario } : {};
+        let conDescuento: { precioOriginal?: number; descuento?: number } = {};
+        if (!it.ventaRapida && it.precioNormal != null && it.precioNormal !== '') {
+          const normal = m(n(it.precioNormal));
+          if (normal > 0 && pr < normal) {
+            conDescuento = { precioOriginal: normal, descuento: m(normal - pr) };
+          } else if (normal > 0 && pr > normal) {
+            // Recargo: queda registrado el normal, sin descuento
+            // negativo (descuentoDeItemVenta sigue dando 0).
+            conDescuento = { precioOriginal: normal };
+          }
+        } else {
+          // Venta rápida o carrito viejo sin foto: comportamiento P12
+          // de siempre con el descuento programático, sin inventar
+          // rebaja contra el catálogo fresco.
+          const descuentoUnitario = m(Math.min(Math.max(descRaw, 0), prCat));
+          conDescuento = descuentoUnitario > 0 ? { precioOriginal: prCat, descuento: descuentoUnitario } : {};
+        }
         // Venta rápida (#9): sin FIFO ni lotes — el costo es el escrito
         // a mano (0 por defecto) y no se descuenta stock de nada.
         if (it.ventaRapida) {
@@ -322,8 +409,9 @@ export function useCobro() {
           gan = m(gan + (sub - costoTotal));
           continue;
         }
-        const f = lotesStore.calcFIFO(it.productoId, c);
+        const f = calcFIFO(it.productoId, c, lotesSimulados);
         if (f.error) throw new Error('"' + it.nombre + '": ' + f.error);
+        consumirSimulado(lotesSimulados, f.lotesUsados);
         const sub = pr * c;
         items.push({
           productoId: it.productoId,
@@ -351,9 +439,15 @@ export function useCobro() {
         const ids = [...new Set(ventasStore.carrito.filter((it) => !it.ventaRapida).map((it) => it.productoId))];
         const frescos = ids.length > 0 ? await db.productos.bulkGet(ids) : [];
         const precioFresco = new Map(frescos.filter((p) => p).map((p) => [p!.id, n(p!.precio)]));
-        precioAnterior = ventasStore.carrito.some(
-          (it) => !it.ventaRapida && precioFresco.has(it.productoId) && precioFresco.get(it.productoId) !== n(it.precio)
-        );
+        // Contra la FOTO normal, no contra lo cobrado: una rebaja
+        // mayorista deliberada ya no marca «precio anterior» falso;
+        // marca solo si el catálogo cambió con el carrito abierto.
+        // Sin foto (carrito viejo) se compara lo cobrado, como antes.
+        precioAnterior = ventasStore.carrito.some((it) => {
+          if (it.ventaRapida || !precioFresco.has(it.productoId)) return false;
+          const referencia = it.precioNormal != null && it.precioNormal !== '' ? m(n(it.precioNormal)) : n(it.precio);
+          return precioFresco.get(it.productoId) !== referencia;
+        });
       } catch (e) {
         // Sin precios frescos no se puede afirmar nada: la venta se cobra
         // igual y sin marca (nunca bloquear un cobro por este aviso).
@@ -412,6 +506,20 @@ export function useCobro() {
         empleadoStore.haySesionEmpleado ? empleadoStore.empleadoActivo : null,
         seguimiento.idDispositivo
       );
+      // Recibido/vuelto (oleada 1, ventas 3): solo si hubo recibido
+      // tecleado o chip en efectivo y difirió del total. Exacto
+      // (vacío, chip Exacto o monto exacto tecleado) = campos
+      // ausentes, como las ventas viejas. Si faltó y se confirmó
+      // igual, va el recibido sin vuelto (nunca vuelto negativo).
+      const recibidoNum = cobroModal.metodoPago === 'efectivo' ? n(cobroModal.recibido) : 0;
+      const conRecibido =
+        recibidoNum > 0 && m(recibidoNum) !== m(tot)
+          ? {
+              recibido: m(recibidoNum),
+              ...(recibidoNum > tot ? { vuelto: m(recibidoNum - tot) } : {}),
+            }
+          : {};
+      const vueltoDado = 'vuelto' in conRecibido ? (conRecibido.vuelto as number) : 0;
       const venta = {
         id: ventaId,
         fecha: new Date().toISOString(),
@@ -421,6 +529,7 @@ export function useCobro() {
         anulada: false,
         metodoPago: cobroModal.metodoPago,
         ...firma,
+        ...conRecibido,
         ...(precioAnterior ? { precioAnterior: true } : {}),
       };
 
@@ -491,25 +600,64 @@ export function useCobro() {
       localStorage.removeItem('carritoPro');
       ui.cobroAbierto = false;
       procesandoVenta.value = false;
-      toastMsg(
-        guardadaTrasTimeout
-          ? `Venta guardada (tardó más de lo normal): ${fmt(tot)} — revisa el historial, no la cobres de nuevo`
-          : esFiado
-            ? `Venta fiada: ${fmt(tot)} — ${cobroModal.clienteNombre.trim()} debe ${fmt(tot)}`
-            : `Venta exitosa: ${fmt(tot)}`
+      // «Deshacer» el cobro recién hecho (oleada 1, ventas 3): PIN
+      // primero si está activo (sin PIN no hay atajo nuevo; con PIN
+      // no se abre agujero), después anularVenta con motivo fijo
+      // reconocible. El carrito solo se restaura si sigue vacío.
+      // Doble toque: la guarda local + la de anularVenta.
+      let deshaciendo = false;
+      const deshacerCobro = () => {
+        if (deshaciendo || ui.prompt.activo) return;
+        ui.pedirPin(() => {
+          if (deshaciendo) return;
+          deshaciendo = true;
+          void (async () => {
+            try {
+              await ventasStore.anularVenta(ventaId, 'Error al cobrar (deshacer)');
+              ui.reciboAbierto = false;
+              ui.deshacerVentaRecibo = null;
+              if (ventasStore.carrito.length === 0) {
+                ventasStore.carrito = copiaCarrito.map((it) => ({ ...it }));
+                cobroModal.metodoPago = copiaCobro.metodoPago;
+                cobroModal.clienteId = copiaCobro.clienteId;
+                cobroModal.clienteNombre = copiaCobro.clienteNombre;
+                cobroModal.fechaVencimiento = copiaCobro.fechaVencimiento;
+                toastMsg('Venta anulada. El carrito volvió como estaba.');
+              } else {
+                toastMsg('Venta anulada. El carrito actual no se tocó.');
+              }
+            } catch (e) {
+              deshaciendo = false;
+              toastMsg('No se pudo deshacer: ' + mensajeErrorClaro(e) + '. Anúlala desde el historial.', TOAST.BAD);
+            }
+          })();
+        });
+      };
+      // Recibo digital: solo si el ajuste está activado. Con recibo,
+      // el Deshacer va DENTRO del recibo; sin recibo, en el toast.
+      // Nunca los dos.
+      const conRecibo = recibo.ofrecerRecibo(
+        venta,
+        n(cobroModal.recibido),
+        esFiado ? cobroModal.clienteNombre.trim() : undefined
       );
-      // Recibo digital (falta 4 del análisis de mercado): solo se
-      // ofrece si el ajuste está activado (viene apagado por defecto);
-      // con el ajuste apagado ofrecerRecibo no hace nada y la venta
-      // termina como antes. El recibido sale del modal de cobro (0 =
-      // pago exacto) y el cliente, del fiado.
+      ui.deshacerVentaRecibo = conRecibo ? deshacerCobro : null;
+      const textoExito = guardadaTrasTimeout
+        ? `Venta guardada (tardó más de lo normal): ${fmt(tot)} — revisa el historial, no la cobres de nuevo`
+        : esFiado
+          ? `Venta fiada: ${fmt(tot)} — ${cobroModal.clienteNombre.trim()} debe ${fmt(tot)}`
+          : `Venta exitosa: ${fmt(tot)}` + (vueltoDado > 0 ? ` · Vuelto ${fmt(vueltoDado)}` : '');
+      if (conRecibo) {
+        toastMsg(textoExito);
+      } else {
+        toastMsg(textoExito, TOAST.OK, 'Deshacer', deshacerCobro, 8000);
+      }
       if (firmaSinSaber) {
         toastMsg(
           'No se pudo cargar quién cobra (¿sin internet?): la venta quedó firmada como jefe. Si la cobró un empleado, no quedó a su nombre.',
           TOAST.WARN
         );
       }
-      recibo.ofrecerRecibo(venta, n(cobroModal.recibido), esFiado ? cobroModal.clienteNombre.trim() : undefined);
       try {
         if (window.Log)
           window.Log.evento('venta-guardada', { id: venta.id, items: items.length, total: tot, ganancia: gan });
@@ -683,6 +831,8 @@ export function useCobro() {
     iniciarCobro,
     calcBilletes,
     actualizarRecibido,
+    teclearRecibido,
+    elegirChipRecibido,
     sumarBillete,
     montoExacto,
     procesarVenta,

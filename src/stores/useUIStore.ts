@@ -51,6 +51,10 @@ export const useUIStore = defineStore('ui', () => {
   // el botón atrás de Android pueda cerrarlo como los demás.
   const reciboAbierto = ref(false);
   const reciboDatos = ref<DatosRecibo | null>(null);
+  /** «Deshacer venta» dentro del recibo recién cobrado (oleada 1,
+   * ventas 3): solo vive mientras el recibo está abierto; sin
+   * recibo el Deshacer va en el toast. Nunca los dos. */
+  const deshacerVentaRecibo = ref<(() => void) | null>(null);
   // P1-C: el cobro tiene algo tecleado (recibido o conteo de billetes).
   // Lo pone useCobro; el botón atrás de Android (main.ts) y el botón
   // Cancelar del modal piden confirmación antes de descartarlo.
@@ -291,6 +295,7 @@ export const useUIStore = defineStore('ui', () => {
     }
     if (reciboAbierto.value) {
       reciboAbierto.value = false;
+      deshacerVentaRecibo.value = null;
       return 'cerrado';
     }
     if (ajustesAbierto.value) {
@@ -538,6 +543,7 @@ export const useUIStore = defineStore('ui', () => {
     cobroConDatos,
     reciboAbierto,
     reciboDatos,
+    deshacerVentaRecibo,
     cuentaAbierta,
     syncAbierto,
     // búsqueda y filtros (C-P6)

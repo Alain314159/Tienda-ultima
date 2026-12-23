@@ -186,7 +186,13 @@ describe('procesarVenta: transacción FIFO + persistencia', () => {
     expect(useUIStore().cobroAbierto).toBe(false);
     expect(procesandoVenta.value).toBe(false);
     expect(localStorage.getItem('carritoPro')).toBeNull();
-    expect(toastMsg).toHaveBeenCalledWith('Venta exitosa: $90.00');
+    expect(toastMsg).toHaveBeenCalledWith(
+      'Venta exitosa: $90.00',
+      expect.anything(),
+      'Deshacer',
+      expect.any(Function),
+      8000
+    );
   });
 
   it('venta multi-lote consume FIFO en orden de fecha', async () => {
@@ -302,7 +308,13 @@ describe('procesarVenta: transacción FIFO + persistencia', () => {
     expect(v.items).toHaveLength(2);
     expect(v.total).toBe(32); // 2*10 + 3*4
     expect(v.ganancia).toBe(32 - (2 * 5 + 3 * 2)); // 13
-    expect(toastMsg).toHaveBeenCalledWith('Venta exitosa: $32.00');
+    expect(toastMsg).toHaveBeenCalledWith(
+      'Venta exitosa: $32.00',
+      expect.anything(),
+      'Deshacer',
+      expect.any(Function),
+      8000
+    );
   });
 });
 
