@@ -43,6 +43,14 @@ export interface Compra {
    */
   origenGastoId?: string | null;
   origenGastoConcepto?: string;
+  /**
+   * Sello de la conversión «No era gasto» que creó esta fila
+   * (revisión oleada 2, P1-2): todas las filas destino de una misma
+   * conversión comparten sello. Si los dos teléfonos convierten el
+   * mismo gasto a destinos o divisiones distintas, al sincronizar
+   * sobrevive una sola conversión y la otra se descarta con rastro.
+   */
+  origenGastoConversion?: string;
 }
 
 /**

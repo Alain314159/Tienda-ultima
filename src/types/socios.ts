@@ -107,6 +107,8 @@ export interface Retiro {
    */
   origenGastoId?: string | null;
   origenGastoConcepto?: string;
+  /** Sello de la conversión «No era gasto» (ver Compra.origenGastoConversion). */
+  origenGastoConversion?: string;
 }
 
 export interface Distribucion {

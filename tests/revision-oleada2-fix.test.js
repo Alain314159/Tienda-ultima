@@ -440,3 +440,109 @@ describe('P1-3 editar compra de bolsillo desde Compras', () => {
     w.unmount();
   });
 });
+
+describe('P1-2 «No era gasto» en dos teléfonos', () => {
+  async function marca(tabla, registroId, ts, dispositivo) {
+    await db.cambios.add({ tabla, registroId, tipo: 'put', ts, dispositivo, propagar: 0 });
+  }
+  async function sembrarCompraDestino(conversion, ts, { vendida = 0 } = {}) {
+    await db.compras.put({
+      id: 'c-gasto-g1',
+      fecha: FECHA,
+      productoId: 'p1',
+      productoNombre: 'Arroz',
+      cantidad: 2,
+      costo: 150,
+      total: 300,
+      anulada: false,
+      origenGastoId: 'g1',
+      origenGastoConcepto: 'Arroz',
+      origenGastoConversion: conversion,
+    });
+    await db.lotes.put({
+      id: 'l-gasto-g1',
+      compraId: 'c-gasto-g1',
+      productoId: 'p1',
+      productoNombre: 'Arroz',
+      cantidadInicial: 2,
+      cantidadVendida: vendida,
+      costo: 150,
+      fecha: FECHA,
+    });
+    await marca('compras', 'c-gasto-g1', ts, 'dev-a');
+  }
+  async function sembrarRetiroDestino(id, monto, tipoRetiro, conversion, ts) {
+    await db.retiros.put({
+      id,
+      fecha: FECHA,
+      monto,
+      concepto: 'Dinero que sacó (antes anotado como gasto: Arroz)',
+      tipoRetiro,
+      socioId: null,
+      origenGastoId: 'g1',
+      origenGastoConcepto: 'Arroz',
+      origenGastoConversion: conversion,
+    });
+    await marca('retiros', id, ts, 'dev-b');
+  }
+
+  it('compra en un teléfono y retiro en el otro: sobrevive un destino y la caja sale una vez', async () => {
+    await preparar({ capitalInicial: 1000 });
+    await sembrarCompraDestino('conv-a', 1000);
+    await sembrarRetiroDestino('r-gasto-g1-g', 300, 'ganancia', 'conv-b', 2000);
+    expect(await saldoCajaFresco(1000)).toBe(400);
+    const res = await aplicarRemotas({ db, seg: seguimiento }, [], 'prueba');
+    expect(await db.compras.get('c-gasto-g1')).toBeUndefined();
+    expect(await db.lotes.get('l-gasto-g1')).toBeUndefined();
+    expect((await db.retiros.get('r-gasto-g1-g')).monto).toBe(300);
+    expect(await saldoCajaFresco(1000)).toBe(700);
+    const descartes = (await db.descartes.toArray()).filter((d) => d.motivo === 'conversion-gasto-duplicada');
+    expect(descartes).toHaveLength(1);
+    expect(descartes[0].datos.conversionSuperviviente).toBe('conv-b');
+    expect(res.avisos.some((a) => a.includes('dos teléfonos'))).toBe(true);
+    const otra = await aplicarRemotas({ db, seg: seguimiento }, [], 'prueba');
+    expect(otra.descartes).toBe(0);
+  });
+
+  it('retiro con división distinta: converge al total del gasto, sin sumar de más', async () => {
+    await sembrarRetiroDestino('r-gasto-g1-g', 300, 'ganancia', 'conv-a', 2000);
+    await sembrarRetiroDestino('r-gasto-g1-c', 200, 'capital', 'conv-b', 1000);
+    await aplicarRemotas({ db, seg: seguimiento }, [], 'prueba');
+    const retiros = await db.retiros.toArray();
+    expect(retiros).toHaveLength(1);
+    expect(retiros[0].monto).toBe(300);
+  });
+
+  it('si la compra ya se vendió, la compra sobrevive aunque el retiro sea más nuevo', async () => {
+    await sembrarCompraDestino('conv-a', 1000, { vendida: 1 });
+    await sembrarRetiroDestino('r-gasto-g1-g', 300, 'ganancia', 'conv-b', 2000);
+    await aplicarRemotas({ db, seg: seguimiento }, [], 'prueba');
+    expect(await db.compras.get('c-gasto-g1')).toBeTruthy();
+    expect(await db.retiros.get('r-gasto-g1-g')).toBeUndefined();
+  });
+
+  it('fantasma 500 + ganancia 100 + gasto 300: no crea capital 200, el gasto queda intacto', async () => {
+    await sembrarVenta({ total: 100, ganancia: 100 });
+    await db.capital.put({
+      id: 'k-fantasma',
+      fecha: FECHA,
+      monto: 500,
+      nota: 'Ganancia dejada en la tienda',
+      socioId: null,
+      traspasoId: 'trasp-fantasma',
+    });
+    await db.gastos.put({
+      id: 'g1',
+      fecha: FECHA,
+      categoria: 'Otros',
+      concepto: 'Arroz',
+      monto: 300,
+      saleDeCaja: true,
+      movId: 'mc-g1',
+    });
+    await db.movCaja.put({ id: 'mc-g1', fecha: FECHA, tipo: 'egreso', monto: 300, concepto: 'Gasto: Arroz' });
+    await expect(reclasificarGastoARetiro('g1')).rejects.toThrow(/No se puede cambiar/);
+    expect(await db.gastos.get('g1')).toBeTruthy();
+    expect(await db.retiros.toArray()).toHaveLength(0);
+  });
+});

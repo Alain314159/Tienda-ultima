@@ -23,9 +23,12 @@
  *   nada. Doble toque: la segunda vez el gasto ya no existe y avisa,
  *   sin duplicar destino.
  * - Ids de destino deterministas desde el gasto (`c-gasto-<id>`,
- *   `r-gasto-<id>-g`…): si los dos teléfonos convierten el mismo
- *   gasto sin verse, crean LA MISMA fila y gana una sola por LWW, en
- *   vez de dos compras/retiros que duplican.
+ *   `r-gasto-<id>-g`…) y sello de conversión compartido
+ *   (`origenGastoConversion`): si los dos teléfonos convierten el
+ *   mismo gasto sin verse a destinos o divisiones distintas, el
+ *   motor de sync deja UNA sola conversión viva y descarta la otra
+ *   con rastro (P1-2); los ids solos no bastaban (compra + retiro
+ *   coexistían y la caja salía dos veces).
  * - Período cerrado: no se convierte (guardas de siempre). Sin
  *   asiento compensatorio: distorsionaría el período actual y se
  *   duplicaría al deshacer el cierre. La salida es deshacer el último
@@ -41,6 +44,8 @@ import { fmt } from '../utils/formato';
 import { assertFechaEnPeriodoActual } from '../utils/periodo';
 import { gananciasAcumuladasFrescas, capitalTotalFresco } from './ganancias';
 import { dividirSalidaDueno } from '../stores/useCapitalStore';
+import { fantasmaTraspaso } from './traspasoGanancia';
+import { genId } from '../utils/id';
 import type { Gasto } from '../types';
 
 /** Foto del gasto al abrir la hoja: si cambia, la conversión aborta. */
@@ -129,7 +134,12 @@ export async function reclasificarGastoARetiro(
       const cfg = (await db.config.get('cfg'))?.value as
         { periodoInicio?: string; capitalInicial?: number } | undefined;
       const gananciaDisp = m((await gananciasAcumuladasFrescas(cfg?.periodoInicio)) - retiradoGanancia);
-      const capitalDisp = m((await capitalTotalFresco(cfg?.capitalInicial)) - retiradoCapital);
+      // Igual que la salida del dueño: el fantasma de un par de
+      // traspaso a medias no es capital disponible (P1-2). Sin
+      // restarlo, un aporte huérfano de 500 dejaba convertir un
+      // gasto de 300 en retiro de capital que nadie puso.
+      const fantasma = fantasmaTraspaso(await db.capital.toArray(), frescos);
+      const capitalDisp = m((await capitalTotalFresco(cfg?.capitalInicial)) - retiradoCapital - fantasma);
       const division = dividirSalidaDueno(monto, gananciaDisp, capitalDisp);
       if (!division) {
         throw new Error(
@@ -141,6 +151,9 @@ export async function reclasificarGastoARetiro(
         );
       }
       const concepto = 'Dinero que sacó (antes anotado como gasto: ' + (g.concepto || 'gasto') + ')';
+      // Sello de esta conversión (P1-2): si el otro teléfono convierte
+      // el mismo gasto a otra cosa, al sincronizar sobrevive una sola.
+      const conversion = genId('conv');
       retiroIds = [];
       if (division.deGanancia > 0) {
         const id = 'r-gasto-' + g.id + '-g';
@@ -154,6 +167,7 @@ export async function reclasificarGastoARetiro(
           socioId: null,
           origenGastoId: g.id,
           origenGastoConcepto: g.concepto || '',
+          origenGastoConversion: conversion,
         });
       }
       if (division.deCapital > 0) {
@@ -168,6 +182,7 @@ export async function reclasificarGastoARetiro(
           socioId: null,
           origenGastoId: g.id,
           origenGastoConcepto: g.concepto || '',
+          origenGastoConversion: conversion,
         });
       }
     }
@@ -265,6 +280,7 @@ export async function reclasificarGastoACompra(
         anulada: false,
         origenGastoId: g.id,
         origenGastoConcepto: g.concepto || '',
+        origenGastoConversion: genId('conv'),
       });
       await P(db.lotes, {
         id: loteId,

@@ -500,6 +500,160 @@ async function avisarConsumosSinCubrir(db: Dexie, ventasAplicadas: FilaRemota[],
   });
 }
 
+/**
+ * Reconciliación de conversiones «No era gasto» (revisión oleada 2,
+ * P1-2). Los ids destino deterministas no bastaban: si un teléfono
+ * convierte el gasto en compra y el otro en retiro (o en retiro con
+ * otra división ganancia/capital), al sincronizar coexistían los dos
+ * destinos y la caja salía dos veces (o el retiro sumaba de más).
+ * Cada conversión sella sus filas con `origenGastoConversion`; aquí,
+ * tras aplicar el lote, por cada gasto de origen con más de una
+ * conversión viva sobrevive UNA: la de marca (ts, dispositivo) más
+ * reciente entre sus filas, desempate por clave. Excepción: si la
+ * compra ya tiene mercancía vendida, la compra sobrevive (deshacerla
+ * inventaría stock negativo); el retiro perdedor se descarta.
+ * La conversión perdedora se borra con lápida propagable (la otra
+ * copia la borra al llegarle y una fila vieja que reaparezca pierde
+ * contra la lápida) y queda rastro en `descartes` con motivo
+ * 'conversion-gasto-duplicada'. Si pierde la compra, mueren también
+ * su lote y el aporte de bolsillo vinculado (sin compra que lo
+ * respalde sería capital fantasma). Filas viejas sin sello cuentan
+ * como una conversión por tabla ('legacy-compra'/'legacy-retiro').
+ * Corre dentro de la transacción de aplicarRemotas.
+ */
+async function reconciliarConversionesGasto(
+  db: Dexie,
+  seg: Seguimiento,
+  cambios: Dexie.Table<Cambio, number>,
+  descartes: Dexie.Table<Descarte, number>,
+  res: ResultadoAplicar,
+  tocadas: Set<string>,
+  origen: string
+): Promise<void> {
+  type Fila = Record<string, unknown> & { id: string };
+  const compras = ((await db.table('compras').toArray()) as Fila[]).filter(
+    (c) => typeof c.origenGastoId === 'string' && c.origenGastoId && !c.anulada
+  );
+  const retiros = ((await db.table('retiros').toArray()) as Fila[]).filter(
+    (r) => typeof r.origenGastoId === 'string' && r.origenGastoId && !r.anulado && Number(r.monto) > 0
+  );
+  if (compras.length === 0 && retiros.length === 0) return;
+  interface Conversion {
+    clave: string;
+    filas: { tabla: string; fila: Fila }[];
+    ts: number;
+    dispositivo: string;
+    compraVendida: boolean;
+  }
+  const porGasto = new Map<string, Map<string, Conversion>>();
+  const anotar = async (tabla: string, fila: Fila): Promise<void> => {
+    const gastoId = String(fila.origenGastoId);
+    const claveConv =
+      typeof fila.origenGastoConversion === 'string' && fila.origenGastoConversion
+        ? fila.origenGastoConversion
+        : 'legacy-' + tabla;
+    let grupo = porGasto.get(gastoId);
+    if (!grupo) porGasto.set(gastoId, (grupo = new Map()));
+    let conv = grupo.get(claveConv);
+    if (!conv)
+      grupo.set(claveConv, (conv = { clave: claveConv, filas: [], ts: 0, dispositivo: '', compraVendida: false }));
+    conv.filas.push({ tabla, fila });
+    const ult = await seg.ultima(tabla, fila.id);
+    const ts = ult?.tipo === 'put' ? ult.ts : 0;
+    const disp = ult?.dispositivo ?? seg.idDispositivo;
+    if (ts > conv.ts || (ts === conv.ts && disp > conv.dispositivo)) {
+      conv.ts = ts;
+      conv.dispositivo = disp;
+    }
+    if (tabla === 'compras') {
+      const lote = (await db.table('lotes').where('compraId').equals(fila.id).first()) as Fila | undefined;
+      if (lote && Number(lote.cantidadVendida) > 0) conv.compraVendida = true;
+    }
+  };
+  for (const c of compras) await anotar('compras', c);
+  for (const r of retiros) await anotar('retiros', r);
+
+  for (const [gastoId, grupo] of porGasto) {
+    if (grupo.size < 2) continue;
+    const conversiones = [...grupo.values()];
+    const vendida = conversiones.find((c) => c.compraVendida);
+    const ganadora =
+      vendida ??
+      (conversiones.sort((a, b) =>
+        a.ts !== b.ts
+          ? b.ts - a.ts
+          : a.dispositivo !== b.dispositivo
+            ? a.dispositivo < b.dispositivo
+              ? 1
+              : -1
+            : a.clave < b.clave
+              ? 1
+              : -1
+      )[0] as Conversion);
+    const ganadoraEsCompra = ganadora.filas.some((f) => f.tabla === 'compras');
+    let concepto = '';
+    for (const conv of conversiones) {
+      if (conv === ganadora) continue;
+      for (const { tabla, fila } of conv.filas) {
+        concepto = concepto || String(fila.origenGastoConcepto || '');
+        await descartes.add({
+          tabla,
+          registroId: fila.id,
+          ts: Date.now(),
+          origen,
+          motivo: 'conversion-gasto-duplicada',
+          datos: { ...fila, conversionSuperviviente: ganadora.clave },
+        });
+        res.descartes++;
+        await db.table(tabla).delete(fila.id);
+        await cambios.add({
+          tabla,
+          registroId: fila.id,
+          tipo: 'delete',
+          ts: seg.ahora(),
+          dispositivo: seg.idDispositivo,
+          propagar: 1,
+        });
+        tocadas.add(tabla);
+        if (tabla === 'compras') {
+          const lote = (await db.table('lotes').where('compraId').equals(fila.id).first()) as Fila | undefined;
+          if (lote) {
+            await db.table('lotes').delete(lote.id);
+            await cambios.add({
+              tabla: 'lotes',
+              registroId: lote.id,
+              tipo: 'delete',
+              ts: seg.ahora(),
+              dispositivo: seg.idDispositivo,
+              propagar: 1,
+            });
+            tocadas.add('lotes');
+          }
+          if (!ganadoraEsCompra) {
+            const aportes = ((await db.table('capital').toArray()) as Fila[]).filter((x) => x.gastoId === gastoId);
+            for (const aporte of aportes) {
+              await db.table('capital').delete(aporte.id);
+              await cambios.add({
+                tabla: 'capital',
+                registroId: aporte.id,
+                tipo: 'delete',
+                ts: seg.ahora(),
+                dispositivo: seg.idDispositivo,
+                propagar: 1,
+              });
+              tocadas.add('capital');
+            }
+          }
+        }
+      }
+    }
+    res.aplicados++;
+    res.avisos.push(
+      `El gasto${concepto ? ' «' + concepto + '»' : ''} se corrigió en los dos teléfonos de formas distintas: quedó una sola corrección y la otra se descartó (queda rastro en descartes).`
+    );
+  }
+}
+
 /** Aplica filas remotas con la regla de conflicto. Ver cabecera del archivo. */
 export async function aplicarRemotas(
   ctx: ContextoSync,
@@ -853,6 +1007,14 @@ export async function aplicarRemotas(
         res.aplicados++;
         res.descartes++;
         tocadas.add(f.tabla);
+      }
+
+      // P1-2: un destino por gasto convertido (ver la función). Solo
+      // se escanea si el lote tocó compras/retiros —un duplicado solo
+      // nace cuando llega una fila destino— o si el lote viene vacío
+      // (reconciliación explícita de un estado ya fusionado).
+      if (filas.length === 0 || filas.some((f) => f.tabla === 'compras' || f.tabla === 'retiros')) {
+        await reconciliarConversionesGasto(db, seg, cambios, descartes, res, tocadas, origen);
       }
 
       // W-E3 (mínimo): que el descarte por remoto inválido dispare un
