@@ -303,7 +303,6 @@ const ModalConfirm = defineAsyncComponent(() => import('./components/ModalConfir
 const ModalPrompt = defineAsyncComponent(() => import('./components/ModalPrompt.vue'));
 const GlobalSearch = defineAsyncComponent(() => import('./components/GlobalSearch.vue'));
 const BackupPanel = defineAsyncComponent(() => import('./components/BackupPanel.vue'));
-const StatusPanel = defineAsyncComponent(() => import('./components/StatusPanel.vue'));
 const AjustesModal = defineAsyncComponent(() => import('./components/AjustesModal.vue'));
 const ReciboModal = defineAsyncComponent(() => import('./components/ReciboModal.vue'));
 
@@ -340,6 +339,25 @@ import { online } from './services/conectividad';
 import { TOAST } from './constants';
 import { toastMsg } from './utils/toast';
 import { CUENTAS_EMPLEADOS_ACTIVO } from './features';
+
+// El chunk del panel (con OTA) no va en el precache web: la primera
+// apertura sin internet no puede cargarlo. Sin onError, el panel
+// simplemente no aparecía y el flag quedaba encendido; ahora avisa y
+// se puede reintentar cuando vuelva la conexión.
+const StatusPanel = defineAsyncComponent({
+  loader: () => import('./components/StatusPanel.vue'),
+  onError: (e, _retry, fail) => {
+    console.warn('App: no cargó el panel de estado', e);
+    toastMsg(
+      'No se pudo abrir el panel de estado: hace falta internet la primera vez. Inténtalo con conexión.',
+      TOAST.WARN
+    );
+    const ui = useUIStore();
+    ui.statusPanelAbierto = false;
+    ui.ajustesAbierto = true;
+    fail();
+  },
+});
 
 defineOptions({ name: 'App' });
 
@@ -392,7 +410,8 @@ useTitle(computed(() => tituloSeccion(String(router.currentRoute.value.name || '
 // estáticamente; con la llave encendida se carga por import() dinámico
 // y el computed pasa del sustituto en reposo al store real.
 const empleadoStore = useEmpleadoDormido();
-if (CUENTAS_EMPLEADOS_ACTIVO) void cargarStoresEmpleados();
+if (CUENTAS_EMPLEADOS_ACTIVO)
+  void cargarStoresEmpleados().catch((e) => console.warn('no cargó el chunk de empleados', e));
 // ADR-0015: con las cuentas desactivadas el modo empleado nunca está
 // activo (ni el interruptor legado guardado ni una sesión vieja): la
 // app es de un solo usuario y no se muestra nada de empleados.

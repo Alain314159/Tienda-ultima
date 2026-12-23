@@ -379,6 +379,16 @@ function repetirGasto(id: string) {
     metodoPago: 'efectivo',
     saleDeCaja: true,
   };
+  // Conversión silenciosa antes: un gasto viejo no efectivo (o pagado
+  // fuera de caja) al repetirlo pasa a efectivo y sale de caja, porque
+  // los gastos nuevos son solo en efectivo. Se avisa para que no
+  // descuadre la caja sin que el usuario lo sepa.
+  if ((g.metodoPago || 'efectivo') !== 'efectivo' || g.saleDeCaja === false) {
+    toastMsg(
+      'El gasto original no salió de caja en efectivo; al repetirlo quedará en efectivo y sí saldrá de caja. Revísalo antes de registrar.',
+      TOAST.WARN
+    );
+  }
   window.scrollTo(0, 0);
 }
 
