@@ -232,7 +232,8 @@ describe('CajaView: sacar y meter dinero', () => {
     await w.find('input[placeholder="Monto a sacar"]').setValue('100');
     await w.find('.modal .btn.bad').trigger('click');
     await flushPromises();
-    expect(errSpy).toHaveBeenCalledWith('Concepto obligatorio', expect.anything());
+    // Oleada 1 textos: el error sale por el contrato (qué pasó + causa).
+    expect(errSpy).toHaveBeenCalledWith('No se pudo sacar el dinero: concepto obligatorio.', expect.anything());
     expect(await db.retiros.count()).toBe(0);
 
     // Excede lo que puede sacar: rechazado
