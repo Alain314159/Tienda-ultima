@@ -29,7 +29,7 @@
         step="0.01"
         placeholder="Monto"
       />
-      <details class="u-4d1411da" :open="!!gastoForm.editId">
+      <details class="u-4d1411da" :open="masDatosAbierto" @toggle="masDatosAbierto = ($event.target as HTMLDetailsElement).open">
         <summary>Más datos (opcional)</summary>
         <label class="fld-label" for="gasto-categoria">Categoría (opcional)</label>
         <select id="gasto-categoria" v-model="gastoForm.categoria">
@@ -137,6 +137,16 @@ const gastoForm = ref<{
   metodoPago: 'efectivo',
   saleDeCaja: true,
 });
+
+// «Más datos» con estado propio (ver InventarioView): ligado a editId
+// se cerraba solo al re-renderizar tras abrirlo a mano.
+const masDatosAbierto = ref(false);
+watch(
+  () => gastoForm.value.editId,
+  (id) => {
+    masDatosAbierto.value = !!id;
+  }
+);
 
 function resetGasto() {
   gastoForm.value = {

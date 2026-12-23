@@ -551,7 +551,7 @@
                 </p>
               </template>
             </div>
-            <details class="u-4d1411da" :open="!!cobroModal.fechaVencimiento">
+            <details class="u-4d1411da" :open="vencimientoAbierto" @toggle="vencimientoAbierto = ($event.target as HTMLDetailsElement).open">
               <summary>Fecha de vencimiento (opcional)</summary>
               <label class="u-4f571e53" for="cobro-vencimiento">Vence el</label>
               <input class="u-16000cc0" id="cobro-vencimiento" v-model="cobroModal.fechaVencimiento" type="date" />
@@ -788,6 +788,14 @@ const {
  * - Focus trap: el Tab no se escapa del diálogo mientras está abierto.
  */
 const cobroModalRef = ref<HTMLElement | null>(null);
+// Vencimiento plegado con estado propio (ver InventarioView).
+const vencimientoAbierto = ref(false);
+watch(
+  () => cobroModal.fechaVencimiento,
+  (fecha) => {
+    if (fecha) vencimientoAbierto.value = true;
+  }
+);
 function enfocarRecibido() {
   if (cobroModal.metodoPago !== 'efectivo') return;
   void nextTick(() => {

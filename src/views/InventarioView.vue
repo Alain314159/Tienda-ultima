@@ -87,7 +87,7 @@
           <!-- Crear corto (2026-12-22): nombre + precio + favorito; el
                resto queda plegado. Al editar se abre para verlo todo.
                Nace sin stock: no se pide stock ni coste. -->
-          <details class="u-4d1411da" :open="!!prodForm.editId">
+          <details class="u-4d1411da" :open="masDatosAbierto" @toggle="masDatosAbierto = ($event.target as HTMLDetailsElement).open">
             <summary>Más datos (opcional)</summary>
             <label class="fld-label" for="prod-stockmin">Stock mínimo</label>
             <input
@@ -421,7 +421,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, watch } from 'vue';
 import { useDialogoLocal } from '../composables/useDialogoLocal';
 import { useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';
@@ -490,6 +490,12 @@ const {
   abrirCrearProducto,
   crearDesdeBusqueda,
 } = useFormularioProducto();
+// «Más datos» con estado propio: un :open ligado a editId se cerraba
+// solo al re-renderizar tras abrirlo a mano (fallo visto en CI).
+const masDatosAbierto = ref(false);
+watch(formVisible, (visible) => {
+  if (visible) masDatosAbierto.value = !!prodForm.value.editId;
+});
 // ===== CSV (#7): EXPORTAR / IMPORTAR PRODUCTOS =====
 // SIMPLIFICAR 16 (2026-12-22): `services/csv` (PapaParse) se importa
 // dinámico al usarlo, no al abrir Inventario: es ocasional y su chunk
