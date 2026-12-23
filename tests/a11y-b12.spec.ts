@@ -252,7 +252,7 @@ test('A-P5: "Cuándo avisarme" se abre con Enter y el modal pasa axe', async ({ 
   expect(results.violations).toEqual([]);
 });
 
-test('A-P3: los × de BackupPanel y StatusPanel tienen nombre accesible', async ({ page }) => {
+test('A-P3: el × de BackupPanel tiene nombre accesible y Mantenimiento muestra Actualizaciones', async ({ page }) => {
   await abrirAjustes(page, 'datos');
   await page.locator('.modal-box button', { hasText: 'Ver respaldos' }).click();
   // "Última copia en este teléfono" solo existe en el BackupPanel (Ajustes también
@@ -266,18 +266,16 @@ test('A-P3: los × de BackupPanel y StatusPanel tienen nombre accesible', async 
   await expect(page.locator('.modal-box', { hasText: 'Última copia en este teléfono' })).toHaveCount(0);
   // Al cerrar el panel se vuelve a la sección Datos y seguridad.
   await expect(page.locator('.modal-box [data-seccion="datos"]')).toBeVisible();
+  // Superficie nueva (oleada 2): Mantenimiento ya no tiene botón
+  // «Abrir» al StatusPanel; lleva la fila Actualizaciones con la
+  // versión puesta. En web dice que se actualiza sola al recargar
+  // (Buscar/Ver detalles son del APK; el × del StatusPanel lo cubre
+  // tests/accesibilidad-r12.test.js).
   await abrirAjustes(page, 'mantenimiento');
-  await page.locator('.modal-box button', { hasText: 'Abrir' }).click();
-  // "Actividad en GitHub" solo existe en el StatusPanel.
-  const status = page.locator('.modal-box', { hasText: 'Actividad en GitHub' });
-  await expect(status).toBeVisible();
-  const cerrarStatus = status.locator('button[aria-label="Cerrar"]');
-  await expect(cerrarStatus).toBeVisible();
-  await expect(cerrarStatus).toHaveText('×');
-  await cerrarStatus.click();
-  await expect(page.locator('.modal-box', { hasText: 'Actividad en GitHub' })).toHaveCount(0);
-  // Al cerrar el panel se vuelve a la sección Mantenimiento.
-  await expect(page.locator('.modal-box [data-seccion="mantenimiento"]')).toBeVisible();
+  const mantenimiento = page.locator('.modal-box [data-seccion="mantenimiento"]');
+  await expect(mantenimiento).toContainText('Actualizaciones');
+  await expect(mantenimiento).toContainText('se actualiza sola al recargar');
+  await expect(mantenimiento.locator('button', { hasText: 'Abrir' })).toHaveCount(0);
 });
 
 test('A-P6: el banner de actualización se opera con Tab + Enter', async ({ page }) => {

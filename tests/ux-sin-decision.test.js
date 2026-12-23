@@ -181,7 +181,14 @@ describe('2. merma/ajuste con buscador', () => {
 
 describe('3+4. producto corto e Inventario diario', () => {
   it('crear pide nombre/precio/favorito con el resto plegado y nace sin stock', async () => {
-    await db.lotes.put({ id: 'l1', productoId: 'p1', cantidadInicial: 5, cantidadVendida: 0, costo: 60, fecha: new Date().toISOString() });
+    await db.lotes.put({
+      id: 'l1',
+      productoId: 'p1',
+      cantidadInicial: 5,
+      cantidadVendida: 0,
+      costo: 60,
+      fecha: new Date().toISOString(),
+    });
     await useProductosStore().cargarProductos();
     await useLotesStore().cargarLotes();
     const w = montar(InventarioView);
@@ -211,7 +218,14 @@ describe('3+4. producto corto e Inventario diario', () => {
       archivado: false,
       stockMinimo: 1,
     });
-    await db.lotes.put({ id: 'l-aceite', productoId: 'p1', cantidadInicial: 5, cantidadVendida: 0, costo: 60, fecha: new Date().toISOString() });
+    await db.lotes.put({
+      id: 'l-aceite',
+      productoId: 'p1',
+      cantidadInicial: 5,
+      cantidadVendida: 0,
+      costo: 60,
+      fecha: new Date().toISOString(),
+    });
     await useProductosStore().cargarProductos();
     await useLotesStore().cargarLotes();
     const w = montar(InventarioView);
