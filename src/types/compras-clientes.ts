@@ -35,6 +35,7 @@ export interface Compra {
    * porque los totales ya van corregidos en la fila.
    */
   correcciones?: CorreccionCompra[];
+  /**
    * Rastro de «No era gasto» (oleada 2, frente 18): esta compra nació
    * al corregir un gasto que en realidad era mercancía aún en la
    * tienda. El gasto se borró en la misma transacción. Ausente =

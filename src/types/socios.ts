@@ -99,6 +99,7 @@ export interface Retiro {
   correcciones?: CorreccionMovDueno[];
   /** Anulado al corregir a 0: la fila queda (nada se borra en duro), monto 0. */
   anulado?: boolean;
+  /**
    * Rastro de «No era gasto» (oleada 2, frente 18): este retiro nació
    * al corregir un gasto que en realidad era dinero que sacó el dueño.
    * El gasto se borró en la misma transacción; aquí queda de dónde
