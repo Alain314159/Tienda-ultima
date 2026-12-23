@@ -71,9 +71,7 @@ function inputRepite(w) {
   return w.find('#aj-pin-repite');
 }
 function interruptorPin(w) {
-  return w
-    .findAll('input[type=checkbox]')
-    .find((c) => c.element.closest('.set-row')?.textContent?.includes('PIN'));
+  return w.findAll('input[type=checkbox]').find((c) => c.element.closest('.set-row')?.textContent?.includes('PIN'));
 }
 /** Teclea el PIN dos veces y pulsa «Guardar PIN». */
 async function guardarPin(w, pin, repite = pin) {
