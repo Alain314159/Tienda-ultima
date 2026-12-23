@@ -143,6 +143,38 @@
         </p>
       </div>
 
+      <!-- PROPUESTA DE UNIÓN (oleada 2): nombres que solo difieren en
+           una tilde. No se unen solos (podrían ser dos personas): se
+           muestran con sus deudas y Alain confirma. La unión se puede
+           deshacer desde aquí mismo. -->
+      <div v-if="clientesStore.propuestasFusion.length || clientesStore.ultimaFusionDeshacible" class="card">
+        <h2 class="card-title"><icon name="users" :size="18" :color="'var(--mut)'"></icon> ¿Es la misma persona?</h2>
+        <div v-for="p in clientesStore.propuestasFusion" :key="p.clave" class="item">
+          <div class="info u-634a28be">
+            <div class="nm">{{ p.clientes.map((c) => c.nombre).join(' · ') }}</div>
+            <div class="det">
+              <span v-for="(c, i) in p.clientes" :key="c.id">
+                <span v-if="i > 0"> · </span>{{ c.nombre }} debe {{ fmt(clientesStore.saldoDe(c.id)) }}
+              </span>
+              · juntas deberían {{ fmt(p.clientes.reduce((s, c) => s + clientesStore.saldoDe(c.id), 0)) }}
+            </div>
+            <div class="det">Solo difieren en una tilde. Si es la misma persona, únelas; si son dos, déjalas así.</div>
+          </div>
+          <div class="u-3c03a7ed">
+            <button class="link-btn" :disabled="uniendo" @click="confirmarUnion(p.clientes)">Unir</button>
+          </div>
+        </div>
+        <button
+          v-if="clientesStore.ultimaFusionDeshacible"
+          class="btn ghost"
+          :disabled="uniendo"
+          @click="deshacerUnion"
+        >
+          Deshacer la última unión ({{ clientesStore.ultimaFusionDeshacible.rastro.perdedor.nombre }} vuelve a ser
+          cliente aparte)
+        </button>
+      </div>
+
       <!-- DEBEN AHORA -->
       <div class="card">
         <h2 class="card-title">
@@ -222,6 +254,7 @@ import { fmt, fmtFH } from '../utils/formato';
 import { generarTextoRecordatorioCliente } from '../utils/whatsapp';
 import type { Cliente, Fiado } from '../types';
 import { useClientesStore } from '../stores/useClientesStore';
+import { useUIStore } from '../stores/useUIStore';
 import { useFiadosStore, saldoPendienteDe, esFiadoVencido } from '../stores/useFiadosStore';
 import { useConfigStore } from '../stores/useConfigStore';
 import { useCompartir } from '../composables/useCompartir';
@@ -236,6 +269,7 @@ import { toastMsg } from '../utils/toast';
 import { mensajeErrorClaro } from '../utils/errorClaro';
 
 const clientesStore = useClientesStore();
+const ui = useUIStore();
 const fiadosStore = useFiadosStore();
 const configStore = useConfigStore();
 const { compartirPorWhatsApp } = useCompartir();
@@ -374,6 +408,58 @@ async function saldar(f: Fiado) {
   } finally {
     saldandoId.value = null;
   }
+}
+
+// ===== UNIR CLIENTES QUE SOLO DIFIEREN EN TILDE (oleada 2) =====
+const uniendo = ref(false);
+
+/** Confirmación con cifras + PIN si está activo; nunca a ciegas. */
+function confirmarUnion(grupo: Cliente[]) {
+  if (grupo.length < 2 || uniendo.value) return;
+  const detalle = grupo.map((c) => c.nombre + ' debe ' + fmt(clientesStore.saldoDe(c.id))).join(' · ');
+  const juntas = grupo.reduce((s, c) => s + clientesStore.saldoDe(c.id), 0);
+  ui.confirmar({
+    titulo: '¿Es la misma persona?',
+    msg:
+      detalle +
+      '. Juntas deberían ' +
+      fmt(juntas) +
+      '.\n\nSi las unes, todos sus fiados quedan en un solo cliente. Se puede deshacer desde Clientes. Si son dos personas distintas, cancela.',
+    onOk: () =>
+      ui.pedirPin(() => {
+        void (async () => {
+          uniendo.value = true;
+          try {
+            const superviviente = grupo[0] as Cliente;
+            for (const perdedor of grupo.slice(1)) {
+              await clientesStore.unirClientes(superviviente.id, perdedor.id);
+            }
+            toastMsg('Clientes unidos: ahora es un solo cliente y debe ' + fmt(juntas) + ' en total.');
+          } catch (e) {
+            toastMsg(mensajeErrorClaro(e), TOAST.BAD);
+          } finally {
+            uniendo.value = false;
+          }
+        })();
+      }),
+  });
+}
+
+function deshacerUnion() {
+  if (uniendo.value) return;
+  ui.pedirPin(() => {
+    void (async () => {
+      uniendo.value = true;
+      try {
+        await clientesStore.deshacerUnionClientes();
+        toastMsg('Unión deshecha: cada cliente vuelve a tener sus fiados.');
+      } catch (e) {
+        toastMsg(mensajeErrorClaro(e), TOAST.BAD);
+      } finally {
+        uniendo.value = false;
+      }
+    })();
+  });
 }
 
 async function guardarEdicion() {

@@ -22,6 +22,8 @@ import { useUIStore } from '../stores/useUIStore';
 import { useVentasStore } from '../stores/useVentasStore';
 import { useLotesStore } from '../stores/useLotesStore';
 import { useClientesStore, superaLimiteCredito } from '../stores/useClientesStore';
+import { useFiadosStore } from '../stores/useFiadosStore';
+import { claveNombreCliente, claveNombreExactaCliente, normalizarNombreCliente } from '../utils/clienteNombre';
 import { useRecibo } from './useRecibo';
 import { recargarStores, recargarStoresRefs } from '../stores/recarga';
 import { cargaInicioFallida } from '../stores/cargaInicio';
@@ -114,7 +116,20 @@ export function useCobro() {
      * se crea un deudor nuevo. */
     clienteId: '',
     clienteNombre: '',
+    /**
+     * Deudor nuevo escrito en el buscador: NO se crea al teclear ni al
+     * confirmar en la vista; nace dentro de la transacción de la venta
+     * (o se resuelve al existente por clave plegada). Así abandonar el
+     * modal o cancelar el límite no deja clientes huérfanos.
+     */
+    clienteNuevoNombre: '',
     fechaVencimiento: '',
+    /**
+     * «Fiar los $X que faltan» (frente 46): pagó una parte en efectivo
+     * y fía solo la falta. La falta se RECALCULA al confirmar contra
+     * el total vivo; si ya cubre, es venta en efectivo con vuelto.
+     */
+    fiarLoQueFalta: false,
     /** Chip de «con cuánto paga» activo (oleada 1, ventas 3):
      * 'exacto', el monto del chip, o null si se tecleó a mano. */
     chipRecibido: null as 'exacto' | number | null,
@@ -220,7 +235,9 @@ export function useCobro() {
       cobroModal.metodoPago = 'efectivo';
       cobroModal.clienteId = '';
       cobroModal.clienteNombre = '';
+      cobroModal.clienteNuevoNombre = '';
       cobroModal.fechaVencimiento = '';
+      cobroModal.fiarLoQueFalta = false;
       cobroModal.chipRecibido = null;
       ui.cobroAbierto = true;
     };
@@ -310,6 +327,53 @@ export function useCobro() {
     }
   }
 
+  /**
+   * Cambiar de método a mano: elegir «Fiado» en la pestaña es fiar el
+   * total (el recibido tecleado se limpia para no fiar una parte sin
+   * decirlo); el parcial solo nace del botón «Fiar los $X que faltan».
+   * Volver a efectivo conserva el recibido (sumar un billete y que ya
+   * cubra confirma como efectivo con vuelto, nunca fiado negativo).
+   */
+  function elegirMetodoPago(metodo: MetodoPagoVenta) {
+    if (metodo === 'fiado' && !cobroModal.fiarLoQueFalta) {
+      cobroModal.recibido = '';
+      cobroModal.totalContado = 0;
+      cobroModal.billetes = {};
+      cobroModal.chipRecibido = null;
+      actualizarRecibido();
+    }
+    cobroModal.metodoPago = metodo;
+  }
+
+  /**
+   * Botón «Fiar los $X que faltan»: solo con recibido > 0 y falta
+   * > 0,01 (cambio y fiado nunca a la vez, por construcción). Pasa a
+   * elegir cliente con la frase «Pagó $X ahora · fía $Y».
+   */
+  function fiarLoQueFalta() {
+    actualizarRecibido();
+    if (!(n(cobroModal.recibido) > 0) || cobroModal.falta <= 0.01) return;
+    cobroModal.fiarLoQueFalta = true;
+    cobroModal.metodoPago = 'fiado';
+  }
+
+  /** Salida del parcial: fiar el total entero (se olvida el recibido). */
+  function fiarTodoElTotal() {
+    cobroModal.fiarLoQueFalta = false;
+    cobroModal.recibido = '';
+    cobroModal.totalContado = 0;
+    cobroModal.billetes = {};
+    cobroModal.chipRecibido = null;
+    actualizarRecibido();
+  }
+
+  /** Falta recalculada contra un total dado (nunca congelada al tocar). */
+  function faltaContra(total: number): number {
+    const recibido = n(cobroModal.recibido);
+    if (!(recibido > 0)) return 0;
+    return m(total - recibido);
+  }
+
   async function procesarVenta(timeoutMs = 15000, opcionesVerificacion: OpcionesWatchdogVerificado = {}) {
     // Bloqueo de doble cobro: mientras un cobro está en curso (incluida
     // la verificación del watchdog tras el timeout) el botón está
@@ -325,7 +389,10 @@ export function useCobro() {
       metodoPago: cobroModal.metodoPago,
       clienteId: cobroModal.clienteId,
       clienteNombre: cobroModal.clienteNombre,
+      clienteNuevoNombre: cobroModal.clienteNuevoNombre,
       fechaVencimiento: cobroModal.fechaVencimiento,
+      fiarLoQueFalta: cobroModal.fiarLoQueFalta,
+      recibido: cobroModal.recibido,
     };
     try {
       // H-E2 (lote r3): defensa en profundidad — el modal pudo abrirse
@@ -506,17 +573,30 @@ export function useCobro() {
         empleadoStore.haySesionEmpleado ? empleadoStore.empleadoActivo : null,
         seguimiento.idDispositivo
       );
+      // Parcial «fiar lo que falta» (frente 46): la falta se recalcula
+      // AQUÍ contra el total real del carrito, nunca congelada al tocar
+      // el botón. Si el recibido ya cubre (sumó un billete volviendo
+      // atrás), es venta en efectivo normal con vuelto: cambio y fiado
+      // nunca a la vez. Si no pagó nada, fiado del total como siempre.
+      const recibidoTecleado = n(cobroModal.recibido);
+      const faltaReal = m(tot - recibidoTecleado);
+      const esParcial =
+        cobroModal.metodoPago === 'fiado' && cobroModal.fiarLoQueFalta && recibidoTecleado > 0 && faltaReal > 0.01;
+      const metodoVenta: MetodoPagoVenta =
+        cobroModal.metodoPago === 'fiado' && cobroModal.fiarLoQueFalta && recibidoTecleado > 0 && faltaReal <= 0.01
+          ? 'efectivo'
+          : cobroModal.metodoPago;
+      const esFiado = metodoVenta === 'fiado';
+      const pagoInicial = esParcial ? m(recibidoTecleado) : 0;
       // Recibido/vuelto (oleada 1, ventas 3): solo si hubo recibido
-      // tecleado o chip en efectivo y difirió del total. Exacto
-      // (vacío, chip Exacto o monto exacto tecleado) = campos
-      // ausentes, como las ventas viejas. Si faltó y se confirmó
-      // igual, va el recibido sin vuelto (nunca vuelto negativo).
-      const recibidoNum = cobroModal.metodoPago === 'efectivo' ? n(cobroModal.recibido) : 0;
+      // tecleado y difirió del total. En el parcial el recibido es el
+      // pago inicial (sin vuelto: lo que falta se fía, no se devuelve).
+      const recibidoNum = metodoVenta === 'efectivo' || esParcial ? recibidoTecleado : 0;
       const conRecibido =
         recibidoNum > 0 && m(recibidoNum) !== m(tot)
           ? {
               recibido: m(recibidoNum),
-              ...(recibidoNum > tot ? { vuelto: m(recibidoNum - tot) } : {}),
+              ...(metodoVenta === 'efectivo' && recibidoNum > tot ? { vuelto: m(recibidoNum - tot) } : {}),
             }
           : {};
       const vueltoDado = 'vuelto' in conRecibido ? (conRecibido.vuelto as number) : 0;
@@ -527,21 +607,24 @@ export function useCobro() {
         total: tot,
         ganancia: gan,
         anulada: false,
-        metodoPago: cobroModal.metodoPago,
+        metodoPago: metodoVenta,
         ...firma,
         ...conRecibido,
         ...(precioAnterior ? { precioAnterior: true } : {}),
       };
 
       // Venta fiada: el fiado nace en la MISMA transacción que la venta
-      // (venta + lotes + fiado + cambios). Si la venta se deshace, se
-      // deshace también el por cobrar; si el fiado falla, la venta no
-      // queda cobrada sin su registro. La venta NO entra a caja (solo el
-      // efectivo: ver ventasEfectivoTotal) y el libro debita Por cobrar.
-      const esFiado = cobroModal.metodoPago === 'fiado';
-      const fiado = esFiado
-        ? nuevoFiado(venta, cobroModal.clienteNombre, cobroModal.fechaVencimiento || null, cobroModal.clienteId)
-        : null;
+      // (venta + lotes + fiado + espejo de caja + cliente + cambios).
+      // En el parcial, el abono inicial va enlazado por movId a su
+      // movCaja espejo con la fecha EXACTA de la venta: sin espejo,
+      // caja y libro se separan el pago inicial; sin enlace, el libro
+      // lo cuenta dos veces. El cliente nuevo también nace aquí dentro
+      // (resuelto por clave plegada contra la BD fresca: «Maria» con
+      // «María» ya en el directorio es María, sin duplicar la deuda),
+      // así abandonar el modal no deja huérfanos.
+      const movIdInicial = esParcial ? genId('mc') : '';
+      let fiadoGuardado: import('../types').Fiado | null = null as import('../types').Fiado | null;
+      let clienteResuelto: { id: string; nombre: string } | null = null as { id: string; nombre: string } | null;
 
       // Watchdog verificado (MEJORAS 1.3): si la operación supera el
       // timeout, antes de darla por perdida se comprueba si la venta
@@ -550,7 +633,63 @@ export function useCobro() {
       let guardadaTrasTimeout = false;
       await conWatchdogVerificado(
         'venta',
-        db.transaction('rw', db.ventas, db.lotes, db.fiados, db.cambios, async () => {
+        db.transaction('rw', [db.ventas, db.lotes, db.fiados, db.movCaja, db.clientes, db.cambios], async () => {
+          if (esFiado) {
+            // Resolver/crear el cliente contra la BD fresca.
+            let cliente: import('../types').Cliente | undefined;
+            if (cobroModal.clienteId) {
+              cliente = await db.clientes.get(cobroModal.clienteId);
+              if (!cliente) {
+                cliente = {
+                  id: cobroModal.clienteId,
+                  nombre: normalizarNombreCliente(cobroModal.clienteNombre) || cobroModal.clienteNombre.trim(),
+                  creadoEn: Date.now(),
+                };
+                await db.clientes.put(cliente);
+              }
+            } else {
+              const nombreNuevo = normalizarNombreCliente(cobroModal.clienteNuevoNombre || cobroModal.clienteNombre);
+              if (!nombreNuevo) throw new Error('Elige el cliente de la lista o escribe su nombre para vender fiado');
+              const clave = claveNombreCliente(nombreNuevo);
+              const exacta = claveNombreExactaCliente(nombreNuevo);
+              const candidatos = (await db.clientes.toArray()).filter((c) => claveNombreCliente(c.nombre) === clave);
+              cliente =
+                candidatos.find((c) => claveNombreExactaCliente(c.nombre) === exacta) ||
+                candidatos.sort((a, b) => (a.id < b.id ? -1 : 1))[0];
+              if (!cliente) {
+                cliente = { id: genId('c'), nombre: nombreNuevo, creadoEn: Date.now() };
+                await db.clientes.put(cliente);
+              } else if (cliente.limiteCredito && cliente.limiteCredito > 0) {
+                // Existía ya (otra pestaña/teléfono): su límite manda
+                // igual que si se hubiera elegido de la lista, sobre lo
+                // que fía (la falta en el parcial, el total si no).
+                const fiadosCliente = await db.fiados.where('clienteId').equals(cliente.id).toArray();
+                const saldo = m(fiadosCliente.reduce((sum, f) => sum + m(n(f.total) - n(f.abonado)), 0));
+                const montoFiado = esParcial ? faltaReal : tot;
+                if (superaLimiteCredito(saldo, montoFiado, cliente.limiteCredito).excede) {
+                  throw new Error(
+                    cliente.nombre +
+                      ' ya está en el directorio y esta venta supera su límite de crédito. Elígela de la lista para decidir si se permite.'
+                  );
+                }
+              }
+            }
+            clienteResuelto = { id: cliente.id, nombre: cliente.nombre };
+            fiadoGuardado = nuevoFiado(
+              venta,
+              cliente.nombre,
+              cobroModal.fechaVencimiento || null,
+              cliente.id,
+              esParcial
+                ? {
+                    monto: pagoInicial,
+                    movId: movIdInicial,
+                    cobradoPor: firma.vendedor,
+                    dispositivo: firma.dispositivo,
+                  }
+                : null
+            );
+          }
           await P(db.ventas, venta);
           // Consumo de lotes leyendo estado FRESCO de la BD + validación de
           // sobreventa (aborta la transacción): antes se leía del store
@@ -561,7 +700,18 @@ export function useCobro() {
           // seguimiento registra el cambio porque `cambios` está en el
           // alcance; P() abriría su propia transacción y Dexie la
           // rechazaría como sub-transacción fuera de alcance.
-          if (fiado) await db.fiados.put(fiado);
+          if (fiadoGuardado) await db.fiados.put(fiadoGuardado);
+          if (esParcial && fiadoGuardado) {
+            await db.movCaja.put({
+              id: movIdInicial,
+              fecha: venta.fecha,
+              registradaEn: venta.fecha,
+              tipo: 'ingreso' as const,
+              monto: pagoInicial,
+              concepto: 'Abono de fiado: ' + fiadoGuardado.cliente,
+              metodoPago: 'efectivo',
+            });
+          }
         }),
         async () => {
           const guardada = (await db.ventas.get(venta.id)) != null;
@@ -571,6 +721,11 @@ export function useCobro() {
         timeoutMs,
         opcionesVerificacion
       );
+      if (clienteResuelto) {
+        cobroModal.clienteId = clienteResuelto.id;
+        cobroModal.clienteNombre = clienteResuelto.nombre;
+        cobroModal.clienteNuevoNombre = '';
+      }
 
       // H-E3 (lote r2): la regeneración es best-effort y va ANTES de
       // limpiar la clave de idempotencia. La venta YA está guardada; si
@@ -583,13 +738,26 @@ export function useCobro() {
       // venta fiada además deja su fiado en memoria al día (si la vista
       // de Fiados ya se había cargado antes, que no muestre el fiado
       // viejo como pendiente con el saldo anterior).
+      // En el parcial también el asiento del abono inicial (refs
+      // fiados+movCaja) y las tablas movCaja/clientes: sin eso, caja y
+      // saldo del cliente quedan viejos en pantalla aunque la BD cuadre.
       await recargarStoresRefs(
-        [{ tabla: 'ventas', id: ventaId }],
+        [
+          { tabla: 'ventas', id: ventaId },
+          ...(fiadoGuardado ? [{ tabla: 'fiados' as const, id: fiadoGuardado.id }] : []),
+          ...(esParcial ? [{ tabla: 'movCaja' as const, id: movIdInicial }] : []),
+        ],
         'ventas',
         'lotes',
-        ...(esFiado ? ['fiados'] : []),
+        ...(esFiado ? ['fiados', 'clientes'] : []),
+        ...(esParcial ? ['movCaja'] : []),
         'asientos'
       ).catch((e) => console.warn('cobro: no se pudieron regenerar los asientos (la venta ya está guardada)', e));
+      if (esFiado) {
+        await useClientesStore()
+          .actualizarSaldos()
+          .catch((e) => console.warn('cobro: saldos de clientes tras fiar', e));
+      }
 
       // Venta confirmada: ya no hay venta en curso que reintentar.
       localStorage.removeItem(CLAVE_VENTA_EN_CURSO);
@@ -613,6 +781,23 @@ export function useCobro() {
           deshaciendo = true;
           void (async () => {
             try {
+              // Parcial: anular bloquea con abonos, así que primero se
+              // corrige el abono inicial a 0 (mismo rastro que corregir
+              // un abono: caja devuelve el pago inicial y la deuda
+              // vuelve al total) y después se anula la venta. Solo si
+              // el inicial sigue siendo el único abono vivo; con abonos
+              // posteriores no se deshace a ciegas.
+              if (esParcial && fiadoGuardado) {
+                const fiadoActual = await db.fiados.get(fiadoGuardado.id);
+                const vivos = (fiadoActual?.abonos || []).filter((a) => !a.anulado && n(a.monto) > 0);
+                const inicial = vivos.find((a) => a.movId === movIdInicial);
+                if (!fiadoActual || vivos.length !== 1 || !inicial) {
+                  throw new Error(
+                    'ya hay abonos posteriores: corrige el abono en Fiados y anula la venta desde el historial'
+                  );
+                }
+                await useFiadosStore().corregirAbono(fiadoActual.id, inicial.id, 0, 'Error al cobrar (deshacer)');
+              }
               await ventasStore.anularVenta(ventaId, 'Error al cobrar (deshacer)');
               ui.reciboAbierto = false;
               ui.deshacerVentaRecibo = null;
@@ -621,8 +806,20 @@ export function useCobro() {
                 cobroModal.metodoPago = copiaCobro.metodoPago;
                 cobroModal.clienteId = copiaCobro.clienteId;
                 cobroModal.clienteNombre = copiaCobro.clienteNombre;
+                cobroModal.clienteNuevoNombre = copiaCobro.clienteNuevoNombre;
                 cobroModal.fechaVencimiento = copiaCobro.fechaVencimiento;
-                toastMsg('Venta anulada. El carrito volvió como estaba.');
+                cobroModal.fiarLoQueFalta = copiaCobro.fiarLoQueFalta;
+                cobroModal.recibido = copiaCobro.recibido;
+                actualizarRecibido();
+                toastMsg(
+                  esParcial
+                    ? 'Venta anulada: se devolvieron ' +
+                        fmt(pagoInicial) +
+                        ' y ya no debe ' +
+                        fmt(faltaReal) +
+                        '. El carrito volvió como estaba.'
+                    : 'Venta anulada. El carrito volvió como estaba.'
+                );
               } else {
                 toastMsg('Venta anulada. El carrito actual no se tocó.');
               }
@@ -638,15 +835,17 @@ export function useCobro() {
       // Nunca los dos.
       const conRecibo = recibo.ofrecerRecibo(
         venta,
-        n(cobroModal.recibido),
+        esParcial ? pagoInicial : n(cobroModal.recibido),
         esFiado ? cobroModal.clienteNombre.trim() : undefined
       );
       ui.deshacerVentaRecibo = conRecibo ? deshacerCobro : null;
       const textoExito = guardadaTrasTimeout
         ? `Venta guardada (tardó más de lo normal): ${fmt(tot)} — revisa el historial, no la cobres de nuevo`
-        : esFiado
-          ? `Venta fiada: ${fmt(tot)} — ${cobroModal.clienteNombre.trim()} debe ${fmt(tot)}`
-          : `Venta exitosa: ${fmt(tot)}` + (vueltoDado > 0 ? ` · Vuelto ${fmt(vueltoDado)}` : '');
+        : esParcial
+          ? `Venta: pagó ${fmt(pagoInicial)} ahora, debe ${fmt(faltaReal)}`
+          : esFiado
+            ? `Venta fiada: ${fmt(tot)} — ${cobroModal.clienteNombre.trim()} debe ${fmt(tot)}`
+            : `Venta exitosa: ${fmt(tot)}` + (vueltoDado > 0 ? ` · Vuelto ${fmt(vueltoDado)}` : '');
       if (conRecibo) {
         toastMsg(textoExito);
       } else {
@@ -749,8 +948,17 @@ export function useCobro() {
    */
   function confirmarPago() {
     if (cobroModal.metodoPago === 'fiado') {
-      if (!cobroModal.clienteId || !cobroModal.clienteNombre.trim()) {
-        toastMsg('Elige el cliente de la lista o crea un deudor nuevo para vender fiado', TOAST.BAD);
+      // Parcial ya cubierto (sumó un billete volviendo atrás): es
+      // efectivo con vuelto, nunca un fiado de falta negativa.
+      if (cobroModal.fiarLoQueFalta && n(cobroModal.recibido) > 0 && faltaContra(cobroModal.total) <= 0.01) {
+        cobroModal.metodoPago = 'efectivo';
+        cobroModal.fiarLoQueFalta = false;
+        void procesarVenta();
+        return;
+      }
+      const tieneCliente = !!cobroModal.clienteId || !!normalizarNombreCliente(cobroModal.clienteNuevoNombre);
+      if (!tieneCliente) {
+        toastMsg('Elige el cliente de la lista o escribe su nombre para vender fiado', TOAST.BAD);
         return;
       }
       if (cobroModal.fechaVencimiento && isNaN(new Date(cobroModal.fechaVencimiento).getTime())) {
@@ -765,10 +973,24 @@ export function useCobro() {
         toastMsg('La fecha de vencimiento ya pasó: el fiado nacería vencido', TOAST.BAD);
         return;
       }
+      // Lo que fía de verdad: en el parcial, solo la falta recalculada
+      // al confirmar; el límite mira la falta, no el total (quien paga
+      // $700 de $1000 debe $300 y no necesita PIN por un límite de $500).
+      const montoFiado =
+        cobroModal.fiarLoQueFalta && n(cobroModal.recibido) > 0
+          ? Math.max(faltaContra(cobroModal.total), 0)
+          : cobroModal.total;
+      if (!cobroModal.clienteId) {
+        // Cliente nuevo: nace sin límite dentro de la transacción de la
+        // venta (si ya existía por tilde, la transacción lo resuelve y
+        // aplica su límite antes de escribir nada).
+        void procesarVenta();
+        return;
+      }
       void (async () => {
         let veredicto;
         try {
-          veredicto = await chequearLimiteCredito(cobroModal.clienteId, cobroModal.total);
+          veredicto = await chequearLimiteCredito(cobroModal.clienteId, montoFiado);
         } catch (e) {
           toastMsg(mensajeErrorClaro(e), TOAST.BAD);
           return;
@@ -785,9 +1007,9 @@ export function useCobro() {
             fmt(veredicto.limite) +
             ' y ya debe ' +
             fmt(veredicto.saldo) +
-            '. Con esta venta de ' +
-            fmt(cobroModal.total) +
-            ' quedaría debiendo ' +
+            (montoFiado < cobroModal.total
+              ? '. Con los ' + fmt(montoFiado) + ' que fía quedaría debiendo '
+              : '. Con esta venta de ' + fmt(cobroModal.total) + ' quedaría debiendo ') +
             fmt(veredicto.nuevoSaldo) +
             '.\n\n¿Permitir la venta fiada de todos modos?',
           onOk: () => ui.pedirPin(() => void procesarVenta()),
@@ -812,7 +1034,9 @@ export function useCobro() {
           fmt(cobroModal.total) +
           ': faltan ' +
           fmt(falta) +
-          '.\n\n¿Confirmar el cobro completo de todos modos?',
+          '.\n\n¿Confirmar el cobro completo de todos modos? Si va a deber la falta, cancela y toca «Fiar los ' +
+          fmt(falta) +
+          ' que faltan».',
         onOk: () => void procesarVenta(),
       });
       return;
@@ -831,6 +1055,9 @@ export function useCobro() {
     elegirChipRecibido,
     sumarBillete,
     montoExacto,
+    elegirMetodoPago,
+    fiarLoQueFalta,
+    fiarTodoElTotal,
     procesarVenta,
     confirmarPago,
     chequearLimiteCredito,

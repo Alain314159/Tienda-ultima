@@ -22,6 +22,7 @@
             <span v-if="a.anulado" class="badge out">ANULADO</span>
             <span v-if="a.nota"> · {{ a.nota }}</span>
           </span>
+          <div v-if="registradoOtroDia(a)" class="det abono-rastro">registrado {{ etiquetaRegistrado(a) }}</div>
           <div v-for="c in a.correcciones || []" :key="c.id" class="det abono-rastro">
             Corregido el {{ fmtFH(c.fecha) }}: era {{ fmt(c.antesMonto) }}, quedó {{ fmt(c.despuesMonto) }} ·
             {{ c.motivo }}
@@ -86,6 +87,7 @@ import type { AbonoFiado, Fiado } from '../types';
 import type { DatosCorreccionRegistro } from '../types/correcciones';
 import { motivosCorreccion } from '../types/correcciones';
 import { fmt, fmtFH } from '../utils/formato';
+import { fechaLocal, fechaMs, hoyLocal } from '../utils/fecha';
 import { n } from '../utils/numero';
 import { db } from '../db';
 import { saldoCajaFresco } from '../services/saldoCaja';
@@ -116,8 +118,31 @@ const configStore = useConfigStore();
 const recibo = useRecibo();
 
 const desplegado = ref(false);
-/** El más reciente primero; los anulados se quedan visibles con su rastro. */
-const abonosMostrados = computed(() => [...(props.fiado.abonos || [])].reverse());
+/**
+ * El más reciente primero POR FECHA DEL HECHO (un abono retroactivo
+ * registrado hoy va en su día, no arriba del todo); desempate por
+ * registradaEn. Los anulados se quedan visibles con su rastro.
+ */
+const abonosMostrados = computed(() =>
+  (props.fiado.abonos || [])
+    .map((a, i) => ({ a, i }))
+    .sort(
+      (x, y) =>
+        fechaMs(y.a.fecha) - fechaMs(x.a.fecha) ||
+        fechaMs(y.a.registradaEn || y.a.fecha) - fechaMs(x.a.registradaEn || x.a.fecha) ||
+        y.i - x.i
+    )
+    .map(({ a }) => a)
+);
+
+/** Doble fecha: se registró otro día del que pagó. */
+function registradoOtroDia(a: AbonoFiado): boolean {
+  return !!a.registradaEn && fechaLocal(a.registradaEn) !== fechaLocal(a.fecha);
+}
+function etiquetaRegistrado(a: AbonoFiado): string {
+  if (!a.registradaEn) return '';
+  return fechaLocal(a.registradaEn) === hoyLocal() ? 'hoy' : 'el ' + fmtFH(a.registradaEn);
+}
 
 // ===== CORREGIR UN ABONO =====
 const abonoCorrigiendo = ref<AbonoFiado | null>(null);

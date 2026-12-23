@@ -27,12 +27,33 @@ import { genId } from '../utils/id';
 import { clean, P } from '../utils/persistencia';
 import { m, n } from '../utils/numero';
 import { ordenarPorFecha } from '../utils/fecha';
-import { claveNombreCliente, normalizarNombreCliente } from '../utils/clienteNombre';
+import {
+  claveNombreCliente,
+  claveNombreExactaCliente,
+  nombreVisibleFusionClientes,
+  normalizarNombreCliente,
+} from '../utils/clienteNombre';
+import { contienePlegado } from '../utils/texto';
 import { crearRegistroCargas } from './cargaPerezosa';
 
 // La normalización vive en utils/clienteNombre.ts (la comparte el
 // motor de sync); se re-exporta para los consumidores de siempre.
-export { claveNombreCliente, normalizarNombreCliente } from '../utils/clienteNombre';
+export { claveNombreCliente, claveNombreExactaCliente, normalizarNombreCliente } from '../utils/clienteNombre';
+
+/** Grupo de clientes que solo difieren en tildes: propuesta de unión. */
+export interface PropuestaFusionClientes {
+  clave: string;
+  clientes: Cliente[];
+}
+
+/** Rastro guardado en `descartes` al unir dos clientes a mano. */
+export interface RastroFusionClientes {
+  fusionadoEn: string;
+  supervivienteAntes: Cliente;
+  perdedor: Cliente;
+  fiadosMovidos: string[];
+  fiadosSuperviviente: string[];
+}
 
 /**
  * ¿La venta fiada nueva supera el límite de crédito del cliente?
@@ -59,6 +80,11 @@ export const useClientesStore = defineStore('clientes', () => {
   const clientes = ref<Cliente[]>([]);
   /** Saldo pendiente actual por clienteId (lo que debe ahora). */
   const saldos = ref<Record<string, number>>({});
+  /**
+   * Última unión manual que se puede deshacer (rastro en `descartes`):
+   * la vista ofrece «Deshacer unión» mientras exista.
+   */
+  const ultimaFusionDeshacible = ref<{ descarteId: number; rastro: RastroFusionClientes } | null>(null);
 
   const cargas = crearRegistroCargas({ clientes: cargarClientes });
 
@@ -90,26 +116,58 @@ export const useClientesStore = defineStore('clientes', () => {
     return clientes.value.find((c) => c.id === id);
   }
 
-  /** Cliente por nombre (sin importar capitalización ni espacios de más). */
+  /**
+   * Cliente por nombre sin importar capitalización, espacios ni tildes
+   * de vocales («Maria» encuentra a «María»: la deuda no se parte).
+   * Si ya conviven las dos variantes históricas, gana la escrita igual
+   * que lo tecleado; si no, la de id menor (determinista).
+   */
   function clientePorNombre(nombre: string): Cliente | undefined {
     const clave = claveNombreCliente(nombre);
     if (!clave) return undefined;
-    return clientes.value.find((c) => claveNombreCliente(c.nombre) === clave);
+    const candidatos = clientes.value.filter((c) => claveNombreCliente(c.nombre) === clave);
+    if (candidatos.length === 0) return undefined;
+    const exacta = claveNombreExactaCliente(nombre);
+    return (
+      candidatos.find((c) => claveNombreExactaCliente(c.nombre) === exacta) ||
+      candidatos.slice().sort((a, b) => (a.id < b.id ? -1 : 1))[0]
+    );
   }
 
-  /** Busca clientes por texto (nombre, teléfono o notas). */
+  /** Busca clientes por texto (nombre, teléfono o notas), plegando acentos. */
   function buscarClientes(q: string): Cliente[] {
-    const texto = String(q || '')
-      .trim()
-      .toLocaleLowerCase('es-ES');
+    const texto = String(q || '').trim();
     if (!texto) return clientesOrdenados.value;
     return clientesOrdenados.value.filter(
       (c) =>
-        c.nombre.toLocaleLowerCase('es-ES').includes(texto) ||
-        (c.telefono || '').toLocaleLowerCase('es-ES').includes(texto) ||
-        (c.notas || '').toLocaleLowerCase('es-ES').includes(texto)
+        contienePlegado(c.nombre, texto) ||
+        contienePlegado(c.telefono || '', texto) ||
+        contienePlegado(c.notas || '', texto)
     );
   }
+
+  /**
+   * Propuestas de unión: grupos de clientes cuyo nombre solo difiere
+   * en tildes (o está duplicado exacto). NO se unen solos — podrían
+   * ser dos personas —: la vista los muestra con sus deudas y Alain
+   * confirma si es la misma persona.
+   */
+  const propuestasFusion = computed<PropuestaFusionClientes[]>(() => {
+    const porClave = new Map<string, Cliente[]>();
+    for (const c of clientes.value) {
+      const clave = claveNombreCliente(c.nombre);
+      if (!clave) continue;
+      const grupo = porClave.get(clave) || [];
+      grupo.push(c);
+      porClave.set(clave, grupo);
+    }
+    return [...porClave.entries()]
+      .filter(([, grupo]) => grupo.length > 1)
+      .map(([clave, grupo]) => ({
+        clave,
+        clientes: grupo.slice().sort((a, b) => saldoDe(b.id) - saldoDe(a.id) || (a.id < b.id ? -1 : 1)),
+      }));
+  });
 
   // ===== ACCIONES =====
 
@@ -121,10 +179,25 @@ export const useClientesStore = defineStore('clientes', () => {
     try {
       clientes.value = await db.clientes.toArray();
       cargas.clientes.marcarCargado();
+      await cargarUltimaFusion().catch((e) => console.warn('rastro de unión de clientes', e));
     } catch (e) {
       console.error('Error cargando clientes:', e);
       throw e;
     }
+  }
+
+  /** Relee el rastro de la última unión manual deshacible, si lo hay. */
+  async function cargarUltimaFusion() {
+    const descartes = await db.descartes.where('tabla').equals('clientes').toArray();
+    const conRastro = descartes
+      .filter((d) => {
+        const datos = d.datos as Partial<RastroFusionClientes> | null;
+        return d.motivo === 'fusionado-cliente' && !!datos?.perdedor && !!datos?.supervivienteAntes;
+      })
+      .sort((a, b) => (b.id || 0) - (a.id || 0));
+    const ultimo = conRastro[0];
+    ultimaFusionDeshacible.value =
+      ultimo && ultimo.id != null ? { descarteId: ultimo.id, rastro: ultimo.datos as RastroFusionClientes } : null;
   }
 
   /**
@@ -158,7 +231,18 @@ export const useClientesStore = defineStore('clientes', () => {
   async function crearCliente(nombre: string, telefono = '', notas = ''): Promise<Cliente> {
     const normalizado = normalizarNombreCliente(nombre);
     if (!normalizado) throw new Error('Escribe el nombre del cliente');
-    const existente = clientePorNombre(normalizado) || (await db.clientes.where('nombre').equals(normalizado).first());
+    // Sin duplicar por tilde: «Maria» con «María» ya en el directorio
+    // devuelve a María. Se busca también en la BD (la memoria puede no
+    // estar cargada) por clave plegada, no solo por nombre exacto.
+    let existente = clientePorNombre(normalizado);
+    if (!existente) {
+      const clave = claveNombreCliente(normalizado);
+      const exacta = claveNombreExactaCliente(normalizado);
+      const candidatos = (await db.clientes.toArray()).filter((c) => claveNombreCliente(c.nombre) === clave);
+      existente =
+        candidatos.find((c) => claveNombreExactaCliente(c.nombre) === exacta) ||
+        candidatos.sort((a, b) => (a.id < b.id ? -1 : 1))[0];
+    }
     if (existente) return existente;
     const cliente: Cliente = clean({
       id: genId('c'),
@@ -229,12 +313,15 @@ export const useClientesStore = defineStore('clientes', () => {
     const pendientes = fiados.filter((f) => !f.clienteId && normalizarNombreCliente(f.cliente) !== '');
     if (pendientes.length === 0) return { clientesCreados: 0, fiadosLigados: 0 };
 
-    // Agrupar por nombre normalizado (clave en minúsculas).
+    // Agrupar por clave de identidad (tildes plegadas): fiados viejos
+    // «Maria» y «María» sin ligar caen en el mismo cliente, con el
+    // nombre visible de la variante con tilde.
     const porNombre = new Map<string, { nombre: string; fiados: Fiado[] }>();
     for (const f of pendientes) {
       const nombre = normalizarNombreCliente(f.cliente);
-      const clave = nombre.toLocaleLowerCase('es-ES');
+      const clave = claveNombreCliente(nombre);
       const grupo = porNombre.get(clave) || { nombre, fiados: [] };
+      grupo.nombre = nombreVisibleFusionClientes(grupo.nombre, nombre);
       grupo.fiados.push(f);
       porNombre.set(clave, grupo);
     }
@@ -242,15 +329,20 @@ export const useClientesStore = defineStore('clientes', () => {
     let clientesCreados = 0;
     let fiadosLigados = 0;
     await db.transaction('rw', [db.clientes, db.fiados, db.cambios], async () => {
+      const existentes = await db.clientes.toArray();
       for (const { nombre, fiados: grupo } of porNombre.values()) {
-        let cliente = await db.clientes.where('nombre').equals(nombre).first();
+        const clave = claveNombreCliente(nombre);
+        let cliente = existentes
+          .filter((c) => claveNombreCliente(c.nombre) === clave)
+          .sort((a, b) => (a.id < b.id ? -1 : 1))[0];
         if (!cliente) {
           cliente = { id: genId('c'), nombre, creadoEn: Date.now() };
           await P(db.clientes, cliente);
+          existentes.push(cliente);
           clientesCreados++;
         }
         for (const f of grupo) {
-          await db.fiados.put({ ...f, cliente: nombre, clienteId: cliente.id });
+          await db.fiados.put({ ...f, cliente: cliente.nombre, clienteId: cliente.id });
           fiadosLigados++;
         }
       }
@@ -259,6 +351,110 @@ export const useClientesStore = defineStore('clientes', () => {
     // La migración cambia los saldos (fiados recién ligados): recalcular.
     await actualizarSaldos();
     return { clientesCreados, fiadosLigados };
+  }
+
+  /**
+   * Une dos clientes que solo difieren en tildes, SOLO cuando Alain lo
+   * confirma desde la propuesta visible (nunca automático: podrían ser
+   * dos personas). Transacción clientes+fiados+cambios+descartes: los
+   * fiados del perdedor se re-enlazan al superviviente, el perdedor se
+   * borra con lápida en `cambios` (la unión viaja por sync) y el rastro
+   * completo queda en `descartes` para poder deshacerla. Ningún monto,
+   * fecha ni asiento se toca: solo cambia de quién es la deuda.
+   * Campos: nombre con más tildes; teléfono/notas rellenan huecos (si
+   * hay dos distintos gana el superviviente y el otro queda en el
+   * rastro); límite el menor si los dos tienen (tope prudente).
+   */
+  async function unirClientes(supervivienteId: string, perdedorId: string): Promise<Cliente> {
+    if (supervivienteId === perdedorId) throw new Error('Elige dos clientes distintos para unir');
+    let resultado: Cliente | null = null;
+    await db.transaction('rw', [db.clientes, db.fiados, db.cambios, db.descartes], async () => {
+      const superviviente = await db.clientes.get(supervivienteId);
+      const perdedor = await db.clientes.get(perdedorId);
+      if (!superviviente || !perdedor) throw new Error('Uno de los clientes ya no está. Revisa la lista.');
+      if (claveNombreCliente(superviviente.nombre) !== claveNombreCliente(perdedor.nombre)) {
+        throw new Error('Esos nombres no son el mismo con distinta tilde: no se unen desde aquí.');
+      }
+      const nombre = nombreVisibleFusionClientes(superviviente.nombre, perdedor.nombre);
+      const limites = [superviviente.limiteCredito, perdedor.limiteCredito].filter(
+        (v): v is number => typeof v === 'number' && v > 0
+      );
+      const fusionado: Cliente = clean({
+        ...superviviente,
+        nombre,
+        telefono: superviviente.telefono || perdedor.telefono,
+        notas: superviviente.notas || perdedor.notas,
+        limiteCredito: limites.length ? Math.min(...limites) : undefined,
+        creadoEn: Math.min(superviviente.creadoEn || Date.now(), perdedor.creadoEn || Date.now()),
+      });
+      const fiadosPerdedor = await db.fiados.where('clienteId').equals(perdedorId).toArray();
+      const fiadosSuperviviente = await db.fiados.where('clienteId').equals(supervivienteId).toArray();
+      const rastro: RastroFusionClientes = {
+        fusionadoEn: supervivienteId,
+        supervivienteAntes: superviviente,
+        perdedor,
+        fiadosMovidos: fiadosPerdedor.map((f) => f.id),
+        fiadosSuperviviente: fiadosSuperviviente.map((f) => f.id),
+      };
+      await db.descartes.add({
+        tabla: 'clientes',
+        registroId: perdedorId,
+        ts: Date.now(),
+        origen: 'local',
+        motivo: 'fusionado-cliente',
+        datos: rastro,
+      });
+      await P(db.clientes, fusionado);
+      for (const f of fiadosPerdedor) {
+        await db.fiados.put({ ...f, clienteId: supervivienteId, cliente: nombre });
+      }
+      if (nombre !== superviviente.nombre) {
+        for (const f of fiadosSuperviviente) {
+          await db.fiados.put({ ...f, cliente: nombre });
+        }
+      }
+      await db.clientes.delete(perdedorId);
+      resultado = fusionado;
+    });
+    if (!resultado) throw new Error('No se pudieron unir los clientes');
+    await cargarClientes();
+    await actualizarSaldos();
+    return resultado;
+  }
+
+  /**
+   * Deshace la última unión manual: restaura al perdedor y al
+   * superviviente tal como estaban y devuelve cada fiado a su cliente.
+   * Viaja por sync como puts normales. Si el perdedor volvió a existir
+   * (otra creación con su id), no se pisa nada: se avisa.
+   */
+  async function deshacerUnionClientes(): Promise<void> {
+    const fusion = ultimaFusionDeshacible.value;
+    if (!fusion) throw new Error('No hay ninguna unión que deshacer');
+    const { descarteId, rastro } = fusion;
+    await db.transaction('rw', [db.clientes, db.fiados, db.cambios, db.descartes], async () => {
+      const perdedorActual = await db.clientes.get(rastro.perdedor.id);
+      if (perdedorActual) {
+        throw new Error('Ese cliente volvió a existir: no se deshace la unión para no pisar datos.');
+      }
+      await P(db.clientes, rastro.supervivienteAntes);
+      await P(db.clientes, rastro.perdedor);
+      for (const id of rastro.fiadosMovidos) {
+        const f = await db.fiados.get(id);
+        if (f && f.clienteId === rastro.fusionadoEn) {
+          await db.fiados.put({ ...f, clienteId: rastro.perdedor.id, cliente: rastro.perdedor.nombre });
+        }
+      }
+      for (const id of rastro.fiadosSuperviviente) {
+        const f = await db.fiados.get(id);
+        if (f && f.clienteId === rastro.fusionadoEn) {
+          await db.fiados.put({ ...f, cliente: rastro.supervivienteAntes.nombre });
+        }
+      }
+      await db.descartes.delete(descarteId);
+    });
+    await cargarClientes();
+    await actualizarSaldos();
   }
 
   /**
@@ -288,6 +484,10 @@ export const useClientesStore = defineStore('clientes', () => {
     clientePorId,
     clientePorNombre,
     buscarClientes,
+    propuestasFusion,
+    ultimaFusionDeshacible,
+    unirClientes,
+    deshacerUnionClientes,
     cargarClientes,
     clientesCargado: cargas.clientes.cargado,
     asegurarClientes: cargas.clientes.asegurar,

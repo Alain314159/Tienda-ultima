@@ -19,7 +19,14 @@ export interface Gasto {
 
 export interface MovCaja {
   id: string;
+  /** Fecha del hecho (en un abono retroactivo, el día que pagó). */
   fecha: string;
+  /**
+   * Cuándo se registró (oleada 2, doble fecha): espejo de
+   * `AbonoFiado.registradaEn`. Opcional: copias viejas sin el campo
+   * se leen como `fecha`.
+   */
+  registradaEn?: string;
   tipo: 'ingreso' | 'egreso';
   monto: number;
   concepto: string;

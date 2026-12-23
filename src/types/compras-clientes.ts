@@ -70,7 +70,14 @@ export interface Cliente {
 /** Abono parcial (o total) de un fiado. `movId` enlaza su ingreso en caja. */
 export interface AbonoFiado {
   id: string;
+  /** Fecha del hecho: cuándo pagó el cliente (puede ser un día pasado). */
   fecha: string;
+  /**
+   * Cuándo se registró en la app (oleada 2, doble fecha). Siempre se
+   * escribe en abonos nuevos; ausente en copias viejas = se lee como
+   * `fecha`. Si difiere de `fecha`, la lista dice «registrado hoy».
+   */
+  registradaEn?: string;
   monto: number;
   /** Id del movCaja espejo (ingreso en caja). Sin él el abono no entró a caja. */
   movId?: string | null;

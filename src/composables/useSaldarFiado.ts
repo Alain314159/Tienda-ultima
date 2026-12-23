@@ -9,7 +9,7 @@
  * ofrece automáticamente: vive como botón [Recibo] en la barra.
  */
 import type { Fiado } from '../types';
-import { useFiadosStore, ultimoAbonoDe, deudaTotalCliente } from '../stores/useFiadosStore';
+import { useFiadosStore, abonoRecienRegistradoDe, deudaTotalCliente } from '../stores/useFiadosStore';
 import { useConfigStore } from '../stores/useConfigStore';
 import { guardarDeshacerSaldar } from '../services/deshacerSaldar';
 
@@ -25,7 +25,10 @@ export function useSaldarFiado() {
    */
   async function registrarDeshacerSiPagado(actualizado: Fiado): Promise<boolean> {
     if (actualizado.estado !== 'pagado') return false;
-    const abono = ultimoAbonoDe(actualizado);
+    // El recién registrado (por registradaEn): si el abono que saldó
+    // fue retroactivo, el «último» por fecha del hecho sería otro y
+    // Deshacer corregiría el abono equivocado.
+    const abono = abonoRecienRegistradoDe(actualizado);
     if (!abono) return false;
     await guardarDeshacerSaldar({
       fiado: actualizado,
