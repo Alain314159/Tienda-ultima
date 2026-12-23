@@ -2,7 +2,7 @@
  * Tipos de dominio: Compra, cliente y fiado.
  * Partido de types/index.ts en la oleada 4; index re-exporta todo.
  */
-import type { CorreccionAbono } from './correcciones';
+import type { CorreccionAbono, CorreccionCompra } from './correcciones';
 
 export interface Compra {
   id: string;
@@ -21,6 +21,20 @@ export interface Compra {
    * la compra, igual que en las ventas (motivoAnulacion de Venta).
    */
   motivoAnulacion?: string;
+  /**
+   * Doble fecha (frente 48): `fecha` es el día del hecho (manda en
+   * período, FIFO y libro) y `registradaEn` el momento en que se
+   * tecleó. Opcional: una copia vieja sin el campo importa igual y
+   * se lee como registrada el día del hecho.
+   */
+  registradaEn?: string;
+  /**
+   * Rastro de correcciones del costo total ya vendido (oleada 2
+   * compras). Ausente = nunca corregida. El total vigente es
+   * `total`; un respaldo nuevo en la versión anterior importa igual
+   * porque los totales ya van corregidos en la fila.
+   */
+  correcciones?: CorreccionCompra[];
 }
 
 /**

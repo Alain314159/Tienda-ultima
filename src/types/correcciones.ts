@@ -19,7 +19,7 @@
  */
 
 /** Pieza corregible. Solo para textos (chips) y para nombrar la zona. */
-export type PiezaCorregible = 'abono' | 'ajuste' | 'arqueo';
+export type PiezaCorregible = 'abono' | 'ajuste' | 'arqueo' | 'compra';
 
 /** Corrección de un abono de fiado. `despuesMonto` 0 = abono anulado. */
 export interface CorreccionAbono {
@@ -75,8 +75,30 @@ export interface CorreccionArqueo {
   billetesAntes?: Record<number, number>;
 }
 
+/**
+ * Corrección del costo total de una compra ya vendida (oleada 2
+ * compras). La cantidad nunca se corrige por esta vía: cambiarla con
+ * ventas encima inventaría stock o reasignaría ventas ya cobradas.
+ * Solo se corrige el dinero pagado; el costo por unidad se deriva
+ * (`despuesTotal / cantidad`) con precisión completa, igual que en
+ * el modo costo total, y la ganancia de las ventas que consumieron
+ * el lote se ajusta por la parte vendida en la misma transacción.
+ */
+export interface CorreccionCompra {
+  id: string;
+  /** ISO del momento de corregir (no la fecha de la compra). */
+  fecha: string;
+  motivo: string;
+  antesTotal: number;
+  despuesTotal: number;
+  antesCosto: number;
+  despuesCosto: number;
+  /** Cantidad del lote ya consumida (ventas + mermas) al corregir. */
+  cantidadVendida: number;
+}
+
 /** Cualquier corrección del rastro, sea de la pieza que sea. */
-export type CorreccionRegistro = CorreccionAbono | CorreccionAjuste | CorreccionArqueo;
+export type CorreccionRegistro = CorreccionAbono | CorreccionAjuste | CorreccionArqueo | CorreccionCompra;
 
 /**
  * Datos que entrega `CorregirRegistroModal` a la acción de guardar de
@@ -107,7 +129,8 @@ export const MOTIVO_CORRECCION_MAX = 200;
  * preseleccionado.
  */
 export function motivosCorreccion(pieza: PiezaCorregible): string[] {
-  const segundo = pieza === 'abono' ? 'Cliente se arrepintió' : 'Conteo equivocado';
+  const segundo =
+    pieza === 'abono' ? 'Cliente se arrepintió' : pieza === 'compra' ? 'Precio distinto' : 'Conteo equivocado';
   return [MOTIVO_CORRECCION_PRESELECCIONADO, segundo];
 }
 
