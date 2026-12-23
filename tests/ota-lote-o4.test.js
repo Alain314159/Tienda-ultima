@@ -237,6 +237,7 @@ describe('O4: piso nativo OTA', () => {
     const salida = join(dirTmp, 'updates.json');
     const manifiesto = generarManifiestoArchivo({
       zip: rutaZip,
+      dist: dirTmp,
       firma: firmar(bytes),
       salida,
       notas: 'Piso OTA de prueba',
@@ -247,6 +248,9 @@ describe('O4: piso nativo OTA', () => {
     expect(leido.version).toBe(PKG.version);
     expect(leido.minNativeVersion).toBe('7.0.0');
     expect(leido.minNativeVersionCode).toBe(70000);
+    // Pieza 14: hash de contenido + firma v2 obligatorios al publicar.
+    expect(leido.contenidoSha256).toMatch(/^[0-9a-f]{64}$/);
+    expect(leido.manifestSignatureV2).toBeTruthy();
     expect(validarManifiesto(leido)).toEqual(leido);
   });
 });
@@ -259,6 +263,7 @@ describe('O4: generarManifiestoArchivo (extremo a extremo)', () => {
     const salida = join(dirTmp, 'updates.json');
     const manifiesto = generarManifiestoArchivo({
       zip: rutaZip,
+      dist: dirTmp,
       firma: firmar(bytes),
       salida,
       notas: 'Publicación de prueba O4',

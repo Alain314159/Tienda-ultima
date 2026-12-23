@@ -41,6 +41,7 @@ import { VERSION_RESPALDO } from '../db';
 import { Log } from '../services/logger';
 import { esNativo } from '../services/platform';
 import { Storage } from '../services/storage';
+import { esperarArranqueUtil, type ArranqueUtil } from '../services/arranqueUtil';
 
 /** URL del manifiesto de actualizaciones (Cloudflare Pages, solo). */
 export const URL_MANIFIESTO_OTA = 'https://tienda-pro-ota.pages.dev/updates.json';
@@ -130,6 +131,24 @@ export interface EstadoOta {
   progreso: { descargado: number; total: number } | null;
   /** Último fallo OTA (`null` = ninguno). */
   ultimoError: { mensaje: string; fecha: string; version: string | null } | null;
+  /** Última versión que arrancó bien y se confirmó con `ready()` (A2). */
+  ultimoBueno: string | null;
+  /** Cuánto tardó el último arranque útil en servir, en ms (A2). */
+  ultimoArranqueMs: number | null;
+  /**
+   * Salud del último arranque confirmado: `ok`, `sin-confirmar` (tardó
+   * más del tope interno y se confirmó igual: lento no es roto) o
+   * `fallo` (no se confirmó; el plugin revierte). `null` = aún nada.
+   */
+  salud: 'ok' | 'sin-confirmar' | 'fallo' | null;
+  /** Huella de fallos de carga del último arranque (para comparar). */
+  ultimosFallosCarga: string[];
+  /**
+   * Huella guardada al instalar un bundle: los fallos que YA había
+   * antes de actualizar. Si al arrancar el bundle nuevo fallan las
+   * mismas tablas, no es culpa suya y se confirma igual (A2).
+   */
+  saludPrevia: { version: string; fallosCarga: string[] } | null;
 }
 
 const estadoInicial: EstadoOta = {
@@ -143,6 +162,11 @@ const estadoInicial: EstadoOta = {
   descargando: false,
   progreso: null,
   ultimoError: null,
+  ultimoBueno: null,
+  ultimoArranqueMs: null,
+  salud: null,
+  ultimosFallosCarga: [],
+  saludPrevia: null,
 };
 
 const estadoOtaRef = ref<EstadoOta>({ ...estadoInicial });
@@ -259,6 +283,148 @@ export async function bundleActual(): Promise<string | null> {
   }
 }
 
+/** Tope interno para confirmar el bundle (A2): readyTimeout nativo es 10 s. */
+export const TOPE_CONFIRMACION_MS = 7000;
+
+export interface ResultadoConfirmacionBundle {
+  confirmado: boolean;
+  motivo: 'ok' | 'fallos-identicos' | 'sin-confirmar' | 'fallo-arranque' | 'fallo-ventas' | 'web' | 'ready-fallo';
+  arranqueMs?: number;
+}
+
+/**
+ * Confirma el bundle en uso (`ready()`) solo cuando la app sirve
+ * (oleada 1, pieza 14; frente 33, A2). Antes `main.ts` confirmaba tras
+ * montar, sin saber si la tienda cargaba o vendía: un bundle roto
+ * quedaba confirmado y el anterior se borraba.
+ *
+ * Espera en paralelo la señal de arranque útil y la precarga del chunk
+ * de Ventas (archivo local: si no carga, el bundle está roto, no es la
+ * red). Decisiones:
+ *  - Arranque sin fallos nuevos + Ventas carga -> `ready()`.
+ *  - Fallo definido (Ventas no carga, o tablas que no fallaban antes
+ *    según `saludPrevia`) -> NO se llama `ready()`: el plugin revierte
+ *    al vencer su timeout y bloquea esa versión.
+ *  - Fallos idénticos a los previos -> se confirma igual: no es culpa
+ *    del bundle y revertir no arregla los datos.
+ *  - Tope interno de 7 s sin señal ni fallo definido -> `ready()` y
+ *    `salud: 'sin-confirmar'`. Lento no es roto: castigar un bundle
+ *    bueno porque el teléfono tarda lo revertiría y bloquearía,
+ *    dejando el teléfono atrapado en la versión vieja.
+ */
+export async function confirmarBundleCuandoSirva(
+  opciones: {
+    /** Solo tests: señal de arranque inyectada. */
+    esperarArranque?: () => Promise<ArranqueUtil>;
+    /** Solo tests: precarga de Ventas inyectada. */
+    precargarVentas?: () => Promise<unknown>;
+    /** Solo tests: tope interno. */
+    timeoutMs?: number;
+  } = {}
+): Promise<ResultadoConfirmacionBundle> {
+  if (!esNativo()) return { confirmado: false, motivo: 'web' };
+  await cargarEstadoOta();
+  const timeoutMs = opciones.timeoutMs ?? TOPE_CONFIRMACION_MS;
+  const saludPrevia = estadoOtaRef.value.saludPrevia;
+  const fallosPrevios = new Set(saludPrevia?.fallosCarga ?? []);
+
+  type Evento =
+    { tipo: 'arranque'; senal: ArranqueUtil } | { tipo: 'ventas-ok' } | { tipo: 'ventas-fallo' } | { tipo: 'tope' };
+  const promesaArranque: Promise<Evento> = (opciones.esperarArranque ?? esperarArranqueUtil)().then(
+    (senal) => ({ tipo: 'arranque', senal }) as Evento,
+    () => ({ tipo: 'arranque', senal: { ok: false, fallosCarga: ['arranque'], ms: timeoutMs } }) as Evento
+  );
+  const promesaVentas: Promise<Evento> = (opciones.precargarVentas ?? (() => import('../views/VentasView.vue')))().then(
+    () => ({ tipo: 'ventas-ok' }) as Evento,
+    () => ({ tipo: 'ventas-fallo' }) as Evento
+  );
+  let temporizador: ReturnType<typeof setTimeout> | undefined;
+  const promesaTope: Promise<Evento> = new Promise((resolve) => {
+    temporizador = setTimeout(() => resolve({ tipo: 'tope' }), timeoutMs);
+  });
+
+  let arranque: ArranqueUtil | null = null;
+  let ventasOk = false;
+  let motivoFallo: 'fallo-arranque' | 'fallo-ventas' | null = null;
+  let llegoAlTope = false;
+  const pendientes = new Set<Promise<Evento>>([promesaArranque, promesaVentas]);
+  try {
+    while (pendientes.size > 0) {
+      const evento = await Promise.race([...pendientes, promesaTope]);
+      if (evento.tipo === 'tope') {
+        llegoAlTope = true;
+        break;
+      }
+      if (evento.tipo === 'arranque') {
+        pendientes.delete(promesaArranque);
+        arranque = evento.senal;
+        const nuevos = arranque.fallosCarga.filter((f) => !fallosPrevios.has(f));
+        if (nuevos.length > 0) {
+          motivoFallo = 'fallo-arranque';
+          break;
+        }
+      } else if (evento.tipo === 'ventas-ok') {
+        pendientes.delete(promesaVentas);
+        ventasOk = true;
+      } else {
+        pendientes.delete(promesaVentas);
+        motivoFallo = 'fallo-ventas';
+        break;
+      }
+      if (arranque && ventasOk) break;
+    }
+  } finally {
+    if (temporizador) clearTimeout(temporizador);
+  }
+
+  const arranqueMs = arranque?.ms ?? timeoutMs;
+  if (motivoFallo) {
+    // No se llama ready(): el plugin revierte y bloquea esta versión.
+    const instalada = await versionInstalada().catch(() => null);
+    estadoOtaRef.value = {
+      ...estadoOtaRef.value,
+      salud: 'fallo',
+      ultimoArranqueMs: arranqueMs,
+      ultimosFallosCarga: arranque ? [...arranque.fallosCarga] : estadoOtaRef.value.ultimosFallosCarga,
+      ultimoError: {
+        mensaje: 'La última actualización no arrancó bien y se volverá sola a la versión anterior',
+        fecha: new Date().toISOString(),
+        version: instalada?.version ?? null,
+      },
+    };
+    await guardarEstadoOta();
+    Log.warn('ota: bundle no confirmado (fallo definido al arrancar)', { motivoFallo, arranque });
+    return { confirmado: false, motivo: motivoFallo, arranqueMs };
+  }
+
+  const sinConfirmar = llegoAlTope;
+  const resultado = await marcarAppLista();
+  if (!resultado) {
+    estadoOtaRef.value = {
+      ...estadoOtaRef.value,
+      salud: 'sin-confirmar',
+      ultimoArranqueMs: arranqueMs,
+      ultimosFallosCarga: arranque ? [...arranque.fallosCarga] : estadoOtaRef.value.ultimosFallosCarga,
+    };
+    await guardarEstadoOta();
+    return { confirmado: false, motivo: 'ready-fallo', arranqueMs };
+  }
+  const instalada = await versionInstalada().catch(() => null);
+  estadoOtaRef.value = {
+    ...estadoOtaRef.value,
+    salud: sinConfirmar ? 'sin-confirmar' : 'ok',
+    ultimoBueno: resultado.bundleActual ?? instalada?.version ?? estadoOtaRef.value.ultimoBueno,
+    ultimoArranqueMs: arranqueMs,
+    ultimosFallosCarga: arranque ? [...arranque.fallosCarga] : estadoOtaRef.value.ultimosFallosCarga,
+  };
+  await guardarEstadoOta();
+  return {
+    confirmado: true,
+    motivo: sinConfirmar ? 'sin-confirmar' : arranque && arranque.fallosCarga.length > 0 ? 'fallos-identicos' : 'ok',
+    arranqueMs,
+  };
+}
+
 // ============================================================
 // LOTE O2 — Manifiesto, descarga reanudable, verificación e
 // instalación. Solo nativo; en web/PWA todo devuelve «no disponible».
@@ -287,13 +453,26 @@ export interface ManifiestoOta {
    * con una versión falsa (replay/downgrade encubierto).
    */
   manifestSignature: string;
+  /**
+   * Hash del contenido del `dist` publicado (frente 33, A1): lo que la
+   * guarda de publicación compara para no republicar arreglos con la
+   * misma versión. Ausente en manifiestos viejos.
+   */
+  contenidoSha256?: string;
+  /**
+   * Firma del canónico v2 (incluye `contenidoSha256`). Obligatoria si
+   * `contenidoSha256` viene; la v1 se mantiene para teléfonos viejos.
+   */
+  manifestSignatureV2?: string;
 }
 
 /**
  * Texto canónico que firma el manifiesto (#28). Debe coincidir byte a
  * byte con scripts/generar-manifiesto-ota.mjs.
  */
-export function manifiestoCanonico(m: Omit<ManifiestoOta, 'manifestSignature' | 'notes'>): string {
+export function manifiestoCanonico(
+  m: Omit<ManifiestoOta, 'manifestSignature' | 'manifestSignatureV2' | 'notes' | 'contenidoSha256'>
+): string {
   return [
     'tienda-pro-ota-manifiesto-v1',
     m.version,
@@ -305,6 +484,30 @@ export function manifiestoCanonico(m: Omit<ManifiestoOta, 'manifestSignature' | 
     String(m.minNativeVersionCode),
     String(m.dexieSchemaVersion),
     m.publishedAt,
+  ].join('\n');
+}
+
+/**
+ * Texto canónico v2 que firma el manifiesto (frente 33, A1): campos de
+ * la v1 más `contenidoSha256`. Debe coincidir byte a byte con
+ * scripts/generar-manifiesto-ota.mjs. La v1 NO se toca: cambiarla
+ * dejaría al teléfono viejo sin poder verificar y sin actualizar.
+ */
+export function manifiestoCanonicoV2(
+  m: Omit<ManifiestoOta, 'manifestSignature' | 'manifestSignatureV2' | 'notes'>
+): string {
+  return [
+    'tienda-pro-ota-manifiesto-v2',
+    m.version,
+    m.bundleId,
+    m.url,
+    m.sha256.toLowerCase(),
+    String(m.size),
+    m.minNativeVersion,
+    String(m.minNativeVersionCode),
+    String(m.dexieSchemaVersion),
+    m.publishedAt,
+    String(m.contenidoSha256 ?? '').toLowerCase(),
   ].join('\n');
 }
 
@@ -362,7 +565,11 @@ export interface ResultadoDescargaOta {
     | 'red'
     | 'verificacion'
     | 'instalacion'
-    | 'manifiesto-invalido';
+    | 'manifiesto-invalido'
+    | 'actualizado'
+    | 'esquema-nuevo'
+    | 'apk-viejo'
+    | 'sin-version';
 }
 
 /** Pausa pedida por el usuario (se revisa tras cada trozo). */
@@ -434,6 +641,14 @@ export function validarManifiesto(datos: unknown): ManifiestoOta | null {
   if (typeof m.dexieSchemaVersion !== 'number' || !Number.isFinite(m.dexieSchemaVersion)) return null;
   if (!esTexto(m.publishedAt)) return null;
   if (m.notes !== undefined && typeof m.notes !== 'string') return null;
+  // A1: contenidoSha256 y su firma v2 vienen juntos o no vienen. Un
+  // manifiesto viejo sin ninguno sigue válido (solo firma v1); uno con
+  // hash pero sin firma v2 no se acepta: el hash no estaría atado.
+  const traeContenido = m.contenidoSha256 !== undefined;
+  const traeFirmaV2 = m.manifestSignatureV2 !== undefined;
+  if (traeContenido !== traeFirmaV2) return null;
+  if (traeContenido && (!esTexto(m.contenidoSha256) || !/^[0-9a-f]{64}$/i.test(m.contenidoSha256))) return null;
+  if (traeFirmaV2 && !esTexto(m.manifestSignatureV2)) return null;
   try {
     // Oleada 1, punto 7: solo https y solo el origen OTA propio.
     const u = new URL(m.url);
@@ -455,6 +670,8 @@ export function validarManifiesto(datos: unknown): ManifiestoOta | null {
     publishedAt: m.publishedAt as string,
     notes: m.notes as string | undefined,
     manifestSignature: m.manifestSignature as string,
+    contenidoSha256: traeContenido ? (m.contenidoSha256 as string).toLowerCase() : undefined,
+    manifestSignatureV2: traeFirmaV2 ? (m.manifestSignatureV2 as string) : undefined,
   };
 }
 
@@ -481,6 +698,29 @@ export async function versionInstalada(): Promise<{ version: string; versionCode
   const [bundle, nativa] = await Promise.all([bundleActual(), versionNativaInstalada()]);
   if (!nativa) return null;
   return { version: bundle ?? nativa.versionName, versionCode: nativa.versionCode };
+}
+
+/**
+ * ¿Este manifiesto se puede aplicar sobre lo instalado? `null` = sí.
+ * Compartida por comprobar y descargar (A3): descargar revalida antes
+ * de gastar datos, porque entre comprobar y descargar pudo instalarse
+ * esa misma versión o cambiar el piso.
+ */
+export function evaluarManifiesto(
+  manifiesto: ManifiestoOta,
+  instalada: { version: string; versionCode: number }
+): 'actualizado' | 'esquema-nuevo' | 'apk-viejo' | null {
+  let masNueva: boolean;
+  try {
+    masNueva = compararVersiones(manifiesto.version, instalada.version) > 0;
+  } catch {
+    return 'actualizado';
+  }
+  if (!masNueva) return 'actualizado';
+  // REGLA DURA: un bundle OTA nunca sube la versión del esquema Dexie.
+  if (manifiesto.dexieSchemaVersion > VERSION_RESPALDO) return 'esquema-nuevo';
+  if (manifiesto.minNativeVersionCode > instalada.versionCode) return 'apk-viejo';
+  return null;
 }
 
 /**
@@ -540,34 +780,17 @@ export async function comprobarActualizacion(
     Log.warn('ota: no se pudo guardar el manifiesto', e);
   }
 
-  // ¿Es más nueva que la instalada?
-  let masNueva: boolean;
-  try {
-    masNueva = compararVersiones(manifiesto.version, instalada.version) > 0;
-  } catch {
-    return { disponible: false, motivo: 'manifiesto-invalido', tipoConexion: conexion };
-  }
-  if (!masNueva) {
+  const noAplicable = evaluarManifiesto(manifiesto, instalada);
+  if (noAplicable) {
+    if (noAplicable === 'esquema-nuevo') {
+      Log.warn('ota: el bundle sube el esquema Dexie, hace falta APK', {
+        manifiesto: manifiesto.dexieSchemaVersion,
+        local: VERSION_RESPALDO,
+      });
+    }
     estadoOtaRef.value = { ...estadoOtaRef.value, disponible: false, versionDisponible: null };
     await guardarEstadoOta();
-    return { disponible: false, motivo: 'actualizado', tipoConexion: conexion };
-  }
-
-  // REGLA DURA: un bundle OTA nunca sube la versión del esquema Dexie.
-  if (manifiesto.dexieSchemaVersion > VERSION_RESPALDO) {
-    Log.warn('ota: el bundle sube el esquema Dexie, hace falta APK', {
-      manifiesto: manifiesto.dexieSchemaVersion,
-      local: VERSION_RESPALDO,
-    });
-    estadoOtaRef.value = { ...estadoOtaRef.value, disponible: false, versionDisponible: null };
-    await guardarEstadoOta();
-    return { disponible: false, motivo: 'esquema-nuevo', tipoConexion: conexion };
-  }
-  // El APK instalado es demasiado viejo para este bundle.
-  if (manifiesto.minNativeVersionCode > instalada.versionCode) {
-    estadoOtaRef.value = { ...estadoOtaRef.value, disponible: false, versionDisponible: null };
-    await guardarEstadoOta();
-    return { disponible: false, motivo: 'apk-viejo', tipoConexion: conexion };
+    return { disponible: false, motivo: noAplicable, tipoConexion: conexion };
   }
 
   estadoOtaRef.value = {
@@ -750,11 +973,31 @@ export async function verificarManifiesto(
       false,
       ['verify']
     );
-    const firma = base64ABytes(manifiesto.manifestSignature);
-    const datos = new TextEncoder().encode(manifiestoCanonico(manifiesto));
-    const ok = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', clave, firma as BufferSource, datos as BufferSource);
-    if (!ok) Log.warn('ota: firma del manifiesto no válida');
-    return ok;
+    const verificar = async (firmaBase64: string, texto: string) =>
+      crypto.subtle.verify(
+        'RSASSA-PKCS1-v1_5',
+        clave,
+        base64ABytes(firmaBase64) as BufferSource,
+        new TextEncoder().encode(texto) as BufferSource
+      );
+    // Doble firma (A1): la v1 ata los campos de siempre (también la
+    // verifica el teléfono viejo, que ignora los nuevos); si viene
+    // contenidoSha256, la v2 tiene que atarlo además.
+    if (!(await verificar(manifiesto.manifestSignature, manifiestoCanonico(manifiesto)))) {
+      Log.warn('ota: firma del manifiesto no válida');
+      return false;
+    }
+    if (manifiesto.contenidoSha256 !== undefined) {
+      if (!manifiesto.manifestSignatureV2) {
+        Log.warn('ota: manifiesto con contenidoSha256 sin firma v2');
+        return false;
+      }
+      if (!(await verificar(manifiesto.manifestSignatureV2, manifiestoCanonicoV2(manifiesto)))) {
+        Log.warn('ota: firma v2 del manifiesto no válida');
+        return false;
+      }
+    }
+    return true;
   } catch (e) {
     Log.warn('ota: verificación del manifiesto falló', e);
     return false;
@@ -826,6 +1069,14 @@ export async function descargarActualizacion(
   if (!(await verificarManifiesto(manifiesto, opciones.clavePublicaPem))) {
     return { ok: false, motivo: 'manifiesto-invalido' };
   }
+  // A3: revalidar contra lo instalado AHORA (pudo instalarse esta
+  // misma versión entre comprobar y descargar, o el manifiesto
+  // guardado puede haber quedado viejo). Sin versión legible no se
+  // descarga a ciegas.
+  const instalada = await versionInstalada();
+  if (!instalada) return { ok: false, motivo: 'sin-version' };
+  const noAplicable = evaluarManifiesto(manifiesto, instalada);
+  if (noAplicable) return { ok: false, motivo: noAplicable };
 
   const conexion = await tipoConexion();
   if (conexion === 'cellular' && !opciones.permitirDatos) {
@@ -842,7 +1093,12 @@ export async function descargarActualizacion(
     // ¿Hay una descarga a medias de este mismo bundle? Se reanuda.
     let descargado = 0;
     const previo = await leerEstadoDescarga();
-    if (previo && previo.bundleId === manifiesto.bundleId && previo.url === manifiesto.url) {
+    if (
+      previo &&
+      previo.bundleId === manifiesto.bundleId &&
+      previo.url === manifiesto.url &&
+      previo.sha256 === manifiesto.sha256
+    ) {
       descargado = previo.descargado;
       try {
         const info = await Filesystem.stat({ path: ruta, directory: Directory.Cache });
@@ -853,11 +1109,14 @@ export async function descargarActualizacion(
         descargado = 0;
       }
     } else {
+      // Parcial de otro bundle u otro zip (mismo id, sha distinto: A3):
+      // se descarta y se empieza de cero, no se reanuda contra otro zip.
       try {
         await Filesystem.deleteFile({ path: ruta, directory: Directory.Cache });
       } catch {
         // No había parcial: nada que borrar.
       }
+      if (previo) await borrarEstadoDescarga();
     }
 
     estadoOtaRef.value = {
@@ -998,6 +1257,9 @@ export async function descargarActualizacion(
       disponible: false,
       versionDisponible: null,
       bundleActual: manifiesto.bundleId,
+      // A2: huella de salud previa a este bundle. Al arrancar con él,
+      // solo los fallos NUEVOS cuentan como «lo rompió la actualización».
+      saludPrevia: { version: manifiesto.version, fallosCarga: [...estadoOtaRef.value.ultimosFallosCarga] },
     };
     await guardarEstadoOta();
     return { ok: true, bundleId: manifiesto.bundleId };

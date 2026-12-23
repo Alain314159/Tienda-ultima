@@ -29,6 +29,17 @@
             <span>Última comprobación</span>
             <b>{{ ultimaComprobacionTexto }}</b>
           </div>
+          <div v-if="ultimoArranqueTexto" class="status-row">
+            <span>Último arranque</span>
+            <b>{{ ultimoArranqueTexto }}</b>
+          </div>
+
+          <!-- A2: tardó más del tope y se confirmó igual (lento no es roto). -->
+          <div v-if="estadoOta.salud === 'sin-confirmar'" class="info-box u-358ed2b8">
+            <b class="texto-08 u-b3864f5b">
+              La última actualización tardó en arrancar. Si la app va mal, vuelve a la versión del APK.
+            </b>
+          </div>
 
           <!-- El bundle nuevo no arrancó: el plugin volvió solo al APK. -->
           <div v-if="estadoOta.huboRollback" class="info-box u-358ed2b8">
@@ -252,6 +263,11 @@ const ultimaComprobacionTexto = computed(() => {
   return f ? new Date(f).toLocaleString() : 'nunca';
 });
 
+const ultimoArranqueTexto = computed(() => {
+  const ms = estadoOta.value.ultimoArranqueMs;
+  return ms === null || ms === undefined ? '' : `${(ms / 1000).toFixed(1).replace('.', ',')} s`;
+});
+
 const porcentaje = computed(() => {
   const p = estadoOta.value.progreso;
   if (!p || p.total <= 0) return 0;
@@ -353,6 +369,15 @@ async function descargar(permitirDatos = false) {
     if (r.motivo === 'red') {
       mensajeOta.value = 'Se cortó la conexión: la descarga quedó guardada para reanudarla.';
       toastMsg('Se cortó la conexión: la descarga quedó guardada', TOAST.WARN);
+      return;
+    }
+    if (r.motivo === 'actualizado') {
+      manifiesto.value = null;
+      mensajeOta.value = 'La app ya está actualizada.';
+      return;
+    }
+    if (r.motivo === 'esquema-nuevo' || r.motivo === 'apk-viejo') {
+      mensajeOta.value = 'Esta actualización exige reinstalar el APK (no llega por OTA).';
       return;
     }
     if (r.motivo === 'verificacion') {

@@ -17,6 +17,7 @@ import { cargarInicioStores } from '../stores/recarga';
 import { agregadosArranque } from '../stores/agregadosArranque';
 import { esErrorCuota } from '../services/backupFolder';
 import { terminarBorradoPendiente } from '../services/borradoTotal';
+import { emitirArranqueUtil } from '../services/arranqueUtil';
 import { Log } from '../services/logger';
 import { P, clean } from '../utils/persistencia';
 import { genId } from '../utils/id';
@@ -291,6 +292,11 @@ export function useArranqueApp(deps: ArranqueAppDeps) {
   // ===== INICIALIZACIÓN =====
   async function inicializar() {
     const t0 = performance.now();
+    // Pieza 14 (frente 33, A2): huella de salud de este arranque para
+    // confirmar el bundle OTA solo si la app sirve. Se emite al poner
+    // cargando=false, también si algo falló de forma definida.
+    let fallosCargaArranque: string[] = [];
+    let arranqueConError = false;
     // Pieza 13: un borrado total a medias (apagón) se termina ANTES de
     // cargar datos, respaldar o sincronizar; si no, la sesión que
     // quedara repoblaría la tienda que se estaba borrando. Si no se
@@ -301,6 +307,7 @@ export function useArranqueApp(deps: ArranqueAppDeps) {
       }
     } catch (e) {
       borradoSinTerminar = true;
+      fallosCargaArranque.push('borrado-pendiente');
       Log.error('App: no se pudo terminar el borrado pendiente', e);
       toastMsg('Quedó un borrado sin terminar. Cierra y abre la app para completarlo.', TOAST.BAD);
     }
@@ -369,6 +376,7 @@ export function useArranqueApp(deps: ArranqueAppDeps) {
       // de datos y la restauración del carrito se saltan hasta que la
       // carga tenga éxito.
       const fallosCarga = await cargarInicioStores();
+      fallosCargaArranque = [...fallosCargaArranque, ...fallosCarga];
 
       // LOTE UX-1 (E16): la búsqueda global indexa fiados, pero `fiados`
       // es perezosa (solo FiadosView la cargaba): sin esto el índice
@@ -446,6 +454,8 @@ export function useArranqueApp(deps: ArranqueAppDeps) {
       // B13: migrar gastos viejos
       await migrarGastosViejos();
     } catch (e) {
+      arranqueConError = true;
+      if (fallosCargaArranque.length === 0) fallosCargaArranque.push('arranque');
       // Sin espacio no se puede ni abrir la BD: el mensaje genérico no ayuda.
       if (esErrorCuota(e)) {
         Log.error('App: inicialización sin espacio en el teléfono', e);
@@ -463,6 +473,11 @@ export function useArranqueApp(deps: ArranqueAppDeps) {
       }
       cargando.value = false;
       splashVisible.value = false;
+      emitirArranqueUtil({
+        ok: !arranqueConError && fallosCargaArranque.length === 0,
+        fallosCarga: [...fallosCargaArranque],
+        ms: performance.now() - t0,
+      });
       console.log('Inicializacion: ' + (performance.now() - t0).toFixed(1) + 'ms');
 
       // Cargar info pre-import

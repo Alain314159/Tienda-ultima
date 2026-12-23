@@ -237,8 +237,19 @@ jobs:
         if: steps.secretos.outputs.listo == 'true'
         run: node scripts/verificar-sin-token-github.mjs dist
 
-      - name: Empaquetar bundle OTA
+      # Oleada 1, pieza 14 (frente 33, A1): guarda de publicación.
+      # Contenido nuevo con la misma versión no se publica (el teléfono
+      # solo acepta una versión mayor: republicar no llegaría a nadie).
+      # Mismo contenido ya publicado -> no se republica, job verde.
+      # Error de red o manifiesto vivo inválido -> este job falla y no
+      # se publica nada (quality/e2e no se afectan).
+      - name: Guarda de publicación OTA (contenido sin bump no se publica)
+        id: guarda
         if: steps.secretos.outputs.listo == 'true'
+        run: node scripts/verificar-publicacion-ota.mjs --dist dist
+
+      - name: Empaquetar bundle OTA
+        if: steps.secretos.outputs.listo == 'true' && steps.guarda.outputs.publicar == 'true'
         run: |
           VERSION=$(node -p "require('./package.json').version")
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
@@ -247,7 +258,7 @@ jobs:
           ls -lh "ota-dist/bundle-${VERSION}.zip"
 
       - name: Firmar bundle (RSA, clave privada del secreto)
-        if: steps.secretos.outputs.listo == 'true'
+        if: steps.secretos.outputs.listo == 'true' && steps.guarda.outputs.publicar == 'true'
         run: |
           printf '%s' "${{ secrets.OTA_SIGNING_PRIVATE_KEY }}" > ota-private.pem
           openssl dgst -sha256 -sign ota-private.pem "ota-dist/bundle-${VERSION}.zip" | base64 -w0 > firma.txt
@@ -255,10 +266,11 @@ jobs:
           echo "Firma RSA generada ($(wc -c < firma.txt) caracteres base64)."
 
       - name: Generar manifiesto updates.json
-        if: steps.secretos.outputs.listo == 'true'
+        if: steps.secretos.outputs.listo == 'true' && steps.guarda.outputs.publicar == 'true'
         run: |
           node scripts/generar-manifiesto-ota.mjs \
             --zip "ota-dist/bundle-${VERSION}.zip" \
+            --dist dist \
             --firma "$(cat firma.txt)" \
             --salida ota-dist/updates.json \
             --clave-privada ota-private.pem \
@@ -267,7 +279,7 @@ jobs:
           rm -f firma.txt ota-private.pem
 
       - name: Publicar en Cloudflare Pages (solo)
-        if: steps.secretos.outputs.listo == 'true'
+        if: steps.secretos.outputs.listo == 'true' && steps.guarda.outputs.publicar == 'true'
         uses: cloudflare/wrangler-action@9acf94ace14e7dc412b076f2c5c20b8ce93c79cd # v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
