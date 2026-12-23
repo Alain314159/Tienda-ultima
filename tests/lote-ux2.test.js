@@ -265,7 +265,7 @@ describe('P19: etiquetas', () => {
   it('Dashboard: solo hoy, sin etiqueta ni tarjetas del período', async () => {
     const w = await montar(DashboardView);
     expect(w.text()).not.toContain('Período actual desde');
-    expect(w.text()).toContain('Vendido hoy');
+    expect(w.text()).toContain('Ventas de hoy');
     expect(w.text()).toContain('Inversión:');
     w.unmount();
   });
@@ -284,7 +284,7 @@ describe('P19: etiquetas', () => {
     w.unmount();
   });
 
-  it('Caja: el gasto fuera de caja se etiqueta «Fuera de caja» (no «Sin caja»)', async () => {
+  it('Caja: el gasto fuera de caja se etiqueta «Pagado fuera de caja» (no «Sin caja»)', async () => {
     await db.gastos.put({
       id: 'g1',
       fecha: AHORA(),
@@ -297,7 +297,7 @@ describe('P19: etiquetas', () => {
     await useGastosStore().cargarGastos();
     await useCapitalStore().cargarCapital();
     const w = await montar(CajaView);
-    expect(w.text()).toContain('Fuera de caja');
+    expect(w.text()).toContain('Pagado fuera de caja');
     expect(w.text()).not.toContain('Sin caja');
     w.unmount();
   });

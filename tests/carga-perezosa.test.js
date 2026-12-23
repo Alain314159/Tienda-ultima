@@ -204,7 +204,7 @@ describe('vistas (carga al entrar)', () => {
     expect(useSociosStore().distribuciones).toHaveLength(1);
     expect(useSociosStore().cargas.distribuciones.cargado).toBe(true);
     // La distribución vieja se ve en el historial como movimiento del dueño.
-    expect(w.text()).toContain('Reparto viejo (ya salió como Sacó dinero)');
+    expect(w.text()).toContain('Reparto anterior (ya registrado como retiro)');
     w.unmount();
   });
 

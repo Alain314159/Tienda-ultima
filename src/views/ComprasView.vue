@@ -199,8 +199,9 @@
              movimiento del dueño (aporte sin socio), sin salir de la
              compra ni perder lo tecleado. -->
         <div v-if="bloqueoCaja" class="info-box u-4d1411da">
-          No hay suficiente en caja: cuesta {{ fmt(bloqueoCaja.total) }} y hay {{ fmt(bloqueoCaja.disponible) }}.
-          <label class="fld-label" for="meter-dinero-monto">Dinero a meter</label>
+          Efectivo en caja insuficiente: la compra cuesta {{ fmt(bloqueoCaja.total) }} y hay
+          {{ fmt(bloqueoCaja.disponible) }}.
+          <label class="fld-label" for="meter-dinero-monto">Monto de inversión a añadir</label>
           <input
             id="meter-dinero-monto"
             v-model="meterDineroMonto"
@@ -210,7 +211,7 @@
             placeholder="Monto"
           />
           <button type="button" class="btn ok" :disabled="metiendoDinero" @click="meterDineroAhora">
-            {{ metiendoDinero ? 'Metiendo…' : 'Añadir inversión ahora' }}
+            {{ metiendoDinero ? 'Añadiendo…' : 'Añadir inversión ahora' }}
           </button>
         </div>
       </div>
@@ -916,20 +917,20 @@ function repetirCompra(id: string) {
   enfocarCantidad(true);
 }
 
-/** «Meter dinero ahora»: aporte del dueño sin socio (vía existente);
+/** «Añadir inversión ahora»: aporte del dueño sin socio (vía existente);
  *  la compra tecleada queda intacta para registrarla después. */
 async function meterDineroAhora() {
   const monto = n(meterDineroMonto.value);
-  if (!isFinite(monto) || monto <= 0) return toastMsg('Escribe cuánto dinero vas a meter', TOAST.BAD);
+  if (!isFinite(monto) || monto <= 0) return toastMsg('Escribe el monto de inversión a añadir', TOAST.BAD);
   if (metiendoDinero.value) return;
   metiendoDinero.value = true;
   try {
-    await capitalStore.registrarAporte({ monto, nota: 'Dinero metido por el dueño' });
+    await capitalStore.registrarAporte({ monto, nota: 'Inversión añadida por el propietario' });
     bloqueoCaja.value = null;
     meterDineroMonto.value = '';
-    toastMsg('Dinero metido en caja: ' + fmt(monto) + '. Ya puedes registrar la compra.');
+    toastMsg('Inversión añadida: ' + fmt(monto) + '. Ya puedes registrar la compra.');
   } catch (e) {
-    mostrarError(e, { contexto: 'No se pudo meter el dinero en caja' });
+    mostrarError(e, { contexto: 'No se pudo añadir la inversión' });
   } finally {
     metiendoDinero.value = false;
   }
@@ -1018,7 +1019,7 @@ function resumenCorregir(valor: number) {
   const deltaCuentas = n(c.cantidad) > 0 ? m((deltaTotal / n(c.cantidad)) * vendida) : 0;
   const aporteBolsillo = c.origenGastoId ? capitalStore.capital.find((x) => x.gastoId === c.origenGastoId) : undefined;
   const caja = aporteBolsillo
-    ? 'la caja no cambia (el dinero que pusiste de tu bolsillo se ajusta al nuevo total)'
+    ? 'el efectivo en caja no cambia (la inversión aportada con fondos personales se ajusta al nuevo total)'
     : deltaTotal > 0
       ? 'la caja bajará ' + fmt(deltaTotal)
       : 'la caja subirá ' + fmt(-deltaTotal);
@@ -1205,11 +1206,11 @@ async function guardarCompra() {
               : null;
             if (cajaDespuesTx !== null ? cajaDespuesTx < -0.01 : !compraCabeEnCaja(total, disponibleTx))
               throw new Error(
-                'No hay suficiente en caja: cuesta ' +
+                'Efectivo en caja insuficiente: cuesta ' +
                   fmt(total) +
                   ' y hay ' +
                   fmt(disponibleTx) +
-                  '. Haz primero un aporte en Caja y vuelve a intentarlo.'
+                  '. Añade primero inversión en Caja y vuelve a intentarlo.'
               );
             await P(db.compras, {
               ...c,
@@ -1278,11 +1279,11 @@ async function guardarCompra() {
             const esRetro = Boolean(fechaResuelta && !('error' in fechaResuelta) && fechaResuelta.retro);
             if (!esRetro && !compraCabeEnCaja(total, m(cajaFrescaTx)))
               throw new Error(
-                'No hay suficiente en caja: cuesta ' +
+                'Efectivo en caja insuficiente: cuesta ' +
                   fmt(total) +
                   ' y hay ' +
                   fmt(m(cajaFrescaTx)) +
-                  '. Haz primero un aporte en Caja y vuelve a intentarlo.'
+                  '. Añade primero inversión en Caja y vuelve a intentarlo.'
               );
             await P(db.compras, compra as import('../types').Compra);
             await P(db.lotes, lote);
@@ -1348,7 +1349,7 @@ async function guardarCompra() {
   // ya está restada en el saldo y se sustituye, no se suma.
   // Aviso de margen al registrar (frente 13): confirmar, nunca
   // bloquear. En edición no: el precio pudo bajar después de
-  // comprar. La firma evita preguntar dos veces tras «Meter dinero
+  // comprar. La firma evita preguntar dos veces tras «Añadir inversión
   // ahora» si nada cambió.
   const precioVenta = n(prodSel?.precio);
   const costoExacto = f.costoTotal ? total / cant : costo;
@@ -1435,11 +1436,11 @@ async function guardarCompra() {
     bloqueoCaja.value = { total, disponible };
     meterDineroMonto.value = String(m(total - disponible));
     return toastMsg(
-      'No hay suficiente en caja: cuesta ' +
+      'Efectivo en caja insuficiente: cuesta ' +
         fmt(total) +
         ' y hay ' +
         fmt(disponible) +
-        '. Mete dinero con el botón de abajo y vuelve a intentarlo.',
+        '. Añade inversión con el botón siguiente y vuelve a intentarlo.',
       TOAST.BAD
     );
   }

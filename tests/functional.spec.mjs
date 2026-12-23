@@ -188,10 +188,10 @@ const leerDB = (page, store, fn) => page.evaluate(async ({ store: nombreStore, f
     await esperar(700);
     await page.click('.sheet button:has-text("Caja")');
     await esperar(1200);
-    await clickVisible(page, 'section:visible button:has-text("Meter dinero")');
+    await clickVisible(page, 'section:visible button:has-text("Añadir inversión")');
     await esperar(600);
     await page.fill('#meter-monto', '1000');
-    await clickVisible(page, '.modal-box button:has-text("Meter dinero")');
+    await clickVisible(page, '.modal-box button:has-text("Añadir inversión")');
     await esperar(1500);
 
     const aporteData = await leerDB(page, 'capital', arr => arr.reduce((s, x) => s + (x.monto || 0), 0));

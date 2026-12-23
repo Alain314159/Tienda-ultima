@@ -11,10 +11,10 @@
  * la salida que cruza ganancia→capital se agrupa por `grupoId` (las
  * viejas sin grupo solo se emparejan con fecha exacta al milisegundo
  * + concepto idéntico + tipos complementarios y sin ambigüedad) y el
- * par «dejar ganancia en la tienda» es una línea neutra. Cada
+ * par de capitalización de ganancias es una línea neutra. Cada
  * movimiento del dueño sin socio ofrece «Corregir» con su rastro
- * antes/después en el detalle. Etiquetas viejas honestas: reparto
- * con signo neutro (ya salió como Sacó dinero), dinero inicial con
+ * antes/después en el detalle. Etiquetas anteriores precisas: reparto
+ * con signo neutro (ya registrado como retiro), dinero inicial con
  * su nombre y socio ya no activo marcado. Solo textos: no se filtra
  * ni se recalcula nada.
  */
@@ -66,6 +66,17 @@ function textoRastro(
   }
   return partes.join(' · ');
 }
+
+/** Notas de versiones anteriores con el tono anterior: se muestran con
+ * la terminología vigente sin reescribir la fila guardada. */
+function textoNotaAporte(nota?: string): string {
+  if (!nota) return '';
+  return nota
+    .replace(/^Puso de su bolsillo para gasto: /, 'Pagado con fondos personales: ')
+    .replace(/^Dinero metido por el dueño$/, 'Inversión añadida por el propietario')
+    .replace(/^Ganancia dejada en la tienda/, 'Ganancias capitalizadas');
+}
+
 import { useConfigStore } from '../../stores/useConfigStore';
 import { fechaEnPeriodoCerrado } from '../../utils/periodo';
 
@@ -111,7 +122,7 @@ export function useHistorialCaja() {
       });
     }
 
-    // Pares «dejar ganancia»: una línea neutra por traspasoId.
+    // Pares de capitalización: una línea neutra por traspasoId.
     const traspasos = new Map<string, { capital: MovCapital[]; retiros: Retiro[] }>();
     for (const x of capitalStore.capital) {
       if (!x.traspasoId) continue;
@@ -136,8 +147,8 @@ export function useHistorialCaja() {
         id: 'traspaso-' + traspasoId,
         tipo: 'Movimiento del dueño',
         fecha,
-        titulo: monto === 0 ? 'Dejó ganancia en la tienda (anulado)' : 'Dejó ganancia en la tienda',
-        detalle: ['No se movió efectivo', aMedias ? 'quedó a medias al sincronizar' : '', rastro]
+        titulo: monto === 0 ? 'Capitalizó ganancias (anulado)' : 'Capitalizó ganancias',
+        detalle: ['Sin movimiento de efectivo', aMedias ? 'registro incompleto tras sincronizar' : '', rastro]
           .filter(Boolean)
           .join(' · '),
         monto,
@@ -148,8 +159,8 @@ export function useHistorialCaja() {
           ids: [...p.capital.map((x) => x.id), ...p.retiros.map((x) => x.id)],
           traspasoId,
           monto,
-          titulo: 'Corregir ganancia dejada en la tienda',
-          detalle: 'Ganancia dejada en la tienda',
+          titulo: 'Corregir capitalización de ganancias',
+          detalle: 'Capitalización de ganancias',
           fecha,
         },
       });
@@ -170,7 +181,7 @@ export function useHistorialCaja() {
             ? 'Añadió inversión (anulado)'
             : 'Añadió inversión',
         detalle: [
-          x.nota || (socio ? socio.nombre : 'Dinero metido en la tienda'),
+          textoNotaAporte(x.nota) || (socio ? socio.nombre : 'Inversión añadida'),
           socio && socio.activo === false ? '(socio ya no activo)' : '',
           // Aporte de bolsillo (P1-4): no se corrige como «meter»;
           // la salida es editar el gasto o la compra que lo creó.
@@ -189,7 +200,7 @@ export function useHistorialCaja() {
                 ids: [x.id],
                 monto: n(x.monto),
                 titulo: 'Corregir inversión añadida',
-                detalle: x.nota || 'Inversión añadida a la tienda',
+                detalle: textoNotaAporte(x.nota) || 'Inversión añadida',
                 fecha: x.fecha,
               }
             : undefined,
@@ -245,7 +256,7 @@ export function useHistorialCaja() {
               ? 'Retiró ganancias'
               : filas.every((r) => r.tipoRetiro === 'capital')
                 ? 'Retiró inversión'
-                : 'Sacó dinero (ganancia e inversión, de antes)',
+                : 'Retiró ganancias e inversión (registro anterior)',
         detalle: [
           filas[0].concepto || '',
           socio && socio.activo === false ? '(socio ya no activo)' : '',
@@ -264,7 +275,7 @@ export function useHistorialCaja() {
               ids: filas.map((r) => r.id),
               monto,
               titulo: 'Corregir retiro',
-              detalle: filas[0].concepto || 'Dinero sacado',
+              detalle: filas[0].concepto || 'Retiro',
               fecha: filas[0].fecha,
             }
           : undefined,
@@ -287,7 +298,7 @@ export function useHistorialCaja() {
         fecha: d.fecha,
         // Reparto viejo: la salida de caja es su retiro espejo (también
         // en este historial); signo neutro para no sumar dos veces a ojo.
-        titulo: 'Reparto viejo (ya salió como Sacó dinero)',
+        titulo: 'Reparto anterior (ya registrado como retiro)',
         detalle: [d.socioNombre, d.concepto].filter(Boolean).join(' · '),
         monto: n(d.monto),
         signo: '=',
@@ -301,7 +312,7 @@ export function useHistorialCaja() {
         fecha: g.fecha,
         titulo: (g.categoria || 'Gasto') + ' · ' + (g.concepto || ''),
         detalle:
-          (g.aporteId ? 'De tu bolsillo' : g.saleDeCaja ? 'Caja' : 'Fuera de caja') +
+          (g.aporteId ? 'Pagado con fondos personales' : g.saleDeCaja ? 'Pagado desde caja' : 'Pagado fuera de caja') +
           (g.correcciones?.length ? ' · corregido' : '') +
           (g.nota ? ' · ' + g.nota : ''),
         monto: n(g.monto),

@@ -103,7 +103,7 @@ describe('auditoría dinero 19-26', () => {
     // Otra pestaña anula la venta: BD cambia, snapshot no.
     await db.ventas.put({ ...venta('v1'), anulada: true });
     await expect(capital.registrarRetiro({ monto: 40, concepto: 'retiro', tipo: 'ganancia' })).rejects.toThrow(
-      /Solo puedes sacar ahora \$0\.00/
+      /El retiro máximo es \$0\.00/
     );
     expect(await db.retiros.count()).toBe(0);
   });

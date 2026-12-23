@@ -176,7 +176,7 @@ describe('modelo de socios (compatibilidad): reparto de ganancia', () => {
 
   it('validaciones del reparto: monto, disponible y porcentajes', async () => {
     await expect(useSociosStore().registrarReparto(0, 'x')).rejects.toThrow('Monto inválido');
-    await expect(useSociosStore().registrarReparto(5000, 'x')).rejects.toThrow(/Solo puedes sacar ahora/);
+    await expect(useSociosStore().registrarReparto(5000, 'x')).rejects.toThrow(/El retiro máximo es/);
     expect(await db.distribuciones.count()).toBe(0);
 
     // Porcentajes que no suman 100
@@ -224,7 +224,7 @@ describe('CajaView: sacar y meter dinero', () => {
     await clickBoton(w, 'Retirar ganancias');
 
     // Sin selector ganancia/capital ni de socio: un solo disponible.
-    expect(w.text()).toContain('Máximo hoy');
+    expect(w.text()).toContain('Retiro máximo hoy');
     expect(w.find('.modal select').exists()).toBe(false);
 
     // Sin concepto: rechazado (el botón confirmar vive DENTRO del modal:
@@ -346,8 +346,8 @@ describe('CajaView: puedes sacar ahora y por cobrar', () => {
     await esperar(() => w.text().includes('Por cobrar a clientes'));
     // Disponible del dueño 2000 (ganancia 1000 + dinero metido 1000) y
     // en caja 2000: puede sacar 2000; deben 300 los clientes.
-    expect(w.text()).toContain('Inversión: $1,000.00 · Ganancia sin retirar: $1,000.00');
-    expect(w.text()).toContain('Por cobrar a clientes $300.00');
+    expect(w.text()).toContain('Inversión: $1,000.00 · Ganancia disponible: $1,000.00');
+    expect(w.text()).toContain('Por cobrar a clientes: $300.00');
     w.unmount();
   });
 
@@ -358,7 +358,7 @@ describe('CajaView: puedes sacar ahora y por cobrar', () => {
 
     const w = await montar();
     await esperar(() => w.text().includes('Por cobrar a clientes'));
-    expect(w.text()).toContain('Por cobrar a clientes $0.00');
+    expect(w.text()).toContain('Por cobrar a clientes: $0.00');
     w.unmount();
   });
 
@@ -385,7 +385,7 @@ describe('CajaView: puedes sacar ahora y por cobrar', () => {
     const w = await montar();
     await esperar(() => w.text().includes('Por cobrar a clientes'));
     // Por cobrar 0 (vivo, no la foto del cierre).
-    expect(w.text()).toContain('Por cobrar a clientes $0.00');
+    expect(w.text()).toContain('Por cobrar a clientes: $0.00');
     w.unmount();
   });
 });
@@ -474,12 +474,12 @@ describe('CajaView (HITO 3, P17/E12): historial único', () => {
     expect(w.text()).toContain('Gasto');
     expect(w.text()).toContain('Añadió inversión');
     expect(w.text()).toContain('Retiró');
-    expect(w.text()).toContain('Reparto viejo (ya salió como Sacó dinero)');
+    expect(w.text()).toContain('Reparto anterior (ya registrado como retiro)');
     // E12: sacar dinero va en negativo (como salida), no como ingreso.
     expect(w.text()).toContain('-$300.00');
     expect(w.text()).not.toContain('+$300.00');
     // El resto con su signo: metido +, gasto −; el reparto viejo va
-    // neutro (oleada 2: ya salió como Sacó dinero, no suma dos veces).
+    // neutro (oleada 2: ya registrado como retiro, no suma dos veces).
     expect(w.text()).toContain('+$250.00');
     expect(w.text()).toContain('-$80.00');
     expect(w.text()).toContain('$100.00');

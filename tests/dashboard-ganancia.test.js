@@ -70,11 +70,11 @@ describe('Inicio: solo hoy, sin tarjetas del período', () => {
     const w = montarDashboard();
     await flushPromises();
     const texto = w.text();
-    expect(texto).toContain('Vendido hoy');
+    expect(texto).toContain('Ventas de hoy');
     expect(texto).toContain('$100.00 (1)');
     expect(texto).toContain('Ganancia de hoy');
     expect(texto).toContain('$40.00');
-    expect(texto).toContain('Caja ahora');
+    expect(texto).toContain('Efectivo en caja');
     expect(texto).toContain('Fiados que vencen hoy');
     expect(texto).toContain('Arqueo de hoy');
     expect(texto).not.toContain('Ganancia neta del período');
@@ -82,7 +82,7 @@ describe('Inicio: solo hoy, sin tarjetas del período', () => {
     expect(texto).not.toContain('Período actual desde');
     expect(w.findAll('.stat')).toHaveLength(0);
     expect(w.find('.linea-sacos').text()).toContain('Inversión: $0.00');
-    expect(w.find('.linea-sacos').text()).toContain('Ganancia sin retirar: $40.00');
+    expect(w.find('.linea-sacos').text()).toContain('Ganancia disponible: $40.00');
     w.unmount();
   });
 

@@ -62,13 +62,13 @@ describe('sacos ganancia / inversión', () => {
     ]);
   });
 
-  it('topes separados: cada saco manda sobre el total', async () => {
+  it('topes separados: cada saldo manda sobre el total', async () => {
     const capital = useCapitalStore();
     await expect(capital.registrarSalidaDueno({ monto: 301, concepto: 'x', saco: 'ganancia' })).rejects.toThrow(
-      /Solo puedes retirar \$300\.00 de tu ganancia sin retirar/
+      /El retiro máximo de la ganancia disponible es \$300\.00/
     );
     await expect(capital.registrarSalidaDueno({ monto: 1001, concepto: 'x', saco: 'inversion' })).rejects.toThrow(
-      /Solo puedes retirar \$1,000\.00 de tu inversión puesta/
+      /El retiro máximo de la inversión es \$1,000\.00/
     );
     expect(await db.retiros.count()).toBe(0);
   });
@@ -78,7 +78,7 @@ describe('sacos ganancia / inversión', () => {
     const capital = useCapitalStore();
     // Caja = 1500 - 1200 = 300; inversión 1000 pero solo 300 en efectivo.
     await expect(capital.registrarSalidaDueno({ monto: 400, concepto: 'x', saco: 'inversion' })).rejects.toThrow(
-      /Solo puedes retirar \$300\.00.*mercancía o por cobrar/
+      /El retiro máximo de la inversión es \$300\.00.*mercancía o cuentas por cobrar/
     );
     await capital.registrarSalidaDueno({ monto: 300, concepto: 'lo que hay', saco: 'inversion' });
     expect(capital.inversionDisponible).toBe(700);
@@ -104,7 +104,7 @@ describe('sacos ganancia / inversión', () => {
     expect(bg.retirosGanancia).toBe(200);
   });
 
-  it('dejar ganancia convierte ganancia sin retirar en inversión', async () => {
+  it('capitalizar ganancias convierte ganancia disponible en inversión', async () => {
     const capital = useCapitalStore();
     await capital.dejarGananciaEnTienda({ monto: 300, nota: '' });
     expect(capital.gananciaSinRetirar).toBe(0);

@@ -6,10 +6,8 @@
          a 0 sin movimientos. Entra como movimiento del dueño (aporte
          sin socio, la vía existente); sin socios y sin mecánica nueva. -->
     <div v-if="mostrarPuertaDinero" class="card">
-      <h2 class="card-title">
-        <icon name="wallet" :size="18" color="var(--pri-txt)"></icon> ¿Con cuánto dinero empiezas?
-      </h2>
-      <label class="fld-label" for="dinero-inicial">Dinero en caja al empezar</label>
+      <h2 class="card-title"><icon name="wallet" :size="18" color="var(--pri-txt)"></icon> Efectivo inicial en caja</h2>
+      <label class="fld-label" for="dinero-inicial">Efectivo en caja al iniciar</label>
       <input
         id="dinero-inicial"
         v-model="dineroInicial"
@@ -19,13 +17,13 @@
         placeholder="Monto"
       />
       <button class="btn pri" :disabled="guardandoDineroInicial" @click="guardarDineroInicial">
-        {{ guardandoDineroInicial ? 'Guardando…' : 'Empezar con este dinero' }}
+        {{ guardandoDineroInicial ? 'Guardando…' : 'Registrar efectivo inicial' }}
       </button>
-      <button class="btn ghost" @click="puertaDineroDescartada = true">Empezar sin dinero</button>
+      <button class="btn ghost" @click="puertaDineroDescartada = true">Iniciar sin efectivo</button>
     </div>
 
     <button type="button" class="balance azul linea-sacos" @click="irSeccion('caja')">
-      Inversión: {{ fmt(capitalStore.inversionDisponible) }} · Ganancia sin retirar:
+      Inversión: {{ fmt(capitalStore.inversionDisponible) }} · Ganancia disponible:
       {{ fmt(capitalStore.gananciaSinRetirar) }} →
     </button>
 
@@ -35,7 +33,7 @@
     <div class="card">
       <h2 class="card-title"><icon name="calendar" :size="18" color="var(--pri-txt)"></icon> Hoy</h2>
       <div class="row">
-        <span>Vendido hoy</span>
+        <span>Ventas de hoy</span>
         <b>{{ fmt(resumenHoy.ventasMonto) }} ({{ resumenHoy.ventasNum }})</b>
       </div>
       <div class="row">
@@ -43,7 +41,7 @@
         <b :class="resumenHoy.gananciaHoy < 0 ? 'neg' : 'pos'">{{ fmt(resumenHoy.gananciaHoy) }}</b>
       </div>
       <div class="row">
-        <span>Caja ahora</span>
+        <span>Efectivo en caja</span>
         <b>{{ fmt(cajaStore.saldoCaja) }}</b>
       </div>
       <div class="row">

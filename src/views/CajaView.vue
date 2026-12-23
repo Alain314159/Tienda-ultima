@@ -3,17 +3,17 @@
     <h1 class="view-title">Caja</h1>
     <SkeletonLoader v-if="cargandoCaja" :rows="3" />
     <!-- ADR-0016 (sin socios): la cabecera es el dinero de la tienda y
-         lo que el dueño puede sacar ahora, sin bloque de socios. -->
+         la inversión y la ganancia disponible, sin bloque de socios. -->
     <div class="balance morado">
-      <div class="lbl"><icon name="wallet" :size="14" color="#fff"></icon> En caja</div>
+      <div class="lbl"><icon name="wallet" :size="14" color="#fff"></icon> Efectivo en caja</div>
       <div class="val">{{ fmt(cajaStore.saldoCaja) }}</div>
       <div class="sub">
-        Inversión: {{ fmt(capitalStore.inversionDisponible) }} · Ganancia sin retirar:
+        Inversión: {{ fmt(capitalStore.inversionDisponible) }} · Ganancia disponible:
         {{ fmt(capitalStore.gananciaSinRetirar) }}
       </div>
     </div>
     <!-- Oleada 2 (frente 06): cuánto vale la tienda, en lenguaje llano,
-         junto a meter/sacar que es la decisión que informa. -->
+         junto a los movimientos del propietario. -->
     <TarjetaPatrimonio />
     <!-- MERMA, GASTOS Y ARQUEO (HITO 3): los tres formularios se abren
          con su botón; Gastos ya no tiene vista propia y la merma vive
@@ -182,7 +182,8 @@
     />
 
     <!-- ADR-0016 (sin socios): un solo concepto, «movimiento del
-         dueño». Meter dinero y sacar dinero, sin reparto entre socios
+         dueño»: añadir inversión, retirar ganancias o inversión y
+         capitalizar ganancias, sin reparto entre socios
          ni selectores. -->
     <div class="card">
       <h2 class="card-title">
@@ -190,33 +191,34 @@
         dueño
       </h2>
       <div class="row">
-        <span>Inversión puesta</span><b>{{ fmt(capitalStore.inversionDisponible) }}</b>
+        <span>Inversión</span><b>{{ fmt(capitalStore.inversionDisponible) }}</b>
       </div>
       <div class="row">
-        <span>Ganancia sin retirar</span><b class="pos">{{ fmt(capitalStore.gananciaSinRetirar) }}</b>
+        <span>Ganancia disponible</span><b class="pos">{{ fmt(capitalStore.gananciaSinRetirar) }}</b>
       </div>
       <div class="texto-08 u-27d7299b">
-        En caja {{ fmt(cajaStore.saldoCaja) }} · Por cobrar a clientes {{ fmt(porCobrarDisponible) }}. Solo se puede
-        retirar el efectivo que hay en el cajón; lo que está en mercancía o por cobrar todavía no es efectivo.
+        Efectivo en caja: {{ fmt(cajaStore.saldoCaja) }} · Por cobrar a clientes: {{ fmt(porCobrarDisponible) }}. Los
+        retiros solo pueden realizarse con el efectivo disponible en caja; los importes en mercancía o cuentas por
+        cobrar aún no son efectivo.
       </div>
       <!-- Medio par de ganancia dejada llegado por sync (frente 05):
            aviso llano + reparación de un toque, nunca en silencio. -->
       <div v-for="h in capitalStore.huerfanosTraspaso" :key="h.traspasoId" class="info-box u-f62c1740">
-        Quedó a medias un paso de ganancia a la tienda ({{ fmt(h.monto) }}). No saques dinero hasta arreglarlo.
+        Existe una capitalización de ganancias incompleta ({{ fmt(h.monto) }}). No realices retiros hasta resolverla.
         <div class="grid2">
           <button
             class="btn ok u-2a0ca835"
             :disabled="guardandoDueno"
             @click="repararHuerfano(h.traspasoId, 'completar')"
           >
-            Completarlo
+            Completar registro
           </button>
           <button
             class="btn ghost u-2a0ca835"
             :disabled="guardandoDueno"
             @click="repararHuerfano(h.traspasoId, 'deshacer')"
           >
-            Deshacerlo
+            Deshacer registro
           </button>
         </div>
       </div>
@@ -230,14 +232,14 @@
         <icon name="plus" :size="16" color="#fff"></icon> Añadir inversión
       </button>
       <button v-if="gananciaParaDejar > 0" class="btn pri u-fc215b96" @click="dejarAbierto = true">
-        <icon name="wallet" :size="16" color="#fff"></icon> Dejar ganancia en la tienda
+        <icon name="wallet" :size="16" color="#fff"></icon> Capitalizar ganancias
       </button>
-      <div v-else class="texto-08 u-27d7299b">Todavía no hay ganancia para dejar en la tienda.</div>
+      <div v-else class="texto-08 u-27d7299b">No hay ganancia disponible para capitalizar.</div>
       <div class="info-box u-f62c1740">
-        <b>Retirar ganancias:</b> sale para ti solo de la ganancia sin retirar.<br />
-        <b>Retirar inversión:</b> sale para ti solo de lo que pusiste.<br />
-        <b>Añadir inversión:</b> entra dinero tuyo a la tienda.<br />
-        <b>Dejar ganancia en la tienda:</b> tu ganancia se queda trabajando aquí, sin mover efectivo.
+        <b>Retirar ganancias:</b> retira efectivo con cargo a la ganancia disponible.<br />
+        <b>Retirar inversión:</b> retira efectivo con cargo a la inversión registrada.<br />
+        <b>Añadir inversión:</b> incorpora fondos personales a la tienda.<br />
+        <b>Capitalizar ganancias:</b> transfiere ganancia disponible a inversión, sin mover efectivo.
       </div>
     </div>
 
@@ -251,15 +253,16 @@
         <icon name="calendar" :size="18" :color="sec === 'caja' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Cerrar el día
       </h2>
       <p class="muted u-0fedcf94">
-        Cuenta el efectivo del cajón y mira cómo fue hoy. Esto <b>no cierra el período</b> ni congela la ganancia.
+        Registra el conteo de efectivo y revisa el resumen del día. Esto <b>no cierra el período</b> ni modifica la
+        ganancia acumulada.
       </p>
       <div v-if="arqueoHoy" class="info-box u-88ed4cc0">
-        <b>Día cerrado ✓</b> — contaste la caja hoy a las {{ horaArqueoHoy }}: {{ fmt(fisicaArqueo(arqueoHoy)) }} ({{
+        <b>Arqueo registrado ✓</b> — hoy a las {{ horaArqueoHoy }}: {{ fmt(fisicaArqueo(arqueoHoy)) }} ({{
           textoDiferenciaArqueoHoy
-        }}). Si vendes después, vuelve a contar al final.
+        }}). Si se realizan ventas después, repite el arqueo al finalizar el día.
       </div>
       <div v-else class="info-box u-88ed4cc0">
-        Sin arquear hoy.<template v-if="ultimoArqueo">
+        Arqueo de hoy pendiente.<template v-if="ultimoArqueo">
           Último arqueo: {{ fmtFH(ultimoArqueo.fecha) }} ({{ textoDiferencia(ultimoArqueo) }}).</template
         >
       </div>
@@ -276,11 +279,11 @@
         <b class="pos">{{ fmt(resumenHoyCaja.abonosMonto) }}</b>
       </div>
       <div class="row">
-        <span>Te deben (fiados)</span>
+        <span>Por cobrar a clientes (fiados)</span>
         <b>{{ fmt(porCobrarDisponible) }}</b>
       </div>
       <div class="row">
-        <span>En caja</span>
+        <span>Efectivo en caja</span>
         <b>{{ fmt(cajaStore.saldoCaja) }}</b>
       </div>
       <div class="row">
@@ -289,9 +292,9 @@
       </div>
       <div class="grid2 u-fc215b96">
         <button class="btn pri u-2a0ca835" @click="irAArqueo">
-          <icon name="wallet" :size="16" color="#fff"></icon> Contar la caja
+          <icon name="wallet" :size="16" color="#fff"></icon> Registrar arqueo
         </button>
-        <button v-if="arqueoHoy" class="btn ghost u-2a0ca835" @click="irAArqueo">Corregir el conteo</button>
+        <button v-if="arqueoHoy" class="btn ghost u-2a0ca835" @click="irAArqueo">Corregir arqueo</button>
       </div>
     </div>
 
@@ -382,7 +385,7 @@
         <span :class="gananciaNetaPeriodo >= 0 ? 'pos' : 'neg'">{{ fmt(cierresStore.gananciaNetaPeriodo) }}</span>
       </div>
       <div class="texto-08 u-c8c3ae78">
-        En caja {{ fmt(cajaStore.saldoCaja) }} · Te deben {{ fmt(porCobrarDisponible) }}
+        Efectivo en caja: {{ fmt(cajaStore.saldoCaja) }} · Por cobrar a clientes: {{ fmt(porCobrarDisponible) }}
       </div>
       <button
         class="btn warn"
@@ -454,7 +457,7 @@
 
     <!-- HISTORIAL ÚNICO: movimientos del dueño (incluidos los viejos
          de socios/repartos, con su monto y signo de siempre) y gastos,
-         con filtro por tipo y búsqueda. Sacar dinero va con signo
+         con filtro por tipo y búsqueda. Los retiros van con signo
          negativo, como salida de caja. -->
     <div class="card">
       <h2 class="card-title">
@@ -557,7 +560,7 @@
         </p>
         <template v-if="noEraGasto.paso === 'opciones'">
           <button class="btn warn" @click="noEraGasto.paso = 'mercancia-pregunta'">Era mercancía para vender</button>
-          <button class="btn warn" @click="noEraGasto.paso = 'retiro'">Saqué dinero para mí</button>
+          <button class="btn warn" @click="noEraGasto.paso = 'retiro'">Fue un retiro personal</button>
         </template>
         <template v-else-if="noEraGasto.paso === 'retiro'">
           <p class="texto-08">{{ textoConfirmarRetiroGasto }}</p>
@@ -636,10 +639,11 @@
         <div class="texto-08 u-c8c3ae78">
           {{
             sacarSaco === 'ganancia'
-              ? 'Ganancia sin retirar: ' + fmt(capitalStore.gananciaSinRetirar)
-              : 'Inversión puesta: ' + fmt(capitalStore.inversionDisponible)
+              ? 'Ganancia disponible: ' + fmt(capitalStore.gananciaSinRetirar)
+              : 'Inversión: ' + fmt(capitalStore.inversionDisponible)
           }}
-          · En caja {{ fmt(cajaStore.saldoCaja) }} · Máximo hoy: <b class="pos">{{ fmt(maximoSacarSaco) }}</b>
+          · Efectivo en caja: {{ fmt(cajaStore.saldoCaja) }} · Retiro máximo hoy:
+          <b class="pos">{{ fmt(maximoSacarSaco) }}</b>
         </div>
         <label class="fld-label" for="sacar-monto">Monto a retirar</label>
         <input
@@ -703,23 +707,23 @@
       </div>
     </div>
 
-    <!-- ==================== DEJAR GANANCIA EN LA TIENDA ====================
+    <!-- ==================== CAPITALIZAR GANANCIAS ====================
          Monto manual que decide Alain cada vez (sin porcentaje
          automático), un solo diálogo con frase de efecto. -->
     <div v-if="dejarAbierto" class="modal no-print">
       <div class="modal-box">
-        <div class="modal-title"><icon name="wallet" :size="20"></icon> Dejar ganancia en la tienda</div>
+        <div class="modal-title"><icon name="wallet" :size="20"></icon> Capitalizar ganancias</div>
         <div class="texto-08 u-c8c3ae78">
-          Ganancia que puedes dejar: <b class="pos">{{ fmt(gananciaParaDejar) }}</b>
+          Ganancia disponible para capitalizar: <b class="pos">{{ fmt(gananciaParaDejar) }}</b>
         </div>
-        <label class="fld-label" for="dejar-monto">Cuánto dejas en la tienda</label>
+        <label class="fld-label" for="dejar-monto">Monto a capitalizar</label>
         <input
           id="dejar-monto"
           v-model="dejarForm.monto"
           type="number"
           inputmode="decimal"
           step="0.01"
-          placeholder="Cuánto dejas en la tienda"
+          placeholder="Monto a capitalizar"
         />
         <div class="grid2">
           <button class="btn ghost" @click="atajoDejar('todo')">Todo</button>
@@ -737,7 +741,7 @@
         <p class="texto-08" aria-live="polite">{{ fraseDejar }}</p>
         <div class="grid2">
           <button class="btn pri" :disabled="guardandoDueno" @click="dejarGanancia">
-            {{ guardandoDueno ? 'Guardando…' : 'Dejar en la tienda' }}
+            {{ guardandoDueno ? 'Guardando…' : 'Capitalizar ganancias' }}
           </button>
           <button class="btn ghost" :disabled="guardandoDueno" @click="dejarAbierto = false">Cancelar</button>
         </div>
@@ -1238,7 +1242,7 @@ function repetirGastoHistorial(id: string) {
   void nextTick(() => gastoFormRef.value?.repetirGasto(id));
 }
 
-/** Gasto mayor que la caja: abrir «Meter dinero» con el faltante. */
+/** Gasto mayor que la caja: abrir «Añadir inversión» con el faltante. */
 function meterDineroParaGasto(faltante: number) {
   meterForm.value.monto = String(faltante);
   ui.aporteAbierto = true;
@@ -1355,16 +1359,16 @@ const textoConfirmarRetiroGasto = computed(() => {
   if (!g) return '';
   if (g.aporteId || g.saleDeCaja === false)
     return (
-      'Ese dinero salió de tu bolsillo y no tocó la tienda. Se quita el gasto de ' +
+      'Ese importe se pagó con fondos personales y no salió de la caja. Se elimina el gasto de ' +
       fmt(g.monto) +
-      ' y la caja no cambia. Tu ganancia sube ' +
+      '; el efectivo en caja no cambia y la ganancia aumenta en ' +
       fmt(g.monto) +
       '.'
     );
   return (
-    'Se quita el gasto de ' +
+    'Se elimina el gasto de ' +
     fmt(g.monto) +
-    ' y queda como dinero que sacaste. La caja no cambia. Tu ganancia sube ' +
+    ' y se registra como retiro personal. El efectivo en caja no cambia y la ganancia aumenta en ' +
     fmt(g.monto) +
     '.'
   );

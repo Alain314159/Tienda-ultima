@@ -268,7 +268,7 @@ describe('sin socios: totales con datos viejos, antes y después', () => {
     expect(new Set(items.map((fila) => fila.tipo))).toEqual(new Set(['Movimiento del dueño', 'Gasto']));
     // El registro histórico conserva el nombre guardado en el detalle.
     expect(items.some((fila) => fila.detalle.includes('Ana'))).toBe(true);
-    expect(items.filter((fila) => fila.titulo === 'Reparto viejo (ya salió como Sacó dinero)')).toHaveLength(2);
+    expect(items.filter((fila) => fila.titulo === 'Reparto anterior (ya registrado como retiro)')).toHaveLength(2);
     filtroTipo.value = 'Movimiento del dueño';
     expect(historialFiltrado.value).toHaveLength(12);
     filtroTipo.value = 'Gasto';
@@ -295,7 +295,7 @@ describe('sin socios: totales con datos viejos, antes y después', () => {
     expect(texto).toContain('Retirar ganancias');
     expect(texto).toContain('Retirar inversión');
     // Puedes sacar ahora = menor entre disponible (2400) y caja (2350).
-    expect(texto).toContain('Inversión: $2,170.00 · Ganancia sin retirar: $230.00');
+    expect(texto).toContain('Inversión: $2,170.00 · Ganancia disponible: $230.00');
     w.unmount();
   });
 });
@@ -352,7 +352,7 @@ describe('sin socios: meter y sacar dinero', () => {
     expect(capital.disponibleDueno).toBe(400);
     // De ganancia no hay nada (pérdida); de inversión hay 500.
     await expect(capital.registrarSalidaDueno({ monto: 1, concepto: 'x', saco: 'ganancia' })).rejects.toThrow(
-      /Solo puedes retirar \$0\.00/
+      /El retiro máximo de la (?:inversión|ganancia disponible) es \$0\.00/
     );
     expect(await db.retiros.count()).toBe(0);
     const r = await capital.registrarSalidaDueno({ monto: 400, concepto: 'todo lo mío', saco: 'inversion' });
@@ -369,7 +369,7 @@ describe('sin socios: meter y sacar dinero', () => {
     // Disponible 2400 pero en caja hay 2350.
     // Inversión 2170 pero en caja 2350: el saco manda.
     await expect(capital.registrarSalidaDueno({ monto: 2400, concepto: 'x', saco: 'inversion' })).rejects.toThrow(
-      /Solo puedes retirar \$2,170\.00/
+      /El retiro máximo de la (?:inversión|ganancia disponible) es \$2,170\.00/
     );
     expect(await db.retiros.count()).toBe(3);
     await expect(capital.registrarSalidaDueno({ monto: 10, concepto: '', saco: 'ganancia' })).rejects.toThrow(

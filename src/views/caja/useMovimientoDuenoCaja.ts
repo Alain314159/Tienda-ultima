@@ -1,18 +1,18 @@
 /**
  * Movimiento del dueño en CajaView (ADR-0016, sin socios, 2026-12-22):
- * meter dinero y sacar dinero, sin selectores de socio ni de
- * ganancia/capital. Por dentro se escribe en las tablas de siempre
- * (`capital` sin socioId al meter; `retiros` con los tipoRetiro de
- * siempre al sacar, ver registrarSalidaDueno), así que un teléfono en
+ * añadir inversión y retirar ganancias o inversión, sin selectores de
+ * socio. Por dentro se escribe en las tablas de siempre
+ * (`capital` sin socioId al añadir; `retiros` con los tipoRetiro de
+ * siempre al retirar, ver registrarSalidaDueno), así que un teléfono en
  * la versión anterior y un respaldo viejo entienden las filas igual.
  *
- * Oleada 2 (capital, frentes 05/19): tercer movimiento «Dejar
- * ganancia en la tienda» (monto manual, par enlazado, Deshacer),
- * corregir aporte/retiro/par desde el historial con el diálogo
- * compartido de abono/ajuste/arqueo, guard anti-doble-toque y aviso
- * de cero de más al meter. PIN solo si está activo, al guardar:
- * sacar y corregir (el diálogo compartido lo pide); dejar ganancia
- * y meter no sacan dinero y no lo piden.
+ * Oleada 2 (capital, frentes 05/19): tercer movimiento «Capitalizar
+ * ganancias» (monto manual, par enlazado, Deshacer), corregir
+ * aporte/retiro/par desde el historial con el diálogo compartido de
+ * abono/ajuste/arqueo, guard anti-doble-toque y aviso de cero de más
+ * al añadir inversión. PIN solo si está activo, al guardar: retirar y
+ * corregir (el diálogo compartido lo pide); capitalizar y añadir no
+ * retiran efectivo y no lo piden.
  */
 import { ref, computed, nextTick, type Ref } from 'vue';
 import { mostrarError } from '../../utils/errorClaro';
@@ -29,7 +29,7 @@ import type { DatosCorreccionRegistro } from '../../types/correcciones';
 import type { CorregibleDueno } from './useHistorialCaja';
 
 /**
- * Aviso de cero de más al meter (frente 19): solo con historia y un
+ * Aviso de cero de más al añadir inversión (frente 19): solo con historia y un
  * monto desproporcionado frente a caja+disponible. El primer aporte
  * con caja 0 no avisa (enseñaría a ignorarlo). Sin tope duro ni PIN.
  */
@@ -42,38 +42,40 @@ export function avisoCeroDeMasMeter(
   if (!hayHistoria || !isFinite(n(monto))) return null;
   if (n(monto) < 10000 || n(monto) <= 5 * (Math.max(0, n(saldoCaja)) + Math.max(0, n(disponibleDueno)))) return null;
   return (
-    'Vas a meter ' +
+    'Vas a añadir una inversión de ' +
     fmt(monto) +
-    '. La caja pasará a ' +
+    '. El efectivo en caja pasará a ' +
     fmt(m(n(saldoCaja) + n(monto))) +
-    '. ¿Es correcto? Revisa si tecleaste un cero de más.'
+    '. ¿Es correcto? Revisa si escribiste un cero de más.'
   );
 }
 
-/** Frase de efecto de dejar ganancia, en vivo al teclear. */
+/** Frase de consecuencia de capitalizar ganancias, en vivo al escribir. */
 export function fraseDejarGanancia(datos: {
   monto: number;
   gananciaDisponible: number;
-  dineroTienda: number;
+  inversion: number;
   saldoCaja: number;
 }): string {
   const monto = m(n(datos.monto));
-  if (!(monto > 0)) return 'Escribe cuánto de tu ganancia se queda trabajando en la tienda.';
+  if (!(monto > 0)) return 'Escribe el monto de ganancia que quieres capitalizar.';
   if (monto > n(datos.gananciaDisponible) + 0.01) {
     return (
-      'Solo puedes dejar ' + fmt(Math.max(0, n(datos.gananciaDisponible))) + ': es la ganancia que tienes sin sacar.'
+      'El monto máximo a capitalizar es ' +
+      fmt(Math.max(0, n(datos.gananciaDisponible))) +
+      ', equivalente a la ganancia disponible.'
     );
   }
   let frase =
-    'Tu ganancia por sacar baja a ' +
+    'La ganancia disponible quedará en ' +
     fmt(m(n(datos.gananciaDisponible) - monto)) +
-    '. El dinero de la tienda sube a ' +
-    fmt(m(n(datos.dineroTienda) + monto)) +
-    '. En caja sigue habiendo ' +
+    ' y la inversión aumentará a ' +
+    fmt(m(n(datos.inversion) + monto)) +
+    '. El efectivo en caja no cambia: seguirá en ' +
     fmt(datos.saldoCaja) +
-    ': no se mueve efectivo.';
+    '.';
   if (monto > Math.max(0, n(datos.saldoCaja))) {
-    frase += ' Parte de esa ganancia todavía está en mercancía o por cobrar; igual puedes dejarla en la tienda.';
+    frase += ' Parte de esa ganancia aún está en mercancía o cuentas por cobrar; puede capitalizarse igualmente.';
   }
   return frase;
 }
@@ -88,7 +90,7 @@ export function useMovimientoDuenoCaja(deps: {
   const cajaStore = useCajaStore();
 
   const sacarForm = ref({ monto: '', concepto: '' });
-  /** Saco elegido al retirar: ganancias o inversión, nunca mezclado. */
+  /** Origen elegido al retirar: ganancias o inversión, nunca mezclado. */
   const sacarSaco = ref<'ganancia' | 'inversion'>('ganancia');
   const maximoSacarSaco = computed(() =>
     m(
@@ -105,7 +107,7 @@ export function useMovimientoDuenoCaja(deps: {
     const quedaGanancia = sacarSaco.value === 'ganancia' ? m(ganancia - monto) : ganancia;
     const quedaInversion = sacarSaco.value === 'inversion' ? m(inversion - monto) : inversion;
     let frase =
-      'Tras retirar quedan: ganancia sin retirar ' +
+      'Después del retiro: ganancia disponible ' +
       fmt(Math.max(0, quedaGanancia)) +
       ' · inversión ' +
       fmt(Math.max(0, quedaInversion)) +
@@ -113,9 +115,9 @@ export function useMovimientoDuenoCaja(deps: {
     const enSaco = sacarSaco.value === 'ganancia' ? ganancia : inversion;
     if (enSaco > Math.max(0, cajaStore.saldoCaja)) {
       frase +=
-        ' Hoy solo puedes sacar ' +
+        ' El retiro máximo hoy es ' +
         fmt(maximoSacarSaco.value) +
-        ' en efectivo; el resto de ese saco está en mercancía o por cobrar, no en el cajón.';
+        ' en efectivo; el resto del saldo está en mercancía o cuentas por cobrar.';
     }
     return frase;
   });
@@ -134,7 +136,7 @@ export function useMovimientoDuenoCaja(deps: {
     fraseDejarGanancia({
       monto: nDinero(dejarForm.value.monto),
       gananciaDisponible: capitalStore.gananciaDisponible,
-      dineroTienda: capitalStore.capitalDisponible,
+      inversion: capitalStore.inversionDisponible,
       saldoCaja: cajaStore.saldoCaja,
     })
   );
@@ -166,9 +168,9 @@ export function useMovimientoDuenoCaja(deps: {
       await capitalStore.registrarAporte({ monto: meterForm.value.monto, nota: meterForm.value.nota });
       meterForm.value = { monto: '', nota: '' };
       ui.aporteAbierto = false;
-      toastMsg('Dinero metido');
+      toastMsg('Inversión añadida');
     } catch (e) {
-      mostrarError(e, { contexto: 'No se pudo meter el dinero' });
+      mostrarError(e, { contexto: 'No se pudo añadir la inversión' });
     } finally {
       guardandoDueno.value = false;
     }
@@ -206,14 +208,14 @@ export function useMovimientoDuenoCaja(deps: {
       dejarForm.value = { monto: '', nota: '' };
       dejarAbierto.value = false;
       toastMsg(
-        'Ganancia dejada en la tienda: ' + fmt(r.monto),
+        'Ganancias capitalizadas: ' + fmt(r.monto),
         TOAST.OK,
         'Deshacer',
         () => {
           void (async () => {
             try {
               await capitalStore.deshacerDejarGanancia(r.traspasoId);
-              toastMsg('Deshecho: la ganancia volvió a estar por sacar');
+              toastMsg('Capitalización deshecha: el importe volvió a la ganancia disponible');
             } catch (e) {
               mostrarError(e, { contexto: 'No se pudo deshacer' });
             }
@@ -222,7 +224,7 @@ export function useMovimientoDuenoCaja(deps: {
         8000
       );
     } catch (e) {
-      mostrarError(e, { contexto: 'No se pudo dejar la ganancia en la tienda' });
+      mostrarError(e, { contexto: 'No se pudieron capitalizar las ganancias' });
     } finally {
       guardandoDueno.value = false;
     }
@@ -237,7 +239,7 @@ export function useMovimientoDuenoCaja(deps: {
     corregirDuenoAbierto.value = true;
   }
 
-  /** Frase viva del diálogo: qué pasa con la caja y lo sacable. */
+  /** Frase viva del diálogo: consecuencia sobre el efectivo en caja. */
   function resumenCorregirDueno(valor: number, anulando: boolean): string {
     const item = corrigiendoDueno.value;
     if (!item) return '';
@@ -249,15 +251,21 @@ export function useMovimientoDuenoCaja(deps: {
           : cajaStore.saldoCaja;
     if (item.tipo === 'dejar-ganancia') {
       return anulando || valor === 0
-        ? 'La ganancia volverá a estar por sacar y en caja seguirá habiendo ' + fmt(cajaStore.saldoCaja) + '.'
-        : 'Quedarán ' +
+        ? 'El importe volverá a la ganancia disponible. El efectivo en caja seguirá en ' +
+            fmt(cajaStore.saldoCaja) +
+            '.'
+        : 'Quedarán capitalizados ' +
             fmt(valor) +
-            ' de ganancia en la tienda. En caja seguirá habiendo ' +
+            ' de ganancias. El efectivo en caja seguirá en ' +
             fmt(cajaStore.saldoCaja) +
             ': no se mueve efectivo.';
     }
     if (cajaDespues < -0.01) {
-      return 'No cabe: en caja hay ' + fmt(Math.max(0, cajaStore.saldoCaja)) + '; ese dinero ya se gastó o se sacó.';
+      return (
+        'No es posible: el efectivo en caja es ' +
+        fmt(Math.max(0, cajaStore.saldoCaja)) +
+        ' y ese importe ya se gastó o se retiró.'
+      );
     }
     return (
       (anulando || valor === 0 ? 'Quedará anulado, como si nunca hubiera pasado. ' : '') +
@@ -277,7 +285,7 @@ export function useMovimientoDuenoCaja(deps: {
     if (item.tipo === 'dejar-ganancia') {
       const maximo = m(capitalStore.gananciaDisponible + item.monto);
       return valor > maximo + 0.01
-        ? 'Solo puedes dejar ' + fmt(Math.max(0, maximo)) + ': es la ganancia que tienes sin sacar.'
+        ? 'El monto máximo a capitalizar es ' + fmt(Math.max(0, maximo)) + ', equivalente a la ganancia disponible.'
         : null;
     }
     const cajaDespues =
@@ -285,7 +293,9 @@ export function useMovimientoDuenoCaja(deps: {
         ? m(cajaStore.saldoCaja + (valor - item.monto))
         : m(cajaStore.saldoCaja + item.monto - valor);
     return cajaDespues < -0.01
-      ? 'No cabe: en caja hay ' + fmt(Math.max(0, cajaStore.saldoCaja)) + '; ese dinero ya se gastó o se sacó.'
+      ? 'No es posible: el efectivo en caja es ' +
+          fmt(Math.max(0, cajaStore.saldoCaja)) +
+          ' y ese importe ya se gastó o se retiró.'
       : null;
   }
 
@@ -304,8 +314,9 @@ export function useMovimientoDuenoCaja(deps: {
               motivo: datos.motivo,
             });
       if (!r.cambiado) toastMsg('Ya estaba así: no hubo nada que corregir');
-      else if (datos.valor === 0) toastMsg('Movimiento anulado: la caja quedó en ' + fmt(cajaStore.saldoCaja));
-      else toastMsg('Movimiento corregido: la caja quedó en ' + fmt(cajaStore.saldoCaja));
+      else if (datos.valor === 0)
+        toastMsg('Movimiento anulado: el efectivo en caja quedó en ' + fmt(cajaStore.saldoCaja));
+      else toastMsg('Movimiento corregido: el efectivo en caja quedó en ' + fmt(cajaStore.saldoCaja));
     } finally {
       guardandoDueno.value = false;
     }
@@ -317,9 +328,9 @@ export function useMovimientoDuenoCaja(deps: {
     guardandoDueno.value = true;
     try {
       await capitalStore.repararTraspasoHuerfano(traspasoId, modo);
-      toastMsg(modo === 'completar' ? 'Arreglado: la ganancia quedó en la tienda' : 'Arreglado: quedó deshecho');
+      toastMsg(modo === 'completar' ? 'Registro completado: ganancias capitalizadas' : 'Registro deshecho');
     } catch (e) {
-      mostrarError(e, { contexto: 'No se pudo arreglar' });
+      mostrarError(e, { contexto: 'No se pudo resolver el registro incompleto' });
     } finally {
       guardandoDueno.value = false;
     }

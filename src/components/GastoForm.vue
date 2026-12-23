@@ -63,8 +63,8 @@
            gasto, con banda visible; no es un interruptor que se queda
            encendido. Se apaga al registrar o cancelar. -->
       <div v-if="deBolsillo" class="info-box">
-        Sale de tu bolsillo, no de la caja. Se anota como dinero que pusiste en la tienda.
-        <button v-if="!gastoForm.editId" class="link-btn" @click="deBolsillo = false">Cambiar a caja</button>
+        Se pagará con fondos personales, no desde la caja. Se registrará como inversión aportada y como gasto.
+        <button v-if="!gastoForm.editId" class="link-btn" @click="deBolsillo = false">Pagar desde caja</button>
       </div>
       <div v-if="gastoForm.editId" class="texto-08">
         Si cambias el monto o el concepto, quedará registrado el cambio (antes y después) en el gasto.
@@ -73,10 +73,10 @@
       </div>
       <!-- Caja insuficiente: salida guiada sin perder lo tecleado. -->
       <div v-if="panelSinCaja" class="info-box" role="alert">
-        En caja hay {{ fmt(panelSinCaja.disponible) }} y el gasto es {{ fmt(panelSinCaja.monto) }}.
+        El efectivo en caja es {{ fmt(panelSinCaja.disponible) }} y el gasto es {{ fmt(panelSinCaja.monto) }}.
         <div class="grid2">
           <button class="btn warn" @click="guardarGasto('bolsillo')" :disabled="guardandoGasto">
-            Lo pagué de mi bolsillo
+            Pagado con fondos personales
           </button>
           <button class="btn ghost" @click="pedirMeterDinero">Añadir inversión en caja</button>
         </div>
@@ -85,7 +85,7 @@
         {{ guardandoGasto ? 'Guardando…' : gastoForm.editId ? 'Actualizar' : 'Registrar gasto' }}
       </button>
       <button v-if="!gastoForm.editId && !deBolsillo && !panelSinCaja" class="link-btn" @click="deBolsillo = true">
-        Lo pagué de mi bolsillo
+        Pagado con fondos personales
       </button>
       <button v-if="gastoForm.editId" class="btn ghost" @click="resetGasto()">Cancelar</button>
     </div>
@@ -137,7 +137,7 @@ const configStore = useConfigStore();
 const ui = useUIStore();
 const gastosStore = useGastosStore();
 
-/** Caja insuficiente: CajaView abre «Meter dinero» con el faltante. */
+/** Caja insuficiente: CajaView abre «Añadir inversión» con el faltante. */
 const emit = defineEmits<{ meterDinero: [faltante: number] }>();
 
 /** Modo bolsillo de ESTE gasto (frente 18): aporte vinculado + gasto. */
@@ -310,7 +310,7 @@ async function guardarGasto(modo?: 'bolsillo') {
               id: aporteId,
               fecha: fechaISO,
               monto,
-              nota: 'Puso de su bolsillo para gasto: ' + concepto,
+              nota: 'Pagado con fondos personales: ' + concepto,
               socioId: null,
               gastoId: o.id,
             });
@@ -319,7 +319,7 @@ async function guardarGasto(modo?: 'bolsillo') {
             const viejo = oTx?.movId ? n((await db.movCaja.get(oTx.movId))?.monto) : 0;
             const disponible = m((await saldoCajaFresco(n(configStore.capitalInicial))) + viejo);
             if (monto > disponible + 0.01)
-              throw new Error('No hay suficiente en caja: el gasto es ' + fmt(monto) + ' y hay ' + fmt(disponible));
+              throw new Error('Efectivo en caja insuficiente: el gasto es ' + fmt(monto) + ' y hay ' + fmt(disponible));
           }
           let movId: string | null = o.movId || null;
           if (saleDeCaja && movId) {
@@ -423,7 +423,7 @@ async function guardarGasto(modo?: 'bolsillo') {
           if (saleDeCaja && !deBolsillo.value) {
             const disponible = await saldoCajaFresco(n(configStore.capitalInicial));
             if (monto > disponible + 0.01)
-              throw new Error('No hay suficiente en caja: el gasto es ' + fmt(monto) + ' y hay ' + fmt(disponible));
+              throw new Error('Efectivo en caja insuficiente: el gasto es ' + fmt(monto) + ' y hay ' + fmt(disponible));
           }
           // Bolsillo: aporte vinculado en la misma transacción. Id
           // determinista desde el gasto: editar/borrar/deshacer lo
@@ -434,7 +434,7 @@ async function guardarGasto(modo?: 'bolsillo') {
               id: aporteIdDespues,
               fecha: fechaISO,
               monto,
-              nota: 'Puso de su bolsillo para gasto: ' + concepto,
+              nota: 'Pagado con fondos personales: ' + concepto,
               socioId: null,
               gastoId: id,
             });
@@ -594,7 +594,7 @@ function repetirGasto(id: string) {
   panelSinCaja.value = null;
   if (g.aporteId) {
     toastMsg(
-      'El gasto original lo pagaste de tu bolsillo; al repetirlo saldrá de la caja. Si también es de tu bolsillo, toca «Lo pagué de mi bolsillo» antes de registrar.',
+      'El gasto original se pagó con fondos personales; al repetirlo se pagará desde la caja. Si también se pagará con fondos personales, selecciona «Pagado con fondos personales» antes de registrar.',
       TOAST.WARN
     );
   } else if ((g.metodoPago || 'efectivo') !== 'efectivo' || g.saleDeCaja === false) {

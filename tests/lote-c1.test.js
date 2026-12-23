@@ -108,7 +108,7 @@ describe('E2: el retiro no puede dejar la caja en negativo', () => {
 
     await expect(
       capital.registrarRetiro({ monto: '200', concepto: 'retiro mayor que caja', tipo: 'ganancia' })
-    ).rejects.toThrow(/Solo puedes sacar ahora/);
+    ).rejects.toThrow(/El retiro máximo es/);
     expect(await db.retiros.count()).toBe(0);
   });
 
@@ -127,7 +127,7 @@ describe('E2: el retiro no puede dejar la caja en negativo', () => {
     await db.compras.put({ id: 'c_ext', fecha: HACE(0), productoId: 'p_1', total: 450, anulada: false });
 
     await expect(capital.registrarRetiro({ monto: '200', concepto: 'ataque', tipo: 'ganancia' })).rejects.toThrow(
-      /Solo puedes sacar ahora/
+      /El retiro máximo es/
     );
     expect(await db.retiros.count()).toBe(0);
   });
@@ -164,7 +164,7 @@ describe('E2: el reparto no puede dejar la caja en negativo', () => {
   it('reparto mayor que la caja se rechaza aunque haya ganancia disponible', async () => {
     const { capital, socios } = await sembrarSociosYGananciaFiada();
     expect(capital.gananciaDisponible).toBe(500);
-    await expect(socios.registrarReparto(200, 'reparto mayor que caja')).rejects.toThrow(/Solo puedes sacar ahora/);
+    await expect(socios.registrarReparto(200, 'reparto mayor que caja')).rejects.toThrow(/El retiro máximo es/);
     expect(await db.distribuciones.count()).toBe(0);
     expect(await db.retiros.count()).toBe(0);
   });
