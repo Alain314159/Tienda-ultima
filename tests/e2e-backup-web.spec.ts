@@ -130,7 +130,11 @@ test('respaldo web: importar un export real reemplaza los datos (hallazgo 4)', a
   await abrirDatos(page);
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tienda-e2e-'));
   const rutaRespaldo = path.join(tmp, 'respaldo-e2e.json');
-  await page.locator('.modal-box button:has-text("Sacar una copia fuera del teléfono")').filter({ visible: true }).first().click();
+  await page
+    .locator('.modal-box button:has-text("Sacar una copia fuera del teléfono")')
+    .filter({ visible: true })
+    .first()
+    .click();
   const descarga = page.waitForEvent('download', { timeout: 15000 });
   await page.locator('.modal-box button:has-text("Sin cifrar")').filter({ visible: true }).first().click();
   await (await descarga).saveAs(rutaRespaldo);
@@ -211,7 +215,9 @@ test('respaldo web: Guardar copia ahora → lista → restaurar el más reciente
   const panel2 = page.locator('.modal-box', { hasText: 'Copia en este teléfono' });
   await expect(panel2).toBeVisible({ timeout: 10000 });
   await panel2.locator('button:has-text("Restaurar el más reciente")').click();
-  await expect(page.getByRole('alertdialog', { name: 'Restaurar copia de este teléfono' })).toBeVisible({ timeout: 10000 });
+  await expect(page.getByRole('alertdialog', { name: 'Restaurar copia de este teléfono' })).toBeVisible({
+    timeout: 10000,
+  });
   await confirmarModal(page);
   await expect.poll(() => nombresProductos(page), { timeout: 30000 }).not.toContain('Miel e2e');
   await expect.poll(() => nombresProductos(page), { timeout: 30000 }).toContain('Cafe e2e');
