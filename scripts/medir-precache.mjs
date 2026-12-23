@@ -43,6 +43,16 @@
  * Presupuesto = medido + ~40 KiB = 1.478 KiB. QR/jsQR de sync siguen
  * precacheados; fuera empleados dormidos, OTA web, CSV, ZXing y PDF.
  *
+ * Salida a errores 2026-12-23 (corregir abono/ajuste/arqueo): build
+ * integrado 1.480,42 KiB en 126 entradas (+42,41 sobre el medido de
+ * main). Lo que entra nuevo en la primera instalación es superficie
+ * diaria que debe funcionar sin internet: el diálogo compartido
+ * CorregirRegistroModal, la lista de abonos del fiado y las acciones
+ * corregirAbono/corregirAjuste/corregirArqueo con sus resúmenes y el
+ * libro con compensatorio. No es código dormido ni bajo demanda:
+ * corregir un error tecleado es parte del uso normal offline, así
+ * que no sale del precache. Presupuesto = medido + ~40 KiB = 1.520.
+ *
  * Uso: node scripts/medir-precache.mjs [dist]
  * En CI corre tras el build en quality.yml (gate: si crece, rojo).
  * Avisa (warning, sin fallar) al pasar del 99 % del presupuesto.
@@ -54,7 +64,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 /** Presupuesto del precache en KiB (ver cabecera). */
-export const PRESUPUESTO_PRECACHE_KIB = 1478;
+export const PRESUPUESTO_PRECACHE_KIB = 1520;
 
 /** URLs del manifiesto de precache embebido en el service worker. */
 export function extraerUrlsPrecache(swTexto) {
