@@ -9,6 +9,9 @@
       <div class="val">{{ fmt(cajaStore.saldoCaja) }}</div>
       <div class="sub">Puedes sacar ahora: {{ fmt(puedesSacarAhora) }}</div>
     </div>
+    <!-- Oleada 2 (frente 06): cuánto vale la tienda, en lenguaje llano,
+         junto a meter/sacar que es la decisión que informa. -->
+    <TarjetaPatrimonio />
     <!-- MERMA, GASTOS Y ARQUEO (HITO 3): los tres formularios se abren
          con su botón; Gastos ya no tiene vista propia y la merma vive
          aquí con su historial "Últimos ajustes". -->
@@ -193,6 +196,27 @@
           cobrar): no se puede sacar hasta que entre a caja.
         </span>
       </div>
+      <!-- Medio par de ganancia dejada llegado por sync (frente 05):
+           aviso llano + reparación de un toque, nunca en silencio. -->
+      <div v-for="h in capitalStore.huerfanosTraspaso" :key="h.traspasoId" class="info-box u-f62c1740">
+        Quedó a medias un paso de ganancia a la tienda ({{ fmt(h.monto) }}). No saques dinero hasta arreglarlo.
+        <div class="grid2">
+          <button
+            class="btn ok u-2a0ca835"
+            :disabled="guardandoDueno"
+            @click="repararHuerfano(h.traspasoId, 'completar')"
+          >
+            Completarlo
+          </button>
+          <button
+            class="btn ghost u-2a0ca835"
+            :disabled="guardandoDueno"
+            @click="repararHuerfano(h.traspasoId, 'deshacer')"
+          >
+            Deshacerlo
+          </button>
+        </div>
+      </div>
       <div class="grid2">
         <button class="btn bad u-2a0ca835" @click="ui.retiroAbierto = true">
           <icon name="dollar" :size="16" color="#fff"></icon> Sacar dinero
@@ -201,9 +225,14 @@
           <icon name="plus" :size="16" color="#fff"></icon> Meter dinero
         </button>
       </div>
+      <button v-if="gananciaParaDejar > 0" class="btn pri u-fc215b96" @click="dejarAbierto = true">
+        <icon name="wallet" :size="16" color="#fff"></icon> Dejar ganancia en la tienda
+      </button>
+      <div v-else class="texto-08 u-27d7299b">Todavía no hay ganancia para dejar en la tienda.</div>
       <div class="info-box u-f62c1740">
         <b>Sacar dinero:</b> sale de la caja para ti.<br />
-        <b>Meter dinero:</b> entra dinero tuyo a la tienda.
+        <b>Meter dinero:</b> entra dinero tuyo a la tienda.<br />
+        <b>Dejar ganancia en la tienda:</b> tu ganancia se queda trabajando aquí, sin mover efectivo.
       </div>
     </div>
 
@@ -450,7 +479,17 @@
           </div>
         </div>
         <div class="act-btns">
-          <b :class="it.signo === '-' ? 'neg' : 'pos'">{{ it.signo }}{{ fmt(it.monto) }}</b>
+          <b :class="it.signo === '-' ? 'neg' : it.signo === '+' ? 'pos' : ''"
+            >{{ it.signo === '=' ? '' : it.signo }}{{ fmt(it.monto) }}</b
+          >
+          <button
+            v-if="it.corregible"
+            class="link-btn"
+            :aria-label="'Corregir: ' + it.titulo"
+            @click="abrirCorregirDueno(it.corregible)"
+          >
+            Corregir
+          </button>
           <button
             v-if="it.gastoId"
             class="link-btn"
@@ -514,8 +553,10 @@
           autocapitalize="sentences"
         />
         <div class="grid2">
-          <button class="btn bad" @click="sacarDinero">Sacar dinero</button>
-          <button class="btn ghost" @click="ui.retiroAbierto = false">Cancelar</button>
+          <button class="btn bad" :disabled="guardandoDueno" @click="sacarDinero">
+            {{ guardandoDueno ? 'Guardando…' : 'Sacar dinero' }}
+          </button>
+          <button class="btn ghost" :disabled="guardandoDueno" @click="ui.retiroAbierto = false">Cancelar</button>
         </div>
       </div>
     </div>
@@ -543,11 +584,74 @@
           autocapitalize="sentences"
         />
         <div class="grid2">
-          <button class="btn ok" @click="meterDinero">Meter dinero</button>
-          <button class="btn ghost" @click="ui.aporteAbierto = false">Cancelar</button>
+          <button class="btn ok" :disabled="guardandoDueno" @click="meterDinero">
+            {{ guardandoDueno ? 'Guardando…' : 'Meter dinero' }}
+          </button>
+          <button class="btn ghost" :disabled="guardandoDueno" @click="ui.aporteAbierto = false">Cancelar</button>
         </div>
       </div>
     </div>
+
+    <!-- ==================== DEJAR GANANCIA EN LA TIENDA ====================
+         Monto manual que decide Alain cada vez (sin porcentaje
+         automático), un solo diálogo con frase de efecto. -->
+    <div v-if="dejarAbierto" class="modal no-print">
+      <div class="modal-box">
+        <div class="modal-title"><icon name="wallet" :size="20"></icon> Dejar ganancia en la tienda</div>
+        <div class="texto-08 u-c8c3ae78">
+          Ganancia que puedes dejar: <b class="pos">{{ fmt(gananciaParaDejar) }}</b>
+        </div>
+        <label class="fld-label" for="dejar-monto">Cuánto dejas en la tienda</label>
+        <input
+          id="dejar-monto"
+          v-model="dejarForm.monto"
+          type="number"
+          inputmode="decimal"
+          step="0.01"
+          placeholder="Cuánto dejas en la tienda"
+        />
+        <div class="grid2">
+          <button class="btn ghost" @click="atajoDejar('todo')">Todo</button>
+          <button class="btn ghost" @click="atajoDejar('mitad')">Mitad</button>
+        </div>
+        <label class="fld-label" for="dejar-nota">Nota (opcional)</label>
+        <input
+          id="dejar-nota"
+          v-model="dejarForm.nota"
+          type="text"
+          placeholder="Nota (opcional)"
+          autocorrect="on"
+          autocapitalize="sentences"
+        />
+        <p class="texto-08" aria-live="polite">{{ fraseDejar }}</p>
+        <div class="grid2">
+          <button class="btn pri" :disabled="guardandoDueno" @click="dejarGanancia">
+            {{ guardandoDueno ? 'Guardando…' : 'Dejar en la tienda' }}
+          </button>
+          <button class="btn ghost" :disabled="guardandoDueno" @click="dejarAbierto = false">Cancelar</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Corregir movimiento del dueño (oleada 2): mismo diálogo que
+         abono/ajuste/arqueo, motivo preseleccionado, anular secundario
+         y PIN solo si está activo, al guardar. -->
+    <CorregirRegistroModal
+      v-if="corrigiendoDueno"
+      v-model:abierto="corregirDuenoAbierto"
+      :clave="corrigiendoDueno.ids.join('-')"
+      :titulo="corrigiendoDueno.titulo"
+      :contexto="corrigiendoDueno.detalle + ' · registrado ' + fmt(corrigiendoDueno.monto)"
+      etiqueta-valor="Monto correcto"
+      :valor-actual="corrigiendoDueno.monto"
+      :motivo-extra="motivosCorreccion('movimiento-dueno')[1]"
+      texto-anular="Anular este movimiento"
+      :valor-anulado="0"
+      texto-valor-invalido="Escribe un monto de 0 o más"
+      :resumen="resumenCorregirDueno"
+      :bloqueo="bloqueoCorregirDueno"
+      :guardar="guardarCorreccionDueno"
+    />
   </section>
 </template>
 
@@ -596,6 +700,7 @@ import {
   textoRastroArqueo,
 } from './caja/corregirArqueo';
 import SkeletonLoader from '../components/SkeletonLoader.vue';
+import TarjetaPatrimonio from '../components/TarjetaPatrimonio.vue';
 import CalculadoraBilletes from '../components/CalculadoraBilletes.vue';
 import { conteoVacio, limpiarConteo, type ConteoBilletes } from '../utils/billetes';
 import { hoyLocal, fechaLocal } from '../utils/fecha';
@@ -705,8 +810,28 @@ const cierresRestantes = computed(() => pagCierres.restantes(cierresStore.cierre
 // cobrar» no bajaba nunca. Los fiados saldados ya no son pendientes,
 // así que el total vivo es exactamente lo que deben los clientes hoy.
 const porCobrarDisponible = computed(() => fiadosStore.totalPorCobrar);
-const { sacarForm, meterForm, sacarDinero, meterDinero, editarGastoHistorial, eliminarGastoHistorial } =
-  useMovimientoDuenoCaja({ gastoAbierto, gastoFormRef });
+const {
+  sacarForm,
+  meterForm,
+  dejarForm,
+  dejarAbierto,
+  guardandoDueno,
+  gananciaParaDejar,
+  fraseDejar,
+  atajoDejar,
+  sacarDinero,
+  meterDinero,
+  dejarGanancia,
+  corrigiendoDueno,
+  corregirDuenoAbierto,
+  abrirCorregirDueno,
+  resumenCorregirDueno,
+  bloqueoCorregirDueno,
+  guardarCorreccionDueno,
+  repararHuerfano,
+  editarGastoHistorial,
+  eliminarGastoHistorial,
+} = useMovimientoDuenoCaja({ gastoAbierto, gastoFormRef });
 
 // ADR-0016: lo que el dueño puede sacar AHORA es el menor entre su
 // disponible total (ganancia + capital por dentro) y el efectivo que
