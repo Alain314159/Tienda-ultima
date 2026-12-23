@@ -70,3 +70,40 @@ export function diasEntre(fecha1: string | Date | undefined, fecha2: string | Da
   if (isNaN(d1) || isNaN(d2)) return 0;
   return Math.floor((d2 - d1) / 86400000);
 }
+
+const MESES_CORTOS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+
+/**
+ * Fecha de la última sincronización, en lenguaje llano y SIEMPRE con
+ * fecha (oleada 1, pieza 11; frente 29): «hoy 10:32», «ayer 21:05»,
+ * «21 dic, 09:14» y, si es de otro año, «21 dic 2025, 09:14». Antes el
+ * panel solo decía la hora («10:32» de hoy o de hace tres días, no se
+ * sabía) y la cabecera no decía ni eso.
+ *
+ * Días LOCALES (medianoche local, no restar 24 h): una sync de ayer a
+ * las 23:59 vista hoy a las 00:01 es «ayer», no «hoy». Una fecha
+ * futura (reloj mal puesto) cae a fecha completa sin «hoy»: decir
+ * «hoy» de algo que aún no pasó sería mentir (convive con avisoReloj).
+ * Sin fecha o fecha corrupta → '' (quien llama decide el «aún no»).
+ */
+export function fmtUltimaSync(
+  iso: string | number | Date | null | undefined,
+  ahora: Date | number = new Date()
+): string {
+  if (!iso) return '';
+  try {
+    const d = new Date(iso);
+    const ref = new Date(ahora);
+    if (isNaN(d.getTime()) || isNaN(ref.getTime())) return '';
+    const hora = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    const diaLocal = (f: Date) => Date.UTC(f.getFullYear(), f.getMonth(), f.getDate());
+    const dias = Math.round((diaLocal(ref) - diaLocal(d)) / 86400000);
+    if (dias === 0 && d.getTime() <= ref.getTime()) return `hoy ${hora}`;
+    if (dias === 1) return `ayer ${hora}`;
+    const fecha = `${d.getDate()} ${MESES_CORTOS[d.getMonth()]}`;
+    return d.getFullYear() === ref.getFullYear() ? `${fecha}, ${hora}` : `${fecha} ${d.getFullYear()}, ${hora}`;
+  } catch (e) {
+    Log.warn?.('formato: fmtUltimaSync', e);
+    return '';
+  }
+}

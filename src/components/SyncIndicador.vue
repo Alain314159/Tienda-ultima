@@ -40,6 +40,7 @@ import { cargarStoresEmpleados, useEmpleadoDormido } from '../stores/empleadosDo
 // en Android manda el plugin nativo, en web ambas coinciden.
 import { online as conectividadOnline } from '../services/conectividad';
 import { CUENTAS_EMPLEADOS_ACTIVO } from '../features';
+import { fmtUltimaSync } from '../utils/formato';
 
 const props = defineProps({ online: { type: Boolean, default: true } });
 
@@ -93,7 +94,7 @@ const hayDestinoSync = computed(
   () => !!nube.sesionCorreo || red.hayEquipo || (CUENTAS_EMPLEADOS_ACTIVO && empleado.value.haySesionEmpleado)
 );
 
-const estado = computed(() => {
+const estadoBase = computed(() => {
   // Camino local (Lote A7): con equipo emparejado y canal persistente
   // abierto, el indicador dice por dónde van los datos («En red local ·
   // 2 empleados»), no solo «Al día». La cola se vacía sola por local en
@@ -165,6 +166,22 @@ const estado = computed(() => {
     default:
       return { clave: 'sin-sesion', texto: 'Sin sesión', clase: 'idle', aria: 'Sin sesión' };
   }
+});
+
+// Pieza 11 (frente 29): la fecha de la última copia completa va en el
+// chip, visible, en TODOS los estados («Al día · hoy 10:32», «3 en
+// cola · ayer 21:05»): sin fecha, «Al día» de hace tres días se leía
+// igual que el de ahora. Se acorta el estado si hace falta, nunca se
+// quita la fecha. `ahoraMs` del store la envejece con la app abierta.
+const fechaUltimaSync = computed(() => fmtUltimaSync(nube.ultimaSync, nube.ahoraMs));
+const estado = computed(() => {
+  const base = estadoBase.value;
+  if (!fechaUltimaSync.value) return base;
+  return {
+    ...base,
+    texto: `${base.texto} · ${fechaUltimaSync.value}`,
+    aria: `${base.aria}. Última sincronización completa: ${fechaUltimaSync.value}`,
+  };
 });
 </script>
 

@@ -7,8 +7,7 @@
  *   los cambios quedan en cola, «se pasarán solas»).
  * - `presencia`: por empleado, camino actual + último contacto (lo que
  *   Equipo ya mostraba por `dispositivos`, ahora en vivo por latido).
- * - `textoIndicador`: «En red local · 2 empleados» / «Por nube · al día
- *   hace 2 min» / «Sin conexión · N cambios en cola» (diseño §3.4).
+ * - `textoIndicador`: «En red local · 2 empleados» / «Por nube · al día · hoy 10:32» / «Sin conexión · N cambios en cola» (diseño §3.4).
  *
  * MODO SOLO: `hayEquipo` es false sin empleados emparejados (jefe solo, o
  * empleado sin sesión) y el store no crea ningún canal ni cambia nada:
@@ -28,6 +27,7 @@ import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import { db, seguimiento } from '../db';
 import { P } from '../utils/persistencia';
+import { fmtUltimaSync } from '../utils/formato';
 import { online } from '../services/conectividad';
 import { contarVentasEnCola } from '../sync/nube';
 // Oleada 3: estático — recarga ya estaba en el grafo inicial (varios
@@ -108,7 +108,8 @@ export function textoIndicadorCamino(
     return `En red local · ${conectadosLocal} ${conectadosLocal === 1 ? 'empleado' : 'empleados'}`;
   }
   if (camino === 'nube') {
-    return ultimaSync ? `Por nube · al día ${haceTiempo(ultimaSync, ahoraMs)}` : 'Por nube · sin sync aún';
+    // Pieza 11: fecha llana, no «hace 2 min» sin día.
+    return ultimaSync ? `Por nube · al día · ${fmtUltimaSync(ultimaSync, ahoraMs)}` : 'Por nube · sin sync aún';
   }
   return `Sin conexión · ${cambiosEnCola} ${cambiosEnCola === 1 ? 'cambio' : 'cambios'} en cola`;
 }

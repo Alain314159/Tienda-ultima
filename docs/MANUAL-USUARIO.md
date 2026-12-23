@@ -259,7 +259,7 @@ El icono de lupa (arriba de cada pantalla) abre la búsqueda en **toda la app**:
 
 **Ruta:** **Más → Ajustes**.
 
-Ajustes es un menú corto de 6 filas: tocar una fila abre esa sección en su propia pantalla, con su botón de volver. Lo de la tienda va delante y **Mantenimiento** queda al fondo, con Acerca de, el almacenamiento, las actualizaciones y **Borrar todos los datos** (que ya no está en el menú principal; ver [Mantenimiento](#mantenimiento)). En este orden:
+Ajustes es un menú corto de 6 filas: tocar una fila abre esa sección en su propia pantalla, con su botón de volver. Lo de la tienda va delante y **Mantenimiento** queda al fondo, con Acerca de, el almacenamiento, las actualizaciones y **Borrar todo de este teléfono** (que ya no está en el menú principal; ver [Mantenimiento](#mantenimiento)). En este orden:
 
 ### Mi tienda
 
@@ -276,7 +276,7 @@ Ajustes es un menú corto de 6 filas: tocar una fila abre esa sección en su pro
 
 ### Datos y seguridad
 
-- **PIN operaciones sensibles:** actívalo y pon un PIN de **4 a 6 dígitos** para proteger las operaciones sensibles (ver [SEGURIDAD.md](SEGURIDAD.md)). Si ya hay un PIN, la app muestra «PIN configurado ✓»; escribir uno nuevo lo cambia (pide el PIN actual antes) y dejar el campo vacío lo conserva. Desactivar el PIN también pide el PIN actual.
+- **PIN operaciones sensibles:** protege exportar, restaurar y borrar. Al crear uno nuevo hay que escribirlo **dos veces** (4 a 6 dígitos) y tocar **Guardar PIN**: el interruptor no se enciende ni se guarda nada hasta entonces, así un error de dedo no deja un PIN que no conoces. Anótalo en un papel guardado fuera del teléfono. Si ya hay un PIN, cambiarlo pide el PIN actual antes; desactivarlo también.
 - **Exportar respaldo:** un solo botón que pregunta cómo: **Cifrado (recomendado)** o **Sin cifrar** (ver [RESPALDOS.md](RESPALDOS.md)).
 - **Importar datos:** restaura un respaldo desde un archivo.
 - **Respaldo automático:** muestra la fecha del último respaldo y el botón **Ver respaldos** para ver y configurar el autosave.
@@ -301,7 +301,7 @@ Ajustes es un menú corto de 6 filas: tocar una fila abre esa sección en su pro
 - **Actualizaciones de la app:** botón **Abrir**. Muestra la actividad en GitHub (ver [ACTUALIZACIONES.md](ACTUALIZACIONES.md)).
 - **Instalar app**, cuando el navegador lo ofrece.
 
-- **Borrar todos los datos:** elimina permanentemente productos, ventas, compras, gastos, movimientos del dueño, asientos, pasivos, etc. No se puede deshacer (ver [RESPALDOS.md](RESPALDOS.md)). El proceso no cambia: si hay PIN, lo pide primero; luego pide confirmar; luego hay que escribir BORRAR.
+- **Borrar todo de este teléfono:** borra la tienda de este teléfono y cierra la sesión de la nube aquí. Antes de borrar, la app dice qué pasa con la nube (no se borra: si vuelves a entrar, vuelve a bajar) y con las copias automáticas (se conservan salvo que elijas borrarlas). Si hay PIN, lo pide primero; luego hay que escribir BORRAR. No se puede deshacer (ver [RESPALDOS.md](RESPALDOS.md)).
 
 Si otra pestaña de Tienda Pro está abierta, aparece un banner arriba del menú de Ajustes para cerrarla y evitar conflictos de datos: la sesión es compartida entre pestañas, así que conviene cerrar una de las dos.
 
@@ -310,7 +310,11 @@ Sin sesión de nube, el indicador del header dice **«Sin nube»**: los cambios 
 ### Actualizaciones de la app
 
 La PWA (web) se actualiza sola al recargar: el service worker trae la
-última versión publicada. El APK instalado **no** se actualiza solo: hay
-que descargar el APK nuevo desde GitHub Releases e instalarlo encima
-del anterior (los datos locales no se pierden). Detalle completo en
+última versión publicada. En el APK, las actualizaciones llegan por
+OTA y se aplican al cerrar y abrir la app (con WiFi descargan solas;
+con datos móviles preguntan una vez por versión); el panel muestra la
+versión instalada, la última comprobación y cuánto tardó el último
+arranque. Los cambios nativos siguen exigiendo descargar el APK nuevo
+desde GitHub Releases e instalarlo encima del anterior (los datos
+locales no se pierden). Detalle completo en
 [ACTUALIZACIONES.md](ACTUALIZACIONES.md).

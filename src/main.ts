@@ -72,16 +72,16 @@ setTimeout(() => {
 if (esNativo()) {
   // OTA (lotes O1/O2): `sync/ota.ts` solo se usa en el APK — en web es
   // código muerto — así que se importa dinámico (REND-96) para que fflate
-  // y el plugin de LiveUpdate no pesen en el arranque web. En nativo se
-  // llama igual de pronto: el import es local y `marcarAppLista` tiene
-  // 10 s de margen (readyTimeout) antes del rollback automático, y traga
-  // sus propios errores, así que un fallo del import no bloquea nada.
+  // y el plugin de LiveUpdate no pesen en el arranque web.
+  // Pieza 14 (frente 33, A2): ya no se confirma el bundle tras montar.
+  // `confirmarBundleCuandoSirva` espera el arranque útil + el chunk de
+  // Ventas (tope interno 7 s; readyTimeout nativo 10 s) y solo entonces
+  // llama a `ready()`; un fallo definido no confirma y el plugin
+  // revierte. La comprobación en segundo plano arranca tras la
+  // decisión, para no competir por CPU/red con el arranque.
   void import('./sync/ota')
-    .then(({ marcarAppLista, comprobarEnSegundoPlano }) => {
-      marcarAppLista();
-      // O2: comprobar en segundo plano si hay actualización. No bloquea
-      // el arranque; con WiFi descarga sola, con datos solo la deja
-      // marcada (la UI pregunta, lote O3).
+    .then(async ({ confirmarBundleCuandoSirva, comprobarEnSegundoPlano }) => {
+      await confirmarBundleCuandoSirva();
       comprobarEnSegundoPlano();
     })
     .catch(() => {});

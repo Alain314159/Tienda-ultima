@@ -8,6 +8,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { Log } from '../../services/logger';
 import { haySesionNubeGuardada, type ClienteNube } from '../../sync/nube';
 import { hayConectividadReal } from '../../sync/conectividad';
+import { estaBorrandoTodo } from '../../services/borradoTotal';
 import type { TiempoReal, DepsTiempoReal, EstadoTiempoReal } from '../../sync/tiempoReal';
 
 /** Ritmo de la sync de fondo: entre 30 y 60 s (3.1). */
@@ -137,7 +138,7 @@ export function crearSyncFondo(deps: DepsSyncFondo) {
   ): Promise<'ok' | 'fallo' | 'sin-nada'> {
     // Pausa tras restaurar un respaldo (P1-B): nada se sube ni se baja
     // hasta que el usuario reanude.
-    if (syncPausada.value) return 'sin-nada';
+    if (syncPausada.value || estaBorrandoTodo()) return 'sin-nada';
     // Anti-duplicado (P1-B): el temporizador, el regreso a primer plano y
     // la reanudación llaman a la misma vuelta; si acaba de correr, no se
     // repite.
@@ -311,7 +312,7 @@ export function crearSyncFondo(deps: DepsSyncFondo) {
    * respaldo y no se pisa con una vuelta en curso.
    */
   async function vueltaCortaTiempoReal(): Promise<void> {
-    if (!sesionCorreo.value || syncPausada.value || sincronizando.value) return;
+    if (!sesionCorreo.value || syncPausada.value || sincronizando.value || estaBorrandoTodo()) return;
     await sincronizarAhora({ origen: 'fondo', cliente: clienteTiempoReal });
   }
 

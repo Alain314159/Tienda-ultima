@@ -698,10 +698,10 @@ describe('O2: versionInstalada', () => {
 });
 
 describe('O2: main.ts comprueba en segundo plano al arrancar en nativo', () => {
-  it('importa y llama a comprobarEnSegundoPlano({ clavePublicaPem: CLAVE_PUBLICA_TEST }) tras marcarAppLista()', () => {
+  it('llama a comprobarEnSegundoPlano() tras confirmar el bundle cuando sirve', () => {
     const main = readFileSync(join(RAIZ, 'src', 'main.ts'), 'utf8');
     expect(main).toContain('comprobarEnSegundoPlano');
-    const idxLista = main.indexOf('marcarAppLista();');
+    const idxLista = main.indexOf('confirmarBundleCuandoSirva();');
     const idxSegundo = main.indexOf('comprobarEnSegundoPlano();');
     expect(idxLista).toBeGreaterThan(-1);
     expect(idxSegundo).toBeGreaterThan(idxLista);

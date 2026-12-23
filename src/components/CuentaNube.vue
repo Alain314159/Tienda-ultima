@@ -46,6 +46,7 @@ import SyncDescartes from './syncWifi/SyncDescartes.vue';
 import { useDescartesSync } from './syncWifi/useDescartesSync';
 import { useEmpleadoCuentaNube } from './cuentaNube/useEmpleadoCuentaNube';
 import { CUENTAS_EMPLEADOS_ACTIVO } from '../features';
+import { fmtUltimaSync } from '../utils/formato';
 
 defineOptions({ name: 'CuentaNube' });
 
@@ -111,13 +112,14 @@ async function reanudar(): Promise<void> {
   }
 }
 
-const textoUltima = computed(() => (ultima.value ? ultima.value.toLocaleTimeString() : 'aún no'));
+// Pieza 11: fecha completa en lenguaje llano, no solo la hora.
+const textoUltima = computed(() => (ultima.value ? fmtUltimaSync(ultima.value, nube.ahoraMs) : 'aún no'));
 /** Vuelta parcial más reciente que la completa: se dice, no se disfraza de completa. */
 const textoParcial = computed(() => {
   const parcial = nube.ultimaSyncParcial;
   if (!parcial) return '';
   if (nube.ultimaSync && nube.ultimaSync >= parcial) return '';
-  return new Date(parcial).toLocaleTimeString();
+  return fmtUltimaSync(parcial, nube.ahoraMs);
 });
 
 // Descartes (W-P1): mismo composable que SyncWifi (oleada 4: antes
@@ -460,10 +462,10 @@ onBeforeUnmount(() => {
             Sesión iniciada como <strong>{{ sesion.correo ?? 'usuario de Google' }}</strong>.
           </p>
           <p class="nube-texto">
-            La sincronización es automática. Última completa: {{ textoUltima }}.
+            La sincronización es automática. Última copia completa: {{ textoUltima }}.
             <template v-if="textoParcial">
-              La de las {{ textoParcial }} fue parcial (filas rechazadas o en cuarentena): no cuenta como copia fuera
-              completa hasta que suba todo.
+              Copia incompleta: {{ textoParcial }}, faltó subir algo; no cuenta como copia fuera completa hasta que suba
+              todo.
             </template>
           </p>
           <p class="nube-texto">
@@ -575,11 +577,13 @@ onBeforeUnmount(() => {
           </p>
           <p class="nube-texto">
             Si borras los datos locales, este teléfono quedará vacío y la próxima cuenta descargará solo lo suyo desde
-            la nube. Si los conservas, seguirán en este teléfono y se mezclarán con la siguiente cuenta.
+            la nube. Tu tienda en la nube NO se borra: si vuelves a entrar con tu cuenta, volverá a bajar. Si los
+            conservas, seguirán en este teléfono y se mezclarán con la siguiente cuenta.
           </p>
           <p class="nube-texto">
-            Los respaldos exportados en Documents/backups/ NO se borran con los datos locales. Si quieres borrarlos
-            también, marca la casilla: pide el PIN igual que borrar los datos.
+            Las copias automáticas guardadas en este teléfono NO se borran con los datos locales, ni los archivos que ya
+            sacaste del teléfono. Si quieres borrar también las copias automáticas, marca la casilla: pide el PIN igual
+            que borrar los datos.
           </p>
           <label class="nube-opcion">
             <input v-model="borrarRespaldos" type="checkbox" />

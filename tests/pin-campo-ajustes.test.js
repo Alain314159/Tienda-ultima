@@ -11,9 +11,12 @@
  *
  * Contrato nuevo del campo:
  *   - El input SIEMPRE está vacío al abrir Ajustes (nunca muestra el hash).
- *   - Escribir y cambiar → guarda el nuevo PIN (hasheado) y limpia el campo.
- *   - Vacío + change → NO toca el PIN guardado.
  *   - El hint "PIN configurado ✓" aparece solo cuando hay PIN.
+ *
+ * Oleada 1, extra #44 (pruebas web): PIN nuevo CON repetición y botón
+ * explícito; el interruptor no se enciende (ni se persiste) antes de
+ * teclear; si los dos campos no coinciden no se guarda nada, así un
+ * error de dedo no deja un PIN desconocido.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import 'fake-indexeddb/auto';
@@ -60,9 +63,22 @@ function montar() {
   return w;
 }
 
-/** El input de PIN (solo existe con pinActivo) */
+/** El input de PIN nuevo (solo existe con el formulario visible) */
 function inputPin(w) {
-  return w.findAll('input').find((i) => i.attributes('type') === 'password');
+  return w.find('#aj-pin-nuevo');
+}
+function inputRepite(w) {
+  return w.find('#aj-pin-repite');
+}
+function interruptorPin(w) {
+  return w.findAll('input[type=checkbox]').find((c) => c.element.closest('.set-row')?.textContent?.includes('PIN'));
+}
+/** Teclea el PIN dos veces y pulsa «Guardar PIN». */
+async function guardarPin(w, pin, repite = pin) {
+  await inputPin(w).setValue(pin);
+  await inputRepite(w).setValue(repite);
+  await w.find('[data-accion="guardar-pin"]').trigger('click');
+  await flushPromises();
 }
 
 /**
@@ -83,7 +99,7 @@ async function esperarHash(cfgStore, ms = 30000) {
 
 describe('AjustesModal: campo PIN nunca expone ni corrompe el hash', () => {
   beforeEach(async () => {
-    limpiarDB();
+    await limpiarDB();
     setActivePinia(createPinia());
     await flushPromises();
   });
@@ -108,7 +124,7 @@ describe('AjustesModal: campo PIN nunca expone ni corrompe el hash', () => {
     w.unmount();
   });
 
-  it('escribir un PIN nuevo lo guarda hasheado y limpia el campo', async () => {
+  it('escribir el PIN dos veces y guardar lo guarda hasheado y limpia los campos', async () => {
     const cfgStore = useConfigStore();
     await cfgStore.cargarCfg();
     cfgStore.cfg.pinActivo = true;
@@ -118,8 +134,7 @@ describe('AjustesModal: campo PIN nunca expone ni corrompe el hash', () => {
     await flushPromises();
 
     const inp = inputPin(w);
-    await inp.setValue('5678');
-    await inp.trigger('change');
+    await guardarPin(w, '5678');
     await esperarHash(cfgStore);
 
     // guardado hasheado, no en claro
@@ -132,7 +147,7 @@ describe('AjustesModal: campo PIN nunca expone ni corrompe el hash', () => {
     w.unmount();
   }, 60000);
 
-  it('change con campo VACÍO conserva el PIN existente', async () => {
+  it('guardar con los campos VACÍOS conserva el PIN existente', async () => {
     const cfgStore = useConfigStore();
     await cfgStore.cargarCfg();
     cfgStore.cfg.pinActivo = true;
@@ -143,9 +158,7 @@ describe('AjustesModal: campo PIN nunca expone ni corrompe el hash', () => {
     const w = montar();
     await flushPromises();
 
-    const inp = inputPin(w);
-    await inp.setValue('');
-    await inp.trigger('change');
+    await w.find('[data-accion="guardar-pin"]').trigger('click');
     await flushPromises();
 
     expect(cfgStore.cfg.pin).toBe(hashAntes);
@@ -162,15 +175,10 @@ describe('AjustesModal: campo PIN nunca expone ni corrompe el hash', () => {
     const w = montar();
     await flushPromises();
 
-    let inp = inputPin(w);
-    await inp.setValue('1111');
-    await inp.trigger('change');
+    await guardarPin(w, '1111');
     await esperarHash(cfgStore);
 
-    inp = inputPin(w);
-    await inp.setValue('2222');
-    await inp.trigger('change');
-    await flushPromises();
+    await guardarPin(w, '2222');
     // Cambiar un PIN ya configurado pide el PIN actual (1111)
     const ui = useUIStore();
     expect(ui.prompt.activo).toBe(true);
@@ -200,9 +208,7 @@ describe('AjustesModal: campo PIN nunca expone ni corrompe el hash', () => {
     await flushPromises();
 
     // apagar el switch
-    const sw = w
-      .findAll('input[type=checkbox]')
-      .find((c) => c.element.closest('.set-row')?.textContent?.includes('PIN'));
+    const sw = interruptorPin(w);
     await sw.setValue(false);
     await flushPromises();
 
@@ -234,12 +240,74 @@ describe('AjustesModal: campo PIN nunca expone ni corrompe el hash', () => {
     await flushPromises();
     expect(w.text()).not.toContain('PIN configurado');
 
-    const inp = inputPin(w);
-    await inp.setValue('9999');
-    await inp.trigger('change');
-    await flushPromises();
+    await guardarPin(w, '9999');
 
     expect(w.text()).toContain('PIN configurado');
     w.unmount();
+  });
+
+  it('#44: el interruptor no se enciende ni se persiste antes de teclear; no coincidir no guarda nada', async () => {
+    const cfgStore = useConfigStore();
+    await cfgStore.cargarCfg();
+    expect(cfgStore.cfg.pin).toBeFalsy();
+    expect(cfgStore.cfg.pinActivo).toBe(false);
+
+    const w = montar();
+    await flushPromises();
+    const sw = interruptorPin(w);
+    expect(sw.element.checked).toBe(false);
+    expect(inputPin(w).exists()).toBe(false);
+
+    // Encender = abrir el formulario, nada más.
+    await sw.setValue(true);
+    await flushPromises();
+    expect(inputPin(w).exists()).toBe(true);
+    expect(inputRepite(w).exists()).toBe(true);
+    expect(interruptorPin(w).element.checked).toBe(false);
+    expect(cfgStore.cfg.pinActivo).toBe(false);
+    expect((await db.config.get('cfg'))?.value?.pinActivo).not.toBe(true);
+
+    // Error de dedo en la repetición: no se guarda nada.
+    await guardarPin(w, '1234', '1235');
+    expect(w.text()).toContain('Los dos PIN no coinciden');
+    expect(cfgStore.cfg.pin).toBeFalsy();
+    expect(cfgStore.cfg.pinActivo).toBe(false);
+    expect(interruptorPin(w).element.checked).toBe(false);
+
+    // Coincidiendo sí: se guarda hasheado y el interruptor se enciende.
+    await guardarPin(w, '1234', '1234');
+    await esperarHash(cfgStore);
+    expect(cfgStore.cfg.pinActivo).toBe(true);
+    expect(interruptorPin(w).element.checked).toBe(true);
+    expect(await verificarPin('1234', cfgStore.cfg.pin)).toBe(true);
+    w.unmount();
+  }, 60000);
+
+  it('#44: cancelar la creación no guarda nada y cierra el formulario', async () => {
+    const cfgStore = useConfigStore();
+    await cfgStore.cargarCfg();
+    const w = montar();
+    await flushPromises();
+    await interruptorPin(w).setValue(true);
+    await flushPromises();
+    await inputPin(w).setValue('4321');
+    await w.find('[data-accion="cancelar-pin"]').trigger('click');
+    await flushPromises();
+    expect(inputPin(w).exists()).toBe(false);
+    expect(cfgStore.cfg.pin).toBeFalsy();
+    expect(cfgStore.cfg.pinActivo).toBe(false);
+    w.unmount();
+  });
+
+  it('#44: pinActivo heredado sin PIN se apaga al cargar y pedirPin no bloquea', async () => {
+    await db.config.put({ key: 'cfg', value: { pinActivo: true, pin: '' } });
+    const cfgStore = useConfigStore();
+    await cfgStore.cargarCfg();
+    expect(cfgStore.cfg.pinActivo).toBe(false);
+    let ejecutado = false;
+    useUIStore().pedirPin(() => {
+      ejecutado = true;
+    });
+    expect(ejecutado).toBe(true);
   });
 });

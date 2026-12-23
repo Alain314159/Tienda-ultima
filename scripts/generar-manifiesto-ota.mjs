@@ -9,7 +9,8 @@
  * exacta). Los campos:
  *   version, bundleId, url, sha256, signature, size,
  *   minNativeVersion, minNativeVersionCode, dexieSchemaVersion,
- *   publishedAt, notes (opcional).
+ *   publishedAt, contenidoSha256, manifestSignature,
+ *   manifestSignatureV2, notes (opcional).
  *
  * Reglas que este script respeta (decisiones de Alain / diseño OTA):
  * - El bundle se publica SOLO en Cloudflare Pages (proyecto
@@ -33,11 +34,23 @@
  *   secreto `OTA_SIGNING_PRIVATE_KEY` (openssl); este script solo la
  *   recibe y la pone en el manifiesto, no la genera.
  *
+ * - `contenidoSha256` es el hash del árbol `dist`
+ *   (scripts/verificar-publicacion-ota.mjs) que la guarda de
+ *   publicación compara contra el manifiesto vivo. Viaja con DOBLE
+ *   firma (frente 33, tanda A1): `manifestSignature` canónica v1 se
+ *   mantiene intacta para los teléfonos viejos, que ignoran los campos
+ *   nuevos, y `manifestSignatureV2` firma el canónico v2 que sí los
+ *   incluye; el cliente nuevo exige la v2 si el campo viene. Cambiar
+ *   el canónico v1 dejaría al teléfono viejo sin actualizar para
+ *   siempre: prohibido.
+ *
  * Uso:
  *   node scripts/generar-manifiesto-ota.mjs \
  *     --zip ota-dist/bundle-6.0.0.zip \
+ *     --dist dist \
  *     --firma <base64> \
  *     --salida ota-dist/updates.json \
+ *     --clave-privada ota-private.pem \
  *     [--notas "texto"] [--url-base https://tienda-pro-ota.pages.dev]
  */
 import { createHash, sign as firmarCripto } from 'node:crypto';
@@ -45,6 +58,7 @@ import { readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { versionCodeDe } from './sync-android-version.mjs';
+import { hashContenidoDist } from './verificar-publicacion-ota.mjs';
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const URL_BASE_OTA = 'https://tienda-pro-ota.pages.dev';
@@ -96,6 +110,27 @@ export function manifiestoCanonico(m) {
   ].join('\n');
 }
 
+/**
+ * Texto canónico v2 firmado del manifiesto (frente 33, tanda A1):
+ * los campos de la v1 más `contenidoSha256`. Debe coincidir byte a
+ * byte con manifiestoCanonicoV2() en src/sync/ota.ts.
+ */
+export function manifiestoCanonicoV2(m) {
+  return [
+    'tienda-pro-ota-manifiesto-v2',
+    m.version,
+    m.bundleId,
+    m.url,
+    m.sha256.toLowerCase(),
+    String(m.size),
+    m.minNativeVersion,
+    String(m.minNativeVersionCode),
+    String(m.dexieSchemaVersion),
+    m.publishedAt,
+    String(m.contenidoSha256 ?? '').toLowerCase(),
+  ].join('\n');
+}
+
 export function generarManifiesto(opciones) {
   const { version, versionCode, dexieSchemaVersion, urlBase, zipRuta, firmaBase64, notas } = opciones;
   if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error(`generar-manifiesto-ota: versión no semver x.y.z: "${version}"`);
@@ -108,6 +143,10 @@ export function generarManifiesto(opciones) {
   if (!Number.isFinite(dexieSchemaVersion) || dexieSchemaVersion <= 0) throw new Error('generar-manifiesto-ota: dexieSchemaVersion inválido');
   if (!firmaBase64 || typeof firmaBase64 !== 'string' || firmaBase64.trim() === '') {
     throw new Error('generar-manifiesto-ota: falta la firma RSA (base64)');
+  }
+  const contenidoSha256 = opciones.contenidoSha256 ?? (opciones.distRuta ? hashContenidoDist(opciones.distRuta) : undefined);
+  if (contenidoSha256 !== undefined && !/^[0-9a-f]{64}$/i.test(contenidoSha256)) {
+    throw new Error('generar-manifiesto-ota: contenidoSha256 inválido');
   }
   const tamano = statSync(zipRuta).size;
   if (tamano <= 0) throw new Error('generar-manifiesto-ota: el zip está vacío');
@@ -124,6 +163,7 @@ export function generarManifiesto(opciones) {
     dexieSchemaVersion,
     publishedAt: new Date().toISOString(),
   };
+  if (contenidoSha256 !== undefined) manifiesto.contenidoSha256 = contenidoSha256.toLowerCase();
   if (notas && notas.trim() !== '') manifiesto.notes = notas.trim();
   // #28: firma del manifiesto canónico con la misma clave privada que
   // firma el zip. Sin clave no hay manifiesto: publicar uno sin firmar
@@ -138,11 +178,18 @@ export function generarManifiesto(opciones) {
     Buffer.from(manifiestoCanonico(manifiesto), 'utf8'),
     clavePrivadaPem
   ).toString('base64');
+  if (contenidoSha256 !== undefined) {
+    manifiesto.manifestSignatureV2 = firmarCripto(
+      'sha256',
+      Buffer.from(manifiestoCanonicoV2(manifiesto), 'utf8'),
+      clavePrivadaPem
+    ).toString('base64');
+  }
   return manifiesto;
 }
 
 /** Genera el manifiesto y lo escribe en `salida`. Devuelve el manifiesto. */
-export function generarManifiestoArchivo({ zip, firma, salida, notas, urlBase = URL_BASE_OTA, clavePrivadaRuta }) {
+export function generarManifiestoArchivo({ zip, dist, firma, salida, notas, urlBase = URL_BASE_OTA, clavePrivadaRuta }) {
   const pkg = JSON.parse(readFileSync(join(RAIZ, 'package.json'), 'utf8'));
   const version = pkg.version;
   const versionCode = versionCodeDe(version);
@@ -152,8 +199,12 @@ export function generarManifiestoArchivo({ zip, firma, salida, notas, urlBase = 
   const minNativeVersionCode = versionCodeDe(minNativeVersion);
   const dexieSchemaVersion = versionEsquemaMaxima(readFileSync(join(RAIZ, 'src', 'db.ts'), 'utf8'));
   if (!clavePrivadaRuta) throw new Error('generar-manifiesto-ota: falta --clave-privada <ruta.pem>');
+  // En producción el hash de contenido es obligatorio: sin él la
+  // guarda de publicación no puede distinguir «mismo contenido» de
+  // «arreglos que nunca llegan» en la siguiente publicación.
+  if (!dist) throw new Error('generar-manifiesto-ota: falta --dist <directorio> (hash de contenido del manifiesto)');
   const clavePrivadaPem = readFileSync(clavePrivadaRuta, 'utf8');
-  const manifiesto = generarManifiesto({ version, versionCode, minNativeVersion, minNativeVersionCode, dexieSchemaVersion, urlBase, zipRuta: zip, firmaBase64: firma, notas, clavePrivadaPem });
+  const manifiesto = generarManifiesto({ version, versionCode, minNativeVersion, minNativeVersionCode, dexieSchemaVersion, urlBase, zipRuta: zip, distRuta: dist, firmaBase64: firma, notas, clavePrivadaPem });
   writeFileSync(salida, `${JSON.stringify(manifiesto, null, 2)}\n`, 'utf8');
   console.log(`generar-manifiesto-ota: ${salida} (versión ${version}, bundle ${manifiesto.bundleId}, piso nativo ${minNativeVersion}, ${manifiesto.size} bytes, sha256 ${manifiesto.sha256.slice(0, 12)}…, esquema Dexie ${dexieSchemaVersion})`);
   return manifiesto;
@@ -173,6 +224,7 @@ if (esEjecucionDirecta) {
   const argv = process.argv.slice(2);
   generarManifiestoArchivo({
     zip: leerArg('--zip', argv),
+    dist: leerArg('--dist', argv),
     firma: leerArg('--firma', argv),
     salida: leerArg('--salida', argv),
     notas: argv.includes('--notas') ? leerArg('--notas', argv) : undefined,

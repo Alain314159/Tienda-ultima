@@ -169,6 +169,14 @@ El indicador del encabezado muestra el estado:
 
 Tocar el indicador abre **Nube y cuenta**.
 
+La última sincronización completa se muestra **siempre con fecha** en
+todos los sitios (cabecera, panel de nube, copia fuera en Ajustes,
+descartes y camino por nube): «hoy 10:32», «ayer 21:05» o «21 dic,
+09:14» (con año si es de otro año). Una copia incompleta también dice
+su fecha y que no cuenta como copia fuera completa hasta que suba
+todo. Antes el panel solo decía la hora y la cabecera ni eso: no se
+sabía si era de hoy o de hace tres días.
+
 ### Sincronizar ahora
 
 En **Nube y cuenta**, el botón **Sincronizar ahora** fuerza una vuelta completa (subir + bajar). La app también sincroniza sola mientras esté abierta y haya internet: cada 45 s, y al volver a primer plano (al cambiar a otra app y volver, sincroniza en ese momento sin esperar al siguiente tick, salvo que una vuelta acabe de correr hace menos de 10 s).
@@ -191,7 +199,7 @@ Restaurar un respaldo reemplaza **todos** los datos con los del archivo, y lo re
 
 El botón **Cerrar sesión** cierra la sesión de la nube en ese teléfono. Los datos locales **no se borran**: la app sigue funcionando con lo que tiene y puedes volver a entrar cuando quieras.
 
-Si eliges borrar los datos locales (pide el PIN), también puedes marcar **«Borrar también la carpeta de respaldos (Documents/backups/)»**: borra los respaldos guardados en esa carpeta. Por defecto **no** se borra ningún archivo: sin la casilla, los respaldos quedan en el teléfono aunque la base de datos se vacíe. Las exportaciones sueltas en Documents/ (respaldo-tienda-_.json, cuadre-_.pdf) y los logs no se borran nunca desde aquí.
+Si eliges borrar los datos locales (pide el PIN), también puedes marcar **«Borrar también la carpeta de respaldos (Documents/backups/)»**: borra los respaldos guardados en esa carpeta. Por defecto **no** se borra ningún archivo: sin la casilla, los respaldos quedan en el teléfono aunque la base de datos se vacíe. Las exportaciones sueltas en Documents/ (respaldo-tienda-_.json, cuadre-_.pdf) y los logs no se borran nunca desde aquí. La tienda **en la nube no se borra** al salir ni al borrar lo local: si vuelves a entrar con tu cuenta, volverá a bajar; el diálogo lo dice. Sin red también se puede borrar: la sesión local se cierra en el teléfono y el cierre en el servidor se intenta en segundo plano sin bloquear.
 
 ### Si Google no está conectado
 

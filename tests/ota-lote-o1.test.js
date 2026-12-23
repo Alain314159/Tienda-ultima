@@ -11,8 +11,9 @@
  * - `marcarAppLista()` llama a `LiveUpdate.ready()` en nativo, registra
  *   el resultado (incluido el rollback) y no hace nada en web ni si
  *   `ready()` falla. `versionNativaInstalada()` y `bundleActual()` igual.
- * - `main.ts` llama a `marcarAppLista()` dentro del bloque nativo, antes
- *   que StatusBar/SplashScreen.
+ * - `main.ts` llama a `confirmarBundleCuandoSirva()` dentro del bloque
+ *   nativo (pieza 14: ya no confirma tras montar), antes que
+ *   StatusBar/SplashScreen en el texto.
  *
  * El plugin y la plataforma están mockeados; el Storage es un Map en
  * memoria. La clave privada RSA NUNCA se lee aquí (solo vive en el
@@ -254,8 +255,8 @@ describe('O1: cargarEstadoOta()', () => {
   });
 });
 
-describe('O1: main.ts llama a marcarAppLista() al arrancar en nativo', () => {
-  it('importa marcarAppLista y la llama dentro del bloque nativo, antes que StatusBar', () => {
+describe('O1: main.ts confirma el bundle cuando sirve al arrancar en nativo', () => {
+  it('importa confirmarBundleCuandoSirva y la llama dentro del bloque nativo, antes que StatusBar', () => {
     const main = readFileSync(join(RAIZ, 'src', 'main.ts'), 'utf8');
     // REND-96: el import es dinámico (para que fflate y el plugin de
     // LiveUpdate no pesen en el arranque web); en nativo se llama igual
@@ -263,11 +264,13 @@ describe('O1: main.ts llama a marcarAppLista() al arrancar en nativo', () => {
     expect(main).toMatch(/import\('\.\/sync\/ota'\)/);
     const idxNativo = main.indexOf('if (esNativo())');
     const idxImport = main.indexOf("import('./sync/ota')", idxNativo);
-    const idxLlamada = main.indexOf('marcarAppLista();', idxNativo);
+    const idxLlamada = main.indexOf('confirmarBundleCuandoSirva();', idxNativo);
     const idxStatusBar = main.indexOf('StatusBar.setStyle', idxNativo);
     expect(idxNativo).toBeGreaterThan(-1);
     expect(idxImport).toBeGreaterThan(idxNativo);
     expect(idxLlamada).toBeGreaterThan(idxImport);
     expect(idxLlamada).toBeLessThan(idxStatusBar);
+    // Pieza 14: main ya no confirma directo tras montar.
+    expect(main).not.toContain('marcarAppLista();');
   });
 });

@@ -14,7 +14,7 @@ import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import { fmtFH } from '../utils/formato';
 import { P } from '../utils/persistencia';
-import { db, seguimiento } from '../db';
+import { db } from '../db';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
 import { mensajeErrorClaro } from '../utils/errorClaro';
@@ -22,7 +22,10 @@ import { useConfigStore } from './useConfigStore';
 import { useUIStore } from './useUIStore';
 import { avisoFilasLocalesNoRespaldables, datosDeStores } from './exportar';
 import { derivarClave, aBase64, desdeBase64, leerArchivoRespaldo } from '../services/backup';
-import { BackupFolder } from '../services/backupFolder';
+import { BackupFolder, fechaDeBackup } from '../services/backupFolder';
+import { borrarTodoDelTelefono, limpiarTodasLasTablas } from '../services/borradoTotal';
+import { haySesionNubeGuardada } from '../sync/nube';
+import { fmtUltimaSync } from '../utils/formato';
 import { Log } from '../services/logger';
 import { cifrarRespaldo, descifrarSobre, type SobreCifradoAutosave } from '../services/claveRespaldo';
 import type { Respaldo } from '../types';
@@ -77,12 +80,7 @@ export async function borrarTodosLosDatos(): Promise<void> {
   } catch {
     /* sin localStorage */
   }
-  const tables = db.tables.map((t) => t.name);
-  await seguimiento.sinRegistrar(() =>
-    db.transaction('rw', tables, async () => {
-      for (const t of tables) await db.table(t).clear();
-    })
-  );
+  await limpiarTodasLasTablas();
 }
 
 export const useBackupStore = defineStore('backup', () => {
@@ -752,32 +750,129 @@ export const useBackupStore = defineStore('backup', () => {
   }
 
   // ===== ZONA PELIGROSA =====
+  /**
+   * «Borrar todo de este teléfono» (pieza 13, frente 26). PIN primero
+   * si está activo (como hoy: no escribir BORRAR para fallar después),
+   * un diálogo de consecuencias según el estado real (sesión de nube,
+   * copias en la carpeta) y confirmación final escribiendo BORRAR.
+   * El texto dice qué queda: la tienda en la nube no se borra, las
+   * copias se conservan salvo elección expresa y los archivos que ya
+   * sacaste del teléfono no se tocan.
+   */
   function borrarTodo() {
-    // La operación MÁS destructiva de la app: si hay PIN activo se pide
-    // ANTES de las confirmaciones (antes solo pedía escribir BORRAR)
     ui.pedirPin(() => {
-      ui.confirmar({
-        titulo: '⚠ BORRAR TODO',
-        msg: 'Esto eliminará PERMANENTEMENTE todos los datos de la app. No se puede deshacer.',
-        onOk: () => {
-          ui.preguntar({
-            titulo: 'Confirmación final',
-            msg: 'Escribe BORRAR (en mayusculas) para confirmar:',
-            placeholder: 'BORRAR',
-            modo: 'confirmar',
-          }).then(async (v) => {
-            if (v !== 'BORRAR') return toastMsg('Cancelado', TOAST.WARN);
-            try {
-              await borrarTodosLosDatos();
-              toastMsg('Todos los datos eliminados');
-              setTimeout(() => location.reload(), 1200);
-            } catch (e) {
-              toastMsg(mensajeErrorClaro(e), TOAST.BAD);
-            }
-          });
-        },
-      });
+      void prepararBorradoTodo();
     });
+  }
+
+  async function prepararBorradoTodo(): Promise<void> {
+    const haySesion = haySesionNubeGuardada();
+    let copias: { cantidad: number; ultima: string } = { cantidad: 0, ultima: '' };
+    try {
+      const lista = await BackupFolder.listar();
+      const fechas = lista
+        .map((a) => fechaDeBackup(a))
+        .filter((f): f is Date => f !== null)
+        .sort((a, b) => b.getTime() - a.getTime());
+      copias = {
+        cantidad: lista.length,
+        ultima: fechas.length ? fmtUltimaSync(fechas[0]) : '',
+      };
+    } catch (e) {
+      Log.warn('borrarTodo: no se pudo listar la carpeta de copias', e);
+    }
+    const lineas = [
+      'Se borran productos, ventas, compras, gastos, fiados y ajustes de este teléfono. No se puede deshacer.',
+    ];
+    if (haySesion) {
+      lineas.push(
+        'Se cierra tu sesión de la nube en este teléfono. Tu tienda en la nube NO se borra: si vuelves a entrar con tu cuenta, volverá a bajar.'
+      );
+    }
+    if (copias.cantidad > 0) {
+      lineas.push(
+        `Hay ${copias.cantidad} ${copias.cantidad === 1 ? 'copia automática guardada' : 'copias automáticas guardadas'} en este teléfono${copias.ultima ? `, la última de ${copias.ultima}` : ''}. Elige qué hacer con ${copias.cantidad === 1 ? 'ella' : 'ellas'}:`
+      );
+    }
+    lineas.push('Los archivos que ya sacaste del teléfono (respaldos compartidos) no se tocan.');
+    const pedirBorrarFinal = (borrarRespaldos: boolean) => {
+      ui.preguntar({
+        titulo: 'Confirmación final',
+        msg: borrarRespaldos
+          ? 'Sin las copias ni la nube no quedará forma de recuperar la tienda de este teléfono. Escribe BORRAR (en mayúsculas) para confirmar:'
+          : 'Escribe BORRAR (en mayúsculas) para confirmar:',
+        placeholder: 'BORRAR',
+        modo: 'confirmar',
+      }).then(async (v) => {
+        if (v !== 'BORRAR') return toastMsg('Cancelado', TOAST.WARN);
+        try {
+          await ejecutarBorradoTodo(borrarRespaldos);
+          toastMsg(
+            borrarRespaldos
+              ? 'Todo borrado de este teléfono, copias incluidas'
+              : 'Todo borrado de este teléfono. Las copias guardadas se conservan.'
+          );
+          setTimeout(() => location.reload(), 1200);
+        } catch (e) {
+          toastMsg(mensajeErrorClaro(e), TOAST.BAD);
+        }
+      });
+    };
+    if (copias.cantidad > 0) {
+      ui.confirmar({
+        titulo: 'Borrar todo de este teléfono',
+        msg: lineas.join('\n\n'),
+        textoOk: 'Conservar las copias y borrar',
+        textoExtra: 'Borrar también esas copias',
+        onOk: () => pedirBorrarFinal(false),
+        onExtra: () => pedirBorrarFinal(true),
+      });
+    } else {
+      ui.confirmar({
+        titulo: 'Borrar todo de este teléfono',
+        msg: lineas.join('\n\n'),
+        textoOk: 'Borrar todo',
+        onOk: () => pedirBorrarFinal(false),
+      });
+    }
+  }
+
+  /**
+   * Parar todo lo que podría repoblar (sync de fondo, tiempo real, red
+   * local, intervalo de respaldo), esperar a que una vuelta en curso
+   * termine (tope 5 s: la bandera hasta el reinicio cubre el resto) y
+   * borrar de verdad con la función única.
+   */
+  async function ejecutarBorradoTodo(borrarRespaldos: boolean): Promise<void> {
+    detenerBackupInterval();
+    let nube: Awaited<ReturnType<typeof import('./useNubeStore').useNubeStore>> | null = null;
+    try {
+      const { useNubeStore } = await import('./useNubeStore');
+      nube = useNubeStore();
+      nube.detenerSyncFondo();
+      nube.detenerTiempoReal();
+      const fin = Date.now() + 5000;
+      while (nube.sincronizando && Date.now() < fin) {
+        await new Promise((r) => setTimeout(r, 100));
+      }
+    } catch (e) {
+      // Si la nube no cargó, el borrado local sigue siendo obligatorio:
+      // la bandera y la purga de sesión impiden que repueble.
+      Log.warn('borrarTodo: no se pudo parar la sync antes de borrar', e);
+    }
+    await borrarTodoDelTelefono({ borrarRespaldos, mantenerBanderaHastaReinicio: true });
+    if (nube) {
+      nube.setSesion(null);
+      nube.ultimaSync = null;
+      nube.ultimaSyncParcial = null;
+      nube.ultimoResumen = '';
+    }
+    try {
+      const { useRedTiendaStore } = await import('./useRedTiendaStore');
+      useRedTiendaStore().detener();
+    } catch {
+      /* sin red local cargada */
+    }
   }
 
   return {

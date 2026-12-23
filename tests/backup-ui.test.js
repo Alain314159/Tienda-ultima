@@ -51,6 +51,9 @@ vi.mock('reka-ui', () => {
 });
 
 vi.mock('../src/services/backupFolder', () => ({
+  KEY_LISTA_WEB: 'backupsWeb',
+  esErrorCuota: () => false,
+  fechaDeBackup: (a) => a?.fecha ?? null,
   BackupFolder: {
     info: (...a) => mockInfo(...a),
     listar: (...a) => mockListar(...a),
@@ -58,6 +61,7 @@ vi.mock('../src/services/backupFolder', () => ({
     leer: (...a) => mockLeer(...a),
     leerCrudo: (...a) => mockLeerCrudo(...a),
     rotar: (...a) => mockRotar(...a),
+    borrarTodo: async () => 0,
   },
 }));
 vi.mock('../src/stores/backup/entregarArchivo', () => ({
@@ -69,7 +73,7 @@ vi.mock('../src/services/platform', () => ({
 
 async function esperar(cond, ms = 3000) {
   const fin = Date.now() + ms;
-  while (!cond() && Date.now() < fin) {
+  while (!(await cond()) && Date.now() < fin) {
     await new Promise((r) => setTimeout(r, 25));
     await flushPromises();
   }
@@ -368,7 +372,8 @@ describe('useBackupStore: borrarTodo (zona peligrosa)', () => {
     const s = useBackupStore();
     const ui = useUIStore();
     s.borrarTodo();
-    expect(ui.confirm.titulo).toContain('BORRAR TODO');
+    await flushPromises();
+    expect(ui.confirm.titulo).toContain('Borrar todo de este teléfono');
     ui.okConfirm();
     await flushPromises();
 
@@ -381,11 +386,12 @@ describe('useBackupStore: borrarTodo (zona peligrosa)', () => {
 
     // Texto exacto → borra todo
     s.borrarTodo();
+    await flushPromises();
     ui.okConfirm();
     await flushPromises();
     ui.prompt.value = 'BORRAR';
     ui.okPrompt();
-    await flushPromises();
+    await esperar(async () => (await db.productos.count()) === 0);
 
     expect(await db.productos.count()).toBe(0);
     expect(await db.ventas.count()).toBe(0);

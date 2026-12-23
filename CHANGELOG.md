@@ -2,7 +2,7 @@
 
 > **Lector:** quien mantiene la app o su asistente de IA ·
 > **Tipo:** referencia · **Versión de la app:** la vigente en
-> `package.json` (7.2.0) · **Última revisión:** 2026-12-16
+> `package.json` (7.2.0) · **Última revisión:** 2026-12-23
 
 Todos los cambios notables de este proyecto se documentan en este archivo.
 
@@ -11,6 +11,10 @@ y el versionado sigue [Semantic Versioning](https://semver.org/).
 La versión más reciente va primero. Fechas en ISO 8601 (`AAAA-MM-DD`).
 
 ## [Unreleased]
+
+### Fixed
+
+- **Ajustes/sync/OTA oleada 1 (2026-12-23, piezas 11, 13, 14 y extra 44):** la última sincronización se muestra con fecha en todos los sitios («hoy 10:32 / ayer 21:05 / 21 dic, 09:14», también copia incompleta, copia fuera, descartes y camino por nube). «Borrar todo de este teléfono» borra de verdad o dice la verdad: cierra la sesión local sin red para que la nube no repueble, dice que la tienda en la nube no se borra y volverá a bajar si se entra otra vez, conserva las copias automáticas por defecto (borrarlas es elección expresa, con la clave que las abre), deja bandera reanudable si hay apagón y mantiene PIN + escribir BORRAR. Guarda de publicación OTA en CI (`scripts/verificar-publicacion-ota.mjs`): contenido nuevo sin subir versión no se publica y el job `ota` falla exigiendo el bump; mismo contenido no se republica; manifiesto con `contenidoSha256` y doble firma v1+v2. El bundle nuevo se confirma solo cuando la app sirve (arranque útil + chunk de Ventas, tope interno 7 s con `salud: 'sin-confirmar'`), con huella de salud previa al instalar y «Último arranque» en el panel; descargar revalida versión/pisos y la reanudación exige el mismo sha256. PIN nuevo con repetición y botón Guardar: el interruptor no se enciende ni se persiste antes de teclear. `captureInput` y conservar el último bundle bueno quedan para el próximo APK. Tests: `tests/ultima-sync-fecha.test.js`, `tests/borrado-total.test.js`, `tests/pin-campo-ajustes.test.js`, `tests/ota-lote-o5.test.js`.
 
 ### Removed
 
