@@ -194,7 +194,7 @@
           <icon name="bag" :size="16" color="#fff"></icon>
           {{ guardandoCompra ? 'Guardando…' : compraForm.editId ? 'Actualizar' : 'Registrar compra' }}
         </button>
-        <button class="btn ghost" @click="resetCompra()">Cancelar</button>
+        <button class="btn ghost" @click="resetCompra(true)">Cancelar</button>
         <!-- Bloqueo por caja (2026-12-22): meter dinero aquí mismo, como
              movimiento del dueño (aporte sin socio), sin salir de la
              compra ni perder lo tecleado. -->
@@ -604,8 +604,13 @@ function enfocarCantidad(seleccionar: boolean) {
 
 function selCompra(p: Producto) {
   const ultima = ultimaCompraPorProducto.value.get(p.id);
+  // P3: cambiar de producto no resetea la fecha retroactiva ya
+  // elegida (salvo que se viniera editando una compra: esa fecha era
+  // de la compra editada, no de la nueva).
+  const fechaPrevia = compraForm.value.editId ? '' : compraForm.value.fechaDia;
+  const desplegadaPrevia = !compraForm.value.editId && fechaDesplegada.value;
   compraForm.value = ultima
-    ? { ...formDesdeCompra(ultima, '', p.nombre), unidad: p.unidad || ultima.unidad || '' }
+    ? { ...formDesdeCompra(ultima, '', p.nombre), unidad: p.unidad || ultima.unidad || '', fechaDia: fechaPrevia }
     : {
         editId: '',
         productoId: p.id,
@@ -613,18 +618,23 @@ function selCompra(p: Producto) {
         cantidad: '',
         costo: '',
         costoTotal: false,
-        fechaDia: '',
+        fechaDia: fechaPrevia,
       };
   procedenciaCompra.value = ultima ? textoProcedencia(ultima) : '';
   preguntaInterruptor.value = null;
-  fechaDesplegada.value = false;
+  fechaDesplegada.value = desplegadaPrevia;
   editandoPrecioVenta.value = false;
   busqCompra.value = '';
   focusCompra.value = false;
   enfocarCantidad(true);
 }
 
-function resetCompra() {
+function resetCompra(conservarFecha = false) {
+  // Cancelar para elegir otro producto conserva la fecha ya elegida
+  // (P3, junto con selCompra); tras guardar no: la próxima compra es
+  // de hoy salvo que se diga lo contrario.
+  const fechaPrevia = conservarFecha && !compraForm.value.editId ? compraForm.value.fechaDia : '';
+  const desplegadaPrevia = conservarFecha && !compraForm.value.editId && fechaDesplegada.value;
   compraForm.value = {
     editId: '',
     productoId: '',
@@ -632,11 +642,11 @@ function resetCompra() {
     cantidad: '',
     costo: '',
     costoTotal: false,
-    fechaDia: '',
+    fechaDia: fechaPrevia,
   };
   procedenciaCompra.value = '';
   preguntaInterruptor.value = null;
-  fechaDesplegada.value = false;
+  fechaDesplegada.value = desplegadaPrevia;
   editandoPrecioVenta.value = false;
 }
 

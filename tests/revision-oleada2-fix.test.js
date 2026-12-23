@@ -52,7 +52,7 @@ import { detectarHuerfanosTraspaso } from '../src/services/traspasoGanancia';
 import { patrimonioDesdeDatos } from '../src/services/patrimonioHoy';
 import { generarAsientos, balanceGeneral } from '../src/services/libroDiario';
 import { leerDatosLibro } from '../src/services/libroDiarioRegeneracion';
-import { reclasificarGastoACompra, reclasificarGastoARetiro } from '../src/services/reclasificarGasto';
+import { reclasificarGastoARetiro } from '../src/services/reclasificarGasto';
 import { aplicarRemotas } from '../src/sync/motor';
 import { seguimiento } from '../src/db';
 import { useHistorialCaja } from '../src/views/caja/useHistorialCaja';
@@ -841,6 +841,104 @@ describe('P2-6 editar gasto de bolsillo conserva la fila fresca del aporte', () 
     expect(aporte.correcciones).toHaveLength(1);
     expect(aporte.correcciones[0].id).toBe('corr-1');
     expect(aporte.gastoId).toBe('g1');
+    w.unmount();
+  });
+});
+
+describe('P3 baratos de la revisión', () => {
+  it('hora retroactiva tras el hecho: abono del día de la venta no queda antes de la venta', () => {
+    const venta = '2026-10-05T19:00:00.000Z';
+    const ahora = '2026-10-07T12:00:00.000Z';
+    const diaVenta = new Date(venta);
+    const diaLocal = `${diaVenta.getFullYear()}-${String(diaVenta.getMonth() + 1).padStart(2, '0')}-${String(diaVenta.getDate()).padStart(2, '0')}`;
+    const r = resolverFechaAbono(diaLocal, { ahora, fechaVenta: venta });
+    expect(new Date(r.fecha).getTime()).toBeGreaterThan(new Date(venta).getTime());
+  });
+
+  it('validación remota de campos nuevos: tipos raros se rechazan, válidos pasan', () => {
+    const fila = (tabla, datos) => ({
+      tabla,
+      id: 'x1',
+      ts: Date.now(),
+      dispositivo: 'dev-b',
+      datos: { id: 'x1', fecha: FECHA, monto: 10, ...datos },
+    });
+    expect(validarFilaRemota(fila('capital', { gastoId: 'g1', traspasoId: 't1', anulado: false }))).toBeNull();
+    expect(validarFilaRemota(fila('capital', { gastoId: 42 }))).toContain('gastoId');
+    expect(validarFilaRemota(fila('capital', { anulado: 'sí' }))).toContain('anulado');
+    expect(validarFilaRemota(fila('capital', { correcciones: [{ antesMonto: -5 }] }))).toContain('corrección');
+    expect(
+      validarFilaRemota(fila('retiros', { grupoId: 'grp-1', origenGastoId: 'g1', origenGastoConversion: 'conv-1' }))
+    ).toBeNull();
+    expect(validarFilaRemota(fila('retiros', { origenGastoConversion: { rara: true } }))).toContain(
+      'origenGastoConversion'
+    );
+    const compra = {
+      tabla: 'compras',
+      id: 'c1',
+      ts: Date.now(),
+      dispositivo: 'dev-b',
+      datos: {
+        id: 'c1',
+        fecha: FECHA,
+        cantidad: 2,
+        costo: 50,
+        total: 100,
+        origenGastoId: 'g1',
+        origenGastoConversion: 'conv-1',
+      },
+    };
+    expect(validarFilaRemota(compra)).toBeNull();
+    expect(validarFilaRemota({ ...compra, datos: { ...compra.datos, origenGastoId: 7 } })).toContain('origenGastoId');
+  });
+
+  it('selCompra no resetea la fecha: cancelar y elegir otro producto la conserva', async () => {
+    await db.productos.bulkPut([
+      { id: 'p1', nombre: 'Arroz', precio: 100, unidad: 'lb', archivado: false },
+      { id: 'p2', nombre: 'Frijoles', precio: 80, unidad: 'lb', archivado: false },
+    ]);
+    const w = mount(ComprasView, { global: { components: { Icon: AppIcon }, stubs: { teleport: true } } });
+    await flushPromises();
+    await w.find('#busq-compra').trigger('click');
+    await flushPromises();
+    await w.find('[aria-label="Seleccionar Arroz para comprar"]').trigger('click');
+    await flushPromises();
+    await w
+      .findAll('button')
+      .filter((b) => b.text().trim() === 'Fue otro día')[0]
+      .trigger('click');
+    await flushPromises();
+    const ayer = new Date(Date.now() - 86400000);
+    const diaAyer = `${ayer.getFullYear()}-${String(ayer.getMonth() + 1).padStart(2, '0')}-${String(ayer.getDate()).padStart(2, '0')}`;
+    await w.find('#compra-fecha').setValue(diaAyer);
+    await w
+      .findAll('button')
+      .filter((b) => b.text().trim() === 'Cancelar')[0]
+      .trigger('click');
+    await flushPromises();
+    await w.find('#busq-compra').trigger('click');
+    await flushPromises();
+    await w.find('[aria-label="Seleccionar Frijoles para comprar"]').trigger('click');
+    await flushPromises();
+    expect(w.find('#compra-fecha').exists()).toBe(true);
+    expect(w.find('#compra-fecha').element.value).toBe(diaAyer);
+    w.unmount();
+  });
+
+  it('etiqueta de mermas: el historial muestra «Robo / Pérdida», no el motivo crudo', async () => {
+    await db.ajustes.put({
+      id: 'aj1',
+      fecha: FECHA,
+      productoId: 'p1',
+      productoNombre: 'Arroz',
+      cantidad: -2,
+      motivo: 'robo',
+      costoPerdida: 100,
+    });
+    const w = mount(MermaAjuste, { global: { components: { Icon: AppIcon }, stubs: { teleport: true } } });
+    await flushPromises();
+    await vi.waitFor(() => expect(w.text()).toContain('Robo / Pérdida'));
+    expect(w.text()).not.toContain('· robo');
     w.unmount();
   });
 });

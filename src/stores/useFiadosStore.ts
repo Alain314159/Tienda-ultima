@@ -102,20 +102,26 @@ export function resolverFechaAbono(
     throw new Error('Ese abono es de antes de la venta. Revisa el día.');
   }
   const mediodia = new Date(dia + 'T12:00:00');
+  let fechaMsResuelta = mediodia.getTime();
+  let avisoPeriodoActual = false;
   const periodoInicio = opciones.periodoInicio || '';
   if (periodoInicio && fechaValida(periodoInicio)) {
     if (dia < fechaLocal(periodoInicio)) {
       throw new Error('Ese día ya está cerrado. Regístralo con fecha de hoy o deshaz el último cierre.');
     }
-    if (mediodia.getTime() < fechaMs(periodoInicio)) {
-      return {
-        fecha: new Date(fechaMs(periodoInicio) + 1).toISOString(),
-        registradaEn: ahora,
-        avisoPeriodoActual: true,
-      };
+    if (fechaMsResuelta < fechaMs(periodoInicio)) {
+      fechaMsResuelta = fechaMs(periodoInicio) + 1;
+      avisoPeriodoActual = true;
     }
   }
-  return { fecha: mediodia.toISOString(), registradaEn: ahora, avisoPeriodoActual: false };
+  // P3: venta el mismo día después del mediodía (p. ej. 15:00) y
+  // abono retroactivo a ese día: el mediodía quedaría ANTES de la
+  // venta. Se pega justo después de la venta, nunca antes del hecho.
+  if (opciones.fechaVenta && dia === fechaLocal(opciones.fechaVenta)) {
+    const ventaMs = fechaMs(opciones.fechaVenta);
+    if (ventaMs && fechaMsResuelta <= ventaMs) fechaMsResuelta = ventaMs + 1;
+  }
+  return { fecha: new Date(fechaMsResuelta).toISOString(), registradaEn: ahora, avisoPeriodoActual };
 }
 
 /**

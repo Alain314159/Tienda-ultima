@@ -40,7 +40,10 @@ async function montar() {
     global: { components: { Icon: AppIcon }, stubs: { teleport: true } },
   });
   await flushPromises();
-  await new Promise((r) => setTimeout(r, 200));
+  // Esperar la condición observable (el cuadre generado al entrar),
+  // no un sleep fijo: con la máquina cargada 200 ms se quedaban
+  // cortos y el test fallaba a ratos (flake, revisión oleada 2).
+  await esperar(() => w.text().includes('Ventas realizadas'));
   await flushPromises();
   return w;
 }

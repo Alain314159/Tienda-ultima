@@ -120,7 +120,7 @@
             {{ a.productoNombre }}
             <span v-if="a.anulado && efectivo(a).cantidad === 0" class="ajuste-tag">Anulado</span>
           </div>
-          <div class="det">{{ fmtFH(a.fecha) }} · {{ a.motivo }}</div>
+          <div class="det">{{ fmtFH(a.fecha) }} · {{ MOTIVOS_AJUSTE[a.motivo] || a.motivo }}</div>
           <div v-for="c in a.correcciones || []" :key="c.id" class="det ajuste-rastro">
             Corregido el {{ fmtFecha(c.fecha) }}: era {{ describirCantidad(c.antesCantidad) }}, quedó
             {{ describirCantidad(c.despuesCantidad) }} · {{ c.motivo }}

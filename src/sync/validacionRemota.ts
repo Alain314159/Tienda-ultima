@@ -409,6 +409,36 @@ export function validarFilaRemota(f: FilaRemota, opciones: { reconciliada?: bool
       }
     }
   }
+  // Campos nuevos oleada 2 (P3): enlaces y sellos que viajan entre
+  // teléfonos. Un tipo raro ahí rompería la reconciliación de
+  // conversiones, el par de traspaso o el rastro de correcciones.
+  if (f.tabla === 'capital' || f.tabla === 'retiros' || f.tabla === 'compras') {
+    const textos =
+      f.tabla === 'capital'
+        ? ['gastoId', 'traspasoId']
+        : f.tabla === 'retiros'
+          ? ['grupoId', 'traspasoId', 'origenGastoId', 'origenGastoConcepto', 'origenGastoConversion']
+          : ['origenGastoId', 'origenGastoConcepto', 'origenGastoConversion'];
+    for (const campo of textos) {
+      const v = datos[campo];
+      if (v !== undefined && v !== null && typeof v !== 'string') return `${campo} inválido en ${f.tabla}`;
+    }
+    const booleano = f.tabla === 'compras' ? 'anulada' : 'anulado';
+    if (datos[booleano] !== undefined && datos[booleano] !== null && typeof datos[booleano] !== 'boolean') {
+      return `${booleano} inválido en ${f.tabla}`;
+    }
+    if (f.tabla !== 'compras' && datos.correcciones !== undefined && datos.correcciones !== null) {
+      if (!Array.isArray(datos.correcciones)) return `correcciones inválidas en ${f.tabla}`;
+      for (const corr of datos.correcciones as unknown[]) {
+        if (!corr || typeof corr !== 'object') return `corrección inválida en ${f.tabla}`;
+        const c = corr as Record<string, unknown>;
+        for (const campo of ['antesMonto', 'despuesMonto', 'antesTotal', 'despuesTotal']) {
+          if (c[campo] !== undefined && !esNoNegativo(c[campo])) return `corrección inválida en ${f.tabla}`;
+        }
+        if (c.motivo !== undefined && typeof c.motivo !== 'string') return `corrección inválida en ${f.tabla}`;
+      }
+    }
+  }
   if (f.tabla === 'fiados') {
     if (typeof datos.cliente !== 'string' || !datos.cliente.trim()) return 'cliente vacío';
     const total = num(datos.total);
