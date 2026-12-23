@@ -103,7 +103,11 @@ export class TiempoReal {
   /** Mensaje del último error (null = ninguno). */
   ultimoError: string | null = null;
 
-  constructor(private readonly deps: DepsTiempoReal) {}
+  private readonly deps: DepsTiempoReal;
+
+  constructor(deps: DepsTiempoReal) {
+    this.deps = deps;
+  }
 
   get estado(): EstadoTiempoReal {
     return this.estadoActual;
