@@ -166,8 +166,9 @@ test.describe('B5 dos pestañas (jefe y empleado)', () => {
         cierreEn('c_solapa', '2026-11-20T10:00:00.000Z', '2026-11-25T10:00:00.000Z')
       );
       await empleado.locator('button:has-text("Cerrar período y empezar nuevo")').first().click();
+      // Oleada 2 cierre: el botón de confirmar dice la acción.
       const btnConfirmar = empleado
-        .locator('.modal-box button:has-text("Confirmar")')
+        .locator('.modal-box button:has-text("Cerrar período")')
         .filter({ visible: true })
         .first();
       await btnConfirmar.click({ timeout: 5000 });
