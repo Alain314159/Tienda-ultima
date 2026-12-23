@@ -121,3 +121,44 @@ describe('seguimiento de cambios', () => {
     }
   });
 });
+
+describe('siembra del reloj al arrancar (robustez)', () => {
+  it('siembra desde el mayor ts guardado en cambios: la marca nueva supera a la anterior', async () => {
+    const base = new TiendaProDB('SyncPruebaSiembraCambios');
+    try {
+      // Sesión anterior con el reloj adelantado 1 h: su última marca
+      // quedó en cambios. Al reabrir con el reloj ya corregido, la
+      // edición nueva no puede nacer por debajo de ella.
+      const futuro = Date.now() + 3_600_000;
+      await base.cambios.add({
+        tabla: 'productos',
+        registroId: 'p1',
+        tipo: 'put',
+        ts: futuro,
+        dispositivo: 'dev_x',
+        propagar: 1,
+      });
+      const seg = instalarSeguimiento(base, { dispositivo: 'dev_x' });
+      await seg.sembrado;
+      expect(seg.ahora()).toBe(futuro + 1);
+    } finally {
+      localStorage.removeItem('tp_reloj_sync:SyncPruebaSiembraCambios');
+      await base.delete();
+    }
+  });
+
+  it('siembra síncrona desde localStorage sin esperar a IndexedDB', async () => {
+    const futuro = Date.now() + 7_200_000;
+    localStorage.setItem('tp_reloj_sync:SyncPruebaSiembraLocal', String(futuro));
+    const base = new TiendaProDB('SyncPruebaSiembraLocal');
+    try {
+      const seg = instalarSeguimiento(base, { dispositivo: 'dev_x' });
+      expect(seg.ahora()).toBe(futuro + 1);
+      // Y la marca nueva queda guardada para el próximo arranque.
+      expect(Number(localStorage.getItem('tp_reloj_sync:SyncPruebaSiembraLocal'))).toBe(futuro + 1);
+    } finally {
+      localStorage.removeItem('tp_reloj_sync:SyncPruebaSiembraLocal');
+      await base.delete();
+    }
+  });
+});
