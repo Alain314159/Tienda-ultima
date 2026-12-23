@@ -2,9 +2,12 @@
   <section v-if="sec === 'inventario'" class="fade-up">
     <h1 class="view-title">Inventario</h1>
     <div class="balance verde">
-      <div class="lbl"><icon name="package" :size="14" color="#fff"></icon> Valor del inventario</div>
+      <div class="lbl"><icon name="package" :size="14" color="#fff"></icon> Mercancía a costo</div>
       <div class="val">{{ fmt(valorInventario) }}</div>
-      <div class="sub">{{ fmtCant(unidadesTotal) }} unidades · {{ lotesActivos.length }} lotes</div>
+      <div class="sub">
+        {{ fmtCant(unidadesTotal) }} unidades · {{ lotesActivos.length }} lotes
+        <span v-if="lotesSinCosto > 0"> · {{ lotesSinCosto }} sin costo cuentan como $0</span>
+      </div>
     </div>
 
     <div class="u-18383994">
@@ -475,6 +478,7 @@ onMounted(() => {
 
 // ===== RESUMEN =====
 const valorInventario = computed(() => lotesStore.valorInventario);
+const lotesSinCosto = computed(() => lotesStore.lotesSinCosto);
 const lotesActivos = computed(() => lotesStore.lotesActivos);
 const unidadesTotal = computed(() => {
   let u = 0;

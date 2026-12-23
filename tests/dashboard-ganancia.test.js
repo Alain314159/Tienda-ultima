@@ -40,10 +40,10 @@ function montarDashboard() {
   });
 }
 
-/** Extrae el card de Ganancia (lbl "Ganancia del período") del grid de stats. */
+/** Extrae el card de Ganancia (lbl "Ganancia neta del período") del grid de stats. */
 function cardGanancia(w) {
   const stats = w.findAll('.stat');
-  return stats.find((s) => s.find('.lbl').text().includes('Ganancia del período'));
+  return stats.find((s) => s.find('.lbl').text().includes('Ganancia neta del período'));
 }
 
 beforeEach(async () => {

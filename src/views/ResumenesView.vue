@@ -101,12 +101,20 @@
             :aria-expanded="gananciaAbierta"
             @click="gananciaAbierta = !gananciaAbierta"
           >
-            <span class="u-de0c8012">Ganancia</span>
+            <span class="u-de0c8012">Ganancia neta</span>
             <b class="u-b407bc04" :class="rep.resultado.neta >= 0 ? 'pos' : 'neg'">{{ fmt(rep.resultado.neta) }}</b>
           </button>
         </div>
-        <div v-if="porCobrarDelPeriodo !== null" class="det u-32446baf">
-          De esta ganancia, {{ fmt(porCobrarDelPeriodo) }} aún por cobrar.
+        <!-- Frente 22 (135): la deuda es total viva (o la foto al
+             cerrar), no «de esta ganancia»: la frase dice qué es. -->
+        <div v-if="deudaTotalMostrada && deudaTotalMostrada.monto > 0" class="det u-32446baf">
+          {{
+            deudaTotalMostrada.esCierre
+              ? 'Al cerrar este período te debían ' + fmt(deudaTotalMostrada.monto) + ' en total.'
+              : 'Te deben ' +
+                fmt(deudaTotalMostrada.monto) +
+                ' en total, de todos los fiados. No es solo de este período.'
+          }}
         </div>
 
         <!-- Selector del desglose: vale para el costo Y para la ganancia -->
@@ -132,7 +140,7 @@
           <h3 class="card-title u-ec0f7ffa">Costo de lo vendido</h3>
           <template v-if="modoDesglose === 'productos'">
             <div v-for="r in cuadreDesgloseMostrados" :key="'c-' + r.id" class="row">
-              <span>{{ r.nombre }}</span>
+              <span>{{ r.nombre }}<span v-if="r.archivado"> (archivado)</span></span>
               <b class="neg">-{{ fmt(r.costo) }}</b>
             </div>
             <div v-if="!rep.resultado.cuadre.length" class="empty">Sin ventas en el período</div>
@@ -159,12 +167,15 @@
           </template>
         </div>
 
-        <!-- Desglose de la GANANCIA -->
+        <!-- Desglose de la GANANCIA: las filas suman la BRUTA; el
+             puente de abajo reconcilia con la neta del botón (137). -->
         <div class="u-7f03210f" v-if="gananciaAbierta">
-          <h3 class="card-title u-ec0f7ffa">Ganancia</h3>
+          <h3 class="card-title u-ec0f7ffa">
+            Ganancia bruta {{ modoDesglose === 'productos' ? 'por producto' : 'por venta' }}
+          </h3>
           <template v-if="modoDesglose === 'productos'">
             <div v-for="r in cuadreDesgloseMostrados" :key="'g-' + r.id" class="row">
-              <span>{{ r.nombre }}</span>
+              <span>{{ r.nombre }}<span v-if="r.archivado"> (archivado)</span></span>
               <b :class="r.ganancia >= 0 ? 'pos' : 'neg'">{{ fmt(r.ganancia) }}</b>
             </div>
             <div v-if="!rep.resultado.cuadre.length" class="empty">Sin ventas en el período</div>
@@ -186,6 +197,29 @@
               </button>
             </div>
           </template>
+          <!-- Puente bruta → neta: suma exacta con las cifras de la foto. -->
+          <div class="row total">
+            <span>Ganancia bruta (suma de estas filas)</span><b>{{ fmt(rep.resultado.bruta) }}</b>
+          </div>
+          <div v-if="rep.resultado.mermas !== 0" class="row">
+            <span>− Mermas</span><b class="neg">-{{ fmt(rep.resultado.mermas) }}</b>
+          </div>
+          <div v-if="rep.resultado.gastos !== 0" class="row">
+            <span>− Gastos</span><b class="neg">-{{ fmt(rep.resultado.gastos) }}</b>
+          </div>
+          <div v-if="rep.resultado.sobrantes !== 0" class="row">
+            <span>+ Sobrantes de inventario</span><b class="pos">+{{ fmt(rep.resultado.sobrantes) }}</b>
+          </div>
+          <div v-if="rep.resultado.ajustesArqueo !== 0" class="row">
+            <span>± Ajuste de arqueo</span>
+            <b :class="rep.resultado.ajustesArqueo >= 0 ? 'pos' : 'neg'">{{
+              (rep.resultado.ajustesArqueo >= 0 ? '+' : '-') + fmt(Math.abs(rep.resultado.ajustesArqueo))
+            }}</b>
+          </div>
+          <div class="row total">
+            <span>= Ganancia neta</span>
+            <b :class="rep.resultado.neta >= 0 ? 'pos' : 'neg'">{{ fmt(rep.resultado.neta) }}</b>
+          </div>
         </div>
       </div>
 
@@ -251,7 +285,7 @@
           </div>
           <div v-for="r in cuadreMostrado" :key="r.id" class="item u-0466be39">
             <div class="u-bc650798">
-              <b>{{ r.nombre }}</b>
+              <b>{{ r.nombre }}<span v-if="r.archivado"> (archivado)</span></b>
               <b :class="r.ganancia >= 0 ? 'pos' : 'neg'">{{ fmt(r.ganancia) }}</b>
             </div>
             <div class="u-e00cf3b6">
@@ -821,14 +855,15 @@ function gananciaVenta(v: Venta): number {
   return m(n(v.total) - costoVenta(v));
 }
 
-// P1 (parte de vista): lo que aún deben los clientes, junto a la
-// ganancia. En un período cerrado es el `porCobrar` guardado en el
-// cierre; en el período actual, el total por cobrar vivo de fiados.
-const porCobrarDelPeriodo = computed<number | null>(() => {
+// Frente 22 (135): deuda TOTAL mostrada junto a la ganancia, sin
+// confundirla con ganancia del período. En un período cerrado es el
+// `porCobrar` guardado en el cierre (su significado no cambia); en
+// vivo, el total por cobrar de todos los fiados.
+const deudaTotalMostrada = computed<{ monto: number; esCierre: boolean } | null>(() => {
   if (!rep.resultado) return null;
   const cierre = rep.periodoActivo ? cierresStore.cierres.find((c) => c.id === rep.periodoActivo) : undefined;
-  if (cierre) return m(n(cierre.porCobrar ?? 0));
-  return fiadosStore.totalPorCobrar;
+  if (cierre) return { monto: m(n(cierre.porCobrar ?? 0)), esCierre: true };
+  return { monto: fiadosStore.totalPorCobrar, esCierre: false };
 });
 
 /**

@@ -92,7 +92,7 @@
         <div class="val u-39c5da7c">{{ fmt(ventasStore.ventasPeriodo) }}</div>
       </div>
       <div class="stat">
-        <div class="lbl"><icon name="dollar" :size="13" :color="'var(--mut)'"></icon> Ganancia del período</div>
+        <div class="lbl"><icon name="dollar" :size="13" :color="'var(--mut)'"></icon> Ganancia neta del período</div>
         <!-- UNA SOLA definición (2026-12-09, hallazgo 7 de la prueba en
              dos pestañas): la ganancia neta del período actual, la misma
              que la comparación de períodos de Resúmenes. Antes era la
@@ -110,8 +110,9 @@
           <template v-if="noEnEfectivo > 0">
             · No está en efectivo: {{ fmt(noEnEfectivo) }} (mercancía o por cobrar)</template
           >
-          <template v-if="capitalStore.retirosTotal > 0"> · Sacado: {{ fmt(capitalStore.retirosTotal) }} </template>
+          <template v-if="capitalStore.sacadoTotal > 0"> · Sacado: {{ fmt(capitalStore.sacadoTotal) }} </template>
         </div>
+        <button class="link-btn" @click="irSeccion('caja')">Cuánto vale tu tienda →</button>
       </div>
       <div class="stat">
         <div class="lbl"><icon name="bag" :size="13" :color="'var(--mut)'"></icon> Compras</div>

@@ -5,26 +5,73 @@
  * ADR-0016 (sin socios, 2026-12-22): la superficie muestra UN solo
  * concepto, «movimiento del dueño». Por dentro las filas viejas siguen
  * en sus tablas (socios, capital, retiros, distribuciones) y aquí se
- * leen TODAS, con el mismo monto y el mismo signo que antes: ningún
- * movimiento viejo desaparece ni cambia el total del historial. El
- * nombre guardado en una fila vieja se conserva en el detalle (es el
- * registro histórico, no un selector ni un bloque de socios).
+ * leen TODAS: ningún movimiento viejo desaparece.
+ *
+ * Oleada 2 (capital, frentes 05/19): cada movimiento es UNA fila —
+ * la salida que cruza ganancia→capital se agrupa por `grupoId` (las
+ * viejas sin grupo solo se emparejan con fecha exacta al milisegundo
+ * + concepto idéntico + tipos complementarios y sin ambigüedad) y el
+ * par «dejar ganancia en la tienda» es una línea neutra. Cada
+ * movimiento del dueño sin socio ofrece «Corregir» con su rastro
+ * antes/después en el detalle. Etiquetas viejas honestas: reparto
+ * con signo neutro (ya salió como Sacó dinero), dinero inicial con
+ * su nombre y socio ya no activo marcado. Solo textos: no se filtra
+ * ni se recalcula nada.
  */
 import { ref, computed } from 'vue';
-import { n } from '../../utils/numero';
+import { n, m } from '../../utils/numero';
 import { fmt, fmtFH } from '../../utils/formato';
 import { ordenarPorFecha } from '../../utils/fecha';
 import { useCapitalStore } from '../../stores/useCapitalStore';
 import { useSociosStore } from '../../stores/useSociosStore';
 import { useGastosStore } from '../../stores/useGastosStore';
 import { useHistorial } from '../../composables/useHistorial';
+import { esCapitalInicial, type MovCapital, type Retiro } from '../../types';
+
+export type TipoCorregibleDueno = 'meter' | 'sacar' | 'dejar-ganancia';
+
+export interface CorregibleDueno {
+  tipo: TipoCorregibleDueno;
+  /** Filas que forman el movimiento (1 aporte, 1-2 retiros, par). */
+  ids: string[];
+  traspasoId?: string;
+  monto: number;
+  titulo: string;
+  detalle: string;
+  fecha: string;
+}
+
+function textoRastro(
+  filas: {
+    correcciones?: {
+      antesTotal?: number;
+      despuesTotal?: number;
+      antesMonto: number;
+      despuesMonto: number;
+      motivo: string;
+    }[];
+  }[]
+): string {
+  const vistos = new Set<string>();
+  const partes: string[] = [];
+  for (const f of filas) {
+    for (const c of f.correcciones || []) {
+      const antes = c.antesTotal ?? c.antesMonto;
+      const despues = c.despuesTotal ?? c.despuesMonto;
+      const clave = antes + '>' + despues + '|' + c.motivo;
+      if (vistos.has(clave)) continue;
+      vistos.add(clave);
+      partes.push('Corregido: antes ' + fmt(antes) + ', ahora ' + fmt(despues) + ' · ' + c.motivo);
+    }
+  }
+  return partes.join(' · ');
+}
 
 export function useHistorialCaja() {
   const capitalStore = useCapitalStore();
   const sociosStore = useSociosStore();
   const gastosStore = useGastosStore();
 
-  // ===== HISTORIAL ÚNICO (HITO 3, P17/P18/E12) =====
   type TipoHistorial = 'Movimiento del dueño' | 'Gasto';
   interface ItemHistorial {
     id: string;
@@ -33,9 +80,11 @@ export function useHistorialCaja() {
     titulo: string;
     detalle: string;
     monto: number;
-    signo: '+' | '-';
+    signo: '+' | '-' | '=';
     gastoId?: string;
     refId: string;
+    corregible?: CorregibleDueno;
+    avisoViejo?: string;
   }
 
   const busqHistorial = ref('');
@@ -49,50 +98,184 @@ export function useHistorialCaja() {
         tipo: 'Movimiento del dueño',
         fecha: s.fecha || '',
         titulo: 'Metió dinero',
-        detalle: (s.nombre ? s.nombre + ' · ' : '') + 'dinero inicial',
+        detalle:
+          (s.nombre ? s.nombre + ' · ' : '') + 'dinero inicial' + (s.activo === false ? ' (socio ya no activo)' : ''),
         monto: n(s.aporte),
         signo: '+',
         refId: s.id,
       });
     }
+
+    // Pares «dejar ganancia»: una línea neutra por traspasoId.
+    const traspasos = new Map<string, { capital: MovCapital[]; retiros: Retiro[] }>();
     for (const x of capitalStore.capital) {
+      if (!x.traspasoId) continue;
+      const p = traspasos.get(x.traspasoId) ?? { capital: [], retiros: [] };
+      p.capital.push(x);
+      traspasos.set(x.traspasoId, p);
+    }
+    for (const r of capitalStore.retiros) {
+      if (!r.traspasoId) continue;
+      const p = traspasos.get(r.traspasoId) ?? { capital: [], retiros: [] };
+      p.retiros.push(r);
+      traspasos.set(r.traspasoId, p);
+    }
+    for (const [traspasoId, p] of traspasos) {
+      const enCapital = m(p.capital.reduce((s, x) => s + n(x.monto), 0));
+      const enRetiros = m(p.retiros.reduce((s, x) => s + n(x.monto), 0));
+      const monto = Math.max(enCapital, enRetiros);
+      const fecha = p.retiros[0]?.fecha || p.capital[0]?.fecha || '';
+      const aMedias = Math.abs(enCapital - enRetiros) > 0.01;
+      const rastro = textoRastro([...p.capital, ...p.retiros]);
+      items.push({
+        id: 'traspaso-' + traspasoId,
+        tipo: 'Movimiento del dueño',
+        fecha,
+        titulo: monto === 0 ? 'Dejó ganancia en la tienda (anulado)' : 'Dejó ganancia en la tienda',
+        detalle: ['No se movió efectivo', aMedias ? 'quedó a medias al sincronizar' : '', rastro]
+          .filter(Boolean)
+          .join(' · '),
+        monto,
+        signo: '=',
+        refId: p.retiros[0]?.id || p.capital[0]?.id || traspasoId,
+        corregible: {
+          tipo: 'dejar-ganancia',
+          ids: [...p.capital.map((x) => x.id), ...p.retiros.map((x) => x.id)],
+          traspasoId,
+          monto,
+          titulo: 'Corregir ganancia dejada en la tienda',
+          detalle: 'Ganancia dejada en la tienda',
+          fecha,
+        },
+      });
+    }
+
+    for (const x of capitalStore.capital) {
+      if (x.traspasoId) continue;
       const socio = x.socioId ? sociosStore.socios.find((s) => s.id === x.socioId) : undefined;
+      const inicial = esCapitalInicial(x);
+      const rastro = textoRastro([x]);
       items.push({
         id: 'aporte-' + x.id,
         tipo: 'Movimiento del dueño',
         fecha: x.fecha,
-        titulo: 'Metió dinero',
-        detalle: x.nota || (socio ? socio.nombre : 'Dinero metido en la tienda'),
+        titulo: inicial
+          ? 'Dinero inicial de la tienda'
+          : x.anulado || n(x.monto) === 0
+            ? 'Metió dinero (anulado)'
+            : 'Metió dinero',
+        detalle: [
+          x.nota || (socio ? socio.nombre : 'Dinero metido en la tienda'),
+          socio && socio.activo === false ? '(socio ya no activo)' : '',
+          rastro,
+        ]
+          .filter(Boolean)
+          .join(' · '),
         monto: n(x.monto),
-        signo: '+',
+        signo: x.anulado ? '=' : '+',
         refId: x.id,
+        corregible:
+          !inicial && !x.socioId && !x.socioEliminado
+            ? {
+                tipo: 'meter',
+                ids: [x.id],
+                monto: n(x.monto),
+                titulo: 'Corregir dinero que metiste',
+                detalle: x.nota || 'Dinero metido en la tienda',
+                fecha: x.fecha,
+              }
+            : undefined,
       });
     }
-    for (const r of capitalStore.retiros) {
+
+    // Salidas: agrupadas por grupoId; viejas sin grupo, emparejado
+    // seguro (fecha exacta + concepto + tipos complementarios, sin
+    // ambigüedad) o fila suelta con aviso.
+    const retirosDueno = capitalStore.retiros.filter((r) => !r.traspasoId);
+    const consumidos = new Set<string>();
+    const grupos = new Map<string, Retiro[]>();
+    for (const r of retirosDueno) {
+      if (!r.grupoId) continue;
+      const g = grupos.get(r.grupoId) ?? [];
+      g.push(r);
+      grupos.set(r.grupoId, g);
+      consumidos.add(r.id);
+    }
+    const sueltos = retirosDueno.filter((r) => !consumidos.has(r.id));
+    const claveVieja = (r: Retiro) => r.fecha + '|' + (r.concepto || '');
+    const porClave = new Map<string, Retiro[]>();
+    for (const r of sueltos) {
+      if (r.socioId) continue;
+      const arr = porClave.get(claveVieja(r)) ?? [];
+      arr.push(r);
+      porClave.set(claveVieja(r), arr);
+    }
+    const parejasViejas: Retiro[][] = [];
+    const ambiguos = new Set<string>();
+    for (const arr of porClave.values()) {
+      const ganancia = arr.filter((r) => (r.tipoRetiro || 'ganancia') === 'ganancia');
+      const capital = arr.filter((r) => r.tipoRetiro === 'capital');
+      if (ganancia.length === 1 && capital.length === 1 && arr.length === 2) {
+        parejasViejas.push(arr);
+        arr.forEach((r) => consumidos.add(r.id));
+      } else if (ganancia.length > 0 && capital.length > 0) {
+        arr.forEach((r) => ambiguos.add(r.id));
+      }
+    }
+    const pintarSalida = (filas: Retiro[], avisoViejo?: string) => {
+      const monto = m(filas.reduce((s, r) => s + n(r.monto), 0));
+      const socio = filas[0].socioId ? sociosStore.socios.find((s) => s.id === filas[0].socioId) : undefined;
+      const rastro = textoRastro(filas);
       items.push({
-        id: 'retiro-' + r.id,
+        id: 'retiro-' + filas.map((r) => r.id).join('-'),
         tipo: 'Movimiento del dueño',
-        fecha: r.fecha,
-        titulo: 'Sacó dinero',
-        detalle: r.concepto || '',
-        monto: n(r.monto),
-        // E12: sacar dinero es una salida: signo negativo, no ingreso positivo.
-        signo: '-',
-        refId: r.id,
+        fecha: filas[0].fecha,
+        titulo: monto === 0 ? 'Sacó dinero (anulado)' : 'Sacó dinero',
+        detalle: [
+          filas[0].concepto || '',
+          socio && socio.activo === false ? '(socio ya no activo)' : '',
+          avisoViejo || '',
+          rastro,
+        ]
+          .filter(Boolean)
+          .join(' · '),
+        monto,
+        signo: monto === 0 ? '=' : '-',
+        refId: filas[0].id,
+        avisoViejo,
+        corregible: filas.every((r) => !r.socioId)
+          ? {
+              tipo: 'sacar',
+              ids: filas.map((r) => r.id),
+              monto,
+              titulo: 'Corregir dinero que sacaste',
+              detalle: filas[0].concepto || 'Dinero sacado',
+              fecha: filas[0].fecha,
+            }
+          : undefined,
       });
+    };
+    for (const filas of grupos.values()) pintarSalida(filas);
+    for (const filas of parejasViejas) pintarSalida(filas);
+    for (const r of sueltos) {
+      if (consumidos.has(r.id)) continue;
+      pintarSalida(
+        [r],
+        ambiguos.has(r.id) ? 'Este movimiento viejo se guardó en dos partes; corrige cada parte' : undefined
+      );
     }
+
     for (const d of sociosStore.distribuciones) {
       items.push({
         id: 'reparto-' + d.id,
         tipo: 'Movimiento del dueño',
         fecha: d.fecha,
-        // Fila histórica de un reparto viejo: se conserva tal cual
-        // (monto y signo + de siempre; la salida de caja es su retiro
-        // espejo, que también está en este historial).
-        titulo: 'Dinero repartido antes',
+        // Reparto viejo: la salida de caja es su retiro espejo (también
+        // en este historial); signo neutro para no sumar dos veces a ojo.
+        titulo: 'Reparto viejo (ya salió como Sacó dinero)',
         detalle: [d.socioNombre, d.concepto].filter(Boolean).join(' · '),
         monto: n(d.monto),
-        signo: '+',
+        signo: '=',
         refId: d.id,
       });
     }
@@ -117,7 +300,6 @@ export function useHistorialCaja() {
     return historialUnico.value.filter((it) => {
       if (filtroTipo.value !== 'Todos' && it.tipo !== filtroTipo.value) return false;
       if (!q) return true;
-      // Patrón de Ventas: nombre + fecha + monto.
       const texto = (
         it.titulo +
         ' ' +

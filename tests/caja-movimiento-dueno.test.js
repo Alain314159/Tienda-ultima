@@ -475,14 +475,16 @@ describe('CajaView (HITO 3, P17/E12): historial único', () => {
     expect(w.text()).toContain('Gasto');
     expect(w.text()).toContain('Metió dinero');
     expect(w.text()).toContain('Sacó dinero');
-    expect(w.text()).toContain('Dinero repartido antes');
+    expect(w.text()).toContain('Reparto viejo (ya salió como Sacó dinero)');
     // E12: sacar dinero va en negativo (como salida), no como ingreso.
     expect(w.text()).toContain('-$300.00');
     expect(w.text()).not.toContain('+$300.00');
-    // El resto con su signo: metido +, gasto −, repartido antes +.
+    // El resto con su signo: metido +, gasto −; el reparto viejo va
+    // neutro (oleada 2: ya salió como Sacó dinero, no suma dos veces).
     expect(w.text()).toContain('+$250.00');
     expect(w.text()).toContain('-$80.00');
-    expect(w.text()).toContain('+$100.00');
+    expect(w.text()).toContain('$100.00');
+    expect(w.text()).not.toContain('+$100.00');
     w.unmount();
   });
 

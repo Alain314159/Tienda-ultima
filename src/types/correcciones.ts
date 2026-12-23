@@ -19,7 +19,28 @@
  */
 
 /** Pieza corregible. Solo para textos (chips) y para nombrar la zona. */
-export type PiezaCorregible = 'abono' | 'ajuste' | 'arqueo';
+export type PiezaCorregible = 'abono' | 'ajuste' | 'arqueo' | 'movimiento-dueno';
+
+/**
+ * Corrección de un movimiento del dueño (aporte, retiro o par de
+ * «dejar ganancia en la tienda», oleada 2 capital). Vive embebida en
+ * cada fila tocada (`capital`/`retiros`), igual que abono/ajuste/
+ * arqueo: corregir en el sitio, nada se borra en duro (anular =
+ * monto 0 con `anulado` en la fila) y un teléfono viejo suma el monto
+ * ya corregido ignorando el rastro. `antesMonto`/`despuesMonto` son
+ * de ESA fila (el libro genera original+reversión+nuevo desde ahí);
+ * `antesTotal`/`despuesTotal` son del movimiento completo cuando una
+ * salida cruza ganancia→capital en 2 filas (para el historial).
+ */
+export interface CorreccionMovDueno {
+  id: string;
+  fecha: string;
+  motivo: string;
+  antesMonto: number;
+  despuesMonto: number;
+  antesTotal?: number;
+  despuesTotal?: number;
+}
 
 /** Corrección de un abono de fiado. `despuesMonto` 0 = abono anulado. */
 export interface CorreccionAbono {
@@ -76,7 +97,7 @@ export interface CorreccionArqueo {
 }
 
 /** Cualquier corrección del rastro, sea de la pieza que sea. */
-export type CorreccionRegistro = CorreccionAbono | CorreccionAjuste | CorreccionArqueo;
+export type CorreccionRegistro = CorreccionAbono | CorreccionAjuste | CorreccionArqueo | CorreccionMovDueno;
 
 /**
  * Datos que entrega `CorregirRegistroModal` a la acción de guardar de
@@ -107,7 +128,12 @@ export const MOTIVO_CORRECCION_MAX = 200;
  * preseleccionado.
  */
 export function motivosCorreccion(pieza: PiezaCorregible): string[] {
-  const segundo = pieza === 'abono' ? 'Cliente se arrepintió' : 'Conteo equivocado';
+  const segundo =
+    pieza === 'abono'
+      ? 'Cliente se arrepintió'
+      : pieza === 'movimiento-dueno'
+        ? 'No era ese dinero'
+        : 'Conteo equivocado';
   return [MOTIVO_CORRECCION_PRESELECCIONADO, segundo];
 }
 

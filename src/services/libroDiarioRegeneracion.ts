@@ -29,9 +29,13 @@ import { db } from '../db';
 /** Estadística de regeneraciones (diagnóstico y tests): cuántas fueron incrementales, cuántas completas y cuántas incrementales acabaron en fallback a completa. */
 export const statsRegeneracion = { incremental: 0, completa: 0, fallback: 0 };
 
-/** Regenera la tabla asientos en IndexedDB a partir del estado actual.
- * @returns número de asientos escritos */
-export async function regenerarAsientos(): Promise<number> {
+/**
+ * Lee las tablas fuente del libro (una sola definición de «de qué
+ * sale el libro»): la regeneración completa y la tarjeta de
+ * patrimonio de hoy (`patrimonioHoy`, que calcula en memoria sin
+ * escribir asientos) leen exactamente lo mismo.
+ */
+export async function leerDatosLibro(): Promise<DatosLibro> {
   const [ventas, compras, gastos, capital, retiros, movCaja, ajustes, lotes, socios, fiados, cfgRow] =
     await Promise.all([
       db.ventas.toArray(),
@@ -46,8 +50,7 @@ export async function regenerarAsientos(): Promise<number> {
       db.fiados.toArray(),
       db.config.get('cfg'),
     ]);
-
-  const asientos = generarAsientos({
+  return {
     capitalInicial: (cfgRow?.value as { capitalInicial?: number | string } | undefined)?.capitalInicial || 0,
     ventas,
     compras,
@@ -59,7 +62,13 @@ export async function regenerarAsientos(): Promise<number> {
     lotes,
     socios,
     fiados,
-  });
+  };
+}
+
+/** Regenera la tabla asientos en IndexedDB a partir del estado actual.
+ * @returns número de asientos escritos */
+export async function regenerarAsientos(): Promise<number> {
+  const asientos = generarAsientos(await leerDatosLibro());
 
   await db.transaction('rw', db.asientos, async () => {
     await db.asientos.clear();
@@ -285,16 +294,42 @@ async function regenerarPorRefsTx(refs: RefAfectado[]): Promise<number | null> {
             if (c) poner(generar({ ...snapshotVacio(0), compras: [c] }));
             break;
           }
-          case 'capital': {
-            const x = fila<MovCapital>('capital', r.id);
-            idsBorrar.add('aporte:' + r.id);
-            if (x) poner(generar({ ...snapshotVacio(0), capital: [x] }));
-            break;
-          }
+          case 'capital':
           case 'retiros': {
-            const x = fila<Retiro>('retiros', r.id);
-            idsBorrar.add('retiro:' + r.id);
-            if (x) poner(generar({ ...snapshotVacio(0), retiros: [x] }));
+            // Oleada 2: un movimiento del dueño corregido genera
+            // original+reversión+nuevo (ids no enumerables desde la
+            // fila si el rastro cambió por sync) y el par «dejar
+            // ganancia» asienta como unidad: el ref se expande a su
+            // pareja en la otra tabla (escaneo sin índice, tablas
+            // pequeñas) y se borra todo asiento de ambas filas y del
+            // traspaso antes de regenerar. Fila borrada: sin saber si
+            // era mitad de un par, solo la completa lo resuelve.
+            const esCapital = r.tabla === 'capital';
+            const x = esCapital ? fila<MovCapital>('capital', r.id) : fila<Retiro>('retiros', r.id);
+            if (!x) return null;
+            idsBorrar.add((esCapital ? 'aporte:' : 'retiro:') + r.id);
+            await borrarPorRefId(r.id, ['aporte', 'retiro', 'traspasoGanancia']);
+            if (x.traspasoId) {
+              const [caps, rets] = await Promise.all([
+                db.capital.filter((c) => c.traspasoId === x.traspasoId).toArray(),
+                db.retiros.filter((c) => c.traspasoId === x.traspasoId).toArray(),
+              ]);
+              idsBorrar.add('traspasoGanancia:' + x.traspasoId);
+              await borrarPorRefId(x.traspasoId, ['traspasoGanancia']);
+              for (const c of caps) {
+                idsBorrar.add('aporte:' + c.id);
+                await borrarPorRefId(c.id, ['aporte', 'retiro', 'traspasoGanancia']);
+              }
+              for (const c of rets) {
+                idsBorrar.add('retiro:' + c.id);
+                await borrarPorRefId(c.id, ['aporte', 'retiro', 'traspasoGanancia']);
+              }
+              poner(generar({ ...snapshotVacio(0), capital: caps, retiros: rets }));
+            } else if (esCapital) {
+              poner(generar({ ...snapshotVacio(0), capital: [x as MovCapital] }));
+            } else {
+              poner(generar({ ...snapshotVacio(0), retiros: [x as Retiro] }));
+            }
             break;
           }
           case 'socios': {

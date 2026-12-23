@@ -142,6 +142,9 @@ export interface SubfilaCuadre {
 export interface FilaCuadre {
   id: string;
   nombre: string;
+  /** Producto archivado con movimiento en el rango (frente 22): se
+   * muestra marcado para que el desglose sume la cabecera. */
+  archivado?: boolean;
   compras: number;
   costoCompra: number;
   ventas: number;

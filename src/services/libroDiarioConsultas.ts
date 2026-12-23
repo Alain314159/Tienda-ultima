@@ -117,7 +117,7 @@ export function balanceGeneral(asientos: Asiento[]): BalanceGeneral {
   const tarjeta = s(CUENTAS.TARJETA);
   const inventario = s(CUENTAS.INVENTARIO);
   const porCobrar = s(CUENTAS.POR_COBRAR);
-  const capital = -s(CUENTAS.CAPITAL);
+  const capital = -s(CUENTAS.CAPITAL) || 0;
   const resultado = m(
     -s(CUENTAS.INGRESOS) -
       s(CUENTAS.SOBRANTES) -

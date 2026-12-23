@@ -2,6 +2,7 @@
  * Tipos de dominio: Socio, capital, retiro, distribución y cierre.
  * Partido de types/index.ts en la oleada 4; index re-exporta todo.
  */
+import type { CorreccionMovDueno } from './correcciones';
 
 export interface Socio {
   id: string;
@@ -34,6 +35,18 @@ export interface MovCapital {
    * migrar. `socioId` guarda el socio original.
    */
   socioEliminado?: boolean;
+  /**
+   * Oleada 2 (capital): par de «dejar ganancia en la tienda». La fila
+   * de `capital` y su pareja en `retiros` (tipoRetiro 'ganancia')
+   * comparten `traspasoId`; tipos de siempre, sin tipo nuevo, para
+   * que el teléfono viejo en OTA sume el par igual (neto cero en
+   * caja). Ausente = aporte normal de siempre.
+   */
+  traspasoId?: string;
+  /** Rastro de correcciones del movimiento del dueño (antes/después+motivo). */
+  correcciones?: CorreccionMovDueno[];
+  /** Anulado al corregir a 0: la fila queda (nada se borra en duro), monto 0. */
+  anulado?: boolean;
 }
 
 /**
@@ -65,6 +78,19 @@ export interface Retiro {
    * socio el retiro no se atribuye a nadie (como antes). */
   socioId?: string | null;
   socios?: { socioId: string; nombre: string; monto: number }[];
+  /**
+   * Oleada 2 (capital): grupo de una salida del dueño. Si cruza
+   * ganancia→capital se escribe en 2 filas con el mismo `grupoId`
+   * para corregirla como un solo movimiento. Filas viejas sin grupo
+   * se emparejan solo con fecha exacta+concepto+tipos complementarios.
+   */
+  grupoId?: string;
+  /** Par de «dejar ganancia en la tienda» (ver MovCapital.traspasoId). */
+  traspasoId?: string;
+  /** Rastro de correcciones del movimiento del dueño (antes/después+motivo). */
+  correcciones?: CorreccionMovDueno[];
+  /** Anulado al corregir a 0: la fila queda (nada se borra en duro), monto 0. */
+  anulado?: boolean;
 }
 
 export interface Distribucion {
