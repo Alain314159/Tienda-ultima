@@ -12,6 +12,7 @@
  */
 import { recargarTodoStores } from '../../stores/recarga';
 import { toastMsg } from '../../utils/toast';
+import { fmtUltimaSync } from '../../utils/formato';
 import { restaurarDescarte, NOMBRES_TABLAS_DESCARTES } from '../../sync/descartes';
 import type { Descarte } from '../../sync/tipos';
 
@@ -56,7 +57,7 @@ async function restaurar(d: Descarte): Promise<void> {
     </p>
     <div v-for="d in descartes" :key="d.id" class="sync-descarte">
       <span>
-        {{ NOMBRES_TABLAS_DESCARTES[d.tabla] ?? d.tabla }} · {{ new Date(d.ts).toLocaleString() }} ·
+        {{ NOMBRES_TABLAS_DESCARTES[d.tabla] ?? d.tabla }} · {{ fmtUltimaSync(d.ts) }} ·
         {{
           d.motivo === 'borrado-remoto'
             ? 'se borró en el otro teléfono'

@@ -224,6 +224,22 @@ export const useNubeStore = defineStore('nube', () => {
     }
   }
 
+  // Reloj reactivo por minuto (pieza 11, frente 29): «hoy» tiene que
+  // volverse «ayer» y «Al día» tiene que caducar con la app abierta,
+  // sin esperar a la próxima vuelta. Un solo temporizador del store,
+  // arrancado al cargar la última sync (arranque); en segundo plano el
+  // navegador/Android lo frena solo y al volver a primer plano la
+  // vuelta de fondo refresca `ahoraMs` vía marcarExito/marcarError.
+  const ahoraMs = ref(Date.now());
+  let temporizadorReloj: ReturnType<typeof setInterval> | null = null;
+  function asegurarRelojReactivo() {
+    ahoraMs.value = Date.now();
+    if (temporizadorReloj) return;
+    temporizadorReloj = setInterval(() => {
+      ahoraMs.value = Date.now();
+    }, 60_000);
+  }
+
   const estado = computed<EstadoSync>(() => {
     // Frente 29: la pausa tras restaurar manda sobre todo lo demás —
     // decir «Al día» o «Error» con la sync pausada es mentir sobre si
@@ -234,11 +250,14 @@ export const useNubeStore = defineStore('nube', () => {
     if (sesionPendiente.value) return 'sesion-pendiente';
     if (!sesionCorreo.value) return 'sin-sesion';
     if (!ultimaSync.value) return 'sin-sincronizar';
-    return Date.now() - new Date(ultimaSync.value).getTime() > UMBRAL_SIN_SYNC_MS ? 'sin-sincronizar' : 'al-dia';
+    return ahoraMs.value - new Date(ultimaSync.value).getTime() > UMBRAL_SIN_SYNC_MS
+      ? 'sin-sincronizar'
+      : 'al-dia';
   });
 
   /** Lee la última sync persistida (al arrancar, antes de la primera vuelta). */
   async function cargarUltimaSync() {
+    asegurarRelojReactivo();
     try {
       const rec = await db.config.get('ultimaSyncNube');
       if (rec && typeof rec.value === 'string') ultimaSync.value = rec.value;
@@ -679,6 +698,7 @@ export const useNubeStore = defineStore('nube', () => {
     elegirTienda,
     entrarConCorreo,
     sincronizando,
+    ahoraMs,
     ultimaSync,
     ultimaSyncParcial,
     ventasEnCola,

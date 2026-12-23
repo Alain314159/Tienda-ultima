@@ -249,7 +249,7 @@
             <div class="u-a633f5e7" data-copia-fuera>
               <b>Copia fuera:</b>
               <template v-if="backup.estadoCopiaFuera?.ultimaCopiaFuera">
-                {{ fmtFH(backup.estadoCopiaFuera.ultimaCopiaFuera) }}
+                {{ fmtUltimaSync(backup.estadoCopiaFuera.ultimaCopiaFuera) }}
                 {{ backup.estadoCopiaFuera.via === 'sync' ? '(sincronización con la nube)' : '(respaldo compartido)' }}.
                 Es la que te salva si el teléfono desaparece.
               </template>
@@ -260,7 +260,7 @@
               <template v-if="backup.estadoCopiaFuera?.exportCompartidoPendiente">
                 <br />
                 <b>Compartido, pendiente de guardar fuera</b>
-                ({{ fmtFH(backup.estadoCopiaFuera.exportCompartidoPendiente) }}): todavía no cuenta como copia fuera. Si
+                ({{ fmtUltimaSync(backup.estadoCopiaFuera.exportCompartidoPendiente) }}): todavía no cuenta como copia fuera. Si
                 el archivo quedó guardado fuera del teléfono, confírmalo; si no, descártalo y vuelve a exportar.
                 <br />
                 <button class="btn ghost" data-confirmar-copia-fuera @click="backup.confirmarCopiaFueraPendiente">
@@ -573,7 +573,7 @@ import { computed, ref, watch, onMounted, nextTick } from 'vue';
 import { CUENTAS_EMPLEADOS_ACTIVO } from '../features';
 import { DialogRoot, DialogPortal, DialogOverlay, DialogContent, DialogTitle, DialogDescription } from 'reka-ui';
 import { esNativo } from '../services/platform';
-import { fmtFH } from '../utils/formato';
+import { fmtFH, fmtUltimaSync } from '../utils/formato';
 import { useConfigStore } from '../stores/useConfigStore';
 import { useProductosStore } from '../stores/useProductosStore';
 import { useVentasStore } from '../stores/useVentasStore';

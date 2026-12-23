@@ -181,9 +181,10 @@ describe('reconexión y selector', () => {
   it('textoIndicadorCamino: los tres textos del diseño §3.4', () => {
     expect(textoIndicadorCamino('local', 2, null, 0)).toBe('En red local · 2 empleados');
     expect(textoIndicadorCamino('local', 1, null, 0)).toBe('En red local · 1 empleado');
-    const ahora = Date.now();
-    const hace2min = new Date(ahora - 2 * 60_000).toISOString();
-    expect(textoIndicadorCamino('nube', 0, hace2min, 0, ahora)).toBe('Por nube · al día hace 2 min');
+    // Pieza 11: fecha llana con día, no «hace 2 min» sin fecha.
+    const ahora = new Date(2026, 11, 23, 10, 34).getTime();
+    const hace2min = new Date(2026, 11, 23, 10, 32).toISOString();
+    expect(textoIndicadorCamino('nube', 0, hace2min, 0, ahora)).toBe('Por nube · al día · hoy 10:32');
     expect(textoIndicadorCamino('nube', 0, null, 0)).toBe('Por nube · sin sync aún');
     expect(textoIndicadorCamino('offline', 0, null, 3)).toBe('Sin conexión · 3 cambios en cola');
     expect(textoIndicadorCamino('offline', 0, null, 1)).toBe('Sin conexión · 1 cambio en cola');
