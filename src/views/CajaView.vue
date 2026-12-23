@@ -512,7 +512,7 @@ import { db } from '../db';
 import { usePaginacion } from '../composables/usePaginacion';
 import { CUENTAS_EMPLEADOS_ACTIVO } from '../features';
 import { useRoute } from 'vue-router';
-import { n, m } from '../utils/numero';
+import { n, nDinero, m } from '../utils/numero';
 import { fmt, fmtFH, fmtFecha } from '../utils/formato';
 import { useCapitalStore } from '../stores/useCapitalStore';
 import { useSociosStore } from '../stores/useSociosStore';
@@ -818,7 +818,7 @@ function alEscribirFisico() {
 }
 
 const arqueoDiff = computed(() => {
-  const f = n(arqueoForm.value.fisico);
+  const f = nDinero(arqueoForm.value.fisico);
   if (arqueoForm.value.fisico.trim() === '' || isNaN(f)) return null;
   return m(f - cajaStore.saldoCaja);
 });
@@ -832,7 +832,7 @@ const arqueoDiff = computed(() => {
  * bloqueando el doble toque mientras se guarda.
  */
 async function hacerArqueoUI() {
-  const f = n(arqueoForm.value.fisico);
+  const f = nDinero(arqueoForm.value.fisico);
   if (arqueoForm.value.fisico.trim() === '' || isNaN(f) || !isFinite(f) || f < 0) {
     return toastMsg('Ingresa el efectivo contado', TOAST.BAD);
   }

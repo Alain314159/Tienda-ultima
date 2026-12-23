@@ -185,7 +185,7 @@
  * precargada; el PIN, si está activo, lo pide el diálogo al guardar.
  */
 import { ref, computed, onMounted, watch } from 'vue';
-import { n, m, q } from '../utils/numero';
+import { n, nDinero, m, q } from '../utils/numero';
 import { fmt, fmtCant, fmtFH, fmtFecha } from '../utils/formato';
 import { useProductosStore } from '../stores/useProductosStore';
 import { useLotesStore } from '../stores/useLotesStore';
@@ -323,7 +323,7 @@ async function registrarAjuste() {
       (costoCero ? ' porque los lotes consumidos no tenían costo' : '') +
       '; ¿registrar este ajuste?';
   } else {
-    const cs = n(f.costoSobrante);
+    const cs = nDinero(f.costoSobrante);
     if (!isFinite(cs) || cs < 0) return toastMsg('Costo inválido', TOAST.BAD);
     costoCero = cs === 0;
     detalle =
@@ -363,7 +363,7 @@ async function ejecutarAjuste() {
       productoUnidad: prod?.unidad || '',
       cantidad: cant,
       motivo: f.motivo,
-      costoUnitario: cant > 0 ? n(f.costoSobrante) : null,
+      costoUnitario: cant > 0 ? nDinero(f.costoSobrante) : null,
     });
     toastMsg(cant < 0 ? 'Merma registrada · pérdida ' + fmt(r.costoPerdida) : 'Sobrante registrado');
     ajusteForm.value = { productoId: '', cantidad: '', motivo: 'merma', costoSobrante: '' };
@@ -430,16 +430,38 @@ const avisoCorregir = computed(() => {
 });
 
 /** Valor estimado tras corregir, para la frase de resumen. */
-function valorEstimado(valor: number, costoUnitario: number | null): number {
+function valorEstimado(valor: number, costoUnitario: number | null): number | null {
   const a = seleccionado.value;
   const antes = efectivoSeleccionado.value;
   if (!a || valor === 0) return 0;
   if (valor > 0) return m(valor * n(costoUnitario));
-  if (antes.cantidad < 0 && antes.cantidad !== 0) {
-    return m((antes.valor * Math.abs(valor)) / Math.abs(antes.cantidad));
+  if (antes.cantidad < 0) {
+    if (Math.abs(valor) > Math.abs(antes.cantidad)) {
+      // Quitar más: pérdida de antes + FIFO real del extra.
+      const res = lotesStore.calcFIFO(a.productoId, q(Math.abs(valor) - Math.abs(antes.cantidad)));
+      return res.error ? null : m(antes.valor + res.costoTotal);
+    }
+    // Devolver parte: la pérdida que queda sale de la cola de los
+    // lotes usados, no de un proporcional. El proporcional solo es
+    // exacto si todos los lotes usados costaron lo mismo (o la
+    // merma vieja no trae lotesUsados y el store valora a promedio);
+    // si no, no se anuncia cifra: sería falsa.
+    const usos = Array.isArray(a.lotesUsados) ? a.lotesUsados : [];
+    const totalUsado = q(usos.reduce((s, u) => s + n(u.cantidad), 0));
+    const costos = new Set(usos.map((u) => n(u.costo)));
+    const hayCompensatorios = ajustesStore.ajustes.some((x) => x.corrigeA === a.id);
+    if (!hayCompensatorios && (totalUsado === 0 || (totalUsado === Math.abs(antes.cantidad) && costos.size <= 1))) {
+      return m((antes.valor * Math.abs(valor)) / Math.abs(antes.cantidad));
+    }
+    return null;
   }
-  const res = lotesStore.calcFIFO(a.productoId, Math.abs(valor));
-  return res.error ? 0 : res.costoTotal;
+  if (antes.cantidad === 0) {
+    const res = lotesStore.calcFIFO(a.productoId, Math.abs(valor));
+    return res.error ? null : res.costoTotal;
+  }
+  // Sobrante → merma: la pérdida real es la cola del consumo que
+  // repone lo vendido; estimarla por FIFO entero sería cifra falsa.
+  return null;
 }
 
 /** Resumen en una frase simple, vivo mientras teclea (diseño §3.2). */
@@ -461,25 +483,32 @@ function resumenCorregir(valor: number, anulando: boolean, costoUnitario: number
     return 'El ajuste quedará anulado: ' + existencia + '.';
   }
   const valorNuevo = valorEstimado(valor, costoUnitario);
-  const sube = valorNuevo > antes.valor;
-  const baja = valorNuevo < antes.valor;
   let fraseValor: string;
-  if (valor < 0) {
+  if (valor < 0 && valorNuevo === null) {
+    // Sin cifra exacta no se inventa: solo la dirección segura.
+    fraseValor =
+      'la pérdida registrada ' +
+      (antes.cantidad < 0 && Math.abs(valor) < Math.abs(antes.cantidad) ? 'bajará' : 'subirá');
+  } else if (valor < 0) {
+    const sube = (valorNuevo as number) > antes.valor;
+    const baja = (valorNuevo as number) < antes.valor;
     fraseValor =
       'la pérdida registrada ' +
       (baja ? 'bajará' : sube ? 'subirá' : 'quedará') +
       ' de ' +
       fmt(antes.cantidad < 0 ? antes.valor : 0) +
       ' a ' +
-      fmt(valorNuevo);
+      fmt(valorNuevo as number);
   } else {
+    const sube = (valorNuevo as number) > antes.valor;
+    const baja = (valorNuevo as number) < antes.valor;
     fraseValor =
       'el valor que entró ' +
       (baja ? 'bajará' : sube ? 'subirá' : 'quedará') +
       ' de ' +
       fmt(antes.cantidad > 0 ? antes.valor : 0) +
       ' a ' +
-      fmt(valorNuevo) +
+      fmt(valorNuevo as number) +
       (n(costoUnitario) === 0 ? ', sin costo: al venderlo todo contará como ganancia' : '');
   }
   return (
@@ -503,6 +532,11 @@ function bloqueoCorregir(valor: number): string | null {
   const delta = q(valor - antes.cantidad);
   const quedan = productosStore.stock(a.productoId);
   if (delta < 0 && Math.abs(delta) > quedan + 1e-9) {
+    // Tope real de cantidad corregida: la de antes menos lo que
+    // queda en existencia (no el delta ni lo que queda a secas).
+    const tope = q(antes.cantidad - Math.max(0, quedan));
+    const topeTexto =
+      tope < 0 ? 'quitar ' + fmtCant(Math.abs(tope)) : tope > 0 ? 'añadir ' + fmtCant(tope) : 'anularlo';
     return (
       'Solo quedan ' +
       fmtCant(Math.max(0, quedan)) +
@@ -511,7 +545,7 @@ function bloqueoCorregir(valor: number): string | null {
       ' y esta corrección quitaría ' +
       fmtCant(Math.abs(delta)) +
       '. Si parte ya se vendió, corrige solo hasta ' +
-      fmtCant(Math.max(0, quedan)) +
+      topeTexto +
       ' o revisa la existencia primero.'
     );
   }

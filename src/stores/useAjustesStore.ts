@@ -10,17 +10,23 @@
  * - Período actual: se corrige en la misma fila, restaurando o
  *   consumiendo lotes por el delta.
  * - Período cerrado: el original solo recibe el rastro y el efecto va
- *   en una fila compensatoria fechada hoy con id determinista
- *   `corr-<id>` (cantidad = delta contra el original), para que la
- *   ganancia del período actual absorba la corrección y el cierre
- *   viejo no se reescriba. Si el cambio de costo hace que ese delta
- *   no pueda llevar el valor correcto (el valor a registrar hoy tiene
- *   signo contrario al delta de cantidad, p. ej. corregir solo el
- *   costo de un sobrante cerrado), el compensatorio se parte en
- *   reversión del original (`corr-<id>`) + registro corregido
- *   (`corr-<id>-nuevo`), también deterministas y fechados hoy: es la
- *   única forma de que stock, ganancia y libro cuadren sin inventar
- *   ganancia ni dejar el error sin salida.
+ *   en una fila compensatoria fechada hoy con id determinista POR
+ *   PERÍODO `corr-<id>-<periodoInicio>` (cantidad = delta desde lo ya
+ *   compensado en períodos anteriores), para que la ganancia del
+ *   período actual absorba solo lo que falta y el cierre viejo no se
+ *   reescriba. Re-corregir tras un cierre no refechada ni toca el
+ *   compensatorio del período cerrado (antes se recalculaba entero
+ *   contra el original y la foto del cierre lo contaba otra vez).
+ *   Los compensatorios sin sufijo (OTA anterior/respaldo) cuentan
+ *   como ya compensado previo. Si el cambio de costo hace que ese
+ *   delta no pueda llevar el valor correcto (el valor a registrar
+ *   hoy tiene signo contrario al delta de cantidad, p. ej. corregir
+ *   solo el costo de un sobrante cerrado), el compensatorio del
+ *   período se parte en reversión de la base (`corr-<id>-<período>`)
+ *   + registro corregido (`corr-<id>-<período>-nuevo`), también
+ *   deterministas y fechados hoy: es la única forma de que stock,
+ *   ganancia y libro cuadren sin inventar ganancia ni dejar el error
+ *   sin salida.
  * Sin migración Dexie, sin tablas nuevas y sin tocar SQL: los campos
  * del rastro son opcionales dentro de la fila y la versión anterior
  * lee los totales ya corregidos.
@@ -33,7 +39,6 @@ import {
   MOTIVO_CORRECCION_PRESELECCIONADO,
   compraIdLoteCompensatorio,
   idAjusteCompensatorio,
-  idLoteCompensatorio,
 } from '../types/correcciones';
 import { n, m, q } from '../utils/numero';
 import { genId } from '../utils/id';
@@ -153,7 +158,8 @@ export function efectivoAjuste(original: Ajuste, todos: Ajuste[], lotes: Lote[])
 export function costoUnitarioAjuste(original: Ajuste, todos: Ajuste[], lotes: Lote[]): number {
   const ef = efectivoAjuste(original, todos, lotes);
   if (ef.cantidad > 0) {
-    const lote = loteOrigen(lotes, original.id) || loteOrigen(lotes, idAjusteCompensatorio(original.id));
+    const lote =
+      loteOrigen(lotes, original.id) || lotes.find((l) => (l.compraId || '').startsWith('aj-corr-' + original.id));
     if (lote && n(lote.costo) >= 0 && ef.valor > 0) return m(ef.valor / ef.cantidad);
     if (lote) return m(n(lote.costo));
   }
@@ -161,8 +167,15 @@ export function costoUnitarioAjuste(original: Ajuste, todos: Ajuste[], lotes: Lo
   return 0;
 }
 
-/** Mensaje simple de stock insuficiente, con la salida (diseño §3.2). */
-function mensajeSinStock(nombre: string, quedan: number, quitaria: number): string {
+/**
+ * Mensaje simple de stock insuficiente, con la salida (diseño §3.2).
+ * `tope` es la cantidad corregida máxima alcanzable ya descrita
+ * («quitar 20», «añadir 6»): decir solo lo que queda en existencia
+ * era falso como tope, porque la corrección parte de la cantidad
+ * que el ajuste ya quitó/puso. Sin tope (registrar/consumir) el
+ * máximo es lo que queda.
+ */
+function mensajeSinStock(nombre: string, quedan: number, quitaria: number, tope?: string): string {
   return (
     'Solo quedan ' +
     fmtCant(quedan) +
@@ -171,9 +184,16 @@ function mensajeSinStock(nombre: string, quedan: number, quitaria: number): stri
     ' y esta corrección quitaría ' +
     fmtCant(quitaria) +
     '. Si parte ya se vendió, corrige solo hasta ' +
-    fmtCant(quedan) +
+    (tope || fmtCant(quedan)) +
     ' o revisa la existencia primero.'
   );
+}
+
+/** «quitar 20» / «añadir 6» / «anularlo»: tope de cantidad corregida. */
+function describirTope(cantidad: number): string {
+  if (cantidad < 0) return 'quitar ' + fmtCant(Math.abs(cantidad));
+  if (cantidad > 0) return 'añadir ' + fmtCant(cantidad);
+  return 'anularlo';
 }
 
 const MENSAJE_LOTE_CAMBIO = 'La existencia cambió mientras corregías. Revisa el ajuste e inténtalo de nuevo.';
@@ -287,12 +307,18 @@ function costoCola(usos: LoteUsado[], cantidad: number): number {
 
 /**
  * Deja el lote origen de un sobrante reflejando cantidad y valor
- * corregidos: disponible = cantidad y valor del lote
- * (inicial × costo, lo que leen sobrantes y libro) = valor. Si parte
- * ya se vendió, el inicial es cantidad + vendido (vendida ≤ inicial,
- * como exige la validación de sync) y el costo se ajusta para que el
- * valor siga siendo el corregido; el stock total lo deja exacto
- * ajustarStockObjetivo consumiendo el exceso por FIFO.
+ * corregidos. Disponible objetivo = cantidad corregida − vendido
+ * del lote (suelo 0): lo ya vendido no vuelve a la existencia.
+ * Antes el disponible quedaba = cantidad entera ignorando lo
+ * vendido y ajustarStockObjetivo consumía lotes ajenos sin
+ * lotesUsados ni costo para compensar (sobrante +10 vendido 6,
+ * corregir +7: su lote debe quedar con 1 disponible, sin tocar
+ * ningún otro). El inicial es max(cantidad, vendido) — vendida ≤
+ * inicial, como exige la validación de sync — y el costo se ajusta
+ * para que inicial × costo (lo que leen sobrantes y libro) sea el
+ * valor corregido. Si la cantidad corregida queda por debajo de lo
+ * vendido, el resto que falta quitar lo consume
+ * ajustarStockObjetivo y queda registrado en lotesUsados.
  */
 function fijarLoteSobrante(
   t: TrabajoLotes,
@@ -304,7 +330,7 @@ function fijarLoteSobrante(
 ): Lote {
   const existente = loteOrigen(t.lotes, ajusteId);
   const vendida = existente ? n(existente.cantidadVendida) : 0;
-  const inicial = q(cantidad + vendida);
+  const inicial = q(Math.max(cantidad, vendida));
   // Sin redondear a 4 decimales: inicial × costo debe dar el valor
   // exacto que leen sobrantes y libro (1,3333 × 6 = 7,9998 ≠ 8).
   const costo = inicial > 0 ? valor / inicial : 0;
@@ -395,12 +421,13 @@ export const useAjustesStore = defineStore('ajustes', () => {
    * de período cerrado (diseño §2.3): si dos teléfonos corrigieron el
    * mismo ajuste en direcciones opuestas antes de sincronizar, gana
    * un compensatorio pero el lote del perdedor puede sobrevivir.
-   * - Compensatorio con cantidad ≤ 0 y lote `aj-corr-<id>` presente:
-   *   ese lote es huérfano y se borra (con su lápida, para que el
-   *   borrado viaje y no resucite).
-   * - Compensatorio con cantidad > 0 sin lote, o con disponible
-   *   distinto de su cantidad: el lote se repone/ajusta para que la
-   *   existencia sea la del compensatorio ganador.
+   * - Compensatorio con cantidad ≤ 0 y lote `aj-<compId>` presente:
+   *   ese lote es huérfano y se borra si no se vendió nada de él
+   *   (con su lápida, para que el borrado viaje y no resucite); con
+   *   ventas encima se neutraliza, sin borrarlo ni inventar stock.
+   * - Compensatorio con cantidad > 0 sin lote: el lote se repone.
+   *   Si el lote existe no se toca su disponible: baja al vender y
+   *   reponer lo vendido inventaba existencia en cada carga.
    * El consumo de lotes del perdedor no se puede distinguir de una
    * venta vieja: ese subcaso queda como riesgo residual visible en
    * el historial y reparable corrigiendo de nuevo.
@@ -426,23 +453,40 @@ export const useAjustesStore = defineStore('ajustes', () => {
       for (const comp of compensatorios) {
         const lote = loteOrigen(t.lotes, comp.id);
         if (n(comp.cantidad) <= 0) {
-          if (lote) {
+          // Huérfano: se borra solo si no se vendió nada de él. Con
+          // ventas encima no se borra (las ventas lo referencian) ni
+          // se inventa existencia: se neutraliza como
+          // quitarLoteSobrante (inicial = vendido, costo 0).
+          if (lote && n(lote.cantidadVendida) === 0) {
             borrarLote(t, lote.id);
+            cambio = true;
+          } else if (lote && (disponible(lote) !== 0 || n(lote.costo) !== 0)) {
+            tocar(t, { ...lote, cantidadInicial: n(lote.cantidadVendida), costo: 0 });
             cambio = true;
           }
           continue;
         }
-        // cantidad > 0: el lote debe existir y aportar esa existencia.
+        // cantidad > 0: el lote debe existir. Si existe NO se ajusta
+        // su disponible: baja al vender y «reponer» lo vendido en
+        // cada carga inventaba stock y valor (14→16, 60→80).
         if (!lote) {
           const original = ajustes.value.find((a) => a.id === comp.corrigeA);
-          const ef = original ? efectivoAjuste(original, ajustes.value, lotes) : null;
-          const valorComp = ef
-            ? Math.max(
-                0,
-                contribucion(ef.cantidad, ef.valor) -
-                  contribucion(n(original?.cantidad), original ? valorFila(original, lotes) : 0)
-              )
-            : 0;
+          // Valor de ESTE compensatorio: aporte efectivo total menos
+          // el original y los demás compensatorios (puede haber uno
+          // por período; el total ya no es de esta fila sola).
+          let valorComp = 0;
+          if (original) {
+            const ef = efectivoAjuste(original, ajustes.value, lotes);
+            const aporteOtros = compensatorios
+              .filter((c) => c.corrigeA === original.id && c.id !== comp.id)
+              .reduce((s, c) => s + contribucion(n(c.cantidad), valorFila(c, lotes)), 0);
+            valorComp = Math.max(
+              0,
+              contribucion(ef.cantidad, ef.valor) -
+                contribucion(n(original.cantidad), valorFila(original, lotes)) -
+                aporteOtros
+            );
+          }
           fijarLoteSobrante(
             t,
             comp.id,
@@ -453,16 +497,8 @@ export const useAjustesStore = defineStore('ajustes', () => {
             },
             n(comp.cantidad),
             valorComp,
-            idLoteCompensatorio(comp.corrigeA as string)
+            'lote-' + comp.id
           );
-          cambio = true;
-        } else if (Math.abs(disponible(lote) - n(comp.cantidad)) > 1e-9) {
-          // Disponible distinto: inicial = cantidad + vendido, mismo
-          // costo (el valor sigue saliendo del lote).
-          tocar(t, {
-            ...lote,
-            cantidadInicial: q(n(comp.cantidad) + n(lote.cantidadVendida)),
-          });
           cambio = true;
         }
       }
@@ -614,34 +650,52 @@ export const useAjustesStore = defineStore('ajustes', () => {
           : null;
       const despuesValor = despuesCantidad > 0 ? m(despuesCantidad * (costoUnit as number)) : 0; // merma: se calcula al consumir
       const periodoCerrado = fechaEnPeriodoCerrado(original.fecha, configStore.periodoInicio);
+      const previos = todos.filter((a) => a.corrigeA === original.id);
+      // Con compensatorios ya creados se sigue por compensatorio
+      // aunque la fecha del original caiga en el período actual
+      // (período movido o sync): corregir en la fila duplicaría.
+      const usarCompensatorio = periodoCerrado || previos.length > 0;
+      const quedan = stockDe(t.lotes, original.productoId);
 
       // No-op: ya vale eso (doble toque o misma corrección en el otro
-      // teléfono ya sincronizada). En sobrante también manda el costo.
+      // teléfono ya sincronizada). En sobrante también manda el
+      // costo. Pero antes de darlo por bueno se verifica el
+      // compensatorio/lote contra lo que la fila implica: si el
+      // ganador LWW fue otro, se reescribe sin rastro nuevo (como el
+      // espejo del abono con espejoOk).
       const mismoValor = despuesCantidad <= 0 || Math.abs(despuesValor - antes.valor) <= 1e-9;
       if (despuesCantidad === antes.cantidad && mismoValor) {
+        const reparado = await repararDesajuste(t, original, todos, antes, ahora, refs, usarCompensatorio);
+        if (reparado) await escribirTrabajo(t);
         resultado = {
           sinCambio: true,
           ajuste: original,
           antesCantidad: antes.cantidad,
-          despuesCantidad,
+          despuesCantidad: reparado ? reparado.cantidad : despuesCantidad,
           antesValor: antes.valor,
-          despuesValor: antes.valor,
-          stockDespues: stockDe(lotes, original.productoId),
+          despuesValor: reparado ? reparado.valor : antes.valor,
+          stockDespues: stockDe(t.lotes, original.productoId),
           periodoCerrado,
         };
         return;
       }
 
       const delta = q(despuesCantidad - antes.cantidad);
-      const quedan = stockDe(t.lotes, original.productoId);
       if (delta < 0 && Math.abs(delta) > quedan + 1e-9) {
-        throw new Error(mensajeSinStock(original.productoNombre, Math.max(0, quedan), Math.abs(delta)));
+        throw new Error(
+          mensajeSinStock(
+            original.productoNombre,
+            Math.max(0, quedan),
+            Math.abs(delta),
+            describirTope(q(antes.cantidad - Math.max(0, quedan)))
+          )
+        );
       }
 
       let valorFinal = despuesValor;
-      if (!periodoCerrado) {
+      if (!usarCompensatorio) {
         valorFinal = corregirEnSuFila(t, original, antes, despuesCantidad, costoUnit, ahora);
-        ajustarStockObjetivo(t, original, q(quedan + delta));
+        const resto = ajustarStockObjetivo(t, original, q(quedan + delta));
         const correccion: CorreccionAjuste = {
           id: genId('corr'),
           fecha: ahora,
@@ -651,11 +705,17 @@ export const useAjustesStore = defineStore('ajustes', () => {
           antesValor: antes.valor,
           despuesValor: valorFinal,
         };
+        const usosFila =
+          despuesCantidad > 0
+            ? resto.length > 0
+              ? resto
+              : undefined
+            : [...((t as TrabajoConUsos).usosFinales || []), ...resto];
         const fila: Ajuste = {
           ...original,
           cantidad: despuesCantidad,
           costoPerdida: despuesCantidad < 0 ? valorFinal : 0,
-          lotesUsados: (t as TrabajoConUsos).usosFinales,
+          lotesUsados: usosFila && usosFila.length > 0 ? usosFila : undefined,
           correcciones: [...correccionesDe(original), correccion],
           anulado: despuesCantidad === 0 ? true : undefined,
         };
@@ -674,9 +734,18 @@ export const useAjustesStore = defineStore('ajustes', () => {
         return;
       }
 
-      // Período cerrado: compensatorio fechado hoy.
-      valorFinal = await corregirPeriodoCerrado(t, original, todos, antes, despuesCantidad, costoUnit, ahora, refs);
-      ajustarStockObjetivo(t, original, q(quedan + delta));
+      // Período cerrado (o compensatorios previos): compensatorio
+      // del período actual fechado hoy, delta desde lo ya compensado.
+      valorFinal = await corregirPeriodoCerrado(
+        t,
+        original,
+        todos,
+        despuesCantidad,
+        costoUnit,
+        ahora,
+        refs,
+        q(quedan + delta)
+      );
       const correccion: CorreccionAjuste = {
         id: genId('corr'),
         fecha: ahora,
@@ -685,7 +754,7 @@ export const useAjustesStore = defineStore('ajustes', () => {
         despuesCantidad,
         antesValor: antes.valor,
         despuesValor: valorFinal,
-        compensatorioId: idAjusteCompensatorio(original.id),
+        compensatorioId: idAjusteCompensatorio(original.id, configStore.periodoInicio),
       };
       const fila: Ajuste = {
         ...original,
@@ -707,7 +776,7 @@ export const useAjustesStore = defineStore('ajustes', () => {
     });
 
     const r = resultado as unknown as ResultadoCorregirAjuste;
-    if (!r.sinCambio) {
+    if (!r.sinCambio || refs.length > 1) {
       await recargarStoresRefs(refs, 'ajustes', 'lotes', 'asientos').catch((e) =>
         console.warn('corregir ajuste: no se pudieron regenerar los asientos (la corrección ya está guardada)', e)
       );
@@ -716,15 +785,131 @@ export const useAjustesStore = defineStore('ajustes', () => {
   }
 
   /**
-   * Deja la existencia exactamente en el objetivo (stock de antes +
-   * delta). Si sobra (p. ej. el lote sobrante ya se había vendido y
-   * no pudo bajar su disponible), el resto se consume por FIFO; si
-   * falta, algo cambió bajo los pies y se deshace todo.
+   * No-op que repara desajuste de sync: la fila (original + rastro)
+   * implica una cantidad/valor efectivos; si el compensatorio o el
+   * lote ganador LWW no coincide, se reescribe el del período actual
+   * (o el lote) sin rastro nuevo. Devuelve la cantidad/valor que la
+   * fila implica si reparó algo, o null si ya cuadraba.
    */
-  function ajustarStockObjetivo(t: TrabajoLotes, original: Ajuste, objetivo: number): void {
+  async function repararDesajuste(
+    t: TrabajoLotes,
+    original: Ajuste,
+    todos: Ajuste[],
+    antes: { cantidad: number; valor: number },
+    ahora: string,
+    refs: RefAfectado[],
+    usarCompensatorio: boolean
+  ): Promise<{ cantidad: number; valor: number } | null> {
+    const rastro = correccionesDe(original);
+    const ultima = rastro[rastro.length - 1];
+    if (usarCompensatorio) {
+      // Lo que la fila implica: el después del último rastro; sin
+      // rastro, el original tal cual (compensatorio implicado 0).
+      const objetivoCantidad = ultima ? q(n(ultima.despuesCantidad)) : q(n(original.cantidad));
+      const objetivoValor = ultima ? m(Math.max(0, n(ultima.despuesValor))) : valorFila(original, t.lotes);
+      const previos = todos.filter((a) => a.corrigeA === original.id);
+      const cantidadComps = q(previos.reduce((s, c) => s + n(c.cantidad), 0));
+      const aporteComps = m(previos.reduce((s, c) => s + contribucion(n(c.cantidad), valorFila(c, t.lotes)), 0));
+      const aporteImplicado = m(
+        contribucion(objetivoCantidad, objetivoValor) - contribucion(n(original.cantidad), valorFila(original, t.lotes))
+      );
+      if (
+        q(n(original.cantidad) + cantidadComps) === objetivoCantidad &&
+        Math.abs(aporteComps - aporteImplicado) <= 1e-9
+      ) {
+        return null;
+      }
+      const quedan = stockDe(t.lotes, original.productoId);
+      const delta = q(objetivoCantidad - antes.cantidad);
+      if (delta < 0 && Math.abs(delta) > quedan + 1e-9) {
+        throw new Error(
+          mensajeSinStock(
+            original.productoNombre,
+            Math.max(0, quedan),
+            Math.abs(delta),
+            describirTope(q(antes.cantidad - Math.max(0, quedan)))
+          )
+        );
+      }
+      const costoUnit =
+        objetivoCantidad > 0 && objetivoValor > 0
+          ? m(objetivoValor / objetivoCantidad)
+          : objetivoCantidad > 0
+            ? 0
+            : null;
+      const valorFinal = await corregirPeriodoCerrado(
+        t,
+        original,
+        todos,
+        objetivoCantidad,
+        costoUnit,
+        ahora,
+        refs,
+        q(quedan + delta)
+      );
+      return { cantidad: objetivoCantidad, valor: valorFinal };
+    }
+    // En su fila: el lote del sobrante debe reflejar cantidad/valor.
+    if (antes.cantidad > 0) {
+      const lote = loteOrigen(t.lotes, original.id);
+      const vendida = lote ? n(lote.cantidadVendida) : 0;
+      const inicialObjetivo = q(Math.max(antes.cantidad, vendida));
+      const cuadra =
+        lote &&
+        q(n(lote.cantidadInicial)) === inicialObjetivo &&
+        Math.abs(m(n(lote.cantidadInicial) * n(lote.costo)) - antes.valor) <= 1e-9;
+      if (cuadra) return null;
+      // Restaurar el resto registrado antes de fijar, como al
+      // corregir; el resto nuevo se registra en la fila sin rastro.
+      const restoPrevio = Array.isArray(original.lotesUsados) ? original.lotesUsados : [];
+      if (restoPrevio.length > 0) restaurar(t, restoPrevio);
+      const quedan = stockDe(t.lotes, original.productoId);
+      const loteActual = loteOrigen(t.lotes, original.id);
+      const dispActual = loteActual ? disponible(loteActual) : 0;
+      const dispObjetivo = q(Math.max(0, antes.cantidad - vendida));
+      const restoCorrecto = q(Math.max(0, vendida - antes.cantidad));
+      fijarLoteSobrante(
+        t,
+        original.id,
+        { productoId: original.productoId, productoNombre: original.productoNombre, fecha: ahora },
+        antes.cantidad,
+        antes.valor
+      );
+      // La existencia correcta sale de cambiar el disponible del
+      // lote ganador por el objetivo y consumir el resto si lo
+      // vendido supera la cantidad; no de volver al stock de antes.
+      const resto = ajustarStockObjetivo(t, original, q(quedan - dispActual + dispObjetivo - restoCorrecto));
+      await P(db.ajustes, {
+        ...original,
+        lotesUsados: resto.length > 0 ? resto : undefined,
+      });
+      refs.push({ tabla: 'ajustes', id: original.id });
+      return { cantidad: antes.cantidad, valor: antes.valor };
+    }
+    if (antes.cantidad <= 0) {
+      const lote = loteOrigen(t.lotes, original.id);
+      if (lote && (disponible(lote) > 0 || m(n(lote.cantidadInicial) * n(lote.costo)) > 0)) {
+        quitarLoteSobrante(t, original.id);
+        refs.push({ tabla: 'ajustes', id: original.id });
+        return { cantidad: antes.cantidad, valor: antes.valor };
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Deja la existencia exactamente en el objetivo (stock de antes +
+   * delta). Si sobra (p. ej. la cantidad corregida quedó por debajo
+   * de lo ya vendido del lote sobrante), el resto se consume por
+   * FIFO y se devuelve como usos para registrarlo en lotesUsados
+   * (nunca consumir lotes ajenos sin rastro ni costo); si falta,
+   * algo cambió bajo los pies y se deshace todo.
+   */
+  function ajustarStockObjetivo(t: TrabajoLotes, original: Ajuste, objetivo: number): LoteUsado[] {
     const exceso = q(stockDe(t.lotes, original.productoId) - objetivo);
-    if (exceso > 1e-9) consumir(t, original.productoId, exceso, original.productoNombre);
-    else if (exceso < -1e-9) throw new Error(MENSAJE_LOTE_CAMBIO);
+    if (exceso > 1e-9) return consumir(t, original.productoId, exceso, original.productoNombre).usos;
+    if (exceso < -1e-9) throw new Error(MENSAJE_LOTE_CAMBIO);
+    return [];
   }
 
   /** Trabajo con los usos finales de la fila corregida en su sitio. */
@@ -777,6 +962,13 @@ export const useAjustesStore = defineStore('ajustes', () => {
             fecha: ahora,
           });
         }
+      } else if (antes.cantidad > 0) {
+        // Era sobrante: si la cantidad anterior quedó por debajo de
+        // lo vendido, el resto consumido de otros lotes quedó en
+        // lotesUsados; se restaura antes de fijar el lote y el
+        // resto nuevo (si lo hay) lo registra ajustarStockObjetivo.
+        const restoPrevio = Array.isArray(original.lotesUsados) ? original.lotesUsados : [];
+        if (restoPrevio.length > 0) restaurar(t, restoPrevio);
       } else if (antes.cantidad === 0) {
         // Anulado que venía de un sobrante: al anular se consumió
         // existencia (su lote y el resto por FIFO) y esos usos
@@ -814,7 +1006,9 @@ export const useAjustesStore = defineStore('ajustes', () => {
       // en la fila para poder revivir o volver a sobrante sin perder
       // qué existencia se consumió.
       const deSuLote = Math.min(disp, aQuitar);
+      const restoPrevio = Array.isArray(original.lotesUsados) ? original.lotesUsados : [];
       const usosTotales: LoteUsado[] = [
+        ...restoPrevio,
         ...(lote && deSuLote > 0 ? [{ loteId: lote.id, cantidad: deSuLote, costo: n(lote.costo) }] : []),
         ...usosResto,
       ];
@@ -908,67 +1102,95 @@ export const useAjustesStore = defineStore('ajustes', () => {
   }
 
   /**
-   * Período cerrado: deja el efecto en compensatorio(s) fechados hoy
-   * y devuelve el valor final efectivo. Deshace primero el efecto de
-   * los compensatorios anteriores y aplica el nuevo, para que
-   * re-corregir recalcule contra el original y nunca apile.
+   * Período cerrado: deja el efecto en el compensatorio DEL PERÍODO
+   * ACTUAL fechado hoy y devuelve el valor final efectivo.
+   *
+   * Base = original + compensatorios de períodos anteriores
+   * (congelados, incluido el viejo sin sufijo): no se tocan ni se
+   * refechan, porque la foto de su cierre ya los incluye. El
+   * compensatorio actual (`corr-<id>-<periodoInicio>`) lleva solo el
+   * delta desde esa base hasta la cantidad corregida, en cantidad y
+   * en valor. Re-corregir en el mismo período deshace y recrea solo
+   * el actual; re-corregir tras un cierre escribe el delta que falta
+   * en el período nuevo (antes se recalculaba entero contra el
+   * original y la ganancia disponible lo contaba dos veces).
    *
    * El valor final de una merma no se estima a promedio: sale del
    * consumo/restauración real de lotes contra el original (cola de
    * los lotes usados al devolver, FIFO al quitar más), igual que en
-   * la misma fila. Se simula sobre una copia para decidir si el
-   * delta único puede llevar ese valor o hace falta el par
-   * reversión + nuevo (cambio de costo con signo contrario).
+   * la misma fila. Se simula sobre una copia deshaciendo todos los
+   * compensatorios para decidir el valor y si el delta único puede
+   * llevarlo o hace falta el par reversión de la base + registro
+   * corregido (cambio de costo con signo contrario).
+   *
+   * `objetivoStock` es la existencia final (antes + delta): el resto
+   * que sobre al fijar lotes por debajo de lo vendido se consume
+   * FIFO y queda en lotesUsados de la fila compensatoria positiva.
    */
   async function corregirPeriodoCerrado(
     t: TrabajoLotes,
     original: Ajuste,
     todos: Ajuste[],
-    antes: { cantidad: number; valor: number },
     despuesCantidad: number,
     costoUnit: number | null,
     ahora: string,
-    refs: RefAfectado[]
+    refs: RefAfectado[],
+    objetivoStock: number
   ): Promise<number> {
-    void antes;
-    const idComp = idAjusteCompensatorio(original.id);
+    const periodoInicio = configStore.periodoInicio;
+    const idComp = idAjusteCompensatorio(original.id, periodoInicio);
     const idNuevo = idComp + '-nuevo';
     const previos = todos.filter((a) => a.corrigeA === original.id);
+    const actuales = previos.filter((a) => a.id === idComp || a.id === idNuevo);
+    const congelados = previos.filter((a) => a.id !== idComp && a.id !== idNuevo);
     const valorOriginal = valorFila(original, t.lotes);
     const aporteOriginal = contribucion(n(original.cantidad), valorOriginal);
-    const cantidadComp = q(despuesCantidad - n(original.cantidad));
+    const baseCantidad = q(n(original.cantidad) + congelados.reduce((s, c) => s + n(c.cantidad), 0));
+    const aporteBase = m(
+      aporteOriginal + congelados.reduce((s, c) => s + contribucion(n(c.cantidad), valorFila(c, t.lotes)), 0)
+    );
+    const cantidadCompTotal = q(despuesCantidad - n(original.cantidad));
     const datosLote = {
       productoId: original.productoId,
       productoNombre: original.productoNombre,
       fecha: ahora,
     };
+    // Lotes que aportan la base sobrante: primero el del original y
+    // los de compensatorios congelados positivos, al consumir.
+    const prioridadBase = [
+      loteOrigen(t.lotes, original.id)?.id,
+      ...congelados.filter((c) => n(c.cantidad) > 0).map((c) => loteOrigen(t.lotes, c.id)?.id),
+    ].filter(Boolean) as string[];
 
-    // Valor final según el consumo real del compensatorio único,
-    // simulado tras deshacer los previos sobre una copia.
+    // Valor final según el consumo real contra el original,
+    // simulado tras deshacer TODOS los compensatorios en una copia
+    // (la base real no se toca; solo se valora).
     const sim = nuevoTrabajo(t.lotes);
-    for (const previo of [...previos].reverse()) deshacerCompensatorio(sim, previo);
+    deshacerCompensatorios(sim, previos);
     let valorFinal: number;
     if (despuesCantidad > 0) {
       valorFinal = m(despuesCantidad * (costoUnit as number));
     } else if (despuesCantidad === 0) {
       valorFinal = 0;
-    } else if (cantidadComp > 0) {
+    } else if (cantidadCompTotal > 0) {
       // Original era merma y se devuelve parte: la pérdida que queda
       // es la original menos el costo de la cola restaurada.
       const usos = Array.isArray(original.lotesUsados) ? original.lotesUsados : [];
       const totalUsado = q(usos.reduce((sum, u) => sum + n(u.cantidad), 0));
-      let restaurado = costoCola(usos, Math.min(cantidadComp, totalUsado));
-      if (cantidadComp > totalUsado && n(original.cantidad) !== 0) {
+      let restaurado = costoCola(usos, Math.min(cantidadCompTotal, totalUsado));
+      if (cantidadCompTotal > totalUsado && n(original.cantidad) !== 0) {
         // Merma vieja sin lotesUsados: promedio de la pérdida.
-        restaurado = m(restaurado + ((cantidadComp - totalUsado) * valorOriginal) / Math.abs(n(original.cantidad)));
+        restaurado = m(
+          restaurado + ((cantidadCompTotal - totalUsado) * valorOriginal) / Math.abs(n(original.cantidad))
+        );
       }
       valorFinal = m(Math.max(0, valorOriginal - restaurado));
-    } else if (cantidadComp < 0) {
+    } else if (cantidadCompTotal < 0) {
       const loteOriginal = loteOrigen(sim.lotes, original.id);
       const { usos, costoTotal } = consumir(
         sim,
         original.productoId,
-        Math.abs(cantidadComp),
+        Math.abs(cantidadCompTotal),
         original.productoNombre,
         loteOriginal?.id
       );
@@ -977,101 +1199,114 @@ export const useAjustesStore = defineStore('ajustes', () => {
     } else {
       valorFinal = valorOriginal;
     }
-    const aporteComp = m(contribucion(despuesCantidad, valorFinal) - aporteOriginal);
+    const cantidadActual = q(despuesCantidad - baseCantidad);
+    const aporteActual = m(contribucion(despuesCantidad, valorFinal) - aporteBase);
     // El delta único representa el valor si los signos coinciden (o
-    // ambos son cero). Si no, reversión + nuevo.
+    // ambos son cero). Si no, reversión de la base + nuevo.
     const modoPar = !(
-      (cantidadComp > 0 && aporteComp >= 0) ||
-      (cantidadComp < 0 && aporteComp <= 0) ||
-      (cantidadComp === 0 && aporteComp === 0)
+      (cantidadActual > 0 && aporteActual >= 0) ||
+      (cantidadActual < 0 && aporteActual <= 0) ||
+      (cantidadActual === 0 && aporteActual === 0)
     );
 
-    // Deshacer compensatorios previos (en orden inverso).
-    for (const previo of [...previos].reverse()) {
-      deshacerCompensatorio(t, previo);
-    }
+    // Deshacer solo los compensatorios del período actual.
+    deshacerCompensatorios(t, actuales);
+
+    const filaBase = (id: string, cantidad: number): Ajuste => ({
+      id,
+      fecha: ahora,
+      productoId: original.productoId,
+      productoNombre: original.productoNombre,
+      cantidad,
+      motivo: 'error',
+      costoPerdida: 0,
+      corrigeA: original.id,
+    });
 
     if (!modoPar) {
-      // Fila única corr-<id>: cantidad = delta contra el original.
-      const comp: Ajuste = {
-        id: idComp,
-        fecha: ahora,
-        productoId: original.productoId,
-        productoNombre: original.productoNombre,
-        cantidad: cantidadComp,
-        motivo: 'error',
-        costoPerdida: 0,
-        corrigeA: original.id,
-      };
-      if (cantidadComp > 0) {
-        fijarLoteSobrante(t, idComp, datosLote, cantidadComp, aporteComp, idLoteCompensatorio(original.id));
-      } else if (cantidadComp < 0) {
-        const loteOriginal = loteOrigen(t.lotes, original.id);
+      const comp = filaBase(idComp, cantidadActual);
+      if (cantidadActual > 0) {
+        fijarLoteSobrante(t, idComp, datosLote, cantidadActual, aporteActual, 'lote-' + idComp);
+      } else if (cantidadActual < 0) {
         const { usos } = consumir(
           t,
           original.productoId,
-          Math.abs(cantidadComp),
+          Math.abs(cantidadActual),
           original.productoNombre,
-          loteOriginal?.id
+          prioridadBase
         );
         comp.lotesUsados = usos;
-        comp.costoPerdida = m(-aporteComp);
+        comp.costoPerdida = m(-aporteActual);
       } else {
         quitarLoteSobrante(t, idComp);
       }
+      const resto = ajustarStockObjetivo(t, original, objetivoStock);
+      if (resto.length > 0 && cantidadActual > 0) comp.lotesUsados = resto;
       await P(db.ajustes, comp);
       refs.push({ tabla: 'ajustes', id: idComp });
-      // Si antes hubo modo par, la fila -nuevo queda en cero.
-      if (previos.some((previo) => previo.id === idNuevo)) {
-        await P(db.ajustes, {
-          id: idNuevo,
-          fecha: ahora,
-          productoId: original.productoId,
-          productoNombre: original.productoNombre,
-          cantidad: 0,
-          motivo: 'error',
-          costoPerdida: 0,
-          corrigeA: original.id,
-        });
+      // Si antes hubo modo par en este período, la fila -nuevo queda
+      // en cero (su lote ya se deshizo arriba).
+      if (actuales.some((previo) => previo.id === idNuevo)) {
+        await P(db.ajustes, filaBase(idNuevo, 0));
         quitarLoteSobrante(t, idNuevo);
         refs.push({ tabla: 'ajustes', id: idNuevo });
       }
       return valorFinal;
     }
 
-    // Modo par: reversión del original + registro corregido, cada
-    // fila con su valor completo por los lectores (sobrante = lote,
-    // merma = costoPerdida). Si el original añadía existencia, el
+    // Base con cantidad y valor de signos opuestos (solo por
+    // desajuste LWW: una base correcta es un objetivo anterior y
+    // sus signos coinciden): la reversión llevaría valor negativo,
+    // que la validación rechaza. Par genérico que suma la misma
+    // cantidad y el mismo aporte con filas válidas: la fila con el
+    // aporte lleva el valor y la otra va a costo 0.
+    if (baseCantidad * aporteBase < 0) {
+      const comp = filaBase(idComp, 0);
+      const nuevo = filaBase(idNuevo, 0);
+      if (aporteActual > 0) {
+        const cantPos = cantidadActual > 0 ? cantidadActual : Math.max(1, Math.abs(cantidadActual));
+        comp.cantidad = q(cantPos);
+        fijarLoteSobrante(t, idComp, datosLote, comp.cantidad, aporteActual, 'lote-' + idComp);
+        const cantNeg = q(cantPos - cantidadActual);
+        nuevo.cantidad = q(-cantNeg);
+        if (cantNeg > 0) {
+          const loteComp = loteOrigen(t.lotes, idComp);
+          nuevo.lotesUsados = consumir(t, original.productoId, cantNeg, original.productoNombre, loteComp?.id).usos;
+        }
+        nuevo.costoPerdida = 0;
+      } else {
+        const cantNeg = cantidadActual < 0 ? Math.abs(cantidadActual) : Math.max(1, cantidadActual);
+        const cantPos = q(cantNeg + cantidadActual);
+        nuevo.cantidad = cantPos;
+        if (cantPos > 0) fijarLoteSobrante(t, idNuevo, datosLote, cantPos, 0, 'lote-' + idNuevo);
+        comp.cantidad = q(-cantNeg);
+        const loteNuevo = loteOrigen(t.lotes, idNuevo);
+        comp.lotesUsados = consumir(t, original.productoId, cantNeg, original.productoNombre, loteNuevo?.id).usos;
+        comp.costoPerdida = m(-aporteActual);
+      }
+      const resto = ajustarStockObjetivo(t, original, objetivoStock);
+      if (resto.length > 0 && comp.cantidad > 0) comp.lotesUsados = resto;
+      await P(db.ajustes, comp);
+      refs.push({ tabla: 'ajustes', id: idComp });
+      await P(db.ajustes, nuevo);
+      refs.push({ tabla: 'ajustes', id: idNuevo });
+      return valorFinal;
+    }
+
+    // Modo par: reversión de la base + registro corregido, cada fila
+    // con su valor completo por los lectores (sobrante = lote,
+    // merma = costoPerdida). Si la base añadía existencia, el
     // registro nuevo entra primero: revertir antes quitaría
     // existencia que el nuevo vuelve a poner y podría bloquear por
     // stock aunque el neto quepa.
-    const reversion: Ajuste = {
-      id: idComp,
-      fecha: ahora,
-      productoId: original.productoId,
-      productoNombre: original.productoNombre,
-      cantidad: q(-n(original.cantidad)),
-      motivo: 'error',
-      costoPerdida: 0,
-      corrigeA: original.id,
-    };
-    const nuevo: Ajuste = {
-      id: idNuevo,
-      fecha: ahora,
-      productoId: original.productoId,
-      productoNombre: original.productoNombre,
-      cantidad: despuesCantidad,
-      motivo: 'error',
-      costoPerdida: 0,
-      corrigeA: original.id,
-    };
+    const reversion = filaBase(idComp, q(-baseCantidad));
+    const nuevo = filaBase(idNuevo, despuesCantidad);
     const aplicarReversion = () => {
       if (reversion.cantidad > 0) {
-        fijarLoteSobrante(t, idComp, datosLote, reversion.cantidad, valorOriginal, idLoteCompensatorio(original.id));
+        fijarLoteSobrante(t, idComp, datosLote, reversion.cantidad, m(-aporteBase), 'lote-' + idComp);
       } else if (reversion.cantidad < 0) {
-        const loteOriginal = loteOrigen(t.lotes, original.id);
         const loteNuevo = loteOrigen(t.lotes, idNuevo);
-        const prioridad = [loteOriginal?.id, loteNuevo?.id].filter(Boolean) as string[];
+        const prioridad = [...prioridadBase, ...(loteNuevo ? [loteNuevo.id] : [])];
         const { usos } = consumir(
           t,
           original.productoId,
@@ -1080,14 +1315,14 @@ export const useAjustesStore = defineStore('ajustes', () => {
           prioridad
         );
         reversion.lotesUsados = usos;
-        reversion.costoPerdida = valorOriginal;
+        reversion.costoPerdida = m(aporteBase);
       } else {
         quitarLoteSobrante(t, idComp);
       }
     };
     const aplicarNuevo = () => {
       if (despuesCantidad > 0) {
-        fijarLoteSobrante(t, idNuevo, datosLote, despuesCantidad, valorFinal);
+        fijarLoteSobrante(t, idNuevo, datosLote, despuesCantidad, valorFinal, 'lote-' + idNuevo);
       } else if (despuesCantidad < 0) {
         const { usos, costoTotal } = consumir(
           t,
@@ -1102,12 +1337,17 @@ export const useAjustesStore = defineStore('ajustes', () => {
         quitarLoteSobrante(t, idNuevo);
       }
     };
-    if (n(original.cantidad) > 0) {
+    if (baseCantidad > 0) {
       aplicarNuevo();
       aplicarReversion();
     } else {
       aplicarReversion();
       aplicarNuevo();
+    }
+    const resto = ajustarStockObjetivo(t, original, objetivoStock);
+    if (resto.length > 0) {
+      if (despuesCantidad > 0) nuevo.lotesUsados = resto;
+      else if (reversion.cantidad > 0) reversion.lotesUsados = resto;
     }
     await P(db.ajustes, reversion);
     refs.push({ tabla: 'ajustes', id: idComp });
@@ -1116,21 +1356,24 @@ export const useAjustesStore = defineStore('ajustes', () => {
     return valorFinal;
   }
 
+  /** Deshace varios compensatorios: primero los que consumen. */
+  function deshacerCompensatorios(t: TrabajoLotes, previos: Ajuste[]): void {
+    for (const previo of previos.filter((a) => n(a.cantidad) < 0)) deshacerCompensatorio(t, previo);
+    for (const previo of previos.filter((a) => n(a.cantidad) >= 0)) deshacerCompensatorio(t, previo);
+  }
+
   /** Deshace el efecto en lotes de un compensatorio previo. */
   function deshacerCompensatorio(t: TrabajoLotes, previo: Ajuste): void {
     if (n(previo.cantidad) > 0) {
-      const lote = loteOrigen(t.lotes, previo.id);
-      if (lote) {
-        const disp = disponible(lote);
-        if (disp > 0) {
-          // Quitar la existencia que aportaba: consumir de su lote.
-          tocar(t, { ...lote, cantidadVendida: q(n(lote.cantidadVendida) + disp) });
-        }
-        quitarLoteSobrante(t, previo.id);
-      }
-      // Si el compensatorio restauró lotes usados del original (modo
-      // par viejo), esos usos no están en la fila: nada que deshacer
-      // por aquí; el stock neto se valida contra el delta total.
+      // Resto registrado (cantidad por debajo de lo vendido): se
+      // restaura lo consumido de otros lotes.
+      const resto = Array.isArray(previo.lotesUsados) ? previo.lotesUsados : [];
+      if (resto.length > 0) restaurar(t, resto);
+      // Su lote deja de aportar lo disponible sin tocar lo vendido:
+      // neutralizar (inicial = vendido) o borrar si no se vendió.
+      // Consumir el disponible como «vendido» contaminaba el vendido
+      // real y al recrear el lote se inventaba o faltaba existencia.
+      quitarLoteSobrante(t, previo.id);
     } else if (n(previo.cantidad) < 0) {
       const usos = Array.isArray(previo.lotesUsados) ? previo.lotesUsados : [];
       if (usos.length > 0) restaurar(t, usos);

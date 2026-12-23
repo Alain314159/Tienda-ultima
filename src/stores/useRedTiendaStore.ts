@@ -297,6 +297,7 @@ export const useRedTiendaStore = defineStore('redTienda', () => {
     reg: EmparejamientoRecordado,
     fabrica?: (reg: EmparejamientoRecordado) => Promise<Canal>
   ): void {
+    if (nube.syncPausada) return;
     if (controladores.has(reg.remotoDispositivo)) return;
     // El lado lo fija el emparejamiento (ver `rolLocal`); si no lo trae,
     // vale lo deducido de la sesión del empleado.
@@ -359,7 +360,14 @@ export const useRedTiendaStore = defineStore('redTienda', () => {
     opciones: {
       abrirCanal?: (reg: EmparejamientoRecordado) => Promise<Canal>;
     } = {}
-  ): Promise<'ok' | 'sin-equipo' | 'sin-emparejar'> {
+  ): Promise<'ok' | 'sin-equipo' | 'sin-emparejar' | 'en-pausa'> {
+    // Pausa tras restaurar: el canal persistente no se abre ni se
+    // reabre hasta reanudar; lo restaurado no puede pasar al otro
+    // teléfono por WiFi saltándose la pausa de la nube.
+    if (nube.syncPausada) {
+      detener();
+      return 'en-pausa';
+    }
     if (iniciado) return 'ok';
     const hay = await actualizarHayEquipo();
     if (!hay) {
@@ -406,6 +414,7 @@ export const useRedTiendaStore = defineStore('redTienda', () => {
 
   /** Al volver la red o el primer plano, reintentar los canales caídos. */
   function reintentarSiToca(): void {
+    if (nube.syncPausada) return;
     if (!iniciado) return;
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
     for (const ctrl of controladores.values()) ctrl.reintentarAhora();
@@ -413,6 +422,7 @@ export const useRedTiendaStore = defineStore('redTienda', () => {
 
   /** Empuje inmediato por local (al cobrar o «Sincronizar ahora»). */
   async function empujarAhora(): Promise<boolean> {
+    if (nube.syncPausada) return false;
     let alguno = false;
     for (const ctrl of controladores.values()) {
       try {
@@ -432,6 +442,7 @@ export const useRedTiendaStore = defineStore('redTienda', () => {
    * segundos y relee el resumen.
    */
   async function pedirCambiosPendientes(): Promise<void> {
+    if (nube.syncPausada) return;
     for (const ctrl of controladores.values()) {
       try {
         await ctrl.pedirCambios();
@@ -447,6 +458,7 @@ export const useRedTiendaStore = defineStore('redTienda', () => {
    * 'sin-conexion' si no hay ni sesión de nube.
    */
   async function sincronizarAhora(): Promise<'local' | 'nube' | 'sin-conexion'> {
+    if (nube.syncPausada) return 'sin-conexion';
     if (!hayEquipo.value) return 'sin-conexion';
     if ([...controladores.values()].some((c) => c.estado === 'conectado')) {
       await empujarAhora();
@@ -481,6 +493,7 @@ export const useRedTiendaStore = defineStore('redTienda', () => {
       ultimoContacto: new Date().toISOString(),
     };
     recordarEmparejamiento(almacenGlobal(), reg);
+    if (nube.syncPausada) return;
     if (iniciado && !controladores.has(reg.remotoDispositivo)) {
       crearControlador(reg);
       recalcularEstado();

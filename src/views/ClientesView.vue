@@ -87,7 +87,7 @@
               Vence el {{ fmtFechaCorta(f.fechaVencimiento) }}
               <b v-if="esFiadoVencido(f)" class="neg"> · VENCIDO</b>
             </div>
-            <ListaAbonosFiado :fiado="f" @corregido="trasAbono" />
+            <ListaAbonosFiado :fiado="f" :permitir-corregir="!esVarianteEmpleado" @corregido="trasAbono" />
           </div>
           <!-- Oleada 2: abonar/saldar desde la ficha, sin salir a Fiados. -->
           <div class="u-3c03a7ed" v-if="saldoPendienteDe(f) > 0">
@@ -243,7 +243,13 @@ const router = useRouter();
 // si se monta sin router (tests), el prop manda y route.params es el respaldo.
 const props = defineProps({
   id: { type: String, default: '' },
+  // Variante empleado (como en Fiados): corregir abonos es del
+  // dueño; en esa variante la lista no ofrece «Corregir».
+  varianteEmpleado: { type: Boolean, default: false },
 });
+const esVarianteEmpleado = computed(
+  () => CUENTAS_EMPLEADOS_ACTIVO && (props.varianteEmpleado || !!configStore.cfg.modoEmpleado)
+);
 const idActual = computed(() => props.id || (typeof route.params.id === 'string' ? route.params.id : ''));
 
 const sec = 'clientes';

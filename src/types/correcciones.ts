@@ -123,34 +123,61 @@ export function motivoCorreccionFinal(chip: string, textoLibre: string): string 
 }
 
 // ============================================================
-// Ids deterministas de lo compensatorio (diseño §0.5)
+// Ids deterministas de lo compensatorio (diseño §0.5 + por período)
 // ============================================================
 // Si los dos teléfonos corrigen lo mismo a la vez, la fila
 // compensatoria es la misma y gana una sola versión por LWW: no hay
-// doble reversión. Corregir dos veces reutiliza la misma fila
-// recalculando el delta contra el original. Las tres zonas usan
-// estos helpers y no escriben los prefijos a mano.
+// doble reversión.
+//
+// POR PERÍODO (revisión 2026-12-23, P1): el compensatorio lleva el
+// período en el id (`mc-corr-arq-<id>-<periodoInicio>`,
+// `corr-<id>-<periodoInicio>`) y su monto/cantidad es el delta desde
+// lo ya compensado en períodos anteriores. Antes era una sola fila
+// recalculada contra el original y refechada a hoy: si entre dos
+// correcciones hubo un cierre, la foto ya incluía el compensatorio
+// viejo y el nuevo entero entraba otra vez en la ganancia
+// disponible. Ahora el compensatorio de un período cerrado no se
+// toca ni se refechada nunca; re-corregir tras el cierre escribe el
+// del período actual con solo el delta que falta.
+//
+// Compatibilidad: compensatorios ya creados sin sufijo de período
+// (`mc-corr-arq-<id>`, `corr-<id>`, de la OTA anterior en el otro
+// teléfono o de un respaldo) cuentan como ya compensado previo y no
+// se tocan ni se duplican; el del período actual lleva solo el
+// resto. Sin `periodoInicio` los helpers devuelven el id viejo
+// (lectura/compatibilidad y tests puros).
+//
+// El sufijo es el instante de `periodoInicio` en ms: determinista en
+// los dos teléfonos aunque el ISO venga con otro formato, y sin
+// caracteres raros en el id.
 
-/** movCaja compensatorio de corregir un arqueo: `mc-corr-arq-<arqueoId>`. */
-export function idMovCorreccionArqueo(arqueoId: string): string {
-  return 'mc-corr-arq-' + arqueoId;
+/** Sufijo de período para ids compensatorios: ms de periodoInicio. */
+export function sufijoPeriodo(periodoInicio?: string | null): string {
+  if (!periodoInicio) return '';
+  const ms = new Date(periodoInicio).getTime();
+  return isFinite(ms) && ms > 0 ? '-' + String(ms) : '';
 }
 
-/** Ajuste compensatorio de período cerrado: `corr-<ajusteId>`. */
-export function idAjusteCompensatorio(ajusteId: string): string {
-  return 'corr-' + ajusteId;
+/** movCaja compensatorio de corregir un arqueo en un período. */
+export function idMovCorreccionArqueo(arqueoId: string, periodoInicio?: string | null): string {
+  return 'mc-corr-arq-' + arqueoId + sufijoPeriodo(periodoInicio);
 }
 
-/** Lote del ajuste compensatorio cuando devuelve existencia: `lote-corr-<ajusteId>`. */
-export function idLoteCompensatorio(ajusteId: string): string {
-  return 'lote-corr-' + ajusteId;
+/** Ajuste compensatorio de período cerrado, por período de corrección. */
+export function idAjusteCompensatorio(ajusteId: string, periodoInicio?: string | null): string {
+  return 'corr-' + ajusteId + sufijoPeriodo(periodoInicio);
+}
+
+/** Lote del ajuste compensatorio cuando devuelve existencia. */
+export function idLoteCompensatorio(ajusteId: string, periodoInicio?: string | null): string {
+  return 'lote-corr-' + ajusteId + sufijoPeriodo(periodoInicio);
 }
 
 /**
- * `compraId` del lote compensatorio: `aj-corr-<ajusteId>`. Con ese
- * valor el libro diario lo valora solo, porque busca el lote
- * `aj-<id del ajuste compensatorio>` y ese id es `corr-<ajusteId>`.
+ * `compraId` del lote compensatorio: `aj-<id del compensatorio>`.
+ * Con ese valor el libro diario y sobrantesPeriodo lo valoran solos,
+ * porque buscan el lote `aj-<id del ajuste compensatorio>`.
  */
-export function compraIdLoteCompensatorio(ajusteId: string): string {
-  return 'aj-corr-' + ajusteId;
+export function compraIdLoteCompensatorio(ajusteId: string, periodoInicio?: string | null): string {
+  return 'aj-corr-' + ajusteId + sufijoPeriodo(periodoInicio);
 }

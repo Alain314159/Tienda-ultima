@@ -395,10 +395,24 @@ export function useSyncWifi(props: { abierto?: boolean }, emit: (evento: 'cerrar
    * lo dice: hace falta volver a conectar con el código o el QR.
    */
   async function activarCanalPersistente(): Promise<void> {
+    // La pausa tras restaurar vale también para el canal persistente:
+    // activarlo pasaría lo restaurado al otro teléfono por WiFi.
+    if (nube.syncPausada) {
+      toastMsg(
+        'La sincronización está en pausa desde que restauraste un respaldo. Reanúdala antes de sincronizar por WiFi.',
+        TOAST.WARN
+      );
+      return;
+    }
     const r = await red.iniciar();
     if (r === 'sin-equipo')
       toastMsg(
         CUENTAS_EMPLEADOS_ACTIVO ? 'Aún no hay empleados emparejados.' : 'Aún no hay otro teléfono emparejado.',
+        TOAST.WARN
+      );
+    else if (r === 'en-pausa')
+      toastMsg(
+        'La sincronización está en pausa desde que restauraste un respaldo. Reanúdala antes de sincronizar por WiFi.',
         TOAST.WARN
       );
     else if (r === 'sin-emparejar') toastMsg('Falta emparejar con el otro teléfono (código o QR).', TOAST.WARN);

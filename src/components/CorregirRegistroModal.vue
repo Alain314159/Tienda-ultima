@@ -190,7 +190,7 @@
  */
 import { ref, computed, watch, nextTick, useId } from 'vue';
 import { DialogRoot, DialogPortal, DialogOverlay, DialogContent, DialogTitle, DialogDescription } from 'reka-ui';
-import { m } from '../utils/numero';
+import { m, parsearNumeroTexto } from '../utils/numero';
 import { fmtCant } from '../utils/formato';
 import { useUIStore } from '../stores/useUIStore';
 import { useDialogoLocal } from '../composables/useDialogoLocal';
@@ -316,17 +316,20 @@ useDialogoLocal(
 );
 
 /**
- * Parseo estricto de lo tecleado: vacío, texto o separadores de miles
- * no valen (n() los convertiría en 0 o en otro número y un campo
- * vacío parecería una anulación). Acepta coma o punto decimal.
+ * Parseo estricto de lo tecleado con la misma función que n()/
+ * nDinero() (utils/numero): vacío, texto o basura de separadores
+ * («1..5», «1.000.50») no valen — un campo vacío no puede parecer
+ * una anulación ni la basura inventar otro número. Acepta coma o
+ * punto decimal y miles («1.000,50»); en dinero (abono/arqueo y el
+ * costo) un separador con 3 dígitos detrás es miles («10,000» =
+ * 10000, como lo pinta la app), en cantidad no («1,500» = 1.5).
  */
-function parsear(texto: string): number {
-  const t = (texto || '').trim();
-  if (!/^[+-]?(\d+([.,]\d*)?|[.,]\d+)$/.test(t)) return NaN;
-  return m(Number(t.replace(',', '.')));
+function parsear(texto: string, dinero: boolean): number {
+  const x = parsearNumeroTexto(texto, dinero);
+  return isFinite(x) ? m(x) : NaN;
 }
 
-const magnitud = computed(() => parsear(valorTexto.value));
+const magnitud = computed(() => parsear(valorTexto.value, !props.conSigno));
 const valor = computed(() => {
   if (!isFinite(magnitud.value)) return NaN;
   if (!props.conSigno) return magnitud.value;
@@ -339,7 +342,7 @@ const muestraCosto = computed(
     props.costoUnitarioActual !== null &&
     props.costoUnitarioActual !== undefined
 );
-const costoUnitario = computed<number | null>(() => (muestraCosto.value ? parsear(costoTexto.value) : null));
+const costoUnitario = computed<number | null>(() => (muestraCosto.value ? parsear(costoTexto.value, true) : null));
 
 const valorValido = computed(
   () =>

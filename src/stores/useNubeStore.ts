@@ -353,9 +353,22 @@ export const useNubeStore = defineStore('nube', () => {
     }
   }
 
-  /** Pausa la sync de fondo hasta que el usuario la reanude (P1-B). */
+  /**
+   * Pausa la sync hasta que el usuario la reanude (P1-B): nube Y
+   * canal persistente WiFi. Detener la red local aquí es la guarda
+   * que vale también para el empuje automático del canal ya abierto
+   * (no solo para iniciar/empujar a mano): con la pausa activa, lo
+   * restaurado no pasa al otro teléfono por ningún camino.
+   */
   async function pausarSyncFondo(): Promise<void> {
     syncPausada.value = true;
+    try {
+      const { useRedTiendaStore } = await import('./useRedTiendaStore');
+      useRedTiendaStore().detener();
+    } catch {
+      // Sin red local cargada no hay canal que detener; las guardas
+      // de iniciar/empujar consultan syncPausada al abrirlo.
+    }
     try {
       await P(db.config, { key: CLAVE_SYNC_PAUSADA, value: true });
     } catch (e) {
@@ -363,7 +376,7 @@ export const useNubeStore = defineStore('nube', () => {
     }
   }
 
-  /** Reanuda la sync de fondo tras una pausa y sincroniza ahora. */
+  /** Reanuda la sync tras una pausa: nube y canal WiFi vuelven. */
   async function reanudarSyncFondo(): Promise<void> {
     syncPausada.value = false;
     try {
@@ -372,6 +385,12 @@ export const useNubeStore = defineStore('nube', () => {
       Log.warn('nube: no se pudo persistir la reanudación de sync', e);
     }
     void vueltaFondo({ forzar: true });
+    try {
+      const { useRedTiendaStore } = await import('./useRedTiendaStore');
+      void useRedTiendaStore().iniciar();
+    } catch {
+      // La red local se reabre al arrancar o desde SyncWifi.
+    }
   }
 
   /**

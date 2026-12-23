@@ -54,7 +54,7 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue';
 import { DialogRoot, DialogPortal, DialogOverlay, DialogContent, DialogTitle, DialogDescription } from 'reka-ui';
-import { n } from '../utils/numero';
+import { nDinero } from '../utils/numero';
 import { fmt } from '../utils/formato';
 import type { Fiado } from '../types';
 import { useFiadosStore, saldoPendienteDe, ultimoAbonoDe, avisoPlausibilidadAbono } from '../stores/useFiadosStore';
@@ -97,7 +97,7 @@ const abierto = computed(() => !!props.fiado);
 const avisoPlausibilidad = computed(() => {
   const f = props.fiado;
   if (!f || !monto.value.trim()) return null;
-  return avisoPlausibilidadAbono(n(monto.value), saldoPendienteDe(f), f.cliente);
+  return avisoPlausibilidadAbono(nDinero(monto.value), saldoPendienteDe(f), f.cliente);
 });
 // Botón atrás de Android (oleada 2, punto 9): cierra este modal antes
 // de navegar; con monto/nota tecleados pide confirmación.
@@ -123,7 +123,7 @@ function onOpenChange(open: boolean) {
 async function confirmarAbono() {
   const f = props.fiado;
   if (!f) return;
-  const montoNum = n(monto.value);
+  const montoNum = nDinero(monto.value);
   if (!isFinite(montoNum) || montoNum <= 0) {
     toastMsg('Escribe un monto mayor que 0', TOAST.BAD);
     return;

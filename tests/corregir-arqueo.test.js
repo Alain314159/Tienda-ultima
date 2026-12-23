@@ -86,7 +86,10 @@ async function sembrarArqueo({ capital = 1000, contado = 1500, nota = '', billet
   return { caja, arqueo, cfg };
 }
 
-const compensatorioDe = (id) => db.movCaja.get(idMovCorreccionArqueo(id));
+// Compensatorio del período actual: id con sufijo de período
+// (mc-corr-arq-<id>-<periodoInicio>); se busca por prefijo.
+const compensatorioDe = async (id) =>
+  (await db.movCaja.toArray()).find((x) => x.id.startsWith(idMovCorreccionArqueo(id)));
 
 describe('corregirArqueo: caja, diferencia y libro cuadran', () => {
   it('arqueo nuevo guarda el id de su movimiento; si cuadró, no hay movimiento ni movId', async () => {
@@ -141,7 +144,7 @@ describe('corregirArqueo: caja, diferencia y libro cuadran', () => {
     }
     const porRef = Object.fromEntries(asientos.map((a) => [a.refId, a]));
     expect(porRef[arqueo.movId]).toMatchObject({ monto: 500 });
-    expect(porRef[idMovCorreccionArqueo(arqueo.id)]).toMatchObject({ monto: 400 });
+    expect(porRef[comp.id]).toMatchObject({ monto: 400 });
     const netoCaja = asientos.reduce(
       (s, a) => s + (a.cuentaDebe === 'Caja' ? a.monto : 0) - (a.cuentaHaber === 'Caja' ? a.monto : 0),
       0
@@ -199,7 +202,8 @@ describe('corregirArqueo: caja, diferencia y libro cuadran', () => {
     expect(await db.movCaja.count()).toBe(2); // original + compensatorio único
     expect((await db.arqueos.get(arqueo.id)).correcciones).toHaveLength(3);
     // El asiento del compensatorio en 0 desaparece del libro.
-    const asientos = (await db.asientos.toArray()).filter((a) => a.refId === idMovCorreccionArqueo(arqueo.id));
+    const compFinal = await compensatorioDe(arqueo.id);
+    const asientos = (await db.asientos.toArray()).filter((a) => a.refId === compFinal.id);
     expect(asientos).toHaveLength(0);
   });
 

@@ -16,42 +16,121 @@
  */
 
 /**
- * Normaliza lo tecleado/pegado antes de parsear (frente 1): la coma
- * decimal no puede truncar dinero en silencio (`parseFloat('1,50')`
- * vale 1). Regla de miles:
- * - coma sin punto → decimal («1,50» → 1.5);
+ * Parseo de lo tecleado/pegado (frente 1 + miles con un separador):
+ * la coma decimal no puede truncar en silencio (`parseFloat('1,50')`
+ * vale 1) y lo que la app pinta con miles en-US («10,000») no puede
+ * entrar como 10 en un campo de dinero.
+ *
+ * Reglas comunes (dinero y cantidad):
  * - punto y coma → manda el último separador, el otro es miles
  *   («1,234.56» y «1.234,56» → 1234.56; pegar lo que pinta fmt vale);
- * - solo puntos o solo comas repetidos → miles («1.234.567» →
- *   1234567); un solo separador es decimal, como siempre.
- * Solo se mira el primer token numérico, igual que parseFloat.
+ * - solo puntos o solo comas repetidos → miles SOLO si los grupos
+ *   cuadran (primero 1–3 dígitos, resto exactamente 3:
+ *   «1.234.567» → 1234567). Basura como «1..5» o «1.000.50» no
+ *   inventa 15 ni 100050: no parsea (NaN; n() lo deja en 0 y el
+ *   diálogo de corregir lo rechaza con su frase);
+ * - un solo separador es decimal («1,50» → 1.5), salvo la heurística
+ *   de dinero de abajo.
+ *
+ * Heurística SOLO dinero (`dinero: true`): un separador con
+ * exactamente 3 dígitos detrás y parte entera corta (1–3 dígitos, sin
+ * cero a la izquierda salvo el propio 0) es miles: «10,000» → 10000,
+ * «12.300» → 12300, «1,000» → 1000. En cantidad NO se aplica:
+ * «1,500» puede ser 1.5 kg y sigue valiendo 1.5. Tampoco rompe
+ * «1,50» (2 dígitos detrás = decimal) ni «0,500» (cero a la
+ * izquierda = decimal 0.5, no 500).
+ *
+ * Solo se mira el primer token numérico, igual que parseFloat,
+ * salvo en el parseo estricto del diálogo (`parsearNumeroTexto`),
+ * que exige que todo el texto sea el número.
  */
-function normalizarDecimal(texto: string): string {
-  const limpio = texto.trim();
-  // Notación científica: se deja a parseFloat tal cual, como siempre.
-  if (/^[+-]?(?:\d+\.?\d*|\.\d+)[eE][+-]?\d+/.test(limpio)) return texto;
-  const token = limpio.match(/^[+-]?(?:\d[\d.,]*|[.,]\d+)/)?.[0];
-  if (!token) return texto;
-  const signo = token.startsWith('-') ? '-' : '';
+function gruposMilesValidos(partes: string[]): boolean {
+  return (
+    partes.length > 1 && partes[0].length >= 1 && partes[0].length <= 3 && partes.slice(1).every((p) => p.length === 3)
+  );
+}
+
+function parsearToken(token: string, dinero: boolean): number {
+  const signo = token.startsWith('-') ? -1 : 1;
   const cuerpo = token.replace(/^[+-]/, '').replace(/[.,]+$/, '');
+  if (!cuerpo || !/\d/.test(cuerpo)) return NaN;
   const puntos = (cuerpo.match(/\./g) || []).length;
   const comas = (cuerpo.match(/,/g) || []).length;
   if (puntos && comas) {
     const decimal = cuerpo.lastIndexOf('.') > cuerpo.lastIndexOf(',') ? '.' : ',';
     const miles = decimal === '.' ? ',' : '.';
-    return signo + cuerpo.split(miles).join('').replace(decimal, '.');
+    const [entera, ...resto] = cuerpo.split(decimal);
+    if (resto.length !== 1 || !/^\d+$/.test(resto[0])) return NaN;
+    const grupos = entera.split(miles);
+    if (grupos.length > 1 && !gruposMilesValidos(grupos)) return NaN;
+    if (!/^\d+$/.test(grupos.join(''))) return NaN;
+    return signo * Number(grupos.join('') + '.' + resto[0]);
   }
-  if (comas === 1) return signo + cuerpo.replace(',', '.');
-  if (comas > 1) return signo + cuerpo.split(',').join('');
-  if (puntos > 1) return signo + cuerpo.split('.').join('');
-  return signo + cuerpo;
+  const separadores = puntos + comas;
+  if (separadores === 0) return signo * Number(cuerpo);
+  const sep = puntos ? '.' : ',';
+  const partes = cuerpo.split(sep);
+  if (separadores > 1) {
+    // Repetidos: miles solo si los grupos cuadran; si no, basura.
+    if (!gruposMilesValidos(partes)) return NaN;
+    return signo * Number(partes.join(''));
+  }
+  const [entera, decimal] = partes;
+  if (decimal === undefined || decimal === '') return signo * Number(entera || '0');
+  if (
+    dinero &&
+    decimal.length === 3 &&
+    entera.length >= 1 &&
+    entera.length <= 3 &&
+    !(entera.length > 1 && entera.startsWith('0')) &&
+    entera !== '0'
+  ) {
+    return signo * Number(entera + decimal);
+  }
+  return signo * Number((entera || '0') + '.' + decimal);
+}
+
+function parsearTexto(texto: string, dinero: boolean, estricto: boolean): number {
+  const limpio = texto.trim();
+  if (!limpio) return NaN;
+  // Notación científica: como siempre (solo en el parseo laxo; el
+  // diálogo no la acepta, igual que antes).
+  if (!estricto && /^[+-]?(?:\d+\.?\d*|\.\d+)[eE][+-]?\d+/.test(limpio)) return parseFloat(limpio);
+  const token = estricto
+    ? /^[+-]?(?:\d[\d.,]*|[.,]\d+)$/.test(limpio)
+      ? limpio
+      : null
+    : limpio.match(/^[+-]?(?:\d[\d.,]*|[.,]\d+)/)?.[0];
+  if (!token) return NaN;
+  return parsearToken(token, dinero);
 }
 
 export const n = (v: unknown): number => {
   if (typeof v === 'number') return isNaN(v) ? 0 : v;
-  const x = parseFloat(normalizarDecimal(String(v)));
+  const x = parsearTexto(String(v), false, false);
   return isNaN(x) ? 0 : x;
 };
+
+/**
+ * Como `n()` pero para campos de DINERO: «10,000» vale 10000 (la
+ * app pinta los miles con coma en-US y teclear/pegar eso no puede
+ * truncar a 10). No usar en cantidades: ahí «1,500» es 1.5.
+ */
+export const nDinero = (v: unknown): number => {
+  if (typeof v === 'number') return isNaN(v) ? 0 : v;
+  const x = parsearTexto(String(v), true, false);
+  return isNaN(x) ? 0 : x;
+};
+
+/**
+ * Parseo estricto para diálogos: todo el texto debe ser el número
+ * (vacío, texto o basura de separadores → NaN, para rechazar con
+ * frase simple en vez de guardar un 0 que parezca anulación).
+ * `dinero` aplica la heurística de miles de un separador.
+ */
+export function parsearNumeroTexto(texto: string, dinero: boolean): number {
+  return parsearTexto(texto || '', dinero, true);
+}
 
 /**
  * Stock mínimo efectivo de un producto.

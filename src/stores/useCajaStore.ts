@@ -33,14 +33,41 @@ export interface ResultadoCorreccionArqueo {
   /** Fila del arqueo ya corregida (o la vigente si fue no-op). */
   arqueo: Arqueo;
   /**
-   * Movimiento compensatorio fechado hoy (`mc-corr-arq-<id>`), o null
-   * si no hubo nada que corregir (doble toque / mismo valor).
+   * Movimiento compensatorio del período actual fechado hoy
+   * (`mc-corr-arq-<id>-<periodoInicio>`), o null si no hubo nada que
+   * corregir ni reparar (doble toque / mismo valor y compensatorio
+   * ya cuadrado). En un no-op con desajuste de sync trae el
+   * compensatorio reparado, sin rastro nuevo.
    */
   compensatorio: MovCaja | null;
   /** Cuánto se mueve la caja con esta corrección (con signo). */
   deltaCaja: number;
-  /** true si el valor ya era el destino: no se escribió nada. */
+  /** true si el valor ya era el destino (puede haber reparado el compensatorio). */
   yaEstaba: boolean;
+}
+
+/** Contexto de período para preparar la corrección de un arqueo. */
+export interface ContextoCorreccionArqueo {
+  /** Inicio del período actual (ISO). Sin él, id viejo sin sufijo. */
+  periodoInicio?: string | null;
+  /**
+   * Todos los compensatorios que ya existen de este arqueo (de
+   * cualquier período, incluido el viejo sin sufijo y el del período
+   * actual si lo hay). Los de períodos anteriores cuentan como ya
+   * compensado y no se tocan; el del período actual se recalcula.
+   */
+  compensatorios?: MovCaja[];
+}
+
+/** ¿Es este movimiento un compensatorio de corrección de este arqueo? */
+export function esCompensatorioArqueo(mov: MovCaja, arqueoId: string): boolean {
+  const base = idMovCorreccionArqueo(arqueoId);
+  return mov.id === base || (mov.id.startsWith(base + '-') && /^\d+$/.test(mov.id.slice(base.length + 1)));
+}
+
+/** Monto con signo de un movimiento (ingreso +, egreso −). */
+function montoConSigno(mov: MovCaja): number {
+  return m(mov.tipo === 'ingreso' ? n(mov.monto) : -n(mov.monto));
 }
 
 /**
@@ -53,35 +80,44 @@ export interface ResultadoCorreccionArqueo {
  * diferencia nuevos, rastro en `correcciones[]`, conteo por billetes
  * retirado al rastro porque su suma debe cuadrar con `cajaFisica`) y
  * el efecto en caja/ganancia va en un movimiento compensatorio
- * fechado hoy con id determinista `mc-corr-arq-<arqueoId>` y concepto
- * que empieza por «Ajuste por arqueo», para que todos los lectores
- * actuales (saldo, ajustes del período, cierre, libro) lo cuenten en
- * el período actual sin cambiar una línea de lectores. El cierre de
- * un período ya cerrado no se reescribe: la corrección entra hoy.
+ * fechado hoy con concepto que empieza por «Ajuste por arqueo», para
+ * que todos los lectores actuales (saldo, ajustes del período,
+ * cierre, libro) lo cuenten en el período actual sin cambiar una
+ * línea de lectores. El cierre de un período ya cerrado no se
+ * reescribe: la corrección entra hoy.
  *
- * El compensatorio se recalcula siempre contra la diferencia
- * ORIGINAL (la de la primera corrección, o la de la fila si nunca se
- * corrigió): corregir dos veces reutiliza la misma fila y nunca se
- * apila otra reversión. Si el delta total queda en 0 el compensatorio
- * queda con monto 0 (no se borra: sin lápidas ni resurrecciones al
- * re-corregir o al sincronizar).
+ * Compensatorio POR PERÍODO (P1 revisión 2026-12-23): el id lleva el
+ * período (`mc-corr-arq-<id>-<periodoInicio>`) y el monto es el delta
+ * desde lo ya compensado en períodos anteriores, no el delta entero
+ * contra el original refechado a hoy. Si entre dos correcciones hubo
+ * un cierre, la foto ya incluye el compensatorio viejo: re-corregir
+ * escribe solo lo que falta en el período actual y el viejo no se
+ * toca ni se refechada. Los compensatorios sin sufijo (OTA anterior,
+ * respaldo) cuentan como ya compensado previo. Corregir dos veces en
+ * el mismo período reutiliza la fila de ese período. Si el monto del
+ * período queda en 0 la fila queda con monto 0 (no se borra: sin
+ * lápidas ni resurrecciones al re-corregir o al sincronizar).
+ *
+ * Centavo sin movimiento: si la diferencia original fue ≤ 0,01,
+ * hacerArqueo no creó movimiento, así que ese centavo nunca entró en
+ * caja y no se descuenta al corregir (el original efectivo es 0).
+ *
+ * No-op que repara (sync): corregir al valor ya mostrado verifica el
+ * compensatorio del período contra lo que la fila implica; si el
+ * ganador LWW fue otro (o falta), lo reescribe sin rastro nuevo,
+ * como el espejo del abono. Si ya cuadra, devuelve null.
  *
  * Anular es llevar el contado a lo que el sistema esperaba
- * (`cajaSistema` original): diferencia 0 y `anulado: true`. Llega
- * igual por el botón «Anular» que tecleando ese valor a mano
- * (`anulando: false` en el diálogo): aquí manda el valor, no el
- * botón. Un arqueo anulado se revive escribiendo otro contado.
- *
- * Devuelve null si no hay nada que corregir (mismo contado que ya
- * hay, incluido un arqueo que cuadró): el doble toque es no-op y no
- * añade rastro ni compensatorio en 0.
+ * (`cajaSistema` original): diferencia 0 y `anulado: true`. Un
+ * arqueo anulado se revive escribiendo otro contado.
  */
 export function prepararCorreccionArqueo(
   arqueo: Arqueo,
   fisicaNueva: number,
   motivo: string,
   ahoraISO: string,
-  correccionId: string
+  correccionId: string,
+  contexto: ContextoCorreccionArqueo = {}
 ): ResultadoCorreccionArqueo | null {
   if (!isFinite(fisicaNueva) || fisicaNueva < 0) {
     throw new Error('Escribe cuánto efectivo hay, 0 o más.');
@@ -103,14 +139,6 @@ export function prepararCorreccionArqueo(
   const antesDiferencia = m(antesFisica - cajaSistema);
   const despuesDiferencia = m(despuesFisica - cajaSistema);
   const quedaAnulado = despuesDiferencia === 0;
-  // Mismo contado que ya hay: no-op aunque la marca `anulado` no
-  // coincida. Un arqueo que cuadró (diferencia 0, sin marca) no se
-  // «anula» corrigiéndolo al mismo valor: no escribe rastro ni
-  // compensatorio en 0. Anular es llevarlo a lo esperado desde una
-  // diferencia distinta de 0, y revivir es escribir otro contado.
-  if (despuesFisica === antesFisica && arqueo.cajaFisica !== undefined && arqueo.cajaFisica !== null) {
-    return null;
-  }
   const previas = Array.isArray(arqueo.correcciones) ? arqueo.correcciones : [];
   // Rastro malformado (fila ajena/corrupta que la validación no
   // revisa por dentro): sin un antesDiferencia finito no se puede
@@ -121,7 +149,43 @@ export function prepararCorreccionArqueo(
     previas.length > 0 && isFinite(Number(previas[0]?.antesDiferencia))
       ? m(previas[0].antesDiferencia)
       : antesDiferencia;
+  // Si la diferencia original no creó movimiento (≤ 0,01 y sin
+  // movId), nunca entró en caja: el original efectivo es 0.
+  const diferenciaOriginalEfectiva = Math.abs(diferenciaOriginal) <= 0.01 && !arqueo.movId ? 0 : diferenciaOriginal;
   const motivoFinal = (motivo || '').trim().slice(0, MOTIVO_CORRECCION_MAX) || MOTIVO_CORRECCION_PRESELECCIONADO;
+  const idActual = idMovCorreccionArqueo(arqueo.id, contexto.periodoInicio);
+  const existentes = (contexto.compensatorios || []).filter((x) => esCompensatorioArqueo(x, arqueo.id));
+  const actualExistente = existentes.find((x) => x.id === idActual);
+  const yaCompensadoPrevio = m(existentes.filter((x) => x.id !== idActual).reduce((s, x) => s + montoConSigno(x), 0));
+  // Lo que debe llevar el compensatorio de ESTE período: el delta
+  // total contra el original menos lo ya compensado antes.
+  const montoPeriodo = m(despuesDiferencia - diferenciaOriginalEfectiva - yaCompensadoPrevio);
+  const fechaArqueo = fmtFecha(arqueo.fecha);
+  const compensatorio: MovCaja = {
+    id: idActual,
+    fecha: ahoraISO,
+    tipo: montoPeriodo >= 0 ? 'ingreso' : 'egreso',
+    monto: Math.abs(montoPeriodo),
+    concepto:
+      'Ajuste por arqueo: corrección del arqueo ' +
+      (fechaArqueo ? 'del ' + fechaArqueo : 'anterior') +
+      ' · ' +
+      motivoFinal,
+    metodoPago: 'efectivo',
+  };
+  const deltaCaja = m(montoPeriodo - (actualExistente ? montoConSigno(actualExistente) : 0));
+
+  // Mismo contado que ya hay: no-op de rastro, pero se verifica el
+  // compensatorio contra lo que la fila implica (desajuste LWW: la
+  // fila ganadora dice una cosa y el compensatorio ganador otra).
+  // Un arqueo que cuadró (diferencia 0, sin marca) no se «anula»
+  // corrigiéndolo al mismo valor.
+  if (despuesFisica === antesFisica && arqueo.cajaFisica !== undefined && arqueo.cajaFisica !== null) {
+    const cuadrado = actualExistente ? montoConSigno(actualExistente) === montoPeriodo : montoPeriodo === 0;
+    if (cuadrado) return null;
+    return { arqueo, compensatorio, deltaCaja, yaEstaba: true };
+  }
+
   const billetesAntes = arqueo.billetes && Object.keys(arqueo.billetes).length > 0 ? { ...arqueo.billetes } : undefined;
   const correccion: CorreccionArqueo = {
     id: correccionId,
@@ -142,24 +206,10 @@ export function prepararCorreccionArqueo(
     correcciones: [...previas, correccion],
     anulado: quedaAnulado,
   };
-  const deltaTotal = m(despuesDiferencia - diferenciaOriginal);
-  const fechaArqueo = fmtFecha(arqueo.fecha);
-  const compensatorio: MovCaja = {
-    id: idMovCorreccionArqueo(arqueo.id),
-    fecha: ahoraISO,
-    tipo: deltaTotal >= 0 ? 'ingreso' : 'egreso',
-    monto: Math.abs(deltaTotal),
-    concepto:
-      'Ajuste por arqueo: corrección del arqueo ' +
-      (fechaArqueo ? 'del ' + fechaArqueo : 'anterior') +
-      ' · ' +
-      motivoFinal,
-    metodoPago: 'efectivo',
-  };
   return {
     arqueo: arqueoCorregido,
     compensatorio,
-    deltaCaja: m(despuesDiferencia - antesDiferencia),
+    deltaCaja,
     yaEstaba: false,
   };
 }
@@ -421,13 +471,16 @@ export const useCajaStore = defineStore('caja', () => {
    * arqueo llevando el contado a lo que el sistema esperaba.
    *
    * Atómico: fila del arqueo corregida + movimiento compensatorio
-   * fechado hoy (`mc-corr-arq-<id>`) en UNA transacción con `cambios`
-   * en el alcance, escrituras adyacentes arqueo → compensatorio para
-   * que en sync gane el mismo teléfono en las dos filas. Relee el
-   * arqueo fresco dentro de la transacción: si otro teléfono o
-   * pestaña ya lo corrigió, manda el estado fresco, no la foto del
-   * diálogo. Doble toque: si el contado ya es el destino, no-op sin
-   * rastro nuevo.
+   * del período actual fechado hoy (`mc-corr-arq-<id>-<periodoInicio>`,
+   * delta desde lo ya compensado en períodos anteriores) en UNA
+   * transacción con `cambios` en el alcance, escrituras adyacentes
+   * arqueo → compensatorio para que en sync gane el mismo teléfono
+   * en las dos filas. Relee el arqueo y sus compensatorios frescos
+   * dentro de la transacción: si otro teléfono o pestaña ya lo
+   * corrigió, manda el estado fresco, no la foto del diálogo. Doble
+   * toque: si el contado ya es el destino, no-op sin rastro nuevo
+   * (pero repara el compensatorio si el ganador LWW no cuadra con
+   * la fila).
    *
    * Vale igual en período actual y cerrado (un solo camino): el
    * compensatorio fechado hoy entra en la caja y en la ganancia del
@@ -451,23 +504,27 @@ export const useCajaStore = defineStore('caja', () => {
         if (!fresco) {
           throw new Error('Ese arqueo ya no está en el historial. Vuelve a abrir Caja y revisa los últimos arqueos.');
         }
+        const compensatorios = await db.movCaja.where('id').startsWith(idMovCorreccionArqueo(arqueoId)).toArray();
         const preparado = prepararCorreccionArqueo(
           fresco,
           fisicaNueva,
           motivo,
           new Date().toISOString(),
-          genId('corr')
+          genId('corr'),
+          { periodoInicio: useConfigStore().periodoInicio, compensatorios }
         );
         if (!preparado) {
           resultado = { arqueo: fresco, compensatorio: null, deltaCaja: 0, yaEstaba: true };
           return;
         }
-        await P(db.arqueos, preparado.arqueo);
+        // No-op que repara: solo se reescribe el compensatorio, la
+        // fila del arqueo no se toca (sin rastro nuevo).
+        if (!preparado.yaEstaba) await P(db.arqueos, preparado.arqueo);
         if (preparado.compensatorio) await P(db.movCaja, preparado.compensatorio);
         resultado = preparado;
       });
 
-      if (!resultado.yaEstaba) {
+      if (!resultado.yaEstaba || resultado.compensatorio) {
         await cargarArqueos();
         await cargarMovCaja();
         // El compensatorio entra al libro como ajuste de caja fechado

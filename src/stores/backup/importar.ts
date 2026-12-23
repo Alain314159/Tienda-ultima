@@ -41,13 +41,33 @@ const TABLAS_IMPORT: readonly TablaDatos[] = TABLAS_RESPALDABLES;
  */
 export async function pausarSyncTrasRestaurar(): Promise<void> {
   try {
-    await useNubeStore().pausarSyncFondo();
+    const nube = useNubeStore();
+    await nube.pausarSyncFondo();
+    // Esperar a que la vuelta en curso caiga: pausar no la corta a
+    // mitad, y la transacción de importación no puede correr con una
+    // sync aplicando filas remotas encima (o subiendo lo restaurado
+    // a mitad de reemplazo). La vuelta tiene sus timeouts; esto
+    // espera lo que tarde en terminar, sin inventar un corte.
+    while (nube.sincronizando) {
+      await new Promise((r) => setTimeout(r, 50));
+    }
   } catch {
     try {
       await P(db.config, { key: CLAVE_SYNC_PAUSADA, value: true });
     } catch {
       // Sin BD: no hay nada que pausar.
     }
+  }
+}
+
+/** Levanta la pausa de la importación sin disparar una vuelta. */
+async function levantarPausaImportacion(): Promise<void> {
+  try {
+    const nube = useNubeStore();
+    nube.syncPausada = false;
+    await P(db.config, { key: CLAVE_SYNC_PAUSADA, value: false });
+  } catch {
+    // Queda pausada: el usuario la reanuda desde «Nube y cuenta».
   }
 }
 
@@ -63,6 +83,19 @@ export async function importarData(d: Respaldo, importando: Ref<boolean>) {
   importando.value = true;
   try {
     const tables: readonly TablaDatos[] = TABLAS_IMPORT;
+    // Pausar ANTES del snapshot y de la transacción (y esperar a que
+    // la vuelta en curso caiga): restaurar con la sync corriendo
+    // dejaba que lo restaurado subiera — o que lo remoto pisara el
+    // reemplazo — a mitad de importación. Si la importación falla y
+    // el rollback deja los datos de antes, se vuelve a la pausa que
+    // hubiera.
+    let pausaPrevia = false;
+    try {
+      pausaPrevia = useNubeStore().syncPausada;
+    } catch {
+      pausaPrevia = false;
+    }
+    await pausarSyncTrasRestaurar();
     // Snapshot TODO-O-NADA (H-P2): antes se tomaba tabla a tabla con un
     // try/catch por tabla que solo avisaba («No pude tomar snapshot») y
     // seguía: si fallaba a mitad, el rollback hacía `clear()` +
@@ -76,6 +109,7 @@ export async function importarData(d: Respaldo, importando: Ref<boolean>) {
       try {
         respaldo[t] = await db.table(t).toArray();
       } catch (e) {
+        if (!pausaPrevia) await levantarPausaImportacion();
         throw new Error(
           'No se pudo tomar el snapshot de "' +
             t +
@@ -110,6 +144,9 @@ export async function importarData(d: Respaldo, importando: Ref<boolean>) {
             if (respaldo[t] && respaldo[t].length) await db.table(t).bulkPut(respaldo[t]);
           }
         });
+        // Datos de antes otra vez: la pausa de la importación ya
+        // no protege nada y se levanta sin disparar una vuelta.
+        if (!pausaPrevia) await levantarPausaImportacion();
         throw new Error(
           'Fallo la importacion (rollback aplicado): ' + (err instanceof Error ? err.message : String(err))
         );
@@ -125,10 +162,9 @@ export async function importarData(d: Respaldo, importando: Ref<boolean>) {
     // están y el banner seguiría diciendo que se perdieron). App.vue lo
     // escucha y apaga el aviso.
     if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('datos:restaurados'));
-    // P1-B: pausar la sync tras restaurar (ver pausarSyncTrasRestaurar).
-    // Solo en éxito: si la importación falló y se hizo rollback, los
-    // datos son los de antes y no hay nada que proteger.
-    await pausarSyncTrasRestaurar();
+    // P1-B: la sync ya quedó pausada antes de la transacción y sigue
+    // pausada tras restaurar: nada se sube ni se baja hasta que el
+    // usuario revise lo restaurado y reanude.
   } finally {
     importando.value = false;
   }

@@ -72,6 +72,11 @@ const stock = () => useLotesStore().stock('p1');
 const fila = async (id) => db.ajustes.get(id);
 const lote = async (id) => db.lotes.get(id);
 const loteDe = async (ajusteId) => (await db.lotes.toArray()).find((l) => l.compraId === 'aj-' + ajusteId);
+// Compensatorio del período actual (id corr-<id>-<periodoInicio>).
+const compDe = async (ajusteId) =>
+  (await db.ajustes.toArray())
+    .filter((a) => a.corrigeA === ajusteId && !a.id.endsWith('-nuevo'))
+    .sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)))[0];
 
 async function registrar(cantidad, costoUnitario = null, motivo) {
   const r = await ajustes().registrarAjuste({
@@ -418,14 +423,14 @@ describe('corregir ajuste: período cerrado', () => {
     const original = await fila(aj.id);
     expect(original.cantidad).toBe(-10); // el original no se reescribe
     expect(original.costoPerdida).toBe(10);
-    expect(original.correcciones[0].compensatorioId).toBe('corr-' + aj.id);
-    const comp = await fila('corr-' + aj.id);
+    const comp = await compDe(aj.id);
+    expect(original.correcciones[0].compensatorioId).toBe(comp.id);
     expect(comp.cantidad).toBe(6);
     expect(comp.corrigeA).toBe(aj.id);
     expect(new Date(comp.fecha).getTime()).toBeGreaterThan(Date.now() - DIA);
     const loteComp = await loteDe(comp.id);
-    expect(loteComp.id).toBe('lote-corr-' + aj.id);
-    expect(loteComp.compraId).toBe('aj-corr-' + aj.id);
+    expect(loteComp.id).toBe('lote-' + comp.id);
+    expect(loteComp.compraId).toBe('aj-' + comp.id);
     expect(loteComp.cantidadInicial).toBe(6);
     expect(loteComp.cantidadInicial * loteComp.costo).toBe(6);
     // Ganancia: cierre -10 intacto + sobrante compensatorio +6 hoy.
@@ -442,15 +447,15 @@ describe('corregir ajuste: período cerrado', () => {
     // Re-corregir recalcula el mismo compensatorio.
     await corregir(aj.id, -7);
     expect(stock()).toBe(13);
-    expect((await fila('corr-' + aj.id)).cantidad).toBe(3);
+    expect((await compDe(aj.id)).cantidad).toBe(3);
     expect(useCierresStore().sobrantesPeriodo).toBe(3);
     expect(await gananciasAcumuladasFrescas()).toBe(-7);
 
     // Volver al valor original deja el compensatorio en 0 sin lote.
     await corregir(aj.id, -10);
     expect(stock()).toBe(10);
-    expect((await fila('corr-' + aj.id)).cantidad).toBe(0);
-    expect(await loteDe('corr-' + aj.id)).toBeUndefined();
+    expect((await compDe(aj.id)).cantidad).toBe(0);
+    expect(await loteDe(comp.id)).toBeUndefined();
     expect(useCierresStore().gananciaNetaPeriodo).toBe(0);
     expect((await fila(aj.id)).correcciones).toHaveLength(3);
   });
@@ -461,7 +466,7 @@ describe('corregir ajuste: período cerrado', () => {
     await cerrarSobre(sobrante, 20);
     await corregir(sobrante.id, 4, 2);
     expect(stock()).toBe(24);
-    const comp = await fila('corr-' + sobrante.id);
+    const comp = await compDe(sobrante.id);
     expect(comp.cantidad).toBe(-6);
     expect(comp.costoPerdida).toBe(12);
     expect(ajustes().mermasPeriodo).toBe(12);
@@ -474,7 +479,7 @@ describe('corregir ajuste: período cerrado', () => {
     await cerrarSobre(merma, -10);
     await corregir(merma.id, 2, 5); // sobrante 2 @ $5 = $10
     expect(stock()).toBe(22);
-    const comp2 = await fila('corr-' + merma.id);
+    const comp2 = await compDe(merma.id);
     expect(comp2.cantidad).toBe(12);
     const loteComp = await loteDe(comp2.id);
     expect(loteComp.cantidadInicial * loteComp.costo).toBeCloseTo(20, 4); // devuelve $10 de pérdida + $10 de sobrante
@@ -855,7 +860,7 @@ describe('corregir ajuste: casos borde', () => {
     expect(stock()).toBe(22);
     await corregir(aj.id, 4, 2); // delta -6
     expect(stock()).toBe(16);
-    const comp = await fila('corr-' + aj.id);
+    const comp = await compDe(aj.id);
     expect(comp.cantidad).toBe(-6);
     expect(comp.costoPerdida).toBe(12);
     expect(await gananciasAcumuladasFrescas()).toBe(8);
@@ -866,7 +871,7 @@ describe('corregir ajuste: casos borde', () => {
     const aj = await registrar(-10);
     await cerrarSobre(aj, -10);
     await corregir(aj.id, -4);
-    await expect(ajustes().corregirAjuste('corr-' + aj.id, 0, null, 'Error al teclear')).rejects.toThrow(
+    await expect(ajustes().corregirAjuste((await compDe(aj.id)).id, 0, null, 'Error al teclear')).rejects.toThrow(
       /corrige el ajuste original/
     );
     await fijarPeriodo(new Date(Date.now() + DIA).toISOString());
