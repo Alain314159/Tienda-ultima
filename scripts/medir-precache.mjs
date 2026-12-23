@@ -97,6 +97,18 @@
  * (medido + ~2,5 KiB, el margen de siempre; la integración de la
  * oleada 2 lo re-mide con todas las zonas juntas).
  *
+ * Integración oleada 2 2026-12-23 (capital+compras+fiado+cierre,
+ * versión 7.4.0): build integrado 1.609,88 KiB en 124 entradas
+ * (+81,20 sobre la base ea8f74d, 1.528,68; los presupuestos de zona
+ * eran 1.546 compras y 1.556 cierre). Lo que entra es superficie
+ * diaria que debe funcionar sin internet: dejar ganancia en la
+ * tienda y tarjeta Tu tienda hoy con corregir movimiento del dueño,
+ * precarga/margen/fecha retroactiva y corregir costo vendido en
+ * Compras, fiar lo que falta y abono retroactivo con fusión de
+ * clientes, y deshacer cierre/solape con gasto de bolsillo y «No era
+ * gasto». Nada dormido ni bajo demanda nuevo. Presupuesto
+ * 1.556 → 1.612 KiB (medido + ~2,1 KiB, el margen de siempre).
+ *
  * Uso: node scripts/medir-precache.mjs [dist]
  * En CI corre tras el build en quality.yml (gate: si crece, rojo).
  * Avisa (warning, sin fallar) al pasar del 99 % del presupuesto.
@@ -108,9 +120,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 /** Presupuesto del precache en KiB (ver cabecera). */
-export const PRESUPUESTO_PRECACHE_KIB = 1546;
- *
-export const PRESUPUESTO_PRECACHE_KIB = 1556;
+export const PRESUPUESTO_PRECACHE_KIB = 1612;
 
 /** URLs del manifiesto de precache embebido en el service worker. */
 export function extraerUrlsPrecache(swTexto) {
