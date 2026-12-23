@@ -41,7 +41,9 @@ import { useComprasStore } from '../src/stores/useComprasStore';
 import { useClientesStore } from '../src/stores/useClientesStore';
 import { useCierresStore } from '../src/stores/useCierresStore';
 import { useUIStore } from '../src/stores/useUIStore';
-import { useCobro } from '../src/composables/useCobro';
+import { useCobro, decisionDeshacerParcial } from '../src/composables/useCobro';
+import { useFiadosStore } from '../src/stores/useFiadosStore';
+import { toastMsg } from '../src/utils/toast';
 import { useVentasStore } from '../src/stores/useVentasStore';
 import { useProductosStore } from '../src/stores/useProductosStore';
 import { useLotesStore } from '../src/stores/useLotesStore';
@@ -735,5 +737,110 @@ describe('P2-4 cadena de solapes de cierres', () => {
     const cierres = useCierresStore();
     await cierres.cargarCierres();
     expect(useConfigStore().cfg.periodoInicio).toBe(dia(10));
+  });
+});
+
+describe('P2-5 deshacer parcial con el inicial ya en 0', () => {
+  it('decisión: inicial vivo corrige, inicial en 0 reintenta, posterior vivo bloquea', () => {
+    const fiado = (abonos) => ({ abonos });
+    expect(decisionDeshacerParcial(fiado([{ movId: 'mc-ini', monto: 700 }]), 'mc-ini')).toBe('corregir-inicial');
+    expect(decisionDeshacerParcial(fiado([{ movId: 'mc-ini', monto: 0 }]), 'mc-ini')).toBe('ya-corregido');
+    expect(decisionDeshacerParcial(fiado([{ movId: 'mc-ini', monto: 700, anulado: true }]), 'mc-ini')).toBe(
+      'ya-corregido'
+    );
+    expect(
+      decisionDeshacerParcial(
+        fiado([
+          { movId: 'mc-ini', monto: 0 },
+          { movId: 'mc-otro', monto: 50 },
+        ]),
+        'mc-ini'
+      )
+    ).toBe('bloqueado');
+    expect(decisionDeshacerParcial(null, 'mc-ini')).toBe('bloqueado');
+  });
+
+  it('reintento real: inicial corregido a 0 y anulación pendiente, Deshacer termina', async () => {
+    await db.productos.put({ id: 'p1', nombre: 'Café', precio: 1000, archivado: false });
+    await db.lotes.put({
+      id: 'l1',
+      productoId: 'p1',
+      cantidadInicial: 10,
+      cantidadVendida: 0,
+      costo: 600,
+      fecha: new Date().toISOString(),
+    });
+    await db.clientes.put({ id: 'c1', nombre: 'María', creadoEn: 1 });
+    await useProductosStore().cargarProductos();
+    await useLotesStore().cargarLotes();
+    await useClientesStore().cargarClientes();
+    useVentasStore().carrito = [{ productoId: 'p1', nombre: 'Café', cant: 1, precio: 1000, unidad: 'u' }];
+    const cobro = useCobro();
+    cobro.iniciarCobro();
+    cobro.cobroModal.recibido = '700';
+    cobro.actualizarRecibido();
+    cobro.fiarLoQueFalta();
+    cobro.cobroModal.clienteId = 'c1';
+    cobro.cobroModal.clienteNombre = 'María';
+    cobro.confirmarPago();
+    await vi.waitFor(async () => expect(await db.ventas.count()).toBe(1));
+    const fiado = (await db.fiados.toArray())[0];
+    const inicial = fiado.abonos[0];
+    // Primer intento de deshacer: corrigió el inicial y la anulación
+    // no llegó (fallo simulado). El reintento no debe bloquearse.
+    await useFiadosStore().corregirAbono(fiado.id, inicial.id, 0, 'Error al cobrar (deshacer)');
+    const llamada = toastMsg.mock.calls.find((c) => c[2] === 'Deshacer');
+    expect(llamada).toBeTruthy();
+    llamada[3]();
+    await vi.waitFor(async () => expect((await db.ventas.toArray())[0].anulada).toBe(true));
+  });
+});
+
+describe('P2-6 editar gasto de bolsillo conserva la fila fresca del aporte', () => {
+  it('las correcciones del aporte sobreviven a editar el gasto', async () => {
+    await db.gastos.put({
+      id: 'g1',
+      fecha: FECHA,
+      categoria: 'Otros',
+      concepto: 'Transporte',
+      monto: 100,
+      saleDeCaja: true,
+      movId: 'mc-g1',
+      aporteId: 'k-gasto-g1',
+    });
+    await db.movCaja.put({
+      id: 'mc-g1',
+      fecha: FECHA,
+      tipo: 'egreso',
+      monto: 100,
+      concepto: 'Gasto: Otros - Transporte',
+    });
+    await db.capital.put({
+      id: 'k-gasto-g1',
+      fecha: FECHA,
+      monto: 100,
+      nota: 'Puso de su bolsillo para gasto: Transporte',
+      socioId: null,
+      gastoId: 'g1',
+      correcciones: [{ id: 'corr-1', fecha: FECHA, motivo: 'Error al teclear', antesMonto: 90, despuesMonto: 100 }],
+    });
+    const w = mount(CajaView, { global: { components: { Icon: AppIcon }, stubs: { teleport: true } } });
+    await flushPromises();
+    const boton = () => w.find('[aria-label="Editar gasto: Otros · Transporte"]');
+    await vi.waitFor(() => expect(boton().exists()).toBe(true));
+    await boton().trigger('click');
+    await flushPromises();
+    const f = w.find('#ref-gasto');
+    await f.find('#gasto-monto').setValue('150');
+    await f
+      .findAll('button')
+      .filter((b) => b.text().trim() === 'Actualizar')[0]
+      .trigger('click');
+    await vi.waitFor(async () => expect((await db.capital.get('k-gasto-g1')).monto).toBe(150));
+    const aporte = await db.capital.get('k-gasto-g1');
+    expect(aporte.correcciones).toHaveLength(1);
+    expect(aporte.correcciones[0].id).toBe('corr-1');
+    expect(aporte.gastoId).toBe('g1');
+    w.unmount();
   });
 });

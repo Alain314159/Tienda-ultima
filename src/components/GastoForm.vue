@@ -301,7 +301,12 @@ async function guardarGasto(modo?: 'bolsillo') {
           // validar; el aporte se ajusta al nuevo monto/concepto en
           // la misma transacción.
           if (aporteId) {
+            // P2-6: spread de la fila fresca — escribir un objeto
+            // nuevo borraba correcciones y cualquier campo que el
+            // aporte ya trajera de otro teléfono.
+            const aporteFresco = await db.capital.get(aporteId);
             await P(db.capital, {
+              ...aporteFresco,
               id: aporteId,
               fecha: fechaISO,
               monto,

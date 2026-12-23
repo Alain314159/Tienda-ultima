@@ -54,6 +54,29 @@ import { Log } from '../services/logger';
  */
 export const CLAVE_VENTA_EN_CURSO = 'ventaEnCursoPro';
 
+/**
+ * Decisión al deshacer un cobro parcial «fiar lo que falta» (P2-5).
+ * El deshacer es secuencial (corregir el abono inicial a 0 y luego
+ * anular la venta): si la anulación falla tras corregir, el reintento
+ * tiene que poder terminar en vez de bloquearse con «ya hay abonos
+ * posteriores» cuando ya no queda ningún abono vivo.
+ * - 'corregir-inicial': el inicial es el único abono vivo.
+ * - 'ya-corregido': el inicial ya está en 0/anulado y no hay vivos:
+ *   reintento, saltar la corrección y anular.
+ * - 'bloqueado': hay abonos vivos que no son (solo) el inicial.
+ */
+export function decisionDeshacerParcial(
+  fiado: { abonos?: { movId?: string; monto?: number; anulado?: boolean }[] } | null | undefined,
+  movIdInicial: string
+): 'corregir-inicial' | 'ya-corregido' | 'bloqueado' {
+  if (!fiado) return 'bloqueado';
+  const abonos = fiado.abonos || [];
+  const vivos = abonos.filter((a) => !a.anulado && n(a.monto) > 0);
+  if (vivos.length === 1 && vivos[0]?.movId === movIdInicial) return 'corregir-inicial';
+  if (vivos.length === 0 && abonos.some((a) => a.movId === movIdInicial)) return 'ya-corregido';
+  return 'bloqueado';
+}
+
 /** Huella del contenido del carrito: dos cobros con la misma huella son la misma venta. */
 export function huellaCarrito(
   items: {
@@ -798,14 +821,21 @@ export function useCobro() {
               // posteriores no se deshace a ciegas.
               if (esParcial && fiadoGuardado) {
                 const fiadoActual = await db.fiados.get(fiadoGuardado.id);
-                const vivos = (fiadoActual?.abonos || []).filter((a) => !a.anulado && n(a.monto) > 0);
-                const inicial = vivos.find((a) => a.movId === movIdInicial);
-                if (!fiadoActual || vivos.length !== 1 || !inicial) {
+                const decision = decisionDeshacerParcial(fiadoActual, movIdInicial);
+                if (!fiadoActual || decision === 'bloqueado') {
                   throw new Error(
                     'ya hay abonos posteriores: corrige el abono en Fiados y anula la venta desde el historial'
                   );
                 }
-                await useFiadosStore().corregirAbono(fiadoActual.id, inicial.id, 0, 'Error al cobrar (deshacer)');
+                if (decision === 'corregir-inicial') {
+                  const inicial = (fiadoActual.abonos || []).find((a) => a.movId === movIdInicial);
+                  if (inicial) {
+                    await useFiadosStore().corregirAbono(fiadoActual.id, inicial.id, 0, 'Error al cobrar (deshacer)');
+                  }
+                }
+                // 'ya-corregido' (P2-5): un intento anterior corrigió
+                // el inicial y la anulación falló; se salta la
+                // corrección y se termina de deshacer.
               }
               await ventasStore.anularVenta(ventaId, 'Error al cobrar (deshacer)');
               ui.reciboAbierto = false;
