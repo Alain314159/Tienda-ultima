@@ -20,6 +20,11 @@ import { crearEnPeriodo, ordenarPorFecha } from '../utils/fecha';
 import { assertFechaEnPeriodoActual, fechaEnPeriodoCerrado } from '../utils/periodo';
 import { programarRegeneracionAsientos, type RefAfectado } from '../services/libroDiario';
 import { recargarStoresRefs } from './recarga';
+import {
+  ajustarAporteCompraOrigen,
+  aporteDeCompraOrigen,
+  borrarAporteCompraOrigen,
+} from '../services/aporteOrigenGasto';
 import { useConfigStore } from './useConfigStore';
 import { useLotesStore } from './useLotesStore';
 import { crearRegistroCargas } from './cargaPerezosa';
@@ -116,8 +121,9 @@ export const useComprasStore = defineStore('compras', () => {
     c.anulada = true;
     c.motivoAnulacion = motivoLimpio;
 
+    let aporteBorradoId: string | null = null;
     try {
-      await db.transaction('rw', db.compras, db.lotes, db.cambios, async () => {
+      await db.transaction('rw', [db.compras, db.lotes, db.cambios, db.capital], async () => {
         // Lectura FRESCA de la BD: la compra pudo cambiar en otra pestaña
         // (anulación) y escribir el objeto obsoleto pisaba esos cambios.
         const cDB = await db.compras.get(id);
@@ -139,14 +145,25 @@ export const useComprasStore = defineStore('compras', () => {
         // borrado (P1-1): sin `cambios` en el alcance, el otro teléfono
         // nunca se enteraría y el lote resucitaría al sincronizar.
         if (l) await db.lotes.delete(l.id);
+        // Compra nacida de un gasto de bolsillo (P1-3): su aporte
+        // muere con ella; si se quedara, la caja ganaría un dinero
+        // que nadie puso (aporte sin compra que lo respalde).
+        aporteBorradoId = await borrarAporteCompraOrigen(cDB.origenGastoId);
       });
 
       await cargarCompras();
       await lotesStore.cargarLotes();
+      if (aporteBorradoId) {
+        const { useCapitalStore } = await import('./useCapitalStore');
+        await useCapitalStore()
+          .cargarCapital()
+          .catch(() => undefined);
+      }
       // El libro diario excluye compras anuladas: regenerar solo su asiento (P2-B, 4.4)
-      programarRegeneracionAsientos(250, [{ tabla: 'compras', id }]).catch((e) =>
-        console.warn('regenerar asientos', e)
-      );
+      programarRegeneracionAsientos(250, [
+        { tabla: 'compras', id },
+        ...(aporteBorradoId ? [{ tabla: 'capital' as const, id: aporteBorradoId }] : []),
+      ]).catch((e) => console.warn('regenerar asientos', e));
     } catch (e) {
       // La transacción revirtió la BD, pero el flag optimista del guard
       // anti doble-tap quedó puesto: resincronizar desde la BD
@@ -205,7 +222,8 @@ export const useComprasStore = defineStore('compras', () => {
       restante: number;
     } | null = null;
 
-    await db.transaction('rw', [db.compras, db.lotes, db.ventas, db.ajustes, db.cambios, db.config], async () => {
+    const tablasCorregir = [db.compras, db.lotes, db.ventas, db.ajustes, db.cambios, db.config, db.capital];
+    await db.transaction('rw', tablasCorregir, async () => {
       const c = await db.compras.get(id);
       if (!c) throw new Error('Esta compra ya no existe: pudo eliminarse en otro dispositivo.');
       if (c.anulada) throw new Error('Esta compra está anulada: no se puede corregir.');
@@ -229,7 +247,12 @@ export const useComprasStore = defineStore('compras', () => {
       const antesTotal = m(n(c.total));
       const costoNuevo = despuesTotal / cantidad;
       const esReparacion = despuesTotal === antesTotal;
-      if (esReparacion && Math.abs(n(lote.costo) - costoNuevo) <= 1e-12) {
+      // Aporte de bolsillo vinculado (P1-3): si quedó en otro total
+      // que la compra (sync a medias), la reparación también lo
+      // deja en el total vigente aunque el lote ya cuadre.
+      const aporteVinculado = c.origenGastoId ? await aporteDeCompraOrigen(c.origenGastoId) : undefined;
+      const aporteDescuadrado = !!aporteVinculado && m(n(aporteVinculado.monto)) !== despuesTotal;
+      if (esReparacion && Math.abs(n(lote.costo) - costoNuevo) <= 1e-12 && !aporteDescuadrado) {
         resultado = {
           sinCambio: true,
           antesTotal,
@@ -350,6 +373,10 @@ export const useComprasStore = defineStore('compras', () => {
         total: despuesTotal,
         correcciones: esReparacion ? c.correcciones : [...rastro, correccion],
       });
+      // Mismo total en el aporte de bolsillo, misma transacción
+      // (P1-3): sin esto la diferencia quedaba como caja fantasma.
+      const aporteId = await ajustarAporteCompraOrigen(c.origenGastoId, despuesTotal);
+      if (aporteId) refs.push({ tabla: 'capital', id: aporteId });
       resultado = {
         sinCambio: false,
         antesTotal,
@@ -372,7 +399,7 @@ export const useComprasStore = defineStore('compras', () => {
     };
     const r = resultado as unknown as Resultado;
     if (!r.sinCambio) {
-      await recargarStoresRefs(refs, 'compras', 'lotes', 'ventas', 'ajustes', 'asientos').catch((e) =>
+      await recargarStoresRefs(refs, 'compras', 'lotes', 'ventas', 'ajustes', 'capital', 'asientos').catch((e) =>
         console.warn('corregir compra: no se pudieron regenerar los asientos (la corrección ya está guardada)', e)
       );
     }

@@ -74,6 +74,10 @@
           <span>Total</span><b>{{ fmt(datos.bg.totalPatrimonio) }}</b>
         </div>
 
+        <p v-if="datos.dejadoAMedias > 0" class="det">
+          Hay {{ fmt(datos.dejadoAMedias) }} de ganancia dejada en la tienda que quedó a medias al sincronizar: no
+          cuenta como dejada hasta arreglarlo en Caja.
+        </p>
         <p class="det">
           La mercancía cuenta a lo que te costó, no a precio de venta: venderla toda daría más, pero eso todavía no es
           dinero.

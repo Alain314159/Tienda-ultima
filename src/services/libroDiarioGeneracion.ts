@@ -570,9 +570,19 @@ export function generarAsientos(d: DatosLibro, opts?: { fechaRef?: string }): As
       const enCapital = m(p.capital.reduce((s, x) => s + n(x.monto), 0));
       const enRetiros = m(p.retiros.reduce((s, r) => s + n(r.monto), 0));
       const comun = Math.min(enCapital, enRetiros);
-      const filaRastro =
+      // Correcciones divergentes (P2-1): si una mitad se corrigió a
+      // 50 y la otra a 80, el rastro de una sola mitad asentaría su
+      // neto (80) y no la parte común vigente (50), descuadrando el
+      // libro contra las filas. El rastro solo manda si su neto ES
+      // la parte común; si no, asienta un solo asiento por el total
+      // vigente común y el exceso va en su línea a medias.
+      const netoRastro = (fila?: { correcciones?: { despuesMonto: number }[] }) =>
+        fila?.correcciones?.length ? n(fila.correcciones[fila.correcciones.length - 1].despuesMonto) : null;
+      const candidataRastro =
         p.retiros.find((r) => (r.correcciones || []).length > 0) ??
         p.capital.find((x) => (x.correcciones || []).length > 0);
+      const filaRastro =
+        candidataRastro && Math.abs(m(netoRastro(candidataRastro) ?? -1) - comun) <= 0.01 ? candidataRastro : undefined;
       const fecha = p.retiros[0]?.fecha || p.capital[0]?.fecha || fechaRef;
       if (comun > 0 || (filaRastro && (filaRastro.correcciones || []).length > 0)) {
         out.push(

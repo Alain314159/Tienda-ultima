@@ -411,6 +411,7 @@ import { useCapitalStore } from '../stores/useCapitalStore';
 import { useHistorial } from '../composables/useHistorial';
 import { recargarStoresRefs } from '../stores/recarga';
 import { compraCabeEnCaja, saldoCajaFresco } from '../services/saldoCaja';
+import { ajustarAporteCompraOrigen, aporteDeCompraOrigen } from '../services/aporteOrigenGasto';
 import { assertFechaEnPeriodoActual } from '../utils/periodo';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
@@ -1005,7 +1006,12 @@ function resumenCorregir(valor: number) {
   const restante = Math.max(0, n(c.cantidad) - vendida);
   const deltaTotal = m(valor - n(c.total));
   const deltaCuentas = n(c.cantidad) > 0 ? m((deltaTotal / n(c.cantidad)) * vendida) : 0;
-  const caja = deltaTotal > 0 ? 'la caja bajará ' + fmt(deltaTotal) : 'la caja subirá ' + fmt(-deltaTotal);
+  const aporteBolsillo = c.origenGastoId ? capitalStore.capital.find((x) => x.gastoId === c.origenGastoId) : undefined;
+  const caja = aporteBolsillo
+    ? 'la caja no cambia (el dinero que pusiste de tu bolsillo se ajusta al nuevo total)'
+    : deltaTotal > 0
+      ? 'la caja bajará ' + fmt(deltaTotal)
+      : 'la caja subirá ' + fmt(-deltaTotal);
   const cuentas =
     deltaCuentas === 0
       ? 'las cuentas de lo ya vendido no cambian'
@@ -1177,8 +1183,17 @@ async function guardarCompra() {
             // después del pre-chequeo. El total viejo se devuelve (la
             // compra que se edita ya está restada en el saldo fresco).
             const cajaFrescaTx = await saldoCajaFresco(n(configStore.capitalInicial));
+            // Compra de bolsillo (P1-3): el aporte se ajusta al nuevo
+            // total en esta misma transacción, así que el efecto neto
+            // en caja es el delta del aporte menos el delta de la
+            // compra (0 si el aporte ya valía el total viejo). La
+            // validación mira ese neto, no el total entero.
+            const aporteVinculado = c.origenGastoId ? await aporteDeCompraOrigen(c.origenGastoId) : undefined;
             const disponibleTx = m(cajaFrescaTx + n(c.total));
-            if (!compraCabeEnCaja(total, disponibleTx))
+            const cajaDespuesTx = aporteVinculado
+              ? m(cajaFrescaTx + (total - n(aporteVinculado.monto)) - (total - n(c.total)))
+              : null;
+            if (cajaDespuesTx !== null ? cajaDespuesTx < -0.01 : !compraCabeEnCaja(total, disponibleTx))
               throw new Error(
                 'No hay suficiente en caja: cuesta ' +
                   fmt(total) +
@@ -1205,6 +1220,8 @@ async function guardarCompra() {
                 cantidadInicial: cant,
                 costo,
               });
+            // Aporte de bolsillo al mismo total, misma transacción (P1-3).
+            await ajustarAporteCompraOrigen(c.origenGastoId, total);
           }
         );
       } else {
@@ -1267,8 +1284,8 @@ async function guardarCompra() {
       // falla, el reintento no debe duplicarla (antes el fallo caía en
       // el catch con el formulario intacto y el reintento creaba otra
       // compra con id nuevo). Mismo patrón que registrarAbono.
-      await recargarStoresRefs([{ tabla: 'compras', id: compraId }], 'compras', 'lotes', 'asientos').catch((e) =>
-        console.warn('compra: no se pudieron regenerar los asientos (la compra ya está guardada)', e)
+      await recargarStoresRefs([{ tabla: 'compras', id: compraId }], 'compras', 'lotes', 'capital', 'asientos').catch(
+        (e) => console.warn('compra: no se pudieron regenerar los asientos (la compra ya está guardada)', e)
       );
       const productoComprado = prodSel;
       const esAlta = !f.editId;

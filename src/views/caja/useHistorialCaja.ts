@@ -172,6 +172,9 @@ export function useHistorialCaja() {
         detalle: [
           x.nota || (socio ? socio.nombre : 'Dinero metido en la tienda'),
           socio && socio.activo === false ? '(socio ya no activo)' : '',
+          // Aporte de bolsillo (P1-4): no se corrige como «meter»;
+          // la salida es editar el gasto o la compra que lo creó.
+          x.gastoId ? 'Para cambiarlo, edita el gasto o la compra que lo creó' : '',
           rastro,
         ]
           .filter(Boolean)
@@ -180,7 +183,7 @@ export function useHistorialCaja() {
         signo: x.anulado ? '=' : '+',
         refId: x.id,
         corregible:
-          !inicial && !x.socioId && !x.socioEliminado
+          !inicial && !x.socioId && !x.socioEliminado && !x.gastoId
             ? {
                 tipo: 'meter',
                 ids: [x.id],

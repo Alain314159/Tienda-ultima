@@ -744,6 +744,35 @@ export const useCapitalStore = defineStore('capital', () => {
   }
 
   /**
+   * Reparte un total destino entre las filas que ya existen de una
+   * mitad/tipo (P1-1 revisión oleada 2): dos teléfonos que reparan o
+   * corrigen sin verse pueden dejar filas duplicadas del mismo par o
+   * grupo, y corregir poniendo CADA fila al total multiplicaba el
+   * dinero. Aquí el destino es el TOTAL: las primeras filas (orden
+   * por id, determinista) conservan hasta cubrirlo, las sobrantes
+   * quedan en 0 (anuladas con rastro) y si el destino supera la suma
+   * actual el exceso va a la primera fila. Nunca fila = total salvo
+   * que haya una sola fila.
+   */
+  function repartirDestinoFilas<T extends { id: string; monto: number }>(
+    filas: T[],
+    destino: number
+  ): Map<string, number> {
+    const ordenadas = filas.slice().sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    const reparto = new Map<string, number>();
+    let restante = m(destino);
+    for (const f of ordenadas) {
+      const queda = m(Math.min(Math.max(n(f.monto), 0), Math.max(restante, 0)));
+      reparto.set(f.id, queda);
+      restante = m(restante - queda);
+    }
+    if (restante > 0 && ordenadas[0]) {
+      reparto.set(ordenadas[0].id, m((reparto.get(ordenadas[0].id) || 0) + restante));
+    }
+    return reparto;
+  }
+
+  /**
    * Corrige el par de ganancia dejada como unidad (también es el
    * Deshacer: nuevo 0). Nuevo monto ≤ ganancia disponible excluyendo
    * el par. Idempotente: mismo monto = no-op sin rastro nuevo.
@@ -758,10 +787,11 @@ export const useCapitalStore = defineStore('capital', () => {
       const rets = await db.retiros.filter((x) => x.traspasoId === traspasoId).toArray();
       if (caps.length === 0 && rets.length === 0)
         throw new Error('Ese movimiento ya no está. Revisa el historial e inténtalo de nuevo.');
-      const antes = m(Math.max(...[...caps, ...rets].map((x) => n(x.monto)), 0));
+      const enCapital = m(caps.reduce((s, x) => s + n(x.monto), 0));
+      const enRetiros = m(rets.reduce((s, x) => s + n(x.monto), 0));
+      const antes = m(Math.max(enCapital, enRetiros));
       resultado.antesMonto = antes;
-      const completo =
-        Math.abs(m(caps.reduce((s, x) => s + n(x.monto), 0)) - m(rets.reduce((s, x) => s + n(x.monto), 0))) <= 0.01;
+      const completo = Math.abs(enCapital - enRetiros) <= 0.01;
       if (nuevo === antes && completo) return; // doble toque / mismo valor
       const { gananciaDisp } = await disponiblesFrescosExcluyendo(new Set(rets.map((r) => r.id)));
       if (nuevo > gananciaDisp + 0.01) {
@@ -772,24 +802,32 @@ export const useCapitalStore = defineStore('capital', () => {
         );
       }
       const totales = { antesTotal: antes, despuesTotal: nuevo };
+      // Por TOTALES, no por fila (P1-1): con duplicados de sync el
+      // destino se reparte y las filas sobrantes se anulan.
+      const repartoCapital = repartirDestinoFilas(caps, nuevo);
+      const repartoRetiros = repartirDestinoFilas(rets, nuevo);
       for (const x of caps) {
+        const destinoFila = repartoCapital.get(x.id) ?? 0;
+        if (m(n(x.monto)) === destinoFila && (destinoFila > 0 || x.anulado)) continue;
         const corregida: MovCapital = {
           ...x,
-          monto: nuevo,
-          correcciones: [...(x.correcciones || []), rastroDueno(n(x.monto), nuevo, motivo, totales)],
+          monto: destinoFila,
+          correcciones: [...(x.correcciones || []), rastroDueno(n(x.monto), destinoFila, motivo, totales)],
         };
-        if (nuevo === 0) corregida.anulado = true;
+        if (destinoFila === 0) corregida.anulado = true;
         else delete corregida.anulado;
         await P(db.capital, corregida);
         refs.push({ tabla: 'capital', id: x.id });
       }
       for (const r of rets) {
+        const destinoFila = repartoRetiros.get(r.id) ?? 0;
+        if (m(n(r.monto)) === destinoFila && (destinoFila > 0 || r.anulado)) continue;
         const corregida: Retiro = {
           ...r,
-          monto: nuevo,
-          correcciones: [...(r.correcciones || []), rastroDueno(n(r.monto), nuevo, motivo, totales)],
+          monto: destinoFila,
+          correcciones: [...(r.correcciones || []), rastroDueno(n(r.monto), destinoFila, motivo, totales)],
         };
-        if (nuevo === 0) corregida.anulado = true;
+        if (destinoFila === 0) corregida.anulado = true;
         else delete corregida.anulado;
         await P(db.retiros, corregida);
         refs.push({ tabla: 'retiros', id: r.id });
@@ -798,7 +836,10 @@ export const useCapitalStore = defineStore('capital', () => {
       // la corrección deje el par entero, nunca una sola mitad.
       const fecha = rets[0]?.fecha || caps[0]?.fecha || new Date().toISOString();
       if (caps.length === 0) {
-        const id = genId('k');
+        // Id determinista (traspasoId+tipo): si los dos teléfonos
+        // completan el mismo medio par sin verse, crean LA MISMA fila
+        // y gana una sola por LWW, no dos aportes que duplican.
+        const id = 'k-trasp-' + traspasoId;
         await P(db.capital, {
           id,
           fecha,
@@ -811,7 +852,7 @@ export const useCapitalStore = defineStore('capital', () => {
         refs.push({ tabla: 'capital', id });
       }
       if (rets.length === 0) {
-        const id = genId('r');
+        const id = 'r-trasp-' + traspasoId;
         await P(db.retiros, {
           id,
           fecha,
@@ -848,7 +889,17 @@ export const useCapitalStore = defineStore('capital', () => {
     const rets0 = await db.retiros.filter((x) => x.traspasoId === traspasoId).toArray();
     const enCapital = m(caps0.reduce((s, x) => s + n(x.monto), 0));
     const enRetiros = m(rets0.reduce((s, x) => s + n(x.monto), 0));
-    const destino = modo === 'completar' ? Math.max(enCapital, enRetiros) : Math.min(enCapital, enRetiros);
+    let destino = modo === 'completar' ? Math.max(enCapital, enRetiros) : Math.min(enCapital, enRetiros);
+    // Duplicados de sync (2 aportes de 600 y 1 retiro de 600): el
+    // máximo (1200) puede no estar respaldado por ganancia real y
+    // completar rebotaría dejando el huérfano sin salida por ese
+    // botón. Si el máximo no cabe en la ganancia disponible, se
+    // converge a la parte común (600): el par queda entero y el
+    // duplicado se anula, sin inventar capital.
+    if (modo === 'completar' && enCapital > 0 && enRetiros > 0 && enCapital !== enRetiros) {
+      const { gananciaDisp } = await disponiblesFrescosExcluyendo(new Set(rets0.map((r) => r.id)));
+      if (destino > gananciaDisp + 0.01) destino = Math.min(enCapital, enRetiros);
+    }
     return corregirDejarGanancia(
       traspasoId,
       destino,
@@ -881,6 +932,10 @@ export const useCapitalStore = defineStore('capital', () => {
       if (datos.tipo === 'meter') {
         const x = datos.ids[0] ? await db.capital.get(datos.ids[0]) : undefined;
         if (!x) throw new Error('Ese movimiento ya no está. Revisa el historial e inténtalo de nuevo.');
+        if (x.gastoId)
+          throw new Error(
+            'Ese dinero lo pusiste de tu bolsillo para un gasto o una compra: no se corrige como dinero metido. Edita el gasto o la compra que lo creó y este aporte se ajusta solo.'
+          );
         if (esCapitalInicial(x) || x.socioId || x.traspasoId) throw new Error('Ese dinero no se corrige desde aquí.');
         const antes = m(n(x.monto));
         resultado.antesMonto = antes;
@@ -927,9 +982,18 @@ export const useCapitalStore = defineStore('capital', () => {
       if (filas.some((r) => r.socioId || r.traspasoId)) throw new Error('Ese dinero no se corrige desde aquí.');
       const antes = m(filas.reduce((s, r) => s + n(r.monto), 0));
       resultado.antesMonto = antes;
-      if (nuevo === antes) return; // doble toque / mismo valor
       const { gananciaDisp, capitalDisp } = await disponiblesFrescosExcluyendo(new Set(filas.map((r) => r.id)));
       const division = dividirSalidaDueno(nuevo, gananciaDisp, capitalDisp);
+      // Doble toque / mismo valor: no-op solo si el reparto por tipo
+      // ya es el destino. Con duplicados de sync el total puede ser
+      // el mismo y el reparto estar mal (300+200+200 corrigiendo a
+      // 700 con división 500/200): eso sí se corrige.
+      if (nuevo === antes) {
+        if (!division) return;
+        const porTipo = (tipo: 'ganancia' | 'capital') =>
+          m(filas.filter((r) => (r.tipoRetiro || 'ganancia') === tipo).reduce((s, r) => s + n(r.monto), 0));
+        if (porTipo('ganancia') === division.deGanancia && porTipo('capital') === division.deCapital) return;
+      }
       const cajaFresca = await saldoCajaFresco();
       const cajaDespues = m(cajaFresca + antes - nuevo);
       if (!division || cajaDespues < -0.01) {
@@ -942,7 +1006,10 @@ export const useCapitalStore = defineStore('capital', () => {
         );
       }
       const totales = { antesTotal: antes, despuesTotal: nuevo };
-      const grupoId = filas.find((r) => r.grupoId)?.grupoId || genId('grp');
+      // Grupo determinista desde la primera fila si la salida vieja
+      // no lo trae: dos teléfonos que la corrigen sin verse agrupan
+      // igual y la fila creada (grupoId+tipo) es la misma.
+      const grupoId = filas.find((r) => r.grupoId)?.grupoId || 'grp-' + filas[0].id;
       const fecha = filas[0].fecha;
       const concepto = filas[0].concepto;
       const destinoPorTipo: Record<'ganancia' | 'capital', number> = {
@@ -951,26 +1018,35 @@ export const useCapitalStore = defineStore('capital', () => {
       };
       for (const tipo of ['ganancia', 'capital'] as const) {
         const destino = destinoPorTipo[tipo];
-        const existente = filas.find((r) => (r.tipoRetiro || 'ganancia') === tipo);
-        if (existente) {
-          if (m(n(existente.monto)) === destino && existente.grupoId === grupoId) continue;
-          const corregida: Retiro = {
-            ...existente,
-            monto: destino,
-            grupoId,
-            correcciones: [
-              ...(existente.correcciones || []),
-              rastroDueno(n(existente.monto), destino, datos.motivo, totales),
-            ],
-          };
-          if (destino === 0) corregida.anulado = true;
-          else delete corregida.anulado;
-          await P(db.retiros, corregida);
-          refs.push({ tabla: 'retiros', id: existente.id });
+        const delTipo = filas.filter((r) => (r.tipoRetiro || 'ganancia') === tipo);
+        if (delTipo.length > 0) {
+          // Por TOTALES del tipo (P1-1): duplicados del mismo tipo se
+          // reparten el destino y las sobrantes se anulan; nunca cada
+          // fila al total ni una duplicada intacta sumando de más.
+          const reparto = repartirDestinoFilas(delTipo, destino);
+          for (const existente of delTipo) {
+            const destinoFila = reparto.get(existente.id) ?? 0;
+            if (m(n(existente.monto)) === destinoFila && existente.grupoId === grupoId) continue;
+            const corregida: Retiro = {
+              ...existente,
+              monto: destinoFila,
+              grupoId,
+              correcciones: [
+                ...(existente.correcciones || []),
+                rastroDueno(n(existente.monto), destinoFila, datos.motivo, totales),
+              ],
+            };
+            if (destinoFila === 0) corregida.anulado = true;
+            else delete corregida.anulado;
+            await P(db.retiros, corregida);
+            refs.push({ tabla: 'retiros', id: existente.id });
+          }
         } else if (destino > 0) {
           // La corrección cruza a la otra mitad: fila nueva con el
-          // mismo grupo, fecha y concepto; rastro desde 0.
-          const id = genId('r');
+          // mismo grupo, fecha y concepto; rastro desde 0. Id
+          // determinista (grupoId+tipo): los dos teléfonos crean la
+          // misma fila y no se duplica la mitad al sincronizar.
+          const id = 'r-grupo-' + grupoId + '-' + tipo;
           await P(db.retiros, {
             id,
             fecha,

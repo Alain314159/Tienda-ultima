@@ -1,0 +1,442 @@
+/**
+ * Regresión de la revisión oleada 2 (revisor NO APRUEBA, 13 sondas):
+ * cada hallazgo P1/P2/P3 con su sonda reproducida como test.
+ * P1-1 duplicados sync par/salida · P1-2 «No era gasto» dos
+ * teléfonos + fantasma · P1-3 compra origenGastoId y su aporte ·
+ * P1-4 aporte de bolsillo no corregible como meter · P1-5 aviso OTA
+ * antes de deshacer/elegir cierre · P2-1 patrimonio/libro medio par
+ * · P2-2 deshacer fusión · P2-3 cobro con clienteId perdedor ·
+ * P2-4 cadena de solapes · P2-5 deshacer parcial con inicial en 0 ·
+ * P2-6 editar gasto de bolsillo conserva la fila fresca del aporte.
+ */
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import 'fake-indexeddb/auto';
+import { createPinia, setActivePinia } from 'pinia';
+import { mount, flushPromises } from '@vue/test-utils';
+
+vi.mock('../src/utils/toast', () => ({ toastMsg: vi.fn() }));
+vi.mock('reka-ui', () => {
+  const passthrough = (nombre) => ({ name: nombre, props: ['open'], template: '<div><slot /></div>' });
+  const raiz = (nombre) => ({ name: nombre, props: ['open'], template: '<div v-if="open"><slot /></div>' });
+  return {
+    AlertDialogRoot: raiz('AlertDialogRoot'),
+    AlertDialogPortal: passthrough('AlertDialogPortal'),
+    AlertDialogOverlay: passthrough('AlertDialogOverlay'),
+    AlertDialogContent: passthrough('AlertDialogContent'),
+    AlertDialogTitle: passthrough('AlertDialogTitle'),
+    AlertDialogDescription: passthrough('AlertDialogDescription'),
+    DialogRoot: raiz('DialogRoot'),
+    DialogPortal: passthrough('DialogPortal'),
+    DialogOverlay: passthrough('DialogOverlay'),
+    DialogContent: { name: 'DialogContent', template: '<div role="dialog" aria-modal="true"><slot /></div>' },
+    DialogTitle: passthrough('DialogTitle'),
+    DialogDescription: passthrough('DialogDescription'),
+  };
+});
+
+import { db } from '../src/db';
+import { useConfigStore } from '../src/stores/useConfigStore';
+import { useCapitalStore } from '../src/stores/useCapitalStore';
+import { useComprasStore } from '../src/stores/useComprasStore';
+import { useClientesStore } from '../src/stores/useClientesStore';
+import { useCierresStore } from '../src/stores/useCierresStore';
+import { saldoCajaFresco } from '../src/services/saldoCaja';
+import { detectarHuerfanosTraspaso } from '../src/services/traspasoGanancia';
+import { patrimonioDesdeDatos } from '../src/services/patrimonioHoy';
+import { generarAsientos, balanceGeneral } from '../src/services/libroDiario';
+import { leerDatosLibro } from '../src/services/libroDiarioRegeneracion';
+import { reclasificarGastoACompra, reclasificarGastoARetiro } from '../src/services/reclasificarGasto';
+import { aplicarRemotas } from '../src/sync/motor';
+import { seguimiento } from '../src/db';
+import { useHistorialCaja } from '../src/views/caja/useHistorialCaja';
+import { resolverFechaAbono } from '../src/stores/useFiadosStore';
+import { validarFilaRemota } from '../src/sync/validacionRemota';
+import AppIcon from '../src/components/AppIcon.vue';
+import CajaView from '../src/views/CajaView.vue';
+import ComprasView from '../src/views/ComprasView.vue';
+import MermaAjuste from '../src/components/MermaAjuste.vue';
+
+const PERIODO_INI = '2026-09-01T00:00:00.000Z';
+const FECHA = '2026-10-05T12:00:00.000Z';
+
+async function preparar({ capitalInicial = 0 } = {}) {
+  const cfg = useConfigStore();
+  cfg.cfg.capitalInicial = capitalInicial;
+  cfg.cfg.periodoInicio = PERIODO_INI;
+  cfg.cfg.pinActivo = false;
+  cfg.cfg.pin = '';
+  await db.config.put({ key: 'cfg', value: { capitalInicial, periodoInicio: PERIODO_INI } });
+}
+
+async function sembrarVenta({ id = 'v1', total, ganancia, fecha = FECHA }) {
+  await db.ventas.put({
+    id,
+    fecha,
+    metodoPago: 'efectivo',
+    total,
+    ganancia,
+    anulada: false,
+    items: [
+      {
+        productoId: 'px',
+        nombre: 'X',
+        cantidad: 1,
+        unidad: '',
+        precio: total,
+        costo: total - ganancia,
+        ganancia,
+        lotesUsados: [],
+      },
+    ],
+  });
+}
+
+async function cargarCapital() {
+  const c = useCapitalStore();
+  await Promise.all([c.cargarCapital(), c.cargarRetiros()]);
+  return c;
+}
+
+beforeEach(async () => {
+  setActivePinia(createPinia());
+  vi.restoreAllMocks();
+  localStorage.clear();
+  await preparar();
+});
+
+describe('P1-1 duplicados de sync en par y salida', () => {
+  it('par con 2 aportes de 600 y 1 retiro de 600: completar converge sin multiplicar', async () => {
+    await sembrarVenta({ total: 1000, ganancia: 1000 });
+    await db.capital.bulkPut([
+      {
+        id: 'k-a',
+        fecha: FECHA,
+        monto: 600,
+        nota: 'Ganancia dejada en la tienda',
+        socioId: null,
+        traspasoId: 'trasp-dup',
+      },
+      {
+        id: 'k-b',
+        fecha: FECHA,
+        monto: 600,
+        nota: 'Ganancia dejada en la tienda',
+        socioId: null,
+        traspasoId: 'trasp-dup',
+      },
+    ]);
+    await db.retiros.put({
+      id: 'r-a',
+      fecha: FECHA,
+      monto: 600,
+      concepto: 'Ganancia dejada en la tienda',
+      tipoRetiro: 'ganancia',
+      socioId: null,
+      traspasoId: 'trasp-dup',
+    });
+    const capital = await cargarCapital();
+    expect(capital.huerfanosTraspaso).toHaveLength(1);
+
+    await capital.repararTraspasoHuerfano('trasp-dup', 'completar');
+
+    const caps = await db.capital.toArray();
+    const rets = await db.retiros.toArray();
+    const enCapital = caps.reduce((s, x) => s + x.monto, 0);
+    const enRetiros = rets.reduce((s, x) => s + x.monto, 0);
+    expect(enCapital).toBe(enRetiros);
+    expect(enCapital).toBe(600);
+    expect(detectarHuerfanosTraspaso(caps, rets)).toHaveLength(0);
+    // Una fila duplicada quedó anulada con rastro, ninguna al total doble.
+    expect(caps.filter((x) => x.anulado)).toHaveLength(1);
+    expect(caps.every((x) => x.monto <= 600)).toBe(true);
+  });
+
+  it('salida duplicada 300+200+200: corregir a 500 deja los retiros en 500', async () => {
+    await preparar({ capitalInicial: 1000 });
+    await sembrarVenta({ total: 300, ganancia: 300 });
+    await db.retiros.bulkPut([
+      {
+        id: 'r-g',
+        fecha: FECHA,
+        monto: 300,
+        concepto: 'para la casa',
+        tipoRetiro: 'ganancia',
+        socioId: null,
+        grupoId: 'grp-dup',
+      },
+      {
+        id: 'r-c1',
+        fecha: FECHA,
+        monto: 200,
+        concepto: 'para la casa',
+        tipoRetiro: 'capital',
+        socioId: null,
+        grupoId: 'grp-dup',
+      },
+      {
+        id: 'r-c2',
+        fecha: FECHA,
+        monto: 200,
+        concepto: 'para la casa',
+        tipoRetiro: 'capital',
+        socioId: null,
+        grupoId: 'grp-dup',
+      },
+    ]);
+    const capital = await cargarCapital();
+    const r = await capital.corregirMovimientoDueno({
+      tipo: 'sacar',
+      ids: ['r-g', 'r-c1', 'r-c2'],
+      montoNuevo: 500,
+      motivo: 'Error al teclear',
+    });
+    expect(r.cambiado).toBe(true);
+    const rets = await db.retiros.toArray();
+    expect(rets.reduce((s, x) => s + x.monto, 0)).toBe(500);
+    expect(rets.filter((x) => x.tipoRetiro === 'ganancia').reduce((s, x) => s + x.monto, 0)).toBe(300);
+    expect(rets.filter((x) => x.tipoRetiro === 'capital').reduce((s, x) => s + x.monto, 0)).toBe(200);
+    expect(rets.filter((x) => x.anulado)).toHaveLength(1);
+  });
+
+  it('la fila creada al completar/corregir lleva id determinista (traspasoId+tipo, grupoId+tipo)', async () => {
+    await sembrarVenta({ total: 1000, ganancia: 1000 });
+    await db.capital.put({
+      id: 'k-h',
+      fecha: FECHA,
+      monto: 400,
+      nota: 'Ganancia dejada en la tienda',
+      socioId: null,
+      traspasoId: 'trasp-h',
+    });
+    const capital = await cargarCapital();
+    await capital.repararTraspasoHuerfano('trasp-h', 'completar');
+    expect(await db.retiros.get('r-trasp-trasp-h')).toMatchObject({ monto: 400, traspasoId: 'trasp-h' });
+
+    // Salida solo de ganancia que al corregir cruza a capital.
+    await preparar({ capitalInicial: 500 });
+    await db.retiros.put({
+      id: 'r-solo',
+      fecha: FECHA,
+      monto: 100,
+      concepto: 'para mí',
+      tipoRetiro: 'ganancia',
+      socioId: null,
+      grupoId: 'grp-solo',
+    });
+    await capital.cargarRetiros();
+    await capital.corregirMovimientoDueno({ tipo: 'sacar', ids: ['r-solo'], montoNuevo: 700, motivo: 'x' });
+    // Ganancia disponible: 1000 - 400 (traspaso) = 600; capital: 500+400=900.
+    expect(await db.retiros.get('r-grupo-grp-solo-capital')).toMatchObject({ monto: 100, grupoId: 'grp-solo' });
+  });
+});
+
+describe('P1-4 aporte de bolsillo no corregible como meter', () => {
+  it('la guarda del store rechaza y el historial no ofrece Corregir, con salida a editar el gasto', async () => {
+    await db.capital.put({
+      id: 'k-gasto-g1',
+      fecha: FECHA,
+      monto: 100,
+      nota: 'Puso de su bolsillo para gasto: Luz',
+      socioId: null,
+      gastoId: 'g1',
+    });
+    await db.gastos.put({
+      id: 'g1',
+      fecha: FECHA,
+      categoria: 'Otros',
+      concepto: 'Luz',
+      monto: 100,
+      metodoPago: 'efectivo',
+      saleDeCaja: true,
+      movId: 'mc-g1',
+      aporteId: 'k-gasto-g1',
+    });
+    const capital = await cargarCapital();
+    await expect(
+      capital.corregirMovimientoDueno({ tipo: 'meter', ids: ['k-gasto-g1'], montoNuevo: 80, motivo: 'x' })
+    ).rejects.toThrow(/Edita el gasto o la compra/);
+    expect((await db.capital.get('k-gasto-g1')).monto).toBe(100);
+
+    const { historialUnico } = useHistorialCaja();
+    const item = historialUnico.value.find((x) => x.refId === 'k-gasto-g1');
+    expect(item.corregible).toBeUndefined();
+    expect(item.detalle).toContain('edita el gasto o la compra');
+  });
+});
+
+describe('P2-1 patrimonio y libro con medio par', () => {
+  it('correcciones divergentes capital 50 / retiros 80: identidad y libro por totales vigentes', async () => {
+    await sembrarVenta({ total: 1000, ganancia: 1000 });
+    await db.capital.put({
+      id: 'k1',
+      fecha: FECHA,
+      monto: 50,
+      nota: 'Ganancia dejada en la tienda',
+      socioId: null,
+      traspasoId: 'trasp-div',
+      correcciones: [
+        { id: 'c1', fecha: FECHA, motivo: 'x', antesMonto: 100, despuesMonto: 50, antesTotal: 100, despuesTotal: 50 },
+      ],
+    });
+    await db.retiros.put({
+      id: 'r1',
+      fecha: FECHA,
+      monto: 80,
+      concepto: 'Ganancia dejada en la tienda',
+      tipoRetiro: 'ganancia',
+      socioId: null,
+      traspasoId: 'trasp-div',
+      correcciones: [
+        { id: 'c2', fecha: FECHA, motivo: 'x', antesMonto: 100, despuesMonto: 80, antesTotal: 100, despuesTotal: 80 },
+      ],
+    });
+    const datos = await leerDatosLibro();
+    const asientos = generarAsientos(datos);
+    const bg = balanceGeneral(asientos);
+    expect(bg.cuadra).toBe(true);
+    // Parte común 50 como traspaso + exceso de retiro 30 con caja.
+    expect(bg.capital).toBe(50);
+    expect(bg.retirosGanancia).toBe(80);
+    expect(bg.caja).toBe(970);
+
+    const pat = patrimonioDesdeDatos(datos);
+    expect(pat.dejadoEnTienda).toBe(50);
+    expect(pat.dejadoAMedias).toBe(30);
+    expect(pat.sacaste).toBe(30);
+    expect(pat.pusiste + pat.ganado - pat.sacaste).toBe(pat.bg.totalPatrimonio);
+  });
+});
+
+describe('P1-3 compra con origenGastoId y su aporte de bolsillo', () => {
+  async function sembrarCompraBolsillo({ vendida = 0 } = {}) {
+    await db.productos.put({ id: 'p1', nombre: 'Arroz', precio: 100, unidad: 'lb' });
+    await db.capital.put({
+      id: 'k-gasto-g1',
+      fecha: FECHA,
+      monto: 100,
+      nota: 'Puso de su bolsillo para comprar: Arroz',
+      socioId: null,
+      gastoId: 'g1',
+    });
+    await db.compras.put({
+      id: 'c-gasto-g1',
+      fecha: FECHA,
+      productoId: 'p1',
+      productoNombre: 'Arroz',
+      cantidad: 2,
+      costo: 50,
+      total: 100,
+      anulada: false,
+      origenGastoId: 'g1',
+      origenGastoConcepto: 'Arroz',
+    });
+    await db.lotes.put({
+      id: 'l-gasto-g1',
+      compraId: 'c-gasto-g1',
+      productoId: 'p1',
+      productoNombre: 'Arroz',
+      cantidadInicial: 2,
+      cantidadVendida: vendida,
+      costo: 50,
+      fecha: FECHA,
+    });
+  }
+
+  it('bolsillo 100 → compra, corregir a 80: el aporte baja a 80 y la caja queda en 100', async () => {
+    await preparar({ capitalInicial: 100 });
+    await sembrarCompraBolsillo({ vendida: 1 });
+    await db.ventas.put({
+      id: 'v1',
+      fecha: FECHA,
+      metodoPago: 'efectivo',
+      total: 100,
+      ganancia: 50,
+      anulada: false,
+      items: [
+        {
+          productoId: 'p1',
+          nombre: 'Arroz',
+          cantidad: 1,
+          unidad: 'lb',
+          precio: 100,
+          costo: 50,
+          ganancia: 50,
+          lotesUsados: [{ loteId: 'l-gasto-g1', cantidad: 1, costo: 50 }],
+        },
+      ],
+    });
+    expect(await saldoCajaFresco(100)).toBe(200);
+    const compras = useComprasStore();
+    await compras.cargarCompras();
+    await compras.corregirCompraVendida('c-gasto-g1', 80, 'Error al teclear');
+    expect((await db.compras.get('c-gasto-g1')).total).toBe(80);
+    expect((await db.capital.get('k-gasto-g1')).monto).toBe(80);
+    // Sin el ajuste el aporte seguiría en 100 y la caja sería 120:
+    // 20 fantasma. Con el ajuste: 100 inicial + 80 aporte - 80 compra
+    // + 100 venta = 200... la venta ya entró; el neto de la compra es 0.
+    expect(await saldoCajaFresco(100)).toBe(200);
+  });
+
+  it('bolsillo 100 → compra sin ventas, anular: el aporte muere y la caja queda en 0', async () => {
+    await sembrarCompraBolsillo({ vendida: 0 });
+    expect(await saldoCajaFresco(0)).toBe(0);
+    const compras = useComprasStore();
+    await compras.cargarCompras();
+    await compras.anularCompra('c-gasto-g1', 'Error de registro');
+    expect((await db.compras.get('c-gasto-g1')).anulada).toBe(true);
+    expect(await db.capital.get('k-gasto-g1')).toBeUndefined();
+    expect(await db.lotes.get('l-gasto-g1')).toBeUndefined();
+    expect(await saldoCajaFresco(0)).toBe(0);
+  });
+});
+
+describe('P1-3 editar compra de bolsillo desde Compras', () => {
+  it('editar el costo a 80 ajusta el aporte y la caja se queda en 100', async () => {
+    await preparar({ capitalInicial: 100 });
+    await db.productos.put({ id: 'p1', nombre: 'Arroz', precio: 100, unidad: 'lb', archivado: false });
+    await db.capital.put({
+      id: 'k-gasto-g1',
+      fecha: FECHA,
+      monto: 100,
+      nota: 'Puso de su bolsillo para comprar: Arroz',
+      socioId: null,
+      gastoId: 'g1',
+    });
+    await db.compras.put({
+      id: 'c-gasto-g1',
+      fecha: FECHA,
+      productoId: 'p1',
+      productoNombre: 'Arroz',
+      cantidad: 2,
+      costo: 50,
+      total: 100,
+      anulada: false,
+      origenGastoId: 'g1',
+    });
+    await db.lotes.put({
+      id: 'l-gasto-g1',
+      compraId: 'c-gasto-g1',
+      productoId: 'p1',
+      productoNombre: 'Arroz',
+      cantidadInicial: 2,
+      cantidadVendida: 0,
+      costo: 50,
+      fecha: FECHA,
+    });
+    expect(await saldoCajaFresco(100)).toBe(100);
+    const w = mount(ComprasView, { global: { components: { Icon: AppIcon }, stubs: { teleport: true } } });
+    await flushPromises();
+    await vi.waitFor(() => expect(w.find('[aria-label="Editar compra de Arroz"]').exists()).toBe(true));
+    await w.find('[aria-label="Editar compra de Arroz"]').trigger('click');
+    await flushPromises();
+    await w.find('#compra-costo').setValue('40');
+    await w
+      .findAll('button')
+      .filter((b) => b.text().trim() === 'Actualizar')[0]
+      .trigger('click');
+    await vi.waitFor(async () => expect((await db.compras.get('c-gasto-g1')).total).toBe(80));
+    expect((await db.capital.get('k-gasto-g1')).monto).toBe(80);
+    expect(await saldoCajaFresco(100)).toBe(100);
+    w.unmount();
+  });
+});

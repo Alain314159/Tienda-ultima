@@ -246,6 +246,8 @@ export async function reclasificarGastoACompra(
         if (aporte) {
           await P(db.capital, {
             ...aporte,
+            monto: total,
+            gastoId: g.id,
             nota: 'Puso de su bolsillo para comprar: ' + productoNombre,
           });
         }
