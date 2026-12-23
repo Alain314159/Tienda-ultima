@@ -22,6 +22,18 @@ import { gananciasAcumuladasFrescas, capitalTotalFresco } from '../services/gana
 import { crearRegistroCargas } from './cargaPerezosa';
 import { agregadoVigente } from './agregadosArranque';
 import { useSociosStore } from './useSociosStore';
+import { fmt } from '../utils/formato';
+import {
+  CONCEPTO_TRASPASO,
+  detectarHuerfanosTraspaso,
+  fantasmaTraspaso,
+  type HuerfanoTraspaso,
+} from '../services/traspasoGanancia';
+import {
+  MOTIVO_CORRECCION_MAX,
+  MOTIVO_CORRECCION_PRESELECCIONADO,
+  type CorreccionMovDueno,
+} from '../types/correcciones';
 
 /**
  * ¿Es un aporte de capital "sin asignar" (pendiente de migrar a un
@@ -196,7 +208,34 @@ export const useCapitalStore = defineStore('capital', () => {
    * modelo y para dividir la salida (ver dividirSalidaDueno). El límite
    * físico sigue siendo el efectivo en caja, que se valida al registrar.
    */
-  const disponibleDueno = computed(() => m(Math.max(0, gananciaDisponible.value + capitalDisponible.value)));
+  /**
+   * Medios pares de «dejar ganancia» llegados por sync (frente 05):
+   * aviso + reparación guiada en Caja. Solo con filas cargadas; el
+   * detector corre al abrir Caja (asegura capital/retiros) y tras
+   * cada recarga de esas tablas.
+   */
+  const huerfanosTraspaso = computed<HuerfanoTraspaso[]>(() =>
+    cargas.capital.cargado.value && cargas.retiros.cargado.value
+      ? detectarHuerfanosTraspaso(capital.value, retiros.value)
+      : []
+  );
+
+  /** Dinero fantasma de medios pares solo-aporte: capa lo sacable. */
+  const fantasmaDejado = computed(() =>
+    cargas.capital.cargado.value && cargas.retiros.cargado.value ? fantasmaTraspaso(capital.value, retiros.value) : 0
+  );
+
+  /** Lo sacado de verdad (Dashboard): sin la mitad retiro del traspaso,
+   * que no salió de la tienda. `retirosTotal` sigue siendo el total
+   * de la tabla (agregados de arranque y compatibilidad). */
+  const sacadoTotal = computed(() => {
+    if (!cargas.retiros.cargado.value && retiros.value.length === 0) return retirosTotal.value;
+    return m(retiros.value.filter((r) => !r.traspasoId).reduce((s, x) => s + n(x.monto), 0));
+  });
+
+  const disponibleDueno = computed(() =>
+    m(Math.max(0, gananciaDisponible.value + capitalDisponible.value - fantasmaDejado.value))
+  );
 
   /**
    * Movimientos de patrimonio (aportes + retiros). P14: la fila
@@ -429,7 +468,8 @@ export const useCapitalStore = defineStore('capital', () => {
           tipo === 'capital'
             ? await capitalTotalFresco(useConfigStore().capitalInicial)
             : await gananciasAcumuladasFrescas(useConfigStore().periodoInicio);
-        const disponibleReal = m(acumulado - yaRetirado);
+        const fantasma = tipo === 'capital' ? fantasmaTraspaso(await db.capital.toArray(), frescos) : 0;
+        const disponibleReal = m(acumulado - yaRetirado - fantasma);
         // E2: la caja es el límite físico del retiro — con datos FRESCOS
         // (otra pestaña pudo vender/comprar/retirar después del snapshot).
         const cajaFresca = await saldoCajaFresco();
@@ -485,6 +525,9 @@ export const useCapitalStore = defineStore('capital', () => {
       throw new Error(mensajeMaximoSacar(disponibleDueno.value, cajaFrescaAntes));
 
     const ids: string[] = [];
+    // Oleada 2: la salida lleva grupo para corregirla como UN
+    // movimiento aunque cruce ganancia→capital en 2 filas.
+    const grupoId = genId('grp');
     await db.transaction(
       'rw',
       [
@@ -510,7 +553,9 @@ export const useCapitalStore = defineStore('capital', () => {
           frescos.filter((r) => r.tipoRetiro === 'capital').reduce((s, r) => s + n(r.monto), 0)
         );
         const gananciaDisp = m((await gananciasAcumuladasFrescas(useConfigStore().periodoInicio)) - retiradoGanancia);
-        const capitalDisp = m((await capitalTotalFresco(useConfigStore().capitalInicial)) - retiradoCapital);
+        // Medio par solo-aporte infla el capital: no es sacable.
+        const fantasma = fantasmaTraspaso(await db.capital.toArray(), frescos);
+        const capitalDisp = m((await capitalTotalFresco(useConfigStore().capitalInicial)) - retiradoCapital - fantasma);
         const cajaFresca = await saldoCajaFresco();
         const division = dividirSalidaDueno(monto, gananciaDisp, capitalDisp);
         if (!division || monto > puedesSacarAhora(division.disponible, cajaFresca) + 0.01)
@@ -527,12 +572,21 @@ export const useCapitalStore = defineStore('capital', () => {
             concepto,
             tipoRetiro: 'ganancia',
             socioId: null,
+            grupoId,
           });
         }
         if (division.deCapital > 0) {
           const id = genId('r');
           ids.push(id);
-          await P(db.retiros, { id, fecha, monto: division.deCapital, concepto, tipoRetiro: 'capital', socioId: null });
+          await P(db.retiros, {
+            id,
+            fecha,
+            monto: division.deCapital,
+            concepto,
+            tipoRetiro: 'capital',
+            socioId: null,
+            grupoId,
+          });
         }
       }
     );
@@ -543,7 +597,7 @@ export const useCapitalStore = defineStore('capital', () => {
         console.warn('regenerar asientos', e)
       );
     }
-    return { exito: true, filas: ids.length };
+    return { exito: true, filas: ids.length, grupoId, ids };
   }
 
   /**
@@ -577,6 +631,366 @@ export const useCapitalStore = defineStore('capital', () => {
 
     // C-P6: el formulario vive en la vista; es ella quien lo limpia.
     return true;
+  }
+
+  // ============================================================
+  // OLEADA 2 (capital): dejar ganancia, corregir movimiento del
+  // dueño y reparar medios pares. Todo en transacción con datos
+  // frescos, rastro antes/después+motivo como abono/ajuste/arqueo,
+  // nada se borra en duro (anular = monto 0 + `anulado`).
+  // ============================================================
+
+  const TABLAS_DINERO_DUENO = () => [
+    db.capital,
+    db.retiros,
+    db.cambios,
+    db.ventas,
+    db.compras,
+    db.socios,
+    db.movCaja,
+    db.config,
+    db.cierres,
+    db.gastos,
+    db.ajustes,
+    db.lotes,
+  ];
+
+  function motivoFinalDueno(motivo?: string): string {
+    return (motivo || '').trim().slice(0, MOTIVO_CORRECCION_MAX) || MOTIVO_CORRECCION_PRESELECCIONADO;
+  }
+
+  function rastroDueno(
+    antesMonto: number,
+    despuesMonto: number,
+    motivo: string,
+    totales?: { antesTotal: number; despuesTotal: number }
+  ): CorreccionMovDueno {
+    return {
+      id: genId('corr'),
+      fecha: new Date().toISOString(),
+      motivo: motivoFinalDueno(motivo),
+      antesMonto: m(antesMonto),
+      despuesMonto: m(despuesMonto),
+      ...(totales ? { antesTotal: m(totales.antesTotal), despuesTotal: m(totales.despuesTotal) } : {}),
+    };
+  }
+
+  /** Ganancia/capital disponibles frescos excluyendo filas dadas. */
+  async function disponiblesFrescosExcluyendo(excluirRetiroIds: Set<string>) {
+    const frescos = await db.retiros.toArray();
+    const utiles = frescos.filter((r) => !excluirRetiroIds.has(r.id));
+    const retiradoGanancia = m(
+      utiles.filter((r) => (r.tipoRetiro || 'ganancia') === 'ganancia').reduce((s, r) => s + n(r.monto), 0)
+    );
+    const retiradoCapital = m(utiles.filter((r) => r.tipoRetiro === 'capital').reduce((s, r) => s + n(r.monto), 0));
+    const gananciaDisp = m((await gananciasAcumuladasFrescas(useConfigStore().periodoInicio)) - retiradoGanancia);
+    const fantasma = fantasmaTraspaso(await db.capital.toArray(), frescos);
+    const capitalDisp = m((await capitalTotalFresco(useConfigStore().capitalInicial)) - retiradoCapital - fantasma);
+    return { gananciaDisp, capitalDisp, fantasma };
+  }
+
+  function regenerarRefsDueno(refs: { tabla: 'capital' | 'retiros'; id: string }[]) {
+    programarRegeneracionAsientos(250, refs).catch((e) => console.warn('regenerar asientos', e));
+  }
+
+  /**
+   * «Dejar ganancia en la tienda» (frente 05): monto manual que
+   * decide Alain cada vez, un solo movimiento. Por dentro, par
+   * enlazado con tipos de siempre en UNA transacción y SIN guarda de
+   * efectivo (no se mueve un billete: la ganancia puede estar en
+   * mercancía o por cobrar). Guarda única: no más que la ganancia
+   * disponible fresca. Se fecha hoy (período abierto): nunca
+   * reescribe un período cerrado.
+   */
+  async function dejarGananciaEnTienda(datos: { monto?: string | number; nota?: string } = {}) {
+    const { retiroSchema, validar } = await import('../schemas/index');
+    const v = validar(retiroSchema, { monto: datos.monto });
+    if (!v.ok) throw new Error(v.error);
+    const monto = v.data.monto;
+    const nota = (datos.nota || '').trim();
+    const traspasoId = genId('trasp');
+    const retiroId = genId('r');
+    const aporteId = genId('k');
+    let gananciaDespues = 0;
+    await db.transaction('rw', TABLAS_DINERO_DUENO(), async () => {
+      const { gananciaDisp } = await disponiblesFrescosExcluyendo(new Set());
+      if (monto > gananciaDisp + 0.01) {
+        throw new Error(
+          'Solo puedes dejar ' +
+            fmt(Math.max(0, gananciaDisp)) +
+            ' de ganancia en la tienda: es la ganancia que tienes sin sacar. Escribe ese monto o menos.'
+        );
+      }
+      gananciaDespues = m(gananciaDisp - monto);
+      const fecha = new Date().toISOString();
+      const concepto = nota ? CONCEPTO_TRASPASO + ': ' + nota : CONCEPTO_TRASPASO;
+      await P(db.retiros, {
+        id: retiroId,
+        fecha,
+        monto,
+        concepto,
+        tipoRetiro: 'ganancia',
+        socioId: null,
+        traspasoId,
+      });
+      await P(db.capital, { id: aporteId, fecha, monto, nota: concepto, socioId: null, traspasoId });
+    });
+    await Promise.all([cargarCapital(), cargarRetiros()]);
+    regenerarRefsDueno([
+      { tabla: 'retiros', id: retiroId },
+      { tabla: 'capital', id: aporteId },
+    ]);
+    return { exito: true, traspasoId, retiroId, aporteId, monto, gananciaDespues };
+  }
+
+  /**
+   * Corrige el par de ganancia dejada como unidad (también es el
+   * Deshacer: nuevo 0). Nuevo monto ≤ ganancia disponible excluyendo
+   * el par. Idempotente: mismo monto = no-op sin rastro nuevo.
+   */
+  async function corregirDejarGanancia(traspasoId: string, montoNuevo: number, motivo: string) {
+    const nuevo = m(n(montoNuevo));
+    if (!isFinite(n(montoNuevo)) || nuevo < 0) throw new Error('Escribe un monto de 0 o más');
+    const resultado = { cambiado: false, antesMonto: 0, despuesMonto: nuevo };
+    const refs: { tabla: 'capital' | 'retiros'; id: string }[] = [];
+    await db.transaction('rw', TABLAS_DINERO_DUENO(), async () => {
+      const caps = await db.capital.filter((x) => x.traspasoId === traspasoId).toArray();
+      const rets = await db.retiros.filter((x) => x.traspasoId === traspasoId).toArray();
+      if (caps.length === 0 && rets.length === 0)
+        throw new Error('Ese movimiento ya no está. Revisa el historial e inténtalo de nuevo.');
+      const antes = m(Math.max(...[...caps, ...rets].map((x) => n(x.monto)), 0));
+      resultado.antesMonto = antes;
+      const completo =
+        Math.abs(m(caps.reduce((s, x) => s + n(x.monto), 0)) - m(rets.reduce((s, x) => s + n(x.monto), 0))) <= 0.01;
+      if (nuevo === antes && completo) return; // doble toque / mismo valor
+      const { gananciaDisp } = await disponiblesFrescosExcluyendo(new Set(rets.map((r) => r.id)));
+      if (nuevo > gananciaDisp + 0.01) {
+        throw new Error(
+          'Solo puedes dejar ' +
+            fmt(Math.max(0, gananciaDisp)) +
+            ' de ganancia en la tienda: es la ganancia que tienes sin sacar. Escribe ese monto o menos.'
+        );
+      }
+      const totales = { antesTotal: antes, despuesTotal: nuevo };
+      for (const x of caps) {
+        const corregida: MovCapital = {
+          ...x,
+          monto: nuevo,
+          correcciones: [...(x.correcciones || []), rastroDueno(n(x.monto), nuevo, motivo, totales)],
+        };
+        if (nuevo === 0) corregida.anulado = true;
+        else delete corregida.anulado;
+        await P(db.capital, corregida);
+        refs.push({ tabla: 'capital', id: x.id });
+      }
+      for (const r of rets) {
+        const corregida: Retiro = {
+          ...r,
+          monto: nuevo,
+          correcciones: [...(r.correcciones || []), rastroDueno(n(r.monto), nuevo, motivo, totales)],
+        };
+        if (nuevo === 0) corregida.anulado = true;
+        else delete corregida.anulado;
+        await P(db.retiros, corregida);
+        refs.push({ tabla: 'retiros', id: r.id });
+      }
+      // Medio par corregido: se completa la mitad que falta para que
+      // la corrección deje el par entero, nunca una sola mitad.
+      const fecha = rets[0]?.fecha || caps[0]?.fecha || new Date().toISOString();
+      if (caps.length === 0) {
+        const id = genId('k');
+        await P(db.capital, {
+          id,
+          fecha,
+          monto: nuevo,
+          nota: CONCEPTO_TRASPASO,
+          socioId: null,
+          traspasoId,
+          ...(nuevo === 0 ? { anulado: true } : {}),
+        });
+        refs.push({ tabla: 'capital', id });
+      }
+      if (rets.length === 0) {
+        const id = genId('r');
+        await P(db.retiros, {
+          id,
+          fecha,
+          monto: nuevo,
+          concepto: CONCEPTO_TRASPASO,
+          tipoRetiro: 'ganancia',
+          socioId: null,
+          traspasoId,
+          ...(nuevo === 0 ? { anulado: true } : {}),
+        });
+        refs.push({ tabla: 'retiros', id });
+      }
+      resultado.cambiado = true;
+    });
+    if (resultado.cambiado) {
+      await Promise.all([cargarCapital(), cargarRetiros()]);
+      regenerarRefsDueno(refs);
+    }
+    return resultado;
+  }
+
+  /** Deshacer «dejar ganancia»: anula el par como unidad (rastro incluido). */
+  async function deshacerDejarGanancia(traspasoId: string) {
+    return corregirDejarGanancia(traspasoId, 0, 'Deshacer: ganancia dejada en la tienda');
+  }
+
+  /**
+   * Reparación guiada de un medio par (sync parcial): completar la
+   * mitad que falta (defecto: la intención fue capitalizar) o
+   * deshacer la mitad presente. Una transacción, con rastro.
+   */
+  async function repararTraspasoHuerfano(traspasoId: string, modo: 'completar' | 'deshacer') {
+    const caps0 = await db.capital.filter((x) => x.traspasoId === traspasoId).toArray();
+    const rets0 = await db.retiros.filter((x) => x.traspasoId === traspasoId).toArray();
+    const enCapital = m(caps0.reduce((s, x) => s + n(x.monto), 0));
+    const enRetiros = m(rets0.reduce((s, x) => s + n(x.monto), 0));
+    const destino = modo === 'completar' ? Math.max(enCapital, enRetiros) : Math.min(enCapital, enRetiros);
+    return corregirDejarGanancia(
+      traspasoId,
+      destino,
+      modo === 'completar'
+        ? 'Completar ganancia dejada en la tienda que quedó a medias'
+        : 'Deshacer ganancia dejada a medias'
+    );
+  }
+
+  /**
+   * Corregir un movimiento del dueño (frente 19): aporte («meter») o
+   * salida («sacar», 1-2 filas con grupo, atómica). Mismo patrón que
+   * abono: en el sitio, mismos ids, rastro antes/después+motivo,
+   * anular = 0 sin borrar en duro, validación fresca excluyendo el
+   * propio movimiento, doble toque = no-op. La fecha no se mueve
+   * (un movimiento de período cerrado corrige monto sin reescribir
+   * el cierre). Capital inicial y socios dormidos no se corrigen aquí.
+   */
+  async function corregirMovimientoDueno(datos: {
+    tipo: 'meter' | 'sacar';
+    ids: string[];
+    montoNuevo: number;
+    motivo: string;
+  }) {
+    const nuevo = m(n(datos.montoNuevo));
+    if (!isFinite(n(datos.montoNuevo)) || nuevo < 0) throw new Error('Escribe un monto de 0 o más');
+    const resultado = { cambiado: false, antesMonto: 0, despuesMonto: nuevo };
+    const refs: { tabla: 'capital' | 'retiros'; id: string }[] = [];
+    await db.transaction('rw', TABLAS_DINERO_DUENO(), async () => {
+      if (datos.tipo === 'meter') {
+        const x = datos.ids[0] ? await db.capital.get(datos.ids[0]) : undefined;
+        if (!x) throw new Error('Ese movimiento ya no está. Revisa el historial e inténtalo de nuevo.');
+        if (esCapitalInicial(x) || x.socioId || x.traspasoId) throw new Error('Ese dinero no se corrige desde aquí.');
+        const antes = m(n(x.monto));
+        resultado.antesMonto = antes;
+        if (nuevo === antes) return;
+        // Bajar/anular un aporte ya gastado dejaría la caja (o lo
+        // tuyo) en negativo en silencio: se bloquea con la salida.
+        const cajaFresca = await saldoCajaFresco();
+        const cajaDespues = m(cajaFresca + (nuevo - antes));
+        if (cajaDespues < -0.01) {
+          throw new Error(
+            'No cabe: en caja hay ' +
+              fmt(Math.max(0, cajaFresca)) +
+              ' y ese dinero ya se gastó o se sacó. Lo menos que puede quedar este dinero metido es ' +
+              fmt(Math.max(0, m(antes - cajaFresca))) +
+              '.'
+          );
+        }
+        const { gananciaDisp, capitalDisp } = await disponiblesFrescosExcluyendo(new Set());
+        if (m(gananciaDisp + capitalDisp + (nuevo - antes)) < -0.01) {
+          throw new Error('No cabe: ese dinero ya salió de la tienda en mercancía o en lo que sacaste.');
+        }
+        const corregida: MovCapital = {
+          ...x,
+          monto: nuevo,
+          correcciones: [
+            ...(x.correcciones || []),
+            rastroDueno(antes, nuevo, datos.motivo, { antesTotal: antes, despuesTotal: nuevo }),
+          ],
+        };
+        if (nuevo === 0) corregida.anulado = true;
+        else delete corregida.anulado;
+        await P(db.capital, corregida);
+        refs.push({ tabla: 'capital', id: x.id });
+        resultado.cambiado = true;
+        return;
+      }
+      // Sacar: filas del grupo (o la fila suelta vieja).
+      const filas: Retiro[] = [];
+      for (const id of datos.ids) {
+        const r = await db.retiros.get(id);
+        if (r) filas.push(r);
+      }
+      if (filas.length === 0) throw new Error('Ese movimiento ya no está. Revisa el historial e inténtalo de nuevo.');
+      if (filas.some((r) => r.socioId || r.traspasoId)) throw new Error('Ese dinero no se corrige desde aquí.');
+      const antes = m(filas.reduce((s, r) => s + n(r.monto), 0));
+      resultado.antesMonto = antes;
+      if (nuevo === antes) return; // doble toque / mismo valor
+      const { gananciaDisp, capitalDisp } = await disponiblesFrescosExcluyendo(new Set(filas.map((r) => r.id)));
+      const division = dividirSalidaDueno(nuevo, gananciaDisp, capitalDisp);
+      const cajaFresca = await saldoCajaFresco();
+      const cajaDespues = m(cajaFresca + antes - nuevo);
+      if (!division || cajaDespues < -0.01) {
+        throw new Error(
+          'No cabe: en caja hay ' +
+            fmt(Math.max(0, cajaFresca)) +
+            ' y lo tuyo en la tienda es ' +
+            fmt(Math.max(0, m(gananciaDisp + capitalDisp))) +
+            '. Escribe un monto menor.'
+        );
+      }
+      const totales = { antesTotal: antes, despuesTotal: nuevo };
+      const grupoId = filas.find((r) => r.grupoId)?.grupoId || genId('grp');
+      const fecha = filas[0].fecha;
+      const concepto = filas[0].concepto;
+      const destinoPorTipo: Record<'ganancia' | 'capital', number> = {
+        ganancia: division.deGanancia,
+        capital: division.deCapital,
+      };
+      for (const tipo of ['ganancia', 'capital'] as const) {
+        const destino = destinoPorTipo[tipo];
+        const existente = filas.find((r) => (r.tipoRetiro || 'ganancia') === tipo);
+        if (existente) {
+          if (m(n(existente.monto)) === destino && existente.grupoId === grupoId) continue;
+          const corregida: Retiro = {
+            ...existente,
+            monto: destino,
+            grupoId,
+            correcciones: [
+              ...(existente.correcciones || []),
+              rastroDueno(n(existente.monto), destino, datos.motivo, totales),
+            ],
+          };
+          if (destino === 0) corregida.anulado = true;
+          else delete corregida.anulado;
+          await P(db.retiros, corregida);
+          refs.push({ tabla: 'retiros', id: existente.id });
+        } else if (destino > 0) {
+          // La corrección cruza a la otra mitad: fila nueva con el
+          // mismo grupo, fecha y concepto; rastro desde 0.
+          const id = genId('r');
+          await P(db.retiros, {
+            id,
+            fecha,
+            monto: destino,
+            concepto,
+            tipoRetiro: tipo,
+            socioId: null,
+            grupoId,
+            correcciones: [rastroDueno(0, destino, datos.motivo, totales)],
+          });
+          refs.push({ tabla: 'retiros', id });
+        }
+      }
+      resultado.cambiado = true;
+    });
+    if (resultado.cambiado) {
+      await Promise.all([cargarCapital(), cargarRetiros()]);
+      regenerarRefsDueno(refs);
+    }
+    return resultado;
   }
 
   /**
@@ -616,6 +1030,14 @@ export const useCapitalStore = defineStore('capital', () => {
     registrarRetiro,
     registrarSalidaDueno,
     registrarAporte,
+    huerfanosTraspaso,
+    fantasmaDejado,
+    sacadoTotal,
+    dejarGananciaEnTienda,
+    corregirDejarGanancia,
+    deshacerDejarGanancia,
+    repararTraspasoHuerfano,
+    corregirMovimientoDueno,
     cargarTodo,
   };
 });

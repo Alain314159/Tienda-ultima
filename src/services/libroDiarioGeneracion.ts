@@ -22,6 +22,8 @@ import type {
   AbonoFiado,
   CorreccionAbono,
   CorreccionAjuste,
+  CorreccionMovDueno,
+  RefTipoAsiento,
 } from '../types';
 import { metodoPagoDeVenta, itemsVenta, esCapitalInicial } from '../types';
 import { n, m } from '../utils/numero';
@@ -285,6 +287,85 @@ function asientosAjuste(a: Ajuste, valorVigente: number): Asiento[] {
   return out;
 }
 
+/**
+ * Asientos de un movimiento del dueño (aporte, retiro o par de
+ * ganancia dejada en la tienda, oleada 2 capital). Sin correcciones,
+ * el de siempre. Con rastro, original (antes de la primera) +
+ * reversión + nuevo por corrección, como el abono: neto = monto
+ * vigente y la corrección se ve en el libro con su motivo. Anulado
+ * (vigente 0) deja el rastro completo con neto 0.
+ */
+function asientosMovDueno(datos: {
+  idBase: string;
+  refTipo: RefTipoAsiento;
+  refId: string;
+  fecha: string;
+  concepto: string;
+  cuentaDebe: string;
+  cuentaHaber: string;
+  montoVigente: number;
+  correcciones?: CorreccionMovDueno[];
+  pieza: string;
+}): Asiento[] {
+  const correcciones = correccionesDe<CorreccionMovDueno>(datos.correcciones);
+  const base = { refTipo: datos.refTipo, refId: datos.refId };
+  if (correcciones.length === 0) {
+    if (n(datos.montoVigente) <= 0) return [];
+    return [
+      {
+        ...base,
+        id: datos.idBase,
+        fecha: datos.fecha,
+        concepto: datos.concepto,
+        cuentaDebe: datos.cuentaDebe,
+        cuentaHaber: datos.cuentaHaber,
+        monto: m(n(datos.montoVigente)),
+      },
+    ];
+  }
+  const out: Asiento[] = [];
+  const original = n(correcciones[0].antesMonto);
+  if (original > 0) {
+    out.push({
+      ...base,
+      id: datos.idBase,
+      fecha: datos.fecha,
+      concepto: datos.concepto,
+      cuentaDebe: datos.cuentaDebe,
+      cuentaHaber: datos.cuentaHaber,
+      monto: m(original),
+    });
+  }
+  correcciones.forEach((c, i) => {
+    const fecha = fechaCorreccion(c, datos.fecha);
+    const concepto = conceptoCorreccion(datos.pieza, datos.concepto, c.motivo);
+    const prefijo = datos.idBase + 'Corr:' + idCorreccion(c, i);
+    if (n(c.antesMonto) > 0) {
+      out.push({
+        ...base,
+        id: prefijo + ':rev',
+        fecha,
+        concepto,
+        cuentaDebe: datos.cuentaHaber,
+        cuentaHaber: datos.cuentaDebe,
+        monto: m(n(c.antesMonto)),
+      });
+    }
+    if (n(c.despuesMonto) > 0) {
+      out.push({
+        ...base,
+        id: prefijo + ':nuevo',
+        fecha,
+        concepto,
+        cuentaDebe: datos.cuentaDebe,
+        cuentaHaber: datos.cuentaHaber,
+        monto: m(n(c.despuesMonto)),
+      });
+    }
+  });
+  return out;
+}
+
 export interface DatosLibro {
   capitalInicial: number | string;
   ventas: Venta[];
@@ -362,17 +443,23 @@ export function generarAsientos(d: DatosLibro, opts?: { fechaRef?: string }): As
   // en el libro (Debe Caja / Haber Capital dos veces por lo mismo).
   for (const x of d.capital) {
     if (esCapitalInicial(x)) continue;
-    if (n(x.monto) <= 0) continue;
-    out.push({
-      id: 'aporte:' + x.id,
-      fecha: x.fecha,
-      refTipo: 'aporte',
-      refId: x.id,
-      concepto: 'Aporte de capital' + (x.nota ? ': ' + x.nota : ''),
-      cuentaDebe: CUENTAS.CAJA,
-      cuentaHaber: CUENTAS.CAPITAL,
-      monto: m(n(x.monto)),
-    });
+    // Oleada 2: la mitad capital del par «dejar ganancia» asienta en
+    // (6b) como traspaso sin Caja, no como aporte con efectivo.
+    if (x.traspasoId) continue;
+    out.push(
+      ...asientosMovDueno({
+        idBase: 'aporte:' + x.id,
+        refTipo: 'aporte',
+        refId: x.id,
+        fecha: x.fecha,
+        concepto: 'Aporte de capital' + (x.nota ? ': ' + x.nota : ''),
+        cuentaDebe: CUENTAS.CAJA,
+        cuentaHaber: CUENTAS.CAPITAL,
+        montoVigente: n(x.monto),
+        correcciones: x.correcciones,
+        pieza: 'dinero metido',
+      })
+    );
   }
 
   // 3) Compras: entra mercancía, sale efectivo (las anuladas se excluyen)
@@ -440,19 +527,96 @@ export function generarAsientos(d: DatosLibro, opts?: { fechaRef?: string }): As
     });
   }
 
-  // 6) Retiros: de capital o de ganancia
+  // 6) Retiros: de capital o de ganancia (corregidos: rastro completo)
   for (const r of d.retiros) {
-    if (n(r.monto) <= 0) continue;
-    out.push({
-      id: 'retiro:' + r.id,
-      fecha: r.fecha,
-      refTipo: 'retiro',
-      refId: r.id,
-      concepto: 'Retiro: ' + (r.concepto || 'sin concepto'),
-      cuentaDebe: r.tipoRetiro === 'capital' ? CUENTAS.CAPITAL : CUENTAS.RETIROS_GANANCIA,
-      cuentaHaber: CUENTAS.CAJA,
-      monto: m(n(r.monto)),
-    });
+    if (r.traspasoId) continue; // mitad del par: asienta en (6b)
+    out.push(
+      ...asientosMovDueno({
+        idBase: 'retiro:' + r.id,
+        refTipo: 'retiro',
+        refId: r.id,
+        fecha: r.fecha,
+        concepto: 'Retiro: ' + (r.concepto || 'sin concepto'),
+        cuentaDebe: r.tipoRetiro === 'capital' ? CUENTAS.CAPITAL : CUENTAS.RETIROS_GANANCIA,
+        cuentaHaber: CUENTAS.CAJA,
+        montoVigente: n(r.monto),
+        correcciones: r.correcciones,
+        pieza: 'dinero sacado',
+      })
+    );
+  }
+
+  // 6b) «Dejar ganancia en la tienda» (oleada 2, frente 05): UN
+  // asiento Debe Retiros de ganancia / Haber Capital por el par, sin
+  // tocar Caja (no se mueve efectivo). Si sync dejó medio par, la
+  // parte común asienta como traspaso y el exceso como aporte/retiro
+  // normal con Caja: el libro refleja el dinero fantasma u oculto tal
+  // cual está en las filas, igual que lo suman las fórmulas viejas.
+  {
+    const pares = new Map<string, { capital: MovCapital[]; retiros: Retiro[] }>();
+    for (const x of d.capital) {
+      if (!x.traspasoId || esCapitalInicial(x)) continue;
+      const p = pares.get(x.traspasoId) ?? { capital: [], retiros: [] };
+      p.capital.push(x);
+      pares.set(x.traspasoId, p);
+    }
+    for (const r of d.retiros) {
+      if (!r.traspasoId) continue;
+      const p = pares.get(r.traspasoId) ?? { capital: [], retiros: [] };
+      p.retiros.push(r);
+      pares.set(r.traspasoId, p);
+    }
+    for (const [traspasoId, p] of pares) {
+      const enCapital = m(p.capital.reduce((s, x) => s + n(x.monto), 0));
+      const enRetiros = m(p.retiros.reduce((s, r) => s + n(r.monto), 0));
+      const comun = Math.min(enCapital, enRetiros);
+      const filaRastro =
+        p.retiros.find((r) => (r.correcciones || []).length > 0) ??
+        p.capital.find((x) => (x.correcciones || []).length > 0);
+      const fecha = p.retiros[0]?.fecha || p.capital[0]?.fecha || fechaRef;
+      if (comun > 0 || (filaRastro && (filaRastro.correcciones || []).length > 0)) {
+        out.push(
+          ...asientosMovDueno({
+            idBase: 'traspasoGanancia:' + traspasoId,
+            refTipo: 'traspasoGanancia',
+            refId: traspasoId,
+            fecha,
+            concepto: 'Ganancia dejada en la tienda',
+            cuentaDebe: CUENTAS.RETIROS_GANANCIA,
+            cuentaHaber: CUENTAS.CAPITAL,
+            montoVigente: comun,
+            correcciones: filaRastro?.correcciones,
+            pieza: 'ganancia dejada en la tienda',
+          })
+        );
+      }
+      const excesoCapital = m(enCapital - comun);
+      if (excesoCapital > 0 && p.capital[0]) {
+        out.push({
+          id: 'aporte:' + p.capital[0].id,
+          fecha: p.capital[0].fecha,
+          refTipo: 'aporte',
+          refId: p.capital[0].id,
+          concepto: 'Aporte de capital: Ganancia dejada en la tienda (mitad sin pareja)',
+          cuentaDebe: CUENTAS.CAJA,
+          cuentaHaber: CUENTAS.CAPITAL,
+          monto: excesoCapital,
+        });
+      }
+      const excesoRetiro = m(enRetiros - comun);
+      if (excesoRetiro > 0 && p.retiros[0]) {
+        out.push({
+          id: 'retiro:' + p.retiros[0].id,
+          fecha: p.retiros[0].fecha,
+          refTipo: 'retiro',
+          refId: p.retiros[0].id,
+          concepto: 'Retiro: Ganancia dejada en la tienda (mitad sin pareja)',
+          cuentaDebe: CUENTAS.RETIROS_GANANCIA,
+          cuentaHaber: CUENTAS.CAJA,
+          monto: excesoRetiro,
+        });
+      }
+    }
   }
 
   // 7) Movimientos de caja que NO son espejo de un gasto (ajustes de arqueo

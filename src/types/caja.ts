@@ -40,7 +40,8 @@ export type RefTipoAsiento =
   | 'ajusteCaja'
   | 'merma'
   | 'sobrante'
-  | 'abonoFiado';
+  | 'abonoFiado'
+  | 'traspasoGanancia';
 
 /** Partida del libro diario: cargo a cuentaDebe y abono a cuentaHaber. */
 export interface Asiento {

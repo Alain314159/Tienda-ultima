@@ -191,6 +191,9 @@ export const useTurnosStore = defineStore('turnos', () => {
           (x) =>
             enTurno(x.fecha) &&
             !esCapitalInicial(x) &&
+            // Oleada 2: dejar ganancia en la tienda no mueve efectivo
+            // del turno (par enlazado, neto cero en caja).
+            !x.traspasoId &&
             !x.socioEliminado &&
             !(x.nota || '').startsWith('Aporte conservado')
         )
@@ -199,7 +202,9 @@ export const useTurnosStore = defineStore('turnos', () => {
           .socios.filter((s) => s.fecha && enTurno(s.fecha))
           .reduce((s, x) => s + n(x.aporte), 0)
     );
-    const retiros = m(capitalStore.retiros.filter((r) => enTurno(r.fecha)).reduce((s, r) => s + n(r.monto), 0));
+    const retiros = m(
+      capitalStore.retiros.filter((r) => enTurno(r.fecha) && !r.traspasoId).reduce((s, r) => s + n(r.monto), 0)
+    );
 
     const gastosStore = useGastosStore();
     const gastosCaja = m(

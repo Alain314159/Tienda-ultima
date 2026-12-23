@@ -111,6 +111,10 @@ export const useLotesStore = defineStore('lotes', () => {
     );
   });
 
+  /** Lotes con stock y sin costo: cuentan $0 en valorInventario
+   * (frente 06: avisar donde se lee la cifra, no solo al crear). */
+  const lotesSinCosto = computed(() => lotes.value.filter((l) => loteConStock(l) && n(l.costo) <= 0).length);
+
   /**
    * Obtiene el stock de un producto específico
    */
@@ -251,6 +255,7 @@ export const useLotesStore = defineStore('lotes', () => {
     stockMap,
     valorMap,
     valorInventario,
+    lotesSinCosto,
     stock,
     loteSinVentas,
     calcFIFO,
