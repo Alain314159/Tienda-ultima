@@ -46,7 +46,6 @@
             v-model="valorTexto"
             type="text"
             inputmode="decimal"
-            autocomplete="off"
             :disabled="guardando"
             @input="alTeclearValor"
           />
@@ -59,7 +58,6 @@
             v-model="costoTexto"
             type="text"
             inputmode="decimal"
-            autocomplete="off"
             :disabled="guardando"
             @input="anulando = false"
           />
