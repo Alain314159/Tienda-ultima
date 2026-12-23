@@ -25,6 +25,7 @@ import { useUIStore } from '../src/stores/useUIStore';
 import { useNubeStore } from '../src/stores/useNubeStore';
 import CuentaNube from '../src/components/CuentaNube.vue';
 import { salirDeNube, borrarDatosLocales } from '../src/sync/nube';
+import { registrarQueHayDatos, debeAvisarPerdidaDatos } from '../src/utils/avisoPerdidaDatos';
 
 vi.mock('../src/sync/nube', async (importOriginal) => {
   const real = await importOriginal();
@@ -347,5 +348,14 @@ describe('borrarDatosLocales: el borrado real', () => {
     expect(await db.config.get('preImportBackup')).toBeUndefined();
     expect(await db.config.get('backupAuto')).toBeUndefined();
     expect(await db.config.get('pinActivo')).toEqual({ key: 'pinActivo', value: true });
+  });
+
+  it('P2-5: el borrado intencional olvida el marcador «hubo datos» (sin aviso de pérdida al recargar)', async () => {
+    registrarQueHayDatos();
+    expect(debeAvisarPerdidaDatos()).toBe(true);
+
+    await borrarDatosLocales({ db, seg: seguimiento });
+
+    expect(debeAvisarPerdidaDatos()).toBe(false);
   });
 });

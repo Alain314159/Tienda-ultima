@@ -24,6 +24,7 @@ import { Log } from '../services/logger';
 // (App.vue/autosave/useBackupStore lo importan estático), así que el
 // import() dinámico era inefectivo (warning INEFFECTIVE_DYNAMIC_IMPORT).
 import { BackupFolder } from '../services/backupFolder';
+import { olvidarQueHuboDatos } from '../utils/avisoPerdidaDatos';
 import { reintentarConBackoff, esErrorTransitorio, esSesionInvalida, mensajeDe } from './reintentos';
 import type { OpcionesReintento } from './reintentos';
 // C-M3 (lote r16): los reintentos viven en reintentos.ts; se
@@ -756,6 +757,10 @@ export async function borrarDatosLocales(
   if (opciones.borrarRespaldos) {
     await ctx.db.table('config').bulkDelete(['preImportBackup', 'backupAuto']);
   }
+  // P2-5 (residual revisión oleada 1): el borrado es intencional, así
+  // que el marcador «hubo datos» cae también; si quedara, al recargar
+  // el detector avisaría de una «pérdida» que el usuario pidió.
+  olvidarQueHuboDatos();
 }
 
 /**
