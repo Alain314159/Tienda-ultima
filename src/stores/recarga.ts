@@ -270,9 +270,22 @@ export async function cargarInicioStores(): Promise<string[]> {
   // (ventas, compras, gastos, ajustes, movCaja, capital, retiros,
   // socios, cierres) se agrega en streaming sin materializarlo. Cada
   // vista sigue asegurando su tabla entera al entrar.
-  const enteras = ['cfg', 'productos', 'lotes'] as const;
+  const enteras = ['productos', 'lotes'] as const;
   const resultados = await Promise.allSettled(enteras.map((t) => asegurarStores(t)));
   const fallidas: string[] = enteras.filter((_, i) => resultados[i]?.status === 'rejected');
+  // cfg primero y cierres después, en serie: cargarCierres avanza
+  // periodoInicio si llegó un cierre remoto (W-E1) y necesita la cfg
+  // ya leída; los agregados de abajo usan ese periodoInicio avanzado.
+  // Antes lo disparaba el idle de insights asegurando el historial;
+  // al quitarlo (2026-12-22) el período dejó de avanzar al arrancar.
+  // Cierres es una fila por período: materializarla es barato.
+  for (const tabla of ['cfg', 'cierres'] as const) {
+    try {
+      await asegurarStores(tabla);
+    } catch {
+      fallidas.push(tabla);
+    }
+  }
   const { useConfigStore } = await import('./useConfigStore');
   const { fallidas: fallidasAgregado } = await calcularAgregadosArranque(useConfigStore().periodoInicio);
   fallidas.push(...fallidasAgregado);

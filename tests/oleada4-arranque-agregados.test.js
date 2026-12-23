@@ -254,7 +254,9 @@ describe('oleada 4: arranque con agregados Dexie (punto 15)', () => {
     expect(useCapitalStore().capital).toHaveLength(0);
     expect(useCapitalStore().retiros).toHaveLength(0);
     expect(useSociosStore().socios).toHaveLength(0);
-    expect(useCierresStore().cierres).toHaveLength(0);
+    // Cierres sí se materializa (una fila por período): cargarCierres
+    // avanza periodoInicio si llegó un cierre remoto (W-E1).
+    expect(useCierresStore().cierres).toHaveLength(2);
     // Productos/lotes sí: stock y alertas los leen fila a fila.
     expect(useLotesStore().lotes.length).toBeGreaterThan(0);
 
@@ -316,6 +318,7 @@ describe('oleada 4: arranque con agregados Dexie (punto 15)', () => {
       useSociosStore().socios.length +
       useCierresStore().cierres.length;
     // Antes: 3005 ventas + 3 + 2 + 2 + 2 + 1 + 2 + 2 + 2 = 3021 filas.
-    expect(materializadas).toBe(0);
+    // Ahora solo los 2 cierres (W-E1, una fila por período).
+    expect(materializadas).toBe(2);
   });
 });
