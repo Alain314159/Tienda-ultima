@@ -2,7 +2,6 @@
 
 > **Lector:** quien mantiene la app o su asistente de IA. · **Tipo:** explicación · **Versión de la app:** la vigente en `package.json` · **Última revisión:** 2026-12-22 · **Estado:** aceptada
 
-
 Las migraciones SQL viven en `supabase/migrations/` (0001–0008). Esta nota
 fija la política sobre una de ellas; no es una migración nueva.
 
