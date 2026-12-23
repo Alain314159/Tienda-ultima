@@ -20,7 +20,7 @@
         </div>
         <div v-if="focusAjuste" class="drop-static">
           <div class="drop-head">
-            <span>{{ listaAjuste.length }} {{ plural(listaAjuste.length, 'resultado') }}</span>
+            <span>{{ textoContadorAjuste }}</span>
             <button
               @click="
                 focusAjuste = false;
@@ -195,7 +195,8 @@ import { useUIStore } from '../stores/useUIStore';
 import { fechaEnPeriodoCerrado } from '../utils/periodo';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
-import { plural, contienePlegado, plegarAcentos } from '../utils/texto';
+import { plural } from '../utils/texto';
+import { buscarEnIndice, idsRecientes } from '../utils/buscarProductos';
 import { teclaActiva } from '../utils/teclado';
 import CorregirRegistroModal from './CorregirRegistroModal.vue';
 import type { Ajuste, DatosCorreccionRegistro, Producto } from '../types';
@@ -216,24 +217,32 @@ onMounted(() => {
   void Promise.all([productosStore.asegurarProductos(), lotesStore.asegurarLotes(), ajustesStore.asegurarAjustes()]);
 });
 
-// ===== CATÁLOGO =====
-const prodsActivos = computed(() => productosStore.prodsActivos);
-
 // ===== MERMA / AJUSTE =====
 const ajusteForm = ref({ productoId: '', cantidad: '', motivo: 'merma', costoSobrante: '' });
 const tipoAjuste = ref<'quitar' | 'anadir'>('quitar');
 const busqAjuste = ref('');
 const focusAjuste = ref(false);
 
-const listaAjuste = computed(() => {
-  const qBusq = plegarAcentos(busqAjuste.value).trim();
-  const out: Producto[] = [];
-  for (const p of prodsActivos.value) {
-    if (qBusq && !(contienePlegado(p.nombre || '', qBusq) || contienePlegado(String(p.codigo ?? ''), qBusq))) continue;
-    out.push(p);
-    if (out.length >= 20) break;
-  }
-  return out;
+// Regla única de búsqueda (frente 14): misma que Ventas/Compras;
+// los agotados siguen en la lista principal y sin escribir mandan
+// los ajustes recientes.
+const recientesAjuste = computed(() =>
+  idsRecientes([ajustesStore.ajustesOrdenados.map((a) => a.productoId)]).slice(0, 50)
+);
+const busquedaAjuste = computed(() =>
+  buscarEnIndice(productosStore.indiceBusqueda, busqAjuste.value, {
+    limite: 20,
+    recientesIds: recientesAjuste.value,
+  })
+);
+const listaAjuste = computed(() => busquedaAjuste.value.resultados);
+/** Contador real (frente 14): «20 de 37 resultados» si hay más de los que caben. */
+const textoContadorAjuste = computed(() => {
+  const total = busquedaAjuste.value.total;
+  const mostrados = listaAjuste.value.length;
+  return total > mostrados
+    ? mostrados + ' de ' + total + ' ' + plural(total, 'resultado')
+    : total + ' ' + plural(total, 'resultado');
 });
 const productoAjuste = computed(() => productosStore.productos.find((p) => p.id === ajusteForm.value.productoId));
 

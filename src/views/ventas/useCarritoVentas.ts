@@ -3,7 +3,7 @@
  * extraído de la vista, sin cambio de comportamiento). El buscador se
  * cierra al seleccionar un producto, como pidió Alain.
  */
-import { ref, computed, nextTick } from 'vue';
+import { ref, computed, nextTick, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';
 import { fmt } from '../../utils/formato';
@@ -13,7 +13,7 @@ import { useProductosStore } from '../../stores/useProductosStore';
 import { useUIStore } from '../../stores/useUIStore';
 import { TOAST } from '../../constants';
 import { toastMsg } from '../../utils/toast';
-import { plural, plegarAcentos } from '../../utils/texto';
+import { plural } from '../../utils/texto';
 
 export function useCarritoVentas() {
   const router = useRouter();
@@ -50,46 +50,40 @@ export function useCarritoVentas() {
   const buscadorVentaRef = ref<HTMLInputElement | null>(null);
 
   /**
-   * Sin stock visible con nombre (oleada 1, ventas 6): productos que
-   * coinciden con la búsqueda pero NO tienen stock (listaVenta los
-   * excluye). Antes solo se decía «Sin stock» y se ofrecía crear
-   * otro: nombre exacto rebotaba «Ya existe» y parcial creaba un
-   * duplicado en plena venta. Ahora cada fila lleva a Registrar
-   * compra de ESE producto y vuelve a Ventas (ruta ya existente).
-   * Exige texto tecleado (con búsqueda vacía serían todos los sin
-   * stock y taparían la venta), máximo 5, orden: exacta plegada,
-   * empieza-por, favorito, alfabético.
+   * Agotados que coinciden con la búsqueda (frente 14): salen de la
+   * misma llamada que da los vendibles (`busquedaVenta`), ya no hay
+   * una segunda pasada que re-pliegue el catálogo por pulsación.
+   * `coincidenciasSinStock` se conserva como nombre para la vista.
    */
-  const coincidenciasSinStock = computed(() => {
-    const q = plegarAcentos(busqVenta.value || '').trim();
-    if (!q) return [];
-    const rango = (p: Producto) => {
-      const nombre = plegarAcentos(p.nombre || '').trim();
-      if (nombre === q) return 0;
-      if (nombre.startsWith(q)) return 1;
-      return 2;
-    };
-    return productosStore.prodsActivos
-      .filter((p) => {
-        if ((stock(p.id) || 0) > 0) return false;
-        return plegarAcentos(p.nombre || '').includes(q) || plegarAcentos(String(p.codigo ?? '')).includes(q);
-      })
-      .sort(
-        (a, b) =>
-          rango(a) - rango(b) ||
-          Number(!!b.favorito) - Number(!!a.favorito) ||
-          (a.nombre || '').localeCompare(b.nombre || '')
-      );
-  });
-  /** Las 5 filas que se pintan; el resto se resume en «Y N más». */
-  const sinStockMostrados = computed(() => coincidenciasSinStock.value.slice(0, 5));
-  const sinStockRestantes = computed(() => Math.max(0, coincidenciasSinStock.value.length - 5));
+  const busquedaVenta = computed(() => ventasStore.busquedaVenta);
+  const coincidenciasSinStock = computed(() => busquedaVenta.value.agotados);
 
-  /** Registrar compra del producto sin stock y volver a la venta. */
-  function registrarCompraSinStock(p: Producto) {
+  /** Enter ambiguo (frente 14): aviso en pantalla y fila resaltada. */
+  const avisoEnterAmbiguo = ref(false);
+  const resaltadoEnterId = ref('');
+  watch(busqVenta, () => {
+    avisoEnterAmbiguo.value = false;
+    resaltadoEnterId.value = '';
+  });
+  /** Las 5 filas que se pintan (superficie ventas); el resto, «Y N más»
+   *  con el total real de la búsqueda mecánica, no el cortado. */
+  const sinStockMostrados = computed(() => coincidenciasSinStock.value.slice(0, 5));
+  const sinStockRestantes = computed(() =>
+    Math.max(0, busquedaVenta.value.totalAgotados - sinStockMostrados.value.length)
+  );
+
+  /**
+   * «Registrar compra» de un agotado (frente 14): ruta ya existente,
+   * Compras preselecciona por `?producto=` y al guardar vuelve a
+   * Ventas con el producto en el carrito (`?volver=ventas`). El
+   * carrito y el texto buscado se conservan porque viven en stores.
+   */
+  function registrarCompraAgotado(p: Producto) {
     if (!router) return;
     router.push({ name: 'compras', query: { producto: p.id, volver: 'ventas' } });
   }
+  /** Nombre de la superficie ventas para la misma acción. */
+  const registrarCompraSinStock = registrarCompraAgotado;
 
   /** E19: el vacío de búsqueda lleva a Inventario con el formulario de
    *  crear producto y el nombre buscado ya escrito. */
@@ -128,8 +122,23 @@ export function useCarritoVentas() {
     return true;
   }
 
+  /**
+   * Enter (frente 14): añade solo si hay ganador claro (único,
+   * exacto único o nivel estrictamente mejor). En empate no añade
+   * a ciegas: resalta la primera fila y avisa; un toque añade.
+   * Sin texto tampoco añade (antes metía el primero creado).
+   */
   function agregarPrimero() {
-    if (listaVenta.value.length > 0) void agregarAlCarrito(listaVenta.value[0]);
+    const ganadorId = busquedaVenta.value.ganadorEnterId;
+    if (ganadorId) {
+      const ganador = listaVenta.value.find((p) => p.id === ganadorId);
+      if (ganador) void agregarAlCarrito(ganador);
+      return;
+    }
+    if (busqVenta.value.trim() && listaVenta.value.length > 1) {
+      avisoEnterAmbiguo.value = true;
+      resaltadoEnterId.value = listaVenta.value[0].id;
+    }
   }
 
   /** P20: quitar UNA línea ya no pide confirmación (solo «Limpiar
@@ -173,6 +182,10 @@ export function useCarritoVentas() {
     sinStockMostrados,
     sinStockRestantes,
     registrarCompraSinStock,
+    busquedaVenta,
+    avisoEnterAmbiguo,
+    resaltadoEnterId,
+    registrarCompraAgotado,
     agregarVentaRapida,
     irAInventarioCrear,
     agregarAlCarrito,

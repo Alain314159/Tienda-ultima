@@ -153,8 +153,9 @@ describe('VentasView: carrito', () => {
     await input.trigger('focus');
     await input.setValue('fantasma');
     await flushPromises();
-    expect(w.text()).toContain('Existe, pero sin stock');
-    expect(w.text()).toContain('Sin stock · Registrar compra');
+    expect(w.text()).toContain('Agotados');
+    expect(w.text()).toContain('· Sin stock');
+    expect(w.text()).toContain('Registrar compra');
     expect(w.findAll('.sin-stock-item').length).toBe(1);
     w.unmount();
   });

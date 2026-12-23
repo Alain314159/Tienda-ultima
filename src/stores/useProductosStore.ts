@@ -7,7 +7,8 @@ import { ref, computed } from 'vue';
 import type { Producto } from '../types';
 import { n, stockAgotado, stockBajo } from '../utils/numero';
 import { normalizarNombreProducto } from '../utils/nombre';
-import { contienePlegado, plegarAcentos } from '../utils/texto';
+import { plegarAcentos } from '../utils/texto';
+import { prepararIndice, buscarEnIndice } from '../utils/buscarProductos';
 import { fmtCant } from '../utils/formato';
 import { genId } from '../utils/id';
 import { P } from '../utils/persistencia';
@@ -51,25 +52,32 @@ export const useProductosStore = defineStore('productos', () => {
    * La búsqueda, el filtro y el toggle de archivados viven en
    * useUIStore (C-P6): el Dashboard los activa y navega aquí.
    */
+  /**
+   * Índice de búsqueda (frente 14): se construye solo cuando cambia
+   * el catálogo, nunca por pulsación. Lo comparten las cinco
+   * pantallas a través de `buscarEnIndice` (utils/buscarProductos).
+   */
+  const indiceBusqueda = computed(() => prepararIndice(productos.value));
+
   const productosFiltrados = computed(() => {
     const ui = useUIStore();
-    // R4 P1: la búsqueda pliega acentos («cafe» encuentra «Café»).
-    const q = plegarAcentos(ui.busqProd).trim();
     const stockMap = lotesStore.stockMap;
     const filtroStock = ui.filtroStock;
-    const mostrarArchivados = ui.mostrarArchivados;
-
-    return productos.value.filter((p) => {
-      if (!mostrarArchivados && p.archivado) return false;
-      // NO ocultar productos con stock 0: un producto recién creado (antes de
-      // su primera compra) parecía "alta fallida" y llevaba a re-agregarlo y
-      // duplicarlo. El filtro explícito 'agotados' existe para ese uso.
-      if (q && !(contienePlegado(p.nombre || '', q) || contienePlegado(String(p.codigo ?? ''), q))) return false;
-      if (filtroStock === 'con-existencia' && stockAgotado(stockMap[p.id] || 0)) return false;
-      if (filtroStock === 'agotados' && !stockAgotado(stockMap[p.id] || 0)) return false;
-      if (filtroStock === 'bajos' && !stockBajo(stockMap[p.id] || 0, p.stockMinimo)) return false;
-      return true;
-    });
+    // Regla única de búsqueda (frente 14): con texto, orden por
+    // exactitud; sin texto, alfabético. Sin corte: Inventario pagina.
+    // NO ocultar productos con stock 0: un producto recién creado (antes de
+    // su primera compra) parecía "alta fallida" y llevaba a re-agregarlo y
+    // duplicarlo. El filtro explícito 'agotados' existe para ese uso.
+    return buscarEnIndice(indiceBusqueda.value, ui.busqProd, {
+      limite: Infinity,
+      incluirArchivados: ui.mostrarArchivados,
+      filtro: (p) => {
+        if (filtroStock === 'con-existencia' && stockAgotado(stockMap[p.id] || 0)) return false;
+        if (filtroStock === 'agotados' && !stockAgotado(stockMap[p.id] || 0)) return false;
+        if (filtroStock === 'bajos' && !stockBajo(stockMap[p.id] || 0, p.stockMinimo)) return false;
+        return true;
+      },
+    }).resultados;
   });
 
   /**
@@ -276,6 +284,7 @@ export const useProductosStore = defineStore('productos', () => {
     prodsActivos,
     productosFavoritos,
     productosFiltrados,
+    indiceBusqueda,
     productosBajoStock,
     productosAgotados,
     stock,

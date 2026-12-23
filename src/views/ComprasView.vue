@@ -25,7 +25,7 @@
         </div>
         <div v-if="focusCompra" class="drop-static">
           <div class="drop-head">
-            <span>{{ listaCompra.length }} {{ plural(listaCompra.length, 'resultado') }}</span>
+            <span>{{ textoContadorCompra }}</span>
             <button
               @click="
                 focusCompra = false;
@@ -345,7 +345,8 @@ import { assertFechaEnPeriodoActual } from '../utils/periodo';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
 import { teclaActiva } from '../utils/teclado';
-import { plural, contienePlegado, plegarAcentos } from '../utils/texto';
+import { plural } from '../utils/texto';
+import { buscarEnIndice, idsRecientes } from '../utils/buscarProductos';
 
 const ui = useUIStore();
 const comprasStore = useComprasStore();
@@ -427,16 +428,26 @@ const compraForm = ref<{
   costoTotal: false,
 });
 
-const listaCompra = computed(() => {
-  // R4 P1: la búsqueda pliega acentos («cafe» encuentra «Café»).
-  const q = plegarAcentos(busqCompra.value).trim();
-  const out: import('../types').Producto[] = [];
-  for (const p of productosStore.prodsActivos) {
-    if (q && !(contienePlegado(p.nombre || '', q) || contienePlegado(String(p.codigo ?? ''), q))) continue;
-    out.push(p);
-    if (out.length >= 20) break;
-  }
-  return out;
+// Regla única de búsqueda (frente 14): misma que Ventas; los
+// agotados siguen en la lista principal (es lo que se viene a
+// reponer) y sin escribir mandan las compras recientes.
+const recientesCompra = computed(() =>
+  idsRecientes([comprasStore.comprasOrdenadas.filter((c) => !c.anulada).map((c) => c.productoId)]).slice(0, 50)
+);
+const busquedaCompra = computed(() =>
+  buscarEnIndice(productosStore.indiceBusqueda, busqCompra.value, {
+    limite: 20,
+    recientesIds: recientesCompra.value,
+  })
+);
+const listaCompra = computed(() => busquedaCompra.value.resultados);
+/** Contador real (frente 14): «20 de 37 resultados» si hay más de los que caben. */
+const textoContadorCompra = computed(() => {
+  const total = busquedaCompra.value.total;
+  const mostrados = listaCompra.value.length;
+  return total > mostrados
+    ? mostrados + ' de ' + total + ' ' + plural(total, 'resultado')
+    : total + ' ' + plural(total, 'resultado');
 });
 
 const productoCompra = computed(() => productosStore.productos.find((p) => p.id === compraForm.value.productoId));
