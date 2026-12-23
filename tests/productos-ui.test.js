@@ -276,7 +276,10 @@ describe('InventarioView: crear producto', () => {
     await abrirForm(w);
     await llenarForm(w, { nombre: 'YOGUR', precio: '25' });
     await clickGuardar(w);
-    expect(errSpy).toHaveBeenCalledWith('No se pudo guardar el producto: ya existe un producto con ese nombre.', expect.anything());
+    expect(errSpy).toHaveBeenCalledWith(
+      'No se pudo guardar el producto: ya existe un producto con ese nombre.',
+      expect.anything()
+    );
     expect(await db.productos.count()).toBe(1);
 
     // Editarse a sí mismo manteniendo el nombre: permitido

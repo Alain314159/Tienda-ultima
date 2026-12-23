@@ -280,7 +280,12 @@ describe('B) modificar el precio de venta desde la compra', () => {
       expect(w.find('#compra-cantidad').element.value).toBe('3');
       expect(w.find('#compra-costo').element.value).toBe('5');
     }
-    expect(toastMsg).toHaveBeenCalledWith('No se pudo actualizar el precio de venta: precio debe ser > 0.', 'bad', '', null);
+    expect(toastMsg).toHaveBeenCalledWith(
+      'No se pudo actualizar el precio de venta: precio debe ser > 0.',
+      'bad',
+      '',
+      null
+    );
     expect(w.text()).toContain('$200.00');
     w.unmount();
   });
