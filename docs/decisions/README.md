@@ -28,3 +28,4 @@ anterior pasa a `Sustituido por ADR-NNNN`, con su cuerpo intacto.
 | [0015](0015-desactivar-cuentas-empleados.md) | Desactivar empleados y cuentas sin borrar el código                                | Aceptado                | 2026-12-14 |
 | [0016](0016-sin-socios-movimiento-dueno.md)  | Sin socios: un solo «movimiento del dueño» en la superficie                        | Aceptado                | 2026-12-22 |
 | [0017](0017-recorte-escaner-pdf-graficos.md) | Recorte de escáner, PDF y gráficos de Inicio                                       | Aceptado                | 2026-12-22 |
+| [0018](0018-corregir-arqueo-compensatorio.md) | Corregir un arqueo con movimiento compensatorio fechado hoy                        | Aceptado                | 2026-12-23 |
