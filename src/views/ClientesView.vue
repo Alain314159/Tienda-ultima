@@ -87,11 +87,7 @@
               Vence el {{ fmtFechaCorta(f.fechaVencimiento) }}
               <b v-if="esFiadoVencido(f)" class="neg"> · VENCIDO</b>
             </div>
-            <div v-if="f.abonos.length" class="det">
-              {{ f.abonos.length }} {{ plural(f.abonos.length, 'abono') }} · Último
-              {{ fmtFH(f.abonos[f.abonos.length - 1].fecha) }} ·
-              {{ fmt(f.abonos[f.abonos.length - 1].monto) }}
-            </div>
+            <ListaAbonosFiado :fiado="f" @corregido="trasAbono" />
           </div>
           <!-- Oleada 2: abonar/saldar desde la ficha, sin salir a Fiados. -->
           <div class="u-3c03a7ed" v-if="saldoPendienteDe(f) > 0">
@@ -223,6 +219,7 @@ import { useFiadosStore, saldoPendienteDe, esFiadoVencido } from '../stores/useF
 import { useConfigStore } from '../stores/useConfigStore';
 import { useCompartir } from '../composables/useCompartir';
 import AbonoFiadoModal from '../components/AbonoFiadoModal.vue';
+import ListaAbonosFiado from '../components/ListaAbonosFiado.vue';
 import { useUIStore } from '../stores/useUIStore';
 import { useRecibo } from '../composables/useRecibo';
 import { usePaginacion } from '../composables/usePaginacion';

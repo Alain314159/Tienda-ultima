@@ -79,17 +79,7 @@
               Venció el {{ fmtFechaCorta(f.fechaVencimiento) }}
               <span v-if="f.ventaId"> · Venta fiada</span>
             </div>
-            <div v-if="f.abonos.length" class="det">
-              Último abono: {{ fmtFH(f.abonos[f.abonos.length - 1].fecha) }} ·
-              {{ fmt(f.abonos[f.abonos.length - 1].monto) }}
-              <button
-                class="link-btn"
-                :aria-label="'Ver recibo del último abono de ' + f.cliente"
-                @click="verReciboUltimoAbono(f)"
-              >
-                Recibo
-              </button>
-            </div>
+            <ListaAbonosFiado :fiado="f" :permitir-corregir="!esVarianteEmpleado" />
           </div>
           <div class="u-3c03a7ed">
             <button class="link-btn" :aria-label="'Abonar al fiado de ' + f.cliente" @click="abrirAbono(f)">
@@ -145,17 +135,7 @@
               Vence el {{ fmtFechaCorta(f.fechaVencimiento) }}
               <b v-if="esFiadoVencido(f)" class="neg"> · VENCIDO</b>
             </div>
-            <div v-if="f.abonos.length" class="det">
-              Último abono: {{ fmtFH(f.abonos[f.abonos.length - 1].fecha) }} ·
-              {{ fmt(f.abonos[f.abonos.length - 1].monto) }}
-              <button
-                class="link-btn"
-                :aria-label="'Ver recibo del último abono de ' + f.cliente"
-                @click="verReciboUltimoAbono(f)"
-              >
-                Recibo
-              </button>
-            </div>
+            <ListaAbonosFiado :fiado="f" :permitir-corregir="!esVarianteEmpleado" />
           </div>
           <div class="u-3c03a7ed">
             <button class="link-btn" :aria-label="'Abonar al fiado de ' + f.cliente" @click="abrirAbono(f)">
@@ -206,17 +186,7 @@
               Venta {{ fmtFH(f.fechaVenta) }} · Total {{ fmt(f.total) }} ·
               <span class="pos">Pagado</span>
             </div>
-            <div v-if="f.abonos.length" class="det">
-              {{ f.abonos.length }} {{ plural(f.abonos.length, 'abono') }} · Último
-              {{ fmtFH(f.abonos[f.abonos.length - 1].fecha) }}
-              <button
-                class="link-btn"
-                :aria-label="'Ver recibo del último abono de ' + f.cliente"
-                @click="verReciboUltimoAbono(f)"
-              >
-                Recibo
-              </button>
-            </div>
+            <ListaAbonosFiado :fiado="f" :permitir-corregir="!esVarianteEmpleado" />
           </div>
           <span class="badge ok">PAGADO</span>
         </div>
@@ -251,6 +221,7 @@ import { toastMsg } from '../utils/toast';
 import { mensajeErrorClaro } from '../utils/errorClaro';
 import { plural } from '../utils/texto';
 import AbonoFiadoModal from '../components/AbonoFiadoModal.vue';
+import ListaAbonosFiado from '../components/ListaAbonosFiado.vue';
 
 const ui = useUIStore();
 const fiadosStore = useFiadosStore();
@@ -408,17 +379,5 @@ async function recordarPorWhatsApp(f: Fiado) {
     fechaVencimiento: f.fechaVencimiento,
   });
   await compartirPorWhatsApp(texto, telefono);
-}
-
-// ===== RECIBO DE ABONO (#8) =====
-
-/** Muestra el recibo del último abono de un fiado. */
-function verReciboUltimoAbono(f: Fiado) {
-  const abono = ultimoAbonoDe(f);
-  if (!abono) {
-    toastMsg('Este fiado aún no tiene abonos', TOAST.WARN);
-    return;
-  }
-  recibo.mostrarReciboAbono(f, abono);
 }
 </script>
