@@ -68,12 +68,18 @@
         <div class="row u-22b7b30e">
           <span>Producto</span><b>{{ compraForm.nombre }}</b>
         </div>
+        <!-- Oleada 2 (frente 13): la precarga se anuncia con su
+             procedencia; nada se escribe hasta Registrar. -->
+        <p v-if="procedenciaCompra" class="texto-08">{{ procedenciaCompra }}</p>
 
         <!-- 2026-12-22: precio de venta visible y modificable sin salir
              de la compra; guardar el precio no toca cantidad ni costo. -->
         <div v-if="productoCompra" class="row u-22b7b30e">
           <span>Precio de venta</span><b>{{ fmt(productoCompra.precio) }}</b>
         </div>
+        <p v-if="productoCompra && !(n(productoCompra.precio) > 0)" class="texto-08">
+          Todavía no tiene precio de venta.
+        </p>
         <button
           v-if="productoCompra && !editandoPrecioVenta"
           type="button"
@@ -104,9 +110,27 @@
         <div class="set-row">
           <span class="lbl">Costo total (no por unidad)</span>
           <label class="switch">
-            <input type="checkbox" v-model="compraForm.costoTotal" aria-label="Costo total" />
+            <input
+              type="checkbox"
+              :checked="compraForm.costoTotal"
+              aria-label="Costo total"
+              @change="alternarCostoTotal"
+            />
             <span class="slider"></span>
           </label>
+        </div>
+        <!-- Frente 13: alternar con un valor tecleado no lo
+             reinterpreta ni lo convierte a ciegas: se pregunta con
+             los dos totales. -->
+        <div v-if="preguntaInterruptor" class="info-box">
+          <p class="texto-09">{{ preguntaInterruptor.texto }}</p>
+          <button type="button" class="btn ok" @click="resolverInterruptor('cadaUno')">
+            {{ preguntaInterruptor.textoCadaUno }}
+          </button>
+          <button type="button" class="btn ghost" @click="resolverInterruptor('elTotal')">
+            {{ preguntaInterruptor.textoElTotal }}
+          </button>
+          <button type="button" class="link-btn" @click="preguntaInterruptor = null">Cancelar</button>
         </div>
 
         <div class="grid2">
@@ -119,6 +143,7 @@
               inputmode="decimal"
               step="0.001"
               placeholder="Cantidad"
+              @input="preguntaInterruptor = null"
             />
           </div>
           <div>
@@ -130,6 +155,7 @@
               inputmode="decimal"
               step="0.01"
               :placeholder="compraForm.costoTotal ? 'Costo total' : 'Costo por unidad'"
+              @input="preguntaInterruptor = null"
             />
           </div>
         </div>
@@ -142,6 +168,26 @@
           <div class="row total u-dbaa9a47">
             <span>TOTAL</span>
             <b>{{ fmt(compraTotalFinal()) }}</b>
+          </div>
+          <p v-if="lineaMargen" class="texto-09" :class="{ neg: lineaMargen.ojo }">{{ lineaMargen.texto }}</p>
+          <p v-if="compraForm.costoTotal" class="texto-08">Si cambias la cantidad, el total se queda igual.</p>
+        </div>
+
+        <!-- Fecha plegada (frente 48): hoy sin toques extra; «Fue
+             otro día» despliega el selector. Al editar no se mueve
+             la fecha: moverla reordenaría el FIFO y el período. -->
+        <div v-if="!compraForm.editId" class="row u-22b7b30e">
+          <span>Fecha: {{ textoFechaCompra }}</span>
+          <button type="button" class="link-btn" @click="alternarFechaCompra">
+            {{ fechaDesplegada ? 'Fue hoy' : 'Fue otro día' }}
+          </button>
+        </div>
+        <div v-if="!compraForm.editId && fechaDesplegada">
+          <label class="fld-label" for="compra-fecha">Día de la compra</label>
+          <input id="compra-fecha" v-model="compraForm.fechaDia" type="date" :min="fechaMinCompra" :max="hoyDia" />
+          <div v-if="avisoFechaCerrada" class="info-box">
+            <p class="texto-09">{{ avisoFechaCerrada }}</p>
+            <button type="button" class="btn ghost" @click="registrarConFechaDeHoy">Registrar con fecha de hoy</button>
           </div>
         </div>
         <button class="btn pri" @click="guardarCompra()" :disabled="guardandoCompra">
@@ -211,7 +257,9 @@
             <div class="nm"><icon name="bag" :size="14"></icon> {{ c.productoNombre }}</div>
             <div class="det">
               {{ fmtFH(c.fecha) }} · {{ fmtCant(c.cantidad) }} × {{ fmt(c.costo)
-              }}<span v-if="c.anulada && c.motivoAnulacion"> · Motivo: {{ c.motivoAnulacion }}</span>
+              }}<span v-if="textoRegistrada(c)"> · {{ textoRegistrada(c) }}</span
+              ><span v-if="c.anulada && c.motivoAnulacion"> · Motivo: {{ c.motivoAnulacion }}</span
+              ><span v-if="textoCorreccion(c)"> · {{ textoCorreccion(c) }}</span>
             </div>
           </div>
           <div class="act-btns">
@@ -236,15 +284,16 @@
                 <icon name="x" :size="15" color="var(--bad-d)"></icon>
               </button>
             </template>
-            <!-- P19: el lote con ventas lleva candado con el motivo
-                 (title al pasar el cursor y toast al tocarlo). -->
-            <span
+            <!-- Oleada 2: la compra ya vendida no se edita ni se
+                 anula, pero su costo total sí se corrige guiado. -->
+            <button
               v-else-if="!c.anulada"
-              class="lock u-74fa97c2"
-              title="No se puede editar: esta compra ya tiene ventas"
-              @click="toastMsg('No se puede editar: esta compra ya tiene ventas')"
-              ><icon name="lock" :size="15" :color="'var(--mut)'"></icon
-            ></span>
+              class="link-btn"
+              @click="abrirCorregirCompra(c)"
+              :aria-label="'Corregir costo de la compra de ' + c.productoNombre"
+            >
+              Corregir costo
+            </button>
             <span v-else class="lock">ANULADA</span>
           </div>
         </div>
@@ -295,7 +344,9 @@
               <div class="nm"><icon name="bag" :size="14"></icon> {{ c.productoNombre }}</div>
               <div class="det">
                 {{ fmtFH(c.fecha) }} · {{ fmtCant(c.cantidad) }} × {{ fmt(c.costo)
-                }}<span v-if="c.anulada && c.motivoAnulacion"> · Motivo: {{ c.motivoAnulacion }}</span>
+                }}<span v-if="textoRegistrada(c)"> · {{ textoRegistrada(c) }}</span
+                ><span v-if="c.anulada && c.motivoAnulacion"> · Motivo: {{ c.motivoAnulacion }}</span
+                ><span v-if="textoCorreccion(c)"> · {{ textoCorreccion(c) }}</span>
               </div>
             </div>
             <b class="neg">{{ fmt(c.total) }}</b>
@@ -316,19 +367,37 @@
         </div>
       </div>
     </div>
+
+    <CorregirRegistroModal
+      v-model:abierto="corregirAbierto"
+      :clave="compraCorrigiendo?.id || ''"
+      titulo="Corregir costo de la compra"
+      :contexto="contextoCorregir"
+      aviso="La cantidad no se corrige aquí: si falta o sobra mercancía, usa un ajuste de inventario."
+      etiqueta-valor="Costo total correcto"
+      :valor-actual="compraCorrigiendo?.total || 0"
+      :motivo-extra="motivoExtraCompra"
+      texto-anular="Anular esta compra"
+      :valor-anulado="0"
+      texto-valor-invalido="Escribe el costo total correcto, mayor que 0."
+      :resumen="resumenCorregir"
+      :bloqueo="bloqueoCorregir"
+      :guardar="guardarCorregir"
+    />
   </section>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, nextTick } from 'vue';
 import { mostrarError, textoError } from '../utils/errorClaro';
 import { useRouter } from 'vue-router';
 import { n, m } from '../utils/numero';
-import { fmt, fmtCant, fmtFH } from '../utils/formato';
+import { fmt, fmtCant, fmtFecha, fmtFH } from '../utils/formato';
+import { fechaLocal, fechaLocalHaceDias, hoyLocal } from '../utils/fecha';
 import { genId } from '../utils/id';
 import { P } from '../utils/persistencia';
 import { db } from '../db';
-import type { Producto } from '../types';
+import type { Compra, Producto } from '../types';
 import { useComprasStore } from '../stores/useComprasStore';
 import { MOTIVOS_ANULACION } from '../stores/useVentasStore';
 import { compraSchema, validar } from '../schemas/index';
@@ -348,6 +417,8 @@ import { toastMsg } from '../utils/toast';
 import { teclaActiva } from '../utils/teclado';
 import { plural } from '../utils/texto';
 import { buscarEnIndice, idsRecientes } from '../utils/buscarProductos';
+import CorregirRegistroModal from '../components/CorregirRegistroModal.vue';
+import { motivosCorreccion, type DatosCorreccionRegistro } from '../types/correcciones';
 
 const ui = useUIStore();
 const comprasStore = useComprasStore();
@@ -420,6 +491,8 @@ const compraForm = ref<{
   costo: string;
   costoTotal: boolean;
   unidad?: string;
+  /** Día elegido (YYYY-MM-DD); '' = hoy, plegada (frente 48). */
+  fechaDia: string;
 }>({
   editId: '',
   productoId: '',
@@ -427,7 +500,19 @@ const compraForm = ref<{
   cantidad: '',
   costo: '',
   costoTotal: false,
+  fechaDia: '',
 });
+const fechaDesplegada = ref(false);
+const procedenciaCompra = ref('');
+const preguntaInterruptor = ref<{
+  direccion: 'aTotal' | 'aUnitario';
+  texto: string;
+  textoCadaUno: string;
+  textoElTotal: string;
+} | null>(null);
+const margenConfirmadoFirma = ref('');
+const arqueoConfirmadoFirma = ref('');
+const cajaRetroConfirmadaFirma = ref('');
 
 // Regla única de búsqueda (frente 14): misma que Ventas; los
 // agotados siguen en la lista principal (es lo que se viene a
@@ -456,18 +541,86 @@ const editandoPrecioVenta = ref(false);
 const precioVentaNuevo = ref('');
 const guardandoPrecioVenta = ref(false);
 
-function selCompra(p: Producto) {
-  compraForm.value = {
-    editId: '',
-    productoId: p.id,
-    nombre: p.nombre,
-    cantidad: '',
-    costo: '',
-    costoTotal: false,
+/**
+ * Última compra válida por producto (frente 13): comprasOrdenadas ya
+ * va reciente→vieja; la primera no anulada de cada producto manda.
+ * Una compra de período cerrado sirve como fuente de precarga: la
+ * compra nueva nace hoy (o el día elegido), como Repetir.
+ */
+const ultimaCompraPorProducto = computed(() => {
+  const mapa = new Map<string, Compra>();
+  for (const c of comprasStore.comprasOrdenadas) {
+    if (c.anulada || mapa.has(c.productoId)) continue;
+    mapa.set(c.productoId, c);
+  }
+  return mapa;
+});
+
+/**
+ * Formulario desde una compra guardada, en el modo correcto
+ * (frente 13, hallazgo 87): un costo unitario tecleado a mano
+ * siempre se guarda con m() (4 decimales); más precisión solo
+ * puede venir del modo costo total (total ÷ cantidad sin
+ * redondear). Esas compras se reabren en modo total con el total
+ * exacto, así guardar sin tocar no pierde centavos (1000 entre 3,
+ * 1,50 entre 10000). Nunca precisión cruda en el input.
+ */
+function formDesdeCompra(c: Compra, editId: string, nombre: string) {
+  const eraTotal = m(n(c.costo)) !== n(c.costo);
+  return {
+    editId,
+    productoId: c.productoId,
+    nombre,
+    cantidad: String(c.cantidad || ''),
+    costo: eraTotal ? String(m(n(c.total))) : String(m(n(c.costo))),
+    costoTotal: eraTotal,
+    unidad: c.unidad || '',
+    fechaDia: '',
   };
+}
+
+function textoProcedencia(c: Compra) {
+  return (
+    'Última compra: ' +
+    fmtCant(c.cantidad) +
+    ' × ' +
+    fmt(c.costo) +
+    ' el ' +
+    fmtFecha(c.fecha) +
+    '. Revisa cantidad y costo.'
+  );
+}
+
+/** Foco en cantidad tras elegir; con selección se teclea encima. */
+function enfocarCantidad(seleccionar: boolean) {
+  void nextTick(() => {
+    const el = document.getElementById('compra-cantidad') as HTMLInputElement | null;
+    if (!el) return;
+    el.focus();
+    if (seleccionar) el.select();
+  });
+}
+
+function selCompra(p: Producto) {
+  const ultima = ultimaCompraPorProducto.value.get(p.id);
+  compraForm.value = ultima
+    ? { ...formDesdeCompra(ultima, '', p.nombre), unidad: p.unidad || ultima.unidad || '' }
+    : {
+        editId: '',
+        productoId: p.id,
+        nombre: p.nombre,
+        cantidad: '',
+        costo: '',
+        costoTotal: false,
+        fechaDia: '',
+      };
+  procedenciaCompra.value = ultima ? textoProcedencia(ultima) : '';
+  preguntaInterruptor.value = null;
+  fechaDesplegada.value = false;
   editandoPrecioVenta.value = false;
   busqCompra.value = '';
   focusCompra.value = false;
+  enfocarCantidad(true);
 }
 
 function resetCompra() {
@@ -478,8 +631,162 @@ function resetCompra() {
     cantidad: '',
     costo: '',
     costoTotal: false,
+    fechaDia: '',
   };
+  procedenciaCompra.value = '';
+  preguntaInterruptor.value = null;
+  fechaDesplegada.value = false;
   editandoPrecioVenta.value = false;
+}
+
+// ===== INTERRUPTOR COSTO TOTAL (frente 13, hallazgo 81) =====
+// Alternar tras teclear no reinterpreta el valor ni lo convierte a
+// ciegas: con cantidad y costo que admiten dos lecturas se pregunta
+// con los dos totales. Sin ambigüedad (vacío, 0 o cantidad 1)
+// alterna directo, como siempre.
+function alternarCostoTotal(ev: Event) {
+  const input = ev.target as HTMLInputElement;
+  const destino = input.checked;
+  const cant = n(compraForm.value.cantidad);
+  const costo = n(compraForm.value.costo);
+  if (destino === compraForm.value.costoTotal) return;
+  if (!(cant > 0 && costo > 0 && cant !== 1)) {
+    compraForm.value.costoTotal = destino;
+    preguntaInterruptor.value = null;
+    return;
+  }
+  input.checked = compraForm.value.costoTotal;
+  if (destino) {
+    preguntaInterruptor.value = {
+      direccion: 'aTotal',
+      texto: 'Escribiste ' + fmt(costo) + '. ¿Es el costo de cada uno o el total de los ' + fmtCant(cant) + '?',
+      textoCadaUno: 'Cada uno · total ' + fmt(m(cant * m(costo))),
+      textoElTotal: 'El total · ' + fmt(m(costo)),
+    };
+  } else {
+    preguntaInterruptor.value = {
+      direccion: 'aUnitario',
+      texto: 'Escribiste ' + fmt(costo) + ' de total. ¿Lo dejo como total o es el costo de cada uno?',
+      textoCadaUno: 'Cada uno · total ' + fmt(m(cant * m(costo))),
+      textoElTotal: 'El total · ' + fmt(m(costo)),
+    };
+  }
+}
+
+function resolverInterruptor(opcion: 'cadaUno' | 'elTotal') {
+  const pregunta = preguntaInterruptor.value;
+  if (!pregunta) return;
+  const cant = n(compraForm.value.cantidad);
+  const costo = n(compraForm.value.costo);
+  preguntaInterruptor.value = null;
+  if (pregunta.direccion === 'aTotal') {
+    if (opcion === 'cadaUno') compraForm.value.costo = String(m(cant * m(costo)));
+    compraForm.value.costoTotal = true;
+    return;
+  }
+  if (opcion === 'cadaUno') {
+    compraForm.value.costoTotal = false;
+    return;
+  }
+  // «El total» pasando a por unidad: solo si el reparto es exacto a
+  // 4 decimales; si no, se queda en modo total y se avisa (guardar
+  // el unitario redondeado perdería centavos).
+  const unitario = m(costo / cant);
+  if (m(unitario * cant) !== m(costo)) {
+    toastMsg('Ese total no se puede repartir exacto por unidad; se queda como costo total.', TOAST.BAD);
+    return;
+  }
+  compraForm.value.costo = String(unitario);
+  compraForm.value.costoTotal = false;
+}
+
+// ===== MARGEN EN VIVO (frente 13, hallazgo 89) =====
+// Costo exacto por unidad para comparar: nunca el redondeado de la
+// vista previa, que en el borde costo ≈ precio inventaría avisos.
+const costoExactoUnidad = computed(() => {
+  const cant = n(compraForm.value.cantidad);
+  const costo = n(compraForm.value.costo);
+  if (cant <= 0 || costo <= 0) return 0;
+  return compraForm.value.costoTotal ? costo / cant : m(costo);
+});
+const lineaMargen = computed<{ texto: string; ojo: boolean } | null>(() => {
+  const precio = n(productoCompra.value?.precio);
+  const costo = costoExactoUnidad.value;
+  if (costo <= 0 || precio <= 0) return null;
+  if (costo > precio)
+    return {
+      texto:
+        'Ojo: cuesta ' +
+        fmt(costo) +
+        ' y se vende a ' +
+        fmt(precio) +
+        '. Pierdes ' +
+        fmt(costo - precio) +
+        ' por unidad.',
+      ojo: true,
+    };
+  if (costo === precio)
+    return { texto: 'Ojo: cuesta lo mismo que se vende (' + fmt(precio) + '). No ganas nada.', ojo: true };
+  return { texto: 'Ganas ' + fmt(precio - costo) + ' por unidad', ojo: false };
+});
+
+// ===== FECHA PLEGADA (frente 48) =====
+const hoyDia = computed(() => hoyLocal());
+const fechaMinCompra = computed(() => fechaLocal(configStore.periodoInicio));
+const textoFechaCompra = computed(() => {
+  const dia = compraForm.value.fechaDia;
+  if (!dia || dia === hoyLocal()) return 'hoy';
+  if (dia === fechaLocalHaceDias(1)) return 'ayer';
+  return fmtFecha(dia + 'T12:00:00');
+});
+const avisoFechaCerrada = computed(() => {
+  const dia = compraForm.value.fechaDia;
+  if (!dia || dia >= hoyLocal()) return '';
+  const ini = configStore.periodoInicio;
+  if (!ini) return '';
+  const mediodia = new Date(dia + 'T12:00:00').getTime();
+  if (mediodia >= new Date(ini).getTime()) return '';
+  if (dia === fechaLocal(ini)) return 'Ese día cerraste el período: contará en el período actual.';
+  return 'Ese día ya está cerrado. Regístralo con fecha de hoy.';
+});
+function alternarFechaCompra() {
+  if (fechaDesplegada.value) {
+    fechaDesplegada.value = false;
+    compraForm.value.fechaDia = '';
+  } else {
+    fechaDesplegada.value = true;
+    compraForm.value.fechaDia = hoyLocal();
+  }
+}
+function registrarConFechaDeHoy() {
+  compraForm.value.fechaDia = '';
+  fechaDesplegada.value = false;
+}
+
+/**
+ * Fecha del hecho + fecha de registro para el alta. Hoy = hora
+ * real; día pasado = mediodía local (plantilla del gasto), salvo
+ * el día del cierre: si el mediodía cae antes del instante de
+ * cierre, la hora se fija justo después (mismo día visible,
+ * cuenta en el período actual). Día anterior al cierre o futuro:
+ * error con salida, nunca se guarda a ciegas.
+ */
+function resolverFechaCompra(): { fecha: string; registradaEn: string; retro: boolean } | { error: string } {
+  const registradaEn = new Date().toISOString();
+  const dia = compraForm.value.fechaDia;
+  if (!dia || dia === hoyLocal()) return { fecha: registradaEn, registradaEn, retro: false };
+  if (dia > hoyLocal()) return { error: 'Esa fecha todavía no ha llegado. Revisa el día.' };
+  const mediodia = new Date(dia + 'T12:00:00');
+  if (isNaN(mediodia.getTime())) return { error: 'Esa fecha no se entiende. Revisa el día.' };
+  const ini = configStore.periodoInicio;
+  const iniMs = ini ? new Date(ini).getTime() : 0;
+  if (iniMs && mediodia.getTime() < iniMs) {
+    if (dia === fechaLocal(ini)) {
+      return { fecha: new Date(iniMs + 1).toISOString(), registradaEn, retro: true };
+    }
+    return { error: 'Ese día ya está cerrado. Regístralo con fecha de hoy.' };
+  }
+  return { fecha: mediodia.toISOString(), registradaEn, retro: true };
 }
 
 // ===== PRECIO DE VENTA DESDE LA COMPRA (2026-12-22) =====
@@ -588,18 +895,14 @@ function repetirCompra(id: string) {
   if (!c || c.anulada) return;
   const prod = productosStore.productos.find((x) => x.id === c.productoId);
   if (!prod || prod.archivado) return toastMsg('Ese producto ya no está activo', TOAST.BAD);
-  compraForm.value = {
-    editId: '',
-    productoId: c.productoId,
-    nombre: prod.nombre,
-    cantidad: String(c.cantidad || ''),
-    costo: String(c.costo || ''),
-    costoTotal: false,
-    unidad: c.unidad || prod.unidad || '',
-  };
+  compraForm.value = { ...formDesdeCompra(c, '', prod.nombre), unidad: c.unidad || prod.unidad || '' };
+  procedenciaCompra.value = textoProcedencia(c);
+  preguntaInterruptor.value = null;
+  fechaDesplegada.value = false;
   editandoPrecioVenta.value = false;
   bloqueoCaja.value = null;
   window.scrollTo(0, 0);
+  enfocarCantidad(true);
 }
 
 /** «Meter dinero ahora»: aporte del dueño sin socio (vía existente);
@@ -624,19 +927,123 @@ async function meterDineroAhora() {
 function editarCompra(id: string) {
   const c = comprasStore.compras.find((x) => x.id === id);
   if (!c || !loteSinVentas(id)) return;
-  compraForm.value = {
-    editId: id,
-    productoId: c?.productoId || '',
-    nombre: c?.productoNombre || '',
-    cantidad: String(c?.cantidad || ''),
-    costo: String(c?.costo || ''),
-    // Las compras viejas se guardaron en modo por unidad: al editar se
-    // abre en ese modo (el interruptor queda apagado).
-    costoTotal: false,
-    unidad: c?.unidad || '',
-  };
+  compraForm.value = formDesdeCompra(c, id, c.productoNombre || '');
+  procedenciaCompra.value = '';
+  preguntaInterruptor.value = null;
+  fechaDesplegada.value = false;
   editandoPrecioVenta.value = false;
   window.scrollTo(0, 0);
+  enfocarCantidad(false);
+}
+
+/** Doble fecha en el historial: «registrado hoy» si tecleó otro día. */
+function textoRegistrada(c: Compra) {
+  if (!c.registradaEn) return '';
+  if (fechaLocal(c.registradaEn) === fechaLocal(c.fecha)) return '';
+  return fechaLocal(c.registradaEn) === hoyLocal() ? 'registrado hoy' : 'registrado el ' + fmtFecha(c.registradaEn);
+}
+
+/** Rastro visible de la última corrección del costo. */
+function textoCorreccion(c: Compra) {
+  const lista = Array.isArray(c.correcciones) ? c.correcciones : [];
+  const ultima = lista[lista.length - 1];
+  if (!ultima) return '';
+  return 'Corregida: total ' + fmt(ultima.antesTotal) + ' → ' + fmt(ultima.despuesTotal) + ' · ' + ultima.motivo;
+}
+
+// ===== CORREGIR COMPRA YA VENDIDA (oleada 2) =====
+// Mismo diálogo que abono/ajuste/arqueo: valor precargado, motivo
+// «Error al teclear» preseleccionado, frase de consecuencias y PIN
+// solo si está activo (lo pide el modal al guardar). Solo se
+// corrige el costo total; la cantidad no (ver store).
+const corregirAbierto = ref(false);
+const compraCorrigiendo = ref<Compra | null>(null);
+const motivoExtraCompra = motivosCorreccion('compra')[1];
+
+function loteDeCompra(cid: string) {
+  return lotesStore.lotes.find((x) => x.compraId === cid);
+}
+
+function abrirCorregirCompra(c: Compra) {
+  const ini = configStore.periodoInicio;
+  if (ini && new Date(c.fecha).getTime() < new Date(ini).getTime()) {
+    return toastMsg(
+      'Esta compra es de un período ya cerrado y su ganancia ya se contó en el cierre: no se reescribe. ' +
+        'Si el dinero de caja quedó mal, corrígelo con un movimiento de hoy en Caja.',
+      TOAST.BAD
+    );
+  }
+  compraCorrigiendo.value = c;
+  corregirAbierto.value = true;
+}
+
+const contextoCorregir = computed(() => {
+  const c = compraCorrigiendo.value;
+  if (!c) return '';
+  const lote = loteDeCompra(c.id);
+  const vendida = lote ? n(lote.cantidadVendida) : 0;
+  return (
+    c.productoNombre +
+    ' · ' +
+    fmtFecha(c.fecha) +
+    ' · ' +
+    fmtCant(c.cantidad) +
+    ' por ' +
+    fmt(c.total) +
+    ' en total · ya salieron ' +
+    fmtCant(vendida) +
+    ' y quedan ' +
+    fmtCant(Math.max(0, n(c.cantidad) - vendida))
+  );
+});
+
+function resumenCorregir(valor: number) {
+  const c = compraCorrigiendo.value;
+  if (!c) return '';
+  const lote = loteDeCompra(c.id);
+  const vendida = lote ? n(lote.cantidadVendida) : 0;
+  const restante = Math.max(0, n(c.cantidad) - vendida);
+  const deltaTotal = m(valor - n(c.total));
+  const deltaCuentas = n(c.cantidad) > 0 ? m((deltaTotal / n(c.cantidad)) * vendida) : 0;
+  const caja = deltaTotal > 0 ? 'la caja bajará ' + fmt(deltaTotal) : 'la caja subirá ' + fmt(-deltaTotal);
+  const cuentas =
+    deltaCuentas === 0
+      ? 'las cuentas de lo ya vendido no cambian'
+      : 'la ganancia de lo ya vendido ' +
+        (deltaCuentas > 0 ? 'bajará ' + fmt(deltaCuentas) : 'subirá ' + fmt(-deltaCuentas));
+  return (
+    'Ya salieron ' +
+    fmtCant(vendida) +
+    ' de ' +
+    fmtCant(c.cantidad) +
+    ': el stock no cambia. ' +
+    caja.charAt(0).toUpperCase() +
+    caja.slice(1) +
+    ' y ' +
+    cuentas +
+    '. Quedan ' +
+    fmtCant(restante) +
+    ' a ' +
+    fmt(n(c.cantidad) > 0 ? valor / n(c.cantidad) : 0) +
+    ' cada uno.'
+  );
+}
+
+function bloqueoCorregir(valor: number) {
+  if (valor <= 0)
+    return 'Una compra ya vendida no se anula desde aquí, porque esa mercancía ya se vendió. Escribe el costo total correcto, mayor que 0.';
+  return null;
+}
+
+async function guardarCorregir(datos: DatosCorreccionRegistro) {
+  const c = compraCorrigiendo.value;
+  if (!c) return;
+  const r = await comprasStore.corregirCompraVendida(c.id, datos.valor, datos.motivo);
+  toastMsg(
+    r.sinCambio
+      ? 'Es el mismo costo: no había nada que corregir'
+      : 'Costo corregido: total ' + fmt(r.antesTotal) + ' → ' + fmt(r.despuesTotal) + '. El stock no cambió.'
+  );
 }
 
 function anularCompra(id: string) {
@@ -690,6 +1097,12 @@ const guardandoCompra = ref(false);
 
 async function guardarCompra() {
   const f = compraForm.value;
+  // Con la pregunta del interruptor abierta no se guarda a ciegas:
+  // primero se resuelve si el valor es cada uno o el total.
+  if (preguntaInterruptor.value)
+    return toastMsg('Primero di si el costo escrito es de cada uno o el total.', TOAST.BAD);
+  const fechaResuelta = f.editId ? null : resolverFechaCompra();
+  if (fechaResuelta && 'error' in fechaResuelta) return toastMsg(fechaResuelta.error, TOAST.BAD);
   // C-P4 (lote r15): la validación de campos vive en compraSchema
   // (números finitos incluidos, mismo contrato que productos): la vista
   // ya no valida a mano. El schema exige costo >= 0; el > 0 estricto
@@ -797,7 +1210,9 @@ async function guardarCompra() {
       } else {
         const compra = {
           id: compraId,
-          fecha: new Date().toISOString(),
+          fecha: fechaResuelta && !('error' in fechaResuelta) ? fechaResuelta.fecha : new Date().toISOString(),
+          registradaEn:
+            fechaResuelta && !('error' in fechaResuelta) ? fechaResuelta.registradaEn : new Date().toISOString(),
           productoId: f.productoId,
           productoNombre: f.nombre,
           cantidad: cant,
@@ -814,16 +1229,27 @@ async function guardarCompra() {
           cantidadVendida: 0,
           costo,
           fecha: compra.fecha,
+          registradaEn: compra.registradaEn,
         };
         await db.transaction(
           'rw',
           [db.compras, db.lotes, db.cambios, db.ventas, db.capital, db.socios, db.movCaja, db.config, db.retiros],
           async () => {
+            // Frente 48: el período pudo cerrarse entre el tecleo y
+            // la transacción; una fecha que cayó en el cierre no
+            // entra a ciegas en el historial cerrado.
+            const cfgTx = (await db.config.get('cfg'))?.value as { periodoInicio?: string } | undefined;
+            const iniTx = cfgTx?.periodoInicio || configStore.periodoInicio;
+            if (iniTx && new Date(compra.fecha).getTime() < new Date(iniTx).getTime())
+              throw new Error('Ese día ya está cerrado. Regístralo con fecha de hoy.');
             // (b) 2026-12-09: validación autoritativa DENTRO de la
             // transacción, con saldo fresco (mismo patrón que el retiro):
-            // otra pestaña pudo gastar después del pre-chequeo.
+            // otra pestaña pudo gastar después del pre-chequeo. La
+            // compra retroactiva no se bloquea por la caja de hoy
+            // (frente 48): el hecho ya pasó; se avisó antes de guardar.
             const cajaFrescaTx = await saldoCajaFresco(n(configStore.capitalInicial));
-            if (!compraCabeEnCaja(total, m(cajaFrescaTx)))
+            const esRetro = Boolean(fechaResuelta && !('error' in fechaResuelta) && fechaResuelta.retro);
+            if (!esRetro && !compraCabeEnCaja(total, m(cajaFrescaTx)))
               throw new Error(
                 'No hay suficiente en caja: cuesta ' +
                   fmt(total) +
@@ -846,8 +1272,13 @@ async function guardarCompra() {
       );
       const productoComprado = prodSel;
       const esAlta = !f.editId;
+      const textoDia = textoFechaCompra.value;
       resetCompra();
-      toastMsg(`Compra ${fmt(total)}`);
+      toastMsg(
+        esAlta && fechaResuelta && !('error' in fechaResuelta) && fechaResuelta.retro
+          ? 'Compra de ' + (textoDia === 'ayer' ? 'ayer' : 'l ' + textoDia) + ' guardada'
+          : `Compra ${fmt(total)}`
+      );
       // Oleada 2: vuelta a la venta de la que se venía, con el
       // producto recién comprado ya en el carrito (ahora sí hay stock).
       if (esAlta && volverAVentasTrasCompra.value && productoComprado && router) {
@@ -888,6 +1319,62 @@ async function guardarCompra() {
   // la cfg viva: es la misma fuente que muestra la pantalla (ver
   // saldoCajaFresco). Al editar, el total viejo se devuelve: esa compra
   // ya está restada en el saldo y se sustituye, no se suma.
+  // Aviso de margen al registrar (frente 13): confirmar, nunca
+  // bloquear. En edición no: el precio pudo bajar después de
+  // comprar. La firma evita preguntar dos veces tras «Meter dinero
+  // ahora» si nada cambió.
+  const precioVenta = n(prodSel?.precio);
+  const costoExacto = f.costoTotal ? total / cant : costo;
+  if (!f.editId && precioVenta > 0 && costoExacto >= precioVenta) {
+    const firma = [f.productoId, cant, costo, f.costoTotal, precioVenta].join('|');
+    if (margenConfirmadoFirma.value !== firma) {
+      ui.confirmar({
+        titulo: 'Comprar sin ganancia',
+        msg:
+          'Cuesta ' +
+          fmt(costoExacto) +
+          ' por unidad y se vende a ' +
+          fmt(precioVenta) +
+          '. Si sigues, esta compra no deja ganancia. Toca Cancelar para cambiar el precio o el costo.',
+        textoOk: 'Comprar igual',
+        onOk: () => {
+          margenConfirmadoFirma.value = firma;
+          void guardarCompra();
+        },
+      });
+      return;
+    }
+  }
+  // Arqueo ya hecho (frente 48): si el hecho es anterior al último
+  // arqueo, el ajuste de esa noche pudo quedar de más. Nunca se
+  // ofrece «fecha de hoy» como arreglo: el saldo ignora la fecha.
+  if (fechaResuelta && !('error' in fechaResuelta) && fechaResuelta.retro) {
+    try {
+      const arqueos = await db.arqueos.toArray();
+      const ultimo = arqueos
+        .filter((a) => new Date(a.fecha).getTime() > new Date(fechaResuelta.fecha).getTime())
+        .sort((a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime())[0];
+      if (ultimo) {
+        const firma = [f.productoId, cant, total, fechaResuelta.fecha, ultimo.id].join('|');
+        if (arqueoConfirmadoFirma.value !== firma) {
+          ui.confirmar({
+            titulo: 'Arqueo ya hecho',
+            msg:
+              'Ya arqueaste la caja después de ese día. Si este dinero ya estaba en la caja al arquear, el ajuste ' +
+              'de esa noche quedó de más y habrá que corregirlo en Caja. Registrar con fecha de hoy no lo arregla.',
+            textoOk: 'Registrar sin tocar el arqueo',
+            onOk: () => {
+              arqueoConfirmadoFirma.value = firma;
+              void guardarCompra();
+            },
+          });
+          return;
+        }
+      }
+    } catch {
+      // Sin lectura de arqueos no se bloquea el registro del hecho.
+    }
+  }
   const totalAnterior = f.editId ? n(comprasStore.compras.find((x) => x.id === f.editId)?.total) : 0;
   let cajaFresca: number;
   try {
@@ -896,7 +1383,28 @@ async function guardarCompra() {
     return toastMsg('No se pudo leer la caja: reinténtalo.', TOAST.BAD);
   }
   const disponible = m(cajaFresca + totalAnterior);
-  if (!compraCabeEnCaja(total, disponible)) {
+  // Compra retroactiva (frente 48): no se bloquea por la caja de
+  // hoy; si el saldo queda negativo se avisa con la cifra y se
+  // confirma. La compra de hoy conserva el bloqueo de siempre.
+  if (fechaResuelta && !('error' in fechaResuelta) && fechaResuelta.retro && !compraCabeEnCaja(total, disponible)) {
+    const firma = [f.productoId, cant, total, fechaResuelta.fecha].join('|');
+    if (cajaRetroConfirmadaFirma.value !== firma) {
+      ui.confirmar({
+        titulo: 'La caja quedará en negativo',
+        msg:
+          'La caja quedará en ' +
+          fmt(m(disponible - total)) +
+          ': revisa si falta registrar una venta o un aporte. La compra ya pasó, así que se registra igual si confirmas.',
+        textoOk: 'Registrar igual',
+        onOk: () => {
+          cajaRetroConfirmadaFirma.value = firma;
+          void guardarCompra();
+        },
+      });
+      return;
+    }
+  }
+  if (!(fechaResuelta && !('error' in fechaResuelta) && fechaResuelta.retro) && !compraCabeEnCaja(total, disponible)) {
     bloqueoCaja.value = { total, disponible };
     meterDineroMonto.value = String(m(total - disponible));
     return toastMsg(

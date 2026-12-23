@@ -15,6 +15,8 @@ export interface Lote {
   cantidadVendida: number;
   costo: number;
   fecha: string;
+  /** Momento de registro si difiere del hecho (frente 48); opcional. */
+  registradaEn?: string;
   nota?: string;
 }
 

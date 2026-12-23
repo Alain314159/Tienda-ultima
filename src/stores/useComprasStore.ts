@@ -11,13 +11,15 @@
  */
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
-import type { Compra } from '../types';
+import type { Ajuste, Compra, CorreccionCompra, Venta } from '../types';
+import { MOTIVO_CORRECCION_MAX, MOTIVO_CORRECCION_PRESELECCIONADO } from '../types/correcciones';
 import { n, m } from '../utils/numero';
 import { P } from '../utils/persistencia';
 import { db } from '../db';
 import { crearEnPeriodo, ordenarPorFecha } from '../utils/fecha';
-import { assertFechaEnPeriodoActual } from '../utils/periodo';
-import { programarRegeneracionAsientos } from '../services/libroDiario';
+import { assertFechaEnPeriodoActual, fechaEnPeriodoCerrado } from '../utils/periodo';
+import { programarRegeneracionAsientos, type RefAfectado } from '../services/libroDiario';
+import { recargarStoresRefs } from './recarga';
 import { useConfigStore } from './useConfigStore';
 import { useLotesStore } from './useLotesStore';
 import { crearRegistroCargas } from './cargaPerezosa';
@@ -154,6 +156,229 @@ export const useComprasStore = defineStore('compras', () => {
     }
   }
 
+  /**
+   * Corrige el COSTO TOTAL de una compra cuyo lote ya tiene ventas
+   * (oleada 2 compras, corrección guiada). La cantidad no se toca:
+   * cambiarla con ventas encima inventaría stock o reasignaría
+   * ventas ya cobradas, así que esa salida es ajuste/merma, no esta.
+   *
+   * Mecanismo, todo en una transacción con lectura fresca:
+   * - compra.total/costo y lote.costo pasan al total bueno (costo
+   *   por unidad = total ÷ cantidad, precisión completa);
+   * - cada venta que consumió el lote ajusta su ítem: costo y
+   *   ganancia se mueven solo por la cantidad que salió de ESTE
+   *   lote, y `lotesUsados[].costo` queda al costo bueno;
+   * - cada merma que consumió el lote ajusta su `costoPerdida`
+   *   igual. Así caja (compra), ganancia (ventas), mermas, valor
+   *   del anaquel (lote) y libro (compra − costo − merma =
+   *   restante × costo bueno) cuadran sin inventar stock.
+   * - rastro `correcciones[]` en la compra con antes/después.
+   *
+   * Guardas (fuera con motivo, nunca a ciegas): compra anulada,
+   * lote sin ventas (eso es Editar), compra o venta/merma afectada
+   * en período cerrado (el cierre ya contó esa ganancia: no se
+   * reescribe), desglose incompleto (lo consumido del lote no
+   * cuadra con ventas+mermas atribuidas: no se inventa ganancia),
+   * merma ya corregida (su libro manda desde su rastro) y cantidad
+   * del lote distinta de la compra. Doble toque: si ya vale el
+   * total bueno y el lote cuadra, no-op sin rastro nuevo; si el
+   * total ya es el bueno pero el lote quedó desincronizado por
+   * sync (ganador LWW distinto por fila), se repara lote/ventas/
+   * mermas sin rastro nuevo. El id de la corrección es
+   * determinista (compra + antes + después + nº de rastro): la
+   * misma corrección en los dos teléfonos escribe lo mismo.
+   */
+  async function corregirCompraVendida(id: string, totalNuevo: number, motivo: string) {
+    if (!Number.isFinite(totalNuevo) || totalNuevo <= 0)
+      throw new Error('Escribe el costo total correcto, mayor que 0.');
+    const despuesTotal = m(totalNuevo);
+    const motivoFinal = (motivo || '').trim().slice(0, MOTIVO_CORRECCION_MAX) || MOTIVO_CORRECCION_PRESELECCIONADO;
+    const ahora = new Date().toISOString();
+    const refs: RefAfectado[] = [{ tabla: 'compras', id }];
+    let resultado: {
+      sinCambio: boolean;
+      antesTotal: number;
+      despuesTotal: number;
+      deltaCaja: number;
+      deltaGanancia: number;
+      cantidadVendida: number;
+      restante: number;
+    } | null = null;
+
+    await db.transaction('rw', [db.compras, db.lotes, db.ventas, db.ajustes, db.cambios, db.config], async () => {
+      const c = await db.compras.get(id);
+      if (!c) throw new Error('Esta compra ya no existe: pudo eliminarse en otro dispositivo.');
+      if (c.anulada) throw new Error('Esta compra está anulada: no se puede corregir.');
+      const cfgTx = (await db.config.get('cfg'))?.value as { periodoInicio?: string } | undefined;
+      const periodoInicio = cfgTx?.periodoInicio || configStore.periodoInicio;
+      if (fechaEnPeriodoCerrado(c.fecha, periodoInicio))
+        throw new Error(
+          'Esta compra es de un período ya cerrado y su ganancia ya se contó en el cierre: no se reescribe. ' +
+            'Si el dinero de caja quedó mal, corrígelo con un movimiento de hoy en Caja.'
+        );
+      const lote = await db.lotes.where('compraId').equals(id).first();
+      if (!lote) throw new Error('Esta compra no tiene lote en el inventario: no se puede corregir así.');
+      const vendida = n(lote.cantidadVendida);
+      if (vendida <= 0) throw new Error('Esta compra aún no tiene ventas: corrígela con Editar.');
+      if (Math.abs(n(lote.cantidadInicial) - n(c.cantidad)) > 0.0001)
+        throw new Error(
+          'La cantidad del lote no cuadra con la compra: revisa el inventario antes de corregir el costo.'
+        );
+      const cantidad = n(c.cantidad);
+      if (cantidad <= 0) throw new Error('La cantidad de esta compra no es válida: no se puede corregir el costo.');
+      const antesTotal = m(n(c.total));
+      const costoNuevo = despuesTotal / cantidad;
+      const esReparacion = despuesTotal === antesTotal;
+      if (esReparacion && Math.abs(n(lote.costo) - costoNuevo) <= 1e-12) {
+        resultado = {
+          sinCambio: true,
+          antesTotal,
+          despuesTotal,
+          deltaCaja: 0,
+          deltaGanancia: 0,
+          cantidadVendida: vendida,
+          restante: m(Math.max(0, cantidad - vendida)),
+        };
+        return;
+      }
+
+      const [ventas, ajustes] = await Promise.all([db.ventas.toArray(), db.ajustes.toArray()]);
+      const ventasAfectadas: { venta: Venta; deltaCosto: number }[] = [];
+      const ajustesAfectados: { ajuste: Ajuste; deltaCosto: number }[] = [];
+      let atribuida = 0;
+      let deltaGanancia = 0;
+
+      for (const v of ventas) {
+        if (v.anulada || !Array.isArray(v.items)) continue;
+        let deltaVenta = 0;
+        let toca = false;
+        for (const it of v.items) {
+          if (it.anulado || !Array.isArray(it.lotesUsados)) continue;
+          for (const uso of it.lotesUsados) {
+            if (uso.loteId !== lote.id) continue;
+            toca = true;
+            atribuida = m(atribuida + n(uso.cantidad));
+            deltaVenta = m(deltaVenta + n(uso.cantidad) * (costoNuevo - n(uso.costo)));
+          }
+        }
+        if (!toca) continue;
+        if (fechaEnPeriodoCerrado(v.fecha, periodoInicio))
+          throw new Error(
+            'Parte de esta compra se vendió en un período ya cerrado y esa ganancia ya se contó: no se reescribe. ' +
+              'Si el dinero de caja quedó mal, corrígelo con un movimiento de hoy en Caja.'
+          );
+        ventasAfectadas.push({ venta: v, deltaCosto: deltaVenta });
+        deltaGanancia = m(deltaGanancia - deltaVenta);
+      }
+      for (const a of ajustes) {
+        if (a.anulado || n(a.cantidad) >= 0 || !Array.isArray(a.lotesUsados)) continue;
+        let deltaAjuste = 0;
+        let toca = false;
+        for (const uso of a.lotesUsados) {
+          if (uso.loteId !== lote.id) continue;
+          toca = true;
+          atribuida = m(atribuida + n(uso.cantidad));
+          deltaAjuste = m(deltaAjuste + n(uso.cantidad) * (costoNuevo - n(uso.costo)));
+        }
+        if (!toca) continue;
+        if (a.corrigeA || (Array.isArray(a.correcciones) && a.correcciones.length > 0))
+          throw new Error(
+            'Parte de esta compra salió en una merma ya corregida: corregir también el costo mezclaría dos rastros. ' +
+              'Déjalo así o corrige la merma primero.'
+          );
+        if (fechaEnPeriodoCerrado(a.fecha, periodoInicio))
+          throw new Error(
+            'Parte de esta compra salió en una merma de un período ya cerrado: no se reescribe el cierre.'
+          );
+        ajustesAfectados.push({ ajuste: a, deltaCosto: deltaAjuste });
+      }
+      if (Math.abs(atribuida - vendida) > 0.0001)
+        throw new Error(
+          'Parte de lo que salió de esta compra no tiene desglose de venta o merma, así que no se puede ajustar ' +
+            'la ganancia sin inventarla. No se cambió nada.'
+        );
+
+      for (const { venta } of ventasAfectadas) {
+        const items = venta.items.map((it) => {
+          if (it.anulado || !Array.isArray(it.lotesUsados) || !it.lotesUsados.some((u) => u.loteId === lote.id))
+            return it;
+          const deltaItem = m(
+            it.lotesUsados
+              .filter((u) => u.loteId === lote.id)
+              .reduce((s, u) => s + n(u.cantidad) * (costoNuevo - n(u.costo)), 0)
+          );
+          const costoItem = m(n(it.costo) + deltaItem);
+          if (costoItem < -0.0001)
+            throw new Error('El costo corregido dejaría una venta con costo negativo: revisa el total.');
+          return {
+            ...it,
+            costo: Math.max(0, costoItem),
+            ganancia: m(n(it.ganancia) - deltaItem),
+            lotesUsados: it.lotesUsados.map((u) => (u.loteId === lote.id ? { ...u, costo: costoNuevo } : u)),
+          };
+        });
+        await P(db.ventas, {
+          ...venta,
+          items,
+          ganancia: m(items.filter((it) => !it.anulado).reduce((s, it) => s + n(it.ganancia), 0)),
+        });
+        refs.push({ tabla: 'ventas', id: venta.id });
+      }
+      for (const { ajuste, deltaCosto } of ajustesAfectados) {
+        await P(db.ajustes, {
+          ...ajuste,
+          costoPerdida: Math.max(0, m(n(ajuste.costoPerdida) + deltaCosto)),
+          lotesUsados: (ajuste.lotesUsados || []).map((u) => (u.loteId === lote.id ? { ...u, costo: costoNuevo } : u)),
+        });
+        refs.push({ tabla: 'ajustes', id: ajuste.id });
+      }
+      await P(db.lotes, { ...lote, costo: costoNuevo });
+      const rastro = Array.isArray(c.correcciones) ? c.correcciones : [];
+      const correccion: CorreccionCompra = {
+        id: 'corr-compra-' + id + '-' + antesTotal + '-' + despuesTotal + '-' + rastro.length,
+        fecha: ahora,
+        motivo: motivoFinal,
+        antesTotal,
+        despuesTotal,
+        antesCosto: n(c.costo),
+        despuesCosto: costoNuevo,
+        cantidadVendida: vendida,
+      };
+      await P(db.compras, {
+        ...c,
+        costo: costoNuevo,
+        total: despuesTotal,
+        correcciones: esReparacion ? c.correcciones : [...rastro, correccion],
+      });
+      resultado = {
+        sinCambio: false,
+        antesTotal,
+        despuesTotal,
+        deltaCaja: m(antesTotal - despuesTotal),
+        deltaGanancia,
+        cantidadVendida: vendida,
+        restante: m(Math.max(0, cantidad - vendida)),
+      };
+    });
+
+    type Resultado = {
+      sinCambio: boolean;
+      antesTotal: number;
+      despuesTotal: number;
+      deltaCaja: number;
+      deltaGanancia: number;
+      cantidadVendida: number;
+      restante: number;
+    };
+    const r = resultado as unknown as Resultado;
+    if (!r.sinCambio) {
+      await recargarStoresRefs(refs, 'compras', 'lotes', 'ventas', 'ajustes', 'asientos').catch((e) =>
+        console.warn('corregir compra: no se pudieron regenerar los asientos (la corrección ya está guardada)', e)
+      );
+    }
+    return r;
+  }
+
   // ===== EXPORTS =====
   return {
     compras,
@@ -164,6 +389,7 @@ export const useComprasStore = defineStore('compras', () => {
     cargado: cargas.compras.cargado,
     asegurarCompras: cargas.compras.asegurar,
     anularCompra,
+    corregirCompraVendida,
     cargas,
   };
 });
