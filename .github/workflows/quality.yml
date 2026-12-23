@@ -39,6 +39,12 @@ jobs:
       - name: Typecheck (vue-tsc)
         run: npm run typecheck
 
+      # Robustez 2026-12-23: fronteras de arquitectura con baseline
+      # (.dependency-cruiser-known-violations.json). Las violaciones
+      # viejas están en el baseline; una nueva pone CI en rojo.
+      - name: Arquitectura (dependency-cruiser con baseline)
+        run: npm run cruiser
+
       # Tests unitarios (Vitest + cobertura con umbrales). La suite corre
       # con --maxWorkers=2, NO con los workers por defecto.
       #
@@ -81,6 +87,13 @@ jobs:
       # scripts/medir-precache.mjs).
       - name: Presupuesto de precache PWA
         run: node scripts/medir-precache.mjs dist
+
+      # Robustez 2026-12-23 (tanda 3): presupuestos deterministas de
+      # tamaño (entrada síncrona y dist total, proxy del zip OTA) en
+      # bytes, sin milisegundos: el tiempo en runner compartido es
+      # lotería, el tamaño no. Ver scripts/presupuestos-build.mjs.
+      - name: Presupuestos de tamaño (entrada y dist)
+        run: node scripts/presupuestos-build.mjs dist
 
       # D-M3 (lote B1): auditoría de dependencias en cada run.
       # `npm audit` no corre en el sandbox de desarrollo (el registro

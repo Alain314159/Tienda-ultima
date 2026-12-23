@@ -1,0 +1,63 @@
+name: Stryker (mutación semanal del núcleo de dinero)
+
+# Robustez 2026-12-23, tanda 3: mutación solo del núcleo de dinero
+# (stryker.config.mjs), semanal y manual, nunca en PR. Es una señal
+# de calidad de la suite —un mutante superviviente es un hueco donde
+# una cifra puede mentir en silencio—, no un gate de entrega: si se
+# pone rojo, se revisa el informe y se refuerzan los tests, sin
+# bloquear ninguna publicación.
+#
+# Aserción de sanidad obligatoria (scripts/verificar-stryker.mjs):
+# con el runner de Vitest por debajo de 10.1.1 y Vitest 5 todo
+# mutante «sobrevive» en falso. Se comprueban las versiones
+# instaladas antes de correr y que hubo mutantes muertos después;
+# si no, el workflow falla en vez de publicar un informe falso.
+
+on:
+  schedule:
+    # Lunes 05:17 UTC: fuera del horario de trabajo y con minuto
+    # no redondo para no coincidir con el pico de crons de GitHub.
+    - cron: '17 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  stryker:
+    name: Mutación del núcleo de dinero
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup Node 22
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Sanidad del runner (versiones instaladas)
+        run: node scripts/verificar-stryker.mjs
+
+      - name: Stryker (núcleo de dinero)
+        run: npm run stryker
+        env:
+          # La TZ del teléfono real; ver vitest.stryker.config.ts.
+          TZ: America/Havana
+
+      - name: Sanidad del informe (mutantes muertos de verdad)
+        run: node scripts/verificar-stryker.mjs --informe reports/mutation/mutation.json
+
+      - name: Subir informe de mutación
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: stryker-informe
+          path: reports/mutation/
+          if-no-files-found: ignore
+          retention-days: 30
