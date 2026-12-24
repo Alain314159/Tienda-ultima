@@ -92,15 +92,12 @@ export async function datosDeStores() {
 
 /**
  * Aviso honesto al exportar (P2-5): las tablas retiradas del respaldo
- * (`pasivos`/`auditorias`, fuera de sync y de respaldo desde el
- * 2026-12-22) pueden tener filas locales viejas que NO van en el
- * archivo ni se sincronizan: si se pierde el teléfono, se pierden.
- * Antes el export salía en silencio y el usuario creía que todo
- * viajaba. Devuelve el texto del aviso, o null si no hay filas.
- * No reintroduce sync ni respaldo de esas tablas: solo avisa.
- * (El aviso de deuda vencida sigue leyendo `pasivos` local a
- * propósito: es un recordatorio sobre datos de este teléfono, no
- * una promesa de que viajen.)
+ * (`auditorias`, fuera de sync y de respaldo desde el 2026-12-22)
+ * pueden tener filas locales viejas que NO van en el archivo ni se
+ * sincronizan: si se pierde el teléfono, se pierden. Antes el export
+ * salía en silencio y el usuario creía que todo viajaba. Devuelve el
+ * texto del aviso, o null si no hay filas. (`pasivos` salió de esta
+ * lista en la oleada calma 2026-12-24: revive y viaja como el resto.)
  */
 export async function avisoFilasLocalesNoRespaldables(): Promise<string | null> {
   const conteos = await Promise.all(

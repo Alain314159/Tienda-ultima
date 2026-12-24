@@ -560,6 +560,31 @@ const ESPEC_FRONTERA: Record<string, EspecFrontera> = {
       correcciones: 'correcciones',
     },
   },
+  pasivos: {
+    // Cuentas por pagar a proveedores y gastos recurrentes (oleada
+    // calma 2026-12-24). Las filas viejas (v4, dormidas) solo traen
+    // fecha/acreedor/monto/pagado/vencimiento: tipo y el resto quedan
+    // opcionales tipados para que un respaldo viejo no se rechace.
+    // `pagos` reutiliza la forma de abono (id/fecha/monto/movId).
+    requeridos: { fecha: 'fecha', acreedor: 'nombre', monto: 'dinero' },
+    opcionales: {
+      tipo: 'enum:proveedor|recurrente',
+      concepto: 'textoVacioOk',
+      categoria: 'textoVacioOk',
+      vencimiento: 'fecha',
+      avisoDias: 'entero',
+      nota: 'textoVacioOk',
+      gastoId: 'id',
+      pagos: 'abonos',
+      pagadoTotal: 'dinero',
+      saldoPendiente: 'dinero',
+      pagado: 'bool',
+      periodicidad: 'enum:semanal|mensual',
+      activo: 'bool',
+      ultimoCiclo: 'fecha',
+      ultimoGastoId: 'id',
+    },
+  },
   turnos: {
     requeridos: { fechaApertura: 'fecha', estado: 'enum:abierto|cerrado', efectivoInicial: 'dinero' },
     opcionales: {
@@ -644,7 +669,7 @@ for (const [tabla, espec] of Object.entries(ESPEC_FRONTERA)) {
   ESQUEMAS_TABLA[tabla] = z.looseObject(forma);
 }
 
-/** Tablas con esquema de frontera (las 20 sincronizables/respaldables). */
+/** Tablas con esquema de frontera (las 21 sincronizables/respaldables). */
 export const TABLAS_CON_FRONTERA: ReadonlySet<string> = new Set(Object.keys(ESPEC_FRONTERA));
 
 // ===== Escaneo genérico y limpieza =====

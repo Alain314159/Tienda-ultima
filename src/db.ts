@@ -21,6 +21,7 @@ import type {
   Turno,
   Fiado,
   Cliente,
+  Pasivo,
 } from './types';
 import type { Cambio, Descarte, RegistroSync } from './sync/tipos';
 import type { Empleado, DispositivoEquipo, Miembro, Aviso } from './types/empleado';
@@ -318,7 +319,8 @@ export class TiendaProDB extends Dexie {
   distribuciones!: Table<Distribucion, string>;
   gastos!: Table<Gasto, string>;
   asientos!: Table<Asiento, string>;
-  pasivos!: Table<Record<string, unknown>, string>;
+  /** Cuentas por pagar a proveedores y gastos recurrentes (v4, revive 2026-12-24). */
+  pasivos!: Table<Pasivo, string>;
   auditorias!: Table<Record<string, unknown>, string>;
   turnos!: Table<Turno, string>;
   fiados!: Table<Fiado, string>;

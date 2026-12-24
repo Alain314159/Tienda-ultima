@@ -20,6 +20,7 @@ import type {
   Asiento,
   Fiado,
   AbonoFiado,
+  Pasivo,
   CorreccionAbono,
   CorreccionAjuste,
   CorreccionMovDueno,
@@ -439,6 +440,10 @@ export interface DatosLibro {
   /** Fiados: sus abonos generan asientos (debe Caja, haber Por cobrar);
    * la venta fiada ya se contabiliza en (4) vía cuentaDebeVenta. */
   fiados?: Fiado[];
+  /** Deudas a proveedores: sus pagos asientan (10); el alta ya asienta
+   * como gasto devengado fuera de caja en (5) vía su gasto vinculado.
+   * Los gastos recurrentes no asientan: son plantilla hasta pagarse. */
+  pasivos?: Pasivo[];
 }
 
 /** Genera todos los asientos a partir del snapshot. Función pura.
@@ -796,6 +801,13 @@ export function generarAsientos(d: DatosLibro, opts?: { fechaRef?: string }): As
   // ver diarioIntencion; aquí se forman sin importar ese servicio, que
   // depende de la BD y este módulo es puro).
   for (const g of d.gastos) movIdsDeGastos.add('mc-gasto-' + g.id);
+  // Espejos de pago a proveedor (oleada calma): su asiento propio es
+  // (10); sin saltarlos, cada pago contaba dos veces en la caja del
+  // libro (pago + ajuste) mientras la pantalla lo contaba una.
+  const movIdsDePagos = new Set(
+    (d.pasivos || []).flatMap((x) => (x.pagos || []).map((pg) => pg.movId).filter(Boolean) as string[])
+  );
+  for (const x of d.pasivos || []) for (const pg of x.pagos || []) movIdsDePagos.add('mc-' + pg.id);
   for (const f of d.fiados || []) for (const a of abonosDeFiado(f)) movIdsDeAbonos.add('mc-' + (a.origenId || a.id));
   // Fallback por concepto solo si la fuente que lo explica existe (misma
   // fecha): un espejo huérfano sin fuente sí es un ajuste de caja y debe
@@ -805,7 +817,8 @@ export function generarAsientos(d: DatosLibro, opts?: { fechaRef?: string }): As
     (d.fiados || []).flatMap((f) => abonosDeFiado(f).map((a) => 'Abono de fiado: ' + (f.cliente || '') + '|' + a.fecha))
   );
   for (const mov of d.movCaja) {
-    if (movIdsDeGastos.has(mov.id) || movIdsDeAbonos.has(mov.id) || n(mov.monto) <= 0) continue;
+    if (movIdsDeGastos.has(mov.id) || movIdsDeAbonos.has(mov.id) || movIdsDePagos.has(mov.id) || n(mov.monto) <= 0)
+      continue;
     if (mov.id.startsWith('mc-dev-')) continue; // espejo de reembolso: asienta en (4b)
     if ((mov.concepto || '').startsWith('Gasto: ') && fechasGasto.has(mov.fecha)) continue; // espejo viejo sin enlace
     // Simétrico al gasto: el espejo viejo de un abono sin enlace también
@@ -851,6 +864,32 @@ export function generarAsientos(d: DatosLibro, opts?: { fechaRef?: string }): As
   for (const f of d.fiados || []) {
     for (const ab of abonosDeFiado(f)) {
       out.push(...asientosAbono(f, ab));
+    }
+  }
+
+  // 10) Pagos a proveedores: el dinero sale de caja y la deuda baja.
+  //     El alta ya debitó Gastos y acreditó «Pagos fuera de caja» por
+  //     su gasto devengado vinculado (5), así que el pago debita ese
+  //     pasivo: Debe Pagos fuera de caja, Haber Caja. Sin gasto
+  //     vinculado (fila vieja anterior a la oleada) nunca se acreditó
+  //     el pasivo: el pago debita Ajustes de caja y el resultado
+  //     refleja la salida sin inventar un pasivo negativo. Su espejo
+  //     en movCaja se salta en (7). Pagar no crea gasto: la ganancia
+  //     ya bajó al registrar la deuda.
+  for (const x of d.pasivos || []) {
+    if (x.tipo === 'recurrente') continue;
+    for (const pg of x.pagos || []) {
+      if (n(pg.monto) <= 0) continue;
+      out.push({
+        id: 'pagoProveedor:' + x.id + ':' + pg.id,
+        fecha: pg.fecha,
+        refTipo: 'pagoProveedor',
+        refId: x.id,
+        concepto: 'Pago a proveedor: ' + (x.acreedor || 'sin nombre'),
+        cuentaDebe: x.gastoId ? CUENTAS.FUERA_CAJA : CUENTAS.AJUSTES_CAJA,
+        cuentaHaber: CUENTAS.CAJA,
+        monto: m(n(pg.monto)),
+      });
     }
   }
 

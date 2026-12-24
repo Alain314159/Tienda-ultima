@@ -64,7 +64,7 @@ export function crearPreview(d: Respaldo, actuales: ReturnType<typeof usarStores
     { key: 'gastos', label: 'Gastos' },
     { key: 'socios', label: 'Socios' },
     { key: 'asientos', label: 'Asientos' },
-    { key: 'pasivos', label: 'Pasivos' },
+    { key: 'pasivos', label: 'Proveedores y gastos fijos' },
     { key: 'auditorias', label: 'Auditorías' },
     { key: 'fiados', label: 'Fiados' },
   ];
@@ -72,6 +72,7 @@ export function crearPreview(d: Respaldo, actuales: ReturnType<typeof usarStores
   // respaldo marcándola en `src/tablasDatos.ts`, deja de contarse en la
   // vista previa aunque un respaldo viejo la traiga. `asientos` se
   // queda: siempre viaja como [] y su conteo es informativo.
+  // `pasivos` vuelve a contarse desde la oleada calma 2026-12-24.
   const campos = todos.filter(
     (c) => c.key === 'asientos' || (TABLAS_RESPALDABLES as readonly string[]).includes(c.key)
   );

@@ -255,25 +255,33 @@ describe('P2-3: sync con rechazados/cuarentena es parcial, no copia fuera comple
 });
 
 describe('P2-5: filas locales en tablas retiradas avisan al exportar', () => {
-  it('sin filas no hay aviso; con pasivos/auditorias el aviso dice que no viajan', async () => {
+  it('sin filas no hay aviso; con auditorías el aviso dice que no viajan (pasivos ya viaja)', async () => {
     expect(await avisoFilasLocalesNoRespaldables()).toBeNull();
     await db.table('pasivos').put({ id: 'd1', acreedor: 'Banco', monto: 100, pagado: false });
     await db.table('auditorias').put({ id: 'a1', fechaInicio: '2026-01-01', estado: 'cerrada' });
     await db.table('auditorias').put({ id: 'a2', fechaInicio: '2026-02-01', estado: 'cerrada' });
     const aviso = await avisoFilasLocalesNoRespaldables();
-    expect(aviso).toMatch(/1 deudas y 2 auditorías/);
+    expect(aviso).toMatch(/2 auditorías/);
+    expect(aviso).not.toMatch(/deudas/);
     expect(aviso).toMatch(/no van en el respaldo/);
   });
 
-  it('exportar con filas locales muestra el aviso (y el respaldo no las lleva)', async () => {
+  it('exportar lleva pasivos en el respaldo y avisa solo de auditorías locales', async () => {
     delete navigator.share;
     delete navigator.canShare;
-    await db.table('pasivos').put({ id: 'd1', acreedor: 'Banco', monto: 100, pagado: false });
+    await db.table('pasivos').put({
+      id: 'd1',
+      fecha: '2026-01-01T12:00:00.000Z',
+      acreedor: 'Banco',
+      monto: 100,
+      pagado: false,
+    });
+    await db.table('auditorias').put({ id: 'a1', fechaInicio: '2026-01-01', estado: 'cerrada' });
     await useBackupStore().exportar();
     expect(blobsDescargados).toHaveLength(1);
     const datos = JSON.parse(await blobsDescargados[0].text());
-    expect(datos.pasivos).toBeUndefined();
-    expect(vi.mocked(toastMsg).mock.calls.flat().join(' ')).toMatch(/no van en el respaldo/);
+    expect(datos.pasivos.map((x) => x.id)).toEqual(['d1']);
+    expect(vi.mocked(toastMsg).mock.calls.flat().join(' ')).toMatch(/1 auditorías/);
   });
 });
 

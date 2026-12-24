@@ -36,8 +36,8 @@ export {
 import { resolverConflictosStock } from '../services/conflictos';
 import { avisoCambiosHuerfanos, reconciliarVentasCambioHuerfanas } from '../services/cambiosHuerfanos';
 import { purgarDescartes } from './descartes';
-import { fusionarFiado, consumoRegistradoLotes, contadorLoteTrasSync } from './fusionSemantica';
-export { fusionarFiado } from './fusionSemantica';
+import { fusionarFiado, fusionarPasivo, consumoRegistradoLotes, contadorLoteTrasSync } from './fusionSemantica';
+export { fusionarFiado, fusionarPasivo } from './fusionSemantica';
 
 export interface ContextoSync {
   db: Dexie;
@@ -182,15 +182,15 @@ export async function obtenerEstadoCompleto(ctx: ContextoSync): Promise<FilaRemo
  */
 export interface CursorEstadoCompleto {
   /**
-   * Versión del formato del cursor. La v2 (2026-12-22) nace al salir
-   * `pasivos`/`auditorias` de TABLAS_SINCRONIZABLES: `tabla` es un
-   * índice en esa lista y quitar dos entradas desplaza los índices
-   * siguientes, así que un cursor guardado por una versión anterior
-   * (sin `v`) apuntaría a otra tabla y se saltaría filas en silencio.
-   * Sin `v: 2` el cursor se descarta y el estado completo empieza de
-   * cero (reenviar es idempotente).
+   * Versión del formato del cursor. La v2 (2026-12-22) nació al salir
+   * `pasivos`/`auditorias` de TABLAS_SINCRONIZABLES y la v3 (oleada
+   * calma 2026-12-24) al reentrar `pasivos`: `tabla` es un índice en
+   * esa lista y mover entradas desplaza los índices siguientes, así
+   * que un cursor guardado por otra versión apuntaría a otra tabla y
+   * se saltaría filas en silencio. Sin `v: 3` el cursor se descarta
+   * y el estado completo empieza de cero (reenviar es idempotente).
    */
-  v: 2;
+  v: 3;
   /** Índice en TABLAS_SINCRONIZABLES de la tabla en curso. */
   tabla: number;
   /** Último id enviado de esa tabla (exclusivo); null al empezar la tabla. */
@@ -210,7 +210,7 @@ export interface PaginaEstadoCompleto {
 /** ¿Es un cursor de estado completo con forma válida? Si no, empezar de cero antes que saltarse filas en silencio. */
 function cursorValido(c: CursorEstadoCompleto): boolean {
   return (
-    c.v === 2 &&
+    c.v === 3 &&
     Number.isInteger(c.tabla) &&
     c.tabla >= 0 &&
     c.tabla <= TABLAS_SINCRONIZABLES.length &&
@@ -244,7 +244,7 @@ export async function obtenerPaginaEstadoCompleto(
   let cur: CursorEstadoCompleto =
     cursor && cursorValido(cursor)
       ? { ...cursor }
-      : { v: 2, tabla: 0, ultimoId: null, lapidas: false, ultimoCambioId: 0 };
+      : { v: 3, tabla: 0, ultimoId: null, lapidas: false, ultimoCambioId: 0 };
   const filas: FilaRemota[] = [];
 
   while (filas.length < lote) {
@@ -256,8 +256,8 @@ export async function obtenerPaginaEstadoCompleto(
         if ((await db.table(tabla).count()) > 0) await marcarEquipoPendiente(db);
         cur =
           cur.tabla + 1 >= TABLAS_SINCRONIZABLES.length
-            ? { v: 2, tabla: cur.tabla, ultimoId: null, lapidas: true, ultimoCambioId: 0 }
-            : { v: 2, tabla: cur.tabla + 1, ultimoId: null, lapidas: false, ultimoCambioId: 0 };
+            ? { v: 3, tabla: cur.tabla, ultimoId: null, lapidas: true, ultimoCambioId: 0 }
+            : { v: 3, tabla: cur.tabla + 1, ultimoId: null, lapidas: false, ultimoCambioId: 0 };
         continue;
       }
       const restantes = lote - filas.length;
@@ -288,8 +288,8 @@ export async function obtenerPaginaEstadoCompleto(
         // Tabla agotada: a la siguiente (o a las lápidas).
         cur =
           cur.tabla + 1 >= TABLAS_SINCRONIZABLES.length
-            ? { v: 2, tabla: cur.tabla, ultimoId: null, lapidas: true, ultimoCambioId: 0 }
-            : { v: 2, tabla: cur.tabla + 1, ultimoId: null, lapidas: false, ultimoCambioId: 0 };
+            ? { v: 3, tabla: cur.tabla, ultimoId: null, lapidas: true, ultimoCambioId: 0 }
+            : { v: 3, tabla: cur.tabla + 1, ultimoId: null, lapidas: false, ultimoCambioId: 0 };
       }
       continue;
     }
@@ -1039,6 +1039,48 @@ export async function aplicarRemotas(
               res.avisos.push(
                 `El fiado de ${String(fusion.fila.cliente ?? '')} se cobró de más entre los dos teléfonos: ` +
                   `sobran ${fusion.sobrepago} a favor del cliente.`
+              );
+            }
+            continue;
+          }
+        }
+
+        // Fusión semántica de deudas a proveedores: mismo criterio que
+        // fiados — los pagos parciales de los dos teléfonos se unen por
+        // id para que ningún pago pierda su espejo de caja.
+        if (f.tabla === 'pasivos' && !f.borrado) {
+          const remotoGana = ganaRemoto(f.ts, f.dispositivo, tsLocal, dispLocal);
+          const fusion = fusionarPasivo(local, conDatos(f), remotoGana);
+          if (mismoContenido(fusion.fila, local)) {
+            res.ignorados++;
+            continue;
+          }
+          if (!remotoGana || !mismoContenido(fusion.fila, conDatos(f))) {
+            await tabla.put(fusion.fila);
+            const entradaFusion: Cambio = {
+              tabla: 'pasivos',
+              registroId: f.id,
+              tipo: 'put',
+              ts: seg.ahora(),
+              dispositivo: seg.idDispositivo,
+              propagar: 1,
+            };
+            await cambios.add(entradaFusion);
+            locales.set(clave(f.tabla, f.id), fusion.fila);
+            ultimas.set(clave(f.tabla, f.id), entradaFusion);
+            res.aplicados++;
+            tocadas.add('pasivos');
+            res.refs.push({ tabla: 'pasivos', id: f.id });
+            if (fusion.pagosRescatados > 0) {
+              res.avisos.push(
+                `La deuda con ${String(fusion.fila.acreedor ?? '')} tenía pagos hechos en los dos teléfonos: ` +
+                  `se unieron y el saldo quedó en ${String(fusion.fila.saldoPendiente)}.`
+              );
+            }
+            if (fusion.sobrepago > 0) {
+              res.avisos.push(
+                `La deuda con ${String(fusion.fila.acreedor ?? '')} se pagó de más entre los dos teléfonos: ` +
+                  `sobran ${fusion.sobrepago} a favor de la tienda.`
               );
             }
             continue;

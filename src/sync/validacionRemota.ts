@@ -227,6 +227,28 @@ function coherencia(tabla: string, datos: Record<string, unknown>): string | nul
       }
     }
   }
+  if (tabla === 'pasivos' && datos.tipo !== 'recurrente') {
+    // Deuda a proveedor: pagadoTotal/saldo son copias derivadas de
+    // pagos[] (como abonado/saldo en fiados). El sobrepago entre dos
+    // teléfonos SÍ se acepta (pagadoTotal > monto, saldo 0): el dinero
+    // salió de caja por su espejo y rechazar la fila lo escondería.
+    const monto = num(datos.monto);
+    const pagadoTotal = num(datos.pagadoTotal);
+    const saldo = num(datos.saldoPendiente);
+    if (Array.isArray(datos.pagos)) {
+      let suma = 0;
+      for (const p of datos.pagos as Record<string, unknown>[]) {
+        const mPago = num(p.monto);
+        if (mPago !== null) suma += mPago;
+      }
+      if (pagadoTotal !== null && Math.abs(suma - pagadoTotal) > 0.01) {
+        return 'suma de pagos incoherente con pagadoTotal';
+      }
+      if (monto !== null && saldo !== null && Math.abs(saldo - Math.max(0, monto - suma)) > 0.01) {
+        return 'saldo pendiente incoherente con monto y pagos';
+      }
+    }
+  }
   return null;
 }
 

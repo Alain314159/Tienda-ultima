@@ -69,7 +69,11 @@ export const TABLAS_DATOS = [
   { nombre: 'socios', etiqueta: 'Socios', sincronizable: true, respaldable: true },
   { nombre: 'distribuciones', etiqueta: 'Distribuciones', sincronizable: true, respaldable: true },
   { nombre: 'gastos', etiqueta: 'Gastos', sincronizable: true, respaldable: true },
-  { nombre: 'pasivos', etiqueta: 'Deudas', sincronizable: false, respaldable: false },
+  // Oleada calma 2026-12-24: `pasivos` revive como cuentas por pagar a
+  // proveedores + gastos recurrentes (existía desde la v4, dormida desde
+  // el recorte del 2026-12-22 por falta de escritor). Sincroniza y se
+  // respalda como el resto; su frontera vive en schemas/frontera.ts.
+  { nombre: 'pasivos', etiqueta: 'Deudas y gastos fijos', sincronizable: true, respaldable: true },
   { nombre: 'auditorias', etiqueta: 'Auditorías', sincronizable: false, respaldable: false },
   { nombre: 'turnos', etiqueta: 'Turnos', sincronizable: true, respaldable: true },
   { nombre: 'fiados', etiqueta: 'Fiados', sincronizable: true, respaldable: true },

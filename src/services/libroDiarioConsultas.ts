@@ -101,8 +101,9 @@ export interface BalanceGeneral {
    * tienda se lo debe: es una cuenta por pagar. Antes del lote C3
    * (P13, 2026-12-06) se sumaba al patrimonio. */
   fueraCaja: number;
-  /** Total del pasivo: hoy solo los pagos fuera de caja. No hay más deudas
-   * con asiento: la tabla `pasivos` no genera asientos (ver P15). */
+  /** Total del pasivo: los pagos fuera de caja, que incluyen las
+   * cuentas por pagar a proveedores sin saldar (su gasto devengado
+   * acredita esta cuenta y cada pago la debita; oleada calma). */
   totalPasivo: number;
   totalPatrimonio: number;
   cuadra: boolean;

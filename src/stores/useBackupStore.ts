@@ -224,7 +224,7 @@ export const useBackupStore = defineStore('backup', () => {
    * confirmación explícita del usuario registra la copia fuera y
    * apaga el recordatorio. Una sola vía: la marca vive en
    * db.config, no en cfg. Si hay filas locales en tablas retiradas
-   * del respaldo (pasivos/auditorias), se avisa de que no viajan.
+   * del respaldo (auditorias), se avisa de que no viajan.
    */
   async function registrarExport(
     resultado: ResultadoEntregaRespaldo,

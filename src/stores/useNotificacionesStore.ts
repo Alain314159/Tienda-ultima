@@ -439,35 +439,44 @@ export const useNotificacionesStore = defineStore('notificaciones', () => {
       Log.warn('chequearNotificaciones: no se pudo comprobar la sync pendiente', e);
     }
 
-    // 7. Deuda vencida (3.7): pasivos con vencimiento pasado y no pagados.
-    // Como el resto: como mucho una vez al día (marca en db.config
-    // 'ultimaNotifDeudaVencida'). Se queda leyendo la tabla LOCAL a
-    // propósito (P2-5): `pasivos` salió de sync/respaldo, pero sus
-    // filas viejas siguen en este teléfono y el aviso es sobre ellas;
-    // al exportar se avisa de que no viajan (ver exportar.ts).
+    // 7. Proveedores y gastos fijos (oleada calma 2026-12-24): deudas
+    // vencidas o por vencer dentro de su ventana de aviso y gastos
+    // recurrentes en la misma situación. Como el resto: como mucho
+    // una vez al día (marca en db.config 'ultimaNotifDeudaVencida') y
+    // sin nombres de proveedor (pantalla bloqueada, mismo criterio
+    // que el fiado). Lee la tabla directo, sin materializar el store.
     try {
-      const pasivos = await db.table('pasivos').toArray();
-      const vencidas = pasivos.filter((p) => {
-        const pas = p as Record<string, unknown>;
-        if (pas.pagado) return false;
-        const v = pas.vencimiento;
-        if (typeof v !== 'string' || !v) return false;
-        return v.slice(0, 10) < hoy;
-      });
-      if (vencidas.length > 0) {
+      const { estadoAvisoPasivo, esRecurrente, saldoDePasivo } = await import('../types/pasivos');
+      const pasivos = await db.pasivos.toArray();
+      const vencidas = pasivos.filter((x) => estadoAvisoPasivo(x, hoy) === 'vencido');
+      const proximas = pasivos.filter((x) => estadoAvisoPasivo(x, hoy) === 'proximo');
+      if (vencidas.length > 0 || proximas.length > 0) {
         const avisado = (await db.config.get('ultimaNotifDeudaVencida'))?.value;
         if (avisado !== hoy) {
+          const totalDe = (lista: typeof pasivos) =>
+            m(lista.reduce((s, x) => s + (esRecurrente(x) ? n(x.monto) : saldoDePasivo(x)), 0));
+          const partes: string[] = [];
+          if (vencidas.length > 0) {
+            partes.push(
+              (vencidas.length === 1 ? '1 obligación vencida' : vencidas.length + ' obligaciones vencidas') +
+                ' por ' +
+                totalDe(vencidas)
+            );
+          }
+          if (proximas.length > 0) {
+            partes.push(
+              (proximas.length === 1 ? '1 por vencer' : proximas.length + ' por vencer') + ' por ' + totalDe(proximas)
+            );
+          }
           enviarNotif(
-            'Deuda vencida',
-            vencidas.length === 1
-              ? 'Tienes 1 deuda con el vencimiento pasado'
-              : 'Tienes ' + vencidas.length + ' deudas con el vencimiento pasado'
+            vencidas.length > 0 ? 'Pagos vencidos por atender' : 'Pagos próximos por atender',
+            'Proveedores y gastos fijos: ' + partes.join(' y ') + '. Abre esa sección para pagar o revisar fechas.'
           );
           await P(db.config, { key: 'ultimaNotifDeudaVencida', value: hoy });
         }
       }
     } catch (e) {
-      Log.warn('chequearNotificaciones: no se pudieron comprobar las deudas vencidas', e);
+      Log.warn('chequearNotificaciones: no se pudieron comprobar proveedores y gastos fijos', e);
     }
 
     // 8. Fiado vencido: aviso inmediato con la app abierta, como

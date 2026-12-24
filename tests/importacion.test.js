@@ -44,11 +44,12 @@ describe('crearPreview', () => {
       gastos: 2,
       socios: 3,
       asientos: 1,
+      pasivos: 0,
       fiados: 0,
     });
   });
 
-  it('expone las 8 tablas con sus etiquetas y el archivo completo (pasivos/auditorias fuera, QUITAR 1)', () => {
+  it('expone las 9 tablas con sus etiquetas y el archivo completo (pasivos revive, auditorias fuera)', () => {
     const prev = crearPreview(respaldoLleno, {});
     expect(prev.campos.map((c) => c.key)).toEqual([
       'productos',
@@ -58,6 +59,7 @@ describe('crearPreview', () => {
       'gastos',
       'socios',
       'asientos',
+      'pasivos',
       'fiados',
     ]);
     expect(prev.archivo).toBe(respaldoLleno);
