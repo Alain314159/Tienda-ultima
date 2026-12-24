@@ -12,6 +12,10 @@ La versión más reciente va primero. Fechas en ISO 8601 (`AAAA-MM-DD`).
 
 ## [Unreleased]
 
+### Changed
+
+- **Arranque e Inicio sin releer el historial (oleada batería/arranque, 2026-12-24):** Inicio ya no carga enteras ventas, compras, gastos, movimientos de caja, arqueos, capital ni retiros para el resumen de hoy y la puerta del dinero inicial: las cifras de hoy salen del bloque «hoy» del agregado streaming de arranque y de una ventana por índice de fecha al montar (con las devoluciones de hoy sobre ventas viejas incluidas), y la puerta cuenta desde los conteos del agregado. El reconciliador de filas huérfanas decide por claves sin deserializar el historial (solo lee las huérfanas que recupera) y la reparación de espejos de caja guarda una huella local: sin escrituras desde la última verificación no relee gastos, fiados ni movimientos; con cualquier escritura local o remota registrada vuelve a verificar y reparar como antes. Cifras y reglas de dinero sin cambio. Tests: `tests/arranque-inicio-ventana.test.js`. No probado en teléfono real.
+
 ## [7.6.0] - 2026-12-24
 
 ### Added

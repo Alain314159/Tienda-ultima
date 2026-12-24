@@ -287,7 +287,20 @@ export async function cargarInicioStores(): Promise<string[]> {
     }
   }
   const { useConfigStore } = await import('./useConfigStore');
-  const { fallidas: fallidasAgregado } = await calcularAgregadosArranque(useConfigStore().periodoInicio);
+  // Lotes y cierres ya están en memoria (stock/FIFO y avance de
+  // periodoInicio): el agregado los reutiliza y no los relee en
+  // streaming. Solo si cargaron bien; si fallaron, el agregado
+  // recorre Dexie y su fallo se nombra igual que antes.
+  const [{ useLotesStore }, { useCierresStore }] = await Promise.all([
+    import('./useLotesStore'),
+    import('./useCierresStore'),
+  ]);
+  const lotesStore = useLotesStore();
+  const cierresStore = useCierresStore();
+  const { fallidas: fallidasAgregado } = await calcularAgregadosArranque(useConfigStore().periodoInicio, {
+    lotes: lotesStore.cargado ? lotesStore.lotes : undefined,
+    cierres: cierresStore.cargado ? cierresStore.cierres : undefined,
+  });
   fallidas.push(...fallidasAgregado);
   errorCargaInicio.value = fallidas;
   return fallidas;
