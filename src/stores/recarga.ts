@@ -36,7 +36,7 @@
  * import, así que la recarga repetida no re-evalúa nada.
  */
 import { errorCargaInicio } from './cargaInicio';
-import { agregadosArranque, calcularAgregadosArranque } from './agregadosArranque';
+import { calcularAgregadosArranque } from './agregadosArranque';
 import { regenerarAsientos, regenerarAsientosPorRefs } from '../services/libroDiario';
 import type { RefAfectado } from '../services/libroDiario';
 
@@ -275,6 +275,7 @@ export async function recargarTrasSync(
   }
 
   let agregadoViejo = tocadas.includes('cfg') || tocadas.includes('cierres');
+  const dormidas = new Set<string>();
   await Promise.all(
     tocadas
       .filter((t) => t !== 'cfg' && t !== 'cierres')
@@ -288,6 +289,7 @@ export async function recargarTrasSync(
           // Historial dormido: invalidar sin materializar (o refrescar
           // su foto parcial, la ventana de ventas). Si alimenta el
           // agregado de arranque, este queda viejo y se recalcula.
+          dormidas.add(t);
           if (entrada.recargarDormida) await entrada.recargarDormida();
           else await entrada.carga.invalidar();
           if (TABLAS_AGREGADO.has(t)) agregadoViejo = true;
@@ -295,13 +297,29 @@ export async function recargarTrasSync(
       })
   );
 
+  // Dependencia de caché (revisión P2): la caché de saldos de
+  // clientes se refresca en `cargarFiados`; si fiados dormía y solo
+  // se invalidó, clientes en memoria seguiría enseñando la deuda
+  // vieja. Se invalida clientes también: al entrar a su vista se
+  // relee y los saldos se recalculan, sin materializar fiados aquí.
+  if (dormidas.has('fiados') && !tocadas.includes('clientes')) {
+    const resolver = REGISTRO['clientes'];
+    if (resolver) {
+      const entrada = await resolver();
+      if (entrada.carga?.cargado) await entrada.carga.invalidar();
+    }
+  }
+
   const refsLibro = refs.filter((r) => TABLAS_FUENTE_LIBRO.has(r.tabla)) as RefAfectado[];
   const tablasFuenteSinRef = tocadas.filter(
     (t) => TABLAS_FUENTE_LIBRO.has(t) && !refsLibro.some((r) => r.tabla === t)
   );
 
   const trabajos: Promise<unknown>[] = [];
-  if (agregadoViejo && agregadosArranque.value) {
+  // Aunque el agregado aún no exista (sync antes de que acabe el
+  // arranque): calcularlo ahora deja los totales dormidos al día en
+  // vez de depender de que el arranque lo calcule después.
+  if (agregadoViejo) {
     trabajos.push(
       (async () => {
         const [{ useConfigStore }, { useLotesStore }, { useCierresStore }] = await Promise.all([

@@ -325,12 +325,33 @@ export class CanalPersistente {
     this.generacion++;
     this.avisarEstado('conectando');
     this.abrirAnuncio();
+    try {
+      document.addEventListener('visibilitychange', this.alCambiarVisibilidad);
+    } catch {
+      // Sin documento (pruebas): el latido sigue por su cadena.
+    }
     void this.conectar();
   }
+
+  /**
+   * Al volver a primer plano, latido inmediato y ritmo corto: sin
+   * esto la presencia tardaba hasta un latido espaciado (60 s) en
+   * refrescarse tras volver, aunque el canal siguiera vivo.
+   */
+  private alCambiarVisibilidad = (): void => {
+    if (this.estado !== 'conectado' || !this.esVisible()) return;
+    void this.enviarLatido();
+    this.programarLatido();
+  };
 
   /** Cierra el canal y para latido, vigilancia y reintentos. */
   detener(): void {
     this.generacion++;
+    try {
+      document.removeEventListener('visibilitychange', this.alCambiarVisibilidad);
+    } catch {
+      // Best-effort.
+    }
     clearTimeout(this.temporizadorReconexion);
     clearTimeout(this.temporizadorEmpuje);
     clearTimeout(this.temporizadorLatido);
