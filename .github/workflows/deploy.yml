@@ -257,6 +257,15 @@ jobs:
           cd dist && zip -qr "../ota-dist/bundle-${VERSION}.zip" . && cd ..
           ls -lh "ota-dist/bundle-${VERSION}.zip"
 
+      # Robustez 2026-12-23 (tanda 3): presupuesto determinista del
+      # zip OTA real antes de firmarlo (en PR se mide el dist como
+      # proxy en quality.yml). Si el zip crece por encima del
+      # presupuesto, no se firma ni se publica: primero justificar
+      # qué entra en cada OTA. Ver scripts/presupuestos-build.mjs.
+      - name: Presupuesto del zip OTA (antes de firmar)
+        if: steps.secretos.outputs.listo == 'true' && steps.guarda.outputs.publicar == 'true'
+        run: node scripts/presupuestos-build.mjs dist --zip "ota-dist/bundle-${VERSION}.zip"
+
       - name: Firmar bundle (RSA, clave privada del secreto)
         if: steps.secretos.outputs.listo == 'true' && steps.guarda.outputs.publicar == 'true'
         run: |

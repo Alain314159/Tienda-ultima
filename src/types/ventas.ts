@@ -3,7 +3,8 @@
  * Partido de types/index.ts en la oleada 4; index re-exporta todo.
  */
 import type { LoteUsado, Producto } from './productos';
-import { n, m } from '../utils/numero';
+import { n, m, nDinero } from '../utils/numero';
+import { EPSILON_DINERO } from '../utils/dinero';
 
 /** Item del carrito de venta en curso. */
 export interface ItemCarrito {
@@ -101,8 +102,8 @@ export interface ItemVenta {
  * como el resto del dinero).
  */
 export function precioConDescuento(precioCatalogo: number | string, descuento?: number | string): number {
-  const cat = n(precioCatalogo);
-  const desc = Math.min(Math.max(n(descuento ?? 0), 0), Math.max(cat, 0));
+  const cat = nDinero(precioCatalogo);
+  const desc = Math.min(Math.max(nDinero(descuento ?? 0), 0), Math.max(cat, 0));
   return m(cat - desc);
 }
 
@@ -139,7 +140,7 @@ export interface EstadoPrecioLinea {
  */
 export function estadoPrecioLinea(it: ItemCarrito, umbralDescuentoPct: number, ganancia: number): EstadoPrecioLinea {
   const cobrado = precioConDescuento(it.precio, it.descuento);
-  const bajoCosto = ganancia < -0.01;
+  const bajoCosto = ganancia < -EPSILON_DINERO;
   if (it.ventaRapida || it.precioNormal == null || it.precioNormal === '') {
     return { tipo: 'normal', normal: cobrado, cobrado, pct: 0, rebajaGrande: false, bajoCosto };
   }

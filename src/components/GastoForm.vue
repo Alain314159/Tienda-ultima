@@ -129,6 +129,15 @@ import { TOAST, CATEGORIAS_GASTO } from '../constants';
 import { gastoSchema, validar } from '../schemas/index';
 import { toastMsg } from '../utils/toast';
 import { saldoCajaFresco } from '../services/saldoCaja';
+import {
+  claveIntencion,
+  huellaDe,
+  leerIntencion,
+  limpiarIntencion,
+  prepararIntencion,
+  idMovDeGasto,
+  verificarEspejo,
+} from '../services/diarioIntencion';
 import { n, m } from '../utils/numero';
 
 defineOptions({ name: 'GastoForm' });
@@ -260,6 +269,7 @@ async function guardarGasto(modo?: 'bolsillo') {
   // regeneración incremental del libro (P2-B, 4.4). Se rellenan en ambas
   // ramas (editar/crear) antes de recargar.
   let gastoId: string | null = null;
+  let intencionGastoId: string | null = null;
   let movIdAntes: string | null = null;
   let movIdDespues: string | null = null;
   let aporteIdDespues: string | null = null;
@@ -280,6 +290,31 @@ async function guardarGasto(modo?: 'bolsillo') {
         ? new Date().toISOString()
         : new Date(f.fecha + 'T12:00:00').toISOString()
       : new Date().toISOString();
+    // Idempotencia fuerte (tanda 4, patrón del cobro): huella del
+    // alta. Si un intento anterior con la misma huella ya guardó el
+    // gasto (apagón tras confirmar), se dice y no se registra otro,
+    // antes del panel de caja insuficiente que daría un bloqueo
+    // engañoso. Aquí solo se lee el diario; la intención se
+    // persiste en la rama de alta.
+    const huellaGasto = huellaDe([
+      categoria,
+      concepto,
+      monto,
+      fechaLocal(fechaISO),
+      f.metodoPago,
+      saleDeCaja,
+      deBolsillo.value,
+      f.nota || '',
+    ]);
+    if (!f.editId) {
+      const previa = leerIntencion(claveIntencion('gasto'));
+      if (previa && previa.huella === huellaGasto && (await db.gastos.get(previa.id))) {
+        limpiarIntencion(claveIntencion('gasto'), previa.id);
+        resetGasto();
+        toastMsg('Ese gasto ya estaba registrado: no se duplicó');
+        return;
+      }
+    }
     if (f.editId) {
       const o = gastosStore.gastos.find((x) => x.id === f.editId);
       if (!o) return;
@@ -332,7 +367,7 @@ async function guardarGasto(modo?: 'bolsillo') {
               nota: f.nota || '',
             });
           } else if (saleDeCaja && !movId) {
-            movId = genId('mc');
+            movId = idMovDeGasto(o.id);
             await P(db.movCaja, {
               id: movId,
               fecha: fechaISO,
@@ -388,12 +423,38 @@ async function guardarGasto(modo?: 'bolsillo') {
     } else {
       // E3 (lote C2): un gasto con fecha en período cerrado se rechaza.
       gastosStore.assertFechaEnPeriodo(fechaISO);
+      // Intención persistida antes de tocar la BD (tanda 4): el id
+      // del gasto y su espejo derivado salen de aquí; un reintento
+      // con la misma huella reutiliza el id.
+      const intencionGasto = prepararIntencion({
+        clave: claveIntencion('gasto'),
+        tipo: 'gasto',
+        huella: huellaGasto,
+        resumen: 'el gasto de ' + fmt(monto) + ' (' + concepto + ')',
+        prefijoId: 'g',
+      });
+      intencionGastoId = intencionGasto.id;
+      if (intencionGasto.reutilizada && (await db.gastos.get(intencionGasto.id))) {
+        limpiarIntencion(claveIntencion('gasto'), intencionGasto.id);
+        intencionGastoId = null;
+        resetGasto();
+        toastMsg('Ese gasto ya estaba registrado: no se duplicó');
+        return;
+      }
       // Caja insuficiente sin bolsillo: panel guiado, sin perder lo
       // tecleado y sin toast muerto (frente 18 paquete B).
       if (saleDeCaja && !deBolsillo.value) {
         const disponiblePre = await saldoCajaFresco(n(configStore.capitalInicial));
         if (monto > disponiblePre + 0.01) {
           panelSinCaja.value = { disponible: disponiblePre, monto };
+          // El gasto no se registró: la intención se limpia ya, no al
+          // abandonar el panel. Si el usuario se va sin elegir salida,
+          // no queda una intención huérfana que el arranque anuncie
+          // como «quedó sin terminar»; si elige bolsillo o mete
+          // dinero y reintenta, nace una intención nueva (nada se
+          // guardó, no hay duplicado que evitar con el id viejo).
+          limpiarIntencion(claveIntencion('gasto'), intencionGasto.id);
+          intencionGastoId = null;
           return;
         }
       }
@@ -413,7 +474,7 @@ async function guardarGasto(modo?: 'bolsillo') {
           n(g.monto) === monto &&
           normalizar(g.concepto || '') === normalizar(concepto)
       );
-      const id = genId('g');
+      const id = intencionGasto.id;
       gastoId = id;
       let movId: string | null = null;
       await db.transaction(
@@ -440,7 +501,9 @@ async function guardarGasto(modo?: 'bolsillo') {
             });
           }
           if (saleDeCaja) {
-            movId = genId('mc');
+            // Espejo derivado del gasto (tanda 4): re-ejecutar el
+            // alta escribe el mismo movimiento, nunca uno gemelo.
+            movId = idMovDeGasto(id);
             await P(db.movCaja, {
               id: movId,
               fecha: fechaISO,
@@ -484,6 +547,12 @@ async function guardarGasto(modo?: 'bolsillo') {
       'capital',
       'asientos'
     );
+    if (intencionGastoId) {
+      // Invariante barato, sin bloquear: el espejo lleva el monto.
+      if (movIdDespues) void verificarEspejo('movCaja', movIdDespues, monto);
+      limpiarIntencion(claveIntencion('gasto'), intencionGastoId);
+      intencionGastoId = null;
+    }
     if (eraEdicion) {
       toastMsg('Gasto actualizado');
     } else if (creadoFoto) {
@@ -496,6 +565,12 @@ async function guardarGasto(modo?: 'bolsillo') {
       );
     }
   } catch (e) {
+    // Si el gasto no quedó guardado, la intención no sobrevive a
+    // avisar al arrancar; si sí quedó (falló un paso posterior), se
+    // conserva para que el reintento caiga en «ya estaba registrado».
+    if (intencionGastoId && !(await db.gastos.get(intencionGastoId).catch(() => undefined))) {
+      limpiarIntencion(claveIntencion('gasto'), intencionGastoId);
+    }
     // E3 (lote C2): el guard del store rechaza fechas de períodos
     // cerrados; antes no había catch y el error se perdía sin avisar.
     mostrarError(e, { contexto: 'No se pudo guardar el gasto' });

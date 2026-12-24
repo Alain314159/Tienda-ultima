@@ -76,8 +76,8 @@ afterAll(async () => {
 
 describe('sincronización con la nube', () => {
   it('lo de un teléfono llega a otro de la misma cuenta y no vuelve a subir', async () => {
-    await A.productos.put({ id: 'p1', nombre: 'Uno' });
-    await A.productos.put({ id: 'p2', nombre: 'Dos' });
+    await A.productos.put({ id: 'p1', nombre: 'Uno', precio: 10 });
+    await A.productos.put({ id: 'p2', nombre: 'Dos', precio: 10 });
     await sincronizarNube(ctxA, cuenta1a);
     const rb = await sincronizarNube(ctxB, cuenta1b);
     expect(rb.aplicados).toBe(2);
@@ -87,14 +87,14 @@ describe('sincronización con la nube', () => {
   });
 
   it('otra cuenta no ve los datos', async () => {
-    await A.productos.put({ id: 'p1', nombre: 'Uno' });
+    await A.productos.put({ id: 'p1', nombre: 'Uno', precio: 10 });
     await sincronizarNube(ctxA, cuenta1a);
     expect((await sincronizarNube(ctxC, cuenta2)).aplicados).toBe(0);
     expect(await C.productos.count()).toBe(0);
   });
 
   it('lo escrito sin conexión: gana lo más nuevo en todos y lo que pierde queda en descartes', async () => {
-    await A.productos.put({ id: 'p1', nombre: 'Original' });
+    await A.productos.put({ id: 'p1', nombre: 'Original', precio: 10 });
     await sincronizarNube(ctxA, cuenta1a);
     await sincronizarNube(ctxB, cuenta1b);
     await A.productos.update('p1', { nombre: 'Editado en A' });
@@ -111,7 +111,7 @@ describe('sincronización con la nube', () => {
   });
 
   it('un borrado viaja y la fila no resucita', async () => {
-    await A.productos.put({ id: 'p1', nombre: 'Uno' });
+    await A.productos.put({ id: 'p1', nombre: 'Uno', precio: 10 });
     await sincronizarNube(ctxA, cuenta1a);
     await sincronizarNube(ctxB, cuenta1b);
     await A.productos.delete('p1');
@@ -125,7 +125,7 @@ describe('sincronización con la nube', () => {
   });
 
   it('lo recibido por WiFi sigue hasta la nube y de allí a un tercer teléfono', async () => {
-    await A.productos.put({ id: 'p1', nombre: 'Uno' });
+    await A.productos.put({ id: 'p1', nombre: 'Uno', precio: 10 });
     const receptores = [[], []];
     const lado = (yo) => ({
       abierto: Promise.resolve(),
@@ -143,7 +143,7 @@ describe('sincronización con la nube', () => {
   });
 
   it('dos vueltas a la vez se resuelven en una sola', async () => {
-    await A.productos.put({ id: 'p1', nombre: 'Uno' });
+    await A.productos.put({ id: 'p1', nombre: 'Uno', precio: 10 });
     const [r1, r2] = await Promise.all([sincronizarNube(ctxA, cuenta1a), sincronizarNube(ctxA, cuenta1a)]);
     expect(r1).toBe(r2);
     expect(r1.enviado).toBe(1);

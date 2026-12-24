@@ -6,6 +6,7 @@
  * Funciones puras para poder probar las frases sin montar la vista.
  */
 import type { Arqueo } from '../../types';
+import { clasificarArqueo, inalcanzable } from '../../types';
 import type { CorreccionArqueo } from '../../types/correcciones';
 import { n, m } from '../../utils/numero';
 import { fmt, fmtFecha, fmtFH } from '../../utils/formato';
@@ -34,7 +35,19 @@ export function contextoCorregirArqueo(a: Arqueo): string {
     ' · contaste ' +
     fmt(fisicaArqueo(a));
   if (a.nota) texto += ' · ' + a.nota;
-  if (a.anulado) texto += ' · anulado';
+  const clasificado = clasificarArqueo(a);
+  switch (clasificado.clase) {
+    case 'anulado':
+      texto += ' · anulado';
+      break;
+    case 'cuadrado':
+    case 'sobrante':
+    case 'faltante':
+    case 'sin-datos':
+      break;
+    default:
+      inalcanzable(clasificado);
+  }
   return texto;
 }
 

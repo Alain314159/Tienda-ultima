@@ -20,8 +20,8 @@ beforeEach(async () => {
 
 describe('#4 borrar todo', () => {
   it('vacía TODAS las tablas, incluidas clientes/equipo/cambios/descartes/syncMeta', async () => {
-    await db.clientes.put({ id: 'c1', nombre: 'María', creadoEn: 1 });
-    await db.empleados.put({ id: 'e1', nombre: 'Ana', pinHash: 'x' });
+    await db.clientes.put({ id: 'c1', nombre: 'María', creadoEn: 1700000000000 });
+    await db.empleados.put({ id: 'e1', nombre: 'Ana', pinHash: 'x', activo: true });
     await db.auditorias.put({ id: 'a1' });
     await db.cambios.add({ tabla: 'ventas', registroId: 'v1', tipo: 'delete', ts: 1, dispositivo: 'd', propagar: 1 });
     await db.descartes.add({
@@ -50,8 +50,21 @@ describe('#5 aviso de tablas ausentes', () => {
 
 describe('#6 equipo en respaldo', () => {
   it('exporta equipo sin hashes e importar lo reemplaza sin mezclar', async () => {
-    await db.empleados.put({ id: 'e1', nombre: 'Ana', pinHash: 'pbkdf2$secreto', claveHash: 'pbkdf2$otro' });
-    await db.miembros.put({ id: 'm1', empleadoId: 'e1', authUserId: null });
+    await db.empleados.put({
+      id: 'e1',
+      nombre: 'Ana',
+      pinHash: 'pbkdf2$secreto',
+      claveHash: 'pbkdf2$otro',
+      activo: true,
+    });
+    await db.miembros.put({
+      id: 'm1',
+      empleadoId: 'e1',
+      authUserId: null,
+      rol: 'empleado',
+      activo: true,
+      fechaAlta: '2026-12-01',
+    });
     const data = await datosDeStores();
     expect(data.empleados).toHaveLength(1);
     expect(data.empleados[0].pinHash).toBe('');
@@ -70,16 +83,18 @@ describe('#6 equipo en respaldo', () => {
 describe('#7 integridad referencial', () => {
   const base = {
     version: 17,
-    productos: [{ id: 'p1', nombre: 'Ron' }],
+    productos: [{ id: 'p1', nombre: 'Ron', precio: 10 }],
     ventas: [
       {
         id: 'v1',
         fecha: '2026-12-01',
         items: [{ productoId: 'p1', nombre: 'Ron', cantidad: 1, precio: 10, costo: 5, ganancia: 5 }],
+        total: 10,
+        ganancia: 5,
       },
     ],
     lotes: [{ id: 'l1', productoId: 'p1', cantidadInicial: 5, cantidadVendida: 0, costo: 5, fecha: '2026-12-01' }],
-    clientes: [{ id: 'c1', nombre: 'María' }],
+    clientes: [{ id: 'c1', nombre: 'María', creadoEn: 1700000000000 }],
     fiados: [
       {
         id: 'f1',

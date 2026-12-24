@@ -83,6 +83,10 @@ export const useNotificacionesStore = defineStore('notificaciones', () => {
               title: titulo,
               body: cuerpo,
               schedule: { at: new Date(Date.now() + 100) },
+              // Sin alarma exacta: el plugin la pide por defecto y en
+              // Android 12+ abre ajustes pidiendo el permiso; un aviso
+              // inmediato no la necesita (robustez 2026-12-23).
+              isExactNotification: false,
               smallIcon: 'ic_stat_notif',
               iconColor: '#2196F3',
               ...(extra ? { extra } : {}),

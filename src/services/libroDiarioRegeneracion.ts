@@ -23,7 +23,7 @@
  * (haber) por el mismo monto, por lo que el libro SIEMPRE balancea.
  */
 import type { Venta, Compra, Gasto, MovCapital, Retiro, MovCaja, Ajuste, Lote, Socio, Asiento, Fiado } from '../types';
-import { DatosLibro, generarAsientos } from './libroDiarioGeneracion';
+import { generarAsientos, type DatosLibro } from './libroDiarioGeneracion';
 import { db } from '../db';
 
 /** Estadística de regeneraciones (diagnóstico y tests): cuántas fueron incrementales, cuántas completas y cuántas incrementales acabaron en fallback a completa. */

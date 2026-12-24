@@ -20,6 +20,7 @@
  */
 import { ref, computed } from 'vue';
 import { n, m } from '../../utils/numero';
+import { EPSILON_DINERO } from '../../utils/dinero';
 import { fmt, fmtFH } from '../../utils/formato';
 import { ordenarPorFecha } from '../../utils/fecha';
 import { useCapitalStore } from '../../stores/useCapitalStore';
@@ -141,7 +142,7 @@ export function useHistorialCaja() {
       const enRetiros = m(p.retiros.reduce((s, x) => s + n(x.monto), 0));
       const monto = Math.max(enCapital, enRetiros);
       const fecha = p.retiros[0]?.fecha || p.capital[0]?.fecha || '';
-      const aMedias = Math.abs(enCapital - enRetiros) > 0.01;
+      const aMedias = Math.abs(enCapital - enRetiros) > EPSILON_DINERO;
       const rastro = textoRastro([...p.capital, ...p.retiros]);
       items.push({
         id: 'traspaso-' + traspasoId,

@@ -400,17 +400,26 @@ describe('0006: simulación de las guardas (P1 + P4)', () => {
           ganancia: 10,
           items: [item('Café', 50, 1, 40, 10)],
         }),
-        fila('lotes', 'l1', { cantidadInicial: 10, cantidadVendida: 1, costo: 40, fecha: '2026-11-01' }),
+        fila('lotes', 'l1', {
+          productoId: 'p1',
+          cantidadInicial: 10,
+          cantidadVendida: 1,
+          costo: 40,
+          fecha: '2026-11-01',
+        }),
         fila('fiados', 'f1', {
+          ventaId: 'v1',
           cliente: 'Luis',
           fechaVenta: '2026-11-15',
           total: 50,
           abonado: 0,
           saldoPendiente: 50,
+          estado: 'pendiente',
+          abonos: [],
         }),
-        fila('empleados', 'e1', { nombre: 'Luis' }),
-        fila('dispositivos', 'd1', { nombre: 'Teléfono', ultimaVezVisto: '2026-12-01T10:00:00Z' }),
-        fila('avisos', 'a1', { fecha: '2026-12-01' }),
+        fila('empleados', 'e1', { nombre: 'Luis', pinHash: '', activo: true }),
+        fila('dispositivos', 'd1', { nombre: 'Teléfono', rol: 'empleado', ultimaVezVisto: '2026-12-01T10:00:00Z' }),
+        fila('avisos', 'a1', { texto: 'Hola', destinatarioEmpleadoId: 'e1', leido: false, fecha: '2026-12-01' }),
       ],
       'empleado'
     );
@@ -427,7 +436,7 @@ describe('0006: simulación de las guardas (P1 + P4)', () => {
           ganancia: 10,
           items: [item('Café', 50, 1, 40, 10)],
         }),
-        fila('compras', 'c1', { fecha: '2026-11-20', cantidad: 5, costo: 20, total: 100 }),
+        fila('compras', 'c1', { fecha: '2026-11-20', productoId: 'p1', cantidad: 5, costo: 20, total: 100 }),
         fila('cierres', 'ci1', {
           fechaCierre: '2026-12-01',
           periodoInicio: '2026-11-01',
@@ -439,7 +448,7 @@ describe('0006: simulación de las guardas (P1 + P4)', () => {
           mermas: 5,
           ganancia: 25,
         }),
-        fila('miembros', 'm1', { fechaAlta: '2026-12-01' }),
+        fila('miembros', 'm1', { empleadoId: 'e1', rol: 'empleado', activo: true, fechaAlta: '2026-12-01' }),
       ],
       'empleado'
     );
@@ -486,7 +495,7 @@ describe('0006: simulación de las guardas (P1 + P4)', () => {
     const r = simularDetalle(
       [
         fila('productos', 'p1', { nombre: 'Café', precio: 100 }),
-        fila('compras', 'c1', { fecha: '2026-11-20', cantidad: 5, costo: 20, total: 100 }),
+        fila('compras', 'c1', { fecha: '2026-11-20', productoId: 'p1', cantidad: 5, costo: 20, total: 100 }),
         fila('cierres', 'ci1', {
           fechaCierre: '2026-12-01',
           periodoInicio: '2026-11-01',
@@ -498,9 +507,10 @@ describe('0006: simulación de las guardas (P1 + P4)', () => {
           mermas: 5,
           ganancia: 25,
         }),
-        fila('miembros', 'm1', { fechaAlta: '2026-12-01' }),
+        fila('miembros', 'm1', { empleadoId: 'e1', rol: 'empleado', activo: true, fechaAlta: '2026-12-01' }),
         fila('turnos', 't1', {
           fechaApertura: '2026-12-01T08:00:00Z',
+          estado: 'abierto',
           efectivoInicial: 100,
           ventas: 200,
           numVentas: 4,

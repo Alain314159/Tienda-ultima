@@ -13,6 +13,7 @@
  */
 import type { MovCapital, Retiro } from '../types';
 import { n, m } from '../utils/numero';
+import { EPSILON_DINERO } from '../utils/dinero';
 
 /** Concepto/nota de las dos filas del par (lo que ve el teléfono viejo). */
 export const CONCEPTO_TRASPASO = 'Ganancias capitalizadas';
@@ -68,7 +69,7 @@ export function detectarHuerfanosTraspaso(capital: MovCapital[], retiros: Retiro
   const out: HuerfanoTraspaso[] = [];
   for (const [traspasoId, e] of mitadesPorTraspaso(capital, retiros)) {
     const diff = m(e.enCapital - e.enRetiros);
-    if (Math.abs(diff) <= 0.01) continue;
+    if (Math.abs(diff) <= EPSILON_DINERO) continue;
     out.push({
       traspasoId,
       falta: diff > 0 ? 'retiro' : 'aporte',

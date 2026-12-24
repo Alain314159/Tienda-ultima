@@ -185,7 +185,7 @@ function respaldoSano() {
     retiros: [],
     socios: [{ id: 's1', nombre: 'Ana', porcentaje: 100, aporte: 500 }],
     distribuciones: [],
-    gastos: [{ id: 'g1', fecha: ahora, concepto: 'Luz', monto: 85 }],
+    gastos: [{ id: 'g1', fecha: ahora, categoria: 'servicios', concepto: 'Luz', monto: 85 }],
     pasivos: [],
     auditorias: [],
     turnos: [],

@@ -7,6 +7,7 @@
 import type { Asiento } from '../types';
 import { CUENTAS } from './libroDiarioGeneracion';
 import { m } from '../utils/numero';
+import { EPSILON_DINERO } from '../utils/dinero';
 import { fechaLocal } from '../utils/fecha';
 
 /** Fila de la balanza de comprobación (sumas y saldo por cuenta). */
@@ -148,6 +149,6 @@ export function balanceGeneral(asientos: Asiento[]): BalanceGeneral {
     fueraCaja,
     totalPasivo,
     totalPatrimonio,
-    cuadra: Math.abs(totalActivo - (totalPasivo + totalPatrimonio)) < 0.01,
+    cuadra: Math.abs(totalActivo - (totalPasivo + totalPatrimonio)) < EPSILON_DINERO,
   };
 }

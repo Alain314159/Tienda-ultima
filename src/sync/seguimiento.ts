@@ -29,6 +29,16 @@
  * mismo milisegundo no comparten marca. El jefe corrige además el reloj
  * local con su latido (`corregirReloj`, lote A8): el desfase se suma a la
  * hora del reloj antes de compararla.
+ *
+ * Siembra al arrancar (robustez 2026-12-23): el reloj NO nace en 0. Cada
+ * marca propia se guarda en localStorage (síncrono, como el id de
+ * dispositivo) y al instalar se lee de ahí; además se siembra desde el
+ * mayor `ts` ya guardado en `cambios` (instalaciones anteriores a esta
+ * siembra, o localStorage borrado). Sin esto, tras un reinicio con el
+ * reloj del teléfono atrasado (o corregido hacia atrás), una edición
+ * nueva nacía con marca menor que la propia anterior y perdía contra
+ * ella al sincronizar. Compatible OTA: el formato de marca no cambia
+ * (sigue siendo un timestamp ms), solo deja de retroceder entre sesiones.
  */
 import Dexie, { type Table, type Transaction } from 'dexie';
 import { genId } from '../utils/id';
@@ -37,6 +47,14 @@ import type { Cambio, TipoCambio } from './tipos';
 import { Log } from '../services/logger';
 
 const CLAVE_DISPOSITIVO = 'tp_dispositivo';
+/** Última marca propia, por base (ver siembra en la cabecera). */
+const CLAVE_RELOJ = 'tp_reloj_sync:';
+/** Tope de cordura de una marca sembrada: más allá es corrupción, no reloj. */
+const TS_MAXIMO_SIEMBRA = Date.UTC(2100, 0, 1);
+
+function marcaValida(ts: unknown): ts is number {
+  return typeof ts === 'number' && Number.isFinite(ts) && ts > 0 && ts <= TS_MAXIMO_SIEMBRA;
+}
 
 /**
  * Identificador estable del dispositivo. Se guarda en localStorage porque los
@@ -66,6 +84,13 @@ export interface Seguimiento {
   readonly rescates: number;
   /** Marca lógica para un cambio nuevo: estrictamente creciente. */
   ahora(): number;
+  /**
+   * Siembra del reloj desde el mayor `ts` guardado en `cambios`
+   * (asíncrona: IndexedDB). La siembra síncrona de localStorage ya
+   * cubre el arranque normal; esta cubre la primera vez tras
+   * actualizar. Nunca rechaza.
+   */
+  readonly sembrado: Promise<void>;
   /** Da a conocer una marca remota para que la siguiente marca local la supere. */
   ver(ts: number): void;
   /**
@@ -109,7 +134,18 @@ export function instalarSeguimiento(db: Dexie, opciones: { dispositivo?: string 
 
   const idDispositivo = opciones.dispositivo ?? leerDispositivo();
   const cambios = (): Table<Cambio, number> => db.table<Cambio, number>('cambios');
+  const claveReloj = CLAVE_RELOJ + db.name;
+  // Siembra síncrona: la última marca propia de la sesión anterior.
+  // Sin tope «no futuro»: si el reloj estuvo adelantado y se corrigió
+  // hacia atrás, la marca nueva tiene que seguir superando a la propia
+  // anterior o pierde contra ella al sincronizar.
   let reloj = 0;
+  try {
+    const guardada = Number(localStorage.getItem(claveReloj));
+    if (marcaValida(guardada)) reloj = guardada;
+  } catch {
+    // Sin localStorage se siembra solo desde `cambios` (abajo).
+  }
   // > 0 mientras se aplican filas remotas: esos escritos no deben volver a propagarse.
   let saltando = 0;
   // Rescates aparte usados desde que se instaló el seguimiento (ver registrar).
@@ -129,6 +165,14 @@ export function instalarSeguimiento(db: Dexie, opciones: { dispositivo?: string 
 
   function ahora(): number {
     reloj = Math.max(Date.now() + desfase, reloj + 1);
+    // Persistir cada marca propia: es la siembra síncrona del próximo
+    // arranque. Un fallo de localStorage no puede tumbar la escritura
+    // de negocio que pidió la marca (queda la siembra desde cambios).
+    try {
+      localStorage.setItem(claveReloj, String(reloj));
+    } catch {
+      // best-effort
+    }
     return reloj;
   }
 
@@ -148,6 +192,19 @@ export function instalarSeguimiento(db: Dexie, opciones: { dispositivo?: string 
     const LIMITE = 24 * 60 * 60 * 1000;
     desfase = Math.max(-LIMITE, Math.min(LIMITE, Math.round(desfaseMs)));
   }
+
+  // Siembra asíncrona desde el mayor `ts` ya guardado en `cambios`:
+  // cubre instalaciones anteriores a la siembra en localStorage (y un
+  // localStorage borrado con la base intacta). Arranca al instalar,
+  // antes de que la UI pueda escribir; `ver` solo sube el reloj.
+  const sembrado: Promise<void> = (async () => {
+    try {
+      const ultima = await cambios().orderBy('ts').last();
+      if (ultima && marcaValida(ultima.ts)) ver(ultima.ts);
+    } catch (e) {
+      Log.warn('sync: no se pudo sembrar el reloj desde cambios', e);
+    }
+  })();
 
   function registrar(trans: Transaction, tabla: string, registroId: string, tipo: TipoCambio): void {
     // Aviso a los oyentes ANTES del corte de `saltando`: aplicar filas de
@@ -225,6 +282,7 @@ export function instalarSeguimiento(db: Dexie, opciones: { dispositivo?: string 
       return rescates;
     },
     ahora,
+    sembrado,
     ver,
     corregirReloj,
     async sinRegistrar<T>(fn: () => Promise<T>): Promise<T> {

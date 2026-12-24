@@ -95,7 +95,7 @@ import { useProductosStore } from '../src/stores/useProductosStore';
 
 vi.mock('../src/services/platform', () => ({ esNativo: vi.fn(() => true) }));
 
-const DATOS = { productos: [{ id: 'p1', nombre: 'Café Secreto' }], ventas: [], version: 11 };
+const DATOS = { productos: [{ id: 'p1', nombre: 'Café Secreto', precio: 10 }], ventas: [], version: 11 };
 
 function b64ABin(b64) {
   const bin = atob(b64);

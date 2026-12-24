@@ -29,3 +29,13 @@ describe('manifiesto de Android (C1, C4)', () => {
     expect(xml).toContain('android.permission.CAMERA');
   });
 });
+
+describe('manifiesto: sin alarma exacta (robustez)', () => {
+  it('retira SCHEDULE_EXACT_ALARM de la fusión con el plugin', () => {
+    const xml = manifiesto();
+    expect(xml).toContain('android.permission.SCHEDULE_EXACT_ALARM');
+    expect(xml).toContain('tools:node="remove"');
+    expect(xml).toContain('xmlns:tools=');
+    expect(xml).toContain('android.permission.POST_NOTIFICATIONS');
+  });
+});

@@ -611,3 +611,24 @@ describe('VentasView: superficie oleada 1', () => {
     w.unmount();
   });
 });
+
+describe('precio del carrito con miles tecleados (robustez: nDinero)', () => {
+  it('validarPrecio «10,000» deja 10000 y el total lo cobra así', async () => {
+    await semillar();
+    const ventas = useVentasStore();
+    const p = useProductosStore().productos[0];
+    ventas.agregarCarrito(p);
+    ventas.carrito[0].precio = '10,000';
+    ventas.validarPrecio(ventas.carrito[0], '500');
+    expect(ventas.carrito[0].precio).toBe('10000');
+    expect(ventas.totalCarrito).toBe(10000);
+  });
+
+  it('venta rápida «10,000» con costo «1,000» guarda 10000/1000', async () => {
+    await semillar();
+    const ventas = useVentasStore();
+    ventas.agregarVentaRapida('Servicio', '10,000', '1,000');
+    expect(ventas.carrito[0]).toMatchObject({ precio: '10000', costo: '1000' });
+    expect(ventas.totalCarrito).toBe(10000);
+  });
+});

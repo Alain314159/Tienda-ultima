@@ -8,6 +8,7 @@ import type { Venta, ItemCarrito, MasVendido, ReporteAnulaciones } from '../type
 import { itemsVenta, precioConDescuento } from '../types';
 import { ventasEfectivo } from '../services/saldoCaja';
 import { n, m, q } from '../utils/numero';
+import { EPSILON_DINERO } from '../utils/dinero';
 import { fmt } from '../utils/formato';
 import { P } from '../utils/persistencia';
 import { db } from '../db';
@@ -751,7 +752,7 @@ export const useVentasStore = defineStore('ventas', () => {
         // devolver dinero, y eso no es una anulación.
         const fiado = await db.fiados.where('ventaId').equals(ventaId).first();
         if (fiado) {
-          if (n(fiado.abonado) > m(nuevoTotal) + 0.01) {
+          if (n(fiado.abonado) > m(nuevoTotal) + EPSILON_DINERO) {
             throw new Error('No se puede anular el producto: lo abonado supera el total que quedaría');
           }
           // P8 (lote C2b): si el saldo llega a 0 el fiado queda PAGADO —
@@ -759,7 +760,7 @@ export const useVentasStore = defineStore('ventas', () => {
           // 0. Misma regla de saldado que registrarAbono (resto ≤ 0,01
           // se salda: evita saldos fantasma de $0,001 por redondeo).
           const resto = m(nuevoTotal - n(fiado.abonado));
-          const saldado = resto <= 0.01;
+          const saldado = resto <= EPSILON_DINERO;
           await db.fiados.put({
             ...fiado,
             total: m(nuevoTotal),

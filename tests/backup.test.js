@@ -17,6 +17,7 @@ import { useBackupStore } from '../src/stores/useBackupStore';
 import { useConfigStore } from '../src/stores/useConfigStore';
 import { useProductosStore } from '../src/stores/useProductosStore';
 import { db } from '../src/db';
+import { guardarIntencion, leerIntencion, claveIntencion } from '../src/services/diarioIntencion';
 
 beforeEach(() => {
   setActivePinia(createPinia());
@@ -53,12 +54,12 @@ describe('validarEsquema', () => {
   it('rechaza cfg que no es un objeto plano', () => {
     const b = useBackupStore();
     for (const cfgMala of ['x', 7, [{ a: 1 }]]) {
-      const r = b.validarEsquema({ productos: [{ id: 'p1', nombre: 'X' }], cfg: cfgMala });
+      const r = b.validarEsquema({ productos: [{ id: 'p1', nombre: 'X', precio: 10 }], cfg: cfgMala });
       expect(r.ok).toBe(false);
       expect(r.errores.join(' ')).toContain('"cfg" no es un objeto');
     }
     // cfg ausente o objeto válido: sin ese error
-    expect(b.validarEsquema({ productos: [{ id: 'p1', nombre: 'X' }] }).ok).toBe(true);
+    expect(b.validarEsquema({ productos: [{ id: 'p1', nombre: 'X', precio: 10 }] }).ok).toBe(true);
     expect(b.validarEsquema({ productos: [], cfg: { nombre: 'X' } }).ok).toBe(true);
   });
 
@@ -81,11 +82,11 @@ describe('validarEsquema', () => {
 
   it('acepta un respaldo mínimo válido y avisa versiones antiguas', () => {
     const b = useBackupStore();
-    const ok = b.validarEsquema({ productos: [{ id: 'p1', nombre: 'X' }], version: 9 });
+    const ok = b.validarEsquema({ productos: [{ id: 'p1', nombre: 'X', precio: 10 }], version: 9 });
     expect(ok.ok).toBe(true);
     expect(ok.errores).toHaveLength(0);
 
-    const viejo = b.validarEsquema({ productos: [{ id: 'p1', nombre: 'X' }], version: 4 });
+    const viejo = b.validarEsquema({ productos: [{ id: 'p1', nombre: 'X', precio: 10 }], version: 4 });
     expect(viejo.ok).toBe(true);
     expect(viejo.avisos.join(' ')).toContain('version antigua');
   });
@@ -151,7 +152,7 @@ describe('importarData', () => {
     const cfgViva = configStore.cfg; // referencia capturada como hace App.vue/storeToRefs
     const b = useBackupStore();
     await b.importarData({
-      productos: [{ id: 'p_1', nombre: 'X' }],
+      productos: [{ id: 'p_1', nombre: 'X', precio: 10 }],
       cfg: { nombre: 'Tienda Del Sol', tema: 'dark' },
     });
     expect(configStore.cfg.nombre).toBe('Tienda Del Sol');
@@ -166,7 +167,7 @@ describe('importarData', () => {
 
   it('datos inválidos → error y NO borra los datos existentes', async () => {
     // Sembrar un producto real
-    await db.productos.put({ id: 'p_real', nombre: 'Leche' });
+    await db.productos.put({ id: 'p_real', nombre: 'Leche', precio: 10 });
     const b = useBackupStore();
     await expect(b.importarData({ compras: 'basura' })).rejects.toThrow('Datos invalidos');
     // El dato original sigue intacto
@@ -174,7 +175,7 @@ describe('importarData', () => {
   });
 
   it('rollback automático si la transacción falla a mitad', async () => {
-    await db.productos.put({ id: 'p_real', nombre: 'Leche' });
+    await db.productos.put({ id: 'p_real', nombre: 'Leche', precio: 10 });
     const b = useBackupStore();
     // OJO: importarData usa db.table(t), que es una instancia DISTINTA a
     // db.productos (dos wrappers del mismo IDB). Espiar la que se usa.
@@ -184,14 +185,57 @@ describe('importarData', () => {
     // ronda 3: también nombre en productos y fecha en ventas (datos hostiles)
     await expect(
       b.importarData({
-        productos: [{ id: 'p_nuevo', nombre: 'Nuevo' }],
-        ventas: [{ id: 'v_1', fecha: new Date().toISOString(), items: [] }],
+        productos: [{ id: 'p_nuevo', nombre: 'Nuevo', precio: 10 }],
+        ventas: [
+          {
+            id: 'v_1',
+            fecha: new Date().toISOString(),
+            items: [{ nombre: 'Nuevo', precio: 10, cantidad: 1, costo: 5 }],
+            total: 10,
+            ganancia: 5,
+          },
+        ],
       })
     ).rejects.toThrow('Tus datos quedaron como estaban');
     expect(spy).toHaveBeenCalled();
     // El snapshot pre-import se restauró: el producto original sigue y el nuevo no entró
     expect(await db.productos.get('p_real')).toBeTruthy();
     expect(await db.productos.get('p_nuevo')).toBeFalsy();
+  });
+
+  it('diario de intención: se purga tras importar bien y se conserva si hay rollback', async () => {
+    const sembrarIntenciones = () => {
+      guardarIntencion(claveIntencion('gasto'), {
+        tipo: 'gasto',
+        id: 'g_viejo',
+        huella: '[]',
+        ts: Date.now(),
+        resumen: 'el gasto viejo',
+      });
+      guardarIntencion(claveIntencion('venta'), {
+        tipo: 'venta',
+        id: 'v_vieja',
+        huella: '[]',
+        ts: Date.now(),
+        resumen: 'la venta vieja',
+      });
+    };
+    const b = useBackupStore();
+
+    // Rollback: los datos quedan como estaban, el diario también.
+    sembrarIntenciones();
+    await db.productos.put({ id: 'p_real', nombre: 'Leche', precio: 10 });
+    vi.spyOn(db.table('productos'), 'bulkPut').mockRejectedValueOnce(new Error('boom'));
+    await expect(
+      b.importarData({ productos: [{ id: 'p_nuevo', nombre: 'Nuevo', precio: 10 }], ventas: [] })
+    ).rejects.toThrow('Tus datos quedaron como estaban');
+    expect(leerIntencion(claveIntencion('gasto'))?.id).toBe('g_viejo');
+    expect(leerIntencion(claveIntencion('venta'))?.id).toBe('v_vieja');
+
+    // Importación exitosa: otra tienda, otro diario.
+    await b.importarData({ productos: [{ id: 'p_nuevo', nombre: 'Nuevo', precio: 10 }], ventas: [] });
+    expect(leerIntencion(claveIntencion('gasto'))).toBeNull();
+    expect(leerIntencion(claveIntencion('venta'))).toBeNull();
   });
 });
 
@@ -208,7 +252,7 @@ describe('importarData: pasivos y auditorías fuera del respaldo (QUITAR 1, 2026
       vencimiento: '2026-11-01',
     });
     await db.auditorias.put({ id: 'aud_1', fechaInicio: '2026-10-02T09:00:00.000Z', estado: 'completada' });
-    await db.productos.put({ id: 'p_1', nombre: 'Café' });
+    await db.productos.put({ id: 'p_1', nombre: 'Café', precio: 10 });
 
     const { datosDeStores } = await import('../src/stores/exportar');
     const snap = await datosDeStores();
@@ -234,7 +278,7 @@ describe('importarData: pasivos y auditorías fuera del respaldo (QUITAR 1, 2026
   it('un respaldo que no trae pasivos ya no los vacía (fuera de tablasAusentes)', async () => {
     await db.pasivos.put({ id: 'pas_local', fecha: '2026-10-01T12:00:00.000Z', acreedor: 'Local', pagado: false });
     const b = useBackupStore();
-    await b.importarData({ productos: [{ id: 'p_1', nombre: 'X' }], ventas: [] });
+    await b.importarData({ productos: [{ id: 'p_1', nombre: 'X', precio: 10 }], ventas: [] });
     expect((await db.pasivos.get('pas_local'))?.acreedor).toBe('Local');
   });
 });

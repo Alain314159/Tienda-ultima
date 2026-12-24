@@ -8,11 +8,10 @@
  * UI. El store sigue exponiendo `validarEsquema` como método para que las
  * vistas y los tests no cambien.
  */
-import { METODOS_PAGO_VENTA } from '../../types';
 import type { Respaldo } from '../../types';
 import { sanearCfgImportada } from './sanearCfg';
 import { VERSION_RESPALDO } from '../../db';
-import { validarFilaRemota } from '../../sync/motor';
+import { parsearFilaRemota } from '../../sync/motor';
 import { ES_SYNC } from '../../sync/tipos';
 import { TABLAS_RESPALDABLES, type TablaRespaldable } from '../../tablasDatos';
 
@@ -30,10 +29,35 @@ export function validarEsquema(d: Respaldo) {
   if (!d || typeof d !== 'object' || Array.isArray(d)) {
     // Array.isArray: un array también es typeof 'object' y escapaba del
     // check, produciendo errores confusos aguas abajo
-    return { ok: false, errores: ['El archivo no es un objeto valido'] };
+    return {
+      ok: false,
+      errores: ['El archivo no es un objeto valido'],
+      avisos: [] as string[],
+      datosParseados: {} as Record<string, Record<string, unknown>[]>,
+    };
   }
   if (!d.productos && !d.ventas) {
     errores.push('Falta productos y ventas (no parece un respaldo)');
+  }
+  // Puertas (tanda 1): versión/fecha presentes pero basura ya no pasan
+  // en silencio (`version: 'abc'` comparaba falso contra todo). Ausentes
+  // se toleran: respaldos muy viejos no los traían.
+  const versionCruda = (d as unknown as Record<string, unknown>).version;
+  // Respaldos viejos traían la versión en texto («6.0»): se acepta el
+  // texto numérico canónico; basura ('abc', objeto, negativo) no.
+  const versionValida =
+    versionCruda === undefined ||
+    (typeof versionCruda === 'number' && Number.isInteger(versionCruda) && versionCruda >= 0) ||
+    (typeof versionCruda === 'string' && /^\d+(\.\d+)?$/.test(versionCruda));
+  if (!versionValida) errores.push('Versión del respaldo inválida');
+  const fechaCruda = (d as unknown as Record<string, unknown>).fecha;
+  // Fecha vacía = ausente en respaldos viejos; presente y basura, no.
+  if (
+    fechaCruda !== undefined &&
+    fechaCruda !== '' &&
+    (typeof fechaCruda !== 'string' || isNaN(new Date(fechaCruda).getTime()))
+  ) {
+    errores.push('Fecha del respaldo inválida');
   }
   if (d.cfg !== undefined && (typeof d.cfg !== 'object' || d.cfg === null || Array.isArray(d.cfg))) {
     errores.push('"cfg" no es un objeto');
@@ -59,7 +83,7 @@ export function validarEsquema(d: Respaldo) {
     if (!Array.isArray(d[t])) return;
     // unknown[] (pasivos/auditorias) no tiene .id en el tipo: leer como registro
     const arr = d[t] as unknown as Record<string, unknown>[];
-    const sinId = arr.filter((x) => !x || typeof x !== 'object' || !x.id);
+    const sinId = arr.filter((x) => !x || typeof x !== 'object' || typeof x.id !== 'string' || !x.id);
     if (sinId.length > 0) errores.push('"' + t + '": ' + sinId.length + ' item(s) sin id');
   });
   // --- IDs duplicados (#4 red-team): bulkPut es last-wins — un respaldo
@@ -82,31 +106,11 @@ export function validarEsquema(d: Respaldo) {
     // render de VentasView en CADA arranque (pantalla en blanco permanente)
     const ventasMalas = d.ventas.filter((v) => !v || !Array.isArray(v.items));
     if (ventasMalas.length > 0) errores.push(ventasMalas.length + ' venta(s) con items invalidos');
-    // metodoPago inválido: solo efectivo/transferencia/tarjeta/fiado.
-    // Ausente = venta vieja (se trata como efectivo al leer); un valor
-    // distinto es un respaldo editado a mano y se rechaza en voz alta.
-    // (No lo cubre validarFilaRemota: el método de pago no viaja en sync.)
-    const metodosMalos = d.ventas.filter(
-      (v) =>
-        v &&
-        (v as unknown as Record<string, unknown>).metodoPago !== undefined &&
-        !METODOS_PAGO_VENTA.includes(
-          (v as unknown as Record<string, unknown>).metodoPago as (typeof METODOS_PAGO_VENTA)[number]
-        )
-    );
-    if (metodosMalos.length > 0)
-      errores.push(
-        metodosMalos.length + ' venta(s) con metodoPago invalido (solo efectivo/transferencia/tarjeta/fiado)'
-      );
-  }
-  if (Array.isArray(d.lotes)) {
-    const lotesMalos = d.lotes.filter((l) => l && (l.cantidadInicial === undefined || l.costo === undefined));
-    if (lotesMalos.length > 0) avisos.push(lotesMalos.length + ' lote(s) sin cantidadInicial/costo');
   }
 
   // ===== Lo que el validador compartido NO cubre =====
   // Montos, fechas (inválidas y fuera de rango 2000–2100), coherencias
-  // entre campos y nombres presentes los valida `validarFilaRemota`
+  // entre campos y nombres presentes los valida la frontera compartida (`parsearFilaRemota`)
   // (abajo, para TODAS las tablas respaldables que también sincronizan):
   // antes este archivo repetía esas reglas tabla a tabla y las dos
   // copias podían divergir. Aquí quedan solo los checks propios del
@@ -124,28 +128,6 @@ export function validarEsquema(d: Respaldo) {
         devolucionesViejas.length +
         ' devolución(es) de la sección eliminada: no se restauran (hoy se anula con motivo «Devolución del cliente»)'
     );
-  }
-
-  // --- Nombre AUSENTE en productos/socios: el compartido solo rechaza
-  // el nombre vacío si el campo viene (`nombreObligatorio`); sin nombre
-  // se rompen sorts/búsquedas/render, así que aquí se exige que venga.
-  const sinNombreProductos = Array.isArray(d.productos)
-    ? d.productos.filter((p) => !p || !String(p.nombre || '').trim())
-    : [];
-  if (sinNombreProductos.length > 0) errores.push(sinNombreProductos.length + ' producto(s) sin nombre');
-  const sinNombreSocios = Array.isArray(d.socios) ? d.socios.filter((s) => !s || !String(s.nombre || '').trim()) : [];
-  if (sinNombreSocios.length > 0) errores.push(sinNombreSocios.length + ' socio(s) sin nombre');
-  if (Array.isArray(d.productos)) {
-    const codigosMalos = d.productos.filter((p) => p && p.codigo !== undefined && typeof p.codigo !== 'string');
-    if (codigosMalos.length > 0) errores.push(codigosMalos.length + ' producto(s) con código no-string');
-  }
-
-  // --- Venta SIN fecha: el compartido trata la fecha ausente como
-  // campo opcional (en sync puede no venir), pero una venta del
-  // respaldo sin fecha queda mal agrupada para siempre.
-  if (Array.isArray(d.ventas)) {
-    const sinFecha = d.ventas.filter((v) => v && (v.fecha === undefined || v.fecha === null || String(v.fecha) === ''));
-    if (sinFecha.length > 0) errores.push(sinFecha.length + ' venta(s) sin fecha');
   }
 
   // --- Fecha presente pero VACÍA (''): el compartido la trata como
@@ -167,7 +149,7 @@ export function validarEsquema(d: Respaldo) {
     if (vacias.length > 0) errores.push(vacias.length + ' registro(s) de "' + t + '" con fecha vacía');
   });
 
-  // --- Checks compartidos con sync (validarFilaRemota), TODAS las
+  // --- Checks compartidos con sync (parsearFilaRemota), TODAS las
   // tablas respaldables que también sincronizan ---
   // En vez de duplicar las reglas (montos negativos, fechas, total =
   // Σ precio×cantidad, saldo de fiado, coherencias de cierre/turno/
@@ -179,17 +161,22 @@ export function validarEsquema(d: Respaldo) {
   // Una tabla respaldable pero NO sincronizable (marca en
   // `src/tablasDatos.ts`) queda fuera: el compartido la rechazaría como
   // «tabla no sincronizable» sin mirar su contenido.
+  // Datos ya parseados por la frontera (normalizados, claves
+  // desconocidas preservadas, peligrosas fuera): importar guarda ESTO,
+  // no el objeto crudo del archivo. Solo se usa si `ok`.
+  const datosParseados: Record<string, Record<string, unknown>[]> = {};
   tablas.forEach((tabla) => {
     if (!ES_SYNC.has(tabla)) return;
     const arr = d[tabla];
     if (!Array.isArray(arr)) return;
     const porMotivo = new Map<string, number>();
+    const parseadas: Record<string, unknown>[] = [];
     for (const fila of arr as unknown as Record<string, unknown>[]) {
       if (!fila || typeof fila !== 'object' || typeof fila.id !== 'string' || !fila.id) continue;
       // Una venta sin items ya está rechazada arriba; el check compartido
       // exige el array y repetiría el error.
       if (tabla === 'ventas' && !Array.isArray(fila.items)) continue;
-      const motivo = validarFilaRemota({
+      const r = parsearFilaRemota({
         tabla,
         id: fila.id,
         ts: 0,
@@ -197,9 +184,13 @@ export function validarEsquema(d: Respaldo) {
         borrado: false,
         datos: fila,
       });
-      if (!motivo) continue;
-      porMotivo.set(motivo, (porMotivo.get(motivo) ?? 0) + 1);
+      if (!r.ok) {
+        porMotivo.set(r.motivo, (porMotivo.get(r.motivo) ?? 0) + 1);
+        continue;
+      }
+      parseadas.push(r.fila.datos as Record<string, unknown>);
     }
+    datosParseados[tabla] = parseadas;
     for (const [motivo, total] of porMotivo) {
       errores.push(total + ' registro(s) de "' + tabla + '": ' + motivo);
     }
@@ -277,7 +268,12 @@ export function validarEsquema(d: Respaldo) {
     }
   }
 
-  const json = JSON.stringify(d);
+  let json = '';
+  try {
+    json = JSON.stringify(d) ?? '';
+  } catch {
+    errores.push('El archivo no se puede leer (estructura inválida)');
+  }
   if (json.length > 50 * 1024 * 1024) errores.push('Archivo demasiado grande (>50MB)');
   if (d.version && d.version < 6) avisos.push('Respaldo de version antigua (v' + d.version + ')');
   // W-P8: un respaldo de una versión FUTURA se rechaza (antes se importaba
@@ -292,5 +288,5 @@ export function validarEsquema(d: Respaldo) {
         VERSION_RESPALDO +
         '. Actualiza la app antes de importarlo.'
     );
-  return { ok: errores.length === 0, errores, avisos };
+  return { ok: errores.length === 0, errores, avisos, datosParseados };
 }

@@ -14,3 +14,4 @@ export * from './inventario';
 export * from './caja';
 export * from './socios';
 export * from './config';
+export * from './estados';

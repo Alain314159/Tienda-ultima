@@ -13,6 +13,8 @@ import { ref, type Ref } from 'vue';
 import { CUENTAS_EMPLEADOS_ACTIVO } from '../features';
 import { db, seguimiento } from '../db';
 import { reconciliarCambiosHuerfanos } from '../sync/reconciliador';
+import { reconciliarIntenciones } from '../services/diarioIntencion';
+import { repararEspejosCaja } from '../services/repararEspejosCaja';
 import { cargarInicioStores } from '../stores/recarga';
 import { agregadosArranque } from '../stores/agregadosArranque';
 import { esErrorCuota } from '../services/backupFolder';
@@ -26,6 +28,7 @@ import { toastMsg } from '../utils/toast';
 import { debeAvisarPerdidaDatos, descartarAvisoPerdidaDatos, registrarQueHayDatos } from '../utils/avisoPerdidaDatos';
 import { TOAST } from '../constants';
 import type { useConfigStore } from '../stores/useConfigStore';
+import { sanearCfgGuardada } from '../stores/backup/sanearCfg';
 import type { useProductosStore } from '../stores/useProductosStore';
 import type { useVentasStore } from '../stores/useVentasStore';
 import type { useComprasStore } from '../stores/useComprasStore';
@@ -343,6 +346,18 @@ export function useArranqueApp(deps: ArranqueAppDeps) {
   // ===== INICIALIZACIÓN =====
   async function inicializar() {
     const t0 = performance.now();
+    // Reloj de sync sembrado antes de cualquier escritura de arranque
+    // (borrado pendiente, reconciliador, reparación de espejos): la
+    // siembra asíncrona desde `cambios` cubre la primera vez tras
+    // actualizar o un localStorage borrado, y sin esperarla una marca
+    // nueva podía nacer por debajo de la propia anterior y perder
+    // contra ella al sincronizar. Nunca rechaza; si fallara, se sigue
+    // con la siembra síncrona de localStorage.
+    try {
+      await seguimiento.sembrado;
+    } catch (e) {
+      Log.warn('App: siembra del reloj de sync falló', e);
+    }
     // Pieza 14 (frente 33, A2): huella de salud de este arranque para
     // confirmar el bundle OTA solo si la app sirve. Se emite al poner
     // cargando=false, también si algo falló de forma definida.
@@ -403,7 +418,7 @@ export function useArranqueApp(deps: ArranqueAppDeps) {
       // huérfanas las referencias ya capturadas de configStore.cfg.
       // El guard evita contaminar cfg si el valor quedó corrupto en la BD.
       const cv = c?.value;
-      if (cv && typeof cv === 'object' && !Array.isArray(cv)) Object.assign(configStore.cfg, cv);
+      if (cv && typeof cv === 'object' && !Array.isArray(cv)) Object.assign(configStore.cfg, sanearCfgGuardada(cv).cfg);
       else if (!c) await configStore.guardarCfg();
       try {
         document.documentElement.setAttribute('data-theme', cfg.tema);
@@ -448,6 +463,50 @@ export function useArranqueApp(deps: ArranqueAppDeps) {
         if (rec.recuperadas > 0) Log.warn('App: reconciliador recuperó filas huérfanas', rec.porTabla);
       } catch (e) {
         Log.warn('App: reconciliador de cambios falló', e);
+      }
+
+      // Diario de intención (tanda 4): un apagón a mitad de venta,
+      // abono, compra, gasto, arqueo o retiro deja la intención
+      // persistida. Aquí se resuelve ANTES de restaurar el carrito
+      // (una venta que sí quedó guardada retira su carrito para no
+      // cobrarla otra vez) y antes de que arranque la sync. Lo que
+      // quedó guardado solo necesitaba limpieza; lo que no quedó se
+      // descarta sin registrar a ciegas y se avisa en una frase.
+      try {
+        const diario = await reconciliarIntenciones();
+        if (diario.completadas.length > 0) {
+          const lista = diario.completadas.map((i) => i.resumen).join(', ');
+          Log.info('App: diario de intención completó la limpieza de ' + lista);
+          toastMsg('Quedó guardado antes del cierre: ' + lista + '. No se duplicó.');
+        }
+        if (diario.descartadas.length > 0) {
+          const lista = diario.descartadas.map((i) => i.resumen).join(', ');
+          Log.warn('App: diario de intención descartó sin registrar ' + lista);
+          toastMsg(
+            'Quedó sin terminar: ' + lista + '. No se registró; vuelve a hacerlo si aún lo quieres.',
+            TOAST.WARN
+          );
+        }
+      } catch (e) {
+        Log.warn('App: reconciliación del diario de intención falló', e);
+      }
+
+      // Espejos movCaja (hallazgo leyes #7): un abono/gasto sin espejo,
+      // sin enlazar o con otro monto (datos viejos o merge LWW) hacía
+      // diferir la caja de pantalla de la del libro. Se reparan los
+      // espejos desde la fuente, con ids deterministas y en una sola
+      // transacción, antes de que arranque la sync; con los espejos
+      // sanos no se escribe nada. Si falla, el arranque sigue y se
+      // reintenta al próximo.
+      try {
+        const reparados = await repararEspejosCaja();
+        if (reparados > 0) {
+          Log.warn('App: espejos de caja reparados', reparados);
+          await Promise.allSettled([cajaStore.cargarMovCaja(), gastosStore.cargarGastos(), fiadosStore.cargarFiados()]);
+          toastMsg('Se reparó el registro de caja de ' + reparados + ' movimiento(s) para que cuadre con el libro.');
+        }
+      } catch (e) {
+        Log.warn('App: reparación de espejos de caja falló', e);
       }
 
       // Sin materializar el historial para los avisos de Inicio

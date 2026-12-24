@@ -110,6 +110,9 @@ describe('programarRecordatorios / cancelarRecordatorios', () => {
     const programadas = schedule.mock.calls[0][0].notifications;
     expect(programadas.map((n) => n.id)).toEqual([ID_NOTIF_ARQUEO, ID_NOTIF_STOCK]);
     expect(programadas[0].schedule.at).toEqual(new Date('2026-12-16T18:30:00'));
+    // Robustez: nunca alarma exacta (el plugin la pide por defecto y
+    // en Android 12+ abre ajustes pidiendo el permiso).
+    expect(programadas.every((n) => n.isExactNotification === false)).toBe(true);
   });
 
   it('plan vacío solo cancela (no deja recordatorios viejos)', async () => {

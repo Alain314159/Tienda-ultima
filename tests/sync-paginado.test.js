@@ -47,7 +47,7 @@ const claveFila = (f) => f.tabla + '\u0000' + f.id;
 /** Siembra variada: varias tablas, filas con y sin seguimiento, y lápidas. */
 async function sembrarVariado() {
   for (let i = 0; i < 25; i++) {
-    await A.productos.put({ id: 'p' + String(i).padStart(2, '0'), nombre: 'Prod ' + i });
+    await A.productos.put({ id: 'p' + String(i).padStart(2, '0'), nombre: 'Prod ' + i, precio: 10 });
   }
   for (let i = 0; i < 12; i++) {
     await A.ventas.put({
@@ -61,17 +61,23 @@ async function sembrarVariado() {
     });
   }
   for (let i = 0; i < 8; i++) {
-    await A.gastos.put({ id: 'g' + String(i).padStart(2, '0'), fecha: '2026-11-24', monto: i + 1 });
+    await A.gastos.put({
+      id: 'g' + String(i).padStart(2, '0'),
+      fecha: '2026-11-24',
+      monto: i + 1,
+      categoria: 'otros',
+      concepto: 'Gasto',
+    });
   }
   // Fila anterior al seguimiento (marca 0).
-  await ctxA.seg.sinRegistrar(() => A.productos.put({ id: 'p_vieja', nombre: 'Vieja' }));
+  await ctxA.seg.sinRegistrar(() => A.productos.put({ id: 'p_vieja', nombre: 'Vieja', precio: 10 }));
   // Lápidas: 5 borrados (2 de ellos se recrean después: no son lápidas).
   for (let i = 0; i < 5; i++) {
-    await A.productos.put({ id: 'p_bor' + i, nombre: 'Borrado ' + i });
+    await A.productos.put({ id: 'p_bor' + i, nombre: 'Borrado ' + i, precio: 10 });
   }
   for (let i = 0; i < 5; i++) await A.productos.delete('p_bor' + i);
-  await A.productos.put({ id: 'p_bor0', nombre: 'Recreado 0' });
-  await A.productos.put({ id: 'p_bor1', nombre: 'Recreado 1' });
+  await A.productos.put({ id: 'p_bor0', nombre: 'Recreado 0', precio: 10 });
+  await A.productos.put({ id: 'p_bor1', nombre: 'Recreado 1', precio: 10 });
 }
 
 async function paginarTodo(ctx, tamLote) {
@@ -102,8 +108,8 @@ describe('estado completo paginado (motor)', () => {
   });
 
   it('un total múltiplo exacto del lote termina sin páginas vacías ni pérdidas', async () => {
-    await A.productos.put({ id: 'p1', nombre: 'Uno' });
-    await A.productos.put({ id: 'p2', nombre: 'Dos' });
+    await A.productos.put({ id: 'p1', nombre: 'Uno', precio: 10 });
+    await A.productos.put({ id: 'p2', nombre: 'Dos', precio: 10 });
     const paginas = await paginarTodo(ctxA, 2);
     expect(paginas).toHaveLength(1);
     expect(paginas[0]).toHaveLength(2);
@@ -242,7 +248,7 @@ describe('primera subida a la nube: paginada y reanudable', () => {
     // 550 productos: 2 páginas de LOTE_NUBE (500 + 50).
     expect(LOTE_NUBE).toBe(500);
     for (let i = 0; i < 550; i++) {
-      await A.productos.put({ id: 'p' + String(i).padStart(4, '0'), nombre: 'Prod ' + i });
+      await A.productos.put({ id: 'p' + String(i).padStart(4, '0'), nombre: 'Prod ' + i, precio: 10 });
     }
 
     let llamadasEmpujar = 0;
@@ -290,7 +296,7 @@ describe('primera subida a la nube: paginada y reanudable', () => {
   it('un punto de reanudación corrupto se descarta y la subida empieza de cero', async () => {
     const nube = nubeFalsa();
     for (let i = 0; i < 3; i++) {
-      await A.productos.put({ id: 'p' + i, nombre: 'Prod ' + i });
+      await A.productos.put({ id: 'p' + i, nombre: 'Prod ' + i, precio: 10 });
     }
     await A.syncMeta.put({
       clave: CLAVE_ESTADO_COMPLETO,

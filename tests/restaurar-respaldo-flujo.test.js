@@ -28,7 +28,14 @@ import { hashPin, verificarPin } from '../src/services/pin';
 
 async function sembrarDatos() {
   await db.productos.put({ id: 'p1', nombre: 'Aceite', precio: 100, archivado: false });
-  await db.lotes.put({ id: 'l1', productoId: 'p1', cantidadInicial: 100, cantidadVendida: 3, costo: 5 });
+  await db.lotes.put({
+    id: 'l1',
+    productoId: 'p1',
+    cantidadInicial: 100,
+    cantidadVendida: 3,
+    costo: 5,
+    fecha: '2026-12-01',
+  });
   await db.ventas.put({
     id: 'v1',
     fecha: new Date().toISOString(),
@@ -90,7 +97,14 @@ describe('importarData: restauración completa', () => {
     // Ensuciar: producto nuevo, venta borrada, lote cambiado
     await db.productos.put({ id: 'p-basura', nombre: 'Basura', precio: 1 });
     await db.ventas.delete('v1');
-    await db.lotes.put({ id: 'l1', productoId: 'p1', cantidadInicial: 100, cantidadVendida: 99, costo: 5 });
+    await db.lotes.put({
+      id: 'l1',
+      productoId: 'p1',
+      cantidadInicial: 100,
+      cantidadVendida: 99,
+      costo: 5,
+      fecha: '2026-12-01',
+    });
     await useProductosStore().cargarProductos();
     await useVentasStore().cargarVentas();
     await useLotesStore().cargarLotes();

@@ -176,6 +176,7 @@ router.beforeEach(async (to) => {
   } catch {
     // Pinia aún no lista: no bloquear la navegación inicial.
   }
+  return undefined;
 });
 
 /**

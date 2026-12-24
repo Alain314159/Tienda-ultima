@@ -1,0 +1,1707 @@
+[
+  {
+    "type": "cycle",
+    "from": "src/stores/empleadosDormidos.ts",
+    "to": "src/stores/useEmpleadoStore.ts",
+    "unresolvedTo": "./useEmpleadoStore",
+    "dependencyTypes": [
+      "local",
+      "dynamic-import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "sin-ciclos"
+    },
+    "cycle": [
+      {
+        "name": "src/stores/useEmpleadoStore.ts",
+        "dependencyTypes": [
+          "local",
+          "dynamic-import"
+        ]
+      },
+      {
+        "name": "src/stores/useNubeStore.ts",
+        "dependencyTypes": [
+          "local",
+          "dynamic-import"
+        ]
+      },
+      {
+        "name": "src/stores/recarga.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/useCajaStore.ts",
+        "dependencyTypes": [
+          "local",
+          "dynamic-import"
+        ]
+      },
+      {
+        "name": "src/stores/useCapitalStore.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/useCierresStore.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/useRedTiendaStore.ts",
+        "dependencyTypes": [
+          "local",
+          "dynamic-import"
+        ]
+      },
+      {
+        "name": "src/stores/empleadosDormidos.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "src/stores/empleadosDormidos.ts",
+    "to": "src/stores/useTurnosStore.ts",
+    "unresolvedTo": "./useTurnosStore",
+    "dependencyTypes": [
+      "local",
+      "dynamic-import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "sin-ciclos"
+    },
+    "cycle": [
+      {
+        "name": "src/stores/useTurnosStore.ts",
+        "dependencyTypes": [
+          "local",
+          "dynamic-import"
+        ]
+      },
+      {
+        "name": "src/stores/useCajaStore.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/useCapitalStore.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/useCierresStore.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/useAjustesStore.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/recarga.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/useFiadosStore.ts",
+        "dependencyTypes": [
+          "local",
+          "dynamic-import"
+        ]
+      },
+      {
+        "name": "src/stores/empleadosDormidos.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "src/stores/recarga.ts",
+    "to": "src/stores/useAjustesStore.ts",
+    "unresolvedTo": "./useAjustesStore",
+    "dependencyTypes": [
+      "local",
+      "dynamic-import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "sin-ciclos"
+    },
+    "cycle": [
+      {
+        "name": "src/stores/useAjustesStore.ts",
+        "dependencyTypes": [
+          "local",
+          "dynamic-import"
+        ]
+      },
+      {
+        "name": "src/stores/recarga.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "src/stores/recarga.ts",
+    "to": "src/stores/useCajaStore.ts",
+    "unresolvedTo": "./useCajaStore",
+    "dependencyTypes": [
+      "local",
+      "dynamic-import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "sin-ciclos"
+    },
+    "cycle": [
+      {
+        "name": "src/stores/useCajaStore.ts",
+        "dependencyTypes": [
+          "local",
+          "dynamic-import"
+        ]
+      },
+      {
+        "name": "src/stores/useCapitalStore.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/useCierresStore.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/useAjustesStore.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/recarga.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "src/stores/recarga.ts",
+    "to": "src/stores/useCapitalStore.ts",
+    "unresolvedTo": "./useCapitalStore",
+    "dependencyTypes": [
+      "local",
+      "dynamic-import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "sin-ciclos"
+    },
+    "cycle": [
+      {
+        "name": "src/stores/useCapitalStore.ts",
+        "dependencyTypes": [
+          "local",
+          "dynamic-import"
+        ]
+      },
+      {
+        "name": "src/stores/useCierresStore.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/useAjustesStore.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/recarga.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "src/stores/recarga.ts",
+    "to": "src/stores/useCierresStore.ts",
+    "unresolvedTo": "./useCierresStore",
+    "dependencyTypes": [
+      "local",
+      "dynamic-import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "sin-ciclos"
+    },
+    "cycle": [
+      {
+        "name": "src/stores/useCierresStore.ts",
+        "dependencyTypes": [
+          "local",
+          "dynamic-import"
+        ]
+      },
+      {
+        "name": "src/stores/useAjustesStore.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/recarga.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "src/stores/recarga.ts",
+    "to": "src/stores/useComprasStore.ts",
+    "unresolvedTo": "./useComprasStore",
+    "dependencyTypes": [
+      "local",
+      "dynamic-import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "sin-ciclos"
+    },
+    "cycle": [
+      {
+        "name": "src/stores/useComprasStore.ts",
+        "dependencyTypes": [
+          "local",
+          "dynamic-import"
+        ]
+      },
+      {
+        "name": "src/stores/recarga.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "src/stores/recarga.ts",
+    "to": "src/stores/useFiadosStore.ts",
+    "unresolvedTo": "./useFiadosStore",
+    "dependencyTypes": [
+      "local",
+      "dynamic-import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "sin-ciclos"
+    },
+    "cycle": [
+      {
+        "name": "src/stores/useFiadosStore.ts",
+        "dependencyTypes": [
+          "local",
+          "dynamic-import"
+        ]
+      },
+      {
+        "name": "src/stores/empleadosDormidos.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/useEmpleadoStore.ts",
+        "dependencyTypes": [
+          "local",
+          "dynamic-import"
+        ]
+      },
+      {
+        "name": "src/stores/useNubeStore.ts",
+        "dependencyTypes": [
+          "local",
+          "dynamic-import"
+        ]
+      },
+      {
+        "name": "src/stores/recarga.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "src/stores/recarga.ts",
+    "to": "src/stores/useSociosStore.ts",
+    "unresolvedTo": "./useSociosStore",
+    "dependencyTypes": [
+      "local",
+      "dynamic-import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "sin-ciclos"
+    },
+    "cycle": [
+      {
+        "name": "src/stores/useSociosStore.ts",
+        "dependencyTypes": [
+          "local",
+          "dynamic-import"
+        ]
+      },
+      {
+        "name": "src/stores/recarga.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "src/stores/recarga.ts",
+    "to": "src/stores/useTurnosStore.ts",
+    "unresolvedTo": "./useTurnosStore",
+    "dependencyTypes": [
+      "local",
+      "dynamic-import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "sin-ciclos"
+    },
+    "cycle": [
+      {
+        "name": "src/stores/useTurnosStore.ts",
+        "dependencyTypes": [
+          "local",
+          "dynamic-import"
+        ]
+      },
+      {
+        "name": "src/stores/useCajaStore.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/useCapitalStore.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/useCierresStore.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/useAjustesStore.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/recarga.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "src/stores/recarga.ts",
+    "to": "src/stores/useVentasStore.ts",
+    "unresolvedTo": "./useVentasStore",
+    "dependencyTypes": [
+      "local",
+      "dynamic-import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "sin-ciclos"
+    },
+    "cycle": [
+      {
+        "name": "src/stores/useVentasStore.ts",
+        "dependencyTypes": [
+          "local",
+          "dynamic-import"
+        ]
+      },
+      {
+        "name": "src/stores/recarga.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "src/stores/useCajaStore.ts",
+    "to": "src/stores/useCapitalStore.ts",
+    "unresolvedTo": "./useCapitalStore",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "sin-ciclos"
+    },
+    "cycle": [
+      {
+        "name": "src/stores/useCapitalStore.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/useCierresStore.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/useCajaStore.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "src/stores/useCajaStore.ts",
+    "to": "src/stores/useComprasStore.ts",
+    "unresolvedTo": "./useComprasStore",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "sin-ciclos"
+    },
+    "cycle": [
+      {
+        "name": "src/stores/useComprasStore.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/recarga.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/useCajaStore.ts",
+        "dependencyTypes": [
+          "local",
+          "dynamic-import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "src/stores/useCajaStore.ts",
+    "to": "src/stores/useVentasStore.ts",
+    "unresolvedTo": "./useVentasStore",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "sin-ciclos"
+    },
+    "cycle": [
+      {
+        "name": "src/stores/useVentasStore.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/recarga.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/useCajaStore.ts",
+        "dependencyTypes": [
+          "local",
+          "dynamic-import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "src/stores/useCapitalStore.ts",
+    "to": "src/stores/useCierresStore.ts",
+    "unresolvedTo": "./useCierresStore",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "sin-ciclos"
+    },
+    "cycle": [
+      {
+        "name": "src/stores/useCierresStore.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/useCapitalStore.ts",
+        "dependencyTypes": [
+          "local",
+          "dynamic-import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "src/stores/useCapitalStore.ts",
+    "to": "src/stores/useSociosStore.ts",
+    "unresolvedTo": "./useSociosStore",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "sin-ciclos"
+    },
+    "cycle": [
+      {
+        "name": "src/stores/useSociosStore.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/recarga.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/useCapitalStore.ts",
+        "dependencyTypes": [
+          "local",
+          "dynamic-import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "src/stores/useCierresStore.ts",
+    "to": "src/stores/useComprasStore.ts",
+    "unresolvedTo": "./useComprasStore",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "sin-ciclos"
+    },
+    "cycle": [
+      {
+        "name": "src/stores/useComprasStore.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/recarga.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/useCierresStore.ts",
+        "dependencyTypes": [
+          "local",
+          "dynamic-import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "src/stores/useCierresStore.ts",
+    "to": "src/stores/useNubeStore.ts",
+    "unresolvedTo": "./useNubeStore",
+    "dependencyTypes": [
+      "local",
+      "dynamic-import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "sin-ciclos"
+    },
+    "cycle": [
+      {
+        "name": "src/stores/useNubeStore.ts",
+        "dependencyTypes": [
+          "local",
+          "dynamic-import"
+        ]
+      },
+      {
+        "name": "src/stores/recarga.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/useCierresStore.ts",
+        "dependencyTypes": [
+          "local",
+          "dynamic-import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "src/stores/useCierresStore.ts",
+    "to": "src/stores/useRedTiendaStore.ts",
+    "unresolvedTo": "./useRedTiendaStore",
+    "dependencyTypes": [
+      "local",
+      "dynamic-import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "sin-ciclos"
+    },
+    "cycle": [
+      {
+        "name": "src/stores/useRedTiendaStore.ts",
+        "dependencyTypes": [
+          "local",
+          "dynamic-import"
+        ]
+      },
+      {
+        "name": "src/stores/empleadosDormidos.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/useEmpleadoStore.ts",
+        "dependencyTypes": [
+          "local",
+          "dynamic-import"
+        ]
+      },
+      {
+        "name": "src/stores/useNubeStore.ts",
+        "dependencyTypes": [
+          "local",
+          "dynamic-import"
+        ]
+      },
+      {
+        "name": "src/stores/recarga.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/useCierresStore.ts",
+        "dependencyTypes": [
+          "local",
+          "dynamic-import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "src/stores/useCierresStore.ts",
+    "to": "src/stores/useSociosStore.ts",
+    "unresolvedTo": "./useSociosStore",
+    "dependencyTypes": [
+      "local",
+      "dynamic-import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "sin-ciclos"
+    },
+    "cycle": [
+      {
+        "name": "src/stores/useSociosStore.ts",
+        "dependencyTypes": [
+          "local",
+          "dynamic-import"
+        ]
+      },
+      {
+        "name": "src/stores/recarga.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/useCierresStore.ts",
+        "dependencyTypes": [
+          "local",
+          "dynamic-import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "src/stores/useCierresStore.ts",
+    "to": "src/stores/useVentasStore.ts",
+    "unresolvedTo": "./useVentasStore",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "sin-ciclos"
+    },
+    "cycle": [
+      {
+        "name": "src/stores/useVentasStore.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/recarga.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/useCierresStore.ts",
+        "dependencyTypes": [
+          "local",
+          "dynamic-import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "src/stores/useComprasStore.ts",
+    "to": "src/stores/useCapitalStore.ts",
+    "unresolvedTo": "./useCapitalStore",
+    "dependencyTypes": [
+      "local",
+      "dynamic-import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "sin-ciclos"
+    },
+    "cycle": [
+      {
+        "name": "src/stores/useCapitalStore.ts",
+        "dependencyTypes": [
+          "local",
+          "dynamic-import"
+        ]
+      },
+      {
+        "name": "src/stores/useCierresStore.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/useComprasStore.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "src/stores/useEmpleadoStore.ts",
+    "to": "src/stores/useNubeStore.ts",
+    "unresolvedTo": "./useNubeStore",
+    "dependencyTypes": [
+      "local",
+      "dynamic-import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "sin-ciclos"
+    },
+    "cycle": [
+      {
+        "name": "src/stores/useNubeStore.ts",
+        "dependencyTypes": [
+          "local",
+          "dynamic-import"
+        ]
+      },
+      {
+        "name": "src/stores/useEmpleadoStore.ts",
+        "dependencyTypes": [
+          "local",
+          "dynamic-import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "src/stores/useEmpleadoStore.ts",
+    "to": "src/stores/useRedTiendaStore.ts",
+    "unresolvedTo": "./useRedTiendaStore",
+    "dependencyTypes": [
+      "local",
+      "dynamic-import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "sin-ciclos"
+    },
+    "cycle": [
+      {
+        "name": "src/stores/useRedTiendaStore.ts",
+        "dependencyTypes": [
+          "local",
+          "dynamic-import"
+        ]
+      },
+      {
+        "name": "src/stores/useEmpleadoStore.ts",
+        "dependencyTypes": [
+          "local",
+          "dynamic-import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "src/stores/useFiadosStore.ts",
+    "to": "src/stores/useCajaStore.ts",
+    "unresolvedTo": "./useCajaStore",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "sin-ciclos"
+    },
+    "cycle": [
+      {
+        "name": "src/stores/useCajaStore.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/useCapitalStore.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/useCierresStore.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/useAjustesStore.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/recarga.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/useFiadosStore.ts",
+        "dependencyTypes": [
+          "local",
+          "dynamic-import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "src/stores/useFiadosStore.ts",
+    "to": "src/stores/useNotificacionesStore.ts",
+    "unresolvedTo": "./useNotificacionesStore",
+    "dependencyTypes": [
+      "local",
+      "dynamic-import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "sin-ciclos"
+    },
+    "cycle": [
+      {
+        "name": "src/stores/useNotificacionesStore.ts",
+        "dependencyTypes": [
+          "local",
+          "dynamic-import"
+        ]
+      },
+      {
+        "name": "src/stores/useCajaStore.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/useCapitalStore.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/useCierresStore.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/useAjustesStore.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/recarga.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/useFiadosStore.ts",
+        "dependencyTypes": [
+          "local",
+          "dynamic-import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "src/stores/useInsightsStore.ts",
+    "to": "src/stores/useFiadosStore.ts",
+    "unresolvedTo": "./useFiadosStore",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "sin-ciclos"
+    },
+    "cycle": [
+      {
+        "name": "src/stores/useFiadosStore.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/useNotificacionesStore.ts",
+        "dependencyTypes": [
+          "local",
+          "dynamic-import"
+        ]
+      },
+      {
+        "name": "src/stores/useInsightsStore.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "src/stores/useNotificacionesStore.ts",
+    "to": "src/stores/useInsightsStore.ts",
+    "unresolvedTo": "./useInsightsStore",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "sin-ciclos"
+    },
+    "cycle": [
+      {
+        "name": "src/stores/useInsightsStore.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/useCierresStore.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/useAjustesStore.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/recarga.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/useCajaStore.ts",
+        "dependencyTypes": [
+          "local",
+          "dynamic-import"
+        ]
+      },
+      {
+        "name": "src/stores/useVentasStore.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/useFiadosStore.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/useNotificacionesStore.ts",
+        "dependencyTypes": [
+          "local",
+          "dynamic-import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "src/stores/useNubeStore.ts",
+    "to": "src/stores/recarga.ts",
+    "unresolvedTo": "./recarga",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "sin-ciclos"
+    },
+    "cycle": [
+      {
+        "name": "src/stores/recarga.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/useCajaStore.ts",
+        "dependencyTypes": [
+          "local",
+          "dynamic-import"
+        ]
+      },
+      {
+        "name": "src/stores/useVentasStore.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/useFiadosStore.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/empleadosDormidos.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/useEmpleadoStore.ts",
+        "dependencyTypes": [
+          "local",
+          "dynamic-import"
+        ]
+      },
+      {
+        "name": "src/stores/useNubeStore.ts",
+        "dependencyTypes": [
+          "local",
+          "dynamic-import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "src/stores/useNubeStore.ts",
+    "to": "src/stores/useRedTiendaStore.ts",
+    "unresolvedTo": "./useRedTiendaStore",
+    "dependencyTypes": [
+      "local",
+      "dynamic-import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "sin-ciclos"
+    },
+    "cycle": [
+      {
+        "name": "src/stores/useRedTiendaStore.ts",
+        "dependencyTypes": [
+          "local",
+          "dynamic-import"
+        ]
+      },
+      {
+        "name": "src/stores/useNubeStore.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "src/stores/useRedTiendaStore.ts",
+    "to": "src/stores/empleadosDormidos.ts",
+    "unresolvedTo": "./empleadosDormidos",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "sin-ciclos"
+    },
+    "cycle": [
+      {
+        "name": "src/stores/empleadosDormidos.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/useEmpleadoStore.ts",
+        "dependencyTypes": [
+          "local",
+          "dynamic-import"
+        ]
+      },
+      {
+        "name": "src/stores/useRedTiendaStore.ts",
+        "dependencyTypes": [
+          "local",
+          "dynamic-import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "src/stores/useRedTiendaStore.ts",
+    "to": "src/stores/recarga.ts",
+    "unresolvedTo": "./recarga",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "sin-ciclos"
+    },
+    "cycle": [
+      {
+        "name": "src/stores/recarga.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/useCajaStore.ts",
+        "dependencyTypes": [
+          "local",
+          "dynamic-import"
+        ]
+      },
+      {
+        "name": "src/stores/useVentasStore.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/useFiadosStore.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/empleadosDormidos.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/useEmpleadoStore.ts",
+        "dependencyTypes": [
+          "local",
+          "dynamic-import"
+        ]
+      },
+      {
+        "name": "src/stores/useRedTiendaStore.ts",
+        "dependencyTypes": [
+          "local",
+          "dynamic-import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "src/stores/useTurnosStore.ts",
+    "to": "src/stores/useCapitalStore.ts",
+    "unresolvedTo": "./useCapitalStore",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "sin-ciclos"
+    },
+    "cycle": [
+      {
+        "name": "src/stores/useCapitalStore.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/useCierresStore.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/useAjustesStore.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/recarga.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/useTurnosStore.ts",
+        "dependencyTypes": [
+          "local",
+          "dynamic-import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "src/stores/useTurnosStore.ts",
+    "to": "src/stores/useFiadosStore.ts",
+    "unresolvedTo": "./useFiadosStore",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "sin-ciclos"
+    },
+    "cycle": [
+      {
+        "name": "src/stores/useFiadosStore.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/empleadosDormidos.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/useTurnosStore.ts",
+        "dependencyTypes": [
+          "local",
+          "dynamic-import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "src/stores/useTurnosStore.ts",
+    "to": "src/stores/useSociosStore.ts",
+    "unresolvedTo": "./useSociosStore",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "sin-ciclos"
+    },
+    "cycle": [
+      {
+        "name": "src/stores/useSociosStore.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/recarga.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/useTurnosStore.ts",
+        "dependencyTypes": [
+          "local",
+          "dynamic-import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "src/stores/useTurnosStore.ts",
+    "to": "src/stores/useVentasStore.ts",
+    "unresolvedTo": "./useVentasStore",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "sin-ciclos"
+    },
+    "cycle": [
+      {
+        "name": "src/stores/useVentasStore.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/recarga.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/useTurnosStore.ts",
+        "dependencyTypes": [
+          "local",
+          "dynamic-import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "src/stores/useVentasStore.ts",
+    "to": "src/stores/useFiadosStore.ts",
+    "unresolvedTo": "./useFiadosStore",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "sin-ciclos"
+    },
+    "cycle": [
+      {
+        "name": "src/stores/useFiadosStore.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/empleadosDormidos.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/useEmpleadoStore.ts",
+        "dependencyTypes": [
+          "local",
+          "dynamic-import"
+        ]
+      },
+      {
+        "name": "src/stores/useNubeStore.ts",
+        "dependencyTypes": [
+          "local",
+          "dynamic-import"
+        ]
+      },
+      {
+        "name": "src/stores/recarga.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/stores/useVentasStore.ts",
+        "dependencyTypes": [
+          "local",
+          "dynamic-import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "dependency",
+    "from": "src/utils/errorClaro.ts",
+    "to": "src/services/backupFolder.ts",
+    "unresolvedTo": "../services/backupFolder",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "utils-es-hoja"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/utils/formato.ts",
+    "to": "src/services/logger.ts",
+    "unresolvedTo": "../services/logger",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "utils-es-hoja"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/utils/haptics.ts",
+    "to": "src/services/logger.ts",
+    "unresolvedTo": "../services/logger",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "utils-es-hoja"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/utils/haptics.ts",
+    "to": "src/services/platform.ts",
+    "unresolvedTo": "../services/platform",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "utils-es-hoja"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/utils/persistencia.ts",
+    "to": "src/sync/tipos.ts",
+    "unresolvedTo": "../sync/tipos",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "utils-es-hoja"
+    }
+  }
+]

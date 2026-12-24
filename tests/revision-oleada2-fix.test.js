@@ -866,7 +866,7 @@ describe('P3 baratos de la revisión', () => {
       id: 'x1',
       ts: Date.now(),
       dispositivo: 'dev-b',
-      datos: { id: 'x1', fecha: FECHA, monto: 10, ...datos },
+      datos: { id: 'x1', fecha: FECHA, monto: 10, concepto: 'X', ...datos },
     });
     expect(validarFilaRemota(fila('capital', { gastoId: 'g1', traspasoId: 't1', anulado: false }))).toBeNull();
     expect(validarFilaRemota(fila('capital', { gastoId: 42 }))).toContain('gastoId');
@@ -886,6 +886,7 @@ describe('P3 baratos de la revisión', () => {
       datos: {
         id: 'c1',
         fecha: FECHA,
+        productoId: 'p1',
         cantidad: 2,
         costo: 50,
         total: 100,

@@ -134,6 +134,22 @@
  * 1.632 → 1.631 KiB (medido + ~0,5 KiB; cualquier crecimiento
  * nuevo exige justificar qué entra, como siempre).
  *
+ * Oleada robustez, zona idempotencia 2026-12-23 (tanda 4): build
+ * 1.637,47 KiB en 125 entradas (+7,00 sobre la base 569ea0f,
+ * 1.630,47). Lo que entra es el diario de intención ante apagón y
+ * la idempotencia fuerte de compra/abono/gasto/arqueo/retiro: vive
+ * en el arranque y en cada escritura de dinero, así que no puede
+ * salir del precache ni cargarse bajo demanda (un apagón sin red
+ * es justo el caso que protege). Presupuesto 1.631 → 1.640 KiB
+ * (medido + ~2,5 KiB, el margen de siempre).
+ *
+ * Integración robustez 7.4.1 (2026-12-23): build integrado
+ * 1.597,54 KiB en 128 entradas (−32,93 sobre la base 569ea0f,
+ * 1.630,47): puertas adelgaza ~47 KiB de precache (validación
+ * remota/respaldo reescrita parse-una-vez) y eso absorbe el diario
+ * de idempotencia (+7), dinero, parches y la reparación de espejos.
+ * Trinquete: presupuesto 1.640 → 1.600 KiB (medido + ~2,5 KiB).
+ *
  * Uso: node scripts/medir-precache.mjs [dist]
  * En CI corre tras el build en quality.yml (gate: si crece, rojo).
  * Avisa (warning, sin fallar) al pasar del 99 % del presupuesto.
@@ -145,7 +161,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 /** Presupuesto del precache en KiB (ver cabecera). */
-export const PRESUPUESTO_PRECACHE_KIB = 1631;
+export const PRESUPUESTO_PRECACHE_KIB = 1600;
 
 /** URLs del manifiesto de precache embebido en el service worker. */
 export function extraerUrlsPrecache(swTexto) {

@@ -556,7 +556,7 @@
                caja», que aquí sería falso (el pago inicial sí entra). -->
           <div v-if="cobroModal.metodoPago === 'fiado' && cobroModal.fiarLoQueFalta" class="calc-total u-4d1411da">
             <div class="row">
-              <span>Pagó {{ fmt(n(cobroModal.recibido)) }} ahora · fía {{ fmt(cobroModal.falta) }}</span>
+              <span>Pagó {{ fmt(nDinero(cobroModal.recibido)) }} ahora · fía {{ fmt(cobroModal.falta) }}</span>
               <button type="button" class="link-btn" @click="fiarTodoElTotal">Fiar todo el total</button>
             </div>
           </div>
@@ -684,7 +684,7 @@
               <div v-else-if="cobroModal.sobra > 0.01" class="row">
                 <span>Vuelto</span><b class="pos">{{ fmt(cobroModal.sobra) }}</b>
               </div>
-              <div v-else-if="n(cobroModal.recibido) > 0" class="row">
+              <div v-else-if="nDinero(cobroModal.recibido) > 0" class="row">
                 <span>Estado</span><b class="pos">Exacto ✓</b>
               </div>
               <div v-else class="row"><span>Pago</span><b class="pos">Exacto ✓</b></div>
@@ -693,7 +693,7 @@
                  elegir cliente; el pago inicial entra a caja como abono
                  enlazado y la deuda nace solo por la falta. -->
             <button
-              v-if="cobroModal.falta > 0.01 && n(cobroModal.recibido) > 0"
+              v-if="cobroModal.falta > 0.01 && nDinero(cobroModal.recibido) > 0"
               type="button"
               class="btn ghost u-4d1411da"
               @click="fiarLoQueFalta"
@@ -733,7 +733,7 @@
 import { ref, computed, defineAsyncComponent, nextTick, onMounted, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';
-import { n, m } from '../utils/numero';
+import { n, m, nDinero } from '../utils/numero';
 import { fmt, fmtCant, fmtFH } from '../utils/formato';
 import { itemsVenta, METODOS_PAGO_VENTA_UI, etiquetaMetodoPago, estadoPrecioLinea } from '../types';
 import type { ItemCarrito } from '../types';
