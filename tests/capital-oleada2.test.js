@@ -737,7 +737,7 @@ describe('superficie Caja', () => {
     await vi.waitFor(async () => expect(await db.retiros.count()).toBe(1));
     await flushPromises();
     expect(w.text()).toContain('Capitalizó ganancias');
-    expect(w.findAll('button').some((x) => x.text().trim() === 'Corregir')).toBe(true);
+    expect(w.findAll('button').some((x) => x.attributes('title') === 'Corregir')).toBe(true);
     w.unmount();
   });
 });

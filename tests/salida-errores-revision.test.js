@@ -891,7 +891,7 @@ describe('P3 centavo, resumen y tope', () => {
     await flushPromises();
     await w
       .findAll('button')
-      .find((b) => b.text().trim() === 'Corregir')
+      .find((b) => b.attributes('title') === 'Corregir')
       .trigger('click');
     await flushPromises();
     const input = w.find('input[id^="corregir-valor-"]');

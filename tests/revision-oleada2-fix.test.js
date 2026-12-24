@@ -578,7 +578,7 @@ describe('P1-5 teléfono viejo OTA antes de deshacer/elegir cierre', () => {
     });
     const w = mount(CajaView, { global: { components: { Icon: AppIcon }, stubs: { teleport: true } } });
     await flushPromises();
-    const boton = () => w.findAll('button').filter((b) => b.text().trim() === 'Deshacer')[0];
+    const boton = () => w.findAll('button').filter((b) => b.attributes('title') === 'Deshacer')[0];
     await vi.waitFor(() => expect(boton()).toBeTruthy());
     await boton().trigger('click');
     await vi.waitFor(() => expect(useUIStore().confirm.activo).toBe(true));

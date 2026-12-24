@@ -672,12 +672,13 @@ describe('plausibilidad al abonar y monto registrado', () => {
 });
 
 describe('ListaAbonosFiado: ver, corregir, anular, revivir y PIN', () => {
-  const boton = (w, texto) => w.findAll('button').find((b) => b.text() === texto);
-  const botonContiene = (w, texto) => w.findAll('button').find((b) => b.text().includes(texto));
+  const boton = (w, texto) => w.findAll('button').find((b) => b.text() === texto || b.attributes('title') === texto);
+  const botonContiene = (w, texto) =>
+    w.findAll('button').find((b) => b.text().includes(texto) || (b.attributes('title') || '').includes(texto));
 
   /** Toca Corregir y espera a que el diálogo abra (lee la caja fresca). */
   async function tocarCorregir(w, indice = 0) {
-    const botones = w.findAll('button').filter((b) => b.text() === 'Corregir');
+    const botones = w.findAll('button').filter((b) => b.attributes('title') === 'Corregir');
     await botones[indice].trigger('click');
     await esperar(() => w.find('input[inputmode="decimal"]').exists());
   }
@@ -700,15 +701,15 @@ describe('ListaAbonosFiado: ver, corregir, anular, revivir y PIN', () => {
         { id: 'ab3', fecha: F_ABONO, monto: 300, movId: 'mc3' },
       ],
     });
-    expect(botonContiene(w, 'Ver abonos (3)')).toBeTruthy();
+    expect(botonContiene(w, 'Ver abonos').text()).toContain('3');
     await botonContiene(w, 'Ver abonos').trigger('click');
     await flushPromises();
     expect(w.text()).toContain('$100.00');
     expect(w.text()).toContain('$200.00');
     expect(w.text()).toContain('$300.00');
     expect(w.text()).toContain('primero');
-    expect(w.findAll('button').filter((b) => b.text() === 'Corregir')).toHaveLength(3);
-    expect(w.findAll('button').filter((b) => b.text() === 'Recibo')).toHaveLength(3);
+    expect(w.findAll('button').filter((b) => b.attributes('title') === 'Corregir')).toHaveLength(3);
+    expect(w.findAll('button').filter((b) => b.attributes('title') === 'Recibo')).toHaveLength(3);
     w.unmount();
   });
 
@@ -716,7 +717,7 @@ describe('ListaAbonosFiado: ver, corregir, anular, revivir y PIN', () => {
     const w = await montarLista({}, { permitirCorregir: false });
     await botonContiene(w, 'Ver abonos').trigger('click');
     await flushPromises();
-    expect(w.findAll('button').filter((b) => b.text() === 'Corregir')).toHaveLength(0);
+    expect(w.findAll('button').filter((b) => b.attributes('title') === 'Corregir')).toHaveLength(0);
     w.unmount();
   });
 

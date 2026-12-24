@@ -58,27 +58,30 @@
             <span>{{ fmt(it.precio * it.cantidad) }}</span>
             <button
               v-if="editable && !venta.anulada && !it.anulado && it.cantidad > 0"
-              class="link-btn u-e7e92c4c"
+              class="hist-icon-btn peligro"
+              title="Quitar"
               @click.stop="emit('quitar', idx)"
               :aria-label="'Quitar ' + it.nombre + ' de esta venta'"
             >
-              Quitar
+              <icon name="x" :size="18" color="var(--bad-d)"></icon>
             </button>
             <button
               v-if="!venta.anulada && !it.anulado && it.cantidad > 0"
-              class="link-btn u-e7e92c4c"
+              class="hist-icon-btn"
+              title="Devolver"
               @click.stop="emit('devolver', idx)"
               :aria-label="'Devolver ' + it.nombre + ' de esta venta'"
             >
-              Devolver
+              <icon name="undo" :size="18"></icon>
             </button>
             <button
               v-if="!venta.anulada && !it.anulado && it.cantidad > 0"
-              class="link-btn u-e7e92c4c"
+              class="hist-icon-btn"
+              title="Cambiar"
               @click.stop="emit('cambiar', idx)"
               :aria-label="'Cambiar ' + it.nombre + ' por otro producto'"
             >
-              Cambiar
+              <icon name="swap" :size="18"></icon>
             </button>
             <span v-if="it.anulado" class="badge arch u-de0c8012">ANULADO</span>
           </div>
@@ -98,22 +101,25 @@
          registro original. Una venta anulada no se repite.
          Devoluciones: con devoluciones ya no se anula entera (la
          corrección es la devolución misma). -->
-    <div v-if="mostrarAnular || !venta.anulada" class="hist-venta-acciones u-3c03a7ed">
+    <div v-if="mostrarAnular || !venta.anulada" class="hist-venta-acciones hist-acciones">
       <button
         v-if="!venta.anulada"
-        class="link-btn"
+        class="hist-icon-btn"
+        title="Repetir"
         @click="emit('repetir')"
         :aria-label="'Repetir la venta del ' + fmtFH(venta.fecha)"
       >
-        <icon name="refresh" :size="14"></icon> Repetir
+        <icon name="refresh" :size="18"></icon>
       </button>
       <template v-if="mostrarAnular">
         <button
           v-if="editable && !venta.anulada && devolucionesVenta(venta).length === 0"
-          class="link-btn bad"
+          class="hist-icon-btn bad"
+          title="Anular"
+          :aria-label="'Anular la venta del ' + fmtFH(venta.fecha)"
           @click="emit('anular')"
         >
-          <icon name="trash" :size="14" color="#fff"></icon> Anular
+          <icon name="trash" :size="18" color="#fff"></icon>
         </button>
         <span v-else-if="venta.anulada" class="badge arch">ANULADA</span>
       </template>

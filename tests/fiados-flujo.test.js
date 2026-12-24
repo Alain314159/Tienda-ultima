@@ -473,7 +473,7 @@ describe('FiadosView', () => {
     const { fiado } = await venderFiado();
     const w = await montar();
     // Abre el modal de abono del primer pendiente.
-    const botones = w.findAll('button.link-btn').filter((b) => b.text() === 'Abonar');
+    const botones = w.findAll('button.hist-icon-btn').filter((b) => b.attributes('title') === 'Abonar');
     expect(botones.length).toBeGreaterThan(0);
     await botones[0].trigger('click');
     await w.find('#abono-monto').setValue('10');

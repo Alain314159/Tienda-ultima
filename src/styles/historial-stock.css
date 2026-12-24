@@ -161,6 +161,128 @@
   flex-shrink: 0;
 }
 
+/* Acciones de tarjeta de historial como iconos en fila (orden de
+   Alain 2026-12-24, oleada 7.11 zona G): antes eran dos (o más)
+   pastillas grandes con texto apiladas en columna a la derecha y la
+   tarjeta salía ancha y alta. Ahora cada acción es un icono de
+   44×44 px (objetivo táctil completo, en px para que la fuente
+   pequeña no lo encoja), uno al lado del otro, con la palabra corta
+   en `title` y el nombre completo en `aria-label`. Mismo diseño
+   anterior: pastilla clara con borde y radio de .link-btn; la
+   acción destructiva principal (anular venta) sigue en rojo sólido
+   (.bad) y las secundarias de peligro en tinte rosa (.peligro),
+   como los .icon-btn.bad de antes. */
+.hist-acciones {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.hist-icon-btn {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--card);
+  border: 1.5px solid var(--brd-2);
+  border-radius: 0.65rem;
+  color: var(--pri-txt);
+  cursor: pointer;
+  font-family: inherit;
+  font-weight: 800;
+  font-size: 0.875rem;
+  text-decoration: none;
+  touch-action: manipulation;
+}
+
+.hist-icon-btn:active {
+  transform: scale(0.97);
+}
+
+.hist-icon-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.hist-icon-btn.bad {
+  background: linear-gradient(135deg, #dc2626 0%, #991b1b 100%);
+  border-color: transparent;
+  color: #fff;
+}
+
+.hist-icon-btn.peligro {
+  background: rgba(239, 68, 68, 0.12);
+  border-color: transparent;
+  color: var(--bad-d);
+}
+
+/* Icono con un número al lado (p. ej. «Ver abonos (3)» → ojo + 3):
+   el ancho crece lo justo, el alto sigue siendo 44 px. */
+.hist-icon-btn.con-numero {
+  width: auto;
+  padding: 0 0.6rem;
+  gap: 0.3rem;
+}
+
+/* Fiados (vencidos/pendientes e historial en la ficha): son hasta
+   cinco acciones; en fila junto al texto no caben a 390 px, así que
+   la tarjeta envuelve y los iconos van en una fila bajo el texto,
+   alineados a la derecha. La tarjeta pierde la columna de
+   pastillas (antes ~240 px de alto) y el texto gana todo el ancho. */
+.item-fiado-hist {
+  flex-wrap: wrap;
+}
+
+/* Especificidad alta a propósito: la info lleva la utilidad
+   u-634a28be (flex: 1 con selector triple) y ganaba a esta regla,
+   dejando el texto aplastado junto a los iconos. */
+.item.item-fiado-hist.item-fiado-hist > .info {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
+.item-fiado-hist .hist-acciones {
+  margin-left: auto;
+}
+
+/* Tarjetas con monto + varios iconos (compras, ajustes): el texto
+   conserva un ancho mínimo legible y, si no cabe todo en una fila,
+   los iconos bajan a su propia fila a la derecha en vez de aplastar
+   el texto a letra por renglón (mismo criterio que el historial de
+   Caja, .item-historial-caja). */
+.item-hist-envuelve {
+  flex-wrap: wrap;
+}
+
+.item-hist-envuelve .info {
+  flex: 1 1 11rem;
+  min-width: 0;
+}
+
+.item-hist-envuelve .hist-acciones {
+  margin-left: auto;
+}
+
+/* Cabecera de tarjeta con cifra + iconos (cierres, turnos cerrados):
+   el título se queda el ancho sobrante y la cifra va pegada a los
+   iconos, sin una fila extra solo para el botón. */
+.hist-cabecera-acciones {
+  gap: 0.5rem;
+}
+
+.hist-cabecera-acciones > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
 /* Historial de Caja: monto + «No era gasto» + «Repetir» + editar +
    eliminar no caben junto al texto a 390 px; sin envoltura, la
    columna de texto se aplastaba a ancho cero (letra por renglón).

@@ -65,7 +65,7 @@ async function guardar(w) {
   await flushPromises();
 }
 function botonTexto(w, texto) {
-  return w.findAll('button').find((b) => b.text().includes(texto));
+  return w.findAll('button').find((b) => b.text().includes(texto) || b.attributes('title') === texto);
 }
 
 beforeEach(async () => {

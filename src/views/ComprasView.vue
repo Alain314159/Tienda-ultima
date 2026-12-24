@@ -285,7 +285,7 @@
         <div
           v-for="c in histComprasMostrados"
           :key="c.id"
-          class="item"
+          class="item item-hist-envuelve"
           :class="{ anulada: c.anulada }"
           :id="'ref-' + c.id"
         >
@@ -299,37 +299,45 @@
               ><span v-if="textoCorreccion(c)"> · {{ textoCorreccion(c) }}</span>
             </div>
           </div>
-          <div class="act-btns">
+          <div class="act-btns hist-acciones">
             <b class="neg">{{ fmt(c.total) }}</b>
             <button
               v-if="!c.anulada"
-              class="link-btn"
+              class="hist-icon-btn"
+              title="Repetir"
               @click="repetirCompra(c.id)"
               :aria-label="'Repetir compra de ' + c.productoNombre"
             >
-              Repetir
+              <icon name="refresh" :size="18"></icon>
             </button>
             <template v-if="loteSinVentas(c.id) && !c.anulada">
-              <button class="icon-btn" @click="editarCompra(c.id)" :aria-label="'Editar compra de ' + c.productoNombre">
-                <icon name="edit" :size="15" :color="'var(--txt)'"></icon>
+              <button
+                class="hist-icon-btn"
+                title="Editar"
+                @click="editarCompra(c.id)"
+                :aria-label="'Editar compra de ' + c.productoNombre"
+              >
+                <icon name="edit" :size="18"></icon>
               </button>
               <button
-                class="icon-btn bad"
+                class="hist-icon-btn peligro"
+                title="Anular"
                 @click="anularCompra(c.id)"
                 :aria-label="'Anular compra de ' + c.productoNombre"
               >
-                <icon name="x" :size="15" color="var(--bad-d)"></icon>
+                <icon name="x" :size="18" color="var(--bad-d)"></icon>
               </button>
             </template>
             <!-- Oleada 2: la compra ya vendida no se edita ni se
                  anula, pero su costo total sí se corrige guiado. -->
             <button
               v-else-if="!c.anulada"
-              class="link-btn"
+              class="hist-icon-btn"
+              title="Corregir"
               @click="abrirCorregirCompra(c)"
               :aria-label="'Corregir costo de la compra de ' + c.productoNombre"
             >
-              Corregir
+              <icon name="edit" :size="18"></icon>
             </button>
             <span v-else class="lock">ANULADA</span>
           </div>
@@ -390,11 +398,12 @@
             <b class="neg">{{ fmt(c.total) }}</b>
             <button
               v-if="!c.anulada"
-              class="link-btn"
+              class="hist-icon-btn"
+              title="Repetir"
               @click="repetirCompra(c.id)"
               :aria-label="'Repetir compra de ' + c.productoNombre"
             >
-              Repetir
+              <icon name="refresh" :size="18"></icon>
             </button>
           </div>
           <div v-if="hist.hayMasGrupo(g.items, g.cierre.id)" class="hist-mas">

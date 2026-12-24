@@ -149,16 +149,17 @@
                 {{ textoRastroArqueo(c) }}
               </div>
             </div>
-            <div class="act-btns">
+            <div class="act-btns hist-acciones">
               <b :class="Math.abs(n(a.faltanteSobrante)) < 0.01 ? 'pos' : 'neg'">{{
                 Math.abs(n(a.faltanteSobrante)) < 0.01 ? '✓' : fmt(a.faltanteSobrante)
               }}</b>
               <button
-                class="link-btn"
+                class="hist-icon-btn"
+                title="Corregir"
                 :aria-label="'Corregir arqueo del ' + fmtFH(a.fecha)"
                 @click="abrirCorregirArqueo(a)"
               >
-                Corregir
+                <icon name="edit" :size="18"></icon>
               </button>
             </div>
           </div>
@@ -438,9 +439,31 @@
       </h2>
       <div v-if="cierres.length === 0" class="empty">Sin cierres todavía.</div>
       <div v-for="c in cierresMostrados" :key="c.id" class="item u-9bda1490">
-        <div class="u-d630cb23">
+        <div class="u-d630cb23 hist-cabecera-acciones">
           <div class="nm">{{ c.periodo }}</div>
           <b :class="c.ganancia >= 0 ? 'pos' : 'neg'">{{ fmt(c.ganancia) }}</b>
+          <div v-if="esCierreEnConflicto(c.id) || puedeDeshacerCierre(c)" class="hist-acciones">
+            <button
+              v-if="esCierreEnConflicto(c.id)"
+              class="hist-icon-btn"
+              title="Elegir"
+              :aria-label="'Elegir este cierre: ' + c.periodo"
+              @click="elegirCierre(c)"
+              :disabled="deshaciendoCierre"
+            >
+              <icon name="check" :size="18"></icon>
+            </button>
+            <button
+              v-if="puedeDeshacerCierre(c)"
+              class="hist-icon-btn"
+              title="Deshacer"
+              :aria-label="'Deshacer el cierre: ' + c.periodo"
+              @click="deshacerCierre(c)"
+              :disabled="deshaciendoCierre"
+            >
+              <icon name="undo" :size="18"></icon>
+            </button>
+          </div>
         </div>
         <div class="det u-de0c8012">
           Cerrado {{ fmtFecha(c.fechaCierre || c.fecha || '') }}
@@ -454,11 +477,7 @@
         <div v-else-if="c.descartadoPorSolape" class="det">Descartado (mismo período) · no cuenta</div>
         <div v-else-if="esCierreEnConflicto(c.id)" class="det">
           Dos cierres del mismo tiempo (uno por teléfono). Sin elegir, ninguno cuenta en ganancia.
-          <button class="link-btn" @click="elegirCierre(c)" :disabled="deshaciendoCierre">Elegir este</button>
         </div>
-        <button v-if="puedeDeshacerCierre(c)" class="link-btn" @click="deshacerCierre(c)" :disabled="deshaciendoCierre">
-          Deshacer
-        </button>
         <div class="u-e9e7d219" v-if="c.cogs !== undefined">
           <div class="u-42a53c7d">
             Ventas: <b class="pos">{{ fmt(c.ventas) }}</b>
@@ -520,60 +539,66 @@
             {{ it.fecha ? fmtFH(it.fecha) || '⚠ fecha inválida' : '' }}{{ it.detalle ? ' · ' + it.detalle : '' }}
           </div>
         </div>
-        <div class="act-btns">
+        <div class="act-btns hist-acciones">
           <b :class="it.signo === '-' ? 'neg' : it.signo === '+' ? 'pos' : ''"
             >{{ it.signo === '=' ? '' : it.signo }}{{ fmt(it.monto) }}</b
           >
           <button
             v-if="it.corregible"
-            class="link-btn"
+            class="hist-icon-btn"
+            title="Corregir"
             :aria-label="'Corregir: ' + it.titulo"
             @click="abrirCorregirDueno(it.corregible)"
           >
-            Corregir
+            <icon name="edit" :size="18"></icon>
           </button>
           <!-- Devengado de una deuda: en Caja no se edita, elimina ni
                reclasifica; se redirige a Proveedores. -->
           <button
             v-if="it.gastoPasivoId"
-            class="link-btn"
+            class="hist-icon-btn"
+            title="Proveedores"
             @click="irAProveedores"
             :aria-label="'Ver en Proveedores: ' + it.titulo"
           >
-            Proveedores
+            <icon name="users" :size="18"></icon>
           </button>
           <template v-else>
             <button
               v-if="it.gastoId && it.gastoCorregible"
-              class="link-btn"
+              class="hist-icon-btn"
+              title="No era gasto"
               @click="abrirNoEraGasto(it.gastoId)"
               :aria-label="'No era gasto: ' + it.titulo"
             >
-              No era gasto
+              <icon name="swap" :size="18"></icon>
             </button>
             <button
               v-if="it.gastoId"
-              class="link-btn"
+              class="hist-icon-btn"
+              title="Repetir"
               @click="repetirGastoHistorial(it.gastoId)"
               :aria-label="'Repetir gasto: ' + it.titulo"
             >
-              Repetir
+              <icon name="refresh" :size="18"></icon>
             </button>
             <button
               v-if="it.gastoId"
-              class="icon-btn"
+              class="hist-icon-btn"
+              title="Editar"
               @click="editarGastoHistorial(it.gastoId)"
               :aria-label="'Editar gasto: ' + it.titulo"
             >
-              <icon name="edit" :size="15" :color="'var(--txt)'"></icon>
+              <icon name="edit" :size="18"></icon>
             </button>
             <button
               v-if="it.gastoId"
-              class="icon-btn bad"
+              class="hist-icon-btn peligro"
+              title="Eliminar"
               @click="eliminarGastoHistorial(it.gastoId)"
               :aria-label="'Eliminar gasto: ' + it.titulo"
             >
-              <icon name="trash" :size="15" color="var(--bad-d)"></icon>
+              <icon name="trash" :size="18" color="var(--bad-d)"></icon>
             </button>
           </template>
         </div>

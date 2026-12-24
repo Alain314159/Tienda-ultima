@@ -255,9 +255,9 @@ describe('W5 §9: un solo botón «Anular» por venta', () => {
     await fila.trigger('click');
     await flushPromises();
 
-    const anular = w.findAll('button').filter((b) => b.text().trim() === 'Anular');
+    const anular = w.findAll('button').filter((b) => b.attributes('title') === 'Anular');
     expect(anular).toHaveLength(1);
-    const quitar = w.findAll('button').filter((b) => b.text().trim() === 'Quitar');
+    const quitar = w.findAll('button').filter((b) => b.attributes('title') === 'Quitar');
     expect(quitar).toHaveLength(1);
     expect(quitar[0].attributes('aria-label')).toContain('Aceite');
     w.unmount();

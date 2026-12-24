@@ -108,7 +108,7 @@ async function montarFiados(query = {}) {
 }
 
 function botonSaldar(w) {
-  return w.findAll('button').find((b) => b.text().startsWith('Saldar $'));
+  return w.findAll('button').find((b) => b.attributes('title') === 'Saldar');
 }
 
 beforeEach(async () => {
@@ -137,7 +137,8 @@ describe('saldar 1 toque + deshacer durable', () => {
     const { w } = await montarFiados();
     const barra = mount(BarraDeshacer, { global: { components: { Icon: AppIcon } } });
     const btn = botonSaldar(w);
-    expect(btn.text()).toContain('Saldar $300.00');
+    expect(btn.attributes('aria-label')).toContain('Saldar');
+    expect(btn.attributes('aria-label')).toContain('$300.00');
     await btn.trigger('click');
     await vi.waitFor(async () => {
       expect((await db.fiados.get(f.id)).estado).toBe('pagado');

@@ -294,7 +294,7 @@ describe('punto 10: abonar desde la ficha de cliente sin salir', () => {
       props: { id: 'c1' },
       global: { components: { Icon: AppIcon }, stubs: { teleport: true }, plugins: [router] },
     });
-    await esperar(() => w.text().includes('María') && w.text().includes('Abonar'));
+    await esperar(() => w.text().includes('María') && w.find('[aria-label="Abonar al fiado de María"]').exists());
     await w.find('[aria-label="Abonar al fiado de María"]').trigger('click');
     await flushPromises();
     await w.find('#abono-monto').setValue('200');

@@ -52,7 +52,7 @@ async function esperar(cond, ms = 3000) {
 }
 
 async function clickBoton(w, texto) {
-  const btn = w.findAll('button').filter((b) => b.text().includes(texto));
+  const btn = w.findAll('button').filter((b) => b.text().includes(texto) || b.attributes('title') === texto);
   expect(btn.length).toBeGreaterThan(0);
   await btn[0].trigger('click');
   await flushPromises();

@@ -59,7 +59,7 @@ async function montarFicha(props = {}) {
   });
   await flushPromises();
   await vi.waitFor(() => expect(w.text()).toContain('Historial de fiados'));
-  const ver = w.findAll('button').find((b) => b.text().includes('Ver abonos'));
+  const ver = w.findAll('button').find((b) => (b.attributes('title') || '').includes('Ver abonos'));
   if (ver) {
     await ver.trigger('click');
     await flushPromises();
@@ -71,13 +71,13 @@ describe('Clientes: corregir abono según variante', () => {
   it('variante empleado no ofrece Corregir en la ficha', async () => {
     const w = await montarFicha({ varianteEmpleado: true });
     expect(w.text()).toContain('$400.00');
-    expect(w.findAll('button').filter((b) => b.text().trim() === 'Corregir')).toHaveLength(0);
+    expect(w.findAll('button').filter((b) => b.attributes('title') === 'Corregir')).toHaveLength(0);
     w.unmount();
   });
 
   it('dueño sí ofrece Corregir en la ficha', async () => {
     const w = await montarFicha();
-    expect(w.findAll('button').filter((b) => b.text().trim() === 'Corregir').length).toBeGreaterThan(0);
+    expect(w.findAll('button').filter((b) => b.attributes('title') === 'Corregir').length).toBeGreaterThan(0);
     w.unmount();
   });
 });

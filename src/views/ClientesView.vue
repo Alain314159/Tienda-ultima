@@ -110,7 +110,7 @@
       <div class="card">
         <h2 class="card-title"><icon name="list" :size="18" :color="'var(--mut)'"></icon> Historial de fiados</h2>
         <div v-if="fiadosCliente.length === 0" class="empty">Sin fiados registrados</div>
-        <div v-for="f in fiadosClienteMostrados" :key="f.id" class="item">
+        <div v-for="f in fiadosClienteMostrados" :key="f.id" class="item item-fiado-hist">
           <div class="info u-634a28be">
             <div class="nm">
               Venta {{ fmtFH(f.fechaVenta) }} · Total {{ fmt(f.total) }} · Abonado {{ fmt(abonadoDe(f)) }} ·
@@ -139,21 +139,28 @@
             <ListaAbonosFiado :fiado="f" :permitir-corregir="!esVarianteEmpleado" @corregido="trasAbono" />
           </div>
           <!-- Oleada 2: abonar/saldar desde la ficha, sin salir a Fiados. -->
-          <div class="u-3c03a7ed" v-if="saldoPendienteDe(f) > 0">
-            <button class="link-btn" :aria-label="'Abonar al fiado de ' + f.cliente" @click="fiadoAbono = f">
-              Abonar
+          <div class="hist-acciones" v-if="saldoPendienteDe(f) > 0">
+            <button
+              class="hist-icon-btn"
+              title="Abonar"
+              :aria-label="'Abonar al fiado de ' + f.cliente"
+              @click="fiadoAbono = f"
+            >
+              <icon name="dollar" :size="18"></icon>
             </button>
             <button
-              class="link-btn"
+              class="hist-icon-btn"
+              title="Saldar"
               :aria-label="'Saldar el fiado de ' + f.cliente + ' por ' + fmt(saldoPendienteDe(f))"
               :disabled="saldandoId === f.id"
               @click="saldar(f)"
             >
-              Saldar {{ fmt(saldoPendienteDe(f)) }}
+              <icon name="check" :size="18"></icon>
             </button>
             <button
               v-if="!esVarianteEmpleado"
-              class="link-btn"
+              class="hist-icon-btn"
+              :title="f.fechaVencimiento ? 'Prorrogar' : 'Poner fecha'"
               :aria-label="
                 (f.fechaVencimiento ? 'Prorrogar el vencimiento' : 'Poner fecha de vencimiento') +
                 ' del fiado de ' +
@@ -161,7 +168,7 @@
               "
               @click="fiadoProrroga = f"
             >
-              {{ f.fechaVencimiento ? 'Prorrogar' : 'Poner fecha' }}
+              <icon name="calendar-clock" :size="18"></icon>
             </button>
           </div>
         </div>

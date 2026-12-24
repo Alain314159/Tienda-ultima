@@ -2,17 +2,18 @@
   <!-- LISTA DE ABONOS DE UN FIADO (salida a errores §3.1, defecto
        vecino §5.1): antes solo se veía el último abono y un abono mal
        tecleado no tenía salida. Aquí cada abono se ve (fecha, monto,
-       nota, rastro de correcciones) con su Recibo y su botón visible
-       «Corregir». Compartido por Fiados y la ficha de cliente. -->
+       nota, rastro de correcciones) con su icono de recibo y su icono
+       de corregir. Compartido por Fiados y la ficha de cliente. -->
   <div v-if="fiado.abonos && fiado.abonos.length" class="lista-abonos">
     <button
       type="button"
-      class="link-btn"
+      class="hist-icon-btn con-numero"
+      :title="desplegado ? 'Ocultar abonos' : 'Ver abonos'"
       :aria-expanded="desplegado"
       :aria-label="(desplegado ? 'Ocultar' : 'Ver') + ' abonos de ' + fiado.cliente"
       @click="desplegado = !desplegado"
     >
-      {{ desplegado ? 'Ocultar abonos' : 'Ver abonos (' + fiado.abonos.length + ')' }}
+      <icon name="eye" :size="18"></icon> {{ fiado.abonos.length }}
     </button>
     <div v-if="desplegado" class="lista-abonos-detalle">
       <div v-for="a in abonosMostrados" :key="a.id" class="abono-fila">
@@ -28,24 +29,26 @@
             {{ c.motivo }}
           </div>
         </div>
-        <div class="abono-acciones">
+        <div class="abono-acciones hist-acciones">
           <button
             v-if="!a.anulado && a.monto > 0"
             type="button"
-            class="link-btn"
+            class="hist-icon-btn"
+            title="Recibo"
             :aria-label="'Ver recibo del abono de ' + fmt(a.monto) + ' de ' + fiado.cliente"
             @click="recibo.mostrarReciboAbono(fiado, a)"
           >
-            Recibo
+            <icon name="receipt" :size="18"></icon>
           </button>
           <button
             v-if="permitirCorregir"
             type="button"
-            class="link-btn abono-corregir"
+            class="hist-icon-btn abono-corregir"
+            title="Corregir"
             :aria-label="'Corregir el abono de ' + fmt(a.monto) + ' de ' + fiado.cliente"
             @click="abrirCorregir(a)"
           >
-            Corregir
+            <icon name="edit" :size="18"></icon>
           </button>
         </div>
       </div>
@@ -281,15 +284,13 @@ async function guardarCorreccion(datos: DatosCorreccionRegistro): Promise<void> 
   margin-top: 0.15rem;
 }
 
+/* Recibo y Corregir como iconos uno al lado del otro (antes dos
+   pastillas apiladas en columna). */
 .abono-acciones {
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 0.15rem;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
   flex-shrink: 0;
-}
-
-.abono-corregir {
-  font-weight: 700;
 }
 </style>

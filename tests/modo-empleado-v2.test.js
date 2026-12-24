@@ -309,7 +309,7 @@ describe('variante empleado de FiadosView (sub-ruta ventas/abonos)', () => {
     const w = await montar({ varianteEmpleado: true });
     expect(w.text()).toContain('Cobrar abonos');
     expect(w.text()).toContain('Cliente Prueba');
-    expect(w.text()).toContain('Abonar');
+    expect(w.findAll('button').some((b) => b.attributes('title') === 'Abonar')).toBe(true);
     expect(w.text()).not.toContain('Total por cobrar');
     expect(w.text()).not.toContain('Ver directorio de clientes');
     expect(w.text()).not.toContain('Recordar por WhatsApp');

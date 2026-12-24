@@ -116,7 +116,7 @@
     <div class="card">
       <h2 class="card-title"><icon name="alert" :size="18" color="var(--pri-txt)"></icon> Últimos ajustes</h2>
       <div v-if="ajustesVisibles.length === 0" class="empty">Sin ajustes</div>
-      <div v-for="a in ajustesVisibles" :key="a.id" class="item ajuste-item">
+      <div v-for="a in ajustesVisibles" :key="a.id" class="item ajuste-item item-hist-envuelve">
         <div class="info">
           <div class="nm" :class="{ 'ajuste-anulado': efectivo(a).cantidad === 0 && a.anulado }">
             {{ a.productoNombre }}
@@ -131,7 +131,7 @@
             {{ describirCantidad(c.despuesCantidad) }} · {{ c.motivo }}
           </div>
         </div>
-        <div class="act-btns ajuste-acciones">
+        <div class="act-btns ajuste-acciones hist-acciones">
           <b :class="efectivo(a).cantidad > 0 ? 'pos' : 'neg'">
             {{ efectivo(a).cantidad > 0 ? '+' : '' }}{{ fmtCant(efectivo(a).cantidad) }}
           </b>
@@ -143,7 +143,15 @@
           <b v-else-if="efectivo(a).cantidad > 0 && efectivo(a).valor > 0" class="pos">
             +{{ fmt(efectivo(a).valor) }}
           </b>
-          <button type="button" class="btn ghost ajuste-corregir" @click="abrirCorregir(a)">Corregir</button>
+          <button
+            type="button"
+            class="hist-icon-btn ajuste-corregir"
+            title="Corregir"
+            :aria-label="'Corregir ajuste de ' + a.productoNombre"
+            @click="abrirCorregir(a)"
+          >
+            <icon name="edit" :size="18"></icon>
+          </button>
         </div>
       </div>
       <button v-if="hayMasAjustes" type="button" class="btn ghost" @click="verMasAjustes">Ver más</button>
@@ -613,15 +621,11 @@ async function guardarCorregir(datos: DatosCorreccionRegistro): Promise<void> {
   margin-top: 0.15rem;
 }
 
+/* Montos e icono Corregir en una fila (antes columna con la
+   pastilla «Corregir» grande bajo los montos). */
 .ajuste-acciones {
-  flex-direction: column;
-  align-items: flex-end;
+  flex-direction: row;
+  align-items: center;
   gap: 0.35rem;
-}
-
-.ajuste-corregir {
-  width: auto;
-  margin-bottom: 0;
-  padding: 0.45rem 0.8rem;
 }
 </style>
