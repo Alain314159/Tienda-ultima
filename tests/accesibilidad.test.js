@@ -155,7 +155,7 @@ function contraste(fg, bg) {
 describe('contraste >= 4,5:1 (5.1)', () => {
   const pares = [
     // [texto, fondo, descripción]
-    ['#ffffff', '#166534', 'blanco sobre verde badge/botón ok'],
+    ['#ffffff', '#15803d', 'blanco sobre verde badge/botón ok'],
     ['#ffffff', '#b45309', 'blanco sobre ámbar badge/botón warn'],
     ['#ffffff', '#b91c1c', 'blanco sobre rojo badge'],
     ['#ffffff', '#2563eb', 'blanco sobre azul botón pri'],
@@ -174,7 +174,7 @@ describe('contraste >= 4,5:1 (5.1)', () => {
   });
 
   it('el CSS usa los colores oscuros verificados en badges y botones', () => {
-    expect(styles).toMatch(/\.badge\.ok \{\s*background: #166534;/);
+    expect(styles).toMatch(/\.badge\.ok \{\s*background: #15803d;/);
     expect(styles).toMatch(/\.badge\.low \{\s*background: #b45309;/);
     expect(styles).toMatch(/\.badge\.out \{\s*background: #b91c1c;/);
     expect(styles).toContain('--pri-txt: #1d4ed8');
