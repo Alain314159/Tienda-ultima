@@ -6,8 +6,8 @@
  * ANTES de tocar la BD y se persiste en localStorage con la huella
  * del carrito; un reintento con la misma huella reutiliza el id y
  * comprueba si ya quedó guardada, así nunca se cobra dos veces.
- * Compra, abono, gasto, arqueo y retiro solo tenían anti-doble-toque
- * en memoria: un apagón tras confirmar (o un timeout sin confirmar)
+ * Compra, abono, gasto, arqueo, retiro, añadir inversión y
+ * capitalizar ganancias solo tenían anti-doble-toque en memoria: un apagón tras confirmar (o un timeout sin confirmar)
  * dejaba al usuario sin saber si se guardó, y reintentar duplicaba
  * dinero o stock. Este servicio generaliza el patrón del cobro:
  *
@@ -51,7 +51,7 @@ import { genId } from '../utils/id';
 import { n, m, nDinero } from '../utils/numero';
 import { Log } from './logger';
 
-export type TipoIntencion = 'venta' | 'abono' | 'compra' | 'gasto' | 'arqueo' | 'retiro';
+export type TipoIntencion = 'venta' | 'abono' | 'compra' | 'gasto' | 'arqueo' | 'retiro' | 'aporte' | 'capitalizar';
 
 export interface Intencion {
   tipo: TipoIntencion;
@@ -124,6 +124,10 @@ export const idMovDeArqueo = (arqueoId: string): string => 'mc-arq-' + arqueoId;
 export const idFiadoDeVenta = (ventaId: string): string => 'f-' + ventaId;
 /** Abono inicial del fiado parcial («fiar lo que falta»). */
 export const idAbonoInicialDeVenta = (ventaId: string): string => 'ab-inicial-' + ventaId;
+/** Mitad retiro del par de «Capitalizar ganancias» (id = traspasoId). */
+export const idRetiroDeCapitalizacion = (traspasoId: string): string => 'r-trasp-' + traspasoId;
+/** Mitad inversión del par de «Capitalizar ganancias» (id = traspasoId). */
+export const idAporteDeCapitalizacion = (traspasoId: string): string => 'k-trasp-' + traspasoId;
 /** movCaja espejo del abono inicial del fiado parcial. */
 export const idMovInicialDeVenta = (ventaId: string): string => 'mc-inicial-' + ventaId;
 
@@ -266,6 +270,20 @@ async function quedoGuardada(intencion: Intencion): Promise<boolean> {
       return (await db.arqueos.get(intencion.id)) != null;
     case 'retiro':
       return (await db.retiros.get(intencion.id)) != null;
+    case 'aporte':
+      return (await db.capital.get(intencion.id)) != null;
+    case 'capitalizar': {
+      // El id de la intención es el traspasoId del par: quedó guardada
+      // si existe alguna de sus dos mitades derivadas. La transacción
+      // local escribe ambas o ninguna; una sola mitad solo llega por
+      // sincronización y la resuelve la reparación de registro
+      // incompleto en Caja, no un re-registro a ciegas.
+      const [retiro, aporte] = await Promise.all([
+        db.retiros.get(idRetiroDeCapitalizacion(intencion.id)),
+        db.capital.get(idAporteDeCapitalizacion(intencion.id)),
+      ]);
+      return retiro != null || aporte != null;
+    }
     case 'abono': {
       const fiadoId = intencion.extra?.fiadoId;
       if (!fiadoId) return false;
