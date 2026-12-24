@@ -226,13 +226,20 @@ export const useBackupStore = defineStore('backup', () => {
    * db.config, no en cfg. Si hay filas locales en tablas retiradas
    * del respaldo (pasivos/auditorias), se avisa de que no viajan.
    */
-  async function registrarExport(resultado: ResultadoEntregaRespaldo, cifrado: boolean) {
+  async function registrarExport(
+    resultado: ResultadoEntregaRespaldo,
+    cifrado: boolean,
+    fechaArchivoISO?: string | null
+  ) {
     const ahora = new Date().toISOString();
     configStore.cfg.ultimoExport = ahora;
     configStore.guardarCfg();
     const que = cifrado ? 'Respaldo cifrado' : 'Respaldo';
     if (resultado.compartido) {
-      await registrarExportCompartidoPendiente(ahora);
+      // Recompartir una copia guardada: el pendiente lleva la fecha
+      // DEL ARCHIVO, no la de hoy, para que al confirmar la edad de la
+      // copia fuera sea la real y una copia vieja no parezca nueva.
+      await registrarExportCompartidoPendiente(fechaArchivoISO || ahora);
       await actualizarEstadoCopiaFuera();
       toastMsg(
         que + ' compartido, pendiente de guardar fuera: confirma que quedó guardado fuera del teléfono',
@@ -272,6 +279,22 @@ export const useBackupStore = defineStore('backup', () => {
     } catch (e) {
       Log.warn('BackupStore: no se pudo comprobar las filas locales no respaldables', e);
     }
+  }
+
+  /**
+   * Registra una copia ya guardada en este teléfono que se volvió a
+   * compartir desde el panel (sin re-exportar ni re-teclear
+   * contraseña): mismo pendiente de confirmación que un export nuevo,
+   * con la fecha del archivo. Solo para copias portables (PIN o sin
+   * cifrar): una de clave de dispositivo no abre fuera y no debe
+   * contar como copia fuera aunque se comparta.
+   */
+  async function registrarCopiaRecompartida(
+    resultado: ResultadoEntregaRespaldo,
+    cifrado: boolean,
+    fechaArchivoISO: string | null
+  ): Promise<void> {
+    await registrarExport(resultado, cifrado, fechaArchivoISO);
   }
 
   /**
@@ -918,6 +941,7 @@ export const useBackupStore = defineStore('backup', () => {
     estadoCopiaFuera,
     actualizarEstadoCopiaFuera,
     registrarExportCompartido,
+    registrarCopiaRecompartida,
     confirmarCopiaFueraPendiente,
     descartarCopiaFueraPendiente,
     importPreview,

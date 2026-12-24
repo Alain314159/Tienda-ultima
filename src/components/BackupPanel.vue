@@ -17,11 +17,15 @@
         <div class="info-box u-a91504ef">
           <div class="u-a6afc524">
             <span>Última copia en este teléfono</span>
-            <b>{{ info.ultimo || 'Ninguno' }}</b>
+            <b>{{ archivos.length ? fechaLegible(archivos[0]) : info.ultimo || 'Ninguno' }}</b>
           </div>
           <div class="u-a6afc524">
             <span>Archivos guardados</span>
             <b>{{ info.cantidad }}</b>
+          </div>
+          <div class="u-a6afc524" data-copia-fuera-panel>
+            <span>Copia fuera del teléfono</span>
+            <b :class="claseCopiaFuera">{{ textoCopiaFuera }}</b>
           </div>
           <div class="u-a6afc524">
             <span>Carpeta</span>
@@ -52,21 +56,37 @@
         <!-- Lista -->
         <div class="u-70cd50e2">
           <div v-if="!archivos.length" class="texto-08 u-4a7e4aa2">Sin copias todavía</div>
-          <div class="u-9d019785" v-for="a in archivos" :key="a.name">
-            <span>
-              {{ fechaLegible(a) }}<br />
+          <div
+            class="u-9d019785 copia-item"
+            :class="'copia-' + (tipos[a.name] || 'desconocida')"
+            v-for="(a, indice) in archivos"
+            :key="a.name"
+          >
+            <span class="copia-txt">
+              <b>{{ fechaLegible(a) }}</b>
+              <span v-if="indice === 0" class="copia-reciente">Más reciente</span><br />
               <small>{{ etiquetas[a.name] || 'Copia en este teléfono' }}</small>
             </span>
-            <span class="u-8692c4a0">
+            <span class="u-8692c4a0 copia-acciones">
+              <button
+                class="copia-btn copia-compartir"
+                data-accion="compartir-copia"
+                @click="compartirRespaldo(a)"
+                :disabled="restaurando || compartiendo !== ''"
+              >
+                {{ compartiendo === a.name ? 'Compartiendo…' : 'Compartir' }}
+              </button>
               <button
                 v-if="!esNativo"
-                class="link-btn u-de0c8012"
+                class="copia-btn"
                 @click="descargarRespaldo(a.name)"
-                :disabled="restaurando"
+                :disabled="restaurando || compartiendo !== ''"
               >
                 Descargar
               </button>
-              <button class="link-btn u-de0c8012" @click="restaurar(a.name)" :disabled="restaurando">Restaurar</button>
+              <button class="copia-btn" @click="restaurar(a.name)" :disabled="restaurando || compartiendo !== ''">
+                Restaurar
+              </button>
             </span>
           </div>
         </div>
@@ -77,7 +97,13 @@
         </button>
 
         <!-- Mensajes -->
-        <div v-if="msg" :class="['msg-backup', msgTipo === 'error' ? 'msg-backup-error' : 'msg-backup-ok']">
+        <div
+          v-if="msg"
+          :class="[
+            'msg-backup',
+            msgTipo === 'error' ? 'msg-backup-error' : msgTipo === 'aviso' ? 'msg-backup-aviso' : 'msg-backup-ok',
+          ]"
+        >
           {{ msg }}
         </div>
       </DialogContent>
@@ -92,11 +118,12 @@ import { DialogRoot, DialogPortal, DialogOverlay, DialogContent, DialogTitle, Di
 import { BackupFolder } from '../services/backupFolder';
 import { ErrorClaveRespaldo } from '../services/claveRespaldo';
 import { esNativo as esNativoFn } from '../services/platform';
-import { descargar as descargarArchivo } from '../stores/backup/entregarArchivo';
+import { descargar as descargarArchivo, entregarArchivoRespaldo } from '../stores/backup/entregarArchivo';
 import { datosDeStores } from '../stores/exportar';
 import { useUIStore } from '../stores/useUIStore';
-import { etiquetaCopiaEnTelefono } from '../stores/backup/copiaFuera';
-import { fmtFH } from '../utils/formato';
+import { etiquetaCopiaEnTelefono, tipoSobreCopia, type TipoSobreCopia } from '../stores/backup/copiaFuera';
+import { useBackupStore } from '../stores/useBackupStore';
+import { fmtFH, fmtUltimaSync } from '../utils/formato';
 
 defineOptions({ name: 'BackupPanel' });
 
@@ -108,6 +135,7 @@ defineProps({
 
 const emit = defineEmits(['close', 'restore']);
 const ui = useUIStore();
+const backup = useBackupStore();
 
 /** R3 P1: reka-ui cierra con Escape/click fuera -> lo tratamos como cerrar. */
 function onOpenChange(open: boolean) {
@@ -118,6 +146,9 @@ const info = ref<{ cantidad: number; ultimo: string | null }>({ cantidad: 0, ult
 const archivos = ref<{ name: string; fecha?: string }[]>([]);
 /** Etiqueta por archivo (tipo de clave): se rellena leyendo cada sobre sin descifrarlo. */
 const etiquetas = ref<Record<string, string>>({});
+/** Tipo de clave por copia: decide si compartirla fuera sirve de algo. */
+const tipos = ref<Record<string, TipoSobreCopia>>({});
+const compartiendo = ref('');
 const cargando = ref(false);
 const guardando = ref(false);
 const restaurando = ref(false);
@@ -129,7 +160,26 @@ const mutColor = computed(
   () => getComputedStyle(document.documentElement).getPropertyValue('--mut').trim() || '#64748B'
 );
 
-onMounted(() => cargarLista());
+const textoCopiaFuera = computed(() => {
+  const e = backup.estadoCopiaFuera;
+  if (!e) return 'Comprobando…';
+  if (e.exportCompartidoPendiente) return 'Compartida, pendiente de confirmar que quedó fuera';
+  if (e.ultimaCopiaFuera) {
+    return fmtUltimaSync(e.ultimaCopiaFuera) + (e.via === 'sync' ? ' (nube)' : ' (respaldo compartido)');
+  }
+  return 'Ninguna todavía';
+});
+const claseCopiaFuera = computed(() => {
+  const e = backup.estadoCopiaFuera;
+  if (!e) return '';
+  if (e.exportCompartidoPendiente) return 'copia-fuera-aviso';
+  return e.ultimaCopiaFuera && !e.recordatorioVencido ? 'copia-fuera-ok' : 'copia-fuera-aviso';
+});
+
+onMounted(() => {
+  void backup.actualizarEstadoCopiaFuera().catch(() => undefined);
+  void cargarLista();
+});
 
 async function cargarLista() {
   cargando.value = true;
@@ -161,14 +211,19 @@ function fechaLegible(a: { name: string; fecha?: string }): string {
  */
 async function cargarEtiquetas() {
   const nuevas: Record<string, string> = {};
+  const nuevosTipos: Record<string, TipoSobreCopia> = {};
   for (const a of archivos.value) {
     try {
-      nuevas[a.name] = etiquetaCopiaEnTelefono(await BackupFolder.leerCrudo(a.name));
+      const crudo = await BackupFolder.leerCrudo(a.name);
+      nuevas[a.name] = etiquetaCopiaEnTelefono(crudo);
+      nuevosTipos[a.name] = tipoSobreCopia(crudo);
     } catch {
       nuevas[a.name] = 'Copia en este teléfono';
+      nuevosTipos[a.name] = 'desconocida';
     }
   }
   etiquetas.value = nuevas;
+  tipos.value = nuevosTipos;
 }
 
 async function hacerBackupAhora() {
@@ -199,7 +254,13 @@ async function restaurarUltimo() {
  * nativo el archivo ya vive en Documents/backups/). El sobre cifrado
  * es JSON texto y la propia app lo reimporta en este navegador.
  */
-async function descargarRespaldo(nombre: string) {
+function descargarRespaldo(nombre: string) {
+  // Sacar la copia en archivo es exportar: PIN si está activo, igual
+  // que el export de Ajustes y que compartir.
+  ui.pedirPin(() => void descargarRespaldoConPin(nombre));
+}
+
+async function descargarRespaldoConPin(nombre: string) {
   msg.value = '';
   try {
     const crudo = await BackupFolder.leerCrudo(nombre);
@@ -210,6 +271,87 @@ async function descargarRespaldo(nombre: string) {
   } catch (e) {
     msg.value = textoError(e, { contexto: 'No se pudo descargar la copia' });
     msgTipo.value = 'error';
+  }
+}
+
+/** Fecha ISO de una copia, para que su edad no se disfrace al recompartirla. */
+function fechaArchivoISO(a: { name: string; fecha?: string }): string | null {
+  if (a.fecha && !Number.isNaN(new Date(a.fecha).getTime())) return new Date(a.fecha).toISOString();
+  const m = a.name.match(/(\d{4}-\d{2}-\d{2})-(\d{2})(\d{2})(\d{2})?/);
+  if (!m) return null;
+  const f = new Date(`${m[1]}T${m[2]}:${m[3]}:${m[4] ?? '00'}`);
+  return Number.isNaN(f.getTime()) ? null : f.toISOString();
+}
+
+/**
+ * Compartir otra vez una copia guardada, sin re-exportar ni volver a
+ * teclear contraseña. PIN si está activo, como cualquier export. Una
+ * copia de clave de dispositivo se puede compartir, pero se avisa
+ * antes y no cuenta como copia fuera: no abrirá en otro teléfono.
+ */
+function compartirRespaldo(a: { name: string; fecha?: string }) {
+  ui.pedirPin(() => confirmarCompartir(a));
+}
+
+function confirmarCompartir(a: { name: string; fecha?: string }) {
+  const tipo = tipos.value[a.name] ?? 'desconocida';
+  if (tipo === 'dispositivo') {
+    ui.confirmar({
+      titulo: 'Esta copia solo se abre en este teléfono',
+      tono: 'warn',
+      msg:
+        'Compartirla fuera no te salva si pierdes el teléfono: en otro teléfono no se podrá abrir y no contará como copia fuera. ' +
+        'Para una copia que sí abra fuera, usa «Sacar una copia fuera del teléfono» en Ajustes → Datos y seguridad, cifrada con contraseña.',
+      textoOk: 'Compartir igual',
+      onOk: () => void ejecutarCompartir(a),
+    });
+    return;
+  }
+  if (tipo === 'sin-cifrar') {
+    ui.confirmar({
+      titulo: 'Copia sin cifrar',
+      tono: 'warn',
+      msg: 'Es una copia vieja sin cifrar: cualquiera con el archivo puede leer los datos de la tienda. Compártela solo a un sitio tuyo.',
+      textoOk: 'Compartir',
+      onOk: () => void ejecutarCompartir(a),
+    });
+    return;
+  }
+  void ejecutarCompartir(a);
+}
+
+async function ejecutarCompartir(a: { name: string; fecha?: string }) {
+  compartiendo.value = a.name;
+  msg.value = '';
+  try {
+    const crudo = await BackupFolder.leerCrudo(a.name);
+    if (!crudo) throw new Error('No se pudo leer el archivo');
+    const nombreArchivo = a.name.replace(/\.gz$/, '');
+    const resultado = await entregarArchivoRespaldo(JSON.stringify(crudo), nombreArchivo);
+    const tipo = tipos.value[a.name] ?? tipoSobreCopia(crudo);
+    if (tipo === 'dispositivo') {
+      msg.value = resultado.compartido
+        ? 'Copia compartida, pero solo se abre en este teléfono: no cuenta como copia fuera.'
+        : 'La copia no se compartió; sigue solo en este teléfono y solo se abre aquí.';
+      msgTipo.value = 'aviso';
+      return;
+    }
+    await backup.registrarCopiaRecompartida(resultado, tipo !== 'sin-cifrar', fechaArchivoISO(a));
+    if (resultado.compartido) {
+      msg.value = 'Copia compartida, pendiente de confirmar que quedó guardada fuera del teléfono.';
+      msgTipo.value = 'aviso';
+    } else if (resultado.cancelado) {
+      msg.value = 'No se compartió: la copia sigue solo en este teléfono.';
+      msgTipo.value = 'aviso';
+    } else {
+      msg.value = 'Copia entregada en este equipo; muévela fuera para que cuente como copia fuera.';
+      msgTipo.value = 'aviso';
+    }
+  } catch (e) {
+    msg.value = textoError(e, { contexto: 'No se pudo compartir la copia' });
+    msgTipo.value = 'error';
+  } finally {
+    compartiendo.value = '';
   }
 }
 
@@ -266,3 +408,70 @@ function confirmarRestaurar(nombre: string) {
   });
 }
 </script>
+
+<style scoped>
+/* Lista de copias: borde por significado de la clave (verde portable
+   con PIN, ámbar si no abrirá fuera o va sin cifrar) y botones planos
+   sin brillo. */
+.copia-item {
+  border-left: 4px solid var(--brd-2);
+}
+
+.copia-pin {
+  border-left-color: var(--ok);
+}
+
+.copia-dispositivo,
+.copia-sin-cifrar {
+  border-left-color: var(--warn);
+}
+
+.copia-reciente {
+  padding: 1px 7px;
+  margin-left: 6px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--ok-txt);
+  border: 1px solid var(--ok);
+  border-radius: 999px;
+}
+
+.copia-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+.copia-btn {
+  padding: 6px 10px;
+  font-weight: 600;
+  color: var(--txt);
+  cursor: pointer;
+  background: transparent;
+  border: 1px solid var(--brd);
+  border-radius: var(--r-sm);
+}
+
+.copia-btn:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.copia-compartir {
+  color: var(--pri-txt);
+  border-color: var(--pri);
+}
+
+.copia-fuera-ok {
+  color: var(--ok-txt);
+}
+
+.copia-fuera-aviso {
+  color: var(--warn-txt);
+}
+
+.msg-backup-aviso {
+  color: var(--warn-txt);
+}
+</style>
