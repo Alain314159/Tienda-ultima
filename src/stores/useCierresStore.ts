@@ -5,7 +5,7 @@
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import type { Cierre } from '../types';
-import { diferenciaCobroDeVenta } from '../types';
+import { diferenciaCobroDeVenta, devolucionesVenta, sumaDevoluciones } from '../types';
 import { n, m } from '../utils/numero';
 import { genId } from '../utils/id';
 import { P } from '../utils/persistencia';
@@ -466,10 +466,20 @@ export const useCierresStore = defineStore('cierres', () => {
     const comprasRango = comprasStore.compras.filter((c) => !c.anulada && enRango(c.fecha));
     const gastosRango = gastosStore.gastos.filter((g) => enRango(g.fecha));
     const mermasRango = ajustesStore.ajustes.filter((a) => a.cantidad < 0 && enRango(a.fecha));
-    const totVentas = m(ventasRango.reduce((s, v) => s + n(v.total), 0));
-    // it.costo es el costo TOTAL de la línea; ítems anulados fuera.
+    // Devoluciones fechadas en el rango netean ventas y COGS (la
+    // corrección cuenta en el período en que se devuelve, también si
+    // la venta era de un período cerrado). COGS original de las
+    // ventas del rango = ítems que quedan + costo ya devuelto.
+    const devRango = sumaDevoluciones(ventasStore.ventas, enRango);
+    const totVentas = m(ventasRango.reduce((s, v) => s + n(v.total), 0) - devRango.total);
     const cogs = m(
-      ventasRango.reduce((s, v) => s + v.items.reduce((ss, it) => ss + (it.anulado ? 0 : n(it.costo)), 0), 0)
+      ventasRango.reduce(
+        (s, v) =>
+          s +
+          v.items.reduce((ss, it) => ss + (it.anulado ? 0 : n(it.costo)), 0) +
+          devolucionesVenta(v).reduce((ss, d) => ss + n(d.costoDevuelto), 0),
+        0
+      ) - devRango.costo
     );
     const bruta = m(totVentas - cogs);
     const totGastos = m(gastosRango.reduce((s, g) => s + n(g.monto), 0));
@@ -486,7 +496,9 @@ export const useCierresStore = defineStore('cierres', () => {
         .filter((x) => enRango(x.fecha) && (x.concepto || '').startsWith('Ajuste por arqueo'))
         .reduce((s, x) => s + (x.tipo === 'ingreso' ? n(x.monto) : -n(x.monto)), 0)
     );
-    const totDiferencias = m(ventasRango.reduce((s, v) => s + diferenciaCobroDeVenta(v), 0));
+    const totDiferencias = m(
+      ventasRango.reduce((s, v) => s + diferenciaCobroDeVenta(v), 0) - devRango.diferenciaExtinguida
+    );
     return {
       periodoInicio: ini,
       ventas: totVentas,

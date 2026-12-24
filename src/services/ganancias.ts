@@ -17,7 +17,7 @@ import { n, m } from '../utils/numero';
 import { crearEnPeriodo } from '../utils/fecha';
 import { cuentaEnPeriodoActual } from './conflictos';
 import { sumaGananciaCierresDe } from './cierres';
-import { esCapitalInicial, diferenciaCobroDeVenta } from '../types';
+import { esCapitalInicial, diferenciaCobroDeVenta, sumaDevoluciones } from '../types';
 
 async function cfgFresca(): Promise<{ periodoInicio?: string; capitalInicial?: number }> {
   return ((await db.config.get('cfg'))?.value as { periodoInicio?: string; capitalInicial?: number }) || {};
@@ -39,13 +39,14 @@ export async function gananciasAcumuladasFrescas(periodoInicioMemoria?: string):
   // la misma regla que sumaGananciaCierres del store.
   const sumaCierres = sumaGananciaCierresDe(cierres);
   const ventasPeriodo = ventas.filter((v) => cuentaEnPeriodoActual(v, ini || null));
-  const bruta = ventasPeriodo.reduce((s, v) => s + n(v.ganancia), 0);
+  const dev = sumaDevoluciones(ventas, enPeriodo);
+  const bruta = ventasPeriodo.reduce((s, v) => s + n(v.ganancia), 0) - dev.ganancia;
   // Revisión oleada APK+dinero (P1): la diferencia de cobro también
   // descuenta aquí. Sin restarla, la validación fresca de retirar/
   // capitalizar/repartir aceptaba sobre la ganancia mostrada (ya
   // descontada en pantalla) un monto que incluía dinero que nunca
   // entró: la pantalla decía 0 y el guardián dejaba sacar la falta.
-  const diferencias = ventasPeriodo.reduce((s, v) => s + diferenciaCobroDeVenta(v), 0);
+  const diferencias = ventasPeriodo.reduce((s, v) => s + diferenciaCobroDeVenta(v), 0) - dev.diferenciaExtinguida;
   const totGastos = gastos.filter((g) => enPeriodo(g.fecha)).reduce((s, g) => s + n(g.monto), 0);
   const mermas = ajustes
     .filter((a) => n(a.cantidad) < 0 && enPeriodo(a.fecha))

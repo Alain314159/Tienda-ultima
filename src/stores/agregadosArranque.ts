@@ -31,7 +31,13 @@
 import { ref } from 'vue';
 import { db } from '../db';
 import type { Cierre, Venta } from '../types';
-import { esCapitalInicial, metodoPagoDeVenta, efectivoDeVenta, diferenciaCobroDeVenta } from '../types';
+import {
+  esCapitalInicial,
+  metodoPagoDeVenta,
+  efectivoDeVenta,
+  diferenciaCobroDeVenta,
+  devolucionesVenta,
+} from '../types';
 import { n, m } from '../utils/numero';
 import {
   crearEnPeriodo,
@@ -191,6 +197,25 @@ export async function calcularAgregadosArranque(
       if (!v.anulada && v.estadoConflicto) a.ventas.enConflicto.push(v);
       if (v.anulada) return;
       a.ventas.total += n(v.total);
+      // Devoluciones: netean el total histórico y, fechadas en el
+      // período, ventas/ganancia/diferencias del período (igual que
+      // los getters del store; la caja va por el movCaja espejo).
+      for (const d of devolucionesVenta(v)) {
+        a.ventas.total -= n(d.totalDevuelto);
+        if (enPeriodo(d.fecha)) {
+          a.ventas.periodo -= n(d.totalDevuelto);
+          a.ventas.gananciaBrutaPeriodo -= n(d.gananciaRevertida);
+          a.ventas.diferenciasCobroPeriodo -= n(d.diferenciaExtinguida);
+        }
+        const fd = fechaMs(d.fecha);
+        for (const { rangos } of limites) {
+          const bucket = rangos.find((l) => fd >= l.iniMs && fd <= l.finMs)?.b;
+          if (bucket) {
+            bucket.v -= n(d.totalDevuelto);
+            bucket.g -= n(d.gananciaRevertida);
+          }
+        }
+      }
       if (metodoPagoDeVenta(v) === 'efectivo') a.ventas.efectivoTotal += efectivoDeVenta(v);
       if (cuentaEnPeriodoActual(v, periodoInicio)) {
         a.ventas.periodo += n(v.total);

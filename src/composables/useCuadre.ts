@@ -18,7 +18,7 @@ import {
   ahoraISO,
 } from '../utils/fecha';
 import type { Cierre, ResultadoCuadre, SubfilaCuadre, Turno } from '../types';
-import { esVentaRapidaId, itemsVenta, diferenciaCobroDeVenta } from '../types';
+import { esVentaRapidaId, itemsVenta, diferenciaCobroDeVenta, devolucionesVenta, sumaDevoluciones } from '../types';
 import { useConfigStore } from '../stores/useConfigStore';
 import { useVentasStore } from '../stores/useVentasStore';
 import { useComprasStore } from '../stores/useComprasStore';
@@ -247,12 +247,20 @@ export function useCuadre() {
 
     const gastosTotal = m(gastosStore.gastos.filter((g) => enRango(g.fecha)).reduce((s, g) => s + n(g.monto), 0));
 
-    const ing = m(vp.reduce((s, v) => s + n(v.total), 0));
-    // Los ítems anulados se revierten en los lotes: el COGS real excluye su costo
-    // (mismo criterio que el libro diario, que también filtra it.anulado).
-    // H-E4 (lote r2): una venta sin `items` vale por su total, sin COGS.
+    // Devoluciones: el ingreso neto resta lo devuelto EN EL RANGO
+    // (fecha de la corrección) y el COGS es el original de las ventas
+    // del rango (ítems que quedan + costo devuelto) menos el costo
+    // devuelto en el rango. Misma regla que la foto del cierre.
+    const devRango = sumaDevoluciones(ventasStore.ventas, enRango);
+    const ing = m(vp.reduce((s, v) => s + n(v.total), 0) - devRango.total);
     const cogs = m(
-      vp.reduce((s, v) => s + itemsVenta(v).reduce((ss, it) => ss + (it.anulado ? 0 : n(it.costo)), 0), 0)
+      vp.reduce(
+        (s, v) =>
+          s +
+          itemsVenta(v).reduce((ss, it) => ss + (it.anulado ? 0 : n(it.costo)), 0) +
+          devolucionesVenta(v).reduce((ss, d) => ss + n(d.costoDevuelto), 0),
+        0
+      ) - devRango.costo
     );
     const bruta = m(ing - cogs);
     const mermas = m(gp.reduce((s, a) => s + n(a.costoPerdida), 0));
@@ -279,7 +287,9 @@ export function useCuadre() {
         .filter((x) => enRango(x.fecha) && (x.concepto || '').startsWith('Ajuste por arqueo'))
         .reduce((s, x) => s + (x.tipo === 'ingreso' ? n(x.monto) : -n(x.monto)), 0)
     );
-    const totDiferenciasCobro = m(vp.reduce((s, v) => s + diferenciaCobroDeVenta(v), 0));
+    const totDiferenciasCobro = m(
+      vp.reduce((s, v) => s + diferenciaCobroDeVenta(v), 0) - devRango.diferenciaExtinguida
+    );
     const neta = m(bruta - mermas - gastosTotal + totSobrantes + totAjustesArqueo - totDiferenciasCobro);
 
     return {

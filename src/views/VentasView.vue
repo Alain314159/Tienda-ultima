@@ -444,6 +444,7 @@
             v.motivoAnulacion,
             v.recibido,
             v.vuelto,
+            (v.devoluciones || []).length,
           ]"
           :venta="v"
           :expandida="ventaExpandida === v.id"
@@ -452,6 +453,8 @@
           @toggle="toggleExpandirVenta(v.id)"
           @anular="anularVenta(v.id)"
           @quitar="anularProductoEnVenta(v.id, $event)"
+          @devolver="devolverProductoEnVenta(v.id, $event)"
+          @cambiar="cambiarProductoEnVenta(v.id, $event)"
         />
         <div v-if="histVentasHayMas" class="hist-mas">
           <button class="link-btn" @click="histMostrarMas()">
@@ -503,6 +506,8 @@
             :editable="ventaEditable(v)"
             @toggle="toggleExpandirVenta(v.id)"
             @quitar="anularProductoEnVenta(v.id, $event)"
+            @devolver="devolverProductoEnVenta(v.id, $event)"
+            @cambiar="cambiarProductoEnVenta(v.id, $event)"
           />
           <div v-if="histHayMasGrupo(g.items, g.cierre.id)" class="hist-mas">
             <button class="link-btn" @click="histMostrarMasGrupo(g.cierre.id)">
@@ -909,7 +914,7 @@ const {
   quitarDelCarrito,
   limpiarCarritoConfirmado,
 } = useCarritoVentas();
-const { anularProductoEnVenta, anularVenta } = useAnulacionesVentas();
+const { anularProductoEnVenta, anularVenta, devolverProductoEnVenta, cambiarProductoEnVenta } = useAnulacionesVentas();
 /** Contador real (frente 14): «20 de 37 resultados» si hay más de los que caben. */
 const textoContadorVenta = computed(() => {
   const total = busquedaVenta.value.total;

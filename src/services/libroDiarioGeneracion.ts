@@ -25,7 +25,7 @@ import type {
   CorreccionMovDueno,
   RefTipoAsiento,
 } from '../types';
-import { metodoPagoDeVenta, itemsVenta, esCapitalInicial, diferenciaCobroDeVenta } from '../types';
+import { metodoPagoDeVenta, itemsVenta, esCapitalInicial, diferenciaCobroDeVenta, devolucionesVenta } from '../types';
 import { n, m } from '../utils/numero';
 import { EPSILON_DINERO } from '../utils/dinero';
 
@@ -511,9 +511,12 @@ export function generarAsientos(d: DatosLibro, opts?: { fechaRef?: string }): As
         monto: diferencia,
       });
     }
-    const cogs = itemsVenta(v)
-      .filter((i) => !i.anulado)
-      .reduce((s, i) => s + n(i.costo), 0);
+    // COGS original: ítems que quedan + costo ya devuelto (el ítem
+    // baja a lo vigente al devolver; la reversión va en su asiento).
+    const cogs =
+      itemsVenta(v)
+        .filter((i) => !i.anulado)
+        .reduce((s, i) => s + n(i.costo), 0) + devolucionesVenta(v).reduce((s, dev) => s + n(dev.costoDevuelto), 0);
     if (cogs > 0) {
       out.push({
         id: 'costo:' + v.id,
@@ -525,6 +528,51 @@ export function generarAsientos(d: DatosLibro, opts?: { fechaRef?: string }): As
         cuentaHaber: CUENTAS.INVENTARIO,
         monto: m(cogs),
       });
+    }
+  }
+
+  // 4b) Devoluciones/cambios: corrección fechada el día de devolver
+  //     (también si la venta era de un período cerrado: su asiento
+  //     original no se toca). Ingresos se revierte contra donde fue
+  //     el dinero —Caja (reembolso), Por cobrar (baja de deuda),
+  //     Ajustes (diferencia de cobro extinguida) o Banco/Tarjeta— y
+  //     el costo vuelve a Inventario. El movCaja espejo del reembolso
+  //     se salta en (7) por su id determinista `mc-dev-…`.
+  for (const v of d.ventas) {
+    if (v.anulada) continue;
+    for (const dev of devolucionesVenta(v)) {
+      const concepto =
+        (dev.tipo === 'cambio' ? 'Cambio: ' : 'Devolución: ') +
+        dev.lineas.map((l) => l.nombre).join(', ') +
+        (dev.motivo ? ' · ' + dev.motivo : '');
+      const base = { fecha: dev.fecha, refTipo: 'venta' as const, refId: v.id, concepto };
+      const haber: [string, number, string][] = [
+        [CUENTAS.CAJA, n(dev.reembolsoCaja), 'caja'],
+        [CUENTAS.POR_COBRAR, n(dev.reduccionFiado), 'fiado'],
+        [CUENTAS.AJUSTES_CAJA, n(dev.diferenciaExtinguida), 'ajuste'],
+      ];
+      if (dev.metodoPago === 'transferencia') haber.push([CUENTAS.BANCO, n(dev.totalDevuelto), 'banco']);
+      if (dev.metodoPago === 'tarjeta') haber.push([CUENTAS.TARJETA, n(dev.totalDevuelto), 'tarjeta']);
+      for (const [cuentaHaber, monto, sufijo] of haber) {
+        if (monto <= EPSILON_DINERO) continue;
+        out.push({
+          ...base,
+          id: 'devolucion:' + dev.id + ':' + sufijo,
+          cuentaDebe: CUENTAS.INGRESOS,
+          cuentaHaber,
+          monto: m(monto),
+        });
+      }
+      if (n(dev.costoDevuelto) > EPSILON_DINERO) {
+        out.push({
+          ...base,
+          refTipo: 'costo',
+          id: 'devolucionCosto:' + dev.id,
+          cuentaDebe: CUENTAS.INVENTARIO,
+          cuentaHaber: CUENTAS.COSTO,
+          monto: m(n(dev.costoDevuelto)),
+        });
+      }
     }
   }
 
@@ -687,6 +735,7 @@ export function generarAsientos(d: DatosLibro, opts?: { fechaRef?: string }): As
   );
   for (const mov of d.movCaja) {
     if (movIdsDeGastos.has(mov.id) || movIdsDeAbonos.has(mov.id) || n(mov.monto) <= 0) continue;
+    if (mov.id.startsWith('mc-dev-')) continue; // espejo de reembolso: asienta en (4b)
     if ((mov.concepto || '').startsWith('Gasto: ') && fechasGasto.has(mov.fecha)) continue; // espejo viejo sin enlace
     // Simétrico al gasto: el espejo viejo de un abono sin enlace también
     // se salta; sin esto el abono contaba dos veces en la caja del libro

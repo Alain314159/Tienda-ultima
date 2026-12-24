@@ -168,7 +168,7 @@ import { mostrarError } from '../utils/errorClaro';
 import { useRouter } from 'vue-router';
 import { fmt } from '../utils/formato';
 import type { Recomendacion } from '../types';
-import { diferenciaCobroDeVenta } from '../types';
+import { diferenciaCobroDeVenta, sumaDevoluciones } from '../types';
 import { useConfigStore } from '../stores/useConfigStore';
 import { useProductosStore } from '../stores/useProductosStore';
 import { useVentasStore } from '../stores/useVentasStore';
@@ -251,7 +251,9 @@ const resumenHoy = computed(() => {
     (f) => f.estado === 'pendiente' && saldoPendienteDe(f) > 0 && (f.fechaVencimiento || '').slice(0, 10) === hoy
   );
   return {
-    ventasMonto: m(ventasHoy.reduce((sum, v) => sum + n(v.total), 0)),
+    ventasMonto: m(
+      ventasHoy.reduce((sum, v) => sum + n(v.total), 0) - sumaDevoluciones(ventasStore.ventas, esHoy).total
+    ),
     ventasNum: ventasHoy.length,
     // Ganancia de hoy de la fuente única: ganancia de las ventas de
     // hoy menos los gastos de hoy y menos las diferencias de cobro de
@@ -261,7 +263,9 @@ const resumenHoy = computed(() => {
     // una ganancia que la neta del período ya no reconoce.
     gananciaHoy: m(
       ventasHoy.reduce((sum, v) => sum + n(v.ganancia), 0) -
-        ventasHoy.reduce((sum, v) => sum + diferenciaCobroDeVenta(v), 0) -
+        sumaDevoluciones(ventasStore.ventas, esHoy).ganancia -
+        (ventasHoy.reduce((sum, v) => sum + diferenciaCobroDeVenta(v), 0) -
+          sumaDevoluciones(ventasStore.ventas, esHoy).diferenciaExtinguida) -
         gastosStore.gastos.filter((g) => esHoy(g.fecha)).reduce((sum, g) => sum + n(g.monto), 0)
     ),
     gastosMonto: m(gastosStore.gastos.filter((g) => esHoy(g.fecha)).reduce((sum, g) => sum + n(g.monto), 0)),
