@@ -10,7 +10,7 @@
 import { computed } from 'vue';
 import type { Venta, Fiado, AbonoFiado } from '../types';
 import { generarTextoRecibo, type DatosRecibo, type DatosReciboAbono, esReciboAbono } from '../utils/recibo';
-import { saldoPendienteDe } from '../stores/useFiadosStore';
+import { abonadoDe, saldoPendienteDe } from '../types';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
 import { useUIStore } from '../stores/useUIStore';
@@ -63,7 +63,7 @@ export function useRecibo() {
         saldoRestante: saldoPendienteDe(f),
         fecha: abono.fecha,
         totalFiado: f.total,
-        abonadoTotal: f.abonado,
+        abonadoTotal: abonadoDe(f),
         fechaVenta: f.fechaVenta,
         nota: abono.nota,
       },

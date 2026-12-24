@@ -84,7 +84,7 @@
         <div v-for="f in fiadosClienteMostrados" :key="f.id" class="item">
           <div class="info u-634a28be">
             <div class="nm">
-              Venta {{ fmtFH(f.fechaVenta) }} · Total {{ fmt(f.total) }} · Abonado {{ fmt(f.abonado) }} ·
+              Venta {{ fmtFH(f.fechaVenta) }} · Total {{ fmt(f.total) }} · Abonado {{ fmt(abonadoDe(f)) }} ·
               <b v-if="saldoPendienteDe(f) > 0" class="neg">Debe {{ fmt(saldoPendienteDe(f)) }}</b>
               <span v-else class="pos">Pagado</span>
             </div>
@@ -286,6 +286,7 @@ import { n } from '../utils/numero';
 import { fmt, fmtFH } from '../utils/formato';
 import { generarTextoRecordatorioCliente } from '../utils/whatsapp';
 import type { Cliente, Fiado } from '../types';
+import { abonadoDe, estadoFiadoDe } from '../types';
 import { useClientesStore } from '../stores/useClientesStore';
 import { useUIStore } from '../stores/useUIStore';
 import { useFiadosStore, saldoPendienteDe, esFiadoVencido, diasSinVencimientoDe } from '../stores/useFiadosStore';
@@ -424,7 +425,7 @@ const clienteAbonoTotal = ref<Cliente | null>(null);
 const fiadoProrroga = ref<Fiado | null>(null);
 /** Fiados pendientes del cliente: con 2 o más, abonar a la deuda total reparte. */
 const pendientesCliente = computed(
-  () => fiadosCliente.value.filter((f) => f.estado === 'pendiente' && saldoPendienteDe(f) > 0).length
+  () => fiadosCliente.value.filter((f) => estadoFiadoDe(f) === 'pendiente' && saldoPendienteDe(f) > 0).length
 );
 
 /** Tras abonar, la ficha se refresca en el sitio (sin salir de ella). */

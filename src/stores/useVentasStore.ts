@@ -5,7 +5,16 @@
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import type { Venta, ItemCarrito, MasVendido, ReporteAnulaciones, VentaEnEspera } from '../types';
-import { itemsVenta, precioConDescuento, diferenciaCobroDeVenta, devolucionesVenta, sumaDevoluciones } from '../types';
+import {
+  abonadoDe,
+  itemsVenta,
+  precioConDescuento,
+  diferenciaCobroDeVenta,
+  devolucionesVenta,
+  reconciliarFiado,
+  sumaDevoluciones,
+  sumaEfectivaDe,
+} from '../types';
 import { ventasEfectivo } from '../services/saldoCaja';
 import { n, m, q } from '../utils/numero';
 import { EPSILON_DINERO } from '../utils/dinero';
@@ -954,10 +963,10 @@ export const useVentasStore = defineStore('ventas', () => {
         // devolver el dinero primero, y eso no es una anulación.
         const fiado = await db.fiados.where('ventaId').equals(id).first();
         if (fiado) {
-          if (n(fiado.abonado) > 0) {
+          if (abonadoDe(fiado) > 0) {
             throw new Error(
               'No se puede anular todavía: ya se cobraron ' +
-                fmt(n(fiado.abonado)) +
+                fmt(abonadoDe(fiado)) +
                 ' en abonos de esta venta. Primero corrige o anula ese abono en Fiados (el dinero vuelve a deber) y después anula la venta.'
             );
           }
@@ -1106,21 +1115,14 @@ export const useVentasStore = defineStore('ventas', () => {
         // devolver dinero, y eso no es una anulación.
         const fiado = await db.fiados.where('ventaId').equals(ventaId).first();
         if (fiado) {
-          if (n(fiado.abonado) > m(nuevoTotal) + EPSILON_DINERO) {
+          if (sumaEfectivaDe(fiado) > m(nuevoTotal) + EPSILON_DINERO) {
             throw new Error('No se puede anular el producto: lo abonado supera el total que quedaría');
           }
-          // P8 (lote C2b): si el saldo llega a 0 el fiado queda PAGADO —
-          // antes seguía 'pendiente' y aparecía en "por cobrar" con saldo
-          // 0. Misma regla de saldado que registrarAbono (resto ≤ 0,01
-          // se salda: evita saldos fantasma de $0,001 por redondeo).
-          const resto = m(nuevoTotal - n(fiado.abonado));
-          const saldado = resto <= EPSILON_DINERO;
+          // Copias reconciliadas desde la fuente con el total nuevo
+          // (P8: si el saldo llega a 0 el fiado queda PAGADO, no
+          // 'pendiente' con saldo 0 en por cobrar).
           await db.fiados.put({
-            ...fiado,
-            total: m(nuevoTotal),
-            abonado: saldado ? m(nuevoTotal) : m(n(fiado.abonado)),
-            saldoPendiente: saldado ? 0 : resto,
-            estado: saldado ? 'pagado' : 'pendiente',
+            ...reconciliarFiado(fiado, { total: m(nuevoTotal) }),
             actualizadoEn: Date.now(),
           });
         }

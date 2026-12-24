@@ -71,6 +71,7 @@ import { DialogRoot, DialogPortal, DialogOverlay, DialogContent, DialogTitle, Di
 import { nDinero } from '../utils/numero';
 import { fmt, fmtFH } from '../utils/formato';
 import type { Cliente } from '../types';
+import { estadoFiadoDe } from '../types';
 import {
   useFiadosStore,
   deudaTotalCliente,
@@ -100,7 +101,9 @@ const referencia = computed(() =>
 );
 const deudaTotal = computed(() => (props.cliente ? deudaTotalCliente(fiadosStore.fiados, referencia.value) : 0));
 const pendientesCliente = computed(() =>
-  props.cliente ? fiadosStore.fiados.filter((f) => f.clienteId === props.cliente?.id && f.estado === 'pendiente') : []
+  props.cliente
+    ? fiadosStore.fiados.filter((f) => f.clienteId === props.cliente?.id && estadoFiadoDe(f) === 'pendiente')
+    : []
 );
 const reparto = computed(() => {
   const valor = nDinero(monto.value);

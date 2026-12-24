@@ -5,7 +5,7 @@
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import type { Cierre } from '../types';
-import { diferenciaCobroDeVenta, devolucionesVenta, sumaDevoluciones } from '../types';
+import { diferenciaCobroDeVenta, devolucionesVenta, estadoFiadoDe, saldoPendienteDe, sumaDevoluciones } from '../types';
 import { n, m } from '../utils/numero';
 import { genId } from '../utils/id';
 import { P } from '../utils/persistencia';
@@ -663,12 +663,13 @@ export const useCierresStore = defineStore('cierres', () => {
 
       // P1 (parte de datos): lo que deben los clientes al cerrar. Se lee
       // fresco de la BD (la vista de fiados es perezosa y el store puede
-      // no estar cargado): saldo = total − abonado de cada fiado
-      // pendiente (misma definición que totalPorCobrar). Solo se guarda
-      // el dato en el cierre; mostrarlo es de Resúmenes/Caja.
+      // no estar cargado): saldo derivado de la fuente de cada fiado
+      // (misma definición que totalPorCobrar; un saldado aporta 0).
+      // Solo se guarda el dato en el cierre; mostrarlo es de
+      // Resúmenes/Caja.
       const fiadosDB = await db.fiados.toArray();
-      const fiadosPend = fiadosDB.filter((fiado) => fiado.estado === 'pendiente');
-      const porCobrar = m(fiadosPend.reduce((s, fiado) => s + (n(fiado.total) - n(fiado.abonado)), 0));
+      const fiadosPend = fiadosDB.filter((fiado) => estadoFiadoDe(fiado) === 'pendiente');
+      const porCobrar = m(fiadosPend.reduce((s, fiado) => s + saldoPendienteDe(fiado), 0));
 
       const cierre: Cierre = {
         id: genId('c'),

@@ -25,6 +25,7 @@ import { P } from '../utils/persistencia';
 import { Log } from '../services/logger';
 import { db } from '../db';
 import type { Producto } from '../types';
+import { estadoFiadoDe, saldoPendienteDe } from '../types';
 import {
   avisarStockBajo,
   chequearAgotados as chequearAgotadosServicio,
@@ -214,13 +215,13 @@ export const useNotificacionesStore = defineStore('notificaciones', () => {
   }
 
   // ===== PLAN DE RECORDATORIOS (frente 20) =====
-  /** Datos de fiados para el plan, leídos de la BD con saldo derivado
-   *  (total − abonado, no el campo guardado que puede venir viejo). */
+  /** Datos de fiados para el plan, leídos de la BD con saldo y
+   *  estado derivados de la fuente (total + abonos, no las copias). */
   async function leerDatosFiados(hoy: string) {
     const fiados = await db.fiados.toArray();
     const pendientes = fiados
-      .map((f) => ({ f, saldo: m(n(f.total) - n(f.abonado)) }))
-      .filter(({ f, saldo }) => f.estado === 'pendiente' && saldo > 0);
+      .map((f) => ({ f, saldo: saldoPendienteDe(f) }))
+      .filter(({ f, saldo }) => estadoFiadoDe(f) === 'pendiente' && saldo > 0);
     const conFecha = pendientes.filter(
       ({ f }) => typeof f.fechaVencimiento === 'string' && f.fechaVencimiento.slice(0, 10) !== ''
     );

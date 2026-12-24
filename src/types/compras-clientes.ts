@@ -162,9 +162,12 @@ export type EstadoFiado = 'pendiente' | 'pagado';
  * (`clienteId`); `cliente` guarda además el nombre para mostrarlo sin
  * tener que resolver el cliente (los fiados viejos solo tienen el nombre).
  *
- * - `total` es el total de la venta; `abonado` es lo ya cobrado;
- *   `saldoPendiente` = total − abonado (se guarda para poder filtrar y
- *   sumar sin recalcular, y se valida en sync e importación).
+ * - SSOT (z17): la fuente única es `total + abonos[]`. `abonado`,
+ *   `saldoPendiente` y `estado` son copias derivadas que se guardan
+ *   para filtrar/sumar y para que un teléfono viejo lea la fila igual,
+ *   pero ningún lector las cree: se deriva con `fiadoSaldo.ts`
+ *   (`abonadoDe`/`saldoPendienteDe`/`estadoFiadoDe`) y todo escritor
+ *   las reconcilia con `reconciliarFiado` en la misma escritura.
  * - La venta fiada NO entra a caja (solo el efectivo); cada abono SÍ
  *   entra como movCaja de ingreso, con su asiento en el libro diario
  *   (debe Caja, haber Cuentas por cobrar).

@@ -29,7 +29,7 @@
 import type Dexie from 'dexie';
 import type { Table } from 'dexie';
 import type { Fiado, Lote, Venta } from '../types';
-import { devolucionesVenta, itemsVenta } from '../types';
+import { abonadoDe, devolucionesVenta, itemsVenta, reconciliarFiado } from '../types';
 import { n, m, q } from '../utils/numero';
 import { P } from '../utils/persistencia';
 
@@ -108,14 +108,9 @@ async function ajustarLotes(
 async function ajustarFiado(tablaFiados: Table<Fiado, string>, venta: Venta, anulando: boolean): Promise<void> {
   const fiado = await tablaFiados.where('ventaId').equals(venta.id).first();
   if (!fiado) return;
-  const abonado = m(n(fiado.abonado));
-  const total = anulando ? abonado : m(n(venta.total));
-  const saldo = m(Math.max(0, total - abonado));
+  const total = anulando ? abonadoDe(fiado) : m(n(venta.total));
   await P(tablaFiados, {
-    ...fiado,
-    total,
-    saldoPendiente: saldo,
-    estado: saldo <= 0.01 ? ('pagado' as const) : ('pendiente' as const),
+    ...reconciliarFiado(fiado, { total }),
     actualizadoEn: Date.now(),
   });
 }

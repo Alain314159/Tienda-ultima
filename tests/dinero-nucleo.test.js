@@ -171,18 +171,20 @@ describe('estados imposibles: clasificación al leer, sin tocar lo guardado', ()
     expect(pendiente.saldo).toBe(60);
     expect(pendiente.saldoCentavos).toBe(6000);
   });
-  it('fiado que se contradice cae en inconsistente, no se arregla en silencio', () => {
-    expect(clasificarFiado(fiado({ estado: 'pagado' })).motivo).toBe('pagado-con-saldo');
-    expect(clasificarFiado(fiado({ abonado: 100 })).motivo).toBe('pendiente-sin-saldo');
+  it('fiado con copias contradictorias se lee reconciliado desde la fuente (SSOT z17)', () => {
+    // La copia estado dice pagado pero la fuente debe 60: manda la fuente.
+    expect(clasificarFiado(fiado({ estado: 'pagado' }))).toMatchObject({ clase: 'pendiente', saldo: 60 });
+    // La copia estado dice pendiente pero ya se cobró todo: saldado.
+    expect(clasificarFiado(fiado({ abonado: 100 }))).toMatchObject({ clase: 'saldado', saldo: 0 });
   });
-  it('deudaTotalCliente y esFiadoVencido conservan su lectura histórica', () => {
+  it('deudaTotalCliente y esFiadoVencido leen la fuente, no las copias', () => {
     const lista = [
       fiado({ id: 'a', clienteId: 'c1' }),
       fiado({ id: 'b', clienteId: 'c1', estado: 'pagado', abonado: 100 }),
-      fiado({ id: 'c', clienteId: 'c1', estado: 'pagado' }), // inconsistente: no suma
+      fiado({ id: 'c', clienteId: 'c1', estado: 'pagado' }), // copia pagado, fuente debe 60: suma
       fiado({ id: 'd', clienteId: 'c2' }),
     ];
-    expect(deudaTotalCliente(lista, { clienteId: 'c1', cliente: 'Ana' })).toBe(60);
+    expect(deudaTotalCliente(lista, { clienteId: 'c1', cliente: 'Ana' })).toBe(120);
     expect(esFiadoVencido(fiado({ fechaVencimiento: '2026-01-02' }), '2026-01-03')).toBe(true);
     expect(
       esFiadoVencido(fiado({ estado: 'pagado', abonado: 100, fechaVencimiento: '2026-01-02' }), '2026-01-03')

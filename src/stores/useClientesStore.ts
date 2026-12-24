@@ -22,6 +22,7 @@
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import type { Cliente, Fiado } from '../types';
+import { saldoPendienteDe } from '../types';
 import { db } from '../db';
 import { genId } from '../utils/id';
 import { clean, P } from '../utils/persistencia';
@@ -251,21 +252,21 @@ export const useClientesStore = defineStore('clientes', () => {
   }
 
   /**
-   * Recalcula los saldos desde los fiados de la BD (fuente de verdad):
-   * suma el saldo pendiente de cada fiado por su `clienteId`. Los fiados
-   * viejos sin `clienteId` no cuentan para nadie hasta que la migración
-   * los ligue.
+   * Recalcula la caché de saldos desde la fuente SSOT de cada fiado
+   * (`total + abonos[]`, saldo derivado: un saldado aporta 0 y una
+   * copia vieja no suma ni resta deuda inventada). Suma por
+   * `clienteId`; los fiados viejos sin `clienteId` no cuentan para
+   * nadie hasta que la migración los ligue. Quien ya tiene los
+   * fiados en memoria (`cargarFiados`, el punto único de recarga)
+   * los pasa y no se re-lee la BD; sin lista se lee de IndexedDB.
    */
-  async function actualizarSaldos() {
+  async function actualizarSaldos(fiadosDados?: Fiado[]) {
     try {
-      const fiados: Fiado[] = await db.fiados.toArray();
+      const fiados: Fiado[] = fiadosDados ?? (await db.fiados.toArray());
       const mapa: Record<string, number> = {};
       for (const f of fiados) {
         if (!f.clienteId) continue;
-        // Saldo pendiente = total − abonado (misma regla que
-        // saldoPendienteDe en useFiadosStore; se calcula aquí para no
-        // crear un ciclo de imports entre los dos stores).
-        mapa[f.clienteId] = m(n(mapa[f.clienteId] || 0) + m(n(f.total) - n(f.abonado)));
+        mapa[f.clienteId] = m(n(mapa[f.clienteId] || 0) + saldoPendienteDe(f));
       }
       saldos.value = mapa;
     } catch (e) {
