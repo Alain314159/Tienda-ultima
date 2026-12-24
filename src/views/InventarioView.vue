@@ -132,6 +132,8 @@
           {{ deshaciendoAjustePrecios ? 'Deshaciendo…' : 'Deshacer último ajuste en bloque' }}
         </button>
       </div>
+    </div>
+
     <!-- Dinero dormido: existencia que no rota. Se calcula solo al
          pedirlo (lee el historial de ventas una vez), no al entrar. -->
     <div class="card" data-dinero-dormido>
