@@ -187,7 +187,7 @@ export function leerRegistro(): RegistroTiendas {
  * lanza (lecturas/arranque); sin él lanza, porque crear/cambiar/borrar
  * no deben fingir que quedaron guardados si no lo están.
  */
-function guardarRegistro(registro: RegistroTiendas, bestEffort = false): void {
+export function guardarRegistro(registro: RegistroTiendas, bestEffort = false): void {
   const ls = almacenamiento();
   if (!ls) {
     if (bestEffort) return;

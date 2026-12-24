@@ -12,6 +12,7 @@
 import { derivarClave, desdeBase64 } from '../../services/backup';
 import type { Respaldo } from '../../types';
 import { validarEsquema } from './validarEsquema';
+import { identidadRespaldo, validarRespaldoTodas } from './identidadTienda';
 
 /**
  * Nombre de archivo de un export, con fecha Y hora local (con segundos:
@@ -44,6 +45,21 @@ export interface SobreExportCifrado {
  * comparar conteos con lo que se quiso exportar.
  */
 export async function verificarSobreExport(sobre: SobreExportCifrado, contrasena: string): Promise<Respaldo> {
+  const datos = await verificarSobreExportDatos(sobre, contrasena);
+  if (Array.isArray(datos)) {
+    throw new Error('El respaldo generado no pasó la verificación: no es una sola tienda. No se entregó nada.');
+  }
+  return datos;
+}
+
+/**
+ * Igual que `verificarSobreExport`, pero acepta también el archivo de
+ * todas las tiendas (array con un respaldo identificado por tienda).
+ */
+export async function verificarSobreExportDatos(
+  sobre: SobreExportCifrado,
+  contrasena: string
+): Promise<Respaldo | Respaldo[]> {
   const salt = desdeBase64(sobre.salt);
   const iv = desdeBase64(sobre.iv);
   const cipher = desdeBase64(sobre.data);
@@ -54,8 +70,8 @@ export async function verificarSobreExport(sobre: SobreExportCifrado, contrasena
   } catch {
     throw new Error('El respaldo generado no se pudo verificar (no descifra con la contraseña). No se entregó nada.');
   }
-  const datos = JSON.parse(new TextDecoder().decode(json)) as Respaldo;
-  const val = validarEsquema(datos);
+  const datos = JSON.parse(new TextDecoder().decode(json)) as Respaldo | Respaldo[];
+  const val = Array.isArray(datos) ? validarRespaldoTodas(datos) : validarEsquema(datos);
   if (!val.ok) {
     throw new Error(
       'El respaldo generado no pasó la verificación: ' + val.errores.join('; ') + '. No se entregó nada.'
@@ -68,6 +84,8 @@ export async function verificarSobreExport(sobre: SobreExportCifrado, contrasena
 export interface ResumenRespaldo {
   fechaArchivo: string | null;
   tiendaArchivo: string;
+  /** Tienda dueña de la copia (la principal en respaldos viejos). */
+  tiendaId: string;
   conteos: { clave: string; etiqueta: string; cantidad: number }[];
   total: number;
 }
@@ -93,12 +111,34 @@ export function resumirRespaldo(d: Respaldo): ResumenRespaldo {
     etiqueta,
     cantidad: Array.isArray(registro[clave]) ? (registro[clave] as unknown[]).length : 0,
   }));
+  const identidad = identidadRespaldo(d);
   return {
     fechaArchivo: d.fecha || null,
-    tiendaArchivo: (d.cfg && d.cfg.nombre) || '(sin nombre)',
+    tiendaArchivo: identidad.tiendaNombre,
+    tiendaId: identidad.tiendaId,
     conteos,
     total: conteos.reduce((s, c) => s + c.cantidad, 0),
   };
+}
+
+/**
+ * Resumen de un archivo de todas las tiendas para «Comprobar un
+ * respaldo»: una línea por tienda con su total, sin tocar ningún dato.
+ */
+export function resumirRespaldoTodas(respaldos: Respaldo[]): {
+  tiendas: { tiendaId: string; tiendaNombre: string; fechaArchivo: string | null; total: number }[];
+  total: number;
+} {
+  const tiendas = respaldos.map((d) => {
+    const resumen = resumirRespaldo(d);
+    return {
+      tiendaId: resumen.tiendaId,
+      tiendaNombre: resumen.tiendaArchivo,
+      fechaArchivo: resumen.fechaArchivo,
+      total: resumen.total,
+    };
+  });
+  return { tiendas, total: tiendas.reduce((s, t) => s + t.total, 0) };
 }
 
 /**

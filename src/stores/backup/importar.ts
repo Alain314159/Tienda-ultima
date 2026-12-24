@@ -8,7 +8,7 @@
  * argumento para que este módulo no dependa de la instancia del store.
  */
 import type { Ref } from 'vue';
-import { db } from '../../db';
+import { db, type TiendaProDB } from '../../db';
 import { P, clean } from '../../utils/persistencia';
 import { recargarTodoStores } from '../recarga';
 import { useConfigStore } from '../useConfigStore';
@@ -19,6 +19,7 @@ import { sanearCfgImportada } from './sanearCfg';
 import { TABLAS_RESPALDABLES } from '../../tablasDatos';
 import { purgarIntenciones } from '../../services/diarioIntencion';
 import { useVentasStore } from '../useVentasStore';
+import { esRespaldoDeOtraTienda, textoAvisoOtraTienda } from './identidadTienda';
 
 /**
  * Tablas que se reemplazan al importar (equipo incluido: se reemplaza,
@@ -90,12 +91,112 @@ async function levantarPausaImportacion(): Promise<void> {
   }
 }
 
+/**
+ * Núcleo del reemplazo: escribe el respaldo validado sobre una base
+ * concreta en una sola transacción (tablas respaldables + cfg saneada
+ * sin PIN). Lo comparten la importación en la tienda activa
+ * (`importarData`, con pausa de sync, rollback y recarga de stores) y la
+ * restauración de todas las tiendas, que escribe cada copia en la base
+ * de su tienda sin tocar la activa. `cfgActual` es la cfg vigente de esa
+ * base: la del archivo se fusiona sobre ella y el PIN local se conserva.
+ */
+export async function reemplazarDatosEnBase(
+  base: TiendaProDB,
+  d: Respaldo,
+  v: ReturnType<typeof validarEsquema>,
+  cfgActual: Record<string, unknown>
+): Promise<{ cfgSaneada: Record<string, unknown> }> {
+  const tables: readonly TablaDatos[] = TABLAS_IMPORT;
+  // La cfg del archivo se sanea campo a campo y NUNCA trae pin ni
+  // pinActivo: el PIN de este teléfono se conserva siempre (1.2).
+  const { cfg: cfgSaneada, avisos: avisosCfg } = d.cfg
+    ? sanearCfgImportada(d.cfg)
+    : { cfg: {}, avisos: [] as string[] };
+  if (avisosCfg.length) console.warn('Import: ajustes ignorados:', avisosCfg);
+  const cfgFinal = { ...cfgActual, ...cfgSaneada };
+  // Copia vieja sin `pasivos` (versión anterior a Proveedores):
+  // la clave ausente no es una decisión de vaciar, es que esa
+  // versión no conocía la tabla. Se conservan las cuentas por
+  // pagar y gastos fijos de este teléfono; un `pasivos: []`
+  // explícito de una copia nueva sí reemplaza, como el resto.
+  // Conservar solo la tabla pasivos dejaba la deuda sin su gasto
+  // devengado y el gasto fijo sin los gastos de sus ciclos (la
+  // copia vieja reemplaza `gastos`): el vínculo completo se
+  // conserva, incluidos los espejos de caja de los pagos de la
+  // deuda y de cada gasto vinculado — sin ellos el saldo por
+  // pagar quedaba bien pero la caja resucitaba lo ya pagado.
+  const conservarPasivos = d.pasivos === undefined;
+  await base.transaction('rw', [...tables, 'config', 'cambios'], async () => {
+    const conservadas: Partial<Record<TablaDatos, unknown[]>> = {};
+    if (conservarPasivos) {
+      const pasivosLocales = await base.pasivos.toArray();
+      const idsPasivos = new Set(pasivosLocales.map((p) => p.id));
+      const idsGastos = new Set<string>();
+      const idsMovCaja = new Set<string>();
+      for (const p of pasivosLocales) {
+        if (p.gastoId) idsGastos.add(p.gastoId);
+        if (p.ultimoGastoId) idsGastos.add(p.ultimoGastoId);
+        for (const c of p.ciclosCubiertos || []) if (c.gastoId) idsGastos.add(c.gastoId);
+        for (const pago of p.pagos || []) if (pago.movId) idsMovCaja.add(pago.movId);
+      }
+      const gastosConservados = (await base.gastos.toArray()).filter(
+        (g) => idsGastos.has(g.id) || (!!g.pasivoId && idsPasivos.has(g.pasivoId))
+      );
+      const idsAportes = new Set<string>();
+      for (const g of gastosConservados) {
+        if (g.movId) idsMovCaja.add(g.movId);
+        if (g.aporteId) idsAportes.add(g.aporteId);
+      }
+      conservadas.gastos = gastosConservados;
+      conservadas.movCaja = (await base.movCaja.toArray()).filter((mov) => idsMovCaja.has(mov.id));
+      if (gastosConservados.length > 0) {
+        const idsGastosConservados = new Set(gastosConservados.map((g) => g.id));
+        conservadas.capital = (await base.capital.toArray()).filter(
+          (aporte) => idsAportes.has(aporte.id) || (!!aporte.gastoId && idsGastosConservados.has(aporte.gastoId))
+        );
+      }
+    }
+    for (const t of tables) {
+      if (t === 'pasivos' && conservarPasivos) continue;
+      await base.table(t).clear();
+      // Puertas: se guarda el dato PARSEADO por la frontera
+      // (normalizado, desconocidas preservadas), no el crudo.
+      const filasArchivo = v.datosParseados?.[t] ?? d[t];
+      const filasConservadas = conservadas[t];
+      const filas = filasConservadas?.length ? fusionarConConservadas(filasArchivo, filasConservadas) : filasArchivo;
+      if (Array.isArray(filas)) await base.table(t).bulkPut(clean(filas));
+    }
+    if (d.cfg) await P(base.config, { key: 'cfg', value: cfgFinal });
+    // El pendiente de deshacer un saldar es local y de su época:
+    // restaurar una copia jamás lo reofrece (frente 43).
+    await base.config.delete('deshacerPendiente');
+    await base.config.delete('planNotifFiadoVencido');
+  });
+  return { cfgSaneada: cfgSaneada as Record<string, unknown> };
+}
+
+export interface OpcionesImportar {
+  /**
+   * Confirmación explícita de importar en la tienda activa un respaldo
+   * de otra tienda, tras mostrar `textoAvisoOtraTienda`. Sin ella, un
+   * respaldo de otra tienda se rechaza: nunca se mezcla en silencio.
+   */
+  confirmarOtraTienda?: boolean;
+}
+
 /** Reemplaza todos los datos con los del archivo (con rollback automático). */
-export async function importarData(d: Respaldo, importando: Ref<boolean>) {
+export async function importarData(d: Respaldo, importando: Ref<boolean>, opciones: OpcionesImportar = {}) {
   const configStore = useConfigStore();
   const v = validarEsquema(d);
   if (!v.ok) throw new Error('Datos invalidos:\n· ' + v.errores.join('\n· '));
   if (v.avisos && v.avisos.length) console.warn('Import con avisos:', v.avisos);
+  // Multi-tienda: la copia de otra tienda no entra en la activa sin que
+  // el usuario lo confirme sabiendo de qué tienda es y cuál se pisa.
+  // La pantalla muestra el aviso y pasa la confirmación; esta guarda es
+  // la última línea para cualquier otro camino de restauración.
+  if (esRespaldoDeOtraTienda(d) && !opciones.confirmarOtraTienda) {
+    throw new Error(textoAvisoOtraTienda(d) + ' No se importó nada.');
+  }
 
   // Estado de carga (2.9): cubre la escritura de la importación, venga
   // de un archivo, del backup automático o de deshacer la importación.
@@ -135,73 +236,7 @@ export async function importarData(d: Respaldo, importando: Ref<boolean>) {
     }
 
     try {
-      // La cfg del archivo se sanea campo a campo y NUNCA trae pin ni
-      // pinActivo: el PIN de este teléfono se conserva siempre (1.2).
-      const { cfg: cfgSaneada, avisos: avisosCfg } = d.cfg
-        ? sanearCfgImportada(d.cfg)
-        : { cfg: {}, avisos: [] as string[] };
-      if (avisosCfg.length) console.warn('Import: ajustes ignorados:', avisosCfg);
-      const cfgFinal = { ...configStore.cfg, ...cfgSaneada };
-      // Copia vieja sin `pasivos` (versión anterior a Proveedores):
-      // la clave ausente no es una decisión de vaciar, es que esa
-      // versión no conocía la tabla. Se conservan las cuentas por
-      // pagar y gastos fijos de este teléfono; un `pasivos: []`
-      // explícito de una copia nueva sí reemplaza, como el resto.
-      // Conservar solo la tabla pasivos dejaba la deuda sin su gasto
-      // devengado y el gasto fijo sin los gastos de sus ciclos (la
-      // copia vieja reemplaza `gastos`): el vínculo completo se
-      // conserva, incluidos los espejos de caja de los pagos de la
-      // deuda y de cada gasto vinculado — sin ellos el saldo por
-      // pagar quedaba bien pero la caja resucitaba lo ya pagado.
-      const conservarPasivos = d.pasivos === undefined;
-      await db.transaction('rw', [...tables, 'config', 'cambios'], async () => {
-        const conservadas: Partial<Record<TablaDatos, unknown[]>> = {};
-        if (conservarPasivos) {
-          const pasivosLocales = await db.pasivos.toArray();
-          const idsPasivos = new Set(pasivosLocales.map((p) => p.id));
-          const idsGastos = new Set<string>();
-          const idsMovCaja = new Set<string>();
-          for (const p of pasivosLocales) {
-            if (p.gastoId) idsGastos.add(p.gastoId);
-            if (p.ultimoGastoId) idsGastos.add(p.ultimoGastoId);
-            for (const c of p.ciclosCubiertos || []) if (c.gastoId) idsGastos.add(c.gastoId);
-            for (const pago of p.pagos || []) if (pago.movId) idsMovCaja.add(pago.movId);
-          }
-          const gastosConservados = (await db.gastos.toArray()).filter(
-            (g) => idsGastos.has(g.id) || (!!g.pasivoId && idsPasivos.has(g.pasivoId))
-          );
-          const idsAportes = new Set<string>();
-          for (const g of gastosConservados) {
-            if (g.movId) idsMovCaja.add(g.movId);
-            if (g.aporteId) idsAportes.add(g.aporteId);
-          }
-          conservadas.gastos = gastosConservados;
-          conservadas.movCaja = (await db.movCaja.toArray()).filter((mov) => idsMovCaja.has(mov.id));
-          if (gastosConservados.length > 0) {
-            const idsGastosConservados = new Set(gastosConservados.map((g) => g.id));
-            conservadas.capital = (await db.capital.toArray()).filter(
-              (aporte) => idsAportes.has(aporte.id) || (!!aporte.gastoId && idsGastosConservados.has(aporte.gastoId))
-            );
-          }
-        }
-        for (const t of tables) {
-          if (t === 'pasivos' && conservarPasivos) continue;
-          await db.table(t).clear();
-          // Puertas: se guarda el dato PARSEADO por la frontera
-          // (normalizado, desconocidas preservadas), no el crudo.
-          const filasArchivo = v.datosParseados?.[t] ?? d[t];
-          const filasConservadas = conservadas[t];
-          const filas = filasConservadas?.length
-            ? fusionarConConservadas(filasArchivo, filasConservadas)
-            : filasArchivo;
-          if (Array.isArray(filas)) await db.table(t).bulkPut(clean(filas));
-        }
-        if (d.cfg) await P(db.config, { key: 'cfg', value: cfgFinal });
-        // El pendiente de deshacer un saldar es local y de su época:
-        // restaurar una copia jamás lo reofrece (frente 43).
-        await db.config.delete('deshacerPendiente');
-        await db.config.delete('planNotifFiadoVencido');
-      });
+      const { cfgSaneada } = await reemplazarDatosEnBase(db, d, v, configStore.cfg);
       // Diario de intención: otra tienda, otro diario. Solo tras la
       // transacción exitosa — si la importación falla y el rollback
       // deja los datos de antes, las intenciones de esos datos siguen

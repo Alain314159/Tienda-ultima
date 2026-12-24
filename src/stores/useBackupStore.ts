@@ -21,7 +21,7 @@ import { mensajeErrorClaro, mostrarError } from '../utils/errorClaro';
 import { olvidarQueHuboDatos } from '../utils/avisoPerdidaDatos';
 import { useConfigStore } from './useConfigStore';
 import { useUIStore } from './useUIStore';
-import { avisoFilasLocalesNoRespaldables, datosDeStores } from './exportar';
+import { avisoFilasLocalesNoRespaldables, datosDeStores, datosDeTodasLasTiendas } from './exportar';
 import { derivarClave, aBase64, desdeBase64, leerArchivoRespaldo } from '../services/backup';
 import { BackupFolder, fechaDeBackup } from '../services/backupFolder';
 import { borrarTodoDelTelefono, limpiarTodasLasTablas } from '../services/borradoTotal';
@@ -42,7 +42,21 @@ import {
   MAX_ITERACIONES_RESPALDO,
 } from './backup/validacionKdf';
 import { entregarArchivoRespaldo, descargar, type ResultadoEntregaRespaldo } from './backup/entregarArchivo';
-import { nombreArchivoExport, verificarSobreExport, resumirRespaldo, type ResumenRespaldo } from './backup/copiaFuera';
+import {
+  nombreArchivoExport,
+  verificarSobreExportDatos,
+  resumirRespaldo,
+  resumirRespaldoTodas,
+  type ResumenRespaldo,
+} from './backup/copiaFuera';
+import {
+  esRespaldoDeOtraTienda,
+  identidadRespaldo,
+  textoAvisoOtraTienda,
+  validarRespaldoTodas,
+} from './backup/identidadTienda';
+import { restaurarTodasLasTiendas } from './backup/multiTienda';
+import { leerRegistro, tiendaActiva } from '../services/registroTiendas';
 import { validarEsquema } from './backup/validarEsquema';
 import { importarData } from './backup/importar';
 import { backupAuto, iniciarBackupInterval, detenerBackupInterval, resolverDatosBackupAuto } from './backup/backupAuto';
@@ -115,7 +129,15 @@ export const useBackupStore = defineStore('backup', () => {
   });
 
   /** Resultado de «Comprobar un respaldo» (sin restaurar, Z4-03). */
-  const comprobacion = ref<(ResumenRespaldo & { nombreArchivo: string; cifrado: boolean }) | null>(null);
+  const comprobacion = ref<
+    | (ResumenRespaldo & {
+        nombreArchivo: string;
+        cifrado: boolean;
+        /** Solo en un archivo de todas las tiendas: una línea por tienda. */
+        tiendas?: { tiendaId: string; tiendaNombre: string; fechaArchivo: string | null; total: number }[];
+      })
+    | null
+  >(null);
   const comprobando = ref(false);
   /**
    * Refresca `ultimoBackupCarpeta` desde la carpeta y, si el respaldo
@@ -214,6 +236,11 @@ export const useBackupStore = defineStore('backup', () => {
   // productos/ventas y saltaba "Archivo invalido" aunque la contraseña
   // fuera correcta) y duplicaba la lógica de gzip/cifrado.
   let _datosImport: Respaldo | null = null;
+  // Archivo de todas las tiendas ya validado en la previsualización, y
+  // confirmación explícita de importar en la activa una copia de otra
+  // tienda (solo vale para la importación que la pidió).
+  let _datosImportTodas: Respaldo[] | null = null;
+  let _confirmarOtraTienda = false;
 
   // ===== EXPORTAR =====
   /**
@@ -330,6 +357,43 @@ export const useBackupStore = defineStore('backup', () => {
   }
 
   /**
+   * Respaldo de todas las tiendas en un solo archivo (array con una
+   * copia identificada por tienda): para cambiar de teléfono sin perder
+   * ninguna. Mismo PIN que el export de una tienda. Al importarlo, cada
+   * copia vuelve a la base de su tienda.
+   */
+  function exportarTodas(): Promise<void> {
+    return new Promise((resolve) => {
+      ui.pedirPin(() => {
+        void exportarTodasPlano().finally(resolve);
+      });
+    });
+  }
+
+  async function exportarTodasPlano() {
+    if (exportando.value) return;
+    exportando.value = true;
+    try {
+      const datos = await datosDeTodasLasTiendas();
+      const resultado = await entregarArchivoRespaldo(
+        JSON.stringify(datos, null, 2),
+        nombreArchivoExport('respaldo-todas-las-tiendas')
+      );
+      await registrarExport(resultado, false);
+      toastMsg(
+        'Copia de ' +
+          datos.length +
+          (datos.length === 1 ? ' tienda' : ' tiendas') +
+          ' en un solo archivo: al importarla, cada tienda vuelve a su sitio.'
+      );
+    } catch (e) {
+      mostrarError(e, { contexto: 'No se pudo sacar la copia de todas las tiendas fuera del teléfono' });
+    } finally {
+      exportando.value = false;
+    }
+  }
+
+  /**
    * Export cifrado: si hay PIN activo se pide ANTES de la contraseña,
    * mismo patrón que el export plano (antes el cifrado saltaba el PIN
    * y cualquiera con el teléfono desbloqueado sacaba el respaldo con
@@ -343,18 +407,34 @@ export const useBackupStore = defineStore('backup', () => {
     });
   }
 
-  async function exportarCifradoConPin() {
-    if (exportando.value) return;
+  /** Igual que `exportarCifrado`, pero con todas las tiendas en el archivo. */
+  function exportarTodasCifrado(): Promise<void> {
+    return new Promise((resolve) => {
+      ui.pedirPin(() => {
+        void exportarTodasCifradoConPin().finally(resolve);
+      });
+    });
+  }
+
+  /**
+   * Pide la contraseña de cifrado dos veces (Z4-03): un carácter cambiado
+   * al teclear dejaba un respaldo que nunca abriría, descubierto el día
+   * del desastre. Devuelve null si se cancela o no coincide (ya avisado).
+   */
+  async function pedirContrasenaExport(todas: boolean): Promise<string | null> {
     const pass = await ui.preguntar({
       titulo: 'Contraseña de cifrado',
-      msg: 'Se guardará la copia protegida con contraseña y se abrirá la hoja de compartir para sacarla del teléfono. Guarda la contraseña: si la pierdes, no se puede recuperar.',
+      msg: todas
+        ? 'Se guardará la copia de todas las tiendas protegida con contraseña y se abrirá la hoja de compartir para sacarla del teléfono. Guarda la contraseña: si la pierdes, no se puede recuperar.'
+        : 'Se guardará la copia protegida con contraseña y se abrirá la hoja de compartir para sacarla del teléfono. Guarda la contraseña: si la pierdes, no se puede recuperar.',
       placeholder: 'Contraseña (min 6 caracteres)',
       type: 'password',
       modo: 'clave',
     });
-    if (!pass || pass.length < 6) return toastMsg('Contraseña muy corta (min 6)', TOAST.BAD);
-    // Pedida dos veces (Z4-03): un carácter cambiado al teclear dejaba
-    // un respaldo que nunca abriría, descubierto el día del desastre.
+    if (!pass || pass.length < 6) {
+      toastMsg('Contraseña muy corta (min 6)', TOAST.BAD);
+      return null;
+    }
     const pass2 = await ui.preguntar({
       titulo: 'Repite la contraseña',
       msg: 'Escríbela otra vez igual para confirmar que quedó bien tecleada.',
@@ -362,43 +442,80 @@ export const useBackupStore = defineStore('backup', () => {
       type: 'password',
       modo: 'clave',
     });
-    if (pass2 === null || pass2 === undefined || pass2 === '') return toastMsg('Cancelado', TOAST.WARN);
-    if (pass2 !== pass) {
-      return toastMsg('Las contraseñas no coinciden. No se exportó nada: inténtalo otra vez.', TOAST.BAD);
+    if (pass2 === null || pass2 === undefined || pass2 === '') {
+      toastMsg('Cancelado', TOAST.WARN);
+      return null;
     }
+    if (pass2 !== pass) {
+      toastMsg('Las contraseñas no coinciden. No se exportó nada: inténtalo otra vez.', TOAST.BAD);
+      return null;
+    }
+    return pass;
+  }
+
+  /** Cifra, verifica en memoria y entrega un respaldo (una tienda o todas). */
+  async function cifrarYEntregar(datos: Respaldo | Respaldo[], pass: string, prefijo: string) {
+    const enc = new TextEncoder();
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    // 600k iteraciones (OWASP 2023+ para PBKDF2-SHA256); el sobre declara
+    // las suyas para que importadores futuros puedan bajar el coste.
+    const ITER = 600000;
+    const key = await derivarClave(pass, salt, ITER);
+    const json = enc.encode(JSON.stringify(datos));
+    const cipher = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, json);
+    const out = {
+      version: 2,
+      cifrado: true as const,
+      kdf: { algo: 'PBKDF2-SHA256', iter: ITER },
+      salt: aBase64(salt),
+      iv: aBase64(iv),
+      // Base64 por trozos: el spread ...bytes desbordaba la pila con >64KB
+      data: aBase64(new Uint8Array(cipher)),
+    };
+    // Sobre verificado en memoria ANTES de entregar (Z4-03): se
+    // descifra con la contraseña tecleada y se valida el esquema; si
+    // no abre o no valida, no se guarda ni se comparte nada.
+    const verificado = await verificarSobreExportDatos(out, pass);
+    const totalDe = (d: Respaldo | Respaldo[]) =>
+      Array.isArray(d) ? resumirRespaldoTodas(d).total : resumirRespaldo(d).total;
+    if (totalDe(verificado) !== totalDe(datos)) {
+      throw new Error('El respaldo generado no pasó la verificación de conteos. No se entregó nada.');
+    }
+    const resultado = await entregarArchivoRespaldo(JSON.stringify(out), nombreArchivoExport(prefijo));
+    await registrarExport(resultado, true);
+  }
+
+  async function exportarCifradoConPin() {
+    if (exportando.value) return;
+    const pass = await pedirContrasenaExport(false);
+    if (!pass) return;
     exportando.value = true;
     try {
-      const data = await datosDeStores();
-      const enc = new TextEncoder();
-      const salt = crypto.getRandomValues(new Uint8Array(16));
-      const iv = crypto.getRandomValues(new Uint8Array(12));
-      // 600k iteraciones (OWASP 2023+ para PBKDF2-SHA256); el sobre declara
-      // las suyas para que importadores futuros puedan bajar el coste.
-      const ITER = 600000;
-      const key = await derivarClave(pass, salt, ITER);
-      const json = enc.encode(JSON.stringify(data));
-      const cipher = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, json);
-      const out = {
-        version: 2,
-        cifrado: true as const,
-        kdf: { algo: 'PBKDF2-SHA256', iter: ITER },
-        salt: aBase64(salt),
-        iv: aBase64(iv),
-        // Base64 por trozos: el spread ...bytes desbordaba la pila con >64KB
-        data: aBase64(new Uint8Array(cipher)),
-      };
-      // Sobre verificado en memoria ANTES de entregar (Z4-03): se
-      // descifra con la contraseña tecleada y se valida el esquema; si
-      // no abre o no valida, no se guarda ni se comparte nada.
-      const verificado = await verificarSobreExport(out, pass);
-      const esperado = resumirRespaldo(data as unknown as Respaldo).total;
-      if (resumirRespaldo(verificado).total !== esperado) {
-        throw new Error('El respaldo generado no pasó la verificación de conteos. No se entregó nada.');
-      }
-      const resultado = await entregarArchivoRespaldo(JSON.stringify(out), nombreArchivoExport('respaldo-cifrado'));
-      await registrarExport(resultado, true);
+      await cifrarYEntregar(await datosDeStores(), pass, 'respaldo-cifrado');
     } catch (e) {
       mostrarError(e, { contexto: 'No se pudo sacar la copia protegida fuera del teléfono' });
+    } finally {
+      exportando.value = false;
+    }
+  }
+
+  async function exportarTodasCifradoConPin() {
+    if (exportando.value) return;
+    const pass = await pedirContrasenaExport(true);
+    if (!pass) return;
+    exportando.value = true;
+    try {
+      const datos = await datosDeTodasLasTiendas();
+      await cifrarYEntregar(datos, pass, 'respaldo-todas-las-tiendas-cifrado');
+      toastMsg(
+        'Copia cifrada de ' +
+          datos.length +
+          (datos.length === 1 ? ' tienda' : ' tiendas') +
+          ' en un solo archivo: al importarla, cada tienda vuelve a su sitio.'
+      );
+    } catch (e) {
+      mostrarError(e, { contexto: 'No se pudo sacar la copia protegida de todas las tiendas fuera del teléfono' });
     } finally {
       exportando.value = false;
     }
@@ -442,15 +559,16 @@ export const useBackupStore = defineStore('backup', () => {
    */
   async function leerYDescifrarRespaldo(
     file: File
-  ): Promise<{ datos: Record<string, unknown>; cifrado: boolean } | null> {
+  ): Promise<{ datos: Record<string, unknown> | unknown[]; cifrado: boolean } | null> {
     // Acepta JSON plano, .json.gz y los .json que son gzip por dentro
-    // (export de versiones pre-migración) — detección por magic bytes
-    let d = (await leerArchivoRespaldo(file)) as Record<string, unknown>;
-    const cifrado = d.cifrado === true;
+    // (export de versiones pre-migración) — detección por magic bytes.
+    // El contenido puede ser una tienda o el array de todas las tiendas.
+    let d = (await leerArchivoRespaldo(file)) as Record<string, unknown> | unknown[];
+    const cifrado = !Array.isArray(d) && d.cifrado === true;
     // Si esta cifrado, pedir contrasena (con límite de intentos).
     // Sobre de clave de dispositivo (autosave de este teléfono): se
     // descifra solo, sin pedir nada; en otro teléfono no se abre.
-    if (d.cifrado === true) {
+    if (!Array.isArray(d) && d.cifrado === true) {
       const tipoSobre = (d.kdf as { tipo?: string } | undefined)?.tipo;
       if (tipoSobre === 'dispositivo') {
         try {
@@ -479,7 +597,7 @@ export const useBackupStore = defineStore('backup', () => {
           );
           return null;
         }
-        let descifrado: Record<string, unknown> | null = null;
+        let descifrado: Record<string, unknown> | unknown[] | null = null;
         // Hasta 5 intentos por archivo: cada fallo avisa cuántos quedan y
         // al 5.º se bloquea con espera creciente (1, 2, 4… min, tope
         // 15 min). El contador persiste en localStorage y sobrevive a
@@ -555,21 +673,30 @@ export const useBackupStore = defineStore('backup', () => {
         const leido = await leerYDescifrarRespaldo(file);
         if (!leido) return;
         const d = leido.datos;
+        // Archivo de todas las tiendas: cada copia vuelve a la base de
+        // su tienda; no se funde nada en la tienda abierta.
+        if (Array.isArray(d)) {
+          confirmarImportTodas(d);
+          return;
+        }
         if (!d.productos && !d.ventas) throw new Error('Archivo invalido');
         // Validación profunda ANTES de la preview: un archivo editado a mano
         // con negativos/strings/fechas hostiles ni siquiera se ofrece a
         // importar (antes el modal salía y el rechazo llegaba al confirmar)
-        const val = validarEsquema(d as unknown as Respaldo);
+        const respaldo = d as unknown as Respaldo;
+        const val = validarEsquema(respaldo);
         if (!val.ok)
           return toastMsg(
             'Ese archivo no sirve como copia: está dañado o fue editado. Prueba con otra copia. Tus datos actuales no se tocaron.',
             TOAST.BAD
           );
         if (val.avisos && val.avisos.length) console.warn('Import con avisos:', val.avisos);
-        _datosImport = d as unknown as Respaldo;
+        _datosImport = respaldo;
+        _datosImportTodas = null;
+        _confirmarOtraTienda = false;
 
         const { usarStores, crearPreview, tablasAusentes, copiaSinPasivos } = await import('./importacion.js');
-        importPreview.value = crearPreview(d as unknown as Respaldo, usarStores());
+        importPreview.value = crearPreview(respaldo, usarStores());
 
         let adv = '';
         const preview = importPreview.value;
@@ -620,8 +747,24 @@ export const useBackupStore = defineStore('backup', () => {
         adv +=
           (adv ? '\n\n' : '') +
           'Después de restaurar, la sincronización con la nube queda en pausa hasta que la reanudes desde «Nube y cuenta»: lo restaurado gana todos los conflictos y lo que este respaldo no trae se borraría también en la nube y en el otro teléfono.';
+        // Multi-tienda: una copia de otra tienda se avisa lo primero y
+        // el botón dice exactamente qué va a pasar. Confirmar aquí es
+        // la confirmación explícita que exige importarData.
+        const otraTienda = esRespaldoDeOtraTienda(respaldo);
+        if (otraTienda) {
+          adv = '⚠ ' + textoAvisoOtraTienda(respaldo) + '\n\n' + adv;
+        }
 
-        ui.confirmar({ titulo: 'Importar datos', tono: 'bad', msg: adv, onOk: () => ejecutarImport() });
+        ui.confirmar({
+          titulo: otraTienda ? 'Importar la copia de otra tienda' : 'Importar datos',
+          tono: 'bad',
+          msg: adv,
+          ...(otraTienda ? { textoOk: 'Importar en «' + tiendaActiva().nombre + '» de todas formas' } : {}),
+          onOk: () => {
+            _confirmarOtraTienda = otraTienda;
+            return ejecutarImport();
+          },
+        });
       } catch (err) {
         toastMsg(mensajeErrorClaro(err), TOAST.BAD);
       } finally {
@@ -648,6 +791,42 @@ export const useBackupStore = defineStore('backup', () => {
         const leido = await leerYDescifrarRespaldo(file);
         if (!leido) return;
         const d = leido.datos;
+        if (Array.isArray(d)) {
+          const validacion = validarRespaldoTodas(d);
+          if (!validacion.ok) {
+            return toastMsg(
+              'Ese archivo no sirve como copia de todas las tiendas: está dañado o fue editado. Prueba con otra copia. Tus datos actuales no se tocaron.',
+              TOAST.BAD
+            );
+          }
+          const resumen = resumirRespaldoTodas(validacion.respaldos);
+          const fechas = resumen.tiendas.map((t) => t.fechaArchivo).filter(Boolean) as string[];
+          comprobacion.value = {
+            fechaArchivo: fechas.length ? fechas.sort()[fechas.length - 1] : null,
+            tiendaArchivo: resumen.tiendas.map((t) => t.tiendaNombre).join(', '),
+            tiendaId: '',
+            conteos: resumen.tiendas.map((t) => ({
+              clave: t.tiendaId,
+              etiqueta: t.tiendaNombre,
+              cantidad: t.total,
+            })),
+            total: resumen.total,
+            nombreArchivo: file.name,
+            cifrado: leido.cifrado,
+            tiendas: resumen.tiendas,
+          };
+          configStore.cfg.ultimaComprobacionRespaldo = new Date().toISOString();
+          configStore.guardarCfg();
+          toastMsg(
+            'Respaldo válido: contiene ' +
+              resumen.tiendas.length +
+              (resumen.tiendas.length === 1 ? ' tienda' : ' tiendas') +
+              ' (' +
+              resumen.tiendas.map((t) => t.tiendaNombre).join(', ') +
+              '). No se restauró nada.'
+          );
+          return;
+        }
         if (!d.productos && !d.ventas) throw new Error('Archivo invalido: no parece un respaldo de Tienda Pro');
         const val = validarEsquema(d as unknown as Respaldo);
         if (!val.ok) {
@@ -679,26 +858,10 @@ export const useBackupStore = defineStore('backup', () => {
     const d = _datosImport;
     if (!d) return toastMsg('No hay datos para importar', TOAST.WARN);
     try {
-      // Guardar estado actual como red de seguridad. Oleada 1, punto 5:
-      // CIFRADO como el autosave (sobre v2 AES-256-GCM; clave de sesión
-      // del PIN con PBKDF2 600k si la hay, si no la del dispositivo).
-      // Antes quedaba en claro en IndexedDB. Si el cifrado falla NO se
-      // guarda en claro: se avisa en el log y la importación sigue (la
-      // red de seguridad es eso, una red; bloquear la importación por
-      // ella sería peor).
-      try {
-        const estadoActual = await datosDeStores();
-        const sobre = await cifrarRespaldo(JSON.stringify(estadoActual));
-        await P(db.config, { key: 'preImportBackup', value: sobre, fecha: new Date().toISOString() });
-        preImportDisponible.value = true;
-        preImportFecha.value = new Date().toISOString();
-        console.log('✅ Pre-import backup guardado');
-      } catch (e) {
-        console.error('pre-import backup', e);
-      }
-
-      await importarData(d, importando);
+      await guardarRedSeguridadPreImport();
+      await importarData(d, importando, { confirmarOtraTienda: _confirmarOtraTienda });
       _datosImport = null;
+      _confirmarOtraTienda = false;
       importPreview.value = null;
       ui.ajustesAbierto = false;
       toastMsg(
@@ -719,13 +882,158 @@ export const useBackupStore = defineStore('backup', () => {
     }
   }
 
-  async function onRestoreBackup(data: Respaldo) {
+  /**
+   * Guarda el estado actual de la tienda activa como red de seguridad
+   * antes de reemplazarlo. Oleada 1, punto 5: CIFRADO como el autosave
+   * (sobre v2 AES-256-GCM; clave de sesión del PIN con PBKDF2 600k si la
+   * hay, si no la del dispositivo). Antes quedaba en claro en IndexedDB.
+   * Si el cifrado falla NO se guarda en claro: se avisa en el log y la
+   * importación sigue (la red de seguridad es eso, una red; bloquear la
+   * importación por ella sería peor).
+   */
+  async function guardarRedSeguridadPreImport() {
     try {
-      await importarData(data, importando);
+      const estadoActual = await datosDeStores();
+      const sobre = await cifrarRespaldo(JSON.stringify(estadoActual));
+      await P(db.config, { key: 'preImportBackup', value: sobre, fecha: new Date().toISOString() });
+      preImportDisponible.value = true;
+      preImportFecha.value = new Date().toISOString();
+      console.log('✅ Pre-import backup guardado');
+    } catch (e) {
+      console.error('pre-import backup', e);
+    }
+  }
+
+  /**
+   * Archivo de todas las tiendas elegido para importar: se valida
+   * entero y se confirma con la lista exacta de tiendas que se van a
+   * reemplazar (y las que se crearían en este teléfono). Nada se toca
+   * hasta confirmar.
+   */
+  function confirmarImportTodas(datos: unknown[]) {
+    const validacion = validarRespaldoTodas(datos);
+    if (!validacion.ok) {
+      return toastMsg(
+        'Ese archivo no sirve como copia de todas las tiendas: está dañado o fue editado. Tus datos actuales no se tocaron.',
+        TOAST.BAD
+      );
+    }
+    _datosImportTodas = validacion.respaldos;
+    _datosImport = null;
+    importPreview.value = null;
+    const registro = leerRegistro();
+    const activa = tiendaActiva();
+    const lineas = validacion.respaldos.map((d) => {
+      const identidad = identidadRespaldo(d);
+      const existe = registro.tiendas.some((t) => t.id === identidad.tiendaId);
+      const total = resumirRespaldo(d).total;
+      const detalle = total + (total === 1 ? ' registro' : ' registros');
+      if (!existe) return '· «' + identidad.tiendaNombre + '» (' + detalle + '): se creará en este teléfono.';
+      if (identidad.tiendaId === activa.id)
+        return (
+          '· «' +
+          identidad.tiendaNombre +
+          '» (' +
+          detalle +
+          '): es la tienda abierta; se reemplazará y la app se recargará.'
+        );
+      return '· «' + identidad.tiendaNombre + '» (' + detalle + '): se reemplazará en su propia tienda.';
+    });
+    const incluyeActiva = validacion.respaldos.some((d) => identidadRespaldo(d).tiendaId === activa.id);
+    const msg =
+      'Este archivo contiene la copia de ' +
+      validacion.respaldos.length +
+      (validacion.respaldos.length === 1 ? ' tienda' : ' tiendas') +
+      '. Cada copia volverá a la base de su tienda; no se mezcla ninguna con otra:\n\n' +
+      lineas.join('\n') +
+      '\n\n' +
+      (incluyeActiva
+        ? 'Antes de reemplazar la tienda abierta se guardará una copia de seguridad de sus datos actuales en este teléfono.'
+        : 'La tienda abierta («' + activa.nombre + '») no viene en el archivo: no se tocará.') +
+      ' Después de restaurar, la sincronización con la nube queda en pausa en cada tienda restaurada hasta que la reanudes desde «Nube y cuenta».';
+    ui.confirmar({
+      titulo: 'Restaurar todas las tiendas',
+      tono: 'bad',
+      msg,
+      textoOk:
+        'Restaurar ' + validacion.respaldos.length + (validacion.respaldos.length === 1 ? ' tienda' : ' tiendas'),
+      onOk: () => ejecutarImportTodas(),
+    });
+  }
+
+  async function ejecutarImportTodas() {
+    const datos = _datosImportTodas;
+    if (!datos) return toastMsg('No hay datos para importar', TOAST.WARN);
+    try {
+      const activa = tiendaActiva();
+      if (datos.some((d) => identidadRespaldo(d).tiendaId === activa.id)) {
+        await guardarRedSeguridadPreImport();
+      }
+      const restauradas = await restaurarTodasLasTiendas(datos, importando);
+      _datosImportTodas = null;
+      ui.ajustesAbierto = false;
+      const creadas = restauradas.filter((r) => r.creada).length;
+      toastMsg(
+        'Restauradas ' +
+          restauradas.length +
+          (restauradas.length === 1 ? ' tienda' : ' tiendas') +
+          (creadas ? ' (' + creadas + (creadas === 1 ? ' creada' : ' creadas') + ' en este teléfono)' : '') +
+          ', cada una en su sitio. La sincronización quedó en pausa en cada tienda restaurada: revísalas y reanúdala desde «Nube y cuenta».',
+        TOAST.OK
+      );
+    } catch (e) {
+      toastMsg(mensajeErrorClaro(e), TOAST.BAD);
+    }
+  }
+
+  async function onRestoreBackup(data: Respaldo | Respaldo[]) {
+    // Una copia de la carpeta puede ser de otra tienda (la carpeta
+    // nativa es compartida): restaurarla en la tienda abierta exige
+    // ver el aviso y confirmarlo expresamente, nunca en silencio.
+    if (Array.isArray(data)) {
+      confirmarImportTodas(data);
+      return;
+    }
+    if (data && typeof data === 'object' && esRespaldoDeOtraTienda(data)) {
+      ui.confirmar({
+        titulo: 'Restaurar la copia de otra tienda',
+        tono: 'bad',
+        msg: textoAvisoOtraTienda(data),
+        textoOk: 'Restaurar en «' + tiendaActiva().nombre + '» de todas formas',
+        onOk: () => restaurarDirecto(data, true),
+      });
+      return;
+    }
+    await restaurarDirecto(data, false);
+  }
+
+  async function restaurarDirecto(data: Respaldo, confirmarOtraTienda: boolean) {
+    try {
+      await importarData(data, importando, { confirmarOtraTienda });
       toastMsg('Copia restaurada. La sincronización quedó en pausa hasta que la reanudes desde «Nube y cuenta».');
     } catch (e) {
       mostrarError(e, { contexto: 'No se pudo restaurar la copia' });
     }
+  }
+
+  /**
+   * Segunda confirmación cuando la copia de este teléfono resulta ser
+   * de otra tienda (o vieja sin identificar, tratada como principal,
+   * con otra tienda abierta): el primer diálogo no podía saberlo
+   * porque la copia aún estaba cifrada.
+   */
+  function confirmarOtraTiendaSiAplica(datos: Respaldo, restaurar: () => Promise<void>): void {
+    if (!esRespaldoDeOtraTienda(datos)) {
+      void restaurar();
+      return;
+    }
+    ui.confirmar({
+      titulo: 'Esta copia es de otra tienda',
+      tono: 'bad',
+      msg: textoAvisoOtraTienda(datos),
+      textoOk: 'Restaurar en «' + tiendaActiva().nombre + '» de todas formas',
+      onOk: () => restaurar(),
+    });
   }
 
   function restaurarBackupAuto() {
@@ -747,9 +1055,11 @@ export const useBackupStore = defineStore('backup', () => {
         if (!ultimoBackup.value) return;
         const datos = await resolverDatosBackupAuto(ultimoBackup.value.value);
         if (!datos) return;
-        await importarData(datos, importando);
-        ui.ajustesAbierto = false;
-        toastMsg('Copia restaurada. La sincronización quedó en pausa hasta que la reanudes desde «Nube y cuenta».');
+        confirmarOtraTiendaSiAplica(datos, async () => {
+          await importarData(datos, importando, { confirmarOtraTienda: true });
+          ui.ajustesAbierto = false;
+          toastMsg('Copia restaurada. La sincronización quedó en pausa hasta que la reanudes desde «Nube y cuenta».');
+        });
       },
     });
   }
@@ -797,24 +1107,37 @@ export const useBackupStore = defineStore('backup', () => {
         // clave de sesión). Si no se puede abrir, no se toca nada.
         const datos = await resolverDatosBackupAuto(rec.value);
         if (!datos) return;
-        await importarData(datos, importando);
-        // P2-4 (revisión oleada APK+dinero): la copia previa se
-        // CONSUME al deshacer. Si quedara guardada, el botón seguiría
-        // ofreciendo «deshacer la última importación» días después y
-        // un toque restauraría ese estado viejo pisando lo vendido
-        // desde entonces. Solo se borra tras importar con éxito: si
-        // la importación falla, la red de seguridad sigue ahí.
-        try {
-          await db.config.delete('preImportBackup');
-        } catch (e) {
-          console.error('preImportBackup: no se pudo consumir la copia tras deshacer', e);
+        // La copia previa es de esta misma base, pero una vieja sin
+        // identificar se trata como de la principal: si la tienda
+        // abierta es otra, se avisa igual que con cualquier copia.
+        if (esRespaldoDeOtraTienda(datos)) {
+          confirmarOtraTiendaSiAplica(datos, async () => {
+            await deshacerImportConDatos(datos);
+          });
+          return;
         }
-        preImportDisponible.value = false;
-        preImportFecha.value = null;
-        ui.ajustesAbierto = false;
-        toastMsg('Datos restaurados');
+        await deshacerImportConDatos(datos);
       },
     });
+  }
+
+  async function deshacerImportConDatos(datos: Respaldo) {
+    await importarData(datos, importando, { confirmarOtraTienda: true });
+    // P2-4 (revisión oleada APK+dinero): la copia previa se
+    // CONSUME al deshacer. Si quedara guardada, el botón seguiría
+    // ofreciendo «deshacer la última importación» días después y
+    // un toque restauraría ese estado viejo pisando lo vendido
+    // desde entonces. Solo se borra tras importar con éxito: si
+    // la importación falla, la red de seguridad sigue ahí.
+    try {
+      await db.config.delete('preImportBackup');
+    } catch (e) {
+      console.error('preImportBackup: no se pudo consumir la copia tras deshacer', e);
+    }
+    preImportDisponible.value = false;
+    preImportFecha.value = null;
+    ui.ajustesAbierto = false;
+    toastMsg('Datos restaurados');
   }
 
   // ===== ZONA PELIGROSA =====
@@ -965,12 +1288,14 @@ export const useBackupStore = defineStore('backup', () => {
     importando,
     exportar,
     exportarCifrado,
+    exportarTodas,
+    exportarTodasCifrado,
     triggerImport,
     triggerComprobar,
     onImportFile,
     onComprobarFile,
     ejecutarImport,
-    importarData: (d: Respaldo) => importarData(d, importando),
+    importarData: (d: Respaldo, opciones?: { confirmarOtraTienda?: boolean }) => importarData(d, importando, opciones),
     validarEsquema,
     resolverDatosBackupAuto,
     onRestoreBackup,

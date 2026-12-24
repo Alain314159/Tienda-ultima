@@ -2,10 +2,12 @@
  * Instantánea consolidada de todos los stores para exportar/respaldar.
  * Fuente única de verdad para buildData(): nadie debe depender de window.__app.
  */
-import { db, VERSION_RESPALDO } from '../db';
+import { db, TiendaProDB, VERSION_RESPALDO } from '../db';
 import { clean } from '../utils/persistencia';
 import { TABLAS_NO_RESPALDABLES, TABLAS_RESPALDABLES } from '../tablasDatos';
 import { CLAVES_CFG_NUNCA_EN_RESPALDO } from '../configCampos';
+import { leerRegistro, tiendaActiva, type TiendaRegistro } from '../services/registroTiendas';
+import type { Config, Respaldo } from '../types';
 
 /**
  * Construye el objeto de datos completo leyendo directamente de Dexie
@@ -42,13 +44,24 @@ import { CLAVES_CFG_NUNCA_EN_RESPALDO } from '../configCampos';
  * dispositivo se une a una cuenta y las mutaciones nuevas se registran
  * desde el estado restaurado.
  */
-export async function datosDeStores() {
+export async function datosDeStores(): Promise<Respaldo> {
+  return datosDeBase(db, tiendaActiva());
+}
+
+/**
+ * Instantánea de una base concreta, identificada con su tienda
+ * (`tiendaId` + `tiendaNombre`, multi-tienda 2026-12-24): al importarla
+ * en otra tienda la app lo sabe y pide confirmación explícita en vez de
+ * mezclarla en silencio. La usa el respaldo de la tienda activa
+ * (`datosDeStores`) y el de todas las tiendas (`datosDeTodasLasTiendas`).
+ */
+export async function datosDeBase(base: TiendaProDB, tienda: TiendaRegistro): Promise<Respaldo> {
   // Las tablas salen de la lista única (`src/tablasDatos.ts`,
   // respaldables): añadir o retirar una tabla del respaldo es cambiar
   // su marca allí, no tocar este archivo.
   const [cfgRec, ...filasPorTabla] = await Promise.all([
-    db.config.get('cfg'),
-    ...TABLAS_RESPALDABLES.map((t) => db.table(t).toArray()),
+    base.config.get('cfg'),
+    ...TABLAS_RESPALDABLES.map((t) => base.table(t).toArray()),
   ]);
   const datos: Record<string, unknown> = {};
   TABLAS_RESPALDABLES.forEach((t, i) => {
@@ -74,20 +87,55 @@ export async function datosDeStores() {
   // La cfg en Dexie puede no existir aún (primera apertura antes de que
   // App.vue la persista): en ese caso el respaldo lleva cfg vacía, que
   // importarData trata como «sin cambios de config».
-  const cfgSinPin: Record<string, unknown> = { ...((cfgRec?.value ?? {}) as Record<string, unknown>) };
+  const cfgSinPin: Partial<Config> & Record<string, unknown> = {
+    ...((cfgRec?.value ?? {}) as Record<string, unknown>),
+  };
   for (const clave of CLAVES_CFG_NUNCA_EN_RESPALDO) delete cfgSinPin[clave];
 
-  return clean({
+  const respaldo: Partial<Respaldo> & Record<string, unknown> = {
     // Versión del esquema Dexie que describe este respaldo (VERSION_RESPALDO,
     // v17 hoy: la v17 borra la tabla `devoluciones`). Se sube con cada versión nueva del
     // esquema, como hizo la v14 con `clientes`. Equipo v15 se exporta
     // saneado (sin hashes, ver arriba).
     version: VERSION_RESPALDO,
     fecha: new Date().toISOString(),
-    cfg: cfgSinPin,
+    // Identidad de la tienda dueña de la copia (multi-tienda). El nombre
+    // del registro manda; si aún no tiene nombre propio se usa el de la
+    // cfg, que es el que el dueño ve en la tienda.
+    tiendaId: tienda.id,
+    tiendaNombre:
+      tienda.nombre?.trim() || (typeof cfgSinPin.nombre === 'string' && cfgSinPin.nombre.trim()) || 'Tienda principal',
+    tiendaRol: tienda.rol,
+    ...(tienda.matrizId ? { tiendaMatrizId: tienda.matrizId } : {}),
+    cfg: cfgSinPin as Config,
     ...datos,
     asientos: [],
-  });
+  };
+  return clean(respaldo) as Respaldo;
+}
+
+/**
+ * Respaldo de todas las tiendas del registro: un array con un respaldo
+ * identificado por tienda, en el orden del registro. La tienda activa se
+ * lee de la base abierta de la app; cada otra se abre por su nombre, se
+ * lee y se cierra, sin cambiar la tienda activa ni tocar sus datos.
+ */
+export async function datosDeTodasLasTiendas(): Promise<Respaldo[]> {
+  const registro = leerRegistro();
+  const respaldos: Respaldo[] = [];
+  for (const tienda of registro.tiendas) {
+    if (tienda.dbNombre === db.name) {
+      respaldos.push(await datosDeBase(db, tienda));
+      continue;
+    }
+    const base = new TiendaProDB(tienda.dbNombre);
+    try {
+      respaldos.push(await datosDeBase(base, tienda));
+    } finally {
+      base.close();
+    }
+  }
+  return respaldos;
 }
 
 /**
