@@ -17,6 +17,7 @@ import type { Respaldo } from '../../types';
 import { validarEsquema, type TablaDatos } from './validarEsquema';
 import { sanearCfgImportada } from './sanearCfg';
 import { TABLAS_RESPALDABLES } from '../../tablasDatos';
+import { purgarIntenciones } from '../../services/diarioIntencion';
 
 /**
  * Tablas que se reemplazan al importar (equipo incluido: se reemplaza,
@@ -137,6 +138,13 @@ export async function importarData(d: Respaldo, importando: Ref<boolean>) {
         await db.config.delete('deshacerPendiente');
         await db.config.delete('planNotifFiadoVencido');
       });
+      // Diario de intención: otra tienda, otro diario. Solo tras la
+      // transacción exitosa — si la importación falla y el rollback
+      // deja los datos de antes, las intenciones de esos datos siguen
+      // siendo válidas y no se purgan. Antes de recargar stores: si
+      // la recarga fallara, los datos ya son los del respaldo y una
+      // intención vieja podría «completar» contra otra tienda.
+      purgarIntenciones();
       // Object.assign IN-PLACE (no spread): mantener vivas las referencias capturadas
       if (d.cfg) Object.assign(configStore.cfg, cfgSaneada);
     } catch {

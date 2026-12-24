@@ -17,6 +17,7 @@ import { useBackupStore } from '../src/stores/useBackupStore';
 import { useConfigStore } from '../src/stores/useConfigStore';
 import { useProductosStore } from '../src/stores/useProductosStore';
 import { db } from '../src/db';
+import { guardarIntencion, leerIntencion, claveIntencion } from '../src/services/diarioIntencion';
 
 beforeEach(() => {
   setActivePinia(createPinia());
@@ -200,6 +201,41 @@ describe('importarData', () => {
     // El snapshot pre-import se restauró: el producto original sigue y el nuevo no entró
     expect(await db.productos.get('p_real')).toBeTruthy();
     expect(await db.productos.get('p_nuevo')).toBeFalsy();
+  });
+
+  it('diario de intención: se purga tras importar bien y se conserva si hay rollback', async () => {
+    const sembrarIntenciones = () => {
+      guardarIntencion(claveIntencion('gasto'), {
+        tipo: 'gasto',
+        id: 'g_viejo',
+        huella: '[]',
+        ts: Date.now(),
+        resumen: 'el gasto viejo',
+      });
+      guardarIntencion(claveIntencion('venta'), {
+        tipo: 'venta',
+        id: 'v_vieja',
+        huella: '[]',
+        ts: Date.now(),
+        resumen: 'la venta vieja',
+      });
+    };
+    const b = useBackupStore();
+
+    // Rollback: los datos quedan como estaban, el diario también.
+    sembrarIntenciones();
+    await db.productos.put({ id: 'p_real', nombre: 'Leche', precio: 10 });
+    vi.spyOn(db.table('productos'), 'bulkPut').mockRejectedValueOnce(new Error('boom'));
+    await expect(
+      b.importarData({ productos: [{ id: 'p_nuevo', nombre: 'Nuevo', precio: 10 }], ventas: [] })
+    ).rejects.toThrow('Tus datos quedaron como estaban');
+    expect(leerIntencion(claveIntencion('gasto'))?.id).toBe('g_viejo');
+    expect(leerIntencion(claveIntencion('venta'))?.id).toBe('v_vieja');
+
+    // Importación exitosa: otra tienda, otro diario.
+    await b.importarData({ productos: [{ id: 'p_nuevo', nombre: 'Nuevo', precio: 10 }], ventas: [] });
+    expect(leerIntencion(claveIntencion('gasto'))).toBeNull();
+    expect(leerIntencion(claveIntencion('venta'))).toBeNull();
   });
 });
 
