@@ -182,9 +182,10 @@ export function useCarritoVentas() {
       toastMsg('«' + busqueda.exactoAgotado.nombre + '» está agotado', TOAST.WARN);
       return;
     }
-    if (busqVenta.value.trim() && listaVenta.value.length > 1) {
+    const primero = listaVenta.value[0];
+    if (busqVenta.value.trim() && listaVenta.value.length > 1 && primero) {
       avisoEnterAmbiguo.value = true;
-      resaltadoEnterId.value = listaVenta.value[0].id;
+      resaltadoEnterId.value = primero.id;
     }
   }
 

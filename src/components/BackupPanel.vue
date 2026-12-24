@@ -17,7 +17,7 @@
         <div class="info-box u-a91504ef">
           <div class="u-a6afc524">
             <span>Última copia en este teléfono</span>
-            <b>{{ archivos.length ? fechaLegible(archivos[0]) : info.ultimo || 'Ninguno' }}</b>
+            <b>{{ ultimoArchivo ? fechaLegible(ultimoArchivo) : info.ultimo || 'Ninguno' }}</b>
           </div>
           <div class="u-a6afc524">
             <span>Archivos guardados</span>
@@ -144,6 +144,8 @@ function onOpenChange(open: boolean) {
 
 const info = ref<{ cantidad: number; ultimo: string | null }>({ cantidad: 0, ultimo: null });
 const archivos = ref<{ name: string; fecha?: string }[]>([]);
+/** La copia más reciente (la lista viene ordenada de nueva a vieja). */
+const ultimoArchivo = computed(() => archivos.value[0]);
 /** Etiqueta por archivo (tipo de clave): se rellena leyendo cada sobre sin descifrarlo. */
 const etiquetas = ref<Record<string, string>>({});
 /** Tipo de clave por copia: decide si compartirla fuera sirve de algo. */
@@ -245,8 +247,9 @@ async function hacerBackupAhora() {
 }
 
 async function restaurarUltimo() {
-  if (!archivos.value.length) return;
-  await restaurar(archivos.value[0].name);
+  const ultimo = ultimoArchivo.value;
+  if (!ultimo) return;
+  await restaurar(ultimo.name);
 }
 
 /**

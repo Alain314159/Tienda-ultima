@@ -13,13 +13,7 @@
       @keydown="teclaActiva($event, () => emit('toggle'))"
     >
       <div class="nm">
-        {{
-          itemsVenta(venta).length > 1
-            ? itemsVenta(venta)[0].nombre + ' +' + (itemsVenta(venta).length - 1) + ' más'
-            : itemsVenta(venta)
-                .map((x) => x.nombre + ' ×' + fmtCant(x.cantidad) + (x.unidad ? ' ' + x.unidad : ''))
-                .join(', ')
-        }}
+        {{ nombreResumen }}
       </div>
       <div class="det">
         {{ fmtFH(venta.fecha) }} · <b class="u-39c5da7c">{{ fmt(venta.total) }}</b> ·
@@ -121,12 +115,13 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue';
 import { fmt, fmtCant, fmtFH } from '../utils/formato';
 import { metodoPagoDeVenta, itemsVenta, etiquetaMetodoPago, diferenciaCobroDeVenta, devolucionesVenta } from '../types';
 import type { Venta } from '../types';
 import { teclaActiva } from '../utils/teclado';
 
-defineProps<{
+const props = defineProps<{
   venta: Venta;
   expandida: boolean;
   editable: boolean;
@@ -141,4 +136,11 @@ const emit = defineEmits<{
   devolver: [idx: number];
   cambiar: [idx: number];
 }>();
+/** Nombre de la fila: primer ítem + «+N más», o todos si es uno. */
+const nombreResumen = computed(() => {
+  const items = itemsVenta(props.venta);
+  const primero = items[0];
+  if (primero && items.length > 1) return primero.nombre + ' +' + (items.length - 1) + ' más';
+  return items.map((x) => x.nombre + ' ×' + fmtCant(x.cantidad) + (x.unidad ? ' ' + x.unidad : '')).join(', ');
+});
 </script>

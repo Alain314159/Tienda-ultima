@@ -67,7 +67,9 @@ const chartOptions = computed<ChartOptions<'bar'>>(() => {
       tooltip: {
         callbacks: {
           title: (items) => {
-            const b = data[items[0].dataIndex];
+            const primero = items[0];
+            if (!primero) return '';
+            const b = data[primero.dataIndex];
             if (!b) return '';
             if (b.tipo === 'dia') return fmtFecha(b.ini.toISOString());
             if (b.tipo === 'semana') return fmtFecha(b.ini.toISOString()) + ' - ' + fmtFecha(b.fin.toISOString());

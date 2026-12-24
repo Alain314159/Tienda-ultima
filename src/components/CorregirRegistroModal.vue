@@ -220,7 +220,7 @@ const props = withDefaults(
     etiquetaAnadir?: string;
     costoUnitarioActual?: number | null;
     etiquetaCosto?: string;
-    motivoExtra?: string;
+    motivoExtra?: string | undefined;
     textoAnular?: string;
     valorAnulado?: number;
     maximo?: number | null;

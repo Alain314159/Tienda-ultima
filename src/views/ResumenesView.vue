@@ -899,9 +899,9 @@ const deudaTotalMostrada = computed<{ monto: number; esCierre: boolean } | null>
  */
 function fmtFechaDia(dia: string, estilo: 'corto' | 'largo' = 'corto'): string {
   const partes = /^(\d{4})-(\d{2})-(\d{2})$/.exec((dia || '').trim());
-  if (!partes) return fmtFecha(dia, estilo);
-  const anio = partes[1];
-  return estilo === 'largo' ? `${partes[3]}/${partes[2]}/${anio}` : `${partes[3]}/${partes[2]}/${anio.slice(2)}`;
+  const [, anio, mes, diaMes] = partes ?? [];
+  if (!anio || !mes || !diaMes) return fmtFecha(dia, estilo);
+  return estilo === 'largo' ? `${diaMes}/${mes}/${anio}` : `${diaMes}/${mes}/${anio.slice(2)}`;
 }
 // ===== REPORTE DE ANULACIONES (#6, lote N1) =====
 // Mismo período que el cuadre (rep.fechaInicio / rep.fechaFin): al

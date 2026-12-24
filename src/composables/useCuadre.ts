@@ -451,29 +451,28 @@ export function useCuadre() {
     // La clave de ventas es la misma cadena de antes
     // ('costo|precio|sin|fifo'); la de stock, el (costo, stock) del lote.
     const clavesVentasPorProd = new Map<string, string[]>();
-    for (const k of Object.keys(ventasPorClave)) {
-      const v = ventasPorClave[k];
+    for (const v of Object.values(ventasPorClave)) {
       const ck = v.costo + '|' + v.precio + '|' + (v.sinDesglose ? 'sin' : 'fifo');
       const arr = clavesVentasPorProd.get(v.productoId);
       if (arr) arr.push(ck);
       else clavesVentasPorProd.set(v.productoId, [ck]);
     }
     const stockPorProd = new Map<string, Array<{ costo: number; stock: number }>>();
-    for (const k of Object.keys(stockPorProdCosto)) {
+    for (const [k, stock] of Object.entries(stockPorProdCosto)) {
       const sep = k.indexOf('|');
       const prodId = k.slice(0, sep);
-      const entrada = { costo: n(k.slice(sep + 1)), stock: stockPorProdCosto[k] };
+      const entrada = { costo: n(k.slice(sep + 1)), stock };
       const arr = stockPorProd.get(prodId);
       if (arr) arr.push(entrada);
       else stockPorProd.set(prodId, [entrada]);
     }
     const comprasTotalesPorProd = new Map<string, { cant: number; total: number }>();
-    for (const k of Object.keys(comprasPorProdCosto)) {
+    for (const [k, compra] of Object.entries(comprasPorProdCosto)) {
       const sep = k.indexOf('|');
       const prodId = k.slice(0, sep);
       const acc = comprasTotalesPorProd.get(prodId) ?? { cant: 0, total: 0 };
-      acc.cant += comprasPorProdCosto[k].cant;
-      acc.total += comprasPorProdCosto[k].total;
+      acc.cant += compra.cant;
+      acc.total += compra.total;
       comprasTotalesPorProd.set(prodId, acc);
     }
 
@@ -590,8 +589,8 @@ export function useCuadre() {
     // cabecera. Se agrupan en una fila «Venta rápida» (sin compras ni
     // stock: no hay producto que comprar ni descontar).
     {
-      const clavesRapidas = Object.keys(ventasPorClave).filter((k) => esVentaRapidaId(ventasPorClave[k].productoId));
-      if (clavesRapidas.length > 0) {
+      const ventasRapidas = Object.values(ventasPorClave).filter((v) => esVentaRapidaId(v.productoId));
+      if (ventasRapidas.length > 0) {
         const grupos = new Map<
           string,
           {
@@ -603,8 +602,7 @@ export function useCuadre() {
             sinDesglose: boolean;
           }
         >();
-        for (const k of clavesRapidas) {
-          const v = ventasPorClave[k];
+        for (const v of ventasRapidas) {
           const gk = v.costo + '|' + v.precio + '|' + (v.sinDesglose ? 'sin' : 'fifo');
           const g = grupos.get(gk) || {
             costo: v.costo,

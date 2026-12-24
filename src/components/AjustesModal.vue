@@ -1052,16 +1052,21 @@ function cambiarEscalaFont(delta: number) {
   const opciones = [1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.75, 2];
   let idx = opciones.indexOf(Number(cfg.fontScale));
   if (idx < 0) {
-    idx = opciones.reduce(
-      (best, v, i) =>
-        Math.abs(v - Number(cfg.fontScale)) < Math.abs(opciones[best] - Number(cfg.fontScale)) ? i : best,
-      0
-    );
+    // La escala guardada no es una de las opciones: la más cercana.
+    let mejorDif = Infinity;
+    opciones.forEach((v, i) => {
+      const dif = Math.abs(v - Number(cfg.fontScale));
+      if (dif < mejorDif) {
+        mejorDif = dif;
+        idx = i;
+      }
+    });
   }
   idx += delta;
   if (idx < 0) idx = 0;
   if (idx >= opciones.length) idx = opciones.length - 1;
-  cfg.fontScale = opciones[idx];
+  const nuevaEscala = opciones[idx];
+  if (nuevaEscala !== undefined) cfg.fontScale = nuevaEscala;
   aplicarEscalaFont();
   guardarCfg();
 }

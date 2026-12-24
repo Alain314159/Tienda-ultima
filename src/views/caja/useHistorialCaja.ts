@@ -250,13 +250,15 @@ export function useHistorialCaja() {
       }
     }
     const pintarSalida = (filas: Retiro[], avisoViejo?: string) => {
+      const primera = filas[0];
+      if (!primera) return;
       const monto = m(filas.reduce((s, r) => s + n(r.monto), 0));
-      const socio = filas[0].socioId ? sociosStore.socios.find((s) => s.id === filas[0].socioId) : undefined;
+      const socio = primera.socioId ? sociosStore.socios.find((s) => s.id === primera.socioId) : undefined;
       const rastro = textoRastro(filas);
       items.push({
         id: 'retiro-' + filas.map((r) => r.id).join('-'),
         tipo: 'Movimiento del dueño',
-        fecha: filas[0].fecha,
+        fecha: primera.fecha,
         titulo:
           monto === 0
             ? 'Retiro anulado'
@@ -266,7 +268,7 @@ export function useHistorialCaja() {
                 ? 'Retiró inversión'
                 : 'Retiró ganancias e inversión (registro anterior)',
         detalle: [
-          filas[0].concepto || '',
+          primera.concepto || '',
           socio && socio.activo === false ? '(socio ya no activo)' : '',
           avisoViejo || '',
           rastro,
@@ -275,7 +277,7 @@ export function useHistorialCaja() {
           .join(' · '),
         monto,
         signo: monto === 0 ? '=' : '-',
-        refId: filas[0].id,
+        refId: primera.id,
         avisoViejo,
         corregible: filas.every((r) => !r.socioId)
           ? {
@@ -283,8 +285,8 @@ export function useHistorialCaja() {
               ids: filas.map((r) => r.id),
               monto,
               titulo: 'Corregir retiro',
-              detalle: filas[0].concepto || 'Retiro',
-              fecha: filas[0].fecha,
+              detalle: primera.concepto || 'Retiro',
+              fecha: primera.fecha,
             }
           : undefined,
       });

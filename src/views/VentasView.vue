@@ -270,7 +270,7 @@
       </div>
 
       <div class="u-98bfe37e" v-if="ventasStore.carrito.length">
-        <div v-for="(it, i) in ventasStore.carrito" :key="i" class="cart-item">
+        <div v-for="({ it, estado }, i) in lineasCarrito" :key="i" class="cart-item">
           <div class="cart-top">
             <div class="nm">{{ it.nombre }} <span v-if="it.ventaRapida" class="badge arch">Rápida</span></div>
             <button
@@ -345,31 +345,29 @@
           </div>
           <div class="cart-total-line">
             <span
-              >{{ fmt(estadosLineas[i].cobrado) }} × {{ fmtCant(it.cant) }} =
+              >{{ fmt(estado.cobrado) }} × {{ fmtCant(it.cant) }} =
               <b class="u-39c5da7c">{{ fmt(ventasStore.subTotalItem(it)) }}</b></span
             >
-            <span :class="estadosLineas[i].ganancia < 0 ? 'neg' : 'pos'">{{
-              estadosLineas[i].ganancia < 0 ? fmt(estadosLineas[i].ganancia) : '+' + fmt(estadosLineas[i].ganancia)
+            <span :class="estado.ganancia < 0 ? 'neg' : 'pos'">{{
+              estado.ganancia < 0 ? fmt(estado.ganancia) : '+' + fmt(estado.ganancia)
             }}</span>
           </div>
           <!-- Oleada 1, ventas 5: precio cambiado visible con vuelta
                en 1 toque; aviso de rebaja grande o bajo costo en la
                misma línea, sin diálogo ni bloqueo. -->
-          <div v-if="estadosLineas[i].tipo !== 'normal'" class="precio-cambiado">
+          <div v-if="estado.tipo !== 'normal'" class="precio-cambiado">
             <span>
-              Normal {{ fmt(estadosLineas[i].normal) }} · cobras {{ fmt(estadosLineas[i].cobrado) }}
-              <template v-if="estadosLineas[i].tipo === 'rebaja'">(−{{ fmtPct(estadosLineas[i].pct) }} %)</template>
-              <template v-else>(+{{ fmt(estadosLineas[i].cobrado - estadosLineas[i].normal) }})</template>
+              Normal {{ fmt(estado.normal) }} · cobras {{ fmt(estado.cobrado) }}
+              <template v-if="estado.tipo === 'rebaja'">(−{{ fmtPct(estado.pct) }} %)</template>
+              <template v-else>(+{{ fmt(estado.cobrado - estado.normal) }})</template>
             </span>
             <button type="button" class="link-btn" @click="ventasStore.volverAPrecioNormal(it)">
-              Volver a {{ fmt(estadosLineas[i].normal) }}
+              Volver a {{ fmt(estado.normal) }}
             </button>
           </div>
-          <div v-if="estadosLineas[i].bajoCosto" class="det aviso-bajo-costo">
-            Bajo costo: −{{ fmt(-estadosLineas[i].ganancia) }}
-          </div>
-          <div v-else-if="estadosLineas[i].rebajaGrande" class="det aviso-rebaja-grande">
-            Rebaja −{{ fmtPct(estadosLineas[i].pct) }} %: revisa precio
+          <div v-if="estado.bajoCosto" class="det aviso-bajo-costo">Bajo costo: −{{ fmt(-estado.ganancia) }}</div>
+          <div v-else-if="estado.rebajaGrande" class="det aviso-rebaja-grande">
+            Rebaja −{{ fmtPct(estado.pct) }} %: revisa precio
           </div>
           <!-- Oleada repetir: qué cambió al precargar esta línea desde
                el historial (precio actual / stock), visible en la
@@ -978,11 +976,11 @@ onMounted(() => {
 const cfg = configStore.cfg;
 
 // ===== LÍNEAS DEL CARRITO (oleada 1, ventas 5/#5) =====
-/** Estado de precio + ganancia secuencial de cada línea, en orden. */
-const estadosLineas = computed(() =>
+/** Cada línea con su estado de precio + ganancia secuencial, en orden. */
+const lineasCarrito = computed(() =>
   ventasStore.carrito.map((it, i) => {
     const ganancia = gananciaItem(it, i);
-    return { ...estadoPrecioLinea(it, cfg.umbralDescuentoPct, ganancia), ganancia };
+    return { it, estado: { ...estadoPrecioLinea(it, cfg.umbralDescuentoPct, ganancia), ganancia } };
   })
 );
 /** % sin decimales si es entero (10 %), con uno si no (12.5 %). */
@@ -1242,6 +1240,7 @@ function atraparTabCobro(e: KeyboardEvent) {
   if (focos.length === 0) return;
   const primero = focos[0];
   const ultimo = focos[focos.length - 1];
+  if (!primero || !ultimo) return;
   const activo = document.activeElement as HTMLElement | null;
   if (activo === box) {
     e.preventDefault();
