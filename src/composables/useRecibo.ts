@@ -1,8 +1,8 @@
 /**
  * Composable del recibo digital por venta (falta 4 del análisis de
  * mercado). Orquesta: ofrecer el recibo al terminar una venta (solo
- * si el ajuste está activado), compartirlo por la API del sistema
- * (con copia al portapapeles si no hay compartir). Sin PDF
+ * si el ajuste está activado), compartirlo por el selector del sistema
+ * (nativo/Web Share, con copia al portapapeles si no hay compartir). Sin PDF
  * (decisión por delegación, 2026-12-22).
  * El texto lo arma src/utils/recibo.ts (puro y testeable); aquí solo
  * vive la interacción con el sistema.
@@ -11,8 +11,7 @@ import { computed } from 'vue';
 import type { Venta, Fiado, AbonoFiado } from '../types';
 import { generarTextoRecibo, type DatosRecibo, type DatosReciboAbono, esReciboAbono } from '../utils/recibo';
 import { abonadoDe, saldoPendienteDe } from '../types';
-import { TOAST } from '../constants';
-import { toastMsg } from '../utils/toast';
+import { compartirTextoSistema, copiarTextoConAviso } from './useCompartir';
 import { useUIStore } from '../stores/useUIStore';
 import { useConfigStore } from '../stores/useConfigStore';
 
@@ -92,45 +91,28 @@ export function useRecibo() {
   }
 
   /**
-   * Comparte el recibo por la API del sistema (WhatsApp, etc.). Si el
-   * sistema no soporta compartir, copia el texto al portapapeles.
-   * Cancelar el diálogo no es un error: no avisa nada.
+   * Comparte el recibo por el selector del sistema (nativo en el APK,
+   * Web Share en web: WhatsApp u otra app). Si no hay selector, el
+   * texto se copia al portapapeles. Cancelar no es un error: no avisa
+   * nada y no copia nada.
    */
   async function compartirRecibo() {
     const texto = textoRecibo.value;
     if (!texto) return;
     const titulo = ui.reciboDatos && esReciboAbono(ui.reciboDatos) ? 'Recibo de abono' : 'Recibo de venta';
-    try {
-      if (navigator.share) {
-        await navigator.share({ title: titulo, text: texto });
-        toastMsg('Recibo compartido');
-      } else {
-        await navigator.clipboard.writeText(texto);
-        toastMsg('Recibo copiado al portapapeles');
-      }
-    } catch (e) {
-      if (!(e instanceof Error) || e.name !== 'AbortError') {
-        // El compartir falló (p. ej. sin app para compartir): el texto
-        // sigue siendo útil en el portapapeles.
-        try {
-          await navigator.clipboard.writeText(texto);
-          toastMsg('Recibo copiado al portapapeles');
-        } catch {
-          toastMsg('No se pudo compartir el recibo', TOAST.BAD);
-        }
-      }
-    }
+    await compartirTextoSistema({
+      titulo,
+      texto,
+      mensajeCompartido: 'Recibo compartido',
+      mensajeCopiado: 'Recibo copiado al portapapeles',
+      mensajeError: 'No se pudo compartir el recibo',
+    });
   }
 
   async function copiarRecibo() {
     const texto = textoRecibo.value;
     if (!texto) return;
-    try {
-      await navigator.clipboard.writeText(texto);
-      toastMsg('Recibo copiado al portapapeles');
-    } catch {
-      toastMsg('No se pudo copiar el recibo', TOAST.BAD);
-    }
+    await copiarTextoConAviso(texto, 'Recibo copiado al portapapeles', 'No se pudo copiar el recibo');
   }
 
   return {

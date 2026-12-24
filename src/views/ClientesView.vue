@@ -62,20 +62,32 @@
         <button v-if="pendientesCliente >= 2" class="btn ok" @click="clienteAbonoTotal = seleccionado">
           Abonar a la deuda total ({{ fmt(clientesStore.saldoDe(seleccionado.id)) }})
         </button>
-        <button
-          class="btn ghost"
-          :disabled="!seleccionado.telefono || clientesStore.saldoDe(seleccionado.id) <= 0"
-          :title="
-            !seleccionado.telefono
-              ? 'Añade el teléfono del cliente para recordarle por WhatsApp'
-              : clientesStore.saldoDe(seleccionado.id) <= 0
+        <!-- Recordatorio de cobro compartible: con teléfono abre su
+             chat; sin teléfono, el selector del sistema deja elegir el
+             contacto. Nada se envía solo. -->
+        <div class="grid2">
+          <button
+            class="btn ghost"
+            :disabled="clientesStore.saldoDe(seleccionado.id) <= 0"
+            :title="
+              clientesStore.saldoDe(seleccionado.id) <= 0
                 ? 'El cliente no debe nada ahora'
-                : 'Recordar por WhatsApp'
-          "
-          @click="recordarClientePorWhatsApp"
-        >
-          Recordar por WhatsApp
-        </button>
+                : seleccionado.telefono
+                  ? 'Recordar por WhatsApp'
+                  : 'Sin teléfono en la ficha: elige el contacto al compartir'
+            "
+            @click="recordarClientePorWhatsApp"
+          >
+            <icon name="share" :size="16"></icon> Recordar por WhatsApp
+          </button>
+          <button
+            class="btn ghost"
+            :disabled="clientesStore.saldoDe(seleccionado.id) <= 0"
+            @click="copiarRecordatorioCliente"
+          >
+            Copiar recordatorio
+          </button>
+        </div>
       </div>
 
       <div class="card">
@@ -309,7 +321,7 @@ const clientesStore = useClientesStore();
 const ui = useUIStore();
 const fiadosStore = useFiadosStore();
 const configStore = useConfigStore();
-const { compartirPorWhatsApp } = useCompartir();
+const { compartirRecordatorioCobro, copiarRecordatorioCobro } = useCompartir();
 const { saldarConDeshacer } = useSaldarFiado();
 const route = useRoute();
 const router = useRouter();
@@ -540,22 +552,17 @@ async function guardarEdicion() {
 }
 
 /**
- * Recordar por WhatsApp (#2): abre el compartir con el mensaje ya
- * escrito (saldo total, desde cuándo debe y el vencimiento más
- * cercano). NADA de envío automático: el jefe ve el mensaje y lo
- * envía. Sin teléfono o sin deuda el botón está desactivado.
+ * Texto del recordatorio de cobro del cliente (saldo total, cuántas
+ * compras, desde cuándo y el vencimiento más cercano). null si no debe
+ * nada: no se comparte un recordatorio de $0.
  */
-async function recordarClientePorWhatsApp() {
+function textoRecordatorioCliente(): string | null {
   const c = seleccionado.value;
-  if (!c) return;
-  if (!c.telefono) {
-    toastMsg('Añade el teléfono del cliente para recordarle por WhatsApp', TOAST.WARN);
-    return;
-  }
+  if (!c) return null;
   const saldo = clientesStore.saldoDe(c.id);
   if (saldo <= 0) {
     toastMsg(c.nombre + ' no debe nada ahora', TOAST.WARN);
-    return;
+    return null;
   }
   const pendientes = fiadosCliente.value.filter((f) => saldoPendienteDe(f) > 0);
   const fechaMasAntigua = pendientes
@@ -566,13 +573,33 @@ async function recordarClientePorWhatsApp() {
     .map((f) => f.fechaVencimiento)
     .filter((v): v is string => !!v)
     .sort()[0];
-  const texto = generarTextoRecordatorioCliente({
+  return generarTextoRecordatorioCliente({
     nombreTienda: configStore.cfg.nombre || 'Tienda Pro',
     cliente: c.nombre,
     saldoTotal: saldo,
     fechaMasAntigua: fechaMasAntigua || null,
     vencimientoMasCercano: vencimientoMasCercano || null,
+    cantidadFiados: pendientes.length,
+    vencido: pendientes.some((f) => esFiadoVencido(f)),
   });
-  await compartirPorWhatsApp(texto, c.telefono);
+}
+
+/**
+ * Recordar por WhatsApp (#2): abre el compartir con el mensaje ya
+ * escrito. Con teléfono en la ficha va a su chat; sin teléfono, el
+ * selector del sistema (o WhatsApp) deja elegir el contacto. NADA de
+ * envío automático: el jefe ve el mensaje y lo envía.
+ */
+async function recordarClientePorWhatsApp() {
+  const texto = textoRecordatorioCliente();
+  if (!texto || !seleccionado.value) return;
+  await compartirRecordatorioCobro(texto, seleccionado.value.telefono || undefined);
+}
+
+/** El mismo recordatorio al portapapeles, para pegarlo donde sea. */
+async function copiarRecordatorioCliente() {
+  const texto = textoRecordatorioCliente();
+  if (!texto) return;
+  await copiarRecordatorioCobro(texto);
 }
 </script>

@@ -46,8 +46,8 @@ beforeEach(() => {
 describe('generarTextoRecibo', () => {
   it('arma el recibo con tienda, fecha, productos, total, método y vuelto', () => {
     const texto = generarTextoRecibo({ venta: ventaBase(), nombreTienda: 'La Esquina', recibido: 200 });
-    expect(texto).toContain('🧾 *LA ESQUINA*');
-    expect(texto).toContain('_Recibo · ' + fmtFH('2026-12-06T21:24:00.000Z') + '_');
+    expect(texto).toContain('*LA ESQUINA*');
+    expect(texto).toContain('_Recibo de venta · ' + fmtFH('2026-12-06T21:24:00.000Z') + '_');
     expect(texto).toContain('• Refresco × 2 — $50.00');
     expect(texto).toContain('• Aceite × 1 L — $120.00');
     expect(texto).toContain('Total: $170.00');
@@ -204,6 +204,6 @@ describe('compartir / copiar el recibo', () => {
     await copiarRecibo();
     expect(share).not.toHaveBeenCalled();
     expect(writeText).toHaveBeenCalledTimes(1);
-    expect(writeText.mock.calls[0][0]).toContain('🧾 *TIENDA PRO*');
+    expect(writeText.mock.calls[0][0]).toContain('*TIENDA PRO*');
   });
 });

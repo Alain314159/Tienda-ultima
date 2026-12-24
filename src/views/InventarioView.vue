@@ -432,7 +432,7 @@
           <div class="handle"></div>
           <DialogTitle as="div" class="sheet-group u-ec0f7ffa">Compartir precios</DialogTitle>
           <DialogDescription class="sr-only">
-            Comparte la lista de precios por WhatsApp, cópiala al portapapeles o comparte solo la existencia.
+            Comparte la lista de precios, cópiala al portapapeles o comparte solo la existencia.
           </DialogDescription>
           <div class="sheet-grid u-d5ec177e">
             <button
@@ -467,7 +467,9 @@
             </button>
           </div>
           <div class="u-a84fcda2">
-            <b>Compartir lista de precios:</b> lista con nombres y precios<br />
+            <b>Compartir lista de precios:</b> nombres, precio por unidad y agotados, con tu contacto si lo
+            configuraste. Se abre el selector del teléfono (WhatsApp u otra app); si no puede compartir, se copia el
+            texto.<br />
             <b>Copiar lista de precios:</b> lo mismo al portapapeles sin salir de la app<br />
             <b>Compartir existencia:</b> solo nombres y stock actual
           </div>
