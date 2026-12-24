@@ -590,7 +590,7 @@ describe('CajaView: corregir desde el historial de arqueos', () => {
     return w;
   }
 
-  const botones = (w, texto) => w.findAll('button').filter((b) => b.text().trim() === texto);
+  const botones = (w, texto) => w.findAll('button').filter((b) => b.text().trim() === texto || b.attributes('title') === texto);
   // El formulario de arqueo también tiene un input decimal: el del
   // diálogo se busca por su id propio.
   const inputCorregir = (w) => w.find('[id^="corregir-valor-"]');

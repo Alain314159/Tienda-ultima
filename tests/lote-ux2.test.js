@@ -324,7 +324,7 @@ describe('P19: etiquetas', () => {
     expect(w.find('[aria-label="Anular compra de Aceite"]').exists()).toBe(false);
     const corregir = w.find('[aria-label="Corregir costo de la compra de Aceite"]');
     expect(corregir.exists()).toBe(true);
-    expect(corregir.text()).toContain('Corregir');
+    expect(corregir.attributes('title')).toBe('Corregir');
     w.unmount();
   });
 });

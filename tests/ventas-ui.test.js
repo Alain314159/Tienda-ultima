@@ -65,7 +65,7 @@ async function agregarAlCarrito(w, nombre) {
 }
 
 async function clickBoton(w, texto) {
-  const btn = w.findAll('button').filter((b) => b.text().includes(texto));
+  const btn = w.findAll('button').filter((b) => b.text().includes(texto) || b.attributes('title') === texto);
   expect(btn.length).toBeGreaterThan(0);
   await btn[0].trigger('click');
   await flushPromises();
@@ -519,7 +519,7 @@ describe('VentasView: historial y anulaciones', () => {
     const items = w.findAll('.item');
     await items[0].find('.info').trigger('click');
     await flushPromises();
-    expect(w.text()).toContain('Anular');
+    expect(w.findAll('button').some((b) => b.attributes('title') === 'Anular')).toBe(true);
     // detalle: precio × cantidad y subtotal
     expect(w.text()).toContain('200.00');
     w.unmount();
@@ -531,8 +531,8 @@ describe('VentasView: historial y anulaciones', () => {
     await sembrarVentaConLote();
 
     const w = await montar();
-    // Botón Anular de la venta (columna derecha, sin expandir)
-    const btn = w.findAll('button').filter((b) => b.text().trim() === 'Anular')[0];
+    // Botón Anular de la venta (icono a la derecha, sin expandir)
+    const btn = w.findAll('button').filter((b) => b.attributes('title') === 'Anular')[0];
     await btn.trigger('click');
     await flushPromises();
     // Oleada 1: 1 solo diálogo con motivo preseleccionado
@@ -601,7 +601,7 @@ describe('VentasView: historial y anulaciones', () => {
     // Expandir la venta → botón «Quitar» del ITEM pan (índice 1, W5: el botón por ítem ya no se llama «Anular»)
     await w.find('.item .info').trigger('click');
     await flushPromises();
-    const btnAnularItem = w.findAll('.venta-items-expand button').filter((b) => b.text().includes('Quitar'))[1];
+    const btnAnularItem = w.findAll('.venta-items-expand button').filter((b) => b.attributes('title') === 'Quitar')[1];
     await btnAnularItem.trigger('click');
     await flushPromises();
 
@@ -639,7 +639,7 @@ describe('VentasView: historial y anulaciones', () => {
     const w = await montar();
     await w.find('.item .info').trigger('click');
     await flushPromises();
-    const btnAnularItem = w.findAll('.venta-items-expand button').filter((b) => b.text().includes('Quitar'))[0];
+    const btnAnularItem = w.findAll('.venta-items-expand button').filter((b) => b.attributes('title') === 'Quitar')[0];
     await btnAnularItem.trigger('click');
     await flushPromises();
 

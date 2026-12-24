@@ -134,7 +134,7 @@
     <div class="u-7f03210f" v-if="!compact && turnosStore.turnosCerrados.length">
       <h3 class="card-title u-ec0f7ffa"><icon name="list" :size="16"></icon> Turnos cerrados</h3>
       <div v-for="t in turnosStore.turnosCerrados.slice(0, 6)" :key="t.id" class="item u-9bda1490">
-        <div class="u-bc650798">
+        <div class="u-bc650798 hist-cabecera-acciones">
           <div>
             <div class="nm">{{ t.vendedor ? t.vendedor + ' · ' : '' }}{{ fmtFH(t.fechaApertura) }}</div>
             <div class="det u-3921effe">
@@ -145,6 +145,16 @@
           <b :class="Math.abs(n(t.diferencia)) < 0.01 ? 'pos' : 'neg'">{{
             Math.abs(n(t.diferencia)) < 0.01 ? '✓' : fmt(t.diferencia)
           }}</b>
+          <div class="hist-acciones">
+            <button
+              class="hist-icon-btn"
+              title="Ver cuadre"
+              :aria-label="'Ver cuadre del turno del ' + fmtFH(t.fechaApertura)"
+              @click="$emit('verCuadre', t)"
+            >
+              <icon name="eye" :size="18"></icon>
+            </button>
+          </div>
         </div>
         <!-- Desglose del esperado (E4): solo las partidas que movieron dinero. -->
         <div
@@ -157,9 +167,6 @@
           <span v-if="t.gastosCaja"> · Gastos −{{ fmt(t.gastosCaja) }}</span>
           <span v-if="t.retiros"> · Retiros −{{ fmt(t.retiros) }}</span>
           <span v-if="t.movEgresos"> · Otros egr. −{{ fmt(t.movEgresos) }}</span>
-        </div>
-        <div>
-          <button class="link-btn u-1eaafdb8" @click="$emit('verCuadre', t)">Ver cuadre del turno</button>
         </div>
       </div>
     </div>

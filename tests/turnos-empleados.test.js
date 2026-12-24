@@ -146,7 +146,7 @@ describe('TurnosEmpleadosView: ver cuadre del turno navega a Resúmenes', () => 
 
     await w
       .findAll('button')
-      .filter((b) => b.text().includes('Ver cuadre del turno'))[0]
+      .filter((b) => (b.attributes('aria-label') || '').includes('Ver cuadre del turno'))[0]
       .trigger('click');
     expect(mockPush).toHaveBeenCalledWith({ name: 'resumenes', query: { turno: 't1' } });
     w.unmount();

@@ -70,6 +70,10 @@ import {
   MessageCircle,
   Receipt,
   Star,
+  Undo2,
+  ArrowLeftRight,
+  Eye,
+  Copy,
   type LucideIcon,
 } from '@lucide/vue';
 
@@ -131,6 +135,10 @@ const ICONOS: Record<string, LucideIcon> = {
   'message-circle': MessageCircle,
   receipt: Receipt,
   star: Star,
+  undo: Undo2,
+  swap: ArrowLeftRight,
+  eye: Eye,
+  copy: Copy,
 };
 
 /* R3 P10: rem a px con la base de 16 px (styles.css). */

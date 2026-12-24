@@ -286,7 +286,7 @@ describe('HistorialVentaItem: botón Repetir', () => {
   it('se ofrece también en período cerrado y emite; en anulada no', async () => {
     const v = venta([item('a', 'Arroz', 1, 100)]);
     const w = mount(HistorialVentaItem, { props: { venta: v, expandida: false, editable: false } });
-    const boton = w.findAll('button').find((b) => b.text().trim() === 'Repetir');
+    const boton = w.findAll('button').find((b) => b.attributes('title') === 'Repetir');
     expect(boton).toBeTruthy();
     await boton.trigger('click');
     expect(w.emitted('repetir')).toHaveLength(1);
@@ -294,13 +294,13 @@ describe('HistorialVentaItem: botón Repetir', () => {
     const anulada = mount(HistorialVentaItem, {
       props: { venta: { ...v, anulada: true }, expandida: false, editable: true, mostrarAnular: true },
     });
-    expect(anulada.findAll('button').some((b) => b.text().trim() === 'Repetir')).toBe(false);
+    expect(anulada.findAll('button').some((b) => b.attributes('title') === 'Repetir')).toBe(false);
     expect(anulada.text()).toContain('ANULADA');
   });
 
   it('superficie 390 px: Cambiar no se solapa con Repetir (captura 05-cambio-historial)', () => {
     // La fila expandida (precio + Quitar/Devolver/Cambiar) desbordaba
-    // sobre la columna Repetir/Anular: sin envolver, el flex no
+    // sobre la fila Repetir/Anular: sin envolver, el flex no
     // encoge bajo su contenido. Superficie: clases en el DOM montado
     // y reglas que envuelven/encogen en historial-stock.css.
     const v = venta([item('a', 'Arroz oleada', 1, 100)]);
@@ -311,12 +311,12 @@ describe('HistorialVentaItem: botón Repetir', () => {
     expect(fila.exists()).toBe(true);
     expect(fila.find('.hist-item-nombre').text()).toContain('Arroz oleada');
     const acciones = fila.find('.hist-item-acciones');
-    expect(acciones.findAll('button').map((b) => b.text().trim())).toEqual(['Quitar', 'Devolver', 'Cambiar']);
+    expect(acciones.findAll('button').map((b) => b.attributes('title'))).toEqual(['Quitar', 'Devolver', 'Cambiar']);
     expect(
       w
         .find('.hist-venta-acciones')
         .findAll('button')
-        .map((b) => b.text().trim())
+        .map((b) => b.attributes('title'))
     ).toEqual(['Repetir', 'Anular']);
 
     const css = readFileSync(resolve(__dirname, '..', 'src/styles/historial-stock.css'), 'utf8');
@@ -353,7 +353,7 @@ describe('VentasView: repetir desde el historial', () => {
     const wrapper = mount(VentasView, { global: { plugins: [router], stubs: { teleport: true } } });
     await flushPromises();
 
-    const boton = wrapper.findAll('button').find((b) => b.text().trim() === 'Repetir');
+    const boton = wrapper.findAll('button').find((b) => b.attributes('title') === 'Repetir');
     expect(boton).toBeTruthy();
     await boton.trigger('click');
     await flushPromises();

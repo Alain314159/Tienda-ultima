@@ -54,7 +54,7 @@ import ComprasView from '../src/views/ComprasView.vue';
 import VentasView from '../src/views/VentasView.vue';
 
 const montar = (c) => mount(c, { global: { components: { Icon: AppIcon }, stubs: { teleport: true } } });
-const boton = (w, texto) => w.findAll('button').filter((b) => b.text().includes(texto))[0];
+const boton = (w, texto) => w.findAll('button').filter((b) => b.text().includes(texto) || b.attributes('title') === texto)[0];
 async function esperar(cond, ms = 8000) {
   const fin = Date.now() + ms;
   while (!cond() && Date.now() < fin) {

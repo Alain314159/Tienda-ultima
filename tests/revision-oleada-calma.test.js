@@ -119,7 +119,7 @@ describe('P1 gasto vinculado a un pasivo', () => {
     expect(botones.some((t) => t.startsWith('No era gasto:'))).toBe(false);
     await w
       .findAll('button')
-      .find((b) => b.text() === 'Proveedores')
+      .find((b) => b.attributes('title') === 'Proveedores')
       .trigger('click');
     // Rótulos del cierre del día: por pagar visible y gastos «registrados».
     expect(w.text()).toContain('Por pagar');
@@ -560,14 +560,14 @@ describe('segunda revisión: gasto huérfano de un pasivo inexistente', () => {
     const w = mount(CajaView, { global: { components: { Icon: AppIcon }, stubs: { teleport: true } } });
     await flushPromises();
     await vi.waitFor(() => expect(w.text()).toContain('la cuenta por pagar ya no existe'));
-    expect(w.findAll('button').some((b) => b.text() === 'Proveedores')).toBe(false);
+    expect(w.findAll('button').some((b) => b.attributes('title') === 'Proveedores')).toBe(false);
     const botones = w.findAll('button').map((b) => b.attributes('aria-label') || b.text());
     expect(botones.some((t) => t.startsWith('Editar gasto:'))).toBe(true);
     expect(botones.some((t) => t.startsWith('Eliminar gasto:'))).toBe(true);
     expect(botones.some((t) => t.startsWith('No era gasto:'))).toBe(true);
     await w
       .findAll('button')
-      .find((b) => b.text() === 'Repetir')
+      .find((b) => b.attributes('title') === 'Repetir')
       .trigger('click');
     await flushPromises();
     w.unmount();
