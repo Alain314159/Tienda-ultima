@@ -33,7 +33,7 @@ export interface OpcionesCompartirTexto {
   titulo: string;
   texto: string;
   /** Teléfono del destinatario, si se conoce (solo para wa.me). */
-  telefono?: string;
+  telefono?: string | undefined;
   /**
    * true = el destino pensado es WhatsApp (recordatorio de cobro): si
    * no hay selector del sistema se abre wa.me antes que copiar.

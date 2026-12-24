@@ -75,13 +75,13 @@ export interface Latido {
   /** ms (Date.now) del emisor. */
   hora: number;
   /** Id del empleado (solo lo lleva el latido del empleado). */
-  empleadoId?: string;
+  empleadoId?: string | undefined;
   /**
    * Ventas sin sincronizar del emisor (Lote A10, cierre de día):
    * el jefe lo usa para saber si al empleado le falta algo por
    * mandar. Ausente = sin dato (el otro lado no lo anuncia).
    */
-  pendientes?: number;
+  pendientes?: number | undefined;
 }
 
 /** Emparejamiento recordado: con qué jefe/empleado reabrir el canal. */

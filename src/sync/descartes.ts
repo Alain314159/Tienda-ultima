@@ -143,7 +143,7 @@ export async function listarDescartesPagina(
   return {
     items,
     hayMas,
-    ultimoId: items.length ? (items[items.length - 1].id as number) : null,
+    ultimoId: items.at(-1)?.id ?? null,
     invalidos,
     rechazadosServidor,
     fusionados,

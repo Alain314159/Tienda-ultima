@@ -418,7 +418,7 @@ export interface DevolucionVenta {
   /** Cambio: venta nueva del producto que se llevó. */
   ventaNuevaId?: string;
   /** Cambio: total nuevo − total devuelto (con signo). */
-  diferencia?: number;
+  diferencia?: number | undefined;
 }
 
 /** Devoluciones de una venta, lectura defensiva (filas viejas/corruptas). */
@@ -509,7 +509,7 @@ export interface Venta {
    * - 'fuera-periodo': venta tardía que cayó en un período ya cerrado;
    *   se cuenta en el período siguiente.
    */
-  estadoConflicto?: 'sin-stock' | 'fuera-periodo' | null;
+  estadoConflicto?: 'sin-stock' | 'fuera-periodo' | null | undefined;
   /**
    * Cómo resolvió el jefe el conflicto (lote A8): 'fiado' (queda como
    * fiado del cliente) o 'encargo' (el cliente lo recoge/paga luego).
@@ -527,7 +527,7 @@ export interface Venta {
    * actual). Con la marca, `esVentaTardiaSinContar` es false para
    * siempre y el resolutor ya no la vuelve a marcar.
    */
-  tardiaContadaEnCierre?: string | null;
+  tardiaContadaEnCierre?: string | null | undefined;
   /**
    * Id del cierre que ya contó esta venta (2026-12-09, hallazgo 2 de la
    * prueba en dos pestañas): el cierre marca TODAS las ventas que cuenta
@@ -537,7 +537,7 @@ export interface Venta {
    * siguiente las volvía a contar (doble conteo). Con la marca, una venta
    * contada no se vuelve a marcar ni a contar nunca.
    */
-  contadaEnCierre?: string | null;
+  contadaEnCierre?: string | null | undefined;
   /**
    * Dinero que entregó el cliente y vuelto dado (oleada 1, ventas 3):
    * solo se guardan cuando hubo recibido tecleado o chip y difirió

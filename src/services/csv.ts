@@ -114,7 +114,7 @@ export function generarCSVProductos(productos: Producto[], lotes: Lote[]): strin
     filas.push([
       p.nombre || '',
       String(m(n(p.precio))),
-      String(m(ultimoCosto[p.id] ? ultimoCosto[p.id].costo : 0)),
+      String(m(ultimoCosto[p.id]?.costo || 0)),
       String(m(stockPorProducto[p.id] || 0)),
       p.codigo || '',
       p.nota || '',

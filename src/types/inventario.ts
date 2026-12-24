@@ -28,7 +28,7 @@ export interface Ajuste {
   cantidad: number;
   motivo: string;
   costoPerdida: number;
-  lotesUsados?: LoteUsado[];
+  lotesUsados?: LoteUsado[] | undefined;
   /**
    * Rastro de correcciones (salida a errores): antes/después de
    * cantidad y valor, motivo y fecha por corrección. Ausente =
@@ -37,7 +37,7 @@ export interface Ajuste {
    */
   correcciones?: CorreccionAjuste[];
   /** true si la corrección lo dejó en cantidad 0. Ausente = no anulado. */
-  anulado?: boolean;
+  anulado?: boolean | undefined;
   /**
    * Solo en la fila compensatoria de período cerrado (`corr-<id>`):
    * id del ajuste original que corrige. Esa fila no se lista como

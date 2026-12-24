@@ -691,7 +691,7 @@ export const useNubeStore = defineStore('nube', () => {
    * el mismo estado. Devuelve true si la vuelta terminó bien.
    */
   async function sincronizarAhora(
-    opciones: { origen?: 'fondo' | 'manual'; cliente?: ClienteNube } = {}
+    opciones: { origen?: 'fondo' | 'manual'; cliente?: ClienteNube | undefined } = {}
   ): Promise<boolean> {
     const origen = opciones.origen ?? 'manual';
     // Frente 29 (crítica): guarda de pausa DENTRO de la única puerta.

@@ -328,7 +328,7 @@ function costoCola(usos: LoteUsado[], cantidad: number): number {
 function fijarLoteSobrante(
   t: TrabajoLotes,
   ajusteId: string,
-  datos: { productoId: string; productoNombre: string; productoUnidad?: string; fecha: string },
+  datos: { productoId: string; productoNombre: string; productoUnidad?: string | undefined; fecha: string },
   cantidad: number,
   valor: number,
   loteIdPreferido?: string
@@ -558,15 +558,15 @@ export const useAjustesStore = defineStore('ajustes', () => {
   async function registrarAjuste(datos: {
     productoId: string;
     productoNombre: string;
-    productoUnidad?: string;
+    productoUnidad?: string | undefined;
     cantidad: number;
     motivo: string;
     costoUnitario?: number | null;
     id?: string;
     loteId?: string;
     conteoId?: string;
-    esperado?: number;
-    contado?: number;
+    esperado?: number | undefined;
+    contado?: number | undefined;
   }): Promise<ResultadoRegistrarAjuste> {
     const cant = q(datos.cantidad);
     if (!datos.productoId) throw new Error('Selecciona producto');
@@ -985,7 +985,7 @@ export const useAjustesStore = defineStore('ajustes', () => {
 
   /** Trabajo con los usos finales de la fila corregida en su sitio. */
   interface TrabajoConUsos extends TrabajoLotes {
-    usosFinales?: LoteUsado[];
+    usosFinales?: LoteUsado[] | undefined;
   }
 
   /**

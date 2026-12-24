@@ -479,7 +479,12 @@ export function nuevoFiado(
    * transacción) con fecha EXACTA de la venta: sin enlace, el libro
    * contaría el efectivo dos veces y caja/libro se separarían.
    */
-  pagoInicial?: { monto: number; movId: string; cobradoPor?: string; dispositivo?: string } | null
+  pagoInicial?: {
+    monto: number;
+    movId: string;
+    cobradoPor?: string | undefined;
+    dispositivo?: string | undefined;
+  } | null
 ): Fiado {
   const total = m(n(venta.total));
   const inicial = pagoInicial ? m(Math.min(Math.max(n(pagoInicial.monto), 0), total)) : 0;

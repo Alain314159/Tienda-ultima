@@ -34,17 +34,14 @@ export interface ProductoTop {
  *  canvas — vue-chartjs pone role="img" sin aria-label si no se le pasa
  *  (axe: role-img-alt) — y texto del <details> de Resúmenes. Pura. */
 export function resumenVentas(buckets: BucketVentas[]): string {
-  if (buckets.length === 0) return 'Gráfico de ventas: sin datos en este período.';
+  const primero = buckets[0];
+  if (!primero) return 'Gráfico de ventas: sin datos en este período.';
   const total = buckets.reduce((a, b) => a + n(b.v), 0);
   const ganancia = buckets.reduce((a, b) => a + n(b.g), 0);
   const periodo =
-    buckets[0].tipo === 'dia'
-      ? 'últimos 14 días'
-      : buckets[0].tipo === 'semana'
-        ? 'últimas 8 semanas'
-        : 'últimos 6 meses';
+    primero.tipo === 'dia' ? 'últimos 14 días' : primero.tipo === 'semana' ? 'últimas 8 semanas' : 'últimos 6 meses';
   if (total <= 0 && ganancia <= 0) return `Gráfico de ventas (${periodo}): sin ventas en este período.`;
-  const mejor = buckets.reduce((m, b) => (b.v > m.v ? b : m), buckets[0]);
+  const mejor = buckets.reduce((m, b) => (b.v > m.v ? b : m), primero);
   return (
     `Gráfico de ventas (${periodo}): total ${fmt(total)}, ganancia ${fmt(ganancia)}. ` +
     `Mejor período: ${mejor.label} con ${fmt(mejor.v)} en ventas.`
@@ -120,12 +117,14 @@ export function useGraficos() {
           // Ítem anulado en una venta viva: no es una venta (la venta
           // anulada entera ya se filtró arriba, como en más vendidos).
           if (it.anulado) return;
-          if (!map[it.productoId]) {
-            map[it.productoId] = { id: it.productoId, nombre: it.nombre, cantidad: 0, ganancia: 0, ingresos: 0 };
+          let entrada = map[it.productoId];
+          if (!entrada) {
+            entrada = { id: it.productoId, nombre: it.nombre, cantidad: 0, ganancia: 0, ingresos: 0 };
+            map[it.productoId] = entrada;
           }
-          map[it.productoId].cantidad += n(it.cantidad);
-          map[it.productoId].ganancia += n(it.ganancia);
-          map[it.productoId].ingresos += n(it.precio) * n(it.cantidad);
+          entrada.cantidad += n(it.cantidad);
+          entrada.ganancia += n(it.ganancia);
+          entrada.ingresos += n(it.precio) * n(it.cantidad);
         });
       });
     const lista = Object.values(map);

@@ -227,7 +227,7 @@ const props = withDefaults(
     textoMaximo?: string;
     textoValorInvalido?: string;
     resumen: (valor: number, anulando: boolean, costoUnitario: number | null) => string;
-    bloqueo?: (valor: number, anulando: boolean, costoUnitario: number | null) => string | null;
+    bloqueo?: ((valor: number, anulando: boolean, costoUnitario: number | null) => string | null) | undefined;
     guardar: (datos: DatosCorreccionRegistro) => Promise<void>;
   }>(),
   {

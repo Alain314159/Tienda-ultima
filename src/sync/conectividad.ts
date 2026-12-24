@@ -76,7 +76,7 @@ export async function confirmarLatido(
  */
 export async function hayConectividadReal(
   opciones: {
-    clienteSupabase?: SupabaseClient | ClienteLatido;
+    clienteSupabase?: SupabaseClient | ClienteLatido | undefined;
     latidoTimeoutMs?: number;
   } = {}
 ): Promise<boolean> {

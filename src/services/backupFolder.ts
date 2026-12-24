@@ -22,7 +22,9 @@ export function fechaDeBackup(a: ArchivoBackup): Date | null {
   }
   const m = /^backup-(\d{4})-(\d{2})-(\d{2})-(\d{2})(\d{2})(\d{2})?(?:-.+)?\.json\.gz$/.exec(a.name);
   if (!m) return null;
-  const f = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] ?? 0));
+  const [, anio, mes, dia, hora, minuto, segundo] = m;
+  if (!anio || !mes || !dia || !hora || !minuto) return null;
+  const f = new Date(+anio, +mes - 1, +dia, +hora, +minuto, +(segundo ?? 0));
   return Number.isNaN(f.getTime()) ? null : f;
 }
 
@@ -36,7 +38,7 @@ export function fechaDeBackup(a: ArchivoBackup): Date | null {
  */
 export function tiendaDeBackup(nombre: string): string {
   const m = /^backup-\d{4}-\d{2}-\d{2}-\d{6}-(.+)\.json\.gz$/.exec(nombre);
-  return m ? m[1] : 'principal';
+  return m?.[1] ?? 'principal';
 }
 
 function inicioDiaLocal(f: Date): number {
@@ -193,7 +195,7 @@ async function blobABase64(blob: Blob): Promise<string> {
     reader.onload = () => {
       const result = reader.result;
       const b64 = String(result).split(',')[1];
-      resolve(b64);
+      resolve(b64 ?? '');
     };
     reader.onerror = reject;
     reader.readAsDataURL(blob);

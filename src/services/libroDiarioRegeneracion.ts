@@ -163,7 +163,7 @@ export interface RefAfectado {
   tabla: TablaFuenteLibro;
   /** Id de la fila (para 'cfg' se ignora: es el capital inicial). */
   id: string;
-  movId?: string;
+  movId?: string | undefined;
 }
 
 /** Snapshot vacío (capitalInicial aparte): base de la generación parcial por ref. */

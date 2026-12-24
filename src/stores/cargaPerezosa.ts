@@ -88,6 +88,7 @@ export function crearRegistroCargas<T extends Record<string, () => Promise<void>
   const registro = {} as RegistroCargas<T>;
   for (const nombre of Object.keys(cargadores) as (keyof T)[]) {
     const cargar = cargadores[nombre];
+    if (!cargar) continue;
     registro[nombre] = { ...crearCargaPerezosa(cargar), cargar };
   }
   return registro;

@@ -253,7 +253,7 @@ function coherencia(tabla: string, datos: Record<string, unknown>): string | nul
 }
 
 export type ResultadoParseoFila =
-  { ok: true; fila: FilaRemota } | { ok: false; motivo: string; tabla?: string; id?: string };
+  { ok: true; fila: FilaRemota } | { ok: false; motivo: string; tabla?: string | undefined; id?: string | undefined };
 
 /**
  * Parsea una fila remota cruda (unknown de nube/WiFi/respaldo) una sola

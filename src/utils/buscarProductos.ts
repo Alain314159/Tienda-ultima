@@ -61,9 +61,9 @@ import { plegarAcentos } from './texto';
 /** Lo mínimo que necesita un producto para ser buscable. */
 export interface ProductoBuscable {
   id: string;
-  nombre?: string | null;
-  codigo?: string | number | null;
-  archivado?: boolean;
+  nombre?: string | null | undefined;
+  codigo?: string | number | null | undefined;
+  archivado?: boolean | undefined;
 }
 
 export interface OpcionesBusqueda<P extends ProductoBuscable> {
