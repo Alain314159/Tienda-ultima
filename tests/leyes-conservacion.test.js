@@ -93,7 +93,11 @@ function afirmarLeyesContables(datos, cajaEsperada) {
   expect(bg.porCobrar).toBe(deudaFiados);
 
   const patrimonio = patrimonioDesdeDatos(datos);
-  expect(m(patrimonio.pusiste + patrimonio.ganado - patrimonio.sacaste)).toBe(bg.totalPatrimonio);
+  // Frente 44: los sobrantes van aparte en el patrimonio (mercancía
+  // que apareció, no ganancia hasta venderla).
+  expect(m(patrimonio.pusiste + patrimonio.ganado + patrimonio.sobrantes - patrimonio.sacaste)).toBe(
+    bg.totalPatrimonio
+  );
   return { asientos, filas, bg };
 }
 

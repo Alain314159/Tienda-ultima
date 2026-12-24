@@ -237,7 +237,8 @@ describe('corregir ajuste: período actual', () => {
     expect(loteAj.cantidadInicial).toBe(4);
     expect(loteAj.costo).toBe(2);
     expect(useCierresStore().sobrantesPeriodo).toBe(8);
-    expect(useCierresStore().gananciaNetaPeriodo).toBe(8);
+    // Frente 44: el sobrante no suma ganancia hasta venderse.
+    expect(useCierresStore().gananciaNetaPeriodo).toBe(0);
 
     await corregir(aj.id, 10, 3);
     expect(stock()).toBe(30);
@@ -439,8 +440,10 @@ describe('corregir ajuste: período cerrado', () => {
     expect(useCierresStore().gananciaNetaPeriodo).toBe(6);
     expect(await gananciasAcumuladasFrescas()).toBe(-4);
     expect((await db.cierres.get('cierre1')).ganancia).toBe(-10);
-    expect(await netoLibro(CUENTAS.MERMAS)).toBe(10);
-    expect(await netoLibro(CUENTAS.SOBRANTES)).toBe(-6);
+    // Frente 44: el compensatorio revierte la merma en el libro
+    // (Mermas neta 4), no crea un sobrante.
+    expect(await netoLibro(CUENTAS.MERMAS)).toBe(4);
+    expect(await netoLibro(CUENTAS.SOBRANTES)).toBe(0);
     // El compensatorio no se lista como ajuste suelto.
     expect(ajustes().ajustesOrdenados.map((a) => a.id)).toEqual([aj.id]);
 

@@ -175,7 +175,7 @@ function semillarCuadreConSobranteYArqueo() {
 }
 
 describe('R1 E-NUEVO-2: neta del cuadre = ganancia del cierre', () => {
-  it('sobrante valorado (15) y arqueo neto (+5) entran en la neta', () => {
+  it('arqueo neto (+5) entra en la neta; el sobrante valorado (15) no hasta venderse (frente 44)', () => {
     semillarCuadreConSobranteYArqueo();
     const { rep, generarReporte } = useCuadre();
     rep.fechaInicio = HACE(5).slice(0, 10);
@@ -186,13 +186,13 @@ describe('R1 E-NUEVO-2: neta del cuadre = ganancia del cierre', () => {
     generarReporte();
 
     const r = rep.resultado;
-    // bruta 30 − mermas 20 − gastos 8 + sobrantes 15 + arqueo 5 = 22
+    // bruta 30 − mermas 20 − gastos 8 + arqueo 5 = 7 (sobrantes 15 fuera)
     expect(r.bruta).toBe(30);
     expect(r.mermas).toBe(20);
     expect(r.gastos).toBe(8);
     expect(r.sobrantes).toBe(15);
     expect(r.ajustesArqueo).toBe(5);
-    expect(r.neta).toBe(22);
+    expect(r.neta).toBe(7);
   });
 
   it('la neta del cuadre iguala c.ganancia del cierre del mismo período', async () => {

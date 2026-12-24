@@ -223,6 +223,57 @@ function specAjuste(cantidad: number, valor: number): SpecAjuste | null {
  */
 function asientosAjuste(a: Ajuste, valorVigente: number): Asiento[] {
   const correcciones = correccionesDe<CorreccionAjuste>(a.correcciones);
+  // Compensatorio de período cerrado con aporteGanancia declarado
+  // (frente 44): el inventario se mueve por el valor de la fila,
+  // pero la contrapartida se parte — lo que mueve la ganancia va a
+  // Mermas (resultado) y el resto a Sobrantes (patrimonio aparte,
+  // mercancía que apareció y aún no se vende). Así el resultado del
+  // libro y la ganancia retirable cuentan lo mismo al corregir una
+  // merma cerrada a menos o un sobrante de cierre nuevo a menos.
+  if (a.corrigeA && typeof a.aporteGanancia === 'number' && Number.isFinite(a.aporteGanancia)) {
+    const cantidad = n(a.cantidad);
+    const valor = m(Math.max(0, valorVigente));
+    const aporte = m(a.aporteGanancia);
+    if (cantidad === 0 && valor === 0 && aporte === 0) return [];
+    const out: Asiento[] = [];
+    const concepto = 'Corrección de ajuste: ' + (a.motivo || a.productoNombre);
+    const empujar = (id: string, refTipo: 'merma' | 'sobrante', debe: string, haber: string, monto: number) => {
+      if (monto > 0)
+        out.push({
+          id,
+          fecha: a.fecha,
+          refTipo,
+          refId: a.id,
+          concepto,
+          cuentaDebe: debe,
+          cuentaHaber: haber,
+          monto: m(monto),
+        });
+    };
+    if (cantidad > 0) {
+      // Entra existencia: debe Inventario por el valor; haber Mermas
+      // por lo que suma ganancia y haber Sobrantes por el resto
+      // (con signos contrarios si el aporte supera el valor o es
+      // negativo, casos de cambio de costo).
+      empujar('sobrante:' + a.id, 'sobrante', CUENTAS.INVENTARIO, CUENTAS.SOBRANTES, valor - aporte);
+      empujar('sobrante:' + a.id + ':rev', 'sobrante', CUENTAS.SOBRANTES, CUENTAS.INVENTARIO, aporte - valor);
+      empujar('merma:' + a.id, 'merma', CUENTAS.INVENTARIO, CUENTAS.MERMAS, aporte);
+      empujar('merma:' + a.id + ':rev', 'merma', CUENTAS.MERMAS, CUENTAS.INVENTARIO, -aporte);
+    } else if (cantidad < 0) {
+      // Sale existencia: haber Inventario por el valor; debe Mermas
+      // por lo que resta ganancia y debe Sobrantes por el resto.
+      empujar('merma:' + a.id, 'merma', CUENTAS.MERMAS, CUENTAS.INVENTARIO, -aporte);
+      empujar('merma:' + a.id + ':rev', 'merma', CUENTAS.INVENTARIO, CUENTAS.MERMAS, aporte);
+      empujar('sobrante:' + a.id, 'sobrante', CUENTAS.SOBRANTES, CUENTAS.INVENTARIO, valor + aporte);
+      empujar('sobrante:' + a.id + ':rev', 'sobrante', CUENTAS.INVENTARIO, CUENTAS.SOBRANTES, -valor - aporte);
+    } else {
+      // Cantidad 0 con aporte: solo mueve resultado contra Sobrantes
+      // (reversión pura sin existencia).
+      empujar('merma:' + a.id, 'merma', CUENTAS.SOBRANTES, CUENTAS.MERMAS, aporte);
+      empujar('merma:' + a.id + ':rev', 'merma', CUENTAS.MERMAS, CUENTAS.SOBRANTES, -aporte);
+    }
+    return out;
+  }
   if (correcciones.length === 0) {
     const spec = specAjuste(n(a.cantidad), valorVigente);
     if (!spec) return [];

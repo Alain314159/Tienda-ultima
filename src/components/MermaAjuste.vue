@@ -123,6 +123,9 @@
             <span v-if="a.anulado && efectivo(a).cantidad === 0" class="ajuste-tag">Anulado</span>
           </div>
           <div class="det">{{ fmtFH(a.fecha) }} · {{ MOTIVOS_AJUSTE[a.motivo] || a.motivo }}</div>
+          <div v-if="a.conteoId" class="det">
+            Conteo: la app esperaba {{ fmtCant(a.esperado ?? 0) }}, se contaron {{ fmtCant(a.contado ?? 0) }}
+          </div>
           <div v-for="c in a.correcciones || []" :key="c.id" class="det ajuste-rastro">
             Corregido el {{ fmtFecha(c.fecha) }}: era {{ describirCantidad(c.antesCantidad) }}, quedó
             {{ describirCantidad(c.despuesCantidad) }} · {{ c.motivo }}
@@ -283,6 +286,9 @@ const MOTIVOS_AJUSTE: Record<string, string> = {
   robo: 'Robo / Pérdida',
   error: 'Error de registro',
   sobrante: 'Sobrante en conteo',
+  // Conteo guiado (frente 44): lectura humana, no mueve el dinero.
+  'faltante-conteo': 'Faltó al contar',
+  'sobrante-conteo': 'Sobró al contar',
 };
 
 /**
@@ -348,7 +354,9 @@ async function registrarAjuste() {
       motivoTxt +
       ') con costo unitario ' +
       fmt(cs) +
-      (costoCero ? ', sin costo, así que al venderlo todo contará como ganancia' : '') +
+      (costoCero
+        ? ', sin costo, así que al venderlo todo contará como ganancia'
+        : '; no contará como ganancia hasta venderlo') +
       '; ¿registrar este ajuste?';
   }
 

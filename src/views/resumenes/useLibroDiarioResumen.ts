@@ -8,6 +8,7 @@ import { ref, reactive, watch } from 'vue';
 import { m } from '../../utils/numero';
 import { EPSILON_DINERO } from '../../utils/dinero';
 import { useCapitalStore } from '../../stores/useCapitalStore';
+import { useCierresStore } from '../../stores/useCierresStore';
 import { useCajaStore } from '../../stores/useCajaStore';
 import { useLotesStore } from '../../stores/useLotesStore';
 import { useFiadosStore } from '../../stores/useFiadosStore';
@@ -58,6 +59,7 @@ export function useLibroDiarioResumen(rep: ReturnType<typeof useCuadre>['rep']) 
       totalActivo: 0,
       capital: 0,
       resultado: 0,
+      sobrantes: 0,
       retirosGanancia: 0,
       fueraCaja: 0,
       totalPasivo: 0,
@@ -71,6 +73,7 @@ export function useLibroDiarioResumen(rep: ReturnType<typeof useCuadre>['rep']) 
       totalActivo: 0,
       capital: 0,
       resultado: 0,
+      sobrantes: 0,
       retirosGanancia: 0,
       fueraCaja: 0,
       totalPasivo: 0,
@@ -84,6 +87,7 @@ export function useLibroDiarioResumen(rep: ReturnType<typeof useCuadre>['rep']) 
       totalActivo: 0,
       capital: 0,
       resultado: 0,
+      sobrantes: 0,
       retirosGanancia: 0,
       fueraCaja: 0,
       totalPasivo: 0,
@@ -186,12 +190,13 @@ export function useLibroDiarioResumen(rep: ReturnType<typeof useCuadre>['rep']) 
     libro.invOk = Math.abs(libro.invLibro - libro.invSistema) < EPSILON_DINERO;
 
     // Resultado neto histórico según el libro: la MISMA regla que
-    // balanceGeneral().resultado (ingresos + sobrantes − costo − gastos
-    // − mermas − ajustes de caja). Antes se calculaba a mano sin
-    // SOBRANTES ni AJUSTES_CAJA y tras E10 mostraba ≠ frente a
-    // gananciasAcumuladas: la referencia correcta es el BG.
+    // balanceGeneral().resultado (ingresos − costo − gastos − mermas
+    // − ajustes de caja; los sobrantes van aparte, frente 44). El
+    // acumulado comparable resta los sobrantes que los cierres
+    // anteriores a ese cambio ya sumaron en su ganancia fijada: sin
+    // eso, un sobrante viejo vendido hoy dejaba un ≠ permanente.
     libro.resultado = libro.bg.resultado;
-    libro.acumuladas = capitalStore.gananciasAcumuladas;
+    libro.acumuladas = m(capitalStore.gananciasAcumuladas - useCierresStore().sumaSobrantesCierres);
     libro.resOk = Math.abs(libro.resultado - libro.acumuladas) < EPSILON_DINERO;
 
     // M9: por cobrar del libro contra la suma de saldoPendiente de los

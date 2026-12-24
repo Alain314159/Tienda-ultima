@@ -269,9 +269,10 @@ describe('oleada 4: arranque con agregados Dexie (punto 15)', () => {
     expect(conAgregados.gananciaBrutaPeriodo).toBe(180);
     // saldo: 1000 + (200 + 300 socio activo) + 30330 − 420 − 130 + (30 − 10)
     expect(conAgregados.saldoCaja).toBe(31300);
-    // neta: 180 − 40 gastos − 25 mermas + 120 sobrante (3×40) + 30 arqueo
-    expect(conAgregados.gananciaNetaPeriodo).toBe(265);
-    expect(conAgregados.gananciaDisponible).toBe(150 + 265 - 50);
+    // neta: 180 − 40 gastos − 25 mermas + 30 arqueo; el sobrante de
+    // 120 (3×40) no suma hasta venderse (frente 44)
+    expect(conAgregados.gananciaNetaPeriodo).toBe(145);
+    expect(conAgregados.gananciaDisponible).toBe(150 + 145 - 50);
 
     // Al entrar a las vistas, las tablas se cargan enteras y NADA cambia.
     await asegurarStores(
