@@ -290,7 +290,9 @@ export async function calcularAgregadosArranque(
           const bucket = rangos.find((l) => fd >= l.iniMs && fd <= l.finMs)?.b;
           if (bucket) {
             bucket.v -= n(d.totalDevuelto);
-            bucket.g -= n(d.gananciaRevertida);
+            // Neta: la devolución también extingue parte de la falta
+            // de cobro, que ya restó en el bucket de la venta.
+            bucket.g -= n(d.gananciaRevertida) - n(d.diferenciaExtinguida);
           }
         }
       }
@@ -311,7 +313,9 @@ export async function calcularAgregadosArranque(
         const bucket = rangos.find((l) => f >= l.iniMs && f <= l.finMs)?.b;
         if (bucket) {
           bucket.v += n(v.total);
-          bucket.g += n(v.ganancia);
+          // Ganancia neta de la diferencia de cobro (zona F 7.11):
+          // misma serie que datosVentas en memoria.
+          bucket.g += n(v.ganancia) - diferenciaCobroDeVenta(v);
         }
       }
       for (const periodoTop of ['semana', 'mes'] as const) {

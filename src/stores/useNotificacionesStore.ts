@@ -280,7 +280,10 @@ export const useNotificacionesStore = defineStore('notificaciones', () => {
     const hoy = hoyLocal();
     const datosFiados = await leerDatosFiados(hoy);
     const arqueos = await db.arqueos.toArray().catch(() => []);
-    const hayArqueoHoy = arqueos.some((a) => a.fecha && fechaLocal(a.fecha) === hoy);
+    // Un arqueo anulado no es un arqueo hecho (Z07-01): Caja ya lo
+    // filtraba y los avisos no, así que anular el de hoy apagaba el
+    // recordatorio sin haber contado.
+    const hayArqueoHoy = arqueos.some((a) => !a.anulado && a.fecha && fechaLocal(a.fecha) === hoy);
     const datos: DatosRecordatorios = {
       horaArqueo: configStore.cfg.horaArqueo || '',
       hayArqueoHoy,
@@ -346,7 +349,7 @@ export const useNotificacionesStore = defineStore('notificaciones', () => {
         // asegurarlos aquí, `hayArqueoHoy` sería falso siempre y el aviso
         // sonaría aunque el arqueo de hoy ya esté registrado.
         await cajaStore.asegurarArqueos();
-        hayArqueoHoy = cajaStore.arqueos.some((a) => a.fecha && fechaLocal(a.fecha) === hoy);
+        hayArqueoHoy = cajaStore.arqueos.some((a) => !a.anulado && a.fecha && fechaLocal(a.fecha) === hoy);
         if (!hayArqueoHoy && configStore.cfg.ultimaNotifArqueo !== hoy) {
           enviarNotif('Arqueo pendiente', 'No hay arqueo registrado hoy');
           configStore.cfg.ultimaNotifArqueo = hoy;

@@ -259,7 +259,7 @@ describe('encabezados para TalkBack (5.6)', () => {
     expect(w.findAll('h3').map((h) => h.text())).toEqual([
       'Resumen',
       'Balanza de comprobación',
-      'Balance general (estado de situación) — período filtrado',
+      'Movimientos del período (no es el estado de situación)',
       'Libro contra saldos del sistema',
       'Últimos asientos',
     ]);

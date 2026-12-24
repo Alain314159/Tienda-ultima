@@ -12,6 +12,7 @@ import { agregadoVigente, rangosGraficos } from '../stores/agregadosArranque';
 import { n } from '../utils/numero';
 import { fmt, fmtCant } from '../utils/formato';
 import { momentoActual, desplazarDias, inicioDiaDe, inicioMesRelativo, fechaMs } from '../utils/fecha';
+import { diferenciaCobroDeVenta, devolucionesVenta } from '../types';
 
 export interface BucketVentas {
   ini: Date;
@@ -92,7 +93,23 @@ export function useGraficos() {
         const bucket = limites.find((l) => f >= l.iniMs && f <= l.finMs)?.b;
         if (bucket) {
           bucket.v += n(v.total);
-          bucket.g += n(v.ganancia);
+          // Ganancia NETA de la diferencia de cobro (zona F 7.11,
+          // residual de MEJORAS-PENDIENTES): la falta confirmada no
+          // entró a caja, así que el gráfico no la pinta como
+          // ganancia. Misma fórmula que la neta del período y que la
+          // serie del agregado de arranque.
+          bucket.g += n(v.ganancia) - diferenciaCobroDeVenta(v);
+        }
+        // Devoluciones fechadas en su bucket (igual que el agregado):
+        // sin esto, en memoria el gráfico sumaba lo devuelto y el
+        // mismo gráfico daba dos números según la carga.
+        for (const d of devolucionesVenta(v)) {
+          const fd = fechaMs(d.fecha);
+          const bd = limites.find((l) => fd >= l.iniMs && fd <= l.finMs)?.b;
+          if (bd) {
+            bd.v -= n(d.totalDevuelto);
+            bd.g -= n(d.gananciaRevertida) - n(d.diferenciaExtinguida);
+          }
         }
       });
     return data;

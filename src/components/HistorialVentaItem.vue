@@ -17,7 +17,14 @@
       </div>
       <div class="det">
         {{ fmtFH(venta.fecha) }} · <b class="u-39c5da7c">{{ fmt(venta.total) }}</b> ·
-        <span class="pos">+{{ fmt(venta.ganancia) }}</span>
+        <!-- Ganancia neta de la diferencia de cobro (zona F 7.11): la
+             falta confirmada no entró a caja; pintar la bruta aquí
+             contradecía la neta de Resúmenes/Inicio. Al expandir se
+             sigue viendo la diferencia que la explica. -->
+        <span :class="venta.ganancia - diferenciaCobroDeVenta(venta) >= 0 ? 'pos' : 'neg'"
+          >{{ venta.ganancia - diferenciaCobroDeVenta(venta) >= 0 ? '+' : ''
+          }}{{ fmt(venta.ganancia - diferenciaCobroDeVenta(venta)) }}</span
+        >
         <span v-if="metodoPagoDeVenta(venta) !== 'efectivo'">
           ·
           {{

@@ -269,26 +269,27 @@ describe('ResumenesView: Libro diario expandible (E9, M8, M9)', () => {
     w.unmount();
   });
 
-  it('M8: con filtro, el balance general es el del período filtrado', async () => {
+  it('M8/Z09-96: con filtro no se presenta como estado de situación', async () => {
     await sembrarVentaHoy();
     const w = await montar();
     await botonCon(w, 'Ver diagnóstico').trigger('click');
     await flushPromises();
-    expect(w.text()).toContain('Balance general (estado de situación)');
     // 2026-12-09 (hallazgo 6): al entrar, el libro ya sigue el período
-    // del cuadre (hoy), así que el balance que se muestra es el filtrado.
-    expect(w.text()).toContain('Balance general (estado de situación) — período filtrado');
+    // del cuadre (hoy). Z09-96: eso no es un estado de situación (sin
+    // saldos de apertura) y ya no se titula como tal.
+    expect(w.text()).toContain('Movimientos del período (no es el estado de situación)');
     expect(w.find('#libro-desde').element.value).toBe(hoyLocal());
     // «Ver todo el historial» vacía el filtro: vuelve el balance completo.
     await botonCon(w, 'Ver todo el historial').trigger('click');
     await flushPromises();
-    expect(w.text()).not.toContain('período filtrado');
+    expect(w.text()).toContain('Balance general (estado de situación)');
+    expect(w.text()).not.toContain('Movimientos del período');
     const hoy = hoyLocal();
     await w.find('#libro-desde').setValue(hoy);
     await w.find('#libro-hasta').setValue(hoy);
     await w.find('#libro-desde').trigger('change');
     await flushPromises();
-    expect(w.text()).toContain('Balance general (estado de situación) — período filtrado');
+    expect(w.text()).toContain('Movimientos del período (no es el estado de situación)');
     w.unmount();
   });
 });
