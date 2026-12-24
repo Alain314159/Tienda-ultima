@@ -161,7 +161,13 @@
           <span v-if="fila.unidad"> {{ fila.unidad }}</span>
         </div>
         <p v-if="fila.estado === 'cambiado'" class="conteo-aviso">
-          Esto cambió desde que lo contaste (llegó un movimiento de antes). Recontarlo.
+          Esto cambió desde que lo contaste. Ahora la app dice {{ fmtCant(fila.stockActual)
+          }}<span v-if="fila.unidad"> {{ fila.unidad }}</span
+          >: recontarlo antes de aplicar, para no descontar dos veces.
+        </p>
+        <p v-else-if="fila.estado === 'diferencia' && fila.stockActual !== fila.esperado" class="det">
+          Ahora la app dice {{ fmtCant(fila.stockActual) }}<span v-if="fila.unidad"> {{ fila.unidad }}</span> (se vendió
+          o entró mercancía después de contar): la diferencia se aplica sobre eso.
         </p>
         <p v-else-if="fila.desproporcionada" class="conteo-aviso">Revisa este: es mucha diferencia.</p>
         <p v-if="fila.diferencia < 0 && fila.estado === 'diferencia'" class="det">

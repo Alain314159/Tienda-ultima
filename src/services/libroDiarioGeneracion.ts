@@ -534,22 +534,28 @@ export function generarAsientos(d: DatosLibro, opts?: { fechaRef?: string }): As
   //    transferencia/tarjeta debitan su cuenta y el fiado, Por cobrar.
   //    H-E4 (lote r2): una venta sin `items` vale por su total, sin COGS.
   for (const v of d.ventas) {
-    if (v.anulada || n(v.total) <= 0) continue;
+    if (v.anulada) continue;
     // Falta confirmada (frente dinero 2026-12-23): a Caja entra solo
     // lo recibido y la diferencia asienta aparte contra Ingresos en
     // Ajustes de caja, visible y descontada del resultado. Ingresos
     // sigue sumando el total vendido; efectivo nunca se inventa.
+    // P2-1: una venta de total 0 (regalo, precio 0) no asienta
+    // ingreso, pero su costo SÍ sale de Inventario: saltarla entera
+    // dejaba el inventario inflado y el resultado sin la pérdida.
     const diferencia = diferenciaCobroDeVenta(v);
-    out.push({
-      id: 'venta:' + v.id,
-      fecha: v.fecha,
-      refTipo: 'venta',
-      refId: v.id,
-      concepto: 'Venta de ' + itemsVenta(v).filter((i) => !i.anulado).length + ' artículo(s)',
-      cuentaDebe: cuentaDebeVenta(v),
-      cuentaHaber: CUENTAS.INGRESOS,
-      monto: m(n(v.total) - diferencia),
-    });
+    const ingreso = m(n(v.total) - diferencia);
+    if (ingreso > EPSILON_DINERO) {
+      out.push({
+        id: 'venta:' + v.id,
+        fecha: v.fecha,
+        refTipo: 'venta',
+        refId: v.id,
+        concepto: 'Venta de ' + itemsVenta(v).filter((i) => !i.anulado).length + ' artículo(s)',
+        cuentaDebe: cuentaDebeVenta(v),
+        cuentaHaber: CUENTAS.INGRESOS,
+        monto: ingreso,
+      });
+    }
     if (diferencia > 0) {
       out.push({
         id: 'diferenciaCobro:' + v.id,

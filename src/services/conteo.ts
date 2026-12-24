@@ -25,9 +25,14 @@
  * HUELLA del producto (mapa movimiento → efecto sobre el stock) y
  * en revisión se compara: movimiento nuevo o cambiado con fecha
  * anterior al conteo (o futura, reloj ajeno mal) marca la fila para
- * recontar y la excluye de aplicar; con fecha posterior es normal.
- * Un ajuste de OTRO conteo sobre el mismo producto marca siempre:
- * dos teléfonos contando a la vez no se pisan en silencio.
+ * recontar y la excluye de aplicar; con fecha posterior es normal
+ * (venta/compra física tras contar: el delta cae sobre el stock
+ * actual). Un AJUSTE marca siempre, también con fecha posterior:
+ * no es un movimiento físico sino una corrección del stock a la
+ * realidad —la misma naturaleza que el conteo— y aplicar además la
+ * diferencia contada descontaría (o sumaría) dos veces lo mismo
+ * (P2-2: ajuste manual tras contar). Eso incluye el ajuste de OTRO
+ * conteo: dos teléfonos contando a la vez no se pisan en silencio.
  */
 import { db } from '../db';
 import { n, m, q, EPSILON_STOCK } from '../utils/numero';
@@ -406,6 +411,9 @@ function fotoInvalidada(
     if (!actual) return true; // el movimiento desapareció
     if (q(actual.efecto) === q(efectoGuardado)) continue;
     if (actual.conteoId && actual.conteoId !== borrador.sesionId) return true;
+    // P2-2: un ajuste corregido tras contar ya movió el stock a la
+    // realidad; la diferencia contada no debe caer otra vez encima.
+    if (clave.startsWith('a:')) return true;
     const f = fechaMs(actual.fecha);
     if (!f || f <= horaMs || f > ahoraMs) return true;
   }
@@ -414,6 +422,9 @@ function fotoInvalidada(
     if (q(actual.efecto) === 0) continue; // sin efecto en el stock
     if (actual.conteoId === borrador.sesionId) continue; // el propio, ya aplicado
     if (actual.conteoId && actual.conteoId !== borrador.sesionId) return true;
+    // P2-2: ajuste manual (o compensatorio) posterior al conteo:
+    // ya corrigió el stock; aplicar la diferencia descontaría doble.
+    if (clave.startsWith('a:')) return true;
     const f = fechaMs(actual.fecha);
     if (!f || f <= horaMs || f > ahoraMs) return true;
   }
@@ -625,7 +636,11 @@ export async function aplicarConteo(
         productoId: fila.productoId,
         nombre: fila.nombre,
         razon: 'cambiado',
-        mensaje: 'Esto cambió desde que lo contaste (llegó un movimiento de antes). Recontarlo.',
+        mensaje:
+          'Esto cambió desde que lo contaste. Ahora la app dice ' +
+          fila.stockActual +
+          (fila.unidad ? ' ' + fila.unidad : '') +
+          ': recontarlo antes de aplicar, para no descontar dos veces.',
       });
       continue;
     }

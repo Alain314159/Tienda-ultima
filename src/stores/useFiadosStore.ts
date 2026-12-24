@@ -682,6 +682,7 @@ export const useFiadosStore = defineStore('fiados', () => {
     const ahora = new Date().toISOString();
     let actualizado: Fiado | null = null;
     let montoEfectivoFinal = 0;
+    let yaGuardado = false;
     // Lote A6: cada abono lleva quién lo cobró y desde qué teléfono.
     // El empleado identificado estampa su id (`cobradoPor`) y el
     // dispositivo, en el abono y a nivel de fiado (último abono); el
@@ -708,6 +709,19 @@ export const useFiadosStore = defineStore('fiados', () => {
         // cobrar dos veces el mismo saldo.
         const f = await db.fiados.get(fiadosId);
         if (!f) throw new Error('El fiado no existe');
+        // P1-1 (dos pestañas): el chequeo de reutilización de arriba
+        // corre ANTES de la transacción y las dos pestañas lo pasan
+        // (ninguna guardó aún); sin este chequeo DENTRO, la segunda
+        // anexaba otro abono con el mismo id —la deuda bajaba doble—
+        // y el espejo de caja, mismo id derivado, entraba una sola
+        // vez. La transacción serializa: aquí el abono ya existe.
+        const previo = (f.abonos || []).find((a) => a.id === abonoId);
+        if (previo) {
+          actualizado = f;
+          montoEfectivoFinal = m(n(previo.monto));
+          yaGuardado = true;
+          return;
+        }
         const saldo = saldoPendienteDe(f);
         if (f.estado === 'pagado' || saldo <= 0) throw new Error('El fiado ya está pagado');
         // Guardas de fecha con config fresca (el período pudo cerrarse
@@ -774,7 +788,7 @@ export const useFiadosStore = defineStore('fiados', () => {
     }
 
     if (!actualizado) throw new Error('No se pudo registrar el abono');
-    if (firmaSinSaber) {
+    if (firmaSinSaber && !yaGuardado) {
       toastMsg(
         'No se pudo cargar quién cobra (¿sin internet?): el abono quedó firmado como jefe. Si lo cobró un empleado, no quedó a su nombre.',
         TOAST.WARN
@@ -1061,11 +1075,26 @@ export const useFiadosStore = defineStore('fiados', () => {
       ? nota.trim() + ' · Parte de un abono a la deuda total'
       : 'Parte de un abono a la deuda total';
     let resultado: ResultadoAbonoDeudaTotal | null = null;
+    let yaGuardado = false;
     try {
       await db.transaction('rw', [db.fiados, db.movCaja, db.cambios, db.config], async () => {
         // Reparto con datos FRESCOS dentro de la transacción: el saldo
         // pudo cambiar en otra pestaña con el modal abierto.
         const todos = await db.fiados.toArray();
+        // P1-1 (dos pestañas): mismo gesto en las dos = mismo
+        // grupoId del diario compartido, y el chequeo de reutilización
+        // previo a la transacción lo pasan ambas. Sin este chequeo
+        // DENTRO, la segunda repartía otra vez sobre la deuda ya
+        // bajada —deuda doble— y los espejos, ids derivados del
+        // grupo, entraban a caja una sola vez. La transacción
+        // serializa: aquí el grupo ya está guardado y se devuelve
+        // su resultado sin escribir nada.
+        const guardado = resultadoAbonoTotalDesde(todos, grupoId, referencia);
+        if (guardado) {
+          resultado = guardado;
+          yaGuardado = true;
+          return;
+        }
         const partes = repartirAbonoDeudaTotal(todos, referencia, montoNum);
         if (!partes.length) throw new Error(referencia.cliente + ' no debe nada ahora.');
         const cfgRow = await db.config.get('cfg');
@@ -1139,7 +1168,7 @@ export const useFiadosStore = defineStore('fiados', () => {
     }
     if (!resultado) throw new Error('No se pudo registrar el abono');
     const res: ResultadoAbonoDeudaTotal = resultado;
-    if (firmaSinSaber) {
+    if (firmaSinSaber && !yaGuardado) {
       toastMsg(
         'No se pudo cargar quién cobra (¿sin internet?): el abono quedó firmado como jefe. Si lo cobró un empleado, no quedó a su nombre.',
         TOAST.WARN
@@ -1166,7 +1195,15 @@ export const useFiadosStore = defineStore('fiados', () => {
     grupoId: string,
     referencia: { clienteId?: string | null; cliente: string }
   ): Promise<ResultadoAbonoDeudaTotal | null> {
-    const todos = await db.fiados.toArray();
+    return resultadoAbonoTotalDesde(await db.fiados.toArray(), grupoId, referencia);
+  }
+
+  /** Resultado del grupo si ya está en los fiados dados; null si no. */
+  function resultadoAbonoTotalDesde(
+    todos: Fiado[],
+    grupoId: string,
+    referencia: { clienteId?: string | null; cliente: string }
+  ): ResultadoAbonoDeudaTotal | null {
     const partes: ResultadoAbonoDeudaTotal['partes'] = [];
     for (const f of todos) {
       for (const a of f.abonos || []) {

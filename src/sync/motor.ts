@@ -29,6 +29,7 @@ export {
   TS_FUTURO_RECONCILIADO_MS,
 } from './validacionRemota';
 import { resolverConflictosStock } from '../services/conflictos';
+import { avisoCambiosHuerfanos, reconciliarVentasCambioHuerfanas } from '../services/cambiosHuerfanos';
 import { purgarDescartes } from './descartes';
 
 export interface ContextoSync {
@@ -1077,8 +1078,20 @@ export async function aplicarRemotas(
   // conflicto. Fuera de la transacción (el resolutor escribe con P(),
   // cada marca en su propia transacción). Si falla, la sincronización
   // NO falla: el conflicto se detecta en la próxima visita a la vista.
-  if (tocadas.has('ventas') || tocadas.has('lotes')) {
+  if (tocadas.has('ventas') || tocadas.has('lotes') || filas.length === 0) {
     try {
+      // P1-2: antes del re-juego, la venta de cambio huérfana de un
+      // gesto divergente se anula con motivo (o revive si su
+      // devolución llegó en este lote): no inventa caja/ganancia ni
+      // consume stock en el re-juego. El aviso viaja en el resultado.
+      const huerfanos = await reconciliarVentasCambioHuerfanas(db);
+      const avisoHuerfanos = avisoCambiosHuerfanos(huerfanos);
+      if (avisoHuerfanos) {
+        res.avisos.push(avisoHuerfanos);
+        tocadas.add('ventas');
+        tocadas.add('lotes');
+        tocadas.add('fiados');
+      }
       const resumen = await resolverConflictosStock(db);
       if (resumen.sinStock > 0) {
         res.avisos.push(

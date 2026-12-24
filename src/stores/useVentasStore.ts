@@ -43,6 +43,7 @@ import {
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
 import { crearAccionDevolver, reconciliarEspejosDevolucion } from './ventas/devoluciones';
+import { avisoCambiosHuerfanos, reconciliarVentasCambioHuerfanas } from '../services/cambiosHuerfanos';
 import { agregadoVigente, agregadosArranque } from './agregadosArranque';
 import { crearPredicadoHistorialVentas, normalizarConsultaHistorial } from '../services/buscarHistorialVentas';
 
@@ -709,6 +710,28 @@ export const useVentasStore = defineStore('ventas', () => {
         );
       }
       ventasEnCuarentena.value = malas;
+      // P1-2: venta de cambio huérfana de un gesto divergente en
+      // otro teléfono —sin devolución viva que la justifique— se
+      // anula con motivo y aviso, antes de que cuente en caja o
+      // ganancia; si su devolución apareció, revive. La foto en
+      // memoria se actualiza con lo reconciliado.
+      await reconciliarVentasCambioHuerfanas(db)
+        .then(async (r) => {
+          if (r.anuladas.length === 0 && r.revividas.length === 0) return;
+          const porId = new Map([...r.anuladas, ...r.revividas].map((v) => [v.id, v]));
+          for (let i = 0; i < filas.length; i++) {
+            const reconciliada = porId.get(filas[i].id);
+            if (reconciliada) filas[i] = reconciliada;
+          }
+          const aviso = avisoCambiosHuerfanos(r);
+          if (aviso) toastMsg(aviso, TOAST.WARN);
+          await recargarStores('lotes', 'fiados').catch(() => undefined);
+          programarRegeneracionAsientos(
+            250,
+            [...r.anuladas, ...r.revividas].map((v) => ({ tabla: 'ventas' as const, id: v.id }))
+          ).catch((e) => console.warn('regenerar asientos', e));
+        })
+        .catch((e) => console.warn('reconciliar cambios huérfanos', e));
       ventas.value = filas;
       // Espejos de devolución contra el rastro (tabla completa): el
       // reembolso huérfano de un gesto divergente en otro teléfono no
