@@ -53,7 +53,18 @@ import { Log } from './logger';
 import { claveLocal, esClavePrefijoDeTienda, tiendaCargada } from './registroTiendas';
 
 export type TipoIntencion =
-  'venta' | 'abono' | 'abonoTotal' | 'compra' | 'gasto' | 'arqueo' | 'retiro' | 'aporte' | 'capitalizar';
+  | 'venta'
+  | 'abono'
+  | 'abonoTotal'
+  | 'compra'
+  | 'gasto'
+  | 'arqueo'
+  | 'retiro'
+  | 'aporte'
+  | 'capitalizar'
+  | 'pagoProveedor'
+  | 'pagoRecurrente'
+  | 'ajuste';
 
 export interface Intencion {
   tipo: TipoIntencion;
@@ -322,6 +333,17 @@ async function quedoGuardada(intencion: Intencion): Promise<boolean> {
       }
       return false;
     }
+    case 'pagoProveedor': {
+      const pasivoId = intencion.extra?.pasivoId;
+      if (!pasivoId) return false;
+      const pasivo = await db.pasivos.get(pasivoId);
+      return !!pasivo && (pasivo.pagos || []).some((p) => p.id === intencion.id);
+    }
+    case 'pagoRecurrente':
+      // El id de la intención es el gasto del ciclo pagado.
+      return (await db.gastos.get(intencion.id)) != null;
+    case 'ajuste':
+      return (await db.ajustes.get(intencion.id)) != null;
   }
 }
 

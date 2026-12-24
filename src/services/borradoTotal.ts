@@ -421,6 +421,16 @@ export async function borrarTodoDelTelefono(opciones: OpcionesBorradoTotal = {})
     // 2) Sesión local cerrada sin red; signOut remoto solo en segundo
     // plano y solo de la cargada (es la sesión que guarda el cliente).
     if (cargadaEnAlcance && sesionCargada) intentarSignOutRemoto(opciones);
+    // Notificaciones programadas fuera (7.12): los IDs son del teléfono
+    // y el plan era de la tienda cargada; sin esto los avisos de la
+    // tienda borrada sonaban días después. Solo si la cargada cae: un
+    // borrado reanudado de otra tienda no apaga el plan de esta, que
+    // reprograma el suyo al abrirse. Best-effort: no bloquea el borrado.
+    if (cargadaEnAlcance) {
+      await import('./notificacionesProgramadas')
+        .then(({ cancelarRecordatorios }) => cancelarRecordatorios())
+        .catch((e) => Log.warn('borradoTotal: no se pudieron cancelar las notificaciones', e));
+    }
     purgarClavesLocales(tiendas, caenTodas, borrarClaveCopias);
     if (cargadaEnAlcance) olvidarClaveSesionPin();
     // Copias del alcance contadas antes de vaciar: en web viven en el

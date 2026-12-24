@@ -56,6 +56,7 @@ import { agregadoVigente, agregadosArranque } from './agregadosArranque';
 import { recargarStoresRefs } from './recarga';
 import type { RefAfectado } from '../services/libroDiario';
 import { Log } from '../services/logger';
+import { claveIntencion, huellaDe, limpiarIntencion, prepararIntencion } from '../services/diarioIntencion';
 
 /** Resultado de registrar un ajuste (para el toast del componente). */
 export interface ResultadoRegistrarAjuste {
@@ -585,8 +586,24 @@ export const useAjustesStore = defineStore('ajustes', () => {
       if (!Number.isFinite(datos.costoUnitario) || cs < 0) throw new Error('Costo inválido');
     }
     const motivo = datos.motivo || (cant > 0 ? 'sobrante' : 'merma');
+    // Diario de intención (7.12) solo para el ajuste manual: el conteo
+    // ya trae id determinista. Apagón tras confirmar + reintento con
+    // la misma huella reutiliza el id y la barrera de abajo devuelve
+    // el ajuste guardado sin consumir FIFO otra vez.
+    const intencion = datos.id
+      ? null
+      : prepararIntencion({
+          clave: claveIntencion('ajuste'),
+          tipo: 'ajuste',
+          huella: huellaDe([datos.productoId, cant, motivo, datos.costoUnitario ?? null]),
+          resumen:
+            cant < 0
+              ? 'la merma de ' + (datos.productoNombre || 'un producto')
+              : 'el sobrante de ' + (datos.productoNombre || 'un producto'),
+          prefijoId: 'a',
+        });
     const ajuste: Ajuste = {
-      id: datos.id || genId('a'),
+      id: datos.id || intencion?.id || genId('a'),
       fecha: ahora,
       productoId: datos.productoId,
       productoNombre: datos.productoNombre || '',
@@ -606,8 +623,8 @@ export const useAjustesStore = defineStore('ajustes', () => {
       assertFechaEnPeriodo(new Date().toISOString());
       const lotes = await db.lotes.where('productoId').equals(datos.productoId).toArray();
       const t = nuevoTrabajo(lotes);
-      if (datos.id) {
-        const previo = await db.ajustes.get(datos.id);
+      if (datos.id || intencion?.reutilizada) {
+        const previo = await db.ajustes.get(ajuste.id);
         if (previo) {
           if (previo.productoId !== datos.productoId) {
             throw new Error('Ese ajuste ya existe para otro producto. Revisa el conteo e inténtalo de nuevo.');
@@ -664,6 +681,7 @@ export const useAjustesStore = defineStore('ajustes', () => {
     await recargarStoresRefs([{ tabla: 'ajustes', id: ajusteFinal.id }], 'ajustes', 'lotes', 'asientos').catch((e) =>
       console.warn('ajuste: no se pudieron regenerar los asientos (el ajuste ya está guardado)', e)
     );
+    if (intencion) limpiarIntencion(claveIntencion('ajuste'), intencion.id);
     return { ajuste: ajusteFinal, costoPerdida, yaExistia };
   }
 

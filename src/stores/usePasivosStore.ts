@@ -34,7 +34,13 @@ import { assertFechaEnPeriodoActual } from '../utils/periodo';
 import { db } from '../db';
 import { saldoCajaFresco } from '../services/saldoCaja';
 import { programarRegeneracionAsientos, type RefAfectado } from '../services/libroDiario';
-import { idMovDeGasto } from '../services/diarioIntencion';
+import {
+  claveIntencion,
+  huellaDe,
+  idMovDeGasto,
+  limpiarIntencion,
+  prepararIntencion,
+} from '../services/diarioIntencion';
 import { useConfigStore } from './useConfigStore';
 import { crearRegistroCargas } from './cargaPerezosa';
 import { registrarCargaPasivos } from './registroCargaPasivos';
@@ -249,17 +255,31 @@ export const usePasivosStore = defineStore('pasivos', () => {
   /** Paga una parte o el saldo completo de una deuda, en efectivo. */
   async function pagarDeuda(id: string, montoCrudo: number, nota?: string): Promise<Pasivo> {
     const monto = montoPositivo(montoCrudo, 'Escribe el monto del pago, mayor que 0');
+    // Diario de intención (7.12): apagón tras confirmar + reintento con
+    // la misma huella reutiliza el id del pago y no duplica el egreso.
+    const clave = claveIntencion('pagoProveedor', id);
+    const { id: pagoId } = prepararIntencion({
+      clave,
+      tipo: 'pagoProveedor',
+      huella: huellaDe([id, monto, (nota || '').trim()]),
+      resumen: 'el pago de ' + fmt(monto) + ' a proveedor',
+      prefijoId: 'pago',
+      extra: { pasivoId: id },
+    });
     let resultado: Pasivo | null = null;
     await db.transaction('rw', tablasPago(), async () => {
       const fresco = await db.pasivos.get(id);
       if (!fresco || esRecurrente(fresco)) throw new Error('Esta deuda ya no existe.');
+      if ((fresco.pagos || []).some((p) => p.id === pagoId)) {
+        resultado = fresco;
+        return;
+      }
       const saldo = saldoDePasivo(fresco);
       if (saldo <= 0) throw new Error('Esta deuda ya está saldada.');
       if (monto > saldo + 0.01) {
         throw new Error('El pago supera lo que se debe: el saldo es ' + fmt(saldo) + '.');
       }
       await assertCajaAlcanza(monto, 'pagar a ' + fresco.acreedor);
-      const pagoId = genId('pago');
       const movId = 'mc-' + pagoId;
       const ahora = new Date().toISOString();
       await P(db.movCaja, {
@@ -280,10 +300,12 @@ export const usePasivosStore = defineStore('pasivos', () => {
       });
       await P(db.pasivos, resultado);
     });
-    const ultimoPago = resultadoSeguro(resultado).pagos?.at(-1);
-    const refs: RefAfectado[] = [{ tabla: 'pasivos', id }];
-    if (ultimoPago) refs.push({ tabla: 'movCaja', id: 'mc-' + ultimoPago.id });
+    const refs: RefAfectado[] = [
+      { tabla: 'pasivos', id },
+      { tabla: 'movCaja', id: 'mc-' + pagoId },
+    ];
     await refrescar(refs);
+    limpiarIntencion(clave, pagoId);
     return resultadoSeguro(resultado);
   }
 
@@ -350,15 +372,29 @@ export const usePasivosStore = defineStore('pasivos', () => {
    * sigue en el pasado y el aviso continúa hasta ponerse al día.
    */
   async function pagarRecurrente(id: string, montoCrudo?: number): Promise<Pasivo> {
+    // Diario de intención (7.12): la huella no lleva el vencimiento,
+    // que ya avanzó si el intento anterior guardó; así el reintento
+    // tras un apagón no paga el ciclo siguiente.
+    const clave = claveIntencion('pagoRecurrente', id);
+    const { id: gastoId } = prepararIntencion({
+      clave,
+      tipo: 'pagoRecurrente',
+      huella: huellaDe([id, montoCrudo === undefined ? null : m(montoCrudo)]),
+      resumen: 'el pago del gasto fijo',
+      prefijoId: 'g',
+      extra: { pasivoId: id },
+    });
     let resultado: Pasivo | null = null;
-    let gastoId = '';
     await db.transaction('rw', tablasPago(), async () => {
       const fresco = await db.pasivos.get(id);
       if (!fresco || !esRecurrente(fresco)) throw new Error('Este gasto fijo ya no existe.');
+      if (await db.gastos.get(gastoId)) {
+        resultado = fresco;
+        return;
+      }
       const monto = montoPositivo(montoCrudo ?? fresco.monto, 'Escribe el monto pagado, mayor que 0');
       await assertCajaAlcanza(monto, 'pagar ' + fresco.acreedor);
       const ahora = new Date().toISOString();
-      gastoId = genId('g');
       const movId = idMovDeGasto(gastoId);
       const categoria = fresco.categoria || 'Otros';
       const concepto = fresco.concepto || fresco.acreedor;
@@ -404,6 +440,7 @@ export const usePasivosStore = defineStore('pasivos', () => {
       await P(db.pasivos, resultado);
     });
     await refrescar([{ tabla: 'gastos', id: gastoId }]);
+    limpiarIntencion(clave, gastoId);
     return resultadoSeguro(resultado);
   }
 

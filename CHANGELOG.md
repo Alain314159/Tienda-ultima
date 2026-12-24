@@ -12,6 +12,13 @@ La versión más reciente va primero. Fechas en ISO 8601 (`AAAA-MM-DD`).
 
 ## [Unreleased]
 
+## [7.12.0] - 2026-12-24
+
+### Fixed
+
+- **Diario de intención en pagos y ajuste manual (2026-12-24):** pagar una deuda a proveedor, pagar un gasto recurrente y registrar una merma o sobrante a mano ya no duplican si hay un apagón tras confirmar y se reintenta: la intención se persiste antes con el id decidido y el reintento con la misma huella devuelve lo guardado sin otro egreso, sin pagar el ciclo siguiente del gasto fijo y sin consumir FIFO otra vez. El conteo ya traía id determinista y no cambia. Tests: `tests/oleada712-intencion-borrado.test.js`. No probado en teléfono real.
+- **Borrar todo cancela las notificaciones (2026-12-24):** «Borrar todo de este teléfono» cancela los recordatorios programados de la tienda borrada (arqueo, fiados, stock), que antes seguían sonando días después; un borrado reanudado de otra tienda no apaga el plan de la abierta. Tests: `tests/oleada712-intencion-borrado.test.js`. No probado en teléfono real.
+
 ## [7.11.0] - 2026-12-24
 
 ### Added

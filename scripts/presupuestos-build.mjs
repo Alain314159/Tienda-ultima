@@ -135,6 +135,12 @@
  * OTA. Presupuesto dist 2.639 → 2.648 KiB (medido + ~0,25 %, trinquete
  * más apretado que el ~1 % habitual a propósito).
  *
+ * Oleada 7.12.0 (2026-12-24): entrada 909,50 KiB y dist 2.649,67 KiB.
+ * Lo que entra: diario de intención en pago a proveedor, gasto
+ * recurrente y ajuste manual, y cancelar notificaciones al borrar
+ * todo (su chunk entra en la precarga de la entrada). Presupuesto
+ * entrada 909 → 911 KiB y dist 2.648 → 2.651 KiB (medido + ~0,15 %).
+ *
  * Uso:
  *   node scripts/presupuestos-build.mjs [dist]
  *   node scripts/presupuestos-build.mjs [dist] --zip ota-dist/bundle.zip
@@ -146,10 +152,10 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 /** Presupuesto de la entrada síncrona (JS+CSS de index.html), en KiB. */
-export const PRESUPUESTO_ENTRADA_KIB = 909;
+export const PRESUPUESTO_ENTRADA_KIB = 911;
 
 /** Presupuesto del dist completo sin comprimir (proxy del zip OTA), en KiB. */
-export const PRESUPUESTO_DIST_KIB = 2648;
+export const PRESUPUESTO_DIST_KIB = 2651;
 
 /** Presupuesto del zip OTA real, en KiB (solo con --zip en deploy). */
 export const PRESUPUESTO_ZIP_KIB = 1099;
