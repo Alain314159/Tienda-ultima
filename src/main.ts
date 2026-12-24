@@ -14,6 +14,7 @@ import { Log } from './services/logger';
 import { seguimiento } from './db';
 import { datosDeStores } from './stores/exportar';
 import { useUIStore } from './stores/useUIStore';
+import { registrarAtajosAndroid } from './services/atajosAndroid';
 import { version as versionApp } from '../package.json';
 import { sistemaOscuroActual } from './utils/tema';
 
@@ -123,6 +124,18 @@ if (esNativo()) {
     const destino = useUIStore().manejarBotonAtras(router.currentRoute.value.name as string | undefined);
     if (destino === 'minimizar') CapApp.minimizeApp();
     else if (destino !== 'cerrado') void router.replace({ name: destino });
+  });
+
+  // Atajos del icono (oleada 7.11, zona E): «Vender», «Cobrar fiado»
+  // y «Arqueo» llegan como tiendapro://ir/<seccion> (shortcuts.xml).
+  // Solo navegan, con lista blanca en services/atajosAndroid; el
+  // regreso de Google (tiendapro://auth) lo sigue atendiendo nube.ts.
+  void registrarAtajosAndroid((ruta) => {
+    void router.replace({ name: ruta }).catch((e: unknown) => {
+      console.warn('atajos: no se pudo abrir la sección del atajo', ruta, e);
+    });
+  }).catch((e: unknown) => {
+    console.warn('atajos: no se pudieron registrar los atajos del icono', e);
   });
 }
 

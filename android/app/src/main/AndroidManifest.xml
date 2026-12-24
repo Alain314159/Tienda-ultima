@@ -31,6 +31,21 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="tiendapro" android:host="auth" />
             </intent-filter>
+
+            <!-- Atajos del icono (oleada 7.11, zona E): tiendapro://ir/<seccion>
+                 solo navega (lista blanca en services/atajosAndroid.ts).
+                 Sin BROWSABLE a propósito: un enlace en una web u otra app
+                 no puede abrir secciones; los atajos usan intent explícito
+                 a MainActivity (res/xml/shortcuts.xml). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="tiendapro" android:host="ir" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
         </activity>
 
         <provider

@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Atajos estáticos del icono (oleada 7.11, zona E): al mantener
+     pulsado el icono de Tienda Pro, Android ofrece Vender, Cobrar
+     fiado y Arqueo. Cada atajo abre MainActivity con un enlace
+     tiendapro://ir/<seccion>; la lista blanca de secciones vive en
+     src/services/atajosAndroid.ts (ventas, fiados, caja) y el enlace
+     solo navega: ninguna operación se ejecuta desde el atajo y el
+     PIN sigue guardando las operaciones sensibles.
+     El intent es explícito (targetPackage/targetClass): ninguna otra
+     app puede disparar estos atajos por un enlace implícito. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="vender"
+        android:enabled="true"
+        android:icon="@drawable/ic_atajo_vender"
+        android:shortcutShortLabel="@string/atajo_vender_corto"
+        android:shortcutLongLabel="@string/atajo_vender_largo">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.tiendapro.app"
+            android:targetClass="com.tiendapro.app.MainActivity"
+            android:data="tiendapro://ir/ventas" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="cobrar-fiado"
+        android:enabled="true"
+        android:icon="@drawable/ic_atajo_fiado"
+        android:shortcutShortLabel="@string/atajo_fiado_corto"
+        android:shortcutLongLabel="@string/atajo_fiado_largo">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.tiendapro.app"
+            android:targetClass="com.tiendapro.app.MainActivity"
+            android:data="tiendapro://ir/fiados" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="arqueo"
+        android:enabled="true"
+        android:icon="@drawable/ic_atajo_arqueo"
+        android:shortcutShortLabel="@string/atajo_arqueo_corto"
+        android:shortcutLongLabel="@string/atajo_arqueo_largo">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.tiendapro.app"
+            android:targetClass="com.tiendapro.app.MainActivity"
+            android:data="tiendapro://ir/caja" />
+    </shortcut>
+</shortcuts>
