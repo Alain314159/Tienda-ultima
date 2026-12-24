@@ -33,7 +33,7 @@ describe('cabecera con fuente grande (1x/1,5x/2x)', () => {
 
   it('las medidas de cromo llevan tope en px (no escalan enteras con rem)', () => {
     expect(cabecera).toContain('margin: 0 min(0.6rem, 10px)');
-    expect(cabecera).toContain('padding: min(0.8rem, 12px) min(1.1rem, 16px)');
+    expect(cabecera).toContain('padding: min(0.65rem, 10px) min(0.9rem, 14px)');
     expect(cabecera).toContain('font-size: min(1.05rem, 24px)');
     expect(cabecera).toContain('font-size: min(0.75rem, 15px)');
     expect(cabecera).toContain('width: min(1.25rem, 22px) !important');

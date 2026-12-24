@@ -181,7 +181,7 @@
 .u-38cf420a.u-38cf420a.u-38cf420a {
   margin: 0;
   min-height: 2.75rem;
-  padding: 0.8rem 0.2rem;
+  padding: 0.55rem 0.2rem;
   font-size: 0.75rem;
 }
 .u-3921effe.u-3921effe.u-3921effe {
@@ -207,7 +207,7 @@
   font-size: 0.75rem;
 }
 .u-3e07073c.u-3e07073c.u-3e07073c {
-  min-height: 3.5rem;
+  min-height: var(--ctl-h);
   flex-direction: column;
   gap: 0.1rem;
 }
@@ -254,7 +254,7 @@
   object-fit: cover;
 }
 .u-499aa755.u-499aa755.u-499aa755 {
-  padding: 1rem;
+  padding: var(--pad-card);
 }
 .u-4a46dc05.u-4a46dc05.u-4a46dc05 {
   display: flex;
@@ -263,7 +263,7 @@
   flex-wrap: wrap;
 }
 .u-4a7e4aa2.u-4a7e4aa2.u-4a7e4aa2 {
-  padding: 1rem;
+  padding: var(--pad-card);
   text-align: center;
   color: var(--mut);
 }
@@ -361,7 +361,7 @@
   padding: 0.15rem 0;
 }
 .u-62fabd55.u-62fabd55.u-62fabd55 {
-  padding: 2rem 1rem;
+  padding: 1.25rem 0.85rem;
 }
 .u-634a28be.u-634a28be.u-634a28be {
   flex: 1;
@@ -392,12 +392,12 @@
   padding: 0 0.5rem;
 }
 .u-6b6553ac.u-6b6553ac.u-6b6553ac {
-  margin-top: 1.2rem;
+  margin-top: 0.85rem;
 }
 .u-6bd4ed01.u-6bd4ed01.u-6bd4ed01 {
   display: flex;
   justify-content: center;
-  gap: 1rem;
+  gap: 0.6rem;
   margin-top: 0.5rem;
   flex-wrap: wrap;
 }
@@ -407,7 +407,7 @@
 }
 .u-6dcd7c69.u-6dcd7c69.u-6dcd7c69 {
   margin-top: 0.6rem;
-  min-height: 2.5rem;
+  min-height: 2.75rem;
   font-size: 0.78rem;
 }
 .u-70cd50e2.u-70cd50e2.u-70cd50e2 {
@@ -645,7 +645,7 @@
   margin-bottom: 0.3rem;
 }
 .u-a6cb65cc.u-a6cb65cc.u-a6cb65cc {
-  margin-top: 1rem;
+  margin-top: 0.75rem;
 }
 .u-a76a2ebd.u-a76a2ebd.u-a76a2ebd {
   background: rgb(239 68 68 / 10%);
@@ -706,7 +706,7 @@
   font-size: 0.85rem;
 }
 .u-af738129.u-af738129.u-af738129 {
-  margin-bottom: 1rem;
+  margin-bottom: 0.7rem;
   font-size: 0.9rem;
   white-space: pre-line;
 }
@@ -814,7 +814,7 @@
   color: #fff;
   border-radius: 99px;
   min-height: 2.75rem;
-  padding: 0.65rem 1.1rem;
+  padding: 0.5rem 0.85rem;
   font-size: 0.78rem;
   font-weight: 800;
   cursor: pointer;
@@ -850,7 +850,7 @@
   width: auto;
   margin: 0;
   min-height: 2.75rem;
-  padding: 0.65rem 0.9rem;
+  padding: 0.5rem 0.75rem;
   font-size: 0.75rem;
   white-space: nowrap;
 }

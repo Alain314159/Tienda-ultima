@@ -9,9 +9,9 @@
     inset 0 1px 0 rgba(255, 255, 255, 0.15);
   color: #fff;
   border-radius: var(--r);
-  padding: 1.5rem 1.3rem;
+  padding: 1.05rem 0.95rem;
   text-align: center;
-  margin-bottom: 0.85rem;
+  margin-bottom: var(--mb-card);
   position: relative;
   overflow: hidden;
   isolation: isolate;
@@ -37,8 +37,8 @@
   /* minmax(0, 1fr): a fuente grande el min-content de la etiqueta
      empujaba la segunda columna fuera de la pantalla estrecha. */
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.55rem;
-  margin-top: 0.85rem;
+  gap: 0.45rem;
+  margin-top: 0.65rem;
 }
 .balance .saco {
   background: rgba(255, 255, 255, 0.16);
@@ -46,7 +46,8 @@
   border-radius: var(--r-sm);
   color: #fff;
   font: inherit;
-  padding: 0.65rem 0.4rem;
+  padding: 0.5rem 0.35rem;
+  min-height: var(--ctl-h);
   cursor: pointer;
   min-width: 0;
 }
@@ -107,11 +108,11 @@
   align-items: center;
   justify-content: center;
   gap: 0.4rem;
-  margin-bottom: 0.3rem;
+  margin-bottom: 0.2rem;
 }
 
 .balance .val {
-  font-size: 2.1rem;
+  font-size: 2rem;
   font-weight: 800;
   margin: 0.15rem 0;
   letter-spacing: -0.03em;
@@ -129,14 +130,14 @@
 .grid2 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.65rem;
+  gap: var(--gap-grid);
 }
 
 .stat {
   min-width: 0;
   background: var(--card);
   border-radius: var(--r-md);
-  padding: 1.15rem 0.7rem;
+  padding: 0.8rem 0.55rem;
   text-align: center;
   box-shadow: var(--sh-sm);
   border: 1px solid var(--brd);
@@ -159,13 +160,13 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 0.35rem;
-  margin-bottom: 0.35rem;
+  gap: 0.3rem;
+  margin-bottom: 0.2rem;
 }
 
 .stat .val {
   overflow-wrap: anywhere;
-  font-size: 1.45rem;
+  font-size: 1.35rem;
   font-weight: 800;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
@@ -223,7 +224,7 @@
 /* Sub-línea de las stat cards: desglose de la Ganancia del Dashboard
    (generada vs retirada). Solo visible cuando hay retiros. */
 .stat .stat-sub {
-  margin-top: 0.3rem;
+  margin-top: 0.2rem;
   font-size: 0.75rem;
   color: var(--mut);
   font-variant-numeric: tabular-nums;
@@ -233,7 +234,7 @@
 /* ============================================ BADGES ============================================ */
 .badge {
   display: inline-block;
-  padding: 0.18rem 0.55rem;
+  padding: 0.12rem 0.45rem;
   border-radius: 99px;
   font-size: 0.75rem;
   font-weight: 800;
@@ -269,19 +270,21 @@ input,
 select,
 textarea {
   width: 100%;
-  padding: 0.8rem 0.95rem;
+  min-height: var(--ctl-h);
+  padding: 0.58rem 0.8rem;
   border: 1.5px solid var(--brd);
   border-radius: var(--r-sm);
   background: var(--card);
   color: var(--txt);
-  font-size: 1.0667rem;
+  font-size: 1rem;
+  line-height: 1.3;
   font-family: inherit;
   outline: none;
   transition:
     border-color var(--tr),
     box-shadow var(--tr),
     background var(--tr);
-  margin-bottom: 0.55rem;
+  margin-bottom: var(--ctl-mb);
 }
 
 input:focus,
@@ -299,7 +302,7 @@ textarea:focus {
   color: var(--mut);
   font-weight: 700;
   display: block;
-  margin-bottom: 0.25rem;
+  margin-bottom: 0.2rem;
 }
 
 /* Etiqueta solo para lectores de pantalla (buscadores y campos cuyo
@@ -344,10 +347,12 @@ textarea::placeholder {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 0.45rem;
+  gap: 0.4rem;
   flex-wrap: wrap;
   width: 100%;
-  padding: 0.9rem;
+  min-height: var(--ctl-h);
+  padding: 0.62rem 0.9rem;
+  line-height: 1.25;
   border: none;
   border-radius: var(--r-sm);
   font-size: 0.93rem;
@@ -359,7 +364,7 @@ textarea::placeholder {
     box-shadow var(--tr),
     filter var(--tr);
   text-align: center;
-  margin-bottom: 0.55rem;
+  margin-bottom: var(--ctl-mb);
   letter-spacing: -0.01em;
   position: relative;
   overflow: hidden;
