@@ -31,7 +31,7 @@
 import { ref } from 'vue';
 import { db } from '../db';
 import type { Cierre, Venta } from '../types';
-import { esCapitalInicial, metodoPagoDeVenta } from '../types';
+import { esCapitalInicial, metodoPagoDeVenta, efectivoDeVenta } from '../types';
 import { n, m } from '../utils/numero';
 import {
   crearEnPeriodo,
@@ -189,7 +189,7 @@ export async function calcularAgregadosArranque(
       if (!v.anulada && v.estadoConflicto) a.ventas.enConflicto.push(v);
       if (v.anulada) return;
       a.ventas.total += n(v.total);
-      if (metodoPagoDeVenta(v) === 'efectivo') a.ventas.efectivoTotal += n(v.total);
+      if (metodoPagoDeVenta(v) === 'efectivo') a.ventas.efectivoTotal += efectivoDeVenta(v);
       if (cuentaEnPeriodoActual(v, periodoInicio)) {
         a.ventas.periodo += n(v.total);
         a.ventas.gananciaBrutaPeriodo += n(v.ganancia);

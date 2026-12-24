@@ -60,6 +60,11 @@ export const useUIStore = defineStore('ui', () => {
   // Lo pone useCobro; el botón atrás de Android (main.ts) y el botón
   // Cancelar del modal piden confirmación antes de descartarlo.
   const cobroConDatos = ref(false);
+  // Frente dinero 2026-12-23: hay un cobro procesándose. Lo pone
+  // useCobro; mientras tanto Cancelar, Escape y el botón atrás NO
+  // cierran el modal: cerrar dejaba armar la venta siguiente y la
+  // finalización del cobro anterior la vaciaba al terminar.
+  const cobroProcesando = ref(false);
   // Paneles que vivían como refs locales de App.vue (5.4): el botón atrás
   // de Android vive en main.ts y solo ve este store, así que sin ellos
   // atrás saltaba al dashboard con «Nube y cuenta» o «Compartir por WiFi»
@@ -475,6 +480,7 @@ export const useUIStore = defineStore('ui', () => {
    * descartarlo; si no, cierra directo como antes.
    */
   function cerrarCobro() {
+    if (cobroProcesando.value) return;
     if (cobroConDatos.value) {
       confirmar({
         titulo: 'Descartar cobro',
@@ -674,6 +680,7 @@ export const useUIStore = defineStore('ui', () => {
     ajustesSeccion,
     cobroAbierto,
     cobroConDatos,
+    cobroProcesando,
     reciboAbierto,
     reciboDatos,
     deshacerVentaRecibo,

@@ -14,7 +14,7 @@
  */
 import type { Empleado } from '../types/empleado';
 import type { Venta } from '../types';
-import { metodoPagoDeVenta } from '../types';
+import { metodoPagoDeVenta, efectivoDeVenta } from '../types';
 import { hoyLocal } from '../utils/fecha';
 import { ventasDelDiaDe } from './modoEmpleado';
 
@@ -123,7 +123,7 @@ export function resumenCierreDia(
       const delDia = ventasContables(ventasDelDiaDe(ventas, empleado.id, hoy));
       const efectivoHoy = delDia
         .filter((v) => metodoPagoDeVenta(v) === 'efectivo')
-        .reduce((s, v) => s + (Number(v.total) || 0), 0);
+        .reduce((s, v) => s + efectivoDeVenta(v), 0);
       const p = porEmpleado.get(empleado.id);
       const fila: FilaEmpleadoCierre = {
         empleadoId: empleado.id,

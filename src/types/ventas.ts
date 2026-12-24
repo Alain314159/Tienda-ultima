@@ -250,6 +250,34 @@ export function metodoPagoDeVenta(v: Venta): MetodoPagoVenta {
 }
 
 /**
+ * Diferencia de cobro de una venta en efectivo: lo que faltó cuando se
+ * confirmó la venta recibiendo menos que el total (frente dinero
+ * 2026-12-23). Esa diferencia NO entró a caja ni quedó como deuda: se
+ * registra como diferencia (historial y libro) y nunca como efectivo.
+ * Sin `recibido` (pago exacto), con vuelto, fiada o anulada: 0. En el
+ * fiado parcial el `recibido` es el pago inicial y la falta sí es
+ * deuda, así que aquí no cuenta.
+ */
+export function diferenciaCobroDeVenta(v: Venta): number {
+  if (v.anulada || metodoPagoDeVenta(v) !== 'efectivo') return 0;
+  const recibido = n(v.recibido);
+  if (!(recibido > 0)) return 0;
+  const falta = m(n(v.total) - recibido);
+  return falta > EPSILON_DINERO ? falta : 0;
+}
+
+/**
+ * Efectivo que entró de verdad por una venta: el total, salvo que se
+ * haya confirmado recibiendo menos, en cuyo caso entró solo lo
+ * recibido. Con vuelto el neto es el total. Fuera del efectivo: 0.
+ * Única definición para caja, turno, cierre de día y libro.
+ */
+export function efectivoDeVenta(v: Venta): number {
+  if (v.anulada || metodoPagoDeVenta(v) !== 'efectivo') return 0;
+  return m(n(v.total) - diferenciaCobroDeVenta(v));
+}
+
+/**
  * Ítems de una venta, lectura defensiva (H-E4, lote r2): filas viejas o
  * corruptas en IndexedDB pueden no traer `items` array (antes de que la
  * validación de esquema lo exigiera) y `v.items.filter/map/length`
@@ -343,7 +371,8 @@ export interface Venta {
    * tecleado) = campos AUSENTES, igual que las ventas viejas: nadie
    * debe leer un 0 como dato. Si faltó dinero y se confirmó igual,
    * va `recibido` sin `vuelto` (nunca un vuelto negativo). La caja
-   * suma `total`, no lo recibido.
+   * suma lo recibido en ese caso (ver `efectivoDeVenta`) y la
+   * diferencia queda registrada, nunca como efectivo.
    */
   recibido?: number;
   vuelto?: number;

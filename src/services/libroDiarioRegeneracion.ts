@@ -285,6 +285,7 @@ async function regenerarPorRefsTx(refs: RefAfectado[]): Promise<number | null> {
             const v = fila<Venta>('ventas', r.id);
             idsBorrar.add('venta:' + r.id);
             idsBorrar.add('costo:' + r.id);
+            idsBorrar.add('diferenciaCobro:' + r.id);
             if (v) poner(generar({ ...snapshotVacio(0), ventas: [v] }));
             break;
           }

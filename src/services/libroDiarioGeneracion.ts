@@ -25,7 +25,7 @@ import type {
   CorreccionMovDueno,
   RefTipoAsiento,
 } from '../types';
-import { metodoPagoDeVenta, itemsVenta, esCapitalInicial } from '../types';
+import { metodoPagoDeVenta, itemsVenta, esCapitalInicial, diferenciaCobroDeVenta } from '../types';
 import { n, m } from '../utils/numero';
 import { EPSILON_DINERO } from '../utils/dinero';
 
@@ -484,6 +484,11 @@ export function generarAsientos(d: DatosLibro, opts?: { fechaRef?: string }): As
   //    H-E4 (lote r2): una venta sin `items` vale por su total, sin COGS.
   for (const v of d.ventas) {
     if (v.anulada || n(v.total) <= 0) continue;
+    // Falta confirmada (frente dinero 2026-12-23): a Caja entra solo
+    // lo recibido y la diferencia asienta aparte contra Ingresos en
+    // Ajustes de caja, visible y descontada del resultado. Ingresos
+    // sigue sumando el total vendido; efectivo nunca se inventa.
+    const diferencia = diferenciaCobroDeVenta(v);
     out.push({
       id: 'venta:' + v.id,
       fecha: v.fecha,
@@ -492,8 +497,20 @@ export function generarAsientos(d: DatosLibro, opts?: { fechaRef?: string }): As
       concepto: 'Venta de ' + itemsVenta(v).filter((i) => !i.anulado).length + ' artículo(s)',
       cuentaDebe: cuentaDebeVenta(v),
       cuentaHaber: CUENTAS.INGRESOS,
-      monto: m(n(v.total)),
+      monto: m(n(v.total) - diferencia),
     });
+    if (diferencia > 0) {
+      out.push({
+        id: 'diferenciaCobro:' + v.id,
+        fecha: v.fecha,
+        refTipo: 'venta',
+        refId: v.id,
+        concepto: 'Diferencia de cobro: se recibió menos que el total de la venta',
+        cuentaDebe: CUENTAS.AJUSTES_CAJA,
+        cuentaHaber: CUENTAS.INGRESOS,
+        monto: diferencia,
+      });
+    }
     const cogs = itemsVenta(v)
       .filter((i) => !i.anulado)
       .reduce((s, i) => s + n(i.costo), 0);
