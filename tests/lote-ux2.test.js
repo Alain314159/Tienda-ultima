@@ -444,6 +444,9 @@ describe('P21: sentence case, tildes y abreviaturas', () => {
   it('Caja: sentence case en títulos y botones', async () => {
     await useCapitalStore().cargarCapital();
     const w = await montar(CajaView);
+    // El botón de cierre dice «Cargando tus números…» hasta que la
+    // carga de Caja termina: esperar su texto real, no el de carga.
+    await vi.waitFor(() => expect(w.text()).toContain('Cerrar período y empezar nuevo'), { timeout: 10000 });
     const txt = w.text();
     expect(txt).toContain('Movimiento del dueño');
     expect(txt).not.toContain('Agregar socio');

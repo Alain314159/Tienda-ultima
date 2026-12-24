@@ -176,8 +176,10 @@ function resultadoEsperado(d) {
   let ing = 0;
   let cogs = 0;
   for (const v of d.ventas) {
-    if (v.anulada || n(v.total) <= 0) continue;
-    ing += n(v.total);
+    if (v.anulada) continue;
+    // P2-1: venta de total 0 (regalo) no ingresa, pero su costo sí
+    // sale de inventario y cuenta en el resultado.
+    if (n(v.total) > 0) ing += n(v.total);
     for (const item of v.items) if (!item.anulado) cogs += n(item.costo);
   }
   let gastos = 0;

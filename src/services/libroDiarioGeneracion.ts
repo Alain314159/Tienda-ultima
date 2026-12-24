@@ -544,7 +544,9 @@ export function generarAsientos(d: DatosLibro, opts?: { fechaRef?: string }): As
     // dejaba el inventario inflado y el resultado sin la pérdida.
     const diferencia = diferenciaCobroDeVenta(v);
     const ingreso = m(n(v.total) - diferencia);
-    if (ingreso > EPSILON_DINERO) {
+    // > 0, no > EPSILON: una venta de $0.01 es dinero real y su
+    // asiento tiene que existir (las leyes de conservación lo cazaron).
+    if (ingreso > 0) {
       out.push({
         id: 'venta:' + v.id,
         fecha: v.fecha,
@@ -611,7 +613,7 @@ export function generarAsientos(d: DatosLibro, opts?: { fechaRef?: string }): As
       if (dev.metodoPago === 'transferencia') haber.push([CUENTAS.BANCO, n(dev.totalDevuelto), 'banco']);
       if (dev.metodoPago === 'tarjeta') haber.push([CUENTAS.TARJETA, n(dev.totalDevuelto), 'tarjeta']);
       for (const [cuentaHaber, monto, sufijo] of haber) {
-        if (monto <= EPSILON_DINERO) continue;
+        if (monto <= 0) continue;
         out.push({
           ...base,
           id: 'devolucion:' + dev.id + ':' + sufijo,
@@ -620,7 +622,7 @@ export function generarAsientos(d: DatosLibro, opts?: { fechaRef?: string }): As
           monto: m(monto),
         });
       }
-      if (n(dev.costoDevuelto) > EPSILON_DINERO) {
+      if (n(dev.costoDevuelto) > 0) {
         out.push({
           ...base,
           refTipo: 'costo',

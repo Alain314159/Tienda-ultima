@@ -175,7 +175,14 @@ test.describe('lote r4 — H-P1/H-M5: rechazos de fecha en el navegador', () => 
     await expect(page.locator('nav button:has-text("Ventas")').first()).toBeVisible();
     await sembrarTienda(page);
     await page.reload({ waitUntil: 'domcontentloaded' });
-    await page.goto(BASE_URL + '#/caja', { waitUntil: 'domcontentloaded' });
+    // Si se navega a #/caja antes de que el arranque termine, la
+    // navegación inicial de la app pisa el hash y la página queda en
+    // Inicio (fallo CI 2026-12-24, snapshot en Inicio): reintentar
+    // hasta ver el título de Caja.
+    await expect(async () => {
+      await page.goto(BASE_URL + '#/caja', { waitUntil: 'domcontentloaded' });
+      await expect(page.getByRole('heading', { name: 'Caja', exact: true })).toBeVisible({ timeout: 3000 });
+    }).toPass({ timeout: 30000 });
 
     await page.getByRole('button', { name: 'Registrar gasto' }).first().click();
     await expect(page.locator('#ref-gasto')).toBeVisible();
@@ -253,7 +260,7 @@ test.describe('lote r4 — H-M2/H-M4 en el navegador', () => {
     );
     await page.reload({ waitUntil: 'domcontentloaded' });
     // El ítem válido se restaura y el otro se cuenta en el toast.
-    await expect(page.getByText(/ya no ten.a stock/)).toBeVisible();
+    await expect(page.getByText(/ya no está en el catálogo/)).toBeVisible();
     await expect(page.getByText(/Carrito restaurado \(1/)).toBeVisible();
     expect(errores).toEqual([]);
   });
@@ -264,7 +271,12 @@ test.describe('lote r4 — H-M2/H-M4 en el navegador', () => {
     await expect(page.locator('nav button:has-text("Ventas")').first()).toBeVisible();
     await sembrarTienda(page, true);
     await page.reload({ waitUntil: 'domcontentloaded' });
-    await page.goto(BASE_URL + '#/ventas', { waitUntil: 'domcontentloaded' });
+    // Ídem gasto: reintentar la navegación hasta salir de Inicio
+    // (la navegación inicial puede pisar el hash).
+    await expect(async () => {
+      await page.goto(BASE_URL + '#/ventas', { waitUntil: 'domcontentloaded' });
+      await expect(page.getByText('Fechas inválidas')).toBeVisible({ timeout: 3000 });
+    }).toPass({ timeout: 30000 });
 
     // La venta válida está en el grupo actual; la inválida, en su grupo.
     await expect(page.getByText('Fechas inválidas')).toBeVisible();
