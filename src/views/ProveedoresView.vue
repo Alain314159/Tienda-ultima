@@ -49,7 +49,14 @@
           autocapitalize="sentences"
         />
         <label class="fld-label" for="deuda-monto">Monto que se debe</label>
-        <input id="deuda-monto" v-model="formDeuda.monto" type="text" inputmode="decimal" placeholder="0" autocomplete="off" />
+        <input
+          id="deuda-monto"
+          v-model="formDeuda.monto"
+          type="text"
+          inputmode="decimal"
+          placeholder="0"
+          autocomplete="off"
+        />
         <label class="fld-label" for="deuda-categoria">Categoría del gasto</label>
         <select id="deuda-categoria" v-model="formDeuda.categoria">
           <option v-for="c in CATEGORIAS_GASTO" :key="c" :value="c">{{ c }}</option>
@@ -119,7 +126,14 @@
           autocapitalize="sentences"
         />
         <label class="fld-label" for="fijo-monto">Monto habitual</label>
-        <input id="fijo-monto" v-model="formRecurrente.monto" type="text" inputmode="decimal" placeholder="0" autocomplete="off" />
+        <input
+          id="fijo-monto"
+          v-model="formRecurrente.monto"
+          type="text"
+          inputmode="decimal"
+          placeholder="0"
+          autocomplete="off"
+        />
         <label class="fld-label" for="fijo-categoria">Categoría del gasto</label>
         <select id="fijo-categoria" v-model="formRecurrente.categoria">
           <option v-for="c in CATEGORIAS_GASTO" :key="c" :value="c">{{ c }}</option>
