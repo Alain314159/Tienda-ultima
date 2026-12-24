@@ -122,8 +122,8 @@ describe('P1 gasto vinculado a un pasivo', () => {
       .find((b) => b.text() === 'Ver en Proveedores')
       .trigger('click');
     // Rótulos del cierre del día: por pagar visible y gastos «registrados».
-    expect(w.text()).toContain('Por pagar a proveedores');
-    expect(w.text()).toContain('Gastos registrados hoy');
+    expect(w.text()).toContain('Por pagar');
+    expect(w.text()).toContain('Gastos de hoy');
     w.unmount();
   });
 });

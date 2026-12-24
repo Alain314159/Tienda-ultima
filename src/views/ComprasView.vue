@@ -8,7 +8,7 @@
       </h2>
       <!-- E8 cerrado (oleada 2): las compras son solo en efectivo,
            igual que ventas y gastos; toda compra resta de caja. -->
-      <p class="texto-08 u-cc6a190f">Las compras se pagan solo en efectivo y restan de la caja.</p>
+      <p class="texto-08 u-cc6a190f">Solo efectivo. Resta de la caja.</p>
       <div v-if="!compraForm.productoId">
         <div class="search">
           <label class="sr-only" for="busq-compra">Buscar producto para comprar</label>
@@ -77,16 +77,14 @@
         <div v-if="productoCompra" class="row u-22b7b30e">
           <span>Precio de venta</span><b>{{ fmt(productoCompra.precio) }}</b>
         </div>
-        <p v-if="productoCompra && !(n(productoCompra.precio) > 0)" class="texto-08">
-          Todavía no tiene precio de venta.
-        </p>
+        <p v-if="productoCompra && !(n(productoCompra.precio) > 0)" class="texto-08">Sin precio de venta.</p>
         <button
           v-if="productoCompra && !editandoPrecioVenta"
           type="button"
           class="link-btn"
           @click="abrirEditarPrecioVenta"
         >
-          Modificar precio de venta
+          <icon name="tag" :size="14"></icon> Modificar precio de venta
         </button>
         <div v-if="productoCompra && editandoPrecioVenta">
           <label class="fld-label" for="compra-precio-venta">Nuevo precio de venta</label>
@@ -199,23 +197,18 @@
              menos un proveedor anotado. -->
         <div v-if="comparadorProveedorVisible" class="info-box">
           <p class="texto-09"><b>Costo por proveedor</b></p>
-          <p class="texto-08">
-            Según las compras registradas de este producto, ordenado por el costo más reciente de cada proveedor.
-          </p>
+          <p class="texto-08">Costo más reciente por proveedor.</p>
           <div v-for="f in comparadorProveedor" :key="f.proveedor" class="u-4d1411da">
             <div class="row u-22b7b30e">
               <span>{{ f.proveedor }}</span><b>{{ fmt(f.ultimoCosto) }} por unidad</b>
             </div>
             <p class="texto-08">
               Última compra el {{ fmtFecha(f.ultimaFecha) }} · {{ f.compras }}
-              {{ f.compras === 1 ? 'compra registrada' : 'compras registradas' }} · promedio
-              {{ fmt(f.costoPromedio) }} por unidad<template v-if="comparadorProveedor.length > 1">
+              {{ f.compras === 1 ? 'compra' : 'compras' }} · promedio {{ fmt(f.costoPromedio) }} por unidad<template
+                v-if="comparadorProveedor.length > 1"
+              >
                 ·
-                {{
-                  f.diferenciaUltimo > 0
-                    ? fmt(f.diferenciaUltimo) + ' más que el menor costo reciente'
-                    : 'es el menor costo reciente'
-                }}</template
+                {{ f.diferenciaUltimo > 0 ? '+' + fmt(f.diferenciaUltimo) + ' vs. el menor' : 'el menor' }}</template
               >
             </p>
           </div>

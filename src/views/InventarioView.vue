@@ -2,7 +2,7 @@
   <section v-if="sec === 'inventario'" class="fade-up">
     <h1 class="view-title">Inventario</h1>
     <div class="balance verde">
-      <div class="lbl"><icon name="package" :size="14" color="#fff"></icon> Mercancía a costo</div>
+      <div class="lbl"><icon name="package" :size="14" color="#fff"></icon> Costo del inventario</div>
       <div class="val">{{ fmt(valorInventario) }}</div>
       <div class="sub">
         {{ fmtCant(unidadesTotal) }} unidades · {{ lotesActivos.length }} lotes
@@ -24,12 +24,18 @@
            ocasionales y viven en este menú plegado, no junto a Crear. -->
       <details class="u-531f9f01">
         <summary>Más acciones</summary>
-        <button class="btn ghost" @click="ajustePreciosAbierto = !ajustePreciosAbierto">
-          Ajustar precios en bloque
+        <button class="btn morado" @click="ajustePreciosAbierto = !ajustePreciosAbierto">
+          <icon name="tag" :size="16" color="#fff"></icon> Ajustar precios
         </button>
-        <button class="btn ghost" @click="ui.shareSheetAbierto = true">Compartir precios</button>
-        <button class="btn ghost" @click="exportarCSV">Exportar CSV</button>
-        <button class="btn ghost" @click="csvInputRef?.click()">Importar CSV</button>
+        <button class="btn pri" @click="ui.shareSheetAbierto = true">
+          <icon name="share" :size="16" color="#fff"></icon> Compartir precios
+        </button>
+        <button class="btn ok" @click="exportarCSV">
+          <icon name="file" :size="16" color="#fff"></icon> Exportar CSV
+        </button>
+        <button class="btn warn" @click="csvInputRef?.click()">
+          <icon name="file" :size="16" color="#fff"></icon> Importar CSV
+        </button>
       </details>
       <input
         class="u-5790ffba"
@@ -46,11 +52,8 @@
          aplicar y deshacer del lote entero. Solo cambia precios de
          venta futuros: no mueve dinero de caja. -->
     <div v-if="ajustePreciosAbierto" class="card">
-      <h2 class="card-title"><icon name="tag" :size="18" color="var(--pri-txt)"></icon> Ajustar precios en bloque</h2>
-      <p class="texto-08">
-        Sube o baja el precio de venta de varios productos a la vez. Revisa la vista previa y desmarca los que no
-        quieras ajustar. Esto no mueve dinero de caja ni cambia las ventas ya registradas.
-      </p>
+      <h2 class="card-title"><icon name="tag" :size="18" color="var(--pri-txt)"></icon> Ajustar precios</h2>
+      <p class="texto-08">Varios productos a la vez, con vista previa. No mueve la caja.</p>
       <label class="fld-label" for="ajuste-precios-alcance">Productos a ajustar</label>
       <select id="ajuste-precios-alcance" v-model="ajustePreciosAlcance">
         <option value="todos">Todos los productos activos</option>
@@ -132,55 +135,6 @@
           {{ deshaciendoAjustePrecios ? 'Deshaciendo…' : 'Deshacer último ajuste en bloque' }}
         </button>
       </div>
-    </div>
-
-    <!-- Dinero dormido: existencia que no rota. Se calcula solo al
-         pedirlo (lee el historial de ventas una vez), no al entrar. -->
-    <div class="card" data-dinero-dormido>
-      <h2 class="card-title"><icon name="package" :size="18" color="var(--pri-txt)"></icon> Dinero dormido</h2>
-      <p class="det">
-        Mercancía con existencia que lleva {{ umbralDormido }} días o más sin venderse (umbral de Ajustes →
-        Notificaciones). Es dinero parado en el estante: aquí ves cuánto es a costo y qué podrías hacer con cada
-        producto. No se cambia ningún precio ni stock desde aquí.
-      </p>
-      <button type="button" class="btn ghost" :disabled="cargandoDormido" @click="verDineroDormido">
-        {{
-          cargandoDormido ? 'Revisando ventas…' : informeDormido ? 'Actualizar informe' : 'Ver productos sin rotación'
-        }}
-      </button>
-      <template v-if="informeDormido">
-        <p v-if="informeDormido.productos.length === 0" class="empty">
-          Nada dormido: todo lo que tiene existencia se ha vendido dentro del umbral.
-        </p>
-        <template v-else>
-          <div class="row total">
-            <span>
-              {{ informeDormido.productos.length }}
-              {{ plural(informeDormido.productos.length, 'producto') }} sin rotación
-            </span>
-            <b>{{ fmt(informeDormido.totalValorCosto) }} a costo</b>
-          </div>
-          <div v-for="d in informeDormido.productos.slice(0, 20)" :key="d.productoId" class="item">
-            <div class="info">
-              <div class="nm">
-                {{ d.nombre }} · {{ fmtCant(d.stock) }} {{ d.unidad || '' }} · {{ fmt(d.valorCosto) }} a costo
-              </div>
-              <div class="det">
-                {{
-                  d.nuncaVendido
-                    ? 'Nunca se ha vendido; entró hace ' + d.diasSinVender + ' días'
-                    : 'Última venta hace ' + d.diasSinVender + ' días'
-                }}
-                · precio {{ fmt(d.precio) }}
-              </div>
-              <div class="det">Sugerencia: {{ d.sugerencia }}</div>
-            </div>
-          </div>
-          <p v-if="informeDormido.productos.length > 20" class="det">
-            Se muestran los 20 de mayor valor a costo, de {{ informeDormido.productos.length }} en total.
-          </p>
-        </template>
-      </template>
     </div>
 
     <!-- Conteo a medias (frente 44): el borrador vive solo en este
@@ -507,6 +461,50 @@
     <!-- SHEET DE PULSACIÓN LARGA: Editar / Archivar.
          R3 P1: diálogo reka-ui (trampa de foco, Escape y retorno de
          foco): antes eran dos divs caseros sin role ni teclado. -->
+    <!-- Dinero dormido: existencia que no rota. Se calcula solo al
+         pedirlo (lee el historial de ventas una vez), no al entrar. -->
+    <div class="card" data-dinero-dormido>
+      <h2 class="card-title"><icon name="package" :size="18" color="var(--pri-txt)"></icon> Dinero dormido</h2>
+      <p class="det">Sin venderse en {{ umbralDormido }} días o más, a costo.</p>
+      <button type="button" class="btn warn" :disabled="cargandoDormido" @click="verDineroDormido">
+        <icon name="package" :size="16" color="#fff"></icon>
+        {{
+          cargandoDormido ? 'Revisando ventas…' : informeDormido ? 'Actualizar informe' : 'Ver productos sin rotación'
+        }}
+      </button>
+      <template v-if="informeDormido">
+        <p v-if="informeDormido.productos.length === 0" class="empty">Nada dormido.</p>
+        <template v-else>
+          <div class="row total">
+            <span>
+              {{ informeDormido.productos.length }}
+              {{ plural(informeDormido.productos.length, 'producto') }} sin rotación
+            </span>
+            <b>{{ fmt(informeDormido.totalValorCosto) }} a costo</b>
+          </div>
+          <div v-for="d in informeDormido.productos.slice(0, 20)" :key="d.productoId" class="item">
+            <div class="info">
+              <div class="nm">
+                {{ d.nombre }} · {{ fmtCant(d.stock) }} {{ d.unidad || '' }} · {{ fmt(d.valorCosto) }} a costo
+              </div>
+              <div class="det">
+                {{
+                  d.nuncaVendido
+                    ? 'Nunca se ha vendido; entró hace ' + d.diasSinVender + ' días'
+                    : 'Última venta hace ' + d.diasSinVender + ' días'
+                }}
+                · precio {{ fmt(d.precio) }}
+              </div>
+              <div class="det">Sugerencia: {{ d.sugerencia }}</div>
+            </div>
+          </div>
+          <p v-if="informeDormido.productos.length > 20" class="det">
+            Se muestran los 20 de mayor valor a costo, de {{ informeDormido.productos.length }} en total.
+          </p>
+        </template>
+      </template>
+    </div>
+
     <DialogRoot :open="!!lpProducto" @update:open="onOpenChangeSheet">
       <DialogPortal>
         <DialogOverlay class="overlay no-print" />
@@ -684,11 +682,9 @@
             </button>
           </div>
           <div class="u-a84fcda2">
-            <b>Compartir lista de precios:</b> nombres, precio por unidad y agotados, con tu contacto si lo
-            configuraste. Se abre el selector del teléfono (WhatsApp u otra app); si no puede compartir, se copia el
-            texto.<br />
-            <b>Copiar lista de precios:</b> lo mismo al portapapeles sin salir de la app<br />
-            <b>Compartir existencia:</b> solo nombres y stock actual
+            <b>Precios:</b> nombre, precio y agotados.<br />
+            <b>Copiar:</b> lo mismo, al portapapeles.<br />
+            <b>Existencia:</b> nombre y stock.
           </div>
           <button class="btn ghost u-2b065528" @click="ui.shareSheetAbierto = false">Cerrar</button>
         </DialogContent>

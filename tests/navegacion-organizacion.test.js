@@ -314,7 +314,7 @@ describe('HITO 1: la ruta /productos ya no existe', () => {
     await dbLocal.productos.put({ id: 'p9', nombre: 'Agotado', precio: 10, archivado: false, stockMinimo: 5 });
     await store.cargarProductos();
     await flushPromises();
-    const chip = w.findAll('.fila-alerta-stock button').filter((b) => b.text().includes('agotado'))[0];
+    const chip = w.findAll('.alert-box-stock button').filter((b) => b.text().includes('agotado'))[0];
     expect(chip.exists()).toBe(true);
     await chip.trigger('click');
     expect(useUIStore().filtroStock).toBe('agotados');

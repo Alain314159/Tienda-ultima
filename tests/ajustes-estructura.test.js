@@ -100,17 +100,17 @@ describe('AjustesModal: menú de 6 secciones, Mantenimiento al fondo', () => {
     const filas = w.findAll('.ajustes-menu-row').map((f) => f.text());
     expect(filas).toHaveLength(6);
     expect(filas[0]).toContain('Mi tienda');
-    expect(filas[0]).toContain('Nombre, dirección, teléfonos y grupo de WhatsApp');
+    expect(filas[0]).toContain('Nombre y contacto');
     expect(filas[1]).toContain('Pantalla');
-    expect(filas[1]).toContain('Tamaño de letra, tema claro, oscuro o automático y búsqueda global');
+    expect(filas[1]).toContain('Letra, tema y búsqueda');
     expect(filas[2]).toContain('Datos y seguridad');
-    expect(filas[2]).toContain('Exportar, importar, respaldo automático y PIN');
+    expect(filas[2]).toContain('Respaldo y PIN');
     expect(filas[3]).toContain('Ventas e inventario');
-    expect(filas[3]).toContain('Calculadora de billetes, recibo y stock mínimo');
+    expect(filas[3]).toContain('Billetes, recibo y stock');
     expect(filas[4]).toContain('Notificaciones y avisos');
-    expect(filas[4]).toContain('Avisos de stock, arqueo, cierre y respaldo');
+    expect(filas[4]).toContain('Stock, arqueo y cierre');
     expect(filas[5]).toContain('Mantenimiento');
-    expect(filas[5]).toContain('Acerca de, almacenamiento, actualizaciones y borrar datos');
+    expect(filas[5]).toContain('Acerca de y borrar datos');
     // Borrar ya no vive en el menú principal: está dentro de Mantenimiento
     expect(w.find('[data-accion="borrar-todo"]').exists()).toBe(false);
     // Sin abrir ninguna sección no se ve ningún control de dentro

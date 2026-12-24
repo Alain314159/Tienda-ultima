@@ -204,7 +204,7 @@ describe('ResumenesView: Costo de lo vendido y Ganancia con desglose', () => {
       actualizadoEn: Date.now(),
     });
     const w = await montar();
-    expect(w.text()).toContain('Te deben $60.00 en total, de todos los fiados. No es solo de este período.');
+    expect(w.text()).toContain('Por cobrar: $60.00 en total.');
     expect(w.text()).not.toContain('De esta ganancia');
     expect(w.text()).toContain('Ganancia neta');
     w.unmount();

@@ -2,11 +2,9 @@
   <section class="fade-up">
     <h1 class="view-title">Proveedores y gastos fijos</h1>
 
-    <div class="card resumen">
-      <div class="resumen-cifra">
-        <span class="resumen-etiqueta">Total por pagar a proveedores</span>
-        <b class="resumen-total">{{ fmt(store.totalPorPagar) }}</b>
-      </div>
+    <div class="balance neg">
+      <div class="lbl"><icon name="receipt" :size="14" color="#fff"></icon> Total por pagar</div>
+      <div class="val">{{ fmt(store.totalPorPagar) }}</div>
       <div class="resumen-fila">
         <span v-if="store.vencidas.length" class="badge out">
           {{ store.vencidas.length }} {{ store.vencidas.length === 1 ? 'vencida' : 'vencidas' }}
@@ -14,10 +12,7 @@
         <span v-if="proximas.length" class="badge low"> {{ proximas.length }} por vencer </span>
         <span v-if="!store.porAvisar.length" class="badge ok">Sin pagos por atender</span>
       </div>
-      <p class="det">
-        Al registrar una deuda, el gasto ya cuenta en la ganancia y el dinero sale de caja cuando pagas. Los gastos
-        fijos avisan antes de vencer y solo cuentan cuando se pagan.
-      </p>
+      <p class="sub">La caja paga al pagar. Los fijos avisan antes.</p>
     </div>
 
     <!-- ===== CUENTAS POR PAGAR ===== -->
@@ -25,7 +20,7 @@
       <h2 class="card-title"><icon name="receipt" :size="18" :color="'var(--mut)'"></icon> Cuentas por pagar</h2>
 
       <button v-if="!mostrarFormDeuda" class="btn pri" @click="mostrarFormDeuda = true">
-        Registrar deuda con un proveedor
+        <icon name="plus" :size="16" color="#fff"></icon> Registrar deuda
       </button>
       <form v-else @submit.prevent="guardarDeuda">
         <label class="fld-label" for="deuda-acreedor">Proveedor</label>
@@ -63,15 +58,12 @@
         </select>
         <label class="fld-label" for="deuda-vencimiento">Fecha de vencimiento (opcional)</label>
         <input id="deuda-vencimiento" v-model="formDeuda.vencimiento" type="date" />
-        <p class="det">
-          Si la mercancía ya la registraste en Compras pagada al contado, no registres también esta deuda: se contaría
-          dos veces.
-        </p>
+        <p class="det">Si ya está en Compras al contado, no la dupliques.</p>
         <button class="btn ok" type="submit" :disabled="guardando">Registrar deuda</button>
         <button class="btn ghost" type="button" @click="mostrarFormDeuda = false">Cancelar</button>
       </form>
 
-      <div v-if="store.deudas.length === 0" class="empty">Sin deudas con proveedores registradas</div>
+      <div v-if="store.deudas.length === 0" class="empty">Sin deudas.</div>
       <article v-for="d in store.deudas" :key="d.id" class="obligacion" :class="claseEstado(d)">
         <div class="obligacion-cab">
           <div>
@@ -399,6 +391,7 @@ function confirmarEliminarRecurrente(r: Pasivo) {
 .resumen-fila {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   gap: 0.45rem;
   margin: 0.55rem 0;
 }

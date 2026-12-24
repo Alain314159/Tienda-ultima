@@ -201,7 +201,7 @@ describe('E19: vacío de búsqueda con botón «Crear producto en Inventario»',
     // cerrado; se ofrece registrar su compra para reponerlo.
     expect(w.text()).toContain('Agotados');
     expect(w.text()).toContain('· Sin stock');
-    expect(w.text()).toContain('ya existe en el inventario y está agotado');
+    expect(w.text()).toContain('está agotado');
     expect(w.text()).not.toContain('Sin coincidencias');
     expect(w.findAll('button').filter((b) => b.text().includes('como producto nuevo'))).toHaveLength(0);
     const btn = w.findAll('button').filter((b) => b.text().trim() === 'Registrar compra de «Fantasma»');
@@ -263,9 +263,9 @@ describe('E19: vacío de búsqueda con botón «Crear producto en Inventario»',
 // P19: etiquetas
 // ============================================================
 describe('P19: etiquetas', () => {
-  it('Dashboard: solo hoy, sin etiqueta ni tarjetas del período', async () => {
+  it('Dashboard: tarjetas del período y tabla de hoy (diseño anterior)', async () => {
     const w = await montar(DashboardView);
-    expect(w.text()).not.toContain('Período actual desde');
+    expect(w.text()).toContain('Período actual desde');
     expect(w.text()).toContain('Ventas de hoy');
     expect(w.text()).toContain('Inversión:');
     w.unmount();

@@ -104,15 +104,15 @@
         @click="emit('repetir')"
         :aria-label="'Repetir la venta del ' + fmtFH(venta.fecha)"
       >
-        Repetir
+        <icon name="refresh" :size="14"></icon> Repetir
       </button>
       <template v-if="mostrarAnular">
         <button
           v-if="editable && !venta.anulada && devolucionesVenta(venta).length === 0"
-          class="link-btn"
+          class="link-btn bad"
           @click="emit('anular')"
         >
-          Anular
+          <icon name="trash" :size="14" color="#fff"></icon> Anular
         </button>
         <span v-else-if="venta.anulada" class="badge arch">ANULADA</span>
       </template>

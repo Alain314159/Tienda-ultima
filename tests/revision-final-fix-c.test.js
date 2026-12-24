@@ -522,7 +522,7 @@ describe('R8: CajaView — arqueo directo y asistente «Cerrar el día»', () =>
     // Oleada 1 caja: día y período separados; pedir/revisar empleados
     // prepara solo el cierre de período.
     expect(txt).toContain('Cerrar el día');
-    expect(txt).toContain('no cierra el período');
+    expect(txt).toContain('No cierra el período');
     expect(txt).toContain('Pedir cambios pendientes');
     expect(txt).toContain('Revisar lo de hoy');
     expect(txt).toContain('Cerrar el período');

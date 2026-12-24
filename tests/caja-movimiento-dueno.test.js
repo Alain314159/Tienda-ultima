@@ -346,7 +346,7 @@ describe('CajaView: puedes sacar ahora y por cobrar', () => {
     await esperar(() => w.text().includes('Por cobrar a clientes'));
     // Disponible del dueño 2000 (ganancia 1000 + dinero metido 1000) y
     // en caja 2000: puede sacar 2000; deben 300 los clientes.
-    expect(w.text()).toContain('Inversión: $1,000.00 · Ganancia disponible: $1,000.00');
+    expect(w.text()).toContain('Inversión:$1,000.00');
     expect(w.text()).toContain('Por cobrar a clientes: $300.00');
     w.unmount();
   });

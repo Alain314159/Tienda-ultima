@@ -1,10 +1,9 @@
 /**
- * Inicio solo HOY (Alain 2026-12-23, captura real 7.3.0): fuera las
- * tarjetas enormes del período (ventas/ganancia/compras/margen viven
- * en Resúmenes y Caja). Filas compactas: vendido hoy, ganancia de hoy
- * (ventas de hoy menos costo y gastos de hoy), caja ahora, fiados que
- * vencen hoy y arqueo. La alerta de stock es una fila discreta que
- * lleva a Inventario filtrado.
+ * Inicio diseño anterior (orden de Alain 2026-12-24): balance grande,
+ * tarjetas de color del PERÍODO (ventas/ganancia/compras/margen) y
+ * tabla de HOY abajo: vendido hoy, ganancia de hoy (ventas de hoy
+ * menos costo y gastos de hoy), caja, fiados que vencen hoy y arqueo.
+ * La alerta de stock es un chip de color que lleva a Inventario.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import 'fake-indexeddb/auto';
@@ -64,7 +63,7 @@ async function sembrarVentaHoy() {
   await useVentasStore().cargarVentas();
 }
 
-describe('Inicio: solo hoy, sin tarjetas del período', () => {
+describe('Inicio: tarjetas del período y tabla de hoy', () => {
   it('filas de hoy presentes y ninguna tarjeta del período', async () => {
     await sembrarVentaHoy();
     const w = montarDashboard();
@@ -77,12 +76,13 @@ describe('Inicio: solo hoy, sin tarjetas del período', () => {
     expect(texto).toContain('Efectivo en caja');
     expect(texto).toContain('Fiados que vencen hoy');
     expect(texto).toContain('Arqueo de hoy');
-    expect(texto).not.toContain('Ganancia neta del período');
-    expect(texto).not.toContain('Margen (período)');
-    expect(texto).not.toContain('Período actual desde');
-    expect(w.findAll('.stat')).toHaveLength(0);
-    expect(w.find('.linea-sacos').text()).toContain('Inversión: $0.00');
-    expect(w.find('.linea-sacos').text()).toContain('Ganancia disponible: $40.00');
+    // Diseño anterior (2026-12-24): tarjetas del período + HOY abajo.
+    expect(texto).toContain('Período actual desde');
+    expect(w.findAll('.stat')).toHaveLength(4);
+    expect(w.find('.linea-sacos').text()).toContain('Inversión:');
+    expect(w.find('.linea-sacos').text()).toContain('$0.00');
+    expect(w.find('.linea-sacos').text()).toContain('Ganancia disponible:');
+    expect(w.find('.linea-sacos').text()).toContain('$40.00');
     w.unmount();
   });
 
@@ -121,7 +121,7 @@ describe('Inicio: solo hoy, sin tarjetas del período', () => {
     w.unmount();
   });
 
-  it('alerta discreta de agotados lleva a Inventario filtrado', async () => {
+  it('chip de agotados lleva a Inventario filtrado', async () => {
     await db.productos.bulkPut([
       { id: 'p1', nombre: 'Pan', precio: 100, archivado: false },
       { id: 'p2', nombre: 'Leche', precio: 50, archivado: false },
@@ -129,9 +129,9 @@ describe('Inicio: solo hoy, sin tarjetas del período', () => {
     await useProductosStore().cargarProductos();
     const w = montarDashboard();
     await flushPromises();
-    const fila = w.find('.fila-alerta-stock');
+    const fila = w.find('.alert-box-stock');
     expect(fila.exists()).toBe(true);
-    expect(w.find('.alert-chip').exists()).toBe(false);
+    expect(w.find('.alert-chip').exists()).toBe(true);
     const btn = fila.findAll('button').filter((b) => b.text().includes('agotado'))[0];
     expect(btn.text()).toContain('2');
     await btn.trigger('click');

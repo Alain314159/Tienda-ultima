@@ -23,14 +23,75 @@
       <button class="btn ghost" @click="puertaDineroDescartada = true">Iniciar sin efectivo</button>
     </div>
 
-    <button type="button" class="balance azul linea-sacos" @click="irSeccion('caja')">
-      Inversión: {{ fmt(capitalStore.inversionDisponible) }} · Ganancia disponible:
-      {{ fmt(capitalStore.gananciaSinRetirar) }} →
-    </button>
+    <!-- Diseño anterior (orden de Alain 2026-12-24): balance grande,
+         tarjetas de color del PERÍODO y tabla de HOY abajo. Las
+         cifras del período salen de los agregados de arranque (los
+         getters de los stores), sin cargar historiales: el arranque
+         no se resiente. -->
+    <div class="balance azul">
+      <div class="lbl"><icon name="wallet" :size="14" color="#fff"></icon> Efectivo en caja</div>
+      <div class="val">{{ fmt(cajaStore.saldoCaja) }}</div>
+      <div class="sub">Inventario: {{ fmt(lotesStore.valorInventario) }}</div>
+      <div class="sacos linea-sacos">
+        <button type="button" class="saco" @click="irSeccion('caja')">
+          <span class="saco-lbl"><icon name="wallet" :size="13" color="#fff"></icon> Inversión:</span>
+          <span class="saco-val">{{ fmt(capitalStore.inversionDisponible) }}</span>
+        </button>
+        <button type="button" class="saco" @click="irSeccion('caja')">
+          <span class="saco-lbl"><icon name="dollar" :size="13" color="#fff"></icon> Ganancia disponible:</span>
+          <span class="saco-val">{{ fmt(capitalStore.gananciaSinRetirar) }}</span>
+        </button>
+      </div>
+    </div>
 
-    <!-- Inicio solo HOY en filas compactas (Alain 2026-12-23, captura
-         real 7.3.0): fuera las tarjetas enormes del período (ventas/
-         ganancia/compras/margen viven en Resúmenes y Caja). -->
+    <div
+      v-if="productosStore.productosBajoStock.length || productosStore.productosAgotados.length"
+      class="alert-box-stock"
+    >
+      <button
+        v-if="productosStore.productosAgotados.length"
+        type="button"
+        class="alert-chip alert-out"
+        :aria-label="'Ver productos agotados: ' + productosStore.productosAgotados.length"
+        @click="irAStock('agotados')"
+      >
+        <icon name="alert" :size="14" color="#fff"></icon>
+        <b>{{ productosStore.productosAgotados.length }}</b>
+        {{ plural(productosStore.productosAgotados.length, 'agotado') }}
+      </button>
+      <button
+        v-if="productosStore.productosBajoStock.length"
+        type="button"
+        class="alert-chip alert-low"
+        :aria-label="'Ver productos con stock bajo: ' + productosStore.productosBajoStock.length"
+        @click="irAStock('bajos')"
+      >
+        <icon name="alert" :size="14" color="#fff"></icon>
+        <b>{{ productosStore.productosBajoStock.length }}</b>
+        {{ plural(productosStore.productosBajoStock.length, 'bajo') }}
+      </button>
+    </div>
+
+    <div class="det u-0d0acbe7">Período actual desde {{ fmtFecha(configStore.periodoInicio) }}</div>
+    <div class="grid2">
+      <div class="stat azul">
+        <div class="lbl"><icon name="trend" :size="13" color="#fff"></icon> Ventas</div>
+        <div class="val">{{ fmt(cierresStore.ventasPeriodo) }}</div>
+      </div>
+      <div class="stat verde">
+        <div class="lbl"><icon name="dollar" :size="13" color="#fff"></icon> Ganancia</div>
+        <div class="val">{{ fmt(cierresStore.gananciaNetaPeriodo) }}</div>
+      </div>
+      <div class="stat rojo">
+        <div class="lbl"><icon name="bag" :size="13" color="#fff"></icon> Compras</div>
+        <div class="val">{{ fmt(cierresStore.comprasPeriodo) }}</div>
+      </div>
+      <div class="stat morado">
+        <div class="lbl"><icon name="chart" :size="13" color="#fff"></icon> Margen</div>
+        <div class="val">{{ cierresStore.margenPeriodo }}%</div>
+      </div>
+    </div>
+
     <div class="card">
       <h2 class="card-title"><icon name="calendar" :size="18" color="var(--pri-txt)"></icon> Hoy</h2>
       <div class="row">
@@ -55,50 +116,24 @@
       </div>
     </div>
 
-    <div
-      v-if="productosStore.productosBajoStock.length || productosStore.productosAgotados.length"
-      class="fila-alerta-stock"
-    >
-      <button
-        v-if="productosStore.productosAgotados.length"
-        type="button"
-        class="link-btn"
-        :aria-label="'Ver productos agotados: ' + productosStore.productosAgotados.length"
-        @click="irAStock('agotados')"
-      >
-        {{ productosStore.productosAgotados.length }}
-        {{ plural(productosStore.productosAgotados.length, 'agotado') }} →
-      </button>
-      <button
-        v-if="productosStore.productosBajoStock.length"
-        type="button"
-        class="link-btn"
-        :aria-label="'Ver productos con stock bajo: ' + productosStore.productosBajoStock.length"
-        @click="irAStock('bajos')"
-      >
-        {{ productosStore.productosBajoStock.length }}
-        {{ plural(productosStore.productosBajoStock.length, 'bajo') }} →
-      </button>
-    </div>
-
     <!-- ACCESOS RÁPIDOS -->
     <div class="det u-0d0acbe7">Accesos rápidos</div>
     <div class="quick-row u-d7ab3513">
-      <button class="btn ghost texto-08 u-86da0a8c" @click="irSeccion('ventas')">
-        <icon name="cart" :size="16"></icon> Nueva venta
+      <button class="btn ok u-86da0a8c" @click="irSeccion('ventas')">
+        <icon name="cart" :size="18" color="#fff"></icon> Nueva venta
       </button>
-      <button class="btn ghost texto-08 u-86da0a8c" @click="irSeccion('compras')">
-        <icon name="bag" :size="16"></icon> Nueva compra
+      <button class="btn pri u-86da0a8c" @click="irSeccion('compras')">
+        <icon name="bag" :size="18" color="#fff"></icon> Nueva compra
       </button>
-      <button class="btn ghost texto-08 u-86da0a8c" @click="router.push({ name: 'caja', query: { abrir: 'gasto' } })">
-        <icon name="dollar" :size="16"></icon> Nuevo gasto
+      <button class="btn warn u-86da0a8c" @click="router.push({ name: 'caja', query: { abrir: 'gasto' } })">
+        <icon name="dollar" :size="18" color="#fff"></icon> Nuevo gasto
       </button>
-      <button class="btn ghost texto-08 u-86da0a8c" @click="router.push({ name: 'caja', query: { abrir: 'arqueo' } })">
-        <icon name="wallet" :size="16"></icon> Registrar arqueo
+      <button class="btn morado u-86da0a8c" @click="router.push({ name: 'caja', query: { abrir: 'arqueo' } })">
+        <icon name="wallet" :size="18" color="#fff"></icon> Registrar arqueo
       </button>
       <!-- M10a (LOTE UX-1): quinto acceso rápido, cobrar fiados. -->
-      <button class="btn ghost texto-08 u-86da0a8c" @click="irSeccion('fiados')">
-        <icon name="credit-card" :size="16"></icon> Cobrar fiados
+      <button class="btn ok u-86da0a8c" @click="irSeccion('fiados')">
+        <icon name="credit-card" :size="18" color="#fff"></icon> Cobrar fiados
       </button>
     </div>
 
@@ -166,7 +201,7 @@
 import { computed, onMounted, ref } from 'vue';
 import { mostrarError } from '../utils/errorClaro';
 import { useRouter } from 'vue-router';
-import { fmt } from '../utils/formato';
+import { fmt, fmtFecha } from '../utils/formato';
 import type { Recomendacion } from '../types';
 import { abonosDeFiado, diferenciaCobroDeVenta, estadoFiadoDe, sumaDevoluciones } from '../types';
 import { useConfigStore } from '../stores/useConfigStore';
@@ -179,6 +214,8 @@ import { useInsightsStore } from '../stores/useInsightsStore';
 import { useGastosStore } from '../stores/useGastosStore';
 import { useFiadosStore, saldoPendienteDe } from '../stores/useFiadosStore';
 import { useComprasStore } from '../stores/useComprasStore';
+import { useLotesStore } from '../stores/useLotesStore';
+import { useCierresStore } from '../stores/useCierresStore';
 import { hoyLocal, fechaLocal, inicioDiaDe, desplazarDias } from '../utils/fecha';
 import { db } from '../db';
 import { agregadosArranque } from '../stores/agregadosArranque';
@@ -201,6 +238,8 @@ const insights = useInsightsStore();
 const gastosStore = useGastosStore();
 const fiadosStore = useFiadosStore();
 const comprasStore = useComprasStore();
+const lotesStore = useLotesStore();
+const cierresStore = useCierresStore();
 
 const sec = 'dashboard';
 const cfg = configStore.cfg;

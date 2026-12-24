@@ -7,9 +7,15 @@
     <div class="balance morado">
       <div class="lbl"><icon name="wallet" :size="14" color="#fff"></icon> Efectivo en caja</div>
       <div class="val">{{ fmt(cajaStore.saldoCaja) }}</div>
-      <div class="sub">
-        Inversión: {{ fmt(capitalStore.inversionDisponible) }} · Ganancia disponible:
-        {{ fmt(capitalStore.gananciaSinRetirar) }}
+      <div class="sacos">
+        <div class="saco">
+          <span class="saco-lbl"><icon name="wallet" :size="13" color="#fff"></icon> Inversión:</span>
+          <span class="saco-val">{{ fmt(capitalStore.inversionDisponible) }}</span>
+        </div>
+        <div class="saco">
+          <span class="saco-lbl"><icon name="dollar" :size="13" color="#fff"></icon> Ganancia disponible:</span>
+          <span class="saco-val">{{ fmt(capitalStore.gananciaSinRetirar) }}</span>
+        </div>
       </div>
     </div>
     <!-- Oleada 2 (frente 06): cuánto vale la tienda, en lenguaje llano,
@@ -191,20 +197,23 @@
         <icon name="dollar" :size="18" :color="sec === 'caja' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Movimiento del
         dueño
       </h2>
-      <div class="row">
-        <span>Inversión</span><b>{{ fmt(capitalStore.inversionDisponible) }}</b>
+      <div class="grid2">
+        <div class="stat azul">
+          <div class="lbl"><icon name="wallet" :size="13" color="#fff"></icon> Inversión</div>
+          <div class="val">{{ fmt(capitalStore.inversionDisponible) }}</div>
+        </div>
+        <div class="stat verde">
+          <div class="lbl"><icon name="dollar" :size="13" color="#fff"></icon> Ganancia disponible</div>
+          <div class="val">{{ fmt(capitalStore.gananciaSinRetirar) }}</div>
+        </div>
       </div>
       <div v-if="capitalStore.perdidaInversion > 0" class="texto-08 u-27d7299b">
         Pusiste {{ fmt(capitalStore.inversionPuesta) }} y hay {{ fmt(capitalStore.perdidaInversion) }} de pérdida: la
         inversión puesta de arriba ya es lo puesto menos esa pérdida.
       </div>
-      <div class="row">
-        <span>Ganancia disponible</span><b class="pos">{{ fmt(capitalStore.gananciaSinRetirar) }}</b>
-      </div>
       <div class="texto-08 u-27d7299b">
-        Efectivo en caja: {{ fmt(cajaStore.saldoCaja) }} · Por cobrar a clientes: {{ fmt(porCobrarDisponible) }}. Los
-        retiros solo pueden realizarse con el efectivo disponible en caja; los importes en mercancía o cuentas por
-        cobrar aún no son efectivo.
+        Efectivo en caja: {{ fmt(cajaStore.saldoCaja) }} · Por cobrar: {{ fmt(porCobrarDisponible) }}. Solo se retira
+        efectivo.
       </div>
       <!-- Medio par de ganancia dejada llegado por sync (frente 05):
            aviso llano + reparación de un toque, nunca en silencio. -->
@@ -231,7 +240,9 @@
         <button class="btn bad u-2a0ca835" @click="abrirRetirar('ganancia')">
           <icon name="dollar" :size="16" color="#fff"></icon> Retirar ganancias
         </button>
-        <button class="btn ghost u-2a0ca835" @click="abrirRetirar('inversion')">Retirar inversión</button>
+        <button class="btn bad u-2a0ca835" @click="abrirRetirar('inversion')">
+          <icon name="wallet" :size="16" color="#fff"></icon> Retirar inversión
+        </button>
       </div>
       <button class="btn ok u-fc215b96" @click="ui.aporteAbierto = true">
         <icon name="plus" :size="16" color="#fff"></icon> Añadir inversión
@@ -241,10 +252,8 @@
       </button>
       <div v-else class="texto-08 u-27d7299b">No hay ganancia disponible para capitalizar.</div>
       <div class="info-box u-f62c1740">
-        <b>Retirar ganancias:</b> retira efectivo con cargo a la ganancia disponible.<br />
-        <b>Retirar inversión:</b> retira efectivo con cargo a la inversión registrada.<br />
-        <b>Añadir inversión:</b> incorpora fondos personales a la tienda.<br />
-        <b>Capitalizar ganancias:</b> transfiere ganancia disponible a inversión, sin mover efectivo.
+        <b>Retirar:</b> sale efectivo. <b>Añadir:</b> entra efectivo.<br />
+        <b>Capitalizar:</b> ganancia → inversión, sin mover efectivo.
       </div>
     </div>
 
@@ -257,14 +266,11 @@
       <h2 class="card-title">
         <icon name="calendar" :size="18" :color="sec === 'caja' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Cerrar el día
       </h2>
-      <p class="muted u-0fedcf94">
-        Registra el conteo de efectivo y revisa el resumen del día. Esto <b>no cierra el período</b> ni modifica la
-        ganancia acumulada.
-      </p>
+      <p class="muted u-0fedcf94">Conteo y resumen de hoy. <b>No cierra el período.</b></p>
       <div v-if="arqueoHoy" class="info-box u-88ed4cc0">
         <b>Arqueo registrado ✓</b> — hoy a las {{ horaArqueoHoy }}: {{ fmt(fisicaArqueo(arqueoHoy)) }} ({{
           textoDiferenciaArqueoHoy
-        }}). Si se realizan ventas después, repite el arqueo al finalizar el día.
+        }}).
       </div>
       <div v-else class="info-box u-88ed4cc0">
         Arqueo de hoy pendiente.<template v-if="ultimoArqueo">
@@ -276,19 +282,19 @@
         <b>{{ fmt(resumenHoyCaja.ventasMonto) }} ({{ resumenHoyCaja.ventasNum }})</b>
       </div>
       <div class="row">
-        <span>Gastos registrados hoy</span>
+        <span>Gastos de hoy</span>
         <b class="neg">{{ fmt(resumenHoyCaja.gastosMonto) }}</b>
       </div>
       <div class="row">
-        <span>Abonos cobrados hoy</span>
+        <span>Abonos de hoy</span>
         <b class="pos">{{ fmt(resumenHoyCaja.abonosMonto) }}</b>
       </div>
       <div class="row">
-        <span>Por cobrar a clientes (fiados)</span>
+        <span>Por cobrar (fiados)</span>
         <b>{{ fmt(porCobrarDisponible) }}</b>
       </div>
       <div class="row">
-        <span>Por pagar a proveedores</span>
+        <span>Por pagar</span>
         <b class="neg">{{ fmt(pasivosStore.totalPorPagar) }}</b>
       </div>
       <div class="row">
@@ -296,7 +302,7 @@
         <b>{{ fmt(cajaStore.saldoCaja) }}</b>
       </div>
       <div class="row">
-        <span>Copia fuera del teléfono</span>
+        <span>Copia fuera</span>
         <b>{{ textoCopiaFuera }}</b>
       </div>
       <!-- Frente 45: al cerrar el día se ofrece una vez quitar las
@@ -321,15 +327,13 @@
            como texto, por el selector del teléfono o copiado. Solo lee:
            compartir no cierra el período ni toca el dinero. -->
       <div class="grid2 u-fc215b96">
-        <button class="btn ghost u-2a0ca835" @click="compartirCierreDia">
-          <icon name="share" :size="16"></icon> Compartir cierre del día
+        <button class="btn pri u-2a0ca835" @click="compartirCierreDia">
+          <icon name="share" :size="16" color="#fff"></icon> Compartir cierre
         </button>
-        <button class="btn ghost u-2a0ca835" @click="copiarCierreDia">Copiar cierre del día</button>
+        <button class="btn morado u-2a0ca835" @click="copiarCierreDia">
+          <icon name="file" :size="16" color="#fff"></icon> Copiar cierre
+        </button>
       </div>
-      <p class="muted u-0fedcf94">
-        El texto lleva ventas, gastos registrados, abonos, lo por cobrar, lo por pagar a proveedores, el efectivo en
-        caja, el arqueo y la copia fuera. Tú eliges a quién se lo envías.
-      </p>
     </div>
 
     <!-- CERRAR EL PERÍODO: acción distinta de cerrar el día, con su
@@ -341,9 +345,7 @@
         <icon name="calendar" :size="18" :color="sec === 'caja' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Cerrar el
         período
       </h2>
-      <p class="muted u-0fedcf94">
-        Pone los contadores en cero y guarda la ganancia del período. El día se cierra arriba, sin tocar esto.
-      </p>
+      <p class="muted u-0fedcf94">Contadores a cero. Ganancia guardada.</p>
 
       <template v-if="!sinEmpleadosActivos">
         <h3 class="card-title u-975b4a11">Pedir cambios pendientes</h3>
@@ -400,23 +402,25 @@
         Hay un turno abierto ({{ turnosStore.turnoAbierto.vendedor || 'sin nombre' }}): ciérralo antes para que su
         cuadre quede en el historial del período.
       </div>
-      <div class="info-box u-88ed4cc0">
-        Al cerrar, los contadores del inicio se reinician. El historial se conserva y la ganancia se acumula.
-      </div>
+      <div class="info-box u-88ed4cc0">El historial se conserva.</div>
       <div class="texto-08 u-c8c3ae78">Período actual: desde {{ fmtFecha(cfg.periodoInicio) }}</div>
       <div class="grid2 u-4d1411da">
-        <div>
-          <span class="det">Ventas</span>
-          <div class="u-209732a3">{{ fmt(ventasStore.ventasPeriodo) }}</div>
+        <div class="stat azul">
+          <div class="lbl"><icon name="trend" :size="13" color="#fff"></icon> Ventas</div>
+          <div class="val">{{ fmt(ventasStore.ventasPeriodo) }}</div>
         </div>
-        <div>
-          <span class="det">Compras</span>
-          <div class="neg u-209732a3">{{ fmt(cierresStore.comprasPeriodo) }}</div>
+        <div class="stat rojo">
+          <div class="lbl"><icon name="bag" :size="13" color="#fff"></icon> Compras</div>
+          <div class="val">{{ fmt(cierresStore.comprasPeriodo) }}</div>
         </div>
-      </div>
-      <div class="u-b194ff10">
-        Ganancia:
-        <span :class="gananciaNetaPeriodo >= 0 ? 'pos' : 'neg'">{{ fmt(cierresStore.gananciaNetaPeriodo) }}</span>
+        <div class="stat verde">
+          <div class="lbl"><icon name="dollar" :size="13" color="#fff"></icon> Ganancia</div>
+          <div class="val">{{ fmt(cierresStore.gananciaNetaPeriodo) }}</div>
+        </div>
+        <div class="stat morado">
+          <div class="lbl"><icon name="chart" :size="13" color="#fff"></icon> Margen</div>
+          <div class="val">{{ cierresStore.margenPeriodo }}%</div>
+        </div>
       </div>
       <div class="texto-08 u-c8c3ae78">
         Efectivo en caja: {{ fmt(cajaStore.saldoCaja) }} · Por cobrar a clientes: {{ fmt(porCobrarDisponible) }}
@@ -1168,7 +1172,6 @@ async function copiarCierreDia() {
 
 // ===== CIERRES (movido de Reportes en el HITO 3) =====
 const cierres = computed(() => cierresStore.cierres);
-const gananciaNetaPeriodo = computed(() => cierresStore.gananciaNetaPeriodo);
 
 /**
  * Preparación del cierre de PERÍODO con empleados (Lote A10): pide a

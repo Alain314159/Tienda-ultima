@@ -442,7 +442,7 @@ describe('W5: cierre de día sin empleados — sin teatro de 4 pasos', () => {
     // Oleada 1 caja: cerrar el día y cerrar el período son tarjetas
     // separadas, sin asistente numerado.
     expect(w.text()).toContain('Cerrar el día');
-    expect(w.text()).toContain('no cierra el período');
+    expect(w.text()).toContain('No cierra el período');
     expect(w.text()).toContain('Cerrar el período');
     expect(w.text()).not.toContain('1 · Arquear la caja');
     expect(w.text()).not.toContain('4 · Cerrar el período');

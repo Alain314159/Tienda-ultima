@@ -8,11 +8,16 @@
           {{ msg }}
         </AlertDialogDescription>
         <div class="grid2">
-          <button :class="'btn ' + tono" data-confirm-ok @click="$emit('ok')">{{ textoOk }}</button>
-          <button class="btn ghost" @click="$emit('cancelar')">Cancelar</button>
+          <button :class="'btn ' + tono" data-confirm-ok @click="$emit('ok')">
+            <icon v-if="tono === 'bad'" name="trash" :size="16" color="#fff"></icon>
+            <icon v-else-if="tono === 'warn'" name="alert" :size="16" color="#fff"></icon>
+            <icon v-else name="check" :size="16" color="#fff"></icon>
+            {{ textoOk }}
+          </button>
+          <button class="btn ghost" @click="$emit('cancelar')"><icon name="x" :size="16"></icon> Cancelar</button>
         </div>
         <button v-if="textoExtra" class="btn bad" data-confirm-extra @click="$emit('extra')">
-          {{ textoExtra }}
+          <icon name="trash" :size="16" color="#fff"></icon> {{ textoExtra }}
         </button>
       </AlertDialogContent>
     </AlertDialogPortal>

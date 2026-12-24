@@ -226,7 +226,7 @@ describe('VentasView: Agotados nombrada, contador y Enter ambiguo', () => {
     await flushPromises();
 
     expect(wrapper.text()).toContain('«Café» está agotado');
-    expect(wrapper.text()).toContain('ya existe en el inventario y está agotado');
+    expect(wrapper.text()).toContain('está agotado');
     expect(wrapper.text()).toContain('Registrar compra de «Café»');
     expect(wrapper.text()).not.toContain('Crear «cafe» como producto nuevo');
     wrapper.unmount();

@@ -160,7 +160,7 @@ describe('Ajustes → Tiendas con una sola tienda', () => {
     expect(discreta.exists()).toBe(true);
     expect(discreta.classes()).toContain('ajustes-menu-discreta');
     expect(discreta.classes()).not.toContain('ajustes-menu-row');
-    expect(discreta.text()).toContain('Crear otra tienda');
+    expect(discreta.text()).toContain('Crear otra');
     w.unmount();
   });
 

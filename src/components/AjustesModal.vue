@@ -28,7 +28,7 @@
             <icon name="store" :size="20"></icon>
             <span class="ajustes-menu-txt">
               <b>Mi tienda</b>
-              <small>Nombre, dirección, teléfonos y grupo de WhatsApp</small>
+              <small>Nombre y contacto</small>
             </span>
             <span class="ajustes-menu-flecha">›</span>
           </button>
@@ -45,7 +45,7 @@
             <icon name="store" :size="20"></icon>
             <span class="ajustes-menu-txt">
               <b>Tiendas</b>
-              <small>Activa: {{ nombreTiendaActiva }} · {{ totalTiendas }} tiendas en este teléfono</small>
+              <small>Activa: {{ nombreTiendaActiva }} · {{ totalTiendas }} tiendas</small>
             </span>
             <span class="ajustes-menu-flecha">›</span>
           </button>
@@ -54,7 +54,7 @@
             <icon name="sun" :size="20"></icon>
             <span class="ajustes-menu-txt">
               <b>Pantalla</b>
-              <small>Tamaño de letra, tema claro, oscuro o automático y búsqueda global</small>
+              <small>Letra, tema y búsqueda</small>
             </span>
             <span class="ajustes-menu-flecha">›</span>
           </button>
@@ -63,7 +63,7 @@
             <icon name="lock" :size="20"></icon>
             <span class="ajustes-menu-txt">
               <b>Datos y seguridad</b>
-              <small>Exportar, importar, respaldo automático y PIN</small>
+              <small>Respaldo y PIN</small>
             </span>
             <span class="ajustes-menu-flecha">›</span>
           </button>
@@ -72,7 +72,7 @@
             <icon name="dollar" :size="20"></icon>
             <span class="ajustes-menu-txt">
               <b>Ventas e inventario</b>
-              <small>Calculadora de billetes, recibo y stock mínimo</small>
+              <small>Billetes, recibo y stock</small>
             </span>
             <span class="ajustes-menu-flecha">›</span>
           </button>
@@ -81,7 +81,7 @@
             <icon name="alert" :size="20"></icon>
             <span class="ajustes-menu-txt">
               <b>Notificaciones y avisos</b>
-              <small>Avisos de stock, arqueo, cierre y respaldo</small>
+              <small>Stock, arqueo y cierre</small>
             </span>
             <span class="ajustes-menu-flecha">›</span>
           </button>
@@ -90,7 +90,7 @@
             <icon name="info" :size="20"></icon>
             <span class="ajustes-menu-txt">
               <b>Mantenimiento</b>
-              <small>Acerca de, almacenamiento, actualizaciones y borrar datos</small>
+              <small>Acerca de y borrar datos</small>
             </span>
             <span class="ajustes-menu-flecha">›</span>
           </button>
@@ -102,7 +102,7 @@
             @click="ui.ajustesSeccion = 'tiendas'"
           >
             <icon name="store" :size="16"></icon>
-            <span>Tiendas · Crear otra tienda en este teléfono</span>
+            <span>Tiendas · Crear otra</span>
             <span class="ajustes-menu-flecha">›</span>
           </button>
 

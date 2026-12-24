@@ -86,27 +86,21 @@
       <!-- COSTO DE LO VENDIDO / GANANCIA, CON DESGLOSE -->
       <div class="u-a6cb65cc" v-if="rep.resultado">
         <div class="u-b3dc342a">
-          <button
-            class="btn u-3e07073c"
-            :class="costoAbierto ? 'pri' : 'ghost'"
-            :aria-expanded="costoAbierto"
-            @click="costoAbierto = !costoAbierto"
-          >
-            <span class="u-de0c8012">Costo de lo vendido</span>
+          <button class="btn bad u-3e07073c" :aria-expanded="costoAbierto" @click="costoAbierto = !costoAbierto">
+            <span class="u-de0c8012"><icon name="bag" :size="13" color="#fff"></icon> Costo de lo vendido</span>
             <b class="u-b407bc04">-{{ fmt(rep.resultado.cogs) }}</b>
           </button>
           <button
-            class="btn u-3e07073c"
-            :class="gananciaAbierta ? 'pri' : 'ghost'"
+            class="btn ok u-3e07073c"
             :aria-expanded="gananciaAbierta"
             @click="gananciaAbierta = !gananciaAbierta"
           >
-            <span class="u-de0c8012">Ganancia neta</span>
-            <b class="u-b407bc04" :class="rep.resultado.neta >= 0 ? 'pos' : 'neg'">{{ fmt(rep.resultado.neta) }}</b>
+            <span class="u-de0c8012"><icon name="dollar" :size="13" color="#fff"></icon> Ganancia neta</span>
+            <b class="u-b407bc04">{{ fmt(rep.resultado.neta) }}</b>
           </button>
         </div>
-        <button class="btn ghost" @click="router.push({ name: 'caja', query: { abrir: 'retirar-ganancias' } })">
-          Retirar ganancias
+        <button class="btn bad" @click="router.push({ name: 'caja', query: { abrir: 'retirar-ganancias' } })">
+          <icon name="dollar" :size="16" color="#fff"></icon> Retirar ganancias
         </button>
         <!-- Frente 22 (135): la deuda es total viva (o la foto al
              cerrar), no «de esta ganancia»: la frase dice qué es. -->
@@ -114,9 +108,7 @@
           {{
             deudaTotalMostrada.esCierre
               ? 'Al cerrar este período te debían ' + fmt(deudaTotalMostrada.monto) + ' en total.'
-              : 'Te deben ' +
-                fmt(deudaTotalMostrada.monto) +
-                ' en total, de todos los fiados. No es solo de este período.'
+              : 'Por cobrar: ' + fmt(deudaTotalMostrada.monto) + ' en total.'
           }}
         </div>
 
@@ -378,7 +370,7 @@
         :aria-expanded="graficosAbiertos"
         @click="graficosAbiertos = !graficosAbiertos"
       >
-        {{ graficosAbiertos ? 'Ocultar gráficos' : 'Ver gráficos' }}
+        <icon name="chart" :size="16"></icon> {{ graficosAbiertos ? 'Ocultar gráficos' : 'Ver gráficos' }}
       </button>
       <GraficosResumenes v-if="graficosAbiertos" />
     </div>
@@ -391,10 +383,7 @@
         <icon name="chart" :size="18" :color="sec === 'resumenes' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Comparar
         dos períodos
       </h2>
-      <div class="det u-4193ac45">
-        Elige el período A y el período B (atajo o fechas a mano) y mira ventas, costo, ganancia y gastos uno junto al
-        otro, con la diferencia de A contra B.
-      </div>
+      <div class="det u-4193ac45">Período A contra B, con diferencia.</div>
       <div class="grid2">
         <div>
           <label class="fld-label" for="cmp-a-atajo">Período A</label>
@@ -479,7 +468,7 @@
         :aria-expanded="anulacionesAbierto"
         @click="anulacionesAbierto = !anulacionesAbierto"
       >
-        {{ anulacionesAbierto ? 'Ocultar anulaciones' : 'Ver anulaciones' }}
+        <icon name="list" :size="16"></icon> {{ anulacionesAbierto ? 'Ocultar anulaciones' : 'Ver anulaciones' }}
       </button>
       <template v-if="anulacionesAbierto">
         <div
@@ -530,10 +519,7 @@
               <b class="neg">-{{ fmt(pm.total) }}</b>
             </div>
           </template>
-          <div class="det u-dcb90203">
-            El motivo se pide al anular cada venta y queda guardado en su historial. Las anuladas antes de esta versión
-            no tienen motivo y se agrupan como «Sin motivo».
-          </div>
+          <div class="det u-dcb90203">Motivo guardado al anular.</div>
         </template>
       </template>
     </div>
@@ -548,19 +534,14 @@
         <icon name="book" :size="18" :color="sec === 'resumenes' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Diagnóstico
         contable
       </h2>
-      <div class="info-box u-88ed4cc0">
-        Libro diario de partida doble generado automáticamente (cada operación produce un cargo y un abono por el mismo
-        monto), con su balanza de comprobación y los últimos asientos. Sirve para diagnosticar descuadres; en el día a
-        día no hace falta abrirlo. El libro arranca en el período del cuadre de arriba y lo sigue mientras no toques sus
-        fechas; si las cambias aquí, su filtro queda independiente del cuadre.
-      </div>
+      <div class="info-box u-88ed4cc0">Libro diario y balanza. Solo para descuadres.</div>
       <button
         class="btn"
         :class="libroAbierto ? 'pri' : 'ghost'"
         :aria-expanded="libroAbierto"
         @click="libroAbierto = !libroAbierto"
       >
-        {{ libroAbierto ? 'Ocultar diagnóstico' : 'Ver diagnóstico' }}
+        <icon name="book" :size="16"></icon> {{ libroAbierto ? 'Ocultar diagnóstico' : 'Ver diagnóstico' }}
       </button>
 
       <template v-if="libroAbierto">

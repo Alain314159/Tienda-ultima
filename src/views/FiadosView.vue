@@ -36,11 +36,11 @@
         </div>
         <div v-if="sinVencimientoQueAvisan.length" class="sub" role="alert">
           {{ sinVencimientoQueAvisan.length }}
-          {{ plural(sinVencimientoQueAvisan.length, 'fiado') }} sin fecha de vencimiento desde hace
-          {{ configStore.cfg.diasAvisoFiadoSinVencimiento }} días o más, por {{ fmt(totalSinVencimiento) }}. Ponles
-          fecha o cóbralos.
+          {{ plural(sinVencimientoQueAvisan.length, 'fiado') }} sin vencimiento · {{ fmt(totalSinVencimiento) }}
         </div>
-        <router-link class="link-btn u-80b5afd8" :to="{ name: 'clientes' }"> Ver directorio de clientes → </router-link>
+        <router-link class="link-btn u-80b5afd8" :to="{ name: 'clientes' }"
+          ><icon name="users" :size="14"></icon> Clientes →</router-link
+        >
       </div>
 
       <div class="card">
@@ -89,7 +89,7 @@
           </div>
           <div class="u-3c03a7ed">
             <button class="link-btn" :aria-label="'Abonar al fiado de ' + f.cliente" @click="abrirAbono(f)">
-              Abonar
+              <icon name="dollar" :size="14"></icon> Abonar
             </button>
             <button
               class="link-btn"
@@ -97,7 +97,7 @@
               :disabled="saldandoId === f.id"
               @click="saldar(f)"
             >
-              Saldar {{ fmt(saldoPendienteDe(f)) }}
+              <icon name="check" :size="14"></icon> Saldar {{ fmt(saldoPendienteDe(f)) }}
             </button>
             <button
               v-if="!esVarianteEmpleado"
@@ -105,7 +105,7 @@
               :aria-label="'Prorrogar el vencimiento del fiado de ' + f.cliente"
               @click="fiadoProrroga = f"
             >
-              Prorrogar
+              <icon name="calendar-clock" :size="14"></icon> Prorrogar
             </button>
             <!-- Lote A6: el recordatorio por WhatsApp es del jefe: en la
                variante empleado no se ofrece. -->
@@ -118,7 +118,7 @@
               "
               @click="recordarPorWhatsApp(f)"
             >
-              Recordar por WhatsApp
+              <icon name="message-circle" :size="14"></icon> Recordar por WhatsApp
             </button>
             <button
               v-if="!esVarianteEmpleado"
@@ -126,7 +126,7 @@
               :aria-label="'Copiar recordatorio de cobro para ' + f.cliente"
               @click="copiarRecordatorio(f)"
             >
-              Copiar recordatorio
+              <icon name="file" :size="14"></icon> Copiar recordatorio
             </button>
           </div>
         </div>
@@ -185,7 +185,7 @@
           </div>
           <div class="u-3c03a7ed">
             <button class="link-btn" :aria-label="'Abonar al fiado de ' + f.cliente" @click="abrirAbono(f)">
-              Abonar
+              <icon name="dollar" :size="14"></icon> Abonar
             </button>
             <button
               class="link-btn"
@@ -193,7 +193,7 @@
               :disabled="saldandoId === f.id"
               @click="saldar(f)"
             >
-              Saldar {{ fmt(saldoPendienteDe(f)) }}
+              <icon name="check" :size="14"></icon> Saldar {{ fmt(saldoPendienteDe(f)) }}
             </button>
             <button
               v-if="!esVarianteEmpleado"
@@ -205,7 +205,7 @@
               "
               @click="fiadoProrroga = f"
             >
-              {{ f.fechaVencimiento ? 'Prorrogar' : 'Poner fecha' }}
+              <icon name="calendar-clock" :size="14"></icon> {{ f.fechaVencimiento ? 'Prorrogar' : 'Poner fecha' }}
             </button>
             <!-- Lote A6: el recordatorio por WhatsApp es del jefe: en la
                variante empleado no se ofrece. -->
@@ -218,7 +218,7 @@
               "
               @click="recordarPorWhatsApp(f)"
             >
-              Recordar por WhatsApp
+              <icon name="message-circle" :size="14"></icon> Recordar por WhatsApp
             </button>
             <button
               v-if="!esVarianteEmpleado"
@@ -226,7 +226,7 @@
               :aria-label="'Copiar recordatorio de cobro para ' + f.cliente"
               @click="copiarRecordatorio(f)"
             >
-              Copiar recordatorio
+              <icon name="file" :size="14"></icon> Copiar recordatorio
             </button>
           </div>
         </div>

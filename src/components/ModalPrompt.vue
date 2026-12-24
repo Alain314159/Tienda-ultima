@@ -40,8 +40,10 @@
           </button>
         </div>
         <div class="grid2 u-fc215b96">
-          <button class="btn ok" @click="$emit('ok', value)">Aceptar</button>
-          <button class="btn ghost" @click="$emit('cancelar')">Cancelar</button>
+          <button class="btn ok" @click="$emit('ok', value)">
+            <icon name="check" :size="16" color="#fff"></icon> Aceptar
+          </button>
+          <button class="btn ghost" @click="$emit('cancelar')"><icon name="x" :size="16"></icon> Cancelar</button>
         </div>
       </DialogContent>
     </DialogPortal>

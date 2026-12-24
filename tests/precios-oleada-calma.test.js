@@ -434,9 +434,9 @@ describe('Inventario: panel de ajuste en bloque e historial visible', () => {
       global: { components: { Icon: AppIcon }, stubs: { teleport: true } },
     });
     await flushPromises();
-    await botonConTexto(w, 'Ajustar precios en bloque').trigger('click');
+    await botonConTexto(w, 'Ajustar precios').trigger('click');
     await flushPromises();
-    expect(w.text()).toContain('Esto no mueve dinero de caja');
+    expect(w.text()).toContain('No mueve la caja');
     await w.find('#ajuste-precios-valor').setValue('10');
     await flushPromises();
     expect(w.text()).toContain('Vista previa: se ajustan 2 de 2 productos');
@@ -538,7 +538,7 @@ describe('Compras: proveedor, comparador y aviso de margen', () => {
     expect(w.text()).toContain('Costo por proveedor');
     expect(w.text()).toContain('Distribuidora López');
     expect(w.text()).toContain('$55.00 por unidad');
-    expect(w.text()).toContain('es el menor costo reciente');
+    expect(w.text()).toContain('el menor');
     expect(w.text()).toContain('Mayorista Sur');
     // La precarga trae el proveedor de la última compra.
     expect(w.find('#compra-proveedor').element.value).toBe('Distribuidora López');
