@@ -38,7 +38,7 @@
         <template v-if="venta.recibido != null">Recibido {{ fmt(venta.recibido) }}</template>
         <template v-if="venta.vuelto != null"> · Vuelto {{ fmt(venta.vuelto) }}</template>
         <template v-if="diferenciaCobroDeVenta(venta) > 0">
-          · Diferencia de cobro {{ fmt(diferenciaCobroDeVenta(venta)) }} (no entró a caja)
+          · Diferencia {{ fmt(diferenciaCobroDeVenta(venta)) }} · fuera de caja
         </template>
       </div>
       <div v-if="expandida" class="venta-items-expand u-c8c2eb98">

@@ -81,16 +81,13 @@ async function irA(w, seccion) {
 }
 
 const AVISOS = [
-  ['Cierre pendiente', 'Avisar si un período lleva más de 30 días sin cerrar.'],
-  ['Mermas por semana', 'Avisar si hay más de 3 mermas en una semana.'],
-  ['Faltantes por mes', 'Avisar si hay más de 2 faltantes en un mes.'],
-  ['Sobrantes por mes', 'Avisar si hay más de 2 sobrantes en un mes.'],
-  [
-    'Días sin copia fuera',
-    'Avisar si llevas más de 7 días sin copia fuera del teléfono (sync reciente o respaldo compartido).',
-  ],
-  ['Días sin movimiento', 'Avisar por productos que llevan más de 60 días sin venderse.'],
-  ['Descuento que avisa', 'Avisar si en una venta el descuento pasa de 20 %.'],
+  ['Cierre pendiente', 'Período >30 días sin cerrar'],
+  ['Mermas por semana', '>3 en una semana'],
+  ['Faltantes por mes', '>2 en un mes'],
+  ['Sobrantes por mes', '>2 en un mes'],
+  ['Días sin copia fuera', '>7 días sin copia fuera (sync o respaldo)'],
+  ['Días sin movimiento', 'Productos >60 días sin venderse'],
+  ['Descuento que avisa', '>20 % en una venta'],
 ];
 
 describe('AjustesModal: menú de 6 secciones, Mantenimiento al fondo', () => {
@@ -103,11 +100,11 @@ describe('AjustesModal: menú de 6 secciones, Mantenimiento al fondo', () => {
     expect(filas[0]).toContain('Nombre y contacto');
     expect(filas[1]).toContain('Pantalla');
     expect(filas[1]).toContain('Letra, tema y búsqueda');
-    expect(filas[2]).toContain('Datos y seguridad');
+    expect(filas[2]).toContain('Datos');
     expect(filas[2]).toContain('Respaldo y PIN');
-    expect(filas[3]).toContain('Ventas e inventario');
+    expect(filas[3]).toContain('Ventas');
     expect(filas[3]).toContain('Billetes, recibo y stock');
-    expect(filas[4]).toContain('Notificaciones y avisos');
+    expect(filas[4]).toContain('Avisos');
     expect(filas[4]).toContain('Stock, arqueo y cierre');
     expect(filas[5]).toContain('Mantenimiento');
     expect(filas[5]).toContain('Acerca de y borrar datos');
@@ -150,18 +147,18 @@ describe('AjustesModal: menú de 6 secciones, Mantenimiento al fondo', () => {
   it('Mi tienda contiene nombre, dirección, teléfonos y grupo de WhatsApp', async () => {
     const w = montarAjustes();
     const t = (await irA(w, 'tienda')).text();
-    expect(t).toContain('Nombre de tienda');
-    expect(t).toContain('Dirección (lista de precios)');
+    expect(t).toContain('Nombre');
+    expect(t).toContain('Dirección');
     expect(t).toContain('Teléfonos');
-    expect(t).toContain('Grupo de WhatsApp');
+    expect(t).toContain('WhatsApp');
     w.unmount();
   });
 
   it('Pantalla contiene tamaño de letra con frase de ejemplo (sin número), tema y búsqueda global', async () => {
     const w = montarAjustes();
     const sec = await irA(w, 'pantalla');
-    expect(sec.text()).toContain('Tamaño de letra');
-    expect(sec.text()).toContain('Así se ve el texto con este tamaño');
+    expect(sec.text()).toContain('Letra');
+    expect(sec.text()).toContain('Así se ve');
     // Ya no hay número «1,25×» junto a los botones: el tamaño se ve en la frase
     expect(sec.find('.font-scale-val').exists()).toBe(false);
     expect(sec.find('.font-preview').exists()).toBe(true);
@@ -169,8 +166,8 @@ describe('AjustesModal: menú de 6 secciones, Mantenimiento al fondo', () => {
     expect(sec.text()).toContain('Claro');
     expect(sec.text()).toContain('Oscuro');
     expect(sec.text()).toContain('Automático');
-    expect(sec.text()).toContain('Búsqueda global');
-    expect(sec.text()).toContain('Muestra u oculta el buscador global');
+    expect(sec.text()).toContain('Buscador');
+    expect(sec.text()).toContain('En la barra superior.');
     w.unmount();
   });
 
@@ -194,11 +191,11 @@ describe('AjustesModal: menú de 6 secciones, Mantenimiento al fondo', () => {
   it('Datos y seguridad contiene el PIN (sin modo empleado) y un solo Exportar respaldo', async () => {
     const w = montarAjustes();
     const sec = await irA(w, 'datos');
-    expect(sec.text()).toContain('PIN operaciones sensibles');
+    expect(sec.text()).toContain('PIN');
     // HITO 3: el interruptor de Modo empleado vive en la sección
     // "Turnos y empleados" (Menú Más), no en Ajustes.
     expect(sec.text()).not.toContain('Modo empleado');
-    expect(sec.text()).toContain('Sacar una copia fuera del teléfono');
+    expect(sec.text()).toContain('Copia fuera');
     expect(sec.text()).not.toContain('Exportar respaldo (JSON)');
     expect(sec.text()).not.toContain('Exportar respaldo cifrado');
     expect(sec.text()).toContain('Importar datos');
@@ -210,7 +207,7 @@ describe('AjustesModal: menú de 6 secciones, Mantenimiento al fondo', () => {
   it('Exportar respaldo pregunta cómo: cifrado (recomendado) o sin cifrar', async () => {
     const w = montarAjustes();
     await irA(w, 'datos');
-    const btn = w.findAll('button').filter((b) => b.text().includes('Sacar una copia fuera del teléfono'));
+    const btn = w.findAll('button').filter((b) => b.text().includes('Copia fuera'));
     expect(btn).toHaveLength(1);
     // Antes de tocarlo no se ven las opciones
     expect(w.text()).not.toContain('Cifrado (recomendado)');
@@ -237,10 +234,10 @@ describe('AjustesModal: menú de 6 secciones, Mantenimiento al fondo', () => {
   it('Ventas e inventario contiene la calculadora y el stock mínimo por defecto', async () => {
     const w = montarAjustes();
     const sec = await irA(w, 'ventas');
-    expect(sec.text()).toContain('Calculadora de billetes al cobrar');
-    expect(sec.text()).toContain('Muestra un panel de denominaciones');
-    expect(sec.text()).toContain('Stock mínimo por defecto');
-    expect(sec.text()).toContain('El número que se pone solo al crear un producto nuevo.');
+    expect(sec.text()).toContain('Billetes al cobrar');
+    expect(sec.text()).toContain('Panel 10, 20, 50');
+    expect(sec.text()).toContain('Stock mínimo');
+    expect(sec.text()).toContain('Al crear producto.');
     // HITO 3: el Cuadre por turno vive en "Turnos y empleados", no aquí.
     expect(sec.text()).not.toContain('Cuadre por turno');
     w.unmount();
@@ -249,10 +246,10 @@ describe('AjustesModal: menú de 6 secciones, Mantenimiento al fondo', () => {
   it('Notificaciones y avisos contiene activar, hora, probar y el desplegable Cuándo avisarme', async () => {
     const w = montarAjustes();
     const sec = await irA(w, 'notificaciones');
-    expect(sec.text()).toContain('Activar notificaciones');
+    expect(sec.text()).toContain('Notificaciones');
     expect(sec.text()).toContain('Hora de arqueo');
-    expect(sec.text()).toContain('Probar notificación');
-    expect(sec.text()).toContain('Cuándo avisarme');
+    expect(sec.text()).toContain('Probar');
+    expect(sec.text()).toContain('Avisos');
     expect(sec.text()).not.toContain('Alertas y umbrales avanzados');
     w.unmount();
   });
@@ -263,7 +260,7 @@ describe('AjustesModal: menú de 6 secciones, Mantenimiento al fondo', () => {
     await irA(w, 'notificaciones');
     for (const [titulo] of AVISOS) expect(w.text()).not.toContain(titulo);
     // Abrir el desplegable
-    const fila = w.findAll('.set-row').filter((r) => r.text().includes('Cuándo avisarme'));
+    const fila = w.findAll('.set-row').filter((r) => r.text().includes('Avisos'));
     expect(fila.length).toBe(1);
     await fila[0].trigger('click');
     await flushPromises();
@@ -289,7 +286,7 @@ describe('AjustesModal: menú de 6 secciones, Mantenimiento al fondo', () => {
     expect(sec.text()).toContain('productos');
     expect(sec.text()).toContain('ventas');
     expect(sec.text()).toContain('compras');
-    expect(sec.text()).toContain('Almacenamiento local');
+    expect(sec.text()).toContain('Almacenamiento');
     expect(sec.text()).toContain('Uso de disco');
     expect(sec.text()).toContain('Actualizaciones');
     w.unmount();
@@ -313,7 +310,7 @@ describe('AjustesModal: menú de 6 secciones, Mantenimiento al fondo', () => {
     const sec = await irA(w, 'mantenimiento');
     const btn = sec.find('[data-accion="borrar-todo"]');
     expect(btn.exists()).toBe(true);
-    expect(btn.text()).toContain('Borrar todo de este teléfono');
+    expect(btn.text()).toContain('Borrar todo');
     expect(w.text()).not.toContain('Borrar TODOS los datos');
     expect(w.text()).not.toContain('Zona peligrosa');
     w.unmount();
@@ -322,12 +319,12 @@ describe('AjustesModal: menú de 6 secciones, Mantenimiento al fondo', () => {
   it('el aviso de otra pestaña es un banner arriba del menú (y solo si hay otra)', () => {
     const w = montarAjustes({ otraPestana: true });
     const t = w.text();
-    expect(t).toContain('Otra pestaña de Tienda Pro');
-    expect(t.indexOf('Otra pestaña de Tienda Pro')).toBeLessThan(t.indexOf('Mi tienda'));
+    expect(t).toContain('Otra pestaña abierta');
+    expect(t.indexOf('Otra pestaña abierta')).toBeLessThan(t.indexOf('Mi tienda'));
     w.unmount();
 
     const w2 = montarAjustes({ otraPestana: false });
-    expect(w2.text()).not.toContain('Otra pestaña de Tienda Pro');
+    expect(w2.text()).not.toContain('Otra pestaña abierta');
     w2.unmount();
   });
 

@@ -54,7 +54,7 @@ describe('VentasView: ventas en espera', () => {
     ventas.agregarCarrito(useProductosStore().productos[0]);
     await flushPromises();
 
-    const poner = boton(wrapper, 'Poner en espera');
+    const poner = boton(wrapper, 'En espera');
     expect(poner).toBeTruthy();
     await poner.trigger('click');
     await flushPromises();
@@ -93,7 +93,7 @@ describe('VentasView: ventas en espera', () => {
     await flushPromises();
 
     expect(wrapper.text()).toContain('Revisar antes de cobrar');
-    expect(wrapper.text()).toContain('quedan 2 y la venta lleva 5');
+    expect(wrapper.text()).toContain('quedan 2 · lleva 5');
     expect(ventas.carrito[0].cant).toBe('5'); // nada recortado solo
 
     await boton(wrapper, 'Dejar 2').trigger('click');
@@ -129,10 +129,10 @@ describe('VentasView: ventas en espera', () => {
     await boton(wrapper, 'Café').trigger('click');
     await flushPromises();
 
-    expect(wrapper.text()).toContain('El precio de hoy es otro: pactado $80.00, hoy $100.00');
+    expect(wrapper.text()).toContain('Pactado $80.00 · hoy $100.00');
     expect(ventas.carrito[0].precio).toBe('80'); // defecto: lo pactado
 
-    await boton(wrapper, 'Usar precio de hoy').trigger('click');
+    await boton(wrapper, 'Precio de hoy').trigger('click');
     await flushPromises();
     expect(ventas.carrito[0].precio).toBe('100');
     wrapper.unmount();

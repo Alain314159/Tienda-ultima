@@ -290,7 +290,7 @@ export const useBackupStore = defineStore('backup', () => {
           'Compartiste el respaldo, pero la app no puede saber si el archivo llegó a guardarse fuera ' +
           '(WhatsApp, correo o Drive a ti mismo). Si quedó guardado fuera, confirma y se registra como ' +
           'copia fuera. Si no, cierra este aviso: el recordatorio seguirá activo y podrás confirmarlo ' +
-          'después desde Ajustes → Datos y seguridad.',
+          'después desde Ajustes → Datos.',
         onOk: () => {
           void confirmarCopiaFueraPendiente();
         },

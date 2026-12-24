@@ -26,8 +26,8 @@
          aquí con su historial "Últimos ajustes". -->
     <div class="card">
       <h2 class="card-title">
-        <icon name="wallet" :size="18" :color="sec === 'caja' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Merma, gastos y
-        arqueo
+        <icon name="wallet" :size="18" :color="sec === 'caja' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Merma · Gasto ·
+        Arqueo
       </h2>
       <div class="grid2">
         <button class="btn warn u-2a0ca835" @click="mermaAbierta = !mermaAbierta">
@@ -55,21 +55,21 @@
          diaria existía pero la UI se perdió al eliminar la vista Caja) -->
     <div v-show="arqueoAbierto" class="card" id="ref-arqueo">
       <h2 class="card-title">
-        <icon name="dollar" :size="18" :color="sec === 'caja' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Arqueo de caja
+        <icon name="dollar" :size="18" :color="sec === 'caja' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Arqueo
       </h2>
       <div class="row">
-        <span>Caja según sistema</span>
+        <span>Sistema</span>
         <b>{{ fmt(cajaStore.saldoCaja) }}</b>
       </div>
       <div class="grid2 u-3860e58b">
         <div>
-          <label class="fld-label" for="arqueo-fisico">Contado físico en caja</label>
+          <label class="fld-label" for="arqueo-fisico">Contado</label>
           <input
             id="arqueo-fisico"
             v-model="arqueoForm.fisico"
             type="text"
             inputmode="decimal"
-            placeholder="Contado físico en caja"
+            placeholder="Contado"
             @input="alEscribirFisico"
             autocomplete="off"
           />
@@ -94,7 +94,7 @@
            vacía (el desglose guardado tiene que sumar el total). -->
       <button class="btn ghost u-fdaa1e51" @click="conteoBilletesAbierto = !conteoBilletesAbierto">
         <icon name="dollar" :size="14" :color="'var(--mut)'"></icon>
-        {{ conteoBilletesAbierto ? 'Ocultar' : 'Mostrar' }} conteo por billetes
+        {{ conteoBilletesAbierto ? 'Ocultar billetes' : 'Billetes' }}
       </button>
       <CalculadoraBilletes
         class="u-fc215b96"
@@ -103,7 +103,7 @@
         @cambio="alContarBilletes"
       />
       <div v-if="arqueoDiff !== null" class="row u-3860e58b">
-        <span>Diferencia (físico − sistema)</span>
+        <span>Diferencia</span>
         <b :class="Math.abs(arqueoDiff) < 0.01 ? 'pos' : 'neg'">
           {{
             Math.abs(arqueoDiff) < 0.01
@@ -123,7 +123,7 @@
            sistema es 0 o parcial y el arqueo queda bloqueado (el store
            también lo rechaza). -->
       <div v-if="errorCargaInicio.length > 0" class="texto-08 u-e6ac76ee">
-        La carga de datos falló: reintenta desde el aviso de arriba antes de arquear.
+        Carga falló: reintenta arriba antes de arquear.
       </div>
       <div class="u-7f03210f" v-if="cajaStore.arqueosOrdenados.length">
         <h3 class="card-title u-ec0f7ffa"><icon name="list" :size="16"></icon> Últimos arqueos</h3>
@@ -139,7 +139,7 @@
               </div>
               <div class="det u-de0c8012">
                 físico {{ fmt(fisicaArqueo(a)) }}<span v-if="a.nota"> · {{ a.nota }}</span>
-                <span v-if="a.billetes"> · contado por billetes</span>
+                <span v-if="a.billetes"> · billetes</span>
               </div>
               <div v-for="c in a.correcciones || []" :key="c.id" class="det u-de0c8012">
                 {{ textoRastroArqueo(c) }}
@@ -161,7 +161,7 @@
         </div>
         <div v-if="cajaStore.arqueosOrdenados.length > arqueosVisibles" class="hist-mas">
           <button class="link-btn" @click="arqueosVisibles += 10">
-            Ver más ({{ cajaStore.arqueosOrdenados.length - arqueosVisibles }} restantes)
+            Ver más ({{ cajaStore.arqueosOrdenados.length - arqueosVisibles }})
           </button>
         </div>
       </div>
@@ -208,31 +208,30 @@
         </div>
       </div>
       <div v-if="capitalStore.perdidaInversion > 0" class="texto-08 u-27d7299b">
-        Pusiste {{ fmt(capitalStore.inversionPuesta) }} y hay {{ fmt(capitalStore.perdidaInversion) }} de pérdida: la
-        inversión puesta de arriba ya es lo puesto menos esa pérdida.
+        Pusiste {{ fmt(capitalStore.inversionPuesta) }} · pérdida {{ fmt(capitalStore.perdidaInversion) }}: inversión =
+        puesto − pérdida.
       </div>
       <div class="texto-08 u-27d7299b">
-        Efectivo en caja: {{ fmt(cajaStore.saldoCaja) }} · Por cobrar: {{ fmt(porCobrarDisponible) }}. Solo se retira
-        efectivo.
+        Caja {{ fmt(cajaStore.saldoCaja) }} · Por cobrar {{ fmt(porCobrarDisponible) }} · solo sale efectivo
       </div>
       <!-- Medio par de ganancia dejada llegado por sync (frente 05):
            aviso llano + reparación de un toque, nunca en silencio. -->
       <div v-for="h in capitalStore.huerfanosTraspaso" :key="h.traspasoId" class="info-box u-f62c1740">
-        Existe una capitalización de ganancias incompleta ({{ fmt(h.monto) }}). No realices retiros hasta resolverla.
+        Capitalización incompleta ({{ fmt(h.monto) }}). Sin retiros hasta resolver.
         <div class="grid2">
           <button
             class="btn ok u-2a0ca835"
             :disabled="guardandoDueno"
             @click="repararHuerfano(h.traspasoId, 'completar')"
           >
-            Completar registro
+            Completar
           </button>
           <button
             class="btn ghost u-2a0ca835"
             :disabled="guardandoDueno"
             @click="repararHuerfano(h.traspasoId, 'deshacer')"
           >
-            Deshacer registro
+            Deshacer
           </button>
         </div>
       </div>
@@ -250,7 +249,7 @@
       <button v-if="gananciaParaDejar > 0" class="btn pri u-fc215b96" @click="dejarAbierto = true">
         <icon name="wallet" :size="16" color="#fff"></icon> Capitalizar ganancias
       </button>
-      <div v-else class="texto-08 u-27d7299b">No hay ganancia disponible para capitalizar.</div>
+      <div v-else class="texto-08 u-27d7299b">Sin ganancia para capitalizar.</div>
       <div class="info-box u-f62c1740">
         <b>Retirar:</b> sale efectivo. <b>Añadir:</b> entra efectivo.<br />
         <b>Capitalizar:</b> ganancia → inversión, sin mover efectivo.
@@ -266,31 +265,29 @@
       <h2 class="card-title">
         <icon name="calendar" :size="18" :color="sec === 'caja' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Cerrar el día
       </h2>
-      <p class="muted u-0fedcf94">Conteo y resumen de hoy. <b>No cierra el período.</b></p>
+      <p class="muted u-0fedcf94">Hoy · <b>no cierra el período</b></p>
       <div v-if="arqueoHoy" class="info-box u-88ed4cc0">
-        <b>Arqueo registrado ✓</b> — hoy a las {{ horaArqueoHoy }}: {{ fmt(fisicaArqueo(arqueoHoy)) }} ({{
-          textoDiferenciaArqueoHoy
-        }}).
+        <b>Arqueo hoy ✓</b> {{ horaArqueoHoy }}: {{ fmt(fisicaArqueo(arqueoHoy)) }} ({{ textoDiferenciaArqueoHoy }})
       </div>
       <div v-else class="info-box u-88ed4cc0">
-        Arqueo de hoy pendiente.<template v-if="ultimoArqueo">
-          Último arqueo: {{ fmtFH(ultimoArqueo.fecha) }} ({{ textoDiferencia(ultimoArqueo) }}).</template
+        Arqueo hoy: pendiente<template v-if="ultimoArqueo">
+          · último {{ fmtFH(ultimoArqueo.fecha) }} ({{ textoDiferencia(ultimoArqueo) }})</template
         >
       </div>
       <div class="row">
-        <span>Ventas de hoy</span>
+        <span>Ventas hoy</span>
         <b>{{ fmt(resumenHoyCaja.ventasMonto) }} ({{ resumenHoyCaja.ventasNum }})</b>
       </div>
       <div class="row">
-        <span>Gastos de hoy</span>
+        <span>Gastos hoy</span>
         <b class="neg">{{ fmt(resumenHoyCaja.gastosMonto) }}</b>
       </div>
       <div class="row">
-        <span>Abonos de hoy</span>
+        <span>Abonos hoy</span>
         <b class="pos">{{ fmt(resumenHoyCaja.abonosMonto) }}</b>
       </div>
       <div class="row">
-        <span>Por cobrar (fiados)</span>
+        <span>Por cobrar</span>
         <b>{{ fmt(porCobrarDisponible) }}</b>
       </div>
       <div class="row">
@@ -308,13 +305,10 @@
       <!-- Frente 45: al cerrar el día se ofrece una vez quitar las
            esperas de ayer o antes. Nunca se borran solas. -->
       <div v-if="ofrecerQuitarEsperasViejas" class="espera-aviso-precio" role="status">
-        <span>
-          Quedan {{ esperasViejasCount }} {{ plural(esperasViejasCount, 'venta') }} en espera de ayer o antes. ¿Las
-          quitas?
-        </span>
+        <span> {{ esperasViejasCount }} en espera de ayer o antes. ¿Quitar? </span>
         <span class="espera-fila-acciones">
-          <button type="button" class="btn ghost btn-inline" @click="quitarEsperasViejasCierre">Quitarlas</button>
-          <button type="button" class="btn ghost btn-inline" @click="dejarEsperasViejasCierre">Dejarlas</button>
+          <button type="button" class="btn ghost btn-inline" @click="quitarEsperasViejasCierre">Quitar</button>
+          <button type="button" class="btn ghost btn-inline" @click="dejarEsperasViejasCierre">Dejar</button>
         </span>
       </div>
       <div class="grid2 u-fc215b96">
@@ -348,11 +342,11 @@
       <p class="muted u-0fedcf94">Contadores a cero. Ganancia guardada.</p>
 
       <template v-if="!sinEmpleadosActivos">
-        <h3 class="card-title u-975b4a11">Pedir cambios pendientes</h3>
+        <h3 class="card-title u-975b4a11">Cambios pendientes</h3>
         <button class="btn pri" @click="pedirPendientesCierre()" :disabled="pidiendoPendientes">
-          {{ pidiendoPendientes ? 'Pidiendo…' : 'Pedir cambios pendientes' }}
+          {{ pidiendoPendientes ? 'Pidiendo…' : 'Pedir cambios' }}
         </button>
-        <h3 class="card-title u-975b4a11">Revisar lo de hoy</h3>
+        <h3 class="card-title u-975b4a11">Hoy (empleados)</h3>
         <div class="u-7f03210f" v-if="resumenCierre">
           <div class="det u-5ffdc08a">
             Hoy: {{ resumenCierre.totalVentasHoy }} {{ plural(resumenCierre.totalVentasHoy, 'venta') }} de empleados por
@@ -376,10 +370,7 @@
             <span v-else class="badge badge-warn">Sin contacto</span>
           </div>
           <div class="u-fc215b96" v-if="resumenCierre.faltan.length > 0">
-            <p class="muted u-0fedcf94">
-              Falta algo: puedes esperar a que llegue (vuelve a pedir) o cerrar con lo que hay. Las ventas que lleguen
-              tarde caen en el período siguiente.
-            </p>
+            <p class="muted u-0fedcf94">Falta algo: espera o cierra así. Lo tardío va al período siguiente.</p>
           </div>
           <div class="u-fc215b96" v-else>
             <p class="muted u-0fedcf94">Todos al día.</p>
@@ -393,17 +384,14 @@
             Volver a pedir
           </button>
         </div>
-        <p v-else class="muted u-879034fd">
-          Aún no pediste los cambios: pulsa «Pedir cambios pendientes» arriba para ver lo que vendió hoy cada empleado.
-        </p>
+        <p v-else class="muted u-879034fd">Sin pedir: pulsa «Pedir cambios».</p>
       </template>
 
       <div v-if="cfg.turnosActivos && turnosStore.turnoAbierto" class="info-box u-d9ba639b">
-        Hay un turno abierto ({{ turnosStore.turnoAbierto.vendedor || 'sin nombre' }}): ciérralo antes para que su
-        cuadre quede en el historial del período.
+        Turno abierto ({{ turnosStore.turnoAbierto.vendedor || 'sin nombre' }}): ciérralo antes del cierre.
       </div>
       <div class="info-box u-88ed4cc0">El historial se conserva.</div>
-      <div class="texto-08 u-c8c3ae78">Período actual: desde {{ fmtFecha(cfg.periodoInicio) }}</div>
+      <div class="texto-08 u-c8c3ae78">Desde {{ fmtFecha(cfg.periodoInicio) }}</div>
       <div class="grid2 u-4d1411da">
         <div class="stat azul">
           <div class="lbl"><icon name="trend" :size="13" color="#fff"></icon> Ventas</div>
@@ -423,7 +411,7 @@
         </div>
       </div>
       <div class="texto-08 u-c8c3ae78">
-        Efectivo en caja: {{ fmt(cajaStore.saldoCaja) }} · Por cobrar a clientes: {{ fmt(porCobrarDisponible) }}
+        Caja {{ fmt(cajaStore.saldoCaja) }} · Por cobrar {{ fmt(porCobrarDisponible) }}
       </div>
       <button
         class="btn warn"
@@ -431,11 +419,10 @@
         :disabled="cerrandoPeriodo || cargandoCaja || errorCargaInicio.length > 0"
       >
         <icon name="calendar" :size="16" color="#fff"></icon>
-        {{ cargandoCaja ? 'Cargando tus números…' : cerrandoPeriodo ? 'Cerrando…' : 'Cerrar período y empezar nuevo' }}
+        {{ cargandoCaja ? 'Cargando…' : cerrandoPeriodo ? 'Cerrando…' : 'Cerrar período' }}
       </button>
       <div v-if="errorCargaInicio.length > 0" class="texto-08 u-e6ac76ee">
-        No se pudo cargar todo. Reintenta la carga desde el aviso de arriba antes de cerrar el período, para no congelar
-        números incompletos.
+        Carga incompleta: reintenta arriba. No cierres con números parciales.
       </div>
     </div>
 
@@ -445,7 +432,7 @@
         <icon name="list" :size="18" :color="sec === 'caja' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Historial de
         cierres
       </h2>
-      <div v-if="cierres.length === 0" class="empty">Aún no hay cierres de período.</div>
+      <div v-if="cierres.length === 0" class="empty">Sin cierres todavía.</div>
       <div v-for="c in cierresMostrados" :key="c.id" class="item u-9bda1490">
         <div class="u-d630cb23">
           <div class="nm">{{ c.periodo }}</div>
@@ -459,24 +446,21 @@
           <!-- M6 (HITO 3): la caja con la que se cerró el período. -->
           <span v-if="c.cajaFinal !== undefined"> · caja al cerrar: {{ fmt(c.cajaFinal) }}</span>
         </div>
-        <div v-if="c.deshechoEn" class="det">Deshecho el {{ fmtFecha(c.deshechoEn) }}: este cierre ya no cuenta.</div>
-        <div v-else-if="c.descartadoPorSolape" class="det">
-          Descartado: era el mismo período que el cierre elegido. No cuenta.
-        </div>
+        <div v-if="c.deshechoEn" class="det">Deshecho el {{ fmtFecha(c.deshechoEn) }} · no cuenta</div>
+        <div v-else-if="c.descartadoPorSolape" class="det">Descartado (mismo período) · no cuenta</div>
         <div v-else-if="esCierreEnConflicto(c.id)" class="det">
-          Hay dos cierres del mismo tiempo, uno de cada teléfono. Mientras no elijas, ninguno de los dos cuenta en tu
-          ganancia disponible.
-          <button class="link-btn" @click="elegirCierre(c)" :disabled="deshaciendoCierre">Quedarme con este</button>
+          Dos cierres del mismo tiempo (uno por teléfono). Sin elegir, ninguno cuenta en ganancia.
+          <button class="link-btn" @click="elegirCierre(c)" :disabled="deshaciendoCierre">Elegir este</button>
         </div>
         <button v-if="puedeDeshacerCierre(c)" class="link-btn" @click="deshacerCierre(c)" :disabled="deshaciendoCierre">
-          Deshacer este cierre
+          Deshacer
         </button>
         <div class="u-e9e7d219" v-if="c.cogs !== undefined">
           <div class="u-42a53c7d">
             Ventas: <b class="pos">{{ fmt(c.ventas) }}</b>
           </div>
           <div class="u-42a53c7d">
-            Costo de lo vendido: <b class="neg">-{{ fmt(c.cogs) }}</b>
+            Costo vendido: <b class="neg">-{{ fmt(c.cogs) }}</b>
           </div>
           <div class="u-42a53c7d">
             Gastos: <b class="neg">-{{ fmt(c.gastos) }}</b>
@@ -506,23 +490,19 @@
         class="u-4d1411da"
         v-model="busqHistorial"
         type="search"
-        placeholder="Buscar en el historial (nombre, fecha, monto)"
-        aria-label="Buscar en el historial"
+        placeholder="Buscar..."
+        aria-label="Buscar en el historial (nombre, fecha, monto)"
         autocorrect="on"
         autocapitalize="sentences"
       />
-      <label class="fld-label" for="hist-tipo">Filtrar por tipo</label>
+      <label class="fld-label" for="hist-tipo">Tipo</label>
       <select class="u-88ed4cc0" id="hist-tipo" v-model="filtroTipo">
         <option>Todos</option>
         <option>Movimiento del dueño</option>
         <option>Gasto</option>
       </select>
       <div v-if="historialFiltrado.length === 0" class="empty">
-        {{
-          busqHistorial.trim() || filtroTipo !== 'Todos'
-            ? 'Sin movimientos que coincidan con la búsqueda o el filtro.'
-            : 'Aún no hay movimientos en caja.'
-        }}
+        {{ busqHistorial.trim() || filtroTipo !== 'Todos' ? 'Sin coincidencias.' : 'Sin movimientos todavía.' }}
       </div>
       <div v-for="it in historialMostrado" :key="it.id" class="item item-historial-caja" :id="'ref-' + it.refId">
         <div class="info">
@@ -556,7 +536,7 @@
             @click="irAProveedores"
             :aria-label="'Ver en Proveedores: ' + it.titulo"
           >
-            Ver en Proveedores
+            Proveedores
           </button>
           <template v-else>
             <button
@@ -609,8 +589,12 @@
           «{{ noEraGasto.gasto.concepto }}» · {{ fmt(noEraGasto.gasto.monto) }}. ¿Qué era en realidad?
         </p>
         <template v-if="noEraGasto.paso === 'opciones'">
-          <button class="btn warn" @click="noEraGasto.paso = 'mercancia-pregunta'">Era mercancía para vender</button>
-          <button class="btn warn" @click="noEraGasto.paso = 'retiro'">Fue un retiro personal</button>
+          <button class="btn warn" @click="noEraGasto.paso = 'mercancia-pregunta'">
+            <icon name="package" :size="15" color="#fff"></icon> Mercancía
+          </button>
+          <button class="btn warn" @click="noEraGasto.paso = 'retiro'">
+            <icon name="wallet" :size="15" color="#fff"></icon> Retiro personal
+          </button>
         </template>
         <template v-else-if="noEraGasto.paso === 'retiro'">
           <p class="texto-08">{{ textoConfirmarRetiroGasto }}</p>
@@ -622,16 +606,15 @@
           </div>
         </template>
         <template v-else-if="noEraGasto.paso === 'mercancia-pregunta'">
-          <p class="texto-08">¿Todavía tienes esa mercancía en la tienda?</p>
+          <p class="texto-08">¿Sigue en tienda?</p>
           <div class="grid2">
-            <button class="btn warn" @click="noEraGasto.paso = 'mercancia'">Sí, está en la tienda</button>
+            <button class="btn warn" @click="noEraGasto.paso = 'mercancia'">Sí, en tienda</button>
             <button class="btn ghost" @click="noEraGasto.paso = 'vendida'">Ya se vendió</button>
           </div>
         </template>
         <template v-else-if="noEraGasto.paso === 'vendida'">
           <p class="texto-08">
-            Si ya se vendió, no lo cambio aquí para no inventar mercancía que no tienes. El gasto queda anotado y tu
-            ganancia ya restó ese dinero una vez.
+            Ya vendida: no se cambia aquí (no inventar mercancía). Gasto y ganancia quedan como están.
           </p>
           <button class="btn ghost" @click="noEraGasto = null">Entendido</button>
         </template>
@@ -645,12 +628,12 @@
             autocorrect="on"
             autocapitalize="sentences"
           />
-          <label class="fld-label" for="noera-producto">Mercancía que entró</label>
+          <label class="fld-label" for="noera-producto">Producto</label>
           <select id="noera-producto" v-model="noEraGasto.productoId">
-            <option value="">Elige el producto</option>
+            <option value="">Elige…</option>
             <option v-for="prod in productosNoEraGasto" :key="prod.id" :value="prod.id">{{ prod.nombre }}</option>
           </select>
-          <label class="fld-label" for="noera-cantidad">Cantidad que entró</label>
+          <label class="fld-label" for="noera-cantidad">Cantidad</label>
           <input
             id="noera-cantidad"
             v-model="noEraGasto.cantidad"
@@ -660,9 +643,10 @@
             autocomplete="off"
           />
           <p class="texto-08" v-if="noEraGasto.productoId && Number(noEraGasto.cantidad) > 0">
-            Se quita el gasto de {{ fmt(noEraGasto.gasto.monto) }} y entra como compra de {{ nombreProductoNoEra }}. El
-            stock sube {{ noEraGasto.cantidad }}. La caja no cambia. Tu ganancia sube
-            {{ fmt(noEraGasto.gasto.monto) }} ahora y ese costo se restará cuando vendas.
+            Gasto {{ fmt(noEraGasto.gasto.monto) }} → compra de {{ nombreProductoNoEra }}. Stock +{{
+              noEraGasto.cantidad
+            }}
+            · caja igual · ganancia +{{ fmt(noEraGasto.gasto.monto) }} ahora; costo al vender.
           </p>
           <div class="grid2">
             <button class="btn warn" @click="confirmarNoEraGastoCompra" :disabled="guardandoNoEraGasto">
@@ -709,18 +693,18 @@
           · Efectivo en caja: {{ fmt(cajaStore.saldoCaja) }} · Retiro máximo hoy:
           <b class="pos">{{ fmt(maximoSacarSaco) }}</b>
         </div>
-        <label class="fld-label" for="sacar-monto">Monto a retirar</label>
+        <label class="fld-label" for="sacar-monto">Monto</label>
         <input
           id="sacar-monto"
           v-model="sacarForm.monto"
           type="number"
           inputmode="decimal"
           step="0.01"
-          placeholder="Monto a retirar"
+          placeholder="Retirar"
           autocomplete="off"
         />
         <button class="btn ghost" @click="sacarForm.monto = String(maximoSacarSaco)">
-          Retirar el máximo ({{ fmt(maximoSacarSaco) }})
+          Máximo ({{ fmt(maximoSacarSaco) }})
         </button>
         <label class="fld-label" for="sacar-concepto">Concepto (obligatorio)</label>
         <input
@@ -745,14 +729,14 @@
     <div v-if="ui.aporteAbierto" class="modal no-print">
       <div class="modal-box">
         <div class="modal-title"><icon name="plus" :size="20"></icon> Añadir inversión</div>
-        <label class="fld-label" for="meter-monto">Monto a añadir</label>
+        <label class="fld-label" for="meter-monto">Monto</label>
         <input
           id="meter-monto"
           v-model="meterForm.monto"
           type="number"
           inputmode="decimal"
           step="0.01"
-          placeholder="Monto a añadir"
+          placeholder="Añadir"
           autocomplete="off"
         />
         <label class="fld-label" for="meter-nota">Nota (opcional)</label>
@@ -780,16 +764,16 @@
       <div class="modal-box">
         <div class="modal-title"><icon name="wallet" :size="20"></icon> Capitalizar ganancias</div>
         <div class="texto-08 u-c8c3ae78">
-          Ganancia disponible para capitalizar: <b class="pos">{{ fmt(gananciaParaDejar) }}</b>
+          Ganancia: <b class="pos">{{ fmt(gananciaParaDejar) }}</b>
         </div>
-        <label class="fld-label" for="dejar-monto">Monto a capitalizar</label>
+        <label class="fld-label" for="dejar-monto">Monto</label>
         <input
           id="dejar-monto"
           v-model="dejarForm.monto"
           type="number"
           inputmode="decimal"
           step="0.01"
-          placeholder="Monto a capitalizar"
+          placeholder="Capitalizar"
           autocomplete="off"
         />
         <div class="grid2">
@@ -1281,7 +1265,7 @@ async function confirmarCerrarPeriodo() {
       cerrandoPeriodo.value = true;
       try {
         await cierresStore.cerrarPeriodo({ turnoAbiertoConfirmado: !!turnoAbierto, fotoEsperada: foto });
-        toastMsg('Período cerrado. Si te equivocaste, puedes deshacer este cierre en el historial.');
+        toastMsg('Período cerrado ✓ · deshacer en historial');
       } catch (e) {
         mostrarError(e, { contexto: 'No se pudo cerrar el período' });
       } finally {
@@ -1383,7 +1367,7 @@ async function hacerArqueoUI() {
     billetesArqueo.value = {};
     conteoBilletesAbierto.value = false;
     void cargarCopiaFuera();
-    toastMsg('Arqueo guardado. Cerrar el día no cierra el período.');
+    toastMsg('Arqueo guardado ✓');
     void nextTick(() => {
       document.getElementById('ref-cerrar-dia')?.scrollIntoView({ behavior: comportamientoScroll(), block: 'start' });
     });
@@ -1453,7 +1437,7 @@ function deshacerCierre(c: Cierre) {
         deshaciendoCierre.value = true;
         try {
           await cierresStore.deshacerUltimoCierre(c.id);
-          toastMsg('Cierre deshecho. El período está abierto otra vez.');
+          toastMsg('Cierre deshecho · período abierto');
         } catch (e) {
           mostrarError(e, { contexto: 'No se pudo deshacer el cierre' });
         } finally {

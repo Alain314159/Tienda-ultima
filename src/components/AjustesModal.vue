@@ -15,13 +15,11 @@
           <DialogTitle as="div" class="modal-title"><icon name="settings" :size="20"></icon> Ajustes</DialogTitle>
 
           <div class="u-d990c8fa" v-if="otraPestana">
-            <icon name="alert" :size="18"></icon> Otra pestaña de Tienda Pro está abierta. Ciérrala para evitar
-            conflictos de datos.
+            <icon name="alert" :size="18"></icon> Otra pestaña abierta: ciérrala (conflicto de datos).
             <template v-if="CUENTAS_EMPLEADOS_ACTIVO">
-              Jefe y empleado no pueden trabajar en dos pestañas del mismo navegador: la sesión es compartida; el
-              empleado necesita otro navegador o otro teléfono.
+              Jefe/empleado: sesión compartida; otro navegador o teléfono.
             </template>
-            <template v-else>La sesión es compartida entre pestañas: cierra una de las dos.</template>
+            <template v-else>Sesión compartida: cierra una.</template>
           </div>
 
           <button class="ajustes-menu-row" data-menu="tienda" @click="ui.ajustesSeccion = 'tienda'">
@@ -62,7 +60,7 @@
           <button class="ajustes-menu-row" data-menu="datos" @click="ui.ajustesSeccion = 'datos'">
             <icon name="lock" :size="20"></icon>
             <span class="ajustes-menu-txt">
-              <b>Datos y seguridad</b>
+              <b>Datos</b>
               <small>Respaldo y PIN</small>
             </span>
             <span class="ajustes-menu-flecha">›</span>
@@ -71,7 +69,7 @@
           <button class="ajustes-menu-row" data-menu="ventas" @click="ui.ajustesSeccion = 'ventas'">
             <icon name="dollar" :size="20"></icon>
             <span class="ajustes-menu-txt">
-              <b>Ventas e inventario</b>
+              <b>Ventas</b>
               <small>Billetes, recibo y stock</small>
             </span>
             <span class="ajustes-menu-flecha">›</span>
@@ -80,7 +78,7 @@
           <button class="ajustes-menu-row" data-menu="notificaciones" @click="ui.ajustesSeccion = 'notificaciones'">
             <icon name="alert" :size="20"></icon>
             <span class="ajustes-menu-txt">
-              <b>Notificaciones y avisos</b>
+              <b>Avisos</b>
               <small>Stock, arqueo y cierre</small>
             </span>
             <span class="ajustes-menu-flecha">›</span>
@@ -124,7 +122,7 @@
           <!-- 3. DATOS Y SEGURIDAD -->
           <div v-if="ui.ajustesSeccion === 'datos'" data-seccion="datos">
             <div class="set-row">
-              <span class="lbl"><icon name="lock" :size="18"></icon> PIN operaciones sensibles</span>
+              <span class="lbl"><icon name="lock" :size="18"></icon> PIN</span>
               <label class="switch">
                 <!-- #44: el interruptor NO se enciende antes de teclear:
                      refleja solo un PIN guardado y activo. Encenderlo sin
@@ -198,7 +196,7 @@
               @click="elegirExportar = !elegirExportar"
             >
               <icon name="download" :size="16" color="#fff"></icon>
-              {{ backup.exportando ? 'Exportando…' : 'Sacar una copia fuera del teléfono' }}
+              {{ backup.exportando ? 'Exportando…' : 'Copia fuera' }}
             </button>
             <div class="u-d15c969e" v-if="elegirExportar">
               <button
@@ -235,7 +233,7 @@
                 @click="elegirExportarTodas = !elegirExportarTodas"
               >
                 <icon name="package" :size="16" :color="'var(--mut)'"></icon>
-                {{ backup.exportando ? 'Exportando…' : 'Sacar una copia de todas las tiendas' }}
+                {{ backup.exportando ? 'Exportando…' : 'Copia de todas' }}
               </button>
               <div class="u-d15c969e" v-if="elegirExportarTodas">
                 <button
@@ -411,7 +409,7 @@
           <!-- 4. VENTAS E INVENTARIO -->
           <div v-if="ui.ajustesSeccion === 'ventas'" data-seccion="ventas">
             <div class="set-row">
-              <span class="lbl"><icon name="dollar" :size="18"></icon> Calculadora de billetes al cobrar</span>
+              <span class="lbl"><icon name="dollar" :size="18"></icon> Billetes al cobrar</span>
               <label class="switch">
                 <input
                   type="checkbox"
@@ -422,12 +420,10 @@
                 <span class="slider"></span>
               </label>
             </div>
-            <div class="u-bdfb3808">
-              Muestra un panel de denominaciones (10, 20, 50...) para contar el efectivo al cobrar.
-            </div>
+            <div class="u-bdfb3808">Panel 10, 20, 50… al cobrar.</div>
 
             <div class="set-row">
-              <span class="lbl"><icon name="receipt" :size="18"></icon> Recibo digital por venta</span>
+              <span class="lbl"><icon name="receipt" :size="18"></icon> Recibo</span>
               <label class="switch">
                 <input
                   type="checkbox"
@@ -439,12 +435,11 @@
               </label>
             </div>
             <div class="u-bdfb3808">
-              Al terminar una venta, ofrece un recibo con los productos, el total, el método de pago y el vuelto, para
-              compartirlo por WhatsApp o copiarlo como texto. Viene apagado por defecto.
+              Al vender: productos, total, pago y vuelto. WhatsApp o copiar. Apagado por defecto.
             </div>
 
             <div class="set-row">
-              <label class="lbl" for="aj-stock-min">Stock mínimo por defecto</label>
+              <label class="lbl" for="aj-stock-min">Stock mínimo</label>
               <input
                 class="u-a08fa415"
                 id="aj-stock-min"
@@ -456,17 +451,16 @@
                 autocomplete="off"
               />
             </div>
-            <div class="u-bdfb3808">El número que se pone solo al crear un producto nuevo.</div>
+            <div class="u-bdfb3808">Al crear producto.</div>
           </div>
 
           <!-- 5. NOTIFICACIONES Y AVISOS -->
           <div v-if="ui.ajustesSeccion === 'notificaciones'" data-seccion="notificaciones">
             <div v-if="!soportaNotif" class="info-box u-83ced8e6">
-              Este dispositivo no soporta notificaciones del sistema. En iPhone necesitas instalar la app como PWA
-              (Compartir > Agregar a pantalla de inicio).
+              Sin notificaciones del sistema. iPhone: instala la PWA (Compartir > Inicio).
             </div>
             <div class="set-row" v-if="soportaNotif">
-              <span class="lbl"><icon name="alert" :size="18"></icon> Activar notificaciones</span>
+              <span class="lbl"><icon name="alert" :size="18"></icon> Notificaciones</span>
               <label class="switch">
                 <input
                   type="checkbox"
@@ -481,7 +475,7 @@
               <label class="lbl" for="aj-hora-arqueo"><icon name="calendar" :size="18"></icon> Hora de arqueo</label>
               <input class="u-fd1c4d79" id="aj-hora-arqueo" v-model="cfg.horaArqueo" type="time" @change="guardarCfg" />
             </div>
-            <button class="btn ghost u-e13e944e" @click="probarNotif">Probar notificación</button>
+            <button class="btn ghost u-e13e944e" @click="probarNotif">Probar</button>
 
             <!-- A-P5: mismo patrón que los grupos del historial
                  (role="button" + aria-expanded + teclaActiva): antes era
@@ -496,7 +490,7 @@
               @click="ui.umbralesAbierto = !ui.umbralesAbierto"
               @keydown="teclaActiva($event, () => (ui.umbralesAbierto = !ui.umbralesAbierto))"
             >
-              <span class="lbl"><icon name="alert" :size="18"></icon> Cuándo avisarme</span>
+              <span class="lbl"><icon name="alert" :size="18"></icon> Avisos</span>
               <icon
                 name="chevron"
                 :size="14"
@@ -518,9 +512,7 @@
                   autocomplete="off"
                 />
               </div>
-              <div class="aviso-ayuda">
-                Avisar si un período lleva más de {{ cfg.umbralDiasCierre }} días sin cerrar.
-              </div>
+              <div class="aviso-ayuda">Período >{{ cfg.umbralDiasCierre }} días sin cerrar</div>
               <div class="set-row">
                 <label class="lbl" for="aj-umbral-mermas">Mermas por semana</label>
                 <input
@@ -534,7 +526,7 @@
                   autocomplete="off"
                 />
               </div>
-              <div class="aviso-ayuda">Avisar si hay más de {{ cfg.umbralMermasSemana }} mermas en una semana.</div>
+              <div class="aviso-ayuda">>{{ cfg.umbralMermasSemana }} en una semana</div>
               <div class="set-row">
                 <label class="lbl" for="aj-umbral-faltantes">Faltantes por mes</label>
                 <input
@@ -548,7 +540,7 @@
                   autocomplete="off"
                 />
               </div>
-              <div class="aviso-ayuda">Avisar si hay más de {{ cfg.umbralFaltantesMes }} faltantes en un mes.</div>
+              <div class="aviso-ayuda">>{{ cfg.umbralFaltantesMes }} en un mes</div>
               <div class="set-row">
                 <label class="lbl" for="aj-umbral-sobrantes">Sobrantes por mes</label>
                 <input
@@ -562,7 +554,7 @@
                   autocomplete="off"
                 />
               </div>
-              <div class="aviso-ayuda">Avisar si hay más de {{ cfg.umbralSobrantesMes }} sobrantes en un mes.</div>
+              <div class="aviso-ayuda">>{{ cfg.umbralSobrantesMes }} en un mes</div>
               <div class="set-row">
                 <label class="lbl" for="aj-umbral-backup">Días sin copia fuera</label>
                 <input
@@ -576,10 +568,7 @@
                   autocomplete="off"
                 />
               </div>
-              <div class="aviso-ayuda">
-                Avisar si llevas más de {{ cfg.umbralBackupDias }} días sin copia fuera del teléfono (sync reciente o
-                respaldo compartido).
-              </div>
+              <div class="aviso-ayuda">>{{ cfg.umbralBackupDias }} días sin copia fuera (sync o respaldo)</div>
               <div class="set-row">
                 <label class="lbl" for="aj-umbral-sin-mov">Días sin movimiento</label>
                 <input
@@ -593,9 +582,7 @@
                   autocomplete="off"
                 />
               </div>
-              <div class="aviso-ayuda">
-                Avisar por productos que llevan más de {{ cfg.umbralSinMovimientoDias }} días sin venderse.
-              </div>
+              <div class="aviso-ayuda">Productos >{{ cfg.umbralSinMovimientoDias }} días sin venderse</div>
               <div class="set-row">
                 <label class="lbl" for="aj-umbral-descuento">Descuento que avisa</label>
                 <input
@@ -611,8 +598,7 @@
                 />
               </div>
               <div class="aviso-ayuda">
-                Avisar si en una venta el descuento pasa de {{ cfg.umbralDescuentoPct }} %. La app no bloquea el
-                descuento, solo avisa en la línea del carrito. Con 0 avisa siempre que haya rebaja.
+                >{{ cfg.umbralDescuentoPct }} % en una venta. Solo avisa, no bloquea. 0 = siempre que haya rebaja.
               </div>
               <div class="set-row">
                 <label class="lbl" for="aj-fiado-sin-vencimiento">Fiado sin vencimiento</label>
@@ -628,8 +614,7 @@
                 />
               </div>
               <div class="aviso-ayuda">
-                Avisar por los fiados pendientes sin fecha de vencimiento que llevan
-                {{ cfg.diasAvisoFiadoSinVencimiento }} días o más desde la venta. Con 0 no avisa por esto.
+                Sin vencimiento, ≥{{ cfg.diasAvisoFiadoSinVencimiento }} días desde la venta. 0 = no avisa.
               </div>
             </div>
           </div>
@@ -642,7 +627,7 @@
             </div>
 
             <div class="set-row u-1d001e37">
-              <span class="lbl"><icon name="package" :size="18"></icon> Almacenamiento local</span>
+              <span class="lbl"><icon name="package" :size="18"></icon> Almacenamiento</span>
             </div>
             <div class="u-913d5027">
               <div class="u-9fe32ef9">
@@ -682,7 +667,7 @@
                 class="btn ghost u-243faaff"
                 @click="pedirPersistenciaStorage"
               >
-                <icon name="lock" :size="12" :color="'var(--mut)'"></icon> Solicitar almacenamiento persistente
+                <icon name="lock" :size="12" :color="'var(--mut)'"></icon> Persistente
               </button>
             </div>
 
@@ -708,7 +693,7 @@
                 <span class="lbl"><icon name="trash" :size="18"></icon> Borrar</span>
               </div>
               <button class="btn bad" data-accion="borrar-todo" @click="backup.borrarTodo()">
-                <icon name="trash" :size="16" color="#fff"></icon> Borrar todo de este teléfono
+                <icon name="trash" :size="16" color="#fff"></icon> Borrar todo
               </button>
               <div class="u-a633f5e7">
                 Borra los datos de este teléfono y cierra la sesión de la nube aquí. Si hay varias tiendas, eliges si
@@ -790,9 +775,9 @@ const TITULOS_SECCION: Record<string, string> = {
   tienda: 'Mi tienda',
   tiendas: 'Tiendas',
   pantalla: 'Pantalla',
-  datos: 'Datos y seguridad',
-  ventas: 'Ventas e inventario',
-  notificaciones: 'Notificaciones y avisos',
+  datos: 'Datos',
+  ventas: 'Ventas',
+  notificaciones: 'Avisos',
   mantenimiento: 'Mantenimiento',
 };
 const tituloSeccion = computed(() => TITULOS_SECCION[ui.ajustesSeccion ?? ''] ?? 'Ajustes');

@@ -8,7 +8,7 @@
       </h2>
       <!-- E8 cerrado (oleada 2): las compras son solo en efectivo,
            igual que ventas y gastos; toda compra resta de caja. -->
-      <p class="texto-08 u-cc6a190f">Solo efectivo. Resta de la caja.</p>
+      <p class="texto-08 u-cc6a190f"><icon name="wallet" :size="14"></icon> Solo efectivo · sale de caja</p>
       <div v-if="!compraForm.productoId">
         <div class="search">
           <label class="sr-only" for="busq-compra">Buscar producto para comprar</label>
@@ -82,12 +82,13 @@
           v-if="productoCompra && !editandoPrecioVenta"
           type="button"
           class="link-btn"
+          aria-label="Modificar precio de venta"
           @click="abrirEditarPrecioVenta"
         >
-          <icon name="tag" :size="14"></icon> Modificar precio de venta
+          <icon name="tag" :size="14"></icon> Precio venta
         </button>
         <div v-if="productoCompra && editandoPrecioVenta">
-          <label class="fld-label" for="compra-precio-venta">Nuevo precio de venta</label>
+          <label class="fld-label" for="compra-precio-venta">Precio nuevo</label>
           <input
             id="compra-precio-venta"
             v-model="precioVentaNuevo"
@@ -99,15 +100,13 @@
             autocomplete="off"
           />
           <button type="button" class="btn ok" :disabled="guardandoPrecioVenta" @click="guardarPrecioVenta">
-            {{ guardandoPrecioVenta ? 'Guardando…' : 'Guardar precio' }}
+            {{ guardandoPrecioVenta ? 'Guardando…' : 'Guardar' }}
           </button>
-          <button type="button" class="link-btn" @click="editandoPrecioVenta = false">
-            Cancelar edición de precio
-          </button>
+          <button type="button" class="link-btn" @click="editandoPrecioVenta = false">Cancelar</button>
         </div>
 
         <div class="set-row">
-          <span class="lbl">Costo total (no por unidad)</span>
+          <span class="lbl">Costo total (todo)</span>
           <label class="switch">
             <input
               type="checkbox"
@@ -171,19 +170,19 @@
             <b>{{ fmt(compraTotalFinal()) }}</b>
           </div>
           <p v-if="lineaMargen" class="texto-09" :class="{ neg: lineaMargen.ojo }">{{ lineaMargen.texto }}</p>
-          <p v-if="compraForm.costoTotal" class="texto-08">Si cambias la cantidad, el total se queda igual.</p>
+          <p v-if="compraForm.costoTotal" class="texto-08">Cantidad cambia · total fijo</p>
         </div>
 
         <!-- Proveedor (oleada calma): opcional, alimenta el
              comparador de costo por proveedor. Se sugiere lo ya
              usado para no partir un proveedor en dos grafías. -->
-        <label class="fld-label" for="compra-proveedor">Proveedor (opcional)</label>
+        <label class="fld-label" for="compra-proveedor">Proveedor</label>
         <input
           id="compra-proveedor"
           v-model="compraForm.proveedor"
           type="text"
           list="proveedores-conocidos"
-          placeholder="Proveedor (opcional)"
+          placeholder="Opcional"
           maxlength="80"
           autocorrect="on"
           autocapitalize="sentences"
@@ -197,16 +196,13 @@
              menos un proveedor anotado. -->
         <div v-if="comparadorProveedorVisible" class="info-box">
           <p class="texto-09"><b>Costo por proveedor</b></p>
-          <p class="texto-08">Costo más reciente por proveedor.</p>
           <div v-for="f in comparadorProveedor" :key="f.proveedor" class="u-4d1411da">
             <div class="row u-22b7b30e">
-              <span>{{ f.proveedor }}</span><b>{{ fmt(f.ultimoCosto) }} por unidad</b>
+              <span>{{ f.proveedor }}</span><b>{{ fmt(f.ultimoCosto) }}/unidad</b>
             </div>
             <p class="texto-08">
-              Última compra el {{ fmtFecha(f.ultimaFecha) }} · {{ f.compras }}
-              {{ f.compras === 1 ? 'compra' : 'compras' }} · promedio {{ fmt(f.costoPromedio) }} por unidad<template
-                v-if="comparadorProveedor.length > 1"
-              >
+              {{ fmtFecha(f.ultimaFecha) }} · {{ f.compras }} {{ f.compras === 1 ? 'compra' : 'compras' }} · prom.
+              {{ fmt(f.costoPromedio) }}/unidad<template v-if="comparadorProveedor.length > 1">
                 ·
                 {{ f.diferenciaUltimo > 0 ? '+' + fmt(f.diferenciaUltimo) + ' vs. el menor' : 'el menor' }}</template
               >
@@ -228,7 +224,9 @@
           <input id="compra-fecha" v-model="compraForm.fechaDia" type="date" :min="fechaMinCompra" :max="hoyDia" />
           <div v-if="avisoFechaCerrada" class="info-box">
             <p class="texto-09">{{ avisoFechaCerrada }}</p>
-            <button type="button" class="btn ghost" @click="registrarConFechaDeHoy">Registrar con fecha de hoy</button>
+            <button type="button" class="btn ghost" @click="registrarConFechaDeHoy">
+              <icon name="calendar" :size="15"></icon> Registrar hoy
+            </button>
           </div>
         </div>
         <button class="btn pri" @click="guardarCompra()" :disabled="guardandoCompra">
@@ -240,9 +238,8 @@
              movimiento del dueño (aporte sin socio), sin salir de la
              compra ni perder lo tecleado. -->
         <div v-if="bloqueoCaja" class="info-box u-4d1411da">
-          Efectivo en caja insuficiente: la compra cuesta {{ fmt(bloqueoCaja.total) }} y hay
-          {{ fmt(bloqueoCaja.disponible) }}.
-          <label class="fld-label" for="meter-dinero-monto">Monto de inversión a añadir</label>
+          Caja insuficiente: cuesta {{ fmt(bloqueoCaja.total) }} · hay {{ fmt(bloqueoCaja.disponible) }}.
+          <label class="fld-label" for="meter-dinero-monto">Inversión a añadir</label>
           <input
             id="meter-dinero-monto"
             v-model="meterDineroMonto"
@@ -253,7 +250,7 @@
             autocomplete="off"
           />
           <button type="button" class="btn ok" :disabled="metiendoDinero" @click="meterDineroAhora">
-            {{ metiendoDinero ? 'Añadiendo…' : 'Añadir inversión ahora' }}
+            {{ metiendoDinero ? 'Añadiendo…' : 'Añadir inversión' }}
           </button>
         </div>
       </div>
@@ -276,11 +273,7 @@
         />
       </div>
       <div v-if="comprasFiltradas.length === 0" class="empty">
-        {{
-          busqHist.trim()
-            ? 'Sin coincidencias en el historial.'
-            : 'Aún no hay compras. Registra la primera desde el buscador de arriba.'
-        }}
+        {{ busqHist.trim() ? 'Sin coincidencias.' : 'Sin compras todavía.' }}
       </div>
 
       <div v-if="comprasPorPeriodo.actual.length" class="hist-grupo">
@@ -336,7 +329,7 @@
               @click="abrirCorregirCompra(c)"
               :aria-label="'Corregir costo de la compra de ' + c.productoNombre"
             >
-              Corregir costo
+              Corregir
             </button>
             <span v-else class="lock">ANULADA</span>
           </div>
@@ -1133,7 +1126,7 @@ async function guardarCorregir(datos: DatosCorreccionRegistro) {
   const r = await comprasStore.corregirCompraVendida(c.id, datos.valor, datos.motivo);
   toastMsg(
     r.sinCambio
-      ? 'Es el mismo costo: no había nada que corregir'
+      ? 'Mismo costo · sin cambio'
       : 'Costo corregido: total ' + fmt(r.antesTotal) + ' → ' + fmt(r.despuesTotal) + '. El stock no cambió.'
   );
 }
@@ -1259,7 +1252,7 @@ async function guardarCompra() {
     ) {
       limpiarIntencion(claveIntencion('compra'), previa.id);
       resetCompra();
-      return toastMsg('Esa compra ya estaba registrada: no se duplicó');
+      return toastMsg('Ya registrada · no se duplicó');
     }
   }
 
@@ -1284,7 +1277,7 @@ async function guardarCompra() {
       if (intencionCompra?.reutilizada && (await db.compras.get(compraId))) {
         limpiarIntencion(claveIntencion('compra'), compraId);
         resetCompra();
-        toastMsg('Esa compra ya estaba registrada: no se duplicó');
+        toastMsg('Ya registrada · no se duplicó');
         return;
       }
       if (f.editId) {

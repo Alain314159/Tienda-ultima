@@ -563,7 +563,7 @@ describe('VentasView: superficie oleada 1', () => {
     const w = await montar();
     expect(w.text()).toContain('Normal $500.00 · cobras $300.00 (−40 %)');
     expect(w.text()).toContain('Volver a $500.00');
-    expect(w.text()).toContain('Rebaja grande: −40 %. Revisa el precio.');
+    expect(w.text()).toContain('Rebaja −40 %: revisa precio');
     expect(w.find('.cobrar-fijo').exists()).toBe(true);
     expect(w.find('.cobrar-fijo').text()).toContain('Cobrar venta');
     // Volver en 1 toque
@@ -587,7 +587,7 @@ describe('VentasView: superficie oleada 1', () => {
     const ventas = useVentasStore();
     ventas.carrito = [{ productoId: 'p1', nombre: 'Café', cant: 1, precio: '300', precioNormal: '500' }];
     const w = await montar();
-    expect(w.text()).toContain('Bajo costo: pierdes $100.00 en esta línea.');
+    expect(w.text()).toContain('Bajo costo: −$100.00');
     expect(w.text()).not.toContain('Rebaja grande');
     expect(w.text()).not.toContain('+$');
     w.unmount();
@@ -599,14 +599,14 @@ describe('VentasView: superficie oleada 1', () => {
     await useLotesStore().cargarLotes();
     await useVentasStore().cargarVentas();
     const w = await montar();
-    const input = w.find('input[placeholder="Buscar producto por nombre o código..."]');
+    const input = w.find('input[placeholder="Buscar producto..."]');
     await input.trigger('focus');
     await input.setValue('cafe');
     await flushPromises();
     expect(w.text()).toContain('Agotados');
     expect(w.text()).toContain('Café');
     expect(w.text()).toContain('· Sin stock');
-    expect(w.text()).toContain('Registrar compra de «Café»');
+    expect(w.text()).toContain('Comprar «Café»');
     expect(w.text()).not.toContain('Crear «cafe» como producto nuevo');
     w.unmount();
   });

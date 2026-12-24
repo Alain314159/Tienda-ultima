@@ -192,7 +192,7 @@ describe('modelo de socios (compatibilidad): reparto de ganancia', () => {
 
     const w = await montar();
     await clickBoton(w, 'Retirar ganancias');
-    await w.find('input[placeholder="Monto a retirar"]').setValue('100');
+    await w.find('input[placeholder="Retirar"]').setValue('100');
     await w.find('input[placeholder="Concepto (obligatorio)"]').setValue('para mí');
     await w.find('.modal .btn.bad').trigger('click');
     await flushPromises();
@@ -229,7 +229,7 @@ describe('CajaView: sacar y meter dinero', () => {
 
     // Sin concepto: rechazado (el botón confirmar vive DENTRO del modal:
     // el que abre el modal también dice "Retirar" y hay que desambiguar)
-    await w.find('input[placeholder="Monto a retirar"]').setValue('100');
+    await w.find('input[placeholder="Retirar"]').setValue('100');
     await w.find('.modal .btn.bad').trigger('click');
     await flushPromises();
     // Oleada 1 textos: el error sale por el contrato (qué pasó + causa).
@@ -238,7 +238,7 @@ describe('CajaView: sacar y meter dinero', () => {
 
     // Excede lo que puede sacar: rechazado
     await w.find('input[placeholder="Concepto (obligatorio)"]').setValue('Gasto personal');
-    await w.find('input[placeholder="Monto a retirar"]').setValue('5000');
+    await w.find('input[placeholder="Retirar"]').setValue('5000');
     await w.find('.modal .btn.bad').trigger('click');
     // El máximo se valida contra la caja fresca (asíncrono).
     await esperar(() => errSpy.mock.calls.length === 2);
@@ -246,7 +246,7 @@ describe('CajaView: sacar y meter dinero', () => {
     expect(await db.retiros.count()).toBe(0);
 
     // Monto válido
-    await w.find('input[placeholder="Monto a retirar"]').setValue('300');
+    await w.find('input[placeholder="Retirar"]').setValue('300');
     await w.find('.modal .btn.bad').trigger('click');
     await esperar(() => useCapitalStore().retiros.length === 1);
 
@@ -264,7 +264,7 @@ describe('CajaView: sacar y meter dinero', () => {
     const errSpy = vi.spyOn(toast, 'error').mockImplementation(() => {});
     const w = await montar();
     await clickBoton(w, 'Retirar ganancias');
-    await w.find('input[placeholder="Monto a retirar"]').setValue('1200');
+    await w.find('input[placeholder="Retirar"]').setValue('1200');
     await w.find('input[placeholder="Concepto (obligatorio)"]').setValue('para mí');
     await w.find('.modal .btn.bad').trigger('click');
     await esperar(() => errSpy.mock.calls.length >= 1);
@@ -277,7 +277,7 @@ describe('CajaView: sacar y meter dinero', () => {
     const w = await montar();
     await clickBoton(w, 'Añadir inversión');
 
-    await w.find('input[placeholder="Monto a añadir"]').setValue('250');
+    await w.find('input[placeholder="Añadir"]').setValue('250');
     await w.find('.modal input[placeholder="Nota (opcional)"]').setValue('inyección extra');
     expect(w.find('.modal select').exists()).toBe(false);
     await clickEnModal(w, 'Añadir inversión');
@@ -295,7 +295,7 @@ describe('CajaView: sacar y meter dinero', () => {
     const errSpy = vi.spyOn(toast, 'error').mockImplementation(() => {});
     const w = await montar();
     await clickBoton(w, 'Añadir inversión');
-    await w.find('input[placeholder="Monto a añadir"]').setValue('1e999');
+    await w.find('input[placeholder="Añadir"]').setValue('1e999');
     await clickEnModal(w, 'Añadir inversión');
     expect(errSpy).toHaveBeenCalled();
     expect(await db.capital.count()).toBe(0);
@@ -306,12 +306,12 @@ describe('CajaView: sacar y meter dinero', () => {
   it('cancelar sacar y meter no escribe nada', async () => {
     const w = await montar();
     await clickBoton(w, 'Retirar ganancias');
-    await w.find('input[placeholder="Monto a retirar"]').setValue('100');
+    await w.find('input[placeholder="Retirar"]').setValue('100');
     await clickEnModal(w, 'Cancelar');
     expect(useUIStore().retiroAbierto).toBe(false);
 
     await clickBoton(w, 'Añadir inversión');
-    await w.find('input[placeholder="Monto a añadir"]').setValue('100');
+    await w.find('input[placeholder="Añadir"]').setValue('100');
     await clickEnModal(w, 'Cancelar');
     expect(useUIStore().aporteAbierto).toBe(false);
     expect(await db.retiros.count()).toBe(0);
@@ -343,11 +343,11 @@ describe('CajaView: puedes sacar ahora y por cobrar', () => {
     await cargarCapital();
 
     const w = await montar();
-    await esperar(() => w.text().includes('Por cobrar a clientes'));
+    await esperar(() => w.text().includes('Por cobrar'));
     // Disponible del dueño 2000 (ganancia 1000 + dinero metido 1000) y
     // en caja 2000: puede sacar 2000; deben 300 los clientes.
     expect(w.text()).toContain('Inversión:$1,000.00');
-    expect(w.text()).toContain('Por cobrar a clientes: $300.00');
+    expect(w.text()).toContain('Por cobrar $300.00');
     w.unmount();
   });
 
@@ -357,8 +357,8 @@ describe('CajaView: puedes sacar ahora y por cobrar', () => {
     await cargarCapital();
 
     const w = await montar();
-    await esperar(() => w.text().includes('Por cobrar a clientes'));
-    expect(w.text()).toContain('Por cobrar a clientes: $0.00');
+    await esperar(() => w.text().includes('Por cobrar'));
+    expect(w.text()).toContain('Por cobrar $0.00');
     w.unmount();
   });
 
@@ -383,9 +383,9 @@ describe('CajaView: puedes sacar ahora y por cobrar', () => {
     await cargarCapital();
 
     const w = await montar();
-    await esperar(() => w.text().includes('Por cobrar a clientes'));
+    await esperar(() => w.text().includes('Por cobrar'));
     // Por cobrar 0 (vivo, no la foto del cierre).
-    expect(w.text()).toContain('Por cobrar a clientes: $0.00');
+    expect(w.text()).toContain('Por cobrar $0.00');
     w.unmount();
   });
 });
@@ -516,14 +516,14 @@ describe('CajaView (HITO 3, P17/E12): historial único', () => {
 
     // Búsqueda por concepto (patrón de Ventas: nombre + fecha + monto).
     await w.find('#hist-tipo').setValue('Todos');
-    await w.find('input[aria-label="Buscar en el historial"]').setValue('taxi');
+    await w.find('input[aria-label="Buscar en el historial (nombre, fecha, monto)"]').setValue('taxi');
     await flushPromises();
     expect(w.text()).toContain('Taxi');
     expect(w.text()).not.toContain('Gasto personal');
     expect(w.text()).not.toContain('Recibo de luz');
 
     // Búsqueda por monto.
-    await w.find('input[aria-label="Buscar en el historial"]').setValue('300');
+    await w.find('input[aria-label="Buscar en el historial (nombre, fecha, monto)"]').setValue('300');
     await flushPromises();
     expect(w.text()).toContain('Gasto personal');
     expect(w.text()).not.toContain('Taxi');

@@ -2,7 +2,7 @@
   <!-- 1. MI TIENDA -->
   <div v-if="ui.ajustesSeccion === 'tienda'" data-seccion="tienda">
     <div class="set-row">
-      <label class="lbl" for="aj-nombre"><icon name="store" :size="18"></icon> Nombre de tienda</label>
+      <label class="lbl" for="aj-nombre"><icon name="store" :size="18"></icon> Nombre</label>
       <input
         class="u-95d0ec08"
         id="aj-nombre"
@@ -14,7 +14,7 @@
       />
     </div>
     <div class="set-row">
-      <label class="lbl" for="aj-direccion"><icon name="map-pin" :size="18"></icon> Dirección (lista de precios)</label>
+      <label class="lbl" for="aj-direccion"><icon name="map-pin" :size="18"></icon> Dirección</label>
       <input
         class="u-95d0ec08"
         id="aj-direccion"
@@ -39,7 +39,7 @@
       />
     </div>
     <div class="set-row">
-      <label class="lbl" for="aj-grupo-wa"><icon name="message-circle" :size="18"></icon> Grupo de WhatsApp</label>
+      <label class="lbl" for="aj-grupo-wa"><icon name="message-circle" :size="18"></icon> WhatsApp</label>
       <input
         class="u-95d0ec08"
         id="aj-grupo-wa"
@@ -59,7 +59,7 @@
   <!-- 2. PANTALLA -->
   <div v-if="ui.ajustesSeccion === 'pantalla'" data-seccion="pantalla">
     <div class="set-row">
-      <span class="lbl"><icon name="list" :size="18"></icon> Tamaño de letra</span>
+      <span class="lbl"><icon name="list" :size="18"></icon> Letra</span>
       <div class="u-4796ccb5">
         <button
           class="font-scale-btn"
@@ -79,10 +79,8 @@
         </button>
       </div>
     </div>
-    <div class="font-preview" :style="{ fontSize: 'calc(0.9rem * ' + Number(cfg.fontScale) + ')' }">
-      Así se ve el texto con este tamaño
-    </div>
-    <div class="u-575a03b1">Aumenta o reduce el tamaño de todas las letras de la app (1× a 2×).</div>
+    <div class="font-preview" :style="{ fontSize: 'calc(0.9rem * ' + Number(cfg.fontScale) + ')' }">Así se ve</div>
+    <div class="u-575a03b1">Toda la app · 1× a 2×</div>
 
     <div class="set-row">
       <span class="lbl"><icon name="sun" :size="18"></icon> Tema</span>
@@ -112,18 +110,14 @@
     </div>
     <div class="u-575a03b1">
       <template v-if="cfg.tema === 'auto'">
-        Automático sigue el tema del teléfono: ahora se ve en
-        {{ configStore.temaEfectivo === 'dark' ? 'oscuro' : 'claro' }} y cambiará solo cuando cambie el sistema.
+        Sigue al teléfono: ahora {{ configStore.temaEfectivo === 'dark' ? 'oscuro' : 'claro' }}.
       </template>
-      <template v-else>
-        El tema queda fijo en {{ cfg.tema === 'dark' ? 'oscuro' : 'claro' }} aunque el teléfono cambie. Con Automático
-        sigue al sistema.
-      </template>
-      El botón del encabezado fija el tema contrario al que se está viendo.
+      <template v-else> Fijo en {{ cfg.tema === 'dark' ? 'oscuro' : 'claro' }}. Automático sigue al sistema. </template>
+      Botón superior: fija el contrario.
     </div>
 
     <div class="set-row">
-      <span class="lbl"><icon name="search" :size="18"></icon> Búsqueda global</span>
+      <span class="lbl"><icon name="search" :size="18"></icon> Buscador</span>
       <label class="switch">
         <input
           type="checkbox"
@@ -137,7 +131,7 @@
         <span class="slider"></span>
       </label>
     </div>
-    <div class="u-bdfb3808">Muestra u oculta el buscador global en la barra superior.</div>
+    <div class="u-bdfb3808">En la barra superior.</div>
   </div>
 </template>
 

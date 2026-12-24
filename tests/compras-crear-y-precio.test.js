@@ -186,7 +186,7 @@ describe('A2) cancelar el alta desde Compras no contamina el siguiente alta', ()
     await w.find('#prod-nombre').setValue('Queso');
     await w.find('#prod-precio').setValue('500');
     await botonConTexto(w, 'Guardar').trigger('click');
-    await esperar(() => w.text().includes('Registrar compra de este producto'));
+    await esperar(() => w.text().includes('Registrar compra'));
     expect(router.currentRoute.value.name).toBe('inventario');
     w.unmount();
   });
@@ -227,13 +227,13 @@ describe('B) modificar el precio de venta desde la compra', () => {
 
     await w.find('#compra-cantidad').setValue('10');
     await w.find('#compra-costo').setValue('2');
-    await botonConTexto(w, 'Modificar precio de venta').trigger('click');
+    await botonConTexto(w, 'Precio venta').trigger('click');
     await flushPromises();
     // El editor arranca con el precio actual.
     expect(w.find('#compra-precio-venta').element.value).toBe('200');
     await w.find('#compra-precio-venta').setValue('250');
     await db.cambios.clear();
-    await botonConTexto(w, 'Guardar precio').trigger('click');
+    await botonConTexto(w, 'Guardar').trigger('click');
     await esperar(() => w.text().includes('$250.00'));
 
     // Guardado en BD por la vía de producto, sin borrar otros campos,
@@ -266,12 +266,12 @@ describe('B) modificar el precio de venta desde la compra', () => {
     const w = await montarComprasConProducto();
     await w.find('#compra-cantidad').setValue('3');
     await w.find('#compra-costo').setValue('5');
-    await botonConTexto(w, 'Modificar precio de venta').trigger('click');
+    await botonConTexto(w, 'Precio venta').trigger('click');
     await flushPromises();
 
     for (const invalido of ['0', '-5', '']) {
       await w.find('#compra-precio-venta').setValue(invalido);
-      await botonConTexto(w, 'Guardar precio').trigger('click');
+      await botonConTexto(w, 'Guardar').trigger('click');
       await pausa(150);
       await flushPromises();
       expect((await db.productos.get('p1')).precio).toBe(200);
@@ -294,10 +294,10 @@ describe('B) modificar el precio de venta desde la compra', () => {
     const w = await montarComprasConProducto();
     await w.find('#compra-cantidad').setValue('3');
     await w.find('#compra-costo').setValue('5');
-    await botonConTexto(w, 'Modificar precio de venta').trigger('click');
+    await botonConTexto(w, 'Precio venta').trigger('click');
     await flushPromises();
     await w.find('#compra-precio-venta').setValue('999');
-    await botonConTexto(w, 'Cancelar edición de precio').trigger('click');
+    await botonConTexto(w, 'Cancelar').trigger('click');
     await flushPromises();
     expect((await db.productos.get('p1')).precio).toBe(200);
     expect(w.find('#compra-cantidad').element.value).toBe('3');

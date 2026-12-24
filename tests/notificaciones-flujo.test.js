@@ -114,7 +114,7 @@ describe('aviso de copia fuera pendiente: título y cuerpo', () => {
     await useNotificacionesStore().chequearNotificaciones();
     expect(avisos()).toContainEqual([
       'Copia fuera del teléfono pendiente',
-      'llevas 10 días sin copia fuera del teléfono: comparte un respaldo (Ajustes → Datos y seguridad) o sincroniza con la nube. La copia automática vive en este teléfono y no te salva si lo pierdes.',
+      'llevas 10 días sin copia fuera del teléfono: comparte un respaldo (Ajustes → Datos) o sincroniza con la nube. La copia automática vive en este teléfono y no te salva si lo pierdes.',
     ]);
   });
 });

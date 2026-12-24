@@ -310,7 +310,7 @@ describe('VentasView: historial busca por fecha y total', () => {
   it('resultado del buscador: role=button y Enter agrega al carrito', async () => {
     await sembrar();
     const w = await montarVentas();
-    const input = w.find('input[placeholder="Buscar producto por nombre o código..."]');
+    const input = w.find('input[placeholder="Buscar producto..."]');
     await input.trigger('focus');
     await input.setValue('pan');
     await flushPromises();
@@ -347,7 +347,7 @@ describe('VentasView: deshacer limpiar carrito', () => {
 
     const w = mount(VentasView, { global: { components: { Icon: AppIcon }, stubs: { teleport: true } } });
     await flushPromises();
-    const btn = w.findAll('button').filter((b) => b.text().includes('Limpiar carrito'));
+    const btn = w.findAll('button').filter((b) => b.text().includes('Limpiar'));
     expect(btn.length).toBeGreaterThan(0);
     await btn[0].trigger('click');
     await flushPromises();
@@ -402,7 +402,7 @@ describe('VentasView: modal de cobro accesible', () => {
     expect(box.attributes('aria-label')).toBe('Cobrar venta');
     const pie = w.find('.cobro-pie');
     expect(pie.exists()).toBe(true);
-    expect(pie.text()).toContain('Confirmar pago');
+    expect(pie.text()).toContain('Confirmar');
     // Oleada 1 ventas: el foco va al diálogo, no al campo (el teclado
     // solo sale al tocar «Dinero recibido»; los chips son el camino).
     expect(document.activeElement?.classList.contains('cobro-box')).toBe(true);

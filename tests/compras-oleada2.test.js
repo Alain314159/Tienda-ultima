@@ -396,7 +396,7 @@ describe('fecha plegada retroactiva (frente 48)', () => {
     await w.find('#compra-fecha').setValue(dia(40));
     await flushPromises();
     expect(w.text()).toContain('Ese día ya está cerrado. Regístralo con fecha de hoy.');
-    await botonTexto(w, 'Registrar con fecha de hoy').trigger('click');
+    await botonTexto(w, 'Registrar hoy').trigger('click');
     await flushPromises();
     await guardar(w);
     await esperar(() => useComprasStore().compras.length === 1);
@@ -578,7 +578,7 @@ describe('corregir compra ya vendida', () => {
   it('desde el historial: «Corregir costo» abre un diálogo con frase y guarda', async () => {
     await sembrarVendida();
     const w = await montar();
-    await botonTexto(w, 'Corregir costo').trigger('click');
+    await botonTexto(w, 'Corregir').trigger('click');
     await flushPromises();
     expect(document.body.textContent).toContain('Corregir costo de la compra');
     expect(document.body.textContent).toContain('ya salieron 5 y quedan 5');

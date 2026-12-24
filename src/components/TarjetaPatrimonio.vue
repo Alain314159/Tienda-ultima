@@ -1,20 +1,20 @@
 <template>
-  <!-- Valor estimado de la tienda (oleada 2, frente 06): desde
+  <!-- Valor de la tienda (oleada 2, frente 06): desde
        balanceGeneral de todo el historial, calculado en
        memoria al montar Caja. La mercancía cuenta a costo, nunca a
        precio de venta; lo fiado no es dinero en la mano. -->
   <div class="balance verde">
-    <h2 class="lbl"><icon name="trend" :size="14" color="#fff"></icon> Valor estimado de la tienda</h2>
+    <h2 class="lbl"><icon name="trend" :size="14" color="#fff"></icon> Valor de la tienda</h2>
     <div v-if="cargando" class="det">Calculando…</div>
     <div v-else-if="error" class="det">
       No se pudo calcular.
-      <button class="link-btn" @click="cargar">Toca para reintentar</button>
+      <button class="link-btn" @click="cargar"><icon name="refresh" :size="14"></icon> Reintentar</button>
     </div>
     <div v-else-if="datos && datos.vacio" class="sub">Sin movimientos todavía.</div>
     <template v-else-if="datos">
       <div class="val" :class="{ neg: datos.bg.totalPatrimonio < 0 }">{{ fmt(datos.bg.totalPatrimonio) }}</div>
       <p v-if="datos.bg.totalPatrimonio < 0" class="sub">Debe más de lo que tiene.</p>
-      <p v-else class="sub">Caja + costo del inventario + por cobrar.</p>
+      <p v-else class="sub">Caja + inventario a costo + por cobrar</p>
       <div class="sacos" style="grid-template-columns: 1fr">
         <button type="button" class="saco" :aria-expanded="abierto" @click="abierto = !abierto">
           <span class="saco-lbl">
@@ -31,17 +31,16 @@
         <span>Efectivo en caja</span><b>{{ fmt(datos.bg.caja) }}</b>
       </div>
       <div class="row">
-        <span>Costo del inventario</span><b>{{ fmt(datos.bg.inventario) }}</b>
+        <span>Inventario a costo</span><b>{{ fmt(datos.bg.inventario) }}</b>
       </div>
       <div class="row">
         <span>Por cobrar</span><b>{{ fmt(datos.bg.porCobrar) }}</b>
       </div>
       <div v-if="datos.bg.banco + datos.bg.tarjeta !== 0" class="row">
-        <span>Banco/tarjeta (ventas anteriores)</span><b>{{ fmt(datos.bg.banco + datos.bg.tarjeta) }}</b>
+        <span>Banco/tarjeta (antes)</span><b>{{ fmt(datos.bg.banco + datos.bg.tarjeta) }}</b>
       </div>
       <div v-if="datos.bg.fueraCaja !== 0" class="row">
-        <span>Menos: cuentas por pagar y gastos pagados por fuera de caja</span
-        ><b class="neg">-{{ fmt(datos.bg.fueraCaja) }}</b>
+        <span>Menos: por pagar + gastos fuera de caja</span><b class="neg">-{{ fmt(datos.bg.fueraCaja) }}</b>
       </div>
       <div class="row total">
         <span>Total</span><b>{{ fmt(datos.bg.totalPatrimonio) }}</b>
@@ -58,9 +57,7 @@
       <div class="row">
         <span>
           {{ datos.ganado < 0 ? 'Pérdida acumulada' : 'Ganancia acumulada' }}
-          <span v-if="datos.dejadoEnTienda > 0" class="det">
-            (incluye {{ fmt(datos.dejadoEnTienda) }} de ganancias capitalizadas)
-          </span>
+          <span v-if="datos.dejadoEnTienda > 0" class="det"> (capitalizadas {{ fmt(datos.dejadoEnTienda) }}) </span>
         </span>
         <b :class="datos.ganado < 0 ? 'neg' : 'pos'">{{ fmt(datos.ganado) }}</b>
       </div>
@@ -76,17 +73,14 @@
       </div>
 
       <p v-if="datos.dejadoAMedias > 0" class="det">
-        Hay {{ fmt(datos.dejadoAMedias) }} de ganancias capitalizadas con registro incompleto tras la sincronización; no
-        se incluye como capitalizada hasta resolverlo en Caja.
+        Capitalizadas incompletas ({{ fmt(datos.dejadoAMedias) }}): no cuentan hasta resolver en Caja.
       </p>
-      <p class="det">Inventario a costo, no a precio de venta.</p>
+      <p class="det">Inventario a costo.</p>
       <p v-if="datos.sinCosto.lotes > 0" class="det">
-        Hay {{ datos.sinCosto.lotes }} producto(s) sin costo registrado; se valoran en $0. Registra su costo en
-        Inventario para completar el cálculo.
+        {{ datos.sinCosto.lotes }} sin costo = $0. Pon costo en Inventario.
       </p>
       <p v-if="datos.bg.fueraCaja !== 0" class="det">
-        Incluye lo que aún se debe a proveedores y los gastos pagados con fondos personales; estos últimos ya fueron
-        asumidos y no representan una deuda pendiente contigo.
+        Por pagar a proveedores + gastos personales (ya asumidos, no es deuda contigo).
       </p>
     </template>
   </div>

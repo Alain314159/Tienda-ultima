@@ -208,7 +208,7 @@ describe('VentasView: Agotados nombrada, contador y Enter ambiguo', () => {
     expect(wrapper.text()).toContain('1 resultado');
     expect(wrapper.text()).toContain('Agotados');
     expect(wrapper.text()).toContain('Café · Sin stock');
-    const boton = wrapper.findAll('button').find((b) => b.text().trim() === 'Registrar compra');
+    const boton = wrapper.findAll('button').find((b) => b.text().trim() === 'Comprar');
     expect(boton).toBeTruthy();
     await boton.trigger('click');
     await flushPromises();
@@ -227,7 +227,7 @@ describe('VentasView: Agotados nombrada, contador y Enter ambiguo', () => {
 
     expect(wrapper.text()).toContain('«Café» está agotado');
     expect(wrapper.text()).toContain('está agotado');
-    expect(wrapper.text()).toContain('Registrar compra de «Café»');
+    expect(wrapper.text()).toContain('Comprar «Café»');
     expect(wrapper.text()).not.toContain('Crear «cafe» como producto nuevo');
     wrapper.unmount();
   });
@@ -268,7 +268,7 @@ describe('VentasView: Agotados nombrada, contador y Enter ambiguo', () => {
     await input.trigger('keyup.enter');
     await flushPromises();
     expect(ventas.carrito).toHaveLength(0);
-    expect(wrapper.text()).toContain('Hay varios parecidos: toca el que quieres');
+    expect(wrapper.text()).toContain('Varios parecidos: elige uno');
     expect(wrapper.find('.drop-item.seleccionado').exists()).toBe(true);
 
     // Con el exacto en el catálogo, Enter añade el exacto.

@@ -99,7 +99,7 @@ describe('CajaView: arqueo de caja', () => {
     const errSpy = vi.spyOn(toast, 'error').mockImplementation(() => {});
     const w = await montar();
     await abrirArqueo(w);
-    const input = w.find('input[placeholder="Contado físico en caja"]');
+    const input = w.find('input[placeholder="Contado"]');
     await clickSubmitArqueo(w);
     await input.setValue('1e999');
     await clickSubmitArqueo(w);
@@ -113,7 +113,7 @@ describe('CajaView: arqueo de caja', () => {
     vi.spyOn(toast, 'success').mockImplementation(() => {});
     const w = await montar();
     await abrirArqueo(w);
-    await w.find('input[placeholder="Contado físico en caja"]').setValue('1200');
+    await w.find('input[placeholder="Contado"]').setValue('1200');
     await flushPromises();
     // Diferencia en vivo junto al formulario: por eso ya no hay
     // confirmación intermedia que la repita (QUITAR 2, 2026-12-22).
@@ -136,7 +136,7 @@ describe('CajaView: arqueo de caja', () => {
     expect(useCajaStore().saldoCaja).toBe(1200);
     // Historial visible y form reseteado
     expect(w.text()).toContain('1,200.00');
-    expect(w.find('input[placeholder="Contado físico en caja"]').element.value).toBe('');
+    expect(w.find('input[placeholder="Contado"]').element.value).toBe('');
     w.unmount();
   });
 
@@ -144,7 +144,7 @@ describe('CajaView: arqueo de caja', () => {
     vi.spyOn(toast, 'success').mockImplementation(() => {});
     const w = await montar();
     await abrirArqueo(w);
-    await w.find('input[placeholder="Contado físico en caja"]').setValue('950');
+    await w.find('input[placeholder="Contado"]').setValue('950');
     await flushPromises();
     expect(w.text()).toContain('Falta');
     expect(w.text()).toContain('$50.00');
@@ -162,7 +162,7 @@ describe('CajaView: arqueo de caja', () => {
     vi.spyOn(toast, 'success').mockImplementation(() => {});
     const w = await montar();
     await abrirArqueo(w);
-    await w.find('input[placeholder="Contado físico en caja"]').setValue('1000');
+    await w.find('input[placeholder="Contado"]').setValue('1000');
     await flushPromises();
     expect(w.text()).toContain('Cuadra');
 

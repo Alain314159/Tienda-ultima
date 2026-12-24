@@ -243,8 +243,8 @@ describe('punto 10: crear producto ofrece registrar su compra', () => {
     await w.find('#prod-nombre').setValue('Azúcar');
     await w.find('#prod-precio').setValue('250');
     await botonConTexto(w, 'Guardar').trigger('click');
-    await esperar(() => w.text().includes('Registrar compra de este producto'));
-    expect(w.text()).toContain('quedó creado sin stock');
+    await esperar(() => w.text().includes('Registrar compra'));
+    expect(w.text()).toContain('sin stock');
     const productos = await db.productos.toArray();
     expect(productos).toHaveLength(1);
     expect(await db.lotes.toArray()).toHaveLength(0); // sin stock: no se tocó la regla

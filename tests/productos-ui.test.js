@@ -114,11 +114,11 @@ async function clickGuardar(w, cond) {
 
 /** Llena el formulario de producto por el DOM. */
 async function llenarForm(w, o = {}) {
-  if (o.nombre !== undefined) await w.find('input[placeholder="Nombre del producto"]').setValue(o.nombre);
-  if (o.precio !== undefined) await w.find('input[placeholder="Precio de venta"]').setValue(o.precio);
+  if (o.nombre !== undefined) await w.find('input[placeholder="Nombre"]').setValue(o.nombre);
+  if (o.precio !== undefined) await w.find('input[placeholder="Precio"]').setValue(o.precio);
   if (o.stockMin !== undefined) await w.find('input[placeholder="Stock mín."]').setValue(o.stockMin);
-  if (o.unidad !== undefined) await w.find('input[placeholder^="Unidad (opcional"]').setValue(o.unidad);
-  if (o.nota !== undefined) await w.find('textarea[placeholder^="Nota interna"]').setValue(o.nota);
+  if (o.unidad !== undefined) await w.find('input[placeholder^="und, kg"]').setValue(o.unidad);
+  if (o.nota !== undefined) await w.find('textarea[placeholder="Nota"]').setValue(o.nota);
 }
 
 async function sembrarProducto(p) {
@@ -318,8 +318,8 @@ describe('InventarioView: editar producto', () => {
     await botonSheet(w, 'Editar').trigger('click');
     await flushPromises();
     // Prefill completo
-    expect(w.find('input[placeholder="Nombre del producto"]').element.value).toBe('Viejo nombre');
-    expect(w.find('input[placeholder="Precio de venta"]').element.value).toBe('10');
+    expect(w.find('input[placeholder="Nombre"]').element.value).toBe('Viejo nombre');
+    expect(w.find('input[placeholder="Precio"]').element.value).toBe('10');
     await llenarForm(w, { nombre: 'Nombre nuevo', precio: '15' });
     await clickGuardar(w, () => useProductosStore().productos.find((p) => p.id === 'p1')?.nombre === 'Nombre nuevo');
 
@@ -354,7 +354,7 @@ describe('InventarioView: lista y filtros', () => {
 
     await w.find('input[placeholder="Buscar..."]').setValue('zzz');
     await flushPromises();
-    expect(w.text()).toContain('Sin productos');
+    expect(w.text()).toContain('Sin coincidencias.');
     w.unmount();
   });
 
@@ -378,7 +378,7 @@ describe('InventarioView: lista y filtros', () => {
     const w = await montar();
     await w
       .findAll('.chart-toggle button')
-      .filter((b) => b.text().includes('Con existencia'))[0]
+      .filter((b) => b.text().includes('Existencia'))[0]
       .trigger('click');
     await flushPromises();
     expect(w.findAll('.inv-group').length).toBe(1);
@@ -470,7 +470,7 @@ describe('InventarioView: lista y filtros', () => {
     const w = await montar();
     await w.find('.inv-head').trigger('click');
     await flushPromises();
-    expect(w.text()).toContain('Sin mercancía comprada (stock 0)');
+    expect(w.text()).toContain('Sin compra · stock 0');
     w.unmount();
   });
 });
@@ -495,7 +495,7 @@ describe('InventarioView: sugerencias y normalización', () => {
 
     const w = await montar();
     expect(w.find('.sugerencias').exists()).toBe(false);
-    await w.find('input[placeholder="Nombre del producto"]').setValue('acei');
+    await w.find('input[placeholder="Nombre"]').setValue('acei');
     await flushPromises();
     expect(w.text()).toContain('¿Quisiste decir…?');
     expect(w.text()).toContain('Aceite de oliva');
@@ -509,7 +509,7 @@ describe('InventarioView: sugerencias y normalización', () => {
       .filter((b) => b.text() === 'Aceite vegetal')[0]
       .trigger('click');
     await flushPromises();
-    expect(w.find('input[placeholder="Nombre del producto"]').element.value).toBe('Aceite vegetal');
+    expect(w.find('input[placeholder="Nombre"]').element.value).toBe('Aceite vegetal');
     // El duplicado exacto ya no se sugiere (lo rechaza el guardado)
     expect(w.find('.sugerencias').exists()).toBe(false);
     w.unmount();
@@ -552,8 +552,8 @@ describe('InventarioView: pulsación larga', () => {
     await botonSheet(w, 'Editar').trigger('click');
     await flushPromises();
     expect(w.find('#prod-nombre').exists()).toBe(true);
-    expect(w.find('input[placeholder="Nombre del producto"]').element.value).toBe('Harina');
-    expect(w.find('input[placeholder="Precio de venta"]').element.value).toBe('30');
+    expect(w.find('input[placeholder="Nombre"]').element.value).toBe('Harina');
+    expect(w.find('input[placeholder="Precio"]').element.value).toBe('30');
     w.unmount();
   });
 

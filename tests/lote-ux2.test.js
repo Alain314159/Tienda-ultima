@@ -179,7 +179,7 @@ describe('E18: pista visible de la pulsación larga en Inventario', () => {
     await useProductosStore().cargarProductos();
     await useLotesStore().cargarLotes();
     const w = await montar(InventarioView);
-    expect(w.text()).toContain('Mantén pulsado un producto para editarlo o archivarlo');
+    expect(w.text()).toContain('Pulsación larga o ⋯: editar/archivar');
     w.unmount();
   });
 });
@@ -193,7 +193,7 @@ describe('E19: vacío de búsqueda con botón «Crear producto en Inventario»',
     await sembrarLote({ id: 'l1', productoId: 'p1', cantidadInicial: 5, cantidadVendida: 5 });
     await cargarVentas();
     const w = await montar(VentasView);
-    const input = w.find('input[placeholder="Buscar producto por nombre o código..."]');
+    const input = w.find('input[placeholder="Buscar producto..."]');
     await input.trigger('focus');
     await input.setValue('fantasma');
     await flushPromises();
@@ -204,7 +204,7 @@ describe('E19: vacío de búsqueda con botón «Crear producto en Inventario»',
     expect(w.text()).toContain('está agotado');
     expect(w.text()).not.toContain('Sin coincidencias');
     expect(w.findAll('button').filter((b) => b.text().includes('como producto nuevo'))).toHaveLength(0);
-    const btn = w.findAll('button').filter((b) => b.text().trim() === 'Registrar compra de «Fantasma»');
+    const btn = w.findAll('button').filter((b) => b.text().trim() === 'Comprar «Fantasma»');
     expect(btn.length).toBe(1);
     await btn[0].trigger('click');
     await flushPromises();
@@ -218,12 +218,12 @@ describe('E19: vacío de búsqueda con botón «Crear producto en Inventario»',
   it('Ventas: sin ninguna coincidencia el texto es «Sin coincidencias» y el botón también está', async () => {
     await cargarVentas();
     const w = await montar(VentasView);
-    const input = w.find('input[placeholder="Buscar producto por nombre o código..."]');
+    const input = w.find('input[placeholder="Buscar producto..."]');
     await input.trigger('focus');
     await input.setValue('zzz');
     await flushPromises();
     expect(w.text()).toContain('Sin coincidencias');
-    expect(w.text()).toContain('Crear producto en Inventario');
+    expect(w.text()).toContain('Crear producto');
     w.unmount();
   });
 
@@ -279,8 +279,8 @@ describe('P19: etiquetas', () => {
     expect(w.text()).not.toContain('Compartir lista');
     useUIStore().shareSheetAbierto = true;
     await flushPromises();
-    expect(w.text()).toContain('Compartir lista de precios');
-    expect(w.text()).toContain('Copiar lista de precios');
+    expect(w.text()).toContain('Compartir precios');
+    expect(w.text()).toContain('Copiar precios');
     expect(w.text()).toContain('Compartir existencia');
     w.unmount();
   });
@@ -324,7 +324,7 @@ describe('P19: etiquetas', () => {
     expect(w.find('[aria-label="Anular compra de Aceite"]').exists()).toBe(false);
     const corregir = w.find('[aria-label="Corregir costo de la compra de Aceite"]');
     expect(corregir.exists()).toBe(true);
-    expect(corregir.text()).toContain('Corregir costo');
+    expect(corregir.text()).toContain('Corregir');
     w.unmount();
   });
 });
@@ -336,7 +336,7 @@ describe('P20: estados vacíos con explicación + acción', () => {
   it('Ventas: «Aún no hay ventas. Registra la primera desde el buscador de arriba.»', async () => {
     await cargarVentas();
     const w = await montar(VentasView);
-    expect(w.text()).toContain('Aún no hay ventas. Registra la primera desde el buscador de arriba.');
+    expect(w.text()).toContain('Sin ventas todavía.');
     w.unmount();
   });
 
@@ -353,14 +353,14 @@ describe('P20: estados vacíos con explicación + acción', () => {
     const w = await montar(VentasView);
     await w.find('input[placeholder="Buscar en historial..."]').setValue('zzz');
     await flushPromises();
-    expect(w.text()).toContain('Sin coincidencias en todo el historial.');
+    expect(w.text()).toContain('Sin coincidencias.');
     w.unmount();
   });
 
   it('Compras: «Aún no hay compras. Registra la primera desde el buscador de arriba.»', async () => {
     await cargarCompras();
     const w = await montar(ComprasView);
-    expect(w.text()).toContain('Aún no hay compras. Registra la primera desde el buscador de arriba.');
+    expect(w.text()).toContain('Sin compras todavía.');
     w.unmount();
   });
 
@@ -368,7 +368,7 @@ describe('P20: estados vacíos con explicación + acción', () => {
     await useProductosStore().cargarProductos();
     await useLotesStore().cargarLotes();
     const w = await montar(InventarioView);
-    expect(w.text()).toContain('Aún no hay productos. Crea el primero con el botón de arriba.');
+    expect(w.text()).toContain('Sin productos. Crea el primero arriba.');
     w.unmount();
   });
 
@@ -378,14 +378,14 @@ describe('P20: estados vacíos con explicación + acción', () => {
     const w = await montar(CajaView);
     expect(w.text()).not.toContain('Sin socios registrados');
     expect(w.text()).toContain('Movimiento del dueño');
-    expect(w.text()).toContain('Aún no hay cierres de período.');
-    expect(w.text()).toContain('Aún no hay movimientos en caja.');
+    expect(w.text()).toContain('Sin cierres todavía.');
+    expect(w.text()).toContain('Sin movimientos todavía.');
     w.unmount();
   });
 
   it('Fiados: el vacío explica de dónde salen los fiados', async () => {
     const w = await montar(FiadosView);
-    expect(w.text()).toContain('Sin fiados pendientes. Los fiados se crean al cobrar una venta como fiado.');
+    expect(w.text()).toContain('Sin pendientes. Nacen al cobrar como fiado.');
     w.unmount();
   });
 
@@ -419,7 +419,7 @@ describe('P21: sentence case, tildes y abreviaturas', () => {
     expect(txt).toContain('Historial de ventas');
     expect(txt).not.toContain('Historial de Ventas');
     // «Cobrar venta» solo se renderiza con el carrito lleno.
-    const input = w.find('input[placeholder="Buscar producto por nombre o código..."]');
+    const input = w.find('input[placeholder="Buscar producto..."]');
     await input.trigger('focus');
     await input.setValue('pan');
     await flushPromises();
@@ -446,11 +446,11 @@ describe('P21: sentence case, tildes y abreviaturas', () => {
     const w = await montar(CajaView);
     // El botón de cierre dice «Cargando tus números…» hasta que la
     // carga de Caja termina: esperar su texto real, no el de carga.
-    await vi.waitFor(() => expect(w.text()).toContain('Cerrar período y empezar nuevo'), { timeout: 10000 });
+    await vi.waitFor(() => expect(w.text()).toContain('Cerrar período'), { timeout: 10000 });
     const txt = w.text();
     expect(txt).toContain('Movimiento del dueño');
     expect(txt).not.toContain('Agregar socio');
-    expect(txt).toContain('Arqueo de caja');
+    expect(txt).toContain('Arqueo');
     expect(txt).not.toContain('Arqueo de Caja');
     expect(txt).toContain('Cerrar período');
     expect(txt).not.toContain('Cerrar Período');
@@ -507,7 +507,7 @@ describe('P21: sentence case, tildes y abreviaturas', () => {
     await flushPromises();
     expect(w.text()).toContain('Categoría');
     expect(w.text()).not.toContain('Categoria');
-    expect(w.find('#gasto-categoria option[value=""]').text()).toBe('Sin categoría (se guarda como Otros)');
+    expect(w.find('#gasto-categoria option[value=""]').text()).toBe('Sin categoría (Otros)');
     w.unmount();
   });
 });

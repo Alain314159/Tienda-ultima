@@ -628,7 +628,7 @@ onBeforeUnmount(() => {
             La nube es un <strong>espejo</strong> de este teléfono, no un respaldo con historial: si borras o cambias
             algo aquí, en la siguiente sincronización también se borra o cambia allí y en el otro teléfono. Sirve como
             copia fuera si sincronizó hace poco; el respaldo con fecha para volver atrás es el archivo exportado
-            (Ajustes → Datos y seguridad).
+            (Ajustes → Datos).
           </p>
           <p v-if="resumen" class="nube-texto">{{ resumen }}</p>
           <p v-if="nube.avisoReloj" class="nube-aviso">{{ nube.avisoReloj }}</p>

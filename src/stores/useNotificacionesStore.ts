@@ -400,7 +400,7 @@ export const useNotificacionesStore = defineStore('notificaciones', () => {
       enviarNotif(
         'Copia fuera del teléfono pendiente',
         textoDias +
-          ' copia fuera del teléfono: comparte un respaldo (Ajustes → Datos y seguridad) o sincroniza con la nube. La copia automática vive en este teléfono y no te salva si lo pierdes.'
+          ' copia fuera del teléfono: comparte un respaldo (Ajustes → Datos) o sincroniza con la nube. La copia automática vive en este teléfono y no te salva si lo pierdes.'
       );
       configStore.cfg.ultimaNotifRespaldo = hoy;
       cambio = true;

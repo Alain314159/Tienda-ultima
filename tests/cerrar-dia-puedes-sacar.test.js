@@ -179,15 +179,15 @@ describe('cerrar el día no toca período ni ganancia', () => {
     await flushPromises();
     await vi.waitFor(() => expect(w.text()).toContain('Cerrar el día'));
     const texto = w.text();
-    expect(texto).toContain('No cierra el período');
+    expect(texto).toContain('no cierra el período');
     expect(texto).toContain('Cerrar el período');
     expect(texto).toContain('Registrar arqueo');
     expect(texto).toContain('Copia fuera');
-    expect(texto).toContain('Ventas de hoy');
+    expect(texto).toContain('Ventas hoy');
     expect(texto).not.toContain('Arquea la caja y cierra el período directamente');
     // #3 en Caja: patrimonio 1500 en mercancía, caja 0 → puedes sacar 0.
     expect(texto).toContain('Inversión:$1,500.00');
-    expect(texto).toContain('Solo se retira efectivo');
+    expect(texto).toContain('solo sale efectivo');
     w.unmount();
   });
 });

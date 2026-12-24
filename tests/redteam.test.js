@@ -420,9 +420,9 @@ describe('red-team: las vistas con UI restaurada montan sin reventar', () => {
     const { default: CajaView } = await import('../src/views/CajaView.vue');
     const wrapper = mount(CajaView, { global: { stubs: { teleport: true } } });
     await flushPromises();
-    expect(wrapper.text()).toContain('Arqueo de caja');
-    expect(wrapper.text()).toContain('Caja según sistema');
-    expect(wrapper.find('input[placeholder="Contado físico en caja"]').exists()).toBe(true);
+    expect(wrapper.text()).toContain('Arqueo');
+    expect(wrapper.text()).toContain('Sistema');
+    expect(wrapper.find('input[placeholder="Contado"]').exists()).toBe(true);
     wrapper.unmount();
   });
 
@@ -439,7 +439,7 @@ describe('red-team: las vistas con UI restaurada montan sin reventar', () => {
     await flushPromises();
     expect(wrapper.text()).not.toContain('Empaques (para compras)');
     expect(wrapper.text()).not.toContain('Precio por cantidad');
-    expect(wrapper.find('input[placeholder="Unidad (opcional: und, kg, lt...)"]').exists()).toBe(true);
+    expect(wrapper.find('input[placeholder="und, kg, lt..."]').exists()).toBe(true);
     // Ya no hay botones "+ Agregar" de subformularios
     expect(wrapper.findAll('button').filter((b) => b.text().includes('+ Agregar')).length).toBe(0);
     wrapper.unmount();

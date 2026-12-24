@@ -2,11 +2,11 @@
   <section v-if="sec === 'inventario'" class="fade-up">
     <h1 class="view-title">Inventario</h1>
     <div class="balance verde">
-      <div class="lbl"><icon name="package" :size="14" color="#fff"></icon> Costo del inventario</div>
+      <div class="lbl"><icon name="package" :size="14" color="#fff"></icon> Costo inventario</div>
       <div class="val">{{ fmt(valorInventario) }}</div>
       <div class="sub">
         {{ fmtCant(unidadesTotal) }} unidades · {{ lotesActivos.length }} lotes
-        <span v-if="lotesSinCosto > 0"> · {{ lotesSinCosto }} sin costo cuentan como $0</span>
+        <span v-if="lotesSinCosto > 0"> · {{ lotesSinCosto }} sin costo = $0</span>
       </div>
     </div>
 
@@ -23,7 +23,7 @@
       <!-- Lo diario delante (2026-12-22): CSV y compartir precios son
            ocasionales y viven en este menú plegado, no junto a Crear. -->
       <details class="u-531f9f01">
-        <summary>Más acciones</summary>
+        <summary>Más</summary>
         <button class="btn morado" @click="ajustePreciosAbierto = !ajustePreciosAbierto">
           <icon name="tag" :size="16" color="#fff"></icon> Ajustar precios
         </button>
@@ -53,19 +53,19 @@
          venta futuros: no mueve dinero de caja. -->
     <div v-if="ajustePreciosAbierto" class="card">
       <h2 class="card-title"><icon name="tag" :size="18" color="var(--pri-txt)"></icon> Ajustar precios</h2>
-      <p class="texto-08">Varios productos a la vez, con vista previa. No mueve la caja.</p>
-      <label class="fld-label" for="ajuste-precios-alcance">Productos a ajustar</label>
+      <p class="texto-08">En bloque · vista previa · no mueve caja</p>
+      <label class="fld-label" for="ajuste-precios-alcance">Alcance</label>
       <select id="ajuste-precios-alcance" v-model="ajustePreciosAlcance">
-        <option value="todos">Todos los productos activos</option>
-        <option value="lista">Solo los de la lista actual (búsqueda y filtro)</option>
+        <option value="todos">Todos</option>
+        <option value="lista">Solo lista actual</option>
       </select>
-      <label class="fld-label" for="ajuste-precios-modo">Tipo de ajuste</label>
+      <label class="fld-label" for="ajuste-precios-modo">Tipo</label>
       <select id="ajuste-precios-modo" v-model="ajustePreciosModo">
         <option value="porcentaje">Porcentaje (%)</option>
-        <option value="importe">Importe por producto</option>
+        <option value="importe">Importe</option>
       </select>
       <label class="fld-label" for="ajuste-precios-valor">
-        {{ ajustePreciosModo === 'porcentaje' ? 'Porcentaje de ajuste' : 'Importe de ajuste por producto' }}
+        {{ ajustePreciosModo === 'porcentaje' ? 'Porcentaje' : 'Importe' }}
       </label>
       <input
         id="ajuste-precios-valor"
@@ -76,14 +76,12 @@
         :placeholder="ajustePreciosModo === 'porcentaje' ? 'Ej. 10 para subir 10 %' : 'Ej. 5 para subir $5.00'"
         autocomplete="off"
       />
-      <p class="texto-08">Para bajar precios, escribe un número negativo (ej. -10).</p>
+      <p class="texto-08">Bajar: negativo (ej. -10)</p>
 
       <template v-if="ajustePreciosValorNumero !== 0">
         <p class="texto-09">
-          Vista previa: se ajustan {{ filasAjusteSeleccionadas.length }} de
-          {{ vistaPreviaAjuste.length }} productos<span v-if="filasAjusteOmitidas.length">
-            · {{ filasAjusteOmitidas.length }} se omiten (el motivo va en su fila)</span
-          >.
+          Vista previa: {{ filasAjusteSeleccionadas.length }} de {{ vistaPreviaAjuste.length
+          }}<span v-if="filasAjusteOmitidas.length"> · {{ filasAjusteOmitidas.length }} omitidos (motivo en fila)</span>
         </p>
         <div v-for="f in vistaPreviaAjusteMostrada" :key="f.id" class="inv-lote">
           <label>
@@ -102,8 +100,8 @@
           <span v-else>{{ fmt(f.antes) }} · {{ f.motivo }}</span>
         </div>
         <p v-if="vistaPreviaAjuste.length > vistaPreviaAjusteMostrada.length" class="texto-08">
-          Se muestran los primeros {{ vistaPreviaAjusteMostrada.length }} de {{ vistaPreviaAjuste.length }} productos;
-          el ajuste se aplica a los marcados de toda la lista.
+          Primeros {{ vistaPreviaAjusteMostrada.length }} de {{ vistaPreviaAjuste.length }} · aplica a marcados de toda
+          la lista
         </p>
       </template>
 
@@ -113,18 +111,15 @@
         :disabled="aplicandoAjustePrecios || filasAjusteSeleccionadas.length === 0"
         @click="pedirAplicarAjustePrecios"
       >
-        {{
-          aplicandoAjustePrecios ? 'Aplicando…' : 'Aplicar ajuste a ' + filasAjusteSeleccionadas.length + ' productos'
-        }}
+        {{ aplicandoAjustePrecios ? 'Aplicando…' : 'Aplicar (' + filasAjusteSeleccionadas.length + ')' }}
       </button>
       <button type="button" class="btn ghost" @click="ajustePreciosAbierto = false">Cerrar</button>
 
       <div v-if="ultimoLotePrecios" class="info-box">
         <p class="texto-09">
-          Último ajuste en bloque: {{ textoAjusteEnBloque(ultimoLotePrecios.modo, ultimoLotePrecios.valor) }} el
-          {{ fmtFH(ultimoLotePrecios.fecha) }}, en {{ ultimoLotePrecios.cantidad }}
-          {{ ultimoLotePrecios.cantidad === 1 ? 'producto' : 'productos' }}. Puedes deshacerlo entero; si un precio
-          cambió después del ajuste, ese producto no se toca.
+          Último: {{ textoAjusteEnBloque(ultimoLotePrecios.modo, ultimoLotePrecios.valor) }} ·
+          {{ fmtFH(ultimoLotePrecios.fecha) }} · {{ ultimoLotePrecios.cantidad }}
+          {{ ultimoLotePrecios.cantidad === 1 ? 'producto' : 'productos' }}. Deshacer no toca precios cambiados después.
         </p>
         <button
           type="button"
@@ -132,7 +127,7 @@
           :disabled="deshaciendoAjustePrecios"
           @click="pedirDeshacerAjustePrecios"
         >
-          {{ deshaciendoAjustePrecios ? 'Deshaciendo…' : 'Deshacer último ajuste en bloque' }}
+          {{ deshaciendoAjustePrecios ? 'Deshaciendo…' : 'Deshacer ajuste' }}
         </button>
       </div>
     </div>
@@ -140,9 +135,11 @@
     <!-- Conteo a medias (frente 44): el borrador vive solo en este
          teléfono; al volver a Inventario se ofrece seguir o descartar. -->
     <div v-if="conteoAMedias && !conteoAbierto" class="card">
-      <p>Tienes un conteo a medias: {{ conteoAMedias.contados }} de {{ conteoAMedias.total }} contados.</p>
+      <p>Conteo a medias: {{ conteoAMedias.contados }} de {{ conteoAMedias.total }}</p>
       <div class="grid2">
-        <button type="button" class="btn pri" @click="abrirConteo(true)">Seguir contando</button>
+        <button type="button" class="btn pri" @click="abrirConteo(true)">
+          <icon name="package" :size="15" color="#fff"></icon> Seguir
+        </button>
         <button type="button" class="btn ghost" @click="pedirDescartarConteo">Descartar</button>
       </div>
     </div>
@@ -157,7 +154,7 @@
          formulario de Caja, con el producto de la fila ya elegido. -->
     <div v-if="ajusteProductoId">
       <MermaAjuste :producto-id-inicial="ajusteProductoId" />
-      <button class="btn ghost" @click="ajusteProductoId = ''">Cerrar ajuste de stock</button>
+      <button class="btn ghost" @click="ajusteProductoId = ''">Cerrar</button>
     </div>
 
     <!-- FORMULARIO DE PRODUCTO (antes en ProductosView): modal centrado
@@ -175,12 +172,12 @@
           <DialogDescription class="sr-only">
             Nombre, precio, stock mínimo, unidad y código del producto.
           </DialogDescription>
-          <label class="fld-label" for="prod-nombre">Nombre del producto</label>
+          <label class="fld-label" for="prod-nombre">Nombre</label>
           <input
             id="prod-nombre"
             v-model="prodForm.nombre"
             type="text"
-            placeholder="Nombre del producto"
+            placeholder="Nombre"
             maxlength="120"
             autocorrect="on"
             autocapitalize="sentences"
@@ -192,14 +189,14 @@
               {{ s }}
             </button>
           </div>
-          <label class="fld-label" for="prod-precio">Precio de venta</label>
+          <label class="fld-label" for="prod-precio">Precio</label>
           <input
             id="prod-precio"
             v-model="prodForm.precio"
             type="number"
             inputmode="decimal"
             step="0.01"
-            placeholder="Precio de venta"
+            placeholder="Precio"
             autocomplete="off"
           />
           <!-- Favorito (#7, lote N1): aparece en la fila de favoritos de
@@ -207,7 +204,7 @@
                pulsación larga sobre el producto. -->
           <label class="u-23420132">
             <input id="prod-favorito" v-model="prodForm.favorito" type="checkbox" />
-            ★ Favorito (acceso rápido en Ventas)
+            ★ Favorito en Ventas
           </label>
           <!-- Crear corto (2026-12-22): nombre + precio + favorito; el
                resto queda plegado. Al editar se abre para verlo todo.
@@ -217,7 +214,7 @@
             :open="masDatosAbierto"
             @toggle="masDatosAbierto = ($event.target as HTMLDetailsElement).open"
           >
-            <summary>Más datos (opcional)</summary>
+            <summary>Más datos</summary>
             <label class="fld-label" for="prod-stockmin">Stock mínimo</label>
             <input
               id="prod-stockmin"
@@ -228,13 +225,13 @@
               placeholder="Stock mín."
               autocomplete="off"
             />
-            <label class="fld-label" for="prod-unidad">Unidad (opcional)</label>
+            <label class="fld-label" for="prod-unidad">Unidad</label>
             <input
               class="u-4d1411da"
               id="prod-unidad"
               v-model="prodForm.unidad"
               type="text"
-              placeholder="Unidad (opcional: und, kg, lt...)"
+              placeholder="und, kg, lt..."
               maxlength="20"
               autocorrect="on"
               autocapitalize="sentences"
@@ -245,17 +242,17 @@
            unidad de peso y de stock. -->
             <label class="u-23420132">
               <input id="prod-porpeso" v-model="prodForm.porPeso" type="checkbox" />
-              Se vende por peso (cantidades con decimales, ej. 0.5 lb)
+              Por peso (decimales, ej. 0.5 lb)
             </label>
 
-            <label class="fld-label" for="prod-codigo">Código de barras (opcional)</label>
+            <label class="fld-label" for="prod-codigo">Código</label>
             <input
               class="u-4d1411da"
               id="prod-codigo"
               v-model="prodForm.codigo"
               type="text"
               inputmode="text"
-              placeholder="EAN-13, UPC o Code128 (opcional)"
+              placeholder="EAN-13, UPC, Code128"
               maxlength="50"
               autocorrect="off"
               autocapitalize="off"
@@ -263,11 +260,11 @@
               autocomplete="off"
             />
 
-            <label class="fld-label" for="prod-nota">Nota interna (opcional)</label>
+            <label class="fld-label" for="prod-nota">Nota</label>
             <textarea
               id="prod-nota"
               v-model="prodForm.nota"
-              placeholder="Nota interna (opcional)"
+              placeholder="Nota"
               rows="2"
               maxlength="500"
               autocorrect="on"
@@ -285,9 +282,9 @@
     </DialogRoot>
 
     <div class="card">
-      <h2 class="card-title"><icon name="package" :size="18" color="var(--pri-txt)"></icon> Inventario por producto</h2>
+      <h2 class="card-title"><icon name="package" :size="18" color="var(--pri-txt)"></icon> Productos</h2>
       <!-- E18: pista visible de la pulsación larga (abre Editar/Archivar). -->
-      <div class="det u-4d1411da">Mantén pulsado un producto para editarlo o archivarlo, o pulsa ⋯ en su fila</div>
+      <div class="det u-4d1411da">Pulsación larga o ⋯: editar/archivar</div>
       <div class="search">
         <label class="sr-only" for="busq-prod">Buscar producto</label>
         <input
@@ -303,7 +300,7 @@
         <div class="chart-toggle u-8d25effd" role="group" aria-label="Filtrar por stock">
           <button :class="{ activo: filtroEfectivo === 'todos' }" @click="setFiltroStock('todos')">Todos</button>
           <button :class="{ activo: filtroEfectivo === 'con-existencia' }" @click="setFiltroStock('con-existencia')">
-            Con existencia
+            Existencia
           </button>
           <button :class="{ activo: filtroEfectivo === 'agotados' }" @click="setFiltroStock('agotados')">
             Agotados
@@ -314,20 +311,17 @@
           {{ mostrarArchivados ? 'Ocultar archivados' : 'Ver archivados' }}
         </button>
       </div>
-      <div v-if="busqProd.trim() && filtroEfectivo !== 'todos'" class="det">
-        Buscando en todo el inventario, también los agotados.
-      </div>
+      <div v-if="busqProd.trim() && filtroEfectivo !== 'todos'" class="det">Buscando en todo, también agotados</div>
       <div v-if="invAgrupado.length === 0" class="empty">
         <!-- Vacío veraz (ronda 2): con todo agotado y «Con existencia»
              puesto no se dice «aún no hay productos» — sí hay, están
              agotados — y se ofrece verlos. «Aún no hay» solo cuando
              de verdad no hay ningún producto activo. -->
-        <template v-if="busqProd.trim()">Sin productos que coincidan con la búsqueda o el filtro.</template>
+        <template v-if="busqProd.trim()">Sin coincidencias.</template>
         <template v-else-if="filtroEfectivo === 'con-existencia' && productosAgotados.length > 0">
-          No hay productos con existencia: tienes {{ productosAgotados.length }}
-          {{ productosAgotados.length === 1 ? 'producto agotado' : 'productos agotados' }}.
+          Sin existencia · {{ productosAgotados.length }} {{ productosAgotados.length === 1 ? 'agotado' : 'agotados' }}
           <div class="u-7f03210f">
-            <button class="btn ghost u-65dfb412" @click="setFiltroStock('agotados')">Ver los agotados</button>
+            <button class="btn ghost u-65dfb412" @click="setFiltroStock('agotados')">Ver agotados</button>
           </div>
         </template>
         <template v-else-if="productosStore.prodsActivos.length === 0 && productosStore.productos.length > 0">
@@ -337,10 +331,10 @@
           </div>
         </template>
         <template v-else-if="productosStore.prodsActivos.length === 0">
-          Aún no hay productos. Crea el primero con el botón de arriba.
+          Sin productos. Crea el primero arriba.
         </template>
         <template v-else>
-          Sin productos que coincidan con la búsqueda o el filtro.
+          Sin coincidencias.
           <div class="u-7f03210f">
             <button class="btn ghost u-65dfb412" @click="setFiltroStock('todos')">Ver todos</button>
           </div>
@@ -403,7 +397,7 @@
           </button>
         </div>
         <div v-if="invExpandido[g.id]" class="inv-lotes">
-          <div v-if="g.lotes.length === 0" class="empty u-81324c5e">Sin mercancía comprada (stock 0)</div>
+          <div v-if="g.lotes.length === 0" class="empty u-81324c5e">Sin compra · stock 0</div>
           <div v-for="l in g.lotes" :key="l.id" class="inv-lote">
             <span
               >{{ fmtFH(l.fecha) }} · {{ fmtCant(n(l.cantidadInicial) - n(l.cantidadVendida)) }}/{{
@@ -416,11 +410,11 @@
             >
           </div>
           <div v-if="g.lotes.length" class="det u-acd7eba8">
-            Valor total: <b class="pos">{{ fmt(g.valorTotal) }}</b>
+            Valor: <b class="pos">{{ fmt(g.valorTotal) }}</b>
           </div>
           <!-- Precio editable en un campo (2026-12-22), sin abrir el
                formulario completo: guarda por la misma vía que Editar. -->
-          <label class="fld-label" :for="'precio-' + g.id">Precio de venta</label>
+          <label class="fld-label" :for="'precio-' + g.id">Precio</label>
           <input
             :id="'precio-' + g.id"
             v-model="precioEditado[g.id]"
@@ -430,15 +424,15 @@
             :placeholder="String(g.precio)"
             autocomplete="off"
           />
-          <button type="button" class="btn ok" @click="guardarPrecioFila(g)">Guardar precio</button>
+          <button type="button" class="btn ok" @click="guardarPrecioFila(g)">
+            <icon name="check" :size="15" color="#fff"></icon> Guardar
+          </button>
           <!-- Historial del precio de venta (oleada calma): cada
                cambio con su fecha y su origen. Los productos de
                antes de esta función no tienen pasado inventado:
                el historial empieza en su próximo cambio. -->
-          <div class="det u-acd7eba8">Historial de precio</div>
-          <div v-if="historialPrecioDe(g).length === 0" class="det">
-            Sin cambios registrados todavía. El historial empieza en el próximo cambio de precio.
-          </div>
+          <div class="det u-acd7eba8">Precios</div>
+          <div v-if="historialPrecioDe(g).length === 0" class="det">Sin cambios. Empieza en el próximo.</div>
           <div v-for="c in historialPrecioDe(g).slice(0, 10)" :key="c.id" class="inv-lote">
             <span>{{ fmtFH(c.fecha) }} · {{ etiquetaOrigenPrecio(c.origen) }}</span>
             <span
@@ -446,7 +440,7 @@
             >
           </div>
           <div v-if="historialPrecioDe(g).length > 10" class="det">
-            Se muestran los 10 cambios más recientes de {{ historialPrecioDe(g).length }}.
+            10 recientes de {{ historialPrecioDe(g).length }}
           </div>
           <HistorialCambiosRegistro tabla="productos" :registro-id="g.id" />
         </div>
@@ -465,12 +459,10 @@
          pedirlo (lee el historial de ventas una vez), no al entrar. -->
     <div class="card" data-dinero-dormido>
       <h2 class="card-title"><icon name="package" :size="18" color="var(--pri-txt)"></icon> Dinero dormido</h2>
-      <p class="det">Sin venderse en {{ umbralDormido }} días o más, a costo.</p>
+      <p class="det">Sin venta ≥{{ umbralDormido }} días · a costo</p>
       <button type="button" class="btn warn" :disabled="cargandoDormido" @click="verDineroDormido">
         <icon name="package" :size="16" color="#fff"></icon>
-        {{
-          cargandoDormido ? 'Revisando ventas…' : informeDormido ? 'Actualizar informe' : 'Ver productos sin rotación'
-        }}
+        {{ cargandoDormido ? 'Revisando…' : informeDormido ? 'Actualizar' : 'Ver sin rotación' }}
       </button>
       <template v-if="informeDormido">
         <p v-if="informeDormido.productos.length === 0" class="empty">Nada dormido.</p>
@@ -490,7 +482,7 @@
               <div class="det">
                 {{
                   d.nuncaVendido
-                    ? 'Nunca se ha vendido; entró hace ' + d.diasSinVender + ' días'
+                    ? 'Nunca vendido · entró hace ' + d.diasSinVender + ' días'
                     : 'Última venta hace ' + d.diasSinVender + ' días'
                 }}
                 · precio {{ fmt(d.precio) }}
@@ -499,7 +491,7 @@
             </div>
           </div>
           <p v-if="informeDormido.productos.length > 20" class="det">
-            Se muestran los 20 de mayor valor a costo, de {{ informeDormido.productos.length }} en total.
+            20 mayores a costo, de {{ informeDormido.productos.length }}
           </p>
         </template>
       </template>
@@ -573,12 +565,11 @@
             <icon name="check" :size="20"></icon> Producto guardado
           </DialogTitle>
           <DialogDescription as="p" class="texto-09 u-42a53c7d">
-            «{{ productoCreado?.nombre }}» quedó creado sin stock. Registra una compra para darle stock y coste, o sigue
-            en Inventario: ahí lo verás en la lista (filtro «Todos») aunque aún no tenga existencia.
+            «{{ productoCreado?.nombre }}» sin stock. Compra = stock y costo. En Inventario: filtro «Todos».
           </DialogDescription>
-          <button class="btn pri" @click="registrarCompraCreado()">Registrar compra de este producto</button>
-          <button v-if="origenCreacion === 'ventas'" class="btn ok" @click="volverAVentas()">Volver a la venta</button>
-          <button class="btn ghost u-50435ff2" @click="seguirEnInventario()">Seguir en Inventario</button>
+          <button class="btn pri" @click="registrarCompraCreado()">Registrar compra</button>
+          <button v-if="origenCreacion === 'ventas'" class="btn ok" @click="volverAVentas()">A la venta</button>
+          <button class="btn ghost u-50435ff2" @click="seguirEnInventario()">Inventario</button>
         </DialogContent>
       </DialogPortal>
     </DialogRoot>
@@ -589,15 +580,12 @@
       <DialogPortal>
         <DialogOverlay class="modal no-print" />
         <DialogContent class="modal-box">
-          <DialogTitle as="div" class="modal-title">Revisar importación CSV</DialogTitle>
+          <DialogTitle as="div" class="modal-title">Importar CSV</DialogTitle>
           <DialogDescription as="p" class="texto-09">
-            Se crearían {{ vistaPreviaCsv?.filas.length ?? 0 }}
-            {{ plural(vistaPreviaCsv?.filas.length ?? 0, 'producto') }} sin stock y sin coste, como todo producto nuevo.
-            La existencia y el coste entrarán después con una compra.
+            {{ vistaPreviaCsv?.filas.length ?? 0 }} nuevos · sin stock ni costo. Entran con una compra.
             <template v-if="(vistaPreviaCsv?.conCostoOStockIgnorado ?? 0) > 0">
-              En {{ vistaPreviaCsv?.conCostoOStockIgnorado }}
-              {{ plural(vistaPreviaCsv?.conCostoOStockIgnorado ?? 0, 'fila') }} el archivo trae costo o stock: se
-              ignoran a propósito, no se crea existencia desde el CSV.
+              Costo/stock en {{ vistaPreviaCsv?.conCostoOStockIgnorado }}
+              {{ plural(vistaPreviaCsv?.conCostoOStockIgnorado ?? 0, 'fila') }}: se ignoran.
             </template>
           </DialogDescription>
           <div v-for="f in vistaPreviaCsv?.filas.slice(0, 20)" :key="f.linea" class="row">
@@ -610,14 +598,13 @@
             …y {{ (vistaPreviaCsv?.filas.length ?? 0) - 20 }} productos más.
           </p>
           <template v-if="vistaPreviaCsv?.errores.length">
-            <h3 class="card-title">Filas que no se importarán ({{ vistaPreviaCsv.errores.length }})</h3>
+            <h3 class="card-title">No entran ({{ vistaPreviaCsv.errores.length }})</h3>
             <div v-for="e in vistaPreviaCsv.errores.slice(0, 20)" :key="e.linea" class="row">
               <span>Línea {{ e.linea }}</span
               ><span class="det">{{ e.mensaje }}</span>
             </div>
             <p v-if="vistaPreviaCsv.errores.length > 20" class="det">
-              …y {{ vistaPreviaCsv.errores.length - 20 }} errores más. Corrige el archivo y vuelve a importarlo si
-              quieres esas filas.
+              …y {{ vistaPreviaCsv.errores.length - 20 }} errores más. Corrige y reimporta.
             </p>
           </template>
           <button
@@ -626,12 +613,10 @@
             :disabled="!vistaPreviaCsv?.filas.length || importandoCsv"
             @click="confirmarImportarCSV"
           >
-            {{
-              importandoCsv ? 'Importando…' : 'Crear ' + (vistaPreviaCsv?.filas.length ?? 0) + ' productos sin stock'
-            }}
+            {{ importandoCsv ? 'Importando…' : 'Crear ' + (vistaPreviaCsv?.filas.length ?? 0) }}
           </button>
           <button type="button" class="btn ghost" :disabled="importandoCsv" @click="vistaPreviaCsv = null">
-            Cancelar, no importar nada
+            Cancelar
           </button>
         </DialogContent>
       </DialogPortal>
@@ -646,9 +631,7 @@
         <DialogContent class="sheet no-print">
           <div class="handle"></div>
           <DialogTitle as="div" class="sheet-group u-ec0f7ffa">Compartir precios</DialogTitle>
-          <DialogDescription class="sr-only">
-            Comparte la lista de precios, cópiala al portapapeles o comparte solo la existencia.
-          </DialogDescription>
+          <DialogDescription class="sr-only"> Precios o existencia </DialogDescription>
           <div class="sheet-grid u-d5ec177e">
             <button
               class="sheet-btn u-0a4f20d0"
@@ -658,7 +641,7 @@
               "
             >
               <icon name="tag" :size="22"></icon>
-              <span class="u-de0c8012">Compartir lista de precios</span>
+              <span class="u-de0c8012">Compartir precios</span>
             </button>
             <button
               class="sheet-btn u-0a4f20d0"
@@ -668,7 +651,7 @@
               "
             >
               <icon name="file" :size="22"></icon>
-              <span class="u-de0c8012">Copiar lista de precios</span>
+              <span class="u-de0c8012">Copiar precios</span>
             </button>
             <button
               class="sheet-btn u-0a4f20d0"

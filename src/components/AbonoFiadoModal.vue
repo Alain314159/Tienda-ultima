@@ -27,26 +27,26 @@
           </button>
         </div>
         <div class="u-4d1411da">
-          <label class="u-4f571e53" for="abono-monto">Monto del abono</label>
+          <label class="u-4f571e53" for="abono-monto">Monto</label>
           <input
             class="u-16000cc0"
             id="abono-monto"
             v-model="monto"
             type="text"
             inputmode="decimal"
-            placeholder="Monto (≤ saldo pendiente)"
+            placeholder="≤ saldo"
             autocomplete="off"
           />
         </div>
         <div class="u-4d1411da">
-          <label class="u-4f571e53" for="abono-nota">Nota (opcional)</label>
+          <label class="u-4f571e53" for="abono-nota">Nota</label>
           <input
             class="u-16000cc0"
             id="abono-nota"
             v-model="nota"
             type="text"
             maxlength="120"
-            placeholder="Nota (opcional)"
+            placeholder="Nota"
             autocorrect="on"
             autocapitalize="sentences"
           />
@@ -59,7 +59,7 @@
             {{ fechaAbierta ? 'Ocultar fecha' : 'Fue otro día' }}
           </button>
           <template v-if="fechaAbierta">
-            <label class="u-4f571e53" for="abono-fecha">Día en que pagó</label>
+            <label class="u-4f571e53" for="abono-fecha">Día</label>
             <input
               class="u-16000cc0"
               id="abono-fecha"
@@ -73,9 +73,7 @@
         <p v-if="avisoPlausibilidad" class="texto-08 aviso-plausibilidad" role="alert">
           {{ avisoPlausibilidad }}
         </p>
-        <p class="texto-08 u-42a53c7d">
-          El abono entra a caja como ingreso. Si abonas el saldo completo, el fiado queda pagado.
-        </p>
+        <p class="texto-08 u-42a53c7d">Entra a caja. Saldo completo = pagado.</p>
         <button class="btn ok" @click="confirmarAbono" :disabled="guardando">
           {{ guardando ? 'Guardando…' : 'Registrar abono' }}
         </button>
@@ -131,7 +129,7 @@ const { registrarDeshacerSiPagado } = useSaldarFiado();
 const monto = ref('');
 const nota = ref('');
 const guardando = ref(false);
-/** Día en que pagó ('' = hoy). Plegado tras «Fue otro día». */
+/** Día ('' = hoy). Plegado tras «Fue otro día». */
 const fechaAbono = ref('');
 const fechaAbierta = ref(false);
 const arqueoConfirmado = ref(false);

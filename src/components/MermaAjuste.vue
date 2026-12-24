@@ -1,7 +1,7 @@
 <template>
   <div>
     <div class="card">
-      <h2 class="card-title"><icon name="alert" :size="18" color="var(--pri-txt)"></icon> Merma / Ajuste</h2>
+      <h2 class="card-title"><icon name="alert" :size="18" color="var(--pri-txt)"></icon> Merma</h2>
       <!-- Buscador como en Compras (2026-12-22): escribir y tocar el
            producto, en vez de un desplegable con todo el catálogo. -->
       <div v-if="!ajusteForm.productoId">
@@ -96,7 +96,7 @@
           </select>
         </div>
       </div>
-      <label v-if="tipoAjuste === 'anadir'" class="fld-label" for="ajuste-costo">Costo unitario del sobrante</label>
+      <label v-if="tipoAjuste === 'anadir'" class="fld-label" for="ajuste-costo">Costo unidad</label>
       <input
         v-if="tipoAjuste === 'anadir'"
         id="ajuste-costo"
@@ -104,7 +104,7 @@
         type="number"
         inputmode="decimal"
         step="0.01"
-        placeholder="Costo unit. del sobrante"
+        placeholder="Costo unidad"
         autocomplete="off"
       />
       <button class="btn warn" @click="registrarAjuste()" :disabled="guardandoAjuste">
@@ -124,7 +124,7 @@
           </div>
           <div class="det">{{ fmtFH(a.fecha) }} · {{ MOTIVOS_AJUSTE[a.motivo] || a.motivo }}</div>
           <div v-if="a.conteoId" class="det">
-            Conteo: la app esperaba {{ fmtCant(a.esperado ?? 0) }}, se contaron {{ fmtCant(a.contado ?? 0) }}
+            Conteo: esperaba {{ fmtCant(a.esperado ?? 0) }} · contado {{ fmtCant(a.contado ?? 0) }}
           </div>
           <div v-for="c in a.correcciones || []" :key="c.id" class="det ajuste-rastro">
             Corregido el {{ fmtFecha(c.fecha) }}: era {{ describirCantidad(c.antesCantidad) }}, quedó
@@ -175,7 +175,7 @@
 
 <script setup lang="ts">
 /**
- * Merma / Ajuste de inventario + historial "Últimos ajustes".
+ * Merma de inventario + historial "Últimos ajustes".
  *
  * DESTINO (HITO 3, 2026-12-06): vive en Caja (CajaView), junto al
  * botón "Registrar merma". La tarjeta salió de InventarioView en el
