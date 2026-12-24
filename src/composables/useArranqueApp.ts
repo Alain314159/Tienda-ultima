@@ -263,6 +263,15 @@ export function useArranqueApp(deps: ArranqueAppDeps) {
         if (Array.isArray(parsed) && parsed.length > 0) {
           const validos = parsed.filter((it) => {
             if (!it || !it.productoId) return false;
+            // Venta rápida: no hay producto ni stock que comprobar;
+            // vale si trae nombre, cantidad y precio utilizables.
+            // Sin esto, una línea rápida (también la precargada al
+            // repetir una venta) se perdía en cada recarga.
+            if (it.ventaRapida) {
+              return (
+                typeof it.nombre === 'string' && it.nombre.trim() !== '' && Number(it.cant) > 0 && Number(it.precio) > 0
+              );
+            }
             const prod = productosStore.productos.find((x) => x.id === it.productoId && !x.archivado);
             return !!prod && productosStore.stock(it.productoId) > 0;
           });

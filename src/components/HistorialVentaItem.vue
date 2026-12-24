@@ -68,10 +68,23 @@
     </div>
     <!-- W5 (2026-12-09, §9): UN solo botón «Anular» por venta, en la fila
          (la venta completa); anular un producto se llama «Quitar». Solo
-         en el período actual (`mostrarAnular`). -->
-    <div v-if="mostrarAnular" class="u-3c03a7ed">
-      <button v-if="editable && !venta.anulada" class="link-btn" @click="emit('anular')">Anular</button>
-      <span v-else class="badge arch">ANULADA</span>
+         en el período actual (`mostrarAnular`).
+         Repetir (oleada repetir): también en períodos cerrados — es
+         una venta NUEVA de hoy precargada en el carrito, no toca el
+         registro original. Una venta anulada no se repite. -->
+    <div v-if="mostrarAnular || !venta.anulada" class="u-3c03a7ed">
+      <button
+        v-if="!venta.anulada"
+        class="link-btn"
+        @click="emit('repetir')"
+        :aria-label="'Repetir la venta del ' + fmtFH(venta.fecha)"
+      >
+        Repetir
+      </button>
+      <template v-if="mostrarAnular">
+        <button v-if="editable && !venta.anulada" class="link-btn" @click="emit('anular')">Anular</button>
+        <span v-else-if="venta.anulada" class="badge arch">ANULADA</span>
+      </template>
     </div>
   </div>
 </template>
@@ -93,5 +106,6 @@ const emit = defineEmits<{
   toggle: [];
   anular: [];
   quitar: [idx: number];
+  repetir: [];
 }>();
 </script>

@@ -8,9 +8,12 @@ import { mensajeErrorClaro, mostrarError } from '../../utils/errorClaro';
 import { useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';
 import { fmt } from '../../utils/formato';
-import type { Producto } from '../../types';
+import type { Producto, Venta } from '../../types';
+import { etiquetaMetodoPago, metodoPagoDeVenta } from '../../types';
 import { useVentasStore } from '../../stores/useVentasStore';
 import { useProductosStore } from '../../stores/useProductosStore';
+import { useLotesStore } from '../../stores/useLotesStore';
+import { useFiadosStore } from '../../stores/useFiadosStore';
 import { useUIStore } from '../../stores/useUIStore';
 import { TOAST } from '../../constants';
 import { toastMsg } from '../../utils/toast';
@@ -183,7 +186,130 @@ export function useCarritoVentas() {
     });
   }
 
-  // ===== ANULACIONES (confirmación + PIN) =====
+  // ===== REPETIR UNA VENTA DEL HISTORIAL (oleada repetir) =====
+  let repitiendoVenta = false;
+
+  /**
+   * Repetir: precarga el carrito (editable) con los productos de una
+   * venta del historial, a precio actual. Nada se carga en silencio:
+   * si cambió un precio, falta stock, algo no entra, la original fue
+   * fiada o ya hay un carrito en curso, primero se enseña el aviso
+   * completo y se pide confirmación. El cliente y el método de pago
+   * nunca se heredan: el cobro nuevo parte de efectivo sin cliente
+   * y se eligen de nuevo al cobrar. Reemplazar el carrito en curso
+   * deja Deshacer en el aviso posterior.
+   */
+  async function repetirVenta(venta: Venta) {
+    if (venta.anulada || repitiendoVenta) return;
+    repitiendoVenta = true;
+    try {
+      // Precio actual y stock salen del catálogo y los lotes: sin
+      // cargarlos, el plan diría «sin stock» contra datos vacíos.
+      try {
+        await Promise.all([productosStore.asegurarProductos(), useLotesStore().asegurarLotes()]);
+      } catch (e) {
+        mostrarError(e, { contexto: 'No se pudo preparar la repetición de la venta' });
+        return;
+      }
+      const plan = ventasStore.prepararRepeticionVenta(venta);
+      const avisos = [...plan.avisos];
+      const metodo = metodoPagoDeVenta(venta);
+      if (metodo === 'fiado') {
+        // El nombre del cliente vive en el fiado enlazado, no en la
+        // venta. Si no se puede leer, el aviso va sin nombre: no se
+        // bloquea la repetición por no poder nombrarlo.
+        let cliente = '';
+        try {
+          const fiadosStore = useFiadosStore();
+          await fiadosStore.asegurarFiados();
+          cliente = fiadosStore.fiadoDeVenta(venta.id)?.cliente || '';
+        } catch (e) {
+          console.warn('repetir venta: no se pudo leer el fiado original', e);
+        }
+        avisos.push(
+          'La venta original fue fiada' +
+            (cliente ? ' a ' + cliente : '') +
+            '. El cliente y el método de pago no se copiarán: al cobrar eliges de nuevo cómo se paga y, si es fiado, a quién.'
+        );
+      } else if (metodo !== 'efectivo') {
+        avisos.push(
+          'La venta original se pagó por ' +
+            etiquetaMetodoPago(metodo).toLowerCase() +
+            '; ese método ya no se ofrece. Al cobrar eliges efectivo o fiado.'
+        );
+      }
+
+      if (plan.lineas.length === 0) {
+        ui.confirmar({
+          titulo: 'No se puede repetir esta venta',
+          tono: 'warn',
+          textoOk: 'Entendido',
+          msg:
+            (avisos.length ? avisos.join('\n') : 'La venta no tiene productos que se puedan cargar.') +
+            '\n\nEl carrito actual no se modificó.',
+          onOk: () => {},
+        });
+        return;
+      }
+
+      const aplicar = () => {
+        const copiaPrevia = ventasStore.carrito.map((it) => ({ ...it }));
+        ventasStore.aplicarRepeticionVenta(plan);
+        if (typeof window !== 'undefined') window.scrollTo(0, 0);
+        const texto = 'Venta cargada en el carrito. Revisa cantidades y precios antes de cobrar.';
+        if (copiaPrevia.length === 0) {
+          toastMsg(texto, TOAST.OK);
+          return;
+        }
+        const cargado = JSON.stringify(ventasStore.carrito);
+        toastMsg(texto, TOAST.OK, 'Deshacer', () => {
+          // Solo si el carrito sigue siendo el recién cargado: si ya
+          // se editó, deshacer pisaría ese trabajo en silencio.
+          if (JSON.stringify(ventasStore.carrito) === cargado) {
+            ventasStore.carrito = copiaPrevia;
+          } else {
+            toastMsg('El carrito ya cambió: no se restauró el anterior.', TOAST.WARN);
+          }
+        });
+      };
+
+      const enCurso = ventasStore.carrito.length;
+      if (avisos.length === 0 && enCurso === 0) {
+        aplicar();
+        return;
+      }
+      const partes = [
+        'Se cargará en el carrito una venta nueva con ' +
+          plan.lineas.length +
+          ' ' +
+          plural(plan.lineas.length, 'producto') +
+          ' por ' +
+          fmt(plan.total) +
+          ' a precios actuales. Podrás cambiar cantidades y precios antes de cobrar.',
+      ];
+      if (avisos.length) partes.push(avisos.map((a) => '• ' + a).join('\n'));
+      if (enCurso > 0) {
+        partes.push(
+          'Ya hay un carrito en curso (' +
+            enCurso +
+            ' ' +
+            plural(enCurso, 'producto') +
+            ' por ' +
+            fmt(ventasStore.totalCarrito) +
+            '). Si continúas, se reemplazará por esta venta. Podrás deshacerlo desde el aviso posterior.'
+        );
+      }
+      ui.confirmar({
+        titulo: 'Repetir venta',
+        tono: 'warn',
+        textoOk: enCurso > 0 ? 'Reemplazar carrito' : 'Cargar en el carrito',
+        msg: partes.join('\n\n'),
+        onOk: aplicar,
+      });
+    } finally {
+      repitiendoVenta = false;
+    }
+  }
 
   return {
     favoritosConStock,
@@ -204,5 +330,6 @@ export function useCarritoVentas() {
     agregarPrimero,
     quitarDelCarrito,
     limpiarCarritoConfirmado,
+    repetirVenta,
   };
 }

@@ -41,6 +41,16 @@ export interface ItemCarrito {
    * fresco). Solo vive en el carrito local: no se sincroniza.
    */
   precioNormal?: number | string;
+  /**
+   * Aviso de la repetición de una venta del historial (oleada
+   * repetir): qué cambió al precargar esta línea (precio actual
+   * distinto del cobrado antes, o cantidad recortada por stock).
+   * Texto en pasado («al repetir…»): sigue siendo cierto aunque
+   * luego se editen cantidad o precio. Solo vive en el carrito
+   * local (se persiste en carritoPro y sobrevive a un apagón);
+   * no se sincroniza ni entra en la venta guardada.
+   */
+  avisoRepeticion?: string;
 }
 
 /**
