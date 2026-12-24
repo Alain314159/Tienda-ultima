@@ -1255,9 +1255,11 @@ export const useCapitalStore = defineStore('capital', () => {
       // Grupo determinista desde la primera fila si la salida vieja
       // no lo trae: dos teléfonos que la corrigen sin verse agrupan
       // igual y la fila creada (grupoId+tipo) es la misma.
-      const grupoId = filas.find((r) => r.grupoId)?.grupoId || 'grp-' + filas[0].id;
-      const fecha = filas[0].fecha;
-      const concepto = filas[0].concepto;
+      const primeraFila = filas[0];
+      if (!primeraFila) throw new Error('Ese movimiento ya no está. Revisa el historial e inténtalo de nuevo.');
+      const grupoId = filas.find((r) => r.grupoId)?.grupoId || 'grp-' + primeraFila.id;
+      const fecha = primeraFila.fecha;
+      const concepto = primeraFila.concepto;
       for (const tipo of ['ganancia', 'capital'] as const) {
         const destino = destinoPorTipo[tipo];
         const delTipo = filas.filter((r) => (r.tipoRetiro || 'ganancia') === tipo);

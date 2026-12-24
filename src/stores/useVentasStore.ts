@@ -729,7 +729,9 @@ export const useVentasStore = defineStore('ventas', () => {
           if (r.anuladas.length === 0 && r.revividas.length === 0) return;
           const porId = new Map([...r.anuladas, ...r.revividas].map((v) => [v.id, v]));
           for (let i = 0; i < filas.length; i++) {
-            const reconciliada = porId.get(filas[i].id);
+            const fila = filas[i];
+            if (!fila) continue;
+            const reconciliada = porId.get(fila.id);
             if (reconciliada) filas[i] = reconciliada;
           }
           const aviso = avisoCambiosHuerfanos(r);

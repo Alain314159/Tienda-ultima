@@ -461,7 +461,7 @@ export const useUIStore = defineStore('ui', () => {
     const pila = pilaSecciones.value;
     if (pila[pila.length - 1] === seccion && pila.length > 1) {
       pilaSecciones.value = pila.slice(0, -1);
-      const destino = pilaSecciones.value[pilaSecciones.value.length - 1];
+      const destino = pilaSecciones.value[pilaSecciones.value.length - 1] ?? 'dashboard';
       suprimirRegistro = destino;
       return destino;
     }

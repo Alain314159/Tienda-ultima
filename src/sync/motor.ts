@@ -250,6 +250,13 @@ export async function obtenerPaginaEstadoCompleto(
   while (filas.length < lote) {
     if (!cur.lapidas) {
       const tabla = TABLAS_SINCRONIZABLES[cur.tabla];
+      if (!tabla) {
+        // Cursor al final de las tablas (cursorValido admite
+        // tabla === length): toca la fase de lápidas, no leer una
+        // tabla inexistente.
+        cur = { v: 3, tabla: cur.tabla, ultimoId: null, lapidas: true, ultimoCambioId: 0 };
+        continue;
+      }
       // Oleada 1 punto 6: con las cuentas desactivadas las tablas de
       // equipo no salen ni en el estado completo (claveHash incluidos).
       if (!viajaAhora(tabla)) {

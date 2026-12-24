@@ -232,7 +232,8 @@ export const useNotificacionesStore = defineStore('notificaciones', () => {
     });
     const vencidos = porVencimiento.filter(({ f }) => (f.fechaVencimiento as string).slice(0, 10) < hoy);
     const futuros = porVencimiento.filter(({ f }) => (f.fechaVencimiento as string).slice(0, 10) >= hoy);
-    const proximaFecha = futuros.length ? (futuros[0].f.fechaVencimiento as string).slice(0, 10) : null;
+    const primerFuturo = futuros[0];
+    const proximaFecha = primerFuturo ? (primerFuturo.f.fechaVencimiento as string).slice(0, 10) : null;
     const proximos = proximaFecha
       ? futuros.filter(({ f }) => (f.fechaVencimiento as string).slice(0, 10) === proximaFecha)
       : [];
@@ -259,11 +260,11 @@ export const useNotificacionesStore = defineStore('notificaciones', () => {
       diasAvisoSinVencimiento: diasAviso,
       fiadosVencidos: vencidos.length,
       totalVencido: m(vencidos.reduce((s, x) => s + x.saldo, 0)),
-      fiadoVencidoId: vencidos.length ? vencidos[0].f.id : null,
+      fiadoVencidoId: vencidos[0]?.f.id ?? null,
       proximoVencimientoFiado: proximaFecha,
       totalProximo: m(proximos.reduce((s, x) => s + x.saldo, 0)),
       fiadosProximos: proximos.length,
-      fiadoProximoId: proximos.length ? proximos[0].f.id : null,
+      fiadoProximoId: proximos[0]?.f.id ?? null,
     };
   }
 
@@ -336,8 +337,8 @@ export const useNotificacionesStore = defineStore('notificaciones', () => {
     // 2. Hora de arqueo
     if (configStore.cfg.horaArqueo) {
       const partes = configStore.cfg.horaArqueo.split(':');
-      const hh = parseInt(partes[0]) || 0;
-      const mm = parseInt(partes[1]) || 0;
+      const hh = parseInt(partes[0] ?? '') || 0;
+      const mm = parseInt(partes[1] ?? '') || 0;
       const horaArq = new Date();
       horaArq.setHours(hh, mm, 0, 0);
       if (ahora >= horaArq) {
