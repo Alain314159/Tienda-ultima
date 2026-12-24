@@ -86,10 +86,20 @@ export function useCarritoVentas() {
   /** Nombre de la superficie ventas para la misma acción. */
   const registrarCompraSinStock = registrarCompraAgotado;
 
-  /** E19: el vacío de búsqueda lleva a Inventario con el formulario de
-   *  crear producto y el nombre buscado ya escrito. */
+  /**
+   * E19: el vacío de búsqueda lleva a Inventario con el formulario de
+   * crear producto y el nombre buscado ya escrito. Si lo buscado ya
+   * existe exacto y está agotado, crear sería un duplicado: esa vía
+   * queda cerrada y se ofrece registrar su compra para reponerlo.
+   */
   function irAInventarioCrear() {
     if (!router) return;
+    const exactoAgotado = busquedaVenta.value.exactoAgotado;
+    if (exactoAgotado) {
+      registrarCompraAgotado(exactoAgotado);
+      return;
+    }
+    if (busquedaVenta.value.exactoExistente) return;
     router.push({ name: 'inventario', query: { crear: '1', nombre: busqVenta.value || '', origen: 'ventas' } });
   }
 
