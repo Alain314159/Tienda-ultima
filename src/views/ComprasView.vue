@@ -176,6 +176,51 @@
           <p v-if="compraForm.costoTotal" class="texto-08">Si cambias la cantidad, el total se queda igual.</p>
         </div>
 
+        <!-- Proveedor (oleada calma): opcional, alimenta el
+             comparador de costo por proveedor. Se sugiere lo ya
+             usado para no partir un proveedor en dos grafías. -->
+        <label class="fld-label" for="compra-proveedor">Proveedor (opcional)</label>
+        <input
+          id="compra-proveedor"
+          v-model="compraForm.proveedor"
+          type="text"
+          list="proveedores-conocidos"
+          placeholder="Proveedor (opcional)"
+          maxlength="80"
+          autocorrect="on"
+          autocapitalize="sentences"
+        />
+        <datalist id="proveedores-conocidos">
+          <option v-for="prov in proveedoresSugeridos" :key="prov" :value="prov"></option>
+        </datalist>
+
+        <!-- Comparador de costo por proveedor (oleada calma):
+             solo con compras registradas de este producto y al
+             menos un proveedor anotado. -->
+        <div v-if="comparadorProveedorVisible" class="info-box">
+          <p class="texto-09"><b>Costo por proveedor</b></p>
+          <p class="texto-08">
+            Según las compras registradas de este producto, ordenado por el costo más reciente de cada proveedor.
+          </p>
+          <div v-for="f in comparadorProveedor" :key="f.proveedor" class="u-4d1411da">
+            <div class="row u-22b7b30e">
+              <span>{{ f.proveedor }}</span><b>{{ fmt(f.ultimoCosto) }} por unidad</b>
+            </div>
+            <p class="texto-08">
+              Última compra el {{ fmtFecha(f.ultimaFecha) }} · {{ f.compras }}
+              {{ f.compras === 1 ? 'compra registrada' : 'compras registradas' }} · promedio
+              {{ fmt(f.costoPromedio) }} por unidad<template v-if="comparadorProveedor.length > 1">
+                ·
+                {{
+                  f.diferenciaUltimo > 0
+                    ? fmt(f.diferenciaUltimo) + ' más que el menor costo reciente'
+                    : 'es el menor costo reciente'
+                }}</template
+              >
+            </p>
+          </div>
+        </div>
+
         <!-- Fecha plegada (frente 48): hoy sin toques extra; «Fue
              otro día» despliega el selector. Al editar no se mueve
              la fecha: moverla reordenaría el FIFO y el período. -->
@@ -264,6 +309,7 @@
               {{ fmtFH(c.fecha) }} · {{ fmtCant(c.cantidad) }} × {{ fmt(c.costo)
               }}<span v-if="textoRegistrada(c)"> · {{ textoRegistrada(c) }}</span
               ><span v-if="c.anulada && c.motivoAnulacion"> · Motivo: {{ c.motivoAnulacion }}</span
+              ><span v-if="c.proveedor"> · Proveedor: {{ c.proveedor }}</span
               ><span v-if="textoCorreccion(c)"> · {{ textoCorreccion(c) }}</span>
             </div>
           </div>
@@ -351,6 +397,7 @@
                 {{ fmtFH(c.fecha) }} · {{ fmtCant(c.cantidad) }} × {{ fmt(c.costo)
                 }}<span v-if="textoRegistrada(c)"> · {{ textoRegistrada(c) }}</span
                 ><span v-if="c.anulada && c.motivoAnulacion"> · Motivo: {{ c.motivoAnulacion }}</span
+                ><span v-if="c.proveedor"> · Proveedor: {{ c.proveedor }}</span
                 ><span v-if="textoCorreccion(c)"> · {{ textoCorreccion(c) }}</span>
               </div>
             </div>
@@ -433,6 +480,12 @@ import { plural } from '../utils/texto';
 import { buscarEnIndice, idsRecientes } from '../utils/buscarProductos';
 import CorregirRegistroModal from '../components/CorregirRegistroModal.vue';
 import { motivosCorreccion, type DatosCorreccionRegistro } from '../types/correcciones';
+import {
+  avisoMargenCompra,
+  comparadorCostoProveedor,
+  normalizarProveedor,
+  proveedoresConocidos,
+} from '../services/precios';
 
 const ui = useUIStore();
 const comprasStore = useComprasStore();
@@ -505,6 +558,8 @@ const compraForm = ref<{
   costo: string;
   costoTotal: boolean;
   unidad?: string;
+  /** Proveedor anotado (opcional, oleada calma). */
+  proveedor: string;
   /** Día elegido (YYYY-MM-DD); '' = hoy, plegada (frente 48). */
   fechaDia: string;
 }>({
@@ -514,6 +569,7 @@ const compraForm = ref<{
   cantidad: '',
   costo: '',
   costoTotal: false,
+  proveedor: '',
   fechaDia: '',
 });
 const fechaDesplegada = ref(false);
@@ -589,6 +645,7 @@ function formDesdeCompra(c: Compra, editId: string, nombre: string) {
     costo: eraTotal ? String(m(n(c.total))) : String(m(n(c.costo))),
     costoTotal: eraTotal,
     unidad: c.unidad || '',
+    proveedor: c.proveedor || '',
     fechaDia: '',
   };
 }
@@ -631,6 +688,7 @@ function selCompra(p: Producto) {
         cantidad: '',
         costo: '',
         costoTotal: false,
+        proveedor: '',
         fechaDia: fechaPrevia,
       };
   procedenciaCompra.value = ultima ? textoProcedencia(ultima) : '';
@@ -655,6 +713,7 @@ function resetCompra(conservarFecha = false) {
     cantidad: '',
     costo: '',
     costoTotal: false,
+    proveedor: '',
     fechaDia: fechaPrevia,
   };
   procedenciaCompra.value = '';
@@ -733,26 +792,34 @@ const costoExactoUnidad = computed(() => {
   if (cant <= 0 || costo <= 0) return 0;
   return compraForm.value.costoTotal ? costo / cant : m(costo);
 });
-const lineaMargen = computed<{ texto: string; ojo: boolean } | null>(() => {
-  const precio = n(productoCompra.value?.precio);
-  const costo = costoExactoUnidad.value;
-  if (costo <= 0 || precio <= 0) return null;
-  if (costo > precio)
-    return {
-      texto:
-        'Ojo: cuesta ' +
-        fmt(costo) +
-        ' y se vende a ' +
-        fmt(precio) +
-        '. Pierdes ' +
-        fmt(costo - precio) +
-        ' por unidad.',
-      ojo: true,
-    };
-  if (costo === precio)
-    return { texto: 'Ojo: cuesta lo mismo que se vende (' + fmt(precio) + '). No ganas nada.', ojo: true };
-  return { texto: 'Ganas ' + fmt(precio - costo) + ' por unidad', ojo: false };
+/**
+ * Compra anterior del producto en el formulario (oleada calma):
+ * la más reciente no anulada que no sea la que se está editando.
+ * Sirve para avisar si el costo nuevo subió respecto a ella.
+ */
+const compraAnteriorProducto = computed(() => {
+  const productoId = compraForm.value.productoId;
+  if (!productoId) return undefined;
+  return comprasStore.comprasOrdenadas.find(
+    (c) => c.productoId === productoId && !c.anulada && c.id !== compraForm.value.editId
+  );
 });
+const lineaMargen = computed(() =>
+  avisoMargenCompra({
+    precioVenta: n(productoCompra.value?.precio),
+    costoUnitario: costoExactoUnidad.value,
+    costoAnterior: compraAnteriorProducto.value ? n(compraAnteriorProducto.value.costo) : undefined,
+    fechaAnterior: compraAnteriorProducto.value?.fecha,
+  })
+);
+
+// Comparador de costo por proveedor del producto en el formulario
+// (oleada calma): solo compras registradas, sin inventar precios.
+const comparadorProveedor = computed(() =>
+  compraForm.value.productoId ? comparadorCostoProveedor(comprasStore.compras, compraForm.value.productoId) : []
+);
+const comparadorProveedorVisible = computed(() => comparadorProveedor.value.some((f) => !f.sinProveedor));
+const proveedoresSugeridos = computed(() => proveedoresConocidos(comprasStore.compras));
 
 // ===== FECHA PLEGADA (frente 48) =====
 const hoyDia = computed(() => hoyLocal());
@@ -890,7 +957,10 @@ const comprasFiltradas = computed(() => {
   const list = comprasStore.comprasOrdenadas;
   if (!query) return list;
   return list.filter(
-    (c) => (c.productoNombre || '').toLowerCase().includes(query) || fmtFH(c.fecha).toLowerCase().includes(query)
+    (c) =>
+      (c.productoNombre || '').toLowerCase().includes(query) ||
+      (c.proveedor || '').toLowerCase().includes(query) ||
+      fmtFH(c.fecha).toLowerCase().includes(query)
   );
 });
 
@@ -1181,10 +1251,19 @@ async function guardarCompra() {
   // se LEE el diario: la intención se persiste en ejecutar(), cuando
   // ya pasaron las confirmaciones.
   const diaCompra = fechaResuelta && !('error' in fechaResuelta) ? fechaLocal(fechaResuelta.fecha) : hoyLocal();
-  const huellaCompra = huellaDe([f.productoId, cant, costo, total, diaCompra]);
+  const proveedorCompra = normalizarProveedor(f.proveedor);
+  const huellaCompra = huellaDe([f.productoId, cant, costo, total, diaCompra, proveedorCompra]);
+  // Huella de la versión anterior (sin proveedor): una intención
+  // escrita antes de actualizar, tras un apagón, tiene que seguir
+  // reconociéndose para no duplicar la compra al re-teclearla.
+  const huellaAnterior = huellaDe([f.productoId, cant, costo, total, diaCompra]);
   if (!f.editId) {
     const previa = leerIntencion(claveIntencion('compra'));
-    if (previa && previa.huella === huellaCompra && (await db.compras.get(previa.id))) {
+    if (
+      previa &&
+      (previa.huella === huellaCompra || previa.huella === huellaAnterior) &&
+      (await db.compras.get(previa.id))
+    ) {
       limpiarIntencion(claveIntencion('compra'), previa.id);
       resetCompra();
       return toastMsg('Esa compra ya estaba registrada: no se duplicó');
@@ -1269,6 +1348,7 @@ async function guardarCompra() {
               costo,
               total,
               unidad: unidadProd,
+              proveedor: proveedorCompra || undefined,
             });
             if (l)
               await P(db.lotes, {
@@ -1295,6 +1375,7 @@ async function guardarCompra() {
           costo,
           total,
           anulada: false,
+          ...(proveedorCompra ? { proveedor: proveedorCompra } : {}),
         };
         const lote = {
           // Derivado de la compra (tanda 4): re-ejecutar el alta
@@ -1409,25 +1490,33 @@ async function guardarCompra() {
   // la cfg viva: es la misma fuente que muestra la pantalla (ver
   // saldoCajaFresco). Al editar, el total viejo se devuelve: esa compra
   // ya está restada en el saldo y se sustituye, no se suma.
-  // Aviso de margen al registrar (frente 13): confirmar, nunca
-  // bloquear. En edición no: el precio pudo bajar después de
-  // comprar. La firma evita preguntar dos veces tras «Añadir inversión
-  // ahora» si nada cambió.
+  // Aviso de margen al registrar (frente 13 + oleada calma):
+  // confirmar, nunca bloquear, cuando el costo nuevo no deja
+  // ganancia o el producto no tiene precio de venta. El aviso
+  // compara con el costo de la compra anterior si lo hay. En
+  // edición no: el precio pudo bajar después de comprar. La firma
+  // evita preguntar dos veces tras «Añadir inversión ahora» si
+  // nada cambió.
   const precioVenta = n(prodSel?.precio);
   const costoExacto = f.costoTotal ? total / cant : costo;
-  if (!f.editId && precioVenta > 0 && costoExacto >= precioVenta) {
-    const firma = [f.productoId, cant, costo, f.costoTotal, precioVenta].join('|');
+  const avisoMargen = avisoMargenCompra({
+    precioVenta,
+    costoUnitario: costoExacto,
+    costoAnterior: compraAnteriorProducto.value ? n(compraAnteriorProducto.value.costo) : undefined,
+    fechaAnterior: compraAnteriorProducto.value?.fecha,
+  });
+  if (!f.editId && avisoMargen?.confirmar) {
+    const firma = [f.productoId, cant, costo, f.costoTotal, precioVenta, avisoMargen.nivel].join('|');
     if (margenConfirmadoFirma.value !== firma) {
       ui.confirmar({
-        titulo: 'Comprar sin ganancia',
+        titulo: avisoMargen.nivel === 'sin-precio' ? 'Sin precio de venta' : 'Comprar sin ganancia',
         tono: 'warn',
         msg:
-          'Cuesta ' +
-          fmt(costoExacto) +
-          ' por unidad y se vende a ' +
-          fmt(precioVenta) +
-          '. Si sigues, esta compra no deja ganancia. Toca Cancelar para cambiar el precio o el costo.',
-        textoOk: 'Comprar igual',
+          avisoMargen.texto +
+          (avisoMargen.nivel === 'sin-precio'
+            ? ' Toca Cancelar para ponerle precio de venta antes de registrar la compra.'
+            : ' Si sigues, esta compra no deja ganancia. Toca Cancelar para cambiar el precio o el costo.'),
+        textoOk: avisoMargen.nivel === 'sin-precio' ? 'Registrar igual' : 'Comprar igual',
         onOk: () => {
           margenConfirmadoFirma.value = firma;
           void guardarCompra();

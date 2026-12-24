@@ -28,6 +28,7 @@ import { P } from '../utils/persistencia';
 import { db } from '../db';
 import { normalizarNombreProducto } from '../utils/nombre';
 import type { Lote, Producto } from '../types';
+import { conPrecioNuevo } from './precios';
 
 /** Columnas del CSV, en orden. `costo`, `stock` y `codigo` son opcionales (0 / vacío si faltan). */
 export const CSV_COLUMNAS = ['nombre', 'precio', 'costo', 'stock', 'codigo'] as const;
@@ -278,14 +279,24 @@ export async function importarProductosCSV(texto: string): Promise<ResultadoImpo
     await db.transaction('rw', [db.productos, db.lotes, db.cambios], async () => {
       for (const f of validas) {
         const id = genId('p');
-        await P(db.productos, {
-          id,
-          nombre: f.nombre,
-          precio: f.precio,
-          codigo: f.codigo,
-          stockMinimo: 5,
-          archivado: false,
-        });
+        // Precio inicial anotado en el historial, como en el alta
+        // manual: el historial empieza donde nace el producto.
+        await P(
+          db.productos,
+          conPrecioNuevo(
+            {
+              id,
+              nombre: f.nombre,
+              precio: f.precio,
+              codigo: f.codigo,
+              stockMinimo: 5,
+              archivado: false,
+            },
+            f.precio,
+            'alta',
+            { fecha: ahora }
+          )
+        );
         if (f.stock > 0) {
           await P(db.lotes, {
             id: genId('l'),

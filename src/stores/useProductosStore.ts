@@ -16,6 +16,10 @@ import { db } from '../db';
 import { useLotesStore } from './useLotesStore';
 import { useUIStore } from './useUIStore';
 import { crearRegistroCargas } from './cargaPerezosa';
+// Precios (oleada calma) también dinámico, como los schemas: el
+// chunk de precios no pesa en la entrada y solo se descarga al
+// guardar un producto o ajustar precios (precacheado, va offline).
+import type { ModoAjustePrecio } from '../services/precios';
 // P2-A: SIN import estático de '../schemas/index' (Zod): el chunk
 // useVentasStore pesaba 112,90 KB porque Zod v4 clásico (~156 KB
 // renderizado, 77 % del chunk: core/schemas, classic/schemas,
@@ -203,6 +207,7 @@ export const useProductosStore = defineStore('productos', () => {
     // (el schema los descarta) y nunca se vuelven a escribir en un alta.
     // P2-A: import dinámico (ver cabecera): Zod no pesa en el arranque.
     const { productoSchema, validar } = await import('../schemas/index');
+    const { conPrecioNuevo } = await import('../services/precios');
     const v = validar(productoSchema, producto);
     if (!v.ok) throw new Error(v.error);
     // Normalización del nombre al guardar: primera letra en mayúscula,
@@ -234,36 +239,53 @@ export const useProductosStore = defineStore('productos', () => {
         // Edicion: preserva id y campos que el form no edita (fechaCreacion)
         const original = productos.value.find((x) => x.id === producto.editId);
         if (!original) throw new Error('Producto no encontrado');
-        await P(db.productos, {
-          ...original,
-          nombre: nombreNormalizado,
-          precio: v.data.precio,
-          stockMinimo: v.data.stockMin,
-          // unidad y codigo SE SOBRESCRIBEN (vaciarlos debe borrarlos: el
-          // "|| original.unidad" hacia imposible quitarla una vez puesta)
-          unidad: unidadGuardada,
-          nota: v.data.nota,
-          codigo: v.data.codigo,
-          // porPeso y favorito también se sobreescriben: desmarcarlos en
-          // el formulario debe quitarlos (mismo criterio que unidad).
-          porPeso: v.data.porPeso,
-          favorito: v.data.favorito,
-        });
+        // El precio va por conPrecioNuevo: si cambió, queda anotado
+        // en el historial del producto; si no cambió, no se anota
+        // nada. Solo se escribe en `productos`: ajustar un precio
+        // no mueve dinero de caja ni reescribe ventas registradas.
+        await P(
+          db.productos,
+          conPrecioNuevo(
+            {
+              ...original,
+              nombre: nombreNormalizado,
+              stockMinimo: v.data.stockMin,
+              // unidad y codigo SE SOBRESCRIBEN (vaciarlos debe borrarlos: el
+              // "|| original.unidad" hacia imposible quitarla una vez puesta)
+              unidad: unidadGuardada,
+              nota: v.data.nota,
+              codigo: v.data.codigo,
+              // porPeso y favorito también se sobreescriben: desmarcarlos en
+              // el formulario debe quitarlos (mismo criterio que unidad).
+              porPeso: v.data.porPeso,
+              favorito: v.data.favorito,
+            },
+            v.data.precio,
+            'manual'
+          )
+        );
       } else {
         // Alta: genera id (la tabla no usa autoincrement)
         idGuardado = genId('p');
-        await P(db.productos, {
-          id: idGuardado,
-          nombre: nombreNormalizado,
-          precio: v.data.precio,
-          stockMinimo: v.data.stockMin,
-          unidad: unidadGuardada,
-          nota: v.data.nota,
-          codigo: v.data.codigo,
-          porPeso: v.data.porPeso,
-          favorito: v.data.favorito,
-          archivado: false,
-        });
+        await P(
+          db.productos,
+          conPrecioNuevo(
+            {
+              id: idGuardado,
+              nombre: nombreNormalizado,
+              precio: v.data.precio,
+              stockMinimo: v.data.stockMin,
+              unidad: unidadGuardada,
+              nota: v.data.nota,
+              codigo: v.data.codigo,
+              porPeso: v.data.porPeso,
+              favorito: v.data.favorito,
+              archivado: false,
+            },
+            v.data.precio,
+            'alta'
+          )
+        );
       }
       await cargarProductos();
       return idGuardado;
@@ -284,6 +306,107 @@ export const useProductosStore = defineStore('productos', () => {
     await cargarProductos();
   }
 
+  /**
+   * Ajuste de precios en bloque (oleada calma): porcentaje o
+   * importe sobre los productos elegidos, todo en una transacción
+   * con lectura fresca de cada producto. Solo escribe en
+   * `productos` (precio + historial): no mueve dinero de caja, no
+   * toca lotes, ventas ni asientos. Lo que no se puede aplicar
+   * (archivado, sin precio, resultado en cero o sin cambio) se
+   * omite con su motivo y se devuelve para decirlo tal cual.
+   */
+  async function ajustarPreciosEnBloque(ids: string[], modo: ModoAjustePrecio, valor: number) {
+    if (!Number.isFinite(valor) || valor === 0)
+      throw new Error('Escribe cuánto quieres ajustar los precios: un porcentaje o un importe distinto de cero.');
+    const { conPrecioNuevo, precioAjustado, redondearPrecio } = await import('../services/precios');
+    const loteId = genId('ajuste');
+    const fecha = new Date().toISOString();
+    const aplicados: { id: string; nombre: string; antes: number; despues: number }[] = [];
+    const omitidos: { id: string; nombre: string; motivo: string }[] = [];
+    await db.transaction('rw', [db.productos, db.cambios], async () => {
+      for (const id of [...new Set(ids)]) {
+        const p = await db.productos.get(id);
+        if (!p) {
+          omitidos.push({ id, nombre: 'Producto no encontrado', motivo: 'Ya no existe en el inventario' });
+          continue;
+        }
+        if (p.archivado) {
+          omitidos.push({ id, nombre: p.nombre, motivo: 'Producto archivado' });
+          continue;
+        }
+        const antes = n(p.precio);
+        const despues = precioAjustado(antes, modo, valor);
+        if (despues === null) {
+          omitidos.push({
+            id,
+            nombre: p.nombre,
+            motivo: antes > 0 ? 'El precio quedaría en cero o negativo' : 'Sin precio de venta',
+          });
+          continue;
+        }
+        if (despues === redondearPrecio(antes)) {
+          omitidos.push({ id, nombre: p.nombre, motivo: 'El precio no cambia con este ajuste' });
+          continue;
+        }
+        await P(db.productos, conPrecioNuevo(p, despues, 'bloque', { fecha, loteId, modo, valor }));
+        aplicados.push({ id, nombre: p.nombre, antes, despues });
+      }
+    });
+    await cargarProductos();
+    return { loteId, fecha, aplicados, omitidos };
+  }
+
+  /**
+   * Deshace un ajuste en bloque entero (oleada calma): cada
+   * producto vuelve al precio que tenía antes del ajuste, con el
+   * deshacer anotado en su historial. Si el precio de un producto
+   * cambió después del ajuste, ese producto no se toca —deshacer
+   * no pisa un cambio posterior— y se devuelve como omitido.
+   * Tampoco mueve dinero: solo escribe en `productos`.
+   */
+  async function deshacerAjustePrecios(loteId: string) {
+    const { conPrecioNuevo } = await import('../services/precios');
+    const fecha = new Date().toISOString();
+    const revertidos: { id: string; nombre: string; antes: number; despues: number }[] = [];
+    const omitidos: { id: string; nombre: string; motivo: string }[] = [];
+    await db.transaction('rw', [db.productos, db.cambios], async () => {
+      const todos = await db.productos.toArray();
+      for (const p of todos) {
+        const historial = Array.isArray(p.historialPrecios) ? p.historialPrecios : [];
+        const entrada = [...historial].reverse().find((c) => c.origen === 'bloque' && c.loteId === loteId);
+        if (!entrada) continue;
+        if (historial.some((c) => c.origen === 'deshacer' && c.loteId === loteId)) {
+          omitidos.push({ id: p.id, nombre: p.nombre, motivo: 'Este ajuste ya se deshizo' });
+          continue;
+        }
+        if (entrada.antes === null || !(entrada.antes > 0)) {
+          omitidos.push({ id: p.id, nombre: p.nombre, motivo: 'No consta el precio anterior al ajuste' });
+          continue;
+        }
+        if (n(p.precio) !== n(entrada.despues)) {
+          omitidos.push({
+            id: p.id,
+            nombre: p.nombre,
+            motivo: 'El precio cambió después del ajuste y no se tocó',
+          });
+          continue;
+        }
+        await P(
+          db.productos,
+          conPrecioNuevo(p, entrada.antes, 'deshacer', {
+            fecha,
+            loteId,
+            modo: entrada.modo,
+            valor: entrada.valor,
+          })
+        );
+        revertidos.push({ id: p.id, nombre: p.nombre, antes: n(p.precio), despues: entrada.antes });
+      }
+    });
+    await cargarProductos();
+    return { loteId, revertidos, omitidos };
+  }
+
   // ===== EXPORTS =====
   return {
     productos,
@@ -302,6 +425,8 @@ export const useProductosStore = defineStore('productos', () => {
     cargado: cargas.productos.cargado,
     asegurarProductos: cargas.productos.asegurar,
     guardarProducto,
+    ajustarPreciosEnBloque,
+    deshacerAjustePrecios,
     toggleFavorito,
     cargas,
   };
