@@ -69,9 +69,11 @@
   right: 0;
   z-index: 120;
   text-align: center;
-  font-size: 0.78rem;
+  /* Fuente grande: tope en px como el resto de la cabecera, o a 2x el
+     aviso ocupa media pantalla y los botones desbordan. */
+  font-size: min(0.78rem, 16px);
   font-weight: 700;
-  padding: 0.5rem;
+  padding: min(0.5rem, 10px);
   color: #fff;
   letter-spacing: -0.01em;
 }
@@ -87,20 +89,25 @@
 
 /* W-M5: botones del banner de actualización (el banner ya no es un único botón). */
 .banner-btn {
-  padding: 0.3rem 0.7rem;
-  font-size: 0.78rem;
+  /* Objetivo >= 44 px y tinte oscuro: el blanco translúcido sobre el
+     azul dejaba el texto en ~3,2:1 (falla AA). */
+  min-width: 44px;
+  min-height: 44px;
+  padding: min(0.3rem, 7px) min(0.7rem, 12px);
+  font-size: min(0.78rem, 16px);
   font-weight: 700;
+  line-height: 1.2;
   color: #fff;
   cursor: pointer;
-  background: rgb(255 255 255 / 0.22);
+  background: rgb(15 23 42 / 0.22);
   border: 1px solid rgb(255 255 255 / 0.55);
-  border-radius: var(--r-sm);
+  border-radius: min(var(--r-sm), 14px);
 }
 
 .banner-btn--ghost {
   font-weight: 600;
-  background: transparent;
-  border-color: rgb(255 255 255 / 0.35);
+  background: rgb(15 23 42 / 0.12);
+  border-color: rgb(255 255 255 / 0.45);
 }
 
 /* ============================================ ROWS ============================================ */

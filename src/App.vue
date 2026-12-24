@@ -136,6 +136,7 @@
             aria-label="Buscar"
           >
             <icon name="search" :size="18" color="#fff"></icon>
+            <span>Buscar</span>
           </button>
           <!-- WCAG 2.5.3 Label in Name: el nombre accesible contiene el texto visible -->
           <!-- El botón fija el tema contrario al visible; con la

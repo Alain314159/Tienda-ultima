@@ -210,92 +210,139 @@ button,
 }
 
 /* ============================================ HEADER ============================================ */
+/* Fuente grande (hasta 2x): igual que la barra inferior, la cabecera
+   NO escala entera con rem o desborda a 390 px (residual conocido:
+   búsqueda/Claro/Ajustes empujaban el nombre y el chip de sync fuera).
+   Cada medida de cromo lleva tope en px con min(rem, px): a escala 1
+   se ve como antes y a 1,5x/2x el texto crece hasta su tope, la
+   cabecera pasa a dos filas (marca + sync / acciones) y nada se
+   pierde ni se corta. Los objetivos quedan >= 44 px en toda escala.
+   Contraste: los controles llevaban blanco translúcido sobre el
+   degradado azul (blanco sobre el tinte resultante: 3,5-3,6:1, falla
+   AA); ahora el tinte es oscuro translúcido (5,9:1 sobre el inicio
+   del degradado) y el aviso ámbar de sync usa ámbar oscuro (6,8:1). */
 .header {
   /* A13: ya no es sticky por sí mismo: va dentro de .cabecera-fija, que
      es el bloque sticky (banner + header juntos). */
-  margin: 0 0.6rem;
+  margin: 0 min(0.6rem, 10px);
   background: linear-gradient(135deg, var(--pri) 0%, var(--pri-d) 100%);
   color: #fff;
-  border-radius: 0 0 var(--r) var(--r);
-  padding: 0.95rem 1.1rem;
+  border-radius: 0 0 min(var(--r), 22px) min(var(--r), 22px);
+  padding: min(0.8rem, 12px) min(1.1rem, 16px);
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
+  gap: 8px 12px;
   box-shadow: var(--sh-pri);
   backdrop-filter: saturate(180%);
 }
 
 .header h1 {
-  font-size: 1.05rem;
+  font-size: min(1.05rem, 24px);
   font-weight: 800;
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: min(0.5rem, 8px);
   letter-spacing: -0.02em;
   margin: 0;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  line-height: 1.2;
 }
 
-/* Marca de la tienda + indicador de sync (el nombre no se corta por el chip) */
+/* Los iconos de la cabecera escalan con rem (40 px a 2x): tope para
+   que no empujen las etiquetas fuera. !important: AppIcon pone el
+   tamaño en estilo en línea (mismo recurso que la barra inferior). */
+.header svg {
+  width: min(1.25rem, 22px) !important;
+  height: min(1.25rem, 22px) !important;
+}
+
+/* Dos filas llenas en el teléfono, en toda escala: marca/selector +
+   chip de sync arriba y las acciones segmentadas abajo. Antes todo
+   iba en una fila y a fuente grande desbordaba; apilar marca, chip y
+   acciones en tres filas dejaba la cabecera fija en 172 px. Así son
+   dos filas de 44 px y ningún hueco. En pantallas anchas vuelve la
+   fila única de siempre (media query al final del bloque). */
 .hbrand {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.2rem;
+  align-items: center;
+  gap: min(0.5rem, 8px);
   min-width: 0;
-  flex: 1;
+  flex: 1 1 100%;
+}
+.hbrand h1,
+.hbrand .selector-tiendas {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 /* Selector de tienda de la barra (multi-tienda, solo con más de una):
    mismo lenguaje que los botones de la cabecera, sin brillos. El
-   nombre se recorta con elipsis para no empujar las acciones. */
+   nombre pasa a la línea siguiente si no cabe (antes elipsis): con
+   fuente grande no se pierde qué tienda está activa. */
 .selector-tiendas {
   display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
+  gap: min(0.45rem, 7px);
   max-width: 100%;
-  min-width: 0;
-  background: rgba(255, 255, 255, 0.14);
-  border: 1px solid rgba(255, 255, 255, 0.28);
+  min-width: 44px;
+  min-height: 44px;
+  background: rgba(15, 23, 42, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.45);
   color: #fff;
   cursor: pointer;
-  padding: 0.4rem 0.65rem;
-  border-radius: 0.65rem;
-  font-size: 1rem;
+  padding: min(0.4rem, 7px) min(0.65rem, 10px);
+  border-radius: min(0.65rem, 12px);
+  font-size: min(1rem, 20px);
   font-weight: 800;
   letter-spacing: -0.02em;
+  line-height: 1.2;
+  text-align: left;
   touch-action: manipulation;
 }
 .selector-tiendas:hover {
-  background: rgba(255, 255, 255, 0.22);
+  background: rgba(15, 23, 42, 0.3);
 }
 .selector-tiendas:active {
-  background: rgba(255, 255, 255, 0.3);
+  background: rgba(15, 23, 42, 0.4);
 }
 .selector-tiendas-nombre {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
-/* Indicador de sync del header: punto de color + texto corto, toca para abrir la cuenta nube */
+/* Indicador de sync del header: punto de color + texto corto con la
+   fecha de la última sync, toca para abrir la cuenta nube. El texto
+   envuelve dentro del chip (la fecha nunca se corta) y el chip es un
+   objetivo de 44 px como el resto de la cabecera. */
 .sync-ind {
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
-  padding: 0.15rem 0.55rem;
-  font-size: 0.75rem;
+  gap: min(0.35rem, 6px);
+  /* Como mucho el 58 % de la fila: la fecha envuelve dentro del chip
+     antes de comprimir el nombre de la tienda hasta hacerlo ilegible. */
+  max-width: min(58%, 240px);
+  flex: 0 1 auto;
+  margin-left: auto;
+  min-width: 44px;
+  min-height: 44px;
+  padding: min(0.15rem, 5px) min(0.55rem, 10px);
+  font-size: min(0.75rem, 15px);
   font-weight: 700;
-  line-height: 1.3;
+  line-height: 1.25;
+  text-align: left;
   color: #fff;
   cursor: pointer;
-  background: rgba(255, 255, 255, 0.16);
-  border: 0;
+  background: rgba(15, 23, 42, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.35);
   border-radius: 999px;
+}
+.sync-txt {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .sync-dot {
   flex: none;
@@ -312,13 +359,19 @@ button,
   animation: syncPulse 1.2s ease-in-out infinite;
 }
 .sync-off {
-  background: rgba(220, 38, 38, 0.55);
+  background: rgba(153, 27, 27, 0.65);
+  border-color: rgba(252, 165, 165, 0.7);
 }
 .sync-off .sync-dot {
   background: #fca5a5;
 }
 .sync-idle .sync-dot {
   background: #d1d5db;
+}
+/* El contador de filas pendientes tampoco escala con rem dentro del chip. */
+.sync-ind .sync-badge {
+  font-size: min(0.75rem, 13px);
+  padding: 2px 8px;
 }
 @keyframes syncPulse {
   0%,
@@ -332,32 +385,57 @@ button,
 
 .header .hacts {
   display: flex;
-  gap: 0.25rem;
+  flex-wrap: wrap;
+  gap: min(0.25rem, 6px);
+  flex: 1 1 100%;
+  min-width: 0;
 }
 
 .h-btn {
-  background: rgba(255, 255, 255, 0.14);
-  border: none;
+  background: rgba(15, 23, 42, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.35);
   color: #fff;
   cursor: pointer;
-  padding: 0.45rem 0.7rem;
+  /* Segmentadas: cada acción reparte la fila a partes iguales. */
+  flex: 1 1 0;
+  min-width: 44px;
+  min-height: 44px;
+  padding: min(0.45rem, 8px) min(0.7rem, 8px);
   display: flex;
   align-items: center;
-  gap: 0.35rem;
-  border-radius: 0.65rem;
-  font-size: 0.75rem;
+  justify-content: center;
+  gap: min(0.35rem, 6px);
+  border-radius: min(0.65rem, 12px);
+  font-size: min(0.75rem, 15px);
   font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
   transition:
     background var(--tr),
     transform var(--tr);
 }
 
 .h-btn:hover {
-  background: rgba(255, 255, 255, 0.22);
+  background: rgba(15, 23, 42, 0.3);
 }
 .h-btn:active {
-  background: rgba(255, 255, 255, 0.3);
+  background: rgba(15, 23, 42, 0.4);
   transform: scale(0.95);
+}
+
+/* Pantalla ancha: la fila única de siempre (marca + sync a la
+   izquierda, acciones a la derecha sin repartir todo el ancho). */
+@media (min-width: 720px) {
+  .hbrand {
+    flex: 1 1 auto;
+  }
+  .header .hacts {
+    flex: 0 1 auto;
+    margin-left: auto;
+  }
+  .h-btn {
+    flex: none;
+  }
 }
 
 /* ============================================ LAYOUT ============================================ */
