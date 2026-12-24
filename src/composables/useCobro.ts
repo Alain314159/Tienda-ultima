@@ -15,7 +15,7 @@ import { db, seguimiento } from '../db';
 import { firmaVenta } from '../services/modoEmpleado';
 import { empleadoParaFirmar } from '../stores/empleadosDormidos';
 import { aplicarLotesEnBD, calcFIFO, simularLotes, consumirSimulado } from '../services/fifo';
-import { TOAST } from '../constants';
+import { TOAST, VENTANA_DESHACER_COBRO_MS } from '../constants';
 import { toastMsg } from '../utils/toast';
 import { conWatchdogVerificado, type OpcionesWatchdogVerificado } from '../utils/watchdog';
 import type { MetodoPagoVenta } from '../types';
@@ -944,7 +944,7 @@ export function useCobro() {
       if (conRecibo || !mismaSesion) {
         toastMsg(textoExito);
       } else {
-        toastMsg(textoExito, TOAST.OK, 'Deshacer', deshacerCobro, 8000);
+        toastMsg(textoExito, TOAST.OK, 'Deshacer', deshacerCobro, VENTANA_DESHACER_COBRO_MS);
       }
       if (firmaSinSaber) {
         toastMsg(

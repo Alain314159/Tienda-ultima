@@ -64,7 +64,7 @@
 
       <!-- FAVORITOS (#7, lote N1): los marca el jefe en Inventario
            (formulario o pulsación larga). Un toque los mete al carrito. -->
-      <div class="u-88ed4cc0" v-if="favoritosConStock.length">
+      <div class="u-88ed4cc0" v-if="favoritosConStock.length || favoritosAgotados.length">
         <div class="det u-a0f84cf6">★ Favoritos</div>
         <!-- R3 P11: data-sin-swipe: la fila desplaza en horizontal; el
              swipe de cambio de sección no debe robarle el gesto.
@@ -78,6 +78,33 @@
             @click="agregarAlCarrito(p)"
           >
             ★ {{ p.nombre }} · {{ fmt(p.precio) }}<span v-if="p.unidad">/{{ p.unidad }}</span>
+          </button>
+          <!-- Favorito agotado (Z01-52): visible y nombrado, no
+               desaparece; tocarlo registra su compra. -->
+          <button
+            v-for="p in favoritosAgotados"
+            :key="'fav-agotado-' + p.id"
+            class="btn ghost u-64426b6f"
+            :aria-label="p.nombre + ' agotado: registrar compra'"
+            @click="registrarCompraAgotado(p)"
+          >
+            ★ {{ p.nombre }} · <span class="neg">Agotado</span>
+          </button>
+        </div>
+      </div>
+      <!-- Más vendidos (Z01-55): acceso de un toque a lo que más
+           sale, sin repetir favoritos. -->
+      <div class="u-88ed4cc0" v-if="masVendidosVenta.length">
+        <div class="det u-a0f84cf6"><icon name="trend" :size="13"></icon> Más vendidos</div>
+        <div class="u-b94a8680" data-sin-swipe>
+          <button
+            v-for="mv in masVendidosVenta"
+            :key="'mv-' + mv.producto.id"
+            class="btn ghost u-64426b6f"
+            @click="agregarAlCarrito(mv.producto)"
+          >
+            {{ mv.producto.nombre }} · {{ fmt(mv.producto.precio)
+            }}<span v-if="mv.producto.unidad">/{{ mv.producto.unidad }}</span>
           </button>
         </div>
       </div>
@@ -119,6 +146,20 @@
              reponerlo; crear solo queda para un nombre distinto. -->
         <div v-if="listaVenta.length === 0 && sinStockMostrados.length === 0" class="empty">
           Sin coincidencias
+          <!-- Errata (Z01-01): parecido tocable que solo rellena la
+               búsqueda; no añade nada al carrito. -->
+          <div v-if="sugerenciasErrataVenta.length" class="det">
+            ¿Quisiste decir…?
+            <button
+              v-for="p in sugerenciasErrataVenta"
+              :key="'errata-' + p.id"
+              type="button"
+              class="btn ghost btn-inline"
+              @click="usarSugerenciaErrata(p)"
+            >
+              {{ p.nombre }}
+            </button>
+          </div>
           <div class="u-7f03210f">
             <button class="btn ok u-65dfb412" @click="irAInventarioCrear">
               <icon name="tag" :size="14" color="#fff"></icon> Crear producto en Inventario
@@ -1046,6 +1087,10 @@ const {
 } = useHistorialVentas();
 const {
   favoritosConStock,
+  favoritosAgotados,
+  masVendidosVenta,
+  sugerenciasErrataVenta,
+  usarSugerenciaErrata,
   ventaRapidaAbierta,
   ventaRapidaForm,
   buscadorVentaRef,

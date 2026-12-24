@@ -47,9 +47,9 @@
  * existen; buscar no escribe ningún dato) y el resto alfabético.
  * La sección de agotados no aparece sin texto (estorbaría).
  *
- * Sin fuzzy en el diario: una errata («cafee») sigue sin encontrar
- * en Ventas; la global lo cubre con MiniSearch para el resto de
- * secciones. La nota interna no se busca (no está confirmado que
+ * Sin fuzzy que añada: una errata («cafee») no encuentra en Ventas,
+ * pero sin coincidencias se sugiere «¿Quisiste decir…?»
+ * (`sugerenciasErrata`, Z01-01) y tocarla solo rellena la búsqueda. La nota interna no se busca (no está confirmado que
  * se use como alias y expondría texto interno en Ventas).
  *
  * Función pura (sin Pinia ni DOM): el índice se construye una vez
@@ -390,4 +390,55 @@ export function buscarEnIndice<P extends ProductoBuscable>(
     exactoExistente: exactoExistente ? exactoExistente.entrada.producto : null,
     enterBloqueadoPorAgotado,
   };
+}
+
+/** Distancia de edición acotada: corta en cuanto supera `max`. */
+function distanciaAcotada(a: string, b: string, max: number): number {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let previa = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const fila = [i];
+    let minimo = i;
+    for (let j = 1; j <= b.length; j++) {
+      fila[j] = Math.min(previa[j] + 1, fila[j - 1] + 1, previa[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      minimo = Math.min(minimo, fila[j]);
+    }
+    if (minimo > max) return max + 1;
+    previa = fila;
+  }
+  return previa[b.length];
+}
+
+/**
+ * Sugerencia por errata (Z01-01): solo cuando la búsqueda normal no
+ * dio nada, productos cuyo nombre tiene una palabra a 1 edición
+ * (palabra corta) o 2 (larga) de alguna palabra buscada. Es una
+ * sugerencia tocable que rellena la búsqueda; nunca añade al
+ * carrito ni gana Enter: vender otro producto por parecido sería
+ * peor que el «Sin coincidencias». Sin librería, sobre el índice ya
+ * plegado. Archivados fuera, como en la búsqueda normal.
+ */
+export function sugerenciasErrata<P extends ProductoBuscable>(
+  indice: IndiceBusqueda<P>,
+  consulta: string,
+  limite = 3
+): P[] {
+  const palabras = normalizarPalabrasBusqueda(consulta).filter((p) => /^[a-z]{3,}$/.test(p));
+  if (!palabras.length) return [];
+  const halladas: { entrada: EntradaIndice<P>; distancia: number }[] = [];
+  for (const entrada of indice.entradas) {
+    if (entrada.producto.archivado) continue;
+    let mejor = Infinity;
+    for (const buscada of palabras) {
+      const max = buscada.length <= 5 ? 1 : 2;
+      for (const palabra of entrada.palabras) {
+        if (!/^[a-z]{3,}$/.test(palabra) || palabra === buscada) continue;
+        const d = distanciaAcotada(buscada, palabra, max);
+        if (d <= max) mejor = Math.min(mejor, d);
+      }
+    }
+    if (mejor !== Infinity && mejor <= 2) halladas.push({ entrada, distancia: mejor });
+  }
+  halladas.sort((a, b) => a.distancia - b.distancia || compararNombreId(a.entrada, b.entrada));
+  return halladas.slice(0, Math.max(0, limite)).map((h) => h.entrada.producto);
 }
