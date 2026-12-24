@@ -129,6 +129,37 @@
   text-align: center;
 }
 
+/* Detalle expandido de una venta (captura 05-cambio-historial,
+   2026-12-24, 390 px): precio + Quitar/Devolver/Cambiar no caben
+   junto al nombre dentro de `.info` (la columna Repetir/Anular se
+   lleva su ancho) y sin envolver desbordaban sobre «Repetir». La
+   fila y las acciones envuelven, el nombre puede encoger y partir,
+   y la columna Repetir/Anular no se encoge: nada se solapa. */
+.hist-item-fila {
+  flex-wrap: wrap;
+  gap: 0 0.5rem;
+}
+.hist-item-nombre {
+  flex: 1 1 7rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.hist-item-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  /* Gap corto: a 390 px precio + los tres botones caben en una
+     fila envuelta bajo el nombre (con 0,4rem «Cambiar» caía solo
+     a una segunda fila por ~3 px). */
+  gap: 0 0.1rem;
+  margin-left: auto;
+  min-width: 0;
+}
+.hist-venta-acciones {
+  flex-shrink: 0;
+}
+
 .hist-mas {
   padding: 0.55rem 0.9rem;
   text-align: center;

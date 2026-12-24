@@ -45,14 +45,14 @@
         <div
           v-for="(it, idx) in itemsVenta(venta)"
           :key="(it as unknown as Record<string, unknown>).id as PropertyKey"
-          class="u-061309f4"
+          class="hist-item-fila u-061309f4"
         >
-          <span
+          <span class="hist-item-nombre"
             >{{ it.nombre }} × {{ fmtCant(it.cantidad)
             }}<span v-if="it.cantidadDevuelta"> · devuelto {{ fmtCant(it.cantidadDevuelta) }}</span
             ><span v-if="it.anulado && it.motivoAnulacion"> · Motivo: {{ it.motivoAnulacion }}</span></span
           >
-          <div class="u-d93d58fa">
+          <div class="hist-item-acciones">
             <span>{{ fmt(it.precio * it.cantidad) }}</span>
             <button
               v-if="editable && !venta.anulada && !it.anulado && it.cantidad > 0"
@@ -96,7 +96,7 @@
          registro original. Una venta anulada no se repite.
          Devoluciones: con devoluciones ya no se anula entera (la
          corrección es la devolución misma). -->
-    <div v-if="mostrarAnular || !venta.anulada" class="u-3c03a7ed">
+    <div v-if="mostrarAnular || !venta.anulada" class="hist-venta-acciones u-3c03a7ed">
       <button
         v-if="!venta.anulada"
         class="link-btn"

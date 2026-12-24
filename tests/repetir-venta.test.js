@@ -6,6 +6,8 @@
  * pago de la venta original.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import 'fake-indexeddb/auto';
 import { createPinia, setActivePinia } from 'pinia';
 import { mount, flushPromises } from '@vue/test-utils';
@@ -294,6 +296,41 @@ describe('HistorialVentaItem: botón Repetir', () => {
     });
     expect(anulada.findAll('button').some((b) => b.text().trim() === 'Repetir')).toBe(false);
     expect(anulada.text()).toContain('ANULADA');
+  });
+
+  it('superficie 390 px: Cambiar no se solapa con Repetir (captura 05-cambio-historial)', () => {
+    // La fila expandida (precio + Quitar/Devolver/Cambiar) desbordaba
+    // sobre la columna Repetir/Anular: sin envolver, el flex no
+    // encoge bajo su contenido. Superficie: clases en el DOM montado
+    // y reglas que envuelven/encogen en historial-stock.css.
+    const v = venta([item('a', 'Arroz oleada', 1, 100)]);
+    const w = mount(HistorialVentaItem, {
+      props: { venta: v, expandida: true, editable: true, mostrarAnular: true },
+    });
+    const fila = w.find('.hist-item-fila');
+    expect(fila.exists()).toBe(true);
+    expect(fila.find('.hist-item-nombre').text()).toContain('Arroz oleada');
+    const acciones = fila.find('.hist-item-acciones');
+    expect(acciones.findAll('button').map((b) => b.text().trim())).toEqual(['Quitar', 'Devolver', 'Cambiar']);
+    expect(
+      w
+        .find('.hist-venta-acciones')
+        .findAll('button')
+        .map((b) => b.text().trim())
+    ).toEqual(['Repetir', 'Anular']);
+
+    const css = readFileSync(resolve(__dirname, '..', 'src/styles/historial-stock.css'), 'utf8');
+    const regla = (selector) => {
+      const m = css.match(new RegExp('\\.' + selector + '\\s*\\{([^}]*)\\}'));
+      expect(m, 'falta la regla .' + selector).toBeTruthy();
+      return m[1];
+    };
+    expect(regla('hist-item-fila')).toContain('flex-wrap: wrap');
+    expect(regla('hist-item-nombre')).toContain('min-width: 0');
+    expect(regla('hist-item-nombre')).toContain('overflow-wrap: anywhere');
+    expect(regla('hist-item-acciones')).toContain('flex-wrap: wrap');
+    expect(regla('hist-item-acciones')).toContain('min-width: 0');
+    expect(regla('hist-venta-acciones')).toContain('flex-shrink: 0');
   });
 });
 
