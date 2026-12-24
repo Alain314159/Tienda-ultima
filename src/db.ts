@@ -26,6 +26,7 @@ import type {
 import type { Cambio, Descarte, RegistroSync } from './sync/tipos';
 import type { Empleado, DispositivoEquipo, Miembro, Aviso } from './types/empleado';
 import { instalarSeguimiento } from './sync/seguimiento';
+import { nombreDbActiva } from './services/registroTiendas';
 
 /** Registro clave/valor de configuración. */
 export interface RegistroConfig {
@@ -347,7 +348,14 @@ export class TiendaProDB extends Dexie {
   }
 }
 
-export const db = new TiendaProDB();
+/**
+ * Singleton sobre la base de la tienda activa (multi-tienda): el
+ * registro se lee síncrono de localStorage antes de construir, así los
+ * stores nacen sobre la base correcta y cambiar de tienda es recargar.
+ * Sin registro o con registro corrupto, la activa es la principal y la
+ * base es `TiendaProDB`, la de siempre, sin copiar ni una fila.
+ */
+export const db = new TiendaProDB(nombreDbActiva());
 
 /**
  * H-P4: IndexedDB multi-pestaña. Sin esto, una pestaña vieja (PWA sin
@@ -375,7 +383,7 @@ db.on('versionchange', () => {
   if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('db:versionchange'));
 });
 
-/** Seguimiento de cambios de la base principal (ver sync/seguimiento.ts). */
+/** Seguimiento de cambios de la base activa (ver sync/seguimiento.ts). */
 export const seguimiento = instalarSeguimiento(db);
 
 // Exponer db en window para debugging (útil con Eruda/F12). SOLO en
