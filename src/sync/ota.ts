@@ -132,6 +132,12 @@ export interface ResultadoListaOta {
   bundleAnterior: string | null;
   /** `true` si el plugin volvió solo al bundle del APK (el nuevo no arrancó). */
   huboRollback: boolean;
+  /**
+   * Tras un rollback, bundle bueno conservado al que se vuelve solo
+   * (`setNextBundle` + `reload`), para no quedarse en el APK viejo.
+   * `null` si no hubo rollback o no quedaba ningún bundle bueno.
+   */
+  recuperadoA: string | null;
   /** Cuándo se marcó lista (ISO). */
   fecha: string;
 }
@@ -157,6 +163,18 @@ export interface EstadoOta {
   ultimoError: { mensaje: string; fecha: string; version: string | null } | null;
   /** Última versión que arrancó bien y se confirmó con `ready()` (A2). */
   ultimoBueno: string | null;
+  /**
+   * Bundle bueno anterior a `ultimoBueno` (oleada APK): se conserva en
+   * el teléfono (`autoDeleteBundles: false` + poda a máximo 2) para
+   * que revertir caiga en él y no en el bundle viejo del APK.
+   */
+  bundleBuenoAnterior: string | null;
+  /**
+   * Bundle al que ya se intentó volver solo tras un rollback. Si ese
+   * también revierte, no se reintenta (bucle de recargas): se prueba
+   * el anterior o se queda en el APK. Se limpia al confirmar bueno.
+   */
+  recuperacionIntentadaPara: string | null;
   /** Cuánto tardó el último arranque útil en servir, en ms (A2). */
   ultimoArranqueMs: number | null;
   /**
@@ -211,6 +229,8 @@ const estadoInicial: EstadoOta = {
   progreso: null,
   ultimoError: null,
   ultimoBueno: null,
+  bundleBuenoAnterior: null,
+  recuperacionIntentadaPara: null,
   ultimoArranqueMs: null,
   salud: null,
   ultimosFallosCarga: [],
@@ -355,6 +375,126 @@ export async function marcarAvisoActualizadoVisto(): Promise<void> {
 }
 
 /**
+ * Bundles descargados que sobran (oleada APK): se conservan como
+ * máximo el actual, el bueno anterior y el que ya espera al próximo
+ * arranque; el resto se poda. Función pura para poder probarla.
+ */
+export function bundlesABorrar(
+  descargados: readonly string[],
+  conservar: readonly (string | null | undefined)[]
+): string[] {
+  const quedan = new Set(conservar.filter((b): b is string => typeof b === 'string' && b.length > 0));
+  return descargados.filter((b) => !quedan.has(b));
+}
+
+/**
+ * A qué bundle bueno volver tras un rollback (oleada APK). El plugin
+ * solo sabe volver al bundle del APK; con el último bueno conservado
+ * se vuelve a él. Orden: `ultimoBueno`, luego `bundleBuenoAnterior`.
+ * Se salta el que no esté descargado, el bloqueado por rollback, el
+ * que ya se está usando y el que ya se intentó recuperar (bucle).
+ * `null` = quedarse en el APK, que es lo de antes. Función pura.
+ */
+export function decisionRecuperacionRollback(opciones: {
+  ultimoBueno: string | null;
+  bundleBuenoAnterior: string | null;
+  bundleActual: string | null;
+  descargados: readonly string[];
+  bloqueados: readonly string[];
+  recuperacionIntentadaPara: string | null;
+}): string | null {
+  const descargados = new Set(opciones.descargados);
+  const bloqueados = new Set(opciones.bloqueados);
+  for (const candidato of [opciones.ultimoBueno, opciones.bundleBuenoAnterior]) {
+    if (!candidato) continue;
+    if (candidato === opciones.bundleActual) continue;
+    if (candidato === opciones.recuperacionIntentadaPara) continue;
+    if (!descargados.has(candidato)) continue;
+    if (bloqueados.has(candidato)) continue;
+    return candidato;
+  }
+  return null;
+}
+
+/**
+ * Poda de bundles (oleada APK): con `autoDeleteBundles: false` el
+ * plugin ya no borra el anterior al confirmar, así que se borra aquí
+ * todo lo que no sea el actual, el bueno anterior o el siguiente ya
+ * descargado esperando arranque. Nunca lanza.
+ */
+export async function podarBundlesOta(): Promise<string[]> {
+  if (!esNativo()) return [];
+  try {
+    const { LiveUpdate } = await import('@capawesome/capacitor-live-update');
+    const [{ bundleIds }, siguiente] = await Promise.all([
+      LiveUpdate.getDownloadedBundles(),
+      LiveUpdate.getNextBundle().catch(() => ({ bundleId: null })),
+    ]);
+    const sobran = bundlesABorrar(bundleIds ?? [], [
+      estadoOtaRef.value.bundleActual,
+      estadoOtaRef.value.ultimoBueno,
+      estadoOtaRef.value.bundleBuenoAnterior,
+      siguiente.bundleId,
+    ]);
+    const borrados: string[] = [];
+    for (const bundleId of sobran) {
+      try {
+        await LiveUpdate.deleteBundle({ bundleId });
+        borrados.push(bundleId);
+      } catch (e) {
+        Log.warn('ota: no se pudo podar un bundle viejo', { bundleId, e });
+      }
+    }
+    if (borrados.length > 0) Log.info('ota: bundles viejos podados', { borrados });
+    return borrados;
+  } catch (e) {
+    Log.warn('ota: no se pudo podar bundles', e);
+    return [];
+  }
+}
+
+/**
+ * Tras un rollback del plugin (cae al APK), vuelve solo al último
+ * bundle bueno conservado: `setNextBundle` + `reload`. La marca
+ * `recuperacionIntentadaPara` se guarda ANTES de recargar, para que
+ * si ese bundle también revierte no haya bucle. Devuelve el destino
+ * o `null` si no hay ninguno (se queda en el APK, como antes).
+ */
+async function recuperarUltimoBuenoTrasRollback(bundleActual: string | null): Promise<string | null> {
+  try {
+    const { LiveUpdate } = await import('@capawesome/capacitor-live-update');
+    const [{ bundleIds }, bloqueados] = await Promise.all([
+      LiveUpdate.getDownloadedBundles(),
+      LiveUpdate.getBlockedBundles()
+        .then((r) => r.bundleIds ?? [])
+        .catch(() => [] as string[]),
+    ]);
+    const destino = decisionRecuperacionRollback({
+      ultimoBueno: estadoOtaRef.value.ultimoBueno,
+      bundleBuenoAnterior: estadoOtaRef.value.bundleBuenoAnterior,
+      bundleActual,
+      descargados: bundleIds ?? [],
+      bloqueados,
+      recuperacionIntentadaPara: estadoOtaRef.value.recuperacionIntentadaPara,
+    });
+    if (!destino) return null;
+    estadoOtaRef.value = { ...estadoOtaRef.value, recuperacionIntentadaPara: destino };
+    try {
+      await Storage.setJSON(CLAVE_ESTADO_OTA, estadoOtaRef.value);
+    } catch (e) {
+      Log.warn('ota: no se pudo guardar la marca de recuperación', e);
+    }
+    await LiveUpdate.setNextBundle({ bundleId: destino });
+    Log.warn('ota: rollback al APK; volviendo solo al último bundle bueno', { destino });
+    await LiveUpdate.reload();
+    return destino;
+  } catch (e) {
+    Log.warn('ota: no se pudo volver al último bundle bueno; se queda en el APK', e);
+    return null;
+  }
+}
+
+/**
  * Marca la app como lista (`LiveUpdate.ready()`).
  *
  * DEBE llamarse LO ANTES POSIBLE en el arranque nativo (en `main.ts`,
@@ -369,6 +509,9 @@ export async function marcarAvisoActualizadoVisto(): Promise<void> {
  */
 export async function marcarAppLista(): Promise<ResultadoListaOta | null> {
   if (!esNativo()) return null;
+  // La recuperación tras rollback necesita el último bueno guardado:
+  // sin cargar el estado persistido se creería que no hay ninguno.
+  if (!estadoOtaCargado) await cargarEstadoOta();
   try {
     const { LiveUpdate } = await import('@capawesome/capacitor-live-update');
     const r = await LiveUpdate.ready();
@@ -376,6 +519,7 @@ export async function marcarAppLista(): Promise<ResultadoListaOta | null> {
       bundleActual: r.currentBundleId ?? null,
       bundleAnterior: r.previousBundleId ?? null,
       huboRollback: r.rollback === true,
+      recuperadoA: null,
       fecha: new Date().toISOString(),
     };
     estadoOtaRef.value = {
@@ -392,6 +536,9 @@ export async function marcarAppLista(): Promise<ResultadoListaOta | null> {
     }
     if (resultado.huboRollback) {
       Log.warn('ota: rollback automático al bundle del APK (el bundle nuevo no arrancó)', resultado);
+      // Oleada APK: no quedarse en el APK viejo si queda un bundle
+      // bueno conservado; se vuelve a él solo (con marca anti-bucle).
+      resultado.recuperadoA = await recuperarUltimoBuenoTrasRollback(resultado.bundleActual);
     } else {
       Log.info('ota: app lista', resultado);
     }
@@ -447,7 +594,15 @@ export const TOPE_CONFIRMACION_MS = 7000;
 
 export interface ResultadoConfirmacionBundle {
   confirmado: boolean;
-  motivo: 'ok' | 'fallos-identicos' | 'sin-confirmar' | 'fallo-arranque' | 'fallo-ventas' | 'web' | 'ready-fallo';
+  motivo:
+    | 'ok'
+    | 'fallos-identicos'
+    | 'sin-confirmar'
+    | 'fallo-arranque'
+    | 'fallo-ventas'
+    | 'web'
+    | 'ready-fallo'
+    | 'rollback';
   arranqueMs?: number;
 }
 
@@ -579,6 +734,26 @@ export async function confirmarBundleCuandoSirva(opciones: {
 
   const sinConfirmar = llegoAlTope;
   const resultado = await marcarAppLista();
+  if (resultado?.huboRollback) {
+    // El plugin ya revirtió al APK (y marcarAppLista vuelve solo al
+    // último bueno conservado si queda). NO pisar `ultimoBueno` con la
+    // versión del APK: es justo el dato que permite recuperarse.
+    estadoOtaRef.value = {
+      ...estadoOtaRef.value,
+      salud: 'fallo',
+      ultimoArranqueMs: arranqueMs,
+      ultimosFallosCarga: arranque ? [...arranque.fallosCarga] : estadoOtaRef.value.ultimosFallosCarga,
+      ultimoError: {
+        mensaje: resultado.recuperadoA
+          ? 'La última actualización no arrancó bien y se volvió sola a la versión anterior'
+          : 'La última actualización no arrancó bien y se volvió sola a la versión del APK',
+        fecha: new Date().toISOString(),
+        version: resultado.bundleAnterior,
+      },
+    };
+    await guardarEstadoOta();
+    return { confirmado: false, motivo: 'rollback', arranqueMs };
+  }
   if (!resultado) {
     estadoOtaRef.value = {
       ...estadoOtaRef.value,
@@ -604,15 +779,27 @@ export async function confirmarBundleCuandoSirva(opciones: {
         estadoOtaRef.value.ultimoBueno
       )
     : null;
+  const nuevoBueno = resultado.bundleActual ?? instalada?.version ?? estadoOtaRef.value.ultimoBueno;
   estadoOtaRef.value = {
     ...estadoOtaRef.value,
     ...(decisionAviso ?? {}),
     salud: sinConfirmar ? 'sin-confirmar' : 'ok',
-    ultimoBueno: resultado.bundleActual ?? instalada?.version ?? estadoOtaRef.value.ultimoBueno,
+    ultimoBueno: nuevoBueno,
+    // Oleada APK: el bueno saliente queda como anterior conservado,
+    // para que revertir caiga en él y no en el APK viejo.
+    bundleBuenoAnterior:
+      nuevoBueno && estadoOtaRef.value.ultimoBueno && estadoOtaRef.value.ultimoBueno !== nuevoBueno
+        ? estadoOtaRef.value.ultimoBueno
+        : estadoOtaRef.value.bundleBuenoAnterior,
+    // Confirmado bueno: la marca anti-bucle ya no hace falta.
+    recuperacionIntentadaPara: null,
     ultimoArranqueMs: arranqueMs,
     ultimosFallosCarga: arranque ? [...arranque.fallosCarga] : estadoOtaRef.value.ultimosFallosCarga,
   };
   await guardarEstadoOta();
+  // Poda a máximo 2 bundles buenos (+ el siguiente si ya espera):
+  // sin autoDeleteBundles, esto evita acumular bundles en el teléfono.
+  await podarBundlesOta();
   return {
     confirmado: true,
     motivo: sinConfirmar ? 'sin-confirmar' : arranque && arranque.fallosCarga.length > 0 ? 'fallos-identicos' : 'ok',
@@ -1672,6 +1859,49 @@ export async function reanudarDescarga(
   } = {}
 ): Promise<ResultadoDescargaOta> {
   return descargarActualizacion(manifiesto, opciones);
+}
+
+/**
+ * Vuelve a la versión anterior buena conservada (oleada APK); si no
+ * queda ninguna descargada, vuelve a la del APK. Se aplica al próximo
+ * arranque. Devuelve a dónde se vuelve, o `null` si no se pudo.
+ */
+export async function volverVersionAnterior(): Promise<{ destino: 'anterior' | 'apk'; version: string | null } | null> {
+  if (!esNativo()) return null;
+  if (!estadoOtaCargado) await cargarEstadoOta();
+  try {
+    const { LiveUpdate } = await import('@capawesome/capacitor-live-update');
+    const [{ bundleIds }, bloqueados, actual] = await Promise.all([
+      LiveUpdate.getDownloadedBundles(),
+      LiveUpdate.getBlockedBundles()
+        .then((r) => r.bundleIds ?? [])
+        .catch(() => [] as string[]),
+      LiveUpdate.getCurrentBundle()
+        .then((r) => r.bundleId ?? null)
+        .catch(() => estadoOtaRef.value.bundleActual),
+    ]);
+    // Manual: manda el anterior al actual; si el actual no es el
+    // último bueno (p. ej. bundle del APK), el último bueno sirve.
+    const destino = decisionRecuperacionRollback({
+      ultimoBueno: estadoOtaRef.value.bundleBuenoAnterior,
+      bundleBuenoAnterior: estadoOtaRef.value.ultimoBueno,
+      bundleActual: actual,
+      descargados: bundleIds ?? [],
+      bloqueados,
+      recuperacionIntentadaPara: null,
+    });
+    if (destino) {
+      await LiveUpdate.setNextBundle({ bundleId: destino });
+      estadoOtaRef.value = { ...estadoOtaRef.value, disponible: false, versionDisponible: null };
+      await guardarEstadoOta();
+      Log.info('ota: vuelta a la versión anterior buena (se aplica al reiniciar)', { destino });
+      return { destino: 'anterior', version: destino };
+    }
+    return (await volverVersionApk()) ? { destino: 'apk', version: null } : null;
+  } catch (e) {
+    Log.warn('ota: no se pudo volver a la versión anterior', e);
+    return null;
+  }
 }
 
 /**
