@@ -4,7 +4,7 @@
  */
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
-import type { Venta, ItemCarrito, MasVendido, ReporteAnulaciones } from '../types';
+import type { Venta, ItemCarrito, MasVendido, ReporteAnulaciones, VentaEnEspera } from '../types';
 import { itemsVenta, precioConDescuento, diferenciaCobroDeVenta } from '../types';
 import { ventasEfectivo } from '../services/saldoCaja';
 import { n, m, q } from '../utils/numero';
@@ -30,6 +30,18 @@ import { useConfigStore } from './useConfigStore';
 import { useUIStore } from './useUIStore';
 import { crearRegistroCargas } from './cargaPerezosa';
 import { crearAccionesCarrito } from './ventas/carrito';
+import {
+  MAX_ESPERAS,
+  crearEspera,
+  guardarEsperas,
+  leerEsperas,
+  prepararItemsParaEspera,
+  reconciliar,
+  type LineaReconciliada,
+  type OpcionesAparcar,
+} from './ventas/espera';
+import { TOAST } from '../constants';
+import { toastMsg } from '../utils/toast';
 import { agregadoVigente, agregadosArranque } from './agregadosArranque';
 
 /**
@@ -100,6 +112,10 @@ export const useVentasStore = defineStore('ventas', () => {
   const aggMasVendidos = ref<Map<string, { cantidad: number; veces: number; nombre: string }> | null>(null);
   const ventasPrecioAnteriorAgg = ref(0);
   const carrito = ref<ItemCarrito[]>([]);
+  // Ventas en espera (frente 45): solo este teléfono, clave separada
+  // `esperaPro`, máx. 5, sin sync ni reserva de stock. Se lee al crear
+  // el store para que el contador «En espera (n)» sobreviva recargas.
+  const esperas = ref<VentaEnEspera[]>(leerEsperas());
   // C-P6 (lote r15): busqVenta/focusVenta/ventaExpandida ya NO viven
   // aquí (son estado de pantalla: useUIStore). Los getters los leen
   // perezosos con useUIStore() dentro, como ya hacen con lotes/config
@@ -452,6 +468,163 @@ export const useVentasStore = defineStore('ventas', () => {
     sumaEnCarrito,
     limpiarCarrito,
   } = crearAccionesCarrito({ carrito, esPorPeso, pasoCant, PASO_PESO });
+
+  // ===== VENTAS EN ESPERA (frente 45) =====
+  // Orden seguro de escrituras: primero la espera, después el carrito
+  // activo con flush síncrono (sin esperar el debounce de App.vue).
+  // Si el apagón cae en medio, el peor caso es un duplicado
+  // recuperable, nunca una pérdida. Antes de escribir se relee la
+  // clave: otra pestaña pudo cambiarla.
+
+  /** Flush síncrono del carrito activo a `carritoPro`. */
+  function persistirCarritoAhora() {
+    try {
+      localStorage.setItem('carritoPro', JSON.stringify(carrito.value));
+    } catch {
+      // Sin almacenamiento: el carrito sigue en memoria; la espera ya
+      // quedó escrita antes, que es lo que no se puede perder.
+    }
+  }
+
+  /** Relee `esperaPro` (otra pestaña, arranque, importación). */
+  function refrescarEsperas(): VentaEnEspera[] {
+    esperas.value = leerEsperas();
+    return esperas.value;
+  }
+
+  /** Reconciliación del carrito activo contra catálogo/stock frescos. */
+  function reconciliarCarrito(items: readonly ItemCarrito[] = carrito.value): LineaReconciliada[] {
+    const productosStore = useProductosStore();
+    return reconciliar(items, productosStore.productos, (id) => productosStore.stock(id));
+  }
+
+  /**
+   * Pone el carrito en espera y lo vacía para atender al siguiente.
+   * Doble toque: el segundo encuentra el carrito vacío y no duplica.
+   * Con 5 esperas avisa y no aparca (nunca reemplaza la más vieja).
+   */
+  function ponerEnEspera(opciones: OpcionesAparcar = {}): VentaEnEspera | null {
+    if (carrito.value.length === 0) return null;
+    const actuales = leerEsperas();
+    if (actuales.length >= MAX_ESPERAS) {
+      esperas.value = actuales;
+      toastMsg('Ya hay 5 ventas en espera. Cobra o quita una antes de poner otra.', TOAST.WARN);
+      return null;
+    }
+    const espera = crearEspera(prepararItemsParaEspera(carrito.value, useProductosStore().productos), opciones);
+    // Primero la espera; si esto lanza, el carrito queda intacto.
+    guardarEsperas([...actuales, espera]);
+    esperas.value = [...actuales, espera];
+    carrito.value = [];
+    persistirCarritoAhora();
+    return espera;
+  }
+
+  /**
+   * Recupera una espera al carrito. Si el carrito actual tiene
+   * líneas, se intercambian sin diálogo (la actual pasa a espera):
+   * primero se escribe la espera con la saliente junto a la entrante,
+   * después el activo entrante y por último se retira la recuperada.
+   * Devuelve la reconciliación para la hoja de la vista.
+   */
+  function recuperarEspera(
+    id: string
+  ): { espera: VentaEnEspera; intercambio: VentaEnEspera | null; lineas: LineaReconciliada[] } | null {
+    const actuales = leerEsperas();
+    const entrante = actuales.find((e) => e.id === id);
+    if (!entrante) {
+      esperas.value = actuales;
+      return null;
+    }
+    const otras = actuales.filter((e) => e.id !== id);
+    let saliente: VentaEnEspera | null = null;
+    if (carrito.value.length > 0) {
+      saliente = crearEspera(prepararItemsParaEspera(carrito.value, useProductosStore().productos));
+      // Saliente escrita ANTES de tocar el activo (con la entrante
+      // aún presente: un apagón aquí deja duplicado, no pérdida).
+      guardarEsperas([...actuales, saliente]);
+    }
+    carrito.value = entrante.items.map((it) => ({ ...it }));
+    persistirCarritoAhora();
+    const finales = saliente ? [...otras, saliente] : otras;
+    guardarEsperas(finales);
+    esperas.value = finales;
+    return { espera: entrante, intercambio: saliente, lineas: reconciliarCarrito() };
+  }
+
+  /** Quita una espera de la lista (descartar). Devuelve la quitada. */
+  function descartarEspera(id: string): VentaEnEspera | null {
+    const actuales = leerEsperas();
+    const quitada = actuales.find((e) => e.id === id) ?? null;
+    if (!quitada) {
+      esperas.value = actuales;
+      return null;
+    }
+    const finales = actuales.filter((e) => e.id !== id);
+    guardarEsperas(finales);
+    esperas.value = finales;
+    return quitada;
+  }
+
+  /** Devuelve una espera quitada (Deshacer), si aún cabe. */
+  function restaurarEspera(espera: VentaEnEspera): boolean {
+    const actuales = leerEsperas();
+    if (actuales.some((e) => e.id === espera.id)) {
+      esperas.value = actuales;
+      return true;
+    }
+    if (actuales.length >= MAX_ESPERAS) {
+      esperas.value = actuales;
+      toastMsg('Ya hay 5 ventas en espera. Cobra o quita una antes de poner otra.', TOAST.WARN);
+      return false;
+    }
+    guardarEsperas([...actuales, espera]);
+    esperas.value = [...actuales, espera];
+    return true;
+  }
+
+  /** Etiqueta opcional («¿De quién es?»), escrita después de aparcar. */
+  function etiquetarEspera(id: string, etiqueta: string): boolean {
+    const actuales = leerEsperas();
+    const objetivo = actuales.find((e) => e.id === id);
+    if (!objetivo) {
+      esperas.value = actuales;
+      return false;
+    }
+    const limpia = etiqueta.trim().slice(0, 80);
+    const finales = actuales.map((e) => {
+      if (e.id !== id) return e;
+      const copia = { ...e };
+      if (limpia) copia.etiqueta = limpia;
+      else delete copia.etiqueta;
+      return copia;
+    });
+    guardarEsperas(finales);
+    esperas.value = finales;
+    return true;
+  }
+
+  /** Quita las esperas de ayer o antes (ofrecido al cerrar el día). */
+  function quitarEsperasViejas(ahora: Date = new Date()): number {
+    const actuales = leerEsperas();
+    const inicioHoy = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate()).getTime();
+    const finales = actuales.filter((e) => {
+      const creada = new Date(e.creadaEn);
+      return (
+        isNaN(creada.getTime()) ||
+        new Date(creada.getFullYear(), creada.getMonth(), creada.getDate()).getTime() >= inicioHoy
+      );
+    });
+    if (finales.length !== actuales.length) guardarEsperas(finales);
+    esperas.value = finales;
+    return actuales.length - finales.length;
+  }
+
+  /** Vacía carrito y esperas en memoria (importación/borrado). */
+  function vaciarCarritoYEsperas() {
+    carrito.value = [];
+    esperas.value = [];
+  }
 
   // ===== ACCIONES DE VENTAS =====
 
@@ -844,6 +1017,16 @@ export const useVentasStore = defineStore('ventas', () => {
     cantidadMaximaLinea,
     sumaEnCarrito,
     limpiarCarrito,
+    esperas,
+    refrescarEsperas,
+    reconciliarCarrito,
+    ponerEnEspera,
+    recuperarEspera,
+    descartarEspera,
+    restaurarEspera,
+    etiquetarEspera,
+    quitarEsperasViejas,
+    vaciarCarritoYEsperas,
     cargarVentas,
     ventasVentana,
     hayMasVentasVentana,

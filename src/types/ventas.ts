@@ -41,6 +41,42 @@ export interface ItemCarrito {
    * fresco). Solo vive en el carrito local: no se sincroniza.
    */
   precioNormal?: number | string;
+  /**
+   * Precio tocado a mano al armar la venta (frente 45): negociado con
+   * el cliente. Al recuperar una espera se mantiene sin aviso; sin la
+   * bandera, si el catálogo cambió desde que se aparcó, la vista avisa
+   * y el defecto es cobrar lo pactado. `validarPrecio` la limpia si
+   * un valor inválido se restaura al precio normal/de catálogo.
+   */
+  precioTocado?: boolean;
+  /**
+   * Foto del precio de catálogo al poner la venta en espera (frente
+   * 45): contra ella se compara el catálogo fresco al recuperar. Solo
+   * vive en la espera local y en el carrito recuperado; no se
+   * sincroniza ni entra en respaldos.
+   */
+  precioCatalogoAlAparcar?: number | string;
+}
+
+/**
+ * Venta en espera (frente 45): carrito aparcado SOLO en este teléfono
+ * (clave `esperaPro`, máx. 5, sin sync ni respaldo, sin reserva de
+ * stock y sin anticipos). No es una venta: no toca stock, caja,
+ * fiados ni período hasta cobrarse, y al cobrarse es una venta normal
+ * con fecha de cobro. `clienteId`/`clienteNombre` viajan si venía de
+ * un cobro fiado sin dinero recibido; `etiqueta` es opcional y se
+ * escribe después de aparcar, nunca se pide con cola delante.
+ */
+export interface VentaEnEspera {
+  id: string;
+  /** ISO de cuando se aparcó: la edad siempre se muestra. */
+  creadaEn: string;
+  etiqueta?: string;
+  clienteId?: string;
+  clienteNombre?: string;
+  /** Sesión que la aparcó, solo para marcarla; nunca se oculta por esto. */
+  cuentaId?: string;
+  items: ItemCarrito[];
 }
 
 /**

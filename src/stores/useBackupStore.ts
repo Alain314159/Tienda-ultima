@@ -78,7 +78,8 @@ export type { EstadoCopiaFuera } from '../services/copiaFuera';
  */
 export async function borrarTodosLosDatos(): Promise<void> {
   try {
-    for (const k of ['carritoPro', 'ventaEnCursoPro', 'autosave_pendiente']) localStorage.removeItem(k);
+    for (const k of ['carritoPro', 'esperaPro', 'esperaProAvisoCierre', 'ventaEnCursoPro', 'autosave_pendiente'])
+      localStorage.removeItem(k);
     // Diario de intención (tanda 4): otra tienda, otro diario.
     purgarIntenciones();
     olvidarQueHuboDatos();

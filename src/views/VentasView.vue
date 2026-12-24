@@ -46,9 +46,21 @@
          cierra su turno desde aquí; en modo dueño el turno vive en Reportes. -->
     <PanelTurno v-if="CUENTAS_EMPLEADOS_ACTIVO && cfg.modoEmpleado && cfg.turnosActivos" compact />
     <div v-if="!empleadoStore.bloqueado && !empleadoStore.revocado" class="card">
-      <h2 class="card-title">
-        <icon name="cart" :size="18" :color="sec === 'ventas' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Nueva venta
-      </h2>
+      <div class="espera-cabecera">
+        <h2 class="card-title">
+          <icon name="cart" :size="18" :color="sec === 'ventas' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Nueva venta
+        </h2>
+        <!-- Ventas en espera (frente 45): local, máx. 5, sin reserva. -->
+        <button
+          v-if="esperas.length"
+          type="button"
+          class="btn ghost espera-contador"
+          @click="listaEsperaAbierta = true"
+        >
+          <icon name="clock" :size="15" :color="'var(--warn-txt)'"></icon>
+          En espera ({{ esperas.length }})
+        </button>
+      </div>
 
       <!-- FAVORITOS (#7, lote N1): los marca el jefe en Inventario
            (formulario o pulsación larga). Un toque los mete al carrito. -->
@@ -307,6 +319,15 @@
             Rebaja grande: −{{ fmtPct(estadosLineas[i].pct) }} %. Revisa el precio.
           </div>
         </div>
+        <!-- Frente 45: precio de catálogo cambiado desde que se
+             pactó. Sin diálogo: no tocar nada cobra lo pactado. -->
+        <div v-if="diferenciaPrecio" class="espera-aviso-precio" role="status">
+          <span>
+            El precio de hoy es otro: pactado {{ fmt(diferenciaPrecio.pactado) }}, hoy {{ fmt(diferenciaPrecio.hoy) }}.
+            Si no tocas nada, se cobra lo pactado.
+          </span>
+          <button type="button" class="btn ghost btn-inline" @click="usarPrecioDeHoy">Usar precio de hoy</button>
+        </div>
         <!-- Oleada 1, ventas 3: total + Cobrar fijos sobre la barra
              inferior, sin scroll aunque el carrito sea largo. -->
         <div class="cobrar-fijo">
@@ -320,9 +341,18 @@
             {{ procesandoVenta ? 'Procesando...' : 'Cobrar venta' }}
           </button>
         </div>
-        <button class="btn ghost" @click="limpiarCarritoConfirmado()">
-          <icon name="trash" :size="14" :color="'var(--mut)'"></icon> Limpiar carrito
-        </button>
+        <div class="grid2 espera-acciones-carrito">
+          <button type="button" class="btn ghost" :disabled="procesandoEspera" @click="aparcar()">
+            <icon name="clock" :size="14" :color="'var(--warn-txt)'"></icon> Poner en espera
+          </button>
+          <button type="button" class="btn ghost" @click="limpiarCarritoConfirmado()">
+            <icon name="trash" :size="14" :color="'var(--mut)'"></icon> Limpiar carrito
+          </button>
+        </div>
+        <p class="det espera-nota">
+          En espera guarda esta venta solo en este teléfono (máximo 5) para atender al siguiente. No aparta stock ni
+          registra dinero.
+        </p>
       </div>
       <div v-if="!carrito.length && !focusVenta" class="det u-c15c7a5e">Toca el buscador para agregar productos</div>
     </div>
@@ -513,6 +543,68 @@
       </div>
     </div>
 
+    <!-- ==================== VENTAS EN ESPERA ==================== -->
+    <div v-if="listaEsperaAbierta" class="modal no-print">
+      <div class="modal-box espera-box" role="dialog" aria-modal="true" aria-label="Ventas en espera">
+        <div class="modal-title"><icon name="clock" :size="20"></icon> Ventas en espera ({{ esperas.length }})</div>
+        <p class="det espera-nota">
+          Guardadas solo en este teléfono. No apartan stock: al recuperar una se revisa si el stock o el precio
+          cambiaron.
+        </p>
+        <div v-if="esperas.length === 0" class="empty">No hay ventas en espera.</div>
+        <div v-for="e in esperas" :key="e.id" class="espera-fila">
+          <button
+            type="button"
+            class="espera-fila-principal"
+            :disabled="procesandoEspera"
+            :aria-label="'Recuperar la venta en espera de ' + tituloEspera(e) + ', ' + detalleEspera(e)"
+            @click="recuperarConCliente(e.id)"
+          >
+            <span class="espera-fila-titulo">{{ tituloEspera(e) }}</span>
+            <span class="espera-fila-detalle">{{ detalleEspera(e) }}</span>
+            <span class="espera-fila-resumen">{{ resumenEspera(e) }}</span>
+            <span v-if="ventasStore.carrito.length" class="espera-fila-intercambio">
+              Al recuperarla, la venta actual pasa a espera.
+            </span>
+          </button>
+          <div class="espera-fila-acciones">
+            <button type="button" class="link-btn" @click="etiquetar(e)">Nombre</button>
+            <button type="button" class="link-btn espera-quitar" @click="descartar(e)">Quitar</button>
+          </div>
+        </div>
+        <button type="button" class="btn ghost u-50435ff2" @click="listaEsperaAbierta = false">Cerrar</button>
+      </div>
+    </div>
+
+    <!-- Hoja de reconciliación (frente 45): nada se recorta ni se
+         quita en silencio; cada línea afectada se decide aquí. -->
+    <div v-if="reconciliacionAbierta && problemas.length" class="modal no-print">
+      <div class="modal-box espera-box" role="dialog" aria-modal="true" aria-label="Revisar la venta recuperada">
+        <div class="modal-title"><icon name="alert" :size="20"></icon> Revisar antes de cobrar</div>
+        <p class="det espera-nota">Algo cambió desde que se armó esta venta. Nada se ajustó solo: tú decides.</p>
+        <div v-for="(l, i) in problemas" :key="l.item.productoId + '-' + i" class="espera-problema">
+          <p v-if="l.estado === 'falta-stock'">
+            De «{{ l.item.nombre }}» quedan {{ fmtCant(l.hay ?? 0) }} y la venta lleva {{ fmtCant(l.cant) }}.
+          </p>
+          <p v-else>«{{ l.item.nombre }}» ya no está en el catálogo.</p>
+          <div class="grid2">
+            <button
+              v-if="l.estado === 'falta-stock' && (l.hay ?? 0) > 0"
+              type="button"
+              class="btn pri"
+              @click="decidirDejar(l)"
+            >
+              Dejar {{ fmtCant(l.hay ?? 0) }}
+            </button>
+            <button type="button" class="btn ghost" @click="decidirQuitar(l)">Quitar de la venta</button>
+          </div>
+        </div>
+        <button type="button" class="btn ghost u-50435ff2" @click="reconciliacionAbierta = false">
+          Revisar después
+        </button>
+      </div>
+    </div>
+
     <!-- ==================== COBRO MODAL ==================== -->
     <!-- P1-C: diálogo accesible (role="dialog", aria-modal) con pie fijo:
          el contenido hace scroll dentro (.cobro-scroll) y Confirmar Pago
@@ -534,6 +626,10 @@
         <fieldset class="cobro-scroll" :disabled="procesandoVenta">
           <div class="modal-title"><icon name="check" :size="20"></icon> Cobrar venta</div>
           <div class="cobro-modal">Total a pagar: {{ fmt(cobroModal.total) }}</div>
+          <!-- Frente 45: aviso suave, sin reserva ni bloqueo. -->
+          <p v-if="avisoEsperaAlCobrar" class="espera-aviso-cobro" role="status">
+            Ojo: hay una venta en espera con esto y no quedaría para ella.
+          </p>
 
           <!-- Método de pago (solo efectivo, ADR-0014, 2026-12-09):
              el cobro solo ofrece efectivo y fiado. El fiado tampoco
@@ -730,6 +826,21 @@
           <button class="btn ok" @click="confirmarPagoConClienteNuevo" :disabled="procesandoVenta">
             {{ procesandoVenta ? 'Procesando...' : 'Confirmar pago' }}
           </button>
+          <!-- Frente 45: aparcar desde el cobro solo sin dinero
+               recibido; con dinero se bloquea y se dice por qué. -->
+          <button
+            type="button"
+            class="btn ghost u-50435ff2"
+            :disabled="
+              procesandoVenta || procesandoEspera || nDinero(cobroModal.recibido) > 0 || cobroModal.totalContado > 0
+            "
+            @click="ponerEnEsperaDesdeCobro"
+          >
+            <icon name="clock" :size="14" :color="'var(--warn-txt)'"></icon> Poner en espera
+          </button>
+          <p v-if="nDinero(cobroModal.recibido) > 0 || cobroModal.totalContado > 0" class="det espera-nota">
+            Ya recibiste dinero de esta venta. Cóbrala o devuelve el dinero antes de ponerla en espera.
+          </p>
           <button class="btn ghost u-50435ff2" :disabled="procesandoVenta" @click="cerrarCobro">Cancelar</button>
         </div>
       </div>
@@ -761,6 +872,7 @@ const PanelTurno = defineAsyncComponent(() => import('../components/PanelTurno.v
 import HistorialVentaItem from '../components/HistorialVentaItem.vue';
 import { useHistorialVentas } from './ventas/useHistorialVentas';
 import { useCarritoVentas } from './ventas/useCarritoVentas';
+import { useEsperaVentas } from './ventas/useEsperaVentas';
 import { useAnulacionesVentas } from './ventas/useAnulacionesVentas';
 import { CUENTAS_EMPLEADOS_ACTIVO } from '../features';
 import CalculadoraBilletes from '../components/CalculadoraBilletes.vue';
@@ -910,6 +1022,27 @@ const {
   limpiarCarritoConfirmado,
 } = useCarritoVentas();
 const { anularProductoEnVenta, anularVenta } = useAnulacionesVentas();
+const {
+  esperas,
+  listaEsperaAbierta,
+  reconciliacionAbierta,
+  procesandoEspera,
+  problemas,
+  diferenciaPrecio,
+  avisoEsperaAlCobrar,
+  revisarAntesDeCobrar,
+  decidirDejar,
+  decidirQuitar,
+  usarPrecioDeHoy,
+  aparcar,
+  aparcarDesdeCobro,
+  recuperar,
+  descartar,
+  etiquetar,
+  tituloEspera,
+  detalleEspera,
+  resumenEspera,
+} = useEsperaVentas();
 /** Contador real (frente 14): «20 de 37 resultados» si hay más de los que caben. */
 const textoContadorVenta = computed(() => {
   const total = busquedaVenta.value.total;
@@ -926,7 +1059,7 @@ const textoContadorVenta = computed(() => {
 const {
   cobroModal,
   procesandoVenta,
-  iniciarCobro,
+  iniciarCobro: iniciarCobroSinRevisar,
   calcBilletes,
   teclearRecibido,
   elegirChipRecibido,
@@ -936,6 +1069,41 @@ const {
   confirmarPago,
   cerrarCobro,
 } = useCobro();
+/**
+ * Cobrar pasa primero por la reconciliación (frente 45): si falta
+ * stock o algo salió del catálogo, se decide en la hoja y no explota
+ * el FIFO delante del cliente.
+ */
+function iniciarCobro() {
+  if (revisarAntesDeCobrar()) return;
+  iniciarCobroSinRevisar();
+}
+
+/** Recuperar trayendo también el cliente de fiado si venía con él. */
+function recuperarConCliente(id: string) {
+  const espera = recuperar(id);
+  if (espera?.clienteId) {
+    cobroModal.clienteId = espera.clienteId;
+    cobroModal.clienteNombre = espera.clienteNombre || '';
+    cobroModal.clienteNuevoNombre = '';
+  }
+}
+
+/** Poner en espera desde el modal de cobro (sin dinero recibido). */
+function ponerEnEsperaDesdeCobro() {
+  aparcarDesdeCobro(
+    cobroModal.recibido,
+    cobroModal.totalContado,
+    {
+      ...(cobroModal.clienteId ? { clienteId: cobroModal.clienteId } : {}),
+      ...(cobroModal.clienteNombre ? { clienteNombre: cobroModal.clienteNombre } : {}),
+    },
+    () => {
+      ui.cobroAbierto = false;
+    }
+  );
+}
+
 /** Chips de «con cuánto paga» según el total vivo de la hoja. */
 const chipsRecibido = computed(() => sugerenciasRecibido(cobroModal.total));
 
@@ -1056,6 +1224,12 @@ function elegirClienteFiado(id: string) {
  * no deja clientes huérfanos.
  */
 function confirmarPagoConClienteNuevo() {
+  // Frente 45: si el stock cambió con el modal abierto, decidir antes.
+  if (problemas.value.length > 0) {
+    ui.cobroAbierto = false;
+    reconciliacionAbierta.value = true;
+    return;
+  }
   if (cobroModal.metodoPago === 'fiado' && !cobroModal.clienteId) {
     const nombre = nombreClienteFiadoNormalizado.value;
     if (nombre) {

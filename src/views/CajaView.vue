@@ -295,6 +295,18 @@
         <span>Copia fuera del teléfono</span>
         <b>{{ textoCopiaFuera }}</b>
       </div>
+      <!-- Frente 45: al cerrar el día se ofrece una vez quitar las
+           esperas de ayer o antes. Nunca se borran solas. -->
+      <div v-if="ofrecerQuitarEsperasViejas" class="espera-aviso-precio" role="status">
+        <span>
+          Quedan {{ esperasViejasCount }} {{ plural(esperasViejasCount, 'venta') }} en espera de ayer o antes. ¿Las
+          quitas?
+        </span>
+        <span class="espera-fila-acciones">
+          <button type="button" class="btn ghost btn-inline" @click="quitarEsperasViejasCierre">Quitarlas</button>
+          <button type="button" class="btn ghost btn-inline" @click="dejarEsperasViejasCierre">Dejarlas</button>
+        </span>
+      </div>
       <div class="grid2 u-fc215b96">
         <button class="btn pri u-2a0ca835" @click="irAArqueo">
           <icon name="wallet" :size="16" color="#fff"></icon> Registrar arqueo
@@ -846,6 +858,12 @@ import CalculadoraBilletes from '../components/CalculadoraBilletes.vue';
 import { conteoVacio, limpiarConteo, type ConteoBilletes } from '../utils/billetes';
 import { hoyLocal, fechaLocal } from '../utils/fecha';
 import { leerEstadoCopiaFuera, type EstadoCopiaFuera } from '../services/copiaFuera';
+import {
+  CLAVE_ESPERA_AVISO_CIERRE,
+  debeOfrecerQuitarViejas,
+  esperasViejas,
+  marcaAvisoCierre,
+} from '../stores/ventas/espera';
 
 const configStore = useConfigStore();
 const ui = useUIStore();
@@ -860,6 +878,34 @@ const cierresStore = useCierresStore();
 // (llave encendida, o turnos activos para el aviso de turno abierto).
 const equipoStore = useEquipoDormido();
 const ventasStore = useVentasStore();
+// Frente 45: oferta de quitar esperas viejas al cerrar el día (una
+// vez al día; «Dejarlas» no vuelve a preguntar ese día).
+const avisoEsperasCierre = ref<string | null>(null);
+try {
+  avisoEsperasCierre.value = localStorage.getItem(CLAVE_ESPERA_AVISO_CIERRE);
+} catch {
+  avisoEsperasCierre.value = null;
+}
+const esperasViejasCount = computed(() => esperasViejas(ventasStore.esperas).length);
+const ofrecerQuitarEsperasViejas = computed(() =>
+  debeOfrecerQuitarViejas(ventasStore.esperas, avisoEsperasCierre.value)
+);
+function marcarAvisoEsperasCierre() {
+  avisoEsperasCierre.value = marcaAvisoCierre();
+  try {
+    localStorage.setItem(CLAVE_ESPERA_AVISO_CIERRE, avisoEsperasCierre.value);
+  } catch {
+    /* sin localStorage: se ofrece de nuevo, nunca se borra solo */
+  }
+}
+function quitarEsperasViejasCierre() {
+  const quitadas = ventasStore.quitarEsperasViejas();
+  marcarAvisoEsperasCierre();
+  toastMsg(quitadas === 1 ? 'Venta en espera de ayer quitada.' : quitadas + ' ventas en espera de ayer quitadas.');
+}
+function dejarEsperasViejasCierre() {
+  marcarAvisoEsperasCierre();
+}
 const turnosStore = useTurnosDormido();
 const gastosStore = useGastosStore();
 const fiadosStore = useFiadosStore();
