@@ -27,7 +27,7 @@ import { credencialCaducada, empleadoBloqueado } from '../types/empleado';
 import { db, seguimiento } from '../db';
 import { P } from '../utils/id';
 import { Log } from '../services/logger';
-import { CLAVE_ENVIADO, CLAVE_ESTADO_COMPLETO } from '../sync/nube';
+import { CLAVE_CUARENTENA, CLAVE_ENVIADO, CLAVE_ESTADO_COMPLETO, CLAVE_TIRADO } from '../sync/nube';
 import { CLAVE_EMPAREJAMIENTOS } from '../sync/canalPersistente';
 import { guardarRegistroRevocacion, ventasPropiasParaAuditoria } from '../services/revocacion';
 
@@ -150,6 +150,12 @@ export const useEmpleadoStore = defineStore('empleado', () => {
         if (marca?.value !== e.id) {
           await db.syncMeta.delete(CLAVE_ENVIADO);
           await db.syncMeta.delete(CLAVE_ESTADO_COMPLETO);
+          // La tienda cambia también para la BAJADA: el cursor de
+          // lectura era de su tienda vacía y las filas del jefe con
+          // versión menor o igual nunca bajarían. Y la cuarentena era
+          // contra la tienda anterior. Todo desde cero, idempotente.
+          await db.syncMeta.delete(CLAVE_TIRADO);
+          await db.syncMeta.delete(CLAVE_CUARENTENA);
           await P(db.config, { key: CLAVE_RESUBIDA_APROBACION, value: e.id });
         }
       } else if (marca) {

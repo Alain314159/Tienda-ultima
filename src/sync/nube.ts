@@ -35,7 +35,9 @@ export type { OpcionesReintento } from './reintentos';
 /** Punto local hasta el que ya se subió (`cambios.id`) y punto de la nube hasta el que se leyó. */
 export * from './tiposNube';
 import {
+  CLAVE_CUENTA_CURSORS,
   CLAVE_ENVIADO,
+  CLAVE_ESTADO_COMPLETO,
   CLAVE_TIRADO,
   TIMEOUT_NUBE_MS,
   conTimeout,
@@ -45,8 +47,13 @@ import {
   type ResultadoNube,
   type SesionNube,
 } from './tiposNube';
-export { CLAVE_CUARENTENA, MAX_INTENTOS_CUARENTENA, type EntradaCuarentena } from './cuarentenaNube';
-import { unaVueltaSinReintento } from './cuarentenaNube';
+export {
+  CLAVE_CUARENTENA,
+  CLAVE_REBAJADA_PENDIENTE,
+  MAX_INTENTOS_CUARENTENA,
+  type EntradaCuarentena,
+} from './cuarentenaNube';
+import { CLAVE_CUARENTENA, CLAVE_REBAJADA_PENDIENTE, unaVueltaSinReintento } from './cuarentenaNube';
 
 let enCurso: Promise<ResultadoNube> | null = null;
 
@@ -854,10 +861,22 @@ export async function salirDeNube(
       /* sin localStorage */
     }
   }
-  // La próxima cuenta que entre en este teléfono recibe todo lo suyo desde el principio.
+  // La próxima cuenta que entre en este teléfono recibe todo lo suyo
+  // desde el principio: caen TODOS los cursores de nube, no solo
+  // subida/bajada. El punto de reanudación del estado completo y la
+  // cuarentena también son de la cuenta anterior (heredarlos saltaba
+  // páginas de la primera subida o reintentaba filas contra otra
+  // tienda), y la marca de cuenta dueña de los cursores se borra para
+  // que la próxima cuenta no herede nada.
   const meta = ctx.db.table<RegistroSync, string>('syncMeta');
-  await meta.delete(CLAVE_TIRADO);
-  await meta.delete(CLAVE_ENVIADO);
+  await meta.bulkDelete([
+    CLAVE_TIRADO,
+    CLAVE_ENVIADO,
+    CLAVE_ESTADO_COMPLETO,
+    CLAVE_CUARENTENA,
+    CLAVE_REBAJADA_PENDIENTE,
+    CLAVE_CUENTA_CURSORS,
+  ]);
   if (opciones.borrarDatosLocales) await borrarDatosLocales(ctx, { borrarRespaldos: opciones.borrarRespaldos });
   if (opciones.borrarRespaldos) await borrarCarpetaRespaldos();
 }

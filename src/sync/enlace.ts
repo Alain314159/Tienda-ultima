@@ -48,6 +48,15 @@ export interface ResultadoSesion {
   enviado: number;
   /** Filas que cambiaron algo aquí. */
   aplicados: number;
+  /** Filas recibidas descartadas por inválidas (no aplicadas). */
+  invalidos: number;
+  /**
+   * ¿Avanzó el cursor de recepción? Solo si llegó todo lo anunciado en
+   * la cabecera y nada cayó por inválido. Si no avanzó, la próxima
+   * sesión vuelve a pedir desde el mismo punto: nada se da por
+   * recibido sin haber llegado y aplicado.
+   */
+  cursorAvanzado: boolean;
   /** Versiones locales que perdieron y quedaron guardadas en `descartes`. */
   descartes: number;
   /** Avisos de aplicarRemotas (W-E2, W-E3): la vista los muestra. */
@@ -283,7 +292,15 @@ export async function sincronizarPorCanal(
     // al cerrar la sesión con éxito se compacta `cambios` hasta ahí.
     let enviadoHasta = 0;
     const propio = { filas: 0 };
-    const aplicado = { filas: 0, descartes: 0, avisos: [] as string[], tablas: new Set<string>() };
+    const aplicado = { filas: 0, descartes: 0, invalidos: 0, avisos: [] as string[], tablas: new Set<string>() };
+    // Comprobación de llegada: filas recibidas contra lo anunciado en
+    // la cabecera y lotes en secuencia. Antes el cursor se guardaba al
+    // llegar `fin` sin comprobar nada: un lote perdido (o filas
+    // inválidas descartadas) avanzaba el cursor igual y esas filas no
+    // se volvían a pedir nunca.
+    let filasRecibidas = 0;
+    let loteEsperado = 0;
+    let cursorAvanzado = false;
 
     const fallar = (e: unknown): void => {
       if (terminado) return;
@@ -324,6 +341,8 @@ export async function sincronizarPorCanal(
         dispositivoRemoto: remoto.dispositivo,
         enviado: propio.filas,
         aplicados: aplicado.filas,
+        invalidos: aplicado.invalidos,
+        cursorAvanzado,
         descartes: aplicado.descartes,
         avisos: aplicado.avisos,
         tablas: [...aplicado.tablas],
@@ -572,15 +591,28 @@ export async function sincronizarPorCanal(
           void emitir(m).catch(fallar);
           break;
         case 'cab':
+          if (cabRemota) {
+            fallar(new Error('recepcion-incompleta'));
+            return;
+          }
           cabRemota = m;
           publicar({ porRecibir: m.filas });
           break;
         case 'lote': {
+          // Sin cabecera o fuera de secuencia no se confirma nada: un
+          // lote perdido o duplicado no puede contar como recibido.
+          if (!cabRemota || m.n !== loteEsperado) {
+            fallar(new Error('recepcion-incompleta'));
+            return;
+          }
+          loteEsperado++;
           const r = await aplicarRemotas(ctx, m.filas, `wifi:${remoto?.dispositivo ?? '?'}`);
           aplicado.filas += r.aplicados;
           aplicado.descartes += r.descartes;
+          aplicado.invalidos += r.invalidos;
           aplicado.avisos.push(...r.avisos);
           for (const tabla of r.tablas) aplicado.tablas.add(tabla);
+          filasRecibidas += m.filas.length;
           progreso.recibidas += m.filas.length;
           publicar({});
           enviar({ t: 'ack', n: m.n });
@@ -592,14 +624,32 @@ export async function sincronizarPorCanal(
             confirmacion = undefined;
           }
           break;
-        case 'fin':
-          if (cabRemota && remoto) {
+        case 'fin': {
+          // El cursor solo avanza si llegó TODO lo anunciado. Si falta
+          // algo, la sesión falla sin guardar cursor ni confirmar: la
+          // próxima vuelve a pedir desde el mismo punto y lo ya
+          // aplicado es idempotente. Guardarlo igual era dar por
+          // recibido lo que nunca llegó.
+          if (!cabRemota || !remoto || filasRecibidas !== cabRemota.filas) {
+            fallar(new Error('recepcion-incompleta'));
+            return;
+          }
+          if (aplicado.invalidos > 0) {
+            // Llegó todo, pero parte no se pudo aplicar: el cursor NO
+            // avanza (esas filas se volverán a pedir) y se avisa. La
+            // sesión sí cierra: el otro teléfono envió bien.
+            aplicado.avisos.push(
+              'Parte de lo recibido no se pudo aplicar y quedó en descartes: no se marcó como recibido y se volverá a pedir en la próxima sincronización.'
+            );
+          } else {
             await meta.put({ clave: cursorDe(remoto.dispositivo), value: cabRemota.hasta });
+            cursorAvanzado = true;
           }
           enviar({ t: 'fin-ok' });
           recepcionCerrada = true;
           void comprobar();
           break;
+        }
         case 'fin-ok':
           envioConfirmado = true;
           void comprobar();

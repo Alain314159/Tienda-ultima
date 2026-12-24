@@ -87,6 +87,15 @@ async function leerReanudacionEstadoCompleto(
 //   sale de la cuarentena sola.
 export const CLAVE_CUARENTENA = 'nube_cuarentena';
 export const MAX_INTENTOS_CUARENTENA = 3;
+/**
+ * Marca en `syncMeta`: una subida perdió contra la nube y la re-bajada
+ * desde cero quedó pendiente o se cortó a mitad. Sin la marca, una
+ * re-bajada interrumpida dejaba el cursor de bajada a mitad y la
+ * siguiente vuelta (ya sin perdidas que detectar) volvía a «al día»
+ * sin haber aplicado la ganadora. Con la marca, cada vuelta re-baja
+ * desde cero hasta completar una.
+ */
+export const CLAVE_REBAJADA_PENDIENTE = 'nube_rebajada_pendiente';
 
 export interface EntradaCuarentena {
   tabla: string;
@@ -147,6 +156,8 @@ export async function unaVueltaSinReintento(
   const res: ResultadoNube = {
     enviado: 0,
     rechazados: 0,
+    perdidas: 0,
+    invalidos: 0,
     enCuarentena: 0,
     aplicados: 0,
     ignorados: 0,
@@ -223,7 +234,18 @@ export async function unaVueltaSinReintento(
         );
       }
     }
-    res.enviado += filas.length - rechazadas.size;
+    // Lo que ni se aceptó ni se rechazó perdió el LWW contra la nube
+    // (versión más nueva ya guardada, o la misma): NO cuenta como
+    // enviado. Antes se contaba (`filas - rechazadas`) y el cursor de
+    // subida avanzaba sobre una fila que la nube nunca guardó; como el
+    // cursor de bajada ya había pasado la versión ganadora, este
+    // teléfono se quedaba con la versión perdedora para siempre y la
+    // vuelta se marcaba completa («Al día» divergiendo). Ahora se
+    // cuentan como perdidas y la bajada de esta misma vuelta re-baja
+    // desde cero para aplicar la ganadora (ver paso 2).
+    const aceptadas = Math.max(0, Math.min(detalle.aceptadas || 0, filas.length - rechazadas.size));
+    res.enviado += aceptadas;
+    res.perdidas += filas.length - rechazadas.size - aceptadas;
   };
 
   // Oleada 1 punto 6: si las cuentas se reactivaron y quedaron filas de
@@ -312,7 +334,24 @@ export async function unaVueltaSinReintento(
   // Antes un `version` ausente dejaba `desde = NaN` guardado y la
   // siguiente bajada pedía `desde: NaN` sin bajar nunca más en silencio.
   const leido = (await meta.get(CLAVE_TIRADO))?.value;
-  let desde = parsearCursor(leido) ?? 0;
+  // Con perdidas en la subida, la versión ganadora puede estar tras el
+  // cursor de bajada (ya se bajó una vez y luego este teléfono escribió
+  // una versión más vieja: reloj atrasado, restauración, edición sin
+  // conexión contra una marca mayor). Re-bajar desde cero la aplica
+  // (la perdedora queda en descartes) y la vuelta converge; aplicar es
+  // idempotente y las lápidas locales siguen mandando sobre copias
+  // viejas, así que nada resucita. Sin perdidas, el cursor manda como
+  // siempre: el coste completo solo se paga cuando hubo divergencia.
+  const rebajadaPendiente = res.perdidas > 0 || !!(await meta.get(CLAVE_REBAJADA_PENDIENTE))?.value;
+  if (res.perdidas > 0) await meta.put({ clave: CLAVE_REBAJADA_PENDIENTE, value: 1 });
+  let desde = rebajadaPendiente ? 0 : (parsearCursor(leido) ?? 0);
+  if (res.perdidas > 0) {
+    res.avisos.push(
+      res.perdidas === 1
+        ? 'Una versión de este teléfono perdió contra una más nueva de la nube: se bajó la ganadora y la tuya quedó guardada en versiones que perdieron.'
+        : `${res.perdidas} versiones de este teléfono perdieron contra versiones más nuevas de la nube: se bajaron las ganadoras y las tuyas quedaron guardadas en versiones que perdieron.`
+    );
+  }
   for (;;) {
     const traidas = await conTimeout(cliente.tirar(desde, LOTE_NUBE), topeMs, 'nube: tirar');
     if (!Array.isArray(traidas)) throw new Error('nube: respuesta de bajada inválida (no es una lista)');
@@ -321,6 +360,7 @@ export async function unaVueltaSinReintento(
     res.aplicados += r.aplicados;
     res.ignorados += r.ignorados;
     res.descartes += r.descartes;
+    res.invalidos += r.invalidos;
     res.avisos.push(...r.avisos);
     for (const tabla of r.tablas) tocadas.add(tabla);
     const versiones = traidas
@@ -340,6 +380,9 @@ export async function unaVueltaSinReintento(
     if (traidas.length < LOTE_NUBE) break;
   }
   res.tablas = [...tocadas];
+  // Re-bajada completada entera: la marca cae. Si la bajada se cortó
+  // (excepción arriba), la marca queda y la próxima vuelta repite.
+  if (rebajadaPendiente) await meta.delete(CLAVE_REBAJADA_PENDIENTE);
 
   // 3. Compactar el registro de cambios hasta lo ya subido (3.5): la tabla
   // `cambios` crecía sin límite porque nadie llamaba a compactar().

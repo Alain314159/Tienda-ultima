@@ -13,6 +13,8 @@
  * Estados:
  * - Sin conexión (ámbar): el navegador está offline.
  * - Al día (verde): sesión iniciada y última sync correcta reciente.
+ * - Sync incompleta (ámbar): divergencia conocida (cuarentena,
+ *   inválidos sin aplicar o última vuelta parcial): nunca «Al día».
  * - Sincronizando… (amarillo): hay una vuelta en curso.
  * - Error de sync (rojo): la última vuelta falló de verdad.
  * - Sin sincronizar (ámbar): sesión iniciada pero sin sync correcta
@@ -110,7 +112,11 @@ const estadoBase = computed(() => {
   // menos de 1 s, así que el texto de camino manda sobre «N en cola».
   // Sin canal local, la lógica de siempre sigue valiendo (cola, nube,
   // sin conexión): la nube es el respaldo.
-  if (red.hayEquipo && red.camino === 'local' && red.textoIndicador) {
+  // Con divergencia conocida (cuarentena, inválidos sin aplicar o
+  // última vuelta parcial) el camino local no pinta verde: «En red
+  // local» con clase ok se leía como «todo al día» habiendo datos sin
+  // subir o sin aplicar. Cae a la lógica de abajo (cola / parcial).
+  if (red.hayEquipo && red.camino === 'local' && red.textoIndicador && !nube.diverge) {
     return {
       clave: 'camino-local',
       texto: red.textoIndicador,
@@ -161,6 +167,14 @@ const estadoBase = computed(() => {
         texto: 'En pausa',
         clase: 'warn',
         aria: 'En pausa desde que restauraste una copia: nada se sube ni se baja',
+      };
+    case 'parcial':
+      // Divergencia conocida: nunca «Al día» (ver `diverge` en el store).
+      return {
+        clave: 'parcial',
+        texto: 'Sync incompleta',
+        clase: 'warn',
+        aria: 'Sincronización incompleta: hay datos sin subir o sin aplicar',
       };
     case 'al-dia':
       return { clave: 'al-dia', texto: 'Al día', clase: 'ok', aria: 'Al día' };

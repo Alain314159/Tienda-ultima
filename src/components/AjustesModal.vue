@@ -229,6 +229,30 @@
               </div>
               <div>No se restauró nada: tus datos siguen como estaban.</div>
             </div>
+            <!-- Deshacer la última importación: la copia previa
+                 (preImportBackup) existía en código sin pantalla; el
+                 «Deshacer» del aviso tras importar abría Ajustes y no
+                 había botón. Solo se muestra si hay copia guardada. -->
+            <template v-if="backup.preImportDisponible">
+              <button
+                class="btn warn"
+                data-accion="deshacer-importacion"
+                @click="backup.restaurarPreImport"
+                :disabled="backup.exportando || backup.importando"
+              >
+                <icon name="refresh" :size="16" color="#fff"></icon>
+                {{ backup.importando ? 'Restaurando…' : 'Deshacer la última importación' }}
+              </button>
+              <div class="u-a633f5e7" data-deshacer-importacion>
+                Antes de la última importación se guardó una copia de tus datos
+                {{ backup.preImportFecha ? 'del ' + fmtFH(backup.preImportFecha) : '' }} en este teléfono. Deshacerla
+                <b>reemplaza todos los datos actuales</b> por esa copia: todo lo hecho desde la importación se pierde, y
+                lo que la copia no trae se borraría también en la nube y en el otro teléfono al reanudar la
+                sincronización, que quedará en pausa hasta que la reanudes desde «Nube y cuenta». Solo se guarda la
+                copia de la última importación: importar otra vez la sustituye. Pide tu PIN si lo tienes activo y una
+                confirmación antes de tocar nada.
+              </div>
+            </template>
             <!-- Input oculto VISUALMENTE pero renderizado (no `display:
                none`): algunos navegadores/entornos no abren el selector
                de archivos desde un input sin renderizar aunque el clic
@@ -860,11 +884,19 @@ onMounted(actualizarInfoStorage);
 // «Último respaldo» es el más reciente entre el snapshot automático y
 // la carpeta: se refresca al abrir Ajustes y al entrar en la sección
 // (la carpeta solo se lee bajo demanda).
-onMounted(() => backup.actualizarUltimoRespaldo());
+onMounted(() => {
+  backup.actualizarUltimoRespaldo();
+  // La copia previa a la última importación puede existir de una
+  // sesión anterior: sin releerla, el botón de deshacer no saldría.
+  void backup.cargarPreImportInfo();
+});
 watch(
   () => ui.ajustesSeccion,
   (s) => {
-    if (s === 'datos') backup.actualizarUltimoRespaldo();
+    if (s === 'datos') {
+      backup.actualizarUltimoRespaldo();
+      void backup.cargarPreImportInfo();
+    }
   }
 );
 watch(

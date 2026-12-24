@@ -22,7 +22,11 @@ import { Log } from '../services/logger';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
 import {
+  CLAVE_CUARENTENA,
+  CLAVE_CUENTA_CURSORS,
   CLAVE_ENVIADO,
+  CLAVE_ESTADO_COMPLETO,
+  CLAVE_REBAJADA_PENDIENTE,
   CLAVE_TIRADO,
   clienteNubeDe,
   conTimeout,
@@ -58,6 +62,7 @@ export {
 
 export type EstadoSync =
   | 'al-dia'
+  | 'parcial'
   | 'sincronizando'
   | 'error'
   | 'sin-sesion'
@@ -271,6 +276,23 @@ export const useNubeStore = defineStore('nube', () => {
     }, 60_000);
   }
 
+  /**
+   * ¿Este teléfono diverge de la nube de forma conocida? Filas en
+   * cuarentena (no subieron), filas bajadas inválidas sin aplicar o la
+   * última vuelta parcial más reciente que la última completa. Con
+   * divergencia el indicador NUNCA dice «Al día»: antes una vuelta
+   * parcial no actualizaba `ultimaSync`, pero si la completa anterior
+   * era reciente el estado seguía «al-dia» con datos sin subir.
+   * Los descartes restaurables (versión que perdió y ganadora aplicada)
+   * no cuentan: eso ya convergió, solo queda revisarlo (badge).
+   */
+  const diverge = computed(
+    () =>
+      pendientesRevision.value.cuarentena > 0 ||
+      pendientesRevision.value.descartesInvalidos > 0 ||
+      (!!ultimaSyncParcial.value && (!ultimaSync.value || ultimaSyncParcial.value > ultimaSync.value))
+  );
+
   const estado = computed<EstadoSync>(() => {
     // Frente 29: la pausa tras restaurar manda sobre todo lo demás —
     // decir «Al día» o «Error» con la sync pausada es mentir sobre si
@@ -281,6 +303,7 @@ export const useNubeStore = defineStore('nube', () => {
     if (sesionPendiente.value) return 'sesion-pendiente';
     if (!sesionCorreo.value && !sesionGuardadaCorreo.value)
       return sesionComprobada.value ? 'sin-sesion' : 'comprobando-sesion';
+    if (diverge.value) return 'parcial';
     if (!ultimaSync.value) return 'sin-sincronizar';
     return ahoraMs.value - new Date(ultimaSync.value).getTime() > UMBRAL_SIN_SYNC_MS ? 'sin-sincronizar' : 'al-dia';
   });
@@ -442,29 +465,90 @@ export const useNubeStore = defineStore('nube', () => {
     }
   }
 
+  /** Correo de la sesión guardada al crear el store (arranque): ver `asegurarCursoresDeCuenta`. */
+  const cuentaGuardadaAlArrancar = sesionGuardadaCorreo.value;
+  /** Reset de cursores en curso por cambio de cuenta: la vuelta lo espera antes de correr. */
+  let resetCursoresPendiente: Promise<void> | null = null;
+
+  /**
+   * Borra TODOS los cursores de nube (bajada, subida, reanudación del
+   * estado completo y cuarentena), marca `correo` como dueña de los
+   * próximos y olvida las marcas de última sync: son de la cuenta
+   * anterior y decir «Al día» de la nueva antes de su primera vuelta
+   * sería mentir. Re-subir/re-bajar desde cero es idempotente.
+   */
+  async function resetearCursoresNube(correo: string): Promise<void> {
+    await db.syncMeta.bulkDelete([
+      CLAVE_TIRADO,
+      CLAVE_ENVIADO,
+      CLAVE_ESTADO_COMPLETO,
+      CLAVE_CUARENTENA,
+      CLAVE_REBAJADA_PENDIENTE,
+    ]);
+    await db.syncMeta.put({ clave: CLAVE_CUENTA_CURSORS, value: correo });
+    ultimaSync.value = null;
+    ultimaSyncParcial.value = null;
+    await Promise.all([
+      db.config.delete('ultimaSyncNube').catch(() => undefined),
+      db.config.delete('ultimaSyncParcialNube').catch(() => undefined),
+    ]);
+    await actualizarVentasEnCola();
+    await actualizarPendientesRevision();
+  }
+
+  /**
+   * Antes de cada vuelta: los cursores guardados tienen que ser de
+   * ESTA cuenta. La marca `CLAVE_CUENTA_CURSORS` lo dice; si es de otra
+   * cuenta (se entró con otra tras cerrar sesión, caducar la sesión o
+   * reiniciar la app, caminos donde `setSesion` no veía la cuenta
+   * anterior en memoria), se resetean antes de sincronizar. Sin marca
+   * (instalación anterior a la marca) solo se adoptan si la cuenta es
+   * la de la sesión guardada al arrancar — esos cursores nacieron con
+   * ella —; en cualquier otro caso no se puede probar de quién son y
+   * se resetean: heredarlos perdería filas en silencio, resetear solo
+   * cuesta una vuelta completa idempotente.
+   */
+  async function asegurarCursoresDeCuenta(correo: string): Promise<void> {
+    if (resetCursoresPendiente) await resetCursoresPendiente;
+    const duena = (await db.syncMeta.get(CLAVE_CUENTA_CURSORS))?.value;
+    if (duena === correo) return;
+    if (!duena && correo === cuentaGuardadaAlArrancar) {
+      await db.syncMeta.put({ clave: CLAVE_CUENTA_CURSORS, value: correo });
+      return;
+    }
+    await resetearCursoresNube(correo);
+  }
+
   /**
    * Fija la sesión de nube. El `metodo` (cómo se entró) solo se cambia
    * cuando se pasa explícito: `restaurarSesion` no lo pasa y conserva
    * el persistido en `cargarUltimaSync`. Al cerrar sesión se borran
    * método y elección (pertenecen a la cuenta, no al teléfono).
    *
-   * Si la cuenta CAMBIA (había otra sesión y entra una distinta), los
-   * cursores de sync se resetean: `CLAVE_TIRADO` (bajada) y
-   * `CLAVE_ENVIADO` (subida) son de la tienda anterior y con ellos la
-   * tienda nueva perdería filas (la bajada retomaría donde quedó la
-   * anterior y la subida creería enviado lo que no se envió). La
-   * próxima vuelta baja todo desde cero bajo la tienda nueva. Sin
-   * sesión anterior no se resetea nada: al restaurar la sesión al
-   * arrancar, los cursores son de esa misma cuenta y valen.
+   * Si la cuenta CAMBIA (había otra sesión —en memoria o guardada en el
+   * teléfono— y entra una distinta), los cursores de sync se resetean:
+   * son de la tienda anterior y con ellos la tienda nueva perdería
+   * filas (la bajada retomaría donde quedó la anterior y la subida
+   * creería enviado lo que no se envió). El reset ya no es
+   * fire-and-forget suelto: queda en `resetCursoresPendiente` y la
+   * próxima vuelta lo espera (antes una vuelta inmediata podía correr
+   * con los cursores viejos si el borrado aún no había aterrizado).
+   * Y si el cambio no se ve aquí (sesión caducada, app reiniciada),
+   * `asegurarCursoresDeCuenta` lo caza antes de sincronizar por la
+   * marca de cuenta dueña de los cursores.
    */
   function setSesion(correo: string | null, metodo?: MetodoSesionNube) {
     sesionComprobada.value = true;
-    const anterior = sesionCorreo.value;
+    const anterior = sesionCorreo.value ?? sesionGuardadaCorreo.value;
     sesionCorreo.value = correo;
     sesionGuardadaCorreo.value = correo;
     if (correo && anterior && correo !== anterior) {
-      // Cambio de cuenta sin cerrar sesión: cursores obsoletos.
-      void Promise.all([db.syncMeta.delete(CLAVE_TIRADO), db.syncMeta.delete(CLAVE_ENVIADO)]).catch(() => undefined);
+      // Cambio de cuenta: cursores obsoletos (todos, no solo dos).
+      resetCursoresPendiente = resetearCursoresNube(correo)
+        .catch((e) => Log.warn('nube: no se pudieron resetear los cursores al cambiar de cuenta', e))
+        .finally(() => {
+          resetCursoresPendiente = null;
+        });
     }
     if (correo) {
       sesionPendiente.value = false;
@@ -638,12 +722,19 @@ export const useNubeStore = defineStore('nube', () => {
       }
     }
     try {
+      // Cursores heredados de otra cuenta: se resetean ANTES de la
+      // vuelta, sea cual sea el camino por el que se entró (ver
+      // `asegurarCursoresDeCuenta`). Sin esto la vuelta corría con
+      // cursores ajenos y divergía creyendo estar al día.
+      await asegurarCursoresDeCuenta(sesionCorreo.value);
       const cliente = opciones.cliente ?? clienteNubeDe(await supabase());
       const r = await sincronizarNube({ db, seg: seguimiento }, cliente);
       if (r.tablas.length) await recargarTodoStores();
-      // Vuelta parcial: rechazados/cuarentena = datos que no subieron.
-      // No cuenta como copia fuera completa (ver marcarExito).
-      const parcial = r.rechazados > 0 || r.enCuarentena > 0;
+      // Vuelta parcial: rechazados/cuarentena = datos que no subieron;
+      // inválidos bajados = datos de la nube que no se aplicaron. En
+      // ambos casos este teléfono diverge: no cuenta como copia fuera
+      // completa (ver marcarExito) ni el indicador dice «Al día».
+      const parcial = r.rechazados > 0 || r.enCuarentena > 0 || r.invalidos > 0;
       await marcarExito({ parcial });
       // La membresía del empleado pudo llegar en esta vuelta: si el
       // vínculo pasó a 'vinculada', hay que re-subir lo de antes de la
@@ -659,7 +750,7 @@ export const useNubeStore = defineStore('nube', () => {
       await actualizarPendientesRevision();
       // W-P3: con la vuelta ya hecha y conexión confirmada, medir el reloj.
       void medirRelojSiToca();
-      ultimoResumen.value = `${r.enviado} enviados · ${r.aplicados} recibidos${r.rechazados ? ` · ${r.rechazados} sin subir a la nube` : ''}${r.descartes ? ` · ${r.descartes} guardados en versiones que perdieron` : ''}${r.avisos.length ? ` · ${r.avisos.length} ${r.avisos.length === 1 ? 'aviso' : 'avisos'} de sincronización` : ''}${parcial ? ' · copia en la nube incompleta: no cuenta como copia fuera completa hasta que suba todo' : ''}`;
+      ultimoResumen.value = `${r.enviado} enviados · ${r.aplicados} recibidos${r.rechazados ? ` · ${r.rechazados} sin subir a la nube` : ''}${r.perdidas ? ` · ${r.perdidas} ${r.perdidas === 1 ? 'versión perdió' : 'versiones perdieron'} contra la nube y se bajó la ganadora` : ''}${r.invalidos ? ` · ${r.invalidos} ${r.invalidos === 1 ? 'fila inválida sin aplicar' : 'filas inválidas sin aplicar'}` : ''}${r.descartes ? ` · ${r.descartes} guardados en versiones que perdieron` : ''}${r.avisos.length ? ` · ${r.avisos.length} ${r.avisos.length === 1 ? 'aviso' : 'avisos'} de sincronización` : ''}${parcial ? ' · copia en la nube incompleta: no cuenta como copia fuera completa hasta que suba todo' : ''}`;
       // W-E2/W-E3: los avisos del motor no pueden quedarse solo en el
       // resumen del panel (que está cerrado): toast visible con el
       // primero, como el aviso de fallo de fondo de arriba.
@@ -769,6 +860,7 @@ export const useNubeStore = defineStore('nube', () => {
     medirRelojSiToca,
     miembroOtraTienda,
     comprobarMiembroOtraTienda,
+    diverge,
     estado,
     cargarUltimaSync,
     setSesion,
