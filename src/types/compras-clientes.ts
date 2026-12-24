@@ -121,6 +121,24 @@ export interface AbonoFiado {
    * Ausente = no anulado (los abonos viejos no lo traen).
    */
   anulado?: boolean;
+  /**
+   * Grupo de un abono a la deuda total del cliente (diario de fiados):
+   * todas las partes repartidas entre sus fiados comparten este id,
+   * así cada parte se reconoce como trozo del mismo pago. Ausente =
+   * abono a un solo fiado, como siempre.
+   */
+  grupoAbonoId?: string;
+}
+
+/** Rastro de una prórroga de vencimiento (antes/después y cuándo). */
+export interface ProrrogaFiado {
+  id: string;
+  /** Cuándo se prorrogó (ISO). */
+  fecha: string;
+  /** Vencimiento anterior (YYYY-MM-DD); null si no tenía fecha. */
+  antes: string | null;
+  /** Vencimiento nuevo (YYYY-MM-DD). */
+  despues: string;
 }
 
 /** Estado guardado de un fiado. 'vencido' NO se guarda: se deriva de
@@ -164,6 +182,12 @@ export interface Fiado {
   fechaVencimiento?: string | null;
   estado: EstadoFiado;
   abonos: AbonoFiado[];
+  /**
+   * Rastro de prórrogas del vencimiento. Ausente = nunca prorrogado.
+   * El vencimiento vigente es `fechaVencimiento`; esto solo cuenta
+   * cómo llegó ahí (también al ponerle fecha a uno que no tenía).
+   */
+  prorrogas?: ProrrogaFiado[];
   /** Última actualización (ms): solo informativa, el orden de sync lo da `cambios`. */
   actualizadoEn?: number;
   /**

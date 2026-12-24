@@ -34,6 +34,12 @@
           <span v-if="fiadosStore.fiadosVencidos.length"> · vencido por {{ fmt(fiadosStore.totalVencido) }}</span>
           · {{ fiadosStore.fiadosPagados.length }} {{ plural(fiadosStore.fiadosPagados.length, 'pagado') }}
         </div>
+        <div v-if="sinVencimientoQueAvisan.length" class="sub" role="alert">
+          {{ sinVencimientoQueAvisan.length }}
+          {{ plural(sinVencimientoQueAvisan.length, 'fiado') }} sin fecha de vencimiento desde hace
+          {{ configStore.cfg.diasAvisoFiadoSinVencimiento }} días o más, por {{ fmt(totalSinVencimiento) }}. Ponles
+          fecha o cóbralos.
+        </div>
         <router-link class="link-btn u-80b5afd8" :to="{ name: 'clientes' }"> Ver directorio de clientes → </router-link>
       </div>
 
@@ -93,6 +99,14 @@
             >
               Saldar {{ fmt(saldoPendienteDe(f)) }}
             </button>
+            <button
+              v-if="!esVarianteEmpleado"
+              class="link-btn"
+              :aria-label="'Prorrogar el vencimiento del fiado de ' + f.cliente"
+              @click="fiadoProrroga = f"
+            >
+              Prorrogar
+            </button>
             <!-- Lote A6: el recordatorio por WhatsApp es del jefe: en la
                variante empleado no se ofrece. -->
             <button
@@ -142,6 +156,22 @@
               Vence el {{ fmtFechaCorta(f.fechaVencimiento) }}
               <b v-if="esFiadoVencido(f)" class="neg"> · VENCIDO</b>
             </div>
+            <div v-else class="det">
+              Sin fecha de vencimiento
+              <b
+                v-if="
+                  diasSinVencimientoDe(f) >= configStore.cfg.diasAvisoFiadoSinVencimiento &&
+                  configStore.cfg.diasAvisoFiadoSinVencimiento > 0
+                "
+                class="neg"
+              >
+                · desde hace {{ diasSinVencimientoDe(f) }} días</b
+              >
+            </div>
+            <div v-if="f.prorrogas && f.prorrogas.length" class="det">
+              Vencimiento prorrogado {{ f.prorrogas.length }}
+              {{ plural(f.prorrogas.length, 'vez', 'veces') }}
+            </div>
             <ListaAbonosFiado :fiado="f" :permitir-corregir="!esVarianteEmpleado" />
           </div>
           <div class="u-3c03a7ed">
@@ -155,6 +185,18 @@
               @click="saldar(f)"
             >
               Saldar {{ fmt(saldoPendienteDe(f)) }}
+            </button>
+            <button
+              v-if="!esVarianteEmpleado"
+              class="link-btn"
+              :aria-label="
+                (f.fechaVencimiento ? 'Prorrogar el vencimiento' : 'Poner fecha de vencimiento') +
+                ' del fiado de ' +
+                f.cliente
+              "
+              @click="fiadoProrroga = f"
+            >
+              {{ f.fechaVencimiento ? 'Prorrogar' : 'Poner fecha' }}
             </button>
             <!-- Lote A6: el recordatorio por WhatsApp es del jefe: en la
                variante empleado no se ofrece. -->
@@ -212,6 +254,7 @@
       </div>
 
       <AbonoFiadoModal :fiado="fiadoAbono" :monto-inicial="montoInicialAbono" @cerrar="cerrarAbono" />
+      <ProrrogarFiadoModal :fiado="fiadoProrroga" @cerrar="fiadoProrroga = null" />
     </template>
   </section>
 </template>
@@ -222,7 +265,14 @@ import { useRoute, useRouter } from 'vue-router';
 import { fmt, fmtFH } from '../utils/formato';
 import { generarTextoRecordatorioFiado } from '../utils/whatsapp';
 import type { Fiado } from '../types';
-import { useFiadosStore, saldoPendienteDe, esFiadoVencido, deudaTotalCliente } from '../stores/useFiadosStore';
+import {
+  useFiadosStore,
+  saldoPendienteDe,
+  esFiadoVencido,
+  deudaTotalCliente,
+  diasSinVencimientoDe,
+  fiadosSinVencimientoQueAvisan,
+} from '../stores/useFiadosStore';
 import { useClientesStore } from '../stores/useClientesStore';
 import { cargarStoresEmpleados, useEmpleadoDormido } from '../stores/empleadosDormidos';
 import { CUENTAS_EMPLEADOS_ACTIVO } from '../features';
@@ -235,6 +285,7 @@ import { toastMsg } from '../utils/toast';
 import { mensajeErrorClaro } from '../utils/errorClaro';
 import { plural } from '../utils/texto';
 import AbonoFiadoModal from '../components/AbonoFiadoModal.vue';
+import ProrrogarFiadoModal from '../components/ProrrogarFiadoModal.vue';
 import ListaAbonosFiado from '../components/ListaAbonosFiado.vue';
 
 const fiadosStore = useFiadosStore();
@@ -334,6 +385,13 @@ function fmtFechaCorta(fecha?: string | null): string {
 // El modal vive en AbonoFiadoModal (compartido con la ficha de
 // cliente, oleada 2): aquí solo se guarda qué fiado se está abonando.
 const fiadoAbono = ref<Fiado | null>(null);
+const fiadoProrroga = ref<Fiado | null>(null);
+
+/** Deuda sin vencimiento que ya avisa (umbral configurable en Ajustes). */
+const sinVencimientoQueAvisan = computed(() =>
+  fiadosSinVencimientoQueAvisan(fiadosStore.fiados, configStore.cfg.diasAvisoFiadoSinVencimiento)
+);
+const totalSinVencimiento = computed(() => sinVencimientoQueAvisan.value.reduce((s, f) => s + saldoPendienteDe(f), 0));
 const montoInicialAbono = ref<number | null>(null);
 
 function abrirAbono(f: Fiado, montoInicial: number | null = null) {

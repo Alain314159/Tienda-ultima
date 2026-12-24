@@ -59,6 +59,9 @@
         <button class="btn ok" :disabled="guardandoEdicion" @click="guardarEdicion">
           {{ guardandoEdicion ? 'Guardando…' : 'Guardar datos' }}
         </button>
+        <button v-if="pendientesCliente >= 2" class="btn ok" @click="clienteAbonoTotal = seleccionado">
+          Abonar a la deuda total ({{ fmt(clientesStore.saldoDe(seleccionado.id)) }})
+        </button>
         <button
           class="btn ghost"
           :disabled="!seleccionado.telefono || clientesStore.saldoDe(seleccionado.id) <= 0"
@@ -89,6 +92,21 @@
               Vence el {{ fmtFechaCorta(f.fechaVencimiento) }}
               <b v-if="esFiadoVencido(f)" class="neg"> · VENCIDO</b>
             </div>
+            <div v-else-if="saldoPendienteDe(f) > 0" class="det">
+              Sin fecha de vencimiento
+              <b
+                v-if="
+                  configStore.cfg.diasAvisoFiadoSinVencimiento > 0 &&
+                  diasSinVencimientoDe(f) >= configStore.cfg.diasAvisoFiadoSinVencimiento
+                "
+                class="neg"
+              >
+                · desde hace {{ diasSinVencimientoDe(f) }} días</b
+              >
+            </div>
+            <div v-if="f.prorrogas && f.prorrogas.length" class="det">
+              Vencimiento prorrogado {{ f.prorrogas.length }} {{ plural(f.prorrogas.length, 'vez', 'veces') }}
+            </div>
             <ListaAbonosFiado :fiado="f" :permitir-corregir="!esVarianteEmpleado" @corregido="trasAbono" />
           </div>
           <!-- Oleada 2: abonar/saldar desde la ficha, sin salir a Fiados. -->
@@ -104,6 +122,18 @@
             >
               Saldar {{ fmt(saldoPendienteDe(f)) }}
             </button>
+            <button
+              v-if="!esVarianteEmpleado"
+              class="link-btn"
+              :aria-label="
+                (f.fechaVencimiento ? 'Prorrogar el vencimiento' : 'Poner fecha de vencimiento') +
+                ' del fiado de ' +
+                f.cliente
+              "
+              @click="fiadoProrroga = f"
+            >
+              {{ f.fechaVencimiento ? 'Prorrogar' : 'Poner fecha' }}
+            </button>
           </div>
         </div>
         <div v-if="fiadosClienteHayMas" class="hist-mas">
@@ -113,6 +143,8 @@
         </div>
       </div>
       <AbonoFiadoModal :fiado="fiadoAbono" @cerrar="fiadoAbono = null" @registrado="trasAbono" />
+      <AbonoDeudaTotalModal :cliente="clienteAbonoTotal" @cerrar="clienteAbonoTotal = null" @registrado="trasAbono" />
+      <ProrrogarFiadoModal :fiado="fiadoProrroga" @cerrar="fiadoProrroga = null" @registrado="trasAbono" />
     </template>
 
     <!-- LISTA DE CLIENTES -->
@@ -256,10 +288,12 @@ import { generarTextoRecordatorioCliente } from '../utils/whatsapp';
 import type { Cliente, Fiado } from '../types';
 import { useClientesStore } from '../stores/useClientesStore';
 import { useUIStore } from '../stores/useUIStore';
-import { useFiadosStore, saldoPendienteDe, esFiadoVencido } from '../stores/useFiadosStore';
+import { useFiadosStore, saldoPendienteDe, esFiadoVencido, diasSinVencimientoDe } from '../stores/useFiadosStore';
 import { useConfigStore } from '../stores/useConfigStore';
 import { useCompartir } from '../composables/useCompartir';
 import AbonoFiadoModal from '../components/AbonoFiadoModal.vue';
+import AbonoDeudaTotalModal from '../components/AbonoDeudaTotalModal.vue';
+import ProrrogarFiadoModal from '../components/ProrrogarFiadoModal.vue';
 import ListaAbonosFiado from '../components/ListaAbonosFiado.vue';
 import { useSaldarFiado } from '../composables/useSaldarFiado';
 import { usePaginacion } from '../composables/usePaginacion';
@@ -386,6 +420,12 @@ function volverLista() {
 
 // ===== ABONAR / SALDAR DESDE LA FICHA (oleada 2) =====
 const fiadoAbono = ref<Fiado | null>(null);
+const clienteAbonoTotal = ref<Cliente | null>(null);
+const fiadoProrroga = ref<Fiado | null>(null);
+/** Fiados pendientes del cliente: con 2 o más, abonar a la deuda total reparte. */
+const pendientesCliente = computed(
+  () => fiadosCliente.value.filter((f) => f.estado === 'pendiente' && saldoPendienteDe(f) > 0).length
+);
 
 /** Tras abonar, la ficha se refresca en el sitio (sin salir de ella). */
 async function trasAbono() {

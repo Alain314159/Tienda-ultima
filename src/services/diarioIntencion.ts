@@ -51,7 +51,8 @@ import { genId } from '../utils/id';
 import { n, m, nDinero } from '../utils/numero';
 import { Log } from './logger';
 
-export type TipoIntencion = 'venta' | 'abono' | 'compra' | 'gasto' | 'arqueo' | 'retiro' | 'aporte' | 'capitalizar';
+export type TipoIntencion =
+  'venta' | 'abono' | 'abonoTotal' | 'compra' | 'gasto' | 'arqueo' | 'retiro' | 'aporte' | 'capitalizar';
 
 export interface Intencion {
   tipo: TipoIntencion;
@@ -289,6 +290,24 @@ async function quedoGuardada(intencion: Intencion): Promise<boolean> {
       if (!fiadoId) return false;
       const fiado = await db.fiados.get(fiadoId);
       return !!fiado && (fiado.abonos || []).some((a) => a.id === intencion.id);
+    }
+    case 'abonoTotal': {
+      // El id de la intención es el grupo: cada parte lleva ese
+      // `grupoAbonoId` en su fiado. La transacción escribe todas las
+      // partes o ninguna, así que basta encontrar una.
+      let fiadoIds: unknown = [];
+      try {
+        fiadoIds = JSON.parse(intencion.extra?.fiadoIds || '[]');
+      } catch {
+        return false;
+      }
+      if (!Array.isArray(fiadoIds)) return false;
+      for (const fiadoId of fiadoIds) {
+        if (typeof fiadoId !== 'string') continue;
+        const fiado = await db.fiados.get(fiadoId);
+        if (fiado && (fiado.abonos || []).some((a) => a.grupoAbonoId === intencion.id)) return true;
+      }
+      return false;
     }
   }
 }

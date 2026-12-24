@@ -38,6 +38,12 @@ export interface Config {
   modoEmpleado: boolean;
   notifActivo: boolean;
   horaArqueo: string;
+  /**
+   * Aviso de deuda sin vencimiento: avisar por los fiados pendientes
+   * SIN fecha de vencimiento que llevan al menos estos días desde la
+   * venta. 0 = no avisar por esto.
+   */
+  diasAvisoFiadoSinVencimiento: number;
   umbralDiasCierre: number;
   umbralMermasSemana: number;
   umbralFaltantesMes: number;

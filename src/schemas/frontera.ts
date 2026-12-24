@@ -205,6 +205,7 @@ const abonoSchema = z.looseObject({
   dispositivo: opcional(texto(MAX_ID)),
   correcciones: opcional(correccionesSchema),
   anulado: opcional(booleano()),
+  grupoAbonoId: opcional(idTexto()),
 });
 
 const lineaDevolucionSchema = z.looseObject({
@@ -235,6 +236,17 @@ const devolucionSchema = z.looseObject({
   diferencia: opcional(numeroConSigno()),
 });
 const devolucionesSchema = z.array(devolucionSchema).check(z.maxLength(MAX_DETALLES));
+/** Rastro de prórrogas de un fiado: antes puede ser null (sin fecha). */
+const prorrogasSchema = z
+  .array(
+    z.looseObject({
+      id: opcional(idTexto()),
+      fecha: opcional(fechaTexto()),
+      antes: opcional(fechaTexto()),
+      despues: opcional(fechaTexto()),
+    })
+  )
+  .check(z.maxLength(MAX_DETALLES));
 
 /** Conteo de billetes: denominación canónica > 0, conteo entero ≥ 0. */
 const billetesSchema = z.record(z.string(), enteroNoNeg()).check(
@@ -270,6 +282,7 @@ type TipoCampo =
   | 'billetes'
   | 'correcciones'
   | 'devoluciones'
+  | 'prorrogas'
   | 'lotesUsados'
   | `enum:${string}`;
 
@@ -331,6 +344,8 @@ function esquemaDeTipo(tipo: TipoCampo): z.ZodMiniType {
       return correccionesSchema;
     case 'devoluciones':
       return devolucionesSchema;
+    case 'prorrogas':
+      return prorrogasSchema;
     case 'lotesUsados':
       return lotesUsadosSchema;
     default:
@@ -579,6 +594,7 @@ const ESPEC_FRONTERA: Record<string, EspecFrontera> = {
       actualizadoEn: 'ms',
       cobradoPor: 'textoVacioOk',
       dispositivo: 'textoVacioOk',
+      prorrogas: 'prorrogas',
     },
   },
   clientes: {

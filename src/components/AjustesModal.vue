@@ -543,6 +543,23 @@
                 Avisar si en una venta el descuento pasa de {{ cfg.umbralDescuentoPct }} %. La app no bloquea el
                 descuento, solo avisa en la línea del carrito. Con 0 avisa siempre que haya rebaja.
               </div>
+              <div class="set-row">
+                <label class="lbl" for="aj-fiado-sin-vencimiento">Fiado sin vencimiento</label>
+                <input
+                  class="u-a08fa415"
+                  id="aj-fiado-sin-vencimiento"
+                  v-model.number="cfg.diasAvisoFiadoSinVencimiento"
+                  type="number"
+                  inputmode="numeric"
+                  min="0"
+                  @change="guardarCfg"
+                  autocomplete="off"
+                />
+              </div>
+              <div class="aviso-ayuda">
+                Avisar por los fiados pendientes sin fecha de vencimiento que llevan
+                {{ cfg.diasAvisoFiadoSinVencimiento }} días o más desde la venta. Con 0 no avisa por esto.
+              </div>
             </div>
           </div>
 

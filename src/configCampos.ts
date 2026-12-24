@@ -83,6 +83,8 @@ export const CAMPOS_CFG: readonly DefinicionCampoCfg[] = [
   // Notificaciones
   { clave: 'notifActivo', tipo: 'booleano', defecto: false },
   { clave: 'horaArqueo', tipo: 'hora', defecto: '' },
+  // Deuda sin vencimiento: avisar a los 30 días de la venta; 0 lo apaga.
+  { clave: 'diasAvisoFiadoSinVencimiento', tipo: 'numero', defecto: 30, minNumero: 0, maxNumero: 3650 },
   // Umbrales
   { clave: 'umbralDiasCierre', tipo: 'numero', defecto: 30, minNumero: 0, maxNumero: 3650 },
   { clave: 'umbralMermasSemana', tipo: 'numero', defecto: 3, minNumero: 0, maxNumero: 365 },
