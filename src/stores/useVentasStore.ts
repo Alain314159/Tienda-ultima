@@ -5,13 +5,7 @@
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import type { Venta, ItemCarrito, MasVendido, ReporteAnulaciones, VentaEnEspera } from '../types';
-import {
-  itemsVenta,
-  precioConDescuento,
-  diferenciaCobroDeVenta,
-  devolucionesVenta,
-  sumaDevoluciones,
-} from '../types';
+import { itemsVenta, precioConDescuento, diferenciaCobroDeVenta, devolucionesVenta, sumaDevoluciones } from '../types';
 import { ventasEfectivo } from '../services/saldoCaja';
 import { n, m, q } from '../utils/numero';
 import { EPSILON_DINERO } from '../utils/dinero';

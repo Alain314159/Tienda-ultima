@@ -175,6 +175,16 @@
  * Presupuesto 1.617 a 1.660 KiB (medido + ~2,9 KiB, el margen de
  * siempre).
  *
+ *
+ * Integración oleada conteo/espera/repetir/devoluciones/fiados/
+ * historial 7.6.0 (2026-12-24): build 1.716,74 KiB en 130 entradas
+ * (+59,60 sobre el frente 44 solo). Entra la lógica de las cinco
+ * funciones restantes de la oleada (espera, repetir, devoluciones,
+ * fiados diario, historial completo): superficie diaria que debe
+ * funcionar sin internet tras la primera instalación, como el resto
+ * de vistas y stores precacheados. Presupuesto 1.660 a 1.734 KiB
+ * (medido + ~1 %).
+ *
  * Uso: node scripts/medir-precache.mjs [dist]
  * En CI corre tras el build en quality.yml (gate: si crece, rojo).
  * Avisa (warning, sin fallar) al pasar del 99 % del presupuesto.
@@ -186,7 +196,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 /** Presupuesto del precache en KiB (ver cabecera). */
-export const PRESUPUESTO_PRECACHE_KIB = 1660;
+export const PRESUPUESTO_PRECACHE_KIB = 1734;
 
 /** URLs del manifiesto de precache embebido en el service worker. */
 export function extraerUrlsPrecache(swTexto) {

@@ -1058,8 +1058,7 @@ const {
   limpiarCarritoConfirmado,
   repetirVenta,
 } = useCarritoVentas();
-const { anularProductoEnVenta, anularVenta, devolverProductoEnVenta, cambiarProductoEnVenta } =
-  useAnulacionesVentas();
+const { anularProductoEnVenta, anularVenta, devolverProductoEnVenta, cambiarProductoEnVenta } = useAnulacionesVentas();
 const {
   esperas,
   listaEsperaAbierta,

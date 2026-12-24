@@ -57,6 +57,20 @@
  * Presupuesto dist 2.396 → 2.432 KiB y zip 1.015 → 1.032 KiB
  * (medido + ~1 %).
  *
+ *
+ * Integración oleada conteo/espera/repetir/devoluciones/fiados/
+ * historial 7.6.0 (2026-12-24): entrada 818,89 KiB (+31,97 sobre el
+ * frente 44 solo), dist 2.467,13 KiB y zip OTA 1.036,15 KiB. Lo que
+ * entra en la entrada es superficie diaria que vive en los stores
+ * del arranque y no puede esperar a un import bajo demanda: ventas
+ * en espera y su reconciliación, devoluciones/cambios, repetir
+ * venta, búsqueda en todo el historial y abono a deuda total/
+ * prórroga de fiados (useFiadosStore ya viajaba en la entrada). Las
+ * pantallas nuevas siguen perezosas (ConteoSesion y modales fuera de
+ * la entrada); lo que crece es la lógica de dinero compartida.
+ * Presupuesto entrada 791 → 827 KiB, dist 2.432 → 2.492 KiB y zip
+ * 1.032 → 1.047 KiB (medido + ~1 %).
+ *
  * Uso:
  *   node scripts/presupuestos-build.mjs [dist]
  *   node scripts/presupuestos-build.mjs [dist] --zip ota-dist/bundle.zip
@@ -68,13 +82,13 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 /** Presupuesto de la entrada síncrona (JS+CSS de index.html), en KiB. */
-export const PRESUPUESTO_ENTRADA_KIB = 791;
+export const PRESUPUESTO_ENTRADA_KIB = 827;
 
 /** Presupuesto del dist completo sin comprimir (proxy del zip OTA), en KiB. */
-export const PRESUPUESTO_DIST_KIB = 2432;
+export const PRESUPUESTO_DIST_KIB = 2492;
 
 /** Presupuesto del zip OTA real, en KiB (solo con --zip en deploy). */
-export const PRESUPUESTO_ZIP_KIB = 1032;
+export const PRESUPUESTO_ZIP_KIB = 1047;
 
 /**
  * Archivos que index.html carga de forma síncrona: script module,
