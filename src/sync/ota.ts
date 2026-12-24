@@ -7,8 +7,21 @@
  *  - Firma RSA desde el día uno (la clave pública vive en
  *    `capacitor.config.json` → plugins.LiveUpdate.publicKey; la privada
  *    solo en el secreto de GitHub `OTA_SIGNING_PRIVATE_KEY`).
- *  - Con WiFi descarga sola; con datos móviles PREGUNTA una vez por
- *    versión (sí/no).
+ *  - Sin servicio permanente (decisión de Alain 2026-12-23): se
+ *    comprueba al abrir, al volver a primer plano y aprovechando cada
+ *    sincronización con la app abierta (sin temporizador nuevo).
+ *    Normal: descarga automática como mucho una vez al día y se
+ *    aplica al próximo arranque. Urgente (campo firmado del
+ *    manifiesto): descarga en el momento y reinicio inmediato si no
+ *    hay carrito ni operación en curso; si lo hay, avisa y aplica al
+ *    terminar. WorkManager periódico queda valorado para la oleada
+ *    APK (exige código nativo), no ahora.
+ *  - Descarga sola con WiFi y también con datos móviles (el paquete
+ *    ronda 1 MB; decisión de Alain 2026-12-23 tras tener que pulsar
+ *    «descargar ahora» en su teléfono). Ajuste opcional «preguntar
+ *    antes con datos móviles», apagado por defecto: activado, con
+ *    datos móviles pregunta una vez por versión (sí/no) y el rechazo
+ *    explícito se respeta.
  *  - La descarga se puede PAUSAR y REANUDAR (por trozos con Range).
  *  - Se aplica SOLO al próximo arranque (nunca se reinicia la app a
  *    mitad de una venta o de una sync).
@@ -97,8 +110,19 @@ export const CLAVE_DESCARGA_OTA = 'ota-descarga';
 /** Clave en Storage para las versiones rechazadas con datos móviles. */
 export const CLAVE_RECHAZADO_OTA = 'ota-rechazado';
 
-/** Entre comprobaciones automáticas del manifiesto (6 h). */
+/** Entre comprobaciones automáticas del manifiesto (6 h, vía general). */
 export const INTERVALO_COMPROBACION_MS = 6 * 60 * 60 * 1000;
+
+/**
+ * Freno entre peticiones de manifiesto disparadas por primer plano o
+ * por una sincronización (15 min): sin temporizador nuevo, el
+ * disparador es la actividad que ya ocurre, pero el manifiesto no se
+ * pide en cada vuelta de 45 s. Al abrir se comprueba siempre.
+ */
+export const INTERVALO_COMPROBACION_ACTIVIDAD_MS = 15 * 60 * 1000;
+
+/** Cadencia de descarga automática de actualizaciones normales: una al día. */
+export const INTERVALO_DESCARGA_NORMAL_MS = 24 * 60 * 60 * 1000;
 
 /** Resultado de marcar la app como lista (`LiveUpdate.ready()`). */
 export interface ResultadoListaOta {
@@ -157,6 +181,22 @@ export interface EstadoOta {
    * (añadido oleada 2: saber en la app si se actualizó).
    */
   avisoActualizadoPendiente: string | null;
+  /**
+   * Ajuste «preguntar antes con datos móviles» (2026-12-23). Apagado
+   * por defecto: la actualización se descarga sola también con datos
+   * móviles. Activado: con datos móviles (o conexión desconocida) no
+   * descarga hasta que el usuario lo acepta, y un rechazo explícito
+   * de esa versión se respeta.
+   */
+  preguntarAntesDatosMoviles: boolean;
+  /** Última descarga automática de una actualización normal (ISO). */
+  ultimaDescargaAutomaticaNormal: string | null;
+  /**
+   * Versión urgente ya descargada esperando un momento seguro para
+   * reiniciar (carrito u operación en curso). Se aplica al terminar,
+   * o al próximo arranque si la app se cierra antes.
+   */
+  urgentePendienteAplicar: string | null;
 }
 
 const estadoInicial: EstadoOta = {
@@ -177,9 +217,16 @@ const estadoInicial: EstadoOta = {
   saludPrevia: null,
   versionVista: null,
   avisoActualizadoPendiente: null,
+  preguntarAntesDatosMoviles: false,
+  ultimaDescargaAutomaticaNormal: null,
+  urgentePendienteAplicar: null,
 };
 
 const estadoOtaRef = ref<EstadoOta>({ ...estadoInicial });
+
+/** ¿Ya se leyó el estado persistido en este arranque? Sin leerlo, el
+ * ajuste de datos móviles se vería apagado aunque el usuario lo activó. */
+let estadoOtaCargado = false;
 
 /** Estado OTA reactivo (solo lectura) para la UI. */
 export const estadoOta = readonly(estadoOtaRef);
@@ -187,6 +234,7 @@ export const estadoOta = readonly(estadoOtaRef);
 /** Restaura el estado OTA en memoria (tests y arranque). */
 export function restablecerEstadoOta() {
   estadoOtaRef.value = { ...estadoInicial };
+  estadoOtaCargado = false;
 }
 
 /**
@@ -197,12 +245,29 @@ export async function cargarEstadoOta(): Promise<EstadoOta> {
   try {
     const guardado = (await Storage.getJSON(CLAVE_ESTADO_OTA)) as Partial<EstadoOta> | null;
     if (guardado && typeof guardado === 'object') {
-      estadoOtaRef.value = { ...estadoInicial, ...guardado };
+      estadoOtaRef.value = {
+        ...estadoInicial,
+        ...guardado,
+        // Estado de una versión anterior (sin el ajuste) o valor
+        // corrupto: apagado, que es el defecto.
+        preguntarAntesDatosMoviles: guardado.preguntarAntesDatosMoviles === true,
+      };
     }
   } catch (e) {
     Log.warn('ota: no se pudo cargar el estado guardado', e);
   }
+  estadoOtaCargado = true;
   return estadoOtaRef.value;
+}
+
+/** Guarda el ajuste «preguntar antes con datos móviles» (Ajustes). */
+export async function guardarPreguntarAntesDatosMoviles(preguntar: boolean): Promise<void> {
+  estadoOtaRef.value = { ...estadoOtaRef.value, preguntarAntesDatosMoviles: preguntar === true };
+  try {
+    await Storage.setJSON(CLAVE_ESTADO_OTA, estadoOtaRef.value);
+  } catch (e) {
+    Log.warn('ota: no se pudo guardar el ajuste de datos móviles', e);
+  }
 }
 
 /**
@@ -255,6 +320,17 @@ export async function registrarVersionAlArrancar(versionActual: string): Promise
     estadoOtaRef.value.ultimoBueno
   );
   estadoOtaRef.value = { ...estadoOtaRef.value, ...decision };
+  // Si la urgente pendiente ya es la versión en uso, se aplicó: fuera.
+  const pendiente = estadoOtaRef.value.urgentePendienteAplicar;
+  if (pendiente) {
+    try {
+      if (compararVersiones(versionActual, pendiente) >= 0) {
+        estadoOtaRef.value = { ...estadoOtaRef.value, urgentePendienteAplicar: null };
+      }
+    } catch {
+      // Versión ilegible: se conserva el pendiente, no se pierde.
+    }
+  }
   try {
     await Storage.setJSON(CLAVE_ESTADO_OTA, estadoOtaRef.value);
   } catch (e) {
@@ -579,6 +655,17 @@ export interface ManifiestoOta {
    * `contenidoSha256` viene; la v1 se mantiene para teléfonos viejos.
    */
   manifestSignatureV2?: string;
+  /**
+   * Actualización urgente (2026-12-23): descarga en el momento y
+   * reinicio inmediato si es seguro. Solo se honra si viene firmado
+   * en el canónico v3; sin firma v3 se trata como normal. Ausente en
+   * manifiestos viejos (= normal). El teléfono viejo lo ignora:
+   * `validarManifiesto` construye el objeto campo a campo y las
+   * firmas v1/v2 no cambian.
+   */
+  urgente?: boolean;
+  /** Firma del canónico v3 (v2 + `urgente`). */
+  manifestSignatureV3?: string;
 }
 
 /**
@@ -586,7 +673,10 @@ export interface ManifiestoOta {
  * byte con scripts/generar-manifiesto-ota.mjs.
  */
 export function manifiestoCanonico(
-  m: Omit<ManifiestoOta, 'manifestSignature' | 'manifestSignatureV2' | 'notes' | 'contenidoSha256'>
+  m: Omit<
+    ManifiestoOta,
+    'manifestSignature' | 'manifestSignatureV2' | 'manifestSignatureV3' | 'notes' | 'contenidoSha256' | 'urgente'
+  >
 ): string {
   return [
     'tienda-pro-ota-manifiesto-v1',
@@ -609,7 +699,7 @@ export function manifiestoCanonico(
  * dejaría al teléfono viejo sin poder verificar y sin actualizar.
  */
 export function manifiestoCanonicoV2(
-  m: Omit<ManifiestoOta, 'manifestSignature' | 'manifestSignatureV2' | 'notes'>
+  m: Omit<ManifiestoOta, 'manifestSignature' | 'manifestSignatureV2' | 'manifestSignatureV3' | 'notes' | 'urgente'>
 ): string {
   return [
     'tienda-pro-ota-manifiesto-v2',
@@ -623,6 +713,31 @@ export function manifiestoCanonicoV2(
     String(m.dexieSchemaVersion),
     m.publishedAt,
     String(m.contenidoSha256 ?? '').toLowerCase(),
+  ].join('\n');
+}
+
+/**
+ * Texto canónico v3: campos de la v2 más `urgente` (1/0). Debe
+ * coincidir byte a byte con scripts/generar-manifiesto-ota.mjs. Las
+ * v1/v2 NO se tocan: el teléfono viejo las sigue verificando e
+ * ignora `urgente` y esta firma (actualiza como normal).
+ */
+export function manifiestoCanonicoV3(
+  m: Omit<ManifiestoOta, 'manifestSignature' | 'manifestSignatureV2' | 'manifestSignatureV3' | 'notes'>
+): string {
+  return [
+    'tienda-pro-ota-manifiesto-v3',
+    m.version,
+    m.bundleId,
+    m.url,
+    m.sha256.toLowerCase(),
+    String(m.size),
+    m.minNativeVersion,
+    String(m.minNativeVersionCode),
+    String(m.dexieSchemaVersion),
+    m.publishedAt,
+    String(m.contenidoSha256 ?? '').toLowerCase(),
+    m.urgente === true ? '1' : '0',
   ].join('\n');
 }
 
@@ -764,6 +879,13 @@ export function validarManifiesto(datos: unknown): ManifiestoOta | null {
   if (traeContenido !== traeFirmaV2) return null;
   if (traeContenido && (!esTexto(m.contenidoSha256) || !/^[0-9a-f]{64}$/i.test(m.contenidoSha256))) return null;
   if (traeFirmaV2 && !esTexto(m.manifestSignatureV2)) return null;
+  // Urgente firmado (v3): `urgente` sin firma v3 NO se honra (queda
+  // normal, no se rechaza el manifiesto: un host comprometido no
+  // puede forzar reinicios, y un manifiesto a medio migrar sigue
+  // actualizando como normal).
+  if (m.urgente !== undefined && typeof m.urgente !== 'boolean') return null;
+  const traeFirmaV3 = m.manifestSignatureV3 !== undefined;
+  if (traeFirmaV3 && !esTexto(m.manifestSignatureV3)) return null;
   try {
     // Oleada 1, punto 7: solo https y solo el origen OTA propio.
     const u = new URL(m.url);
@@ -787,6 +909,8 @@ export function validarManifiesto(datos: unknown): ManifiestoOta | null {
     manifestSignature: m.manifestSignature as string,
     contenidoSha256: traeContenido ? (m.contenidoSha256 as string).toLowerCase() : undefined,
     manifestSignatureV2: traeFirmaV2 ? (m.manifestSignatureV2 as string) : undefined,
+    urgente: traeFirmaV3 ? m.urgente === true : undefined,
+    manifestSignatureV3: traeFirmaV3 ? (m.manifestSignatureV3 as string) : undefined,
   };
 }
 
@@ -844,7 +968,7 @@ export function evaluarManifiesto(
  * Con `forzar: true` ignora el intervalo de 6 h entre comprobaciones.
  */
 export async function comprobarActualizacion(
-  opciones: { forzar?: boolean; clavePublicaPem?: string } = {}
+  opciones: { forzar?: boolean; clavePublicaPem?: string; intervaloMinimoMs?: number } = {}
 ): Promise<ComprobacionOta> {
   if (!esNativo()) return { disponible: false, motivo: 'web' };
   const conexion = await tipoConexion();
@@ -853,7 +977,8 @@ export async function comprobarActualizacion(
   // Entre comprobaciones automáticas no se vuelve a pedir el manifiesto:
   // se devuelve lo último que se guardó.
   const ultima = estadoOtaRef.value.ultimaComprobacion;
-  if (!opciones.forzar && ultima && Date.now() - new Date(ultima).getTime() < INTERVALO_COMPROBACION_MS) {
+  const intervaloMinimo = opciones.intervaloMinimoMs ?? INTERVALO_COMPROBACION_MS;
+  if (!opciones.forzar && ultima && Date.now() - new Date(ultima).getTime() < intervaloMinimo) {
     const guardado = (await Storage.getJSON(CLAVE_MANIFIESTO_OTA)) as ManifiestoOta | null;
     return {
       disponible: estadoOtaRef.value.disponible,
@@ -1102,6 +1227,16 @@ export async function verificarManifiesto(
       Log.warn('ota: firma del manifiesto no válida');
       return false;
     }
+    if (manifiesto.urgente === true && !manifiesto.manifestSignatureV3) {
+      Log.warn('ota: manifiesto urgente sin firma v3');
+      return false;
+    }
+    if (manifiesto.manifestSignatureV3 !== undefined) {
+      if (!(await verificar(manifiesto.manifestSignatureV3, manifiestoCanonicoV3(manifiesto)))) {
+        Log.warn('ota: firma v3 del manifiesto no válida');
+        return false;
+      }
+    }
     if (manifiesto.contenidoSha256 !== undefined) {
       if (!manifiesto.manifestSignatureV2) {
         Log.warn('ota: manifiesto con contenidoSha256 sin firma v2');
@@ -1289,8 +1424,12 @@ export async function instalarBundle(bundleId: string, zipBytes: Uint8Array): Pr
  *   pausa, se guarda el offset y se sigue donde quedó (no desde cero).
  * - Si el servidor no acepta `Range` (HTTP 200 en vez de 206), se baja
  *   el archivo entero de una vez.
- * - Con datos móviles exige `permitirDatos: true` (la UI pregunta antes);
- *   si no, devuelve `necesita-permiso-datos` o `rechazado-datos`.
+ * - Con datos móviles descarga sola salvo que el ajuste «preguntar
+ *   antes con datos móviles» esté activo: entonces exige
+ *   `permitirDatos: true` (la UI pregunta antes) y si no, devuelve
+ *   `necesita-permiso-datos` o `rechazado-datos` si esa versión ya se
+ *   rechazó explícitamente. Con el ajuste apagado, un rechazo de la
+ *   época en que siempre se preguntaba no bloquea la descarga.
  * - Al completar, verifica SHA-256 + firma RSA y lo instala. Si la
  *   verificación falla, borra el zip y el estado.
  * Nunca lanza: todo fallo se devuelve como `motivo`.
@@ -1320,11 +1459,15 @@ export async function descargarActualizacion(
   if (noAplicable) return { ok: false, motivo: noAplicable };
 
   const conexion = await tipoConexion();
-  if (conexion === 'cellular' && !opciones.permitirDatos) {
+  if (conexion === 'none') return { ok: false, motivo: 'red' };
+  if (!estadoOtaCargado) await cargarEstadoOta();
+  // Datos móviles (o conexión desconocida, que puede serlo): solo se
+  // pregunta si el ajuste está activo y el usuario no acaba de aceptar
+  // en la pregunta (`permitirDatos: true`). Apagado por defecto.
+  if (conexion !== 'wifi' && !opciones.permitirDatos && estadoOtaRef.value.preguntarAntesDatosMoviles) {
     if (await fueRechazadoDatos(manifiesto.version)) return { ok: false, motivo: 'rechazado-datos' };
     return { ok: false, motivo: 'necesita-permiso-datos' };
   }
-  if (conexion === 'none') return { ok: false, motivo: 'red' };
 
   descargaEnCurso = true;
   pausaPedida = false;
@@ -1547,24 +1690,129 @@ export async function volverVersionApk(): Promise<boolean> {
 }
 
 /**
- * Comprobación automática en segundo plano (al arrancar).
- * Nunca lanza ni bloquea el arranque. Si hay actualización y hay WiFi,
- * la descarga sola en silencio; con datos móviles solo la deja marcada
- * como disponible (la UI pregunta, lote O3).
- * `clavePublicaPem` solo existe para los tests (una llave de prueba).
+ * ¿Es seguro reiniciar ahora para aplicar una urgente? Lo registra
+ * App.vue (carrito vacío, sin cobro ni diálogo en curso). Sin
+ * registro se asume que NO: una urgente descargada espera al próximo
+ * arranque antes que cortar una venta.
+ */
+let esSeguroReiniciar: () => boolean = () => false;
+
+/** App.vue registra cuándo es seguro reiniciar (sin carrito ni operación). */
+export function registrarSeguridadReinicioOta(fn: () => boolean): void {
+  esSeguroReiniciar = fn;
+}
+
+/**
+ * Aplica la urgente ya descargada recargando la vista web con el
+ * bundle nuevo (`LiveUpdate.reload()`: no reinicia el proceso
+ * nativo). Solo si es seguro; si no, queda pendiente y devuelve
+ * false. Al arrancar con ella, el aviso «Actualizado a la versión X»
+ * sale como siempre.
+ */
+export async function aplicarUrgentePendiente(): Promise<boolean> {
+  if (!esNativo()) return false;
+  if (!estadoOtaCargado) await cargarEstadoOta();
+  if (!estadoOtaRef.value.urgentePendienteAplicar) return false;
+  if (!esSeguroReiniciar()) return false;
+  estadoOtaRef.value = { ...estadoOtaRef.value, urgentePendienteAplicar: null };
+  await guardarEstadoOta();
+  try {
+    const { LiveUpdate } = await import('@capawesome/capacitor-live-update');
+    await LiveUpdate.reload();
+    return true;
+  } catch (e) {
+    Log.warn('ota: no se pudo recargar para aplicar la urgente; se aplicará al próximo arranque', e);
+    return false;
+  }
+}
+
+export type DisparadorComprobacionOta = 'apertura' | 'primer-plano' | 'sincronizacion';
+
+/**
+ * Comprobación automática sin servicio permanente (2026-12-23). La
+ * disparan la apertura (main.ts), el regreso a primer plano y cada
+ * sincronización con la app abierta (App.vue / useNubeStore): no hay
+ * temporizador nuevo. Al abrir se pide el manifiesto siempre; en
+ * primer plano y tras sincronizar, como mucho cada 15 min.
+ *
+ * - Normal: descarga automática como mucho una vez al día (también
+ *   con datos móviles, salvo ajuste de preguntar activo) y se aplica
+ *   al próximo arranque.
+ * - Urgente (firmada v3): descarga en el momento sin esperar la
+ *   cadencia diaria ni preguntar por datos, y reinicio inmediato si
+ *   es seguro; si hay carrito u operación en curso queda pendiente,
+ *   App.vue avisa y la aplica al terminar (o al próximo arranque).
+ *
+ * Sin reintentos en bucle que gasten datos: la descarga reanuda
+ * donde quedó y una versión que ya falló verificación o instalación
+ * no se vuelve a descargar sola.
+ * `clavePublicaPem` y `puedeReiniciar` solo existen para los tests.
  */
 export async function comprobarEnSegundoPlano(
   opciones: {
     /** Solo tests: llave pública de prueba para verificar la firma. */
     clavePublicaPem?: string;
+    disparador?: DisparadorComprobacionOta;
+    /** Solo tests: sustituye la seguridad de reinicio registrada. */
+    puedeReiniciar?: () => boolean;
   } = {}
 ): Promise<void> {
   try {
     if (!esNativo()) return;
-    const c = await comprobarActualizacion({ clavePublicaPem: opciones.clavePublicaPem });
+    if (!estadoOtaCargado) await cargarEstadoOta();
+    const seguro = opciones.puedeReiniciar ?? esSeguroReiniciar;
+    // Urgente ya descargada esperando: si ahora es seguro, se aplica
+    // sin pedir el manifiesto otra vez.
+    if (estadoOtaRef.value.urgentePendienteAplicar && seguro()) {
+      const anterior = esSeguroReiniciar;
+      if (opciones.puedeReiniciar) esSeguroReiniciar = opciones.puedeReiniciar;
+      try {
+        await aplicarUrgentePendiente();
+      } finally {
+        esSeguroReiniciar = anterior;
+      }
+      return;
+    }
+    const disparador = opciones.disparador ?? 'apertura';
+    const c = await comprobarActualizacion({
+      clavePublicaPem: opciones.clavePublicaPem,
+      forzar: disparador === 'apertura',
+      intervaloMinimoMs: INTERVALO_COMPROBACION_ACTIVIDAD_MS,
+    });
     if (!c.disponible || !c.manifiesto) return;
-    if (c.tipoConexion !== 'wifi') return;
-    await descargarActualizacion(c.manifiesto, { clavePublicaPem: opciones.clavePublicaPem });
+    if (estadoOtaRef.value.ultimoError?.version === c.manifiesto.version) return;
+    if (c.manifiesto.urgente === true) {
+      const r = await descargarActualizacion(c.manifiesto, {
+        clavePublicaPem: opciones.clavePublicaPem,
+        // Urgente: no espera WiFi ni pregunta por datos móviles.
+        permitirDatos: true,
+      });
+      if (!r.ok) return;
+      estadoOtaRef.value = { ...estadoOtaRef.value, urgentePendienteAplicar: c.manifiesto.version };
+      await guardarEstadoOta();
+      if (seguro()) {
+        const anterior = esSeguroReiniciar;
+        if (opciones.puedeReiniciar) esSeguroReiniciar = opciones.puedeReiniciar;
+        try {
+          await aplicarUrgentePendiente();
+        } finally {
+          esSeguroReiniciar = anterior;
+        }
+      }
+      // Si no es seguro, App.vue observa `urgentePendienteAplicar`:
+      // avisa y la aplica al terminar la venta en curso.
+      return;
+    }
+    // Normal: una descarga automática al día como mucho.
+    const ultimaNormal = estadoOtaRef.value.ultimaDescargaAutomaticaNormal;
+    if (ultimaNormal && Date.now() - new Date(ultimaNormal).getTime() < INTERVALO_DESCARGA_NORMAL_MS) return;
+    // La puerta de datos móviles (ajuste activo / rechazo explícito)
+    // la aplica descargarActualizacion: aquí no se duplica la regla.
+    const r = await descargarActualizacion(c.manifiesto, { clavePublicaPem: opciones.clavePublicaPem });
+    if (r.ok) {
+      estadoOtaRef.value = { ...estadoOtaRef.value, ultimaDescargaAutomaticaNormal: new Date().toISOString() };
+      await guardarEstadoOta();
+    }
   } catch (e) {
     Log.warn('ota: comprobación en segundo plano falló', e);
   }

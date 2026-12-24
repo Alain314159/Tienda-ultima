@@ -237,6 +237,26 @@ describe('A1: decidirPublicacion', () => {
     ).toEqual({ publicar: false, motivo: 'mismo-contenido' });
   });
 
+  it('marcar urgente la misma versión y contenido sí republica el manifiesto', () => {
+    expect(
+      decidirPublicacion({
+        versionNueva: '7.2.1',
+        contenidoSha256: HASH_A,
+        manifiestoVivo: { version: '7.2.1', contenidoSha256: HASH_A, urgente: false },
+        urgente: true,
+      })
+    ).toEqual({ publicar: true, motivo: 'urgente-mismo-contenido' });
+    // Ya urgente en vivo: idempotente, no republica.
+    expect(
+      decidirPublicacion({
+        versionNueva: '7.2.1',
+        contenidoSha256: HASH_A,
+        manifiestoVivo: { version: '7.2.1', contenidoSha256: HASH_A, urgente: true },
+        urgente: true,
+      })
+    ).toEqual({ publicar: false, motivo: 'mismo-contenido' });
+  });
+
   it('misma versión y contenido distinto o manifiesto viejo sin hash: falla exigiendo bump', () => {
     const mensaje =
       'El contenido cambió pero la versión sigue en 7.2.1: sube la versión en package.json antes de publicar';

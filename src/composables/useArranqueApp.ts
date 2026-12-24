@@ -346,6 +346,12 @@ export function useArranqueApp(deps: ArranqueAppDeps) {
   // ===== INICIALIZACIÓN =====
   async function inicializar() {
     const t0 = performance.now();
+    // Indicador de sincronización desde el estado guardado, sin
+    // esperar a la red ni al final del arranque: última sincronización
+    // y pausa son lecturas locales (Dexie). No se espera: corre en
+    // paralelo con la carga y el indicador se pone al día en cuanto
+    // resuelve (milisegundos), no tras la primera vuelta de fondo.
+    void nube.cargarUltimaSync().catch((e) => Log.warn('App: cargarUltimaSync temprano falló', e));
     // Reloj de sync sembrado antes de cualquier escritura de arranque
     // (borrado pendiente, reconciliador, reparación de espejos): la
     // siembra asíncrona desde `cambios` cubre la primera vez tras

@@ -19,8 +19,11 @@
  *   reciente (más de un día) o aún ninguna.
  * - Reconectando… (ámbar): la sesión no se pudo comprobar (sin red al
  *   arrancar); se reintenta sola, sin cerrar la sesión.
- * - Comprobando sesión… (gris): hay sesión guardada y se está
- *   restaurando; nunca «Sin sesión» falso en ese rato.
+ * - Comprobando sesión… (gris): hay sesión guardada sin correo legible
+ *   y se está restaurando; nunca «Sin sesión» falso en ese rato. Con
+ *   correo guardado y última sincronización guardada, el estado
+ *   resuelve al instante en local («Al día · hoy HH:MM») sin esperar
+ *   a la red; la restauración sigue corriendo detrás.
  * - Sin sesión (gris): comprobado que no hay cuenta conectada.
  * - N en cola (ámbar, Lote A5): hay ventas de este teléfono sin subir;
  *   manda sobre «Sin conexión» / «Al día» / «Sin sesión» porque el que
@@ -93,7 +96,11 @@ watch(
  * nube, la primera subida manda todo lo local.
  */
 const hayDestinoSync = computed(
-  () => !!nube.sesionCorreo || red.hayEquipo || (CUENTAS_EMPLEADOS_ACTIVO && empleado.value.haySesionEmpleado)
+  () =>
+    !!nube.sesionCorreo ||
+    !!nube.sesionGuardadaCorreo ||
+    red.hayEquipo ||
+    (CUENTAS_EMPLEADOS_ACTIVO && empleado.value.haySesionEmpleado)
 );
 
 const estadoBase = computed(() => {

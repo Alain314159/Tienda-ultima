@@ -78,12 +78,13 @@
             {{ fmtMB(estadoOta.progreso.total) }}). Se reanuda donde quedó.
           </div>
 
-          <!-- Pregunta por datos móviles (una vez por versión). -->
+          <!-- Pregunta por datos móviles: solo con el ajuste «preguntar
+               antes con datos móviles» activo (apagado por defecto). -->
           <div v-if="preguntarDatos && manifiesto" class="info-box u-358ed2b8">
             <div class="texto-09 u-fb493956">Descargar con datos móviles</div>
             <div class="u-76206ec3">
-              La actualización {{ manifiesto.version }} pesa {{ fmtMB(manifiesto.size) }}. Con WiFi descarga sola; con
-              datos móviles se pregunta una vez.
+              La actualización {{ manifiesto.version }} pesa {{ fmtMB(manifiesto.size) }}. ¿Desea descargarla ahora con
+              datos móviles?
             </div>
             <div class="u-9cdc00f8">
               <button class="btn" @click="descargar(true)" :disabled="ocupado">Sí, descargar</button>
@@ -351,7 +352,7 @@ async function descargar(permitirDatos = false) {
       return;
     }
     if (r.motivo === 'necesita-permiso-datos') {
-      // Con datos móviles se pregunta UNA vez por versión (decisión de Alain).
+      // Solo se llega aquí con el ajuste de preguntar antes activo.
       // Se pregunta en el propio panel (no con el diálogo global, que no
       // tiene «cancelar» para guardar el rechazo).
       preguntarDatos.value = true;
@@ -359,7 +360,8 @@ async function descargar(permitirDatos = false) {
       return;
     }
     if (r.motivo === 'rechazado-datos') {
-      mensajeOta.value = 'Descartada para esta versión (no se descargará con datos móviles).';
+      mensajeOta.value =
+        'Esta versión no se descargará con datos móviles. Se descargará automáticamente cuando haya conexión WiFi.';
       return;
     }
     if (r.motivo === 'pausado') {
@@ -403,7 +405,8 @@ async function rechazarDatos() {
   if (!manifiesto.value) return;
   preguntarDatos.value = false;
   await rechazarDescargaDatos(manifiesto.value.version);
-  mensajeOta.value = 'No se descargará con datos móviles (esta versión). Con WiFi descarga sola.';
+  mensajeOta.value =
+    'Esta versión no se descargará con datos móviles. Se descargará automáticamente cuando haya conexión WiFi.';
 }
 
 function pausar() {

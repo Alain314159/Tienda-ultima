@@ -100,7 +100,7 @@ export function compararVersiones(a, b) {
  * exacto cuando publicar sería un error (contenido sin bump o
  * degradación); devuelve `{ publicar, motivo }` en el resto.
  */
-export function decidirPublicacion({ versionNueva, contenidoSha256, manifiestoVivo }) {
+export function decidirPublicacion({ versionNueva, contenidoSha256, manifiestoVivo, urgente = false }) {
   if (!ES_SEMVER.test(versionNueva)) {
     throw new Error(`verificar-publicacion-ota: versión nueva no semver x.y.z: "${versionNueva}"`);
   }
@@ -123,6 +123,10 @@ export function decidirPublicacion({ versionNueva, contenidoSha256, manifiestoVi
   }
   const contenidoVivo = manifiestoVivo.contenidoSha256;
   if (typeof contenidoVivo === 'string' && contenidoVivo.toLowerCase() === contenidoSha256.toLowerCase()) {
+    // Marcar urgente una versión ya publicada (mismo contenido) sí
+    // republica: solo cambia el manifiesto firmado, el bundle es el
+    // mismo y los teléfonos que aún no la tienen la reciben urgente.
+    if (urgente && manifiestoVivo.urgente !== true) return { publicar: true, motivo: 'urgente-mismo-contenido' };
     return { publicar: false, motivo: 'mismo-contenido' };
   }
   throw new Error(
@@ -172,10 +176,10 @@ export async function descargarManifiestoVivo(url = URL_MANIFIESTO_OTA, fetchImp
 }
 
 /** Guarda completa: hash del dist + manifiesto vivo + decisión. */
-export async function verificarPublicacionOta({ dist, versionNueva, url = URL_MANIFIESTO_OTA, fetchImpl = fetch }) {
+export async function verificarPublicacionOta({ dist, versionNueva, url = URL_MANIFIESTO_OTA, fetchImpl = fetch, urgente = false }) {
   const contenidoSha256 = hashContenidoDist(dist);
   const manifiestoVivo = await descargarManifiestoVivo(url, fetchImpl);
-  const decision = decidirPublicacion({ versionNueva, contenidoSha256, manifiestoVivo });
+  const decision = decidirPublicacion({ versionNueva, contenidoSha256, manifiestoVivo, urgente });
   return { ...decision, contenidoSha256, versionViva: manifiestoVivo?.version ?? null };
 }
 
@@ -191,7 +195,7 @@ async function main() {
   const versionNueva =
     leerArgOpcional('--version', argv) ?? JSON.parse(readFileSync(join(RAIZ, 'package.json'), 'utf8')).version;
   const url = leerArgOpcional('--url', argv) ?? URL_MANIFIESTO_OTA;
-  const r = await verificarPublicacionOta({ dist, versionNueva, url });
+  const r = await verificarPublicacionOta({ dist, versionNueva, url, urgente: argv.includes('--urgente') });
   if (process.env.GITHUB_OUTPUT) {
     appendFileSync(process.env.GITHUB_OUTPUT, `publicar=${r.publicar}\ncontenidoSha256=${r.contenidoSha256}\n`);
   }

@@ -66,6 +66,7 @@ const mocks = vi.hoisted(() => {
       getVersionCode: vi.fn(async () => ({ versionCode: '60000' })),
       getCurrentBundle: vi.fn(async () => ({ bundleId: null })),
       setNextBundle: vi.fn(async () => {}),
+      reload: vi.fn(async () => {}),
       reset: vi.fn(async () => {}),
     },
     Network: {
@@ -156,6 +157,7 @@ import {
   descargarActualizacion,
   estadoOta,
   fueRechazadoDatos,
+  guardarPreguntarAntesDatosMoviles,
   instalarBundle,
   marcarAppLista,
   pausarDescarga,
@@ -168,6 +170,9 @@ import {
   tipoConexion,
   validarManifiesto,
   manifiestoCanonico,
+  manifiestoCanonicoV2,
+  manifiestoCanonicoV3,
+  verificarManifiesto,
   verificarZip,
   versionInstalada,
   volverVersionApk,
@@ -223,6 +228,16 @@ function firmarManifiesto(m) {
     parPrueba.privateKey
   ).toString('base64');
   return m;
+}
+
+function manifiestoUrgente(m) {
+  const urgente = { ...m, urgente: true };
+  urgente.manifestSignatureV3 = firmarCripto(
+    'sha256',
+    Buffer.from(manifiestoCanonicoV3(urgente), 'utf8'),
+    parPrueba.privateKey
+  ).toString('base64');
+  return urgente;
 }
 
 function manifiestoBase(zipBytes) {
@@ -556,7 +571,19 @@ describe('O2: descargarActualizacion', () => {
     expect(mocks.LiveUpdate.setNextBundle).toHaveBeenCalledWith({ bundleId: '6.1.0' });
   });
 
-  it('con datos móviles pide permiso: sin él no descarga, con él sí, y el rechazo queda guardado', async () => {
+  it('con datos móviles y el ajuste apagado (defecto) descarga sola, aun con un rechazo anterior', async () => {
+    mocks.conexion = 'cellular';
+    expect(estadoOta.value.preguntarAntesDatosMoviles).toBe(false);
+    // Rechazo de la época en que siempre se preguntaba: con el ajuste
+    // apagado no bloquea la descarga automática.
+    await rechazarDescargaDatos('6.1.0');
+    const r = await descargarActualizacion(manifiesto, { clavePublicaPem: CLAVE_PUBLICA_TEST });
+    expect(r).toEqual({ ok: true, bundleId: '6.1.0' });
+    expect(mocks.LiveUpdate.setNextBundle).toHaveBeenCalledWith({ bundleId: '6.1.0' });
+  });
+
+  it('con el ajuste activo pide permiso: sin él no descarga, con él sí, y el rechazo queda guardado', async () => {
+    await guardarPreguntarAntesDatosMoviles(true);
     mocks.conexion = 'cellular';
     const r1 = await descargarActualizacion(manifiesto, { clavePublicaPem: CLAVE_PUBLICA_TEST });
     expect(r1).toMatchObject({ ok: false, motivo: 'necesita-permiso-datos' });
@@ -702,7 +729,38 @@ describe('O2: comprobarEnSegundoPlano', () => {
     expect(mocks.LiveUpdate.setNextBundle).toHaveBeenCalledWith({ bundleId: '6.1.0' });
   });
 
-  it('con datos móviles solo la deja marcada, no descarga', async () => {
+  it('con datos móviles descarga sola (ajuste apagado por defecto)', async () => {
+    mocks.conexion = 'cellular';
+    await comprobarEnSegundoPlano({ clavePublicaPem: CLAVE_PUBLICA_TEST });
+    expect(mocks.LiveUpdate.setNextBundle).toHaveBeenCalledWith({ bundleId: '6.1.0' });
+    expect(estadoOta.value.disponible).toBe(false);
+  });
+
+  it('con datos móviles y el ajuste activo solo la deja marcada, no descarga', async () => {
+    await guardarPreguntarAntesDatosMoviles(true);
+    mocks.conexion = 'cellular';
+    await comprobarEnSegundoPlano({ clavePublicaPem: CLAVE_PUBLICA_TEST });
+    expect(mocks.LiveUpdate.setNextBundle).not.toHaveBeenCalled();
+    expect(estadoOta.value.disponible).toBe(true);
+  });
+
+  it('con el ajuste activo respeta el rechazo explícito de esa versión', async () => {
+    await guardarPreguntarAntesDatosMoviles(true);
+    await rechazarDescargaDatos('6.1.0');
+    mocks.conexion = 'cellular';
+    await comprobarEnSegundoPlano({ clavePublicaPem: CLAVE_PUBLICA_TEST });
+    expect(mocks.LiveUpdate.setNextBundle).not.toHaveBeenCalled();
+    expect(estadoOta.value.disponible).toBe(true);
+  });
+
+  it('si esa versión ya falló la verificación, no la vuelve a descargar sola', async () => {
+    mocks.store.set(
+      CLAVE_ESTADO_OTA,
+      JSON.stringify({
+        ultimoError: { mensaje: 'verificación', fecha: '2026-12-23T00:00:00.000Z', version: '6.1.0' },
+      })
+    );
+    await cargarEstadoOta();
     mocks.conexion = 'cellular';
     await comprobarEnSegundoPlano({ clavePublicaPem: CLAVE_PUBLICA_TEST });
     expect(mocks.LiveUpdate.setNextBundle).not.toHaveBeenCalled();
@@ -714,6 +772,108 @@ describe('O2: comprobarEnSegundoPlano', () => {
     await comprobarEnSegundoPlano({ clavePublicaPem: CLAVE_PUBLICA_TEST });
     expect(mocks.LiveUpdate.setNextBundle).not.toHaveBeenCalled();
     expect(estadoOta.value.disponible).toBe(false);
+  });
+});
+
+describe('OTA urgente y cadencia normal (2026-12-23)', () => {
+  it('urgente con datos móviles y ajuste activo: descarga en el momento y reinicia si es seguro', async () => {
+    await guardarPreguntarAntesDatosMoviles(true);
+    mocks.conexion = 'cellular';
+    servidor.manifiesto = manifiestoUrgente(manifiesto);
+    await comprobarEnSegundoPlano({ clavePublicaPem: CLAVE_PUBLICA_TEST, puedeReiniciar: () => true });
+    expect(mocks.LiveUpdate.setNextBundle).toHaveBeenCalledWith({ bundleId: '6.1.0' });
+    expect(mocks.LiveUpdate.reload).toHaveBeenCalledTimes(1);
+    expect(estadoOta.value.urgentePendienteAplicar).toBeNull();
+  });
+
+  it('urgente con carrito en curso: descarga, no reinicia, queda pendiente y se aplica al terminar', async () => {
+    mocks.conexion = 'cellular';
+    servidor.manifiesto = manifiestoUrgente(manifiesto);
+    await comprobarEnSegundoPlano({ clavePublicaPem: CLAVE_PUBLICA_TEST, puedeReiniciar: () => false });
+    expect(mocks.LiveUpdate.setNextBundle).toHaveBeenCalledWith({ bundleId: '6.1.0' });
+    expect(mocks.LiveUpdate.reload).not.toHaveBeenCalled();
+    expect(estadoOta.value.urgentePendienteAplicar).toBe('6.1.0');
+    // Al terminar la venta, el siguiente disparador la aplica.
+    await comprobarEnSegundoPlano({
+      clavePublicaPem: CLAVE_PUBLICA_TEST,
+      disparador: 'sincronizacion',
+      puedeReiniciar: () => true,
+    });
+    expect(mocks.LiveUpdate.reload).toHaveBeenCalledTimes(1);
+    expect(estadoOta.value.urgentePendienteAplicar).toBeNull();
+  });
+
+  it('urgente sin firma v3 no se honra: se trata como normal', async () => {
+    await guardarPreguntarAntesDatosMoviles(true);
+    mocks.conexion = 'cellular';
+    servidor.manifiesto = { ...manifiesto, urgente: true };
+    expect(validarManifiesto(servidor.manifiesto).urgente).toBeUndefined();
+    await comprobarEnSegundoPlano({ clavePublicaPem: CLAVE_PUBLICA_TEST, puedeReiniciar: () => true });
+    expect(mocks.LiveUpdate.setNextBundle).not.toHaveBeenCalled();
+    expect(mocks.LiveUpdate.reload).not.toHaveBeenCalled();
+  });
+
+  it('compatibilidad: el teléfono viejo ignora urgente y la v3; las firmas v1/v2 no cambian', async () => {
+    const urgente = manifiestoUrgente({ ...manifiesto, campoDelFuturo: 1 });
+    // validarManifiesto construye campo a campo: lo desconocido se ignora.
+    const validado = validarManifiesto(urgente);
+    expect(validado).not.toBeNull();
+    expect(validado.campoDelFuturo).toBeUndefined();
+    expect(validado.urgente).toBe(true);
+    // Los canónicos v1/v2 son idénticos con y sin urgente: la firma
+    // que verifica el teléfono viejo sigue valiendo.
+    expect(manifiestoCanonico(urgente)).toBe(manifiestoCanonico(manifiesto));
+    expect(manifiestoCanonicoV2(urgente)).toBe(manifiestoCanonicoV2(manifiesto));
+    expect(await verificarManifiesto(validado, CLAVE_PUBLICA_TEST)).toBe(true);
+    // Manipular urgente tras firmar rompe la v3.
+    const manipulado = { ...validado, urgente: false };
+    expect(await verificarManifiesto(manipulado, CLAVE_PUBLICA_TEST)).toBe(false);
+  });
+
+  it('normal: una descarga automática al día como mucho', async () => {
+    await comprobarEnSegundoPlano({ clavePublicaPem: CLAVE_PUBLICA_TEST });
+    expect(mocks.LiveUpdate.setNextBundle).toHaveBeenCalledWith({ bundleId: '6.1.0' });
+    expect(estadoOta.value.ultimaDescargaAutomaticaNormal).not.toBeNull();
+    // Otra versión normal el mismo día: espera a mañana.
+    mocks.LiveUpdate.setNextBundle.mockClear();
+    servidor.manifiesto = firmarManifiesto({
+      ...manifiesto,
+      version: '6.2.0',
+      bundleId: '6.2.0',
+      url: 'https://tienda-pro-ota.pages.dev/bundle-6.2.0.zip',
+    });
+    await comprobarEnSegundoPlano({ clavePublicaPem: CLAVE_PUBLICA_TEST });
+    expect(mocks.LiveUpdate.setNextBundle).not.toHaveBeenCalled();
+    expect(estadoOta.value.disponible).toBe(true);
+    // Pasado un día desde la última automática, descarga sola.
+    const estado = JSON.parse(mocks.store.get(CLAVE_ESTADO_OTA));
+    estado.ultimaDescargaAutomaticaNormal = new Date(Date.now() - 25 * 60 * 60 * 1000).toISOString();
+    mocks.store.set(CLAVE_ESTADO_OTA, JSON.stringify(estado));
+    await cargarEstadoOta();
+    await comprobarEnSegundoPlano({ clavePublicaPem: CLAVE_PUBLICA_TEST });
+    expect(mocks.LiveUpdate.setNextBundle).toHaveBeenCalledWith({ bundleId: '6.2.0' });
+  });
+
+  it('primer plano/sincronización no piden el manifiesto en cada vuelta (freno 15 min)', async () => {
+    await comprobarEnSegundoPlano({ clavePublicaPem: CLAVE_PUBLICA_TEST, disparador: 'apertura' });
+    expect(mocks.LiveUpdate.setNextBundle).toHaveBeenCalledTimes(1);
+    const servidos = servidor.servidos;
+    servidor.manifiesto = manifiestoUrgente(
+      firmarManifiesto({
+        ...manifiesto,
+        version: '6.2.0',
+        bundleId: '6.2.0',
+        url: 'https://tienda-pro-ota.pages.dev/bundle-6.2.0.zip',
+      })
+    );
+    await comprobarEnSegundoPlano({
+      clavePublicaPem: CLAVE_PUBLICA_TEST,
+      disparador: 'sincronizacion',
+      puedeReiniciar: () => true,
+    });
+    // Dentro del freno no se pidió el manifiesto nuevo.
+    expect(mocks.LiveUpdate.reload).not.toHaveBeenCalled();
+    expect(servidor.servidos).toBe(servidos);
   });
 });
 
