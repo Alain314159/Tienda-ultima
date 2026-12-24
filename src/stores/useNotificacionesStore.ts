@@ -561,6 +561,26 @@ export const useNotificacionesStore = defineStore('notificaciones', () => {
   }
 
   // ===== TIMERS =====
+  // z16 frentes 35/36: el chequeo de 5 min rehace el plan completo de
+  // recordatorios desde la BD; en fondo no despierta (los avisos ya
+  // programados suenan igual por el sistema) y al volver a primer
+  // plano corre una sola pasada si se saltó alguna.
+  let _chequeoSaltadoEnFondo = false;
+  function _visible() {
+    return typeof document === 'undefined' || document.visibilityState !== 'hidden';
+  }
+  function _chequearSiVisible() {
+    if (!_visible()) {
+      _chequeoSaltadoEnFondo = true;
+      return;
+    }
+    _chequeoSaltadoEnFondo = false;
+    void chequearNotificaciones();
+  }
+  function _alCambiarVisibilidad() {
+    if (_visible() && _chequeoSaltadoEnFondo) _chequearSiVisible();
+  }
+
   function iniciarChequeos() {
     // REN-M1: guarda contra una segunda llamada: sin ella se perdía el
     // primer intervalo (nuevo setInterval sin limpiar el anterior).
@@ -570,14 +590,25 @@ export const useNotificacionesStore = defineStore('notificaciones', () => {
     const idle = (typeof window !== 'undefined' && window.requestIdleCallback) || ((cb) => setTimeout(cb, 200));
     idle(() => {
       if (_notifTimer) return;
-      _notifTimer = setInterval(() => chequearNotificaciones(), 5 * 60 * 1000);
+      _notifTimer = setInterval(_chequearSiVisible, 5 * 60 * 1000);
+      try {
+        document.addEventListener('visibilitychange', _alCambiarVisibilidad);
+      } catch {
+        // Sin documento (pruebas): el intervalo basta.
+      }
     });
-    idle(() => chequearNotificaciones());
+    idle(_chequearSiVisible);
   }
 
   function detenerChequeos() {
     if (_notifTimer) clearInterval(_notifTimer);
     _notifTimer = null;
+    _chequeoSaltadoEnFondo = false;
+    try {
+      document.removeEventListener('visibilitychange', _alCambiarVisibilidad);
+    } catch {
+      // Best-effort.
+    }
   }
 
   return {

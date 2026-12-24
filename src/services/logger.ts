@@ -4,7 +4,10 @@ import { esNativo } from './platform';
 
 const CARPETA = 'logs';
 const MAX_DIAS = 7;
-const FLUSH_CADA_MS = 5000;
+// z16 frente 38: 30 s en vez de 5 (menos escrituras pequeñas y
+// despertares); al ocultar la app y al salir se vacía igual que antes,
+// así que un cierre en fondo no pierde el buffer.
+const FLUSH_CADA_MS = 30000;
 const FLUSH_CADA_LINEAS = 30;
 const MAX_BUFFER = 500;
 

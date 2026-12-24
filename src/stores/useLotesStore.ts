@@ -70,11 +70,13 @@ export const useLotesStore = defineStore('lotes', () => {
 
     // Inicializar con 0 para todos los productos
     // (se actualizará cuando se carguen los productos)
+    // Cada lote suma redondeado a 4 decimales (stockLote), igual que
+    // hacía stock() lote a lote: m(stockMap[id]) === stock(id) exacto.
     for (const l of lotes.value) {
       if (map[l.productoId] === undefined) {
         map[l.productoId] = 0;
       }
-      map[l.productoId] += n(l.cantidadInicial) - n(l.cantidadVendida);
+      map[l.productoId] += stockLote(l);
     }
 
     return map;
@@ -116,15 +118,14 @@ export const useLotesStore = defineStore('lotes', () => {
   const lotesSinCosto = computed(() => lotes.value.filter((l) => loteConStock(l) && n(l.costo) <= 0).length);
 
   /**
-   * Obtiene el stock de un producto específico
+   * Obtiene el stock de un producto específico. Lee el mapa ya
+   * calculado (z16 frente 26): antes filtraba TODOS los lotes en cada
+   * llamada y las listas lo llaman por fila pintada (20 filas × miles
+   * de lotes por tecla/render). Mismo resultado: stockMap suma
+   * stockLote por lote y aquí se redondea igual que antes.
    */
   function stock(productoId: string) {
-    const lotesDelProducto = lotes.value.filter((l) => l.productoId === productoId);
-    return m(
-      lotesDelProducto.reduce((sum, l) => {
-        return sum + q(n(l.cantidadInicial) - n(l.cantidadVendida));
-      }, 0)
-    );
+    return m(stockMap.value[productoId] ?? 0);
   }
 
   /**

@@ -151,7 +151,7 @@ describe('pull-to-refresh', () => {
     expect(g.pullDist.value).toBe(80);
     g.onTouchEnd();
     await vi.waitFor(() => expect(nubeMock.sincronizarPorCamino).toHaveBeenCalledTimes(1));
-    expect(recargarMock).toHaveBeenCalledTimes(1);
+    expect(recargarMock).not.toHaveBeenCalled(); // z16-34: sin recarga total, la vuelta recarga selectivo
     // onPullRefresh es fire-and-forget desde onTouchEnd: el toast llega
     // tras resolver la sincronización (W-M3: esperar al estado final).
     await vi.waitFor(() =>
@@ -202,7 +202,7 @@ describe('pull-to-refresh', () => {
     const p2 = g.onPullRefresh();
     await Promise.all([p1, p2]);
     expect(nubeMock.sincronizarPorCamino).toHaveBeenCalledTimes(1);
-    expect(recargarMock).toHaveBeenCalledTimes(1);
+    expect(recargarMock).not.toHaveBeenCalled(); // z16-34: sin recarga total, la vuelta recarga selectivo
   });
 
   it('si la sincronización falla no lanza y lo dice, sin fingir actualizado', async () => {
@@ -218,7 +218,7 @@ describe('pull-to-refresh', () => {
     const { g } = crearGestos();
     await g.onPullRefresh();
     expect(nubeMock.sincronizarPorCamino).not.toHaveBeenCalled();
-    expect(recargarMock).toHaveBeenCalledTimes(1);
+    expect(recargarMock).not.toHaveBeenCalled(); // z16-34: sin recarga total, la vuelta recarga selectivo
     expect(toastMock).toHaveBeenCalledWith(
       expect.stringMatching(/^Sin conexión\. Última sincronización: hoy \d{2}:\d{2}\.$/),
       'warn'

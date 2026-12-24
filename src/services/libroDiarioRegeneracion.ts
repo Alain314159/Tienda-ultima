@@ -5,7 +5,7 @@
  * en cada operación, sino que se REGENERAN a partir del estado actual
  * de las tablas fuente (ventas, compras, gastos, capital, retiros,
  * movCaja, ajustes, cfg). Hay dos vías:
- *   - COMPLETA (`regenerarAsientos`): 9 toArray() + clear() + bulkPut().
+ *   - COMPLETA (`regenerarAsientos`): lee las tablas fuente y escribe solo el diff de asientos.
  *     Es la red de seguridad (recarga explícita, arranque de CajaView,
  *     fallback de la incremental): auto-reparable e idempotente.
  *   - INCREMENTAL POR REF (`regenerarAsientosPorRefs`, P2-B 4.4): solo los
@@ -81,14 +81,42 @@ export async function leerDatosLibro(): Promise<DatosLibro> {
   };
 }
 
-/** Regenera la tabla asientos en IndexedDB a partir del estado actual.
- * @returns número de asientos escritos */
+/** ¿Dos asientos con el mismo id son idénticos campo a campo? */
+function mismoAsiento(a: Asiento, b: Asiento): boolean {
+  return (
+    a.fecha === b.fecha &&
+    a.refTipo === b.refTipo &&
+    a.refId === b.refId &&
+    a.concepto === b.concepto &&
+    a.cuentaDebe === b.cuentaDebe &&
+    a.cuentaHaber === b.cuentaHaber &&
+    a.monto === b.monto
+  );
+}
+
+/**
+ * Regenera la tabla asientos en IndexedDB a partir del estado actual.
+ * Escribe solo el diff (z16 frente 42): antes `clear()` + `bulkPut()`
+ * de TODOS los asientos en cada regeneración completa (cada entrada a
+ * Resúmenes, cada recarga total), aunque el libro ya estuviera al día.
+ * Ahora lee los actuales dentro de la misma transacción, borra los que
+ * sobran y reescribe solo los nuevos o cambiados; el resultado final
+ * es el mismo conjunto, idempotente como antes.
+ * @returns número de asientos del libro regenerado */
 export async function regenerarAsientos(): Promise<number> {
   const asientos = generarAsientos(await leerDatosLibro());
 
   await db.transaction('rw', db.asientos, async () => {
-    await db.asientos.clear();
-    if (asientos.length > 0) await db.asientos.bulkPut(asientos);
+    const actuales = await db.asientos.toArray();
+    const porId = new Map(actuales.map((a) => [a.id, a]));
+    const idsNuevos = new Set(asientos.map((a) => a.id));
+    const sobran = actuales.filter((a) => !idsNuevos.has(a.id)).map((a) => a.id);
+    const aEscribir = asientos.filter((a) => {
+      const previo = porId.get(a.id);
+      return !previo || !mismoAsiento(previo, a);
+    });
+    if (sobran.length > 0) await db.asientos.bulkDelete(sobran);
+    if (aEscribir.length > 0) await db.asientos.bulkPut(aEscribir);
   });
 
   statsRegeneracion.completa++;
@@ -98,8 +126,7 @@ export async function regenerarAsientos(): Promise<number> {
 // ============================================================
 // Regeneración incremental por ref (P2-B, 4.4)
 // ============================================================
-// La completa cuesta 9 toArray() + clear() + bulkPut() de TODOS los
-// asientos en cada venta/compra/ajuste. La incremental solo toca los
+// La completa lee todas las tablas fuente en cada venta/compra/ajuste. La incremental solo toca los
 // asientos de los refs que la disparan: los borra por id y los regenera
 // con generarAsientos() sobre un snapshot parcial (la misma función pura
 // que la completa, con la fechaRef global ya calculada), dentro de UNA
@@ -509,7 +536,7 @@ export async function regenerarAsientosPorRefs(refs: RefAfectado[]): Promise<num
 // Coalescing / debounce de la regeneración (4.4)
 // ============================================================
 // La regeneración es idempotente (mismo estado => mismos asientos), pero
-// la completa cuesta 9 toArray() + clear() + bulkPut(). Antes cada
+// la completa lee todas las tablas fuente. Antes cada
 // venta/compra/retiro disparaba una: 3 ventas seguidas eran 3
 // reconstrucciones completas. Las peticiones que llegan en la misma
 // ventana comparten UNA regeneración; si llega una mientras otra corre,
