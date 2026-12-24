@@ -350,13 +350,15 @@ export function buscarEnIndice<P extends ProductoBuscable>(
   const sinStock = stockDe ? coincidencias.filter((c) => !(stockDe(c.entrada.producto) > 0)) : [];
 
   let ganadorEnterId: string | null = null;
-  if (conStock.length === 1) {
-    ganadorEnterId = conStock[0].entrada.producto.id;
-  } else if (conStock.length > 1 && conStock[0].nivel < conStock[1].nivel) {
+  const primeroConStock = conStock[0];
+  const segundoConStock = conStock[1];
+  if (conStock.length === 1 && primeroConStock) {
+    ganadorEnterId = primeroConStock.entrada.producto.id;
+  } else if (primeroConStock && segundoConStock && primeroConStock.nivel < segundoConStock.nivel) {
     // Incluye código/nombre exacto único (nivel 0/1 con el segundo
     // peor): si el segundo comparte nivel, hay empate y Enter no
     // añade a ciegas.
-    ganadorEnterId = conStock[0].entrada.producto.id;
+    ganadorEnterId = primeroConStock.entrada.producto.id;
   }
 
   const exacto = sinStock.find((c) => c.nivel <= 1);
@@ -369,7 +371,8 @@ export function buscarEnIndice<P extends ProductoBuscable>(
   // (aviso de agotado). Solo un vendible estrictamente más exacto
   // (p. ej. código exacto nivel 0 frente a nombre exacto agotado
   // nivel 1) sigue ganando.
-  const enterBloqueadoPorAgotado = !!exacto && (conStock.length === 0 || exacto.nivel <= conStock[0].nivel);
+  const enterBloqueadoPorAgotado =
+    !!exacto && (conStock.length === 0 || (primeroConStock !== undefined && exacto.nivel <= primeroConStock.nivel));
   if (enterBloqueadoPorAgotado) ganadorEnterId = null;
 
   return {
@@ -400,13 +403,20 @@ function distanciaAcotada(a: string, b: string, max: number): number {
     const fila = [i];
     let minimo = i;
     for (let j = 1; j <= b.length; j++) {
-      fila[j] = Math.min(previa[j] + 1, fila[j - 1] + 1, previa[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-      minimo = Math.min(minimo, fila[j]);
+      // Las filas se construyen completas; un hueco (no debería
+      // pasar) cuenta como coste infinito y no gana el mínimo.
+      const costo = Math.min(
+        (previa[j] ?? Number.POSITIVE_INFINITY) + 1,
+        (fila[j - 1] ?? Number.POSITIVE_INFINITY) + 1,
+        (previa[j - 1] ?? Number.POSITIVE_INFINITY) + (a[i - 1] === b[j - 1] ? 0 : 1)
+      );
+      fila[j] = costo;
+      minimo = Math.min(minimo, costo);
     }
     if (minimo > max) return max + 1;
     previa = fila;
   }
-  return previa[b.length];
+  return previa[b.length] ?? max + 1;
 }
 
 /**

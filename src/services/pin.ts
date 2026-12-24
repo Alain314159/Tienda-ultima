@@ -137,7 +137,7 @@ export function intentosPinRestantes(): number {
 
 function b64(bytes: Uint8Array): string {
   let s = '';
-  for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+  for (const b of bytes) s += String.fromCharCode(b);
   return btoa(s);
 }
 
@@ -189,12 +189,13 @@ export async function verificarPin(input: string, almacenado: string | undefined
     const [, iterStr, saltB64, hashB64] = almacenado.split('$');
     const iteraciones = Number(iterStr);
     if (!Number.isFinite(iteraciones) || iteraciones < PIN_MIN_ITERACIONES) return false;
+    if (!saltB64 || !hashB64) return false;
     const hash = await derivar(input, desdeB64(saltB64), iteraciones);
     // Comparación en tiempo ~constante
     const esperado = desdeB64(hashB64);
     if (esperado.length !== hash.length) return false;
     let diff = 0;
-    for (let i = 0; i < hash.length; i++) diff |= hash[i] ^ esperado[i];
+    for (const [i, b] of hash.entries()) diff |= b ^ (esperado[i] ?? 0);
     return diff === 0;
   } catch {
     return false;

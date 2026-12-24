@@ -145,7 +145,7 @@ export function planificarRecordatorios(datos: DatosRecordatorios, ahora: Date):
   const plan: RecordatorioProgramado[] = [];
 
   if (datos.horaArqueo) {
-    const [hh, mm] = datos.horaArqueo.split(':').map((p) => parseInt(p) || 0);
+    const [hh = 0, mm = 0] = datos.horaArqueo.split(':').map((p) => parseInt(p) || 0);
     let at = aLas(ahora, hh, mm);
     if (datos.hayArqueoHoy || at <= ahora) {
       at = aLas(new Date(ahora.getTime() + 86400000), hh, mm);
@@ -166,11 +166,11 @@ export function planificarRecordatorios(datos: DatosRecordatorios, ahora: Date):
     const hoy9 = aLas(ahora, 9, 0);
     const primerDia = !datos.yaAvisadoHoy && ahora < hoy9 ? 0 : 1;
     const ids = [ID_NOTIF_FIADOS, ID_NOTIF_FIADOS_2, ID_NOTIF_FIADOS_3];
-    for (let i = 0; i < ids.length; i++) {
+    for (const [i, id] of ids.entries()) {
       const at = aLas(new Date(ahora.getTime() + (primerDia + i) * 86400000), 9, 0);
       mananasVencidos.add(at.toDateString());
       plan.push({
-        id: ids[i],
+        id,
         title: 'Fiado vencido',
         body: cuerpoFiadoVencido(datos.fiadosVencidos, datos.totalVencido),
         at,

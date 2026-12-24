@@ -148,6 +148,7 @@ export function validarDeshacerPendiente(
   const indice = abonos.findIndex((a) => a.id === p.abonoId);
   if (indice < 0) return { ok: false, motivo: 'abono-no-existe' };
   const abono = abonos[indice];
+  if (!abono) return { ok: false, motivo: 'abono-no-existe' };
   if (abono.anulado || m(n(abono.monto)) !== m(n(p.monto))) return { ok: false, motivo: 'abono-cambiado' };
   // Un abono vivo posterior sobre el mismo fiado: deshacer el saldar
   // ya no es la inversa exacta de lo último que pasó.

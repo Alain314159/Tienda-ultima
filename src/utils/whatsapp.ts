@@ -42,7 +42,10 @@ export function urlWhatsApp(texto: string, telefono?: string): string {
 export function fechaCortaSinZona(fecha?: string | null): string {
   if (!fecha) return '';
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(fecha);
-  if (m) return m[3] + '/' + m[2] + '/' + m[1].slice(2);
+  if (m) {
+    const [, anio, mes, dia] = m;
+    if (anio && mes && dia) return dia + '/' + mes + '/' + anio.slice(2);
+  }
   return fmtFecha(fecha);
 }
 
