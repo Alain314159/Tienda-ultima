@@ -429,7 +429,7 @@ function confirmarRestaurar(nombre: string) {
 .copia-reciente {
   padding: 1px 7px;
   margin-left: 6px;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 700;
   color: var(--ok-txt);
   border: 1px solid var(--ok);

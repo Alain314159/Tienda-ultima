@@ -2,7 +2,7 @@
 
 > **Lector:** quien mantiene la app o su asistente de IA ·
 > **Tipo:** referencia · **Versión de la app:** la vigente en
-> `package.json` (7.6.0) · **Última revisión:** 2026-12-24
+> `package.json` (7.7.0) · **Última revisión:** 2026-12-24
 
 Todos los cambios notables de este proyecto se documentan en este archivo.
 
@@ -12,10 +12,16 @@ La versión más reciente va primero. Fechas en ISO 8601 (`AAAA-MM-DD`).
 
 ## [Unreleased]
 
+## [7.7.0] - 2026-12-24
+
 ### Changed
 
 - **Arranque e Inicio sin releer el historial (oleada batería/arranque, 2026-12-24):** Inicio ya no carga enteras ventas, compras, gastos, movimientos de caja, arqueos, capital ni retiros para el resumen de hoy y la puerta del dinero inicial: las cifras de hoy salen del bloque «hoy» del agregado streaming de arranque y de una ventana por índice de fecha al montar (con las devoluciones de hoy sobre ventas viejas incluidas), y la puerta cuenta desde los conteos del agregado. El reconciliador de filas huérfanas decide por claves sin deserializar el historial (solo lee las huérfanas que recupera) y la reparación de espejos de caja guarda una huella local: sin escrituras desde la última verificación no relee gastos, fiados ni movimientos; con cualquier escritura local o remota registrada vuelve a verificar y reparar como antes. Cifras y reglas de dinero sin cambio. Tests: `tests/arranque-inicio-ventana.test.js`. No probado en teléfono real.
 - **Caja y fiado con fuente única (frente z17-datos-ssot, 2026-12-24):** el saldo de caja tiene una sola fórmula (`saldoCajaDe`): la pantalla la compone con los totales de cada store o el agregado de arranque y las validaciones la leen fresca de la BD, sin una segunda definición que pueda separarse entre Inicio, Caja y Resúmenes. En el fiado manda `total + abonos[]`; `abonado`, `saldoPendiente` y `estado` son copias derivadas que todo escritor reconcilia y ningún lector cree tal cual, así una copia vieja ya no esconde deuda en Fiados ni la inventa en Clientes, y el saldo de cada cliente se refresca al recargar fiados (tras abonar o saldar ya no queda la deuda vieja en la ficha). Lo cobrado antes del historial de abonos se conserva como base sin historial: no resucita deuda. Sin migración ni cambio de formato: respaldo y sync leen las mismas filas. Tests: `tests/ssot-caja-fiado.test.js` (8). No probado en teléfono real.
+
+- **Fusión semántica de dos teléfonos (oleada batería/dos teléfonos, 2026-12-24):** si los dos teléfonos cobran abonos del mismo fiado sin conexión, al sincronizar los abonos se unen por id en vez de perder el de la versión perdedora: lo que cabe salda el fiado y el exceso cobrado queda registrado como exceso (su dinero entró en caja y los espejos/libro lo cuentan), con aviso visible del sobrepago. Los cierres hechos en los dos teléfonos se fusionan sin duplicar ganancia y el contador de vendidos de cada lote solo sube hasta cubrir el consumo registrado, así el stock no resucita tras vender en los dos lados. Tests: `tests/dos-telefonos-fusion.test.js` (11). No probado en teléfono real.
+- **Respaldo que se puede recompartir y salida sin subir (oleada batería/respaldo, 2026-12-24):** una copia guardada se puede volver a compartir desde el panel sin crear otra, y lo que quedó en cuarentena de sync tiene salida accionable (reintentar, guardar copia o descartar con rastro) sin obligar a subirlo. Tests: `tests/respaldo-recompartir-cuarentena.test.js`. No probado en teléfono real.
+- **Sync de fondo adaptativa y recarga selectiva (oleada batería/sync, 2026-12-24):** con la app visible, el tiempo real sano y sin ventas en cola, la vuelta de fondo se espacia a 5 minutos (lo nuevo llega por Realtime); con cola nunca se espacia y cobrar acorta la cadena ya espaciada. Con la app oculta la cadena se pausa y la vuelta corre al volver a primer plano y al recuperar la red; tras un fallo se mantiene la espera de 5 minutos. El latido del canal local se espacia a 60 s en fondo sin que el otro teléfono lo dé por caído. Al aplicar cambios remotos solo se recargan las tablas tocadas: el historial dormido se invalida sin materializarlo (los totales se recalculan en streaming), una bajada sin cambios no recarga nada y el libro diario se regenera solo por las filas tocadas. Cifras y reglas de dinero sin cambio. Tests: `tests/bateria-sync-recarga.test.js` (16). No probado en teléfono real.
 
 ## [7.6.0] - 2026-12-24
 

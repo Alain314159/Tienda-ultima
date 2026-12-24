@@ -116,22 +116,38 @@ const REGISTRO: Record<string, () => Promise<EntradaRecarga>> = {
   capital: async () => {
     const { useCapitalStore } = await import('./useCapitalStore');
     const s = useCapitalStore();
-    return { cargar: () => s.cargas.capital.cargar(), asegurar: () => s.cargas.capital.asegurar(), carga: s.cargas.capital };
+    return {
+      cargar: () => s.cargas.capital.cargar(),
+      asegurar: () => s.cargas.capital.asegurar(),
+      carga: s.cargas.capital,
+    };
   },
   socios: async () => {
     const { useSociosStore } = await import('./useSociosStore');
     const s = useSociosStore();
-    return { cargar: () => s.cargas.socios.cargar(), asegurar: () => s.cargas.socios.asegurar(), carga: s.cargas.socios };
+    return {
+      cargar: () => s.cargas.socios.cargar(),
+      asegurar: () => s.cargas.socios.asegurar(),
+      carga: s.cargas.socios,
+    };
   },
   distribuciones: async () => {
     const { useSociosStore } = await import('./useSociosStore');
     const s = useSociosStore();
-    return { cargar: () => s.cargas.distribuciones.cargar(), asegurar: () => s.cargas.distribuciones.asegurar(), carga: s.cargas.distribuciones };
+    return {
+      cargar: () => s.cargas.distribuciones.cargar(),
+      asegurar: () => s.cargas.distribuciones.asegurar(),
+      carga: s.cargas.distribuciones,
+    };
   },
   retiros: async () => {
     const { useCapitalStore } = await import('./useCapitalStore');
     const s = useCapitalStore();
-    return { cargar: () => s.cargas.retiros.cargar(), asegurar: () => s.cargas.retiros.asegurar(), carga: s.cargas.retiros };
+    return {
+      cargar: () => s.cargas.retiros.cargar(),
+      asegurar: () => s.cargas.retiros.asegurar(),
+      carga: s.cargas.retiros,
+    };
   },
   gastos: async () => {
     const { useGastosStore } = await import('./useGastosStore');
@@ -311,9 +327,7 @@ export async function recargarTrasSync(
   }
 
   const refsLibro = refs.filter((r) => TABLAS_FUENTE_LIBRO.has(r.tabla)) as RefAfectado[];
-  const tablasFuenteSinRef = tocadas.filter(
-    (t) => TABLAS_FUENTE_LIBRO.has(t) && !refsLibro.some((r) => r.tabla === t)
-  );
+  const tablasFuenteSinRef = tocadas.filter((t) => TABLAS_FUENTE_LIBRO.has(t) && !refsLibro.some((r) => r.tabla === t));
 
   const trabajos: Promise<unknown>[] = [];
   // Aunque el agregado aún no exista (sync antes de que acabe el

@@ -27,26 +27,6 @@ export const INTERVALO_FONDO_MS = 45 * 1000;
 export const INTERVALO_FONDO_ESPACIADO_MS = 5 * 60 * 1000;
 
 /**
- * Cuánto espera la siguiente vuelta de fondo, o `null` si la cadena
- * queda pausada (app oculta: la reanuda el regreso a primer plano o
- * el evento `online`). Función pura para poder probarla sin reloj.
- */
-export function intervaloSiguienteFondo(o: {
-  resultado: 'ok' | 'fallo' | 'sin-nada';
-  visible: boolean;
-  tiempoRealSano: boolean;
-  hayCola: boolean;
-  baseMs?: number;
-  falloMs?: number;
-  espaciadoMs?: number;
-}): number | null {
-  if (!o.visible) return null;
-  if (o.resultado === 'fallo') return o.falloMs ?? INTERVALO_FONDO_FALLO_MS;
-  if (o.tiempoRealSano && !o.hayCola) return o.espaciadoMs ?? INTERVALO_FONDO_ESPACIADO_MS;
-  return o.baseMs ?? INTERVALO_FONDO_MS;
-}
-
-/**
  * Espera de la PRIMERA vuelta de fondo tras arrancar (REN-P2, lote r9):
  * ~30 s. La primera vuelta importa el cliente de Supabase (226 KB) y
  * hace el latido + la restauración de sesión: si corre al arrancar,
@@ -74,6 +54,26 @@ export const ESPERA_PRIMERA_VUELTA_CON_SESION_MS = 3 * 1000;
  * ritmo de 45 s.
  */
 export const INTERVALO_FONDO_FALLO_MS = 5 * 60 * 1000;
+
+/**
+ * Cuánto espera la siguiente vuelta de fondo, o `null` si la cadena
+ * queda pausada (app oculta: la reanuda el regreso a primer plano o
+ * el evento `online`). Función pura para poder probarla sin reloj.
+ */
+export function intervaloSiguienteFondo(o: {
+  resultado: 'ok' | 'fallo' | 'sin-nada';
+  visible: boolean;
+  tiempoRealSano: boolean;
+  hayCola: boolean;
+  baseMs?: number;
+  falloMs?: number;
+  espaciadoMs?: number;
+}): number | null {
+  if (!o.visible) return null;
+  if (o.resultado === 'fallo') return o.falloMs ?? INTERVALO_FONDO_FALLO_MS;
+  if (o.tiempoRealSano && !o.hayCola) return o.espaciadoMs ?? INTERVALO_FONDO_ESPACIADO_MS;
+  return o.baseMs ?? INTERVALO_FONDO_MS;
+}
 
 /**
  * Ventana anti-duplicado de vueltas de fondo (P1-B): una vuelta que acaba

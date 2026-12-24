@@ -638,7 +638,15 @@ export async function aplicarRemotas(
   origen: string
 ): Promise<ResultadoAplicar> {
   const { db, seg } = ctx;
-  const res: ResultadoAplicar = { aplicados: 0, ignorados: 0, descartes: 0, invalidos: 0, avisos: [], tablas: [], refs: [] };
+  const res: ResultadoAplicar = {
+    aplicados: 0,
+    ignorados: 0,
+    descartes: 0,
+    invalidos: 0,
+    avisos: [],
+    tablas: [],
+    refs: [],
+  };
   // Puertas (tanda 1): parse-una-vez por fila ANTES de la transacción.
   // Una fila corrupta (incluso `null`, que antes tumbaba el lote entero
   // al leer `.tabla`) va a cuarentena y el resto entra; lo que no viaja

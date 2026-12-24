@@ -845,9 +845,10 @@ describe('superficie: conteo ciego, marca y PIN al aplicar', () => {
     ui.prompt.value = '1234';
     ui.okPrompt();
     await vi.waitFor(async () => expect(await db.ajustes.count()).toBe(1));
-    await flushPromises();
     expect(await stock('p-cafe')).toBe(17);
-    expect(w.text()).toContain('Conteo aplicado: faltaron 3, sobraron 0');
+    // La vista pasa de «Aplicando…» al resumen al terminar la recarga:
+    // bajo carga paralela un solo flushPromises no basta (flake 7.7.0).
+    await vi.waitFor(() => expect(w.text()).toContain('Conteo aplicado: faltaron 3, sobraron 0'));
     w.unmount();
   });
 });

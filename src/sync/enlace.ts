@@ -295,13 +295,13 @@ export async function sincronizarPorCanal(
     let enviadoHasta = 0;
     const propio = { filas: 0 };
     const aplicado = {
-    filas: 0,
-    descartes: 0,
-    invalidos: 0,
-    avisos: [] as string[],
-    tablas: new Set<string>(),
-    refs: [] as { tabla: string; id: string }[],
-  };
+      filas: 0,
+      descartes: 0,
+      invalidos: 0,
+      avisos: [] as string[],
+      tablas: new Set<string>(),
+      refs: [] as { tabla: string; id: string }[],
+    };
     // Comprobación de llegada: filas recibidas contra lo anunciado en
     // la cabecera y lotes en secuencia. Antes el cursor se guardaba al
     // llegar `fin` sin comprobar nada: un lote perdido (o filas
