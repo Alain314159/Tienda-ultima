@@ -31,11 +31,11 @@ export interface Producto {
   id: string;
   nombre: string;
   precio: number | string;
-  stockMinimo?: number | string;
-  codigo?: string;
-  unidad?: string;
-  nota?: string;
-  archivado?: boolean;
+  stockMinimo?: number | string | undefined;
+  codigo?: string | undefined;
+  unidad?: string | undefined;
+  nota?: string | undefined;
+  archivado?: boolean | undefined;
   fechaCreacion?: string;
   /**
    * Venta por peso (#3, lote N1): el producto se vende en cantidades
@@ -55,7 +55,7 @@ export interface Producto {
    * producto anterior a esta función: su historial empieza en el
    * primer cambio que se registre.
    */
-  historialPrecios?: CambioPrecio[];
+  historialPrecios?: CambioPrecio[] | undefined;
 }
 
 export interface LoteUsado {

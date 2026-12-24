@@ -13,7 +13,12 @@ let _timerFlush: ReturnType<typeof setTimeout> | null = null;
 let _activo = false;
 let _silencioso = false; // evita loops infinitos
 let _initDone = false;
-let _originalConsole: Record<string, (...data: unknown[]) => void> | null = null;
+let _originalConsole: {
+  log: typeof console.log;
+  warn: typeof console.warn;
+  error: typeof console.error;
+  info: typeof console.info;
+} | null = null;
 
 // ============================================================
 // Serializacion segura (evita circular, funciones, etc.)
@@ -370,8 +375,8 @@ export const Log = {
       const r = await Filesystem.readdir({ path: CARPETA, directory: Directory.Documents });
       const limite = new Date(Date.now() - dias * 86400000).toISOString().slice(0, 10);
       for (const f of r.files || []) {
-        const m = f.name.match(/app-(\d{4}-\d{2}-\d{2})\.log/);
-        if (m && m[1] < limite) {
+        const fechaLog = f.name.match(/app-(\d{4}-\d{2}-\d{2})\.log/)?.[1];
+        if (fechaLog && fechaLog < limite) {
           try {
             await Filesystem.deleteFile({ path: `${CARPETA}/${f.name}`, directory: Directory.Documents });
           } catch {

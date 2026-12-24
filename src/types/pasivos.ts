@@ -37,7 +37,7 @@ export interface PagoPasivo {
   monto: number;
   /** Id del movCaja espejo (egreso en caja). */
   movId?: string | null;
-  nota?: string;
+  nota?: string | undefined;
 }
 
 export type TipoPasivo = 'proveedor' | 'recurrente';
@@ -79,7 +79,7 @@ export interface Pasivo {
   vencimiento?: string | null;
   /** Días antes del vencimiento en que empieza el aviso. Ausente = 3. */
   avisoDias?: number;
-  nota?: string;
+  nota?: string | undefined;
   // --- Solo deuda a proveedor ---
   /** Gasto devengado vinculado (fuera de caja). Ausente en filas viejas. */
   gastoId?: string | null;

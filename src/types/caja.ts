@@ -60,7 +60,7 @@ export interface MovCaja {
   tipo: 'ingreso' | 'egreso';
   monto: number;
   concepto: string;
-  nota?: string;
+  nota?: string | undefined;
   metodoPago?: string;
 }
 

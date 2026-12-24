@@ -222,7 +222,7 @@ export function siguientePendiente(borrador: BorradorConteo): string | null {
 interface MovimientoStock {
   efecto: number;
   fecha: string;
-  conteoId?: string;
+  conteoId?: string | undefined;
 }
 
 /**
@@ -548,15 +548,15 @@ export function revisarConteo(
 export type RegistrarAjusteConteo = (datos: {
   productoId: string;
   productoNombre: string;
-  productoUnidad?: string;
+  productoUnidad?: string | undefined;
   cantidad: number;
   motivo: string;
   costoUnitario?: number | null;
   id?: string;
   loteId?: string;
   conteoId?: string;
-  esperado?: number;
-  contado?: number;
+  esperado?: number | undefined;
+  contado?: number | undefined;
 }) => Promise<{ ajuste: Ajuste; costoPerdida: number; yaExistia?: boolean }>;
 
 export interface AplicadoConteo {

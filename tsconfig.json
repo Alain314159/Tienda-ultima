@@ -1,13 +1,17 @@
 {
   // Robustez 2026-12-23 (tanda 0 del informe de librerías): seis
   // interruptores estrictos de coste medido 0-3 errores, activados.
-  // Medido sobre la base 569ea0f (v7.4.0) con vue-tsc:
-  //   - exactOptionalPropertyTypes: 45 errores en 19 archivos.
-  //   - noUncheckedIndexedAccess: 167 errores en 40 archivos.
-  // Esos dos quedan FUERA a propósito: corregirlos sin `!` ni casts
-  // exige tocar la lógica de decenas de archivos de otras zonas
-  // (dinero, sync, vistas) y no es un cambio de configuración seguro.
-  // Se activarán por carpetas en su tanda, prohibido arreglar con `!`.
+  // exactOptionalPropertyTypes activado el 2026-12-24 (zona E,
+  // oleada-rest-tsflags sobre 225a35d): medido 72 errores en 29
+  // archivos, corregidos a 0 ensanchando los tipos opcionales que el
+  // código ya escribía con `undefined` explícito (`clean()` lo elimina
+  // al persistir: cero cambio de runtime), sin `any` ni `!` nuevos.
+  // noUncheckedIndexedAccess queda FUERA a propósito: medido el
+  // 2026-12-24 en 227 errores / 50 archivos y reducido a 199 / 44
+  // limpiando 7 archivos disjuntos (logger, csv, id, cargaPerezosa,
+  // descartes, backupFolder, useGraficos). El resto exige tocar la
+  // lógica de dinero, sync y vistas; se activará por carpetas en su
+  // tanda, prohibido arreglar con `!` ni casts.
   "compilerOptions": {
     "target": "ES2022",
     "module": "ESNext",
@@ -23,6 +27,7 @@
     "noUncheckedSideEffectImports": true,
     "erasableSyntaxOnly": true,
     "noImplicitReturns": true,
+    "exactOptionalPropertyTypes": true,
     "allowJs": true,
     "skipLibCheck": true,
     "esModuleInterop": true,

@@ -20,7 +20,7 @@ function sufijo(largo: number): string {
     for (let i = 0; i < largo; i++) buf[i] = Math.floor(Math.random() * 256);
   }
   let out = '';
-  for (let i = 0; i < largo; i++) out += ABC36[buf[i] % 36];
+  for (let i = 0; i < largo; i++) out += ABC36.charAt((buf[i] ?? 0) % 36);
   return out;
 }
 

@@ -170,7 +170,7 @@ export function conPrecioNuevo(
   producto: Producto,
   despues: number,
   origen: OrigenCambioPrecio,
-  opciones: { fecha?: string; loteId?: string; modo?: ModoAjustePrecio; valor?: number } = {}
+  opciones: { fecha?: string; loteId?: string; modo?: ModoAjustePrecio | undefined; valor?: number | undefined } = {}
 ): Producto {
   const antes = origen === 'alta' ? null : n(producto.precio);
   // Sin cambio no se anota, pero el precio queda normalizado a
@@ -372,8 +372,8 @@ export interface AvisoMargenCompra {
 export function avisoMargenCompra(datos: {
   precioVenta: number;
   costoUnitario: number;
-  costoAnterior?: number;
-  fechaAnterior?: string;
+  costoAnterior?: number | undefined;
+  fechaAnterior?: string | undefined;
 }): AvisoMargenCompra | null {
   const precio = n(datos.precioVenta);
   const costo = n(datos.costoUnitario);

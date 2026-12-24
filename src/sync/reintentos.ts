@@ -19,7 +19,7 @@ export interface OpcionesReintento {
   /** Si se pasa, solo se reintenta cuando devuelve true para el error. */
   soloSi?: (e: unknown) => boolean;
   /** Espera inyectable (tests). Por defecto setTimeout. */
-  esperar?: (ms: number) => Promise<void>;
+  esperar?: ((ms: number) => Promise<void>) | undefined;
   /** Tope por intento en ms (H-E5, solo lo usa quien envuelve su llamada con `conTimeout`). */
   timeoutMs?: number;
 }

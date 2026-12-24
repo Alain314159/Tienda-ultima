@@ -174,7 +174,7 @@ export async function calcularAgregadosArranque(
   // lotes enteros en streaming solo para el mapa de sobrantes y
   // cierres solo para su suma/último. Solo se pasan si su carga tuvo
   // éxito; sin ellas se recorre Dexie como antes.
-  yaCargados?: { lotes?: Lote[]; cierres?: Cierre[] }
+  yaCargados?: { lotes?: Lote[] | undefined; cierres?: Cierre[] | undefined }
 ): Promise<{ agregados: AgregadosArranque; fallidas: string[] }> {
   const enPeriodo = crearEnPeriodo(periodoInicio);
   const ahora = momentoActual();

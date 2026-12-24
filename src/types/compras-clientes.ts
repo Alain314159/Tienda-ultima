@@ -21,7 +21,7 @@ export interface Compra {
    * Ausente = compra anterior a esta función o sin proveedor
    * anotado; el comparador las agrupa como «Sin proveedor».
    */
-  proveedor?: string;
+  proveedor?: string | undefined;
   anulada?: boolean;
   fechaAnulacion?: string;
   /**
@@ -42,7 +42,7 @@ export interface Compra {
    * `total`; un respaldo nuevo en la versión anterior importa igual
    * porque los totales ya van corregidos en la fila.
    */
-  correcciones?: CorreccionCompra[];
+  correcciones?: CorreccionCompra[] | undefined;
   /**
    * Rastro de «No era gasto» (oleada 2, frente 18): esta compra nació
    * al corregir un gasto que en realidad era mercancía aún en la
@@ -76,9 +76,9 @@ export interface Cliente {
   /** Nombre normalizado (ver normalizarNombreCliente). */
   nombre: string;
   /** Teléfono (opcional). */
-  telefono?: string;
+  telefono?: string | undefined;
   /** Notas (opcional). */
-  notas?: string;
+  notas?: string | undefined;
   /**
    * Límite de crédito (falta #5 del segundo informe de mercado): tope
    * de lo que el cliente puede deber en fiados. Vacío (o 0) = sin
@@ -86,7 +86,7 @@ export interface Cliente {
    * venta fiada que lo supere la app avisa y el jefe decide si lo
    * permite (confirmación explícita, con PIN si está activo).
    */
-  limiteCredito?: number;
+  limiteCredito?: number | undefined;
   /** Creación (ms). */
   creadoEn: number;
 }
@@ -105,7 +105,7 @@ export interface AbonoFiado {
   monto: number;
   /** Id del movCaja espejo (ingreso en caja). Sin él el abono no entró a caja. */
   movId?: string | null;
-  nota?: string;
+  nota?: string | undefined;
   /**
    * Quién cobró el abono (Lote A1b; diseño §11.2 pieza 2): nombre (o id)
    * del empleado. Ausente = el jefe (D10, igual que `Venta.vendedor`).
@@ -122,7 +122,7 @@ export interface AbonoFiado {
    * corregido. El monto vigente es `monto`; el libro diario emite
    * asiento original + reversión + nuevo desde este rastro.
    */
-  correcciones?: CorreccionAbono[];
+  correcciones?: CorreccionAbono[] | undefined;
   /**
    * true si la corrección lo dejó en 0 (anulado). Sigue en el
    * historial, tachado, y se puede revivir escribiendo un monto.

@@ -23,9 +23,9 @@ export interface DatosReciboVenta {
    * exacto, sin vuelto que mostrar). Solo tiene sentido en efectivo:
    * en transferencia / tarjeta / fiado no hay billetes ni vuelto.
    */
-  recibido?: number;
+  recibido?: number | undefined;
   /** Cliente del fiado (solo cuando el método es fiado). */
-  cliente?: string;
+  cliente?: string | undefined;
 }
 
 /**
@@ -49,7 +49,7 @@ export interface DatosAbonoRecibo {
   /** Fecha de la venta que originó el fiado (ISO). */
   fechaVenta: string;
   /** Nota del abono, si la tiene. */
-  nota?: string;
+  nota?: string | undefined;
 }
 
 /** Recibo de abono: sin venta, solo el abono y el nombre de la tienda. */

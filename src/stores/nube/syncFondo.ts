@@ -120,7 +120,7 @@ export interface DepsSyncFondo {
   restaurarSesion: (clienteSupabase?: SupabaseClient) => Promise<string>;
   /** Sin red/latido con sesión guardada: resolver «comprobando» a pendiente. */
   marcarSesionPendiente?: () => void;
-  sincronizarAhora: (opciones: { origen: 'fondo' | 'manual'; cliente?: ClienteNube }) => Promise<boolean>;
+  sincronizarAhora: (opciones: { origen: 'fondo' | 'manual'; cliente?: ClienteNube | undefined }) => Promise<boolean>;
   /** ¿Hay ventas en cola sin subir? Con cola la cadena nunca se espacia. */
   hayCola?: () => boolean;
   estadoTiempoReal: Ref<EstadoTiempoReal>;

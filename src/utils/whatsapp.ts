@@ -55,7 +55,7 @@ export interface DatosRecordatorioFiado {
   /** Fecha de la venta (ISO). */
   fechaVenta: string;
   /** Fecha límite de pago (YYYY-MM-DD), opcional. */
-  fechaVencimiento?: string | null;
+  fechaVencimiento?: string | null | undefined;
   /**
    * Compras fiadas pendientes del cliente. Si son varias, `saldo` es
    * el total de todas y el texto lo dice (no atribuye el total a la

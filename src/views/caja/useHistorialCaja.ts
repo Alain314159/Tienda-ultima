@@ -107,8 +107,8 @@ export function useHistorialCaja() {
      */
     gastoPasivoId?: string;
     refId: string;
-    corregible?: CorregibleDueno;
-    avisoViejo?: string;
+    corregible?: CorregibleDueno | undefined;
+    avisoViejo?: string | undefined;
   }
 
   const busqHistorial = ref('');

@@ -364,7 +364,7 @@ function asientosMovDueno(datos: {
   cuentaDebe: string;
   cuentaHaber: string;
   montoVigente: number;
-  correcciones?: CorreccionMovDueno[];
+  correcciones?: CorreccionMovDueno[] | undefined;
   pieza: string;
 }): Asiento[] {
   const correcciones = correccionesDe<CorreccionMovDueno>(datos.correcciones);

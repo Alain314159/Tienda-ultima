@@ -133,7 +133,7 @@ export function planReparacionEspejos(datos: DatosEspejos): PlanReparacionEspejo
     monto: number;
     concepto: string;
     conceptoOk: (concepto: string) => boolean;
-    enlazadoId?: string | null;
+    enlazadoId?: string | null | undefined;
     derivadoId: string;
     esperado: Omit<MovCaja, 'id'>;
     elegido?: MovCaja;

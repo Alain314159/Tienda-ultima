@@ -15,7 +15,7 @@ import { m, n, EPSILON_STOCK } from '../utils/numero';
 export interface ProductoDormido {
   productoId: string;
   nombre: string;
-  unidad?: string;
+  unidad?: string | undefined;
   stock: number;
   /** Valor a costo de lo que queda (suma de lotes con existencia). */
   valorCosto: number;

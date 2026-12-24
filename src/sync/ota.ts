@@ -870,7 +870,7 @@ export interface ManifiestoOta {
   minNativeVersionCode: number;
   dexieSchemaVersion: number;
   publishedAt: string;
-  notes?: string;
+  notes?: string | undefined;
   /**
    * Firma RSA-SHA256 (base64) del manifiesto canónico (#28): ata
    * version/bundleId/sha256/size/pisos a la clave privada. Sin ella,
@@ -883,12 +883,12 @@ export interface ManifiestoOta {
    * guarda de publicación compara para no republicar arreglos con la
    * misma versión. Ausente en manifiestos viejos.
    */
-  contenidoSha256?: string;
+  contenidoSha256?: string | undefined;
   /**
    * Firma del canónico v2 (incluye `contenidoSha256`). Obligatoria si
    * `contenidoSha256` viene; la v1 se mantiene para teléfonos viejos.
    */
-  manifestSignatureV2?: string;
+  manifestSignatureV2?: string | undefined;
   /**
    * Actualización urgente (2026-12-23): descarga en el momento y
    * reinicio inmediato si es seguro. Solo se honra si viene firmado
@@ -897,9 +897,9 @@ export interface ManifiestoOta {
    * `validarManifiesto` construye el objeto campo a campo y las
    * firmas v1/v2 no cambian.
    */
-  urgente?: boolean;
+  urgente?: boolean | undefined;
   /** Firma del canónico v3 (v2 + `urgente`). */
-  manifestSignatureV3?: string;
+  manifestSignatureV3?: string | undefined;
 }
 
 /**
@@ -981,7 +981,7 @@ export type TipoConexion = 'wifi' | 'cellular' | 'none' | 'unknown';
 /** Resultado de comprobar si hay actualización. */
 export interface ComprobacionOta {
   disponible: boolean;
-  manifiesto?: ManifiestoOta;
+  manifiesto?: ManifiestoOta | undefined;
   /** Por qué no hay actualización (o por qué no se pudo comprobar). */
   motivo?:
     | 'web'
@@ -1202,7 +1202,7 @@ export function evaluarManifiesto(
  * Con `forzar: true` ignora el intervalo de 6 h entre comprobaciones.
  */
 export async function comprobarActualizacion(
-  opciones: { forzar?: boolean; clavePublicaPem?: string; intervaloMinimoMs?: number } = {}
+  opciones: { forzar?: boolean; clavePublicaPem?: string | undefined; intervaloMinimoMs?: number } = {}
 ): Promise<ComprobacionOta> {
   if (!esNativo()) return { disponible: false, motivo: 'web' };
   const conexion = await tipoConexion();
@@ -1674,7 +1674,7 @@ export async function descargarActualizacion(
     permitirDatos?: boolean;
     onProgress?: (p: ProgresoDescarga) => void;
     /** Solo tests: llave pública de prueba para verificar la firma. */
-    clavePublicaPem?: string;
+    clavePublicaPem?: string | undefined;
   } = {}
 ): Promise<ResultadoDescargaOta> {
   if (!esNativo()) return { ok: false, motivo: 'web' };
@@ -1898,7 +1898,7 @@ export async function reanudarDescarga(
     permitirDatos?: boolean;
     onProgress?: (p: ProgresoDescarga) => void;
     /** Solo tests: llave pública de prueba para verificar la firma. */
-    clavePublicaPem?: string;
+    clavePublicaPem?: string | undefined;
   } = {}
 ): Promise<ResultadoDescargaOta> {
   return descargarActualizacion(manifiesto, opciones);
@@ -2034,7 +2034,7 @@ export type DisparadorComprobacionOta = 'apertura' | 'primer-plano' | 'sincroniz
 export async function comprobarEnSegundoPlano(
   opciones: {
     /** Solo tests: llave pública de prueba para verificar la firma. */
-    clavePublicaPem?: string;
+    clavePublicaPem?: string | undefined;
     disparador?: DisparadorComprobacionOta;
     /** Solo tests: sustituye la seguridad de reinicio registrada. */
     puedeReiniciar?: () => boolean;

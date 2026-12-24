@@ -339,7 +339,7 @@ export interface DatosEmpleadoNuevo {
    * puede ponerle uno después con «Cambiar PIN». El PIN sigue
    * existiendo como dato (cambio de PIN, PIN de anulación).
    */
-  pin?: string;
+  pin?: string | undefined;
   /**
    * Usuario de acceso (D9 nuevo): si se da, la contraseña es
    * obligatoria; si no se da, el empleado queda solo con PIN local
@@ -355,7 +355,7 @@ export interface DatosEmpleadoNuevo {
    * (se renueva sola en cada sync). La elige el jefe al crear al
    * empleado.
    */
-  credencialIndefinida?: boolean;
+  credencialIndefinida?: boolean | undefined;
 }
 
 /**

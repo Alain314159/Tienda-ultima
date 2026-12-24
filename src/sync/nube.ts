@@ -808,7 +808,7 @@ export function verificarRegresoGoogle(
  */
 export async function borrarDatosLocales(
   ctx: ContextoSync,
-  opciones: { borrarRespaldos?: boolean } = {}
+  opciones: { borrarRespaldos?: boolean | undefined } = {}
 ): Promise<void> {
   const tablas = [...TABLAS_SINCRONIZABLES, 'asientos', 'cambios', 'descartes', 'syncMeta'];
   await ctx.db.transaction('rw', tablas, async () => {
