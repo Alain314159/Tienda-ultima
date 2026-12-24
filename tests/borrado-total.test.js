@@ -14,7 +14,9 @@ import 'fake-indexeddb/auto';
 import { createPinia, setActivePinia } from 'pinia';
 import { flushPromises } from '@vue/test-utils';
 
-import { db } from '../src/db';
+import { db, TiendaProDB } from '../src/db';
+import Dexie from 'dexie';
+import { guardarRegistro, leerRegistro } from '../src/services/registroTiendas';
 import {
   borrarTodoDelTelefono,
   limpiarTodasLasTablas,
@@ -146,7 +148,7 @@ describe('borrarTodoDelTelefono', () => {
   it('bandera pendiente (apagón a mitad): el arranque termina el borrado', async () => {
     await sembrar();
     localStorage.setItem(CLAVE_BORRADO_EN_CURSO, JSON.stringify({ borrarRespaldos: false }));
-    expect(borradoPendiente()).toEqual({ borrarRespaldos: false });
+    expect(borradoPendiente()).toEqual({ borrarRespaldos: false, alcance: 'tienda', tiendaId: 'principal' });
     expect(estaBorrandoTodo()).toBe(true);
 
     expect(await terminarBorradoPendiente({ sinSignOutRemoto: true })).toBe(true);
@@ -217,5 +219,168 @@ describe('flujo en Ajustes: consecuencias honestas y elección de copias', () =>
     expect(await terminarBorradoPendiente({ sinSignOutRemoto: true })).toBe(true);
     expect(localStorage.getItem(CLAVE_BORRADO_EN_CURSO)).toBeNull();
     expect(await db.productos.count()).toBe(0);
+  });
+});
+
+describe('alcance multi-tienda (P1-3)', () => {
+  const SUCURSAL = {
+    id: 'sucursal-1',
+    nombre: 'Sucursal Centro',
+    dbNombre: 'TiendaProDB-sucursal-1',
+    rol: 'independiente',
+    creadaEn: '2026-12-24T00:00:00.000Z',
+  };
+  const PRINCIPAL = {
+    id: 'principal',
+    nombre: 'Tienda principal',
+    dbNombre: 'TiendaProDB',
+    rol: 'independiente',
+    creadaEn: '2026-12-24T00:00:00.000Z',
+  };
+
+  async function sembrarDosTiendas() {
+    await sembrar();
+    guardarRegistro({ version: 1, activaId: 'principal', tiendas: [PRINCIPAL, SUCURSAL] });
+    const sucursal = new TiendaProDB(SUCURSAL.dbNombre);
+    await sucursal.productos.put({ id: 'p-suc', nombre: 'De la sucursal', precio: 5, archivado: false });
+    await sucursal.config.put({
+      key: 'backupsWeb',
+      value: [
+        {
+          nombre: 'backup-2026-12-24-100000-sucursal-1.json.gz',
+          fecha: '2026-12-24T10:00:00.000Z',
+          sobre: { cifrado: true },
+        },
+      ],
+    });
+    await sucursal.config.put({ key: 'backupAuto', value: { cifrado: true }, fecha: '2026-12-24T10:00:00.000Z' });
+    sucursal.close();
+    localStorage.setItem('carritoPro:sucursal-1', 'carrito-sucursal');
+    localStorage.setItem('tp-nube-sesion:sucursal-1', '{"access_token":"s"}');
+    localStorage.setItem('tp_dispositivo', 'dev-1');
+  }
+
+  async function productoSucursal() {
+    const sucursal = new TiendaProDB(SUCURSAL.dbNombre);
+    try {
+      return await sucursal.productos.get('p-suc');
+    } finally {
+      sucursal.close();
+    }
+  }
+
+  beforeEach(async () => {
+    setActivePinia(createPinia());
+    localStorage.clear();
+    await Promise.all(db.tables.map((t) => t.clear()));
+    await Dexie.delete(SUCURSAL.dbNombre);
+  });
+
+  it('alcance una tienda borrando copias: la otra tienda, sus copias y la clave quedan', async () => {
+    await sembrarDosTiendas();
+    const r = await borrarTodoDelTelefono({ alcance: 'tienda', borrarRespaldos: true, sinSignOutRemoto: true });
+
+    expect(r.alcance).toBe('tienda');
+    expect(r.tiendasBorradas).toEqual(['principal']);
+    expect(await db.productos.count()).toBe(0);
+    expect(await db.config.get('backupsWeb')).toBeUndefined();
+    // La sucursal entera queda: datos, copias web y claves locales.
+    expect(await productoSucursal()).toBeDefined();
+    const sucursal = new TiendaProDB(SUCURSAL.dbNombre);
+    expect((await sucursal.config.get('backupsWeb'))?.value).toHaveLength(1);
+    expect(await sucursal.config.get('backupAuto')).toBeDefined();
+    sucursal.close();
+    expect(localStorage.getItem('carritoPro:sucursal-1')).toBe('carrito-sucursal');
+    expect(localStorage.getItem('tp-nube-sesion:sucursal-1')).not.toBeNull();
+    // La clave que abre las copias de la sucursal y la identidad del
+    // dispositivo no caen con alcance de una tienda.
+    expect(localStorage.getItem('autosave_clave_dispositivo')).toBe('clave-dispositivo');
+    expect(localStorage.getItem('autosave_salt_pin')).toBe('sal-pin');
+    expect(localStorage.getItem('tp_dispositivo')).toBe('dev-1');
+    expect(leerRegistro().tiendas.map((t) => t.id)).toEqual(['principal', 'sucursal-1']);
+  });
+
+  it('alcance todas borrando copias: caen todas las bases, copias, clave y registro queda en principal', async () => {
+    await sembrarDosTiendas();
+    const r = await borrarTodoDelTelefono({ alcance: 'todas', borrarRespaldos: true, sinSignOutRemoto: true });
+
+    expect(r.tiendasBorradas).toEqual(['principal', 'sucursal-1']);
+    expect(r.copiasBorradas).toBeGreaterThanOrEqual(2);
+    expect(await db.productos.count()).toBe(0);
+    expect(await productoSucursal()).toBeUndefined();
+    const sucursal = new TiendaProDB(SUCURSAL.dbNombre);
+    expect(await sucursal.config.get('backupsWeb')).toBeUndefined();
+    sucursal.close();
+    expect(localStorage.getItem('carritoPro:sucursal-1')).toBeNull();
+    expect(localStorage.getItem('tp-nube-sesion:sucursal-1')).toBeNull();
+    expect(localStorage.getItem('autosave_clave_dispositivo')).toBeNull();
+    expect(localStorage.getItem('autosave_salt_pin')).toBeNull();
+    expect(localStorage.getItem('tp_dispositivo')).toBeNull();
+    const registro = leerRegistro();
+    expect(registro.tiendas.map((t) => t.id)).toEqual(['principal']);
+    expect(registro.activaId).toBe('principal');
+  });
+
+  it('alcance todas conservando copias: las copias de cada tienda se rescatan en su base', async () => {
+    await sembrarDosTiendas();
+    await borrarTodoDelTelefono({ alcance: 'todas', borrarRespaldos: false, sinSignOutRemoto: true });
+    expect(await db.productos.count()).toBe(0);
+    expect(await productoSucursal()).toBeUndefined();
+    expect((await db.config.get('backupsWeb'))?.value).toHaveLength(1);
+    const sucursal = new TiendaProDB(SUCURSAL.dbNombre);
+    expect((await sucursal.config.get('backupsWeb'))?.value).toHaveLength(1);
+    expect(await sucursal.config.get('backupAuto')).toBeDefined();
+    sucursal.close();
+    expect(localStorage.getItem('autosave_clave_dispositivo')).toBe('clave-dispositivo');
+  });
+
+  it('bandera pendiente con tiendaId: al reanudar borra esa tienda, no la cargada', async () => {
+    await sembrarDosTiendas();
+    localStorage.setItem(
+      CLAVE_BORRADO_EN_CURSO,
+      JSON.stringify({ borrarRespaldos: false, alcance: 'tienda', tiendaId: 'sucursal-1' })
+    );
+    expect(borradoPendiente()).toEqual({ borrarRespaldos: false, alcance: 'tienda', tiendaId: 'sucursal-1' });
+
+    expect(await terminarBorradoPendiente({ sinSignOutRemoto: true })).toBe(true);
+    // La sucursal quedó vacía y la cargada (principal) intacta.
+    expect(await productoSucursal()).toBeUndefined();
+    expect(await db.productos.count()).toBe(1);
+    expect(localStorage.getItem('carritoPro:sucursal-1')).toBeNull();
+    expect(localStorage.getItem(CLAVE_BORRADO_EN_CURSO)).toBeNull();
+  });
+
+  it('flujo en Ajustes con varias tiendas: elige alcance y solo borra la abierta', async () => {
+    await sembrarDosTiendas();
+    const backup = useBackupStore();
+    const ui = useUIStore();
+    backup.borrarTodo();
+    await flushPromises();
+
+    // Primero el alcance, con las dos opciones nombradas.
+    expect(ui.confirm.titulo).toBe('Borrar todo de este teléfono');
+    expect(ui.confirm.msg).toContain('2 tiendas');
+    expect(ui.confirm.textoOk).toContain('Solo');
+    expect(ui.confirm.textoExtra).toBe('Todas las tiendas');
+    ui.okConfirm();
+    await flushPromises();
+
+    // Consecuencias del alcance elegido: la otra tienda no se toca.
+    expect(ui.confirm.msg).toContain('Las demás tiendas y sus copias no se tocan');
+    expect(ui.confirm.textoOk).toContain('Conservar las copias');
+    ui.okConfirm();
+    await flushPromises();
+    expect(ui.prompt.activo).toBe(true);
+    ui.prompt.value = 'BORRAR';
+    ui.okPrompt();
+    for (let i = 0; i < 50 && (await db.productos.count()) > 0; i++) {
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    expect(await db.productos.count()).toBe(0);
+    expect(await productoSucursal()).toBeDefined();
+    // Bandera con alcance y tienda hasta el reinicio.
+    expect(borradoPendiente()).toEqual({ borrarRespaldos: false, alcance: 'tienda', tiendaId: 'principal' });
+    expect(await terminarBorradoPendiente({ sinSignOutRemoto: true })).toBe(true);
+    expect(await productoSucursal()).toBeDefined();
   });
 });

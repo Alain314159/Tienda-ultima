@@ -50,7 +50,7 @@ import { db } from '../db';
 import { genId } from '../utils/id';
 import { n, m, nDinero } from '../utils/numero';
 import { Log } from './logger';
-import { claveLocal, esClavePrefijoDeTienda, tiendaActiva } from './registroTiendas';
+import { claveLocal, esClavePrefijoDeTienda, tiendaCargada } from './registroTiendas';
 
 export type TipoIntencion =
   'venta' | 'abono' | 'abonoTotal' | 'compra' | 'gasto' | 'arqueo' | 'retiro' | 'aporte' | 'capitalizar';
@@ -77,7 +77,7 @@ export const PREFIJO_INTENCION = 'intencionPro:';
  * abierta, como su base. Fuera de la principal cada clave del diario
  * lleva `:<tiendaId>` al final; en la principal, las históricas.
  */
-const ID_TIENDA_DIARIO = tiendaActiva().id;
+const ID_TIENDA_DIARIO = tiendaCargada().id;
 
 /** Clave de la venta en curso (P0-2+3): histórica en la principal, con sufijo en las demás. */
 export const CLAVE_VENTA_EN_CURSO = claveLocal('ventaEnCursoPro', ID_TIENDA_DIARIO);

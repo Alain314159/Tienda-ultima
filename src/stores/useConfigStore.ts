@@ -11,6 +11,7 @@ import { esPinHasheado, hashPin } from '../services/pin';
 import { crearCfgPorDefecto } from '../configCampos';
 import { sanearCfgGuardada } from './backup/sanearCfg';
 import { crearRegistroCargas } from './cargaPerezosa';
+import { sembrarNombrePrincipalDesdeCfg, tiendaCargada } from '../services/registroTiendas';
 import {
   escucharTemaSistema,
   resolverTema,
@@ -171,6 +172,12 @@ export const useConfigStore = defineStore('config', () => {
           void guardarCfg();
         }
       }
+      // Multi-tienda: el registro nació síncrono sin poder leer la cfg
+      // y la principal quedó con el nombre por defecto aunque la
+      // tienda se llame de otra forma desde siempre. Al cargar la cfg
+      // de la principal se siembra su nombre real en el registro
+      // (export, saludo WiFi y lista de tiendas dicen el mismo).
+      if (tiendaCargada().id === 'principal') sembrarNombrePrincipalDesdeCfg(cfg.value.nombre);
       cargas.cfg.marcarCargado();
     } catch (e) {
       console.error('Error cargando configuración:', e);

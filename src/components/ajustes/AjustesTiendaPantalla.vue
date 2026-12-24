@@ -150,7 +150,7 @@
  */
 import { useConfigStore } from '../../stores/useConfigStore';
 import { useUIStore } from '../../stores/useUIStore';
-import { renombrarTienda, tiendaActiva } from '../../services/registroTiendas';
+import { renombrarTienda, tiendaCargada } from '../../services/registroTiendas';
 import { toastMsg } from '../../utils/toast';
 import { mensajeErrorClaro } from '../../utils/errorClaro';
 import { TOAST } from '../../constants';
@@ -168,7 +168,7 @@ const ui = useUIStore();
 const cfg = configStore.cfg;
 
 /**
- * Guardar el nombre también renombra la tienda activa en el registro
+ * Guardar el nombre también renombra la tienda cargada en el registro
  * multi-tienda: la lista de Ajustes → Tiendas y el selector de la
  * barra deben decir lo mismo que «Mi tienda». Si el nombre ya lo usa
  * otra tienda, la configuración se guarda igual y se avisa.
@@ -178,7 +178,7 @@ function guardarNombre() {
   const nombre = String(cfg.nombre ?? '').trim();
   if (!nombre) return;
   try {
-    const activa = tiendaActiva();
+    const activa = tiendaCargada();
     if (activa.nombre !== nombre) renombrarTienda(activa.id, nombre);
   } catch (e) {
     toastMsg(mensajeErrorClaro(e, 'No se pudo renombrar la tienda en la lista.'), TOAST.WARN);

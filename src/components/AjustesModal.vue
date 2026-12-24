@@ -256,7 +256,7 @@
                 </button>
               </div>
               <div class="u-a633f5e7">
-                La copia de arriba es solo de la tienda activa ({{ nombreTiendaActiva }}). Esta guarda las
+                La copia de arriba es solo de la tienda abierta ({{ nombreTiendaActiva }}). Esta guarda las
                 {{ totalTiendas }} tiendas de este teléfono en un solo archivo: al importarla, cada tienda vuelve a su
                 sitio. Para cambiar de teléfono sin perder ninguna, usa esta.
               </div>
@@ -711,8 +711,9 @@
                 <icon name="trash" :size="16" color="#fff"></icon> Borrar todo de este teléfono
               </button>
               <div class="u-a633f5e7">
-                Borra la tienda de este teléfono y cierra la sesión de la nube aquí. Te diremos qué pasa con la nube y
-                con las copias antes de borrar. No se puede deshacer.
+                Borra los datos de este teléfono y cierra la sesión de la nube aquí. Si hay varias tiendas, eliges si
+                borrar solo la abierta o todas. Te diremos qué pasa con la nube y con las copias antes de borrar. No se
+                puede deshacer.
               </div>
             </div>
           </div>
@@ -744,7 +745,7 @@ import { toastMsg } from '../utils/toast';
 import { teclaActiva } from '../utils/teclado';
 import AjustesTiendaPantalla from './ajustes/AjustesTiendaPantalla.vue';
 import AjustesTiendas from './ajustes/AjustesTiendas.vue';
-import { leerRegistro } from '../services/registroTiendas';
+import { leerRegistro, tiendaCargada } from '../services/registroTiendas';
 import FilaActualizaciones from './FilaActualizaciones.vue';
 import CambioTelefonoGuia from './CambioTelefonoGuia.vue';
 import { TOAST } from '../constants';
@@ -805,9 +806,9 @@ const registroTiendas = ref(leerRegistro());
 const totalTiendas = computed(() => registroTiendas.value.tiendas.length);
 const hayVariasTiendas = computed(() => totalTiendas.value > 1);
 const nombreTiendaActiva = computed(() => {
-  const activa =
-    registroTiendas.value.tiendas.find((t) => t.id === registroTiendas.value.activaId) ??
-    registroTiendas.value.tiendas[0];
+  // La cargada en esta pestaña, no la activa del registro (otra
+  // pestaña pudo cambiarla): la copia de arriba es de la abierta.
+  const activa = registroTiendas.value.tiendas.find((t) => t.id === tiendaCargada().id) ?? tiendaCargada();
   const cfgNombre = String(cfg.nombre ?? '').trim();
   if (activa?.id === 'principal' && cfgNombre && cfgNombre !== 'Tienda Pro') return cfgNombre;
   return activa?.nombre ?? 'Tienda Pro';

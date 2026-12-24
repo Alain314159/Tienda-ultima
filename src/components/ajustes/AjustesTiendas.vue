@@ -76,8 +76,9 @@ import {
   crearTienda,
   cambiarTienda,
   renombrarTienda,
-  eliminarTienda,
+  tiendaCargada,
 } from '../../services/registroTiendas';
+import { eliminarTienda } from '../../services/eliminarTienda';
 import { useConfigStore } from '../../stores/useConfigStore';
 import { useUIStore } from '../../stores/useUIStore';
 import { toastMsg } from '../../utils/toast';
@@ -94,15 +95,20 @@ const configStore = useConfigStore();
 const registro = ref(leerRegistro());
 
 const tiendas = computed(() => registro.value.tiendas);
-const activaId = computed(() => registro.value.activaId);
 
 function refrescar() {
   registro.value = leerRegistro();
   emit('cambio');
 }
 
+/**
+ * «Activa» en esta lista es la tienda CARGADA en esta pestaña (la de
+ * la base abierta), no la activa del registro: si otra pestaña
+ * cambió de tienda, esta sigue trabajando en la suya hasta recargar
+ * y la lista debe decir eso, no lo contrario.
+ */
 function esActiva(tienda: Tienda): boolean {
-  return tienda.id === activaId.value;
+  return tienda.id === tiendaCargada().id;
 }
 
 /**
@@ -132,11 +138,16 @@ function mensajeError(e: unknown, defecto: string): string {
   return mensajeErrorClaro(e, defecto);
 }
 
-/** Un toque en una tienda no activa cambia a ella (con recarga). */
+/**
+ * Un toque en otra tienda cambia a ella (con recarga). Un toque en la
+ * cargada no recarga; si otra pestaña dejó otra activa en el
+ * registro, `cambiarTienda` restaura la cargada como activa.
+ */
 function cambiar(tienda: Tienda) {
-  if (esActiva(tienda)) return;
+  if (esActiva(tienda) && registro.value.activaId === tienda.id) return;
   try {
     cambiarTienda(tienda.id);
+    refrescar();
   } catch (e) {
     toastMsg(mensajeError(e, 'No se pudo cambiar de tienda.'), TOAST.BAD);
     refrescar();
@@ -240,6 +251,17 @@ function eliminar(tienda: Tienda) {
     });
     return;
   }
+  if (registro.value.activaId === tienda.id) {
+    // No es la cargada aquí, pero el registro la marca activa: puede
+    // estar abierta en otra pestaña y eliminarla dejaría esa pestaña
+    // escribiendo en una base borrada.
+    toastMsg(
+      '«' + nombre + '» está activa en otra pestaña: ciérrala o cambia de tienda allí antes de eliminarla.',
+      TOAST.WARN
+    );
+    refrescar();
+    return;
+  }
   ui.confirmar({
     titulo: 'Eliminar tienda',
     tono: 'bad',
@@ -247,7 +269,7 @@ function eliminar(tienda: Tienda) {
     msg:
       'Se eliminará «' +
       nombre +
-      '» de este teléfono con todos sus productos, ventas, fiados y caja. No se puede deshacer.',
+      '» de este teléfono con todos sus productos, ventas, fiados, caja y sus copias automáticas guardadas en este teléfono. Las demás tiendas y sus copias no se tocan. No se puede deshacer.',
     onOk: () => {
       void confirmarNombreYEliminar(tienda, nombre);
     },

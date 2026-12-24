@@ -482,6 +482,17 @@ export const BackupFolder = {
   },
 
   /**
+   * Borra solo las copias automáticas de UNA tienda (eliminar tienda /
+   * borrado con alcance de una tienda): las de las demás, en la misma
+   * carpeta compartida o lista web, no se tocan. Devuelve cuántas borró.
+   */
+  async borrarDeTienda(tiendaId: string): Promise<number> {
+    const copias = (await this.listar()).filter((a) => tiendaDeBackup(a.name) === tiendaId);
+    for (const copia of copias) await this.eliminar(copia.name);
+    return copias.length;
+  },
+
+  /**
    * Aplica la retención por niveles (hoy/ayer/semana/mes, ver
    * `seleccionarRetencion`) con tope duro `max`. Devuelve cuántas copias
    * borró. Antes conservaba las `max` últimas seguidas: 30 copias podían

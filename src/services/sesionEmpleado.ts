@@ -39,7 +39,7 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { PIN_MAX_INTENTOS, verificarPin } from './pin';
-import { claveLocal, tiendaActiva } from './registroTiendas';
+import { claveLocal, tiendaCargada } from './registroTiendas';
 import { correoDeUsuarioEmpleado, normalizarUsuarioEmpleado } from './empleados';
 import { credencialCaducada } from '../types/empleado';
 import type { Empleado, Miembro } from '../types/empleado';
@@ -142,7 +142,7 @@ export interface EstadoBloqueoEmpleado {
 
 // Tienda de esta carga: el sufijo de tienda va al final de la clave
 // completa (`tp-empleado-bloqueo:<usuario>:<tiendaId>` fuera de la principal).
-const ID_TIENDA_SESION = tiendaActiva().id;
+const ID_TIENDA_SESION = tiendaCargada().id;
 
 function claveBloqueo(usuario: string): string {
   return claveLocal(`tp-empleado-bloqueo:${normalizarUsuarioEmpleado(usuario)}`, ID_TIENDA_SESION);

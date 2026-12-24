@@ -6,7 +6,13 @@ import { db, TiendaProDB, VERSION_RESPALDO } from '../db';
 import { clean } from '../utils/persistencia';
 import { TABLAS_NO_RESPALDABLES, TABLAS_RESPALDABLES } from '../tablasDatos';
 import { CLAVES_CFG_NUNCA_EN_RESPALDO } from '../configCampos';
-import { leerRegistro, tiendaActiva, type TiendaRegistro } from '../services/registroTiendas';
+import {
+  ID_TIENDA_PRINCIPAL,
+  NOMBRE_POR_DEFECTO_PRINCIPAL,
+  leerRegistro,
+  tiendaCargada,
+  type TiendaRegistro,
+} from '../services/registroTiendas';
 import type { Config, Respaldo } from '../types';
 
 /**
@@ -45,7 +51,9 @@ import type { Config, Respaldo } from '../types';
  * desde el estado restaurado.
  */
 export async function datosDeStores(): Promise<Respaldo> {
-  return datosDeBase(db, tiendaActiva());
+  // La identidad es la cargada junto a la base (P1-1): si otra pestaña
+  // cambió de tienda, esta copia sigue siendo de la tienda abierta.
+  return datosDeBase(db, tiendaCargada());
 }
 
 /**
@@ -97,14 +105,27 @@ export async function datosDeBase(base: TiendaProDB, tienda: TiendaRegistro): Pr
     // v17 hoy: la v17 borra la tabla `devoluciones`). Se sube con cada versión nueva del
     // esquema, como hizo la v14 con `clientes`. Equipo v15 se exporta
     // saneado (sin hashes, ver arriba).
-    version: VERSION_RESPALDO,
+    //
+    // Una tienda que no es la principal lleva VERSION_RESPALDO + 1 a
+    // propósito: un teléfono viejo sin multi-tienda entiende hasta
+    // VERSION_RESPALDO y rechaza la copia como «versión futura» en vez
+    // de importarla en su única tienda mezclándola con la principal.
+    // Esta app acepta ese +1 solo con tiendaId no principal (ver
+    // validarEsquema); la principal conserva la versión de siempre y
+    // el teléfono viejo la sigue importando como hasta ahora.
+    version: tienda.id === ID_TIENDA_PRINCIPAL ? VERSION_RESPALDO : VERSION_RESPALDO + 1,
     fecha: new Date().toISOString(),
     // Identidad de la tienda dueña de la copia (multi-tienda). El nombre
-    // del registro manda; si aún no tiene nombre propio se usa el de la
-    // cfg, que es el que el dueño ve en la tienda.
+    // del registro manda, salvo la semilla por defecto de la principal
+    // («Tienda Pro» hasta que la cfg siembre el real): entonces manda
+    // el de la cfg, que es el que el dueño ve en la tienda.
     tiendaId: tienda.id,
     tiendaNombre:
-      tienda.nombre?.trim() || (typeof cfgSinPin.nombre === 'string' && cfgSinPin.nombre.trim()) || 'Tienda principal',
+      (tienda.nombre?.trim() && tienda.nombre.trim() !== NOMBRE_POR_DEFECTO_PRINCIPAL
+        ? tienda.nombre.trim()
+        : typeof cfgSinPin.nombre === 'string' && cfgSinPin.nombre.trim()
+          ? cfgSinPin.nombre.trim()
+          : tienda.nombre?.trim()) || 'Tienda principal',
     tiendaRol: tienda.rol,
     ...(tienda.matrizId ? { tiendaMatrizId: tienda.matrizId } : {}),
     cfg: cfgSinPin as Config,
@@ -116,9 +137,11 @@ export async function datosDeBase(base: TiendaProDB, tienda: TiendaRegistro): Pr
 
 /**
  * Respaldo de todas las tiendas del registro: un array con un respaldo
- * identificado por tienda, en el orden del registro. La tienda activa se
- * lee de la base abierta de la app; cada otra se abre por su nombre, se
- * lee y se cierra, sin cambiar la tienda activa ni tocar sus datos.
+ * identificado por tienda, en el orden del registro. La tienda cargada
+ * se lee de la base abierta de la app (se reconoce por nombre de base,
+ * no por la activa del registro, que otra pestaña pudo cambiar); cada
+ * otra se abre por su nombre, se lee y se cierra, sin cambiar de
+ * tienda ni tocar sus datos.
  */
 export async function datosDeTodasLasTiendas(): Promise<Respaldo[]> {
   const registro = leerRegistro();

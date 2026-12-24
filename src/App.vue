@@ -395,7 +395,7 @@ import { online } from './services/conectividad';
 import { TOAST } from './constants';
 import { toastMsg } from './utils/toast';
 import { CUENTAS_EMPLEADOS_ACTIVO } from './features';
-import { leerRegistro } from './services/registroTiendas';
+import { leerRegistro, tiendaCargada } from './services/registroTiendas';
 import { CLAVE_CARRITO } from './stores/ventas/carrito';
 
 // El chunk del panel (con OTA) no va en el precache web: la primera
@@ -445,10 +445,12 @@ const cfg = configStore.cfg;
 // que el selector aparezca o desaparezca sin reiniciar la app.
 const registroTiendas = ref(leerRegistro());
 const hayVariasTiendas = computed(() => registroTiendas.value.tiendas.length > 1);
+// La tienda de la barra es la CARGADA en esta pestaña (identidad
+// congelada junto a la base), no la activa del registro: si otra
+// pestaña cambió de tienda, esta sigue mostrando —y usando— la suya
+// hasta recargar. Del registro solo se refresca el nombre por id.
 const tiendaActivaRegistro = computed(
-  () =>
-    registroTiendas.value.tiendas.find((t) => t.id === registroTiendas.value.activaId) ??
-    registroTiendas.value.tiendas[0]
+  () => registroTiendas.value.tiendas.find((t) => t.id === tiendaCargada().id) ?? tiendaCargada()
 );
 /**
  * Nombre de la tienda activa que se ve en la barra: con una sola

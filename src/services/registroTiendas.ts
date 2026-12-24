@@ -10,8 +10,15 @@
  *   fila de los datos que ya existen.
  * - Cada tienda nueva nace con id uuid y base `TiendaProDB-<id>`, vacía.
  * Cambiar de tienda guarda la activa y recarga la app: `src/db.ts`
- * construye el singleton con `nombreDbActiva()` al arrancar, así ningún
- * store queda escribiendo en la base equivocada (sin switch en caliente).
+ * construye el singleton con la identidad congelada al cargar
+ * (`tiendaCargada()`), así ningún store queda escribiendo en la base
+ * equivocada (sin switch en caliente). La identidad (id + base) se
+ * congela UNA vez junto a la base: si otra pestaña cambia de tienda,
+ * esta pestaña sigue en la suya —export, importación, restauración,
+ * saludo WiFi, bloqueo de nube, tiempo real y claves locales derivan
+ * de la cargada, no de la activa que otra pestaña haya dejado en el
+ * registro— hasta recargar. Solo el nombre (una etiqueta) se refresca
+ * por id, para que un renombrado se vea sin recargar.
  *
  * Costura matriz/sucursales (orden de Alain: independiente hoy, jerarquía
  * mañana sin construirla): cada tienda lleva `rol` y, solo si es
@@ -26,7 +33,6 @@
  * puede rescatar nada, el registro renace con solo la principal; las
  * bases de otras tiendas no se borran, solo dejan de estar listadas.
  */
-import Dexie from 'dexie';
 
 /** Clave del registro en localStorage (contrato de la oleada). */
 export const CLAVE_REGISTRO_TIENDAS = 'tiendaPro:registroTiendas';
@@ -69,8 +75,22 @@ export interface OpcionesCrearTienda {
 }
 
 const NOMBRE_MAX = 120;
+/** Nombre semilla de la principal hasta conocer el de su cfg (ver abajo). */
+export const NOMBRE_POR_DEFECTO_PRINCIPAL = 'Tienda Pro';
 /** Ids sin `:` ni espacios: el sufijo de `claveLocal` debe ser inequívoco. */
 const ID_VALIDO = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
+/** Tope de un id de tienda (uuid = 36; margen sin abrir la puerta a basura). */
+const ID_MAX = 128;
+
+/**
+ * ¿Es un id de tienda usable (registro, respaldo, bandera de borrado)?
+ * El mismo formato que sanea el registro: sin `:` ni espacios ni
+ * separadores de ruta, porque el id acaba en nombre de base Dexie, en
+ * sufijo de claves locales y en nombre de archivo de copia.
+ */
+export function esIdTiendaValido(id: unknown): id is string {
+  return typeof id === 'string' && id.length <= ID_MAX && ID_VALIDO.test(id);
+}
 const ROLES: readonly RolTienda[] = ['independiente', 'matriz', 'sucursal'];
 
 function almacenamiento(): Storage | null {
@@ -86,7 +106,7 @@ function tiendaPrincipal(creadaEn: string = new Date().toISOString()): TiendaReg
     id: ID_TIENDA_PRINCIPAL,
     // Mismo defecto que cfg.nombre: la UI lo sincroniza con el nombre
     // real de la tienda al cargar la configuración (renombrarTienda).
-    nombre: 'Tienda Pro',
+    nombre: NOMBRE_POR_DEFECTO_PRINCIPAL,
     dbNombre: NOMBRE_DB_PRINCIPAL,
     rol: 'independiente',
     creadaEn,
@@ -123,7 +143,7 @@ function sanearTienda(cruda: unknown): TiendaRegistro | null {
   const rol: RolTienda = ROLES.includes(t.rol as RolTienda) ? (t.rol as RolTienda) : 'independiente';
   const tienda: TiendaRegistro = {
     id: t.id,
-    nombre: nombre || (t.id === ID_TIENDA_PRINCIPAL ? 'Tienda Pro' : 'Tienda'),
+    nombre: nombre || (t.id === ID_TIENDA_PRINCIPAL ? NOMBRE_POR_DEFECTO_PRINCIPAL : 'Tienda'),
     dbNombre: dbNombreDe(t.id),
     rol,
     creadaEn: creadaEnValida(t.creadaEn) ?? new Date().toISOString(),
@@ -263,19 +283,90 @@ export function guardarRegistro(registro: RegistroTiendas, bestEffort = false): 
   }
 }
 
-/** La tienda activa según el registro (la principal si algo no cuadra). */
+/**
+ * La tienda activa según el registro AHORA (la principal si algo no
+ * cuadra). Es la que abriría una recarga; NO es necesariamente la de
+ * esta pestaña si otra cambió de tienda después de cargar: para todo
+ * lo que toca datos de la base abierta manda `tiendaCargada()`.
+ */
 export function tiendaActiva(): TiendaRegistro {
   const registro = leerRegistro();
   return registro.tiendas.find((t) => t.id === registro.activaId) ?? registro.tiendas[0];
 }
 
-/** Nombre de la base Dexie de la tienda activa. Lo usa `src/db.ts`. */
+/** Nombre de la base Dexie de la tienda activa en el registro. */
 export function nombreDbActiva(): string {
   return tiendaActiva().dbNombre;
 }
 
-/** ¿Es la principal? Sin argumento, la activa. */
-export function esPrincipal(id: string = tiendaActiva().id): boolean {
+// ============================================================
+// Identidad congelada al cargar (revisión multi-tienda, P1-1)
+// ============================================================
+//
+// La base Dexie singleton nace una vez con la tienda activa de ese
+// instante y no cambia hasta recargar. Todo lo que deriva de «en qué
+// tienda estoy» tiene que derivar de ESA tienda, no de releer el
+// registro en cada uso: con dos pestañas, la que cambia de tienda
+// deja `activaId` apuntando a otra y la primera exportaría su base
+// con la identidad de la segunda, importaría «en la activa» creyendo
+// que es otra, saludaría por WiFi como la otra con filas de la suya,
+// desbloquearía la nube de la principal estando en una sucursal (o al
+// revés) y el tiempo real seguiría el bloqueo equivocado.
+
+let identidadCongelada: TiendaRegistro | null = null;
+
+/**
+ * Congela la identidad de esta carga: la activa del registro en este
+ * instante. Idempotente —la primera llamada manda— y la hace
+ * `src/db.ts` al construir la base, para que identidad y base nazcan
+ * juntas de la misma lectura. Devuelve la tienda cargada.
+ */
+export function congelarIdentidadTiendaCargada(): TiendaRegistro {
+  if (!identidadCongelada) identidadCongelada = { ...tiendaActiva() };
+  return tiendaCargada();
+}
+
+/**
+ * La tienda de ESTA carga (la de la base abierta): id, base, rol y
+ * matriz congelados al cargar; el nombre se refresca desde el
+ * registro por id (renombrar no cambia de tienda y la etiqueta debe
+ * verse al día en export, saludo y avisos). Si nadie congeló aún
+ * (módulo cargado antes que `db.ts`), congela ahora: sigue siendo
+ * tiempo de carga, no un uso tardío.
+ */
+export function tiendaCargada(): TiendaRegistro {
+  if (!identidadCongelada) identidadCongelada = { ...tiendaActiva() };
+  const congelada = identidadCongelada;
+  const actual = leerRegistro().tiendas.find((t) => t.id === congelada.id);
+  return actual && actual.nombre !== congelada.nombre ? { ...congelada, nombre: actual.nombre } : { ...congelada };
+}
+
+/**
+ * Siembra el nombre de la principal desde su cfg al cargar la
+ * configuración: el registro nace síncrono de localStorage antes de
+ * abrir Dexie y no puede leer la cfg, así que la principal nace con
+ * el nombre por defecto aunque la tienda se llame «Mi tienda» desde
+ * siempre. Sin esto, export y saludo WiFi la identificaban como
+ * «Tienda Pro». Solo siembra sobre el nombre por defecto (un nombre
+ * puesto en la lista manda) y si el de la cfg no lo usa otra tienda.
+ * Devuelve true si sembró.
+ */
+export function sembrarNombrePrincipalDesdeCfg(nombreCfg: unknown): boolean {
+  const nombre = typeof nombreCfg === 'string' ? nombreCfg.trim().slice(0, NOMBRE_MAX) : '';
+  if (!nombre || nombre === NOMBRE_POR_DEFECTO_PRINCIPAL) return false;
+  const registro = leerRegistro();
+  const principal = registro.tiendas.find((t) => t.id === ID_TIENDA_PRINCIPAL);
+  if (!principal || principal.nombre !== NOMBRE_POR_DEFECTO_PRINCIPAL) return false;
+  if (registro.tiendas.some((t) => t.id !== ID_TIENDA_PRINCIPAL && t.nombre.toLowerCase() === nombre.toLowerCase())) {
+    return false;
+  }
+  principal.nombre = nombre;
+  guardarRegistro(registro, true);
+  return true;
+}
+
+/** ¿Es la principal? Sin argumento, la cargada en esta pestaña. */
+export function esPrincipal(id: string = tiendaCargada().id): boolean {
   return id === ID_TIENDA_PRINCIPAL;
 }
 
@@ -352,13 +443,24 @@ export function crearTienda(nombre: string, opciones: OpcionesCrearTienda = {}):
 
 /**
  * Cambia a otra tienda: guarda la activa y recarga la app, que arranca
- * sobre la base de la tienda destino. Cambiar a la que ya está activa
- * no hace nada (ni recarga). `recargar` es inyectable solo para tests.
+ * sobre la base de la tienda destino. Cambiar a la cargada en esta
+ * pestaña no recarga (ya estamos en ella; si otra pestaña dejó otra
+ * activa en el registro, se restaura la cargada como activa para que
+ * la próxima recarga abra aquí). Cambiar a la que el registro ya
+ * marca activa pero esta pestaña no tiene cargada SÍ recarga: es el
+ * caso de dos pestañas y sin recarga esta seguiría en la suya.
+ * `recargar` es inyectable solo para tests.
  */
 export function cambiarTienda(id: string, recargar: () => void = () => location.reload()): void {
   const registro = leerRegistro();
   if (!registro.tiendas.some((t) => t.id === id)) throw new Error('Esa tienda no está en este teléfono');
-  if (registro.activaId === id) return;
+  if (tiendaCargada().id === id) {
+    if (registro.activaId !== id) {
+      registro.activaId = id;
+      guardarRegistro(registro);
+    }
+    return;
+  }
   registro.activaId = id;
   guardarRegistro(registro);
   recargar();
@@ -372,46 +474,6 @@ export function renombrarTienda(id: string, nombre: string): TiendaRegistro {
   tienda.nombre = nombreLibre(registro, nombre, id);
   guardarRegistro(registro);
   return tienda;
-}
-
-/**
- * Elimina una tienda que no sea la principal ni la activa: borra su
- * base Dexie entera y sus claves locales con sufijo, y la quita del
- * registro. La principal no se borra por este camino (es la que conoce
- * el teléfono viejo y el respaldo viejo sin tiendaId) y la activa
- * tampoco (primero cambia a otra: su base está abierta). Una matriz
- * con sucursales tampoco, hasta borrar o reasignar las sucursales.
- *
- * Orden: primero la base, después el registro. Si el borrado de la
- * base falla, el registro queda intacto y se puede reintentar.
- */
-export async function eliminarTienda(id: string): Promise<void> {
-  if (id === ID_TIENDA_PRINCIPAL) throw new Error('La tienda principal no se puede eliminar');
-  const registro = leerRegistro();
-  const tienda = registro.tiendas.find((t) => t.id === id);
-  if (!tienda) throw new Error('Esa tienda no está en este teléfono');
-  if (registro.activaId === id) throw new Error('Cambia a otra tienda antes de eliminar esta');
-  if (registro.tiendas.some((t) => t.matrizId === id)) {
-    throw new Error('Esta tienda es matriz de otra: elimina primero sus sucursales');
-  }
-  await Dexie.delete(tienda.dbNombre);
-  purgarClavesLocalesDeTienda(id, tienda.dbNombre);
-  // Las marcas del autosave viven en Capacitor Preferences en nativo
-  // (services/storage.ts), no en localStorage: también caen. Import
-  // dinámico para no arrastrar Capacitor al arranque por este módulo,
-  // que db.ts carga siempre. Best-effort, como el resto de la purga.
-  try {
-    const { Storage } = await import('./storage');
-    await Promise.all([
-      Storage.remove(claveLocal('autosave_ultimoHash', id)),
-      Storage.remove(claveLocal('autosave_ultimaFecha', id)),
-    ]);
-  } catch {
-    // Una marca huérfana con el id de una tienda que ya no existe no
-    // se lee desde ninguna tienda viva.
-  }
-  registro.tiendas = registro.tiendas.filter((t) => t.id !== id);
-  guardarRegistro(registro);
 }
 
 // ============================================================
@@ -483,7 +545,8 @@ export const PREFIJOS_LOCALES_POR_TIENDA = ['intencionPro:', 'tp-empleado-bloque
 
 /**
  * Clave local de un dato de tienda: la histórica si es la principal,
- * `<nombre>:<tiendaId>` en las demás. Sin `tiendaId`, la activa.
+ * `<nombre>:<tiendaId>` en las demás. Sin `tiendaId`, la cargada en
+ * esta pestaña (no la activa del registro: ver identidad congelada).
  *
  * Se resuelve UNA vez al cargar el módulo que la usa (constante de
  * módulo), igual que la base Dexie se construye al arrancar: si otra
@@ -492,7 +555,7 @@ export const PREFIJOS_LOCALES_POR_TIENDA = ['intencionPro:', 'tp-empleado-bloque
  * Resolverla en cada uso movería el carrito/sesión de esta pestaña a
  * la tienda de la otra sin mover su base: mezcla silenciosa.
  */
-export function claveLocal(nombre: string, tiendaId: string = tiendaActiva().id): string {
+export function claveLocal(nombre: string, tiendaId: string = tiendaCargada().id): string {
   if (!nombre) throw new Error('claveLocal necesita el nombre de la clave');
   return tiendaId === ID_TIENDA_PRINCIPAL ? nombre : `${nombre}:${tiendaId}`;
 }
@@ -509,7 +572,7 @@ export function claveLocal(nombre: string, tiendaId: string = tiendaActiva().id)
 export function esClavePrefijoDeTienda(
   clave: string,
   prefijos: readonly string[],
-  tiendaId: string = tiendaActiva().id
+  tiendaId: string = tiendaCargada().id
 ): boolean {
   if (!prefijos.some((p) => clave.startsWith(p))) return false;
   if (tiendaId !== ID_TIENDA_PRINCIPAL) return clave.endsWith(`:${tiendaId}`);
@@ -517,7 +580,7 @@ export function esClavePrefijoDeTienda(
 }
 
 /** Borra las claves locales con sufijo de una tienda eliminada. */
-function purgarClavesLocalesDeTienda(id: string, dbNombre: string): void {
+export function purgarClavesLocalesDeTienda(id: string, dbNombre: string): void {
   const ls = almacenamiento();
   if (!ls) return;
   try {
@@ -533,5 +596,50 @@ function purgarClavesLocalesDeTienda(id: string, dbNombre: string): void {
   } catch {
     // Best-effort: la base ya se borró; una clave huérfana con el id de
     // una tienda que ya no existe no se lee desde ninguna tienda viva.
+  }
+}
+
+/**
+ * Purga el carrito, las esperas y el diario de intención de UNA
+ * tienda (restaurar su copia: son de los datos anteriores y contra
+ * los restaurados se cobrarían o reconciliarían mal). Devuelve lo
+ * purgado (clave → valor) para poder reponerlo si la restauración
+ * completa se revierte. En la principal son las claves históricas;
+ * las de otra tienda (con sufijo) no se tocan, y al revés.
+ */
+export function purgarCarritoEsperaDiarioDeTienda(id: string): Map<string, string> {
+  const purgado = new Map<string, string>();
+  const ls = almacenamiento();
+  if (!ls) return purgado;
+  try {
+    const claves = [
+      claveLocal('carritoPro', id),
+      claveLocal('esperaPro', id),
+      claveLocal('esperaProAvisoCierre', id),
+      claveLocal('ventaEnCursoPro', id),
+    ];
+    for (let i = 0; i < ls.length; i++) {
+      const clave = ls.key(i);
+      if (clave && esClavePrefijoDeTienda(clave, ['intencionPro:'], id)) claves.push(clave);
+    }
+    for (const clave of claves) {
+      const valor = ls.getItem(clave);
+      if (valor !== null) purgado.set(clave, valor);
+      ls.removeItem(clave);
+    }
+  } catch {
+    // Best-effort, como el resto de la purga local.
+  }
+  return purgado;
+}
+
+/** Repone lo purgado por `purgarCarritoEsperaDiarioDeTienda` (rollback). */
+export function reponerClavesLocalesPurgadas(purgado: Map<string, string>): void {
+  const ls = almacenamiento();
+  if (!ls) return;
+  try {
+    for (const [clave, valor] of purgado) ls.setItem(clave, valor);
+  } catch {
+    // Best-effort: el carrito/diario repuesto es una red, no el dato.
   }
 }

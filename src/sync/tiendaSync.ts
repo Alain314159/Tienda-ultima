@@ -7,14 +7,20 @@
  * La primera tienda es `principal` sobre la base histórica; las demás
  * llevan id uuid y base propia.
  *
- * La lectura del registro vive en `services/registroTiendas`
- * (`leerRegistroCrudo`), pero SIN su reparación de arranque: si la
- * activa declarada no está en la lista, sync la sigue tratando como
+ * La identidad de sync es la tienda CARGADA en esta pestaña
+ * (`tiendaCargada()`, congelada junto a la base en `db.ts`): saludo
+ * WiFi, bloqueo de nube y tiempo real derivan de ella, no de releer
+ * el registro en cada uso. Con dos pestañas, la que cambia de tienda
+ * no puede hacer que esta salude como la otra con filas de la suya ni
+ * que la nube se desbloquee para una sucursal (o se bloquee para la
+ * principal). La lectura cruda del registro (`leerRegistroCrudo`,
+ * sin reparación de arranque) solo se usa con un almacén inyectado,
+ * que simula la carga de otra pestaña en tests: si la activa
+ * declarada no está en la lista, esa carga la sigue tratando como
  * esa tienda desconocida (y la nube se bloquea), nunca como la
- * principal, aunque la app abra en la principal. Si el registro no
- * existe o está corrupto, la tienda activa es `principal`: es el
- * comportamiento de siempre (una sola tienda) y el defecto de todo lo
- * viejo (teléfono sin actualizar, payload sin `tiendaId`).
+ * principal. Sin registro o corrupto, la cargada es `principal`: el
+ * comportamiento de siempre y el defecto de todo lo viejo (teléfono
+ * sin actualizar, payload sin `tiendaId`).
  *
  * Reglas que impone sync con esta identidad:
  * - WiFi: el saludo `hola` lleva `tiendaId` + `nombreTienda`; si el
@@ -30,7 +36,13 @@
  *   igual que siempre y la tienda nueva funciona en local y por WiFi.
  */
 
-import { CLAVE_REGISTRO_TIENDAS, ID_TIENDA_PRINCIPAL, leerRegistroCrudo } from '../services/registroTiendas';
+import {
+  CLAVE_REGISTRO_TIENDAS,
+  ID_TIENDA_PRINCIPAL,
+  NOMBRE_POR_DEFECTO_PRINCIPAL,
+  leerRegistroCrudo,
+  tiendaCargada,
+} from '../services/registroTiendas';
 
 export { CLAVE_REGISTRO_TIENDAS };
 
@@ -57,13 +69,29 @@ function textoLimpio(v: unknown, max: number): string | null {
 }
 
 /**
- * Identidad de la tienda activa según el registro. Sin registro, con
- * registro corrupto o con una activa que no está en la lista, devuelve
- * la principal: nunca inventa una tienda ni bloquea la de siempre por
- * un registro a medias (un apagón al crear la segunda tienda no puede
- * dejar la principal sin sincronizar).
+ * Identidad de la tienda de esta carga. Sin almacén inyectado es la
+ * congelada junto a la base (`tiendaCargada()`): otra pestaña que
+ * cambie de tienda no cambia ni el saludo WiFi ni el bloqueo de nube
+ * de esta. El nombre por defecto de la principal («Tienda Pro», la
+ * semilla del registro) se dice como siempre («la tienda de
+ * siempre») hasta que la cfg siembre el nombre real.
+ *
+ * Con almacén inyectado (solo tests: simula la carga de otra
+ * pestaña) se lee ese registro crudo: sin registro, corrupto o con
+ * una activa que no está en la lista, principal o esa tienda
+ * desconocida según el caso (ver cabecera), nunca inventada.
  */
 export function identidadTiendaActiva(almacen?: AlmacenTiendas | null): IdentidadTienda {
+  if (almacen === undefined) {
+    const cargada = tiendaCargada();
+    return {
+      id: cargada.id,
+      nombre:
+        cargada.id === TIENDA_PRINCIPAL_ID && cargada.nombre === NOMBRE_POR_DEFECTO_PRINCIPAL
+          ? NOMBRE_TIENDA_PRINCIPAL
+          : cargada.nombre,
+    };
+  }
   const principal: IdentidadTienda = { id: TIENDA_PRINCIPAL_ID, nombre: NOMBRE_TIENDA_PRINCIPAL };
   const registro = leerRegistroCrudo(almacen);
   if (!registro?.activaId) return principal;

@@ -17,10 +17,12 @@ import { toast } from 'vue-sonner';
 import { db, TiendaProDB } from '../src/db';
 import { useBackupStore } from '../src/stores/useBackupStore';
 import { useUIStore } from '../src/stores/useUIStore';
-import { datosDeStores, datosDeTodasLasTiendas } from '../src/stores/exportar';
+import { datosDeBase, datosDeStores, datosDeTodasLasTiendas } from '../src/stores/exportar';
 import { identidadRespaldo, esRespaldoDeOtraTienda, validarRespaldoTodas } from '../src/stores/backup/identidadTienda';
 import { restaurarTodasLasTiendas } from '../src/stores/backup/multiTienda';
-import { guardarRegistro, leerRegistro } from '../src/services/registroTiendas';
+import { crearTienda, guardarRegistro, leerRegistro } from '../src/services/registroTiendas';
+import { eliminarTienda } from '../src/services/eliminarTienda';
+import { validarEsquema } from '../src/stores/backup/validarEsquema';
 import { BackupFolder, fechaDeBackup, tiendaDeBackup } from '../src/services/backupFolder';
 import { TABLAS_RESPALDABLES } from '../src/tablasDatos';
 
@@ -124,10 +126,14 @@ describe('identidad: formato viejo = principal', () => {
     expect(esRespaldoDeOtraTienda(viejo)).toBe(false);
   });
 
-  it('con la sucursal abierta, la copia vieja sí es de otra tienda', () => {
+  it('otra pestaña en la sucursal no cambia la tienda cargada: la copia vieja sigue siendo de esta', () => {
+    // La cargada en esta pestaña es la principal (base abierta); que el
+    // registro marque activa la sucursal es cosa de otra pestaña (P1-1).
     ponerRegistro([PRINCIPAL, SUCURSAL], 'sucursal-1');
     const viejo = { cfg: { nombre: 'Mi tienda' }, productos: [], ventas: [] };
-    expect(esRespaldoDeOtraTienda(viejo)).toBe(true);
+    expect(esRespaldoDeOtraTienda(viejo)).toBe(false);
+    // Contra la sucursal explícita sí es de otra tienda.
+    expect(esRespaldoDeOtraTienda(viejo, SUCURSAL)).toBe(true);
   });
 });
 
@@ -240,6 +246,67 @@ describe('restaurar todas las tiendas', () => {
     expect(registro.tiendas.map((t) => t.id)).toContain('nueva-1');
   });
 
+  it('P1-2: la no activa registra altas y lápidas y purga su carrito, esperas y diario', async () => {
+    ponerRegistro([PRINCIPAL, SUCURSAL]);
+    const sucursal = new TiendaProDB(SUCURSAL.dbNombre);
+    await sucursal.productos.bulkPut([producto('p-viejo', 'Se va'), producto('p-comun', 'Nombre viejo')]);
+    sucursal.close();
+    // Carrito/espera/diario de la sucursal (de sus datos anteriores) y
+    // los de la principal, que no se tocan.
+    for (const clave of [
+      'carritoPro:sucursal-1',
+      'esperaPro:sucursal-1',
+      'esperaProAvisoCierre:sucursal-1',
+      'ventaEnCursoPro:sucursal-1',
+      'intencionPro:gasto:sucursal-1',
+    ]) {
+      localStorage.setItem(clave, 'de-la-sucursal');
+    }
+    localStorage.setItem('carritoPro', 'de-la-principal');
+    localStorage.setItem('intencionPro:gasto', 'de-la-principal');
+
+    const archivo = [respaldoDe(SUCURSAL, [producto('p-comun', 'Nombre nuevo'), producto('p-nuevo', 'Nuevo')])];
+    const { ref } = await import('vue');
+    await restaurarTodasLasTiendas(archivo, ref(false));
+
+    expect(await productosDe(SUCURSAL.dbNombre)).toEqual(['p-comun', 'p-nuevo']);
+    const base = new TiendaProDB(SUCURSAL.dbNombre);
+    const cambios = await base.cambios.toArray();
+    base.close();
+    // Lápida de lo que la copia no trae y altas de lo restaurado, todo
+    // propagable: la sync de esa tienda se enterará al abrirla.
+    const porFila = new Map();
+    for (const c of cambios) porFila.set(c.registroId, c);
+    expect(porFila.get('p-viejo')).toMatchObject({ tabla: 'productos', tipo: 'delete', propagar: 1 });
+    expect(porFila.get('p-nuevo')).toMatchObject({ tabla: 'productos', tipo: 'put', propagar: 1 });
+    expect(porFila.get('p-comun')).toMatchObject({ tabla: 'productos', tipo: 'put', propagar: 1 });
+    for (const clave of [
+      'carritoPro:sucursal-1',
+      'esperaPro:sucursal-1',
+      'esperaProAvisoCierre:sucursal-1',
+      'ventaEnCursoPro:sucursal-1',
+      'intencionPro:gasto:sucursal-1',
+    ]) {
+      expect(localStorage.getItem(clave), clave).toBeNull();
+    }
+    expect(localStorage.getItem('carritoPro')).toBe('de-la-principal');
+    expect(localStorage.getItem('intencionPro:gasto')).toBe('de-la-principal');
+  });
+
+  it('P2: un tiendaId con formato imposible rechaza el archivo entero', async () => {
+    ponerRegistro([PRINCIPAL, SUCURSAL]);
+    for (const idMalo of ['con:colon', '../fuera', 'con espacio', 'x'.repeat(200), '-empieza-mal']) {
+      const copia = respaldoDe({ ...SUCURSAL, id: idMalo }, []);
+      expect(validarRespaldoTodas([copia]).ok, idMalo).toBe(false);
+      expect(validarEsquema(copia).ok, idMalo).toBe(false);
+    }
+    const matrizMala = respaldoDe(SUCURSAL, []);
+    matrizMala.tiendaMatrizId = 'con:colon';
+    expect(validarRespaldoTodas([matrizMala]).ok).toBe(false);
+    // Y no se creó ninguna tienda con esos ids.
+    expect(leerRegistro().tiendas.map((t) => t.id)).toEqual(['principal', 'sucursal-1']);
+  });
+
   it('un archivo con una tienda dañada no restaura ninguna', async () => {
     ponerRegistro([PRINCIPAL, SUCURSAL]);
     await db.productos.put(producto('p-actual', 'Actual'));
@@ -265,5 +332,71 @@ describe('carpeta de copias automáticas por tienda', () => {
   it('la copia de la principal conserva el nombre histórico', async () => {
     const nombre = await BackupFolder.guardar({ tiendaId: 'principal', productos: [] });
     expect(nombre).toMatch(/^backup-\d{4}-\d{2}-\d{2}-\d{6}\.json\.gz$/);
+  });
+});
+
+describe('P2 revisión multi-tienda', () => {
+  it('la copia no principal lleva una versión que el teléfono viejo rechaza; esta app la acepta', async () => {
+    ponerRegistro([PRINCIPAL, SUCURSAL]);
+    const sucursal = new TiendaProDB(SUCURSAL.dbNombre);
+    await sucursal.productos.put(producto('p-suc', 'De la sucursal'));
+    const copiaSucursal = await datosDeBase(sucursal, SUCURSAL);
+    sucursal.close();
+    const copiaPrincipal = await datosDeStores();
+    // Principal: versión de siempre (el teléfono viejo la importa).
+    expect(copiaPrincipal.version).toBe(17);
+    // Sucursal: +1, que el validador viejo rechaza como futura y el
+    // de esta app acepta solo por llevar tiendaId no principal.
+    expect(copiaSucursal.version).toBe(18);
+    expect(validarEsquema(copiaSucursal).ok).toBe(true);
+    expect(validarRespaldoTodas([copiaPrincipal, copiaSucursal]).ok).toBe(true);
+    // Un +1 de la principal o un +2 de la sucursal sí son futuro.
+    expect(validarEsquema({ ...copiaPrincipal, version: 18 }).ok).toBe(false);
+    expect(validarEsquema({ ...copiaSucursal, version: 19 }).ok).toBe(false);
+    // La copia de sucursal exportada por la 7.9.0 (versión 17) sigue valiendo.
+    expect(validarEsquema({ ...copiaSucursal, version: 17 }).ok).toBe(true);
+  });
+
+  it('el nombre de la principal en la copia sale de su cfg si el registro trae la semilla', async () => {
+    ponerRegistro([{ ...PRINCIPAL, nombre: 'Tienda Pro' }]);
+    await db.config.put({ key: 'cfg', value: { nombre: 'La Esquina' } });
+    const copia = await datosDeStores();
+    expect(copia.tiendaNombre).toBe('La Esquina');
+  });
+
+  it('eliminar una tienda borra sus copias automáticas y no las de la principal', async () => {
+    ponerRegistro([PRINCIPAL]);
+    const tiendaB = crearTienda('Tienda B');
+    const copiaPrincipal = await BackupFolder.guardar({ tiendaId: 'principal', productos: [] });
+    const copiaB = await BackupFolder.guardar({ tiendaId: tiendaB.id, productos: [] });
+    expect((await BackupFolder.listar()).map((a) => a.name).sort()).toEqual([copiaB, copiaPrincipal].sort());
+
+    await eliminarTienda(tiendaB.id);
+
+    expect((await BackupFolder.listar()).map((a) => a.name)).toEqual([copiaPrincipal]);
+    expect(leerRegistro().tiendas.map((t) => t.id)).toEqual(['principal']);
+  });
+
+  it('eliminar relee el registro tras los await: no pisa lo creado en otra pestaña', async () => {
+    ponerRegistro([PRINCIPAL]);
+    const tiendaB = crearTienda('Tienda B');
+    // Otra pestaña crea una tienda y renombra la principal mientras
+    // esta elimina (el hueco de los await de base/copias).
+    const original = BackupFolder.borrarDeTienda.bind(BackupFolder);
+    const espia = vi.spyOn(BackupFolder, 'borrarDeTienda').mockImplementation(async (id) => {
+      crearTienda('Creada en otra pestaña');
+      const registro = leerRegistro();
+      registro.tiendas[0].nombre = 'Principal renombrada';
+      guardarRegistro(registro);
+      return original(id);
+    });
+    try {
+      await eliminarTienda(tiendaB.id);
+    } finally {
+      espia.mockRestore();
+    }
+    const registro = leerRegistro();
+    expect(registro.tiendas.map((t) => t.nombre)).toEqual(['Principal renombrada', 'Creada en otra pestaña']);
+    expect(registro.activaId).toBe('principal');
   });
 });

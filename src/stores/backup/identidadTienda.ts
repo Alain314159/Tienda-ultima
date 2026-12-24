@@ -3,13 +3,21 @@
  *
  * Cada respaldo exportado lleva `tiendaId` y `tiendaNombre`. Los de
  * versiones anteriores no llevan ninguno: por contrato son de la tienda
- * principal. Importar un respaldo de otra tienda en la activa nunca se
+ * principal. Importar un respaldo de otra tienda en la cargada nunca se
  * hace en silencio: el aviso de este módulo se muestra antes y la
  * importación exige confirmación explícita (`importarData` lo impone
- * también por código, no solo en la pantalla).
+ * también por código, no solo en la pantalla). «La cargada» es la
+ * identidad congelada junto a la base (P1-1), no la activa que otra
+ * pestaña haya dejado en el registro.
  */
 import type { Respaldo } from '../../types';
-import { ID_TIENDA_PRINCIPAL, tiendaActiva, type RolTienda, type TiendaRegistro } from '../../services/registroTiendas';
+import {
+  ID_TIENDA_PRINCIPAL,
+  esIdTiendaValido,
+  tiendaCargada,
+  type RolTienda,
+  type TiendaRegistro,
+} from '../../services/registroTiendas';
 import { validarEsquema } from './validarEsquema';
 
 export interface IdentidadRespaldo {
@@ -47,8 +55,8 @@ export function identidadRespaldo(d: Respaldo): IdentidadRespaldo {
   };
 }
 
-/** ¿El respaldo es de una tienda distinta de la activa (o de `activa`)? */
-export function esRespaldoDeOtraTienda(d: Respaldo, activa: TiendaRegistro = tiendaActiva()): boolean {
+/** ¿El respaldo es de una tienda distinta de la cargada (o de `activa`)? */
+export function esRespaldoDeOtraTienda(d: Respaldo, activa: TiendaRegistro = tiendaCargada()): boolean {
   return identidadRespaldo(d).tiendaId !== activa.id;
 }
 
@@ -57,7 +65,7 @@ export function esRespaldoDeOtraTienda(d: Respaldo, activa: TiendaRegistro = tie
  * respaldo de otra tienda. Dice de qué tienda es la copia, en cuál se
  * importaría y qué pasa con cada una si se confirma.
  */
-export function textoAvisoOtraTienda(d: Respaldo, activa: TiendaRegistro = tiendaActiva()): string {
+export function textoAvisoOtraTienda(d: Respaldo, activa: TiendaRegistro = tiendaCargada()): string {
   const identidad = identidadRespaldo(d);
   const origen = identidad.formatoViejo
     ? 'Esta copia es de una versión anterior y no identifica la tienda, así que se trata como de la tienda principal'
@@ -97,6 +105,18 @@ export function validarRespaldoTodas(datos: unknown): {
       errores.push(
         `La entrada ${indice + 1} del archivo no identifica su tienda: un respaldo de todas las tiendas debe identificar cada una`
       );
+      return;
+    }
+    // El tiendaId acaba en nombre de base, sufijo de claves locales y
+    // nombre de archivo de copia: un id con `:`/espacios/ruta o
+    // desmesurado es un archivo editado y se rechaza entero, antes de
+    // dar de alta ninguna tienda con él.
+    if (!esIdTiendaValido(identidad.tiendaId)) {
+      errores.push(`La entrada ${indice + 1} del archivo trae un identificador de tienda no válido`);
+      return;
+    }
+    if (identidad.matrizId !== undefined && !esIdTiendaValido(identidad.matrizId)) {
+      errores.push(`La tienda «${identidad.tiendaNombre}» trae un identificador de matriz no válido`);
       return;
     }
     if (vistos.has(identidad.tiendaId)) {

@@ -23,8 +23,13 @@ import { useConfigStore } from './useConfigStore';
 import { useUIStore } from './useUIStore';
 import { avisoFilasLocalesNoRespaldables, datosDeStores, datosDeTodasLasTiendas } from './exportar';
 import { derivarClave, aBase64, desdeBase64, leerArchivoRespaldo } from '../services/backup';
-import { BackupFolder, fechaDeBackup } from '../services/backupFolder';
-import { borrarTodoDelTelefono, limpiarTodasLasTablas } from '../services/borradoTotal';
+import { BackupFolder } from '../services/backupFolder';
+import {
+  borrarTodoDelTelefono,
+  contarCopiasBorrado,
+  limpiarTodasLasTablas,
+  type AlcanceBorrado,
+} from '../services/borradoTotal';
 import { haySesionNubeGuardada } from '../sync/nube';
 import { fmtUltimaSync } from '../utils/formato';
 import { Log } from '../services/logger';
@@ -56,7 +61,7 @@ import {
   validarRespaldoTodas,
 } from './backup/identidadTienda';
 import { restaurarTodasLasTiendas } from './backup/multiTienda';
-import { claveLocal, leerRegistro, tiendaActiva } from '../services/registroTiendas';
+import { claveLocal, leerRegistro, tiendaCargada } from '../services/registroTiendas';
 import { validarEsquema } from './backup/validarEsquema';
 import { importarData } from './backup/importar';
 import { backupAuto, iniciarBackupInterval, detenerBackupInterval, resolverDatosBackupAuto } from './backup/backupAuto';
@@ -87,7 +92,7 @@ export type { EstadoCopiaFuera } from '../services/copiaFuera';
 
 // Tienda de esta carga: sus claves locales se resuelven contra ella,
 // igual que su base (ver claveLocal en services/registroTiendas).
-const ID_TIENDA_BACKUP = tiendaActiva().id;
+const ID_TIENDA_BACKUP = tiendaCargada().id;
 
 /**
  * Borra TODAS las tablas Dexie del esquema vigente (auditoría #4) y las
@@ -765,7 +770,7 @@ export const useBackupStore = defineStore('backup', () => {
           titulo: otraTienda ? 'Importar la copia de otra tienda' : 'Importar datos',
           tono: 'bad',
           msg: adv,
-          ...(otraTienda ? { textoOk: 'Importar en «' + tiendaActiva().nombre + '» de todas formas' } : {}),
+          ...(otraTienda ? { textoOk: 'Importar en «' + tiendaCargada().nombre + '» de todas formas' } : {}),
           onOk: () => {
             _confirmarOtraTienda = otraTienda;
             return ejecutarImport();
@@ -928,7 +933,7 @@ export const useBackupStore = defineStore('backup', () => {
     _datosImport = null;
     importPreview.value = null;
     const registro = leerRegistro();
-    const activa = tiendaActiva();
+    const activa = tiendaCargada();
     const lineas = validacion.respaldos.map((d) => {
       const identidad = identidadRespaldo(d);
       const existe = registro.tiendas.some((t) => t.id === identidad.tiendaId);
@@ -971,7 +976,7 @@ export const useBackupStore = defineStore('backup', () => {
     const datos = _datosImportTodas;
     if (!datos) return toastMsg('No hay datos para importar', TOAST.WARN);
     try {
-      const activa = tiendaActiva();
+      const activa = tiendaCargada();
       if (datos.some((d) => identidadRespaldo(d).tiendaId === activa.id)) {
         await guardarRedSeguridadPreImport();
       }
@@ -1005,7 +1010,7 @@ export const useBackupStore = defineStore('backup', () => {
         titulo: 'Restaurar la copia de otra tienda',
         tono: 'bad',
         msg: textoAvisoOtraTienda(data),
-        textoOk: 'Restaurar en «' + tiendaActiva().nombre + '» de todas formas',
+        textoOk: 'Restaurar en «' + tiendaCargada().nombre + '» de todas formas',
         onOk: () => restaurarDirecto(data, true),
       });
       return;
@@ -1037,7 +1042,7 @@ export const useBackupStore = defineStore('backup', () => {
       titulo: 'Esta copia es de otra tienda',
       tono: 'bad',
       msg: textoAvisoOtraTienda(datos),
-      textoOk: 'Restaurar en «' + tiendaActiva().nombre + '» de todas formas',
+      textoOk: 'Restaurar en «' + tiendaCargada().nombre + '» de todas formas',
       onOk: () => restaurar(),
     });
   }
@@ -1148,13 +1153,16 @@ export const useBackupStore = defineStore('backup', () => {
 
   // ===== ZONA PELIGROSA =====
   /**
-   * «Borrar todo de este teléfono» (pieza 13, frente 26). PIN primero
-   * si está activo (como hoy: no escribir BORRAR para fallar después),
-   * un diálogo de consecuencias según el estado real (sesión de nube,
-   * copias en la carpeta) y confirmación final escribiendo BORRAR.
-   * El texto dice qué queda: la tienda en la nube no se borra, las
-   * copias se conservan salvo elección expresa y los archivos que ya
-   * sacaste del teléfono no se tocan.
+   * «Borrar todo de este teléfono» (pieza 13, frente 26; alcance
+   * multi-tienda P1-3). PIN primero si está activo (como hoy: no
+   * escribir BORRAR para fallar después). Con varias tiendas, primero
+   * se elige el alcance —solo la tienda abierta o todas— y después un
+   * diálogo de consecuencias según el estado real de ese alcance
+   * (sesión de nube, copias automáticas del alcance) y confirmación
+   * final escribiendo BORRAR. El texto dice qué queda: las demás
+   * tiendas y sus copias no se tocan con alcance de una, la tienda en
+   * la nube no se borra, las copias se conservan salvo elección
+   * expresa y los archivos que ya sacaste del teléfono no se tocan.
    */
   function borrarTodo() {
     ui.pedirPin(() => {
@@ -1163,23 +1171,64 @@ export const useBackupStore = defineStore('backup', () => {
   }
 
   async function prepararBorradoTodo(): Promise<void> {
-    const haySesion = haySesionNubeGuardada();
+    const registro = leerRegistro();
+    const cargada = tiendaCargada();
+    if (registro.tiendas.length > 1) {
+      ui.confirmar({
+        titulo: 'Borrar todo de este teléfono',
+        tono: 'bad',
+        msg:
+          'En este teléfono hay ' +
+          registro.tiendas.length +
+          ' tiendas y estás en «' +
+          cargada.nombre +
+          '». Elige qué borrar: solo esta tienda, sin tocar las demás ni sus copias, o todas las tiendas de este teléfono.',
+        textoOk: 'Solo «' + cargada.nombre + '»',
+        textoExtra: 'Todas las tiendas',
+        onOk: () => void prepararBorradoConAlcance('tienda'),
+        onExtra: () => void prepararBorradoConAlcance('todas'),
+      });
+      return;
+    }
+    await prepararBorradoConAlcance('tienda');
+  }
+
+  async function prepararBorradoConAlcance(alcance: AlcanceBorrado): Promise<void> {
+    const registro = leerRegistro();
+    const cargada = tiendaCargada();
+    const hayVarias = registro.tiendas.length > 1;
+    // Sesión guardada en cualquier tienda del alcance (la cargada o,
+    // con alcance todas, también las demás: sus claves caen igual).
+    const haySesion =
+      haySesionNubeGuardada() ||
+      (alcance === 'todas' &&
+        registro.tiendas.some((t) => {
+          try {
+            return localStorage.getItem(claveLocal('tp-nube-sesion', t.id)) !== null;
+          } catch {
+            return false;
+          }
+        }));
     let copias: { cantidad: number; ultima: string } = { cantidad: 0, ultima: '' };
     try {
-      const lista = await BackupFolder.listar();
-      const fechas = lista
-        .map((a) => fechaDeBackup(a))
-        .filter((f): f is Date => f !== null)
-        .sort((a, b) => b.getTime() - a.getTime());
+      const conteo = await contarCopiasBorrado(alcance, cargada.id);
       copias = {
-        cantidad: lista.length,
-        ultima: fechas.length ? fmtUltimaSync(fechas[0]) : '',
+        cantidad: conteo.cantidad,
+        ultima: conteo.ultimaFecha ? fmtUltimaSync(new Date(conteo.ultimaFecha)) : '',
       };
     } catch (e) {
-      Log.warn('borrarTodo: no se pudo listar la carpeta de copias', e);
+      Log.warn('borrarTodo: no se pudo contar las copias del alcance', e);
     }
     const lineas = [
-      'Se borran productos, ventas, compras, gastos, fiados y ajustes de este teléfono. No se puede deshacer.',
+      alcance === 'todas'
+        ? 'Se borran productos, ventas, compras, gastos, fiados y ajustes de TODAS las tiendas de este teléfono (' +
+          registro.tiendas.map((t) => '«' + t.nombre + '»').join(', ') +
+          '). No se puede deshacer.'
+        : hayVarias
+          ? 'Se borran productos, ventas, compras, gastos, fiados y ajustes de «' +
+            cargada.nombre +
+            '» en este teléfono. Las demás tiendas y sus copias no se tocan. No se puede deshacer.'
+          : 'Se borran productos, ventas, compras, gastos, fiados y ajustes de este teléfono. No se puede deshacer.',
     ];
     if (haySesion) {
       lineas.push(
@@ -1188,7 +1237,7 @@ export const useBackupStore = defineStore('backup', () => {
     }
     if (copias.cantidad > 0) {
       lineas.push(
-        `Hay ${copias.cantidad} ${copias.cantidad === 1 ? 'copia automática guardada' : 'copias automáticas guardadas'} en este teléfono${copias.ultima ? `, la última de ${copias.ultima}` : ''}. Elige qué hacer con ${copias.cantidad === 1 ? 'ella' : 'ellas'}:`
+        `Hay ${copias.cantidad} ${copias.cantidad === 1 ? 'copia automática guardada' : 'copias automáticas guardadas'} en este teléfono${alcance === 'tienda' && hayVarias ? ' de esta tienda' : ''}${copias.ultima ? `, la última de ${copias.ultima}` : ''}. Elige qué hacer con ${copias.cantidad === 1 ? 'ella' : 'ellas'}:`
       );
     }
     lineas.push('Los archivos que ya sacaste del teléfono (respaldos compartidos) no se tocan.');
@@ -1196,18 +1245,32 @@ export const useBackupStore = defineStore('backup', () => {
       ui.preguntar({
         titulo: 'Confirmación final',
         msg: borrarRespaldos
-          ? 'Sin las copias ni la nube no quedará forma de recuperar la tienda de este teléfono. Escribe BORRAR (en mayúsculas) para confirmar:'
+          ? 'Sin las copias ni la nube no quedará forma de recuperar ' +
+            (alcance === 'todas' ? 'las tiendas' : 'la tienda') +
+            ' de este teléfono. Escribe BORRAR (en mayúsculas) para confirmar:'
           : 'Escribe BORRAR (en mayúsculas) para confirmar:',
         placeholder: 'BORRAR',
         modo: 'confirmar',
       }).then(async (v) => {
         if (v !== 'BORRAR') return toastMsg('Cancelado', TOAST.WARN);
         try {
-          await ejecutarBorradoTodo(borrarRespaldos);
+          await ejecutarBorradoTodo(borrarRespaldos, alcance);
           toastMsg(
-            borrarRespaldos
-              ? 'Todo borrado de este teléfono, copias incluidas'
-              : 'Todo borrado de este teléfono. Las copias guardadas se conservan.'
+            alcance === 'todas'
+              ? borrarRespaldos
+                ? 'Todas las tiendas borradas de este teléfono, copias incluidas'
+                : 'Todas las tiendas borradas de este teléfono. Las copias guardadas se conservan.'
+              : hayVarias
+                ? borrarRespaldos
+                  ? '«' +
+                    cargada.nombre +
+                    '» borrada de este teléfono, copias incluidas. Las demás tiendas no se tocaron.'
+                  : '«' +
+                    cargada.nombre +
+                    '» borrada de este teléfono. Las copias guardadas y las demás tiendas se conservan.'
+                : borrarRespaldos
+                  ? 'Todo borrado de este teléfono, copias incluidas'
+                  : 'Todo borrado de este teléfono. Las copias guardadas se conservan.'
           );
           setTimeout(() => location.reload(), 1200);
         } catch (e) {
@@ -1230,7 +1293,8 @@ export const useBackupStore = defineStore('backup', () => {
         titulo: 'Borrar todo de este teléfono',
         tono: 'bad',
         msg: lineas.join('\n\n'),
-        textoOk: 'Borrar todo',
+        textoOk:
+          alcance === 'todas' ? 'Borrar todas las tiendas' : hayVarias ? 'Borrar solo esta tienda' : 'Borrar todo',
         onOk: () => pedirBorrarFinal(false),
       });
     }
@@ -1240,9 +1304,10 @@ export const useBackupStore = defineStore('backup', () => {
    * Parar todo lo que podría repoblar (sync de fondo, tiempo real, red
    * local, intervalo de respaldo), esperar a que una vuelta en curso
    * termine (tope 5 s: la bandera hasta el reinicio cubre el resto) y
-   * borrar de verdad con la función única.
+   * borrar de verdad con la función única, con el alcance elegido y la
+   * tienda cargada en la bandera.
    */
-  async function ejecutarBorradoTodo(borrarRespaldos: boolean): Promise<void> {
+  async function ejecutarBorradoTodo(borrarRespaldos: boolean, alcance: AlcanceBorrado): Promise<void> {
     detenerBackupInterval();
     let nube: Awaited<ReturnType<typeof import('./useNubeStore').useNubeStore>> | null = null;
     try {
@@ -1259,7 +1324,12 @@ export const useBackupStore = defineStore('backup', () => {
       // la bandera y la purga de sesión impiden que repueble.
       Log.warn('borrarTodo: no se pudo parar la sync antes de borrar', e);
     }
-    await borrarTodoDelTelefono({ borrarRespaldos, mantenerBanderaHastaReinicio: true });
+    await borrarTodoDelTelefono({
+      borrarRespaldos,
+      alcance,
+      tiendaId: tiendaCargada().id,
+      mantenerBanderaHastaReinicio: true,
+    });
     if (nube) {
       nube.setSesion(null);
       nube.ultimaSync = null;

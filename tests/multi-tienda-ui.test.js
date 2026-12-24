@@ -27,9 +27,9 @@ import {
   nombreDbActiva,
   crearTienda,
   renombrarTienda,
-  eliminarTienda,
   esPrincipal,
 } from '../src/services/registroTiendas';
+import { eliminarTienda } from '../src/services/eliminarTienda';
 
 // Mismo stub passthrough de reka-ui que ajustes-estructura.test.js:
 // el Dialog real no renderiza su contenido en happy-dom.
@@ -287,8 +287,9 @@ describe('Ajustes → Tiendas con varias tiendas', () => {
     ui.okConfirm();
     await flushPromises();
     await responderPrompt('Sucursal Centro');
-    await flushPromises();
-    expect(leerRegistro().tiendas).toHaveLength(1);
+    // Eliminar borra base y copias con imports dinámicos: se espera a
+    // que termine de verdad, no a un flush.
+    await vi.waitFor(() => expect(leerRegistro().tiendas).toHaveLength(1));
     expect(recargar).not.toHaveBeenCalled();
     w.unmount();
   });
@@ -318,31 +319,29 @@ describe('Ajustes → Tiendas con varias tiendas', () => {
     expect(leerRegistro().tiendas).toHaveLength(2);
 
     await intentarEliminar('1234');
-    expect(leerRegistro().tiendas).toHaveLength(1);
+    await vi.waitFor(() => expect(leerRegistro().tiendas).toHaveLength(1));
     w.unmount();
   });
 
-  it('eliminar la tienda activa avisa claro y ofrece cambiar primero a la principal', async () => {
+  it('eliminar la tienda activa en otra pestaña no la borra; la cargada aquí es la principal', async () => {
+    // Esta pestaña cargó en la principal; el registro marca activa la
+    // sucursal porque otra pestaña cambió a ella (P1-1). La lista
+    // marca la cargada y eliminar la de la otra pestaña se rechaza
+    // sin prometer un borrado que dejaría esa pestaña sin base.
     sembrarRegistro([principal(), otra()], 'sucursal-1');
     const w = montarAjustes();
     const seccion = await abrirTiendas(w);
     const ui = useUIStore();
+    expect(seccion.find('[data-tienda="principal"]').attributes('aria-current')).toBe('true');
     await seccion.find('[data-eliminar="sucursal-1"]').trigger('click');
     await flushPromises();
-    // No promete un borrado que el registro rechazaría (base abierta):
-    // avisa y ofrece cambiar primero a la principal. Nada se borra aún.
-    expect(ui.confirm.titulo).toBe('Es la tienda activa');
-    expect(ui.confirm.msg).toContain('no se puede eliminar mientras está abierta');
-    expect(ui.confirm.msg).toContain('No se borrará nada todavía');
-    expect(ui.confirm.textoOk).toBe('Cambiar a la principal');
+    expect(ui.confirm.activo).toBe(false);
     expect(leerRegistro().tiendas).toHaveLength(2);
-    ui.okConfirm();
+    // Tocar la cargada restaura la activa sin recargar.
+    await seccion.find('[data-tienda="principal"]').trigger('click');
     await flushPromises();
-    // Cambió a la principal y recargó; la tienda sigue existiendo y
-    // desde la principal ya se podrá eliminar.
     expect(leerRegistro().activaId).toBe('principal');
-    expect(leerRegistro().tiendas).toHaveLength(2);
-    expect(recargar).toHaveBeenCalledTimes(1);
+    expect(recargar).not.toHaveBeenCalled();
     w.unmount();
   });
 

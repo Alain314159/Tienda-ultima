@@ -12,6 +12,7 @@ import type { Respaldo } from '../../types';
 import { sanearCfgImportada } from './sanearCfg';
 import { VERSION_RESPALDO } from '../../db';
 import { parsearFilaRemota } from '../../sync/motor';
+import { ID_TIENDA_PRINCIPAL, esIdTiendaValido } from '../../services/registroTiendas';
 import { ES_SYNC } from '../../sync/tipos';
 import { TABLAS_RESPALDABLES, type TablaRespaldable } from '../../tablasDatos';
 
@@ -66,7 +67,7 @@ export function validarEsquema(d: Respaldo) {
   // principal, válido. Presente pero basura (número, vacío, rol que no
   // existe) es un archivo editado: se rechaza en vez de adivinar a qué
   // tienda pertenece la copia.
-  if (d.tiendaId !== undefined && (typeof d.tiendaId !== 'string' || d.tiendaId.trim() === '')) {
+  if (d.tiendaId !== undefined && !esIdTiendaValido(typeof d.tiendaId === 'string' ? d.tiendaId.trim() : d.tiendaId)) {
     errores.push('La tienda del respaldo no está bien identificada');
   }
   if (d.tiendaNombre !== undefined && typeof d.tiendaNombre !== 'string') {
@@ -75,7 +76,10 @@ export function validarEsquema(d: Respaldo) {
   if (d.tiendaRol !== undefined && !['independiente', 'matriz', 'sucursal'].includes(String(d.tiendaRol))) {
     errores.push('El rol de la tienda del respaldo no es válido');
   }
-  if (d.tiendaMatrizId !== undefined && (typeof d.tiendaMatrizId !== 'string' || d.tiendaMatrizId.trim() === '')) {
+  if (
+    d.tiendaMatrizId !== undefined &&
+    !esIdTiendaValido(typeof d.tiendaMatrizId === 'string' ? d.tiendaMatrizId.trim() : d.tiendaMatrizId)
+  ) {
     errores.push('La matriz de la tienda del respaldo no está bien identificada');
   }
   // La cfg se sanea campo a campo al importar (1.2): aquí solo se avisa
@@ -298,7 +302,16 @@ export function validarEsquema(d: Respaldo) {
   // sin aviso y sus tablas/campos nuevos se perdían en silencio al no estar
   // en TABLAS_IMPORT). VERSION_RESPALDO es la versión actual del esquema
   // (v17 hoy): sube sola cuando suba el esquema, sin tocar este archivo.
-  if (d.version && d.version > VERSION_RESPALDO)
+  // Excepción multi-tienda: una tienda que no es la principal exporta
+  // VERSION_RESPALDO + 1 para que un teléfono viejo sin multi-tienda la
+  // rechace como futura en vez de mezclarla en su única tienda (ver
+  // exportar.ts); aquí ese +1 se acepta solo con tiendaId no principal.
+  // Un +1 de la principal o sin identificar sí es versión futura.
+  const topeVersion =
+    typeof d.tiendaId === 'string' && d.tiendaId.trim() !== '' && d.tiendaId.trim() !== ID_TIENDA_PRINCIPAL
+      ? VERSION_RESPALDO + 1
+      : VERSION_RESPALDO;
+  if (d.version && d.version > topeVersion)
     errores.push(
       'Respaldo de una versión futura (v' +
         d.version +

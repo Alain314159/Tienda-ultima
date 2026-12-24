@@ -11,6 +11,10 @@
  *   migración 0010 esté aplicada y verificada; la principal sigue igual.
  * - La migración 0010 (entidad tienda) está preparada en el repo y NO
  *   aplicada: las RPC viejas quedan en principal y las v2 llevan tienda.
+ * - La identidad es la tienda CARGADA en esta pestaña (congelada junto
+ *   a la base, P1-1): otra pestaña que cambie de tienda no cambia el
+ *   saludo ni el bloqueo de nube de esta. El almacén inyectado simula
+ *   la carga de otra pestaña.
  */
 import { describe, it, expect, beforeEach, afterAll } from 'vitest';
 import 'fake-indexeddb/auto';
@@ -96,25 +100,33 @@ describe('identidad de tienda (registro del contrato)', () => {
     expect(identidadTiendaActiva()).toEqual(PRINCIPAL);
   });
 
-  it('lee la tienda activa del registro y no inventa si falta en la lista', () => {
-    localStorage.setItem(
-      CLAVE_REGISTRO_TIENDAS,
-      JSON.stringify({
-        version: 1,
-        activaId: TIENDA_B.id,
-        tiendas: [
-          { id: 'principal', nombre: 'Tienda de Alain', dbNombre: 'TiendaProDB', rol: 'independiente' },
-          { id: TIENDA_B.id, nombre: 'Tienda B', dbNombre: `TiendaProDB-${TIENDA_B.id}`, rol: 'independiente' },
-        ],
-      })
-    );
-    expect(identidadTiendaActiva()).toEqual(TIENDA_B);
-    // Activa que no está en la lista: no se lee como principal (mezclaría).
-    localStorage.setItem(
-      CLAVE_REGISTRO_TIENDAS,
-      JSON.stringify({ version: 1, activaId: 'fantasma', tiendas: [{ id: 'principal', nombre: 'X' }] })
-    );
-    expect(identidadTiendaActiva().id).toBe('fantasma');
+  it('la carga de otra pestaña lee su activa; esta sigue en la cargada (dos pestañas)', () => {
+    const registroB = JSON.stringify({
+      version: 1,
+      activaId: TIENDA_B.id,
+      tiendas: [
+        { id: 'principal', nombre: 'Tienda de Alain', dbNombre: 'TiendaProDB', rol: 'independiente' },
+        { id: TIENDA_B.id, nombre: 'Tienda B', dbNombre: `TiendaProDB-${TIENDA_B.id}`, rol: 'independiente' },
+      ],
+    });
+    // Almacén inyectado = la carga de la pestaña que abrió en Tienda B.
+    const almacenB = { getItem: (clave) => (clave === CLAVE_REGISTRO_TIENDAS ? registroB : null) };
+    expect(identidadTiendaActiva(almacenB)).toEqual(TIENDA_B);
+    // Esta pestaña cargó en la principal: aunque el registro ahora
+    // marque activa Tienda B (otra pestaña), su identidad no cambia.
+    localStorage.setItem(CLAVE_REGISTRO_TIENDAS, registroB);
+    expect(identidadTiendaActiva().id).toBe('principal');
+    expect(motivoBloqueoNubeTienda()).toBeNull();
+    // Activa que no está en la lista en la carga inyectada: no se lee
+    // como principal (mezclaría) y la nube se bloquea para ella.
+    const registroFantasma = JSON.stringify({
+      version: 1,
+      activaId: 'fantasma',
+      tiendas: [{ id: 'principal', nombre: 'X' }],
+    });
+    const almacenFantasma = { getItem: () => registroFantasma };
+    expect(identidadTiendaActiva(almacenFantasma).id).toBe('fantasma');
+    expect(motivoBloqueoNubeTienda(identidadTiendaActiva(almacenFantasma))).toContain('no se guarda en la nube');
   });
 
   it('un saludo sin tiendaId es la principal (teléfono viejo)', () => {
@@ -225,7 +237,7 @@ describe('nube por tienda (servidor tienda = uid)', () => {
     expect(motivoBloqueoNubeTienda(TIENDA_B)).toContain('funciona en este teléfono y por WiFi');
   });
 
-  it('la tienda activa del registro manda: con Tienda B activa se bloquea sin inyectar nada', async () => {
+  it('dos pestañas: otra deja Tienda B activa y esta, cargada en la principal, sigue sincronizando la suya', async () => {
     localStorage.setItem(
       CLAVE_REGISTRO_TIENDAS,
       JSON.stringify({
@@ -237,9 +249,13 @@ describe('nube por tienda (servidor tienda = uid)', () => {
         ],
       })
     );
+    // Sin inyectar tienda manda la cargada (principal, la de la base
+    // abierta ctxA): el bloqueo no se mueve por la otra pestaña.
+    await A.productos.put({ id: 'pA', nombre: 'De la principal', precio: 10 });
     const cliente = clienteContador();
-    await expect(sincronizarNube(ctxB, cliente)).rejects.toMatchObject({ codigo: 'nube-tienda-no-principal' });
-    expect(cliente.llamadas).toEqual({ empujar: 0, tirar: 0 });
+    const r = await sincronizarNube(ctxA, cliente);
+    expect(r.enviado).toBe(1);
+    expect(cliente.llamadas.empujar).toBeGreaterThan(0);
   });
 
   it('la principal sigue sincronizando igual que siempre', async () => {

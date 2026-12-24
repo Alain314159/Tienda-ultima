@@ -23,13 +23,15 @@ import {
   cambiarTienda,
   claveLocal,
   crearTienda,
-  eliminarTienda,
   esPrincipal,
   leerRegistro,
   nombreDbActiva,
   renombrarTienda,
+  sembrarNombrePrincipalDesdeCfg,
   tiendaActiva,
+  tiendaCargada,
 } from '../src/services/registroTiendas';
+import { eliminarTienda } from '../src/services/eliminarTienda';
 import { TiendaProDB } from '../src/db';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -107,19 +109,22 @@ describe('crear, cambiar y renombrar', () => {
     expect(leerRegistro().tiendas).toHaveLength(1);
   });
 
-  it('cambiarTienda guarda la activa y recarga; la base activa pasa a ser la suya', () => {
+  it('cambiarTienda guarda la activa y recarga; esta pestaña sigue en la cargada hasta recargar', () => {
     const tienda = crearTienda('Tienda B');
     const recargar = vi.fn();
     cambiarTienda(tienda.id, recargar);
     expect(recargar).toHaveBeenCalledTimes(1);
+    // El registro ya marca la nueva activa (la que abrirá la recarga)…
     expect(tiendaActiva().id).toBe(tienda.id);
     expect(nombreDbActiva()).toBe(`TiendaProDB-${tienda.id}`);
-    expect(esPrincipal()).toBe(false);
-    expect(esPrincipal('principal')).toBe(true);
-    // Y de vuelta a la principal: su base histórica.
+    // …pero esta carga sigue en la principal: identidad congelada
+    // junto a la base (P1-1, dos pestañas).
+    expect(esPrincipal()).toBe(true);
+    expect(esPrincipal(tienda.id)).toBe(false);
+    // Cambiar de vuelta a la cargada no recarga: restaura la activa.
     cambiarTienda('principal', recargar);
     expect(nombreDbActiva()).toBe('TiendaProDB');
-    expect(recargar).toHaveBeenCalledTimes(2);
+    expect(recargar).toHaveBeenCalledTimes(1);
   });
 
   it('cambiar a la activa no recarga y cambiar a una inexistente lanza sin tocar nada', () => {
@@ -263,9 +268,11 @@ describe('claves locales por tienda (auditoría)', () => {
     for (const prefijo of PREFIJOS_LOCALES_POR_TIENDA) {
       expect(claveLocal(`${prefijo}venta`, tienda.id)).toBe(`${prefijo}venta:${tienda.id}`);
     }
-    // Sin id explícito manda la activa.
+    // Sin id explícito manda la cargada en esta pestaña: aunque otra
+    // pestaña deje otra activa en el registro, las claves de esta
+    // carga siguen siendo las de su base (P1-1).
     cambiarTienda(tienda.id, vi.fn());
-    expect(claveLocal('carritoPro')).toBe(`carritoPro:${tienda.id}`);
+    expect(claveLocal('carritoPro')).toBe('carritoPro');
   });
 
   it('la auditoría cubre los datos globales conocidos y no las claves del teléfono', () => {
@@ -288,5 +295,28 @@ describe('claves locales por tienda (auditoría)', () => {
       expect(CLAVES_LOCALES_POR_TIENDA).not.toContain(global);
     }
     expect(PREFIJOS_LOCALES_POR_TIENDA).toContain('intencionPro:');
+  });
+});
+
+describe('nombre de la principal desde la cfg (P2)', () => {
+  it('siembra sobre la semilla por defecto y no pisa un nombre puesto', () => {
+    leerRegistro();
+    expect(leerRegistro().tiendas[0].nombre).toBe('Tienda Pro');
+    expect(sembrarNombrePrincipalDesdeCfg('La Esquina')).toBe(true);
+    expect(leerRegistro().tiendas[0].nombre).toBe('La Esquina');
+    // La identidad cargada refresca el nombre por id.
+    expect(tiendaCargada().nombre).toBe('La Esquina');
+    // Ya no es la semilla: otra cfg no lo pisa.
+    expect(sembrarNombrePrincipalDesdeCfg('Otro nombre')).toBe(false);
+    expect(leerRegistro().tiendas[0].nombre).toBe('La Esquina');
+  });
+
+  it('no siembra si otra tienda ya usa ese nombre ni con la cfg por defecto', () => {
+    leerRegistro();
+    crearTienda('La Esquina');
+    expect(sembrarNombrePrincipalDesdeCfg('La Esquina')).toBe(false);
+    expect(sembrarNombrePrincipalDesdeCfg('Tienda Pro')).toBe(false);
+    expect(sembrarNombrePrincipalDesdeCfg('')).toBe(false);
+    expect(leerRegistro().tiendas[0].nombre).toBe('Tienda Pro');
   });
 });

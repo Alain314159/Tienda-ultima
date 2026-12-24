@@ -63,7 +63,8 @@ describe('confirmaciones con tono semántico', () => {
   it('borrar todo y anular/eliminar confirman en rojo (bad)', () => {
     const backup = leer('src', 'stores', 'useBackupStore.ts');
     const bloques = backup.split("titulo: 'Borrar todo de este teléfono',").slice(1);
-    expect(bloques.length).toBe(2);
+    // Alcance (varias tiendas) + consecuencias con copias y sin copias.
+    expect(bloques.length).toBe(3);
     for (const b of bloques) expect(b.slice(0, 60)).toContain("tono: 'bad'");
     expect(leer('src', 'components', 'GastoForm.vue')).toContain("titulo: 'Eliminar gasto',\n      tono: 'bad'");
     expect(leer('src', 'components', 'BloqueConflictos.vue')).toContain("titulo: 'Anular venta y devolver',");
