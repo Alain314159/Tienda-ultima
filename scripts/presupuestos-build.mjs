@@ -116,6 +116,16 @@
  * arranque: errata/más vendidos, cabecera fuente grande y guardas
  * sync. Presupuesto entrada 889 → 900 KiB (medido + ~1 %).
  *
+ * Densidad 7.10.1 (2026-12-24): entrada 899,75 KiB (+8,98 sobre
+ * 7.10.0), dist 2.632,27 KiB y zip OTA 1.089,80 KiB (dentro, se
+ * quedan). Lo que entra es solo CSS en la hoja síncrona: las hojas
+ * acotadas de Inicio (.inicio) y de pantallas (.densidad-pantalla),
+ * que deben estar antes del primer pintado para que ninguna vista
+ * nazca con el aire viejo y luego salte; no entra JS nuevo de
+ * arranque. Presupuesto entrada 900 → 909 KiB (medido + ~1 %): a
+ * 900 quedaba un margen de 0,25 KiB, sin sitio para un ajuste de
+ * CSS cualquiera.
+ *
  * Uso:
  *   node scripts/presupuestos-build.mjs [dist]
  *   node scripts/presupuestos-build.mjs [dist] --zip ota-dist/bundle.zip
@@ -127,7 +137,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 /** Presupuesto de la entrada síncrona (JS+CSS de index.html), en KiB. */
-export const PRESUPUESTO_ENTRADA_KIB = 900;
+export const PRESUPUESTO_ENTRADA_KIB = 909;
 
 /** Presupuesto del dist completo sin comprimir (proxy del zip OTA), en KiB. */
 export const PRESUPUESTO_DIST_KIB = 2639;

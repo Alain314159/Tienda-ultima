@@ -219,6 +219,12 @@
  * la migración 0010 es SQL del servidor y no viaja en el precache.
  * Presupuesto 1.838 a 1.878 KiB (medido + ~1 %).
  *
+ * Densidad 7.10.1 (2026-12-24): build 1.878,65 KiB en 143 entradas.
+ * Entra el mismo CSS acotado de Inicio y pantallas de la hoja
+ * síncrona (sin JS nuevo): la primera instalación sin internet ya
+ * nace con la densidad nueva en todas las vistas. Presupuesto
+ * 1.878 a 1.897 KiB (medido + ~1 %).
+ *
  * Uso: node scripts/medir-precache.mjs [dist]
  * En CI corre tras el build en quality.yml (gate: si crece, rojo).
  * Avisa (warning, sin fallar) al pasar del 99 % del presupuesto.
@@ -230,7 +236,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 /** Presupuesto del precache en KiB (ver cabecera). */
-export const PRESUPUESTO_PRECACHE_KIB = 1878;
+export const PRESUPUESTO_PRECACHE_KIB = 1897;
 
 /** URLs del manifiesto de precache embebido en el service worker. */
 export function extraerUrlsPrecache(swTexto) {

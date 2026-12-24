@@ -2,7 +2,7 @@
 
 > **Lector:** quien mantiene la app o su asistente de IA ·
 > **Tipo:** referencia · **Versión de la app:** la vigente en
-> `package.json` (7.10.0) · **Última revisión:** 2026-12-24
+> `package.json` (7.10.1) · **Última revisión:** 2026-12-24
 
 Todos los cambios notables de este proyecto se documentan en este archivo.
 
@@ -12,8 +12,11 @@ La versión más reciente va primero. Fechas en ISO 8601 (`AAAA-MM-DD`).
 
 ## [Unreleased]
 
+## [7.10.1] - 2026-12-24
+
 ### Changed
 
+- **Densidad en toda la app (2026-12-24):** todo más compacto sin perder el diseño anterior ni achicar las cifras, y con suelo táctil de 44 px. Escala global única en tokens (tarjeta 13,6 px de relleno, control de 46 px, radios menores); Inicio acotado a `.inicio` (balance 266 → 188 px, tarjetas del período 95 → 67 px, tabla de Hoy 278 → 234 px a 390 px) con cabecera de 120 → 109 px y barra inferior de 66 → 58 px (botón de 48 px, fecha de sync visible, fuente 2x sin desborde); Ventas, Compras, Inventario, Fiados, Caja, Resúmenes y Ajustes acotados a `.densidad-pantalla` (alto de sección a 390 px: entre −10 % y −23 %). Solo presentación: funciones y cálculos intactos. Tests: `tests/densidad-global.test.js`, `tests/inicio-densidad.spec.ts`, `tests/cabecera-fuente-grande.test.js`. No probado en teléfono real.
 - **Diseño anterior en toda la app (2026-12-24):** tarjetas grandes de colores degradados, botones grandes con iconos, cifras grandes y palabras cortas con iconos en vez de frases largas, con las funciones nuevas integradas en ese diseño. Inicio recupera el balance grande con inversión y ganancia disponible visibles, las tarjetas del período (ventas, ganancia, compras y margen), los chips de stock y la tabla de hoy abajo, sin cargar historiales ni gráficos en el arranque. Inventario dice «Costo del inventario» y el dinero dormido pasa al final; la compra propuesta del producto agotado lleva icono. El balance de Fiados y Clientes recupera su fondo degradado (el texto blanco quedaba invisible). Sin resplandor de color alrededor de botones; lo destructivo sigue rojo. Solo presentación y textos: funciones y cálculos intactos. No probado en teléfono real.
 
 ### Fixed
