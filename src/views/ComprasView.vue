@@ -1099,6 +1099,7 @@ function anularCompra(id: string) {
       }
       ui.confirmar({
         titulo: 'Anular compra',
+        tono: 'bad',
         msg:
           '¿Anular la compra de ' +
           (c?.productoNombre || '') +
@@ -1415,6 +1416,7 @@ async function guardarCompra() {
     if (margenConfirmadoFirma.value !== firma) {
       ui.confirmar({
         titulo: 'Comprar sin ganancia',
+        tono: 'warn',
         msg:
           'Cuesta ' +
           fmt(costoExacto) +
@@ -1444,6 +1446,7 @@ async function guardarCompra() {
         if (arqueoConfirmadoFirma.value !== firma) {
           ui.confirmar({
             titulo: 'Arqueo ya hecho',
+            tono: 'warn',
             msg:
               'Ya arqueaste la caja después de ese día. Si este dinero ya estaba en la caja al arquear, el ajuste ' +
               'de esa noche quedó de más y habrá que corregirlo en Caja. Registrar con fecha de hoy no lo arregla.',
@@ -1476,6 +1479,7 @@ async function guardarCompra() {
     if (cajaRetroConfirmadaFirma.value !== firma) {
       ui.confirmar({
         titulo: 'La caja quedará en negativo',
+        tono: 'warn',
         msg:
           'La caja quedará en ' +
           fmt(m(disponible - total)) +

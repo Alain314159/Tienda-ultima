@@ -224,6 +224,7 @@ function confirmarRestaurar(nombre: string) {
   // es incompatible con tests/E2E — usar el modal propio de la app
   ui.confirmar({
     titulo: 'Restaurar copia de este teléfono',
+    tono: 'bad',
     msg: `¿Restaurar la copia "${nombre}"?\nSe reemplazarán TODOS los datos actuales.`,
     onOk: async () => {
       restaurando.value = true;

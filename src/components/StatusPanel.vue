@@ -417,6 +417,7 @@ function pausar() {
 async function volverApk() {
   ui.confirmar({
     titulo: 'Volver a la versión del APK',
+    tono: 'warn',
     msg: 'Se olvidará la actualización OTA y la app volverá a la versión instalada con el APK al reiniciar. ¿Seguro?',
     onOk: async () => {
       ocupado.value = true;

@@ -171,6 +171,7 @@ export function useCarritoVentas() {
     if (nItems === 0) return;
     ui.confirmar({
       titulo: 'Limpiar carrito',
+      tono: 'bad',
       msg: `¿Vaciar el carrito? Se quitarán ${nItems} ${plural(nItems, 'producto')} por un total de ${fmt(ventasStore.totalCarrito)}.`,
       onOk: () => {
         const copia = ventasStore.carrito.map((it) => ({ ...it }));

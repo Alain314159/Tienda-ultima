@@ -251,6 +251,7 @@ export function useCobro() {
       const lista = conPerdida.map((x) => '• ' + x.nombre + ': pierdes ' + fmt(x.perdida)).join('\n');
       ui.confirmar({
         titulo: '⚠ Venta con perdida',
+        tono: 'warn',
         msg:
           conPerdida.length +
           ' producto(s) se venden por debajo del costo. Perdida total: ' +
@@ -1042,6 +1043,7 @@ export function useCobro() {
         }
         ui.confirmar({
           titulo: '⚠ Supera el límite de crédito',
+          tono: 'warn',
           msg:
             veredicto.clienteNombre +
             ' tiene un límite de crédito de ' +
@@ -1068,6 +1070,7 @@ export function useCobro() {
     if (falta > EPSILON_DINERO) {
       ui.confirmar({
         titulo: '⚠ Falta dinero',
+        tono: 'warn',
         msg:
           'Recibiste ' +
           fmt(recibido) +

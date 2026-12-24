@@ -609,6 +609,7 @@ function pedirCerrarFormProducto() {
   if (JSON.stringify(prodForm.value) !== formInicial.value) {
     ui.confirmar({
       titulo: 'Descartar producto',
+      tono: 'bad',
       msg: 'Ya escribiste datos del producto. Si sales ahora, se pierde lo tecleado. ¿Descartar el formulario?',
       onOk: cerrarFormProducto,
     });
@@ -755,6 +756,7 @@ function archivarProducto(id: string) {
   if (productosStore.stock(id) > 0) return toastMsg('No archivar con stock > 0', TOAST.BAD);
   ui.confirmar({
     titulo: 'Archivar producto',
+    tono: 'warn',
     msg: '¿Archivar "' + p.nombre + '"?',
     onOk: async () => {
       await P(db.productos, { ...p, archivado: true });

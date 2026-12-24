@@ -33,21 +33,26 @@
 }
 
 /* ============================================ BOTTOM NAV ============================================ */
+/* Fuente grande (hasta 2x): la barra NO escala entera con rem, o las
+   etiquetas se cortan («Ini…», «In…») y la barra crece hasta tapar la
+   pantalla (128 px a 2x en 390 px). Cada medida lleva tope en px: a
+   escala 1 se ve igual que antes y a 2x la etiqueta crece hasta donde
+   cabe («Inventario» entero) sin romper la barra. */
 .nav {
   position: fixed;
-  left: 0.6rem;
-  right: 0.6rem;
-  bottom: 0.6rem;
+  left: min(0.6rem, 10px);
+  right: min(0.6rem, 10px);
+  bottom: min(0.6rem, 10px);
   z-index: 50;
   background: var(--card);
-  border-radius: 1.15rem;
+  border-radius: min(1.15rem, 20px);
   box-shadow:
     0 -4px 24px rgba(15, 23, 42, 0.1),
     0 4px 12px rgba(15, 23, 42, 0.06);
   border: 1px solid var(--brd);
   display: flex;
-  padding: 0.3rem;
-  padding-bottom: calc(0.3rem + env(safe-area-inset-bottom));
+  padding: min(0.3rem, 6px);
+  padding-bottom: calc(min(0.3rem, 6px) + env(safe-area-inset-bottom));
   backdrop-filter: blur(20px) saturate(180%);
   background-color: rgba(255, 255, 255, 0.88);
 }
@@ -70,8 +75,8 @@
   border: none;
   cursor: pointer;
   color: var(--mut);
-  padding: 0.55rem 0.2rem 0.45rem;
-  border-radius: 0.9rem;
+  padding: min(0.55rem, 10px) 2px min(0.45rem, 8px);
+  border-radius: min(0.9rem, 16px);
   font-weight: 700;
   transition: all var(--tr);
   min-width: 0;
@@ -101,7 +106,10 @@
 
 .nav button span {
   display: block;
-  font-size: 0.75rem;
+  /* Crece con la fuente del usuario pero con tope por ancho: a 390 px
+     el tope es ~13,5 px y «Inventario» cabe entero en su botón. */
+  font-size: min(0.75rem, 3.45vw, 13.5px);
+  letter-spacing: -0.01em;
   line-height: 1.15;
   color: inherit;
   white-space: nowrap;
@@ -112,6 +120,11 @@
 }
 
 .nav button svg {
+  /* El icono también escala con rem (44 px a 2x): tope para que la
+     barra no crezca de alto con la fuente grande. */
+  /* !important: AppIcon pone el tamaño en estilo en línea. */
+  width: min(1.375rem, 26px) !important;
+  height: min(1.375rem, 26px) !important;
   transition: transform var(--tr-bounce);
 }
 .nav button.activo svg {
@@ -131,7 +144,7 @@
   border-radius: 99px;
   background: var(--bad);
   color: #fff;
-  font-size: 0.75rem;
+  font-size: min(0.75rem, 12px);
   font-weight: 800;
   line-height: 18px;
   text-align: center;
