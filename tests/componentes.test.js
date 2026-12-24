@@ -207,9 +207,13 @@ describe('VentasView.vue (regresión v-memo expansión)', () => {
     // REGRESIÓN v-memo: el item debe re-renderizarse y mostrar el detalle
     const expand = wrapper.find('.venta-items-expand');
     expect(expand.exists()).toBe(true);
-    // Ambos ítems con su botón de anulación accesible
+    // Ambos ítems con sus botones accesibles: Quitar (anulación por
+    // ítem) y, desde la oleada de devoluciones, Devolver y Cambiar.
     const botones = expand.findAll('button');
-    expect(botones.length).toBe(2);
+    expect(botones.length).toBe(6);
+    for (const etiqueta of ['Quitar', 'Devolver', 'Cambiar']) {
+      expect(botones.filter((b) => b.text() === etiqueta)).toHaveLength(2);
+    }
     wrapper.unmount();
   });
 });
