@@ -56,7 +56,7 @@
  * MODO SOLO: el controlador no se crea si no hay empleados emparejados
  * (lo decide el store): el jefe solo no ve nada ni gasta nada.
  */
-import { aplicarRemotas, obtenerCambiosDesde } from './motor';
+import { aplicarRemotas, obtenerCambiosDesde, obtenerEstadoCompleto } from './motor';
 import type { ContextoSync } from './motor';
 import type { FilaRemota } from './tipos';
 import { cursorDe } from './enlace';
@@ -566,6 +566,14 @@ export class CanalPersistente {
       }
       case 'delta': {
         const r = await aplicarRemotas(this.opciones.ctx, m.filas, `wifi:${m.de}`);
+        if (r.invalidos > 0) {
+          // Parte del delta no se aplicó: ni cursor ni ack. Guardar el
+          // cursor daba por recibido lo descartado y no se volvía a
+          // pedir nunca; sin ack, el emisor sabe que no quedó
+          // confirmado y al reconectar se pide desde el cursor viejo.
+          this.opciones.alDelta?.({ aplicados: r.aplicados, tablas: r.tablas, de: m.de });
+          break;
+        }
         try {
           await this.opciones.ctx.db.table('syncMeta').put({ clave: cursorDe(m.de), value: m.hasta });
         } catch {
@@ -588,6 +596,19 @@ export class CanalPersistente {
 
   private async enviarDelta(desde: number): Promise<void> {
     if (this.estado !== 'conectado' || !this.canal || !this.remoto) return;
+    const maximo = (await this.opciones.ctx.db.table('cambios').orderBy('id').last())?.id ?? 0;
+    // Sin cursor (-1, primera vez) o con un cursor que ya no existe
+    // aquí (base restaurada/borrada: los ids volvieron atrás), el
+    // incremental no basta: desde -1 solo viajan filas con entrada en
+    // `cambios` (las anteriores al seguimiento se quedaban fuera) y
+    // desde un cursor mayor que el máximo no viaja nada nunca. Como
+    // en la sesión puntual (enlace.ts), va el estado completo.
+    if (desde < 0 || desde > maximo) {
+      const filas = await obtenerEstadoCompleto(this.opciones.ctx);
+      this.enviar({ t: 'delta', de: this.opciones.ctx.seg.idDispositivo, filas, hasta: maximo });
+      this.enviadoHasta = Math.max(this.enviadoHasta, maximo);
+      return;
+    }
     const { filas, hasta } = await obtenerCambiosDesde(this.opciones.ctx, desde, {
       sinOrigen: `wifi:${this.remoto.dispositivo}`,
     });

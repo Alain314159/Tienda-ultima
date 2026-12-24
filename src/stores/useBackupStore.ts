@@ -669,7 +669,12 @@ export const useBackupStore = defineStore('backup', () => {
         TOAST.OK,
         'Deshacer',
         () => {
+          // Directo a Datos y seguridad, donde está el botón de
+          // deshacer la importación (antes abría el menú de Ajustes y
+          // no había botón en ninguna sección).
+          ui.ajustesSeccion = 'datos';
           ui.ajustesAbierto = true;
+          void cargarPreImportInfo();
         }
       );
     } catch (e) {
@@ -756,6 +761,7 @@ export const useBackupStore = defineStore('backup', () => {
         const datos = await resolverDatosBackupAuto(rec.value);
         if (!datos) return;
         await importarData(datos, importando);
+        ui.ajustesAbierto = false;
         toastMsg('Datos restaurados');
       },
     });
