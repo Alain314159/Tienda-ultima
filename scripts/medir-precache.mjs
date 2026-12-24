@@ -185,6 +185,15 @@
  * de vistas y stores precacheados. Presupuesto 1.660 a 1.734 KiB
  * (medido + ~1 %).
  *
+ * Integración oleada batería 7.7.0 (2026-12-24): build 1.746,05 KiB
+ * en 131 entradas (+29,31 sobre 7.6.0). Entra superficie diaria
+ * offline: fusión semántica de dos teléfonos, SSOT caja/fiado,
+ * recompartir copias y salida de cuarentena en el panel de respaldo,
+ * ventana de hoy en Inicio y sync adaptativa con recarga selectiva.
+ * Nada dormido nuevo (empleados/OTA/CSV/PDF siguen fuera).
+ * Presupuesto 1.734 a 1.749 KiB (medido + ~2,9 KiB, el margen de
+ * siempre).
+ *
  * Uso: node scripts/medir-precache.mjs [dist]
  * En CI corre tras el build en quality.yml (gate: si crece, rojo).
  * Avisa (warning, sin fallar) al pasar del 99 % del presupuesto.
@@ -196,7 +205,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 /** Presupuesto del precache en KiB (ver cabecera). */
-export const PRESUPUESTO_PRECACHE_KIB = 1734;
+export const PRESUPUESTO_PRECACHE_KIB = 1749;
 
 /** URLs del manifiesto de precache embebido en el service worker. */
 export function extraerUrlsPrecache(swTexto) {

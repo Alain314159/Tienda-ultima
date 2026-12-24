@@ -258,7 +258,7 @@ test.describe('B5 dos pestañas (jefe y empleado)', () => {
       });
       expect(motor.w2aplicados).toBe(2);
       expect(motor.w2avisos).toHaveLength(1);
-      expect(motor.w2avisos[0]).toMatch(/las ventas suman 7/);
+      expect(motor.w2avisos[0]).toMatch(/vendidos de l1 quedaron en 7 \(decía 4\)/);
       expect(motor.w3invalidos).toBe(1);
       expect(motor.w3avisos).toHaveLength(1);
       expect(motor.w3avisos[0]).toMatch(/inválida/);
