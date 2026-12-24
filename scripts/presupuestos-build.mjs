@@ -126,6 +126,15 @@
  * 900 quedaba un margen de 0,25 KiB, sin sitio para un ajuste de
  * CSS cualquiera.
  *
+ * Oleada 7.11.0 (2026-12-24): entrada 903,09 KiB (dentro, se queda),
+ * dist 2.641,41 KiB (+9,14 sobre 7.10.1) y zip OTA 1.095,00 KiB
+ * (dentro, se queda). Lo que entra: pronóstico de caja (servicio +
+ * tarjeta en Caja), atajos Android (registro en arranque nativo),
+ * iconos de historiales (4 iconos + CSS de fila) y guardas de
+ * noUncheckedIndexedAccess. Son funciones de la app y viajan en cada
+ * OTA. Presupuesto dist 2.639 → 2.648 KiB (medido + ~0,25 %, trinquete
+ * más apretado que el ~1 % habitual a propósito).
+ *
  * Uso:
  *   node scripts/presupuestos-build.mjs [dist]
  *   node scripts/presupuestos-build.mjs [dist] --zip ota-dist/bundle.zip
@@ -140,7 +149,7 @@ const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const PRESUPUESTO_ENTRADA_KIB = 909;
 
 /** Presupuesto del dist completo sin comprimir (proxy del zip OTA), en KiB. */
-export const PRESUPUESTO_DIST_KIB = 2639;
+export const PRESUPUESTO_DIST_KIB = 2648;
 
 /** Presupuesto del zip OTA real, en KiB (solo con --zip en deploy). */
 export const PRESUPUESTO_ZIP_KIB = 1099;
