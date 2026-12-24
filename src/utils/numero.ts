@@ -45,8 +45,13 @@
  * que exige que todo el texto sea el número.
  */
 function gruposMilesValidos(partes: string[]): boolean {
+  const primero = partes[0];
   return (
-    partes.length > 1 && partes[0].length >= 1 && partes[0].length <= 3 && partes.slice(1).every((p) => p.length === 3)
+    partes.length > 1 &&
+    primero !== undefined &&
+    primero.length >= 1 &&
+    primero.length <= 3 &&
+    partes.slice(1).every((p) => p.length === 3)
   );
 }
 
@@ -60,11 +65,13 @@ function parsearToken(token: string, dinero: boolean): number {
     const decimal = cuerpo.lastIndexOf('.') > cuerpo.lastIndexOf(',') ? '.' : ',';
     const miles = decimal === '.' ? ',' : '.';
     const [entera, ...resto] = cuerpo.split(decimal);
-    if (resto.length !== 1 || !/^\d+$/.test(resto[0])) return NaN;
+    const parteDecimal = resto[0];
+    if (entera === undefined || resto.length !== 1 || parteDecimal === undefined || !/^\d+$/.test(parteDecimal))
+      return NaN;
     const grupos = entera.split(miles);
     if (grupos.length > 1 && !gruposMilesValidos(grupos)) return NaN;
     if (!/^\d+$/.test(grupos.join(''))) return NaN;
-    return signo * Number(grupos.join('') + '.' + resto[0]);
+    return signo * Number(grupos.join('') + '.' + parteDecimal);
   }
   const separadores = puntos + comas;
   if (separadores === 0) return signo * Number(cuerpo);
@@ -76,7 +83,7 @@ function parsearToken(token: string, dinero: boolean): number {
     return signo * Number(partes.join(''));
   }
   const [entera, decimal] = partes;
-  if (decimal === undefined || decimal === '') return signo * Number(entera || '0');
+  if (entera === undefined || decimal === undefined || decimal === '') return signo * Number(entera || '0');
   if (
     dinero &&
     decimal.length === 3 &&

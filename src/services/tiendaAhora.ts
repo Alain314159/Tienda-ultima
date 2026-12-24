@@ -173,7 +173,7 @@ export function resumenTiendaAhora(entrada: EntradaTiendaAhora): ResumenTiendaAh
         .map((d) => d.ultimaVezVisto)
         .filter((f) => typeof f === 'string' && f.length > 0)
         .sort();
-      ultimoContacto = vistos.length > 0 ? vistos[vistos.length - 1] : null;
+      ultimoContacto = vistos.at(-1) ?? null;
     }
     return { empleadoId: e.id, nombre: e.nombre, camino, ultimoContacto };
   });
@@ -199,8 +199,8 @@ export function resumenTiendaAhora(entrada: EntradaTiendaAhora): ResumenTiendaAh
     });
   }
   const conflictos = entrada.ventas.filter((v) => !v.anulada && v.estadoConflicto);
-  if (conflictos.length > 0) {
-    const primero = conflictos[0];
+  const primero = conflictos[0];
+  if (primero) {
     alertas.push({
       tipo: 'conflicto',
       titulo: `${conflictos.length} venta${conflictos.length === 1 ? '' : 's'} en conflicto`,

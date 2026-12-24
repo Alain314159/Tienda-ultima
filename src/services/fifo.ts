@@ -228,7 +228,14 @@ export async function aplicarLotesEnBD(usos: LoteUsado[], signo: 1 | -1): Promis
         'La mercancía cambió mientras se procesaba la operación. Revisa la existencia e inténtalo de nuevo.'
       );
     }
-    let nueva = q(n(l.cantidadVendida) + delta[ids[i]]);
+    const id = ids[i];
+    const d = id === undefined ? undefined : delta[id];
+    if (d === undefined) {
+      throw new Error(
+        'La mercancía cambió mientras se procesaba la operación. Revisa la existencia e inténtalo de nuevo.'
+      );
+    }
+    let nueva = q(n(l.cantidadVendida) + d);
     if (signo > 0 && nueva > n(l.cantidadInicial) + 1e-9) {
       throw new Error(
         'El stock de "' +

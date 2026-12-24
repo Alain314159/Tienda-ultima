@@ -338,7 +338,11 @@ export async function moverEnOrdenConteo(
   const i = borrador.orden.indexOf(productoId);
   const j = i + direccion;
   if (i < 0 || j < 0 || j >= borrador.orden.length) return;
-  [borrador.orden[i], borrador.orden[j]] = [borrador.orden[j], borrador.orden[i]];
+  const actual = borrador.orden[i];
+  const siguiente = borrador.orden[j];
+  if (actual === undefined || siguiente === undefined) return;
+  borrador.orden[i] = siguiente;
+  borrador.orden[j] = actual;
   await guardarBorradorConteo(borrador);
   await guardarOrdenAnaquel(borrador.orden);
 }

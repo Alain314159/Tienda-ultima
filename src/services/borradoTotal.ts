@@ -351,7 +351,7 @@ export async function contarCopiasBorrado(
       .map((a) => a.fecha)
       .filter((f): f is string => !!f)
       .sort();
-    ultimaFecha = fechas.length ? fechas[fechas.length - 1] : null;
+    ultimaFecha = fechas.at(-1) ?? null;
   } catch (e) {
     Log.warn('borradoTotal: no se pudo listar la carpeta de copias', e);
   }
@@ -477,11 +477,16 @@ export async function borrarTodoDelTelefono(opciones: OpcionesBorradoTotal = {})
       const vigente = leerRegistro();
       const principal = vigente.tiendas.find((t) => t.id === ID_TIENDA_PRINCIPAL) ?? tiendas[0];
       const creadasDurante = vigente.tiendas.filter((t) => !ids.has(t.id));
-      guardarRegistro({
-        version: 1,
-        activaId: ID_TIENDA_PRINCIPAL,
-        tiendas: [principal, ...creadasDurante.filter((t) => t.id !== ID_TIENDA_PRINCIPAL)],
-      });
+      // leerRegistro() garantiza la principal; si aun así no hubiera
+      // ninguna tienda que conservar, no se persiste un registro con
+      // un hueco: queda el vigente tal cual.
+      if (principal) {
+        guardarRegistro({
+          version: 1,
+          activaId: ID_TIENDA_PRINCIPAL,
+          tiendas: [principal, ...creadasDurante.filter((t) => t.id !== ID_TIENDA_PRINCIPAL)],
+        });
+      }
     }
     // 6) Bandera fuera (salvo flujo con recarga: la quita el arranque).
     if (!opciones.mantenerBanderaHastaReinicio) {

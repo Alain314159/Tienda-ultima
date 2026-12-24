@@ -156,7 +156,7 @@ function asientosAbono(f: Fiado, ab: AbonoFiado): Asiento[] {
     ];
   }
   const out: Asiento[] = [];
-  const original = n(correcciones[0].antesMonto);
+  const original = n(correcciones[0]?.antesMonto);
   if (original > 0) {
     out.push({
       ...base,
@@ -300,7 +300,7 @@ function asientosAjuste(a: Ajuste, valorVigente: number): Asiento[] {
   }
   const out: Asiento[] = [];
   const primera = correcciones[0];
-  const specOriginal = specAjuste(n(primera.antesCantidad), n(primera.antesValor));
+  const specOriginal = specAjuste(n(primera?.antesCantidad), n(primera?.antesValor));
   if (specOriginal) {
     out.push({
       id: specOriginal.tipo + ':' + a.id,
@@ -384,7 +384,7 @@ function asientosMovDueno(datos: {
     ];
   }
   const out: Asiento[] = [];
-  const original = n(correcciones[0].antesMonto);
+  const original = n(correcciones[0]?.antesMonto);
   if (original > 0) {
     out.push({
       ...base,
@@ -714,7 +714,7 @@ export function generarAsientos(d: DatosLibro, opts?: { fechaRef?: string }): As
       // la parte común; si no, asienta un solo asiento por el total
       // vigente común y el exceso va en su línea a medias.
       const netoRastro = (fila?: { correcciones?: { despuesMonto: number }[] }) =>
-        fila?.correcciones?.length ? n(fila.correcciones[fila.correcciones.length - 1].despuesMonto) : null;
+        fila?.correcciones?.length ? n(fila.correcciones.at(-1)?.despuesMonto) : null;
       const candidataRastro =
         p.retiros.find((r) => (r.correcciones || []).length > 0) ??
         p.capital.find((x) => (x.correcciones || []).length > 0);
