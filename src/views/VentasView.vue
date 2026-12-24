@@ -722,7 +722,7 @@
           <button class="btn ok" @click="confirmarPagoConClienteNuevo" :disabled="procesandoVenta">
             {{ procesandoVenta ? 'Procesando...' : 'Confirmar pago' }}
           </button>
-          <button class="btn ghost u-50435ff2" @click="cerrarCobro">Cancelar</button>
+          <button class="btn ghost u-50435ff2" :disabled="procesandoVenta" @click="cerrarCobro">Cancelar</button>
         </div>
       </div>
     </div>

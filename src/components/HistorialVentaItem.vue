@@ -37,6 +37,9 @@
       <div v-if="expandida && (venta.vuelto != null || venta.recibido != null)" class="det">
         <template v-if="venta.recibido != null">Recibido {{ fmt(venta.recibido) }}</template>
         <template v-if="venta.vuelto != null"> · Vuelto {{ fmt(venta.vuelto) }}</template>
+        <template v-if="diferenciaCobroDeVenta(venta) > 0">
+          · Diferencia de cobro {{ fmt(diferenciaCobroDeVenta(venta)) }} (no entró a caja)
+        </template>
       </div>
       <div v-if="expandida" class="venta-items-expand u-c8c2eb98">
         <div
@@ -75,7 +78,7 @@
 
 <script setup lang="ts">
 import { fmt, fmtCant, fmtFH } from '../utils/formato';
-import { metodoPagoDeVenta, itemsVenta, etiquetaMetodoPago } from '../types';
+import { metodoPagoDeVenta, itemsVenta, etiquetaMetodoPago, diferenciaCobroDeVenta } from '../types';
 import type { Venta } from '../types';
 import { teclaActiva } from '../utils/teclado';
 

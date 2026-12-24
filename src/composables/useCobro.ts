@@ -18,7 +18,7 @@ import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
 import { conWatchdogVerificado, type OpcionesWatchdogVerificado } from '../utils/watchdog';
 import type { MetodoPagoVenta } from '../types';
-import { precioConDescuento } from '../types';
+import { precioConDescuento, diferenciaCobroDeVenta } from '../types';
 import { useUIStore } from '../stores/useUIStore';
 import { useVentasStore } from '../stores/useVentasStore';
 import { useLotesStore } from '../stores/useLotesStore';
@@ -140,6 +140,11 @@ export function useCobro() {
   });
   const denominaciones = DENOMINACIONES;
   const procesandoVenta = ref(false);
+  // Sesión de cobro (frente dinero 2026-12-23): cada apertura del
+  // modal es una sesión. Un cobro que termina tarde solo cierra el
+  // modal y ofrece recibo/deshacer si sigue siendo SU sesión; si ya
+  // se abrió el cobro de la venta siguiente, no lo toca.
+  let sesionCobro = 0;
 
   // P1-C: avisar a useUIStore si el cobro tiene algo tecleado (recibido
   // escrito a mano o conteo de billetes), para que el botón atrás de
@@ -229,6 +234,7 @@ export function useCobro() {
     }
 
     const abrirCobro = () => {
+      sesionCobro += 1;
       cobroModal.total = ventasStore.totalCarrito;
       cobroModal.calcAbierta = false;
       cobroModal.billetes = {};
@@ -386,10 +392,26 @@ export function useCobro() {
     // la misma venta dos veces.
     if (procesandoVenta.value) return;
     procesandoVenta.value = true;
+    ui.cobroProcesando = true;
+    const sesion = sesionCobro;
     // Copia para «Deshacer» el cobro recién hecho (oleada 1, ventas
     // 3): se toma ANTES de vaciar el carrito y solo se restaura si
     // al deshacer el carrito sigue vacío (nunca se pisa el siguiente).
     const copiaCarrito = ventasStore.carrito.map((it) => ({ ...it }));
+    // Aislamiento (frente dinero 2026-12-23): al terminar solo se
+    // vacía el carrito si sigue siendo exactamente el cobrado. Si
+    // cambió durante el proceso (venta siguiente armada por otra
+    // vía), ese carrito no se toca ni se borra su copia local.
+    const carritoCobrado = JSON.stringify(copiaCarrito);
+    const liberarUI = () => {
+      if (JSON.stringify(ventasStore.carrito) === carritoCobrado) {
+        ventasStore.carrito = [];
+        localStorage.removeItem('carritoPro');
+      }
+      if (sesion === sesionCobro) ui.cobroAbierto = false;
+      procesandoVenta.value = false;
+      ui.cobroProcesando = false;
+    };
     const copiaCobro = {
       metodoPago: cobroModal.metodoPago,
       clienteId: cobroModal.clienteId,
@@ -556,10 +578,7 @@ export function useCobro() {
       }
       if (yaGuardada) {
         limpiarIntencion(CLAVE_VENTA_EN_CURSO, ventaId);
-        ventasStore.carrito = [];
-        localStorage.removeItem('carritoPro');
-        ui.cobroAbierto = false;
-        procesandoVenta.value = false;
+        liberarUI();
         toastMsg(`Venta ya estaba guardada: ${fmt(tot)} — no se cobró de nuevo`);
         try {
           if (window.Log) window.Log.evento('venta-ya-guardada', { id: ventaId, total: tot });
@@ -752,7 +771,7 @@ export function useCobro() {
         timeoutMs,
         opcionesVerificacion
       );
-      if (clienteResuelto) {
+      if (clienteResuelto && sesion === sesionCobro) {
         cobroModal.clienteId = clienteResuelto.id;
         cobroModal.clienteNombre = clienteResuelto.nombre;
         cobroModal.clienteNuevoNombre = '';
@@ -794,11 +813,9 @@ export function useCobro() {
       limpiarIntencion(CLAVE_VENTA_EN_CURSO, ventaId);
 
       // Liberar la UI de inmediato (evita "Procesando..." si una
-      // notificacion se queda colgada por red lenta o SW no listo)
-      ventasStore.carrito = [];
-      localStorage.removeItem('carritoPro');
-      ui.cobroAbierto = false;
-      procesandoVenta.value = false;
+      // notificacion se queda colgada por red lenta o SW no listo),
+      // sin tocar la venta siguiente si el carrito ya cambió.
+      liberarUI();
       // «Deshacer» el cobro recién hecho (oleada 1, ventas 3): PIN
       // primero si está activo (sin PIN no hay atajo nuevo; con PIN
       // no se abre agujero), después anularVenta con motivo fijo
@@ -871,20 +888,26 @@ export function useCobro() {
       // Recibo digital: solo si el ajuste está activado. Con recibo,
       // el Deshacer va DENTRO del recibo; sin recibo, en el toast.
       // Nunca los dos.
-      const conRecibo = recibo.ofrecerRecibo(
-        venta,
-        esParcial ? pagoInicial : nDinero(cobroModal.recibido),
-        esFiado ? cobroModal.clienteNombre.trim() : undefined
-      );
-      ui.deshacerVentaRecibo = conRecibo ? deshacerCobro : null;
+      const mismaSesion = sesion === sesionCobro;
+      const conRecibo =
+        mismaSesion &&
+        recibo.ofrecerRecibo(
+          venta,
+          esParcial ? pagoInicial : nDinero(copiaCobro.recibido),
+          esFiado ? (clienteResuelto?.nombre || copiaCobro.clienteNombre).trim() : undefined
+        );
+      if (mismaSesion) ui.deshacerVentaRecibo = conRecibo ? deshacerCobro : null;
+      const diferencia = diferenciaCobroDeVenta(venta);
       const textoExito = guardadaTrasTimeout
         ? `Venta guardada (tardó más de lo normal): ${fmt(tot)} — revisa el historial, no la cobres de nuevo`
         : esParcial
           ? `Venta: pagó ${fmt(pagoInicial)} ahora, debe ${fmt(faltaReal)}`
           : esFiado
-            ? `Venta fiada: ${fmt(tot)} — ${cobroModal.clienteNombre.trim()} debe ${fmt(tot)}`
-            : `Venta exitosa: ${fmt(tot)}` + (vueltoDado > 0 ? ` · Vuelto ${fmt(vueltoDado)}` : '');
-      if (conRecibo) {
+            ? `Venta fiada: ${fmt(tot)} — ${(clienteResuelto?.nombre || copiaCobro.clienteNombre).trim()} debe ${fmt(tot)}`
+            : diferencia > 0
+              ? `Venta registrada: entraron ${fmt(m(tot - diferencia))} de ${fmt(tot)} · Diferencia de cobro ${fmt(diferencia)}`
+              : `Venta exitosa: ${fmt(tot)}` + (vueltoDado > 0 ? ` · Vuelto ${fmt(vueltoDado)}` : '');
+      if (conRecibo || !mismaSesion) {
         toastMsg(textoExito);
       } else {
         toastMsg(textoExito, TOAST.OK, 'Deshacer', deshacerCobro, 8000);
@@ -935,10 +958,17 @@ export function useCobro() {
       }
     } finally {
       procesandoVenta.value = false;
+      ui.cobroProcesando = false;
     }
   }
 
   function cerrarCobro() {
+    // Procesando no se cancela: la venta ya se está registrando y
+    // salir dejaría la venta siguiente expuesta a la finalización.
+    if (procesandoVenta.value) {
+      toastMsg('El cobro se está procesando. Espera a que termine para salir.', TOAST.WARN);
+      return;
+    }
     // P1-C: con algo tecleado pide confirmación antes de descartar.
     ui.cerrarCobro();
   }
@@ -985,6 +1015,7 @@ export function useCobro() {
    * activo, el PIN. Sin tope (o sin superar) la venta pasa directa.
    */
   function confirmarPago() {
+    if (procesandoVenta.value) return;
     if (cobroModal.metodoPago === 'fiado') {
       // Parcial ya cubierto (sumó un billete volviendo atrás): es
       // efectivo con vuelto, nunca un fiado de falta negativa.
@@ -1069,8 +1100,9 @@ export function useCobro() {
     const falta = m(cobroModal.total - recibido);
     if (falta > EPSILON_DINERO) {
       ui.confirmar({
-        titulo: '⚠ Falta dinero',
+        titulo: 'Falta dinero',
         tono: 'warn',
+        textoOk: 'Registrar venta',
         msg:
           'Recibiste ' +
           fmt(recibido) +
@@ -1078,7 +1110,12 @@ export function useCobro() {
           fmt(cobroModal.total) +
           ': faltan ' +
           fmt(falta) +
-          '.\n\n¿Confirmar el cobro completo de todos modos? Si va a deber la falta, cancela y toca «Fiar los ' +
+          '.\n\nSi registras la venta, en caja solo se registrarán los ' +
+          fmt(recibido) +
+          ' recibidos. La diferencia de ' +
+          fmt(falta) +
+          ' quedará registrada en el historial y en el libro, sin contar como efectivo ni como deuda.' +
+          '\n\nSi el cliente va a deber la diferencia, cancela y selecciona «Fiar los ' +
           fmt(falta) +
           ' que faltan».',
         onOk: () => void procesarVenta(),

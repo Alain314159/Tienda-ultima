@@ -5,7 +5,7 @@
  * transacción) sin crear un ciclo entre stores).
  */
 import type { MovCapital, Socio, Venta, Compra, Retiro, MovCaja } from '../types';
-import { esCapitalInicial, clasificarVenta, inalcanzable } from '../types';
+import { esCapitalInicial, clasificarVenta, inalcanzable, efectivoDeVenta } from '../types';
 import { excedeConTolerancia } from '../utils/dinero';
 import { n, m } from '../utils/numero';
 import { db } from '../db';
@@ -40,7 +40,9 @@ export function ventasEfectivo(ventas: Venta[]): number {
         case 'anulada':
           return s;
         case 'vigente':
-          return c.metodo === 'efectivo' ? s + n(v.total) : s;
+          // Lo que entró de verdad: si faltó dinero y se confirmó
+          // igual, entra solo lo recibido, nunca el total.
+          return c.metodo === 'efectivo' ? s + efectivoDeVenta(v) : s;
         default:
           return inalcanzable(c);
       }
