@@ -464,8 +464,11 @@ describe('W5: «La tienda ahora mismo» en local no miente sobre la presencia', 
 
 describe('W5 §11: Ajustes son 6 secciones (+ Borrar aparte)', () => {
   it('el menú tiene 6 filas de sección y Borrar es una acción aparte', () => {
+    // Multi-tienda (2026-12-24): la entrada «Tiendas» aparece una sola
+    // vez en pantalla (destacada con >1 tienda, discreta con 1), pero
+    // en el fuente son dos renderizados excluyentes: 6 + 2.
     const filas = leer('src/components/AjustesModal.vue').match(/data-menu="/g) ?? [];
-    expect(filas).toHaveLength(6);
+    expect(filas).toHaveLength(8);
     expect(leer('src/components/AjustesModal.vue')).not.toContain('MENÚ (7 secciones)');
     expect(leer('docs/MANUAL-USUARIO.md')).toContain('menú corto de 6 filas');
   });

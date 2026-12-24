@@ -249,6 +249,39 @@ button,
   flex: 1;
 }
 
+/* Selector de tienda de la barra (multi-tienda, solo con más de una):
+   mismo lenguaje que los botones de la cabecera, sin brillos. El
+   nombre se recorta con elipsis para no empujar las acciones. */
+.selector-tiendas {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  max-width: 100%;
+  min-width: 0;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  color: #fff;
+  cursor: pointer;
+  padding: 0.4rem 0.65rem;
+  border-radius: 0.65rem;
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  touch-action: manipulation;
+}
+.selector-tiendas:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+.selector-tiendas:active {
+  background: rgba(255, 255, 255, 0.3);
+}
+.selector-tiendas-nombre {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* Indicador de sync del header: punto de color + texto corto, toca para abrir la cuenta nube */
 .sync-ind {
   display: inline-flex;

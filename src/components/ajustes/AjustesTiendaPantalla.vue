@@ -10,7 +10,7 @@
         type="text"
         autocorrect="on"
         autocapitalize="sentences"
-        @change="guardarCfg"
+        @change="guardarNombre"
       />
     </div>
     <div class="set-row">
@@ -150,9 +150,12 @@
  */
 import { useConfigStore } from '../../stores/useConfigStore';
 import { useUIStore } from '../../stores/useUIStore';
+import { renombrarTienda, tiendaActiva } from '../../services/registroTiendas';
+import { toastMsg } from '../../utils/toast';
+import { TOAST } from '../../constants';
 
 defineOptions({ name: 'AjustesTiendaPantalla' });
-defineProps<{
+const props = defineProps<{
   guardarCfg: () => void;
   cambiarTema: (t: 'light' | 'dark' | 'auto') => void;
   cambiarEscalaFont: (delta: number) => void;
@@ -162,4 +165,22 @@ defineProps<{
 const configStore = useConfigStore();
 const ui = useUIStore();
 const cfg = configStore.cfg;
+
+/**
+ * Guardar el nombre también renombra la tienda activa en el registro
+ * multi-tienda: la lista de Ajustes → Tiendas y el selector de la
+ * barra deben decir lo mismo que «Mi tienda». Si el nombre ya lo usa
+ * otra tienda, la configuración se guarda igual y se avisa.
+ */
+function guardarNombre() {
+  props.guardarCfg();
+  const nombre = String(cfg.nombre ?? '').trim();
+  if (!nombre) return;
+  try {
+    const activa = tiendaActiva();
+    if (activa.nombre !== nombre) renombrarTienda(activa.id, nombre);
+  } catch (e) {
+    toastMsg(e instanceof Error && e.message ? e.message : 'No se pudo renombrar la tienda en la lista.', TOAST.WARN);
+  }
+}
 </script>
