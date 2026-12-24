@@ -1092,7 +1092,7 @@ export function useCobro() {
               ? '. Con los ' + fmt(montoFiado) + ' que fía quedaría debiendo '
               : '. Con esta venta de ' + fmt(cobroModal.total) + ' quedaría debiendo ') +
             fmt(veredicto.nuevoSaldo) +
-            '.\n\n¿Permitir la venta fiada de todos modos?',
+            '.\n\nNo es un bloqueo: puedes permitir la venta fiada, cancelar y cobrarla en efectivo, o fiar solo una parte. ¿Permitirla de todos modos?',
           onOk: () => ui.pedirPin(() => void procesarVenta()),
         });
       })();

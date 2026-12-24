@@ -38,6 +38,55 @@
       />
     </div>
 
+    <!-- Dinero dormido: existencia que no rota. Se calcula solo al
+         pedirlo (lee el historial de ventas una vez), no al entrar. -->
+    <div class="card" data-dinero-dormido>
+      <h2 class="card-title"><icon name="package" :size="18" color="var(--pri-txt)"></icon> Dinero dormido</h2>
+      <p class="det">
+        Mercancía con existencia que lleva {{ umbralDormido }} días o más sin venderse (umbral de Ajustes →
+        Notificaciones). Es dinero parado en el estante: aquí ves cuánto es a costo y qué podrías hacer con cada
+        producto. No se cambia ningún precio ni stock desde aquí.
+      </p>
+      <button type="button" class="btn ghost" :disabled="cargandoDormido" @click="verDineroDormido">
+        {{
+          cargandoDormido ? 'Revisando ventas…' : informeDormido ? 'Actualizar informe' : 'Ver productos sin rotación'
+        }}
+      </button>
+      <template v-if="informeDormido">
+        <p v-if="informeDormido.productos.length === 0" class="empty">
+          Nada dormido: todo lo que tiene existencia se ha vendido dentro del umbral.
+        </p>
+        <template v-else>
+          <div class="row total">
+            <span>
+              {{ informeDormido.productos.length }}
+              {{ plural(informeDormido.productos.length, 'producto') }} sin rotación
+            </span>
+            <b>{{ fmt(informeDormido.totalValorCosto) }} a costo</b>
+          </div>
+          <div v-for="d in informeDormido.productos.slice(0, 20)" :key="d.productoId" class="item">
+            <div class="info">
+              <div class="nm">
+                {{ d.nombre }} · {{ fmtCant(d.stock) }} {{ d.unidad || '' }} · {{ fmt(d.valorCosto) }} a costo
+              </div>
+              <div class="det">
+                {{
+                  d.nuncaVendido
+                    ? 'Nunca se ha vendido; entró hace ' + d.diasSinVender + ' días'
+                    : 'Última venta hace ' + d.diasSinVender + ' días'
+                }}
+                · precio {{ fmt(d.precio) }}
+              </div>
+              <div class="det">Sugerencia: {{ d.sugerencia }}</div>
+            </div>
+          </div>
+          <p v-if="informeDormido.productos.length > 20" class="det">
+            Se muestran los 20 de mayor valor a costo, de {{ informeDormido.productos.length }} en total.
+          </p>
+        </template>
+      </template>
+    </div>
+
     <!-- Conteo a medias (frente 44): el borrador vive solo en este
          teléfono; al volver a Inventario se ofrece seguir o descartar. -->
     <div v-if="conteoAMedias && !conteoAbierto" class="card">
@@ -332,6 +381,7 @@
             autocomplete="off"
           />
           <button type="button" class="btn ok" @click="guardarPrecioFila(g)">Guardar precio</button>
+          <HistorialCambiosRegistro tabla="productos" :registro-id="g.id" />
         </div>
       </div>
     </div>
@@ -422,6 +472,60 @@
       </DialogPortal>
     </DialogRoot>
 
+    <!-- Vista previa CSV: nada se crea hasta confirmar viendo qué
+         entra, qué filas tienen error y que todo nace sin stock. -->
+    <DialogRoot :open="!!vistaPreviaCsv" @update:open="onOpenChangeVistaPreviaCsv">
+      <DialogPortal>
+        <DialogOverlay class="modal no-print" />
+        <DialogContent class="modal-box">
+          <DialogTitle as="div" class="modal-title">Revisar importación CSV</DialogTitle>
+          <DialogDescription as="p" class="texto-09">
+            Se crearían {{ vistaPreviaCsv?.filas.length ?? 0 }}
+            {{ plural(vistaPreviaCsv?.filas.length ?? 0, 'producto') }} sin stock y sin coste, como todo producto nuevo.
+            La existencia y el coste entrarán después con una compra.
+            <template v-if="(vistaPreviaCsv?.conCostoOStockIgnorado ?? 0) > 0">
+              En {{ vistaPreviaCsv?.conCostoOStockIgnorado }}
+              {{ plural(vistaPreviaCsv?.conCostoOStockIgnorado ?? 0, 'fila') }} el archivo trae costo o stock: se
+              ignoran a propósito, no se crea existencia desde el CSV.
+            </template>
+          </DialogDescription>
+          <div v-for="f in vistaPreviaCsv?.filas.slice(0, 20)" :key="f.linea" class="row">
+            <span
+              >Línea {{ f.linea }} · {{ f.nombre }}<span v-if="f.nota" class="det"> · Nota: {{ f.nota }}</span></span
+            >
+            <b>{{ fmt(f.precio) }}</b>
+          </div>
+          <p v-if="(vistaPreviaCsv?.filas.length ?? 0) > 20" class="det">
+            …y {{ (vistaPreviaCsv?.filas.length ?? 0) - 20 }} productos más.
+          </p>
+          <template v-if="vistaPreviaCsv?.errores.length">
+            <h3 class="card-title">Filas que no se importarán ({{ vistaPreviaCsv.errores.length }})</h3>
+            <div v-for="e in vistaPreviaCsv.errores.slice(0, 20)" :key="e.linea" class="row">
+              <span>Línea {{ e.linea }}</span
+              ><span class="det">{{ e.mensaje }}</span>
+            </div>
+            <p v-if="vistaPreviaCsv.errores.length > 20" class="det">
+              …y {{ vistaPreviaCsv.errores.length - 20 }} errores más. Corrige el archivo y vuelve a importarlo si
+              quieres esas filas.
+            </p>
+          </template>
+          <button
+            type="button"
+            class="btn pri"
+            :disabled="!vistaPreviaCsv?.filas.length || importandoCsv"
+            @click="confirmarImportarCSV"
+          >
+            {{
+              importandoCsv ? 'Importando…' : 'Crear ' + (vistaPreviaCsv?.filas.length ?? 0) + ' productos sin stock'
+            }}
+          </button>
+          <button type="button" class="btn ghost" :disabled="importandoCsv" @click="vistaPreviaCsv = null">
+            Cancelar, no importar nada
+          </button>
+        </DialogContent>
+      </DialogPortal>
+    </DialogRoot>
+
     <!-- SHARE SHEET -->
     <!-- R3 P1: diálogo reka-ui (trampa de foco, Escape y retorno de
          foco): antes eran dos divs caseros sin role ni teclado. -->
@@ -503,6 +607,10 @@ import { toastMsg } from '../utils/toast';
 import { teclaActiva } from '../utils/teclado';
 import { useFormularioProducto } from './inventario/useFormularioProducto';
 import MermaAjuste from '../components/MermaAjuste.vue';
+import HistorialCambiosRegistro from '../components/HistorialCambiosRegistro.vue';
+import { useConfigStore } from '../stores/useConfigStore';
+import { informeDineroDormido, type InformeDineroDormido } from '../services/dineroDormido';
+import type { VistaPreviaCSV } from '../services/csv';
 import { descartarBorradorConteo, leerBorradorConteo, progresoConteo } from '../services/conteo';
 
 // Sesión de conteo en chunk perezoso: solo se descarga al abrirla.
@@ -519,6 +627,7 @@ try {
 const ui = useUIStore();
 const productosStore = useProductosStore();
 const lotesStore = useLotesStore();
+const configStore = useConfigStore();
 
 const { busqProd, mostrarArchivados, filtroStock } = storeToRefs(ui);
 const { formatStock, badgeStock, txtBadge } = productosStore;
@@ -633,6 +742,12 @@ async function exportarCSV() {
   }
 }
 
+const informeDormido = ref<InformeDineroDormido | null>(null);
+const cargandoDormido = ref(false);
+const vistaPreviaCsv = ref<VistaPreviaCSV | null>(null);
+const textoCsvPendiente = ref('');
+const importandoCsv = ref(false);
+
 async function importarCSV(e: Event) {
   const input = e.target as HTMLInputElement;
   const archivo = input.files && input.files[0];
@@ -640,25 +755,61 @@ async function importarCSV(e: Event) {
   if (!archivo) return;
   try {
     const texto = await archivo.text();
+    const { vistaPreviaImportacionCSV } = await import('../services/csv');
+    vistaPreviaCsv.value = await vistaPreviaImportacionCSV(texto);
+    textoCsvPendiente.value = texto;
+  } catch (err) {
+    if (esFalloCargaCsv(err)) toastMsg(MSG_CSV_SIN_CARGAR, TOAST.BAD);
+    else mostrarError(err);
+  }
+}
+
+function onOpenChangeVistaPreviaCsv(open: boolean) {
+  if (!open && !importandoCsv.value) vistaPreviaCsv.value = null;
+}
+
+async function confirmarImportarCSV() {
+  if (!vistaPreviaCsv.value?.filas.length || importandoCsv.value) return;
+  importandoCsv.value = true;
+  try {
     const { importarProductosCSV } = await import('../services/csv');
-    const resultado = await importarProductosCSV(texto);
+    const resultado = await importarProductosCSV(textoCsvPendiente.value);
     await recargarStores('productos', 'lotes');
-    const detalle = resultado.errores
-      .slice(0, 2)
-      .map((x) => 'línea ' + x.linea + ': ' + x.mensaje)
-      .join('; ');
-    const erroresTxt = resultado.errores.length
-      ? ' · ' + resultado.errores.length + ' ' + plural(resultado.errores.length, 'fila') + ' con error: ' + detalle
-      : '';
+    vistaPreviaCsv.value = null;
+    textoCsvPendiente.value = '';
+    informeDormido.value = null;
     toastMsg(
-      resultado.creados > 0
-        ? 'Importados ' + resultado.creados + ' ' + plural(resultado.creados, 'producto') + erroresTxt
-        : 'No se importó nada' + erroresTxt,
-      resultado.creados > 0 ? TOAST.OK : TOAST.BAD
+      'Creados ' +
+        resultado.creados +
+        ' ' +
+        plural(resultado.creados, 'producto') +
+        ' sin stock. Registra una compra para darles existencia y coste.',
+      TOAST.OK
     );
   } catch (err) {
     if (esFalloCargaCsv(err)) toastMsg(MSG_CSV_SIN_CARGAR, TOAST.BAD);
     else mostrarError(err);
+  } finally {
+    importandoCsv.value = false;
+  }
+}
+
+// ===== DINERO DORMIDO =====
+const umbralDormido = computed(() => Math.max(1, Math.floor(Number(configStore.cfg.umbralSinMovimientoDias) || 60)));
+
+async function verDineroDormido() {
+  if (cargandoDormido.value) return;
+  cargandoDormido.value = true;
+  try {
+    await Promise.all([productosStore.asegurarProductos(), lotesStore.asegurarLotes()]);
+    const ventas = await db.ventas.toArray();
+    informeDormido.value = informeDineroDormido(productosStore.productos, lotesStore.lotes, ventas, {
+      umbralDias: umbralDormido.value,
+    });
+  } catch (err) {
+    mostrarError(err, { contexto: 'No se pudo revisar qué productos no rotan' });
+  } finally {
+    cargandoDormido.value = false;
   }
 }
 

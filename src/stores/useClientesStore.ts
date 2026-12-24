@@ -79,6 +79,26 @@ export function superaLimiteCredito(
   return { excede: nuevoSaldo > tope + EPSILON_DINERO, nuevoSaldo };
 }
 
+export type EstadoLimiteCredito = 'sin-limite' | 'con-margen' | 'cerca' | 'excedido';
+
+/**
+ * Estado del límite para mostrarlo en la ficha y la lista: cuánto margen
+ * queda antes del tope. «Cerca» desde el 80 % del tope. Es solo aviso:
+ * vender por encima sigue siendo decisión del dueño al cobrar.
+ */
+export function estadoLimiteCredito(
+  saldoPendiente: number,
+  limite?: number | null
+): { estado: EstadoLimiteCredito; margen: number } {
+  const tope = n(limite);
+  const saldo = m(n(saldoPendiente));
+  if (!isFinite(tope) || tope <= 0) return { estado: 'sin-limite', margen: 0 };
+  const margen = m(tope - saldo);
+  if (saldo > tope + EPSILON_DINERO) return { estado: 'excedido', margen };
+  if (saldo >= tope * 0.8) return { estado: 'cerca', margen };
+  return { estado: 'con-margen', margen };
+}
+
 /**
  * Resultado esperado de unir dos clientes (misma regla en unir y en
  * deshacer): nombre con más tildes; teléfono/notas rellenan huecos;

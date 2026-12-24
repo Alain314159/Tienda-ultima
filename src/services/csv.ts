@@ -4,18 +4,18 @@
  * - Exportar: el catálogo a CSV (nombre, precio, costo, stock, codigo)
  *   para revisarlo fuera de la app. El costo es el del lote más reciente
  *   del producto (0 si no tiene lotes); el stock, la existencia actual.
- * - Importar: crea productos desde un CSV con esas mismas columnas.
- *   Cada fila válida se importa; cada fila con error se reporta y NO se
- *   importa (todo o nada por fila). Si el archivo es inválido (sin
- *   cabecera válida o sin productos), no se importa nada.
- *   `codigo` es opcional (vacío si falta): los archivos viejos sin esa
- *   columna se importan igual (R4 P4).
+ * - Importar: crea productos desde un CSV con esas mismas columnas,
+ *   siempre con vista previa: nada se crea hasta que el dueño confirma
+ *   viendo qué entra y qué filas tienen error. Cada fila válida se
+ *   importa; cada fila con error se reporta y NO se importa (todo o
+ *   nada por fila). Si el archivo es inválido (sin cabecera válida o
+ *   sin productos), no se importa nada. `codigo` y `nota` son
+ *   opcionales: los archivos viejos sin esas columnas se importan igual.
  *
- * El stock importado entra como lote de existencia inicial (sin compra):
- * el producto queda vendible de inmediato, pero NO se registra una
- * compra ni se mueve la caja ni se genera asiento — la importación no
- * toca la contabilidad. Si el stock importado no corresponde a una
- * compra real, el valor del inventario sube sin su compra asociada.
+ * El producto importado nace SIN stock y SIN coste, como todo producto
+ * nuevo: las columnas `costo` y `stock` del archivo se leen solo para
+ * avisar en la vista previa de que se ignoran. La existencia y el coste
+ * entran después por una compra real, que es la que mueve caja y libro.
  *
  * El CSV lo lee y lo escribe PapaParse (librería estándar): respeta
  * RFC 4180, incluidos los campos entre comillas con saltos de línea
@@ -42,6 +42,8 @@ export interface FilaCSV {
   stock: number;
   /** Código de barras (opcional, vacío si el archivo no trae la columna). */
   codigo: string;
+  /** Nota interna (opcional, vacía si el archivo no trae la columna). */
+  nota: string;
 }
 
 /** Fila con error: se reporta y no se importa. */
@@ -58,6 +60,15 @@ export interface ResultadoParseoCSV {
 export interface ResultadoImportacionCSV {
   creados: number;
   errores: ErrorCSV[];
+}
+
+/** Vista previa: lo que entraría y lo que no, sin tocar la base. */
+export interface VistaPreviaCSV {
+  /** Filas que se crearían al confirmar (sin duplicados). */
+  filas: FilaCSV[];
+  errores: ErrorCSV[];
+  /** Filas válidas cuyo costo/stock del archivo se ignorará (nace sin stock). */
+  conCostoOStockIgnorado: number;
 }
 
 /** Error de archivo inválido: no se importa nada. */
@@ -172,6 +183,7 @@ export function parsearCSVProductos(texto: string): ResultadoParseoCSV {
   const idxCosto = columnas.indexOf('costo');
   const idxStock = columnas.indexOf('stock');
   const idxCodigo = columnas.indexOf('codigo');
+  const idxNota = columnas.indexOf('nota');
   if (lineas.length === 1) throw new Error(ERROR_CSV_SIN_PRODUCTOS);
 
   const filas: FilaCSV[] = [];
@@ -203,6 +215,7 @@ export function parsearCSVProductos(texto: string): ResultadoParseoCSV {
     const costoTxt = idxCosto === -1 ? '' : (campos[idxCosto] || '').trim();
     const stockTxt = idxStock === -1 ? '' : (campos[idxStock] || '').trim();
     const codigoTxt = idxCodigo === -1 ? '' : desescaparFormula((campos[idxCodigo] || '').trim());
+    const notaTxt = idxNota === -1 ? '' : desescaparFormula((campos[idxNota] || '').trim());
 
     if (!nombre) {
       errores.push({ linea: lineaNum, mensaje: 'Nombre vacío' });
@@ -233,7 +246,19 @@ export function parsearCSVProductos(texto: string): ResultadoParseoCSV {
       errores.push({ linea: lineaNum, mensaje: 'Código demasiado largo (máx. 50 caracteres)' });
       continue;
     }
-    filas.push({ linea: lineaNum, nombre, precio: m(precio), costo: m(costo), stock: m(stock), codigo: codigoTxt });
+    if (notaTxt.length > 500) {
+      errores.push({ linea: lineaNum, mensaje: 'Nota demasiado larga (máx. 500 caracteres)' });
+      continue;
+    }
+    filas.push({
+      linea: lineaNum,
+      nombre,
+      precio: m(precio),
+      costo: m(costo),
+      stock: m(stock),
+      codigo: codigoTxt,
+      nota: notaTxt,
+    });
   }
   // Cabecera sola (con o sin líneas vacías detrás): antes lo cazaba el
   // `lineas.length === 1` porque Papa borraba las vacías; sin saltarlas
@@ -245,18 +270,13 @@ export function parsearCSVProductos(texto: string): ResultadoParseoCSV {
 // ===== IMPORTACIÓN =====
 
 /**
- * Importa productos desde un CSV: crea el producto y, si trae stock,
- * su lote de existencia inicial. Todo o nada por fila válida; las filas
- * con error (incluidos los nombres duplicados, contra el catálogo o
- * dentro del propio archivo) se reportan y no se importan. El archivo
- * inválido lanza Error y no importa nada.
+ * Vista previa de la importación: parsea, marca duplicados (contra el
+ * catálogo y dentro del archivo) y NO escribe nada. La vista la muestra
+ * y solo al confirmar se llama a importarProductosCSV con el mismo texto.
  */
-export async function importarProductosCSV(texto: string): Promise<ResultadoImportacionCSV> {
+export async function vistaPreviaImportacionCSV(texto: string): Promise<VistaPreviaCSV> {
   const { filas, errores } = parsearCSVProductos(texto);
   const erroresFinal = errores.slice();
-
-  // Anti-duplicados (misma regla que guardarProducto): contra el
-  // catálogo y dentro del propio archivo, con el nombre normalizado.
   const existentes = new Set(
     (await db.productos.toArray()).filter((p) => !p.archivado).map((p) => (p.nombre || '').toLowerCase())
   );
@@ -266,40 +286,41 @@ export async function importarProductosCSV(texto: string): Promise<ResultadoImpo
     const nombreNormalizado = normalizarNombreProducto(f.nombre);
     const clave = nombreNormalizado.toLowerCase();
     if (existentes.has(clave) || vistos.has(clave)) {
-      erroresFinal.push({ linea: f.linea, mensaje: 'Ya existe un producto con ese nombre' });
+      erroresFinal.push({ linea: f.linea, mensaje: 'Ya existe un producto con ese nombre: no se crea otro' });
       continue;
     }
     vistos.add(clave);
     validas.push({ ...f, nombre: nombreNormalizado });
   }
+  return {
+    filas: validas,
+    errores: erroresFinal.sort((a, b) => a.linea - b.linea),
+    conCostoOStockIgnorado: validas.filter((f) => f.costo > 0 || f.stock > 0).length,
+  };
+}
 
-  if (validas.length > 0) {
-    const ahora = new Date().toISOString();
-    await db.transaction('rw', [db.productos, db.lotes, db.cambios], async () => {
-      for (const f of validas) {
-        const id = genId('p');
+/**
+ * Importa productos desde un CSV ya confirmado en la vista previa.
+ * Cada producto nace sin stock y sin coste (sin lote): la existencia
+ * entra por una compra. Revalida contra el catálogo fresco, por si algo
+ * cambió entre la vista previa y la confirmación.
+ */
+export async function importarProductosCSV(texto: string): Promise<ResultadoImportacionCSV> {
+  const previa = await vistaPreviaImportacionCSV(texto);
+  if (previa.filas.length > 0) {
+    await db.transaction('rw', [db.productos, db.cambios], async () => {
+      for (const f of previa.filas) {
         await P(db.productos, {
-          id,
+          id: genId('p'),
           nombre: f.nombre,
           precio: f.precio,
           codigo: f.codigo,
+          nota: f.nota,
           stockMinimo: 5,
           archivado: false,
         });
-        if (f.stock > 0) {
-          await P(db.lotes, {
-            id: genId('l'),
-            productoId: id,
-            productoNombre: f.nombre,
-            cantidadInicial: f.stock,
-            cantidadVendida: 0,
-            costo: f.costo,
-            fecha: ahora,
-          });
-        }
       }
     });
   }
-
-  return { creados: validas.length, errores: erroresFinal.sort((a, b) => a.linea - b.linea) };
+  return { creados: previa.filas.length, errores: previa.errores };
 }
