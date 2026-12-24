@@ -473,17 +473,21 @@ export interface ResultadoConfirmacionBundle {
  *    Ventas) -> NO se llama `ready()` (P2-6, revisión oleada 1,
  *    decisión del coordinador): un bundle que ni montó no se
  *    confirma; el plugin revierte al vencer su timeout.
+ *
+ * La precarga de Ventas la inyecta quien llama (`main.ts`): `sync/`
+ * no importa vistas. Importarla aquí cerraba un ciclo
+ * (stores -> ota -> vista -> stores) en cuanto un store empezó a
+ * disparar la comprobación OTA al sincronizar (18 violaciones de
+ * dependency-cruiser, CI 51483564327).
  */
-export async function confirmarBundleCuandoSirva(
-  opciones: {
-    /** Solo tests: señal de arranque inyectada. */
-    esperarArranque?: () => Promise<ArranqueUtil>;
-    /** Solo tests: precarga de Ventas inyectada. */
-    precargarVentas?: () => Promise<unknown>;
-    /** Solo tests: tope interno. */
-    timeoutMs?: number;
-  } = {}
-): Promise<ResultadoConfirmacionBundle> {
+export async function confirmarBundleCuandoSirva(opciones: {
+  /** Solo tests: señal de arranque inyectada. */
+  esperarArranque?: () => Promise<ArranqueUtil>;
+  /** Precarga del chunk de Ventas, inyectada por `main.ts`. */
+  precargarVentas: () => Promise<unknown>;
+  /** Solo tests: tope interno. */
+  timeoutMs?: number;
+}): Promise<ResultadoConfirmacionBundle> {
   if (!esNativo()) return { confirmado: false, motivo: 'web' };
   await cargarEstadoOta();
   const timeoutMs = opciones.timeoutMs ?? TOPE_CONFIRMACION_MS;
@@ -496,7 +500,7 @@ export async function confirmarBundleCuandoSirva(
     (senal) => ({ tipo: 'arranque', senal }) as Evento,
     () => ({ tipo: 'arranque', senal: { ok: false, fallosCarga: ['arranque'], ms: timeoutMs } }) as Evento
   );
-  const promesaVentas: Promise<Evento> = (opciones.precargarVentas ?? (() => import('../views/VentasView.vue')))().then(
+  const promesaVentas: Promise<Evento> = opciones.precargarVentas().then(
     () => ({ tipo: 'ventas-ok' }) as Evento,
     () => ({ tipo: 'ventas-fallo' }) as Evento
   );
