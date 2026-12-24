@@ -14,6 +14,12 @@
       <button class="btn pri u-83e2274a" @click="abrirCrearProducto()">
         <icon name="tag" :size="16" color="#fff"></icon> Crear producto
       </button>
+      <!-- Conteo físico guiado (frente 44): sesión uno a uno tecleando
+           lo contado; el ajuste suelto por producto se queda en la
+           fila (⋯ → Ajustar stock) y en Caja. -->
+      <button class="btn ok u-83e2274a" @click="abrirConteo(false)">
+        <icon name="package" :size="16" color="#fff"></icon> Contar mercancía
+      </button>
       <!-- Lo diario delante (2026-12-22): CSV y compartir precios son
            ocasionales y viven en este menú plegado, no junto a Crear. -->
       <details class="u-531f9f01">
@@ -31,6 +37,22 @@
         @change="importarCSV"
       />
     </div>
+
+    <!-- Conteo a medias (frente 44): el borrador vive solo en este
+         teléfono; al volver a Inventario se ofrece seguir o descartar. -->
+    <div v-if="conteoAMedias && !conteoAbierto" class="card">
+      <p>Tienes un conteo a medias: {{ conteoAMedias.contados }} de {{ conteoAMedias.total }} contados.</p>
+      <div class="grid2">
+        <button type="button" class="btn pri" @click="abrirConteo(true)">Seguir contando</button>
+        <button type="button" class="btn ghost" @click="pedirDescartarConteo">Descartar</button>
+      </div>
+    </div>
+    <ConteoSesion
+      v-if="conteoAbierto"
+      :abrir-contando="conteoAbrirContando"
+      @cerrar="cerrarConteo"
+      @actualizado="cargarConteoAMedias"
+    />
 
     <!-- Ajuste de stock desde Inventario (2026-12-22): el mismo
          formulario de Caja, con el producto de la fila ya elegido. -->
@@ -457,7 +479,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, watch } from 'vue';
+import { ref, computed, defineAsyncComponent, onMounted, watch } from 'vue';
 import { mostrarError } from '../utils/errorClaro';
 import { useDialogoLocal } from '../composables/useDialogoLocal';
 import { useRouter } from 'vue-router';
@@ -481,6 +503,10 @@ import { toastMsg } from '../utils/toast';
 import { teclaActiva } from '../utils/teclado';
 import { useFormularioProducto } from './inventario/useFormularioProducto';
 import MermaAjuste from '../components/MermaAjuste.vue';
+import { descartarBorradorConteo, leerBorradorConteo, progresoConteo } from '../services/conteo';
+
+// Sesión de conteo en chunk perezoso: solo se descarga al abrirla.
+const ConteoSesion = defineAsyncComponent(() => import('../components/ConteoSesion.vue'));
 
 // Router capturado en setup: useRouter() dentro de un handler de
 // click pierde el contexto de inyección y no navega (oleada 2).
@@ -507,7 +533,46 @@ onMounted(() => {
   if (ui.filtroStockDesdeFuera) ui.filtroStockDesdeFuera = false;
   else ui.setFiltroStock('con-existencia');
   void Promise.all([productosStore.asegurarProductos(), lotesStore.asegurarLotes()]);
+  void cargarConteoAMedias();
 });
+
+// ===== CONTEO FÍSICO GUIADO (frente 44) =====
+const conteoAbierto = ref(false);
+const conteoAbrirContando = ref(false);
+const conteoAMedias = ref<{ contados: number; total: number } | null>(null);
+
+async function cargarConteoAMedias() {
+  try {
+    const borrador = await leerBorradorConteo();
+    conteoAMedias.value = borrador ? progresoConteo(borrador) : null;
+  } catch {
+    conteoAMedias.value = null;
+  }
+}
+
+function abrirConteo(contando: boolean) {
+  conteoAbrirContando.value = contando;
+  conteoAbierto.value = true;
+}
+
+function cerrarConteo() {
+  conteoAbierto.value = false;
+  void cargarConteoAMedias();
+}
+
+function pedirDescartarConteo() {
+  ui.confirmar({
+    titulo: 'Descartar el conteo',
+    tono: 'bad',
+    msg: 'Se borra lo contado en esta sesión. Lo ya aplicado no se toca. ¿Descartar el conteo?',
+    textoOk: 'Descartar',
+    onOk: async () => {
+      await descartarBorradorConteo();
+      conteoAMedias.value = null;
+      toastMsg('Conteo descartado');
+    },
+  });
+}
 
 // ===== RESUMEN =====
 const valorInventario = computed(() => lotesStore.valorInventario);

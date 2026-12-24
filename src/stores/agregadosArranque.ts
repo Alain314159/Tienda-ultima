@@ -45,6 +45,8 @@ import {
 } from '../utils/fecha';
 import { cuentaEnPeriodoActual } from '../services/conflictos';
 import { sumaGananciaCierresDe, ultimoCierreVigente } from '../services/cierres';
+import { aporteGananciaAjuste } from '../services/aporteAjustes';
+import type { Lote } from '../types';
 import type { BucketVentas, ProductoTop } from '../composables/useGraficos';
 
 export interface AgregadosArranque {
@@ -65,7 +67,7 @@ export interface AgregadosArranque {
   };
   compras: { total: number; periodo: number };
   gastos: { total: number; periodo: number; porCategoria: { cat: string; monto: number }[] };
-  ajustes: { mermasPeriodo: number; sobrantesPeriodoIds: string[] };
+  ajustes: { mermasPeriodo: number; sobrantesPeriodoIds: string[]; aporteAjustesPeriodo: number };
   movCaja: { neto: number; ajustesArqueoPeriodo: number };
   capital: { aportes: number; inicialFila: number };
   retiros: { total: number; capital: number; ganancia: number };
@@ -162,7 +164,7 @@ export async function calcularAgregadosArranque(
     },
     compras: { total: 0, periodo: 0 },
     gastos: { total: 0, periodo: 0, porCategoria: [] },
-    ajustes: { mermasPeriodo: 0, sobrantesPeriodoIds: [] },
+    ajustes: { mermasPeriodo: 0, sobrantesPeriodoIds: [], aporteAjustesPeriodo: 0 },
     movCaja: { neto: 0, ajustesArqueoPeriodo: 0 },
     capital: { aportes: 0, inicialFila: 0 },
     retiros: { total: 0, capital: 0, ganancia: 0 },
@@ -261,15 +263,25 @@ export async function calcularAgregadosArranque(
     .map(([cat, monto]) => ({ cat, monto: m(monto) }))
     .sort((x, y) => y.monto - x.monto);
 
+  // Lotes origen de sobrantes, solo para valorar compensatorios
+  // viejos sin aporteGanancia en el aporte del período.
+  const lotesPorOrigen = new Map<string, Lote>();
+  await intentar('lotes', () =>
+    db.lotes.each((l) => {
+      if (l.compraId && l.compraId.startsWith('aj-')) lotesPorOrigen.set(l.compraId, l);
+    })
+  );
   await intentar('ajustes', () =>
     db.ajustes.each((aj) => {
       contar('ajustes');
       if (!enPeriodo(aj.fecha)) return;
       if (n(aj.cantidad) < 0) a.ajustes.mermasPeriodo += n(aj.costoPerdida);
       else if (n(aj.cantidad) > 0) a.ajustes.sobrantesPeriodoIds.push(aj.id);
+      a.ajustes.aporteAjustesPeriodo += aporteGananciaAjuste(aj, lotesPorOrigen);
     })
   );
   a.ajustes.mermasPeriodo = m(a.ajustes.mermasPeriodo);
+  a.ajustes.aporteAjustesPeriodo = m(a.ajustes.aporteAjustesPeriodo);
 
   await intentar('movCaja', () =>
     db.movCaja.each((x) => {

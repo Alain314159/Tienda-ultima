@@ -47,6 +47,16 @@
  * idempotente y sync con cursor comprobado/deshacer importación.
  * Presupuesto de entrada 778 → 791 KiB (medido + ~1 %).
  *
+ * Frente 44 conteo físico (2026-12-24): entrada 786,92 KiB (dentro,
+ * se queda), dist 2.407,59 KiB y zip OTA 1.021,46 KiB. Lo que entra
+ * es la sesión de conteo como chunk perezoso (ConteoSesion ~24 KiB
+ * JS + ~4 KiB CSS, fuera de la entrada: solo se descarga al abrir
+ * «Contar mercancía» y viaja en el precache como el resto de vistas)
+ * más el servicio de conteo/aporte en chunks existentes. Debe viajar
+ * en cada OTA porque es una función de la app, no un extra opcional.
+ * Presupuesto dist 2.396 → 2.432 KiB y zip 1.015 → 1.032 KiB
+ * (medido + ~1 %).
+ *
  * Uso:
  *   node scripts/presupuestos-build.mjs [dist]
  *   node scripts/presupuestos-build.mjs [dist] --zip ota-dist/bundle.zip
@@ -61,10 +71,10 @@ const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const PRESUPUESTO_ENTRADA_KIB = 791;
 
 /** Presupuesto del dist completo sin comprimir (proxy del zip OTA), en KiB. */
-export const PRESUPUESTO_DIST_KIB = 2396;
+export const PRESUPUESTO_DIST_KIB = 2432;
 
 /** Presupuesto del zip OTA real, en KiB (solo con --zip en deploy). */
-export const PRESUPUESTO_ZIP_KIB = 1015;
+export const PRESUPUESTO_ZIP_KIB = 1032;
 
 /**
  * Archivos que index.html carga de forma síncrona: script module,

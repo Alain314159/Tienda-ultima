@@ -45,4 +45,23 @@ export interface Ajuste {
    * versión anterior se ve como un ajuste normal fechado hoy.
    */
   corrigeA?: string;
+  /**
+   * Conteo físico guiado (frente 44): sesión que originó el ajuste y
+   * foto esperado/contado al contar. Viajan por sync y respaldo dentro
+   * de la fila (campos opcionales, sin migración): el resumen del
+   * conteo se reconstruye desde estos ajustes aunque se pierda el
+   * borrador local de la sesión. Ausentes = ajuste suelto de siempre.
+   */
+  conteoId?: string;
+  esperado?: number;
+  contado?: number;
+  /**
+   * Solo en la fila compensatoria (`corrigeA`): cuánto mueve la
+   * ganancia del período en que cae (frente 44). Sin este campo, un
+   * compensatorio positivo se leería como sobrante (no suma) y uno
+   * negativo como merma (resta), y corregir una merma cerrada a
+   * menos o un sobrante de cierre nuevo a menos descuadraría el
+   * acumulado. Ausente en compensatorios viejos = regla clásica.
+   */
+  aporteGanancia?: number;
 }

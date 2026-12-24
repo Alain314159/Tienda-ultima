@@ -33,7 +33,7 @@
  */
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
-import type { Ajuste, CorreccionAjuste, Lote, LoteUsado } from '../types';
+import type { Ajuste, Cierre, CorreccionAjuste, Lote, LoteUsado } from '../types';
 import {
   MOTIVO_CORRECCION_MAX,
   MOTIVO_CORRECCION_PRESELECCIONADO,
@@ -48,6 +48,8 @@ import { db } from '../db';
 import { crearEnPeriodo, ordenarPorFecha } from '../utils/fecha';
 import { assertFechaEnPeriodoActual, fechaEnPeriodoCerrado } from '../utils/periodo';
 import { compararLotesFIFO } from '../services/fifo';
+import { esCierreVigente, rangoMsCierre } from '../services/cierres';
+import { fechaMs } from '../utils/fecha';
 import { useConfigStore } from './useConfigStore';
 import { crearRegistroCargas } from './cargaPerezosa';
 import { agregadoVigente, agregadosArranque } from './agregadosArranque';
@@ -60,6 +62,9 @@ export interface ResultadoRegistrarAjuste {
   ajuste: Ajuste;
   /** Pérdida a costo si fue merma; 0 si fue sobrante. */
   costoPerdida: number;
+  /** true si el id determinista ya existía y no se reaplicó el efecto
+   * (conteo reanudado tras un apagón, doble toque, sync parcial). */
+  yaExistia?: boolean;
 }
 
 /** Resultado de corregir un ajuste. `sinCambio` = no-op (doble toque). */
@@ -539,6 +544,16 @@ export const useAjustesStore = defineStore('ajustes', () => {
    * `cantidad` va con signo (− quita, + añade); `costoUnitario` solo
    * aplica al añadir (sobrante). Revalida período y existencia
    * contra la BD fresca dentro de la transacción.
+   *
+   * Conteo guiado (frente 44): con `id` determinista
+   * (`ajc-<sesionId>-<productoId>`) el registro es idempotente de
+   * verdad, no solo de id: dentro de la transacción, si el ajuste ya
+   * existe se salta el efecto entero (reanudar tras un apagón,
+   * aplicar dos veces o que el ajuste llegue por sync antes de
+   * reanudar da el mismo resultado, una sola vez). Única reparación:
+   * sobrante cuyo ajuste existe pero cuyo lote no (llegó uno sin el
+   * otro por sync) crea el lote determinista `loteId` y nada más.
+   * `conteoId/esperado/contado` quedan en la fila y viajan con ella.
    */
   async function registrarAjuste(datos: {
     productoId: string;
@@ -547,6 +562,11 @@ export const useAjustesStore = defineStore('ajustes', () => {
     cantidad: number;
     motivo: string;
     costoUnitario?: number | null;
+    id?: string;
+    loteId?: string;
+    conteoId?: string;
+    esperado?: number;
+    contado?: number;
   }): Promise<ResultadoRegistrarAjuste> {
     const cant = q(datos.cantidad);
     if (!datos.productoId) throw new Error('Selecciona producto');
@@ -561,21 +581,56 @@ export const useAjustesStore = defineStore('ajustes', () => {
     }
     const motivo = datos.motivo || (cant > 0 ? 'sobrante' : 'merma');
     const ajuste: Ajuste = {
-      id: genId('a'),
+      id: datos.id || genId('a'),
       fecha: ahora,
       productoId: datos.productoId,
       productoNombre: datos.productoNombre || '',
       cantidad: cant,
       motivo,
       costoPerdida: 0,
+      ...(datos.conteoId ? { conteoId: datos.conteoId } : {}),
+      ...(datos.esperado !== undefined ? { esperado: q(datos.esperado) } : {}),
+      ...(datos.contado !== undefined ? { contado: q(datos.contado) } : {}),
     };
     let costoPerdida = 0;
+    let yaExistia = false;
+    let ajusteFinal = ajuste;
     await db.transaction('rw', db.ajustes, db.lotes, db.cambios, async () => {
       // Barrera en la escritura: el período pudo avanzar entre la
       // confirmación y la transacción.
       assertFechaEnPeriodo(new Date().toISOString());
       const lotes = await db.lotes.where('productoId').equals(datos.productoId).toArray();
       const t = nuevoTrabajo(lotes);
+      if (datos.id) {
+        const previo = await db.ajustes.get(datos.id);
+        if (previo) {
+          if (previo.productoId !== datos.productoId) {
+            throw new Error('Ese ajuste ya existe para otro producto. Revisa el conteo e inténtalo de nuevo.');
+          }
+          yaExistia = true;
+          ajusteFinal = previo;
+          costoPerdida = n(previo.costoPerdida);
+          // Reparación de sync parcial: sobrante sin su lote. Se crea
+          // solo el lote (determinista); el ajuste no se reescribe.
+          if (n(previo.cantidad) > 0 && !loteOrigen(t.lotes, previo.id)) {
+            fijarLoteSobrante(
+              t,
+              previo.id,
+              {
+                productoId: previo.productoId,
+                productoNombre: previo.productoNombre,
+                productoUnidad: datos.productoUnidad,
+                fecha: previo.fecha,
+              },
+              n(previo.cantidad),
+              m(n(previo.cantidad) * n(datos.costoUnitario)),
+              datos.loteId
+            );
+            await escribirTrabajo(t);
+          }
+          return;
+        }
+      }
       if (cant < 0) {
         const { usos, costoTotal } = consumir(t, datos.productoId, Math.abs(cant), datos.productoNombre);
         ajuste.costoPerdida = costoTotal;
@@ -592,7 +647,8 @@ export const useAjustesStore = defineStore('ajustes', () => {
             fecha: ahora,
           },
           cant,
-          m(cant * n(datos.costoUnitario))
+          m(cant * n(datos.costoUnitario)),
+          datos.loteId
         );
       }
       await P(db.ajustes, ajuste);
@@ -600,10 +656,10 @@ export const useAjustesStore = defineStore('ajustes', () => {
     });
     // Best-effort: el ajuste ya está guardado; si la regeneración de
     // asientos falla, el reintento no debe consumir el FIFO otra vez.
-    await recargarStoresRefs([{ tabla: 'ajustes', id: ajuste.id }], 'ajustes', 'lotes', 'asientos').catch((e) =>
+    await recargarStoresRefs([{ tabla: 'ajustes', id: ajusteFinal.id }], 'ajustes', 'lotes', 'asientos').catch((e) =>
       console.warn('ajuste: no se pudieron regenerar los asientos (el ajuste ya está guardado)', e)
     );
-    return { ajuste, costoPerdida };
+    return { ajuste: ajusteFinal, costoPerdida, yaExistia };
   }
 
   // ===== CORREGIR =====
@@ -629,6 +685,9 @@ export const useAjustesStore = defineStore('ajustes', () => {
     const despuesCantidad = q(cantidadNueva);
     const motivoFinal = (motivo || '').trim().slice(0, MOTIVO_CORRECCION_MAX) || MOTIVO_CORRECCION_PRESELECCIONADO;
     const ahora = new Date().toISOString();
+    // Época del original para el aporteGanancia del compensatorio:
+    // se lee antes de la transacción (cierres no va en su alcance).
+    const cierresPrevios = await db.cierres.toArray().catch(() => [] as Cierre[]);
     let resultado: ResultadoCorregirAjuste | null = null;
     const refs: RefAfectado[] = [{ tabla: 'ajustes', id: ajusteId }];
 
@@ -665,7 +724,16 @@ export const useAjustesStore = defineStore('ajustes', () => {
       // espejo del abono con espejoOk).
       const mismoValor = despuesCantidad <= 0 || Math.abs(despuesValor - antes.valor) <= 1e-9;
       if (despuesCantidad === antes.cantidad && mismoValor) {
-        const reparado = await repararDesajuste(t, original, todos, antes, ahora, refs, usarCompensatorio);
+        const reparado = await repararDesajuste(
+          t,
+          original,
+          todos,
+          antes,
+          ahora,
+          refs,
+          usarCompensatorio,
+          cierresPrevios
+        );
         if (reparado) await escribirTrabajo(t);
         resultado = {
           sinCambio: true,
@@ -744,7 +812,8 @@ export const useAjustesStore = defineStore('ajustes', () => {
         costoUnit,
         ahora,
         refs,
-        q(quedan + delta)
+        q(quedan + delta),
+        cierresPrevios
       );
       const correccion: CorreccionAjuste = {
         id: genId('corr'),
@@ -798,7 +867,8 @@ export const useAjustesStore = defineStore('ajustes', () => {
     antes: { cantidad: number; valor: number },
     ahora: string,
     refs: RefAfectado[],
-    usarCompensatorio: boolean
+    usarCompensatorio: boolean,
+    cierresPrevios: Cierre[] = []
   ): Promise<{ cantidad: number; valor: number } | null> {
     const rastro = correccionesDe(original);
     const ultima = rastro[rastro.length - 1];
@@ -845,7 +915,8 @@ export const useAjustesStore = defineStore('ajustes', () => {
         costoUnit,
         ahora,
         refs,
-        q(quedan + delta)
+        q(quedan + delta),
+        cierresPrevios
       );
       return { cantidad: objetivoCantidad, valor: valorFinal };
     }
@@ -1135,7 +1206,8 @@ export const useAjustesStore = defineStore('ajustes', () => {
     costoUnit: number | null,
     ahora: string,
     refs: RefAfectado[],
-    objetivoStock: number
+    objetivoStock: number,
+    cierresPrevios: Cierre[] = []
   ): Promise<number> {
     const periodoInicio = configStore.periodoInicio;
     const idComp = idAjusteCompensatorio(original.id, periodoInicio);
@@ -1201,6 +1273,34 @@ export const useAjustesStore = defineStore('ajustes', () => {
     }
     const cantidadActual = q(despuesCantidad - baseCantidad);
     const aporteActual = m(contribucion(despuesCantidad, valorFinal) - aporteBase);
+    // Aporte a la ganancia (frente 44): el sobrante ya no suma al
+    // entrar, así que el compensatorio declara cuánto mueve la
+    // ganancia de este período para que el acumulado quede en lo
+    // corregido. La época manda: si el original cayó en un cierre
+    // anterior al cambio, su sobrante sí sumó entonces y corregir
+    // revierte contra eso; si cayó en un cierre nuevo (o aún no hay
+    // cierre que lo cubra), el sobrante nunca sumó y su corrección
+    // no inventa ni resta ganancia. La merma siempre restó.
+    const msOriginal = fechaMs(original.fecha);
+    const cierreQueLoCubre = cierresPrevios.filter(esCierreVigente).find((c) => {
+      const rango = rangoMsCierre(c);
+      return rango !== null && msOriginal >= rango.iniMs && msOriginal <= rango.finMs;
+    });
+    const sobranteSumaba = Boolean(cierreQueLoCubre && cierreQueLoCubre.sobrantesEnGanancia !== false);
+    const aporteContado = (cantidad: number, valor: number): number =>
+      cantidad < 0 ? m(-valor) : cantidad > 0 ? (sobranteSumaba ? m(valor) : 0) : 0;
+    const aporteBaseContado = m(
+      aporteContado(n(original.cantidad), valorOriginal) +
+        congelados.reduce(
+          (sum, c) =>
+            sum +
+            (typeof c.aporteGanancia === 'number'
+              ? c.aporteGanancia
+              : contribucion(n(c.cantidad), valorFila(c, t.lotes))),
+          0
+        )
+    );
+    const aporteGananciaTotal = m(aporteContado(despuesCantidad, valorFinal) - aporteBaseContado);
     // El delta único representa el valor si los signos coinciden (o
     // ambos son cero). Si no, reversión de la base + nuevo.
     const modoPar = !(
@@ -1212,7 +1312,7 @@ export const useAjustesStore = defineStore('ajustes', () => {
     // Deshacer solo los compensatorios del período actual.
     deshacerCompensatorios(t, actuales);
 
-    const filaBase = (id: string, cantidad: number): Ajuste => ({
+    const filaBase = (id: string, cantidad: number, aporteGanancia = 0): Ajuste => ({
       id,
       fecha: ahora,
       productoId: original.productoId,
@@ -1221,10 +1321,11 @@ export const useAjustesStore = defineStore('ajustes', () => {
       motivo: 'error',
       costoPerdida: 0,
       corrigeA: original.id,
+      aporteGanancia: m(aporteGanancia),
     });
 
     if (!modoPar) {
-      const comp = filaBase(idComp, cantidadActual);
+      const comp = filaBase(idComp, cantidadActual, aporteGananciaTotal);
       if (cantidadActual > 0) {
         fijarLoteSobrante(t, idComp, datosLote, cantidadActual, aporteActual, 'lote-' + idComp);
       } else if (cantidadActual < 0) {
@@ -1261,7 +1362,7 @@ export const useAjustesStore = defineStore('ajustes', () => {
     // cantidad y el mismo aporte con filas válidas: la fila con el
     // aporte lleva el valor y la otra va a costo 0.
     if (baseCantidad * aporteBase < 0) {
-      const comp = filaBase(idComp, 0);
+      const comp = filaBase(idComp, 0, aporteGananciaTotal);
       const nuevo = filaBase(idNuevo, 0);
       if (aporteActual > 0) {
         const cantPos = cantidadActual > 0 ? cantidadActual : Math.max(1, Math.abs(cantidadActual));
@@ -1299,8 +1400,8 @@ export const useAjustesStore = defineStore('ajustes', () => {
     // registro nuevo entra primero: revertir antes quitaría
     // existencia que el nuevo vuelve a poner y podría bloquear por
     // stock aunque el neto quepa.
-    const reversion = filaBase(idComp, q(-baseCantidad));
-    const nuevo = filaBase(idNuevo, despuesCantidad);
+    const reversion = filaBase(idComp, q(-baseCantidad), m(-aporteBaseContado));
+    const nuevo = filaBase(idNuevo, despuesCantidad, aporteContado(despuesCantidad, valorFinal));
     const aplicarReversion = () => {
       if (reversion.cantidad > 0) {
         fijarLoteSobrante(t, idComp, datosLote, reversion.cantidad, m(-aporteBase), 'lote-' + idComp);
@@ -1349,6 +1450,9 @@ export const useAjustesStore = defineStore('ajustes', () => {
       if (despuesCantidad > 0) nuevo.lotesUsados = resto;
       else if (reversion.cantidad > 0) reversion.lotesUsados = resto;
     }
+    // aplicarNuevo pudo recalcular el valor de la merma al consumir:
+    // el aporte declarado sale del valor final real.
+    nuevo.aporteGanancia = aporteContado(despuesCantidad, valorFinal);
     await P(db.ajustes, reversion);
     refs.push({ tabla: 'ajustes', id: idComp });
     await P(db.ajustes, nuevo);

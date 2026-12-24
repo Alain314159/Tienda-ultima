@@ -112,10 +112,18 @@ function coherencia(tabla: string, datos: Record<string, unknown>): string | nul
     const gastos = num(datos.gastos);
     const mermas = num(datos.mermas);
     const ganancia = num(datos.ganancia);
-    // W-P7: la ganancia del cierre suma además sobrantes de inventario y
-    // ajustes de arqueo (cerrarPeriodo) y resta las diferencias de
-    // cobro (falta confirmada). Ausentes = 0 (cierres viejos).
-    const sobrantes = num(datos.sobrantes) ?? 0;
+    // La ganancia del cierre suma ajustes de arqueo y resta las
+    // diferencias de cobro (falta confirmada). Los sobrantes de
+    // inventario solo sumaban en cierres anteriores al frente 44:
+    // los nuevos llevan sobrantesEnGanancia=false y su ganancia no
+    // los incluye (sin esta distinción el otro teléfono rechazaba
+    // todo cierre nuevo con sobrantes como incoherente). Ausentes
+    // = 0 / época anterior (cierres viejos).
+    const sobrantes = datos.sobrantesEnGanancia === false ? 0 : (num(datos.sobrantes) ?? 0);
+    // Cierres nuevos traen el aporte de ajustes ya calculado (mermas
+    // en negativo, sobrantes 0, compensatorios con su aporte): la
+    // fórmula usa ese término en vez de −mermas + sobrantes.
+    const aporteAjustes = num(datos.aporteAjustes);
     const ajustesArqueo = num(datos.ajustesArqueo) ?? 0;
     const diferenciasCobro = num(datos.diferenciasCobro) ?? 0;
     if (
@@ -123,7 +131,14 @@ function coherencia(tabla: string, datos: Record<string, unknown>): string | nul
       gastos !== null &&
       mermas !== null &&
       ganancia !== null &&
-      Math.abs(ganancia - (bruta - gastos - mermas + sobrantes + ajustesArqueo - diferenciasCobro)) > 0.01
+      Math.abs(
+        ganancia -
+          (bruta -
+            gastos +
+            (aporteAjustes !== null ? aporteAjustes : -mermas + sobrantes) +
+            ajustesArqueo -
+            diferenciasCobro)
+      ) > 0.01
     ) {
       return 'ganancia incoherente con bruta, gastos y mermas';
     }

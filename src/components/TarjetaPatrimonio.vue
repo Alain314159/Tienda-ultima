@@ -63,6 +63,10 @@
           </span>
           <b :class="datos.ganado < 0 ? 'neg' : 'pos'">{{ fmt(datos.ganado) }}</b>
         </div>
+        <div v-if="datos.sobrantes !== 0" class="row">
+          <span>Sobrantes (mercancía que apareció; no es ganancia hasta venderla)</span>
+          <b>{{ fmt(datos.sobrantes) }}</b>
+        </div>
         <div class="row">
           <span>Retiros realizados</span><b class="neg">-{{ fmt(datos.sacaste) }}</b>
         </div>

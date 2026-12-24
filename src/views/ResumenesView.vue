@@ -210,9 +210,6 @@
           <div v-if="rep.resultado.gastos !== 0" class="row">
             <span>− Gastos</span><b class="neg">-{{ fmt(rep.resultado.gastos) }}</b>
           </div>
-          <div v-if="rep.resultado.sobrantes !== 0" class="row">
-            <span>+ Sobrantes de inventario</span><b class="pos">+{{ fmt(rep.resultado.sobrantes) }}</b>
-          </div>
           <div v-if="rep.resultado.ajustesArqueo !== 0" class="row">
             <span>± Ajuste de arqueo</span>
             <b :class="rep.resultado.ajustesArqueo >= 0 ? 'pos' : 'neg'">{{
@@ -225,6 +222,10 @@
           <div class="row total">
             <span>= Ganancia neta</span>
             <b :class="rep.resultado.neta >= 0 ? 'pos' : 'neg'">{{ fmt(rep.resultado.neta) }}</b>
+          </div>
+          <div v-if="rep.resultado.sobrantes !== 0" class="row">
+            <span>Sobrantes (mercancía que apareció; no es ganancia hasta venderla)</span>
+            <b>{{ fmt(rep.resultado.sobrantes) }}</b>
           </div>
         </div>
       </div>
@@ -247,9 +248,6 @@
         <div class="row">
           <span>Gastos operativos</span><b class="neg">-{{ fmt(rep.resultado.gastos) }}</b>
         </div>
-        <div class="row" v-if="rep.resultado.sobrantes !== 0">
-          <span>Sobrantes de inventario</span><b class="pos">+{{ fmt(rep.resultado.sobrantes) }}</b>
-        </div>
         <div class="row" v-if="rep.resultado.ajustesArqueo !== 0">
           <span>Ajustes de arqueo</span
           ><b :class="rep.resultado.ajustesArqueo >= 0 ? 'pos' : 'neg'">{{
@@ -264,6 +262,10 @@
           <span :class="rep.resultado.neta >= 0 ? 'pos' : 'neg'"
             >{{ fmt(rep.resultado.neta) }} ({{ rep.resultado.margenN }}%)</span
           >
+        </div>
+        <div class="row" v-if="rep.resultado.sobrantes !== 0">
+          <span>Sobrantes (mercancía que apareció; no es ganancia hasta venderla)</span>
+          <b>{{ fmt(rep.resultado.sobrantes) }}</b>
         </div>
         <div class="det u-f1f461c8">Ventas realizadas: {{ rep.resultado.numVentas }} (sin anuladas)</div>
       </div>
@@ -656,8 +658,14 @@
                 <tr>
                   <td>Valor de la mercancía que queda</td>
                   <td>{{ fmt(libro.bgMostrado.inventario) }}</td>
-                  <td>Resultado histórico integral</td>
+                  <td>Resultado histórico</td>
                   <td>{{ fmt(libro.bgMostrado.resultado) }}</td>
+                </tr>
+                <tr v-if="libro.bgMostrado.sobrantes !== 0">
+                  <td></td>
+                  <td></td>
+                  <td>Sobrantes (mercancía que apareció; no es ganancia hasta venderla)</td>
+                  <td>{{ fmt(libro.bgMostrado.sobrantes) }}</td>
                 </tr>
                 <tr v-if="libro.bgMostrado.porCobrar !== 0">
                   <td>Cuentas por cobrar</td>
@@ -703,8 +711,8 @@
           </div>
           <div class="info-box u-3860e58b">
             Ecuación contable: Activo = Pasivo + Patrimonio. El pasivo son los pagos por fuera de caja (gastos que
-            alguien pagó por fuera de la caja: la tienda se lo debe a quien los pagó). El resultado integral incluye
-            sobrantes de inventario y ajustes de arqueo.
+            alguien pagó por fuera de la caja: la tienda se lo debe a quien los pagó). Los sobrantes de inventario van
+            aparte en el patrimonio: no son ganancia hasta vender esa mercancía.
           </div>
 
           <!-- El libro contra los saldos del sistema -->

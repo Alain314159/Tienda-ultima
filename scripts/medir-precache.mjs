@@ -166,6 +166,15 @@
  * ya precacheados. Presupuesto 1.606 → 1.617 KiB (medido + ~2,2 KiB,
  * el margen de siempre).
  *
+ * Frente 44 conteo físico (2026-12-24): build 1.657,14 KiB en 130
+ * entradas (+42,34 sobre 7.5.0). Lo que entra es la sesión de conteo
+ * (chunk perezoso ConteoSesion ~28 KiB con su CSS) y el servicio de
+ * conteo/aporte: contar mercancía es trabajo de almacén sin internet
+ * (apagones incluidos), así que la pantalla debe estar precacheada
+ * como el resto de la superficie diaria, no descargarse al abrirla.
+ * Presupuesto 1.617 a 1.660 KiB (medido + ~2,9 KiB, el margen de
+ * siempre).
+ *
  * Uso: node scripts/medir-precache.mjs [dist]
  * En CI corre tras el build en quality.yml (gate: si crece, rojo).
  * Avisa (warning, sin fallar) al pasar del 99 % del presupuesto.
@@ -177,7 +186,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 /** Presupuesto del precache en KiB (ver cabecera). */
-export const PRESUPUESTO_PRECACHE_KIB = 1617;
+export const PRESUPUESTO_PRECACHE_KIB = 1660;
 
 /** URLs del manifiesto de precache embebido en el service worker. */
 export function extraerUrlsPrecache(swTexto) {

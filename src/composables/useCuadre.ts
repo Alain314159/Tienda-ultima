@@ -28,6 +28,7 @@ import { useLotesStore } from '../stores/useLotesStore';
 import { useProductosStore } from '../stores/useProductosStore';
 import { useCajaStore } from '../stores/useCajaStore';
 import { useCierresStore } from '../stores/useCierresStore';
+import { sumaAporteAjustes } from '../services/aporteAjustes';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
 import { esVentaTardiaSinContar } from '../services/conflictos';
@@ -256,16 +257,18 @@ export function useCuadre() {
     );
     const bruta = m(ing - cogs);
     const mermas = m(gp.reduce((s, a) => s + n(a.costoPerdida), 0));
-    // FIX-A (R1 E-NUEVO-2): la neta es LA MISMA fórmula que
-    // gananciaNetaPeriodo (useCierresStore): bruta − mermas − gastos +
-    // sobrantes + ajustes de arqueo − diferencias de cobro. Antes
-    // faltaban los dos últimos y la neta del cuadre no coincidía con
-    // c.ganancia del cierre del mismo período. Misma valoración que el
-    // cierre: el sobrante vale lo de su lote origen ('aj-<idAjuste>') y
-    // el arqueo es el movCaja 'Ajuste por arqueo' del rango (ingreso +,
-    // egreso −). La diferencia de cobro (falta confirmada) resta igual
-    // que en la neta del período y en la foto del cierre: es dinero
-    // vendido que no entró.
+    // La neta es LA MISMA fórmula que gananciaNetaPeriodo
+    // (useCierresStore): bruta − mermas − gastos + ajustes de arqueo −
+    // diferencias de cobro. Los sobrantes de inventario se valoran
+    // igual que en el cierre (lote origen 'aj-<idAjuste>') pero solo
+    // como dato informativo: desde el frente 44 no suman ganancia
+    // hasta venderse, así que un rango de un cierre anterior a ese
+    // cambio da una neta menor que la ganancia fijada en ese cierre
+    // (la diferencia es justo la fila de sobrantes que se muestra).
+    // El arqueo es el movCaja 'Ajuste por arqueo' del rango (ingreso
+    // +, egreso −). La diferencia de cobro (falta confirmada) resta
+    // igual que en la neta del período y en la foto del cierre: es
+    // dinero vendido que no entró.
     const totSobrantes = m(
       ajustesStore.ajustes
         .filter((a) => n(a.cantidad) > 0 && enRango(a.fecha))
@@ -280,7 +283,8 @@ export function useCuadre() {
         .reduce((s, x) => s + (x.tipo === 'ingreso' ? n(x.monto) : -n(x.monto)), 0)
     );
     const totDiferenciasCobro = m(vp.reduce((s, v) => s + diferenciaCobroDeVenta(v), 0));
-    const neta = m(bruta - mermas - gastosTotal + totSobrantes + totAjustesArqueo - totDiferenciasCobro);
+    const aporteAjustes = sumaAporteAjustes(ajustesStore.ajustes, lotesStore.lotes, enRango);
+    const neta = m(bruta + aporteAjustes - gastosTotal + totAjustesArqueo - totDiferenciasCobro);
 
     return {
       vp,

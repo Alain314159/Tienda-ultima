@@ -163,8 +163,9 @@ export interface ResultadoCuadre {
   bruta: number;
   mermas: number;
   gastos: number;
-  /** Sobrantes de inventario valorados del período (FIX-A, R1
-   * E-NUEVO-2): entran en la neta, como en gananciaNetaPeriodo. */
+  /** Sobrantes de inventario valorados del rango: informativos, NO
+   * entran en la neta (frente 44: no son ganancia hasta venderlos),
+   * como en gananciaNetaPeriodo. */
   sobrantes: number;
   /** Ajustes de arqueo del período (FIX-A, R1 E-NUEVO-2): sobrante de
    * caja (+) o faltante (−); entran en la neta, como en

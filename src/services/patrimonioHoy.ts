@@ -33,6 +33,10 @@ export interface PatrimonioHoy {
   dejadoAMedias: number;
   /** Lo que ha ganado (o perdido) la tienda desde que empezaste. */
   ganado: number;
+  /** Sobrantes de inventario: mercancía que apareció y aún no es
+   * ganancia (frente 44). pusiste + ganado + sobrantes − sacaste es
+   * el patrimonio del balance. */
+  sobrantes: number;
   /** Lo que sacaste de verdad (sin la mitad retiro del traspaso). */
   sacaste: number;
   /** Lotes con stock y sin costo: cuentan $0 en la mercancía. */
@@ -104,6 +108,7 @@ export function patrimonioDesdeDatos(datos: DatosLibro): PatrimonioHoy {
     dejadoEnTienda,
     dejadoAMedias,
     ganado: bg.resultado,
+    sobrantes: bg.sobrantes,
     sacaste,
     sinCosto: { lotes: lotesSinCosto, unidades: unidadesSinCosto },
     vacio,

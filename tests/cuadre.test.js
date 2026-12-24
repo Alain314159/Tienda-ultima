@@ -344,9 +344,10 @@ describe('generarReporte', () => {
     expect(rep.resultado.totales.ingresos).toBe(rep.resultado.ingresos);
     expect(rep.resultado.totales.costo).toBe(rep.resultado.cogs);
     expect(rep.resultado.totales.ganancia).toBe(rep.resultado.bruta);
-    // Puente bruta → neta suma exacto.
+    // Puente bruta → neta suma exacto (sobrantes fuera desde el
+    // frente 44: no son ganancia hasta venderse).
     const r = rep.resultado;
-    expect(r.bruta - r.mermas - r.gastos + r.sobrantes + r.ajustesArqueo).toBe(r.neta);
+    expect(r.bruta - r.mermas - r.gastos + r.ajustesArqueo).toBe(r.neta);
   });
 
   it('totales agregados de todas las filas', () => {
