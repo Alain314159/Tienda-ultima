@@ -696,6 +696,7 @@ function eliminarGasto(id: string) {
   ui.pedirPin(() => {
     ui.confirmar({
       titulo: 'Eliminar gasto',
+      tono: 'bad',
       msg: 'Eliminar "' + g.concepto + '" por ' + fmt(g.monto) + '?',
       onOk: async () => {
         await db.transaction('rw', [db.gastos, db.movCaja, db.capital, db.cambios], async () => {

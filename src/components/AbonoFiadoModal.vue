@@ -176,6 +176,7 @@ function pedirCerrar() {
   if (monto.value.trim() || nota.value.trim() || fechaAbono.value) {
     ui.confirmar({
       titulo: 'Descartar abono',
+      tono: 'bad',
       msg: 'Ya escribiste datos del abono. Si sales ahora, se pierde lo tecleado. ¿Descartar el abono?',
       onOk: () => emit('cerrar'),
     });
@@ -228,6 +229,7 @@ async function confirmarAbono() {
       if (ultimoArqueo && fechaHecho < ultimoArqueo) {
         ui.confirmar({
           titulo: '⚠ Ya arqueaste la caja después de ese día',
+          tono: 'warn',
           msg:
             'Este abono es de ' +
             etiquetaFechaAbono.value +

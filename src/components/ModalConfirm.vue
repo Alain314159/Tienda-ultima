@@ -8,7 +8,7 @@
           {{ msg }}
         </AlertDialogDescription>
         <div class="grid2">
-          <button class="btn ok" @click="$emit('ok')">{{ textoOk }}</button>
+          <button :class="'btn ' + tono" data-confirm-ok @click="$emit('ok')">{{ textoOk }}</button>
           <button class="btn ghost" @click="$emit('cancelar')">Cancelar</button>
         </div>
         <button v-if="textoExtra" class="btn bad" data-confirm-extra @click="$emit('extra')">
@@ -34,6 +34,10 @@ defineProps({
   titulo: { type: String, default: '' },
   msg: { type: String, default: '' },
   textoOk: { type: String, default: 'Confirmar' },
+  // Color con significado (2026-12-23): 'bad' rojo destructivo, 'warn'
+  // ámbar aviso, 'ok' verde solo positivo/cobrar, 'pri' azul el resto.
+  // Antes era verde siempre, incluso «Borrar todo».
+  tono: { type: String, default: 'pri' },
   textoExtra: { type: String, default: '' },
 });
 

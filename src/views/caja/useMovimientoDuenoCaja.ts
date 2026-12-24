@@ -196,6 +196,7 @@ export function useMovimientoDuenoCaja(deps: {
     if (aviso) {
       ui.confirmar({
         titulo: 'Añadir inversión',
+        tono: 'ok',
         msg: aviso,
         onOk: () => void meterDineroConfirmado(),
       });

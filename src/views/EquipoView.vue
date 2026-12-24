@@ -445,6 +445,7 @@ async function crear() {
 function pedirRevocar(empleado: Empleado) {
   ui.confirmar({
     titulo: `Revocar a ${empleado.nombre}`,
+    tono: 'bad',
     msg: 'Su PIN dejará de funcionar y su teléfono se bloqueará solo en cuanto reciba la revocación (por la red local o por la nube). Sus ventas anteriores se conservan y se pueden anular una por una. ¿Revocar?',
     onOk: async () => {
       await equipo.revocarEmpleado(empleado.id);
@@ -460,6 +461,7 @@ function pedirRevocar(empleado: Empleado) {
 function pedirBloquear(empleado: Empleado) {
   ui.confirmar({
     titulo: `Bloquear a ${empleado.nombre}`,
+    tono: 'warn',
     msg: 'Su teléfono dejará de vender y de cobrar abonos hasta que lo desbloquees. No se borra nada: al desbloquearlo sigue como estaba. ¿Bloquear?',
     onOk: async () => {
       await equipo.bloquearEmpleado(empleado.id);
@@ -471,6 +473,7 @@ function pedirBloquear(empleado: Empleado) {
 function pedirDesbloquear(empleado: Empleado) {
   ui.confirmar({
     titulo: `Desbloquear a ${empleado.nombre}`,
+    tono: 'ok',
     msg: 'Su teléfono volverá a vender y a cobrar abonos en cuanto reciba el desbloqueo. ¿Desbloquear?',
     onOk: async () => {
       await equipo.desbloquearEmpleado(empleado.id);

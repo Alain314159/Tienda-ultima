@@ -98,6 +98,7 @@ function resumenItems(v: Venta): string {
 function confirmarEncargo(v: Venta) {
   ui.confirmar({
     titulo: 'Confirmar como encargo',
+    tono: 'ok',
     msg: `La venta de ${fmt(v.total)} queda como encargo: el cliente lo recoge o lo paga luego. Ya no contará como falta de stock.`,
     onOk: async () => {
       try {
@@ -166,6 +167,7 @@ function anular(v: Venta) {
       const motivoFinal = motivo;
       ui.confirmar({
         titulo: 'Anular venta y devolver',
+        tono: 'bad',
         msg: `¿Anular esta venta por completo? Motivo: «${motivoFinal}». Se restaura el stock y hay que devolver ${fmt(v.total)} al cliente.`,
         onOk: async () => {
           try {

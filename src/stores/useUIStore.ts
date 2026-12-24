@@ -167,6 +167,8 @@ export const useUIStore = defineStore('ui', () => {
     onOk: (() => void) | null;
     /** Texto del botón principal (por defecto «Confirmar»). */
     textoOk: string;
+    /** Tono del botón principal: bad|warn|ok|pri (ver ModalConfirm). */
+    tono: string;
     /** Botón extra opcional (p. ej. borrar también las copias, pieza 13). */
     textoExtra: string;
     onExtra: (() => void) | null;
@@ -176,6 +178,7 @@ export const useUIStore = defineStore('ui', () => {
     msg: '',
     onOk: null,
     textoOk: 'Confirmar',
+    tono: 'pri',
     textoExtra: '',
     onExtra: null,
   });
@@ -475,6 +478,7 @@ export const useUIStore = defineStore('ui', () => {
     if (cobroConDatos.value) {
       confirmar({
         titulo: 'Descartar cobro',
+        tono: 'bad',
         msg: 'Ya escribiste un monto en el cobro. Si sales ahora, se pierde lo tecleado. ¿Descartar el cobro?',
         onOk: () => {
           cobroAbierto.value = false;
@@ -494,6 +498,9 @@ export const useUIStore = defineStore('ui', () => {
     msg?: string;
     onOk?: () => void;
     textoOk?: string;
+    /** bad = destructivo (rojo), warn = aviso (ámbar), ok = positivo
+     *  (verde), pri = primario (azul, por defecto). */
+    tono?: 'bad' | 'warn' | 'ok' | 'pri';
     textoExtra?: string;
     onExtra?: () => void;
   }) {
@@ -503,6 +510,7 @@ export const useUIStore = defineStore('ui', () => {
       msg: opts.msg || '',
       onOk: opts.onOk || null,
       textoOk: opts.textoOk || 'Confirmar',
+      tono: opts.tono || 'pri',
       textoExtra: opts.textoExtra || '',
       onExtra: opts.onExtra || null,
     });

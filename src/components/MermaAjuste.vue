@@ -356,6 +356,7 @@ async function registrarAjuste() {
   // contará como ganancia.
   ui.confirmar({
     titulo: costoCero ? 'Confirmar ajuste con costo 0' : 'Confirmar ajuste de inventario',
+    tono: 'warn',
     msg: detalle,
     onOk: () => void ejecutarAjuste(),
   });

@@ -36,25 +36,25 @@
 .balance.azul {
   background: linear-gradient(135deg, #2563eb 0%, #1e40af 100%);
   box-shadow:
-    0 8px 24px -6px rgba(47, 111, 237, 0.5),
+    0 8px 24px -6px rgba(15, 23, 42, 0.28),
     inset 0 1px 0 rgba(255, 255, 255, 0.15);
 }
 .balance.verde {
   background: linear-gradient(135deg, #15803d 0%, #166534 100%);
   box-shadow:
-    0 8px 24px -6px rgba(34, 197, 94, 0.5),
+    0 8px 24px -6px rgba(15, 23, 42, 0.28),
     inset 0 1px 0 rgba(255, 255, 255, 0.15);
 }
 .balance.morado {
   background: linear-gradient(135deg, #7c3aed 0%, #6d28d9 100%);
   box-shadow:
-    0 8px 24px -6px rgba(168, 85, 247, 0.5),
+    0 8px 24px -6px rgba(15, 23, 42, 0.28),
     inset 0 1px 0 rgba(255, 255, 255, 0.15);
 }
 .balance.neg {
   background: linear-gradient(135deg, #dc2626 0%, #991b1b 100%);
   box-shadow:
-    0 8px 24px -6px rgba(239, 68, 68, 0.5),
+    0 8px 24px -6px rgba(15, 23, 42, 0.28),
     inset 0 1px 0 rgba(255, 255, 255, 0.15);
 }
 
@@ -154,15 +154,15 @@
 
 .badge.ok {
   background: #15803d;
-  box-shadow: 0 2px 6px rgba(34, 197, 94, 0.3);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.18);
 }
 .badge.low {
   background: #b45309;
-  box-shadow: 0 2px 6px rgba(245, 158, 11, 0.3);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.18);
 }
 .badge.out {
   background: #b91c1c;
-  box-shadow: 0 2px 6px rgba(239, 68, 68, 0.3);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.18);
 }
 .badge.arch {
   background: var(--mut);

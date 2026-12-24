@@ -1109,6 +1109,7 @@ async function confirmarCerrarPeriodo() {
   }
   ui.confirmar({
     titulo: 'Cerrar período',
+    tono: 'warn',
     msg:
       'Vas a cerrar el período desde el ' +
       fmtFecha(cfg.periodoInicio) +
@@ -1284,6 +1285,7 @@ function deshacerCierre(c: Cierre) {
         : '';
     ui.confirmar({
       titulo: 'Deshacer este cierre',
+      tono: 'warn',
       msg:
         '¿Deshacer el cierre del ' +
         fmtFecha(c.fechaCierre || c.fecha || '') +
@@ -1312,6 +1314,7 @@ function elegirCierre(c: Cierre) {
   ui.pedirPin(() => {
     ui.confirmar({
       titulo: 'Quedarme con este cierre',
+      tono: 'ok',
       msg:
         'Te quedas con el cierre del ' +
         fmtFecha(c.fechaCierre || c.fecha || '') +

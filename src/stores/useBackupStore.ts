@@ -239,6 +239,7 @@ export const useBackupStore = defineStore('backup', () => {
       );
       ui.confirmar({
         titulo: '¿Quedó guardado fuera del teléfono?',
+        tono: 'ok',
         msg:
           'Compartiste el respaldo, pero la app no puede saber si el archivo llegó a guardarse fuera ' +
           '(WhatsApp, correo o Drive a ti mismo). Si quedó guardado fuera, confirma y se registra como ' +
@@ -583,7 +584,7 @@ export const useBackupStore = defineStore('backup', () => {
           (adv ? '\n\n' : '') +
           'Después de restaurar, la sincronización con la nube queda en pausa hasta que la reanudes desde «Nube y cuenta»: lo restaurado gana todos los conflictos y lo que este respaldo no trae se borraría también en la nube y en el otro teléfono.';
 
-        ui.confirmar({ titulo: 'Importar datos', msg: adv, onOk: () => ejecutarImport() });
+        ui.confirmar({ titulo: 'Importar datos', tono: 'bad', msg: adv, onOk: () => ejecutarImport() });
       } catch (err) {
         toastMsg(mensajeErrorClaro(err), TOAST.BAD);
       } finally {
@@ -695,6 +696,7 @@ export const useBackupStore = defineStore('backup', () => {
     if (!ultimoBackup.value) return;
     ui.confirmar({
       titulo: 'Restaurar la copia de este teléfono',
+      tono: 'bad',
       msg:
         '¿Reemplazar los datos con la copia automática de este teléfono del ' +
         fmtFH(ultimoBackup.value?.fecha || '') +
@@ -741,6 +743,7 @@ export const useBackupStore = defineStore('backup', () => {
   function confirmarRestaurarPreImport(rec: { value: unknown; fecha?: string }) {
     ui.confirmar({
       titulo: 'Deshacer importación',
+      tono: 'bad',
       msg:
         '¿Restaurar los datos de antes de la última importación (' +
         fmtFH(rec.fecha || '') +
@@ -830,6 +833,7 @@ export const useBackupStore = defineStore('backup', () => {
     if (copias.cantidad > 0) {
       ui.confirmar({
         titulo: 'Borrar todo de este teléfono',
+        tono: 'bad',
         msg: lineas.join('\n\n'),
         textoOk: 'Conservar las copias y borrar',
         textoExtra: 'Borrar también esas copias',
@@ -839,6 +843,7 @@ export const useBackupStore = defineStore('backup', () => {
     } else {
       ui.confirmar({
         titulo: 'Borrar todo de este teléfono',
+        tono: 'bad',
         msg: lineas.join('\n\n'),
         textoOk: 'Borrar todo',
         onOk: () => pedirBorrarFinal(false),

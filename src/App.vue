@@ -210,6 +210,7 @@
       :titulo="ui.confirm.titulo"
       :msg="ui.confirm.msg"
       :texto-ok="ui.confirm.textoOk"
+      :tono="ui.confirm.tono"
       :texto-extra="ui.confirm.textoExtra"
       @ok="ui.okConfirm"
       @extra="ui.extraConfirm"
@@ -678,6 +679,7 @@ watch(
 async function salirSafeMode() {
   ui.confirmar({
     titulo: 'Salir de modo seguro',
+    tono: 'warn',
     msg: 'Se reintentara arrancar normalmente. Si falla de nuevo, vuelve a modo seguro.',
     onOk: async () => {
       try {
