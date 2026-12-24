@@ -111,6 +111,11 @@
  * todas siguen en chunks perezosos. Presupuesto entrada 863 → 889
  * KiB, dist 2.597 → 2.639 KiB y zip 1.084 → 1.099 KiB (medido + ~1 %).
  *
+ * Oleada frentes restantes 7.10.0 (2026-12-24): entrada 890,77 KiB
+ * (+11,02 sobre 7.9.0), dist 2.622,90 KiB. Entra lógica diaria de
+ * arranque: errata/más vendidos, cabecera fuente grande y guardas
+ * sync. Presupuesto entrada 889 → 900 KiB (medido + ~1 %).
+ *
  * Uso:
  *   node scripts/presupuestos-build.mjs [dist]
  *   node scripts/presupuestos-build.mjs [dist] --zip ota-dist/bundle.zip
@@ -122,7 +127,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 /** Presupuesto de la entrada síncrona (JS+CSS de index.html), en KiB. */
-export const PRESUPUESTO_ENTRADA_KIB = 889;
+export const PRESUPUESTO_ENTRADA_KIB = 900;
 
 /** Presupuesto del dist completo sin comprimir (proxy del zip OTA), en KiB. */
 export const PRESUPUESTO_DIST_KIB = 2639;
