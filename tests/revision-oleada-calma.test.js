@@ -150,6 +150,16 @@ describe('P1 montos con nDinero (miles tecleados)', () => {
       .trigger('click');
     const pago = w.find('#pago-' + deuda.id);
     await pago.setValue('1,000');
+    // Esperar a que el guardado anterior suelte `guardando`: enviar el
+    // form con el botón deshabilitado se ignoraba en CI (carrera).
+    await vi.waitFor(() =>
+      expect(
+        w
+          .findAll('button')
+          .find((b) => b.text() === 'Confirmar pago')
+          .attributes('disabled')
+      ).toBeUndefined()
+    );
     await pago.element.closest('form').dispatchEvent(new Event('submit'));
     await vi.waitFor(async () => expect(saldoDePasivo(await db.pasivos.get(deuda.id))).toBe(9000));
 
@@ -690,11 +700,29 @@ describe('segunda revisión: aviso de duplicados de todos los ciclos no revisado
     const w = mount(ProveedoresView, { global: { components: { Icon: AppIcon } } });
     await flushPromises();
     expect(w.text()).toContain('los ciclos del 01/01/27 y del 01/02/27');
-    w.unmount();
-
-    const revisado = await s.marcarCicloDuplicadoRevisado('pas1');
-    expect(revisado.avisoCicloDuplicado).toBeNull();
+    await w
+      .findAll('button')
+      .find((b) => b.text() === 'Ya lo revisé')
+      .trigger('click');
+    await vi.waitFor(async () => expect((await db.pasivos.get('pas1')).avisoCicloDuplicado).toBeNull());
+    const revisado = await db.pasivos.get('pas1');
     expect(revisado.cicloDuplicadoRevisado).toBe('2026-12-01|g0,g9;2027-01-01|gA1,gB1;2027-02-01|pagado+saltado');
+
+    await flushPromises();
+    await vi.waitFor(() =>
+      expect(
+        w
+          .findAll('button')
+          .find((b) => b.text() === 'Pausar aviso')
+          .attributes('disabled')
+      ).toBeUndefined()
+    );
+    await w
+      .findAll('button')
+      .find((b) => b.text() === 'Pausar aviso')
+      .trigger('click');
+    await vi.waitFor(async () => expect((await db.pasivos.get('pas1')).activo).toBe(false));
+    w.unmount();
   });
 });
 
