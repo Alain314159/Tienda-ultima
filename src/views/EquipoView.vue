@@ -17,7 +17,14 @@
       <h3 class="card-title u-000a3510">Añadir empleado</h3>
       <div class="form-grid">
         <label class="lbl" for="eq-nombre">Nombre</label>
-        <input id="eq-nombre" v-model="form.nombre" type="text" placeholder="Nombre del empleado" autocorrect="on" />
+        <input
+          id="eq-nombre"
+          v-model="form.nombre"
+          type="text"
+          placeholder="Nombre del empleado"
+          autocorrect="on"
+          autocapitalize="words"
+        />
         <!-- R8: el PIN NO se pide en el alta: es legado, el empleado
              identificado nunca lo usa para entrar (entra con usuario y
              contraseña). El PIN sigue existiendo como dato (cambiar PIN,
@@ -30,6 +37,8 @@
           placeholder="ana"
           autocapitalize="off"
           autocomplete="username"
+          autocorrect="off"
+          spellcheck="false"
         />
         <label class="lbl" for="eq-clave">Contraseña (mín. 8 caracteres, con letra y número)</label>
         <input
@@ -38,6 +47,9 @@
           type="text"
           placeholder="Contraseña del empleado"
           autocomplete="new-password"
+          autocapitalize="off"
+          autocorrect="off"
+          spellcheck="false"
         />
         <span class="lbl" id="eq-validez-lbl">Validez de la credencial</span>
         <div class="radio-row" role="radiogroup" aria-labelledby="eq-validez-lbl">
@@ -135,6 +147,8 @@
               :maxlength="AVISO_TEXTO_MAX"
               placeholder="Ej.: Cierra a las 6"
               aria-label="Texto del aviso"
+              autocorrect="on"
+              autocapitalize="sentences"
             />
             <button class="btn pri btn-inline" :disabled="enviandoAviso" @click="confirmarAviso(e.id)">Enviar</button>
             <button class="btn ghost btn-inline" @click="cancelarAviso">Cancelar</button>
@@ -164,6 +178,10 @@
               maxlength="4"
               placeholder="PIN nuevo (4 dígitos)"
               aria-label="PIN nuevo de 4 dígitos"
+              autocomplete="new-password"
+              autocapitalize="off"
+              autocorrect="off"
+              spellcheck="false"
             />
             <button class="btn pri btn-inline" :disabled="cambiandoPin" @click="confirmarCambioPin(e.id)">
               Guardar
@@ -189,6 +207,9 @@
               placeholder="Contraseña actual"
               aria-label="Contraseña actual"
               autocomplete="current-password"
+              autocapitalize="off"
+              autocorrect="off"
+              spellcheck="false"
             />
             <input
               v-model="claveNueva"
@@ -196,6 +217,9 @@
               placeholder="Contraseña nueva (mín. 8 caracteres, con letra y número)"
               aria-label="Contraseña nueva"
               autocomplete="new-password"
+              autocapitalize="off"
+              autocorrect="off"
+              spellcheck="false"
             />
             <button class="btn pri btn-inline" :disabled="cambiandoClave" @click="confirmarCambioClave(e.id)">
               Guardar
@@ -218,6 +242,9 @@
               placeholder="Contraseña del empleado"
               aria-label="Contraseña del empleado"
               autocomplete="new-password"
+              autocapitalize="off"
+              autocorrect="off"
+              spellcheck="false"
             />
             <button class="btn pri btn-inline" :disabled="creandoCuentaNube" @click="confirmarCrearCuentaNube(e.id)">
               Crear cuenta
@@ -239,6 +266,8 @@
               aria-label="Usuario nuevo"
               autocapitalize="off"
               autocomplete="username"
+              autocorrect="off"
+              spellcheck="false"
             />
             <input
               v-model="accesoClave"
@@ -246,6 +275,9 @@
               placeholder="Contraseña (mín. 8 caracteres, con letra y número)"
               aria-label="Contraseña nueva"
               autocomplete="new-password"
+              autocapitalize="off"
+              autocorrect="off"
+              spellcheck="false"
             />
             <button class="btn pri btn-inline" :disabled="asignandoAcceso" @click="confirmarAsignarAcceso(e.id)">
               Guardar
@@ -445,6 +477,7 @@ async function crear() {
 function pedirRevocar(empleado: Empleado) {
   ui.confirmar({
     titulo: `Revocar a ${empleado.nombre}`,
+    tono: 'bad',
     msg: 'Su PIN dejará de funcionar y su teléfono se bloqueará solo en cuanto reciba la revocación (por la red local o por la nube). Sus ventas anteriores se conservan y se pueden anular una por una. ¿Revocar?',
     onOk: async () => {
       await equipo.revocarEmpleado(empleado.id);
@@ -460,6 +493,7 @@ function pedirRevocar(empleado: Empleado) {
 function pedirBloquear(empleado: Empleado) {
   ui.confirmar({
     titulo: `Bloquear a ${empleado.nombre}`,
+    tono: 'warn',
     msg: 'Su teléfono dejará de vender y de cobrar abonos hasta que lo desbloquees. No se borra nada: al desbloquearlo sigue como estaba. ¿Bloquear?',
     onOk: async () => {
       await equipo.bloquearEmpleado(empleado.id);
@@ -471,6 +505,7 @@ function pedirBloquear(empleado: Empleado) {
 function pedirDesbloquear(empleado: Empleado) {
   ui.confirmar({
     titulo: `Desbloquear a ${empleado.nombre}`,
+    tono: 'ok',
     msg: 'Su teléfono volverá a vender y a cobrar abonos en cuanto reciba el desbloqueo. ¿Desbloquear?',
     onOk: async () => {
       await equipo.desbloquearEmpleado(empleado.id);

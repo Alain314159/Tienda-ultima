@@ -50,7 +50,7 @@ describe('iniciarCobro: validaciones y apertura del modal', () => {
 
     iniciarCobro();
 
-    expect(toastMsg).toHaveBeenCalledWith('Todas las cantidades deben ser > 0', TOAST.BAD);
+    expect(toastMsg).toHaveBeenCalledWith('La cantidad de «X» no es válida: debe ser mayor que 0.', TOAST.BAD);
     expect(useUIStore().cobroAbierto).toBe(false);
   });
 

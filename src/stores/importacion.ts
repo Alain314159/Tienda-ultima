@@ -28,7 +28,17 @@ const TABLAS_DATOS: readonly string[] = TABLAS_RESPALDABLES;
 
 export function tablasAusentes(d: Record<string, unknown> | undefined | null): string[] {
   if (!d || typeof d !== 'object') return [];
-  return TABLAS_DATOS.filter((t) => d[t] === undefined);
+  // `pasivos` no cuenta como ausente-que-se-borra: una copia de una
+  // versión anterior a «Proveedores y gastos fijos» no trae la clave
+  // porque esa versión no la conocía, no porque el dueño decidiera
+  // vaciarla. Importarla conserva los proveedores de este teléfono
+  // (ver importarData) y el aviso previo lo dice con su conteo.
+  return TABLAS_DATOS.filter((t) => t !== 'pasivos' && d[t] === undefined);
+}
+
+/** ¿La copia no trae proveedores (versión anterior a esa sección)? */
+export function copiaSinPasivos(d: unknown): boolean {
+  return !!d && typeof d === 'object' && !('pasivos' in d && d.pasivos !== undefined);
 }
 
 /** Conteos actuales por tabla (según stores). */
@@ -64,7 +74,7 @@ export function crearPreview(d: Respaldo, actuales: ReturnType<typeof usarStores
     { key: 'gastos', label: 'Gastos' },
     { key: 'socios', label: 'Socios' },
     { key: 'asientos', label: 'Asientos' },
-    { key: 'pasivos', label: 'Pasivos' },
+    { key: 'pasivos', label: 'Proveedores y gastos fijos' },
     { key: 'auditorias', label: 'Auditorías' },
     { key: 'fiados', label: 'Fiados' },
   ];
@@ -72,6 +82,7 @@ export function crearPreview(d: Respaldo, actuales: ReturnType<typeof usarStores
   // respaldo marcándola en `src/tablasDatos.ts`, deja de contarse en la
   // vista previa aunque un respaldo viejo la traiga. `asientos` se
   // queda: siempre viaja como [] y su conteo es informativo.
+  // `pasivos` vuelve a contarse desde la oleada calma 2026-12-24.
   const campos = todos.filter(
     (c) => c.key === 'asientos' || (TABLAS_RESPALDABLES as readonly string[]).includes(c.key)
   );
@@ -85,6 +96,9 @@ export function crearPreview(d: Respaldo, actuales: ReturnType<typeof usarStores
     actuales,
     nuevos,
     fechaArchivo: d.fecha || null,
-    tiendaArchivo: (d.cfg && d.cfg.nombre) || '(sin nombre)',
+    // Multi-tienda: el nombre e id de la tienda dueña de la copia; un
+    // respaldo viejo sin identificar es de la principal.
+    tiendaArchivo: d.tiendaNombre || (d.cfg && d.cfg.nombre) || '(sin nombre)',
+    tiendaId: d.tiendaId || 'principal',
   };
 }

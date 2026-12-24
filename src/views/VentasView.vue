@@ -46,9 +46,21 @@
          cierra su turno desde aquí; en modo dueño el turno vive en Reportes. -->
     <PanelTurno v-if="CUENTAS_EMPLEADOS_ACTIVO && cfg.modoEmpleado && cfg.turnosActivos" compact />
     <div v-if="!empleadoStore.bloqueado && !empleadoStore.revocado" class="card">
-      <h2 class="card-title">
-        <icon name="cart" :size="18" :color="sec === 'ventas' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Nueva venta
-      </h2>
+      <div class="espera-cabecera">
+        <h2 class="card-title">
+          <icon name="cart" :size="18" :color="sec === 'ventas' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Nueva venta
+        </h2>
+        <!-- Ventas en espera (frente 45): local, máx. 5, sin reserva. -->
+        <button
+          v-if="esperas.length"
+          type="button"
+          class="btn ghost espera-contador"
+          @click="listaEsperaAbierta = true"
+        >
+          <icon name="clock" :size="15" :color="'var(--warn-txt)'"></icon>
+          En espera ({{ esperas.length }})
+        </button>
+      </div>
 
       <!-- FAVORITOS (#7, lote N1): los marca el jefe en Inventario
            (formulario o pulsación larga). Un toque los mete al carrito. -->
@@ -101,13 +113,16 @@
         <!-- Integración oleada 1: UNA sola sección Agotados. Mecánica de
              búsqueda (busquedaVenta: exacto, total real, orden por
              exactitud) con la superficie de ventas (fila tocable con
-             precio, «Y N más», crear debajo). Sin vendibles y con el
-             exacto agotado se nombra (««Café» está agotado») y crear
-             queda secundario: nunca un duplicado en plena venta. -->
+             precio, «Y N más», crear debajo). Si lo buscado ya existe
+             exacto, crear queda cerrado: sería un duplicado. Con el
+             exacto agotado se ofrece registrar su compra para
+             reponerlo; crear solo queda para un nombre distinto. -->
         <div v-if="listaVenta.length === 0 && sinStockMostrados.length === 0" class="empty">
           Sin coincidencias
           <div class="u-7f03210f">
-            <button class="btn ghost u-65dfb412" @click="irAInventarioCrear">Crear producto en Inventario</button>
+            <button class="btn ok u-65dfb412" @click="irAInventarioCrear">
+              <icon name="tag" :size="14" color="#fff"></icon> Crear producto en Inventario
+            </button>
           </div>
         </div>
         <div v-if="avisoEnterAmbiguo" class="det" role="status">Hay varios parecidos: toca el que quieres</div>
@@ -123,7 +138,10 @@
           @keydown="teclaActiva($event, () => agregarAlCarrito(p))"
         >
           <span>{{ p.nombre }}</span>
-          <span class="u-4c6d2f62">Stock {{ fmtCant(stock(p.id)) }} {{ p.unidad || '' }} · {{ fmt(p.precio) }}</span>
+          <span class="u-4c6d2f62"
+            >Stock {{ fmtCant(stock(p.id)) }} {{ p.unidad || '' }} · {{ fmt(p.precio)
+            }}{{ p.unidad ? '/' + p.unidad : '' }}</span
+          >
         </div>
         <template v-if="sinStockMostrados.length">
           <div class="drop-head"><span>Agotados</span></div>
@@ -142,14 +160,25 @@
           >
             <span>{{ p.nombre }} · Sin stock</span>
             <span class="u-4c6d2f62">{{ fmt(p.precio) }}</span>
-            <button class="btn ghost btn-inline" @click.stop="registrarCompraAgotado(p)">Registrar compra</button>
+            <button class="btn pri btn-inline" @click.stop="registrarCompraAgotado(p)">
+              <icon name="bag" :size="14" color="#fff"></icon> Registrar compra
+            </button>
           </div>
           <div v-if="sinStockRestantes > 0" class="det sin-stock-mas">
             Y {{ sinStockRestantes }} más. Sigue escribiendo para afinar.
           </div>
-          <div class="u-7f03210f sin-stock-crear">
-            <button class="btn ghost u-65dfb412" @click="irAInventarioCrear">
-              Crear «{{ busqVenta.trim() }}» como producto nuevo
+          <div v-if="busquedaVenta.exactoAgotado" class="det sin-stock-mas">
+            <div class="u-7f03210f">
+              <button class="btn pri" @click="registrarCompraAgotado(busquedaVenta.exactoAgotado)">
+                <icon name="bag" :size="16" color="#fff"></icon> Registrar compra de «{{
+                  busquedaVenta.exactoAgotado.nombre
+                }}»
+              </button>
+            </div>
+          </div>
+          <div v-else-if="!busquedaVenta.exactoExistente" class="u-7f03210f sin-stock-crear">
+            <button class="btn ok u-65dfb412" @click="irAInventarioCrear">
+              <icon name="tag" :size="14" color="#fff"></icon> Crear «{{ busqVenta.trim() }}»
             </button>
           </div>
         </template>
@@ -158,9 +187,9 @@
       <!-- VENTA RÁPIDA (#9): algo no catalogado, sin crear el producto.
            No toca stock ni lotes; sí entra al total y a la ganancia. -->
       <div class="u-7f03210f">
-        <button class="link-btn" @click="ventaRapidaAbierta = !ventaRapidaAbierta" :aria-expanded="ventaRapidaAbierta">
-          <icon name="zap" :size="14"></icon>
-          {{ ventaRapidaAbierta ? 'Ocultar venta rápida' : 'Venta rápida (sin catalogar)' }}
+        <button class="btn warn" @click="ventaRapidaAbierta = !ventaRapidaAbierta" :aria-expanded="ventaRapidaAbierta">
+          <icon name="zap" :size="16" color="#fff"></icon>
+          {{ ventaRapidaAbierta ? 'Ocultar venta rápida' : 'Venta rápida' }}
         </button>
         <div class="u-3860e58b" v-if="ventaRapidaAbierta">
           <div class="grid2">
@@ -184,6 +213,7 @@
                 type="text"
                 inputmode="decimal"
                 placeholder="Precio"
+                autocomplete="off"
               />
             </div>
             <div>
@@ -194,6 +224,7 @@
                 type="text"
                 inputmode="decimal"
                 placeholder="0 si no aplica"
+                autocomplete="off"
               />
             </div>
             <div class="u-0874e721">
@@ -237,10 +268,11 @@
                   :id="'cant-' + i"
                   :value="it.cant"
                   type="text"
-                  :inputmode="ventasStore.esPorPeso(it.productoId) ? 'decimal' : 'numeric'"
+                  :inputmode="it.ventaRapida || ventasStore.esPorPeso(it.productoId) ? 'decimal' : 'numeric'"
                   :placeholder="ventasStore.esPorPeso(it.productoId) ? 'Ej. 0.5' : ''"
                   @input="ventasStore.actualizarCantidadInput(it, ($event.target as HTMLInputElement).value)"
                   @blur="ventasStore.validarCant(it)"
+                  autocomplete="off"
                 />
                 <button
                   type="button"
@@ -256,12 +288,14 @@
                 </button>
               </div>
               <div v-if="ventasStore.esPorPeso(it.productoId)" class="det u-79610eb9">
-                Se vende por peso: escribe decimales (0.25, 0.5, 1.5). Los botones van de 0.5 en 0.5.
+                Se vende por peso: el precio es por {{ it.unidad || 'lb' }}. Escribe la cantidad en
+                {{ it.unidad || 'lb' }} con decimales (0.25, 0.5, 1.5); los botones van de 0.5 en 0.5.
               </div>
+              <div v-else-if="it.ventaRapida" class="det u-79610eb9">Precio por unidad. Cantidad: 0.5, 1.5…</div>
               <div v-if="todoElStock(it)" class="det todo-el-stock">Todo el stock</div>
             </div>
             <div class="cart-field">
-              <label :for="'precio-' + i">Precio</label>
+              <label :for="'precio-' + i">Precio{{ it.unidad ? ' por ' + it.unidad : '' }}</label>
               <input
                 :id="'precio-' + i"
                 class="price-input"
@@ -271,6 +305,7 @@
                 @input="it.precio = ($event.target as HTMLInputElement).value"
                 @focus="enfocarPrecio(it, $event)"
                 @blur="validarPrecio(it, precioPrevio)"
+                autocomplete="off"
               />
             </div>
           </div>
@@ -302,6 +337,19 @@
           <div v-else-if="estadosLineas[i].rebajaGrande" class="det aviso-rebaja-grande">
             Rebaja grande: −{{ fmtPct(estadosLineas[i].pct) }} %. Revisa el precio.
           </div>
+          <!-- Oleada repetir: qué cambió al precargar esta línea desde
+               el historial (precio actual / stock), visible en la
+               propia línea hasta cobrar o quitarla. -->
+          <div v-if="it.avisoRepeticion" class="det aviso-repeticion" role="status">{{ it.avisoRepeticion }}</div>
+        </div>
+        <!-- Frente 45: precio de catálogo cambiado desde que se
+             pactó. Sin diálogo: no tocar nada cobra lo pactado. -->
+        <div v-if="diferenciaPrecio" class="espera-aviso-precio" role="status">
+          <span>
+            El precio de hoy es otro: pactado {{ fmt(diferenciaPrecio.pactado) }}, hoy {{ fmt(diferenciaPrecio.hoy) }}.
+            Si no tocas nada, se cobra lo pactado.
+          </span>
+          <button type="button" class="btn ghost btn-inline" @click="usarPrecioDeHoy">Usar precio de hoy</button>
         </div>
         <!-- Oleada 1, ventas 3: total + Cobrar fijos sobre la barra
              inferior, sin scroll aunque el carrito sea largo. -->
@@ -316,9 +364,15 @@
             {{ procesandoVenta ? 'Procesando...' : 'Cobrar venta' }}
           </button>
         </div>
-        <button class="btn ghost" @click="limpiarCarritoConfirmado()">
-          <icon name="trash" :size="14" :color="'var(--mut)'"></icon> Limpiar carrito
-        </button>
+        <div class="grid2 espera-acciones-carrito">
+          <button type="button" class="btn warn" :disabled="procesandoEspera" @click="aparcar()">
+            <icon name="clock" :size="16" color="#fff"></icon> Poner en espera
+          </button>
+          <button type="button" class="btn bad" @click="limpiarCarritoConfirmado()">
+            <icon name="trash" :size="16" color="#fff"></icon> Limpiar carrito
+          </button>
+        </div>
+        <p class="det espera-nota">En espera: máximo 5, sin apartar stock.</p>
       </div>
       <div v-if="!carrito.length && !focusVenta" class="det u-c15c7a5e">Toca el buscador para agregar productos</div>
     </div>
@@ -413,10 +467,21 @@
           autocapitalize="sentences"
         />
       </div>
-      <div v-if="ventasFiltradas.length === 0" class="empty">
+      <p v-if="busqHist.trim() && busquedaHistCompleta && ventasFiltradas.length" class="det" role="status">
+        {{ ventasFiltradas.length }} {{ plural(ventasFiltradas.length, 'venta encontrada', 'ventas encontradas') }} en
+        todo el historial.
+      </p>
+      <div v-if="buscandoHist" class="empty" role="status">Buscando en todo el historial…</div>
+      <div v-else-if="errorHist" class="empty" role="alert">
+        {{ errorHist }} Inténtalo de nuevo.
+        <div class="u-7f03210f">
+          <button class="btn ghost u-65dfb412" @click="reintentarBusquedaHist">Reintentar la búsqueda</button>
+        </div>
+      </div>
+      <div v-else-if="ventasFiltradas.length === 0" class="empty">
         {{
           busqHist.trim()
-            ? 'Sin coincidencias en el historial.'
+            ? 'Sin coincidencias en todo el historial.'
             : 'Aún no hay ventas. Registra la primera desde el buscador de arriba.'
         }}
       </div>
@@ -440,6 +505,7 @@
             v.motivoAnulacion,
             v.recibido,
             v.vuelto,
+            (v.devoluciones || []).length,
           ]"
           :venta="v"
           :expandida="ventaExpandida === v.id"
@@ -448,6 +514,9 @@
           @toggle="toggleExpandirVenta(v.id)"
           @anular="anularVenta(v.id)"
           @quitar="anularProductoEnVenta(v.id, $event)"
+          @repetir="repetirVenta(v)"
+          @devolver="devolverProductoEnVenta(v.id, $event)"
+          @cambiar="cambiarProductoEnVenta(v.id, $event)"
         />
         <div v-if="histVentasHayMas" class="hist-mas">
           <button class="link-btn" @click="histMostrarMas()">
@@ -456,7 +525,7 @@
         </div>
       </div>
 
-      <div v-if="ventasStore.hayMasVentasVentana" class="hist-mas">
+      <div v-if="ventasStore.hayMasVentasVentana && !busqHist.trim()" class="hist-mas">
         <button class="link-btn" @click="ventasStore.cargarMasVentasVentana()">
           Mostrar ventas anteriores ({{ ventasStore.ventasVentana.length }} de {{ ventasStore.totalVentasBD }})
         </button>
@@ -499,6 +568,9 @@
             :editable="ventaEditable(v)"
             @toggle="toggleExpandirVenta(v.id)"
             @quitar="anularProductoEnVenta(v.id, $event)"
+            @repetir="repetirVenta(v)"
+            @devolver="devolverProductoEnVenta(v.id, $event)"
+            @cambiar="cambiarProductoEnVenta(v.id, $event)"
           />
           <div v-if="histHayMasGrupo(g.items, g.cierre.id)" class="hist-mas">
             <button class="link-btn" @click="histMostrarMasGrupo(g.cierre.id)">
@@ -506,6 +578,67 @@
             </button>
           </div>
         </div>
+      </div>
+    </div>
+
+    <!-- ==================== VENTAS EN ESPERA ==================== -->
+    <div v-if="listaEsperaAbierta" class="modal no-print">
+      <div class="modal-box espera-box" role="dialog" aria-modal="true" aria-label="Ventas en espera">
+        <div class="modal-title"><icon name="clock" :size="20"></icon> Ventas en espera ({{ esperas.length }})</div>
+        <p class="det espera-nota">Sin apartar stock. Se revisa al recuperar.</p>
+        <div v-if="esperas.length === 0" class="empty">No hay ventas en espera.</div>
+        <div v-for="e in esperas" :key="e.id" class="espera-fila">
+          <button
+            type="button"
+            class="espera-fila-principal"
+            :disabled="procesandoEspera"
+            :aria-label="'Recuperar la venta en espera de ' + tituloEspera(e) + ', ' + detalleEspera(e)"
+            @click="recuperarConCliente(e.id)"
+          >
+            <span class="espera-fila-titulo">{{ tituloEspera(e) }}</span>
+            <span class="espera-fila-detalle">{{ detalleEspera(e) }}</span>
+            <span class="espera-fila-resumen">{{ resumenEspera(e) }}</span>
+            <span v-if="ventasStore.carrito.length" class="espera-fila-intercambio">
+              Al recuperarla, la venta actual pasa a espera.
+            </span>
+          </button>
+          <div class="espera-fila-acciones">
+            <button type="button" class="link-btn" @click="etiquetar(e)">Nombre</button>
+            <button type="button" class="link-btn espera-quitar" @click="descartar(e)">Quitar</button>
+          </div>
+        </div>
+        <button type="button" class="btn ghost u-50435ff2" @click="listaEsperaAbierta = false">Cerrar</button>
+      </div>
+    </div>
+
+    <!-- Hoja de reconciliación (frente 45): nada se recorta ni se
+         quita en silencio; cada línea afectada se decide aquí. -->
+    <div v-if="reconciliacionAbierta && problemas.length" class="modal no-print">
+      <div class="modal-box espera-box" role="dialog" aria-modal="true" aria-label="Revisar la venta recuperada">
+        <div class="modal-title"><icon name="alert" :size="20"></icon> Revisar antes de cobrar</div>
+        <p class="det espera-nota">Algo cambió. Tú decides.</p>
+        <div v-for="(l, i) in problemas" :key="l.item.productoId + '-' + i" class="espera-problema">
+          <p v-if="l.estado === 'falta-stock'">
+            De «{{ l.item.nombre }}» quedan {{ fmtCant(l.hay ?? 0) }} y la venta lleva {{ fmtCant(l.cant) }}.
+          </p>
+          <p v-else>«{{ l.item.nombre }}» ya no está en el catálogo.</p>
+          <div class="grid2">
+            <button
+              v-if="l.estado === 'falta-stock' && (l.hay ?? 0) > 0"
+              type="button"
+              class="btn pri"
+              @click="decidirDejar(l)"
+            >
+              Dejar {{ fmtCant(l.hay ?? 0) }}
+            </button>
+            <button type="button" class="btn bad" @click="decidirQuitar(l)">
+              <icon name="trash" :size="14" color="#fff"></icon> Quitar de la venta
+            </button>
+          </div>
+        </div>
+        <button type="button" class="btn ghost u-50435ff2" @click="reconciliacionAbierta = false">
+          Revisar después
+        </button>
       </div>
     </div>
 
@@ -523,9 +656,17 @@
         tabindex="-1"
         @keydown="atraparTabCobro"
       >
-        <div class="cobro-scroll">
+        <!-- P2-2: procesando, todo el contenido queda deshabilitado
+             (fieldset: inputs, botones de método/chips, cliente,
+             calculadora); antes solo el pie se deshabilitaba. Lo que
+             se confirmó no se puede editar a mitad de proceso. -->
+        <fieldset class="cobro-scroll" :disabled="procesandoVenta">
           <div class="modal-title"><icon name="check" :size="20"></icon> Cobrar venta</div>
           <div class="cobro-modal">Total a pagar: {{ fmt(cobroModal.total) }}</div>
+          <!-- Frente 45: aviso suave, sin reserva ni bloqueo. -->
+          <p v-if="avisoEsperaAlCobrar" class="espera-aviso-cobro" role="status">
+            Ojo: hay una venta en espera con esto y no quedaría para ella.
+          </p>
 
           <!-- Método de pago (solo efectivo, ADR-0014, 2026-12-09):
              el cobro solo ofrece efectivo y fiado. El fiado tampoco
@@ -716,13 +857,28 @@
               @cambio="calcBilletes"
             />
           </template>
-        </div>
+        </fieldset>
 
         <div class="cobro-pie">
           <button class="btn ok" @click="confirmarPagoConClienteNuevo" :disabled="procesandoVenta">
             {{ procesandoVenta ? 'Procesando...' : 'Confirmar pago' }}
           </button>
-          <button class="btn ghost u-50435ff2" @click="cerrarCobro">Cancelar</button>
+          <!-- Frente 45: aparcar desde el cobro solo sin dinero
+               recibido; con dinero se bloquea y se dice por qué. -->
+          <button
+            type="button"
+            class="btn ghost u-50435ff2"
+            :disabled="
+              procesandoVenta || procesandoEspera || nDinero(cobroModal.recibido) > 0 || cobroModal.totalContado > 0
+            "
+            @click="ponerEnEsperaDesdeCobro"
+          >
+            <icon name="clock" :size="14" :color="'var(--warn-txt)'"></icon> Poner en espera
+          </button>
+          <p v-if="nDinero(cobroModal.recibido) > 0 || cobroModal.totalContado > 0" class="det espera-nota">
+            Ya recibiste dinero de esta venta. Cóbrala o devuelve el dinero antes de ponerla en espera.
+          </p>
+          <button class="btn ghost u-50435ff2" :disabled="procesandoVenta" @click="cerrarCobro">Cancelar</button>
         </div>
       </div>
     </div>
@@ -753,6 +909,7 @@ const PanelTurno = defineAsyncComponent(() => import('../components/PanelTurno.v
 import HistorialVentaItem from '../components/HistorialVentaItem.vue';
 import { useHistorialVentas } from './ventas/useHistorialVentas';
 import { useCarritoVentas } from './ventas/useCarritoVentas';
+import { useEsperaVentas } from './ventas/useEsperaVentas';
 import { useAnulacionesVentas } from './ventas/useAnulacionesVentas';
 import { CUENTAS_EMPLEADOS_ACTIVO } from '../features';
 import CalculadoraBilletes from '../components/CalculadoraBilletes.vue';
@@ -866,6 +1023,10 @@ async function marcarAvisoLeido(avisoId: string): Promise<void> {
 
 const {
   busqHist,
+  buscandoHist,
+  busquedaHistCompleta,
+  errorHist,
+  reintentarBusquedaHist,
   avisoCuarentenaOculto,
   ventasFiltradas,
   hist,
@@ -900,8 +1061,30 @@ const {
   agregarPrimero,
   quitarDelCarrito,
   limpiarCarritoConfirmado,
+  repetirVenta,
 } = useCarritoVentas();
-const { anularProductoEnVenta, anularVenta } = useAnulacionesVentas();
+const { anularProductoEnVenta, anularVenta, devolverProductoEnVenta, cambiarProductoEnVenta } = useAnulacionesVentas();
+const {
+  esperas,
+  listaEsperaAbierta,
+  reconciliacionAbierta,
+  procesandoEspera,
+  problemas,
+  diferenciaPrecio,
+  avisoEsperaAlCobrar,
+  revisarAntesDeCobrar,
+  decidirDejar,
+  decidirQuitar,
+  usarPrecioDeHoy,
+  aparcar,
+  aparcarDesdeCobro,
+  recuperar,
+  descartar,
+  etiquetar,
+  tituloEspera,
+  detalleEspera,
+  resumenEspera,
+} = useEsperaVentas();
 /** Contador real (frente 14): «20 de 37 resultados» si hay más de los que caben. */
 const textoContadorVenta = computed(() => {
   const total = busquedaVenta.value.total;
@@ -918,7 +1101,7 @@ const textoContadorVenta = computed(() => {
 const {
   cobroModal,
   procesandoVenta,
-  iniciarCobro,
+  iniciarCobro: iniciarCobroSinRevisar,
   calcBilletes,
   teclearRecibido,
   elegirChipRecibido,
@@ -928,6 +1111,41 @@ const {
   confirmarPago,
   cerrarCobro,
 } = useCobro();
+/**
+ * Cobrar pasa primero por la reconciliación (frente 45): si falta
+ * stock o algo salió del catálogo, se decide en la hoja y no explota
+ * el FIFO delante del cliente.
+ */
+function iniciarCobro() {
+  if (revisarAntesDeCobrar()) return;
+  iniciarCobroSinRevisar();
+}
+
+/** Recuperar trayendo también el cliente de fiado si venía con él. */
+function recuperarConCliente(id: string) {
+  const espera = recuperar(id);
+  if (espera?.clienteId) {
+    cobroModal.clienteId = espera.clienteId;
+    cobroModal.clienteNombre = espera.clienteNombre || '';
+    cobroModal.clienteNuevoNombre = '';
+  }
+}
+
+/** Poner en espera desde el modal de cobro (sin dinero recibido). */
+function ponerEnEsperaDesdeCobro() {
+  aparcarDesdeCobro(
+    cobroModal.recibido,
+    cobroModal.totalContado,
+    {
+      ...(cobroModal.clienteId ? { clienteId: cobroModal.clienteId } : {}),
+      ...(cobroModal.clienteNombre ? { clienteNombre: cobroModal.clienteNombre } : {}),
+    },
+    () => {
+      ui.cobroAbierto = false;
+    }
+  );
+}
+
 /** Chips de «con cuánto paga» según el total vivo de la hoja. */
 const chipsRecibido = computed(() => sugerenciasRecibido(cobroModal.total));
 
@@ -1048,6 +1266,12 @@ function elegirClienteFiado(id: string) {
  * no deja clientes huérfanos.
  */
 function confirmarPagoConClienteNuevo() {
+  // Frente 45: si el stock cambió con el modal abierto, decidir antes.
+  if (problemas.value.length > 0) {
+    ui.cobroAbierto = false;
+    reconciliacionAbierta.value = true;
+    return;
+  }
   if (cobroModal.metodoPago === 'fiado' && !cobroModal.clienteId) {
     const nombre = nombreClienteFiadoNormalizado.value;
     if (nombre) {

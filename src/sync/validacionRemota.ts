@@ -75,6 +75,11 @@ function coherencia(tabla: string, datos: Record<string, unknown>): string | nul
   }
   if (tabla === 'ventas') {
     const activos = (datos.items as Record<string, unknown>[]).filter((it) => !it.anulado);
+    // Con devoluciones, los ítems bajan a lo que queda vendido y el
+    // total/ganancia originales se reconstruyen sumando el rastro.
+    const devs = Array.isArray(datos.devoluciones) ? (datos.devoluciones as Record<string, unknown>[]) : [];
+    const devuelto = devs.reduce((s, d) => s + (num(d.totalDevuelto) ?? 0), 0);
+    const gananciaDevuelta = devs.reduce((s, d) => s + (num(d.gananciaRevertida) ?? 0), 0);
     const total = num(datos.total);
     if (total !== null) {
       const suma = sumaItems(activos, (it) => {
@@ -82,14 +87,14 @@ function coherencia(tabla: string, datos: Record<string, unknown>): string | nul
         const cantidad = num(it.cantidad);
         return precio === null || cantidad === null ? null : precio * cantidad;
       });
-      if (suma !== null && Math.abs(total - suma) > 0.01 + 0.001 * activos.length) {
+      if (suma !== null && Math.abs(total - (suma + devuelto)) > 0.01 + 0.001 * activos.length) {
         return 'total incoherente con los ítems';
       }
     }
     const ganancia = num(datos.ganancia);
     if (ganancia !== null) {
       const suma = sumaItems(activos, (it) => num(it.ganancia));
-      if (suma !== null && Math.abs(ganancia - suma) > 0.01 + 0.001 * activos.length) {
+      if (suma !== null && Math.abs(ganancia - (suma + gananciaDevuelta)) > 0.01 + 0.001 * activos.length) {
         return 'ganancia incoherente con los ítems';
       }
     }
@@ -112,16 +117,33 @@ function coherencia(tabla: string, datos: Record<string, unknown>): string | nul
     const gastos = num(datos.gastos);
     const mermas = num(datos.mermas);
     const ganancia = num(datos.ganancia);
-    // W-P7: la ganancia del cierre suma además sobrantes de inventario y
-    // ajustes de arqueo (cerrarPeriodo). Ausentes = 0 (cierres viejos).
-    const sobrantes = num(datos.sobrantes) ?? 0;
+    // La ganancia del cierre suma ajustes de arqueo y resta las
+    // diferencias de cobro (falta confirmada). Los sobrantes de
+    // inventario solo sumaban en cierres anteriores al frente 44:
+    // los nuevos llevan sobrantesEnGanancia=false y su ganancia no
+    // los incluye (sin esta distinción el otro teléfono rechazaba
+    // todo cierre nuevo con sobrantes como incoherente). Ausentes
+    // = 0 / época anterior (cierres viejos).
+    const sobrantes = datos.sobrantesEnGanancia === false ? 0 : (num(datos.sobrantes) ?? 0);
+    // Cierres nuevos traen el aporte de ajustes ya calculado (mermas
+    // en negativo, sobrantes 0, compensatorios con su aporte): la
+    // fórmula usa ese término en vez de −mermas + sobrantes.
+    const aporteAjustes = num(datos.aporteAjustes);
     const ajustesArqueo = num(datos.ajustesArqueo) ?? 0;
+    const diferenciasCobro = num(datos.diferenciasCobro) ?? 0;
     if (
       bruta !== null &&
       gastos !== null &&
       mermas !== null &&
       ganancia !== null &&
-      Math.abs(ganancia - (bruta - gastos - mermas + sobrantes + ajustesArqueo)) > 0.01
+      Math.abs(
+        ganancia -
+          (bruta -
+            gastos +
+            (aporteAjustes !== null ? aporteAjustes : -mermas + sobrantes) +
+            ajustesArqueo -
+            diferenciasCobro)
+      ) > 0.01
     ) {
       return 'ganancia incoherente con bruta, gastos y mermas';
     }
@@ -202,6 +224,28 @@ function coherencia(tabla: string, datos: Record<string, unknown>): string | nul
       }
       if (abonado !== null && Math.abs(suma - abonado) > 0.01) {
         return 'suma de abonos incoherente con abonado';
+      }
+    }
+  }
+  if (tabla === 'pasivos' && datos.tipo !== 'recurrente') {
+    // Deuda a proveedor: pagadoTotal/saldo son copias derivadas de
+    // pagos[] (como abonado/saldo en fiados). El sobrepago entre dos
+    // teléfonos SÍ se acepta (pagadoTotal > monto, saldo 0): el dinero
+    // salió de caja por su espejo y rechazar la fila lo escondería.
+    const monto = num(datos.monto);
+    const pagadoTotal = num(datos.pagadoTotal);
+    const saldo = num(datos.saldoPendiente);
+    if (Array.isArray(datos.pagos)) {
+      let suma = 0;
+      for (const p of datos.pagos as Record<string, unknown>[]) {
+        const mPago = num(p.monto);
+        if (mPago !== null) suma += mPago;
+      }
+      if (pagadoTotal !== null && Math.abs(suma - pagadoTotal) > 0.01) {
+        return 'suma de pagos incoherente con pagadoTotal';
+      }
+      if (monto !== null && saldo !== null && Math.abs(saldo - Math.max(0, monto - suma)) > 0.01) {
+        return 'saldo pendiente incoherente con monto y pagos';
       }
     }
   }

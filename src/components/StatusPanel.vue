@@ -78,12 +78,13 @@
             {{ fmtMB(estadoOta.progreso.total) }}). Se reanuda donde quedó.
           </div>
 
-          <!-- Pregunta por datos móviles (una vez por versión). -->
+          <!-- Pregunta por datos móviles: solo con el ajuste «preguntar
+               antes con datos móviles» activo (apagado por defecto). -->
           <div v-if="preguntarDatos && manifiesto" class="info-box u-358ed2b8">
             <div class="texto-09 u-fb493956">Descargar con datos móviles</div>
             <div class="u-76206ec3">
-              La actualización {{ manifiesto.version }} pesa {{ fmtMB(manifiesto.size) }}. Con WiFi descarga sola; con
-              datos móviles se pregunta una vez.
+              La actualización {{ manifiesto.version }} pesa {{ fmtMB(manifiesto.size) }}. ¿Desea descargarla ahora con
+              datos móviles?
             </div>
             <div class="u-9cdc00f8">
               <button class="btn" @click="descargar(true)" :disabled="ocupado">Sí, descargar</button>
@@ -111,7 +112,7 @@
               {{ buscando ? 'Buscando…' : 'Buscar actualizaciones' }}
             </button>
             <button v-if="usaBundleOta" class="btn ghost" @click="volverApk" :disabled="ocupado">
-              Volver a la versión del APK
+              Volver a la versión anterior
             </button>
           </div>
           <div class="u-60351281" v-if="mensajeOta">
@@ -205,7 +206,7 @@ import {
   pausarDescarga,
   rechazarDescargaDatos,
   versionInstalada,
-  volverVersionApk,
+  volverVersionAnterior,
   type ManifiestoOta,
 } from '../sync/ota';
 import { esNativo } from '../services/platform';
@@ -351,7 +352,7 @@ async function descargar(permitirDatos = false) {
       return;
     }
     if (r.motivo === 'necesita-permiso-datos') {
-      // Con datos móviles se pregunta UNA vez por versión (decisión de Alain).
+      // Solo se llega aquí con el ajuste de preguntar antes activo.
       // Se pregunta en el propio panel (no con el diálogo global, que no
       // tiene «cancelar» para guardar el rechazo).
       preguntarDatos.value = true;
@@ -359,7 +360,8 @@ async function descargar(permitirDatos = false) {
       return;
     }
     if (r.motivo === 'rechazado-datos') {
-      mensajeOta.value = 'Descartada para esta versión (no se descargará con datos móviles).';
+      mensajeOta.value =
+        'Esta versión no se descargará con datos móviles. Se descargará automáticamente cuando haya conexión WiFi.';
       return;
     }
     if (r.motivo === 'pausado') {
@@ -403,7 +405,8 @@ async function rechazarDatos() {
   if (!manifiesto.value) return;
   preguntarDatos.value = false;
   await rechazarDescargaDatos(manifiesto.value.version);
-  mensajeOta.value = 'No se descargará con datos móviles (esta versión). Con WiFi descarga sola.';
+  mensajeOta.value =
+    'Esta versión no se descargará con datos móviles. Se descargará automáticamente cuando haya conexión WiFi.';
 }
 
 function pausar() {
@@ -413,18 +416,23 @@ function pausar() {
 
 async function volverApk() {
   ui.confirmar({
-    titulo: 'Volver a la versión del APK',
-    msg: 'Se olvidará la actualización OTA y la app volverá a la versión instalada con el APK al reiniciar. ¿Seguro?',
+    titulo: 'Volver a la versión anterior',
+    tono: 'warn',
+    msg: 'La app volverá a la versión anterior que funcionaba bien al reiniciar. Si no queda ninguna guardada, volverá a la versión instalada con el APK. ¿Seguro?',
     onOk: async () => {
       ocupado.value = true;
       try {
-        if (await volverVersionApk()) {
+        const vuelta = await volverVersionAnterior();
+        if (vuelta) {
           manifiesto.value = null;
           pausado.value = false;
-          mensajeOta.value = 'Se volverá a la versión del APK al reiniciar la app.';
-          toastMsg('Se volverá a la versión del APK al reiniciar');
+          mensajeOta.value =
+            vuelta.destino === 'anterior'
+              ? `Se volverá a la versión ${vuelta.version} al reiniciar la app.`
+              : 'Se volverá a la versión del APK al reiniciar la app.';
+          toastMsg('Se volverá a la versión anterior al reiniciar');
         } else {
-          mensajeOta.value = 'No se pudo volver a la versión del APK.';
+          mensajeOta.value = 'No se pudo volver a la versión anterior.';
         }
       } finally {
         ocupado.value = false;

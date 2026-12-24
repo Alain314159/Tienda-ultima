@@ -51,12 +51,20 @@ export function avisoCeroDeMasMeter(
   );
 }
 
-/** Frase de consecuencia de capitalizar ganancias, en vivo al escribir. */
+/**
+ * Frase de consecuencia de capitalizar ganancias, en vivo al escribir.
+ * `gananciaDisponible` es la mostrada en la tarjeta (el máximo
+ * capitalizable); `gananciaDespues`/`inversionDespues` son los sacos
+ * tras capitalizar, que con inversión base negativa no se mueven 1:1
+ * (parte del aporte rellena el hueco). Sin ellos, el caso normal.
+ */
 export function fraseDejarGanancia(datos: {
   monto: number;
   gananciaDisponible: number;
   inversion: number;
   saldoCaja: number;
+  gananciaDespues?: number;
+  inversionDespues?: number;
 }): string {
   const monto = m(n(datos.monto));
   if (!(monto > 0)) return 'Escribe el monto de ganancia que quieres capitalizar.';
@@ -69,9 +77,9 @@ export function fraseDejarGanancia(datos: {
   }
   let frase =
     'La ganancia disponible quedará en ' +
-    fmt(m(n(datos.gananciaDisponible) - monto)) +
+    fmt(m(datos.gananciaDespues ?? n(datos.gananciaDisponible) - monto)) +
     ' y la inversión aumentará a ' +
-    fmt(m(n(datos.inversion) + monto)) +
+    fmt(m(datos.inversionDespues ?? n(datos.inversion) + monto)) +
     '. El efectivo en caja no cambia: seguirá en ' +
     fmt(datos.saldoCaja) +
     '.';
@@ -140,15 +148,24 @@ export function useMovimientoDuenoCaja(deps: {
   /** Guard anti-doble-toque: una operación del dueño en curso. */
   const guardandoDueno = ref(false);
 
-  const gananciaParaDejar = computed(() => Math.max(0, capitalStore.gananciaDisponible));
-  const fraseDejar = computed(() =>
-    fraseDejarGanancia({
-      monto: nDinero(dejarForm.value.monto),
-      gananciaDisponible: capitalStore.gananciaDisponible,
+  // Capitalizable = la «Ganancia disponible» de la tarjeta, misma
+  // fuente (`gananciaCapitalizable`), nunca la bruta interna.
+  const gananciaParaDejar = computed(() => capitalStore.gananciaCapitalizable);
+  const fraseDejar = computed(() => {
+    const monto = nDinero(dejarForm.value.monto);
+    const despues = sacosDueno(
+      capitalStore.gananciaDisponible - monto,
+      capitalStore.capitalDisponible - capitalStore.fantasmaDejado + monto
+    );
+    return fraseDejarGanancia({
+      monto,
+      gananciaDisponible: capitalStore.gananciaCapitalizable,
       inversion: capitalStore.inversionDisponible,
       saldoCaja: cajaStore.saldoCaja,
-    })
-  );
+      gananciaDespues: despues.ganancia,
+      inversionDespues: despues.inversion,
+    });
+  });
 
   function sacarDinero() {
     // PIN si está activo; el guard se toma dentro del callback (si el
@@ -196,6 +213,7 @@ export function useMovimientoDuenoCaja(deps: {
     if (aviso) {
       ui.confirmar({
         titulo: 'Añadir inversión',
+        tono: 'ok',
         msg: aviso,
         onOk: () => void meterDineroConfirmado(),
       });
@@ -292,7 +310,23 @@ export function useMovimientoDuenoCaja(deps: {
     const item = corrigiendoDueno.value;
     if (!item) return null;
     if (item.tipo === 'dejar-ganancia') {
-      const maximo = m(capitalStore.gananciaDisponible + item.monto);
+      // Mismo máximo que el store: ganancia disponible mostrada sin
+      // este par (fuera su mitad retiro y su mitad inversión de la
+      // base, sin contar dos veces el fantasma de un medio par).
+      const enCapital = m(
+        capitalStore.capital.filter((x) => x.traspasoId === item.traspasoId).reduce((sum, x) => sum + n(x.monto), 0)
+      );
+      const enRetiros = m(
+        capitalStore.retiros.filter((r) => r.traspasoId === item.traspasoId).reduce((sum, r) => sum + n(r.monto), 0)
+      );
+      const fantasmaDeEstePar = Math.max(0, m(enCapital - enRetiros));
+      const baseSinPar = m(
+        capitalStore.capitalDisponible -
+          capitalStore.fantasmaDejado -
+          enCapital +
+          Math.min(capitalStore.fantasmaDejado, fantasmaDeEstePar)
+      );
+      const maximo = sacosDueno(capitalStore.gananciaDisponible + enRetiros, baseSinPar).ganancia;
       return valor > maximo + EPSILON_DINERO
         ? 'El monto máximo a capitalizar es ' + fmt(Math.max(0, maximo)) + ', equivalente a la ganancia disponible.'
         : null;

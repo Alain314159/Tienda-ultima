@@ -14,8 +14,9 @@
  */
 import type { Empleado } from '../types/empleado';
 import type { Venta } from '../types';
-import { metodoPagoDeVenta } from '../types';
+import { metodoPagoDeVenta, efectivoDeVenta } from '../types';
 import { hoyLocal } from '../utils/fecha';
+import { fmt, fmtFH } from '../utils/formato';
 import { ventasDelDiaDe } from './modoEmpleado';
 
 /**
@@ -123,7 +124,7 @@ export function resumenCierreDia(
       const delDia = ventasContables(ventasDelDiaDe(ventas, empleado.id, hoy));
       const efectivoHoy = delDia
         .filter((v) => metodoPagoDeVenta(v) === 'efectivo')
-        .reduce((s, v) => s + (Number(v.total) || 0), 0);
+        .reduce((s, v) => s + efectivoDeVenta(v), 0);
       const p = porEmpleado.get(empleado.id);
       const fila: FilaEmpleadoCierre = {
         empleadoId: empleado.id,
@@ -147,4 +148,84 @@ export function resumenCierreDia(
     faltan,
     listoParaCerrar: faltan.length === 0,
   };
+}
+
+/** Datos del cierre del día que se comparte (los mismos de la tarjeta
+ * «Cerrar el día» de Caja: solo se leen, compartir no toca dinero). */
+export interface DatosTextoCierreDia {
+  nombreTienda: string;
+  /** Fecha y hora del resumen (ISO); por defecto, ahora. */
+  fecha?: string;
+  ventasMonto: number;
+  ventasNum: number;
+  gastosMonto: number;
+  abonosMonto: number;
+  /** Lo que deben los clientes en fiados (total vivo). */
+  porCobrar: number;
+  /** Lo que la tienda debe a proveedores (total vivo, sin pagar). */
+  porPagarProveedores?: number;
+  /** Efectivo en caja según la app. */
+  efectivoCaja: number;
+  /**
+   * Arqueo de hoy si ya se contó: efectivo físico y diferencia
+   * (positivo = sobró, negativo = faltó). null = aún sin contar, y el
+   * texto lo dice en vez de inventar un cuadre.
+   */
+  arqueo?: { fisico: number; diferencia: number; hora?: string } | null;
+  /** Estado de la copia fuera del teléfono, en lenguaje llano. */
+  copiaFuera?: string;
+}
+
+/**
+ * Texto del cierre del día, listo para compartir (WhatsApp u otra app)
+ * o copiar. Serio y completo: ventas, gastos, abonos, por cobrar,
+ * efectivo en caja, arqueo y copia fuera. Ejemplo:
+ *
+ * *TIENDA PRO*
+ * _Cierre del día · 24/12/26 21:30_
+ *
+ * Ventas de hoy: $12,400.00 (38 ventas)
+ * Gastos registrados hoy: $900.00
+ * Abonos cobrados hoy: $1,500.00
+ * Por cobrar a clientes: $6,200.00
+ * Por pagar a proveedores: $2,000.00
+ * Efectivo en caja: $18,750.00
+ * Arqueo de hoy: $18,750.00 (cuadra)
+ * Copia fuera del teléfono: al día
+ */
+export function generarTextoCierreDia(d: DatosTextoCierreDia): string {
+  const nombre = (d.nombreTienda || 'Tienda Pro').trim() || 'Tienda Pro';
+  const fecha = fmtFH(d.fecha || new Date().toISOString());
+  const lineas: string[] = [];
+  lineas.push('*' + nombre.toUpperCase() + '*');
+  lineas.push('_Cierre del día' + (fecha ? ' · ' + fecha : '') + '_');
+  lineas.push('');
+  lineas.push(
+    'Ventas de hoy: ' + fmt(d.ventasMonto) + ' (' + d.ventasNum + ' ' + (d.ventasNum === 1 ? 'venta' : 'ventas') + ')'
+  );
+  lineas.push('Gastos registrados hoy: ' + fmt(d.gastosMonto));
+  lineas.push('Abonos cobrados hoy: ' + fmt(d.abonosMonto));
+  lineas.push('Por cobrar a clientes: ' + fmt(d.porCobrar));
+  if (d.porPagarProveedores !== undefined) {
+    lineas.push('Por pagar a proveedores: ' + fmt(d.porPagarProveedores));
+  }
+  lineas.push('*Efectivo en caja: ' + fmt(d.efectivoCaja) + '*');
+  if (d.arqueo) {
+    const dif = d.arqueo.diferencia;
+    const textoDif =
+      Math.abs(dif) < 0.01 ? 'cuadra' : dif > 0 ? 'sobraron ' + fmt(Math.abs(dif)) : 'faltaron ' + fmt(Math.abs(dif));
+    lineas.push(
+      'Arqueo de hoy' +
+        (d.arqueo.hora ? ' (' + d.arqueo.hora + ')' : '') +
+        ': ' +
+        fmt(d.arqueo.fisico) +
+        ' (' +
+        textoDif +
+        ')'
+    );
+  } else {
+    lineas.push('Arqueo de hoy: pendiente de contar');
+  }
+  if ((d.copiaFuera || '').trim()) lineas.push('Copia fuera del teléfono: ' + d.copiaFuera!.trim());
+  return lineas.join('\n');
 }

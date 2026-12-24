@@ -20,12 +20,20 @@ import type {
   Asiento,
   Fiado,
   AbonoFiado,
+  Pasivo,
   CorreccionAbono,
   CorreccionAjuste,
   CorreccionMovDueno,
   RefTipoAsiento,
 } from '../types';
-import { metodoPagoDeVenta, itemsVenta, esCapitalInicial } from '../types';
+import {
+  metodoPagoDeVenta,
+  itemsVenta,
+  esCapitalInicial,
+  diferenciaCobroDeVenta,
+  devolucionesVenta,
+  abonosDeFiado,
+} from '../types';
 import { n, m } from '../utils/numero';
 import { EPSILON_DINERO } from '../utils/dinero';
 
@@ -223,6 +231,57 @@ function specAjuste(cantidad: number, valor: number): SpecAjuste | null {
  */
 function asientosAjuste(a: Ajuste, valorVigente: number): Asiento[] {
   const correcciones = correccionesDe<CorreccionAjuste>(a.correcciones);
+  // Compensatorio de período cerrado con aporteGanancia declarado
+  // (frente 44): el inventario se mueve por el valor de la fila,
+  // pero la contrapartida se parte — lo que mueve la ganancia va a
+  // Mermas (resultado) y el resto a Sobrantes (patrimonio aparte,
+  // mercancía que apareció y aún no se vende). Así el resultado del
+  // libro y la ganancia retirable cuentan lo mismo al corregir una
+  // merma cerrada a menos o un sobrante de cierre nuevo a menos.
+  if (a.corrigeA && typeof a.aporteGanancia === 'number' && Number.isFinite(a.aporteGanancia)) {
+    const cantidad = n(a.cantidad);
+    const valor = m(Math.max(0, valorVigente));
+    const aporte = m(a.aporteGanancia);
+    if (cantidad === 0 && valor === 0 && aporte === 0) return [];
+    const out: Asiento[] = [];
+    const concepto = 'Corrección de ajuste: ' + (a.motivo || a.productoNombre);
+    const empujar = (id: string, refTipo: 'merma' | 'sobrante', debe: string, haber: string, monto: number) => {
+      if (monto > 0)
+        out.push({
+          id,
+          fecha: a.fecha,
+          refTipo,
+          refId: a.id,
+          concepto,
+          cuentaDebe: debe,
+          cuentaHaber: haber,
+          monto: m(monto),
+        });
+    };
+    if (cantidad > 0) {
+      // Entra existencia: debe Inventario por el valor; haber Mermas
+      // por lo que suma ganancia y haber Sobrantes por el resto
+      // (con signos contrarios si el aporte supera el valor o es
+      // negativo, casos de cambio de costo).
+      empujar('sobrante:' + a.id, 'sobrante', CUENTAS.INVENTARIO, CUENTAS.SOBRANTES, valor - aporte);
+      empujar('sobrante:' + a.id + ':rev', 'sobrante', CUENTAS.SOBRANTES, CUENTAS.INVENTARIO, aporte - valor);
+      empujar('merma:' + a.id, 'merma', CUENTAS.INVENTARIO, CUENTAS.MERMAS, aporte);
+      empujar('merma:' + a.id + ':rev', 'merma', CUENTAS.MERMAS, CUENTAS.INVENTARIO, -aporte);
+    } else if (cantidad < 0) {
+      // Sale existencia: haber Inventario por el valor; debe Mermas
+      // por lo que resta ganancia y debe Sobrantes por el resto.
+      empujar('merma:' + a.id, 'merma', CUENTAS.MERMAS, CUENTAS.INVENTARIO, -aporte);
+      empujar('merma:' + a.id + ':rev', 'merma', CUENTAS.INVENTARIO, CUENTAS.MERMAS, aporte);
+      empujar('sobrante:' + a.id, 'sobrante', CUENTAS.SOBRANTES, CUENTAS.INVENTARIO, valor + aporte);
+      empujar('sobrante:' + a.id + ':rev', 'sobrante', CUENTAS.INVENTARIO, CUENTAS.SOBRANTES, -valor - aporte);
+    } else {
+      // Cantidad 0 con aporte: solo mueve resultado contra Sobrantes
+      // (reversión pura sin existencia).
+      empujar('merma:' + a.id, 'merma', CUENTAS.SOBRANTES, CUENTAS.MERMAS, aporte);
+      empujar('merma:' + a.id + ':rev', 'merma', CUENTAS.MERMAS, CUENTAS.SOBRANTES, -aporte);
+    }
+    return out;
+  }
   if (correcciones.length === 0) {
     const spec = specAjuste(n(a.cantidad), valorVigente);
     if (!spec) return [];
@@ -381,6 +440,10 @@ export interface DatosLibro {
   /** Fiados: sus abonos generan asientos (debe Caja, haber Por cobrar);
    * la venta fiada ya se contabiliza en (4) vía cuentaDebeVenta. */
   fiados?: Fiado[];
+  /** Deudas a proveedores: sus pagos asientan (10); el alta ya asienta
+   * como gasto devengado fuera de caja en (5) vía su gasto vinculado.
+   * Los gastos recurrentes no asientan: son plantilla hasta pagarse. */
+  pasivos?: Pasivo[];
 }
 
 /** Genera todos los asientos a partir del snapshot. Función pura.
@@ -483,20 +546,48 @@ export function generarAsientos(d: DatosLibro, opts?: { fechaRef?: string }): As
   //    transferencia/tarjeta debitan su cuenta y el fiado, Por cobrar.
   //    H-E4 (lote r2): una venta sin `items` vale por su total, sin COGS.
   for (const v of d.ventas) {
-    if (v.anulada || n(v.total) <= 0) continue;
-    out.push({
-      id: 'venta:' + v.id,
-      fecha: v.fecha,
-      refTipo: 'venta',
-      refId: v.id,
-      concepto: 'Venta de ' + itemsVenta(v).filter((i) => !i.anulado).length + ' artículo(s)',
-      cuentaDebe: cuentaDebeVenta(v),
-      cuentaHaber: CUENTAS.INGRESOS,
-      monto: m(n(v.total)),
-    });
-    const cogs = itemsVenta(v)
-      .filter((i) => !i.anulado)
-      .reduce((s, i) => s + n(i.costo), 0);
+    if (v.anulada) continue;
+    // Falta confirmada (frente dinero 2026-12-23): a Caja entra solo
+    // lo recibido y la diferencia asienta aparte contra Ingresos en
+    // Ajustes de caja, visible y descontada del resultado. Ingresos
+    // sigue sumando el total vendido; efectivo nunca se inventa.
+    // P2-1: una venta de total 0 (regalo, precio 0) no asienta
+    // ingreso, pero su costo SÍ sale de Inventario: saltarla entera
+    // dejaba el inventario inflado y el resultado sin la pérdida.
+    const diferencia = diferenciaCobroDeVenta(v);
+    const ingreso = m(n(v.total) - diferencia);
+    // > 0, no > EPSILON: una venta de $0.01 es dinero real y su
+    // asiento tiene que existir (las leyes de conservación lo cazaron).
+    if (ingreso > 0) {
+      out.push({
+        id: 'venta:' + v.id,
+        fecha: v.fecha,
+        refTipo: 'venta',
+        refId: v.id,
+        concepto: 'Venta de ' + itemsVenta(v).filter((i) => !i.anulado).length + ' artículo(s)',
+        cuentaDebe: cuentaDebeVenta(v),
+        cuentaHaber: CUENTAS.INGRESOS,
+        monto: ingreso,
+      });
+    }
+    if (diferencia > 0) {
+      out.push({
+        id: 'diferenciaCobro:' + v.id,
+        fecha: v.fecha,
+        refTipo: 'venta',
+        refId: v.id,
+        concepto: 'Diferencia de cobro: se recibió menos que el total de la venta',
+        cuentaDebe: CUENTAS.AJUSTES_CAJA,
+        cuentaHaber: CUENTAS.INGRESOS,
+        monto: diferencia,
+      });
+    }
+    // COGS original: ítems que quedan + costo ya devuelto (el ítem
+    // baja a lo vigente al devolver; la reversión va en su asiento).
+    const cogs =
+      itemsVenta(v)
+        .filter((i) => !i.anulado)
+        .reduce((s, i) => s + n(i.costo), 0) + devolucionesVenta(v).reduce((s, dev) => s + n(dev.costoDevuelto), 0);
     if (cogs > 0) {
       out.push({
         id: 'costo:' + v.id,
@@ -508,6 +599,51 @@ export function generarAsientos(d: DatosLibro, opts?: { fechaRef?: string }): As
         cuentaHaber: CUENTAS.INVENTARIO,
         monto: m(cogs),
       });
+    }
+  }
+
+  // 4b) Devoluciones/cambios: corrección fechada el día de devolver
+  //     (también si la venta era de un período cerrado: su asiento
+  //     original no se toca). Ingresos se revierte contra donde fue
+  //     el dinero —Caja (reembolso), Por cobrar (baja de deuda),
+  //     Ajustes (diferencia de cobro extinguida) o Banco/Tarjeta— y
+  //     el costo vuelve a Inventario. El movCaja espejo del reembolso
+  //     se salta en (7) por su id determinista `mc-dev-…`.
+  for (const v of d.ventas) {
+    if (v.anulada) continue;
+    for (const dev of devolucionesVenta(v)) {
+      const concepto =
+        (dev.tipo === 'cambio' ? 'Cambio: ' : 'Devolución: ') +
+        dev.lineas.map((l) => l.nombre).join(', ') +
+        (dev.motivo ? ' · ' + dev.motivo : '');
+      const base = { fecha: dev.fecha, refTipo: 'venta' as const, refId: v.id, concepto };
+      const haber: [string, number, string][] = [
+        [CUENTAS.CAJA, n(dev.reembolsoCaja), 'caja'],
+        [CUENTAS.POR_COBRAR, n(dev.reduccionFiado), 'fiado'],
+        [CUENTAS.AJUSTES_CAJA, n(dev.diferenciaExtinguida), 'ajuste'],
+      ];
+      if (dev.metodoPago === 'transferencia') haber.push([CUENTAS.BANCO, n(dev.totalDevuelto), 'banco']);
+      if (dev.metodoPago === 'tarjeta') haber.push([CUENTAS.TARJETA, n(dev.totalDevuelto), 'tarjeta']);
+      for (const [cuentaHaber, monto, sufijo] of haber) {
+        if (monto <= 0) continue;
+        out.push({
+          ...base,
+          id: 'devolucion:' + dev.id + ':' + sufijo,
+          cuentaDebe: CUENTAS.INGRESOS,
+          cuentaHaber,
+          monto: m(monto),
+        });
+      }
+      if (n(dev.costoDevuelto) > 0) {
+        out.push({
+          ...base,
+          refTipo: 'costo',
+          id: 'devolucionCosto:' + dev.id,
+          cuentaDebe: CUENTAS.INVENTARIO,
+          cuentaHaber: CUENTAS.COSTO,
+          monto: m(n(dev.costoDevuelto)),
+        });
+      }
     }
   }
 
@@ -652,7 +788,12 @@ export function generarAsientos(d: DatosLibro, opts?: { fechaRef?: string }): As
   //    que el ingreso de esa venta vieja ya no se revierte.
   const movIdsDeGastos = new Set(d.gastos.map((g) => g.movId).filter(Boolean) as string[]);
   const movIdsDeAbonos = new Set(
-    (d.fiados || []).flatMap((f) => (f.abonos || []).map((a) => a.movId).filter(Boolean) as string[])
+    (d.fiados || []).flatMap(
+      (f) =>
+        abonosDeFiado(f)
+          .map((a) => a.movId)
+          .filter(Boolean) as string[]
+    )
   );
   // Espejos con id derivado (tanda 4) aunque la fuente aún no traiga el
   // enlace movId (merge LWW, reparación de arranque a medias): son el
@@ -660,16 +801,25 @@ export function generarAsientos(d: DatosLibro, opts?: { fechaRef?: string }): As
   // ver diarioIntencion; aquí se forman sin importar ese servicio, que
   // depende de la BD y este módulo es puro).
   for (const g of d.gastos) movIdsDeGastos.add('mc-gasto-' + g.id);
-  for (const f of d.fiados || []) for (const a of f.abonos || []) movIdsDeAbonos.add('mc-' + a.id);
+  // Espejos de pago a proveedor (oleada calma): su asiento propio es
+  // (10); sin saltarlos, cada pago contaba dos veces en la caja del
+  // libro (pago + ajuste) mientras la pantalla lo contaba una.
+  const movIdsDePagos = new Set(
+    (d.pasivos || []).flatMap((x) => (x.pagos || []).map((pg) => pg.movId).filter(Boolean) as string[])
+  );
+  for (const x of d.pasivos || []) for (const pg of x.pagos || []) movIdsDePagos.add('mc-' + pg.id);
+  for (const f of d.fiados || []) for (const a of abonosDeFiado(f)) movIdsDeAbonos.add('mc-' + (a.origenId || a.id));
   // Fallback por concepto solo si la fuente que lo explica existe (misma
   // fecha): un espejo huérfano sin fuente sí es un ajuste de caja y debe
   // contar igual que en pantalla, no desaparecer del libro.
   const fechasGasto = new Set(d.gastos.map((g) => g.fecha));
   const abonosPorConceptoFecha = new Set(
-    (d.fiados || []).flatMap((f) => (f.abonos || []).map((a) => 'Abono de fiado: ' + (f.cliente || '') + '|' + a.fecha))
+    (d.fiados || []).flatMap((f) => abonosDeFiado(f).map((a) => 'Abono de fiado: ' + (f.cliente || '') + '|' + a.fecha))
   );
   for (const mov of d.movCaja) {
-    if (movIdsDeGastos.has(mov.id) || movIdsDeAbonos.has(mov.id) || n(mov.monto) <= 0) continue;
+    if (movIdsDeGastos.has(mov.id) || movIdsDeAbonos.has(mov.id) || movIdsDePagos.has(mov.id) || n(mov.monto) <= 0)
+      continue;
+    if (mov.id.startsWith('mc-dev-')) continue; // espejo de reembolso: asienta en (4b)
     if ((mov.concepto || '').startsWith('Gasto: ') && fechasGasto.has(mov.fecha)) continue; // espejo viejo sin enlace
     // Simétrico al gasto: el espejo viejo de un abono sin enlace también
     // se salta; sin esto el abono contaba dos veces en la caja del libro
@@ -712,8 +862,34 @@ export function generarAsientos(d: DatosLibro, opts?: { fechaRef?: string }): As
   //    Corregido: original + reversión + nuevo desde el rastro
   //    (asientosAbono), neto = monto vigente.
   for (const f of d.fiados || []) {
-    for (const ab of f.abonos || []) {
+    for (const ab of abonosDeFiado(f)) {
       out.push(...asientosAbono(f, ab));
+    }
+  }
+
+  // 10) Pagos a proveedores: el dinero sale de caja y la deuda baja.
+  //     El alta ya debitó Gastos y acreditó «Pagos fuera de caja» por
+  //     su gasto devengado vinculado (5), así que el pago debita ese
+  //     pasivo: Debe Pagos fuera de caja, Haber Caja. Sin gasto
+  //     vinculado (fila vieja anterior a la oleada) nunca se acreditó
+  //     el pasivo: el pago debita Ajustes de caja y el resultado
+  //     refleja la salida sin inventar un pasivo negativo. Su espejo
+  //     en movCaja se salta en (7). Pagar no crea gasto: la ganancia
+  //     ya bajó al registrar la deuda.
+  for (const x of d.pasivos || []) {
+    if (x.tipo === 'recurrente') continue;
+    for (const pg of x.pagos || []) {
+      if (n(pg.monto) <= 0) continue;
+      out.push({
+        id: 'pagoProveedor:' + x.id + ':' + pg.id,
+        fecha: pg.fecha,
+        refTipo: 'pagoProveedor',
+        refId: x.id,
+        concepto: 'Pago a proveedor: ' + (x.acreedor || 'sin nombre'),
+        cuentaDebe: x.gastoId ? CUENTAS.FUERA_CAJA : CUENTAS.AJUSTES_CAJA,
+        cuentaHaber: CUENTAS.CAJA,
+        monto: m(n(pg.monto)),
+      });
     }
   }
 

@@ -155,8 +155,8 @@ test('A-E3: busqueda global con trampa de foco y Escape', async ({ page }) => {
   await botonBuscar.click();
   const dialogo = page.getByRole('dialog');
   await expect(dialogo).toBeVisible();
-  await expect(page.getByPlaceholder('Productos, ventas, compras, fiados...')).toBeVisible();
-  await expect(page.getByPlaceholder('Productos, ventas, compras, fiados...')).toBeFocused();
+  await expect(page.getByPlaceholder('Producto, cliente, venta o gasto...')).toBeVisible();
+  await expect(page.getByPlaceholder('Producto, cliente, venta o gasto...')).toBeFocused();
   await tabNoEscapa(page, 8);
   await axeSinViolaciones(page, '[role="dialog"]');
   await page.keyboard.press('Escape');

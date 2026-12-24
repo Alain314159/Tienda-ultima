@@ -98,6 +98,12 @@ export interface ResultadoBusqueda<P extends ProductoBuscable> {
   /** Primer agotado exacto (código o nombre), para ««X» está agotado». */
   exactoAgotado: P | null;
   /**
+   * Primer producto exacto (código o nombre), tenga stock o no. Si
+   * existe, crear «lo buscado» como producto nuevo sería un duplicado:
+   * la pantalla no lo ofrece.
+   */
+  exactoExistente: P | null;
+  /**
    * Enter no debe añadir nada porque lo exacto buscado está agotado
    * (nivel igual o mejor que el mejor vendible, o no hay vendible):
    * la pantalla avisa «está agotado» en vez de vender otro producto
@@ -298,6 +304,7 @@ export function buscarEnIndice<P extends ProductoBuscable>(
       totalAgotados: 0,
       ganadorEnterId: null,
       exactoAgotado: null,
+      exactoExistente: null,
       enterBloqueadoPorAgotado: false,
     };
   }
@@ -326,6 +333,7 @@ export function buscarEnIndice<P extends ProductoBuscable>(
       totalAgotados: 0,
       ganadorEnterId: null,
       exactoAgotado: null,
+      exactoExistente: null,
       enterBloqueadoPorAgotado: false,
     };
   }
@@ -352,6 +360,7 @@ export function buscarEnIndice<P extends ProductoBuscable>(
   }
 
   const exacto = sinStock.find((c) => c.nivel <= 1);
+  const exactoExistente = coincidencias.find((c) => c.nivel <= 1);
 
   // P1-1 (revisión oleada 1): si lo exacto buscado está agotado con
   // nivel igual o mejor que el mejor vendible, Enter no puede vender
@@ -378,6 +387,7 @@ export function buscarEnIndice<P extends ProductoBuscable>(
     totalAgotados: sinStock.length,
     ganadorEnterId,
     exactoAgotado: exacto ? exacto.entrada.producto : null,
+    exactoExistente: exactoExistente ? exactoExistente.entrada.producto : null,
     enterBloqueadoPorAgotado,
   };
 }

@@ -48,7 +48,11 @@ export interface DefinicionCampoCfg {
 export const CAMPOS_CFG: readonly DefinicionCampoCfg[] = [
   // Personalización
   { clave: 'nombre', tipo: 'texto', defecto: 'Tienda Pro', maxTexto: 120 },
-  { clave: 'tema', tipo: 'enum', defecto: 'light', valores: ['light', 'dark'] },
+  // Automático por defecto en instalaciones nuevas: sigue el tema
+  // claro/oscuro del teléfono. Quien ya eligió claro u oscuro lo
+  // conserva (su valor guardado manda); en Ajustes → Pantalla se
+  // puede fijar o volver a Automático cuando quiera.
+  { clave: 'tema', tipo: 'enum', defecto: 'auto', valores: ['light', 'dark', 'auto'] },
   {
     clave: 'fontScale',
     tipo: 'numero',
@@ -83,6 +87,8 @@ export const CAMPOS_CFG: readonly DefinicionCampoCfg[] = [
   // Notificaciones
   { clave: 'notifActivo', tipo: 'booleano', defecto: false },
   { clave: 'horaArqueo', tipo: 'hora', defecto: '' },
+  // Deuda sin vencimiento: avisar a los 30 días de la venta; 0 lo apaga.
+  { clave: 'diasAvisoFiadoSinVencimiento', tipo: 'numero', defecto: 30, minNumero: 0, maxNumero: 3650 },
   // Umbrales
   { clave: 'umbralDiasCierre', tipo: 'numero', defecto: 30, minNumero: 0, maxNumero: 3650 },
   { clave: 'umbralMermasSemana', tipo: 'numero', defecto: 3, minNumero: 0, maxNumero: 365 },

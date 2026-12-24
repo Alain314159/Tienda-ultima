@@ -26,6 +26,20 @@ export interface Gasto {
    */
   aporteId?: string | null;
   /**
+   * Obligación que originó el gasto (revisión oleada calma): en una
+   * deuda a proveedor es el gasto devengado vinculado y NO se edita,
+   * elimina ni reclasifica desde Caja — se gestiona en Proveedores,
+   * porque tocarlo aquí descuadra el saldo por pagar. En un gasto
+   * fijo es solo rastro del ciclo pagado (ese gasto sí es de caja y
+   * puede corregirse, p. ej. si el mismo ciclo se pagó en dos
+   * teléfonos). Un teléfono viejo conserva estos campos tal cual
+   * (frontera «loose»), así el vínculo sobrevive a la transición.
+   */
+  pasivoId?: string | null;
+  origenPasivo?: 'deuda' | 'recurrente';
+  /** Ciclo (YYYY-MM-DD) que cubrió el pago de un gasto fijo. */
+  cicloPasivo?: string;
+  /**
    * Rastro de correcciones de monto/concepto (frente 18). Ausente =
    * nunca corregido. Viaja en la fila por sync y respaldo; una
    * versión vieja lo ignora y los totales ya van corregidos.
@@ -64,6 +78,7 @@ export type RefTipoAsiento =
   | 'merma'
   | 'sobrante'
   | 'abonoFiado'
+  | 'pagoProveedor'
   | 'traspasoGanancia';
 
 /** Partida del libro diario: cargo a cuentaDebe y abono a cuentaHaber. */

@@ -5,6 +5,7 @@
  */
 import { ref, reactive, watch, nextTick } from 'vue';
 import { n, m, nDinero, parsearNumeroTexto } from '../utils/numero';
+import { normalizarCantidadVenta } from '../utils/cantidadVenta';
 import { EPSILON_DINERO } from '../utils/dinero';
 import { fmt } from '../utils/formato';
 import { mensajeErrorClaro } from '../utils/errorClaro';
@@ -18,7 +19,7 @@ import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
 import { conWatchdogVerificado, type OpcionesWatchdogVerificado } from '../utils/watchdog';
 import type { MetodoPagoVenta } from '../types';
-import { precioConDescuento } from '../types';
+import { precioConDescuento, diferenciaCobroDeVenta, saldoPendienteDe } from '../types';
 import { useUIStore } from '../stores/useUIStore';
 import { useVentasStore } from '../stores/useVentasStore';
 import { useLotesStore } from '../stores/useLotesStore';
@@ -46,6 +47,7 @@ import {
 // cobro fue el patrón original y compra/abono/gasto/arqueo/retiro lo
 // generalizan desde ahí. Se re-exportan para no romper importadores.
 export { CLAVE_VENTA_EN_CURSO, huellaCarrito };
+import { CLAVE_CARRITO } from '../stores/ventas/carrito';
 
 // P1-C: monedas de 1 y 5 (antes empezaba en 10). El campo «Dinero
 // recibido» sigue siendo el campo libre: cualquier monto no tiene que
@@ -140,6 +142,11 @@ export function useCobro() {
   });
   const denominaciones = DENOMINACIONES;
   const procesandoVenta = ref(false);
+  // Sesión de cobro (frente dinero 2026-12-23): cada apertura del
+  // modal es una sesión. Un cobro que termina tarde solo cierra el
+  // modal y ofrece recibo/deshacer si sigue siendo SU sesión; si ya
+  // se abrió el cobro de la venta siguiente, no lo toca.
+  let sesionCobro = 0;
 
   // P1-C: avisar a useUIStore si el cobro tiene algo tecleado (recibido
   // escrito a mano o conteo de billetes), para que el botón atrás de
@@ -198,8 +205,19 @@ export function useCobro() {
       return;
     }
     disparadorCobro = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const inv = ventasStore.carrito.filter((it) => n(it.cant) <= 0);
-    if (inv.length) return toastMsg('Todas las cantidades deben ser > 0', TOAST.BAD);
+    // Cantidad canónica (fracción solo por peso/venta rápida): el
+    // modal no se abre con una cantidad que el cobro va a rechazar.
+    for (const it of ventasStore.carrito) {
+      const r = normalizarCantidadVenta(it.cant, !!it.ventaRapida || ventasStore.esPorPeso(it.productoId));
+      if (!r.ok) {
+        return toastMsg(
+          r.codigo === 'entera'
+            ? '«' + it.nombre + '» se vende por unidades enteras: corrige la cantidad antes de cobrar.'
+            : 'La cantidad de «' + it.nombre + '» no es válida: debe ser mayor que 0.',
+          TOAST.BAD
+        );
+      }
+    }
 
     // Detectar ventas con perdida
     const conPerdida: { nombre: string; ingreso: number; costo: number; perdida: number }[] = [];
@@ -229,6 +247,7 @@ export function useCobro() {
     }
 
     const abrirCobro = () => {
+      sesionCobro += 1;
       cobroModal.total = ventasStore.totalCarrito;
       cobroModal.calcAbierta = false;
       cobroModal.billetes = {};
@@ -251,6 +270,7 @@ export function useCobro() {
       const lista = conPerdida.map((x) => '• ' + x.nombre + ': pierdes ' + fmt(x.perdida)).join('\n');
       ui.confirmar({
         titulo: '⚠ Venta con perdida',
+        tono: 'warn',
         msg:
           conPerdida.length +
           ' producto(s) se venden por debajo del costo. Perdida total: ' +
@@ -385,10 +405,33 @@ export function useCobro() {
     // la misma venta dos veces.
     if (procesandoVenta.value) return;
     procesandoVenta.value = true;
+    ui.cobroProcesando = true;
+    const sesion = sesionCobro;
     // Copia para «Deshacer» el cobro recién hecho (oleada 1, ventas
     // 3): se toma ANTES de vaciar el carrito y solo se restaura si
     // al deshacer el carrito sigue vacío (nunca se pisa el siguiente).
     const copiaCarrito = ventasStore.carrito.map((it) => ({ ...it }));
+    // Aislamiento (frente dinero 2026-12-23): al terminar solo se
+    // vacía el carrito si sigue siendo exactamente el cobrado. Si
+    // cambió durante el proceso (venta siguiente armada por otra
+    // vía), ese carrito no se toca ni se borra su copia local.
+    const carritoCobrado = JSON.stringify(copiaCarrito);
+    const liberarUI = () => {
+      if (JSON.stringify(ventasStore.carrito) === carritoCobrado) {
+        ventasStore.carrito = [];
+        localStorage.removeItem(CLAVE_CARRITO);
+      }
+      if (sesion === sesionCobro) ui.cobroAbierto = false;
+      procesandoVenta.value = false;
+      ui.cobroProcesando = false;
+    };
+    // Foto del cobro confirmado (P2-2 revisión oleada APK+dinero):
+    // TODO lo que procesarVenta decide tras los await (recibido,
+    // método, cliente, vencimiento) se lee de esta copia, nunca del
+    // modal vivo. El modal queda deshabilitado procesando, pero la
+    // copia es la garantía: editar el recibido o cambiar a fiado a
+    // mitad de proceso ya no puede cambiar la venta que se confirmó
+    // (p. ej. agrandar la diferencia de cobro tras el «Falta dinero»).
     const copiaCobro = {
       metodoPago: cobroModal.metodoPago,
       clienteId: cobroModal.clienteId,
@@ -410,11 +453,24 @@ export function useCobro() {
       // Revalidación en el momento de cobrar (defensa en profundidad):
       // el blur del input puede no haber corrido (foco nunca tocado) y un
       // precio ∞ / negativo aquí corrompía la contabilidad
+      // Cantidades canónicas por línea (utils/cantidadVenta): la que
+      // se guarda en el ítem, la que consume FIFO y la que entra al
+      // total son la MISMA, en la malla de 4 decimales. Sin esto, una
+      // cantidad tecleada sin blur (0.123456) guardaba el ítem con
+      // ese valor y los lotes con 0.1235, y la anulación/devolución
+      // dejaba de cuadrar. Fracción solo por peso o venta rápida.
+      const cantidades: number[] = [];
       for (const it of ventasStore.carrito) {
-        const c = n(it.cant);
+        const r = normalizarCantidadVenta(it.cant, !!it.ventaRapida || ventasStore.esPorPeso(it.productoId));
+        if (!r.ok) {
+          throw new Error(
+            r.codigo === 'entera'
+              ? '"' + it.nombre + '" se vende por unidades enteras: corrige la cantidad antes de cobrar'
+              : 'La cantidad de "' + it.nombre + '" no es válida: debe ser mayor que 0'
+          );
+        }
+        cantidades.push(r.cantidad);
         const pr = nDinero(it.precio);
-        if (!isFinite(c) || c <= 0)
-          throw new Error('La cantidad de "' + it.nombre + '" no es válida: debe ser mayor que 0');
         if (!isFinite(pr) || pr <= 0)
           throw new Error('El precio de "' + it.nombre + '" no es válido: debe ser mayor que 0');
         // P12: el descuento es por unidad, finito y >= 0. n() traga
@@ -434,8 +490,9 @@ export function useCobro() {
       // producto a distinto precio consumen lotes en orden, sin
       // contar los mismos lotes viejos dos veces.
       const lotesSimulados = simularLotes(lotesStore.lotes);
-      for (const it of ventasStore.carrito) {
-        const c = n(it.cant);
+      for (let idx = 0; idx < ventasStore.carrito.length; idx++) {
+        const it = ventasStore.carrito[idx];
+        const c = cantidades[idx];
         const prCat = nDinero(it.precio);
         // `it.precio` es lo cobrado (la UI edita ese campo y nadie
         // escribe `it.descuento`): el descuento se DERIVA solo aquí,
@@ -555,10 +612,7 @@ export function useCobro() {
       }
       if (yaGuardada) {
         limpiarIntencion(CLAVE_VENTA_EN_CURSO, ventaId);
-        ventasStore.carrito = [];
-        localStorage.removeItem('carritoPro');
-        ui.cobroAbierto = false;
-        procesandoVenta.value = false;
+        liberarUI();
         toastMsg(`Venta ya estaba guardada: ${fmt(tot)} — no se cobró de nuevo`);
         try {
           if (window.Log) window.Log.evento('venta-ya-guardada', { id: ventaId, total: tot });
@@ -590,20 +644,20 @@ export function useCobro() {
       // el botón. Si el recibido ya cubre (sumó un billete volviendo
       // atrás), es venta en efectivo normal con vuelto: cambio y fiado
       // nunca a la vez. Si no pagó nada, fiado del total como siempre.
-      const recibidoTecleado = nDinero(cobroModal.recibido);
+      const recibidoTecleado = nDinero(copiaCobro.recibido);
       const faltaReal = m(tot - recibidoTecleado);
       const esParcial =
-        cobroModal.metodoPago === 'fiado' &&
-        cobroModal.fiarLoQueFalta &&
+        copiaCobro.metodoPago === 'fiado' &&
+        copiaCobro.fiarLoQueFalta &&
         recibidoTecleado > 0 &&
         faltaReal > EPSILON_DINERO;
       const metodoVenta: MetodoPagoVenta =
-        cobroModal.metodoPago === 'fiado' &&
-        cobroModal.fiarLoQueFalta &&
+        copiaCobro.metodoPago === 'fiado' &&
+        copiaCobro.fiarLoQueFalta &&
         recibidoTecleado > 0 &&
         faltaReal <= EPSILON_DINERO
           ? 'efectivo'
-          : cobroModal.metodoPago;
+          : copiaCobro.metodoPago;
       const esFiado = metodoVenta === 'fiado';
       const pagoInicial = esParcial ? m(recibidoTecleado) : 0;
       // Recibido/vuelto (oleada 1, ventas 3): solo si hubo recibido
@@ -661,23 +715,23 @@ export function useCobro() {
             if (esFiado) {
               // Resolver/crear el cliente contra la BD fresca.
               let cliente: import('../types').Cliente | undefined;
-              if (cobroModal.clienteId) {
-                cliente = await db.clientes.get(cobroModal.clienteId);
+              if (copiaCobro.clienteId) {
+                cliente = await db.clientes.get(copiaCobro.clienteId);
                 // P2-3: el cliente elegido pudo unirse a otro mientras
                 // el modal estaba abierto (u otro teléfono lo unió y la
                 // lista quedó vieja). Resucitarlo con su id partiría la
                 // deuda: el fiado cae en el superviviente del alias.
-                if (!cliente) cliente = await resolverClienteFusionado(cobroModal.clienteId);
+                if (!cliente) cliente = await resolverClienteFusionado(copiaCobro.clienteId);
                 if (!cliente) {
                   cliente = {
-                    id: cobroModal.clienteId,
-                    nombre: normalizarNombreCliente(cobroModal.clienteNombre) || cobroModal.clienteNombre.trim(),
+                    id: copiaCobro.clienteId,
+                    nombre: normalizarNombreCliente(copiaCobro.clienteNombre) || copiaCobro.clienteNombre.trim(),
                     creadoEn: Date.now(),
                   };
                   await db.clientes.put(cliente);
                 }
               } else {
-                const nombreNuevo = normalizarNombreCliente(cobroModal.clienteNuevoNombre || cobroModal.clienteNombre);
+                const nombreNuevo = normalizarNombreCliente(copiaCobro.clienteNuevoNombre || copiaCobro.clienteNombre);
                 if (!nombreNuevo) throw new Error('Elige el cliente de la lista o escribe su nombre para vender fiado');
                 const clave = claveNombreCliente(nombreNuevo);
                 const exacta = claveNombreExactaCliente(nombreNuevo);
@@ -693,7 +747,7 @@ export function useCobro() {
                   // igual que si se hubiera elegido de la lista, sobre lo
                   // que fía (la falta en el parcial, el total si no).
                   const fiadosCliente = await db.fiados.where('clienteId').equals(cliente.id).toArray();
-                  const saldo = m(fiadosCliente.reduce((sum, f) => sum + m(n(f.total) - n(f.abonado)), 0));
+                  const saldo = m(fiadosCliente.reduce((sum, f) => sum + saldoPendienteDe(f), 0));
                   const montoFiado = esParcial ? faltaReal : tot;
                   if (superaLimiteCredito(saldo, montoFiado, cliente.limiteCredito).excede) {
                     throw new Error(
@@ -707,7 +761,7 @@ export function useCobro() {
               fiadoGuardado = nuevoFiado(
                 venta,
                 cliente.nombre,
-                cobroModal.fechaVencimiento || null,
+                copiaCobro.fechaVencimiento || null,
                 cliente.id,
                 esParcial
                   ? {
@@ -751,7 +805,7 @@ export function useCobro() {
         timeoutMs,
         opcionesVerificacion
       );
-      if (clienteResuelto) {
+      if (clienteResuelto && sesion === sesionCobro) {
         cobroModal.clienteId = clienteResuelto.id;
         cobroModal.clienteNombre = clienteResuelto.nombre;
         cobroModal.clienteNuevoNombre = '';
@@ -793,11 +847,9 @@ export function useCobro() {
       limpiarIntencion(CLAVE_VENTA_EN_CURSO, ventaId);
 
       // Liberar la UI de inmediato (evita "Procesando..." si una
-      // notificacion se queda colgada por red lenta o SW no listo)
-      ventasStore.carrito = [];
-      localStorage.removeItem('carritoPro');
-      ui.cobroAbierto = false;
-      procesandoVenta.value = false;
+      // notificacion se queda colgada por red lenta o SW no listo),
+      // sin tocar la venta siguiente si el carrito ya cambió.
+      liberarUI();
       // «Deshacer» el cobro recién hecho (oleada 1, ventas 3): PIN
       // primero si está activo (sin PIN no hay atajo nuevo; con PIN
       // no se abre agujero), después anularVenta con motivo fijo
@@ -870,20 +922,26 @@ export function useCobro() {
       // Recibo digital: solo si el ajuste está activado. Con recibo,
       // el Deshacer va DENTRO del recibo; sin recibo, en el toast.
       // Nunca los dos.
-      const conRecibo = recibo.ofrecerRecibo(
-        venta,
-        esParcial ? pagoInicial : nDinero(cobroModal.recibido),
-        esFiado ? cobroModal.clienteNombre.trim() : undefined
-      );
-      ui.deshacerVentaRecibo = conRecibo ? deshacerCobro : null;
+      const mismaSesion = sesion === sesionCobro;
+      const conRecibo =
+        mismaSesion &&
+        recibo.ofrecerRecibo(
+          venta,
+          esParcial ? pagoInicial : nDinero(copiaCobro.recibido),
+          esFiado ? (clienteResuelto?.nombre || copiaCobro.clienteNombre).trim() : undefined
+        );
+      if (mismaSesion) ui.deshacerVentaRecibo = conRecibo ? deshacerCobro : null;
+      const diferencia = diferenciaCobroDeVenta(venta);
       const textoExito = guardadaTrasTimeout
         ? `Venta guardada (tardó más de lo normal): ${fmt(tot)} — revisa el historial, no la cobres de nuevo`
         : esParcial
           ? `Venta: pagó ${fmt(pagoInicial)} ahora, debe ${fmt(faltaReal)}`
           : esFiado
-            ? `Venta fiada: ${fmt(tot)} — ${cobroModal.clienteNombre.trim()} debe ${fmt(tot)}`
-            : `Venta exitosa: ${fmt(tot)}` + (vueltoDado > 0 ? ` · Vuelto ${fmt(vueltoDado)}` : '');
-      if (conRecibo) {
+            ? `Venta fiada: ${fmt(tot)} — ${(clienteResuelto?.nombre || copiaCobro.clienteNombre).trim()} debe ${fmt(tot)}`
+            : diferencia > 0
+              ? `Venta registrada: entraron ${fmt(m(tot - diferencia))} de ${fmt(tot)} · Diferencia de cobro ${fmt(diferencia)}`
+              : `Venta exitosa: ${fmt(tot)}` + (vueltoDado > 0 ? ` · Vuelto ${fmt(vueltoDado)}` : '');
+      if (conRecibo || !mismaSesion) {
         toastMsg(textoExito);
       } else {
         toastMsg(textoExito, TOAST.OK, 'Deshacer', deshacerCobro, 8000);
@@ -934,10 +992,17 @@ export function useCobro() {
       }
     } finally {
       procesandoVenta.value = false;
+      ui.cobroProcesando = false;
     }
   }
 
   function cerrarCobro() {
+    // Procesando no se cancela: la venta ya se está registrando y
+    // salir dejaría la venta siguiente expuesta a la finalización.
+    if (procesandoVenta.value) {
+      toastMsg('El cobro se está procesando. Espera a que termine para salir.', TOAST.WARN);
+      return;
+    }
     // P1-C: con algo tecleado pide confirmación antes de descartar.
     ui.cerrarCobro();
   }
@@ -984,6 +1049,7 @@ export function useCobro() {
    * activo, el PIN. Sin tope (o sin superar) la venta pasa directa.
    */
   function confirmarPago() {
+    if (procesandoVenta.value) return;
     if (cobroModal.metodoPago === 'fiado') {
       // Parcial ya cubierto (sumó un billete volviendo atrás): es
       // efectivo con vuelto, nunca un fiado de falta negativa.
@@ -1042,6 +1108,7 @@ export function useCobro() {
         }
         ui.confirmar({
           titulo: '⚠ Supera el límite de crédito',
+          tono: 'warn',
           msg:
             veredicto.clienteNombre +
             ' tiene un límite de crédito de ' +
@@ -1052,7 +1119,7 @@ export function useCobro() {
               ? '. Con los ' + fmt(montoFiado) + ' que fía quedaría debiendo '
               : '. Con esta venta de ' + fmt(cobroModal.total) + ' quedaría debiendo ') +
             fmt(veredicto.nuevoSaldo) +
-            '.\n\n¿Permitir la venta fiada de todos modos?',
+            '.\n\nNo es un bloqueo: puedes permitir la venta fiada, cancelar y cobrarla en efectivo, o fiar solo una parte. ¿Permitirla de todos modos?',
           onOk: () => ui.pedirPin(() => void procesarVenta()),
         });
       })();
@@ -1067,7 +1134,9 @@ export function useCobro() {
     const falta = m(cobroModal.total - recibido);
     if (falta > EPSILON_DINERO) {
       ui.confirmar({
-        titulo: '⚠ Falta dinero',
+        titulo: 'Falta dinero',
+        tono: 'warn',
+        textoOk: 'Registrar venta',
         msg:
           'Recibiste ' +
           fmt(recibido) +
@@ -1075,7 +1144,12 @@ export function useCobro() {
           fmt(cobroModal.total) +
           ': faltan ' +
           fmt(falta) +
-          '.\n\n¿Confirmar el cobro completo de todos modos? Si va a deber la falta, cancela y toca «Fiar los ' +
+          '.\n\nSi registras la venta, en caja solo se registrarán los ' +
+          fmt(recibido) +
+          ' recibidos. La diferencia de ' +
+          fmt(falta) +
+          ' quedará registrada en el historial y en el libro, sin contar como efectivo ni como deuda.' +
+          '\n\nSi el cliente va a deber la diferencia, cancela y selecciona «Fiar los ' +
           fmt(falta) +
           ' que faltan».',
         onOk: () => void procesarVenta(),

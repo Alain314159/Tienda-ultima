@@ -212,7 +212,7 @@ describe('E9: socio que llega de otro teléfono regenera el libro', () => {
 // ===========================================================================
 // E10: una sola regla de ganancia (arqueo + sobrantes)
 // ===========================================================================
-describe('E10: arqueos y sobrantes entran en la ganancia y cuadran con el libro', () => {
+describe('E10: el arqueo entra en la ganancia; el sobrante de inventario no hasta venderse (frente 44) y todo cuadra con el libro', () => {
   /**
    * Período coherente: venta 90 (ganancia 30), gastos 13 (8 de caja +
    * 5 por transferencia), merma 20, faltante de arqueo −3, sobrante de
@@ -335,12 +335,12 @@ describe('E10: arqueos y sobrantes entran en la ganancia y cuadran con el libro'
     cap.retiros = retiros;
   }
 
-  it('gananciaNetaPeriodo incluye sobrantes y arqueo', async () => {
+  it('gananciaNetaPeriodo incluye arqueo y NO el sobrante de inventario', async () => {
     await sembrarPeriodo();
     const cierres = useCierresStore();
     expect(cierres.sobrantesPeriodo).toBe(12);
     expect(cierres.ajustesArqueoPeriodo).toBe(-3);
-    expect(cierres.gananciaNetaPeriodo).toBe(6); // 30 - 13 - 20 + 12 - 3
+    expect(cierres.gananciaNetaPeriodo).toBe(-6); // 30 - 13 - 20 - 3; el sobrante de 12 no suma hasta venderse
   });
 
   it('el cierre y el libro cuadran: ganancia del cierre = resultado del balance general', async () => {
@@ -348,7 +348,8 @@ describe('E10: arqueos y sobrantes entran en la ganancia y cuadran con el libro'
     const cierres = useCierresStore();
     const cierre = await cierres.cerrarPeriodo();
 
-    expect(cierre.ganancia).toBe(6);
+    expect(cierre.ganancia).toBe(-6);
+    expect(cierre.sobrantesEnGanancia).toBe(false);
     expect(cierre.sobrantes).toBe(12);
     expect(cierre.ajustesArqueo).toBe(-3);
     expect(cierre.porCobrar).toBe(0);
@@ -359,10 +360,11 @@ describe('E10: arqueos y sobrantes entran en la ganancia y cuadran con el libro'
     const asientos = await db.asientos.toArray();
     const bg = balanceGeneral(asientos);
     expect(bg.cuadra).toBe(true);
-    expect(bg.resultado).toBe(6);
+    expect(bg.resultado).toBe(-6);
+    expect(bg.sobrantes).toBe(12); // aparte en el patrimonio, fuera del resultado
     expect(bg.resultado).toBe(cierre.ganancia);
     // Y las ganancias acumuladas (cierre + período nuevo vacío) también
-    expect(useCapitalStore().gananciasAcumuladas).toBe(6);
+    expect(useCapitalStore().gananciasAcumuladas).toBe(-6);
     // La vía pura coincide: generarAsientos sobre el mismo estado
     const puro = balanceGeneral(
       generarAsientos({
@@ -379,7 +381,8 @@ describe('E10: arqueos y sobrantes entran en la ganancia y cuadran con el libro'
         fiados: [],
       })
     );
-    expect(puro.resultado).toBe(6);
+    expect(puro.resultado).toBe(-6);
+    expect(puro.sobrantes).toBe(12);
   });
 
   it('un sobrante de caja (arqueo positivo) suma a la ganancia', async () => {
@@ -389,7 +392,7 @@ describe('E10: arqueos y sobrantes entran en la ganancia y cuadran con el libro'
     // Arqueo con sobrante +40 hoy (dentro del período)
     await caja.hacerArqueo(40 + caja.saldoCaja, 40, 'Sobrante');
     expect(useCierresStore().ajustesArqueoPeriodo).toBe(37); // -3 + 40
-    expect(useCierresStore().gananciaNetaPeriodo).toBe(46); // 6 + 40
+    expect(useCierresStore().gananciaNetaPeriodo).toBe(34); // -6 + 40
   });
 });
 

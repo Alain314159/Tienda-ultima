@@ -89,7 +89,7 @@ describe('«Más» sin Nube ni WiFi (oleada 1: Compras y Clientes primeras, Fiad
   it('Compras, Clientes, Caja, Resúmenes y Ajustes; Ajustes sigue emitiendo', async () => {
     const w = montar(SheetMas, { abierto: true, sec: 'dashboard' });
     const botones = w.findAll('.sheet-btn').map((b) => b.text().trim());
-    expect(botones).toEqual(['Compras', 'Clientes', 'Caja', 'Resúmenes', 'Ajustes']);
+    expect(botones).toEqual(['Compras', 'Clientes', 'Caja', 'Resúmenes', 'Proveedores y gastos fijos', 'Ajustes']);
     expect(botones).not.toContain('Fiados');
     const ajustes = w.findAll('.sheet-btn').find((b) => b.text().includes('Ajustes'));
     await ajustes.trigger('click');

@@ -92,14 +92,18 @@ export interface BalanceGeneral {
   totalActivo: number;
   capital: number;
   resultado: number;
+  /** Sobrantes de inventario (mercancía que apareció; no es ganancia
+   * hasta venderla): patrimonio aparte, fuera del resultado. */
+  sobrantes: number;
   retirosGanancia: number;
   /** Pagos fuera de caja: PASIVO, no patrimonio. El gasto lo pagó alguien
    * por fuera de la caja (bolsillo o transferencia del dueño), así que la
    * tienda se lo debe: es una cuenta por pagar. Antes del lote C3
    * (P13, 2026-12-06) se sumaba al patrimonio. */
   fueraCaja: number;
-  /** Total del pasivo: hoy solo los pagos fuera de caja. No hay más deudas
-   * con asiento: la tabla `pasivos` no genera asientos (ver P15). */
+  /** Total del pasivo: los pagos fuera de caja, que incluyen las
+   * cuentas por pagar a proveedores sin saldar (su gasto devengado
+   * acredita esta cuenta y cada pago la debita; oleada calma). */
   totalPasivo: number;
   totalPatrimonio: number;
   cuadra: boolean;
@@ -120,13 +124,9 @@ export function balanceGeneral(asientos: Asiento[]): BalanceGeneral {
   const porCobrar = s(CUENTAS.POR_COBRAR);
   const capital = -s(CUENTAS.CAPITAL) || 0;
   const resultado = m(
-    -s(CUENTAS.INGRESOS) -
-      s(CUENTAS.SOBRANTES) -
-      s(CUENTAS.COSTO) -
-      s(CUENTAS.GASTOS) -
-      s(CUENTAS.MERMAS) -
-      s(CUENTAS.AJUSTES_CAJA)
+    -s(CUENTAS.INGRESOS) - s(CUENTAS.COSTO) - s(CUENTAS.GASTOS) - s(CUENTAS.MERMAS) - s(CUENTAS.AJUSTES_CAJA)
   );
+  const sobrantes = m(-s(CUENTAS.SOBRANTES)) || 0;
   const retirosGanancia = s(CUENTAS.RETIROS_GANANCIA);
   // «Pagos fuera de caja» es PASIVO (P13, lote C3): el gasto lo pagó
   // alguien por fuera, así que la tienda se lo debe. NO va al patrimonio.
@@ -135,7 +135,7 @@ export function balanceGeneral(asientos: Asiento[]): BalanceGeneral {
 
   const totalActivo = m(caja + banco + tarjeta + inventario + porCobrar);
   const totalPasivo = fueraCaja;
-  const totalPatrimonio = m(capital + resultado - retirosGanancia);
+  const totalPatrimonio = m(capital + resultado + sobrantes - retirosGanancia);
   return {
     caja,
     banco,
@@ -145,6 +145,7 @@ export function balanceGeneral(asientos: Asiento[]): BalanceGeneral {
     totalActivo,
     capital,
     resultado,
+    sobrantes,
     retirosGanancia,
     fueraCaja,
     totalPasivo,

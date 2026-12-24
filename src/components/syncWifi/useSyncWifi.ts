@@ -6,13 +6,14 @@
  */
 import { ref, watch, onBeforeUnmount } from 'vue';
 import { db, seguimiento } from '../../db';
-import { recargarTodoStores } from '../../stores/recarga';
+import { recargarTrasSync } from '../../stores/recarga';
 import { useNubeStore } from '../../stores/useNubeStore';
 import { useRedTiendaStore } from '../../stores/useRedTiendaStore';
 import { toastMsg } from '../../utils/toast';
 import { TOAST } from '../../constants';
 import { esCodigoEnlace, limpiarCodigo } from '../../sync/codigo';
 import { sincronizarPorCanal } from '../../sync/enlace';
+import { esErrorSyncTienda } from '../../sync/tiendaSync';
 import { canalEncuentroWifi, canalSenalWifi } from '../../sync/nube';
 import { fallosAuth, fijarFallosAuth, limpiarFallosAuth, vidaSalaMs } from '../../sync/fallosAuth';
 import {
@@ -464,7 +465,9 @@ export function useSyncWifi(props: { abierto?: boolean }, emit: (evento: 'cerrar
       // Emparejamiento correcto: los fallos acumulados de este código ya no cuentan.
       if (creador) limpiarFallosAuth(codigoCreador.value);
       await cargarDescartes();
-      await recargarTodoStores();
+      // Recarga selectiva: solo lo que la sesión tocó (sin cambios,
+      // nada); el historial dormido no se materializa.
+      if (r.tablas.length) await recargarTrasSync(r.tablas, r.refs);
       // Canal persistente (Lote A7): recordar al otro teléfono para que el
       // canal se reabra solo al arrancar, sin volver a escanear el QR. El
       // código de sala es el de este enlace (creador) o al que se unió
@@ -499,6 +502,10 @@ export function useSyncWifi(props: { abierto?: boolean }, emit: (evento: 'cerrar
     } catch (e) {
       if (actual !== intento) return;
       const mensaje = e instanceof Error ? e.message : '';
+      // Multi-tienda: el rechazo por tiendas distintas ya trae el
+      // mensaje llano con los nombres («Este teléfono está en X y el
+      // otro en Y…»); se muestra tal cual, no como enlace perdido.
+      const tiendasDistintas = esErrorSyncTienda(e) && e.codigo === 'tiendas-distintas';
       const codigoMal = mensaje === 'codigo-emparejamiento-incorrecto';
       const bloqueado = mensaje === 'codigo-emparejamiento-bloqueado';
       const webrtcFallo = mensaje === 'conexion-webrtc-fallida';
@@ -514,15 +521,17 @@ export function useSyncWifi(props: { abierto?: boolean }, emit: (evento: 'cerrar
         return;
       }
       fallo(
-        codigoMal
-          ? 'El código de emparejamiento no coincide. Revisa el código que muestra el teléfono que creó el enlace y vuelve a intentarlo.'
-          : bloqueado
-            ? 'El otro teléfono bloqueó los intentos tras varios códigos incorrectos. Pídele el código nuevo y empieza de nuevo.'
-            : webrtcFallo
-              ? 'Los teléfonos no lograron verse en la red WiFi. Revisa que los dos estén en la misma red WiFi (mismo router) y que el router no tenga activado el «aislamiento de clientes» o «AP isolation». Acércalos al router y vuelve a intentarlo.'
-              : sinRespuesta
-                ? 'El otro teléfono tardó demasiado en conectarse. Revisa que los dos estén en la misma red WiFi y vuelve a intentarlo.'
-                : 'El enlace se perdió. Acerca los teléfonos, revisa que estén en la misma WiFi y vuelve a intentarlo.',
+        tiendasDistintas
+          ? mensaje
+          : codigoMal
+            ? 'El código de emparejamiento no coincide. Revisa el código que muestra el teléfono que creó el enlace y vuelve a intentarlo.'
+            : bloqueado
+              ? 'El otro teléfono bloqueó los intentos tras varios códigos incorrectos. Pídele el código nuevo y empieza de nuevo.'
+              : webrtcFallo
+                ? 'Los teléfonos no lograron verse en la red WiFi. Revisa que los dos estén en la misma red WiFi (mismo router) y que el router no tenga activado el «aislamiento de clientes» o «AP isolation». Acércalos al router y vuelve a intentarlo.'
+                : sinRespuesta
+                  ? 'El otro teléfono tardó demasiado en conectarse. Revisa que los dos estén en la misma red WiFi y vuelve a intentarlo.'
+                  : 'El enlace se perdió. Acerca los teléfonos, revisa que estén en la misma WiFi y vuelve a intentarlo.',
         e
       );
     }

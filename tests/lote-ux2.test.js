@@ -188,7 +188,7 @@ describe('E18: pista visible de la pulsación larga en Inventario', () => {
 // E19: crear producto desde el vacío de búsqueda
 // ============================================================
 describe('E19: vacío de búsqueda con botón «Crear producto en Inventario»', () => {
-  it('Ventas: el botón navega a Inventario con ?crear=1&nombre=…', async () => {
+  it('Ventas: exacto agotado no crea duplicado; registrar compra navega a Compras', async () => {
     await sembrarProducto({ id: 'p1', nombre: 'Fantasma', precio: 10 });
     await sembrarLote({ id: 'l1', productoId: 'p1', cantidadInicial: 5, cantidadVendida: 5 });
     await cargarVentas();
@@ -197,19 +197,20 @@ describe('E19: vacío de búsqueda con botón «Crear producto en Inventario»',
     await input.trigger('focus');
     await input.setValue('fantasma');
     await flushPromises();
-    // Oleada 1: existe sin stock → fila con nombre + Registrar compra,
-    // y Crear sigue debajo (ya no es el único camino).
+    // Existe exacto sin stock: crear sería un duplicado y queda
+    // cerrado; se ofrece registrar su compra para reponerlo.
     expect(w.text()).toContain('Agotados');
     expect(w.text()).toContain('· Sin stock');
-    expect(w.text()).toContain('Registrar compra');
+    expect(w.text()).toContain('está agotado');
     expect(w.text()).not.toContain('Sin coincidencias');
-    const btn = w.findAll('button').filter((b) => b.text().includes('como producto nuevo'));
+    expect(w.findAll('button').filter((b) => b.text().includes('como producto nuevo'))).toHaveLength(0);
+    const btn = w.findAll('button').filter((b) => b.text().trim() === 'Registrar compra de «Fantasma»');
     expect(btn.length).toBe(1);
     await btn[0].trigger('click');
     await flushPromises();
     expect(mockPush).toHaveBeenCalledWith({
-      name: 'inventario',
-      query: { crear: '1', nombre: 'fantasma', origen: 'ventas' },
+      name: 'compras',
+      query: { producto: 'p1', volver: 'ventas' },
     });
     w.unmount();
   });
@@ -262,9 +263,9 @@ describe('E19: vacío de búsqueda con botón «Crear producto en Inventario»',
 // P19: etiquetas
 // ============================================================
 describe('P19: etiquetas', () => {
-  it('Dashboard: solo hoy, sin etiqueta ni tarjetas del período', async () => {
+  it('Dashboard: tarjetas del período y tabla de hoy (diseño anterior)', async () => {
     const w = await montar(DashboardView);
-    expect(w.text()).not.toContain('Período actual desde');
+    expect(w.text()).toContain('Período actual desde');
     expect(w.text()).toContain('Ventas de hoy');
     expect(w.text()).toContain('Inversión:');
     w.unmount();
@@ -339,7 +340,7 @@ describe('P20: estados vacíos con explicación + acción', () => {
     w.unmount();
   });
 
-  it('Ventas: la búsqueda del historial sin resultados dice «Sin coincidencias en el historial.»', async () => {
+  it('Ventas: la búsqueda del historial sin resultados dice «Sin coincidencias en todo el historial.»', async () => {
     await db.ventas.put({
       id: 'v1',
       fecha: AHORA(),
@@ -352,7 +353,7 @@ describe('P20: estados vacíos con explicación + acción', () => {
     const w = await montar(VentasView);
     await w.find('input[placeholder="Buscar en historial..."]').setValue('zzz');
     await flushPromises();
-    expect(w.text()).toContain('Sin coincidencias en el historial.');
+    expect(w.text()).toContain('Sin coincidencias en todo el historial.');
     w.unmount();
   });
 
@@ -443,6 +444,9 @@ describe('P21: sentence case, tildes y abreviaturas', () => {
   it('Caja: sentence case en títulos y botones', async () => {
     await useCapitalStore().cargarCapital();
     const w = await montar(CajaView);
+    // El botón de cierre dice «Cargando tus números…» hasta que la
+    // carga de Caja termina: esperar su texto real, no el de carga.
+    await vi.waitFor(() => expect(w.text()).toContain('Cerrar período y empezar nuevo'), { timeout: 10000 });
     const txt = w.text();
     expect(txt).toContain('Movimiento del dueño');
     expect(txt).not.toContain('Agregar socio');

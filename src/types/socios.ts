@@ -142,13 +142,38 @@ export interface Cierre {
   valorInventario?: number;
   cajaFinal?: number;
   /**
-   * Sobrantes de inventario del período (valorados desde su lote origen,
-   * misma regla que el libro diario) y ajustes de arqueo (sobrantes de
-   * caja +, faltantes −). Ambos entran en `ganancia` (lote C1/E10: una
-   * sola regla, coherente con el balance general).
+   * Sobrantes de inventario del período (valorados desde su lote
+   * origen, misma regla que el libro diario): dato informativo.
+   * Desde el frente 44 NO entran en `ganancia` (la mercancía que
+   * apareció no es ganancia hasta venderla); los cierres anteriores
+   * sí los sumaban y su ganancia ya está fijada. Ajustes de arqueo
+   * (sobrantes de caja +, faltantes −) sí entran en `ganancia`.
    */
   sobrantes?: number;
+  /**
+   * false en cierres nuevos: `ganancia` no suma `sobrantes` (frente
+   * 44). Ausente = cierre anterior, cuya ganancia sí los sumaba. La
+   * validación remota y el diagnóstico del libro lo usan para no
+   * rechazar ni descuadrar cierres de la otra época.
+   */
+  sobrantesEnGanancia?: boolean;
+  /**
+   * Aporte de los ajustes del período a `ganancia` (frente 44):
+   * mermas en negativo, sobrantes 0 y compensatorios de correcciones
+   * con su `aporteGanancia`. Se persiste para que la coherencia
+   * remota recompruebe la ganancia sin adivinar la época de cada
+   * compensatorio. Ausente en cierres viejos = −mermas + sobrantes.
+   */
+  aporteAjustes?: number;
   ajustesArqueo?: number;
+  /**
+   * Diferencias de cobro del período (falta confirmada): ya restan en
+   * `ganancia`. Se persiste para que la coherencia de la fila remota
+   * (sync/importación) pueda recomprobar la ganancia; sin el campo,
+   * un cierre con falta parecía incoherente y el otro teléfono lo
+   * rechazaba. Ausente en cierres viejos = 0.
+   */
+  diferenciasCobro?: number;
   /**
    * Lo que deben los clientes por ventas fiadas al cerrar (lote C1/P1,
    * solo dato: la vista del desglose vive en Resúmenes/Caja).

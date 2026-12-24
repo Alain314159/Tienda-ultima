@@ -4,8 +4,17 @@
  */
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
-import type { Venta, ItemCarrito, MasVendido, ReporteAnulaciones } from '../types';
-import { itemsVenta, precioConDescuento } from '../types';
+import type { Venta, ItemCarrito, MasVendido, ReporteAnulaciones, VentaEnEspera } from '../types';
+import {
+  abonadoDe,
+  itemsVenta,
+  precioConDescuento,
+  diferenciaCobroDeVenta,
+  devolucionesVenta,
+  reconciliarFiado,
+  sumaDevoluciones,
+  sumaEfectivaDe,
+} from '../types';
 import { ventasEfectivo } from '../services/saldoCaja';
 import { n, m, q } from '../utils/numero';
 import { EPSILON_DINERO } from '../utils/dinero';
@@ -29,8 +38,23 @@ import { useProductosStore } from './useProductosStore';
 import { useConfigStore } from './useConfigStore';
 import { useUIStore } from './useUIStore';
 import { crearRegistroCargas } from './cargaPerezosa';
-import { crearAccionesCarrito } from './ventas/carrito';
+import { crearAccionesCarrito, CLAVE_CARRITO } from './ventas/carrito';
+import {
+  MAX_ESPERAS,
+  crearEspera,
+  guardarEsperas,
+  leerEsperas,
+  prepararItemsParaEspera,
+  reconciliar,
+  type LineaReconciliada,
+  type OpcionesAparcar,
+} from './ventas/espera';
+import { TOAST } from '../constants';
+import { toastMsg } from '../utils/toast';
+import { crearAccionDevolver, reconciliarEspejosDevolucion } from './ventas/devoluciones';
+import { avisoCambiosHuerfanos, reconciliarVentasCambioHuerfanas } from '../services/cambiosHuerfanos';
 import { agregadoVigente, agregadosArranque } from './agregadosArranque';
+import { crearPredicadoHistorialVentas, normalizarConsultaHistorial } from '../services/buscarHistorialVentas';
 
 /**
  * Motivos sugeridos al anular una venta (chips del prompt, VentasView):
@@ -99,7 +123,26 @@ export const useVentasStore = defineStore('ventas', () => {
   const totalVentasBD = ref(0);
   const aggMasVendidos = ref<Map<string, { cantidad: number; veces: number; nombre: string }> | null>(null);
   const ventasPrecioAnteriorAgg = ref(0);
+  /**
+   * Búsqueda del historial completo: la ventana de 200 solo manda sin
+   * texto. Con texto se recorre toda la tabla en streaming y solo se
+   * retienen las coincidencias; `completa` distingue «sin coincidencias
+   * en todo el historial» de «todavía buscando», para no afirmar un
+   * vacío falso mientras el recorrido no ha terminado.
+   */
+  const busquedaHistorial = ref<{
+    consulta: string;
+    resultados: Venta[];
+    buscando: boolean;
+    completa: boolean;
+    error: string;
+  }>({ consulta: '', resultados: [], buscando: false, completa: false, error: '' });
+  let secuenciaBusquedaHistorial = 0;
   const carrito = ref<ItemCarrito[]>([]);
+  // Ventas en espera (frente 45): solo este teléfono, clave separada
+  // `esperaPro`, máx. 5, sin sync ni reserva de stock. Se lee al crear
+  // el store para que el contador «En espera (n)» sobreviva recargas.
+  const esperas = ref<VentaEnEspera[]>(leerEsperas());
   // C-P6 (lote r15): busqVenta/focusVenta/ventaExpandida ya NO viven
   // aquí (son estado de pantalla: useUIStore). Los getters los leen
   // perezosos con useUIStore() dentro, como ya hacen con lotes/config
@@ -230,7 +273,10 @@ export const useVentasStore = defineStore('ventas', () => {
       if (a) return a.ventas.periodo;
       if (agregadosArranque.value) return 0;
     }
-    return m(ventasPeriodoLista.value.reduce((s, v) => s + n(v.total), 0));
+    // Neto de devoluciones fechadas en el período (la corrección
+    // cuenta cuando se devuelve, también si la venta era cerrada).
+    const dev = sumaDevoluciones(ventas.value, crearEnPeriodo(useConfigStore().periodoInicio ?? 0));
+    return m(ventasPeriodoLista.value.reduce((s, v) => s + n(v.total), 0) - dev.total);
   });
 
   /**
@@ -244,7 +290,9 @@ export const useVentasStore = defineStore('ventas', () => {
       const a = agregadoVigente();
       if (a) return a.ventas.total;
     }
-    return m(ventas.value.filter((v) => !v.anulada).reduce((s, v) => s + n(v.total), 0));
+    return m(
+      ventas.value.filter((v) => !v.anulada).reduce((s, v) => s + n(v.total), 0) - sumaDevoluciones(ventas.value).total
+    );
   });
 
   /**
@@ -270,7 +318,27 @@ export const useVentasStore = defineStore('ventas', () => {
       if (a) return a.ventas.gananciaBrutaPeriodo;
       if (agregadosArranque.value) return 0;
     }
-    return m(ventasPeriodoLista.value.reduce((s, v) => s + n(v.ganancia), 0));
+    const dev = sumaDevoluciones(ventas.value, crearEnPeriodo(useConfigStore().periodoInicio ?? 0));
+    return m(ventasPeriodoLista.value.reduce((s, v) => s + n(v.ganancia), 0) - dev.ganancia);
+  });
+
+  /**
+   * Diferencias de cobro del período (falta confirmada: se recibió
+   * menos que el total). Es pérdida del período —el libro la asienta
+   * en Ajustes de caja contra Ingresos— y la ganancia neta la resta:
+   * sin esto, la ganancia disponible prometía como retirable/
+   * capitalizable un dinero que nunca entró (integración cobro×capital).
+   */
+  const diferenciasCobroPeriodo = computed(() => {
+    if (!cargas.ventas.cargado.value && ventas.value.length === 0) {
+      const a = agregadoVigente(useConfigStore().periodoInicio);
+      if (a) return a.ventas.diferenciasCobroPeriodo ?? 0;
+      if (agregadosArranque.value) return 0;
+    }
+    // La devolución extingue diferencia de cobro en su período: esa
+    // parte vuelve a la ganancia neta del período en que se devuelve.
+    const dev = sumaDevoluciones(ventas.value, crearEnPeriodo(useConfigStore().periodoInicio ?? 0));
+    return m(ventasPeriodoLista.value.reduce((s, v) => s + diferenciaCobroDeVenta(v), 0) - dev.diferenciaExtinguida);
   });
 
   /**
@@ -319,7 +387,7 @@ export const useVentasStore = defineStore('ventas', () => {
     for (const v of ventas.value) {
       if (v.anulada) continue;
       for (const it of v.items) {
-        if (it.anulado || it.ventaRapida) continue;
+        if (it.anulado || it.ventaRapida || !(n(it.cantidad) > 0)) continue;
         const acc = porProd.get(it.productoId) || { cantidad: 0, veces: 0, nombre: it.nombre };
         acc.cantidad = q(acc.cantidad + n(it.cantidad));
         acc.veces += 1;
@@ -408,6 +476,23 @@ export const useVentasStore = defineStore('ventas', () => {
         porMotivoParcial.set(motivo, acc);
       }
     }
+    const porMotivoDev = new Map<string, { cantidad: number; total: number }>();
+    let totalDev = 0;
+    let cantidadDev = 0;
+    for (const v of ventas.value) {
+      if (v.anulada) continue;
+      for (const d of devolucionesVenta(v)) {
+        const f = fechaLocal(d.fecha);
+        if ((desde && f < desde) || (hasta && f > hasta)) continue;
+        totalDev = m(totalDev + n(d.totalDevuelto));
+        cantidadDev += 1;
+        const motivo = (d.motivo || '').trim() || 'Sin motivo';
+        const acc = porMotivoDev.get(motivo) || { cantidad: 0, total: 0 };
+        acc.cantidad += 1;
+        acc.total = m(acc.total + n(d.totalDevuelto));
+        porMotivoDev.set(motivo, acc);
+      }
+    }
     const ordenar = (map: Map<string, { cantidad: number; total: number }>) =>
       [...map.entries()]
         .map(([motivo, acc]) => ({ motivo, cantidad: acc.cantidad, total: acc.total }))
@@ -420,6 +505,11 @@ export const useVentasStore = defineStore('ventas', () => {
         cantidad: cantidadParcial,
         total: m(totalParcial),
         porMotivo: ordenar(porMotivoParcial),
+      },
+      devoluciones: {
+        cantidad: cantidadDev,
+        total: m(totalDev),
+        porMotivo: ordenar(porMotivoDev),
       },
     };
   }
@@ -434,8 +524,167 @@ export const useVentasStore = defineStore('ventas', () => {
     volverAPrecioNormal,
     cantidadMaximaLinea,
     sumaEnCarrito,
+    prepararRepeticionVenta,
+    aplicarRepeticionVenta,
     limpiarCarrito,
   } = crearAccionesCarrito({ carrito, esPorPeso, pasoCant, PASO_PESO });
+
+  // ===== VENTAS EN ESPERA (frente 45) =====
+  // Orden seguro de escrituras: primero la espera, después el carrito
+  // activo con flush síncrono (sin esperar el debounce de App.vue).
+  // Si el apagón cae en medio, el peor caso es un duplicado
+  // recuperable, nunca una pérdida. Antes de escribir se relee la
+  // clave: otra pestaña pudo cambiarla.
+
+  /** Flush síncrono del carrito activo a su clave local (por tienda). */
+  function persistirCarritoAhora() {
+    try {
+      localStorage.setItem(CLAVE_CARRITO, JSON.stringify(carrito.value));
+    } catch {
+      // Sin almacenamiento: el carrito sigue en memoria; la espera ya
+      // quedó escrita antes, que es lo que no se puede perder.
+    }
+  }
+
+  /** Relee `esperaPro` (otra pestaña, arranque, importación). */
+  function refrescarEsperas(): VentaEnEspera[] {
+    esperas.value = leerEsperas();
+    return esperas.value;
+  }
+
+  /** Reconciliación del carrito activo contra catálogo/stock frescos. */
+  function reconciliarCarrito(items: readonly ItemCarrito[] = carrito.value): LineaReconciliada[] {
+    const productosStore = useProductosStore();
+    return reconciliar(items, productosStore.productos, (id) => productosStore.stock(id));
+  }
+
+  /**
+   * Pone el carrito en espera y lo vacía para atender al siguiente.
+   * Doble toque: el segundo encuentra el carrito vacío y no duplica.
+   * Con 5 esperas avisa y no aparca (nunca reemplaza la más vieja).
+   */
+  function ponerEnEspera(opciones: OpcionesAparcar = {}): VentaEnEspera | null {
+    if (carrito.value.length === 0) return null;
+    const actuales = leerEsperas();
+    if (actuales.length >= MAX_ESPERAS) {
+      esperas.value = actuales;
+      toastMsg('Ya hay 5 ventas en espera. Cobra o quita una antes de poner otra.', TOAST.WARN);
+      return null;
+    }
+    const espera = crearEspera(prepararItemsParaEspera(carrito.value, useProductosStore().productos), opciones);
+    // Primero la espera; si esto lanza, el carrito queda intacto.
+    guardarEsperas([...actuales, espera]);
+    esperas.value = [...actuales, espera];
+    carrito.value = [];
+    persistirCarritoAhora();
+    return espera;
+  }
+
+  /**
+   * Recupera una espera al carrito. Si el carrito actual tiene
+   * líneas, se intercambian sin diálogo (la actual pasa a espera):
+   * primero se escribe la espera con la saliente junto a la entrante,
+   * después el activo entrante y por último se retira la recuperada.
+   * Devuelve la reconciliación para la hoja de la vista.
+   */
+  function recuperarEspera(
+    id: string
+  ): { espera: VentaEnEspera; intercambio: VentaEnEspera | null; lineas: LineaReconciliada[] } | null {
+    const actuales = leerEsperas();
+    const entrante = actuales.find((e) => e.id === id);
+    if (!entrante) {
+      esperas.value = actuales;
+      return null;
+    }
+    const otras = actuales.filter((e) => e.id !== id);
+    let saliente: VentaEnEspera | null = null;
+    if (carrito.value.length > 0) {
+      saliente = crearEspera(prepararItemsParaEspera(carrito.value, useProductosStore().productos));
+      // Saliente escrita ANTES de tocar el activo (con la entrante
+      // aún presente: un apagón aquí deja duplicado, no pérdida).
+      guardarEsperas([...actuales, saliente]);
+    }
+    carrito.value = entrante.items.map((it) => ({ ...it }));
+    persistirCarritoAhora();
+    const finales = saliente ? [...otras, saliente] : otras;
+    guardarEsperas(finales);
+    esperas.value = finales;
+    return { espera: entrante, intercambio: saliente, lineas: reconciliarCarrito() };
+  }
+
+  /** Quita una espera de la lista (descartar). Devuelve la quitada. */
+  function descartarEspera(id: string): VentaEnEspera | null {
+    const actuales = leerEsperas();
+    const quitada = actuales.find((e) => e.id === id) ?? null;
+    if (!quitada) {
+      esperas.value = actuales;
+      return null;
+    }
+    const finales = actuales.filter((e) => e.id !== id);
+    guardarEsperas(finales);
+    esperas.value = finales;
+    return quitada;
+  }
+
+  /** Devuelve una espera quitada (Deshacer), si aún cabe. */
+  function restaurarEspera(espera: VentaEnEspera): boolean {
+    const actuales = leerEsperas();
+    if (actuales.some((e) => e.id === espera.id)) {
+      esperas.value = actuales;
+      return true;
+    }
+    if (actuales.length >= MAX_ESPERAS) {
+      esperas.value = actuales;
+      toastMsg('Ya hay 5 ventas en espera. Cobra o quita una antes de poner otra.', TOAST.WARN);
+      return false;
+    }
+    guardarEsperas([...actuales, espera]);
+    esperas.value = [...actuales, espera];
+    return true;
+  }
+
+  /** Etiqueta opcional («¿De quién es?»), escrita después de aparcar. */
+  function etiquetarEspera(id: string, etiqueta: string): boolean {
+    const actuales = leerEsperas();
+    const objetivo = actuales.find((e) => e.id === id);
+    if (!objetivo) {
+      esperas.value = actuales;
+      return false;
+    }
+    const limpia = etiqueta.trim().slice(0, 80);
+    const finales = actuales.map((e) => {
+      if (e.id !== id) return e;
+      const copia = { ...e };
+      if (limpia) copia.etiqueta = limpia;
+      else delete copia.etiqueta;
+      return copia;
+    });
+    guardarEsperas(finales);
+    esperas.value = finales;
+    return true;
+  }
+
+  /** Quita las esperas de ayer o antes (ofrecido al cerrar el día). */
+  function quitarEsperasViejas(ahora: Date = new Date()): number {
+    const actuales = leerEsperas();
+    const inicioHoy = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate()).getTime();
+    const finales = actuales.filter((e) => {
+      const creada = new Date(e.creadaEn);
+      return (
+        isNaN(creada.getTime()) ||
+        new Date(creada.getFullYear(), creada.getMonth(), creada.getDate()).getTime() >= inicioHoy
+      );
+    });
+    if (finales.length !== actuales.length) guardarEsperas(finales);
+    esperas.value = finales;
+    return actuales.length - finales.length;
+  }
+
+  /** Vacía carrito y esperas en memoria (importación/borrado). */
+  function vaciarCarritoYEsperas() {
+    carrito.value = [];
+    esperas.value = [];
+  }
 
   // ===== ACCIONES DE VENTAS =====
 
@@ -470,11 +719,42 @@ export const useVentasStore = defineStore('ventas', () => {
         );
       }
       ventasEnCuarentena.value = malas;
+      // P1-2: venta de cambio huérfana de un gesto divergente en
+      // otro teléfono —sin devolución viva que la justifique— se
+      // anula con motivo y aviso, antes de que cuente en caja o
+      // ganancia; si su devolución apareció, revive. La foto en
+      // memoria se actualiza con lo reconciliado.
+      await reconciliarVentasCambioHuerfanas(db)
+        .then(async (r) => {
+          if (r.anuladas.length === 0 && r.revividas.length === 0) return;
+          const porId = new Map([...r.anuladas, ...r.revividas].map((v) => [v.id, v]));
+          for (let i = 0; i < filas.length; i++) {
+            const reconciliada = porId.get(filas[i].id);
+            if (reconciliada) filas[i] = reconciliada;
+          }
+          const aviso = avisoCambiosHuerfanos(r);
+          if (aviso) toastMsg(aviso, TOAST.WARN);
+          await recargarStores('lotes', 'fiados').catch(() => undefined);
+          programarRegeneracionAsientos(
+            250,
+            [...r.anuladas, ...r.revividas].map((v) => ({ tabla: 'ventas' as const, id: v.id }))
+          ).catch((e) => console.warn('regenerar asientos', e));
+        })
+        .catch((e) => console.warn('reconciliar cambios huérfanos', e));
       ventas.value = filas;
+      // Espejos de devolución contra el rastro (tabla completa): el
+      // reembolso huérfano de un gesto divergente en otro teléfono no
+      // se queda en caja y el que falta se repone.
+      await reconciliarEspejosDevolucion(filas)
+        .then(async (cambio) => {
+          if (cambio) await recargarStores('movCaja').catch(() => undefined);
+        })
+        .catch((e) => console.warn('reconciliar espejos de devolución', e));
       totalVentasBD.value = filas.length;
       ventasVentana.value = ordenarPorFecha(filas, (a) => a.fecha).slice(0, limiteVentana.value);
       aggMasVendidos.value = null;
       cargas.ventas.marcarCargado();
+      await refrescarBusquedaHistorial();
     } catch (e) {
       console.error('Error cargando ventas:', e);
       throw e;
@@ -502,6 +782,7 @@ export const useVentasStore = defineStore('ventas', () => {
     if (cargas.ventas.cargado.value) {
       ventasVentana.value = ventasOrdenadas.value.slice(0, limite);
       totalVentasBD.value = ventas.value.length;
+      await refrescarBusquedaHistorial();
       return;
     }
     const filas = await db.ventas.orderBy('fecha').reverse().limit(limite).toArray();
@@ -517,7 +798,7 @@ export const useVentasStore = defineStore('ventas', () => {
       if (v.anulada) return;
       if (v.precioAnterior && crearEnPeriodo(periodoInicio ?? 0)(v.fecha)) precioAnterior += 1;
       for (const it of v.items || []) {
-        if (it.anulado || it.ventaRapida) continue;
+        if (it.anulado || it.ventaRapida || !(n(it.cantidad) > 0)) continue;
         const acc = porProd.get(it.productoId) || { cantidad: 0, veces: 0, nombre: it.nombre };
         acc.cantidad = q(acc.cantidad + n(it.cantidad));
         acc.veces += 1;
@@ -534,6 +815,7 @@ export const useVentasStore = defineStore('ventas', () => {
     ventasEnCuarentena.value = malas;
     aggMasVendidos.value = porProd;
     ventasPrecioAnteriorAgg.value = precioAnterior;
+    await refrescarBusquedaHistorial();
   }
 
   /** Amplía la ventana del historial en un bloque más. */
@@ -541,9 +823,84 @@ export const useVentasStore = defineStore('ventas', () => {
     await cargarVentanaVentas(limiteVentana.value + LIMITE_VENTANA);
   }
 
-  /** Busca en tabla completa o en ventana (anular desde el historial). */
+  /**
+   * Busca en TODO el historial de ventas, no solo en la ventana de 200.
+   * Sin la tabla cargada recorre IndexedDB en streaming por el índice
+   * de fecha (una fila cada vez, reteniendo solo las coincidencias);
+   * si alguna fila no tiene fecha indexable, el conteo del índice no
+   * cuadra con el de la tabla y se recorre la tabla primaria, para que
+   * ni esa fila quede fuera. Una consulta nueva cancela el recorrido
+   * anterior (`until`) y su resultado tardío nunca pisa el vigente.
+   * Devuelve las coincidencias, o `null` si esta consulta quedó
+   * superada o la búsqueda no pudo completarse (el estado lo dice).
+   */
+  async function buscarHistorialVentas(consultaRaw: string): Promise<Venta[] | null> {
+    const consulta = normalizarConsultaHistorial(consultaRaw);
+    const secuencia = ++secuenciaBusquedaHistorial;
+    if (!consulta) {
+      busquedaHistorial.value = { consulta: '', resultados: [], buscando: false, completa: false, error: '' };
+      return [];
+    }
+    busquedaHistorial.value = { consulta, resultados: [], buscando: true, completa: false, error: '' };
+    try {
+      const coincide = crearPredicadoHistorialVentas(consulta);
+      let resultados: Venta[];
+      if (cargas.ventas.cargado.value) {
+        // La tabla ya está en memoria: filtrarla es el recorrido completo.
+        resultados = ventasOrdenadas.value.filter(coincide);
+      } else {
+        const [total, indexadas] = await Promise.all([db.ventas.count(), db.ventas.orderBy('fecha').count()]);
+        if (secuencia !== secuenciaBusquedaHistorial) return null;
+        const encontradas: Venta[] = [];
+        const coleccion = indexadas === total ? db.ventas.orderBy('fecha').reverse() : db.ventas.toCollection();
+        await coleccion
+          .until(() => secuencia !== secuenciaBusquedaHistorial)
+          .each((v) => {
+            if (!coincide(v)) return;
+            sanearVenta(v);
+            encontradas.push(v);
+          });
+        if (secuencia !== secuenciaBusquedaHistorial) return null;
+        // El índice ordena la fecha como texto; el orden que se muestra
+        // es el cronológico de siempre, sobre las coincidencias solas.
+        resultados = ordenarPorFecha(encontradas, (v) => v.fecha);
+      }
+      if (secuencia !== secuenciaBusquedaHistorial) return null;
+      busquedaHistorial.value = { consulta, resultados, buscando: false, completa: true, error: '' };
+      return resultados;
+    } catch (e) {
+      if (secuencia !== secuenciaBusquedaHistorial) return null;
+      console.error('Error buscando en el historial de ventas:', e);
+      busquedaHistorial.value = {
+        consulta,
+        resultados: [],
+        buscando: false,
+        completa: false,
+        error: 'No se pudo completar la búsqueda en el historial.',
+      };
+      return null;
+    }
+  }
+
+  /** Limpia la búsqueda del historial y cancela cualquier recorrido en curso. */
+  function limpiarBusquedaHistorial() {
+    secuenciaBusquedaHistorial++;
+    busquedaHistorial.value = { consulta: '', resultados: [], buscando: false, completa: false, error: '' };
+  }
+
+  /** Tras recargar ventas, la búsqueda vigente se repite sobre datos frescos. */
+  async function refrescarBusquedaHistorial() {
+    const consulta = busquedaHistorial.value.consulta;
+    if (consulta) await buscarHistorialVentas(consulta);
+  }
+
+  /** Busca en tabla completa, ventana o resultados de la búsqueda (anular desde el historial). */
   function buscarVenta(id: string): Venta | undefined {
-    return ventas.value.find((x) => x.id === id) || ventasVentana.value.find((x) => x.id === id);
+    return (
+      ventas.value.find((x) => x.id === id) ||
+      ventasVentana.value.find((x) => x.id === id) ||
+      busquedaHistorial.value.resultados.find((x) => x.id === id)
+    );
   }
 
   /** Tras mutar: recarga completa solo si ya estaba cargada; si no, ventana. */
@@ -590,6 +947,9 @@ export const useVentasStore = defineStore('ventas', () => {
         // pisaba esos cambios (last-writer-wins)
         const vDB = await db.ventas.get(id);
         if (!vDB || vDB.anulada) throw new Error('La venta ya está anulada');
+        if (devolucionesVenta(vDB).length > 0) {
+          throw new Error('Esta venta ya tiene devoluciones: devuelve lo que queda en vez de anularla');
+        }
         // E3 (lote C2): re-chequeo con el registro FRESCO — el período
         // pudo avanzar (otro cierre) entre el guard de arriba y la
         // transacción; el check reactivo no basta. Excepción A8: la
@@ -603,10 +963,10 @@ export const useVentasStore = defineStore('ventas', () => {
         // devolver el dinero primero, y eso no es una anulación.
         const fiado = await db.fiados.where('ventaId').equals(id).first();
         if (fiado) {
-          if (n(fiado.abonado) > 0) {
+          if (abonadoDe(fiado) > 0) {
             throw new Error(
               'No se puede anular todavía: ya se cobraron ' +
-                fmt(n(fiado.abonado)) +
+                fmt(abonadoDe(fiado)) +
                 ' en abonos de esta venta. Primero corrige o anula ese abono en Fiados (el dinero vuelve a deber) y después anula la venta.'
             );
           }
@@ -726,6 +1086,9 @@ export const useVentasStore = defineStore('ventas', () => {
         // reviviría ítems ya anulados → stock restaurado dos veces
         const vDB = await db.ventas.get(ventaId);
         if (!vDB || vDB.anulada) throw new Error('La venta está anulada');
+        if (devolucionesVenta(vDB).length > 0) {
+          throw new Error('Esta venta ya tiene devoluciones: devuelve el producto en vez de quitarlo');
+        }
         // E3 (lote C2): ídem anularVenta, con el registro fresco.
         assertFechaEnPeriodoActual(vDB.fecha, configStore.periodoInicio);
         const itemDB = itemsVenta(vDB)[itemIndex];
@@ -752,21 +1115,14 @@ export const useVentasStore = defineStore('ventas', () => {
         // devolver dinero, y eso no es una anulación.
         const fiado = await db.fiados.where('ventaId').equals(ventaId).first();
         if (fiado) {
-          if (n(fiado.abonado) > m(nuevoTotal) + EPSILON_DINERO) {
+          if (sumaEfectivaDe(fiado) > m(nuevoTotal) + EPSILON_DINERO) {
             throw new Error('No se puede anular el producto: lo abonado supera el total que quedaría');
           }
-          // P8 (lote C2b): si el saldo llega a 0 el fiado queda PAGADO —
-          // antes seguía 'pendiente' y aparecía en "por cobrar" con saldo
-          // 0. Misma regla de saldado que registrarAbono (resto ≤ 0,01
-          // se salda: evita saldos fantasma de $0,001 por redondeo).
-          const resto = m(nuevoTotal - n(fiado.abonado));
-          const saldado = resto <= EPSILON_DINERO;
+          // Copias reconciliadas desde la fuente con el total nuevo
+          // (P8: si el saldo llega a 0 el fiado queda PAGADO, no
+          // 'pendiente' con saldo 0 en por cobrar).
           await db.fiados.put({
-            ...fiado,
-            total: m(nuevoTotal),
-            abonado: saldado ? m(nuevoTotal) : m(n(fiado.abonado)),
-            saldoPendiente: saldado ? 0 : resto,
-            estado: saldado ? 'pagado' : 'pendiente',
+            ...reconciliarFiado(fiado, { total: m(nuevoTotal) }),
             actualizadoEn: Date.now(),
           });
         }
@@ -790,6 +1146,13 @@ export const useVentasStore = defineStore('ventas', () => {
       throw e;
     }
   }
+
+  const { devolverVenta } = crearAccionDevolver({
+    buscarVenta,
+    recargarVentasTrasCambio,
+    crearFiado: nuevoFiado,
+    recargarFiadosMovCaja: () => recargarStores('fiados', 'movCaja'),
+  });
 
   // ===== EXPORTS =====
   return {
@@ -817,6 +1180,7 @@ export const useVentasStore = defineStore('ventas', () => {
     ventasTotal,
     ventasEfectivoTotal,
     gananciaBrutaPeriodo,
+    diferenciasCobroPeriodo,
     agregarCarrito,
     agregarVentaRapida,
     cambiarCant,
@@ -826,7 +1190,19 @@ export const useVentasStore = defineStore('ventas', () => {
     volverAPrecioNormal,
     cantidadMaximaLinea,
     sumaEnCarrito,
+    prepararRepeticionVenta,
+    aplicarRepeticionVenta,
     limpiarCarrito,
+    esperas,
+    refrescarEsperas,
+    reconciliarCarrito,
+    ponerEnEspera,
+    recuperarEspera,
+    descartarEspera,
+    restaurarEspera,
+    etiquetarEspera,
+    quitarEsperasViejas,
+    vaciarCarritoYEsperas,
     cargarVentas,
     ventasVentana,
     hayMasVentasVentana,
@@ -834,11 +1210,15 @@ export const useVentasStore = defineStore('ventas', () => {
     ventasPrecioAnteriorAgg,
     cargarVentanaVentas,
     cargarMasVentasVentana,
+    busquedaHistorial,
+    buscarHistorialVentas,
+    limpiarBusquedaHistorial,
     cargado: cargas.ventas.cargado,
     asegurarVentas: cargas.ventas.asegurar,
     anularVenta,
     resolverConflicto,
     anularProductoEnVenta,
+    devolverVenta,
     cargas,
   };
 });

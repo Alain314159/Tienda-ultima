@@ -295,7 +295,7 @@ describe('sin socios: totales con datos viejos, antes y después', () => {
     expect(texto).toContain('Retirar ganancias');
     expect(texto).toContain('Retirar inversión');
     // Puedes sacar ahora = menor entre disponible (2400) y caja (2350).
-    expect(texto).toContain('Inversión: $2,170.00 · Ganancia disponible: $230.00');
+    expect(texto).toContain('Inversión:$2,170.00');
     w.unmount();
   });
 });

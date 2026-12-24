@@ -146,7 +146,7 @@ defineOptions({ name: 'GraficosResumenes' });
 
 const configStore = useConfigStore();
 const cfg = configStore.cfg;
-const isDark = computed(() => configStore.tema === 'dark');
+const isDark = computed(() => configStore.temaEfectivo === 'dark');
 
 // El vendor de gráficos no está en el precache: la primera vez sin
 // internet la importación dinámica falla y se muestra el aviso claro

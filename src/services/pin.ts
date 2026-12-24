@@ -12,6 +12,8 @@
  * verificar con éxito (useUIStore.pedirPin): no quedan en claro en
  * IndexedDB (oleada 1, punto 7).
  */
+import { claveLocal } from './registroTiendas';
+
 const PREFIJO = 'pbkdf2$';
 const ITERACIONES = 600000;
 
@@ -52,7 +54,9 @@ export function validarPinNuevo(pin: string): { ok: true } | { ok: false; error:
 export const PIN_MAX_INTENTOS = 5;
 const PIN_BLOQUEO_BASE_MS = 60_000;
 const PIN_BLOQUEO_TOPE_MS = 15 * 60_000;
-const CLAVE_BLOQUEO_PIN = 'tp_pin_bloqueo';
+// Bloqueo por tienda: el PIN vive en la config de cada base, así que
+// su contador de fallos también es de cada tienda (histórico en la principal).
+const CLAVE_BLOQUEO_PIN = claveLocal('tp_pin_bloqueo');
 
 export interface EstadoBloqueoPin {
   /** Fallos acumulados desde el último acierto. */

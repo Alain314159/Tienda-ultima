@@ -3,7 +3,7 @@
 .balance.gastos-bal {
   background: linear-gradient(135deg, #f87171 0%, #dc2626 100%);
   box-shadow:
-    0 8px 24px -6px rgba(220, 38, 38, 0.4),
+    0 8px 24px -6px rgba(15, 23, 42, 0.28),
     inset 0 1px 0 rgba(255, 255, 255, 0.2);
 }
 .balance.gastos-bal .val {
@@ -129,6 +129,55 @@
   text-align: center;
 }
 
+/* Detalle expandido de una venta (captura 05-cambio-historial,
+   2026-12-24, 390 px): precio + Quitar/Devolver/Cambiar no caben
+   junto al nombre dentro de `.info` (la columna Repetir/Anular se
+   lleva su ancho) y sin envolver desbordaban sobre «Repetir». La
+   fila y las acciones envuelven, el nombre puede encoger y partir,
+   y la columna Repetir/Anular no se encoge: nada se solapa. */
+.hist-item-fila {
+  flex-wrap: wrap;
+  gap: 0 0.5rem;
+}
+.hist-item-nombre {
+  flex: 1 1 7rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.hist-item-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  /* Gap corto: a 390 px precio + los tres botones caben en una
+     fila envuelta bajo el nombre (con 0,4rem «Cambiar» caía solo
+     a una segunda fila por ~3 px). */
+  gap: 0 0.1rem;
+  margin-left: auto;
+  min-width: 0;
+}
+.hist-venta-acciones {
+  flex-shrink: 0;
+}
+
+/* Historial de Caja: monto + «No era gasto» + «Repetir» + editar +
+   eliminar no caben junto al texto a 390 px; sin envoltura, la
+   columna de texto se aplastaba a ancho cero (letra por renglón).
+   Las acciones bajan a su propia fila y el texto conserva ancho. */
+.item-historial-caja {
+  flex-wrap: wrap;
+}
+
+.item-historial-caja .info {
+  flex: 1 1 11rem;
+}
+
+.item-historial-caja .act-btns {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  margin-left: auto;
+}
+
 .hist-mas {
   padding: 0.55rem 0.9rem;
   text-align: center;
@@ -158,16 +207,6 @@
   color: var(--pri-txt);
   border-top: 1px solid var(--brd) !important;
   padding-top: 0.3rem !important;
-}
-
-/* Fila discreta de stock en Inicio (Alain 2026-12-23): enlaces
- * pequeños, no bloques rojos enormes. */
-.fila-alerta-stock {
-  display: flex;
-  gap: 1rem;
-  flex-wrap: wrap;
-  margin: 0 0 0.85rem;
-  font-size: 0.85rem;
 }
 
 /* ===== ALERTA STOCK CON CHIPS ===== */
@@ -480,7 +519,7 @@ html {
   display: flex;
   gap: 0.5rem;
   align-items: center;
-  box-shadow: 0 4px 12px rgba(217, 119, 6, 0.4);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.18);
   font-size: 0.85rem;
 }
 .safe-mode-banner .btn.ghost {
@@ -509,7 +548,7 @@ html {
   display: flex;
   gap: 0.5rem;
   align-items: center;
-  box-shadow: 0 8px 24px rgba(220, 38, 38, 0.4);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.2);
   font-size: 0.82rem;
   animation: slideDown 0.3s ease;
 }

@@ -4,15 +4,32 @@
  * carrito y los ayudantes de peso/stock que usa.
  */
 import type { Ref } from 'vue';
-import type { ItemCarrito, Producto } from '../../types';
-import { PREFIJO_VENTA_RAPIDA, precioConDescuento } from '../../types';
+import type { ItemCarrito, ItemVenta, Producto, Venta } from '../../types';
+import { PREFIJO_VENTA_RAPIDA, esVentaRapidaId, itemsVenta, precioConDescuento } from '../../types';
 import { fmt, fmtCant } from '../../utils/formato';
 import { TOAST } from '../../constants';
 import { toastMsg } from '../../utils/toast';
 import { n, m, q, nDinero } from '../../utils/numero';
+import { normalizarCantidadVenta } from '../../utils/cantidadVenta';
 import { genId } from '../../utils/id';
 import { useProductosStore } from '../useProductosStore';
+import { claveLocal } from '../../services/registroTiendas';
+
+/**
+ * Clave local del carrito activo, resuelta al cargar (multi-tienda):
+ * la histórica `carritoPro` en la principal y `carritoPro:<id>` en
+ * las demás. Todos los sitios que persisten/restauran el carrito
+ * usan esta constante, nunca el literal.
+ */
+export const CLAVE_CARRITO = claveLocal('carritoPro');
 import { useUIStore } from '../useUIStore';
+
+/** Plan de repetir una venta: líneas a precargar, avisos previos y total a precios actuales. */
+export interface PlanRepeticionVenta {
+  lineas: ItemCarrito[];
+  avisos: string[];
+  total: number;
+}
 
 export interface DepsCarrito {
   carrito: Ref<ItemCarrito[]>;
@@ -174,8 +191,12 @@ export function crearAccionesCarrito(deps: DepsCarrito) {
    */
   function cambiarCant(it: ItemCarrito, dir: number) {
     const paso = it.ventaRapida ? 1 : pasoCant(it.productoId);
-    let val = q(n(it.cant) + dir * paso);
-    if (val < paso) val = paso;
+    const actual = q(n(it.cant));
+    let val = q(actual + dir * paso);
+    // Bajar nunca sube: desde 0.25 lb el botón − deja 0.25, no 0.5.
+    // El mínimo del botón es el paso solo si ya se estaba en él o por
+    // encima; una fracción tecleada menor que el paso se respeta.
+    if (val < paso) val = dir < 0 && actual > 0 ? Math.min(actual, paso) : paso;
 
     if (!it.ventaRapida) {
       const max = cantidadMaximaLinea(it);
@@ -206,16 +227,32 @@ export function crearAccionesCarrito(deps: DepsCarrito) {
    * stock. Sin porPeso sigue siendo entero ≥ 1, como siempre.
    */
   function validarCant(it: ItemCarrito) {
-    let val = n(it.cant);
-    // "1e999" parsea a Infinity: no es NaN ni < 1 y colaba el check
-    // (el clamp por stock lo detenía, pero mejor ser explícito)
     const porPeso = !it.ventaRapida && esPorPeso(it.productoId);
-    // Sin porPeso el mínimo es 1 entero; por peso cualquier valor > 0.
-    if (isNaN(val) || !isFinite(val) || val <= 0 || (!porPeso && val < 1)) {
-      it.cant = porPeso ? String(PASO_PESO) : '1';
+    // Regla única (utils/cantidadVenta): fracción solo por peso o
+    // venta rápida; el resto, unidades enteras. Antes 1.5 en un
+    // producto por unidades pasaba tal cual y se vendía media unidad
+    // sin que el producto estuviera marcado por peso, y 0.00001 por
+    // peso quedaba en «0» al redondear a la malla FIFO.
+    const r = normalizarCantidadVenta(it.cant, porPeso || !!it.ventaRapida);
+    let val: number;
+    if (!r.ok) {
       val = porPeso ? PASO_PESO : 1;
-    } else if (porPeso) {
-      val = q(val);
+      it.cant = String(val);
+      toastMsg(
+        r.codigo === 'entera'
+          ? '«' +
+              it.nombre +
+              '» se vende por unidades enteras: dejé 1. Para venderlo por fracción, márcalo «se vende por peso» en Inventario.'
+          : 'Cantidad no válida para «' +
+              it.nombre +
+              '»: dejé ' +
+              fmtCant(val) +
+              (it.unidad ? ' ' + it.unidad : '') +
+              '.',
+        TOAST.WARN
+      );
+    } else {
+      val = r.cantidad;
       it.cant = String(val);
     }
 
@@ -248,6 +285,9 @@ export function crearAccionesCarrito(deps: DepsCarrito) {
       const antes = previo != null && previo !== '' ? nDinero(previo) : NaN;
       if (isFinite(antes) && antes > 0) {
         it.precio = String(m(antes));
+        // Frente 45: restaurar el precio de antes conserva si era
+        // negociado; solo el reseteo a normal/catálogo limpia la marca.
+        marcarPrecioTocado(it);
       } else if (it.ventaRapida) {
         // Venta rápida sin previo: no hay producto base al que volver;
         // se deja en 0 y el cobro lo rechaza con mensaje claro.
@@ -255,21 +295,233 @@ export function crearAccionesCarrito(deps: DepsCarrito) {
         return;
       } else if (it.precioNormal != null && nDinero(it.precioNormal) > 0) {
         it.precio = String(m(nDinero(it.precioNormal)));
+        delete it.precioTocado;
       } else {
         const prod = useProductosStore().productos.find((x) => x.id === it.productoId);
         it.precio = String(prod ? nDinero(prod.precio) : 0);
+        delete it.precioTocado;
       }
     } else {
       it.precio = String(m(val));
+      marcarPrecioTocado(it);
     }
     fusionarSiDuplicada(it);
+  }
+
+  /**
+   * Frente 45: marca si el precio cobrado difiere del normal (fue
+   * tocado a mano = negociado). Al recuperar una espera, el negociado
+   * se mantiene sin aviso; el de catálogo avisa si hoy es otro.
+   */
+  function marcarPrecioTocado(it: ItemCarrito) {
+    if (it.ventaRapida || it.precioNormal == null || it.precioNormal === '') return;
+    if (Math.abs(precioConDescuento(it.precio, it.descuento) - m(nDinero(it.precioNormal))) > 0.001) {
+      it.precioTocado = true;
+    } else {
+      delete it.precioTocado;
+    }
   }
 
   /** «Volver a $normal» en 1 toque: pone la foto y junta si duplica. */
   function volverAPrecioNormal(it: ItemCarrito) {
     if (it.ventaRapida || it.precioNormal == null) return;
     it.precio = String(m(nDinero(it.precioNormal)));
+    delete it.precioTocado;
     fusionarSiDuplicada(it);
+  }
+
+  // ===== REPETIR UNA VENTA DEL HISTORIAL (oleada repetir) =====
+
+  /**
+   * Prepara repetir una venta: carrito precargado y editable, sin
+   * cobrar nada todavía. Preparar no toca el carrito: la vista
+   * enseña los avisos, confirma si hace falta y solo entonces aplica.
+   *
+   * - Precio ACTUAL del catálogo (nunca el precio viejo en silencio):
+   *   si difiere de lo cobrado en la venta original, aviso en el
+   *   plan y en la línea (`avisoRepeticion`, visible en el carrito).
+   *   El precio acordado de entonces no se hereda: quien quiera
+   *   mantenerlo lo escribe en el campo Precio, como cualquier
+   *   rebaja. La venta rápida no tiene catálogo: conserva su precio
+   *   y su costo por unidad, también con aviso.
+   * - Stock insuficiente: la cantidad se deja en lo que hay, pero
+   *   nunca en silencio — aviso en el plan (antes de cargar) y en
+   *   la línea. Sin stock, archivado o fuera del catálogo: la línea
+   *   no entra y el aviso dice cuál y por qué.
+   * - Ítems anulados de la venta original no se repiten, con aviso.
+   * - El cliente y el método de pago NO viajan en el plan: el cobro
+   *   nuevo parte de efectivo sin cliente y se eligen de nuevo
+   *   (la vista avisa si la original fue fiada y a quién).
+   * - Dos líneas del mismo producto se juntan en una a precio
+   *   actual (identidad de línea: producto + precio cobrado).
+   */
+  function prepararRepeticionVenta(venta: Venta): PlanRepeticionVenta {
+    const productosStore = useProductosStore();
+    const avisos: string[] = [];
+    const lineas: ItemCarrito[] = [];
+    const items = itemsVenta(venta);
+    const anulados = items.filter((it) => it.anulado).length;
+    if (anulados > 0) {
+      avisos.push(
+        anulados === 1
+          ? 'Un producto anulado de la venta original no se cargará.'
+          : anulados + ' productos anulados de la venta original no se cargarán.'
+      );
+    }
+
+    // Orden de la venta original; el catálogo se agrupa por producto
+    // en su primera aparición y la venta rápida queda en su sitio.
+    type Grupo = { productoId: string; nombre: string; cantidad: number; precios: number[] };
+    const grupos = new Map<string, Grupo>();
+    const orden: ({ grupo: Grupo } | { rapida: ItemVenta })[] = [];
+    for (const it of items) {
+      if (it.anulado) continue;
+      const cantidad = q(n(it.cantidad));
+      const precio = m(nDinero(it.precio));
+      if (!(cantidad > 0) || !(precio > 0)) {
+        avisos.push('«' + (it.nombre || 'Producto') + '» tiene datos no válidos en la venta original: no se cargará.');
+        continue;
+      }
+      if (it.ventaRapida || esVentaRapidaId(it.productoId)) {
+        orden.push({ rapida: it });
+        continue;
+      }
+      let grupo = grupos.get(it.productoId);
+      if (!grupo) {
+        grupo = { productoId: it.productoId, nombre: it.nombre || 'Producto', cantidad: 0, precios: [] };
+        grupos.set(it.productoId, grupo);
+        orden.push({ grupo });
+      }
+      grupo.cantidad = q(grupo.cantidad + cantidad);
+      if (!grupo.precios.includes(precio)) grupo.precios.push(precio);
+    }
+
+    for (const entrada of orden) {
+      if ('rapida' in entrada) {
+        const it = entrada.rapida;
+        const cantidad = q(n(it.cantidad));
+        const precio = m(nDinero(it.precio));
+        // `costo` del ítem guardado es el costo TOTAL de la línea;
+        // en el carrito la venta rápida lleva el costo por unidad.
+        const costoUnidad = m(n(it.costo) / cantidad);
+        const aviso =
+          '«' +
+          it.nombre +
+          '» es venta rápida (no está en el catálogo): se carga con el precio de la venta original, ' +
+          fmt(precio) +
+          '. Revísalo antes de cobrar.';
+        avisos.push(aviso);
+        lineas.push({
+          productoId: PREFIJO_VENTA_RAPIDA + genId('r'),
+          nombre: it.nombre,
+          precio: String(precio),
+          cant: String(cantidad),
+          ventaRapida: true,
+          costo: String(Math.max(costoUnidad, 0)),
+          ...(it.unidad ? { unidad: it.unidad } : {}),
+          avisoRepeticion: 'Al repetir: venta rápida con el precio de la venta original (' + fmt(precio) + ').',
+        });
+        continue;
+      }
+      const grupo = entrada.grupo;
+      const prod = productosStore.productos.find((p) => p.id === grupo.productoId);
+      if (!prod) {
+        avisos.push('«' + grupo.nombre + '» ya no está en el catálogo: no se cargará.');
+        continue;
+      }
+      if (prod.archivado) {
+        avisos.push('«' + prod.nombre + '» está archivado: no se cargará.');
+        continue;
+      }
+      const precioActual = m(nDinero(prod.precio));
+      if (!(precioActual > 0)) {
+        avisos.push('«' + prod.nombre + '» no tiene un precio actual válido: no se cargará.');
+        continue;
+      }
+      const disponible = q(productosStore.stock(prod.id));
+      const unidad = prod.unidad ? ' ' + prod.unidad : '';
+      if (!(disponible > 0)) {
+        avisos.push(
+          '«' +
+            prod.nombre +
+            '» no tiene stock: no se cargará (la venta original llevaba ' +
+            fmtCant(grupo.cantidad) +
+            unidad +
+            ').'
+        );
+        continue;
+      }
+      const avisosLinea: string[] = [];
+      for (const precioAntes of grupo.precios) {
+        if (precioAntes !== precioActual) {
+          avisos.push(
+            '«' +
+              prod.nombre +
+              '»: en la venta original se cobró ' +
+              fmt(precioAntes) +
+              ' y el precio actual es ' +
+              fmt(precioActual) +
+              '. Se cargará al precio actual; puedes cambiarlo en el carrito.'
+          );
+          avisosLinea.push(
+            'Al repetir: precio actual ' +
+              fmt(precioActual) +
+              '; en la venta original se cobró ' +
+              fmt(precioAntes) +
+              '.'
+          );
+        }
+      }
+      let cantidad = grupo.cantidad;
+      if (disponible < grupo.cantidad) {
+        cantidad = disponible;
+        avisos.push(
+          '«' +
+            prod.nombre +
+            '»: stock insuficiente. La venta original llevaba ' +
+            fmtCant(grupo.cantidad) +
+            unidad +
+            ' y hay ' +
+            fmtCant(disponible) +
+            unidad +
+            '; se cargarán ' +
+            fmtCant(disponible) +
+            unidad +
+            '.'
+        );
+        avisosLinea.push(
+          'Al repetir: stock insuficiente; se cargaron ' +
+            fmtCant(disponible) +
+            unidad +
+            ' de ' +
+            fmtCant(grupo.cantidad) +
+            unidad +
+            '.'
+        );
+      }
+      lineas.push({
+        productoId: prod.id,
+        nombre: prod.nombre,
+        precio: String(precioActual),
+        precioNormal: String(precioActual),
+        cant: String(cantidad),
+        ...(prod.unidad ? { unidad: prod.unidad } : {}),
+        ...(avisosLinea.length ? { avisoRepeticion: avisosLinea.join(' ') } : {}),
+      });
+    }
+
+    const total = m(lineas.reduce((s, it) => s + precioConDescuento(it.precio, it.descuento) * n(it.cant), 0));
+    return { lineas, avisos, total };
+  }
+
+  /**
+   * Aplica el plan: el carrito queda precargado con esas líneas
+   * (editables como cualquier carrito). Reemplaza el carrito en
+   * curso — la vista solo llama aquí tras avisar si había uno.
+   */
+  function aplicarRepeticionVenta(plan: PlanRepeticionVenta) {
+    carrito.value = plan.lineas.map((it) => ({ ...it }));
+    useUIStore().limpiarBusquedaVenta();
   }
 
   /**
@@ -289,6 +541,8 @@ export function crearAccionesCarrito(deps: DepsCarrito) {
     volverAPrecioNormal,
     cantidadMaximaLinea,
     sumaEnCarrito,
+    prepararRepeticionVenta,
+    aplicarRepeticionVenta,
     limpiarCarrito,
   };
 }

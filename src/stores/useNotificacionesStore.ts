@@ -25,6 +25,7 @@ import { P } from '../utils/persistencia';
 import { Log } from '../services/logger';
 import { db } from '../db';
 import type { Producto } from '../types';
+import { estadoFiadoDe, saldoPendienteDe } from '../types';
 import {
   avisarStockBajo,
   chequearAgotados as chequearAgotadosServicio,
@@ -214,13 +215,13 @@ export const useNotificacionesStore = defineStore('notificaciones', () => {
   }
 
   // ===== PLAN DE RECORDATORIOS (frente 20) =====
-  /** Datos de fiados para el plan, leídos de la BD con saldo derivado
-   *  (total − abonado, no el campo guardado que puede venir viejo). */
+  /** Datos de fiados para el plan, leídos de la BD con saldo y
+   *  estado derivados de la fuente (total + abonos, no las copias). */
   async function leerDatosFiados(hoy: string) {
     const fiados = await db.fiados.toArray();
     const pendientes = fiados
-      .map((f) => ({ f, saldo: m(n(f.total) - n(f.abonado)) }))
-      .filter(({ f, saldo }) => f.estado === 'pendiente' && saldo > 0);
+      .map((f) => ({ f, saldo: saldoPendienteDe(f) }))
+      .filter(({ f, saldo }) => estadoFiadoDe(f) === 'pendiente' && saldo > 0);
     const conFecha = pendientes.filter(
       ({ f }) => typeof f.fechaVencimiento === 'string' && f.fechaVencimiento.slice(0, 10) !== ''
     );
@@ -235,7 +236,27 @@ export const useNotificacionesStore = defineStore('notificaciones', () => {
     const proximos = proximaFecha
       ? futuros.filter(({ f }) => (f.fechaVencimiento as string).slice(0, 10) === proximaFecha)
       : [];
+    // Deuda sin vencimiento que ya avisa (diario de fiados): misma
+    // regla que `fiadosSinVencimientoQueAvisan` del store de fiados,
+    // calculada aquí sin importar ese store (carga perezosa). Umbral
+    // configurable; 0 lo apaga.
+    const diasAviso = Math.floor(n(configStore.cfg.diasAvisoFiadoSinVencimiento));
+    const sinVencimiento =
+      diasAviso > 0
+        ? pendientes.filter(({ f }) => {
+            const v = typeof f.fechaVencimiento === 'string' ? f.fechaVencimiento.slice(0, 10) : '';
+            if (v !== '') return false;
+            const dias = Math.round(
+              (new Date(hoy + 'T12:00:00').getTime() - new Date(fechaLocal(f.fechaVenta) + 'T12:00:00').getTime()) /
+                86400000
+            );
+            return dias >= diasAviso;
+          })
+        : [];
     return {
+      fiadosSinVencimiento: sinVencimiento.length,
+      totalSinVencimiento: m(sinVencimiento.reduce((s, x) => s + x.saldo, 0)),
+      diasAvisoSinVencimiento: diasAviso,
       fiadosVencidos: vencidos.length,
       totalVencido: m(vencidos.reduce((s, x) => s + x.saldo, 0)),
       fiadoVencidoId: vencidos.length ? vencidos[0].f.id : null,
@@ -418,35 +439,44 @@ export const useNotificacionesStore = defineStore('notificaciones', () => {
       Log.warn('chequearNotificaciones: no se pudo comprobar la sync pendiente', e);
     }
 
-    // 7. Deuda vencida (3.7): pasivos con vencimiento pasado y no pagados.
-    // Como el resto: como mucho una vez al día (marca en db.config
-    // 'ultimaNotifDeudaVencida'). Se queda leyendo la tabla LOCAL a
-    // propósito (P2-5): `pasivos` salió de sync/respaldo, pero sus
-    // filas viejas siguen en este teléfono y el aviso es sobre ellas;
-    // al exportar se avisa de que no viajan (ver exportar.ts).
+    // 7. Proveedores y gastos fijos (oleada calma 2026-12-24): deudas
+    // vencidas o por vencer dentro de su ventana de aviso y gastos
+    // recurrentes en la misma situación. Como el resto: como mucho
+    // una vez al día (marca en db.config 'ultimaNotifDeudaVencida') y
+    // sin nombres de proveedor (pantalla bloqueada, mismo criterio
+    // que el fiado). Lee la tabla directo, sin materializar el store.
     try {
-      const pasivos = await db.table('pasivos').toArray();
-      const vencidas = pasivos.filter((p) => {
-        const pas = p as Record<string, unknown>;
-        if (pas.pagado) return false;
-        const v = pas.vencimiento;
-        if (typeof v !== 'string' || !v) return false;
-        return v.slice(0, 10) < hoy;
-      });
-      if (vencidas.length > 0) {
+      const { estadoAvisoPasivo, esRecurrente, saldoDePasivo } = await import('../types/pasivos');
+      const pasivos = await db.pasivos.toArray();
+      const vencidas = pasivos.filter((x) => estadoAvisoPasivo(x, hoy) === 'vencido');
+      const proximas = pasivos.filter((x) => estadoAvisoPasivo(x, hoy) === 'proximo');
+      if (vencidas.length > 0 || proximas.length > 0) {
         const avisado = (await db.config.get('ultimaNotifDeudaVencida'))?.value;
         if (avisado !== hoy) {
+          const totalDe = (lista: typeof pasivos) =>
+            m(lista.reduce((s, x) => s + (esRecurrente(x) ? n(x.monto) : saldoDePasivo(x)), 0));
+          const partes: string[] = [];
+          if (vencidas.length > 0) {
+            partes.push(
+              (vencidas.length === 1 ? '1 obligación vencida' : vencidas.length + ' obligaciones vencidas') +
+                ' por ' +
+                totalDe(vencidas)
+            );
+          }
+          if (proximas.length > 0) {
+            partes.push(
+              (proximas.length === 1 ? '1 por vencer' : proximas.length + ' por vencer') + ' por ' + totalDe(proximas)
+            );
+          }
           enviarNotif(
-            'Deuda vencida',
-            vencidas.length === 1
-              ? 'Tienes 1 deuda con el vencimiento pasado'
-              : 'Tienes ' + vencidas.length + ' deudas con el vencimiento pasado'
+            vencidas.length > 0 ? 'Pagos vencidos por atender' : 'Pagos próximos por atender',
+            'Proveedores y gastos fijos: ' + partes.join(' y ') + '. Abre esa sección para pagar o revisar fechas.'
           );
           await P(db.config, { key: 'ultimaNotifDeudaVencida', value: hoy });
         }
       }
     } catch (e) {
-      Log.warn('chequearNotificaciones: no se pudieron comprobar las deudas vencidas', e);
+      Log.warn('chequearNotificaciones: no se pudieron comprobar proveedores y gastos fijos', e);
     }
 
     // 8. Fiado vencido: aviso inmediato con la app abierta, como
@@ -487,6 +517,31 @@ export const useNotificacionesStore = defineStore('notificaciones', () => {
       Log.warn('chequearNotificaciones: no se pudieron comprobar los fiados vencidos', e);
     }
 
+    // 8b. Deuda sin vencimiento: aviso inmediato una vez al día
+    // (marca 'ultimaNotifFiadoSinVencimiento'), sin nombre de cliente.
+    // El toque lleva a Fiados, donde se les pone fecha o se cobran.
+    try {
+      const datosFiados = await leerDatosFiados(hoy);
+      if (datosFiados.fiadosSinVencimiento > 0) {
+        const avisado = (await db.config.get('ultimaNotifFiadoSinVencimiento'))?.value;
+        if (avisado !== hoy) {
+          const cantidad = datosFiados.fiadosSinVencimiento;
+          enviarNotif(
+            'Fiados sin fecha de vencimiento',
+            (cantidad === 1
+              ? 'Tienes 1 fiado sin fecha de vencimiento desde hace '
+              : 'Tienes ' + cantidad + ' fiados sin fecha de vencimiento desde hace ') +
+              datosFiados.diasAvisoSinVencimiento +
+              ' días o más. Ponles fecha o cóbralos.',
+            { destino: 'fiados-vencidos' }
+          );
+          await P(db.config, { key: 'ultimaNotifFiadoSinVencimiento', value: hoy });
+        }
+      }
+    } catch (e) {
+      Log.warn('chequearNotificaciones: no se pudieron comprobar los fiados sin vencimiento', e);
+    }
+
     if (cambio) await configStore.guardarCfg();
 
     // 9. Recordatorios programados: plan completo desde la BD (el
@@ -512,7 +567,7 @@ export const useNotificacionesStore = defineStore('notificaciones', () => {
     // La guarda interior cubre dos llamadas seguidas antes de que
     // dispare el idle callback (entonces _notifTimer aún es null).
     if (_notifTimer) return;
-    const idle = window.requestIdleCallback || ((cb) => setTimeout(cb, 200));
+    const idle = (typeof window !== 'undefined' && window.requestIdleCallback) || ((cb) => setTimeout(cb, 200));
     idle(() => {
       if (_notifTimer) return;
       _notifTimer = setInterval(() => chequearNotificaciones(), 5 * 60 * 1000);

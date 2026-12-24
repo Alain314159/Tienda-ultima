@@ -118,6 +118,26 @@ export function seccionDeArranque(opciones: {
 }
 
 /**
+ * Ruta pedida por hash mientras la navegación inicial del router
+ * aún no confirmó, si se perdió por el camino (2026-12-24, flake
+ * E2E lote r4 en CI 51488619829): un `hashchange` durante esa
+ * navegación inicial no genera navegación en vue-router y al
+ * confirmar la inicial el hash se reescribe a la ruta inicial
+ * (Inicio), perdiendo el destino pedido (p. ej. `#/caja` tras un
+ * reload). El router registra el último hash visto hasta
+ * `isReady()` y con esto decide si hay que reponerlo: solo si el
+ * hash registrado pide una ruta distinta de la que quedó activa.
+ * Sin hash, con `#/` o coincidiendo con la ruta actual no hay
+ * nada que recuperar (el redirect inicial a Inicio manda).
+ */
+export function rutaHashDuranteArranque(hashRegistrado: string | null, rutaActual: string): string | null {
+  if (!hashRegistrado) return null;
+  const ruta = hashRegistrado.replace(/^#/, '');
+  if (!ruta || ruta === '/' || ruta === rutaActual) return null;
+  return ruta;
+}
+
+/**
  * Comportamiento de scroll según el sistema: si el usuario pide
  * movimiento reducido (`prefers-reduced-motion: reduce`), el scroll
  * es instantáneo (`auto`); si no, suave (`smooth`). A-M2: el CSS ya

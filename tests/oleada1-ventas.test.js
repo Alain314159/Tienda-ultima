@@ -593,7 +593,7 @@ describe('VentasView: superficie oleada 1', () => {
     w.unmount();
   });
 
-  it('sin stock en el buscador: nombre + Registrar compra + Crear debajo', async () => {
+  it('sin stock en el buscador: nombre + Registrar compra, sin crear duplicado', async () => {
     await db.productos.put({ id: 'p1', nombre: 'Café', precio: 250, archivado: false });
     await useProductosStore().cargarProductos();
     await useLotesStore().cargarLotes();
@@ -606,8 +606,8 @@ describe('VentasView: superficie oleada 1', () => {
     expect(w.text()).toContain('Agotados');
     expect(w.text()).toContain('Café');
     expect(w.text()).toContain('· Sin stock');
-    expect(w.text()).toContain('Registrar compra');
-    expect(w.text()).toContain('Crear «cafe» como producto nuevo');
+    expect(w.text()).toContain('Registrar compra de «Café»');
+    expect(w.text()).not.toContain('Crear «cafe» como producto nuevo');
     w.unmount();
   });
 });

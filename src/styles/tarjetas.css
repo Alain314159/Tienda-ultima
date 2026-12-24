@@ -1,6 +1,12 @@
 /* Balance, stats, badges, formularios y botones. Partido de styles.css en la oleada 4; el orden de @import en styles.css es el orden original. */
 /* ============================================ BALANCE CARDS ============================================ */
 .balance {
+  /* Degradado por defecto (por cobrar): sin clase de color el texto
+     blanco quedaba invisible sobre el fondo claro. */
+  background: linear-gradient(135deg, #d97706 0%, #92400e 100%);
+  box-shadow:
+    0 8px 24px -6px rgba(15, 23, 42, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.15);
   color: #fff;
   border-radius: var(--r);
   padding: 1.5rem 1.3rem;
@@ -23,38 +29,70 @@
   z-index: -1;
 }
 
-.balance.linea-sacos {
-  display: block;
-  width: 100%;
-  border: 0;
-  padding: 0.7rem 1rem;
+/* Sacos dentro del balance grande (diseño anterior, 2026-12-24):
+   inversión y ganancia disponible como dos cifras grandes tocables
+   que llevan a Caja, no una línea de texto pequeña. */
+.balance .sacos {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.55rem;
+  margin-top: 0.85rem;
+}
+.balance .saco {
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: var(--r-sm);
+  color: #fff;
   font: inherit;
-  font-weight: 700;
-  font-size: 0.9rem;
+  padding: 0.65rem 0.4rem;
   cursor: pointer;
+  min-width: 0;
+}
+.balance .saco:active {
+  background: rgba(255, 255, 255, 0.28);
+}
+.balance .saco .saco-lbl {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  flex-wrap: wrap;
+  opacity: 0.92;
+}
+.balance .saco .saco-val {
+  display: block;
+  font-size: 1.3rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
 .balance.azul {
   background: linear-gradient(135deg, #2563eb 0%, #1e40af 100%);
   box-shadow:
-    0 8px 24px -6px rgba(47, 111, 237, 0.5),
+    0 8px 24px -6px rgba(15, 23, 42, 0.28),
     inset 0 1px 0 rgba(255, 255, 255, 0.15);
 }
 .balance.verde {
   background: linear-gradient(135deg, #15803d 0%, #166534 100%);
   box-shadow:
-    0 8px 24px -6px rgba(34, 197, 94, 0.5),
+    0 8px 24px -6px rgba(15, 23, 42, 0.28),
     inset 0 1px 0 rgba(255, 255, 255, 0.15);
 }
 .balance.morado {
   background: linear-gradient(135deg, #7c3aed 0%, #6d28d9 100%);
   box-shadow:
-    0 8px 24px -6px rgba(168, 85, 247, 0.5),
+    0 8px 24px -6px rgba(15, 23, 42, 0.28),
     inset 0 1px 0 rgba(255, 255, 255, 0.15);
 }
 .balance.neg {
   background: linear-gradient(135deg, #dc2626 0%, #991b1b 100%);
   box-shadow:
-    0 8px 24px -6px rgba(239, 68, 68, 0.5),
+    0 8px 24px -6px rgba(15, 23, 42, 0.28),
     inset 0 1px 0 rgba(255, 255, 255, 0.15);
 }
 
@@ -80,7 +118,7 @@
 }
 
 .balance .sub {
-  font-size: 0.75rem;
+  font-size: 0.88rem;
   opacity: 0.88;
   font-weight: 500;
 }
@@ -95,7 +133,7 @@
 .stat {
   background: var(--card);
   border-radius: var(--r-md);
-  padding: 1rem 0.7rem;
+  padding: 1.15rem 0.7rem;
   text-align: center;
   box-shadow: var(--sh-sm);
   border: 1px solid var(--brd);
@@ -122,10 +160,59 @@
 }
 
 .stat .val {
-  font-size: 1.25rem;
+  font-size: 1.45rem;
   font-weight: 800;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
+}
+
+/* Tarjetas de color degradado (diseño anterior): cifra grande blanca
+   sobre degradado, como las tarjetas del período de Inicio. El color
+   dice qué es cada cifra; sin resplandor alrededor. */
+.stat.azul,
+.stat.verde,
+.stat.rojo,
+.stat.morado,
+.stat.naranja {
+  color: #fff;
+  border: 0;
+  box-shadow: 0 8px 24px -6px rgba(15, 23, 42, 0.28);
+}
+.stat.azul {
+  background: linear-gradient(135deg, #2563eb 0%, #1e40af 100%);
+}
+.stat.verde {
+  background: linear-gradient(135deg, #15803d 0%, #166534 100%);
+}
+.stat.rojo {
+  background: linear-gradient(135deg, #dc2626 0%, #991b1b 100%);
+}
+.stat.morado {
+  background: linear-gradient(135deg, #7c3aed 0%, #6d28d9 100%);
+}
+.stat.naranja {
+  background: linear-gradient(135deg, #d97706 0%, #92400e 100%);
+}
+.stat.azul .lbl,
+.stat.verde .lbl,
+.stat.rojo .lbl,
+.stat.morado .lbl,
+.stat.naranja .lbl {
+  color: rgba(255, 255, 255, 0.92);
+}
+.stat.azul .val,
+.stat.verde .val,
+.stat.rojo .val,
+.stat.morado .val,
+.stat.naranja .val {
+  color: #fff;
+}
+.stat.azul .stat-sub,
+.stat.verde .stat-sub,
+.stat.rojo .stat-sub,
+.stat.morado .stat-sub,
+.stat.naranja .stat-sub {
+  color: rgba(255, 255, 255, 0.9);
 }
 
 /* Sub-línea de las stat cards: desglose de la Ganancia del Dashboard
@@ -154,15 +241,15 @@
 
 .badge.ok {
   background: #15803d;
-  box-shadow: 0 2px 6px rgba(34, 197, 94, 0.3);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.18);
 }
 .badge.low {
   background: #b45309;
-  box-shadow: 0 2px 6px rgba(245, 158, 11, 0.3);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.18);
 }
 .badge.out {
   background: #b91c1c;
-  box-shadow: 0 2px 6px rgba(239, 68, 68, 0.3);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.18);
 }
 .badge.arch {
   background: var(--mut);
@@ -249,7 +336,11 @@ textarea::placeholder {
 
 /* ============================================ BUTTONS ============================================ */
 .btn {
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
   width: 100%;
   padding: 0.9rem;
   border: none;
@@ -298,6 +389,11 @@ textarea::placeholder {
   background: linear-gradient(135deg, #b45309 0%, #92400e 100%);
   color: #fff;
   box-shadow: var(--sh-warn);
+}
+.btn.morado {
+  background: linear-gradient(135deg, #7c3aed 0%, #6d28d9 100%);
+  color: #fff;
+  box-shadow: var(--sh-purple);
 }
 .btn.ghost {
   background: transparent;

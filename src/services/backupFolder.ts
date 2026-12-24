@@ -20,10 +20,23 @@ export function fechaDeBackup(a: ArchivoBackup): Date | null {
     const f = new Date(a.fecha);
     if (!Number.isNaN(f.getTime())) return f;
   }
-  const m = /^backup-(\d{4})-(\d{2})-(\d{2})-(\d{2})(\d{2})(\d{2})?\.json\.gz$/.exec(a.name);
+  const m = /^backup-(\d{4})-(\d{2})-(\d{2})-(\d{2})(\d{2})(\d{2})?(?:-.+)?\.json\.gz$/.exec(a.name);
   if (!m) return null;
   const f = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] ?? 0));
   return Number.isNaN(f.getTime()) ? null : f;
+}
+
+/**
+ * Tienda dueña de una copia de la carpeta, según el sufijo del nombre
+ * (`backup-<fecha>-<hora>-<tiendaId>.json.gz`, multi-tienda). Las copias
+ * anteriores a multi-tienda no llevan sufijo: son de la principal. La
+ * carpeta nativa es compartida por todas las tiendas, así que la
+ * rotación se aplica por tienda: las copias de una no expulsan las de
+ * otra.
+ */
+export function tiendaDeBackup(nombre: string): string {
+  const m = /^backup-\d{4}-\d{2}-\d{2}-\d{6}-(.+)\.json\.gz$/.exec(nombre);
+  return m ? m[1] : 'principal';
 }
 
 function inicioDiaLocal(f: Date): number {
@@ -203,7 +216,16 @@ export const BackupFolder = {
     const pad = (n: number) => String(n).padStart(2, '0');
     const iso = `${fecha.getFullYear()}-${pad(fecha.getMonth() + 1)}-${pad(fecha.getDate())}`;
     const hora = pad(fecha.getHours()) + pad(fecha.getMinutes()) + pad(fecha.getSeconds());
-    const nombre = nombrePersonalizado || `backup-${iso}-${hora}.json.gz`;
+    // Multi-tienda: el nombre lleva la tienda dueña de la copia (la
+    // principal conserva el nombre histórico, sin sufijo). Sin esto, en
+    // la carpeta nativa compartida no se sabría de qué tienda es cada
+    // copia y la rotación de una tienda borraría las de otra.
+    const tiendaId = (datos as { tiendaId?: unknown } | null)?.tiendaId;
+    const sufijo =
+      typeof tiendaId === 'string' && tiendaId.trim() && tiendaId !== 'principal'
+        ? '-' + tiendaId.trim().replace(/[^A-Za-z0-9_-]/g, '')
+        : '';
+    const nombre = nombrePersonalizado || `backup-${iso}-${hora}${sufijo}.json.gz`;
 
     const json = JSON.stringify(datos);
     // P2-C (1.11): el autosave ya no sale en claro. Si el cifrado falla,
@@ -460,6 +482,17 @@ export const BackupFolder = {
   },
 
   /**
+   * Borra solo las copias automáticas de UNA tienda (eliminar tienda /
+   * borrado con alcance de una tienda): las de las demás, en la misma
+   * carpeta compartida o lista web, no se tocan. Devuelve cuántas borró.
+   */
+  async borrarDeTienda(tiendaId: string): Promise<number> {
+    const copias = (await this.listar()).filter((a) => tiendaDeBackup(a.name) === tiendaId);
+    for (const copia of copias) await this.eliminar(copia.name);
+    return copias.length;
+  },
+
+  /**
    * Aplica la retención por niveles (hoy/ayer/semana/mes, ver
    * `seleccionarRetencion`) con tope duro `max`. Devuelve cuántas copias
    * borró. Antes conservaba las `max` últimas seguidas: 30 copias podían
@@ -467,7 +500,15 @@ export const BackupFolder = {
    */
   async rotar(max = MAX_BACKUPS) {
     const archivos = await this.listar();
-    const { borrar } = seleccionarRetencion(archivos, max);
+    // Retención por tienda (multi-tienda): cada tienda conserva sus
+    // copias por niveles; las de una no cuentan contra el cupo de otra.
+    const porTienda = new Map<string, ArchivoBackup[]>();
+    for (const a of archivos) {
+      const tienda = tiendaDeBackup(a.name);
+      porTienda.set(tienda, [...(porTienda.get(tienda) ?? []), a]);
+    }
+    const borrar: string[] = [];
+    for (const lista of porTienda.values()) borrar.push(...seleccionarRetencion(lista, max).borrar);
     const sobrantes = borrar.map((name) => ({ name }));
     for (const a of sobrantes) {
       await this.eliminar(a.name);

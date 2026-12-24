@@ -11,7 +11,8 @@
  * - `marcarAppLista()` llama a `LiveUpdate.ready()` en nativo, registra
  *   el resultado (incluido el rollback) y no hace nada en web ni si
  *   `ready()` falla. `versionNativaInstalada()` y `bundleActual()` igual.
- * - `main.ts` llama a `confirmarBundleCuandoSirva()` dentro del bloque
+ * - `main.ts` llama a `confirmarBundleCuandoSirva({ precargarVentas })`
+ *   dentro del bloque
  *   nativo (pieza 14: ya no confirma tras montar), antes que
  *   StatusBar/SplashScreen en el texto.
  *
@@ -96,13 +97,13 @@ beforeEach(() => {
 });
 
 describe('O1: config LiveUpdate en capacitor.config.json', () => {
-  it('tiene publicKey RSA, readyTimeout 10 s, bloqueo de rollback y borrado automático', () => {
+  it('tiene publicKey RSA, readyTimeout 10 s, bloqueo de rollback y conservación del último bueno', () => {
     const config = JSON.parse(readFileSync(join(RAIZ, 'capacitor.config.json'), 'utf8'));
     const lu = config.plugins?.LiveUpdate;
     expect(lu).toBeDefined();
     expect(lu.readyTimeout).toBe(10000);
     expect(lu.autoBlockRolledBackBundles).toBe(true);
-    expect(lu.autoDeleteBundles).toBe(true);
+    expect(lu.autoDeleteBundles).toBe(false); // oleada APK: se conserva el último bueno y se poda a 2
     // Clave pública PEM válida (RSA 2048: DER de 294 bytes, empieza en SEQUENCE).
     expect(typeof lu.publicKey).toBe('string');
     expect(lu.publicKey.startsWith('-----BEGIN PUBLIC KEY-----')).toBe(true);
@@ -264,7 +265,7 @@ describe('O1: main.ts confirma el bundle cuando sirve al arrancar en nativo', ()
     expect(main).toMatch(/import\('\.\/sync\/ota'\)/);
     const idxNativo = main.indexOf('if (esNativo())');
     const idxImport = main.indexOf("import('./sync/ota')", idxNativo);
-    const idxLlamada = main.indexOf('confirmarBundleCuandoSirva();', idxNativo);
+    const idxLlamada = main.indexOf('confirmarBundleCuandoSirva({', idxNativo);
     const idxStatusBar = main.indexOf('StatusBar.setStyle', idxNativo);
     expect(idxNativo).toBeGreaterThan(-1);
     expect(idxImport).toBeGreaterThan(idxNativo);
@@ -272,5 +273,11 @@ describe('O1: main.ts confirma el bundle cuando sirve al arrancar en nativo', ()
     expect(idxLlamada).toBeLessThan(idxStatusBar);
     // Pieza 14: main ya no confirma directo tras montar.
     expect(main).not.toContain('marcarAppLista();');
+    // Arquitectura (CI 51483564327): la precarga de Ventas se inyecta
+    // desde main; sync/ota.ts no importa vistas (ciclo stores -> ota
+    // -> vista -> stores en cuanto un store dispara la comprobación).
+    expect(main).toContain("precargarVentas: () => import('./views/VentasView.vue')");
+    const ota = readFileSync(join(RAIZ, 'src', 'sync', 'ota.ts'), 'utf8');
+    expect(ota).not.toMatch(/(?:from\s+|import\()\s*['"][^'"]*views\//);
   });
 });

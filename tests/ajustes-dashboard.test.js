@@ -253,7 +253,7 @@ describe('DashboardView', () => {
     const w = montarVista(DashboardView, 'dashboard');
     await flushPromises();
 
-    const chip = w.findAll('.fila-alerta-stock button').filter((b) => b.text().includes('agotado'))[0];
+    const chip = w.findAll('.alert-box-stock button').filter((b) => b.text().includes('agotado'))[0];
     expect(chip.exists()).toBe(true);
     await chip.trigger('click');
     await flushPromises();

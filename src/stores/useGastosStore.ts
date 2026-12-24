@@ -12,6 +12,7 @@ import { assertFechaEnPeriodoActual } from '../utils/periodo';
 import { useConfigStore } from './useConfigStore';
 import { crearRegistroCargas } from './cargaPerezosa';
 import { agregadoVigente, agregadosArranque } from './agregadosArranque';
+import { assertGastoNoVinculadoPasivo } from '../services/gastoPasivo';
 
 export const useGastosStore = defineStore('gastos', () => {
   // ===== STORES DEPENDIENTES =====
@@ -119,7 +120,9 @@ export const useGastosStore = defineStore('gastos', () => {
       // solo contiene gastos vivos) → descuadre permanente libro vs sistema.
       // Oleada 2: el aporte de bolsillo vinculado muere también, sin
       // dejar capital huérfano.
-      await db.transaction('rw', [db.gastos, db.movCaja, db.capital, db.cambios], async () => {
+      await db.transaction('rw', [db.gastos, db.movCaja, db.capital, db.cambios, db.pasivos], async () => {
+        // Devengado de una deuda: solo se elimina con la deuda, en Proveedores.
+        await assertGastoNoVinculadoPasivo(gastoId);
         const fresco = await db.gastos.get(gastoId);
         await db.gastos.delete(gastoId);
         const movId = fresco?.movId || gasto?.movId;

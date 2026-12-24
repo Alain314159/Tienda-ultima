@@ -217,7 +217,7 @@ describe('VentasView: Agotados nombrada, contador y Enter ambiguo', () => {
     wrapper.unmount();
   });
 
-  it('sin vendibles con exacto agotado: ««Café» está agotado» y crear queda secundario', async () => {
+  it('sin vendibles con exacto agotado: ««Café» está agotado», sin crear duplicado y con registrar compra', async () => {
     await sembrar([{ id: 'cafe', nombre: 'Café' }]);
     const { wrapper } = await montarVentas();
     const input = wrapper.find('#busq-venta');
@@ -226,8 +226,9 @@ describe('VentasView: Agotados nombrada, contador y Enter ambiguo', () => {
     await flushPromises();
 
     expect(wrapper.text()).toContain('«Café» está agotado');
-    expect(wrapper.text()).toContain('Registrar compra');
-    expect(wrapper.text()).toContain('Crear «cafe» como producto nuevo');
+    expect(wrapper.text()).toContain('está agotado');
+    expect(wrapper.text()).toContain('Registrar compra de «Café»');
+    expect(wrapper.text()).not.toContain('Crear «cafe» como producto nuevo');
     wrapper.unmount();
   });
 

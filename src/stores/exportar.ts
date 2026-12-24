@@ -2,10 +2,18 @@
  * Instantánea consolidada de todos los stores para exportar/respaldar.
  * Fuente única de verdad para buildData(): nadie debe depender de window.__app.
  */
-import { db, VERSION_RESPALDO } from '../db';
+import { db, TiendaProDB, VERSION_RESPALDO } from '../db';
 import { clean } from '../utils/persistencia';
 import { TABLAS_NO_RESPALDABLES, TABLAS_RESPALDABLES } from '../tablasDatos';
 import { CLAVES_CFG_NUNCA_EN_RESPALDO } from '../configCampos';
+import {
+  ID_TIENDA_PRINCIPAL,
+  NOMBRE_POR_DEFECTO_PRINCIPAL,
+  leerRegistro,
+  tiendaCargada,
+  type TiendaRegistro,
+} from '../services/registroTiendas';
+import type { Config, Respaldo } from '../types';
 
 /**
  * Construye el objeto de datos completo leyendo directamente de Dexie
@@ -42,13 +50,26 @@ import { CLAVES_CFG_NUNCA_EN_RESPALDO } from '../configCampos';
  * dispositivo se une a una cuenta y las mutaciones nuevas se registran
  * desde el estado restaurado.
  */
-export async function datosDeStores() {
+export async function datosDeStores(): Promise<Respaldo> {
+  // La identidad es la cargada junto a la base (P1-1): si otra pestaña
+  // cambió de tienda, esta copia sigue siendo de la tienda abierta.
+  return datosDeBase(db, tiendaCargada());
+}
+
+/**
+ * Instantánea de una base concreta, identificada con su tienda
+ * (`tiendaId` + `tiendaNombre`, multi-tienda 2026-12-24): al importarla
+ * en otra tienda la app lo sabe y pide confirmación explícita en vez de
+ * mezclarla en silencio. La usa el respaldo de la tienda activa
+ * (`datosDeStores`) y el de todas las tiendas (`datosDeTodasLasTiendas`).
+ */
+export async function datosDeBase(base: TiendaProDB, tienda: TiendaRegistro): Promise<Respaldo> {
   // Las tablas salen de la lista única (`src/tablasDatos.ts`,
   // respaldables): añadir o retirar una tabla del respaldo es cambiar
   // su marca allí, no tocar este archivo.
   const [cfgRec, ...filasPorTabla] = await Promise.all([
-    db.config.get('cfg'),
-    ...TABLAS_RESPALDABLES.map((t) => db.table(t).toArray()),
+    base.config.get('cfg'),
+    ...TABLAS_RESPALDABLES.map((t) => base.table(t).toArray()),
   ]);
   const datos: Record<string, unknown> = {};
   TABLAS_RESPALDABLES.forEach((t, i) => {
@@ -74,33 +95,80 @@ export async function datosDeStores() {
   // La cfg en Dexie puede no existir aún (primera apertura antes de que
   // App.vue la persista): en ese caso el respaldo lleva cfg vacía, que
   // importarData trata como «sin cambios de config».
-  const cfgSinPin: Record<string, unknown> = { ...((cfgRec?.value ?? {}) as Record<string, unknown>) };
+  const cfgSinPin: Partial<Config> & Record<string, unknown> = {
+    ...((cfgRec?.value ?? {}) as Record<string, unknown>),
+  };
   for (const clave of CLAVES_CFG_NUNCA_EN_RESPALDO) delete cfgSinPin[clave];
 
-  return clean({
+  const respaldo: Partial<Respaldo> & Record<string, unknown> = {
     // Versión del esquema Dexie que describe este respaldo (VERSION_RESPALDO,
     // v17 hoy: la v17 borra la tabla `devoluciones`). Se sube con cada versión nueva del
     // esquema, como hizo la v14 con `clientes`. Equipo v15 se exporta
     // saneado (sin hashes, ver arriba).
-    version: VERSION_RESPALDO,
+    //
+    // Una tienda que no es la principal lleva VERSION_RESPALDO + 1 a
+    // propósito: un teléfono viejo sin multi-tienda entiende hasta
+    // VERSION_RESPALDO y rechaza la copia como «versión futura» en vez
+    // de importarla en su única tienda mezclándola con la principal.
+    // Esta app acepta ese +1 solo con tiendaId no principal (ver
+    // validarEsquema); la principal conserva la versión de siempre y
+    // el teléfono viejo la sigue importando como hasta ahora.
+    version: tienda.id === ID_TIENDA_PRINCIPAL ? VERSION_RESPALDO : VERSION_RESPALDO + 1,
     fecha: new Date().toISOString(),
-    cfg: cfgSinPin,
+    // Identidad de la tienda dueña de la copia (multi-tienda). El nombre
+    // del registro manda, salvo la semilla por defecto de la principal
+    // («Tienda Pro» hasta que la cfg siembre el real): entonces manda
+    // el de la cfg, que es el que el dueño ve en la tienda.
+    tiendaId: tienda.id,
+    tiendaNombre:
+      (tienda.nombre?.trim() && tienda.nombre.trim() !== NOMBRE_POR_DEFECTO_PRINCIPAL
+        ? tienda.nombre.trim()
+        : typeof cfgSinPin.nombre === 'string' && cfgSinPin.nombre.trim()
+          ? cfgSinPin.nombre.trim()
+          : tienda.nombre?.trim()) || 'Tienda principal',
+    tiendaRol: tienda.rol,
+    ...(tienda.matrizId ? { tiendaMatrizId: tienda.matrizId } : {}),
+    cfg: cfgSinPin as Config,
     ...datos,
     asientos: [],
-  });
+  };
+  return clean(respaldo) as Respaldo;
+}
+
+/**
+ * Respaldo de todas las tiendas del registro: un array con un respaldo
+ * identificado por tienda, en el orden del registro. La tienda cargada
+ * se lee de la base abierta de la app (se reconoce por nombre de base,
+ * no por la activa del registro, que otra pestaña pudo cambiar); cada
+ * otra se abre por su nombre, se lee y se cierra, sin cambiar de
+ * tienda ni tocar sus datos.
+ */
+export async function datosDeTodasLasTiendas(): Promise<Respaldo[]> {
+  const registro = leerRegistro();
+  const respaldos: Respaldo[] = [];
+  for (const tienda of registro.tiendas) {
+    if (tienda.dbNombre === db.name) {
+      respaldos.push(await datosDeBase(db, tienda));
+      continue;
+    }
+    const base = new TiendaProDB(tienda.dbNombre);
+    try {
+      respaldos.push(await datosDeBase(base, tienda));
+    } finally {
+      base.close();
+    }
+  }
+  return respaldos;
 }
 
 /**
  * Aviso honesto al exportar (P2-5): las tablas retiradas del respaldo
- * (`pasivos`/`auditorias`, fuera de sync y de respaldo desde el
- * 2026-12-22) pueden tener filas locales viejas que NO van en el
- * archivo ni se sincronizan: si se pierde el teléfono, se pierden.
- * Antes el export salía en silencio y el usuario creía que todo
- * viajaba. Devuelve el texto del aviso, o null si no hay filas.
- * No reintroduce sync ni respaldo de esas tablas: solo avisa.
- * (El aviso de deuda vencida sigue leyendo `pasivos` local a
- * propósito: es un recordatorio sobre datos de este teléfono, no
- * una promesa de que viajen.)
+ * (`auditorias`, fuera de sync y de respaldo desde el 2026-12-22)
+ * pueden tener filas locales viejas que NO van en el archivo ni se
+ * sincronizan: si se pierde el teléfono, se pierden. Antes el export
+ * salía en silencio y el usuario creía que todo viajaba. Devuelve el
+ * texto del aviso, o null si no hay filas. (`pasivos` salió de esta
+ * lista en la oleada calma 2026-12-24: revive y viaja como el resto.)
  */
 export async function avisoFilasLocalesNoRespaldables(): Promise<string | null> {
   const conteos = await Promise.all(

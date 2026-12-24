@@ -22,7 +22,21 @@
  * Cada asiento es una partida equilibrada: un cargo (debe) y un abono
  * (haber) por el mismo monto, por lo que el libro SIEMPRE balancea.
  */
-import type { Venta, Compra, Gasto, MovCapital, Retiro, MovCaja, Ajuste, Lote, Socio, Asiento, Fiado } from '../types';
+import type {
+  Venta,
+  Compra,
+  Gasto,
+  MovCapital,
+  Retiro,
+  MovCaja,
+  Ajuste,
+  Lote,
+  Socio,
+  Asiento,
+  Fiado,
+  Pasivo,
+} from '../types';
+import { abonosDeFiado } from '../types';
 import { generarAsientos, type DatosLibro } from './libroDiarioGeneracion';
 import { db } from '../db';
 
@@ -36,7 +50,7 @@ export const statsRegeneracion = { incremental: 0, completa: 0, fallback: 0 };
  * escribir asientos) leen exactamente lo mismo.
  */
 export async function leerDatosLibro(): Promise<DatosLibro> {
-  const [ventas, compras, gastos, capital, retiros, movCaja, ajustes, lotes, socios, fiados, cfgRow] =
+  const [ventas, compras, gastos, capital, retiros, movCaja, ajustes, lotes, socios, fiados, pasivos, cfgRow] =
     await Promise.all([
       db.ventas.toArray(),
       db.compras.toArray(),
@@ -48,6 +62,7 @@ export async function leerDatosLibro(): Promise<DatosLibro> {
       db.lotes.toArray(),
       db.socios.toArray(),
       db.fiados.toArray(),
+      db.pasivos.toArray(),
       db.config.get('cfg'),
     ]);
   return {
@@ -62,6 +77,7 @@ export async function leerDatosLibro(): Promise<DatosLibro> {
     lotes,
     socios,
     fiados,
+    pasivos,
   };
 }
 
@@ -112,6 +128,7 @@ export type TablaFuenteLibro =
   | 'lotes'
   | 'socios'
   | 'fiados'
+  | 'pasivos'
   | 'cfg';
 
 const TABLAS_FUENTE_LIBRO: ReadonlySet<string> = new Set([
@@ -125,6 +142,7 @@ const TABLAS_FUENTE_LIBRO: ReadonlySet<string> = new Set([
   'lotes',
   'socios',
   'fiados',
+  'pasivos',
   'cfg',
 ]);
 
@@ -162,6 +180,7 @@ function snapshotVacio(capitalInicial: number | string): DatosLibro {
     lotes: [],
     socios: [],
     fiados: [],
+    pasivos: [],
   };
 }
 
@@ -217,6 +236,7 @@ async function regenerarPorRefsTx(refs: RefAfectado[]): Promise<number | null> {
       db.lotes,
       db.socios,
       db.fiados,
+      db.pasivos,
       db.config,
     ],
     async () => {
@@ -264,7 +284,14 @@ async function regenerarPorRefsTx(refs: RefAfectado[]): Promise<number | null> {
       for (const r of lista) {
         if (r.tabla !== 'fiados') continue;
         const f = fila<Fiado>('fiados', r.id);
-        for (const ab of f?.abonos || []) if (ab.movId) espejosAbonoDelLote.add(ab.movId);
+        for (const ab of f ? abonosDeFiado(f) : []) if (ab.movId) espejosAbonoDelLote.add(ab.movId);
+      }
+      // movIds de pagos a proveedor presentes en este lote (mismo espejo).
+      const espejosPagoDelLote = new Set<string>();
+      for (const r of lista) {
+        if (r.tabla !== 'pasivos') continue;
+        const x = fila<Pasivo>('pasivos', r.id);
+        for (const pg of x?.pagos || []) if (pg.movId) espejosPagoDelLote.add(pg.movId);
       }
       // --- 2. Fecha de referencia global + capital inicial (siempre: un
       // ref más viejo que todo lo anterior mueve fechaRef y con ella el
@@ -285,6 +312,10 @@ async function regenerarPorRefsTx(refs: RefAfectado[]): Promise<number | null> {
             const v = fila<Venta>('ventas', r.id);
             idsBorrar.add('venta:' + r.id);
             idsBorrar.add('costo:' + r.id);
+            idsBorrar.add('diferenciaCobro:' + r.id);
+            // Devoluciones: sus asientos llevan refId de la venta y
+            // ids no enumerables si el rastro cambió por sync.
+            await borrarPorRefId(r.id, ['venta', 'costo']);
             if (v) poner(generar({ ...snapshotVacio(0), ventas: [v] }));
             break;
           }
@@ -370,10 +401,14 @@ async function regenerarPorRefsTx(refs: RefAfectado[]): Promise<number | null> {
               // Igual para el abono de un fiado: su espejo nunca tiene
               // asiento de ajuste de caja (su asiento propio es (9)).
               const espejo =
+                r.id.startsWith('mc-dev-') ||
                 espejosDelLote.has(r.id) ||
                 espejosAbonoDelLote.has(r.id) ||
+                espejosPagoDelLote.has(r.id) ||
+                (await db.pasivos.filter((x) => (x.pagos || []).some((pg) => pg.movId === r.id)).first()) !==
+                  undefined ||
                 (await db.gastos.filter((x) => x.movId === r.id).first()) !== undefined ||
-                (await db.fiados.filter((x) => (x.abonos || []).some((a) => a.movId === r.id)).first()) !== undefined;
+                (await db.fiados.filter((x) => abonosDeFiado(x).some((a) => a.movId === r.id)).first()) !== undefined;
               if (!espejo) poner(generar({ ...snapshotVacio(0), movCaja: [mov] }));
             }
             break;
@@ -384,9 +419,19 @@ async function regenerarPorRefsTx(refs: RefAfectado[]): Promise<number | null> {
             // asientos) se perdieron con él: solo la completa sabe
             // cuáles borrar (mismo criterio que el gasto sin movId).
             if (!f) return null;
-            for (const ab of f.abonos || []) idsBorrar.add('abonoFiado:' + r.id + ':' + ab.id);
+            for (const ab of abonosDeFiado(f)) idsBorrar.add('abonoFiado:' + r.id + ':' + ab.id);
             await borrarPorRefId(r.id, ['abonoFiado']);
             poner(generar({ ...snapshotVacio(0), fiados: [f] }));
+            break;
+          }
+          case 'pasivos': {
+            const x = fila<Pasivo>('pasivos', r.id);
+            // Deuda borrada: sus pagos (y los ids de sus asientos) se
+            // perdieron con ella: solo la completa sabe cuáles borrar
+            // (mismo criterio que el fiado borrado).
+            if (!x) return null;
+            await borrarPorRefId(r.id, ['pagoProveedor']);
+            poner(generar({ ...snapshotVacio(0), pasivos: [x] }));
             break;
           }
           case 'ajustes': {

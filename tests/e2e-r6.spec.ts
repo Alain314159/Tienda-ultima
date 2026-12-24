@@ -70,7 +70,7 @@ test('W-P4: sin search-vendor la búsqueda global avisa y sigue por subcadena', 
   await page.locator('header button[aria-label="Buscar"]').click();
   await expect(page.getByText(/La búsqueda rápida necesita internet la primera vez/)).toBeVisible({ timeout: 15000 });
   // La búsqueda sigue usable por subcadena: el campo está ahí.
-  await expect(page.getByPlaceholder('Productos, ventas, compras, fiados...')).toBeVisible();
+  await expect(page.getByPlaceholder('Producto, cliente, venta o gasto...')).toBeVisible();
   // El recurso bloqueado deja su propio error de consola esperado.
   expect(errores.filter((e) => !e.includes('Failed to load resource'))).toEqual([]);
 });

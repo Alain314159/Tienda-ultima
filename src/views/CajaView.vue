@@ -7,9 +7,15 @@
     <div class="balance morado">
       <div class="lbl"><icon name="wallet" :size="14" color="#fff"></icon> Efectivo en caja</div>
       <div class="val">{{ fmt(cajaStore.saldoCaja) }}</div>
-      <div class="sub">
-        Inversión: {{ fmt(capitalStore.inversionDisponible) }} · Ganancia disponible:
-        {{ fmt(capitalStore.gananciaSinRetirar) }}
+      <div class="sacos">
+        <div class="saco">
+          <span class="saco-lbl"><icon name="wallet" :size="13" color="#fff"></icon> Inversión:</span>
+          <span class="saco-val">{{ fmt(capitalStore.inversionDisponible) }}</span>
+        </div>
+        <div class="saco">
+          <span class="saco-lbl"><icon name="dollar" :size="13" color="#fff"></icon> Ganancia disponible:</span>
+          <span class="saco-val">{{ fmt(capitalStore.gananciaSinRetirar) }}</span>
+        </div>
       </div>
     </div>
     <!-- Oleada 2 (frente 06): cuánto vale la tienda, en lenguaje llano,
@@ -65,6 +71,7 @@
             inputmode="decimal"
             placeholder="Contado físico en caja"
             @input="alEscribirFisico"
+            autocomplete="off"
           />
         </div>
         <div>
@@ -190,20 +197,23 @@
         <icon name="dollar" :size="18" :color="sec === 'caja' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Movimiento del
         dueño
       </h2>
-      <div class="row">
-        <span>Inversión</span><b>{{ fmt(capitalStore.inversionDisponible) }}</b>
+      <div class="grid2">
+        <div class="stat azul">
+          <div class="lbl"><icon name="wallet" :size="13" color="#fff"></icon> Inversión</div>
+          <div class="val">{{ fmt(capitalStore.inversionDisponible) }}</div>
+        </div>
+        <div class="stat verde">
+          <div class="lbl"><icon name="dollar" :size="13" color="#fff"></icon> Ganancia disponible</div>
+          <div class="val">{{ fmt(capitalStore.gananciaSinRetirar) }}</div>
+        </div>
       </div>
       <div v-if="capitalStore.perdidaInversion > 0" class="texto-08 u-27d7299b">
         Pusiste {{ fmt(capitalStore.inversionPuesta) }} y hay {{ fmt(capitalStore.perdidaInversion) }} de pérdida: la
         inversión puesta de arriba ya es lo puesto menos esa pérdida.
       </div>
-      <div class="row">
-        <span>Ganancia disponible</span><b class="pos">{{ fmt(capitalStore.gananciaSinRetirar) }}</b>
-      </div>
       <div class="texto-08 u-27d7299b">
-        Efectivo en caja: {{ fmt(cajaStore.saldoCaja) }} · Por cobrar a clientes: {{ fmt(porCobrarDisponible) }}. Los
-        retiros solo pueden realizarse con el efectivo disponible en caja; los importes en mercancía o cuentas por
-        cobrar aún no son efectivo.
+        Efectivo en caja: {{ fmt(cajaStore.saldoCaja) }} · Por cobrar: {{ fmt(porCobrarDisponible) }}. Solo se retira
+        efectivo.
       </div>
       <!-- Medio par de ganancia dejada llegado por sync (frente 05):
            aviso llano + reparación de un toque, nunca en silencio. -->
@@ -230,7 +240,9 @@
         <button class="btn bad u-2a0ca835" @click="abrirRetirar('ganancia')">
           <icon name="dollar" :size="16" color="#fff"></icon> Retirar ganancias
         </button>
-        <button class="btn ghost u-2a0ca835" @click="abrirRetirar('inversion')">Retirar inversión</button>
+        <button class="btn bad u-2a0ca835" @click="abrirRetirar('inversion')">
+          <icon name="wallet" :size="16" color="#fff"></icon> Retirar inversión
+        </button>
       </div>
       <button class="btn ok u-fc215b96" @click="ui.aporteAbierto = true">
         <icon name="plus" :size="16" color="#fff"></icon> Añadir inversión
@@ -240,10 +252,8 @@
       </button>
       <div v-else class="texto-08 u-27d7299b">No hay ganancia disponible para capitalizar.</div>
       <div class="info-box u-f62c1740">
-        <b>Retirar ganancias:</b> retira efectivo con cargo a la ganancia disponible.<br />
-        <b>Retirar inversión:</b> retira efectivo con cargo a la inversión registrada.<br />
-        <b>Añadir inversión:</b> incorpora fondos personales a la tienda.<br />
-        <b>Capitalizar ganancias:</b> transfiere ganancia disponible a inversión, sin mover efectivo.
+        <b>Retirar:</b> sale efectivo. <b>Añadir:</b> entra efectivo.<br />
+        <b>Capitalizar:</b> ganancia → inversión, sin mover efectivo.
       </div>
     </div>
 
@@ -256,14 +266,11 @@
       <h2 class="card-title">
         <icon name="calendar" :size="18" :color="sec === 'caja' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Cerrar el día
       </h2>
-      <p class="muted u-0fedcf94">
-        Registra el conteo de efectivo y revisa el resumen del día. Esto <b>no cierra el período</b> ni modifica la
-        ganancia acumulada.
-      </p>
+      <p class="muted u-0fedcf94">Conteo y resumen de hoy. <b>No cierra el período.</b></p>
       <div v-if="arqueoHoy" class="info-box u-88ed4cc0">
         <b>Arqueo registrado ✓</b> — hoy a las {{ horaArqueoHoy }}: {{ fmt(fisicaArqueo(arqueoHoy)) }} ({{
           textoDiferenciaArqueoHoy
-        }}). Si se realizan ventas después, repite el arqueo al finalizar el día.
+        }}).
       </div>
       <div v-else class="info-box u-88ed4cc0">
         Arqueo de hoy pendiente.<template v-if="ultimoArqueo">
@@ -279,26 +286,53 @@
         <b class="neg">{{ fmt(resumenHoyCaja.gastosMonto) }}</b>
       </div>
       <div class="row">
-        <span>Abonos cobrados hoy</span>
+        <span>Abonos de hoy</span>
         <b class="pos">{{ fmt(resumenHoyCaja.abonosMonto) }}</b>
       </div>
       <div class="row">
-        <span>Por cobrar a clientes (fiados)</span>
+        <span>Por cobrar (fiados)</span>
         <b>{{ fmt(porCobrarDisponible) }}</b>
+      </div>
+      <div class="row">
+        <span>Por pagar</span>
+        <b class="neg">{{ fmt(pasivosStore.totalPorPagar) }}</b>
       </div>
       <div class="row">
         <span>Efectivo en caja</span>
         <b>{{ fmt(cajaStore.saldoCaja) }}</b>
       </div>
       <div class="row">
-        <span>Copia fuera del teléfono</span>
+        <span>Copia fuera</span>
         <b>{{ textoCopiaFuera }}</b>
+      </div>
+      <!-- Frente 45: al cerrar el día se ofrece una vez quitar las
+           esperas de ayer o antes. Nunca se borran solas. -->
+      <div v-if="ofrecerQuitarEsperasViejas" class="espera-aviso-precio" role="status">
+        <span>
+          Quedan {{ esperasViejasCount }} {{ plural(esperasViejasCount, 'venta') }} en espera de ayer o antes. ¿Las
+          quitas?
+        </span>
+        <span class="espera-fila-acciones">
+          <button type="button" class="btn ghost btn-inline" @click="quitarEsperasViejasCierre">Quitarlas</button>
+          <button type="button" class="btn ghost btn-inline" @click="dejarEsperasViejasCierre">Dejarlas</button>
+        </span>
       </div>
       <div class="grid2 u-fc215b96">
         <button class="btn pri u-2a0ca835" @click="irAArqueo">
           <icon name="wallet" :size="16" color="#fff"></icon> Registrar arqueo
         </button>
         <button v-if="arqueoHoy" class="btn ghost u-2a0ca835" @click="irAArqueo">Corregir arqueo</button>
+      </div>
+      <!-- Cierre del día compartible: el mismo resumen de esta tarjeta
+           como texto, por el selector del teléfono o copiado. Solo lee:
+           compartir no cierra el período ni toca el dinero. -->
+      <div class="grid2 u-fc215b96">
+        <button class="btn pri u-2a0ca835" @click="compartirCierreDia">
+          <icon name="share" :size="16" color="#fff"></icon> Compartir cierre
+        </button>
+        <button class="btn morado u-2a0ca835" @click="copiarCierreDia">
+          <icon name="file" :size="16" color="#fff"></icon> Copiar cierre
+        </button>
       </div>
     </div>
 
@@ -311,9 +345,7 @@
         <icon name="calendar" :size="18" :color="sec === 'caja' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Cerrar el
         período
       </h2>
-      <p class="muted u-0fedcf94">
-        Pone los contadores en cero y guarda la ganancia del período. El día se cierra arriba, sin tocar esto.
-      </p>
+      <p class="muted u-0fedcf94">Contadores a cero. Ganancia guardada.</p>
 
       <template v-if="!sinEmpleadosActivos">
         <h3 class="card-title u-975b4a11">Pedir cambios pendientes</h3>
@@ -370,23 +402,25 @@
         Hay un turno abierto ({{ turnosStore.turnoAbierto.vendedor || 'sin nombre' }}): ciérralo antes para que su
         cuadre quede en el historial del período.
       </div>
-      <div class="info-box u-88ed4cc0">
-        Al cerrar, los contadores del inicio se reinician. El historial se conserva y la ganancia se acumula.
-      </div>
+      <div class="info-box u-88ed4cc0">El historial se conserva.</div>
       <div class="texto-08 u-c8c3ae78">Período actual: desde {{ fmtFecha(cfg.periodoInicio) }}</div>
       <div class="grid2 u-4d1411da">
-        <div>
-          <span class="det">Ventas</span>
-          <div class="u-209732a3">{{ fmt(ventasStore.ventasPeriodo) }}</div>
+        <div class="stat azul">
+          <div class="lbl"><icon name="trend" :size="13" color="#fff"></icon> Ventas</div>
+          <div class="val">{{ fmt(ventasStore.ventasPeriodo) }}</div>
         </div>
-        <div>
-          <span class="det">Compras</span>
-          <div class="neg u-209732a3">{{ fmt(cierresStore.comprasPeriodo) }}</div>
+        <div class="stat rojo">
+          <div class="lbl"><icon name="bag" :size="13" color="#fff"></icon> Compras</div>
+          <div class="val">{{ fmt(cierresStore.comprasPeriodo) }}</div>
         </div>
-      </div>
-      <div class="u-b194ff10">
-        Ganancia:
-        <span :class="gananciaNetaPeriodo >= 0 ? 'pos' : 'neg'">{{ fmt(cierresStore.gananciaNetaPeriodo) }}</span>
+        <div class="stat verde">
+          <div class="lbl"><icon name="dollar" :size="13" color="#fff"></icon> Ganancia</div>
+          <div class="val">{{ fmt(cierresStore.gananciaNetaPeriodo) }}</div>
+        </div>
+        <div class="stat morado">
+          <div class="lbl"><icon name="chart" :size="13" color="#fff"></icon> Margen</div>
+          <div class="val">{{ cierresStore.margenPeriodo }}%</div>
+        </div>
       </div>
       <div class="texto-08 u-c8c3ae78">
         Efectivo en caja: {{ fmt(cajaStore.saldoCaja) }} · Por cobrar a clientes: {{ fmt(porCobrarDisponible) }}
@@ -474,8 +508,8 @@
         type="search"
         placeholder="Buscar en el historial (nombre, fecha, monto)"
         aria-label="Buscar en el historial"
-        autocorrect="off"
-        autocapitalize="off"
+        autocorrect="on"
+        autocapitalize="sentences"
       />
       <label class="fld-label" for="hist-tipo">Filtrar por tipo</label>
       <select class="u-88ed4cc0" id="hist-tipo" v-model="filtroTipo">
@@ -490,7 +524,7 @@
             : 'Aún no hay movimientos en caja.'
         }}
       </div>
-      <div v-for="it in historialMostrado" :key="it.id" class="item" :id="'ref-' + it.refId">
+      <div v-for="it in historialMostrado" :key="it.id" class="item item-historial-caja" :id="'ref-' + it.refId">
         <div class="info">
           <div class="nm">
             <span class="badge arch">{{ it.tipo }}</span> {{ it.titulo }}
@@ -514,38 +548,50 @@
           >
             Corregir
           </button>
+          <!-- Devengado de una deuda: en Caja no se edita, elimina ni
+               reclasifica; se redirige a Proveedores. -->
           <button
-            v-if="it.gastoId && it.gastoCorregible"
+            v-if="it.gastoPasivoId"
             class="link-btn"
-            @click="abrirNoEraGasto(it.gastoId)"
-            :aria-label="'No era gasto: ' + it.titulo"
+            @click="irAProveedores"
+            :aria-label="'Ver en Proveedores: ' + it.titulo"
           >
-            No era gasto
+            Ver en Proveedores
           </button>
-          <button
-            v-if="it.gastoId"
-            class="link-btn"
-            @click="repetirGastoHistorial(it.gastoId)"
-            :aria-label="'Repetir gasto: ' + it.titulo"
-          >
-            Repetir
-          </button>
-          <button
-            v-if="it.gastoId"
-            class="icon-btn"
-            @click="editarGastoHistorial(it.gastoId)"
-            :aria-label="'Editar gasto: ' + it.titulo"
-          >
-            <icon name="edit" :size="15" :color="'var(--txt)'"></icon>
-          </button>
-          <button
-            v-if="it.gastoId"
-            class="icon-btn bad"
-            @click="eliminarGastoHistorial(it.gastoId)"
-            :aria-label="'Eliminar gasto: ' + it.titulo"
-          >
-            <icon name="trash" :size="15" color="var(--bad-d)"></icon>
-          </button>
+          <template v-else>
+            <button
+              v-if="it.gastoId && it.gastoCorregible"
+              class="link-btn"
+              @click="abrirNoEraGasto(it.gastoId)"
+              :aria-label="'No era gasto: ' + it.titulo"
+            >
+              No era gasto
+            </button>
+            <button
+              v-if="it.gastoId"
+              class="link-btn"
+              @click="repetirGastoHistorial(it.gastoId)"
+              :aria-label="'Repetir gasto: ' + it.titulo"
+            >
+              Repetir
+            </button>
+            <button
+              v-if="it.gastoId"
+              class="icon-btn"
+              @click="editarGastoHistorial(it.gastoId)"
+              :aria-label="'Editar gasto: ' + it.titulo"
+            >
+              <icon name="edit" :size="15" :color="'var(--txt)'"></icon>
+            </button>
+            <button
+              v-if="it.gastoId"
+              class="icon-btn bad"
+              @click="eliminarGastoHistorial(it.gastoId)"
+              :aria-label="'Eliminar gasto: ' + it.titulo"
+            >
+              <icon name="trash" :size="15" color="var(--bad-d)"></icon>
+            </button>
+          </template>
         </div>
       </div>
       <div v-if="histUnico.hayMas(historialFiltrado)" class="hist-mas">
@@ -591,14 +637,28 @@
         </template>
         <template v-else>
           <label class="fld-label" for="noera-buscar">Producto</label>
-          <input id="noera-buscar" v-model="noEraGasto.busq" type="search" placeholder="Buscar producto" />
+          <input
+            id="noera-buscar"
+            v-model="noEraGasto.busq"
+            type="search"
+            placeholder="Buscar producto"
+            autocorrect="on"
+            autocapitalize="sentences"
+          />
           <label class="fld-label" for="noera-producto">Mercancía que entró</label>
           <select id="noera-producto" v-model="noEraGasto.productoId">
             <option value="">Elige el producto</option>
             <option v-for="prod in productosNoEraGasto" :key="prod.id" :value="prod.id">{{ prod.nombre }}</option>
           </select>
           <label class="fld-label" for="noera-cantidad">Cantidad que entró</label>
-          <input id="noera-cantidad" v-model="noEraGasto.cantidad" type="number" inputmode="decimal" step="any" />
+          <input
+            id="noera-cantidad"
+            v-model="noEraGasto.cantidad"
+            type="number"
+            inputmode="decimal"
+            step="any"
+            autocomplete="off"
+          />
           <p class="texto-08" v-if="noEraGasto.productoId && Number(noEraGasto.cantidad) > 0">
             Se quita el gasto de {{ fmt(noEraGasto.gasto.monto) }} y entra como compra de {{ nombreProductoNoEra }}. El
             stock sube {{ noEraGasto.cantidad }}. La caja no cambia. Tu ganancia sube
@@ -657,6 +717,7 @@
           inputmode="decimal"
           step="0.01"
           placeholder="Monto a retirar"
+          autocomplete="off"
         />
         <button class="btn ghost" @click="sacarForm.monto = String(maximoSacarSaco)">
           Retirar el máximo ({{ fmt(maximoSacarSaco) }})
@@ -692,6 +753,7 @@
           inputmode="decimal"
           step="0.01"
           placeholder="Monto a añadir"
+          autocomplete="off"
         />
         <label class="fld-label" for="meter-nota">Nota (opcional)</label>
         <input
@@ -728,6 +790,7 @@
           inputmode="decimal"
           step="0.01"
           placeholder="Monto a capitalizar"
+          autocomplete="off"
         />
         <div class="grid2">
           <button class="btn ghost" @click="atajoDejar('todo')">Todo</button>
@@ -780,7 +843,7 @@ import { mostrarError } from '../utils/errorClaro';
 import { db } from '../db';
 import { usePaginacion } from '../composables/usePaginacion';
 import { CUENTAS_EMPLEADOS_ACTIVO } from '../features';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { n, nDinero, m } from '../utils/numero';
 import { fmt, fmtFH, fmtFecha } from '../utils/formato';
 import { useCapitalStore } from '../stores/useCapitalStore';
@@ -799,11 +862,14 @@ import { useVentasStore } from '../stores/useVentasStore';
 import { useGastosStore } from '../stores/useGastosStore';
 import { useFiadosStore } from '../stores/useFiadosStore';
 import { useProductosStore } from '../stores/useProductosStore';
+import { usePasivosStore } from '../stores/usePasivosStore';
 import { recargarStoresRefs } from '../stores/recarga';
 import { reclasificarGastoACompra, reclasificarGastoARetiro } from '../services/reclasificarGasto';
 import type { Cierre, Gasto } from '../types';
+import { abonosDeFiado } from '../types';
 import { errorCargaInicio } from '../stores/cargaInicio';
-import { textoFaltaEmpleado, type ResumenCierreDia } from '../services/cierreDia';
+import { textoFaltaEmpleado, generarTextoCierreDia, type ResumenCierreDia } from '../services/cierreDia';
+import { useCompartir } from '../composables/useCompartir';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
 import { comportamientoScroll } from '../utils/navegacion';
@@ -828,6 +894,12 @@ import CalculadoraBilletes from '../components/CalculadoraBilletes.vue';
 import { conteoVacio, limpiarConteo, type ConteoBilletes } from '../utils/billetes';
 import { hoyLocal, fechaLocal } from '../utils/fecha';
 import { leerEstadoCopiaFuera, type EstadoCopiaFuera } from '../services/copiaFuera';
+import {
+  CLAVE_ESPERA_AVISO_CIERRE,
+  debeOfrecerQuitarViejas,
+  esperasViejas,
+  marcaAvisoCierre,
+} from '../stores/ventas/espera';
 
 const configStore = useConfigStore();
 const ui = useUIStore();
@@ -842,10 +914,48 @@ const cierresStore = useCierresStore();
 // (llave encendida, o turnos activos para el aviso de turno abierto).
 const equipoStore = useEquipoDormido();
 const ventasStore = useVentasStore();
+// Frente 45: oferta de quitar esperas viejas al cerrar el día (una
+// vez al día; «Dejarlas» no vuelve a preguntar ese día).
+const avisoEsperasCierre = ref<string | null>(null);
+try {
+  avisoEsperasCierre.value = localStorage.getItem(CLAVE_ESPERA_AVISO_CIERRE);
+} catch {
+  avisoEsperasCierre.value = null;
+}
+const esperasViejasCount = computed(() => esperasViejas(ventasStore.esperas).length);
+const ofrecerQuitarEsperasViejas = computed(() =>
+  debeOfrecerQuitarViejas(ventasStore.esperas, avisoEsperasCierre.value)
+);
+function marcarAvisoEsperasCierre() {
+  avisoEsperasCierre.value = marcaAvisoCierre();
+  try {
+    localStorage.setItem(CLAVE_ESPERA_AVISO_CIERRE, avisoEsperasCierre.value);
+  } catch {
+    /* sin localStorage: se ofrece de nuevo, nunca se borra solo */
+  }
+}
+function quitarEsperasViejasCierre() {
+  const quitadas = ventasStore.quitarEsperasViejas();
+  marcarAvisoEsperasCierre();
+  toastMsg(quitadas === 1 ? 'Venta en espera de ayer quitada.' : quitadas + ' ventas en espera de ayer quitadas.');
+}
+function dejarEsperasViejasCierre() {
+  marcarAvisoEsperasCierre();
+}
 const turnosStore = useTurnosDormido();
 const gastosStore = useGastosStore();
 const fiadosStore = useFiadosStore();
 const productosStore = useProductosStore();
+const pasivosStore = usePasivosStore();
+let routerCaja: ReturnType<typeof useRouter> | null = null;
+try {
+  routerCaja = useRouter();
+} catch {
+  // Sin router (tests que montan la vista suelta).
+}
+function irAProveedores() {
+  void routerCaja?.push({ name: 'proveedores' });
+}
 
 const sec = 'caja';
 const cfg = configStore.cfg;
@@ -906,6 +1016,7 @@ onMounted(async () => {
       sociosStore.cargas.socios.asegurar(),
       sociosStore.cargas.distribuciones.asegurar(),
       gastosStore.asegurarGastos(),
+      pasivosStore.asegurarPasivos(),
       cierresStore.asegurarCierres(),
       fiadosStore.asegurarFiados(),
       cajaStore.asegurarArqueos(),
@@ -979,7 +1090,11 @@ const resumenHoyCaja = computed(() => {
     gastosMonto: m(gastosStore.gastos.filter((g) => esHoy(g.fecha)).reduce((sum, g) => sum + n(g.monto), 0)),
     abonosMonto: m(
       fiadosStore.fiados.reduce(
-        (sum, f) => sum + (f.abonos || []).filter((a) => esHoy(a.fecha)).reduce((s2, a) => s2 + n(a.monto), 0),
+        (sum, f) =>
+          sum +
+          abonosDeFiado(f)
+            .filter((a) => esHoy(a.fecha))
+            .reduce((s2, a) => s2 + n(a.monto), 0),
         0
       )
     ),
@@ -1016,9 +1131,47 @@ const textoCopiaFuera = computed(() => {
   if (e.recordatorioVencido) return 'pendiente: última hace ' + e.diasSinCopiaFuera + ' días';
   return 'al día (' + fmtFH(e.ultimaCopiaFuera) + ')';
 });
+
+/** Texto del cierre del día con las cifras de esta misma tarjeta. */
+function textoCierreDia(): string {
+  return generarTextoCierreDia({
+    nombreTienda: cfg.nombre || 'Tienda Pro',
+    ventasMonto: resumenHoyCaja.value.ventasMonto,
+    ventasNum: resumenHoyCaja.value.ventasNum,
+    gastosMonto: resumenHoyCaja.value.gastosMonto,
+    abonosMonto: resumenHoyCaja.value.abonosMonto,
+    porCobrar: porCobrarDisponible.value,
+    porPagarProveedores: pasivosStore.totalPorPagar,
+    efectivoCaja: cajaStore.saldoCaja,
+    arqueo: arqueoHoy.value
+      ? {
+          fisico: fisicaArqueo(arqueoHoy.value),
+          diferencia: n(arqueoHoy.value.faltanteSobrante),
+          hora: horaArqueoHoy.value,
+        }
+      : null,
+    copiaFuera: textoCopiaFuera.value,
+  });
+}
+
+const { compartirTexto, copiarTexto } = useCompartir();
+
+async function compartirCierreDia() {
+  await compartirTexto({
+    titulo: 'Cierre del día',
+    texto: textoCierreDia(),
+    mensajeCompartido: 'Cierre del día compartido',
+    mensajeCopiado: 'Cierre del día copiado al portapapeles',
+    mensajeError: 'No se pudo compartir el cierre del día',
+  });
+}
+
+async function copiarCierreDia() {
+  await copiarTexto(textoCierreDia(), 'Cierre del día copiado al portapapeles', 'No se pudo copiar el cierre del día');
+}
+
 // ===== CIERRES (movido de Reportes en el HITO 3) =====
 const cierres = computed(() => cierresStore.cierres);
-const gananciaNetaPeriodo = computed(() => cierresStore.gananciaNetaPeriodo);
 
 /**
  * Preparación del cierre de PERÍODO con empleados (Lote A10): pide a
@@ -1109,6 +1262,7 @@ async function confirmarCerrarPeriodo() {
   }
   ui.confirmar({
     titulo: 'Cerrar período',
+    tono: 'warn',
     msg:
       'Vas a cerrar el período desde el ' +
       fmtFecha(cfg.periodoInicio) +
@@ -1284,6 +1438,7 @@ function deshacerCierre(c: Cierre) {
         : '';
     ui.confirmar({
       titulo: 'Deshacer este cierre',
+      tono: 'warn',
       msg:
         '¿Deshacer el cierre del ' +
         fmtFecha(c.fechaCierre || c.fecha || '') +
@@ -1312,6 +1467,7 @@ function elegirCierre(c: Cierre) {
   ui.pedirPin(() => {
     ui.confirmar({
       titulo: 'Quedarme con este cierre',
+      tono: 'ok',
       msg:
         'Te quedas con el cierre del ' +
         fmtFecha(c.fechaCierre || c.fecha || '') +

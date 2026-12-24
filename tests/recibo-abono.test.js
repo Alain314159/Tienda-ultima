@@ -68,7 +68,7 @@ describe('generarTextoReciboAbono', () => {
   it('lleva quién pagó, cuánto, cuánto queda y la fecha', () => {
     const f = fiadoBase();
     const texto = generarTextoReciboAbono(datosAbono(f).abono, 'Tienda Pro');
-    expect(texto).toContain('🧾 *TIENDA PRO*');
+    expect(texto).toContain('*TIENDA PRO*');
     expect(texto).toContain('_Recibo de abono · 07/12/26 10:30_');
     expect(texto).toContain('Cliente: María');
     expect(texto).toContain('Venta del: 02/12/26');

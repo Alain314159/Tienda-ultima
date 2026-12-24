@@ -15,8 +15,9 @@ cliente** (lotes O1–O3, 2026-12-07): `src/sync/ota.ts` existe y se
 inicializa solo en el APK (`src/main.ts`), con el plugin
 `@capawesome/capacitor-live-update` (MIT, Capacitor 8) en modo
 autoalojado, firma RSA desde el día uno, descarga con
-pausa/reanudación, pregunta antes de usar datos móviles y aplicación
-al próximo arranque. Tests en `tests/ota-lote-o1.test.js` a `tests/ota-lote-o5.test.js`. **El lado servidor (lote O4)
+pausa/reanudación, descarga automática también con datos móviles
+(ajuste opcional «preguntar antes con datos móviles», apagado por
+defecto, desde el 2026-12-23) y aplicación al próximo arranque. Tests en `tests/ota-lote-o1.test.js` a `tests/ota-lote-o5.test.js`. **El lado servidor (lote O4)
 también está integrado en CI** (revisión final FIX-H): el job `ota`
 de `.github/workflows/deploy.yml` construye el bundle Capacitor, lo
 firma con RSA y publica `bundle-<versión>.zip` + `updates.json` SOLO
@@ -27,6 +28,51 @@ despliegue ya está verificado. Sin secretos, el job `ota` termina en
 éxito avisando y no publica nada: la OTA no descarga nada y el APK se
 reinstala a mano con las dos vías de abajo. Decisión en
 [ADR-0010](decisions/0010-ota-cloudflare-pages.md).
+
+## Actualizaciones urgentes y cadencia (2026-12-23)
+
+Sin servicio permanente en segundo plano. La app comprueba si hay
+actualización **al abrir**, **al volver a primer plano** y
+**aprovechando cada sincronización** con la app abierta (sin
+temporizador nuevo; en primer plano y tras sincronizar, el manifiesto
+se pide como mucho cada 15 minutos).
+
+- **Normal:** descarga automática como mucho **una vez al día**
+  (también con datos móviles, salvo que el ajuste «preguntar antes
+  con datos móviles» esté activo) y se aplica al próximo arranque.
+- **Urgente:** el manifiesto lleva `urgente: true` firmado en el
+  canónico v3 (`manifestSignatureV3`). Descarga en el momento, sin
+  esperar la cadencia diaria ni preguntar por datos, y reinicia al
+  instante si no hay carrito ni operación en curso; si lo hay, avisa
+  («Actualización urgente descargada. Se aplicará al terminar la
+  venta en curso.») y la aplica al terminar, o al próximo arranque
+  si la app se cierra antes. Al abrir con ella sale el aviso
+  «Actualizado a la versión X» de siempre.
+- **Cómo marcarla en CI:** `[ota-urgente]` en el mensaje del commit
+  que se publica, o lanzar `deploy.yml` a mano con la entrada
+  `ota_urgente = true`. Marcar urgente una versión ya publicada con
+  el mismo contenido republica solo el manifiesto firmado.
+- **Compatibilidad:** manifiesto viejo sin `urgente` = normal.
+  Teléfono viejo con manifiesto nuevo: ignora `urgente` y la firma
+  v3 (`validarManifiesto` construye el objeto campo a campo) y
+  verifica las firmas v1/v2, que no cambian; actualiza como normal.
+  Un `urgente` sin firma v3 no se honra: queda normal.
+- **WorkManager periódico / push urgente con la app cerrada:**
+  valorado en la oleada APK (2026-12-23) y **no implementado**, a
+  propósito. No es seguro ni simple: un worker nativo tendría que
+  duplicar en Kotlin la verificación del manifiesto (firmas RSA
+  v1/v2/v3, pisos, sha256) y la instalación en la carpeta del
+  plugin, o limitarse a avisar sin descargar (media solución con
+  dependencia nueva `androidx.work`, permisos y pruebas en
+  dispositivo); el push de verdad exige FCM (proyecto Firebase,
+  `google-services.json` y un emisor en servidor), que no encaja
+  con la OTA autoalojada sin servicios de pago. El caso que cubre
+  («app cerrada días y urgente esperando») queda cubierto al abrir
+  o volver a primer plano, que es cuando la tienda se usa. Si algún
+  día se hace: worker que solo descarga el manifiesto, verifica la
+  firma v3 reutilizando el canónico documentado y deja notificación
+  local «abre la app para actualizar»; nunca instalar desde nativo
+  sin pasar por `src/sync/ota.ts`.
 
 ## Activar la publicación OTA (activo desde el 2026-12-09)
 
@@ -178,12 +224,19 @@ cuando sube `package.json` (v7.0.0 al final, cuando todo esté listo).
   instalada y pisos antes de gastar datos, y la reanudación exige el
   mismo `sha256` del parcial; si cambió, se descarta y se empieza de
   cero.
-- **Queda para el próximo APK** (config nativa, no llega por OTA):
-  `captureInput`, conservar el último bundle bueno
-  (`autoDeleteBundles: false` + poda a máximo 2), `readyTimeout` de
-  30 s (a decidir con el `ultimoArranqueMs` medido) y «volver a la
-  anterior». Hasta entonces el rollback cae a la versión del APK y el
-  panel lo dice así, que es lo verdadero.
+- **Oleada APK (2026-12-23, rama `apk/teclado`):** `captureInput:
+  false` y conservar el último bundle bueno, ya en código pero solo
+  llegan con APK nuevo (config nativa, no por OTA):
+  `autoDeleteBundles: false`, al confirmar el bueno saliente queda
+  como `bundleBuenoAnterior` y se poda a máximo 2 bundles (+ el
+  siguiente ya descargado). Si el plugin revierte al APK, la app
+  vuelve sola al último bueno conservado (`setNextBundle` +
+  `reload`, con marca anti-bucle `recuperacionIntentadaPara`); el
+  botón del panel es «Volver a la versión anterior» y solo cae al
+  APK si no queda ningún bueno guardado. Tests:
+  `tests/ota-retencion.test.js` (plugin mockeado; el rollback real
+  solo se prueba en teléfono/emulador). Queda `readyTimeout` de
+  30 s, a decidir con el `ultimoArranqueMs` medido.
 - **Versión de desarrollo:** solo hacer **push a `main`**. No se sube
   nada a mano ni se toca ningún panel. El workflow corre, en orden:
   quality + e2e → build web y deploy a GitHub Pages → APK release
@@ -199,7 +252,7 @@ cuando sube `package.json` (v7.0.0 al final, cuando todo esté listo).
 | Archivo                            | Papel                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `src/main.ts`                      | Registro del service worker (PWA); en nativo inicializa la OTA propia (`src/sync/ota.ts`, lotes O1–O3) y comprueba si hay bundle nuevo al arrancar.                                                                                                                                                                                                                                                                                         |
-| `src/sync/ota.ts`                  | Cliente OTA: descarga con pausa/reanudación, verificación SHA-256 + firma RSA, pregunta con datos móviles, aplica al próximo arranque, rollback al bundle del APK si el nuevo no arranca. El job O4 ya está en CI y el proyecto de Cloudflare Pages con sus secretos está activo desde el 2026-12-09.                                                                                                                                       |
+| `src/sync/ota.ts`                  | Cliente OTA: descarga con pausa/reanudación, verificación SHA-256 + firma RSA, descarga automática con WiFi y datos móviles (ajuste opcional para preguntar antes con datos móviles), aplica al próximo arranque, rollback al último bundle bueno conservado si el nuevo no arranca (oleada APK). El job O4 ya está en CI y el proyecto de Cloudflare Pages con sus secretos está activo desde el 2026-12-09.                               |
 | `src/components/StatusPanel.vue`   | Panel «Actualizaciones de la app»: sección OTA + sección «Actividad en GitHub». La de GitHub solo funciona si la compilación incluye `VITE_GITHUB_TOKEN` (`.env.local`, nunca commitear); sin token la sección muestra que no está disponible en esa compilación y no pide nada a `api.github.com` (revisión final FIX-F: antes mostraba un error rojo y un botón muerto). Las compilaciones del APK y de la demo web no incluyen el token. |
 | `.github/workflows/deploy.yml`     | Build web + Pages, APK release firmado y job `release` (solo en tags `v*`).                                                                                                                                                                                                                                                                                                                                                                 |
 | `capacitor.config.json`            | Sin bloque `CapacitorUpdater`.                                                                                                                                                                                                                                                                                                                                                                                                              |

@@ -35,7 +35,9 @@ export type { OpcionesReintento } from './reintentos';
 /** Punto local hasta el que ya se subió (`cambios.id`) y punto de la nube hasta el que se leyó. */
 export * from './tiposNube';
 import {
+  CLAVE_CUENTA_CURSORS,
   CLAVE_ENVIADO,
+  CLAVE_ESTADO_COMPLETO,
   CLAVE_TIRADO,
   TIMEOUT_NUBE_MS,
   conTimeout,
@@ -45,8 +47,17 @@ import {
   type ResultadoNube,
   type SesionNube,
 } from './tiposNube';
-export { CLAVE_CUARENTENA, MAX_INTENTOS_CUARENTENA, type EntradaCuarentena } from './cuarentenaNube';
-import { unaVueltaSinReintento } from './cuarentenaNube';
+export {
+  CLAVE_CUARENTENA,
+  CLAVE_REBAJADA_PENDIENTE,
+  MAX_INTENTOS_CUARENTENA,
+  type EntradaCuarentena,
+} from './cuarentenaNube';
+import { CLAVE_CUARENTENA, CLAVE_REBAJADA_PENDIENTE, unaVueltaSinReintento } from './cuarentenaNube';
+import { ErrorSyncTienda, identidadTiendaActiva, motivoBloqueoNubeTienda, type IdentidadTienda } from './tiendaSync';
+import { claveLocal } from '../services/registroTiendas';
+export { motivoBloqueoNubeTienda, identidadTiendaActiva } from './tiendaSync';
+export type { IdentidadTienda } from './tiendaSync';
 
 let enCurso: Promise<ResultadoNube> | null = null;
 
@@ -54,8 +65,18 @@ let enCurso: Promise<ResultadoNube> | null = null;
 export function sincronizarNube(
   ctx: ContextoSync,
   cliente: ClienteNube,
-  opciones: { timeoutMs?: number } = {}
+  opciones: { timeoutMs?: number; tienda?: IdentidadTienda } = {}
 ): Promise<ResultadoNube> {
+  // Multi-tienda: el servidor de hoy es tienda = uid (0001/0003), sin
+  // entidad tienda. Una tienda que no sea la principal NO sube ni baja
+  // nada hasta que la migración 0010 esté aplicada y verificada en
+  // producción: hacerlo mezclaría sus filas con las de la principal
+  // bajo el mismo uid. El rechazo va antes de tocar la red y con el
+  // mensaje llano listo para la pantalla; la principal sigue igual.
+  const motivoBloqueo = motivoBloqueoNubeTienda(opciones.tienda ?? identidadTiendaActiva());
+  if (motivoBloqueo) {
+    return Promise.reject(new ErrorSyncTienda('nube-tienda-no-principal', motivoBloqueo));
+  }
   enCurso ??= unaVuelta(ctx, cliente, opciones.timeoutMs).finally(() => {
     enCurso = null;
   });
@@ -123,8 +144,8 @@ async function unaVuelta(ctx: ContextoSync, cliente: ClienteNube, timeoutMs?: nu
   });
 }
 
-/** Clave de localStorage donde Supabase persiste la sesión de nube. */
-export const CLAVE_SESION_NUBE = 'tp-nube-sesion';
+/** Clave de localStorage donde Supabase persiste la sesión de nube de ESTA tienda (histórica `tp-nube-sesion` en la principal, con sufijo en las demás: la sesión de una tienda no entra en otra; el verificador PKCE de supabase-js cuelga de esta misma clave). */
+export const CLAVE_SESION_NUBE = claveLocal('tp-nube-sesion');
 
 /**
  * ¿Hay una sesión de nube guardada en este teléfono? Solo mira si existe
@@ -140,6 +161,33 @@ export function haySesionNubeGuardada(): boolean {
   }
 }
 
+/**
+ * Correo de la sesión guardada, leído en local sin tocar la red
+ * (2026-12-23): el indicador de sincronización resuelve al instante
+ * desde el estado guardado («Al día · hoy HH:MM») en vez de esperar a
+ * que la primera vuelta restaure la sesión contra Supabase. Solo se
+ * lee el correo para pintar estado; la sesión de verdad la sigue
+ * validando `restaurarSesionNube` antes de sincronizar. Formatos:
+ * el actual de supabase-js (`{ user: { email } }`) y el antiguo
+ * (`{ currentSession: { user: { email } } }`). Cualquier otra cosa
+ * devuelve `null` y el indicador dice «Comprobando sesión…».
+ */
+export function correoSesionGuardada(): string | null {
+  try {
+    if (typeof localStorage === 'undefined') return null;
+    const crudo = localStorage.getItem(CLAVE_SESION_NUBE);
+    if (!crudo) return null;
+    const datos = JSON.parse(crudo) as {
+      user?: { email?: unknown };
+      currentSession?: { user?: { email?: unknown } };
+    };
+    const correo = datos?.user?.email ?? datos?.currentSession?.user?.email;
+    return typeof correo === 'string' && correo.includes('@') && correo.length <= 320 ? correo : null;
+  } catch {
+    return null;
+  }
+}
+
 let cliente: Promise<SupabaseClient> | null = null;
 
 /** Cliente de Supabase, creado la primera vez que hace falta (no pesa en el arranque). */
@@ -147,7 +195,7 @@ export function supabase(): Promise<SupabaseClient> {
   cliente ??= import('@supabase/supabase-js').then(({ createClient }) =>
     createClient(URL_NUBE, CLAVE_PUBLICA_NUBE, {
       // La sesión DEBE sobrevivir a reinicios de la app: se persiste en
-      // localStorage (clave 'tp-nube-sesion') y el cliente refresca el
+      // localStorage (CLAVE_SESION_NUBE, por tienda) y el cliente refresca el
       // access token solo antes de que caduque. Se dejan explícitos aunque
       // sean los valores por defecto, para que nadie los quite sin saber.
       // SEG-E1: flujo PKCE (no implícito): el regreso trae `?code=` y el
@@ -170,7 +218,7 @@ export function supabase(): Promise<SupabaseClient> {
  * (rediseño login directo 2026-12-07): distinta de la del cliente
  * principal para que las dos sesiones no se pisen.
  */
-export const CLAVE_SESION_ALTA_EMPLEADO = 'tp-nube-alta-empleado';
+export const CLAVE_SESION_ALTA_EMPLEADO = claveLocal('tp-nube-alta-empleado');
 
 let clienteAlta: Promise<SupabaseClient> | null = null;
 
@@ -180,7 +228,7 @@ let clienteAlta: Promise<SupabaseClient> | null = null;
  * `signUp` inicia sesión en el cliente que lo hace, así que si el jefe
  * creara la cuenta con el cliente principal, su propia sesión se
  * pisaría con la del empleado. Este cliente tiene su propia
- * `storageKey` (`tp-nube-alta-empleado`) y su sesión se cierra siempre
+ * `storageKey` (CLAVE_SESION_ALTA_EMPLEADO, por tienda) y su sesión se cierra siempre
  * tras crear la cuenta (o cambiar su clave). Nunca se usa para
  * sincronizar ni para entrar: para eso está el principal.
  */
@@ -575,7 +623,7 @@ export async function entrarConGoogle(): Promise<void> {
 // el login con Google se rompería y habría que revisar el flujo (ver
 // MEJORAS-PENDIENTES.md, 1.6). No se afloja el check sin esa
 // verificación.
-const CLAVE_ESTADO_AUTH = 'tp_nube_estado_auth';
+const CLAVE_ESTADO_AUTH = claveLocal('tp_nube_estado_auth');
 const ESTADO_AUTH_TTL_MS = 10 * 60_000;
 
 function base64url(bytes: Uint8Array): string {
@@ -827,10 +875,22 @@ export async function salirDeNube(
       /* sin localStorage */
     }
   }
-  // La próxima cuenta que entre en este teléfono recibe todo lo suyo desde el principio.
+  // La próxima cuenta que entre en este teléfono recibe todo lo suyo
+  // desde el principio: caen TODOS los cursores de nube, no solo
+  // subida/bajada. El punto de reanudación del estado completo y la
+  // cuarentena también son de la cuenta anterior (heredarlos saltaba
+  // páginas de la primera subida o reintentaba filas contra otra
+  // tienda), y la marca de cuenta dueña de los cursores se borra para
+  // que la próxima cuenta no herede nada.
   const meta = ctx.db.table<RegistroSync, string>('syncMeta');
-  await meta.delete(CLAVE_TIRADO);
-  await meta.delete(CLAVE_ENVIADO);
+  await meta.bulkDelete([
+    CLAVE_TIRADO,
+    CLAVE_ENVIADO,
+    CLAVE_ESTADO_COMPLETO,
+    CLAVE_CUARENTENA,
+    CLAVE_REBAJADA_PENDIENTE,
+    CLAVE_CUENTA_CURSORS,
+  ]);
   if (opciones.borrarDatosLocales) await borrarDatosLocales(ctx, { borrarRespaldos: opciones.borrarRespaldos });
   if (opciones.borrarRespaldos) await borrarCarpetaRespaldos();
 }

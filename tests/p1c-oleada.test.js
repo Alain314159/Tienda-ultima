@@ -280,7 +280,7 @@ describe('VentasView: historial busca por fecha y total', () => {
     w.unmount();
   });
 
-  it('grupo cerrado del historial: role=button y se abre con Enter', async () => {
+  it('grupo cerrado del historial: role=button; al buscar se abre solo y Enter lo cierra y reabre', async () => {
     await sembrar();
     const w = await montarVentas();
     const input = w.find('#busq-hist-ventas');
@@ -290,15 +290,20 @@ describe('VentasView: historial busca por fecha y total', () => {
     expect(grupo.exists()).toBe(true);
     expect(grupo.attributes('role')).toBe('button');
     expect(grupo.attributes('tabindex')).toBe('0');
-    expect(grupo.attributes('aria-expanded')).toBe('false');
-    // (#7, lote N1: «Leche» también está en la fila «Más vendidos»;
-    // aquí solo importa que el historial filtrado no la muestre)
+    // Oleada historial (2026-12-24): buscar recorre todo el historial
+    // y los períodos cerrados con coincidencias se abren al terminar,
+    // sin tocar nada: la coincidencia se ve directamente.
+    expect(grupo.attributes('aria-expanded')).toBe('true');
     const historial = () => w.findAll('.card').filter((c) => c.text().includes('Historial de ventas'))[0];
+    expect(historial().text()).toContain('Leche');
+    await grupo.trigger('keydown', { key: 'Enter' });
+    await flushPromises();
+    expect(grupo.attributes('aria-expanded')).toBe('false');
     expect(historial().text()).not.toContain('Leche');
     await grupo.trigger('keydown', { key: 'Enter' });
     await flushPromises();
     expect(grupo.attributes('aria-expanded')).toBe('true');
-    expect(w.text()).toContain('Leche');
+    expect(historial().text()).toContain('Leche');
     w.unmount();
   });
 

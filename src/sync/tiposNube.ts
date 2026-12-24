@@ -9,6 +9,16 @@ export const CLAVE_ENVIADO = 'nube_enviado_hasta';
 export const CLAVE_TIRADO = 'nube_tirado_desde';
 /** Punto de reanudación de la primera subida (estado completo paginado, P2-B): `{ hasta, cursor }`. */
 export const CLAVE_ESTADO_COMPLETO = 'nube_estado_completo';
+/**
+ * Cuenta (correo) a la que pertenecen los cursores de nube guardados.
+ * Sin esta marca, entrar con otra cuenta tras cerrar sesión, caducar la
+ * sesión o reiniciar la app heredaba los cursores de la cuenta anterior:
+ * la bajada retomaba donde quedó la otra tienda y la subida creía
+ * enviado lo que nunca subió a esta cuenta. Al sincronizar se comprueba
+ * la marca y, si no es de esta cuenta, los cursores se resetean antes
+ * de la vuelta (re-subir/re-bajar es idempotente).
+ */
+export const CLAVE_CUENTA_CURSORS = 'nube_cuenta_cursores';
 export const LOTE_NUBE = 500;
 
 export interface FilaNube extends FilaRemota {
@@ -76,6 +86,18 @@ export interface ResultadoNube {
   enviado: number;
   /** Filas que el servidor rechazó en esta vuelta (no cuentan como enviadas). */
   rechazados: number;
+  /**
+   * Filas subidas que perdieron el LWW contra una versión más nueva ya
+   * guardada en la nube (o idéntica a la guardada): el servidor no las
+   * cuenta como aceptadas ni como rechazadas. Sin tratarlas, el cursor
+   * de subida avanzaba, el de bajada ya había pasado la versión ganadora
+   * y este teléfono divergía para siempre creyendo estar al día. La
+   * vuelta las detecta (`filas - rechazadas - aceptadas`) y re-baja
+   * desde cero para aplicar la ganadora en la misma vuelta.
+   */
+  perdidas: number;
+  /** Filas bajadas descartadas por contenido inválido (no aplicadas: divergencia visible). */
+  invalidos: number;
   /** Filas en cuarentena tras esta vuelta (rechazadas sin subir aún). */
   enCuarentena: number;
   aplicados: number;
@@ -84,6 +106,8 @@ export interface ResultadoNube {
   /** Avisos de aplicarRemotas (W-E2, W-E3): el store los muestra. */
   avisos: string[];
   tablas: string[];
+  /** Filas tocadas al bajar (tabla + id): recarga selectiva y libro por refs. */
+  refs: { tabla: string; id: string }[];
 }
 
 export interface SesionNube {

@@ -268,7 +268,7 @@ describe('punto 10: crear producto ofrece registrar su compra', () => {
       global: { components: { Icon: AppIcon }, stubs: { teleport: true }, plugins: [router] },
     });
     await esperar(() => w.text().includes('Azúcar'));
-    expect(w.text()).toContain('solo en efectivo');
+    expect(w.text()).toContain('Solo efectivo');
     expect(w.find('#compra-cantidad').exists()).toBe(true);
     w.unmount();
   });

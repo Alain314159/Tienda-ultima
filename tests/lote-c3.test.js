@@ -153,19 +153,19 @@ describe('P15: la tabla `pasivos` se queda (no se elimina en este lote)', () => 
     setActivePinia(createPinia());
   });
 
-  it('pasivos existe en el esquema vigente pero ya no se sincroniza (QUITAR 1, 2026-12-22)', () => {
+  it('pasivos existe en el esquema vigente y vuelve a sincronizar (oleada calma 2026-12-24)', () => {
     const vigente = Math.max(...Object.keys(ESQUEMAS_POR_VERSION).map(Number));
     expect(ESQUEMAS_POR_VERSION[vigente]).toHaveProperty('pasivos');
-    expect(TABLAS_SINCRONIZABLES).not.toContain('pasivos');
+    expect(TABLAS_SINCRONIZABLES).toContain('pasivos');
   });
 
-  it('regenerar el libro ignora las filas de pasivos: no generan asientos', async () => {
+  it('una deuda vieja sin pagos no genera asientos (su alta nunca acreditó el pasivo)', async () => {
     await db.config.put({ key: 'cfg', value: { capitalInicial: 100 } });
     await regenerarAsientos();
     const sinPasivos = (await db.asientos.toArray()).map((a) => a.id).sort();
 
-    // Una deuda local vieja (ningún flujo de la app escribe en
-    // db.pasivos) no debe tocar el libro.
+    // Una deuda vieja sin pagos embebidos no toca el libro: el asiento
+    // nace del gasto devengado al registrarla y de cada pago.
     await db.pasivos.put({
       id: 'pas_1',
       fecha: HACE(1),

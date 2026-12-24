@@ -56,12 +56,13 @@
  * MODO SOLO: el controlador no se crea si no hay empleados emparejados
  * (lo decide el store): el jefe solo no ve nada ni gasta nada.
  */
-import { aplicarRemotas, obtenerCambiosDesde } from './motor';
+import { aplicarRemotas, obtenerCambiosDesde, obtenerEstadoCompleto } from './motor';
 import type { ContextoSync } from './motor';
 import type { FilaRemota } from './tipos';
 import { cursorDe } from './enlace';
 import type { Canal } from './enlace';
 import { parsearCursor, parsearMensajeCanal } from '../schemas/frontera';
+import { claveLocal } from '../services/registroTiendas';
 
 export type EstadoCanal = 'apagado' | 'conectando' | 'conectado' | 'reconectando' | 'sin-red';
 export type RolCanal = 'jefe' | 'empleado';
@@ -112,14 +113,23 @@ export interface EmparejamientoRecordado {
   ultimoContacto?: string;
 }
 
-/** Clave en `localStorage` de los emparejamientos recordados. */
-export const CLAVE_EMPAREJAMIENTOS = 'tp-canal-persistente';
+/** Clave en `localStorage` de los emparejamientos recordados de ESTA tienda (histórica en la principal). */
+export const CLAVE_EMPAREJAMIENTOS = claveLocal('tp-canal-persistente');
 /** Nombre del canal de anuncio local (pestañas del mismo origen). */
 export const CANAL_ANUNCIO = 'tp-red-tienda';
 
 /** Latido cada 15 s; sin latido en 45 s el otro se da por desconectado. */
 export const LATIDO_MS = 15_000;
 export const PRESENCIA_MS = 45_000;
+/**
+ * Latido con la app oculta (oleada batería/sync): 60 s en vez de 15.
+ * El latido anuncia `fondo: true` y el otro lado alarga su ventana
+ * de presencia a `PRESENCIA_FONDO_MS`, así espaciar no se lee como
+ * caída. Al volver a primer plano el latido retoma los 15 s en el
+ * siguiente envío (y el store reintenta/reconecta al volver).
+ */
+export const LATIDO_FONDO_MS = 60_000;
+export const PRESENCIA_FONDO_MS = LATIDO_FONDO_MS + 45_000;
 /** Espera máxima a que el canal WebRTC se abra en cada intento. */
 export const ESPERA_CONEXION_MS = 30_000;
 /** Reintento del empuje tras un cambio local (debounce, ms). */
@@ -161,6 +171,10 @@ export interface OpcionesCanalPersistente {
    */
   abrirCanal: () => Promise<Canal>;
   latidoMs?: number;
+  /** Solo pruebas: latido espaciado con la app oculta. */
+  latidoFondoMs?: number;
+  /** Solo pruebas: visibilidad falsa (por defecto, la del documento). */
+  esVisible?: () => boolean;
   presenciaMs?: number;
   esperaConexionMs?: number;
   /** Base del backoff de reconexión (1 s, 2 s, 4 s… hasta el tope). */
@@ -175,7 +189,12 @@ export interface OpcionesCanalPersistente {
   alEstado?: (estado: EstadoCanal) => void;
   alLatido?: (latido: Latido | null) => void;
   /** Resumen de cada delta aplicado: filas, tablas tocadas, origen. */
-  alDelta?: (resumen: { aplicados: number; tablas: string[]; de: string }) => void;
+  alDelta?: (resumen: {
+    aplicados: number;
+    tablas: string[];
+    refs: { tabla: string; id: string }[];
+    de: string;
+  }) => void;
 }
 
 /** Backoff de reconexión: base, doble en cada intento, con tope. */
@@ -249,6 +268,7 @@ type MensajeCanal =
       hora: number;
       empleadoId?: string;
       pendientes?: number;
+      fondo?: boolean;
     }
   | { t: 'pedir'; desde: number }
   | { t: 'delta'; de: string; filas: FilaRemota[]; hasta: number }
@@ -274,7 +294,9 @@ export class CanalPersistente {
   private canal: Canal | null = null;
   private generacion = 0;
   private temporizadorReconexion: ReturnType<typeof setTimeout> | undefined;
-  private intervaloLatido: ReturnType<typeof setInterval> | undefined;
+  private temporizadorLatido: ReturnType<typeof setTimeout> | undefined;
+  /** Ventana de presencia que anuncia el otro lado (fondo = más larga). */
+  private presenciaRemotaMs = 0;
   private intervaloVigilancia: ReturnType<typeof setInterval> | undefined;
   private temporizadorEmpuje: ReturnType<typeof setTimeout> | undefined;
   /** Hasta dónde envié ya por este canal (memoria; al reconectar manda `pedir`). */
@@ -304,19 +326,40 @@ export class CanalPersistente {
     this.generacion++;
     this.avisarEstado('conectando');
     this.abrirAnuncio();
+    try {
+      document.addEventListener('visibilitychange', this.alCambiarVisibilidad);
+    } catch {
+      // Sin documento (pruebas): el latido sigue por su cadena.
+    }
     void this.conectar();
   }
+
+  /**
+   * Al volver a primer plano, latido inmediato y ritmo corto: sin
+   * esto la presencia tardaba hasta un latido espaciado (60 s) en
+   * refrescarse tras volver, aunque el canal siguiera vivo.
+   */
+  private alCambiarVisibilidad = (): void => {
+    if (this.estado !== 'conectado' || !this.esVisible()) return;
+    void this.enviarLatido();
+    this.programarLatido();
+  };
 
   /** Cierra el canal y para latido, vigilancia y reintentos. */
   detener(): void {
     this.generacion++;
+    try {
+      document.removeEventListener('visibilitychange', this.alCambiarVisibilidad);
+    } catch {
+      // Best-effort.
+    }
     clearTimeout(this.temporizadorReconexion);
     clearTimeout(this.temporizadorEmpuje);
-    clearInterval(this.intervaloLatido);
+    clearTimeout(this.temporizadorLatido);
     clearInterval(this.intervaloVigilancia);
     this.temporizadorReconexion = undefined;
     this.temporizadorEmpuje = undefined;
-    this.intervaloLatido = undefined;
+    this.temporizadorLatido = undefined;
     this.intervaloVigilancia = undefined;
     this.dejarDeObservarCambios();
     try {
@@ -449,8 +492,7 @@ export class CanalPersistente {
       this.avisarEstado('conectado');
       void this.enviarLatido();
       this.observarCambios();
-      clearInterval(this.intervaloLatido);
-      this.intervaloLatido = setInterval(() => void this.enviarLatido(), this.opciones.latidoMs ?? LATIDO_MS);
+      this.programarLatido();
       clearInterval(this.intervaloVigilancia);
       // La vigilancia corre al menos dos veces por ventana de presencia:
       // con presencia corta (pruebas) no puede esperar 5 s a detectar la caída.
@@ -470,9 +512,10 @@ export class CanalPersistente {
 
   private pasarAReconexion(): void {
     const gen = this.generacion;
-    clearInterval(this.intervaloLatido);
+    clearTimeout(this.temporizadorLatido);
     clearInterval(this.intervaloVigilancia);
-    this.intervaloLatido = undefined;
+    this.temporizadorLatido = undefined;
+    this.presenciaRemotaMs = 0;
     this.intervaloVigilancia = undefined;
     this.dejarDeObservarCambios();
     this.remoto = null;
@@ -487,7 +530,10 @@ export class CanalPersistente {
 
   private vigilarPresencia(): void {
     if (this.estado !== 'conectado' || !this.remoto) return;
-    if (this.ahora() - this.ultimoLatidoMs > (this.opciones.presenciaMs ?? PRESENCIA_MS)) {
+    // Si el otro anunció latido espaciado en fondo, su ventana es la
+    // larga: espaciar por batería no es una caída.
+    const ventana = Math.max(this.opciones.presenciaMs ?? PRESENCIA_MS, this.presenciaRemotaMs);
+    if (this.ahora() - this.ultimoLatidoMs > ventana) {
       // El otro dejó de latir: el canal está muerto aunque no avisara.
       this.notificarCaida();
     }
@@ -499,6 +545,30 @@ export class CanalPersistente {
     } catch {
       // Enviar por un canal caído no puede tumbar el controlador.
     }
+  }
+
+  private esVisible(): boolean {
+    if (this.opciones.esVisible) return this.opciones.esVisible();
+    return typeof document === 'undefined' || document.visibilityState !== 'hidden';
+  }
+
+  /**
+   * Cadena del latido: cada envío programa el siguiente según la
+   * visibilidad de ese momento (15 s visible, 60 s oculta). No es
+   * un intervalo fijo: al ocultar se espacia sin tocar el canal y
+   * al volver se retoma el ritmo corto en el próximo latido.
+   */
+  private programarLatido(): void {
+    clearTimeout(this.temporizadorLatido);
+    const ms = this.esVisible()
+      ? (this.opciones.latidoMs ?? LATIDO_MS)
+      : (this.opciones.latidoFondoMs ?? LATIDO_FONDO_MS);
+    this.temporizadorLatido = setTimeout(() => {
+      this.temporizadorLatido = undefined;
+      if (this.estado !== 'conectado') return;
+      void this.enviarLatido();
+      this.programarLatido();
+    }, ms);
   }
 
   private async enviarLatido(): Promise<void> {
@@ -521,6 +591,7 @@ export class CanalPersistente {
       hora: this.ahora(),
       ...(this.opciones.empleadoId ? { empleadoId: this.opciones.empleadoId } : {}),
       ...(pendientes !== undefined ? { pendientes } : {}),
+      ...(!this.esVisible() ? { fondo: true } : {}),
     };
     this.enviar(latido);
     // El jefe anuncia su presencia en la red en cada latido (pieza 4).
@@ -550,6 +621,7 @@ export class CanalPersistente {
           pendientes: m.pendientes,
         };
         this.ultimoLatidoMs = this.ahora();
+        this.presenciaRemotaMs = m.fondo ? PRESENCIA_FONDO_MS : 0;
         this.opciones.alLatido?.(this.remoto);
         if (primero) {
           // Presencia simétrica y rápida: respondo con mi latido y le
@@ -566,6 +638,14 @@ export class CanalPersistente {
       }
       case 'delta': {
         const r = await aplicarRemotas(this.opciones.ctx, m.filas, `wifi:${m.de}`);
+        if (r.invalidos > 0) {
+          // Parte del delta no se aplicó: ni cursor ni ack. Guardar el
+          // cursor daba por recibido lo descartado y no se volvía a
+          // pedir nunca; sin ack, el emisor sabe que no quedó
+          // confirmado y al reconectar se pide desde el cursor viejo.
+          this.opciones.alDelta?.({ aplicados: r.aplicados, tablas: r.tablas, refs: r.refs, de: m.de });
+          break;
+        }
         try {
           await this.opciones.ctx.db.table('syncMeta').put({ clave: cursorDe(m.de), value: m.hasta });
         } catch {
@@ -573,7 +653,7 @@ export class CanalPersistente {
           // válido: no se pierde nada, solo viaja de más.
         }
         this.enviar({ t: 'delta-ack', hasta: m.hasta });
-        this.opciones.alDelta?.({ aplicados: r.aplicados, tablas: r.tablas, de: m.de });
+        this.opciones.alDelta?.({ aplicados: r.aplicados, tablas: r.tablas, refs: r.refs, de: m.de });
         break;
       }
       case 'delta-ack': {
@@ -588,6 +668,19 @@ export class CanalPersistente {
 
   private async enviarDelta(desde: number): Promise<void> {
     if (this.estado !== 'conectado' || !this.canal || !this.remoto) return;
+    const maximo = (await this.opciones.ctx.db.table('cambios').orderBy('id').last())?.id ?? 0;
+    // Sin cursor (-1, primera vez) o con un cursor que ya no existe
+    // aquí (base restaurada/borrada: los ids volvieron atrás), el
+    // incremental no basta: desde -1 solo viajan filas con entrada en
+    // `cambios` (las anteriores al seguimiento se quedaban fuera) y
+    // desde un cursor mayor que el máximo no viaja nada nunca. Como
+    // en la sesión puntual (enlace.ts), va el estado completo.
+    if (desde < 0 || desde > maximo) {
+      const filas = await obtenerEstadoCompleto(this.opciones.ctx);
+      this.enviar({ t: 'delta', de: this.opciones.ctx.seg.idDispositivo, filas, hasta: maximo });
+      this.enviadoHasta = Math.max(this.enviadoHasta, maximo);
+      return;
+    }
     const { filas, hasta } = await obtenerCambiosDesde(this.opciones.ctx, desde, {
       sinOrigen: `wifi:${this.remoto.dispositivo}`,
     });

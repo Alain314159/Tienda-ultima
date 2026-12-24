@@ -2,7 +2,7 @@
   <section v-if="sec === 'inventario'" class="fade-up">
     <h1 class="view-title">Inventario</h1>
     <div class="balance verde">
-      <div class="lbl"><icon name="package" :size="14" color="#fff"></icon> Mercancía a costo</div>
+      <div class="lbl"><icon name="package" :size="14" color="#fff"></icon> Costo del inventario</div>
       <div class="val">{{ fmt(valorInventario) }}</div>
       <div class="sub">
         {{ fmtCant(unidadesTotal) }} unidades · {{ lotesActivos.length }} lotes
@@ -14,13 +14,28 @@
       <button class="btn pri u-83e2274a" @click="abrirCrearProducto()">
         <icon name="tag" :size="16" color="#fff"></icon> Crear producto
       </button>
+      <!-- Conteo físico guiado (frente 44): sesión uno a uno tecleando
+           lo contado; el ajuste suelto por producto se queda en la
+           fila (⋯ → Ajustar stock) y en Caja. -->
+      <button class="btn ok u-83e2274a" @click="abrirConteo(false)">
+        <icon name="package" :size="16" color="#fff"></icon> Contar mercancía
+      </button>
       <!-- Lo diario delante (2026-12-22): CSV y compartir precios son
            ocasionales y viven en este menú plegado, no junto a Crear. -->
       <details class="u-531f9f01">
         <summary>Más acciones</summary>
-        <button class="btn ghost" @click="ui.shareSheetAbierto = true">Compartir precios</button>
-        <button class="btn ghost" @click="exportarCSV">Exportar CSV</button>
-        <button class="btn ghost" @click="csvInputRef?.click()">Importar CSV</button>
+        <button class="btn morado" @click="ajustePreciosAbierto = !ajustePreciosAbierto">
+          <icon name="tag" :size="16" color="#fff"></icon> Ajustar precios
+        </button>
+        <button class="btn pri" @click="ui.shareSheetAbierto = true">
+          <icon name="share" :size="16" color="#fff"></icon> Compartir precios
+        </button>
+        <button class="btn ok" @click="exportarCSV">
+          <icon name="file" :size="16" color="#fff"></icon> Exportar CSV
+        </button>
+        <button class="btn warn" @click="csvInputRef?.click()">
+          <icon name="file" :size="16" color="#fff"></icon> Importar CSV
+        </button>
       </details>
       <input
         class="u-5790ffba"
@@ -31,6 +46,112 @@
         @change="importarCSV"
       />
     </div>
+
+    <!-- Ajuste de precios en bloque (oleada calma): porcentaje o
+         importe, con vista previa producto a producto antes de
+         aplicar y deshacer del lote entero. Solo cambia precios de
+         venta futuros: no mueve dinero de caja. -->
+    <div v-if="ajustePreciosAbierto" class="card">
+      <h2 class="card-title"><icon name="tag" :size="18" color="var(--pri-txt)"></icon> Ajustar precios</h2>
+      <p class="texto-08">Varios productos a la vez, con vista previa. No mueve la caja.</p>
+      <label class="fld-label" for="ajuste-precios-alcance">Productos a ajustar</label>
+      <select id="ajuste-precios-alcance" v-model="ajustePreciosAlcance">
+        <option value="todos">Todos los productos activos</option>
+        <option value="lista">Solo los de la lista actual (búsqueda y filtro)</option>
+      </select>
+      <label class="fld-label" for="ajuste-precios-modo">Tipo de ajuste</label>
+      <select id="ajuste-precios-modo" v-model="ajustePreciosModo">
+        <option value="porcentaje">Porcentaje (%)</option>
+        <option value="importe">Importe por producto</option>
+      </select>
+      <label class="fld-label" for="ajuste-precios-valor">
+        {{ ajustePreciosModo === 'porcentaje' ? 'Porcentaje de ajuste' : 'Importe de ajuste por producto' }}
+      </label>
+      <input
+        id="ajuste-precios-valor"
+        v-model="ajustePreciosValor"
+        type="number"
+        inputmode="decimal"
+        step="0.01"
+        :placeholder="ajustePreciosModo === 'porcentaje' ? 'Ej. 10 para subir 10 %' : 'Ej. 5 para subir $5.00'"
+        autocomplete="off"
+      />
+      <p class="texto-08">Para bajar precios, escribe un número negativo (ej. -10).</p>
+
+      <template v-if="ajustePreciosValorNumero !== 0">
+        <p class="texto-09">
+          Vista previa: se ajustan {{ filasAjusteSeleccionadas.length }} de
+          {{ vistaPreviaAjuste.length }} productos<span v-if="filasAjusteOmitidas.length">
+            · {{ filasAjusteOmitidas.length }} se omiten (el motivo va en su fila)</span
+          >.
+        </p>
+        <div v-for="f in vistaPreviaAjusteMostrada" :key="f.id" class="inv-lote">
+          <label>
+            <input
+              type="checkbox"
+              :checked="f.aplicable && !ajustePreciosExcluidos[f.id]"
+              :disabled="!f.aplicable"
+              :aria-label="'Incluir ' + f.nombre + ' en el ajuste'"
+              @change="alternarExcluidoAjuste(f.id, $event)"
+            />
+            {{ f.nombre }}
+          </label>
+          <span v-if="f.aplicable">
+            {{ fmt(f.antes) }} → <b>{{ fmt(f.despues) }}</b> ({{ f.diferencia > 0 ? '+' : '' }}{{ fmt(f.diferencia) }})
+          </span>
+          <span v-else>{{ fmt(f.antes) }} · {{ f.motivo }}</span>
+        </div>
+        <p v-if="vistaPreviaAjuste.length > vistaPreviaAjusteMostrada.length" class="texto-08">
+          Se muestran los primeros {{ vistaPreviaAjusteMostrada.length }} de {{ vistaPreviaAjuste.length }} productos;
+          el ajuste se aplica a los marcados de toda la lista.
+        </p>
+      </template>
+
+      <button
+        type="button"
+        class="btn pri"
+        :disabled="aplicandoAjustePrecios || filasAjusteSeleccionadas.length === 0"
+        @click="pedirAplicarAjustePrecios"
+      >
+        {{
+          aplicandoAjustePrecios ? 'Aplicando…' : 'Aplicar ajuste a ' + filasAjusteSeleccionadas.length + ' productos'
+        }}
+      </button>
+      <button type="button" class="btn ghost" @click="ajustePreciosAbierto = false">Cerrar</button>
+
+      <div v-if="ultimoLotePrecios" class="info-box">
+        <p class="texto-09">
+          Último ajuste en bloque: {{ textoAjusteEnBloque(ultimoLotePrecios.modo, ultimoLotePrecios.valor) }} el
+          {{ fmtFH(ultimoLotePrecios.fecha) }}, en {{ ultimoLotePrecios.cantidad }}
+          {{ ultimoLotePrecios.cantidad === 1 ? 'producto' : 'productos' }}. Puedes deshacerlo entero; si un precio
+          cambió después del ajuste, ese producto no se toca.
+        </p>
+        <button
+          type="button"
+          class="btn ghost"
+          :disabled="deshaciendoAjustePrecios"
+          @click="pedirDeshacerAjustePrecios"
+        >
+          {{ deshaciendoAjustePrecios ? 'Deshaciendo…' : 'Deshacer último ajuste en bloque' }}
+        </button>
+      </div>
+    </div>
+
+    <!-- Conteo a medias (frente 44): el borrador vive solo en este
+         teléfono; al volver a Inventario se ofrece seguir o descartar. -->
+    <div v-if="conteoAMedias && !conteoAbierto" class="card">
+      <p>Tienes un conteo a medias: {{ conteoAMedias.contados }} de {{ conteoAMedias.total }} contados.</p>
+      <div class="grid2">
+        <button type="button" class="btn pri" @click="abrirConteo(true)">Seguir contando</button>
+        <button type="button" class="btn ghost" @click="pedirDescartarConteo">Descartar</button>
+      </div>
+    </div>
+    <ConteoSesion
+      v-if="conteoAbierto"
+      :abrir-contando="conteoAbrirContando"
+      @cerrar="cerrarConteo"
+      @actualizado="cargarConteoAMedias"
+    />
 
     <!-- Ajuste de stock desde Inventario (2026-12-22): el mismo
          formulario de Caja, con el producto de la fila ya elegido. -->
@@ -79,6 +200,7 @@
             inputmode="decimal"
             step="0.01"
             placeholder="Precio de venta"
+            autocomplete="off"
           />
           <!-- Favorito (#7, lote N1): aparece en la fila de favoritos de
                Ventas para venderlo con un toque. También se marca con la
@@ -104,6 +226,7 @@
               inputmode="decimal"
               step="0.1"
               placeholder="Stock mín."
+              autocomplete="off"
             />
             <label class="fld-label" for="prod-unidad">Unidad (opcional)</label>
             <input
@@ -137,6 +260,7 @@
               autocorrect="off"
               autocapitalize="off"
               spellcheck="false"
+              autocomplete="off"
             />
 
             <label class="fld-label" for="prod-nota">Nota interna (opcional)</label>
@@ -304,8 +428,27 @@
             inputmode="decimal"
             step="0.01"
             :placeholder="String(g.precio)"
+            autocomplete="off"
           />
           <button type="button" class="btn ok" @click="guardarPrecioFila(g)">Guardar precio</button>
+          <!-- Historial del precio de venta (oleada calma): cada
+               cambio con su fecha y su origen. Los productos de
+               antes de esta función no tienen pasado inventado:
+               el historial empieza en su próximo cambio. -->
+          <div class="det u-acd7eba8">Historial de precio</div>
+          <div v-if="historialPrecioDe(g).length === 0" class="det">
+            Sin cambios registrados todavía. El historial empieza en el próximo cambio de precio.
+          </div>
+          <div v-for="c in historialPrecioDe(g).slice(0, 10)" :key="c.id" class="inv-lote">
+            <span>{{ fmtFH(c.fecha) }} · {{ etiquetaOrigenPrecio(c.origen) }}</span>
+            <span
+              >{{ c.antes === null ? '—' : fmt(c.antes) }} → <b>{{ fmt(c.despues) }}</b></span
+            >
+          </div>
+          <div v-if="historialPrecioDe(g).length > 10" class="det">
+            Se muestran los 10 cambios más recientes de {{ historialPrecioDe(g).length }}.
+          </div>
+          <HistorialCambiosRegistro tabla="productos" :registro-id="g.id" />
         </div>
       </div>
     </div>
@@ -318,6 +461,50 @@
     <!-- SHEET DE PULSACIÓN LARGA: Editar / Archivar.
          R3 P1: diálogo reka-ui (trampa de foco, Escape y retorno de
          foco): antes eran dos divs caseros sin role ni teclado. -->
+    <!-- Dinero dormido: existencia que no rota. Se calcula solo al
+         pedirlo (lee el historial de ventas una vez), no al entrar. -->
+    <div class="card" data-dinero-dormido>
+      <h2 class="card-title"><icon name="package" :size="18" color="var(--pri-txt)"></icon> Dinero dormido</h2>
+      <p class="det">Sin venderse en {{ umbralDormido }} días o más, a costo.</p>
+      <button type="button" class="btn warn" :disabled="cargandoDormido" @click="verDineroDormido">
+        <icon name="package" :size="16" color="#fff"></icon>
+        {{
+          cargandoDormido ? 'Revisando ventas…' : informeDormido ? 'Actualizar informe' : 'Ver productos sin rotación'
+        }}
+      </button>
+      <template v-if="informeDormido">
+        <p v-if="informeDormido.productos.length === 0" class="empty">Nada dormido.</p>
+        <template v-else>
+          <div class="row total">
+            <span>
+              {{ informeDormido.productos.length }}
+              {{ plural(informeDormido.productos.length, 'producto') }} sin rotación
+            </span>
+            <b>{{ fmt(informeDormido.totalValorCosto) }} a costo</b>
+          </div>
+          <div v-for="d in informeDormido.productos.slice(0, 20)" :key="d.productoId" class="item">
+            <div class="info">
+              <div class="nm">
+                {{ d.nombre }} · {{ fmtCant(d.stock) }} {{ d.unidad || '' }} · {{ fmt(d.valorCosto) }} a costo
+              </div>
+              <div class="det">
+                {{
+                  d.nuncaVendido
+                    ? 'Nunca se ha vendido; entró hace ' + d.diasSinVender + ' días'
+                    : 'Última venta hace ' + d.diasSinVender + ' días'
+                }}
+                · precio {{ fmt(d.precio) }}
+              </div>
+              <div class="det">Sugerencia: {{ d.sugerencia }}</div>
+            </div>
+          </div>
+          <p v-if="informeDormido.productos.length > 20" class="det">
+            Se muestran los 20 de mayor valor a costo, de {{ informeDormido.productos.length }} en total.
+          </p>
+        </template>
+      </template>
+    </div>
+
     <DialogRoot :open="!!lpProducto" @update:open="onOpenChangeSheet">
       <DialogPortal>
         <DialogOverlay class="overlay no-print" />
@@ -396,6 +583,60 @@
       </DialogPortal>
     </DialogRoot>
 
+    <!-- Vista previa CSV: nada se crea hasta confirmar viendo qué
+         entra, qué filas tienen error y que todo nace sin stock. -->
+    <DialogRoot :open="!!vistaPreviaCsv" @update:open="onOpenChangeVistaPreviaCsv">
+      <DialogPortal>
+        <DialogOverlay class="modal no-print" />
+        <DialogContent class="modal-box">
+          <DialogTitle as="div" class="modal-title">Revisar importación CSV</DialogTitle>
+          <DialogDescription as="p" class="texto-09">
+            Se crearían {{ vistaPreviaCsv?.filas.length ?? 0 }}
+            {{ plural(vistaPreviaCsv?.filas.length ?? 0, 'producto') }} sin stock y sin coste, como todo producto nuevo.
+            La existencia y el coste entrarán después con una compra.
+            <template v-if="(vistaPreviaCsv?.conCostoOStockIgnorado ?? 0) > 0">
+              En {{ vistaPreviaCsv?.conCostoOStockIgnorado }}
+              {{ plural(vistaPreviaCsv?.conCostoOStockIgnorado ?? 0, 'fila') }} el archivo trae costo o stock: se
+              ignoran a propósito, no se crea existencia desde el CSV.
+            </template>
+          </DialogDescription>
+          <div v-for="f in vistaPreviaCsv?.filas.slice(0, 20)" :key="f.linea" class="row">
+            <span
+              >Línea {{ f.linea }} · {{ f.nombre }}<span v-if="f.nota" class="det"> · Nota: {{ f.nota }}</span></span
+            >
+            <b>{{ fmt(f.precio) }}</b>
+          </div>
+          <p v-if="(vistaPreviaCsv?.filas.length ?? 0) > 20" class="det">
+            …y {{ (vistaPreviaCsv?.filas.length ?? 0) - 20 }} productos más.
+          </p>
+          <template v-if="vistaPreviaCsv?.errores.length">
+            <h3 class="card-title">Filas que no se importarán ({{ vistaPreviaCsv.errores.length }})</h3>
+            <div v-for="e in vistaPreviaCsv.errores.slice(0, 20)" :key="e.linea" class="row">
+              <span>Línea {{ e.linea }}</span
+              ><span class="det">{{ e.mensaje }}</span>
+            </div>
+            <p v-if="vistaPreviaCsv.errores.length > 20" class="det">
+              …y {{ vistaPreviaCsv.errores.length - 20 }} errores más. Corrige el archivo y vuelve a importarlo si
+              quieres esas filas.
+            </p>
+          </template>
+          <button
+            type="button"
+            class="btn pri"
+            :disabled="!vistaPreviaCsv?.filas.length || importandoCsv"
+            @click="confirmarImportarCSV"
+          >
+            {{
+              importandoCsv ? 'Importando…' : 'Crear ' + (vistaPreviaCsv?.filas.length ?? 0) + ' productos sin stock'
+            }}
+          </button>
+          <button type="button" class="btn ghost" :disabled="importandoCsv" @click="vistaPreviaCsv = null">
+            Cancelar, no importar nada
+          </button>
+        </DialogContent>
+      </DialogPortal>
+    </DialogRoot>
+
     <!-- SHARE SHEET -->
     <!-- R3 P1: diálogo reka-ui (trampa de foco, Escape y retorno de
          foco): antes eran dos divs caseros sin role ni teclado. -->
@@ -406,7 +647,7 @@
           <div class="handle"></div>
           <DialogTitle as="div" class="sheet-group u-ec0f7ffa">Compartir precios</DialogTitle>
           <DialogDescription class="sr-only">
-            Comparte la lista de precios por WhatsApp, cópiala al portapapeles o comparte solo la existencia.
+            Comparte la lista de precios, cópiala al portapapeles o comparte solo la existencia.
           </DialogDescription>
           <div class="sheet-grid u-d5ec177e">
             <button
@@ -441,9 +682,9 @@
             </button>
           </div>
           <div class="u-a84fcda2">
-            <b>Compartir lista de precios:</b> lista con nombres y precios<br />
-            <b>Copiar lista de precios:</b> lo mismo al portapapeles sin salir de la app<br />
-            <b>Compartir existencia:</b> solo nombres y stock actual
+            <b>Precios:</b> nombre, precio y agotados.<br />
+            <b>Copiar:</b> lo mismo, al portapapeles.<br />
+            <b>Existencia:</b> nombre y stock.
           </div>
           <button class="btn ghost u-2b065528" @click="ui.shareSheetAbierto = false">Cerrar</button>
         </DialogContent>
@@ -453,13 +694,21 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, watch } from 'vue';
+import { ref, computed, defineAsyncComponent, onMounted, watch } from 'vue';
 import { mostrarError } from '../utils/errorClaro';
 import { useDialogoLocal } from '../composables/useDialogoLocal';
 import { useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';
 import { n, m } from '../utils/numero';
 import { fmt, fmtCant, fmtFH } from '../utils/formato';
+import {
+  vistaPreviaAjustePrecios,
+  historialPrecioDe,
+  etiquetaOrigenPrecio,
+  ultimoAjusteEnBloque,
+  textoAjusteEnBloque,
+  type ModoAjustePrecio,
+} from '../services/precios';
 import { P } from '../utils/persistencia';
 import { db } from '../db';
 import { useProductosStore } from '../stores/useProductosStore';
@@ -477,6 +726,14 @@ import { toastMsg } from '../utils/toast';
 import { teclaActiva } from '../utils/teclado';
 import { useFormularioProducto } from './inventario/useFormularioProducto';
 import MermaAjuste from '../components/MermaAjuste.vue';
+import HistorialCambiosRegistro from '../components/HistorialCambiosRegistro.vue';
+import { useConfigStore } from '../stores/useConfigStore';
+import { informeDineroDormido, type InformeDineroDormido } from '../services/dineroDormido';
+type VistaPreviaCSV = import('../services/csv').VistaPreviaCSV;
+import { descartarBorradorConteo, leerBorradorConteo, progresoConteo } from '../services/conteo';
+
+// Sesión de conteo en chunk perezoso: solo se descarga al abrirla.
+const ConteoSesion = defineAsyncComponent(() => import('../components/ConteoSesion.vue'));
 
 // Router capturado en setup: useRouter() dentro de un handler de
 // click pierde el contexto de inyección y no navega (oleada 2).
@@ -489,6 +746,7 @@ try {
 const ui = useUIStore();
 const productosStore = useProductosStore();
 const lotesStore = useLotesStore();
+const configStore = useConfigStore();
 
 const { busqProd, mostrarArchivados, filtroStock } = storeToRefs(ui);
 const { formatStock, badgeStock, txtBadge } = productosStore;
@@ -503,7 +761,46 @@ onMounted(() => {
   if (ui.filtroStockDesdeFuera) ui.filtroStockDesdeFuera = false;
   else ui.setFiltroStock('con-existencia');
   void Promise.all([productosStore.asegurarProductos(), lotesStore.asegurarLotes()]);
+  void cargarConteoAMedias();
 });
+
+// ===== CONTEO FÍSICO GUIADO (frente 44) =====
+const conteoAbierto = ref(false);
+const conteoAbrirContando = ref(false);
+const conteoAMedias = ref<{ contados: number; total: number } | null>(null);
+
+async function cargarConteoAMedias() {
+  try {
+    const borrador = await leerBorradorConteo();
+    conteoAMedias.value = borrador ? progresoConteo(borrador) : null;
+  } catch {
+    conteoAMedias.value = null;
+  }
+}
+
+function abrirConteo(contando: boolean) {
+  conteoAbrirContando.value = contando;
+  conteoAbierto.value = true;
+}
+
+function cerrarConteo() {
+  conteoAbierto.value = false;
+  void cargarConteoAMedias();
+}
+
+function pedirDescartarConteo() {
+  ui.confirmar({
+    titulo: 'Descartar el conteo',
+    tono: 'bad',
+    msg: 'Se borra lo contado en esta sesión. Lo ya aplicado no se toca. ¿Descartar el conteo?',
+    textoOk: 'Descartar',
+    onOk: async () => {
+      await descartarBorradorConteo();
+      conteoAMedias.value = null;
+      toastMsg('Conteo descartado');
+    },
+  });
+}
 
 // ===== RESUMEN =====
 const valorInventario = computed(() => lotesStore.valorInventario);
@@ -564,6 +861,12 @@ async function exportarCSV() {
   }
 }
 
+const informeDormido = ref<InformeDineroDormido | null>(null);
+const cargandoDormido = ref(false);
+const vistaPreviaCsv = ref<VistaPreviaCSV | null>(null);
+const textoCsvPendiente = ref('');
+const importandoCsv = ref(false);
+
 async function importarCSV(e: Event) {
   const input = e.target as HTMLInputElement;
   const archivo = input.files && input.files[0];
@@ -571,25 +874,61 @@ async function importarCSV(e: Event) {
   if (!archivo) return;
   try {
     const texto = await archivo.text();
+    const { vistaPreviaImportacionCSV } = await import('../services/csv');
+    vistaPreviaCsv.value = await vistaPreviaImportacionCSV(texto);
+    textoCsvPendiente.value = texto;
+  } catch (err) {
+    if (esFalloCargaCsv(err)) toastMsg(MSG_CSV_SIN_CARGAR, TOAST.BAD);
+    else mostrarError(err);
+  }
+}
+
+function onOpenChangeVistaPreviaCsv(open: boolean) {
+  if (!open && !importandoCsv.value) vistaPreviaCsv.value = null;
+}
+
+async function confirmarImportarCSV() {
+  if (!vistaPreviaCsv.value?.filas.length || importandoCsv.value) return;
+  importandoCsv.value = true;
+  try {
     const { importarProductosCSV } = await import('../services/csv');
-    const resultado = await importarProductosCSV(texto);
+    const resultado = await importarProductosCSV(textoCsvPendiente.value);
     await recargarStores('productos', 'lotes');
-    const detalle = resultado.errores
-      .slice(0, 2)
-      .map((x) => 'línea ' + x.linea + ': ' + x.mensaje)
-      .join('; ');
-    const erroresTxt = resultado.errores.length
-      ? ' · ' + resultado.errores.length + ' ' + plural(resultado.errores.length, 'fila') + ' con error: ' + detalle
-      : '';
+    vistaPreviaCsv.value = null;
+    textoCsvPendiente.value = '';
+    informeDormido.value = null;
     toastMsg(
-      resultado.creados > 0
-        ? 'Importados ' + resultado.creados + ' ' + plural(resultado.creados, 'producto') + erroresTxt
-        : 'No se importó nada' + erroresTxt,
-      resultado.creados > 0 ? TOAST.OK : TOAST.BAD
+      'Creados ' +
+        resultado.creados +
+        ' ' +
+        plural(resultado.creados, 'producto') +
+        ' sin stock. Registra una compra para darles existencia y coste.',
+      TOAST.OK
     );
   } catch (err) {
     if (esFalloCargaCsv(err)) toastMsg(MSG_CSV_SIN_CARGAR, TOAST.BAD);
     else mostrarError(err);
+  } finally {
+    importandoCsv.value = false;
+  }
+}
+
+// ===== DINERO DORMIDO =====
+const umbralDormido = computed(() => Math.max(1, Math.floor(Number(configStore.cfg.umbralSinMovimientoDias) || 60)));
+
+async function verDineroDormido() {
+  if (cargandoDormido.value) return;
+  cargandoDormido.value = true;
+  try {
+    await Promise.all([productosStore.asegurarProductos(), lotesStore.asegurarLotes()]);
+    const ventas = await db.ventas.toArray();
+    informeDormido.value = informeDineroDormido(productosStore.productos, lotesStore.lotes, ventas, {
+      umbralDias: umbralDormido.value,
+    });
+  } catch (err) {
+    mostrarError(err, { contexto: 'No se pudo revisar qué productos no rotan' });
+  } finally {
+    cargandoDormido.value = false;
   }
 }
 
@@ -609,6 +948,7 @@ function pedirCerrarFormProducto() {
   if (JSON.stringify(prodForm.value) !== formInicial.value) {
     ui.confirmar({
       titulo: 'Descartar producto',
+      tono: 'bad',
       msg: 'Ya escribiste datos del producto. Si sales ahora, se pierde lo tecleado. ¿Descartar el formulario?',
       onOk: cerrarFormProducto,
     });
@@ -755,6 +1095,7 @@ function archivarProducto(id: string) {
   if (productosStore.stock(id) > 0) return toastMsg('No archivar con stock > 0', TOAST.BAD);
   ui.confirmar({
     titulo: 'Archivar producto',
+    tono: 'warn',
     msg: '¿Archivar "' + p.nombre + '"?',
     onOk: async () => {
       await P(db.productos, { ...p, archivado: true });
@@ -809,6 +1150,7 @@ const invAgrupado = computed(() => {
       porPeso: p.porPeso === true,
       favorito: p.favorito === true,
       stockMinimo: p.stockMinimo,
+      historialPrecios: p.historialPrecios,
       stockTotal: m(stocks[p.id] ?? 0),
       valorTotal: valores[p.id] ?? 0,
       lotes: lts,
@@ -827,6 +1169,120 @@ watch(busqProd, () => pagInv.reset());
 const invMostrado = computed(() => pagInv.itemsMostrados(invAgrupado.value));
 const invHayMas = computed(() => pagInv.hayMas(invAgrupado.value));
 const invRestantes = computed(() => pagInv.restantes(invAgrupado.value));
+
+// ===== AJUSTE DE PRECIOS EN BLOQUE (oleada calma) =====
+// Vista previa en vivo sobre el alcance elegido; aplicar pide
+// confirmación con el resumen y escribe solo precios (store). El
+// deshacer se deduce del historial guardado, así sigue disponible
+// aunque la aplicación se cierre después de aplicar.
+const ajustePreciosAbierto = ref(false);
+const ajustePreciosAlcance = ref<'todos' | 'lista'>('todos');
+const ajustePreciosModo = ref<ModoAjustePrecio>('porcentaje');
+const ajustePreciosValor = ref('');
+const ajustePreciosExcluidos = ref<Record<string, boolean>>({});
+const aplicandoAjustePrecios = ref(false);
+const deshaciendoAjustePrecios = ref(false);
+
+const ajustePreciosValorNumero = computed(() => {
+  const v = n(ajustePreciosValor.value);
+  return Number.isFinite(v) ? v : 0;
+});
+const productosAlcanceAjuste = computed(() =>
+  ajustePreciosAlcance.value === 'lista'
+    ? productosStore.productosFiltrados.filter((p) => !p.archivado)
+    : productosStore.prodsActivos
+);
+const vistaPreviaAjuste = computed(() =>
+  ajustePreciosValorNumero.value === 0
+    ? []
+    : vistaPreviaAjustePrecios(productosAlcanceAjuste.value, ajustePreciosModo.value, ajustePreciosValorNumero.value)
+);
+const vistaPreviaAjusteMostrada = computed(() => vistaPreviaAjuste.value.slice(0, 50));
+const filasAjusteSeleccionadas = computed(() =>
+  vistaPreviaAjuste.value.filter((f) => f.aplicable && !ajustePreciosExcluidos.value[f.id])
+);
+const filasAjusteOmitidas = computed(() => vistaPreviaAjuste.value.filter((f) => !f.aplicable));
+const ultimoLotePrecios = computed(() => ultimoAjusteEnBloque(productosStore.productos));
+
+function alternarExcluidoAjuste(id: string, ev: Event) {
+  const incluido = (ev.target as HTMLInputElement).checked;
+  ajustePreciosExcluidos.value = { ...ajustePreciosExcluidos.value, [id]: !incluido };
+}
+
+function pedirAplicarAjustePrecios() {
+  const filas = filasAjusteSeleccionadas.value;
+  if (!filas.length || aplicandoAjustePrecios.value) return;
+  const modo = ajustePreciosModo.value;
+  const valor = ajustePreciosValorNumero.value;
+  ui.confirmar({
+    titulo: 'Aplicar ajuste de precios',
+    tono: 'warn',
+    msg:
+      'Se aplica una ' +
+      textoAjusteEnBloque(modo, valor) +
+      ' a ' +
+      filas.length +
+      (filas.length === 1 ? ' producto' : ' productos') +
+      ', como se ve en la vista previa. Solo cambian los precios de venta futuros: no se mueve dinero de caja ni ' +
+      'se cambian las ventas ya registradas. Después puedes deshacer el ajuste entero desde este mismo panel.',
+    textoOk: 'Aplicar ajuste',
+    onOk: async () => {
+      aplicandoAjustePrecios.value = true;
+      try {
+        const r = await productosStore.ajustarPreciosEnBloque(
+          filas.map((f) => f.id),
+          modo,
+          valor
+        );
+        ajustePreciosExcluidos.value = {};
+        toastMsg(
+          'Precios ajustados en ' +
+            r.aplicados.length +
+            (r.aplicados.length === 1 ? ' producto' : ' productos') +
+            (r.omitidos.length ? ' · ' + r.omitidos.length + ' omitidos' : '') +
+            '. No se movió dinero de caja.'
+        );
+      } catch (e) {
+        mostrarError(e, { contexto: 'No se pudo aplicar el ajuste de precios' });
+      } finally {
+        aplicandoAjustePrecios.value = false;
+      }
+    },
+  });
+}
+
+function pedirDeshacerAjustePrecios() {
+  const lote = ultimoLotePrecios.value;
+  if (!lote || deshaciendoAjustePrecios.value) return;
+  ui.confirmar({
+    titulo: 'Deshacer ajuste de precios',
+    tono: 'warn',
+    msg:
+      'Cada producto vuelve al precio que tenía antes de la ' +
+      textoAjusteEnBloque(lote.modo, lote.valor) +
+      ' del ' +
+      fmtFH(lote.fecha) +
+      '. Si un precio cambió después del ajuste, ese producto no se toca. No se mueve dinero de caja.',
+    textoOk: 'Deshacer ajuste',
+    onOk: async () => {
+      deshaciendoAjustePrecios.value = true;
+      try {
+        const r = await productosStore.deshacerAjustePrecios(lote.loteId);
+        toastMsg(
+          'Ajuste deshecho en ' +
+            r.revertidos.length +
+            (r.revertidos.length === 1 ? ' producto' : ' productos') +
+            (r.omitidos.length ? ' · ' + r.omitidos.length + ' sin tocar' : '') +
+            '.'
+        );
+      } catch (e) {
+        mostrarError(e, { contexto: 'No se pudo deshacer el ajuste de precios' });
+      } finally {
+        deshaciendoAjustePrecios.value = false;
+      }
+    },
+  });
+}
 
 // ===== PULSACIÓN LARGA (long-press) =====
 // Sin patrón previo en la app: pointerdown con temporizador (~500 ms),

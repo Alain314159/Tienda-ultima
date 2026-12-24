@@ -149,6 +149,75 @@
  * remota/respaldo reescrita parse-una-vez) y eso absorbe el diario
  * de idempotencia (+7), dinero, parches y la reparación de espejos.
  * Trinquete: presupuesto 1.640 → 1.600 KiB (medido + ~2,5 KiB).
+ * OTA datos móviles/urgente + pull que sincroniza (2026-12-23):
+ * 1.603,01 KiB en CI; entra en arranque (comprobación al abrir/
+ * primer plano/sincronizar), no puede salir del precache.
+ * Presupuesto 1.600 → 1.606 KiB (medido + ~3 KiB).
+ *
+ * Integración oleada APK+dinero 7.5.0 (2026-12-23): build integrado
+ * 1.614,80 KiB en 128 entradas (+11,79 sobre el medido anterior,
+ * 1.603,01; mismas entradas, sin chunks nuevos). Lo que entra es
+ * superficie diaria que debe funcionar sin internet: handshake WiFi
+ * mutuo y PIN anterior al reactivar (seguridad), cobro con falta sin
+ * inventar efectivo y aislamiento de sesión, capitalizable igual a
+ * la ganancia mostrada con idempotencia, y sync que converge con
+ * cursor comprobado y deshacer importación visible. El chunk OTA
+ * sigue fuera del precache web y el teclado son atributos en inputs
+ * ya precacheados. Presupuesto 1.606 → 1.617 KiB (medido + ~2,2 KiB,
+ * el margen de siempre).
+ *
+ * Frente 44 conteo físico (2026-12-24): build 1.657,14 KiB en 130
+ * entradas (+42,34 sobre 7.5.0). Lo que entra es la sesión de conteo
+ * (chunk perezoso ConteoSesion ~28 KiB con su CSS) y el servicio de
+ * conteo/aporte: contar mercancía es trabajo de almacén sin internet
+ * (apagones incluidos), así que la pantalla debe estar precacheada
+ * como el resto de la superficie diaria, no descargarse al abrirla.
+ * Presupuesto 1.617 a 1.660 KiB (medido + ~2,9 KiB, el margen de
+ * siempre).
+ *
+ *
+ * Integración oleada conteo/espera/repetir/devoluciones/fiados/
+ * historial 7.6.0 (2026-12-24): build 1.716,74 KiB en 130 entradas
+ * (+59,60 sobre el frente 44 solo). Entra la lógica de las cinco
+ * funciones restantes de la oleada (espera, repetir, devoluciones,
+ * fiados diario, historial completo): superficie diaria que debe
+ * funcionar sin internet tras la primera instalación, como el resto
+ * de vistas y stores precacheados. Presupuesto 1.660 a 1.734 KiB
+ * (medido + ~1 %).
+ *
+ * Integración oleada batería 7.7.0 (2026-12-24): build 1.746,05 KiB
+ * en 131 entradas (+29,31 sobre 7.6.0). Entra superficie diaria
+ * offline: fusión semántica de dos teléfonos, SSOT caja/fiado,
+ * recompartir copias y salida de cuarentena en el panel de respaldo,
+ * ventana de hoy en Inicio y sync adaptativa con recarga selectiva.
+ * Nada dormido nuevo (empleados/OTA/CSV/PDF siguen fuera).
+ * Presupuesto 1.734 a 1.749 KiB (medido + ~2,9 KiB, el margen de
+ * siempre).
+ *
+ * Oleada calma proveedores/recurrentes (2026-12-24, desde 5435158):
+ * build 1.775,94 KiB en 139 entradas. Entra la sección «Proveedores
+ * y gastos fijos» (vista, store y tipos como chunks perezosos) y la
+ * lógica compartida de dinero/libro/sync: pagar a un proveedor y
+ * atender un gasto fijo vencido es trabajo diario sin internet, como
+ * cobrar un fiado. Presupuesto 1.749 a 1.779 KiB (medido + ~3 KiB).
+ *
+ * Integración oleada calma completa 7.8.0 (2026-12-24): build
+ * 1.819,69 KiB en 142 entradas. Entra superficie diaria offline de
+ * las seis ramas: proveedores/gastos fijos, compartir, fracción,
+ * búsqueda global con clientes y tema automático, precios en bloque
+ * e inventario/clientes (dinero dormido, CSV con vista previa,
+ * historial por registro). Nada dormido nuevo. Presupuesto 1.779 a
+ * 1.838 KiB (medido + ~1 %).
+ *
+ * Integración multi-tienda 7.9.0 (2026-12-24): build 1.859,77 KiB en
+ * 143 entradas (+40,08 sobre 7.8.0). Entra la función completa:
+ * registro de tiendas y base por tienda en el arranque, sección
+ * Tiendas y selector, respaldo con identidad y copia de todas las
+ * tiendas, identidad WiFi/nube por tienda y claves locales por
+ * tienda. Es superficie de uso diario sin internet (cambiar de
+ * tienda y cobrar en la otra no puede esperar a descargar un chunk);
+ * la migración 0010 es SQL del servidor y no viaja en el precache.
+ * Presupuesto 1.838 a 1.878 KiB (medido + ~1 %).
  *
  * Uso: node scripts/medir-precache.mjs [dist]
  * En CI corre tras el build en quality.yml (gate: si crece, rojo).
@@ -161,7 +230,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 /** Presupuesto del precache en KiB (ver cabecera). */
-export const PRESUPUESTO_PRECACHE_KIB = 1600;
+export const PRESUPUESTO_PRECACHE_KIB = 1878;
 
 /** URLs del manifiesto de precache embebido en el service worker. */
 export function extraerUrlsPrecache(swTexto) {

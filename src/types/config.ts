@@ -9,10 +9,13 @@ import type { Lote, Ajuste } from './inventario';
 import type { Gasto, MovCaja, Arqueo, Turno } from './caja';
 import type { Socio, MovCapital, Retiro, Distribucion, Cierre } from './socios';
 import type { Empleado, DispositivoEquipo, Miembro, Aviso } from './empleado';
+import type { Pasivo } from './pasivos';
+import type { PreferenciaTema } from '../utils/tema';
 
 export interface Config {
   nombre: string;
-  tema: 'light' | 'dark';
+  /** Preferencia de tema: fijo claro/oscuro o «auto» (sigue al sistema). Lo que se pinta es el tema efectivo (utils/tema). */
+  tema: PreferenciaTema;
   fontScale: number;
   pin: string;
   pinActivo: boolean;
@@ -38,6 +41,12 @@ export interface Config {
   modoEmpleado: boolean;
   notifActivo: boolean;
   horaArqueo: string;
+  /**
+   * Aviso de deuda sin vencimiento: avisar por los fiados pendientes
+   * SIN fecha de vencimiento que llevan al menos estos días desde la
+   * venta. 0 = no avisar por esto.
+   */
+  diasAvisoFiadoSinVencimiento: number;
   umbralDiasCierre: number;
   umbralMermasSemana: number;
   umbralFaltantesMes: number;
@@ -78,6 +87,19 @@ export interface Config {
 export interface Respaldo {
   version: number;
   fecha: string;
+  /**
+   * Tienda a la que pertenece el respaldo (multi-tienda 2026-12-24).
+   * Ausente en respaldos de versiones anteriores: se interpreta como la
+   * tienda principal. Importarlo en otra tienda exige confirmación
+   * explícita; nunca se mezcla en silencio.
+   */
+  tiendaId?: string;
+  /** Nombre de la tienda al exportar, para los avisos de importación. */
+  tiendaNombre?: string;
+  /** Rol de la tienda al exportar (para recrearla al restaurar todas). */
+  tiendaRol?: 'independiente' | 'matriz' | 'sucursal';
+  /** Matriz de la que depende, si es sucursal. */
+  tiendaMatrizId?: string;
   cfg: Config;
   productos: Producto[];
   lotes: Lote[];
@@ -93,8 +115,8 @@ export interface Respaldo {
   distribuciones: Distribucion[];
   gastos: Gasto[];
   asientos: unknown[];
-  /** Solo respaldos viejos (recorte 2026-12-22): ya no se exportan ni se restauran; al importar se ignoran con aviso. */
-  pasivos?: unknown[];
+  /** Deudas a proveedores y gastos recurrentes (oleada calma 2026-12-24: revive, sincroniza y se respalda). */
+  pasivos?: Pasivo[];
   auditorias?: unknown[];
   turnos?: Turno[];
   fiados?: Fiado[];
@@ -163,13 +185,17 @@ export interface ResultadoCuadre {
   bruta: number;
   mermas: number;
   gastos: number;
-  /** Sobrantes de inventario valorados del período (FIX-A, R1
-   * E-NUEVO-2): entran en la neta, como en gananciaNetaPeriodo. */
+  /** Sobrantes de inventario valorados del rango: informativos, NO
+   * entran en la neta (frente 44: no son ganancia hasta venderlos),
+   * como en gananciaNetaPeriodo. */
   sobrantes: number;
   /** Ajustes de arqueo del período (FIX-A, R1 E-NUEVO-2): sobrante de
    * caja (+) o faltante (−); entran en la neta, como en
    * gananciaNetaPeriodo. */
   ajustesArqueo: number;
+  /** Diferencias de cobro del rango (falta confirmada): restan en la
+   * neta, como en gananciaNetaPeriodo y en la foto del cierre. */
+  diferenciasCobro: number;
   neta: number;
   numVentas: number;
   margenB: string;

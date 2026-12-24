@@ -12,6 +12,7 @@ import type { Respaldo } from '../../types';
 import { sanearCfgImportada } from './sanearCfg';
 import { VERSION_RESPALDO } from '../../db';
 import { parsearFilaRemota } from '../../sync/motor';
+import { ID_TIENDA_PRINCIPAL, esIdTiendaValido } from '../../services/registroTiendas';
 import { ES_SYNC } from '../../sync/tipos';
 import { TABLAS_RESPALDABLES, type TablaRespaldable } from '../../tablasDatos';
 
@@ -62,6 +63,25 @@ export function validarEsquema(d: Respaldo) {
   if (d.cfg !== undefined && (typeof d.cfg !== 'object' || d.cfg === null || Array.isArray(d.cfg))) {
     errores.push('"cfg" no es un objeto');
   }
+  // Identidad de tienda (multi-tienda): ausente = respaldo viejo de la
+  // principal, válido. Presente pero basura (número, vacío, rol que no
+  // existe) es un archivo editado: se rechaza en vez de adivinar a qué
+  // tienda pertenece la copia.
+  if (d.tiendaId !== undefined && !esIdTiendaValido(typeof d.tiendaId === 'string' ? d.tiendaId.trim() : d.tiendaId)) {
+    errores.push('La tienda del respaldo no está bien identificada');
+  }
+  if (d.tiendaNombre !== undefined && typeof d.tiendaNombre !== 'string') {
+    errores.push('El nombre de la tienda del respaldo no es válido');
+  }
+  if (d.tiendaRol !== undefined && !['independiente', 'matriz', 'sucursal'].includes(String(d.tiendaRol))) {
+    errores.push('El rol de la tienda del respaldo no es válido');
+  }
+  if (
+    d.tiendaMatrizId !== undefined &&
+    !esIdTiendaValido(typeof d.tiendaMatrizId === 'string' ? d.tiendaMatrizId.trim() : d.tiendaMatrizId)
+  ) {
+    errores.push('La matriz de la tienda del respaldo no está bien identificada');
+  }
   // La cfg se sanea campo a campo al importar (1.2): aquí solo se avisa
   // de lo que se ignorará, sin romper la importación de los datos.
   if (d.cfg !== undefined && typeof d.cfg === 'object' && d.cfg !== null && !Array.isArray(d.cfg)) {
@@ -70,7 +90,9 @@ export function validarEsquema(d: Respaldo) {
   }
   // Respaldo viejo con tablas retiradas (recorte 2026-12-22): se acepta
   // y se avisa; ya no se restauran ni se validan (aunque traigan basura).
-  for (const retirada of ['pasivos', 'auditorias'] as const) {
+  // `pasivos` salió de esta lista en la oleada calma 2026-12-24: revive
+  // como proveedores/gastos fijos y se valida como el resto de tablas.
+  for (const retirada of ['auditorias'] as const) {
     if (retirada in d) {
       avisos.push('"' + retirada + '" ya no se restauran: se ignoran al importar');
     }
@@ -81,7 +103,7 @@ export function validarEsquema(d: Respaldo) {
   });
   tablas.forEach((t) => {
     if (!Array.isArray(d[t])) return;
-    // unknown[] (pasivos/auditorias) no tiene .id en el tipo: leer como registro
+    // Leer como registro genérico: el .id se comprueba igual en todas.
     const arr = d[t] as unknown as Record<string, unknown>[];
     const sinId = arr.filter((x) => !x || typeof x !== 'object' || typeof x.id !== 'string' || !x.id);
     if (sinId.length > 0) errores.push('"' + t + '": ' + sinId.length + ' item(s) sin id');
@@ -280,7 +302,16 @@ export function validarEsquema(d: Respaldo) {
   // sin aviso y sus tablas/campos nuevos se perdían en silencio al no estar
   // en TABLAS_IMPORT). VERSION_RESPALDO es la versión actual del esquema
   // (v17 hoy): sube sola cuando suba el esquema, sin tocar este archivo.
-  if (d.version && d.version > VERSION_RESPALDO)
+  // Excepción multi-tienda: una tienda que no es la principal exporta
+  // VERSION_RESPALDO + 1 para que un teléfono viejo sin multi-tienda la
+  // rechace como futura en vez de mezclarla en su única tienda (ver
+  // exportar.ts); aquí ese +1 se acepta solo con tiendaId no principal.
+  // Un +1 de la principal o sin identificar sí es versión futura.
+  const topeVersion =
+    typeof d.tiendaId === 'string' && d.tiendaId.trim() !== '' && d.tiendaId.trim() !== ID_TIENDA_PRINCIPAL
+      ? VERSION_RESPALDO + 1
+      : VERSION_RESPALDO;
+  if (d.version && d.version > topeVersion)
     errores.push(
       'Respaldo de una versión futura (v' +
         d.version +

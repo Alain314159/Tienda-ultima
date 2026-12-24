@@ -21,7 +21,14 @@ import { saldoCajaFresco } from '../services/saldoCaja';
 import { mensajeMaximoSacar, puedesSacarAhora } from '../services/puedesSacar';
 import { gananciasAcumuladasFrescas, capitalTotalFresco } from '../services/ganancias';
 import { crearRegistroCargas } from './cargaPerezosa';
-import { claveIntencion, huellaDe, limpiarIntencion, prepararIntencion } from '../services/diarioIntencion';
+import {
+  claveIntencion,
+  huellaDe,
+  idAporteDeCapitalizacion,
+  idRetiroDeCapitalizacion,
+  limpiarIntencion,
+  prepararIntencion,
+} from '../services/diarioIntencion';
 import { agregadoVigente } from './agregadosArranque';
 import { useSociosStore } from './useSociosStore';
 import { fmt } from '../utils/formato';
@@ -219,7 +226,12 @@ export const useCapitalStore = defineStore('capital', () => {
   });
 
   /**
-   * Ganancia disponible (para retiros)
+   * Ganancia acumulada sin retirar, ANTES de repartir en sacos: es la
+   * entrada interna de `sacosDueno`, no un saldo mostrable. Si la
+   * inversión base quedó negativa (capital retirado de más en datos
+   * viejos, o un medio par fantasma), esta cifra promete más de lo
+   * que queda: lo que se muestra como «Ganancia disponible» —y el
+   * máximo retirable y capitalizable— es `gananciaSinRetirar`.
    */
   const gananciaDisponible = computed(() => {
     return m(gananciasAcumuladas.value - retirosGananciaTotal.value);
@@ -269,7 +281,13 @@ export const useCapitalStore = defineStore('capital', () => {
    */
   const sacos = computed(() => sacosDueno(gananciaDisponible.value, capitalDisponible.value - fantasmaDejado.value));
   const inversionDisponible = computed(() => sacos.value.inversion);
+  /** La «Ganancia disponible» de la tarjeta: única fuente mostrable. */
   const gananciaSinRetirar = computed(() => sacos.value.ganancia);
+  /**
+   * Máximo de «Capitalizar ganancias»: la misma ganancia disponible
+   * mostrada, nunca la bruta interna `gananciaDisponible`.
+   */
+  const gananciaCapitalizable = gananciaSinRetirar;
   /** Inversión registrada neta de retiros, antes de descontar la pérdida. */
   const inversionPuesta = computed(() => m(Math.max(0, capitalDisponible.value - fantasmaDejado.value)));
   /** Pérdida que ya redujo parte de la inversión registrada. */
@@ -711,19 +729,44 @@ export const useCapitalStore = defineStore('capital', () => {
     const v = validar(retiroSchema, { monto: datos.monto });
     if (!v.ok) throw new Error(v.error);
     const monto = v.data.monto;
+    const nota = datos.nota || '';
+    const socioId = datos.socioId || null;
 
-    // El id se decide antes de escribir: lo necesita la regeneración
-    // incremental del libro (P2-B, 4.4).
-    const aporteId = genId('k');
-    await P(db.capital, {
-      id: aporteId,
-      fecha: new Date().toISOString(),
-      monto,
-      nota: datos.nota || '',
-      socioId: datos.socioId || null,
+    // Idempotencia fuerte (diario de intención): «Añadir inversión»
+    // no la tenía; un apagón tras guardar dejaba al reintento creando
+    // una segunda inversión igual y la caja inflada. El id nace en la
+    // intención persistida (también lo necesita la regeneración
+    // incremental del libro, P2-B 4.4): el reintento con la misma
+    // huella reutiliza el id y, si la fila ya quedó, no duplica.
+    const clave = claveIntencion('aporte');
+    const huella = huellaDe(['aporte', monto, nota, socioId]);
+    const { id: aporteId, reutilizada } = prepararIntencion({
+      clave,
+      tipo: 'aporte',
+      huella,
+      resumen: 'la inversión de ' + fmt(monto),
+      prefijoId: 'k',
     });
+    if (reutilizada && (await db.capital.get(aporteId))) {
+      limpiarIntencion(clave, aporteId);
+      await cargarCapital();
+      return true;
+    }
+    try {
+      await P(db.capital, {
+        id: aporteId,
+        fecha: new Date().toISOString(),
+        monto,
+        nota,
+        socioId,
+      });
+    } catch (e) {
+      limpiarIntencion(clave, aporteId);
+      throw e;
+    }
 
     await cargarCapital();
+    limpiarIntencion(clave, aporteId);
     // Los aportes entran al libro diario: solo su asiento (P2-B, 4.4)
     programarRegeneracionAsientos(250, [{ tabla: 'capital', id: aporteId }]).catch((e) =>
       console.warn('regenerar asientos', e)
@@ -799,8 +842,14 @@ export const useCapitalStore = defineStore('capital', () => {
    * enlazado con tipos de siempre en UNA transacción y SIN guarda de
    * efectivo (no se mueve un billete: la ganancia puede estar en
    * mercancía o por cobrar). Guarda única: no más que la ganancia
-   * disponible fresca. Se fecha hoy (período abierto): nunca
-   * reescribe un período cerrado.
+   * disponible MOSTRADA fresca (el saco, no la bruta interna: con la
+   * inversión base negativa la bruta promete de más). Se fecha hoy
+   * (período abierto): nunca reescribe un período cerrado.
+   *
+   * Idempotencia fuerte (diario de intención): el traspasoId nace en
+   * la intención persistida y las dos mitades derivan de él, así que
+   * un apagón tras guardar + reintento encuentra el par y no crea
+   * otro; antes duplicaba la capitalización.
    */
   async function dejarGananciaEnTienda(datos: { monto?: string | number; nota?: string } = {}) {
     const { retiroSchema, validar } = await import('../schemas/index');
@@ -808,39 +857,89 @@ export const useCapitalStore = defineStore('capital', () => {
     if (!v.ok) throw new Error(v.error);
     const monto = v.data.monto;
     const nota = (datos.nota || '').trim();
-    const traspasoId = genId('trasp');
-    const retiroId = genId('r');
-    const aporteId = genId('k');
-    let gananciaDespues = 0;
-    await db.transaction('rw', TABLAS_DINERO_DUENO(), async () => {
-      const { gananciaDisp } = await disponiblesFrescosExcluyendo(new Set());
-      if (monto > gananciaDisp + EPSILON_DINERO) {
-        throw new Error(
-          'El monto máximo a capitalizar es ' +
-            fmt(Math.max(0, gananciaDisp)) +
-            ', equivalente a la ganancia disponible. Escribe ese monto o uno menor.'
-        );
-      }
-      gananciaDespues = m(gananciaDisp - monto);
-      const fecha = new Date().toISOString();
-      const concepto = nota ? CONCEPTO_TRASPASO + ': ' + nota : CONCEPTO_TRASPASO;
-      await P(db.retiros, {
-        id: retiroId,
-        fecha,
-        monto,
-        concepto,
-        tipoRetiro: 'ganancia',
-        socioId: null,
-        traspasoId,
-      });
-      await P(db.capital, { id: aporteId, fecha, monto, nota: concepto, socioId: null, traspasoId });
+    const clave = claveIntencion('capitalizar');
+    const huella = huellaDe(['capitalizar', monto, nota]);
+    const { id: traspasoId, reutilizada } = prepararIntencion({
+      clave,
+      tipo: 'capitalizar',
+      huella,
+      resumen: 'la capitalización de ganancias de ' + fmt(monto),
+      prefijoId: 'trasp',
     });
+    const retiroId = idRetiroDeCapitalizacion(traspasoId);
+    const aporteId = idAporteDeCapitalizacion(traspasoId);
+    if (reutilizada) {
+      const [retiroYa, aporteYa] = await Promise.all([db.retiros.get(retiroId), db.capital.get(aporteId)]);
+      if (retiroYa || aporteYa) {
+        // Ya quedó guardada (apagón tras el commit): éxito sin duplicar
+        // y sin revalidar el máximo, que ya bajó por este mismo par.
+        // Si solo llegó una mitad por sync, la reparación de registro
+        // incompleto de Caja la resuelve; no se crea un segundo par.
+        limpiarIntencion(clave, traspasoId);
+        await Promise.all([cargarCapital(), cargarRetiros()]);
+        return {
+          exito: true,
+          traspasoId,
+          retiroId,
+          aporteId,
+          monto,
+          gananciaDespues: gananciaSinRetirar.value,
+          yaEstaba: true,
+        };
+      }
+    }
+    let gananciaDespues = 0;
+    let yaEstaba = false;
+    try {
+      await db.transaction('rw', TABLAS_DINERO_DUENO(), async () => {
+        // Doble llamada simultánea: las transacciones se serializan y
+        // la segunda encuentra el par ya escrito con los ids derivados.
+        // Es la misma operación: confirma sin revalidar el máximo (que
+        // ya bajó por este par) y sin escribir un segundo par.
+        const [retiroYa, aporteYa] = await Promise.all([db.retiros.get(retiroId), db.capital.get(aporteId)]);
+        const { gananciaDisp, capitalDisp } = await disponiblesFrescosExcluyendo(new Set());
+        if (retiroYa || aporteYa) {
+          yaEstaba = true;
+          gananciaDespues = sacosDueno(gananciaDisp, capitalDisp).ganancia;
+          return;
+        }
+        const maximo = sacosDueno(gananciaDisp, capitalDisp).ganancia;
+        if (monto > maximo + EPSILON_DINERO) {
+          throw new Error(
+            'El monto máximo a capitalizar es ' +
+              fmt(maximo) +
+              ', equivalente a la ganancia disponible. Escribe ese monto o uno menor.'
+          );
+        }
+        // La ganancia mostrada tras capitalizar: con inversión base
+        // negativa parte del aporte rellena el hueco y no baja 1:1.
+        gananciaDespues = sacosDueno(gananciaDisp - monto, capitalDisp + monto).ganancia;
+        const fecha = new Date().toISOString();
+        const concepto = nota ? CONCEPTO_TRASPASO + ': ' + nota : CONCEPTO_TRASPASO;
+        await P(db.retiros, {
+          id: retiroId,
+          fecha,
+          monto,
+          concepto,
+          tipoRetiro: 'ganancia',
+          socioId: null,
+          traspasoId,
+        });
+        await P(db.capital, { id: aporteId, fecha, monto, nota: concepto, socioId: null, traspasoId });
+      });
+    } catch (e) {
+      // Revirtió entera o el máximo rechazó: no quedó par y la
+      // intención no sobrevive (el reintento corregido nace limpio).
+      limpiarIntencion(clave, traspasoId);
+      throw e;
+    }
     await Promise.all([cargarCapital(), cargarRetiros()]);
+    limpiarIntencion(clave, traspasoId);
     regenerarRefsDueno([
       { tabla: 'retiros', id: retiroId },
       { tabla: 'capital', id: aporteId },
     ]);
-    return { exito: true, traspasoId, retiroId, aporteId, monto, gananciaDespues };
+    return { exito: true, traspasoId, retiroId, aporteId, monto, gananciaDespues, ...(yaEstaba ? { yaEstaba } : {}) };
   }
 
   /**
@@ -893,11 +992,21 @@ export const useCapitalStore = defineStore('capital', () => {
       resultado.antesMonto = antes;
       const completo = Math.abs(enCapital - enRetiros) <= EPSILON_DINERO;
       if (nuevo === antes && completo) return; // doble toque / mismo valor
-      const { gananciaDisp } = await disponiblesFrescosExcluyendo(new Set(rets.map((r) => r.id)));
-      if (nuevo > gananciaDisp + EPSILON_DINERO) {
+      const { gananciaDisp, capitalDisp, fantasma } = await disponiblesFrescosExcluyendo(
+        new Set(rets.map((r) => r.id))
+      );
+      // Máximo = ganancia disponible mostrada SIN este par: fuera la
+      // mitad retiro (ya excluida) y fuera la mitad inversión de la
+      // base. `capitalDisp` ya resta el fantasma de medios pares; si
+      // este par es medio (solo inversión), su fantasma ya lo descontó
+      // y restar `enCapital` otra vez contaría doble.
+      const fantasmaDeEstePar = Math.max(0, m(enCapital - enRetiros));
+      const baseSinPar = m(capitalDisp - enCapital + Math.min(fantasma, fantasmaDeEstePar));
+      const maximo = sacosDueno(gananciaDisp, baseSinPar).ganancia;
+      if (nuevo > maximo + EPSILON_DINERO) {
         throw new Error(
           'El monto máximo a capitalizar es ' +
-            fmt(Math.max(0, gananciaDisp)) +
+            fmt(maximo) +
             ', equivalente a la ganancia disponible. Escribe ese monto o uno menor.'
         );
       }
@@ -939,7 +1048,7 @@ export const useCapitalStore = defineStore('capital', () => {
         // Id determinista (traspasoId+tipo): si los dos teléfonos
         // completan el mismo medio par sin verse, crean LA MISMA fila
         // y gana una sola por LWW, no dos aportes que duplican.
-        const id = 'k-trasp-' + traspasoId;
+        const id = idAporteDeCapitalizacion(traspasoId);
         await P(db.capital, {
           id,
           fecha,
@@ -952,7 +1061,7 @@ export const useCapitalStore = defineStore('capital', () => {
         refs.push({ tabla: 'capital', id });
       }
       if (rets.length === 0) {
-        const id = 'r-trasp-' + traspasoId;
+        const id = idRetiroDeCapitalizacion(traspasoId);
         await P(db.retiros, {
           id,
           fecha,
@@ -997,8 +1106,13 @@ export const useCapitalStore = defineStore('capital', () => {
     // converge a la parte común (600): el par queda entero y el
     // duplicado se anula, sin inventar capital.
     if (modo === 'completar' && enCapital > 0 && enRetiros > 0 && enCapital !== enRetiros) {
-      const { gananciaDisp } = await disponiblesFrescosExcluyendo(new Set(rets0.map((r) => r.id)));
-      if (destino > gananciaDisp + EPSILON_DINERO) destino = Math.min(enCapital, enRetiros);
+      const { gananciaDisp, capitalDisp, fantasma } = await disponiblesFrescosExcluyendo(
+        new Set(rets0.map((r) => r.id))
+      );
+      const fantasmaDeEstePar = Math.max(0, m(enCapital - enRetiros));
+      const baseSinPar = m(capitalDisp - enCapital + Math.min(fantasma, fantasmaDeEstePar));
+      const maximo = sacosDueno(gananciaDisp, baseSinPar).ganancia;
+      if (destino > maximo + EPSILON_DINERO) destino = Math.min(enCapital, enRetiros);
     }
     return corregirDejarGanancia(
       traspasoId,
@@ -1230,6 +1344,7 @@ export const useCapitalStore = defineStore('capital', () => {
     inversionPuesta,
     perdidaInversion,
     gananciaSinRetirar,
+    gananciaCapitalizable,
     disponibleDueno,
     movPatrimonio,
     cargas,

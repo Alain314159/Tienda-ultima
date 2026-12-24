@@ -83,6 +83,7 @@
             step="0.001"
             min="0"
             placeholder="Cantidad"
+            autocomplete="off"
           />
         </div>
         <div>
@@ -104,6 +105,7 @@
         inputmode="decimal"
         step="0.01"
         placeholder="Costo unit. del sobrante"
+        autocomplete="off"
       />
       <button class="btn warn" @click="registrarAjuste()" :disabled="guardandoAjuste">
         <icon name="package" :size="16" color="#fff"></icon>
@@ -121,6 +123,9 @@
             <span v-if="a.anulado && efectivo(a).cantidad === 0" class="ajuste-tag">Anulado</span>
           </div>
           <div class="det">{{ fmtFH(a.fecha) }} · {{ MOTIVOS_AJUSTE[a.motivo] || a.motivo }}</div>
+          <div v-if="a.conteoId" class="det">
+            Conteo: la app esperaba {{ fmtCant(a.esperado ?? 0) }}, se contaron {{ fmtCant(a.contado ?? 0) }}
+          </div>
           <div v-for="c in a.correcciones || []" :key="c.id" class="det ajuste-rastro">
             Corregido el {{ fmtFecha(c.fecha) }}: era {{ describirCantidad(c.antesCantidad) }}, quedó
             {{ describirCantidad(c.despuesCantidad) }} · {{ c.motivo }}
@@ -281,6 +286,9 @@ const MOTIVOS_AJUSTE: Record<string, string> = {
   robo: 'Robo / Pérdida',
   error: 'Error de registro',
   sobrante: 'Sobrante en conteo',
+  // Conteo guiado (frente 44): lectura humana, no mueve el dinero.
+  'faltante-conteo': 'Faltó al contar',
+  'sobrante-conteo': 'Sobró al contar',
 };
 
 /**
@@ -306,9 +314,12 @@ async function registrarAjuste() {
   if (!isFinite(cant) || cant === 0) return toastMsg('Cantidad no puede ser 0 (ni infinita)', TOAST.BAD);
   if (!f.motivo) f.motivo = tipoAjuste.value === 'anadir' ? 'sobrante' : 'merma';
   const prod = productosStore.productos.find((p) => p.id === f.productoId);
+  // La cantidad del ajuste va en la unidad del producto (lb/kg si se
+  // vende por peso): el texto dice esa unidad, no «und» a secas.
+  const unidadTxt = prod?.unidad ? ' ' + prod.unidad : ' und';
   if (cant < 0 && Math.abs(cant) > productosStore.stock(f.productoId))
     return toastMsg(
-      'Solo quedan ' + fmtCant(productosStore.stock(f.productoId)) + ' unidades en stock de este producto',
+      'Solo quedan ' + fmtCant(productosStore.stock(f.productoId)) + unidadTxt + ' en stock de este producto',
       TOAST.BAD
     );
 
@@ -325,7 +336,8 @@ async function registrarAjuste() {
     detalle =
       'Se descontarán ' +
       fmtCant(Math.abs(cant)) +
-      ' und de «' +
+      unidadTxt +
+      ' de «' +
       (prod?.nombre || '') +
       '» (' +
       motivoTxt +
@@ -340,13 +352,16 @@ async function registrarAjuste() {
     detalle =
       'Se agregarán ' +
       fmtCant(cant) +
-      ' und de «' +
+      unidadTxt +
+      ' de «' +
       (prod?.nombre || '') +
       '» (' +
       motivoTxt +
       ') con costo unitario ' +
       fmt(cs) +
-      (costoCero ? ', sin costo, así que al venderlo todo contará como ganancia' : '') +
+      (costoCero
+        ? ', sin costo, así que al venderlo todo contará como ganancia'
+        : '; no contará como ganancia hasta venderlo') +
       '; ¿registrar este ajuste?';
   }
 
@@ -356,6 +371,7 @@ async function registrarAjuste() {
   // contará como ganancia.
   ui.confirmar({
     titulo: costoCero ? 'Confirmar ajuste con costo 0' : 'Confirmar ajuste de inventario',
+    tono: 'warn',
     msg: detalle,
     onOk: () => void ejecutarAjuste(),
   });

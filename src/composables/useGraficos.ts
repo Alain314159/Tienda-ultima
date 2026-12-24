@@ -117,6 +117,9 @@ export function useGraficos() {
       .filter((v) => !v.anulada && fechaMs(v.fecha) >= iniMs)
       .forEach((v) => {
         v.items.forEach((it) => {
+          // Ítem anulado en una venta viva: no es una venta (la venta
+          // anulada entera ya se filtró arriba, como en más vendidos).
+          if (it.anulado) return;
           if (!map[it.productoId]) {
             map[it.productoId] = { id: it.productoId, nombre: it.nombre, cantidad: 0, ganancia: 0, ingresos: 0 };
           }

@@ -18,9 +18,10 @@
  */
 import type { Venta } from '../types';
 import { vendedorDeVenta } from '../types';
+import { claveLocal } from './registroTiendas';
 
 /** Clave en localStorage de los cortes de membresía pendientes. */
-export const CLAVE_CORTES_PENDIENTES = 'tp-equipo-cortes-pendientes';
+export const CLAVE_CORTES_PENDIENTES = claveLocal('tp-equipo-cortes-pendientes');
 
 /** Corte de membresía en el servidor que quedó pendiente. */
 export interface CorteMembresiaPendiente {
@@ -32,7 +33,7 @@ export interface CorteMembresiaPendiente {
 }
 
 /** Clave en localStorage del registro de auditoría de una revocación. */
-export const CLAVE_REGISTRO_REVOCACION = 'tp-revocacion-registro';
+export const CLAVE_REGISTRO_REVOCACION = claveLocal('tp-revocacion-registro');
 
 /** Venta propia resumida, para el registro de auditoría. */
 export interface VentaAuditoria {

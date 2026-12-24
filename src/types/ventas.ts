@@ -41,6 +41,52 @@ export interface ItemCarrito {
    * fresco). Solo vive en el carrito local: no se sincroniza.
    */
   precioNormal?: number | string;
+  /**
+   * Aviso de la repetición de una venta del historial (oleada
+   * repetir): qué cambió al precargar esta línea (precio actual
+   * distinto del cobrado antes, o cantidad recortada por stock).
+   * Texto en pasado («al repetir…»): sigue siendo cierto aunque
+   * luego se editen cantidad o precio. Solo vive en el carrito
+   * local (se persiste en carritoPro y sobrevive a un apagón);
+   * no se sincroniza ni entra en la venta guardada.
+   */
+  avisoRepeticion?: string;
+  /**
+   * Precio tocado a mano al armar la venta (frente 45): negociado con
+   * el cliente. Al recuperar una espera se mantiene sin aviso; sin la
+   * bandera, si el catálogo cambió desde que se aparcó, la vista avisa
+   * y el defecto es cobrar lo pactado. `validarPrecio` la limpia si
+   * un valor inválido se restaura al precio normal/de catálogo.
+   */
+  precioTocado?: boolean;
+  /**
+   * Foto del precio de catálogo al poner la venta en espera (frente
+   * 45): contra ella se compara el catálogo fresco al recuperar. Solo
+   * vive en la espera local y en el carrito recuperado; no se
+   * sincroniza ni entra en respaldos.
+   */
+  precioCatalogoAlAparcar?: number | string;
+}
+
+/**
+ * Venta en espera (frente 45): carrito aparcado SOLO en este teléfono
+ * (clave `esperaPro`, máx. 5, sin sync ni respaldo, sin reserva de
+ * stock y sin anticipos). No es una venta: no toca stock, caja,
+ * fiados ni período hasta cobrarse, y al cobrarse es una venta normal
+ * con fecha de cobro. `clienteId`/`clienteNombre` viajan si venía de
+ * un cobro fiado sin dinero recibido; `etiqueta` es opcional y se
+ * escribe después de aparcar, nunca se pide con cola delante.
+ */
+export interface VentaEnEspera {
+  id: string;
+  /** ISO de cuando se aparcó: la edad siempre se muestra. */
+  creadaEn: string;
+  etiqueta?: string;
+  clienteId?: string;
+  clienteNombre?: string;
+  /** Sesión que la aparcó, solo para marcarla; nunca se oculta por esto. */
+  cuentaId?: string;
+  items: ItemCarrito[];
 }
 
 /**
@@ -92,6 +138,14 @@ export interface ItemVenta {
   motivoAnulacion?: string;
   /** Venta rápida (#9): línea sin producto en el catálogo. */
   ventaRapida?: boolean;
+  /**
+   * Cantidad ya devuelta de esta línea (devoluciones/cambios): la
+   * `cantidad` vigente es lo que queda vendido y
+   * `cantidad + cantidadDevuelta` es lo vendido al principio. El
+   * detalle (fecha, motivo, lotes restaurados, dinero) vive en
+   * `Venta.devoluciones`. Ausente = nada devuelto (ventas viejas).
+   */
+  cantidadDevuelta?: number;
 }
 
 /**
@@ -250,6 +304,34 @@ export function metodoPagoDeVenta(v: Venta): MetodoPagoVenta {
 }
 
 /**
+ * Diferencia de cobro de una venta en efectivo: lo que faltó cuando se
+ * confirmó la venta recibiendo menos que el total (frente dinero
+ * 2026-12-23). Esa diferencia NO entró a caja ni quedó como deuda: se
+ * registra como diferencia (historial y libro) y nunca como efectivo.
+ * Sin `recibido` (pago exacto), con vuelto, fiada o anulada: 0. En el
+ * fiado parcial el `recibido` es el pago inicial y la falta sí es
+ * deuda, así que aquí no cuenta.
+ */
+export function diferenciaCobroDeVenta(v: Venta): number {
+  if (v.anulada || metodoPagoDeVenta(v) !== 'efectivo') return 0;
+  const recibido = n(v.recibido);
+  if (!(recibido > 0)) return 0;
+  const falta = m(n(v.total) - recibido);
+  return falta > EPSILON_DINERO ? falta : 0;
+}
+
+/**
+ * Efectivo que entró de verdad por una venta: el total, salvo que se
+ * haya confirmado recibiendo menos, en cuyo caso entró solo lo
+ * recibido. Con vuelto el neto es el total. Fuera del efectivo: 0.
+ * Única definición para caja, turno, cierre de día y libro.
+ */
+export function efectivoDeVenta(v: Venta): number {
+  if (v.anulada || metodoPagoDeVenta(v) !== 'efectivo') return 0;
+  return m(n(v.total) - diferenciaCobroDeVenta(v));
+}
+
+/**
  * Ítems de una venta, lectura defensiva (H-E4, lote r2): filas viejas o
  * corruptas en IndexedDB pueden no traer `items` array (antes de que la
  * validación de esquema lo exigiera) y `v.items.filter/map/length`
@@ -259,6 +341,126 @@ export function metodoPagoDeVenta(v: Venta): MetodoPagoVenta {
  */
 export function itemsVenta(v: Venta | null | undefined): ItemVenta[] {
   return v && Array.isArray(v.items) ? v.items : [];
+}
+
+/**
+ * Línea de una devolución: qué ítem, cuánto vuelve y a qué costo.
+ * `lotesRestaurados` son los lotes FIFO exactos a los que volvió el
+ * stock (desde el final del consumo original: la venta que queda
+ * conserva las capas más viejas). Venta rápida: sin lotes.
+ */
+export interface LineaDevolucion {
+  itemIndex: number;
+  productoId: string;
+  nombre: string;
+  cantidad: number;
+  /** Precio unitario que se había cobrado (el de la venta). */
+  precio: number;
+  /** Costo total de lo devuelto (suma de lotesRestaurados). */
+  costo: number;
+  ganancia: number;
+  lotesRestaurados?: LoteUsado[];
+}
+
+/**
+ * Devolución (parcial o total) o cambio de una venta, con rastro.
+ *
+ * Vive EMBEBIDA en la venta (`Venta.devoluciones`): viaja por sync y
+ * respaldo con ella, sin tabla nueva ni migración Dexie — un respaldo
+ * viejo sin el campo importa igual y una versión anterior ignora el
+ * rastro (la caja ya cuadra por el movCaja espejo y el stock por los
+ * lotes; solo la ganancia vieja no resta la reversión).
+ *
+ * La venta original NO se reescribe: `total`/`ganancia` quedan como se
+ * cobraron y la devolución es una corrección fechada el día en que se
+ * devuelve (`fecha`), también si la venta es de un período cerrado
+ * (la foto del cierre no se toca; la corrección cae en el período
+ * actual). Los ítems sí bajan a lo que queda vendido
+ * (`cantidad`/`costo`/`ganancia`/`lotesUsados` restantes), así stock,
+ * más vendidos y re-juego de conflictos leen lo vigente; el total
+ * original se reconstruye sumando `totalDevuelto` (lo hace la
+ * validación de sync y el libro diario).
+ *
+ * Dinero según el pago original:
+ * - efectivo: `reembolsoCaja` sale de caja (movCaja espejo `movId`);
+ *   si se había recibido menos que el total, primero se extingue la
+ *   diferencia de cobro (`diferenciaExtinguida`) y solo se devuelve
+ *   el efectivo que entró de verdad.
+ * - fiado: `reduccionFiado` baja la deuda y solo el exceso ya abonado
+ *   vuelve en efectivo (`reembolsoCaja`).
+ * - transferencia/tarjeta (ventas viejas): no toca caja; el reembolso
+ *   va por el mismo canal y el libro acredita Banco/Tarjeta.
+ * Cambio: además nace una venta nueva hoy (`ventaNuevaId`) con el
+ * producto que se lleva, por el mismo método de pago; la diferencia
+ * de caja/fiado es el neto de las dos operaciones.
+ *
+ * `id` determinista (venta + estado previo + líneas + cambio): el
+ * doble toque, el reintento y el mismo gesto en dos teléfonos
+ * escriben la misma devolución, el mismo movCaja y la misma venta de
+ * cambio — no se duplica.
+ */
+export interface DevolucionVenta {
+  id: string;
+  /** Cuándo se devolvió (la corrección cuenta en este período). */
+  fecha: string;
+  motivo: string;
+  tipo: 'devolucion' | 'cambio';
+  lineas: LineaDevolucion[];
+  totalDevuelto: number;
+  costoDevuelto: number;
+  gananciaRevertida: number;
+  metodoPago: MetodoPagoVenta;
+  reembolsoCaja: number;
+  reduccionFiado: number;
+  diferenciaExtinguida: number;
+  /** movCaja espejo del reembolso (`mc-<id>`); null si no salió caja. */
+  movId?: string | null;
+  /** Cambio: venta nueva del producto que se llevó. */
+  ventaNuevaId?: string;
+  /** Cambio: total nuevo − total devuelto (con signo). */
+  diferencia?: number;
+}
+
+/** Devoluciones de una venta, lectura defensiva (filas viejas/corruptas). */
+export function devolucionesVenta(v: Venta | null | undefined): DevolucionVenta[] {
+  if (!v || !Array.isArray(v.devoluciones)) return [];
+  return v.devoluciones.filter((d) => d !== null && typeof d === 'object' && typeof d.id === 'string');
+}
+
+/**
+ * Suma de devoluciones de una lista de ventas, opcionalmente solo las
+ * fechadas en un rango (`enRango` sobre la fecha de la devolución, no
+ * la de la venta: la corrección cuenta cuando se devuelve). Las
+ * ventas anuladas no cuentan (no pueden tener devoluciones: anular
+ * con devoluciones está bloqueado en el store).
+ */
+export function sumaDevoluciones(
+  ventas: Venta[],
+  enRango?: (fecha: string) => boolean
+): { total: number; costo: number; ganancia: number; diferenciaExtinguida: number; reembolsoCaja: number } {
+  let total = 0;
+  let costo = 0;
+  let ganancia = 0;
+  let diferenciaExtinguida = 0;
+  let reembolsoCaja = 0;
+  for (const v of ventas) {
+    if (!v || v.anulada) continue;
+    for (const d of devolucionesVenta(v)) {
+      if (enRango && !enRango(d.fecha)) continue;
+      total += n(d.totalDevuelto);
+      costo += n(d.costoDevuelto);
+      ganancia += n(d.gananciaRevertida);
+      diferenciaExtinguida += n(d.diferenciaExtinguida);
+      reembolsoCaja += n(d.reembolsoCaja);
+    }
+  }
+  return {
+    total: m(total),
+    costo: m(costo),
+    ganancia: m(ganancia),
+    diferenciaExtinguida: m(diferenciaExtinguida),
+    reembolsoCaja: m(reembolsoCaja),
+  };
 }
 
 export interface Venta {
@@ -343,7 +545,8 @@ export interface Venta {
    * tecleado) = campos AUSENTES, igual que las ventas viejas: nadie
    * debe leer un 0 como dato. Si faltó dinero y se confirmó igual,
    * va `recibido` sin `vuelto` (nunca un vuelto negativo). La caja
-   * suma `total`, no lo recibido.
+   * suma lo recibido en ese caso (ver `efectivoDeVenta`) y la
+   * diferencia queda registrada, nunca como efectivo.
    */
   recibido?: number;
   vuelto?: number;
@@ -353,6 +556,8 @@ export interface Venta {
    * diseño §4.2). Solo informativo para el jefe.
    */
   precioAnterior?: boolean;
+  /** Devoluciones/cambios con rastro (ver DevolucionVenta). Ausente = ninguna. */
+  devoluciones?: DevolucionVenta[];
 }
 
 /**
@@ -393,4 +598,9 @@ export interface ReporteAnulaciones {
    * dejaba rastro en ningún reporte.
    */
   parciales: { cantidad: number; total: number; porMotivo: AnulacionesPorMotivo[] };
+  /**
+   * Devoluciones/cambios del rango (por fecha de la devolución, no de
+   * la venta): cuántas, cuánto se devolvió y por qué motivo.
+   */
+  devoluciones: { cantidad: number; total: number; porMotivo: AnulacionesPorMotivo[] };
 }

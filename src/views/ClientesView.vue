@@ -23,20 +23,22 @@
             type="tel"
             maxlength="30"
             placeholder="Teléfono"
+            autocomplete="tel"
           />
         </div>
         <div class="u-4d1411da">
           <label class="u-4f571e53" for="cliente-notas">Notas (opcional)</label>
-          <input
+          <textarea
             class="u-16000cc0"
             id="cliente-notas"
             v-model="edicion.notas"
-            type="text"
-            maxlength="120"
-            placeholder="Notas"
+            maxlength="500"
+            rows="3"
+            placeholder="Notas internas: cómo paga, dónde vive, qué acordaron…"
             autocorrect="on"
             autocapitalize="sentences"
-          />
+          ></textarea>
+          <p class="u-3e0d30a7">Solo para ti: no sale en recibos ni en recordatorios.</p>
         </div>
         <div class="u-4d1411da">
           <label class="u-4f571e53" for="cliente-limite">Límite de crédito (opcional)</label>
@@ -48,29 +50,61 @@
             inputmode="decimal"
             maxlength="12"
             placeholder="Vacío = sin límite"
+            autocomplete="off"
           />
           <p class="u-3e0d30a7">
             Tope de lo que puede deber en fiados. Si una venta fiada lo supera, la app avisa y
-            {{ CUENTAS_EMPLEADOS_ACTIVO ? 'el jefe decide' : 'tú decides' }} si la permite.
+            {{ CUENTAS_EMPLEADOS_ACTIVO ? 'el jefe decide' : 'tú decides' }} si la permite: nunca bloquea sin salida
+            (puedes permitirla, cobrarla en efectivo o fiar solo una parte).
+          </p>
+          <p v-if="seleccionado.limiteCredito" class="u-3e0d30a7" data-estado-limite>
+            <template v-if="estadoLimiteSeleccionado.estado === 'excedido'">
+              Ya supera su límite de {{ fmt(seleccionado.limiteCredito) }} por
+              {{ fmt(Math.abs(estadoLimiteSeleccionado.margen)) }}. La próxima venta fiada pedirá tu confirmación.
+            </template>
+            <template v-else-if="estadoLimiteSeleccionado.estado === 'cerca'">
+              Está cerca de su límite de {{ fmt(seleccionado.limiteCredito) }}: le quedan
+              {{ fmt(estadoLimiteSeleccionado.margen) }} de margen.
+            </template>
+            <template v-else>
+              Límite {{ fmt(seleccionado.limiteCredito) }} · margen disponible
+              {{ fmt(estadoLimiteSeleccionado.margen) }}.
+            </template>
           </p>
         </div>
         <button class="btn ok" :disabled="guardandoEdicion" @click="guardarEdicion">
           {{ guardandoEdicion ? 'Guardando…' : 'Guardar datos' }}
         </button>
-        <button
-          class="btn ghost"
-          :disabled="!seleccionado.telefono || clientesStore.saldoDe(seleccionado.id) <= 0"
-          :title="
-            !seleccionado.telefono
-              ? 'Añade el teléfono del cliente para recordarle por WhatsApp'
-              : clientesStore.saldoDe(seleccionado.id) <= 0
-                ? 'El cliente no debe nada ahora'
-                : 'Recordar por WhatsApp'
-          "
-          @click="recordarClientePorWhatsApp"
-        >
-          Recordar por WhatsApp
+        <HistorialCambiosRegistro tabla="clientes" :registro-id="seleccionado.id" />
+        <button v-if="pendientesCliente >= 2" class="btn ok" @click="clienteAbonoTotal = seleccionado">
+          Abonar a la deuda total ({{ fmt(clientesStore.saldoDe(seleccionado.id)) }})
         </button>
+        <!-- Recordatorio de cobro compartible: con teléfono abre su
+             chat; sin teléfono, el selector del sistema deja elegir el
+             contacto. Nada se envía solo. -->
+        <div class="grid2">
+          <button
+            class="btn ghost"
+            :disabled="clientesStore.saldoDe(seleccionado.id) <= 0"
+            :title="
+              clientesStore.saldoDe(seleccionado.id) <= 0
+                ? 'El cliente no debe nada ahora'
+                : seleccionado.telefono
+                  ? 'Recordar por WhatsApp'
+                  : 'Sin teléfono en la ficha: elige el contacto al compartir'
+            "
+            @click="recordarClientePorWhatsApp"
+          >
+            <icon name="share" :size="16"></icon> Recordar por WhatsApp
+          </button>
+          <button
+            class="btn ghost"
+            :disabled="clientesStore.saldoDe(seleccionado.id) <= 0"
+            @click="copiarRecordatorioCliente"
+          >
+            Copiar recordatorio
+          </button>
+        </div>
       </div>
 
       <div class="card">
@@ -79,13 +113,28 @@
         <div v-for="f in fiadosClienteMostrados" :key="f.id" class="item">
           <div class="info u-634a28be">
             <div class="nm">
-              Venta {{ fmtFH(f.fechaVenta) }} · Total {{ fmt(f.total) }} · Abonado {{ fmt(f.abonado) }} ·
+              Venta {{ fmtFH(f.fechaVenta) }} · Total {{ fmt(f.total) }} · Abonado {{ fmt(abonadoDe(f)) }} ·
               <b v-if="saldoPendienteDe(f) > 0" class="neg">Debe {{ fmt(saldoPendienteDe(f)) }}</b>
               <span v-else class="pos">Pagado</span>
             </div>
             <div v-if="f.fechaVencimiento" class="det">
               Vence el {{ fmtFechaCorta(f.fechaVencimiento) }}
               <b v-if="esFiadoVencido(f)" class="neg"> · VENCIDO</b>
+            </div>
+            <div v-else-if="saldoPendienteDe(f) > 0" class="det">
+              Sin fecha de vencimiento
+              <b
+                v-if="
+                  configStore.cfg.diasAvisoFiadoSinVencimiento > 0 &&
+                  diasSinVencimientoDe(f) >= configStore.cfg.diasAvisoFiadoSinVencimiento
+                "
+                class="neg"
+              >
+                · desde hace {{ diasSinVencimientoDe(f) }} días</b
+              >
+            </div>
+            <div v-if="f.prorrogas && f.prorrogas.length" class="det">
+              Vencimiento prorrogado {{ f.prorrogas.length }} {{ plural(f.prorrogas.length, 'vez', 'veces') }}
             </div>
             <ListaAbonosFiado :fiado="f" :permitir-corregir="!esVarianteEmpleado" @corregido="trasAbono" />
           </div>
@@ -102,6 +151,18 @@
             >
               Saldar {{ fmt(saldoPendienteDe(f)) }}
             </button>
+            <button
+              v-if="!esVarianteEmpleado"
+              class="link-btn"
+              :aria-label="
+                (f.fechaVencimiento ? 'Prorrogar el vencimiento' : 'Poner fecha de vencimiento') +
+                ' del fiado de ' +
+                f.cliente
+              "
+              @click="fiadoProrroga = f"
+            >
+              {{ f.fechaVencimiento ? 'Prorrogar' : 'Poner fecha' }}
+            </button>
           </div>
         </div>
         <div v-if="fiadosClienteHayMas" class="hist-mas">
@@ -111,6 +172,8 @@
         </div>
       </div>
       <AbonoFiadoModal :fiado="fiadoAbono" @cerrar="fiadoAbono = null" @registrado="trasAbono" />
+      <AbonoDeudaTotalModal :cliente="clienteAbonoTotal" @cerrar="clienteAbonoTotal = null" @registrado="trasAbono" />
+      <ProrrogarFiadoModal :fiado="fiadoProrroga" @cerrar="fiadoProrroga = null" @registrado="trasAbono" />
     </template>
 
     <!-- LISTA DE CLIENTES -->
@@ -199,6 +262,14 @@
               <span v-if="c.telefono"> · {{ c.telefono }}</span>
             </div>
             <div v-if="c.notas" class="det">{{ c.notas }}</div>
+            <div v-if="c.limiteCredito && estadoLimiteDe(c).estado !== 'con-margen'" class="det">
+              <b class="neg" v-if="estadoLimiteDe(c).estado === 'excedido'">
+                Supera su límite de {{ fmt(c.limiteCredito) }}
+              </b>
+              <span v-else
+                >Cerca de su límite de {{ fmt(c.limiteCredito) }} (margen {{ fmt(estadoLimiteDe(c).margen) }})</span
+              >
+            </div>
           </div>
           <span class="link-btn">Ver ficha →</span>
         </div>
@@ -248,16 +319,20 @@
 import { ref, computed, onMounted, watch } from 'vue';
 import { CUENTAS_EMPLEADOS_ACTIVO } from '../features';
 import { useRoute, useRouter } from 'vue-router';
-import { n } from '../utils/numero';
+import { nDinero } from '../utils/numero';
 import { fmt, fmtFH } from '../utils/formato';
 import { generarTextoRecordatorioCliente } from '../utils/whatsapp';
 import type { Cliente, Fiado } from '../types';
-import { useClientesStore } from '../stores/useClientesStore';
+import { abonadoDe, estadoFiadoDe } from '../types';
+import { useClientesStore, estadoLimiteCredito } from '../stores/useClientesStore';
+import HistorialCambiosRegistro from '../components/HistorialCambiosRegistro.vue';
 import { useUIStore } from '../stores/useUIStore';
-import { useFiadosStore, saldoPendienteDe, esFiadoVencido } from '../stores/useFiadosStore';
+import { useFiadosStore, saldoPendienteDe, esFiadoVencido, diasSinVencimientoDe } from '../stores/useFiadosStore';
 import { useConfigStore } from '../stores/useConfigStore';
 import { useCompartir } from '../composables/useCompartir';
 import AbonoFiadoModal from '../components/AbonoFiadoModal.vue';
+import AbonoDeudaTotalModal from '../components/AbonoDeudaTotalModal.vue';
+import ProrrogarFiadoModal from '../components/ProrrogarFiadoModal.vue';
 import ListaAbonosFiado from '../components/ListaAbonosFiado.vue';
 import { useSaldarFiado } from '../composables/useSaldarFiado';
 import { usePaginacion } from '../composables/usePaginacion';
@@ -272,7 +347,7 @@ const clientesStore = useClientesStore();
 const ui = useUIStore();
 const fiadosStore = useFiadosStore();
 const configStore = useConfigStore();
-const { compartirPorWhatsApp } = useCompartir();
+const { compartirRecordatorioCobro, copiarRecordatorioCobro } = useCompartir();
 const { saldarConDeshacer } = useSaldarFiado();
 const route = useRoute();
 const router = useRouter();
@@ -346,6 +421,14 @@ const fiadosClienteHayMas = computed(() => pagFiadosCliente.hayMas(fiadosCliente
 const fiadosClienteRestantes = computed(() => pagFiadosCliente.restantes(fiadosCliente.value));
 watch(idActual, () => pagFiadosCliente.reset());
 const edicion = ref({ telefono: '', notas: '', limiteCredito: '' });
+const estadoLimiteSeleccionado = computed(() =>
+  seleccionado.value
+    ? estadoLimiteCredito(clientesStore.saldoDe(seleccionado.value.id), seleccionado.value.limiteCredito)
+    : { estado: 'sin-limite' as const, margen: 0 }
+);
+function estadoLimiteDe(c: Cliente) {
+  return estadoLimiteCredito(clientesStore.saldoDe(c.id), c.limiteCredito);
+}
 const guardandoEdicion = ref(false);
 
 async function cargarFichaDesdeRuta() {
@@ -384,6 +467,12 @@ function volverLista() {
 
 // ===== ABONAR / SALDAR DESDE LA FICHA (oleada 2) =====
 const fiadoAbono = ref<Fiado | null>(null);
+const clienteAbonoTotal = ref<Cliente | null>(null);
+const fiadoProrroga = ref<Fiado | null>(null);
+/** Fiados pendientes del cliente: con 2 o más, abonar a la deuda total reparte. */
+const pendientesCliente = computed(
+  () => fiadosCliente.value.filter((f) => estadoFiadoDe(f) === 'pendiente' && saldoPendienteDe(f) > 0).length
+);
 
 /** Tras abonar, la ficha se refresca en el sitio (sin salir de ella). */
 async function trasAbono() {
@@ -473,7 +562,7 @@ async function guardarEdicion() {
   const limiteTexto = edicion.value.limiteCredito.trim();
   let limite: number | null = null;
   if (limiteTexto !== '') {
-    const valor = n(limiteTexto);
+    const valor = nDinero(limiteTexto);
     if (!isFinite(valor) || valor < 0) {
       toastMsg('El límite de crédito debe ser un número mayor que 0 (o vacío = sin límite)', TOAST.BAD);
       return;
@@ -497,22 +586,17 @@ async function guardarEdicion() {
 }
 
 /**
- * Recordar por WhatsApp (#2): abre el compartir con el mensaje ya
- * escrito (saldo total, desde cuándo debe y el vencimiento más
- * cercano). NADA de envío automático: el jefe ve el mensaje y lo
- * envía. Sin teléfono o sin deuda el botón está desactivado.
+ * Texto del recordatorio de cobro del cliente (saldo total, cuántas
+ * compras, desde cuándo y el vencimiento más cercano). null si no debe
+ * nada: no se comparte un recordatorio de $0.
  */
-async function recordarClientePorWhatsApp() {
+function textoRecordatorioCliente(): string | null {
   const c = seleccionado.value;
-  if (!c) return;
-  if (!c.telefono) {
-    toastMsg('Añade el teléfono del cliente para recordarle por WhatsApp', TOAST.WARN);
-    return;
-  }
+  if (!c) return null;
   const saldo = clientesStore.saldoDe(c.id);
   if (saldo <= 0) {
     toastMsg(c.nombre + ' no debe nada ahora', TOAST.WARN);
-    return;
+    return null;
   }
   const pendientes = fiadosCliente.value.filter((f) => saldoPendienteDe(f) > 0);
   const fechaMasAntigua = pendientes
@@ -523,13 +607,33 @@ async function recordarClientePorWhatsApp() {
     .map((f) => f.fechaVencimiento)
     .filter((v): v is string => !!v)
     .sort()[0];
-  const texto = generarTextoRecordatorioCliente({
+  return generarTextoRecordatorioCliente({
     nombreTienda: configStore.cfg.nombre || 'Tienda Pro',
     cliente: c.nombre,
     saldoTotal: saldo,
     fechaMasAntigua: fechaMasAntigua || null,
     vencimientoMasCercano: vencimientoMasCercano || null,
+    cantidadFiados: pendientes.length,
+    vencido: pendientes.some((f) => esFiadoVencido(f)),
   });
-  await compartirPorWhatsApp(texto, c.telefono);
+}
+
+/**
+ * Recordar por WhatsApp (#2): abre el compartir con el mensaje ya
+ * escrito. Con teléfono en la ficha va a su chat; sin teléfono, el
+ * selector del sistema (o WhatsApp) deja elegir el contacto. NADA de
+ * envío automático: el jefe ve el mensaje y lo envía.
+ */
+async function recordarClientePorWhatsApp() {
+  const texto = textoRecordatorioCliente();
+  if (!texto || !seleccionado.value) return;
+  await compartirRecordatorioCobro(texto, seleccionado.value.telefono || undefined);
+}
+
+/** El mismo recordatorio al portapapeles, para pegarlo donde sea. */
+async function copiarRecordatorioCliente() {
+  const texto = textoRecordatorioCliente();
+  if (!texto) return;
+  await copiarRecordatorioCobro(texto);
 }
 </script>

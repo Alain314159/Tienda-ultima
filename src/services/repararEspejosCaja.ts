@@ -50,6 +50,17 @@
  *   reparada viaja por sync como cualquier escritura normal.
  * - Huérfanos (espejo cuya fuente ya no existe): no se tocan; libro y
  *   pantalla ya lo cuentan igual como ajuste de caja.
+ * - Huella de verificación (z16 frente 3): tras verificar/reparar se
+ *   guarda en `syncMeta` una huella local (conteos de las 3 tablas +
+ *   máximo id de `cambios`). Si al arrancar la huella coincide, nada
+ *   se escribió desde la última verificación — toda escritura de
+ *   negocio, local o remota aplicada, deja entrada en `cambios` en
+ *   su misma transacción — y se salta la lectura entera de
+ *   gastos/fiados/movCaja. Si algo cambió, se verifica y repara
+ *   como siempre antes de la primera sync. La huella es local (no
+ *   viaja ni entra en respaldo) y solo avanza tras verificar con
+ *   éxito dentro de la misma transacción: un apagón a mitad deja la
+ *   huella vieja y el próximo arranque vuelve a verificar.
  */
 import { db } from '../db';
 import type { Fiado, Gasto, MovCaja } from '../types';
@@ -338,26 +349,73 @@ export function repararEspejosEnDatos(datos: DatosEspejos): DatosEspejos {
 }
 
 /**
- * Reparación al arrancar: lee gastos/fiados/movCaja, planifica y, solo
- * si hay algo roto, lo escribe en una transacción (con `cambios` en el
- * alcance para que el gancho de seguimiento registre cada fila y viaje
- * por sync). Devuelve cuántas fuentes se repararon; 0 = no se escribió
- * nada. Si la BD no se puede leer, lanza y el arranque sigue (la caja
+ * Reparación al arrancar: si la huella guardada coincide, no lee
+ * nada (ver cabecera). Si no, lee gastos/fiados/movCaja, planifica
+ * y, solo si hay algo roto, lo escribe en una transacción (con
+ * `cambios` en el alcance para que el gancho de seguimiento
+ * registre cada fila y viaje por sync). Devuelve cuántas fuentes
+ * se repararon; 0 = ningún espejo roto (solo se actualiza la huella
+ * local en `syncMeta`, sin filas de negocio ni entradas de sync).
+ * Si la BD no se puede leer, lanza y el arranque sigue (la caja
  * queda como estaba hasta el próximo arranque).
  */
+const CLAVE_HUELLA_ESPEJOS = 'espejos_huella_v1';
+
+interface HuellaEspejos {
+  gastos: number;
+  fiados: number;
+  movCaja: number;
+  maxCambio: number;
+}
+
+async function huellaActual(): Promise<HuellaEspejos> {
+  const [gastos, fiados, movCaja, ultimoCambio] = await Promise.all([
+    db.gastos.count(),
+    db.fiados.count(),
+    db.movCaja.count(),
+    db.cambios.orderBy('id').last(),
+  ]);
+  return { gastos, fiados, movCaja, maxCambio: ultimoCambio?.id ?? 0 };
+}
+
+function esHuella(v: unknown): v is HuellaEspejos {
+  if (!v || typeof v !== 'object') return false;
+  const h = v as Record<string, unknown>;
+  return ['gastos', 'fiados', 'movCaja', 'maxCambio'].every(
+    (k) => typeof h[k] === 'number' && Number.isFinite(h[k] as number)
+  );
+}
+
 export async function repararEspejosCaja(): Promise<number> {
-  return db.transaction('rw', [db.gastos, db.fiados, db.movCaja, db.cambios], async () => {
+  return db.transaction('rw', [db.gastos, db.fiados, db.movCaja, db.cambios, db.syncMeta], async () => {
+    const huella = await huellaActual();
+    const guardada = (await db.syncMeta.get(CLAVE_HUELLA_ESPEJOS))?.value;
+    if (
+      esHuella(guardada) &&
+      guardada.gastos === huella.gastos &&
+      guardada.fiados === huella.fiados &&
+      guardada.movCaja === huella.movCaja &&
+      guardada.maxCambio === huella.maxCambio
+    ) {
+      return 0;
+    }
     const [gastos, fiados, movCaja] = await Promise.all([
       db.gastos.toArray(),
       db.fiados.toArray(),
       db.movCaja.toArray(),
     ]);
     const plan = planReparacionEspejos({ gastos, fiados, movCaja });
-    if (plan.reparados === 0) return 0;
-    for (const mv of plan.movCajaPoner) await db.movCaja.put(mv);
-    for (const id of plan.movCajaBorrar) await db.movCaja.delete(id);
-    for (const g of plan.gastosPoner) await db.gastos.put(g);
-    for (const f of plan.fiadosPoner) await db.fiados.put(f);
+    if (plan.reparados > 0) {
+      for (const mv of plan.movCajaPoner) await db.movCaja.put(mv);
+      for (const id of plan.movCajaBorrar) await db.movCaja.delete(id);
+      for (const g of plan.gastosPoner) await db.gastos.put(g);
+      for (const f of plan.fiadosPoner) await db.fiados.put(f);
+    }
+    // La huella que se guarda es la de DESPUÉS de reparar (conteos y
+    // entradas de cambios que la propia reparación creó), leída en
+    // la misma transacción: el próximo arranque sin escrituras la
+    // encuentra igual y no relee las 3 tablas.
+    await db.syncMeta.put({ clave: CLAVE_HUELLA_ESPEJOS, value: await huellaActual() });
     return plan.reparados;
   });
 }

@@ -335,7 +335,7 @@ describe('M10b: búsqueda global con conteo, "Ver todos" y mínimo de 2 caracter
   it('sin escribir, el aviso indica el mínimo de 2 caracteres', async () => {
     const w = montar(GlobalSearch, { abierto: true, state: {} });
     await flushPromises();
-    expect(w.text()).toContain('mínimo 2 caracteres');
+    expect(w.text()).toContain('Busca productos, clientes');
     w.unmount();
   });
 });

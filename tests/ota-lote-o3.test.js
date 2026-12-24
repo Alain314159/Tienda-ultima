@@ -22,7 +22,7 @@ const mocks = vi.hoisted(() => ({
   cargarEstadoOta: vi.fn(),
   comprobarActualizacion: vi.fn(),
   descargarActualizacion: vi.fn(),
-  volverVersionApk: vi.fn(),
+  volverVersionAnterior: vi.fn(),
   versionInstalada: vi.fn(),
   manifiestoGuardado: vi.fn(),
   descargaGuardada: vi.fn(),
@@ -75,7 +75,7 @@ vi.mock('../src/sync/ota', async (importOriginal) => {
     cargarEstadoOta: mocks.cargarEstadoOta,
     comprobarActualizacion: mocks.comprobarActualizacion,
     descargarActualizacion: mocks.descargarActualizacion,
-    volverVersionApk: mocks.volverVersionApk,
+    volverVersionAnterior: mocks.volverVersionAnterior,
     versionInstalada: mocks.versionInstalada,
     manifiestoGuardado: mocks.manifiestoGuardado,
     descargaGuardada: mocks.descargaGuardada,
@@ -153,7 +153,7 @@ beforeEach(async () => {
   mocks.descargaGuardada.mockResolvedValue(null);
   mocks.comprobarActualizacion.mockResolvedValue({ disponible: false, motivo: 'actualizado' });
   mocks.descargarActualizacion.mockResolvedValue({ ok: true, bundleId: '6.1.0' });
-  mocks.volverVersionApk.mockResolvedValue(true);
+  mocks.volverVersionAnterior.mockResolvedValue({ destino: 'anterior', version: '6.0.1' });
   mocks.rechazarDescargaDatos.mockResolvedValue(undefined);
   await flushPromises();
 });
@@ -206,7 +206,7 @@ describe('O3: el panel muestra el estado OTA', () => {
     await flushPromises();
     expect(boton(w, 'Buscar actualizaciones')).toBeNull();
     expect(boton(w, 'Descargar actualización')).toBeNull();
-    expect(boton(w, 'Volver a la versión del APK')).toBeNull();
+    expect(boton(w, 'Volver a la versión anterior')).toBeNull();
     // La explicación sí queda: en web la app se actualiza al recargar.
     expect(w.text()).toContain('En el navegador la app se actualiza sola');
     w.unmount();
@@ -315,7 +315,7 @@ describe('O3: descargar, pausar y reanudar', () => {
   });
 });
 
-describe('O3: datos móviles (pregunta una vez)', () => {
+describe('O3: datos móviles (pregunta solo con el ajuste activo)', () => {
   it('pregunta en el panel; Sí descarga con datos, No lo rechaza y queda guardado', async () => {
     mocks.manifiestoGuardado.mockResolvedValue(MANIFIESTO);
     mocks.estadoOta.value.disponible = true;
@@ -347,34 +347,35 @@ describe('O3: datos móviles (pregunta una vez)', () => {
     await boton(w, 'No, ahora no')?.trigger('click');
     await flushPromises();
     expect(mocks.rechazarDescargaDatos).toHaveBeenCalledWith('6.1.0');
-    expect(w.text()).toContain('No se descargará con datos móviles');
+    expect(w.text()).toContain('no se descargará con datos móviles');
+    expect(w.text()).toContain('cuando haya conexión WiFi');
     expect(w.text()).not.toContain('Descargar con datos móviles');
     w.unmount();
   });
 });
 
-describe('O3: volver a la versión del APK', () => {
+describe('O3: volver a la versión anterior', () => {
   it('solo aparece si se usa un bundle OTA; pide confirmación y vuelve', async () => {
     mocks.estadoOta.value.bundleActual = '6.1.0';
     const w = montar();
     await flushPromises();
-    expect(boton(w, 'Volver a la versión del APK')).not.toBeNull();
-    await boton(w, 'Volver a la versión del APK')?.trigger('click');
+    expect(boton(w, 'Volver a la versión anterior')).not.toBeNull();
+    await boton(w, 'Volver a la versión anterior')?.trigger('click');
     await flushPromises();
     const ui = useUIStore();
     expect(ui.confirm.activo).toBe(true);
-    expect(ui.confirm.titulo).toContain('Volver a la versión del APK');
+    expect(ui.confirm.titulo).toContain('Volver a la versión anterior');
     ui.okConfirm();
     await flushPromises();
-    expect(mocks.volverVersionApk).toHaveBeenCalledTimes(1);
-    expect(w.text()).toContain('Se volverá a la versión del APK al reiniciar');
+    expect(mocks.volverVersionAnterior).toHaveBeenCalledTimes(1);
+    expect(w.text()).toContain('Se volverá a la versión 6.0.1 al reiniciar');
     w.unmount();
   });
 
   it('no aparece si se usa el bundle del APK', async () => {
     const w = montar();
     await flushPromises();
-    expect(boton(w, 'Volver a la versión del APK')).toBeNull();
+    expect(boton(w, 'Volver a la versión anterior')).toBeNull();
     w.unmount();
   });
 });

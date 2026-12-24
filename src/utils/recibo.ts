@@ -103,13 +103,13 @@ export function detallePago(d: DatosReciboVenta): { recibido: number; vuelto: nu
  * precios: *negritas* y _cursiva_). Despacha al texto de abono cuando
  * el recibo es de un abono. Ejemplo (venta):
  *
- * 🧾 *TIENDA PRO*
- * _Recibo · 06/12/26 21:24_
+ * *TIENDA PRO*
+ * _Recibo de venta · 06/12/26 21:24_
  *
  * • Refresco × 2 — $50.00
  * • Aceite × 1 — $120.00
  *
- * Total: $170.00
+ * *Total: $170.00*
  * Pago: Efectivo
  * Recibido: $200.00
  * Vuelto: $30.00
@@ -124,8 +124,8 @@ export function generarTextoRecibo(d: DatosRecibo): string {
   const { recibido, vuelto, falta } = detallePago(d);
 
   const lineas: string[] = [];
-  lineas.push('🧾 *' + nombre.toUpperCase() + '*');
-  lineas.push('_Recibo' + (fecha ? ' · ' + fecha : '') + '_');
+  lineas.push('*' + nombre.toUpperCase() + '*');
+  lineas.push('_Recibo de venta' + (fecha ? ' · ' + fecha : '') + '_');
   lineas.push('');
 
   for (const it of d.venta.items) {
@@ -142,7 +142,7 @@ export function generarTextoRecibo(d: DatosRecibo): string {
   }
 
   lineas.push('');
-  lineas.push('Total: ' + fmt(d.venta.total));
+  lineas.push('*Total: ' + fmt(d.venta.total) + '*');
   lineas.push('Pago: ' + etiquetaMetodoPagoRecibo(metodo));
   if (metodo === 'fiado' && (d.cliente || '').trim()) lineas.push('Cliente: ' + d.cliente!.trim());
   if (recibido > 0) lineas.push('Recibido: ' + fmt(recibido));
@@ -160,7 +160,7 @@ export function generarTextoRecibo(d: DatosRecibo): string {
  * listo para WhatsApp: quién pagó, cuánto, cuánto queda por pagar y la
  * fecha. Ejemplo:
  *
- * 🧾 *TIENDA PRO*
+ * *TIENDA PRO*
  * _Recibo de abono · 07/12/26 10:30_
  *
  * Cliente: María
@@ -176,16 +176,16 @@ export function generarTextoReciboAbono(a: DatosAbonoRecibo, nombreTienda: strin
   const nombre = (nombreTienda || 'Tienda Pro').trim() || 'Tienda Pro';
   const fecha = fmtFH(a.fecha);
   const lineas: string[] = [];
-  lineas.push('🧾 *' + nombre.toUpperCase() + '*');
+  lineas.push('*' + nombre.toUpperCase() + '*');
   lineas.push('_Recibo de abono' + (fecha ? ' · ' + fecha : '') + '_');
   lineas.push('');
   lineas.push('Cliente: ' + (a.cliente || '').trim());
   const fechaVenta = fmtFecha(a.fechaVenta);
   if (fechaVenta) lineas.push('Venta del: ' + fechaVenta);
-  lineas.push('Abono: ' + fmt(a.monto));
+  lineas.push('*Abono: ' + fmt(a.monto) + '*');
   lineas.push('Total del fiado: ' + fmt(a.totalFiado));
   lineas.push('Abonado: ' + fmt(a.abonadoTotal));
-  lineas.push('Queda por pagar: ' + fmt(a.saldoRestante));
+  lineas.push('*Queda por pagar: ' + fmt(a.saldoRestante) + '*');
   if ((a.nota || '').trim()) lineas.push('Nota: ' + a.nota!.trim());
   lineas.push('');
   lineas.push(a.saldoRestante > EPSILON_DINERO ? '¡Gracias por su pago!' : '¡Fiado pagado, gracias!');

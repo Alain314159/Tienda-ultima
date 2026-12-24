@@ -8,14 +8,16 @@
         <DialogTitle as="div" class="modal-title">
           <icon name="receipt" :size="20"></icon> {{ esAbono ? 'Recibo de abono' : 'Recibo de venta' }}
         </DialogTitle>
-        <DialogDescription class="sr-only">
-          Recibo listo para compartir por WhatsApp o copiar como texto.
-        </DialogDescription>
+        <DialogDescription class="sr-only"> Recibo listo para compartir o copiar como texto. </DialogDescription>
 
         <pre class="recibo-texto">{{ textoRecibo }}</pre>
+        <p class="recibo-ayuda">
+          Compartir abre el selector del teléfono: elige WhatsApp u otra app y envíalo tú. Si el teléfono no puede
+          compartir, el texto se copia al portapapeles.
+        </p>
 
         <button class="btn pri" @click="compartirRecibo">
-          <icon name="share" :size="16" color="#fff"></icon> Compartir por WhatsApp
+          <icon name="share" :size="16" color="#fff"></icon> Compartir recibo
         </button>
         <button class="btn ghost" @click="copiarRecibo">
           <icon name="file" :size="16" :color="mutColor"></icon> Copiar texto
@@ -70,7 +72,7 @@ function deshacerVenta() {
 /** El recibo que se muestra es de un abono (no de una venta). */
 const esAbono = computed(() => !!ui.reciboDatos && esReciboAbono(ui.reciboDatos));
 
-const mutColor = computed(() => (configStore.tema === 'dark' ? '#94a3b8' : '#6b7280'));
+const mutColor = computed(() => (configStore.temaEfectivo === 'dark' ? '#94a3b8' : '#6b7280'));
 </script>
 
 <style scoped>
@@ -78,12 +80,20 @@ const mutColor = computed(() => (configStore.tema === 'dark' ? '#94a3b8' : '#6b7
   white-space: pre-wrap;
   overflow-wrap: break-word;
   font-family: inherit;
-  font-size: 0.85rem;
-  line-height: 1.5;
+  font-size: 0.9rem;
+  line-height: 1.55;
   background: var(--bg);
   border: 1px solid var(--brd);
+  border-left: 4px solid var(--pri);
   border-radius: var(--r-sm);
-  padding: 0.7rem 0.8rem;
-  margin: 0.5rem 0 0.8rem;
+  padding: 0.8rem 0.9rem;
+  margin: 0.5rem 0 0.6rem;
+}
+
+.recibo-ayuda {
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: var(--mut);
+  margin: 0 0 0.8rem;
 }
 </style>

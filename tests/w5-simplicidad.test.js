@@ -442,7 +442,7 @@ describe('W5: cierre de día sin empleados — sin teatro de 4 pasos', () => {
     // Oleada 1 caja: cerrar el día y cerrar el período son tarjetas
     // separadas, sin asistente numerado.
     expect(w.text()).toContain('Cerrar el día');
-    expect(w.text()).toContain('no cierra el período');
+    expect(w.text()).toContain('No cierra el período');
     expect(w.text()).toContain('Cerrar el período');
     expect(w.text()).not.toContain('1 · Arquear la caja');
     expect(w.text()).not.toContain('4 · Cerrar el período');
@@ -464,8 +464,11 @@ describe('W5: «La tienda ahora mismo» en local no miente sobre la presencia', 
 
 describe('W5 §11: Ajustes son 6 secciones (+ Borrar aparte)', () => {
   it('el menú tiene 6 filas de sección y Borrar es una acción aparte', () => {
+    // Multi-tienda (2026-12-24): la entrada «Tiendas» aparece una sola
+    // vez en pantalla (destacada con >1 tienda, discreta con 1), pero
+    // en el fuente son dos renderizados excluyentes: 6 + 2.
     const filas = leer('src/components/AjustesModal.vue').match(/data-menu="/g) ?? [];
-    expect(filas).toHaveLength(6);
+    expect(filas).toHaveLength(8);
     expect(leer('src/components/AjustesModal.vue')).not.toContain('MENÚ (7 secciones)');
     expect(leer('docs/MANUAL-USUARIO.md')).toContain('menú corto de 6 filas');
   });

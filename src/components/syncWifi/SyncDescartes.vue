@@ -15,6 +15,7 @@ import { toastMsg } from '../../utils/toast';
 import { fmtUltimaSync } from '../../utils/formato';
 import { restaurarDescarte, NOMBRES_TABLAS_DESCARTES } from '../../sync/descartes';
 import type { Descarte } from '../../sync/tipos';
+import type { RegistroSinSubir } from '../../sync/cuarentenaAcciones';
 
 defineProps<{
   descartes: Descarte[];
@@ -26,8 +27,21 @@ defineProps<{
   rechazadosServidor?: number;
   /** Clientes duplicados fusionados (oleada 1, punto 2). */
   fusionados?: number;
+  /**
+   * Registros que la nube rechazó y siguen sin subir, ya descritos.
+   * Solo los pasa «Nube y sincronización»: resolverlos es cosa de la
+   * nube, no del WiFi. Sin esta lista se conserva el conteo de antes.
+   */
+  sinSubir?: RegistroSinSubir[];
+  /** Una acción sobre un registro sin subir está en curso. */
+  ocupadoSinSubir?: boolean;
 }>();
-const emit = defineEmits<{ (e: 'restaurado'): void; (e: 'mas'): void }>();
+const emit = defineEmits<{
+  (e: 'restaurado'): void;
+  (e: 'mas'): void;
+  (e: 'reintentar-sin-subir', registro: RegistroSinSubir): void;
+  (e: 'descartar-sin-subir', registro: RegistroSinSubir): void;
+}>();
 
 async function restaurar(d: Descarte): Promise<void> {
   // W-M4: restaurarDescarte conserva la versión reemplazada como
@@ -40,13 +54,54 @@ async function restaurar(d: Descarte): Promise<void> {
 </script>
 
 <template>
-  <template v-if="descartes.length || invalidos || rechazadosServidor || fusionados">
-    <p class="sync-paso">Versiones más antiguas que perdieron. Puedes volver a ponerlas:</p>
+  <template v-if="descartes.length || invalidos || rechazadosServidor || fusionados || sinSubir?.length">
+    <p v-if="descartes.length" class="sync-paso">Versiones más antiguas que perdieron. Puedes volver a ponerlas:</p>
+    <div v-if="sinSubir?.length" class="sin-subir" data-sin-subir>
+      <p class="sync-paso">
+        <b>Sin subir a la nube.</b> La nube no aceptó
+        {{ sinSubir.length === 1 ? 'este registro' : 'estos ' + sinSubir.length + ' registros' }}: sigue guardado en
+        este teléfono, pero la copia fuera está incompleta hasta que suba. Puedes reintentarlo ahora o descartarlo de
+        esta lista si aceptas que no suba; descartarlo no borra nada de este teléfono.
+      </p>
+      <article v-for="r in sinSubir" :key="r.tabla + r.id" class="sin-subir-item">
+        <div class="sin-subir-txt">
+          <b>{{ r.etiquetaTabla }} · {{ r.descripcion }}</b>
+          <small>
+            Sin subir desde {{ fmtUltimaSync(r.desde) }} ·
+            {{
+              r.agotado
+                ? 'ya no se reintenta solo'
+                : r.intentos === 1
+                  ? '1 intento sin éxito; se seguirá reintentando'
+                  : r.intentos + ' intentos sin éxito; se seguirá reintentando'
+            }}
+          </small>
+        </div>
+        <div class="sin-subir-acciones">
+          <button
+            type="button"
+            class="sin-subir-reintentar"
+            :disabled="ocupadoSinSubir"
+            @click="emit('reintentar-sin-subir', r)"
+          >
+            Reintentar ahora
+          </button>
+          <button
+            type="button"
+            class="sin-subir-descartar"
+            :disabled="ocupadoSinSubir"
+            @click="emit('descartar-sin-subir', r)"
+          >
+            Descartar
+          </button>
+        </div>
+      </article>
+    </div>
     <p v-if="invalidos" class="sync-paso sync-aviso">
       Además hay {{ invalidos }} {{ invalidos === 1 ? 'versión descartada' : 'versiones descartadas' }} por inválida(s)
       que no se {{ invalidos === 1 ? 'puede' : 'pueden' }} restaurar (datos que nunca debieron aplicarse).
     </p>
-    <p v-if="rechazadosServidor" class="sync-paso sync-aviso">
+    <p v-if="rechazadosServidor && !sinSubir?.length" class="sync-paso sync-aviso">
       La nube no aceptó {{ rechazadosServidor }} {{ rechazadosServidor === 1 ? 'cosa' : 'cosas' }} al subir: siguen
       guardadas en este teléfono y no cuentan como copia fuera hasta que suban.
     </p>
@@ -112,5 +167,65 @@ async function restaurar(d: Descarte): Promise<void> {
   background: transparent;
   border: 1px solid var(--brd);
   border-radius: var(--r-sm);
+}
+
+/* Sin subir a la nube: ámbar de aviso (no rojo: el dato sigue aquí),
+   tarjetas con borde y botones planos, sin brillo. */
+.sin-subir {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.sin-subir-item {
+  padding: 10px 12px;
+  background: var(--card-2);
+  border: 1px solid var(--brd);
+  border-left: 4px solid var(--warn);
+  border-radius: var(--r-sm);
+}
+
+.sin-subir-txt {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
+
+.sin-subir-txt small {
+  color: var(--warn-txt);
+}
+
+.sin-subir-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.sin-subir-acciones button {
+  padding: 7px 12px;
+  font-weight: 600;
+  cursor: pointer;
+  border-radius: var(--r-sm);
+}
+
+.sin-subir-acciones button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.sin-subir-reintentar {
+  color: var(--pri-txt);
+  background: transparent;
+  border: 1px solid var(--pri);
+}
+
+.sin-subir-descartar {
+  color: var(--bad-txt);
+  background: transparent;
+  border: 1px solid var(--brd);
 }
 </style>

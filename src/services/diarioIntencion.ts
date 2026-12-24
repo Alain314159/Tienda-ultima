@@ -6,8 +6,8 @@
  * ANTES de tocar la BD y se persiste en localStorage con la huella
  * del carrito; un reintento con la misma huella reutiliza el id y
  * comprueba si ya quedó guardada, así nunca se cobra dos veces.
- * Compra, abono, gasto, arqueo y retiro solo tenían anti-doble-toque
- * en memoria: un apagón tras confirmar (o un timeout sin confirmar)
+ * Compra, abono, gasto, arqueo, retiro, añadir inversión y
+ * capitalizar ganancias solo tenían anti-doble-toque en memoria: un apagón tras confirmar (o un timeout sin confirmar)
  * dejaba al usuario sin saber si se guardó, y reintentar duplicaba
  * dinero o stock. Este servicio generaliza el patrón del cobro:
  *
@@ -50,8 +50,10 @@ import { db } from '../db';
 import { genId } from '../utils/id';
 import { n, m, nDinero } from '../utils/numero';
 import { Log } from './logger';
+import { claveLocal, esClavePrefijoDeTienda, tiendaCargada } from './registroTiendas';
 
-export type TipoIntencion = 'venta' | 'abono' | 'compra' | 'gasto' | 'arqueo' | 'retiro';
+export type TipoIntencion =
+  'venta' | 'abono' | 'abonoTotal' | 'compra' | 'gasto' | 'arqueo' | 'retiro' | 'aporte' | 'capitalizar';
 
 export interface Intencion {
   tipo: TipoIntencion;
@@ -70,8 +72,15 @@ export interface Intencion {
 /** Prefijo de las claves del diario en localStorage. */
 export const PREFIJO_INTENCION = 'intencionPro:';
 
-/** Clave histórica de la venta en curso (P0-2+3): no renombrar. */
-export const CLAVE_VENTA_EN_CURSO = 'ventaEnCursoPro';
+/**
+ * Tienda de esta carga (multi-tienda): el diario es de la tienda
+ * abierta, como su base. Fuera de la principal cada clave del diario
+ * lleva `:<tiendaId>` al final; en la principal, las históricas.
+ */
+const ID_TIENDA_DIARIO = tiendaCargada().id;
+
+/** Clave de la venta en curso (P0-2+3): histórica en la principal, con sufijo en las demás. */
+export const CLAVE_VENTA_EN_CURSO = claveLocal('ventaEnCursoPro', ID_TIENDA_DIARIO);
 
 /**
  * Clave del diario para una operación. El abono lleva el fiado como
@@ -80,7 +89,12 @@ export const CLAVE_VENTA_EN_CURSO = 'ventaEnCursoPro';
  */
 export function claveIntencion(tipo: TipoIntencion, sufijo?: string): string {
   if (tipo === 'venta') return CLAVE_VENTA_EN_CURSO;
-  return PREFIJO_INTENCION + tipo + (sufijo ? ':' + sufijo : '');
+  return claveLocal(PREFIJO_INTENCION + tipo + (sufijo ? ':' + sufijo : ''), ID_TIENDA_DIARIO);
+}
+
+/** ¿Es una clave del diario de ESTA tienda? (venta histórica o prefijo propio). */
+function esClaveDelDiario(clave: string): boolean {
+  return clave === CLAVE_VENTA_EN_CURSO || esClavePrefijoDeTienda(clave, [PREFIJO_INTENCION], ID_TIENDA_DIARIO);
 }
 
 /** Huella estable de una operación a partir de sus partes ya normalizadas. */
@@ -124,6 +138,10 @@ export const idMovDeArqueo = (arqueoId: string): string => 'mc-arq-' + arqueoId;
 export const idFiadoDeVenta = (ventaId: string): string => 'f-' + ventaId;
 /** Abono inicial del fiado parcial («fiar lo que falta»). */
 export const idAbonoInicialDeVenta = (ventaId: string): string => 'ab-inicial-' + ventaId;
+/** Mitad retiro del par de «Capitalizar ganancias» (id = traspasoId). */
+export const idRetiroDeCapitalizacion = (traspasoId: string): string => 'r-trasp-' + traspasoId;
+/** Mitad inversión del par de «Capitalizar ganancias» (id = traspasoId). */
+export const idAporteDeCapitalizacion = (traspasoId: string): string => 'k-trasp-' + traspasoId;
 /** movCaja espejo del abono inicial del fiado parcial. */
 export const idMovInicialDeVenta = (ventaId: string): string => 'mc-inicial-' + ventaId;
 
@@ -218,7 +236,7 @@ export function prepararIntencion(datos: {
   return { id: intencion.id, reutilizada: false };
 }
 
-/** Todas las intenciones vivas en este teléfono (diario + venta histórica). */
+/** Todas las intenciones vivas de ESTA tienda (diario + venta en curso). Las de otra tienda se quedan para cuando se abra esa tienda: reconciliarlas contra esta base las descartaría o las completaría mal. */
 export function listarIntenciones(): { clave: string; intencion: Intencion }[] {
   const ls = almacenamiento();
   if (!ls) return [];
@@ -227,7 +245,7 @@ export function listarIntenciones(): { clave: string; intencion: Intencion }[] {
     for (let i = 0; i < ls.length; i++) {
       const clave = ls.key(i);
       if (!clave) continue;
-      if (clave !== CLAVE_VENTA_EN_CURSO && !clave.startsWith(PREFIJO_INTENCION)) continue;
+      if (!esClaveDelDiario(clave)) continue;
       const intencion = leerIntencion(clave);
       if (intencion) out.push({ clave, intencion });
     }
@@ -237,7 +255,7 @@ export function listarIntenciones(): { clave: string; intencion: Intencion }[] {
   return out;
 }
 
-/** Borra todo el diario (borrado total / restaurar respaldo: otra tienda, otro diario). */
+/** Borra el diario de ESTA tienda (borrado total / restaurar respaldo). El de las demás tiendas no se toca. */
 export function purgarIntenciones(): void {
   const ls = almacenamiento();
   if (!ls) return;
@@ -245,7 +263,7 @@ export function purgarIntenciones(): void {
     const claves: string[] = [];
     for (let i = 0; i < ls.length; i++) {
       const clave = ls.key(i);
-      if (clave && (clave === CLAVE_VENTA_EN_CURSO || clave.startsWith(PREFIJO_INTENCION))) claves.push(clave);
+      if (clave && esClaveDelDiario(clave)) claves.push(clave);
     }
     for (const clave of claves) ls.removeItem(clave);
   } catch {
@@ -266,11 +284,43 @@ async function quedoGuardada(intencion: Intencion): Promise<boolean> {
       return (await db.arqueos.get(intencion.id)) != null;
     case 'retiro':
       return (await db.retiros.get(intencion.id)) != null;
+    case 'aporte':
+      return (await db.capital.get(intencion.id)) != null;
+    case 'capitalizar': {
+      // El id de la intención es el traspasoId del par: quedó guardada
+      // si existe alguna de sus dos mitades derivadas. La transacción
+      // local escribe ambas o ninguna; una sola mitad solo llega por
+      // sincronización y la resuelve la reparación de registro
+      // incompleto en Caja, no un re-registro a ciegas.
+      const [retiro, aporte] = await Promise.all([
+        db.retiros.get(idRetiroDeCapitalizacion(intencion.id)),
+        db.capital.get(idAporteDeCapitalizacion(intencion.id)),
+      ]);
+      return retiro != null || aporte != null;
+    }
     case 'abono': {
       const fiadoId = intencion.extra?.fiadoId;
       if (!fiadoId) return false;
       const fiado = await db.fiados.get(fiadoId);
       return !!fiado && (fiado.abonos || []).some((a) => a.id === intencion.id);
+    }
+    case 'abonoTotal': {
+      // El id de la intención es el grupo: cada parte lleva ese
+      // `grupoAbonoId` en su fiado. La transacción escribe todas las
+      // partes o ninguna, así que basta encontrar una.
+      let fiadoIds: unknown = [];
+      try {
+        fiadoIds = JSON.parse(intencion.extra?.fiadoIds || '[]');
+      } catch {
+        return false;
+      }
+      if (!Array.isArray(fiadoIds)) return false;
+      for (const fiadoId of fiadoIds) {
+        if (typeof fiadoId !== 'string') continue;
+        const fiado = await db.fiados.get(fiadoId);
+        if (fiado && (fiado.abonos || []).some((a) => a.grupoAbonoId === intencion.id)) return true;
+      }
+      return false;
     }
   }
 }
@@ -285,11 +335,11 @@ function retirarCarritoDeVentaGuardada(huella: string): void {
   const ls = almacenamiento();
   if (!ls) return;
   try {
-    const raw = ls.getItem('carritoPro');
+    const raw = ls.getItem(claveLocal('carritoPro', ID_TIENDA_DIARIO));
     if (!raw) return;
     const items = JSON.parse(raw) as unknown;
     if (Array.isArray(items) && huellaCarrito(items as Parameters<typeof huellaCarrito>[0]) === huella) {
-      ls.removeItem('carritoPro');
+      ls.removeItem(claveLocal('carritoPro', ID_TIENDA_DIARIO));
     }
   } catch {
     // Carrito ilegible: lo resuelve la restauración del arranque.

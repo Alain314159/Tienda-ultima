@@ -10,9 +10,18 @@
  *
  * Idempotente: una fila con al menos una entrada (propia o aplicada, da
  * igual) no se toca; correrlo dos veces no duplica nada. Cada tabla se
- * reconcilia en una sola transacción (`[tabla, 'cambios']`): la lectura de
- * filas, la comprobación y la escritura de las entradas que faltan son
- * atómicas entre sí, así que dos arranques a la vez tampoco duplican.
+ * reconcilia en una sola transacción (`[tabla, 'cambios']`): la
+ * comprobación y la escritura de las entradas que faltan son atómicas
+ * entre sí, así que dos arranques a la vez tampoco duplican.
+ *
+ * Sin leer el historial (z16 frente 2): la comprobación va por CLAVES
+ * — `primaryKeys()` de la tabla contra las claves únicas del índice
+ * `[tabla+registroId]` de `cambios` — sin deserializar ni una fila
+ * (una venta con sus ítems pesaba lo mismo que su id). Solo las
+ * huérfanas se leen (`bulkGet`), para su marca de fecha. Es exacto,
+ * no una marca de agua: una huérfana creada por cualquier camino sin
+ * registrar se recupera en el siguiente arranque igual que antes,
+ * también tras restaurar/importar o con el cursor ya avanzado.
  *
  * La marca (`ts`) de la entrada recuperada es la fecha propia de la fila
  * (`fecha`, `fechaApertura`, `fechaCierre` o `fechaInicio`), o 0 si no
@@ -28,7 +37,7 @@
  * es -1, la próxima vuelta envía el estado completo de todos modos y la
  * entrada recuperada solo afina la marca con la que viaja cada fila.
  */
-import type Dexie from 'dexie';
+import Dexie from 'dexie';
 import { TABLAS_SINCRONIZABLES } from './tipos';
 import type { Cambio } from './tipos';
 import type { Seguimiento } from './seguimiento';
@@ -82,12 +91,26 @@ export async function reconciliarCambiosHuerfanos(db: Dexie, seg: Seguimiento): 
   for (const tabla of TABLAS_SINCRONIZABLES) {
     const tablaDb = db.table(tabla);
     const recuperadasTabla = await db.transaction('rw', [tablaDb, db.table('cambios')], async () => {
-      const filas = (await tablaDb.toArray()) as Record<string, unknown>[];
-      resultado.revisadas += filas.length;
-      if (!filas.length) return 0;
-      const ids = filas.map((f) => String(f.id)).filter((id) => id);
-      const existentes = await seg.ultimas(tabla, ids);
-      const huerfanas = filas.filter((f) => typeof f.id === 'string' && f.id && !existentes.has(f.id));
+      const claves = await tablaDb.toCollection().primaryKeys();
+      resultado.revisadas += claves.length;
+      if (!claves.length) return 0;
+      // Ids con al menos una entrada, desde el índice compuesto:
+      // uniqueKeys devuelve las claves del índice sin tocar las filas.
+      const registradas = new Set<string>();
+      const clavesCambios = await db
+        .table('cambios')
+        .where('[tabla+registroId]')
+        .between([tabla, Dexie.minKey], [tabla, Dexie.maxKey])
+        .uniqueKeys();
+      for (const clave of clavesCambios) {
+        if (Array.isArray(clave) && typeof clave[1] === 'string') registradas.add(clave[1]);
+      }
+      const idsHuerfanas = claves.filter(
+        (id): id is string => typeof id === 'string' && id !== '' && !registradas.has(id)
+      );
+      if (!idsHuerfanas.length) return 0;
+      const filas = (await tablaDb.bulkGet(idsHuerfanas)) as (Record<string, unknown> | undefined)[];
+      const huerfanas = filas.filter((f): f is Record<string, unknown> => !!f);
       for (const fila of huerfanas) {
         const entrada: Cambio = {
           tabla,

@@ -10,7 +10,7 @@
         type="text"
         autocorrect="on"
         autocapitalize="sentences"
-        @change="guardarCfg"
+        @change="guardarNombre"
       />
     </div>
     <div class="set-row">
@@ -32,9 +32,10 @@
         class="u-95d0ec08"
         id="aj-telefonos"
         v-model="cfg.contactoTelefonos"
-        type="text"
+        type="tel"
         placeholder="Ej.: 00000000 · 00000000"
         @change="guardarCfg"
+        autocomplete="tel"
       />
     </div>
     <div class="set-row">
@@ -43,9 +44,14 @@
         class="u-95d0ec08"
         id="aj-grupo-wa"
         v-model="cfg.contactoGrupoWa"
-        type="text"
+        type="url"
         placeholder="https://chat.whatsapp.com/..."
         @change="guardarCfg"
+        inputmode="url"
+        autocomplete="off"
+        autocorrect="off"
+        autocapitalize="off"
+        spellcheck="false"
       />
     </div>
   </div>
@@ -80,12 +86,41 @@
 
     <div class="set-row">
       <span class="lbl"><icon name="sun" :size="18"></icon> Tema</span>
-      <div class="tema-seg">
-        <button :class="{ activo: cfg.tema !== 'dark' }" @click="cambiarTema('light')">Claro</button>
-        <button :class="{ activo: cfg.tema === 'dark' }" @click="cambiarTema('dark')">Oscuro</button>
+      <div class="tema-seg" role="group" aria-label="Tema de la aplicación">
+        <button
+          :class="{ activo: cfg.tema === 'light' }"
+          :aria-pressed="cfg.tema === 'light'"
+          @click="cambiarTema('light')"
+        >
+          Claro
+        </button>
+        <button
+          :class="{ activo: cfg.tema === 'dark' }"
+          :aria-pressed="cfg.tema === 'dark'"
+          @click="cambiarTema('dark')"
+        >
+          Oscuro
+        </button>
+        <button
+          :class="{ activo: cfg.tema === 'auto' }"
+          :aria-pressed="cfg.tema === 'auto'"
+          @click="cambiarTema('auto')"
+        >
+          Automático
+        </button>
       </div>
     </div>
-    <div class="u-575a03b1">El botón del encabezado cambia lo mismo.</div>
+    <div class="u-575a03b1">
+      <template v-if="cfg.tema === 'auto'">
+        Automático sigue el tema del teléfono: ahora se ve en
+        {{ configStore.temaEfectivo === 'dark' ? 'oscuro' : 'claro' }} y cambiará solo cuando cambie el sistema.
+      </template>
+      <template v-else>
+        El tema queda fijo en {{ cfg.tema === 'dark' ? 'oscuro' : 'claro' }} aunque el teléfono cambie. Con Automático
+        sigue al sistema.
+      </template>
+      El botón del encabezado fija el tema contrario al que se está viendo.
+    </div>
 
     <div class="set-row">
       <span class="lbl"><icon name="search" :size="18"></icon> Búsqueda global</span>
@@ -115,11 +150,15 @@
  */
 import { useConfigStore } from '../../stores/useConfigStore';
 import { useUIStore } from '../../stores/useUIStore';
+import { renombrarTienda, tiendaCargada } from '../../services/registroTiendas';
+import { toastMsg } from '../../utils/toast';
+import { mensajeErrorClaro } from '../../utils/errorClaro';
+import { TOAST } from '../../constants';
 
 defineOptions({ name: 'AjustesTiendaPantalla' });
-defineProps<{
+const props = defineProps<{
   guardarCfg: () => void;
-  cambiarTema: (t: 'light' | 'dark') => void;
+  cambiarTema: (t: 'light' | 'dark' | 'auto') => void;
   cambiarEscalaFont: (delta: number) => void;
   etiquetaEscala: string;
 }>();
@@ -127,4 +166,22 @@ defineProps<{
 const configStore = useConfigStore();
 const ui = useUIStore();
 const cfg = configStore.cfg;
+
+/**
+ * Guardar el nombre también renombra la tienda cargada en el registro
+ * multi-tienda: la lista de Ajustes → Tiendas y el selector de la
+ * barra deben decir lo mismo que «Mi tienda». Si el nombre ya lo usa
+ * otra tienda, la configuración se guarda igual y se avisa.
+ */
+function guardarNombre() {
+  props.guardarCfg();
+  const nombre = String(cfg.nombre ?? '').trim();
+  if (!nombre) return;
+  try {
+    const activa = tiendaCargada();
+    if (activa.nombre !== nombre) renombrarTienda(activa.id, nombre);
+  } catch (e) {
+    toastMsg(mensajeErrorClaro(e, 'No se pudo renombrar la tienda en la lista.'), TOAST.WARN);
+  }
+}
 </script>

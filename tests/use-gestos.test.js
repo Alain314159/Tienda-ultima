@@ -15,6 +15,19 @@ import { useUIStore } from '../src/stores/useUIStore';
 
 vi.mock('../src/stores/recarga', () => ({ recargarTodoStores: vi.fn(async () => {}) }));
 vi.mock('../src/utils/toast', () => ({ toastMsg: vi.fn() }));
+const nubeMock = vi.hoisted(() => ({
+  syncPausada: false,
+  sesionCorreo: 'dueno@example.com',
+  sesionGuardadaCorreo: 'dueno@example.com',
+  ultimaSync: null,
+  ahoraMs: Date.now(),
+  restaurarSesion: vi.fn(async () => 'ok'),
+  sincronizarPorCamino: vi.fn(async () => 'nube'),
+}));
+vi.mock('../src/stores/useNubeStore', () => ({ useNubeStore: () => nubeMock }));
+vi.mock('../src/stores/useRedTiendaStore', () => ({ useRedTiendaStore: () => ({ hayEquipo: false }) }));
+const conectividadMock = vi.hoisted(() => ({ online: { value: true } }));
+vi.mock('../src/services/conectividad', () => conectividadMock);
 
 import { recargarTodoStores } from '../src/stores/recarga';
 import { toastMsg } from '../src/utils/toast';
@@ -54,6 +67,14 @@ beforeEach(() => {
   seccion = 'dashboard';
   vi.clearAllMocks();
   recargarMock.mockImplementation(async () => {});
+  nubeMock.syncPausada = false;
+  nubeMock.sesionCorreo = 'dueno@example.com';
+  nubeMock.sesionGuardadaCorreo = 'dueno@example.com';
+  nubeMock.ultimaSync = new Date().toISOString();
+  nubeMock.ahoraMs = Date.now();
+  nubeMock.restaurarSesion.mockResolvedValue('ok');
+  nubeMock.sincronizarPorCamino.mockResolvedValue('nube');
+  conectividadMock.online.value = true;
 });
 
 describe('navegación entre secciones', () => {
@@ -123,16 +144,19 @@ describe('navegación entre secciones', () => {
 });
 
 describe('pull-to-refresh', () => {
-  it('tira de 80 px recarga y avisa, y el estado vuelve solo', async () => {
+  it('tira de 80 px sincroniza de verdad, recarga y avisa con la hora, y el estado vuelve solo', async () => {
     const { g } = crearGestos();
     g.onTouchStart(toque(100));
     g.onTouchMove(toque(180));
     expect(g.pullDist.value).toBe(80);
     g.onTouchEnd();
+    await vi.waitFor(() => expect(nubeMock.sincronizarPorCamino).toHaveBeenCalledTimes(1));
     expect(recargarMock).toHaveBeenCalledTimes(1);
     // onPullRefresh es fire-and-forget desde onTouchEnd: el toast llega
-    // tras resolver la recarga (W-M3: esperar al estado final).
-    await vi.waitFor(() => expect(toastMock).toHaveBeenCalledWith('Datos actualizados'));
+    // tras resolver la sincronización (W-M3: esperar al estado final).
+    await vi.waitFor(() =>
+      expect(toastMock).toHaveBeenCalledWith(expect.stringMatching(/^Actualizado · hoy \d{2}:\d{2}$/), 'ok')
+    );
     expect(g.refrescando.value).toBe(true);
     await vi.waitFor(() => expect(g.refrescando.value).toBe(false));
     await vi.waitFor(() => expect(g.pullDist.value).toBe(0));
@@ -172,19 +196,62 @@ describe('pull-to-refresh', () => {
     expect(g.pullDist.value).toBe(0);
   });
 
-  it('dos refresh seguidos solo recargan una vez', async () => {
+  it('dos refresh seguidos solo sincronizan una vez', async () => {
     const { g } = crearGestos();
     const p1 = g.onPullRefresh();
     const p2 = g.onPullRefresh();
     await Promise.all([p1, p2]);
+    expect(nubeMock.sincronizarPorCamino).toHaveBeenCalledTimes(1);
     expect(recargarMock).toHaveBeenCalledTimes(1);
   });
 
-  it('si la recarga falla no lanza y avisa igual', async () => {
-    recargarMock.mockRejectedValueOnce(new Error('sin red'));
+  it('si la sincronización falla no lanza y lo dice, sin fingir actualizado', async () => {
+    nubeMock.sincronizarPorCamino.mockResolvedValue('error');
     const { g } = crearGestos();
     await expect(g.onPullRefresh()).resolves.toBeUndefined();
-    expect(toastMock).toHaveBeenCalledWith('Datos actualizados');
+    expect(toastMock).toHaveBeenCalledWith('No se pudo sincronizar. Revisa la conexión e inténtalo de nuevo.', 'warn');
     await vi.waitFor(() => expect(g.refrescando.value).toBe(false));
+  });
+
+  it('sin conexión no intenta la vuelta y dice la última sincronización', async () => {
+    conectividadMock.online.value = false;
+    const { g } = crearGestos();
+    await g.onPullRefresh();
+    expect(nubeMock.sincronizarPorCamino).not.toHaveBeenCalled();
+    expect(recargarMock).toHaveBeenCalledTimes(1);
+    expect(toastMock).toHaveBeenCalledWith(
+      expect.stringMatching(/^Sin conexión\. Última sincronización: hoy \d{2}:\d{2}\.$/),
+      'warn'
+    );
+  });
+
+  it('sin sesión de nube recarga lo local y lo dice tal cual', async () => {
+    nubeMock.sesionCorreo = null;
+    nubeMock.sesionGuardadaCorreo = null;
+    nubeMock.sincronizarPorCamino.mockResolvedValue('sin-conexion');
+    const { g } = crearGestos();
+    await g.onPullRefresh();
+    expect(toastMock).toHaveBeenCalledWith('Datos de este teléfono actualizados. Sin sesión de nube conectada.', 'ok');
+  });
+
+  it('con la sesión sin restaurar la restaura antes de sincronizar', async () => {
+    nubeMock.sesionCorreo = null;
+    nubeMock.restaurarSesion.mockImplementation(async () => {
+      nubeMock.sesionCorreo = 'dueno@example.com';
+      return 'ok';
+    });
+    const { g } = crearGestos();
+    await g.onPullRefresh();
+    expect(nubeMock.restaurarSesion).toHaveBeenCalledTimes(1);
+    expect(nubeMock.sincronizarPorCamino).toHaveBeenCalledTimes(1);
+    expect(toastMock).toHaveBeenCalledWith(expect.stringMatching(/^Actualizado · hoy/), 'ok');
+  });
+
+  it('en pausa tras restaurar no sincroniza y lo explica', async () => {
+    nubeMock.syncPausada = true;
+    const { g } = crearGestos();
+    await g.onPullRefresh();
+    expect(nubeMock.sincronizarPorCamino).not.toHaveBeenCalled();
+    expect(toastMock).toHaveBeenCalledWith(expect.stringContaining('Sincronización en pausa'), 'warn');
   });
 });

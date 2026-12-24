@@ -66,7 +66,9 @@ try {
       (enlace.pc.localDescription?.sdp ?? '').split('\r\n').filter((l) => l.startsWith('a=candidate')).length;
     try {
       await A.productos.bulkPut(Array.from({ length: 120 }, (_, i) => ({ id: 'p' + i, nombre: 'Producto ' + i, precio: i })));
-      await B.productos.put({ id: 'solo_b', nombre: 'Solo en B' });
+      // Con precio: es obligatorio en la puerta de frontera y sin él la
+      // fila va a cuarentena en el otro teléfono (no se aplica).
+      await B.productos.put({ id: 'solo_b', nombre: 'Solo en B', precio: 10 });
 
       // Como en la pantalla: B escanea la oferta, muestra su respuesta y se queda
       // esperando; solo después A escanea esa respuesta.
@@ -82,7 +84,7 @@ try {
       const r1b = await sesionB;
 
       await B.productos.update('p3', { nombre: 'Cambiado en B' });
-      await B.productos.put({ id: 'nuevo_b', nombre: 'Nuevo en B' });
+      await B.productos.put({ id: 'nuevo_b', nombre: 'Nuevo en B', precio: 10 });
       const o2 = await S.crearOferta();
       const r2 = await S.aceptarOferta(o2.codigo);
       await S.aceptarRespuesta(o2, r2.codigo);
@@ -129,6 +131,12 @@ try {
     `B envia ${r.r2b.enviado}, A envia ${r.r2a.enviado}`
   );
   comprobar('el que crea recibe la edicion y la fila nueva del otro', r.cambiado === 'Cambiado en B' && r.nuevo);
+  // Ninguna fila sembrada puede caer en cuarentena en silencio: si una
+  // puerta nueva rechaza datos que un escritor real emite, el aviso de
+  // filas inválidas lo caza (descartes no sirve: la edición de p3 deja
+  // un descarte legítimo, la versión local reemplazada).
+  const avisosInvalidas = [r.r1a, r.r1b, r.r2a, r.r2b].flatMap((x) => x.avisos).filter((a) => a.includes('inválida'));
+  comprobar('ninguna fila valida cae en cuarentena', avisosInvalidas.length === 0, avisosInvalidas.join(' | '));
   comprobar('sin errores en la pagina', errores.length === 0, errores.join(' | ').slice(0, 300));
 } catch (e) {
   fallas.push('excepcion');

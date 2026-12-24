@@ -5,6 +5,7 @@
  * UI. El store sigue re-exportando estos símbolos para que los tests y el
  * resto del código no cambien de import.
  */
+import { claveLocal } from '../../services/registroTiendas';
 
 /**
  * Iteraciones PBKDF2 mínimas y máximas aceptadas al importar un respaldo
@@ -45,7 +46,8 @@ export function validarIteracionesKdf(iter: unknown): { ok: true } | { ok: false
 export const MAX_INTENTOS_CLAVE_RESPALDO = 5;
 const ESPERA_CLAVE_RESPALDO_BASE_MS = 60_000;
 const ESPERA_CLAVE_RESPALDO_TOPE_MS = 15 * 60_000;
-const CLAVE_BLOQUEO_CLAVE_RESPALDO = 'tp_clave_respaldo_bloqueo';
+// Por tienda, como el bloqueo del PIN (histórica en la principal).
+const CLAVE_BLOQUEO_CLAVE_RESPALDO = claveLocal('tp_clave_respaldo_bloqueo');
 
 interface EstadoBloqueoClave {
   /** Fallos acumulados desde el último acierto. */

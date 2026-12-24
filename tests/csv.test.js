@@ -5,7 +5,7 @@
  * - parsearCSVProductos: válido, comillas, separador `;`, campo entre
  *   comillas con salto de línea (PapaParse), filas con error (se
  *   reportan, no se importan), archivo inválido (nada).
- * - importarProductosCSV: crea productos y lotes de existencia inicial,
+ * - importarProductosCSV: crea productos SIN stock ni coste (sin lote),
  *   duplicados (catálogo y dentro del archivo) se reportan, las filas
  *   válidas no se bloquean por las inválidas.
  */
@@ -55,11 +55,11 @@ describe('generarCSVProductos', () => {
       ]
     );
     const lineas = csv.trim().split('\r\n');
-    expect(lineas[0]).toBe('nombre,precio,costo,stock,codigo');
+    expect(lineas[0]).toBe('nombre,precio,costo,stock,codigo,nota,unidad,porPeso');
     // Aceite primero (orden alfabético), costo del lote MÁS reciente (70), stock 8+5=13
-    expect(lineas[1]).toBe('Aceite,100,70,13,');
+    expect(lineas[1]).toBe('Aceite,100,70,13,,,,no');
     // Yogur sin lotes: costo 0, stock 0; el archivado no sale
-    expect(lineas[2]).toBe('Yogur,25,0,0,');
+    expect(lineas[2]).toBe('Yogur,25,0,0,,,,no');
     expect(lineas).toHaveLength(3);
   });
 
@@ -73,7 +73,7 @@ describe('generarCSVProductos', () => {
       [{ id: 'p1', nombre: 'Aceite', precio: 100, codigo: '7501234567890', archivado: false }],
       []
     );
-    expect(csv.trim().split('\r\n')[1]).toBe('Aceite,100,0,0,7501234567890');
+    expect(csv.trim().split('\r\n')[1]).toBe('Aceite,100,0,0,7501234567890,,,no');
   });
 });
 
@@ -82,21 +82,43 @@ describe('parsearCSVProductos', () => {
     const r = parsearCSVProductos('stock;precio;nombre;costo\r\n5;100;Aceite;60\r\n0;25;Yogur;');
     expect(r.errores).toEqual([]);
     expect(r.filas).toEqual([
-      { linea: 2, nombre: 'Aceite', precio: 100, costo: 60, stock: 5, codigo: '' },
-      { linea: 3, nombre: 'Yogur', precio: 25, costo: 0, stock: 0, codigo: '' },
+      {
+        linea: 2,
+        nombre: 'Aceite',
+        precio: 100,
+        costo: 60,
+        stock: 5,
+        codigo: '',
+        nota: '',
+        unidad: '',
+        porPeso: false,
+      },
+      { linea: 3, nombre: 'Yogur', precio: 25, costo: 0, stock: 0, codigo: '', nota: '', unidad: '', porPeso: false },
     ]);
   });
 
   it('acepta cabecera sin costo ni stock (valen 0)', () => {
     const r = parsearCSVProductos('nombre,precio\nAceite,100\n');
-    expect(r.filas).toEqual([{ linea: 2, nombre: 'Aceite', precio: 100, costo: 0, stock: 0, codigo: '' }]);
+    expect(r.filas).toEqual([
+      { linea: 2, nombre: 'Aceite', precio: 100, costo: 0, stock: 0, codigo: '', nota: '', unidad: '', porPeso: false },
+    ]);
   });
 
   it('un campo entre comillas con salto de línea no rompe la fila (PapaParse)', () => {
     const r = parsearCSVProductos('nombre,precio,costo,stock\n"Arroz\nintegral",100,60,5\nYogur,25,0,0\n');
     expect(r.errores).toEqual([]);
     expect(r.filas).toHaveLength(2);
-    expect(r.filas[0]).toEqual({ linea: 2, nombre: 'Arroz\nintegral', precio: 100, costo: 60, stock: 5, codigo: '' });
+    expect(r.filas[0]).toEqual({
+      linea: 2,
+      nombre: 'Arroz\nintegral',
+      precio: 100,
+      costo: 60,
+      stock: 5,
+      codigo: '',
+      nota: '',
+      unidad: '',
+      porPeso: false,
+    });
     expect(r.filas[1].nombre).toBe('Yogur');
     // R4 P5: la fila con salto ocupa las líneas físicas 2-3: la siguiente
     // es la 4, no la 3 (el salto dentro de las comillas también cuenta).
@@ -122,7 +144,7 @@ describe('parsearCSVProductos', () => {
 });
 
 describe('importarProductosCSV', () => {
-  it('crea productos y lotes de existencia inicial con su costo', async () => {
+  it('crea productos sin stock ni coste: costo/stock del archivo se ignoran', async () => {
     const r = await importarProductosCSV('nombre,precio,costo,stock\nAceite,100,60,5\nYogur,25,0,0\n');
     expect(r).toEqual({ creados: 2, errores: [] });
 
@@ -130,16 +152,9 @@ describe('importarProductosCSV', () => {
     expect(productos.map((p) => p.nombre).sort()).toEqual(['Aceite', 'Yogur']);
     expect(productos.find((p) => p.nombre === 'Aceite').precio).toBe(100);
 
-    const lotes = await db.lotes.toArray();
-    expect(lotes).toHaveLength(1);
-    expect(lotes[0].productoNombre).toBe('Aceite');
-    expect(lotes[0].cantidadInicial).toBe(5);
-    expect(lotes[0].cantidadVendida).toBe(0);
-    expect(lotes[0].costo).toBe(60);
-    // Sin compra asociada: la importación no toca la contabilidad
-    expect(lotes[0].compraId).toBeUndefined();
-    const compras = await db.compras.toArray();
-    expect(compras).toHaveLength(0);
+    // Producto nace sin stock/coste: ningún lote, ninguna compra.
+    expect(await db.lotes.toArray()).toEqual([]);
+    expect(await db.compras.toArray()).toEqual([]);
   });
 
   it('las filas válidas se importan aunque otras fallen; los duplicados se reportan', async () => {
@@ -218,7 +233,7 @@ describe('CSV robustez: anti-fórmula y errores de parseo', () => {
     expect(csv).toContain("'@cmd");
     expect(csv).toContain("'+Aceite");
     expect(csv).toContain("'-123");
-    expect(csv).toContain('Arroz,10,0,0,7501');
+    expect(csv).toContain('Arroz,10,0,0,7501,,,no');
     // Ninguna celda empieza por = sin el ' delante.
     expect(csv).not.toMatch(/(^|,)=/m);
   });

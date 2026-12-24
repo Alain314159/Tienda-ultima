@@ -60,6 +60,11 @@ export const useUIStore = defineStore('ui', () => {
   // Lo pone useCobro; el botón atrás de Android (main.ts) y el botón
   // Cancelar del modal piden confirmación antes de descartarlo.
   const cobroConDatos = ref(false);
+  // Frente dinero 2026-12-23: hay un cobro procesándose. Lo pone
+  // useCobro; mientras tanto Cancelar, Escape y el botón atrás NO
+  // cierran el modal: cerrar dejaba armar la venta siguiente y la
+  // finalización del cobro anterior la vaciaba al terminar.
+  const cobroProcesando = ref(false);
   // Paneles que vivían como refs locales de App.vue (5.4): el botón atrás
   // de Android vive en main.ts y solo ve este store, así que sin ellos
   // atrás saltaba al dashboard con «Nube y cuenta» o «Compartir por WiFi»
@@ -167,6 +172,8 @@ export const useUIStore = defineStore('ui', () => {
     onOk: (() => void) | null;
     /** Texto del botón principal (por defecto «Confirmar»). */
     textoOk: string;
+    /** Tono del botón principal: bad|warn|ok|pri (ver ModalConfirm). */
+    tono: string;
     /** Botón extra opcional (p. ej. borrar también las copias, pieza 13). */
     textoExtra: string;
     onExtra: (() => void) | null;
@@ -176,6 +183,7 @@ export const useUIStore = defineStore('ui', () => {
     msg: '',
     onOk: null,
     textoOk: 'Confirmar',
+    tono: 'pri',
     textoExtra: '',
     onExtra: null,
   });
@@ -472,9 +480,11 @@ export const useUIStore = defineStore('ui', () => {
    * descartarlo; si no, cierra directo como antes.
    */
   function cerrarCobro() {
+    if (cobroProcesando.value) return;
     if (cobroConDatos.value) {
       confirmar({
         titulo: 'Descartar cobro',
+        tono: 'bad',
         msg: 'Ya escribiste un monto en el cobro. Si sales ahora, se pierde lo tecleado. ¿Descartar el cobro?',
         onOk: () => {
           cobroAbierto.value = false;
@@ -494,6 +504,9 @@ export const useUIStore = defineStore('ui', () => {
     msg?: string;
     onOk?: () => void;
     textoOk?: string;
+    /** bad = destructivo (rojo), warn = aviso (ámbar), ok = positivo
+     *  (verde), pri = primario (azul, por defecto). */
+    tono?: 'bad' | 'warn' | 'ok' | 'pri';
     textoExtra?: string;
     onExtra?: () => void;
   }) {
@@ -503,6 +516,7 @@ export const useUIStore = defineStore('ui', () => {
       msg: opts.msg || '',
       onOk: opts.onOk || null,
       textoOk: opts.textoOk || 'Confirmar',
+      tono: opts.tono || 'pri',
       textoExtra: opts.textoExtra || '',
       onExtra: opts.onExtra || null,
     });
@@ -591,14 +605,21 @@ export const useUIStore = defineStore('ui', () => {
    * Ejecuta `cb` tras verificar el PIN (si está activo en configuración).
    * Tras 5 intentos fallidos el PIN se bloquea un tiempo creciente (el
    * contador vive en localStorage: cerrar el modal no lo resetea).
+   *
+   * `aunqueDesactivado` (zona D): reactivar o cambiar un PIN guardado
+   * pero desactivado exige demostrar el anterior igual que si estuviera
+   * activo. Sin esto, quien tuviera el teléfono desbloqueado podía
+   * revivir un PIN que no conoce (dejando al dueño fuera de las
+   * operaciones sensibles) o sustituirlo por uno suyo. Las operaciones
+   * sensibles NO lo usan: un PIN desactivado por el dueño no las bloquea.
    * @param {Function} cb
    */
-  function pedirPin(cb: () => void) {
+  function pedirPin(cb: () => void, opciones: { aunqueDesactivado?: boolean; msg?: string } = {}) {
     const configStore = useConfigStore();
     // #44: pinActivo sin PIN guardado (estado heredado del interruptor
     // que se encendía antes de teclear) no puede pedir un PIN que no
     // existe: bloquearía exportar/restaurar/borrar para siempre.
-    if (!configStore.cfg.pinActivo || !configStore.cfg.pin) {
+    if (!configStore.cfg.pin || (!configStore.cfg.pinActivo && !opciones.aunqueDesactivado)) {
       cb();
       return;
     }
@@ -614,7 +635,7 @@ export const useUIStore = defineStore('ui', () => {
     Object.assign(prompt, {
       activo: true,
       titulo: 'PIN de seguridad',
-      msg: 'Ingresa tu PIN',
+      msg: opciones.msg || 'Ingresa tu PIN',
       placeholder: '••••',
       type: 'password',
       value: '',
@@ -666,6 +687,7 @@ export const useUIStore = defineStore('ui', () => {
     ajustesSeccion,
     cobroAbierto,
     cobroConDatos,
+    cobroProcesando,
     reciboAbierto,
     reciboDatos,
     deshacerVentaRecibo,

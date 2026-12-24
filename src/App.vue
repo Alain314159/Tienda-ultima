@@ -1,5 +1,5 @@
 <template>
-  <div v-cloak :data-theme="cfg.tema">
+  <div v-cloak :data-theme="configStore.temaEfectivo">
     <!-- A-P7: enlace "Saltar al contenido": el href da la semántica de
          enlace y el destino, pero el clic se intercepta (el router es
          hash: un href="#contenido" cambiaría de ruta) y el foco va al
@@ -39,7 +39,7 @@
       <div class="splash-logo">
         <icon name="store" :size="48" color="#fff"></icon>
       </div>
-      <div class="splash-title">{{ configStore.nombreTienda || 'Tienda Pro' }}</div>
+      <div class="splash-title">{{ nombreTiendaVisible }}</div>
       <div class="splash-spinner"></div>
     </div>
 
@@ -51,7 +51,7 @@
     >
       <div class="pull-spinner" :class="{ spin: refrescando || pullDist >= 70 }"></div>
       <span>{{
-        refrescando ? 'Actualizando...' : pullDist >= 70 ? 'Suelta para actualizar' : 'Desliza para actualizar'
+        refrescando ? 'Sincronizando…' : pullDist >= 70 ? 'Suelta para sincronizar' : 'Desliza para sincronizar'
       }}</span>
     </div>
 
@@ -108,7 +108,24 @@
       <!-- HEADER -->
       <header class="header no-print">
         <div class="hbrand">
-          <h1><icon name="store" :size="20" color="#fff"></icon> {{ configStore.nombreTienda || 'Tienda Pro' }}</h1>
+          <!-- Multi-tienda: con más de una tienda la marca es el
+               selector (nombre de la activa + chevron; un toque abre
+               Ajustes → Tiendas y el segundo cambia, con recarga).
+               Con una sola, la barra queda como siempre. En modo
+               empleado no se ofrece cambiar de tienda. -->
+          <button
+            v-if="hayVariasTiendas && !modoEmpleadoEfectivo"
+            type="button"
+            class="selector-tiendas"
+            data-accion="selector-tiendas"
+            :aria-label="'Tienda activa: ' + nombreTiendaVisible + '. Cambiar de tienda'"
+            @click="abrirSelectorTiendas"
+          >
+            <icon name="store" :size="20" color="#fff"></icon>
+            <span class="selector-tiendas-nombre">{{ nombreTiendaVisible }}</span>
+            <icon name="chevron" :size="16" color="#fff"></icon>
+          </button>
+          <h1 v-else><icon name="store" :size="20" color="#fff"></icon> {{ nombreTiendaVisible }}</h1>
           <SyncIndicador :online="online" @abrir-cuenta="ui.cuentaAbierta = true" />
         </div>
         <div class="hacts">
@@ -121,9 +138,19 @@
             <icon name="search" :size="18" color="#fff"></icon>
           </button>
           <!-- WCAG 2.5.3 Label in Name: el nombre accesible contiene el texto visible -->
-          <button class="h-btn" @click="toggleTema()" :aria-label="configStore.tema === 'dark' ? 'Claro' : 'Oscuro'">
-            <icon :name="configStore.tema === 'dark' ? 'sun' : 'moon'" :size="18" color="#fff"></icon>
-            <span>{{ configStore.tema === 'dark' ? 'Claro' : 'Oscuro' }}</span>
+          <!-- El botón fija el tema contrario al visible; con la
+               preferencia Automático el aria-label lo dice, porque el
+               toque deja de seguir al sistema (se vuelve en Ajustes). -->
+          <button
+            class="h-btn"
+            @click="toggleTema()"
+            :aria-label="
+              (configStore.temaEfectivo === 'dark' ? 'Claro' : 'Oscuro') +
+              (configStore.tema === 'auto' ? ' (ahora automático, según el sistema)' : '')
+            "
+          >
+            <icon :name="configStore.temaEfectivo === 'dark' ? 'sun' : 'moon'" :size="18" color="#fff"></icon>
+            <span>{{ configStore.temaEfectivo === 'dark' ? 'Claro' : 'Oscuro' }}</span>
           </button>
           <button v-if="!modoEmpleadoEfectivo" class="h-btn" @click="ui.ajustesAbierto = true" aria-label="Ajustes">
             <icon name="settings" :size="18" color="#fff"></icon>
@@ -210,6 +237,7 @@
       :titulo="ui.confirm.titulo"
       :msg="ui.confirm.msg"
       :texto-ok="ui.confirm.textoOk"
+      :tono="ui.confirm.tono"
       :texto-extra="ui.confirm.textoExtra"
       @ok="ui.okConfirm"
       @extra="ui.extraConfirm"
@@ -244,6 +272,12 @@
       @ir="
         (secDestino, refId) => {
           ui.busquedaGlobalAbierta = false;
+          if (typeof refId === 'string' && refId.startsWith('cliente:')) {
+            // Cliente: su ficha vive en /clientes/:id (no es un ancla
+            // ref-<id> de una lista), se navega con el id como parámetro.
+            void router.push({ name: 'clientes-detalle', params: { id: refId.slice(8) } });
+            return;
+          }
           if (typeof refId === 'string' && refId.startsWith('busq:')) {
             // C-P6 (lote r15): la búsqueda de productos vive en useUIStore.
             ui.setBusqProd(refId.slice(5));
@@ -329,6 +363,7 @@ import { useComprasStore } from './stores/useComprasStore';
 import { useCajaStore } from './stores/useCajaStore';
 import { useGastosStore } from './stores/useGastosStore';
 import { useFiadosStore } from './stores/useFiadosStore';
+import { useClientesStore } from './stores/useClientesStore';
 import { useUIStore } from './stores/useUIStore';
 import { asegurarStores } from './stores/recarga';
 import { useInsightsStore } from './stores/useInsightsStore';
@@ -360,6 +395,8 @@ import { online } from './services/conectividad';
 import { TOAST } from './constants';
 import { toastMsg } from './utils/toast';
 import { CUENTAS_EMPLEADOS_ACTIVO } from './features';
+import { leerRegistro, tiendaCargada } from './services/registroTiendas';
+import { CLAVE_CARRITO } from './stores/ventas/carrito';
 
 // El chunk del panel (con OTA) no va en el precache web: la primera
 // apertura sin internet no puede cargarlo. Sin onError, el panel
@@ -392,6 +429,7 @@ const comprasStore = useComprasStore();
 const cajaStore = useCajaStore();
 const gastosStore = useGastosStore();
 const fiadosStore = useFiadosStore();
+const clientesStore = useClientesStore();
 const insights = useInsightsStore();
 const backup = useBackupStore();
 const notificaciones = useNotificacionesStore();
@@ -400,6 +438,61 @@ const red = useRedTiendaStore();
 const { avisarSiPocoEspacio } = useStorageInfo();
 
 const cfg = configStore.cfg;
+
+// ===== MULTI-TIENDA (nombre visible y selector de la barra) =====
+// El registro vive en localStorage (services/registroTiendas). Se
+// relee al cerrar Ajustes (crear/renombrar/eliminar sin recarga) para
+// que el selector aparezca o desaparezca sin reiniciar la app.
+const registroTiendas = ref(leerRegistro());
+const hayVariasTiendas = computed(() => registroTiendas.value.tiendas.length > 1);
+// La tienda de la barra es la CARGADA en esta pestaña (identidad
+// congelada junto a la base), no la activa del registro: si otra
+// pestaña cambió de tienda, esta sigue mostrando —y usando— la suya
+// hasta recargar. Del registro solo se refresca el nombre por id.
+const tiendaActivaRegistro = computed(
+  () => registroTiendas.value.tiendas.find((t) => t.id === tiendaCargada().id) ?? tiendaCargada()
+);
+/**
+ * Nombre de la tienda activa que se ve en la barra: con una sola
+ * tienda, el de siempre (configuración). Con varias, el del registro,
+ * salvo la principal con nombre propio en la configuración, que es el
+ * que el dueño ya conoce.
+ */
+const nombreTiendaVisible = computed(() => {
+  const cfgNombre = String(cfg.nombre ?? '').trim();
+  if (!hayVariasTiendas.value) return cfgNombre || 'Tienda Pro';
+  const activa = tiendaActivaRegistro.value;
+  if (activa?.id === 'principal' && cfgNombre && cfgNombre !== 'Tienda Pro') return cfgNombre;
+  return activa?.nombre || cfgNombre || 'Tienda Pro';
+});
+function abrirSelectorTiendas() {
+  ui.ajustesSeccion = 'tiendas';
+  ui.ajustesAbierto = true;
+}
+watch(
+  () => ui.ajustesAbierto,
+  (abierto) => {
+    if (!abierto) registroTiendas.value = leerRegistro();
+  }
+);
+// Tienda nueva recién creada: su configuración nace con el nombre por
+// defecto («Tienda Pro»); al cargar, adopta el nombre del registro
+// para que barra, recibos y «Mi tienda» coincidan. Solo tiendas no
+// principales y solo si nadie puso un nombre propio todavía.
+watch(
+  () => configStore.cargado,
+  (cargado) => {
+    if (!cargado) return;
+    const activa = tiendaActivaRegistro.value;
+    const cfgNombre = String(cfg.nombre ?? '').trim();
+    if (activa && activa.id !== 'principal' && (!cfgNombre || cfgNombre === 'Tienda Pro') && activa.nombre) {
+      cfg.nombre = activa.nombre;
+      void configStore.guardarCfg();
+    }
+  },
+  { immediate: true }
+);
+
 // R4 P12: el estado de la búsqueda global es UN computed estable: el
 // literal inline de antes se recreaba en cada render e invalidaba los
 // índices MiniSearch de GlobalSearch en cada pulsación.
@@ -409,6 +502,8 @@ const estadoBusqueda = computed(() => ({
   gastos: gastosStore.gastos,
   compras: comprasStore.compras,
   fiados: fiadosStore.fiados,
+  clientes: clientesStore.clientes,
+  saldoClienteDe: (id: string) => clientesStore.saldoDe(id),
   stockDe: (pid: string) => productosStore.stock(pid),
   formatMoney: fmt,
 }));
@@ -490,7 +585,19 @@ function aplicarArranqueNavegacion(hayCarrito: boolean) {
     ui.limpiarPilaModoEmpleado();
     return;
   }
-  if (rutaExplicitaInicial || usuarioNavegoDuranteArranque) {
+  // La bandera del watch no basta: una navegación pedida mientras
+  // la app carga puede estar aún pendiente de su chunk (sec sigue
+  // en Inicio pero el hash ya pide otra sección; el router recupera
+  // además el hashchange perdido durante la navegación inicial,
+  // ver router/index.ts) o haber confirmado sin que el watch
+  // corriera aún. Sin esto, el replace de arranque pisaba esa
+  // navegación y el usuario volvía a Inicio sin tocar nada (flake
+  // E2E lote r4, CI 51488619829: goto #/caja tras reload acababa
+  // en #/dashboard). Se mira también el estado real al decidir:
+  // sección actual distinta de Inicio o hash explícito en la URL.
+  const hashActual = typeof window !== 'undefined' ? window.location.hash.replace(/^#/, '') : '';
+  const rutaExplicitaActual = hashActual !== '' && hashActual !== '/' && hashActual !== '/dashboard';
+  if (rutaExplicitaInicial || usuarioNavegoDuranteArranque || rutaExplicitaActual || sec.value !== 'dashboard') {
     ui.inicializarPila(sec.value);
     guardarUltimaSeccion(sec.value);
     return;
@@ -564,11 +671,13 @@ function saltarAlContenido() {
   mainEl.value?.focus();
 }
 
-// La búsqueda global indexa ventas/gastos/compras (ADR-0016: sin
-// socios en la superficie); se aseguran al abrirla (no al arrancar).
+// La búsqueda global indexa productos, clientes, ventas, gastos,
+// compras y fiados (ADR-0016: sin socios en la superficie); las
+// tablas perezosas se aseguran al abrirla (no al arrancar), para que
+// un cliente o un gasto no falte por no haber entrado aún a su vista.
 function abrirBusquedaGlobal() {
   ui.busquedaGlobalAbierta = true;
-  void asegurarStores('ventas', 'gastos', 'compras').catch(() => undefined);
+  void asegurarStores('ventas', 'gastos', 'compras', 'fiados', 'clientes').catch(() => undefined);
 }
 
 function ir(s: string, refId?: string) {
@@ -578,14 +687,15 @@ function ir(s: string, refId?: string) {
 
 // ===== TEMA =====
 function toggleTema() {
-  cfg.tema = configStore.tema === 'dark' ? 'light' : 'dark';
+  // Fija el contrario al visible (con «auto» deja de seguir al
+  // sistema; se vuelve a Automático en Ajustes → Pantalla).
+  configStore.toggleTema();
   try {
-    document.documentElement.setAttribute('data-theme', cfg.tema);
+    document.documentElement.setAttribute('data-theme', configStore.temaEfectivo);
   } catch {
     // Best-effort (P2-B, 4.6): el tema ya quedó en la config y se
     // reaplica al arrancar; el atributo es cosmético.
   }
-  configStore.guardarCfg();
 }
 
 // ===== MODO EMPLEADO =====
@@ -619,6 +729,7 @@ async function sincronizarAhoraEmpleado(): Promise<void> {
   const por = await nube.sincronizarPorCamino();
   if (por === 'local') toastMsg('Sincronizado por WiFi local.', TOAST.OK);
   else if (por === 'nube') toastMsg('Sincronizado por nube.', TOAST.OK);
+  else if (por === 'error') toastMsg('No se pudo sincronizar. Revisa la conexión e inténtalo de nuevo.', TOAST.WARN);
   else toastMsg('Sin conexión: tus ventas quedan en cola y se pasarán solas.', TOAST.WARN);
 }
 
@@ -665,6 +776,7 @@ watch(
 async function salirSafeMode() {
   ui.confirmar({
     titulo: 'Salir de modo seguro',
+    tono: 'warn',
     msg: 'Se reintentara arrancar normalmente. Si falla de nuevo, vuelve a modo seguro.',
     onOk: async () => {
       try {
@@ -693,8 +805,10 @@ function aplicarUpdate() {
 }
 
 // ===== WATCHERS GLOBALES =====
+// El atributo sigue al tema EFECTIVO: cambia al fijar claro/oscuro y
+// también solo, cuando el sistema cambia y la preferencia es «auto».
 watch(
-  () => cfg.tema,
+  () => configStore.temaEfectivo,
   (t) => {
     try {
       document.documentElement.setAttribute('data-theme', t);
@@ -702,7 +816,8 @@ watch(
       // Best-effort (P2-B, 4.6): el tema ya quedó en la config; el
       // atributo es cosmético y se reaplica al arrancar.
     }
-  }
+  },
+  { immediate: true }
 );
 
 watch(
@@ -728,7 +843,7 @@ watchDebounced(
   () => ventasStore.carrito,
   (val) => {
     try {
-      localStorage.setItem('carritoPro', JSON.stringify(val));
+      localStorage.setItem(CLAVE_CARRITO, JSON.stringify(val));
     } catch (e) {
       Log.warn('App: no se pudo persistir el carrito', e);
     }
@@ -739,7 +854,7 @@ watchDebounced(
 // ===== FLUSH AL CERRAR (antes de que el SO mate la pestaña) =====
 function _flushPendientes() {
   try {
-    localStorage.setItem('carritoPro', JSON.stringify(ventasStore.carrito));
+    localStorage.setItem(CLAVE_CARRITO, JSON.stringify(ventasStore.carrito));
   } catch (e) {
     console.warn('flush carrito', e);
   }
@@ -777,6 +892,13 @@ const _onVisibility = () => {
     void nube.vueltaFondo();
     // Red local (Lote A7): reintentar los canales caídos al volver.
     red.reintentarSiToca();
+    // OTA sin servicio permanente: al volver a primer plano se
+    // comprueba si hay actualización (con freno de 15 min dentro).
+    if (esNativo()) {
+      void import('./sync/ota')
+        .then((ota) => ota.comprobarEnSegundoPlano({ disparador: 'primer-plano' }))
+        .catch(() => {});
+    }
   }
 };
 
@@ -790,10 +912,40 @@ onMounted(() => {
     void import('./sync/ota')
       .then(async (ota) => {
         await ota.cargarEstadoOta();
+        // Urgente: solo se reinicia sin carrito ni operación en curso.
+        const esSeguroReiniciar = () =>
+          ventasStore.carrito.length === 0 &&
+          !ui.cobroAbierto &&
+          !ui.hayDialogoLocal &&
+          !ui.confirm.activo &&
+          !ui.prompt.activo &&
+          !nube.sincronizando;
+        ota.registrarSeguridadReinicioOta(esSeguroReiniciar);
         watch(
           () => ota.estadoOta.value.avisoActualizadoPendiente,
           (v) => {
             avisoVersionActualizada.value = v;
+          },
+          { immediate: true }
+        );
+        // Urgente descargada esperando: avisar una vez y aplicarla en
+        // cuanto termine la venta en curso (carrito vacío y sin cobro).
+        let urgenteAvisada: string | null = null;
+        watch(
+          () => [
+            ota.estadoOta.value.urgentePendienteAplicar,
+            ventasStore.carrito.length,
+            ui.cobroAbierto,
+            ui.hayDialogoLocal,
+          ],
+          ([pendiente]) => {
+            if (!pendiente) return;
+            if (esSeguroReiniciar()) {
+              void ota.aplicarUrgentePendiente();
+            } else if (urgenteAvisada !== pendiente) {
+              urgenteAvisada = pendiente as string;
+              toastMsg('Actualización urgente descargada. Se aplicará al terminar la venta en curso.', TOAST.WARN);
+            }
           },
           { immediate: true }
         );

@@ -239,10 +239,10 @@ describe('importarData', () => {
   });
 });
 
-describe('importarData: pasivos y auditorías fuera del respaldo (QUITAR 1, 2026-12-22)', () => {
-  it('datosDeStores ya no los incluye y un respaldo viejo que los trae se ignora sin romper', async () => {
+describe('importarData: pasivos revive en el respaldo y auditorías sigue fuera (oleada calma 2026-12-24)', () => {
+  it('datosDeStores incluye pasivos y un respaldo que los trae los restaura; auditorías se ignora', async () => {
     const b = useBackupStore();
-    // Sembrar directamente en Dexie: pasivos y auditorías no tienen store propio
+    // Sembrar directamente en Dexie (pasivos revive con store propio; auditorías sigue dormida)
     await db.pasivos.put({
       id: 'pas_1',
       fecha: '2026-10-01T12:00:00.000Z',
@@ -256,27 +256,36 @@ describe('importarData: pasivos y auditorías fuera del respaldo (QUITAR 1, 2026
 
     const { datosDeStores } = await import('../src/stores/exportar');
     const snap = await datosDeStores();
-    expect('pasivos' in snap).toBe(false);
+    expect(snap.pasivos.map((p) => p.id)).toEqual(['pas_1']);
     expect('auditorias' in snap).toBe(false);
     // Los asientos NO se exportan: se reconstruyen desde las tablas de origen
     expect(snap.asientos).toEqual([]);
 
-    // Respaldo VIEJO (con las claves): importar no rompe, esas filas no
-    // se restauran y las locales preexistentes se conservan intactas.
+    // Respaldo con pasivos: se restauran como el resto de tablas (la
+    // fila vieja sin tipo pasa la frontera). Auditorías se sigue
+    // ignorando y la local se conserva intacta.
     await b.importarData({
       ...snap,
       pasivos: [{ id: 'pas_viejo', fecha: '2026-09-01', acreedor: 'Viejo', monto: 1, pagado: false }],
       auditorias: [{ id: 'aud_vieja', fechaInicio: '2026-09-02', estado: 'vieja' }],
     });
-    expect(await db.pasivos.get('pas_viejo')).toBeUndefined();
-    expect((await db.pasivos.get('pas_1'))?.acreedor).toBe('Suplidor X');
+    expect((await db.pasivos.get('pas_viejo'))?.acreedor).toBe('Viejo');
+    expect(await db.pasivos.get('pas_1')).toBeUndefined();
     expect(await db.auditorias.get('aud_vieja')).toBeUndefined();
     expect((await db.auditorias.get('aud_1'))?.estado).toBe('completada');
     expect(await db.productos.get('p_1')).toBeTruthy();
   });
 
-  it('un respaldo que no trae pasivos ya no los vacía (fuera de tablasAusentes)', async () => {
-    await db.pasivos.put({ id: 'pas_local', fecha: '2026-10-01T12:00:00.000Z', acreedor: 'Local', pagado: false });
+  it('un respaldo sin pasivos (copia vieja) no los nombra como borrados y al importar los conserva', async () => {
+    await db.pasivos.put({
+      id: 'pas_local',
+      fecha: '2026-10-01T12:00:00.000Z',
+      acreedor: 'Local',
+      monto: 10,
+      pagado: false,
+    });
+    const { tablasAusentes } = await import('../src/stores/importacion');
+    expect(tablasAusentes({ productos: [], ventas: [] })).not.toContain('pasivos');
     const b = useBackupStore();
     await b.importarData({ productos: [{ id: 'p_1', nombre: 'X', precio: 10 }], ventas: [] });
     expect((await db.pasivos.get('pas_local'))?.acreedor).toBe('Local');

@@ -16,7 +16,12 @@ import { ref, type Ref } from 'vue';
 import { useSwipe } from '@vueuse/core';
 import type { Router } from 'vue-router';
 import { useUIStore } from '../stores/useUIStore';
+import { useNubeStore } from '../stores/useNubeStore';
+import { useRedTiendaStore } from '../stores/useRedTiendaStore';
 import { recargarTodoStores } from '../stores/recarga';
+import { online as conectividadOnline } from '../services/conectividad';
+import { fmtUltimaSync } from '../utils/formato';
+import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
 
 // Secciones navegables con swipe horizontal: el orden de la barra
@@ -87,21 +92,82 @@ export function useGestos(router: Router, secActual: () => string, target: Ref<H
   }
 
   // ===== PULL-TO-REFRESH (propio) =====
+  /**
+   * Deslizar hacia abajo sincroniza de verdad (2026-12-23): antes solo
+   * recargaba los stores locales y decía «Datos actualizados» aunque
+   * no hubiera bajado nada nuevo. Ahora: indicador visible mientras
+   * sincroniza (el del gesto y el de la cabecera), vuelta real por el
+   * camino que toque (red local o nube, restaurando la sesión si aún
+   * no se restauró), recarga de las vistas y resultado honesto:
+   * «Actualizado · hoy HH:MM», «Sin conexión…» o el motivo que sea.
+   * Sin nube ni equipo, recarga lo local y lo dice tal cual.
+   */
   async function onPullRefresh() {
     if (refrescando.value) return;
     refrescando.value = true;
+    const nube = useNubeStore();
     try {
+      if (nube.syncPausada) {
+        await recargarTodoStores();
+        toastMsg(
+          'Sincronización en pausa tras restaurar una copia. Se muestran los datos de este teléfono.',
+          TOAST.WARN
+        );
+        return;
+      }
+      const haySesionGuardada = !!nube.sesionCorreo || !!nube.sesionGuardadaCorreo;
+      const sinRed = !conectividadOnline.value || (typeof navigator !== 'undefined' && navigator.onLine === false);
+      // Sin internet y sin equipo local no hay camino posible: no se
+      // intenta una vuelta condenada a fallar con reintentos.
+      if (sinRed && !useRedTiendaStore().hayEquipo) {
+        await recargarTodoStores();
+        if (!haySesionGuardada) {
+          toastMsg('Datos de este teléfono actualizados. Sin sesión de nube conectada.', TOAST.OK);
+        } else {
+          const fecha = fmtUltimaSync(nube.ultimaSync, nube.ahoraMs);
+          toastMsg(
+            fecha
+              ? `Sin conexión. Última sincronización: ${fecha}.`
+              : 'Sin conexión. Todavía no hay una sincronización completa.',
+            TOAST.WARN
+          );
+        }
+        return;
+      }
+      // La sesión puede no estar restaurada aún (arranque reciente):
+      // el gesto es una acción del usuario, se restaura ahora. Si no
+      // se puede, el camino local (si hay equipo) aún puede sincronizar.
+      let sesionNoActiva = false;
+      if (!sinRed && haySesionGuardada && !nube.sesionCorreo) {
+        const restaurada = await nube.restaurarSesion();
+        sesionNoActiva = restaurada === 'invalida' || restaurada === 'sin-sesion';
+      }
+      const por = await nube.sincronizarPorCamino();
       await recargarTodoStores();
+      if (por === 'local') {
+        toastMsg('Actualizado por red local.', TOAST.OK);
+      } else if (por === 'nube') {
+        const fecha = fmtUltimaSync(nube.ultimaSync, nube.ahoraMs);
+        toastMsg(fecha ? `Actualizado · ${fecha}` : 'Actualizado.', TOAST.OK);
+      } else if (por === 'error') {
+        toastMsg('No se pudo sincronizar. Revisa la conexión e inténtalo de nuevo.', TOAST.WARN);
+      } else if (!haySesionGuardada) {
+        toastMsg('Datos de este teléfono actualizados. Sin sesión de nube conectada.', TOAST.OK);
+      } else if (sesionNoActiva) {
+        toastMsg('La sesión de nube no está activa. Entra desde «Nube y cuenta» para sincronizar.', TOAST.WARN);
+      } else {
+        const fecha = fmtUltimaSync(nube.ultimaSync, nube.ahoraMs);
+        toastMsg(fecha ? `Sin conexión. Última sincronización: ${fecha}.` : 'Sin conexión.', TOAST.WARN);
+      }
     } catch (e) {
-      // El gesto ya se hizo: la recarga falló pero el usuario sigue en la
-      // vista con los datos anteriores (no es un error visible).
-      console.warn('gestos: recarga tras pull-to-refresh falló', e);
+      console.warn('gestos: sincronización tras pull-to-refresh falló', e);
+      toastMsg('No se pudo actualizar. Inténtalo de nuevo.', TOAST.WARN);
+    } finally {
+      setTimeout(() => {
+        refrescando.value = false;
+        pullDist.value = 0;
+      }, 500);
     }
-    setTimeout(() => {
-      refrescando.value = false;
-      pullDist.value = 0;
-    }, 500);
-    toastMsg('Datos actualizados');
   }
 
   function onTouchStart(e: TouchEvent) {

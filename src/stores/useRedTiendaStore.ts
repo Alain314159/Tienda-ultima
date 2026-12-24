@@ -34,7 +34,7 @@ import { contarVentasEnCola } from '../sync/nube';
 // stores y vistas lo importan estático); el import() dinámico de
 // alDelta era inefectivo. recarga resuelve cada store con import()
 // dentro de sus funciones, así que no hay ciclo en tiempo de carga.
-import { recargarTodoStores } from './recarga';
+import { recargarTrasSync } from './recarga';
 import { canalEncuentroWifi, canalSenalWifi } from '../sync/nube';
 import {
   anunciarSala,
@@ -56,6 +56,7 @@ import type { EmparejamientoRecordado, EstadoCanal, Latido, RolCanal } from '../
 import { useNubeStore } from './useNubeStore';
 import { empleadoSiCargado } from './empleadosDormidos';
 import { CUENTAS_EMPLEADOS_ACTIVO } from '../features';
+import { esTiendaPrincipal, identidadTiendaActiva } from '../sync/tiendaSync';
 
 export type CaminoTienda = 'local' | 'nube' | 'offline';
 
@@ -174,6 +175,14 @@ export const useRedTiendaStore = defineStore('redTienda', () => {
     // muestra el indicador de camino. Compartir por WiFi a mano sigue
     // disponible en su panel.
     if (!CUENTAS_EMPLEADOS_ACTIVO) {
+      hayEquipo.value = false;
+      return false;
+    }
+    // Multi-tienda: el equipo (jefe/empleados) es de la tienda
+    // principal, como la membresía del servidor. En otra tienda no se
+    // abre el canal persistente: un emparejamiento recordado de la
+    // principal no puede empujar sus deltas dentro de otra base.
+    if (!esTiendaPrincipal(identidadTiendaActiva())) {
       hayEquipo.value = false;
       return false;
     }
@@ -323,10 +332,12 @@ export const useRedTiendaStore = defineStore('redTienda', () => {
           if (latido.rol === 'jefe') seguimiento.corregirReloj(latido.hora - Date.now());
         } else marcarDesconectado(reg);
       },
-      alDelta: async () => {
-        // Lo que llegó por local ya está aplicado: recargar las vistas.
+      alDelta: async (resumen) => {
+        // Lo que llegó por local ya está aplicado: recargar solo las
+        // tablas que el delta tocó (oleada batería/sync); un delta
+        // sin cambios no recarga nada.
         try {
-          await recargarTodoStores();
+          if (resumen.tablas.length) await recargarTrasSync(resumen.tablas, resumen.refs);
         } catch {
           // Best-effort: el dato ya está en la base.
         }

@@ -195,14 +195,17 @@ describe('dejar ganancia en la tienda (frente 05)', () => {
     expect(await db.retiros.count()).toBe(0);
   });
 
-  it('doble llamada concurrente por todo: una entra, la otra rebota sin duplicar', async () => {
+  it('doble llamada concurrente por todo: un solo par, ambas confirman el mismo', async () => {
+    // Con diario de intención la doble llamada idéntica es la misma
+    // operación (como el abono/retiro): confirma el mismo par sin
+    // duplicar, en vez de rebotar la segunda.
     await sembrarVenta({ total: 100, ganancia: 100 });
     const capital = await cargarCapital();
-    const res = await Promise.allSettled([
+    const [r1, r2] = await Promise.all([
       capital.dejarGananciaEnTienda({ monto: 100 }),
       capital.dejarGananciaEnTienda({ monto: 100 }),
     ]);
-    expect(res.filter((x) => x.status === 'fulfilled')).toHaveLength(1);
+    expect(r2.traspasoId).toBe(r1.traspasoId);
     expect(await db.capital.count()).toBe(1);
     expect(await db.retiros.count()).toBe(1);
   });

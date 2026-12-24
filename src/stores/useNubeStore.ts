@@ -22,13 +22,19 @@ import { Log } from '../services/logger';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
 import {
+  CLAVE_CUARENTENA,
+  CLAVE_CUENTA_CURSORS,
   CLAVE_ENVIADO,
+  CLAVE_ESTADO_COMPLETO,
+  CLAVE_REBAJADA_PENDIENTE,
   CLAVE_TIRADO,
   clienteNubeDe,
   conTimeout,
   contarVentasEnCola,
   entrarConCorreo as entrarConCorreoNube,
+  correoSesionGuardada,
   haySesionNubeGuardada,
+  motivoBloqueoNubeTienda,
   restaurarSesionNube,
   sincronizarNube,
   supabase,
@@ -37,7 +43,7 @@ import { medirDesfaseReloj, avisoDesfaseReloj } from '../sync/reloj';
 import type { EstadoTiempoReal } from '../sync/tiempoReal';
 import type { ClienteNube, SesionNube } from '../sync/nube';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { recargarTodoStores } from './recarga';
+import { recargarTrasSync } from './recarga';
 import { crearSyncFondo } from './nube/syncFondo';
 import { estaBorrandoTodo } from '../services/borradoTotal';
 import {
@@ -49,6 +55,8 @@ import {
 export type { EstadoPendientesRevision } from '../sync/estadoRevision';
 export {
   INTERVALO_FONDO_MS,
+  INTERVALO_FONDO_ESPACIADO_MS,
+  intervaloSiguienteFondo,
   ESPERA_PRIMERA_VUELTA_MS,
   INTERVALO_FONDO_FALLO_MS,
   VENTANA_SIN_DUPLICAR_VUELTA_MS,
@@ -57,6 +65,7 @@ export {
 
 export type EstadoSync =
   | 'al-dia'
+  | 'parcial'
   | 'sincronizando'
   | 'error'
   | 'sin-sesion'
@@ -112,6 +121,15 @@ export const useNubeStore = defineStore('nube', () => {
    * porque la restauración esperaba a la primera vuelta de fondo).
    */
   const sesionComprobada = ref(!haySesionNubeGuardada());
+  /**
+   * Correo de la sesión guardada en el teléfono, leído en local al
+   * crear el store (sin red): con él y la última sincronización
+   * guardada, el indicador resuelve al instante («Al día · hoy
+   * HH:MM») sin esperar a restaurar la sesión contra Supabase. No
+   * habilita sincronizar: eso sigue exigiendo `sesionCorreo`
+   * validado por `restaurarSesion`.
+   */
+  const sesionGuardadaCorreo = ref<string | null>(correoSesionGuardada());
   /** La sesión no se pudo comprobar (sin red): no es «sin sesión», se reintenta. */
   const sesionPendiente = ref(false);
   /** Cómo se entró a esta sesión: 'google' o 'correo' (null = sin sesión). */
@@ -171,6 +189,7 @@ export const useNubeStore = defineStore('nube', () => {
 
   const {
     vueltaFondo,
+    despertarSiCola,
     iniciarSyncFondo,
     detenerSyncFondo,
     iniciarTiempoReal,
@@ -184,6 +203,9 @@ export const useNubeStore = defineStore('nube', () => {
     restaurarSesion,
     marcarSesionPendiente,
     sincronizarAhora,
+    // Con ventas en cola la cadena de fondo nunca se espacia,
+    // aunque el tiempo real esté sano (oleada batería/sync).
+    hayCola: () => ventasEnCola.value > 0,
     estadoTiempoReal,
     ultimoEventoTiempoReal,
     sincronizando,
@@ -261,6 +283,23 @@ export const useNubeStore = defineStore('nube', () => {
     }, 60_000);
   }
 
+  /**
+   * ¿Este teléfono diverge de la nube de forma conocida? Filas en
+   * cuarentena (no subieron), filas bajadas inválidas sin aplicar o la
+   * última vuelta parcial más reciente que la última completa. Con
+   * divergencia el indicador NUNCA dice «Al día»: antes una vuelta
+   * parcial no actualizaba `ultimaSync`, pero si la completa anterior
+   * era reciente el estado seguía «al-dia» con datos sin subir.
+   * Los descartes restaurables (versión que perdió y ganadora aplicada)
+   * no cuentan: eso ya convergió, solo queda revisarlo (badge).
+   */
+  const diverge = computed(
+    () =>
+      pendientesRevision.value.cuarentena > 0 ||
+      pendientesRevision.value.descartesInvalidos > 0 ||
+      (!!ultimaSyncParcial.value && (!ultimaSync.value || ultimaSyncParcial.value > ultimaSync.value))
+  );
+
   const estado = computed<EstadoSync>(() => {
     // Frente 29: la pausa tras restaurar manda sobre todo lo demás —
     // decir «Al día» o «Error» con la sync pausada es mentir sobre si
@@ -269,7 +308,9 @@ export const useNubeStore = defineStore('nube', () => {
     if (sincronizando.value) return 'sincronizando';
     if (ultimoError.value) return 'error';
     if (sesionPendiente.value) return 'sesion-pendiente';
-    if (!sesionCorreo.value) return sesionComprobada.value ? 'sin-sesion' : 'comprobando-sesion';
+    if (!sesionCorreo.value && !sesionGuardadaCorreo.value)
+      return sesionComprobada.value ? 'sin-sesion' : 'comprobando-sesion';
+    if (diverge.value) return 'parcial';
     if (!ultimaSync.value) return 'sin-sincronizar';
     return ahoraMs.value - new Date(ultimaSync.value).getTime() > UMBRAL_SIN_SYNC_MS ? 'sin-sincronizar' : 'al-dia';
   });
@@ -311,6 +352,9 @@ export const useNubeStore = defineStore('nube', () => {
   async function actualizarVentasEnCola(): Promise<void> {
     try {
       ventasEnCola.value = await contarVentasEnCola({ db, seg: seguimiento });
+      // Si apareció cola con la cadena espaciada (Realtime sano), se
+      // acorta al ritmo de siempre: lo cobrado no espera 5 minutos.
+      if (ventasEnCola.value > 0) despertarSiCola();
     } catch (e) {
       Log.warn('nube: no se pudo contar las ventas en cola', e);
     }
@@ -431,28 +475,90 @@ export const useNubeStore = defineStore('nube', () => {
     }
   }
 
+  /** Correo de la sesión guardada al crear el store (arranque): ver `asegurarCursoresDeCuenta`. */
+  const cuentaGuardadaAlArrancar = sesionGuardadaCorreo.value;
+  /** Reset de cursores en curso por cambio de cuenta: la vuelta lo espera antes de correr. */
+  let resetCursoresPendiente: Promise<void> | null = null;
+
+  /**
+   * Borra TODOS los cursores de nube (bajada, subida, reanudación del
+   * estado completo y cuarentena), marca `correo` como dueña de los
+   * próximos y olvida las marcas de última sync: son de la cuenta
+   * anterior y decir «Al día» de la nueva antes de su primera vuelta
+   * sería mentir. Re-subir/re-bajar desde cero es idempotente.
+   */
+  async function resetearCursoresNube(correo: string): Promise<void> {
+    await db.syncMeta.bulkDelete([
+      CLAVE_TIRADO,
+      CLAVE_ENVIADO,
+      CLAVE_ESTADO_COMPLETO,
+      CLAVE_CUARENTENA,
+      CLAVE_REBAJADA_PENDIENTE,
+    ]);
+    await db.syncMeta.put({ clave: CLAVE_CUENTA_CURSORS, value: correo });
+    ultimaSync.value = null;
+    ultimaSyncParcial.value = null;
+    await Promise.all([
+      db.config.delete('ultimaSyncNube').catch(() => undefined),
+      db.config.delete('ultimaSyncParcialNube').catch(() => undefined),
+    ]);
+    await actualizarVentasEnCola();
+    await actualizarPendientesRevision();
+  }
+
+  /**
+   * Antes de cada vuelta: los cursores guardados tienen que ser de
+   * ESTA cuenta. La marca `CLAVE_CUENTA_CURSORS` lo dice; si es de otra
+   * cuenta (se entró con otra tras cerrar sesión, caducar la sesión o
+   * reiniciar la app, caminos donde `setSesion` no veía la cuenta
+   * anterior en memoria), se resetean antes de sincronizar. Sin marca
+   * (instalación anterior a la marca) solo se adoptan si la cuenta es
+   * la de la sesión guardada al arrancar — esos cursores nacieron con
+   * ella —; en cualquier otro caso no se puede probar de quién son y
+   * se resetean: heredarlos perdería filas en silencio, resetear solo
+   * cuesta una vuelta completa idempotente.
+   */
+  async function asegurarCursoresDeCuenta(correo: string): Promise<void> {
+    if (resetCursoresPendiente) await resetCursoresPendiente;
+    const duena = (await db.syncMeta.get(CLAVE_CUENTA_CURSORS))?.value;
+    if (duena === correo) return;
+    if (!duena && correo === cuentaGuardadaAlArrancar) {
+      await db.syncMeta.put({ clave: CLAVE_CUENTA_CURSORS, value: correo });
+      return;
+    }
+    await resetearCursoresNube(correo);
+  }
+
   /**
    * Fija la sesión de nube. El `metodo` (cómo se entró) solo se cambia
    * cuando se pasa explícito: `restaurarSesion` no lo pasa y conserva
    * el persistido en `cargarUltimaSync`. Al cerrar sesión se borran
    * método y elección (pertenecen a la cuenta, no al teléfono).
    *
-   * Si la cuenta CAMBIA (había otra sesión y entra una distinta), los
-   * cursores de sync se resetean: `CLAVE_TIRADO` (bajada) y
-   * `CLAVE_ENVIADO` (subida) son de la tienda anterior y con ellos la
-   * tienda nueva perdería filas (la bajada retomaría donde quedó la
-   * anterior y la subida creería enviado lo que no se envió). La
-   * próxima vuelta baja todo desde cero bajo la tienda nueva. Sin
-   * sesión anterior no se resetea nada: al restaurar la sesión al
-   * arrancar, los cursores son de esa misma cuenta y valen.
+   * Si la cuenta CAMBIA (había otra sesión —en memoria o guardada en el
+   * teléfono— y entra una distinta), los cursores de sync se resetean:
+   * son de la tienda anterior y con ellos la tienda nueva perdería
+   * filas (la bajada retomaría donde quedó la anterior y la subida
+   * creería enviado lo que no se envió). El reset ya no es
+   * fire-and-forget suelto: queda en `resetCursoresPendiente` y la
+   * próxima vuelta lo espera (antes una vuelta inmediata podía correr
+   * con los cursores viejos si el borrado aún no había aterrizado).
+   * Y si el cambio no se ve aquí (sesión caducada, app reiniciada),
+   * `asegurarCursoresDeCuenta` lo caza antes de sincronizar por la
+   * marca de cuenta dueña de los cursores.
    */
   function setSesion(correo: string | null, metodo?: MetodoSesionNube) {
     sesionComprobada.value = true;
-    const anterior = sesionCorreo.value;
+    const anterior = sesionCorreo.value ?? sesionGuardadaCorreo.value;
     sesionCorreo.value = correo;
+    sesionGuardadaCorreo.value = correo;
     if (correo && anterior && correo !== anterior) {
-      // Cambio de cuenta sin cerrar sesión: cursores obsoletos.
-      void Promise.all([db.syncMeta.delete(CLAVE_TIRADO), db.syncMeta.delete(CLAVE_ENVIADO)]).catch(() => undefined);
+      // Cambio de cuenta: cursores obsoletos (todos, no solo dos).
+      resetCursoresPendiente = resetearCursoresNube(correo)
+        .catch((e) => Log.warn('nube: no se pudieron resetear los cursores al cambiar de cuenta', e))
+        .finally(() => {
+          resetCursoresPendiente = null;
+        });
     }
     if (correo) {
       sesionPendiente.value = false;
@@ -596,10 +702,25 @@ export const useNubeStore = defineStore('nube', () => {
     // corre ninguna vuelta de ningún origen; reanudar es la única salida.
     // No es un error: no se marca ultimoError ni se avisa de conexión.
     if (syncPausada.value) return false;
+    // Multi-tienda: una tienda que no es la principal no tiene nube
+    // hasta que el servidor distinga tiendas (migración 0010 aplicada
+    // y verificada). No es un fallo de conexión ni se reintenta como
+    // tal: el panel y el indicador dicen el motivo llano y ninguna
+    // vuelta (manual, fondo o tiempo real) toca la red. La principal
+    // no pasa por aquí. `sincronizarNube` repite el cerrojo por si
+    // algún camino lo llama directo.
+    const bloqueoTienda = motivoBloqueoNubeTienda();
+    if (bloqueoTienda) {
+      marcarError(bloqueoTienda);
+      return false;
+    }
     // Pieza 13: borrando todo (o borrado pendiente tras apagón) no corre
     // ninguna vuelta: repoblaría lo que se está borrando.
     if (estaBorrandoTodo()) return false;
     if (sincronizando.value || !sesionCorreo.value) return false;
+    // El indicador dice «Sincronizando…» desde el primer momento: la
+    // comprobación de membresía de abajo también es red y puede tardar.
+    marcarInicio();
     // Fail-closed (#27): si esta cuenta es miembro de OTRA tienda y no
     // hay sesión de empleado legítima en este teléfono, sincronizar
     // subiría los datos de esta tienda bajo el uid ajeno. Antes solo
@@ -622,14 +743,23 @@ export const useNubeStore = defineStore('nube', () => {
         return false;
       }
     }
-    marcarInicio();
     try {
+      // Cursores heredados de otra cuenta: se resetean ANTES de la
+      // vuelta, sea cual sea el camino por el que se entró (ver
+      // `asegurarCursoresDeCuenta`). Sin esto la vuelta corría con
+      // cursores ajenos y divergía creyendo estar al día.
+      await asegurarCursoresDeCuenta(sesionCorreo.value);
       const cliente = opciones.cliente ?? clienteNubeDe(await supabase());
       const r = await sincronizarNube({ db, seg: seguimiento }, cliente);
-      if (r.tablas.length) await recargarTodoStores();
-      // Vuelta parcial: rechazados/cuarentena = datos que no subieron.
-      // No cuenta como copia fuera completa (ver marcarExito).
-      const parcial = r.rechazados > 0 || r.enCuarentena > 0;
+      // Recarga selectiva (oleada batería/sync): solo las tablas que
+      // la bajada tocó; pull sin cambios no recarga nada y el
+      // historial dormido se invalida sin materializarlo.
+      if (r.tablas.length) await recargarTrasSync(r.tablas, r.refs);
+      // Vuelta parcial: rechazados/cuarentena = datos que no subieron;
+      // inválidos bajados = datos de la nube que no se aplicaron. En
+      // ambos casos este teléfono diverge: no cuenta como copia fuera
+      // completa (ver marcarExito) ni el indicador dice «Al día».
+      const parcial = r.rechazados > 0 || r.enCuarentena > 0 || r.invalidos > 0;
       await marcarExito({ parcial });
       // La membresía del empleado pudo llegar en esta vuelta: si el
       // vínculo pasó a 'vinculada', hay que re-subir lo de antes de la
@@ -645,13 +775,19 @@ export const useNubeStore = defineStore('nube', () => {
       await actualizarPendientesRevision();
       // W-P3: con la vuelta ya hecha y conexión confirmada, medir el reloj.
       void medirRelojSiToca();
-      ultimoResumen.value = `${r.enviado} enviados · ${r.aplicados} recibidos${r.rechazados ? ` · ${r.rechazados} sin subir a la nube` : ''}${r.descartes ? ` · ${r.descartes} guardados en versiones que perdieron` : ''}${r.avisos.length ? ` · ${r.avisos.length} ${r.avisos.length === 1 ? 'aviso' : 'avisos'} de sincronización` : ''}${parcial ? ' · copia en la nube incompleta: no cuenta como copia fuera completa hasta que suba todo' : ''}`;
+      ultimoResumen.value = `${r.enviado} enviados · ${r.aplicados} recibidos${r.rechazados ? ` · ${r.rechazados} sin subir a la nube` : ''}${r.perdidas ? ` · ${r.perdidas} ${r.perdidas === 1 ? 'versión perdió' : 'versiones perdieron'} contra la nube y se bajó la ganadora` : ''}${r.invalidos ? ` · ${r.invalidos} ${r.invalidos === 1 ? 'fila inválida sin aplicar' : 'filas inválidas sin aplicar'}` : ''}${r.descartes ? ` · ${r.descartes} guardados en versiones que perdieron` : ''}${r.avisos.length ? ` · ${r.avisos.length} ${r.avisos.length === 1 ? 'aviso' : 'avisos'} de sincronización` : ''}${parcial ? ' · copia en la nube incompleta: no cuenta como copia fuera completa hasta que suba todo' : ''}`;
       // W-E2/W-E3: los avisos del motor no pueden quedarse solo en el
       // resumen del panel (que está cerrado): toast visible con el
       // primero, como el aviso de fallo de fondo de arriba.
       if (r.avisos.length) {
         toastMsg(r.avisos[0] + (r.avisos.length > 1 ? ` (y ${r.avisos.length - 1} más)` : ''), TOAST.WARN);
       }
+      // OTA sin servicio permanente: cada sincronización con la app
+      // abierta es una ocasión de comprobar actualizaciones (con
+      // freno de 15 min dentro; en web no hace nada).
+      void import('../sync/ota')
+        .then((ota) => ota.comprobarEnSegundoPlano({ disparador: 'sincronizacion' }))
+        .catch(() => undefined);
       return true;
     } catch (e) {
       const msg = 'No se pudo sincronizar con la nube. Revisa la conexión a internet.';
@@ -686,7 +822,7 @@ export const useNubeStore = defineStore('nube', () => {
    * de siempre. Sin equipo no hay selector: la nube sigue como antes.
    * Devuelve por dónde se sincronizó: 'local' | 'nube' | 'sin-conexion'.
    */
-  async function sincronizarPorCamino(): Promise<'local' | 'nube' | 'sin-conexion'> {
+  async function sincronizarPorCamino(): Promise<'local' | 'nube' | 'sin-conexion' | 'error'> {
     try {
       const { useRedTiendaStore } = await import('./useRedTiendaStore');
       const red = useRedTiendaStore();
@@ -698,8 +834,7 @@ export const useNubeStore = defineStore('nube', () => {
       Log.warn('nube: el selector de camino falló, se usa la nube', e);
     }
     if (!sesionCorreo.value) return 'sin-conexion';
-    await sincronizarAhora({ origen: 'manual' });
-    return 'nube';
+    return (await sincronizarAhora({ origen: 'manual' })) ? 'nube' : 'error';
   }
 
   /**
@@ -726,6 +861,7 @@ export const useNubeStore = defineStore('nube', () => {
 
   return {
     sesionCorreo,
+    sesionGuardadaCorreo,
     sesionComprobada,
     sesionPendiente,
     sesionMetodo,
@@ -749,6 +885,7 @@ export const useNubeStore = defineStore('nube', () => {
     medirRelojSiToca,
     miembroOtraTienda,
     comprobarMiembroOtraTienda,
+    diverge,
     estado,
     cargarUltimaSync,
     setSesion,

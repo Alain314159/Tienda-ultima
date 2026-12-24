@@ -86,27 +86,21 @@
       <!-- COSTO DE LO VENDIDO / GANANCIA, CON DESGLOSE -->
       <div class="u-a6cb65cc" v-if="rep.resultado">
         <div class="u-b3dc342a">
-          <button
-            class="btn u-3e07073c"
-            :class="costoAbierto ? 'pri' : 'ghost'"
-            :aria-expanded="costoAbierto"
-            @click="costoAbierto = !costoAbierto"
-          >
-            <span class="u-de0c8012">Costo de lo vendido</span>
+          <button class="btn bad u-3e07073c" :aria-expanded="costoAbierto" @click="costoAbierto = !costoAbierto">
+            <span class="u-de0c8012"><icon name="bag" :size="13" color="#fff"></icon> Costo de lo vendido</span>
             <b class="u-b407bc04">-{{ fmt(rep.resultado.cogs) }}</b>
           </button>
           <button
-            class="btn u-3e07073c"
-            :class="gananciaAbierta ? 'pri' : 'ghost'"
+            class="btn ok u-3e07073c"
             :aria-expanded="gananciaAbierta"
             @click="gananciaAbierta = !gananciaAbierta"
           >
-            <span class="u-de0c8012">Ganancia neta</span>
-            <b class="u-b407bc04" :class="rep.resultado.neta >= 0 ? 'pos' : 'neg'">{{ fmt(rep.resultado.neta) }}</b>
+            <span class="u-de0c8012"><icon name="dollar" :size="13" color="#fff"></icon> Ganancia neta</span>
+            <b class="u-b407bc04">{{ fmt(rep.resultado.neta) }}</b>
           </button>
         </div>
-        <button class="btn ghost" @click="router.push({ name: 'caja', query: { abrir: 'retirar-ganancias' } })">
-          Retirar ganancias
+        <button class="btn bad" @click="router.push({ name: 'caja', query: { abrir: 'retirar-ganancias' } })">
+          <icon name="dollar" :size="16" color="#fff"></icon> Retirar ganancias
         </button>
         <!-- Frente 22 (135): la deuda es total viva (o la foto al
              cerrar), no «de esta ganancia»: la frase dice qué es. -->
@@ -114,9 +108,7 @@
           {{
             deudaTotalMostrada.esCierre
               ? 'Al cerrar este período te debían ' + fmt(deudaTotalMostrada.monto) + ' en total.'
-              : 'Te deben ' +
-                fmt(deudaTotalMostrada.monto) +
-                ' en total, de todos los fiados. No es solo de este período.'
+              : 'Por cobrar: ' + fmt(deudaTotalMostrada.monto) + ' en total.'
           }}
         </div>
 
@@ -210,18 +202,22 @@
           <div v-if="rep.resultado.gastos !== 0" class="row">
             <span>− Gastos</span><b class="neg">-{{ fmt(rep.resultado.gastos) }}</b>
           </div>
-          <div v-if="rep.resultado.sobrantes !== 0" class="row">
-            <span>+ Sobrantes de inventario</span><b class="pos">+{{ fmt(rep.resultado.sobrantes) }}</b>
-          </div>
           <div v-if="rep.resultado.ajustesArqueo !== 0" class="row">
             <span>± Ajuste de arqueo</span>
             <b :class="rep.resultado.ajustesArqueo >= 0 ? 'pos' : 'neg'">{{
               (rep.resultado.ajustesArqueo >= 0 ? '+' : '-') + fmt(Math.abs(rep.resultado.ajustesArqueo))
             }}</b>
           </div>
+          <div v-if="rep.resultado.diferenciasCobro !== 0" class="row">
+            <span>− Diferencias de cobro</span><b class="neg">-{{ fmt(rep.resultado.diferenciasCobro) }}</b>
+          </div>
           <div class="row total">
             <span>= Ganancia neta</span>
             <b :class="rep.resultado.neta >= 0 ? 'pos' : 'neg'">{{ fmt(rep.resultado.neta) }}</b>
+          </div>
+          <div v-if="rep.resultado.sobrantes !== 0" class="row">
+            <span>Sobrantes (mercancía que apareció; no es ganancia hasta venderla)</span>
+            <b>{{ fmt(rep.resultado.sobrantes) }}</b>
           </div>
         </div>
       </div>
@@ -244,20 +240,24 @@
         <div class="row">
           <span>Gastos operativos</span><b class="neg">-{{ fmt(rep.resultado.gastos) }}</b>
         </div>
-        <div class="row" v-if="rep.resultado.sobrantes !== 0">
-          <span>Sobrantes de inventario</span><b class="pos">+{{ fmt(rep.resultado.sobrantes) }}</b>
-        </div>
         <div class="row" v-if="rep.resultado.ajustesArqueo !== 0">
           <span>Ajustes de arqueo</span
           ><b :class="rep.resultado.ajustesArqueo >= 0 ? 'pos' : 'neg'">{{
             (rep.resultado.ajustesArqueo >= 0 ? '+' : '-') + fmt(Math.abs(rep.resultado.ajustesArqueo))
           }}</b>
         </div>
+        <div class="row" v-if="rep.resultado.diferenciasCobro !== 0">
+          <span>Diferencias de cobro</span><b class="neg">-{{ fmt(rep.resultado.diferenciasCobro) }}</b>
+        </div>
         <div class="row total">
           <span>Ganancia neta</span>
           <span :class="rep.resultado.neta >= 0 ? 'pos' : 'neg'"
             >{{ fmt(rep.resultado.neta) }} ({{ rep.resultado.margenN }}%)</span
           >
+        </div>
+        <div class="row" v-if="rep.resultado.sobrantes !== 0">
+          <span>Sobrantes (mercancía que apareció; no es ganancia hasta venderla)</span>
+          <b>{{ fmt(rep.resultado.sobrantes) }}</b>
         </div>
         <div class="det u-f1f461c8">Ventas realizadas: {{ rep.resultado.numVentas }} (sin anuladas)</div>
       </div>
@@ -370,7 +370,7 @@
         :aria-expanded="graficosAbiertos"
         @click="graficosAbiertos = !graficosAbiertos"
       >
-        {{ graficosAbiertos ? 'Ocultar gráficos' : 'Ver gráficos' }}
+        <icon name="chart" :size="16"></icon> {{ graficosAbiertos ? 'Ocultar gráficos' : 'Ver gráficos' }}
       </button>
       <GraficosResumenes v-if="graficosAbiertos" />
     </div>
@@ -383,10 +383,7 @@
         <icon name="chart" :size="18" :color="sec === 'resumenes' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Comparar
         dos períodos
       </h2>
-      <div class="det u-4193ac45">
-        Elige el período A y el período B (atajo o fechas a mano) y mira ventas, costo, ganancia y gastos uno junto al
-        otro, con la diferencia de A contra B.
-      </div>
+      <div class="det u-4193ac45">Período A contra B, con diferencia.</div>
       <div class="grid2">
         <div>
           <label class="fld-label" for="cmp-a-atajo">Período A</label>
@@ -471,11 +468,15 @@
         :aria-expanded="anulacionesAbierto"
         @click="anulacionesAbierto = !anulacionesAbierto"
       >
-        {{ anulacionesAbierto ? 'Ocultar anulaciones' : 'Ver anulaciones' }}
+        <icon name="list" :size="16"></icon> {{ anulacionesAbierto ? 'Ocultar anulaciones' : 'Ver anulaciones' }}
       </button>
       <template v-if="anulacionesAbierto">
         <div
-          v-if="reporteAnulaciones.cantidad === 0 && reporteAnulaciones.parciales.cantidad === 0"
+          v-if="
+            reporteAnulaciones.cantidad === 0 &&
+            reporteAnulaciones.parciales.cantidad === 0 &&
+            reporteAnulaciones.devoluciones.cantidad === 0
+          "
           class="empty u-7f03210f"
         >
           Sin anulaciones en este período.
@@ -505,10 +506,20 @@
               <b class="neg">-{{ fmt(pm.total) }}</b>
             </div>
           </template>
-          <div class="det u-dcb90203">
-            El motivo se pide al anular cada venta y queda guardado en su historial. Las anuladas antes de esta versión
-            no tienen motivo y se agrupan como «Sin motivo».
-          </div>
+          <template v-if="reporteAnulaciones.devoluciones.cantidad > 0">
+            <h3 class="card-title u-f7513b63">Devoluciones y cambios</h3>
+            <div class="row">
+              <span>Devoluciones</span><b>{{ reporteAnulaciones.devoluciones.cantidad }}</b>
+            </div>
+            <div class="row">
+              <span>Total devuelto</span><b class="neg">-{{ fmt(reporteAnulaciones.devoluciones.total) }}</b>
+            </div>
+            <div v-for="pm in reporteAnulaciones.devoluciones.porMotivo" :key="'dev-' + pm.motivo" class="row">
+              <span>{{ pm.motivo }} ({{ pm.cantidad }})</span>
+              <b class="neg">-{{ fmt(pm.total) }}</b>
+            </div>
+          </template>
+          <div class="det u-dcb90203">Motivo guardado al anular.</div>
         </template>
       </template>
     </div>
@@ -523,19 +534,14 @@
         <icon name="book" :size="18" :color="sec === 'resumenes' ? 'var(--pri-txt)' : 'var(--mut)'"></icon> Diagnóstico
         contable
       </h2>
-      <div class="info-box u-88ed4cc0">
-        Libro diario de partida doble generado automáticamente (cada operación produce un cargo y un abono por el mismo
-        monto), con su balanza de comprobación y los últimos asientos. Sirve para diagnosticar descuadres; en el día a
-        día no hace falta abrirlo. El libro arranca en el período del cuadre de arriba y lo sigue mientras no toques sus
-        fechas; si las cambias aquí, su filtro queda independiente del cuadre.
-      </div>
+      <div class="info-box u-88ed4cc0">Libro diario y balanza. Solo para descuadres.</div>
       <button
         class="btn"
         :class="libroAbierto ? 'pri' : 'ghost'"
         :aria-expanded="libroAbierto"
         @click="libroAbierto = !libroAbierto"
       >
-        {{ libroAbierto ? 'Ocultar diagnóstico' : 'Ver diagnóstico' }}
+        <icon name="book" :size="16"></icon> {{ libroAbierto ? 'Ocultar diagnóstico' : 'Ver diagnóstico' }}
       </button>
 
       <template v-if="libroAbierto">
@@ -650,8 +656,14 @@
                 <tr>
                   <td>Valor de la mercancía que queda</td>
                   <td>{{ fmt(libro.bgMostrado.inventario) }}</td>
-                  <td>Resultado histórico integral</td>
+                  <td>Resultado histórico</td>
                   <td>{{ fmt(libro.bgMostrado.resultado) }}</td>
+                </tr>
+                <tr v-if="libro.bgMostrado.sobrantes !== 0">
+                  <td></td>
+                  <td></td>
+                  <td>Sobrantes (mercancía que apareció; no es ganancia hasta venderla)</td>
+                  <td>{{ fmt(libro.bgMostrado.sobrantes) }}</td>
                 </tr>
                 <tr v-if="libro.bgMostrado.porCobrar !== 0">
                   <td>Cuentas por cobrar</td>
@@ -696,9 +708,9 @@
             </table>
           </div>
           <div class="info-box u-3860e58b">
-            Ecuación contable: Activo = Pasivo + Patrimonio. El pasivo son los pagos por fuera de caja (gastos que
-            alguien pagó por fuera de la caja: la tienda se lo debe a quien los pagó). El resultado integral incluye
-            sobrantes de inventario y ajustes de arqueo.
+            Ecuación contable: Activo = Pasivo + Patrimonio. El pasivo son los pagos por fuera de caja: lo que aún se
+            debe a proveedores y los gastos que alguien pagó por fuera de la caja. Los sobrantes de inventario van
+            aparte en el patrimonio: no son ganancia hasta vender esa mercancía.
           </div>
 
           <!-- El libro contra los saldos del sistema -->

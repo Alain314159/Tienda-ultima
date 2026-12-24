@@ -31,11 +31,19 @@
 import { ref } from 'vue';
 import { db } from '../db';
 import type { Cierre, Venta } from '../types';
-import { esCapitalInicial, metodoPagoDeVenta } from '../types';
+import {
+  esCapitalInicial,
+  metodoPagoDeVenta,
+  efectivoDeVenta,
+  diferenciaCobroDeVenta,
+  devolucionesVenta,
+} from '../types';
 import { n, m } from '../utils/numero';
 import {
   crearEnPeriodo,
+  fechaLocal,
   fechaMs,
+  hoyLocal,
   momentoActual,
   desplazarDias,
   inicioDiaDe,
@@ -45,6 +53,8 @@ import {
 } from '../utils/fecha';
 import { cuentaEnPeriodoActual } from '../services/conflictos';
 import { sumaGananciaCierresDe, ultimoCierreVigente } from '../services/cierres';
+import { aporteGananciaAjuste } from '../services/aporteAjustes';
+import type { Lote } from '../types';
 import type { BucketVentas, ProductoTop } from '../composables/useGraficos';
 
 export interface AgregadosArranque {
@@ -56,6 +66,7 @@ export interface AgregadosArranque {
     efectivoTotal: number;
     periodo: number;
     gananciaBrutaPeriodo: number;
+    diferenciasCobroPeriodo: number;
     enConflicto: Venta[];
     /** Series de los gráficos del Dashboard (mismos buckets que useGraficos). */
     series: Record<'dia' | 'semana' | 'mes', { v: number; g: number }[]>;
@@ -64,12 +75,40 @@ export interface AgregadosArranque {
   };
   compras: { total: number; periodo: number };
   gastos: { total: number; periodo: number; porCategoria: { cat: string; monto: number }[] };
-  ajustes: { mermasPeriodo: number; sobrantesPeriodoIds: string[] };
+  ajustes: { mermasPeriodo: number; sobrantesPeriodoIds: string[]; aporteAjustesPeriodo: number };
   movCaja: { neto: number; ajustesArqueoPeriodo: number };
   capital: { aportes: number; inicialFila: number };
   retiros: { total: number; capital: number; ganancia: number };
   socios: { aportesActivos: number; sumaPorcentajes: number };
   cierres: { sumaGanancia: number; ultimo: Cierre | null };
+  /**
+   * Bloque «hoy» para Inicio (z16 frente 1): mismas cifras que el
+   * resumen de hoy calculaba filtrando ventas/gastos enteros en
+   * memoria, acumuladas en el mismo streaming de arranque sin una
+   * lectura más. `fecha` es el día local del cálculo: si Inicio se
+   * abre otro día sin recargar la tabla, el bloque no vale y la
+   * vista cae a la ventana por índice (ver DashboardView).
+   * Las devoluciones de hoy cuentan aunque la venta sea vieja (la
+   * corrección cuenta al devolver, igual que `sumaDevoluciones`).
+   */
+  hoy: {
+    fecha: string;
+    ventasMonto: number;
+    ventasNum: number;
+    gananciaVentas: number;
+    diferenciasCobro: number;
+    devolucionesTotal: number;
+    devolucionesGanancia: number;
+    devolucionesDiferencia: number;
+    /** Parte de las devoluciones de hoy sobre ventas que NO son de
+     * hoy: Inicio refresca las ventas de hoy por ventana de índice
+     * (fresca tras vender/anular sin cargar la tabla) y suma esta
+     * parte del agregado sin doble contar las de ventas de hoy. */
+    devolucionesViejasTotal: number;
+    devolucionesViejasGanancia: number;
+    devolucionesViejasDiferencia: number;
+    gastosMonto: number;
+  };
 }
 
 /** Agregado vigente del arranque (null si aún no se calculó). */
@@ -129,7 +168,13 @@ export function rangosGraficos(vista: 'dia' | 'semana' | 'mes', ahora: Date): Bu
  * necesarias para el badge) y el último cierre.
  */
 export async function calcularAgregadosArranque(
-  periodoInicio: string
+  periodoInicio: string,
+  // Tablas que el arranque YA materializó (lotes para stock/FIFO y
+  // cierres para avanzar periodoInicio): reutilizarlas evita releer
+  // lotes enteros en streaming solo para el mapa de sobrantes y
+  // cierres solo para su suma/último. Solo se pasan si su carga tuvo
+  // éxito; sin ellas se recorre Dexie como antes.
+  yaCargados?: { lotes?: Lote[]; cierres?: Cierre[] }
 ): Promise<{ agregados: AgregadosArranque; fallidas: string[] }> {
   const enPeriodo = crearEnPeriodo(periodoInicio);
   const ahora = momentoActual();
@@ -148,25 +193,56 @@ export async function calcularAgregadosArranque(
 
   const a: AgregadosArranque = {
     periodoInicio,
-    conteos: {},
+    // Conteos nacen en 0: una tabla vacía no dispara el callback de
+    // `each()` y su conteo quedaba undefined, indistinguible de «no
+    // se sabe» para quien afirma un vacío (puerta del dinero inicial
+    // de Inicio). Si una tabla falla, va en `fallidas` y su conteo
+    // parcial no se usa para afirmar nada (H-E2).
+    conteos: {
+      ventas: 0,
+      compras: 0,
+      gastos: 0,
+      ajustes: 0,
+      movCaja: 0,
+      capital: 0,
+      retiros: 0,
+      socios: 0,
+      cierres: 0,
+    },
     ventas: {
       total: 0,
       efectivoTotal: 0,
       periodo: 0,
       gananciaBrutaPeriodo: 0,
+      diferenciasCobroPeriodo: 0,
       enConflicto: [],
       series: { dia: [], semana: [], mes: [] },
       top: { semana: { vendidos: [], margen: [] }, mes: { vendidos: [], margen: [] } },
     },
     compras: { total: 0, periodo: 0 },
     gastos: { total: 0, periodo: 0, porCategoria: [] },
-    ajustes: { mermasPeriodo: 0, sobrantesPeriodoIds: [] },
+    ajustes: { mermasPeriodo: 0, sobrantesPeriodoIds: [], aporteAjustesPeriodo: 0 },
     movCaja: { neto: 0, ajustesArqueoPeriodo: 0 },
     capital: { aportes: 0, inicialFila: 0 },
     retiros: { total: 0, capital: 0, ganancia: 0 },
     socios: { aportesActivos: 0, sumaPorcentajes: 0 },
     cierres: { sumaGanancia: 0, ultimo: null },
+    hoy: {
+      fecha: hoyLocal(),
+      ventasMonto: 0,
+      ventasNum: 0,
+      gananciaVentas: 0,
+      diferenciasCobro: 0,
+      devolucionesTotal: 0,
+      devolucionesGanancia: 0,
+      devolucionesDiferencia: 0,
+      devolucionesViejasTotal: 0,
+      devolucionesViejasGanancia: 0,
+      devolucionesViejasDiferencia: 0,
+      gastosMonto: 0,
+    },
   };
+  const esHoy = (fecha?: string) => !!fecha && fechaLocal(fecha) === a.hoy.fecha;
   const fallidas: string[] = [];
   // Una tabla que falla no tumba el resto del agregado: se nombra en
   // `fallidas` (banner H-E2) y sus totales quedan a cero hasta el
@@ -189,10 +265,46 @@ export async function calcularAgregadosArranque(
       if (!v.anulada && v.estadoConflicto) a.ventas.enConflicto.push(v);
       if (v.anulada) return;
       a.ventas.total += n(v.total);
-      if (metodoPagoDeVenta(v) === 'efectivo') a.ventas.efectivoTotal += n(v.total);
+      // Devoluciones: netean el total histórico y, fechadas en el
+      // período, ventas/ganancia/diferencias del período (igual que
+      // los getters del store; la caja va por el movCaja espejo).
+      for (const d of devolucionesVenta(v)) {
+        a.ventas.total -= n(d.totalDevuelto);
+        if (esHoy(d.fecha)) {
+          a.hoy.devolucionesTotal += n(d.totalDevuelto);
+          a.hoy.devolucionesGanancia += n(d.gananciaRevertida);
+          a.hoy.devolucionesDiferencia += n(d.diferenciaExtinguida);
+          if (!esHoy(v.fecha)) {
+            a.hoy.devolucionesViejasTotal += n(d.totalDevuelto);
+            a.hoy.devolucionesViejasGanancia += n(d.gananciaRevertida);
+            a.hoy.devolucionesViejasDiferencia += n(d.diferenciaExtinguida);
+          }
+        }
+        if (enPeriodo(d.fecha)) {
+          a.ventas.periodo -= n(d.totalDevuelto);
+          a.ventas.gananciaBrutaPeriodo -= n(d.gananciaRevertida);
+          a.ventas.diferenciasCobroPeriodo -= n(d.diferenciaExtinguida);
+        }
+        const fd = fechaMs(d.fecha);
+        for (const { rangos } of limites) {
+          const bucket = rangos.find((l) => fd >= l.iniMs && fd <= l.finMs)?.b;
+          if (bucket) {
+            bucket.v -= n(d.totalDevuelto);
+            bucket.g -= n(d.gananciaRevertida);
+          }
+        }
+      }
+      if (metodoPagoDeVenta(v) === 'efectivo') a.ventas.efectivoTotal += efectivoDeVenta(v);
+      if (esHoy(v.fecha)) {
+        a.hoy.ventasMonto += n(v.total);
+        a.hoy.ventasNum += 1;
+        a.hoy.gananciaVentas += n(v.ganancia);
+        a.hoy.diferenciasCobro += diferenciaCobroDeVenta(v);
+      }
       if (cuentaEnPeriodoActual(v, periodoInicio)) {
         a.ventas.periodo += n(v.total);
         a.ventas.gananciaBrutaPeriodo += n(v.ganancia);
+        a.ventas.diferenciasCobroPeriodo += diferenciaCobroDeVenta(v);
       }
       const f = fechaMs(v.fecha);
       for (const { rangos } of limites) {
@@ -206,6 +318,7 @@ export async function calcularAgregadosArranque(
         if (f < (periodoTop === 'semana' ? iniSemanaTop : iniMesTop)) continue;
         const mapa = topMapas[periodoTop];
         for (const it of v.items || []) {
+          if (it.anulado) continue; // ítem anulado: no cuenta en el top
           if (!mapa[it.productoId])
             mapa[it.productoId] = { id: it.productoId, nombre: it.nombre, cantidad: 0, ganancia: 0, ingresos: 0 };
           const acc = mapa[it.productoId] as ProductoTop;
@@ -228,6 +341,7 @@ export async function calcularAgregadosArranque(
   a.ventas.efectivoTotal = m(a.ventas.efectivoTotal);
   a.ventas.periodo = m(a.ventas.periodo);
   a.ventas.gananciaBrutaPeriodo = m(a.ventas.gananciaBrutaPeriodo);
+  a.ventas.diferenciasCobroPeriodo = m(a.ventas.diferenciasCobroPeriodo);
 
   await intentar('compras', () =>
     db.compras.each((c) => {
@@ -245,6 +359,7 @@ export async function calcularAgregadosArranque(
     db.gastos.each((g) => {
       contar('gastos');
       a.gastos.total += n(g.monto);
+      if (esHoy(g.fecha)) a.hoy.gastosMonto += n(g.monto);
       if (enPeriodo(g.fecha)) a.gastos.periodo += n(g.monto);
       const cat = g.categoria || 'Sin categoría';
       porCategoria.set(cat, (porCategoria.get(cat) || 0) + n(g.monto));
@@ -256,15 +371,31 @@ export async function calcularAgregadosArranque(
     .map(([cat, monto]) => ({ cat, monto: m(monto) }))
     .sort((x, y) => y.monto - x.monto);
 
+  // Lotes origen de sobrantes, solo para valorar compensatorios
+  // viejos sin aporteGanancia en el aporte del período.
+  const lotesPorOrigen = new Map<string, Lote>();
+  if (yaCargados?.lotes) {
+    for (const l of yaCargados.lotes) {
+      if (l.compraId && l.compraId.startsWith('aj-')) lotesPorOrigen.set(l.compraId, l);
+    }
+  } else {
+    await intentar('lotes', () =>
+      db.lotes.each((l) => {
+        if (l.compraId && l.compraId.startsWith('aj-')) lotesPorOrigen.set(l.compraId, l);
+      })
+    );
+  }
   await intentar('ajustes', () =>
     db.ajustes.each((aj) => {
       contar('ajustes');
       if (!enPeriodo(aj.fecha)) return;
       if (n(aj.cantidad) < 0) a.ajustes.mermasPeriodo += n(aj.costoPerdida);
       else if (n(aj.cantidad) > 0) a.ajustes.sobrantesPeriodoIds.push(aj.id);
+      a.ajustes.aporteAjustesPeriodo += aporteGananciaAjuste(aj, lotesPorOrigen);
     })
   );
   a.ajustes.mermasPeriodo = m(a.ajustes.mermasPeriodo);
+  a.ajustes.aporteAjustesPeriodo = m(a.ajustes.aporteAjustesPeriodo);
 
   await intentar('movCaja', () =>
     db.movCaja.each((x) => {
@@ -314,14 +445,30 @@ export async function calcularAgregadosArranque(
   // regla de qué suma (oleada 2: fuera deshechos, descartados y
   // solapados sin elegir; último = último vigente).
   const cierresArranque: Cierre[] = [];
-  await intentar('cierres', () =>
-    db.cierres.each((c) => {
-      contar('cierres');
-      cierresArranque.push(c);
-    })
-  );
+  if (yaCargados?.cierres) {
+    cierresArranque.push(...yaCargados.cierres);
+    a.conteos.cierres = cierresArranque.length;
+  } else {
+    await intentar('cierres', () =>
+      db.cierres.each((c) => {
+        contar('cierres');
+        cierresArranque.push(c);
+      })
+    );
+  }
   a.cierres.sumaGanancia = sumaGananciaCierresDe(cierresArranque);
   a.cierres.ultimo = ultimoCierreVigente(cierresArranque);
+
+  a.hoy.ventasMonto = m(a.hoy.ventasMonto);
+  a.hoy.gananciaVentas = m(a.hoy.gananciaVentas);
+  a.hoy.diferenciasCobro = m(a.hoy.diferenciasCobro);
+  a.hoy.devolucionesTotal = m(a.hoy.devolucionesTotal);
+  a.hoy.devolucionesGanancia = m(a.hoy.devolucionesGanancia);
+  a.hoy.devolucionesDiferencia = m(a.hoy.devolucionesDiferencia);
+  a.hoy.devolucionesViejasTotal = m(a.hoy.devolucionesViejasTotal);
+  a.hoy.devolucionesViejasGanancia = m(a.hoy.devolucionesViejasGanancia);
+  a.hoy.devolucionesViejasDiferencia = m(a.hoy.devolucionesViejasDiferencia);
+  a.hoy.gastosMonto = m(a.hoy.gastosMonto);
 
   agregadosArranque.value = a;
   return { agregados: a, fallidas };

@@ -8,11 +8,16 @@
           {{ msg }}
         </AlertDialogDescription>
         <div class="grid2">
-          <button class="btn ok" @click="$emit('ok')">{{ textoOk }}</button>
-          <button class="btn ghost" @click="$emit('cancelar')">Cancelar</button>
+          <button :class="'btn ' + tono" data-confirm-ok @click="$emit('ok')">
+            <icon v-if="tono === 'bad'" name="trash" :size="16" color="#fff"></icon>
+            <icon v-else-if="tono === 'warn'" name="alert" :size="16" color="#fff"></icon>
+            <icon v-else name="check" :size="16" color="#fff"></icon>
+            {{ textoOk }}
+          </button>
+          <button class="btn ghost" @click="$emit('cancelar')"><icon name="x" :size="16"></icon> Cancelar</button>
         </div>
         <button v-if="textoExtra" class="btn bad" data-confirm-extra @click="$emit('extra')">
-          {{ textoExtra }}
+          <icon name="trash" :size="16" color="#fff"></icon> {{ textoExtra }}
         </button>
       </AlertDialogContent>
     </AlertDialogPortal>
@@ -34,6 +39,10 @@ defineProps({
   titulo: { type: String, default: '' },
   msg: { type: String, default: '' },
   textoOk: { type: String, default: 'Confirmar' },
+  // Color con significado (2026-12-23): 'bad' rojo destructivo, 'warn'
+  // ámbar aviso, 'ok' verde solo positivo/cobrar, 'pri' azul el resto.
+  // Antes era verde siempre, incluso «Borrar todo».
+  tono: { type: String, default: 'pri' },
   textoExtra: { type: String, default: '' },
 });
 

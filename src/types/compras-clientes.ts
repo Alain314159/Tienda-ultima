@@ -14,6 +14,14 @@ export interface Compra {
   costo: number;
   total: number;
   unidad?: string;
+  /**
+   * Proveedor al que se le compró (oleada calma, precios): texto
+   * libre opcional, normalizado al guardar (sin espacios de más).
+   * Alimenta el comparador de costo por proveedor de Compras.
+   * Ausente = compra anterior a esta función o sin proveedor
+   * anotado; el comparador las agrupa como «Sin proveedor».
+   */
+  proveedor?: string;
   anulada?: boolean;
   fechaAnulacion?: string;
   /**
@@ -121,6 +129,35 @@ export interface AbonoFiado {
    * Ausente = no anulado (los abonos viejos no lo traen).
    */
   anulado?: boolean;
+  /**
+   * Grupo de un abono a la deuda total del cliente (diario de fiados):
+   * todas las partes repartidas entre sus fiados comparten este id,
+   * así cada parte se reconoce como trozo del mismo pago. Ausente =
+   * abono a un solo fiado, como siempre.
+   */
+  grupoAbonoId?: string;
+  /**
+   * Fusión dos teléfonos (frente 31): si el abono cruzó el tope del
+   * total al unir abonos concurrentes, la parte que cabe queda en
+   * `abonos` con `montoOriginal` y el resto en `Fiado.abonosExceso`
+   * con `origenId` = id de este abono. Agrupar por `origenId ?? id`
+   * reconstruye el abono lógico; así la fila fusionada pasa la
+   * validación remota de siempre (`abonado ≤ total`) y un teléfono
+   * sin actualizar la acepta. Ausente = abono normal.
+   */
+  origenId?: string;
+  montoOriginal?: number;
+}
+
+/** Rastro de una prórroga de vencimiento (antes/después y cuándo). */
+export interface ProrrogaFiado {
+  id: string;
+  /** Cuándo se prorrogó (ISO). */
+  fecha: string;
+  /** Vencimiento anterior (YYYY-MM-DD); null si no tenía fecha. */
+  antes: string | null;
+  /** Vencimiento nuevo (YYYY-MM-DD). */
+  despues: string;
 }
 
 /** Estado guardado de un fiado. 'vencido' NO se guarda: se deriva de
@@ -133,9 +170,12 @@ export type EstadoFiado = 'pendiente' | 'pagado';
  * (`clienteId`); `cliente` guarda además el nombre para mostrarlo sin
  * tener que resolver el cliente (los fiados viejos solo tienen el nombre).
  *
- * - `total` es el total de la venta; `abonado` es lo ya cobrado;
- *   `saldoPendiente` = total − abonado (se guarda para poder filtrar y
- *   sumar sin recalcular, y se valida en sync e importación).
+ * - SSOT (z17): la fuente única es `total + abonos[]`. `abonado`,
+ *   `saldoPendiente` y `estado` son copias derivadas que se guardan
+ *   para filtrar/sumar y para que un teléfono viejo lea la fila igual,
+ *   pero ningún lector las cree: se deriva con `fiadoSaldo.ts`
+ *   (`abonadoDe`/`saldoPendienteDe`/`estadoFiadoDe`) y todo escritor
+ *   las reconcilia con `reconciliarFiado` en la misma escritura.
  * - La venta fiada NO entra a caja (solo el efectivo); cada abono SÍ
  *   entra como movCaja de ingreso, con su asiento en el libro diario
  *   (debe Caja, haber Cuentas por cobrar).
@@ -164,6 +204,12 @@ export interface Fiado {
   fechaVencimiento?: string | null;
   estado: EstadoFiado;
   abonos: AbonoFiado[];
+  /**
+   * Rastro de prórrogas del vencimiento. Ausente = nunca prorrogado.
+   * El vencimiento vigente es `fechaVencimiento`; esto solo cuenta
+   * cómo llegó ahí (también al ponerle fecha a uno que no tenía).
+   */
+  prorrogas?: ProrrogaFiado[];
   /** Última actualización (ms): solo informativa, el orden de sync lo da `cambios`. */
   actualizadoEn?: number;
   /**
@@ -178,4 +224,17 @@ export interface Fiado {
    * misma marca que `Venta.dispositivo` (`seguimiento.idDispositivo`).
    */
   dispositivo?: string;
+  /**
+   * Exceso cobrado entre los dos teléfonos (frente 31): partes de
+   * abonos que superan el total al fusionar. No suman en `abonado`
+   * (la fila sigue válida para un teléfono viejo), pero su dinero
+   * sí entró en caja: los lectores de espejos/libro los cuentan con
+   * `abonosDeFiado`. Ausente = sin exceso.
+   */
+  abonosExceso?: AbonoFiado[];
+}
+
+/** Todos los abonos que entraron en caja: los que saldan y el exceso. */
+export function abonosDeFiado(f: Fiado): AbonoFiado[] {
+  return [...(f.abonos || []), ...(f.abonosExceso || [])];
 }

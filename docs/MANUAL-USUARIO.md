@@ -103,11 +103,11 @@ En la tarjeta **Comparar dos períodos** eliges el **período A** y el **períod
 El libro diario vive tras el **Diagnóstico contable** colapsado (botón **Ver diagnóstico**): es para diagnosticar descuadres, no para el día a día. Al entrar, la app regenera los asientos antes de leerlos, así que un libro desactualizado se repara solo. **Arranca en el período del cuadre de arriba y lo sigue** al cambiarlo, mientras no toques sus fechas **Desde / Hasta**: si las cambias (o tocas **Ver todo el historial**), el filtro del libro queda **independiente** del cuadre, y el texto de la tarjeta dice en qué estado está; con **Usar el período del cuadre** vuelve a seguirlo. Con el filtro puesto, la **balanza de comprobación** y los **últimos asientos** muestran solo ese período, y el **balance general** que se muestra es el acotado a ese período; sin filtro, el balance y el diagnóstico son de todo el historial (son una foto del momento, no un flujo). Sin filtro, carga todos los asientos desde el inicio y sus cifras son históricas. Lo que tiene es:
 
 - **Balanza de comprobación:** muestra si el libro diario está balanceado (debe = haber). Si aparece «Descuadre», algo no cuadra y hay que revisarlo. Con el filtro por período puesto, la balanza es solo de ese período.
-- **Balance general (estado de situación):** activos (caja, inventario y cuentas por cobrar), pasivo (pagos por fuera de caja: gastos que alguien pagó por fuera de la caja y la tienda se los debe) y patrimonio (dinero metido por el dueño, resultado histórico y dinero sacado), con la identidad activo = pasivo + patrimonio.
+- **Balance general (estado de situación):** activos (caja, inventario y cuentas por cobrar), pasivo (pagos por fuera de caja: lo que aún se debe a proveedores y los gastos que alguien pagó por fuera de la caja) y patrimonio (dinero metido por el dueño, resultado histórico y dinero sacado), con la identidad activo = pasivo + patrimonio.
 - **Libro diario:** asientos automáticos de partida doble por cada movimiento (cada venta, compra, gasto o movimiento del dueño genera su asiento). Los asientos **no se editan a mano**: se reconstruyen desde los datos. **Últimos asientos** muestra los 30 más recientes (del período filtrado, si hay filtro).
 - **Diagnóstico:** compara la caja, el inventario, el resultado neto y lo por cobrar según el libro con los saldos del sistema (incluye «Por cobrar (libro) vs suma de saldoPendiente de fiados»).
 
-> **Lo que el Libro diario no tiene:** no hay apartados de «Estado de resultados» (sus cifras están en el Resumen del Cuadre por período, arriba), ni de «Flujo de caja» (no existe ese reporte: las entradas y salidas de efectivo solo se ven reflejadas en el saldo de caja, el arqueo y los asientos), ni de «Cuentas por pagar» (la base guarda una tabla de pasivos con acreedor, monto y vencimiento, y la app avisa si una deuda vence, pero no hay ninguna pantalla para ver, crear o pagar deudas; el único pasivo del balance general son los pagos por fuera de caja).
+> **Lo que el Libro diario no tiene:** no hay apartados de «Estado de resultados» (sus cifras están en el Resumen del Cuadre por período, arriba), ni de «Flujo de caja» (no existe ese reporte: las entradas y salidas de efectivo solo se ven reflejadas en el saldo de caja, el arqueo y los asientos). Las cuentas por pagar viven en su propia sección, **Proveedores y gastos fijos** (en **Más → Finanzas**): ahí registras lo que debes a un proveedor (el gasto cuenta desde que debes y el dinero sale de caja cuando pagas, por partes si quieres) y los gastos que se repiten cada semana o cada mes, con aviso antes de vencer; al pagarlos quedan registrados como gasto de caja y el vencimiento pasa al ciclo siguiente.
 
 ## Empleados y cuentas (desactivado)
 
@@ -139,6 +139,14 @@ Ajustes es un menú corto de 6 filas: tocar una fila abre esa sección en su pro
 - **Teléfonos:** teléfonos de contacto de la tienda.
 - **Grupo de WhatsApp:** enlace al grupo de WhatsApp de la tienda.
 
+### Tiendas
+
+- Con una sola tienda, la entrada discreta **Crear otra tienda** abre la lista. Con varias, la fila dice cuál está activa y el nombre de la tienda se ve también en la barra superior.
+- **Crear tienda:** pide el nombre y la tienda nueva empieza vacía, con sus productos, ventas y caja separados. No se puede repetir el nombre de otra tienda.
+- **Cambiar de tienda:** tocar otra tienda en la lista recarga la aplicación con sus datos. El carrito, las ventas en espera y la sesión de nube de cada tienda se quedan en su tienda.
+- **Renombrar** con el lápiz de cada fila. **Eliminar** (papelera) pide escribir el nombre exacto y el PIN si está activo; la tienda principal no se puede eliminar y la que estás usando tampoco: primero cambia a la principal y luego elimínala.
+- La **nube** por ahora es solo de la tienda principal: otra tienda funciona en este teléfono y por WiFi con otro teléfono que esté en la misma tienda, y la app lo avisa sin mezclar datos.
+
 ### Pantalla
 
 - **Tamaño de letra:** botones A− / A+ (de 1× a 2×); una frase de ejemplo crece o se achica para ver cómo queda.
@@ -148,7 +156,7 @@ Ajustes es un menú corto de 6 filas: tocar una fila abre esa sección en su pro
 ### Datos y seguridad
 
 - **PIN operaciones sensibles:** protege exportar, restaurar y borrar. Al crear uno nuevo hay que escribirlo **dos veces** (4 a 6 dígitos) y tocar **Guardar PIN**: el interruptor no se enciende ni se guarda nada hasta entonces, así un error de dedo no deja un PIN que no conoces. Anótalo en un papel guardado fuera del teléfono. Si ya hay un PIN, cambiarlo pide el PIN actual antes; desactivarlo también.
-- **Exportar respaldo:** un solo botón que pregunta cómo: **Cifrado (recomendado)** o **Sin cifrar** (ver [RESPALDOS.md](RESPALDOS.md)).
+- **Exportar respaldo:** un solo botón que pregunta cómo: **Cifrado (recomendado)** o **Sin cifrar** (ver [RESPALDOS.md](RESPALDOS.md)). Es la copia de la tienda activa. Con varias tiendas aparece además **Sacar una copia de todas las tiendas** (también cifrada o sin cifrar): un solo archivo con todas, para cambiar de teléfono sin perder ninguna.
 - **Importar datos:** restaura un respaldo desde un archivo.
 - **Respaldo automático:** muestra la fecha del último respaldo y el botón **Ver respaldos** para ver y configurar el autosave.
 
@@ -189,8 +197,10 @@ un aviso **«Actualizado a la versión X»** una sola vez: se queda hasta
 que tocas **Entendido**. La PWA (web) se actualiza sola al recargar:
 el service worker trae la última versión publicada, y la fila lo dice
 tal cual. En el APK, las actualizaciones llegan por OTA y se aplican
-al cerrar y abrir la app (con WiFi descargan solas; con datos móviles
-preguntan una vez por versión); el panel de detalles muestra además
+al cerrar y abrir la app (descargan solas con WiFi y también con
+datos móviles, aproximadamente 1 MB; en Ajustes se puede activar
+«Preguntar antes de descargar con datos móviles» para que pregunten
+una vez por versión); el panel de detalles muestra además
 cuánto tardó el último arranque. Los cambios nativos siguen exigiendo descargar el APK nuevo
 desde GitHub Releases e instalarlo encima del anterior (los datos
 locales no se pierden). Detalle completo en

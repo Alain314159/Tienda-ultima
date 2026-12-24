@@ -83,6 +83,9 @@
           <button class="sheet-btn" :class="{ activo: sec === 'resumenes' }" @click="$emit('ir', 'resumenes')">
             <icon name="chart" :size="22"></icon>Resúmenes
           </button>
+          <button class="sheet-btn" :class="{ activo: sec === 'proveedores' }" @click="$emit('ir', 'proveedores')">
+            <icon name="receipt" :size="22"></icon>Proveedores y gastos fijos
+          </button>
           <!-- ADR-0015: oculto con las cuentas desactivadas. -->
           <button
             v-if="CUENTAS_EMPLEADOS_ACTIVO"

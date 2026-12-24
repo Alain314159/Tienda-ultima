@@ -38,6 +38,79 @@
  * parsea ~48 KiB más antes de pintar. Presupuesto de entrada
  * 731 → 778 KiB (medido + ~1 %); dist y zip se quedan.
  *
+ * Integración oleada APK+dinero 7.5.0 (2026-12-23): entrada
+ * 782,93 KiB (+11,99 sobre 7.4.1), dist 2.364,41 KiB y zip OTA
+ * 1.005,89 KiB (dist y zip dentro de presupuesto, se quedan). Lo que
+ * entra en la entrada es arranque y superficie diaria que no puede
+ * esperar a un import bajo demanda: handshake WiFi mutuo/PIN
+ * anterior, cobro con falta y aislamiento de sesión, capital
+ * idempotente y sync con cursor comprobado/deshacer importación.
+ * Presupuesto de entrada 778 → 791 KiB (medido + ~1 %).
+ *
+ * Frente 44 conteo físico (2026-12-24): entrada 786,92 KiB (dentro,
+ * se queda), dist 2.407,59 KiB y zip OTA 1.021,46 KiB. Lo que entra
+ * es la sesión de conteo como chunk perezoso (ConteoSesion ~24 KiB
+ * JS + ~4 KiB CSS, fuera de la entrada: solo se descarga al abrir
+ * «Contar mercancía» y viaja en el precache como el resto de vistas)
+ * más el servicio de conteo/aporte en chunks existentes. Debe viajar
+ * en cada OTA porque es una función de la app, no un extra opcional.
+ * Presupuesto dist 2.396 → 2.432 KiB y zip 1.015 → 1.032 KiB
+ * (medido + ~1 %).
+ *
+ *
+ * Integración oleada conteo/espera/repetir/devoluciones/fiados/
+ * historial 7.6.0 (2026-12-24): entrada 818,89 KiB (+31,97 sobre el
+ * frente 44 solo), dist 2.467,13 KiB y zip OTA 1.036,15 KiB. Lo que
+ * entra en la entrada es superficie diaria que vive en los stores
+ * del arranque y no puede esperar a un import bajo demanda: ventas
+ * en espera y su reconciliación, devoluciones/cambios, repetir
+ * venta, búsqueda en todo el historial y abono a deuda total/
+ * prórroga de fiados (useFiadosStore ya viajaba en la entrada). Las
+ * pantallas nuevas siguen perezosas (ConteoSesion y modales fuera de
+ * la entrada); lo que crece es la lógica de dinero compartida.
+ * Presupuesto entrada 791 → 827 KiB, dist 2.432 → 2.492 KiB y zip
+ * 1.032 → 1.047 KiB (medido + ~1 %).
+ *
+ * Integración oleada batería 7.7.0 (2026-12-24): entrada 835,22 KiB
+ * (+16,33 sobre 7.6.0), dist 2.496,58 KiB y zip OTA 1.047,19 KiB.
+ * Lo que entra en la entrada es lógica de arranque/dinero que no
+ * puede esperar a un import bajo demanda: ventana de hoy y agregados
+ * de Inicio, fusión semántica de dos teléfonos y SSOT caja/fiado en
+ * los stores del arranque, y sync adaptativa con recarga selectiva.
+ * El panel de respaldo recompartible crece en su chunk perezoso.
+ * Presupuesto entrada 827 → 844 KiB, dist 2.492 → 2.522 KiB y zip
+ * 1.047 → 1.058 KiB (medido + ~1 %).
+ *
+ * Oleada calma proveedores/recurrentes (2026-12-24, desde 5435158):
+ * entrada 841,18 KiB (dentro, se queda), dist 2.527,08 KiB y zip OTA
+ * 1.059,28 KiB. Lo que entra es la sección «Proveedores y gastos
+ * fijos» como chunks perezosos (vista ~12,4 KiB + store ~7,7 KiB +
+ * tipos ~1,3 KiB, fuera de la entrada) y la lógica compartida de
+ * dinero/sync/libro en chunks existentes. Debe viajar en cada OTA
+ * porque es una función de la app, no un extra opcional. Presupuesto
+ * dist 2.522 → 2.553 KiB y zip 1.058 → 1.070 KiB (medido + ~1 %).
+ *
+ * Integración oleada calma completa 7.8.0 (2026-12-24): entrada
+ * 854,07 KiB (+18,85 sobre 7.7.0), dist 2.571,48 KiB y zip OTA
+ * 1.072,92 KiB. Lo que entra en la entrada es lógica diaria
+ * compartida que no puede esperar a un import bajo demanda: cantidad
+ * canónica de fracción/peso en cobro, tema automático y búsqueda
+ * global con clientes en el arranque, historial de precio en el
+ * store de productos y compartir recordatorio/recibo/precios/cierre.
+ * Las pantallas nuevas siguen perezosas (Proveedores y gastos fijos,
+ * dinero dormido, ajuste de precios e historial por registro fuera
+ * de la entrada). Presupuesto entrada 844 → 863 KiB, dist
+ * 2.553 → 2.597 KiB y zip 1.070 → 1.084 KiB (medido + ~1 %).
+ *
+ * Integración multi-tienda 7.9.0 (2026-12-24): entrada 879,75 KiB
+ * (+25,68 sobre 7.8.0), dist 2.612,39 KiB y zip OTA 1.087,72 KiB.
+ * Lo que entra en la entrada es el registro de tiendas que decide la
+ * base y las claves locales ANTES del primer dato, el selector de
+ * tienda de la barra y la identidad de tienda en sync/respaldo de
+ * los stores del arranque; la sección Tiendas y el respaldo de
+ * todas siguen en chunks perezosos. Presupuesto entrada 863 → 889
+ * KiB, dist 2.597 → 2.639 KiB y zip 1.084 → 1.099 KiB (medido + ~1 %).
+ *
  * Uso:
  *   node scripts/presupuestos-build.mjs [dist]
  *   node scripts/presupuestos-build.mjs [dist] --zip ota-dist/bundle.zip
@@ -49,13 +122,13 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 /** Presupuesto de la entrada síncrona (JS+CSS de index.html), en KiB. */
-export const PRESUPUESTO_ENTRADA_KIB = 778;
+export const PRESUPUESTO_ENTRADA_KIB = 889;
 
 /** Presupuesto del dist completo sin comprimir (proxy del zip OTA), en KiB. */
-export const PRESUPUESTO_DIST_KIB = 2396;
+export const PRESUPUESTO_DIST_KIB = 2639;
 
 /** Presupuesto del zip OTA real, en KiB (solo con --zip en deploy). */
-export const PRESUPUESTO_ZIP_KIB = 1015;
+export const PRESUPUESTO_ZIP_KIB = 1099;
 
 /**
  * Archivos que index.html carga de forma síncrona: script module,

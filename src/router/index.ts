@@ -5,7 +5,7 @@ import { useUIStore } from '../stores/useUIStore';
 import { dismissToasts } from '../utils/toast';
 import { esModoEmpleadoActivo, rutaPermitidaEnModoEmpleado } from '../services/modoEmpleado';
 import { CUENTAS_EMPLEADOS_ACTIVO } from '../features';
-import { guardarUltimaSeccionTrasArranque } from '../utils/navegacion';
+import { guardarUltimaSeccionTrasArranque, rutaHashDuranteArranque } from '../utils/navegacion';
 
 /**
  * Rutas de la app.
@@ -66,6 +66,12 @@ const routes = [
   { path: '/compras', name: 'compras', sensitive: false, component: () => import('../views/ComprasView.vue') },
   { path: '/inventario', name: 'inventario', sensitive: false, component: () => import('../views/InventarioView.vue') },
   { path: '/caja', name: 'caja', sensitive: false, component: () => import('../views/CajaView.vue') },
+  {
+    path: '/proveedores',
+    name: 'proveedores',
+    sensitive: false,
+    component: () => import('../views/ProveedoresView.vue'),
+  },
   // W-E4: el atajo de manifiesto «Arqueo de Caja» apunta a #auditoria y
   // esa ruta no existía: el catch-all lo mandaba al Dashboard. Redirige
   // a /caja, donde vive el arqueo (sección «Merma, gastos y arqueo»).
@@ -109,6 +115,41 @@ const router = createRouter({
     return { top: 0 };
   },
 });
+
+/**
+ * Hash pedido durante la navegación inicial (2026-12-24, flake E2E
+ * lote r4 en CI 51488619829, reproducido con CPU estrangulada): si
+ * el hash cambia a otra sección (enlace, atajo o goto del test)
+ * mientras la navegación inicial aún no confirmó, vue-router no
+ * genera navegación por ese hashchange y al confirmar la inicial
+ * reescribe el hash a Inicio: el destino pedido se pierde sin
+ * rastro. Se registra el último hash visto hasta que el router
+ * está listo y, si pedía otra ruta, se repone con replace (sin
+ * crecer el historial). La navegación de arranque de App.vue ya
+ * respeta esa sección al decidir (hash explícito / sec distinta
+ * de Inicio), así que no la pisa después.
+ */
+if (typeof window !== 'undefined') {
+  let hashDuranteArranque: string | null = null;
+  const registrarHash = () => {
+    hashDuranteArranque = window.location.hash;
+  };
+  window.addEventListener('hashchange', registrarHash);
+  void router
+    .isReady()
+    .then(() => {
+      window.removeEventListener('hashchange', registrarHash);
+      const perdida = rutaHashDuranteArranque(hashDuranteArranque, router.currentRoute.value.fullPath);
+      if (perdida) {
+        void router.replace(perdida).catch((e: unknown) => {
+          console.warn('router: no se pudo reponer la ruta pedida durante el arranque', perdida, e);
+        });
+      }
+    })
+    .catch(() => {
+      window.removeEventListener('hashchange', registrarHash);
+    });
+}
 
 /**
  * Modo empleado: solo se puede vender. Cualquier navegación a otra

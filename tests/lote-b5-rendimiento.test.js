@@ -85,7 +85,8 @@ describe('rendimiento B5: aplicarRemotas con lote grande', () => {
       });
     }
     // Las 100 ventas consumen 1 unidad cada una del lote l0, cuyo
-    // contador queda en 0: la verificación W-E2 debe avisar (una vez).
+    // contador queda en 0: la reconciliación de dos teléfonos sube el
+    // contador hasta cubrir el consumo y avisa (una vez).
     for (let i = 0; i < 100; i++) {
       filas.push({
         tabla: 'ventas',
@@ -104,7 +105,7 @@ describe('rendimiento B5: aplicarRemotas con lote grande', () => {
     );
     expect(res.aplicados).toBe(500);
     expect(res.avisos).toHaveLength(1);
-    expect(res.avisos[0]).toMatch(/las ventas suman 100/);
+    expect(res.avisos[0]).toMatch(/vendidos de l0 quedaron en 100 \(decía 0\)/);
     expect(dur).toBeLessThan(UMBRAL_APLICAR_MS);
   });
 

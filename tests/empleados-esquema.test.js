@@ -48,7 +48,7 @@ describe('Dexie v15: solo añade las 4 tablas de equipo', () => {
       expect(TABLAS_SINCRONIZABLES).toContain(tabla);
       expect(ES_SYNC.has(tabla)).toBe(true);
     }
-    expect(TABLAS_SINCRONIZABLES).toHaveLength(20); // 22 − pasivos/auditorias (recorte 2026-12-22) // + clientes (oleada 1, punto 2)
+    expect(TABLAS_SINCRONIZABLES).toHaveLength(21); // 22 − auditorias; pasivos revive (oleada calma 2026-12-24)
   });
 
   it('la base abre en versión 16 con los 4 stores', async () => {

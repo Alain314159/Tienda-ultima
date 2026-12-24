@@ -168,8 +168,8 @@ describe('A-E1: --bad-txt con contraste AA y textos en -txt', () => {
     expect(leer('src/styles.css')).toContain('color: var(--ok-txt)');
   });
 
-  it('.link-btn.bad usa --bad-txt', () => {
-    expect(leer('src/styles.css')).toMatch(/\.link-btn\.bad \{\n  color: var\(--bad-txt\);\n\}/);
+  it('.link-btn.bad es rojo destructivo con texto blanco', () => {
+    expect(leer('src/styles.css')).toMatch(/\.link-btn\.bad \{[^}]*linear-gradient[^}]*color: #fff;/s);
   });
 });
 

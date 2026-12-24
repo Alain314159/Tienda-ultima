@@ -161,6 +161,7 @@ const itemVentaSchema = z.looseObject({
   anulado: opcional(booleano()),
   motivoAnulacion: opcional(texto()),
   ventaRapida: opcional(booleano()),
+  cantidadDevuelta: opcional(dinero()),
 });
 
 const correccionSchema = z.looseObject({
@@ -193,6 +194,22 @@ const correccionSchema = z.looseObject({
 });
 const correccionesSchema = z.array(correccionSchema).check(z.maxLength(MAX_DETALLES));
 
+/** Historial del precio de venta dentro del producto (oleada calma). */
+const historialPreciosSchema = z
+  .array(
+    z.looseObject({
+      id: opcional(idTexto()),
+      fecha: opcional(fechaTexto()),
+      antes: opcional(dinero()),
+      despues: opcional(dinero()),
+      origen: opcional(enumerado(['alta', 'manual', 'bloque', 'deshacer'])),
+      loteId: opcional(idTexto()),
+      modo: opcional(enumerado(['porcentaje', 'importe'])),
+      valor: opcional(numeroConSigno()),
+    })
+  )
+  .check(z.maxLength(MAX_DETALLES));
+
 const abonoSchema = z.looseObject({
   id: opcional(idTexto()),
   fecha: fechaTexto(),
@@ -204,7 +221,63 @@ const abonoSchema = z.looseObject({
   dispositivo: opcional(texto(MAX_ID)),
   correcciones: opcional(correccionesSchema),
   anulado: opcional(booleano()),
+  grupoAbonoId: opcional(idTexto()),
+  origenId: opcional(idTexto()),
+  montoOriginal: opcional(dinero()),
 });
+
+const lineaDevolucionSchema = z.looseObject({
+  itemIndex: opcional(enteroNoNeg()),
+  productoId: opcional(idTexto()),
+  nombre: opcional(texto()),
+  cantidad: dinero(),
+  precio: dinero(),
+  costo: dinero(),
+  ganancia: opcional(numeroConSigno()),
+  lotesRestaurados: opcional(lotesUsadosSchema),
+});
+const devolucionSchema = z.looseObject({
+  id: idTexto(),
+  fecha: fechaTexto(),
+  motivo: opcional(texto()),
+  tipo: opcional(enumerado(['devolucion', 'cambio'])),
+  lineas: z.array(lineaDevolucionSchema).check(z.maxLength(MAX_ITEMS)),
+  totalDevuelto: dinero(),
+  costoDevuelto: dinero(),
+  gananciaRevertida: numeroConSigno(),
+  metodoPago: opcional(enumerado(['efectivo', 'transferencia', 'tarjeta', 'fiado'])),
+  reembolsoCaja: dinero(),
+  reduccionFiado: dinero(),
+  diferenciaExtinguida: dinero(),
+  movId: opcional(idTexto()),
+  ventaNuevaId: opcional(idTexto()),
+  diferencia: opcional(numeroConSigno()),
+});
+const devolucionesSchema = z.array(devolucionSchema).check(z.maxLength(MAX_DETALLES));
+/** Rastro de prórrogas de un fiado: antes puede ser null (sin fecha). */
+const prorrogasSchema = z
+  .array(
+    z.looseObject({
+      id: opcional(idTexto()),
+      fecha: opcional(fechaTexto()),
+      antes: opcional(fechaTexto()),
+      despues: opcional(fechaTexto()),
+    })
+  )
+  .check(z.maxLength(MAX_DETALLES));
+
+/** Ciclos cubiertos de un gasto fijo (detección de duplicado entre teléfonos). */
+const ciclosPasivoSchema = z
+  .array(
+    z.looseObject({
+      ciclo: fechaTexto(),
+      accion: enumerado(['pagado', 'saltado']),
+      gastoId: opcional(idTexto()),
+      monto: opcional(dinero()),
+      fecha: opcional(fechaTexto()),
+    })
+  )
+  .check(z.maxLength(MAX_DETALLES));
 
 /** Conteo de billetes: denominación canónica > 0, conteo entero ≥ 0. */
 const billetesSchema = z.record(z.string(), enteroNoNeg()).check(
@@ -239,7 +312,11 @@ type TipoCampo =
   | 'sociosRetiro'
   | 'billetes'
   | 'correcciones'
+  | 'historialPrecios'
+  | 'devoluciones'
+  | 'prorrogas'
   | 'lotesUsados'
+  | 'ciclosPasivo'
   | `enum:${string}`;
 
 interface EspecFrontera {
@@ -298,8 +375,16 @@ function esquemaDeTipo(tipo: TipoCampo): z.ZodMiniType {
       return billetesSchema;
     case 'correcciones':
       return correccionesSchema;
+    case 'historialPrecios':
+      return historialPreciosSchema;
+    case 'devoluciones':
+      return devolucionesSchema;
+    case 'prorrogas':
+      return prorrogasSchema;
     case 'lotesUsados':
       return lotesUsadosSchema;
+    case 'ciclosPasivo':
+      return ciclosPasivoSchema;
     default:
       return texto();
   }
@@ -329,6 +414,7 @@ const ESPEC_FRONTERA: Record<string, EspecFrontera> = {
       fechaCreacion: 'fecha',
       porPeso: 'bool',
       favorito: 'bool',
+      historialPrecios: 'historialPrecios',
     },
   },
   lotes: {
@@ -364,6 +450,7 @@ const ESPEC_FRONTERA: Record<string, EspecFrontera> = {
       recibido: 'dinero',
       vuelto: 'dinero',
       precioAnterior: 'bool',
+      devoluciones: 'devoluciones',
     },
   },
   compras: {
@@ -380,6 +467,7 @@ const ESPEC_FRONTERA: Record<string, EspecFrontera> = {
       origenGastoId: 'id',
       origenGastoConcepto: 'textoVacioOk',
       origenGastoConversion: 'textoVacioOk',
+      proveedor: 'textoVacioOk',
     },
   },
   ajustes: {
@@ -390,6 +478,10 @@ const ESPEC_FRONTERA: Record<string, EspecFrontera> = {
       correcciones: 'correcciones',
       anulado: 'bool',
       corrigeA: 'id',
+      conteoId: 'id',
+      aporteGanancia: 'numero',
+      esperado: 'numero',
+      contado: 'numero',
     },
   },
   arqueos: {
@@ -432,7 +524,10 @@ const ESPEC_FRONTERA: Record<string, EspecFrontera> = {
       valorInventario: 'dinero',
       cajaFinal: 'numero',
       sobrantes: 'numero',
+      sobrantesEnGanancia: 'bool',
+      aporteAjustes: 'numero',
       ajustesArqueo: 'numero',
+      diferenciasCobro: 'dinero',
       porCobrar: 'dinero',
       fiadosPendientes: 'entero',
       deshechoEn: 'fecha',
@@ -499,7 +594,39 @@ const ESPEC_FRONTERA: Record<string, EspecFrontera> = {
       movId: 'id',
       migrado: 'bool',
       aporteId: 'id',
+      pasivoId: 'id',
+      origenPasivo: 'enum:deuda|recurrente',
+      cicloPasivo: 'fecha',
       correcciones: 'correcciones',
+    },
+  },
+  pasivos: {
+    // Cuentas por pagar a proveedores y gastos recurrentes (oleada
+    // calma 2026-12-24). Las filas viejas (v4, dormidas) solo traen
+    // fecha/acreedor/monto/pagado/vencimiento: tipo y el resto quedan
+    // opcionales tipados para que un respaldo viejo no se rechace.
+    // `pagos` reutiliza la forma de abono (id/fecha/monto/movId).
+    requeridos: { fecha: 'fecha', acreedor: 'nombre', monto: 'dinero' },
+    opcionales: {
+      tipo: 'enum:proveedor|recurrente',
+      concepto: 'textoVacioOk',
+      categoria: 'textoVacioOk',
+      vencimiento: 'fecha',
+      avisoDias: 'entero',
+      nota: 'textoVacioOk',
+      gastoId: 'id',
+      pagos: 'abonos',
+      pagadoTotal: 'dinero',
+      saldoPendiente: 'dinero',
+      pagado: 'bool',
+      periodicidad: 'enum:semanal|mensual',
+      activo: 'bool',
+      ultimoCiclo: 'fecha',
+      ultimoGastoId: 'id',
+      ultimoCicloAccion: 'enum:pagado|saltado',
+      ciclosCubiertos: 'ciclosPasivo',
+      avisoCicloDuplicado: 'textoVacioOk',
+      cicloDuplicadoRevisado: 'textoVacioOk',
     },
   },
   turnos: {
@@ -538,6 +665,8 @@ const ESPEC_FRONTERA: Record<string, EspecFrontera> = {
       actualizadoEn: 'ms',
       cobradoPor: 'textoVacioOk',
       dispositivo: 'textoVacioOk',
+      prorrogas: 'prorrogas',
+      abonosExceso: 'abonos',
     },
   },
   clientes: {
@@ -584,7 +713,7 @@ for (const [tabla, espec] of Object.entries(ESPEC_FRONTERA)) {
   ESQUEMAS_TABLA[tabla] = z.looseObject(forma);
 }
 
-/** Tablas con esquema de frontera (las 20 sincronizables/respaldables). */
+/** Tablas con esquema de frontera (las 21 sincronizables/respaldables). */
 export const TABLAS_CON_FRONTERA: ReadonlySet<string> = new Set(Object.keys(ESPEC_FRONTERA));
 
 // ===== Escaneo genérico y limpieza =====
@@ -680,6 +809,7 @@ function motivoDeIssue(
     return 'abono de fiado inválido';
   }
   if (campo === 'correcciones') return `corrección inválida en ${tabla}`;
+  if (campo === 'historialPrecios') return 'historial de precios inválido en productos';
   if (campo === 'detalles') return 'detalle de distribución inválido';
   if (campo === 'billetes') return 'conteo de billetes inválido en arqueo';
   if (campo === 'telefono') return 'teléfono de cliente inválido';
@@ -740,11 +870,17 @@ export function parsearCursor(v: unknown, min = 0): number | null {
 export interface MensajeEnlaceParseado {
   t: string;
   dispositivo?: string;
+  /** Tienda que declara el saludo (multi-tienda); ausente = teléfono viejo = principal. */
+  tiendaId?: string;
+  nombreTienda?: string;
   desde?: number;
   filas?: unknown;
   hasta?: number;
   n?: number;
   prueba?: string;
+  v?: number;
+  sal?: string;
+  reto?: string;
   [clave: string]: unknown;
 }
 
@@ -752,7 +888,18 @@ const enteroSobre = (min: number) =>
   z.number().check(z.refine((v) => Number.isInteger(v) && v >= min && v <= Number.MAX_SAFE_INTEGER));
 
 const ESQUEMAS_ENLACE: Record<string, z.ZodMiniType> = {
-  hola: z.looseObject({ t: z.literal('hola'), dispositivo: textoNoVacio(MAX_ID) }),
+  // Saludo con identidad de tienda (multi-tienda, frente 04): el
+  // `tiendaId` es opcional SOLO porque un teléfono viejo no lo manda y
+  // se trata como la principal. Si viene, tiene que ser texto no vacío:
+  // un `tiendaId: ''` o numérico es sobre malformado y corta la sesión
+  // en vez de leerse como principal y mezclar tiendas. El nombre es
+  // solo para el mensaje llano: opcional y laxo como el resto.
+  hola: z.looseObject({
+    t: z.literal('hola'),
+    dispositivo: textoNoVacio(MAX_ID),
+    tiendaId: z.optional(textoNoVacio(MAX_ID)),
+    nombreTienda: opcional(texto(MAX_NOMBRE)),
+  }),
   pide: z.looseObject({ t: z.literal('pide'), desde: enteroSobre(-1) }),
   cab: z.looseObject({ t: z.literal('cab'), filas: enteroSobre(0), hasta: enteroSobre(0) }),
   lote: z.looseObject({
@@ -763,7 +910,21 @@ const ESQUEMAS_ENLACE: Record<string, z.ZodMiniType> = {
   ack: z.looseObject({ t: z.literal('ack'), n: enteroSobre(0) }),
   fin: z.looseObject({ t: z.literal('fin') }),
   'fin-ok': z.looseObject({ t: z.literal('fin-ok') }),
-  auth: z.looseObject({ t: z.literal('auth'), prueba: textoNoVacio(512) }),
+  // Autenticación mutua v2 (zona D): reto de quien se une y pruebas
+  // HMAC de los dos lados. `v`/`reto` opcionales porque la huella
+  // legacy de un teléfono viejo viaja como `auth` sin ellos.
+  'auth-reto': z.looseObject({
+    t: z.literal('auth-reto'),
+    v: enteroSobre(0),
+    sal: textoNoVacio(128),
+    reto: textoNoVacio(128),
+  }),
+  auth: z.looseObject({
+    t: z.literal('auth'),
+    prueba: textoNoVacio(512),
+    v: opcional(enteroSobre(0)),
+    reto: opcional(textoNoVacio(128)),
+  }),
   'auth-ok': z.looseObject({ t: z.literal('auth-ok') }),
   'auth-no': z.looseObject({ t: z.literal('auth-no') }),
 };
@@ -777,6 +938,9 @@ const ESQUEMAS_CANAL: Record<string, z.ZodMiniType> = {
     hora: marcaMs(),
     empleadoId: opcional(texto(MAX_ID)),
     pendientes: opcional(enteroSobre(0)),
+    // Latido espaciado en fondo (oleada batería/sync): el otro lado
+    // alarga su ventana de presencia en vez de darlo por caído.
+    fondo: opcional(booleano()),
   }),
   pedir: z.looseObject({ t: z.literal('pedir'), desde: enteroSobre(-1) }),
   delta: z.looseObject({

@@ -1,11 +1,23 @@
 /**
- * Saldo de caja a partir de datos crudos (módulo hoja: solo depende de
- * la BD y de tipos, nunca de stores — lo usan useCajaStore (getter) y
- * useCapitalStore (validación E2 con datos frescos dentro de la
- * transacción) sin crear un ciclo entre stores).
+ * SSOT de caja (frente z17-datos-ssot): `saldoCajaDe` es la única
+ * definición del saldo de caja. Toda vista lee el mismo número —
+ * Dashboard, Caja, Resúmenes/libro y los diálogos leen
+ * `useCajaStore.saldoCaja`, que compone sus totales (o el agregado
+ * de arranque mientras la tabla no está en memoria) con
+ * `saldoCajaDeComponentes`, la misma fórmula a la que delega
+ * `saldoCajaDe` sobre datos crudos; las validaciones de dinero leen
+ * `saldoCajaFresco`, que es `saldoCajaDe` sobre IndexedDB. Nadie
+ * reimplementa la fórmula: si cambia qué entra a caja, cambia aquí
+ * y todas las vistas se mueven juntas (propiedad en
+ * tests/ssot-caja-fiado.test.js).
+ *
+ * Módulo hoja: solo depende de la BD y de tipos, nunca de stores —
+ * lo usan useCajaStore (getter) y useCapitalStore (validación E2
+ * con datos frescos dentro de la transacción) sin crear un ciclo
+ * entre stores.
  */
 import type { MovCapital, Socio, Venta, Compra, Retiro, MovCaja } from '../types';
-import { esCapitalInicial, clasificarVenta, inalcanzable } from '../types';
+import { esCapitalInicial, clasificarVenta, inalcanzable, efectivoDeVenta } from '../types';
 import { excedeConTolerancia } from '../utils/dinero';
 import { n, m } from '../utils/numero';
 import { db } from '../db';
@@ -40,7 +52,9 @@ export function ventasEfectivo(ventas: Venta[]): number {
         case 'anulada':
           return s;
         case 'vigente':
-          return c.metodo === 'efectivo' ? s + n(v.total) : s;
+          // Lo que entró de verdad: si faltó dinero y se confirmó
+          // igual, entra solo lo recibido, nunca el total.
+          return c.metodo === 'efectivo' ? s + efectivoDeVenta(v) : s;
         default:
           return inalcanzable(c);
       }
@@ -58,24 +72,47 @@ export function ventasEfectivo(ventas: Venta[]): number {
  * tarjeta/fiado no son dinero en el cajón.
  */
 export function saldoCajaDe(d: DatosCaja): number {
-  const ini = n(d.capitalInicial);
   // Solo los aportes adicionales: capitalTotal ya incluye capitalInicial
   // y sumarlo aquí duplicaría el efectivo inicial en caja. P14: la fila
-  // portadora del capital inicial tampoco se suma aquí: ya está en `ini`
-  // (es el mismo dinero; la fila solo lo hace viajar).
-  const aportes = m(
-    d.capital.filter((x) => !esCapitalInicial(x)).reduce((s, x) => s + n(x.monto), 0) +
-      d.socios.filter((s) => s.activo !== false).reduce((s, x) => s + n(x.aporte), 0)
-  );
-  const retiros = m(d.retiros.reduce((s, x) => s + n(x.monto), 0));
-  // Compras históricas no anuladas (mismo criterio que ventasTotal)
-  const compras = m(d.compras.filter((c) => !c.anulada).reduce((s, c) => s + n(c.total), 0));
-  const efectivo = ventasEfectivo(d.ventas);
-  const arq = m(
-    d.movCaja.filter((x) => x.tipo === 'ingreso').reduce((s, x) => s + n(x.monto), 0) -
-      d.movCaja.filter((x) => x.tipo === 'egreso').reduce((s, x) => s + n(x.monto), 0)
-  );
-  return m(ini + aportes + efectivo - compras - retiros + arq);
+  // portadora del capital inicial tampoco se suma aquí: ya está en
+  // `capitalInicial` (es el mismo dinero; la fila solo lo hace viajar).
+  return saldoCajaDeComponentes({
+    capitalInicial: n(d.capitalInicial),
+    aportes: m(
+      d.capital.filter((x) => !esCapitalInicial(x)).reduce((s, x) => s + n(x.monto), 0) +
+        d.socios.filter((s) => s.activo !== false).reduce((s, x) => s + n(x.aporte), 0)
+    ),
+    ventasEfectivo: ventasEfectivo(d.ventas),
+    // Compras históricas no anuladas (mismo criterio que ventasTotal)
+    compras: m(d.compras.filter((c) => !c.anulada).reduce((s, c) => s + n(c.total), 0)),
+    retiros: m(d.retiros.reduce((s, x) => s + n(x.monto), 0)),
+    netoMovCaja: m(
+      d.movCaja.filter((x) => x.tipo === 'ingreso').reduce((s, x) => s + n(x.monto), 0) -
+        d.movCaja.filter((x) => x.tipo === 'egreso').reduce((s, x) => s + n(x.monto), 0)
+    ),
+  });
+}
+
+/** Totales ya sumados que componen el saldo de caja. */
+export interface ComponentesCaja {
+  capitalInicial: number;
+  /** Aportes sin la fila del capital inicial + socios activos. */
+  aportes: number;
+  ventasEfectivo: number;
+  compras: number;
+  retiros: number;
+  /** Ingresos − egresos de movCaja (arqueos y espejos). */
+  netoMovCaja: number;
+}
+
+/**
+ * La fórmula del saldo, una sola vez: la usa `saldoCajaDe` con los
+ * totales de los datos crudos y `useCajaStore.saldoCaja` con los
+ * totales de cada store (o su agregado de arranque). Componerla en
+ * el store a mano era una segunda definición que podía separarse.
+ */
+export function saldoCajaDeComponentes(c: ComponentesCaja): number {
+  return m(n(c.capitalInicial) + n(c.aportes) + n(c.ventasEfectivo) - n(c.compras) - n(c.retiros) + n(c.netoMovCaja));
 }
 
 /**

@@ -30,6 +30,7 @@
  * «Tiempo real»).
  */
 import { supabase, conTimeout } from './nube';
+import { identidadTiendaActiva, motivoBloqueoNubeTienda, type IdentidadTienda } from './tiendaSync';
 import { Log } from '../services/logger';
 import type { RealtimeChannel, SupabaseClient, REALTIME_SUBSCRIBE_STATES } from '@supabase/supabase-js';
 
@@ -63,6 +64,8 @@ export interface DepsTiempoReal {
   obtenerCliente?: () => Promise<SupabaseClient>;
   /** Solo tests: sustituye el `rpc('mi_tienda')` real. */
   obtenerTiendaId?: (cliente: SupabaseClient) => Promise<string | null>;
+  /** Solo tests: tienda activa local (multi-tienda). Por defecto, la del registro. */
+  tiendaLocal?: IdentidadTienda;
   /** Se llama al recibir un cambio (ya acelerado): el tirón corto. */
   alCambio: () => void | Promise<void>;
   /** Se llama en cada cambio de estado (para que el store lo refleje). */
@@ -125,6 +128,14 @@ export class TiempoReal {
    */
   async iniciar(): Promise<void> {
     if (this.estadoActual === 'conectando' || this.estadoActual === 'en-vivo') return;
+    // Multi-tienda: en una tienda que no es la principal la nube está
+    // bloqueada (el servidor aún no distingue tiendas, ver tiendaSync):
+    // ni suscripción ni campana que dispare vueltas condenadas. Queda
+    // apagado, sin error: el mensaje claro lo da la vuelta de nube.
+    if (motivoBloqueoNubeTienda(this.deps.tiendaLocal ?? identidadTiendaActiva())) {
+      this.cambiarEstado('apagado');
+      return;
+    }
     const gen = ++this.generacion;
     // Un intento anterior pudo dejar un canal a medias (caído o sin
     // suscribir): se cierra antes de abrir uno nuevo para no tener dos

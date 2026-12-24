@@ -21,6 +21,7 @@
  * efectivo…), así que clasificar no cambia ningún total.
  */
 import type { Fiado } from './compras-clientes';
+import { copiasDerivadasDe, sumaEfectivaDe } from './fiadoSaldo';
 import type { Venta, MetodoPagoVenta } from './ventas';
 import { metodoPagoDeVenta } from './ventas';
 import type { Cierre } from './socios';
@@ -30,7 +31,6 @@ import {
   pesosGuardados,
   liquidarCentavos,
   aLoSumoUnCentavo,
-  restoSaldado,
   type Centavos,
   type PesosGuardados,
 } from '../utils/dinero';
@@ -65,22 +65,29 @@ export type FiadoClasificado =
     };
 
 /**
- * Clasifica un fiado al leerlo. El saldo se deriva (total − abonado),
- * como `saldoPendienteDe`, no del campo guardado `saldoPendiente`.
- * Reglas históricas: pagado con resto ≤ 1¢ es saldado (el resto es
- * polvo de redondeo); pendiente con saldo > 0 debe ese saldo —aunque
- * sea sub-centavo, como sumaba antes—; lo demás se contradice.
+ * Clasifica un fiado al leerlo desde su fuente SSOT (`total +
+ * abonos[]`, ver fiadoSaldo.ts): las copias guardadas `abonado`,
+ * `saldoPendiente` y `estado` no mandan, así que una copia vieja o
+ * contradictoria ya no esconde deuda ni la inventa — se lee
+ * reconciliada. La clase `inconsistente` se conserva en la unión
+ * para los consumidores exhaustivos, pero la derivación ya no la
+ * produce: con la fuente manda, no hay estado que se contradiga.
+ * Regla histórica del centavo: resto ≤ 1¢ con algo abonado es
+ * saldado (el resto es polvo de redondeo); un pendiente debe su
+ * saldo aunque sea sub-centavo, como sumaba antes.
  */
 export function clasificarFiado(f: Fiado): FiadoClasificado {
-  const saldo = pesosGuardados(m(n(f.total) - n(f.abonado)));
-  if (f.estado === 'pagado') {
-    return restoSaldado(saldo)
-      ? { clase: 'saldado', fiado: f, saldo: 0, restoGuardado: saldo }
-      : { clase: 'inconsistente', fiado: f, saldoGuardado: saldo, motivo: 'pagado-con-saldo' };
+  const copias = copiasDerivadasDe(f);
+  if (copias.estado === 'pagado') {
+    return {
+      clase: 'saldado',
+      fiado: f,
+      saldo: 0,
+      restoGuardado: pesosGuardados(m(n(f.total) - sumaEfectivaDe(f))),
+    };
   }
-  return saldo > 0
-    ? { clase: 'pendiente', fiado: f, saldo, saldoCentavos: liquidarCentavos(saldo) }
-    : { clase: 'inconsistente', fiado: f, saldoGuardado: saldo, motivo: 'pendiente-sin-saldo' };
+  const saldo = pesosGuardados(copias.saldoPendiente);
+  return { clase: 'pendiente', fiado: f, saldo, saldoCentavos: liquidarCentavos(saldo) };
 }
 
 // ── Venta ─────────────────────────────────────────────────────────────

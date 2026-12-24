@@ -8,7 +8,7 @@
         <!-- R3 M1: descripción del diálogo (vale para el menú y para
              cada sección: el título cambia, la descripción no). -->
         <DialogDescription class="sr-only">
-          Ajustes de la tienda: mi tienda, pantalla, datos y seguridad, ventas e inventario y más.
+          Ajustes de la tienda: mi tienda, tiendas, pantalla, datos y seguridad, ventas e inventario y más.
         </DialogDescription>
         <!-- ==================== MENÚ (2026-12-22: lo de la tienda delante; Mantenimiento al fondo con Acerca de, almacenamiento, actualizaciones y Borrar datos, que ya no vive en el menú principal) ==================== -->
         <template v-if="!ui.ajustesSeccion">
@@ -28,7 +28,24 @@
             <icon name="store" :size="20"></icon>
             <span class="ajustes-menu-txt">
               <b>Mi tienda</b>
-              <small>Nombre, dirección, teléfonos y grupo de WhatsApp</small>
+              <small>Nombre y contacto</small>
+            </span>
+            <span class="ajustes-menu-flecha">›</span>
+          </button>
+
+          <!-- Multi-tienda: con más de una tienda el selector va
+               destacado junto a «Mi tienda», con la activa nombrada;
+               con una sola, la entrada es discreta al final del menú. -->
+          <button
+            v-if="hayVariasTiendas"
+            class="ajustes-menu-row"
+            data-menu="tiendas"
+            @click="ui.ajustesSeccion = 'tiendas'"
+          >
+            <icon name="store" :size="20"></icon>
+            <span class="ajustes-menu-txt">
+              <b>Tiendas</b>
+              <small>Activa: {{ nombreTiendaActiva }} · {{ totalTiendas }} tiendas</small>
             </span>
             <span class="ajustes-menu-flecha">›</span>
           </button>
@@ -37,7 +54,7 @@
             <icon name="sun" :size="20"></icon>
             <span class="ajustes-menu-txt">
               <b>Pantalla</b>
-              <small>Tamaño de letra, tema claro u oscuro y búsqueda global</small>
+              <small>Letra, tema y búsqueda</small>
             </span>
             <span class="ajustes-menu-flecha">›</span>
           </button>
@@ -46,7 +63,7 @@
             <icon name="lock" :size="20"></icon>
             <span class="ajustes-menu-txt">
               <b>Datos y seguridad</b>
-              <small>Exportar, importar, respaldo automático y PIN</small>
+              <small>Respaldo y PIN</small>
             </span>
             <span class="ajustes-menu-flecha">›</span>
           </button>
@@ -55,7 +72,7 @@
             <icon name="dollar" :size="20"></icon>
             <span class="ajustes-menu-txt">
               <b>Ventas e inventario</b>
-              <small>Calculadora de billetes, recibo y stock mínimo</small>
+              <small>Billetes, recibo y stock</small>
             </span>
             <span class="ajustes-menu-flecha">›</span>
           </button>
@@ -64,7 +81,7 @@
             <icon name="alert" :size="20"></icon>
             <span class="ajustes-menu-txt">
               <b>Notificaciones y avisos</b>
-              <small>Avisos de stock, arqueo, cierre y respaldo</small>
+              <small>Stock, arqueo y cierre</small>
             </span>
             <span class="ajustes-menu-flecha">›</span>
           </button>
@@ -73,8 +90,19 @@
             <icon name="info" :size="20"></icon>
             <span class="ajustes-menu-txt">
               <b>Mantenimiento</b>
-              <small>Acerca de, almacenamiento, actualizaciones y borrar datos</small>
+              <small>Acerca de y borrar datos</small>
             </span>
+            <span class="ajustes-menu-flecha">›</span>
+          </button>
+
+          <button
+            v-if="!hayVariasTiendas"
+            class="ajustes-menu-discreta"
+            data-menu="tiendas"
+            @click="ui.ajustesSeccion = 'tiendas'"
+          >
+            <icon name="store" :size="16"></icon>
+            <span>Tiendas · Crear otra</span>
             <span class="ajustes-menu-flecha">›</span>
           </button>
 
@@ -92,6 +120,7 @@
             :cambiar-escala-font="cambiarEscalaFont"
             :etiqueta-escala="etiquetaEscala"
           />
+          <AjustesTiendas v-if="ui.ajustesSeccion === 'tiendas'" @cambio="refrescarRegistroTiendas" />
           <!-- 3. DATOS Y SEGURIDAD -->
           <div v-if="ui.ajustesSeccion === 'datos'" data-seccion="datos">
             <div class="set-row">
@@ -123,6 +152,9 @@
                 maxlength="6"
                 inputmode="numeric"
                 autocomplete="new-password"
+                autocapitalize="off"
+                autocorrect="off"
+                spellcheck="false"
               />
               <label class="u-afb8544d" for="aj-pin-repite">Repite el PIN</label>
               <input
@@ -133,6 +165,9 @@
                 maxlength="6"
                 inputmode="numeric"
                 autocomplete="new-password"
+                autocapitalize="off"
+                autocorrect="off"
+                spellcheck="false"
               />
               <div class="u-385e992d" v-if="errorPin" role="alert">{{ errorPin }}</div>
               <button class="btn pri" type="button" data-accion="guardar-pin" @click="guardarPinNuevo">
@@ -153,6 +188,10 @@
               </div>
             </div>
 
+            <CambioTelefonoGuia
+              :ocupado="backup.exportando || backup.importando || backup.comprobando"
+              @accion="accionGuiaCambioTelefono"
+            />
             <button
               class="btn pri"
               :disabled="backup.exportando || backup.importando"
@@ -184,6 +223,44 @@
               archivo; ambos piden tu PIN si lo tienes activo, y el cifrado pide además una contraseña dos veces: es el
               recomendado si el archivo va a salir del teléfono.
             </div>
+            <!-- Multi-tienda: la copia de arriba es solo de la tienda
+                 activa; esta mete todas en un solo archivo y al
+                 importarla cada tienda vuelve a su base. Solo con
+                 varias tiendas: con una sería la misma copia. -->
+            <template v-if="hayVariasTiendas">
+              <button
+                class="btn ghost"
+                data-accion="exportar-todas"
+                :disabled="backup.exportando || backup.importando"
+                @click="elegirExportarTodas = !elegirExportarTodas"
+              >
+                <icon name="package" :size="16" :color="'var(--mut)'"></icon>
+                {{ backup.exportando ? 'Exportando…' : 'Sacar una copia de todas las tiendas' }}
+              </button>
+              <div class="u-d15c969e" v-if="elegirExportarTodas">
+                <button
+                  class="btn pri u-774be83b"
+                  data-accion="exportar-todas-cifrado"
+                  :disabled="backup.exportando || backup.importando"
+                  @click="exportarTodasElegido(true)"
+                >
+                  <icon name="lock" :size="16" color="#fff"></icon> Todas, cifrado (recomendado)
+                </button>
+                <button
+                  class="btn ghost"
+                  data-accion="exportar-todas-plano"
+                  :disabled="backup.exportando || backup.importando"
+                  @click="exportarTodasElegido(false)"
+                >
+                  <icon name="download" :size="16" :color="'var(--mut)'"></icon> Todas, sin cifrar
+                </button>
+              </div>
+              <div class="u-a633f5e7">
+                La copia de arriba es solo de la tienda abierta ({{ nombreTiendaActiva }}). Esta guarda las
+                {{ totalTiendas }} tiendas de este teléfono en un solo archivo: al importarla, cada tienda vuelve a su
+                sitio. Para cambiar de teléfono sin perder ninguna, usa esta.
+              </div>
+            </template>
             <button class="btn ghost" @click="backup.triggerImport" :disabled="backup.exportando || backup.importando">
               <icon name="upload" :size="16" :color="'var(--mut)'"></icon>
               {{ backup.importando ? 'Importando…' : 'Importar datos' }}
@@ -223,6 +300,30 @@
               </div>
               <div>No se restauró nada: tus datos siguen como estaban.</div>
             </div>
+            <!-- Deshacer la última importación: la copia previa
+                 (preImportBackup) existía en código sin pantalla; el
+                 «Deshacer» del aviso tras importar abría Ajustes y no
+                 había botón. Solo se muestra si hay copia guardada. -->
+            <template v-if="backup.preImportDisponible">
+              <button
+                class="btn warn"
+                data-accion="deshacer-importacion"
+                @click="backup.restaurarPreImport"
+                :disabled="backup.exportando || backup.importando"
+              >
+                <icon name="refresh" :size="16" color="#fff"></icon>
+                {{ backup.importando ? 'Restaurando…' : 'Deshacer la última importación' }}
+              </button>
+              <div class="u-a633f5e7" data-deshacer-importacion>
+                Antes de la última importación se guardó una copia de tus datos
+                {{ backup.preImportFecha ? 'del ' + fmtFH(backup.preImportFecha) : '' }} en este teléfono. Deshacerla
+                <b>reemplaza todos los datos actuales</b> por esa copia: todo lo hecho desde la importación se pierde, y
+                lo que la copia no trae se borraría también en la nube y en el otro teléfono al reanudar la
+                sincronización, que quedará en pausa hasta que la reanudes desde «Nube y cuenta». Solo se guarda la
+                copia de la última importación: importar otra vez la sustituye. Pide tu PIN si lo tienes activo y una
+                confirmación antes de tocar nada.
+              </div>
+            </template>
             <!-- Input oculto VISUALMENTE pero renderizado (no `display:
                none`): algunos navegadores/entornos no abren el selector
                de archivos desde un input sin renderizar aunque el clic
@@ -352,6 +453,7 @@
                 inputmode="numeric"
                 min="0"
                 @change="guardarCfg"
+                autocomplete="off"
               />
             </div>
             <div class="u-bdfb3808">El número que se pone solo al crear un producto nuevo.</div>
@@ -413,6 +515,7 @@
                   inputmode="numeric"
                   min="1"
                   @change="guardarCfg"
+                  autocomplete="off"
                 />
               </div>
               <div class="aviso-ayuda">
@@ -428,6 +531,7 @@
                   inputmode="numeric"
                   min="1"
                   @change="guardarCfg"
+                  autocomplete="off"
                 />
               </div>
               <div class="aviso-ayuda">Avisar si hay más de {{ cfg.umbralMermasSemana }} mermas en una semana.</div>
@@ -441,6 +545,7 @@
                   inputmode="numeric"
                   min="1"
                   @change="guardarCfg"
+                  autocomplete="off"
                 />
               </div>
               <div class="aviso-ayuda">Avisar si hay más de {{ cfg.umbralFaltantesMes }} faltantes en un mes.</div>
@@ -454,6 +559,7 @@
                   inputmode="numeric"
                   min="1"
                   @change="guardarCfg"
+                  autocomplete="off"
                 />
               </div>
               <div class="aviso-ayuda">Avisar si hay más de {{ cfg.umbralSobrantesMes }} sobrantes en un mes.</div>
@@ -467,6 +573,7 @@
                   inputmode="numeric"
                   min="1"
                   @change="guardarCfg"
+                  autocomplete="off"
                 />
               </div>
               <div class="aviso-ayuda">
@@ -483,6 +590,7 @@
                   inputmode="numeric"
                   min="7"
                   @change="guardarCfg"
+                  autocomplete="off"
                 />
               </div>
               <div class="aviso-ayuda">
@@ -499,11 +607,29 @@
                   min="0"
                   max="100"
                   @change="guardarCfg"
+                  autocomplete="off"
                 />
               </div>
               <div class="aviso-ayuda">
                 Avisar si en una venta el descuento pasa de {{ cfg.umbralDescuentoPct }} %. La app no bloquea el
                 descuento, solo avisa en la línea del carrito. Con 0 avisa siempre que haya rebaja.
+              </div>
+              <div class="set-row">
+                <label class="lbl" for="aj-fiado-sin-vencimiento">Fiado sin vencimiento</label>
+                <input
+                  class="u-a08fa415"
+                  id="aj-fiado-sin-vencimiento"
+                  v-model.number="cfg.diasAvisoFiadoSinVencimiento"
+                  type="number"
+                  inputmode="numeric"
+                  min="0"
+                  @change="guardarCfg"
+                  autocomplete="off"
+                />
+              </div>
+              <div class="aviso-ayuda">
+                Avisar por los fiados pendientes sin fecha de vencimiento que llevan
+                {{ cfg.diasAvisoFiadoSinVencimiento }} días o más desde la venta. Con 0 no avisa por esto.
               </div>
             </div>
           </div>
@@ -585,8 +711,9 @@
                 <icon name="trash" :size="16" color="#fff"></icon> Borrar todo de este teléfono
               </button>
               <div class="u-a633f5e7">
-                Borra la tienda de este teléfono y cierra la sesión de la nube aquí. Te diremos qué pasa con la nube y
-                con las copias antes de borrar. No se puede deshacer.
+                Borra los datos de este teléfono y cierra la sesión de la nube aquí. Si hay varias tiendas, eliges si
+                borrar solo la abierta o todas. Te diremos qué pasa con la nube y con las copias antes de borrar. No se
+                puede deshacer.
               </div>
             </div>
           </div>
@@ -617,7 +744,10 @@ import { puedeInstalar, instalarApp, correInstalada } from '../services/instalac
 import { toastMsg } from '../utils/toast';
 import { teclaActiva } from '../utils/teclado';
 import AjustesTiendaPantalla from './ajustes/AjustesTiendaPantalla.vue';
+import AjustesTiendas from './ajustes/AjustesTiendas.vue';
+import { leerRegistro, tiendaCargada } from '../services/registroTiendas';
 import FilaActualizaciones from './FilaActualizaciones.vue';
+import CambioTelefonoGuia from './CambioTelefonoGuia.vue';
 import { TOAST } from '../constants';
 // Versión real desde package.json (recorte 2026-12-22): antes Acerca de
 // decía «Versión 6.0» a mano y quedó falsa al subir a 7.2.0.
@@ -658,6 +788,7 @@ const cfg = configStore.cfg;
 // botón atrás de Android vuelva al menú sin cerrar Ajustes (main.ts).
 const TITULOS_SECCION: Record<string, string> = {
   tienda: 'Mi tienda',
+  tiendas: 'Tiendas',
   pantalla: 'Pantalla',
   datos: 'Datos y seguridad',
   ventas: 'Ventas e inventario',
@@ -666,13 +797,35 @@ const TITULOS_SECCION: Record<string, string> = {
 };
 const tituloSeccion = computed(() => TITULOS_SECCION[ui.ajustesSeccion ?? ''] ?? 'Ajustes');
 
+// ===== MULTI-TIENDA (entrada del menú) =====
+// El registro vive en localStorage (services/registroTiendas): se
+// relee al abrir Ajustes y cuando la sección Tiendas avisa de un
+// cambio (crear/renombrar/eliminar), para que el menú pase de entrada
+// discreta a selector destacado sin recargar.
+const registroTiendas = ref(leerRegistro());
+const totalTiendas = computed(() => registroTiendas.value.tiendas.length);
+const hayVariasTiendas = computed(() => totalTiendas.value > 1);
+const nombreTiendaActiva = computed(() => {
+  // La cargada en esta pestaña, no la activa del registro (otra
+  // pestaña pudo cambiarla): la copia de arriba es de la abierta.
+  const activa = registroTiendas.value.tiendas.find((t) => t.id === tiendaCargada().id) ?? tiendaCargada();
+  const cfgNombre = String(cfg.nombre ?? '').trim();
+  if (activa?.id === 'principal' && cfgNombre && cfgNombre !== 'Tienda Pro') return cfgNombre;
+  return activa?.nombre ?? 'Tienda Pro';
+});
+function refrescarRegistroTiendas() {
+  registroTiendas.value = leerRegistro();
+}
+
 // Un solo botón «Exportar respaldo» que pregunta cómo: al tocarlo se
 // muestran las dos opciones (cifrado recomendado / sin cifrar).
 const elegirExportar = ref(false);
+const elegirExportarTodas = ref(false);
 
 function cerrar() {
   ui.ajustesSeccion = null;
   elegirExportar.value = false;
+  elegirExportarTodas.value = false;
   ui.ajustesAbierto = false;
 }
 
@@ -687,10 +840,22 @@ async function instalar(): Promise<void> {
   toastMsg(aceptado ? 'Instalando Tienda Pro…' : 'Puedes instalarla cuando quieras desde Ajustes → Mantenimiento');
 }
 
+function accionGuiaCambioTelefono(accion: 'exportar' | 'comprobar' | 'importar') {
+  if (accion === 'exportar') elegirExportar.value = true;
+  else if (accion === 'comprobar') backup.triggerComprobar();
+  else backup.triggerImport();
+}
+
 function exportarElegido(cifrado: boolean) {
   elegirExportar.value = false;
   if (cifrado) void backup.exportarCifrado();
   else void backup.exportar();
+}
+
+function exportarTodasElegido(cifrado: boolean) {
+  elegirExportarTodas.value = false;
+  if (cifrado) void backup.exportarTodasCifrado();
+  else void backup.exportarTodas();
 }
 
 // ===== PIN: nuevo + repetición + botón (#44) =====
@@ -704,6 +869,10 @@ function exportarElegido(cifrado: boolean) {
 // - Cambiar un PIN guardado pide el actual (como antes) y también
 //   exige repetir el nuevo.
 // - Desactivar pide el actual (como antes).
+// - Reactivar un PIN desactivado también pide el anterior (zona D):
+//   antes el interruptor lo revivía sin demostrarlo y quien tuviera el
+//   teléfono desbloqueado dejaba al dueño fuera de las operaciones
+//   sensibles con un PIN que solo el dueño conoce.
 const pinNuevo = ref('');
 const pinRepite = ref('');
 const errorPin = ref('');
@@ -760,11 +929,16 @@ async function guardarPinNuevo() {
     await configStore.guardarCfg(); // hashea antes de persistir
     toastMsg('PIN guardado');
   };
-  // Cambiar un PIN ya configurado pide el PIN ACTUAL (si no, quien tenga
-  // el teléfono desbloqueado podría poner el suyo y quedarse con las
-  // operaciones sensibles). Crear el primero no: aún no hay PIN que
-  // pedir. Cancelar el prompt no cambia nada (los campos quedan).
-  if (cfg.pin && cfg.pinActivo) ui.pedirPin(() => void aplicar());
+  // Cambiar un PIN ya configurado pide el PIN ACTUAL aunque esté
+  // desactivado (zona D: si no, quien tenga el teléfono desbloqueado
+  // podría poner el suyo y quedarse con las operaciones sensibles).
+  // Crear el primero no: aún no hay PIN que pedir. Cancelar el prompt
+  // no cambia nada (los campos quedan).
+  if (cfg.pin)
+    ui.pedirPin(() => void aplicar(), {
+      aunqueDesactivado: true,
+      msg: cfg.pinActivo ? 'Ingresa tu PIN actual' : 'Ingresa tu PIN anterior para cambiarlo',
+    });
   else await aplicar();
 }
 
@@ -783,9 +957,19 @@ function cambiarPinActivo(evento: Event) {
   });
   if (quiereEncender) {
     if (cfg.pin) {
-      // Reactivar un PIN ya guardado: revive el mismo (como antes).
-      cfg.pinActivo = true;
-      guardarCfg();
+      // Reactivar un PIN ya guardado exige demostrar el anterior
+      // (zona D): revive el mismo, pero solo tras verificarlo. El
+      // interruptor sigue apagado hasta entonces (está atado a
+      // interruptorPin) y cancelar o fallar lo deja desactivado.
+      void nextTick(() => {
+        ui.pedirPin(
+          () => {
+            cfg.pinActivo = true;
+            guardarCfg();
+          },
+          { aunqueDesactivado: true, msg: 'Ingresa tu PIN anterior para reactivarlo' }
+        );
+      });
     } else if (creandoPin.value) {
       // Segundo toque con el formulario abierto y el interruptor aún
       // apagado = cancelar la creación sin guardar nada.
@@ -827,22 +1011,33 @@ onMounted(actualizarInfoStorage);
 // «Último respaldo» es el más reciente entre el snapshot automático y
 // la carpeta: se refresca al abrir Ajustes y al entrar en la sección
 // (la carpeta solo se lee bajo demanda).
-onMounted(() => backup.actualizarUltimoRespaldo());
+onMounted(() => {
+  backup.actualizarUltimoRespaldo();
+  // La copia previa a la última importación puede existir de una
+  // sesión anterior: sin releerla, el botón de deshacer no saldría.
+  void backup.cargarPreImportInfo();
+});
 watch(
   () => ui.ajustesSeccion,
   (s) => {
-    if (s === 'datos') backup.actualizarUltimoRespaldo();
+    if (s === 'datos') {
+      backup.actualizarUltimoRespaldo();
+      void backup.cargarPreImportInfo();
+    }
   }
 );
 watch(
   () => ui.ajustesAbierto,
   (v) => {
-    if (v) actualizarInfoStorage();
-    else {
+    if (v) {
+      actualizarInfoStorage();
+      refrescarRegistroTiendas();
+    } else {
       // Al cerrar, la próxima apertura arranca en el menú, no en la
       // última sección visitada.
       ui.ajustesSeccion = null;
       elegirExportar.value = false;
+      elegirExportarTodas.value = false;
       // #44: cerrar a mitad de crear el PIN no guarda nada ni deja el
       // formulario (con el PIN tecleado) esperando a la próxima vez.
       creandoPin.value = false;
@@ -856,11 +1051,11 @@ function guardarCfg() {
   return configStore.guardarCfg();
 }
 
-function cambiarTema(t: 'light' | 'dark') {
-  // El watcher de App.vue aplica el data-theme al cambiar cfg.tema, así
-  // que este ajuste y el botón del encabezado cambian lo mismo.
-  cfg.tema = t;
-  guardarCfg();
+function cambiarTema(t: 'light' | 'dark' | 'auto') {
+  // El watcher de App.vue aplica el tema efectivo al cambiar la
+  // preferencia (con «auto» manda el sistema), así que este ajuste y
+  // el botón del encabezado cambian lo mismo.
+  configStore.cambiarTema(t);
 }
 
 // A-M6: valor actual de la escala para el aria-label dinámico de los
@@ -940,6 +1135,26 @@ const { pedirPermisoNotif, desactivarNotif, probarNotif } = notificaciones;
   line-height: 1;
 }
 
+/* Entrada discreta a Tiendas cuando solo hay una: texto menor y
+   atenuado, sin competir con las secciones del menú. */
+.ajustes-menu-discreta {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: none;
+  padding: 0.65rem 0.2rem 0.2rem;
+  cursor: pointer;
+  color: var(--mut);
+  font-size: 0.8rem;
+}
+
+.ajustes-menu-discreta span:nth-child(2) {
+  flex: 1;
+}
+
 .ajustes-borrar {
   margin-top: 1rem;
   padding-top: 0.8rem;
@@ -971,7 +1186,8 @@ const { pedirPermisoNotif, desactivarNotif, probarNotif } = notificaciones;
 .tema-seg button {
   background: none;
   border: none;
-  padding: 0.4rem 0.9rem;
+  padding: 0.45rem 0.65rem;
+  min-height: 2.5rem;
   font-size: 0.8rem;
   color: var(--mut);
   cursor: pointer;

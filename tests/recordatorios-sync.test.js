@@ -103,7 +103,7 @@ describe('recordatorio de sync pendiente', () => {
   });
 });
 
-describe('recordatorio de deuda vencida', () => {
+describe('recordatorio de proveedores y gastos fijos (oleada calma 2026-12-24)', () => {
   it('pasivo vencido y no pagado: avisa una sola vez al día', async () => {
     await db.pasivos.put({
       id: 'd1',
@@ -115,12 +115,12 @@ describe('recordatorio de deuda vencida', () => {
     });
     const s = useNotificacionesStore();
     await s.chequearNotificaciones();
-    expect(titulos()).toContain('Deuda vencida');
+    expect(titulos()).toContain('Pagos vencidos por atender');
     expect((await db.config.get('ultimaNotifDeudaVencida'))?.value).toBe(hoyLocal());
 
     notifMock.mockClear();
     await s.chequearNotificaciones();
-    expect(titulos()).not.toContain('Deuda vencida');
+    expect(titulos()).not.toContain('Pagos vencidos por atender');
   });
 
   it('pasivo pagado o con vencimiento futuro: no avisa', async () => {
@@ -142,7 +142,7 @@ describe('recordatorio de deuda vencida', () => {
     });
     const s = useNotificacionesStore();
     await s.chequearNotificaciones();
-    expect(titulos()).not.toContain('Deuda vencida');
+    expect(titulos()).not.toContain('Pagos vencidos por atender');
   });
 
   it('varias deudas vencidas: el aviso cuenta cuántas son', async () => {
@@ -164,9 +164,9 @@ describe('recordatorio de deuda vencida', () => {
     });
     const s = useNotificacionesStore();
     await s.chequearNotificaciones();
-    const llamada = notifMock.mock.calls.find((c) => c[0] === 'Deuda vencida');
+    const llamada = notifMock.mock.calls.find((c) => c[0] === 'Pagos vencidos por atender');
     expect(llamada).toBeTruthy();
-    expect(llamada[1].body).toMatch(/2 deudas/);
+    expect(llamada[1].body).toMatch(/2 obligaciones vencidas/);
   });
 });
 

@@ -239,9 +239,11 @@ jobs:
       # brutal (2026-10-16: mismo commit, local 72-78 vs runner 51-61; TBT
       # 134-312 ms vs 536-905 ms). Una sola corrida hace el gate de lotería;
       # la mediana de 3 filtra los picos de ruido sin aflojar los umbrales.
-      # Lighthouse viene del lockfile (devDependency 12.8.2, robustez
-      # 2026-12-23): antes se descargaba con npx --yes fuera del
-      # lockfile, sin auditar ni fijar de verdad.
+      # Lighthouse viene del lockfile (devDependency ^13.9.1 desde
+      # 2026-12-24; la 12.8.2 de robustez 2026-12-23 arrastraba 10
+      # high vía puppeteer-core 24, ver docs/DEPENDENCIAS.md): antes
+      # se descargaba con npx --yes fuera del lockfile, sin auditar
+      # ni fijar de verdad.
       - name: Auditoría Lighthouse (mediana de 3 corridas, con umbrales)
         run: |
           for i in 1 2 3; do
