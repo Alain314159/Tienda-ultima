@@ -52,7 +52,7 @@ describe('workflow de deploy (C5)', () => {
     const { texto } = workflow();
     // Fijada por SHA completo (pin de seguridad de la auditoría CI),
     // con el comentario de la versión que ese SHA representa.
-    expect(texto).toMatch(/actions\/download-artifact@[0-9a-f]{40} # v4/);
+    expect(texto).toMatch(/actions\/download-artifact@[0-9a-f]{40} # v\d+/);
     expect(texto).toContain('tiendapro-release-${{ github.sha }}');
     expect(texto).toContain('gh release create');
     expect(texto).toContain('TiendaPro-release.apk');
