@@ -62,6 +62,14 @@ export interface ResultadoAplicar {
   avisos: string[];
   /** Tablas tocadas: las que hay que recargar en los stores. */
   tablas: string[];
+  /**
+   * Filas tocadas (tabla + id): con ellas la recarga tras sync
+   * regenera el libro diario solo por refs y no entero (oleada
+   * batería/sync). Incluye las que nacen en reconciliaciones
+   * internas (conversiones, fusión de clientes, contador de lote,
+   * ventas de cambio huérfanas), no solo las que llegaron.
+   */
+  refs: { tabla: string; id: string }[];
 }
 
 const clave = (tabla: string, id: string): string => tabla + '\u0000' + id;
@@ -581,6 +589,7 @@ async function reconciliarConversionesGasto(
           propagar: 1,
         });
         tocadas.add(tabla);
+        res.refs.push({ tabla, id: fila.id });
         if (tabla === 'compras') {
           const lote = (await db.table('lotes').where('compraId').equals(fila.id).first()) as Fila | undefined;
           if (lote) {
@@ -594,6 +603,7 @@ async function reconciliarConversionesGasto(
               propagar: 1,
             });
             tocadas.add('lotes');
+            res.refs.push({ tabla: 'lotes', id: lote.id });
           }
           if (!ganadoraEsCompra) {
             const aportes = ((await db.table('capital').toArray()) as Fila[]).filter((x) => x.gastoId === gastoId);
@@ -608,6 +618,7 @@ async function reconciliarConversionesGasto(
                 propagar: 1,
               });
               tocadas.add('capital');
+              res.refs.push({ tabla: 'capital', id: aporte.id });
             }
           }
         }
@@ -627,7 +638,7 @@ export async function aplicarRemotas(
   origen: string
 ): Promise<ResultadoAplicar> {
   const { db, seg } = ctx;
-  const res: ResultadoAplicar = { aplicados: 0, ignorados: 0, descartes: 0, invalidos: 0, avisos: [], tablas: [] };
+  const res: ResultadoAplicar = { aplicados: 0, ignorados: 0, descartes: 0, invalidos: 0, avisos: [], tablas: [], refs: [] };
   // Puertas (tanda 1): parse-una-vez por fila ANTES de la transacción.
   // Una fila corrupta (incluso `null`, que antes tumbaba el lote entero
   // al leer `.tabla`) va a cuarentena y el resto entra; lo que no viaja
@@ -870,7 +881,10 @@ export async function aplicarRemotas(
             propagar: 1,
           });
         }
-        if (fiadosAfectados.length) tocadas.add('fiados');
+        if (fiadosAfectados.length) {
+          tocadas.add('fiados');
+          for (const fiado of fiadosAfectados) res.refs.push({ tabla: 'fiados', id: String(fiado.id) });
+        }
         tocadas.add('clientes');
         res.aplicados++;
         res.avisos.push(
@@ -966,6 +980,7 @@ export async function aplicarRemotas(
           ultimas.set(clave(f.tabla, f.id), entradaNueva);
           res.aplicados++;
           tocadas.add(f.tabla);
+          res.refs.push({ tabla: f.tabla, id: f.id });
           continue;
         }
 
@@ -1005,6 +1020,7 @@ export async function aplicarRemotas(
             ultimas.set(clave(f.tabla, f.id), entradaFusion);
             res.aplicados++;
             tocadas.add('fiados');
+            res.refs.push({ tabla: 'fiados', id: f.id });
             if (fusion.abonosRescatados > 0) {
               res.avisos.push(
                 `El fiado de ${String(fusion.fila.cliente ?? '')} tenía abonos cobrados en los dos teléfonos: ` +
@@ -1055,6 +1071,7 @@ export async function aplicarRemotas(
         res.aplicados++;
         res.descartes++;
         tocadas.add(f.tabla);
+        res.refs.push({ tabla: f.tabla, id: f.id });
       }
 
       // P1-2: un destino por gasto convertido (ver la función). Solo
@@ -1122,6 +1139,7 @@ export async function aplicarRemotas(
                 propagar: 1,
               });
               tocadas.add('lotes');
+              res.refs.push({ tabla: 'lotes', id });
               res.avisos.push(
                 `Tras sincronizar, los vendidos de ${nombre} quedaron en ${objetivo} (decía ${actual}): ` +
                   'las ventas hechas en los dos teléfonos se sumaron y el stock no resucita.'
@@ -1157,6 +1175,7 @@ export async function aplicarRemotas(
         tocadas.add('ventas');
         tocadas.add('lotes');
         tocadas.add('fiados');
+        for (const v of [...huerfanos.anuladas, ...huerfanos.revividas]) res.refs.push({ tabla: 'ventas', id: v.id });
       }
       const resumen = await resolverConflictosStock(db);
       if (resumen.sinStock > 0) {

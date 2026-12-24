@@ -63,6 +63,8 @@ export interface ResultadoSesion {
   avisos: string[];
   /** Tablas tocadas: las que hay que recargar en los stores. */
   tablas: string[];
+  /** Filas tocadas (tabla + id): recarga selectiva y libro por refs. */
+  refs: { tabla: string; id: string }[];
 }
 
 export interface OpcionesSesion {
@@ -292,7 +294,14 @@ export async function sincronizarPorCanal(
     // al cerrar la sesión con éxito se compacta `cambios` hasta ahí.
     let enviadoHasta = 0;
     const propio = { filas: 0 };
-    const aplicado = { filas: 0, descartes: 0, invalidos: 0, avisos: [] as string[], tablas: new Set<string>() };
+    const aplicado = {
+    filas: 0,
+    descartes: 0,
+    invalidos: 0,
+    avisos: [] as string[],
+    tablas: new Set<string>(),
+    refs: [] as { tabla: string; id: string }[],
+  };
     // Comprobación de llegada: filas recibidas contra lo anunciado en
     // la cabecera y lotes en secuencia. Antes el cursor se guardaba al
     // llegar `fin` sin comprobar nada: un lote perdido (o filas
@@ -346,6 +355,7 @@ export async function sincronizarPorCanal(
         descartes: aplicado.descartes,
         avisos: aplicado.avisos,
         tablas: [...aplicado.tablas],
+        refs: aplicado.refs,
       });
     };
     const enviar = (m: Mensaje): void => {
@@ -627,6 +637,7 @@ export async function sincronizarPorCanal(
           aplicado.invalidos += r.invalidos;
           aplicado.avisos.push(...r.avisos);
           for (const tabla of r.tablas) aplicado.tablas.add(tabla);
+          aplicado.refs.push(...r.refs);
           filasRecibidas += m.filas.length;
           progreso.recibidas += m.filas.length;
           publicar({});

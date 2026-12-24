@@ -106,6 +106,8 @@ export interface ResultadoNube {
   /** Avisos de aplicarRemotas (W-E2, W-E3): el store los muestra. */
   avisos: string[];
   tablas: string[];
+  /** Filas tocadas al bajar (tabla + id): recarga selectiva y libro por refs. */
+  refs: { tabla: string; id: string }[];
 }
 
 export interface SesionNube {

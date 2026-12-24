@@ -15,6 +15,38 @@ import type { TiempoReal, DepsTiempoReal, EstadoTiempoReal } from '../../sync/ti
 export const INTERVALO_FONDO_MS = 45 * 1000;
 
 /**
+ * Ritmo espaciado (oleada batería/sync): con la app visible, el
+ * tiempo real sano (`en-vivo`) y sin ventas en cola, la vuelta de
+ * fondo es solo una red de seguridad — lo nuevo llega por Realtime
+ * y dispara su tirón corto — así que se espacia a 5 minutos en vez
+ * de despertar la radio cada 45 s. Con cola nunca se espacia: lo
+ * cobrado sube al ritmo de siempre. Oculta, la cadena se pausa del
+ * todo y la vuelta corre al volver a primer plano o al recuperar
+ * la red (`online`).
+ */
+export const INTERVALO_FONDO_ESPACIADO_MS = 5 * 60 * 1000;
+
+/**
+ * Cuánto espera la siguiente vuelta de fondo, o `null` si la cadena
+ * queda pausada (app oculta: la reanuda el regreso a primer plano o
+ * el evento `online`). Función pura para poder probarla sin reloj.
+ */
+export function intervaloSiguienteFondo(o: {
+  resultado: 'ok' | 'fallo' | 'sin-nada';
+  visible: boolean;
+  tiempoRealSano: boolean;
+  hayCola: boolean;
+  baseMs?: number;
+  falloMs?: number;
+  espaciadoMs?: number;
+}): number | null {
+  if (!o.visible) return null;
+  if (o.resultado === 'fallo') return o.falloMs ?? INTERVALO_FONDO_FALLO_MS;
+  if (o.tiempoRealSano && !o.hayCola) return o.espaciadoMs ?? INTERVALO_FONDO_ESPACIADO_MS;
+  return o.baseMs ?? INTERVALO_FONDO_MS;
+}
+
+/**
  * Espera de la PRIMERA vuelta de fondo tras arrancar (REN-P2, lote r9):
  * ~30 s. La primera vuelta importa el cliente de Supabase (226 KB) y
  * hace el latido + la restauración de sesión: si corre al arrancar,
@@ -89,6 +121,8 @@ export interface DepsSyncFondo {
   /** Sin red/latido con sesión guardada: resolver «comprobando» a pendiente. */
   marcarSesionPendiente?: () => void;
   sincronizarAhora: (opciones: { origen: 'fondo' | 'manual'; cliente?: ClienteNube }) => Promise<boolean>;
+  /** ¿Hay ventas en cola sin subir? Con cola la cadena nunca se espacia. */
+  hayCola?: () => boolean;
   estadoTiempoReal: Ref<EstadoTiempoReal>;
   ultimoEventoTiempoReal: Ref<string | null>;
   sincronizando: Ref<boolean>;
@@ -102,6 +136,7 @@ export function crearSyncFondo(deps: DepsSyncFondo) {
     restaurarSesion,
     marcarSesionPendiente,
     sincronizarAhora,
+    hayCola,
     estadoTiempoReal,
     ultimoEventoTiempoReal,
     sincronizando,
@@ -114,6 +149,34 @@ export function crearSyncFondo(deps: DepsSyncFondo) {
   let generacion = 0;
   let intervaloBaseMs = INTERVALO_FONDO_MS;
   let intervaloFalloMs = INTERVALO_FONDO_FALLO_MS;
+  let intervaloEspaciadoMs = INTERVALO_FONDO_ESPACIADO_MS;
+  /** Visibilidad inyectada (tests); si no hay, `document.visibilityState`. */
+  let esVisibleFondo: (() => boolean) | undefined;
+  /** Cuándo toca la próxima vuelta programada (0 = cadena pausada). */
+  let proximaVueltaEnMs = 0;
+  /** Resultado de la última vuelta: tras un fallo no se acorta la espera. */
+  let ultimoResultado: 'ok' | 'fallo' | 'sin-nada' = 'sin-nada';
+  /** Secuencia de programación: solo vale la última cadena programada. */
+  let secuenciaProgramacion = 0;
+
+  function esVisible(): boolean {
+    if (esVisibleFondo) return esVisibleFondo();
+    return typeof document === 'undefined' || document.visibilityState !== 'hidden';
+  }
+
+  /** Intervalo tras una vuelta, según visibilidad/Realtime/cola. */
+  function intervaloTras(resultado: 'ok' | 'fallo' | 'sin-nada'): number | null {
+    ultimoResultado = resultado;
+    return intervaloSiguienteFondo({
+      resultado,
+      visible: esVisible(),
+      tiempoRealSano: estadoTiempoReal.value === 'en-vivo',
+      hayCola: hayCola?.() ?? false,
+      baseMs: intervaloBaseMs,
+      falloMs: intervaloFalloMs,
+      espaciadoMs: intervaloEspaciadoMs,
+    });
+  }
   let clienteFondo: ClienteNube | undefined;
   let clienteSupabaseFondo: SupabaseClient | undefined;
   /** Verificador de conectividad inyectado (tests); si no hay, latido real. */
@@ -203,16 +266,81 @@ export function crearSyncFondo(deps: DepsSyncFondo) {
     }
   }
 
-  /** Programa la siguiente vuelta tras `ms` (cadena de timeouts, no intervalo fijo). */
-  function programarSiguiente(ms: number, gen: number): void {
+  /**
+   * Programa la siguiente vuelta tras `ms` (cadena de timeouts, no
+   * intervalo fijo). Con la app oculta la cadena queda pausada: no se
+   * programa nada y la reanudan el regreso a primer plano o el
+   * evento `online` (oleada batería/sync).
+   */
+  function programarSiguiente(ms: number | null, gen: number): void {
+    if (temporizador) clearTimeout(temporizador);
+    temporizador = undefined;
+    proximaVueltaEnMs = 0;
+    const secuencia = ++secuenciaProgramacion;
+    if (ms === null || gen !== generacion || !esVisible()) return;
+    proximaVueltaEnMs = Date.now() + ms;
     temporizador = setTimeout(() => {
       temporizador = undefined;
-      if (gen !== generacion) return;
+      proximaVueltaEnMs = 0;
+      if (gen !== generacion || secuencia !== secuenciaProgramacion) return;
       void vueltaFondo({ forzar: true }).then((r) => {
-        if (gen !== generacion) return;
-        programarSiguiente(r === 'fallo' ? intervaloFalloMs : intervaloBaseMs, gen);
+        if (gen !== generacion || secuencia !== secuenciaProgramacion) return;
+        programarSiguiente(intervaloTras(r), gen);
       });
     }, ms);
+  }
+
+  /**
+   * Vuelta inmediata + reprogramación de la cadena: al volver a
+   * primer plano y al recuperar la red. La vuelta no fuerza (la
+   * ventana anti-duplicado evita repetir la que App.vue ya disparó
+   * al volver) y la cadena se reprograma según el resultado: si la
+   * app sigue oculta (llegó `online` en fondo), la vuelta corre —
+   * la cola sube — pero la cadena no se reanuda hasta volver.
+   */
+  function vueltaYReprogramar(): void {
+    if (!fondoActivo) return;
+    const gen = generacion;
+    if (temporizador) clearTimeout(temporizador);
+    temporizador = undefined;
+    proximaVueltaEnMs = 0;
+    secuenciaProgramacion++;
+    void vueltaFondo().then((r) => {
+      if (gen !== generacion || !fondoActivo) return;
+      programarSiguiente(intervaloTras(r), gen);
+    });
+  }
+
+  function alCambiarVisibilidadFondo(): void {
+    if (!fondoActivo) return;
+    if (esVisible()) {
+      vueltaYReprogramar();
+    } else {
+      // Oculta: pausa de la cadena. Lo que haya en cola espera al
+      // regreso o a un `online`; despertar la radio en fondo cada
+      // 45 s es justo el gasto que esta oleada quita.
+      if (temporizador) clearTimeout(temporizador);
+      temporizador = undefined;
+      proximaVueltaEnMs = 0;
+      secuenciaProgramacion++;
+    }
+  }
+
+  function alOnlineFondo(): void {
+    vueltaYReprogramar();
+  }
+
+  /**
+   * Apareció cola (se cobró una venta): si la cadena estaba
+   * espaciada por Realtime sano, se acorta al ritmo de siempre —
+   * la cola nunca espera el espaciado. Tras un fallo no se acorta
+   * (la espera de 5 min es por red mala, no por batería) y oculta
+   * la cadena sigue pausada hasta volver.
+   */
+  function despertarSiCola(): void {
+    if (!fondoActivo || !esVisible() || ultimoResultado === 'fallo') return;
+    if (!temporizador || proximaVueltaEnMs - Date.now() <= intervaloBaseMs) return;
+    programarSiguiente(intervaloBaseMs, generacion);
   }
 
   /**
@@ -237,6 +365,10 @@ export function crearSyncFondo(deps: DepsSyncFondo) {
       clienteSupabase?: SupabaseClient;
       intervaloMs?: number;
       intervaloFalloMs?: number;
+      /** Solo tests: ritmo espaciado con Realtime sano y sin cola. */
+      intervaloEspaciadoMs?: number;
+      /** Solo tests: visibilidad falsa (por defecto, la del documento). */
+      esVisible?: () => boolean;
       /** Solo tests: sustituye el latido real por un verificador falso. */
       verificarConectividad?: () => Promise<boolean>;
       /** Solo tests: espera de la primera vuelta (por defecto ESPERA_PRIMERA_VUELTA_MS). */
@@ -250,7 +382,15 @@ export function crearSyncFondo(deps: DepsSyncFondo) {
     verificarConectividadFondo = opciones.verificarConectividad;
     intervaloBaseMs = opciones.intervaloMs ?? INTERVALO_FONDO_MS;
     intervaloFalloMs = opciones.intervaloFalloMs ?? INTERVALO_FONDO_FALLO_MS;
+    intervaloEspaciadoMs = opciones.intervaloEspaciadoMs ?? INTERVALO_FONDO_ESPACIADO_MS;
+    esVisibleFondo = opciones.esVisible;
     const gen = ++generacion;
+    try {
+      document.addEventListener('visibilitychange', alCambiarVisibilidadFondo);
+      window.addEventListener('online', alOnlineFondo);
+    } catch {
+      // Sin ventana/documento (pruebas): la cadena sigue por temporizador.
+    }
     programarSiguiente(
       opciones.esperaPrimeraVueltaMs ??
         (haySesionNubeGuardada() ? ESPERA_PRIMERA_VUELTA_CON_SESION_MS : ESPERA_PRIMERA_VUELTA_MS),
@@ -261,11 +401,20 @@ export function crearSyncFondo(deps: DepsSyncFondo) {
   function detenerSyncFondo(): void {
     fondoActivo = false;
     generacion++;
+    secuenciaProgramacion++;
     if (temporizador) clearTimeout(temporizador);
     temporizador = undefined;
+    proximaVueltaEnMs = 0;
     clienteFondo = undefined;
     clienteSupabaseFondo = undefined;
     verificarConectividadFondo = undefined;
+    esVisibleFondo = undefined;
+    try {
+      document.removeEventListener('visibilitychange', alCambiarVisibilidadFondo);
+      window.removeEventListener('online', alOnlineFondo);
+    } catch {
+      // Best-effort.
+    }
   }
 
   // ===== TIEMPO REAL (A9b) =====
@@ -345,6 +494,7 @@ export function crearSyncFondo(deps: DepsSyncFondo) {
   return {
     vueltaFondo,
     programarSiguiente,
+    despertarSiCola,
     iniciarSyncFondo,
     detenerSyncFondo,
     iniciarTiempoReal,

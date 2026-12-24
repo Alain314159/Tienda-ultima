@@ -854,6 +854,9 @@ const ESQUEMAS_CANAL: Record<string, z.ZodMiniType> = {
     hora: marcaMs(),
     empleadoId: opcional(texto(MAX_ID)),
     pendientes: opcional(enteroSobre(0)),
+    // Latido espaciado en fondo (oleada batería/sync): el otro lado
+    // alarga su ventana de presencia en vez de darlo por caído.
+    fondo: opcional(booleano()),
   }),
   pedir: z.looseObject({ t: z.literal('pedir'), desde: enteroSobre(-1) }),
   delta: z.looseObject({

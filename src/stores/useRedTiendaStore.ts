@@ -34,7 +34,7 @@ import { contarVentasEnCola } from '../sync/nube';
 // stores y vistas lo importan estático); el import() dinámico de
 // alDelta era inefectivo. recarga resuelve cada store con import()
 // dentro de sus funciones, así que no hay ciclo en tiempo de carga.
-import { recargarTodoStores } from './recarga';
+import { recargarTrasSync } from './recarga';
 import { canalEncuentroWifi, canalSenalWifi } from '../sync/nube';
 import {
   anunciarSala,
@@ -323,10 +323,12 @@ export const useRedTiendaStore = defineStore('redTienda', () => {
           if (latido.rol === 'jefe') seguimiento.corregirReloj(latido.hora - Date.now());
         } else marcarDesconectado(reg);
       },
-      alDelta: async () => {
-        // Lo que llegó por local ya está aplicado: recargar las vistas.
+      alDelta: async (resumen) => {
+        // Lo que llegó por local ya está aplicado: recargar solo las
+        // tablas que el delta tocó (oleada batería/sync); un delta
+        // sin cambios no recarga nada.
         try {
-          await recargarTodoStores();
+          if (resumen.tablas.length) await recargarTrasSync(resumen.tablas, resumen.refs);
         } catch {
           // Best-effort: el dato ya está en la base.
         }

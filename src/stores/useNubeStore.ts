@@ -42,7 +42,7 @@ import { medirDesfaseReloj, avisoDesfaseReloj } from '../sync/reloj';
 import type { EstadoTiempoReal } from '../sync/tiempoReal';
 import type { ClienteNube, SesionNube } from '../sync/nube';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { recargarTodoStores } from './recarga';
+import { recargarTrasSync } from './recarga';
 import { crearSyncFondo } from './nube/syncFondo';
 import { estaBorrandoTodo } from '../services/borradoTotal';
 import {
@@ -54,6 +54,8 @@ import {
 export type { EstadoPendientesRevision } from '../sync/estadoRevision';
 export {
   INTERVALO_FONDO_MS,
+  INTERVALO_FONDO_ESPACIADO_MS,
+  intervaloSiguienteFondo,
   ESPERA_PRIMERA_VUELTA_MS,
   INTERVALO_FONDO_FALLO_MS,
   VENTANA_SIN_DUPLICAR_VUELTA_MS,
@@ -186,6 +188,7 @@ export const useNubeStore = defineStore('nube', () => {
 
   const {
     vueltaFondo,
+    despertarSiCola,
     iniciarSyncFondo,
     detenerSyncFondo,
     iniciarTiempoReal,
@@ -199,6 +202,9 @@ export const useNubeStore = defineStore('nube', () => {
     restaurarSesion,
     marcarSesionPendiente,
     sincronizarAhora,
+    // Con ventas en cola la cadena de fondo nunca se espacia,
+    // aunque el tiempo real esté sano (oleada batería/sync).
+    hayCola: () => ventasEnCola.value > 0,
     estadoTiempoReal,
     ultimoEventoTiempoReal,
     sincronizando,
@@ -345,6 +351,9 @@ export const useNubeStore = defineStore('nube', () => {
   async function actualizarVentasEnCola(): Promise<void> {
     try {
       ventasEnCola.value = await contarVentasEnCola({ db, seg: seguimiento });
+      // Si apareció cola con la cadena espaciada (Realtime sano), se
+      // acorta al ritmo de siempre: lo cobrado no espera 5 minutos.
+      if (ventasEnCola.value > 0) despertarSiCola();
     } catch (e) {
       Log.warn('nube: no se pudo contar las ventas en cola', e);
     }
@@ -729,7 +738,10 @@ export const useNubeStore = defineStore('nube', () => {
       await asegurarCursoresDeCuenta(sesionCorreo.value);
       const cliente = opciones.cliente ?? clienteNubeDe(await supabase());
       const r = await sincronizarNube({ db, seg: seguimiento }, cliente);
-      if (r.tablas.length) await recargarTodoStores();
+      // Recarga selectiva (oleada batería/sync): solo las tablas que
+      // la bajada tocó; pull sin cambios no recarga nada y el
+      // historial dormido se invalida sin materializarlo.
+      if (r.tablas.length) await recargarTrasSync(r.tablas, r.refs);
       // Vuelta parcial: rechazados/cuarentena = datos que no subieron;
       // inválidos bajados = datos de la nube que no se aplicaron. En
       // ambos casos este teléfono diverge: no cuenta como copia fuera

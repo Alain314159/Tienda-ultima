@@ -164,6 +164,7 @@ export async function unaVueltaSinReintento(
     descartes: 0,
     avisos: [],
     tablas: [],
+    refs: [],
   };
   const tocadas = new Set<string>();
   const cuarentena = await leerCuarentena(meta);
@@ -363,6 +364,7 @@ export async function unaVueltaSinReintento(
     res.invalidos += r.invalidos;
     res.avisos.push(...r.avisos);
     for (const tabla of r.tablas) tocadas.add(tabla);
+    res.refs.push(...r.refs);
     const versiones = traidas
       .map((f) => parsearCursor(f && typeof f === 'object' ? (f as { version?: unknown }).version : undefined))
       .filter((v): v is number => v !== null);

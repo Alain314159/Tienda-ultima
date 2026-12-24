@@ -19,6 +19,15 @@ export interface CargaPerezosa {
   cargado: Ref<boolean>;
   asegurar: () => Promise<void>;
   marcarCargado: () => void;
+  /**
+   * Invalida la tabla sin materializarla (oleada batería/sync): tras
+   * aplicar filas remotas, una tabla dormida NO se carga entera solo
+   * para refrescarla; queda marcada sin cargar y la próxima vista que
+   * la asegure la relee fresca. Si una carga está en curso (pudo leer
+   * la foto anterior a la sync), se espera a que acabe y se invalida
+   * después: su `marcarCargado` no puede resucitar la foto vieja.
+   */
+  invalidar: () => Promise<void>;
 }
 
 export function crearCargaPerezosa(cargar: () => Promise<void>): CargaPerezosa {
@@ -38,7 +47,18 @@ export function crearCargaPerezosa(cargar: () => Promise<void>): CargaPerezosa {
     cargado.value = true;
   }
 
-  return { cargado, asegurar, marcarCargado };
+  async function invalidar(): Promise<void> {
+    if (enCurso) {
+      try {
+        await enCurso;
+      } catch {
+        // La carga falló: tampoco quedó cargada; invalidar igual.
+      }
+    }
+    cargado.value = false;
+  }
+
+  return { cargado, asegurar, marcarCargado, invalidar };
 }
 
 /**

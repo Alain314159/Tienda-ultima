@@ -6,7 +6,7 @@
  */
 import { ref, watch, onBeforeUnmount } from 'vue';
 import { db, seguimiento } from '../../db';
-import { recargarTodoStores } from '../../stores/recarga';
+import { recargarTrasSync } from '../../stores/recarga';
 import { useNubeStore } from '../../stores/useNubeStore';
 import { useRedTiendaStore } from '../../stores/useRedTiendaStore';
 import { toastMsg } from '../../utils/toast';
@@ -464,7 +464,9 @@ export function useSyncWifi(props: { abierto?: boolean }, emit: (evento: 'cerrar
       // Emparejamiento correcto: los fallos acumulados de este código ya no cuentan.
       if (creador) limpiarFallosAuth(codigoCreador.value);
       await cargarDescartes();
-      await recargarTodoStores();
+      // Recarga selectiva: solo lo que la sesión tocó (sin cambios,
+      // nada); el historial dormido no se materializa.
+      if (r.tablas.length) await recargarTrasSync(r.tablas, r.refs);
       // Canal persistente (Lote A7): recordar al otro teléfono para que el
       // canal se reabra solo al arrancar, sin volver a escanear el QR. El
       // código de sala es el de este enlace (creador) o al que se unió
