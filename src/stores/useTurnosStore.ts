@@ -18,7 +18,7 @@
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import type { Turno } from '../types';
-import { esCapitalInicial } from '../types';
+import { abonosDeFiado, esCapitalInicial } from '../types';
 import { n, m } from '../utils/numero';
 import { ventasEfectivo } from '../services/saldoCaja';
 import { genId } from '../utils/id';
@@ -177,7 +177,7 @@ export const useTurnosStore = defineStore('turnos', () => {
     const fiadosStore = useFiadosStore();
     const abonos = m(
       fiadosStore.fiados
-        .flatMap((f) => f.abonos || [])
+        .flatMap((f) => abonosDeFiado(f))
         .filter((a) => enTurno(a.fecha))
         .reduce((s, a) => s + n(a.monto), 0)
     );
@@ -218,7 +218,7 @@ export const useTurnosStore = defineStore('turnos', () => {
       if (g.movId) espejos.add(g.movId);
     });
     fiadosStore.fiados.forEach((f) => {
-      (f.abonos || []).forEach((a) => {
+      abonosDeFiado(f).forEach((a) => {
         if (a.movId) espejos.add(a.movId);
       });
     });

@@ -206,6 +206,8 @@ const abonoSchema = z.looseObject({
   correcciones: opcional(correccionesSchema),
   anulado: opcional(booleano()),
   grupoAbonoId: opcional(idTexto()),
+  origenId: opcional(idTexto()),
+  montoOriginal: opcional(dinero()),
 });
 
 const lineaDevolucionSchema = z.looseObject({
@@ -595,6 +597,7 @@ const ESPEC_FRONTERA: Record<string, EspecFrontera> = {
       cobradoPor: 'textoVacioOk',
       dispositivo: 'textoVacioOk',
       prorrogas: 'prorrogas',
+      abonosExceso: 'abonos',
     },
   },
   clientes: {

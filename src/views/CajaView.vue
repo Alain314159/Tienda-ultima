@@ -832,6 +832,7 @@ import { useProductosStore } from '../stores/useProductosStore';
 import { recargarStoresRefs } from '../stores/recarga';
 import { reclasificarGastoACompra, reclasificarGastoARetiro } from '../services/reclasificarGasto';
 import type { Cierre, Gasto } from '../types';
+import { abonosDeFiado } from '../types';
 import { errorCargaInicio } from '../stores/cargaInicio';
 import { textoFaltaEmpleado, type ResumenCierreDia } from '../services/cierreDia';
 import { TOAST } from '../constants';
@@ -1043,7 +1044,11 @@ const resumenHoyCaja = computed(() => {
     gastosMonto: m(gastosStore.gastos.filter((g) => esHoy(g.fecha)).reduce((sum, g) => sum + n(g.monto), 0)),
     abonosMonto: m(
       fiadosStore.fiados.reduce(
-        (sum, f) => sum + (f.abonos || []).filter((a) => esHoy(a.fecha)).reduce((s2, a) => s2 + n(a.monto), 0),
+        (sum, f) =>
+          sum +
+          abonosDeFiado(f)
+            .filter((a) => esHoy(a.fecha))
+            .reduce((s2, a) => s2 + n(a.monto), 0),
         0
       )
     ),

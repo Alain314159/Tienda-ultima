@@ -9,6 +9,11 @@
  * esa fila, y la versión local que pierde se guarda en `descartes` para que
  * nada se pierda sin rastro.
  *
+ * Excepciones semánticas (fusionSemantica.ts): un fiado une los abonos
+ * de las dos versiones (cobrar en los dos teléfonos no pierde ninguno)
+ * y el contador `cantidadVendida` de un lote solo sube tras aplicar,
+ * hasta cubrir el consumo registrado; el resto sigue LWW por fila.
+ *
  * Lo que se aplica desde aquí se anota con `propagar: 0` (nació en otro
  * dispositivo) y viaja igual: así el cambio de un tercer dispositivo sigue su
  * camino. En el que ya lo tenía no modifica nada (misma marca y contenido), así
@@ -31,6 +36,8 @@ export {
 import { resolverConflictosStock } from '../services/conflictos';
 import { avisoCambiosHuerfanos, reconciliarVentasCambioHuerfanas } from '../services/cambiosHuerfanos';
 import { purgarDescartes } from './descartes';
+import { fusionarFiado, consumoRegistradoLotes, contadorLoteTrasSync } from './fusionSemantica';
+export { fusionarFiado } from './fusionSemantica';
 
 export interface ContextoSync {
   db: Dexie;
@@ -460,70 +467,6 @@ export async function obtenerCambiosDesde(
 }
 
 /**
- * W-E2 (mínimo): tras aplicar ventas, comprobar que el contador
- * `cantidadVendida` de cada lote referenciado cubre el consumo total de
- * todas las ventas guardadas (no solo de la venta que acaba de llegar).
- * El LWW por fila puede dejar el contador por debajo del consumo real
- * cuando dos teléfonos venden offline del mismo lote: la fila del lote
- * que pierde se descarta entera y el consumo de la venta ganadora queda
- * sin reflejar. No se corrige el contador aquí (sin el historial de
- * deltas no se sabe cuánto falta: fusionarlo con max/suma inventaría
- * consumo), se avisa para que el usuario lo revise y lo corrija.
- * Un lote que aún no llegó no se puede comprobar y no avisa.
- */
-async function avisarConsumosSinCubrir(db: Dexie, ventasAplicadas: FilaRemota[], avisos: string[]): Promise<void> {
-  const referenciados = new Set<string>();
-  for (const v of ventasAplicadas) {
-    const datos = v.datos as Record<string, unknown> | null;
-    if (!datos || datos.anulada) continue;
-    const items = datos.items;
-    if (!Array.isArray(items)) continue;
-    for (const it of items as unknown[]) {
-      if (!it || typeof it !== 'object' || (it as Record<string, unknown>).anulado) continue;
-      const usos = (it as Record<string, unknown>).lotesUsados;
-      if (!Array.isArray(usos)) continue;
-      for (const u of usos as unknown[]) {
-        if (u && typeof u === 'object' && typeof (u as Record<string, unknown>).loteId === 'string') {
-          referenciados.add((u as Record<string, unknown>).loteId as string);
-        }
-      }
-    }
-  }
-  if (referenciados.size === 0) return;
-  const ids = [...referenciados];
-  const lotes = await db.table('lotes').bulkGet(ids);
-  const ventas = (await db.table('ventas').toArray()) as Record<string, unknown>[];
-  const usoTotal = new Map<string, number>();
-  for (const venta of ventas) {
-    if (!venta || venta.anulada) continue;
-    const items = venta.items;
-    if (!Array.isArray(items)) continue;
-    for (const it of items as Record<string, unknown>[]) {
-      if (!it || typeof it !== 'object' || it.anulado) continue;
-      const usos = it.lotesUsados;
-      if (!Array.isArray(usos)) continue;
-      for (const u of usos as Record<string, unknown>[]) {
-        if (!u || typeof u !== 'object' || typeof u.loteId !== 'string') continue;
-        const cant = typeof u.cantidad === 'number' ? u.cantidad : Number(u.cantidad);
-        if (!isFinite(cant)) continue;
-        usoTotal.set(u.loteId, (usoTotal.get(u.loteId) ?? 0) + cant);
-      }
-    }
-  }
-  ids.forEach((id, i) => {
-    const lote = lotes[i] as Record<string, unknown> | undefined;
-    if (!lote) return; // aún no llegó: no se puede comprobar
-    const vendida = typeof lote.cantidadVendida === 'number' ? lote.cantidadVendida : Number(lote.cantidadVendida);
-    const usado = usoTotal.get(id) ?? 0;
-    if (!isFinite(vendida) || usado <= vendida + 1e-6) return;
-    const nombre = typeof lote.productoNombre === 'string' && lote.productoNombre ? lote.productoNombre : id;
-    avisos.push(
-      `La mercancía de ${nombre} registra ${vendida} vendidos, pero las ventas suman ${usado}: la existencia puede estar sobrevalorada por ventas hechas sin sincronizar en otro teléfono.`
-    );
-  });
-}
-
-/**
  * Reconciliación de conversiones «No era gasto» (revisión oleada 2,
  * P1-2). Los ids destino deterministas no bastaban: si un teléfono
  * convierte el gasto en compra y el otro en retiro (o en retiro con
@@ -705,9 +648,27 @@ export async function aplicarRemotas(
   const tocadas = new Set<string>();
   const cambios = db.table<Cambio, number>('cambios');
   const descartes = db.table<Descarte, number>('descartes');
-  // Ventas aplicadas en este lote (W-E2): su consumo de lotes se verifica
-  // al final, con el estado ya aplicado.
-  const ventasAplicadas: FilaRemota[] = [];
+  // Lotes a reconciliar al final (contador solo sube): los que llegan
+  // y los referenciados por ventas/ajustes del lote. `previos` guarda
+  // el contador local antes de aplicar, para que una fila ganadora
+  // con contador menor no resucite stock sin explicación registrada.
+  const lotesObjetivo = new Set<string>();
+  const contadoresPrevios = new Map<string, number>();
+  for (const f of parseadas) {
+    if (f.borrado || !f.datos) continue;
+    if (f.tabla === 'lotes') lotesObjetivo.add(f.id);
+    const datos = f.datos as Record<string, unknown>;
+    const items = f.tabla === 'ventas' && Array.isArray(datos.items) ? (datos.items as Record<string, unknown>[]) : [];
+    const usos: unknown[] = [
+      ...items.flatMap((it) => (Array.isArray(it?.lotesUsados) ? (it.lotesUsados as unknown[]) : [])),
+      ...(f.tabla === 'ajustes' && Array.isArray(datos.lotesUsados) ? (datos.lotesUsados as unknown[]) : []),
+    ];
+    for (const u of usos) {
+      if (u && typeof u === 'object' && typeof (u as Record<string, unknown>).loteId === 'string') {
+        lotesObjetivo.add((u as Record<string, unknown>).loteId as string);
+      }
+    }
+  }
 
   await db.transaction('rw', [...TABLAS_SINCRONIZABLES, 'cambios', 'descartes'], () =>
     seg.sinRegistrar(async () => {
@@ -1003,10 +964,61 @@ export async function aplicarRemotas(
           await cambios.add(entradaNueva);
           locales.set(clave(f.tabla, f.id), datosNuevos);
           ultimas.set(clave(f.tabla, f.id), entradaNueva);
-          if (f.tabla === 'ventas') ventasAplicadas.push(f);
           res.aplicados++;
           tocadas.add(f.tabla);
           continue;
+        }
+
+        if (f.tabla === 'lotes' && !contadoresPrevios.has(f.id)) {
+          const previo =
+            typeof local.cantidadVendida === 'number' ? local.cantidadVendida : Number(local.cantidadVendida);
+          if (isFinite(previo)) contadoresPrevios.set(f.id, previo);
+        }
+
+        // Fusión semántica de fiados (frente dos teléfonos): los abonos
+        // cobrados en cada teléfono se unen por id aunque una versión
+        // pierda el LWW; si no, el abono perdedor desaparecía del fiado
+        // pero su espejo de caja sí sumaba y el dinero no cuadraba.
+        // Solo se escribe aquí cuando la fusión difiere de las dos
+        // versiones (o rescata abonos de una remota que pierde): si la
+        // fusión es la remota ganadora, sigue el camino genérico; si es
+        // la local, ya estaba unido y no hay nada que hacer.
+        if (f.tabla === 'fiados' && !f.borrado) {
+          const remotoGana = ganaRemoto(f.ts, f.dispositivo, tsLocal, dispLocal);
+          const fusion = fusionarFiado(local, conDatos(f), remotoGana);
+          if (mismoContenido(fusion.fila, local)) {
+            res.ignorados++;
+            continue;
+          }
+          if (!remotoGana || !mismoContenido(fusion.fila, conDatos(f))) {
+            await tabla.put(fusion.fila);
+            const entradaFusion: Cambio = {
+              tabla: 'fiados',
+              registroId: f.id,
+              tipo: 'put',
+              ts: seg.ahora(),
+              dispositivo: seg.idDispositivo,
+              propagar: 1,
+            };
+            await cambios.add(entradaFusion);
+            locales.set(clave(f.tabla, f.id), fusion.fila);
+            ultimas.set(clave(f.tabla, f.id), entradaFusion);
+            res.aplicados++;
+            tocadas.add('fiados');
+            if (fusion.abonosRescatados > 0) {
+              res.avisos.push(
+                `El fiado de ${String(fusion.fila.cliente ?? '')} tenía abonos cobrados en los dos teléfonos: ` +
+                  `se unieron y el saldo quedó en ${String(fusion.fila.saldoPendiente)}.`
+              );
+            }
+            if (fusion.sobrepago > 0) {
+              res.avisos.push(
+                `El fiado de ${String(fusion.fila.cliente ?? '')} se cobró de más entre los dos teléfonos: ` +
+                  `sobran ${fusion.sobrepago} a favor del cliente.`
+              );
+            }
+            continue;
+          }
         }
 
         if (!ganaRemoto(f.ts, f.dispositivo, tsLocal, dispLocal)) {
@@ -1040,7 +1052,6 @@ export async function aplicarRemotas(
         await cambios.add(entradaFinal);
         locales.set(clave(f.tabla, f.id), datosFinales);
         ultimas.set(clave(f.tabla, f.id), entradaFinal);
-        if (f.tabla === 'ventas' && !f.borrado) ventasAplicadas.push(f);
         res.aplicados++;
         res.descartes++;
         tocadas.add(f.tabla);
@@ -1065,10 +1076,65 @@ export async function aplicarRemotas(
             : `Se descartaron ${res.invalidos} filas remotas inválidas sin aplicar: quedaron guardadas en descartes.`
         );
       }
-      // W-E2 (mínimo): avisar si una venta ganadora referencia lotes cuya
-      // cantidadVendida no cubre el consumo total.
-      if (ventasAplicadas.length > 0) {
-        await avisarConsumosSinCubrir(db, ventasAplicadas, res.avisos);
+      // Contador de lote solo sube tras sincronizar (frente dos
+      // teléfonos). Antes (W-E2) solo se avisaba de que
+      // `cantidadVendida` quedaba por debajo del consumo cuando dos
+      // teléfonos vendían offline del mismo lote y la fila perdedora
+      // se descartaba entera: el stock resucitaba y se podía vender
+      // dos veces. Ahora se reconcilia con el consumo registrado
+      // (ventas vivas + mermas, fusionSemantica.ts): sube hasta
+      // cubrirlo sin pasar del inicial, y no baja del que ya había
+      // aquí salvo que una anulación/devolución registrada explique
+      // la bajada. La subida nace aquí (propagar 1) para que llegue
+      // también al otro teléfono; allí el contador ya cubre el
+      // consumo y no se mueve (sin ping-pong). Inline en la
+      // transacción, como el resto del motor: un helper async extra
+      // al final dejaba la transacción sin petición pendiente y
+      // Dexie la cerraba antes de tiempo (PrematureCommitError).
+      if (lotesObjetivo.size > 0) {
+        const lotesDb = (await db.table('lotes').toArray()) as Record<string, unknown>[];
+        const enObjetivo = lotesDb.filter((l) => lotesObjetivo.has(String(l.id)));
+        if (enObjetivo.length > 0) {
+          const ventasDb = (await db.table('ventas').toArray()) as Record<string, unknown>[];
+          const ajustesDb = (await db.table('ajustes').toArray()) as Record<string, unknown>[];
+          const consumo = consumoRegistradoLotes(ventasDb, ajustesDb);
+          for (const lote of enObjetivo) {
+            const id = String(lote.id);
+            const actual =
+              typeof lote.cantidadVendida === 'number' ? lote.cantidadVendida : Number(lote.cantidadVendida) || 0;
+            const objetivo = contadorLoteTrasSync(
+              lote,
+              contadoresPrevios.has(id) ? (contadoresPrevios.get(id) as number) : null,
+              consumo.get(id)
+            );
+            const nombre = typeof lote.productoNombre === 'string' && lote.productoNombre ? lote.productoNombre : id;
+            const consumoTotal = consumo.get(id)?.consumo ?? 0;
+            const inicial =
+              typeof lote.cantidadInicial === 'number' ? lote.cantidadInicial : Number(lote.cantidadInicial) || 0;
+            if (objetivo > actual + 1e-6) {
+              await db.table('lotes').put({ ...lote, cantidadVendida: objetivo });
+              await cambios.add({
+                tabla: 'lotes',
+                registroId: id,
+                tipo: 'put',
+                ts: seg.ahora(),
+                dispositivo: seg.idDispositivo,
+                propagar: 1,
+              });
+              tocadas.add('lotes');
+              res.avisos.push(
+                `Tras sincronizar, los vendidos de ${nombre} quedaron en ${objetivo} (decía ${actual}): ` +
+                  'las ventas hechas en los dos teléfonos se sumaron y el stock no resucita.'
+              );
+            }
+            if (consumoTotal > inicial + 1e-6) {
+              res.avisos.push(
+                `La mercancía de ${nombre} registra ventas por ${consumoTotal} pero el lote era de ${inicial}: ` +
+                  'quedó sin existencia; revisa «Ventas en conflicto».'
+              );
+            }
+          }
+        }
       }
     })
   );

@@ -25,7 +25,14 @@ import type {
   CorreccionMovDueno,
   RefTipoAsiento,
 } from '../types';
-import { metodoPagoDeVenta, itemsVenta, esCapitalInicial, diferenciaCobroDeVenta, devolucionesVenta } from '../types';
+import {
+  metodoPagoDeVenta,
+  itemsVenta,
+  esCapitalInicial,
+  diferenciaCobroDeVenta,
+  devolucionesVenta,
+  abonosDeFiado,
+} from '../types';
 import { n, m } from '../utils/numero';
 import { EPSILON_DINERO } from '../utils/dinero';
 
@@ -776,7 +783,12 @@ export function generarAsientos(d: DatosLibro, opts?: { fechaRef?: string }): As
   //    que el ingreso de esa venta vieja ya no se revierte.
   const movIdsDeGastos = new Set(d.gastos.map((g) => g.movId).filter(Boolean) as string[]);
   const movIdsDeAbonos = new Set(
-    (d.fiados || []).flatMap((f) => (f.abonos || []).map((a) => a.movId).filter(Boolean) as string[])
+    (d.fiados || []).flatMap(
+      (f) =>
+        abonosDeFiado(f)
+          .map((a) => a.movId)
+          .filter(Boolean) as string[]
+    )
   );
   // Espejos con id derivado (tanda 4) aunque la fuente aún no traiga el
   // enlace movId (merge LWW, reparación de arranque a medias): son el
@@ -784,13 +796,13 @@ export function generarAsientos(d: DatosLibro, opts?: { fechaRef?: string }): As
   // ver diarioIntencion; aquí se forman sin importar ese servicio, que
   // depende de la BD y este módulo es puro).
   for (const g of d.gastos) movIdsDeGastos.add('mc-gasto-' + g.id);
-  for (const f of d.fiados || []) for (const a of f.abonos || []) movIdsDeAbonos.add('mc-' + a.id);
+  for (const f of d.fiados || []) for (const a of abonosDeFiado(f)) movIdsDeAbonos.add('mc-' + (a.origenId || a.id));
   // Fallback por concepto solo si la fuente que lo explica existe (misma
   // fecha): un espejo huérfano sin fuente sí es un ajuste de caja y debe
   // contar igual que en pantalla, no desaparecer del libro.
   const fechasGasto = new Set(d.gastos.map((g) => g.fecha));
   const abonosPorConceptoFecha = new Set(
-    (d.fiados || []).flatMap((f) => (f.abonos || []).map((a) => 'Abono de fiado: ' + (f.cliente || '') + '|' + a.fecha))
+    (d.fiados || []).flatMap((f) => abonosDeFiado(f).map((a) => 'Abono de fiado: ' + (f.cliente || '') + '|' + a.fecha))
   );
   for (const mov of d.movCaja) {
     if (movIdsDeGastos.has(mov.id) || movIdsDeAbonos.has(mov.id) || n(mov.monto) <= 0) continue;
@@ -837,7 +849,7 @@ export function generarAsientos(d: DatosLibro, opts?: { fechaRef?: string }): As
   //    Corregido: original + reversión + nuevo desde el rastro
   //    (asientosAbono), neto = monto vigente.
   for (const f of d.fiados || []) {
-    for (const ab of f.abonos || []) {
+    for (const ab of abonosDeFiado(f)) {
       out.push(...asientosAbono(f, ab));
     }
   }

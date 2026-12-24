@@ -52,7 +52,22 @@ export function cierresSolapan(a: Cierre, b: Cierre): boolean {
   if (a.id === b.id) return false;
   const ra = rangoMsCierre(a);
   const rb = rangoMsCierre(b);
-  if (!ra || !rb) return false;
+  if (!ra || !rb) {
+    // Cierre viejo o importado sin rango completo: sin instantes no
+    // se puede probar el solape, pero el mismo período escrito o el
+    // mismo inicio sí prueban que es el mismo cierre hecho en los
+    // dos teléfonos. Sin esto ambos sumaban la ganancia dos veces.
+    if (a.periodo && b.periodo && a.periodo === b.periodo) return true;
+    return Boolean(a.periodoInicio && b.periodoInicio && a.periodoInicio === b.periodoInicio);
+  }
+  // Rango degenerado (inicio = fin, cierre instantáneo): solapa si
+  // el instante cae dentro del otro período o es el mismo instante;
+  // justo en el borde es encadenado normal, no solape.
+  const aPunto = ra.iniMs === ra.finMs;
+  const bPunto = rb.iniMs === rb.finMs;
+  if (aPunto && bPunto) return ra.iniMs === rb.iniMs;
+  if (aPunto) return rb.iniMs < ra.iniMs && ra.iniMs < rb.finMs;
+  if (bPunto) return ra.iniMs < rb.iniMs && rb.iniMs < ra.finMs;
   return ra.iniMs < rb.finMs && rb.iniMs < ra.finMs;
 }
 

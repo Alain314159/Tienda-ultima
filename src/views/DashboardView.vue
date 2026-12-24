@@ -168,7 +168,7 @@ import { mostrarError } from '../utils/errorClaro';
 import { useRouter } from 'vue-router';
 import { fmt } from '../utils/formato';
 import type { Recomendacion } from '../types';
-import { diferenciaCobroDeVenta, sumaDevoluciones } from '../types';
+import { abonosDeFiado, diferenciaCobroDeVenta, sumaDevoluciones } from '../types';
 import { useConfigStore } from '../stores/useConfigStore';
 import { useProductosStore } from '../stores/useProductosStore';
 import { useVentasStore } from '../stores/useVentasStore';
@@ -271,7 +271,11 @@ const resumenHoy = computed(() => {
     gastosMonto: m(gastosStore.gastos.filter((g) => esHoy(g.fecha)).reduce((sum, g) => sum + n(g.monto), 0)),
     abonosMonto: m(
       fiadosStore.fiados.reduce(
-        (sum, f) => sum + (f.abonos || []).filter((a) => esHoy(a.fecha)).reduce((s2, a) => s2 + n(a.monto), 0),
+        (sum, f) =>
+          sum +
+          abonosDeFiado(f)
+            .filter((a) => esHoy(a.fecha))
+            .reduce((s2, a) => s2 + n(a.monto), 0),
         0
       )
     ),
