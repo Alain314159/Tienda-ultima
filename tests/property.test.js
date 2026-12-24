@@ -21,7 +21,7 @@
  * tests/leyes-conservacion.test.js.
  */
 import { describe, it, expect } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 
 import { n, m } from '../src/utils/numero';
 import { calcFIFO } from '../src/services/fifo';

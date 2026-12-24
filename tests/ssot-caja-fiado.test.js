@@ -16,7 +16,7 @@
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import 'fake-indexeddb/auto';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { createPinia, setActivePinia } from 'pinia';
 
 vi.mock('../src/utils/toast', () => ({ toastMsg: vi.fn() }));

@@ -15,7 +15,7 @@
  */
 import { describe, it, expect, beforeEach, afterAll } from 'vitest';
 import 'fake-indexeddb/auto';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { TiendaProDB } from '../src/db';
 import { instalarSeguimiento } from '../src/sync/seguimiento';
 import { aplicarRemotas, parsearFilaRemota } from '../src/sync/motor';

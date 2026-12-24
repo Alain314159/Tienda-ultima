@@ -34,7 +34,7 @@
  * las dos cajas coinciden y que reparar otra vez no cambia nada.
  */
 import { describe, it, expect } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 
 import { n, m, q } from '../src/utils/numero';
 import { saldoCajaDe, compraCabeEnCaja } from '../src/services/saldoCaja';
