@@ -82,7 +82,10 @@ if (esNativo()) {
   // decisión, para no competir por CPU/red con el arranque.
   void import('./sync/ota')
     .then(async ({ confirmarBundleCuandoSirva, comprobarEnSegundoPlano, registrarVersionAlArrancar }) => {
-      await confirmarBundleCuandoSirva();
+      // La precarga de Ventas se inyecta desde aquí: `sync/ota.ts` no
+      // importa vistas (cerraba un ciclo stores -> ota -> vista ->
+      // stores). Es el mismo import dinámico del router: mismo chunk.
+      await confirmarBundleCuandoSirva({ precargarVentas: () => import('./views/VentasView.vue') });
       // Aviso «Actualizado a la versión X» una sola vez (añadido
       // oleada 2): se registra tras confirmar el bundle, para no
       // anunciar una actualización que luego revierte.
