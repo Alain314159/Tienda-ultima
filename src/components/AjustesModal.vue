@@ -718,6 +718,10 @@ function exportarElegido(cifrado: boolean) {
 // - Cambiar un PIN guardado pide el actual (como antes) y también
 //   exige repetir el nuevo.
 // - Desactivar pide el actual (como antes).
+// - Reactivar un PIN desactivado también pide el anterior (zona D):
+//   antes el interruptor lo revivía sin demostrarlo y quien tuviera el
+//   teléfono desbloqueado dejaba al dueño fuera de las operaciones
+//   sensibles con un PIN que solo el dueño conoce.
 const pinNuevo = ref('');
 const pinRepite = ref('');
 const errorPin = ref('');
@@ -774,11 +778,16 @@ async function guardarPinNuevo() {
     await configStore.guardarCfg(); // hashea antes de persistir
     toastMsg('PIN guardado');
   };
-  // Cambiar un PIN ya configurado pide el PIN ACTUAL (si no, quien tenga
-  // el teléfono desbloqueado podría poner el suyo y quedarse con las
-  // operaciones sensibles). Crear el primero no: aún no hay PIN que
-  // pedir. Cancelar el prompt no cambia nada (los campos quedan).
-  if (cfg.pin && cfg.pinActivo) ui.pedirPin(() => void aplicar());
+  // Cambiar un PIN ya configurado pide el PIN ACTUAL aunque esté
+  // desactivado (zona D: si no, quien tenga el teléfono desbloqueado
+  // podría poner el suyo y quedarse con las operaciones sensibles).
+  // Crear el primero no: aún no hay PIN que pedir. Cancelar el prompt
+  // no cambia nada (los campos quedan).
+  if (cfg.pin)
+    ui.pedirPin(() => void aplicar(), {
+      aunqueDesactivado: true,
+      msg: cfg.pinActivo ? 'Ingresa tu PIN actual' : 'Ingresa tu PIN anterior para cambiarlo',
+    });
   else await aplicar();
 }
 
@@ -797,9 +806,19 @@ function cambiarPinActivo(evento: Event) {
   });
   if (quiereEncender) {
     if (cfg.pin) {
-      // Reactivar un PIN ya guardado: revive el mismo (como antes).
-      cfg.pinActivo = true;
-      guardarCfg();
+      // Reactivar un PIN ya guardado exige demostrar el anterior
+      // (zona D): revive el mismo, pero solo tras verificarlo. El
+      // interruptor sigue apagado hasta entonces (está atado a
+      // interruptorPin) y cancelar o fallar lo deja desactivado.
+      void nextTick(() => {
+        ui.pedirPin(
+          () => {
+            cfg.pinActivo = true;
+            guardarCfg();
+          },
+          { aunqueDesactivado: true, msg: 'Ingresa tu PIN anterior para reactivarlo' }
+        );
+      });
     } else if (creandoPin.value) {
       // Segundo toque con el formulario abierto y el interruptor aún
       // apagado = cancelar la creación sin guardar nada.

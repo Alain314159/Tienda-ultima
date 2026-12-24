@@ -605,14 +605,21 @@ export const useUIStore = defineStore('ui', () => {
    * Ejecuta `cb` tras verificar el PIN (si está activo en configuración).
    * Tras 5 intentos fallidos el PIN se bloquea un tiempo creciente (el
    * contador vive en localStorage: cerrar el modal no lo resetea).
+   *
+   * `aunqueDesactivado` (zona D): reactivar o cambiar un PIN guardado
+   * pero desactivado exige demostrar el anterior igual que si estuviera
+   * activo. Sin esto, quien tuviera el teléfono desbloqueado podía
+   * revivir un PIN que no conoce (dejando al dueño fuera de las
+   * operaciones sensibles) o sustituirlo por uno suyo. Las operaciones
+   * sensibles NO lo usan: un PIN desactivado por el dueño no las bloquea.
    * @param {Function} cb
    */
-  function pedirPin(cb: () => void) {
+  function pedirPin(cb: () => void, opciones: { aunqueDesactivado?: boolean; msg?: string } = {}) {
     const configStore = useConfigStore();
     // #44: pinActivo sin PIN guardado (estado heredado del interruptor
     // que se encendía antes de teclear) no puede pedir un PIN que no
     // existe: bloquearía exportar/restaurar/borrar para siempre.
-    if (!configStore.cfg.pinActivo || !configStore.cfg.pin) {
+    if (!configStore.cfg.pin || (!configStore.cfg.pinActivo && !opciones.aunqueDesactivado)) {
       cb();
       return;
     }
@@ -628,7 +635,7 @@ export const useUIStore = defineStore('ui', () => {
     Object.assign(prompt, {
       activo: true,
       titulo: 'PIN de seguridad',
-      msg: 'Ingresa tu PIN',
+      msg: opciones.msg || 'Ingresa tu PIN',
       placeholder: '••••',
       type: 'password',
       value: '',
