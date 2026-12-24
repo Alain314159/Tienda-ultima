@@ -2,7 +2,7 @@
 
 > **Lector:** quien mantiene la app o su asistente de IA ·
 > **Tipo:** referencia · **Versión de la app:** la vigente en
-> `package.json` (7.7.0) · **Última revisión:** 2026-12-24
+> `package.json` (7.8.0) · **Última revisión:** 2026-12-24
 
 Todos los cambios notables de este proyecto se documentan en este archivo.
 
@@ -11,6 +11,12 @@ y el versionado sigue [Semantic Versioning](https://semver.org/).
 La versión más reciente va primero. Fechas en ISO 8601 (`AAAA-MM-DD`).
 
 ## [Unreleased]
+
+## [7.8.0] - 2026-12-24
+
+### Added
+
+- **Oleada calma (2026-12-24):** proveedores con cuentas por pagar y gastos recurrentes con aviso; compartir recordatorio de fiado, recibo, lista de precios y cierre del día; venta por fracción/peso con cantidad canónica en carrito, cobro y devolución; búsqueda global con clientes y tema automático según el sistema; ajuste de precios en bloque con vista previa y deshacer, historial de precio, aviso de margen y comparador por proveedor; dinero dormido, importación CSV con vista previa (el producto importado nace sin stock ni coste y su precio inicial queda en el historial) e historial de cambios por registro. No probado en teléfono real.
 
 ## [7.7.0] - 2026-12-24
 
