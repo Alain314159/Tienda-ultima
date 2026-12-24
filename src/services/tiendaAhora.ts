@@ -37,7 +37,7 @@
 import { hoyLocal } from '../utils/fecha';
 import { m } from '../utils/numero';
 import { fmt } from '../utils/formato';
-import { vendedorDeVenta } from '../types';
+import { abonosDeFiado, vendedorDeVenta } from '../types';
 import { ventasEfectivo } from './saldoCaja';
 import { dispositivosDeEmpleado, revocacionPendienteDeEntrega } from './empleados';
 import type { Venta, Fiado } from '../types';
@@ -158,7 +158,7 @@ export function resumenTiendaAhora(entrada: EntradaTiendaAhora): ResumenTiendaAh
   const efectivoVentas = ventasEfectivo(entrada.ventas.filter((v) => v.fecha > desde));
   let efectivoAbonos = 0;
   for (const f of entrada.fiados) {
-    for (const a of f.abonos) {
+    for (const a of abonosDeFiado(f)) {
       if (a.movId && a.fecha > desde) efectivoAbonos = m(efectivoAbonos + a.monto);
     }
   }

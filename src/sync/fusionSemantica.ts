@@ -1,0 +1,268 @@
+/**
+ * Fusión semántica de filas que el LWW por fila entera pierde
+ * (frente dos teléfonos, z13/z14/z17 y 50-frentes 31/8/9).
+ *
+ * El motor resuelve conflictos por fila completa: gana la marca
+ * (ts, dispositivo) mayor y la otra versión va a `descartes`. Eso
+ * basta para campos sueltos, pero dos gestos concurrentes sobre la
+ * MISMA fila se pisan:
+ *
+ * - Fiados: cada teléfono cobra un abono distinto sin conexión. La
+ *   fila ganadora no trae el abono perdedor, pero su espejo de caja
+ *   (`movCaja`) sí viaja como fila propia: la caja suma el dinero y
+ *   el fiado sigue debiéndolo. La fusión une los abonos por id (y
+ *   las prórrogas) y recalcula abonado/saldo/estado, así el dinero
+ *   cuadra: abonos + exceso = suma de espejos de caja. El exceso
+ *   sobre el total va a `abonosExceso` para que la fila fusionada
+ *   pase la validación remota de siempre (OTA mixta, frente 31).
+ * - Lotes: `cantidadVendida` es un contador. Dos ventas offline del
+ *   mismo lote dejan el contador del ganador por debajo del consumo
+ *   real y el stock resucita (se vende dos veces lo mismo). Tras
+ *   aplicar, el contador solo SUBE: hasta cubrir el consumo
+ *   registrado (ventas no anuladas + mermas con `lotesUsados`), sin
+ *   pasar de `cantidadInicial`. Solo baja cuando un registro lo
+ *   explica (venta anulada o ítem anulado/devuelto que usaba el
+ *   lote): una anulación hecha en el otro teléfono sí restaura.
+ *
+ * Módulo puro: no toca IndexedDB; el motor escribe el resultado.
+ */
+import { m, n, q } from '../utils/numero';
+import { restoSaldado } from '../utils/dinero';
+
+type Fila = Record<string, unknown>;
+
+function listaDe(fila: Fila, campo: string): Fila[] {
+  const v = fila[campo];
+  return Array.isArray(v) ? (v.filter((x) => x && typeof x === 'object') as Fila[]) : [];
+}
+
+/** Clave de unión: el id; sin id, el contenido (no inventa identidad). */
+function claveUnion(x: Fila): string {
+  return typeof x.id === 'string' && x.id ? 'id:' + x.id : 'json:' + JSON.stringify(x);
+}
+
+/**
+ * Unión por id de dos listas del mismo registro: en los ids
+ * compartidos manda la versión de la fila ganadora (una corrección
+ * o anulación de abono viaja con su fila); los exclusivos de la
+ * perdedora se conservan. Orden determinista (fecha, id) para que
+ * los dos teléfonos lleguen al mismo contenido y no haya ping-pong.
+ */
+function unirPorId(ganadora: Fila[], perdedora: Fila[]): Fila[] {
+  const porClave = new Map<string, Fila>();
+  for (const x of perdedora) porClave.set(claveUnion(x), x);
+  for (const x of ganadora) porClave.set(claveUnion(x), x);
+  return [...porClave.values()].sort((a, b) => {
+    const fa = String(a.registradaEn || a.fecha || '');
+    const fb = String(b.registradaEn || b.fecha || '');
+    if (fa !== fb) return fa < fb ? -1 : 1;
+    const ia = String(a.id || '');
+    const ib = String(b.id || '');
+    return ia < ib ? -1 : ia > ib ? 1 : 0;
+  });
+}
+
+export interface FusionFiado {
+  fila: Fila;
+  /** Abonos que solo traía la versión perdedora (se habrían perdido). */
+  abonosRescatados: number;
+  /** Lo cobrado por encima del total entre los dos teléfonos. */
+  sobrepago: number;
+}
+
+/**
+ * Abonos lógicos de una versión: `abonos + abonosExceso` agrupados
+ * por `origenId ?? id` sumando montos. Un abono partido en una
+ * fusión anterior (parte en `abonos`, resto en exceso) vuelve a
+ * ser uno solo: la fusión es idempotente y conmutativa.
+ */
+function abonosLogicos(fila: Fila): Map<string, Fila> {
+  const porOrigen = new Map<string, Fila>();
+  for (const a of [...listaDe(fila, 'abonos'), ...listaDe(fila, 'abonosExceso')]) {
+    const origen = typeof a.origenId === 'string' && a.origenId ? a.origenId : String(a.id || '');
+    const previo = porOrigen.get(origen);
+    if (!previo) {
+      const { origenId: _o, montoOriginal: _m, ...limpio } = a;
+      porOrigen.set(origen, { ...limpio, id: origen });
+    } else {
+      previo.monto = m(n(previo.monto) + n(a.monto));
+      // La parte de `abonos` (sin origenId) manda en los demás campos.
+      if (!a.origenId) {
+        const { origenId: _o, montoOriginal: _m, ...limpio } = a;
+        porOrigen.set(origen, { ...limpio, id: origen, monto: previo.monto });
+      }
+    }
+  }
+  return porOrigen;
+}
+
+/**
+ * Fusiona dos versiones del mismo fiado. Los campos sueltos salen
+ * de la ganadora LWW; los abonos lógicos se unen por id y los
+ * derivados se recalculan desde la unión, nunca se copian. En un
+ * id compartido manda la versión anulada (corregir a 0 en un
+ * teléfono no resucita por el abono concurrente del otro); si no,
+ * la de la fila ganadora (corrección de monto).
+ *
+ * Asignación con tope (frente 31): los abonos llenan `abonos[]`
+ * hasta el total y el exceso va a `abonosExceso[]`, de modo que
+ * `abonado = suma(abonos) ≤ total` y la fila pasa la validación
+ * remota de siempre sin relajarla: un teléfono sin actualizar la
+ * acepta y ve saldo 0. El dinero del exceso ya entró en caja por
+ * su espejo; queda a favor del cliente.
+ */
+export function fusionarFiado(local: Fila, remoto: Fila, remotoGana: boolean): FusionFiado {
+  const ganadora = remotoGana ? remoto : local;
+  const perdedora = remotoGana ? local : remoto;
+  const logicosGanadora = abonosLogicos(ganadora);
+  const logicos = new Map(logicosGanadora);
+  let abonosRescatados = 0;
+  for (const [id, abono] of abonosLogicos(perdedora)) {
+    const compartido = logicos.get(id);
+    if (!compartido) {
+      logicos.set(id, abono);
+      abonosRescatados++;
+    } else if (abono.anulado && !compartido.anulado) {
+      logicos.set(id, abono);
+    }
+  }
+  const ordenados = [...logicos.values()].sort((a, b) => {
+    const fa = String(a.registradaEn || a.fecha || '');
+    const fb = String(b.registradaEn || b.fecha || '');
+    if (fa !== fb) return fa < fb ? -1 : 1;
+    const ia = String(a.id || '');
+    const ib = String(b.id || '');
+    return ia < ib ? -1 : ia > ib ? 1 : 0;
+  });
+  const prorrogas = unirPorId(listaDe(ganadora, 'prorrogas'), listaDe(perdedora, 'prorrogas'));
+
+  const total = n(ganadora.total);
+  const abonos: Fila[] = [];
+  const abonosExceso: Fila[] = [];
+  let acumulado = 0;
+  for (const abono of ordenados) {
+    const monto = n(abono.monto);
+    if (monto <= 0 || acumulado + monto <= total + 1e-9) {
+      abonos.push(abono);
+      acumulado = m(acumulado + Math.max(monto, 0));
+    } else if (acumulado < total) {
+      const cabe = m(total - acumulado);
+      abonos.push({ ...abono, monto: cabe, montoOriginal: monto });
+      abonosExceso.push({ ...abono, id: String(abono.id) + '~x', origenId: String(abono.id), monto: m(monto - cabe) });
+      acumulado = total;
+    } else {
+      abonosExceso.push({ ...abono, id: String(abono.id) + '~x', origenId: String(abono.id) });
+    }
+  }
+  const abonado = m(abonos.reduce((s, a) => s + n(a.monto), 0));
+  const sobrepago = m(abonosExceso.reduce((s, a) => s + n(a.monto), 0));
+  const resto = m(total - abonado);
+  const saldado = restoSaldado(resto);
+
+  const fila: Fila = {
+    ...ganadora,
+    abonos,
+    abonado,
+    saldoPendiente: saldado ? 0 : resto,
+    estado: saldado ? 'pagado' : 'pendiente',
+  };
+  if (abonosExceso.length > 0) fila.abonosExceso = abonosExceso;
+  else delete fila.abonosExceso;
+  if (prorrogas.length > 0) {
+    fila.prorrogas = prorrogas;
+    // El vencimiento vigente es el de la última prórroga conocida,
+    // venga del teléfono que venga.
+    const ultima = prorrogas[prorrogas.length - 1] as Fila;
+    if (typeof ultima.despues === 'string' && ultima.despues) fila.fechaVencimiento = ultima.despues;
+  }
+  // Huecos de identidad: si la ganadora no enlaza cliente, la otra sí.
+  for (const campo of ['clienteId', 'cliente']) {
+    if ((fila[campo] === undefined || fila[campo] === null || fila[campo] === '') && perdedora[campo]) {
+      fila[campo] = perdedora[campo];
+    }
+  }
+  // Quién cobró el último abono conocido (informativo, como el store).
+  const ultimoAbono = ordenados[ordenados.length - 1];
+  if (ultimoAbono) {
+    if (typeof ultimoAbono.cobradoPor === 'string' && ultimoAbono.cobradoPor) fila.cobradoPor = ultimoAbono.cobradoPor;
+    if (typeof ultimoAbono.dispositivo === 'string' && ultimoAbono.dispositivo) {
+      fila.dispositivo = ultimoAbono.dispositivo;
+    }
+  }
+  const actualizado = Math.max(n(local.actualizadoEn), n(remoto.actualizadoEn));
+  if (actualizado > 0) fila.actualizadoEn = actualizado;
+  return { fila, abonosRescatados, sobrepago };
+}
+
+export interface ConsumoLote {
+  /** Consumo que los registros respaldan: ventas vivas + mermas. */
+  consumo: number;
+  /**
+   * Hay una venta anulada o un ítem anulado que usaba el lote: una
+   * bajada del contador puede ser esa restauración, no una pérdida.
+   */
+  bajadaExplicada: boolean;
+}
+
+/**
+ * Consumo registrado por lote desde las filas que lo documentan.
+ * Ventas anuladas e ítems anulados no consumen (su stock se
+ * restauró) pero explican una bajada; las mermas (ajustes
+ * negativos con `lotesUsados`) consumen igual que una venta.
+ */
+export function consumoRegistradoLotes(ventas: Fila[], ajustes: Fila[]): Map<string, ConsumoLote> {
+  const porLote = new Map<string, ConsumoLote>();
+  const de = (loteId: string): ConsumoLote => {
+    let c = porLote.get(loteId);
+    if (!c) porLote.set(loteId, (c = { consumo: 0, bajadaExplicada: false }));
+    return c;
+  };
+  const usosDe = (x: Fila): Fila[] => listaDe(x, 'lotesUsados');
+  for (const venta of ventas) {
+    if (!venta || typeof venta !== 'object') continue;
+    // Incluidas las marcadas sin-stock y las resueltas por el jefe
+    // (frente 08): consumieron el contador al cobrar y resolver el
+    // conflicto no lo restaura; excluirlas resucitaría stock.
+    for (const item of listaDe(venta, 'items')) {
+      const restaurado = Boolean(venta.anulada || item.anulado);
+      for (const uso of usosDe(item)) {
+        if (typeof uso.loteId !== 'string' || !uso.loteId) continue;
+        const c = de(uso.loteId);
+        if (restaurado) c.bajadaExplicada = true;
+        else c.consumo = q(c.consumo + n(uso.cantidad));
+      }
+    }
+  }
+  for (const ajuste of ajustes) {
+    if (!ajuste || typeof ajuste !== 'object' || n(ajuste.cantidad) >= 0) continue;
+    for (const uso of usosDe(ajuste)) {
+      if (typeof uso.loteId !== 'string' || !uso.loteId) continue;
+      const c = de(uso.loteId);
+      c.consumo = q(c.consumo + n(uso.cantidad));
+    }
+  }
+  return porLote;
+}
+
+/**
+ * Contador que debe quedar tras sincronizar: solo sube.
+ * - Nunca por debajo del consumo registrado (ventas concurrentes
+ *   de los dos teléfonos suman aunque la fila del lote pierda).
+ * - Nunca por debajo del contador que ya había en este teléfono,
+ *   salvo bajada explicada por una anulación/devolución registrada.
+ * - Nunca por encima de `cantidadInicial`: el exceso es venta sin
+ *   stock (la marca el resolutor de conflictos), y un contador
+ *   mayor que el inicial sería rechazado por el otro teléfono.
+ */
+export function contadorLoteTrasSync(
+  lote: Fila,
+  contadorPrevioLocal: number | null,
+  consumo: ConsumoLote | undefined
+): number {
+  const inicial = n(lote.cantidadInicial);
+  let objetivo = Math.max(n(lote.cantidadVendida), consumo?.consumo ?? 0);
+  if (contadorPrevioLocal !== null && !consumo?.bajadaExplicada) {
+    objetivo = Math.max(objetivo, contadorPrevioLocal);
+  }
+  return q(Math.min(Math.max(objetivo, 0), Math.max(inicial, 0)));
+}

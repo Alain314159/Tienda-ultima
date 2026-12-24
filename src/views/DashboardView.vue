@@ -168,7 +168,7 @@ import { mostrarError } from '../utils/errorClaro';
 import { useRouter } from 'vue-router';
 import { fmt } from '../utils/formato';
 import type { Recomendacion } from '../types';
-import { diferenciaCobroDeVenta, sumaDevoluciones } from '../types';
+import { abonosDeFiado, diferenciaCobroDeVenta, sumaDevoluciones } from '../types';
 import { useConfigStore } from '../stores/useConfigStore';
 import { useProductosStore } from '../stores/useProductosStore';
 import { useVentasStore } from '../stores/useVentasStore';
@@ -420,6 +420,19 @@ const resumenHoy = computed(() => {
       gananciaVentas - devoluciones.ganancia - (diferenciasCobro - devoluciones.diferenciaExtinguida) - gastosMonto
     ),
     gastosMonto: m(gastosMonto),
+    // Abonos de hoy con la fuente única (incluye el exceso de la
+    // fusión de dos teléfonos): fiados ya viene del arranque, así
+    // que no asegura ningún historial nuevo en Inicio.
+    abonosMonto: m(
+      fiadosStore.fiados.reduce(
+        (sum, f) =>
+          sum +
+          abonosDeFiado(f)
+            .filter((a) => esHoy(a.fecha))
+            .reduce((s2, a) => s2 + n(a.monto), 0),
+        0
+      )
+    ),
     fiadosVencenHoyNum: vencenHoy.length,
     fiadosVencenHoyMonto: m(vencenHoy.reduce((sum, f) => sum + saldoPendienteDe(f), 0)),
     arqueoHecho:

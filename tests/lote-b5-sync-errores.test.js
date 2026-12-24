@@ -4,8 +4,8 @@
  * - W-E1: al recibir un cierre remoto, `periodoInicio` avanza a
  *   max(periodoInicio, cierre.periodoFin); `cerrarPeriodo` rechaza si ya
  *   existe un cierre cuyo rango solapa [periodoInicio, ahora].
- * - W-E2: una venta ganadora que referencia lotes cuya `cantidadVendida`
- *   no cubre el consumo total avisa en `aplicarRemotas`.
+ * - W-E2 (frente dos teléfonos): el contador del lote sube hasta cubrir
+ *   el consumo total de las ventas de ambos teléfonos y avisa.
  * - W-E3: un descarte por `remoto-invalido` dispara un aviso visible.
  * - W-E4: la ruta /auditoria (atajo de manifiesto «Arqueo de Caja»)
  *   resuelve a /caja en vez de caer al Dashboard.
@@ -67,8 +67,8 @@ const ventaQueUsaLote = (id, cant) => ({
   ganancia: 5 * cant,
 });
 
-describe('W-E2: consumo de lote perdido por LWW avisa', () => {
-  it('dos ventas offline del mismo lote dejan cantidadVendida por debajo del consumo y avisan', async () => {
+describe('W-E2: consumo de lote perdido por LWW se reconcilia subiendo el contador', () => {
+  it('dos ventas offline del mismo lote suman en cantidadVendida y avisan del ajuste', async () => {
     // Los dos teléfonos parten del mismo lote sin vender.
     await A.lotes.put({
       id: 'l1',
@@ -96,10 +96,11 @@ describe('W-E2: consumo de lote perdido por LWW avisa', () => {
 
     const res = await aplicarRemotas(ctxA, (await obtenerCambiosDesde(ctxB, 0)).filas, 'wifi');
     expect(res.aplicados).toBe(2); // la venta vB y la fila del lote
-    expect((await A.lotes.get('l1')).cantidadVendida).toBe(4);
+    // El contador solo sube: 3 de A + 4 de B, aunque la fila ganadora decía 4.
+    expect((await A.lotes.get('l1')).cantidadVendida).toBe(7);
     expect(res.avisos).toHaveLength(1);
-    expect(res.avisos[0]).toMatch(/registra 4 vendidos, pero las ventas suman 7/);
-    expect(res.avisos[0]).toMatch(/sobrevalorada/);
+    expect(res.avisos[0]).toMatch(/quedaron en 7 \(decía 4\)/);
+    expect(res.avisos[0]).toMatch(/stock no resucita/);
   });
 
   it('no avisa cuando cantidadVendida sí cubre el consumo', async () => {

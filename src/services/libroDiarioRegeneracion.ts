@@ -23,6 +23,7 @@
  * (haber) por el mismo monto, por lo que el libro SIEMPRE balancea.
  */
 import type { Venta, Compra, Gasto, MovCapital, Retiro, MovCaja, Ajuste, Lote, Socio, Asiento, Fiado } from '../types';
+import { abonosDeFiado } from '../types';
 import { generarAsientos, type DatosLibro } from './libroDiarioGeneracion';
 import { db } from '../db';
 
@@ -264,7 +265,7 @@ async function regenerarPorRefsTx(refs: RefAfectado[]): Promise<number | null> {
       for (const r of lista) {
         if (r.tabla !== 'fiados') continue;
         const f = fila<Fiado>('fiados', r.id);
-        for (const ab of f?.abonos || []) if (ab.movId) espejosAbonoDelLote.add(ab.movId);
+        for (const ab of f ? abonosDeFiado(f) : []) if (ab.movId) espejosAbonoDelLote.add(ab.movId);
       }
       // --- 2. Fecha de referencia global + capital inicial (siempre: un
       // ref más viejo que todo lo anterior mueve fechaRef y con ella el
@@ -378,7 +379,7 @@ async function regenerarPorRefsTx(refs: RefAfectado[]): Promise<number | null> {
                 espejosDelLote.has(r.id) ||
                 espejosAbonoDelLote.has(r.id) ||
                 (await db.gastos.filter((x) => x.movId === r.id).first()) !== undefined ||
-                (await db.fiados.filter((x) => (x.abonos || []).some((a) => a.movId === r.id)).first()) !== undefined;
+                (await db.fiados.filter((x) => abonosDeFiado(x).some((a) => a.movId === r.id)).first()) !== undefined;
               if (!espejo) poner(generar({ ...snapshotVacio(0), movCaja: [mov] }));
             }
             break;
@@ -389,7 +390,7 @@ async function regenerarPorRefsTx(refs: RefAfectado[]): Promise<number | null> {
             // asientos) se perdieron con él: solo la completa sabe
             // cuáles borrar (mismo criterio que el gasto sin movId).
             if (!f) return null;
-            for (const ab of f.abonos || []) idsBorrar.add('abonoFiado:' + r.id + ':' + ab.id);
+            for (const ab of abonosDeFiado(f)) idsBorrar.add('abonoFiado:' + r.id + ':' + ab.id);
             await borrarPorRefId(r.id, ['abonoFiado']);
             poner(generar({ ...snapshotVacio(0), fiados: [f] }));
             break;

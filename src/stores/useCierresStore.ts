@@ -27,6 +27,7 @@ import { crearRegistroCargas } from './cargaPerezosa';
 import { cargaInicioFallida } from './cargaInicio';
 import { agregadoVigente, agregadosArranque } from './agregadosArranque';
 import {
+  cierreCuentaEnGanancia,
   esCierreVigente,
   idsCierresEnConflictoSolape,
   componenteSolape,
@@ -226,13 +227,18 @@ export const useCierresStore = defineStore('cierres', () => {
    * libro (resultado sin sobrantes contra acumulado comparable): los
    * cierres nuevos llevan `sobrantesEnGanancia: false` y no cuentan.
    */
-  const sumaSobrantesCierres = computed<number>(() =>
-    m(
+  const sumaSobrantesCierres = computed<number>(() => {
+    // Misma regla que la ganancia: un cierre en conflicto de solape
+    // (dos teléfonos cerraron el mismo período) no suma tampoco sus
+    // sobrantes hasta que el dueño elige; si no, el diagnóstico del
+    // libro contaba el sobrante dos veces.
+    const enConflicto = idsCierresEnConflictoSolape(cierres.value);
+    return m(
       cierres.value
-        .filter((c) => esCierreVigente(c) && c.sobrantesEnGanancia !== false)
+        .filter((c) => cierreCuentaEnGanancia(c, enConflicto) && c.sobrantesEnGanancia !== false)
         .reduce((s, c) => s + n(c.sobrantes), 0)
-    )
-  );
+    );
+  });
 
   const comparacionPeriodoAnterior = computed<ComparacionPeriodo | null>(() => {
     const anterior = ultimoCierre.value;

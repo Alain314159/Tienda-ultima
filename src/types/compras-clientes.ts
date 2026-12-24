@@ -128,6 +128,17 @@ export interface AbonoFiado {
    * abono a un solo fiado, como siempre.
    */
   grupoAbonoId?: string;
+  /**
+   * Fusión dos teléfonos (frente 31): si el abono cruzó el tope del
+   * total al unir abonos concurrentes, la parte que cabe queda en
+   * `abonos` con `montoOriginal` y el resto en `Fiado.abonosExceso`
+   * con `origenId` = id de este abono. Agrupar por `origenId ?? id`
+   * reconstruye el abono lógico; así la fila fusionada pasa la
+   * validación remota de siempre (`abonado ≤ total`) y un teléfono
+   * sin actualizar la acepta. Ausente = abono normal.
+   */
+  origenId?: string;
+  montoOriginal?: number;
 }
 
 /** Rastro de una prórroga de vencimiento (antes/después y cuándo). */
@@ -202,4 +213,17 @@ export interface Fiado {
    * misma marca que `Venta.dispositivo` (`seguimiento.idDispositivo`).
    */
   dispositivo?: string;
+  /**
+   * Exceso cobrado entre los dos teléfonos (frente 31): partes de
+   * abonos que superan el total al fusionar. No suman en `abonado`
+   * (la fila sigue válida para un teléfono viejo), pero su dinero
+   * sí entró en caja: los lectores de espejos/libro los cuentan con
+   * `abonosDeFiado`. Ausente = sin exceso.
+   */
+  abonosExceso?: AbonoFiado[];
+}
+
+/** Todos los abonos que entraron en caja: los que saldan y el exceso. */
+export function abonosDeFiado(f: Fiado): AbonoFiado[] {
+  return [...(f.abonos || []), ...(f.abonosExceso || [])];
 }
