@@ -112,12 +112,21 @@
             <button
               v-if="!esVarianteEmpleado"
               class="link-btn"
-              :disabled="!telefonoDe(f)"
               :aria-label="'Recordar por WhatsApp a ' + f.cliente"
-              :title="telefonoDe(f) ? 'Recordar por WhatsApp' : 'Añade el teléfono en la ficha del cliente'"
+              :title="
+                telefonoDe(f) ? 'Recordar por WhatsApp' : 'Sin teléfono en la ficha: elige el contacto al compartir'
+              "
               @click="recordarPorWhatsApp(f)"
             >
               Recordar por WhatsApp
+            </button>
+            <button
+              v-if="!esVarianteEmpleado"
+              class="link-btn"
+              :aria-label="'Copiar recordatorio de cobro para ' + f.cliente"
+              @click="copiarRecordatorio(f)"
+            >
+              Copiar recordatorio
             </button>
           </div>
         </div>
@@ -203,12 +212,21 @@
             <button
               v-if="!esVarianteEmpleado"
               class="link-btn"
-              :disabled="!telefonoDe(f)"
               :aria-label="'Recordar por WhatsApp a ' + f.cliente"
-              :title="telefonoDe(f) ? 'Recordar por WhatsApp' : 'Añade el teléfono en la ficha del cliente'"
+              :title="
+                telefonoDe(f) ? 'Recordar por WhatsApp' : 'Sin teléfono en la ficha: elige el contacto al compartir'
+              "
               @click="recordarPorWhatsApp(f)"
             >
               Recordar por WhatsApp
+            </button>
+            <button
+              v-if="!esVarianteEmpleado"
+              class="link-btn"
+              :aria-label="'Copiar recordatorio de cobro para ' + f.cliente"
+              @click="copiarRecordatorio(f)"
+            >
+              Copiar recordatorio
             </button>
           </div>
         </div>
@@ -292,7 +310,7 @@ import ListaAbonosFiado from '../components/ListaAbonosFiado.vue';
 const fiadosStore = useFiadosStore();
 const clientesStore = useClientesStore();
 const configStore = useConfigStore();
-const { compartirPorWhatsApp } = useCompartir();
+const { compartirRecordatorioCobro, copiarRecordatorioCobro } = useCompartir();
 const { saldarConDeshacer } = useSaldarFiado();
 const route = useRoute();
 const router = useRouter();
@@ -455,26 +473,42 @@ function telefonoDe(f: Fiado): string {
 }
 
 /**
- * Recordar por WhatsApp: abre el compartir con el mensaje ya escrito
- * (nombre, lo que debe, desde cuándo y el vencimiento). NADA de envío
- * automático: el jefe ve el mensaje y lo envía. Sin teléfono el botón
- * está desactivado; si llega aquí sin teléfono, se pide añadirlo.
+ * Texto del recordatorio de cobro de este fiado: la deuda TOTAL del
+ * cliente (#21: recordarle solo este fiado infravaloraba lo que debe
+ * si tiene varias deudas), cuántas compras son, la compra de
+ * referencia y el vencimiento más cercano de sus pendientes.
  */
-async function recordarPorWhatsApp(f: Fiado) {
-  const telefono = telefonoDe(f);
-  if (!telefono) {
-    toastMsg('Añade el teléfono en la ficha del cliente para recordarle por WhatsApp', TOAST.WARN);
-    return;
-  }
-  const texto = generarTextoRecordatorioFiado({
+function textoRecordatorioFiado(f: Fiado): string {
+  const pendientes = fiadosStore.fiadosPendientes.filter((x) =>
+    f.clienteId ? x.clienteId === f.clienteId : x.cliente === f.cliente
+  );
+  const vencimientoMasCercano = pendientes
+    .map((x) => x.fechaVencimiento)
+    .filter((v): v is string => !!v)
+    .sort()[0];
+  return generarTextoRecordatorioFiado({
     nombreTienda: configStore.cfg.nombre || 'Tienda Pro',
     cliente: f.cliente,
-    // Deuda TOTAL del cliente (#21): recordarle solo este fiado
-    // infravaloraba lo que debe si tiene varias deudas.
     saldo: deudaTotalCliente(fiadosStore.fiados, f) || saldoPendienteDe(f),
     fechaVenta: f.fechaVenta,
-    fechaVencimiento: f.fechaVencimiento,
+    fechaVencimiento: vencimientoMasCercano || f.fechaVencimiento,
+    cantidadFiados: pendientes.length,
+    vencido: pendientes.some((x) => esFiadoVencido(x)),
   });
-  await compartirPorWhatsApp(texto, telefono);
+}
+
+/**
+ * Recordar por WhatsApp: abre el compartir con el mensaje ya escrito.
+ * Con teléfono en la ficha va a su chat; sin teléfono, el selector del
+ * sistema (o WhatsApp) deja elegir el contacto. NADA de envío
+ * automático: el jefe ve el mensaje y lo envía.
+ */
+async function recordarPorWhatsApp(f: Fiado) {
+  await compartirRecordatorioCobro(textoRecordatorioFiado(f), telefonoDe(f) || undefined);
+}
+
+/** El mismo recordatorio al portapapeles, para pegarlo donde sea. */
+async function copiarRecordatorio(f: Fiado) {
+  await copiarRecordatorioCobro(textoRecordatorioFiado(f));
 }
 </script>

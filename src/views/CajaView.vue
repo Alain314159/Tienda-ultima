@@ -313,6 +313,19 @@
         </button>
         <button v-if="arqueoHoy" class="btn ghost u-2a0ca835" @click="irAArqueo">Corregir arqueo</button>
       </div>
+      <!-- Cierre del día compartible: el mismo resumen de esta tarjeta
+           como texto, por el selector del teléfono o copiado. Solo lee:
+           compartir no cierra el período ni toca el dinero. -->
+      <div class="grid2 u-fc215b96">
+        <button class="btn ghost u-2a0ca835" @click="compartirCierreDia">
+          <icon name="share" :size="16"></icon> Compartir cierre del día
+        </button>
+        <button class="btn ghost u-2a0ca835" @click="copiarCierreDia">Copiar cierre del día</button>
+      </div>
+      <p class="muted u-0fedcf94">
+        El texto lleva ventas, gastos, abonos, lo por cobrar, el efectivo en caja, el arqueo y la copia fuera. Tú eliges
+        a quién se lo envías.
+      </p>
     </div>
 
     <!-- CERRAR EL PERÍODO: acción distinta de cerrar el día, con su
@@ -834,7 +847,8 @@ import { reclasificarGastoACompra, reclasificarGastoARetiro } from '../services/
 import type { Cierre, Gasto } from '../types';
 import { abonosDeFiado } from '../types';
 import { errorCargaInicio } from '../stores/cargaInicio';
-import { textoFaltaEmpleado, type ResumenCierreDia } from '../services/cierreDia';
+import { textoFaltaEmpleado, generarTextoCierreDia, type ResumenCierreDia } from '../services/cierreDia';
+import { useCompartir } from '../composables/useCompartir';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
 import { comportamientoScroll } from '../utils/navegacion';
@@ -1085,6 +1099,44 @@ const textoCopiaFuera = computed(() => {
   if (e.recordatorioVencido) return 'pendiente: última hace ' + e.diasSinCopiaFuera + ' días';
   return 'al día (' + fmtFH(e.ultimaCopiaFuera) + ')';
 });
+
+/** Texto del cierre del día con las cifras de esta misma tarjeta. */
+function textoCierreDia(): string {
+  return generarTextoCierreDia({
+    nombreTienda: cfg.nombre || 'Tienda Pro',
+    ventasMonto: resumenHoyCaja.value.ventasMonto,
+    ventasNum: resumenHoyCaja.value.ventasNum,
+    gastosMonto: resumenHoyCaja.value.gastosMonto,
+    abonosMonto: resumenHoyCaja.value.abonosMonto,
+    porCobrar: porCobrarDisponible.value,
+    efectivoCaja: cajaStore.saldoCaja,
+    arqueo: arqueoHoy.value
+      ? {
+          fisico: fisicaArqueo(arqueoHoy.value),
+          diferencia: n(arqueoHoy.value.faltanteSobrante),
+          hora: horaArqueoHoy.value,
+        }
+      : null,
+    copiaFuera: textoCopiaFuera.value,
+  });
+}
+
+const { compartirTexto, copiarTexto } = useCompartir();
+
+async function compartirCierreDia() {
+  await compartirTexto({
+    titulo: 'Cierre del día',
+    texto: textoCierreDia(),
+    mensajeCompartido: 'Cierre del día compartido',
+    mensajeCopiado: 'Cierre del día copiado al portapapeles',
+    mensajeError: 'No se pudo compartir el cierre del día',
+  });
+}
+
+async function copiarCierreDia() {
+  await copiarTexto(textoCierreDia(), 'Cierre del día copiado al portapapeles', 'No se pudo copiar el cierre del día');
+}
+
 // ===== CIERRES (movido de Reportes en el HITO 3) =====
 const cierres = computed(() => cierresStore.cierres);
 const gananciaNetaPeriodo = computed(() => cierresStore.gananciaNetaPeriodo);

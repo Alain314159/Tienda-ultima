@@ -56,36 +56,65 @@ export interface DatosRecordatorioFiado {
   fechaVenta: string;
   /** Fecha límite de pago (YYYY-MM-DD), opcional. */
   fechaVencimiento?: string | null;
+  /**
+   * Compras fiadas pendientes del cliente. Si son varias, `saldo` es
+   * el total de todas y el texto lo dice (no atribuye el total a la
+   * compra de referencia).
+   */
+  cantidadFiados?: number;
+  /** La fecha límite ya pasó: el texto lo dice sin rodeos ni amenazas. */
+  vencido?: boolean;
 }
 
 /**
  * Texto del recordatorio de un fiado, listo para WhatsApp (mismo estilo
  * que la lista de precios: *negritas*). Ejemplo:
  *
- * Hola María, te escribe Tienda Pro.
+ * Hola María, te escribe *Tienda Pro*.
  *
- * Te recordamos que tienes un saldo pendiente de $1,500.00 por tu
+ * Te recordamos que tienes un saldo pendiente de *$1,500.00* por tu
  * compra del 02/12/26.
  * Fecha límite de pago: 09/12/26.
  *
- * ¡Gracias!
+ * Puedes pasar por la tienda a abonar o saldar cuando te convenga.
+ * Si ya pagaste, ignora este mensaje. ¡Gracias!
  */
 export function generarTextoRecordatorioFiado(d: DatosRecordatorioFiado): string {
   const tienda = (d.nombreTienda || 'Tienda Pro').trim() || 'Tienda Pro';
   const cliente = (d.cliente || '').trim();
   const vencimiento = fechaCortaSinZona(d.fechaVencimiento);
+  const cantidad = Math.max(0, Math.floor(d.cantidadFiados || 0));
   const lineas: string[] = [];
   lineas.push('Hola ' + cliente + ', te escribe *' + tienda + '*.');
   lineas.push('');
-  lineas.push(
-    'Te recordamos que tienes un saldo pendiente de *' +
-      fmt(d.saldo) +
-      '* por tu compra del ' +
-      fmtFecha(d.fechaVenta) +
-      '.'
-  );
-  if (vencimiento) lineas.push('Fecha límite de pago: ' + vencimiento + '.');
+  if (cantidad > 1) {
+    lineas.push(
+      'Te recordamos que tienes un saldo pendiente total de *' +
+        fmt(d.saldo) +
+        '* en ' +
+        cantidad +
+        ' compras fiadas. La compra de referencia es del ' +
+        fmtFecha(d.fechaVenta) +
+        '.'
+    );
+  } else {
+    lineas.push(
+      'Te recordamos que tienes un saldo pendiente de *' +
+        fmt(d.saldo) +
+        '* por tu compra del ' +
+        fmtFecha(d.fechaVenta) +
+        '.'
+    );
+  }
+  if (vencimiento) {
+    lineas.push(
+      d.vencido
+        ? 'La fecha límite de pago era el ' + vencimiento + ' y ya venció.'
+        : 'Fecha límite de pago: ' + vencimiento + '.'
+    );
+  }
   lineas.push('');
+  lineas.push('Puedes pasar por la tienda a abonar o saldar cuando te convenga. Si ya pagaste, ignora este mensaje.');
   lineas.push('¡Gracias!');
   return lineas.join('\n');
 }
@@ -100,6 +129,10 @@ export interface DatosRecordatorioCliente {
   fechaMasAntigua?: string | null;
   /** Vencimiento más cercano de sus fiados pendientes (YYYY-MM-DD). */
   vencimientoMasCercano?: string | null;
+  /** Compras fiadas pendientes que suma el saldo total. */
+  cantidadFiados?: number;
+  /** El vencimiento más cercano ya pasó. */
+  vencido?: boolean;
 }
 
 /**
@@ -115,12 +148,24 @@ export function generarTextoRecordatorioCliente(d: DatosRecordatorioCliente): st
   const lineas: string[] = [];
   lineas.push('Hola ' + cliente + ', te escribe *' + tienda + '*.');
   lineas.push('');
+  const cantidad = Math.max(0, Math.floor(d.cantidadFiados || 0));
   lineas.push(
-    'Te recordamos que tienes un saldo pendiente total de *' + fmt(d.saldoTotal) + '* por tus compras fiadas.'
+    'Te recordamos que tienes un saldo pendiente total de *' +
+      fmt(d.saldoTotal) +
+      '* por tus compras fiadas' +
+      (cantidad > 1 ? ' (' + cantidad + ' compras pendientes)' : '') +
+      '.'
   );
   if (desde) lineas.push('Tu compra más antigua es del ' + desde + '.');
-  if (vencimiento) lineas.push('La fecha límite más cercana es el ' + vencimiento + '.');
+  if (vencimiento) {
+    lineas.push(
+      d.vencido
+        ? 'La fecha límite más cercana era el ' + vencimiento + ' y ya venció.'
+        : 'La fecha límite más cercana es el ' + vencimiento + '.'
+    );
+  }
   lineas.push('');
+  lineas.push('Puedes pasar por la tienda a abonar o saldar cuando te convenga. Si ya pagaste, ignora este mensaje.');
   lineas.push('¡Gracias!');
   return lineas.join('\n');
 }
