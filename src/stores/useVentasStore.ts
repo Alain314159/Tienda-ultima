@@ -1145,7 +1145,12 @@ export const useVentasStore = defineStore('ventas', () => {
     }
   }
 
-  const { devolverVenta } = crearAccionDevolver({ buscarVenta, recargarVentasTrasCambio });
+  const { devolverVenta } = crearAccionDevolver({
+    buscarVenta,
+    recargarVentasTrasCambio,
+    crearFiado: nuevoFiado,
+    recargarFiadosMovCaja: () => recargarStores('fiados', 'movCaja'),
+  });
 
   // ===== EXPORTS =====
   return {

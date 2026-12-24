@@ -16,7 +16,7 @@
  * Id determinista: doble toque, reintento o el mismo gesto en dos
  * teléfonos escriben la misma devolución y no duplican.
  */
-import type { Venta, ItemVenta, DevolucionVenta, LineaDevolucion, LoteUsado, MovCaja } from '../../types';
+import type { Venta, ItemVenta, DevolucionVenta, LineaDevolucion, LoteUsado, MovCaja, Fiado } from '../../types';
 import { itemsVenta, devolucionesVenta, metodoPagoDeVenta } from '../../types';
 import { n, m, q, nDinero } from '../../utils/numero';
 import { EPSILON_DINERO } from '../../utils/dinero';
@@ -25,8 +25,6 @@ import { P } from '../../utils/persistencia';
 import { db } from '../../db';
 import { aplicarLotesEnBD, calcFIFO, simularLotes } from '../../services/fifo';
 import { programarRegeneracionAsientos } from '../../services/libroDiario';
-import { nuevoFiado } from '../useFiadosStore';
-import { recargarStores } from '../recarga';
 import { useLotesStore } from '../useLotesStore';
 import { useConfigStore } from '../useConfigStore';
 import { fechaEnPeriodoCerrado } from '../../utils/periodo';
@@ -54,6 +52,12 @@ export interface ResultadoDevolucion {
 export interface DepsDevoluciones {
   buscarVenta: (id: string) => Venta | undefined;
   recargarVentasTrasCambio: () => Promise<void>;
+  // Inyectadas por useVentasStore (que ya importa ambas): importarlas
+  // aquí cerraba dos ciclos (devoluciones → recarga/useFiadosStore →
+  // … → useVentasStore → devoluciones) y dependency-cruiser lo
+  // rechazaba en CI (oleada 7.6.0).
+  crearFiado: (venta: Venta, cliente: string, fechaVencimiento: string | null, clienteId: string | null) => Fiado;
+  recargarFiadosMovCaja: () => Promise<void>;
 }
 
 /** Hash FNV-1a corto y estable entre teléfonos (para el id determinista). */
@@ -412,7 +416,7 @@ export function crearAccionDevolver(deps: DepsDevoluciones) {
         if (usadosNuevo.length) await aplicarLotesEnBD(usadosNuevo, 1);
         if (metodoPago === 'fiado' && fiado) {
           await db.fiados.put(
-            nuevoFiado(ventaNueva, fiado.cliente, fiado.fechaVencimiento ?? null, fiado.clienteId ?? null)
+            deps.crearFiado(ventaNueva, fiado.cliente, fiado.fechaVencimiento ?? null, fiado.clienteId ?? null)
           );
         }
       }
@@ -424,7 +428,7 @@ export function crearAccionDevolver(deps: DepsDevoluciones) {
     if (!r.sinCambio) {
       await deps.recargarVentasTrasCambio();
       await useLotesStore().cargarLotes();
-      await recargarStores('fiados', 'movCaja').catch((e) => console.warn('recargar tras devolución', e));
+      await deps.recargarFiadosMovCaja().catch((e) => console.warn('recargar tras devolución', e));
       const refs = [
         { tabla: 'ventas' as const, id: ventaId },
         ...(r.devolucion.ventaNuevaId ? [{ tabla: 'ventas' as const, id: r.devolucion.ventaNuevaId }] : []),
