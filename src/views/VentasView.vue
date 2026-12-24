@@ -113,9 +113,10 @@
         <!-- Integración oleada 1: UNA sola sección Agotados. Mecánica de
              búsqueda (busquedaVenta: exacto, total real, orden por
              exactitud) con la superficie de ventas (fila tocable con
-             precio, «Y N más», crear debajo). Sin vendibles y con el
-             exacto agotado se nombra (««Café» está agotado») y crear
-             queda secundario: nunca un duplicado en plena venta. -->
+             precio, «Y N más», crear debajo). Si lo buscado ya existe
+             exacto, crear queda cerrado: sería un duplicado. Con el
+             exacto agotado se ofrece registrar su compra para
+             reponerlo; crear solo queda para un nombre distinto. -->
         <div v-if="listaVenta.length === 0 && sinStockMostrados.length === 0" class="empty">
           Sin coincidencias
           <div class="u-7f03210f">
@@ -159,7 +160,16 @@
           <div v-if="sinStockRestantes > 0" class="det sin-stock-mas">
             Y {{ sinStockRestantes }} más. Sigue escribiendo para afinar.
           </div>
-          <div class="u-7f03210f sin-stock-crear">
+          <div v-if="busquedaVenta.exactoAgotado" class="det sin-stock-mas">
+            «{{ busquedaVenta.exactoAgotado.nombre }}» ya existe en el inventario y está agotado. Registra una compra
+            para reponerlo.
+            <div class="u-7f03210f">
+              <button class="btn ghost u-65dfb412" @click="registrarCompraAgotado(busquedaVenta.exactoAgotado)">
+                Registrar compra de «{{ busquedaVenta.exactoAgotado.nombre }}»
+              </button>
+            </div>
+          </div>
+          <div v-else-if="!busquedaVenta.exactoExistente" class="u-7f03210f sin-stock-crear">
             <button class="btn ghost u-65dfb412" @click="irAInventarioCrear">
               Crear «{{ busqVenta.trim() }}» como producto nuevo
             </button>
@@ -451,10 +461,21 @@
           autocapitalize="sentences"
         />
       </div>
-      <div v-if="ventasFiltradas.length === 0" class="empty">
+      <p v-if="busqHist.trim() && busquedaHistCompleta && ventasFiltradas.length" class="det" role="status">
+        {{ ventasFiltradas.length }} {{ plural(ventasFiltradas.length, 'venta encontrada', 'ventas encontradas') }} en
+        todo el historial.
+      </p>
+      <div v-if="buscandoHist" class="empty" role="status">Buscando en todo el historial…</div>
+      <div v-else-if="errorHist" class="empty" role="alert">
+        {{ errorHist }} Inténtalo de nuevo.
+        <div class="u-7f03210f">
+          <button class="btn ghost u-65dfb412" @click="reintentarBusquedaHist">Reintentar la búsqueda</button>
+        </div>
+      </div>
+      <div v-else-if="ventasFiltradas.length === 0" class="empty">
         {{
           busqHist.trim()
-            ? 'Sin coincidencias en el historial.'
+            ? 'Sin coincidencias en todo el historial.'
             : 'Aún no hay ventas. Registra la primera desde el buscador de arriba.'
         }}
       </div>
@@ -498,7 +519,7 @@
         </div>
       </div>
 
-      <div v-if="ventasStore.hayMasVentasVentana" class="hist-mas">
+      <div v-if="ventasStore.hayMasVentasVentana && !busqHist.trim()" class="hist-mas">
         <button class="link-btn" @click="ventasStore.cargarMasVentasVentana()">
           Mostrar ventas anteriores ({{ ventasStore.ventasVentana.length }} de {{ ventasStore.totalVentasBD }})
         </button>
@@ -997,6 +1018,10 @@ async function marcarAvisoLeido(avisoId: string): Promise<void> {
 
 const {
   busqHist,
+  buscandoHist,
+  busquedaHistCompleta,
+  errorHist,
+  reintentarBusquedaHist,
   avisoCuarentenaOculto,
   ventasFiltradas,
   hist,

@@ -50,6 +50,7 @@ import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
 import { crearAccionDevolver, reconciliarEspejosDevolucion } from './ventas/devoluciones';
 import { agregadoVigente, agregadosArranque } from './agregadosArranque';
+import { crearPredicadoHistorialVentas, normalizarConsultaHistorial } from '../services/buscarHistorialVentas';
 
 /**
  * Motivos sugeridos al anular una venta (chips del prompt, VentasView):
@@ -118,6 +119,21 @@ export const useVentasStore = defineStore('ventas', () => {
   const totalVentasBD = ref(0);
   const aggMasVendidos = ref<Map<string, { cantidad: number; veces: number; nombre: string }> | null>(null);
   const ventasPrecioAnteriorAgg = ref(0);
+  /**
+   * Búsqueda del historial completo: la ventana de 200 solo manda sin
+   * texto. Con texto se recorre toda la tabla en streaming y solo se
+   * retienen las coincidencias; `completa` distingue «sin coincidencias
+   * en todo el historial» de «todavía buscando», para no afirmar un
+   * vacío falso mientras el recorrido no ha terminado.
+   */
+  const busquedaHistorial = ref<{
+    consulta: string;
+    resultados: Venta[];
+    buscando: boolean;
+    completa: boolean;
+    error: string;
+  }>({ consulta: '', resultados: [], buscando: false, completa: false, error: '' });
+  let secuenciaBusquedaHistorial = 0;
   const carrito = ref<ItemCarrito[]>([]);
   // Ventas en espera (frente 45): solo este teléfono, clave separada
   // `esperaPro`, máx. 5, sin sync ni reserva de stock. Se lee al crear
@@ -712,6 +728,7 @@ export const useVentasStore = defineStore('ventas', () => {
       ventasVentana.value = ordenarPorFecha(filas, (a) => a.fecha).slice(0, limiteVentana.value);
       aggMasVendidos.value = null;
       cargas.ventas.marcarCargado();
+      await refrescarBusquedaHistorial();
     } catch (e) {
       console.error('Error cargando ventas:', e);
       throw e;
@@ -739,6 +756,7 @@ export const useVentasStore = defineStore('ventas', () => {
     if (cargas.ventas.cargado.value) {
       ventasVentana.value = ventasOrdenadas.value.slice(0, limite);
       totalVentasBD.value = ventas.value.length;
+      await refrescarBusquedaHistorial();
       return;
     }
     const filas = await db.ventas.orderBy('fecha').reverse().limit(limite).toArray();
@@ -771,6 +789,7 @@ export const useVentasStore = defineStore('ventas', () => {
     ventasEnCuarentena.value = malas;
     aggMasVendidos.value = porProd;
     ventasPrecioAnteriorAgg.value = precioAnterior;
+    await refrescarBusquedaHistorial();
   }
 
   /** Amplía la ventana del historial en un bloque más. */
@@ -778,9 +797,84 @@ export const useVentasStore = defineStore('ventas', () => {
     await cargarVentanaVentas(limiteVentana.value + LIMITE_VENTANA);
   }
 
-  /** Busca en tabla completa o en ventana (anular desde el historial). */
+  /**
+   * Busca en TODO el historial de ventas, no solo en la ventana de 200.
+   * Sin la tabla cargada recorre IndexedDB en streaming por el índice
+   * de fecha (una fila cada vez, reteniendo solo las coincidencias);
+   * si alguna fila no tiene fecha indexable, el conteo del índice no
+   * cuadra con el de la tabla y se recorre la tabla primaria, para que
+   * ni esa fila quede fuera. Una consulta nueva cancela el recorrido
+   * anterior (`until`) y su resultado tardío nunca pisa el vigente.
+   * Devuelve las coincidencias, o `null` si esta consulta quedó
+   * superada o la búsqueda no pudo completarse (el estado lo dice).
+   */
+  async function buscarHistorialVentas(consultaRaw: string): Promise<Venta[] | null> {
+    const consulta = normalizarConsultaHistorial(consultaRaw);
+    const secuencia = ++secuenciaBusquedaHistorial;
+    if (!consulta) {
+      busquedaHistorial.value = { consulta: '', resultados: [], buscando: false, completa: false, error: '' };
+      return [];
+    }
+    busquedaHistorial.value = { consulta, resultados: [], buscando: true, completa: false, error: '' };
+    try {
+      const coincide = crearPredicadoHistorialVentas(consulta);
+      let resultados: Venta[];
+      if (cargas.ventas.cargado.value) {
+        // La tabla ya está en memoria: filtrarla es el recorrido completo.
+        resultados = ventasOrdenadas.value.filter(coincide);
+      } else {
+        const [total, indexadas] = await Promise.all([db.ventas.count(), db.ventas.orderBy('fecha').count()]);
+        if (secuencia !== secuenciaBusquedaHistorial) return null;
+        const encontradas: Venta[] = [];
+        const coleccion = indexadas === total ? db.ventas.orderBy('fecha').reverse() : db.ventas.toCollection();
+        await coleccion
+          .until(() => secuencia !== secuenciaBusquedaHistorial)
+          .each((v) => {
+            if (!coincide(v)) return;
+            sanearVenta(v);
+            encontradas.push(v);
+          });
+        if (secuencia !== secuenciaBusquedaHistorial) return null;
+        // El índice ordena la fecha como texto; el orden que se muestra
+        // es el cronológico de siempre, sobre las coincidencias solas.
+        resultados = ordenarPorFecha(encontradas, (v) => v.fecha);
+      }
+      if (secuencia !== secuenciaBusquedaHistorial) return null;
+      busquedaHistorial.value = { consulta, resultados, buscando: false, completa: true, error: '' };
+      return resultados;
+    } catch (e) {
+      if (secuencia !== secuenciaBusquedaHistorial) return null;
+      console.error('Error buscando en el historial de ventas:', e);
+      busquedaHistorial.value = {
+        consulta,
+        resultados: [],
+        buscando: false,
+        completa: false,
+        error: 'No se pudo completar la búsqueda en el historial.',
+      };
+      return null;
+    }
+  }
+
+  /** Limpia la búsqueda del historial y cancela cualquier recorrido en curso. */
+  function limpiarBusquedaHistorial() {
+    secuenciaBusquedaHistorial++;
+    busquedaHistorial.value = { consulta: '', resultados: [], buscando: false, completa: false, error: '' };
+  }
+
+  /** Tras recargar ventas, la búsqueda vigente se repite sobre datos frescos. */
+  async function refrescarBusquedaHistorial() {
+    const consulta = busquedaHistorial.value.consulta;
+    if (consulta) await buscarHistorialVentas(consulta);
+  }
+
+  /** Busca en tabla completa, ventana o resultados de la búsqueda (anular desde el historial). */
   function buscarVenta(id: string): Venta | undefined {
-    return ventas.value.find((x) => x.id === id) || ventasVentana.value.find((x) => x.id === id);
+    return (
+      ventas.value.find((x) => x.id === id) ||
+      ventasVentana.value.find((x) => x.id === id) ||
+      busquedaHistorial.value.resultados.find((x) => x.id === id)
+    );
   }
 
   /** Tras mutar: recarga completa solo si ya estaba cargada; si no, ventana. */
@@ -1092,6 +1186,9 @@ export const useVentasStore = defineStore('ventas', () => {
     ventasPrecioAnteriorAgg,
     cargarVentanaVentas,
     cargarMasVentasVentana,
+    busquedaHistorial,
+    buscarHistorialVentas,
+    limpiarBusquedaHistorial,
     cargado: cargas.ventas.cargado,
     asegurarVentas: cargas.ventas.asegurar,
     anularVenta,

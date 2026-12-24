@@ -688,7 +688,7 @@ describe('VentasView: historial y anulaciones', () => {
 
     await w.find('input[placeholder="Buscar en historial..."]').setValue('zzz');
     await flushPromises();
-    expect(w.text()).toContain('Sin coincidencias en el historial.');
+    expect(w.text()).toContain('Sin coincidencias en todo el historial.');
     w.unmount();
   });
 
