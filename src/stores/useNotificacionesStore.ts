@@ -512,7 +512,7 @@ export const useNotificacionesStore = defineStore('notificaciones', () => {
     // La guarda interior cubre dos llamadas seguidas antes de que
     // dispare el idle callback (entonces _notifTimer aún es null).
     if (_notifTimer) return;
-    const idle = window.requestIdleCallback || ((cb) => setTimeout(cb, 200));
+    const idle = (typeof window !== 'undefined' && window.requestIdleCallback) || ((cb) => setTimeout(cb, 200));
     idle(() => {
       if (_notifTimer) return;
       _notifTimer = setInterval(() => chequearNotificaciones(), 5 * 60 * 1000);
