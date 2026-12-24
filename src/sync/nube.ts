@@ -54,6 +54,9 @@ export {
   type EntradaCuarentena,
 } from './cuarentenaNube';
 import { CLAVE_CUARENTENA, CLAVE_REBAJADA_PENDIENTE, unaVueltaSinReintento } from './cuarentenaNube';
+import { ErrorSyncTienda, identidadTiendaActiva, motivoBloqueoNubeTienda, type IdentidadTienda } from './tiendaSync';
+export { motivoBloqueoNubeTienda, identidadTiendaActiva } from './tiendaSync';
+export type { IdentidadTienda } from './tiendaSync';
 
 let enCurso: Promise<ResultadoNube> | null = null;
 
@@ -61,8 +64,18 @@ let enCurso: Promise<ResultadoNube> | null = null;
 export function sincronizarNube(
   ctx: ContextoSync,
   cliente: ClienteNube,
-  opciones: { timeoutMs?: number } = {}
+  opciones: { timeoutMs?: number; tienda?: IdentidadTienda } = {}
 ): Promise<ResultadoNube> {
+  // Multi-tienda: el servidor de hoy es tienda = uid (0001/0003), sin
+  // entidad tienda. Una tienda que no sea la principal NO sube ni baja
+  // nada hasta que la migración 0010 esté aplicada y verificada en
+  // producción: hacerlo mezclaría sus filas con las de la principal
+  // bajo el mismo uid. El rechazo va antes de tocar la red y con el
+  // mensaje llano listo para la pantalla; la principal sigue igual.
+  const motivoBloqueo = motivoBloqueoNubeTienda(opciones.tienda ?? identidadTiendaActiva());
+  if (motivoBloqueo) {
+    return Promise.reject(new ErrorSyncTienda('nube-tienda-no-principal', motivoBloqueo));
+  }
   enCurso ??= unaVuelta(ctx, cliente, opciones.timeoutMs).finally(() => {
     enCurso = null;
   });

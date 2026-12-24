@@ -56,6 +56,7 @@ import type { EmparejamientoRecordado, EstadoCanal, Latido, RolCanal } from '../
 import { useNubeStore } from './useNubeStore';
 import { empleadoSiCargado } from './empleadosDormidos';
 import { CUENTAS_EMPLEADOS_ACTIVO } from '../features';
+import { esTiendaPrincipal, identidadTiendaActiva } from '../sync/tiendaSync';
 
 export type CaminoTienda = 'local' | 'nube' | 'offline';
 
@@ -174,6 +175,14 @@ export const useRedTiendaStore = defineStore('redTienda', () => {
     // muestra el indicador de camino. Compartir por WiFi a mano sigue
     // disponible en su panel.
     if (!CUENTAS_EMPLEADOS_ACTIVO) {
+      hayEquipo.value = false;
+      return false;
+    }
+    // Multi-tienda: el equipo (jefe/empleados) es de la tienda
+    // principal, como la membresía del servidor. En otra tienda no se
+    // abre el canal persistente: un emparejamiento recordado de la
+    // principal no puede empujar sus deltas dentro de otra base.
+    if (!esTiendaPrincipal(identidadTiendaActiva())) {
       hayEquipo.value = false;
       return false;
     }
