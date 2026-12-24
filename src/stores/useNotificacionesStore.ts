@@ -235,7 +235,27 @@ export const useNotificacionesStore = defineStore('notificaciones', () => {
     const proximos = proximaFecha
       ? futuros.filter(({ f }) => (f.fechaVencimiento as string).slice(0, 10) === proximaFecha)
       : [];
+    // Deuda sin vencimiento que ya avisa (diario de fiados): misma
+    // regla que `fiadosSinVencimientoQueAvisan` del store de fiados,
+    // calculada aquí sin importar ese store (carga perezosa). Umbral
+    // configurable; 0 lo apaga.
+    const diasAviso = Math.floor(n(configStore.cfg.diasAvisoFiadoSinVencimiento));
+    const sinVencimiento =
+      diasAviso > 0
+        ? pendientes.filter(({ f }) => {
+            const v = typeof f.fechaVencimiento === 'string' ? f.fechaVencimiento.slice(0, 10) : '';
+            if (v !== '') return false;
+            const dias = Math.round(
+              (new Date(hoy + 'T12:00:00').getTime() - new Date(fechaLocal(f.fechaVenta) + 'T12:00:00').getTime()) /
+                86400000
+            );
+            return dias >= diasAviso;
+          })
+        : [];
     return {
+      fiadosSinVencimiento: sinVencimiento.length,
+      totalSinVencimiento: m(sinVencimiento.reduce((s, x) => s + x.saldo, 0)),
+      diasAvisoSinVencimiento: diasAviso,
       fiadosVencidos: vencidos.length,
       totalVencido: m(vencidos.reduce((s, x) => s + x.saldo, 0)),
       fiadoVencidoId: vencidos.length ? vencidos[0].f.id : null,
@@ -485,6 +505,31 @@ export const useNotificacionesStore = defineStore('notificaciones', () => {
       }
     } catch (e) {
       Log.warn('chequearNotificaciones: no se pudieron comprobar los fiados vencidos', e);
+    }
+
+    // 8b. Deuda sin vencimiento: aviso inmediato una vez al día
+    // (marca 'ultimaNotifFiadoSinVencimiento'), sin nombre de cliente.
+    // El toque lleva a Fiados, donde se les pone fecha o se cobran.
+    try {
+      const datosFiados = await leerDatosFiados(hoy);
+      if (datosFiados.fiadosSinVencimiento > 0) {
+        const avisado = (await db.config.get('ultimaNotifFiadoSinVencimiento'))?.value;
+        if (avisado !== hoy) {
+          const cantidad = datosFiados.fiadosSinVencimiento;
+          enviarNotif(
+            'Fiados sin fecha de vencimiento',
+            (cantidad === 1
+              ? 'Tienes 1 fiado sin fecha de vencimiento desde hace '
+              : 'Tienes ' + cantidad + ' fiados sin fecha de vencimiento desde hace ') +
+              datosFiados.diasAvisoSinVencimiento +
+              ' días o más. Ponles fecha o cóbralos.',
+            { destino: 'fiados-vencidos' }
+          );
+          await P(db.config, { key: 'ultimaNotifFiadoSinVencimiento', value: hoy });
+        }
+      }
+    } catch (e) {
+      Log.warn('chequearNotificaciones: no se pudieron comprobar los fiados sin vencimiento', e);
     }
 
     if (cambio) await configStore.guardarCfg();
