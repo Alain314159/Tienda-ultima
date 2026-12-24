@@ -2,7 +2,7 @@
 
 > **Lector:** quien mantiene la app o su asistente de IA ·
 > **Tipo:** referencia · **Versión de la app:** la vigente en
-> `package.json` (7.10.1) · **Última revisión:** 2026-12-24
+> `package.json` (7.11.0) · **Última revisión:** 2026-12-24
 
 Todos los cambios notables de este proyecto se documentan en este archivo.
 
@@ -11,6 +11,22 @@ y el versionado sigue [Semantic Versioning](https://semver.org/).
 La versión más reciente va primero. Fechas en ISO 8601 (`AAAA-MM-DD`).
 
 ## [Unreleased]
+
+## [7.11.0] - 2026-12-24
+
+### Added
+
+- **Pronóstico simple de caja a 7 días (2026-12-24):** tarjeta «Pronóstico · 7 días» en Caja con rango prudente–típico (ventas de día flojo/típico según mediana y cuartil inferior del efectivo de los últimos 14 días cerrados, fiados que vencen solo en el típico, cuentas por pagar y gastos fijos en ambos; sin fecha fuera y nombrado; rango negativo sin recorte). Estimación, no promesa. Tests: `tests/pronostico-caja.test.js`. No probado en teléfono real.
+- **Atajos del icono en Android (2026-12-24):** mantener pulsado el icono ofrece Vender, Cobrar fiado y Arqueo; solo navegan (lista blanca cerrada, sin BROWSABLE), las operaciones sensibles siguen pidiendo PIN. Exigen APK nuevo: por OTA no aparecen. Tests: `tests/atajos-android.test.js`. No probado en teléfono real.
+
+### Changed
+
+- **Historiales con iconos en fila (2026-12-24):** las acciones de todas las tarjetas de historial (ventas, compras, caja, arqueos, cierres, ajustes, fiados, clientes, abonos, turnos) pasan de pastillas grandes con texto a iconos de 44×44 px uno al lado del otro, con palabra corta en `title` y nombre completo en `aria-label`; tarjetas más bajas (venta 115 → 64 px, fiado 266 → 146 px a 390 px). Solo presentación. Tests: `tests/historiales-iconos-711.test.js`. No probado en teléfono real.
+- **`noUncheckedIndexedAccess` activado (2026-12-24):** de 204 errores sobre 7.10.1 a 0 por carpetas (services/utils, sync/stores, vistas/componentes/composables, pronóstico y tests/e2e) con guardas reales, sin `!`, casts ni `any` nuevos.
+
+### Fixed
+
+- **Ganancia neta en gráfico e historial (2026-12-24):** una falta confirmada ya no se pinta como ganancia; las devoluciones restan igual en memoria y en el agregado de arranque. Comparar períodos muestra las filas de arqueo y diferencias que explican la neta, con color según el concepto; el balance filtrado se titula «Movimientos del período». Un arqueo anulado ya no apaga el recordatorio ni cuenta como hecho en Inicio. La vista previa de importación ya no suma NaN. Tests: `tests/oleada711-frentes-zonaf.test.js`. No probado en teléfono real.
 
 ## [7.10.1] - 2026-12-24
 

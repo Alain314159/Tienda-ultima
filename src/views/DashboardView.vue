@@ -388,7 +388,15 @@ async function cargarVentanaHoy(): Promise<void> {
     devolucionesViejasPromise,
     conteosPromise,
   ]);
-  ventanaHoy.value = { fecha: hoy, ventas, gastos, arqueoHecho: arqueos.length > 0, devolucionesViejas, conteos };
+  // Un arqueo anulado no es un arqueo hecho (Z07-01, igual que Caja).
+  ventanaHoy.value = {
+    fecha: hoy,
+    ventas,
+    gastos,
+    arqueoHecho: arqueos.some((a) => !a.anulado),
+    devolucionesViejas,
+    conteos,
+  };
 }
 
 onMounted(() => {
@@ -512,7 +520,7 @@ const resumenHoy = computed(() => {
     fiadosVencenHoyNum: vencenHoy.length,
     fiadosVencenHoyMonto: m(vencenHoy.reduce((sum, f) => sum + saldoPendienteDe(f), 0)),
     arqueoHecho: cajaStore.arqueosCargado
-      ? cajaStore.arqueos.some((a) => esHoy(a.fecha))
+      ? cajaStore.arqueos.some((a) => !a.anulado && esHoy(a.fecha))
       : (ventana?.arqueoHecho ?? false),
   };
 });

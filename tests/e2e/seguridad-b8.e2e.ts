@@ -152,8 +152,10 @@ test.describe('B8 — Seguridad en el navegador', () => {
     );
     await page.addScriptTag({ url: new URL('web-vitals.iife.js', page.url()).toString() });
     await page.evaluate(() => {
-      const wv = (window as unknown as { webVitals: Record<string, (cb: (m: { value: number }) => void) => void> })
-        .webVitals;
+      type ObservadorVital = (cb: (m: { value: number }) => void) => void;
+      const wv = (
+        window as unknown as { webVitals: { onLCP: ObservadorVital; onCLS: ObservadorVital; onINP: ObservadorVital } }
+      ).webVitals;
       const store = ((window as unknown as { __vitals: Record<string, number> }).__vitals ??= {});
       wv.onLCP((m) => {
         store.LCP = m.value;

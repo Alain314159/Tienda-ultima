@@ -6,12 +6,10 @@
   // archivos, corregidos a 0 ensanchando los tipos opcionales que el
   // código ya escribía con `undefined` explícito (`clean()` lo elimina
   // al persistir: cero cambio de runtime), sin `any` ni `!` nuevos.
-  // noUncheckedIndexedAccess queda FUERA a propósito: medido el
-  // 2026-12-24 en 227 errores / 50 archivos y reducido a 199 / 44
-  // limpiando 7 archivos disjuntos (logger, csv, id, cargaPerezosa,
-  // descartes, backupFolder, useGraficos). El resto exige tocar la
-  // lógica de dinero, sync y vistas; se activará por carpetas en su
-  // tanda, prohibido arreglar con `!` ni casts.
+  // noUncheckedIndexedAccess activado el 2026-12-24 (oleada 7.11,
+  // zonas A/B/C por carpetas + pronóstico y tests/e2e en la
+  // integración): de 204 errores medidos sobre 7.10.1 a 0 con
+  // guardas reales, sin `!`, casts ni `any` nuevos.
   "compilerOptions": {
     "target": "ES2022",
     "module": "ESNext",
@@ -28,6 +26,7 @@
     "erasableSyntaxOnly": true,
     "noImplicitReturns": true,
     "exactOptionalPropertyTypes": true,
+    "noUncheckedIndexedAccess": true,
     "allowJs": true,
     "skipLibCheck": true,
     "esModuleInterop": true,

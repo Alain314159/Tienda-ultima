@@ -104,7 +104,11 @@ function diaValido(dia: string): string {
 /** Mediana de una lista ordenada (promedio de los dos del centro). */
 function mediana(ordenados: number[]): number {
   const mitad = Math.floor(ordenados.length / 2);
-  return ordenados.length % 2 === 1 ? ordenados[mitad] : (ordenados[mitad - 1] + ordenados[mitad]) / 2;
+  const centro = ordenados[mitad];
+  if (centro === undefined) return 0;
+  if (ordenados.length % 2 === 1) return centro;
+  const anterior = ordenados[mitad - 1];
+  return anterior === undefined ? centro : (anterior + centro) / 2;
 }
 
 /**
