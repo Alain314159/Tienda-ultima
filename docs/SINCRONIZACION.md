@@ -71,7 +71,9 @@ La nube es el **modo con internet** de la app, un camino de pleno derecho, no un
 
 ### Membresía de tienda (migración 0003)
 
-La tienda pertenece al jefe: los datos de la tienda viven en la nube bajo la cuenta del jefe (su `uid` de Auth es la tienda; no hay tabla de tiendas). El empleado no tiene «sus» datos en la nube: tiene **membresía** para leer y escribir los datos de la tienda del jefe. La membresía vive en la tabla `miembros_tienda` (`tienda_id` = uid del jefe, `miembro_id` = uid del empleado, `rol` = `empleado`, `activo`, `creado_en`).
+La tienda pertenece al jefe: los datos de la tienda viven en la nube bajo la cuenta del jefe (su `uid` de Auth es la tienda; no hay tabla de tiendas).
+
+**Multi-tienda (2026-12-24):** con varias tiendas en el teléfono (base por tienda, registro `tiendaPro:registroTiendas`), la nube sigue siendo tienda = uid hasta que la migración `0010_tiendas_entidad.sql` esté aplicada y verificada en producción (está preparada en el repo, **no aplicada**). Mientras tanto, solo la tienda principal sincroniza con la nube; cualquier otra tienda queda bloqueada con mensaje claro («todavía no se guarda en la nube…») y funciona en local y por WiFi, para que sus filas no se mezclen con las de la principal bajo el mismo uid. La 0010 crea la entidad `tiendas`, añade `tienda_id` a `sync_registros` (lo viejo queda como principal), deja las RPC viejas filtrando solo la principal para siempre (el teléfono viejo nunca ve otra tienda) y añade `sync_empujar_detalle_v2` / `sync_tirar_v2` con tienda; el bloqueo del cliente se retira en un cambio aparte, tras verificarla. El empleado no tiene «sus» datos en la nube: tiene **membresía** para leer y escribir los datos de la tienda del jefe. La membresía vive en la tabla `miembros_tienda` (`tienda_id` = uid del jefe, `miembro_id` = uid del empleado, `rol` = `empleado`, `activo`, `creado_en`).
 
 Reglas que cumple el servidor (`supabase/migrations/0003_miembros_tienda.sql`):
 
@@ -207,7 +209,9 @@ Si al entrar aparece el aviso «Google todavía no está conectado al proyecto d
 
 ## WiFi directo
 
-Dos teléfonos en la **misma red WiFi** pueden sincronizarse sin internet y sin nube, por un canal WebRTC cifrado entre ellos. Los datos van directos de un teléfono al otro; no hay servidores intermedios por donde pasen los datos. Solo el intercambio inicial puede pasar por Supabase (cuando se conectan con el código) y un servidor STUN público ayuda a que los teléfonos se vean en redes complicadas: por el STUN no pasa ningún dato de la tienda, solo la pregunta «¿cuál es mi dirección?».
+Dos teléfonos en la **misma red WiFi** pueden sincronizarse sin internet y sin nube, por un canal WebRTC cifrado entre ellos.
+
+**Multi-tienda:** el saludo (`hola`) lleva la tienda de cada teléfono (`tiendaId` + nombre). Si están en tiendas distintas, la sesión se rechaza en el saludo, antes de pedir o aplicar una sola fila, con el mensaje «Este teléfono está en X y el otro en Y. No se mezclaron los datos. Pon los dos en la misma tienda e inténtalo otra vez.» Un teléfono viejo que no manda `tiendaId` se trata como la tienda principal: sincroniza con la principal y se rechaza contra cualquier otra. Los datos van directos de un teléfono al otro; no hay servidores intermedios por donde pasen los datos. Solo el intercambio inicial puede pasar por Supabase (cuando se conectan con el código) y un servidor STUN público ayuda a que los teléfonos se vean en redes complicadas: por el STUN no pasa ningún dato de la tienda, solo la pregunta «¿cuál es mi dirección?».
 
 ### Cómo se hace (con código)
 

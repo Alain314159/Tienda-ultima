@@ -870,6 +870,9 @@ export function parsearCursor(v: unknown, min = 0): number | null {
 export interface MensajeEnlaceParseado {
   t: string;
   dispositivo?: string;
+  /** Tienda que declara el saludo (multi-tienda); ausente = teléfono viejo = principal. */
+  tiendaId?: string;
+  nombreTienda?: string;
   desde?: number;
   filas?: unknown;
   hasta?: number;
@@ -885,7 +888,18 @@ const enteroSobre = (min: number) =>
   z.number().check(z.refine((v) => Number.isInteger(v) && v >= min && v <= Number.MAX_SAFE_INTEGER));
 
 const ESQUEMAS_ENLACE: Record<string, z.ZodMiniType> = {
-  hola: z.looseObject({ t: z.literal('hola'), dispositivo: textoNoVacio(MAX_ID) }),
+  // Saludo con identidad de tienda (multi-tienda, frente 04): el
+  // `tiendaId` es opcional SOLO porque un teléfono viejo no lo manda y
+  // se trata como la principal. Si viene, tiene que ser texto no vacío:
+  // un `tiendaId: ''` o numérico es sobre malformado y corta la sesión
+  // en vez de leerse como principal y mezclar tiendas. El nombre es
+  // solo para el mensaje llano: opcional y laxo como el resto.
+  hola: z.looseObject({
+    t: z.literal('hola'),
+    dispositivo: textoNoVacio(MAX_ID),
+    tiendaId: z.optional(textoNoVacio(MAX_ID)),
+    nombreTienda: opcional(texto(MAX_NOMBRE)),
+  }),
   pide: z.looseObject({ t: z.literal('pide'), desde: enteroSobre(-1) }),
   cab: z.looseObject({ t: z.literal('cab'), filas: enteroSobre(0), hasta: enteroSobre(0) }),
   lote: z.looseObject({

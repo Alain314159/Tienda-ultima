@@ -7,8 +7,14 @@
  * 0. Autenticación mutua del código de emparejamiento (ver `auth` en
  *    OpcionesSesion): nadie saluda ni pide datos hasta que los DOS
  *    extremos han demostrado conocer el código.
- * 1. `hola`: quién soy. Hace falta saberlo antes de pedir: el punto hasta el
- *    que el otro me envió está guardado bajo su identificador, no bajo el mío.
+ * 1. `hola`: quién soy y en qué tienda estoy (`tiendaId` + `nombreTienda`,
+ *    multi-tienda). Hace falta saberlo antes de pedir: el punto hasta el
+ *    que el otro me envió está guardado bajo su identificador, no bajo el
+ *    mío. Si el otro está en otra tienda se rechaza aquí, antes de pedir
+ *    o aplicar una sola fila: cero filas y mensaje llano. Un saludo sin
+ *    `tiendaId` es un teléfono viejo y se trata como la tienda principal
+ *    (la única que conoce): sincroniza con la principal y se rechaza
+ *    contra cualquier otra.
  * 2. `pide`: desde qué punto le pido que me envíe (-1 = todo).
  * 3. `cab` + `lote`*: lo que envío; cada lote se confirma con un `ack`.
  * 4. `fin` / `fin-ok`: cierre de cada sentido; quien recibe guarda el punto
@@ -21,6 +27,13 @@ import type { Cambio, FilaRemota, RegistroSync } from './tipos';
 import { aplicarRemotas, contarEstadoCompleto, iterarEstadoCompleto, obtenerCambiosDesde } from './motor';
 import type { ContextoSync } from './motor';
 import { parsearCursor, parsearMensajeEnlace } from '../schemas/frontera';
+import {
+  ErrorSyncTienda,
+  identidadTiendaActiva,
+  identidadTiendaRemota,
+  mensajeTiendasDistintas,
+  type IdentidadTienda,
+} from './tiendaSync';
 
 export interface Canal {
   /** Se resuelve cuando el canal puede enviar y recibir. */
@@ -44,6 +57,8 @@ export interface ProgresoSync {
 
 export interface ResultadoSesion {
   dispositivoRemoto: string;
+  /** Tienda que declaró el otro teléfono en su saludo (sin `tiendaId` = principal). */
+  tiendaRemota: IdentidadTienda;
   /** Filas enviadas al otro teléfono. */
   enviado: number;
   /** Filas que cambiaron algo aquí. */
@@ -131,6 +146,11 @@ export interface OpcionesSesion {
   auth?: { esperado?: string; enviar?: string; fallosPrevios?: number; alFalloAuth?: (total: number) => void };
   /** Espera inyectable para la pausa entre intentos (tests). Por defecto setTimeout. */
   esperarAuth?: (ms: number) => Promise<void>;
+  /**
+   * Tienda de ESTE teléfono para el saludo. Por defecto, la activa del
+   * registro (`tiendaSync.ts`); inyectable solo para tests.
+   */
+  tienda?: IdentidadTienda;
 }
 
 /** Códigos incorrectos tolerados por sesión antes de cortar (P1-B). */
@@ -146,6 +166,9 @@ export const cursorDe = (dispositivo: string): string => `wifi_desde:${dispositi
 interface Hola {
   t: 'hola';
   dispositivo: string;
+  /** Tienda activa del que saluda; ausente en un teléfono viejo (= principal). */
+  tiendaId?: string;
+  nombreTienda?: string;
 }
 interface Pide {
   t: 'pide';
@@ -348,6 +371,7 @@ export async function sincronizarPorCanal(
       }
       resolver({
         dispositivoRemoto: remoto.dispositivo,
+        tiendaRemota: identidadTiendaRemota(remoto),
         enviado: propio.filas,
         aplicados: aplicado.filas,
         invalidos: aplicado.invalidos,
@@ -370,8 +394,14 @@ export async function sincronizarPorCanal(
     let autenticado = !auth;
     /** Códigos incorrectos (lado creador): empieza en los fallos acumulados de sesiones anteriores (W-P9). */
     let fallosAuth = auth?.fallosPrevios ?? 0;
+    const tiendaLocal: IdentidadTienda = opciones.tienda ?? identidadTiendaActiva();
     const enviarHola = (): void => {
-      enviar({ t: 'hola', dispositivo: ctx.seg.idDispositivo });
+      enviar({
+        t: 'hola',
+        dispositivo: ctx.seg.idDispositivo,
+        tiendaId: tiendaLocal.id,
+        nombreTienda: tiendaLocal.nombre,
+      });
     };
 
     // Estado del reto mutuo v2 (zona D). Lado que se une: su reto y la
@@ -603,19 +633,38 @@ export async function sincronizarPorCanal(
             fallar(new Error('codigo-emparejamiento-incorrecto'));
           }
           break;
-        case 'hola':
+        case 'hola': {
           if (remoto) return;
+          // Multi-tienda: la tienda se comprueba en el saludo, antes de
+          // pedir ni emitir nada. Cruzado = cero filas aplicadas en los
+          // dos sentidos (este lado no pide, no emite y corta el canal;
+          // el otro hace lo mismo al recibir mi saludo). Sin `tiendaId`
+          // el otro es un teléfono viejo: principal, y solo casa con la
+          // principal de este lado.
+          const tiendaRemota = identidadTiendaRemota(m);
+          if (tiendaRemota.id !== tiendaLocal.id) {
+            fallar(new ErrorSyncTienda('tiendas-distintas', mensajeTiendasDistintas(tiendaLocal, tiendaRemota)));
+            return;
+          }
           remoto = m;
           // Ya se conectó: desde aquí cuenta la espera corta.
           armar();
           void pedir().catch(fallar);
           break;
+        }
         case 'pide':
           if (pedido || !remoto) return;
           pedido = true;
           void emitir(m).catch(fallar);
           break;
         case 'cab':
+          // Sin saludo válido (tienda comprobada) no se acepta cabecera:
+          // un lote no puede colarse antes del `hola` ni tras un rechazo
+          // por tienda distinta. Cero filas sin identidad comprobada.
+          if (!remoto) {
+            fallar(new Error('recepcion-incompleta'));
+            return;
+          }
           if (cabRemota) {
             fallar(new Error('recepcion-incompleta'));
             return;
@@ -626,7 +675,7 @@ export async function sincronizarPorCanal(
         case 'lote': {
           // Sin cabecera o fuera de secuencia no se confirma nada: un
           // lote perdido o duplicado no puede contar como recibido.
-          if (!cabRemota || m.n !== loteEsperado) {
+          if (!remoto || !cabRemota || m.n !== loteEsperado) {
             fallar(new Error('recepcion-incompleta'));
             return;
           }

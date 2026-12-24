@@ -34,6 +34,7 @@ import {
   entrarConCorreo as entrarConCorreoNube,
   correoSesionGuardada,
   haySesionNubeGuardada,
+  motivoBloqueoNubeTienda,
   restaurarSesionNube,
   sincronizarNube,
   supabase,
@@ -701,6 +702,18 @@ export const useNubeStore = defineStore('nube', () => {
     // corre ninguna vuelta de ningún origen; reanudar es la única salida.
     // No es un error: no se marca ultimoError ni se avisa de conexión.
     if (syncPausada.value) return false;
+    // Multi-tienda: una tienda que no es la principal no tiene nube
+    // hasta que el servidor distinga tiendas (migración 0010 aplicada
+    // y verificada). No es un fallo de conexión ni se reintenta como
+    // tal: el panel y el indicador dicen el motivo llano y ninguna
+    // vuelta (manual, fondo o tiempo real) toca la red. La principal
+    // no pasa por aquí. `sincronizarNube` repite el cerrojo por si
+    // algún camino lo llama directo.
+    const bloqueoTienda = motivoBloqueoNubeTienda();
+    if (bloqueoTienda) {
+      marcarError(bloqueoTienda);
+      return false;
+    }
     // Pieza 13: borrando todo (o borrado pendiente tras apagón) no corre
     // ninguna vuelta: repoblaría lo que se está borrando.
     if (estaBorrandoTodo()) return false;
