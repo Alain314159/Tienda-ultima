@@ -464,8 +464,23 @@ export async function sincronizarPorCanal(
         publicar({ fase: 'enviando', porEnviar: total });
         enviar({ t: 'cab', filas: total, hasta });
         let n = 0;
+        let enviadasEstado = 0;
         for await (const pagina of iterarEstadoCompleto(ctx, filasPorLote)) {
-          await enviarLote(n, pagina);
+          // Integración seguridad×sync: contar e iterar no es una foto
+          // atómica. En una sync bidireccional puede llegar (o crearse)
+          // una fila entre el conteo y su página; enviarla haría que
+          // llegaran más filas de las anunciadas en `cab` y el receptor
+          // —que ahora exige igualdad exacta para avanzar el cursor—
+          // cortaría la sesión como recepción incompleta. Se recorta a
+          // lo anunciado: esa fila tiene su cambio posterior a `hasta`
+          // (o vino del propio par), así que la recoge el incremental
+          // siguiente sin perderla. Si en cambio falta una contada
+          // (borrada en curso), llegan menos y el receptor falla sin
+          // avanzar el cursor: seguro, se reintenta en la próxima.
+          if (enviadasEstado >= total) break;
+          const recorte = pagina.slice(0, total - enviadasEstado);
+          await enviarLote(n, recorte);
+          enviadasEstado += recorte.length;
           n++;
         }
       }

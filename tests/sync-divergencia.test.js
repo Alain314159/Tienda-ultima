@@ -290,6 +290,42 @@ describe('cursor WiFi solo avanza si llegó todo', () => {
     expect(enviados.some((m) => m.t === 'fin-ok')).toBe(false);
   });
 
+  it('estado completo: una fila que aparece tras contar no rompe la igualdad con cab', async () => {
+    // Integración seguridad×sync: en la sync bidireccional real, la fila
+    // del par puede aplicarse entre contarEstadoCompleto e iterar las
+    // páginas. Antes viajaba una fila más de las anunciadas en `cab` y
+    // el receptor cortaba con recepcion-incompleta (visto bajo carga
+    // paralela en wifi-emparejamiento). El emisor recorta a lo anunciado;
+    // la fila nueva tiene cambio posterior a `hasta` y viaja en el
+    // incremental siguiente.
+    await B.productos.put({ id: 'p1', nombre: 'Uno', precio: 10 });
+    const { canal, enviados, alimentar } = canalManual();
+    const sesion = sincronizarPorCanal(ctxB, canal, { sinActividadMs: 5000, filasPorLote: 1 });
+    await pausa(10);
+    alimentar({ t: 'hola', dispositivo: 'dev_aaa' });
+    await pausa(10);
+    alimentar({ t: 'pide', desde: -1 });
+    // Espera a la cabecera y al primer lote (página de 1): el emisor
+    // queda esperando el ack, momento exacto para que aparezca p2.
+    for (let i = 0; i < 100 && !enviados.some((m) => m.t === 'lote'); i++) await pausa(10);
+    const cab = enviados.find((m) => m.t === 'cab');
+    expect(cab.filas).toBe(1);
+    await B.productos.put({ id: 'p2', nombre: 'Dos', precio: 20 });
+    alimentar({ t: 'ack', n: 0 });
+    for (let i = 0; i < 100 && !enviados.some((m) => m.t === 'fin'); i++) await pausa(10);
+    const filasEnviadas = enviados.filter((m) => m.t === 'lote').reduce((s, m) => s + m.filas.length, 0);
+    expect(filasEnviadas).toBe(cab.filas);
+    // p2 no se pierde: su cambio es posterior al `hasta` anunciado.
+    const cambioP2 = await B.cambios.where('registroId').equals('p2').last();
+    expect(cambioP2.id).toBeGreaterThan(cab.hasta);
+    // Cierre limpio de la sesión: el par anuncia estado vacío y confirma.
+    alimentar({ t: 'cab', filas: 0, hasta: 0 });
+    alimentar({ t: 'fin' });
+    alimentar({ t: 'fin-ok' });
+    const r = await sesion;
+    expect(r.enviado).toBe(1);
+  });
+
   it('fila inválida: la sesión cierra pero el cursor no avanza y se avisa', async () => {
     const { canal, alimentar } = canalManual();
     const sesion = sincronizarPorCanal(ctxB, canal, { sinActividadMs: 5000 });
