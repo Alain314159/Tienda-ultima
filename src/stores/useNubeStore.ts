@@ -28,6 +28,7 @@ import {
   conTimeout,
   contarVentasEnCola,
   entrarConCorreo as entrarConCorreoNube,
+  correoSesionGuardada,
   haySesionNubeGuardada,
   restaurarSesionNube,
   sincronizarNube,
@@ -112,6 +113,15 @@ export const useNubeStore = defineStore('nube', () => {
    * porque la restauración esperaba a la primera vuelta de fondo).
    */
   const sesionComprobada = ref(!haySesionNubeGuardada());
+  /**
+   * Correo de la sesión guardada en el teléfono, leído en local al
+   * crear el store (sin red): con él y la última sincronización
+   * guardada, el indicador resuelve al instante («Al día · hoy
+   * HH:MM») sin esperar a restaurar la sesión contra Supabase. No
+   * habilita sincronizar: eso sigue exigiendo `sesionCorreo`
+   * validado por `restaurarSesion`.
+   */
+  const sesionGuardadaCorreo = ref<string | null>(correoSesionGuardada());
   /** La sesión no se pudo comprobar (sin red): no es «sin sesión», se reintenta. */
   const sesionPendiente = ref(false);
   /** Cómo se entró a esta sesión: 'google' o 'correo' (null = sin sesión). */
@@ -269,7 +279,8 @@ export const useNubeStore = defineStore('nube', () => {
     if (sincronizando.value) return 'sincronizando';
     if (ultimoError.value) return 'error';
     if (sesionPendiente.value) return 'sesion-pendiente';
-    if (!sesionCorreo.value) return sesionComprobada.value ? 'sin-sesion' : 'comprobando-sesion';
+    if (!sesionCorreo.value && !sesionGuardadaCorreo.value)
+      return sesionComprobada.value ? 'sin-sesion' : 'comprobando-sesion';
     if (!ultimaSync.value) return 'sin-sincronizar';
     return ahoraMs.value - new Date(ultimaSync.value).getTime() > UMBRAL_SIN_SYNC_MS ? 'sin-sincronizar' : 'al-dia';
   });
@@ -450,6 +461,7 @@ export const useNubeStore = defineStore('nube', () => {
     sesionComprobada.value = true;
     const anterior = sesionCorreo.value;
     sesionCorreo.value = correo;
+    sesionGuardadaCorreo.value = correo;
     if (correo && anterior && correo !== anterior) {
       // Cambio de cuenta sin cerrar sesión: cursores obsoletos.
       void Promise.all([db.syncMeta.delete(CLAVE_TIRADO), db.syncMeta.delete(CLAVE_ENVIADO)]).catch(() => undefined);
@@ -600,6 +612,9 @@ export const useNubeStore = defineStore('nube', () => {
     // ninguna vuelta: repoblaría lo que se está borrando.
     if (estaBorrandoTodo()) return false;
     if (sincronizando.value || !sesionCorreo.value) return false;
+    // El indicador dice «Sincronizando…» desde el primer momento: la
+    // comprobación de membresía de abajo también es red y puede tardar.
+    marcarInicio();
     // Fail-closed (#27): si esta cuenta es miembro de OTRA tienda y no
     // hay sesión de empleado legítima en este teléfono, sincronizar
     // subiría los datos de esta tienda bajo el uid ajeno. Antes solo
@@ -622,7 +637,6 @@ export const useNubeStore = defineStore('nube', () => {
         return false;
       }
     }
-    marcarInicio();
     try {
       const cliente = opciones.cliente ?? clienteNubeDe(await supabase());
       const r = await sincronizarNube({ db, seg: seguimiento }, cliente);
@@ -686,7 +700,7 @@ export const useNubeStore = defineStore('nube', () => {
    * de siempre. Sin equipo no hay selector: la nube sigue como antes.
    * Devuelve por dónde se sincronizó: 'local' | 'nube' | 'sin-conexion'.
    */
-  async function sincronizarPorCamino(): Promise<'local' | 'nube' | 'sin-conexion'> {
+  async function sincronizarPorCamino(): Promise<'local' | 'nube' | 'sin-conexion' | 'error'> {
     try {
       const { useRedTiendaStore } = await import('./useRedTiendaStore');
       const red = useRedTiendaStore();
@@ -698,8 +712,7 @@ export const useNubeStore = defineStore('nube', () => {
       Log.warn('nube: el selector de camino falló, se usa la nube', e);
     }
     if (!sesionCorreo.value) return 'sin-conexion';
-    await sincronizarAhora({ origen: 'manual' });
-    return 'nube';
+    return (await sincronizarAhora({ origen: 'manual' })) ? 'nube' : 'error';
   }
 
   /**
@@ -726,6 +739,7 @@ export const useNubeStore = defineStore('nube', () => {
 
   return {
     sesionCorreo,
+    sesionGuardadaCorreo,
     sesionComprobada,
     sesionPendiente,
     sesionMetodo,

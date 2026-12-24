@@ -57,6 +57,33 @@ describe('arranque en frío: sesión guardada y sin red', () => {
   });
 });
 
+describe('arranque en frío: indicador desde el estado guardado, sin esperar red', () => {
+  it('con correo guardado y última sync de hoy dice «Al día · hoy HH:MM» al instante', async () => {
+    localStorage.setItem('tp-nube-sesion', JSON.stringify({ access_token: 'x', user: { email: 'dueno@example.com' } }));
+    setActivePinia(createPinia());
+    const nube = useNubeStore();
+    // Sin restaurar contra la red: el correo sale de lo guardado.
+    expect(nube.sesionCorreo).toBeNull();
+    expect(nube.sesionGuardadaCorreo).toBe('dueno@example.com');
+    nube.ultimaSync = new Date().toISOString();
+    expect(nube.estado).toBe('al-dia');
+    const w = mount(SyncIndicador, { props: { online: true } });
+    expect(w.attributes('data-estado')).toBe('al-dia');
+    expect(w.text()).toMatch(/Al día · hoy \d{2}:\d{2}/);
+    w.unmount();
+  });
+
+  it('con correo guardado y sin sync previa dice «Sin sincronizar», no «Comprobando»', () => {
+    localStorage.setItem(
+      'tp-nube-sesion',
+      JSON.stringify({ currentSession: { user: { email: 'dueno@example.com' } } })
+    );
+    setActivePinia(createPinia());
+    const nube = useNubeStore();
+    expect(nube.estado).toBe('sin-sincronizar');
+  });
+});
+
 describe('arranque en frío: sin sesión de verdad', () => {
   it('sin nada guardado dice «Sin sesión» desde el primer pintado', () => {
     const nube = useNubeStore();

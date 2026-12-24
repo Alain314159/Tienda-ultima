@@ -140,6 +140,33 @@ export function haySesionNubeGuardada(): boolean {
   }
 }
 
+/**
+ * Correo de la sesión guardada, leído en local sin tocar la red
+ * (2026-12-23): el indicador de sincronización resuelve al instante
+ * desde el estado guardado («Al día · hoy HH:MM») en vez de esperar a
+ * que la primera vuelta restaure la sesión contra Supabase. Solo se
+ * lee el correo para pintar estado; la sesión de verdad la sigue
+ * validando `restaurarSesionNube` antes de sincronizar. Formatos:
+ * el actual de supabase-js (`{ user: { email } }`) y el antiguo
+ * (`{ currentSession: { user: { email } } }`). Cualquier otra cosa
+ * devuelve `null` y el indicador dice «Comprobando sesión…».
+ */
+export function correoSesionGuardada(): string | null {
+  try {
+    if (typeof localStorage === 'undefined') return null;
+    const crudo = localStorage.getItem(CLAVE_SESION_NUBE);
+    if (!crudo) return null;
+    const datos = JSON.parse(crudo) as {
+      user?: { email?: unknown };
+      currentSession?: { user?: { email?: unknown } };
+    };
+    const correo = datos?.user?.email ?? datos?.currentSession?.user?.email;
+    return typeof correo === 'string' && correo.includes('@') && correo.length <= 320 ? correo : null;
+  } catch {
+    return null;
+  }
+}
+
 let cliente: Promise<SupabaseClient> | null = null;
 
 /** Cliente de Supabase, creado la primera vez que hace falta (no pesa en el arranque). */

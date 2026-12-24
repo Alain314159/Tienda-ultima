@@ -51,7 +51,7 @@
     >
       <div class="pull-spinner" :class="{ spin: refrescando || pullDist >= 70 }"></div>
       <span>{{
-        refrescando ? 'Actualizando...' : pullDist >= 70 ? 'Suelta para actualizar' : 'Desliza para actualizar'
+        refrescando ? 'Sincronizando…' : pullDist >= 70 ? 'Suelta para sincronizar' : 'Desliza para sincronizar'
       }}</span>
     </div>
 
@@ -619,6 +619,7 @@ async function sincronizarAhoraEmpleado(): Promise<void> {
   const por = await nube.sincronizarPorCamino();
   if (por === 'local') toastMsg('Sincronizado por WiFi local.', TOAST.OK);
   else if (por === 'nube') toastMsg('Sincronizado por nube.', TOAST.OK);
+  else if (por === 'error') toastMsg('No se pudo sincronizar. Revisa la conexión e inténtalo de nuevo.', TOAST.WARN);
   else toastMsg('Sin conexión: tus ventas quedan en cola y se pasarán solas.', TOAST.WARN);
 }
 
