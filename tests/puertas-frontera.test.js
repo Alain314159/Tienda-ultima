@@ -105,6 +105,9 @@ describe('frontera de datos: tipos estrictos y obligatorios', () => {
       }).ok
     ).toBe(false);
     expect(parsearDatosFila('empleados', { nombre: 'Ana', pinHash: '', activo: 'false' }).ok).toBe(false);
+    // Era antigua sin activo: entra activo, no revocado permanente.
+    expect(parsearDatosFila('empleados', { nombre: 'Ana' }).datos.activo).toBe(true);
+    expect(parsearDatosFila('empleados', { nombre: 'Ana', activo: false }).datos.activo).toBe(false);
   });
 
   it('fecha como número/array no pasa; creadoEn como texto no pasa', () => {

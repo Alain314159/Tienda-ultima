@@ -718,6 +718,11 @@ export function parsearDatosFila(tabla: string, datos: unknown): ResultadoParseo
     return { ok: false, motivo: motivoDeIssue(tabla, issue, datos as Record<string, unknown>) };
   }
   const limpios = limpiarClavesPeligrosas(r.data as Record<string, unknown>);
+  // Empleado de era antigua sin marca: activo (un revocado real trae
+  // false explícito); sin esto los lectores lo ven revocado permanente.
+  if (tabla === 'empleados' && (limpios.activo === undefined || limpios.activo === null || limpios.activo === '')) {
+    limpios.activo = true;
+  }
   if (tabla === 'cierres' && !limpios.periodo && !limpios.fecha && !limpios.fechaCierre) {
     return { ok: false, motivo: 'cierre sin período ni fecha' };
   }
