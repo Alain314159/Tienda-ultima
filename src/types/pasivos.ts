@@ -181,9 +181,20 @@ export function estadoAvisoPasivo(p: Pasivo, hoy: string): 'vencido' | 'proximo'
   return dia <= limite ? 'proximo' : 'al-dia';
 }
 
+/** Partes [año, mes, día] de un YYYY-MM-DD; null si no trae las tres. */
+function partesDia(dia: string): [number, number, number] | null {
+  const [y, mo, d] = dia.split('-').map(Number);
+  if (y === undefined || mo === undefined || d === undefined) return null;
+  return [y, mo, d];
+}
+
 /** Suma días de calendario a un YYYY-MM-DD (aritmética local, sin UTC). */
 export function sumarDias(dia: string, dias: number): string {
-  const [y, mo, d] = dia.split('-').map(Number);
+  const partes = partesDia(dia);
+  // Sin las tres partes no es un día: se devuelve tal cual, sin
+  // inventar una fecha a partir de un dato corrupto.
+  if (!partes) return dia;
+  const [y, mo, d] = partes;
   const f = new Date(y, mo - 1, d + dias);
   return formatearDia(f);
 }
@@ -205,7 +216,9 @@ export function formatearDia(f: Date): string {
  */
 export function siguienteVencimiento(dia: string, periodicidad: PeriodicidadPasivo): string {
   if (periodicidad === 'semanal') return sumarDias(dia, 7);
-  const [y, mo, d] = dia.split('-').map(Number);
+  const partes = partesDia(dia);
+  if (!partes) return dia;
+  const [y, mo, d] = partes;
   const destino = new Date(y, mo, 1); // mes siguiente (mo es 1-12, índice = mes siguiente)
   const ultimoDia = new Date(destino.getFullYear(), destino.getMonth() + 1, 0).getDate();
   destino.setDate(Math.min(d, ultimoDia));

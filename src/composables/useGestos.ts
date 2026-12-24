@@ -182,8 +182,9 @@ export function useGestos(router: Router, secActual: () => string, target: Ref<H
       !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable);
     if (esInput) return;
 
-    if (window.scrollY <= 0) {
-      _pullStartY = e.touches[0].clientY;
+    const toque = e.touches[0];
+    if (toque && window.scrollY <= 0) {
+      _pullStartY = toque.clientY;
       _pulling = true;
     }
   }
@@ -195,8 +196,9 @@ export function useGestos(router: Router, secActual: () => string, target: Ref<H
       pullDist.value = 0;
       return;
     }
-    if (_pulling) {
-      const dy = e.touches[0].clientY - _pullStartY;
+    const toque = e.touches[0];
+    if (_pulling && toque) {
+      const dy = toque.clientY - _pullStartY;
       if (dy > 0) pullDist.value = Math.min(dy, 90);
     }
   }

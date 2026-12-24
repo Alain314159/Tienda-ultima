@@ -18,7 +18,7 @@ import { aplicarLotesEnBD, calcFIFO, simularLotes, consumirSimulado } from '../s
 import { TOAST, VENTANA_DESHACER_COBRO_MS } from '../constants';
 import { toastMsg } from '../utils/toast';
 import { conWatchdogVerificado, type OpcionesWatchdogVerificado } from '../utils/watchdog';
-import type { MetodoPagoVenta } from '../types';
+import type { ItemCarrito, MetodoPagoVenta } from '../types';
 import { precioConDescuento, diferenciaCobroDeVenta, saldoPendienteDe } from '../types';
 import { useUIStore } from '../stores/useUIStore';
 import { useVentasStore } from '../stores/useVentasStore';
@@ -459,7 +459,9 @@ export function useCobro() {
       // cantidad tecleada sin blur (0.123456) guardaba el ítem con
       // ese valor y los lotes con 0.1235, y la anulación/devolución
       // dejaba de cuadrar. Fracción solo por peso o venta rápida.
-      const cantidades: number[] = [];
+      // Línea y cantidad canónica viajan juntas: la segunda pasada
+      // no re-indexa el carrito ni un arreglo paralelo por posición.
+      const lineasValidadas: { it: ItemCarrito; cantidad: number }[] = [];
       for (const it of ventasStore.carrito) {
         const r = normalizarCantidadVenta(it.cant, !!it.ventaRapida || ventasStore.esPorPeso(it.productoId));
         if (!r.ok) {
@@ -469,7 +471,7 @@ export function useCobro() {
               : 'La cantidad de "' + it.nombre + '" no es válida: debe ser mayor que 0'
           );
         }
-        cantidades.push(r.cantidad);
+        lineasValidadas.push({ it, cantidad: r.cantidad });
         const pr = nDinero(it.precio);
         if (!isFinite(pr) || pr <= 0)
           throw new Error('El precio de "' + it.nombre + '" no es válido: debe ser mayor que 0');
@@ -490,9 +492,7 @@ export function useCobro() {
       // producto a distinto precio consumen lotes en orden, sin
       // contar los mismos lotes viejos dos veces.
       const lotesSimulados = simularLotes(lotesStore.lotes);
-      for (let idx = 0; idx < ventasStore.carrito.length; idx++) {
-        const it = ventasStore.carrito[idx];
-        const c = cantidades[idx];
+      for (const { it, cantidad: c } of lineasValidadas) {
         const prCat = nDinero(it.precio);
         // `it.precio` es lo cobrado (la UI edita ese campo y nadie
         // escribe `it.descuento`): el descuento se DERIVA solo aquí,

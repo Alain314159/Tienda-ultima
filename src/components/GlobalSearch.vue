@@ -535,9 +535,10 @@ function teclaBusqueda(e: KeyboardEvent) {
     seleccionado.value = Math.max(seleccionado.value - 1, 0);
     return;
   }
-  if (e.key === 'Enter' && seleccionado.value >= 0 && resultados.value[seleccionado.value]) {
+  const elegido = seleccionado.value >= 0 ? resultados.value[seleccionado.value] : undefined;
+  if (e.key === 'Enter' && elegido) {
     e.preventDefault();
-    irResultado(resultados.value[seleccionado.value]);
+    irResultado(elegido);
   }
 }
 
