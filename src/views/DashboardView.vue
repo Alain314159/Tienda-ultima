@@ -15,6 +15,7 @@
         inputmode="decimal"
         step="0.01"
         placeholder="Monto"
+        autocomplete="off"
       />
       <button class="btn pri" :disabled="guardandoDineroInicial" @click="guardarDineroInicial">
         {{ guardandoDineroInicial ? 'Guardando…' : 'Registrar efectivo inicial' }}

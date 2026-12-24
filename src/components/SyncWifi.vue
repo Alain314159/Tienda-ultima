@@ -186,6 +186,9 @@ const {
               readonly
               aria-label="Código de este teléfono para compartir por WiFi"
               @focus="seleccionar"
+              autocorrect="off"
+              autocapitalize="off"
+              spellcheck="false"
             />
             <button class="sync-boton sync-secundario" type="button" @click="abrirPegar">Pegar la respuesta</button>
           </template>
@@ -221,6 +224,9 @@ const {
               readonly
               aria-label="Código de este teléfono para compartir por WiFi"
               @focus="seleccionar"
+              autocorrect="off"
+              autocapitalize="off"
+              spellcheck="false"
             />
           </template>
         </template>
@@ -302,6 +308,9 @@ const {
             rows="5"
             placeholder="TP1…"
             aria-label="Pega aquí el código del otro teléfono"
+            autocorrect="off"
+            autocapitalize="off"
+            spellcheck="false"
           />
           <button class="sync-boton" type="button" @click="conectarPegado">Conectar</button>
           <button class="sync-boton sync-secundario" type="button" @click="reiniciar">Cancelar</button>

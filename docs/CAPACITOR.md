@@ -52,7 +52,7 @@ Plugins que NO se usan (no instalar): `@capgo/capacitor-updater`
   `webDir`: `dist` (el build web se copia a `android/` con `cap sync`).
 - `server.androidScheme`: `https` (el WebView sirve la app por
   `https://localhost`, no `http`).
-- `android.allowMixedContent`: `false` · `captureInput`: `true` ·
+- `android.allowMixedContent`: `false` · `captureInput`: `false` (oleada APK 2026-12-23: no capturar la entrada del WebView) ·
   `webContentsDebuggingEnabled`: `false` (en release; en debug
   Capacitor lo activa solo).
 - `plugins.CapacitorHttp.enabled`: `true`.

@@ -24,6 +24,7 @@
         :value="conteo[d] ?? ''"
         placeholder="0"
         @input="alCambiar(d, ($event.target as HTMLInputElement).value)"
+        autocomplete="off"
       />
       <button type="button" class="link-btn u-96049136" :aria-label="'Sumar un billete de ' + fmt(d)" @click="sumar(d)">
         +1

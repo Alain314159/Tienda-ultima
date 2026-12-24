@@ -112,7 +112,7 @@
               {{ buscando ? 'Buscando…' : 'Buscar actualizaciones' }}
             </button>
             <button v-if="usaBundleOta" class="btn ghost" @click="volverApk" :disabled="ocupado">
-              Volver a la versión del APK
+              Volver a la versión anterior
             </button>
           </div>
           <div class="u-60351281" v-if="mensajeOta">
@@ -206,7 +206,7 @@ import {
   pausarDescarga,
   rechazarDescargaDatos,
   versionInstalada,
-  volverVersionApk,
+  volverVersionAnterior,
   type ManifiestoOta,
 } from '../sync/ota';
 import { esNativo } from '../services/platform';
@@ -416,19 +416,23 @@ function pausar() {
 
 async function volverApk() {
   ui.confirmar({
-    titulo: 'Volver a la versión del APK',
+    titulo: 'Volver a la versión anterior',
     tono: 'warn',
-    msg: 'Se olvidará la actualización OTA y la app volverá a la versión instalada con el APK al reiniciar. ¿Seguro?',
+    msg: 'La app volverá a la versión anterior que funcionaba bien al reiniciar. Si no queda ninguna guardada, volverá a la versión instalada con el APK. ¿Seguro?',
     onOk: async () => {
       ocupado.value = true;
       try {
-        if (await volverVersionApk()) {
+        const vuelta = await volverVersionAnterior();
+        if (vuelta) {
           manifiesto.value = null;
           pausado.value = false;
-          mensajeOta.value = 'Se volverá a la versión del APK al reiniciar la app.';
-          toastMsg('Se volverá a la versión del APK al reiniciar');
+          mensajeOta.value =
+            vuelta.destino === 'anterior'
+              ? `Se volverá a la versión ${vuelta.version} al reiniciar la app.`
+              : 'Se volverá a la versión del APK al reiniciar la app.';
+          toastMsg('Se volverá a la versión anterior al reiniciar');
         } else {
-          mensajeOta.value = 'No se pudo volver a la versión del APK.';
+          mensajeOta.value = 'No se pudo volver a la versión anterior.';
         }
       } finally {
         ocupado.value = false;

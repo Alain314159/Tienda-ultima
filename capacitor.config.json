@@ -7,7 +7,7 @@
   },
   "android": {
     "allowMixedContent": false,
-    "captureInput": true,
+    "captureInput": false,
     "webContentsDebuggingEnabled": false
   },
   "plugins": {
@@ -27,7 +27,7 @@
       "publicKey": "-----BEGIN PUBLIC KEY-----MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAkYNo4BWh20+khjEE+9JenkpSwJHB/cmFa+tEGiv2piTQHaLkVi6qKuwcUheH6oxZP8ktrWXWANdvOPmi7ArFjWGpTYQNinDt5v65TkHzoioajU2sG+gqyfqIY8XW8DH/QHjKJq2VPRx+3OvngV+wM+jFtgmg8rIWYLafdre/T2jm29VvzWI0+PA9Vmt4NNrms99p8H/xldIDiNlN1j4Mp0SqZp2446wXoSEAdXZddPIZROILIjdDUsVij4MoFBObEAVA+chE/qg+g57hxDPdpaU0QAbuTui6v1eStGcNXyb1H5uP7BMS61DZbkxwFQwWXXIGBuG5dJdLeJ0g0uZL1wIDAQAB-----END PUBLIC KEY-----",
       "readyTimeout": 10000,
       "autoBlockRolledBackBundles": true,
-      "autoDeleteBundles": true
+      "autoDeleteBundles": false
     }
   }
 }

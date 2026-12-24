@@ -123,6 +123,9 @@
                 maxlength="6"
                 inputmode="numeric"
                 autocomplete="new-password"
+                autocapitalize="off"
+                autocorrect="off"
+                spellcheck="false"
               />
               <label class="u-afb8544d" for="aj-pin-repite">Repite el PIN</label>
               <input
@@ -133,6 +136,9 @@
                 maxlength="6"
                 inputmode="numeric"
                 autocomplete="new-password"
+                autocapitalize="off"
+                autocorrect="off"
+                spellcheck="false"
               />
               <div class="u-385e992d" v-if="errorPin" role="alert">{{ errorPin }}</div>
               <button class="btn pri" type="button" data-accion="guardar-pin" @click="guardarPinNuevo">
@@ -352,6 +358,7 @@
                 inputmode="numeric"
                 min="0"
                 @change="guardarCfg"
+                autocomplete="off"
               />
             </div>
             <div class="u-bdfb3808">El número que se pone solo al crear un producto nuevo.</div>
@@ -413,6 +420,7 @@
                   inputmode="numeric"
                   min="1"
                   @change="guardarCfg"
+                  autocomplete="off"
                 />
               </div>
               <div class="aviso-ayuda">
@@ -428,6 +436,7 @@
                   inputmode="numeric"
                   min="1"
                   @change="guardarCfg"
+                  autocomplete="off"
                 />
               </div>
               <div class="aviso-ayuda">Avisar si hay más de {{ cfg.umbralMermasSemana }} mermas en una semana.</div>
@@ -441,6 +450,7 @@
                   inputmode="numeric"
                   min="1"
                   @change="guardarCfg"
+                  autocomplete="off"
                 />
               </div>
               <div class="aviso-ayuda">Avisar si hay más de {{ cfg.umbralFaltantesMes }} faltantes en un mes.</div>
@@ -454,6 +464,7 @@
                   inputmode="numeric"
                   min="1"
                   @change="guardarCfg"
+                  autocomplete="off"
                 />
               </div>
               <div class="aviso-ayuda">Avisar si hay más de {{ cfg.umbralSobrantesMes }} sobrantes en un mes.</div>
@@ -467,6 +478,7 @@
                   inputmode="numeric"
                   min="1"
                   @change="guardarCfg"
+                  autocomplete="off"
                 />
               </div>
               <div class="aviso-ayuda">
@@ -483,6 +495,7 @@
                   inputmode="numeric"
                   min="7"
                   @change="guardarCfg"
+                  autocomplete="off"
                 />
               </div>
               <div class="aviso-ayuda">
@@ -499,6 +512,7 @@
                   min="0"
                   max="100"
                   @change="guardarCfg"
+                  autocomplete="off"
                 />
               </div>
               <div class="aviso-ayuda">

@@ -79,6 +79,7 @@
             inputmode="decimal"
             step="0.01"
             placeholder="Precio de venta"
+            autocomplete="off"
           />
           <!-- Favorito (#7, lote N1): aparece en la fila de favoritos de
                Ventas para venderlo con un toque. También se marca con la
@@ -104,6 +105,7 @@
               inputmode="decimal"
               step="0.1"
               placeholder="Stock mín."
+              autocomplete="off"
             />
             <label class="fld-label" for="prod-unidad">Unidad (opcional)</label>
             <input
@@ -137,6 +139,7 @@
               autocorrect="off"
               autocapitalize="off"
               spellcheck="false"
+              autocomplete="off"
             />
 
             <label class="fld-label" for="prod-nota">Nota interna (opcional)</label>
@@ -304,6 +307,7 @@
             inputmode="decimal"
             step="0.01"
             :placeholder="String(g.precio)"
+            autocomplete="off"
           />
           <button type="button" class="btn ok" @click="guardarPrecioFila(g)">Guardar precio</button>
         </div>

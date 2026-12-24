@@ -98,6 +98,7 @@
             step="0.01"
             placeholder="Precio de venta"
             @keyup.enter="guardarPrecioVenta"
+            autocomplete="off"
           />
           <button type="button" class="btn ok" :disabled="guardandoPrecioVenta" @click="guardarPrecioVenta">
             {{ guardandoPrecioVenta ? 'Guardando…' : 'Guardar precio' }}
@@ -144,6 +145,7 @@
               step="0.001"
               placeholder="Cantidad"
               @input="preguntaInterruptor = null"
+              autocomplete="off"
             />
           </div>
           <div>
@@ -156,6 +158,7 @@
               step="0.01"
               :placeholder="compraForm.costoTotal ? 'Costo total' : 'Costo por unidad'"
               @input="preguntaInterruptor = null"
+              autocomplete="off"
             />
           </div>
         </div>
@@ -209,6 +212,7 @@
             inputmode="decimal"
             step="0.01"
             placeholder="Monto"
+            autocomplete="off"
           />
           <button type="button" class="btn ok" :disabled="metiendoDinero" @click="meterDineroAhora">
             {{ metiendoDinero ? 'Añadiendo…' : 'Añadir inversión ahora' }}

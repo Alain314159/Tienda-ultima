@@ -83,6 +83,7 @@
             step="0.001"
             min="0"
             placeholder="Cantidad"
+            autocomplete="off"
           />
         </div>
         <div>
@@ -104,6 +105,7 @@
         inputmode="decimal"
         step="0.01"
         placeholder="Costo unit. del sobrante"
+        autocomplete="off"
       />
       <button class="btn warn" @click="registrarAjuste()" :disabled="guardandoAjuste">
         <icon name="package" :size="16" color="#fff"></icon>

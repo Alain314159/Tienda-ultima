@@ -32,9 +32,10 @@
         class="u-95d0ec08"
         id="aj-telefonos"
         v-model="cfg.contactoTelefonos"
-        type="text"
+        type="tel"
         placeholder="Ej.: 00000000 · 00000000"
         @change="guardarCfg"
+        autocomplete="tel"
       />
     </div>
     <div class="set-row">
@@ -43,9 +44,14 @@
         class="u-95d0ec08"
         id="aj-grupo-wa"
         v-model="cfg.contactoGrupoWa"
-        type="text"
+        type="url"
         placeholder="https://chat.whatsapp.com/..."
         @change="guardarCfg"
+        inputmode="url"
+        autocomplete="off"
+        autocorrect="off"
+        autocapitalize="off"
+        spellcheck="false"
       />
     </div>
   </div>

@@ -97,13 +97,13 @@ beforeEach(() => {
 });
 
 describe('O1: config LiveUpdate en capacitor.config.json', () => {
-  it('tiene publicKey RSA, readyTimeout 10 s, bloqueo de rollback y borrado automático', () => {
+  it('tiene publicKey RSA, readyTimeout 10 s, bloqueo de rollback y conservación del último bueno', () => {
     const config = JSON.parse(readFileSync(join(RAIZ, 'capacitor.config.json'), 'utf8'));
     const lu = config.plugins?.LiveUpdate;
     expect(lu).toBeDefined();
     expect(lu.readyTimeout).toBe(10000);
     expect(lu.autoBlockRolledBackBundles).toBe(true);
-    expect(lu.autoDeleteBundles).toBe(true);
+    expect(lu.autoDeleteBundles).toBe(false); // oleada APK: se conserva el último bueno y se poda a 2
     // Clave pública PEM válida (RSA 2048: DER de 294 bytes, empieza en SEQUENCE).
     expect(typeof lu.publicKey).toBe('string');
     expect(lu.publicKey.startsWith('-----BEGIN PUBLIC KEY-----')).toBe(true);

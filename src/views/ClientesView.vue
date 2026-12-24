@@ -23,6 +23,7 @@
             type="tel"
             maxlength="30"
             placeholder="Teléfono"
+            autocomplete="tel"
           />
         </div>
         <div class="u-4d1411da">
@@ -48,6 +49,7 @@
             inputmode="decimal"
             maxlength="12"
             placeholder="Vacío = sin límite"
+            autocomplete="off"
           />
           <p class="u-3e0d30a7">
             Tope de lo que puede deber en fiados. Si una venta fiada lo supera, la app avisa y

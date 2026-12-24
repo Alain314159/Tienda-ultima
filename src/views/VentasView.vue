@@ -184,6 +184,7 @@
                 type="text"
                 inputmode="decimal"
                 placeholder="Precio"
+                autocomplete="off"
               />
             </div>
             <div>
@@ -194,6 +195,7 @@
                 type="text"
                 inputmode="decimal"
                 placeholder="0 si no aplica"
+                autocomplete="off"
               />
             </div>
             <div class="u-0874e721">
@@ -241,6 +243,7 @@
                   :placeholder="ventasStore.esPorPeso(it.productoId) ? 'Ej. 0.5' : ''"
                   @input="ventasStore.actualizarCantidadInput(it, ($event.target as HTMLInputElement).value)"
                   @blur="ventasStore.validarCant(it)"
+                  autocomplete="off"
                 />
                 <button
                   type="button"
@@ -271,6 +274,7 @@
                 @input="it.precio = ($event.target as HTMLInputElement).value"
                 @focus="enfocarPrecio(it, $event)"
                 @blur="validarPrecio(it, precioPrevio)"
+                autocomplete="off"
               />
             </div>
           </div>
