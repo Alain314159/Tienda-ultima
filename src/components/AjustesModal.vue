@@ -159,6 +159,10 @@
               </div>
             </div>
 
+            <CambioTelefonoGuia
+              :ocupado="backup.exportando || backup.importando || backup.comprobando"
+              @accion="accionGuiaCambioTelefono"
+            />
             <button
               class="btn pri"
               :disabled="backup.exportando || backup.importando"
@@ -673,6 +677,7 @@ import { toastMsg } from '../utils/toast';
 import { teclaActiva } from '../utils/teclado';
 import AjustesTiendaPantalla from './ajustes/AjustesTiendaPantalla.vue';
 import FilaActualizaciones from './FilaActualizaciones.vue';
+import CambioTelefonoGuia from './CambioTelefonoGuia.vue';
 import { TOAST } from '../constants';
 // Versión real desde package.json (recorte 2026-12-22): antes Acerca de
 // decía «Versión 6.0» a mano y quedó falsa al subir a 7.2.0.
@@ -740,6 +745,12 @@ function onOpenChange(open: boolean) {
 async function instalar(): Promise<void> {
   const aceptado = await instalarApp();
   toastMsg(aceptado ? 'Instalando Tienda Pro…' : 'Puedes instalarla cuando quieras desde Ajustes → Mantenimiento');
+}
+
+function accionGuiaCambioTelefono(accion: 'exportar' | 'comprobar' | 'importar') {
+  if (accion === 'exportar') elegirExportar.value = true;
+  else if (accion === 'comprobar') backup.triggerComprobar();
+  else backup.triggerImport();
 }
 
 function exportarElegido(cifrado: boolean) {

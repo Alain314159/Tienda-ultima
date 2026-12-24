@@ -28,16 +28,17 @@
         </div>
         <div class="u-4d1411da">
           <label class="u-4f571e53" for="cliente-notas">Notas (opcional)</label>
-          <input
+          <textarea
             class="u-16000cc0"
             id="cliente-notas"
             v-model="edicion.notas"
-            type="text"
-            maxlength="120"
-            placeholder="Notas"
+            maxlength="500"
+            rows="3"
+            placeholder="Notas internas: cómo paga, dónde vive, qué acordaron…"
             autocorrect="on"
             autocapitalize="sentences"
-          />
+          ></textarea>
+          <p class="u-3e0d30a7">Solo para ti: no sale en recibos ni en recordatorios.</p>
         </div>
         <div class="u-4d1411da">
           <label class="u-4f571e53" for="cliente-limite">Límite de crédito (opcional)</label>
@@ -53,12 +54,28 @@
           />
           <p class="u-3e0d30a7">
             Tope de lo que puede deber en fiados. Si una venta fiada lo supera, la app avisa y
-            {{ CUENTAS_EMPLEADOS_ACTIVO ? 'el jefe decide' : 'tú decides' }} si la permite.
+            {{ CUENTAS_EMPLEADOS_ACTIVO ? 'el jefe decide' : 'tú decides' }} si la permite: nunca bloquea sin salida
+            (puedes permitirla, cobrarla en efectivo o fiar solo una parte).
+          </p>
+          <p v-if="seleccionado.limiteCredito" class="u-3e0d30a7" data-estado-limite>
+            <template v-if="estadoLimiteSeleccionado.estado === 'excedido'">
+              Ya supera su límite de {{ fmt(seleccionado.limiteCredito) }} por
+              {{ fmt(Math.abs(estadoLimiteSeleccionado.margen)) }}. La próxima venta fiada pedirá tu confirmación.
+            </template>
+            <template v-else-if="estadoLimiteSeleccionado.estado === 'cerca'">
+              Está cerca de su límite de {{ fmt(seleccionado.limiteCredito) }}: le quedan
+              {{ fmt(estadoLimiteSeleccionado.margen) }} de margen.
+            </template>
+            <template v-else>
+              Límite {{ fmt(seleccionado.limiteCredito) }} · margen disponible
+              {{ fmt(estadoLimiteSeleccionado.margen) }}.
+            </template>
           </p>
         </div>
         <button class="btn ok" :disabled="guardandoEdicion" @click="guardarEdicion">
           {{ guardandoEdicion ? 'Guardando…' : 'Guardar datos' }}
         </button>
+        <HistorialCambiosRegistro tabla="clientes" :registro-id="seleccionado.id" />
         <button v-if="pendientesCliente >= 2" class="btn ok" @click="clienteAbonoTotal = seleccionado">
           Abonar a la deuda total ({{ fmt(clientesStore.saldoDe(seleccionado.id)) }})
         </button>
@@ -245,6 +262,14 @@
               <span v-if="c.telefono"> · {{ c.telefono }}</span>
             </div>
             <div v-if="c.notas" class="det">{{ c.notas }}</div>
+            <div v-if="c.limiteCredito && estadoLimiteDe(c).estado !== 'con-margen'" class="det">
+              <b class="neg" v-if="estadoLimiteDe(c).estado === 'excedido'">
+                Supera su límite de {{ fmt(c.limiteCredito) }}
+              </b>
+              <span v-else
+                >Cerca de su límite de {{ fmt(c.limiteCredito) }} (margen {{ fmt(estadoLimiteDe(c).margen) }})</span
+              >
+            </div>
           </div>
           <span class="link-btn">Ver ficha →</span>
         </div>
@@ -299,7 +324,8 @@ import { fmt, fmtFH } from '../utils/formato';
 import { generarTextoRecordatorioCliente } from '../utils/whatsapp';
 import type { Cliente, Fiado } from '../types';
 import { abonadoDe, estadoFiadoDe } from '../types';
-import { useClientesStore } from '../stores/useClientesStore';
+import { useClientesStore, estadoLimiteCredito } from '../stores/useClientesStore';
+import HistorialCambiosRegistro from '../components/HistorialCambiosRegistro.vue';
 import { useUIStore } from '../stores/useUIStore';
 import { useFiadosStore, saldoPendienteDe, esFiadoVencido, diasSinVencimientoDe } from '../stores/useFiadosStore';
 import { useConfigStore } from '../stores/useConfigStore';
@@ -395,6 +421,14 @@ const fiadosClienteHayMas = computed(() => pagFiadosCliente.hayMas(fiadosCliente
 const fiadosClienteRestantes = computed(() => pagFiadosCliente.restantes(fiadosCliente.value));
 watch(idActual, () => pagFiadosCliente.reset());
 const edicion = ref({ telefono: '', notas: '', limiteCredito: '' });
+const estadoLimiteSeleccionado = computed(() =>
+  seleccionado.value
+    ? estadoLimiteCredito(clientesStore.saldoDe(seleccionado.value.id), seleccionado.value.limiteCredito)
+    : { estado: 'sin-limite' as const, margen: 0 }
+);
+function estadoLimiteDe(c: Cliente) {
+  return estadoLimiteCredito(clientesStore.saldoDe(c.id), c.limiteCredito);
+}
 const guardandoEdicion = ref(false);
 
 async function cargarFichaDesdeRuta() {
