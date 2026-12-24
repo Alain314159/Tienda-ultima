@@ -91,6 +91,7 @@ import { DialogRoot, DialogPortal, DialogOverlay, DialogContent, DialogTitle, Di
 import { nDinero } from '../utils/numero';
 import { fmt } from '../utils/formato';
 import type { Fiado } from '../types';
+import { estadoFiadoDe } from '../types';
 import {
   useFiadosStore,
   saldoPendienteDe,
@@ -263,7 +264,7 @@ async function confirmarAbono() {
     const esRetroactivo = !!fechaAbono.value && fechaAbono.value < hoyLocal();
     const textoDia = esRetroactivo ? 'Abono de ' + etiquetaFechaAbono.value + ' registrado: ' : 'Abono registrado: ';
     const textoPeriodo = avisoPeriodoActual ? ' Ese día cerraste el período: contará en el período actual.' : '';
-    if (actualizado.estado === 'pagado') {
+    if (estadoFiadoDe(actualizado) === 'pagado') {
       // Abono por el total = saldar: mismo camino, barra Deshacer
       // durable con la deuda total restante (#21) y [Recibo] en la
       // barra, sin toast «ya no debe nada» si le queda otra deuda.

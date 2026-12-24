@@ -17,7 +17,7 @@
  * teléfonos escriben la misma devolución y no duplican.
  */
 import type { Venta, ItemVenta, DevolucionVenta, LineaDevolucion, LoteUsado, MovCaja, Fiado } from '../../types';
-import { itemsVenta, devolucionesVenta, metodoPagoDeVenta } from '../../types';
+import { itemsVenta, devolucionesVenta, metodoPagoDeVenta, reconciliarFiado, saldoPendienteDe } from '../../types';
 import { n, m, q, nDinero } from '../../utils/numero';
 import { EPSILON_DINERO } from '../../utils/dinero';
 import { fmt } from '../../utils/formato';
@@ -294,7 +294,7 @@ export function crearAccionDevolver(deps: DepsDevoluciones) {
         diferenciaExtinguida = m(totalDevuelto - reembolsoCaja);
       } else if (metodoPago === 'fiado') {
         if (!fiado) throw new Error('Esta venta fiada no tiene su fiado registrado: revísala en Fiados');
-        const saldo = m(Math.max(0, n(fiado.total) - n(fiado.abonado)));
+        const saldo = saldoPendienteDe(fiado);
         reduccionFiado = m(Math.min(totalDevuelto, saldo));
         // Lo ya abonado por encima de lo que queda vuelve en efectivo.
         reembolsoCaja = m(totalDevuelto - reduccionFiado);
@@ -401,12 +401,10 @@ export function crearAccionDevolver(deps: DepsDevoluciones) {
       }
       if (fiado && reduccionFiado > 0) {
         const totalFiado = m(n(fiado.total) - reduccionFiado);
-        const saldo = m(Math.max(0, totalFiado - n(fiado.abonado)));
+        // Copias reconciliadas desde la fuente con el total nuevo
+        // (antes podía quedar pagado con saldo sub-centavo guardado).
         await db.fiados.put({
-          ...fiado,
-          total: totalFiado,
-          saldoPendiente: saldo,
-          estado: saldo <= EPSILON_DINERO ? 'pagado' : 'pendiente',
+          ...reconciliarFiado(fiado, { total: totalFiado }),
           actualizadoEn: Date.now(),
         });
       }

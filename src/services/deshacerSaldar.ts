@@ -18,6 +18,7 @@ import { P } from '../utils/persistencia';
 import { m, n } from '../utils/numero';
 import { EPSILON_DINERO } from '../utils/dinero';
 import type { AbonoFiado, Fiado } from '../types';
+import { estadoFiadoDe, saldoPendienteDe } from '../types';
 
 export const CLAVE_DESHACER_PENDIENTE = 'deshacerPendiente';
 /** Ventana para deshacer desde la barra: 10 minutos (constante única). */
@@ -141,8 +142,8 @@ export function validarDeshacerPendiente(
     return { ok: false, motivo: 'periodo-cerrado' };
   }
   if (!fiado) return { ok: false, motivo: 'fiado-no-existe' };
-  const saldo = m(n(fiado.total) - n(fiado.abonado));
-  if (fiado.estado !== 'pagado' || saldo > EPSILON_DINERO) return { ok: false, motivo: 'fiado-no-pagado' };
+  if (estadoFiadoDe(fiado) !== 'pagado' || saldoPendienteDe(fiado) > EPSILON_DINERO)
+    return { ok: false, motivo: 'fiado-no-pagado' };
   const abonos = fiado.abonos || [];
   const indice = abonos.findIndex((a) => a.id === p.abonoId);
   if (indice < 0) return { ok: false, motivo: 'abono-no-existe' };

@@ -46,7 +46,7 @@ import { saldoPendienteDe, nuevoFiado, deudaTotalCliente, maximoCorreccionAbono 
 import { calcularMontosReparto } from '../src/stores/useSociosStore';
 import { dividirSalidaDueno, sacosDueno } from '../src/stores/useCapitalStore';
 import { puedesSacarAhora, noEstaEnEfectivo } from '../src/services/puedesSacar';
-import { precioConDescuento } from '../src/types';
+import { estadoFiadoDe, precioConDescuento } from '../src/types';
 import { planReparacionEspejos, repararEspejosEnDatos } from '../src/services/repararEspejosCaja';
 import { DENOMINACIONES, totalBilletes, limpiarConteo, conteoVacio, sugerenciasRecibido } from '../src/utils/billetes';
 
@@ -872,8 +872,13 @@ describe('leyes: fiado cuadra (total = abonado + saldo)', () => {
         const referencia = { clienteId: refId, cliente: 'María' };
         const deuda = deudaTotalCliente(fiados, referencia);
         expect(deuda).toBeGreaterThanOrEqual(0);
+        // SSOT z17: pendiente es el estado derivado de la fuente, no la copia.
         expect(deuda).toBeLessThanOrEqual(
-          m(fiados.filter((f) => f.estado === 'pendiente').reduce((s, f) => s + Math.max(0, saldoPendienteDe(f)), 0))
+          m(
+            fiados
+              .filter((f) => estadoFiadoDe(f) === 'pendiente')
+              .reduce((s, f) => s + Math.max(0, saldoPendienteDe(f)), 0)
+          )
         );
         // Excluir un fiado nunca sube la deuda; excluir uno ajeno no la mueve.
         for (const f of fiados) {

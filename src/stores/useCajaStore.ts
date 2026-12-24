@@ -27,7 +27,7 @@ import { useComprasStore } from './useComprasStore';
 import { crearRegistroCargas } from './cargaPerezosa';
 import { agregadoVigente, agregadosArranque } from './agregadosArranque';
 import { cargaInicioFallida } from './cargaInicio';
-import { saldoCajaFresco } from '../services/saldoCaja';
+import { saldoCajaDeComponentes, saldoCajaFresco } from '../services/saldoCaja';
 import {
   claveIntencion,
   huellaDe,
@@ -244,11 +244,13 @@ export const useCajaStore = defineStore('caja', () => {
    * Saldo actual de caja (ver `saldoCajaDe` para la fórmula: es un saldo
    * ACUMULATIVO, no un total de período).
    */
-  // Oleada 4: el saldo se compone de los totales de cada store, que a
-  // su vez leen el agregado de arranque mientras su tabla no esté en
-  // memoria. La fórmula es la de `saldoCajaDe` (ini + aportes +
-  // efectivo − compras − retiros + arqueos), componente a componente:
-  // aportesTotal ya es «capital sin la fila inicial + socios activos».
+  // SSOT (z17): el saldo se compone de los totales de cada store, que
+  // a su vez leen el agregado de arranque mientras su tabla no esté
+  // en memoria, pero la fórmula no se reimplementa aquí:
+  // `saldoCajaDeComponentes` es la misma a la que delega
+  // `saldoCajaDe`, así la caja de pantalla y la fresca de la BD son
+  // el mismo número por construcción. aportesTotal ya es «capital
+  // sin la fila inicial + socios activos».
   const netoMovCaja = computed(() =>
     cargas.movCaja.cargado.value || movCaja.value.length > 0
       ? m(
@@ -258,14 +260,14 @@ export const useCajaStore = defineStore('caja', () => {
       : (agregadoVigente()?.movCaja.neto ?? 0)
   );
   const saldoCaja = computed(() =>
-    m(
-      n(useConfigStore().capitalInicial) +
-        useCapitalStore().aportesTotal +
-        useVentasStore().ventasEfectivoTotal -
-        useComprasStore().comprasTotal -
-        useCapitalStore().retirosTotal +
-        netoMovCaja.value
-    )
+    saldoCajaDeComponentes({
+      capitalInicial: n(useConfigStore().capitalInicial),
+      aportes: useCapitalStore().aportesTotal,
+      ventasEfectivo: useVentasStore().ventasEfectivoTotal,
+      compras: useComprasStore().comprasTotal,
+      retiros: useCapitalStore().retirosTotal,
+      netoMovCaja: netoMovCaja.value,
+    })
   );
 
   /**

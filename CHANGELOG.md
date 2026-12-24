@@ -12,6 +12,10 @@ La versión más reciente va primero. Fechas en ISO 8601 (`AAAA-MM-DD`).
 
 ## [Unreleased]
 
+### Changed
+
+- **Caja y fiado con fuente única (frente z17-datos-ssot, 2026-12-24):** el saldo de caja tiene una sola fórmula (`saldoCajaDe`): la pantalla la compone con los totales de cada store o el agregado de arranque y las validaciones la leen fresca de la BD, sin una segunda definición que pueda separarse entre Inicio, Caja y Resúmenes. En el fiado manda `total + abonos[]`; `abonado`, `saldoPendiente` y `estado` son copias derivadas que todo escritor reconcilia y ningún lector cree tal cual, así una copia vieja ya no esconde deuda en Fiados ni la inventa en Clientes, y el saldo de cada cliente se refresca al recargar fiados (tras abonar o saldar ya no queda la deuda vieja en la ficha). Lo cobrado antes del historial de abonos se conserva como base sin historial: no resucita deuda. Sin migración ni cambio de formato: respaldo y sync leen las mismas filas. Tests: `tests/ssot-caja-fiado.test.js` (8). No probado en teléfono real.
+
 ## [7.6.0] - 2026-12-24
 
 ### Added

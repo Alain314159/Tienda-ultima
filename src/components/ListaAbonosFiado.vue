@@ -84,6 +84,7 @@
  */
 import { ref, computed } from 'vue';
 import type { AbonoFiado, Fiado } from '../types';
+import { estadoFiadoDe } from '../types';
 import type { DatosCorreccionRegistro } from '../types/correcciones';
 import { motivosCorreccion } from '../types/correcciones';
 import { fmt, fmtFH } from '../utils/formato';
@@ -221,7 +222,7 @@ async function guardarCorreccion(datos: DatosCorreccionRegistro): Promise<void> 
         fmt(saldo) +
         (deudaTotal > saldo ? ' de este fiado (' + fmt(deudaTotal) + ' en total)' : '')
     );
-  } else if (res.fiado.estado === 'pagado') {
+  } else if (estadoFiadoDe(res.fiado) === 'pagado') {
     toastMsg(
       deudaTotal > 0
         ? 'Abono corregido: este fiado quedó pagado, pero ' +

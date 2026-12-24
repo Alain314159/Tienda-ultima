@@ -78,7 +78,7 @@
               <span v-else>{{ f.cliente }}</span>
             </div>
             <div class="det">
-              Venta {{ fmtFH(f.fechaVenta) }} · Total {{ fmt(f.total) }} · Abonado {{ fmt(f.abonado) }} ·
+              Venta {{ fmtFH(f.fechaVenta) }} · Total {{ fmt(f.total) }} · Abonado {{ fmt(abonadoDe(f)) }} ·
               <b class="neg">Debe {{ fmt(saldoPendienteDe(f)) }}</b>
             </div>
             <div class="det">
@@ -149,7 +149,7 @@
               <span v-else>{{ f.cliente }}</span>
             </div>
             <div class="det">
-              Venta {{ fmtFH(f.fechaVenta) }} · Total {{ fmt(f.total) }} · Abonado {{ fmt(f.abonado) }} ·
+              Venta {{ fmtFH(f.fechaVenta) }} · Total {{ fmt(f.total) }} · Abonado {{ fmt(abonadoDe(f)) }} ·
               <b class="u-39c5da7c">Debe {{ fmt(saldoPendienteDe(f)) }}</b>
             </div>
             <div v-if="f.fechaVencimiento" class="det">
@@ -265,6 +265,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { fmt, fmtFH } from '../utils/formato';
 import { generarTextoRecordatorioFiado } from '../utils/whatsapp';
 import type { Fiado } from '../types';
+import { abonadoDe, estadoFiadoDe } from '../types';
 import {
   useFiadosStore,
   saldoPendienteDe,
@@ -417,7 +418,7 @@ function abrirAbonoDesdeAviso() {
   const f = fiadosStore.fiados.find((x) => x.id === id);
   // La query se limpia al abrir: recargar no reabre el modal solo.
   void router?.replace({ name: 'fiados', query: {} });
-  if (f && f.estado === 'pendiente' && saldoPendienteDe(f) > 0) {
+  if (f && estadoFiadoDe(f) === 'pendiente' && saldoPendienteDe(f) > 0) {
     abrirAbono(f, saldoPendienteDe(f));
   }
 }

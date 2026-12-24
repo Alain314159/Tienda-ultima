@@ -18,7 +18,7 @@ import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
 import { conWatchdogVerificado, type OpcionesWatchdogVerificado } from '../utils/watchdog';
 import type { MetodoPagoVenta } from '../types';
-import { precioConDescuento, diferenciaCobroDeVenta } from '../types';
+import { precioConDescuento, diferenciaCobroDeVenta, saldoPendienteDe } from '../types';
 import { useUIStore } from '../stores/useUIStore';
 import { useVentasStore } from '../stores/useVentasStore';
 import { useLotesStore } from '../stores/useLotesStore';
@@ -720,7 +720,7 @@ export function useCobro() {
                   // igual que si se hubiera elegido de la lista, sobre lo
                   // que fía (la falta en el parcial, el total si no).
                   const fiadosCliente = await db.fiados.where('clienteId').equals(cliente.id).toArray();
-                  const saldo = m(fiadosCliente.reduce((sum, f) => sum + m(n(f.total) - n(f.abonado)), 0));
+                  const saldo = m(fiadosCliente.reduce((sum, f) => sum + saldoPendienteDe(f), 0));
                   const montoFiado = esParcial ? faltaReal : tot;
                   if (superaLimiteCredito(saldo, montoFiado, cliente.limiteCredito).excede) {
                     throw new Error(

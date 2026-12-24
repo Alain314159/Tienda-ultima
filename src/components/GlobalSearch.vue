@@ -70,6 +70,7 @@ import { DialogRoot, DialogPortal, DialogOverlay, DialogContent, DialogTitle, Di
 import { teclaActiva } from '../utils/teclado';
 import { plural, plegarAcentos, contienePlegado } from '../utils/texto';
 import { prepararIndice, buscarEnIndice } from '../utils/buscarProductos';
+import { estadoFiadoDe, saldoPendienteDe } from '../types';
 
 defineOptions({ name: 'GlobalSearch' });
 
@@ -107,6 +108,7 @@ interface Fiado {
   abonado: number;
   saldoPendiente?: number;
   estado: string;
+  abonos?: { monto: number }[];
 }
 interface EstadoBusqueda {
   productos?: Producto[];
@@ -245,7 +247,7 @@ const idxFiados = computed(() => {
   if (!ms) return null;
   ms.addAll(
     (st.value.fiados || [])
-      .filter((f) => f.estado === 'pendiente')
+      .filter((f) => estadoFiadoDe(f) === 'pendiente')
       .map((f) => ({ id: f.id, cliente: String(f.cliente || '') }))
   );
   return ms;
@@ -347,14 +349,16 @@ const resultados = computed(() => {
 
   idsEncontrados(
     idxFiados.value,
-    (s.fiados || []).filter((f) => f.estado === 'pendiente').map((f) => ({ id: f.id, texto: String(f.cliente || '') })),
+    (s.fiados || [])
+      .filter((f) => estadoFiadoDe(f) === 'pendiente')
+      .map((f) => ({ id: f.id, texto: String(f.cliente || '') })),
     query
   )
     .slice(0, 3)
     .forEach((id) => {
       const f = (s.fiados || []).find((x) => x.id === id);
       if (!f) return;
-      const debe = f.saldoPendiente ?? f.total - f.abonado;
+      const debe = saldoPendienteDe(f);
       out.push({
         tipo: 'fiado',
         titulo: f.cliente,

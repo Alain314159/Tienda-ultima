@@ -10,6 +10,7 @@ export * from './correcciones';
 export * from './productos';
 export * from './ventas';
 export * from './compras-clientes';
+export * from './fiadoSaldo';
 export * from './inventario';
 export * from './caja';
 export * from './socios';

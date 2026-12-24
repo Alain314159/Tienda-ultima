@@ -14,8 +14,16 @@
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import type { Fiado, AbonoFiado, MovCaja, Venta } from '../types';
-import { clasificarFiado, inalcanzable } from '../types';
-import { pesosGuardados, restoSaldado, validarMonto, type PesosGuardados } from '../utils/dinero';
+import {
+  baseSinHistorialDe,
+  clasificarFiado,
+  copiasFiadoDe,
+  estadoFiadoDe,
+  inalcanzable,
+  reconciliarFiado,
+  saldoPendienteDe,
+} from '../types';
+import { restoSaldado, validarMonto } from '../utils/dinero';
 import { MOTIVO_CORRECCION_MAX, MOTIVO_CORRECCION_PRESELECCIONADO } from '../types/correcciones';
 import { n, m } from '../utils/numero';
 import { fmt } from '../utils/formato';
@@ -44,10 +52,12 @@ import {
   verificarEspejo,
 } from '../services/diarioIntencion';
 
-/** Saldo pendiente derivado: total − abonado. */
-export function saldoPendienteDe(f: Fiado): PesosGuardados {
-  return pesosGuardados(m(n(f.total) - n(f.abonado)));
-}
+/**
+ * Saldo pendiente derivado de la fuente SSOT (`total + abonos[]`,
+ * ver types/fiadoSaldo.ts). Se re-exporta desde aquí porque las
+ * vistas ya lo importan del store; la definición vive en la hoja.
+ */
+export { saldoPendienteDe };
 
 /**
  * Último abono de un fiado (el más reciente, para su recibo). Salta
@@ -317,7 +327,9 @@ export function maximoCorreccionAbono(f: Fiado, abonoId: string): number {
   const abonos = f.abonos || [];
   const actual = abonos.find((a) => a.id === abonoId);
   const otros = abonos.filter((a) => a.id !== abonoId).reduce((s, a) => s + n(a.monto), 0);
-  return m(Math.max(n(f.total) - otros, actual ? n(actual.monto) : 0, 0));
+  // La base legada sin historial también es dinero ya cobrado: el
+  // tope la descuenta igual que a los demás abonos.
+  return m(Math.max(n(f.total) - baseSinHistorialDe(f) - otros, actual ? n(actual.monto) : 0, 0));
 }
 
 /**
@@ -341,7 +353,7 @@ export function resumenCorreccionAbono(
   const antes = m(n(abono.monto));
   const valor = m(n(valorNuevo));
   const otros = (f.abonos || []).filter((a) => a.id !== abono.id).reduce((s, a) => s + n(a.monto), 0);
-  const resto = m(n(f.total) - otros - valor);
+  const resto = m(n(f.total) - baseSinHistorialDe(f) - otros - valor);
   const deuda = restoSaldado(resto) ? 0 : resto;
   const deltaCaja = m(valor - n(montoEnCajaAntes));
   const parteCaja =
@@ -486,8 +498,8 @@ export function nuevoFiado(
           },
         ]
       : [];
-  const resto = m(total - inicial);
-  const saldado = restoSaldado(resto) && inicial > 0;
+  // Copias derivadas de la fuente (total + abonos) por la regla SSOT.
+  const copias = copiasFiadoDe(total, inicial);
   return {
     // Id derivado de la venta (tanda 4): una venta tiene un solo
     // fiado; re-ejecutar el cobro (o recrear el fiado de la misma
@@ -497,11 +509,11 @@ export function nuevoFiado(
     cliente: cliente.trim(),
     clienteId: clienteId || null,
     total,
-    abonado: saldado ? total : inicial,
-    saldoPendiente: saldado ? 0 : resto,
+    abonado: copias.abonado,
+    saldoPendiente: copias.saldoPendiente,
     fechaVenta: venta.fecha,
     fechaVencimiento: fechaVencimiento ? fechaVencimiento.slice(0, 10) : null,
-    estado: saldado ? 'pagado' : 'pendiente',
+    estado: copias.estado,
     abonos,
     actualizadoEn: Date.now(),
     ...(pagoInicial?.cobradoPor ? { cobradoPor: pagoInicial.cobradoPor } : {}),
@@ -547,14 +559,15 @@ export const useFiadosStore = defineStore('fiados', () => {
     return ordenarPorFecha(fiados.value, (a) => a.fechaVenta);
   });
 
-  /** Pendientes de pago (con saldo), el más reciente primero. */
-  const fiadosPendientes = computed(() => fiadosOrdenados.value.filter((f) => f.estado === 'pendiente'));
+  /** Pendientes de pago según la fuente (estado derivado, no la
+   *  copia guardada), el más reciente primero. */
+  const fiadosPendientes = computed(() => fiadosOrdenados.value.filter((f) => estadoFiadoDe(f) === 'pendiente'));
 
   /** Vencidos: pendientes con fecha de vencimiento pasada y saldo > 0. */
   const fiadosVencidos = computed(() => fiadosPendientes.value.filter((f) => esFiadoVencido(f)));
 
-  /** Pagados (historial), el más reciente primero. */
-  const fiadosPagados = computed(() => fiadosOrdenados.value.filter((f) => f.estado === 'pagado'));
+  /** Pagados (historial, estado derivado), el más reciente primero. */
+  const fiadosPagados = computed(() => fiadosOrdenados.value.filter((f) => estadoFiadoDe(f) === 'pagado'));
 
   /** Total por cobrar: suma de saldos pendientes. */
   const totalPorCobrar = computed(() => m(fiadosPendientes.value.reduce((s, f) => s + saldoPendienteDe(f), 0)));
@@ -593,6 +606,14 @@ export const useFiadosStore = defineStore('fiados', () => {
       } catch (e) {
         console.warn('Migración de fiados a clientes pendiente:', e);
       }
+      // Caché de saldos por cliente (SSOT z17): se refresca aquí, en
+      // el único punto por el que pasan todas las recargas de fiados
+      // (abonar, saldar, corregir, devoluciones, sync). Antes solo
+      // algunos escritores la actualizaban y tras un abono suelto
+      // Clientes/Ventas seguían enseñando la deuda vieja.
+      await useClientesStore()
+        .actualizarSaldos(fiados.value)
+        .catch((e) => console.warn('saldos de clientes tras cargar fiados', e));
     } catch (e) {
       console.error('Error cargando fiados:', e);
       throw e;
@@ -723,7 +744,7 @@ export const useFiadosStore = defineStore('fiados', () => {
           return;
         }
         const saldo = saldoPendienteDe(f);
-        if (f.estado === 'pagado' || saldo <= 0) throw new Error('El fiado ya está pagado');
+        if (estadoFiadoDe(f) === 'pagado' || saldo <= 0) throw new Error('El fiado ya está pagado');
         // Guardas de fecha con config fresca (el período pudo cerrarse
         // con el modal abierto); sin fila de config, la de memoria.
         const cfgRow = await db.config.get('cfg');
@@ -758,15 +779,10 @@ export const useFiadosStore = defineStore('fiados', () => {
           dispositivo: firma.dispositivo,
         };
 
-        // Resto ≤ 0,01 se salda: evita saldos fantasma de $0,001 por redondeo.
-        const resto = m(n(f.total) - (n(f.abonado) + montoEfectivo));
-        const saldado = restoSaldado(resto);
+        // Copias reconciliadas desde la fuente (total + abonos con el
+        // nuevo); la base legada sin historial se preserva.
         actualizado = {
-          ...f,
-          abonado: saldado ? m(n(f.total)) : m(n(f.abonado) + montoEfectivo),
-          saldoPendiente: saldado ? 0 : resto,
-          estado: saldado ? 'pagado' : 'pendiente',
-          abonos: [...(f.abonos || []), abono],
+          ...reconciliarFiado(f, { abonos: [...(f.abonos || []), abono] }),
           actualizadoEn: Date.now(),
         };
         // Nivel de fiado = quién cobró el ÚLTIMO abono: si lo cobró el
@@ -853,7 +869,7 @@ export const useFiadosStore = defineStore('fiados', () => {
       // Tope: corregir hacia arriba no puede hacer que el cliente haya
       // pagado más de lo que debe. Hacia abajo siempre se puede.
       const otros = abonos.filter((a) => a.id !== abonoId).reduce((s, a) => s + n(a.monto), 0);
-      const tope = m(n(f.total) - otros);
+      const tope = m(n(f.total) - baseSinHistorialDe(f) - otros);
       if (nuevo > tope + 0.0001 && nuevo > antes) {
         throw new Error(
           'Lo máximo que puede quedar este abono es ' +
@@ -898,17 +914,10 @@ export const useFiadosStore = defineStore('fiados', () => {
       else delete abonoCorregido.anulado;
 
       const abonosNuevos = abonos.map((a, i) => (i === indice ? abonoCorregido : a));
-      const sumaAbonos = m(abonosNuevos.reduce((s, a) => s + n(a.monto), 0));
-      // Misma regla que al registrar: resto ≤ 0,01 salda (pagado puede
-      // volver a pendiente/vencido al corregir a menos, y al revés).
-      const resto = m(n(f.total) - sumaAbonos);
-      const saldado = restoSaldado(resto);
+      // Copias reconciliadas desde la fuente: pagado puede volver a
+      // pendiente/vencido al corregir a menos, y al revés.
       const actualizado: Fiado = {
-        ...f,
-        abonado: saldado ? m(n(f.total)) : sumaAbonos,
-        saldoPendiente: saldado ? 0 : resto,
-        estado: saldado ? 'pagado' : 'pendiente',
-        abonos: abonosNuevos,
+        ...reconciliarFiado(f, { abonos: abonosNuevos }),
         actualizadoEn: Date.now(),
       };
       const mov: MovCaja = {
@@ -941,9 +950,6 @@ export const useFiadosStore = defineStore('fiados', () => {
     if (!escribio) return res;
     await cargarFiados();
     await useCajaStore().cargarMovCaja();
-    await useClientesStore()
-      .actualizarSaldos()
-      .catch((e) => console.warn('saldos de clientes tras corregir abono', e));
     // Libro diario: original + reversión + nuevo desde el rastro
     // (regeneración por refs; el espejo sigue sin asiento propio).
     await regenerarAsientosPorRefs([
@@ -1124,14 +1130,8 @@ export const useFiadosStore = defineStore('fiados', () => {
             ...(firma.cobradoPor ? { cobradoPor: firma.cobradoPor } : {}),
             dispositivo: firma.dispositivo,
           };
-          const resto = m(n(f.total) - (n(f.abonado) + parte.monto));
-          const saldado = restoSaldado(resto);
           const actualizado: Fiado = {
-            ...f,
-            abonado: saldado ? m(n(f.total)) : m(n(f.abonado) + parte.monto),
-            saldoPendiente: saldado ? 0 : resto,
-            estado: saldado ? 'pagado' : 'pendiente',
-            abonos: [...(f.abonos || []), abono],
+            ...reconciliarFiado(f, { abonos: [...(f.abonos || []), abono] }),
             actualizadoEn: Date.now(),
           };
           if (firma.cobradoPor) actualizado.cobradoPor = firma.cobradoPor;
@@ -1176,9 +1176,6 @@ export const useFiadosStore = defineStore('fiados', () => {
     }
     await cargarFiados();
     await useCajaStore().cargarMovCaja();
-    await useClientesStore()
-      .actualizarSaldos()
-      .catch((e) => console.warn('saldos de clientes tras abonar a la deuda total', e));
     regenerarAsientosPorRefs(
       res.partes.flatMap((p) => [
         { tabla: 'fiados', id: p.fiado.id },

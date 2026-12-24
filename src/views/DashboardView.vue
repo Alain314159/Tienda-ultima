@@ -168,7 +168,7 @@ import { mostrarError } from '../utils/errorClaro';
 import { useRouter } from 'vue-router';
 import { fmt } from '../utils/formato';
 import type { Recomendacion } from '../types';
-import { diferenciaCobroDeVenta, sumaDevoluciones } from '../types';
+import { diferenciaCobroDeVenta, estadoFiadoDe, sumaDevoluciones } from '../types';
 import { useConfigStore } from '../stores/useConfigStore';
 import { useProductosStore } from '../stores/useProductosStore';
 import { useVentasStore } from '../stores/useVentasStore';
@@ -248,7 +248,8 @@ const resumenHoy = computed(() => {
   const esHoy = (fecha?: string) => !!fecha && fechaLocal(fecha) === hoy;
   const ventasHoy = ventasStore.ventas.filter((v) => !v.anulada && esHoy(v.fecha));
   const vencenHoy = fiadosStore.fiados.filter(
-    (f) => f.estado === 'pendiente' && saldoPendienteDe(f) > 0 && (f.fechaVencimiento || '').slice(0, 10) === hoy
+    (f) =>
+      estadoFiadoDe(f) === 'pendiente' && saldoPendienteDe(f) > 0 && (f.fechaVencimiento || '').slice(0, 10) === hoy
   );
   return {
     ventasMonto: m(
