@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   descargarActualizacion: vi.fn(),
   manifiestoGuardado: vi.fn(async () => null),
   rechazarDescargaDatos: vi.fn(async () => {}),
+  guardarPreguntarAntesDatosMoviles: vi.fn(async () => {}),
 }));
 
 vi.mock('../src/sync/ota', async (importOriginal) => {
@@ -28,6 +29,7 @@ vi.mock('../src/sync/ota', async (importOriginal) => {
     ultimaComprobacion: null,
     avisoActualizadoPendiente: null,
     versionVista: null,
+    preguntarAntesDatosMoviles: false,
   });
   mocks.estadoOta = estadoOta;
   return {
@@ -38,6 +40,7 @@ vi.mock('../src/sync/ota', async (importOriginal) => {
     descargarActualizacion: mocks.descargarActualizacion,
     manifiestoGuardado: mocks.manifiestoGuardado,
     rechazarDescargaDatos: mocks.rechazarDescargaDatos,
+    guardarPreguntarAntesDatosMoviles: mocks.guardarPreguntarAntesDatosMoviles,
   };
 });
 
@@ -73,7 +76,9 @@ beforeEach(() => {
     ultimaComprobacion: null,
     avisoActualizadoPendiente: null,
     versionVista: null,
+    preguntarAntesDatosMoviles: false,
   };
+  mocks.guardarPreguntarAntesDatosMoviles.mockClear();
   mocks.manifiestoGuardado.mockResolvedValue(null);
   mocks.comprobarActualizacion.mockReset();
 });
@@ -128,6 +133,29 @@ describe('fila Actualizaciones en Ajustes', () => {
     expect(web.text()).toContain('en el navegador se actualiza sola al recargar');
     expect(web.findAll('button').some((b) => b.text().trim() === 'Buscar')).toBe(false);
     web.unmount();
+  });
+});
+
+describe('ajuste «preguntar antes con datos móviles»', () => {
+  it('apagado por defecto, con su explicación, y el interruptor guarda el cambio', async () => {
+    const w = montarFila();
+    await flushPromises();
+    expect(w.text()).toContain('Preguntar antes de descargar con datos móviles');
+    expect(w.text()).toContain('se descargan automáticamente también con datos móviles');
+    const interruptor = w.find('input[type="checkbox"]');
+    expect(interruptor.exists()).toBe(true);
+    expect(interruptor.element.checked).toBe(false);
+    await interruptor.setValue(true);
+    expect(mocks.guardarPreguntarAntesDatosMoviles).toHaveBeenCalledWith(true);
+    w.unmount();
+  });
+
+  it('en web no se muestra el ajuste', async () => {
+    mocks.nativo = false;
+    const w = montarFila();
+    await flushPromises();
+    expect(w.find('input[type="checkbox"]').exists()).toBe(false);
+    w.unmount();
   });
 });
 

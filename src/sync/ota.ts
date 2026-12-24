@@ -7,8 +7,12 @@
  *  - Firma RSA desde el día uno (la clave pública vive en
  *    `capacitor.config.json` → plugins.LiveUpdate.publicKey; la privada
  *    solo en el secreto de GitHub `OTA_SIGNING_PRIVATE_KEY`).
- *  - Con WiFi descarga sola; con datos móviles PREGUNTA una vez por
- *    versión (sí/no).
+ *  - Descarga sola con WiFi y también con datos móviles (el paquete
+ *    ronda 1 MB; decisión de Alain 2026-12-23 tras tener que pulsar
+ *    «descargar ahora» en su teléfono). Ajuste opcional «preguntar
+ *    antes con datos móviles», apagado por defecto: activado, con
+ *    datos móviles pregunta una vez por versión (sí/no) y el rechazo
+ *    explícito se respeta.
  *  - La descarga se puede PAUSAR y REANUDAR (por trozos con Range).
  *  - Se aplica SOLO al próximo arranque (nunca se reinicia la app a
  *    mitad de una venta o de una sync).
@@ -157,6 +161,14 @@ export interface EstadoOta {
    * (añadido oleada 2: saber en la app si se actualizó).
    */
   avisoActualizadoPendiente: string | null;
+  /**
+   * Ajuste «preguntar antes con datos móviles» (2026-12-23). Apagado
+   * por defecto: la actualización se descarga sola también con datos
+   * móviles. Activado: con datos móviles (o conexión desconocida) no
+   * descarga hasta que el usuario lo acepta, y un rechazo explícito
+   * de esa versión se respeta.
+   */
+  preguntarAntesDatosMoviles: boolean;
 }
 
 const estadoInicial: EstadoOta = {
@@ -177,9 +189,14 @@ const estadoInicial: EstadoOta = {
   saludPrevia: null,
   versionVista: null,
   avisoActualizadoPendiente: null,
+  preguntarAntesDatosMoviles: false,
 };
 
 const estadoOtaRef = ref<EstadoOta>({ ...estadoInicial });
+
+/** ¿Ya se leyó el estado persistido en este arranque? Sin leerlo, el
+ * ajuste de datos móviles se vería apagado aunque el usuario lo activó. */
+let estadoOtaCargado = false;
 
 /** Estado OTA reactivo (solo lectura) para la UI. */
 export const estadoOta = readonly(estadoOtaRef);
@@ -187,6 +204,7 @@ export const estadoOta = readonly(estadoOtaRef);
 /** Restaura el estado OTA en memoria (tests y arranque). */
 export function restablecerEstadoOta() {
   estadoOtaRef.value = { ...estadoInicial };
+  estadoOtaCargado = false;
 }
 
 /**
@@ -197,12 +215,29 @@ export async function cargarEstadoOta(): Promise<EstadoOta> {
   try {
     const guardado = (await Storage.getJSON(CLAVE_ESTADO_OTA)) as Partial<EstadoOta> | null;
     if (guardado && typeof guardado === 'object') {
-      estadoOtaRef.value = { ...estadoInicial, ...guardado };
+      estadoOtaRef.value = {
+        ...estadoInicial,
+        ...guardado,
+        // Estado de una versión anterior (sin el ajuste) o valor
+        // corrupto: apagado, que es el defecto.
+        preguntarAntesDatosMoviles: guardado.preguntarAntesDatosMoviles === true,
+      };
     }
   } catch (e) {
     Log.warn('ota: no se pudo cargar el estado guardado', e);
   }
+  estadoOtaCargado = true;
   return estadoOtaRef.value;
+}
+
+/** Guarda el ajuste «preguntar antes con datos móviles» (Ajustes). */
+export async function guardarPreguntarAntesDatosMoviles(preguntar: boolean): Promise<void> {
+  estadoOtaRef.value = { ...estadoOtaRef.value, preguntarAntesDatosMoviles: preguntar === true };
+  try {
+    await Storage.setJSON(CLAVE_ESTADO_OTA, estadoOtaRef.value);
+  } catch (e) {
+    Log.warn('ota: no se pudo guardar el ajuste de datos móviles', e);
+  }
 }
 
 /**
@@ -1289,8 +1324,12 @@ export async function instalarBundle(bundleId: string, zipBytes: Uint8Array): Pr
  *   pausa, se guarda el offset y se sigue donde quedó (no desde cero).
  * - Si el servidor no acepta `Range` (HTTP 200 en vez de 206), se baja
  *   el archivo entero de una vez.
- * - Con datos móviles exige `permitirDatos: true` (la UI pregunta antes);
- *   si no, devuelve `necesita-permiso-datos` o `rechazado-datos`.
+ * - Con datos móviles descarga sola salvo que el ajuste «preguntar
+ *   antes con datos móviles» esté activo: entonces exige
+ *   `permitirDatos: true` (la UI pregunta antes) y si no, devuelve
+ *   `necesita-permiso-datos` o `rechazado-datos` si esa versión ya se
+ *   rechazó explícitamente. Con el ajuste apagado, un rechazo de la
+ *   época en que siempre se preguntaba no bloquea la descarga.
  * - Al completar, verifica SHA-256 + firma RSA y lo instala. Si la
  *   verificación falla, borra el zip y el estado.
  * Nunca lanza: todo fallo se devuelve como `motivo`.
@@ -1320,11 +1359,15 @@ export async function descargarActualizacion(
   if (noAplicable) return { ok: false, motivo: noAplicable };
 
   const conexion = await tipoConexion();
-  if (conexion === 'cellular' && !opciones.permitirDatos) {
+  if (conexion === 'none') return { ok: false, motivo: 'red' };
+  if (!estadoOtaCargado) await cargarEstadoOta();
+  // Datos móviles (o conexión desconocida, que puede serlo): solo se
+  // pregunta si el ajuste está activo y el usuario no acaba de aceptar
+  // en la pregunta (`permitirDatos: true`). Apagado por defecto.
+  if (conexion !== 'wifi' && !opciones.permitirDatos && estadoOtaRef.value.preguntarAntesDatosMoviles) {
     if (await fueRechazadoDatos(manifiesto.version)) return { ok: false, motivo: 'rechazado-datos' };
     return { ok: false, motivo: 'necesita-permiso-datos' };
   }
-  if (conexion === 'none') return { ok: false, motivo: 'red' };
 
   descargaEnCurso = true;
   pausaPedida = false;
@@ -1548,9 +1591,18 @@ export async function volverVersionApk(): Promise<boolean> {
 
 /**
  * Comprobación automática en segundo plano (al arrancar).
- * Nunca lanza ni bloquea el arranque. Si hay actualización y hay WiFi,
- * la descarga sola en silencio; con datos móviles solo la deja marcada
- * como disponible (la UI pregunta, lote O3).
+ * Nunca lanza ni bloquea el arranque. Si hay actualización, la descarga
+ * sola en silencio con WiFi y también con datos móviles (el paquete
+ * ronda 1 MB), salvo que el ajuste «preguntar antes con datos móviles»
+ * esté activo: entonces con datos móviles solo la deja marcada como
+ * disponible y la UI pregunta. Se aplica al próximo arranque y el
+ * aviso «Actualizado a la versión X» sale al abrir con ella.
+ *
+ * Sin reintentos en bucle que gasten datos: una sola pasada por
+ * arranque, la descarga reanuda donde quedó (no baja dos veces lo ya
+ * bajado) y si esa misma versión ya falló la verificación o la
+ * instalación, no se vuelve a descargar sola — queda disponible para
+ * reintentarla a mano desde Ajustes.
  * `clavePublicaPem` solo existe para los tests (una llave de prueba).
  */
 export async function comprobarEnSegundoPlano(
@@ -1561,9 +1613,12 @@ export async function comprobarEnSegundoPlano(
 ): Promise<void> {
   try {
     if (!esNativo()) return;
+    if (!estadoOtaCargado) await cargarEstadoOta();
     const c = await comprobarActualizacion({ clavePublicaPem: opciones.clavePublicaPem });
     if (!c.disponible || !c.manifiesto) return;
-    if (c.tipoConexion !== 'wifi') return;
+    if (estadoOtaRef.value.ultimoError?.version === c.manifiesto.version) return;
+    // La puerta de datos móviles (ajuste activo / rechazo explícito)
+    // la aplica descargarActualizacion: aquí no se duplica la regla.
     await descargarActualizacion(c.manifiesto, { clavePublicaPem: opciones.clavePublicaPem });
   } catch (e) {
     Log.warn('ota: comprobación en segundo plano falló', e);

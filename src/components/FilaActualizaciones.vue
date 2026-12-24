@@ -14,7 +14,8 @@
     <div v-if="esNativoApp">Última comprobación: {{ textoUltimaComprobacion }}</div>
     <div v-if="mensaje">{{ mensaje }}</div>
     <div v-if="preguntarDatos && manifiesto">
-      La actualización {{ manifiesto.version }} se descargaría con datos móviles.
+      La actualización {{ manifiesto.version }} ({{ tamanoManifiesto }}) se descargaría con datos móviles. ¿Desea
+      descargarla ahora?
       <button class="btn ghost u-3dcdb356" :disabled="ocupado" @click="descargar(true)">Sí, descargar</button>
       <button class="btn ghost u-3dcdb356" :disabled="ocupado" @click="rechazarDatos">No, ahora no</button>
     </div>
@@ -28,6 +29,22 @@
     </button>
     <button v-if="esNativoApp" class="link-btn" @click="$emit('detalles')">Ver detalles</button>
   </div>
+  <div v-if="esNativoApp" class="set-row">
+    <span class="lbl">Preguntar antes de descargar con datos móviles</span>
+    <label class="switch">
+      <input
+        type="checkbox"
+        :checked="estadoOta.preguntarAntesDatosMoviles"
+        aria-label="Preguntar antes de descargar con datos móviles"
+        @change="cambiarPreguntarDatos"
+      />
+      <span class="slider"></span>
+    </label>
+  </div>
+  <div v-if="esNativoApp" class="aviso-ayuda">
+    Desactivado, las actualizaciones se descargan automáticamente también con datos móviles (aproximadamente 1 MB) y se
+    aplican al volver a abrir la aplicación.
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -37,6 +54,7 @@ import {
   comprobarActualizacion,
   descargarActualizacion,
   estadoOta,
+  guardarPreguntarAntesDatosMoviles,
   manifiestoGuardado,
   rechazarDescargaDatos,
   type ManifiestoOta,
@@ -64,6 +82,10 @@ const textoEstado = computed(() => {
   if (estadoOta.value.ultimaComprobacion) return `Versión ${versionApp} · al día`;
   return `Versión ${versionApp} · sin comprobar todavía`;
 });
+
+const tamanoManifiesto = computed(() =>
+  manifiesto.value ? `${(manifiesto.value.size / (1024 * 1024)).toFixed(1).replace('.', ',')} MB` : ''
+);
 
 const textoUltimaComprobacion = computed(() => {
   const f = estadoOta.value.ultimaComprobacion;
@@ -111,7 +133,7 @@ async function descargar(permitirDatos = false) {
     } else if (r.motivo === 'necesita-permiso-datos') {
       preguntarDatos.value = true;
     } else if (r.motivo === 'rechazado-datos') {
-      mensaje.value = 'No se descargará con datos móviles. Con WiFi descarga sola.';
+      mensaje.value = 'No se descargará con datos móviles. Se descargará automáticamente cuando haya conexión WiFi.';
     } else if (r.motivo === 'actualizado') {
       manifiesto.value = null;
       mensaje.value = 'Ya tienes la última versión.';
@@ -129,10 +151,14 @@ async function descargar(permitirDatos = false) {
   }
 }
 
+async function cambiarPreguntarDatos(e: Event) {
+  await guardarPreguntarAntesDatosMoviles((e.target as HTMLInputElement).checked);
+}
+
 async function rechazarDatos() {
   if (!manifiesto.value) return;
   preguntarDatos.value = false;
   await rechazarDescargaDatos(manifiesto.value.version);
-  mensaje.value = 'No se descargará con datos móviles. Con WiFi descarga sola.';
+  mensaje.value = 'No se descargará con datos móviles. Se descargará automáticamente cuando haya conexión WiFi.';
 }
 </script>

@@ -156,6 +156,7 @@ import {
   descargarActualizacion,
   estadoOta,
   fueRechazadoDatos,
+  guardarPreguntarAntesDatosMoviles,
   instalarBundle,
   marcarAppLista,
   pausarDescarga,
@@ -556,7 +557,19 @@ describe('O2: descargarActualizacion', () => {
     expect(mocks.LiveUpdate.setNextBundle).toHaveBeenCalledWith({ bundleId: '6.1.0' });
   });
 
-  it('con datos móviles pide permiso: sin él no descarga, con él sí, y el rechazo queda guardado', async () => {
+  it('con datos móviles y el ajuste apagado (defecto) descarga sola, aun con un rechazo anterior', async () => {
+    mocks.conexion = 'cellular';
+    expect(estadoOta.value.preguntarAntesDatosMoviles).toBe(false);
+    // Rechazo de la época en que siempre se preguntaba: con el ajuste
+    // apagado no bloquea la descarga automática.
+    await rechazarDescargaDatos('6.1.0');
+    const r = await descargarActualizacion(manifiesto, { clavePublicaPem: CLAVE_PUBLICA_TEST });
+    expect(r).toEqual({ ok: true, bundleId: '6.1.0' });
+    expect(mocks.LiveUpdate.setNextBundle).toHaveBeenCalledWith({ bundleId: '6.1.0' });
+  });
+
+  it('con el ajuste activo pide permiso: sin él no descarga, con él sí, y el rechazo queda guardado', async () => {
+    await guardarPreguntarAntesDatosMoviles(true);
     mocks.conexion = 'cellular';
     const r1 = await descargarActualizacion(manifiesto, { clavePublicaPem: CLAVE_PUBLICA_TEST });
     expect(r1).toMatchObject({ ok: false, motivo: 'necesita-permiso-datos' });
@@ -702,7 +715,38 @@ describe('O2: comprobarEnSegundoPlano', () => {
     expect(mocks.LiveUpdate.setNextBundle).toHaveBeenCalledWith({ bundleId: '6.1.0' });
   });
 
-  it('con datos móviles solo la deja marcada, no descarga', async () => {
+  it('con datos móviles descarga sola (ajuste apagado por defecto)', async () => {
+    mocks.conexion = 'cellular';
+    await comprobarEnSegundoPlano({ clavePublicaPem: CLAVE_PUBLICA_TEST });
+    expect(mocks.LiveUpdate.setNextBundle).toHaveBeenCalledWith({ bundleId: '6.1.0' });
+    expect(estadoOta.value.disponible).toBe(false);
+  });
+
+  it('con datos móviles y el ajuste activo solo la deja marcada, no descarga', async () => {
+    await guardarPreguntarAntesDatosMoviles(true);
+    mocks.conexion = 'cellular';
+    await comprobarEnSegundoPlano({ clavePublicaPem: CLAVE_PUBLICA_TEST });
+    expect(mocks.LiveUpdate.setNextBundle).not.toHaveBeenCalled();
+    expect(estadoOta.value.disponible).toBe(true);
+  });
+
+  it('con el ajuste activo respeta el rechazo explícito de esa versión', async () => {
+    await guardarPreguntarAntesDatosMoviles(true);
+    await rechazarDescargaDatos('6.1.0');
+    mocks.conexion = 'cellular';
+    await comprobarEnSegundoPlano({ clavePublicaPem: CLAVE_PUBLICA_TEST });
+    expect(mocks.LiveUpdate.setNextBundle).not.toHaveBeenCalled();
+    expect(estadoOta.value.disponible).toBe(true);
+  });
+
+  it('si esa versión ya falló la verificación, no la vuelve a descargar sola', async () => {
+    mocks.store.set(
+      CLAVE_ESTADO_OTA,
+      JSON.stringify({
+        ultimoError: { mensaje: 'verificación', fecha: '2026-12-23T00:00:00.000Z', version: '6.1.0' },
+      })
+    );
+    await cargarEstadoOta();
     mocks.conexion = 'cellular';
     await comprobarEnSegundoPlano({ clavePublicaPem: CLAVE_PUBLICA_TEST });
     expect(mocks.LiveUpdate.setNextBundle).not.toHaveBeenCalled();

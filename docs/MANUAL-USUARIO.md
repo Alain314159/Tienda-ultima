@@ -189,8 +189,10 @@ un aviso **«Actualizado a la versión X»** una sola vez: se queda hasta
 que tocas **Entendido**. La PWA (web) se actualiza sola al recargar:
 el service worker trae la última versión publicada, y la fila lo dice
 tal cual. En el APK, las actualizaciones llegan por OTA y se aplican
-al cerrar y abrir la app (con WiFi descargan solas; con datos móviles
-preguntan una vez por versión); el panel de detalles muestra además
+al cerrar y abrir la app (descargan solas con WiFi y también con
+datos móviles, aproximadamente 1 MB; en Ajustes se puede activar
+«Preguntar antes de descargar con datos móviles» para que pregunten
+una vez por versión); el panel de detalles muestra además
 cuánto tardó el último arranque. Los cambios nativos siguen exigiendo descargar el APK nuevo
 desde GitHub Releases e instalarlo encima del anterior (los datos
 locales no se pierden). Detalle completo en

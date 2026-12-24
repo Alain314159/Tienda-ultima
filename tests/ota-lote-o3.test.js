@@ -315,7 +315,7 @@ describe('O3: descargar, pausar y reanudar', () => {
   });
 });
 
-describe('O3: datos móviles (pregunta una vez)', () => {
+describe('O3: datos móviles (pregunta solo con el ajuste activo)', () => {
   it('pregunta en el panel; Sí descarga con datos, No lo rechaza y queda guardado', async () => {
     mocks.manifiestoGuardado.mockResolvedValue(MANIFIESTO);
     mocks.estadoOta.value.disponible = true;
@@ -347,7 +347,8 @@ describe('O3: datos móviles (pregunta una vez)', () => {
     await boton(w, 'No, ahora no')?.trigger('click');
     await flushPromises();
     expect(mocks.rechazarDescargaDatos).toHaveBeenCalledWith('6.1.0');
-    expect(w.text()).toContain('No se descargará con datos móviles');
+    expect(w.text()).toContain('no se descargará con datos móviles');
+    expect(w.text()).toContain('cuando haya conexión WiFi');
     expect(w.text()).not.toContain('Descargar con datos móviles');
     w.unmount();
   });

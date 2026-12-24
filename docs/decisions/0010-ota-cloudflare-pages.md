@@ -52,6 +52,12 @@ respondió a las 6 preguntas del diseño y quedó decidido lo de abajo.
   usuario la pausa, la descarga sigue donde quedó, no desde cero.
 - **Pregunta antes de usar datos móviles.** Con WiFi descarga sola;
   con datos móviles pregunta una vez (sí/no).
+  > Actualización 2026-12-23 (decisión de Alain): el paquete ronda
+  > 1 MB y tener que pulsar «descargar ahora» dejaba el teléfono sin
+  > actualizar. Ahora descarga sola también con datos móviles; la
+  > pregunta queda como ajuste opcional «preguntar antes con datos
+  > móviles», apagado por defecto. Con el ajuste activo se respeta el
+  > rechazo explícito de esa versión.
 - **Se aplica solo al próximo arranque.** Nunca en mitad de una venta.
 - **v7.0.0 exige reinstalar el APK una vez.** El plugin OTA es código
   nativo: la primera versión con OTA necesita una reinstalación
