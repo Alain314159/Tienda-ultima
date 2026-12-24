@@ -268,7 +268,8 @@ const irACaja = async (page) => {
     console.log('\n▶️  TEST: Anular la venta desde el historial');
     await page.click('nav button:has-text("Ventas")');
     await esperar(1200);
-    const btnAnular = page.locator('.item:has-text("Papa Test") button:has-text("Anular")').first();
+    // Oleada 7.11: acciones del historial como iconos; palabra en title.
+    const btnAnular = page.locator('.item:has-text("Papa Test") button[title="Anular"]').first();
     await btnAnular.waitFor({ state: 'visible', timeout: 10000 });
     await btnAnular.click();
     await esperar(800);
