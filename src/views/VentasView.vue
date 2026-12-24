@@ -318,6 +318,10 @@
           <div v-else-if="estadosLineas[i].rebajaGrande" class="det aviso-rebaja-grande">
             Rebaja grande: −{{ fmtPct(estadosLineas[i].pct) }} %. Revisa el precio.
           </div>
+          <!-- Oleada repetir: qué cambió al precargar esta línea desde
+               el historial (precio actual / stock), visible en la
+               propia línea hasta cobrar o quitarla. -->
+          <div v-if="it.avisoRepeticion" class="det aviso-repeticion" role="status">{{ it.avisoRepeticion }}</div>
         </div>
         <!-- Frente 45: precio de catálogo cambiado desde que se
              pactó. Sin diálogo: no tocar nada cobra lo pactado. -->
@@ -482,6 +486,7 @@
           @toggle="toggleExpandirVenta(v.id)"
           @anular="anularVenta(v.id)"
           @quitar="anularProductoEnVenta(v.id, $event)"
+          @repetir="repetirVenta(v)"
         />
         <div v-if="histVentasHayMas" class="hist-mas">
           <button class="link-btn" @click="histMostrarMas()">
@@ -533,6 +538,7 @@
             :editable="ventaEditable(v)"
             @toggle="toggleExpandirVenta(v.id)"
             @quitar="anularProductoEnVenta(v.id, $event)"
+            @repetir="repetirVenta(v)"
           />
           <div v-if="histHayMasGrupo(g.items, g.cierre.id)" class="hist-mas">
             <button class="link-btn" @click="histMostrarMasGrupo(g.cierre.id)">
@@ -1020,6 +1026,7 @@ const {
   agregarPrimero,
   quitarDelCarrito,
   limpiarCarritoConfirmado,
+  repetirVenta,
 } = useCarritoVentas();
 const { anularProductoEnVenta, anularVenta } = useAnulacionesVentas();
 const {

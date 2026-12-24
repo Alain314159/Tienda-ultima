@@ -466,6 +466,8 @@ export const useVentasStore = defineStore('ventas', () => {
     volverAPrecioNormal,
     cantidadMaximaLinea,
     sumaEnCarrito,
+    prepararRepeticionVenta,
+    aplicarRepeticionVenta,
     limpiarCarrito,
   } = crearAccionesCarrito({ carrito, esPorPeso, pasoCant, PASO_PESO });
 
@@ -1016,6 +1018,8 @@ export const useVentasStore = defineStore('ventas', () => {
     volverAPrecioNormal,
     cantidadMaximaLinea,
     sumaEnCarrito,
+    prepararRepeticionVenta,
+    aplicarRepeticionVenta,
     limpiarCarrito,
     esperas,
     refrescarEsperas,

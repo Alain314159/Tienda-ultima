@@ -42,6 +42,16 @@ export interface ItemCarrito {
    */
   precioNormal?: number | string;
   /**
+   * Aviso de la repetición de una venta del historial (oleada
+   * repetir): qué cambió al precargar esta línea (precio actual
+   * distinto del cobrado antes, o cantidad recortada por stock).
+   * Texto en pasado («al repetir…»): sigue siendo cierto aunque
+   * luego se editen cantidad o precio. Solo vive en el carrito
+   * local (se persiste en carritoPro y sobrevive a un apagón);
+   * no se sincroniza ni entra en la venta guardada.
+   */
+  avisoRepeticion?: string;
+  /**
    * Precio tocado a mano al armar la venta (frente 45): negociado con
    * el cliente. Al recuperar una espera se mantiene sin aviso; sin la
    * bandera, si el catálogo cambió desde que se aparcó, la vista avisa

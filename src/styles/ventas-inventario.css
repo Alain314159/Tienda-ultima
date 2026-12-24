@@ -510,6 +510,14 @@
   margin-top: 0.25rem;
 }
 
+/* Oleada repetir: aviso en la línea precargada desde el historial
+   (precio actual distinto / cantidad recortada por stock). */
+.aviso-repeticion {
+  color: var(--warn-txt);
+  font-weight: 700;
+  margin-top: 0.25rem;
+}
+
 .chips-recibido {
   display: flex;
   gap: 0.45rem;
