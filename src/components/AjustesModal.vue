@@ -4,7 +4,7 @@
   <DialogRoot :open="ui.ajustesAbierto" @update:open="onOpenChange">
     <DialogPortal>
       <DialogOverlay class="modal no-print" />
-      <DialogContent class="modal-box">
+      <DialogContent class="modal-box densidad-pantalla">
         <!-- R3 M1: descripción del diálogo (vale para el menú y para
              cada sección: el título cambia, la descripción no). -->
         <DialogDescription class="sr-only">
@@ -1084,13 +1084,14 @@ const { pedirPermisoNotif, desactivarNotif, probarNotif } = notificaciones;
 .ajustes-menu-row {
   display: flex;
   align-items: center;
-  gap: 0.7rem;
+  gap: 0.6rem;
   width: 100%;
   text-align: left;
   background: none;
   border: none;
   border-bottom: 1px solid var(--brd);
-  padding: 0.75rem 0.2rem;
+  padding: 0.6rem 0.2rem;
+  min-height: 44px;
   cursor: pointer;
   color: var(--txt);
   font-size: 0.9rem;
@@ -1130,7 +1131,8 @@ const { pedirPermisoNotif, desactivarNotif, probarNotif } = notificaciones;
   text-align: left;
   background: none;
   border: none;
-  padding: 0.65rem 0.2rem 0.2rem;
+  padding: 0.5rem 0.2rem;
+  min-height: 44px;
   cursor: pointer;
   color: var(--mut);
   font-size: 0.8rem;
@@ -1141,8 +1143,8 @@ const { pedirPermisoNotif, desactivarNotif, probarNotif } = notificaciones;
 }
 
 .ajustes-borrar {
-  margin-top: 1rem;
-  padding-top: 0.8rem;
+  margin-top: 0.7rem;
+  padding-top: 0.6rem;
   border-top: 1px solid var(--brd);
 }
 
@@ -1156,8 +1158,8 @@ const { pedirPermisoNotif, desactivarNotif, probarNotif } = notificaciones;
   background: var(--bg);
   border: 1px solid var(--brd);
   border-radius: var(--r-sm);
-  padding: 0.6rem 0.7rem;
-  margin: 0.4rem 0;
+  padding: 0.5rem 0.65rem;
+  margin: 0.35rem 0;
   line-height: 1.4;
 }
 
@@ -1171,8 +1173,8 @@ const { pedirPermisoNotif, desactivarNotif, probarNotif } = notificaciones;
 .tema-seg button {
   background: none;
   border: none;
-  padding: 0.45rem 0.65rem;
-  min-height: 2.5rem;
+  padding: 0.4rem 0.6rem;
+  min-height: 44px;
   font-size: 0.8rem;
   color: var(--mut);
   cursor: pointer;

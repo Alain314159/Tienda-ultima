@@ -1,5 +1,5 @@
 <template>
-  <section v-if="sec === 'caja'" class="fade-up">
+  <section v-if="sec === 'caja'" class="fade-up densidad-pantalla">
     <h1 class="view-title">Caja</h1>
     <SkeletonLoader v-if="cargandoCaja" :rows="3" />
     <!-- ADR-0016 (sin socios): la cabecera es el dinero de la tienda y

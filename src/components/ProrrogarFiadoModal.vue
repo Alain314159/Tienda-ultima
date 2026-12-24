@@ -5,7 +5,7 @@
   <DialogRoot :open="!!fiado" @update:open="onOpenChange">
     <DialogPortal>
       <DialogOverlay class="modal no-print" />
-      <DialogContent class="modal-box">
+      <DialogContent class="modal-box densidad-pantalla">
         <DialogTitle as="div" class="modal-title">
           <icon name="calendar" :size="20"></icon>
           {{ fiado?.fechaVencimiento ? 'Prorrogar vencimiento' : 'Poner fecha de vencimiento' }}

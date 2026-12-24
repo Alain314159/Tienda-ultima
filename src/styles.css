@@ -13,3 +13,7 @@
 /* Densidad de Inicio (2026-12-24): va al final a propósito, sus
    reglas acotadas a .inicio pisan las utilidades u-* de esa vista. */
 @import './styles/inicio.css';
+/* Densidad acotada a Ventas/Compras/Inventario/Fiados/Caja/Resúmenes/Ajustes:
+   al final para ganar a la cascada general sin tocar base.css. Su
+   alcance (.densidad-pantalla) no se cruza con .inicio. */
+@import './styles/densidad-pantallas.css';

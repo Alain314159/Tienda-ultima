@@ -1,5 +1,5 @@
 <template>
-  <section v-if="sec === 'resumenes'" class="fade-up">
+  <section v-if="sec === 'resumenes'" class="fade-up densidad-pantalla">
     <h1 class="view-title">Resúmenes</h1>
     <!-- SELECTOR DE PERÍODO + CUADRE POR PERÍODO -->
     <div class="card" id="ref-cuadre">

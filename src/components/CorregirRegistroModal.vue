@@ -8,7 +8,7 @@
   <DialogRoot :open="abierto" @update:open="onOpenChange">
     <DialogPortal>
       <DialogOverlay class="modal no-print" />
-      <DialogContent class="modal-box">
+      <DialogContent class="modal-box densidad-pantalla">
         <DialogTitle as="div" class="modal-title">{{ titulo }}</DialogTitle>
         <DialogDescription v-if="contexto" as="p" class="texto-09 corregir-contexto">
           {{ contexto }}

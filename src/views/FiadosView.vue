@@ -1,5 +1,5 @@
 <template>
-  <section v-if="sec === 'fiados'" class="fade-up">
+  <section v-if="sec === 'fiados'" class="fade-up densidad-pantalla">
     <h1 class="view-title">{{ esVarianteEmpleado ? 'Cobrar abonos' : 'Fiados' }}</h1>
     <!-- Lote A10: en la variante empleado, un terminal bloqueado o
          revocado no cobra abonos: se muestra la pantalla y nada más. -->

@@ -5,7 +5,7 @@
   <DialogRoot :open="!!cliente" @update:open="onOpenChange">
     <DialogPortal>
       <DialogOverlay class="modal no-print" />
-      <DialogContent class="modal-box">
+      <DialogContent class="modal-box densidad-pantalla">
         <DialogTitle as="div" class="modal-title"
           ><icon name="dollar" :size="20"></icon> Abonar a la deuda total</DialogTitle
         >
