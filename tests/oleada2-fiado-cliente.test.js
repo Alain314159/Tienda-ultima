@@ -299,7 +299,11 @@ describe('fiar lo que falta (frente 46)', () => {
     cobro.cobroModal.clienteId = 'c1';
     cobro.cobroModal.clienteNombre = 'María';
     cobro.confirmarPago();
-    await esperar(async () => (await db.ventas.count()) === 1);
+    // Esperar también el cierre: desde el frente dinero, confirmarPago
+    // se ignora mientras el cobro anterior procesa (anti doble toque,
+    // botón deshabilitado en UI); armar la venta siguiente antes de
+    // que termine dejaba el segundo confirmarPago descartado.
+    await esperar(async () => (await db.ventas.count()) === 1 && useUIStore().cobroAbierto === false);
     expect(useUIStore().confirm.activo).toBe(false);
 
     useVentasStore().carrito = [{ productoId: 'p1', nombre: 'Café', cant: 1, precio: 1000, unidad: 'u' }];
