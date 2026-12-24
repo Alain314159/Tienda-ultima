@@ -152,6 +152,7 @@ import { useConfigStore } from '../../stores/useConfigStore';
 import { useUIStore } from '../../stores/useUIStore';
 import { renombrarTienda, tiendaActiva } from '../../services/registroTiendas';
 import { toastMsg } from '../../utils/toast';
+import { mensajeErrorClaro } from '../../utils/errorClaro';
 import { TOAST } from '../../constants';
 
 defineOptions({ name: 'AjustesTiendaPantalla' });
@@ -180,7 +181,7 @@ function guardarNombre() {
     const activa = tiendaActiva();
     if (activa.nombre !== nombre) renombrarTienda(activa.id, nombre);
   } catch (e) {
-    toastMsg(e instanceof Error && e.message ? e.message : 'No se pudo renombrar la tienda en la lista.', TOAST.WARN);
+    toastMsg(mensajeErrorClaro(e, 'No se pudo renombrar la tienda en la lista.'), TOAST.WARN);
   }
 }
 </script>

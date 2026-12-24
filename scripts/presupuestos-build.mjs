@@ -102,6 +102,15 @@
  * de la entrada). Presupuesto entrada 844 → 863 KiB, dist
  * 2.553 → 2.597 KiB y zip 1.070 → 1.084 KiB (medido + ~1 %).
  *
+ * Integración multi-tienda 7.9.0 (2026-12-24): entrada 879,75 KiB
+ * (+25,68 sobre 7.8.0), dist 2.612,39 KiB y zip OTA 1.087,72 KiB.
+ * Lo que entra en la entrada es el registro de tiendas que decide la
+ * base y las claves locales ANTES del primer dato, el selector de
+ * tienda de la barra y la identidad de tienda en sync/respaldo de
+ * los stores del arranque; la sección Tiendas y el respaldo de
+ * todas siguen en chunks perezosos. Presupuesto entrada 863 → 889
+ * KiB, dist 2.597 → 2.639 KiB y zip 1.084 → 1.099 KiB (medido + ~1 %).
+ *
  * Uso:
  *   node scripts/presupuestos-build.mjs [dist]
  *   node scripts/presupuestos-build.mjs [dist] --zip ota-dist/bundle.zip
@@ -113,13 +122,13 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 /** Presupuesto de la entrada síncrona (JS+CSS de index.html), en KiB. */
-export const PRESUPUESTO_ENTRADA_KIB = 863;
+export const PRESUPUESTO_ENTRADA_KIB = 889;
 
 /** Presupuesto del dist completo sin comprimir (proxy del zip OTA), en KiB. */
-export const PRESUPUESTO_DIST_KIB = 2597;
+export const PRESUPUESTO_DIST_KIB = 2639;
 
 /** Presupuesto del zip OTA real, en KiB (solo con --zip en deploy). */
-export const PRESUPUESTO_ZIP_KIB = 1084;
+export const PRESUPUESTO_ZIP_KIB = 1099;
 
 /**
  * Archivos que index.html carga de forma síncrona: script module,

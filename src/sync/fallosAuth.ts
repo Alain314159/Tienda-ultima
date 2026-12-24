@@ -20,7 +20,10 @@
  * - Todo es best-effort: si localStorage no está disponible, el conteo
  *   vive en memoria para la sesión.
  */
-const CLAVE = 'tp_fallos_auth_v1';
+import { claveLocal } from '../services/registroTiendas';
+
+// Fallos de sala de ESTA tienda (histórica en la principal).
+const CLAVE = claveLocal('tp_fallos_auth_v1');
 /** Caducidad de una entrada: pasado esto, el código ya murió de todos modos. */
 const CADUCIDAD_MS = 60 * 60 * 1000;
 /** Fallos acumulados con los que la sala muere (mismo tope por sesión de enlace.ts). */

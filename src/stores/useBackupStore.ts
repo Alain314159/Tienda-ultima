@@ -56,7 +56,7 @@ import {
   validarRespaldoTodas,
 } from './backup/identidadTienda';
 import { restaurarTodasLasTiendas } from './backup/multiTienda';
-import { leerRegistro, tiendaActiva } from '../services/registroTiendas';
+import { claveLocal, leerRegistro, tiendaActiva } from '../services/registroTiendas';
 import { validarEsquema } from './backup/validarEsquema';
 import { importarData } from './backup/importar';
 import { backupAuto, iniciarBackupInterval, detenerBackupInterval, resolverDatosBackupAuto } from './backup/backupAuto';
@@ -85,6 +85,10 @@ export { sanearCfgImportada } from './backup/sanearCfg';
 export { validarEsquema } from './backup/validarEsquema';
 export type { EstadoCopiaFuera } from '../services/copiaFuera';
 
+// Tienda de esta carga: sus claves locales se resuelven contra ella,
+// igual que su base (ver claveLocal en services/registroTiendas).
+const ID_TIENDA_BACKUP = tiendaActiva().id;
+
 /**
  * Borra TODAS las tablas Dexie del esquema vigente (auditoría #4) y las
  * claves locales de carrito/venta en curso. Sin registrar cambios: no
@@ -92,8 +96,10 @@ export type { EstadoCopiaFuera } from '../services/copiaFuera';
  */
 export async function borrarTodosLosDatos(): Promise<void> {
   try {
+    // Claves de la tienda abierta (históricas en la principal): las de
+    // las demás tiendas quedan con sus bases, que aquí no se tocan.
     for (const k of ['carritoPro', 'esperaPro', 'esperaProAvisoCierre', 'ventaEnCursoPro', 'autosave_pendiente'])
-      localStorage.removeItem(k);
+      localStorage.removeItem(claveLocal(k, ID_TIENDA_BACKUP));
     // Diario de intención (tanda 4): otra tienda, otro diario.
     purgarIntenciones();
     olvidarQueHuboDatos();

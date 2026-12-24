@@ -8,6 +8,7 @@ import { App as CapApp } from '@capacitor/app';
 import { Log } from './logger';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
+import { claveLocal } from './registroTiendas';
 
 /**
  * Escrituras de fila en tablas sincronizables entre guardados. El
@@ -22,8 +23,10 @@ import { toastMsg } from '../utils/toast';
  * marca de pendiente lo completa al arrancar.
  */
 const OPS_PARA_BACKUP = 10;
-const KEY_HASH = 'autosave_ultimoHash';
-const KEY_ULTIMO = 'autosave_ultimaFecha';
+// Marcas del autosave de ESTA tienda (históricas en la principal):
+// el hash/fecha de una tienda no debe hacer creer que otra ya guardó.
+const KEY_HASH = claveLocal('autosave_ultimoHash');
+const KEY_ULTIMO = claveLocal('autosave_ultimaFecha');
 /**
  * W-P10: marca síncrona de «guardado pendiente al salir». El guardado al
  * salir es best-effort (ver el comentario de `init`): el navegador no
@@ -32,7 +35,7 @@ const KEY_ULTIMO = 'autosave_ultimaFecha';
  * deja esta marca SÍNCRONA (localStorage) y al arrancar se completa el
  * guardado si la marca sigue ahí (`verificarAlArrancar`).
  */
-const KEY_PENDIENTE = 'autosave_pendiente';
+const KEY_PENDIENTE = claveLocal('autosave_pendiente');
 
 /** Marca síncrona de que hay un guardado pendiente (al salir de la app). */
 export function marcarPendienteAlSalir(): void {

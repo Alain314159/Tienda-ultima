@@ -81,6 +81,7 @@ import {
 import { useConfigStore } from '../../stores/useConfigStore';
 import { useUIStore } from '../../stores/useUIStore';
 import { toastMsg } from '../../utils/toast';
+import { mensajeErrorClaro } from '../../utils/errorClaro';
 import { TOAST } from '../../constants';
 
 defineOptions({ name: 'AjustesTiendas' });
@@ -128,7 +129,7 @@ function detalle(tienda: Tienda): string {
 }
 
 function mensajeError(e: unknown, defecto: string): string {
-  return e instanceof Error && e.message ? e.message : defecto;
+  return mensajeErrorClaro(e, defecto);
 }
 
 /** Un toque en una tienda no activa cambia a ella (con recarga). */
@@ -212,11 +213,33 @@ async function renombrar(tienda: Tienda) {
  * Eliminar: confirmación con el alcance, escribir el nombre exacto y
  * PIN si está activo (pedirPin no pide nada si el PIN no está activo).
  * La principal no ofrece el botón y el registro también la protege.
+ *
+ * La tienda ACTIVA no se puede eliminar (su base está abierta y el
+ * registro lo rechaza): en vez de prometer un borrado que fallaría,
+ * se avisa claro y se ofrece cambiar primero a la principal, que
+ * recarga la app; desde allí, esta tienda ya se puede eliminar.
  */
 function eliminar(tienda: Tienda) {
   if (tienda.id === 'principal') return;
   const nombre = nombreVisible(tienda);
-  const eraActiva = esActiva(tienda);
+  if (esActiva(tienda)) {
+    ui.confirmar({
+      titulo: 'Es la tienda activa',
+      tono: 'pri',
+      textoOk: 'Cambiar a la principal',
+      msg:
+        '«' +
+        nombre +
+        '» es la tienda que estás usando y no se puede eliminar mientras está abierta. ' +
+        'Cambia primero a la tienda principal (la aplicación se recargará) y después vuelve aquí para eliminarla. ' +
+        'No se borrará nada todavía.',
+      onOk: () => {
+        const principal = tiendas.value.find((t) => t.id === 'principal');
+        if (principal) cambiar(principal);
+      },
+    });
+    return;
+  }
   ui.confirmar({
     titulo: 'Eliminar tienda',
     tono: 'bad',
@@ -224,15 +247,14 @@ function eliminar(tienda: Tienda) {
     msg:
       'Se eliminará «' +
       nombre +
-      '» de este teléfono con todos sus productos, ventas, fiados y caja. No se puede deshacer.' +
-      (eraActiva ? ' Es la tienda activa: al terminar volverás a la tienda principal.' : ''),
+      '» de este teléfono con todos sus productos, ventas, fiados y caja. No se puede deshacer.',
     onOk: () => {
-      void confirmarNombreYEliminar(tienda, nombre, eraActiva);
+      void confirmarNombreYEliminar(tienda, nombre);
     },
   });
 }
 
-async function confirmarNombreYEliminar(tienda: Tienda, nombre: string, eraActiva: boolean) {
+async function confirmarNombreYEliminar(tienda: Tienda, nombre: string) {
   const escrito = await ui.preguntar({
     titulo: 'Confirmar eliminación',
     msg: 'Para eliminar «' + nombre + '» y todos sus datos, escribe su nombre exacto:',
@@ -252,16 +274,6 @@ async function confirmarNombreYEliminar(tienda: Tienda, nombre: string, eraActiv
         toastMsg(mensajeError(e, 'No se pudo eliminar la tienda.'), TOAST.BAD);
         refrescar();
         return;
-      }
-      if (eraActiva) {
-        // La base activa ya no existe: recargar en la principal.
-        try {
-          cambiarTienda('principal');
-          return;
-        } catch {
-          location.reload();
-          return;
-        }
       }
       refrescar();
       toastMsg('Tienda eliminada', TOAST.OK);

@@ -322,22 +322,63 @@ describe('Ajustes → Tiendas con varias tiendas', () => {
     w.unmount();
   });
 
-  it('eliminar la tienda activa vuelve a la principal y recarga', async () => {
+  it('eliminar la tienda activa avisa claro y ofrece cambiar primero a la principal', async () => {
     sembrarRegistro([principal(), otra()], 'sucursal-1');
     const w = montarAjustes();
     const seccion = await abrirTiendas(w);
     const ui = useUIStore();
     await seccion.find('[data-eliminar="sucursal-1"]').trigger('click');
     await flushPromises();
-    expect(ui.confirm.msg).toContain('volverás a la tienda principal');
+    // No promete un borrado que el registro rechazaría (base abierta):
+    // avisa y ofrece cambiar primero a la principal. Nada se borra aún.
+    expect(ui.confirm.titulo).toBe('Es la tienda activa');
+    expect(ui.confirm.msg).toContain('no se puede eliminar mientras está abierta');
+    expect(ui.confirm.msg).toContain('No se borrará nada todavía');
+    expect(ui.confirm.textoOk).toBe('Cambiar a la principal');
+    expect(leerRegistro().tiendas).toHaveLength(2);
     ui.okConfirm();
     await flushPromises();
-    await responderPrompt('Sucursal Centro');
-    await flushPromises();
-    expect(leerRegistro().tiendas).toHaveLength(1);
+    // Cambió a la principal y recargó; la tienda sigue existiendo y
+    // desde la principal ya se podrá eliminar.
     expect(leerRegistro().activaId).toBe('principal');
-    expect(recargar).toHaveBeenCalled();
+    expect(leerRegistro().tiendas).toHaveLength(2);
+    expect(recargar).toHaveBeenCalledTimes(1);
     w.unmount();
+  });
+
+  it('respaldo ofrece copia de todas las tiendas solo con varias, cifrada y sin cifrar', async () => {
+    const { useBackupStore } = await import('../src/stores/useBackupStore');
+    sembrarRegistro([principal(), otra()]);
+    const w = montarAjustes();
+    await w.find('[data-menu="datos"]').trigger('click');
+    await flushPromises();
+    const boton = w.find('[data-accion="exportar-todas"]');
+    expect(boton.exists()).toBe(true);
+    expect(boton.text()).toContain('todas las tiendas');
+    await boton.trigger('click');
+    await flushPromises();
+    const backup = useBackupStore();
+    const todas = vi.spyOn(backup, 'exportarTodas').mockResolvedValue(undefined);
+    const todasCifrado = vi.spyOn(backup, 'exportarTodasCifrado').mockResolvedValue(undefined);
+    await w.find('[data-accion="exportar-todas-plano"]').trigger('click');
+    await flushPromises();
+    expect(todas).toHaveBeenCalledTimes(1);
+    expect(todasCifrado).not.toHaveBeenCalled();
+    await w.find('[data-accion="exportar-todas"]').trigger('click');
+    await flushPromises();
+    await w.find('[data-accion="exportar-todas-cifrado"]').trigger('click');
+    await flushPromises();
+    expect(todasCifrado).toHaveBeenCalledTimes(1);
+    w.unmount();
+
+    // Con una sola tienda no se ofrece: sería la misma copia.
+    sembrarRegistro([principal()]);
+    useUIStore().ajustesSeccion = null;
+    const w2 = montarAjustes();
+    await w2.find('[data-menu="datos"]').trigger('click');
+    await flushPromises();
+    expect(w2.find('[data-accion="exportar-todas"]').exists()).toBe(false);
+    w2.unmount();
   });
 });
 

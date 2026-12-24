@@ -47,6 +47,7 @@ import {
 // cobro fue el patrón original y compra/abono/gasto/arqueo/retiro lo
 // generalizan desde ahí. Se re-exportan para no romper importadores.
 export { CLAVE_VENTA_EN_CURSO, huellaCarrito };
+import { CLAVE_CARRITO } from '../stores/ventas/carrito';
 
 // P1-C: monedas de 1 y 5 (antes empezaba en 10). El campo «Dinero
 // recibido» sigue siendo el campo libre: cualquier monto no tiene que
@@ -418,7 +419,7 @@ export function useCobro() {
     const liberarUI = () => {
       if (JSON.stringify(ventasStore.carrito) === carritoCobrado) {
         ventasStore.carrito = [];
-        localStorage.removeItem('carritoPro');
+        localStorage.removeItem(CLAVE_CARRITO);
       }
       if (sesion === sesionCobro) ui.cobroAbierto = false;
       procesandoVenta.value = false;

@@ -13,6 +13,15 @@ import { n, m, q, nDinero } from '../../utils/numero';
 import { normalizarCantidadVenta } from '../../utils/cantidadVenta';
 import { genId } from '../../utils/id';
 import { useProductosStore } from '../useProductosStore';
+import { claveLocal } from '../../services/registroTiendas';
+
+/**
+ * Clave local del carrito activo, resuelta al cargar (multi-tienda):
+ * la histórica `carritoPro` en la principal y `carritoPro:<id>` en
+ * las demás. Todos los sitios que persisten/restauran el carrito
+ * usan esta constante, nunca el literal.
+ */
+export const CLAVE_CARRITO = claveLocal('carritoPro');
 import { useUIStore } from '../useUIStore';
 
 /** Plan de repetir una venta: líneas a precargar, avisos previos y total a precios actuales. */

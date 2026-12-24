@@ -55,6 +55,7 @@ export {
 } from './cuarentenaNube';
 import { CLAVE_CUARENTENA, CLAVE_REBAJADA_PENDIENTE, unaVueltaSinReintento } from './cuarentenaNube';
 import { ErrorSyncTienda, identidadTiendaActiva, motivoBloqueoNubeTienda, type IdentidadTienda } from './tiendaSync';
+import { claveLocal } from '../services/registroTiendas';
 export { motivoBloqueoNubeTienda, identidadTiendaActiva } from './tiendaSync';
 export type { IdentidadTienda } from './tiendaSync';
 
@@ -143,8 +144,8 @@ async function unaVuelta(ctx: ContextoSync, cliente: ClienteNube, timeoutMs?: nu
   });
 }
 
-/** Clave de localStorage donde Supabase persiste la sesión de nube. */
-export const CLAVE_SESION_NUBE = 'tp-nube-sesion';
+/** Clave de localStorage donde Supabase persiste la sesión de nube de ESTA tienda (histórica `tp-nube-sesion` en la principal, con sufijo en las demás: la sesión de una tienda no entra en otra; el verificador PKCE de supabase-js cuelga de esta misma clave). */
+export const CLAVE_SESION_NUBE = claveLocal('tp-nube-sesion');
 
 /**
  * ¿Hay una sesión de nube guardada en este teléfono? Solo mira si existe
@@ -194,7 +195,7 @@ export function supabase(): Promise<SupabaseClient> {
   cliente ??= import('@supabase/supabase-js').then(({ createClient }) =>
     createClient(URL_NUBE, CLAVE_PUBLICA_NUBE, {
       // La sesión DEBE sobrevivir a reinicios de la app: se persiste en
-      // localStorage (clave 'tp-nube-sesion') y el cliente refresca el
+      // localStorage (CLAVE_SESION_NUBE, por tienda) y el cliente refresca el
       // access token solo antes de que caduque. Se dejan explícitos aunque
       // sean los valores por defecto, para que nadie los quite sin saber.
       // SEG-E1: flujo PKCE (no implícito): el regreso trae `?code=` y el
@@ -217,7 +218,7 @@ export function supabase(): Promise<SupabaseClient> {
  * (rediseño login directo 2026-12-07): distinta de la del cliente
  * principal para que las dos sesiones no se pisen.
  */
-export const CLAVE_SESION_ALTA_EMPLEADO = 'tp-nube-alta-empleado';
+export const CLAVE_SESION_ALTA_EMPLEADO = claveLocal('tp-nube-alta-empleado');
 
 let clienteAlta: Promise<SupabaseClient> | null = null;
 
@@ -227,7 +228,7 @@ let clienteAlta: Promise<SupabaseClient> | null = null;
  * `signUp` inicia sesión en el cliente que lo hace, así que si el jefe
  * creara la cuenta con el cliente principal, su propia sesión se
  * pisaría con la del empleado. Este cliente tiene su propia
- * `storageKey` (`tp-nube-alta-empleado`) y su sesión se cierra siempre
+ * `storageKey` (CLAVE_SESION_ALTA_EMPLEADO, por tienda) y su sesión se cierra siempre
  * tras crear la cuenta (o cambiar su clave). Nunca se usa para
  * sincronizar ni para entrar: para eso está el principal.
  */
@@ -622,7 +623,7 @@ export async function entrarConGoogle(): Promise<void> {
 // el login con Google se rompería y habría que revisar el flujo (ver
 // MEJORAS-PENDIENTES.md, 1.6). No se afloja el check sin esa
 // verificación.
-const CLAVE_ESTADO_AUTH = 'tp_nube_estado_auth';
+const CLAVE_ESTADO_AUTH = claveLocal('tp_nube_estado_auth');
 const ESTADO_AUTH_TTL_MS = 10 * 60_000;
 
 function base64url(bytes: Uint8Array): string {

@@ -62,6 +62,7 @@ import type { FilaRemota } from './tipos';
 import { cursorDe } from './enlace';
 import type { Canal } from './enlace';
 import { parsearCursor, parsearMensajeCanal } from '../schemas/frontera';
+import { claveLocal } from '../services/registroTiendas';
 
 export type EstadoCanal = 'apagado' | 'conectando' | 'conectado' | 'reconectando' | 'sin-red';
 export type RolCanal = 'jefe' | 'empleado';
@@ -112,8 +113,8 @@ export interface EmparejamientoRecordado {
   ultimoContacto?: string;
 }
 
-/** Clave en `localStorage` de los emparejamientos recordados. */
-export const CLAVE_EMPAREJAMIENTOS = 'tp-canal-persistente';
+/** Clave en `localStorage` de los emparejamientos recordados de ESTA tienda (histórica en la principal). */
+export const CLAVE_EMPAREJAMIENTOS = claveLocal('tp-canal-persistente');
 /** Nombre del canal de anuncio local (pestañas del mismo origen). */
 export const CANAL_ANUNCIO = 'tp-red-tienda';
 

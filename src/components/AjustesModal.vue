@@ -223,6 +223,44 @@
               archivo; ambos piden tu PIN si lo tienes activo, y el cifrado pide además una contraseña dos veces: es el
               recomendado si el archivo va a salir del teléfono.
             </div>
+            <!-- Multi-tienda: la copia de arriba es solo de la tienda
+                 activa; esta mete todas en un solo archivo y al
+                 importarla cada tienda vuelve a su base. Solo con
+                 varias tiendas: con una sería la misma copia. -->
+            <template v-if="hayVariasTiendas">
+              <button
+                class="btn ghost"
+                data-accion="exportar-todas"
+                :disabled="backup.exportando || backup.importando"
+                @click="elegirExportarTodas = !elegirExportarTodas"
+              >
+                <icon name="package" :size="16" :color="'var(--mut)'"></icon>
+                {{ backup.exportando ? 'Exportando…' : 'Sacar una copia de todas las tiendas' }}
+              </button>
+              <div class="u-d15c969e" v-if="elegirExportarTodas">
+                <button
+                  class="btn pri u-774be83b"
+                  data-accion="exportar-todas-cifrado"
+                  :disabled="backup.exportando || backup.importando"
+                  @click="exportarTodasElegido(true)"
+                >
+                  <icon name="lock" :size="16" color="#fff"></icon> Todas, cifrado (recomendado)
+                </button>
+                <button
+                  class="btn ghost"
+                  data-accion="exportar-todas-plano"
+                  :disabled="backup.exportando || backup.importando"
+                  @click="exportarTodasElegido(false)"
+                >
+                  <icon name="download" :size="16" :color="'var(--mut)'"></icon> Todas, sin cifrar
+                </button>
+              </div>
+              <div class="u-a633f5e7">
+                La copia de arriba es solo de la tienda activa ({{ nombreTiendaActiva }}). Esta guarda las
+                {{ totalTiendas }} tiendas de este teléfono en un solo archivo: al importarla, cada tienda vuelve a su
+                sitio. Para cambiar de teléfono sin perder ninguna, usa esta.
+              </div>
+            </template>
             <button class="btn ghost" @click="backup.triggerImport" :disabled="backup.exportando || backup.importando">
               <icon name="upload" :size="16" :color="'var(--mut)'"></icon>
               {{ backup.importando ? 'Importando…' : 'Importar datos' }}
@@ -781,10 +819,12 @@ function refrescarRegistroTiendas() {
 // Un solo botón «Exportar respaldo» que pregunta cómo: al tocarlo se
 // muestran las dos opciones (cifrado recomendado / sin cifrar).
 const elegirExportar = ref(false);
+const elegirExportarTodas = ref(false);
 
 function cerrar() {
   ui.ajustesSeccion = null;
   elegirExportar.value = false;
+  elegirExportarTodas.value = false;
   ui.ajustesAbierto = false;
 }
 
@@ -809,6 +849,12 @@ function exportarElegido(cifrado: boolean) {
   elegirExportar.value = false;
   if (cifrado) void backup.exportarCifrado();
   else void backup.exportar();
+}
+
+function exportarTodasElegido(cifrado: boolean) {
+  elegirExportarTodas.value = false;
+  if (cifrado) void backup.exportarTodasCifrado();
+  else void backup.exportarTodas();
 }
 
 // ===== PIN: nuevo + repetición + botón (#44) =====
@@ -990,6 +1036,7 @@ watch(
       // última sección visitada.
       ui.ajustesSeccion = null;
       elegirExportar.value = false;
+      elegirExportarTodas.value = false;
       // #44: cerrar a mitad de crear el PIN no guarda nada ni deja el
       // formulario (con el PIN tecleado) esperando a la próxima vez.
       creandoPin.value = false;

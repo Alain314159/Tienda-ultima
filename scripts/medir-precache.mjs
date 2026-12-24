@@ -209,6 +209,16 @@
  * historial por registro). Nada dormido nuevo. Presupuesto 1.779 a
  * 1.838 KiB (medido + ~1 %).
  *
+ * Integración multi-tienda 7.9.0 (2026-12-24): build 1.859,77 KiB en
+ * 143 entradas (+40,08 sobre 7.8.0). Entra la función completa:
+ * registro de tiendas y base por tienda en el arranque, sección
+ * Tiendas y selector, respaldo con identidad y copia de todas las
+ * tiendas, identidad WiFi/nube por tienda y claves locales por
+ * tienda. Es superficie de uso diario sin internet (cambiar de
+ * tienda y cobrar en la otra no puede esperar a descargar un chunk);
+ * la migración 0010 es SQL del servidor y no viaja en el precache.
+ * Presupuesto 1.838 a 1.878 KiB (medido + ~1 %).
+ *
  * Uso: node scripts/medir-precache.mjs [dist]
  * En CI corre tras el build en quality.yml (gate: si crece, rojo).
  * Avisa (warning, sin fallar) al pasar del 99 % del presupuesto.
@@ -220,7 +230,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 /** Presupuesto del precache en KiB (ver cabecera). */
-export const PRESUPUESTO_PRECACHE_KIB = 1838;
+export const PRESUPUESTO_PRECACHE_KIB = 1878;
 
 /** URLs del manifiesto de precache embebido en el service worker. */
 export function extraerUrlsPrecache(swTexto) {

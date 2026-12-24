@@ -37,6 +37,13 @@ import { BackupFolder, KEY_LISTA_WEB } from './backupFolder';
 import { Storage } from './storage';
 import { olvidarClaveDispositivo, olvidarClaveSesionPin } from './claveRespaldo';
 import { Log } from './logger';
+import {
+  CLAVES_LOCALES_POR_TIENDA,
+  PREFIJOS_LOCALES_POR_TIENDA,
+  claveLocal,
+  esClavePrefijoDeTienda,
+  tiendaActiva,
+} from './registroTiendas';
 
 /** Bandera reanudable: existe = hay un borrado total sin terminar. */
 export const CLAVE_BORRADO_EN_CURSO = 'tp-borrado-en-curso';
@@ -121,15 +128,31 @@ export const PREFIJOS_LOCALES_BORRADO = [
 /** Claves que abren las copias conservadas: solo caen si las copias caen. */
 const CLAVES_DE_COPIAS = ['autosave_clave_dispositivo', 'autosave_salt_pin'] as const;
 
+/**
+ * Tienda de esta carga: el borrado vacía la base abierta, así que
+ * purga las claves locales de ESA tienda (con sufijo fuera de la
+ * principal) y las globales del teléfono. Las claves de las demás
+ * tiendas no caen: sus bases tampoco se tocan aquí.
+ */
+const ID_TIENDA_BORRADO = tiendaActiva().id;
+
 function purgarClavesLocales(conservarCopias: boolean): void {
   try {
     if (typeof localStorage === 'undefined') return;
-    for (const k of CLAVES_LOCALES_BORRADO) localStorage.removeItem(k);
+    for (const k of CLAVES_LOCALES_BORRADO) {
+      const porTienda = (CLAVES_LOCALES_POR_TIENDA as readonly string[]).includes(k);
+      localStorage.removeItem(porTienda ? claveLocal(k, ID_TIENDA_BORRADO) : k);
+    }
     if (!conservarCopias) for (const k of CLAVES_DE_COPIAS) localStorage.removeItem(k);
     const aBorrar: string[] = [];
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i);
-      if (k && PREFIJOS_LOCALES_BORRADO.some((p) => k.startsWith(p))) aBorrar.push(k);
+      if (!k) continue;
+      // Logs: del teléfono, caen todos. Diario/bloqueos con prefijo:
+      // solo los de la tienda que se está borrando.
+      if (k.startsWith('log_') || esClavePrefijoDeTienda(k, PREFIJOS_LOCALES_POR_TIENDA, ID_TIENDA_BORRADO)) {
+        aBorrar.push(k);
+      }
     }
     for (const k of aBorrar) localStorage.removeItem(k);
   } catch (e) {
@@ -213,7 +236,9 @@ export async function borrarTodoDelTelefono(opciones: OpcionesBorradoTotal = {})
   borrandoEnMemoria = true;
   let habiaSesion = false;
   try {
-    habiaSesion = typeof localStorage !== 'undefined' && localStorage.getItem('tp-nube-sesion') !== null;
+    habiaSesion =
+      typeof localStorage !== 'undefined' &&
+      localStorage.getItem(claveLocal('tp-nube-sesion', ID_TIENDA_BORRADO)) !== null;
     // 1) Bandera reanudable antes de tocar nada.
     try {
       localStorage.setItem(CLAVE_BORRADO_EN_CURSO, JSON.stringify({ borrarRespaldos }));
@@ -244,8 +269,8 @@ export async function borrarTodoDelTelefono(opciones: OpcionesBorradoTotal = {})
       await olvidarClaveDispositivo().catch(() => undefined);
       await Storage.remove('autosave_salt_pin').catch(() => undefined);
     }
-    await Storage.remove('autosave_ultimoHash').catch(() => undefined);
-    await Storage.remove('autosave_ultimaFecha').catch(() => undefined);
+    await Storage.remove(claveLocal('autosave_ultimoHash', ID_TIENDA_BORRADO)).catch(() => undefined);
+    await Storage.remove(claveLocal('autosave_ultimaFecha', ID_TIENDA_BORRADO)).catch(() => undefined);
     // 5) Bandera fuera (salvo flujo con recarga: la quita el arranque).
     if (!opciones.mantenerBanderaHastaReinicio) {
       try {

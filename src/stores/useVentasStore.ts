@@ -38,7 +38,7 @@ import { useProductosStore } from './useProductosStore';
 import { useConfigStore } from './useConfigStore';
 import { useUIStore } from './useUIStore';
 import { crearRegistroCargas } from './cargaPerezosa';
-import { crearAccionesCarrito } from './ventas/carrito';
+import { crearAccionesCarrito, CLAVE_CARRITO } from './ventas/carrito';
 import {
   MAX_ESPERAS,
   crearEspera,
@@ -536,10 +536,10 @@ export const useVentasStore = defineStore('ventas', () => {
   // recuperable, nunca una pérdida. Antes de escribir se relee la
   // clave: otra pestaña pudo cambiarla.
 
-  /** Flush síncrono del carrito activo a `carritoPro`. */
+  /** Flush síncrono del carrito activo a su clave local (por tienda). */
   function persistirCarritoAhora() {
     try {
-      localStorage.setItem('carritoPro', JSON.stringify(carrito.value));
+      localStorage.setItem(CLAVE_CARRITO, JSON.stringify(carrito.value));
     } catch {
       // Sin almacenamiento: el carrito sigue en memoria; la espera ya
       // quedó escrita antes, que es lo que no se puede perder.

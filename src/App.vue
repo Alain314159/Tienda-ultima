@@ -396,6 +396,7 @@ import { TOAST } from './constants';
 import { toastMsg } from './utils/toast';
 import { CUENTAS_EMPLEADOS_ACTIVO } from './features';
 import { leerRegistro } from './services/registroTiendas';
+import { CLAVE_CARRITO } from './stores/ventas/carrito';
 
 // El chunk del panel (con OTA) no va en el precache web: la primera
 // apertura sin internet no puede cargarlo. Sin onError, el panel
@@ -840,7 +841,7 @@ watchDebounced(
   () => ventasStore.carrito,
   (val) => {
     try {
-      localStorage.setItem('carritoPro', JSON.stringify(val));
+      localStorage.setItem(CLAVE_CARRITO, JSON.stringify(val));
     } catch (e) {
       Log.warn('App: no se pudo persistir el carrito', e);
     }
@@ -851,7 +852,7 @@ watchDebounced(
 // ===== FLUSH AL CERRAR (antes de que el SO mate la pestaña) =====
 function _flushPendientes() {
   try {
-    localStorage.setItem('carritoPro', JSON.stringify(ventasStore.carrito));
+    localStorage.setItem(CLAVE_CARRITO, JSON.stringify(ventasStore.carrito));
   } catch (e) {
     console.warn('flush carrito', e);
   }

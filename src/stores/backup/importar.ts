@@ -19,6 +19,8 @@ import { sanearCfgImportada } from './sanearCfg';
 import { TABLAS_RESPALDABLES } from '../../tablasDatos';
 import { purgarIntenciones } from '../../services/diarioIntencion';
 import { useVentasStore } from '../useVentasStore';
+import { CLAVE_CARRITO } from '../ventas/carrito';
+import { CLAVE_ESPERA, CLAVE_ESPERA_AVISO_CIERRE } from '../ventas/espera';
 import { esRespaldoDeOtraTienda, textoAvisoOtraTienda } from './identidadTienda';
 
 /**
@@ -250,9 +252,9 @@ export async function importarData(d: Respaldo, importando: Ref<boolean>, opcion
       // el carrito viejo y una espera resucitaría productos ajenos).
       // En rollback no se toca nada: los datos de antes siguen vivos.
       try {
-        localStorage.removeItem('carritoPro');
-        localStorage.removeItem('esperaPro');
-        localStorage.removeItem('esperaProAvisoCierre');
+        localStorage.removeItem(CLAVE_CARRITO);
+        localStorage.removeItem(CLAVE_ESPERA);
+        localStorage.removeItem(CLAVE_ESPERA_AVISO_CIERRE);
       } catch {
         /* sin localStorage */
       }

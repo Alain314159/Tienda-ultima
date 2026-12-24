@@ -97,9 +97,14 @@ describe('lista única de tablas', () => {
     }
   });
 
-  it('exportar trae exactamente las tablas respaldables (+ cfg/asientos)', async () => {
+  it('exportar trae exactamente las tablas respaldables (+ cfg/asientos e identidad de tienda)', async () => {
     const data = await datosDeStores();
-    expect(Object.keys(data).sort()).toEqual(['version', 'fecha', 'cfg', 'asientos', ...TABLAS_RESPALDABLES].sort());
+    // Multi-tienda: la identidad de la tienda viaja en el respaldo
+    // (tiendaMatrizId solo si es sucursal; aquí la activa es principal).
+    expect(Object.keys(data).sort()).toEqual(
+      ['version', 'fecha', 'cfg', 'asientos', 'tiendaId', 'tiendaNombre', 'tiendaRol', ...TABLAS_RESPALDABLES].sort()
+    );
+    expect(data.tiendaId).toBe('principal');
     expect(data.asientos).toEqual([]);
     expect(respaldoSinDatos(data)).toBe(true);
   });

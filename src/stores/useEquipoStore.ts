@@ -42,6 +42,7 @@ import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import type { DispositivoEquipo, Empleado, Miembro } from '../types/empleado';
 import { db } from '../db';
+import { claveLocal } from '../services/registroTiendas';
 import { genId } from '../utils/id';
 import {
   aprobarSolicitud as aprobarSolicitudRegla,
@@ -77,7 +78,7 @@ import { Log } from '../services/logger';
 import { P } from '../utils/persistencia';
 
 /** Clave local de las invitaciones (solo este teléfono, ver cabecera). */
-const CLAVE_INVITACIONES = 'tp-equipo-invitaciones';
+const CLAVE_INVITACIONES = claveLocal('tp-equipo-invitaciones');
 
 /** Invitación que guarda el jefe: solo el código de emparejamiento. */
 export interface InvitacionEmpleado {

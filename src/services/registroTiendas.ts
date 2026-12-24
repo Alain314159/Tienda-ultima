@@ -34,6 +34,12 @@ export const CLAVE_REGISTRO_TIENDAS = 'tiendaPro:registroTiendas';
 export const ID_TIENDA_PRINCIPAL = 'principal';
 /** Base histórica de la principal: no se renombra ni se copia. */
 export const NOMBRE_DB_PRINCIPAL = 'TiendaProDB';
+/**
+ * Alias del mismo nombre: la zona backup lo importaba así desde su
+ * stub y la fusión de zonas lo dejó sin exportar (la tienda
+ * restaurada caía en una base `undefined-<id>`). Un solo valor.
+ */
+export const DB_TIENDA_PRINCIPAL = NOMBRE_DB_PRINCIPAL;
 
 /** Rol de la tienda. Hoy siempre `independiente` salvo que se pida otro. */
 export type RolTienda = 'independiente' | 'matriz' | 'sucursal';
@@ -182,6 +188,63 @@ export function leerRegistro(): RegistroTiendas {
   return registro;
 }
 
+/** Una tienda tal como viene en el registro, sin reparar nada. */
+export interface TiendaRegistroCruda {
+  id: string;
+  /** Nombre guardado, o null si no trae uno usable. */
+  nombre: string | null;
+}
+
+/** El registro leído sin sembrar, reparar ni persistir (ver abajo). */
+export interface RegistroTiendasCrudo {
+  /** Activa declarada, o null si no trae una usable. Puede no estar en `tiendas`. */
+  activaId: string | null;
+  tiendas: TiendaRegistroCruda[];
+}
+
+/**
+ * Lee el registro SIN repararlo: ni siembra la principal, ni repone
+ * la activa, ni persiste nada. Es la lectura que necesita sync
+ * (`sync/tiendaSync.ts`): si la activa declarada no está en la lista,
+ * sync no debe leerla como principal y mezclar sus filas en la nube
+ * bajo el uid de siempre, aunque la app sí abra en la principal
+ * (`leerRegistro` repara para que el arranque nunca se quede sin
+ * tienda). Sin registro, corrupto o de otra versión: null.
+ * `almacen` es inyectable solo para tests.
+ */
+export function leerRegistroCrudo(
+  almacen?: { getItem(clave: string): string | null } | null
+): RegistroTiendasCrudo | null {
+  let crudo: string | null = null;
+  try {
+    const ls = almacen ?? almacenamiento();
+    crudo = ls?.getItem(CLAVE_REGISTRO_TIENDAS) ?? null;
+  } catch {
+    return null;
+  }
+  if (!crudo) return null;
+  let parsed: unknown = null;
+  try {
+    parsed = JSON.parse(crudo);
+  } catch {
+    return null;
+  }
+  const obj = parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : null;
+  if (!obj || obj.version !== 1 || !Array.isArray(obj.tiendas)) return null;
+  const tiendas: TiendaRegistroCruda[] = [];
+  const vistos = new Set<string>();
+  for (const entrada of obj.tiendas) {
+    if (!entrada || typeof entrada !== 'object') continue;
+    const t = entrada as Record<string, unknown>;
+    if (typeof t.id !== 'string' || !ID_VALIDO.test(t.id) || vistos.has(t.id)) continue;
+    vistos.add(t.id);
+    const nombre = typeof t.nombre === 'string' ? t.nombre.trim() : '';
+    tiendas.push({ id: t.id, nombre: nombre && nombre.length <= 300 ? nombre : null });
+  }
+  const activa = typeof obj.activaId === 'string' ? obj.activaId.trim() : '';
+  return { activaId: activa && activa.length <= 256 ? activa : null, tiendas };
+}
+
 /**
  * Persiste el registro. Con `bestEffort` un fallo de localStorage no
  * lanza (lecturas/arranque); sin él lanza, porque crear/cambiar/borrar
@@ -218,7 +281,22 @@ export function esPrincipal(id: string = tiendaActiva().id): boolean {
 
 function nombreLimpio(nombre: string): string {
   const limpio = (nombre ?? '').trim().slice(0, NOMBRE_MAX);
-  if (!limpio) throw new Error('La tienda necesita un nombre');
+  if (!limpio) throw new Error('Escribe un nombre para la tienda.');
+  return limpio;
+}
+
+/**
+ * Nombre libre para crear/renombrar: dos tiendas con el mismo nombre
+ * (sin contar mayúsculas) no se distinguen en la lista ni en el
+ * saludo WiFi, así que se rechaza. `excluirId` es la propia tienda al
+ * renombrar (quedarse con su nombre no es repetirse).
+ */
+function nombreLibre(registro: RegistroTiendas, nombre: string, excluirId?: string): string {
+  const limpio = nombreLimpio(nombre);
+  const repetido = registro.tiendas.some(
+    (t) => t.id !== excluirId && t.nombre.trim().toLowerCase() === limpio.toLowerCase()
+  );
+  if (repetido) throw new Error('Ya hay una tienda con ese nombre.');
   return limpio;
 }
 
@@ -261,7 +339,7 @@ export function crearTienda(nombre: string, opciones: OpcionesCrearTienda = {}):
   while (registro.tiendas.some((t) => t.id === id)) id = nuevoId();
   const tienda: TiendaRegistro = {
     id,
-    nombre: nombreLimpio(nombre),
+    nombre: nombreLibre(registro, nombre),
     dbNombre: dbNombreDe(id),
     rol,
     ...(matrizId ? { matrizId } : {}),
@@ -291,7 +369,7 @@ export function renombrarTienda(id: string, nombre: string): TiendaRegistro {
   const registro = leerRegistro();
   const tienda = registro.tiendas.find((t) => t.id === id);
   if (!tienda) throw new Error('Esa tienda no está en este teléfono');
-  tienda.nombre = nombreLimpio(nombre);
+  tienda.nombre = nombreLibre(registro, nombre, id);
   guardarRegistro(registro);
   return tienda;
 }
@@ -318,6 +396,20 @@ export async function eliminarTienda(id: string): Promise<void> {
   }
   await Dexie.delete(tienda.dbNombre);
   purgarClavesLocalesDeTienda(id, tienda.dbNombre);
+  // Las marcas del autosave viven en Capacitor Preferences en nativo
+  // (services/storage.ts), no en localStorage: también caen. Import
+  // dinámico para no arrastrar Capacitor al arranque por este módulo,
+  // que db.ts carga siempre. Best-effort, como el resto de la purga.
+  try {
+    const { Storage } = await import('./storage');
+    await Promise.all([
+      Storage.remove(claveLocal('autosave_ultimoHash', id)),
+      Storage.remove(claveLocal('autosave_ultimaFecha', id)),
+    ]);
+  } catch {
+    // Una marca huérfana con el id de una tienda que ya no existe no
+    // se lee desde ninguna tienda viva.
+  }
   registro.tiendas = registro.tiendas.filter((t) => t.id !== id);
   guardarRegistro(registro);
 }
@@ -392,10 +484,36 @@ export const PREFIJOS_LOCALES_POR_TIENDA = ['intencionPro:', 'tp-empleado-bloque
 /**
  * Clave local de un dato de tienda: la histórica si es la principal,
  * `<nombre>:<tiendaId>` en las demás. Sin `tiendaId`, la activa.
+ *
+ * Se resuelve UNA vez al cargar el módulo que la usa (constante de
+ * módulo), igual que la base Dexie se construye al arrancar: si otra
+ * pestaña cambia de tienda, esta pestaña sigue en la suya — su base
+ * y sus claves locales son de la misma tienda — hasta recargar.
+ * Resolverla en cada uso movería el carrito/sesión de esta pestaña a
+ * la tienda de la otra sin mover su base: mezcla silenciosa.
  */
 export function claveLocal(nombre: string, tiendaId: string = tiendaActiva().id): string {
   if (!nombre) throw new Error('claveLocal necesita el nombre de la clave');
   return tiendaId === ID_TIENDA_PRINCIPAL ? nombre : `${nombre}:${tiendaId}`;
+}
+
+/**
+ * ¿Es `clave` una clave con prefijo variable (diario de intención,
+ * bloqueo de empleado) de la tienda `tiendaId`? En una tienda no
+ * principal manda el sufijo `:<tiendaId>` al final. En la principal
+ * sus claves no llevan sufijo, así que son suyas las que NO terminan
+ * en `:<id de otra tienda registrada>`: escanear el diario o purgar
+ * bloqueos desde la principal nunca toca los de otra tienda, ni
+ * siquiera una creada después de cargar esta pestaña.
+ */
+export function esClavePrefijoDeTienda(
+  clave: string,
+  prefijos: readonly string[],
+  tiendaId: string = tiendaActiva().id
+): boolean {
+  if (!prefijos.some((p) => clave.startsWith(p))) return false;
+  if (tiendaId !== ID_TIENDA_PRINCIPAL) return clave.endsWith(`:${tiendaId}`);
+  return !leerRegistro().tiendas.some((t) => t.id !== ID_TIENDA_PRINCIPAL && clave.endsWith(`:${t.id}`));
 }
 
 /** Borra las claves locales con sufijo de una tienda eliminada. */
@@ -409,8 +527,7 @@ function purgarClavesLocalesDeTienda(id: string, dbNombre: string): void {
     const aBorrar: string[] = [];
     for (let i = 0; i < ls.length; i++) {
       const clave = ls.key(i);
-      if (!clave || !clave.endsWith(`:${id}`)) continue;
-      if (PREFIJOS_LOCALES_POR_TIENDA.some((p) => clave.startsWith(p))) aBorrar.push(clave);
+      if (clave && esClavePrefijoDeTienda(clave, PREFIJOS_LOCALES_POR_TIENDA, id)) aBorrar.push(clave);
     }
     for (const clave of aBorrar) ls.removeItem(clave);
   } catch {

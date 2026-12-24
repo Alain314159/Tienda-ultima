@@ -7,9 +7,11 @@
  * La primera tienda es `principal` sobre la base histórica; las demás
  * llevan id uuid y base propia.
  *
- * Este módulo NO importa `services/registroTiendas` (zona registro):
- * lee la clave del contrato directamente para que la zona sync no
- * dependa de un archivo que aterriza en paralelo. Si el registro no
+ * La lectura del registro vive en `services/registroTiendas`
+ * (`leerRegistroCrudo`), pero SIN su reparación de arranque: si la
+ * activa declarada no está en la lista, sync la sigue tratando como
+ * esa tienda desconocida (y la nube se bloquea), nunca como la
+ * principal, aunque la app abra en la principal. Si el registro no
  * existe o está corrupto, la tienda activa es `principal`: es el
  * comportamiento de siempre (una sola tienda) y el defecto de todo lo
  * viejo (teléfono sin actualizar, payload sin `tiendaId`).
@@ -28,14 +30,15 @@
  *   igual que siempre y la tienda nueva funciona en local y por WiFi.
  */
 
+import { CLAVE_REGISTRO_TIENDAS, ID_TIENDA_PRINCIPAL, leerRegistroCrudo } from '../services/registroTiendas';
+
+export { CLAVE_REGISTRO_TIENDAS };
+
 /** Id fijo de la tienda de siempre, igual en todos los teléfonos. */
-export const TIENDA_PRINCIPAL_ID = 'principal';
+export const TIENDA_PRINCIPAL_ID = ID_TIENDA_PRINCIPAL;
 
 /** Nombre llano de la principal cuando el registro no trae otro. */
 export const NOMBRE_TIENDA_PRINCIPAL = 'la tienda de siempre';
-
-/** Clave del registro de tiendas (contrato multi-tienda). */
-export const CLAVE_REGISTRO_TIENDAS = 'tiendaPro:registroTiendas';
 
 export interface IdentidadTienda {
   id: string;
@@ -62,37 +65,22 @@ function textoLimpio(v: unknown, max: number): string | null {
  */
 export function identidadTiendaActiva(almacen?: AlmacenTiendas | null): IdentidadTienda {
   const principal: IdentidadTienda = { id: TIENDA_PRINCIPAL_ID, nombre: NOMBRE_TIENDA_PRINCIPAL };
-  let crudo: string | null = null;
-  try {
-    const a = almacen ?? (typeof localStorage !== 'undefined' ? localStorage : null);
-    crudo = a?.getItem(CLAVE_REGISTRO_TIENDAS) ?? null;
-  } catch {
-    return principal;
+  const registro = leerRegistroCrudo(almacen);
+  if (!registro?.activaId) return principal;
+  const activaId = registro.activaId;
+  const entrada = registro.tiendas.find((t) => t.id === activaId);
+  if (entrada) {
+    return {
+      id: activaId,
+      nombre: entrada.nombre ?? (activaId === TIENDA_PRINCIPAL_ID ? NOMBRE_TIENDA_PRINCIPAL : activaId),
+    };
   }
-  if (!crudo) return principal;
-  try {
-    const registro = JSON.parse(crudo) as { activaId?: unknown; tiendas?: unknown };
-    if (!registro || typeof registro !== 'object' || !Array.isArray(registro.tiendas)) return principal;
-    const activaId = textoLimpio(registro.activaId, 256);
-    if (!activaId) return principal;
-    for (const entrada of registro.tiendas) {
-      if (!entrada || typeof entrada !== 'object') continue;
-      const t = entrada as { id?: unknown; nombre?: unknown };
-      if (textoLimpio(t.id, 256) !== activaId) continue;
-      return {
-        id: activaId,
-        nombre: textoLimpio(t.nombre, 300) ?? (activaId === TIENDA_PRINCIPAL_ID ? NOMBRE_TIENDA_PRINCIPAL : activaId),
-      };
-    }
-    // La activa no está en la lista: registro a medias. Si dice ser la
-    // principal, principal; si dice ser otra que no existe, no se
-    // sincroniza como si fuera la principal (mezclaría), pero tampoco
-    // se inventa nombre: el id basta para el mensaje y para bloquear
-    // la nube.
-    return activaId === TIENDA_PRINCIPAL_ID ? principal : { id: activaId, nombre: activaId };
-  } catch {
-    return principal;
-  }
+  // La activa no está en la lista: registro a medias. Si dice ser la
+  // principal, principal; si dice ser otra que no existe, no se
+  // sincroniza como si fuera la principal (mezclaría), pero tampoco
+  // se inventa nombre: el id basta para el mensaje y para bloquear
+  // la nube.
+  return activaId === TIENDA_PRINCIPAL_ID ? principal : { id: activaId, nombre: activaId };
 }
 
 /** ¿Es la tienda de siempre? Solo ella tiene nube hasta la 0010 verificada. */

@@ -39,6 +39,7 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { PIN_MAX_INTENTOS, verificarPin } from './pin';
+import { claveLocal, tiendaActiva } from './registroTiendas';
 import { correoDeUsuarioEmpleado, normalizarUsuarioEmpleado } from './empleados';
 import { credencialCaducada } from '../types/empleado';
 import type { Empleado, Miembro } from '../types/empleado';
@@ -56,8 +57,8 @@ import {
 // Sesión del día (localStorage, sobrevive a recargar la app)
 // ============================================================
 
-/** Clave de la sesión del empleado en localStorage (solo este teléfono). */
-export const CLAVE_SESION_EMPLEADO = 'tp-sesion-empleado';
+/** Clave de la sesión del empleado en localStorage (solo este teléfono y ESTA tienda: histórica en la principal). */
+export const CLAVE_SESION_EMPLEADO = claveLocal('tp-sesion-empleado');
 
 /** Sesión local de un empleado: quién es y hasta cuándo vale. */
 export interface SesionEmpleadoLocal {
@@ -139,8 +140,12 @@ export interface EstadoBloqueoEmpleado {
   bloqueadoHasta: number;
 }
 
+// Tienda de esta carga: el sufijo de tienda va al final de la clave
+// completa (`tp-empleado-bloqueo:<usuario>:<tiendaId>` fuera de la principal).
+const ID_TIENDA_SESION = tiendaActiva().id;
+
 function claveBloqueo(usuario: string): string {
-  return `tp-empleado-bloqueo:${normalizarUsuarioEmpleado(usuario)}`;
+  return claveLocal(`tp-empleado-bloqueo:${normalizarUsuarioEmpleado(usuario)}`, ID_TIENDA_SESION);
 }
 
 function leerBloqueo(usuario: string): EstadoBloqueoEmpleado {

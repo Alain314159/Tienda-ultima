@@ -50,6 +50,7 @@ import { db } from '../db';
 import { genId } from '../utils/id';
 import { n, m, nDinero } from '../utils/numero';
 import { Log } from './logger';
+import { claveLocal, esClavePrefijoDeTienda, tiendaActiva } from './registroTiendas';
 
 export type TipoIntencion =
   'venta' | 'abono' | 'abonoTotal' | 'compra' | 'gasto' | 'arqueo' | 'retiro' | 'aporte' | 'capitalizar';
@@ -71,8 +72,15 @@ export interface Intencion {
 /** Prefijo de las claves del diario en localStorage. */
 export const PREFIJO_INTENCION = 'intencionPro:';
 
-/** Clave histórica de la venta en curso (P0-2+3): no renombrar. */
-export const CLAVE_VENTA_EN_CURSO = 'ventaEnCursoPro';
+/**
+ * Tienda de esta carga (multi-tienda): el diario es de la tienda
+ * abierta, como su base. Fuera de la principal cada clave del diario
+ * lleva `:<tiendaId>` al final; en la principal, las históricas.
+ */
+const ID_TIENDA_DIARIO = tiendaActiva().id;
+
+/** Clave de la venta en curso (P0-2+3): histórica en la principal, con sufijo en las demás. */
+export const CLAVE_VENTA_EN_CURSO = claveLocal('ventaEnCursoPro', ID_TIENDA_DIARIO);
 
 /**
  * Clave del diario para una operación. El abono lleva el fiado como
@@ -81,7 +89,12 @@ export const CLAVE_VENTA_EN_CURSO = 'ventaEnCursoPro';
  */
 export function claveIntencion(tipo: TipoIntencion, sufijo?: string): string {
   if (tipo === 'venta') return CLAVE_VENTA_EN_CURSO;
-  return PREFIJO_INTENCION + tipo + (sufijo ? ':' + sufijo : '');
+  return claveLocal(PREFIJO_INTENCION + tipo + (sufijo ? ':' + sufijo : ''), ID_TIENDA_DIARIO);
+}
+
+/** ¿Es una clave del diario de ESTA tienda? (venta histórica o prefijo propio). */
+function esClaveDelDiario(clave: string): boolean {
+  return clave === CLAVE_VENTA_EN_CURSO || esClavePrefijoDeTienda(clave, [PREFIJO_INTENCION], ID_TIENDA_DIARIO);
 }
 
 /** Huella estable de una operación a partir de sus partes ya normalizadas. */
@@ -223,7 +236,7 @@ export function prepararIntencion(datos: {
   return { id: intencion.id, reutilizada: false };
 }
 
-/** Todas las intenciones vivas en este teléfono (diario + venta histórica). */
+/** Todas las intenciones vivas de ESTA tienda (diario + venta en curso). Las de otra tienda se quedan para cuando se abra esa tienda: reconciliarlas contra esta base las descartaría o las completaría mal. */
 export function listarIntenciones(): { clave: string; intencion: Intencion }[] {
   const ls = almacenamiento();
   if (!ls) return [];
@@ -232,7 +245,7 @@ export function listarIntenciones(): { clave: string; intencion: Intencion }[] {
     for (let i = 0; i < ls.length; i++) {
       const clave = ls.key(i);
       if (!clave) continue;
-      if (clave !== CLAVE_VENTA_EN_CURSO && !clave.startsWith(PREFIJO_INTENCION)) continue;
+      if (!esClaveDelDiario(clave)) continue;
       const intencion = leerIntencion(clave);
       if (intencion) out.push({ clave, intencion });
     }
@@ -242,7 +255,7 @@ export function listarIntenciones(): { clave: string; intencion: Intencion }[] {
   return out;
 }
 
-/** Borra todo el diario (borrado total / restaurar respaldo: otra tienda, otro diario). */
+/** Borra el diario de ESTA tienda (borrado total / restaurar respaldo). El de las demás tiendas no se toca. */
 export function purgarIntenciones(): void {
   const ls = almacenamiento();
   if (!ls) return;
@@ -250,7 +263,7 @@ export function purgarIntenciones(): void {
     const claves: string[] = [];
     for (let i = 0; i < ls.length; i++) {
       const clave = ls.key(i);
-      if (clave && (clave === CLAVE_VENTA_EN_CURSO || clave.startsWith(PREFIJO_INTENCION))) claves.push(clave);
+      if (clave && esClaveDelDiario(clave)) claves.push(clave);
     }
     for (const clave of claves) ls.removeItem(clave);
   } catch {
@@ -322,11 +335,11 @@ function retirarCarritoDeVentaGuardada(huella: string): void {
   const ls = almacenamiento();
   if (!ls) return;
   try {
-    const raw = ls.getItem('carritoPro');
+    const raw = ls.getItem(claveLocal('carritoPro', ID_TIENDA_DIARIO));
     if (!raw) return;
     const items = JSON.parse(raw) as unknown;
     if (Array.isArray(items) && huellaCarrito(items as Parameters<typeof huellaCarrito>[0]) === huella) {
-      ls.removeItem('carritoPro');
+      ls.removeItem(claveLocal('carritoPro', ID_TIENDA_DIARIO));
     }
   } catch {
     // Carrito ilegible: lo resuelve la restauración del arranque.

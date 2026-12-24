@@ -432,7 +432,9 @@ describe('CuentaNube: entrar como empleado', () => {
       await seccion.find('input[type="text"]').setValue('ana');
       await seccion.find('input[type="password"]').setValue('secreta1');
       await clickBoton('Entrar como empleado');
-      await esperar(() => useEmpleadoStore().haySesionEmpleado);
+      // El vínculo se recalcula tras abrir la sesión local: esperar a
+      // los dos, no solo a la sesión (bajo carga llegaba después).
+      await esperar(() => useEmpleadoStore().haySesionEmpleado && useEmpleadoStore().vinculo === 'pendiente');
       expect(useEmpleadoStore().haySesionEmpleado).toBe(true);
       expect(useEmpleadoStore().vinculo).toBe('pendiente');
       expect(w.text()).toContain('Sesión de empleado');

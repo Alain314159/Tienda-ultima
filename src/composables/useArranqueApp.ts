@@ -28,6 +28,7 @@ import { toastMsg } from '../utils/toast';
 import { debeAvisarPerdidaDatos, descartarAvisoPerdidaDatos, registrarQueHayDatos } from '../utils/avisoPerdidaDatos';
 import { TOAST } from '../constants';
 import { reconciliar } from '../stores/ventas/espera';
+import { CLAVE_CARRITO } from '../stores/ventas/carrito';
 import { fmtCant } from '../utils/formato';
 import type { useConfigStore } from '../stores/useConfigStore';
 import { sanearCfgGuardada } from '../stores/backup/sanearCfg';
@@ -262,7 +263,7 @@ export function useArranqueApp(deps: ArranqueAppDeps) {
     // contador se refresca aquí por si otra pestaña las cambió.
     ventasStore.refrescarEsperas();
     try {
-      const savedCarrito = localStorage.getItem('carritoPro');
+      const savedCarrito = localStorage.getItem(CLAVE_CARRITO);
       if (savedCarrito) {
         const parsed = JSON.parse(savedCarrito);
         if (Array.isArray(parsed) && parsed.length > 0) {
@@ -307,7 +308,7 @@ export function useArranqueApp(deps: ArranqueAppDeps) {
               causas.length > 0 ? TOAST.WARN : TOAST.OK
             );
           } else {
-            localStorage.removeItem('carritoPro');
+            localStorage.removeItem(CLAVE_CARRITO);
             if (causas.length > 0) {
               toastMsg('Carrito no restaurado: ' + causas.join('; '), TOAST.WARN);
             }

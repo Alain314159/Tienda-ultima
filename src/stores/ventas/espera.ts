@@ -15,11 +15,12 @@ import type { ItemCarrito, Producto, VentaEnEspera } from '../../types';
 import { esVentaRapidaId, precioConDescuento } from '../../types';
 import { n, m, q, nDinero } from '../../utils/numero';
 import { genId } from '../../utils/id';
+import { claveLocal } from '../../services/registroTiendas';
 
-/** Clave local de las esperas. Separada de `carritoPro` a propósito. */
-export const CLAVE_ESPERA = 'esperaPro';
+/** Clave local de las esperas de ESTA tienda (histórica en la principal, con sufijo en las demás). Separada del carrito a propósito. */
+export const CLAVE_ESPERA = claveLocal('esperaPro');
 /** Marca de «ya se ofreció quitar las viejas hoy» (cerrar el día). */
-export const CLAVE_ESPERA_AVISO_CIERRE = 'esperaProAvisoCierre';
+export const CLAVE_ESPERA_AVISO_CIERRE = claveLocal('esperaProAvisoCierre');
 /** Máximo de ventas en espera: la sexta se bloquea, nunca reemplaza. */
 export const MAX_ESPERAS = 5;
 
