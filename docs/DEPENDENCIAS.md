@@ -70,6 +70,36 @@
     PWA. Se retiran cuando postcss-html declare htmlparser2 ^12
     y workbox-build/js-beautify/@babel declaren rangos ya
     parcheados de glob/minimatch/semver.
+  - Lighthouse `^13.9.1` y override `qs: ^6.17.2` (2026-12-24,
+    CI 51488619829): el tooling de robustez del 2026-12-23
+    (dependency-cruiser, Stryker, lighthouse 12.8.2) metió
+    **31 vulnerabilidades (21 moderate, 10 high)**, todas en
+    devDependencies. Los 10 high venían de lighthouse 12.8.2 >
+    puppeteer-core 24.43.1: `basic-ftp <=6.2.3` (GHSA-c475-qrg2-pj4r
+    y relacionadas) vía @puppeteer/browsers > proxy-agent >
+    pac-proxy-agent > get-uri, `extract-zip *` (GHSA-jmr9-qjv8-65gv,
+    sin versión parcheada) y `zod <4.6.6` anidado en chromium-bidi;
+    los moderate, de @sentry/node > @opentelemetry (GHSA-8988-4f7v-96qf
+    y GHSA-qqmp-wf37-98f9) y de `qs <=6.16.0` (GHSA-q8mj-m7cp-5q26 y
+    relacionadas) fijado exacto en 6.15.1 por typed-rest-client
+    2.3.1, vía @stryker-mutator/core. Arreglo sin bajar el gate ni
+    `audit fix --force` ciego: subir lighthouse a **13.9.1** (la
+    versión que el propio audit proponía; solo se usa su CLI en
+    `.github/workflows/e2e.yml`, con los mismos flags y categorías,
+    y pide Node >=22.19, que el CI cumple con Node 22) — su árbol
+    usa puppeteer-core 26.3.0 / @puppeteer/browsers 3.3.3 /
+    chromium-bidi 157.0.8090-0 con zod 4.6.7 deduped, ya sin
+    basic-ftp, extract-zip, @sentry/node ni
+    @opentelemetry/core/instrumentation-* (120 paquetes menos;
+    queda @opentelemetry/api 1.9.1, que no salía en el audit) — y
+    override `qs ^6.17.2` (API
+    parse/stringify estable en 6.x; typed-rest-client 3.x ya
+    declara `qs ^6.16.1`). El override se retira cuando
+    @stryker-mutator/core declare typed-rest-client 3.x. Como
+    `npm audit` no corre en el sandbox (403), la limpieza se
+    verifica por construcción (`npm ls` de cada paquete afectado:
+    ausente o fuera del rango vulnerable) y la confirma el gate
+    de CI en el siguiente run.
 
 ## Vigilancia de vulnerabilidades (D-M3 / D-E3)
 
