@@ -9,6 +9,7 @@ import type { Lote, Ajuste } from './inventario';
 import type { Gasto, MovCaja, Arqueo, Turno } from './caja';
 import type { Socio, MovCapital, Retiro, Distribucion, Cierre } from './socios';
 import type { Empleado, DispositivoEquipo, Miembro, Aviso } from './empleado';
+import type { Pasivo } from './pasivos';
 
 export interface Config {
   nombre: string;
@@ -99,8 +100,8 @@ export interface Respaldo {
   distribuciones: Distribucion[];
   gastos: Gasto[];
   asientos: unknown[];
-  /** Solo respaldos viejos (recorte 2026-12-22): ya no se exportan ni se restauran; al importar se ignoran con aviso. */
-  pasivos?: unknown[];
+  /** Deudas a proveedores y gastos recurrentes (oleada calma 2026-12-24: revive, sincroniza y se respalda). */
+  pasivos?: Pasivo[];
   auditorias?: unknown[];
   turnos?: Turno[];
   fiados?: Fiado[];

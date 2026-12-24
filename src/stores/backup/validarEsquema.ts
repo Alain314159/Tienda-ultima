@@ -70,7 +70,9 @@ export function validarEsquema(d: Respaldo) {
   }
   // Respaldo viejo con tablas retiradas (recorte 2026-12-22): se acepta
   // y se avisa; ya no se restauran ni se validan (aunque traigan basura).
-  for (const retirada of ['pasivos', 'auditorias'] as const) {
+  // `pasivos` salió de esta lista en la oleada calma 2026-12-24: revive
+  // como proveedores/gastos fijos y se valida como el resto de tablas.
+  for (const retirada of ['auditorias'] as const) {
     if (retirada in d) {
       avisos.push('"' + retirada + '" ya no se restauran: se ignoran al importar');
     }
@@ -81,7 +83,7 @@ export function validarEsquema(d: Respaldo) {
   });
   tablas.forEach((t) => {
     if (!Array.isArray(d[t])) return;
-    // unknown[] (pasivos/auditorias) no tiene .id en el tipo: leer como registro
+    // Leer como registro genérico: el .id se comprueba igual en todas.
     const arr = d[t] as unknown as Record<string, unknown>[];
     const sinId = arr.filter((x) => !x || typeof x !== 'object' || typeof x.id !== 'string' || !x.id);
     if (sinId.length > 0) errores.push('"' + t + '": ' + sinId.length + ' item(s) sin id');

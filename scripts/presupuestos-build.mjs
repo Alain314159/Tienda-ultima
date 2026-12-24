@@ -81,6 +81,15 @@
  * Presupuesto entrada 827 → 844 KiB, dist 2.492 → 2.522 KiB y zip
  * 1.047 → 1.058 KiB (medido + ~1 %).
  *
+ * Oleada calma proveedores/recurrentes (2026-12-24, desde 5435158):
+ * entrada 841,18 KiB (dentro, se queda), dist 2.527,08 KiB y zip OTA
+ * 1.059,28 KiB. Lo que entra es la sección «Proveedores y gastos
+ * fijos» como chunks perezosos (vista ~12,4 KiB + store ~7,7 KiB +
+ * tipos ~1,3 KiB, fuera de la entrada) y la lógica compartida de
+ * dinero/sync/libro en chunks existentes. Debe viajar en cada OTA
+ * porque es una función de la app, no un extra opcional. Presupuesto
+ * dist 2.522 → 2.553 KiB y zip 1.058 → 1.070 KiB (medido + ~1 %).
+ *
  * Uso:
  *   node scripts/presupuestos-build.mjs [dist]
  *   node scripts/presupuestos-build.mjs [dist] --zip ota-dist/bundle.zip
@@ -95,10 +104,10 @@ const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const PRESUPUESTO_ENTRADA_KIB = 844;
 
 /** Presupuesto del dist completo sin comprimir (proxy del zip OTA), en KiB. */
-export const PRESUPUESTO_DIST_KIB = 2522;
+export const PRESUPUESTO_DIST_KIB = 2553;
 
 /** Presupuesto del zip OTA real, en KiB (solo con --zip en deploy). */
-export const PRESUPUESTO_ZIP_KIB = 1058;
+export const PRESUPUESTO_ZIP_KIB = 1070;
 
 /**
  * Archivos que index.html carga de forma síncrona: script module,

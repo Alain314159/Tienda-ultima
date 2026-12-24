@@ -727,8 +727,8 @@
             </table>
           </div>
           <div class="info-box u-3860e58b">
-            Ecuación contable: Activo = Pasivo + Patrimonio. El pasivo son los pagos por fuera de caja (gastos que
-            alguien pagó por fuera de la caja: la tienda se lo debe a quien los pagó). Los sobrantes de inventario van
+            Ecuación contable: Activo = Pasivo + Patrimonio. El pasivo son los pagos por fuera de caja: lo que aún se
+            debe a proveedores y los gastos que alguien pagó por fuera de la caja. Los sobrantes de inventario van
             aparte en el patrimonio: no son ganancia hasta vender esa mercancía.
           </div>
 

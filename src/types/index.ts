@@ -13,6 +13,7 @@ export * from './compras-clientes';
 export * from './fiadoSaldo';
 export * from './inventario';
 export * from './caja';
+export * from './pasivos';
 export * from './socios';
 export * from './config';
 export * from './estados';

@@ -194,6 +194,13 @@
  * Presupuesto 1.734 a 1.749 KiB (medido + ~2,9 KiB, el margen de
  * siempre).
  *
+ * Oleada calma proveedores/recurrentes (2026-12-24, desde 5435158):
+ * build 1.775,94 KiB en 139 entradas. Entra la sección «Proveedores
+ * y gastos fijos» (vista, store y tipos como chunks perezosos) y la
+ * lógica compartida de dinero/libro/sync: pagar a un proveedor y
+ * atender un gasto fijo vencido es trabajo diario sin internet, como
+ * cobrar un fiado. Presupuesto 1.749 a 1.779 KiB (medido + ~3 KiB).
+ *
  * Uso: node scripts/medir-precache.mjs [dist]
  * En CI corre tras el build en quality.yml (gate: si crece, rojo).
  * Avisa (warning, sin fallar) al pasar del 99 % del presupuesto.
@@ -205,7 +212,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 /** Presupuesto del precache en KiB (ver cabecera). */
-export const PRESUPUESTO_PRECACHE_KIB = 1749;
+export const PRESUPUESTO_PRECACHE_KIB = 1779;
 
 /** URLs del manifiesto de precache embebido en el service worker. */
 export function extraerUrlsPrecache(swTexto) {

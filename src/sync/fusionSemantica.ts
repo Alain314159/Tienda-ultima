@@ -194,6 +194,47 @@ export function fusionarFiado(local: Fila, remoto: Fila, remotoGana: boolean): F
   return { fila, abonosRescatados, sobrepago };
 }
 
+export interface FusionPasivo {
+  fila: Fila;
+  /** Pagos que solo traía la versión perdedora (se habrían perdido). */
+  pagosRescatados: number;
+  /** Lo pagado por encima del total entre los dos teléfonos. */
+  sobrepago: number;
+}
+
+/**
+ * Fusiona dos versiones de una deuda a proveedor (oleada calma
+ * 2026-12-24): mismo problema que el fiado — cada teléfono paga un
+ * parcial distinto sin conexión y el LWW por fila perdería un pago
+ * cuyo espejo de caja sí viajó. Los pagos se unen por id y los
+ * derivados se recalculan; el sobrepago queda en `pagos` con saldo 0
+ * (la validación remota de pasivos lo acepta: el dinero salió).
+ * En gastos recurrentes no hay pagos embebidos: gana el LWW tal cual.
+ */
+export function fusionarPasivo(local: Fila, remoto: Fila, remotoGana: boolean): FusionPasivo {
+  const ganadora = remotoGana ? remoto : local;
+  const perdedora = remotoGana ? local : remoto;
+  if (ganadora.tipo === 'recurrente' || perdedora.tipo === 'recurrente') {
+    return { fila: { ...ganadora }, pagosRescatados: 0, sobrepago: 0 };
+  }
+  const pagosGanadora = listaDe(ganadora, 'pagos');
+  const idsGanadora = new Set(pagosGanadora.map(claveUnion));
+  const pagos = unirPorId(pagosGanadora, listaDe(perdedora, 'pagos'));
+  const pagosRescatados = pagos.filter((p) => !idsGanadora.has(claveUnion(p))).length;
+  const pagadoTotal = m(pagos.reduce((s, p) => s + n(p.monto), 0));
+  const monto = n(ganadora.monto);
+  const fila: Fila = {
+    ...ganadora,
+    pagos,
+    pagadoTotal,
+    saldoPendiente: m(Math.max(0, monto - pagadoTotal)),
+    pagado: monto > 0 && pagadoTotal >= monto - 0.005,
+  };
+  // El gasto devengado vinculado no se pierde si la ganadora no lo trae.
+  if (!fila.gastoId && perdedora.gastoId) fila.gastoId = perdedora.gastoId;
+  return { fila, pagosRescatados, sobrepago: m(Math.max(0, pagadoTotal - monto)) };
+}
+
 export interface ConsumoLote {
   /** Consumo que los registros respaldan: ventas vivas + mermas. */
   consumo: number;

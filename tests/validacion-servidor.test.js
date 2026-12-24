@@ -71,19 +71,18 @@ describe('0005: análisis estático del SQL', () => {
     const tablasEspec = Object.keys(ESPEC).sort();
     // Oleada 1, punto 2: clientes sincroniza y su validación de servidor
     // vive en la migración 0007 (validar_cliente_contenido), no en la
-    // especificación de la 0005. Recorte 2026-12-22: pasivos/auditorias
-    // ya no sincronizan desde el cliente, pero la especificación del
-    // servidor las conserva (un teléfono viejo en OTA aún puede
-    // empujarlas y deben validarse igual). Entre las dos cubren las
-    // sincronizables de hoy más esas dos históricas.
-    expect([...tablasEspec, 'clientes'].sort()).toEqual([...TABLAS_SINCRONIZABLES, 'pasivos', 'auditorias'].sort());
+    // especificación de la 0005. Oleada calma 2026-12-24: pasivos
+    // vuelve a sincronizar (proveedores/gastos fijos) y su validación
+    // de servidor ya existía en la 0005: no hace falta migración nueva.
+    // Solo auditorias queda como histórica fuera del cliente.
+    expect([...tablasEspec, 'clientes'].sort()).toEqual([...TABLAS_SINCRONIZABLES, 'auditorias'].sort());
     const check0003 = listasArray(SQL_0003).find((l) => l.length === 21);
     expect(check0003, 'el CHECK de la 0003 debe tener 21 tablas').toBeDefined();
     expect([...check0003].sort()).toEqual(tablasEspec);
     const SQL_0007 = readFileSync(join(RAIZ, 'supabase/migrations/0007_clientes_sincronizan.sql'), 'utf8');
     const check0007 = listasArray(SQL_0007).find((l) => l.length === 22);
     expect(check0007, 'el CHECK de la 0007 debe tener 22 tablas').toBeDefined();
-    expect([...check0007].sort()).toEqual([...TABLAS_SINCRONIZABLES, 'pasivos', 'auditorias'].sort());
+    expect([...check0007].sort()).toEqual([...TABLAS_SINCRONIZABLES, 'auditorias'].sort());
     // Cada tabla tiene al menos un campo de fecha o de monto (o nombre):
     // una entrada vacía sería una tabla sin validar.
     for (const [tabla, espec] of Object.entries(ESPEC)) {

@@ -64,6 +64,7 @@ export type RefTipoAsiento =
   | 'merma'
   | 'sobrante'
   | 'abonoFiado'
+  | 'pagoProveedor'
   | 'traspasoGanancia';
 
 /** Partida del libro diario: cargo a cuentaDebe y abono a cuentaHaber. */

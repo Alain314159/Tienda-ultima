@@ -40,7 +40,7 @@
           <span>Banco/tarjeta (ventas anteriores)</span><b>{{ fmt(datos.bg.banco + datos.bg.tarjeta) }}</b>
         </div>
         <div v-if="datos.bg.fueraCaja !== 0" class="row">
-          <span>Menos: gastos pagados con fondos personales</span><b class="neg">-{{ fmt(datos.bg.fueraCaja) }}</b>
+          <span>Menos: cuentas por pagar y gastos pagados por fuera de caja</span><b class="neg">-{{ fmt(datos.bg.fueraCaja) }}</b>
         </div>
         <div class="row total">
           <span>Total</span><b>{{ fmt(datos.bg.totalPatrimonio) }}</b>
@@ -87,7 +87,8 @@
           Inventario para completar el cálculo.
         </p>
         <p v-if="datos.bg.fueraCaja !== 0" class="det">
-          Los gastos pagados con fondos personales ya fueron asumidos; no representan una deuda pendiente contigo.
+          Incluye lo que aún se debe a proveedores y los gastos pagados con fondos personales; estos últimos ya fueron
+          asumidos y no representan una deuda pendiente contigo.
         </p>
       </template>
     </template>

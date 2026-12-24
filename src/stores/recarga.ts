@@ -179,6 +179,11 @@ const REGISTRO: Record<string, () => Promise<EntradaRecarga>> = {
     const s = useClientesStore();
     return { cargar: () => s.cargarClientes(), asegurar: () => s.asegurarClientes(), carga: s.cargas.clientes };
   },
+  pasivos: async () => {
+    const { usePasivosStore } = await import('./usePasivosStore');
+    const s = usePasivosStore();
+    return { cargar: () => s.cargarPasivos(), asegurar: () => s.asegurarPasivos(), carga: s.cargas.pasivos };
+  },
   // Avisos del jefe al empleado (Lote A10): la recarga tras cada sync
   // es lo que hace que la tarjeta aparezca en Ventas del empleado y
   // que el «visto» llegue a Equipo del jefe, por los dos caminos.
@@ -249,6 +254,7 @@ const TABLAS_FUENTE_LIBRO = new Set([
   'lotes',
   'socios',
   'fiados',
+  'pasivos',
   'cfg',
 ]);
 
@@ -377,6 +383,7 @@ export function recargarTodoStores() {
     'turnos',
     'fiados',
     'clientes',
+    'pasivos',
     'avisos',
     'asientos'
   );

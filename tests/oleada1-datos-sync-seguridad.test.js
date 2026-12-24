@@ -416,9 +416,10 @@ describe('migración 0007 (clientes en el servidor)', () => {
       [...m[1].matchAll(/'([^']+)'/g)].map((s) => s[1])
     );
     const check = listas.find((l) => l.length === 22);
-    // + pasivos/auditorias históricas: el CHECK del servidor las
-    // conserva aunque el cliente ya no las sincronice (recorte 2026-12-22).
-    expect([...check].sort()).toEqual([...TABLAS_SINCRONIZABLES, 'pasivos', 'auditorias'].sort());
+    // + auditorias histórica: el CHECK del servidor la conserva aunque
+    // el cliente no la sincronice. Pasivos volvió a sincronizar en la
+    // oleada calma 2026-12-24 y ya estaba en el CHECK: sin migración.
+    expect([...check].sort()).toEqual([...TABLAS_SINCRONIZABLES, 'auditorias'].sort());
     expect(SQL).toContain('validar_cliente_contenido');
     expect(SQL).toContain("'cliente sin nombre'");
     // Subida del empleado: 7 tablas con clientes; bajada/tiempo real: 9.
