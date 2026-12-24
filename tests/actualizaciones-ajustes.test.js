@@ -5,7 +5,7 @@
  * pura del aviso de una sola vez. El motor OTA se mockea como en
  * tests/ota-lote-o3.test.js (estado reactivo controlable).
  */
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
 
 const mocks = vi.hoisted(() => ({
@@ -59,6 +59,12 @@ function montarFila() {
 }
 
 beforeEach(() => {
+  // Reloj fijo (solo Date; los temporizadores siguen reales para
+  // flushPromises): «hoy 09:05» no puede depender de la hora ni la
+  // zona en que corra CI — antes de las 09:05 locales la marca era
+  // futura y fmtUltimaSync la pintaba con fecha, no «hoy».
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(2026, 5, 15, 12, 0, 0));
   mocks.nativo = true;
   mocks.estadoOta.value = {
     disponible: false,
@@ -72,11 +78,14 @@ beforeEach(() => {
   mocks.comprobarActualizacion.mockReset();
 });
 
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 describe('fila Actualizaciones en Ajustes', () => {
   it('al día: versión puesta, «al día», última comprobación hoy con hora y Buscar ahí mismo', async () => {
-    const hoy = new Date();
-    hoy.setHours(9, 5, 0, 0);
-    mocks.estadoOta.value.ultimaComprobacion = hoy.toISOString();
+    // Hoy a las 09:05 locales, con el reloj fijo a mediodía (ver beforeEach).
+    mocks.estadoOta.value.ultimaComprobacion = new Date(2026, 5, 15, 9, 5, 0).toISOString();
     mocks.comprobarActualizacion.mockResolvedValue({ disponible: false, motivo: 'actualizado' });
     const w = montarFila();
     await flushPromises();
@@ -94,12 +103,14 @@ describe('fila Actualizaciones en Ajustes', () => {
   it('hay una nueva: lo dice con su versión y ofrece descargarla sin salir', async () => {
     mocks.estadoOta.value.disponible = true;
     mocks.estadoOta.value.versionDisponible = '7.5.0';
-    mocks.estadoOta.value.ultimaComprobacion = new Date(Date.now() - 86400000).toISOString();
+    // Ayer a las 09:05 locales (no «hace 24 h»: con cambio de hora eso
+    // puede caer el mismo día o hace dos).
+    mocks.estadoOta.value.ultimaComprobacion = new Date(2026, 5, 14, 9, 5, 0).toISOString();
     mocks.manifiestoGuardado.mockResolvedValue({ version: '7.5.0', bundleId: '7.5.0', size: 1000 });
     const w = montarFila();
     await flushPromises();
     expect(w.text()).toContain(`Versión ${versionApp} · hay una nueva: 7.5.0`);
-    expect(w.text()).toContain('Última comprobación: ayer');
+    expect(w.text()).toContain('Última comprobación: ayer 09:05');
     expect(w.findAll('button').some((b) => b.text().includes('Descargar la versión 7.5.0'))).toBe(true);
     w.unmount();
   });
