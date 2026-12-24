@@ -56,7 +56,8 @@ export const useLotesStore = defineStore('lotes', () => {
     // comparación del sort; el desempate es la secuencia de creación
     // (compararLotesFIFO, FIX-A R1 P9), no el id aleatorio.
     for (const pid in map) {
-      map[pid] = ordenarPorFecha(map[pid], (l) => l.fecha, false, compararLotesFIFO);
+      const lista = map[pid];
+      if (lista) map[pid] = ordenarPorFecha(lista, (l) => l.fecha, false, compararLotesFIFO);
     }
 
     return map;
@@ -73,10 +74,7 @@ export const useLotesStore = defineStore('lotes', () => {
     // Cada lote suma redondeado a 4 decimales (stockLote), igual que
     // hacía stock() lote a lote: m(stockMap[id]) === stock(id) exacto.
     for (const l of lotes.value) {
-      if (map[l.productoId] === undefined) {
-        map[l.productoId] = 0;
-      }
-      map[l.productoId] += stockLote(l);
+      map[l.productoId] = (map[l.productoId] ?? 0) + stockLote(l);
     }
 
     return map;

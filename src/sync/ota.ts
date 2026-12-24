@@ -1609,7 +1609,7 @@ export async function instalarBundle(bundleId: string, zipBytes: Uint8Array): Pr
     // La cabecera pudo mentir: lo expandido de verdad también tiene
     // que caber en los límites antes de escribir el primer archivo.
     const rechazoReal = validarEntradasZipOta(
-      nombres.map((nombre) => ({ name: nombre, originalSize: archivos[nombre].length }))
+      Object.entries(archivos).map(([nombre, datos]) => ({ name: nombre, originalSize: datos.length }))
     );
     if (rechazoReal) {
       Log.warn('ota: zip rechazado sin instalar nada', { motivo: rechazoReal });
@@ -1630,10 +1630,10 @@ export async function instalarBundle(bundleId: string, zipBytes: Uint8Array): Pr
         // Best-effort: sin setNextBundle el parcial nunca arranca.
       }
     };
-    for (const nombre of nombres) {
+    for (const [nombre, datos] of Object.entries(archivos)) {
       await Filesystem.writeFile({
         path: `${DIR_BUNDLES_OTA}/${bundleId}/${nombre}`,
-        data: bytesABase64(archivos[nombre]),
+        data: bytesABase64(datos),
         directory: Directory.Data,
         recursive: true,
       });

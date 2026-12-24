@@ -260,6 +260,7 @@ export function crearAccionDevolver(deps: DepsDevoluciones) {
           const quedanReves: LoteUsado[] = [];
           for (let i = usos.length - 1; i >= 0; i--) {
             const u = usos[i];
+            if (!u) continue;
             const toma = q(Math.min(n(u.cantidad), falta));
             if (toma > 0) {
               lotesRestaurados.unshift({ loteId: u.loteId, cantidad: toma, costo: n(u.costo) });
@@ -386,7 +387,11 @@ export function crearAccionDevolver(deps: DepsDevoluciones) {
 
       // Id determinista: mismo estado previo + mismas líneas + mismo
       // cambio = misma devolución en cualquier teléfono.
-      const estadoPrevio = lineas.map((l) => [l.itemIndex, l.cantidad, q(n(items[l.itemIndex].cantidadDevuelta ?? 0))]);
+      const estadoPrevio = lineas.map((l) => [
+        l.itemIndex,
+        l.cantidad,
+        q(n(items[l.itemIndex]?.cantidadDevuelta ?? 0)),
+      ]);
       const devId =
         'dev-' +
         ventaId +

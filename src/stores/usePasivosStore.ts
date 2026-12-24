@@ -107,8 +107,8 @@ function clavesAvisoCiclo(valor: string | null | undefined): string[] {
 /** Une claves de aviso sin duplicar, ordenadas por ciclo. */
 function unirClavesAviso(...listas: string[][]): string | null {
   const claves = [...new Set(listas.flat())].sort((a, b) => {
-    const ca = a.split('|')[0];
-    const cb = b.split('|')[0];
+    const ca = a.split('|')[0] ?? '';
+    const cb = b.split('|')[0] ?? '';
     return ca < cb ? -1 : ca > cb ? 1 : a < b ? -1 : a > b ? 1 : 0;
   });
   return claves.length > 0 ? claves.join(';') : null;
@@ -280,10 +280,10 @@ export const usePasivosStore = defineStore('pasivos', () => {
       });
       await P(db.pasivos, resultado);
     });
-    await refrescar([
-      { tabla: 'pasivos', id },
-      { tabla: 'movCaja', id: 'mc-' + resultadoSeguro(resultado).pagos!.slice(-1)[0].id },
-    ]);
+    const ultimoPago = resultadoSeguro(resultado).pagos?.at(-1);
+    const refs: RefAfectado[] = [{ tabla: 'pasivos', id }];
+    if (ultimoPago) refs.push({ tabla: 'movCaja', id: 'mc-' + ultimoPago.id });
+    await refrescar(refs);
     return resultadoSeguro(resultado);
   }
 

@@ -154,9 +154,10 @@ export function prepararCorreccionArqueo(
   // reconstruir el original; se toma la diferencia vigente como
   // original de esta corrección en vez de inventar un 0 que
   // movería la caja de más.
+  const primeraPrevia = previas[0];
   const diferenciaOriginal =
-    previas.length > 0 && isFinite(Number(previas[0]?.antesDiferencia))
-      ? m(previas[0].antesDiferencia)
+    primeraPrevia && isFinite(Number(primeraPrevia.antesDiferencia))
+      ? m(primeraPrevia.antesDiferencia)
       : antesDiferencia;
   // Si la diferencia original no creó movimiento (≤ 0,01 y sin
   // movId), nunca entró en caja: el original efectivo es 0.

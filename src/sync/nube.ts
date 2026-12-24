@@ -628,7 +628,7 @@ const ESTADO_AUTH_TTL_MS = 10 * 60_000;
 
 function base64url(bytes: Uint8Array): string {
   let s = '';
-  for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+  for (const byte of bytes) s += String.fromCharCode(byte);
   return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 

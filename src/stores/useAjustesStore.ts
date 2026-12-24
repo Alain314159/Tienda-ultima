@@ -144,7 +144,7 @@ export function efectivoAjuste(original: Ajuste, todos: Ajuste[], lotes: Lote[])
     const ultima = rastro[rastro.length - 1];
     // El rastro manda si su después coincide con la cantidad efectiva;
     // si no (sync a medias), se valora desde las filas.
-    if (q(n(ultima.despuesCantidad)) === cantidad) {
+    if (ultima && q(n(ultima.despuesCantidad)) === cantidad) {
       return { cantidad, valor: m(Math.max(0, n(ultima.despuesValor))) };
     }
   }
@@ -260,7 +260,10 @@ function consumir(
   const prioridad = primeroId ? (Array.isArray(primeroId) ? primeroId : [primeroId]) : [];
   for (let k = prioridad.length - 1; k >= 0; k--) {
     const i = candidatos.findIndex((l) => l.id === prioridad[k]);
-    if (i > 0) candidatos.unshift(candidatos.splice(i, 1)[0]);
+    if (i > 0) {
+      const [prioritario] = candidatos.splice(i, 1);
+      if (prioritario) candidatos.unshift(prioritario);
+    }
   }
   let falta = cant;
   const usos: LoteUsado[] = [];
@@ -303,8 +306,10 @@ function costoCola(usos: LoteUsado[], cantidad: number): number {
   let falta = q(cantidad);
   let costo = 0;
   for (let i = usos.length - 1; i >= 0 && falta > 0; i--) {
-    const toma = Math.min(n(usos[i].cantidad), falta);
-    costo = m(costo + toma * n(usos[i].costo));
+    const uso = usos[i];
+    if (!uso) continue;
+    const toma = Math.min(n(uso.cantidad), falta);
+    costo = m(costo + toma * n(uso.costo));
     falta = q(falta - toma);
   }
   return costo;
@@ -1106,6 +1111,7 @@ export const useAjustesStore = defineStore('ajustes', () => {
       const restaurados: LoteUsado[] = [];
       for (let i = usosAntes.length - 1; i >= 0; i--) {
         const u = usosAntes[i];
+        if (!u) continue;
         if (falta > 0) {
           const devuelve = Math.min(n(u.cantidad), falta);
           restaurados.push({ loteId: u.loteId, cantidad: devuelve, costo: n(u.costo) });

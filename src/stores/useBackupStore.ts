@@ -713,8 +713,11 @@ export const useBackupStore = defineStore('backup', () => {
         const preview = importPreview.value;
         if (!preview) return;
         const campos = preview.campos;
-        const totalActual = campos.reduce((s, c) => s + preview.actuales[c.key], 0);
-        const totalNuevo = campos.reduce((s, c) => s + preview.nuevos[c.key], 0);
+        // actuales solo trae 6 tablas y campos incluye más (asientos,
+        // pasivos, fiados): sin el ?? 0 el total salía NaN y el aviso
+        // de archivo vacío/mermado nunca saltaba.
+        const totalActual = campos.reduce((s, c) => s + (preview.actuales[c.key] ?? 0), 0);
+        const totalNuevo = campos.reduce((s, c) => s + (preview.nuevos[c.key] ?? 0), 0);
         if (totalActual > 0 && totalNuevo === 0) {
           adv = '⚠ El archivo NO TIENE datos. Importar VACIARA la app.';
         } else if (totalActual > 0 && totalNuevo < totalActual * 0.3) {
@@ -813,7 +816,7 @@ export const useBackupStore = defineStore('backup', () => {
           const resumen = resumirRespaldoTodas(validacion.respaldos);
           const fechas = resumen.tiendas.map((t) => t.fechaArchivo).filter(Boolean) as string[];
           comprobacion.value = {
-            fechaArchivo: fechas.length ? fechas.sort()[fechas.length - 1] : null,
+            fechaArchivo: fechas.sort().at(-1) ?? null,
             tiendaArchivo: resumen.tiendas.map((t) => t.tiendaNombre).join(', '),
             tiendaId: '',
             conteos: resumen.tiendas.map((t) => ({

@@ -244,8 +244,8 @@ function clavesAvisoCiclo(valor: unknown): string[] {
 /** Claves ordenadas por ciclo y luego por clave: mismo texto en ambos teléfonos. */
 function ordenarClavesAviso(claves: Iterable<string>): string[] {
   return [...new Set(claves)].sort((a, b) => {
-    const ca = a.split('|')[0];
-    const cb = b.split('|')[0];
+    const ca = a.split('|')[0] ?? '';
+    const cb = b.split('|')[0] ?? '';
     return ca < cb ? -1 : ca > cb ? 1 : a < b ? -1 : a > b ? 1 : 0;
   });
 }

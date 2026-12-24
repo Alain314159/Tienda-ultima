@@ -869,6 +869,7 @@ export const useFiadosStore = defineStore('fiados', () => {
       const indice = abonos.findIndex((a) => a.id === abonoId);
       if (indice < 0) throw new Error('Ese abono ya no está. Revisa la lista e inténtalo de nuevo.');
       const abono = abonos[indice];
+      if (!abono) throw new Error('Ese abono ya no está. Revisa la lista e inténtalo de nuevo.');
       const antes = m(n(abono.monto));
 
       // Tope: corregir hacia arriba no puede hacer que el cliente haya
