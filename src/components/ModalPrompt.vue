@@ -22,7 +22,7 @@
           :autocomplete="type === 'password' ? 'current-password' : undefined"
           :autocorrect="modo === 'texto' || modo === 'nombre' ? 'on' : 'off'"
           :autocapitalize="capitalizacion"
-          :spellcheck="modo === 'confirmar' ? 'false' : undefined"
+          :spellcheck="modo === 'texto' || modo === 'nombre' ? undefined : 'false'"
           @keyup.enter="$emit('ok', value)"
           autofocus
         />

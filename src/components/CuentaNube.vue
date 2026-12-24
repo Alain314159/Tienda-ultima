@@ -400,6 +400,9 @@ onBeforeUnmount(() => {
                   autocomplete="current-password"
                   placeholder="Tu contraseña"
                   @keyup.enter="entrarNubeEmpleado"
+                  autocapitalize="off"
+                  autocorrect="off"
+                  spellcheck="false"
                 />
               </label>
               <button class="nube-boton" type="button" :disabled="empOcupado" @click="entrarNubeEmpleado">
@@ -429,6 +432,8 @@ onBeforeUnmount(() => {
                 autocapitalize="off"
                 autocomplete="username"
                 placeholder="tu usuario"
+                autocorrect="off"
+                spellcheck="false"
               />
             </label>
             <label class="nube-campo">
@@ -439,6 +444,9 @@ onBeforeUnmount(() => {
                 autocomplete="current-password"
                 placeholder="Tu contraseña"
                 @keyup.enter="entrarEmpleado"
+                autocapitalize="off"
+                autocorrect="off"
+                spellcheck="false"
               />
             </label>
             <button class="nube-boton" type="button" :disabled="empOcupado" @click="entrarEmpleado">
@@ -480,7 +488,15 @@ onBeforeUnmount(() => {
           </p>
           <label class="nube-campo">
             Correo
-            <input v-model="correo" type="email" autocomplete="email" placeholder="tu-correo@ejemplo.com" />
+            <input
+              v-model="correo"
+              type="email"
+              autocomplete="email"
+              placeholder="tu-correo@ejemplo.com"
+              autocapitalize="off"
+              autocorrect="off"
+              spellcheck="false"
+            />
           </label>
           <label class="nube-campo">
             Clave
@@ -490,6 +506,9 @@ onBeforeUnmount(() => {
               autocomplete="current-password"
               placeholder="Tu clave"
               @keyup.enter="entrarCorreo"
+              autocapitalize="off"
+              autocorrect="off"
+              spellcheck="false"
             />
           </label>
           <button class="nube-boton" type="button" :disabled="ocupado" @click="entrarCorreo">Entrar con correo</button>

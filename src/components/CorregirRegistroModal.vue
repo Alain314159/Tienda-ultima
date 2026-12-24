@@ -48,6 +48,7 @@
             inputmode="decimal"
             :disabled="guardando"
             @input="alTeclearValor"
+            autocomplete="off"
           />
         </div>
 
@@ -60,6 +61,7 @@
             inputmode="decimal"
             :disabled="guardando"
             @input="anulando = false"
+            autocomplete="off"
           />
         </div>
 

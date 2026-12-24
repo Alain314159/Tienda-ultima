@@ -65,6 +65,7 @@
             inputmode="decimal"
             placeholder="Contado físico en caja"
             @input="alEscribirFisico"
+            autocomplete="off"
           />
         </div>
         <div>
@@ -474,8 +475,8 @@
         type="search"
         placeholder="Buscar en el historial (nombre, fecha, monto)"
         aria-label="Buscar en el historial"
-        autocorrect="off"
-        autocapitalize="off"
+        autocorrect="on"
+        autocapitalize="sentences"
       />
       <label class="fld-label" for="hist-tipo">Filtrar por tipo</label>
       <select class="u-88ed4cc0" id="hist-tipo" v-model="filtroTipo">
@@ -591,14 +592,28 @@
         </template>
         <template v-else>
           <label class="fld-label" for="noera-buscar">Producto</label>
-          <input id="noera-buscar" v-model="noEraGasto.busq" type="search" placeholder="Buscar producto" />
+          <input
+            id="noera-buscar"
+            v-model="noEraGasto.busq"
+            type="search"
+            placeholder="Buscar producto"
+            autocorrect="on"
+            autocapitalize="sentences"
+          />
           <label class="fld-label" for="noera-producto">Mercancía que entró</label>
           <select id="noera-producto" v-model="noEraGasto.productoId">
             <option value="">Elige el producto</option>
             <option v-for="prod in productosNoEraGasto" :key="prod.id" :value="prod.id">{{ prod.nombre }}</option>
           </select>
           <label class="fld-label" for="noera-cantidad">Cantidad que entró</label>
-          <input id="noera-cantidad" v-model="noEraGasto.cantidad" type="number" inputmode="decimal" step="any" />
+          <input
+            id="noera-cantidad"
+            v-model="noEraGasto.cantidad"
+            type="number"
+            inputmode="decimal"
+            step="any"
+            autocomplete="off"
+          />
           <p class="texto-08" v-if="noEraGasto.productoId && Number(noEraGasto.cantidad) > 0">
             Se quita el gasto de {{ fmt(noEraGasto.gasto.monto) }} y entra como compra de {{ nombreProductoNoEra }}. El
             stock sube {{ noEraGasto.cantidad }}. La caja no cambia. Tu ganancia sube
@@ -657,6 +672,7 @@
           inputmode="decimal"
           step="0.01"
           placeholder="Monto a retirar"
+          autocomplete="off"
         />
         <button class="btn ghost" @click="sacarForm.monto = String(maximoSacarSaco)">
           Retirar el máximo ({{ fmt(maximoSacarSaco) }})
@@ -692,6 +708,7 @@
           inputmode="decimal"
           step="0.01"
           placeholder="Monto a añadir"
+          autocomplete="off"
         />
         <label class="fld-label" for="meter-nota">Nota (opcional)</label>
         <input
@@ -728,6 +745,7 @@
           inputmode="decimal"
           step="0.01"
           placeholder="Monto a capitalizar"
+          autocomplete="off"
         />
         <div class="grid2">
           <button class="btn ghost" @click="atajoDejar('todo')">Todo</button>

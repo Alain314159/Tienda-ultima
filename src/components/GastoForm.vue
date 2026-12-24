@@ -28,6 +28,7 @@
         inputmode="decimal"
         step="0.01"
         placeholder="Monto"
+        autocomplete="off"
       />
       <details
         class="u-4d1411da"
@@ -69,7 +70,14 @@
       <div v-if="gastoForm.editId" class="texto-08">
         Si cambias el monto o el concepto, quedará registrado el cambio (antes y después) en el gasto.
         <label class="fld-label" for="gasto-motivo-correccion">Motivo de la corrección</label>
-        <input id="gasto-motivo-correccion" v-model="motivoCorreccion" type="text" maxlength="200" />
+        <input
+          id="gasto-motivo-correccion"
+          v-model="motivoCorreccion"
+          type="text"
+          maxlength="200"
+          autocorrect="on"
+          autocapitalize="sentences"
+        />
       </div>
       <!-- Caja insuficiente: salida guiada sin perder lo tecleado. -->
       <div v-if="panelSinCaja" class="info-box" role="alert">

@@ -17,6 +17,7 @@
             type="text"
             inputmode="decimal"
             placeholder="Efectivo inicial"
+            autocomplete="off"
           />
         </div>
         <div>
@@ -94,6 +95,7 @@
             type="text"
             inputmode="decimal"
             placeholder="Efectivo contado"
+            autocomplete="off"
           />
         </div>
         <div>
