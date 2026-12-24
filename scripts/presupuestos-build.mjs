@@ -24,6 +24,20 @@
  * medido + ~1 %, como el de precache. Subirlo exige justificar qué
  * entra; bajarlo cuando el build adelgace (trinquete).
  *
+ * Integración robustez 7.4.1 (2026-12-23): entrada 770,94 KiB
+ * (+47,65 sobre la base), dist 2.341,83 KiB (−30,30) y zip OTA
+ * 1.000,20 KiB (−4,32). Lo que entra en la entrada es parseo y
+ * diario que deben estar ANTES del primer dato: schemas 26,1 +
+ * frontera 17,1 KiB (zod/mini parse-una-vez de cfg/sync/WiFi/
+ * respaldo, zona puertas: sin él la cfg guardada y lo remoto se
+ * leían sin validar) + diarioIntencion 3,1 KiB (idempotencia ante
+ * apagón, vive en el arranque) + dinero 0,5 KiB. No se puede cargar
+ * bajo demanda sin reabrir la ventana que cierran. A cambio el
+ * precache total baja de 1.630,47 a 1.597,54 KiB (puertas −47
+ * netos) y dist/zip también bajan: el teléfono descarga menos; solo
+ * parsea ~48 KiB más antes de pintar. Presupuesto de entrada
+ * 731 → 778 KiB (medido + ~1 %); dist y zip se quedan.
+ *
  * Uso:
  *   node scripts/presupuestos-build.mjs [dist]
  *   node scripts/presupuestos-build.mjs [dist] --zip ota-dist/bundle.zip
@@ -35,7 +49,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 /** Presupuesto de la entrada síncrona (JS+CSS de index.html), en KiB. */
-export const PRESUPUESTO_ENTRADA_KIB = 731;
+export const PRESUPUESTO_ENTRADA_KIB = 778;
 
 /** Presupuesto del dist completo sin comprimir (proxy del zip OTA), en KiB. */
 export const PRESUPUESTO_DIST_KIB = 2396;
