@@ -14,8 +14,9 @@
  *    aplica al próximo arranque. Urgente (campo firmado del
  *    manifiesto): descarga en el momento y reinicio inmediato si no
  *    hay carrito ni operación en curso; si lo hay, avisa y aplica al
- *    terminar. WorkManager periódico queda valorado para la oleada
- *    APK (exige código nativo), no ahora.
+ *    terminar. WorkManager/push con la app cerrada: valorado en la
+ *    oleada APK y no implementado (duplicaría la verificación RSA en
+ *    nativo o exigiría FCM; ver docs/ACTUALIZACIONES.md).
  *  - Descarga sola con WiFi y también con datos móviles (el paquete
  *    ronda 1 MB; decisión de Alain 2026-12-23 tras tener que pulsar
  *    «descargar ahora» en su teléfono). Ajuste opcional «preguntar
@@ -460,7 +461,7 @@ export async function podarBundlesOta(): Promise<string[]> {
  * si ese bundle también revierte no haya bucle. Devuelve el destino
  * o `null` si no hay ninguno (se queda en el APK, como antes).
  */
-async function recuperarUltimoBuenoTrasRollback(bundleActual: string | null): Promise<string | null> {
+async function recuperarUltimoBuenoTrasRollback(actual: string | null): Promise<string | null> {
   try {
     const { LiveUpdate } = await import('@capawesome/capacitor-live-update');
     const [{ bundleIds }, bloqueados] = await Promise.all([
@@ -472,7 +473,7 @@ async function recuperarUltimoBuenoTrasRollback(bundleActual: string | null): Pr
     const destino = decisionRecuperacionRollback({
       ultimoBueno: estadoOtaRef.value.ultimoBueno,
       bundleBuenoAnterior: estadoOtaRef.value.bundleBuenoAnterior,
-      bundleActual,
+      bundleActual: actual,
       descargados: bundleIds ?? [],
       bloqueados,
       recuperacionIntentadaPara: estadoOtaRef.value.recuperacionIntentadaPara,

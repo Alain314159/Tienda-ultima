@@ -124,9 +124,7 @@ describe('oleada APK: decisiones puras', () => {
     expect(decisionRecuperacionRollback({ ...base, bloqueados: ['7.3.0', '7.2.0'] })).toBeNull();
     expect(decisionRecuperacionRollback({ ...base, descargados: [] })).toBeNull();
     expect(decisionRecuperacionRollback({ ...base, bundleActual: '7.3.0' })).toBe('7.2.0');
-    expect(
-      decisionRecuperacionRollback({ ...base, ultimoBueno: null, bundleBuenoAnterior: null })
-    ).toBeNull();
+    expect(decisionRecuperacionRollback({ ...base, ultimoBueno: null, bundleBuenoAnterior: null })).toBeNull();
   });
 });
 
