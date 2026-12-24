@@ -27,6 +27,8 @@ import { n } from '../utils/numero';
 import { toastMsg } from '../utils/toast';
 import { debeAvisarPerdidaDatos, descartarAvisoPerdidaDatos, registrarQueHayDatos } from '../utils/avisoPerdidaDatos';
 import { TOAST } from '../constants';
+import { reconciliar } from '../stores/ventas/espera';
+import { fmtCant } from '../utils/formato';
 import type { useConfigStore } from '../stores/useConfigStore';
 import { sanearCfgGuardada } from '../stores/backup/sanearCfg';
 import type { useProductosStore } from '../stores/useProductosStore';
@@ -256,19 +258,33 @@ export function useArranqueApp(deps: ArranqueAppDeps) {
    * y la validación borraría el carrito guardado: por eso solo se llama
    * con la carga completa. */
   function restaurarCarrito() {
+    // Frente 45: las esperas sobreviven la recarga en su clave; el
+    // contador se refresca aquí por si otra pestaña las cambió.
+    ventasStore.refrescarEsperas();
     try {
       const savedCarrito = localStorage.getItem('carritoPro');
       if (savedCarrito) {
         const parsed = JSON.parse(savedCarrito);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          const validos = parsed.filter((it) => {
-            if (!it || !it.productoId) return false;
-            const prod = productosStore.productos.find((x) => x.id === it.productoId && !x.archivado);
-            return !!prod && productosStore.stock(it.productoId) > 0;
-          });
-          // H-M2: los ítems descartados (sin stock o producto archivado)
-          // antes se filtraban en silencio: el toast dice cuántos cayeron.
-          const descartados = parsed.length - validos.length;
+          const conId = parsed.filter((it) => it && it.productoId);
+          // Reconciliación compartida con recuperar una espera
+          // (frente 45, seq 270): la venta rápida pasa siempre (antes
+          // se perdía tras cada apagón); lo que ya no está en el
+          // catálogo cae diciendo su causa real; cantidad mayor que
+          // el stock NO se recorta en silencio ni pasa entera hasta
+          // explotar al cobrar: queda señalada y se decide en la
+          // hoja de Ventas antes del cobro.
+          const lineas = reconciliar(conId, productosStore.productos, (id) => productosStore.stock(id));
+          const validos = lineas.filter((l) => l.estado !== 'sin-catalogo').map((l) => l.item);
+          const sinCatalogo = lineas.filter((l) => l.estado === 'sin-catalogo');
+          const faltaStock = lineas.filter((l) => l.estado === 'falta-stock');
+          const causas: string[] = [];
+          for (const l of sinCatalogo) causas.push('«' + l.item.nombre + '» ya no está en el catálogo');
+          for (const l of faltaStock) {
+            causas.push(
+              'de «' + l.item.nombre + '» quedan ' + fmtCant(l.hay ?? 0) + ' y el carrito lleva ' + fmtCant(l.cant)
+            );
+          }
           if (validos.length > 0) {
             ventasStore.carrito = validos;
             // Oleada 1, ventas 5: tras un apagón, avisar si alguna
@@ -287,20 +303,13 @@ export function useArranqueApp(deps: ArranqueAppDeps) {
                 ' ítem(s)' +
                 (conPrecioCambiado > 0 ? ', ' + conPrecioCambiado + ' con precio cambiado' : '') +
                 ')' +
-                (descartados > 0
-                  ? '; ' + descartados + ' ya no ' + (descartados === 1 ? 'tenía' : 'tenían') + ' stock'
-                  : '')
+                (causas.length > 0 ? '; ' + causas.join('; ') + '. Revísalo en Ventas antes de cobrar.' : ''),
+              causas.length > 0 ? TOAST.WARN : TOAST.OK
             );
           } else {
             localStorage.removeItem('carritoPro');
-            if (descartados > 0) {
-              toastMsg(
-                'Carrito no restaurado: ' +
-                  descartados +
-                  (descartados === 1 ? ' ítem ya no tenía' : ' ítems ya no tenían') +
-                  ' stock',
-                TOAST.WARN
-              );
+            if (causas.length > 0) {
+              toastMsg('Carrito no restaurado: ' + causas.join('; '), TOAST.WARN);
             }
           }
         }

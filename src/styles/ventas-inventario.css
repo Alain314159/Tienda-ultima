@@ -531,3 +531,151 @@
 .sin-stock-crear {
   padding: 0.55rem 0.85rem;
 }
+
+/* Ventas en espera (frente 45): superficie seria, mismo lenguaje que
+   el resto de Ventas; el ámbar marca «pendiente», no error. */
+.espera-cabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.espera-contador {
+  min-height: 2.75rem;
+  font-weight: 800;
+  color: var(--warn-txt);
+  border: 1px solid var(--warn);
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.14) 0%, rgba(245, 158, 11, 0.04) 100%);
+}
+
+.espera-acciones-carrito {
+  margin-top: 0.55rem;
+}
+
+.espera-acciones-carrito .btn {
+  min-height: 2.9rem;
+  font-weight: 700;
+}
+
+.espera-nota {
+  margin-top: 0.45rem;
+  line-height: 1.45;
+}
+
+.espera-aviso-precio {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  margin-top: 0.7rem;
+  padding: 0.75rem 0.85rem;
+  border: 1px solid var(--warn);
+  border-radius: var(--r-md);
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.14) 0%, rgba(245, 158, 11, 0.04) 100%);
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.espera-aviso-cobro {
+  margin: 0.45rem 0 0;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--warn);
+  border-radius: var(--r-md);
+  background: rgba(245, 158, 11, 0.1);
+  color: var(--warn-txt);
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.espera-box {
+  max-height: min(88vh, 44rem);
+  overflow-y: auto;
+}
+
+.espera-fila {
+  display: flex;
+  align-items: stretch;
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+  padding: 0.75rem 0.85rem;
+  border: 1px solid var(--brd-2);
+  border-radius: var(--r-md);
+  background: var(--card-2);
+}
+
+.espera-fila-principal {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.18rem;
+  min-height: 2.9rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+
+.espera-fila-titulo {
+  font-weight: 800;
+  font-size: 1rem;
+}
+
+.espera-fila-detalle {
+  font-weight: 700;
+  color: var(--warn-txt);
+}
+
+.espera-fila-resumen {
+  color: var(--mut);
+  font-size: 0.86rem;
+  line-height: 1.4;
+}
+
+.espera-fila-intercambio {
+  color: var(--mut);
+  font-size: 0.82rem;
+  font-style: italic;
+}
+
+.espera-fila-acciones {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.35rem;
+}
+
+.espera-fila-acciones .link-btn {
+  min-height: 2.4rem;
+  padding: 0.35rem 0.5rem;
+  font-weight: 700;
+}
+
+.espera-quitar {
+  color: var(--bad-txt);
+}
+
+.espera-problema {
+  margin-top: 0.6rem;
+  padding: 0.8rem 0.85rem;
+  border: 1px solid var(--warn);
+  border-radius: var(--r-md);
+  background: rgba(245, 158, 11, 0.08);
+  line-height: 1.5;
+}
+
+.espera-problema p {
+  margin: 0 0 0.6rem;
+  font-weight: 700;
+}
+
+.espera-problema .btn {
+  min-height: 2.9rem;
+  font-weight: 700;
+}

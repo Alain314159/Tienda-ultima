@@ -248,6 +248,9 @@ export function crearAccionesCarrito(deps: DepsCarrito) {
       const antes = previo != null && previo !== '' ? nDinero(previo) : NaN;
       if (isFinite(antes) && antes > 0) {
         it.precio = String(m(antes));
+        // Frente 45: restaurar el precio de antes conserva si era
+        // negociado; solo el reseteo a normal/catálogo limpia la marca.
+        marcarPrecioTocado(it);
       } else if (it.ventaRapida) {
         // Venta rápida sin previo: no hay producto base al que volver;
         // se deja en 0 y el cobro lo rechaza con mensaje claro.
@@ -255,20 +258,38 @@ export function crearAccionesCarrito(deps: DepsCarrito) {
         return;
       } else if (it.precioNormal != null && nDinero(it.precioNormal) > 0) {
         it.precio = String(m(nDinero(it.precioNormal)));
+        delete it.precioTocado;
       } else {
         const prod = useProductosStore().productos.find((x) => x.id === it.productoId);
         it.precio = String(prod ? nDinero(prod.precio) : 0);
+        delete it.precioTocado;
       }
     } else {
       it.precio = String(m(val));
+      marcarPrecioTocado(it);
     }
     fusionarSiDuplicada(it);
+  }
+
+  /**
+   * Frente 45: marca si el precio cobrado difiere del normal (fue
+   * tocado a mano = negociado). Al recuperar una espera, el negociado
+   * se mantiene sin aviso; el de catálogo avisa si hoy es otro.
+   */
+  function marcarPrecioTocado(it: ItemCarrito) {
+    if (it.ventaRapida || it.precioNormal == null || it.precioNormal === '') return;
+    if (Math.abs(precioConDescuento(it.precio, it.descuento) - m(nDinero(it.precioNormal))) > 0.001) {
+      it.precioTocado = true;
+    } else {
+      delete it.precioTocado;
+    }
   }
 
   /** «Volver a $normal» en 1 toque: pone la foto y junta si duplica. */
   function volverAPrecioNormal(it: ItemCarrito) {
     if (it.ventaRapida || it.precioNormal == null) return;
     it.precio = String(m(nDinero(it.precioNormal)));
+    delete it.precioTocado;
     fusionarSiDuplicada(it);
   }
 

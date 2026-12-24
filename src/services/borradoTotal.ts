@@ -77,6 +77,8 @@ export function borradoPendiente(): { borrarRespaldos: boolean } | null {
  */
 export const CLAVES_LOCALES_BORRADO = [
   'carritoPro',
+  'esperaPro',
+  'esperaProAvisoCierre',
   'ventaEnCursoPro',
   'autosave_pendiente',
   'autosave_ultimoHash',

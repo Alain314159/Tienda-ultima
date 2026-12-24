@@ -18,6 +18,7 @@ import { validarEsquema, type TablaDatos } from './validarEsquema';
 import { sanearCfgImportada } from './sanearCfg';
 import { TABLAS_RESPALDABLES } from '../../tablasDatos';
 import { purgarIntenciones } from '../../services/diarioIntencion';
+import { useVentasStore } from '../useVentasStore';
 
 /**
  * Tablas que se reemplazan al importar (equipo incluido: se reemplaza,
@@ -145,6 +146,23 @@ export async function importarData(d: Respaldo, importando: Ref<boolean>) {
       // la recarga fallara, los datos ya son los del respaldo y una
       // intención vieja podría «completar» contra otra tienda.
       purgarIntenciones();
+      // Frente 45 (seq 281): el carrito y las esperas son de la
+      // tienda anterior; tras una importación exitosa se limpian en
+      // clave y en memoria (si no, el watcher de App.vue re-persistiría
+      // el carrito viejo y una espera resucitaría productos ajenos).
+      // En rollback no se toca nada: los datos de antes siguen vivos.
+      try {
+        localStorage.removeItem('carritoPro');
+        localStorage.removeItem('esperaPro');
+        localStorage.removeItem('esperaProAvisoCierre');
+      } catch {
+        /* sin localStorage */
+      }
+      try {
+        useVentasStore().vaciarCarritoYEsperas();
+      } catch {
+        /* sin store de ventas (tests parciales) */
+      }
       // Object.assign IN-PLACE (no spread): mantener vivas las referencias capturadas
       if (d.cfg) Object.assign(configStore.cfg, cfgSaneada);
     } catch {
