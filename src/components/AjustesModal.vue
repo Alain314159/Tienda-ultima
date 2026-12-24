@@ -8,7 +8,7 @@
         <!-- R3 M1: descripción del diálogo (vale para el menú y para
              cada sección: el título cambia, la descripción no). -->
         <DialogDescription class="sr-only">
-          Ajustes de la tienda: mi tienda, pantalla, datos y seguridad, ventas e inventario y más.
+          Ajustes de la tienda: mi tienda, tiendas, pantalla, datos y seguridad, ventas e inventario y más.
         </DialogDescription>
         <!-- ==================== MENÚ (2026-12-22: lo de la tienda delante; Mantenimiento al fondo con Acerca de, almacenamiento, actualizaciones y Borrar datos, que ya no vive en el menú principal) ==================== -->
         <template v-if="!ui.ajustesSeccion">
@@ -29,6 +29,23 @@
             <span class="ajustes-menu-txt">
               <b>Mi tienda</b>
               <small>Nombre, dirección, teléfonos y grupo de WhatsApp</small>
+            </span>
+            <span class="ajustes-menu-flecha">›</span>
+          </button>
+
+          <!-- Multi-tienda: con más de una tienda el selector va
+               destacado junto a «Mi tienda», con la activa nombrada;
+               con una sola, la entrada es discreta al final del menú. -->
+          <button
+            v-if="hayVariasTiendas"
+            class="ajustes-menu-row"
+            data-menu="tiendas"
+            @click="ui.ajustesSeccion = 'tiendas'"
+          >
+            <icon name="store" :size="20"></icon>
+            <span class="ajustes-menu-txt">
+              <b>Tiendas</b>
+              <small>Activa: {{ nombreTiendaActiva }} · {{ totalTiendas }} tiendas en este teléfono</small>
             </span>
             <span class="ajustes-menu-flecha">›</span>
           </button>
@@ -78,6 +95,17 @@
             <span class="ajustes-menu-flecha">›</span>
           </button>
 
+          <button
+            v-if="!hayVariasTiendas"
+            class="ajustes-menu-discreta"
+            data-menu="tiendas"
+            @click="ui.ajustesSeccion = 'tiendas'"
+          >
+            <icon name="store" :size="16"></icon>
+            <span>Tiendas · Crear otra tienda en este teléfono</span>
+            <span class="ajustes-menu-flecha">›</span>
+          </button>
+
           <button class="btn ghost u-f7513b63" @click="cerrar">Cerrar</button>
         </template>
 
@@ -92,6 +120,7 @@
             :cambiar-escala-font="cambiarEscalaFont"
             :etiqueta-escala="etiquetaEscala"
           />
+          <AjustesTiendas v-if="ui.ajustesSeccion === 'tiendas'" @cambio="refrescarRegistroTiendas" />
           <!-- 3. DATOS Y SEGURIDAD -->
           <div v-if="ui.ajustesSeccion === 'datos'" data-seccion="datos">
             <div class="set-row">
@@ -676,6 +705,8 @@ import { puedeInstalar, instalarApp, correInstalada } from '../services/instalac
 import { toastMsg } from '../utils/toast';
 import { teclaActiva } from '../utils/teclado';
 import AjustesTiendaPantalla from './ajustes/AjustesTiendaPantalla.vue';
+import AjustesTiendas from './ajustes/AjustesTiendas.vue';
+import { leerRegistro } from '../services/registroTiendas';
 import FilaActualizaciones from './FilaActualizaciones.vue';
 import CambioTelefonoGuia from './CambioTelefonoGuia.vue';
 import { TOAST } from '../constants';
@@ -718,6 +749,7 @@ const cfg = configStore.cfg;
 // botón atrás de Android vuelva al menú sin cerrar Ajustes (main.ts).
 const TITULOS_SECCION: Record<string, string> = {
   tienda: 'Mi tienda',
+  tiendas: 'Tiendas',
   pantalla: 'Pantalla',
   datos: 'Datos y seguridad',
   ventas: 'Ventas e inventario',
@@ -725,6 +757,26 @@ const TITULOS_SECCION: Record<string, string> = {
   mantenimiento: 'Mantenimiento',
 };
 const tituloSeccion = computed(() => TITULOS_SECCION[ui.ajustesSeccion ?? ''] ?? 'Ajustes');
+
+// ===== MULTI-TIENDA (entrada del menú) =====
+// El registro vive en localStorage (services/registroTiendas): se
+// relee al abrir Ajustes y cuando la sección Tiendas avisa de un
+// cambio (crear/renombrar/eliminar), para que el menú pase de entrada
+// discreta a selector destacado sin recargar.
+const registroTiendas = ref(leerRegistro());
+const totalTiendas = computed(() => registroTiendas.value.tiendas.length);
+const hayVariasTiendas = computed(() => totalTiendas.value > 1);
+const nombreTiendaActiva = computed(() => {
+  const activa =
+    registroTiendas.value.tiendas.find((t) => t.id === registroTiendas.value.activaId) ??
+    registroTiendas.value.tiendas[0];
+  const cfgNombre = String(cfg.nombre ?? '').trim();
+  if (activa?.id === 'principal' && cfgNombre && cfgNombre !== 'Tienda Pro') return cfgNombre;
+  return activa?.nombre ?? 'Tienda Pro';
+});
+function refrescarRegistroTiendas() {
+  registroTiendas.value = leerRegistro();
+}
 
 // Un solo botón «Exportar respaldo» que pregunta cómo: al tocarlo se
 // muestran las dos opciones (cifrado recomendado / sin cifrar).
@@ -930,8 +982,10 @@ watch(
 watch(
   () => ui.ajustesAbierto,
   (v) => {
-    if (v) actualizarInfoStorage();
-    else {
+    if (v) {
+      actualizarInfoStorage();
+      refrescarRegistroTiendas();
+    } else {
       // Al cerrar, la próxima apertura arranca en el menú, no en la
       // última sección visitada.
       ui.ajustesSeccion = null;
@@ -1031,6 +1085,26 @@ const { pedirPermisoNotif, desactivarNotif, probarNotif } = notificaciones;
   color: var(--mut);
   font-size: 1.2rem;
   line-height: 1;
+}
+
+/* Entrada discreta a Tiendas cuando solo hay una: texto menor y
+   atenuado, sin competir con las secciones del menú. */
+.ajustes-menu-discreta {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: none;
+  padding: 0.65rem 0.2rem 0.2rem;
+  cursor: pointer;
+  color: var(--mut);
+  font-size: 0.8rem;
+}
+
+.ajustes-menu-discreta span:nth-child(2) {
+  flex: 1;
 }
 
 .ajustes-borrar {

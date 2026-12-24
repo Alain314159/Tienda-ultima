@@ -39,7 +39,7 @@
       <div class="splash-logo">
         <icon name="store" :size="48" color="#fff"></icon>
       </div>
-      <div class="splash-title">{{ configStore.nombreTienda || 'Tienda Pro' }}</div>
+      <div class="splash-title">{{ nombreTiendaVisible }}</div>
       <div class="splash-spinner"></div>
     </div>
 
@@ -108,7 +108,24 @@
       <!-- HEADER -->
       <header class="header no-print">
         <div class="hbrand">
-          <h1><icon name="store" :size="20" color="#fff"></icon> {{ configStore.nombreTienda || 'Tienda Pro' }}</h1>
+          <!-- Multi-tienda: con más de una tienda la marca es el
+               selector (nombre de la activa + chevron; un toque abre
+               Ajustes → Tiendas y el segundo cambia, con recarga).
+               Con una sola, la barra queda como siempre. En modo
+               empleado no se ofrece cambiar de tienda. -->
+          <button
+            v-if="hayVariasTiendas && !modoEmpleadoEfectivo"
+            type="button"
+            class="selector-tiendas"
+            data-accion="selector-tiendas"
+            :aria-label="'Tienda activa: ' + nombreTiendaVisible + '. Cambiar de tienda'"
+            @click="abrirSelectorTiendas"
+          >
+            <icon name="store" :size="20" color="#fff"></icon>
+            <span class="selector-tiendas-nombre">{{ nombreTiendaVisible }}</span>
+            <icon name="chevron" :size="16" color="#fff"></icon>
+          </button>
+          <h1 v-else><icon name="store" :size="20" color="#fff"></icon> {{ nombreTiendaVisible }}</h1>
           <SyncIndicador :online="online" @abrir-cuenta="ui.cuentaAbierta = true" />
         </div>
         <div class="hacts">
@@ -378,6 +395,7 @@ import { online } from './services/conectividad';
 import { TOAST } from './constants';
 import { toastMsg } from './utils/toast';
 import { CUENTAS_EMPLEADOS_ACTIVO } from './features';
+import { leerRegistro } from './services/registroTiendas';
 
 // El chunk del panel (con OTA) no va en el precache web: la primera
 // apertura sin internet no puede cargarlo. Sin onError, el panel
@@ -419,6 +437,59 @@ const red = useRedTiendaStore();
 const { avisarSiPocoEspacio } = useStorageInfo();
 
 const cfg = configStore.cfg;
+
+// ===== MULTI-TIENDA (nombre visible y selector de la barra) =====
+// El registro vive en localStorage (services/registroTiendas). Se
+// relee al cerrar Ajustes (crear/renombrar/eliminar sin recarga) para
+// que el selector aparezca o desaparezca sin reiniciar la app.
+const registroTiendas = ref(leerRegistro());
+const hayVariasTiendas = computed(() => registroTiendas.value.tiendas.length > 1);
+const tiendaActivaRegistro = computed(
+  () =>
+    registroTiendas.value.tiendas.find((t) => t.id === registroTiendas.value.activaId) ??
+    registroTiendas.value.tiendas[0]
+);
+/**
+ * Nombre de la tienda activa que se ve en la barra: con una sola
+ * tienda, el de siempre (configuración). Con varias, el del registro,
+ * salvo la principal con nombre propio en la configuración, que es el
+ * que el dueño ya conoce.
+ */
+const nombreTiendaVisible = computed(() => {
+  const cfgNombre = String(cfg.nombre ?? '').trim();
+  if (!hayVariasTiendas.value) return cfgNombre || 'Tienda Pro';
+  const activa = tiendaActivaRegistro.value;
+  if (activa?.id === 'principal' && cfgNombre && cfgNombre !== 'Tienda Pro') return cfgNombre;
+  return activa?.nombre || cfgNombre || 'Tienda Pro';
+});
+function abrirSelectorTiendas() {
+  ui.ajustesSeccion = 'tiendas';
+  ui.ajustesAbierto = true;
+}
+watch(
+  () => ui.ajustesAbierto,
+  (abierto) => {
+    if (!abierto) registroTiendas.value = leerRegistro();
+  }
+);
+// Tienda nueva recién creada: su configuración nace con el nombre por
+// defecto («Tienda Pro»); al cargar, adopta el nombre del registro
+// para que barra, recibos y «Mi tienda» coincidan. Solo tiendas no
+// principales y solo si nadie puso un nombre propio todavía.
+watch(
+  () => configStore.cargado,
+  (cargado) => {
+    if (!cargado) return;
+    const activa = tiendaActivaRegistro.value;
+    const cfgNombre = String(cfg.nombre ?? '').trim();
+    if (activa && activa.id !== 'principal' && (!cfgNombre || cfgNombre === 'Tienda Pro') && activa.nombre) {
+      cfg.nombre = activa.nombre;
+      void configStore.guardarCfg();
+    }
+  },
+  { immediate: true }
+);
+
 // R4 P12: el estado de la búsqueda global es UN computed estable: el
 // literal inline de antes se recreaba en cada render e invalidaba los
 // índices MiniSearch de GlobalSearch en cada pulsación.
