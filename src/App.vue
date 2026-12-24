@@ -778,6 +778,13 @@ const _onVisibility = () => {
     void nube.vueltaFondo();
     // Red local (Lote A7): reintentar los canales caídos al volver.
     red.reintentarSiToca();
+    // OTA sin servicio permanente: al volver a primer plano se
+    // comprueba si hay actualización (con freno de 15 min dentro).
+    if (esNativo()) {
+      void import('./sync/ota')
+        .then((ota) => ota.comprobarEnSegundoPlano({ disparador: 'primer-plano' }))
+        .catch(() => {});
+    }
   }
 };
 
@@ -791,10 +798,40 @@ onMounted(() => {
     void import('./sync/ota')
       .then(async (ota) => {
         await ota.cargarEstadoOta();
+        // Urgente: solo se reinicia sin carrito ni operación en curso.
+        const esSeguroReiniciar = () =>
+          ventasStore.carrito.length === 0 &&
+          !ui.cobroAbierto &&
+          !ui.hayDialogoLocal &&
+          !ui.confirm.activo &&
+          !ui.prompt.activo &&
+          !nube.sincronizando;
+        ota.registrarSeguridadReinicioOta(esSeguroReiniciar);
         watch(
           () => ota.estadoOta.value.avisoActualizadoPendiente,
           (v) => {
             avisoVersionActualizada.value = v;
+          },
+          { immediate: true }
+        );
+        // Urgente descargada esperando: avisar una vez y aplicarla en
+        // cuanto termine la venta en curso (carrito vacío y sin cobro).
+        let urgenteAvisada: string | null = null;
+        watch(
+          () => [
+            ota.estadoOta.value.urgentePendienteAplicar,
+            ventasStore.carrito.length,
+            ui.cobroAbierto,
+            ui.hayDialogoLocal,
+          ],
+          ([pendiente]) => {
+            if (!pendiente) return;
+            if (esSeguroReiniciar()) {
+              void ota.aplicarUrgentePendiente();
+            } else if (urgenteAvisada !== pendiente) {
+              urgenteAvisada = pendiente as string;
+              toastMsg('Actualización urgente descargada. Se aplicará al terminar la venta en curso.', TOAST.WARN);
+            }
           },
           { immediate: true }
         );

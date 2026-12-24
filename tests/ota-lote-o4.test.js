@@ -129,6 +129,35 @@ describe('O4: generarManifiesto', () => {
     expect(validarManifiesto(manifiesto)).toEqual(manifiesto);
   });
 
+  it('con urgente firma el canónico v3 y la app lo acepta como urgente', () => {
+    const { bytes, rutaZip } = prepararZip();
+    const manifiesto = generarManifiesto({
+      version: PKG.version,
+      versionCode: versionCodeDe(PKG.version),
+      dexieSchemaVersion: VERSION_RESPALDO,
+      urlBase: URL_BASE_OTA,
+      zipRuta: rutaZip,
+      firmaBase64: firmar(bytes),
+      clavePrivadaPem: parPrueba.privateKey.export({ type: 'pkcs8', format: 'pem' }),
+      urgente: true,
+    });
+    expect(manifiesto.urgente).toBe(true);
+    expect(manifiesto.manifestSignatureV3).toBeTruthy();
+    expect(validarManifiesto(manifiesto)?.urgente).toBe(true);
+    // Sin urgente, el campo va en false y también firmado en v3.
+    const normal = generarManifiesto({
+      version: PKG.version,
+      versionCode: versionCodeDe(PKG.version),
+      dexieSchemaVersion: VERSION_RESPALDO,
+      urlBase: URL_BASE_OTA,
+      zipRuta: rutaZip,
+      firmaBase64: firmar(bytes),
+      clavePrivadaPem: parPrueba.privateKey.export({ type: 'pkcs8', format: 'pem' }),
+    });
+    expect(normal.urgente).toBe(false);
+    expect(validarManifiesto(normal)?.urgente).toBe(false);
+  });
+
   it('la URL base del manifiesto es la misma que usa la app', () => {
     expect(URL_MANIFIESTO_OTA).toBe(`${URL_BASE_OTA}/updates.json`);
   });

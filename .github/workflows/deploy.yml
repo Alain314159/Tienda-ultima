@@ -25,6 +25,11 @@ on:
     tags:
       - 'v*'
   workflow_dispatch:
+    inputs:
+      ota_urgente:
+        description: 'Publicar la OTA como urgente (descarga inmediata y reinicio si es seguro)'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -243,10 +248,30 @@ jobs:
       # Mismo contenido ya publicado -> no se republica, job verde.
       # Error de red o manifiesto vivo inválido -> este job falla y no
       # se publica nada (quality/e2e no se afectan).
+      # Actualización urgente (2026-12-23): se marca con [ota-urgente]
+      # en el mensaje del commit que se publica, o lanzando el
+      # workflow a mano con ota_urgente=true. El campo viaja firmado
+      # en el manifiesto (canónico v3); el teléfono viejo lo ignora.
+      - name: Detectar OTA urgente
+        id: urgente
+        if: steps.secretos.outputs.listo == 'true'
+        run: |
+          if [ "${{ inputs.ota_urgente }}" = "true" ] || git log -1 --format=%B | grep -qF '[ota-urgente]'; then
+            echo "urgente=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::OTA urgente: el manifiesto se publicará marcado urgente."
+          else
+            echo "urgente=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Guarda de publicación OTA (contenido sin bump no se publica)
         id: guarda
         if: steps.secretos.outputs.listo == 'true'
-        run: node scripts/verificar-publicacion-ota.mjs --dist dist
+        run: |
+          if [ "${{ steps.urgente.outputs.urgente }}" = "true" ]; then
+            node scripts/verificar-publicacion-ota.mjs --dist dist --urgente
+          else
+            node scripts/verificar-publicacion-ota.mjs --dist dist
+          fi
 
       - name: Empaquetar bundle OTA
         if: steps.secretos.outputs.listo == 'true' && steps.guarda.outputs.publicar == 'true'
@@ -277,13 +302,15 @@ jobs:
       - name: Generar manifiesto updates.json
         if: steps.secretos.outputs.listo == 'true' && steps.guarda.outputs.publicar == 'true'
         run: |
+          URGENTE=""
+          if [ "${{ steps.urgente.outputs.urgente }}" = "true" ]; then URGENTE="--urgente"; fi
           node scripts/generar-manifiesto-ota.mjs \
             --zip "ota-dist/bundle-${VERSION}.zip" \
             --dist dist \
             --firma "$(cat firma.txt)" \
             --salida ota-dist/updates.json \
             --clave-privada ota-private.pem \
-            --notas "Tienda Pro ${VERSION}"
+            --notas "Tienda Pro ${VERSION}" $URGENTE
           cat ota-dist/updates.json
           rm -f firma.txt ota-private.pem
 

@@ -29,6 +29,41 @@ despliegue ya está verificado. Sin secretos, el job `ota` termina en
 reinstala a mano con las dos vías de abajo. Decisión en
 [ADR-0010](decisions/0010-ota-cloudflare-pages.md).
 
+## Actualizaciones urgentes y cadencia (2026-12-23)
+
+Sin servicio permanente en segundo plano. La app comprueba si hay
+actualización **al abrir**, **al volver a primer plano** y
+**aprovechando cada sincronización** con la app abierta (sin
+temporizador nuevo; en primer plano y tras sincronizar, el manifiesto
+se pide como mucho cada 15 minutos).
+
+- **Normal:** descarga automática como mucho **una vez al día**
+  (también con datos móviles, salvo que el ajuste «preguntar antes
+  con datos móviles» esté activo) y se aplica al próximo arranque.
+- **Urgente:** el manifiesto lleva `urgente: true` firmado en el
+  canónico v3 (`manifestSignatureV3`). Descarga en el momento, sin
+  esperar la cadencia diaria ni preguntar por datos, y reinicia al
+  instante si no hay carrito ni operación en curso; si lo hay, avisa
+  («Actualización urgente descargada. Se aplicará al terminar la
+  venta en curso.») y la aplica al terminar, o al próximo arranque
+  si la app se cierra antes. Al abrir con ella sale el aviso
+  «Actualizado a la versión X» de siempre.
+- **Cómo marcarla en CI:** `[ota-urgente]` en el mensaje del commit
+  que se publica, o lanzar `deploy.yml` a mano con la entrada
+  `ota_urgente = true`. Marcar urgente una versión ya publicada con
+  el mismo contenido republica solo el manifiesto firmado.
+- **Compatibilidad:** manifiesto viejo sin `urgente` = normal.
+  Teléfono viejo con manifiesto nuevo: ignora `urgente` y la firma
+  v3 (`validarManifiesto` construye el objeto campo a campo) y
+  verifica las firmas v1/v2, que no cambian; actualiza como normal.
+  Un `urgente` sin firma v3 no se honra: queda normal.
+- **WorkManager periódico (Android):** valorado y **aplazado a la
+  oleada APK**. Exige código nativo (worker, restricciones de red,
+  permisos y pruebas en dispositivo) para cubrir el caso «app
+  cerrada días»; con los disparadores de arriba, una urgente llega
+  en cuanto la app se abre o vuelve a primer plano. No se implementa
+  ahora.
+
 ## Activar la publicación OTA (activo desde el 2026-12-09)
 
 El proyecto y los secretos ya están activos: cada push a `main` que

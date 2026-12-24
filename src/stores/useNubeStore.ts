@@ -666,6 +666,12 @@ export const useNubeStore = defineStore('nube', () => {
       if (r.avisos.length) {
         toastMsg(r.avisos[0] + (r.avisos.length > 1 ? ` (y ${r.avisos.length - 1} más)` : ''), TOAST.WARN);
       }
+      // OTA sin servicio permanente: cada sincronización con la app
+      // abierta es una ocasión de comprobar actualizaciones (con
+      // freno de 15 min dentro; en web no hace nada).
+      void import('../sync/ota')
+        .then((ota) => ota.comprobarEnSegundoPlano({ disparador: 'sincronizacion' }))
+        .catch(() => undefined);
       return true;
     } catch (e) {
       const msg = 'No se pudo sincronizar con la nube. Revisa la conexión a internet.';

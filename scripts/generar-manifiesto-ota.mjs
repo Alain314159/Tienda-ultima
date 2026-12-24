@@ -10,7 +10,8 @@
  *   version, bundleId, url, sha256, signature, size,
  *   minNativeVersion, minNativeVersionCode, dexieSchemaVersion,
  *   publishedAt, contenidoSha256, manifestSignature,
- *   manifestSignatureV2, notes (opcional).
+ *   manifestSignatureV2, urgente, manifestSignatureV3,
+ *   notes (opcional).
  *
  * Reglas que este script respeta (decisiones de Alain / diseño OTA):
  * - El bundle se publica SOLO en Cloudflare Pages (proyecto
@@ -34,6 +35,13 @@
  *   secreto `OTA_SIGNING_PRIVATE_KEY` (openssl); este script solo la
  *   recibe y la pone en el manifiesto, no la genera.
  *
+ * - `urgente` (2026-12-23): actualización urgente. Viaja firmado en
+ *   el canónico v3 (`manifestSignatureV3`); el teléfono nuevo la
+ *   descarga en el momento y reinicia si es seguro, el viejo ignora
+ *   el campo y la firma v3 y actualiza como normal (las firmas v1/v2
+ *   no cambian). Se marca en CI con `[ota-urgente]` en el mensaje del
+ *   commit o con la entrada `ota_urgente` al lanzar el workflow a
+ *   mano (ver deploy.yml y docs/ACTUALIZACIONES.md).
  * - `contenidoSha256` es el hash del árbol `dist`
  *   (scripts/verificar-publicacion-ota.mjs) que la guarda de
  *   publicación compara contra el manifiesto vivo. Viaja con DOBLE
@@ -51,7 +59,7 @@
  *     --firma <base64> \
  *     --salida ota-dist/updates.json \
  *     --clave-privada ota-private.pem \
- *     [--notas "texto"] [--url-base https://tienda-pro-ota.pages.dev]
+ *     [--notas "texto"] [--url-base https://tienda-pro-ota.pages.dev] [--urgente]
  */
 import { createHash, sign as firmarCripto } from 'node:crypto';
 import { readFileSync, statSync, writeFileSync } from 'node:fs';
@@ -131,6 +139,28 @@ export function manifiestoCanonicoV2(m) {
   ].join('\n');
 }
 
+/**
+ * Texto canónico v3 firmado del manifiesto: los campos de la v2 más
+ * `urgente` (1/0). Debe coincidir byte a byte con
+ * manifiestoCanonicoV3() en src/sync/ota.ts.
+ */
+export function manifiestoCanonicoV3(m) {
+  return [
+    'tienda-pro-ota-manifiesto-v3',
+    m.version,
+    m.bundleId,
+    m.url,
+    m.sha256.toLowerCase(),
+    String(m.size),
+    m.minNativeVersion,
+    String(m.minNativeVersionCode),
+    String(m.dexieSchemaVersion),
+    m.publishedAt,
+    String(m.contenidoSha256 ?? '').toLowerCase(),
+    m.urgente === true ? '1' : '0',
+  ].join('\n');
+}
+
 export function generarManifiesto(opciones) {
   const { version, versionCode, dexieSchemaVersion, urlBase, zipRuta, firmaBase64, notas } = opciones;
   if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error(`generar-manifiesto-ota: versión no semver x.y.z: "${version}"`);
@@ -164,6 +194,7 @@ export function generarManifiesto(opciones) {
     publishedAt: new Date().toISOString(),
   };
   if (contenidoSha256 !== undefined) manifiesto.contenidoSha256 = contenidoSha256.toLowerCase();
+  manifiesto.urgente = opciones.urgente === true;
   if (notas && notas.trim() !== '') manifiesto.notes = notas.trim();
   // #28: firma del manifiesto canónico con la misma clave privada que
   // firma el zip. Sin clave no hay manifiesto: publicar uno sin firmar
@@ -185,11 +216,16 @@ export function generarManifiesto(opciones) {
       clavePrivadaPem
     ).toString('base64');
   }
+  manifiesto.manifestSignatureV3 = firmarCripto(
+    'sha256',
+    Buffer.from(manifiestoCanonicoV3(manifiesto), 'utf8'),
+    clavePrivadaPem
+  ).toString('base64');
   return manifiesto;
 }
 
 /** Genera el manifiesto y lo escribe en `salida`. Devuelve el manifiesto. */
-export function generarManifiestoArchivo({ zip, dist, firma, salida, notas, urlBase = URL_BASE_OTA, clavePrivadaRuta }) {
+export function generarManifiestoArchivo({ zip, dist, firma, salida, notas, urlBase = URL_BASE_OTA, clavePrivadaRuta, urgente = false }) {
   const pkg = JSON.parse(readFileSync(join(RAIZ, 'package.json'), 'utf8'));
   const version = pkg.version;
   const versionCode = versionCodeDe(version);
@@ -204,7 +240,7 @@ export function generarManifiestoArchivo({ zip, dist, firma, salida, notas, urlB
   // «arreglos que nunca llegan» en la siguiente publicación.
   if (!dist) throw new Error('generar-manifiesto-ota: falta --dist <directorio> (hash de contenido del manifiesto)');
   const clavePrivadaPem = readFileSync(clavePrivadaRuta, 'utf8');
-  const manifiesto = generarManifiesto({ version, versionCode, minNativeVersion, minNativeVersionCode, dexieSchemaVersion, urlBase, zipRuta: zip, distRuta: dist, firmaBase64: firma, notas, clavePrivadaPem });
+  const manifiesto = generarManifiesto({ version, versionCode, minNativeVersion, minNativeVersionCode, dexieSchemaVersion, urlBase, zipRuta: zip, distRuta: dist, firmaBase64: firma, notas, clavePrivadaPem, urgente });
   writeFileSync(salida, `${JSON.stringify(manifiesto, null, 2)}\n`, 'utf8');
   console.log(`generar-manifiesto-ota: ${salida} (versión ${version}, bundle ${manifiesto.bundleId}, piso nativo ${minNativeVersion}, ${manifiesto.size} bytes, sha256 ${manifiesto.sha256.slice(0, 12)}…, esquema Dexie ${dexieSchemaVersion})`);
   return manifiesto;
@@ -230,5 +266,6 @@ if (esEjecucionDirecta) {
     notas: argv.includes('--notas') ? leerArg('--notas', argv) : undefined,
     urlBase: argv.includes('--url-base') ? leerArg('--url-base', argv) : URL_BASE_OTA,
     clavePrivadaRuta: leerArg('--clave-privada', argv),
+    urgente: argv.includes('--urgente'),
   });
 }

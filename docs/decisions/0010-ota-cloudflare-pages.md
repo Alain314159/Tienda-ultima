@@ -58,6 +58,15 @@ respondió a las 6 preguntas del diseño y quedó decidido lo de abajo.
   > pregunta queda como ajuste opcional «preguntar antes con datos
   > móviles», apagado por defecto. Con el ajuste activo se respeta el
   > rechazo explícito de esa versión.
+  > Actualización 2026-12-23 (urgentes): sin servicio permanente;
+  > comprobación al abrir, al volver a primer plano y tras cada
+  > sincronización. Normal: una descarga automática al día, aplica
+  > al próximo arranque. Urgente (`urgente` firmado en el canónico
+  > v3, marcado en CI con `[ota-urgente]` o la entrada
+  > `ota_urgente`): descarga inmediata y reinicio si no hay carrito
+  > ni operación en curso; si lo hay, avisa y aplica al terminar.
+  > WorkManager periódico queda valorado para la oleada APK (exige
+  > nativo), no ahora. Detalle en docs/ACTUALIZACIONES.md.
 - **Se aplica solo al próximo arranque.** Nunca en mitad de una venta.
 - **v7.0.0 exige reinstalar el APK una vez.** El plugin OTA es código
   nativo: la primera versión con OTA necesita una reinstalación
