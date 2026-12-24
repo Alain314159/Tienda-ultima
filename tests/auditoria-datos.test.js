@@ -50,8 +50,21 @@ describe('#5 aviso de tablas ausentes', () => {
 
 describe('#6 equipo en respaldo', () => {
   it('exporta equipo sin hashes e importar lo reemplaza sin mezclar', async () => {
-    await db.empleados.put({ id: 'e1', nombre: 'Ana', pinHash: 'pbkdf2$secreto', claveHash: 'pbkdf2$otro', activo: true });
-    await db.miembros.put({ id: 'm1', empleadoId: 'e1', authUserId: null, rol: 'empleado', activo: true, fechaAlta: '2026-12-01' });
+    await db.empleados.put({
+      id: 'e1',
+      nombre: 'Ana',
+      pinHash: 'pbkdf2$secreto',
+      claveHash: 'pbkdf2$otro',
+      activo: true,
+    });
+    await db.miembros.put({
+      id: 'm1',
+      empleadoId: 'e1',
+      authUserId: null,
+      rol: 'empleado',
+      activo: true,
+      fechaAlta: '2026-12-01',
+    });
     const data = await datosDeStores();
     expect(data.empleados).toHaveLength(1);
     expect(data.empleados[0].pinHash).toBe('');

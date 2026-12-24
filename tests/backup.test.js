@@ -185,7 +185,15 @@ describe('importarData', () => {
     await expect(
       b.importarData({
         productos: [{ id: 'p_nuevo', nombre: 'Nuevo', precio: 10 }],
-        ventas: [{ id: 'v_1', fecha: new Date().toISOString(), items: [{ nombre: 'Nuevo', precio: 10, cantidad: 1, costo: 5 }], total: 10, ganancia: 5 }],
+        ventas: [
+          {
+            id: 'v_1',
+            fecha: new Date().toISOString(),
+            items: [{ nombre: 'Nuevo', precio: 10, cantidad: 1, costo: 5 }],
+            total: 10,
+            ganancia: 5,
+          },
+        ],
       })
     ).rejects.toThrow('Tus datos quedaron como estaban');
     expect(spy).toHaveBeenCalled();

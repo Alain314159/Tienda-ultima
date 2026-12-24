@@ -61,7 +61,13 @@ async function sembrarVariado() {
     });
   }
   for (let i = 0; i < 8; i++) {
-    await A.gastos.put({ id: 'g' + String(i).padStart(2, '0'), fecha: '2026-11-24', monto: i + 1, categoria: 'otros', concepto: 'Gasto' });
+    await A.gastos.put({
+      id: 'g' + String(i).padStart(2, '0'),
+      fecha: '2026-11-24',
+      monto: i + 1,
+      categoria: 'otros',
+      concepto: 'Gasto',
+    });
   }
   // Fila anterior al seguimiento (marca 0).
   await ctxA.seg.sinRegistrar(() => A.productos.put({ id: 'p_vieja', nombre: 'Vieja', precio: 10 }));

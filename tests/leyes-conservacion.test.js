@@ -26,13 +26,12 @@
  * suma (caja y stock por operación ejecutada); no reimplementa FIFO ni
  * ganancia, para no compartir errores con producción.
  *
- * Hallazgo conocido (no escondido): con el espejo roto o ausente — forma
- * que el propio código anticipa en datos viejos («abono viejo sin
- * movId» en corregirAbono, «gasto saleDeCaja sin movId» en turnos) o
- * que un merge LWW por filas puede dejar — `saldoCajaDe` y la caja del
- * libro DIFIEREN. Está reproducido abajo con `it.fails`: si la zona de
- * lógica lo arregla, ese test se pondrá rojo y habrá que quitar el
- * `.fails` y pasar la ley a verde permanente.
+ * Espejo roto o ausente (hallazgo #7, arreglado en la integración):
+ * con el espejo ausente, sin enlazar o con otro monto — datos viejos o
+ * merge LWW por filas — `saldoCajaDe` y la caja del libro diferían. La
+ * reparación de arranque (`repararEspejosCaja`) converge los espejos
+ * desde la fuente; la ley permanente de abajo afirma que tras reparar
+ * las dos cajas coinciden y que reparar otra vez no cambia nada.
  */
 import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';
@@ -48,6 +47,7 @@ import { calcularMontosReparto } from '../src/stores/useSociosStore';
 import { dividirSalidaDueno, sacosDueno } from '../src/stores/useCapitalStore';
 import { puedesSacarAhora, noEstaEnEfectivo } from '../src/services/puedesSacar';
 import { precioConDescuento } from '../src/types';
+import { planReparacionEspejos, repararEspejosEnDatos } from '../src/services/repararEspejosCaja';
 import { DENOMINACIONES, totalBilletes, limpiarConteo, conteoVacio, sugerenciasRecibido } from '../src/utils/billetes';
 
 const SEMILLA = Number(process.env.FC_SEED) || 20261223;
@@ -1236,36 +1236,43 @@ describe('leyes: reparto y redondeo no crean ni pierden centavos', () => {
 });
 
 // =====================================================================
-// 6. Divergencia conocida: espejo roto o ausente (hallazgo, no ley verde)
+// 6. Espejo roto o ausente: tras reparar, pantalla === libro (ley #7)
 // =====================================================================
 
-describe('hallazgo: con el espejo movCaja roto o ausente, caja de pantalla y caja del libro difieren', () => {
+describe('ley: con el espejo movCaja roto o ausente, tras reparar la caja de pantalla y la del libro coinciden', () => {
   // Formas que el código anticipa en datos viejos o que un merge LWW
   // por filas puede dejar: abono sin movId («abono viejo» en
-  // corregirAbono), gasto de caja sin espejo («saleDeCaja sin movId»
-  // en useTurnosStore), espejo con otro monto. La ley que debería
-  // valer — saldoCajaDe === caja del libro — hoy NO vale en esos
-  // datos. it.fails lo reproduce sin poner la suite roja; cuando la
-  // zona de lógica lo arregle, este test fallará por «ya no falla» y
-  // habrá que convertirlo en ley permanente.
-  it.fails('saldoCajaDe === caja del libro también sin espejo o con espejo distinto', () => {
-    const base = {
-      capitalInicial: 1000,
-      capital: [],
-      socios: [],
-      ventas: [],
-      compras: [],
-      gastos: [],
-      retiros: [],
-      movCaja: [],
-      ajustes: [],
-      lotes: [],
-      fiados: [],
-    };
-    const cajaLibro = (d) => saldoCuenta(balanzaDeComprobacion(generarAsientos(d)), CUENTAS.CAJA);
+  // corregirAbono), gasto de caja sin espejo, espejo con otro monto,
+  // espejo legado sin enlace y gasto fuera de caja con espejo vivo.
+  // La reparación de arranque (repararEspejosCaja, mismo plan puro)
+  // converge los espejos desde la fuente con ids deterministas; esta
+  // ley afirma la igualdad tras reparar y la idempotencia del plan.
+  const base = {
+    capitalInicial: 1000,
+    capital: [],
+    socios: [],
+    ventas: [],
+    compras: [],
+    gastos: [],
+    retiros: [],
+    movCaja: [],
+    ajustes: [],
+    lotes: [],
+    fiados: [],
+  };
+  const cajaLibro = (d) => saldoCuenta(balanzaDeComprobacion(generarAsientos(d)), CUENTAS.CAJA);
+  const afirmarTrasReparar = (datos) => {
+    const reparados = { ...datos, ...repararEspejosEnDatos(datos) };
+    expect(saldoCajaDe(reparados)).toBe(cajaLibro(reparados));
+    // Idempotente: reparar lo reparado no propone ningún cambio.
+    const segundo = planReparacionEspejos(reparados);
+    expect(segundo.reparados).toBe(0);
+    expect(segundo.movCajaPoner).toEqual([]);
+    expect(segundo.movCajaBorrar).toEqual([]);
+    return reparados;
+  };
 
-    // Abono sin movId ni espejo: el libro mete el dinero en caja,
-    // saldoCajaDe no (el tipo dice «sin movId el abono no entró»).
+  it('abono sin movId ni espejo y gasto de caja sin espejo', () => {
     const sinEspejoAbono = {
       ...base,
       ventas: [{ id: 'v1', fecha: '2026-01-01T00:00:00.000Z', total: 100, metodoPago: 'fiado', items: [] }],
@@ -1283,10 +1290,13 @@ describe('hallazgo: con el espejo movCaja roto o ausente, caja de pantalla y caj
         },
       ],
     };
-    expect(saldoCajaDe(sinEspejoAbono)).toBe(cajaLibro(sinEspejoAbono));
+    // Antes de reparar diferían (el libro mete el abono en caja, la
+    // pantalla no): la divergencia era real, no un artefacto del test.
+    expect(saldoCajaDe(sinEspejoAbono)).not.toBe(cajaLibro(sinEspejoAbono));
+    const reparado = afirmarTrasReparar(sinEspejoAbono);
+    expect(saldoCajaDe(reparado)).toBe(1040);
+    expect(reparado.fiados[0].abonos[0].movId).toBe('mc-a1');
 
-    // Gasto que sale de caja sin espejo: el libro lo resta de caja,
-    // saldoCajaDe no lo resta de ningún sitio.
     const sinEspejoGasto = {
       ...base,
       gastos: [
@@ -1301,6 +1311,90 @@ describe('hallazgo: con el espejo movCaja roto o ausente, caja de pantalla y caj
         },
       ],
     };
-    expect(saldoCajaDe(sinEspejoGasto)).toBe(cajaLibro(sinEspejoGasto));
+    expect(saldoCajaDe(sinEspejoGasto)).not.toBe(cajaLibro(sinEspejoGasto));
+    expect(saldoCajaDe(afirmarTrasReparar(sinEspejoGasto))).toBe(970);
+  });
+
+  it('espejo con otro monto, legado sin enlace y gasto fuera de caja con espejo', () => {
+    const espejoDistinto = {
+      ...base,
+      fiados: [
+        {
+          id: 'f1',
+          ventaId: 'v1',
+          cliente: 'Ana',
+          total: 100,
+          abonado: 40,
+          saldoPendiente: 60,
+          fechaVenta: '2026-01-01T00:00:00.000Z',
+          estado: 'pendiente',
+          abonos: [{ id: 'a1', fecha: '2026-01-02T00:00:00.000Z', monto: 40, movId: 'mc-a1' }],
+        },
+      ],
+      movCaja: [
+        { id: 'mc-a1', fecha: '2026-01-02T00:00:00.000Z', tipo: 'ingreso', monto: 25, concepto: 'Abono de fiado: Ana' },
+      ],
+    };
+    expect(saldoCajaDe(espejoDistinto)).not.toBe(cajaLibro(espejoDistinto));
+    expect(saldoCajaDe(afirmarTrasReparar(espejoDistinto))).toBe(1040);
+
+    // Legado sin enlace: se adopta el espejo existente, no nace gemelo.
+    const legado = {
+      ...base,
+      gastos: [
+        {
+          id: 'g1',
+          fecha: '2026-01-01T00:00:00.000Z',
+          monto: 30,
+          concepto: 'luz',
+          categoria: 'servicios',
+          saleDeCaja: true,
+          metodoPago: 'efectivo',
+        },
+      ],
+      movCaja: [
+        {
+          id: 'mc-viejo',
+          fecha: '2026-01-01T00:00:00.000Z',
+          tipo: 'egreso',
+          monto: 30,
+          concepto: 'Gasto: servicios - luz',
+        },
+      ],
+    };
+    const legadoReparado = afirmarTrasReparar(legado);
+    expect(legadoReparado.movCaja).toHaveLength(1);
+    expect(legadoReparado.gastos[0].movId).toBe('mc-viejo');
+    expect(saldoCajaDe(legadoReparado)).toBe(970);
+
+    // Gasto que ya no sale de caja pero conserva espejo: se retira.
+    const fueraDeCaja = {
+      ...base,
+      gastos: [
+        {
+          id: 'g1',
+          fecha: '2026-01-01T00:00:00.000Z',
+          monto: 30,
+          concepto: 'luz',
+          categoria: 'servicios',
+          saleDeCaja: false,
+          metodoPago: 'transferencia',
+          movId: 'mc-gasto-g1',
+        },
+      ],
+      movCaja: [
+        {
+          id: 'mc-gasto-g1',
+          fecha: '2026-01-01T00:00:00.000Z',
+          tipo: 'egreso',
+          monto: 30,
+          concepto: 'Gasto: servicios - luz',
+        },
+      ],
+    };
+    expect(saldoCajaDe(fueraDeCaja)).not.toBe(cajaLibro(fueraDeCaja));
+    const fueraReparado = afirmarTrasReparar(fueraDeCaja);
+    expect(fueraReparado.movCaja).toHaveLength(0);
+    expect(saldoCajaDe(fueraReparado)).toBe(1000);
   });
 });

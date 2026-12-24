@@ -653,10 +653,25 @@ describe('sync de los campos nuevos', () => {
         })
       )
     ).toBeNull();
-    expect(validarFilaRemota(fila('cierres', 'c1', { periodo: 'x', ganancia: 0, deshechoEn: 'no-es-fecha' }))).toMatch(/fecha inválida/);
+    expect(validarFilaRemota(fila('cierres', 'c1', { periodo: 'x', ganancia: 0, deshechoEn: 'no-es-fecha' }))).toMatch(
+      /fecha inválida/
+    );
     expect(
-      validarFilaRemota(fila('gastos', 'g1', { fecha: HACE(1), categoria: 'otros', concepto: 'Gasto', monto: 10, aporteId: 'k-gasto-g1', correcciones: [] }))
+      validarFilaRemota(
+        fila('gastos', 'g1', {
+          fecha: HACE(1),
+          categoria: 'otros',
+          concepto: 'Gasto',
+          monto: 10,
+          aporteId: 'k-gasto-g1',
+          correcciones: [],
+        })
+      )
     ).toBeNull();
-    expect(validarFilaRemota(fila('gastos', 'g1', { fecha: HACE(1), categoria: 'otros', concepto: 'Gasto', monto: 10, aporteId: 42 }))).toMatch(/aporteId/);
+    expect(
+      validarFilaRemota(
+        fila('gastos', 'g1', { fecha: HACE(1), categoria: 'otros', concepto: 'Gasto', monto: 10, aporteId: 42 })
+      )
+    ).toMatch(/aporteId/);
   });
 });

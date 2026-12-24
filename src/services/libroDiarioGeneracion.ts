@@ -654,9 +654,29 @@ export function generarAsientos(d: DatosLibro, opts?: { fechaRef?: string }): As
   const movIdsDeAbonos = new Set(
     (d.fiados || []).flatMap((f) => (f.abonos || []).map((a) => a.movId).filter(Boolean) as string[])
   );
+  // Espejos con id derivado (tanda 4) aunque la fuente aún no traiga el
+  // enlace movId (merge LWW, reparación de arranque a medias): son el
+  // espejo de esa fuente por construcción (`mc-gasto-<id>`, `mc-<abonoId>`,
+  // ver diarioIntencion; aquí se forman sin importar ese servicio, que
+  // depende de la BD y este módulo es puro).
+  for (const g of d.gastos) movIdsDeGastos.add('mc-gasto-' + g.id);
+  for (const f of d.fiados || []) for (const a of f.abonos || []) movIdsDeAbonos.add('mc-' + a.id);
+  // Fallback por concepto solo si la fuente que lo explica existe (misma
+  // fecha): un espejo huérfano sin fuente sí es un ajuste de caja y debe
+  // contar igual que en pantalla, no desaparecer del libro.
+  const fechasGasto = new Set(d.gastos.map((g) => g.fecha));
+  const abonosPorConceptoFecha = new Set(
+    (d.fiados || []).flatMap((f) => (f.abonos || []).map((a) => 'Abono de fiado: ' + (f.cliente || '') + '|' + a.fecha))
+  );
   for (const mov of d.movCaja) {
     if (movIdsDeGastos.has(mov.id) || movIdsDeAbonos.has(mov.id) || n(mov.monto) <= 0) continue;
-    if ((mov.concepto || '').startsWith('Gasto: ')) continue; // espejo viejo sin enlace movId
+    if ((mov.concepto || '').startsWith('Gasto: ') && fechasGasto.has(mov.fecha)) continue; // espejo viejo sin enlace
+    // Simétrico al gasto: el espejo viejo de un abono sin enlace también
+    // se salta; sin esto el abono contaba dos veces en la caja del libro
+    // (su asiento (9) y este «ajuste») mientras la pantalla lo contaba
+    // una. La reparación de arranque lo enlaza y este fallback deja de
+    // hacer falta, pero el libro no debe depender de que ya haya corrido.
+    if (abonosPorConceptoFecha.has((mov.concepto || '') + '|' + mov.fecha)) continue;
     const ingreso = mov.tipo === 'ingreso';
     out.push({
       id: 'ajusteCaja:' + mov.id,

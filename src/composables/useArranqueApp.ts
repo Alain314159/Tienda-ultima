@@ -14,6 +14,7 @@ import { CUENTAS_EMPLEADOS_ACTIVO } from '../features';
 import { db, seguimiento } from '../db';
 import { reconciliarCambiosHuerfanos } from '../sync/reconciliador';
 import { reconciliarIntenciones } from '../services/diarioIntencion';
+import { repararEspejosCaja } from '../services/repararEspejosCaja';
 import { cargarInicioStores } from '../stores/recarga';
 import { agregadosArranque } from '../stores/agregadosArranque';
 import { esErrorCuota } from '../services/backupFolder';
@@ -476,6 +477,24 @@ export function useArranqueApp(deps: ArranqueAppDeps) {
         }
       } catch (e) {
         Log.warn('App: reconciliación del diario de intención falló', e);
+      }
+
+      // Espejos movCaja (hallazgo leyes #7): un abono/gasto sin espejo,
+      // sin enlazar o con otro monto (datos viejos o merge LWW) hacía
+      // diferir la caja de pantalla de la del libro. Se reparan los
+      // espejos desde la fuente, con ids deterministas y en una sola
+      // transacción, antes de que arranque la sync; con los espejos
+      // sanos no se escribe nada. Si falla, el arranque sigue y se
+      // reintenta al próximo.
+      try {
+        const reparados = await repararEspejosCaja();
+        if (reparados > 0) {
+          Log.warn('App: espejos de caja reparados', reparados);
+          await Promise.allSettled([cajaStore.cargarMovCaja(), gastosStore.cargarGastos(), fiadosStore.cargarFiados()]);
+          toastMsg('Se reparó el registro de caja de ' + reparados + ' movimiento(s) para que cuadre con el libro.');
+        }
+      } catch (e) {
+        Log.warn('App: reparación de espejos de caja falló', e);
       }
 
       // Sin materializar el historial para los avisos de Inicio

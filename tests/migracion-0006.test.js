@@ -400,7 +400,13 @@ describe('0006: simulación de las guardas (P1 + P4)', () => {
           ganancia: 10,
           items: [item('Café', 50, 1, 40, 10)],
         }),
-        fila('lotes', 'l1', { productoId: 'p1', cantidadInicial: 10, cantidadVendida: 1, costo: 40, fecha: '2026-11-01' }),
+        fila('lotes', 'l1', {
+          productoId: 'p1',
+          cantidadInicial: 10,
+          cantidadVendida: 1,
+          costo: 40,
+          fecha: '2026-11-01',
+        }),
         fila('fiados', 'f1', {
           ventaId: 'v1',
           cliente: 'Luis',

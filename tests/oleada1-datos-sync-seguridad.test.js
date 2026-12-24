@@ -246,7 +246,13 @@ describe('punto 6: tablas de equipo dormidas no viajan', () => {
     expect(tablasQueViajanAhora()).not.toContain('empleados');
     expect(tablasQueViajanAhora(true)).toContain('empleados');
 
-    await A.empleados.put({ id: 'e-1', nombre: 'Empleado', pinHash: '', claveHash: 'pbkdf2$600000$sal$hash', activo: true });
+    await A.empleados.put({
+      id: 'e-1',
+      nombre: 'Empleado',
+      pinHash: '',
+      claveHash: 'pbkdf2$600000$sal$hash',
+      activo: true,
+    });
     await A.productos.put({ id: 'p-1', nombre: 'Arroz', precio: 10 });
     const estado = await obtenerEstadoCompleto(ctxA);
     expect(estado.some((f) => f.tabla === 'empleados')).toBe(false);

@@ -602,7 +602,13 @@ const CASOS = [
   },
   {
     nombre: 'lote válido',
-    fila: fila('lotes', 'l1', { productoId: 'p1', cantidadInicial: 10, cantidadVendida: 3, costo: 50, fecha: '2026-11-01' }),
+    fila: fila('lotes', 'l1', {
+      productoId: 'p1',
+      cantidadInicial: 10,
+      cantidadVendida: 3,
+      costo: 50,
+      fecha: '2026-11-01',
+    }),
   },
   {
     nombre: 'venta válida',
@@ -622,7 +628,10 @@ const CASOS = [
       items: [item('Café', 100, 1, 70, 30), { ...item('Azúcar', 50, 1, 40, 10), anulado: true }],
     }),
   },
-  { nombre: 'compra válida', fila: fila('compras', 'c1', { fecha: '2026-11-20', productoId: 'p1', cantidad: 5, costo: 20, total: 100 }) },
+  {
+    nombre: 'compra válida',
+    fila: fila('compras', 'c1', { fecha: '2026-11-20', productoId: 'p1', cantidad: 5, costo: 20, total: 100 }),
+  },
   {
     nombre: 'cierre válido',
     fila: fila('cierres', 'ci1', {
@@ -694,10 +703,28 @@ const CASOS = [
       abonos: [{ monto: 100, fecha: '2026-11-20' }],
     }),
   },
-  { nombre: 'gasto válido', fila: fila('gastos', 'g1', { fecha: '2026-11-10', categoria: 'otros', concepto: 'Gasto', monto: 25 }) },
-  { nombre: 'empleado válido', fila: fila('empleados', 'e1', { nombre: 'Luis', pinHash: '', activo: true, fechaRevocacion: null }) },
-  { nombre: 'aviso válido', fila: fila('avisos', 'av1', { texto: 'Hola', destinatarioEmpleadoId: 'e1', leido: false, fecha: '2026-12-01', leidoEn: null }) },
-  { nombre: 'movCaja válido', fila: fila('movCaja', 'm1', { fecha: '2026-12-01', tipo: 'ingreso', concepto: 'X', monto: 50 }) },
+  {
+    nombre: 'gasto válido',
+    fila: fila('gastos', 'g1', { fecha: '2026-11-10', categoria: 'otros', concepto: 'Gasto', monto: 25 }),
+  },
+  {
+    nombre: 'empleado válido',
+    fila: fila('empleados', 'e1', { nombre: 'Luis', pinHash: '', activo: true, fechaRevocacion: null }),
+  },
+  {
+    nombre: 'aviso válido',
+    fila: fila('avisos', 'av1', {
+      texto: 'Hola',
+      destinatarioEmpleadoId: 'e1',
+      leido: false,
+      fecha: '2026-12-01',
+      leidoEn: null,
+    }),
+  },
+  {
+    nombre: 'movCaja válido',
+    fila: fila('movCaja', 'm1', { fecha: '2026-12-01', tipo: 'ingreso', concepto: 'X', monto: 50 }),
+  },
   {
     nombre: 'socio válido',
     fila: fila('socios', 's1', { nombre: 'Ana', aporte: 1000, porcentaje: 50, fecha: '2026-01-01' }),
@@ -772,20 +799,44 @@ const CASOS = [
   },
   // Campos por tabla.
   { nombre: 'producto sin nombre (vacío)', fila: fila('productos', 'p1', { nombre: '   ', precio: 10 }) },
-  { nombre: 'producto sin nombre (ausente: no se rechaza)',
-    clienteEstricto: true, fila: fila('productos', 'p1', { precio: 10 }) },
-  { nombre: 'fecha basura', fila: fila('gastos', 'g1', { fecha: 'basura', categoria: 'otros', concepto: 'Gasto', monto: 10 }) },
-  { nombre: 'fecha fuera de rango (9999)', fila: fila('gastos', 'g1', { fecha: '9999-01-01', categoria: 'otros', concepto: 'Gasto', monto: 10 }) },
-  { nombre: 'fecha fuera de rango (1969)', fila: fila('gastos', 'g1', { fecha: '1969-01-01', categoria: 'otros', concepto: 'Gasto', monto: 10 }) },
-  { nombre: 'fecha como ms numérico válido',
-    clienteEstricto: true, fila: fila('gastos', 'g1', { fecha: AHORA - 1000, categoria: 'otros', concepto: 'Gasto', monto: 10 }) },
-  { nombre: 'monto negativo', fila: fila('gastos', 'g1', { fecha: '2026-11-10', categoria: 'otros', concepto: 'Gasto', monto: -1 }) },
-  { nombre: 'monto en texto no numérico', fila: fila('gastos', 'g1', { fecha: '2026-11-10', categoria: 'otros', concepto: 'Gasto', monto: 'abc' }) },
+  {
+    nombre: 'producto sin nombre (ausente: no se rechaza)',
+    clienteEstricto: true,
+    fila: fila('productos', 'p1', { precio: 10 }),
+  },
+  {
+    nombre: 'fecha basura',
+    fila: fila('gastos', 'g1', { fecha: 'basura', categoria: 'otros', concepto: 'Gasto', monto: 10 }),
+  },
+  {
+    nombre: 'fecha fuera de rango (9999)',
+    fila: fila('gastos', 'g1', { fecha: '9999-01-01', categoria: 'otros', concepto: 'Gasto', monto: 10 }),
+  },
+  {
+    nombre: 'fecha fuera de rango (1969)',
+    fila: fila('gastos', 'g1', { fecha: '1969-01-01', categoria: 'otros', concepto: 'Gasto', monto: 10 }),
+  },
+  {
+    nombre: 'fecha como ms numérico válido',
+    clienteEstricto: true,
+    fila: fila('gastos', 'g1', { fecha: AHORA - 1000, categoria: 'otros', concepto: 'Gasto', monto: 10 }),
+  },
+  {
+    nombre: 'monto negativo',
+    fila: fila('gastos', 'g1', { fecha: '2026-11-10', categoria: 'otros', concepto: 'Gasto', monto: -1 }),
+  },
+  {
+    nombre: 'monto en texto no numérico',
+    fila: fila('gastos', 'g1', { fecha: '2026-11-10', categoria: 'otros', concepto: 'Gasto', monto: 'abc' }),
+  },
   {
     nombre: 'monto en texto numérico (el cliente lo acepta)',
     fila: fila('gastos', 'g1', { fecha: '2026-11-10', categoria: 'otros', concepto: 'Gasto', monto: '50' }),
   },
-  { nombre: 'monto en texto Infinito', fila: fila('gastos', 'g1', { fecha: '2026-11-10', categoria: 'otros', concepto: 'Gasto', monto: 'Infinity' }) },
+  {
+    nombre: 'monto en texto Infinito',
+    fila: fila('gastos', 'g1', { fecha: '2026-11-10', categoria: 'otros', concepto: 'Gasto', monto: 'Infinity' }),
+  },
   {
     nombre: 'porcentaje mayor que 100',
     fila: fila('socios', 's1', { nombre: 'Ana', aporte: 1000, porcentaje: 150, fecha: '2026-01-01' }),
@@ -797,7 +848,13 @@ const CASOS = [
   // Coherencia.
   {
     nombre: 'lote con vendida mayor que inicial',
-    fila: fila('lotes', 'l1', { productoId: 'p1', cantidadInicial: 5, cantidadVendida: 6, costo: 10, fecha: '2026-11-01' }),
+    fila: fila('lotes', 'l1', {
+      productoId: 'p1',
+      cantidadInicial: 5,
+      cantidadVendida: 6,
+      costo: 10,
+      fecha: '2026-11-01',
+    }),
   },
   {
     nombre: 'venta con total incoherente',
@@ -924,7 +981,13 @@ const CASOS = [
   },
   {
     nombre: 'distribución con monto incoherente',
-    fila: fila('distribuciones', 'd1', { fecha: '2026-12-01', concepto: 'Reparto', montoTotal: 1000, porcentaje: 50, monto: 400 }),
+    fila: fila('distribuciones', 'd1', {
+      fecha: '2026-12-01',
+      concepto: 'Reparto',
+      montoTotal: 1000,
+      porcentaje: 50,
+      monto: 400,
+    }),
   },
   {
     nombre: 'distribución con detalle inválido (porcentaje > 100)',
@@ -939,7 +1002,15 @@ const CASOS = [
   },
   {
     nombre: 'fiado sin cliente',
-    fila: fila('fiados', 'f1', { ventaId: 'v1', estado: 'pendiente', abonos: [], fechaVenta: '2026-11-15', total: 300, abonado: 0, saldoPendiente: 300 }),
+    fila: fila('fiados', 'f1', {
+      ventaId: 'v1',
+      estado: 'pendiente',
+      abonos: [],
+      fechaVenta: '2026-11-15',
+      total: 300,
+      abonado: 0,
+      saldoPendiente: 300,
+    }),
   },
   {
     nombre: 'fiado con abonado mayor que el total',

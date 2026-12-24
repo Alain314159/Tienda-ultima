@@ -229,12 +229,22 @@ describe('W-P3: reloj local contra servidor', () => {
   });
 
   it('un cambio nuevo con el reloj 6 min adelantado se rechaza', () => {
-    const f = fila('gastos', 'g1', { fecha: '2026-12-07', categoria: 'otros', concepto: 'Gasto', monto: 10 }, { ts: Date.now() + 6 * 60 * 1000 });
+    const f = fila(
+      'gastos',
+      'g1',
+      { fecha: '2026-12-07', categoria: 'otros', concepto: 'Gasto', monto: 10 },
+      { ts: Date.now() + 6 * 60 * 1000 }
+    );
     expect(validarFilaRemota(f)).toBe('marca temporal en el futuro');
   });
 
   it('un cambio nuevo con el reloj 4 min adelantado se acepta', () => {
-    const f = fila('gastos', 'g1', { fecha: '2026-12-07', categoria: 'otros', concepto: 'Gasto', monto: 10 }, { ts: Date.now() + 4 * 60 * 1000 });
+    const f = fila(
+      'gastos',
+      'g1',
+      { fecha: '2026-12-07', categoria: 'otros', concepto: 'Gasto', monto: 10 },
+      { ts: Date.now() + 4 * 60 * 1000 }
+    );
     expect(validarFilaRemota(f)).toBe(null);
   });
 
@@ -243,7 +253,12 @@ describe('W-P3: reloj local contra servidor', () => {
     const f = fila('gastos', 'g1', { fecha: '2026-12-07', categoria: 'otros', concepto: 'Gasto', monto: 10 }, { ts });
     expect(validarFilaRemota(f)).toBe('marca temporal en el futuro');
     expect(validarFilaRemota(f, { reconciliada: true })).toBe(null);
-    const muyLejos = fila('gastos', 'g1', { fecha: '2026-12-07', categoria: 'otros', concepto: 'Gasto', monto: 10 }, { ts: Date.now() + 25 * 60 * 60 * 1000 });
+    const muyLejos = fila(
+      'gastos',
+      'g1',
+      { fecha: '2026-12-07', categoria: 'otros', concepto: 'Gasto', monto: 10 },
+      { ts: Date.now() + 25 * 60 * 60 * 1000 }
+    );
     expect(validarFilaRemota(muyLejos, { reconciliada: true })).toBe('marca temporal en el futuro');
   });
 
@@ -425,7 +440,10 @@ describe('W-P7: validarEsquema reutiliza validarFilaRemota', () => {
   const base = { productos: [{ id: 'p1', nombre: 'X', precio: 10 }] };
 
   it('rechaza movCaja con monto negativo', () => {
-    const r = validarEsquema({ ...base, movCaja: [{ id: 'm1', fecha: '2026-12-07', tipo: 'salida', concepto: 'X', monto: -5 }] });
+    const r = validarEsquema({
+      ...base,
+      movCaja: [{ id: 'm1', fecha: '2026-12-07', tipo: 'salida', concepto: 'X', monto: -5 }],
+    });
     expect(r.ok).toBe(false);
     expect(r.errores.join(' ')).toMatch(/movCaja/);
   });

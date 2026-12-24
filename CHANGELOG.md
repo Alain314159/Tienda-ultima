@@ -2,7 +2,7 @@
 
 > **Lector:** quien mantiene la app o su asistente de IA ·
 > **Tipo:** referencia · **Versión de la app:** la vigente en
-> `package.json` (7.4.0) · **Última revisión:** 2026-12-23
+> `package.json` (7.4.1) · **Última revisión:** 2026-12-23
 
 Todos los cambios notables de este proyecto se documentan en este archivo.
 
@@ -11,6 +11,10 @@ y el versionado sigue [Semantic Versioning](https://semver.org/).
 La versión más reciente va primero. Fechas en ISO 8601 (`AAAA-MM-DD`).
 
 ## [Unreleased]
+
+### Fixed
+
+- **Robustez 7.4.1 (2026-12-23):** integración de las zonas config, parches, puertas, dinero, leyes e idempotencia. Diario de intención ante apagón en compra, abono, gasto, arqueo y retiro (reintentar no duplica); parseo único con zod/mini en sync, WiFi, respaldo y configuración; tipos de dinero y estados imposibles sin migrar datos; leyes de conservación y matriz de migraciones v1-v16; parches de OTA (límites y rutas del zip), CSV, cobro con miles («10,000» = 10000), reloj lógico de sync y notificaciones sin alarma exacta. **Espejos de caja:** al arrancar se reparan los espejos movCaja ausentes, sin enlazar o con otro monto desde su fuente (abono/gasto), con ids deterministas y en una sola transacción, para que la caja de pantalla coincida con la del libro; con los espejos sanos no se escribe nada. Sin migración de esquema. No probado en teléfono real.
 
 ### Added
 

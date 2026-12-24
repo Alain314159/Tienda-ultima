@@ -1636,20 +1636,6 @@
   },
   {
     "type": "dependency",
-    "from": "src/types/ventas.ts",
-    "to": "src/utils/numero.ts",
-    "unresolvedTo": "../utils/numero",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "types-es-hoja"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/utils/errorClaro.ts",
     "to": "src/services/backupFolder.ts",
     "unresolvedTo": "../services/backupFolder",

@@ -39,9 +39,9 @@ module.exports = {
       name: 'types-es-hoja',
       severity: 'error',
       comment:
-        'src/types solo importa de src/types: los tipos no arrastran runtime. Si un tipo necesita un valor, el valor vive fuera y el tipo lo describe.',
+        'src/types solo importa de src/types y de src/utils (la hoja inferior: numero/dinero no importan types; los clasificadores de estados y precioConDescuento son runtime que vive en types y necesita ese parseo). Nada de stores/services/sync/pantallas: un ciclo real types<->utils lo caza sin-ciclos.',
       from: { path: '^src/types/' },
-      to: { path: '^src/', pathNot: '^src/types/' },
+      to: { path: '^src/', pathNot: '^src/(types|utils)/' },
     },
     {
       name: 'services-sin-pantallas',
