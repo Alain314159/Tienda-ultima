@@ -165,9 +165,9 @@ describe('A-M1/A-M5/A-M7/A-M9/A-M10 reglas en styles.css', () => {
     expect(bloque).not.toContain('opacity');
   });
 
-  it('A-M9: chart-toggle y font-scale-btn con objetivo ~44 px (2,93 rem)', () => {
-    expect(styles).toMatch(/\.chart-toggle button \{[^}]*min-height: 2\.93rem/s);
-    expect(styles).toMatch(/\.font-scale-btn \{[^}]*min-height: 2\.93rem/s);
+  it('A-M9: chart-toggle y font-scale-btn con objetivo 46 px (var(--ctl-h), densidad 2026-12-24)', () => {
+    expect(styles).toMatch(/\.chart-toggle button \{[^}]*min-height: var\(--ctl-h\)/s);
+    expect(styles).toMatch(/\.font-scale-btn \{[^}]*min-height: var\(--ctl-h\)/s);
   });
 
   it('A-M10: body sin user-select none; solo elementos interactivos lo bloquean', () => {

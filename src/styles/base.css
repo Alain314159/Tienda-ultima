@@ -58,11 +58,23 @@
   --brd: #e2e8f0;
   --brd-2: #cbd5e1;
 
-  /* Radios */
-  --r: 1.35rem;
-  --r-md: 1rem;
-  --r-sm: 0.85rem;
-  --r-xs: 0.55rem;
+  /* Radios (densidad 2026-12-24, orden de Alain: todo demasiado
+     grande; ahorrar espacio en toda la app sin bajar el objetivo
+     táctil de 44 px ni achicar las cifras). */
+  --r: 1.05rem;
+  --r-md: 0.85rem;
+  --r-sm: 0.7rem;
+  --r-xs: 0.5rem;
+
+  /* Densidad global: una sola escala para tarjetas, controles y
+     huecos. Tarjeta 13,6 px de relleno (antes 18,4), control de
+     46 px de alto (antes botón 48,8 / campo 50,6 medidos a 390 px),
+     separación entre tarjetas 9,6 px (antes 13,6). */
+  --pad-card: 0.85rem;
+  --mb-card: 0.6rem;
+  --gap-grid: 0.5rem;
+  --ctl-h: 2.875rem;
+  --ctl-mb: 0.45rem;
 
   /* Sombras en capas (más profundidad) */
   --sh-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
@@ -144,7 +156,7 @@ html {
      inferior al desplazarlo a la vista (foco de teclado, scrollIntoView):
      el área útil de scroll termina por encima de la barra flotante y
      del área segura del teléfono. */
-  scroll-padding-bottom: calc(6.75rem + env(safe-area-inset-bottom));
+  scroll-padding-bottom: calc(min(5.75rem, 96px) + env(safe-area-inset-bottom));
 }
 
 /* A-M10: el texto de la app se puede seleccionar y copiar (totales,
@@ -228,12 +240,12 @@ button,
   background: linear-gradient(135deg, var(--pri) 0%, var(--pri-d) 100%);
   color: #fff;
   border-radius: 0 0 min(var(--r), 22px) min(var(--r), 22px);
-  padding: min(0.8rem, 12px) min(1.1rem, 16px);
+  padding: min(0.65rem, 10px) min(0.9rem, 14px);
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: 8px 12px;
+  gap: 6px 10px;
   box-shadow: var(--sh-pri);
   backdrop-filter: saturate(180%);
 }
@@ -473,7 +485,7 @@ button,
 main {
   /* El hueco inferior deja sitio a la barra flotante más el área segura:
      el último botón de cada pantalla se puede tocar entero (#13). */
-  padding: 0.85rem 0.8rem calc(6.5rem + env(safe-area-inset-bottom));
+  padding: 0.65rem 0.65rem calc(min(5.5rem, 92px) + env(safe-area-inset-bottom));
   max-width: 42rem;
   margin: 0 auto;
   touch-action: pan-y;
@@ -482,9 +494,9 @@ main {
 .card {
   background: var(--card);
   border-radius: var(--r);
-  padding: 1.15rem;
+  padding: var(--pad-card);
   box-shadow: var(--sh-sm);
-  margin-bottom: 0.85rem;
+  margin-bottom: var(--mb-card);
   border: 1px solid var(--brd);
   transition:
     box-shadow var(--tr),
@@ -496,8 +508,8 @@ main {
   color: var(--txt);
   display: flex;
   align-items: center;
-  gap: 0.55rem;
-  margin-bottom: 0.95rem;
+  gap: 0.45rem;
+  margin-bottom: 0.65rem;
   font-size: 1rem;
   letter-spacing: -0.02em;
 }
@@ -508,12 +520,12 @@ main {
   color: var(--txt);
   font-size: 1.25rem;
   letter-spacing: -0.02em;
-  margin: 0 0 0.75rem;
+  margin: 0 0 0.55rem;
 }
 
 .card-title svg,
 .card-title .icon-wrap {
-  padding: 0.35rem;
+  padding: 0.28rem;
   background: rgba(47, 111, 237, 0.1);
   border-radius: var(--r-xs);
   box-sizing: content-box;

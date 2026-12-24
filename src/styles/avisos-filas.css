@@ -2,21 +2,21 @@
 /* ============================================ TOAST ============================================ */
 .toast {
   position: fixed;
-  bottom: 6rem;
+  bottom: min(5.25rem, 88px);
   left: 50%;
   transform: translateX(-50%) translateY(20px);
   background: #0f172a;
   color: #fff;
-  padding: 0.75rem 1.15rem;
-  border-radius: 1rem;
+  padding: 0.6rem 0.9rem;
+  border-radius: 0.85rem;
   font-size: 0.85rem;
   font-weight: 700;
   z-index: 200;
   box-shadow: var(--sh-lg);
   display: flex;
   align-items: center;
-  gap: 0.65rem;
-  max-width: 90%;
+  gap: 0.5rem;
+  max-width: 92%;
   opacity: 0;
   transition:
     opacity 0.25s,
@@ -48,6 +48,8 @@
   font-weight: 800;
   text-decoration: underline;
   cursor: pointer;
+  min-height: 44px;
+  padding: 0.4rem 0.2rem;
   font-size: 0.82rem;
 }
 
@@ -114,8 +116,8 @@
 .row {
   display: flex;
   justify-content: space-between;
-  gap: 0.5rem;
-  padding: 0.55rem 0;
+  gap: 0.45rem;
+  padding: 0.45rem 0;
   border-bottom: 1px solid var(--brd);
   font-size: 0.86rem;
   align-items: baseline;
@@ -135,15 +137,15 @@
   border-top: 2px solid var(--txt);
   border-bottom: none;
   margin-top: 0.35rem;
-  padding-top: 0.7rem;
+  padding-top: 0.55rem;
   color: var(--txt);
 }
 
 .row.hl {
   background: linear-gradient(135deg, rgba(34, 197, 94, 0.12) 0%, rgba(34, 197, 94, 0.06) 100%);
   border-radius: var(--r-sm);
-  padding: 0.7rem;
-  margin-top: 0.5rem;
+  padding: 0.6rem;
+  margin-top: 0.4rem;
   border-bottom: none;
   border-left: 3px solid var(--ok);
 }
@@ -167,7 +169,7 @@
 .empty {
   text-align: center;
   color: var(--mut);
-  padding: 2rem 1rem;
+  padding: 1.25rem 0.85rem;
   font-size: 0.88rem;
   line-height: 1.6;
 }
@@ -217,7 +219,7 @@
 /* W-P4: aviso cuando el vendor de gráficos no cargó (primera vez sin internet). */
 .chart-aviso {
   margin: 0;
-  padding: 2rem 1rem;
+  padding: 1.25rem 0.85rem;
   font-size: 0.95rem;
   line-height: 1.5;
   /* W-P4: color de texto normal, no --bad (#ef4444 no llega al contraste

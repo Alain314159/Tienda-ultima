@@ -4,8 +4,8 @@
   background: var(--card-2);
   border: 1px solid var(--brd);
   border-radius: var(--r-md);
-  padding: 0.85rem;
-  margin-bottom: 0.55rem;
+  padding: 0.7rem;
+  margin-bottom: 0.45rem;
   transition: border-color var(--tr);
 }
 
@@ -58,12 +58,12 @@
   background: linear-gradient(135deg, rgba(34, 197, 94, 0.12) 0%, rgba(34, 197, 94, 0.06) 100%);
   border: 1.5px solid var(--ok);
   border-radius: var(--r-md);
-  padding: 0.85rem;
+  padding: 0.7rem 0.8rem;
   display: flex;
   justify-content: space-between;
   font-weight: 800;
   color: var(--ok-txt);
-  margin: 0.7rem 0;
+  margin: 0.55rem 0;
   letter-spacing: -0.01em;
   font-size: 1.05rem;
 }
@@ -73,7 +73,7 @@
   background: linear-gradient(135deg, rgba(245, 158, 11, 0.12) 0%, rgba(245, 158, 11, 0.05) 100%);
   border-left: 4px solid var(--warn);
   border-radius: var(--r-sm);
-  padding: 0.85rem 1rem;
+  padding: 0.65rem 0.8rem;
   font-size: 0.84rem;
   font-weight: 700;
   color: var(--warn-txt);
@@ -81,7 +81,7 @@
   align-items: center;
   gap: 0.5rem;
   cursor: pointer;
-  margin-bottom: 0.85rem;
+  margin-bottom: var(--mb-card);
   transition: transform var(--tr);
 }
 
@@ -93,11 +93,11 @@
   background: linear-gradient(135deg, rgba(47, 111, 237, 0.1) 0%, rgba(47, 111, 237, 0.04) 100%);
   border-left: 4px solid var(--pri);
   border-radius: var(--r-sm);
-  padding: 0.7rem 0.9rem;
+  padding: 0.6rem 0.75rem;
   font-size: 0.78rem;
   color: var(--pri-d);
-  margin-bottom: 0.75rem;
-  line-height: 1.55;
+  margin-bottom: var(--mb-card);
+  line-height: 1.45;
 }
 
 [data-theme='dark'] .info-box {
@@ -108,18 +108,19 @@
 .quick-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 0.65rem;
+  gap: var(--gap-grid);
 }
 
 .quick-btn {
   background: var(--card);
   border: 1.5px solid var(--brd);
   border-radius: var(--r-md);
-  padding: 0.95rem 0.7rem;
+  min-height: var(--ctl-h);
+  padding: 0.7rem 0.55rem;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.4rem;
+  gap: 0.3rem;
   cursor: pointer;
   font-weight: 700;
   font-size: 0.78rem;
@@ -129,9 +130,9 @@
 }
 
 .quick-btn svg {
-  padding: 0.5rem;
+  padding: 0.4rem;
   background: rgba(47, 111, 237, 0.1);
-  border-radius: 0.85rem;
+  border-radius: 0.7rem;
   box-sizing: content-box;
   color: var(--pri-txt);
   transition: transform var(--tr-bounce);
@@ -152,7 +153,7 @@
   background: var(--card);
   border-radius: var(--r-md);
   box-shadow: var(--sh-sm);
-  margin-bottom: 0.7rem;
+  margin-bottom: 0.55rem;
   overflow: hidden;
   border: 1px solid var(--brd);
   transition: box-shadow var(--tr);
@@ -176,9 +177,10 @@
   color: var(--mut);
   font-size: 1.3rem;
   line-height: 1;
-  padding: 0 0.9rem;
+  padding: 0 0.75rem;
   cursor: pointer;
   min-width: 44px;
+  min-height: 44px;
 }
 
 .inv-mas-btn:active {
@@ -189,7 +191,8 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 1rem 1.1rem;
+  min-height: var(--ctl-h);
+  padding: 0.6rem 0.75rem;
   cursor: pointer;
   gap: 0.5rem;
   transition: background var(--tr);
@@ -205,14 +208,14 @@
 }
 .inv-lotes {
   background: var(--bg);
-  padding: 0.7rem 0.9rem;
+  padding: 0.55rem 0.75rem;
 }
 
 .inv-lote {
   display: flex;
   justify-content: space-between;
   font-size: 0.75rem;
-  padding: 0.45rem 0.6rem;
+  padding: 0.4rem 0.55rem;
   background: var(--card);
   border-radius: 0.55rem;
   margin-bottom: 0.35rem;
@@ -310,8 +313,9 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 0.65rem 0;
-  gap: 0.6rem;
+  min-height: 2.75rem;
+  padding: 0.5rem 0;
+  gap: 0.5rem;
   border-bottom: 1px solid var(--brd);
 }
 
@@ -332,7 +336,7 @@
   font-size: 0.75rem;
   color: var(--mut);
   text-transform: uppercase;
-  margin: 1rem 0 0.5rem;
+  margin: 0.7rem 0 0.35rem;
   letter-spacing: 0.08em;
 }
 
@@ -341,7 +345,7 @@
   font-size: 0.75rem;
   color: var(--mut);
   text-transform: uppercase;
-  margin: 0.8rem 0 0.4rem;
+  margin: 0.7rem 0 0.35rem;
   letter-spacing: 0.06em;
 }
 
@@ -356,7 +360,7 @@
   align-items: center;
   justify-content: center;
   gap: 0.35rem;
-  padding: 0.5rem 0.85rem;
+  padding: 0.45rem 0.75rem;
   color: var(--pri-txt);
   font-size: 0.875rem;
   text-decoration: none;
@@ -377,9 +381,9 @@
 /* ============================================ ARQUEO ============================================ */
 .arqueo-prev {
   border-radius: var(--r-md);
-  padding: 0.85rem 0.95rem;
+  padding: 0.7rem 0.8rem;
   font-size: 0.82rem;
-  margin-bottom: 0.75rem;
+  margin-bottom: var(--mb-card);
   font-weight: 700;
   border-left: 4px solid;
 }
@@ -414,7 +418,7 @@
 /* ============================================ PRODUCT LOTES ============================================ */
 .prod-lotes {
   background: var(--bg);
-  padding: 0.5rem 0.9rem 0.7rem;
+  padding: 0.45rem 0.75rem 0.55rem;
   border-radius: 0 0 var(--r-md) var(--r-md);
   margin-top: -1px;
   margin-bottom: 0.5rem;
@@ -464,7 +468,7 @@
   color: var(--ok-txt);
   text-align: center;
   margin: 0.6rem 0;
-  padding: 1.15rem;
+  padding: 0.85rem;
   background: linear-gradient(135deg, rgba(34, 197, 94, 0.12) 0%, rgba(34, 197, 94, 0.04) 100%);
   border-radius: var(--r-md);
   letter-spacing: -0.03em;
@@ -523,9 +527,9 @@
 
 .chips-recibido {
   display: flex;
-  gap: 0.45rem;
+  gap: 0.4rem;
   flex-wrap: wrap;
-  margin-top: 0.55rem;
+  margin-top: 0.45rem;
 }
 
 .chip-recibido {
@@ -540,7 +544,8 @@
 
 .sin-stock-mas,
 .sin-stock-crear {
-  padding: 0.55rem 0.85rem;
+  min-height: 2.75rem;
+  padding: 0.45rem 0.75rem;
 }
 
 /* Ventas en espera (frente 45): superficie seria, mismo lenguaje que
@@ -566,7 +571,7 @@
 }
 
 .espera-acciones-carrito .btn {
-  min-height: 2.9rem;
+  min-height: var(--ctl-h);
   font-weight: 700;
 }
 
@@ -582,7 +587,7 @@
   gap: 0.6rem;
   flex-wrap: wrap;
   margin-top: 0.7rem;
-  padding: 0.75rem 0.85rem;
+  padding: 0.6rem 0.75rem;
   border: 1px solid var(--warn);
   border-radius: var(--r-md);
   background: linear-gradient(135deg, rgba(245, 158, 11, 0.14) 0%, rgba(245, 158, 11, 0.04) 100%);
@@ -611,7 +616,7 @@
   align-items: stretch;
   gap: 0.5rem;
   margin-top: 0.6rem;
-  padding: 0.75rem 0.85rem;
+  padding: 0.6rem 0.75rem;
   border: 1px solid var(--brd-2);
   border-radius: var(--r-md);
   background: var(--card-2);
@@ -623,7 +628,7 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 0.18rem;
-  min-height: 2.9rem;
+  min-height: var(--ctl-h);
   padding: 0;
   border: 0;
   background: transparent;
@@ -663,8 +668,8 @@
 }
 
 .espera-fila-acciones .link-btn {
-  min-height: 2.4rem;
-  padding: 0.35rem 0.5rem;
+  min-height: 2.75rem;
+  padding: 0.4rem 0.5rem;
   font-weight: 700;
 }
 
@@ -674,7 +679,7 @@
 
 .espera-problema {
   margin-top: 0.6rem;
-  padding: 0.8rem 0.85rem;
+  padding: 0.65rem 0.75rem;
   border: 1px solid var(--warn);
   border-radius: var(--r-md);
   background: rgba(245, 158, 11, 0.08);
@@ -687,6 +692,6 @@
 }
 
 .espera-problema .btn {
-  min-height: 2.9rem;
+  min-height: var(--ctl-h);
   font-weight: 700;
 }

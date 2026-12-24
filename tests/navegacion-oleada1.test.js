@@ -294,8 +294,8 @@ describe('swipe e ir() con replace entre secciones', () => {
 describe('CSS global #13: nada bajo la barra', () => {
   it('scroll-padding inferior global y hueco de main con área segura; badge definido', () => {
     const base = readFileSync(join(RAIZ, 'src/styles/base.css'), 'utf8');
-    expect(base).toContain('scroll-padding-bottom: calc(6.75rem + env(safe-area-inset-bottom))');
-    expect(base).toContain('padding: 0.85rem 0.8rem calc(6.5rem + env(safe-area-inset-bottom))');
+    expect(base).toContain('scroll-padding-bottom: calc(min(5.75rem, 96px) + env(safe-area-inset-bottom))');
+    expect(base).toContain('padding: 0.65rem 0.65rem calc(min(5.5rem, 92px) + env(safe-area-inset-bottom))');
     const nav = readFileSync(join(RAIZ, 'src/styles/listas-nav.css'), 'utf8');
     expect(nav).toContain('.nav button .nav-badge');
   });
