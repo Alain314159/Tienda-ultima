@@ -512,19 +512,36 @@ html {
   top: 0;
   z-index: 50;
 }
+/* Fuente grande (hasta 2x) y contraste del aviso: el degradado
+   empezaba en #d97706 (blanco sobre él: 3,19:1, falla AA); empieza en
+   #b45309 (5,02:1), el mismo ámbar de texto de aviso del resto de la
+   app. Medidas con tope en px y flex-wrap: a 2x el texto y el botón
+   se apilan en vez de desbordar a 390 px. */
 .safe-mode-banner {
-  background: linear-gradient(135deg, #d97706 0%, #92400e 100%);
+  background: linear-gradient(135deg, #b45309 0%, #92400e 100%);
   color: #fff;
-  padding: 0.6rem 0.9rem;
+  padding: min(0.6rem, 12px) min(0.9rem, 14px);
   display: flex;
-  gap: 0.5rem;
+  flex-wrap: wrap;
+  gap: min(0.5rem, 10px);
   align-items: center;
   box-shadow: 0 2px 8px rgba(15, 23, 42, 0.18);
-  font-size: 0.85rem;
+  font-size: min(0.85rem, 17px);
+  line-height: 1.35;
 }
 .safe-mode-banner .btn.ghost {
-  border-color: rgba(255, 255, 255, 0.5);
+  border-color: rgba(255, 255, 255, 0.65);
   color: #fff;
+}
+.safe-mode-banner .btn.ghost:active,
+.multi-tab-warn .btn.ghost:active {
+  /* Sin esto, el :active genérico pinta el fondo claro (--bg-2) y el
+     texto blanco del aviso desaparece al tocarlo. La variante clara
+     (aviso-claro) conserva su texto oscuro y su fondo de siempre. */
+  background: rgba(15, 23, 42, 0.25);
+}
+.multi-tab-warn.aviso-claro .btn.ghost:active {
+  background: var(--bg-2);
 }
 
 /* ===== MULTI-TAB ===== */
@@ -540,21 +557,49 @@ html {
    página arranca arriba); si el usuario baja, el indicador de sync
    sigue diciendo que hay un error. */
 .multi-tab-warn {
-  margin: 0.6rem 0.6rem 0;
+  margin: min(0.6rem, 10px) min(0.6rem, 10px) 0;
   background: linear-gradient(135deg, #dc2626 0%, #991b1b 100%);
   color: #fff;
-  padding: 0.7rem 0.9rem;
-  border-radius: var(--r-sm);
+  padding: min(0.7rem, 12px) min(0.9rem, 14px);
+  border-radius: min(var(--r-sm), 14px);
   display: flex;
-  gap: 0.5rem;
+  flex-wrap: wrap;
+  gap: min(0.5rem, 10px);
   align-items: center;
   box-shadow: 0 4px 14px rgba(15, 23, 42, 0.2);
-  font-size: 0.82rem;
+  font-size: min(0.82rem, 16px);
+  line-height: 1.35;
   animation: slideDown 0.3s ease;
 }
 .multi-tab-warn .btn.ghost {
-  border-color: rgba(255, 255, 255, 0.5);
+  border-color: rgba(255, 255, 255, 0.65);
   color: #fff;
+}
+
+/* Avisos superiores a fuente grande: el texto puede encoger y
+   envolver (min-width: 0; la clase utilitaria solo pone flex: 1) y su
+   botón es un objetivo de 44 px con la letra con tope, para que
+   «Entendido»/«Reintentar»/«Salir» no empujen el aviso fuera a 2x.
+   La repetición de la clase utilitaria gana a su especificidad
+   triple de utilidades.css sin tocar esa clase en el resto de la app. */
+.safe-mode-banner .u-634a28be,
+.multi-tab-warn .u-634a28be {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.safe-mode-banner .u-de0c8012.u-de0c8012.u-de0c8012,
+.multi-tab-warn .u-de0c8012.u-de0c8012.u-de0c8012 {
+  font-size: min(0.75rem, 15px);
+}
+.safe-mode-banner .btn.u-3dcdb356.u-3dcdb356,
+.multi-tab-warn .btn.u-3dcdb356.u-3dcdb356 {
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  padding: min(0.4rem, 8px) min(0.7rem, 12px);
+  font-size: min(0.75rem, 15px);
+  line-height: 1.2;
+  white-space: normal;
 }
 
 /* Variante CLARA (lote r4): los avisos de la región «Avisos de datos»

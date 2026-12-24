@@ -245,9 +245,13 @@ const estado = computed(() => {
 }
 
 /* Estado neutro de aviso (sin conexión / sin sync reciente / reconectando):
- * ámbar, sin la alarma del rojo (.sync-off de styles.css, solo para error). */
+ * ámbar, sin la alarma del rojo (.sync-off de styles.css, solo para error).
+ * El ámbar claro translúcido sobre el azul dejaba el texto blanco en
+ * 3,98:1 (falla AA); ámbar oscuro translúcido da 6,8:1 y el punto
+ * ámbar claro sigue diciendo «aviso» de un vistazo. */
 .sync-warn {
-  background: rgb(245 158 11 / 35%);
+  background: rgb(146 64 14 / 55%);
+  border-color: rgb(251 191 36 / 65%);
 }
 
 .sync-warn .sync-dot {
