@@ -81,6 +81,29 @@ const dinero = () => numeroEstricto(0, MAX_MAGNITUD);
 const numeroConSigno = () => numeroEstricto(-MAX_MAGNITUD, MAX_MAGNITUD);
 const porcentaje = () => numeroEstricto(0, 100);
 const marcaMs = () => numeroEstricto(0, MAX_MS);
+/**
+ * Marca ms que un escritor histórico pudo guardar como texto ISO
+ * (`clientes.creadoEn: '2026-01-01T00:00:00.000Z'`): se acepta y se
+ * normaliza a ms, que es el formato que todo lector espera (índice
+ * Dexie, `Math.min` al fusionar clientes). Texto basura no pasa.
+ */
+const RE_ISO_MARCA = /^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/;
+const marcaMsOIso = () =>
+  z
+    .pipe(
+      z.union([z.number(), z.string()]),
+      z.transform((v) => {
+        if (typeof v === 'number') return v;
+        const t = v.trim();
+        if (RE_NUMERO_CANONICO.test(t)) return Number(t);
+        if (t.length > MAX_FECHA_TEXTO || !RE_ISO_MARCA.test(t)) return NaN;
+        const ms = new Date(t).getTime();
+        if (isNaN(ms)) return NaN;
+        const anio = new Date(ms).getUTCFullYear();
+        return anio >= 2000 && anio <= 2100 ? ms : NaN;
+      })
+    )
+    .check(z.refine((v) => Number.isFinite(v) && v >= 0 && v <= MAX_MS));
 const enteroNoNeg = () => numeroEstricto(0, MAX_MAGNITUD).check(z.refine((v) => Number.isInteger(v)));
 
 const texto = (max = MAX_TEXTO) => z.string().check(z.maxLength(max));
@@ -207,6 +230,7 @@ type TipoCampo =
   | 'numero'
   | 'porcentaje'
   | 'ms'
+  | 'msOIso'
   | 'entero'
   | 'bool'
   | 'items'
@@ -256,6 +280,8 @@ function esquemaDeTipo(tipo: TipoCampo): z.ZodMiniType {
       return porcentaje();
     case 'ms':
       return marcaMs();
+    case 'msOIso':
+      return marcaMsOIso();
     case 'entero':
       return enteroNoNeg();
     case 'bool':
@@ -284,6 +310,11 @@ function esquemaDeTipo(tipo: TipoCampo): z.ZodMiniType {
  * Lo que un escritor histórico pudo no emitir (p. ej. `metodoPago` en
  * ventas viejas, `cajaSistema` en arqueos viejos, `authUserId` en
  * miembros sin vincular) queda opcional tipado: si viene, se valida.
+ * Revisión de la oleada: también bajan a opcionales tipados los que
+ * cuarentenaban filas legacy o rechazaban un respaldo viejo entero
+ * (`clientes.creadoEn` —además ISO—, `concepto` de gastos/retiros/
+ * distribuciones/movCaja, `socios.aporte/porcentaje`,
+ * `empleados.pinHash/activo`). Montos e ids siguen estrictos.
  */
 const ESPEC_FRONTERA: Record<string, EspecFrontera> = {
   productos: {
@@ -375,8 +406,10 @@ const ESPEC_FRONTERA: Record<string, EspecFrontera> = {
     },
   },
   movCaja: {
-    requeridos: { fecha: 'fecha', tipo: 'enum:ingreso|egreso', monto: 'dinero', concepto: 'texto' },
-    opcionales: { registradaEn: 'fecha', nota: 'textoVacioOk', metodoPago: 'textoVacioOk' },
+    // concepto opcional: un escritor histórico pudo no emitirlo o
+    // emitirlo vacío; el dinero (fecha/tipo/monto) sigue estricto.
+    requeridos: { fecha: 'fecha', tipo: 'enum:ingreso|egreso', monto: 'dinero' },
+    opcionales: { concepto: 'textoVacioOk', registradaEn: 'fecha', nota: 'textoVacioOk', metodoPago: 'textoVacioOk' },
   },
   cierres: {
     // `periodo` o una fecha identifican el cierre (los viejos pueden
@@ -421,8 +454,9 @@ const ESPEC_FRONTERA: Record<string, EspecFrontera> = {
     },
   },
   retiros: {
-    requeridos: { fecha: 'fecha', monto: 'dinero', concepto: 'texto' },
+    requeridos: { fecha: 'fecha', monto: 'dinero' },
     opcionales: {
+      concepto: 'textoVacioOk',
       tipoRetiro: 'textoVacioOk',
       socioId: 'id',
       socios: 'sociosRetiro',
@@ -436,12 +470,16 @@ const ESPEC_FRONTERA: Record<string, EspecFrontera> = {
     },
   },
   socios: {
-    requeridos: { nombre: 'nombre', porcentaje: 'porcentaje', aporte: 'dinero' },
-    opcionales: { fecha: 'fecha', activo: 'bool' },
+    // aporte/porcentaje opcionales tipados: un socio de era antigua
+    // pudo nacer sin ellos (se leen como 0); si vienen, el rango es
+    // el de siempre, sin abrir hueco de dinero.
+    requeridos: { nombre: 'nombre' },
+    opcionales: { porcentaje: 'porcentaje', aporte: 'dinero', fecha: 'fecha', activo: 'bool' },
   },
   distribuciones: {
-    requeridos: { fecha: 'fecha', monto: 'dinero', concepto: 'texto' },
+    requeridos: { fecha: 'fecha', monto: 'dinero' },
     opcionales: {
+      concepto: 'textoVacioOk',
       socioId: 'id',
       socioNombre: 'textoVacioOk',
       montoTotal: 'dinero',
@@ -450,8 +488,11 @@ const ESPEC_FRONTERA: Record<string, EspecFrontera> = {
     },
   },
   gastos: {
-    requeridos: { fecha: 'fecha', categoria: 'texto', concepto: 'texto', monto: 'dinero' },
+    // concepto opcional: gasto histórico con concepto '' (o sin él)
+    // no cuarentena ni tumba el respaldo entero; monto estricto.
+    requeridos: { fecha: 'fecha', categoria: 'texto', monto: 'dinero' },
     opcionales: {
+      concepto: 'textoVacioOk',
       nota: 'textoVacioOk',
       metodoPago: 'textoVacioOk',
       saleDeCaja: 'bool',
@@ -500,12 +541,18 @@ const ESPEC_FRONTERA: Record<string, EspecFrontera> = {
     },
   },
   clientes: {
-    requeridos: { nombre: 'nombre', creadoEn: 'ms' },
-    opcionales: { telefono: 'textoVacioOk', notas: 'textoVacioOk', limiteCredito: 'dinero' },
+    // creadoEn opcional y ms-o-ISO: cliente de era antigua sin él (o
+    // con texto ISO) entra y se normaliza; nombre sigue obligatorio.
+    requeridos: { nombre: 'nombre' },
+    opcionales: { creadoEn: 'msOIso', telefono: 'textoVacioOk', notas: 'textoVacioOk', limiteCredito: 'dinero' },
   },
   empleados: {
-    requeridos: { nombre: 'nombre', pinHash: 'textoVacioOk', activo: 'bool' },
+    // pinHash/activo opcionales tipados: empleado histórico sin PIN
+    // ni marca de activo (ausente = sin PIN / activo, como se lee).
+    requeridos: { nombre: 'nombre' },
     opcionales: {
+      pinHash: 'textoVacioOk',
+      activo: 'bool',
       usuario: 'textoVacioOk',
       claveHash: 'textoVacioOk',
       cuentaId: 'textoVacioOk',
@@ -646,7 +693,7 @@ function motivoDeIssue(
   if (tipo === 'dinero' || tipo === 'entero') {
     return `monto inválido en "${campo}": negativo o valores no finitos`;
   }
-  if (tipo === 'numero' || tipo === 'ms') return `número no finito en "${campo}"`;
+  if (tipo === 'numero' || tipo === 'ms' || tipo === 'msOIso') return `número no finito en "${campo}"`;
   const espec = ESPEC_FRONTERA[tabla];
   if (espec && campo in espec.requeridos && issue.code === 'invalid_type') {
     return `falta campo obligatorio "${campo}" en ${tabla}`;

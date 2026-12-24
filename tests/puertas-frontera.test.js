@@ -80,13 +80,13 @@ describe('frontera de datos: tipos estrictos y obligatorios', () => {
       ['gastos', { fecha: '2026-11-27', monto: 5 }],
       ['fiados', { cliente: 'Ana', total: 10 }],
       ['turnos', { fechaApertura: '2026-11-27T08:00:00.000Z' }],
-      ['clientes', { nombre: 'Ana' }],
-      ['empleados', { nombre: 'Ana', activo: true }],
+      ['clientes', { creadoEn: 1796900000000 }],
+      ['empleados', { pinHash: '', activo: true }],
     ];
     for (const [tabla, datos] of casos) {
       const r = parsearDatosFila(tabla, datos);
       expect(r.ok, tabla).toBe(false);
-      expect(r.motivo).toMatch(/falta campo obligatorio/);
+      expect(r.motivo).toMatch(/falta campo obligatorio|nombre vacío/);
     }
   });
 
@@ -117,7 +117,12 @@ describe('frontera de datos: tipos estrictos y obligatorios', () => {
       }).ok
     ).toBe(false);
     // creadoEn es ms: texto canónico se normaliza, texto basura no.
+    // Era antigua: ausente pasa y texto ISO se normaliza a ms.
     expect(parsearDatosFila('clientes', { nombre: 'Ana', creadoEn: '1796900000000' }).ok).toBe(true);
+    expect(parsearDatosFila('clientes', { nombre: 'Ana' }).ok).toBe(true);
+    const iso = parsearDatosFila('clientes', { nombre: 'Ana', creadoEn: '2026-01-02T03:04:05.000Z' });
+    expect(iso.ok).toBe(true);
+    expect(iso.datos.creadoEn).toBe(Date.parse('2026-01-02T03:04:05.000Z'));
     expect(parsearDatosFila('clientes', { nombre: 'Ana', creadoEn: 'ayer' }).ok).toBe(false);
   });
 
@@ -321,6 +326,76 @@ describe('respaldo importado', () => {
     d4.version = '6.0';
     d4.fecha = '';
     expect(validarEsquema(d4).ok).toBe(true);
+  });
+});
+
+describe('filas de era antigua: no cuarentenan ni tumban el respaldo entero', () => {
+  it('respaldo viejo con obligatorios de hoy ausentes importa bien vía validarEsquema', () => {
+    const F = '2025-06-01T00:00:00.000Z';
+    const v = validarEsquema({
+      version: 9,
+      fecha: F,
+      productos: [{ id: 'p1', nombre: 'Arroz', precio: 10 }],
+      ventas: [],
+      // Cliente sin creadoEn y cliente con creadoEn ISO.
+      clientes: [
+        { id: 'c1', nombre: 'Ana' },
+        { id: 'c2', nombre: 'Luis', creadoEn: '2025-01-02T03:04:05.000Z' },
+      ],
+      // Gasto con concepto vacío y gasto sin concepto.
+      gastos: [
+        { id: 'g1', fecha: F, categoria: 'Otros', concepto: '', monto: 5 },
+        { id: 'g2', fecha: F, categoria: 'Otros', monto: 7 },
+      ],
+      // Socio sin aporte ni porcentaje.
+      socios: [{ id: 's1', nombre: 'Socio Viejo' }],
+      // Empleado sin pinHash ni activo.
+      empleados: [{ id: 'e1', nombre: 'Empleado Viejo' }],
+      // Retiro/distribución/movCaja sin concepto (o vacío).
+      retiros: [
+        { id: 'r1', fecha: F, monto: 5 },
+        { id: 'r2', fecha: F, monto: 6, concepto: '' },
+      ],
+      distribuciones: [{ id: 'd1', fecha: F, monto: 5 }],
+      movCaja: [
+        { id: 'mc1', fecha: F, tipo: 'egreso', monto: 5 },
+        { id: 'mc2', fecha: F, tipo: 'ingreso', monto: 6, concepto: '' },
+      ],
+    });
+    expect(v.errores).toEqual([]);
+    expect(v.ok).toBe(true);
+    // El ISO se normaliza a ms en el dato que se guarda al importar.
+    expect(v.datosParseados.clientes[1].creadoEn).toBe(Date.parse('2025-01-02T03:04:05.000Z'));
+    expect(v.datosParseados.gastos.map((g) => g.monto)).toEqual([5, 7]);
+    expect(v.datosParseados.movCaja.map((mv) => mv.monto)).toEqual([5, 6]);
+  });
+
+  it('bajar a opcionales no abre huecos de dinero: si vienen, se validan', () => {
+    const F = '2025-06-01T00:00:00.000Z';
+    const casos = [
+      ['socios', { nombre: 'Ana', aporte: -5 }],
+      ['socios', { nombre: 'Ana', porcentaje: 101 }],
+      ['socios', { nombre: 'Ana', aporte: 'basura' }],
+      ['empleados', { nombre: 'Ana', activo: 'false' }],
+      ['empleados', { nombre: 'Ana', pinHash: 123 }],
+      ['gastos', { fecha: F, categoria: 'Otros', concepto: '', monto: -1 }],
+      ['retiros', { fecha: F, monto: 'basura' }],
+      ['distribuciones', { fecha: F, concepto: '' }],
+      ['movCaja', { fecha: F, tipo: 'egreso', concepto: '' }],
+      ['clientes', { nombre: 'Ana', creadoEn: 'ayer' }],
+      ['clientes', { nombre: 'Ana', creadoEn: -1 }],
+    ];
+    for (const [tabla, datos] of casos) {
+      expect(parsearDatosFila(tabla, datos).ok, tabla + ' ' + JSON.stringify(datos)).toBe(false);
+    }
+    // Y un monto corrupto en una fila legacy sigue rechazando el archivo.
+    const v = validarEsquema({
+      version: 9,
+      productos: [{ id: 'p1', nombre: 'Arroz', precio: 10 }],
+      ventas: [],
+      socios: [{ id: 's1', nombre: 'Socio', aporte: -5 }],
+    });
+    expect(v.ok).toBe(false);
   });
 });
 
