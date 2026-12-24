@@ -4,4 +4,11 @@
     <string name="title_activity_main">Tienda Pro</string>
     <string name="package_name">com.tiendapro.app</string>
     <string name="custom_url_scheme">com.tiendapro.app</string>
+    <!-- Atajos del icono (res/xml/shortcuts.xml, oleada 7.11 zona E). -->
+    <string name="atajo_vender_corto">Vender</string>
+    <string name="atajo_vender_largo">Vender ahora</string>
+    <string name="atajo_fiado_corto">Cobrar fiado</string>
+    <string name="atajo_fiado_largo">Cobrar un fiado</string>
+    <string name="atajo_arqueo_corto">Arqueo</string>
+    <string name="atajo_arqueo_largo">Arqueo de caja</string>
 </resources>
