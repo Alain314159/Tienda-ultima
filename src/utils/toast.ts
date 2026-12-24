@@ -72,17 +72,23 @@ export function toastMsg(
   type: string = TOAST.OK,
   accionTxt: string = '',
   accionFn: (() => void) | null = null,
-  duracionMs?: number
+  duracionMs?: number,
+  idToast?: string
 ) {
   vib(type === TOAST.OK ? 20 : 40);
   const tipo = type === TOAST.BAD ? 'error' : type === TOAST.WARN ? 'warning' : 'success';
   const base = tipo === 'error' ? DURACION_TOAST.bad : tipo === 'warning' ? DURACION_TOAST.warn : DURACION_TOAST.ok;
-  const opts: { duration: number; action?: { label: string; onClick: () => void } } = {
+  const opts: { duration: number; id?: string; action?: { label: string; onClick: () => void } } = {
     // Con acción (p. ej. reintentar) el usuario necesita leerla: nunca
     // menos de 5 s aunque el tipo sea de éxito.
     duration: duracionMs ?? (accionTxt ? Math.max(base, 5000) : base),
   };
   if (accionTxt && accionFn) opts.action = { label: accionTxt, onClick: () => accionFn() };
+  // Id fijo (p. ej. «deshacer-cobro»): vue-sonner reemplaza el toast
+  // vivo con ese id en vez de apilar otro. Con la ventana de 30 s,
+  // dos cobros seguidos dejaban dos «Deshacer» idénticos y se podía
+  // anular la venta equivocada (revisión P2): solo vive el último.
+  if (idToast) opts.id = idToast;
   toast[tipo](msg, opts);
   // A-M4: los errores también se anuncian de forma assertiva.
   if (tipo === 'error') anunciarErrorCritico(msg, accionTxt);

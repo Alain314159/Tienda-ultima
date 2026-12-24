@@ -94,3 +94,67 @@ for (const escala of [1, 1.5, 2]) {
     }
   });
 }
+
+for (const ancho of [319, 300]) {
+  test(`cabecera a ${ancho} px: etiquetas sin desborde (scrollWidth)`, async ({ page }) => {
+    await page.setViewportSize({ width: ancho, height: 700 });
+    await page.evaluate(() => {
+      document.documentElement.style.setProperty('--font-scale', '2');
+    });
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    // Layout asentado (contenido async de Inicio) antes de medir.
+    await page.waitForTimeout(400);
+
+    const medida = await page.evaluate(() => {
+      const cabecera = document.querySelector('header.header') as HTMLElement;
+      const botones = [...cabecera.querySelectorAll('button')].map((b) => {
+        const r = b.getBoundingClientRect();
+        return {
+          etiqueta: b.getAttribute('aria-label') || b.textContent?.trim() || '',
+          texto: b.textContent?.trim() || '',
+          left: r.left,
+          right: r.right,
+          width: r.width,
+          height: r.height,
+          scrollWidth: b.scrollWidth,
+          clientWidth: b.clientWidth,
+        };
+      });
+      const desbordan = [...document.querySelectorAll('*')]
+        .map((el) => {
+          const r = el.getBoundingClientRect();
+          return { el, r };
+        })
+        .filter(({ r }) => r.right > window.innerWidth + 1 && r.width > 0)
+        .slice(0, 15)
+        .map(
+          ({ el, r }) =>
+            `${el.tagName}.${String(el.className || '').slice(0, 60)} [${Math.round(r.left)},${Math.round(r.right)}] ${(el.textContent || '').trim().slice(0, 50)}`
+        );
+      return {
+        botones,
+        desbordan,
+        ancho: window.innerWidth,
+        scrollWidthDoc: document.documentElement.scrollWidth,
+        scrollWidthCabecera: cabecera.scrollWidth,
+        clientWidthCabecera: cabecera.clientWidth,
+      };
+    });
+
+    // Ni la página ni la cabecera desbordan en horizontal.
+    expect(medida.scrollWidthDoc, medida.desbordan.join(' ; ')).toBeLessThanOrEqual(medida.ancho + 1);
+    expect(medida.scrollWidthCabecera).toBeLessThanOrEqual(medida.clientWidthCabecera + 1);
+    const textos = medida.botones.map((b) => b.texto).join(' | ');
+    expect(textos).toContain('Buscar');
+    expect(textos).toMatch(/Claro|Oscuro/);
+    expect(textos).toContain('Ajustes');
+    for (const b of medida.botones) {
+      expect(b.left, b.etiqueta).toBeGreaterThanOrEqual(0);
+      expect(b.right, b.etiqueta).toBeLessThanOrEqual(medida.ancho + 1);
+      // La etiqueta cabe dentro de su botón: no se corta ni desborda.
+      expect(b.scrollWidth, b.etiqueta).toBeLessThanOrEqual(b.clientWidth + 1);
+      expect(b.height, b.etiqueta).toBeGreaterThanOrEqual(44);
+      expect(b.width, b.etiqueta).toBeGreaterThanOrEqual(44);
+    }
+  });
+}

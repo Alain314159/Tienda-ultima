@@ -13,7 +13,10 @@ import { ref } from 'vue';
 import { useGestos } from '../src/composables/useGestos';
 import { useUIStore } from '../src/stores/useUIStore';
 
-vi.mock('../src/stores/recarga', () => ({ recargarTodoStores: vi.fn(async () => {}) }));
+vi.mock('../src/stores/recarga', () => ({
+  recargarTodoStores: vi.fn(async () => {}),
+  recargarLocalSelectivo: vi.fn(async () => {}),
+}));
 vi.mock('../src/utils/toast', () => ({ toastMsg: vi.fn() }));
 const nubeMock = vi.hoisted(() => ({
   syncPausada: false,
@@ -29,10 +32,11 @@ vi.mock('../src/stores/useRedTiendaStore', () => ({ useRedTiendaStore: () => ({ 
 const conectividadMock = vi.hoisted(() => ({ online: { value: true } }));
 vi.mock('../src/services/conectividad', () => conectividadMock);
 
-import { recargarTodoStores } from '../src/stores/recarga';
+import { recargarTodoStores, recargarLocalSelectivo } from '../src/stores/recarga';
 import { toastMsg } from '../src/utils/toast';
 
 const recargarMock = vi.mocked(recargarTodoStores);
+const recargarLocalMock = vi.mocked(recargarLocalSelectivo);
 const toastMock = vi.mocked(toastMsg);
 
 let seccion = 'dashboard';
@@ -231,6 +235,20 @@ describe('pull-to-refresh', () => {
     nubeMock.sincronizarPorCamino.mockResolvedValue('sin-conexion');
     const { g } = crearGestos();
     await g.onPullRefresh();
+    // Revisión P2: «actualizados» solo tras recargar lo local de verdad.
+    expect(recargarLocalMock).toHaveBeenCalledTimes(1);
+    expect(recargarLocalMock.mock.invocationCallOrder[0]).toBeLessThan(toastMock.mock.invocationCallOrder[0]);
+    expect(toastMock).toHaveBeenCalledWith('Datos de este teléfono actualizados. Sin sesión de nube conectada.', 'ok');
+  });
+
+  it('sin red y sin sesión también recarga lo local antes de decir actualizados', async () => {
+    conectividadMock.online.value = false;
+    nubeMock.sesionCorreo = null;
+    nubeMock.sesionGuardadaCorreo = null;
+    const { g } = crearGestos();
+    await g.onPullRefresh();
+    expect(nubeMock.sincronizarPorCamino).not.toHaveBeenCalled();
+    expect(recargarLocalMock).toHaveBeenCalledTimes(1);
     expect(toastMock).toHaveBeenCalledWith('Datos de este teléfono actualizados. Sin sesión de nube conectada.', 'ok');
   });
 

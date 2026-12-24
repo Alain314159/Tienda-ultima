@@ -308,7 +308,8 @@ describe('cobro: chips, recibido/vuelto y total vivo', () => {
       TOAST.OK,
       'Deshacer',
       expect.any(Function),
-      30000
+      30000,
+      'deshacer-cobro'
     );
   });
 

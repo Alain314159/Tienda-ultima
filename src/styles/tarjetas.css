@@ -34,7 +34,9 @@
    que llevan a Caja, no una línea de texto pequeña. */
 .balance .sacos {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  /* minmax(0, 1fr): a fuente grande el min-content de la etiqueta
+     empujaba la segunda columna fuera de la pantalla estrecha. */
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.55rem;
   margin-top: 0.85rem;
 }
@@ -126,11 +128,12 @@
 /* ============================================ STATS GRID ============================================ */
 .grid2 {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.65rem;
 }
 
 .stat {
+  min-width: 0;
   background: var(--card);
   border-radius: var(--r-md);
   padding: 1.15rem 0.7rem;
@@ -147,6 +150,7 @@
 }
 
 .stat .lbl {
+  overflow-wrap: anywhere;
   font-size: 0.75rem;
   color: var(--mut);
   font-weight: 600;
@@ -160,6 +164,7 @@
 }
 
 .stat .val {
+  overflow-wrap: anywhere;
   font-size: 1.45rem;
   font-weight: 800;
   letter-spacing: -0.02em;

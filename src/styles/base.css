@@ -423,6 +423,37 @@ button,
   transform: scale(0.95);
 }
 
+/* Pantalla estrecha (<360 px, revisión P2): con 3-4 acciones
+   segmentadas y nowrap, la etiqueta («Sincronizar», «Ajustes» a
+   fuente grande) desbordaba su botón aunque la cabecera cupiera.
+   Icono encima y etiqueta envuelta debajo: nada se corta ni empuja
+   el ancho, y el objetivo sigue >= 44 px. La marca y el chip de
+   sync también envuelven a su fila si no caben juntos. */
+@media (max-width: 359px) {
+  .header {
+    padding-inline: min(0.7rem, 10px);
+  }
+  .hbrand {
+    flex-wrap: wrap;
+  }
+  .sync-ind {
+    max-width: 100%;
+    flex: 1 1 auto;
+  }
+  .h-btn {
+    flex-direction: column;
+    gap: 2px;
+    padding-inline: 4px;
+    white-space: normal;
+    text-align: center;
+  }
+  .h-btn span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    line-height: 1.15;
+  }
+}
+
 /* Pantalla ancha: la fila única de siempre (marca + sync a la
    izquierda, acciones a la derecha sin repartir todo el ancho). */
 @media (min-width: 720px) {

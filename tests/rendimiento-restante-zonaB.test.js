@@ -14,7 +14,10 @@ import 'fake-indexeddb/auto';
 import { createPinia, setActivePinia } from 'pinia';
 import { ref } from 'vue';
 
-vi.mock('../src/stores/recarga', () => ({ recargarTodoStores: vi.fn(async () => {}) }));
+vi.mock('../src/stores/recarga', () => ({
+  recargarTodoStores: vi.fn(async () => {}),
+  recargarLocalSelectivo: vi.fn(async () => {}),
+}));
 vi.mock('../src/utils/toast', () => ({ toastMsg: vi.fn() }));
 vi.mock('../src/services/conectividad', () => ({ online: { value: true } }));
 
@@ -43,6 +46,12 @@ afterEach(() => {
 });
 
 describe('32: membresía mi_tienda cacheada por sesión', () => {
+  beforeEach(async () => {
+    // Sin cola de subida: cursor al día y ningún cambio pendiente,
+    // que es cuando la caché puede usarse (revisión P1).
+    await db.cambios.clear();
+    await db.syncMeta.put({ clave: 'nube_enviado_hasta', value: 999999999 });
+  });
   function clienteContador(tiendaId) {
     const conteo = { getUser: 0, rpc: 0 };
     return {
@@ -93,6 +102,81 @@ describe('32: membresía mi_tienda cacheada por sesión', () => {
     nube.sesionCorreo = 'otra@example.com';
     await nube.comprobarMiembroOtraTienda(cliente);
     expect(cliente.conteo.rpc).toBe(3);
+  });
+
+  it('P1: con cambios en cola la caché no se usa y el fail-closed ve la otra tienda', async () => {
+    const nube = useNubeStore();
+    nube.sesionCorreo = 'dueno@example.com';
+    let tiendaId = 'uid-jefe';
+    const cliente = {
+      conteo: { rpc: 0 },
+      auth: {
+        async getUser() {
+          return { data: { user: { id: 'uid-jefe' } } };
+        },
+      },
+      async rpc() {
+        this.conteo.rpc++;
+        return { data: tiendaId, error: null };
+      },
+    };
+    expect(await nube.comprobarMiembroOtraTienda(cliente)).toBe(false);
+    expect(cliente.conteo.rpc).toBe(1);
+    // La membresía cambia fuera y hay una venta sin subir: la caché
+    // de 15 min no puede dejar subirla a la otra tienda.
+    tiendaId = 'uid-otro';
+    await db.syncMeta.put({ clave: 'nube_enviado_hasta', value: 0 });
+    await db.cambios.add({ tabla: 'ventas', registroId: 'v1', tipo: 'put', ts: Date.now(), propagar: 1 });
+    expect(await nube.comprobarMiembroOtraTienda(cliente)).toBe(true);
+    expect(cliente.conteo.rpc).toBe(2);
+    expect(nube.miembroOtraTienda).toBe(true);
+  });
+
+  it('P1: sin cursor de subida (primera subida) tampoco se usa la caché', async () => {
+    const nube = useNubeStore();
+    nube.sesionCorreo = 'dueno@example.com';
+    const cliente = clienteContador('uid-jefe');
+    await nube.comprobarMiembroOtraTienda(cliente);
+    await db.syncMeta.delete('nube_enviado_hasta');
+    await nube.comprobarMiembroOtraTienda(cliente);
+    expect(cliente.conteo.rpc).toBe(2);
+  });
+
+  it('P1: la cuenta cambia con una comprobación en vuelo y su resultado no pisa a la nueva', async () => {
+    const nube = useNubeStore();
+    nube.sesionCorreo = 'a@example.com';
+    let resolverRpcA;
+    const clienteA = {
+      auth: {
+        async getUser() {
+          return { data: { user: { id: 'uid-a' } } };
+        },
+      },
+      rpc: () =>
+        new Promise((r) => {
+          resolverRpcA = () => r({ data: 'uid-a', error: null });
+        }),
+    };
+    const clienteB = {
+      auth: {
+        async getUser() {
+          return { data: { user: { id: 'uid-b' } } };
+        },
+      },
+      async rpc() {
+        return { data: 'uid-otro', error: null };
+      },
+    };
+    const pA = nube.comprobarMiembroOtraTienda(clienteA);
+    await vi.waitFor(() => expect(resolverRpcA).toBeTypeOf('function'));
+    nube.sesionCorreo = 'b@example.com';
+    const pB = nube.comprobarMiembroOtraTienda(clienteB);
+    resolverRpcA();
+    // A era de su tienda (false) pero ya no manda: B es de otra y el
+    // estado final es el de B, sin caché de A que lo tape.
+    expect(await pA).toBe(false);
+    expect(await pB).toBe(true);
+    expect(nube.miembroOtraTienda).toBe(true);
   });
 });
 

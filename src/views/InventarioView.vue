@@ -56,16 +56,16 @@
       <p class="texto-08">En bloque · vista previa · no mueve caja</p>
       <label class="fld-label" for="ajuste-precios-alcance">Alcance</label>
       <select id="ajuste-precios-alcance" v-model="ajustePreciosAlcance">
-        <option value="todos">Todos</option>
+        <option value="todos">Todos los activos</option>
         <option value="lista">Solo lista actual</option>
       </select>
       <label class="fld-label" for="ajuste-precios-modo">Tipo</label>
       <select id="ajuste-precios-modo" v-model="ajustePreciosModo">
         <option value="porcentaje">Porcentaje (%)</option>
-        <option value="importe">Importe</option>
+        <option value="importe">Importe por producto</option>
       </select>
       <label class="fld-label" for="ajuste-precios-valor">
-        {{ ajustePreciosModo === 'porcentaje' ? 'Porcentaje' : 'Importe' }}
+        {{ ajustePreciosModo === 'porcentaje' ? 'Porcentaje' : 'Importe por producto' }}
       </label>
       <input
         id="ajuste-precios-valor"

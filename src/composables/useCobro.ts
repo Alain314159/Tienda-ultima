@@ -944,7 +944,7 @@ export function useCobro() {
       if (conRecibo || !mismaSesion) {
         toastMsg(textoExito);
       } else {
-        toastMsg(textoExito, TOAST.OK, 'Deshacer', deshacerCobro, VENTANA_DESHACER_COBRO_MS);
+        toastMsg(textoExito, TOAST.OK, 'Deshacer', deshacerCobro, VENTANA_DESHACER_COBRO_MS, 'deshacer-cobro');
       }
       if (firmaSinSaber) {
         toastMsg(

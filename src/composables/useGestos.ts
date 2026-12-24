@@ -22,6 +22,7 @@ import { online as conectividadOnline } from '../services/conectividad';
 import { fmtUltimaSync } from '../utils/formato';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
+import { recargarLocalSelectivo } from '../stores/recarga';
 
 // Secciones navegables con swipe horizontal: el orden de la barra
 // inferior (oleada 1: Fiados dentro, Compras en Más). Desde destinos
@@ -123,6 +124,9 @@ export function useGestos(router: Router, secActual: () => string, target: Ref<H
       // intenta una vuelta condenada a fallar con reintentos.
       if (sinRed && !useRedTiendaStore().hayEquipo) {
         if (!haySesionGuardada) {
+          // Sin sesión el «actualizados» tiene que ser verdad: se
+          // relee lo local antes de decirlo (revisión P2).
+          await recargarLocalSelectivo();
           toastMsg('Datos de este teléfono actualizados. Sin sesión de nube conectada.', TOAST.OK);
         } else {
           const fecha = fmtUltimaSync(nube.ultimaSync, nube.ahoraMs);
@@ -152,6 +156,7 @@ export function useGestos(router: Router, secActual: () => string, target: Ref<H
       } else if (por === 'error') {
         toastMsg('No se pudo sincronizar. Revisa la conexión e inténtalo de nuevo.', TOAST.WARN);
       } else if (!haySesionGuardada) {
+        await recargarLocalSelectivo();
         toastMsg('Datos de este teléfono actualizados. Sin sesión de nube conectada.', TOAST.OK);
       } else if (sesionNoActiva) {
         toastMsg('La sesión de nube no está activa. Entra desde «Nube y cuenta» para sincronizar.', TOAST.WARN);

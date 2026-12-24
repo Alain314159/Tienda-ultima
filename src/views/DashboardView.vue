@@ -279,18 +279,25 @@ const ventanaHoy = ref<VentanaHoy | null>(null);
 // «Cargando…» y si falla se avisa con reintento, nunca $0 falso.
 const cargandoHoy = ref(true);
 const errorHoy = ref(false);
+// Revisión P2 (7.10.0): una sola tabla en memoria no basta para
+// pintar Hoy: con ventas cargadas pero gastos/fiados/arqueo sin
+// cargar, las demás filas salían en $0/«Sin hacer» falsos. Hace
+// falta una fuente completa (ventana o agregado+arqueos, o las tres
+// tablas cargadas) Y los fiados cargados (vencen hoy sale de ahí).
 const hayDatosHoy = computed(
   () =>
-    ventanaHoy.value?.fecha === hoyLocal() ||
-    agregadosArranque.value?.hoy.fecha === hoyLocal() ||
-    ventasStore.cargado ||
-    ventasStore.ventas.length > 0
+    fiadosStore.fiadosCargado &&
+    (ventanaHoy.value?.fecha === hoyLocal() ||
+      (agregadosArranque.value?.hoy.fecha === hoyLocal() && cajaStore.arqueosCargado) ||
+      (ventasStore.cargado && gastosStore.cargado && cajaStore.arqueosCargado))
 );
 async function cargarHoy(): Promise<void> {
   cargandoHoy.value = true;
   errorHoy.value = false;
   try {
-    await cargarVentanaHoy();
+    // Fiados también: sin ellos «vencen hoy» sería un 0 falso, y el
+    // reintento tiene que poder recuperarlos igual que la ventana.
+    await Promise.all([cargarVentanaHoy(), fiadosStore.asegurarFiados()]);
   } catch {
     errorHoy.value = true;
   } finally {
@@ -385,7 +392,6 @@ async function cargarVentanaHoy(): Promise<void> {
 }
 
 onMounted(() => {
-  void fiadosStore.asegurarFiados().catch(() => undefined);
   void cargarHoy();
 });
 
@@ -437,7 +443,7 @@ const resumenHoy = computed(() => {
   let gananciaVentas = 0;
   let diferenciasCobro = 0;
   let devoluciones = { total: 0, ganancia: 0, diferenciaExtinguida: 0 };
-  if (ventasStore.cargado || ventasStore.ventas.length > 0) {
+  if (ventasStore.cargado) {
     const ventasHoy = ventasStore.ventas.filter((v) => !v.anulada && esHoy(v.fecha));
     ventasMontoBruto = ventasHoy.reduce((sum, v) => sum + n(v.total), 0);
     ventasNum = ventasHoy.length;
@@ -469,7 +475,7 @@ const resumenHoy = computed(() => {
   }
 
   let gastosMonto = 0;
-  if (gastosStore.cargado || gastosStore.gastos.length > 0) {
+  if (gastosStore.cargado) {
     gastosMonto = gastosStore.gastos.filter((g) => esHoy(g.fecha)).reduce((sum, g) => sum + n(g.monto), 0);
   } else if (ventana) {
     gastosMonto = ventana.gastos.reduce((sum, g) => sum + n(g.monto), 0);
@@ -505,10 +511,9 @@ const resumenHoy = computed(() => {
     ),
     fiadosVencenHoyNum: vencenHoy.length,
     fiadosVencenHoyMonto: m(vencenHoy.reduce((sum, f) => sum + saldoPendienteDe(f), 0)),
-    arqueoHecho:
-      cajaStore.arqueosCargado || cajaStore.arqueos.length > 0
-        ? cajaStore.arqueos.some((a) => esHoy(a.fecha))
-        : (ventana?.arqueoHecho ?? false),
+    arqueoHecho: cajaStore.arqueosCargado
+      ? cajaStore.arqueos.some((a) => esHoy(a.fecha))
+      : (ventana?.arqueoHecho ?? false),
   };
 });
 

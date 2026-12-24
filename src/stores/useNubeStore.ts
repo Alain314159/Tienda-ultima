@@ -243,14 +243,79 @@ export const useNubeStore = defineStore('nube', () => {
    * de sync pagaba `auth.getUser()` + rpc `mi_tienda` (2 peticiones
    * cada 45 s en reposo, además del latido y la vuelta misma). Solo se
    * cachea el «no es otra tienda» definitivo de la sesión actual
-   * durante 15 min: un cambio de membresía externo tarda como mucho
-   * eso en detectarse, y el «sí es otra» nunca se cachea, para que
-   * salir de esa tienda desbloquee en la siguiente vuelta. Cambiar de
-   * cuenta invalida por la clave (correo). Sin sesión no hay caché.
+   * durante 15 min, y el «sí es otra» nunca se cachea, para que salir
+   * de esa tienda desbloquee en la siguiente vuelta. Cambiar de cuenta
+   * invalida por la clave (correo). Sin sesión no hay caché.
+   *
+   * Revisión P1 (7.10.0): la caché NO puede debilitar el fail-closed
+   * de mezcla de tiendas. Si hay cambios locales en cola de subida
+   * (o aún no hay cursor: la primera subida manda todo), la caché no
+   * se usa y se comprueba contra el servidor antes de subir nada: si
+   * la membresía cambió fuera en esos 15 min, la vuelta se bloquea
+   * en vez de subir los datos de esta tienda a la otra. Sin cola, la
+   * vuelta es de bajada/reposo y la caché ahorra las 2 peticiones.
+   * Si no se puede saber si hay cola, tampoco se usa (fail-closed).
    */
   const MEMBRESIA_CACHE_MS = 15 * 60 * 1000;
   let membresiaCache: { correo: string; hastaMs: number } | null = null;
-  let comprobacionMembresiaEnCurso: Promise<boolean> | null = null;
+  let comprobacionMembresiaEnCurso: { correo: string | null; promesa: Promise<boolean> } | null = null;
+
+  /** ¿Hay cambios locales sin subir? Sin cursor, todo está en cola. */
+  async function hayCambiosEnCola(): Promise<boolean> {
+    try {
+      const guardado = (await db.syncMeta.get(CLAVE_ENVIADO))?.value;
+      if (typeof guardado !== 'number') return true;
+      const n = await db.cambios
+        .where('id')
+        .above(guardado)
+        .filter((c) => c.origen !== 'nube')
+        .count();
+      return n > 0;
+    } catch (e) {
+      Log.warn('nube: no se pudo saber si hay cambios en cola; se comprueba la membresía sin caché', e);
+      return true;
+    }
+  }
+
+  /**
+   * Una comprobación contra el servidor para `correo`. Si la cuenta
+   * cambió mientras esperaba la red, el resultado es de la cuenta
+   * vieja: se devuelve a quien lo pidió pero NO se aplica al estado
+   * ni a la caché de la cuenta nueva (carrera P1: antes el dedupe
+   * compartía la promesa entre cuentas y el resultado viejo pisaba
+   * el aviso —y el fail-closed— de la nueva).
+   */
+  async function ejecutarComprobacionMembresia(
+    correo: string | null,
+    clienteSupabase?: SupabaseClient
+  ): Promise<boolean> {
+    const sigueVigente = () => sesionCorreo.value === correo;
+    try {
+      const s = clienteSupabase ?? (await supabase());
+      const { data: usuario } = await s.auth.getUser();
+      const uid = usuario?.user?.id;
+      if (!uid) {
+        if (sigueVigente()) miembroOtraTienda.value = false;
+        return false;
+      }
+      const { data, error } = await conTimeout(s.rpc('mi_tienda'), 15_000, 'nube: mi_tienda');
+      if (error) {
+        if (sigueVigente()) miembroOtraTienda.value = false;
+        return false;
+      }
+      const esOtra = typeof data === 'string' && data.length > 0 && data !== uid;
+      if (sigueVigente()) {
+        miembroOtraTienda.value = esOtra;
+        if (!esOtra && correo) membresiaCache = { correo, hastaMs: Date.now() + MEMBRESIA_CACHE_MS };
+        else membresiaCache = null;
+      }
+      return esOtra;
+    } catch (e) {
+      Log.warn('nube: no se pudo comprobar si la cuenta es miembro de otra tienda', e);
+      if (sigueVigente()) miembroOtraTienda.value = false;
+      return false;
+    }
+  }
 
   /**
    * Comprueba si la sesión actual es miembro de otra tienda: la tienda
@@ -258,42 +323,49 @@ export const useNubeStore = defineStore('nube', () => {
    * Devuelve el resultado y lo deja en `miembroOtraTienda`.
    */
   async function comprobarMiembroOtraTienda(clienteSupabase?: SupabaseClient): Promise<boolean> {
-    const correo = sesionCorreo.value;
-    if (correo && membresiaCache?.correo === correo && Date.now() < membresiaCache.hastaMs) {
-      miembroOtraTienda.value = false;
-      return false;
-    }
-    // setSesion y la vuelta de sync pueden pedirla a la vez: una sola
-    // comprobación en vuelo para las dos.
-    if (comprobacionMembresiaEnCurso) return comprobacionMembresiaEnCurso;
-    comprobacionMembresiaEnCurso = (async () => {
-      try {
-        const s = clienteSupabase ?? (await supabase());
-        const { data: usuario } = await s.auth.getUser();
-        const uid = usuario?.user?.id;
-        if (!uid) {
+    for (;;) {
+      const correo = sesionCorreo.value;
+      if (correo && membresiaCache?.correo === correo && Date.now() < membresiaCache.hastaMs) {
+        if (!(await hayCambiosEnCola())) {
+          if (sesionCorreo.value !== correo) {
+            if (clienteSupabase) return false;
+            continue;
+          }
           miembroOtraTienda.value = false;
           return false;
         }
-        const { data, error } = await conTimeout(s.rpc('mi_tienda'), 15_000, 'nube: mi_tienda');
-        if (error) {
-          miembroOtraTienda.value = false;
-          return false;
+        if (sesionCorreo.value !== correo) {
+          if (clienteSupabase) return false;
+          continue;
         }
-        const esOtra = typeof data === 'string' && data.length > 0 && data !== uid;
-        miembroOtraTienda.value = esOtra;
-        if (!esOtra && correo) membresiaCache = { correo, hastaMs: Date.now() + MEMBRESIA_CACHE_MS };
-        else membresiaCache = null;
-        return esOtra;
-      } catch (e) {
-        Log.warn('nube: no se pudo comprobar si la cuenta es miembro de otra tienda', e);
-        miembroOtraTienda.value = false;
-        return false;
-      } finally {
-        comprobacionMembresiaEnCurso = null;
+        // Hay cola: no se usa la caché, se comprueba de verdad abajo.
       }
-    })();
-    return comprobacionMembresiaEnCurso;
+      // setSesion y la vuelta de sync pueden pedirla a la vez: una sola
+      // comprobación en vuelo, pero SOLO para la misma cuenta. Si la
+      // que vuela es de otra cuenta se espera a que acabe (sin aplicar
+      // su resultado) y se comprueba la actual.
+      const enCurso = comprobacionMembresiaEnCurso;
+      if (enCurso) {
+        const resultado = await enCurso.promesa;
+        if (sesionCorreo.value !== correo) {
+          if (clienteSupabase) return resultado;
+          continue;
+        }
+        if (enCurso.correo === correo) return resultado;
+        continue;
+      }
+      const enCursoNuevo: { correo: string | null; promesa: Promise<boolean> } = {
+        correo,
+        promesa: ejecutarComprobacionMembresia(correo, clienteSupabase).finally(() => {
+          if (comprobacionMembresiaEnCurso === enCursoNuevo) comprobacionMembresiaEnCurso = null;
+        }),
+      };
+      const promesa = enCursoNuevo.promesa;
+      comprobacionMembresiaEnCurso = enCursoNuevo;
+      const resultado = await promesa;
+      if (sesionCorreo.value !== correo && !clienteSupabase) continue;
+      return resultado;
+    }
   }
 
   // Reloj reactivo por minuto (pieza 11, frente 29): «hoy» tiene que
@@ -590,7 +662,10 @@ export const useNubeStore = defineStore('nube', () => {
     const anterior = sesionCorreo.value ?? sesionGuardadaCorreo.value;
     // Cerrar sesión o cambiar de cuenta invalida la caché de membresía:
     // al volver a entrar se comprueba de nuevo contra el servidor.
-    if (correo !== anterior) membresiaCache = null;
+    if (correo !== anterior) {
+      membresiaCache = null;
+      miembroOtraTienda.value = false;
+    }
     sesionCorreo.value = correo;
     sesionGuardadaCorreo.value = correo;
     if (correo && anterior && correo !== anterior) {
@@ -762,6 +837,7 @@ export const useNubeStore = defineStore('nube', () => {
     // El indicador dice «Sincronizando…» desde el primer momento: la
     // comprobación de membresía de abajo también es red y puede tardar.
     marcarInicio();
+    const correoInicio = sesionCorreo.value;
     // Fail-closed (#27): si esta cuenta es miembro de OTRA tienda y no
     // hay sesión de empleado legítima en este teléfono, sincronizar
     // subiría los datos de esta tienda bajo el uid ajeno. Antes solo
@@ -769,6 +845,13 @@ export const useNubeStore = defineStore('nube', () => {
     // o entrar con otra cuenta. Con sesión de empleado activa, ser
     // miembro es lo normal y la sync sigue.
     if (!opciones.cliente) await comprobarMiembroOtraTienda();
+    // La cuenta cambió mientras se comprobaba: esta vuelta era de la
+    // cuenta vieja y no debe correr con la nueva sin su propia
+    // comprobación (la nueva sesión dispara su vuelta al entrar).
+    if (sesionCorreo.value !== correoInicio) {
+      sincronizando.value = false;
+      return false;
+    }
     if (miembroOtraTienda.value) {
       let hayEmpleado = false;
       try {
@@ -790,6 +873,10 @@ export const useNubeStore = defineStore('nube', () => {
       // `asegurarCursoresDeCuenta`). Sin esto la vuelta corría con
       // cursores ajenos y divergía creyendo estar al día.
       await asegurarCursoresDeCuenta(sesionCorreo.value);
+      if (sesionCorreo.value !== correoInicio) {
+        sincronizando.value = false;
+        return false;
+      }
       const cliente = opciones.cliente ?? clienteNubeDe(await supabase());
       const r = await sincronizarNube({ db, seg: seguimiento }, cliente);
       // Recarga selectiva (oleada batería/sync): solo las tablas que

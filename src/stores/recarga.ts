@@ -372,6 +372,17 @@ export async function recargarTrasSync(
   await Promise.all(trabajos);
 }
 
+/**
+ * Recarga local selectiva (pull sin red ni sesión, revisión P2):
+ * relee de IndexedDB lo que ya está en memoria e invalida lo dormido
+ * sin materializar historiales (misma vía que tras sync, con todas
+ * las tablas). Sin esto el pull decía «datos actualizados» sin haber
+ * recargado nada y la vista podía seguir con la foto vieja.
+ */
+export async function recargarLocalSelectivo(): Promise<void> {
+  await recargarTrasSync(Object.keys(REGISTRO));
+}
+
 /** Recarga todos los stores de datos. */
 export function recargarTodoStores() {
   return recargarStores(
