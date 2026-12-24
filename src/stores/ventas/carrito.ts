@@ -10,6 +10,7 @@ import { fmt, fmtCant } from '../../utils/formato';
 import { TOAST } from '../../constants';
 import { toastMsg } from '../../utils/toast';
 import { n, m, q, nDinero } from '../../utils/numero';
+import { normalizarCantidadVenta } from '../../utils/cantidadVenta';
 import { genId } from '../../utils/id';
 import { useProductosStore } from '../useProductosStore';
 import { useUIStore } from '../useUIStore';
@@ -181,8 +182,12 @@ export function crearAccionesCarrito(deps: DepsCarrito) {
    */
   function cambiarCant(it: ItemCarrito, dir: number) {
     const paso = it.ventaRapida ? 1 : pasoCant(it.productoId);
-    let val = q(n(it.cant) + dir * paso);
-    if (val < paso) val = paso;
+    const actual = q(n(it.cant));
+    let val = q(actual + dir * paso);
+    // Bajar nunca sube: desde 0.25 lb el botón − deja 0.25, no 0.5.
+    // El mínimo del botón es el paso solo si ya se estaba en él o por
+    // encima; una fracción tecleada menor que el paso se respeta.
+    if (val < paso) val = dir < 0 && actual > 0 ? Math.min(actual, paso) : paso;
 
     if (!it.ventaRapida) {
       const max = cantidadMaximaLinea(it);
@@ -213,16 +218,32 @@ export function crearAccionesCarrito(deps: DepsCarrito) {
    * stock. Sin porPeso sigue siendo entero ≥ 1, como siempre.
    */
   function validarCant(it: ItemCarrito) {
-    let val = n(it.cant);
-    // "1e999" parsea a Infinity: no es NaN ni < 1 y colaba el check
-    // (el clamp por stock lo detenía, pero mejor ser explícito)
     const porPeso = !it.ventaRapida && esPorPeso(it.productoId);
-    // Sin porPeso el mínimo es 1 entero; por peso cualquier valor > 0.
-    if (isNaN(val) || !isFinite(val) || val <= 0 || (!porPeso && val < 1)) {
-      it.cant = porPeso ? String(PASO_PESO) : '1';
+    // Regla única (utils/cantidadVenta): fracción solo por peso o
+    // venta rápida; el resto, unidades enteras. Antes 1.5 en un
+    // producto por unidades pasaba tal cual y se vendía media unidad
+    // sin que el producto estuviera marcado por peso, y 0.00001 por
+    // peso quedaba en «0» al redondear a la malla FIFO.
+    const r = normalizarCantidadVenta(it.cant, porPeso || !!it.ventaRapida);
+    let val: number;
+    if (!r.ok) {
       val = porPeso ? PASO_PESO : 1;
-    } else if (porPeso) {
-      val = q(val);
+      it.cant = String(val);
+      toastMsg(
+        r.codigo === 'entera'
+          ? '«' +
+              it.nombre +
+              '» se vende por unidades enteras: dejé 1. Para venderlo por fracción, márcalo «se vende por peso» en Inventario.'
+          : 'Cantidad no válida para «' +
+              it.nombre +
+              '»: dejé ' +
+              fmtCant(val) +
+              (it.unidad ? ' ' + it.unidad : '') +
+              '.',
+        TOAST.WARN
+      );
+    } else {
+      val = r.cantidad;
       it.cant = String(val);
     }
 

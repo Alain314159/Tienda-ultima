@@ -19,6 +19,7 @@
 import type { Venta, ItemVenta, DevolucionVenta, LineaDevolucion, LoteUsado, MovCaja, Fiado } from '../../types';
 import { itemsVenta, devolucionesVenta, metodoPagoDeVenta, reconciliarFiado, saldoPendienteDe } from '../../types';
 import { n, m, q, nDinero } from '../../utils/numero';
+import { normalizarCantidadVenta, esCantidadFraccionaria } from '../../utils/cantidadVenta';
 import { EPSILON_DINERO } from '../../utils/dinero';
 import { fmt } from '../../utils/formato';
 import { P } from '../../utils/persistencia';
@@ -210,8 +211,25 @@ export function crearAccionDevolver(deps: DepsDevoluciones) {
         if (!it) throw new Error('El producto ya no está en la venta');
         if (it.anulado) throw new Error('«' + it.nombre + '» ya está anulado en esta venta');
         const restante = q(n(it.cantidad));
-        const cantidad = q(cantidadPedida);
-        if (!(cantidad > 0)) throw new Error('Escribe cuánto devuelve de «' + it.nombre + '»');
+        // Fracción solo si se vendió por peso (o venta rápida, o la
+        // venta original ya era fraccionaria y el producto ya no está
+        // en el catálogo): devolver media unidad de un producto por
+        // unidades partiría el stock y el dinero sin marca que lo
+        // justifique. La cantidad queda en la malla FIFO (q()).
+        const productoLinea = it.ventaRapida ? undefined : await db.productos.get(it.productoId);
+        const permiteFraccion =
+          !!it.ventaRapida ||
+          productoLinea?.porPeso === true ||
+          esCantidadFraccionaria(q(n(it.cantidad) + n(it.cantidadDevuelta ?? 0)));
+        const rCantidad = normalizarCantidadVenta(cantidadPedida, permiteFraccion);
+        if (!rCantidad.ok) {
+          throw new Error(
+            rCantidad.codigo === 'entera'
+              ? '«' + it.nombre + '» se vende por unidades enteras: devuelve una cantidad entera'
+              : 'Escribe cuánto devuelve de «' + it.nombre + '»'
+          );
+        }
+        const cantidad = rCantidad.cantidad;
         if (cantidad > restante + 1e-9) {
           throw new Error('De «' + it.nombre + '» quedan ' + restante + ' vendidos: no se pueden devolver ' + cantidad);
         }
@@ -308,9 +326,21 @@ export function crearAccionDevolver(deps: DepsDevoluciones) {
       let diferencia: number | undefined;
       let usadosNuevo: LoteUsado[] = [];
       let precioNuevo = 0;
+      let cantidadCambio = 0;
       if (cambio) {
         const producto = await db.productos.get(cambio.productoId);
         if (!producto || producto.archivado) throw new Error('El producto del cambio ya no está en el catálogo');
+        // Lo que se lleva sigue la misma regla que una venta: fracción
+        // solo si el producto del cambio se vende por peso.
+        const rCambio = normalizarCantidadVenta(cambio.cantidad, producto.porPeso === true);
+        if (!rCambio.ok) {
+          throw new Error(
+            rCambio.codigo === 'entera'
+              ? '«' + producto.nombre + '» se vende por unidades enteras: elige una cantidad entera para el cambio'
+              : 'Elige el producto del cambio y su cantidad'
+          );
+        }
+        cantidadCambio = rCambio.cantidad;
         precioNuevo = cambio.precio != null ? nDinero(cambio.precio) : nDinero(producto.precio);
         if (!(precioNuevo >= 0)) throw new Error('El precio del producto del cambio no es válido');
         const lotesProducto = await db.lotes.where('productoId').equals(cambio.productoId).toArray();
@@ -319,10 +349,10 @@ export function crearAccionDevolver(deps: DepsDevoluciones) {
           const lote = simulados.find((l) => l.id === u.loteId);
           if (lote) lote.cantidadVendida = q(Math.max(0, n(lote.cantidadVendida) - n(u.cantidad)));
         }
-        const f = calcFIFO(cambio.productoId, n(cambio.cantidad), simulados);
+        const f = calcFIFO(cambio.productoId, cantidadCambio, simulados);
         if (f.error) throw new Error('«' + producto.nombre + '»: ' + f.error);
         usadosNuevo = f.lotesUsados;
-        const totalNuevo = m(precioNuevo * n(cambio.cantidad));
+        const totalNuevo = m(precioNuevo * cantidadCambio);
         diferencia = m(totalNuevo - totalDevuelto);
         ventaNueva = {
           id: '', // se fija con el id determinista de la devolución
@@ -331,7 +361,7 @@ export function crearAccionDevolver(deps: DepsDevoluciones) {
             {
               productoId: producto.id,
               nombre: producto.nombre,
-              cantidad: q(n(cambio.cantidad)),
+              cantidad: cantidadCambio,
               ...(producto.unidad ? { unidad: producto.unidad } : {}),
               precio: precioNuevo,
               costo: f.costoTotal,
@@ -356,11 +386,7 @@ export function crearAccionDevolver(deps: DepsDevoluciones) {
         ventaId +
         '-' +
         huella(
-          JSON.stringify([
-            estadoPrevio,
-            cambio ? [cambio.productoId, q(n(cambio.cantidad)), precioNuevo] : null,
-            metodoPago,
-          ])
+          JSON.stringify([estadoPrevio, cambio ? [cambio.productoId, cantidadCambio, precioNuevo] : null, metodoPago])
         );
       const yaRegistrada = previas.find((d) => d.id === devId);
       if (yaRegistrada) {

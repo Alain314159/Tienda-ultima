@@ -5,6 +5,7 @@
  */
 import { ref, reactive, watch, nextTick } from 'vue';
 import { n, m, nDinero, parsearNumeroTexto } from '../utils/numero';
+import { normalizarCantidadVenta } from '../utils/cantidadVenta';
 import { EPSILON_DINERO } from '../utils/dinero';
 import { fmt } from '../utils/formato';
 import { mensajeErrorClaro } from '../utils/errorClaro';
@@ -203,8 +204,19 @@ export function useCobro() {
       return;
     }
     disparadorCobro = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const inv = ventasStore.carrito.filter((it) => n(it.cant) <= 0);
-    if (inv.length) return toastMsg('Todas las cantidades deben ser > 0', TOAST.BAD);
+    // Cantidad canónica (fracción solo por peso/venta rápida): el
+    // modal no se abre con una cantidad que el cobro va a rechazar.
+    for (const it of ventasStore.carrito) {
+      const r = normalizarCantidadVenta(it.cant, !!it.ventaRapida || ventasStore.esPorPeso(it.productoId));
+      if (!r.ok) {
+        return toastMsg(
+          r.codigo === 'entera'
+            ? '«' + it.nombre + '» se vende por unidades enteras: corrige la cantidad antes de cobrar.'
+            : 'La cantidad de «' + it.nombre + '» no es válida: debe ser mayor que 0.',
+          TOAST.BAD
+        );
+      }
+    }
 
     // Detectar ventas con perdida
     const conPerdida: { nombre: string; ingreso: number; costo: number; perdida: number }[] = [];
@@ -440,11 +452,24 @@ export function useCobro() {
       // Revalidación en el momento de cobrar (defensa en profundidad):
       // el blur del input puede no haber corrido (foco nunca tocado) y un
       // precio ∞ / negativo aquí corrompía la contabilidad
+      // Cantidades canónicas por línea (utils/cantidadVenta): la que
+      // se guarda en el ítem, la que consume FIFO y la que entra al
+      // total son la MISMA, en la malla de 4 decimales. Sin esto, una
+      // cantidad tecleada sin blur (0.123456) guardaba el ítem con
+      // ese valor y los lotes con 0.1235, y la anulación/devolución
+      // dejaba de cuadrar. Fracción solo por peso o venta rápida.
+      const cantidades: number[] = [];
       for (const it of ventasStore.carrito) {
-        const c = n(it.cant);
+        const r = normalizarCantidadVenta(it.cant, !!it.ventaRapida || ventasStore.esPorPeso(it.productoId));
+        if (!r.ok) {
+          throw new Error(
+            r.codigo === 'entera'
+              ? '"' + it.nombre + '" se vende por unidades enteras: corrige la cantidad antes de cobrar'
+              : 'La cantidad de "' + it.nombre + '" no es válida: debe ser mayor que 0'
+          );
+        }
+        cantidades.push(r.cantidad);
         const pr = nDinero(it.precio);
-        if (!isFinite(c) || c <= 0)
-          throw new Error('La cantidad de "' + it.nombre + '" no es válida: debe ser mayor que 0');
         if (!isFinite(pr) || pr <= 0)
           throw new Error('El precio de "' + it.nombre + '" no es válido: debe ser mayor que 0');
         // P12: el descuento es por unidad, finito y >= 0. n() traga
@@ -464,8 +489,9 @@ export function useCobro() {
       // producto a distinto precio consumen lotes en orden, sin
       // contar los mismos lotes viejos dos veces.
       const lotesSimulados = simularLotes(lotesStore.lotes);
-      for (const it of ventasStore.carrito) {
-        const c = n(it.cant);
+      for (let idx = 0; idx < ventasStore.carrito.length; idx++) {
+        const it = ventasStore.carrito[idx];
+        const c = cantidades[idx];
         const prCat = nDinero(it.precio);
         // `it.precio` es lo cobrado (la UI edita ese campo y nadie
         // escribe `it.descuento`): el descuento se DERIVA solo aquí,

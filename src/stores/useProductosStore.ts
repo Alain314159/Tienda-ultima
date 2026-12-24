@@ -223,6 +223,10 @@ export const useProductosStore = defineStore('productos', () => {
       );
       if (dup) throw new Error('Ya existe un producto con ese nombre');
 
+      // Venta por peso sin unidad: el precio es por libra (la unidad
+      // habitual) y así queda escrito. Sin unidad, «0.5» en el carrito
+      // no dice de qué es la mitad ni el precio de qué es por unidad.
+      const unidadGuardada = v.data.porPeso && !v.data.unidad ? 'lb' : v.data.unidad;
       // Oleada 2: se devuelve el id guardado (nuevo o editado) para
       // ofrecer «Registrar compra de este producto» / volver a Ventas.
       let idGuardado = producto.editId || '';
@@ -237,7 +241,7 @@ export const useProductosStore = defineStore('productos', () => {
           stockMinimo: v.data.stockMin,
           // unidad y codigo SE SOBRESCRIBEN (vaciarlos debe borrarlos: el
           // "|| original.unidad" hacia imposible quitarla una vez puesta)
-          unidad: v.data.unidad,
+          unidad: unidadGuardada,
           nota: v.data.nota,
           codigo: v.data.codigo,
           // porPeso y favorito también se sobreescriben: desmarcarlos en
@@ -253,7 +257,7 @@ export const useProductosStore = defineStore('productos', () => {
           nombre: nombreNormalizado,
           precio: v.data.precio,
           stockMinimo: v.data.stockMin,
-          unidad: v.data.unidad,
+          unidad: unidadGuardada,
           nota: v.data.nota,
           codigo: v.data.codigo,
           porPeso: v.data.porPeso,

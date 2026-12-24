@@ -314,9 +314,12 @@ async function registrarAjuste() {
   if (!isFinite(cant) || cant === 0) return toastMsg('Cantidad no puede ser 0 (ni infinita)', TOAST.BAD);
   if (!f.motivo) f.motivo = tipoAjuste.value === 'anadir' ? 'sobrante' : 'merma';
   const prod = productosStore.productos.find((p) => p.id === f.productoId);
+  // La cantidad del ajuste va en la unidad del producto (lb/kg si se
+  // vende por peso): el texto dice esa unidad, no «und» a secas.
+  const unidadTxt = prod?.unidad ? ' ' + prod.unidad : ' und';
   if (cant < 0 && Math.abs(cant) > productosStore.stock(f.productoId))
     return toastMsg(
-      'Solo quedan ' + fmtCant(productosStore.stock(f.productoId)) + ' unidades en stock de este producto',
+      'Solo quedan ' + fmtCant(productosStore.stock(f.productoId)) + unidadTxt + ' en stock de este producto',
       TOAST.BAD
     );
 
@@ -333,7 +336,8 @@ async function registrarAjuste() {
     detalle =
       'Se descontarán ' +
       fmtCant(Math.abs(cant)) +
-      ' und de «' +
+      unidadTxt +
+      ' de «' +
       (prod?.nombre || '') +
       '» (' +
       motivoTxt +
@@ -348,7 +352,8 @@ async function registrarAjuste() {
     detalle =
       'Se agregarán ' +
       fmtCant(cant) +
-      ' und de «' +
+      unidadTxt +
+      ' de «' +
       (prod?.nombre || '') +
       '» (' +
       motivoTxt +
