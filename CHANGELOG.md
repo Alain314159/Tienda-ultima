@@ -2,7 +2,7 @@
 
 > **Lector:** quien mantiene la app o su asistente de IA ·
 > **Tipo:** referencia · **Versión de la app:** la vigente en
-> `package.json` (7.4.1) · **Última revisión:** 2026-12-23
+> `package.json` (7.4.2) · **Última revisión:** 2026-12-23
 
 Todos los cambios notables de este proyecto se documentan en este archivo.
 
@@ -28,6 +28,12 @@ La versión más reciente va primero. Fechas en ISO 8601 (`AAAA-MM-DD`).
 
 - **Carrito con lo reciente primero (oleada 2, 2026-12-23):** en Ventas, el producto recién añadido queda primero en el carrito y re-añadir uno que ya está sube su línea al frente sumando la cantidad; la venta rápida también entra primero. Re-añadir un producto rebajado sigue creando la línea a precio normal (ahora arriba) sin tocar la rebajada. Total, cantidades, topes por stock y persistencia del carrito (`carritoPro`, restaurado tras un apagón con el mismo orden) no cambian. Tests: `tests/carrito-reciente-primero.test.js` (4). No probado en teléfono real.
 - **Tono serio y profesional en la superficie diaria (oleada 2, 2026-12-23):** corrección de Alain, solo textos, sin cambio de conducta del dinero. Fuera «Puedes sacar ahora», «Dejar ganancia en la tienda», «Sacar/Meter dinero» y el lenguaje coloquial de la superficie nueva y tocada (Caja, Inicio, Compras, gasto e historial): la terminología vigente es **Capitalizar ganancias**, **Retirar ganancias**, **Retirar inversión**, **Añadir inversión**, **Ganancia disponible**, **Inversión** y **Efectivo en caja**; «Tu tienda hoy» pasa a **Valor estimado de la tienda** y el gasto «de bolsillo» a **Pagado con fondos personales**. Las frases de consecuencia y los errores indican saldos resultantes y el retiro máximo con precisión, sin jerga contable innecesaria. Las notas de filas anteriores se muestran con la terminología vigente sin reescribir los datos guardados; el concepto nuevo de capitalización se guarda como «Ganancias capitalizadas». Tests: `tests/tono-superficie.test.js` más los dirigidos actualizados. No probado en teléfono real.
+
+## [7.4.2] - 2026-12-23
+
+### Fixed
+
+- **Colores con significado y sin resplandor (2026-12-23):** sin rediseño, mismo aspecto. Las confirmaciones destructivas van en rojo, los avisos en ámbar y el verde queda para lo positivo; fuera el brillo/sombra de color alrededor de botones y tarjetas (sombra neutra suave). La barra inferior ya no se rompe ni corta etiquetas con fuente grande. Tests: `tests/color-significado.test.js`. No probado en teléfono real.
 
 ## [7.4.1] - 2026-12-23
 
