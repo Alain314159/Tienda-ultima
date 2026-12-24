@@ -692,8 +692,10 @@ describe('corregir ajuste: superficie', () => {
     await flushPromises();
     return w;
   }
-  const boton = (w, texto) => w.findAll('button').find((b) => b.text().trim() === texto || b.attributes('title') === texto);
-  const botones = (w, texto) => w.findAll('button').filter((b) => b.text().trim() === texto || b.attributes('title') === texto);
+  const boton = (w, texto) =>
+    w.findAll('button').find((b) => b.text().trim() === texto || b.attributes('title') === texto);
+  const botones = (w, texto) =>
+    w.findAll('button').filter((b) => b.text().trim() === texto || b.attributes('title') === texto);
 
   it('botón «Corregir» visible, diálogo precargado con chip y resumen en una frase; guarda y deja rastro', async () => {
     vi.spyOn(toast, 'success').mockImplementation(() => {});
