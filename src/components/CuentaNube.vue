@@ -48,6 +48,11 @@ import { useDescartesSync } from './syncWifi/useDescartesSync';
 import { useEmpleadoCuentaNube } from './cuentaNube/useEmpleadoCuentaNube';
 import { CUENTAS_EMPLEADOS_ACTIVO } from '../features';
 import { fmtUltimaSync } from '../utils/formato';
+import {
+  descartarRegistroSinSubir,
+  reintentarRegistroSinSubir,
+  type RegistroSinSubir,
+} from '../sync/cuarentenaAcciones';
 
 defineOptions({ name: 'CuentaNube' });
 
@@ -159,6 +164,7 @@ const {
   invalidosDescartes,
   rechazadosServidorDescartes,
   fusionadosDescartes,
+  sinSubir,
   cargarDescartes,
   cargarMasDescartes,
 } = useDescartesSync();
@@ -169,6 +175,92 @@ watch(
     if (abierto) {
       void cargarDescartes();
     }
+  }
+);
+
+/** Una acción sobre un registro sin subir está en curso. */
+const ocupadoSinSubir = ref(false);
+
+async function refrescarSinSubir(): Promise<void> {
+  await cargarDescartes();
+  await nube.actualizarPendientesRevision();
+}
+
+/**
+ * Resolver un registro sin subir: PIN si está activo, reiniciar sus
+ * intentos y sincronizar ahora con su versión actual. Si la nube lo
+ * vuelve a rechazar, seguirá en la lista con su nuevo intento.
+ */
+function reintentarSinSubir(registro: RegistroSinSubir): void {
+  if (ocupadoSinSubir.value) return;
+  ui.pedirPin(() => {
+    void (async () => {
+      ocupadoSinSubir.value = true;
+      aviso.value = '';
+      try {
+        await reintentarRegistroSinSubir(registro.tabla, registro.id);
+        if (sesion.value && !nube.syncPausada) {
+          await nube.sincronizarAhora({ origen: 'manual' });
+        } else {
+          aviso.value =
+            'Quedó listo para reintentarse en la próxima sincronización con la nube. Sigue guardado en este teléfono.';
+        }
+        await refrescarSinSubir();
+        if (!sinSubir.value.some((r) => r.tabla === registro.tabla && r.id === registro.id)) {
+          toastMsg('Registro subido a la nube');
+        }
+      } catch (e) {
+        aviso.value = textoError(e, { contexto: 'No se pudo reintentar la subida' });
+        Log.error('CuentaNube: reintentar registro sin subir falló', e);
+      } finally {
+        ocupadoSinSubir.value = false;
+      }
+    })();
+  });
+}
+
+/**
+ * Descartar un registro sin subir: PIN si está activo y confirmación
+ * seria. No borra nada de este teléfono; solo deja de reintentarse y
+ * de pedir revisión, aceptando que la nube no lo tendrá.
+ */
+function descartarSinSubir(registro: RegistroSinSubir): void {
+  if (ocupadoSinSubir.value) return;
+  ui.pedirPin(() => {
+    ui.confirmar({
+      titulo: 'Descartar de la lista sin subir',
+      tono: 'warn',
+      msg:
+        `«${registro.etiquetaTabla} · ${registro.descripcion}» dejará de reintentarse y la nube no lo tendrá. ` +
+        'No se borra nada de este teléfono: el registro sigue aquí y, si lo editas más adelante, su nueva versión podrá subir entonces. ' +
+        'El aviso de copia incompleta dejará de contar este registro.',
+      textoOk: 'Descartar',
+      onOk: () => {
+        void (async () => {
+          ocupadoSinSubir.value = true;
+          aviso.value = '';
+          try {
+            await descartarRegistroSinSubir(registro.tabla, registro.id);
+            await refrescarSinSubir();
+            toastMsg('Descartado de la lista sin subir; el registro sigue en este teléfono');
+          } catch (e) {
+            aviso.value = textoError(e, { contexto: 'No se pudo descartar el registro' });
+            Log.error('CuentaNube: descartar registro sin subir falló', e);
+          } finally {
+            ocupadoSinSubir.value = false;
+          }
+        })();
+      },
+    });
+  });
+}
+
+// Panel vivo: al terminar una vuelta con el panel abierto, la lista
+// sin subir y los descartes se refrescan sin cerrar y abrir.
+watch(
+  () => nube.sincronizando,
+  (sincronizando, antes) => {
+    if (antes && !sincronizando && props.abierto) void cargarDescartes();
   }
 );
 
@@ -684,18 +776,28 @@ onBeforeUnmount(() => {
 
         <!-- W-P1: versiones que perdieron en la sync (nube o WiFi), con restaurar. -->
         <section
-          v-if="descartes.length || invalidosDescartes || rechazadosServidorDescartes || fusionadosDescartes"
+          v-if="
+            descartes.length ||
+            invalidosDescartes ||
+            rechazadosServidorDescartes ||
+            fusionadosDescartes ||
+            sinSubir.length
+          "
           class="nube-descartes"
         >
-          <h3>Versiones que perdieron al sincronizar</h3>
+          <h3>Pendiente de revisar</h3>
           <SyncDescartes
             :descartes="descartes"
             :hay-mas="hayMasDescartes"
             :invalidos="invalidosDescartes"
             :rechazados-servidor="rechazadosServidorDescartes"
             :fusionados="fusionadosDescartes"
+            :sin-subir="sinSubir"
+            :ocupado-sin-subir="ocupadoSinSubir"
             @restaurado="cargarDescartes"
             @mas="cargarMasDescartes"
+            @reintentar-sin-subir="reintentarSinSubir"
+            @descartar-sin-subir="descartarSinSubir"
           />
         </section>
 

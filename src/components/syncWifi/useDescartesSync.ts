@@ -8,6 +8,7 @@
  */
 import { ref } from 'vue';
 import { listarDescartesPagina } from '../../sync/descartes';
+import { listarRegistrosSinSubir, type RegistroSinSubir } from '../../sync/cuarentenaAcciones';
 import type { Descarte } from '../../sync/tipos';
 
 export function useDescartesSync() {
@@ -17,6 +18,8 @@ export function useDescartesSync() {
   const invalidosDescartes = ref(0);
   const rechazadosServidorDescartes = ref(0);
   const fusionadosDescartes = ref(0);
+  /** Registros que la nube rechazó y siguen sin subir, ya descritos. */
+  const sinSubir = ref<RegistroSinSubir[]>([]);
   let ultimoIdDescartes: number | null = null;
 
   /** Lee los descartes que se pueden restaurar, paginados (W-P1). */
@@ -25,7 +28,13 @@ export function useDescartesSync() {
     // 'remoto-invalido', pero no se ofrecen para restaurar: son datos
     // que nunca debieron aplicarse. El filtro vive en listarDescartesPagina.
     ultimoIdDescartes = null;
-    const pagina = await listarDescartesPagina();
+    const [pagina, pendientes] = await Promise.all([
+      listarDescartesPagina(),
+      // Best-effort: si la lista sin subir no se puede leer, los
+      // descartes restaurables se siguen mostrando igual.
+      listarRegistrosSinSubir().catch(() => [] as RegistroSinSubir[]),
+    ]);
+    sinSubir.value = pendientes;
     descartes.value = pagina.items;
     hayMasDescartes.value = pagina.hayMas;
     invalidosDescartes.value = pagina.invalidos;
@@ -52,6 +61,7 @@ export function useDescartesSync() {
     invalidosDescartes,
     rechazadosServidorDescartes,
     fusionadosDescartes,
+    sinSubir,
     cargarDescartes,
     cargarMasDescartes,
   };

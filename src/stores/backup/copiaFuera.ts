@@ -108,11 +108,27 @@ export function resumirRespaldo(d: Respaldo): ResumenRespaldo {
  * abre con ese PIN en cualquier teléfono. Sin sobre legible (respaldo
  * viejo en claro o no leído todavía) se dice lo que se sabe, no más.
  */
-export function etiquetaCopiaEnTelefono(sobre: unknown): string {
+export type TipoSobreCopia = 'pin' | 'dispositivo' | 'cifrada' | 'sin-cifrar' | 'desconocida';
+
+/**
+ * Con qué se abre una copia de este teléfono. Solo `pin` y `sin-cifrar`
+ * son portables (abren en otro teléfono); `dispositivo` muere con la
+ * instalación y compartirla fuera no crea una copia que salve.
+ */
+export function tipoSobreCopia(sobre: unknown): TipoSobreCopia {
   const tipo = (sobre as { kdf?: { tipo?: string } } | null)?.kdf?.tipo;
+  if (tipo === 'pin') return 'pin';
+  if (tipo === 'dispositivo') return 'dispositivo';
+  if ((sobre as { cifrado?: boolean } | null)?.cifrado === true) return 'cifrada';
+  if (sobre) return 'sin-cifrar';
+  return 'desconocida';
+}
+
+export function etiquetaCopiaEnTelefono(sobre: unknown): string {
+  const tipo = tipoSobreCopia(sobre);
   if (tipo === 'pin') return 'Copia en este teléfono · se abre con tu PIN';
   if (tipo === 'dispositivo') return 'Copia en este teléfono · solo se abre en este teléfono';
-  if ((sobre as { cifrado?: boolean } | null)?.cifrado === true) return 'Copia en este teléfono · cifrada';
-  if (sobre) return 'Copia en este teléfono · sin cifrar (respaldo viejo)';
+  if (tipo === 'cifrada') return 'Copia en este teléfono · cifrada';
+  if (tipo === 'sin-cifrar') return 'Copia en este teléfono · sin cifrar (respaldo viejo)';
   return 'Copia en este teléfono';
 }

@@ -66,6 +66,7 @@ vi.mock('../src/services/backupFolder', () => ({
 }));
 vi.mock('../src/stores/backup/entregarArchivo', () => ({
   descargar: (...a) => mockDescargar(...a),
+  entregarArchivoRespaldo: vi.fn(async () => ({ destino: null, compartido: false, cancelado: true })),
 }));
 vi.mock('../src/services/platform', () => ({
   esNativo: () => mockEsNativo,
