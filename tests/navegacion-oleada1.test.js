@@ -29,6 +29,7 @@ import {
   restablecerArranqueNavegacion,
   leerUltimaSeccion,
   seccionDeArranque,
+  rutaHashDuranteArranque,
   ir,
 } from '../src/utils/navegacion';
 import { SECCIONES_SWIPE, useGestos } from '../src/composables/useGestos';
@@ -106,6 +107,22 @@ describe('arranque: donde estabas / día nuevo / carrito', () => {
     expect(router).not.toContain('guardarUltimaSeccion(to.name');
     const app = readFileSync(join(RAIZ, 'src/App.vue'), 'utf8');
     expect(app).toContain('marcarArranqueNavegacionAplicado()');
+  });
+
+  it('hash durante la navegación inicial: se repone solo si pedía otra ruta', () => {
+    // Flake E2E lote r4 (CI 51488619829): goto #/caja tras reload,
+    // antes de que la navegación inicial confirmara, acababa en
+    // #/dashboard porque el hashchange se perdía.
+    expect(rutaHashDuranteArranque('#/caja', '/dashboard')).toBe('/caja');
+    expect(rutaHashDuranteArranque('#/caja?abrir=gasto', '/dashboard')).toBe('/caja?abrir=gasto');
+    expect(rutaHashDuranteArranque('#/dashboard', '/dashboard')).toBeNull();
+    expect(rutaHashDuranteArranque('#/', '/dashboard')).toBeNull();
+    expect(rutaHashDuranteArranque('', '/dashboard')).toBeNull();
+    expect(rutaHashDuranteArranque(null, '/dashboard')).toBeNull();
+    // El router registra el hash hasta isReady y repone con replace.
+    const router = readFileSync(join(RAIZ, 'src/router/index.ts'), 'utf8');
+    expect(router).toContain("window.addEventListener('hashchange', registrarHash)");
+    expect(router).toContain('rutaHashDuranteArranque(hashDuranteArranque, router.currentRoute.value.fullPath)');
   });
 
   it('seccionPrimerNivel normaliza ventas-abonos y rechaza detalle/desconocida', () => {

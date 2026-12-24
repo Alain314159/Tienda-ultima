@@ -490,7 +490,19 @@ function aplicarArranqueNavegacion(hayCarrito: boolean) {
     ui.limpiarPilaModoEmpleado();
     return;
   }
-  if (rutaExplicitaInicial || usuarioNavegoDuranteArranque) {
+  // La bandera del watch no basta: una navegación pedida mientras
+  // la app carga puede estar aún pendiente de su chunk (sec sigue
+  // en Inicio pero el hash ya pide otra sección; el router recupera
+  // además el hashchange perdido durante la navegación inicial,
+  // ver router/index.ts) o haber confirmado sin que el watch
+  // corriera aún. Sin esto, el replace de arranque pisaba esa
+  // navegación y el usuario volvía a Inicio sin tocar nada (flake
+  // E2E lote r4, CI 51488619829: goto #/caja tras reload acababa
+  // en #/dashboard). Se mira también el estado real al decidir:
+  // sección actual distinta de Inicio o hash explícito en la URL.
+  const hashActual = typeof window !== 'undefined' ? window.location.hash.replace(/^#/, '') : '';
+  const rutaExplicitaActual = hashActual !== '' && hashActual !== '/' && hashActual !== '/dashboard';
+  if (rutaExplicitaInicial || usuarioNavegoDuranteArranque || rutaExplicitaActual || sec.value !== 'dashboard') {
     ui.inicializarPila(sec.value);
     guardarUltimaSeccion(sec.value);
     return;
