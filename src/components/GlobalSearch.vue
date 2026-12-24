@@ -580,7 +580,7 @@ watch(
    ventas y gastos sin robar altura a las filas tocables. */
 .busqueda-grupo {
   padding: 0.65rem 0.95rem 0.3rem;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 800;
   letter-spacing: 0.05em;
   text-transform: uppercase;

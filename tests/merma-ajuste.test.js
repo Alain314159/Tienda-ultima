@@ -199,7 +199,7 @@ describe('MermaAjuste: merma', () => {
     const w = await montar();
     await llenarAjuste(w, { productoId: 'p1', cantidad: '-25', motivo: 'robo' });
     await clickAjuste(w);
-    expect(errSpy).toHaveBeenCalledWith('Solo quedan 20 unidades en stock de este producto', expect.anything());
+    expect(errSpy).toHaveBeenCalledWith('Solo quedan 20 und en stock de este producto', expect.anything());
     expect(await db.ajustes.count()).toBe(0);
     expect((await db.lotes.get('lA')).cantidadVendida).toBe(0);
     w.unmount();

@@ -733,7 +733,7 @@ import MermaAjuste from '../components/MermaAjuste.vue';
 import HistorialCambiosRegistro from '../components/HistorialCambiosRegistro.vue';
 import { useConfigStore } from '../stores/useConfigStore';
 import { informeDineroDormido, type InformeDineroDormido } from '../services/dineroDormido';
-import type { VistaPreviaCSV } from '../services/csv';
+type VistaPreviaCSV = import('../services/csv').VistaPreviaCSV;
 import { descartarBorradorConteo, leerBorradorConteo, progresoConteo } from '../services/conteo';
 
 // Sesión de conteo en chunk perezoso: solo se descarga al abrirla.

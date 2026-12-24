@@ -68,7 +68,7 @@ describe('GlobalSearch.vue', () => {
 
   it('sin query muestra la ayuda; con menos de 2 caracteres pide 2 (M10b, LOTE UX-1)', async () => {
     const w = montarBusqueda(true);
-    expect(w.text()).toContain('Escribe para buscar');
+    expect(w.text()).toContain('Busca productos, clientes, ventas, gastos, compras y fiados');
 
     await escribir(w, 'c');
     expect(w.findAll('.drop-item')).toHaveLength(0);

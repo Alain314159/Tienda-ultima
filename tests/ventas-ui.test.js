@@ -354,7 +354,7 @@ describe('VentasView: cobro', () => {
     await w.find('.qty-input input').setValue('0');
     await flushPromises();
     await clickBoton(w, 'Cobrar venta');
-    expect(errSpy).toHaveBeenCalledWith('Todas las cantidades deben ser > 0', expect.anything());
+    expect(errSpy).toHaveBeenCalledWith('La cantidad de «Pan» no es válida: debe ser mayor que 0.', expect.anything());
     expect(useUIStore().cobroAbierto).toBe(false);
     w.unmount();
   });

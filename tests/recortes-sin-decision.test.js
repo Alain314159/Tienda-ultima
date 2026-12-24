@@ -202,7 +202,8 @@ describe('QUITAR 2: compartir precios sin confirmación intermedia', () => {
     const share = vi.fn(async () => {});
     Object.defineProperty(navigator, 'share', { value: share, configurable: true });
     try {
-      useProductosStore().productos = [{ id: 'p1', nombre: 'Café', precio: 100, archivado: false }];
+      await db.productos.put({ id: 'p1', nombre: 'Café', precio: 100, archivado: false });
+      await useProductosStore().cargarProductos();
       const { compartirPrecios } = useCompartir();
       await compartirPrecios();
       expect(share).toHaveBeenCalledTimes(1);

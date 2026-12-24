@@ -214,7 +214,7 @@ describe('A-P1: GlobalSearch con listbox/option e input etiquetado', () => {
     // aria-selected es obligatorio en role="option" (axe aria-required-attr).
     expect(opciones[0].attributes('aria-selected')).toBe('false');
     expect(opciones[0].attributes('aria-label')).toContain('Refresco');
-    expect(opciones[0].attributes('aria-label')).toContain('producto');
+    expect(opciones[0].attributes('aria-label')).toContain('Producto');
     w.unmount();
   });
 

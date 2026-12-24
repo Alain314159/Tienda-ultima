@@ -29,7 +29,6 @@ import { db } from '../db';
 import { normalizarNombreProducto } from '../utils/nombre';
 import type { Lote, Producto } from '../types';
 import { conPrecioNuevo } from './precios';
-import { conPrecioNuevo } from './precios';
 
 /** Columnas del CSV, en orden. `costo`, `stock` y `codigo` son opcionales (0 / vacío si faltan). */
 export const CSV_COLUMNAS = ['nombre', 'precio', 'costo', 'stock', 'codigo'] as const;

@@ -35,6 +35,8 @@
           type="text"
           maxlength="120"
           placeholder="Nombre del proveedor"
+          autocorrect="on"
+          autocapitalize="words"
         />
         <label class="fld-label" for="deuda-concepto">Concepto</label>
         <input
@@ -43,9 +45,11 @@
           type="text"
           maxlength="200"
           placeholder="Factura, servicio o mercancía recibida"
+          autocorrect="on"
+          autocapitalize="sentences"
         />
         <label class="fld-label" for="deuda-monto">Monto que se debe</label>
-        <input id="deuda-monto" v-model="formDeuda.monto" type="text" inputmode="decimal" placeholder="0" />
+        <input id="deuda-monto" v-model="formDeuda.monto" type="text" inputmode="decimal" placeholder="0" autocomplete="off" />
         <label class="fld-label" for="deuda-categoria">Categoría del gasto</label>
         <select id="deuda-categoria" v-model="formDeuda.categoria">
           <option v-for="c in CATEGORIAS_GASTO" :key="c" :value="c">{{ c }}</option>
@@ -83,7 +87,7 @@
           <button v-if="pagandoId !== d.id" class="btn ok" @click="abrirPago(d)">Pagar</button>
           <form v-else @submit.prevent="confirmarPagoDeuda(d)">
             <label class="fld-label" :for="'pago-' + d.id">Monto del pago en efectivo</label>
-            <input :id="'pago-' + d.id" v-model="montoPago" type="text" inputmode="decimal" />
+            <input :id="'pago-' + d.id" v-model="montoPago" type="text" inputmode="decimal" autocomplete="off" />
             <button class="btn ok" type="submit" :disabled="guardando">Confirmar pago</button>
             <button class="btn ghost" type="button" @click="pagandoId = null">Cancelar</button>
           </form>
@@ -111,9 +115,11 @@
           type="text"
           maxlength="120"
           placeholder="Alquiler, luz, internet…"
+          autocorrect="on"
+          autocapitalize="sentences"
         />
         <label class="fld-label" for="fijo-monto">Monto habitual</label>
-        <input id="fijo-monto" v-model="formRecurrente.monto" type="text" inputmode="decimal" placeholder="0" />
+        <input id="fijo-monto" v-model="formRecurrente.monto" type="text" inputmode="decimal" placeholder="0" autocomplete="off" />
         <label class="fld-label" for="fijo-categoria">Categoría del gasto</label>
         <select id="fijo-categoria" v-model="formRecurrente.categoria">
           <option v-for="c in CATEGORIAS_GASTO" :key="c" :value="c">{{ c }}</option>
@@ -126,7 +132,7 @@
         <label class="fld-label" for="fijo-vencimiento">Fecha del próximo pago</label>
         <input id="fijo-vencimiento" v-model="formRecurrente.vencimiento" type="date" />
         <label class="fld-label" for="fijo-aviso">Avisar días antes</label>
-        <input id="fijo-aviso" v-model="formRecurrente.avisoDias" type="text" inputmode="numeric" />
+        <input id="fijo-aviso" v-model="formRecurrente.avisoDias" type="text" inputmode="numeric" autocomplete="off" />
         <button class="btn ok" type="submit" :disabled="guardando">Guardar gasto fijo</button>
         <button class="btn ghost" type="button" @click="mostrarFormRecurrente = false">Cancelar</button>
       </form>
@@ -154,7 +160,7 @@
           <button v-if="pagandoId !== r.id" class="btn ok" @click="abrirPago(r)">Pagar este ciclo</button>
           <form v-else @submit.prevent="confirmarPagoRecurrente(r)">
             <label class="fld-label" :for="'pago-' + r.id">Monto pagado en efectivo</label>
-            <input :id="'pago-' + r.id" v-model="montoPago" type="text" inputmode="decimal" />
+            <input :id="'pago-' + r.id" v-model="montoPago" type="text" inputmode="decimal" autocomplete="off" />
             <button class="btn ok" type="submit" :disabled="guardando">Confirmar pago</button>
             <button class="btn ghost" type="button" @click="pagandoId = null">Cancelar</button>
           </form>

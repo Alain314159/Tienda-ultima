@@ -40,7 +40,8 @@
           <span>Banco/tarjeta (ventas anteriores)</span><b>{{ fmt(datos.bg.banco + datos.bg.tarjeta) }}</b>
         </div>
         <div v-if="datos.bg.fueraCaja !== 0" class="row">
-          <span>Menos: cuentas por pagar y gastos pagados por fuera de caja</span><b class="neg">-{{ fmt(datos.bg.fueraCaja) }}</b>
+          <span>Menos: cuentas por pagar y gastos pagados por fuera de caja</span
+          ><b class="neg">-{{ fmt(datos.bg.fueraCaja) }}</b>
         </div>
         <div class="row total">
           <span>Total</span><b>{{ fmt(datos.bg.totalPatrimonio) }}</b>
