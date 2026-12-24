@@ -94,26 +94,33 @@
 
     <div class="card">
       <h2 class="card-title"><icon name="calendar" :size="18" color="var(--pri-txt)"></icon> Hoy</h2>
-      <div class="row">
-        <span>Ventas de hoy</span>
-        <b>{{ fmt(resumenHoy.ventasMonto) }} ({{ resumenHoy.ventasNum }})</b>
+      <div v-if="cargandoHoy && !hayDatosHoy" class="det" role="status">Cargando el resumen de hoy…</div>
+      <div v-else-if="errorHoy && !hayDatosHoy" class="det" role="alert">
+        No se pudo cargar el resumen de hoy.
+        <button type="button" class="btn ghost btn-inline" @click="cargarHoy">Reintentar</button>
       </div>
-      <div class="row">
-        <span>Ganancia de hoy</span>
-        <b :class="resumenHoy.gananciaHoy < 0 ? 'neg' : 'pos'">{{ fmt(resumenHoy.gananciaHoy) }}</b>
-      </div>
-      <div class="row">
-        <span>Efectivo en caja</span>
-        <b>{{ fmt(cajaStore.saldoCaja) }}</b>
-      </div>
-      <div class="row">
-        <span>Fiados que vencen hoy</span>
-        <b>{{ resumenHoy.fiadosVencenHoyNum }} ({{ fmt(resumenHoy.fiadosVencenHoyMonto) }})</b>
-      </div>
-      <div class="row">
-        <span>Arqueo de hoy</span>
-        <b>{{ resumenHoy.arqueoHecho ? 'Hecho' : 'Sin hacer' }}</b>
-      </div>
+      <template v-else>
+        <div class="row">
+          <span>Ventas de hoy</span>
+          <b>{{ fmt(resumenHoy.ventasMonto) }} ({{ resumenHoy.ventasNum }})</b>
+        </div>
+        <div class="row">
+          <span>Ganancia de hoy</span>
+          <b :class="resumenHoy.gananciaHoy < 0 ? 'neg' : 'pos'">{{ fmt(resumenHoy.gananciaHoy) }}</b>
+        </div>
+        <div class="row">
+          <span>Efectivo en caja</span>
+          <b>{{ fmt(cajaStore.saldoCaja) }}</b>
+        </div>
+        <div class="row">
+          <span>Fiados que vencen hoy</span>
+          <b>{{ resumenHoy.fiadosVencenHoyNum }} ({{ fmt(resumenHoy.fiadosVencenHoyMonto) }})</b>
+        </div>
+        <div class="row">
+          <span>Arqueo de hoy</span>
+          <b>{{ resumenHoy.arqueoHecho ? 'Hecho' : 'Sin hacer' }}</b>
+        </div>
+      </template>
     </div>
 
     <!-- ACCESOS RÁPIDOS -->
@@ -267,6 +274,29 @@ interface VentanaHoy {
   conteos: Record<string, number> | null;
 }
 const ventanaHoy = ref<VentanaHoy | null>(null);
+// Z10-01: sin ventana ni agregado, las filas de Hoy pintarían ceros
+// que parecen reales. Hasta que la ventana resuelve se dice
+// «Cargando…» y si falla se avisa con reintento, nunca $0 falso.
+const cargandoHoy = ref(true);
+const errorHoy = ref(false);
+const hayDatosHoy = computed(
+  () =>
+    ventanaHoy.value?.fecha === hoyLocal() ||
+    agregadosArranque.value?.hoy.fecha === hoyLocal() ||
+    ventasStore.cargado ||
+    ventasStore.ventas.length > 0
+);
+async function cargarHoy(): Promise<void> {
+  cargandoHoy.value = true;
+  errorHoy.value = false;
+  try {
+    await cargarVentanaHoy();
+  } catch {
+    errorHoy.value = true;
+  } finally {
+    cargandoHoy.value = false;
+  }
+}
 
 async function cargarVentanaHoy(): Promise<void> {
   const hoy = hoyLocal();
@@ -356,7 +386,7 @@ async function cargarVentanaHoy(): Promise<void> {
 
 onMounted(() => {
   void fiadosStore.asegurarFiados().catch(() => undefined);
-  void cargarVentanaHoy().catch(() => undefined);
+  void cargarHoy();
 });
 
 // ===== AVISOS (2026-12-22) =====

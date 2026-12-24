@@ -18,6 +18,7 @@ import { useUIStore } from '../../stores/useUIStore';
 import { TOAST } from '../../constants';
 import { toastMsg } from '../../utils/toast';
 import { plural } from '../../utils/texto';
+import { sugerenciasErrata } from '../../utils/buscarProductos';
 
 export function useCarritoVentas() {
   const router = useRouter();
@@ -31,6 +32,17 @@ export function useCarritoVentas() {
   // ===== FAVORITOS Y MÁS VENDIDOS (#7, lote N1) =====
   /** Favoritos del jefe con stock para vender: la fila ★ de arriba. */
   const favoritosConStock = computed(() => productosStore.productosFavoritos.filter((p) => stock(p.id) > 0));
+  /** Favoritos agotados (Z01-52): se enseñan como agotados en la
+   * misma fila; antes desaparecían sin decirlo y parecía que la
+   * estrella se había perdido. Tocarlos lleva a registrar compra. */
+  const favoritosAgotados = computed(() => productosStore.productosFavoritos.filter((p) => !(stock(p.id) > 0)));
+  /** Más vendidos con stock (Z01-55): el store ya lo calculaba y
+   * ninguna vista lo pintaba. Fuera los favoritos ya en la fila ★
+   * para no repetir el mismo botón dos veces. */
+  const masVendidosVenta = computed(() => {
+    const enFavoritos = new Set(favoritosConStock.value.map((p) => p.id));
+    return ventasStore.masVendidos.filter((mv) => !enFavoritos.has(mv.producto.id)).slice(0, 8);
+  });
 
   // ===== VENTA RÁPIDA (#9) =====
   const ventaRapidaAbierta = ref(false);
@@ -75,6 +87,17 @@ export function useCarritoVentas() {
   const sinStockRestantes = computed(() =>
     Math.max(0, busquedaVenta.value.totalAgotados - sinStockMostrados.value.length)
   );
+  /** Errata sin red (Z01-01): sin coincidencias ni agotados, hasta 3
+   * parecidos por distancia de edición. Tocar uno solo rellena la
+   * búsqueda con su nombre; nunca añade al carrito a ciegas. */
+  const sugerenciasErrataVenta = computed(() => {
+    if (!busqVenta.value.trim() || listaVenta.value.length || coincidenciasSinStock.value.length) return [];
+    return sugerenciasErrata(productosStore.indiceBusqueda, busqVenta.value);
+  });
+  function usarSugerenciaErrata(p: Producto) {
+    busqVenta.value = p.nombre || '';
+    buscadorVentaRef.value?.focus();
+  }
 
   /**
    * «Registrar compra» de un agotado (frente 14): ruta ya existente,
@@ -323,6 +346,10 @@ export function useCarritoVentas() {
 
   return {
     favoritosConStock,
+    favoritosAgotados,
+    masVendidosVenta,
+    sugerenciasErrataVenta,
+    usarSugerenciaErrata,
     ventaRapidaAbierta,
     ventaRapidaForm,
     buscadorVentaRef,

@@ -12,6 +12,11 @@ export const TOAST = {
 // src/types/index.ts (lista canónica METODOS_PAGO + derivados
 // METODOS_PAGO_VENTA_UI / METODOS_PAGO_GASTO_UI); aquí no queda ninguna.
 
+/** Ventana para deshacer un cobro desde el aviso (Z02-73): 8 s no
+ * daba tiempo a guardar el vuelto y mirar; 30 s sigue siendo el
+ * momento del mostrador, no una anulación encubierta. */
+export const VENTANA_DESHACER_COBRO_MS = 30000;
+
 export const CATEGORIAS_GASTO = [
   'Luz',
   'Agua',
