@@ -102,7 +102,7 @@ describe('AjustesModal: menú de 6 secciones, Mantenimiento al fondo', () => {
     expect(filas[0]).toContain('Mi tienda');
     expect(filas[0]).toContain('Nombre, dirección, teléfonos y grupo de WhatsApp');
     expect(filas[1]).toContain('Pantalla');
-    expect(filas[1]).toContain('Tamaño de letra, tema claro u oscuro y búsqueda global');
+    expect(filas[1]).toContain('Tamaño de letra, tema claro, oscuro o automático y búsqueda global');
     expect(filas[2]).toContain('Datos y seguridad');
     expect(filas[2]).toContain('Exportar, importar, respaldo automático y PIN');
     expect(filas[3]).toContain('Ventas e inventario');
@@ -168,6 +168,7 @@ describe('AjustesModal: menú de 6 secciones, Mantenimiento al fondo', () => {
     expect(sec.text()).toContain('Tema');
     expect(sec.text()).toContain('Claro');
     expect(sec.text()).toContain('Oscuro');
+    expect(sec.text()).toContain('Automático');
     expect(sec.text()).toContain('Búsqueda global');
     expect(sec.text()).toContain('Muestra u oculta el buscador global');
     w.unmount();

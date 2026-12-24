@@ -57,7 +57,7 @@ const ui = useUIStore();
 
 const sec = 'turnos-empleados';
 const cfg = configStore.cfg;
-const mutColor = computed(() => (configStore.tema === 'dark' ? '#94a3b8' : '#6b7280'));
+const mutColor = computed(() => (configStore.temaEfectivo === 'dark' ? '#94a3b8' : '#6b7280'));
 
 function guardarCfg() {
   return configStore.guardarCfg();

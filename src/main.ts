@@ -15,9 +15,21 @@ import { seguimiento } from './db';
 import { datosDeStores } from './stores/exportar';
 import { useUIStore } from './stores/useUIStore';
 import { version as versionApp } from '../package.json';
+import { sistemaOscuroActual } from './utils/tema';
 
 // Logger: captura console, errores globales y eventos
 Log.init().catch((e) => console.warn('Log init fallo:', e));
+
+// Tema antes del primer pintado: la preferencia por defecto es
+// Automático, así que el documento nace con el tema del sistema y no
+// hay destello claro en un teléfono en oscuro. Al cargar la config,
+// App.vue reaplica el tema efectivo (si la preferencia era fija,
+// manda ella).
+try {
+  document.documentElement.setAttribute('data-theme', sistemaOscuroActual() ? 'dark' : 'light');
+} catch {
+  // Sin documento accesible: App.vue lo aplica al montar igual.
+}
 
 // Crear instancia de Pinia
 const pinia = createPinia();

@@ -70,7 +70,7 @@ function deshacerVenta() {
 /** El recibo que se muestra es de un abono (no de una venta). */
 const esAbono = computed(() => !!ui.reciboDatos && esReciboAbono(ui.reciboDatos));
 
-const mutColor = computed(() => (configStore.tema === 'dark' ? '#94a3b8' : '#6b7280'));
+const mutColor = computed(() => (configStore.temaEfectivo === 'dark' ? '#94a3b8' : '#6b7280'));
 </script>
 
 <style scoped>

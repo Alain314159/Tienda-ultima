@@ -37,7 +37,7 @@
             <icon name="sun" :size="20"></icon>
             <span class="ajustes-menu-txt">
               <b>Pantalla</b>
-              <small>Tamaño de letra, tema claro u oscuro y búsqueda global</small>
+              <small>Tamaño de letra, tema claro, oscuro o automático y búsqueda global</small>
             </span>
             <span class="ajustes-menu-flecha">›</span>
           </button>
@@ -938,11 +938,11 @@ function guardarCfg() {
   return configStore.guardarCfg();
 }
 
-function cambiarTema(t: 'light' | 'dark') {
-  // El watcher de App.vue aplica el data-theme al cambiar cfg.tema, así
-  // que este ajuste y el botón del encabezado cambian lo mismo.
-  cfg.tema = t;
-  guardarCfg();
+function cambiarTema(t: 'light' | 'dark' | 'auto') {
+  // El watcher de App.vue aplica el tema efectivo al cambiar la
+  // preferencia (con «auto» manda el sistema), así que este ajuste y
+  // el botón del encabezado cambian lo mismo.
+  configStore.cambiarTema(t);
 }
 
 // A-M6: valor actual de la escala para el aria-label dinámico de los
@@ -1053,7 +1053,8 @@ const { pedirPermisoNotif, desactivarNotif, probarNotif } = notificaciones;
 .tema-seg button {
   background: none;
   border: none;
-  padding: 0.4rem 0.9rem;
+  padding: 0.45rem 0.65rem;
+  min-height: 2.5rem;
   font-size: 0.8rem;
   color: var(--mut);
   cursor: pointer;

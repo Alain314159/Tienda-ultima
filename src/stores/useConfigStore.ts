@@ -11,6 +11,13 @@ import { esPinHasheado, hashPin } from '../services/pin';
 import { crearCfgPorDefecto } from '../configCampos';
 import { sanearCfgGuardada } from './backup/sanearCfg';
 import { crearRegistroCargas } from './cargaPerezosa';
+import {
+  escucharTemaSistema,
+  resolverTema,
+  sistemaOscuroActual,
+  type PreferenciaTema,
+  type TemaEfectivo,
+} from '../utils/tema';
 
 export const useConfigStore = defineStore('config', () => {
   // ===== ESTADO =====
@@ -22,7 +29,18 @@ export const useConfigStore = defineStore('config', () => {
   const cargas = crearRegistroCargas({ cfg: cargarCfg });
 
   // ===== GETTERS =====
+  /** Preferencia guardada: «light», «dark» o «auto» (sigue al sistema). */
   const tema = computed(() => cfg.value.tema);
+  // Tema del sistema, vivo: si el teléfono pasa a oscuro (a mano o por
+  // horario) y la preferencia es «auto», la app cambia sola. La escucha
+  // vive lo que vive el store (toda la sesión); sin matchMedia queda en
+  // claro, como antes de existir «auto».
+  const sistemaOscuro = ref(sistemaOscuroActual());
+  escucharTemaSistema((oscuro) => {
+    sistemaOscuro.value = oscuro;
+  });
+  /** Tema que se pinta de verdad: es el que va en `data-theme`. */
+  const temaEfectivo = computed<TemaEfectivo>(() => resolverTema(cfg.value.tema, sistemaOscuro.value));
   const nombreTienda = computed(() => cfg.value.nombre);
   const pinActivo = computed(() => cfg.value.pinActivo);
   const capitalInicial = computed(() => cfg.value.capitalInicial);
@@ -80,10 +98,19 @@ export const useConfigStore = defineStore('config', () => {
   }
 
   /**
-   * Cambia el tema (claro/oscuro)
+   * Botón del encabezado: fija el tema contrario al que se está
+   * viendo. Con «auto» en oscuro pasa a Claro fijo (y al revés): el
+   * toque siempre cambia lo que se ve. Volver a «Automático» se hace
+   * en Ajustes → Pantalla.
    */
   function toggleTema() {
-    cfg.value.tema = cfg.value.tema === 'dark' ? 'light' : 'dark';
+    cfg.value.tema = temaEfectivo.value === 'dark' ? 'light' : 'dark';
+    guardarCfg();
+  }
+
+  /** Fija la preferencia de tema (Ajustes → Pantalla). */
+  function cambiarTema(preferencia: PreferenciaTema) {
+    cfg.value.tema = preferencia;
     guardarCfg();
   }
 
@@ -155,6 +182,8 @@ export const useConfigStore = defineStore('config', () => {
   return {
     cfg,
     tema,
+    temaEfectivo,
+    sistemaOscuro,
     nombreTienda,
     pinActivo,
     capitalInicial,
@@ -164,6 +193,7 @@ export const useConfigStore = defineStore('config', () => {
     asegurarPinHasheado,
     guardarCfgEnTx,
     toggleTema,
+    cambiarTema,
     cambiarEscalaFont,
     actualizarCfg,
     cargarCfg,
