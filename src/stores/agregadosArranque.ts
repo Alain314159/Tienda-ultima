@@ -206,6 +206,7 @@ export async function calcularAgregadosArranque(
         if (f < (periodoTop === 'semana' ? iniSemanaTop : iniMesTop)) continue;
         const mapa = topMapas[periodoTop];
         for (const it of v.items || []) {
+          if (it.anulado) continue; // ítem anulado: no cuenta en el top
           if (!mapa[it.productoId])
             mapa[it.productoId] = { id: it.productoId, nombre: it.nombre, cantidad: 0, ganancia: 0, ingresos: 0 };
           const acc = mapa[it.productoId] as ProductoTop;
