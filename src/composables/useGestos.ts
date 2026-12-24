@@ -18,7 +18,6 @@ import type { Router } from 'vue-router';
 import { useUIStore } from '../stores/useUIStore';
 import { useNubeStore } from '../stores/useNubeStore';
 import { useRedTiendaStore } from '../stores/useRedTiendaStore';
-import { recargarTodoStores } from '../stores/recarga';
 import { online as conectividadOnline } from '../services/conectividad';
 import { fmtUltimaSync } from '../utils/formato';
 import { TOAST } from '../constants';
@@ -98,9 +97,13 @@ export function useGestos(router: Router, secActual: () => string, target: Ref<H
    * no hubiera bajado nada nuevo. Ahora: indicador visible mientras
    * sincroniza (el del gesto y el de la cabecera), vuelta real por el
    * camino que toque (red local o nube, restaurando la sesión si aún
-   * no se restauró), recarga de las vistas y resultado honesto:
+   * no se restauró) y resultado honesto. Sin recarga total al final
+   * (z16 frente 34): la vuelta ya recarga selectivamente lo que bajó
+   * (`recargarTrasSync`) y sin red/pausa los datos en memoria ya son
+   * los de este teléfono; recargar las 19 tablas + regenerar el libro
+   * entero solo congelaba la vista con historial grande.
    * «Actualizado · hoy HH:MM», «Sin conexión…» o el motivo que sea.
-   * Sin nube ni equipo, recarga lo local y lo dice tal cual.
+   * Sin nube ni equipo, lo dice tal cual (los datos ya están en memoria).
    */
   async function onPullRefresh() {
     if (refrescando.value) return;
@@ -108,7 +111,6 @@ export function useGestos(router: Router, secActual: () => string, target: Ref<H
     const nube = useNubeStore();
     try {
       if (nube.syncPausada) {
-        await recargarTodoStores();
         toastMsg(
           'Sincronización en pausa tras restaurar una copia. Se muestran los datos de este teléfono.',
           TOAST.WARN
@@ -120,7 +122,6 @@ export function useGestos(router: Router, secActual: () => string, target: Ref<H
       // Sin internet y sin equipo local no hay camino posible: no se
       // intenta una vuelta condenada a fallar con reintentos.
       if (sinRed && !useRedTiendaStore().hayEquipo) {
-        await recargarTodoStores();
         if (!haySesionGuardada) {
           toastMsg('Datos de este teléfono actualizados. Sin sesión de nube conectada.', TOAST.OK);
         } else {
@@ -143,7 +144,6 @@ export function useGestos(router: Router, secActual: () => string, target: Ref<H
         sesionNoActiva = restaurada === 'invalida' || restaurada === 'sin-sesion';
       }
       const por = await nube.sincronizarPorCamino();
-      await recargarTodoStores();
       if (por === 'local') {
         toastMsg('Actualizado por red local.', TOAST.OK);
       } else if (por === 'nube') {

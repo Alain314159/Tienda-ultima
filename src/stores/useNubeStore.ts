@@ -239,48 +239,86 @@ export const useNubeStore = defineStore('nube', () => {
   const miembroOtraTienda = ref(false);
 
   /**
+   * Caché de la comprobación de membresía (z16 frente 32): cada vuelta
+   * de sync pagaba `auth.getUser()` + rpc `mi_tienda` (2 peticiones
+   * cada 45 s en reposo, además del latido y la vuelta misma). Solo se
+   * cachea el «no es otra tienda» definitivo de la sesión actual
+   * durante 15 min: un cambio de membresía externo tarda como mucho
+   * eso en detectarse, y el «sí es otra» nunca se cachea, para que
+   * salir de esa tienda desbloquee en la siguiente vuelta. Cambiar de
+   * cuenta invalida por la clave (correo). Sin sesión no hay caché.
+   */
+  const MEMBRESIA_CACHE_MS = 15 * 60 * 1000;
+  let membresiaCache: { correo: string; hastaMs: number } | null = null;
+  let comprobacionMembresiaEnCurso: Promise<boolean> | null = null;
+
+  /**
    * Comprueba si la sesión actual es miembro de otra tienda: la tienda
    * del servidor (`mi_tienda()`) difiere del propio uid de la cuenta.
    * Devuelve el resultado y lo deja en `miembroOtraTienda`.
    */
   async function comprobarMiembroOtraTienda(clienteSupabase?: SupabaseClient): Promise<boolean> {
-    try {
-      const s = clienteSupabase ?? (await supabase());
-      const { data: usuario } = await s.auth.getUser();
-      const uid = usuario?.user?.id;
-      if (!uid) {
-        miembroOtraTienda.value = false;
-        return false;
-      }
-      const { data, error } = await conTimeout(s.rpc('mi_tienda'), 15_000, 'nube: mi_tienda');
-      if (error) {
-        miembroOtraTienda.value = false;
-        return false;
-      }
-      const esOtra = typeof data === 'string' && data.length > 0 && data !== uid;
-      miembroOtraTienda.value = esOtra;
-      return esOtra;
-    } catch (e) {
-      Log.warn('nube: no se pudo comprobar si la cuenta es miembro de otra tienda', e);
+    const correo = sesionCorreo.value;
+    if (correo && membresiaCache?.correo === correo && Date.now() < membresiaCache.hastaMs) {
       miembroOtraTienda.value = false;
       return false;
     }
+    // setSesion y la vuelta de sync pueden pedirla a la vez: una sola
+    // comprobación en vuelo para las dos.
+    if (comprobacionMembresiaEnCurso) return comprobacionMembresiaEnCurso;
+    comprobacionMembresiaEnCurso = (async () => {
+      try {
+        const s = clienteSupabase ?? (await supabase());
+        const { data: usuario } = await s.auth.getUser();
+        const uid = usuario?.user?.id;
+        if (!uid) {
+          miembroOtraTienda.value = false;
+          return false;
+        }
+        const { data, error } = await conTimeout(s.rpc('mi_tienda'), 15_000, 'nube: mi_tienda');
+        if (error) {
+          miembroOtraTienda.value = false;
+          return false;
+        }
+        const esOtra = typeof data === 'string' && data.length > 0 && data !== uid;
+        miembroOtraTienda.value = esOtra;
+        if (!esOtra && correo) membresiaCache = { correo, hastaMs: Date.now() + MEMBRESIA_CACHE_MS };
+        else membresiaCache = null;
+        return esOtra;
+      } catch (e) {
+        Log.warn('nube: no se pudo comprobar si la cuenta es miembro de otra tienda', e);
+        miembroOtraTienda.value = false;
+        return false;
+      } finally {
+        comprobacionMembresiaEnCurso = null;
+      }
+    })();
+    return comprobacionMembresiaEnCurso;
   }
 
   // Reloj reactivo por minuto (pieza 11, frente 29): «hoy» tiene que
   // volverse «ayer» y «Al día» tiene que caducar con la app abierta,
   // sin esperar a la próxima vuelta. Un solo temporizador del store,
-  // arrancado al cargar la última sync (arranque); en segundo plano el
-  // navegador/Android lo frena solo y al volver a primer plano la
-  // vuelta de fondo refresca `ahoraMs` vía marcarExito/marcarError.
+  // arrancado al cargar la última sync (arranque). En fondo no
+  // despierta (z16 frente 35: en Capacitor el WebView puede seguir
+  // corriendo temporizadores oculto); al volver a primer plano se
+  // actualiza al momento, sin esperar al siguiente minuto.
   const ahoraMs = ref(Date.now());
   let temporizadorReloj: ReturnType<typeof setInterval> | null = null;
   function asegurarRelojReactivo() {
     ahoraMs.value = Date.now();
     if (temporizadorReloj) return;
     temporizadorReloj = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
       ahoraMs.value = Date.now();
     }, 60_000);
+    try {
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState !== 'hidden') ahoraMs.value = Date.now();
+      });
+    } catch {
+      // Sin documento (pruebas): el intervalo basta.
+    }
   }
 
   /**
@@ -550,6 +588,9 @@ export const useNubeStore = defineStore('nube', () => {
   function setSesion(correo: string | null, metodo?: MetodoSesionNube) {
     sesionComprobada.value = true;
     const anterior = sesionCorreo.value ?? sesionGuardadaCorreo.value;
+    // Cerrar sesión o cambiar de cuenta invalida la caché de membresía:
+    // al volver a entrar se comprueba de nuevo contra el servidor.
+    if (correo !== anterior) membresiaCache = null;
     sesionCorreo.value = correo;
     sesionGuardadaCorreo.value = correo;
     if (correo && anterior && correo !== anterior) {
