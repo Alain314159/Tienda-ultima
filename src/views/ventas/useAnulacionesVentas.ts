@@ -15,6 +15,7 @@ import { useUIStore } from '../../stores/useUIStore';
 import { TOAST } from '../../constants';
 import { toastMsg } from '../../utils/toast';
 import { mensajeErrorClaro } from '../../utils/errorClaro';
+import { parsearNumeroTexto } from '../../utils/numero';
 
 /** Motivo que viene elegido en el diálogo (se puede cambiar o escribir otro). */
 export const MOTIVO_ANULACION_PRESELECCIONADO = 'Error de registro';
@@ -122,16 +123,24 @@ export function useAnulacionesVentas() {
       const cantTexto = await ui.preguntar({
         titulo: esCambio ? 'Cambiar producto' : 'Devolver producto',
         msg:
-          `¿Cuánto devuelve de «${item.nombre}»? Quedan ${fmtCant(item.cantidad)} vendidos a ${fmt(item.precio)}. ` +
+          `¿Cuánto devuelve de «${item.nombre}»? Quedan ${fmtCant(item.cantidad)}${item.unidad ? ' ' + item.unidad : ''} vendidos a ${fmt(item.precio)}${item.unidad ? ' por ' + item.unidad : ''}. ` +
           'El stock vuelve a su lote y el dinero se ajusta según cómo pagó' +
           (v.metodoPago === 'fiado' ? ' (baja la deuda; el exceso abonado vuelve en efectivo).' : '.'),
         placeholder: 'Cantidad',
         value: String(item.cantidad),
       });
       if (cantTexto === null) return;
-      const cantidad = Number(cantTexto.trim().replace(',', '.'));
+      const cantidad = parsearNumeroTexto(cantTexto, false);
       if (!(cantidad > 0) || cantidad > item.cantidad) {
-        toastMsg('Cantidad no válida: quedan ' + fmtCant(item.cantidad) + ' de «' + item.nombre + '»', TOAST.BAD);
+        toastMsg(
+          'Cantidad no válida: quedan ' +
+            fmtCant(item.cantidad) +
+            (item.unidad ? ' ' + item.unidad : '') +
+            ' de «' +
+            item.nombre +
+            '»',
+          TOAST.BAD
+        );
         return;
       }
       let cambio: CambioDevolucion | null = null;
@@ -156,12 +165,12 @@ export function useAnulacionesVentas() {
         }
         const cantNuevaTexto = await ui.preguntar({
           titulo: 'Cantidad del cambio',
-          msg: `¿Cuánto se lleva de «${producto.nombre}» a ${fmt(producto.precio)}? Hay ${fmtCant(stockMap[producto.id] || 0)}.`,
+          msg: `¿Cuánto se lleva de «${producto.nombre}» a ${fmt(producto.precio)}${producto.unidad ? ' por ' + producto.unidad : ''}? Hay ${fmtCant(stockMap[producto.id] || 0)}${producto.unidad ? ' ' + producto.unidad : ''}.`,
           placeholder: 'Cantidad',
-          value: '1',
+          value: producto.porPeso ? '0.5' : '1',
         });
         if (cantNuevaTexto === null) return;
-        const cantidadNueva = Number(cantNuevaTexto.trim().replace(',', '.'));
+        const cantidadNueva = parsearNumeroTexto(cantNuevaTexto, false);
         if (!(cantidadNueva > 0)) {
           toastMsg('Cantidad del cambio no válida', TOAST.BAD);
           return;

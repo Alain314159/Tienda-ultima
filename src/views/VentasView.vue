@@ -136,7 +136,10 @@
           @keydown="teclaActiva($event, () => agregarAlCarrito(p))"
         >
           <span>{{ p.nombre }}</span>
-          <span class="u-4c6d2f62">Stock {{ fmtCant(stock(p.id)) }} {{ p.unidad || '' }} · {{ fmt(p.precio) }}</span>
+          <span class="u-4c6d2f62"
+            >Stock {{ fmtCant(stock(p.id)) }} {{ p.unidad || '' }} · {{ fmt(p.precio)
+            }}{{ p.unidad ? '/' + p.unidad : '' }}</span
+          >
         </div>
         <template v-if="sinStockMostrados.length">
           <div class="drop-head"><span>Agotados</span></div>
@@ -261,7 +264,7 @@
                   :id="'cant-' + i"
                   :value="it.cant"
                   type="text"
-                  :inputmode="ventasStore.esPorPeso(it.productoId) ? 'decimal' : 'numeric'"
+                  :inputmode="it.ventaRapida || ventasStore.esPorPeso(it.productoId) ? 'decimal' : 'numeric'"
                   :placeholder="ventasStore.esPorPeso(it.productoId) ? 'Ej. 0.5' : ''"
                   @input="ventasStore.actualizarCantidadInput(it, ($event.target as HTMLInputElement).value)"
                   @blur="ventasStore.validarCant(it)"
@@ -281,12 +284,16 @@
                 </button>
               </div>
               <div v-if="ventasStore.esPorPeso(it.productoId)" class="det u-79610eb9">
-                Se vende por peso: escribe decimales (0.25, 0.5, 1.5). Los botones van de 0.5 en 0.5.
+                Se vende por peso: el precio es por {{ it.unidad || 'lb' }}. Escribe la cantidad en
+                {{ it.unidad || 'lb' }} con decimales (0.25, 0.5, 1.5); los botones van de 0.5 en 0.5.
+              </div>
+              <div v-else-if="it.ventaRapida" class="det u-79610eb9">
+                Venta rápida: el precio es por unidad y la cantidad puede ser fracción (0.5, 1.5).
               </div>
               <div v-if="todoElStock(it)" class="det todo-el-stock">Todo el stock</div>
             </div>
             <div class="cart-field">
-              <label :for="'precio-' + i">Precio</label>
+              <label :for="'precio-' + i">Precio{{ it.unidad ? ' por ' + it.unidad : '' }}</label>
               <input
                 :id="'precio-' + i"
                 class="price-input"

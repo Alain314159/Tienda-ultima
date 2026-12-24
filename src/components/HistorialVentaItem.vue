@@ -17,7 +17,7 @@
           itemsVenta(venta).length > 1
             ? itemsVenta(venta)[0].nombre + ' +' + (itemsVenta(venta).length - 1) + ' más'
             : itemsVenta(venta)
-                .map((x) => x.nombre + ' ×' + fmtCant(x.cantidad))
+                .map((x) => x.nombre + ' ×' + fmtCant(x.cantidad) + (x.unidad ? ' ' + x.unidad : ''))
                 .join(', ')
         }}
       </div>
@@ -48,8 +48,9 @@
           class="hist-item-fila u-061309f4"
         >
           <span class="hist-item-nombre"
-            >{{ it.nombre }} × {{ fmtCant(it.cantidad)
-            }}<span v-if="it.cantidadDevuelta"> · devuelto {{ fmtCant(it.cantidadDevuelta) }}</span
+            >{{ it.nombre }} × {{ fmtCant(it.cantidad) }}{{ it.unidad ? ' ' + it.unidad : ''
+            }}<span v-if="it.cantidadDevuelta">
+              · devuelto {{ fmtCant(it.cantidadDevuelta) }}{{ it.unidad ? ' ' + it.unidad : '' }}</span
             ><span v-if="it.anulado && it.motivoAnulacion"> · Motivo: {{ it.motivoAnulacion }}</span></span
           >
           <div class="hist-item-acciones">
