@@ -71,6 +71,16 @@
  * Presupuesto entrada 791 → 827 KiB, dist 2.432 → 2.492 KiB y zip
  * 1.032 → 1.047 KiB (medido + ~1 %).
  *
+ * Integración oleada batería 7.7.0 (2026-12-24): entrada 835,22 KiB
+ * (+16,33 sobre 7.6.0), dist 2.496,58 KiB y zip OTA 1.047,19 KiB.
+ * Lo que entra en la entrada es lógica de arranque/dinero que no
+ * puede esperar a un import bajo demanda: ventana de hoy y agregados
+ * de Inicio, fusión semántica de dos teléfonos y SSOT caja/fiado en
+ * los stores del arranque, y sync adaptativa con recarga selectiva.
+ * El panel de respaldo recompartible crece en su chunk perezoso.
+ * Presupuesto entrada 827 → 844 KiB, dist 2.492 → 2.522 KiB y zip
+ * 1.047 → 1.058 KiB (medido + ~1 %).
+ *
  * Uso:
  *   node scripts/presupuestos-build.mjs [dist]
  *   node scripts/presupuestos-build.mjs [dist] --zip ota-dist/bundle.zip
@@ -82,13 +92,13 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 /** Presupuesto de la entrada síncrona (JS+CSS de index.html), en KiB. */
-export const PRESUPUESTO_ENTRADA_KIB = 827;
+export const PRESUPUESTO_ENTRADA_KIB = 844;
 
 /** Presupuesto del dist completo sin comprimir (proxy del zip OTA), en KiB. */
-export const PRESUPUESTO_DIST_KIB = 2492;
+export const PRESUPUESTO_DIST_KIB = 2522;
 
 /** Presupuesto del zip OTA real, en KiB (solo con --zip en deploy). */
-export const PRESUPUESTO_ZIP_KIB = 1047;
+export const PRESUPUESTO_ZIP_KIB = 1058;
 
 /**
  * Archivos que index.html carga de forma síncrona: script module,
