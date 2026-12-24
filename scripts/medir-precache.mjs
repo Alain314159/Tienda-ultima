@@ -201,6 +201,14 @@
  * atender un gasto fijo vencido es trabajo diario sin internet, como
  * cobrar un fiado. Presupuesto 1.749 a 1.779 KiB (medido + ~3 KiB).
  *
+ * Integración oleada calma completa 7.8.0 (2026-12-24): build
+ * 1.819,69 KiB en 142 entradas. Entra superficie diaria offline de
+ * las seis ramas: proveedores/gastos fijos, compartir, fracción,
+ * búsqueda global con clientes y tema automático, precios en bloque
+ * e inventario/clientes (dinero dormido, CSV con vista previa,
+ * historial por registro). Nada dormido nuevo. Presupuesto 1.779 a
+ * 1.838 KiB (medido + ~1 %).
+ *
  * Uso: node scripts/medir-precache.mjs [dist]
  * En CI corre tras el build en quality.yml (gate: si crece, rojo).
  * Avisa (warning, sin fallar) al pasar del 99 % del presupuesto.
@@ -212,7 +220,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 /** Presupuesto del precache en KiB (ver cabecera). */
-export const PRESUPUESTO_PRECACHE_KIB = 1779;
+export const PRESUPUESTO_PRECACHE_KIB = 1838;
 
 /** URLs del manifiesto de precache embebido en el service worker. */
 export function extraerUrlsPrecache(swTexto) {

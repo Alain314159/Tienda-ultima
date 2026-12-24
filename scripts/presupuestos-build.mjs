@@ -90,6 +90,18 @@
  * porque es una función de la app, no un extra opcional. Presupuesto
  * dist 2.522 → 2.553 KiB y zip 1.058 → 1.070 KiB (medido + ~1 %).
  *
+ * Integración oleada calma completa 7.8.0 (2026-12-24): entrada
+ * 854,07 KiB (+18,85 sobre 7.7.0), dist 2.571,48 KiB y zip OTA
+ * 1.072,92 KiB. Lo que entra en la entrada es lógica diaria
+ * compartida que no puede esperar a un import bajo demanda: cantidad
+ * canónica de fracción/peso en cobro, tema automático y búsqueda
+ * global con clientes en el arranque, historial de precio en el
+ * store de productos y compartir recordatorio/recibo/precios/cierre.
+ * Las pantallas nuevas siguen perezosas (Proveedores y gastos fijos,
+ * dinero dormido, ajuste de precios e historial por registro fuera
+ * de la entrada). Presupuesto entrada 844 → 863 KiB, dist
+ * 2.553 → 2.597 KiB y zip 1.070 → 1.084 KiB (medido + ~1 %).
+ *
  * Uso:
  *   node scripts/presupuestos-build.mjs [dist]
  *   node scripts/presupuestos-build.mjs [dist] --zip ota-dist/bundle.zip
@@ -101,13 +113,13 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 /** Presupuesto de la entrada síncrona (JS+CSS de index.html), en KiB. */
-export const PRESUPUESTO_ENTRADA_KIB = 844;
+export const PRESUPUESTO_ENTRADA_KIB = 863;
 
 /** Presupuesto del dist completo sin comprimir (proxy del zip OTA), en KiB. */
-export const PRESUPUESTO_DIST_KIB = 2553;
+export const PRESUPUESTO_DIST_KIB = 2597;
 
 /** Presupuesto del zip OTA real, en KiB (solo con --zip en deploy). */
-export const PRESUPUESTO_ZIP_KIB = 1070;
+export const PRESUPUESTO_ZIP_KIB = 1084;
 
 /**
  * Archivos que index.html carga de forma síncrona: script module,
