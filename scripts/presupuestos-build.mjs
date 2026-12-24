@@ -38,6 +38,15 @@
  * parsea ~48 KiB más antes de pintar. Presupuesto de entrada
  * 731 → 778 KiB (medido + ~1 %); dist y zip se quedan.
  *
+ * Integración oleada APK+dinero 7.5.0 (2026-12-23): entrada
+ * 782,93 KiB (+11,99 sobre 7.4.1), dist 2.364,41 KiB y zip OTA
+ * 1.005,89 KiB (dist y zip dentro de presupuesto, se quedan). Lo que
+ * entra en la entrada es arranque y superficie diaria que no puede
+ * esperar a un import bajo demanda: handshake WiFi mutuo/PIN
+ * anterior, cobro con falta y aislamiento de sesión, capital
+ * idempotente y sync con cursor comprobado/deshacer importación.
+ * Presupuesto de entrada 778 → 791 KiB (medido + ~1 %).
+ *
  * Uso:
  *   node scripts/presupuestos-build.mjs [dist]
  *   node scripts/presupuestos-build.mjs [dist] --zip ota-dist/bundle.zip
@@ -49,7 +58,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 /** Presupuesto de la entrada síncrona (JS+CSS de index.html), en KiB. */
-export const PRESUPUESTO_ENTRADA_KIB = 778;
+export const PRESUPUESTO_ENTRADA_KIB = 791;
 
 /** Presupuesto del dist completo sin comprimir (proxy del zip OTA), en KiB. */
 export const PRESUPUESTO_DIST_KIB = 2396;

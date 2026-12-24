@@ -154,6 +154,18 @@
  * primer plano/sincronizar), no puede salir del precache.
  * Presupuesto 1.600 → 1.606 KiB (medido + ~3 KiB).
  *
+ * Integración oleada APK+dinero 7.5.0 (2026-12-23): build integrado
+ * 1.614,80 KiB en 128 entradas (+11,79 sobre el medido anterior,
+ * 1.603,01; mismas entradas, sin chunks nuevos). Lo que entra es
+ * superficie diaria que debe funcionar sin internet: handshake WiFi
+ * mutuo y PIN anterior al reactivar (seguridad), cobro con falta sin
+ * inventar efectivo y aislamiento de sesión, capitalizable igual a
+ * la ganancia mostrada con idempotencia, y sync que converge con
+ * cursor comprobado y deshacer importación visible. El chunk OTA
+ * sigue fuera del precache web y el teclado son atributos en inputs
+ * ya precacheados. Presupuesto 1.606 → 1.617 KiB (medido + ~2,2 KiB,
+ * el margen de siempre).
+ *
  * Uso: node scripts/medir-precache.mjs [dist]
  * En CI corre tras el build en quality.yml (gate: si crece, rojo).
  * Avisa (warning, sin fallar) al pasar del 99 % del presupuesto.
@@ -165,7 +177,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 /** Presupuesto del precache en KiB (ver cabecera). */
-export const PRESUPUESTO_PRECACHE_KIB = 1606;
+export const PRESUPUESTO_PRECACHE_KIB = 1617;
 
 /** URLs del manifiesto de precache embebido en el service worker. */
 export function extraerUrlsPrecache(swTexto) {
