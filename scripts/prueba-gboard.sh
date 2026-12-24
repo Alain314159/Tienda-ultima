@@ -46,12 +46,14 @@ grep -E "mInputShown|mCurMethodId" gboard-salida/dumpsys-input-method.txt | head
 
 # 5. Borrar y teclear arroz en el mismo campo
 adb shell input keyevent 67 67 67 67
-for k in 29 46 46 43 56; do adb shell input keyevent $k; sleep 1; done  # a r r o z
+for k in 29 46 46 43 54; do adb shell input keyevent $k; sleep 1; done  # a r r o z
 sleep 3
 cap 04-arroz-sugerencias
 
 # 6. Campo numerico: volver, tocar «Monto» de efectivo inicial (~540,770)
 adb shell input keyevent 4
+sleep 3
+adb shell input tap 540 770
 sleep 2
 adb shell input tap 540 770
 sleep 3
