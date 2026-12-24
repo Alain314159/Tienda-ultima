@@ -200,6 +200,96 @@ export interface FusionPasivo {
   pagosRescatados: number;
   /** Lo pagado por encima del total entre los dos teléfonos. */
   sobrepago: number;
+  /**
+   * Recurrente: el mismo ciclo se cubrió en los dos teléfonos (dos
+   * pagos, o pago en uno y salto en el otro). Clave del aviso ya
+   * guardada en la fila (`avisoCicloDuplicado`); null si no hay
+   * duplicado o si el dueño ya lo marcó revisado.
+   */
+  avisoCicloDuplicado?: string | null;
+}
+
+/** Ciclos cubiertos de una versión, con rastro legado sintetizado. */
+function ciclosDe(fila: Fila): Fila[] {
+  const ciclos = listaDe(fila, 'ciclosCubiertos').filter(
+    (c) => typeof c.ciclo === 'string' && (c.accion === 'pagado' || c.accion === 'saltado')
+  );
+  // Fila anterior al historial: el último ciclo con su gasto es el
+  // único rastro. Si la acción no consta y hay gasto, fue un pago.
+  const ultimo = typeof fila.ultimoCiclo === 'string' ? fila.ultimoCiclo.slice(0, 10) : '';
+  if (ultimo && !ciclos.some((c) => c.ciclo === ultimo)) {
+    const accion = fila.ultimoCicloAccion === 'saltado' ? 'saltado' : fila.ultimoGastoId ? 'pagado' : null;
+    if (accion) {
+      ciclos.push({
+        ciclo: ultimo,
+        accion,
+        gastoId: accion === 'pagado' ? (fila.ultimoGastoId as string) : null,
+      });
+    }
+  }
+  return ciclos;
+}
+
+/**
+ * Fusiona dos versiones de un gasto fijo. El LWW por fila perdía el
+ * gesto del otro teléfono: si ambos pagaron el mismo ciclo sin
+ * conexión, quedaban dos gastos de caja por un solo alquiler y
+ * nadie avisaba. Aquí los ciclos cubiertos se unen, el vencimiento
+ * no retrocede y el ciclo cubierto dos veces queda marcado en la
+ * fila (`avisoCicloDuplicado`) para avisar en sync y en Proveedores
+ * hasta que el dueño lo revise. No se borra ningún gasto: puede que
+ * de verdad se pagara dos veces, y eso lo decide el dueño en Caja.
+ */
+function fusionarRecurrente(local: Fila, remoto: Fila, remotoGana: boolean): FusionPasivo {
+  const ganadora = remotoGana ? remoto : local;
+  const perdedora = remotoGana ? local : remoto;
+  const porClave = new Map<string, Fila>();
+  for (const c of [...ciclosDe(perdedora), ...ciclosDe(ganadora)]) {
+    porClave.set(String(c.ciclo) + '|' + String(c.accion) + '|' + String(c.gastoId || ''), c);
+  }
+  const ciclos = [...porClave.values()].sort((a, b) =>
+    String(a.ciclo) < String(b.ciclo) ? -1 : String(a.ciclo) > String(b.ciclo) ? 1 : 0
+  );
+  // Duplicado: un ciclo con dos pagos distintos, o pagado y saltado.
+  let claveAviso: string | null = null;
+  const porCiclo = new Map<string, Fila[]>();
+  for (const c of ciclos) {
+    const arr = porCiclo.get(String(c.ciclo)) ?? [];
+    arr.push(c);
+    porCiclo.set(String(c.ciclo), arr);
+  }
+  for (const [ciclo, arr] of [...porCiclo.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
+    const gastos = [...new Set(arr.filter((c) => c.accion === 'pagado').map((c) => String(c.gastoId || '')))].filter(
+      Boolean
+    );
+    const saltado = arr.some((c) => c.accion === 'saltado');
+    if (gastos.length > 1) claveAviso = ciclo + '|' + gastos.sort().join(',');
+    else if (gastos.length === 1 && saltado) claveAviso = ciclo + '|pagado+saltado';
+  }
+  const revisado =
+    (typeof ganadora.cicloDuplicadoRevisado === 'string' && ganadora.cicloDuplicadoRevisado) ||
+    (typeof perdedora.cicloDuplicadoRevisado === 'string' && perdedora.cicloDuplicadoRevisado) ||
+    null;
+  const aviso = claveAviso && claveAviso !== revisado ? claveAviso : null;
+  const ultimo = ciclos[ciclos.length - 1];
+  const vencimientos = [ganadora.vencimiento, perdedora.vencimiento].filter(
+    (v): v is string => typeof v === 'string' && v.length >= 10
+  );
+  const fila: Fila = {
+    ...ganadora,
+    ciclosCubiertos: ciclos.slice(-24),
+    ...(ultimo
+      ? {
+          ultimoCiclo: String(ultimo.ciclo),
+          ultimoCicloAccion: String(ultimo.accion),
+          ultimoGastoId: ultimo.accion === 'pagado' ? (ultimo.gastoId ?? null) : null,
+        }
+      : {}),
+    ...(vencimientos.length ? { vencimiento: vencimientos.sort()[vencimientos.length - 1] } : {}),
+    avisoCicloDuplicado: aviso,
+    ...(revisado ? { cicloDuplicadoRevisado: revisado } : {}),
+  };
+  return { fila, pagosRescatados: 0, sobrepago: 0, avisoCicloDuplicado: aviso };
 }
 
 /**
@@ -209,13 +299,15 @@ export interface FusionPasivo {
  * cuyo espejo de caja sí viajó. Los pagos se unen por id y los
  * derivados se recalculan; el sobrepago queda en `pagos` con saldo 0
  * (la validación remota de pasivos lo acepta: el dinero salió).
- * En gastos recurrentes no hay pagos embebidos: gana el LWW tal cual.
+ * En gastos recurrentes los ciclos cubiertos se unen y el ciclo
+ * cubierto en los dos teléfonos se marca para avisar (ver
+ * fusionarRecurrente).
  */
 export function fusionarPasivo(local: Fila, remoto: Fila, remotoGana: boolean): FusionPasivo {
   const ganadora = remotoGana ? remoto : local;
   const perdedora = remotoGana ? local : remoto;
   if (ganadora.tipo === 'recurrente' || perdedora.tipo === 'recurrente') {
-    return { fila: { ...ganadora }, pagosRescatados: 0, sobrepago: 0 };
+    return fusionarRecurrente(local, remoto, remotoGana);
   }
   const pagosGanadora = listaDe(ganadora, 'pagos');
   const idsGanadora = new Set(pagosGanadora.map(claveUnion));

@@ -55,11 +55,11 @@ describe('generarCSVProductos', () => {
       ]
     );
     const lineas = csv.trim().split('\r\n');
-    expect(lineas[0]).toBe('nombre,precio,costo,stock,codigo');
+    expect(lineas[0]).toBe('nombre,precio,costo,stock,codigo,nota,unidad,porPeso');
     // Aceite primero (orden alfabético), costo del lote MÁS reciente (70), stock 8+5=13
-    expect(lineas[1]).toBe('Aceite,100,70,13,');
+    expect(lineas[1]).toBe('Aceite,100,70,13,,,,no');
     // Yogur sin lotes: costo 0, stock 0; el archivado no sale
-    expect(lineas[2]).toBe('Yogur,25,0,0,');
+    expect(lineas[2]).toBe('Yogur,25,0,0,,,,no');
     expect(lineas).toHaveLength(3);
   });
 
@@ -73,7 +73,7 @@ describe('generarCSVProductos', () => {
       [{ id: 'p1', nombre: 'Aceite', precio: 100, codigo: '7501234567890', archivado: false }],
       []
     );
-    expect(csv.trim().split('\r\n')[1]).toBe('Aceite,100,0,0,7501234567890');
+    expect(csv.trim().split('\r\n')[1]).toBe('Aceite,100,0,0,7501234567890,,,no');
   });
 });
 
@@ -82,14 +82,26 @@ describe('parsearCSVProductos', () => {
     const r = parsearCSVProductos('stock;precio;nombre;costo\r\n5;100;Aceite;60\r\n0;25;Yogur;');
     expect(r.errores).toEqual([]);
     expect(r.filas).toEqual([
-      { linea: 2, nombre: 'Aceite', precio: 100, costo: 60, stock: 5, codigo: '', nota: '' },
-      { linea: 3, nombre: 'Yogur', precio: 25, costo: 0, stock: 0, codigo: '', nota: '' },
+      {
+        linea: 2,
+        nombre: 'Aceite',
+        precio: 100,
+        costo: 60,
+        stock: 5,
+        codigo: '',
+        nota: '',
+        unidad: '',
+        porPeso: false,
+      },
+      { linea: 3, nombre: 'Yogur', precio: 25, costo: 0, stock: 0, codigo: '', nota: '', unidad: '', porPeso: false },
     ]);
   });
 
   it('acepta cabecera sin costo ni stock (valen 0)', () => {
     const r = parsearCSVProductos('nombre,precio\nAceite,100\n');
-    expect(r.filas).toEqual([{ linea: 2, nombre: 'Aceite', precio: 100, costo: 0, stock: 0, codigo: '', nota: '' }]);
+    expect(r.filas).toEqual([
+      { linea: 2, nombre: 'Aceite', precio: 100, costo: 0, stock: 0, codigo: '', nota: '', unidad: '', porPeso: false },
+    ]);
   });
 
   it('un campo entre comillas con salto de línea no rompe la fila (PapaParse)', () => {
@@ -104,6 +116,8 @@ describe('parsearCSVProductos', () => {
       stock: 5,
       codigo: '',
       nota: '',
+      unidad: '',
+      porPeso: false,
     });
     expect(r.filas[1].nombre).toBe('Yogur');
     // R4 P5: la fila con salto ocupa las líneas físicas 2-3: la siguiente
@@ -219,7 +233,7 @@ describe('CSV robustez: anti-fórmula y errores de parseo', () => {
     expect(csv).toContain("'@cmd");
     expect(csv).toContain("'+Aceite");
     expect(csv).toContain("'-123");
-    expect(csv).toContain('Arroz,10,0,0,7501');
+    expect(csv).toContain('Arroz,10,0,0,7501,,,no');
     // Ninguna celda empieza por = sin el ' delante.
     expect(csv).not.toMatch(/(^|,)=/m);
   });

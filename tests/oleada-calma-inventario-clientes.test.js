@@ -172,11 +172,11 @@ describe('cambio de teléfono guiado', () => {
     const w = mount(CambioTelefonoGuia);
     expect(w.text()).toMatch(/Cambiar de teléfono sin perder la tienda/);
     await w.findAll('input[type="checkbox"]')[0].setValue(true);
-    expect(w.text()).toMatch(/1 de 7 pasos/);
+    expect(w.text()).toMatch(/1 de 8 pasos/);
     const botones = w.findAll('button');
     await botones.find((b) => b.text().includes('comprobar la copia')).trigger('click');
     expect(w.emitted('accion')).toEqual([['comprobar']]);
     const w2 = mount(CambioTelefonoGuia);
-    expect(w2.text()).toMatch(/1 de 7 pasos/);
+    expect(w2.text()).toMatch(/1 de 8 pasos/);
   });
 });

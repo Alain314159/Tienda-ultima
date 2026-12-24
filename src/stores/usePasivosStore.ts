@@ -16,7 +16,7 @@
  */
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
-import type { Gasto, Pasivo, PeriodicidadPasivo } from '../types';
+import type { CicloPasivo, Gasto, Pasivo, PeriodicidadPasivo } from '../types';
 import {
   AVISO_DIAS_DEFECTO,
   esRecurrente,
@@ -30,6 +30,7 @@ import { fmt } from '../utils/formato';
 import { genId } from '../utils/id';
 import { P } from '../utils/persistencia';
 import { fechaValida, hoyLocal } from '../utils/fecha';
+import { assertFechaEnPeriodoActual } from '../utils/periodo';
 import { db } from '../db';
 import { saldoCajaFresco } from '../services/saldoCaja';
 import { programarRegeneracionAsientos, type RefAfectado } from '../services/libroDiario';
@@ -78,6 +79,18 @@ function avisoDiasValido(valor: number | undefined): number {
 function resultadoSeguro(r: Pasivo | null): Pasivo {
   if (!r) throw new Error('La operación no se completó: inténtalo de nuevo.');
   return r;
+}
+
+/** Tope del historial de ciclos: basta para detectar duplicados recientes. */
+const MAX_CICLOS_CUBIERTOS = 24;
+
+/** Añade un ciclo cubierto al historial (sin duplicar el mismo gesto). */
+function conCicloCubierto(p: Pasivo, ciclo: CicloPasivo): CicloPasivo[] {
+  const previos = Array.isArray(p.ciclosCubiertos) ? p.ciclosCubiertos : [];
+  const ya = previos.some(
+    (c) => c.ciclo === ciclo.ciclo && c.accion === ciclo.accion && (c.gastoId || null) === (ciclo.gastoId || null)
+  );
+  return (ya ? previos : [...previos, ciclo]).slice(-MAX_CICLOS_CUBIERTOS);
 }
 
 function diaValido(dia: string | null | undefined, mensaje: string): string {
@@ -169,8 +182,9 @@ export const usePasivosStore = defineStore('pasivos', () => {
     const vencimiento = datos.vencimiento ? diaValido(datos.vencimiento, 'La fecha de vencimiento no es válida') : null;
     const ahora = new Date().toISOString();
     const gastoId = genId('g');
+    const pasivoId = genId('pas');
     const pasivo: Pasivo = reconciliarPasivo({
-      id: genId('pas'),
+      id: pasivoId,
       tipo: 'proveedor',
       fecha: ahora,
       acreedor,
@@ -193,6 +207,12 @@ export const usePasivosStore = defineStore('pasivos', () => {
       metodoPago: 'otro',
       saleDeCaja: false,
       movId: null,
+      // Marca en el gasto: Caja lo reconoce como devengado de la
+      // deuda (no editable/eliminable/reclasificable desde ahí) y
+      // el vínculo sobrevive aunque un teléfono viejo no conozca
+      // la tabla pasivos (conserva los campos que no entiende).
+      pasivoId,
+      origenPasivo: 'deuda',
     };
     await db.transaction('rw', [db.pasivos, db.gastos, db.cambios], async () => {
       await P(db.gastos, gasto);
@@ -249,12 +269,20 @@ export const usePasivosStore = defineStore('pasivos', () => {
   /** Elimina una deuda sin pagos, con su gasto devengado. */
   async function eliminarDeuda(id: string): Promise<void> {
     let gastoId: string | null = null;
-    await db.transaction('rw', [db.pasivos, db.gastos, db.cambios], async () => {
+    await db.transaction('rw', [db.pasivos, db.gastos, db.cambios, db.config], async () => {
       const fresco = await db.pasivos.get(id);
       if (!fresco || esRecurrente(fresco)) throw new Error('Esta deuda ya no existe.');
       if ((fresco.pagos || []).length > 0 || (fresco.pagado && !fresco.gastoId)) {
         throw new Error('Esta deuda ya tiene pagos registrados: no se puede eliminar sin descuadrar la caja.');
       }
+      // Período cerrado: eliminar borra también el gasto devengado,
+      // y eso reescribiría la ganancia ya cerrada. Como el resto de
+      // guardas E3, se rechaza y la salida es deshacer el cierre.
+      const periodoInicio =
+        ((await db.config.get('cfg'))?.value as { periodoInicio?: string } | undefined)?.periodoInicio ||
+        configStore.periodoInicio;
+      const gasto = fresco.gastoId ? await db.gastos.get(fresco.gastoId) : undefined;
+      assertFechaEnPeriodoActual(gasto?.fecha || fresco.fecha, periodoInicio);
       gastoId = fresco.gastoId || null;
       await db.pasivos.delete(id);
       if (gastoId) await db.gastos.delete(gastoId);
@@ -285,6 +313,7 @@ export const usePasivosStore = defineStore('pasivos', () => {
       activo: true,
       ultimoCiclo: null,
       ultimoGastoId: null,
+      ciclosCubiertos: [],
     };
     await db.transaction('rw', [db.pasivos, db.cambios], async () => {
       await P(db.pasivos, pasivo);
@@ -320,6 +349,7 @@ export const usePasivosStore = defineStore('pasivos', () => {
         concepto: 'Gasto: ' + categoria + ' - ' + concepto,
         metodoPago: 'efectivo',
       });
+      const cubierto = (fresco.vencimiento || hoyLocal()).slice(0, 10);
       const gasto: Gasto = {
         id: gastoId,
         fecha: ahora,
@@ -330,14 +360,24 @@ export const usePasivosStore = defineStore('pasivos', () => {
         metodoPago: 'efectivo',
         saleDeCaja: true,
         movId,
+        pasivoId: fresco.id,
+        origenPasivo: 'recurrente',
+        cicloPasivo: cubierto,
       };
       await P(db.gastos, gasto);
-      const cubierto = (fresco.vencimiento || hoyLocal()).slice(0, 10);
       resultado = {
         ...fresco,
         monto,
         ultimoCiclo: cubierto,
         ultimoGastoId: gastoId,
+        ultimoCicloAccion: 'pagado',
+        ciclosCubiertos: conCicloCubierto(fresco, {
+          ciclo: cubierto,
+          accion: 'pagado',
+          gastoId,
+          monto,
+          fecha: ahora,
+        }),
         vencimiento: siguienteVencimiento(cubierto, fresco.periodicidad || 'mensual'),
       };
       await P(db.pasivos, resultado);
@@ -356,6 +396,14 @@ export const usePasivosStore = defineStore('pasivos', () => {
       resultado = {
         ...fresco,
         ultimoCiclo: cubierto,
+        ultimoGastoId: null,
+        ultimoCicloAccion: 'saltado',
+        ciclosCubiertos: conCicloCubierto(fresco, {
+          ciclo: cubierto,
+          accion: 'saltado',
+          gastoId: null,
+          fecha: new Date().toISOString(),
+        }),
         vencimiento: siguienteVencimiento(cubierto, fresco.periodicidad || 'mensual'),
       };
       await P(db.pasivos, resultado);
@@ -370,6 +418,27 @@ export const usePasivosStore = defineStore('pasivos', () => {
       const fresco = await db.pasivos.get(id);
       if (!fresco || !esRecurrente(fresco)) throw new Error('Este gasto fijo ya no existe.');
       resultado = { ...fresco, activo: fresco.activo === false };
+      await P(db.pasivos, resultado);
+    });
+    await cargarPasivos();
+    return resultadoSeguro(resultado);
+  }
+
+  /**
+   * Marca revisado el aviso de ciclo duplicado (el dueño ya comprobó
+   * en Caja si fue el mismo pago y corrigió el gasto que sobraba).
+   * La clave queda guardada para que la fusión no lo reavise.
+   */
+  async function marcarCicloDuplicadoRevisado(id: string): Promise<Pasivo> {
+    let resultado: Pasivo | null = null;
+    await db.transaction('rw', [db.pasivos, db.cambios], async () => {
+      const fresco = await db.pasivos.get(id);
+      if (!fresco || !esRecurrente(fresco)) throw new Error('Este gasto fijo ya no existe.');
+      resultado = {
+        ...fresco,
+        cicloDuplicadoRevisado: fresco.avisoCicloDuplicado || fresco.cicloDuplicadoRevisado || null,
+        avisoCicloDuplicado: null,
+      };
       await P(db.pasivos, resultado);
     });
     await cargarPasivos();
@@ -403,6 +472,7 @@ export const usePasivosStore = defineStore('pasivos', () => {
     pagarRecurrente,
     saltarRecurrente,
     alternarActivoRecurrente,
+    marcarCicloDuplicadoRevisado,
     eliminarRecurrente,
     cargas,
   };

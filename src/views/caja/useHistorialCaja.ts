@@ -26,6 +26,7 @@ import { ordenarPorFecha } from '../../utils/fecha';
 import { useCapitalStore } from '../../stores/useCapitalStore';
 import { useSociosStore } from '../../stores/useSociosStore';
 import { useGastosStore } from '../../stores/useGastosStore';
+import { usePasivosStore } from '../../stores/usePasivosStore';
 import { useHistorial } from '../../composables/useHistorial';
 import { esCapitalInicial, type MovCapital, type Retiro } from '../../types';
 
@@ -85,6 +86,7 @@ export function useHistorialCaja() {
   const capitalStore = useCapitalStore();
   const sociosStore = useSociosStore();
   const gastosStore = useGastosStore();
+  const pasivosStore = usePasivosStore();
   const configStore = useConfigStore();
 
   type TipoHistorial = 'Movimiento del dueño' | 'Gasto';
@@ -99,6 +101,11 @@ export function useHistorialCaja() {
     gastoId?: string;
     /** Gasto del período abierto: se puede corregir / «No era gasto». */
     gastoCorregible?: boolean;
+    /**
+     * Devengado de una cuenta por pagar: en Caja solo se ve y se
+     * redirige a Proveedores (no editar/eliminar/reclasificar).
+     */
+    gastoPasivoId?: string;
     refId: string;
     corregible?: CorregibleDueno;
     avisoViejo?: string;
@@ -306,20 +313,34 @@ export function useHistorialCaja() {
         refId: d.id,
       });
     }
+    const deudaPorGasto = new Map(
+      pasivosStore.pasivos.filter((x) => x.tipo !== 'recurrente' && x.gastoId).map((x) => [x.gastoId as string, x])
+    );
     for (const g of gastosStore.gastos) {
+      const deuda = deudaPorGasto.get(g.id);
+      const esDevengado = !!deuda || g.origenPasivo === 'deuda';
       items.push({
         id: 'gasto-' + g.id,
         tipo: 'Gasto',
         fecha: g.fecha,
         titulo: (g.categoria || 'Gasto') + ' · ' + (g.concepto || ''),
         detalle:
-          (g.aporteId ? 'Pagado con fondos personales' : g.saleDeCaja ? 'Pagado desde caja' : 'Pagado fuera de caja') +
+          (esDevengado
+            ? 'Cuenta por pagar' +
+              (deuda ? ' a ' + deuda.acreedor : '') +
+              ' · aún no sale de caja · se gestiona en Proveedores'
+            : g.aporteId
+              ? 'Pagado con fondos personales'
+              : g.saleDeCaja
+                ? 'Pagado desde caja'
+                : 'Pagado fuera de caja') +
           (g.correcciones?.length ? ' · corregido' : '') +
-          (g.nota ? ' · ' + g.nota : ''),
+          (g.nota && !esDevengado ? ' · ' + g.nota : ''),
         monto: n(g.monto),
         signo: '-',
         gastoId: g.id,
-        gastoCorregible: !fechaEnPeriodoCerrado(g.fecha, configStore.periodoInicio),
+        gastoCorregible: !esDevengado && !fechaEnPeriodoCerrado(g.fecha, configStore.periodoInicio),
+        ...(esDevengado ? { gastoPasivoId: deuda?.id || g.pasivoId || g.id } : {}),
         refId: g.id,
       });
     }

@@ -1,16 +1,20 @@
 /**
  * Importar/exportar productos por CSV (falta #7 del análisis de mercado).
  *
- * - Exportar: el catálogo a CSV (nombre, precio, costo, stock, codigo)
- *   para revisarlo fuera de la app. El costo es el del lote más reciente
- *   del producto (0 si no tiene lotes); el stock, la existencia actual.
+ * - Exportar: el catálogo a CSV (nombre, precio, costo, stock, codigo,
+ *   nota, unidad, porPeso) para revisarlo fuera de la app. El costo es
+ *   el del lote más reciente del producto (0 si no tiene lotes); el
+ *   stock, la existencia actual. Nota, unidad y porPeso viajan para
+ *   que exportar y reimportar no pierda la nota ni convierta un
+ *   producto por peso en uno por unidades.
  * - Importar: crea productos desde un CSV con esas mismas columnas,
  *   siempre con vista previa: nada se crea hasta que el dueño confirma
  *   viendo qué entra y qué filas tienen error. Cada fila válida se
  *   importa; cada fila con error se reporta y NO se importa (todo o
  *   nada por fila). Si el archivo es inválido (sin cabecera válida o
- *   sin productos), no se importa nada. `codigo` y `nota` son
- *   opcionales: los archivos viejos sin esas columnas se importan igual.
+ *   sin productos), no se importa nada. `codigo`, `nota`, `unidad` y
+ *   `porPeso` son opcionales: los archivos viejos sin esas columnas
+ *   se importan igual.
  *
  * El producto importado nace SIN stock y SIN coste, como todo producto
  * nuevo: las columnas `costo` y `stock` del archivo se leen solo para
@@ -31,7 +35,7 @@ import type { Lote, Producto } from '../types';
 import { conPrecioNuevo } from './precios';
 
 /** Columnas del CSV, en orden. `costo`, `stock` y `codigo` son opcionales (0 / vacío si faltan). */
-export const CSV_COLUMNAS = ['nombre', 'precio', 'costo', 'stock', 'codigo'] as const;
+export const CSV_COLUMNAS = ['nombre', 'precio', 'costo', 'stock', 'codigo', 'nota', 'unidad', 'porPeso'] as const;
 
 /** Fila válida del CSV, lista para importar. */
 export interface FilaCSV {
@@ -45,6 +49,10 @@ export interface FilaCSV {
   codigo: string;
   /** Nota interna (opcional, vacía si el archivo no trae la columna). */
   nota: string;
+  /** Unidad de venta/stock (opcional, p. ej. lb/kg). */
+  unidad: string;
+  /** Se vende por peso/fracción (opcional, false si no trae la columna). */
+  porPeso: boolean;
 }
 
 /** Fila con error: se reporta y no se importa. */
@@ -80,8 +88,9 @@ export const ERROR_CSV_SIN_PRODUCTOS = 'El archivo no trae productos para import
 // ===== ESCRITURA =====
 
 /**
- * Genera el CSV del catálogo (nombre, precio, costo, stock, codigo),
- * ordenado por nombre. `costo` es el costo del lote más reciente del producto.
+ * Genera el CSV del catálogo (nombre, precio, costo, stock, codigo,
+ * nota, unidad, porPeso), ordenado por nombre. `costo` es el costo
+ * del lote más reciente del producto.
  */
 export function generarCSVProductos(productos: Producto[], lotes: Lote[]): string {
   const ultimoCosto: Record<string, { costo: number; fecha: number }> = {};
@@ -108,6 +117,9 @@ export function generarCSVProductos(productos: Producto[], lotes: Lote[]): strin
       String(m(ultimoCosto[p.id] ? ultimoCosto[p.id].costo : 0)),
       String(m(stockPorProducto[p.id] || 0)),
       p.codigo || '',
+      p.nota || '',
+      p.unidad || '',
+      p.porPeso ? 'sí' : 'no',
     ]);
   }
   // escapeFormulae (robustez 2026-12-23): un nombre/código que empieza
@@ -177,7 +189,12 @@ export function parsearCSVProductos(texto: string): ResultadoParseoCSV {
   }
   if (filasConErrorParseo.has(0)) throw new Error(ERROR_CSV_SIN_CABECERA);
 
-  const columnas = (lineas[0] || []).map((c) => (c || '').trim().toLowerCase());
+  const columnas = (lineas[0] || []).map((c) =>
+    (c || '')
+      .trim()
+      .toLowerCase()
+      .replace(/[\s_-]+/g, '')
+  );
   const idxNombre = columnas.indexOf('nombre');
   const idxPrecio = columnas.indexOf('precio');
   if (idxNombre === -1 || idxPrecio === -1) throw new Error(ERROR_CSV_SIN_CABECERA);
@@ -185,6 +202,8 @@ export function parsearCSVProductos(texto: string): ResultadoParseoCSV {
   const idxStock = columnas.indexOf('stock');
   const idxCodigo = columnas.indexOf('codigo');
   const idxNota = columnas.indexOf('nota');
+  const idxUnidad = columnas.indexOf('unidad');
+  const idxPorPeso = columnas.indexOf('porpeso');
   if (lineas.length === 1) throw new Error(ERROR_CSV_SIN_PRODUCTOS);
 
   const filas: FilaCSV[] = [];
@@ -217,6 +236,8 @@ export function parsearCSVProductos(texto: string): ResultadoParseoCSV {
     const stockTxt = idxStock === -1 ? '' : (campos[idxStock] || '').trim();
     const codigoTxt = idxCodigo === -1 ? '' : desescaparFormula((campos[idxCodigo] || '').trim());
     const notaTxt = idxNota === -1 ? '' : desescaparFormula((campos[idxNota] || '').trim());
+    const unidadTxt = idxUnidad === -1 ? '' : desescaparFormula((campos[idxUnidad] || '').trim());
+    const porPesoTxt = idxPorPeso === -1 ? '' : (campos[idxPorPeso] || '').trim().toLowerCase();
 
     if (!nombre) {
       errores.push({ linea: lineaNum, mensaje: 'Nombre vacío' });
@@ -251,6 +272,20 @@ export function parsearCSVProductos(texto: string): ResultadoParseoCSV {
       errores.push({ linea: lineaNum, mensaje: 'Nota demasiado larga (máx. 500 caracteres)' });
       continue;
     }
+    if (unidadTxt.length > 20) {
+      errores.push({ linea: lineaNum, mensaje: 'Unidad demasiado larga (máx. 20 caracteres)' });
+      continue;
+    }
+    const porPeso =
+      porPesoTxt === '' || ['no', 'false', '0'].includes(porPesoTxt)
+        ? false
+        : ['sí', 'si', 'true', '1', 'yes'].includes(porPesoTxt)
+          ? true
+          : null;
+    if (porPeso === null) {
+      errores.push({ linea: lineaNum, mensaje: 'porPeso inválido (escribe sí o no)' });
+      continue;
+    }
     filas.push({
       linea: lineaNum,
       nombre,
@@ -259,6 +294,8 @@ export function parsearCSVProductos(texto: string): ResultadoParseoCSV {
       stock: m(stock),
       codigo: codigoTxt,
       nota: notaTxt,
+      unidad: unidadTxt,
+      porPeso,
     });
   }
   // Cabecera sola (con o sin líneas vacías detrás): antes lo cazaba el
@@ -322,6 +359,9 @@ export async function importarProductosCSV(texto: string): Promise<ResultadoImpo
               precio: f.precio,
               codigo: f.codigo,
               nota: f.nota,
+              // Por peso sin unidad: libra, como en el alta manual.
+              unidad: f.porPeso && !f.unidad ? 'lb' : f.unidad,
+              porPeso: f.porPeso,
               stockMinimo: 5,
               archivado: false,
             },

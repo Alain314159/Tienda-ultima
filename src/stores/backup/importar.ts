@@ -125,8 +125,15 @@ export async function importarData(d: Respaldo, importando: Ref<boolean>) {
         : { cfg: {}, avisos: [] as string[] };
       if (avisosCfg.length) console.warn('Import: ajustes ignorados:', avisosCfg);
       const cfgFinal = { ...configStore.cfg, ...cfgSaneada };
+      // Copia vieja sin `pasivos` (versión anterior a Proveedores):
+      // la clave ausente no es una decisión de vaciar, es que esa
+      // versión no conocía la tabla. Se conservan las cuentas por
+      // pagar y gastos fijos de este teléfono; un `pasivos: []`
+      // explícito de una copia nueva sí reemplaza, como el resto.
+      const conservarPasivos = d.pasivos === undefined;
       await db.transaction('rw', [...tables, 'config', 'cambios'], async () => {
         for (const t of tables) {
+          if (t === 'pasivos' && conservarPasivos) continue;
           await db.table(t).clear();
           // Puertas: se guarda el dato PARSEADO por la frontera
           // (normalizado, desconocidas preservadas), no el crudo.

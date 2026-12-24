@@ -170,6 +170,12 @@
             · Último ciclo cubierto: {{ fmtFecha(r.ultimoCiclo + 'T12:00:00') }}</template
           >
         </div>
+        <div v-if="r.avisoCicloDuplicado" class="info-box" role="alert">
+          Ojo: el ciclo del {{ fmtFecha(r.avisoCicloDuplicado.split('|')[0] + 'T12:00:00') }} se cubrió en los dos
+          teléfonos. Si fue el mismo pago registrado dos veces, elimina en Caja el gasto que sobre; si de verdad se pagó
+          dos veces, déjalo así.
+          <button class="btn ghost" :disabled="guardando" @click="marcarRevisado(r)">Ya lo revisé</button>
+        </div>
         <div v-if="r.activo !== false" class="acciones">
           <button v-if="pagandoId !== r.id" class="btn ok" @click="abrirPago(r)">Pagar este ciclo</button>
           <form v-else @submit.prevent="confirmarPagoRecurrente(r)">
@@ -200,7 +206,7 @@ import { estadoAvisoPasivo, pagadoDePasivo, saldoDePasivo } from '../types/pasiv
 import { CATEGORIAS_GASTO, TOAST } from '../constants';
 import { fmt, fmtFecha } from '../utils/formato';
 import { hoyLocal } from '../utils/fecha';
-import { n } from '../utils/numero';
+import { n, nDinero } from '../utils/numero';
 import { toastMsg } from '../utils/toast';
 import { mensajeErrorClaro } from '../utils/errorClaro';
 import { usePasivosStore } from '../stores/usePasivosStore';
@@ -263,7 +269,7 @@ function guardarDeuda() {
     await store.crearDeudaProveedor({
       acreedor: formDeuda.value.acreedor,
       concepto: formDeuda.value.concepto,
-      monto: n(formDeuda.value.monto),
+      monto: nDinero(formDeuda.value.monto),
       categoria: formDeuda.value.categoria,
       vencimiento: formDeuda.value.vencimiento || null,
     });
@@ -276,7 +282,7 @@ function guardarRecurrente() {
   void ejecutar(async () => {
     await store.crearRecurrente({
       acreedor: formRecurrente.value.acreedor,
-      monto: n(formRecurrente.value.monto),
+      monto: nDinero(formRecurrente.value.monto),
       categoria: formRecurrente.value.categoria,
       periodicidad: formRecurrente.value.periodicidad,
       vencimiento: formRecurrente.value.vencimiento,
@@ -301,7 +307,7 @@ function abrirPago(p: Pasivo) {
 
 function confirmarPagoDeuda(d: Pasivo) {
   void ejecutar(async () => {
-    const actualizada = await store.pagarDeuda(d.id, n(montoPago.value));
+    const actualizada = await store.pagarDeuda(d.id, nDinero(montoPago.value));
     pagandoId.value = null;
     if (saldoDePasivo(actualizada) <= 0) toastMsg('Deuda con ' + d.acreedor + ' saldada');
   }, 'Pago registrado en caja');
@@ -309,9 +315,13 @@ function confirmarPagoDeuda(d: Pasivo) {
 
 function confirmarPagoRecurrente(r: Pasivo) {
   void ejecutar(async () => {
-    await store.pagarRecurrente(r.id, n(montoPago.value));
+    await store.pagarRecurrente(r.id, nDinero(montoPago.value));
     pagandoId.value = null;
   }, 'Gasto fijo pagado y registrado en caja');
+}
+
+function marcarRevisado(r: Pasivo) {
+  void ejecutar(() => store.marcarCicloDuplicadoRevisado(r.id).then(() => undefined), 'Aviso marcado como revisado');
 }
 
 function saltar(r: Pasivo) {

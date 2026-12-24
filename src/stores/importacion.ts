@@ -28,7 +28,17 @@ const TABLAS_DATOS: readonly string[] = TABLAS_RESPALDABLES;
 
 export function tablasAusentes(d: Record<string, unknown> | undefined | null): string[] {
   if (!d || typeof d !== 'object') return [];
-  return TABLAS_DATOS.filter((t) => d[t] === undefined);
+  // `pasivos` no cuenta como ausente-que-se-borra: una copia de una
+  // versión anterior a «Proveedores y gastos fijos» no trae la clave
+  // porque esa versión no la conocía, no porque el dueño decidiera
+  // vaciarla. Importarla conserva los proveedores de este teléfono
+  // (ver importarData) y el aviso previo lo dice con su conteo.
+  return TABLAS_DATOS.filter((t) => t !== 'pasivos' && d[t] === undefined);
+}
+
+/** ¿La copia no trae proveedores (versión anterior a esa sección)? */
+export function copiaSinPasivos(d: unknown): boolean {
+  return !!d && typeof d === 'object' && !('pasivos' in d && d.pasivos !== undefined);
 }
 
 /** Conteos actuales por tabla (según stores). */

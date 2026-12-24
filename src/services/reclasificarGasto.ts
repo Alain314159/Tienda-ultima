@@ -47,6 +47,7 @@ import { dividirSalidaDueno } from '../stores/useCapitalStore';
 import { fantasmaTraspaso } from './traspasoGanancia';
 import { genId } from '../utils/id';
 import type { Gasto } from '../types';
+import { assertGastoNoVinculadoPasivo } from './gastoPasivo';
 
 /** Foto del gasto al abrir la hoja: si cambia, la conversión aborta. */
 export interface GastoEsperado {
@@ -97,10 +98,14 @@ export async function reclasificarGastoARetiro(
       db.cierres,
       db.ajustes,
       db.lotes,
+      db.pasivos,
     ],
     async () => {
       const g = await db.gastos.get(gastoId);
       assertGastoIntacto(g, esperado);
+      // Devengado de una deuda a proveedor: reclasificarlo dejaría
+      // el pasivo debiendo sin gasto. Se gestiona en Proveedores.
+      await assertGastoNoVinculadoPasivo(gastoId);
       assertFechaEnPeriodoActual(g.fecha, await periodoInicioFresco());
       movId = g.movId || null;
       aporteId = g.aporteId || null;
@@ -228,10 +233,12 @@ export async function reclasificarGastoACompra(
       db.ventas,
       db.socios,
       db.retiros,
+      db.pasivos,
     ],
     async () => {
       const g = await db.gastos.get(gastoId);
       assertGastoIntacto(g, esperado);
+      await assertGastoNoVinculadoPasivo(gastoId);
       assertFechaEnPeriodoActual(g.fecha, await periodoInicioFresco());
       const producto = await db.productos.get(datos.productoId);
       if (!producto) throw new Error('Ese producto ya no existe. Créalo primero en Productos y vuelve a intentarlo.');

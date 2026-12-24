@@ -162,6 +162,8 @@ export interface DatosTextoCierreDia {
   abonosMonto: number;
   /** Lo que deben los clientes en fiados (total vivo). */
   porCobrar: number;
+  /** Lo que la tienda debe a proveedores (total vivo, sin pagar). */
+  porPagarProveedores?: number;
   /** Efectivo en caja según la app. */
   efectivoCaja: number;
   /**
@@ -183,9 +185,10 @@ export interface DatosTextoCierreDia {
  * _Cierre del día · 24/12/26 21:30_
  *
  * Ventas de hoy: $12,400.00 (38 ventas)
- * Gastos de hoy: $900.00
+ * Gastos registrados hoy: $900.00
  * Abonos cobrados hoy: $1,500.00
  * Por cobrar a clientes: $6,200.00
+ * Por pagar a proveedores: $2,000.00
  * Efectivo en caja: $18,750.00
  * Arqueo de hoy: $18,750.00 (cuadra)
  * Copia fuera del teléfono: al día
@@ -200,9 +203,12 @@ export function generarTextoCierreDia(d: DatosTextoCierreDia): string {
   lineas.push(
     'Ventas de hoy: ' + fmt(d.ventasMonto) + ' (' + d.ventasNum + ' ' + (d.ventasNum === 1 ? 'venta' : 'ventas') + ')'
   );
-  lineas.push('Gastos de hoy: ' + fmt(d.gastosMonto));
+  lineas.push('Gastos registrados hoy: ' + fmt(d.gastosMonto));
   lineas.push('Abonos cobrados hoy: ' + fmt(d.abonosMonto));
   lineas.push('Por cobrar a clientes: ' + fmt(d.porCobrar));
+  if (d.porPagarProveedores !== undefined) {
+    lineas.push('Por pagar a proveedores: ' + fmt(d.porPagarProveedores));
+  }
   lineas.push('*Efectivo en caja: ' + fmt(d.efectivoCaja) + '*');
   if (d.arqueo) {
     const dif = d.arqueo.diferencia;

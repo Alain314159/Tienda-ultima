@@ -43,6 +43,25 @@ export interface PagoPasivo {
 export type TipoPasivo = 'proveedor' | 'recurrente';
 export type PeriodicidadPasivo = 'semanal' | 'mensual';
 
+/**
+ * Un ciclo cubierto de un gasto fijo (pagado o saltado). Es el rastro
+ * que permite detectar en la fusión de dos teléfonos que el MISMO
+ * ciclo se pagó en ambos (dos gastos de caja por un solo alquiler):
+ * sin historial, solo quedaba el último gasto y el duplicado se
+ * escondía en cuanto se cubría el ciclo siguiente. Se conserva un
+ * historial acotado (ver usePasivosStore) y viaja en la fila.
+ */
+export interface CicloPasivo {
+  /** Vencimiento cubierto (YYYY-MM-DD). */
+  ciclo: string;
+  accion: 'pagado' | 'saltado';
+  /** Gasto de caja que nació del pago (solo si accion='pagado'). */
+  gastoId?: string | null;
+  monto?: number;
+  /** Cuándo se cubrió (ISO). */
+  fecha?: string;
+}
+
 export interface Pasivo {
   id: string;
   /** Ausente en filas viejas = 'proveedor'. */
@@ -80,6 +99,19 @@ export interface Pasivo {
   ultimoCiclo?: string | null;
   /** Gasto que nació del último pago (rastro, no se reescribe). */
   ultimoGastoId?: string | null;
+  /** Cómo se cubrió el último ciclo (ausente en filas anteriores). */
+  ultimoCicloAccion?: 'pagado' | 'saltado';
+  /** Historial acotado de ciclos cubiertos (detección de duplicados). */
+  ciclosCubiertos?: CicloPasivo[];
+  /**
+   * Aviso vivo de ciclo cubierto dos veces entre dos teléfonos,
+   * detectado al fusionar: clave `ciclo|gastoId,gastoId` (o
+   * `ciclo|pagado+saltado`). Se muestra en Proveedores hasta que el
+   * dueño lo marca revisado; la clave revisada queda en
+   * `cicloDuplicadoRevisado` para que la fusión no lo reavise.
+   */
+  avisoCicloDuplicado?: string | null;
+  cicloDuplicadoRevisado?: string | null;
 }
 
 export const AVISO_DIAS_DEFECTO = 3;

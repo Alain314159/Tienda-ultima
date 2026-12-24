@@ -148,9 +148,9 @@ describe('pasivos revive en el respaldo y auditorias sigue fuera (oleada calma)'
     expect('auditorias' in snap).toBe(false);
   });
 
-  it('tablasAusentes nombra pasivos y no auditorias', () => {
+  it('tablasAusentes no nombra pasivos (copia vieja los conserva) ni auditorias', () => {
     const ausentes = tablasAusentes({ productos: [], ventas: [] });
-    expect(ausentes).toContain('pasivos');
+    expect(ausentes).not.toContain('pasivos');
     expect(ausentes).not.toContain('auditorias');
   });
 
@@ -187,12 +187,12 @@ describe('pasivos revive en el respaldo y auditorias sigue fuera (oleada calma)'
     expect(await db.productos.get('p1')).toBeTruthy();
   });
 
-  it('importar sin pasivos los vacía (avisado en tablasAusentes) y conserva auditorías locales', async () => {
+  it('importar sin pasivos (copia vieja) los conserva y conserva auditorías locales', async () => {
     await db.pasivos.put({ id: 'pas_local', fecha: '2026-10-01', acreedor: 'Local', monto: 1, pagado: false });
     await db.auditorias.put({ id: 'aud_local', fechaInicio: '2026-10-02', estado: 'local' });
     const b = useBackupStore();
     await b.importarData({ productos: [{ id: 'p1', nombre: 'Café', precio: 10 }], ventas: [] });
-    expect(await db.pasivos.get('pas_local')).toBeUndefined();
+    expect((await db.pasivos.get('pas_local'))?.acreedor).toBe('Local');
     expect((await db.auditorias.get('aud_local'))?.estado).toBe('local');
   });
 });

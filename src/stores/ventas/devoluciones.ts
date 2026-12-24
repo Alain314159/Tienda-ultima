@@ -220,7 +220,13 @@ export function crearAccionDevolver(deps: DepsDevoluciones) {
         const permiteFraccion =
           !!it.ventaRapida ||
           productoLinea?.porPeso === true ||
-          esCantidadFraccionaria(q(n(it.cantidad) + n(it.cantidadDevuelta ?? 0)));
+          esCantidadFraccionaria(q(n(it.cantidad) + n(it.cantidadDevuelta ?? 0))) ||
+          // Resto fraccionario: se vendió entero por peso (2 lb), ya
+          // se devolvió una fracción (1.5) y quedan 0.5; si el
+          // producto dejó de marcarse por peso, ese resto tiene que
+          // poder devolverse igual, no quedar atrapado.
+          esCantidadFraccionaria(restante) ||
+          esCantidadFraccionaria(n(it.cantidadDevuelta ?? 0));
         const rCantidad = normalizarCantidadVenta(cantidadPedida, permiteFraccion);
         if (!rCantidad.ok) {
           throw new Error(

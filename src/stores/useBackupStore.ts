@@ -568,7 +568,7 @@ export const useBackupStore = defineStore('backup', () => {
         if (val.avisos && val.avisos.length) console.warn('Import con avisos:', val.avisos);
         _datosImport = d as unknown as Respaldo;
 
-        const { usarStores, crearPreview, tablasAusentes } = await import('./importacion.js');
+        const { usarStores, crearPreview, tablasAusentes, copiaSinPasivos } = await import('./importacion.js');
         importPreview.value = crearPreview(d as unknown as Respaldo, usarStores());
 
         let adv = '';
@@ -594,6 +594,19 @@ export const useBackupStore = defineStore('backup', () => {
             '⚠ El archivo NO trae: ' +
             ausentes.join(', ') +
             '.\nEsas tablas quedarán VACÍAS al importar.' +
+            (adv ? '\n\n' + adv : '');
+        }
+        // Copia de una versión anterior a «Proveedores y gastos
+        // fijos»: no trae pasivos y NO se borran los de este teléfono
+        // (se conservan al importar). Se avisa con el conteo real
+        // antes de confirmar, no en silencio.
+        if (copiaSinPasivos(d)) {
+          const locales = await db.pasivos.count().catch(() => 0);
+          adv =
+            '⚠ Esta copia es de una versión anterior y no trae «Proveedores y gastos fijos». ' +
+            (locales > 0
+              ? 'Se conservarán las ' + locales + ' cuentas por pagar y gastos fijos de este teléfono: no se borrarán.'
+              : 'En este teléfono no hay cuentas por pagar ni gastos fijos que conservar.') +
             (adv ? '\n\n' + adv : '');
         }
         // Ajustes del respaldo que se ignorarán (p. ej. el PIN, que nunca se
@@ -729,7 +742,7 @@ export const useBackupStore = defineStore('backup', () => {
       msg:
         '¿Reemplazar los datos con la copia automática de este teléfono del ' +
         fmtFH(ultimoBackup.value?.fecha || '') +
-        '? Lo restaurado gana todos los conflictos y lo que la copia no trae se borraría también en la nube y en el otro teléfono. Después de restaurar, la sincronización queda en pausa hasta que la reanudes desde «Nube y cuenta».',
+        '? Lo restaurado gana todos los conflictos y lo que la copia no trae se borraría también en la nube y en el otro teléfono (si la copia es anterior a «Proveedores y gastos fijos», esas cuentas se conservan). Después de restaurar, la sincronización queda en pausa hasta que la reanudes desde «Nube y cuenta».',
       onOk: async () => {
         if (!ultimoBackup.value) return;
         const datos = await resolverDatosBackupAuto(ultimoBackup.value.value);
@@ -776,7 +789,7 @@ export const useBackupStore = defineStore('backup', () => {
       msg:
         '¿Restaurar los datos de antes de la última importación (' +
         fmtFH(rec.fecha || '') +
-        ')? Lo restaurado gana todos los conflictos y lo que ese respaldo no trae se borraría también en la nube y en el otro teléfono. Después de restaurar, la sincronización queda en pausa hasta que la reanudes desde «Nube y cuenta».',
+        ')? Lo restaurado gana todos los conflictos y lo que ese respaldo no trae se borraría también en la nube y en el otro teléfono (si el respaldo es anterior a «Proveedores y gastos fijos», esas cuentas se conservan). Después de restaurar, la sincronización queda en pausa hasta que la reanudes desde «Nube y cuenta».',
       onOk: async () => {
         // Oleada 1, punto 5: el valor puede ser el sobre cifrado
         // nuevo o una copia vieja en claro; resolverDatosBackupAuto

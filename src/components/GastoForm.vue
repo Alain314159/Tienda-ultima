@@ -147,6 +147,7 @@ import {
   verificarEspejo,
 } from '../services/diarioIntencion';
 import { n, m } from '../utils/numero';
+import { assertGastoNoVinculadoPasivo, esGastoDeDeuda, ERROR_GASTO_PASIVO } from '../services/gastoPasivo';
 
 defineOptions({ name: 'GastoForm' });
 
@@ -334,10 +335,23 @@ async function guardarGasto(modo?: 'bolsillo') {
       movIdDespues = o.movId || null;
       await db.transaction(
         'rw',
-        [db.gastos, db.movCaja, db.cambios, db.ventas, db.compras, db.capital, db.socios, db.retiros, db.config],
+        [
+          db.gastos,
+          db.movCaja,
+          db.cambios,
+          db.ventas,
+          db.compras,
+          db.capital,
+          db.socios,
+          db.retiros,
+          db.config,
+          db.pasivos,
+        ],
         async () => {
           const oFresco = await db.gastos.get(o.id);
           if (!oFresco) throw new Error('Ese gasto ya no existe: pudo borrarse en otro teléfono.');
+          // Devengado de una deuda a proveedor: no editable desde Caja.
+          await assertGastoNoVinculadoPasivo(o.id);
           const aporteId = oFresco.aporteId || null;
           aporteIdDespues = aporteId;
           // Bolsillo: el aporte cubre el gasto, no hay saldo que
@@ -633,6 +647,10 @@ async function deshacerGastoCreado(foto: { id: string; monto: number; concepto: 
 function editarGasto(id: string) {
   const g = gastosStore.gastos.find((x) => x.id === id);
   if (!g) return;
+  if (esGastoDeDeuda(g)) {
+    toastMsg(ERROR_GASTO_PASIVO, TOAST.WARN);
+    return;
+  }
   gastoForm.value = {
     editId: g.id,
     fecha: g.fecha ? fechaLocal(g.fecha) : hoyLocal(),
@@ -659,6 +677,10 @@ function editarGasto(id: string) {
 function repetirGasto(id: string) {
   const g = gastosStore.gastos.find((x) => x.id === id);
   if (!g) return;
+  if (esGastoDeDeuda(g)) {
+    toastMsg(ERROR_GASTO_PASIVO, TOAST.WARN);
+    return;
+  }
   gastoForm.value = {
     editId: '',
     fecha: hoyLocal(),
@@ -692,6 +714,10 @@ function repetirGasto(id: string) {
 function eliminarGasto(id: string) {
   const g = gastosStore.gastos.find((x) => x.id === id);
   if (!g) return;
+  if (esGastoDeDeuda(g)) {
+    toastMsg(ERROR_GASTO_PASIVO, TOAST.WARN);
+    return;
+  }
   // E3 (lote C2): borrar un gasto de un período cerrado también es
   // reescribir historia cerrada (los grupos cerrados ni ofrecen el botón).
   try {
@@ -707,7 +733,8 @@ function eliminarGasto(id: string) {
       tono: 'bad',
       msg: 'Eliminar "' + g.concepto + '" por ' + fmt(g.monto) + '?',
       onOk: async () => {
-        await db.transaction('rw', [db.gastos, db.movCaja, db.capital, db.cambios], async () => {
+        await db.transaction('rw', [db.gastos, db.movCaja, db.capital, db.cambios, db.pasivos], async () => {
+          await assertGastoNoVinculadoPasivo(id);
           const fresco = await db.gastos.get(id);
           await db.gastos.delete(id);
           const movId = fresco?.movId || g.movId;

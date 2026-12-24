@@ -276,7 +276,7 @@
         <b>{{ fmt(resumenHoyCaja.ventasMonto) }} ({{ resumenHoyCaja.ventasNum }})</b>
       </div>
       <div class="row">
-        <span>Gastos de hoy</span>
+        <span>Gastos registrados hoy</span>
         <b class="neg">{{ fmt(resumenHoyCaja.gastosMonto) }}</b>
       </div>
       <div class="row">
@@ -286,6 +286,10 @@
       <div class="row">
         <span>Por cobrar a clientes (fiados)</span>
         <b>{{ fmt(porCobrarDisponible) }}</b>
+      </div>
+      <div class="row">
+        <span>Por pagar a proveedores</span>
+        <b class="neg">{{ fmt(pasivosStore.totalPorPagar) }}</b>
       </div>
       <div class="row">
         <span>Efectivo en caja</span>
@@ -323,8 +327,8 @@
         <button class="btn ghost u-2a0ca835" @click="copiarCierreDia">Copiar cierre del día</button>
       </div>
       <p class="muted u-0fedcf94">
-        El texto lleva ventas, gastos, abonos, lo por cobrar, el efectivo en caja, el arqueo y la copia fuera. Tú eliges
-        a quién se lo envías.
+        El texto lleva ventas, gastos registrados, abonos, lo por cobrar, lo por pagar a proveedores, el efectivo en
+        caja, el arqueo y la copia fuera. Tú eliges a quién se lo envías.
       </p>
     </div>
 
@@ -540,38 +544,50 @@
           >
             Corregir
           </button>
+          <!-- Devengado de una deuda: en Caja no se edita, elimina ni
+               reclasifica; se redirige a Proveedores. -->
           <button
-            v-if="it.gastoId && it.gastoCorregible"
+            v-if="it.gastoPasivoId"
             class="link-btn"
-            @click="abrirNoEraGasto(it.gastoId)"
-            :aria-label="'No era gasto: ' + it.titulo"
+            @click="irAProveedores"
+            :aria-label="'Ver en Proveedores: ' + it.titulo"
           >
-            No era gasto
+            Ver en Proveedores
           </button>
-          <button
-            v-if="it.gastoId"
-            class="link-btn"
-            @click="repetirGastoHistorial(it.gastoId)"
-            :aria-label="'Repetir gasto: ' + it.titulo"
-          >
-            Repetir
-          </button>
-          <button
-            v-if="it.gastoId"
-            class="icon-btn"
-            @click="editarGastoHistorial(it.gastoId)"
-            :aria-label="'Editar gasto: ' + it.titulo"
-          >
-            <icon name="edit" :size="15" :color="'var(--txt)'"></icon>
-          </button>
-          <button
-            v-if="it.gastoId"
-            class="icon-btn bad"
-            @click="eliminarGastoHistorial(it.gastoId)"
-            :aria-label="'Eliminar gasto: ' + it.titulo"
-          >
-            <icon name="trash" :size="15" color="var(--bad-d)"></icon>
-          </button>
+          <template v-else>
+            <button
+              v-if="it.gastoId && it.gastoCorregible"
+              class="link-btn"
+              @click="abrirNoEraGasto(it.gastoId)"
+              :aria-label="'No era gasto: ' + it.titulo"
+            >
+              No era gasto
+            </button>
+            <button
+              v-if="it.gastoId"
+              class="link-btn"
+              @click="repetirGastoHistorial(it.gastoId)"
+              :aria-label="'Repetir gasto: ' + it.titulo"
+            >
+              Repetir
+            </button>
+            <button
+              v-if="it.gastoId"
+              class="icon-btn"
+              @click="editarGastoHistorial(it.gastoId)"
+              :aria-label="'Editar gasto: ' + it.titulo"
+            >
+              <icon name="edit" :size="15" :color="'var(--txt)'"></icon>
+            </button>
+            <button
+              v-if="it.gastoId"
+              class="icon-btn bad"
+              @click="eliminarGastoHistorial(it.gastoId)"
+              :aria-label="'Eliminar gasto: ' + it.titulo"
+            >
+              <icon name="trash" :size="15" color="var(--bad-d)"></icon>
+            </button>
+          </template>
         </div>
       </div>
       <div v-if="histUnico.hayMas(historialFiltrado)" class="hist-mas">
@@ -823,7 +839,7 @@ import { mostrarError } from '../utils/errorClaro';
 import { db } from '../db';
 import { usePaginacion } from '../composables/usePaginacion';
 import { CUENTAS_EMPLEADOS_ACTIVO } from '../features';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { n, nDinero, m } from '../utils/numero';
 import { fmt, fmtFH, fmtFecha } from '../utils/formato';
 import { useCapitalStore } from '../stores/useCapitalStore';
@@ -842,6 +858,7 @@ import { useVentasStore } from '../stores/useVentasStore';
 import { useGastosStore } from '../stores/useGastosStore';
 import { useFiadosStore } from '../stores/useFiadosStore';
 import { useProductosStore } from '../stores/useProductosStore';
+import { usePasivosStore } from '../stores/usePasivosStore';
 import { recargarStoresRefs } from '../stores/recarga';
 import { reclasificarGastoACompra, reclasificarGastoARetiro } from '../services/reclasificarGasto';
 import type { Cierre, Gasto } from '../types';
@@ -925,6 +942,16 @@ const turnosStore = useTurnosDormido();
 const gastosStore = useGastosStore();
 const fiadosStore = useFiadosStore();
 const productosStore = useProductosStore();
+const pasivosStore = usePasivosStore();
+let routerCaja: ReturnType<typeof useRouter> | null = null;
+try {
+  routerCaja = useRouter();
+} catch {
+  // Sin router (tests que montan la vista suelta).
+}
+function irAProveedores() {
+  void routerCaja?.push({ name: 'proveedores' });
+}
 
 const sec = 'caja';
 const cfg = configStore.cfg;
@@ -985,6 +1012,7 @@ onMounted(async () => {
       sociosStore.cargas.socios.asegurar(),
       sociosStore.cargas.distribuciones.asegurar(),
       gastosStore.asegurarGastos(),
+      pasivosStore.asegurarPasivos(),
       cierresStore.asegurarCierres(),
       fiadosStore.asegurarFiados(),
       cajaStore.asegurarArqueos(),
@@ -1109,6 +1137,7 @@ function textoCierreDia(): string {
     gastosMonto: resumenHoyCaja.value.gastosMonto,
     abonosMonto: resumenHoyCaja.value.abonosMonto,
     porCobrar: porCobrarDisponible.value,
+    porPagarProveedores: pasivosStore.totalPorPagar,
     efectivoCaja: cajaStore.saldoCaja,
     arqueo: arqueoHoy.value
       ? {

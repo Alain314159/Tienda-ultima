@@ -181,7 +181,7 @@ describe('generarTextoCierreDia', () => {
     expect(texto).toContain('*LA ESQUINA*');
     expect(texto).toContain('_Cierre del día · 24/12/26 21:30_');
     expect(texto).toContain('Ventas de hoy: $12,400.00 (38 ventas)');
-    expect(texto).toContain('Gastos de hoy: $900.00');
+    expect(texto).toContain('Gastos registrados hoy: $900.00');
     expect(texto).toContain('Abonos cobrados hoy: $1,500.00');
     expect(texto).toContain('Por cobrar a clientes: $6,200.00');
     expect(texto).toContain('*Efectivo en caja: $18,750.00*');

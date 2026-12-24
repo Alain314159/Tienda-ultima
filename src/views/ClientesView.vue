@@ -319,7 +319,7 @@
 import { ref, computed, onMounted, watch } from 'vue';
 import { CUENTAS_EMPLEADOS_ACTIVO } from '../features';
 import { useRoute, useRouter } from 'vue-router';
-import { n } from '../utils/numero';
+import { nDinero } from '../utils/numero';
 import { fmt, fmtFH } from '../utils/formato';
 import { generarTextoRecordatorioCliente } from '../utils/whatsapp';
 import type { Cliente, Fiado } from '../types';
@@ -562,7 +562,7 @@ async function guardarEdicion() {
   const limiteTexto = edicion.value.limiteCredito.trim();
   let limite: number | null = null;
   if (limiteTexto !== '') {
-    const valor = n(limiteTexto);
+    const valor = nDinero(limiteTexto);
     if (!isFinite(valor) || valor < 0) {
       toastMsg('El límite de crédito debe ser un número mayor que 0 (o vacío = sin límite)', TOAST.BAD);
       return;

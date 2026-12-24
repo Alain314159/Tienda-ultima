@@ -1051,11 +1051,20 @@ export async function aplicarRemotas(
         if (f.tabla === 'pasivos' && !f.borrado) {
           const remotoGana = ganaRemoto(f.ts, f.dispositivo, tsLocal, dispLocal);
           const fusion = fusionarPasivo(local, conDatos(f), remotoGana);
-          if (mismoContenido(fusion.fila, local)) {
+          // Recurrente cubierto en los dos teléfonos: el aviso nace
+          // aquí aunque la fila fusionada sea la remota ganadora
+          // (camino genérico) — si no, el duplicado entraba en
+          // silencio. Solo se avisa la primera vez: la marca queda
+          // en la fila y en Proveedores hasta marcarla revisada.
+          const avisoCicloNuevo =
+            fusion.avisoCicloDuplicado && local.avisoCicloDuplicado !== fusion.avisoCicloDuplicado
+              ? fusion.avisoCicloDuplicado
+              : null;
+          if (mismoContenido(fusion.fila, local) && !avisoCicloNuevo) {
             res.ignorados++;
             continue;
           }
-          if (!remotoGana || !mismoContenido(fusion.fila, conDatos(f))) {
+          if (!remotoGana || !mismoContenido(fusion.fila, conDatos(f)) || avisoCicloNuevo) {
             await tabla.put(fusion.fila);
             const entradaFusion: Cambio = {
               tabla: 'pasivos',
@@ -1081,6 +1090,13 @@ export async function aplicarRemotas(
               res.avisos.push(
                 `La deuda con ${String(fusion.fila.acreedor ?? '')} se pagó de más entre los dos teléfonos: ` +
                   `sobran ${fusion.sobrepago} a favor de la tienda.`
+              );
+            }
+            if (avisoCicloNuevo) {
+              res.avisos.push(
+                `El gasto fijo «${String(fusion.fila.acreedor ?? '')}» se cubrió en los dos teléfonos ` +
+                  `(ciclo ${avisoCicloNuevo.split('|')[0]}): revisa en Caja si fue el mismo pago registrado ` +
+                  'dos veces y elimina el gasto que sobre. Queda marcado en «Proveedores y gastos fijos».'
               );
             }
             continue;

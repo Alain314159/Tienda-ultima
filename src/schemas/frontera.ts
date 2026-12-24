@@ -266,6 +266,19 @@ const prorrogasSchema = z
   )
   .check(z.maxLength(MAX_DETALLES));
 
+/** Ciclos cubiertos de un gasto fijo (detección de duplicado entre teléfonos). */
+const ciclosPasivoSchema = z
+  .array(
+    z.looseObject({
+      ciclo: fechaTexto(),
+      accion: enumerado(['pagado', 'saltado']),
+      gastoId: opcional(idTexto()),
+      monto: opcional(dinero()),
+      fecha: opcional(fechaTexto()),
+    })
+  )
+  .check(z.maxLength(MAX_DETALLES));
+
 /** Conteo de billetes: denominación canónica > 0, conteo entero ≥ 0. */
 const billetesSchema = z.record(z.string(), enteroNoNeg()).check(
   z.refine((v) => {
@@ -303,6 +316,7 @@ type TipoCampo =
   | 'devoluciones'
   | 'prorrogas'
   | 'lotesUsados'
+  | 'ciclosPasivo'
   | `enum:${string}`;
 
 interface EspecFrontera {
@@ -369,6 +383,8 @@ function esquemaDeTipo(tipo: TipoCampo): z.ZodMiniType {
       return prorrogasSchema;
     case 'lotesUsados':
       return lotesUsadosSchema;
+    case 'ciclosPasivo':
+      return ciclosPasivoSchema;
     default:
       return texto();
   }
@@ -578,6 +594,9 @@ const ESPEC_FRONTERA: Record<string, EspecFrontera> = {
       movId: 'id',
       migrado: 'bool',
       aporteId: 'id',
+      pasivoId: 'id',
+      origenPasivo: 'enum:deuda|recurrente',
+      cicloPasivo: 'fecha',
       correcciones: 'correcciones',
     },
   },
@@ -604,6 +623,10 @@ const ESPEC_FRONTERA: Record<string, EspecFrontera> = {
       activo: 'bool',
       ultimoCiclo: 'fecha',
       ultimoGastoId: 'id',
+      ultimoCicloAccion: 'enum:pagado|saltado',
+      ciclosCubiertos: 'ciclosPasivo',
+      avisoCicloDuplicado: 'textoVacioOk',
+      cicloDuplicadoRevisado: 'textoVacioOk',
     },
   },
   turnos: {

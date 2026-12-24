@@ -14,6 +14,12 @@ export interface PasoCambioTelefono {
 
 export const PASOS_CAMBIO_TELEFONO: PasoCambioTelefono[] = [
   {
+    id: 'actualizar',
+    titulo: 'Actualiza Tienda Pro en los dos teléfonos antes de empezar',
+    detalle:
+      'Abre la app en el viejo y en el nuevo y deja que se actualice a la última versión en ambos. Una versión anterior no conoce «Proveedores y gastos fijos»: su copia y su sincronización no traen las cuentas por pagar ni los gastos fijos, y mezclar versiones puede dejarlos fuera. Actualizar primero es lo que hace que todo viaje.',
+  },
+  {
     id: 'cerrar-dia',
     titulo: 'Termina el día en el teléfono viejo',
     detalle:
@@ -50,7 +56,7 @@ export const PASOS_CAMBIO_TELEFONO: PasoCambioTelefono[] = [
     id: 'verificar',
     titulo: 'Verifica antes de vender en el nuevo',
     detalle:
-      'Compara en los dos teléfonos: saldo de caja, total por cobrar en fiados, existencia de tres productos conocidos y la última venta. Si algo difiere, no borres nada del viejo y repite la exportación.',
+      'Compara en los dos teléfonos: saldo de caja, total por cobrar en fiados, total por pagar a proveedores y el próximo gasto fijo en «Proveedores y gastos fijos», existencia de tres productos conocidos y la última venta. Si algo difiere, no borres nada del viejo y repite la exportación.',
   },
   {
     id: 'viejo',
