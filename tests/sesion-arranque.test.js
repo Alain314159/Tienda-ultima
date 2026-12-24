@@ -65,7 +65,9 @@ describe('arranque en frío: indicador desde el estado guardado, sin esperar red
     // Sin restaurar contra la red: el correo sale de lo guardado.
     expect(nube.sesionCorreo).toBeNull();
     expect(nube.sesionGuardadaCorreo).toBe('dueno@example.com');
-    nube.ultimaSync = new Date().toISOString();
+    // Un minuto atrás: «ahora» exacto puede quedar en el futuro del
+    // reloj que el componente capturó y fmtUltimaSync lo pinta con fecha.
+    nube.ultimaSync = new Date(Date.now() - 60000).toISOString();
     expect(nube.estado).toBe('al-dia');
     const w = mount(SyncIndicador, { props: { online: true } });
     expect(w.attributes('data-estado')).toBe('al-dia');
