@@ -14,7 +14,7 @@
  * - Una deuda con pagos no se elimina (el dinero ya salió y su
  *   espejo vive en caja); sin pagos se elimina con su gasto.
  */
-import { defineStore } from 'pinia';
+import { defineStore, getActivePinia } from 'pinia';
 import { ref, computed } from 'vue';
 import type { CicloPasivo, Gasto, Pasivo, PeriodicidadPasivo } from '../types';
 import {
@@ -37,6 +37,7 @@ import { programarRegeneracionAsientos, type RefAfectado } from '../services/lib
 import { idMovDeGasto } from '../services/diarioIntencion';
 import { useConfigStore } from './useConfigStore';
 import { crearRegistroCargas } from './cargaPerezosa';
+import { registrarCargaPasivos } from './registroCargaPasivos';
 
 export interface DatosDeudaProveedor {
   acreedor: string;
@@ -91,6 +92,26 @@ function conCicloCubierto(p: Pasivo, ciclo: CicloPasivo): CicloPasivo[] {
     (c) => c.ciclo === ciclo.ciclo && c.accion === ciclo.accion && (c.gastoId || null) === (ciclo.gastoId || null)
   );
   return (ya ? previos : [...previos, ciclo]).slice(-MAX_CICLOS_CUBIERTOS);
+}
+
+/** Claves de aviso de ciclo duplicado guardadas en un campo (`;`). */
+function clavesAvisoCiclo(valor: string | null | undefined): string[] {
+  return typeof valor === 'string'
+    ? valor
+        .split(';')
+        .map((c) => c.trim())
+        .filter(Boolean)
+    : [];
+}
+
+/** Une claves de aviso sin duplicar, ordenadas por ciclo. */
+function unirClavesAviso(...listas: string[][]): string | null {
+  const claves = [...new Set(listas.flat())].sort((a, b) => {
+    const ca = a.split('|')[0];
+    const cb = b.split('|')[0];
+    return ca < cb ? -1 : ca > cb ? 1 : a < b ? -1 : a > b ? 1 : 0;
+  });
+  return claves.length > 0 ? claves.join(';') : null;
 }
 
 function diaValido(dia: string | null | undefined, mensaje: string): string {
@@ -425,9 +446,10 @@ export const usePasivosStore = defineStore('pasivos', () => {
   }
 
   /**
-   * Marca revisado el aviso de ciclo duplicado (el dueño ya comprobó
-   * en Caja si fue el mismo pago y corrigió el gasto que sobraba).
-   * La clave queda guardada para que la fusión no lo reavise.
+   * Marca revisado el aviso de ciclos duplicados (el dueño ya
+   * comprobó en Caja si fue el mismo pago y corrigió el gasto que
+   * sobraba). Todas las claves del aviso se ACUMULAN en las ya
+   * revisadas para que la fusión no reavise ningún ciclo.
    */
   async function marcarCicloDuplicadoRevisado(id: string): Promise<Pasivo> {
     let resultado: Pasivo | null = null;
@@ -436,7 +458,10 @@ export const usePasivosStore = defineStore('pasivos', () => {
       if (!fresco || !esRecurrente(fresco)) throw new Error('Este gasto fijo ya no existe.');
       resultado = {
         ...fresco,
-        cicloDuplicadoRevisado: fresco.avisoCicloDuplicado || fresco.cicloDuplicadoRevisado || null,
+        cicloDuplicadoRevisado: unirClavesAviso(
+          clavesAvisoCiclo(fresco.cicloDuplicadoRevisado),
+          clavesAvisoCiclo(fresco.avisoCicloDuplicado)
+        ),
         avisoCicloDuplicado: null,
       };
       await P(db.pasivos, resultado);
@@ -453,6 +478,23 @@ export const usePasivosStore = defineStore('pasivos', () => {
       await db.pasivos.delete(id);
     });
     await cargarPasivos();
+  }
+
+  // `recarga.ts` refresca esta tabla tras sync/importación sin
+  // importarla (rompería el ciclo recarga ↔ este store): el store se
+  // anota en el registro de su Pinia al crearse.
+  const piniaActiva = getActivePinia();
+  if (piniaActiva) {
+    registrarCargaPasivos(piniaActiva, {
+      cargar: cargarPasivos,
+      asegurar: cargas.pasivos.asegurar,
+      carga: {
+        get cargado() {
+          return cargas.pasivos.cargado.value;
+        },
+        invalidar: () => cargas.pasivos.invalidar(),
+      },
+    });
   }
 
   return {

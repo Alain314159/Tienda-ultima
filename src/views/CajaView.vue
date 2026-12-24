@@ -520,7 +520,7 @@
             : 'Aún no hay movimientos en caja.'
         }}
       </div>
-      <div v-for="it in historialMostrado" :key="it.id" class="item" :id="'ref-' + it.refId">
+      <div v-for="it in historialMostrado" :key="it.id" class="item item-historial-caja" :id="'ref-' + it.refId">
         <div class="info">
           <div class="nm">
             <span class="badge arch">{{ it.tipo }}</span> {{ it.titulo }}

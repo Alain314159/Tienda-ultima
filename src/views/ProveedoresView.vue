@@ -171,9 +171,8 @@
           >
         </div>
         <div v-if="r.avisoCicloDuplicado" class="info-box" role="alert">
-          Ojo: el ciclo del {{ fmtFecha(r.avisoCicloDuplicado.split('|')[0] + 'T12:00:00') }} se cubrió en los dos
-          teléfonos. Si fue el mismo pago registrado dos veces, elimina en Caja el gasto que sobre; si de verdad se pagó
-          dos veces, déjalo así.
+          Ojo: {{ textoAvisoCicloDuplicado(r) }} en los dos teléfonos. Si fue el mismo pago registrado dos veces,
+          elimina en Caja el gasto que sobre; si de verdad se pagó dos veces, déjalo así.
           <button class="btn ghost" :disabled="guardando" @click="marcarRevisado(r)">Ya lo revisé</button>
         </div>
         <div v-if="r.activo !== false" class="acciones">
@@ -249,6 +248,18 @@ function textoEstado(p: Pasivo): string {
   if (e === 'vencido') return 'Vencida';
   if (e === 'proximo') return 'Por vencer';
   return p.vencimiento ? 'Al día' : 'Sin vencimiento';
+}
+
+/** Nombra TODOS los ciclos duplicados sin revisar, no solo el último. */
+function textoAvisoCicloDuplicado(p: Pasivo): string {
+  const fechas = (p.avisoCicloDuplicado || '')
+    .split(';')
+    .map((clave) => clave.split('|')[0])
+    .filter(Boolean)
+    .map((ciclo) => fmtFecha(ciclo + 'T12:00:00'));
+  if (fechas.length <= 1) return 'el ciclo del ' + (fechas[0] || '') + ' se cubrió';
+  const lista = fechas.map((f) => 'del ' + f);
+  return 'los ciclos ' + lista.slice(0, -1).join(', ') + ' y ' + lista[lista.length - 1] + ' se cubrieron';
 }
 
 async function ejecutar(accion: () => Promise<void>, mensaje: string) {
@@ -371,6 +382,7 @@ function confirmarEliminarRecurrente(r: Pasivo) {
   flex-direction: column;
   gap: 0.15rem;
 }
+
 .resumen-etiqueta {
   color: var(--mut);
   font-size: 0.82rem;
@@ -378,16 +390,19 @@ function confirmarEliminarRecurrente(r: Pasivo) {
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
+
 .resumen-total {
   font-size: 1.9rem;
   letter-spacing: -0.03em;
 }
+
 .resumen-fila {
   display: flex;
   flex-wrap: wrap;
   gap: 0.45rem;
   margin: 0.55rem 0;
 }
+
 .obligacion {
   border: 1px solid var(--brd);
   border-left: 0.35rem solid var(--brd);
@@ -396,33 +411,40 @@ function confirmarEliminarRecurrente(r: Pasivo) {
   margin-top: 0.75rem;
   background: var(--card);
 }
+
 .obligacion.es-vencida {
   border-left-color: #b91c1c;
 }
+
 .obligacion.es-proxima {
   border-left-color: #b45309;
 }
+
 .obligacion-cab {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
   gap: 0.75rem;
 }
+
 .det {
   color: var(--mut);
   font-size: 0.9rem;
   margin-top: 0.25rem;
 }
+
 .nm {
   font-weight: 800;
   letter-spacing: -0.01em;
 }
+
 .pagos {
   margin: 0.45rem 0 0;
   padding-left: 1.1rem;
   color: var(--mut);
   font-size: 0.88rem;
 }
+
 .acciones,
 .acciones-secundarias {
   margin-top: 0.65rem;

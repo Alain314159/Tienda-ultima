@@ -104,11 +104,13 @@ export interface Pasivo {
   /** Historial acotado de ciclos cubiertos (detección de duplicados). */
   ciclosCubiertos?: CicloPasivo[];
   /**
-   * Aviso vivo de ciclo cubierto dos veces entre dos teléfonos,
-   * detectado al fusionar: clave `ciclo|gastoId,gastoId` (o
-   * `ciclo|pagado+saltado`). Se muestra en Proveedores hasta que el
-   * dueño lo marca revisado; la clave revisada queda en
-   * `cicloDuplicadoRevisado` para que la fusión no lo reavise.
+   * Aviso vivo de ciclos cubiertos dos veces entre dos teléfonos,
+   * detectado al fusionar: una clave `ciclo|gastoId,gastoId` (o
+   * `ciclo|pagado+saltado`) por cada ciclo duplicado sin revisar,
+   * separadas por `;` cuando son varios. Se muestra en Proveedores
+   * hasta que el dueño lo marca revisado; las claves revisadas se
+   * acumulan en `cicloDuplicadoRevisado` (también separadas por `;`)
+   * para que la fusión no reavise ningún ciclo.
    */
   avisoCicloDuplicado?: string | null;
   cicloDuplicadoRevisado?: string | null;

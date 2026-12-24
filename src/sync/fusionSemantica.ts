@@ -201,10 +201,11 @@ export interface FusionPasivo {
   /** Lo pagado por encima del total entre los dos teléfonos. */
   sobrepago: number;
   /**
-   * Recurrente: el mismo ciclo se cubrió en los dos teléfonos (dos
-   * pagos, o pago en uno y salto en el otro). Clave del aviso ya
-   * guardada en la fila (`avisoCicloDuplicado`); null si no hay
-   * duplicado o si el dueño ya lo marcó revisado.
+   * Recurrente: ciclos cubiertos en los dos teléfonos (dos pagos, o
+   * pago en uno y salto en el otro) que el dueño aún no revisó.
+   * Claves del aviso ya guardadas en la fila (`avisoCicloDuplicado`,
+   * separadas por `;` si son varios ciclos); null si no hay
+   * duplicado sin revisar.
    */
   avisoCicloDuplicado?: string | null;
 }
@@ -230,15 +231,39 @@ function ciclosDe(fila: Fila): Fila[] {
   return ciclos;
 }
 
+/** Claves de aviso de ciclo duplicado guardadas en un campo (`;`). */
+function clavesAvisoCiclo(valor: unknown): string[] {
+  return typeof valor === 'string'
+    ? valor
+        .split(';')
+        .map((c) => c.trim())
+        .filter(Boolean)
+    : [];
+}
+
+/** Claves ordenadas por ciclo y luego por clave: mismo texto en ambos teléfonos. */
+function ordenarClavesAviso(claves: Iterable<string>): string[] {
+  return [...new Set(claves)].sort((a, b) => {
+    const ca = a.split('|')[0];
+    const cb = b.split('|')[0];
+    return ca < cb ? -1 : ca > cb ? 1 : a < b ? -1 : a > b ? 1 : 0;
+  });
+}
+
 /**
  * Fusiona dos versiones de un gasto fijo. El LWW por fila perdía el
  * gesto del otro teléfono: si ambos pagaron el mismo ciclo sin
  * conexión, quedaban dos gastos de caja por un solo alquiler y
  * nadie avisaba. Aquí los ciclos cubiertos se unen, el vencimiento
- * no retrocede y el ciclo cubierto dos veces queda marcado en la
- * fila (`avisoCicloDuplicado`) para avisar en sync y en Proveedores
- * hasta que el dueño lo revise. No se borra ningún gasto: puede que
- * de verdad se pagara dos veces, y eso lo decide el dueño en Caja.
+ * no retrocede y TODOS los ciclos cubiertos dos veces quedan
+ * marcados en la fila (`avisoCicloDuplicado`, claves separadas por
+ * `;`) para avisar en sync y en Proveedores hasta que el dueño los
+ * revise: guardar solo el último escondía los duplicados anteriores
+ * (segunda revisión). Un aviso ya guardado sobrevive aunque su ciclo
+ * salga del historial acotado, y las claves revisadas de ambos
+ * teléfonos se unen para no reavisar lo ya revisado. No se borra
+ * ningún gasto: puede que de verdad se pagara dos veces, y eso lo
+ * decide el dueño en Caja.
  */
 function fusionarRecurrente(local: Fila, remoto: Fila, remotoGana: boolean): FusionPasivo {
   const ganadora = remotoGana ? remoto : local;
@@ -250,27 +275,36 @@ function fusionarRecurrente(local: Fila, remoto: Fila, remotoGana: boolean): Fus
   const ciclos = [...porClave.values()].sort((a, b) =>
     String(a.ciclo) < String(b.ciclo) ? -1 : String(a.ciclo) > String(b.ciclo) ? 1 : 0
   );
-  // Duplicado: un ciclo con dos pagos distintos, o pagado y saltado.
-  let claveAviso: string | null = null;
+  // Duplicados: cada ciclo con dos pagos distintos, o pagado y
+  // saltado, aporta su clave. Se conservan TODAS, no solo la última.
+  const clavesDuplicadas = new Set<string>();
   const porCiclo = new Map<string, Fila[]>();
   for (const c of ciclos) {
     const arr = porCiclo.get(String(c.ciclo)) ?? [];
     arr.push(c);
     porCiclo.set(String(c.ciclo), arr);
   }
-  for (const [ciclo, arr] of [...porCiclo.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
+  for (const [ciclo, arr] of porCiclo) {
     const gastos = [...new Set(arr.filter((c) => c.accion === 'pagado').map((c) => String(c.gastoId || '')))].filter(
       Boolean
     );
     const saltado = arr.some((c) => c.accion === 'saltado');
-    if (gastos.length > 1) claveAviso = ciclo + '|' + gastos.sort().join(',');
-    else if (gastos.length === 1 && saltado) claveAviso = ciclo + '|pagado+saltado';
+    if (gastos.length > 1) clavesDuplicadas.add(ciclo + '|' + gastos.sort().join(','));
+    else if (gastos.length === 1 && saltado) clavesDuplicadas.add(ciclo + '|pagado+saltado');
   }
-  const revisado =
-    (typeof ganadora.cicloDuplicadoRevisado === 'string' && ganadora.cicloDuplicadoRevisado) ||
-    (typeof perdedora.cicloDuplicadoRevisado === 'string' && perdedora.cicloDuplicadoRevisado) ||
-    null;
-  const aviso = claveAviso && claveAviso !== revisado ? claveAviso : null;
+  // Avisos ya guardados en cualquiera de las dos versiones: un ciclo
+  // duplicado cuyo rastro salió del historial acotado sigue sin
+  // revisar y no se pierde en la fusión.
+  for (const fila of [local, remoto]) {
+    for (const clave of clavesAvisoCiclo(fila.avisoCicloDuplicado)) clavesDuplicadas.add(clave);
+  }
+  const clavesRevisadas = new Set([
+    ...clavesAvisoCiclo(ganadora.cicloDuplicadoRevisado),
+    ...clavesAvisoCiclo(perdedora.cicloDuplicadoRevisado),
+  ]);
+  const sinRevisar = ordenarClavesAviso([...clavesDuplicadas].filter((c) => !clavesRevisadas.has(c)));
+  const aviso = sinRevisar.length > 0 ? sinRevisar.join(';') : null;
+  const revisado = clavesRevisadas.size > 0 ? ordenarClavesAviso(clavesRevisadas).join(';') : null;
   const ultimo = ciclos[ciclos.length - 1];
   const vencimientos = [ganadora.vencimiento, perdedora.vencimiento].filter(
     (v): v is string => typeof v === 'string' && v.length >= 10

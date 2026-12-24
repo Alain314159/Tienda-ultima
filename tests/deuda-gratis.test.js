@@ -71,7 +71,10 @@ describe('lista única de tablas', () => {
     expect(TABLAS_SINCRONIZABLES).toEqual(TABLAS_DATOS.filter((t) => t.sincronizable).map((t) => t.nombre));
     expect(TABLAS_RESPALDABLES).toEqual(TABLAS_DATOS.filter((t) => t.respaldable).map((t) => t.nombre));
     expect([...TABLAS_DATOS_RESPALDO]).toEqual([...TABLAS_RESPALDABLES]);
-    expect(tablasAusentes({})).toEqual([...TABLAS_RESPALDABLES]);
+    // `pasivos` ausente no se borra al importar (copia vieja: se
+    // conservan proveedores y gastos vinculados), así que no cuenta
+    // como ausente en el aviso previo.
+    expect(tablasAusentes({})).toEqual(TABLAS_RESPALDABLES.filter((t) => t !== 'pasivos'));
     expect([...TABLAS_EQUIPO].sort()).toEqual(['avisos', 'dispositivos', 'empleados', 'miembros']);
     for (const t of TABLAS_DATOS) expect(ETIQUETAS_TABLAS[t.nombre]).toBe(t.etiqueta);
     // Sin duplicados y en el orden histórico de recorrido del motor

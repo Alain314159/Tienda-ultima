@@ -34,7 +34,15 @@
  * creación de Pinia: el ciclo se rompe en este único punto y ningún otro
  * módulo tiene que cambiar. Los módulos se cachean tras el primer
  * import, así que la recarga repetida no re-evalúa nada.
+ *
+ * Excepción `pasivos`: su store sí importa este módulo (recarga
+ * gastos/movCaja tras pagar), así que resolverlo aquí con `import()`
+ * cerraba el ciclo recarga ↔ usePasivosStore que dependency-cruiser
+ * marca en CI. Esa entrada lee el registro de
+ * `registroCargaPasivos.ts`, donde el store se anota al crearse.
  */
+import { getActivePinia } from 'pinia';
+import { obtenerCargaPasivos } from './registroCargaPasivos';
 import { errorCargaInicio } from './cargaInicio';
 import { calcularAgregadosArranque } from './agregadosArranque';
 import { regenerarAsientos, regenerarAsientosPorRefs } from '../services/libroDiario';
@@ -179,11 +187,11 @@ const REGISTRO: Record<string, () => Promise<EntradaRecarga>> = {
     const s = useClientesStore();
     return { cargar: () => s.cargarClientes(), asegurar: () => s.asegurarClientes(), carga: s.cargas.clientes };
   },
-  pasivos: async () => {
-    const { usePasivosStore } = await import('./usePasivosStore');
-    const s = usePasivosStore();
-    return { cargar: () => s.cargarPasivos(), asegurar: () => s.asegurarPasivos(), carga: s.cargas.pasivos };
-  },
+  // Sin store creado en esta Pinia no hay memoria que refrescar:
+  // la primera vista que lo asegure lee la BD fresca (ver
+  // registroCargaPasivos.ts).
+  pasivos: async () =>
+    obtenerCargaPasivos(getActivePinia()) ?? { cargar: async () => undefined, asegurar: async () => undefined },
   // Avisos del jefe al empleado (Lote A10): la recarga tras cada sync
   // es lo que hace que la tarjeta aparezca en Ventas del empleado y
   // que el «visto» llegue a Equipo del jefe, por los dos caminos.

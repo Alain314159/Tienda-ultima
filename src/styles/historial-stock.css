@@ -160,6 +160,24 @@
   flex-shrink: 0;
 }
 
+/* Historial de Caja: monto + «No era gasto» + «Repetir» + editar +
+   eliminar no caben junto al texto a 390 px; sin envoltura, la
+   columna de texto se aplastaba a ancho cero (letra por renglón).
+   Las acciones bajan a su propia fila y el texto conserva ancho. */
+.item-historial-caja {
+  flex-wrap: wrap;
+}
+
+.item-historial-caja .info {
+  flex: 1 1 11rem;
+}
+
+.item-historial-caja .act-btns {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  margin-left: auto;
+}
+
 .hist-mas {
   padding: 0.55rem 0.9rem;
   text-align: center;

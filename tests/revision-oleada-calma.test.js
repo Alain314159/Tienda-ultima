@@ -9,6 +9,10 @@
  *   no reescribe un período cerrado; CSV exporta nota/unidad/porPeso;
  *   devolución del resto fraccionario; cierre del día con por pagar
  *   a proveedores y rótulos de Caja correctos.
+ * Segunda revisión (sobre 47ce38c): importar una copia vieja conserva
+ * pasivos Y sus gastos vinculados con espejos; el gasto huérfano de
+ * un pasivo inexistente tiene salida en Caja; el aviso de duplicados
+ * recurrentes nombra todos los ciclos no revisados.
  */
 import { describe, it, expect, beforeEach, afterAll, vi } from 'vitest';
 import 'fake-indexeddb/auto';
@@ -28,6 +32,8 @@ import { useBackupStore } from '../src/stores/useBackupStore';
 import { reclasificarGastoACompra, reclasificarGastoARetiro } from '../src/services/reclasificarGasto';
 import { fusionarPasivo } from '../src/sync/fusionSemantica';
 import { aplicarRemotas, obtenerCambiosDesde } from '../src/sync/motor';
+import { recargarTrasSync } from '../src/stores/recarga';
+import { pasivoDeGasto, esGastoHuerfanoPasivo } from '../src/services/gastoPasivo';
 import { instalarSeguimiento } from '../src/sync/seguimiento';
 import { PASOS_CAMBIO_TELEFONO } from '../src/services/cambioTelefono';
 import { tablasAusentes, copiaSinPasivos } from '../src/stores/importacion';
@@ -111,6 +117,10 @@ describe('P1 gasto vinculado a un pasivo', () => {
     expect(botones.some((t) => t.startsWith('Editar gasto:'))).toBe(false);
     expect(botones.some((t) => t.startsWith('Eliminar gasto:'))).toBe(false);
     expect(botones.some((t) => t.startsWith('No era gasto:'))).toBe(false);
+    await w
+      .findAll('button')
+      .find((b) => b.text() === 'Ver en Proveedores')
+      .trigger('click');
     // Rótulos del cierre del día: por pagar visible y gastos «registrados».
     expect(w.text()).toContain('Por pagar a proveedores');
     expect(w.text()).toContain('Gastos registrados hoy');
@@ -423,6 +433,301 @@ describe('P2 cierre del día', () => {
     expect(texto).toContain('Gastos registrados hoy: $300.00');
     expect(texto).toContain('Por cobrar a clientes: $50.00');
     expect(texto).toContain('Por pagar a proveedores: $900.00');
+  });
+});
+
+describe('segunda revisión: importar copia vieja conserva el vínculo completo', () => {
+  it('conserva pasivos, sus gastos vinculados y los espejos de caja de pagos y ciclos', async () => {
+    const s = usePasivosStore();
+    const deuda = await s.crearDeudaProveedor({ acreedor: 'Distribuidora Sur', monto: 300 });
+    const deudaPagada = await s.pagarDeuda(deuda.id, 100);
+    const movPagoDeuda = deudaPagada.pagos[0].movId;
+    const fijo = await s.crearRecurrente({
+      acreedor: 'Alquiler',
+      monto: 200,
+      periodicidad: 'mensual',
+      vencimiento: '2026-12-01',
+    });
+    const fijoPagado = await s.pagarRecurrente(fijo.id, 200);
+    const gastoFijo = await db.gastos.get(fijoPagado.ultimoGastoId);
+    // Gasto de un ciclo ya recortado del historial: el vínculo vive
+    // solo en gasto.pasivoId y también debe sobrevivir a la copia vieja.
+    await db.gastos.put({
+      id: 'g_fijo_viejo',
+      fecha: '2026-11-01T12:00:00.000Z',
+      categoria: 'Otros',
+      concepto: 'Alquiler',
+      monto: 200,
+      metodoPago: 'efectivo',
+      saleDeCaja: true,
+      movId: 'mc-g_fijo_viejo',
+      pasivoId: fijo.id,
+      origenPasivo: 'recurrente',
+      cicloPasivo: '2026-11-01',
+    });
+    await db.movCaja.put({
+      id: 'mc-g_fijo_viejo',
+      fecha: '2026-11-01T12:00:00.000Z',
+      tipo: 'egreso',
+      monto: 200,
+      concepto: 'Gasto: Otros - Alquiler',
+      metodoPago: 'efectivo',
+    });
+    // Aporte de bolsillo vinculado solo desde capital.gastoId (el
+    // gasto no trae aporteId): también forma parte del vínculo.
+    await db.capital.put({
+      id: 'cap_g_fijo_viejo',
+      fecha: '2026-11-01T12:00:00.000Z',
+      monto: 200,
+      nota: 'Alquiler de bolsillo',
+      socioId: null,
+      gastoId: 'g_fijo_viejo',
+    });
+
+    const ahora = new Date().toISOString();
+    await useBackupStore().importarData({
+      productos: [{ id: 'p_viejo', nombre: 'Arroz', precio: 10 }],
+      ventas: [],
+      gastos: [
+        {
+          id: 'g_viejo',
+          fecha: ahora,
+          categoria: 'Transporte',
+          concepto: 'Viaje anterior a la copia',
+          monto: 50,
+          metodoPago: 'efectivo',
+          saleDeCaja: true,
+          movId: 'mc-g_viejo',
+        },
+      ],
+      movCaja: [
+        {
+          id: 'mc-g_viejo',
+          fecha: ahora,
+          tipo: 'egreso',
+          monto: 50,
+          concepto: 'Gasto: Transporte - Viaje anterior a la copia',
+          metodoPago: 'efectivo',
+        },
+      ],
+    });
+
+    expect((await db.pasivos.toArray()).map((p) => p.id).sort()).toEqual([deuda.id, fijo.id].sort());
+    // La recarga tras importar refresca la memoria del store ya creado.
+    expect(s.pasivos.map((p) => p.id).sort()).toEqual([deuda.id, fijo.id].sort());
+    expect(saldoDePasivo(await db.pasivos.get(deuda.id))).toBe(200);
+    expect(await db.gastos.get(deuda.gastoId)).toMatchObject({ pasivoId: deuda.id, monto: 300 });
+    expect(await db.gastos.get(gastoFijo.id)).toMatchObject({ pasivoId: fijo.id, monto: 200 });
+    expect(await db.gastos.get('g_fijo_viejo')).toMatchObject({ pasivoId: fijo.id });
+    expect(await db.gastos.get('g_viejo')).toMatchObject({ monto: 50 });
+    expect(await db.movCaja.get(movPagoDeuda)).toMatchObject({ tipo: 'egreso', monto: 100 });
+    expect(await db.movCaja.get(gastoFijo.movId)).toMatchObject({ tipo: 'egreso', monto: 200 });
+    expect(await db.movCaja.get('mc-g_fijo_viejo')).toMatchObject({ tipo: 'egreso', monto: 200 });
+    expect(await db.movCaja.get('mc-g_viejo')).toMatchObject({ tipo: 'egreso', monto: 50 });
+    expect(await db.capital.get('cap_g_fijo_viejo')).toMatchObject({ gastoId: 'g_fijo_viejo', monto: 200 });
+  });
+});
+
+describe('segunda revisión: gasto huérfano de un pasivo inexistente', () => {
+  const huerfano = (id, concepto) => ({
+    id,
+    fecha: new Date().toISOString(),
+    categoria: 'Otros',
+    concepto,
+    monto: 300,
+    nota: 'Cuenta por pagar a Distribuidora Sur',
+    metodoPago: 'otro',
+    saleDeCaja: false,
+    movId: null,
+    pasivoId: 'pas_que_ya_no_existe',
+    origenPasivo: 'deuda',
+  });
+
+  it('en Caja no manda a Proveedores: ofrece editar, eliminar y «No era gasto»', async () => {
+    await db.gastos.put(huerfano('g_huerfano', 'Factura sin deuda'));
+    await useGastosStore().cargarGastos();
+    await usePasivosStore().cargarPasivos();
+    const w = mount(CajaView, { global: { components: { Icon: AppIcon }, stubs: { teleport: true } } });
+    await flushPromises();
+    await vi.waitFor(() => expect(w.text()).toContain('la cuenta por pagar ya no existe'));
+    expect(w.text()).not.toContain('Ver en Proveedores');
+    const botones = w.findAll('button').map((b) => b.attributes('aria-label') || b.text());
+    expect(botones.some((t) => t.startsWith('Editar gasto:'))).toBe(true);
+    expect(botones.some((t) => t.startsWith('Eliminar gasto:'))).toBe(true);
+    expect(botones.some((t) => t.startsWith('No era gasto:'))).toBe(true);
+    await w
+      .findAll('button')
+      .find((b) => b.text() === 'Repetir')
+      .trigger('click');
+    await flushPromises();
+    w.unmount();
+  });
+
+  it('se puede eliminar y reclasificar; al editarlo queda como gasto normal', async () => {
+    // Vínculo viejo sin marca en el gasto: vive solo en pasivo.gastoId
+    // y la guarda lo sigue reconociendo como deuda viva.
+    await db.pasivos.put({
+      id: 'pas_viejo',
+      tipo: 'proveedor',
+      fecha: new Date().toISOString(),
+      acreedor: 'Distribuidora Sur',
+      monto: 300,
+      gastoId: 'g_vinculo_viejo',
+      pagos: [],
+      pagadoTotal: 0,
+      saldoPendiente: 300,
+      pagado: false,
+    });
+    await db.gastos.put({
+      id: 'g_vinculo_viejo',
+      fecha: new Date().toISOString(),
+      categoria: 'Otros',
+      concepto: 'Factura vieja',
+      monto: 300,
+      metodoPago: 'otro',
+      saleDeCaja: false,
+      movId: null,
+    });
+    expect((await pasivoDeGasto('g_vinculo_viejo'))?.id).toBe('pas_viejo');
+    expect(await esGastoHuerfanoPasivo(await db.gastos.get('g_vinculo_viejo'))).toBe(false);
+    expect(await esGastoHuerfanoPasivo(huerfano('g_suelto', 'Suelto'))).toBe(true);
+
+    await db.gastos.bulkPut([
+      huerfano('g_huerfano_borrar', 'Factura para borrar'),
+      huerfano('g_huerfano_reclasificar', 'Factura para reclasificar'),
+      huerfano('g_huerfano_editar', 'Factura para editar'),
+    ]);
+    await useGastosStore().cargarGastos();
+    await usePasivosStore().cargarPasivos();
+
+    await useGastosStore().eliminarGasto('g_huerfano_borrar');
+    expect(await db.gastos.get('g_huerfano_borrar')).toBeUndefined();
+    await reclasificarGastoARetiro('g_huerfano_reclasificar');
+    expect(await db.gastos.get('g_huerfano_reclasificar')).toBeUndefined();
+
+    const w = mount(CajaView, { global: { components: { Icon: AppIcon }, stubs: { teleport: true } } });
+    await flushPromises();
+    await vi.waitFor(() =>
+      expect(w.find('[aria-label="Editar gasto: Otros · Factura para editar"]').exists()).toBe(true)
+    );
+    await w.find('[aria-label="Editar gasto: Otros · Factura para editar"]').trigger('click');
+    await vi.waitFor(() => expect(w.find('#gasto-monto').element.value).toBe('300'));
+    await w.find('#gasto-monto').setValue('350');
+    await w
+      .findAll('button')
+      .find((b) => b.text().trim() === 'Actualizar')
+      .trigger('click');
+    await vi.waitFor(async () => expect((await db.gastos.get('g_huerfano_editar'))?.monto).toBe(350));
+    const editado = await db.gastos.get('g_huerfano_editar');
+    expect(editado.pasivoId ?? null).toBeNull();
+    expect(editado.origenPasivo).toBeUndefined();
+    w.unmount();
+  });
+});
+
+describe('segunda revisión: aviso de duplicados de todos los ciclos no revisados', () => {
+  const base = {
+    id: 'pas1',
+    tipo: 'recurrente',
+    fecha: '2026-12-01T12:00:00.000Z',
+    acreedor: 'Alquiler',
+    monto: 200,
+    periodicidad: 'mensual',
+    vencimiento: '2027-03-01',
+    ultimoCiclo: '2027-02-01',
+    ultimoCicloAccion: 'pagado',
+  };
+  const ciclo = (fecha, accion, gastoId) => ({
+    ciclo: fecha,
+    accion,
+    gastoId,
+    ...(accion === 'pagado' ? { monto: 200, fecha: fecha + 'T10:00:00.000Z' } : {}),
+  });
+
+  it('fusionar conserva cada ciclo duplicado y solo calla los ya revisados', () => {
+    const local = {
+      ...base,
+      ultimoGastoId: 'gA2',
+      ciclosCubiertos: [ciclo('2027-01-01', 'pagado', 'gA1'), ciclo('2027-02-01', 'pagado', 'gA2')],
+    };
+    const remoto = {
+      ...base,
+      ultimoGastoId: null,
+      ultimoCicloAccion: 'saltado',
+      ciclosCubiertos: [ciclo('2027-01-01', 'pagado', 'gB1'), ciclo('2027-02-01', 'saltado', null)],
+    };
+    const f = fusionarPasivo(local, remoto, true);
+    expect(f.avisoCicloDuplicado).toBe('2027-01-01|gA1,gB1;2027-02-01|pagado+saltado');
+    expect(f.fila.avisoCicloDuplicado).toBe(f.avisoCicloDuplicado);
+
+    const unoRevisado = fusionarPasivo({ ...local, cicloDuplicadoRevisado: '2027-01-01|gA1,gB1' }, remoto, false);
+    expect(unoRevisado.avisoCicloDuplicado).toBe('2027-02-01|pagado+saltado');
+    expect(unoRevisado.fila.cicloDuplicadoRevisado).toBe('2027-01-01|gA1,gB1');
+  });
+
+  it('un aviso viejo no se pierde aunque su ciclo salga del historial acotado', () => {
+    const fila = {
+      ...base,
+      ultimoGastoId: 'gA2',
+      ciclosCubiertos: [ciclo('2027-02-01', 'pagado', 'gA2')],
+      avisoCicloDuplicado: '2027-01-01|gA1,gB1',
+    };
+    const f = fusionarPasivo(fila, { ...fila, avisoCicloDuplicado: null }, false);
+    expect(f.avisoCicloDuplicado).toBe('2027-01-01|gA1,gB1');
+    expect(f.fila.avisoCicloDuplicado).toBe('2027-01-01|gA1,gB1');
+  });
+
+  it('marcar revisado acumula todos los ciclos y Proveedores los nombra todos', async () => {
+    await db.pasivos.put({
+      ...base,
+      ultimoGastoId: 'gA2',
+      ciclosCubiertos: [ciclo('2027-01-01', 'pagado', 'gA1'), ciclo('2027-02-01', 'pagado', 'gA2')],
+      avisoCicloDuplicado: '2027-01-01|gA1,gB1;2027-02-01|pagado+saltado',
+      cicloDuplicadoRevisado: '2026-12-01|g0,g9',
+    });
+    const s = usePasivosStore();
+    await s.cargarPasivos();
+    const w = mount(ProveedoresView, { global: { components: { Icon: AppIcon } } });
+    await flushPromises();
+    expect(w.text()).toContain('los ciclos del 01/01/27 y del 01/02/27');
+    w.unmount();
+
+    const revisado = await s.marcarCicloDuplicadoRevisado('pas1');
+    expect(revisado.avisoCicloDuplicado).toBeNull();
+    expect(revisado.cicloDuplicadoRevisado).toBe('2026-12-01|g0,g9;2027-01-01|gA1,gB1;2027-02-01|pagado+saltado');
+  });
+});
+
+describe('segunda revisión: recarga de pasivos sin ciclo recarga ↔ store', () => {
+  const fila = (id) => ({
+    id,
+    tipo: 'recurrente',
+    fecha: '2026-12-01T12:00:00.000Z',
+    acreedor: 'Alquiler ' + id,
+    monto: 200,
+    periodicidad: 'mensual',
+    vencimiento: '2027-01-01',
+    activo: true,
+  });
+
+  it('sin store creado no rompe; dormido se invalida y cargado se relee tras sync', async () => {
+    setActivePinia(createPinia());
+    await recargarTrasSync(['pasivos'], [{ tabla: 'pasivos', id: 'pas1' }]);
+
+    const s = usePasivosStore();
+    await db.pasivos.put(fila('pas1'));
+    await recargarTrasSync(['pasivos'], [{ tabla: 'pasivos', id: 'pas1' }]);
+    expect(s.cargado).toBe(false);
+    await s.asegurarPasivos();
+    expect(s.pasivos.map((p) => p.id)).toEqual(['pas1']);
+
+    await db.pasivos.put(fila('pas2'));
+    await recargarTrasSync(['pasivos'], [{ tabla: 'pasivos', id: 'pas2' }]);
+    expect(s.pasivos.map((p) => p.id).sort()).toEqual(['pas1', 'pas2']);
+
+    await s.eliminarRecurrente('pas2');
+    expect(await db.pasivos.get('pas2')).toBeUndefined();
+    expect(s.pasivos.map((p) => p.id)).toEqual(['pas1']);
   });
 });
 

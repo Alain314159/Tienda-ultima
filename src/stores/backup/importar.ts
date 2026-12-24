@@ -29,6 +29,23 @@ import { useVentasStore } from '../useVentasStore';
 const TABLAS_IMPORT: readonly TablaDatos[] = TABLAS_RESPALDABLES;
 
 /**
+ * Fusiona las filas del archivo con las locales que se conservan al
+ * importar una copia vieja sin `pasivos`. En un id compartido manda la
+ * fila local: es la que sigue vinculada al pasivo conservado (la copia
+ * vieja puede traer una versión anterior del mismo gasto).
+ */
+function fusionarConConservadas(importadas: unknown, conservadas: unknown[]): unknown[] {
+  const porId = new Map<string, unknown>();
+  const sinId: unknown[] = [];
+  for (const fila of [...(Array.isArray(importadas) ? importadas : []), ...conservadas]) {
+    const id = (fila as { id?: unknown } | null)?.id;
+    if (typeof id === 'string' && id) porId.set(id, fila);
+    else sinId.push(fila);
+  }
+  return [...porId.values(), ...sinId];
+}
+
+/**
  * Pausa la sync de fondo tras restaurar un respaldo (P1-B): lo restaurado
  * gana todos los conflictos y lo que el respaldo no trae se borraría
  * también en la nube y en el otro teléfono en la próxima sync. La pausa
@@ -130,14 +147,53 @@ export async function importarData(d: Respaldo, importando: Ref<boolean>) {
       // versión no conocía la tabla. Se conservan las cuentas por
       // pagar y gastos fijos de este teléfono; un `pasivos: []`
       // explícito de una copia nueva sí reemplaza, como el resto.
+      // Conservar solo la tabla pasivos dejaba la deuda sin su gasto
+      // devengado y el gasto fijo sin los gastos de sus ciclos (la
+      // copia vieja reemplaza `gastos`): el vínculo completo se
+      // conserva, incluidos los espejos de caja de los pagos de la
+      // deuda y de cada gasto vinculado — sin ellos el saldo por
+      // pagar quedaba bien pero la caja resucitaba lo ya pagado.
       const conservarPasivos = d.pasivos === undefined;
       await db.transaction('rw', [...tables, 'config', 'cambios'], async () => {
+        const conservadas: Partial<Record<TablaDatos, unknown[]>> = {};
+        if (conservarPasivos) {
+          const pasivosLocales = await db.pasivos.toArray();
+          const idsPasivos = new Set(pasivosLocales.map((p) => p.id));
+          const idsGastos = new Set<string>();
+          const idsMovCaja = new Set<string>();
+          for (const p of pasivosLocales) {
+            if (p.gastoId) idsGastos.add(p.gastoId);
+            if (p.ultimoGastoId) idsGastos.add(p.ultimoGastoId);
+            for (const c of p.ciclosCubiertos || []) if (c.gastoId) idsGastos.add(c.gastoId);
+            for (const pago of p.pagos || []) if (pago.movId) idsMovCaja.add(pago.movId);
+          }
+          const gastosConservados = (await db.gastos.toArray()).filter(
+            (g) => idsGastos.has(g.id) || (!!g.pasivoId && idsPasivos.has(g.pasivoId))
+          );
+          const idsAportes = new Set<string>();
+          for (const g of gastosConservados) {
+            if (g.movId) idsMovCaja.add(g.movId);
+            if (g.aporteId) idsAportes.add(g.aporteId);
+          }
+          conservadas.gastos = gastosConservados;
+          conservadas.movCaja = (await db.movCaja.toArray()).filter((mov) => idsMovCaja.has(mov.id));
+          if (gastosConservados.length > 0) {
+            const idsGastosConservados = new Set(gastosConservados.map((g) => g.id));
+            conservadas.capital = (await db.capital.toArray()).filter(
+              (aporte) => idsAportes.has(aporte.id) || (!!aporte.gastoId && idsGastosConservados.has(aporte.gastoId))
+            );
+          }
+        }
         for (const t of tables) {
           if (t === 'pasivos' && conservarPasivos) continue;
           await db.table(t).clear();
           // Puertas: se guarda el dato PARSEADO por la frontera
           // (normalizado, desconocidas preservadas), no el crudo.
-          const filas = v.datosParseados?.[t] ?? d[t];
+          const filasArchivo = v.datosParseados?.[t] ?? d[t];
+          const filasConservadas = conservadas[t];
+          const filas = filasConservadas?.length
+            ? fusionarConConservadas(filasArchivo, filasConservadas)
+            : filasArchivo;
           if (Array.isArray(filas)) await db.table(t).bulkPut(clean(filas));
         }
         if (d.cfg) await P(db.config, { key: 'cfg', value: cfgFinal });

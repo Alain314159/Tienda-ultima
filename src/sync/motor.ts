@@ -1093,10 +1093,15 @@ export async function aplicarRemotas(
               );
             }
             if (avisoCicloNuevo) {
+              const ciclosDuplicados = avisoCicloNuevo
+                .split(';')
+                .map((claveAviso) => claveAviso.split('|')[0])
+                .filter(Boolean);
               res.avisos.push(
                 `El gasto fijo «${String(fusion.fila.acreedor ?? '')}» se cubrió en los dos teléfonos ` +
-                  `(ciclo ${avisoCicloNuevo.split('|')[0]}): revisa en Caja si fue el mismo pago registrado ` +
-                  'dos veces y elimina el gasto que sobre. Queda marcado en «Proveedores y gastos fijos».'
+                  `(${ciclosDuplicados.length > 1 ? 'ciclos' : 'ciclo'} ${ciclosDuplicados.join(', ')}): ` +
+                  'revisa en Caja si fue el mismo pago registrado dos veces y elimina el gasto que sobre. ' +
+                  'Queda marcado en «Proveedores y gastos fijos».'
               );
             }
             continue;

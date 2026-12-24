@@ -147,7 +147,13 @@ import {
   verificarEspejo,
 } from '../services/diarioIntencion';
 import { n, m } from '../utils/numero';
-import { assertGastoNoVinculadoPasivo, esGastoDeDeuda, ERROR_GASTO_PASIVO } from '../services/gastoPasivo';
+import {
+  assertGastoNoVinculadoPasivo,
+  esGastoDeDeuda,
+  esGastoHuerfanoPasivo,
+  pasivoDeGasto,
+  ERROR_GASTO_PASIVO,
+} from '../services/gastoPasivo';
 
 defineOptions({ name: 'GastoForm' });
 
@@ -350,8 +356,11 @@ async function guardarGasto(modo?: 'bolsillo') {
         async () => {
           const oFresco = await db.gastos.get(o.id);
           if (!oFresco) throw new Error('Ese gasto ya no existe: pudo borrarse en otro teléfono.');
-          // Devengado de una deuda a proveedor: no editable desde Caja.
+          // Devengado de una deuda a proveedor viva: no editable
+          // desde Caja. Si la deuda ya no existe, el gasto es
+          // huérfano y editarlo es su salida: se le quita la marca.
           await assertGastoNoVinculadoPasivo(o.id);
+          const esHuerfano = await esGastoHuerfanoPasivo(oFresco);
           const aporteId = oFresco.aporteId || null;
           aporteIdDespues = aporteId;
           // Bolsillo: el aporte cubre el gasto, no hay saldo que
@@ -427,7 +436,7 @@ async function guardarGasto(modo?: 'bolsillo') {
               despuesFecha: fechaISO,
             });
           }
-          await P(db.gastos, {
+          const gastoActualizado = {
             ...oFresco,
             id: o.id,
             fecha: fechaISO,
@@ -439,7 +448,13 @@ async function guardarGasto(modo?: 'bolsillo') {
             saleDeCaja,
             movId,
             correcciones,
-          });
+          };
+          if (esHuerfano) {
+            delete gastoActualizado.pasivoId;
+            delete gastoActualizado.origenPasivo;
+            delete gastoActualizado.cicloPasivo;
+          }
+          await P(db.gastos, gastoActualizado);
         }
       );
     } else {
@@ -644,13 +659,30 @@ async function deshacerGastoCreado(foto: { id: string; monto: number; concepto: 
   }
 }
 
-function editarGasto(id: string) {
+/**
+ * Gasto con marca de deuda: solo bloquea si la cuenta por pagar
+ * sigue existiendo. Si ya no existe es huérfano y la acción sigue
+ * (segunda revisión: antes mandaba a Proveedores sin salida).
+ * Devuelve true si la acción queda en espera de la comprobación.
+ */
+function bloqueadoHastaComprobarDeuda(
+  g: { id: string; origenPasivo?: 'deuda' | 'recurrente' },
+  reintentar: () => void
+): boolean {
+  if (!esGastoDeDeuda(g)) return false;
+  void pasivoDeGasto(g.id)
+    .then((pasivo) => {
+      if (pasivo) toastMsg(ERROR_GASTO_PASIVO, TOAST.WARN);
+      else reintentar();
+    })
+    .catch(() => reintentar());
+  return true;
+}
+
+function editarGasto(id: string, vinculoComprobado = false) {
   const g = gastosStore.gastos.find((x) => x.id === id);
   if (!g) return;
-  if (esGastoDeDeuda(g)) {
-    toastMsg(ERROR_GASTO_PASIVO, TOAST.WARN);
-    return;
-  }
+  if (!vinculoComprobado && bloqueadoHastaComprobarDeuda(g, () => editarGasto(id, true))) return;
   gastoForm.value = {
     editId: g.id,
     fecha: g.fecha ? fechaLocal(g.fecha) : hoyLocal(),
@@ -674,13 +706,10 @@ function editarGasto(id: string) {
 /** Repetir gasto (2026-12-22): precarga el formulario editable con los
  *  datos del gasto elegido, fecha de hoy y sin editId: al registrar se
  *  crea un gasto nuevo por la misma escritura de siempre. */
-function repetirGasto(id: string) {
+function repetirGasto(id: string, vinculoComprobado = false) {
   const g = gastosStore.gastos.find((x) => x.id === id);
   if (!g) return;
-  if (esGastoDeDeuda(g)) {
-    toastMsg(ERROR_GASTO_PASIVO, TOAST.WARN);
-    return;
-  }
+  if (!vinculoComprobado && bloqueadoHastaComprobarDeuda(g, () => repetirGasto(id, true))) return;
   gastoForm.value = {
     editId: '',
     fecha: hoyLocal(),
@@ -711,13 +740,10 @@ function repetirGasto(id: string) {
   window.scrollTo(0, 0);
 }
 
-function eliminarGasto(id: string) {
+function eliminarGasto(id: string, vinculoComprobado = false) {
   const g = gastosStore.gastos.find((x) => x.id === id);
   if (!g) return;
-  if (esGastoDeDeuda(g)) {
-    toastMsg(ERROR_GASTO_PASIVO, TOAST.WARN);
-    return;
-  }
+  if (!vinculoComprobado && bloqueadoHastaComprobarDeuda(g, () => eliminarGasto(id, true))) return;
   // E3 (lote C2): borrar un gasto de un período cerrado también es
   // reescribir historia cerrada (los grupos cerrados ni ofrecen el botón).
   try {

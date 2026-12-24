@@ -316,9 +316,17 @@ export function useHistorialCaja() {
     const deudaPorGasto = new Map(
       pasivosStore.pasivos.filter((x) => x.tipo !== 'recurrente' && x.gastoId).map((x) => [x.gastoId as string, x])
     );
+    const deudaPorId = new Map(pasivosStore.pasivos.filter((x) => x.tipo !== 'recurrente').map((x) => [x.id, x]));
     for (const g of gastosStore.gastos) {
-      const deuda = deudaPorGasto.get(g.id);
-      const esDevengado = !!deuda || g.origenPasivo === 'deuda';
+      const deuda = deudaPorGasto.get(g.id) || (g.pasivoId ? deudaPorId.get(g.pasivoId) : undefined);
+      // Huérfano (segunda revisión): trae la marca de una cuenta por
+      // pagar que ya no existe. No se manda a Proveedores — allí no
+      // hay nada que gestionar —: se trata como gasto normal y se
+      // puede editar, eliminar o reclasificar desde aquí. Hasta que
+      // pasivos termina de cargar se asume que la deuda vive, para
+      // no ofrecer botones que la guarda de escritura rechazaría.
+      const esHuerfano = !deuda && g.origenPasivo === 'deuda' && pasivosStore.cargado;
+      const esDevengado = !!deuda || (g.origenPasivo === 'deuda' && !esHuerfano);
       items.push({
         id: 'gasto-' + g.id,
         tipo: 'Gasto',
@@ -329,11 +337,13 @@ export function useHistorialCaja() {
             ? 'Cuenta por pagar' +
               (deuda ? ' a ' + deuda.acreedor : '') +
               ' · aún no sale de caja · se gestiona en Proveedores'
-            : g.aporteId
-              ? 'Pagado con fondos personales'
-              : g.saleDeCaja
-                ? 'Pagado desde caja'
-                : 'Pagado fuera de caja') +
+            : esHuerfano
+              ? 'Era de una cuenta por pagar, pero la cuenta por pagar ya no existe · puedes editarlo o eliminarlo'
+              : g.aporteId
+                ? 'Pagado con fondos personales'
+                : g.saleDeCaja
+                  ? 'Pagado desde caja'
+                  : 'Pagado fuera de caja') +
           (g.correcciones?.length ? ' · corregido' : '') +
           (g.nota && !esDevengado ? ' · ' + g.nota : ''),
         monto: n(g.monto),
