@@ -2,7 +2,7 @@
 
 > **Lector:** quien mantiene la app o su asistente de IA ·
 > **Tipo:** referencia · **Versión de la app:** la vigente en
-> `package.json` (7.9.0) · **Última revisión:** 2026-12-24
+> `package.json` (7.9.1) · **Última revisión:** 2026-12-24
 
 Todos los cambios notables de este proyecto se documentan en este archivo.
 
@@ -19,6 +19,12 @@ La versión más reciente va primero. Fechas en ISO 8601 (`AAAA-MM-DD`).
 ### Fixed
 
 - **Revisión multi-tienda (2026-12-24):** la identidad de la tienda se congela al cargar junto a su base y todo deriva de ella (export, importar la copia de otra tienda, qué copia es la abierta al restaurar todas, saludo WiFi, bloqueo de nube, tiempo real y claves locales): con dos pestañas, la que cambia de tienda ya no hace que la otra exporte, salude o sincronice como la tienda equivocada. Restaurar la copia de una tienda no abierta registra sus altas y lápidas de sync y purga su carrito, esperas y diario de intención. **Borrar todo de este teléfono** con varias tiendas elige alcance (solo la abierta o todas) y hace exactamente eso: con alcance de una no caen las bases, copias ni la clave de las demás, y la bandera de borrado pendiente lleva alcance y tienda para terminar el borrado correcto tras un apagón. Además: el `tiendaId` de un respaldo se valida por formato, eliminar una tienda borra también sus copias automáticas sin pisar cambios de otra pestaña, la copia de una tienda no principal lleva una versión que un teléfono viejo rechaza en vez de mezclarla, y el nombre de la principal se siembra desde su configuración. Tests: `tests/multi-tienda-dos-pestanas.test.js` y ampliaciones en `tests/backup-multitienda.test.js`, `tests/borrado-total.test.js`, `tests/registro-tiendas.test.js`, `tests/sync-multitienda.test.js`, `tests/multi-tienda-ui.test.js`. No probado en teléfono real.
+
+## [7.9.1] - 2026-12-24
+
+### Changed
+
+- **Dependencias actualizadas (Dependabot #4 y #5, 2026-12-24):** acciones de GitHub a sus mayores vigentes y dependencias de runtime (Capacitor 8.7.1, Vue 3.5.48, vue-router 5.7.6, Pinia 4.1.1, Supabase 2.121.0, Lucide 1.94.0, entre otras). Sin cambios de funciones ni de datos; la versión sube porque el contenido del bundle cambió y la guarda OTA exige bump para publicar. Suite completa local verde y CI de calidad/E2E verde; no probado en teléfono real.
 
 ## [7.9.0] - 2026-12-24
 
