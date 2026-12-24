@@ -139,6 +139,14 @@ Ajustes es un menú corto de 6 filas: tocar una fila abre esa sección en su pro
 - **Teléfonos:** teléfonos de contacto de la tienda.
 - **Grupo de WhatsApp:** enlace al grupo de WhatsApp de la tienda.
 
+### Tiendas
+
+- Con una sola tienda, la entrada discreta **Crear otra tienda** abre la lista. Con varias, la fila dice cuál está activa y el nombre de la tienda se ve también en la barra superior.
+- **Crear tienda:** pide el nombre y la tienda nueva empieza vacía, con sus productos, ventas y caja separados. No se puede repetir el nombre de otra tienda.
+- **Cambiar de tienda:** tocar otra tienda en la lista recarga la aplicación con sus datos. El carrito, las ventas en espera y la sesión de nube de cada tienda se quedan en su tienda.
+- **Renombrar** con el lápiz de cada fila. **Eliminar** (papelera) pide escribir el nombre exacto y el PIN si está activo; la tienda principal no se puede eliminar y la que estás usando tampoco: primero cambia a la principal y luego elimínala.
+- La **nube** por ahora es solo de la tienda principal: otra tienda funciona en este teléfono y por WiFi con otro teléfono que esté en la misma tienda, y la app lo avisa sin mezclar datos.
+
 ### Pantalla
 
 - **Tamaño de letra:** botones A− / A+ (de 1× a 2×); una frase de ejemplo crece o se achica para ver cómo queda.
@@ -148,7 +156,7 @@ Ajustes es un menú corto de 6 filas: tocar una fila abre esa sección en su pro
 ### Datos y seguridad
 
 - **PIN operaciones sensibles:** protege exportar, restaurar y borrar. Al crear uno nuevo hay que escribirlo **dos veces** (4 a 6 dígitos) y tocar **Guardar PIN**: el interruptor no se enciende ni se guarda nada hasta entonces, así un error de dedo no deja un PIN que no conoces. Anótalo en un papel guardado fuera del teléfono. Si ya hay un PIN, cambiarlo pide el PIN actual antes; desactivarlo también.
-- **Exportar respaldo:** un solo botón que pregunta cómo: **Cifrado (recomendado)** o **Sin cifrar** (ver [RESPALDOS.md](RESPALDOS.md)).
+- **Exportar respaldo:** un solo botón que pregunta cómo: **Cifrado (recomendado)** o **Sin cifrar** (ver [RESPALDOS.md](RESPALDOS.md)). Es la copia de la tienda activa. Con varias tiendas aparece además **Sacar una copia de todas las tiendas** (también cifrada o sin cifrar): un solo archivo con todas, para cambiar de teléfono sin perder ninguna.
 - **Importar datos:** restaura un respaldo desde un archivo.
 - **Respaldo automático:** muestra la fecha del último respaldo y el botón **Ver respaldos** para ver y configurar el autosave.
 

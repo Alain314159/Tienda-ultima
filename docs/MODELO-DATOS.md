@@ -11,7 +11,7 @@ tablas. La fuente de verdad en código es `src/db.ts`
 
 ## Base de datos
 
-- **Nombre:** `TiendaProDB` (IndexedDB vía Dexie 4).
+- **Nombre:** `TiendaProDB` para la tienda principal (IndexedDB vía Dexie 4); cada tienda adicional (multi-tienda, 2026-12-24) tiene su propia base `TiendaProDB-<id>` con el mismo esquema, y el registro de tiendas vive fuera de las bases en localStorage (`tiendaPro:registroTiendas`, ver `src/services/registroTiendas.ts`). Cambiar de tienda recarga la app sobre la base elegida.
 - **Versión vigente:** **17**.
 - **Tablas:** **27** (24 de datos + `cambios`, `descartes` y `syncMeta`
   de sincronización, contadas dentro de las 27).

@@ -44,6 +44,12 @@ En **Ajustes → Datos y seguridad**, toca **Exportar respaldo** y elige cómo:
 
 Al exportar, el archivo se guarda (en Android, en `Documents/backups/`, la carpeta que el sistema deja compartir) **y se abre la hoja de compartir** del sistema para enviarlo fuera del teléfono (WhatsApp, correo o Drive a ti mismo). Compartirlo no basta para contar como copia fuera: la app no puede saber si el archivo quedó guardado fuera, así que te pide confirmarlo; hasta que confirmas queda «compartido, pendiente de guardar fuera» en Ajustes y el recordatorio sigue activo. Si cancelas el compartir, el archivo queda guardado pero sigue solo en este teléfono y la app te lo dice. El nombre del archivo lleva fecha y hora (`respaldo-cifrado-2026-12-22-153045.json`), así exportar dos veces el mismo día no pisa la copia anterior. En web se descarga el archivo y, si el navegador permite compartir archivos, también se abre la hoja de compartir.
 
+## Respaldo con varias tiendas
+
+Cada respaldo lleva la identidad de su tienda. Importar el respaldo de **otra tienda** en la que está abierta avisa y exige una confirmación explícita antes de tocar datos; un respaldo viejo sin identidad se trata como de la tienda principal, como siempre.
+
+Con varias tiendas en el teléfono, **Ajustes → Datos y seguridad → Sacar una copia de todas las tiendas** guarda todas en un solo archivo (cifrado recomendado o sin cifrar, con el mismo PIN y la misma contraseña que la copia de una tienda). Al importarlo, cada copia vuelve a la base de su tienda; una tienda del archivo que no exista en este teléfono se crea con su nombre, así el archivo completo sirve para cambiar de teléfono.
+
 ## Comprobar un respaldo sin restaurar
 
 En **Ajustes → Datos y seguridad → Comprobar un respaldo** puedes elegir un archivo y la app lo abre (pide la contraseña si está cifrado), valida que sea un respaldo íntegro y te dice qué contiene y de cuándo es, **sin restaurar ni tocar tus datos**. Es la forma de saber que tu copia fuera abre antes del día en que haga falta. La app recuerda la fecha de la última comprobación válida.

@@ -2,7 +2,7 @@
 
 > **Lector:** quien mantiene la app o su asistente de IA ·
 > **Tipo:** referencia · **Versión de la app:** la vigente en
-> `package.json` (7.8.0) · **Última revisión:** 2026-12-24
+> `package.json` (7.9.0) · **Última revisión:** 2026-12-24
 
 Todos los cambios notables de este proyecto se documentan en este archivo.
 
@@ -11,6 +11,12 @@ y el versionado sigue [Semantic Versioning](https://semver.org/).
 La versión más reciente va primero. Fechas en ISO 8601 (`AAAA-MM-DD`).
 
 ## [Unreleased]
+
+## [7.9.0] - 2026-12-24
+
+### Added
+
+- **Varias tiendas en un teléfono (multi-tienda, 2026-12-24):** en **Ajustes → Tiendas** se crea otra tienda (empieza vacía), se cambia entre tiendas con recarga y se renombra; cada tienda guarda productos, ventas, caja, carrito, ventas en espera, diario de intención, sesión de nube, bloqueos de PIN/clave y emparejamientos por separado. La tienda de siempre es la **principal** y conserva su base y sus claves históricas sin copiar ni mover datos; las demás viven en bases propias. La principal no se puede eliminar y la tienda activa tampoco: la app avisa y ofrece cambiar primero a la principal. El respaldo lleva la identidad de su tienda: importar el de otra tienda avisa y exige confirmación, y con varias tiendas **Datos y seguridad** ofrece **Sacar una copia de todas las tiendas** (cifrada o sin cifrar) en un solo archivo que al importarse devuelve cada copia a su tienda; un respaldo viejo sin identidad sigue siendo de la principal. Por WiFi, dos teléfonos en tiendas distintas se rechazan en el saludo sin mezclar filas; la nube sigue siendo solo de la principal hasta que la migración `0010_tiendas_entidad.sql` (preparada, **no aplicada**) se aplique y se verifique, y cualquier otra tienda lo dice con un mensaje claro y funciona en local y por WiFi. Tests: `tests/registro-tiendas.test.js`, `tests/multi-tienda-ui.test.js`, `tests/multi-tienda-claves.test.js`, `tests/backup-multitienda.test.js`, `tests/sync-multitienda.test.js`. No probado en teléfono real.
 
 ## [7.8.0] - 2026-12-24
 
