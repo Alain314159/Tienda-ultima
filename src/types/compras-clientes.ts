@@ -14,6 +14,14 @@ export interface Compra {
   costo: number;
   total: number;
   unidad?: string;
+  /**
+   * Proveedor al que se le compró (oleada calma, precios): texto
+   * libre opcional, normalizado al guardar (sin espacios de más).
+   * Alimenta el comparador de costo por proveedor de Compras.
+   * Ausente = compra anterior a esta función o sin proveedor
+   * anotado; el comparador las agrupa como «Sin proveedor».
+   */
+  proveedor?: string;
   anulada?: boolean;
   fechaAnulacion?: string;
   /**

@@ -24,6 +24,9 @@
            ocasionales y viven en este menú plegado, no junto a Crear. -->
       <details class="u-531f9f01">
         <summary>Más acciones</summary>
+        <button class="btn ghost" @click="ajustePreciosAbierto = !ajustePreciosAbierto">
+          Ajustar precios en bloque
+        </button>
         <button class="btn ghost" @click="ui.shareSheetAbierto = true">Compartir precios</button>
         <button class="btn ghost" @click="exportarCSV">Exportar CSV</button>
         <button class="btn ghost" @click="csvInputRef?.click()">Importar CSV</button>
@@ -36,6 +39,99 @@
         aria-label="Elegir archivo CSV para importar"
         @change="importarCSV"
       />
+    </div>
+
+    <!-- Ajuste de precios en bloque (oleada calma): porcentaje o
+         importe, con vista previa producto a producto antes de
+         aplicar y deshacer del lote entero. Solo cambia precios de
+         venta futuros: no mueve dinero de caja. -->
+    <div v-if="ajustePreciosAbierto" class="card">
+      <h2 class="card-title"><icon name="tag" :size="18" color="var(--pri-txt)"></icon> Ajustar precios en bloque</h2>
+      <p class="texto-08">
+        Sube o baja el precio de venta de varios productos a la vez. Revisa la vista previa y desmarca los que no
+        quieras ajustar. Esto no mueve dinero de caja ni cambia las ventas ya registradas.
+      </p>
+      <label class="fld-label" for="ajuste-precios-alcance">Productos a ajustar</label>
+      <select id="ajuste-precios-alcance" v-model="ajustePreciosAlcance">
+        <option value="todos">Todos los productos activos</option>
+        <option value="lista">Solo los de la lista actual (búsqueda y filtro)</option>
+      </select>
+      <label class="fld-label" for="ajuste-precios-modo">Tipo de ajuste</label>
+      <select id="ajuste-precios-modo" v-model="ajustePreciosModo">
+        <option value="porcentaje">Porcentaje (%)</option>
+        <option value="importe">Importe por producto</option>
+      </select>
+      <label class="fld-label" for="ajuste-precios-valor">
+        {{ ajustePreciosModo === 'porcentaje' ? 'Porcentaje de ajuste' : 'Importe de ajuste por producto' }}
+      </label>
+      <input
+        id="ajuste-precios-valor"
+        v-model="ajustePreciosValor"
+        type="number"
+        inputmode="decimal"
+        step="0.01"
+        :placeholder="ajustePreciosModo === 'porcentaje' ? 'Ej. 10 para subir 10 %' : 'Ej. 5 para subir $5.00'"
+        autocomplete="off"
+      />
+      <p class="texto-08">Para bajar precios, escribe un número negativo (ej. -10).</p>
+
+      <template v-if="ajustePreciosValorNumero !== 0">
+        <p class="texto-09">
+          Vista previa: se ajustan {{ filasAjusteSeleccionadas.length }} de
+          {{ vistaPreviaAjuste.length }} productos<span v-if="filasAjusteOmitidas.length">
+            · {{ filasAjusteOmitidas.length }} se omiten (el motivo va en su fila)</span
+          >.
+        </p>
+        <div v-for="f in vistaPreviaAjusteMostrada" :key="f.id" class="inv-lote">
+          <label>
+            <input
+              type="checkbox"
+              :checked="f.aplicable && !ajustePreciosExcluidos[f.id]"
+              :disabled="!f.aplicable"
+              :aria-label="'Incluir ' + f.nombre + ' en el ajuste'"
+              @change="alternarExcluidoAjuste(f.id, $event)"
+            />
+            {{ f.nombre }}
+          </label>
+          <span v-if="f.aplicable">
+            {{ fmt(f.antes) }} → <b>{{ fmt(f.despues) }}</b> ({{ f.diferencia > 0 ? '+' : '' }}{{ fmt(f.diferencia) }})
+          </span>
+          <span v-else>{{ fmt(f.antes) }} · {{ f.motivo }}</span>
+        </div>
+        <p v-if="vistaPreviaAjuste.length > vistaPreviaAjusteMostrada.length" class="texto-08">
+          Se muestran los primeros {{ vistaPreviaAjusteMostrada.length }} de {{ vistaPreviaAjuste.length }} productos;
+          el ajuste se aplica a los marcados de toda la lista.
+        </p>
+      </template>
+
+      <button
+        type="button"
+        class="btn pri"
+        :disabled="aplicandoAjustePrecios || filasAjusteSeleccionadas.length === 0"
+        @click="pedirAplicarAjustePrecios"
+      >
+        {{
+          aplicandoAjustePrecios ? 'Aplicando…' : 'Aplicar ajuste a ' + filasAjusteSeleccionadas.length + ' productos'
+        }}
+      </button>
+      <button type="button" class="btn ghost" @click="ajustePreciosAbierto = false">Cerrar</button>
+
+      <div v-if="ultimoLotePrecios" class="info-box">
+        <p class="texto-09">
+          Último ajuste en bloque: {{ textoAjusteEnBloque(ultimoLotePrecios.modo, ultimoLotePrecios.valor) }} el
+          {{ fmtFH(ultimoLotePrecios.fecha) }}, en {{ ultimoLotePrecios.cantidad }}
+          {{ ultimoLotePrecios.cantidad === 1 ? 'producto' : 'productos' }}. Puedes deshacerlo entero; si un precio
+          cambió después del ajuste, ese producto no se toca.
+        </p>
+        <button
+          type="button"
+          class="btn ghost"
+          :disabled="deshaciendoAjustePrecios"
+          @click="pedirDeshacerAjustePrecios"
+        >
+          {{ deshaciendoAjustePrecios ? 'Deshaciendo…' : 'Deshacer último ajuste en bloque' }}
+        </button>
+      </div>
     </div>
 
     <!-- Conteo a medias (frente 44): el borrador vive solo en este
@@ -332,6 +428,23 @@
             autocomplete="off"
           />
           <button type="button" class="btn ok" @click="guardarPrecioFila(g)">Guardar precio</button>
+          <!-- Historial del precio de venta (oleada calma): cada
+               cambio con su fecha y su origen. Los productos de
+               antes de esta función no tienen pasado inventado:
+               el historial empieza en su próximo cambio. -->
+          <div class="det u-acd7eba8">Historial de precio</div>
+          <div v-if="historialPrecioDe(g).length === 0" class="det">
+            Sin cambios registrados todavía. El historial empieza en el próximo cambio de precio.
+          </div>
+          <div v-for="c in historialPrecioDe(g).slice(0, 10)" :key="c.id" class="inv-lote">
+            <span>{{ fmtFH(c.fecha) }} · {{ etiquetaOrigenPrecio(c.origen) }}</span>
+            <span
+              >{{ c.antes === null ? '—' : fmt(c.antes) }} → <b>{{ fmt(c.despues) }}</b></span
+            >
+          </div>
+          <div v-if="historialPrecioDe(g).length > 10" class="det">
+            Se muestran los 10 cambios más recientes de {{ historialPrecioDe(g).length }}.
+          </div>
         </div>
       </div>
     </div>
@@ -486,6 +599,14 @@ import { useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';
 import { n, m } from '../utils/numero';
 import { fmt, fmtCant, fmtFH } from '../utils/formato';
+import {
+  vistaPreviaAjustePrecios,
+  historialPrecioDe,
+  etiquetaOrigenPrecio,
+  ultimoAjusteEnBloque,
+  textoAjusteEnBloque,
+  type ModoAjustePrecio,
+} from '../services/precios';
 import { P } from '../utils/persistencia';
 import { db } from '../db';
 import { useProductosStore } from '../stores/useProductosStore';
@@ -880,6 +1001,7 @@ const invAgrupado = computed(() => {
       porPeso: p.porPeso === true,
       favorito: p.favorito === true,
       stockMinimo: p.stockMinimo,
+      historialPrecios: p.historialPrecios,
       stockTotal: m(stocks[p.id] ?? 0),
       valorTotal: valores[p.id] ?? 0,
       lotes: lts,
@@ -898,6 +1020,120 @@ watch(busqProd, () => pagInv.reset());
 const invMostrado = computed(() => pagInv.itemsMostrados(invAgrupado.value));
 const invHayMas = computed(() => pagInv.hayMas(invAgrupado.value));
 const invRestantes = computed(() => pagInv.restantes(invAgrupado.value));
+
+// ===== AJUSTE DE PRECIOS EN BLOQUE (oleada calma) =====
+// Vista previa en vivo sobre el alcance elegido; aplicar pide
+// confirmación con el resumen y escribe solo precios (store). El
+// deshacer se deduce del historial guardado, así sigue disponible
+// aunque la aplicación se cierre después de aplicar.
+const ajustePreciosAbierto = ref(false);
+const ajustePreciosAlcance = ref<'todos' | 'lista'>('todos');
+const ajustePreciosModo = ref<ModoAjustePrecio>('porcentaje');
+const ajustePreciosValor = ref('');
+const ajustePreciosExcluidos = ref<Record<string, boolean>>({});
+const aplicandoAjustePrecios = ref(false);
+const deshaciendoAjustePrecios = ref(false);
+
+const ajustePreciosValorNumero = computed(() => {
+  const v = n(ajustePreciosValor.value);
+  return Number.isFinite(v) ? v : 0;
+});
+const productosAlcanceAjuste = computed(() =>
+  ajustePreciosAlcance.value === 'lista'
+    ? productosStore.productosFiltrados.filter((p) => !p.archivado)
+    : productosStore.prodsActivos
+);
+const vistaPreviaAjuste = computed(() =>
+  ajustePreciosValorNumero.value === 0
+    ? []
+    : vistaPreviaAjustePrecios(productosAlcanceAjuste.value, ajustePreciosModo.value, ajustePreciosValorNumero.value)
+);
+const vistaPreviaAjusteMostrada = computed(() => vistaPreviaAjuste.value.slice(0, 50));
+const filasAjusteSeleccionadas = computed(() =>
+  vistaPreviaAjuste.value.filter((f) => f.aplicable && !ajustePreciosExcluidos.value[f.id])
+);
+const filasAjusteOmitidas = computed(() => vistaPreviaAjuste.value.filter((f) => !f.aplicable));
+const ultimoLotePrecios = computed(() => ultimoAjusteEnBloque(productosStore.productos));
+
+function alternarExcluidoAjuste(id: string, ev: Event) {
+  const incluido = (ev.target as HTMLInputElement).checked;
+  ajustePreciosExcluidos.value = { ...ajustePreciosExcluidos.value, [id]: !incluido };
+}
+
+function pedirAplicarAjustePrecios() {
+  const filas = filasAjusteSeleccionadas.value;
+  if (!filas.length || aplicandoAjustePrecios.value) return;
+  const modo = ajustePreciosModo.value;
+  const valor = ajustePreciosValorNumero.value;
+  ui.confirmar({
+    titulo: 'Aplicar ajuste de precios',
+    tono: 'warn',
+    msg:
+      'Se aplica una ' +
+      textoAjusteEnBloque(modo, valor) +
+      ' a ' +
+      filas.length +
+      (filas.length === 1 ? ' producto' : ' productos') +
+      ', como se ve en la vista previa. Solo cambian los precios de venta futuros: no se mueve dinero de caja ni ' +
+      'se cambian las ventas ya registradas. Después puedes deshacer el ajuste entero desde este mismo panel.',
+    textoOk: 'Aplicar ajuste',
+    onOk: async () => {
+      aplicandoAjustePrecios.value = true;
+      try {
+        const r = await productosStore.ajustarPreciosEnBloque(
+          filas.map((f) => f.id),
+          modo,
+          valor
+        );
+        ajustePreciosExcluidos.value = {};
+        toastMsg(
+          'Precios ajustados en ' +
+            r.aplicados.length +
+            (r.aplicados.length === 1 ? ' producto' : ' productos') +
+            (r.omitidos.length ? ' · ' + r.omitidos.length + ' omitidos' : '') +
+            '. No se movió dinero de caja.'
+        );
+      } catch (e) {
+        mostrarError(e, { contexto: 'No se pudo aplicar el ajuste de precios' });
+      } finally {
+        aplicandoAjustePrecios.value = false;
+      }
+    },
+  });
+}
+
+function pedirDeshacerAjustePrecios() {
+  const lote = ultimoLotePrecios.value;
+  if (!lote || deshaciendoAjustePrecios.value) return;
+  ui.confirmar({
+    titulo: 'Deshacer ajuste de precios',
+    tono: 'warn',
+    msg:
+      'Cada producto vuelve al precio que tenía antes de la ' +
+      textoAjusteEnBloque(lote.modo, lote.valor) +
+      ' del ' +
+      fmtFH(lote.fecha) +
+      '. Si un precio cambió después del ajuste, ese producto no se toca. No se mueve dinero de caja.',
+    textoOk: 'Deshacer ajuste',
+    onOk: async () => {
+      deshaciendoAjustePrecios.value = true;
+      try {
+        const r = await productosStore.deshacerAjustePrecios(lote.loteId);
+        toastMsg(
+          'Ajuste deshecho en ' +
+            r.revertidos.length +
+            (r.revertidos.length === 1 ? ' producto' : ' productos') +
+            (r.omitidos.length ? ' · ' + r.omitidos.length + ' sin tocar' : '') +
+            '.'
+        );
+      } catch (e) {
+        mostrarError(e, { contexto: 'No se pudo deshacer el ajuste de precios' });
+      } finally {
+        deshaciendoAjustePrecios.value = false;
+      }
+    },
+  });
+}
 
 // ===== PULSACIÓN LARGA (long-press) =====
 // Sin patrón previo en la app: pointerdown con temporizador (~500 ms),

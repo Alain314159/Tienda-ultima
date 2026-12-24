@@ -194,6 +194,22 @@ const correccionSchema = z.looseObject({
 });
 const correccionesSchema = z.array(correccionSchema).check(z.maxLength(MAX_DETALLES));
 
+/** Historial del precio de venta dentro del producto (oleada calma). */
+const historialPreciosSchema = z
+  .array(
+    z.looseObject({
+      id: opcional(idTexto()),
+      fecha: opcional(fechaTexto()),
+      antes: opcional(dinero()),
+      despues: opcional(dinero()),
+      origen: opcional(enumerado(['alta', 'manual', 'bloque', 'deshacer'])),
+      loteId: opcional(idTexto()),
+      modo: opcional(enumerado(['porcentaje', 'importe'])),
+      valor: opcional(numeroConSigno()),
+    })
+  )
+  .check(z.maxLength(MAX_DETALLES));
+
 const abonoSchema = z.looseObject({
   id: opcional(idTexto()),
   fecha: fechaTexto(),
@@ -283,6 +299,7 @@ type TipoCampo =
   | 'sociosRetiro'
   | 'billetes'
   | 'correcciones'
+  | 'historialPrecios'
   | 'devoluciones'
   | 'prorrogas'
   | 'lotesUsados'
@@ -344,6 +361,8 @@ function esquemaDeTipo(tipo: TipoCampo): z.ZodMiniType {
       return billetesSchema;
     case 'correcciones':
       return correccionesSchema;
+    case 'historialPrecios':
+      return historialPreciosSchema;
     case 'devoluciones':
       return devolucionesSchema;
     case 'prorrogas':
@@ -379,6 +398,7 @@ const ESPEC_FRONTERA: Record<string, EspecFrontera> = {
       fechaCreacion: 'fecha',
       porPeso: 'bool',
       favorito: 'bool',
+      historialPrecios: 'historialPrecios',
     },
   },
   lotes: {
@@ -431,6 +451,7 @@ const ESPEC_FRONTERA: Record<string, EspecFrontera> = {
       origenGastoId: 'id',
       origenGastoConcepto: 'textoVacioOk',
       origenGastoConversion: 'textoVacioOk',
+      proveedor: 'textoVacioOk',
     },
   },
   ajustes: {
@@ -740,6 +761,7 @@ function motivoDeIssue(
     return 'abono de fiado inválido';
   }
   if (campo === 'correcciones') return `corrección inválida en ${tabla}`;
+  if (campo === 'historialPrecios') return 'historial de precios inválido en productos';
   if (campo === 'detalles') return 'detalle de distribución inválido';
   if (campo === 'billetes') return 'conteo de billetes inválido en arqueo';
   if (campo === 'telefono') return 'teléfono de cliente inválido';
