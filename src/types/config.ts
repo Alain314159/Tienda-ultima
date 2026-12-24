@@ -10,10 +10,12 @@ import type { Gasto, MovCaja, Arqueo, Turno } from './caja';
 import type { Socio, MovCapital, Retiro, Distribucion, Cierre } from './socios';
 import type { Empleado, DispositivoEquipo, Miembro, Aviso } from './empleado';
 import type { Pasivo } from './pasivos';
+import type { PreferenciaTema } from '../utils/tema';
 
 export interface Config {
   nombre: string;
-  tema: 'light' | 'dark';
+  /** Preferencia de tema: fijo claro/oscuro o «auto» (sigue al sistema). Lo que se pinta es el tema efectivo (utils/tema). */
+  tema: PreferenciaTema;
   fontScale: number;
   pin: string;
   pinActivo: boolean;

@@ -436,7 +436,7 @@ export function useArranqueApp(deps: ArranqueAppDeps) {
       if (cv && typeof cv === 'object' && !Array.isArray(cv)) Object.assign(configStore.cfg, sanearCfgGuardada(cv).cfg);
       else if (!c) await configStore.guardarCfg();
       try {
-        document.documentElement.setAttribute('data-theme', cfg.tema);
+        document.documentElement.setAttribute('data-theme', configStore.temaEfectivo);
       } catch {
         // Best-effort (P2-B, 4.6): el tema ya quedó en la config; el
         // atributo es cosmético y se reaplica al arrancar.

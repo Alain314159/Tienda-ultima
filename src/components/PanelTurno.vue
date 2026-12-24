@@ -193,7 +193,7 @@ const configStore = useConfigStore();
 const ui = useUIStore();
 const turnosStore = useTurnosStore();
 
-const mutColor = computed(() => (configStore.tema === 'dark' ? '#94a3b8' : '#6b7280'));
+const mutColor = computed(() => (configStore.temaEfectivo === 'dark' ? '#94a3b8' : '#6b7280'));
 
 const aperturaForm = ref({ inicial: '', vendedor: '' });
 const cierreForm = ref({ contado: '', nota: '' });

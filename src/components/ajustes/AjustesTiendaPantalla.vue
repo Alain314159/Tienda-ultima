@@ -86,12 +86,41 @@
 
     <div class="set-row">
       <span class="lbl"><icon name="sun" :size="18"></icon> Tema</span>
-      <div class="tema-seg">
-        <button :class="{ activo: cfg.tema !== 'dark' }" @click="cambiarTema('light')">Claro</button>
-        <button :class="{ activo: cfg.tema === 'dark' }" @click="cambiarTema('dark')">Oscuro</button>
+      <div class="tema-seg" role="group" aria-label="Tema de la aplicación">
+        <button
+          :class="{ activo: cfg.tema === 'light' }"
+          :aria-pressed="cfg.tema === 'light'"
+          @click="cambiarTema('light')"
+        >
+          Claro
+        </button>
+        <button
+          :class="{ activo: cfg.tema === 'dark' }"
+          :aria-pressed="cfg.tema === 'dark'"
+          @click="cambiarTema('dark')"
+        >
+          Oscuro
+        </button>
+        <button
+          :class="{ activo: cfg.tema === 'auto' }"
+          :aria-pressed="cfg.tema === 'auto'"
+          @click="cambiarTema('auto')"
+        >
+          Automático
+        </button>
       </div>
     </div>
-    <div class="u-575a03b1">El botón del encabezado cambia lo mismo.</div>
+    <div class="u-575a03b1">
+      <template v-if="cfg.tema === 'auto'">
+        Automático sigue el tema del teléfono: ahora se ve en
+        {{ configStore.temaEfectivo === 'dark' ? 'oscuro' : 'claro' }} y cambiará solo cuando cambie el sistema.
+      </template>
+      <template v-else>
+        El tema queda fijo en {{ cfg.tema === 'dark' ? 'oscuro' : 'claro' }} aunque el teléfono cambie. Con Automático
+        sigue al sistema.
+      </template>
+      El botón del encabezado fija el tema contrario al que se está viendo.
+    </div>
 
     <div class="set-row">
       <span class="lbl"><icon name="search" :size="18"></icon> Búsqueda global</span>
@@ -125,7 +154,7 @@ import { useUIStore } from '../../stores/useUIStore';
 defineOptions({ name: 'AjustesTiendaPantalla' });
 defineProps<{
   guardarCfg: () => void;
-  cambiarTema: (t: 'light' | 'dark') => void;
+  cambiarTema: (t: 'light' | 'dark' | 'auto') => void;
   cambiarEscalaFont: (delta: number) => void;
   etiquetaEscala: string;
 }>();

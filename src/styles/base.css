@@ -8,6 +8,8 @@
 }
 
 :root {
+  /* Controles nativos (scrollbars, campos, calendario) en claro. */
+  color-scheme: light;
   --font-scale: 1;
   /* Colores principales */
   /* R3 P2 (revisión final): el inicio del gradiente del header era
@@ -85,6 +87,9 @@
 }
 
 [data-theme='dark'] {
+  /* Controles nativos en oscuro: sin esto el navegador los pinta
+     claros sobre las tarjetas oscuras. */
+  color-scheme: dark;
   --bg: #0f172a;
   --bg-2: #1e293b;
   --card: #1e293b;

@@ -1,5 +1,5 @@
 <template>
-  <div v-cloak :data-theme="cfg.tema">
+  <div v-cloak :data-theme="configStore.temaEfectivo">
     <!-- A-P7: enlace "Saltar al contenido": el href da la semántica de
          enlace y el destino, pero el clic se intercepta (el router es
          hash: un href="#contenido" cambiaría de ruta) y el foco va al
@@ -121,9 +121,19 @@
             <icon name="search" :size="18" color="#fff"></icon>
           </button>
           <!-- WCAG 2.5.3 Label in Name: el nombre accesible contiene el texto visible -->
-          <button class="h-btn" @click="toggleTema()" :aria-label="configStore.tema === 'dark' ? 'Claro' : 'Oscuro'">
-            <icon :name="configStore.tema === 'dark' ? 'sun' : 'moon'" :size="18" color="#fff"></icon>
-            <span>{{ configStore.tema === 'dark' ? 'Claro' : 'Oscuro' }}</span>
+          <!-- El botón fija el tema contrario al visible; con la
+               preferencia Automático el aria-label lo dice, porque el
+               toque deja de seguir al sistema (se vuelve en Ajustes). -->
+          <button
+            class="h-btn"
+            @click="toggleTema()"
+            :aria-label="
+              (configStore.temaEfectivo === 'dark' ? 'Claro' : 'Oscuro') +
+              (configStore.tema === 'auto' ? ' (ahora automático, según el sistema)' : '')
+            "
+          >
+            <icon :name="configStore.temaEfectivo === 'dark' ? 'sun' : 'moon'" :size="18" color="#fff"></icon>
+            <span>{{ configStore.temaEfectivo === 'dark' ? 'Claro' : 'Oscuro' }}</span>
           </button>
           <button v-if="!modoEmpleadoEfectivo" class="h-btn" @click="ui.ajustesAbierto = true" aria-label="Ajustes">
             <icon name="settings" :size="18" color="#fff"></icon>
@@ -245,6 +255,12 @@
       @ir="
         (secDestino, refId) => {
           ui.busquedaGlobalAbierta = false;
+          if (typeof refId === 'string' && refId.startsWith('cliente:')) {
+            // Cliente: su ficha vive en /clientes/:id (no es un ancla
+            // ref-<id> de una lista), se navega con el id como parámetro.
+            void router.push({ name: 'clientes-detalle', params: { id: refId.slice(8) } });
+            return;
+          }
           if (typeof refId === 'string' && refId.startsWith('busq:')) {
             // C-P6 (lote r15): la búsqueda de productos vive en useUIStore.
             ui.setBusqProd(refId.slice(5));
@@ -330,6 +346,7 @@ import { useComprasStore } from './stores/useComprasStore';
 import { useCajaStore } from './stores/useCajaStore';
 import { useGastosStore } from './stores/useGastosStore';
 import { useFiadosStore } from './stores/useFiadosStore';
+import { useClientesStore } from './stores/useClientesStore';
 import { useUIStore } from './stores/useUIStore';
 import { asegurarStores } from './stores/recarga';
 import { useInsightsStore } from './stores/useInsightsStore';
@@ -393,6 +410,7 @@ const comprasStore = useComprasStore();
 const cajaStore = useCajaStore();
 const gastosStore = useGastosStore();
 const fiadosStore = useFiadosStore();
+const clientesStore = useClientesStore();
 const insights = useInsightsStore();
 const backup = useBackupStore();
 const notificaciones = useNotificacionesStore();
@@ -410,6 +428,8 @@ const estadoBusqueda = computed(() => ({
   gastos: gastosStore.gastos,
   compras: comprasStore.compras,
   fiados: fiadosStore.fiados,
+  clientes: clientesStore.clientes,
+  saldoClienteDe: (id: string) => clientesStore.saldoDe(id),
   stockDe: (pid: string) => productosStore.stock(pid),
   formatMoney: fmt,
 }));
@@ -577,11 +597,13 @@ function saltarAlContenido() {
   mainEl.value?.focus();
 }
 
-// La búsqueda global indexa ventas/gastos/compras (ADR-0016: sin
-// socios en la superficie); se aseguran al abrirla (no al arrancar).
+// La búsqueda global indexa productos, clientes, ventas, gastos,
+// compras y fiados (ADR-0016: sin socios en la superficie); las
+// tablas perezosas se aseguran al abrirla (no al arrancar), para que
+// un cliente o un gasto no falte por no haber entrado aún a su vista.
 function abrirBusquedaGlobal() {
   ui.busquedaGlobalAbierta = true;
-  void asegurarStores('ventas', 'gastos', 'compras').catch(() => undefined);
+  void asegurarStores('ventas', 'gastos', 'compras', 'fiados', 'clientes').catch(() => undefined);
 }
 
 function ir(s: string, refId?: string) {
@@ -591,14 +613,15 @@ function ir(s: string, refId?: string) {
 
 // ===== TEMA =====
 function toggleTema() {
-  cfg.tema = configStore.tema === 'dark' ? 'light' : 'dark';
+  // Fija el contrario al visible (con «auto» deja de seguir al
+  // sistema; se vuelve a Automático en Ajustes → Pantalla).
+  configStore.toggleTema();
   try {
-    document.documentElement.setAttribute('data-theme', cfg.tema);
+    document.documentElement.setAttribute('data-theme', configStore.temaEfectivo);
   } catch {
     // Best-effort (P2-B, 4.6): el tema ya quedó en la config y se
     // reaplica al arrancar; el atributo es cosmético.
   }
-  configStore.guardarCfg();
 }
 
 // ===== MODO EMPLEADO =====
@@ -708,8 +731,10 @@ function aplicarUpdate() {
 }
 
 // ===== WATCHERS GLOBALES =====
+// El atributo sigue al tema EFECTIVO: cambia al fijar claro/oscuro y
+// también solo, cuando el sistema cambia y la preferencia es «auto».
 watch(
-  () => cfg.tema,
+  () => configStore.temaEfectivo,
   (t) => {
     try {
       document.documentElement.setAttribute('data-theme', t);
@@ -717,7 +742,8 @@ watch(
       // Best-effort (P2-B, 4.6): el tema ya quedó en la config; el
       // atributo es cosmético y se reaplica al arrancar.
     }
-  }
+  },
+  { immediate: true }
 );
 
 watch(
