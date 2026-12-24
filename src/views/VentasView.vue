@@ -478,6 +478,7 @@
             v.motivoAnulacion,
             v.recibido,
             v.vuelto,
+            (v.devoluciones || []).length,
           ]"
           :venta="v"
           :expandida="ventaExpandida === v.id"
@@ -487,6 +488,8 @@
           @anular="anularVenta(v.id)"
           @quitar="anularProductoEnVenta(v.id, $event)"
           @repetir="repetirVenta(v)"
+          @devolver="devolverProductoEnVenta(v.id, $event)"
+          @cambiar="cambiarProductoEnVenta(v.id, $event)"
         />
         <div v-if="histVentasHayMas" class="hist-mas">
           <button class="link-btn" @click="histMostrarMas()">
@@ -539,6 +542,8 @@
             @toggle="toggleExpandirVenta(v.id)"
             @quitar="anularProductoEnVenta(v.id, $event)"
             @repetir="repetirVenta(v)"
+            @devolver="devolverProductoEnVenta(v.id, $event)"
+            @cambiar="cambiarProductoEnVenta(v.id, $event)"
           />
           <div v-if="histHayMasGrupo(g.items, g.cierre.id)" class="hist-mas">
             <button class="link-btn" @click="histMostrarMasGrupo(g.cierre.id)">
@@ -1028,7 +1033,8 @@ const {
   limpiarCarritoConfirmado,
   repetirVenta,
 } = useCarritoVentas();
-const { anularProductoEnVenta, anularVenta } = useAnulacionesVentas();
+const { anularProductoEnVenta, anularVenta, devolverProductoEnVenta, cambiarProductoEnVenta } =
+  useAnulacionesVentas();
 const {
   esperas,
   listaEsperaAbierta,

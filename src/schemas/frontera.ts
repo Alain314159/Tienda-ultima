@@ -161,6 +161,7 @@ const itemVentaSchema = z.looseObject({
   anulado: opcional(booleano()),
   motivoAnulacion: opcional(texto()),
   ventaRapida: opcional(booleano()),
+  cantidadDevuelta: opcional(dinero()),
 });
 
 const correccionSchema = z.looseObject({
@@ -206,6 +207,35 @@ const abonoSchema = z.looseObject({
   anulado: opcional(booleano()),
 });
 
+const lineaDevolucionSchema = z.looseObject({
+  itemIndex: opcional(enteroNoNeg()),
+  productoId: opcional(idTexto()),
+  nombre: opcional(texto()),
+  cantidad: dinero(),
+  precio: dinero(),
+  costo: dinero(),
+  ganancia: opcional(numeroConSigno()),
+  lotesRestaurados: opcional(lotesUsadosSchema),
+});
+const devolucionSchema = z.looseObject({
+  id: idTexto(),
+  fecha: fechaTexto(),
+  motivo: opcional(texto()),
+  tipo: opcional(enumerado(['devolucion', 'cambio'])),
+  lineas: z.array(lineaDevolucionSchema).check(z.maxLength(MAX_ITEMS)),
+  totalDevuelto: dinero(),
+  costoDevuelto: dinero(),
+  gananciaRevertida: numeroConSigno(),
+  metodoPago: opcional(enumerado(['efectivo', 'transferencia', 'tarjeta', 'fiado'])),
+  reembolsoCaja: dinero(),
+  reduccionFiado: dinero(),
+  diferenciaExtinguida: dinero(),
+  movId: opcional(idTexto()),
+  ventaNuevaId: opcional(idTexto()),
+  diferencia: opcional(numeroConSigno()),
+});
+const devolucionesSchema = z.array(devolucionSchema).check(z.maxLength(MAX_DETALLES));
+
 /** Conteo de billetes: denominación canónica > 0, conteo entero ≥ 0. */
 const billetesSchema = z.record(z.string(), enteroNoNeg()).check(
   z.refine((v) => {
@@ -239,6 +269,7 @@ type TipoCampo =
   | 'sociosRetiro'
   | 'billetes'
   | 'correcciones'
+  | 'devoluciones'
   | 'lotesUsados'
   | `enum:${string}`;
 
@@ -298,6 +329,8 @@ function esquemaDeTipo(tipo: TipoCampo): z.ZodMiniType {
       return billetesSchema;
     case 'correcciones':
       return correccionesSchema;
+    case 'devoluciones':
+      return devolucionesSchema;
     case 'lotesUsados':
       return lotesUsadosSchema;
     default:
@@ -364,6 +397,7 @@ const ESPEC_FRONTERA: Record<string, EspecFrontera> = {
       recibido: 'dinero',
       vuelto: 'dinero',
       precioAnterior: 'bool',
+      devoluciones: 'devoluciones',
     },
   },
   compras: {

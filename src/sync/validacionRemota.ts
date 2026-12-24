@@ -75,6 +75,11 @@ function coherencia(tabla: string, datos: Record<string, unknown>): string | nul
   }
   if (tabla === 'ventas') {
     const activos = (datos.items as Record<string, unknown>[]).filter((it) => !it.anulado);
+    // Con devoluciones, los ítems bajan a lo que queda vendido y el
+    // total/ganancia originales se reconstruyen sumando el rastro.
+    const devs = Array.isArray(datos.devoluciones) ? (datos.devoluciones as Record<string, unknown>[]) : [];
+    const devuelto = devs.reduce((s, d) => s + (num(d.totalDevuelto) ?? 0), 0);
+    const gananciaDevuelta = devs.reduce((s, d) => s + (num(d.gananciaRevertida) ?? 0), 0);
     const total = num(datos.total);
     if (total !== null) {
       const suma = sumaItems(activos, (it) => {
@@ -82,14 +87,14 @@ function coherencia(tabla: string, datos: Record<string, unknown>): string | nul
         const cantidad = num(it.cantidad);
         return precio === null || cantidad === null ? null : precio * cantidad;
       });
-      if (suma !== null && Math.abs(total - suma) > 0.01 + 0.001 * activos.length) {
+      if (suma !== null && Math.abs(total - (suma + devuelto)) > 0.01 + 0.001 * activos.length) {
         return 'total incoherente con los ítems';
       }
     }
     const ganancia = num(datos.ganancia);
     if (ganancia !== null) {
       const suma = sumaItems(activos, (it) => num(it.ganancia));
-      if (suma !== null && Math.abs(ganancia - suma) > 0.01 + 0.001 * activos.length) {
+      if (suma !== null && Math.abs(ganancia - (suma + gananciaDevuelta)) > 0.01 + 0.001 * activos.length) {
         return 'ganancia incoherente con los ítems';
       }
     }

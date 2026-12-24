@@ -483,7 +483,11 @@
       </button>
       <template v-if="anulacionesAbierto">
         <div
-          v-if="reporteAnulaciones.cantidad === 0 && reporteAnulaciones.parciales.cantidad === 0"
+          v-if="
+            reporteAnulaciones.cantidad === 0 &&
+            reporteAnulaciones.parciales.cantidad === 0 &&
+            reporteAnulaciones.devoluciones.cantidad === 0
+          "
           class="empty u-7f03210f"
         >
           Sin anulaciones en este período.
@@ -509,6 +513,19 @@
               <span>Total revertido</span><b class="neg">-{{ fmt(reporteAnulaciones.parciales.total) }}</b>
             </div>
             <div v-for="pm in reporteAnulaciones.parciales.porMotivo" :key="'parcial-' + pm.motivo" class="row">
+              <span>{{ pm.motivo }} ({{ pm.cantidad }})</span>
+              <b class="neg">-{{ fmt(pm.total) }}</b>
+            </div>
+          </template>
+          <template v-if="reporteAnulaciones.devoluciones.cantidad > 0">
+            <h3 class="card-title u-f7513b63">Devoluciones y cambios</h3>
+            <div class="row">
+              <span>Devoluciones</span><b>{{ reporteAnulaciones.devoluciones.cantidad }}</b>
+            </div>
+            <div class="row">
+              <span>Total devuelto</span><b class="neg">-{{ fmt(reporteAnulaciones.devoluciones.total) }}</b>
+            </div>
+            <div v-for="pm in reporteAnulaciones.devoluciones.porMotivo" :key="'dev-' + pm.motivo" class="row">
               <span>{{ pm.motivo }} ({{ pm.cantidad }})</span>
               <b class="neg">-{{ fmt(pm.total) }}</b>
             </div>

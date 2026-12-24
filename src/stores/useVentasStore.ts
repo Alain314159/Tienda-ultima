@@ -5,7 +5,13 @@
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import type { Venta, ItemCarrito, MasVendido, ReporteAnulaciones, VentaEnEspera } from '../types';
-import { itemsVenta, precioConDescuento, diferenciaCobroDeVenta } from '../types';
+import {
+  itemsVenta,
+  precioConDescuento,
+  diferenciaCobroDeVenta,
+  devolucionesVenta,
+  sumaDevoluciones,
+} from '../types';
 import { ventasEfectivo } from '../services/saldoCaja';
 import { n, m, q } from '../utils/numero';
 import { EPSILON_DINERO } from '../utils/dinero';
@@ -42,6 +48,7 @@ import {
 } from './ventas/espera';
 import { TOAST } from '../constants';
 import { toastMsg } from '../utils/toast';
+import { crearAccionDevolver, reconciliarEspejosDevolucion } from './ventas/devoluciones';
 import { agregadoVigente, agregadosArranque } from './agregadosArranque';
 
 /**
@@ -246,7 +253,10 @@ export const useVentasStore = defineStore('ventas', () => {
       if (a) return a.ventas.periodo;
       if (agregadosArranque.value) return 0;
     }
-    return m(ventasPeriodoLista.value.reduce((s, v) => s + n(v.total), 0));
+    // Neto de devoluciones fechadas en el período (la corrección
+    // cuenta cuando se devuelve, también si la venta era cerrada).
+    const dev = sumaDevoluciones(ventas.value, crearEnPeriodo(useConfigStore().periodoInicio ?? 0));
+    return m(ventasPeriodoLista.value.reduce((s, v) => s + n(v.total), 0) - dev.total);
   });
 
   /**
@@ -260,7 +270,9 @@ export const useVentasStore = defineStore('ventas', () => {
       const a = agregadoVigente();
       if (a) return a.ventas.total;
     }
-    return m(ventas.value.filter((v) => !v.anulada).reduce((s, v) => s + n(v.total), 0));
+    return m(
+      ventas.value.filter((v) => !v.anulada).reduce((s, v) => s + n(v.total), 0) - sumaDevoluciones(ventas.value).total
+    );
   });
 
   /**
@@ -286,7 +298,8 @@ export const useVentasStore = defineStore('ventas', () => {
       if (a) return a.ventas.gananciaBrutaPeriodo;
       if (agregadosArranque.value) return 0;
     }
-    return m(ventasPeriodoLista.value.reduce((s, v) => s + n(v.ganancia), 0));
+    const dev = sumaDevoluciones(ventas.value, crearEnPeriodo(useConfigStore().periodoInicio ?? 0));
+    return m(ventasPeriodoLista.value.reduce((s, v) => s + n(v.ganancia), 0) - dev.ganancia);
   });
 
   /**
@@ -302,7 +315,10 @@ export const useVentasStore = defineStore('ventas', () => {
       if (a) return a.ventas.diferenciasCobroPeriodo ?? 0;
       if (agregadosArranque.value) return 0;
     }
-    return m(ventasPeriodoLista.value.reduce((s, v) => s + diferenciaCobroDeVenta(v), 0));
+    // La devolución extingue diferencia de cobro en su período: esa
+    // parte vuelve a la ganancia neta del período en que se devuelve.
+    const dev = sumaDevoluciones(ventas.value, crearEnPeriodo(useConfigStore().periodoInicio ?? 0));
+    return m(ventasPeriodoLista.value.reduce((s, v) => s + diferenciaCobroDeVenta(v), 0) - dev.diferenciaExtinguida);
   });
 
   /**
@@ -351,7 +367,7 @@ export const useVentasStore = defineStore('ventas', () => {
     for (const v of ventas.value) {
       if (v.anulada) continue;
       for (const it of v.items) {
-        if (it.anulado || it.ventaRapida) continue;
+        if (it.anulado || it.ventaRapida || !(n(it.cantidad) > 0)) continue;
         const acc = porProd.get(it.productoId) || { cantidad: 0, veces: 0, nombre: it.nombre };
         acc.cantidad = q(acc.cantidad + n(it.cantidad));
         acc.veces += 1;
@@ -440,6 +456,23 @@ export const useVentasStore = defineStore('ventas', () => {
         porMotivoParcial.set(motivo, acc);
       }
     }
+    const porMotivoDev = new Map<string, { cantidad: number; total: number }>();
+    let totalDev = 0;
+    let cantidadDev = 0;
+    for (const v of ventas.value) {
+      if (v.anulada) continue;
+      for (const d of devolucionesVenta(v)) {
+        const f = fechaLocal(d.fecha);
+        if ((desde && f < desde) || (hasta && f > hasta)) continue;
+        totalDev = m(totalDev + n(d.totalDevuelto));
+        cantidadDev += 1;
+        const motivo = (d.motivo || '').trim() || 'Sin motivo';
+        const acc = porMotivoDev.get(motivo) || { cantidad: 0, total: 0 };
+        acc.cantidad += 1;
+        acc.total = m(acc.total + n(d.totalDevuelto));
+        porMotivoDev.set(motivo, acc);
+      }
+    }
     const ordenar = (map: Map<string, { cantidad: number; total: number }>) =>
       [...map.entries()]
         .map(([motivo, acc]) => ({ motivo, cantidad: acc.cantidad, total: acc.total }))
@@ -452,6 +485,11 @@ export const useVentasStore = defineStore('ventas', () => {
         cantidad: cantidadParcial,
         total: m(totalParcial),
         porMotivo: ordenar(porMotivoParcial),
+      },
+      devoluciones: {
+        cantidad: cantidadDev,
+        total: m(totalDev),
+        porMotivo: ordenar(porMotivoDev),
       },
     };
   }
@@ -662,6 +700,14 @@ export const useVentasStore = defineStore('ventas', () => {
       }
       ventasEnCuarentena.value = malas;
       ventas.value = filas;
+      // Espejos de devolución contra el rastro (tabla completa): el
+      // reembolso huérfano de un gesto divergente en otro teléfono no
+      // se queda en caja y el que falta se repone.
+      await reconciliarEspejosDevolucion(filas)
+        .then(async (cambio) => {
+          if (cambio) await recargarStores('movCaja').catch(() => undefined);
+        })
+        .catch((e) => console.warn('reconciliar espejos de devolución', e));
       totalVentasBD.value = filas.length;
       ventasVentana.value = ordenarPorFecha(filas, (a) => a.fecha).slice(0, limiteVentana.value);
       aggMasVendidos.value = null;
@@ -708,7 +754,7 @@ export const useVentasStore = defineStore('ventas', () => {
       if (v.anulada) return;
       if (v.precioAnterior && crearEnPeriodo(periodoInicio ?? 0)(v.fecha)) precioAnterior += 1;
       for (const it of v.items || []) {
-        if (it.anulado || it.ventaRapida) continue;
+        if (it.anulado || it.ventaRapida || !(n(it.cantidad) > 0)) continue;
         const acc = porProd.get(it.productoId) || { cantidad: 0, veces: 0, nombre: it.nombre };
         acc.cantidad = q(acc.cantidad + n(it.cantidad));
         acc.veces += 1;
@@ -781,6 +827,9 @@ export const useVentasStore = defineStore('ventas', () => {
         // pisaba esos cambios (last-writer-wins)
         const vDB = await db.ventas.get(id);
         if (!vDB || vDB.anulada) throw new Error('La venta ya está anulada');
+        if (devolucionesVenta(vDB).length > 0) {
+          throw new Error('Esta venta ya tiene devoluciones: devuelve lo que queda en vez de anularla');
+        }
         // E3 (lote C2): re-chequeo con el registro FRESCO — el período
         // pudo avanzar (otro cierre) entre el guard de arriba y la
         // transacción; el check reactivo no basta. Excepción A8: la
@@ -917,6 +966,9 @@ export const useVentasStore = defineStore('ventas', () => {
         // reviviría ítems ya anulados → stock restaurado dos veces
         const vDB = await db.ventas.get(ventaId);
         if (!vDB || vDB.anulada) throw new Error('La venta está anulada');
+        if (devolucionesVenta(vDB).length > 0) {
+          throw new Error('Esta venta ya tiene devoluciones: devuelve el producto en vez de quitarlo');
+        }
         // E3 (lote C2): ídem anularVenta, con el registro fresco.
         assertFechaEnPeriodoActual(vDB.fecha, configStore.periodoInicio);
         const itemDB = itemsVenta(vDB)[itemIndex];
@@ -982,6 +1034,8 @@ export const useVentasStore = defineStore('ventas', () => {
     }
   }
 
+  const { devolverVenta } = crearAccionDevolver({ buscarVenta, recargarVentasTrasCambio });
+
   // ===== EXPORTS =====
   return {
     ventas,
@@ -1043,6 +1097,7 @@ export const useVentasStore = defineStore('ventas', () => {
     anularVenta,
     resolverConflicto,
     anularProductoEnVenta,
+    devolverVenta,
     cargas,
   };
 });

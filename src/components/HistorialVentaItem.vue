@@ -49,20 +49,42 @@
         >
           <span
             >{{ it.nombre }} × {{ fmtCant(it.cantidad)
-            }}<span v-if="it.anulado && it.motivoAnulacion"> · Motivo: {{ it.motivoAnulacion }}</span></span
+            }}<span v-if="it.cantidadDevuelta"> · devuelto {{ fmtCant(it.cantidadDevuelta) }}</span
+            ><span v-if="it.anulado && it.motivoAnulacion"> · Motivo: {{ it.motivoAnulacion }}</span></span
           >
           <div class="u-d93d58fa">
             <span>{{ fmt(it.precio * it.cantidad) }}</span>
             <button
-              v-if="editable && !venta.anulada && !it.anulado"
+              v-if="editable && !venta.anulada && !it.anulado && it.cantidad > 0"
               class="link-btn u-e7e92c4c"
               @click.stop="emit('quitar', idx)"
               :aria-label="'Quitar ' + it.nombre + ' de esta venta'"
             >
               Quitar
             </button>
+            <button
+              v-if="!venta.anulada && !it.anulado && it.cantidad > 0"
+              class="link-btn u-e7e92c4c"
+              @click.stop="emit('devolver', idx)"
+              :aria-label="'Devolver ' + it.nombre + ' de esta venta'"
+            >
+              Devolver
+            </button>
+            <button
+              v-if="!venta.anulada && !it.anulado && it.cantidad > 0"
+              class="link-btn u-e7e92c4c"
+              @click.stop="emit('cambiar', idx)"
+              :aria-label="'Cambiar ' + it.nombre + ' por otro producto'"
+            >
+              Cambiar
+            </button>
             <span v-if="it.anulado" class="badge arch u-de0c8012">ANULADO</span>
           </div>
+        </div>
+        <div v-for="d in devolucionesVenta(venta)" :key="d.id" class="det">
+          {{ d.tipo === 'cambio' ? 'Cambio' : 'Devolución' }} {{ fmtFH(d.fecha) }}:
+          {{ d.lineas.map((l) => l.nombre + ' ×' + fmtCant(l.cantidad)).join(', ') }} · {{ fmt(d.totalDevuelto) }} ·
+          {{ d.motivo }}
         </div>
       </div>
     </div>
@@ -71,7 +93,9 @@
          en el período actual (`mostrarAnular`).
          Repetir (oleada repetir): también en períodos cerrados — es
          una venta NUEVA de hoy precargada en el carrito, no toca el
-         registro original. Una venta anulada no se repite. -->
+         registro original. Una venta anulada no se repite.
+         Devoluciones: con devoluciones ya no se anula entera (la
+         corrección es la devolución misma). -->
     <div v-if="mostrarAnular || !venta.anulada" class="u-3c03a7ed">
       <button
         v-if="!venta.anulada"
@@ -82,7 +106,13 @@
         Repetir
       </button>
       <template v-if="mostrarAnular">
-        <button v-if="editable && !venta.anulada" class="link-btn" @click="emit('anular')">Anular</button>
+        <button
+          v-if="editable && !venta.anulada && devolucionesVenta(venta).length === 0"
+          class="link-btn"
+          @click="emit('anular')"
+        >
+          Anular
+        </button>
         <span v-else-if="venta.anulada" class="badge arch">ANULADA</span>
       </template>
     </div>
@@ -91,7 +121,7 @@
 
 <script setup lang="ts">
 import { fmt, fmtCant, fmtFH } from '../utils/formato';
-import { metodoPagoDeVenta, itemsVenta, etiquetaMetodoPago, diferenciaCobroDeVenta } from '../types';
+import { metodoPagoDeVenta, itemsVenta, etiquetaMetodoPago, diferenciaCobroDeVenta, devolucionesVenta } from '../types';
 import type { Venta } from '../types';
 import { teclaActiva } from '../utils/teclado';
 
@@ -107,5 +137,7 @@ const emit = defineEmits<{
   anular: [];
   quitar: [idx: number];
   repetir: [];
+  devolver: [idx: number];
+  cambiar: [idx: number];
 }>();
 </script>

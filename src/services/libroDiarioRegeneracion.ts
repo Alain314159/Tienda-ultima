@@ -286,6 +286,9 @@ async function regenerarPorRefsTx(refs: RefAfectado[]): Promise<number | null> {
             idsBorrar.add('venta:' + r.id);
             idsBorrar.add('costo:' + r.id);
             idsBorrar.add('diferenciaCobro:' + r.id);
+            // Devoluciones: sus asientos llevan refId de la venta y
+            // ids no enumerables si el rastro cambió por sync.
+            await borrarPorRefId(r.id, ['venta', 'costo']);
             if (v) poner(generar({ ...snapshotVacio(0), ventas: [v] }));
             break;
           }
@@ -371,6 +374,7 @@ async function regenerarPorRefsTx(refs: RefAfectado[]): Promise<number | null> {
               // Igual para el abono de un fiado: su espejo nunca tiene
               // asiento de ajuste de caja (su asiento propio es (9)).
               const espejo =
+                r.id.startsWith('mc-dev-') ||
                 espejosDelLote.has(r.id) ||
                 espejosAbonoDelLote.has(r.id) ||
                 (await db.gastos.filter((x) => x.movId === r.id).first()) !== undefined ||
