@@ -37,6 +37,8 @@ export default {
   coverageAnalysis: 'perTest',
   mutate: [
     'src/utils/numero.ts',
+    'src/utils/dinero.ts',
+    'src/types/estados.ts',
     'src/utils/billetes.ts',
     'src/services/libroDiarioGeneracion.ts',
     'src/services/fifo.ts',

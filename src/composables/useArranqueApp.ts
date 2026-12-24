@@ -346,6 +346,18 @@ export function useArranqueApp(deps: ArranqueAppDeps) {
   // ===== INICIALIZACIÓN =====
   async function inicializar() {
     const t0 = performance.now();
+    // Reloj de sync sembrado antes de cualquier escritura de arranque
+    // (borrado pendiente, reconciliador, reparación de espejos): la
+    // siembra asíncrona desde `cambios` cubre la primera vez tras
+    // actualizar o un localStorage borrado, y sin esperarla una marca
+    // nueva podía nacer por debajo de la propia anterior y perder
+    // contra ella al sincronizar. Nunca rechaza; si fallara, se sigue
+    // con la siembra síncrona de localStorage.
+    try {
+      await seguimiento.sembrado;
+    } catch (e) {
+      Log.warn('App: siembra del reloj de sync falló', e);
+    }
     // Pieza 14 (frente 33, A2): huella de salud de este arranque para
     // confirmar el bundle OTA solo si la app sirve. Se emite al poner
     // cargando=false, también si algo falló de forma definida.

@@ -447,6 +447,14 @@ async function guardarGasto(modo?: 'bolsillo') {
         const disponiblePre = await saldoCajaFresco(n(configStore.capitalInicial));
         if (monto > disponiblePre + 0.01) {
           panelSinCaja.value = { disponible: disponiblePre, monto };
+          // El gasto no se registró: la intención se limpia ya, no al
+          // abandonar el panel. Si el usuario se va sin elegir salida,
+          // no queda una intención huérfana que el arranque anuncie
+          // como «quedó sin terminar»; si elige bolsillo o mete
+          // dinero y reintenta, nace una intención nueva (nada se
+          // guardó, no hay duplicado que evitar con el id viejo).
+          limpiarIntencion(claveIntencion('gasto'), intencionGasto.id);
+          intencionGastoId = null;
           return;
         }
       }

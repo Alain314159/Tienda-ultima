@@ -583,6 +583,9 @@ describe('gasto de bolsillo y corrección con rastro (superficie Caja)', () => {
     await flushPromises();
     expect(f.text()).toContain('El efectivo en caja es');
     expect(await db.gastos.count()).toBe(0);
+    // Panel de caja insuficiente: la intención del intento bloqueado
+    // no sobrevive a abandonar el panel (nada se registró).
+    expect(localStorage.getItem('intencionPro:gasto')).toBeNull();
     await f
       .findAll('button')
       .filter((b) => b.text().includes('Pagado con fondos personales'))

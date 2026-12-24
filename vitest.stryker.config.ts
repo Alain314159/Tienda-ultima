@@ -23,6 +23,8 @@ export default defineConfig({
     globals: true,
     include: [
       'tests/numero-coma.test.js',
+      // Cubre src/utils/dinero.ts y src/types/estados.ts (mutados).
+      'tests/dinero-nucleo.test.js',
       'tests/billetes.test.js',
       'tests/fifo.test.js',
       'tests/fifo-mensajes-claros.test.js',
