@@ -1,5 +1,5 @@
 <template>
-  <section v-if="sec === 'ventas'" class="fade-up">
+  <section v-if="sec === 'ventas'" class="fade-up densidad-pantalla">
     <h1 class="view-title">Ventas</h1>
     <!-- Lote A10: acceso revocado — el teléfono se bloquea solo al recibir
          la revocación y borra los datos del negocio. ADR-0015: con las

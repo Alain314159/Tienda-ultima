@@ -4,7 +4,7 @@
   <DialogRoot :open="!!fiado" @update:open="onOpenChange">
     <DialogPortal>
       <DialogOverlay class="modal no-print" />
-      <DialogContent class="modal-box">
+      <DialogContent class="modal-box densidad-pantalla">
         <DialogTitle as="div" class="modal-title"><icon name="dollar" :size="20"></icon> Abonar fiado</DialogTitle>
         <DialogDescription as="p" class="texto-09 u-42a53c7d">
           {{ fiado?.cliente }} — debe

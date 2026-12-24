@@ -10,3 +10,6 @@
 @import './styles/historial-stock.css';
 @import './styles/onboarding-paneles.css';
 @import './styles/utilidades.css';
+/* Densidad acotada a Ventas/Compras/Inventario/Fiados/Caja/Resúmenes/Ajustes:
+   va al final para ganar a la cascada general sin tocar base.css. */
+@import './styles/densidad-pantallas.css';

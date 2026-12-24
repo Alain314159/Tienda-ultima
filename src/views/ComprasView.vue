@@ -1,5 +1,5 @@
 <template>
-  <section v-if="sec === 'compras'" class="fade-up">
+  <section v-if="sec === 'compras'" class="fade-up densidad-pantalla">
     <h1 class="view-title">Compras</h1>
     <div class="card">
       <h2 class="card-title">

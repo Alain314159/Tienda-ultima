@@ -4,7 +4,7 @@
   <DialogRoot :open="ui.reciboAbierto" @update:open="onOpenChange">
     <DialogPortal>
       <DialogOverlay class="modal no-print" />
-      <DialogContent class="modal-box">
+      <DialogContent class="modal-box densidad-pantalla">
         <DialogTitle as="div" class="modal-title">
           <icon name="receipt" :size="20"></icon> {{ esAbono ? 'Recibo de abono' : 'Recibo de venta' }}
         </DialogTitle>

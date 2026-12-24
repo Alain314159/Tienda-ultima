@@ -1,5 +1,5 @@
 <template>
-  <section v-if="sec === 'inventario'" class="fade-up">
+  <section v-if="sec === 'inventario'" class="fade-up densidad-pantalla">
     <h1 class="view-title">Inventario</h1>
     <div class="balance verde">
       <div class="lbl"><icon name="package" :size="14" color="#fff"></icon> Costo inventario</div>
@@ -164,7 +164,7 @@
     <DialogRoot :open="formVisible" @update:open="onOpenChangeFormProducto">
       <DialogPortal>
         <DialogOverlay class="modal no-print" />
-        <DialogContent class="modal-box">
+        <DialogContent class="modal-box densidad-pantalla">
           <DialogTitle as="div" class="modal-title">
             <icon name="tag" :size="20"></icon>
             {{ prodForm.editId ? 'Editar' : 'Agregar' }} producto
@@ -500,7 +500,7 @@
     <DialogRoot :open="!!lpProducto" @update:open="onOpenChangeSheet">
       <DialogPortal>
         <DialogOverlay class="overlay no-print" />
-        <DialogContent class="sheet no-print">
+        <DialogContent class="sheet no-print densidad-pantalla">
           <div class="handle"></div>
           <DialogTitle as="div" class="sheet-group">{{ lpProducto?.nombre }}</DialogTitle>
           <DialogDescription class="sr-only">
@@ -560,7 +560,7 @@
     <DialogRoot :open="!!productoCreado" @update:open="onOpenChangeProductoCreado">
       <DialogPortal>
         <DialogOverlay class="modal no-print" />
-        <DialogContent class="modal-box">
+        <DialogContent class="modal-box densidad-pantalla">
           <DialogTitle as="div" class="modal-title">
             <icon name="check" :size="20"></icon> Producto guardado
           </DialogTitle>
@@ -579,7 +579,7 @@
     <DialogRoot :open="!!vistaPreviaCsv" @update:open="onOpenChangeVistaPreviaCsv">
       <DialogPortal>
         <DialogOverlay class="modal no-print" />
-        <DialogContent class="modal-box">
+        <DialogContent class="modal-box densidad-pantalla">
           <DialogTitle as="div" class="modal-title">Importar CSV</DialogTitle>
           <DialogDescription as="p" class="texto-09">
             {{ vistaPreviaCsv?.filas.length ?? 0 }} nuevos · sin stock ni costo. Entran con una compra.
@@ -628,7 +628,7 @@
     <DialogRoot :open="ui.shareSheetAbierto" @update:open="onOpenChangeShareSheet">
       <DialogPortal>
         <DialogOverlay class="overlay no-print" />
-        <DialogContent class="sheet no-print">
+        <DialogContent class="sheet no-print densidad-pantalla">
           <div class="handle"></div>
           <DialogTitle as="div" class="sheet-group u-ec0f7ffa">Compartir precios</DialogTitle>
           <DialogDescription class="sr-only"> Precios o existencia </DialogDescription>

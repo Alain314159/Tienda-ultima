@@ -779,14 +779,14 @@ async function guardarCorregir(datos: DatosCorreccionRegistro): Promise<void> {
 .conteo-texto {
   font-size: 1rem;
   line-height: 1.45;
-  margin: 0.5rem 0 1rem;
+  margin: 0.4rem 0 0.7rem;
 }
 
 .conteo-cabecera {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
+  gap: 0.6rem;
   flex-wrap: wrap;
 }
 
@@ -795,7 +795,7 @@ async function guardarCorregir(datos: DatosCorreccionRegistro): Promise<void> {
   border-radius: 999px;
   background: var(--bg-2);
   overflow: hidden;
-  margin: 0.5rem 0 1rem;
+  margin: 0.4rem 0 0.7rem;
 }
 
 .conteo-barra-relleno {
@@ -809,8 +809,8 @@ async function guardarCorregir(datos: DatosCorreccionRegistro): Promise<void> {
   border: 1px solid var(--bg-2);
   border-left: 4px solid var(--pri);
   border-radius: 12px;
-  padding: 1rem;
-  margin-bottom: 1rem;
+  padding: 0.8rem;
+  margin-bottom: 0.7rem;
   background: var(--card-2);
 }
 
@@ -824,7 +824,7 @@ async function guardarCorregir(datos: DatosCorreccionRegistro): Promise<void> {
   font-size: 1.6rem;
   font-weight: 800;
   line-height: 1.2;
-  margin: 0.35rem 0 0.6rem;
+  margin: 0.25rem 0 0.45rem;
   overflow-wrap: anywhere;
 }
 
@@ -832,28 +832,28 @@ async function guardarCorregir(datos: DatosCorreccionRegistro): Promise<void> {
   display: flex;
   gap: 0.4rem;
   flex-wrap: wrap;
-  margin-bottom: 0.75rem;
+  margin-bottom: 0.55rem;
 }
 
 .conteo-input {
   font-size: 1.8rem;
   font-weight: 700;
   text-align: center;
-  padding: 0.9rem 0.5rem;
+  padding: 0.7rem 0.5rem;
 }
 
 .conteo-ver-esperado {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  margin: 0.75rem 0;
+  margin: 0.55rem 0;
   font-weight: 600;
 }
 
 .conteo-grupo {
   font-weight: 800;
   color: var(--warn-txt);
-  margin: 1rem 0 0.35rem;
+  margin: 0.7rem 0 0.3rem;
 }
 
 .conteo-fila {
@@ -912,8 +912,8 @@ async function guardarCorregir(datos: DatosCorreccionRegistro): Promise<void> {
   border: 1px solid var(--bg-2);
   border-left: 4px solid var(--mut-2);
   border-radius: 12px;
-  padding: 0.85rem;
-  margin-bottom: 0.85rem;
+  padding: 0.65rem;
+  margin-bottom: 0.6rem;
   background: var(--card-2);
 }
 
@@ -940,10 +940,11 @@ async function guardarCorregir(datos: DatosCorreccionRegistro): Promise<void> {
   width: auto;
   margin-bottom: 0;
   align-self: end;
-  padding: 0.55rem 0.9rem;
+  padding: 0.45rem 0.8rem;
+  min-height: 44px;
 }
 
 .conteo-aplicados {
-  margin: 1rem 0;
+  margin: 0.7rem 0;
 }
 </style>
