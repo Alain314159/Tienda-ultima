@@ -21,6 +21,10 @@
     <!-- Oleada 2 (frente 06): cuánto vale la tienda, en lenguaje llano,
          junto a los movimientos del propietario. -->
     <TarjetaPatrimonio />
+    <!-- Pronóstico de caja a 7 días (oleada 7.11, zona D): rango
+         prudente–típico con ventas recientes, fiados que vencen,
+         cuentas por pagar y gastos fijos próximos. -->
+    <TarjetaPronosticoCaja />
     <!-- MERMA, GASTOS Y ARQUEO (HITO 3): los tres formularios se abren
          con su botón; Gastos ya no tiene vista propia y la merma vive
          aquí con su historial "Últimos ajustes". -->
@@ -874,6 +878,7 @@ import {
 } from './caja/corregirArqueo';
 import SkeletonLoader from '../components/SkeletonLoader.vue';
 import TarjetaPatrimonio from '../components/TarjetaPatrimonio.vue';
+import TarjetaPronosticoCaja from '../components/TarjetaPronosticoCaja.vue';
 import CalculadoraBilletes from '../components/CalculadoraBilletes.vue';
 import { conteoVacio, limpiarConteo, type ConteoBilletes } from '../utils/billetes';
 import { hoyLocal, fechaLocal } from '../utils/fecha';
